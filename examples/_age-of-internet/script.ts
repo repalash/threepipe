@@ -1,9 +1,9 @@
 import {_testFinish, _testStart} from 'threepipe'
 import {Sound} from '../_age-of-internet-fight/sound.js'
 import {
-    agePrice, AGES, amount, asking, can, canCode, canMake, canMove, canPlace, clock, count, craftOf, createGame, DAY, Doer, EACH, energyOf, FIELD, fedOf, Flow, FLOWS, forSale, Game, GameEvent, GARAGE, GARDENS, grower, HEAPS, hired, HOMES, hourOf, isFound, isA, isBuilt, isConvinced, isLow, isMine,
-    isOn, isOpen, isOut, isResting, isTired, isTooHard, Job, keeper, knowsFood, knowsHeap, knowsPeople, lasts, LOT, lifeOf, Make, nextAge, Npc, NPCS, OFFICE, onGrass, Order, owns, packs, PATHS, Person, PIECES, PLACES, planned, PLANS, Point, postsLeft, priceOf, progress, questionOf, Rect, ResourceId, RESOURCES, SEEN, SQUARE,
-    RoutineId, ROUTINES, STAND, step, stepOf, stuck, TABLES, team, things, TICKS, timeLeft, TradeId, trait, TypeId, TYPES, walkSpeed, wantsMeal, waresOf, What, whenOf, wishOf, Worker, WORKDAY, WORKERS, workSpeed, yours,
+    agePrice, AGES, amount, asking, can, canCode, canMake, canMove, canPlace, clock, count, craftOf, createGame, DAY, Doer, EACH, energyOf, FIELD, fedOf, Flow, FLOWS, forSale, Game, GameEvent, GARAGE, GARDENS, grower, HEAPS, hired, HOMES, hourOf, isFound, isA, isBuilt, isConnected, isConvinced, isLow, isMine,
+    isOn, isOpen, isOut, isResting, isTired, isTooHard, Job, keeper, knowsFood, knowsHeap, knowsPeople, lasts, LOT, lifeOf, Make, nextAge, Npc, NPCS, OFFICE, online, ONLINE, onGrass, Order, owns, packs, PATHS, Person, PIECES, PLACES, planned, PLANS, Point, postsLeft, priceOf, progress, questionOf, Rect, ResourceId, RESOURCES, SEEN, SQUARE,
+    RoutineId, ROUTES, ROUTINES, STAND, step, stepOf, stuck, TABLES, team, things, TICKS, timeLeft, TradeId, trait, TypeId, TYPES, walkSpeed, wantsMeal, waresOf, What, whenOf, WIRES, wishOf, Worker, WORKDAY, WORKERS, workSpeed, yours,
 } from './sim.js'
 import {GameView, Mine, YAW} from './view.js'
 import {AGAIN, icon} from './icons.js'
@@ -55,6 +55,8 @@ function says(g: Game): string {
         if (!u.busy) return 'You go to your table.'
         return ['You open the computer.', 'You put the program in, so that it is there when one switches it on.', 'You add a mouse, and a screen with colours.', 'You try it out. A window opens!'][b.work?.step ?? 3]
     }
+    if (u.job === 'wire') return held === 'cable' ? 'You put the roll with the others.' : held ? 'You bring the old TV to your table.' : !b.work && !b.ready ? 'You get an old TV. There is copper in it.' : !u.busy ? 'You go to your table.' : ['You open the old TV.', 'You pull out the copper.', 'You roll it up.'][b.work?.step ?? 2]
+    if (u.job === 'connect') return !held ? 'You get a roll of cable.' : !b.poles ? 'You carry the cable to where the next piece belongs.' : b.poles.step ? 'You hang up the cable.' : 'You put up a pole.'
     if (u.job === 'advance') return !g.plan ? 'You go to your table to think.' : ['You think about what people will want next.', 'You draw a plan.', 'You order what you need. The cash goes to the people around you.', 'You set everything up.'][g.plan.step]
     if (u.job === 'build') {
         if (held === 'computer') return 'It works! You put it with the finished ones.'
@@ -482,6 +484,8 @@ async function init() {
         ['canTend', 'tend', () => can(game, {type: 'tend'}), () => isBuilt(game) && forSale(game) ? `${hired(game).find(w => w.job === 'tend')?.name ?? 'Somebody'} stands there already.` : isBuilt(game) ? 'There is nothing on your stand. Put something on it first.' : 'You need a stand for that.'],
         ['canCode', 'code', () => canCode(game), () => count(game.places.disks ?? []) >= game.places.disks.length ? 'There is no room for another disk on the shelf. Put some on your stand first.' : 'You need a computer for that. Build one first.'],
         ['canDesktop', 'desktop', () => canMake(game, undefined, 'desktop'), () => onGrass(game) >= game.places.done.length ? 'There is no room for another one. Put some on your stand first.' : `For a desktop you need ${Object.keys((FLOWS.desktop as Make).takes).filter(k => k !== 'energy').map(k => RESOURCES[k as ResourceId].one).join(' and ')}.`],
+        ['canWire', 'wire', () => canMake(game, undefined, 'wire'), () => game.places.cables.every(Boolean) ? 'There is no room for more cable. Put some up first.' : 'You need an old TV for that. There is copper in it.'],
+        ['canConnect', 'connect', () => can(game, {type: 'connect'}), () => ROUTES.every((o, i) => isConnected(game, i) || !isFound(game, o.house)) ? ROUTES.every((_, i) => isConnected(game, i)) ? 'All homes are connected.' : 'All homes that you know are connected. Go and find more.' : 'You need a roll of cable for that. Make some from old TVs.'],
         ['canAdvance', 'advance', () => can(game, {type: 'advance'}), () => {
             const next = nextAge(game), wages = agePrice(game) - (next?.costs.cash ?? 0)
             return next ? `The ${next.name} costs ${next.costs.cash} cash${wages ? `, and you need ${wages} more to pay your workers` : ''}. You have ${cashOf(game.you)}.` : 'This is the last age so far.'
@@ -670,8 +674,8 @@ async function init() {
         else queue.push({type: 'routine', id, set} as Order)
     }
     /** The next thing that nobody has done yet: a button, until there is a picture for it */
-    const fill = $('fill'), code = $('code'), better = $('better')
-    const firsts: [HTMLElement, Job][] = [[better, 'desktop'], [fill, 'stock'], [code, 'code'], [offer, 'tend']]
+    const fill = $('fill'), code = $('code'), better = $('better'), wire = $('wire'), connect = $('connect')
+    const firsts: [HTMLElement, Job][] = [[better, 'desktop'], [wire, 'wire'], [connect, 'connect'], [fill, 'stock'], [code, 'code'], [offer, 'tend']]
     firsts.forEach(([el, job]) => el.onclick = () => {
         sound.play('select')
         tapped = true
@@ -770,7 +774,7 @@ async function init() {
         showHave()
         // or how long somebody still waits for what you say
         const at = w ?? you, t = game.tables[at.table], asks = isOn(game, 'answer') || !isMine(game) ? undefined : asking(game)[0]
-        const part = asks ? timeLeft(asks) : !w && !me ? 0 : at.job === 'stand' ? progress(game.stand?.work) : at.job === 'code' ? progress(t.code) : at.job === 'advance' ? progress(game.plan) : at.job !== 'build' && at.job !== 'desktop' ? 0 : t.ready ? 1 : progress(t.work)
+        const part = asks ? timeLeft(asks) : !w && !me ? 0 : at.job === 'stand' ? progress(game.stand?.work) : at.job === 'code' ? progress(t.code) : at.job === 'advance' ? progress(game.plan) : at.job === 'connect' ? progress(t.poles) : at.job !== 'build' && at.job !== 'desktop' && at.job !== 'wire' ? 0 : t.ready ? 1 : progress(t.work)
         bar.hidden = !part || !!game.over
         ;(bar.firstElementChild as HTMLElement).style.width = part * 100 + '%'
         showAnswers()
@@ -779,6 +783,8 @@ async function init() {
         // a button until you have done it once: from then on there is the picture
         const first = (k: ResourceId, job: Job) => !game.over && me && !amount(you.has, k) && !isWanted(job) && !placing
         code.hidden = !first('canCode', 'code') || !wantsProgram(game) || !can(game, {type: 'code'})
+        wire.hidden = !first('canWire', 'wire') || !can(game, {type: 'wire'})
+        connect.hidden = !first('canConnect', 'connect') || !can(game, {type: 'connect'})
         better.hidden = !first('canDesktop', 'desktop') || !can(game, {type: 'desktop'})
         fill.hidden = !first('canStock', 'stock') || !can(game, {type: 'stock'})
         offer.hidden = !first('canTend', 'tend') || !can(game, {type: 'tend'})
@@ -866,6 +872,18 @@ async function init() {
             banner.hidden = false
             // the picture shows what is new
             home()
+        } else if (e === 'online') {
+            sound.play('won')
+            const n = online(game)
+            say(`A home is connected! ${n ? `${n === 1 ? '1 person is online now, and pays' : n + ' people are online now, and pay'} you every morning.` : 'Who buys a desktop there is online, and pays you every morning.'}`)
+        } else if (e === 'bill') {
+            sound.play('sale')
+            rise('you', `+${game.bill}`)
+        } else if (e === 'won') {
+            sound.play('won')
+            const days = Math.floor(clock(game) / DAY) + 1, sold = game.npcs.reduce((n, o) => n + amount(o.has, 'computers') + amount(o.has, 'programs'), 0), banner = $('banner')
+            banner.innerHTML = `<b>You built the internet!</b><span>${online(game)} people are online. It took you ${days} ${days === 1 ? 'day' : 'days'}, from one garage and three workers. They own ${sold} things that you made, and you have ${cashOf(game.you)} cash.</span><button type="button" class="big">Go on playing</button>`
+            banner.hidden = false
         } else if (e === 'asks') sound.play('order')
         else if (e === 'good') sound.play('hire')
         else if (e === 'poor') sound.play('lost')
@@ -919,6 +937,10 @@ async function init() {
         [() => `Get to the ${AGES[1]?.name}: you have ${Math.min(cashOf(game.you), agePrice(game))} of ${agePrice(game)} cash${can(game, {type: 'advance'}) ? '. Select yourself, and tap Next age' : ''}`, () => game.age > 0 || AGES.length < 2],
         [() => 'Build a desktop, from a computer and a program', () => !!amount(game.you.has, 'canDesktop')],
         [() => 'Sell your first desktop', () => game.npcs.some(n => owns(n, 'desktops'))],
+        [() => `Get to the ${AGES[2]?.name}: you have ${Math.min(cashOf(game.you), agePrice(game))} of ${agePrice(game)} cash`, () => game.age > 1 || AGES.length < 3],
+        [() => 'Make cable from an old TV', () => !!amount(game.you.has, 'canWire')],
+        [() => 'Put up poles and cable to a home', () => ROUTES.some((_, i) => isConnected(game, i))],
+        [() => `Get people online: ${online(game)} of ${ONLINE.wins}. They need a desktop, and cable to their home`, () => !!game.won],
     ]
     let goalAt = 0
     const goalNow = () => {
@@ -941,9 +963,74 @@ async function init() {
         sound.play('hire')
         say(`You have found ${found.map(([name]) => name).join(' and ')}.`)
     }
-    const fresh = () => {
+    // ── saving: by itself. In this browser, and where that is not allowed in the address of the page: close it or load it again, and go on ──
+    const SAVED = 'age-of-internet', VERSION = 4
+    const pack = async(text: string) => {
+        const bytes = new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer())
+        let out = ''
+        for (let i = 0; i < bytes.length; i += 4096) out += String.fromCharCode(...bytes.subarray(i, i + 4096))
+        return btoa(out).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+    }
+    const unpack = async(text: string) => new Response(new Blob([Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text()
+    const keep = (text: string) => {
+        try {
+            if (text) localStorage.setItem(SAVED, text)
+            else localStorage.removeItem(SAVED)
+        } catch {
+            history.replaceState(null, '', text ? '#' + text : location.pathname + location.search)
+        }
+    }
+    const kept = () => {
+        try {
+            return localStorage.getItem(SAVED) ?? ''
+        } catch {
+            return location.hash.slice(1)
+        }
+    }
+    let saving = false
+    const save = async() => {
+        if (saving) return
+        saving = true
+        const of = game
+        try {
+            // not before something has been done, and not once it is over
+            const text = game.over || !hired(game).some(w => w.task) && !game.stand ? '' : await pack(JSON.stringify({version: VERSION, people: NPCS.length, wires: game.wires.length, goalAt, routines, game: {...game, seen: game.seen.map(Number).join('')}}))
+            // another game has begun in the meantime
+            if (of === game) keep(text)
+        } catch {
+            // then it is only not saved
+        }
+        saving = false
+    }
+    const load = async(): Promise<boolean> => {
+        try {
+            const o = JSON.parse(await unpack(kept()))
+            if (o?.version !== VERSION || o.people !== NPCS.length || o.wires !== WIRES.length || o.game.seen.length !== SEEN.cols * SEEN.rows) return false
+            const g = o.game as Game
+            g.seen = [...o.game.seen].map(k => k === '1')
+            // an empty spot is `undefined`, and that becomes null on the way
+            for (const spots of Object.values(g.places)) spots.forEach((k, i) => spots[i] = k ?? undefined)
+            // who works for you is the same person as before, with the same things
+            for (const w of g.workers) g.npcs[w.id].has = w.has
+            fresh(g)
+            goalAt = o.goalAt
+            routines = o.routines
+            tapped = moved = true
+            say(`Welcome back. It is day ${Math.floor(clock(g) / DAY) + 1}. To begin again, tap ? at the top.`)
+            return true
+        } catch {
+            return false
+        }
+    }
+    setInterval(() => void save(), 5000)
+    document.addEventListener('visibilitychange', () => {
+        void save()
+        // the screen stays on while you play
+        if (document.visibilityState === 'visible') void navigator.wakeLock?.request('screen').catch(() => undefined)
+    })
+    const fresh = (from?: Game) => {
         // another day, other walks
-        game = createGame(1 + Math.floor(Math.random() * 1e6))
+        game = from ?? createGame(1 + Math.floor(Math.random() * 1e6))
         place()
         $('banner').hidden = true
         queue = []
@@ -1036,6 +1123,8 @@ async function init() {
         cover()
         if (game.stand) rect({x: game.stand.x - STAND.w / 2, y: game.stand.y - STAND.h, w: STAND.w, h: STAND.h * 2}, '#c43a2c')
         game.npcs.forEach((n, i) => view.shows(i) && dot(n, 1.3, '#3c4a35'))
+        WIRES.forEach(({line: way}, i) => game.wires[i] && shape(way.map(p => onMap(p.x, p.y)), undefined, '#10201f', 2.5))
+        ROUTES.forEach(({house}, i) => isConnected(game, i) && dot({x: house.x + house.w / 2, y: house.y + house.h / 2}, 3.5, '#ffcf1a'))
         for (const w of hired(game)) if (!w.away) dot(w, view.selected.has(w.id) ? 3 : 2.3, view.selected.has(w.id) ? '#ffcf1a' : '#0f8a8d')
         if (!game.you.asleep) dot(game.you, 3, view.selected.has('you') ? '#ffcf1a' : '#0f8a8d')
         // what the picture shows
@@ -1073,10 +1162,21 @@ async function init() {
     $('helpme').onclick = () => {
         sound.play('select')
         help.hidden = !help.hidden
-        help.innerHTML = `<header><b>Controls</b><button type="button">Close</button></header><dl>${CONTROLS.map(([what, mouse, finger]) => `<dt>${what}</dt><dd>${isTouch() ? finger : mouse}</dd>`).join('')}</dl>`
+        help.innerHTML = `<header><b>Controls</b><button type="button">Close</button></header><dl>${CONTROLS.map(([what, mouse, finger]) => `<dt>${what}</dt><dd>${isTouch() ? finger : mouse}</dd>`).join('')}</dl><p>Your game is saved by itself, every few seconds. Load this page again to go on.</p><button type="button" class="big soft" data-new>Begin a new game</button>`
     }
     help.onclick = e => {
-        if ((e.target as HTMLElement).closest('button')) help.hidden = true
+        const el = (e.target as HTMLElement).closest('button')
+        if (!el) return
+        // not by mistake: the second tap does it
+        if ('new' in el.dataset && el.dataset.new !== 'sure') {
+            el.dataset.new = 'sure'
+            el.textContent = 'Sure? Your present game is gone then'
+            return
+        }
+        help.hidden = true
+        if (!('new' in el.dataset)) return
+        fresh()
+        keep('')
     }
     $('nearer').onclick = () => zoomBy(0.8)
     $('further').onclick = () => zoomBy(1.25)
@@ -1087,7 +1187,10 @@ async function init() {
     $('banner').onclick = e => {
         if ((e.target as HTMLElement).closest('button')) $('banner').hidden = true
     }
-    again.onclick = fresh
+    again.onclick = () => {
+        fresh()
+        keep('')
+    }
     $('mute').onclick = () => {
         sound.muted = !sound.muted
         $('mute').textContent = sound.muted ? 'Sound off' : 'Sound on'
@@ -1104,6 +1207,8 @@ async function init() {
     slider.onchange = () => slider.blur()
     setSpeed()
     fresh()
+    await load()
+    void navigator.wakeLock?.request('screen').catch(() => undefined)
 
     // ── the clock ────────────────────────────────────────────────────────────────────────────────────────────────────
     let before = performance.now(), owed = 0
@@ -1115,6 +1220,8 @@ async function init() {
         // the small sound of tools
         if (game.you.busy && game.tick % 9 === 0) sound.play('click', 0.12)
     }
+    // something went wrong in one frame: try again a little later, not never
+    view.viewer.addEventListener('renderError' as any, () => setTimeout(() => view.viewer.renderEnabled = true, 500))
     view.viewer.addEventListener('preFrame', () => {
         const now = performance.now(), dt = Math.min(0.1, (now - before) / 1000)
         before = now

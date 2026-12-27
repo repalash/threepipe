@@ -3,7 +3,7 @@ import {
     BoxGeometry, BufferAttribute, BufferGeometry, CapsuleGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, Euler, Matrix4, Quaternion, SphereGeometry,
     TorusGeometry, Vector3,
 } from 'threepipe'
-import {BuildingId, BUILDINGS, DISKS, DOOR, GARAGE, Garden, GARDENS, HOMES, IN, isA, OFFICE, OUT, PIECES, Point, ResourceId, STAND, TABLE, TradeId} from './sim.js'
+import {BuildingId, BUILDINGS, DISKS, DOOR, GARAGE, Garden, GARDENS, HOMES, IN, isA, OFFICE, OUT, PIECES, Point, ResourceId, STAND, TABLE, TradeId, Wire} from './sim.js'
 
 type V3 = [number, number, number]
 interface Part {geometry: BufferGeometry, color: string}
@@ -129,6 +129,32 @@ export const ageGeometry = (age: number) => {
         ...Array.from({length: 16}, (_, i) => part(new ConeGeometry(0.2, 0.42, 4), ['#ffcf1a', '#5a6fc0', '#d8567a', '#fffdf5'][i % 4], [ox + 0.8 + i * (w - 1.6) / 15, 1.62 - Math.sin(i / 15 * Math.PI * 3) ** 2 * 0.14, oz + 0.1], [Math.PI, 0, 0], [1, 1, 0.2])), limb([ox + 0.4, 1.86, oz + 0.1], [ox + w - 0.4, 1.86, oz + 0.1], 0.025, '#5a6468'),
         ...plant(ox + 0.7, oz + 7.9), ...plant(ox + w - 0.6, oz + 4), ...plant(ox + w - 0.6, oz + OFFICE.h / 1000 - 0.7), ...plant(ox + 0.7, oz + OFFICE.h / 1000 - 0.7),
     ] : [box(0.01, 0.01, 0.01, '#fffdf5')])
+}
+
+/** Beside the way, so high up hangs the cable */
+export const CABLE = {aside: 1.25, high: 3.3}
+/** Along a piece of the way, a little to its side: every so many metres a point */
+export function alongWire({line}: Wire): V3[] {
+    const out: V3[] = []
+    line.slice(1).forEach((b, i) => {
+        const a = line[i], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy)
+        if (d < 300) return
+        const n = Math.max(1, Math.round(d / 10500)), side = Math.abs(dx) > Math.abs(dy) ? [0, -CABLE.aside] : [CABLE.aside, 0]
+        for (let k = i && out.length ? 1 : 0; k <= n; k++) out.push([(a.x + dx * k / n) / 1000 + side[0], CABLE.high, (a.y + dy * k / n) / 1000 + side[1]])
+    })
+    return out
+}
+/** Poles with a cable between them, that hangs down a little */
+export function wireGeometry(wire: Wire): BufferGeometry {
+    const points = alongWire(wire), out: Part[] = []
+    points.forEach(([x, y, z], i) => {
+        out.push(tube(0.07, 0.1, y + 0.35, '#7a5636', x, (y + 0.35) / 2, z, undefined, 7), box(0.75, 0.09, 0.09, '#5f3c20', x, y, z, [0, i % 2 ? 0 : Math.PI / 4, 0]), ball(0.07, '#fffdf5', x, y + 0.12, z))
+        const next = points[i + 1]
+        if (!next) return
+        const at = (k: number): V3 => [x + (next[0] - x) * k, y + 0.14 - Math.sin(k * Math.PI) * 0.45, z + (next[2] - z) * k]
+        for (let k = 0; k < 6; k++) out.push(limb(at(k / 6), at((k + 1) / 6), 0.035, '#22292c'))
+    })
+    return merge(out)
 }
 
 // ── the office ──────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -311,6 +337,7 @@ export const thingGeometry = (what: ResourceId, color = '#a9b1b3'): BufferGeomet
     if (what === 'puzzles') return merge([box(0.42, 0.07, 0.5, '#fffdf5'), box(0.3, 0.01, 0.3, '#5a6fc0', 0, 0.07, 0.04), ...[0, 1, 2, 3, 4, 5, 6, 7].map(i => box(0.07, 0.012, 0.07, '#fffdf5', (i % 4 - 1.5) * 0.075, 0.071, (i % 2 + (i >> 2) * 2 - 1.5) * 0.075 + 0.04))])
     // a rolled map of the sky
     if (what === 'map') return merge([tube(0.085, 0.085, 0.62, '#2f3f7c', 0, 0.09, 0, [0, 0, Math.PI / 2]), tube(0.09, 0.09, 0.07, '#ffcf1a', 0, 0.09, 0, [0, 0, Math.PI / 2]), tube(0.06, 0.06, 0.63, '#fffdf5', 0, 0.09, 0, [0, 0, Math.PI / 2])])
+    if (what === 'cable') return merge([0, 1, 2].map(i => part(new TorusGeometry(0.3, 0.075, 7, 18), i % 2 ? '#22292c' : '#33434d', [0, 0.08 + i * 0.13, 0], [Math.PI / 2, 0, 0])))
     // a flat case, a colour screen with a window on it, a keyboard and a mouse
     if (what === 'desktop') return merge([
         box(0.86, 0.17, 0.62, '#d8d2c0', 0, 0, -0.1), box(0.3, 0.03, 0.02, '#8d8776', 0.2, 0.08, 0.21), box(0.74, 0.62, 0.52, '#e8e3d4', 0, 0.18, -0.12), box(0.6, 0.46, 0.02, '#2f6fb3', 0, 0.27, 0.14),

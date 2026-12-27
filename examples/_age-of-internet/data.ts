@@ -84,7 +84,7 @@ export const TYPES: Table<TypeId, Traits & {name: string, in?: Groups}> = {
     skills: {name: 'Skills', in: 'person', color: '#33586b'},
 }
 /** The things themselves: these are what people own, hold and put down */
-export type ResourceId = 'cash' | 'apples' | 'computer' | 'desktop' | 'program' | 'book' | 'ticket' | 'cake' | 'puzzles' | 'map' | 'tv' | 'wood' | 'fed' | 'energy' | 'canBuild' | 'canStand' | 'canStock' | 'canCode' | 'canDesktop' | 'canAdvance' | 'canFetch' | 'canTend' | 'canAnswer' | 'canBuy' | 'canEat' | 'canSleep' | 'canHire' | 'post'
+export type ResourceId = 'cash' | 'apples' | 'computer' | 'desktop' | 'program' | 'book' | 'ticket' | 'cake' | 'puzzles' | 'map' | 'tv' | 'cable' | 'wood' | 'fed' | 'energy' | 'canBuild' | 'canStand' | 'canStock' | 'canCode' | 'canDesktop' | 'canWire' | 'canConnect' | 'canAdvance' | 'canFetch' | 'canTend' | 'canAnswer' | 'canBuy' | 'canEat' | 'canSleep' | 'canHire' | 'post'
 export const RESOURCES: Table<ResourceId, Traits & {name: string, in: Groups, /** one of it, in a sentence */ one: string}> = {
     // the item, and the level of money that somebody has
     cash: {name: 'Cash', in: ['money', 'person'], one: 'cash', level: 'Money level'},
@@ -99,6 +99,7 @@ export const RESOURCES: Table<ResourceId, Traits & {name: string, in: Groups, /*
     map: {name: 'Star map', in: 'crafts', one: 'a star map', price: 14},
     post: {name: 'Job post', in: 'notices', one: 'a job post'},
     tv: {name: 'Old TV', in: 'computerParts', one: 'an old TV'},
+    cable: {name: 'Cable', in: 'goods', one: 'a roll of cable', color: '#33434d'},
     wood: {name: 'Wood', in: 'materials', one: 'wood'},
     // two meals a day keep it up. Who is hungry works slowly
     fed: {name: 'Food level', in: 'person', one: 'food level', level: 'Food level', most: 100, color: '#c9772b', perHour: -4, speedAt: [[0, 0.5], [40, 1]], low: 40},
@@ -109,6 +110,8 @@ export const RESOURCES: Table<ResourceId, Traits & {name: string, in: Groups, /*
     canStock: {name: 'Put on the stand', in: 'skills', one: 'filling stands'},
     canCode: {name: 'Write a program', in: 'skills', one: 'writing programs'},
     canDesktop: {name: 'Build a desktop', in: 'skills', one: 'building desktops'},
+    canWire: {name: 'Make cable', in: 'skills', one: 'making cable'},
+    canConnect: {name: 'Connect homes', in: 'skills', one: 'connecting homes'},
     canAdvance: {name: 'Next age', in: 'skills', one: 'getting to the next age', opens: [{high: 'cash', to: 200}]},
     canFetch: {name: 'Get an old TV', in: 'skills', one: 'getting old TVs'},
     canTend: {name: 'Open the stand', in: 'skills', one: 'keeping a stand'},
@@ -129,14 +132,15 @@ export type Needs = Partial<Record<What, number>>
 
 // ── places ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-export type PlaceId = 'heap' | 'parts' | 'done' | 'stand' | 'woodpile' | 'desk' | 'disks' | 'rack' | 'posts'
+export type PlaceId = 'heap' | 'parts' | 'done' | 'cables' | 'stand' | 'woodpile' | 'desk' | 'disks' | 'rack' | 'posts'
 /** Somewhere that things lie, one in each of its spots */
 export interface Place {name: string, room: number, start?: Amounts}
 export const PLACES: Table<PlaceId, Place> = {
-    heap: {name: 'Scrap heaps', room: 42, start: {tv: 42}},
+    heap: {name: 'Scrap heaps', room: 72, start: {tv: 72}},
     // both on the floor of the office: what comes in at the back, and what is ready to go out at the front
     parts: {name: 'Office, at the back', room: 8, start: {tv: 5}},
     done: {name: 'Office, at the front', room: 6, start: {computer: 2}},
+    cables: {name: 'Office, at the left', room: 4},
     stand: {name: 'Stand', room: 3},
     // a computer that one keeps on the table to write programs with: one on each table
     desk: {name: 'On a table', room: 8},
@@ -165,6 +169,10 @@ export const FLOWS = {
     code: {kind: 'make', does: 'Writes a program', using: {computers: 1}, takes: {energy: 10}, gives: {program: 1}, steps: [step('think', 3), step('type', 5), step('try', 3), step('copy', 1.5)], teaches: 'canCode', lasts: true} as Make,
     // from things that you make yourself
     desktop: {kind: 'make', does: 'Builds a desktop', takes: {computer: 1, program: 1, energy: 12}, gives: {desktop: 1}, steps: [step('open', 3.5), step('put in', 3.5), step('mouse', 3.5), step('try', 2.5)], teaches: 'canDesktop', lasts: true, age: 1} as Make,
+    // out of the copper in it
+    wire: {kind: 'make', does: 'Makes cable', takes: {computerParts: 1, energy: 5}, gives: {cable: 1}, steps: [step('open', 3), step('pull', 3), step('roll', 3)], teaches: 'canWire', lasts: true, age: 2} as Make,
+    // so many pieces of the way with one roll: from pole to pole along the paths, from your office to where people live
+    connect: {kind: 'make', does: 'Puts up poles and cable', takes: {energy: 5}, gives: {}, steps: [step('pole', 1.5), step('cable', 1.5)], teaches: 'canConnect', lasts: true, age: 2} as Make,
     // what it costs is in AGES
     advance: {kind: 'make', does: 'Works out something new', takes: {energy: 10}, gives: {}, steps: [step('think', 6), step('draw', 6), step('order', 6), step('set up', 6)], even: true, teaches: 'canAdvance'} as Make,
     write: craft('Writes a book', {book: 1}, 55, 10),
@@ -199,7 +207,7 @@ export const TIME = {lift: 12, pay: 22, look: 40, answer: 80, decide: 50, rest: 
 // ── routines ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** What you can be told to do */
-export type Job = 'build' | 'tend' | 'stand' | 'stock' | 'fetch' | 'code' | 'desktop' | 'advance' | 'buy' | 'eat' | 'sleep' | 'post' | 'come' | 'lunch' | 'shop' | 'leave'
+export type Job = 'build' | 'tend' | 'stand' | 'stock' | 'fetch' | 'code' | 'desktop' | 'wire' | 'connect' | 'advance' | 'buy' | 'eat' | 'sleep' | 'post' | 'come' | 'lunch' | 'shop' | 'leave'
 /** When it is so late, when there is only so much of something in you, or when somebody asks you something */
 export type Trigger = {at: number} | {low: What, to: number} | {asked: true}
 /** Something that you do by yourself when something happens, whatever you are doing: once, and then you go on. A job that lasts becomes your task. You can pause and remove it */
@@ -209,9 +217,9 @@ export const ROUTINES: Table<RoutineId, Routine> = {
     night: {when: {at: 22}, does: 'sleep'},
     morning: {when: {at: START}, does: 'tend', after: 'canTend'},
     hungry: {when: {low: 'fed', to: 0}, does: 'eat'},
-    shopping: {when: {low: 'food', to: 1}, does: 'buy'},
+    shopping: {when: {low: 'food', to: 2}, does: 'buy'},
     tired: {when: {low: 'energy', to: 0}, does: 'sleep'},
-    answer: {when: {asked: true}, does: 'answer', after: 'canAnswer'},
+    answer: {when: {asked: true}, does: 'answer'},
 }
 
 /** The day of a worker: what they do by themselves, each day. In between they do the task that you gave them */
@@ -265,12 +273,12 @@ export interface Trade {
 }
 export type TradeId = 'grower' | 'writer' | 'puzzler' | 'mapper' | 'cinema' | 'cafe' | 'none'
 export const TRADES: Table<TradeId, Trade> = {
-    grower: {kind: 'npc1', many: 9, craft: 'grow', seat: 'stands', out: [[8, 10], [10, 12], [12, 14], [14, 16], [16, 18], [19, 21]], turns: true, owns: {cash: 80, apples: 15}, asks: {computers: [{asks: 'Can it remember who still has to pay me for apples?', answers: ['Yes. It keeps the list for you.', 'It can pick the apples for you.', 'No, but it is good at chess.']}]}},
+    grower: {kind: 'npc1', many: 9, craft: 'grow', seat: 'stands', out: [[10, 13], [12, 15], [14, 17], [16, 19]], turns: true, owns: {cash: 80, apples: 15}, asks: {computers: [{asks: 'Can it remember who still has to pay me for apples?', answers: ['Yes. It keeps the list for you.', 'It can pick the apples for you.', 'No, but it is good at chess.']}]}},
     writer: {kind: 'npc1', many: 6, craft: 'write', seat: 'sits', owns: {book: 1}, asks: {computers: [{asks: 'If I type a wrong letter, do I have to type the whole page again?', answers: ['No. You just change the letter.', 'Yes, but it looks much nicer.', 'You never make mistakes with it.']}]}},
     puzzler: {kind: 'npc1', many: 6, craft: 'puzzle', seat: 'sits', owns: {puzzles: 1}, asks: {computers: [{asks: 'Can it play chess with me?', answers: ['Yes, and it never gets tired.', 'No, it is only for typing.', 'It is a chess board with a light.']}, {asks: 'It costs a lot. What do I get for that?', answers: ['You make your puzzles more than twice as fast.', 'I need the cash.', 'It is the only one I have.']}]}},
     mapper: {kind: 'npc1', many: 6, craft: 'draw', seat: 'sits', owns: {map: 1}, asks: {computers: [{asks: 'Can I trust its sums?', answers: ['Yes. Try one that you know the answer of.', 'I think so. Mostly.', 'Nobody can check them anyway.']}, {asks: 'I work at night. Can I read it in the dark?', answers: ['Yes, the screen shines by itself.', 'No, you need a lamp.', 'It is better to work by day.']}]}},
-    cinema: {kind: 'npc1', many: 0, craft: 'film', runs: 'cinema', seat: 'stands', out: [[8, 10]], owns: {ticket: 6}, asks: {computers: [{asks: 'Can it write down who sits where?', answers: ['Yes, and it never sells a seat twice.', 'It can show films.', 'You can sit on it.']}]}},
-    cafe: {kind: 'npc1', many: 0, craft: 'bake', runs: 'cafe', seat: 'stands', out: [[8, 10]], owns: {cake: 6}, asks: {computers: [{asks: 'Can it add up what a table has to pay?', answers: ['Yes, in no time.', 'It can bake cake.', 'Only with small tables.']}]}},
+    cinema: {kind: 'npc1', many: 0, craft: 'film', runs: 'cinema', seat: 'stands', out: [[10, 13]], owns: {ticket: 6}, asks: {computers: [{asks: 'Can it write down who sits where?', answers: ['Yes, and it never sells a seat twice.', 'It can show films.', 'You can sit on it.']}]}},
+    cafe: {kind: 'npc1', many: 0, craft: 'bake', runs: 'cafe', seat: 'stands', out: [[14, 17]], owns: {cake: 6}, asks: {computers: [{asks: 'Can it add up what a table has to pay?', answers: ['Yes, in no time.', 'It can bake cake.', 'Only with small tables.']}]}},
     none: {kind: 'npc2', many: 8, seat: 'sits', out: [[9, 12.5], [13, 17.5]], goes: ['seek', 'seek', 'garden', 'seek', 'treat'], asks: {computers: [{asks: 'I have no work. What would I do with it?', answers: ['You can learn something that people pay for.', 'You can look at it.', 'I do not know either.']}]}},
 }
 /** The hours that people keep. Everybody has one of these, a little earlier or later */
@@ -370,11 +378,14 @@ export const NPCS: NpcData[] = peopleOf(PLAN)
 // ── ages ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** An age: what one can make in it, and what people want, says so itself with `age`. The first is where you begin */
-export interface Age {name: string, /** to get there. The cash goes to the people around you */ costs: Amounts, /** what is new, in a sentence */ news: string}
+export interface Age {name: string, /** to get there. The cash goes to the people around you */ costs: Amounts, /** what is new, in a sentence */ news: string, /** so much faster is all work in your office */ speeds?: number}
 export const AGES: Age[] = [
     {name: 'Garage Age', costs: {}, news: ''},
-    {name: 'Desktop Age', costs: {cash: 250}, news: 'Now you can build desktops: a computer with a program in it. Everybody will want one, also those who have an old computer.'},
+    {name: 'Desktop Age', costs: {cash: 250}, news: 'Now you can build desktops: a computer with a program in it. Everybody will want one, also those who have an old computer. And all work in your office goes twice as fast.', speeds: 2},
+    {name: 'Network Age', costs: {cash: 500}, news: 'Now you can connect homes with cable. Who has a desktop there is online, and pays you every morning. And work goes faster again.', speeds: 3},
 ]
+/** Somebody is online with a desktop in a home that is connected. For that they pay so much cash each day at this hour. With so many online you have won */
+export const ONLINE = {pays: 4, at: 8, wins: 20, /** pieces of the way with one roll of cable */ roll: 3}
 
 // ── programs: all of it hangs on this ────────────────────────────────────────────────────────────────────────────────
 
@@ -389,6 +400,6 @@ export function withoutPrograms() {
     out(PLACES, 'desk', 'disks', 'rack')
     WISHES.splice(0, WISHES.length, ...WISHES.filter(w => w.what !== 'programs'))
     FLOWS.desktop.takes = {computer: 2, energy: 12}
-    AGES[1].news = 'Now you can build desktops, out of two computers each. Everybody will want one, also those who have an old computer.'
+    AGES[1].news = 'Now you can build desktops, out of two computers each. Everybody will want one, also those who have an old computer. And all work in your office goes twice as fast.'
 }
 if (!PROGRAMS) withoutPrograms()

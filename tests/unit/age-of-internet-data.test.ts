@@ -189,7 +189,7 @@ describe('Age of Internet: adding to the tables', () => {
     it('programs can be taken out with one switch: nothing of them is left, and the game goes on without them', async() => {
         const sim: any = await load(d => d.withoutPrograms()), g = sim.createGame(4), said = JSON.stringify([sim.TYPES, sim.RESOURCES, sim.FLOWS, sim.PLACES, sim.WISHES])
         expect(said).not.toMatch(/program|canCode|disk/i)
-        expect([sim.canCode(g), Object.keys(g.places)]).toEqual([false, ['heap', 'parts', 'done', 'stand', 'posts', 'woodpile']])
+        expect([sim.canCode(g), Object.keys(g.places)]).toEqual([false, ['heap', 'parts', 'done', 'cables', 'stand', 'posts', 'woodpile']])
         // from an old television to a neighbour who has all that they want
         const wants = [{type: 'build', once: true}, {type: 'stand', x: 28000, y: 29500}, {type: 'stock', once: true}, {type: 'tend'}]
         for (const o of wants) {

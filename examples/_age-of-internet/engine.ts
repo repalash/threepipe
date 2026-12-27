@@ -38,6 +38,9 @@ export interface Doer extends Person {
     opened: boolean
     /** At work now */
     busy: boolean
+    /** The piece of cable that they put up now, a place in WIRES, and for how many the roll was used */
+    wire?: number
+    used?: number
     /** On the way to buy food: who from, a place in `npcs` */
     from?: number
 }
@@ -69,7 +72,7 @@ export interface Worker extends Doer {
     wait: number
 }
 export type Doing = 'home' | 'eats' | 'bed' | 'sleeps' | 'strolls' | 'comes' | 'looks' | 'asks' | 'thinks' | 'pays' | 'fetches' | 'brings' | 'shops' | 'buys' | 'back' | 'reads' | 'works'
-export interface Goal extends Point {what: ErrandId, stay: number, looks: Point, /** a neighbour, by their place in the list */ who?: number}
+export interface Goal extends Point {what: ErrandId, stay: number, looks: Point, /** a neighbour, by their place in the list */ who?: number, /** the job post that they want to read */ post?: number}
 export interface Npc extends Person {
     /** Their place in NPCS and HOMES */
     id: number
@@ -114,7 +117,7 @@ export interface Npc extends Person {
     tired: boolean
 }
 /** A table: what is being made there, or lies there finished, and what lies there until all is there that the work takes. And the program that somebody writes at the computer on it */
-export interface Desk {work?: Work, ready?: ResourceId, lies: Amounts, code?: Work}
+export interface Desk {work?: Work, ready?: ResourceId, lies: Amounts, code?: Work, /** the poles that they put up now */ poles?: Work}
 export interface Stand extends Point {
     /** The planks are there, and it is being built */
     work?: Work
@@ -144,13 +147,19 @@ export interface Game {
     /** Which age it is, a place in AGES, and the plan for the next one, once it is paid */
     age: number
     plan?: Work
+    /** Which pieces of the cable are there */
+    wires: boolean[]
+    /** Enough people are online: you have won, and can go on */
+    won?: boolean
+    /** What came in for being online this morning */
+    bill?: number
     /** Which squares of the field you have seen */
     seen: boolean[]
     /** For the walks people take */
     seed: number
     events: GameEvent[]
 }
-export type GameEvent = 'age' | 'took' | 'laid' | 'step' | 'made' | 'empty' | 'sees' | 'asks' | 'good' | 'poor' | 'routine' | 'skipped' | 'added' | 'opened' | 'hired' | 'quit' | 'paid' | 'left' | 'over' | 'sold' | 'home' | 'trade' | 'stand' | 'put' | 'ate' | 'bought' | 'away' | 'awake' | 'tired'
+export type GameEvent = 'age' | 'online' | 'bill' | 'won' | 'took' | 'laid' | 'step' | 'made' | 'empty' | 'sees' | 'asks' | 'good' | 'poor' | 'routine' | 'skipped' | 'added' | 'opened' | 'hired' | 'quit' | 'paid' | 'left' | 'over' | 'sold' | 'home' | 'trade' | 'stand' | 'put' | 'ate' | 'bought' | 'away' | 'awake' | 'tired'
 
 // ── the time ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -319,10 +328,10 @@ const lengthOf = remembered((flow: MakeId) => (FLOWS[flow] as Make).steps.reduce
 const takesOut = remembered((flow: MakeId) => each(needs(flow, true)))
 /** Has none left of something that the work takes out of them: then it stands still */
 export const isSpent = (p: Person, flow: MakeId) => takesOut(flow).some(([k]) => amount(p.has, k) <= 0)
-/** A tick of work. `step`: one is done, `made`: all of them. What it gives is counted; where it goes is up to who calls */
-export function work(g: Game, p: Person, w: Work): 'step' | 'made' | undefined {
+/** A tick of work, so many times as fast. `step`: one is done, `made`: all of them. What it gives is counted; where it goes is up to who calls */
+export function work(g: Game, p: Person, w: Work, times = 1): 'step' | 'made' | undefined {
     if (isSpent(p, w.flow)) return
-    const {steps, gives, even, teaches} = FLOWS[w.flow] as Make, speed = even ? 1 : workSpeed(p)
+    const {steps, gives, even, teaches} = FLOWS[w.flow] as Make, speed = even ? 1 : workSpeed(p) * times
     for (const [k, n] of takesOut(w.flow)) for (const o of things(k)) gain(g, p, o, -n * speed / lengthOf(w.flow))
     w.done += speed
     if (w.done < steps[w.step].ticks) return

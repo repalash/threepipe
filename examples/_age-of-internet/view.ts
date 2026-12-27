@@ -1,15 +1,15 @@
 /** The picture of the game, drawn with threepipe. It reads the state and never changes it. */
 import {
     BufferGeometry, CanvasTexture, CircleGeometry, Color, DirectionalLight2, HemisphereLight2, InstancedMesh2, Matrix4, Mesh, Object3D, OrthographicCamera2,
-    PhysicalMaterial, PlaneGeometry, Quaternion, RingGeometry, SRGBColorSpace, ThreeViewer, UnlitMaterial, Vector3,
+    PhysicalMaterial, PlaneGeometry, Quaternion, RingGeometry, SphereGeometry, SRGBColorSpace, ThreeViewer, UnlitMaterial, Vector3,
 } from 'threepipe'
 import {
-    ageGeometry, appleGeometry, benchGeometry, buildingGeometry, closedGeometry, coinsGeometry, crateGeometry, FLOOR, flowerGeometry, garageGeometry, garageLightGeometry, gardenGeometry, glowGeometry, heapGeometry, inYours, lampGeometry, lookOf, officeGeometry,
-    personGeometry, pieceGeometry, planksGeometry, Pose, STAND_TOP, standGeometries, tableGeometry, thingGeometry, treeGeometry, tuftGeometry, tvGeometry, windowsGeometry, woodGeometry, workGeometry, YOU,
+    ageGeometry, alongWire, appleGeometry, benchGeometry, buildingGeometry, closedGeometry, coinsGeometry, crateGeometry, FLOOR, flowerGeometry, garageGeometry, garageLightGeometry, gardenGeometry, glowGeometry, heapGeometry, inYours, lampGeometry, lookOf, officeGeometry,
+    personGeometry, pieceGeometry, planksGeometry, Pose, STAND_TOP, standGeometries, tableGeometry, thingGeometry, treeGeometry, tuftGeometry, tvGeometry, windowsGeometry, wireGeometry, woodGeometry, workGeometry, YOU,
 } from './models.js'
 import {
-    AGES, count, craftOf, Desk, EACH, eyes, FIELD, FLOWS, Game, GARAGE, GARDENS, HAS_TABLE, HEAPS, HOMES, hourOf, IN, inOffice, isBuilt, isFound, isOpen, isResting, isSeen, lifeOf, Make, MakeId, NPCS, OFFICE, onPath, OUT, owns, packs, PATHS, Person, PIECES, PLACES, Point, POSTS, RACK, Rect,
-    ResourceId, SEEN, sees, SHELF, SQUARE, spotOf, STAND, TABLES, team, things, TradeId, trait, TREES, waresOf, WOOD,
+    AGES, count, craftOf, Desk, EACH, eyes, FIELD, FLOWS, Game, GARAGE, GARDENS, HAS_TABLE, HEAPS, HOMES, hourOf, IN, isConnected, inOffice, isBuilt, isFound, isOpen, isResting, isSeen, lifeOf, Make, MakeId, NPCS, OFFICE, onPath, OUT, owns, packs, PATHS, Person, PIECES, PLACES, Point, POSTS, RACK, Rect,
+    ResourceId, ROUTES, SEEN, sees, SHELF, SQUARE, spotOf, STAND, TABLES, team, things, TradeId, trait, TREES, waresOf, WIRES, WOOD,
 } from './sim.js'
 
 const mm = 0.001, GRASS = '#a7bd68'
@@ -60,6 +60,10 @@ export class GameView {
     private _light!: Mesh
     /** What each age adds to your land */
     private _ages: Mesh[] = []
+    private _wires: Mesh[] = []
+    /** What runs through the cables to the homes that are connected */
+    private _pulses: {mesh: Mesh, way: Vector3[], long: number}[] = []
+    private _cables: Spot[] = []
     /** The lit windows of each family */
     private _windows: {mesh: Mesh, people: number[], house: Rect}[] = []
     private _night = new Color('#7f9dff')
@@ -303,6 +307,24 @@ export class GameView {
             const m = this._mesh(ageGeometry(i))
             m.position.set(mid.x, 0, mid.y)
             return m
+        })
+        this._wires = WIRES.map(w => this._mesh(wireGeometry(w)))
+        const shines = new UnlitMaterial({color: '#ffcf1a'})
+        this._pulses = ROUTES.map(({wires}) => {
+            // from pole to pole, whichever way round a piece was given
+            const way: Vector3[] = []
+            for (const i of wires) {
+                const points = alongWire(WIRES[i]).map(p => new Vector3(p[0], p[1] + 0.14, p[2])), last = way[way.length - 1]
+                if (last && last.distanceTo(points[0]) > last.distanceTo(points[points.length - 1])) points.reverse()
+                way.push(...points)
+            }
+            const mesh = this._mesh(this._shape('pulse', () => new SphereGeometry(0.2, 10, 8) as any), this._root, shines)
+            mesh.castShadow = mesh.receiveShadow = false
+            return {mesh, way, long: way.slice(1).reduce((n, p, i) => n + p.distanceTo(way[i]), 0)}
+        })
+        this._cables = Array.from({length: PLACES.cables.room}, (_, i) => {
+            const p = spotOf({} as Game, 'cables', i)
+            return this._spot(this._root, p.x * mm, FLOOR, p.y * mm, 1.1)
         })
         // the office: a floor, and a table for everybody
         this._mesh(officeGeometry()).position.set(OFFICE.x * mm, 0, OFFICE.y * mm)
@@ -670,6 +692,21 @@ export class GameView {
             this._rack.forEach((o, i) => this._put(o, g.places.rack?.[i]))
         }
         this._yard.forEach((o, i) => this._put(o, g.places.done[i]))
+        this._cables.forEach((o, i) => this._put(o, g.places.cables[i]))
+        this._wires.forEach((m, i) => m.visible = g.wires[i])
+        this._pulses.forEach(({mesh, way, long}, i) => {
+            mesh.visible = isConnected(g, i)
+            if (!mesh.visible) return
+            let left = (now * 14 + i * 17) % long
+            for (let k = 1; k < way.length; k++) {
+                const d = way[k].distanceTo(way[k - 1])
+                if (left <= d || k === way.length - 1) {
+                    mesh.position.lerpVectors(way[k - 1], way[k], Math.min(1, left / Math.max(d, 0.01)))
+                    break
+                }
+                left -= d
+            }
+        })
         this._disks.forEach((o, i) => this._put(o, g.places.disks?.[i]))
         const all = team(g)
         // on each table: a television that is taken apart, its pieces, and the computer they become

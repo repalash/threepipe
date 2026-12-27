@@ -3,7 +3,7 @@ import {describe, expect, it, vi} from 'vitest'
 // a small field: the big one is in age-of-internet-field.test.ts
 vi.mock('../../examples/_age-of-internet/data', async(load) => (await import('./age-of-internet-small')).small(await load()))
 import {
-    agePrice, AGES, amount, asking, AT_BED, can, canCode, canMake, canMove, canPlace, clock, count, craftOf, createGame as newGame, DAY, DOOR, energyOf, fedOf, FIELD, findPath, FLOWS, forSale, Game, GameEvent, GARAGE, GARDENS, grower, HAS_TABLE, hired, HOMES, HOUR, hourOf, IN, isBuilt, isConvinced, isLow, isMine, isOpen, isOutdated, isTired, Job, keeper, Make, nextAge, NPCS, onGrass, onPath, onStand, Order, OUT, owns, packOf, packs, Person, PLACES, postsLeft, priceOf, progress, questionOf, ResourceId, RESOURCES, RoutineId, ROUTINES, step, stepOf, stuck, TABLE, TABLES, team, things, TICKS, TIME, timeLeft, total, waresOf, WISHES, wishOf, workSpeed, yours,
+    agePrice, AGES, amount, isConnected, online, ONLINE, ROUTE_OF, ROUTES, WIRES, asking, AT_BED, can, canCode, canMake, canMove, canPlace, clock, count, craftOf, createGame as newGame, DAY, DOOR, energyOf, fedOf, FIELD, findPath, FLOWS, forSale, Game, GameEvent, GARAGE, GARDENS, grower, HAS_TABLE, hired, HOMES, HOUR, hourOf, IN, isBuilt, isConvinced, isLow, isMine, isOpen, isOutdated, isTired, Job, keeper, Make, nextAge, NPCS, onGrass, onPath, onStand, Order, OUT, owns, packOf, packs, Person, PLACES, postsLeft, priceOf, progress, questionOf, ResourceId, RESOURCES, RoutineId, ROUTINES, step, stepOf, stuck, TABLE, TABLES, team, things, TICKS, TIME, timeLeft, total, waresOf, WISHES, wishOf, workSpeed, yours,
 } from '../../examples/_age-of-internet/sim'
 
 /** A game in which you do nothing by yourself, but for these routines */
@@ -383,7 +383,7 @@ describe('Age of Internet: you and a garage', () => {
         const g = createGame()
         expect(step(g, [{type: 'buy'}]).events).toContain('empty')
         give(g.you, 'cash', 17)
-        run(g, o => hourOf(o) >= 12 && can(o, {type: 'buy'}), [], 300)
+        run(g, o => hourOf(o) >= 17 && can(o, {type: 'buy'}), [], 300)
         const had0 = grower(g).id, before = cash(g.npcs[had0])
         expect(run(g, o => !o.you.job, [{type: 'buy'}], 300)).toEqual(['bought'])
         expect([cash(g.you), food(g.you)]).toEqual([7, 4 + 2 * MEALS])
@@ -945,9 +945,33 @@ describe('Age of Internet: the next age', () => {
         expect([count(g.places.done, 'computer'), count(g.places.disks)]).toEqual([0, 0])
     })
 
+    it('an office full of old computers does not stop you: a desktop takes the place of one', () => {
+        const g = later(PLACES.done.room)
+        g.places.disks.fill(undefined)
+        g.places.disks[0] = 'program'
+        g.net.program = 1
+        expect([onGrass(g), can(g, desktop[0])]).toEqual([PLACES.done.room, true])
+        run(g, o => count(o.places.done, 'desktop') === 1, desktop)
+        expect(onGrass(g)).toBe(PLACES.done.room)
+    })
+
+    it('job posts are the first thing that people without work go for, however far they live', () => {
+        const g = createGame()
+        g.you.has.cash = g.net.cash = 500
+        g.places.posts[0] = 'post'
+        g.net.post = 1
+        run(g, o => hired(o).length === 1, [], DAY / TICKS)
+        expect(count(g.places.posts, 'post')).toBe(0)
+    })
+
     it('from then on people want the desktop: old computers stay in the office, and the old one of who buys it goes to a scrap heap', () => {
         const g = later(1), [n] = g.npcs
         g.places.disks[0] = undefined
+        // not before you have made one: until then they buy what they know
+        step(g)
+        expect([isOutdated(g, 'computer'), wishOf(n)!.what]).toEqual([false, 'computers'])
+        give(g.you, 'canDesktop', 1)
+        run(g, o => o.npcs.every(p => p.age === 1), [], 2 * DAY)
         expect(g.npcs.every(o => o.age === 1 && wishOf(o)!.what === 'desktops')).toBe(true)
         // nobody carries an old one to the stand
         run(g, isBuilt, stand)
@@ -974,7 +998,7 @@ describe('Age of Internet: your routines', () => {
     it('some are there at the start; the others come when you have done it yourself for the first time', () => {
         const g = newGame(), mine = () => Object.keys(g.you.routines)
         step(g)
-        expect(mine()).toEqual(['night', 'hungry', 'shopping', 'tired'])
+        expect(mine()).toEqual(['night', 'hungry', 'shopping', 'tired', 'answer'])
         for (const o of Object.values(ROUTINES)) if (o.does !== 'answer') expect(FLOWS[o.does], o.does).toBeTruthy()
         run(g, o => onGrass(o) === 1, make)
         run(g, isBuilt, stand)
@@ -982,15 +1006,7 @@ describe('Age of Internet: your routines', () => {
         expect(mine()).not.toContain('morning')
         const events = run(g, isOpen, tend)
         step(g)
-        expect([mine().includes('morning'), mine().includes('answer'), [...events, ...g.events].includes('added')]).toEqual([true, false, true])
-        // the first question is up to you
-        while (!someoneAsks(g)) {
-            fine(g)
-            step(g)
-        }
-        step(g, answer(g, false))
-        step(g)
-        expect(mine()).toContain('answer')
+        expect([mine().includes('morning'), [...events, ...g.events].includes('added')]).toEqual([true, true])
         // removed: it does not come back by itself, however often you answer
         step(g, [{type: 'routine', id: 'answer', set: 'remove'}])
         for (let i = 0; i < 3 * DAY; i++) {
@@ -1445,5 +1461,93 @@ describe('Age of Internet: those who work for you', () => {
         live(g, [{type: 'task', who: w.id, job: 'stand', x: HERE.x + 2000, y: HERE.y}])
         for (let i = 0; i < DAY && !isBuilt(g); i++) live(g)
         expect([isBuilt(g), w.task]).toEqual([true, {job: 'fetch'}])
+    })
+})
+
+describe('Age of Internet: the network', () => {
+    const network = () => {
+        const g = createGame()
+        g.age = 2
+        for (const n of g.npcs) n.age = 2
+        return g
+    }
+    const all = (g: Game) => ROUTES.map((_, i) => i).filter(i => isConnected(g, i))
+
+    it('every home can be connected, the way to each begins at the office, and pieces are shared', () => {
+        expect(ROUTES.length).toBeGreaterThan(1)
+        for (const {wires} of ROUTES) expect([wires[0], new Set(wires).size]).toEqual([0, wires.length])
+        expect(ROUTES.reduce((n, o) => n + o.wires.length, 0)).toBeGreaterThan(WIRES.length)
+        // and a piece begins where the one before ends
+        for (const {wires} of ROUTES) for (let i = 1; i < wires.length; i++) {
+            const ends = [WIRES[wires[i - 1]].line, WIRES[wires[i]].line].map(l => [l[0], l[l.length - 1]].map(q => `${q.x} ${q.y}`))
+            expect(ends[0].some(q => ends[1].includes(q)), wires.join()).toBe(true)
+        }
+    })
+
+    it('cable comes out of an old television, not before that age', () => {
+        const g = network()
+        g.age = 1
+        expect([can(g, {type: 'wire'}), can(g, {type: 'connect'})]).toEqual([false, false])
+        g.age = 2
+        run(g, o => count(o.places.cables, 'cable') === 1, [{type: 'wire', once: true}])
+        expect([count(g.places.cables, 'cable'), amount(g.you.has, 'canWire')]).toEqual([1, 1])
+        expect(lost(g, createGame())).toEqual([])
+    })
+
+    it('one roll is enough for three pieces, the nearest home comes first, and who has a desktop there pays every morning', () => {
+        const g = network()
+        for (let i = 0; i < PLACES.cables.room; i++) g.places.cables[i] = 'cable'
+        g.net.cable = PLACES.cables.room
+        for (let i = 0; i < 6 && !all(g).length; i++) {
+            g.you.has.energy = g.you.has.fed = 100
+            run(g, o => !!all(o).length || !o.you.job, [{type: 'connect', once: true}], 4000)
+        }
+        const [first] = all(g), used = g.wires.filter(Boolean).length
+        expect(ROUTES[first].wires.length).toBe(Math.min(...ROUTES.map(o => o.wires.length)))
+        expect(PLACES.cables.room - count(g.places.cables, 'cable')).toBe(Math.ceil(used / ONLINE.roll))
+        // nobody has a desktop yet
+        expect(online(g)).toBe(0)
+        const who = g.npcs.filter(n => ROUTE_OF[n.id] === first)
+        for (const n of who) Object.assign(n.has, {desktop: 1, cash: 50})
+        // one somewhere else is not online
+        const other = g.npcs.find(n => !who.includes(n))!
+        give(other, 'desktop', 1)
+        expect(online(g)).toBe(who.length)
+        run(g, o => !o.you.job)
+        const had = cash(g.you), n = online(g)
+        g.you.has.fed = 100
+        const events = run(g, o => hourOf(o) === ONLINE.at, [], 400)
+        expect([events.includes('bill'), g.bill, cash(g.you) - had]).toEqual([true, n * ONLINE.pays, n * ONLINE.pays])
+    })
+
+    it('with enough people online you have won, once, and can go on', () => {
+        const g = network(), wins = ONLINE.wins, live = () => Array.from({length: 3 * TICKS}, () => [...step(g).events]).flat()
+        ONLINE.wins = 3
+        g.wires.fill(true)
+        for (const n of g.npcs.slice(0, 2)) n.has.desktop = 1
+        expect(live()).not.toContain('won')
+        for (const n of g.npcs) n.has.desktop = 1
+        expect(run(g, o => !!o.won, [], 3)).toContain('won')
+        expect(live()).not.toContain('won')
+        expect(g.over).toBeFalsy()
+        ONLINE.wins = wins
+    })
+
+    it('a worker whose cable is missing makes some, and gets the old television for it', () => {
+        const g = network()
+        Object.assign(g.you.has, {canFetch: 1, canWire: 1, canConnect: 1, cash: 500})
+        g.net.cash = 500
+        g.places.parts.fill(undefined)
+        g.net.tv = -count(createGame().places.parts, 'tv')
+        const w = {job: 'connect'} as {job: Job}
+        g.you.task = w
+        const did = new Set<string>()
+        for (let i = 0; i < DAY && !g.wires.some(Boolean); i++) {
+            g.you.has.energy = g.you.has.fed = 100
+            step(g)
+            did.add(g.you.job ?? '')
+        }
+        expect([...did].filter(o => ['fetch', 'wire', 'connect'].includes(o))).toEqual(['fetch', 'wire', 'connect'])
+        expect(g.wires[0]).toBe(true)
     })
 })

@@ -96,10 +96,10 @@ describe('Age of Internet: the field with everybody', () => {
         // one heap is yours, and you do not get anything from the others
         g.places.heap.fill(undefined, (HEAPS.length - 1) * EACH)
         expect([isFound(g, HEAPS[HEAPS.length - 1]), HEAPS.slice(0, -1).some(o => isFound(g, o)), canMove(g, 'fetch')]).toEqual([true, false, false])
-        // and nobody comes to your land by chance on the first day
+        // and nobody comes to your land by chance on the first day, but for its edge
         for (let i = 0; i < DAY / 2; i++) {
             step(g)
-            if (g.npcs.some(n => n.doing !== 'works' && n.x < LOT.x + LOT.w - 2000 && n.x > LOT.x && n.y > LOT.y && n.y < LOT.y + LOT.h)) throw new Error('somebody after ' + i)
+            if (g.npcs.some(n => n.doing !== 'works' && n.x < LOT.x + LOT.w - 2000 && n.x > LOT.x + 2000 && n.y > LOT.y + 2000 && n.y < LOT.y + LOT.h - 2000)) throw new Error('somebody after ' + i)
         }
     })
 

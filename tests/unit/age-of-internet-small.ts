@@ -3,7 +3,7 @@ export function small(all: any) {
     const PLAN = ['HPT', 'YOC', 'HFH'], plots = (what: string) => all.plots(what, PLAN), {TRADES, LIVES} = all, trades = ['writer', 'puzzler', 'mapper', 'grower', 'none', 'grower', 'none', 'cafe', 'none']
     const NPCS = all.peopleOf(PLAN).map(({name, house, building, floor, family}: any, i: number) => {
         const trade = trades[i], t = TRADES[trade], l = LIVES[i * 3 % LIVES.length], turn = trades.slice(0, i).filter(k => k === trade).length
-        return {...t, trade, name, house, building, floor, family, life: {...l, goes: t.goes ?? l.goes, out: t.turns ? [t.out[turn]] : t.out ?? l.out}, place: t.runs ? plots('C')[0] : undefined, owns: {cash: 45 + i * 11 % 40, ...t.owns}}
+        return {...t, trade, name, house, building, floor, family, life: {...l, goes: t.goes ?? l.goes, out: t.turns ? [t.out[turn * 2]] : t.out ?? l.out}, place: t.runs ? plots('C')[0] : undefined, owns: {cash: 45 + i * 11 % 40, ...t.owns}}
     })
     Object.assign(all.PLACES.parts, {room: 3, start: {tv: 3}})
     Object.assign(all.PLACES.done, {room: 3, start: {}})

@@ -89,9 +89,14 @@ export const GARDENS: Garden[] = Object.keys(KINDS).flatMap(k => plots(k)).map(p
 })
 const benchRect = ({x, y, looks}: Garden['benches'][0]): Rect => looks.x ? {x: looks.x > 0 ? x - 750 : x + 300, y: y - 600, w: 450, h: 1200} : {x: x - 600, y: looks.y > 0 ? y - 750 : y + 300, w: 1200, h: 450}
 /** Paths, as lines: one from your door past your office and off your lot, and on from there to every place, the nearest first, each the shortest way along the plots to where there is a path already. One can walk anywhere, but on a path it goes better */
+/** A piece of the way that a cable takes, from one end to the other */
+export interface Wire {line: Point[]}
+const NET: {ways: number[][], homes: {col: number, row: number, x: number, y: number, at: number}[], wide: number} = {ways: [], homes: [], wide: 1}
 export const PATHS: [number, number][][] = (() => {
     const o = cornerOf({what: '', col: 0, row: 0}), wide = PLAN[0].length + 1, X_ = (col: number) => o.x + col * PLOT.w * MM, Y_ = (row: number) => o.y + ((row + 1) * PLOT.h + 1) * MM, lines: [number, number][][] = []
     const corner = (col: number, row: number) => row * wide + col, done = new Set([corner(HOME.col, HOME.row), corner(HOME.col + 1, HOME.row), corner(HOME.col + 2, HOME.row)])
+    NET.wide = wide
+    NET.ways.push([HOME.col, HOME.col + 1, HOME.col + 2].map(col => corner(col, HOME.row)))
     lines.push([[AT_BED.x, 25200], [AT_BED.x, Y_(HOME.row)]], [[AT_BED.x, Y_(HOME.row)], [X_(HOME.col + 2), Y_(HOME.row)]], [[OFFICE.x + OFFICE.w / 2, OFFICE.y + OFFICE.h], [OFFICE.x + OFFICE.w / 2, Y_(HOME.row)]], [[AT_BED.x, 26400], [OFFICE.x + 1000, 26400]])
     // every place: where the way to it begins, and its plot
     const places = [...new Map(NPCS.map(({house}, i) => [house.col + ',' + house.row, {x: doorOf(HOMES[i]).x, y: doorOf(HOMES[i]).y + 300, ...house}])).values(), ...['P', 'F', 'M', 'C', 'T'].flatMap(k => plots(k)).map(p => {
@@ -128,6 +133,8 @@ export const PATHS: [number, number][][] = (() => {
         for (let c = end ?? open[0]; c >= 0; c = from.get(c)!) way.push(c)
         const last = way[way.length - 1]
         lines.push([...way.map(c => [X_(c % wide), Y_(Math.floor(c / wide))] as [number, number]), [x, Y_(row)]])
+        NET.ways.push(way)
+        NET.homes.push({col, row, x, y, at: way[0]})
         way.forEach(c => done.add(c))
         done.add(last)
     }
@@ -165,6 +172,7 @@ export const RACK = [-675, 675, 1980]
 export function spotOf(g: Game, place: PlaceId, i: number): Point {
     if (place === 'parts') return IN[i]
     if (place === 'done') return OUT[i]
+    if (place === 'cables') return {x: OFFICE.x + 1000, y: OFFICE.y + 8700 + i * 1050}
     if (place === 'stand') return {x: g.stand!.x + SHELF[i], y: g.stand!.y}
     if (place === 'rack') return {x: g.stand!.x + RACK[i], y: g.stand!.y}
     if (place === 'desk') return {x: TABLES[i].x + 750, y: TABLES[i].y}
@@ -178,6 +186,7 @@ export function beside(g: Game, place: PlaceId, i: number): Point {
     const s = spotOf(g, place, i)
     if (place === 'desk') return atTable(i)
     if (place === 'disks') return AT_DISKS
+    if (place === 'cables') return {x: s.x - 1500, y: s.y}
     return place === 'heap' ? {x: s.x - 700, y: s.y} : place === 'woodpile' ? {x: s.x + 1000, y: s.y} : {x: s.x, y: s.y + 1150}
 }
 
@@ -324,3 +333,39 @@ export function lookAround(g: Game, p: Point) {
 export const isSeen = (g: Game, p: Point) => within(p, FIELD) && g.seen[squareOf(p)]
 /** Any corner of it, or its middle */
 export const isFound = (g: Game, o: Rect) => [[0, 0], [1, 0], [0, 1], [1, 1], [0.5, 0.5]].some(([a, b]) => isSeen(g, {x: o.x + a * o.w, y: o.y + b * o.h}))
+
+// ── cables ───────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** Each piece takes one roll of cable. And for each building with homes the pieces from your office to its door, in order */
+export const [WIRES, ROUTES] = (() => {
+    const o = cornerOf({what: '', col: 0, row: 0}), at = (c: number): Point => ({x: o.x + c % NET.wide * PLOT.w * MM, y: o.y + ((Math.floor(c / NET.wide) + 1) * PLOT.h + 1) * MM}), wires: Wire[] = [], next = new Map<number, [number, number][]>()
+    const root = NET.ways[0][NET.ways[0].length - 1], mid = OFFICE.x + OFFICE.w / 2
+    wires.push({line: [{x: mid, y: OFFICE.y + OFFICE.h}, {x: mid, y: at(root).y}, at(root)]})
+    for (const way of NET.ways) way.slice(1).forEach((b, i) => {
+        const a = way[i]
+        if (next.get(a)?.some(([c]) => c === b)) return
+        const id = wires.push({line: [at(a), at(b)]}) - 1
+        next.set(a, [...next.get(a) ?? [], [b, id]])
+        next.set(b, [...next.get(b) ?? [], [a, id]])
+    })
+    // the shortest way from your office to every corner
+    const from = new Map<number, [number, number] | undefined>([[root, undefined]]), open = [root]
+    for (const c of open) for (const [b, id] of next.get(c) ?? []) if (!from.has(b)) {
+        from.set(b, [c, id])
+        open.push(b)
+    }
+    const routes: {house: Rect, wires: number[]}[] = []
+    HOMES.forEach(({house}, i) => {
+        const {house: plot, building} = NPCS[i], home = NET.homes.find(h => h.col === plot.col && h.row === plot.row)
+        if (building === 'quarters' || !home || routes.some(q => q.house.x === house.x && q.house.y === house.y)) return
+        const pieces: number[] = []
+        for (let c = home.at, step = from.get(c); step; c = step[0], step = from.get(c)) pieces.unshift(step[1])
+        const road = {x: home.x, y: at(home.at).y}
+        // the cable goes along the last wire that is already there, as far as the way to the door
+        routes.push({house, wires: [0, ...pieces, wires.push({line: [at(home.at), road, {x: home.x, y: home.y}]}) - 1]})
+    })
+    return [wires, routes] as const
+})()
+/** Which of the buildings somebody lives in, a place in ROUTES, or -1 */
+export const ROUTE_OF = HOMES.map(({house}) => ROUTES.findIndex(q => q.house.x === house.x && q.house.y === house.y))
+export const isConnected = (g: Game, route: number) => route >= 0 && ROUTES[route].wires.every(i => g.wires[i])

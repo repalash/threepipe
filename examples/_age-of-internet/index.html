@@ -48,6 +48,7 @@
         #help dl { display: grid; grid-template-columns: 148px 1fr; gap: 0 14px; margin: 8px 0 0; font-size: 15px; line-height: 1.3; }
         #help dt, #help dd { margin: 0; padding: 8px 0; border-top: 1px solid #e2ddcc; }
         #help dt { font-weight: 750; }
+        #help p { margin: 12px 0 8px; font-size: 15px; }
         #banner { position: fixed; z-index: 5; left: 50%; top: 38%; transform: translate(-50%, -50%); width: min(560px, calc(100vw - 28px)); padding: 24px 28px 26px; text-align: center; display: grid; gap: 12px; justify-items: center; box-shadow: 0 0 0 6px var(--yellow); }
         #banner b { font-size: 40px; line-height: 1.05; font-weight: 900; letter-spacing: -.01em; }
         #banner span { font-size: 18px; line-height: 1.35; text-wrap: balance; }
@@ -145,6 +146,8 @@
         .big:disabled { background: #f0c4b6; cursor: default; }
         #answers { display: grid; gap: 6px; }
         #answers .big { padding: 7px 14px; line-height: 1.25; text-align: left; }
+        #skills { grid-column: 1; } #say { grid-column: 2; } #map { grid-column: 3; }
+        #skills[hidden] + #say { grid-column: 1 / 3; }
         #map { width: 236px; height: 178px; padding: 6px; touch-action: none; cursor: crosshair; }
 
         /* over the picture */
@@ -178,7 +181,7 @@
             #team { top: calc(124px + env(safe-area-inset-top)); gap: 5px; } #team button { font-size: 14px; }
             #auto { top: calc(124px + env(safe-area-inset-top)); } #auto i { display: none; } #auto > small { display: block; font-size: 13px; padding: 0 3px; }
             #routines { top: calc(64px + env(safe-area-inset-top)); } #routines li { grid-template-columns: 112px 1fr; } #routines li div { grid-column: 2; }
-            #deck { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+            #deck { grid-template-columns: minmax(0, 1fr); gap: 6px; } #deck > #skills, #deck > #say { grid-column: 1; }
             #deck > * { min-height: 0; } #deck > #goal { font-size: 15px; }
             #say { order: -1; padding: 8px 12px 10px; gap: 6px; }
             #skills { grid-template-columns: repeat(5, 1fr); grid-auto-rows: 62px; gap: 5px; padding: 7px; } #skills button svg { width: 28px; height: 28px; } #skills span { font-size: 11px; }
@@ -213,7 +216,7 @@
     <div id="say" class="paper" role="status">
         <div id="head"><div id="who"></div><button type="button" id="none" aria-label="Select nobody">✕</button><div id="body"><div id="fed" role="group" aria-label="Food level"><span></span><i><u></u></i></div><div id="energy" role="group" aria-label="Energy"><span></span><i><u></u></i></div></div></div>
         <div id="now" aria-live="off" hidden></div><p id="line"></p><div id="bar" hidden><i></i></div><div id="answers" role="group" aria-label="Your answers" hidden></div>
-        <div id="do"><button type="button" id="plan" class="big" hidden></button><button type="button" id="later" class="big soft" hidden>Not now</button><button type="button" id="better" class="big" hidden>Build a desktop</button><button type="button" id="code" class="big" hidden>Write a program</button><button type="button" id="fill" class="big" hidden>Put it on your stand</button><button type="button" id="offer" class="big" hidden>Open your stand</button><button type="button" id="letgo" class="big soft" hidden>Let them go</button><button type="button" id="again" class="big" hidden>Start again</button></div>
+        <div id="do"><button type="button" id="plan" class="big" hidden></button><button type="button" id="later" class="big soft" hidden>Not now</button><button type="button" id="wire" class="big" hidden>Make cable</button><button type="button" id="connect" class="big" hidden>Connect a home</button><button type="button" id="better" class="big" hidden>Build a desktop</button><button type="button" id="code" class="big" hidden>Write a program</button><button type="button" id="fill" class="big" hidden>Put it on your stand</button><button type="button" id="offer" class="big" hidden>Open your stand</button><button type="button" id="letgo" class="big soft" hidden>Let them go</button><button type="button" id="again" class="big" hidden>Start again</button></div>
     </div>
     <canvas id="map" class="paper" width="448" height="332" role="img" aria-label="Map of the field. Tap a place to look at it"></canvas>
 </div>
