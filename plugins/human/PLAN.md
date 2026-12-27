@@ -69,7 +69,8 @@ mesh with a painted iris gets the cornea highlight and refraction from an analyt
 
 The question was whether a plugin can light skin in UV space, with shadows and environment light, without a change in
 the core. It can. A material extension and one extra draw, on released threepipe 0.7.0, with a head scan, a directional
-light, an environment and a ball that casts a shadow on the face:
+light, an environment and a ball that casts a shadow on the face
+([the test page](https://files.threepipe.org/b/threepipe/pr-468/demo/skin-uv/index.html)):
 
 - The head with its diffuse light read from the UV map against normal shading, 8 bit per channel, over the head: median
   difference 0, 95% within 1, 99% within 5. The map was 512 x 512.
