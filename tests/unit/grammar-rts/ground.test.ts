@@ -1,4 +1,5 @@
 /** What is done to the ground: brushes and streams (examples/grammar-rts/field/state.ts, stream.ts), and the kinds of sand (sands.ts). */
+import {DataUtils} from 'threepipe'
 import {describe, expect, test} from 'vitest'
 import {Land, type LandLike} from '../../../examples/grammar-rts/field/land.js'
 import {dunes, inland, sea, shore} from '../../../examples/grammar-rts/field/sands.js'
@@ -115,5 +116,23 @@ describe('a crop', () => {
         const s = new GroundState(land())
         s.dab('sow', 0, 0, 4)
         expect(at(s, 0, 0)).toEqual([255, 255, 0])
+    })
+})
+
+describe('water', () => {
+    const at = (s: GroundState, x: number, z: number) => { const [i, j] = s.rect(x, z, x, z); return DataUtils.fromHalfFloat((s.levels.image.data as Uint16Array)[j * s.n + i]) }
+    test('its level is known where the land lies lower, and nowhere else', () => {
+        const l = land(), s = new GroundState(l)
+        for (let k = 0; k < 8; k++) s.dab('dig', 0, 0, 6)
+        expect(s.wet).toBe(false)
+        s.flood(0, 0, 40, -0.8)
+        expect(s.wet).toBe(true)
+        expect(at(s, 0, 0)).toBeCloseTo(-0.8, 2)
+        expect(at(s, 12, 0)).toBeCloseTo(-99, 0)
+    })
+    test('a stream has its own level all along', () => {
+        const l = land(), s = new GroundState(l), c = course(S, 4, (x, z) => l.height(x, z))!
+        carve(c, s, [])
+        for (const p of c.points.slice(4, -4)) expect(at(s, p.x, p.z)).toBeCloseTo(p.level, 1)
     })
 })

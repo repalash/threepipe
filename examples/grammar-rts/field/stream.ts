@@ -37,7 +37,7 @@ export function course(at: number[], wide: number, height: (x: number, z: number
     for (const [a, b] of p) for (let d = Math.hypot(a - x, b - z); d >= STEP; d = Math.hypot(a - x, b - z)) { x += (a - x) / d * STEP; z += (b - z) / d * STEP; out.push([x, z]) }
     if (out.length < 6) return null
     if (height(...out[out.length - 1]) > height(...out[0]) + 0.3) out.reverse()
-    const deep = Math.min(0.9, 0.28 + wide * 0.13), under = 0.16, points = out.map(([a, b], k) => {
+    const deep = Math.min(2.2, 0.34 + wide * 0.23), under = 0.16, points = out.map(([a, b], k) => {
         const [c, d] = out[Math.max(0, k - 2)], [e, f] = out[Math.min(out.length - 1, k + 2)], l = Math.hypot(e - c, f - d) || 1
         return {x: a, z: b, level: 0, dx: (e - c) / l, dz: (f - d) / l}
     })
@@ -90,11 +90,12 @@ export function carve(c: Course, state: GroundState, stones: Rock[]): [number, n
         const q = c.points[k], at = (j + rect[1]) * n + i + rect[0], was = land.samples[at * 2], wide = width(c, k) / 2
         if (d < 0) land.samples[at * 2] = Math.min(was, q.level - c.deep * Math.min(1, (-d / Math.max(0.6, wide * 0.8))) ** 0.7)
         else if (d < bank) { const t = d / bank, s = t * t * (3 - 2 * t); land.samples[at * 2] = Math.max(q.level + 0.05 * Math.min(1, d * 4), (q.level + 0.05) * (1 - s) + was * s) }
+        if (d < 1) state.level(at, q.level)
         const near = Math.round(255 * (1 - Math.max(0, d) / REACH))
         if (near > data[at * 4]) { data[at * 4] = near; data[at * 4 + 1] = Math.max(1, Math.round(255 * k / c.points.length)) }
     }
     for (const s of stones) state.rock(s.x, s.z, s.size * 0.42)
-    state.map.needsUpdate = true
+    state.map.needsUpdate = state.levels.needsUpdate = true
     return rect
 }
 
@@ -146,6 +147,8 @@ const FLOWS = /* glsl */`#include <color_fragment>
     foam = max(foam, smoothstep(0.35, 0.75, wake) * strands * 0.75);
     // its edge: a thin line that comes and goes; white where it falls; white at its front while it runs in
     foam = max(foam, (1.0 - smoothstep(0.015, 0.05, labDepth)) * smoothstep(0.35, 0.6, labNoise(vec2(s * 0.8 - t * 0.5, 3.0))) * 0.8);
+    // (a few long threads of it drift along anywhere)
+    foam = max(foam, 0.55 * strands * smoothstep(0.60, 0.78, labNoise(vec2(s * 0.16 - t * 0.55, a * 0.8 + 30.0))));
     foam = max(foam, vStream.z * strands * smoothstep(0.45, 0.7, labNoise(vec2(s * 0.45 - t * 0.9, a * 1.2))) * 0.9);
     foam = max(foam, (1.0 - smoothstep(0.1, 1.1, since)) * (0.4 + 0.6 * strands));
     labFoam = clamp(foam, 0.0, 1.0);
@@ -153,6 +156,11 @@ const FLOWS = /* glsl */`#include <color_fragment>
     labSandy = waterSand * vec3(0.55, 0.52, 0.48);
     labWaterDeep = waterDeep;
     labWaterPale = waterPale;
+    float fine = 1.0 - smoothstep(0.03, 0.16, fwidth(px.x) + fwidth(px.y));
+    vec2 slope = labSlopes(vec2(a * 1.6, s * 1.1), t * (1.1 + vStream.z), fine) * (0.85 + 0.6 * vStream.z) * smoothstep(-0.03, 0.4, labDepth);
+    vec2 tilt = vFlow * slope.y + vec2(-vFlow.y, vFlow.x) * slope.x;
+    labWave = vec3(-tilt.x, 1.0, -tilt.y);
+    labClearWater = 1.0;
 }`
 
 type Uniforms = Record<string, {value: unknown}>
@@ -168,12 +176,12 @@ export class Streams {
     constructor(private _water_: Uniforms, private _state: Uniforms, readonly uniforms: StreamUniforms) { this.root.name = 'Streams' }
 
     private _material(fresh: boolean) {
-        const m = new PhysicalMaterial({color: new Color(0.03, 0.06, 0.06), roughness: 0.12})
+        const m = new PhysicalMaterial({color: new Color(0.03, 0.06, 0.06), roughness: 0.12, transmission: 1, thickness: 0})
         m.name = 'Stream water'
         m.userData.disposeOnIdle = false
         m.userData.renderToGBuffer = false
         ;(m as unknown as IMaterial).registerMaterialExtensions([{
-            extraUniforms: {...this._water_, ...this._state, streamFresh: {value: fresh ? 1 : 0}}, isCompatible: () => true, computeCacheKey: 'field-stream-2', priority: -10,
+            extraUniforms: {...this._water_, ...this._state, streamFresh: {value: fresh ? 1 : 0}}, isCompatible: () => true, computeCacheKey: 'field-stream-4', priority: -10,
             parsVertexSnippet: 'attribute vec4 stream; attribute vec2 flow; varying vec4 vStream; varying vec2 vFlow;',
             parsFragmentSnippet: 'varying vec4 vStream; varying vec2 vFlow; uniform float streamFresh; uniform sampler2D waterBed; uniform vec2 waterFrom; uniform float waterSize, waterClear; uniform vec3 waterDeep, waterPale, waterSand; uniform vec2 borderFrom; uniform float borderSize;' + STATE,
             shaderExtender: (s: {vertexShader: string, fragmentShader: string}) => {

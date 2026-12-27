@@ -47,7 +47,7 @@ describe('a rocky coast', () => {
         for (let x = -40; x <= 40; x += 4) for (let z = -40; z <= 40; z += 4) if (relief.cover(x, z) > 0.6) { expect(relief.slope(x, z, 1)[2]).toBeLessThan(0.62); expect(relief.at(x, z)).toBeGreaterThan(2.4) }
     })
     test('its blocks stand where it is steep, large and small, none in the place of another', () => {
-        const big = all.filter(b => !b.plain)
+        const big = all.filter(b => !b.loose)
         expect(big.length).toBeGreaterThan(150)
         expect(all.length).toBeGreaterThan(big.length)
         expect(big.some(b => b.wide > 4) && big.some(b => b.wide < 1.6)).toBe(true)

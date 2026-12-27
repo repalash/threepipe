@@ -12,7 +12,7 @@ import {bit} from '../view/figure-rig.js'
 import {placeNames, seenBox} from './names.js'
 import type {Field} from '../field/field.js'
 import {random} from '../looklab/plants.js'
-import {dressMaterial, KIND, type Surface} from '../looklab/style.js'
+import {dressMaterial, KIND, type Surface, UNDER} from '../looklab/style.js'
 import {soldier} from './older.js'
 import type {Item, Table} from './table.js'
 
@@ -247,6 +247,10 @@ export class Alone {
         u.waterSand.value.set(t.colour('sand-soil', 'colour'))
         u.waterClear.value = t.number('water', 'clear')
         u.waterFoam.value = t.number('water', 'foam')
+        u.waterOwn.value = 1
+        UNDER.labUnderPale.value.set(t.colour('water', 'pale'))
+        UNDER.labUnderDeep.value.set(t.colour('water', 'deep'))
+        UNDER.labUnderClear.value = Math.max(0.05, t.number('water', 'clear'))
         this._waterMat ??= waterMaterial(u)
         return new Mesh(new BoxGeometry(side, 0.001, side).translate(0, level, 0), this._waterMat)
     }

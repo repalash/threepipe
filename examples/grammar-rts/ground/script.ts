@@ -14,7 +14,7 @@ const LANDS: Record<string, Lie> = {
     meadow: {name: 'Meadow', kind: 'dry-sand', sand: 0, still: false, view: {x: 4, z: 8, dist: 46, yaw: 0.6, pitch: 0.66}},
     dry: {name: 'Dry sand', kind: 'dry-sand', sand: 44, still: false, view: {x: 4, z: 8, dist: 46, yaw: 0.6, pitch: 0.66}},
     dune: {name: 'Dunes', kind: 'dune-sand', sand: 58, still: true, view: {x: 2, z: 6, dist: 90, yaw: 1.75, pitch: 0.5}},
-    beach: {name: 'Beach', kind: 'beach-sand', sand: 0, still: true, coast: {z: -44, wide: 26, slope: 0.038, deep: 3}, view: {x: 0, z: -36, dist: 50, yaw: 0.5, pitch: 0.62}},
+    beach: {name: 'Beach', kind: 'beach-sand', sand: 0, still: true, coast: {z: -44, wide: 26, slope: 0.038, deep: 10}, view: {x: 0, z: -36, dist: 50, yaw: 0.5, pitch: 0.62}},
     cliffs: {name: 'Cliffs', kind: 'dry-sand', sand: 0, still: true, rocks: true, view: {x: 0, z: -30, dist: 125, yaw: 0.25, pitch: 0.36}},
 }
 

@@ -79,7 +79,7 @@ export const shore = (c: Coast): Outline => {
         const berm = 0.16 * Math.exp(-(((d - c.wide * 0.42) / 2.2) ** 2))
         const h = d * c.slope - level
         // (shallow for long, then deeper)
-        return Math.max(-level - c.deep, d < -14 ? h + (d + 14) * 0.05 : h) + berm * Math.min(1, Math.max(0, d / 3))
+        return Math.max(-level - c.deep, d < -6 ? h + (d + 6) * 0.075 + Math.min(0, d + 24) * 0.12 : h) + berm * Math.min(1, Math.max(0, d / 3))
     }
 }
 /** the sea's level under the country behind */

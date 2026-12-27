@@ -71,6 +71,14 @@ worn by drops of water (`field/erosion.ts`, ported, MIT), and where it is steep 
 flakes, cracks, turf) is `KIND.rock` in `looklab/style.ts`, and every lone stone has it too. Blocks are few shapes drawn many times: they cost next to nothing.
 Open: trees and bushes on it; the same rock for hills inland, *Stone outcrop* and *Ore outcrop*; people walk round blocks, not through them.
 
+## Water (made anew, 2026-12-27)
+One sees through it. Whatever lies under water loses its colour by how much water is before it, red first (`labThrough` in `looklab/style.ts`,
+in every dressed material): so sand, stones and people wading are each as deep as they are. The ground's state says how high the water
+stands at each place (`GroundState.levels`). Light falls on the bottom in nets. The surface itself (`field/water.ts`, `stream.ts`) is a
+see-through material of threepipe's (transmission: it is given the picture behind it): it bends that by its waves, has the sky in it where
+one looks flat along it, glints, and foam at the shore, on breaking waves and about rocks. Its item, *Water*, has the two colours and how far
+down one sees. The older scenes keep the painted water.
+
 ## In this order
 | | What | Good when |
 |---|---|---|

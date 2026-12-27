@@ -1,4 +1,4 @@
-import {Color, type IMaterial, type MaterialExtension, Vector3} from 'threepipe'
+import {Color, type IMaterial, type MaterialExtension, type Texture, Vector3, Vector4} from 'threepipe'
 
 // The look lab's shading: one material extension on every material of the scene, each ingredient of the look a uniform
 // from 0 (off: the material as it was) to 1. It works on the light's terms, not on the picture: the shade is what the
@@ -33,13 +33,25 @@ export const STRENGTH = {
 /** The sun's radiance (luminance), so a pixel knows how much of it reaches it */
 export const SUN = {value: 1}
 
+/** The water of a land, for all that lies under it (one land at a time: field/field.ts sets it). What is under water loses its
+ *  colour by how much of it one looks through, red first; the light plays on it in nets. So a stone is seen as deep as it lies */
+export const UNDER = {
+    /** the water's level at each place (−99: none), the square that covers: its corner and side; whether there is any */
+    labLevels: {value: null as Texture | null}, labLevelsAt: {value: new Vector4(0, 0, 1, 0)},
+    /** what it takes on: where it is shallow, where it is deep */
+    labUnderPale: {value: new Color('#5fc3bd')}, labUnderDeep: {value: new Color('#0d4a72')},
+    /** how far down one sees (metres), the time (seconds) */
+    labUnderClear: {value: 3}, labTime: {value: 0},
+    labSunDir: {value: new Vector3(0, 1, 0)},
+}
+
 /** What the look's shading takes from a ground or a water that has more to say than a colour: declared once in a shader,
  *  by the look or by the material's own snippets, whichever comes first (view/terrain.ts, field/, items/) */
 export const GIVEN = /* glsl */`
 #ifndef LAB_GIVEN
 #define LAB_GIVEN
 // (what a material's own shader may say first: view/terrain.ts)
-float labGrass = 0.0; vec3 labBare = vec3(-1.0); float labDepth = -1.0; float labFoam = 0.0; float labSea = 0.0; float labSeaTime = 0.0; float labSwell = 0.0; vec4 labFlow = vec4(0.0); float labSand = 0.0; float labStony = 1.0; vec3 labSandLike = vec3(1.0); float labSandWet = 0.0; float labSandTide = 99.0; vec3 labSandy = vec3(0.0); float labWet = 0.0; vec3 labWaterDeep = vec3(0.030, 0.140, 0.270); vec3 labWaterPale = vec3(0.150, 0.430, 0.460);
+float labGrass = 0.0; vec3 labBare = vec3(-1.0); float labDepth = -1.0; float labFoam = 0.0; float labClearWater = 0.0; vec3 labWave = vec3(0.0, 1.0, 0.0); float labSea = 0.0; float labSeaTime = 0.0; float labSwell = 0.0; vec4 labFlow = vec4(0.0); float labSand = 0.0; float labStony = 1.0; vec3 labSandLike = vec3(1.0); float labSandWet = 0.0; float labSandTide = 99.0; vec3 labSandy = vec3(0.0); float labWet = 0.0; vec3 labWaterDeep = vec3(0.030, 0.140, 0.270); vec3 labWaterPale = vec3(0.150, 0.430, 0.460);
 #endif
 `
 const PARS = /* glsl */`
@@ -71,6 +83,32 @@ float labNoise(vec2 p) {
 float labTones(float d) {
     float n = clamp((d - 0.5) / 1.1, 0.0, 0.999) * 4.0, f = floor(n);
     return 0.5 + 1.1 * (f + smoothstep(0.25, 0.75, n - f)) / 4.0;
+}
+uniform sampler2D labLevels; uniform vec4 labLevelsAt; uniform vec3 labUnderPale, labUnderDeep; uniform float labUnderClear, labTime; uniform vec3 labSunDir;
+/* a colour seen through so much water (metres straight down), looked at so steeply (1: from above): red goes first, then
+   green; what is lost is made up by the water's own colour, pale where it is shallow, deep where it is deep */
+vec3 labThrough(vec3 c, float down, float steep) {
+    float bent = sqrt(1.0 - (1.0 - steep * steep) / 1.78), way = down * (1.0 / bent + 1.0) * 0.5;
+    vec3 left = exp(-way / labUnderClear * vec3(2.6, 0.95, 0.72));
+    vec3 body = mix(labUnderPale, labUnderDeep, 1.0 - exp(-way / labUnderClear * 0.75));
+    return c * left + body * (1.0 - left);
+}
+/* a water's surface at a place, as heights: long low waves with shorter ones over them, all moving the way it goes (+y) */
+float labSurface(vec2 p, float t, float fine) {
+    float w = labNoise(vec2(p.x * 0.20, p.y * 0.52 - t * 0.34) + 0.8 * labNoise(p * 0.13)) * 0.60;
+    w += labNoise(vec2(p.x * 0.62 + 5.0 + t * 0.07, p.y * 1.35 - t * 0.78)) * 0.26;
+    return w + fine * (labNoise(vec2(p.x * 1.9 - t * 0.16, p.y * 3.3 - t * 1.25) + 11.0) * 0.105 + labNoise(p * vec2(5.1, 6.7) + vec2(t * 0.5, -t * 1.9)) * 0.036);
+}
+/* which way it slopes there: along x and y */
+vec2 labSlopes(vec2 p, float t, float fine) {
+    float e = 0.10, h = labSurface(p, t, fine);
+    return vec2(labSurface(p + vec2(e, 0.0), t, fine) - h, labSurface(p + vec2(0.0, e), t, fine) - h) / e;
+}
+/* the net of light on a bottom: where waves gather the sun. Two of them, moving over each other */
+float labNet(vec2 p, float t) {
+    vec2 q = p + 0.35 * vec2(labNoise(p * 0.9 + t * 0.23), labNoise(p * 0.9 + 9.0 - t * 0.19));
+    float a = 1.0 - abs(2.0 * labNoise(q * 1.25 + vec2(t * 0.21, t * 0.13)) - 1.0), b = 1.0 - abs(2.0 * labNoise(q * 1.7 + vec2(-t * 0.17, t * 0.24) + 17.0) - 1.0);
+    return pow(max(0.0, min(a, b)), 5.0) * 1.6 + 0.35 * pow(a * b, 4.0);
 }
 /* sand: large quiet patches that change their hue slowly (ochre, rose, pale, lilac where it lies low), long streaks as the wind
    draws them, and in a few places a dry crust, cracked. at: metres; pixel: how many of them one dot covers; up: 1 where it lies level */
@@ -342,6 +380,42 @@ if (labKind != 7) {
     normal = normalize(mix(normal, nonPerturbedNormal, labSimple * 0.3));
 }
 `
+/** Last of all: what lies under water, and the water over it */
+const OUT = /* glsl */`
+if (labKind != 7 && labLevelsAt.w > 0.0) {
+    vec2 uv = (labWorld.xz - labLevelsAt.xy) / labLevelsAt.z;
+    float level = uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0 ? texture2D(labLevels, uv).r : -99.0, down = level - labWorld.y;
+    if (level > -90.0 && down > 0.0) {
+        float sunny = smoothstep(0.02, 0.30, dot(reflectedLight.directDiffuse, LAB_LUMA) / max(1e-5, dot(material.diffuseColor, LAB_LUMA) * labSun * RECIPROCAL_PI));
+        // (the net falls along the sun's way, sharpest some way down)
+        vec2 lit = labWorld.xz + labSunDir.xz / max(0.3, labSunDir.y) * down;
+        outgoingLight *= 1.0 + sunny * labShade * (labNet(lit, labTime) * 0.95 - 0.12) * smoothstep(0.0, 0.35, down) * exp(-down / labUnderClear * 0.8);
+        outgoingLight = labThrough(outgoingLight, down, abs(normalize(cameraPosition - labWorld).y));
+    }
+}
+#ifdef USE_TRANSMISSION
+if (labKind == 7 && labClearWater > 0.0) {
+    vec3 eye = normalize(cameraPosition - labWorld), n = normalize(labWave);
+    float lit = clamp(dot(reflectedLight.directDiffuse, LAB_LUMA) / max(1e-5, dot(material.diffuseColor, LAB_LUMA) * labSun * RECIPROCAL_PI) / 0.75, 0.0, 1.0);
+    // what is behind it, bent by its waves: little where it is shallow
+    vec2 bend = (viewMatrix * vec4(n.x, 0.0, n.z, 0.0)).xy * 0.055 * smoothstep(0.0, 0.9, labDepth) * clamp(18.0 / length(vViewPosition), 0.25, 1.4);
+    vec3 seen = getTransmissionSample(gl_FragCoord.xy / transmissionSamplerSize + bend, 0.0, 1.0).rgb;
+    if (labClearWater > 1.5) seen = labThrough(seen * (1.0 + (labNet(labWorld.xz, labTime) * 0.9 - 0.1) * smoothstep(0.0, 0.3, labDepth)), max(0.0, labDepth), eye.y);
+    // the sky in it: more, the flatter one looks; bright clouds and blue between them
+    vec3 r = reflect(-eye, n);
+    float cloud = smoothstep(0.42, 0.66, labNoise(r.xz / max(0.15, r.y) * 1.3 + labWorld.xz * 0.012));
+    vec3 sky = mix(mix(vec3(0.62, 0.78, 0.94), vec3(0.20, 0.42, 0.82), smoothstep(0.1, 0.9, r.y)), vec3(0.95, 0.97, 1.0), cloud * 0.7);
+    float flat_ = pow(1.0 - clamp(dot(eye, n), 0.0, 1.0), 5.0);
+    vec3 c = mix(seen, sky, clamp(0.035 + 0.965 * flat_, 0.0, 0.85));
+    // each wave's lit side a little paler, its other a little deeper
+    c *= 1.0 + 0.55 * dot(n.xz, labSunDir.xz) * lit;
+    // the sun in it: small hard glints
+    float glint = pow(max(0.0, dot(r, labSunDir)), 260.0);
+    c += vec3(1.0, 0.96, 0.88) * smoothstep(0.25, 0.6, glint) * 1.6 * lit;
+    outgoingLight = mix(c, vec3(0.86, 0.93, 0.97) * mix(vec3(0.42, 0.50, 0.72), vec3(1.0), lit), clamp(labFoam, 0.0, 1.0));
+}
+#endif
+`
 /** The light's sum: how much of the sun is here, and the shade's own colour where it is not */
 const LIGHT = /* glsl */`
 {
@@ -380,7 +454,7 @@ export function dressMaterial(m: IMaterial, s: Surface) {
     m.registerMaterialExtensions?.([{
         extraUniforms: {
             labShade: STRENGTH.shade, labWhites: STRENGTH.whites, labGreens: STRENGTH.greens, labSimple: STRENGTH.simple, labAccents: STRENGTH.accents, labSun: SUN,
-            labKind: {value: s.kind}, labRef: {value: s.ref ?? 0.2}, labSpan: {value: s.span ?? 1.76}, labUp: {value: new Vector3(...s.up ?? [0, 1], s.up ? 29.6 : 0)}, labShore: {value: s.shore ?? -1e6}, labClean: {value: linear(s.clean)}, labAccent: {value: linear(s.accent)},
+            ...UNDER, labKind: {value: s.kind}, labRef: {value: s.ref ?? 0.2}, labSpan: {value: s.span ?? 1.76}, labUp: {value: new Vector3(...s.up ?? [0, 1], s.up ? 29.6 : 0)}, labShore: {value: s.shore ?? -1e6}, labClean: {value: linear(s.clean)}, labAccent: {value: linear(s.accent)},
             ...greensOf(s),
         },
         parsFragmentSnippet: PARS,
@@ -389,8 +463,9 @@ export function dressMaterial(m: IMaterial, s: Surface) {
                 .replace('#include <alphamap_fragment>', ALBEDO + '\n#include <alphamap_fragment>')
                 .replace('#include <lights_physical_fragment>', SURFACE + '\n#include <lights_physical_fragment>')
                 .replace('vec3 totalDiffuse =', LIGHT + '\nvec3 totalDiffuse =')
+                .replace('#include <opaque_fragment>', OUT + '\n#include <opaque_fragment>')
         },
-        computeCacheKey: 'look-lab-34',
+        computeCacheKey: 'look-lab-35',
         isCompatible: () => true,
     } as MaterialExtension])
 }

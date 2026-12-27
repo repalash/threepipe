@@ -1,4 +1,4 @@
-import {ClampToEdgeWrapping, DataTexture, LinearFilter, RGBAFormat, UnsignedByteType} from 'threepipe'
+import {ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, NearestFilter, RedFormat, RGBAFormat, UnsignedByteType} from 'threepipe'
 import {Land} from './land.js'
 
 // The state of the ground: what the land is now, over how it was made. Kept as what was done to it, stroke by stroke (`Stroke`),
@@ -34,6 +34,11 @@ export class GroundState {
     /** crop, grown, cut, (snow) */
     readonly crops: DataTexture
     readonly sown: Uint8Array<ArrayBuffer>
+    /** the water's level at each place, metres (−99: no water): what lies under it is seen through it (looklab/style.ts `UNDER`) */
+    readonly levels: DataTexture
+    private _levels: Uint16Array<ArrayBuffer>
+    /** whether there is any water */
+    wet = false
     /** what was dug (under 0) or raised by hand, metres */
     private _dug: Float32Array
 
@@ -53,6 +58,14 @@ export class GroundState {
         }
         this.map = made(this.data)
         this.crops = made(this.sown)
+        this._levels = new Uint16Array(n * n).fill(DataUtils.toHalfFloat(-99))
+        const l = this.levels = new DataTexture(this._levels, n, n, RedFormat, HalfFloatType)
+        l.minFilter = l.magFilter = NearestFilter
+        l.wrapS = l.wrapT = ClampToEdgeWrapping
+        l.generateMipmaps = false
+        l.unpackAlignment = 2
+        l.userData.disposeOnIdle = false
+        l.needsUpdate = true
     }
 
     /** the samples about a box in metres */
@@ -85,6 +98,15 @@ export class GroundState {
         if (tool === 'grass' || tool === 'path') this.map.needsUpdate = true
         if (tool === 'grass' || tool === 'sow' || tool === 'cut') this.crops.needsUpdate = true
         return {rect, heights: tool === 'dig' || tool === 'raise'}
+    }
+
+    /** water stands so high at a sample */
+    level(k: number, high: number) { this._levels[k] = DataUtils.toHalfFloat(high); this.wet = true }
+    /** a sheet of water over a square: wherever the land lies lower, or hardly higher */
+    flood(x: number, z: number, side: number, high: number) {
+        const [i0, j0, i1, j1] = this.rect(x - side / 2, z - side / 2, x + side / 2, z + side / 2), h = this.land.samples
+        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * this.n + i; if (h[k * 2] < high + 0.5) this.level(k, high) }
+        this.levels.needsUpdate = true
     }
 
     /** a rock stands in the water there, so wide (its half, metres) */

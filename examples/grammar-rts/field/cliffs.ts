@@ -42,7 +42,7 @@ export class Relief {
 
     /** the sea lies towards −z of about `z` */
     constructor(readonly size: number, readonly like: CliffLike, readonly z: number) {
-        const n = this.n = size + 1, h = this.height = new Float32Array(n * n), {high, deep, ledges, seed: s} = like, top = high + 9, under = 4.5
+        const n = this.n = size + 1, h = this.height = new Float32Array(n * n), {high, deep, ledges, seed: s} = like, top = high + 9, under = 11
         for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
             const x = i - size / 2, y = j - size / 2
             // from the water's edge inland: headlands and coves
@@ -52,7 +52,7 @@ export class Relief {
             const wall = (step + smooth(-0.04, 0.36, up - step) * 0.80 + (up - step) * 0.20) / ledges
             const rough = 1.6 * (noise(x / 7, y / 7 + 9) - 0.5) + 0.9 * (noise(x / 3, y / 3) - 0.5)
             const inner = d > deep ? smooth(0, 70, d - deep) * 5 + 2.4 * (noise(x / 26, y / 26 + s) - 0.5) * smooth(0, 20, d - deep) : 0
-            h[j * n + i] = d < 0 ? Math.max(-under, d * 0.45 - 0.5) : high * wall + rough * smooth(0, 0.15, t) * smooth(1.25, 0.95, d / deep) + inner
+            h[j * n + i] = d < 0 ? Math.max(-under, d > -9 ? d * 0.42 - 0.5 : d * 0.24 - 2.1) : high * wall + rough * smooth(0, 0.15, t) * smooth(1.25, 0.95, d / deep) + inner
         }
         const lie = Float32Array.from(h, v => (v + under) / top)
         this.left = erode(lie, n, {drops: Math.round(n * n * 1.6 * like.worn), radius: 3, capacity: 3, erode: 0.2, deposit: 0.2, life: 46}, s,
@@ -75,7 +75,7 @@ export class Relief {
     slope(x: number, z: number, by = 1.5): [dx: number, dz: number, steep: number] { const dx = (this.at(x + by, z) - this.at(x - by, z)) / by / 2, dz = (this.at(x, z + by) - this.at(x, z - by)) / by / 2; return [dx, dz, Math.hypot(dx, dz)] }
 }
 
-export interface Block {x: number, y: number, z: number, wide: number, high: number, deep: number, turn: number, tip: number, tone: number, plain: boolean}
+export interface Block {x: number, y: number, z: number, wide: number, high: number, deep: number, turn: number, tip: number, tone: number, plain: boolean, /** lies there by itself: not one of the standing ones */ loose?: boolean}
 /** The blocks of a relief within a box: sizes from large to small, each where there is room left for it */
 export function quarry(relief: Relief, box: [x0: number, z0: number, x1: number, z1: number]): Block[] {
     const {like} = relief, r = random(like.seed * 31 + 5), out: Block[] = [], cell = like.block, grid = new Map<string, Block[]>(), [x0, z0, x1, z1] = box, area = (x1 - x0) * (z1 - z0)
@@ -104,7 +104,7 @@ export function quarry(relief: Relief, box: [x0: number, z0: number, x1: number,
         const likely = (relief.rubble(x, z) > 0.12 ? 0.62 : 0) + (above > 0.4 && s < 0.6 ? 0.42 : 0) + (y < 0.5 && y > -2.4 ? 0.34 : 0)
         if (y > like.high * 0.94 || r() > likely * smooth(0.35, 0.75, gather) * 1.3) continue
         const size = 0.16 + r() ** 4 * (y < 0.4 ? 2.4 : 1.0) + (y < -0.4 ? 0.5 * r() - y * 0.35 : 0)
-        put({...stand(x, z, size, 0.02, 3, true), y: y + size * 0.12}, false)
+        put({...stand(x, z, size, 0.02, size > 0.75 ? 1.2 : 3, size <= 0.75), y: y + size * 0.12, loose: true}, false)
     }
     return out
 }

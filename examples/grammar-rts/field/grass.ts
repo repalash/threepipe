@@ -93,6 +93,7 @@ const EARTH = /* glsl */`
     float grown = off ? 1.0 : landGrown(p, rise) * (1.0 - worn) * (1.0 - bed) * (1.0 - rocky), metres = landGreens(p, state, borderMetres(p));
     // (sand lies on the level: a step's face stays earth)
     float sandy = off ? 0.0 : (1.0 - borderGrass(p, metres, fwidth(metres) * 1.5)) * (1.0 - smoothstep(0.9, 1.3, length(rise)));
+    sandy *= 1.0 - bed;
     // a field: tilled in rows; under what stands there little light; stubble leaves its straw about
     vec4 crop = off ? vec4(0.0) : cropAt(p);
     float sown = smoothstep(0.44, 0.56, crop.r + 0.10 * (borderNoise(p * 3.1) - 0.5));
@@ -100,6 +101,28 @@ const EARTH = /* glsl */`
     grown *= 1.0 - sown;
     labGrass = grown * (1.0 - sandy);
     labBare = landEarth;
+    // a stream's bed: gravel, each stone a colour of its own, sand between them
+    if (bed > 0.0) {
+        vec3 gravel = vec3(0.0);
+        float top = 0.0;
+        for (int k = 0; k < 2; k++) {
+            float scale = k == 0 ? 2.1 : 5.2;
+            vec2 g = p * scale + 0.25 * vec2(borderNoise(p * 1.7), borderNoise(p * 1.7 + 5.0)) + float(k) * 7.0, i = floor(g), f = fract(g), who = vec2(0.0);
+            float near = 9.0;
+            for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+                vec2 o = vec2(float(x), float(y)), h = vec2(borderHash(i + o), borderHash(i + o + 57.0)), d = o + 0.15 + 0.7 * h - f;
+                d = vec2(d.x * (0.75 + 0.5 * h.y), d.y * (0.75 + 0.5 * h.x));
+                float l = dot(d, d);
+                if (l < near) { near = l; who = i + o; }
+            }
+            float pick = borderHash(who + 3.0), there = step(k == 0 ? 0.52 : 0.18, borderHash(who + 13.0)), round_ = smoothstep(0.17, 0.12, near) * there;
+            vec3 one = pick < 0.35 ? vec3(0.40, 0.39, 0.37) : pick < 0.6 ? vec3(0.52, 0.44, 0.33) : pick < 0.85 ? vec3(0.30, 0.33, 0.33) : vec3(0.60, 0.56, 0.50);
+            one *= 0.72 + 0.42 * smoothstep(0.15, 0.0, near) + 0.15 * borderHash(who + 23.0);
+            if (k == 0) { gravel = one; top = round_; } else gravel = mix(mix(vec3(0.46, 0.38, 0.27) * (0.62 + 0.3 * borderNoise(p * 9.0)), one, round_), gravel, top);
+        }
+        labBare = mix(labBare, gravel, bed);
+        labStony *= 1.0 - bed;
+    }
     // (loose stone, pale; bare earth where it meets the grass)
     if (landRock.w > 0.0) labBare = mix(landEarth * 1.1, landRock.rgb * (0.80 + 0.24 * borderNoise(p * 1.3) + 0.12 * borderNoise(p * 6.0)), smoothstep(0.25, 0.75, rocky + 0.5 * (borderNoise(p * 0.8 + 5.0) - 0.5)));
     labSandy = borderSand;
@@ -123,6 +146,8 @@ const EARTH = /* glsl */`
         float above = landAt(p).x - sandWet.x + 0.05 * (borderNoise(p * 0.45) - 0.5) + 0.03 * (borderNoise(p * 1.7) - 0.5);
         labSandWet = 1.0 - smoothstep(sandWet.y, sandWet.y + sandWet.z, above);
         labSandTide = above - sandWet.y;
+        // (under water it is seen through water: that makes it dark, not this)
+        labSandWet *= mix(1.0, 0.22, smoothstep(0.0, 0.14, sandWet.x - landAt(p).x));
     }
     // (trodden sand lies closer; by water the earth is dark)
     float damp = wet * smoothstep(0.86, 0.97, state.r + 0.05 * (borderNoise(p * 1.3) - 0.5));
@@ -266,7 +291,7 @@ export class Grass {
         // (a blade is only a place there, drawn as nothing: once is enough)
         m.userData.renderToGBuffer = false
         ;(m as unknown as IMaterial).registerMaterialExtensions([{
-            extraUniforms: this.uniforms, parsVertexSnippet: PARS, computeCacheKey: 'field-grass-23', isCompatible: () => true,
+            extraUniforms: this.uniforms, parsVertexSnippet: PARS, computeCacheKey: 'field-grass-24', isCompatible: () => true,
             parsFragmentSnippet: SHARE + 'varying float vGrassUp;\nvarying vec3 vGrassAt;',
             shaderExtender: (s: {vertexShader: string, fragmentShader: string}) => {
                 s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', RISE).replace('#include <begin_vertex>', PLACE)
@@ -331,7 +356,7 @@ export class Grass {
     /** The ground under the grass: shaded by it (its material, dressed already) */
     cover(m: PhysicalMaterial) {
         ;(m as unknown as IMaterial).registerMaterialExtensions([{
-            extraUniforms: this.uniforms, parsFragmentSnippet: SHARE, computeCacheKey: 'field-under-21', isCompatible: () => true,
+            extraUniforms: this.uniforms, parsFragmentSnippet: SHARE, computeCacheKey: 'field-under-22', isCompatible: () => true,
             shaderExtender: (s: {fragmentShader: string}) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', RIPPLES).replace('#include <roughnessmap_fragment>', UNDER).replace('#include <color_fragment>', BROAD + EARTH) },
         } as MaterialExtension])
     }

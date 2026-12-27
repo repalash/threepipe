@@ -1,6 +1,6 @@
 import {BoxGeometry, Color, type IMaterial, Mesh, type PerspectiveCamera, PhysicalMaterial, RepeatWrapping, SRGBColorSpace, type Texture, TextureLoader, Vector3} from 'threepipe'
 import type {Table} from '../items/table.js'
-import {dressMaterial, KIND, SUN} from '../looklab/style.js'
+import {dressMaterial, KIND, SUN, UNDER} from '../looklab/style.js'
 import type {makeViewer} from '../review/look.js'
 import {Grass, type GrassLike} from './grass.js'
 import {GroundMesh} from './ground.js'
@@ -105,7 +105,7 @@ export class Field {
 
     /** The field as the table says now */
     apply() {
-        if (this._only && !this.rocky) this.coast = this.table.choice(this._only, 'coast') === 'sea' ? {z: -44, wide: 26, slope: 0.038, deep: 3} : null
+        if (this._only && !this.rocky) this.coast = this.table.choice(this._only, 'coast') === 'sea' ? {z: -44, wide: 26, slope: 0.038, deep: 10} : null
         const t = this.table, scene = this._v.viewer.scene, like = grassLike(t), lie = this._like(), made = [lie.size, ...like.greens, t.colour('grass-soil', 'colour')].join(), lies = JSON.stringify([lie, sandLike(t, this.sandKind)])
         this._map.repeat.setScalar(1 / t.number('grass-soil', 'repeat'))
         const soilNew = made !== this._made, landNew = soilNew || lies !== this._lies
@@ -149,6 +149,9 @@ export class Field {
         w.waterRun.value = lie.coast || lie.relief ? RUN : 0
         if (lie.relief) { const c = new Color(lie.relief.colours[0]); u.landRock.value.set(c.r, c.g, c.b, 1) } else u.landRock.value.set(0, 0, 0, 0)
         w.waterClear.value = t.number('water', 'clear')
+        UNDER.labUnderPale.value.set(t.colour('water', 'pale'))
+        UNDER.labUnderDeep.value.set(t.colour('water', 'deep'))
+        UNDER.labUnderClear.value = Math.max(0.05, t.number('water', 'clear'))
         w.waterFoam.value = t.number('water', 'foam')
         u.borderFade.value = t.number('soil-border', 'fade')
         u.borderRough.value = t.number('soil-border', 'rough')
@@ -161,9 +164,12 @@ export class Field {
     private _ground() {
         this.state?.map.dispose()
         this.state?.crops.dispose()
+        this.state?.levels.dispose()
         this.state = new GroundState(this.land)
         this.streams ??= new Streams(this._wet, this._stateUniforms(), this.grass.uniforms as any)
         this.streams.clear()
+        // (its water first: a stream drawn over it has its own level)
+        if (this.land.water) { const {at: [x, z], side, level} = this.land.water; this.state.flood(x, z, side, level) }
         for (const s of this.strokes) this._do(s, false)
         this._changed = null
         this.grass.uniforms.stateMap.value = this.state.map
@@ -185,6 +191,8 @@ export class Field {
         this._wet.waterFrom.value.copy(u.borderFrom.value)
         this._wet.waterSize.value = u.borderSize.value
         this._wet.waterRocks.value = this.state.map
+        UNDER.labLevels.value = this.state.levels
+        this._flooded()
         this.ground.clear(this._stood)
         this.water?.removeFromParent()
         this.water?.geometry.dispose()
@@ -231,6 +239,8 @@ export class Field {
         }
     }
 
+    /** all that lies under water is told so */
+    private _flooded() { const u = this.grass.uniforms, a = UNDER.labLevelsAt.value; a.set(u.borderFrom.value.x, u.borderFrom.value.y, u.borderSize.value, this.state.wet ? 1 : 0) }
     private _stateUniforms() { const {stateMap, streamTime, streamAge, streamRun, borderFrom, borderSize} = this.grass.uniforms; return {stateMap, streamTime, streamAge, streamRun, borderFrom, borderSize} }
 
     /** a stroke done to the land's samples; the stream it makes, if it is one (`fresh`: its water only comes) */
@@ -242,6 +252,7 @@ export class Field {
         const stones = rocks(c), rect = carve(c, this.state, stones)
         if (!fresh) this.state.settle()
         this.streams.add(c, stones, this.state, fresh)
+        this._flooded()
         this._mark({rect, heights: true})
         return true
     }
@@ -353,6 +364,7 @@ export class Field {
         SUN.value = Math.max(1e-3, (sun.color.r * 0.2126 + sun.color.g * 0.7152 + sun.color.b * 0.0722) * sun.intensity)
         sun.position.copy(this._at).addScaledVector(new Vector3(Math.cos(s) * Math.cos(a), Math.sin(a), Math.sin(s) * Math.cos(a)), 80)
         sun.lookAt(this._at)
+        UNDER.labSunDir.value.copy(sun.position).sub(this._at).normalize()
         sky.color.set(t.colour('sky-light', 'above'))
         sky.groundColor.set(t.colour('sky-light', 'below'))
         sky.intensity = t.number('sky-light', 'strength')
@@ -366,7 +378,7 @@ export class Field {
 
     /** Each frame: the grass where the camera looks, and the waves on a beach (`now`: seconds) */
     update(now = performance.now() / 1000) {
-        if (this.land.like.coast || this.land.relief) { this._wet.waterTime.value = now % 3600; this._v.viewer.setDirty() }
+        if (this.state.wet) { UNDER.labTime.value = this._wet.waterTime.value = now % 3600; this._v.viewer.setDirty() }
         const u = this.grass.uniforms, dt = Math.min(0.1, Math.max(0, now - this._then))
         this._then = now
         if (this.streams.courses.length) { u.streamTime.value = now % 3600; u.streamAge.value = Math.min(999, u.streamAge.value + dt); if (this.streams.grown()) this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
