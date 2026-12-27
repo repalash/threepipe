@@ -1,6 +1,12 @@
 import {Box3, BoxGeometry, BufferAttribute, BufferGeometry, type Camera, InstancedMesh, type Material, Matrix4, Mesh, Object3D, type PhysicalMaterial, PlaneGeometry, Quaternion, UnlitMaterial, Vector3} from 'threepipe'
 import type {BuildingType} from '../sim/defs.js'
+import {Held} from '../motion/hand.js'
+import {Marks} from '../motion/marks.js'
+import {Coming} from '../motion/pieces.js'
+import {Puffs} from '../motion/puffs.js'
 import {type Fit, type House, ITEM_OF} from '../play/match.js'
+import {KIND} from '../looklab/style.js'
+import {paint} from './general.js'
 import {buildingNow} from './older.js'
 import {sketches, sketchOf} from './sketch.js'
 import type {Table} from './table.js'
@@ -12,7 +18,11 @@ import type {Table} from './table.js'
 interface Part {geometry: BufferGeometry, material: Material}
 /** one piece as the grammar set it: a post, a board, a wall */
 interface Piece extends Part {matrix: Matrix4, box: Box3, /** when it goes up: 0 with the ground, 1 last */ when: number}
-interface Model {pieces: Piece[], high: number, stages: Map<string, Part[]>}
+interface Model {pieces: Piece[], high: number, stages: Map<string, Part[]>, /** as it was made; what puts it up piece by piece, as made and as a sketch */ from: Object3D, coming: Map<string, Coming>, chimney: Vector3 | null}
+/** one that is going up: how far it is seen to be, how long it still waits */
+interface Site {it: Coming, key: string, k: number, to: number, wait: number, holder: Object3D, marks: Object3D}
+/** what is drawn of one once it is let go of, until its first stone lies */
+const LYING = 0.34
 /** how far a building is up, in so many steps */
 const STEPS = 6
 /** from so many metres on only its main shapes are drawn */
@@ -44,7 +54,9 @@ function pieces(o: Object3D): Model {
         // (the lowest first, and what holds before what fills)
         p.when = flat ? 0 : Math.min(1, 0.04 + Math.max(0, p.box.min.y) / high * 0.82 + (a * b > 1.6 ? 0.16 : 0))
     }
-    return {pieces: out, high, stages: new Map()}
+    let chimney: Vector3 | null = null
+    for (const p of out) if (/brick|chimney|smoke/i.test(p.material.name) && p.box.max.y > (chimney?.y ?? high * 0.6)) { chimney = p.box.getCenter(new Vector3()); chimney.y = p.box.max.y }
+    return {pieces: out, high, stages: new Map(), from: o, coming: new Map(), chimney}
 }
 
 /** pieces of one material as one geometry */
@@ -112,7 +124,12 @@ export class Buildings {
     private _models = new Map<string, Model | Promise<Model | null> | null>()
     private _groups = new Map<string, Group>()
     private _paper: (item: string) => boolean = () => false
-    private _ghost = new Object3D()
+    private _held: Held
+    private _drops: {held: Held, age: number}[] = []
+    private _sites = new Map<number, Site>()
+    private _known: Set<number> | null = null
+    private _smokes: {x: number, y: number, z: number, wait: number}[] = []
+    readonly dust = new Puffs()
     private _ghostOf = ''
     private _plate = new Mesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new UnlitMaterial({color: '#4ade80', transparent: true, opacity: 0.4, depthWrite: false}) as any)
     private _busy = false
@@ -121,9 +138,8 @@ export class Buildings {
 
     constructor(private _table: Table, private _height: (x: number, z: number) => number) {
         this.root.name = 'Buildings'
-        this._ghost.visible = false
-        this._plate.renderOrder = 5
-        this.root.add(this._ghost)
+        this._held = new Held(this._height)
+        this.root.add(this._held.root, this.dust.mesh)
     }
 
     private _look(h: Pick<House, 'item' | 'looks' | 'health' | 'seed'>) { return buildingNow(this._table, h.item, h.looks ?? {}, h.health, h.seed) }
@@ -146,17 +162,81 @@ export class Buildings {
         }
     }
 
+    /** one like it that can go up piece by piece */
+    private _coming(m: Model, how: 'near' | 'paper'): Coming {
+        let first = m.coming.get(how)
+        if (!first) m.coming.set(how, first = new Coming(how === 'near' ? m.from : sketchOf(m.from, false)))
+        return new Coming(first)
+    }
+    private _end(id: number) { const s = this._sites.get(id); if (!s) return; s.it.dispose(); s.holder.removeFromParent(); s.marks.removeFromParent(); this._sites.delete(id) }
+    /** A moment on: what goes up, falls, smokes, hangs from the hand; whether any of it moves */
+    step(dt: number): boolean {
+        let moves = this._held.step(dt)
+        for (const d of [...this._drops]) {
+            d.held.step(dt)
+            if (d.held.state === 'stands') d.age += dt
+            if (d.age > LYING) { d.held.root.removeFromParent(); this._drops = this._drops.filter(o => o !== d) }
+            moves = true
+        }
+        for (const [id, s] of this._sites) {
+            if (s.wait > 0) { s.wait -= dt; moves = true; continue }
+            const was = s.k
+            s.k += (s.to - s.k) * (1 - Math.exp(-dt * 4)) + (s.to >= 1 ? dt * 0.08 : 0)
+            if (Math.abs(s.k - was) < 1e-5) continue
+            s.it.at(s.k)
+            moves = true
+            const c = Math.cos(s.holder.rotation.y), q = Math.sin(s.holder.rotation.y), {x, y, z} = s.holder.position
+            for (const l of s.it.between(was, s.k)) if (l.wide > 0.25 && Math.random() < 0.3) this.dust.add(x + c * l.x + q * l.z, y + l.y + 0.05, z - q * l.x + c * l.z, 0.08 + Math.min(0.22, l.wide * 0.1), (Math.random() - 0.5) * 0.9, (Math.random() - 0.5) * 0.9, '#f3e6cd', {life: 0.42, vy: 0.3})
+            // (it stands: from now on it is drawn with the others)
+            if (s.k >= 1) { this._end(id); this.changed() }
+        }
+        for (const s of this._smokes) if ((s.wait -= dt) < 0) { s.wait = 0.4 + Math.random() * 0.12; this.dust.add(s.x, s.y, s.z, 0.18 + Math.random() * 0.12, 0.35, 0.22, '#eceaf2', {life: 3, vy: 0.75, still: true}) }
+        if (moves) this.stirred()
+        return this.dust.step(dt) || moves
+    }
+    /** what casts a shadow moved */
+    stirred: () => void = () => { /* the page's */ }
+
     /** All that stand, as they are now; what is alike in one go */
     draw(houses: House[], camera: Camera) {
         const eye = v.setFromMatrixPosition(camera.matrixWorld).clone(), want = new Map<string, {parts: Part[], at: Matrix4[]}>()
+        // (those there when one comes to it stand; one that is new was just put down)
+        const known = this._known ?? new Set(houses.map(h => h.id)), smokes: Buildings['_smokes'] = []
+        for (const id of [...this._sites.keys()]) if (!houses.some(h => h.id === id)) this._end(id)
         for (const h of houses) {
             if (!h.looks) continue
-            const {key, make} = this._look(h), y = this._height(h.x, h.z), model = this._model(key, make), step = h.done ? STEPS : Math.min(STEPS - 1, Math.floor(h.progress * STEPS)), place = new Matrix4().makeRotationY(-h.rot * Math.PI / 2).setPosition(h.x, y + 0.02, h.z)
+            const {key, make} = this._look(h.done ? h : {...h, health: 1}), y = this._height(h.x, h.z), model = this._model(key, make), step = h.done ? STEPS : Math.min(STEPS - 1, Math.floor(h.progress * STEPS)), place = new Matrix4().makeRotationY(-h.rot * Math.PI / 2).setPosition(h.x, y + 0.02, h.z)
             const how = this._paper(h.item) ? 'paper' : Math.hypot(eye.x - h.x, eye.y - y, eye.z - h.z) > FAR ? 'far' : 'near', k = model ? `${key} ${step} ${how}` : 'lot'
+            if (model && (!h.done || this._sites.has(h.id))) {
+                const look = key + (how === 'paper' ? 'paper' : ''), was = this._sites.get(h.id)
+                if (was?.key !== look) {
+                    const holder = new Object3D(), it = this._coming(model, how === 'paper' ? 'paper' : 'near'), fresh = !was && !known.has(h.id), at = was?.k ?? (fresh ? 0 : h.progress)
+                    if (was) this._end(h.id)
+                    holder.name = 'Site'
+                    holder.position.set(h.x, y, h.z)
+                    holder.rotation.y = -h.rot * Math.PI / 2
+                    holder.add(it.root)
+                    it.at(at)
+                    this.root.add(holder)
+                    const marks = new Marks(paint('Marking wood', {kind: KIND.painted, clean: '#e8c894'}), paint('Marking rope', {kind: KIND.painted, clean: '#fff6e0'})), a = h.wide / 2 - 0.15, b = h.deep / 2 - 0.15
+                    marks.set(([[-a, -b], [a, -b], [a, b], [-a, b]] as const).map(([p, q]) => [h.x + p, this._height(h.x + p, h.z + q), h.z + q]), null)
+                    this.root.add(marks.root)
+                    this._sites.set(h.id, {marks: marks.root, it, key: look, k: at, to: at, wait: fresh && this._drop(h) ? LYING + 0.35 : 0, holder})
+                }
+                // (a first few stones lie at once: one sees where it will be)
+                this._sites.get(h.id)!.to = h.done ? 1.001 : 0.05 + h.progress * 0.93
+                continue
+            }
+            if (model?.chimney && h.done && how !== 'paper' && Math.hypot(eye.x - h.x, eye.z - h.z) < 140 && smokes.length < 30) {
+                const c = model.chimney.clone().applyMatrix4(place), was = this._smokes.find(o => o.x === c.x && o.z === c.z)
+                smokes.push(was ?? {x: c.x, y: c.y, z: c.z, wait: Math.random()})
+            }
             let w = want.get(k)
             if (!w) want.set(k, w = {parts: model ? stage(model, step, how) : [{geometry: BOX, material: this._plate.material as unknown as Material}], at: []})
             w.at.push(model ? place : new Matrix4().makeScale(h.wide, 0.1, h.deep).setPosition(h.x, y + 0.05, h.z))
         }
+        this._smokes = smokes
+        this._known = new Set(houses.map(h => h.id))
         for (const [k, g] of this._groups) if (!want.has(k)) { for (const m of g.meshes) { m.removeFromParent(); m.dispose() } this._groups.delete(k) }
         for (const [k, w] of want) {
             const by = w.at.map(m => [12, 13, 14, 0, 2].map(i => m.elements[i].toFixed(2)).join()).join('|'), was = this._groups.get(k)
@@ -176,24 +256,33 @@ export class Buildings {
         }
     }
 
-    /** Where one would go: its sketch on its lot, green where it can stand, red where not; null: none */
+    /** one was let go of here: it falls, with dust; whether it was in the hand */
+    private _drop(h: House): boolean {
+        const g = this._held, [x, z] = g.at
+        if (this._ghostItem !== h.item || !g.root.children.length || Math.hypot(x - h.x, z - h.z) > 4) return false
+        const held = new Held(this._height)
+        for (const c of g.root.children) held.root.add(c.clone())
+        held.take(x, z)
+        held.down(h.x, h.z, () => this.dust.ring(h.x, this._height(h.x, h.z), h.z, h.wide, h.deep, 0, 0.8))
+        this.root.add(held.root)
+        this._drops.push({held, age: 0})
+        return true
+    }
+    private _ghostItem = ''
+    /** What one is about to build, hanging from the hand over its lot; null: nothing is */
     ghost(type: BuildingType | null, fit?: Fit, rot = 0) {
-        this._ghost.visible = !!type
-        if (!type || !fit) return
-        const item = ITEM_OF[type], {key, make} = this._look({item, looks: type === 'farm' ? {Growth: 0.6} : {}, health: 1, seed: 0}), model = this._model(key, make), y = this._height(fit.x, fit.z)
-        if (this._ghostOf !== key + !!model) {
-            this._ghostOf = key + !!model
-            this._ghost.clear()
-            this._ghost.add(this._plate)
-            if (model) for (const p of stage(model, STEPS, 'paper')) { const m = new Mesh(p.geometry, p.material as PhysicalMaterial); m.castShadow = true; m.userData.__keepShadowDef = true; m.name = 'Ghost'; this._ghost.add(m) }
+        const g = this._held
+        if (!type || !fit) { if (g.state === 'held') { g.drop(); this.changed() } return }
+        const item = ITEM_OF[type], {key, make} = this._look({item, looks: type === 'farm' ? {Growth: 0.6} : {}, health: 1, seed: 0}), model = this._model(key, make), how = this._paper(item) ? 'paper' : 'near', of = key + how + !!model
+        if (this._ghostOf !== of) {
+            this._ghostOf = of
+            this._ghostItem = item
+            g.root.clear()
+            if (model) for (const p of stage(model, STEPS, how)) { const m = new Mesh(p.geometry, p.material as PhysicalMaterial); m.castShadow = true; m.userData.__keepShadowDef = true; m.name = 'Ghost'; g.root.add(m) }
         }
-        ;(this._plate.material as unknown as UnlitMaterial).color.set(fit.no ? '#f43f3f' : '#3ddc70')
-        this._ghost.position.set(fit.x, y, fit.z)
-        // (the plate lies on the lot, whichever way the building looks)
-        this._plate.scale.set(fit.wide + 0.6, 1, fit.deep + 0.6)
-        this._plate.position.y = 0.35
-        for (const c of this._ghost.children) if (c !== this._plate) { c.rotation.y = -rot * Math.PI / 2; c.position.y = 0.02 }
+        if (g.state === 'held') g.to(fit.x, fit.z); else g.take(fit.x, fit.z)
+        for (const c of g.root.children) c.rotation.y = -rot * Math.PI / 2
     }
     /** they are made anew (numbers of an item changed) */
-    forget() { for (const g of this._groups.values()) for (const m of g.meshes) { m.removeFromParent(); m.dispose() } this._groups.clear(); this._models.clear(); this._ghostOf = '' }
+    forget() { for (const id of [...this._sites.keys()]) this._end(id); this._known = null; for (const m of this._models.values()) if (m && !(m instanceof Promise)) for (const c of m.coming.values()) c.dispose(); for (const g of this._groups.values()) for (const m of g.meshes) { m.removeFromParent(); m.dispose() } this._groups.clear(); this._models.clear(); this._ghostOf = '' }
 }

@@ -99,6 +99,7 @@ export class Game {
         this.play = new Match((item, key) => _table.number(item, key), (item, key) => _table.choice(item, key), rule => this.has(rule), _table.number('map-shape', 'size'), item => this.has(item))
         this.town = new Buildings(_table, (x, z) => _field.land.height(x, z))
         this.town.changed = () => { this._drawnAt = 0; _viewer.renderManager.resetShadows(); _viewer.setDirty() }
+        this.town.stirred = () => _viewer.renderManager.resetShadows()
         this.town.drawn(item => this._paper(item))
         this.root.add(this.town.root)
     }
@@ -188,8 +189,10 @@ export class Game {
         this._last = now
         const turned = this.root.visible && !!this._woods?.root.visible && this._woods.update(this._viewer.scene.mainCamera as any)
         if (turned) this._viewer.setDirty()
+        const stirs = this.root.visible && this.town.step(Math.min(0.05, dt))
+        if (stirs) this._viewer.setDirty()
         if (this._still) { this._deer(now / 1000); return this.root.visible && !!this._herd }
-        if (!this.root.visible || !s.people.length && !s.town?.queue.length) { this._mark(); return false }
+        if (!this.root.visible || !s.people.length && !s.town?.queue.length) { this._mark(); return stirs }
         play.step(dt)
         const t = this._table, look = ['skin-colour', 'hair-colour', 'coat-fabric', 'trouser-fabric'].map(id => JSON.stringify(t.get(id).settings)).join() + t.number('villager', 'women')
         this._folk?.draw(play, (x, z) => f.land.height(x, z), look, kind => this._paper(kind))
@@ -232,7 +235,7 @@ export class Game {
         for (const [id, all] of this._things) if (!GIVES[id] && this._table.get(id).of !== 'plot') all.children.forEach((c, k) => { const p = this.places(id)[k]; c.visible = !p || !inside(p[0], p[1]) })
     }
     /** where the player is about to build (null: nowhere) */
-    site(type: BuildingType | null, fit?: Fit, rot = 0) { this.town.ghost(type, fit, rot) }
+    site(type: BuildingType | null, fit?: Fit, rot = 0) { this.town.ghost(type, fit, rot); this._field.hold(type && fit ? fit : null, !fit?.no) }
 
     /** a ring under each of those picked; a frame round the town centre */
     private _mark() {

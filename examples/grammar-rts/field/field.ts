@@ -4,12 +4,16 @@ import {dressMaterial, KIND, SUN, UNDER} from '../looklab/style.js'
 import type {makeViewer} from '../review/look.js'
 import {Grass, type GrassLike} from './grass.js'
 import {GroundMesh} from './ground.js'
+import {box} from './border.js'
+import {rock, slabs} from '../items/general.js'
+import {Laid} from '../motion/laid.js'
 import {cliffLike, Cliffs} from './cliffs.js'
 import {Crops, FEET} from './crop.js'
 import {Dry, DRY} from './dry.js'
 import {type Change, Land, landLike, SAND_AT} from './land.js'
 import type {MadeLike} from '../play/made.js'
 import {grainLike, SandGrains} from './sand.js'
+import {levelled, Road, terrace, wallOf} from './roads.js'
 import {GroundState, type Stroke, TICK, type Tool} from './state.js'
 import {carve, course, rocks, Streams} from './stream.js'
 import {type Coast, inland, sandLike, sea} from './sands.js'
@@ -61,6 +65,14 @@ export class Field {
     state!: GroundState
     streams!: Streams
     crops?: Crops
+    /** roads: which stones lie, and all of them; the walls of terraces */
+    private _road = new Road()
+    private _stones?: Laid
+    private _walls?: Laid
+    /** a terrace that is rising */
+    private _rises: {t: number, rect: [number, number, number, number], from: Float32Array, to: Float32Array}[] = []
+    /** something of it was laid there (for dust, for sound) */
+    laid: (x: number, y: number, z: number, what: 'stone' | 'wall' | 'earth') => void = () => { /* the page's */ }
     private _changed: {rect: [number, number, number, number], heights: boolean} | null = null
     private _then = 0
     private _ripe = 0
@@ -171,6 +183,10 @@ export class Field {
         this.streams.clear()
         // (its water first: a stream drawn over it has its own level)
         if (this.land.water) { const {at: [x, z], side, level} = this.land.water; this.state.flood(x, z, side, level) }
+        this._road.clear()
+        this._stones?.clear()
+        this._walls?.clear()
+        this._rises = []
         for (const s of this.strokes) this._do(s, false)
         this._changed = null
         this.grass.uniforms.stateMap.value = this.state.map
@@ -246,7 +262,8 @@ export class Field {
 
     /** a stroke done to the land's samples; the stream it makes, if it is one (`fresh`: its water only comes) */
     private _do(s: Stroke, fresh: boolean): boolean {
-        if (s.tool !== 'stream') { for (const [x, z] of GroundState.dabs(s)) this._mark(this.state.dab(s.tool, x, z, s.wide)); return true }
+        if (s.tool === 'terrace') return this._terrace(s.at, fresh)
+        if (s.tool !== 'stream') { for (const [x, z] of GroundState.dabs(s)) { this._mark(this.state.dab(s.tool, x, z, s.wide)); if (s.tool === 'road') this._pave(x, z, s.wide, -9) } return true }
         const c = course(s.at, s.wide, (x, z) => this.land.height(x, z))
         if (!c) return false
         if (fresh) this.state.settle()
@@ -257,17 +274,48 @@ export class Field {
         this._mark({rect, heights: true})
         return true
     }
+    private get _now() { return performance.now() / 1000 % 3600 }
+    private _pave(x: number, z: number, wide: number, now: number) {
+        if (!this._stones) this._v.viewer.scene.addObject((this._stones = new Laid('Road stones', slabs(), 0)).mesh, {addToRoot: true})
+        this._road.lay(x, z, wide, (a, b) => this.land.height(a, b)).forEach((o, k) => { this._stones!.add(o.faces, now < 0 ? -9 : now + 0.02 + k * 0.035); if (now > 0) this.laid(o.x, this.land.height(o.x, o.z), o.z, 'stone') })
+    }
+    private _terrace(at: number[], fresh: boolean): boolean {
+        const t = terrace(at, (x, z) => this.land.height(x, z))
+        if (!t) return false
+        const was = (x: number, z: number) => this.land.height(x, z), stones = wallOf(t, was), change = levelled(t, this.state), now = this._now
+        if (!this._walls) this._v.viewer.scene.addObject((this._walls = new Laid('Wall stones', rock(this.table), 1)).mesh, {addToRoot: true})
+        if (fresh) this._rises.push({...change, t: 0}); else this._rise(change, 1)
+        for (const o of stones) this._walls.add(o.faces, fresh ? now + 0.45 + o.when * (0.9 + stones.length * 0.004) : -9)
+        this._terraces.push(t)
+        return true
+    }
+    private _terraces: {x0: number, z0: number, x1: number, z1: number, level: number}[] = []
+    private _rise({rect, from, to}: {rect: [number, number, number, number], from: Float32Array, to: Float32Array}, k: number) {
+        const w = rect[2] - rect[0] + 1, n = this.state.n
+        for (let j = rect[1]; j <= rect[3]; j++) for (let i = rect[0]; i <= rect[2]; i++) { const o = (j - rect[1]) * w + i - rect[0]; if (from[o] !== to[o]) this.land.samples[(j * n + i) * 2] = from[o] + (to[o] - from[o]) * k }
+        this._mark({rect, heights: true})
+    }
     private _mark({rect: [a, b, c, d], heights}: {rect: [number, number, number, number], heights: boolean}) {
         const o = this._changed
         this._changed = o ? {rect: [Math.min(a, o.rect[0]), Math.min(b, o.rect[1]), Math.max(c, o.rect[2]), Math.max(d, o.rect[3])], heights: heights || o.heights} : {rect: [a, b, c, d], heights}
     }
+    /** something is held over the land (its middle, how wide and deep); whether it can stand there; null: nothing is */
+    hold(b: {x: number, z: number, wide: number, deep: number} | null, can = true) {
+        const u = this.grass.uniforms
+        if (!b && !u.landHeld.value.x) return
+        u.landHeld.value.set(b ? 1 : 0, can ? 1 : 0)
+        if (b) u.landHold.value.set(b.x, b.z, b.wide / 2, b.deep / 2)
+        this._v.viewer.setDirty()
+    }
+    /** what stands on it: no grass grows there */
+    stand(all: {x: number, z: number, wide: number, deep: number}[]) { this.clear(all.map(b => ({of: box(b.x, b.z, b.wide - 0.6, b.deep - 0.6), about: [b.x, b.z, Math.hypot(b.wide, b.deep) / 2] as [number, number, number]}))) }
     /** One stroke of a brush goes on: from its last place to here. A stream is made when it is finished (`stroke`) */
-    paint(tool: Exclude<Tool, 'stream'>, wide: number, x: number, z: number) {
+    paint(tool: Exclude<Tool, 'stream' | 'terrace'>, wide: number, x: number, z: number) {
         const s = this._going
         const tick = this._tick
-        if (!s) { this._going = {tool, wide, at: [x, z]}; this._last = [x, z]; this._mark(this.state.dab(tool, x, z, wide, tick)) } else {
+        if (!s) { this._going = {tool, wide, at: [x, z]}; this._last = [x, z]; this._mark(this.state.dab(tool, x, z, wide, tick)); if (tool === 'road') this._pave(x, z, wide, this._now) } else {
             const dabs = GroundState.dabs({tool, wide, at: [...this._last, x, z]}).slice(1)
-            for (const [a, b] of dabs) { this._mark(this.state.dab(tool, a, b, wide, tick)); s.at.push(+a.toFixed(2), +b.toFixed(2)); this._last = [a, b] }
+            for (const [a, b] of dabs) { this._mark(this.state.dab(tool, a, b, wide, tick)); if (tool === 'road') this._pave(a, b, wide, this._now); s.at.push(+a.toFixed(2), +b.toFixed(2)); this._last = [a, b] }
         }
         this._v.viewer.setDirty()
     }
@@ -384,6 +432,16 @@ export class Field {
         this._then = now
         if (this.streams.courses.length) { u.streamTime.value = now % 3600; u.streamAge.value = Math.min(999, u.streamAge.value + dt); if (this.streams.grown()) this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
         if (this.crops?.triangles) { u.cropTime.value = now % 3600; u.cropTick.value = this._tick % 128; if (now - this._ripe > 15) { this._ripe = now; this.state.ripen(this._tick % 128) } this._v.viewer.setDirty() }
+        const laid = this._now
+        if (this._stones?.step(laid)) { this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
+        if (this._walls?.step(laid)) { this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
+        for (const r of [...this._rises]) {
+            r.t += dt / 0.55
+            const k = Math.min(1, r.t)
+            this._rise(r, 1 - (1 - k) ** 3)
+            if (k >= 1) this._rises = this._rises.filter(o => o !== r)
+            this._v.viewer.setDirty()
+        }
         // (what the brush did since the last frame, at once)
         if (this._changed) {
             this.ground.update(this._changed.rect, this._changed.heights)

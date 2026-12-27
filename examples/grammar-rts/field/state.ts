@@ -14,7 +14,7 @@ import {Land} from './land.js'
 
 /** metres from the water's edge as far as `near` tells */
 export const REACH = 9
-export const TOOLS = {dig: 'Dig', raise: 'Raise', sand: 'Sand', grass: 'Grass', path: 'Path', cut: 'Cut', sow: 'Sow', stream: 'Stream'} as const
+export const TOOLS = {dig: 'Dig', raise: 'Raise', sand: 'Sand', grass: 'Grass', path: 'Path', road: 'Road', terrace: 'Terrace', cut: 'Cut', sow: 'Sow', stream: 'Stream'} as const
 export type Tool = keyof typeof TOOLS
 /** `at`: x, z, x, z …, metres; `wide`: across, metres */
 export interface Stroke {tool: Tool, at: number[], wide: number}
@@ -75,7 +75,7 @@ export class GroundState {
     }
 
     /** One touch of a brush, `wide` across. What it changed: the samples, and whether the heights are among it */
-    dab(tool: Exclude<Tool, 'stream'>, x: number, z: number, wide: number, /** now, in ticks; none: what is sown is ripe */ tick?: number): {rect: Rect, heights: boolean} {
+    dab(tool: Exclude<Tool, 'stream' | 'terrace'>, x: number, z: number, wide: number, /** now, in ticks; none: what is sown is ripe */ tick?: number): {rect: Rect, heights: boolean} {
         const {land, n} = this, r = wide / 2, reach = tool === 'sand' || tool === 'grass' ? r + 3 : tool === 'sow' || tool === 'cut' ? r + 1 : r * 1.35, rect = this.rect(x - reach, z - reach, x + reach, z + reach), half = land.like.size / 2
         for (let j = rect[1]; j <= rect[3]; j++) for (let i = rect[0]; i <= rect[2]; i++) {
             const k = j * n + i, d = Math.hypot(i / Land.FINE - half - x, j / Land.FINE - half - z)
@@ -88,14 +88,14 @@ export class GroundState {
                 land.sand[k] = Math.min(land.sand[k], d - r)
                 this.data[k * 4 + 2] = Math.min(this.data[k * 4 + 2], 255 * smooth(r * 0.7, r * 1.2, d))
                 this.sown[k * 4] = Math.min(this.sown[k * 4], 255 * Math.min(1, Math.max(0, 0.5 + (d - r))))
-            } else if (tool === 'path') this.data[k * 4 + 2] = Math.max(this.data[k * 4 + 2], 255 * (1 - smooth(r * 0.55, r * 1.25, d)))
+            } else if (tool === 'path' || tool === 'road') this.data[k * 4 + 2] = Math.max(this.data[k * 4 + 2], tool === 'road' ? 215 * (1 - smooth(r * 0.88, r * 1.12, d)) : 255 * (1 - smooth(r * 0.55, r * 1.25, d)))
             else {
                 const by = (tool === 'dig' ? -DIG : DIG) * (1 - smooth(0, reach, d)), was = this._dug[k], now = Math.min(MOST, Math.max(-MOST, was + by))
                 this._dug[k] = now
                 land.samples[k * 2] += now - was
             }
         }
-        if (tool === 'grass' || tool === 'path') this.map.needsUpdate = true
+        if (tool === 'grass' || tool === 'path' || tool === 'road') this.map.needsUpdate = true
         if (tool === 'grass' || tool === 'sow' || tool === 'cut') this.crops.needsUpdate = true
         return {rect, heights: tool === 'dig' || tool === 'raise'}
     }

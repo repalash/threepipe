@@ -40,17 +40,20 @@ export type ComesUniforms = ReturnType<typeof uniformsOf>
 
 const roofs = /slate|thatch|tile|straw|shingle|turf|roof/i, late = /glass|paint|gold|glow|cloth|banner|flower|leaf|leaves|bloom|iron|moss/i, first = /stone|brick|plinth|cobble/i
 
+const KNOWN = new Set(['position', 'normal', 'color', 'uv', 'weather'])
 interface Bit {of: number, from: number, to: number, stage?: Stage, group?: number}
 /** all of an object's triangles in its own space, by material, with the bits they are of */
 function gathered(o: Object3D) {
-    const out = new Map<Material, {p: number[], n: number[], c: number[], uv: number[], w: number[], bits: Bit[], name: string}>(), back = o.matrixWorld.clone().invert(), v = new Vector3(), m4 = new Matrix4(), nm = new Matrix4()
+    const out = new Map<Material, {p: number[], n: number[], c: number[], uv: number[], w: number[], bits: Bit[], name: string, /** what else its material reads */ more: Map<string, {size: number, list: number[]}>}>(), back = o.matrixWorld.clone().invert(), v = new Vector3(), m4 = new Matrix4(), nm = new Matrix4()
     o.updateMatrixWorld(true)
     back.copy(o.matrixWorld).invert()
     const take = (mesh: Mesh, matrix: Matrix4, start: number, count: number, whole: boolean, tint?: number[]) => {
         const mat = mesh.material as Material, g = mesh.geometry, {position: p, normal: n, color: c, uv, weather: w} = g.attributes, ix = g.index
         let d = out.get(mat)
-        if (!d) out.set(mat, d = {p: [], n: [], c: [], uv: [], w: [], bits: [], name: mat.name || mesh.name})
+        if (!d) out.set(mat, d = {p: [], n: [], c: [], uv: [], w: [], bits: [], name: mat.name || mesh.name, more: new Map()})
         nm.extractRotation(matrix)
+        const others = Object.keys(g.attributes).filter(a => !KNOWN.has(a))
+        for (const a of others) if (!d.more.has(a)) d.more.set(a, {size: g.attributes[a].itemSize, list: new Array(d.p.length / 3 * g.attributes[a].itemSize).fill(0)})
         const from = d.p.length / 3, laid = g.userData.pieces as {at: number, stage: Stage, group: number}[] | undefined
         for (let i = start; i < start + count; i++) {
             const k = ix ? ix.getX(i) : i
@@ -61,6 +64,7 @@ function gathered(o: Object3D) {
             d.c.push((c ? c.getX(k) : 1) * (tint?.[0] ?? 1), (c ? c.getY(k) : 1) * (tint?.[1] ?? 1), (c ? c.getZ(k) : 1) * (tint?.[2] ?? 1))
             d.uv.push(uv ? uv.getX(k) : 0, uv ? uv.getY(k) : 0)
             d.w.push(w ? w.getX(k) : 0, w ? w.getY(k) : 0)
+            for (const [a, own] of d.more) for (let q = 0; q < own.size; q++) own.list.push(g.attributes[a]?.getComponent(k, q) ?? 0)
         }
         if (laid) laid.forEach((q, i) => d.bits.push({of: 0, from: from + q.at, to: from + (laid[i + 1]?.at ?? count), stage: q.stage, group: q.group}))
         else if (whole) d.bits.push({of: 0, from, to: from + count})
@@ -95,21 +99,41 @@ function islands(p: number[], from: number, count: number): Bit[] {
     return out
 }
 
+interface Land {when: number, x: number, y: number, z: number, wide: number}
 /** Something that can be put up piece by piece. `at(0 … 1)`: so far is it; `whole`: how many pieces */
 export class Coming {
     readonly root = new Object3D()
     readonly pieces: number
     /** where the pieces land, in the order they do: for dust, and for sound */
-    readonly lands: {when: number, x: number, y: number, z: number, wide: number}[] = []
+    readonly lands: Land[] = []
+    /** the top of its chimney, if it has one */
+    chimney: Vector3 | null = null
+    /** how wide and deep it is, and its middle */
+    readonly floor = {x: 0, z: 0, wide: 1, deep: 1}
     private _u: ComesUniforms
     private _mats: Material[] = []
 
-    constructor(o: Object3D, like = COMING) {
+    private _mine = true
+
+    /** of a thing; or of another one like it, that has its shapes already */
+    constructor(o: Object3D | Coming, like = COMING) {
         this._u = uniformsOf(like)
         this.root.name = 'Coming'
+        if (o instanceof Coming) { this._mine = false; this.pieces = o.pieces; this.lands = o.lands; this.chimney = o.chimney; this.floor = o.floor; this._like(o); return }
         const all = gathered(o), lo = new Vector3(Infinity, Infinity, Infinity), hi = lo.clone().negate()
         for (const {p} of all.values()) for (let k = 0; k < p.length; k += 3) { lo.x = Math.min(lo.x, p[k]); lo.y = Math.min(lo.y, p[k + 1]); lo.z = Math.min(lo.z, p[k + 2]); hi.x = Math.max(hi.x, p[k]); hi.y = Math.max(hi.y, p[k + 1]); hi.z = Math.max(hi.z, p[k + 2]) }
         const size = hi.clone().sub(lo).max(new Vector3(0.01, 0.01, 0.01)), groups = new Map<string, {lo: Vector3, hi: Vector3, stage: Stage, big: number}>()
+        Object.assign(this.floor, {x: (lo.x + hi.x) / 2, z: (lo.z + hi.z) / 2, wide: size.x, deep: size.z})
+        for (const {p, name} of all.values()) if (/brick|chimney/i.test(name)) {
+            let top = this.chimney?.y ?? lo.y + size.y * 0.6, n = 0
+            for (let k = 1; k < p.length; k += 3) if (p[k] > top + 0.001) { top = p[k]; n = 1 }
+            if (!n) continue
+            const mid = this.chimney = new Vector3(0, top, 0)
+            n = 0
+            for (let k = 0; k < p.length; k += 3) if (p[k + 1] > top - 0.12) { mid.x += p[k]; mid.z += p[k + 2]; n++ }
+            mid.x /= n
+            mid.z /= n
+        }
         let mats = 0
         const keyed = [...all.values()].map(d => { const id = mats++; return {...d, key: (b: Bit, i: number) => b.group === undefined ? id + ':' + i : b.group < -1 ? id + 'i' + b.group : 'g' + b.group} })
         // each piece: how large it is, what it is of
@@ -136,22 +160,39 @@ export class Coming {
         }
         this.lands.sort((a, b) => a.when - b.when)
         this.pieces = groups.size
-        const mat = new Map<Material, Material>(), depth = new MeshDepthMaterial({depthPacking: RGBADepthPacking})
-        depth.onBeforeCompile = s => { Object.assign(s.uniforms, this._u); s.vertexShader = 'attribute vec4 comes;\n' + COMES + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = comeTo(transformed, comes);') }
+        const mat = new Map<Material, Material>(), depth = this._depth()
         ;[...all.keys()].forEach((m, i) => {
             const d = keyed[i], n = d.p.length / 3, comes = new Float32Array(n * 4)
             d.bits.forEach((b, j) => { const [mid, w] = times.get(d.key(b, j))!; for (let k = b.from; k < b.to; k++) comes.set([mid.x, mid.y, mid.z, w], k * 4) })
             const g = new BufferGeometry()
             for (const [name, list, size_] of [['position', d.p, 3], ['normal', d.n, 3], ['color', d.c, 3], ['uv', d.uv, 2], ['weather', d.w, 2], ['comes', comes, 4]] as const) g.setAttribute(name, new Float32BufferAttribute(list, size_))
-            const mesh = new Mesh(g, this._own(m, mat))
-            mesh.name = d.name
-            mesh.castShadow = mesh.receiveShadow = true
-            mesh.userData.__keepShadowDef = true
-            mesh.frustumCulled = false
-            mesh.customDepthMaterial = depth
-            this.root.add(mesh)
+            for (const [a, own] of d.more) g.setAttribute(a, new Float32BufferAttribute(own.list, own.size))
+            g.userData.disposeOnIdle = false
+            this._mesh(d.name, g, this._own(m, mat), depth, m)
         })
+    }
+
+    private _like(o: Coming) {
+        const mat = new Map<Material, Material>(), depth = this._depth()
+        for (const m of o.root.children as Mesh[]) this._mesh(m.name, m.geometry, this._own(o._from.get(m)!, mat), depth, o._from.get(m)!)
+    }
+    private _from = new Map<Mesh, Material>()
+    private _depth() {
+        const depth = new MeshDepthMaterial({depthPacking: RGBADepthPacking})
+        depth.onBeforeCompile = s => { Object.assign(s.uniforms, this._u); s.vertexShader = 'attribute vec4 comes;\n' + COMES + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = comeTo(transformed, comes);') }
         this._mats.push(depth)
+        return depth
+    }
+    private _mesh(name: string, g: BufferGeometry, m: Material, depth: Material, from: Material) {
+        const mesh = new Mesh(g, m)
+        mesh.name = name
+        mesh.castShadow = mesh.receiveShadow = true
+        mesh.userData.__keepShadowDef = true
+        mesh.userData.userSelectable = false
+        mesh.frustumCulled = false
+        mesh.customDepthMaterial = depth as MeshDepthMaterial
+        this._from.set(mesh, from)
+        this.root.add(mesh)
     }
 
     /** the material, with its pieces moved: one of this thing's own, as it is not as far as another */
@@ -176,5 +217,5 @@ export class Coming {
     at(k: number) { this._u.comesClock.value = Math.min(1.001, Math.max(0, k)) }
     /** what lands between two times */
     between(a: number, b: number) { return this.lands.filter(l => l.when > a && l.when <= b) }
-    dispose() { this.root.removeFromParent(); for (const c of this.root.children as Mesh[]) c.geometry.dispose(); for (const m of this._mats) m.dispose() }
+    dispose() { this.root.removeFromParent(); if (this._mine) for (const c of this.root.children as Mesh[]) c.geometry.dispose(); for (const m of this._mats) m.dispose() }
 }
