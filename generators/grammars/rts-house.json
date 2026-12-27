@@ -1,5 +1,6 @@
 {
  "palette": "rts",
+ "final": {"Age": [0, 1]},
  "pieces": {
   "Timber": {
    "gen": "bevel",

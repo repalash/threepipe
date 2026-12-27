@@ -36,6 +36,8 @@ export interface Settings {
     lodDistance: number
     /** buildings drawn as one BatchedMesh per material and chunk (fewer draw calls; from the next match) */
     batching?: boolean
+    /** the buildings as made, or the unfinished designs as sketches (`?show=auto`), or all as sketches or blocks */
+    show?: 'full' | 'auto' | 'sketch' | 'block'
 }
 export const DEFAULT_SETTINGS: Settings = {quality: 'high', shadows: true, ssao: true, dayNight: true, edgePan: true, wheel: 'auto', volume: 0.7, music: 0.5, effects: 0.8, lodDistance: 60, batching: true}
 
@@ -139,6 +141,7 @@ export class Game {
         v.scene.addObject(this.units.root, {addToRoot: true})
         this.buildings = new BuildingsView(v, w, this._generators, this.fog)
         this.buildings.batching = !!this.settings.batching
+        this.buildings.show = this.settings.show ?? 'full'
         v.scene.addObject(this.buildings.root, {addToRoot: true})
         this.fx = new Fx(this.fog)
         v.scene.addObject(this.fx.root, {addToRoot: true})

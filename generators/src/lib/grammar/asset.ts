@@ -20,6 +20,7 @@
 // per face), 'round' renders it as an elliptical prism (registry.ts); a piece draws it as a model file of the
 // catalog (pieces.ts), on its files host over https. Unknown keys and bad values are errors that name the field.
 
+import type {GrammarFinal} from './sketch.js'
 import {isShapeError} from './error.js'
 import {type Statement, parseStatement} from './grammar.js'
 import {Interpreter} from './interpreter.js'
@@ -111,6 +112,11 @@ export interface GrammarRegistryData {
      * options (`{"stage": "details", ...}`); the module checks the names it knows
      */
     post?: (string | {stage: string, [option: string]: unknown})[]
+    /**
+     * whether its design is finished (sketch.ts): `true`, or the ranges of the attrs it is finished for; without it,
+     * a host that shows what is unfinished as a sketch (`show: 'auto'`) draws a sketch
+     */
+    final?: GrammarFinal
 }
 
 /** An attr's range in the panel, from a `// @param` line */
@@ -383,7 +389,7 @@ export function parseGrammarRegistry(json: string | unknown): GrammarRegistryDat
             throw new GrammarAssetError('registry', `not JSON (${(e as Error).message})`, {cause: e})
         }
     }
-    const r = checkKeys('registry', value, ['materials', 'meshes', 'roundSegments', 'defaultMaterial', 'pieces', 'post'])
+    const r = checkKeys('registry', value, ['materials', 'meshes', 'roundSegments', 'defaultMaterial', 'pieces', 'post', 'final'])
     if (r.materials !== undefined) {
         const ms = checkKeys('registry.materials', r.materials, Object.keys(r.materials as object))
         for (const [id, m] of Object.entries(ms)) checkMaterial(`registry.materials.${id}`, m, true)
@@ -409,6 +415,14 @@ export function parseGrammarRegistry(json: string | unknown): GrammarRegistryDat
                 : typeof e === 'object' && e !== null && !Array.isArray(e) && typeof (e as {stage?: unknown}).stage === 'string'
             if (!ok) throw new GrammarAssetError(`registry.post.${i}`, `${JSON.stringify(e)} is not a stage name or {"stage": <name>, ...options}`)
         })
+    }
+    if (r.final !== undefined && typeof r.final !== 'boolean') {
+        const f = checkKeys('registry.final', r.final, Object.keys(Object(r.final)))
+        for (const [k, v] of Object.entries(f)) {
+            if (!Array.isArray(v) || v.length !== 2 || !v.every(x => typeof x === 'number' && Number.isFinite(x))) {
+                throw new GrammarAssetError(`registry.final.${k}`, `${JSON.stringify(v)} is not [min, max]`)
+            }
+        }
     }
     return r as GrammarRegistryData
 }

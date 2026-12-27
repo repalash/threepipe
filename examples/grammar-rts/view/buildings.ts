@@ -109,8 +109,14 @@ export class BuildingsView {
         _fog.apply(this._farMaterial)
     }
 
+    /**
+     * How the buildings are drawn (the grammars' `show`): `full` as made, `auto` the finished designs as made and the
+     * others as sketches, `sketch` or `block` all of them (`?show=`; generators/src/lib/grammar/sketch.ts)
+     */
+    show: 'full' | 'auto' | 'sketch' | 'block' = 'full'
+
     paramsOf(b: Building): Record<string, number | string> {
-        const params: Record<string, number | string> = {...this._world.grammarParams(b), Grass: this._grassOf(b), width: this._lot(b)[0], depth: this._lot(b)[1]}
+        const params: Record<string, number | string> = {...this._world.grammarParams(b), ...this.show === 'full' ? {} : {show: this.show}, Grass: this._grassOf(b), width: this._lot(b)[0], depth: this._lot(b)[1]}
         // a drawn field: its outline the lot's footprint, round the building's place (the module builds where the points
         // are; the building's matrix puts that place in the world), its fence along it
         if (b.outline) {

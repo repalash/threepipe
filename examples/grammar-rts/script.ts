@@ -68,6 +68,7 @@ async function init() {
     if (q.get('ssao')) settings.ssao = q.get('ssao') !== '0'
     if (q.get('lod')) settings.lodDistance = Number(q.get('lod'))
     if (q.get('batch')) settings.batching = q.get('batch') !== '0'
+    if (['full', 'auto', 'sketch', 'block'].includes(q.get('show') ?? '')) settings.show = q.get('show') as Settings['show']
     // a phone: images over 1024 px scaled down before the GPU gets them (three.js does it on upload for anything over
     // the renderer's largest texture size; a phone reports 16384). The catalog's 2k maps, forty of them in a town
     // (~920 MB on the GPU with their mipmaps), ran an iPhone out of memory: the ground's dirt white, the hall never
