@@ -221,6 +221,54 @@ export async function generate({params, seed, viewer, provided}) {
 - In Node.js the plugin imports `file:` URLs (trust their folder); a generator that draws textures on a canvas needs a
   canvas there.
 
+## Textures and materials
+
+A generator can make a texture or a material instead of an object: `output: 'texture'` or `output: 'material'` in its
+`generator` export, and `generate` returns the texture or material (or `{texture}` / `{material}` with `dispose`,
+`update`, `setParams` and `extras`, as an object's result).
+
+```javascript
+// checker.js
+export const generator = {
+    name: 'checker',
+    output: 'texture',
+    params: {squares: {type: 'number', default: 8, min: 2, max: 32, step: 1}},
+}
+
+export function generate({params, provided}) {
+    const {DataTexture, RepeatWrapping} = provided.threepipe
+    const n = 256, cell = n / params.squares
+    const data = new Uint8Array(n * n * 4)
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++)
+        data.fill((Math.floor(x / cell) + Math.floor(y / cell)) % 2 ? 60 : 230, (y * n + x) * 4, (y * n + x) * 4 + 3)
+    for (let i = 3; i < data.length; i += 4) data[i] = 255
+    const texture = new DataTexture(data, n, n)
+    texture.wrapS = texture.wrapT = RepeatWrapping
+    texture.needsUpdate = true
+    return texture
+}
+```
+
+```typescript
+const checker = await viewer.load<ITexture>('https://example.com/generators/checker.js', {fileExtension: 'tpgen', params: {squares: 4}})
+material.map = checker
+await generators.regenerate(checker, {params: {squares: 16}}) // the material's map follows: same texture
+```
+
+- `viewer.load` returns the texture or material of the first build, with its recipe in `userData.generator`. It stays
+  the same instance: each new build is copied into it, so whatever uses it (a material's map, the meshes of a
+  material) follows a change. A texture takes the new image and how it is stored (format, filters, wrapping; its
+  repeat, offset and rotation stay the app's). A material takes the new values (`setValues`), its userData kept.
+- `dispose()` of a material's result frees the textures that build made. Without it, the plugin disposes the textures
+  of the old build that the new one doesn't use.
+- The panel: a material's parameters are in its own panel (a material extension, `Generator`); a texture's folder is
+  `generators.generatorUi(texture)`, and its `uiConfig` when it has none.
+- A saved material or texture keeps what was generated and its recipe. When the scene uses it again with the plugin
+  added (and its module trusted), it is built live again; when the scene no longer uses it, its result is given back
+  (`dispose`). `generators.release(asset)` does that for one that never was in the scene.
+- A generator that draws on the CPU (a `DataTexture`) also builds in Node.js: the catalog can make its stills and files
+  without a browser.
+
 ## Add menu
 
 `generators.known = {barrel: url, windmill: url}` lists generators in the Add menu of

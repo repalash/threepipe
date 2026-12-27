@@ -14,12 +14,15 @@ import {devLoginRoutes} from './devLogin'
 import {projectRoutes} from './projects'
 import {handleRoutes, setHandleOnSignIn} from './handle'
 import {pageRoutes} from './page'
-import {samplesRoutes} from './samples'
+import {catalogPageRoutes} from './catalogPage'
+import {catalogSeoRoutes} from './catalogSeo'
 import {catalogRoutes} from './catalog'
+import {catalogEventRoutes, catalogStatsCron} from './catalogEvents'
 import {guardRequest} from './auth'
 import {cacheDefaults, catalogCache} from './cache'
 import {inviteRoutes} from './invites'
 import {findingRoutes} from './findings'
+import {fileListRoutes} from './fileList'
 
 /**
  * threepipe cloud: one Worker for the API (teenybase at /api/v1 plus the routes below) and the files host.
@@ -70,9 +73,16 @@ devLoginRoutes(app)
 projectRoutes(app)
 handleRoutes(app)
 pageRoutes(app)
-samplesRoutes(app)
+catalogPageRoutes(app)
+catalogSeoRoutes(app)
 catalogRoutes(app)
+catalogEventRoutes(app)
 inviteRoutes(app)
 findingRoutes(app)
+fileListRoutes(app)
 
-export default {fetch: app.fetch} satisfies ExportedHandler<CloudflareBindings>
+export default {
+    fetch: app.fetch,
+    // once a night (wrangler.jsonc `triggers`)
+    scheduled: (_, env) => catalogStatsCron(env),
+} satisfies ExportedHandler<CloudflareBindings>

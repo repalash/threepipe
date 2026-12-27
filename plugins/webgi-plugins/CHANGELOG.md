@@ -6,8 +6,14 @@ All notable changes to this plugin will be documented in this file.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-27
+
 ### Added
 
+- `TriplanarUVMappingPlugin`, `ThinFilmLayerPlugin` and `LayeredMaterialPlugin`, the material extensions of webgi v0. Files saved with them in the old WebGi editor show them again (`WEBGI_materials_triplanar`, `WEBGI_materials_thin_film_layer`, `WEBGI_materials_layered`), and they are saved in glTF files
+  - Triplanar mapping: the base colour, roughness, metalness, normal and bump maps are projected from the three axes, in world or object space, without UVs. Works on materials with `transmission`, which did not compile in v0, and with instanced and batched meshes
+  - Thin film: a film of changing colours over the base colour, by view angle and noise
+  - Layered: a second layer with its own colour, roughness and metalness in the cavities of a surface, found from its curvature on screen
 - `TemporalAAPlugin`: a debug `Split` slider on its pass, like the ones of `SSReflectionPlugin` and `SSGIPlugin`: left of it the current frame without TAA, right of it with TAA. Off (0) it is not compiled in
 - `TemporalAAPlugin`: a debug `Clamp history` toggle on its pass (`clamp`, on by default). Off, the history is kept as reprojected, not clamped to the colours around each pixel, so history taken from the wrong place (a moving object without its motion) shows as ghosting. Off, the clamp is compiled out
 - `VelocityBufferPlugin`: a debug `split` (0 to 1): left of it the buffer holds the camera's motion only, as without the plugin, so TAA and the screen-space reflections and GI smear moving objects there and the difference shows in one image. Off (0) it is not compiled in
@@ -22,9 +28,11 @@ All notable changes to this plugin will be documented in this file.
 - `SSReflectionPlugin` trace pass mode: `halfResolutionTrace` (default on) traces one pixel of every 2x2 block per frame, a different one each frame, and upsamples with the depth and normals before the denoiser; steadier in camera motion than the full-resolution trace, at about a quarter of the trace cost
 - `SSReflectionPlugin` trace pass mode: `mirrorRoughness` (default 0.1): materials below this roughness trace inline in their own shader, and the trace pass skips them. A mirror needs no denoiser, and the inline trace keeps its detail
 - `SpatioTemporalDenoiser`: reflection mode (third constructor argument) with the input `reflectionData` (hit distance and roughness) and the settings `historyClamp`, `parallaxHistory`, `prefilterRadius`, `prefilterMaxRadius` and `historyOnStop`. The history is reprojected with the reflected point behind the surface (Stachowiak 2015); on changing frames a prefilter blurs the raw reflections over half their lobe size on screen and the history is clamped against it; the history is shorter where a glossy reflection and its surface move apart. `historyOnStop` limits the motion history a still image keeps when the camera stops
+- `GIComposer`: combines the indirect light of several GI modules in one material patch. A module registers a `GIEnvProvider` with `GIComposer.Get(viewer)`. A provider gives the environment light (`fragmentSample`; per pixel, the active provider with the highest priority that has a value replaces three.js's environment irradiance, and can scale the environment reflection by its share of the open-sky light), the occlusion of the environment light (`fragmentOcclusion`; the minimum over the providers, for the diffuse light and for the reflections, clearcoat included), or both. Where a provider's light holds the occlusion of the scene (`includesOcclusion`), SSGI applies only the material's own AO map there and the occlusion providers do not apply; where it also holds the bounce (`includesBounce`), SSGI adds no bounce there. With SSGI, the darker of its occlusion and the providers' applies; without SSGI the composer applies the providers' occlusion after the AO map. `appliesTo(material)` limits a provider to some materials. With no provider registered the composer registers no material extension and costs nothing; SSGI does not import it
 
 ### Changed
 
+- `peerDependencies.threepipe` is `>=0.7.1-0` (was `>=0.5.1`): the plugins import `SpatioTemporalDenoiser` and `renderableHdrType` from threepipe, which threepipe has from 0.8.0. With an older threepipe the package threw when it loaded
 - License: Apache 2.0, like threepipe, replacing the webgi Free Forever License of 0.8.0. Releases up to 0.8.0 keep the license they shipped with
 - `SSGIPlugin`: new ray estimator. Rays are cosine-weighted and averaged (the old one took the maximum of the rays) and the noise changes on every frame (with `renderManager.stableNoise`, counted from the last history reset, so a still image converges to the same result). The look of existing scenes changes: bounce light is physically scaled, so `intensity` defaults to 1 (was 2), and `falloff` defaults to 0, no distance falloff (was 0.7). `falloff` is now an exponent on the hit distance (it was a multiplier)
 - `SSGIPlugin`: scenes saved before this change (they carry `bilateralPass`) map the old defaults to the new ones on load: `intensity` is halved, `falloff` 0.7 becomes 0, and `objectRadius` is halved with `autoRadius` on, which keeps the old ray length (`objectRadius * scene bounding radius`, which the old shader used with `autoRadius` on or off)
@@ -42,6 +50,7 @@ All notable changes to this plugin will be documented in this file.
 
 ### Fixed
 
+- `SSContactShadowsPlugin`: with `CascadedShadowsPlugin` also added (even disabled), materials lit by a light with shadows and no cascades compiled no shader (`'getShadow' : no matching overloaded function found`): of the shadow calls in the lights chunk, only the first (one of the cascades') got the light's direction its `getShadow` takes. Every call gets it now
 - `SSGIPlugin`, `SSReflectionPlugin`: a transparent material that draws as opaque (opacity 1, no map or alpha map) but is left out of the G-buffer (`userData.renderToGBuffer` or `renderToDepth` false) took the SSGI and SSR of the surface behind it; it is now treated as not in the G-buffer, as `GBufferRenderPass` does
 - `OutlinePlugin` hides the box widget of the `PickingPlugin` with `PickingPlugin.setWidgetHidden`, not `widgetEnabled`, so it does not undo another plugin that hides it (`SelectionOutlinePlugin` of the tweakpane editor), and a removed `OutlinePlugin` stops hiding it (the box stayed off). The box also follows a change of the selection made while the transparency animation runs (a selected line keeps its box). On a threepipe before `setWidgetHidden` it hides the box through `widgetEnabled`, as before
 - `SSGIPlugin`, `SSReflectionPlugin`, `SSContactShadowsPlugin`, `AnisotropyPlugin` and the `ShadowMapBaker` extension list the defines they set on materials (`MaterialExtension.ownedDefines`), so they are removed with the plugin

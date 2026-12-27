@@ -1,6 +1,6 @@
 {
   "name": "threepipe",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "A modern 3D viewer framework built on top of three.js, written in TypeScript, designed to make creating high-quality, modular, and extensible 3D experiences on the web simple and enjoyable.",
   "main": "dist/index.js",
   "module": "dist/index.mjs",
@@ -47,6 +47,7 @@
     "build:all": "turbo run build && npm run build-examples",
     "new:pack": "npm run build:all 1>&2 && npm run docs-all 1>&2 && clean-package && npm pack --silent && clean-package restore",
     "build-examples": "npm run generate-example-env && tsc --project examples/tsconfig.build.json",
+    "build:generators": "tsc -p generators/tsconfig.json",
     "watch-examples": "npm run generate-example-env && tsc --project examples/tsconfig.build.json -w",
     "serve-docs": "ws -d docs -p 8080",
     "serve": "ws -d . -p 9229",
@@ -65,6 +66,8 @@
     "check-test-coverage": "node scripts/check-test-coverage.mjs",
     "test:types": "node scripts/check-consumer-types.mjs",
     "check-bundles": "node scripts/check-bundles.mjs",
+    "materialx:fidelity": "node plugins/materialx/scripts/fidelity.mjs",
+    "materialx:fidelity:view": "npx -y fidelity-kit@2.4.0 dev .repos/mtlx-fidelity-threepipe",
     "dev:cloud": "npm run dev --prefix services/cloud",
     "build:cloud": "npm run build:dev -w plugins/cloud",
     "test:cloud": "npm run test -w plugins/cloud && npm run typecheck --prefix services/cloud && npm run test:unit --prefix services/cloud && npm run test --prefix services/cloud",
@@ -155,7 +158,7 @@
     "rollup-plugin-license": "^3.0.1",
     "sharp": "^0.34.5",
     "spdx-expression-parse": "^3.0.1",
-    "three": "npm:three-modded@0.168.10010",
+    "three": "npm:three-modded@0.168.10011",
     "three-mesh-bvh": "^0.9.18",
     "tslib": "^2.5.0",
     "turbo": "^2.11.8",
@@ -173,11 +176,11 @@
     "@types/webxr": "^0.5.1",
     "@types/wicg-file-system-access": "^2020.9.5",
     "stats.js": "^0.17.0",
-    "ts-browser-helpers": ">=0.24.0",
+    "ts-browser-helpers": ">=0.26.0",
     "uiconfig.js": ">=0.5.2"
   },
   "peerDependencies": {
-    "three": "npm:three-modded@0.168.10010",
+    "three": "npm:three-modded@0.168.10011",
     "three-mesh-bvh": ">=0.9.5"
   },
   "peerDependenciesMeta": {
