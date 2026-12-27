@@ -1,5 +1,5 @@
 import type {Mesh, Object3D, PhysicalMaterial, Texture} from 'threepipe'
-import type {Play} from '../play/play.js'
+import type {Match} from '../play/match.js'
 import {rowsOf} from '../view/figure-rig.js'
 import {doing, PANELS} from './interface.js'
 import {type Place, WALKERS} from './places.js'
@@ -19,7 +19,7 @@ export interface Representation {
 const num = (v: number, d = 1) => String(+v.toFixed(d)), deg = (a: number) => `${Math.round((a * 180 / Math.PI % 360 + 360) % 360)}°`
 const DEFAULT_RULE = 'none: no rule out of scratch tells them anything'
 
-export function represent(i: Item, table: Table, o: {shape?: Object3D, play: Play, places: Place[] | null, inGame: boolean, light: () => {towards: number[], strength: number} | null, land: () => {n: number, size: number}}): Representation {
+export function represent(i: Item, table: Table, o: {shape?: Object3D, play: Match, places: Place[] | null, inGame: boolean, light: () => {towards: number[], strength: number} | null, land: () => {n: number, size: number}}): Representation {
     const fields: [string, string][] = [], s = o.play.state
     for (const [k, v] of Object.entries(i.settings ?? {})) fields.push([k, typeof v.value === 'number' ? `${+v.value.toFixed(3)}${'unit' in v && v.unit ? ' ' + v.unit : ''}` : v.value])
     if (i.made?.length) fields.push(['made of', i.made.map(m => table.get(m.item).name + (m.count ? ` ×${m.count}` : '')).join(', ')])

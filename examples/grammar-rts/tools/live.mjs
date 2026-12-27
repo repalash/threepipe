@@ -17,6 +17,7 @@ const checks = [
     ['board', phone, 'board/', () => /not yet/.test(document.getElementById('info')?.textContent ?? '')],
     ['field', phone, 'field/', () => window.__field?.grass.triangles > 1000],
     ['items', phone, 'items/?item=garden-bench', () => window.__items?.shown === 'garden-bench'],
+    ['ground', phone, 'ground/?land=dry', () => window.__ground?.field.grass.triangles > 1000],
     ['part', phone, 'examples/grammar-rts/review/index.html?piece=kit-house/hearth&part=/oak', () => document.querySelector('#rules li')],
 ]
 let bad = 0

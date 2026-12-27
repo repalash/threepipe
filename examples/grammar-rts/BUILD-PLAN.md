@@ -35,9 +35,8 @@ in `DESIGN.md` from "The game in one paragraph" on. Where they differ: LOOK.md f
     Playing it, Palash marks things final or says what to improve.
 
 ## Decided for the build (technical)
-1. **One set of rules: the older simulation** (`sim/world.ts`), not the small `play/play.ts`. It has everything and its tests.
-   It gets its numbers from the table, and a rule in scratch does nothing, as now. `play/play.ts` goes when all it does
-   (strolling, the scout's round, `why`: the step of the rule a person follows) is in there.
+1. **One set of rules: the older simulation** (`sim/world.ts`). `play/match.ts` runs it for the new game: it hands in the table's
+   numbers, the land, what stands on it and which rules are out of scratch (`Own`, `Life`), and gives the page a plain state to read.
    The older page keeps its own numbers: `defs.ts` stays the default, the table's are handed in.
 2. **Buildings:** in part one the older `rts-*` grammars, one item each, their settings (people, age, level, wear) those of the
    grammar. In part two each is replaced, under the same item, by the new way: its house (*Timber building* with a plan,
@@ -54,7 +53,7 @@ in `DESIGN.md` from "The game in one paragraph" on. Where they differ: LOOK.md f
 
 # Part one: the whole game, with the assets there are
 
-Nothing is modelled here. In this order; the main session makes 1 to 3, then the builder agent goes on from 4.
+Nothing is modelled here. In this order; the builder agent makes them, the main session checks each.
 
 | | What | Done when |
 |---|---|---|
@@ -68,6 +67,9 @@ Nothing is modelled here. In this order; the main session makes 1 to 3, then the
 | 8 | **Fighting**: soldiers, walls drawn by hand, gate, towers, shelter, siege | the counters come out as in the older game's tests |
 | 9 | **An opponent**: the computer player, fog, raiders, winning and losing; or peace, chosen at the start | a match from start to end, won and lost |
 | 10 | **Around it**: start menu, saves here and on the server, sound, the guide, touch, settings | one starts, saves, loads and ends a game on a laptop and a phone |
+
+Made so far: 1 (`play/match.ts` on `sim/world.ts`), 2 (`items/older.ts`; what is `older` is an asset to be made anew, what is `later` is in the rules but
+not yet in the new game; a setting that `waits` says for what), 3 (`items/sketch.ts`: a sketch is made from the thing itself, piece by piece).
 
 Each step is published when it works, at the one link. After step 10 Palash plays it and marks.
 

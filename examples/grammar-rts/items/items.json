@@ -91,8 +91,8 @@
    }
   },
   {
-   "id": "sand",
-   "name": "Sand",
+   "id": "sandy-ground",
+   "name": "Sandy ground",
    "kind": "general",
    "from": "table",
    "says": "Sand of any kind: its colour and patches, what the wind does to it, how high it is blown, what lies and grows on it.",
@@ -106,9 +106,22 @@
     }
    ],
    "settings": {
+    "soil": {
+     "value": "own",
+     "options": [
+      "own",
+      "shared"
+     ],
+     "label": "Its colour and ripples"
+    },
     "colour": {
      "value": "#e3c58c",
-     "label": "Its colour"
+     "label": "Its colour",
+     "unless": {
+      "key": "soil",
+      "is": "shared",
+      "why": "It takes these from Sand soil"
+     }
     },
     "hues": {
      "value": 1,
@@ -137,7 +150,12 @@
      "max": 0.05,
      "step": 0.001,
      "label": "How high its ripples are",
-     "unit": "m"
+     "unit": "m",
+     "unless": {
+      "key": "soil",
+      "is": "shared",
+      "why": "It takes these from Sand soil"
+     }
     },
     "apart": {
      "value": 0.34,
@@ -146,7 +164,12 @@
      "step": 0.01,
      "label": "From ripple to ripple",
      "unit": "m",
-     "with": "ripple"
+     "with": "ripple",
+     "unless": {
+      "key": "soil",
+      "is": "shared",
+      "why": "It takes these from Sand soil"
+     }
     },
     "rippled": {
      "value": 0.5,
@@ -181,12 +204,25 @@
      "value": "#ecd08d",
      "label": "Its grass"
     },
+    "coast": {
+     "value": "none",
+     "options": [
+      "none",
+      "sea"
+     ],
+     "label": "A coast along it"
+    },
     "shells": {
      "value": 0,
      "min": 0,
      "max": 60,
      "step": 1,
-     "label": "Shells, for 100 m² along the tide"
+     "label": "Shells, for 100 m² along the tide",
+     "unless": {
+      "key": "coast",
+      "is": "none",
+      "why": "Shells lie where a tide comes"
+     }
     },
     "dune": {
      "value": 0,
@@ -221,12 +257,12 @@
    "see": "Dry ground: a variant of the sand.",
    "made": [
     {
-     "item": "sand"
+     "item": "sandy-ground"
     }
    ],
-   "of": "sand",
+   "of": "sandy-ground",
    "set": {
-    "colour": "#e3c58c"
+    "soil": "shared"
    },
    "code": {
     "type": "Data",
@@ -244,10 +280,10 @@
    "see": "Dunes: a variant of the sand.",
    "made": [
     {
-     "item": "sand"
+     "item": "sandy-ground"
     }
    ],
-   "of": "sand",
+   "of": "sandy-ground",
    "set": {
     "colour": "#e9bd7c",
     "hues": 0.4,
@@ -278,10 +314,10 @@
    "see": "A beach: a variant of the sand.",
    "made": [
     {
-     "item": "sand"
+     "item": "sandy-ground"
     }
    ],
-   "of": "sand",
+   "of": "sandy-ground",
    "set": {
     "colour": "#ecd9b4",
     "hues": 0.25,
@@ -296,7 +332,8 @@
     "grass": "#a9b56a",
     "shells": 14,
     "dune": 0.9,
-    "duneApart": 13
+    "duneApart": 13,
+    "coast": "sea"
    },
    "code": {
     "type": "Data",
@@ -4182,7 +4219,7 @@
    "code": {
     "type": "Rule",
     "is": "Three numbers, copied into the game's state at the start",
-    "file": "play/play.ts"
+    "file": "sim/world.ts"
    }
   },
   {
@@ -4261,7 +4298,7 @@
    "code": {
     "type": "Rule",
     "is": "A place for each, and the way there",
-    "file": "play/play.ts"
+    "file": "sim/world.ts"
    }
   },
   {
@@ -4341,7 +4378,7 @@
    "code": {
     "type": "Rule",
     "is": "A job each villager keeps until it is done",
-    "file": "play/play.ts"
+    "file": "sim/world.ts"
    }
   },
   {
@@ -4358,7 +4395,7 @@
    "code": {
     "type": "Rule",
     "is": "A walk to the town centre and back",
-    "file": "play/play.ts"
+    "file": "sim/world.ts"
    }
   },
   {
@@ -4414,7 +4451,7 @@
    "code": {
     "type": "Rule",
     "is": "A row of those who wait, kept by the town centre",
-    "file": "play/play.ts"
+    "file": "sim/world.ts"
    }
   },
   {
@@ -4438,7 +4475,7 @@
    "code": {
     "type": "Rule",
     "is": "One number, asked before anyone is trained",
-    "file": "play/play.ts"
+    "file": "sim/world.ts"
    }
   },
   {
@@ -4464,7 +4501,8 @@
    "code": {
     "type": "Rule",
     "is": "A square of the map is marked once someone has seen it",
-    "file": "items/game.ts"
+    "file": "sim/world.ts",
+    "object": "updateVision"
    }
   },
   {
@@ -4506,7 +4544,7 @@
    "code": {
     "type": "Rule",
     "is": "A toss each time they have nothing to do",
-    "file": "play/play.ts"
+    "file": "sim/world.ts"
    }
   },
   {
@@ -4531,7 +4569,7 @@
    "code": {
     "type": "Rule",
     "is": "Seven points round the town centre, one after another",
-    "file": "play/play.ts"
+    "file": "sim/world.ts"
    }
   },
   {
@@ -4717,9 +4755,9 @@
    ],
    "code": {
     "type": "Rule",
-    "is": "The rules, run one after another thirty to sixty times a second",
-    "object": "Play",
-    "file": "play/play.ts"
+    "is": "The rules, run one after another ten times a second; the picture glides from one to the next",
+    "object": "World",
+    "file": "sim/world.ts"
    }
   },
   {
@@ -7624,6 +7662,4104 @@
     "is": "A variant: the home with numbers of its own",
     "object": "buildHome",
     "file": "../../generators/src/home/index.ts"
+   }
+  },
+  {
+   "id": "lowland-people",
+   "name": "Lowland people",
+   "kind": "people",
+   "from": "older",
+   "says": "Timber frames filled with pale plaster, roofs of thatch, later of clay tiles. Farmers, and quick to build homes.",
+   "see": "A family house of theirs, in the glass age: there they differ most.",
+   "settings": {
+    "wood": {
+     "value": 1,
+     "min": 0.5,
+     "max": 2,
+     "step": 0.01,
+     "label": "Wood is cut so many times as fast",
+     "group": "What they are good at",
+     "waits": "Counts once one can choose a people"
+    },
+    "stone": {
+     "value": 1,
+     "min": 0.5,
+     "max": 2,
+     "step": 0.01,
+     "label": "Stone and ore are dug so many times as fast",
+     "group": "What they are good at",
+     "waits": "Counts once one can choose a people"
+    },
+    "farming": {
+     "value": 1.1,
+     "min": 0.5,
+     "max": 2,
+     "step": 0.01,
+     "label": "Fields give so many times as fast",
+     "group": "What they are good at",
+     "waits": "Counts once one can choose a people"
+    },
+    "hunting": {
+     "value": 1,
+     "min": 0.5,
+     "max": 2,
+     "step": 0.01,
+     "label": "Hunting goes so many times as fast",
+     "group": "What they are good at",
+     "waits": "Counts once one can choose a people"
+    },
+    "house": {
+     "value": 0.8,
+     "min": 0.5,
+     "max": 2,
+     "step": 0.01,
+     "label": "A family house takes so many times the wood",
+     "group": "What they are good at",
+     "waits": "Counts once one can choose a people"
+    },
+    "axe": {
+     "value": 1,
+     "min": 0.5,
+     "max": 2,
+     "step": 0.01,
+     "label": "An axe fighter has so many times the health",
+     "group": "What they are good at",
+     "waits": "Counts once one can choose a people"
+    },
+    "reach": {
+     "value": 0,
+     "min": 0,
+     "max": 6,
+     "step": 0.5,
+     "label": "Watchtowers reach further by",
+     "unit": "m",
+     "none": "no further",
+     "group": "What they are good at",
+     "waits": "Counts once one can choose a people"
+    },
+    "fee": {
+     "value": 0,
+     "min": -0.3,
+     "max": 0.3,
+     "step": 0.01,
+     "label": "The market’s fee changes by",
+     "group": "What they are good at",
+     "waits": "Counts once one can choose a people"
+    }
+   },
+   "code": {
+    "type": "Group",
+    "is": "Rules in a grammar: what a building of theirs is made of",
+    "object": "Culture",
+    "file": "../../generators/grammars/rts-house.cga"
+   }
+  },
+  {
+   "id": "northern-people",
+   "name": "Northern people",
+   "kind": "people",
+   "from": "older",
+   "says": "Whole logs, rough stone and turf, steep roofs. Good with wood, hunters, sturdy fighters.",
+   "see": "A family house of theirs, in the glass age: there they differ most.",
+   "settings": {
+    "wood": {
+     "value": 1.15,
+     "min": 0.5,
+     "max": 2,
+     "step": 0.01,
+     "label": "Wood is cut so many times as fast",
+     "group": "What they are good at",
+     "waits": "Counts once one can choose a people"
+    },
+    "stone": {
+     "value": 1,
+     "min": 0.5,
+     "max": 2,
+     "step": 0.01,
+     "label": "Stone and ore are dug so many times as fast",
+     "group": "What they are good at",
+     "waits": "Counts once one can choose a people"
+    },
+    "farming": {
+     "value": 1,
+     "min": 0.5,
+     "max": 2,
+     "step": 0.01,
+     "label": "Fields give so many times as fast",
+     "group": "What they are good at",
+     "waits": "Counts once one can choose a people"
+    },
+    "hunting": {
+     "value": 1.3,
+     "min": 0.5,
+     "max": 2,
+     "step": 0.01,
+     "label": "Hunting goes so many times as fast",
+     "group": "What they are good at",
+     "waits": "Counts once one can choose a people"
+    },
+    "house": {
+     "value": 1,
+     "min": 0.5,
+     "max": 2,
+     "step": 0.01,
+     "label": "A family house takes so many times the wood",
+     "group": "What they are good at",
+     "waits": "Counts once one can choose a people"
+    },
+    "axe": {
+     "value": 1.15,
+     "min": 0.5,
+     "max": 2,
+     "step": 0.01,
+     "label": "An axe fighter has so many times the health",
+     "group": "What they are good at",
+     "waits": "Counts once one can choose a people"
+    },
+    "reach": {
+     "value": 0,
+     "min": 0,
+     "max": 6,
+     "step": 0.5,
+     "label": "Watchtowers reach further by",
+     "unit": "m",
+     "none": "no further",
+     "group": "What they are good at",
+     "waits": "Counts once one can choose a people"
+    },
+    "fee": {
+     "value": 0,
+     "min": -0.3,
+     "max": 0.3,
+     "step": 0.01,
+     "label": "The market’s fee changes by",
+     "group": "What they are good at",
+     "waits": "Counts once one can choose a people"
+    }
+   },
+   "code": {
+    "type": "Group",
+    "is": "Rules in a grammar: what a building of theirs is made of",
+    "object": "Culture",
+    "file": "../../generators/grammars/rts-house.cga"
+   }
+  },
+  {
+   "id": "southern-people",
+   "name": "Southern people",
+   "kind": "people",
+   "from": "older",
+   "says": "Stone and warm plaster, low roofs of clay tiles. Good with stone and ore, builders of towers, traders.",
+   "see": "A family house of theirs, in the glass age: there they differ most.",
+   "settings": {
+    "wood": {
+     "value": 1,
+     "min": 0.5,
+     "max": 2,
+     "step": 0.01,
+     "label": "Wood is cut so many times as fast",
+     "group": "What they are good at",
+     "waits": "Counts once one can choose a people"
+    },
+    "stone": {
+     "value": 1.15,
+     "min": 0.5,
+     "max": 2,
+     "step": 0.01,
+     "label": "Stone and ore are dug so many times as fast",
+     "group": "What they are good at",
+     "waits": "Counts once one can choose a people"
+    },
+    "farming": {
+     "value": 1,
+     "min": 0.5,
+     "max": 2,
+     "step": 0.01,
+     "label": "Fields give so many times as fast",
+     "group": "What they are good at",
+     "waits": "Counts once one can choose a people"
+    },
+    "hunting": {
+     "value": 1,
+     "min": 0.5,
+     "max": 2,
+     "step": 0.01,
+     "label": "Hunting goes so many times as fast",
+     "group": "What they are good at",
+     "waits": "Counts once one can choose a people"
+    },
+    "house": {
+     "value": 1,
+     "min": 0.5,
+     "max": 2,
+     "step": 0.01,
+     "label": "A family house takes so many times the wood",
+     "group": "What they are good at",
+     "waits": "Counts once one can choose a people"
+    },
+    "axe": {
+     "value": 1,
+     "min": 0.5,
+     "max": 2,
+     "step": 0.01,
+     "label": "An axe fighter has so many times the health",
+     "group": "What they are good at",
+     "waits": "Counts once one can choose a people"
+    },
+    "reach": {
+     "value": 2,
+     "min": 0,
+     "max": 6,
+     "step": 0.5,
+     "label": "Watchtowers reach further by",
+     "unit": "m",
+     "none": "no further",
+     "group": "What they are good at",
+     "waits": "Counts once one can choose a people"
+    },
+    "fee": {
+     "value": -0.08,
+     "min": -0.3,
+     "max": 0.3,
+     "step": 0.01,
+     "label": "The market’s fee changes by",
+     "group": "What they are good at",
+     "waits": "Counts once one can choose a people"
+    }
+   },
+   "code": {
+    "type": "Group",
+    "is": "Rules in a grammar: what a building of theirs is made of",
+    "object": "Culture",
+    "file": "../../generators/grammars/rts-house.cga"
+   }
+  },
+  {
+   "id": "timber-age",
+   "name": "Timber age",
+   "kind": "age",
+   "from": "older",
+   "says": "The first: timber, clay walls and thatch, low houses, fences of stakes.",
+   "see": "A family house of this age.",
+   "settings": {
+    "food": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Food",
+     "group": "What it takes to get there",
+     "waits": "Counts once a town can grow from age to age"
+    },
+    "wood": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Wood",
+     "group": "What it takes to get there",
+     "waits": "Counts once a town can grow from age to age"
+    },
+    "stone": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Stone",
+     "group": "What it takes to get there",
+     "waits": "Counts once a town can grow from age to age"
+    },
+    "ore": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Ore",
+     "group": "What it takes to get there",
+     "waits": "Counts once a town can grow from age to age"
+    },
+    "time": {
+     "value": 0,
+     "min": 0,
+     "max": 300,
+     "step": 5,
+     "label": "It takes",
+     "unit": "s",
+     "group": "What it takes to get there",
+     "waits": "Counts once a town can grow from age to age"
+    },
+    "needs": {
+     "value": 0,
+     "min": 0,
+     "max": 6,
+     "step": 1,
+     "label": "So many kinds of buildings of the age before",
+     "group": "What it takes to get there",
+     "waits": "Counts once a town can grow from age to age"
+    }
+   },
+   "code": {
+    "type": "Group",
+    "is": "Rules in a grammar: what a building of that age is made of",
+    "object": "Age",
+    "file": "../../generators/grammars/rts-house.cga"
+   }
+  },
+  {
+   "id": "tile-age",
+   "name": "Tile age",
+   "kind": "age",
+   "from": "older",
+   "says": "Stone under the walls, brick, roofs of clay tiles. Spears, bows, the forge and the market.",
+   "see": "A family house of this age.",
+   "settings": {
+    "food": {
+     "value": 350,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Food",
+     "group": "What it takes to get there",
+     "waits": "Counts once a town can grow from age to age"
+    },
+    "wood": {
+     "value": 50,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Wood",
+     "group": "What it takes to get there",
+     "waits": "Counts once a town can grow from age to age"
+    },
+    "stone": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Stone",
+     "group": "What it takes to get there",
+     "waits": "Counts once a town can grow from age to age"
+    },
+    "ore": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Ore",
+     "group": "What it takes to get there",
+     "waits": "Counts once a town can grow from age to age"
+    },
+    "time": {
+     "value": 50,
+     "min": 0,
+     "max": 300,
+     "step": 5,
+     "label": "It takes",
+     "unit": "s",
+     "group": "What it takes to get there",
+     "waits": "Counts once a town can grow from age to age"
+    },
+    "needs": {
+     "value": 2,
+     "min": 0,
+     "max": 6,
+     "step": 1,
+     "label": "So many kinds of buildings of the age before",
+     "group": "What it takes to get there",
+     "waits": "Counts once a town can grow from age to age"
+    }
+   },
+   "code": {
+    "type": "Group",
+    "is": "Rules in a grammar: what a building of that age is made of",
+    "object": "Age",
+    "file": "../../generators/grammars/rts-house.cga"
+   }
+  },
+  {
+   "id": "glass-age",
+   "name": "Glass age",
+   "kind": "age",
+   "from": "older",
+   "says": "Two storeys, windows with glass, chimneys and ornament. Riders and battering rams.",
+   "see": "A family house of this age.",
+   "settings": {
+    "food": {
+     "value": 650,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Food",
+     "group": "What it takes to get there",
+     "waits": "Counts once a town can grow from age to age"
+    },
+    "wood": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Wood",
+     "group": "What it takes to get there",
+     "waits": "Counts once a town can grow from age to age"
+    },
+    "stone": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Stone",
+     "group": "What it takes to get there",
+     "waits": "Counts once a town can grow from age to age"
+    },
+    "ore": {
+     "value": 200,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Ore",
+     "group": "What it takes to get there",
+     "waits": "Counts once a town can grow from age to age"
+    },
+    "time": {
+     "value": 80,
+     "min": 0,
+     "max": 300,
+     "step": 5,
+     "label": "It takes",
+     "unit": "s",
+     "group": "What it takes to get there",
+     "waits": "Counts once a town can grow from age to age"
+    },
+    "needs": {
+     "value": 2,
+     "min": 0,
+     "max": 6,
+     "step": 1,
+     "label": "So many kinds of buildings of the age before",
+     "group": "What it takes to get there",
+     "waits": "Counts once a town can grow from age to age"
+    }
+   },
+   "code": {
+    "type": "Group",
+    "is": "Rules in a grammar: what a building of that age is made of",
+    "object": "Age",
+    "file": "../../generators/grammars/rts-house.cga"
+   }
+  },
+  {
+   "id": "tower-age",
+   "name": "Tower age",
+   "kind": "age",
+   "from": "older",
+   "says": "Cut stone, slate, towers and gold. Stone throwers and the lantern spire.",
+   "see": "A family house of this age.",
+   "settings": {
+    "food": {
+     "value": 800,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Food",
+     "group": "What it takes to get there",
+     "waits": "Counts once a town can grow from age to age"
+    },
+    "wood": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Wood",
+     "group": "What it takes to get there",
+     "waits": "Counts once a town can grow from age to age"
+    },
+    "stone": {
+     "value": 150,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Stone",
+     "group": "What it takes to get there",
+     "waits": "Counts once a town can grow from age to age"
+    },
+    "ore": {
+     "value": 400,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Ore",
+     "group": "What it takes to get there",
+     "waits": "Counts once a town can grow from age to age"
+    },
+    "time": {
+     "value": 100,
+     "min": 0,
+     "max": 300,
+     "step": 5,
+     "label": "It takes",
+     "unit": "s",
+     "group": "What it takes to get there",
+     "waits": "Counts once a town can grow from age to age"
+    },
+    "needs": {
+     "value": 2,
+     "min": 0,
+     "max": 6,
+     "step": 1,
+     "label": "So many kinds of buildings of the age before",
+     "group": "What it takes to get there",
+     "waits": "Counts once a town can grow from age to age"
+    }
+   },
+   "code": {
+    "type": "Group",
+    "is": "Rules in a grammar: what a building of that age is made of",
+    "object": "Age",
+    "file": "../../generators/grammars/rts-house.cga"
+   }
+  },
+  {
+   "id": "town-building",
+   "name": "Town building",
+   "kind": "general",
+   "from": "older",
+   "says": "A building of the town, of any people and age. In the older quality: each will be made anew, as the town hall was.",
+   "see": "A town building with the numbers beside it. Each kind has its own page.",
+   "settings": {
+    "plan": {
+     "value": "family-house",
+     "options": [
+      "family-house",
+      "farm-field",
+      "granary",
+      "sawmill",
+      "quarry",
+      "training-yard",
+      "watchtower",
+      "town-wall",
+      "town-gate",
+      "archery-range",
+      "forge",
+      "market",
+      "stable",
+      "siege-workshop",
+      "lantern-spire",
+      "town-hall"
+     ],
+     "label": "Which building"
+    },
+    "age": {
+     "value": "timber",
+     "options": [
+      "timber",
+      "tile",
+      "glass",
+      "tower"
+     ],
+     "label": "Its age"
+    },
+    "people": {
+     "value": "lowland",
+     "options": [
+      "lowland",
+      "northern",
+      "southern"
+     ],
+     "label": "Whose it is"
+    },
+    "level": {
+     "value": 0,
+     "min": 0,
+     "max": 2,
+     "step": 1,
+     "label": "How far it is built up",
+     "none": "not yet"
+    },
+    "wear": {
+     "value": 0.05,
+     "min": 0,
+     "max": 1,
+     "step": 0.05,
+     "label": "Wear and damage"
+    },
+    "wealth": {
+     "value": 0.4,
+     "min": 0,
+     "max": 1,
+     "step": 0.05,
+     "label": "Wealth"
+    },
+    "seed": {
+     "value": 5,
+     "min": 1,
+     "max": 60,
+     "step": 1,
+     "label": "One of many: which"
+    },
+    "food": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Food",
+     "group": "What it costs",
+     "waits": "Counts once villagers can build"
+    },
+    "wood": {
+     "value": 30,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Wood",
+     "group": "What it costs",
+     "waits": "Counts once villagers can build"
+    },
+    "stone": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Stone",
+     "group": "What it costs",
+     "waits": "Counts once villagers can build"
+    },
+    "ore": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Ore",
+     "group": "What it costs",
+     "waits": "Counts once villagers can build"
+    },
+    "time": {
+     "value": 20,
+     "min": 1,
+     "max": 600,
+     "step": 1,
+     "label": "One villager builds it in",
+     "unit": "s",
+     "group": "What it costs",
+     "waits": "Counts once villagers can build"
+    },
+    "from-age": {
+     "value": "timber",
+     "options": [
+      "timber",
+      "tile",
+      "glass",
+      "tower"
+     ],
+     "label": "From which age",
+     "group": "In the game",
+     "waits": "Counts once villagers can build"
+    },
+    "room": {
+     "value": 5,
+     "min": 0,
+     "max": 30,
+     "step": 1,
+     "label": "Room for so many people",
+     "none": "none",
+     "group": "In the game",
+     "waits": "Counts once villagers can build"
+    },
+    "health": {
+     "value": 550,
+     "min": 50,
+     "max": 6000,
+     "step": 50,
+     "label": "Health",
+     "group": "In the game",
+     "waits": "Counts once there is fighting"
+    },
+    "sight": {
+     "value": 8,
+     "min": 0,
+     "max": 60,
+     "step": 1,
+     "label": "It sees so far",
+     "unit": "m",
+     "group": "In the game",
+     "waits": "Counts once villagers can build"
+    }
+   },
+   "code": {
+    "type": "Instanced mesh",
+    "is": "A grammar: rules that put pieces together, one for each building",
+    "object": "townBuilding",
+    "file": "items/older.ts"
+   }
+  },
+  {
+   "id": "family-house",
+   "name": "Family house",
+   "kind": "thing",
+   "from": "older",
+   "says": "A home for five in its yard. With shops and work near it, it grows.",
+   "see": "The family house: a variant of the town building.",
+   "made": [
+    {
+     "item": "town-building"
+    }
+   ],
+   "of": "town-building",
+   "set": {
+    "plan": "family-house",
+    "food": 0,
+    "wood": 30,
+    "stone": 0,
+    "ore": 0,
+    "time": 20,
+    "from-age": "timber",
+    "room": 5,
+    "health": 550,
+    "sight": 8
+   },
+   "code": {
+    "type": "Instanced mesh",
+    "is": "A variant: the town building with numbers of its own",
+    "object": "Lot",
+    "file": "../../generators/grammars/rts-house.cga"
+   }
+  },
+  {
+   "id": "farm-field",
+   "name": "Farm field",
+   "kind": "thing",
+   "from": "older",
+   "says": "A fenced field of grain for two farmers. It is sown, ripens and is cut; then it is sown again.",
+   "see": "The farm field: a variant of the town building.",
+   "made": [
+    {
+     "item": "town-building"
+    }
+   ],
+   "of": "town-building",
+   "set": {
+    "plan": "farm-field",
+    "food": 0,
+    "wood": 50,
+    "stone": 0,
+    "ore": 0,
+    "time": 15,
+    "from-age": "timber",
+    "room": 0,
+    "health": 300,
+    "sight": 4
+   },
+   "code": {
+    "type": "Instanced mesh",
+    "is": "A variant: the town building with numbers of its own",
+    "object": "Lot",
+    "file": "../../generators/grammars/rts-farm.cga"
+   },
+   "settings": {
+    "growth": {
+     "value": 1,
+     "min": 0,
+     "max": 1,
+     "step": 0.05,
+     "label": "How ripe the grain is",
+     "none": "just sown"
+    }
+   }
+  },
+  {
+   "id": "granary",
+   "name": "Granary",
+   "kind": "thing",
+   "from": "older",
+   "says": "Food is brought here. Better ploughs and crops are worked out here.",
+   "see": "The granary: a variant of the town building.",
+   "made": [
+    {
+     "item": "town-building"
+    }
+   ],
+   "of": "town-building",
+   "set": {
+    "plan": "granary",
+    "food": 0,
+    "wood": 100,
+    "stone": 0,
+    "ore": 0,
+    "time": 30,
+    "from-age": "timber",
+    "room": 0,
+    "health": 800,
+    "sight": 8
+   },
+   "code": {
+    "type": "Instanced mesh",
+    "is": "A variant: the town building with numbers of its own",
+    "object": "Lot",
+    "file": "../../generators/grammars/rts-granary.cga"
+   }
+  },
+  {
+   "id": "sawmill",
+   "name": "Sawmill",
+   "kind": "thing",
+   "from": "older",
+   "says": "Wood is brought here: a saw pit under a roof, stacks of boards.",
+   "see": "The sawmill: a variant of the town building.",
+   "made": [
+    {
+     "item": "town-building"
+    }
+   ],
+   "of": "town-building",
+   "set": {
+    "plan": "sawmill",
+    "food": 0,
+    "wood": 100,
+    "stone": 0,
+    "ore": 0,
+    "time": 30,
+    "from-age": "timber",
+    "room": 0,
+    "health": 800,
+    "sight": 8
+   },
+   "code": {
+    "type": "Instanced mesh",
+    "is": "A variant: the town building with numbers of its own",
+    "object": "Lot",
+    "file": "../../generators/grammars/rts-lumber.cga"
+   }
+  },
+  {
+   "id": "quarry",
+   "name": "Quarry",
+   "kind": "thing",
+   "from": "older",
+   "says": "Stone and ore are brought here: a lodge, a crane, cut blocks.",
+   "see": "The quarry: a variant of the town building.",
+   "made": [
+    {
+     "item": "town-building"
+    }
+   ],
+   "of": "town-building",
+   "set": {
+    "plan": "quarry",
+    "food": 0,
+    "wood": 100,
+    "stone": 0,
+    "ore": 0,
+    "time": 30,
+    "from-age": "timber",
+    "room": 0,
+    "health": 800,
+    "sight": 8
+   },
+   "code": {
+    "type": "Instanced mesh",
+    "is": "A variant: the town building with numbers of its own",
+    "object": "Lot",
+    "file": "../../generators/grammars/rts-quarry.cga"
+   }
+  },
+  {
+   "id": "training-yard",
+   "name": "Training yard",
+   "kind": "thing",
+   "from": "older",
+   "says": "Axe and spear fighters are trained here.",
+   "see": "The training yard: a variant of the town building.",
+   "made": [
+    {
+     "item": "town-building"
+    }
+   ],
+   "of": "town-building",
+   "set": {
+    "plan": "training-yard",
+    "food": 0,
+    "wood": 175,
+    "stone": 0,
+    "ore": 0,
+    "time": 45,
+    "from-age": "timber",
+    "room": 0,
+    "health": 1400,
+    "sight": 10
+   },
+   "code": {
+    "type": "Instanced mesh",
+    "is": "A variant: the town building with numbers of its own",
+    "object": "Lot",
+    "file": "../../generators/grammars/rts-barracks.cga"
+   }
+  },
+  {
+   "id": "watchtower",
+   "name": "Watchtower",
+   "kind": "thing",
+   "from": "older",
+   "says": "It sees far and shoots at enemies.",
+   "see": "The watchtower: a variant of the town building.",
+   "made": [
+    {
+     "item": "town-building"
+    }
+   ],
+   "of": "town-building",
+   "set": {
+    "plan": "watchtower",
+    "food": 0,
+    "wood": 50,
+    "stone": 125,
+    "ore": 0,
+    "time": 45,
+    "from-age": "timber",
+    "room": 0,
+    "health": 900,
+    "sight": 26
+   },
+   "code": {
+    "type": "Instanced mesh",
+    "is": "A variant: the town building with numbers of its own",
+    "object": "Lot",
+    "file": "../../generators/grammars/rts-tower.cga"
+   }
+  },
+  {
+   "id": "town-wall",
+   "name": "Town wall",
+   "kind": "thing",
+   "from": "older",
+   "says": "A fence of stakes in the first age, stone after that. Drawn along a line by hand.",
+   "see": "The town wall: a variant of the town building.",
+   "made": [
+    {
+     "item": "town-building"
+    }
+   ],
+   "of": "town-building",
+   "set": {
+    "plan": "town-wall",
+    "food": 0,
+    "wood": 3,
+    "stone": 0,
+    "ore": 0,
+    "time": 6,
+    "from-age": "timber",
+    "room": 0,
+    "health": 400,
+    "sight": 4
+   },
+   "code": {
+    "type": "Instanced mesh",
+    "is": "A variant: the town building with numbers of its own",
+    "object": "Lot",
+    "file": "../../generators/grammars/rts-wall.cga"
+   }
+  },
+  {
+   "id": "town-gate",
+   "name": "Town gate",
+   "kind": "thing",
+   "from": "older",
+   "says": "A gate in the wall: its own people pass, others do not.",
+   "see": "The town gate: a variant of the town building.",
+   "made": [
+    {
+     "item": "town-building"
+    }
+   ],
+   "of": "town-building",
+   "set": {
+    "plan": "town-gate",
+    "age": "tile",
+    "food": 0,
+    "wood": 0,
+    "stone": 30,
+    "ore": 0,
+    "time": 30,
+    "from-age": "tile",
+    "room": 0,
+    "health": 1600,
+    "sight": 6
+   },
+   "code": {
+    "type": "Instanced mesh",
+    "is": "A variant: the town building with numbers of its own",
+    "object": "Lot",
+    "file": "../../generators/grammars/rts-gate.cga"
+   }
+  },
+  {
+   "id": "archery-range",
+   "name": "Archery range",
+   "kind": "thing",
+   "from": "older",
+   "says": "Archers are trained here.",
+   "see": "The archery range: a variant of the town building.",
+   "made": [
+    {
+     "item": "town-building"
+    }
+   ],
+   "of": "town-building",
+   "set": {
+    "plan": "archery-range",
+    "age": "tile",
+    "food": 0,
+    "wood": 175,
+    "stone": 0,
+    "ore": 0,
+    "time": 45,
+    "from-age": "tile",
+    "room": 0,
+    "health": 1400,
+    "sight": 10
+   },
+   "code": {
+    "type": "Instanced mesh",
+    "is": "A variant: the town building with numbers of its own",
+    "object": "Lot",
+    "file": "../../generators/grammars/rts-range.cga"
+   }
+  },
+  {
+   "id": "forge",
+   "name": "Forge",
+   "kind": "thing",
+   "from": "older",
+   "says": "Better blades, arrows and armour are made here.",
+   "see": "The forge: a variant of the town building.",
+   "made": [
+    {
+     "item": "town-building"
+    }
+   ],
+   "of": "town-building",
+   "set": {
+    "plan": "forge",
+    "age": "tile",
+    "food": 0,
+    "wood": 150,
+    "stone": 0,
+    "ore": 0,
+    "time": 40,
+    "from-age": "tile",
+    "room": 0,
+    "health": 1200,
+    "sight": 8
+   },
+   "code": {
+    "type": "Instanced mesh",
+    "is": "A variant: the town building with numbers of its own",
+    "object": "Lot",
+    "file": "../../generators/grammars/rts-smithy.cga"
+   }
+  },
+  {
+   "id": "market",
+   "name": "Market",
+   "kind": "thing",
+   "from": "older",
+   "says": "Food, wood and stone are bought and sold here for ore.",
+   "see": "The market: a variant of the town building.",
+   "made": [
+    {
+     "item": "town-building"
+    }
+   ],
+   "of": "town-building",
+   "set": {
+    "plan": "market",
+    "age": "tile",
+    "food": 0,
+    "wood": 175,
+    "stone": 0,
+    "ore": 0,
+    "time": 50,
+    "from-age": "tile",
+    "room": 0,
+    "health": 1500,
+    "sight": 10
+   },
+   "code": {
+    "type": "Instanced mesh",
+    "is": "A variant: the town building with numbers of its own",
+    "object": "Lot",
+    "file": "../../generators/grammars/rts-market.cga"
+   }
+  },
+  {
+   "id": "stable",
+   "name": "Stable",
+   "kind": "thing",
+   "from": "older",
+   "says": "Riders are trained here.",
+   "see": "The stable: a variant of the town building.",
+   "made": [
+    {
+     "item": "town-building"
+    }
+   ],
+   "of": "town-building",
+   "set": {
+    "plan": "stable",
+    "age": "glass",
+    "food": 0,
+    "wood": 175,
+    "stone": 50,
+    "ore": 0,
+    "time": 50,
+    "from-age": "glass",
+    "room": 0,
+    "health": 1400,
+    "sight": 10
+   },
+   "code": {
+    "type": "Instanced mesh",
+    "is": "A variant: the town building with numbers of its own",
+    "object": "Lot",
+    "file": "../../generators/grammars/rts-stable.cga"
+   }
+  },
+  {
+   "id": "siege-workshop",
+   "name": "Siege workshop",
+   "kind": "thing",
+   "from": "older",
+   "says": "Battering rams and stone throwers are built here.",
+   "see": "The siege workshop: a variant of the town building.",
+   "made": [
+    {
+     "item": "town-building"
+    }
+   ],
+   "of": "town-building",
+   "set": {
+    "plan": "siege-workshop",
+    "age": "glass",
+    "food": 0,
+    "wood": 200,
+    "stone": 0,
+    "ore": 100,
+    "time": 55,
+    "from-age": "glass",
+    "room": 0,
+    "health": 1400,
+    "sight": 10
+   },
+   "code": {
+    "type": "Instanced mesh",
+    "is": "A variant: the town building with numbers of its own",
+    "object": "Lot",
+    "file": "../../generators/grammars/rts-workshop.cga"
+   }
+  },
+  {
+   "id": "lantern-spire",
+   "name": "Lantern spire",
+   "kind": "thing",
+   "from": "older",
+   "says": "A tall lantern. Keep it standing and lit for eight minutes and you have won.",
+   "see": "The lantern spire: a variant of the town building.",
+   "made": [
+    {
+     "item": "town-building"
+    }
+   ],
+   "of": "town-building",
+   "set": {
+    "plan": "lantern-spire",
+    "age": "tower",
+    "food": 0,
+    "wood": 1000,
+    "stone": 1000,
+    "ore": 800,
+    "time": 360,
+    "from-age": "tower",
+    "room": 0,
+    "health": 5000,
+    "sight": 16
+   },
+   "code": {
+    "type": "Instanced mesh",
+    "is": "A variant: the town building with numbers of its own",
+    "object": "Lot",
+    "file": "../../generators/grammars/rts-monument.cga"
+   }
+  },
+  {
+   "id": "soldier",
+   "name": "Soldier",
+   "kind": "general",
+   "from": "older",
+   "says": "Someone who fights: a person with weapons and armour, better in each age.",
+   "see": "A soldier with the numbers beside them. The game uses its variants.",
+   "made": [
+    {
+     "item": "person"
+    }
+   ],
+   "settings": {
+    "arms": {
+     "value": "axe",
+     "options": [
+      "axe",
+      "spear",
+      "bow",
+      "sword-on-a-horse"
+     ],
+     "label": "What they fight with"
+    },
+    "age": {
+     "value": "timber",
+     "options": [
+      "timber",
+      "tile",
+      "glass",
+      "tower"
+     ],
+     "label": "Of which age"
+    },
+    "shown": {
+     "value": "on-guard",
+     "options": [
+      "on-guard",
+      "marching",
+      "fighting"
+     ],
+     "label": "Shown here"
+    },
+    "food": {
+     "value": 55,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Food",
+     "group": "What it costs",
+     "waits": "Counts once there is fighting"
+    },
+    "wood": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Wood",
+     "group": "What it costs",
+     "waits": "Counts once there is fighting"
+    },
+    "stone": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Stone",
+     "group": "What it costs",
+     "waits": "Counts once there is fighting"
+    },
+    "ore": {
+     "value": 20,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Ore",
+     "group": "What it costs",
+     "waits": "Counts once there is fighting"
+    },
+    "time": {
+     "value": 21,
+     "min": 1,
+     "max": 120,
+     "step": 1,
+     "label": "It takes",
+     "unit": "s",
+     "group": "What it costs",
+     "waits": "Counts once there is fighting"
+    },
+    "from-age": {
+     "value": "timber",
+     "options": [
+      "timber",
+      "tile",
+      "glass",
+      "tower"
+     ],
+     "label": "From which age",
+     "group": "In a fight",
+     "waits": "Counts once there is fighting"
+    },
+    "health": {
+     "value": 55,
+     "min": 5,
+     "max": 500,
+     "step": 1,
+     "label": "Health",
+     "group": "In a fight",
+     "waits": "Counts once there is fighting"
+    },
+    "attack": {
+     "value": 7,
+     "min": 0,
+     "max": 60,
+     "step": 1,
+     "label": "A blow or a shot takes",
+     "group": "In a fight",
+     "waits": "Counts once there is fighting"
+    },
+    "every": {
+     "value": 2,
+     "min": 0.5,
+     "max": 8,
+     "step": 0.1,
+     "label": "One every",
+     "unit": "s",
+     "group": "In a fight",
+     "waits": "Counts once there is fighting"
+    },
+    "reach": {
+     "value": 0.5,
+     "min": 0.2,
+     "max": 30,
+     "step": 0.1,
+     "label": "It reaches",
+     "unit": "m",
+     "group": "In a fight",
+     "waits": "Counts once there is fighting"
+    },
+    "armour": {
+     "value": 1,
+     "min": 0,
+     "max": 20,
+     "step": 1,
+     "label": "Armour against blows",
+     "none": "none",
+     "group": "In a fight",
+     "waits": "Counts once there is fighting"
+    },
+    "shield": {
+     "value": 0,
+     "min": 0,
+     "max": 80,
+     "step": 1,
+     "label": "Armour against arrows",
+     "none": "none",
+     "group": "In a fight",
+     "waits": "Counts once there is fighting"
+    },
+    "speed": {
+     "value": 1.9,
+     "min": 0.3,
+     "max": 6,
+     "step": 0.1,
+     "label": "How fast",
+     "unit": "m/s",
+     "group": "In a fight",
+     "waits": "Counts once there is fighting"
+    },
+    "sight": {
+     "value": 16,
+     "min": 4,
+     "max": 60,
+     "step": 1,
+     "label": "How far they see",
+     "unit": "m",
+     "group": "In a fight",
+     "waits": "Counts once there is fighting"
+    }
+   },
+   "code": {
+    "type": "Instanced mesh",
+    "is": "Drawn all at once, as the villagers are",
+    "object": "soldier",
+    "file": "items/older.ts"
+   }
+  },
+  {
+   "id": "axe-fighter",
+   "name": "Axe fighter",
+   "kind": "thing",
+   "from": "older",
+   "says": "An axe and a round shield. Strong against others on foot, and against buildings.",
+   "see": "The axe fighter: a variant of the soldier.",
+   "made": [
+    {
+     "item": "soldier"
+    }
+   ],
+   "of": "soldier",
+   "set": {
+    "arms": "axe",
+    "age": "timber",
+    "food": 55,
+    "wood": 0,
+    "stone": 0,
+    "ore": 20,
+    "time": 21,
+    "from-age": "timber",
+    "health": 55,
+    "attack": 7,
+    "every": 2,
+    "reach": 0.5,
+    "armour": 1,
+    "shield": 0,
+    "speed": 1.9,
+    "sight": 16
+   },
+   "code": {
+    "type": "Instanced mesh",
+    "is": "A variant: the soldier with numbers of its own",
+    "object": "hewer",
+    "file": "view/figure-rig.ts"
+   }
+  },
+  {
+   "id": "spear-fighter",
+   "name": "Spear fighter",
+   "kind": "thing",
+   "from": "older",
+   "says": "A long spear. Holds off riders.",
+   "see": "The spear fighter: a variant of the soldier.",
+   "made": [
+    {
+     "item": "soldier"
+    }
+   ],
+   "of": "soldier",
+   "set": {
+    "arms": "spear",
+    "age": "tile",
+    "food": 35,
+    "wood": 25,
+    "stone": 0,
+    "ore": 0,
+    "time": 22,
+    "from-age": "tile",
+    "health": 55,
+    "attack": 4,
+    "every": 2.5,
+    "reach": 1.1,
+    "armour": 0,
+    "shield": 1,
+    "speed": 1.9,
+    "sight": 16
+   },
+   "code": {
+    "type": "Instanced mesh",
+    "is": "A variant: the soldier with numbers of its own",
+    "object": "pikeward",
+    "file": "view/figure-rig.ts"
+   }
+  },
+  {
+   "id": "archer",
+   "name": "Archer",
+   "kind": "thing",
+   "from": "older",
+   "says": "A long bow. Thins out those on foot from afar; easy prey for riders.",
+   "see": "The archer: a variant of the soldier.",
+   "made": [
+    {
+     "item": "soldier"
+    }
+   ],
+   "of": "soldier",
+   "set": {
+    "arms": "bow",
+    "age": "tile",
+    "food": 0,
+    "wood": 25,
+    "stone": 0,
+    "ore": 40,
+    "time": 27,
+    "from-age": "tile",
+    "health": 38,
+    "attack": 6,
+    "every": 2,
+    "reach": 10,
+    "armour": 0,
+    "shield": 0,
+    "speed": 1.9,
+    "sight": 18
+   },
+   "code": {
+    "type": "Instanced mesh",
+    "is": "A variant: the soldier with numbers of its own",
+    "object": "yewbow",
+    "file": "view/figure-rig.ts"
+   }
+  },
+  {
+   "id": "rider",
+   "name": "Rider",
+   "kind": "thing",
+   "from": "older",
+   "says": "Fast, on a horse. Runs down archers and engines.",
+   "see": "The rider: a variant of the soldier.",
+   "made": [
+    {
+     "item": "soldier"
+    },
+    {
+     "item": "horse-shape"
+    }
+   ],
+   "of": "soldier",
+   "set": {
+    "arms": "sword-on-a-horse",
+    "age": "glass",
+    "food": 80,
+    "wood": 0,
+    "stone": 0,
+    "ore": 70,
+    "time": 30,
+    "from-age": "glass",
+    "health": 100,
+    "attack": 8,
+    "every": 1.8,
+    "reach": 0.5,
+    "armour": 2,
+    "shield": 2,
+    "speed": 3.2,
+    "sight": 18
+   },
+   "code": {
+    "type": "Instanced mesh",
+    "is": "A variant: the soldier with numbers of its own",
+    "object": "outrider",
+    "file": "view/figure-rig.ts"
+   }
+  },
+  {
+   "id": "siege-engine",
+   "name": "Siege engine",
+   "kind": "general",
+   "from": "older",
+   "says": "A machine on wheels against walls and buildings, pushed by its crew.",
+   "see": "A siege engine with the numbers beside it.",
+   "settings": {
+    "plan": {
+     "value": "battering-ram",
+     "options": [
+      "battering-ram",
+      "stone-thrower"
+     ],
+     "label": "Which engine"
+    },
+    "age": {
+     "value": "glass",
+     "options": [
+      "glass",
+      "tower"
+     ],
+     "label": "Of which age"
+    },
+    "wear": {
+     "value": 0.1,
+     "min": 0,
+     "max": 1,
+     "step": 0.05,
+     "label": "Wear and damage",
+     "unless": {
+      "key": "plan",
+      "is": "stone-thrower",
+      "why": "A stone thrower shows no wear"
+     }
+    },
+    "food": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Food",
+     "group": "What it costs",
+     "waits": "Counts once there is fighting"
+    },
+    "wood": {
+     "value": 160,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Wood",
+     "group": "What it costs",
+     "waits": "Counts once there is fighting"
+    },
+    "stone": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Stone",
+     "group": "What it costs",
+     "waits": "Counts once there is fighting"
+    },
+    "ore": {
+     "value": 75,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Ore",
+     "group": "What it costs",
+     "waits": "Counts once there is fighting"
+    },
+    "time": {
+     "value": 36,
+     "min": 1,
+     "max": 120,
+     "step": 1,
+     "label": "It takes",
+     "unit": "s",
+     "group": "What it costs",
+     "waits": "Counts once there is fighting"
+    },
+    "from-age": {
+     "value": "glass",
+     "options": [
+      "timber",
+      "tile",
+      "glass",
+      "tower"
+     ],
+     "label": "From which age",
+     "group": "In a fight",
+     "waits": "Counts once there is fighting"
+    },
+    "health": {
+     "value": 260,
+     "min": 5,
+     "max": 500,
+     "step": 1,
+     "label": "Health",
+     "group": "In a fight",
+     "waits": "Counts once there is fighting"
+    },
+    "attack": {
+     "value": 40,
+     "min": 0,
+     "max": 60,
+     "step": 1,
+     "label": "A blow or a shot takes",
+     "group": "In a fight",
+     "waits": "Counts once there is fighting"
+    },
+    "every": {
+     "value": 4,
+     "min": 0.5,
+     "max": 8,
+     "step": 0.1,
+     "label": "One every",
+     "unit": "s",
+     "group": "In a fight",
+     "waits": "Counts once there is fighting"
+    },
+    "reach": {
+     "value": 0.5,
+     "min": 0.2,
+     "max": 30,
+     "step": 0.1,
+     "label": "It reaches",
+     "unit": "m",
+     "group": "In a fight",
+     "waits": "Counts once there is fighting"
+    },
+    "armour": {
+     "value": 3,
+     "min": 0,
+     "max": 20,
+     "step": 1,
+     "label": "Armour against blows",
+     "none": "none",
+     "group": "In a fight",
+     "waits": "Counts once there is fighting"
+    },
+    "shield": {
+     "value": 60,
+     "min": 0,
+     "max": 80,
+     "step": 1,
+     "label": "Armour against arrows",
+     "none": "none",
+     "group": "In a fight",
+     "waits": "Counts once there is fighting"
+    },
+    "speed": {
+     "value": 1.1,
+     "min": 0.3,
+     "max": 6,
+     "step": 0.1,
+     "label": "How fast",
+     "unit": "m/s",
+     "group": "In a fight",
+     "waits": "Counts once there is fighting"
+    },
+    "sight": {
+     "value": 10,
+     "min": 4,
+     "max": 60,
+     "step": 1,
+     "label": "How far they see",
+     "unit": "m",
+     "group": "In a fight",
+     "waits": "Counts once there is fighting"
+    }
+   },
+   "code": {
+    "type": "Instanced mesh",
+    "is": "A grammar: rules that put its pieces together",
+    "object": "siegeEngine",
+    "file": "items/older.ts"
+   }
+  },
+  {
+   "id": "battering-ram",
+   "name": "Battering ram",
+   "kind": "thing",
+   "from": "older",
+   "says": "A tree trunk under a roof of hides. It breaks buildings; arrows barely scratch it.",
+   "see": "The battering ram: a variant of the siege engine.",
+   "made": [
+    {
+     "item": "siege-engine"
+    }
+   ],
+   "of": "siege-engine",
+   "set": {
+    "plan": "battering-ram",
+    "age": "glass",
+    "food": 0,
+    "wood": 160,
+    "stone": 0,
+    "ore": 75,
+    "time": 36,
+    "from-age": "glass",
+    "health": 260,
+    "attack": 40,
+    "every": 4,
+    "reach": 0.5,
+    "armour": 3,
+    "shield": 60,
+    "speed": 1.1,
+    "sight": 10
+   },
+   "code": {
+    "type": "Instanced mesh",
+    "is": "A variant: the siege engine with numbers of its own",
+    "object": "Wheel",
+    "file": "../../generators/grammars/rts-ram.cga"
+   }
+  },
+  {
+   "id": "stone-thrower",
+   "name": "Stone thrower",
+   "kind": "thing",
+   "from": "older",
+   "says": "It throws stones far, over walls. It cannot hit what stands close.",
+   "see": "The stone thrower: a variant of the siege engine.",
+   "made": [
+    {
+     "item": "siege-engine"
+    }
+   ],
+   "of": "siege-engine",
+   "set": {
+    "plan": "stone-thrower",
+    "age": "tower",
+    "food": 0,
+    "wood": 200,
+    "stone": 0,
+    "ore": 135,
+    "time": 40,
+    "from-age": "tower",
+    "health": 70,
+    "attack": 30,
+    "every": 5,
+    "reach": 18,
+    "armour": 0,
+    "shield": 4,
+    "speed": 1.1,
+    "sight": 20
+   },
+   "code": {
+    "type": "Instanced mesh",
+    "is": "A variant: the siege engine with numbers of its own",
+    "object": "Wheel",
+    "file": "../../generators/grammars/rts-caster.cga"
+   }
+  },
+  {
+   "id": "ore-outcrop",
+   "name": "Ore outcrop",
+   "kind": "thing",
+   "from": "older",
+   "says": "Rock with ore in it. Miners dig it; soldiers and better tools need it.",
+   "see": "An ore outcrop, as the older game has it.",
+   "settings": {
+    "shown": {
+     "value": "ironstone",
+     "options": [
+      "ironstone",
+      "banded-rock"
+     ],
+     "label": "Shown here"
+    },
+    "ore": {
+     "value": 400,
+     "min": 10,
+     "max": 2000,
+     "step": 10,
+     "label": "Ore in it",
+     "waits": "Counts once there is a map with it"
+    },
+    "seconds": {
+     "value": 1.89,
+     "min": 0.2,
+     "max": 6,
+     "step": 0.01,
+     "label": "One ore takes",
+     "unit": "s",
+     "waits": "Counts once there is a map with it"
+    }
+   },
+   "code": {
+    "type": "Mesh",
+    "is": "Models of stone from our catalog, tinted",
+    "object": "NATURE_ASSETS",
+    "file": "view/nature.ts"
+   }
+  },
+  {
+   "id": "deer",
+   "name": "Deer",
+   "kind": "thing",
+   "from": "older",
+   "says": "They graze in herds of a few. Villagers hunt them for food.",
+   "see": "A deer, as the older game has it: grazing, walking or standing.",
+   "settings": {
+    "shown": {
+     "value": "standing",
+     "options": [
+      "standing",
+      "grazing",
+      "walking"
+     ],
+     "label": "Shown here"
+    },
+    "antlers": {
+     "value": "yes",
+     "options": [
+      "yes",
+      "no"
+     ],
+     "label": "With antlers"
+    },
+    "food": {
+     "value": 120,
+     "min": 10,
+     "max": 500,
+     "step": 5,
+     "label": "Food from one",
+     "waits": "Counts once there is a map with it"
+    },
+    "seconds": {
+     "value": 1.05,
+     "min": 0.2,
+     "max": 6,
+     "step": 0.01,
+     "label": "One food takes",
+     "unit": "s",
+     "waits": "Counts once there is a map with it"
+    }
+   },
+   "code": {
+    "type": "Mesh",
+    "is": "A body, a neck, a head and four legs, posed by code",
+    "object": "deer-body",
+    "file": "view/units.ts"
+   }
+  },
+  {
+   "id": "hand-cart-technology",
+   "name": "Hand cart technology",
+   "kind": "technology",
+   "from": "later",
+   "says": "Villagers carry five more and gather a tenth faster.",
+   "steps": [
+    "Research it at the town hall, from the tile age on: it is paid at once and takes {time} s.",
+    "Villagers carry five more and gather a tenth faster."
+   ],
+   "settings": {
+    "food": {
+     "value": 150,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Food",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "wood": {
+     "value": 100,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Wood",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "stone": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Stone",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "ore": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Ore",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "time": {
+     "value": 30,
+     "min": 1,
+     "max": 300,
+     "step": 1,
+     "label": "It takes",
+     "unit": "s",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    }
+   },
+   "code": {
+    "type": "Rule",
+    "is": "A mark on the player, asked for wherever it counts",
+    "object": "'handcarts'",
+    "file": "sim/world.ts"
+   }
+  },
+  {
+   "id": "night-watch-technology",
+   "name": "Night watch technology",
+   "kind": "technology",
+   "from": "later",
+   "says": "Everyone sees 4 m further; the town hall shoots a second arrow.",
+   "steps": [
+    "Research it at the town hall, from the glass age on: it is paid at once and takes {time} s.",
+    "Everyone sees 4 m further; the town hall shoots a second arrow."
+   ],
+   "settings": {
+    "food": {
+     "value": 150,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Food",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "wood": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Wood",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "stone": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Stone",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "ore": {
+     "value": 50,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Ore",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "time": {
+     "value": 25,
+     "min": 1,
+     "max": 300,
+     "step": 1,
+     "label": "It takes",
+     "unit": "s",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    }
+   },
+   "code": {
+    "type": "Rule",
+    "is": "A mark on the player, asked for wherever it counts",
+    "object": "'lanternwatch'",
+    "file": "sim/world.ts"
+   }
+  },
+  {
+   "id": "heavy-plough-technology",
+   "name": "Heavy plough technology",
+   "kind": "technology",
+   "from": "later",
+   "says": "Farmers work 15% faster; a field gives 75 more.",
+   "steps": [
+    "Research it at the granary, from the tile age on: it is paid at once and takes {time} s.",
+    "Farmers work 15% faster; a field gives 75 more."
+   ],
+   "settings": {
+    "food": {
+     "value": 125,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Food",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "wood": {
+     "value": 75,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Wood",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "stone": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Stone",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "ore": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Ore",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "time": {
+     "value": 30,
+     "min": 1,
+     "max": 300,
+     "step": 1,
+     "label": "It takes",
+     "unit": "s",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    }
+   },
+   "code": {
+    "type": "Rule",
+    "is": "A mark on the player, asked for wherever it counts",
+    "object": "'heavyplough'",
+    "file": "sim/world.ts"
+   }
+  },
+  {
+   "id": "crop-rotation-technology",
+   "name": "Crop rotation technology",
+   "kind": "technology",
+   "from": "later",
+   "says": "Farmers work another 15% faster; a field gives 125 more.",
+   "steps": [
+    "Research it at the granary, from the glass age on, after the heavy plough technology: it is paid at once and takes {time} s.",
+    "Farmers work another 15% faster; a field gives 125 more."
+   ],
+   "settings": {
+    "food": {
+     "value": 250,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Food",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "wood": {
+     "value": 150,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Wood",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "stone": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Stone",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "ore": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Ore",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "time": {
+     "value": 45,
+     "min": 1,
+     "max": 300,
+     "step": 1,
+     "label": "It takes",
+     "unit": "s",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    }
+   },
+   "code": {
+    "type": "Rule",
+    "is": "A mark on the player, asked for wherever it counts",
+    "object": "'croprotation'",
+    "file": "sim/world.ts"
+   }
+  },
+  {
+   "id": "felling-axe-technology",
+   "name": "Felling axe technology",
+   "kind": "technology",
+   "from": "later",
+   "says": "Wood is cut 15% faster.",
+   "steps": [
+    "Research it at the sawmill, from the timber age on: it is paid at once and takes {time} s.",
+    "Wood is cut 15% faster."
+   ],
+   "settings": {
+    "food": {
+     "value": 100,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Food",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "wood": {
+     "value": 50,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Wood",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "stone": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Stone",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "ore": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Ore",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "time": {
+     "value": 25,
+     "min": 1,
+     "max": 300,
+     "step": 1,
+     "label": "It takes",
+     "unit": "s",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    }
+   },
+   "code": {
+    "type": "Rule",
+    "is": "A mark on the player, asked for wherever it counts",
+    "object": "'fellingaxes'",
+    "file": "sim/world.ts"
+   }
+  },
+  {
+   "id": "two-man-saw-technology",
+   "name": "Two man saw technology",
+   "kind": "technology",
+   "from": "later",
+   "says": "Wood is cut another 15% faster.",
+   "steps": [
+    "Research it at the sawmill, from the glass age on, after the felling axe technology: it is paid at once and takes {time} s.",
+    "Wood is cut another 15% faster."
+   ],
+   "settings": {
+    "food": {
+     "value": 200,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Food",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "wood": {
+     "value": 125,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Wood",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "stone": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Stone",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "ore": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Ore",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "time": {
+     "value": 40,
+     "min": 1,
+     "max": 300,
+     "step": 1,
+     "label": "It takes",
+     "unit": "s",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    }
+   },
+   "code": {
+    "type": "Rule",
+    "is": "A mark on the player, asked for wherever it counts",
+    "object": "'twomansaw'",
+    "file": "sim/world.ts"
+   }
+  },
+  {
+   "id": "iron-pick-technology",
+   "name": "Iron pick technology",
+   "kind": "technology",
+   "from": "later",
+   "says": "Stone and ore are dug 15% faster.",
+   "steps": [
+    "Research it at the quarry, from the tile age on: it is paid at once and takes {time} s.",
+    "Stone and ore are dug 15% faster."
+   ],
+   "settings": {
+    "food": {
+     "value": 100,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Food",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "wood": {
+     "value": 75,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Wood",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "stone": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Stone",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "ore": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Ore",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "time": {
+     "value": 30,
+     "min": 1,
+     "max": 300,
+     "step": 1,
+     "label": "It takes",
+     "unit": "s",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    }
+   },
+   "code": {
+    "type": "Rule",
+    "is": "A mark on the player, asked for wherever it counts",
+    "object": "'ironpicks'",
+    "file": "sim/world.ts"
+   }
+  },
+  {
+   "id": "ore-washing-technology",
+   "name": "Ore washing technology",
+   "kind": "technology",
+   "from": "later",
+   "says": "Ore is dug 20% faster, stone 10%.",
+   "steps": [
+    "Research it at the quarry, from the glass age on, after the iron pick technology: it is paid at once and takes {time} s.",
+    "Ore is dug 20% faster, stone 10%."
+   ],
+   "settings": {
+    "food": {
+     "value": 200,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Food",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "wood": {
+     "value": 150,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Wood",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "stone": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Stone",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "ore": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Ore",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "time": {
+     "value": 40,
+     "min": 1,
+     "max": 300,
+     "step": 1,
+     "label": "It takes",
+     "unit": "s",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    }
+   },
+   "code": {
+    "type": "Rule",
+    "is": "A mark on the player, asked for wherever it counts",
+    "object": "'oresluices'",
+    "file": "sim/world.ts"
+   }
+  },
+  {
+   "id": "hard-blade-technology",
+   "name": "Hard blade technology",
+   "kind": "technology",
+   "from": "later",
+   "says": "Fighters on foot and riders hit one harder.",
+   "steps": [
+    "Research it at the forge, from the tile age on: it is paid at once and takes {time} s.",
+    "Fighters on foot and riders hit one harder."
+   ],
+   "settings": {
+    "food": {
+     "value": 150,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Food",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "wood": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Wood",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "stone": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Stone",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "ore": {
+     "value": 50,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Ore",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "time": {
+     "value": 30,
+     "min": 1,
+     "max": 300,
+     "step": 1,
+     "label": "It takes",
+     "unit": "s",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    }
+   },
+   "code": {
+    "type": "Rule",
+    "is": "A mark on the player, asked for wherever it counts",
+    "object": "'blades1'",
+    "file": "sim/world.ts"
+   }
+  },
+  {
+   "id": "folded-steel-technology",
+   "name": "Folded steel technology",
+   "kind": "technology",
+   "from": "later",
+   "says": "Fighters on foot and riders hit another one harder.",
+   "steps": [
+    "Research it at the forge, from the glass age on, after the hard blade technology: it is paid at once and takes {time} s.",
+    "Fighters on foot and riders hit another one harder."
+   ],
+   "settings": {
+    "food": {
+     "value": 250,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Food",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "wood": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Wood",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "stone": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Stone",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "ore": {
+     "value": 150,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Ore",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "time": {
+     "value": 45,
+     "min": 1,
+     "max": 300,
+     "step": 1,
+     "label": "It takes",
+     "unit": "s",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    }
+   },
+   "code": {
+    "type": "Rule",
+    "is": "A mark on the player, asked for wherever it counts",
+    "object": "'blades2'",
+    "file": "sim/world.ts"
+   }
+  },
+  {
+   "id": "sharp-arrow-technology",
+   "name": "Sharp arrow technology",
+   "kind": "technology",
+   "from": "later",
+   "says": "Archers, watchtowers and the town hall hit one harder.",
+   "steps": [
+    "Research it at the forge, from the tile age on: it is paid at once and takes {time} s.",
+    "Archers, watchtowers and the town hall hit one harder."
+   ],
+   "settings": {
+    "food": {
+     "value": 100,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Food",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "wood": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Wood",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "stone": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Stone",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "ore": {
+     "value": 60,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Ore",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "time": {
+     "value": 30,
+     "min": 1,
+     "max": 300,
+     "step": 1,
+     "label": "It takes",
+     "unit": "s",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    }
+   },
+   "code": {
+    "type": "Rule",
+    "is": "A mark on the player, asked for wherever it counts",
+    "object": "'bodkin1'",
+    "file": "sim/world.ts"
+   }
+  },
+  {
+   "id": "barbed-arrow-technology",
+   "name": "Barbed arrow technology",
+   "kind": "technology",
+   "from": "later",
+   "says": "Archers and watchtowers hit another one harder and reach 1 m further.",
+   "steps": [
+    "Research it at the forge, from the glass age on, after the sharp arrow technology: it is paid at once and takes {time} s.",
+    "Archers and watchtowers hit another one harder and reach 1 m further."
+   ],
+   "settings": {
+    "food": {
+     "value": 200,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Food",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "wood": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Wood",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "stone": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Stone",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "ore": {
+     "value": 150,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Ore",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "time": {
+     "value": 45,
+     "min": 1,
+     "max": 300,
+     "step": 1,
+     "label": "It takes",
+     "unit": "s",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    }
+   },
+   "code": {
+    "type": "Rule",
+    "is": "A mark on the player, asked for wherever it counts",
+    "object": "'bodkin2'",
+    "file": "sim/world.ts"
+   }
+  },
+  {
+   "id": "quilted-coat-technology",
+   "name": "Quilted coat technology",
+   "kind": "technology",
+   "from": "later",
+   "says": "Fighters on foot and archers have one more armour.",
+   "steps": [
+    "Research it at the forge, from the tile age on: it is paid at once and takes {time} s.",
+    "Fighters on foot and archers have one more armour."
+   ],
+   "settings": {
+    "food": {
+     "value": 125,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Food",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "wood": {
+     "value": 50,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Wood",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "stone": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Stone",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "ore": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Ore",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "time": {
+     "value": 30,
+     "min": 1,
+     "max": 300,
+     "step": 1,
+     "label": "It takes",
+     "unit": "s",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    }
+   },
+   "code": {
+    "type": "Rule",
+    "is": "A mark on the player, asked for wherever it counts",
+    "object": "'mail1'",
+    "file": "sim/world.ts"
+   }
+  },
+  {
+   "id": "plate-armour-technology",
+   "name": "Plate armour technology",
+   "kind": "technology",
+   "from": "later",
+   "says": "Fighters on foot and riders have one more armour against blows, two against arrows.",
+   "steps": [
+    "Research it at the forge, from the glass age on, after the quilted coat technology: it is paid at once and takes {time} s.",
+    "Fighters on foot and riders have one more armour against blows, two against arrows."
+   ],
+   "settings": {
+    "food": {
+     "value": 250,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Food",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "wood": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Wood",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "stone": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Stone",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "ore": {
+     "value": 150,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Ore",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "time": {
+     "value": 45,
+     "min": 1,
+     "max": 300,
+     "step": 1,
+     "label": "It takes",
+     "unit": "s",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    }
+   },
+   "code": {
+    "type": "Rule",
+    "is": "A mark on the player, asked for wherever it counts",
+    "object": "'plate2'",
+    "file": "sim/world.ts"
+   }
+  },
+  {
+   "id": "drill-technology",
+   "name": "Drill technology",
+   "kind": "technology",
+   "from": "later",
+   "says": "The training yard trains in three quarters of the time.",
+   "steps": [
+    "Research it at the training yard, from the tile age on: it is paid at once and takes {time} s.",
+    "The training yard trains in three quarters of the time."
+   ],
+   "settings": {
+    "food": {
+     "value": 150,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Food",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "wood": {
+     "value": 100,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Wood",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "stone": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Stone",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "ore": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Ore",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "time": {
+     "value": 30,
+     "min": 1,
+     "max": 300,
+     "step": 1,
+     "label": "It takes",
+     "unit": "s",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    }
+   },
+   "code": {
+    "type": "Rule",
+    "is": "A mark on the player, asked for wherever it counts",
+    "object": "'drill'",
+    "file": "sim/world.ts"
+   }
+  },
+  {
+   "id": "veteran-technology",
+   "name": "Veteran technology",
+   "kind": "technology",
+   "from": "later",
+   "says": "Axe and spear fighters have 15% more health.",
+   "steps": [
+    "Research it at the training yard, from the glass age on: it is paid at once and takes {time} s.",
+    "Axe and spear fighters have 15% more health."
+   ],
+   "settings": {
+    "food": {
+     "value": 250,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Food",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "wood": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Wood",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "stone": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Stone",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "ore": {
+     "value": 100,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Ore",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "time": {
+     "value": 40,
+     "min": 1,
+     "max": 300,
+     "step": 1,
+     "label": "It takes",
+     "unit": "s",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    }
+   },
+   "code": {
+    "type": "Rule",
+    "is": "A mark on the player, asked for wherever it counts",
+    "object": "'veterans'",
+    "file": "sim/world.ts"
+   }
+  },
+  {
+   "id": "wooden-gallery-technology",
+   "name": "Wooden gallery technology",
+   "kind": "technology",
+   "from": "later",
+   "says": "Watchtowers have 40% more health and shoot a second arrow.",
+   "steps": [
+    "Research it at the watchtower, from the glass age on: it is paid at once and takes {time} s.",
+    "Watchtowers have 40% more health and shoot a second arrow."
+   ],
+   "settings": {
+    "food": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Food",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "wood": {
+     "value": 200,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Wood",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "stone": {
+     "value": 100,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Stone",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "ore": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Ore",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "time": {
+     "value": 40,
+     "min": 1,
+     "max": 300,
+     "step": 1,
+     "label": "It takes",
+     "unit": "s",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    }
+   },
+   "code": {
+    "type": "Rule",
+    "is": "A mark on the player, asked for wherever it counts",
+    "object": "'hoardings'",
+    "file": "sim/world.ts"
+   }
+  },
+  {
+   "id": "arrow-slit-technology",
+   "name": "Arrow slit technology",
+   "kind": "technology",
+   "from": "later",
+   "says": "Watchtowers hit two harder.",
+   "steps": [
+    "Research it at the watchtower, from the tile age on: it is paid at once and takes {time} s.",
+    "Watchtowers hit two harder."
+   ],
+   "settings": {
+    "food": {
+     "value": 100,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Food",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "wood": {
+     "value": 100,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Wood",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "stone": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Stone",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "ore": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Ore",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "time": {
+     "value": 30,
+     "min": 1,
+     "max": 300,
+     "step": 1,
+     "label": "It takes",
+     "unit": "s",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    }
+   },
+   "code": {
+    "type": "Rule",
+    "is": "A mark on the player, asked for wherever it counts",
+    "object": "'arrowslits'",
+    "file": "sim/world.ts"
+   }
+  },
+  {
+   "id": "horse-breeding-technology",
+   "name": "Horse breeding technology",
+   "kind": "technology",
+   "from": "later",
+   "says": "Riders have 20 more health.",
+   "steps": [
+    "Research it at the stable, from the glass age on: it is paid at once and takes {time} s.",
+    "Riders have 20 more health."
+   ],
+   "settings": {
+    "food": {
+     "value": 200,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Food",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "wood": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Wood",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "stone": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Stone",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "ore": {
+     "value": 100,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Ore",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "time": {
+     "value": 40,
+     "min": 1,
+     "max": 300,
+     "step": 1,
+     "label": "It takes",
+     "unit": "s",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    }
+   },
+   "code": {
+    "type": "Rule",
+    "is": "A mark on the player, asked for wherever it counts",
+    "object": "'bloodlines'",
+    "file": "sim/world.ts"
+   }
+  },
+  {
+   "id": "counterweight-technology",
+   "name": "Counterweight technology",
+   "kind": "technology",
+   "from": "later",
+   "says": "Siege engines hit a quarter harder.",
+   "steps": [
+    "Research it at the siege workshop, from the tower age on: it is paid at once and takes {time} s.",
+    "Siege engines hit a quarter harder."
+   ],
+   "settings": {
+    "food": {
+     "value": 300,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Food",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "wood": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Wood",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "stone": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Stone",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "ore": {
+     "value": 200,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Ore",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "time": {
+     "value": 45,
+     "min": 1,
+     "max": 300,
+     "step": 1,
+     "label": "It takes",
+     "unit": "s",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    }
+   },
+   "code": {
+    "type": "Rule",
+    "is": "A mark on the player, asked for wherever it counts",
+    "object": "'counterweights'",
+    "file": "sim/world.ts"
+   }
+  },
+  {
+   "id": "trade-charter-technology",
+   "name": "Trade charter technology",
+   "kind": "technology",
+   "from": "later",
+   "says": "The market takes a smaller fee.",
+   "steps": [
+    "Research it at the market, from the glass age on: it is paid at once and takes {time} s.",
+    "The market takes a smaller fee."
+   ],
+   "settings": {
+    "food": {
+     "value": 200,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Food",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "wood": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Wood",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "stone": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Stone",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "ore": {
+     "value": 100,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Ore",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "time": {
+     "value": 40,
+     "min": 1,
+     "max": 300,
+     "step": 1,
+     "label": "It takes",
+     "unit": "s",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    }
+   },
+   "code": {
+    "type": "Rule",
+    "is": "A mark on the player, asked for wherever it counts",
+    "object": "'guildcharter'",
+    "file": "sim/world.ts"
+   }
+  },
+  {
+   "id": "waxed-string-technology",
+   "name": "Waxed string technology",
+   "kind": "technology",
+   "from": "later",
+   "says": "Archers reach 2 m further and shoot a tenth faster.",
+   "steps": [
+    "Research it at the archery range, from the glass age on: it is paid at once and takes {time} s.",
+    "Archers reach 2 m further and shoot a tenth faster."
+   ],
+   "settings": {
+    "food": {
+     "value": 200,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Food",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "wood": {
+     "value": 100,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Wood",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "stone": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Stone",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "ore": {
+     "value": 0,
+     "min": 0,
+     "max": 2000,
+     "step": 5,
+     "label": "Ore",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    },
+    "time": {
+     "value": 35,
+     "min": 1,
+     "max": 300,
+     "step": 1,
+     "label": "It takes",
+     "unit": "s",
+     "group": "What it costs",
+     "waits": "Counts once it can be researched"
+    }
+   },
+   "code": {
+    "type": "Rule",
+    "is": "A mark on the player, asked for wherever it counts",
+    "object": "'waxedstrings'",
+    "file": "sim/world.ts"
+   }
+  },
+  {
+   "id": "building-rule",
+   "name": "Building rule",
+   "kind": "rule",
+   "from": "later",
+   "says": "How a building comes to stand.",
+   "steps": [
+    "Choose a building and where it goes: on open, fairly level ground that has been seen, with nothing in the way. It is paid at once.",
+    "Villagers go there and build. It rises in stages: the base, the frame, the walls, the roof.",
+    "More of them are faster, though not twice as fast for twice as many.",
+    "Finished, they look for the next one near, or for work beside it.",
+    "Given up before anyone has worked on it, all of its cost comes back; later, three quarters of what is left to build."
+   ],
+   "code": {
+    "type": "Rule",
+    "is": "A job each villager keeps until it is done",
+    "object": "_doBuild",
+    "file": "sim/world.ts"
+   }
+  },
+  {
+   "id": "repairing-rule",
+   "name": "Repairing rule",
+   "kind": "rule",
+   "from": "later",
+   "says": "How a damaged building is mended.",
+   "steps": [
+    "Send villagers to a damaged building of yours: they give it 4 health a second, a wall three times that.",
+    "Mending all of it costs a quarter of what it cost to build. With nothing in the stores they stop."
+   ],
+   "code": {
+    "type": "Rule",
+    "is": "The building job, once a building stands",
+    "object": "scaleCost(this.costOf",
+    "file": "sim/world.ts"
+   }
+  },
+  {
+   "id": "farming-rule",
+   "name": "Farming rule",
+   "kind": "rule",
+   "from": "later",
+   "says": "How a field gives food.",
+   "steps": [
+    "Two villagers can work on a field; a larger one takes more.",
+    "One food takes them about 1.7 s. A field holds 300 food.",
+    "Empty, it is sown again for 40 wood, by itself if you like."
+   ],
+   "code": {
+    "type": "Rule",
+    "is": "A job each farmer keeps",
+    "object": "_reseed",
+    "file": "sim/world.ts"
+   }
+  },
+  {
+   "id": "hunting-rule",
+   "name": "Hunting rule",
+   "kind": "rule",
+   "from": "later",
+   "says": "How villagers get food from deer.",
+   "steps": [
+    "Send villagers to a deer: they kill it first, then bring its meat home as other food.",
+    "Deer stay near where their herd stands."
+   ],
+   "code": {
+    "type": "Rule",
+    "is": "A fight, then a gathering job",
+    "object": "t.type === 'deer' && t.alive",
+    "file": "sim/world.ts"
+   }
+  },
+  {
+   "id": "trading-rule",
+   "name": "Trading rule",
+   "kind": "rule",
+   "from": "later",
+   "says": "How goods are bought and sold at the market.",
+   "steps": [
+    "With a market, a hundred food, wood or stone can be bought or sold for ore.",
+    "The market keeps a share of each trade.",
+    "What is bought gets dearer, what is sold gets cheaper; both go back to 100 by and by."
+   ],
+   "code": {
+    "type": "Rule",
+    "is": "Three prices that move with each trade",
+    "object": "tradeQuote",
+    "file": "sim/world.ts"
+   }
+  },
+  {
+   "id": "advancing-rule",
+   "name": "Advancing rule",
+   "kind": "rule",
+   "from": "later",
+   "says": "How a town gets to the next age.",
+   "steps": [
+    "Two kinds of buildings of this age have to stand; houses, fields and walls do not count.",
+    "It is started at the town hall, paid at once, and takes its time.",
+    "Then every building changes, the nearest to the town hall first."
+   ],
+   "code": {
+    "type": "Rule",
+    "is": "A technology that changes the age",
+    "object": "ageStatus",
+    "file": "sim/world.ts"
+   }
+  },
+  {
+   "id": "research-rule",
+   "name": "Research rule",
+   "kind": "rule",
+   "from": "later",
+   "says": "How something new is learned.",
+   "steps": [
+    "Each building has a few things to learn, one at a time, up to five waiting.",
+    "It is paid at once. Taken back, it is paid back.",
+    "Learned, it counts everywhere at once."
+   ],
+   "code": {
+    "type": "Rule",
+    "is": "A row of jobs at the building",
+    "object": "canResearch",
+    "file": "sim/world.ts"
+   }
+  },
+  {
+   "id": "fighting-rule",
+   "name": "Fighting rule",
+   "kind": "rule",
+   "from": "later",
+   "says": "What happens when two meet.",
+   "steps": [
+    "Each hits as often as its weapon allows, once in reach.",
+    "A hit takes its strength less the armour, and at least one. Some are much stronger against some.",
+    "Soldiers with nothing to do go for enemies they see. Hit, they hit back.",
+    "With no health left one falls."
+   ],
+   "code": {
+    "type": "Rule",
+    "is": "A target, a reach and a moment to wait",
+    "object": "_doAttack",
+    "file": "sim/world.ts"
+   }
+  },
+  {
+   "id": "sheltering-rule",
+   "name": "Sheltering rule",
+   "kind": "rule",
+   "from": "later",
+   "says": "How villagers get out of danger.",
+   "steps": [
+    "Sound the horn: villagers near a shelter go in. The town hall takes 15, a watchtower 6, a house 3.",
+    "Inside they heal, and more arrows are shot from there.",
+    "At the second horn they go back to what they did."
+   ],
+   "code": {
+    "type": "Rule",
+    "is": "A list of those inside each building",
+    "object": "_horn",
+    "file": "sim/world.ts"
+   }
+  },
+  {
+   "id": "raiding-rule",
+   "name": "Raiding rule",
+   "kind": "rule",
+   "from": "later",
+   "says": "Who comes out of the wilds.",
+   "steps": [
+    "From the tenth minute on a band of outlaws comes from the edge of the map every six minutes, larger each time.",
+    "They go for the towns. Nobody can win with them."
+   ],
+   "code": {
+    "type": "Rule",
+    "is": "A player of its own that cannot win",
+    "object": "_outlawBands",
+    "file": "sim/world.ts"
+   }
+  },
+  {
+   "id": "opponent-rule",
+   "name": "Opponent rule",
+   "kind": "rule",
+   "from": "later",
+   "says": "What the other player does.",
+   "steps": [
+    "It sees only what its people see, but for the hard one.",
+    "It keeps its villagers at work, builds houses before it needs them, and goes on to the next age when it can.",
+    "It sends its soldiers in waves, larger each time, and calls them home when it is attacked.",
+    "Easy, it gathers a fifth slower; hard, a seventh faster."
+   ],
+   "code": {
+    "type": "Rule",
+    "is": "A player that thinks once a second",
+    "object": "function think",
+    "file": "sim/ai.ts"
+   }
+  },
+  {
+   "id": "winning-rule",
+   "name": "Winning rule",
+   "kind": "rule",
+   "from": "later",
+   "says": "How a game ends.",
+   "steps": [
+    "Without a town hall for two minutes, or with nothing left at all, one is beaten.",
+    "The last one standing has won.",
+    "Or: whoever keeps a lit lantern spire standing for eight minutes.",
+    "A peaceful town has no end."
+   ],
+   "code": {
+    "type": "Rule",
+    "is": "A look at every player once a second",
+    "object": "_checkDefeat",
+    "file": "sim/world.ts"
+   }
+  },
+  {
+   "id": "saving-rule",
+   "name": "Saving rule",
+   "kind": "rule",
+   "from": "later",
+   "says": "How a game is kept.",
+   "steps": [
+    "Everything is written down: the land, who is where and does what, the stores.",
+    "Read again, it goes on exactly as it would have."
+   ],
+   "code": {
+    "type": "Rule",
+    "is": "The state as text",
+    "object": "saveWorld",
+    "file": "sim/save.ts"
+   }
+  },
+  {
+   "id": "building-panel",
+   "name": "Building panel",
+   "kind": "panel",
+   "from": "later",
+   "says": "What villagers can build, what each costs, and why one cannot be built now.",
+   "see": "It is still in the older game only. It comes with its rules.",
+   "made": [
+    {
+     "item": "panel-colour"
+    },
+    {
+     "item": "panel-shape"
+    },
+    {
+     "item": "icon-shape"
+    }
+   ],
+   "code": {
+    "type": "Panel",
+    "is": "A part of the page",
+    "object": "build",
+    "file": "ui/hud.ts"
+   }
+  },
+  {
+   "id": "research-panel",
+   "name": "Research panel",
+   "kind": "panel",
+   "from": "later",
+   "says": "What a building can teach, and the way to the next age.",
+   "see": "It is still in the older game only. It comes with its rules.",
+   "made": [
+    {
+     "item": "panel-colour"
+    },
+    {
+     "item": "panel-shape"
+    },
+    {
+     "item": "icon-shape"
+    }
+   ],
+   "code": {
+    "type": "Panel",
+    "is": "A part of the page",
+    "object": "research",
+    "file": "ui/hud.ts"
+   }
+  },
+  {
+   "id": "trading-panel",
+   "name": "Trading panel",
+   "kind": "panel",
+   "from": "later",
+   "says": "What the market buys and sells, and for how much.",
+   "see": "It is still in the older game only. It comes with its rules.",
+   "made": [
+    {
+     "item": "panel-colour"
+    },
+    {
+     "item": "panel-shape"
+    },
+    {
+     "item": "icon-shape"
+    }
+   ],
+   "code": {
+    "type": "Panel",
+    "is": "A part of the page",
+    "object": "trade",
+    "file": "ui/hud.ts"
+   }
+  },
+  {
+   "id": "start-panel",
+   "name": "Start panel",
+   "kind": "panel",
+   "from": "later",
+   "says": "A new game: which people, how large a map, how strong an opponent, or none.",
+   "see": "It is still in the older game only. It comes with its rules.",
+   "made": [
+    {
+     "item": "panel-colour"
+    },
+    {
+     "item": "panel-shape"
+    },
+    {
+     "item": "icon-shape"
+    }
+   ],
+   "code": {
+    "type": "Panel",
+    "is": "A part of the page",
+    "object": "NewGame",
+    "file": "ui/menus.ts"
+   }
+  },
+  {
+   "id": "saves-panel",
+   "name": "Saves panel",
+   "kind": "panel",
+   "from": "later",
+   "says": "The games kept, here and on the server.",
+   "see": "It is still in the older game only. It comes with its rules.",
+   "made": [
+    {
+     "item": "panel-colour"
+    },
+    {
+     "item": "panel-shape"
+    },
+    {
+     "item": "icon-shape"
+    }
+   ],
+   "code": {
+    "type": "Panel",
+    "is": "A part of the page",
+    "object": "CLOUD_SLOTS",
+    "file": "ui/menus.ts"
+   }
+  },
+  {
+   "id": "guide-panel",
+   "name": "Guide panel",
+   "kind": "panel",
+   "from": "later",
+   "says": "The first steps, one after another, each shown where it is.",
+   "see": "It is still in the older game only. It comes with its rules.",
+   "made": [
+    {
+     "item": "panel-colour"
+    },
+    {
+     "item": "panel-shape"
+    },
+    {
+     "item": "icon-shape"
+    }
+   ],
+   "code": {
+    "type": "Panel",
+    "is": "A part of the page",
+    "object": "steps",
+    "file": "ui/tutorial.ts"
+   }
+  },
+  {
+   "id": "ending-panel",
+   "name": "Ending panel",
+   "kind": "panel",
+   "from": "later",
+   "says": "How the game went, with a line for each player over time.",
+   "see": "It is still in the older game only. It comes with its rules.",
+   "made": [
+    {
+     "item": "panel-colour"
+    },
+    {
+     "item": "panel-shape"
+    },
+    {
+     "item": "icon-shape"
+    }
+   ],
+   "code": {
+    "type": "Panel",
+    "is": "A part of the page",
+    "object": "history",
+    "file": "ui/menus.ts"
+   }
+  },
+  {
+   "id": "chopping-sound",
+   "name": "Chopping sound",
+   "kind": "sound",
+   "from": "later",
+   "says": "An axe in a tree.",
+   "code": {
+    "type": "Sound",
+    "is": "Made as it is played: tones and bursts of noise",
+    "object": "case 'chop'",
+    "file": "audio.ts"
+   }
+  },
+  {
+   "id": "mining-sound",
+   "name": "Mining sound",
+   "kind": "sound",
+   "from": "later",
+   "says": "A pick on rock.",
+   "code": {
+    "type": "Sound",
+    "is": "Made as it is played: tones and bursts of noise",
+    "object": "case 'mine'",
+    "file": "audio.ts"
+   }
+  },
+  {
+   "id": "hammer-sound",
+   "name": "Hammer sound",
+   "kind": "sound",
+   "from": "later",
+   "says": "Someone building.",
+   "code": {
+    "type": "Sound",
+    "is": "Made as it is played: tones and bursts of noise",
+    "object": "case 'hammer'",
+    "file": "audio.ts"
+   }
+  },
+  {
+   "id": "rustling-sound",
+   "name": "Rustling sound",
+   "kind": "sound",
+   "from": "later",
+   "says": "Berries picked, grain cut.",
+   "code": {
+    "type": "Sound",
+    "is": "Made as it is played: tones and bursts of noise",
+    "object": "case 'rustle'",
+    "file": "audio.ts"
+   }
+  },
+  {
+   "id": "falling-tree-sound",
+   "name": "Falling tree sound",
+   "kind": "sound",
+   "from": "later",
+   "says": "A tree coming down.",
+   "code": {
+    "type": "Sound",
+    "is": "Made as it is played: tones and bursts of noise",
+    "object": "case 'fell'",
+    "file": "audio.ts"
+   }
+  },
+  {
+   "id": "blade-sound",
+   "name": "Blade sound",
+   "kind": "sound",
+   "from": "later",
+   "says": "Metal on metal.",
+   "code": {
+    "type": "Sound",
+    "is": "Made as it is played: tones and bursts of noise",
+    "object": "case 'clash'",
+    "file": "audio.ts"
+   }
+  },
+  {
+   "id": "ram-sound",
+   "name": "Ram sound",
+   "kind": "sound",
+   "from": "later",
+   "says": "The ram against a wall.",
+   "code": {
+    "type": "Sound",
+    "is": "Made as it is played: tones and bursts of noise",
+    "object": "case 'ram'",
+    "file": "audio.ts"
+   }
+  },
+  {
+   "id": "bow-sound",
+   "name": "Bow sound",
+   "kind": "sound",
+   "from": "later",
+   "says": "An arrow let go.",
+   "code": {
+    "type": "Sound",
+    "is": "Made as it is played: tones and bursts of noise",
+    "object": "case 'bow'",
+    "file": "audio.ts"
+   }
+  },
+  {
+   "id": "throwing-sound",
+   "name": "Throwing sound",
+   "kind": "sound",
+   "from": "later",
+   "says": "A stone let go.",
+   "code": {
+    "type": "Sound",
+    "is": "Made as it is played: tones and bursts of noise",
+    "object": "case 'throw'",
+    "file": "audio.ts"
+   }
+  },
+  {
+   "id": "wall-hit-sound",
+   "name": "Wall hit sound",
+   "kind": "sound",
+   "from": "later",
+   "says": "A blow on a building.",
+   "code": {
+    "type": "Sound",
+    "is": "Made as it is played: tones and bursts of noise",
+    "object": "case 'hit-building'",
+    "file": "audio.ts"
+   }
+  },
+  {
+   "id": "fallen-sound",
+   "name": "Fallen sound",
+   "kind": "sound",
+   "from": "later",
+   "says": "Someone falls.",
+   "code": {
+    "type": "Sound",
+    "is": "Made as it is played: tones and bursts of noise",
+    "object": "case 'death'",
+    "file": "audio.ts"
+   }
+  },
+  {
+   "id": "collapse-sound",
+   "name": "Collapse sound",
+   "kind": "sound",
+   "from": "later",
+   "says": "A building comes down.",
+   "code": {
+    "type": "Sound",
+    "is": "Made as it is played: tones and bursts of noise",
+    "object": "case 'collapse'",
+    "file": "audio.ts"
+   }
+  },
+  {
+   "id": "placing-sound",
+   "name": "Placing sound",
+   "kind": "sound",
+   "from": "later",
+   "says": "A building put down on the land.",
+   "code": {
+    "type": "Sound",
+    "is": "Made as it is played: tones and bursts of noise",
+    "object": "case 'place'",
+    "file": "audio.ts"
+   }
+  },
+  {
+   "id": "finished-sound",
+   "name": "Finished sound",
+   "kind": "sound",
+   "from": "later",
+   "says": "A building is finished.",
+   "code": {
+    "type": "Sound",
+    "is": "Made as it is played: tones and bursts of noise",
+    "object": "case 'build-done'",
+    "file": "audio.ts"
+   }
+  },
+  {
+   "id": "newcomer-sound",
+   "name": "Newcomer sound",
+   "kind": "sound",
+   "from": "later",
+   "says": "Someone new comes out.",
+   "code": {
+    "type": "Sound",
+    "is": "Made as it is played: tones and bursts of noise",
+    "object": "case 'trained'",
+    "file": "audio.ts"
+   }
+  },
+  {
+   "id": "learned-sound",
+   "name": "Learned sound",
+   "kind": "sound",
+   "from": "later",
+   "says": "Something new is learned.",
+   "code": {
+    "type": "Sound",
+    "is": "Made as it is played: tones and bursts of noise",
+    "object": "case 'tech'",
+    "file": "audio.ts"
+   }
+  },
+  {
+   "id": "new-age-sound",
+   "name": "New age sound",
+   "kind": "sound",
+   "from": "later",
+   "says": "The town has reached a new age.",
+   "code": {
+    "type": "Sound",
+    "is": "Made as it is played: tones and bursts of noise",
+    "object": "case 'age'",
+    "file": "audio.ts"
+   }
+  },
+  {
+   "id": "horn-sound",
+   "name": "Horn sound",
+   "kind": "sound",
+   "from": "later",
+   "says": "You are under attack.",
+   "code": {
+    "type": "Sound",
+    "is": "Made as it is played: tones and bursts of noise",
+    "object": "case 'alert'",
+    "file": "audio.ts"
+   }
+  },
+  {
+   "id": "picking-sound",
+   "name": "Picking sound",
+   "kind": "sound",
+   "from": "later",
+   "says": "Someone is picked.",
+   "code": {
+    "type": "Sound",
+    "is": "Made as it is played: tones and bursts of noise",
+    "object": "case 'select'",
+    "file": "audio.ts"
+   }
+  },
+  {
+   "id": "sending-sound",
+   "name": "Sending sound",
+   "kind": "sound",
+   "from": "later",
+   "says": "They are sent somewhere.",
+   "code": {
+    "type": "Sound",
+    "is": "Made as it is played: tones and bursts of noise",
+    "object": "case 'order'",
+    "file": "audio.ts"
+   }
+  },
+  {
+   "id": "attack-sound",
+   "name": "Attack sound",
+   "kind": "sound",
+   "from": "later",
+   "says": "They are sent to fight.",
+   "code": {
+    "type": "Sound",
+    "is": "Made as it is played: tones and bursts of noise",
+    "object": "case 'order-attack'",
+    "file": "audio.ts"
+   }
+  },
+  {
+   "id": "refusal-sound",
+   "name": "Refusal sound",
+   "kind": "sound",
+   "from": "later",
+   "says": "That cannot be done.",
+   "code": {
+    "type": "Sound",
+    "is": "Made as it is played: tones and bursts of noise",
+    "object": "case 'error'",
+    "file": "audio.ts"
+   }
+  },
+  {
+   "id": "button-sound",
+   "name": "Button sound",
+   "kind": "sound",
+   "from": "later",
+   "says": "A button is pressed.",
+   "code": {
+    "type": "Sound",
+    "is": "Made as it is played: tones and bursts of noise",
+    "object": "case 'click'",
+    "file": "audio.ts"
+   }
+  },
+  {
+   "id": "voice-sound",
+   "name": "Voice sound",
+   "kind": "sound",
+   "from": "later",
+   "says": "They answer: a murmur when picked, an “aye” when sent, a shout for a fight. No words.",
+   "settings": {
+    "shown": {
+     "value": "select",
+     "options": [
+      "select",
+      "order",
+      "attack"
+     ],
+     "label": "Played here"
+    }
+   },
+   "code": {
+    "type": "Sound",
+    "is": "Made as it is played: a tone through the shape of a mouth",
+    "object": "voice(",
+    "file": "audio.ts"
+   }
+  },
+  {
+   "id": "outdoor-sound",
+   "name": "Outdoor sound",
+   "kind": "sound",
+   "from": "later",
+   "says": "Wind and birds by day, crickets by night, all the time.",
+   "settings": {
+    "shown": {
+     "value": "day",
+     "options": [
+      "day",
+      "night"
+     ],
+     "label": "Played here"
+    }
+   },
+   "code": {
+    "type": "Sound",
+    "is": "Made as it is played: noise and chirps",
+    "object": "_startAmbient",
+    "file": "audio.ts"
    }
   },
   {

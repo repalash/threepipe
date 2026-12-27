@@ -40,6 +40,15 @@ export class Field {
     sandKind = 'dry-sand'
     /** a beach along one side of it, and the sea */
     coast: Coast | null = null
+    /** one kind of sand and nothing else, for a picture of it; null: the land as it is */
+    private _only: string | null = null
+    only(kind: string | null) {
+        if (kind === this._only) return
+        this._only = kind
+        this.sandKind = kind ?? 'dry-sand'
+        this.coast = null
+        this.apply()
+    }
     /** what was done to it, in order; and how it is now for that */
     readonly strokes: Stroke[] = []
     state!: GroundState
@@ -74,7 +83,7 @@ export class Field {
     /** the lawn's photo */
     get soilMap() { return this._map }
 
-    private _like() { const t = this.table, l = landLike(t); return {...l, sand: this._in.sand ? l.sand : 0, pond: this._in.pond ? {...pondLike(t), at: this._in.pond} : null, dune: [t.number(this.sandKind, 'dune'), t.number(this.sandKind, 'duneApart')] as [number, number], coast: this._in.sand ? this.coast : null} }
+    private _like() { const t = this.table, l = landLike(t); return {...l, sand: this._in.sand ? l.sand : 0, pond: this._in.pond ? {...pondLike(t), at: this._in.pond} : null, dune: [t.number(this.sandKind, 'dune'), t.number(this.sandKind, 'duneApart')] as [number, number], coast: this._in.sand ? this.coast : null, ...this._only ? {hill: 0, terrace: 0, hollow: 0, rolling: 0, sand: this.coast ? 0 : 70} : {}} }
     /** what of the land is in: its round of sand, a pond and where */
     compose(what: {sand: boolean, pond: [x: number, z: number] | null}) {
         if (what.sand === this._in.sand && String(what.pond) === String(this._in.pond)) return
@@ -86,6 +95,7 @@ export class Field {
 
     /** The field as the table says now */
     apply() {
+        if (this._only) this.coast = this.table.choice(this._only, 'coast') === 'sea' ? {z: -44, wide: 26, slope: 0.038, deep: 3} : null
         const t = this.table, scene = this._v.viewer.scene, like = grassLike(t), lie = this._like(), made = [lie.size, ...like.greens, t.colour('grass-soil', 'colour')].join(), lies = JSON.stringify([lie, sandLike(t, this.sandKind)])
         this._map.repeat.setScalar(1 / t.number('grass-soil', 'repeat'))
         const soilNew = made !== this._made, landNew = soilNew || lies !== this._lies

@@ -13,6 +13,7 @@ import {placeNames, seenBox} from './names.js'
 import type {Field} from '../field/field.js'
 import {random} from '../looklab/plants.js'
 import {dressMaterial, KIND, type Surface} from '../looklab/style.js'
+import {soldier} from './older.js'
 import type {Item, Table} from './table.js'
 
 // An item by itself, nothing round it: the object of it, for the page's big view (script.ts), and its small picture for the
@@ -322,6 +323,8 @@ export class Alone {
     }
 
     private _people?: People
+    /** the horse is there to be drawn (tools/pictures.mjs waits for it) */
+    get ready() { return this._people?.ready }
     /** people that move: `each` puts them there at a moment; so wide to each side, so tall */
     private _moving(wide: number, tall: number, each: (p: People, now: number) => void): Object3D {
         const p = this._people ??= new People(this._viewer), o = p.root
@@ -369,6 +372,12 @@ export class Alone {
             const tag = (id: string, x: number, y: number, z = 0) => this.tags.push({id, at: new Vector3(x, y * size, z), side: x > 0 ? -1 : 1})
             tag('person', 0.75, 1.2, -0.15); tag('villager-load-shape', 1, 1.5); tag('carry-movement', 0.75, 0.1); tag('villager-tool-shape', -0.98, 1.3, -0.1); tag('work-movement', -0.8, 0.7, -0.2)
             return this._moving(1.3, 1.9 * size, (p, now) => { p.person(man, 0.75, 0, 0, Math.PI, 'carry', now * steps() * t.number('carry-movement', 'pace'), size); p.person(woman, -0.75, 0, 0, Math.PI, 'walk', now * steps() * t.number('walk-movement', 'pace') + 0.4, size) })
+        }
+        case 'soldier': case 'axe-fighter': case 'spear-fighter': case 'archer': case 'rider': {
+            const s = soldier(t, i.id), tag = (id: string, x: number, y: number, z = 0) => this.tags.push({id, at: new Vector3(x, y, z), side: x > 0 ? -1 : 1})
+            tag(i.of ?? 'person', 0.1, s.mounted ? 2.4 : 1.3, -0.15)
+            if (i.id === 'rider') tag('horse-shape', -0.9, 1.9, -0.7)
+            return this._moving(s.mounted ? 1.7 : 0.9, s.mounted ? 2.9 : 2, (p, now) => s.draw(p, now))
         }
         case 'horse-shape': return this._moving(1.7, 2.3, (p, now) => p.horse(null, 0, 0, 0, Math.PI + 0.9, 'idle', now))
         case 'horse-movement': return this._moving(1.7, 2.6, (p, now) => p.horse(null, 0, 0, 0, Math.PI + 0.9, t.choice(i.id, 'shown'), now * t.number(i.id, 'pace')))

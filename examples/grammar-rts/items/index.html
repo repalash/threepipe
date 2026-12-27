@@ -246,12 +246,13 @@
         /* over the picture: what to see, the tools; under it the item and its variants */
         #bar, #deck { position: absolute; left: 50%; transform: translateX(-50%); width: min(600px, calc(100% - 2 * (var(--inset) + 14px))); z-index: 3; }
         #bar { top: calc(var(--edge) + env(safe-area-inset-top)); display: flex; justify-content: space-between; gap: 8px; }
-        #views, #tools { display: flex; align-items: center; padding: 4px; background: var(--p-paper); border-radius: 14px; box-shadow: var(--shadow); }
+        #drawn[hidden] { display: none; }
+        #views, #drawn, #tools { display: flex; align-items: center; padding: 4px; background: var(--p-paper); border-radius: 14px; box-shadow: var(--shadow); }
         #views { flex: 1 1 auto; }
-        #views button { flex: 1; position: relative; border: 0; background: none; min-height: 38px; padding: 0 6px 11px; font-size: 13px; font-weight: 560; color: var(--p-muted); white-space: nowrap; }
-        #views button::after { content: ''; position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%); width: 6px; height: 6px; background: #9dae9f; border-radius: 10px; }
-        #views button[aria-pressed=true] { color: var(--p-pine); font-weight: 720; }
-        #views button[aria-pressed=true]::after { width: 13px; height: 8px; bottom: 5px; background: var(--p-pine); }
+        :is(#views, #drawn) button { flex: 1; position: relative; border: 0; background: none; min-height: 38px; padding: 0 6px 11px; font-size: 13px; font-weight: 560; color: var(--p-muted); white-space: nowrap; }
+        :is(#views, #drawn) button::after { content: ''; position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%); width: 6px; height: 6px; background: #9dae9f; border-radius: 10px; }
+        :is(#views, #drawn) button[aria-pressed=true] { color: var(--p-pine); font-weight: 720; }
+        :is(#views, #drawn) button[aria-pressed=true]::after { width: 13px; height: 8px; bottom: 5px; background: var(--p-pine); }
         #views button:disabled { opacity: .4; }
         .tool { width: 36px; min-height: 38px; padding: 0; border: 0; background: none; border-radius: 9px; display: grid; place-items: center; }
         .tool:hover:not(:disabled) { background: #48705816; }
@@ -310,11 +311,14 @@
             aside + aside { border-left: 0; border-top: 1px solid var(--p-line); }
             .tool { width: 31px; }
             .tool svg { width: 16px; }
-            #views button { font-size: 13px; padding: 0 3px 11px; }
+            :is(#views, #drawn) button { font-size: 13px; padding: 0 3px 11px; }
             #views button span { display: none; }
             #views button::first-letter { text-transform: uppercase; }
             #bar { gap: 5px; }
-            #views, #tools { padding: 3px; }
+            #views, #drawn, #tools { padding: 3px; }
+            /* (one button that says how it is drawn now: a tap is the other) */
+            #drawn button[aria-pressed=false] { display: none; }
+            #drawn { min-width: 68px; }
             #kind, #headline + #timeline:not([hidden]) + #note:not(:has(input)) { display: none; }
             body.gaming #note { display: block !important; }
             #grips { --grip: 30px; }
@@ -327,7 +331,7 @@
 </head>
 <body>
 <div id="stage"><div id="canvas-container"><canvas id="mcanvas"></canvas></div><div id="busy" role="status">Growing the grass…</div><div id="paper" hidden></div><svg id="lines" aria-hidden="true"></svg><div id="tags"></div>
-    <div id="bar"><div id="views" role="group" aria-label="What to see"><button data-view="item"><span>Just the </span>item</button><button data-view="game"><span>In the </span>game</button></div><div id="tools"></div></div>
+    <div id="bar"><div id="views" role="group" aria-label="What to see"><button data-view="item"><span>Just the </span>item</button><button data-view="game"><span>In the </span>game</button></div><div id="drawn" role="group" aria-label="How what is not final is drawn" hidden><button data-drawn="yes" title="What is not final yet is a sketch">Sketch</button><button data-drawn="no" title="Everything as it is made so far">As made</button></div><div id="tools"></div></div>
     <div id="deck"><div id="headline"><div><small id="era"></small><strong id="design"></strong></div><small id="kind"></small></div><div id="timeline"></div><div id="note"></div></div>
     <button id="show" aria-label="Show the cards">Edit</button>
 </div>

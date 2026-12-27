@@ -1,7 +1,7 @@
 import type {Table} from '../items/table.js'
 import type {Outline} from './border.js'
 
-// One sand, and its kinds: the item *Sand* (items/items.json: `sand`) with its settings, and its variants, dry ground, dunes, a
+// One sand, and its kinds: the item *Sandy ground* (items/items.json) with its settings, and its variants, dry ground, dunes, a
 // beach. Nothing below knows which kind it is: a dune is a height, a beach a coast with little else on it.
 
 export interface SandLike {
@@ -26,8 +26,8 @@ export interface SandLike {
     grass: string
 }
 const NUMBERS = ['hues', 'streaks', 'crust', 'ripple', 'apart', 'rippled', 'pebbles', 'stones', 'tufts', 'shells', 'dune', 'duneApart'] as const
-/** (the dry sand's colour and ripples are those of its soil, the item *Sand soil*: one place to change them) */
-export const sandLike = (t: Table, id: string): SandLike => ({...numbersOf(t, id), ...id === 'dry-sand' ? {colour: t.colour('sand-soil', 'colour'), ripple: t.number('sand-soil', 'ripple'), apart: t.number('sand-soil', 'apart')} : {}})
+/** (one that shares its soil has the colour and the ripples of the item *Sand soil*: one place to change them) */
+export const sandLike = (t: Table, id: string): SandLike => ({...numbersOf(t, id), ...t.choice(id, 'soil') === 'shared' ? {colour: t.colour('sand-soil', 'colour'), ripple: t.number('sand-soil', 'ripple'), apart: t.number('sand-soil', 'apart')} : {}})
 const numbersOf = (t: Table, id: string): SandLike => ({colour: t.colour(id, 'colour'), grass: t.colour(id, 'grass'), ...Object.fromEntries(NUMBERS.map(k => [k, t.number(id, k)]))} as unknown as SandLike)
 
 /** where the wind goes (the ripples and the streaks lie by it too: border.ts, looklab/style.ts) */

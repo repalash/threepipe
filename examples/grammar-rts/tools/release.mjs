@@ -69,6 +69,7 @@ to('examples/grammar-rts/index.html', '.')
 to('../examples/grammar-rts/board/index.html', 'board')
 to('../examples/grammar-rts/field/index.html', 'field')
 to('../examples/grammar-rts/items/index.html', 'items')
+to('../examples/grammar-rts/ground/index.html', 'ground')
 
 // ── no keys in it
 const files = readdirSync(out, {recursive: true}).map(f => join(out, f)).filter(f => statSync(f).isFile())

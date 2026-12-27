@@ -11,6 +11,7 @@ import {SkinnedCrowd} from '../view/crowd.js'
 import {modelParts} from '../view/instances.js'
 import {NATURE_ASSETS} from '../view/nature.js'
 import {HORSE} from '../view/units.js'
+import {crowns} from './crowns.js'
 import {dress} from './dress.js'
 import {kitRules} from './kit-rules.js'
 import {type Apart, byMaterial, materialWords} from './parts.js'
@@ -74,35 +75,7 @@ export async function makeItems(viewer: ThreeViewer, culture: number, progress: 
         return paper(o)
     }
     const groups: Group[] = []
-    // the grammars' round leaf crowns drawn as real shrubs, as the game does (buildings.ts): one fitted in each crown's box
-    const mats = meadowMaterials(), hedge = new GardenPlants(mats, 9)
-    hedge.shrub(0, 0, 0, 0.7)
-    hedge.finish()
-    let leaves: BufferGeometry | undefined
-    hedge.root.traverse(o => { if ((o as Mesh).isMesh && (o as Mesh).material === mats.Leaves) leaves = (o as Mesh).geometry })
-    leaves!.computeBoundingBox()
-    const lb = leaves!.boundingBox!, ls = lb.getSize(new T.Vector3()), lc = lb.getCenter(new T.Vector3())
-    const bushes = (o: Object3D) => {
-        const crowns: InstancedMesh[] = []
-        o.traverse(c => { const m = c as InstancedMesh; if (m.isMesh && /^Leaves/.test((m.material as Material).name)) crowns.push(m) })
-        for (const m of crowns) {
-            m.geometry.computeBoundingBox()
-            const b = m.geometry.boundingBox!, s = b.getSize(new T.Vector3()), c = b.getCenter(new T.Vector3())
-            const fit = new Matrix4().makeTranslation(c.x, c.y, c.z).multiply(new Matrix4().makeScale(s.x * 1.12 / ls.x, s.y * 1.05 / ls.y, s.z * 1.12 / ls.z)).multiply(new Matrix4().makeTranslation(-lc.x, -lc.y, -lc.z))
-            const n = m.isInstancedMesh ? m.count : 1, out = new T.InstancedMesh(leaves!, mats.Leaves, n), x = new Matrix4()
-            for (let i = 0; i < n; i++) {
-                if (m.isInstancedMesh) m.getMatrixAt(i, x)
-                else x.identity()
-                out.setMatrixAt(i, x.multiply(fit))
-            }
-            m.updateMatrix()
-            out.applyMatrix4(m.matrix)
-            Object.assign(out.userData, {terminals: m.userData.terminals, meshIds: m.userData.meshIds})
-            m.parent!.add(out)
-            m.removeFromParent()
-        }
-        return o
-    }
+    const mats = meadowMaterials(), bushes = crowns(mats)
 
     const crowds: Object3D[] = []
 

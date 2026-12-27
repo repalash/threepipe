@@ -1,8 +1,8 @@
-import type {Person, Play, RuleId, What} from '../play/play.js'
+import type {Match, Person, RuleId, What} from '../play/match.js'
 import {icon} from '../ui/icons.js'
 import type {Table} from './table.js'
 
-// The interface of the game: panels over its picture, each an item. Each shows a part of the state (play/play.ts) and asks the
+// The interface of the game: panels over its picture, each an item. Each shows a part of the state (play/match.ts) and asks the
 // rules for something; none knows more than that. In the game a panel is there once it is out of scratch.
 
 export const PANELS = ['stock-panel', 'map-panel', 'picked-panel', 'order-panel', 'message-panel', 'menu-panel'] as const
@@ -26,7 +26,7 @@ const sign = (name: string) => { const e = make('i', 'g-icon'); e.innerHTML = ic
 const NAMES: Record<What, string> = {food: 'Food', wood: 'Wood', stone: 'Stone'}
 const DOES: Record<string, string> = {stand: 'Standing', walk: 'Walking', mime: 'Busy with nothing much', gather: 'Gathering'}
 /** what someone does, in words */
-export const doing = (p: Person, play: Play): string => {
+export const doing = (p: Person, play: Match): string => {
     if (p.doing === 'gather' && p.job && p.job !== 'stay') return `Gathering ${p.job.what}`
     if (p.doing === 'walk' && p.job && p.job !== 'stay') return p.why.startsWith('delivery-rule.1') ? `Bringing ${p.carrying?.what} home` : `Going to the ${p.job.what}`
     if (p.doing === 'walk' && p.why === 'patrol-rule.1') return 'On the round'
@@ -40,7 +40,7 @@ export class Interface {
     private _drawn = ''
     private _land: ReturnType<Around['land']> | null = null
 
-    constructor(private _play: Play, private _table: Table, private _around: Around) {
+    constructor(private _play: Match, private _table: Table, private _around: Around) {
         for (const id of PANELS) { const e = make('div', 'g-panel g-' + id); e.hidden = true; this._of.set(id, e); this.root.append(e) }
         const map = make('canvas') as HTMLCanvasElement
         map.width = map.height = 260
@@ -92,7 +92,7 @@ export class Interface {
         const button = (name: string, text: string, no: string | null, f: () => void) => { const b = make('button', 'g-button', sign(name), make('span', '', text)) as HTMLButtonElement; b.disabled = !!no; b.title = no ?? text; if (no) b.append(make('small', '', no)); b.onclick = f; return b }
         const n = (k: string) => this._table.number('training-rule', k)
         put('order-panel', ...s.townPicked ? [button('folk', `New villager, ${n('villager')} food`, this._play.cannot('villager'), () => { this._play.train('villager'); this.draw() }), button('pathfinder', `New scout, ${n('scout')} food`, this._play.cannot('scout'), () => { this._play.train('scout'); this.draw() })]
-            : picked.length ? [button('stop', 'Stop', null, () => { for (const p of picked) { p.path = []; p.job = 'stay'; p.doing = 'stand'; p.work = null; p.wait = 10 } this.draw() }), button('dismiss', 'Let go', null, () => { this._play.pick([]); this.draw() })]
+            : picked.length ? [button('stop', 'Stop', null, () => { this._play.stop(); this.draw() }), button('dismiss', 'Let go', null, () => { this._play.pick([]); this.draw() })]
                 : [button('folk', 'All villagers', s.people.some(p => p.kind === 'villager') ? null : 'There are none', () => { this._play.pick(s.people.filter(p => p.kind === 'villager').map(p => p.id)); this.draw() })])
         const said = s.time - s.saidAt < 6 ? s.said : ''
         put('message-panel', said || (this.root.classList.contains('alone') ? 'What the game has to say stands here for six seconds.' : ''))

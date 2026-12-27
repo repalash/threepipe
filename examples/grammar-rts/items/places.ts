@@ -18,7 +18,7 @@ export const PLACES: Record<string, Place[]> = {
     'grass-tuft': [[17.6, 17, 0], [17.7, 21.6, 1], [34.4, 19.6, 2], [34.3, 26.6, 0], [23, 33, 1], [28.6, 33.2, 2], [40, 16, 1], [12, 16, 2]],
 }
 /** those of the field and the light, that are there or not without a thing at a place; and a group, there with its parts */
-export const THERE = new Set(['ground', 'map-shape', 'grass-blades', 'sand-soil', 'sand-grains', 'sun-light', 'sky-light', 'camera-view', 'field', 'world', 'gablecrown', 'game-rules', 'game-interface'])
+export const THERE = new Set(['dry-sand', 'ground', 'map-shape', 'grass-blades', 'sand-soil', 'sand-grains', 'sun-light', 'sky-light', 'camera-view', 'field', 'world', 'gablecrown', 'game-rules', 'game-interface'])
 /** parts of the game itself, not of its world: the world's own page is without them */
 export const OF_GAME = ['town-centre', 'tree-grove', 'berry-bush', 'stone-outcrop', 'villager', 'scout']
 /** where to look for one that is not at its own middle: so far from it */
@@ -28,7 +28,10 @@ export const WALKERS = ['villager', 'scout']
 /** one only: the house is one piece, the land holds one pond */
 export const ONE = ['town-centre', 'cottage', 'pond', 'town-hall', 'cottage-plot']
 /** nowhere yet by itself, though it is a thing or a place: a stream has to cross the map, and to lower it; the flag and the town hall are parts of the town centre; and the sixteen homes of the library */
-export const NOWHERE = ['stream', 'dry-sand', 'dune-sand', 'beach-sand', 'ground-cell', 'player-flag', 'town-hall',
+export const NOWHERE = [
+    // the older game's: they come with building, and with a map that has them
+    'family-house', 'farm-field', 'granary', 'sawmill', 'quarry', 'training-yard', 'watchtower', 'town-wall', 'town-gate', 'archery-range', 'forge', 'market', 'stable', 'siege-workshop', 'lantern-spire', 'axe-fighter', 'spear-fighter', 'archer', 'rider', 'battering-ram', 'stone-thrower', 'ore-outcrop', 'deer',
+    'stream', 'dune-sand', 'beach-sand', 'ground-cell', 'player-flag', 'town-hall',
     'timber-cottage', 'reed-roundhouse', 'octagonal-watch-lodge', 'clay-hall', 'victorian-villa', 'copper-conservatory', 'mansard-residence', 'queen-anne-turret', 'suburban-house', 'zinc-barrel-house', 'terrace-bungalow', 'terracotta-pavilion', 'solar-house', 'glass-rotunda', 'wave-house', 'sky-garden']
 /** the scout's round */
 export const ROUND: [x: number, z: number][] = [[11, 8], [6, 21], [17, 38], [29, 40], [46, 29], [44, 15], [31, 9]]

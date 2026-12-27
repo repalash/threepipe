@@ -25,8 +25,10 @@
         shown = version
         newer.hidden = true
         const f = document.createElement('iframe')
-        f.title = 'Gablecrown items'
-        f.src = new URL(`../v/${version}/examples/grammar-rts/items/index.html${location.search}${location.hash}`, location.href).href
+        // (?page=ground: the ground, to be painted)
+        const page = new URLSearchParams(location.search).get('page') === 'ground' ? 'ground' : 'items'
+        f.title = 'Gablecrown ' + page
+        f.src = new URL(`../v/${version}/examples/grammar-rts/${page}/index.html${location.search}${location.hash}`, location.href).href
         frame?.remove()
         frame = f
         document.body.append(f)

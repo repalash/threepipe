@@ -253,6 +253,23 @@ const LOOKS: Record<UnitType, Look> = {
     stonecaster: {models: [], engine: 'caster'},
 }
 
+/** A deer's parts, in metres */
+export const deerShapes = (): Record<string, BufferGeometry> => ({
+    'deer-body': new CylinderGeometry(0.22, 0.2, 0.95, 9).rotateX(Math.PI / 2), 'deer-neck': new CylinderGeometry(0.09, 0.13, 0.55, 7).translate(0, 0.27, 0), 'deer-head': new BoxGeometry(0.13, 0.14, 0.34).translate(0, 0, 0.12),
+    'deer-antler': new ConeGeometry(0.03, 0.42, 5).translate(0, 0.21, 0), 'deer-leg': new CylinderGeometry(0.04, 0.03, 0.72, 5).translate(0, -0.36, 0),
+})
+/** Where each part of a deer is: `step`, the moment of its walk (null: it stands) */
+export function poseDeer(put: (part: string, at: Matrix4) => void, root: Matrix4, step: number | null, graze: boolean, antlers: boolean) {
+    const body = root.clone().multiply(new Matrix4().makeTranslation(0, 0.92 + (step === null ? 0 : Math.abs(Math.sin(step)) * 0.04), 0))
+    put('deer-body', body)
+    const neck = body.clone().multiply(new Matrix4().makeTranslation(0, 0.12, 0.42)).multiply(new Matrix4().makeRotationX(graze ? 2.0 : 0.45))
+    put('deer-neck', neck)
+    const head = neck.clone().multiply(new Matrix4().makeTranslation(0, 0.52, 0)).multiply(new Matrix4().makeRotationX(graze ? 0.4 : 1.0))
+    put('deer-head', head)
+    if (antlers) for (const s of [-1, 1]) put('deer-antler', head.clone().multiply(new Matrix4().makeTranslation(s * 0.05, 0.06, -0.02)).multiply(new Matrix4().makeRotationZ(-s * 0.45)))
+    for (const [lx, lz, off] of [[0.12, 0.35, 0], [-0.12, 0.35, Math.PI], [0.12, -0.35, Math.PI], [-0.12, -0.35, 0]]) put('deer-leg', body.clone().multiply(new Matrix4().makeTranslation(lx, -0.06, lz)).multiply(new Matrix4().makeRotationX(step === null ? 0 : Math.sin(step + off) * 0.5)))
+}
+
 /** The view state of a unit: its drawn heading, eased */
 interface Shown {angle: number, seen: number}
 interface Corpse {type: UnitType, owner: number, x: number, z: number, angle: number, t: number, model: string, id: number}
@@ -411,11 +428,7 @@ export class UnitsView {
         add('horse-hoof', new CylinderGeometry(0.075, 0.085, 0.09, 6).translate(0, -0.99, 0), hoof)
         add('horse-tail', new CylinderGeometry(0.03, 0.08, 0.6, 6).translate(0, -0.3, 0), mane)
         // deer: lighter, antlers
-        add('deer-body', new CylinderGeometry(0.22, 0.2, 0.95, 9).rotateX(Math.PI / 2), deer)
-        add('deer-neck', new CylinderGeometry(0.09, 0.13, 0.55, 7).translate(0, 0.27, 0), deer)
-        add('deer-head', new BoxGeometry(0.13, 0.14, 0.34).translate(0, 0, 0.12), deer)
-        add('deer-antler', new ConeGeometry(0.03, 0.42, 5).translate(0, 0.21, 0), antler)
-        add('deer-leg', new CylinderGeometry(0.04, 0.03, 0.72, 5).translate(0, -0.36, 0), deer)
+        for (const [k, g] of Object.entries(deerShapes())) add(k, g, k === 'deer-antler' ? antler : deer)
         // the ram: a hide roof on a timber frame, four wheels, a swinging log with an iron head
         add('ram-roof', new CylinderGeometry(0.02, 1.15, 1.1, 4, 1, false, Math.PI / 4).scale(1, 1, 1.9).translate(0, 1.45, 0), hide)
         add('ram-frame', box(1.5, 0.18, 2.9, 0.42), timber)
@@ -669,18 +682,7 @@ export class UnitsView {
         const moving = Math.hypot(n.x - n.px, n.z - n.pz) > 1e-4
         const ph = time * 8 + n.id
         const root = new Matrix4().compose(_v.set(x, y, z), _q.setFromAxisAngle(UP, n.angle), _s.set(1, 1, 1))
-        const body = root.clone().multiply(new Matrix4().makeTranslation(0, 0.92 + (moving ? Math.abs(Math.sin(ph)) * 0.04 : 0), 0))
-        P.get('deer-body')!.push(body)
-        const graze = !moving && Math.sin(time * 0.4 + n.id) > 0.3
-        const neck = body.clone().multiply(new Matrix4().makeTranslation(0, 0.12, 0.42)).multiply(new Matrix4().makeRotationX(graze ? 2.0 : 0.45))
-        P.get('deer-neck')!.push(neck)
-        const head = neck.clone().multiply(new Matrix4().makeTranslation(0, 0.52, 0)).multiply(new Matrix4().makeRotationX(graze ? 0.4 : 1.0))
-        P.get('deer-head')!.push(head)
-        if (n.variant % 3 === 0) for (const s of [-1, 1]) P.get('deer-antler')!.push(head.clone().multiply(new Matrix4().makeTranslation(s * 0.05, 0.06, -0.02)).multiply(new Matrix4().makeRotationZ(-s * 0.45)))
-        for (const [lx, lz, off] of [[0.12, 0.35, 0], [-0.12, 0.35, Math.PI], [0.12, -0.35, Math.PI], [-0.12, -0.35, 0]]) {
-            const leg = body.clone().multiply(new Matrix4().makeTranslation(lx, -0.06, lz)).multiply(new Matrix4().makeRotationX(moving ? Math.sin(ph + off) * 0.5 : 0))
-            P.get('deer-leg')!.push(leg)
-        }
+        poseDeer((part, m) => P.get(part)!.push(m), root, moving ? ph : null, !moving && Math.sin(time * 0.4 + n.id) > 0.3, n.variant % 3 === 0)
     }
 
     /** the Castle Kit engines' parts, by engine */
