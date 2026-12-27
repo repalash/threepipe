@@ -1,4 +1,4 @@
-import {type BatchedMesh, BufferGeometry, Float32BufferAttribute, type IMaterial, type InstancedMesh, type Material, type MaterialExtension, Matrix4, Mesh, MeshDepthMaterial, Object3D, RGBADepthPacking, Vector3} from 'threepipe'
+import {type BatchedMesh, Box3, BufferGeometry, Float32BufferAttribute, type IMaterial, type InstancedMesh, type Material, type MaterialExtension, Matrix4, Mesh, MeshDepthMaterial, Object3D, RGBADepthPacking, Vector3} from 'threepipe'
 
 // Things that come piece by piece (MOTION.md). Any building is taken as the pieces it is made of: a stone, a post, a slate. Each
 // knows when it comes (0 … 1 of the whole), and how: let down from above, grown up from its foot, turned over into its place. That
@@ -99,6 +99,40 @@ function islands(p: number[], from: number, count: number): Bit[] {
     return out
 }
 
+/** before the low windows of each side of a thing: where its light falls */
+export function lightsOf(p: ArrayLike<number>, floor: {x: number, z: number, wide: number, deep: number}): Vector3[] {
+    const sides = [0, 1, 2, 3].map(() => ({at: new Vector3(), n: 0}))
+    for (let k = 0; k < p.length; k += 3) {
+        if (p[k + 1] > 4.2) continue
+        const a = (p[k] - floor.x) / floor.wide, b = (p[k + 2] - floor.z) / floor.deep, s = sides[Math.abs(a) > Math.abs(b) ? a > 0 ? 0 : 1 : b > 0 ? 2 : 3]
+        s.at.x += p[k]
+        s.at.y += p[k + 1]
+        s.at.z += p[k + 2]
+        s.n++
+    }
+    return sides.flatMap(({at, n}, k) => { if (!n) return []; at.multiplyScalar(1 / n); at.y = Math.min(at.y, 2); if (k < 2) at.x += k ? -1.1 : 1.1; else at.z += k > 2 ? -1.1 : 1.1; return [at] })
+}
+/** the same of a thing as it stands: about its own middle, in its own space */
+export function lightsIn(o: Object3D): Vector3[] {
+    const p: number[] = [], v = new Vector3(), m4 = new Matrix4(), back = new Matrix4(), whole = new Box3(), one = new Box3()
+    o.updateWorldMatrix(true, true)
+    back.copy(o.matrixWorld).invert()
+    o.traverse(c => {
+        const m = c as InstancedMesh
+        if (!m.isMesh) return
+        const at = m.geometry.attributes.position, glass = /glass/i.test((m.material as Material).name)
+        if (!m.geometry.boundingBox) m.geometry.computeBoundingBox()
+        for (let i = 0; i < (m.isInstancedMesh ? m.count : 1); i++) {
+            if (m.isInstancedMesh) m.getMatrixAt(i, m4); else m4.identity()
+            m4.premultiply(m.matrixWorld).premultiply(back)
+            whole.union(one.copy(m.geometry.boundingBox!).applyMatrix4(m4))
+            if (glass) for (let k = 0; k < at.count; k += 3) p.push(...v.fromBufferAttribute(at, k).applyMatrix4(m4).toArray())
+        }
+    })
+    if (!p.length) return []
+    const mid = whole.getCenter(new Vector3()), size = whole.getSize(new Vector3())
+    return lightsOf(p, {x: mid.x, z: mid.z, wide: size.x, deep: size.z})
+}
 interface Land {when: number, x: number, y: number, z: number, wide: number}
 /** Something that can be put up piece by piece. `at(0 … 1)`: so far is it; `whole`: how many pieces */
 export class Coming {
@@ -108,8 +142,14 @@ export class Coming {
     readonly lands: Land[] = []
     /** the top of its chimney, if it has one */
     chimney: Vector3 | null = null
+    /** in the evening light falls out here: before the low windows of each side */
+    lights: Vector3[] = []
     /** how wide and deep it is, and its middle */
     readonly floor = {x: 0, z: 0, wide: 1, deep: 1}
+    /** the ground it covers, in cells of 0.3 m */
+    private _covers = new Set<string>()
+    /** as an outline (field/border.ts): over 0 where it stands */
+    foot = (x: number, z: number) => this._covers.has(Math.floor(x / 0.3) + ',' + Math.floor(z / 0.3)) ? 0.3 : -0.3
     private _u: ComesUniforms
     private _mats: Material[] = []
 
@@ -119,7 +159,7 @@ export class Coming {
     constructor(o: Object3D | Coming, like = COMING) {
         this._u = uniformsOf(like)
         this.root.name = 'Coming'
-        if (o instanceof Coming) { this._mine = false; this.pieces = o.pieces; this.lands = o.lands; this.chimney = o.chimney; this.floor = o.floor; this._like(o); return }
+        if (o instanceof Coming) { this._mine = false; this.pieces = o.pieces; this.lands = o.lands; this.chimney = o.chimney; this.lights = o.lights; this.floor = o.floor; this._covers = o._covers; this._like(o); return }
         const all = gathered(o), lo = new Vector3(Infinity, Infinity, Infinity), hi = lo.clone().negate()
         for (const {p} of all.values()) for (let k = 0; k < p.length; k += 3) { lo.x = Math.min(lo.x, p[k]); lo.y = Math.min(lo.y, p[k + 1]); lo.z = Math.min(lo.z, p[k + 2]); hi.x = Math.max(hi.x, p[k]); hi.y = Math.max(hi.y, p[k + 1]); hi.z = Math.max(hi.z, p[k + 2]) }
         const size = hi.clone().sub(lo).max(new Vector3(0.01, 0.01, 0.01)), groups = new Map<string, {lo: Vector3, hi: Vector3, stage: Stage, big: number}>()
@@ -133,6 +173,12 @@ export class Coming {
             for (let k = 0; k < p.length; k += 3) if (p[k + 1] > top - 0.12) { mid.x += p[k]; mid.z += p[k + 2]; n++ }
             mid.x /= n
             mid.z /= n
+        }
+        for (const {p, name} of all.values()) if (/glass/i.test(name)) this.lights = lightsOf(p, this.floor)
+        for (const {p} of all.values()) for (let k = 0; k < p.length; k += 9) {
+            if (Math.min(p[k + 1], p[k + 4], p[k + 7]) > lo.y + 0.45) continue
+            const n = Math.min(60, Math.ceil(Math.max(Math.hypot(p[k + 3] - p[k], p[k + 5] - p[k + 2]), Math.hypot(p[k + 6] - p[k], p[k + 8] - p[k + 2]), Math.hypot(p[k + 6] - p[k + 3], p[k + 8] - p[k + 5])) / 0.25) || 1)
+            for (let a = 0; a <= n; a++) for (let b = 0; b <= n - a; b++) { const u = a / n, v = b / n, w = 1 - u - v; this._covers.add(Math.floor((p[k] * w + p[k + 3] * u + p[k + 6] * v) / 0.3) + ',' + Math.floor((p[k + 2] * w + p[k + 5] * u + p[k + 8] * v) / 0.3)) }
         }
         let mats = 0
         const keyed = [...all.values()].map(d => { const id = mats++; return {...d, key: (b: Bit, i: number) => b.group === undefined ? id + ':' + i : b.group < -1 ? id + 'i' + b.group : 'g' + b.group} })

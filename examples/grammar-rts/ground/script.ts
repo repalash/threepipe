@@ -1,3 +1,4 @@
+import {Audio} from '../audio.js'
 import {_testFinish, _testStart, Object3D, Vector3} from 'threepipe'
 import {MapControls} from '../board/map-controls.js'
 import {Field} from '../field/field.js'
@@ -8,10 +9,12 @@ import {bushOf, paint, treeOf} from '../items/general.js'
 import {olderIn} from '../items/older.js'
 import {preview} from '../items/preview.js'
 import {loadTable} from '../items/table.js'
+import {Falling} from '../motion/falling.js'
 import {Ducks, Held} from '../motion/hand.js'
 import {Marks} from '../motion/marks.js'
 import {Coming} from '../motion/pieces.js'
 import {Puffs} from '../motion/puffs.js'
+import {fallsAt} from '../motion/year.js'
 import {KIND} from '../looklab/style.js'
 import {makeViewer} from '../review/look.js'
 
@@ -84,13 +87,35 @@ async function init() {
     button('tools', 'touch', 'Touch', () => { tool = 'touch' })
     button('tools', 'place', 'Build', () => { tool = 'place' })
     Object.entries(TOOLS).reverse().forEach(([k, name]) => button('tools', k, name, () => { tool = k as Tool }))
+    const audio = new Audio()
+    audio.listener = () => ({x: controls.goal.x, z: controls.goal.z, d: controls.goal.dist})
+    let loud = true
+    // ── the day and the year
+    const hour = el<HTMLInputElement>('hour'), season = el<HTMLInputElement>('season'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+    let passes = false
+    const now_ = (h: number, y: number) => {
+        field.set(h, y)
+        const s = (y % 4 + 4) % 4, name = s < 0.5 || s >= 3.9 ? 'Early spring' : s < 1 ? 'Spring' : s < 2 ? 'Summer' : s < 3 ? 'Autumn' : 'Winter'
+        audio.setNight(h > 19.5 || h < 5 ? 1 : 0)
+        el('when').textContent = `${name}, ${String(Math.floor(h % 24)).padStart(2, '0')}:${String(Math.floor(h % 1 * 60)).padStart(2, '0')}`
+    }
+    const breeze = (on: boolean) => { Object.assign(field.air, on ? {wind: 1, clouds: 0.45} : {wind: 0, clouds: 0}); el('wind').setAttribute('aria-pressed', String(on)); viewer.setDirty() }
+    for (const i of [hour, season]) i.oninput = () => now_(+hour.value, +season.value)
+    el('passes').onclick = () => { passes = !passes; el('passes').setAttribute('aria-pressed', String(passes)) }
+    el('wind').onclick = () => breeze(!field.air.wind)
+    el('sound').onclick = () => { loud = !loud; el('sound').setAttribute('aria-pressed', String(loud)); if (loud) audio.unlock(); audio.setVolumes(loud ? 0.7 : 0, 0.8, 0.35) }
+    if (q.get('hour')) hour.value = q.get('hour')!
+    if (q.get('season')) season.value = q.get('season')!
+    now_(+hour.value, +season.value)
+    breeze(!calm)
     el('back').onclick = () => { field.back(); show() }
     el('clear').onclick = () => { field.back(true); cleared(); show() }
 
     // ── things put down: one hangs from the hand, falls where it is let go, and is built there piece by piece (motion/)
     const HOUSES = {'town-hall': 'Town hall', 'cottage': 'Cottage', 'family-house': 'Family house', 'granary': 'Granary'} as Record<string, string>, BUILT = 7
-    const held = new Held((x, z) => field.land.height(x, z)), ducks = new Ducks(), puffs = new Puffs(), stand = new Object3D(), sites: {it: Coming, holder: Object3D, was: number, t: number, smoke: number}[] = [], spare = new Map<string, Promise<Coming>>()
-    for (const o of [held.root, puffs.mesh, stand]) viewer.scene.addObject(o as any, {addToRoot: true})
+    const held = new Held((x, z) => field.land.height(x, z)), falling = new Falling(), middle = new Vector3(), ducks = new Ducks(), puffs = new Puffs(), stand = new Object3D(), sites: {it: Coming, holder: Object3D, was: number, t: number, smoke: number}[] = [], spare = new Map<string, Promise<Coming>>()
+    for (const o of [held.root, puffs.mesh, falling.mesh, stand]) viewer.scene.addObject(o as any, {addToRoot: true})
+    addEventListener('pointerdown', () => { if (loud) { audio.unlock(); audio.setVolumes(0.7, 0.8, 0.35) } })
     let what = 'town-hall', next: Coming | null = null, asked = 0, going = false
     /** how much room one takes: its floor and a little about it */
     const lot = (c: Coming, x: number, z: number) => ({x: x + c.floor.x, z: z + c.floor.z, wide: c.floor.wide + 0.8, deep: c.floor.deep + 0.8})
@@ -110,6 +135,7 @@ async function init() {
         held.root.clear()
         held.root.add(c.root)
         held.take(x, z)
+        audio.play('lift', x, z)
     }
     const letGo = () => { asked++; if (next && held.state === 'held') { spare.set(what, Promise.resolve(next)); next = null } if (held.state === 'held') held.drop(); ducks.under(null); field.hold(null) }
     /** set down where the hand is */
@@ -120,8 +146,9 @@ async function init() {
         held.down(x, z, () => {
             const b = lot(c, x, z), y = field.land.height(x, z)
             puffs.ring(b.x, y, b.z, b.wide, b.deep)
+            audio.play('land', x, z)
             ducks.stay(b)
-            field.stand([...sites, {holder: {position: {x, z}}, it: c}].map(s => lot(s.it, s.holder.position.x, s.holder.position.z)))
+            field.stand([...sites, {holder: {position: {x, z}}, it: c}].map(s => { const at = s.holder.position; return {...lot(s.it, at.x, at.z), of: (u: number, w: number) => s.it.foot(u - at.x, w - at.z)} }))
             // (what fell stands a moment, goes into its pieces, and they come)
             const holder = new Object3D()
             holder.position.set(x, y, z)
@@ -134,6 +161,14 @@ async function init() {
         const now = performance.now() / 1000, dt = Math.min(0.05, now - thenAt)
         thenAt = now
         let moves = held.step(dt)
+        if (passes) {
+            // (a day in forty seconds, a year in four of them)
+            hour.value = String((field.time.hour + dt * 0.6) % 24)
+            season.value = String((field.time.season + dt / 40) % 4)
+            now_((field.time.hour + dt * 0.6) % 24, (field.time.season + dt / 40) % 4)
+        }
+        if (field.time.hour > 17 || field.time.hour < 7) field.lamps(sites.filter(s => s.t > BUILT).flatMap(s => s.it.lights.map(l => [s.holder.position.x + l.x, s.holder.position.y + l.y, s.holder.position.z + l.z, 1] as [number, number, number, number])))
+        if (field.air.wind && falling.step(dt, middle.set(controls.goal.x, 0, controls.goal.z), controls.goal.dist, (x, z) => field.land.height(x, z), fallsAt(field.time.season))) moves = true
         if (next && held.state === 'held') { const b = lot(next, ...held.at); field.hold(b, fits(b)); ducks.under(b) } else if (held.state === 'none') { field.hold(null); ducks.under(null) }
         for (const s of sites) {
             if (s.t < BUILT + 3 && s.holder.children.length) {
@@ -141,6 +176,8 @@ async function init() {
                 // back into its pieces quickly, then up: quick at first, the roof with time
                 const k = s.t < 0 ? Math.max(0, -s.t / 0.4 - 0.3) : Math.min(1.01, s.t / BUILT)
                 s.it.at(k)
+                if (s.t > 0 && s.was < 1 && k >= 1) audio.play('build-done', s.holder.position.x, s.holder.position.z, 0.6)
+                if (s.t > 0) for (const l of s.it.between(s.was, k)) if (Math.random() < 0.3) audio.play(l.when < 0.17 ? 'stone' : 'hammer', s.holder.position.x + l.x, s.holder.position.z + l.z, 0.5)
                 if (s.t > 0) for (const l of s.it.between(s.was, k)) if (l.wide > 0.25 && Math.random() < 0.22) puffs.add(s.holder.position.x + l.x, s.holder.position.y + l.y + 0.05, s.holder.position.z + l.z, 0.07 + Math.min(0.2, l.wide * 0.1), (Math.random() - 0.5) * 0.9, (Math.random() - 0.5) * 0.9, '#f3e6cd', {life: 0.4, vy: 0.3})
                 s.was = s.t < 0 ? -1 : k
                 viewer.renderManager.resetShadows()
@@ -189,7 +226,7 @@ async function init() {
         viewer.renderManager.resetShadows()
         viewer.setDirty()
     }
-    field.laid = (x, y, z, what_) => { if (Math.random() < (what_ === 'stone' ? 0.35 : 0.2)) puffs.add(x, y + 0.05, z, 0.08 + Math.random() * 0.08, (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 0.8, '#e7d6b8', {life: 0.4, vy: 0.4}) }
+    field.laid = (x, y, z, what_) => { audio.play(what_ === 'earth' ? 'earth' : 'stone', x, z, what_ === 'earth' ? 1 : 0.7); if (Math.random() < (what_ === 'stone' ? 0.35 : 0.2)) puffs.add(x, y + 0.05, z, 0.08 + Math.random() * 0.08, (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 0.8, '#e7d6b8', {life: 0.4, vy: 0.4}) }
 
     // ── the brush: one finger or the left button draws; two fingers, the right button and the wheel move the view as ever
     const wide = () => Number(el<HTMLInputElement>('wide').value), ring = el('ring'), under = (e: PointerEvent) => { const r = canvas.getBoundingClientRect(); return field.under((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2) }

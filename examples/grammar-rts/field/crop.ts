@@ -146,7 +146,7 @@ export class Crops {
         m.userData.disposeOnIdle = false
         m.userData.renderToGBuffer = false
         ;(m as unknown as IMaterial).registerMaterialExtensions([{
-            extraUniforms: uniforms, isCompatible: () => true, computeCacheKey: 'field-crop-5', priority: -10,
+            extraUniforms: uniforms, isCompatible: () => true, computeCacheKey: 'field-crop-6', priority: -10,
             parsVertexSnippet: SHARE + WIND + `attribute vec4 stalk; attribute vec4 own; varying vec3 vCrop; uniform float cropTime, cropHigh; uniform vec4 cropFeet[${FEET}];`, parsFragmentSnippet: 'varying vec3 vCrop;',
             shaderExtender: (s: {vertexShader: string, fragmentShader: string}) => {
                 s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', PLACE)

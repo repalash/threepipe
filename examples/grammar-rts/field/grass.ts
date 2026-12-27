@@ -4,6 +4,7 @@ import {
 } from 'threepipe'
 import {random} from '../looklab/plants.js'
 import {dressMaterial, KIND} from '../looklab/style.js'
+import {YEAR_GLSL} from '../motion/year.js'
 import {BORDER, borderUniforms, RIPPLES} from './border.js'
 import {CROP, cropUniforms} from './crop.js'
 import {STATE, streamUniforms} from './stream.js'
@@ -36,7 +37,7 @@ export interface GrassLike {
 const SHARES = [1, 0.8, 0.62, 0.48, 0.36, 0.27, 0.2, 0.15, 0.1]
 
 /** how much of the close-up grass stands at a place, by the pixels a metre has there; the ground reckons with it too */
-export const SHARE = BORDER + STATE + CROP + /* glsl */`
+export const SHARE = YEAR_GLSL + BORDER + STATE + CROP + /* glsl */`
 uniform float grassPixels; // pixels a metre has at one metre from the camera
 uniform float grassDense;
 uniform vec4 grassLike; // the lush patches' extra height, the lean, and a round place without grass: its radius
@@ -193,6 +194,8 @@ const PLACE = /* glsl */`
     float stands = smoothstep(0.0, 0.12 * share + 0.004, share - rank) * smoothstep(grassLike.z, grassLike.z + 0.25, distance(at.xz, grassClear) + 0.001) * landGrown(at.xz, grassRise, grassLand.y) * smoothstep(0.0, 0.12, borderGrass(at.xz, landGreens(at.xz, state, borderMetres(at.xz)), 0.08) - 0.94 * borderHash(at.xz * 7.3)) * (1.0 - smoothstep(0.3, 0.7, texture2D(borderMap, (at.xz - borderFrom) / borderSize).g));
     stands *= (1.0 - landWorn(at.xz, state)) * (1.0 - landBed(state)) * (1.0 - step(0.47, cropAt(at.xz).r));
     stands *= 1.0 - step(0.45, landRocky(at.xz, grassRise, ground));
+    // (under snow only the tallest look out)
+    stands *= 1.0 - 0.80 * yearSnow(at.xz) * step(0.22, borderHash(at.xz * 3.1));
     // (grass lies down under what is held)
     if (landHeld.x > 0.0) { vec2 h = abs(at.xz - landHold.xy) - landHold.zw; stands *= 1.0 - 0.8 * landHeld.x * (1.0 - smoothstep(-0.6, 0.3, max(h.x, h.y))); }
     vGrassAt = at;
@@ -203,6 +206,8 @@ const PLACE = /* glsl */`
     // (by water it grows higher)
     float tall = (blade.z + lush * lush * grassLike.x) * (1.0 + 0.75 * smoothstep(0.55, 0.95, state.r) * smoothstep(2.0, 7.0, streamSince(state))) * stands * (1.0 + 0.25 * (min(3.4, 1.0 / max(0.05, share)) - 1.0) / 2.4);
     vec2 turned = blade.w > 0.5 ? blade.xy * tall * grassLike.y : blade.xy * wide;
+    // the wind: gusts run over it, between them it trembles
+    if (labAir.y > 0.0 && blade.w > 0.5) { vec2 go = labAir.y * tall * (vec2(0.8, 0.6) * (0.10 + 0.75 * yearGust(at.xz, labAir.x)) + 0.09 * vec2(sin(labAir.x * 3.1 + at.x * 2.3 + rank * 20.0), cos(labAir.x * 2.7 + at.z * 2.9 + rank * 31.0))); turned += (vec3(go.x, 0.0, go.y) * mat3(instanceMatrix)).xz; }
     vGrassUp = blade.w * mix(0.75, 1.0, smoothstep(0.06, 0.16, tall));
     transformed = position + vec3(turned.x, ground + blade.w * tall, turned.y);
 }
@@ -212,6 +217,9 @@ const PLACE = /* glsl */`
 const DEEP = /* glsl */`
 {
     vec3 deep = mix(grassDark(grassDeep.x), vec3(1.0), smoothstep(0.0, 0.7, vGrassUp));
+    deep = mix(deep, vec3(1.0), 0.8 * labSnow);
+    // (where a gust lays it over it is paler)
+    if (labAir.y > 0.0) diffuseColor.rgb *= 1.0 + 0.20 * labAir.y * yearGust(vGrassAt.xz, labAir.x) * vGrassUp;
     diffuseColor.rgb *= deep;
     labShadeAlbedo *= deep;
     diffuseColor.rgb = landLines(diffuseColor.rgb, vGrassAt.xz, grassPixels / max(1.0, length(vViewPosition)));
@@ -222,7 +230,7 @@ const DEEP = /* glsl */`
 const UNDER = /* glsl */`
 {
     float share = grassShare(grassPixels / max(1.0, length(vViewPosition)));
-    vec3 deep = mix(vec3(1.0), mix(vec3(grassDeep.z), grassDark(grassDeep.y), smoothstep(0.0, 0.8, share)), labGrass);
+    vec3 deep = mix(vec3(1.0), mix(vec3(grassDeep.z), grassDark(grassDeep.y), smoothstep(0.0, 0.8, share)), labGrass * (1.0 - labSnow));
     diffuseColor.rgb *= deep;
     labShadeAlbedo *= deep;
     diffuseColor.rgb = landLines(diffuseColor.rgb, labWorld.xz, grassPixels / max(1.0, length(vViewPosition)));
@@ -304,7 +312,7 @@ export class Grass {
         // (a blade is only a place there, drawn as nothing: once is enough)
         m.userData.renderToGBuffer = false
         ;(m as unknown as IMaterial).registerMaterialExtensions([{
-            extraUniforms: this.uniforms, parsVertexSnippet: PARS, computeCacheKey: 'field-grass-26', isCompatible: () => true,
+            extraUniforms: this.uniforms, parsVertexSnippet: PARS, computeCacheKey: 'field-grass-28', isCompatible: () => true,
             parsFragmentSnippet: SHARE + 'varying float vGrassUp;\nvarying vec3 vGrassAt;',
             shaderExtender: (s: {vertexShader: string, fragmentShader: string}) => {
                 s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', RISE).replace('#include <begin_vertex>', PLACE)
@@ -369,7 +377,7 @@ export class Grass {
     /** The ground under the grass: shaded by it (its material, dressed already) */
     cover(m: PhysicalMaterial) {
         ;(m as unknown as IMaterial).registerMaterialExtensions([{
-            extraUniforms: this.uniforms, parsFragmentSnippet: SHARE, computeCacheKey: 'field-under-24', isCompatible: () => true,
+            extraUniforms: this.uniforms, parsFragmentSnippet: SHARE, computeCacheKey: 'field-under-25', isCompatible: () => true,
             shaderExtender: (s: {fragmentShader: string}) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', RIPPLES).replace('#include <roughnessmap_fragment>', UNDER).replace('#include <color_fragment>', BROAD + EARTH) },
         } as MaterialExtension])
     }

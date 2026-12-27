@@ -1,5 +1,6 @@
 import {AS_MADE} from './homes.js'
 import {
+    CircleGeometry,
     BoxGeometry, BufferGeometry, Color, DataUtils, DirectionalLight, DoubleSide, Float32BufferAttribute, HalfFloatType, HemisphereLight, type IMaterial, LinearFilter, type MaterialExtension, Mesh, Object3D,
     PerspectiveCamera, PhysicalMaterial, Scene, SphereGeometry, type Texture, type ThreeViewer, Vector3, WebGLRenderTarget, Box3,
 } from 'threepipe'
@@ -13,7 +14,11 @@ import {placeNames, seenBox} from './names.js'
 import type {Field} from '../field/field.js'
 import {random} from '../looklab/plants.js'
 import {dressMaterial, KIND, type Surface, UNDER} from '../looklab/style.js'
+import {Held} from '../motion/hand.js'
+import {Coming} from '../motion/pieces.js'
+import {Puffs} from '../motion/puffs.js'
 import {soldier} from './older.js'
+import {preview} from './preview.js'
 import type {Item, Table} from './table.js'
 
 // An item by itself, nothing round it: the object of it, for the page's big view (script.ts), and its small picture for the
@@ -326,9 +331,46 @@ export class Alone {
         return new Mesh(g, this._mat('lines', {color: '#ffffff'}, {kind: KIND.plain}))
     }
 
+    /** what movements are shown on: a cottage, taken into its pieces once (it takes the kit a moment) */
+    private _home?: Promise<Coming>
+    private _homely = false
+    private _cottage(id: string): Object3D {
+        const o = new Object3D(), t = this._table, dust = new Puffs(), held = new Held(() => 0), ground = new Mesh(new CircleGeometry(6.5, 64).rotateX(-Math.PI / 2), this._mat('ground', {color: '#cfd8b4'}, {kind: KIND.plain}))
+        ground.position.y = -0.02
+        o.add(ground, dust.mesh, held.root)
+        o.userData.seen = new Box3(new Vector3(-4.6, 0, -4.2), new Vector3(4.6, 6.4, 4.2))
+        let from = 0, was = 0, late = 0, it: Coming | null = null
+        this._home ??= preview(t.get('cottage'), t).then(p => { const c = new Coming(p.object!); this._homely = true; return c })
+        void this._home.then(first => { it = new Coming(first); it.at(id === 'piece-movement' ? 0.45 : 1.01); if (id === 'piece-movement') o.add(it.root); else { held.root.add(it.root); held.take(-1, 0) } o.traverse(c => { (c as Mesh).castShadow = (c as Mesh).isMesh && c !== ground; c.receiveShadow = true }); from = 0 })
+        o.userData.tick = (now: number) => {
+            const dt = Math.min(0.05, Math.max(0, now - late))
+            late = now
+            dust.step(dt)
+            if (!it) return
+            if (!from) { from = now; was = 0 }
+            if (id === 'piece-movement') {
+                // up in so many seconds, a rest, and again
+                const long = t.number(id, 'time'), k = ((now - from) % (long + 1.8)) / long
+                it.at(Math.min(1.01, k))
+                if (k > was) for (const l of it.between(was, k)) if (l.wide > 0.25 && Math.random() < 0.3) dust.add(l.x, l.y + 0.05, l.z, 0.08 + Math.min(0.2, l.wide * 0.1), (Math.random() - 0.5) * 0.9, (Math.random() - 0.5) * 0.9, '#f3e6cd', {life: 0.42, vy: 0.3})
+                was = k
+                return
+            }
+            Object.assign(held.like, {lift: t.number(id, 'lift'), pull: t.number(id, 'pull'), calm: 1.6 * Math.sqrt(t.number(id, 'pull')), swing: t.number(id, 'swing') / 100})
+            // to one side, to the other, let go; a rest, and again
+            const k = (now - from) % 6.4
+            if (k < was) held.take(...held.at)
+            was = k
+            if (k < 4) held.to(k < 1.1 ? -1.4 : k < 2.2 ? 1.4 : k < 3 ? -0.8 : 0, 0)
+            else if (held.state === 'held') held.down(0, 0, () => dust.ring(0, 0, 0, it!.floor.wide, it!.floor.deep))
+            held.step(dt)
+        }
+        return o
+    }
+
     private _people?: People
     /** the horse is there to be drawn (tools/pictures.mjs waits for it) */
-    get ready() { return this._people?.ready }
+    get ready() { return this._home && !this._homely ? false : this._people?.ready }
     /** people that move: `each` puts them there at a moment; so wide to each side, so tall */
     private _moving(wide: number, tall: number, each: (p: People, now: number) => void): Object3D {
         const p = this._people ??= new People(this._viewer), o = p.root
@@ -359,6 +401,7 @@ export class Alone {
             v.mask = bit(work ? TOOLS[work[1]] : i.id === 'carry-movement' ? LOADS.wood : 0)
             return this._moving(0.9, 2, (p, now) => { const at = now * t.number(i.id, 'pace'); p.person(v, clip === 'die' ? -0.8 : 0, 0, 0, Math.PI + 0.5, clip, clip === 'die' ? at % 3.2 : at) })
         }
+        case 'piece-movement': case 'holding-movement': return this._cottage(i.id)
         case 'person': {
             const man = villager(t, 1, false), woman = villager(t, 2, true), size = t.number('person-body-shape', 'height')
             man.mask = bit(HATS.felt) | bit(GEAR.beard) | bit(GEAR.satchel)
@@ -457,7 +500,7 @@ export class Alone {
             return o
         }
         case 'map-shape': { const s = t.number('map-shape', 'size') / 2; const l = new Land(landLike(t), false); this.piece = {land: l, from: 0, cells: l.n}; return this._block(l, -s, -s, s, s, 128, 6, TALLER, this._meet(new Shares([0, 0, 0, 0], 2, s), l.like.sand > 0 ? circle(SAND_AT[0] + s, SAND_AT[1] + s, l.like.sand) : undefined)) }
-        case 'field': case 'world': case 'camera-view': case 'gablecrown': case 'game-rules': case 'game-interface': return null
+        case 'field': case 'world': case 'camera-view': case 'day-movement': case 'year-movement': case 'wind-movement': case 'gablecrown': case 'game-rules': case 'game-interface': return null
         default: return undefined
         }
     }

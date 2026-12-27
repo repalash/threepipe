@@ -121,7 +121,7 @@ export class SandGrains {
         m.userData.disposeOnIdle = false
         m.userData.renderToGBuffer = false
         ;(m as unknown as IMaterial).registerMaterialExtensions([{
-            extraUniforms: {...uniforms, grainGather: this._gather}, computeCacheKey: 'field-grains-10', isCompatible: () => true,
+            extraUniforms: {...uniforms, grainGather: this._gather}, computeCacheKey: 'field-grains-11', isCompatible: () => true,
             parsVertexSnippet: SHARE + 'attribute vec4 grain; attribute float grainKeep; uniform float grainGather;', parsFragmentSnippet: '',
             shaderExtender: (s: {vertexShader: string}) => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', PLACE) },
         } as MaterialExtension])

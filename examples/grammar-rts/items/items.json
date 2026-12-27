@@ -3700,6 +3700,186 @@
    }
   },
   {
+   "id": "piece-movement",
+   "name": "Piece movement",
+   "kind": "movement",
+   "from": "table",
+   "says": "A building goes up piece by piece: stones, frame, walls, roof, windows. In the game as fast as they build it.",
+   "settings": {
+    "time": {
+     "value": 7,
+     "min": 2,
+     "max": 20,
+     "step": 0.5,
+     "label": "All of it, here",
+     "unit": "s"
+    },
+    "span": {
+     "value": 5,
+     "min": 1,
+     "max": 30,
+     "step": 1,
+     "label": "One piece takes, of the whole",
+     "unit": "%"
+    },
+    "high": {
+     "value": 1.1,
+     "min": 0,
+     "max": 4,
+     "step": 0.1,
+     "label": "It is let down from",
+     "unit": "m"
+    },
+    "spring": {
+     "value": 1,
+     "min": 0,
+     "max": 2.5,
+     "step": 0.1,
+     "label": "It goes past its place"
+    }
+   },
+   "code": {
+    "type": "Movement",
+    "is": "Each piece knows when and how it comes; one clock moves them all on the graphics card",
+    "object": "Coming",
+    "file": "motion/pieces.ts"
+   }
+  },
+  {
+   "id": "holding-movement",
+   "name": "Holding movement",
+   "kind": "movement",
+   "from": "table",
+   "says": "A building in the hand hangs over the ground, swings, and falls with a little dust where it is let go.",
+   "settings": {
+    "lift": {
+     "value": 1.6,
+     "min": 0.2,
+     "max": 5,
+     "step": 0.1,
+     "label": "It hangs over the ground",
+     "unit": "m"
+    },
+    "pull": {
+     "value": 90,
+     "min": 15,
+     "max": 300,
+     "step": 5,
+     "label": "How hard it is pulled after the hand"
+    },
+    "swing": {
+     "value": 3,
+     "min": 0,
+     "max": 8,
+     "step": 0.5,
+     "label": "It swings"
+    }
+   },
+   "code": {
+    "type": "Movement",
+    "is": "Two springs: one after the hand, one for the swing",
+    "object": "Held",
+    "file": "motion/hand.ts"
+   }
+  },
+  {
+   "id": "day-movement",
+   "name": "Day movement",
+   "kind": "movement",
+   "from": "table",
+   "says": "The sun goes over the land; in the evening window after window lights up, then the moon. Nights go by quicker.",
+   "settings": {
+    "hour": {
+     "value": 11,
+     "min": 0,
+     "max": 24,
+     "step": 0.25,
+     "label": "It begins at",
+     "unit": "h"
+    },
+    "length": {
+     "value": 12,
+     "min": 0,
+     "max": 60,
+     "step": 1,
+     "label": "A day takes (0: it stands still)",
+     "unit": "min"
+    }
+   },
+   "code": {
+    "type": "Movement",
+    "is": "For an hour: where the light comes from, its colour, how strong; how many lamps are lit",
+    "object": "dayAt",
+    "file": "motion/year.ts"
+   }
+  },
+  {
+   "id": "year-movement",
+   "name": "Year movement",
+   "kind": "movement",
+   "from": "table",
+   "says": "Blossom, summer, leaves that turn tree by tree, snow in patches.",
+   "settings": {
+    "season": {
+     "value": 1.2,
+     "min": 0,
+     "max": 4,
+     "step": 0.05,
+     "label": "It begins at (0 spring, 1 summer, 2 autumn, 3 winter)"
+    },
+    "length": {
+     "value": 48,
+     "min": 0,
+     "max": 240,
+     "step": 2,
+     "label": "A year takes (0: it stands still)",
+     "unit": "min"
+    }
+   },
+   "code": {
+    "type": "Movement",
+    "is": "For a time of the year: how much autumn, snow and blossom; every material reads it",
+    "object": "yearAt",
+    "file": "motion/year.ts"
+   }
+  },
+  {
+   "id": "wind-movement",
+   "name": "Wind movement",
+   "kind": "movement",
+   "from": "table",
+   "says": "Gusts go over the grass and through the leaves, clouds pass, petals, leaves and snow come down.",
+   "settings": {
+    "wind": {
+     "value": 1,
+     "min": 0,
+     "max": 2,
+     "step": 0.05,
+     "label": "Wind"
+    },
+    "clouds": {
+     "value": 0.45,
+     "min": 0,
+     "max": 0.9,
+     "step": 0.05,
+     "label": "The clouds’ shadows"
+    },
+    "falls": {
+     "value": 1,
+     "min": 0,
+     "max": 2,
+     "step": 0.1,
+     "label": "What falls: petals, leaves, snow"
+    }
+   },
+   "code": {
+    "type": "Movement",
+    "is": "Long fronts of noise that travel; grass and leaves lean by them",
+    "object": "YEAR_GLSL",
+    "file": "motion/year.ts"
+   }
+  },
+  {
    "id": "sun-light",
    "name": "Sun light",
    "was": "sun",
@@ -11989,6 +12169,21 @@
     },
     {
      "item": "camera-view"
+    },
+    {
+     "item": "piece-movement"
+    },
+    {
+     "item": "holding-movement"
+    },
+    {
+     "item": "day-movement"
+    },
+    {
+     "item": "year-movement"
+    },
+    {
+     "item": "wind-movement"
     },
     {
      "item": "game-rules"

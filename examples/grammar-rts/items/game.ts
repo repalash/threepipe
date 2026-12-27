@@ -1,4 +1,4 @@
-import {BoxGeometry, Mesh, Object3D, type ThreeViewer, TorusGeometry, UnlitMaterial} from 'threepipe'
+import {BoxGeometry, Mesh, Object3D, type ThreeViewer, TorusGeometry, UnlitMaterial, Vector3} from 'threepipe'
 import {both, box, circle, type Outline} from '../field/border.js'
 import type {Field} from '../field/field.js'
 import {Folk, People} from '../field/people.js'
@@ -8,6 +8,7 @@ import type {BuildingType} from '../sim/defs.js'
 import type {Box} from '../sim/world.js'
 import {Buildings} from './buildings.js'
 import {OF_GAME, ON_LAND, type Place, PLACES, ROUND, THERE, WALKERS, YARD} from './places.js'
+import {lightsIn} from '../motion/pieces.js'
 import {hallFloor} from './hall.js'
 import type {Piece} from './plot.js'
 import {hold, plotPieces, preview} from './preview.js'
@@ -233,6 +234,12 @@ export class Game {
         const built = this.play.state.houses.filter(h => h.looks), inside = (x: number, z: number) => built.some(h => Math.abs(x - h.x) < h.wide / 2 && Math.abs(z - h.z) < h.deep / 2)
         this._field.clear([...this._clears, ...built.map(h => ({of: box(h.x, h.z, h.wide, h.deep), about: [h.x, h.z, Math.hypot(h.wide, h.deep) / 2] as [number, number, number]}))])
         for (const [id, all] of this._things) if (!GIVES[id] && this._table.get(id).of !== 'plot') all.children.forEach((c, k) => { const p = this.places(id)[k]; c.visible = !p || !inside(p[0], p[1]) })
+    }
+    /** where light falls out of windows in the evening: of what was built, and of the first things */
+    lamps(): [number, number, number, number][] {
+        const out = this.town.lamps(this.play.state.houses), v = new Vector3()
+        for (const id of ['town-centre', 'cottage-plot', 'cottage', 'town-hall']) for (const c of this._things.get(id)?.children ?? []) if (c.visible) for (const l of c.userData.lights as Vector3[] ?? (c.userData.lights = lightsIn(c))) { v.copy(l).applyMatrix4(c.matrixWorld); out.push([v.x, v.y, v.z, 1]) }
+        return out
     }
     /** where the player is about to build (null: nowhere) */
     site(type: BuildingType | null, fit?: Fit, rot = 0) { this.town.ghost(type, fit, rot); this._field.hold(type && fit ? fit : null, !fit?.no) }

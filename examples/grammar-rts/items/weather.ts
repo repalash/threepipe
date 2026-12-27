@@ -1,0 +1,51 @@
+import {type Object3D, Vector3} from 'threepipe'
+import type {Field} from '../field/field.js'
+import {Falling} from '../motion/falling.js'
+import {HAND} from '../motion/hand.js'
+import {COMING} from '../motion/pieces.js'
+import {fallsAt} from '../motion/year.js'
+import type {Table} from './table.js'
+
+// The movements of the land and of what is built, as the table has them: the day, the year, the wind, and how pieces come and a
+// thing hangs from the hand. Each is there once its item is out of scratch, or on its own page.
+
+/** who asked the system for less movement gets the same without swinging and dropping, and no wind */
+const CALM = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
+/** nights go by quicker than days */
+const NIGHT = 2.5
+
+export class Weather {
+    private _falling = new Falling()
+    private _begun = ''
+    private _at = new Vector3()
+    private _lampsAt = 0
+
+    constructor(private _field: Field, private _table: Table, scene: {addObject: (o: any, opt: any) => unknown}) { scene.addObject(this._falling.mesh, {addToRoot: true}) }
+    get mesh(): Object3D { return this._falling.mesh }
+
+    /** how pieces come and a thing hangs, as the table says */
+    hands() {
+        const t = this._table
+        Object.assign(COMING, {span: t.number('piece-movement', 'span') / 100, high: CALM ? 0.2 : t.number('piece-movement', 'high'), spring: CALM ? 0 : t.number('piece-movement', 'spring')})
+        Object.assign(HAND, {lift: t.number('holding-movement', 'lift'), pull: t.number('holding-movement', 'pull'), calm: 1.6 * Math.sqrt(t.number('holding-movement', 'pull')), swing: CALM ? 0 : t.number('holding-movement', 'swing') / 100})
+    }
+
+    /** A moment on (`on`: which of the movements there are; `goes`: time passes). Whether anything of it is to be seen moving */
+    step(dt: number, on: (id: string) => boolean, goes: boolean, goal: {x: number, z: number, dist: number}, lamps: () => [number, number, number, number][]): boolean {
+        const t = this._table, f = this._field, day = on('day-movement'), year = on('year-movement'), wind = on('wind-movement') && !CALM
+        this.hands()
+        const begins = [day ? t.number('day-movement', 'hour') : 11, year ? t.number('year-movement', 'season') : 1.6], by = begins.join()
+        let {hour, season} = f.time
+        if (by !== this._begun) { this._begun = by; [hour, season] = begins; this._lampsAt = 0 } else if (goes) {
+            const long = day ? t.number('day-movement', 'length') : 0, whole = year ? t.number('year-movement', 'length') : 0
+            if (long) hour += dt * 24 / 60 / long * (hour > 20 || hour < 4.5 ? NIGHT : 1)
+            if (whole) season += dt * 4 / 60 / whole
+        }
+        if (hour !== f.time.hour || season !== f.time.season) f.set(hour, season % 4)
+        Object.assign(f.air, {wind: wind ? t.number('wind-movement', 'wind') : 0, clouds: wind ? t.number('wind-movement', 'clouds') : 0})
+        if ((this._lampsAt -= dt) < 0 && (f.time.hour > 17 || f.time.hour < 7)) { this._lampsAt = 0.6; f.lamps(lamps()) }
+        const much = fallsAt(f.time.season), share = wind ? t.number('wind-movement', 'falls') : 0, h = f.time.hour
+        const falls = this._falling.step(dt, this._at.set(goal.x, 0, goal.z), goal.dist, (x, z) => f.land.height(x, z), {petals: much.petals * share, leaves: much.leaves * share, snow: much.snow * share}, h > 6 && h < 18 ? 1 : 0.3)
+        return falls || wind
+    }
+}

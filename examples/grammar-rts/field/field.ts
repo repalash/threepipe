@@ -7,6 +7,7 @@ import {GroundMesh} from './ground.js'
 import {box} from './border.js'
 import {rock, slabs} from '../items/general.js'
 import {Laid} from '../motion/laid.js'
+import {coloursAt, dayAt, YEAR, yearAt} from '../motion/year.js'
 import {cliffLike, Cliffs} from './cliffs.js'
 import {Crops, FEET} from './crop.js'
 import {Dry, DRY} from './dry.js'
@@ -187,6 +188,7 @@ export class Field {
         this._stones?.clear()
         this._walls?.clear()
         this._rises = []
+        this._coming = []
         for (const s of this.strokes) this._do(s, false)
         this._changed = null
         this.grass.uniforms.stateMap.value = this.state.map
@@ -284,12 +286,13 @@ export class Field {
         if (!t) return false
         const was = (x: number, z: number) => this.land.height(x, z), stones = wallOf(t, was), change = levelled(t, this.state), now = this._now
         if (!this._walls) this._v.viewer.scene.addObject((this._walls = new Laid('Wall stones', rock(this.table), 1)).mesh, {addToRoot: true})
-        if (fresh) this._rises.push({...change, t: 0}); else this._rise(change, 1)
+        if (fresh) { this._rises.push({...change, t: 0}); this.laid((t.x0 + t.x1) / 2, t.level, (t.z0 + t.z1) / 2, 'earth') } else this._rise(change, 1)
+        if (fresh) this._coming.push(...stones.map(o => ({x: o.x, y: o.y, z: o.z, t: now + 0.45 + o.when * (0.9 + stones.length * 0.004) + 0.3})).sort((a, b) => a.t - b.t))
         for (const o of stones) this._walls.add(o.faces, fresh ? now + 0.45 + o.when * (0.9 + stones.length * 0.004) : -9)
-        this._terraces.push(t)
         return true
     }
-    private _terraces: {x0: number, z0: number, x1: number, z1: number, level: number}[] = []
+    /** stones on their way, to be told of when they lie */
+    private _coming: {x: number, y: number, z: number, t: number}[] = []
     private _rise({rect, from, to}: {rect: [number, number, number, number], from: Float32Array, to: Float32Array}, k: number) {
         const w = rect[2] - rect[0] + 1, n = this.state.n
         for (let j = rect[1]; j <= rect[3]; j++) for (let i = rect[0]; i <= rect[2]; i++) { const o = (j - rect[1]) * w + i - rect[0]; if (from[o] !== to[o]) this.land.samples[(j * n + i) * 2] = from[o] + (to[o] - from[o]) * k }
@@ -308,7 +311,7 @@ export class Field {
         this._v.viewer.setDirty()
     }
     /** what stands on it: no grass grows there */
-    stand(all: {x: number, z: number, wide: number, deep: number}[]) { this.clear(all.map(b => ({of: box(b.x, b.z, b.wide - 0.6, b.deep - 0.6), about: [b.x, b.z, Math.hypot(b.wide, b.deep) / 2] as [number, number, number]}))) }
+    stand(all: {x: number, z: number, wide: number, deep: number, of?: (x: number, z: number) => number}[]) { this.clear(all.map(b => ({of: b.of ?? box(b.x, b.z, b.wide - 0.6, b.deep - 0.6), about: [b.x, b.z, Math.hypot(b.wide, b.deep) / 2] as [number, number, number]}))) }
     /** One stroke of a brush goes on: from its last place to here. A stream is made when it is finished (`stroke`) */
     paint(tool: Exclude<Tool, 'stream' | 'terrace'>, wide: number, x: number, z: number) {
         const s = this._going
@@ -398,6 +401,25 @@ export class Field {
         return null
     }
 
+    /** the hour of the day, and the time of the year (0 spring … 4 spring again); at first it is a summer's morning */
+    readonly time = {hour: 11, season: 1.6}
+    /** the wind, and how dark the clouds' shadows are (0: none; then nothing has to be drawn again) */
+    readonly air = {wind: 0, clouds: 0}
+    /** it is so late now, in the day and in the year */
+    set(hour: number, season = this.time.season) {
+        const was = this.time.hour
+        Object.assign(this.time, {hour: (hour % 24 + 24) % 24, season})
+        const y = yearAt(season)
+        YEAR.labYear.value.set(y.autumn, y.snow, y.bloom, dayAt(this.time.hour, {height: 42, side: 0}).lamps)
+        if (was !== this.time.hour) this._light()
+        this._v.viewer.setDirty()
+    }
+    /** where it is light at night (its place, how strong): the nearest twelve count */
+    lamps(all: [x: number, y: number, z: number, strong: number][]) {
+        const near = [...all].sort((a, b) => Math.hypot(a[0] - this._at.x, a[2] - this._at.z) - Math.hypot(b[0] - this._at.x, b[2] - this._at.z))
+        YEAR.labLamps.value.forEach((l, k) => near[k] ? l.set(...near[k]) : l.set(0, -999, 0, 0))
+    }
+
     /** the light and the lens about a place, from `far` metres off */
     look(at: Vector3, far: number) {
         this._at.copy(at)
@@ -406,17 +428,19 @@ export class Field {
     }
 
     private _light() {
-        const t = this.table, {sun, sky, setLook, dof, band, viewer} = this._v, a = t.number('sun-light', 'height') * Math.PI / 180, s = t.number('sun-light', 'side') * Math.PI / 180
+        const t = this.table, {sun, sky, setLook, dof, band, viewer} = this._v, day = dayAt(this.time.hour, {height: t.number('sun-light', 'height'), side: t.number('sun-light', 'side')}), a = day.height * Math.PI / 180, s = day.side * Math.PI / 180
+        const c = coloursAt(day, t.colour('sun-light', 'colour'), t.colour('sky-light', 'above'), t.colour('sky-light', 'below'))
         setLook(true, this._at, this._far * 0.17)
-        sun.color.set(t.colour('sun-light', 'colour'))
-        sun.intensity = t.number('sun-light', 'strength')
+        sun.color.copy(c.sun)
+        sun.intensity = t.number('sun-light', 'strength') * c.power
+        viewer.scene.environmentIntensity *= c.around
         SUN.value = Math.max(1e-3, (sun.color.r * 0.2126 + sun.color.g * 0.7152 + sun.color.b * 0.0722) * sun.intensity)
         sun.position.copy(this._at).addScaledVector(new Vector3(Math.cos(s) * Math.cos(a), Math.sin(a), Math.sin(s) * Math.cos(a)), 80)
         sun.lookAt(this._at)
         UNDER.labSunDir.value.copy(sun.position).sub(this._at).normalize()
-        sky.color.set(t.colour('sky-light', 'above'))
-        sky.groundColor.set(t.colour('sky-light', 'below'))
-        sky.intensity = t.number('sky-light', 'strength')
+        sky.color.copy(c.above)
+        sky.groundColor.copy(c.below)
+        sky.intensity = t.number('sky-light', 'strength') * c.sky
         const blur = t.number('camera-view', 'blur')
         dof.enabled = blur > 0
         Object.assign(dof.pass!, {nearBlurScale: 0.45 * blur, farBlurScale: 0.3 * blur})
@@ -427,12 +451,15 @@ export class Field {
 
     /** Each frame: the grass where the camera looks, and the waves on a beach (`now`: seconds) */
     update(now = performance.now() / 1000) {
+        YEAR.labAir.value.set(now % 3600, this.air.wind, this.air.clouds, 0)
+        if (this.air.wind + this.air.clouds > 0) this._v.viewer.setDirty()
         if (this.state.wet) { UNDER.labTime.value = this._wet.waterTime.value = now % 3600; this._v.viewer.setDirty() }
         const u = this.grass.uniforms, dt = Math.min(0.1, Math.max(0, now - this._then))
         this._then = now
         if (this.streams.courses.length) { u.streamTime.value = now % 3600; u.streamAge.value = Math.min(999, u.streamAge.value + dt); if (this.streams.grown()) this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
         if (this.crops?.triangles) { u.cropTime.value = now % 3600; u.cropTick.value = this._tick % 128; if (now - this._ripe > 15) { this._ripe = now; this.state.ripen(this._tick % 128) } this._v.viewer.setDirty() }
         const laid = this._now
+        while (this._coming.length && this._coming[0].t < laid) { const o = this._coming.shift()!; this.laid(o.x, o.y, o.z, 'wall') }
         if (this._stones?.step(laid)) { this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
         if (this._walls?.step(laid)) { this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
         for (const r of [...this._rises]) {

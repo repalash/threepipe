@@ -3,7 +3,8 @@
 // the ages. A bed of wind and birds by day and crickets by night. Sounds in the world are quieter away from the view.
 
 export type Sound = 'chop' | 'mine' | 'hammer' | 'rustle' | 'fell' | 'clash' | 'ram' | 'bow' | 'throw' | 'hit-building' | 'death' | 'collapse' | 'place' |
-    'build-done' | 'trained' | 'tech' | 'age' | 'alert' | 'select' | 'order' | 'order-attack' | 'error' | 'click'
+    'build-done' | 'trained' | 'tech' | 'age' | 'alert' | 'select' | 'order' | 'order-attack' | 'error' | 'click' |
+    'stone' | 'land' | 'lift' | 'earth' | 'flow'
 
 export class Audio {
     ctx: AudioContext | null = null
@@ -161,6 +162,26 @@ export class Audio {
         case 'death':
             this._tone(t, out, 'sine', 140 * r, 60, 0.35, 0.01, 0.3)
             this._noiseBurst(t, out, 'lowpass', 600, 1, 0.25, 0.01, 0.2)
+            break
+        // things that are laid, let go of, taken up; earth and water that are moved (motion/)
+        case 'stone':
+            this._noiseBurst(t, out, 'bandpass', 2100 * r, 3, 0.4, 0.001, 0.05)
+            this._tone(t, out, 'sine', 430 * r, 290, 0.2, 0.001, 0.07)
+            break
+        case 'land':
+            this._tone(t, out, 'sine', 115, 42, 0.9, 0.003, 0.24)
+            this._noiseBurst(t, out, 'lowpass', 520, 0.8, 0.7, 0.003, 0.25)
+            this._noiseBurst(t + 0.03, out, 'highpass', 3200, 0.5, 0.06, 0.04, 0.4)
+            break
+        case 'lift':
+            this._tone(t, out, 'triangle', 230 * r, 400, 0.12, 0.02, 0.12)
+            this._noiseBurst(t, out, 'bandpass', 1500, 0.8, 0.07, 0.03, 0.14)
+            break
+        case 'earth':
+            this._noiseBurst(t, out, 'lowpass', 330 * r, 0.7, 0.6, 0.12, 0.5)
+            break
+        case 'flow':
+            this._noiseBurst(t, out, 'bandpass', 850 * r, 0.6, 0.22, 0.3, 1.3)
             break
         case 'collapse':
             this._noiseBurst(t, out, 'lowpass', 400, 0.7, 1, 0.05, 1.8, 0.7)

@@ -2,7 +2,8 @@ import {describe, expect, it} from 'vitest'
 import {BoxGeometry, InstancedMesh, Matrix4, Mesh, Object3D, PhysicalMaterial, Vector3} from 'threepipe'
 import {flagstone, Road, terrace, wallOf} from '../../../examples/grammar-rts/field/roads.js'
 import {Ducks, Held} from '../../../examples/grammar-rts/motion/hand.js'
-import {Coming} from '../../../examples/grammar-rts/motion/pieces.js'
+import {Coming, lightsIn} from '../../../examples/grammar-rts/motion/pieces.js'
+import {dayAt, fallsAt, yearAt} from '../../../examples/grammar-rts/motion/year.js'
 
 const flat = () => 0
 describe('gablecrown: motion', () => {
@@ -87,5 +88,30 @@ describe('gablecrown: motion', () => {
         const rows = new Map<number, number>()
         for (const o of w) for (const f of o.faces) for (const v of f.at as Vector3[]) if (v.x > 6.2 && v.z > 0.2) rows.set(o.y, 1)
         expect(rows.size).toBe(new Set(w.map(o => o.y)).size)
+    })
+    it('knows the ground it covers, and where light falls out of its windows', () => {
+        const o = new Object3D(), glass = new PhysicalMaterial(), wall = new Mesh(new BoxGeometry(4, 3, 2).translate(0, 1.5, 0), new PhysicalMaterial()), pane = new Mesh(new BoxGeometry(1, 1, 0.1).translate(0, 1.5, 1.05), glass), other = new Mesh(new BoxGeometry(1, 1, 0.1).translate(0, 1.5, -1.05), glass)
+        glass.name = 'Glass'
+        o.add(wall, pane, other)
+        const c = new Coming(o)
+        expect([c.foot(0, 0), c.foot(1.9, 0.9), c.foot(2.5, 0), c.foot(0, 1.5)].map(Math.sign)).toEqual([1, 1, -1, -1])
+        expect(lightsIn(o).map(l => Math.sign(l.z)).sort()).toEqual([-1, 1])
+        expect(Math.min(...lightsIn(o).map(l => Math.abs(l.z)))).toBeGreaterThan(1.8)
+    })
+    it('a day and a year pass without a jump, and at eleven in summer all is as the table says', () => {
+        const base = {height: 42, side: 221}, eleven = dayAt(11, base)
+        expect(eleven).toMatchObject({height: 42, side: 221, strength: 1, low: 0, night: 0, lamps: 0})
+        expect(yearAt(1.6)).toEqual({autumn: 0, snow: 0, bloom: 0})
+        expect([yearAt(2.9).autumn, yearAt(3.5).snow, yearAt(0.8).bloom, dayAt(23, base).lamps]).toEqual([1, 1, 1, 1])
+        let was = {...yearAt(0), ...fallsAt(0)} as Record<string, number>
+        for (let s = 0.01; s <= 4.001; s += 0.01) { const now = {...yearAt(s), ...fallsAt(s)} as Record<string, number>; for (const k of Object.keys(now)) expect(Math.abs(now[k] - was[k]), k + ' ' + s).toBeLessThan(0.1); was = now }
+        let last = dayAt(0, base)
+        for (let h = 0.05; h <= 24.01; h += 0.05) {
+            const now = dayAt(h, base)
+            expect(Math.abs(now.lamps - last.lamps) + Math.abs(now.strength - last.strength), String(h)).toBeLessThan(0.2)
+            // the sun gives way to the moon only when there is no light of either
+            if (now.day !== last.day) expect(Math.max(now.strength, last.strength)).toBeLessThan(0.05)
+            last = now
+        }
     })
 })

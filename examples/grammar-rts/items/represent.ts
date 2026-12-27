@@ -50,6 +50,8 @@ export function represent(i: Item, table: Table, o: {shape?: Object3D, play: Mat
         if (corners) fields.push(['corners', Math.round(corners).toLocaleString('en')], ['triangles', Math.round(triangles).toLocaleString('en')])
         const p = (() => { let f: Mesh | undefined; o.shape?.traverse(c => { if (!f && (c as Mesh).isMesh) f = c as Mesh }); return f?.geometry.attributes.position })()
         if (p) fields.push(['first corners', [0, 1, 2].filter(k => k < p.count).map(k => `(${num(p.getX(k), 2)}, ${num(p.getY(k), 2)}, ${num(p.getZ(k), 2)})`).join(' ')])
+    } else if (i.kind === 'movement' && i.code?.type !== 'Animation') {
+        is = `A movement: ${i.code!.is}.`
     } else if (i.kind === 'movement') {
         is = 'A movement: for each moment, the angles of the joints. Played one after another, thirty a second.'
         const clip = {'stand-movement': 'idle', 'walk-movement': 'walk', 'carry-movement': 'carry', 'fall-movement': 'die', 'work-movement': 'chop'}[i.id]

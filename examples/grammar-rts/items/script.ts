@@ -20,6 +20,7 @@ import {represent} from './represent.js'
 import {GLYPHS, HEADS, type Scale, scale, type Stop, svg, SWATCHES, TOOLS} from './scales.js'
 import {LOOK, NOWHERE, ONE, type Place, PLACES, WALKERS} from './places.js'
 import {seenBox} from './names.js'
+import {Weather} from './weather.js'
 import {Orbit} from './orbit.js'
 import {hold, plotLike, preview, type Shown, spot} from './preview.js'
 import {BUILT, type Fit, ITEM_OF} from '../play/match.js'
@@ -61,6 +62,9 @@ async function init() {
     const controls = new MapControls(viewer, cam, canvas, {x0: -size / 2, x1: size / 2, z0: -size / 2, z1: size / 2}, 1.4, 190), target = new Vector3()
     controls.ground = (x, z) => field.land.height(x, z)
     let looked = ''
+    const weather = new Weather(field, table, viewer.scene as any)
+    let weathered = performance.now(), begun = false
+    const still = q.has('still')
     const orbit = new Orbit(cam, canvas, () => { orbit.apply(); viewer.setDirty() })
     viewer.addEventListener('preFrame', () => {
         const d = cam.position.distanceTo(target.copy(cam.target)), key = [target.x, target.z, d].map(v => v.toFixed(2)).join()
@@ -71,12 +75,18 @@ async function init() {
             cam.updateProjectionMatrix()
             field.look(target, d)
             if (orbit.on) itemLight()
-            else viewer.scene.environmentIntensity = 0.12
             if (!orbit.on && inGame) { if (!game.has('sun-light')) made.sun.intensity = 0; if (!game.has('sky-light')) made.sky.intensity = 0 }
         }
         const now = performance.now(), tick = orbit.on ? alone.object?.userData.tick as ((t: number) => void) | undefined : undefined
         if (tick) tick(now / 1000)
-        else if (!orbit.on) field.update()
+        else if (!orbit.on) {
+            // (in the game time goes; on a movement's own page only what one sets)
+            const dt = Math.min(0.1, (now - weathered) / 1000), was = field.time.hour
+            weathered = now
+            if (begun && !paperOn && weather.step(dt, id => game.has(id) && (inGame || ['world', 'gablecrown'].includes(at.id)) || at.id === id, inGame && !still, controls.goal, () => game.lamps())) { viewer.setDirty(); if (tick === undefined) pace.moved(now) }
+            if (was !== field.time.hour) looked = ''
+            field.update()
+        }
         // (what moves: a new picture each time, its shadows too)
         if (tick || !orbit.on && !paperOn && game.further(now)) { viewer.renderManager.resetShadows(); viewer.setDirty(); pace.moved(now) }
         if (inGame && now - drawnAt > 180) { drawnAt = now; face.draw() }
@@ -84,7 +94,7 @@ async function init() {
     // while a slider moves the item alone follows; the field, which can take a while, when it is let go. The light and the
     // lens cost nothing: at once
     /** those whose own picture is the land itself */
-    const SANDS = new Set(['sandy-ground', ...table.variants('sandy-ground').map(i => i.id), 'rocky-coast']), OUTDOORS = new Set(['made-map', 'field', 'world', 'camera-view', 'gablecrown', ...SANDS])
+    const SANDS = new Set(['sandy-ground', ...table.variants('sandy-ground').map(i => i.id), 'rocky-coast']), OUTDOORS = new Set(['made-map', 'field', 'world', 'camera-view', 'gablecrown', 'day-movement', 'year-movement', 'wind-movement', ...SANDS])
     const LIGHT = new Set(['sun-light', 'sky-light', 'camera-view'])
     let soon = false, late = false
     const follow = (id: string) => { if (madeBy(id) && orbit.on) { rebuild(); return } if (LIGHT.has(id)) { apply(); return } late = true; if (soon) return; soon = true; requestAnimationFrame(() => { soon = false; if (orbit.on) itself(); else if (paperOn) { face.look(); paper() } if (at.steps) el('steps').replaceChildren(make('h2', '', 'Its steps'), steps(at)) }) }
@@ -227,7 +237,7 @@ async function init() {
         ring()
         const has = !onPaper(at) && alone.show(at, shown), scratch = stage(at) === 'scratch', wide = OUTDOORS.has(at.id), was = orbit.on
         inGame = !just && !scratch
-        const on = has && !inGame, all = inGame || ['world', 'gablecrown', 'made-map'].includes(at.id)
+        const on = has && !inGame, all = inGame || ['world', 'gablecrown', 'made-map', 'day-movement', 'year-movement', 'wind-movement'].includes(at.id)
         for (const b of el('views').children as Iterable<HTMLButtonElement>) {
             const mine = b.dataset.view === 'item'
             b.setAttribute('aria-pressed', String(mine !== inGame))
@@ -813,6 +823,7 @@ async function init() {
     el('close').onclick = () => { el('all').hidden = true }
     if (q.get('clean') === '1') document.body.classList.add('clean')
     if (!store.key) status('Open your own link to keep notes and settings for the agents.')
+    begun = true
     ;(window as any).__items = {viewer, table, field, alone, game, handles, pace, go: (id: string) => go(table.get(id)), ids: items.map(i => i.id), tried, shown: '', orbit, controls, /** (tools/pictures.mjs) */ alonePicture: () => alone.show(at, shown) ? alone.picture() : null}
     go(at, false)
     // (the table first, unless the address names an item)

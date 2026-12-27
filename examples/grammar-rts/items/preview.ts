@@ -34,7 +34,7 @@ export interface Shown {
 
 /** the field itself, from how near */
 const FIELD: Record<string, Shown> = {
-    'grass-blade-shape': {far: 2.2}, 'grass-colour': {far: 16}, 'grass-blades': {far: 7}, 'grass-soil': {far: 9, bare: true}, 'made-map': {far: 190, at: [0, 0], tilt: 48}, 'field': {far: 42, at: SAND_AT, tilt: 32}, 'world': {far: 105, at: [27, 15], tilt: 32}, 'game-rules': {far: 96, at: [27, 17], tilt: 34}, 'game-interface': {far: 96, at: [27, 17], tilt: 34}, 'camera-view': {far: 37}, 'gablecrown': {far: 96, at: [27, 17], tilt: 34},
+    'grass-blade-shape': {far: 2.2}, 'grass-colour': {far: 16}, 'grass-blades': {far: 7}, 'grass-soil': {far: 9, bare: true}, 'day-movement': {far: 62}, 'year-movement': {far: 80}, 'wind-movement': {far: 40}, 'made-map': {far: 190, at: [0, 0], tilt: 48}, 'field': {far: 42, at: SAND_AT, tilt: 32}, 'world': {far: 105, at: [27, 15], tilt: 32}, 'game-rules': {far: 96, at: [27, 17], tilt: 34}, 'game-interface': {far: 96, at: [27, 17], tilt: 34}, 'camera-view': {far: 37}, 'gablecrown': {far: 96, at: [27, 17], tilt: 34},
     'sandy-ground': {far: 40, at: [4, 8]}, 'dry-sand': {far: 40, at: [4, 8]}, 'dune-sand': {far: 88, at: [2, 6], turn: 100, tilt: 29}, 'beach-sand': {far: 52, at: [0, -36], turn: 29, tilt: 35},
     'rocky-coast': {far: 110, at: [0, -30], turn: 14, tilt: 21},
     'pond': {far: 40, at: POND_AT}, 'water': {far: 24, at: POND_AT},

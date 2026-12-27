@@ -9,7 +9,7 @@ export const STAGES = {scratch: 'Scratch', 'not-ready': 'Not ready', final: 'Fin
 export const FROM = {table: 'Built from this table', scene: 'Still drawn by the cottage scene\'s own code', older: 'From the older game, to be made anew', later: 'Only in the older game\'s rules and page so far', none: 'Not made yet'} as const
 export type Kind = keyof typeof KINDS
 /** the types of what there is in the code */
-export const TYPES = ['PBR material', 'Image material', 'Painted material', 'Colour', 'Light', 'Camera', 'Shape', 'Rule', 'Mesh', 'Instanced mesh', 'Animation', 'Data', 'Group', 'Panel', 'Page', 'Sound'] as const
+export const TYPES = ['PBR material', 'Image material', 'Painted material', 'Colour', 'Light', 'Camera', 'Shape', 'Rule', 'Mesh', 'Instanced mesh', 'Animation', 'Movement', 'Data', 'Group', 'Panel', 'Page', 'Sound'] as const
 /** what a material is made with */
 export const SURFACES = {pbr: 'Full PBR', photo: 'Colour photo', painted: 'Painted'} as const
 export type Stage = keyof typeof STAGES

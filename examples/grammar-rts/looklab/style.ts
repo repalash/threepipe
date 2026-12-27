@@ -1,5 +1,7 @@
 import {Color, type IMaterial, type MaterialExtension, type Texture, Vector3, Vector4} from 'threepipe'
 
+import {YEAR, YEAR_GLSL} from '../motion/year.js'
+
 // The look lab's shading: one material extension on every material of the scene, each ingredient of the look a uniform
 // from 0 (off: the material as it was) to 1. It works on the light's terms, not on the picture: the shade is what the
 // sun's direct light leaves dark, so the violet goes there and a sunlit white stays white.
@@ -54,7 +56,8 @@ export const GIVEN = /* glsl */`
 float labGrass = 0.0; vec3 labBare = vec3(-1.0); float labDepth = -1.0; float labFoam = 0.0; float labClearWater = 0.0; vec3 labWave = vec3(0.0, 1.0, 0.0); float labSea = 0.0; float labSeaTime = 0.0; float labSwell = 0.0; vec4 labFlow = vec4(0.0); float labSand = 0.0; float labStony = 1.0; vec3 labSandLike = vec3(1.0); float labSandWet = 0.0; float labSandTide = 99.0; vec3 labSandy = vec3(0.0); float labWet = 0.0; vec3 labWaterDeep = vec3(0.030, 0.140, 0.270); vec3 labWaterPale = vec3(0.150, 0.430, 0.460);
 #endif
 `
-const PARS = /* glsl */`
+const PARS = YEAR_GLSL + /* glsl */`
+uniform vec4 labLamps[12];
 uniform float labShade;
 uniform float labWhites;
 uniform float labGreens;
@@ -178,6 +181,7 @@ vec3 labThatch(vec2 m, float up) {
 const ALBEDO = /* glsl */`
 vec3 labWorld = cameraPosition - vViewPosition * mat3(viewMatrix);
 vec3 labShadeAlbedo;
+float labSnow = 0.0;
 {
     vec3 base = diffuseColor.rgb;
     // soft patches, as if brushed: three sizes, no fine grain
@@ -352,6 +356,52 @@ vec3 labShadeAlbedo;
         if (labKind == 9) labShadeAlbedo = mix(base, vec3(0.560, 0.390, 0.200), 0.55 * labSimple);
         if (labKind == 5) labShadeAlbedo = base * (1.0 + 0.9 * labSimple * (1.0 - smoothstep(0.06, 0.30, dot(base, LAB_LUMA))));
     }
+    // the year: leaves turn tree by tree, blossom comes, grass goes to straw; leaves lie about; and over it all, snow
+    if (labYear.x + labYear.z > 0.0 && labKind == 2) {
+        float who = yearNoise(labWorld.xz / 5.5 + 11.0), hue = yearNoise(labWorld.xz / 6.5 + 47.0) + 0.16 * (yearNoise(labWorld.xz * 1.9 + labWorld.y * 1.3) - 0.5);
+        float turn = smoothstep(who * 0.78 - 0.02, who * 0.78 + 0.20, labYear.x + 0.10 * (yearNoise(labWorld.xz * 2.2 + labWorld.y * 2.0) - 0.5)) * step(0.001, labYear.x) * step(0.16, yearNoise(labWorld.xz / 9.0 + 83.0));
+        vec3 to = mix(vec3(0.86, 0.45, 0.025), vec3(0.80, 0.185, 0.016), smoothstep(0.36, 0.50, hue));
+        to = mix(to, vec3(0.56, 0.045, 0.028), smoothstep(0.60, 0.70, hue));
+        float k = clamp(dot(base, LAB_LUMA) / 0.19, 0.50, 1.35);
+        base = mix(base, to * k, turn);
+        labShadeAlbedo = mix(labShadeAlbedo, to * vec3(0.50, 0.40, 0.90) * k, turn);
+        float bloom = labYear.z * smoothstep(0.50, 0.56, hue) * smoothstep(0.40, 0.55, yearNoise(labWorld.xz * 4.7 + labWorld.y * 5.3) + 0.10);
+        vec3 petal = mix(vec3(0.93, 0.50, 0.62), vec3(0.95, 0.86, 0.88), smoothstep(0.60, 0.66, hue));
+        base = mix(base, petal * mix(0.8, 1.1, k - 0.5), bloom);
+        labShadeAlbedo = mix(labShadeAlbedo, petal * vec3(0.62, 0.55, 0.85), bloom);
+    }
+    bool labTurf = labKind == 1 || labKind == 12 || labKind == 10;
+    float labTurfy = labTurf ? (labKind == 12 || labBare.r < 0.0 ? 1.0 : labGrass) : 0.0;
+    if (labYear.x > 0.0 && labTurfy > 0.0) {
+        float dry = labYear.x * (0.20 + 0.45 * smoothstep(0.35, 0.65, yearNoise(labWorld.xz * 0.17 + 5.0))) * labTurfy;
+        float k = clamp(dot(base, LAB_LUMA) / 0.24, 0.5, 1.5);
+        base = mix(base, vec3(0.47, 0.37, 0.11) * k, dry);
+        labShadeAlbedo = mix(labShadeAlbedo, vec3(0.13, 0.17, 0.11) * k, dry);
+        vec2 g = labWorld.xz * 3.4, i = floor(g), f = fract(g) - 0.3 - 0.4 * vec2(yearHash(i), yearHash(i + 7.0));
+        float a = yearHash(i + 3.0) * 6.28, there = step(yearHash(i + 19.0), labYear.x * 0.50 * smoothstep(0.45, 0.70, yearNoise(labWorld.xz * 0.13 + 29.0)));
+        f = vec2(cos(a) * f.x - sin(a) * f.y, (sin(a) * f.x + cos(a) * f.y) * 1.8);
+        float leaf = there * (1.0 - smoothstep(0.20, 0.26, length(f)));
+        vec3 one = yearHash(i + 31.0) < 0.5 ? vec3(0.82, 0.40, 0.03) : vec3(0.72, 0.14, 0.02);
+        base = mix(base, one, leaf);
+        labShadeAlbedo = mix(labShadeAlbedo, one * 0.6, leaf);
+    }
+    if (labYear.y > 0.0 && labKind != 7 && labKind != 8 && labKind != 11) {
+#ifdef FLAT_SHADED
+        float up = abs(normalize(cross(dFdx(labWorld), dFdy(labWorld))).y);
+#else
+        float up = normalize((vec4(normalize(vNormal), 0.0) * viewMatrix).xyz).y;
+#endif
+        float lies = yearSnow(labWorld.xz), hold = labKind == 2 ? smoothstep(-0.15, 0.55, up + 0.5 * (yearNoise(labWorld.xz * 3.0 + labWorld.y * 2.0) - 0.5)) * 0.9 : labTurf ? smoothstep(0.55, 0.80, up) : smoothstep(0.42, 0.62, up + 0.22 * (yearNoise(labWorld.xz * 4.0) - 0.5));
+        // (paving is swept, bare earth trodden: ways stay to be seen)
+        if (labKind == 4) hold *= 0.55 * smoothstep(0.35, 0.65, yearNoise(labWorld.xz * 1.7 + 13.0));
+        else if (labTurf && labKind != 12 && labBare.r >= 0.0) hold *= mix(0.45, 1.0, labGrass);
+        labSnow = lies * hold;
+        float drift = yearNoise(labWorld.xz * 0.33 + 3.0) * 0.6 + yearNoise(labWorld.xz * vec2(1.1, 2.3)) * 0.4;
+        // (thick at its edge: a line of shade under it)
+        base *= 1.0 - 0.35 * lies * hold * (1.0 - lies * hold) * 2.0;
+        base = mix(base, mix(vec3(0.60, 0.70, 0.85), vec3(0.80, 0.84, 0.90), smoothstep(0.25, 0.65, drift)), labSnow);
+        labShadeAlbedo = mix(labShadeAlbedo, vec3(0.66, 0.78, 0.86), labSnow);
+    }
     diffuseColor.rgb = base;
 }
 `
@@ -421,6 +471,8 @@ if (labKind == 7 && labClearWater > 0.0) {
 /** The light's sum: how much of the sun is here, and the shade's own colour where it is not */
 const LIGHT = /* glsl */`
 {
+    // (clouds go over the land: their shade is large and soft)
+    if (labAir.z > 0.0) reflectedLight.directDiffuse *= 1.0 - labAir.z * smoothstep(0.50, 0.68, yearNoise((labWorld.xz - vec2(0.8, 0.6) * labAir.x * 1.6) * 0.017) * 0.75 + 0.25 * yearNoise((labWorld.xz - vec2(0.8, 0.6) * labAir.x * 1.6) * 0.061));
     float reach = dot(reflectedLight.directDiffuse, LAB_LUMA) / max(1e-5, dot(material.diffuseColor, LAB_LUMA) * labSun * RECIPROCAL_PI);
     float shaded = 1.0 - smoothstep(0.02, 0.30, reach);
     reflectedLight.indirectDiffuse *= mix(vec3(1.0), labShadeAlbedo / max(vec3(0.004), diffuseColor.rgb), shaded);
@@ -432,10 +484,37 @@ const LIGHT = /* glsl */`
     reflectedLight.indirectDiffuse *= mix(vec3(1.0), cool, shaded * labShade);
     reflectedLight.indirectDiffuse += shaded * labShade * mix(mix(vec3(0.0050, 0.0095, 0.0190), vec3(0.0040, 0.0115, 0.0140), leafy), vec3(0.0080, 0.0095, 0.0140), pale);
     // (the meadow's own glow, which stood in for light through leaves, goes)
+    // evening: window after window lights up, and warm light lies about the lamps
+    if (labYear.w > 0.0) {
+        if (labKind == 11) {
+            vec2 room = floor(vec2(labWorld.x + labWorld.z * 0.7, labWorld.z - labWorld.x * 0.7) / 1.9) + floor(labWorld.y / 2.2) * 5.0;
+            float when = yearHash(room + 3.0) * 0.75, on = smoothstep(when, when + 0.12, labYear.w) * step(yearHash(room + 13.0), 0.82);
+            totalEmissiveRadiance += on * vec3(1.0, 0.50, 0.15) * (0.80 + 0.5 * labNoise(vec2(labWorld.x - labWorld.z, labWorld.y) * 2.4));
+        } else if (labKind != 7) for (int k = 0; k < 12; k++) {
+            vec3 to = labLamps[k].xyz - labWorld;
+            float far = length(to);
+            if (far < 9.0) reflectedLight.indirectDiffuse += material.diffuseColor * RECIPROCAL_PI * vec3(1.0, 0.52, 0.18) * labLamps[k].w * labYear.w * pow(1.0 - far / 9.0, 2.0) * (0.35 + 0.65 * max(0.0, dot((vec4(normal, 0.0) * viewMatrix).xyz, to / max(0.3, far)))) * 9.0;
+        }
+    }
     if (labKind == 1 || labKind == 2) totalEmissiveRadiance *= (1.0 - 0.6 * labShade) * (1.0 - labGreens);
 }
 `
 
+/** Leaves go with the wind: a whole crown with the gust, each a little by itself */
+const SWAY = /* glsl */`
+if (labKind == 2 && labAir.y > 0.0) {
+    vec4 swayAt = vec4(transformed, 1.0);
+#ifdef USE_BATCHING
+    swayAt = batchingMatrix * swayAt;
+#endif
+#ifdef USE_INSTANCING
+    swayAt = instanceMatrix * swayAt;
+#endif
+    swayAt = modelMatrix * swayAt;
+    float gust = yearGust(swayAt.xz, labAir.x);
+    transformed.xz += labAir.y * (vec2(0.8, 0.6) * (0.10 * gust + 0.03 * sin(labAir.x * 1.7 + swayAt.x * 0.4 + swayAt.z * 0.3)) + (0.012 + 0.03 * gust) * vec2(sin(labAir.x * 5.0 + swayAt.x * 3.1 + swayAt.y * 4.0), cos(labAir.x * 4.3 + swayAt.z * 3.7 + swayAt.y * 3.0)));
+}
+`
 const linear = (hex: string | undefined) => {
     const c = hex ? new Color(hex) : null
     return c ? new Vector3(c.r, c.g, c.b) : new Vector3(-1, -1, -1)
@@ -456,18 +535,20 @@ export function dressMaterial(m: IMaterial, s: Surface) {
     m.registerMaterialExtensions?.([{
         extraUniforms: {
             labShade: STRENGTH.shade, labWhites: STRENGTH.whites, labGreens: STRENGTH.greens, labSimple: STRENGTH.simple, labAccents: STRENGTH.accents, labSun: SUN,
-            ...UNDER, labKind: {value: s.kind}, labRef: {value: s.ref ?? 0.2}, labSpan: {value: s.span ?? 1.76}, labUp: {value: new Vector3(...s.up ?? [0, 1], s.up ? 29.6 : 0)}, labShore: {value: s.shore ?? -1e6}, labClean: {value: linear(s.clean)}, labAccent: {value: linear(s.accent)},
+            ...UNDER, ...YEAR, labKind: {value: s.kind}, labRef: {value: s.ref ?? 0.2}, labSpan: {value: s.span ?? 1.76}, labUp: {value: new Vector3(...s.up ?? [0, 1], s.up ? 29.6 : 0)}, labShore: {value: s.shore ?? -1e6}, labClean: {value: linear(s.clean)}, labAccent: {value: linear(s.accent)},
             ...greensOf(s),
         },
         parsFragmentSnippet: PARS,
-        shaderExtender: (shader: {fragmentShader: string}) => {
+        parsVertexSnippet: YEAR_GLSL + 'uniform int labKind;\n',
+        shaderExtender: (shader: {fragmentShader: string, vertexShader: string}) => {
+            shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + SWAY)
             shader.fragmentShader = shader.fragmentShader
                 .replace('#include <alphamap_fragment>', ALBEDO + '\n#include <alphamap_fragment>')
                 .replace('#include <lights_physical_fragment>', SURFACE + '\n#include <lights_physical_fragment>')
                 .replace('vec3 totalDiffuse =', LIGHT + '\nvec3 totalDiffuse =')
                 .replace('#include <opaque_fragment>', OUT + '\n#include <opaque_fragment>')
         },
-        computeCacheKey: 'look-lab-36',
+        computeCacheKey: 'look-lab-38',
         isCompatible: () => true,
     } as MaterialExtension])
 }

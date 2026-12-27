@@ -2,7 +2,7 @@ import {Box3, BoxGeometry, BufferAttribute, BufferGeometry, type Camera, Instanc
 import type {BuildingType} from '../sim/defs.js'
 import {Held} from '../motion/hand.js'
 import {Marks} from '../motion/marks.js'
-import {Coming} from '../motion/pieces.js'
+import {Coming, lightsIn} from '../motion/pieces.js'
 import {Puffs} from '../motion/puffs.js'
 import {type Fit, type House, ITEM_OF} from '../play/match.js'
 import {KIND} from '../looklab/style.js'
@@ -18,7 +18,7 @@ import type {Table} from './table.js'
 interface Part {geometry: BufferGeometry, material: Material}
 /** one piece as the grammar set it: a post, a board, a wall */
 interface Piece extends Part {matrix: Matrix4, box: Box3, /** when it goes up: 0 with the ground, 1 last */ when: number}
-interface Model {pieces: Piece[], high: number, stages: Map<string, Part[]>, /** as it was made; what puts it up piece by piece, as made and as a sketch */ from: Object3D, coming: Map<string, Coming>, chimney: Vector3 | null}
+interface Model {pieces: Piece[], high: number, stages: Map<string, Part[]>, /** as it was made; what puts it up piece by piece, as made and as a sketch */ from: Object3D, coming: Map<string, Coming>, chimney: Vector3 | null, lights: Vector3[]}
 /** one that is going up: how far it is seen to be, how long it still waits */
 interface Site {it: Coming, key: string, k: number, to: number, wait: number, holder: Object3D, marks: Object3D}
 /** what is drawn of one once it is let go of, until its first stone lies */
@@ -56,7 +56,7 @@ function pieces(o: Object3D): Model {
     }
     let chimney: Vector3 | null = null
     for (const p of out) if (/brick|chimney|smoke/i.test(p.material.name) && p.box.max.y > (chimney?.y ?? high * 0.6)) { chimney = p.box.getCenter(new Vector3()); chimney.y = p.box.max.y }
-    return {pieces: out, high, stages: new Map(), from: o, coming: new Map(), chimney}
+    return {pieces: out, high, stages: new Map(), from: o, coming: new Map(), chimney, lights: lightsIn(o)}
 }
 
 /** pieces of one material as one geometry */
@@ -282,6 +282,10 @@ export class Buildings {
         }
         if (g.state === 'held') g.to(fit.x, fit.z); else g.take(fit.x, fit.z)
         for (const c of g.root.children) c.rotation.y = -rot * Math.PI / 2
+    }
+    /** where the light of those that stand falls in the evening */
+    lamps(houses: House[]): [number, number, number, number][] {
+        return houses.filter(h => h.done && h.looks).flatMap(h => { const m = this._models.get(this._look(h).key); if (!m || m instanceof Promise) return []; const y = this._height(h.x, h.z), a = -h.rot * Math.PI / 2, c = Math.cos(a), s = Math.sin(a); return m.lights.map(l => [h.x + c * l.x + s * l.z, y + l.y, h.z - s * l.x + c * l.z, 0.8] as [number, number, number, number]) })
     }
     /** they are made anew (numbers of an item changed) */
     forget() { for (const id of [...this._sites.keys()]) this._end(id); this._known = null; for (const m of this._models.values()) if (m && !(m instanceof Promise)) for (const c of m.coming.values()) c.dispose(); for (const g of this._groups.values()) for (const m of g.meshes) { m.removeFromParent(); m.dispose() } this._groups.clear(); this._models.clear(); this._ghostOf = '' }
