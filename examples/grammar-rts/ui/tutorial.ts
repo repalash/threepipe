@@ -149,7 +149,7 @@ export class Guide {
         const has = (type: string) => this.mine(this.world.buildings.values(), b => b.type === type).length
         let moved = false
         const steps: Step[] = [
-            {id: 'camera', title: 'Look round', text: () => T(`Move the view with ${kbd('W')}${kbd('A')}${kbd('S')}${kbd('D')} (or the arrow keys, the screen's edges, a middle-drag). Zoom with the <b>wheel</b>. Turn with ${kbd('Q')} and ${kbd('E')}.`,
+            {id: 'camera', title: 'Look round', text: () => T(`Move the view with ${kbd('W')}${kbd('A')}${kbd('S')}${kbd('D')} (or the arrow keys, the screen's edges, a right-drag, or two fingers on a trackpad). Zoom with the <b>wheel</b> or a pinch. Turn with ${kbd('Q')} and ${kbd('E')}.`,
                 '<b>Drag</b> one finger to move the view. <b>Pinch</b> two fingers to zoom, and <b>twist</b> them to turn it.'),
             checks: [{label: 'Move', done: camMoved}, {label: 'Zoom', done: camZoomed}, {label: 'Turn', done: camTurned}]},
             {id: 'select', title: 'Your Folk', text: () => 'These are your <b>Folk</b>: they gather, build and fight a little. ' + T('<b>Click</b> one to select it.', '<b>Tap</b> one to select it.'),
@@ -399,7 +399,7 @@ export class ControlsCard {
         this.el = document.createElement('div')
         this.el.id = 'gc-controls'
         this.el.innerHTML = `<div class="head"><b>Controls</b><button class="x" title="Close (?)">×</button></div><table>${TOUCH ? TOUCH_ROWS : `
-            <tr><td>Camera</td><td>${kbd('W')}${kbd('A')}${kbd('S')}${kbd('D')} or arrows, screen edges, middle-drag · wheel: zoom · ${kbd('Q')} ${kbd('E')} or Alt-drag: turn</td></tr>
+            <tr><td>Camera</td><td>${kbd('W')}${kbd('A')}${kbd('S')}${kbd('D')} or arrows, screen edges, right- or middle-drag, two-finger scroll · wheel or pinch: zoom · ${kbd('Q')} ${kbd('E')} or Alt-drag: turn</td></tr>
             <tr><td>Select</td><td>click · drag a box · shift-click adds · double-click: all of a kind · ${kbd('.')} next idle Folk · ${kbd('H')} the hall</td></tr>
             <tr><td>Command</td><td>right-click: move, gather, build, attack, repair · shift queues · ${kbd('A')} + click: attack-move · ${kbd('X')} stop</td></tr>
             <tr><td>Build</td><td>select Folk, ${kbd('B')} homes and stores or ${kbd('V')} military, then the letter · click to place · ${kbd('R')} turns · drag for walls</td></tr>

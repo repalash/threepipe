@@ -28,6 +28,8 @@ export interface Settings {
     ssao: boolean
     dayNight: boolean
     edgePan: boolean
+    /** what the scroll wheel does: 'auto' (a trackpad pans, a mouse wheel zooms), or always zoom, or always pan */
+    wheel?: 'auto' | 'zoom' | 'pan'
     volume: number
     music: number
     effects: number
@@ -35,7 +37,7 @@ export interface Settings {
     /** buildings drawn as one BatchedMesh per material and chunk (fewer draw calls; from the next match) */
     batching?: boolean
 }
-export const DEFAULT_SETTINGS: Settings = {quality: 'high', shadows: true, ssao: true, dayNight: true, edgePan: true, volume: 0.7, music: 0.5, effects: 0.8, lodDistance: 60, batching: true}
+export const DEFAULT_SETTINGS: Settings = {quality: 'high', shadows: true, ssao: true, dayNight: true, edgePan: true, wheel: 'auto', volume: 0.7, music: 0.5, effects: 0.8, lodDistance: 60, batching: true}
 
 /** A notice for the page (the HUD shows them) */
 export interface Notice {text: string, kind: 'info' | 'alert' | 'good' | 'hint', x?: number, z?: number, t: number}
@@ -143,6 +145,7 @@ export class Game {
         this.camera.groundAt = (x, z) => Math.max(w.map.waterLevel, heightAt(w.map, x, z))
         this.units.zoom = () => this.camera.distance
         this.camera.edgePan = this.settings.edgePan && !this.demo
+        this.camera.wheelMode = this.settings.wheel ?? 'auto'
         if (this.demo) { this.camera.goal.distance = this.camera.distance = 72 }
         this.camera.jump(start[0], start[1])
         void me
@@ -170,6 +173,7 @@ export class Game {
         if (ssao) ssao.enabled = s.ssao
         this.viewer.renderManager.renderScale = s.quality === 'low' ? 0.75 : s.quality === 'medium' ? Math.min(1.5, window.devicePixelRatio) : Math.min(2, window.devicePixelRatio)
         this.camera.edgePan = s.edgePan && !this.demo
+        this.camera.wheelMode = s.wheel ?? 'auto'
         this.buildings.interval = s.quality === 'low' ? 160 : 90
         this.buildings.grassScale = s.quality === 'low' ? 0.3 : s.quality === 'medium' ? 0.6 : 1
         this.audio?.setVolumes(s.volume, s.effects, s.music)

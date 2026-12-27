@@ -548,11 +548,13 @@ export class Menus {
         this._show(`<h2>Settings</h2><div class="grid">
             <label>Graphics (a slow machine: Low, or <code>?quality=low</code> in the address)<select data-s="quality"><option value="low">Low (faster)</option><option value="medium">Medium</option><option value="high">High</option></select></label>
             ${rng('lodDistance', 'Detail distance (m from the view\'s centre)', 20, 200, 10)}
+            <label>Scroll wheel (Auto: a trackpad's two-finger scroll pans and a pinch zooms; a mouse wheel zooms)<select data-s="wheel"><option value="auto">Auto</option><option value="zoom">Zoom</option><option value="pan">Pan</option></select></label>
             ${chk('shadows', 'Shadows')}${chk('ssao', 'Ambient occlusion')}${chk('dayNight', 'Day and night')}${chk('edgePan', 'Pan at the screen\'s edge')}${chk('batching', 'Batched buildings (fewer draw calls; from the next match)')}
             ${rng('volume', 'Volume', 0, 1, 0.05)}${rng('effects', 'Effects', 0, 1, 0.05)}${rng('music', 'Ambience', 0, 1, 0.05)}
             </div><div class="row"><button data-go="goBack">Back</button></div>`)
         const q = this.el.querySelector<HTMLSelectElement>('[data-s="quality"]')!
         q.value = s.quality
+        this.el.querySelector<HTMLSelectElement>('[data-s="wheel"]')!.value = s.wheel ?? 'auto'
         for (const i of this.el.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-s]')) i.onchange = i.oninput = () => {
             const k = i.dataset.s as keyof Settings
             ;(s as any)[k] = i instanceof HTMLInputElement && i.type === 'checkbox' ? i.checked : i instanceof HTMLInputElement && i.type === 'range' ? Number(i.value) : i.value
@@ -573,7 +575,7 @@ export class Menus {
             <tr><td>Select</td><td>click, shift-click, drag a box; double-click: all of that kind on screen</td></tr>
             <tr><td>Command</td><td>right-click (move, gather, attack, build, repair); shift queues; A then click: attack-move</td></tr>
             <tr><td>Build</td><td>select Folk, B (economy) or V (military), pick, click to place; R turns it; drag for walls</td></tr>
-            <tr><td>Camera</td><td>WASD or arrows, the screen's edges, middle-drag or space-drag; Q / E or Alt-drag to turn; wheel to zoom</td></tr>
+            <tr><td>Camera</td><td>WASD or arrows, the screen's edges, right-drag, middle-drag or space-drag, a trackpad's two-finger scroll; Q / E or Alt-drag to turn; the mouse wheel or a pinch to zoom (Settings: Scroll wheel)</td></tr>
             <tr><td>Groups</td><td>Ctrl+1..9 to set, 1..9 to select, twice to look</td></tr>
             <tr><td>Other</td><td>. next idle Folk · H the hall · Backspace the last alert · X stop · Delete dismiss · P pause · [ ] speed · Esc menu</td></tr>
             <tr><td>Slow?</td><td>Settings → Graphics: Low (no shadows, no ambient occlusion, lower resolution), a shorter Detail distance; or open the page with <code>?quality=low</code></td></tr>

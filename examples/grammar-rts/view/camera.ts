@@ -1,7 +1,8 @@
 import {type ICamera, Vector3} from 'threepipe'
 
 // The strategy camera: it looks at a point on the ground from a distance (zoom), a turn (yaw) and a pitch that
-// steepens as it zooms out. It pans by the keys (WASD, arrows), the screen's edges, a middle- or space-drag and touch,
+// steepens as it zooms out. It pans by the keys (WASD, arrows), the screen's edges, a right-, middle- or space-drag, a
+// trackpad's two-finger scroll and touch,
 // turns by Q/E, Alt-drag or two fingers, zooms by the wheel or a pinch, stays within the map, and eases to where it is
 // sent (a minimap click, a notification). It moves the camera itself (the viewer's orbit controls are off).
 
@@ -29,11 +30,46 @@ export class RtsCamera {
         this.goal = {x, z, distance: this.distance, yaw: this.yaw}
         _canvas.addEventListener('pointermove', e => { this._pointer.x = e.clientX; this._pointer.y = e.clientY; this._pointer.inside = true })
         _canvas.addEventListener('pointerleave', () => { this._pointer.inside = false })
-        _canvas.addEventListener('wheel', e => {
-            e.preventDefault()
-            const k = Math.exp(Math.sign(e.deltaY) * Math.min(Math.abs(e.deltaY) / 100, 3) * 0.13)
-            this.goal.distance = Math.min(this.maxDistance, Math.max(this.minDistance, this.goal.distance * k))
-        }, {passive: false})
+        _canvas.addEventListener('wheel', e => this.wheel(e), {passive: false})
+    }
+
+    /** What the scroll wheel does: 'auto' (a trackpad's two-finger scroll pans, a mouse wheel zooms), or always one */
+    wheelMode: 'auto' | 'zoom' | 'pan' = 'auto'
+    /** the device the wheel events came from, as last told apart for sure (kept in the page's storage) */
+    wheelDevice: 'mouse' | 'trackpad' | null = (() => { try { const v = localStorage.getItem('gablecrown.wheelDevice'); return v === 'mouse' || v === 'trackpad' ? v : null } catch { return null } })()
+
+    /**
+     * Which device a wheel event came from. Sure signs: lines or pages (deltaMode 1, 2) are a mouse wheel; a sideways
+     * part (deltaX) or a fraction of a pixel is a trackpad. Else a large whole step (≥ 50 px, as Chrome's and Firefox's
+     * wheel notches) is a mouse, a small one the device last known for sure (a trackpad if none)
+     */
+    wheelSource(e: {deltaMode: number, deltaX: number, deltaY: number}): 'mouse' | 'trackpad' {
+        let sure: 'mouse' | 'trackpad' | null = null
+        if (e.deltaMode !== 0) sure = 'mouse'
+        else if (e.deltaX !== 0 || !Number.isInteger(e.deltaY)) sure = 'trackpad'
+        if (sure) {
+            if (sure !== this.wheelDevice) { this.wheelDevice = sure; try { localStorage.setItem('gablecrown.wheelDevice', sure) } catch { /* no storage (sandboxed) */ } }
+            return sure
+        }
+        return Math.abs(e.deltaY) >= 50 ? 'mouse' : this.wheelDevice ?? 'trackpad'
+    }
+
+    /**
+     * A wheel event: a pinch (ctrlKey, as macOS sends it) zooms by its amount; a trackpad's two-finger scroll pans (the
+     * ground follows the fingers); a mouse wheel zooms by notches. Settings' "Scroll wheel" can make it always zoom or pan
+     */
+    wheel(e: WheelEvent | {deltaMode: number, deltaX: number, deltaY: number, ctrlKey: boolean, preventDefault?: () => void}) {
+        e.preventDefault?.()
+        if (e.ctrlKey) {
+            this.zoomBy(Math.exp(Math.max(-0.5, Math.min(0.5, e.deltaY * 0.01))))
+            return
+        }
+        const px = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1
+        const mode = this.wheelMode !== 'auto' ? this.wheelMode : this.wheelSource(e) === 'trackpad' ? 'pan' : 'zoom'
+        if (mode === 'pan') { this.panPixels(-e.deltaX * px, -e.deltaY * px); return }
+        const d = e.deltaY * px
+        const k = Math.exp(Math.sign(d) * Math.min(Math.abs(d) / 100, 3) * 0.13)
+        this.goal.distance = Math.min(this.maxDistance, Math.max(this.minDistance, this.goal.distance * k))
     }
 
     /**
@@ -168,7 +204,8 @@ export class RtsCamera {
         if (keys.has('s') || keys.has('arrowdown')) { mx -= f.x; mz -= f.z }
         if (keys.has('d') || keys.has('arrowright')) { mx += r.x; mz += r.z }
         if (keys.has('a') || keys.has('arrowleft')) { mx -= r.x; mz -= r.z }
-        if (this.edgePan && this._pointer.inside && document.pointerLockElement === null) {
+        // (the edge only while the pointer is on the game itself: not over the top bar, the panels or a menu)
+        if (this.edgePan && this._pointer.inside && document.pointerLockElement === null && document.elementFromPoint?.(this._pointer.x, this._pointer.y) === this._canvas) {
             const rect = this._canvas.getBoundingClientRect(), e = 6
             if (this._pointer.x <= rect.left + e) { mx -= r.x; mz -= r.z }
             if (this._pointer.x >= rect.right - e) { mx += r.x; mz += r.z }
@@ -181,7 +218,9 @@ export class RtsCamera {
         if (keys.has('-')) this.zoomBy(1 + dt * 1.2)
         if (mx || mz) {
             const l = Math.hypot(mx, mz)
-            const speed = (this.distance * 0.9 + 18) * dt * (keys.has('shift') ? 2 : 1)
+            // (the edge alone a little slower than the keys: about a screen's width in a second and a half)
+            const edge = !(keys.has('w') || keys.has('a') || keys.has('s') || keys.has('d') || keys.has('arrowup') || keys.has('arrowdown') || keys.has('arrowleft') || keys.has('arrowright'))
+            const speed = (this.distance * (edge ? 0.6 : 0.9) + (edge ? 12 : 18)) * dt * (keys.has('shift') ? 2 : 1)
             this.goal.x += mx / l * speed
             this.goal.z += mz / l * speed
         }

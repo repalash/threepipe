@@ -12,7 +12,7 @@ import type {DrawCheck} from './sim/world.js'
 // Mouse, keyboard and touch: select (click, shift-click, box, double-click for all of a type on screen), command
 // (right-click: move, gather, attack, build, repair, rally; shift queues), place buildings (a ghost that shows where it
 // fits, R turns it, walls by dragging a line), control groups (Ctrl+1..9, then 1..9; twice centres), the camera
-// (middle- or space-drag pans, Alt-drag turns), and on a touch screen: drag pans, tap selects, a long press commands,
+// (right-, middle- or space-drag and a trackpad's two-finger scroll pan, a pinch or the wheel zooms, Alt-drag turns), and on a touch screen: drag pans, tap selects, a long press commands,
 // two fingers zoom and turn.
 
 export interface Placing {
@@ -572,6 +572,12 @@ export class Input {
         const d = this._down
         if (d) {
             if (d.panning) { this._game.camera.panPixels(e.movementX, e.movementY); return }
+            // a right-drag pans (past 6 px; a right click without a drag still commands)
+            if (d.button === 2 && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6) {
+                d.panning = true
+                this._game.camera.panPixels(e.clientX - d.x, e.clientY - d.y)
+                return
+            }
             if (this.drawing && d.button === 0) { this._drawTo(e, d); return }
             if (d.rotating) { this._game.camera.rotate(-e.movementX * 0.006); return }
             if (d.button === 0 && !this.placing && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6) {
