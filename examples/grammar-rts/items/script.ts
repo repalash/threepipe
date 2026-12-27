@@ -27,11 +27,13 @@ async function init() {
     const own = new Map(items.flatMap(i => Object.entries(i.settings ?? {}).map(([k, s]) => [i.id + '.' + k, s.value] as const))), SLOT = 'items-settings'
     const tried: Record<string, number | string> = JSON.parse(await store.get(SLOT).catch(() => null) ?? '{}')
     const setting = (key: string): Setting | undefined => { const [id, k] = key.split('.'); return table.items.get(id)?.settings?.[k] }
+    // (the map's size was the ground's until 0.3.13)
+    if ('ground.size' in tried) { tried['land.size'] ??= tried['ground.size']; delete tried['ground.size'] }
     for (const [key, v] of Object.entries(tried)) { const s = setting(key); if (s && typeof s.value === typeof v && (!('options' in s) || s.options.includes(v as string))) s.value = v as never; else delete tried[key] }
     let keep = 0
     const kept = () => { status('Saving…'); clearTimeout(keep); keep = window.setTimeout(() => void store.put(SLOT, JSON.stringify(tried), 'Items: settings tried', true).then(() => status(store.key ? 'Saved' : 'Saved on this device only'), e => status('Not saved: ' + e.message)), 800) }
 
-    const field = await new Field(made, table, phone ? 0.6 : 1).load(), cam = viewer.scene.mainCamera, size = table.number('ground', 'size')
+    const field = await new Field(made, table, phone ? 0.6 : 1).load(), cam = viewer.scene.mainCamera, size = table.number('land', 'size')
     cam.autoNearFar = false
     const controls = new MapControls(viewer, cam, canvas, {x0: -size / 2, x1: size / 2, z0: -size / 2, z1: size / 2}, 1.4, 190), target = new Vector3()
     controls.ground = (x, z) => field.land.height(x, z)
@@ -93,7 +95,7 @@ async function init() {
         // (nothing to see by itself: no choice of views)
         el('views').hidden = !has
         // what one sees: a made one's own words, else what the picture has to say
-        const n = String(Math.round(table.number('ground', 'size') / table.number('ground-cell', 'size'))), fill: Record<string, string> = {shown: String(GROUND_PIECE), all: n, size: String(table.number('ground', 'size'))}
+        const n = String(Math.round(table.number('land', 'size') / table.number('ground-cell', 'size'))), fill: Record<string, string> = {shown: String(GROUND_PIECE), all: n, size: String(table.number('land', 'size'))}
         el('note').textContent = at.see && (on || !has) ? at.see.replace(/\{(\w+)\}/g, (_, k) => fill[k]) : noted
         el('note').hidden = on && o !== shown && !at.see
         // the parts named in the picture: each opens its own item; the one set is marked
@@ -122,6 +124,7 @@ async function init() {
             // (what was changed while only the item was on show)
             if (late) { late = false; apply() }
         }
+        values()
         seen = at.id
         looked = ''
         viewer.renderManager.resetShadows()
@@ -208,6 +211,30 @@ async function init() {
     }
 
     /** a material's insides, off the one on show: its photos, how it shines */
+    /** ground is a grid of numbers: they are shown, lying as the picture does (its far corner on top, seen from the sunny side) */
+    function values() {
+        const g = alone.piece, box = el('values')
+        if (!g) { box.replaceChildren(); return }
+        const {land, from: first, cells, mark} = g, cell = (down: number, along: number): [number, number] => [first + cells - 1 - along, first + cells - 1 - down], of = (x: number, z: number) => land.level[z * land.n + x]
+        if (cells > 16) {
+            // too many to read: a dot for each, lighter the higher
+            const c = document.createElement('canvas'), k = c.getContext('2d')!, img = k.createImageData(cells, cells), low = Math.min(...land.level), high = Math.max(...land.level)
+            c.width = c.height = cells
+            for (let r = 0; r < cells; r++) for (let a = 0; a < cells; a++) { const v = 30 + 225 * (of(...cell(r, a)) - low) / Math.max(0.001, high - low), n = (r * cells + a) * 4; img.data.set([v, v, v, 255], n) }
+            k.putImageData(img, 0, 0)
+            c.setAttribute('aria-label', 'The height of every cell, lighter where it is higher')
+            box.replaceChildren(make('h2', '', 'As it is kept: a grid of heights'), c, make('p', '', `One dot for each of its ${cells} × ${cells} = ${(cells * cells).toLocaleString('en')} cells, lighter where it is higher: from ${+low.toFixed(2)} to ${+high.toFixed(2)} m. The gentle waves are added after.`))
+            return
+        }
+        const top = Math.max(...land.level.map(Math.abs)) || 1, grid = make('div', 'cells')
+        grid.style.gridTemplateColumns = `repeat(${cells}, 1fr)`
+        for (let r = 0; r < cells; r++) for (let a = 0; a < cells; a++) {
+            const [x, z] = cell(r, a), v = of(x, z), b = make('span', mark && mark[0] === x && mark[1] === z ? 'mark' : '', String(+v.toFixed(2)))
+            b.style.background = v > 0 ? `rgba(217, 154, 32, ${0.55 * v / top})` : v < 0 ? `rgba(59, 68, 136, ${0.45 * -v / top})` : '#fff'
+            grid.append(b)
+        }
+        box.replaceChildren(make('h2', '', 'As it is kept: a grid of heights'), grid, make('p', '', 'One number for each cell in the picture, its height in metres, lying the same way round. The marked one is the marked cell. Each cell also keeps its edge and what grows on it.'))
+    }
     function inside() {
         const box = el('inside')
         box.replaceChildren()

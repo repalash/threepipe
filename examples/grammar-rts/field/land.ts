@@ -36,7 +36,7 @@ export interface LandLike {
 }
 export const landLike = (t: Table): LandLike => ({
     shape: shapeOf(t.choice('ground-cell', 'shape')), edge: edgeOf(t.choice('ground-cell', 'edge')),
-    size: t.number('ground', 'size'), cell: t.number('ground-cell', 'size'), step: t.number('ground-cell', 'step'), bank: t.number('edge-bank', 'width'), upright: t.number('edge-step', 'width'),
+    size: t.number('land', 'size'), cell: t.number('ground-cell', 'size'), step: t.number('ground-cell', 'step'), bank: t.number('edge-bank', 'width'), upright: t.number('edge-step', 'width'),
     rolling: t.number('land', 'rolling'), hill: t.number('land', 'hill'), terrace: t.number('land', 'terrace'), hollow: t.number('land', 'hollow'),
 })
 

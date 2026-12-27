@@ -16,7 +16,7 @@ async function init() {
     if (q.get('clean') === '1') document.body.classList.add('clean')
     const made = await makeViewer(canvas, phone, Number(q.get('frames')) || (phone ? 12 : 24)), {viewer} = made
 
-    const table = await loadTable(), field = await new Field(made, table, Number(q.get('dense')) || (phone ? 0.6 : 1)).load(), SIZE = table.number('ground', 'size')
+    const table = await loadTable(), field = await new Field(made, table, Number(q.get('dense')) || (phone ? 0.6 : 1)).load(), SIZE = table.number('land', 'size')
 
     // ── the view: the cottage scene's lens and tilt to start with, over a map
     const cam = viewer.scene.mainCamera

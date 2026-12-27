@@ -1485,22 +1485,12 @@
    "kind": "place",
    "from": "table",
    "says": "Cells side by side, one smooth surface through all their heights.",
-   "see": "A piece of the ground, {shown} × {shown} of its {all} × {all} cells, some set higher or lower. The white lines show the cells; the game never does.",
+   "see": "A piece of the ground: {shown} × {shown} cells, some set higher or lower. The white lines show the cells; the game never does.",
    "made": [
     {
      "item": "ground-cell"
     }
    ],
-   "settings": {
-    "size": {
-     "value": 256,
-     "min": 32,
-     "max": 1024,
-     "step": 32,
-     "label": "Size",
-     "unit": "m"
-    }
-   },
    "code": {
     "type": "Mesh",
     "is": "Meshes, one for every 32 m, made from the cells",
@@ -1521,6 +1511,14 @@
     }
    ],
    "settings": {
+    "size": {
+     "value": 256,
+     "min": 32,
+     "max": 1024,
+     "step": 32,
+     "label": "Size of the map, a side",
+     "unit": "m"
+    },
     "rolling": {
      "value": 0.6,
      "min": 0,

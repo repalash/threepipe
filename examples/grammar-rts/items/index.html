@@ -41,6 +41,11 @@
         #tags button { position: absolute; left: 0; top: 0; pointer-events: auto; height: 30px; min-height: 30px; padding: 0 10px; font-size: 13px; border-radius: 15px; white-space: nowrap; background: #ffffffe8; }
         #tags button[aria-current=true] { background: #3b4488; border-color: #3b4488; color: #fff; }
         body.clean #tags, body.clean #lines, body.clean #names { display: none; }
+        .cells { display: grid; gap: 2px; max-width: 420px; font-size: 12px; font-variant-numeric: tabular-nums; }
+        .cells span { aspect-ratio: 1; display: grid; place-items: center; border: 1px solid #d9dcea; border-radius: 4px; min-width: 0; }
+        .cells .mark { outline: 3px solid #3b4488; font-weight: 700; }
+        #values canvas { width: 100%; max-width: 300px; display: block; border-radius: 8px; image-rendering: pixelated; }
+        #values p { color: #5b6080; font-size: 14px; }
         #views { position: absolute; left: 12px; top: calc(12px + env(safe-area-inset-top)); display: flex; border-radius: 12px; overflow: hidden; border: 1px solid #c4c8dc; background: #fff; }
         #views button { border: 0; border-radius: 0; min-height: 42px; padding: 0 14px; font-size: 15px; }
         #views button[aria-pressed=true] { background: #3b4488; color: #fff; }
@@ -137,6 +142,7 @@
     <p id="waits" role="status" hidden></p>
     <p id="from"></p>
     <div id="inside"></div>
+    <div id="values"></div>
     <div id="made"></div>
     <div id="used"></div>
     <div id="settings"></div>

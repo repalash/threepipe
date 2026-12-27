@@ -41,6 +41,8 @@ export class Alone {
     private _target: WebGLRenderTarget
     private _raw = new Uint16Array(SIZE * SIZE * 4)
     private _image = new ImageData(SIZE, SIZE)
+    /** the cells behind the picture, when it is of ground: the part shown, from which cell and how many a side */
+    piece: {land: Land, from: number, cells: number, mark?: [number, number]} | null = null
     /** parts of it to be named in the picture, and where */
     tags: {id: string, at: Vector3}[] = []
     /** what it shows now */
@@ -67,6 +69,7 @@ export class Alone {
     show(i: Item, object?: Object3D): boolean {
         // (the one made before is done with: its shape, not its material)
         this.tags = []
+        this.piece = null
         const old = this._own, made = this._make(i)
         this._own = made ?? undefined
         old?.removeFromParent()
@@ -86,7 +89,7 @@ export class Alone {
             this._turn = land || i.id.startsWith('edge-') ? -0.6 : 0.6
             this._tilt = land ? 0.62 : 0.42
         }
-        if (!this.tags.length) { const l = i.id === 'land' ? new Land(landLike(this._table), false) : null; this.tags = placeNames(i.id, this._object, this._box, l ? (x, z) => l.surface(x, z)[0] * TALLER : undefined) }
+        if (!this.tags.length) { const l = i.id === 'land' ? this.piece!.land : null; this.tags = placeNames(i.id, this._object, this._box, l ? (x, z) => l.surface(x, z)[0] * TALLER : undefined) }
         this._sun.intensity = i.id === 'sky' ? 0.0001 : this._table.number('sun', 'strength')
         this._sky.intensity = i.id === 'sun' ? 0.0001 : this._table.number('sky', 'strength') * 1.4
         return true
@@ -288,12 +291,13 @@ export class Alone {
                 else if (a >= 1 && b < -3) up.push({x, z, height: like.step})
             }
             l.change(up)
+            this.piece = {land: l, from: 10 - GROUND_PIECE / 2, cells: GROUND_PIECE, mark: [8, 6]}
             const o = this._block(l, -half, -half, half, half, 120, c * 0.4), lines = this._lines(l, half)
             o.add(lines)
             this.tags.push({id: 'ground-cell', at: new Vector3(-c * 1.5, l.surface(-c * 1.5, -c * 3.5)[0], -c * 3.5)})
             return o
         }
-        case 'land': { const s = t.number('ground', 'size') / 2; return this._block(new Land(landLike(t), false), -s, -s, s, s, 128, 6, TALLER) }
+        case 'land': { const s = t.number('land', 'size') / 2; const l = new Land(landLike(t), false); this.piece = {land: l, from: 0, cells: l.n}; return this._block(l, -s, -s, s, s, 128, 6, TALLER) }
         case 'field': case 'world': case 'view': case 'game': case 'rules': case 'interface': return null
         default: return undefined
         }

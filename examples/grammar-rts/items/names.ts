@@ -61,7 +61,9 @@ export function seenBox(o: Object3D, out = new Box3()): Box3 {
 /** the places of an item's names, in the world */
 export function placeNames(id: string, o: Object3D, box: Box3, ground?: (x: number, z: number) => number): {id: string, at: Vector3}[] {
     const size = box.getSize(new Vector3())
-    return (NAMES[id] ?? []).map(({id: part, at, on, metres}) => {
+    // (what is off a small map has no place on it)
+    const there = (NAMES[id] ?? []).filter(({at, metres}) => !metres || !ground || at[0] > box.min.x && at[0] < box.max.x && at[2] > box.min.z && at[2] < box.max.z)
+    return there.map(({id: part, at, on, metres}) => {
         if (metres) { const p = new Vector3(...at); if (ground) p.y = ground(p.x, p.z); return {id: part, at: p.applyMatrix4(o.matrixWorld)} }
         const want = new Vector3(...at).multiply(size).add(box.min), best = want.clone()
         let near = Infinity
