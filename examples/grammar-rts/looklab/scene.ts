@@ -36,7 +36,7 @@ function patch(): World {
 type V3 = [number, number, number]
 
 /** A hewn board or post from a to b, w wide and h thick: worn edges lighter than its faces, never quite straight (UVs in metres) */
-function board(out: Tris, rand: () => number, a: Vector3, b: Vector3, w: number, h: number, up = new Vector3(0, 1, 0)) {
+export function board(out: Tris, rand: () => number, a: Vector3, b: Vector3, w: number, h: number, up = new Vector3(0, 1, 0)) {
     const d = b.clone().sub(a), len = d.length()
     d.divideScalar(len)
     const side = new Vector3().crossVectors(d, up).normalize(), top = new Vector3().crossVectors(side, d), e = min(w, h) * 0.2, steps = Math.max(2, Math.round(len / 0.4)), v0 = rand() * 5, tone = 0.86 + rand() * 0.28
@@ -59,7 +59,7 @@ function board(out: Tris, rand: () => number, a: Vector3, b: Vector3, w: number,
 }
 
 /** A laid stone: four uneven corners, a chamfer that catches the light, its sides into the ground */
-function flag(out: Tris, rand: () => number, x: number, z: number, w: number, d: number, y: number) {
+export function flag(out: Tris, rand: () => number, x: number, z: number, w: number, d: number, y: number) {
     const j = () => (rand() - 0.5) * 0.045, c = [[x + j(), z + j()], [x + j(), z + d + j()], [x + w + j(), z + d + j()], [x + w + j(), z + j()]], tone = 0.68 + rand() * 0.5
     const mx = x + w / 2, mz = z + d / 2, inn = c.map(([a, b]) => [a + Math.sign(mx - a) * 0.028, b + Math.sign(mz - b) * 0.028]), tilt = c.map(() => y + (rand() - 0.5) * 0.012)
     const uv = (a: number[]): [number, number] => [a[0] * 0.8 + tone * 7, a[1] * 0.8], top = inn.map((a, i): V3 => [a[0], tilt[i], a[1]])

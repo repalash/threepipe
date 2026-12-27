@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Gablecrown: look at each piece</title>
+    <link rel="help" type="text/plain" href="../../llms.txt" title="For agents: about threepipe, the source of this example and how to use it">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <script async src="https://unpkg.com/es-module-shims@1.6.3/dist/es-module-shims.js"></script>
+    <script type="importmap">
+    {
+        "imports": {
+          "threepipe": "./../../../dist/index.mjs",
+          "@threepipe/webgi-plugins": "./../../../plugins/webgi-plugins/dist/index.mjs"
+        }
+    }
+    </script>
+    <style>
+        * { box-sizing: border-box; }
+        html, body { height: 100%; margin: 0; overflow: hidden; background: #dfe6ee; color: #23263a; font: 16px/1.35 system-ui, sans-serif; }
+        body { display: flex; flex-direction: column; height: 100dvh; }
+        #stage { position: relative; flex: 1; min-height: 0; }
+        #canvas-container, #mcanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+        #busy { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); padding: 7px 14px; border-radius: 99px; background: rgba(255, 255, 255, .92); font-size: 14px; white-space: nowrap; transition: opacity .25s; pointer-events: none; }
+        #busy.off { opacity: 0; }
+        #panel { flex: none; background: #fff; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; box-shadow: 0 -2px 14px rgba(30, 34, 70, .13); z-index: 2; max-height: 62dvh; overflow-y: auto; }
+        button, select, .button { font: inherit; font-weight: 600; min-height: 44px; border: 1px solid #c4c8dc; border-radius: 11px; background: #fff; color: inherit; cursor: pointer; padding: 0 12px; }
+        button:disabled { opacity: .45; }
+        button:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid #8b95e6; outline-offset: 1px; }
+        button[aria-pressed=true] { background: #3b4488; border-color: #3b4488; color: #fff; }
+        #finished[aria-pressed=true] { background: #1d8a4d; border-color: #1d8a4d; }
+        .bar { display: flex; gap: 8px; align-items: stretch; }
+        .bar > * { flex: 1; min-width: 0; }
+        #prev, #next { flex: 0 0 54px; font-size: 24px; padding: 0; line-height: 1; }
+        #where { text-align: center; text-align-last: center; text-overflow: ellipsis; }
+        #facts { font-size: 13px; color: #5b6080; text-align: center; }
+        #text { font: inherit; width: 100%; height: 84px; resize: none; border: 1px solid #c4c8dc; border-radius: 11px; padding: 10px 12px; background: #fbfbfe; color: inherit; }
+        #files { display: flex; gap: 8px; overflow-x: auto; }
+        #files:empty { display: none; }
+        #files > div { position: relative; flex: none; width: 84px; font-size: 11px; text-align: center; }
+        #files .thumb { width: 84px; height: 64px; min-height: 0; padding: 0; border-radius: 9px; background: #eef0f8 center/cover; font-size: 12px; overflow: hidden; display: block; }
+        #files span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
+        #files .x { position: absolute; right: 0; top: 0; width: 32px; min-height: 32px; padding: 0; border: 0; border-radius: 0 9px 0 9px; background: rgba(35, 38, 58, .78); color: #fff; }
+        #status { font-size: 13px; color: #5b6080; min-height: 1.3em; text-align: center; }
+        #menu { position: fixed; inset: auto 14px calc(76px + env(safe-area-inset-bottom)) auto; z-index: 5; display: grid; gap: 6px; padding: 8px; border-radius: 14px; background: #fff; box-shadow: 0 6px 30px rgba(30, 34, 70, .32); width: 230px; }
+        #menu[hidden] { display: none; }
+        /* an iPad on its side, a computer: the panel at the right */
+        @media (min-width: 900px) and (orientation: landscape) {
+            body { flex-direction: row; }
+            #panel { width: 380px; max-height: none; align-content: start; padding: 18px; gap: 13px; box-shadow: -2px 0 14px rgba(30, 34, 70, .13); }
+            #text { height: 190px; }
+            #files { flex-wrap: wrap; }
+        }
+        /* a phone on its side: the panel narrow at the right */
+        @media (max-height: 520px) and (orientation: landscape) { body { flex-direction: row; } #panel { width: 290px; max-height: none; } }
+    </style>
+</head>
+<body>
+<div id="stage"><div id="canvas-container"><canvas id="mcanvas"></canvas></div><div id="busy">Loading…</div></div>
+<div id="panel">
+    <div class="bar"><button id="prev" aria-label="Previous piece">‹</button><select id="where" aria-label="Choose a piece"></select><button id="next" aria-label="Next piece">›</button></div>
+    <div id="facts"></div>
+    <div class="bar"><button id="look" aria-pressed="true">New look</button><button id="sketch" aria-pressed="false">Sketch</button><button id="finished" aria-pressed="false">Finished</button></div>
+    <textarea id="text" aria-label="Notes" placeholder="Notes: what should change?"></textarea>
+    <div id="files"></div>
+    <div class="bar"><button id="upload">Upload</button><button id="download">Download</button></div>
+    <div id="status" role="status"></div>
+</div>
+<div id="menu" hidden><button id="picture">Picture</button><button id="model">3D model (GLB)</button></div>
+<input id="file" type="file" multiple hidden accept="image/*,.glb,.gltf,.obj,.fbx,.blend,.zip,.pdf">
+<script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./stage.ts;./look.ts;./notes.ts;./model.ts;../board/items.ts"></script>
+</body>
+</html>

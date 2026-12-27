@@ -209,7 +209,8 @@ userApp.get('/api/my-posts', async (c) => {
 // hash only. Raw SQL with bound values (the table has no rules: the CRUD API refuses everyone).
 const SAVES_CORS = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'POST, OPTIONS', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400' }
 const KEY_RE = /^[A-Za-z0-9_-]{32,64}$/, SLOT_RE = /^[A-Za-z0-9_-]{1,24}$/
-const MAX_DATA = 1500000, MAX_SLOTS = 12
+// (a file's parts, slots `bf-<id>-<part>`, are counted apart from the saves: the review page's attachments)
+const MAX_DATA = 1500000, MAX_SLOTS = 12, MAX_PARTS = 120
 async function ownerOf(key) {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('gablecrown-save:' + key))
   return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join('')
@@ -247,7 +248,8 @@ userApp.post('/saves/put', async (c) => {
   const name = String(b.name ?? '').slice(0, 120), version = String(b.version ?? '').slice(0, 40)
   const db = c.get('$db')
   const have = rowsOf(await db.rawSQL({ q: 'SELECT slot FROM saves WHERE owner = ?', v: [owner] }).run()).map(r => r.slot)
-  if (!have.includes(b.slot) && have.length >= MAX_SLOTS) return savesJson(c, { error: `At most ${MAX_SLOTS} cloud saves a key: overwrite or delete one.` }, 409)
+  const part = b.slot.startsWith('bf-'), like = have.filter(s => s.startsWith('bf-') === part).length
+  if (!have.includes(b.slot) && like >= (part ? MAX_PARTS : MAX_SLOTS)) return savesJson(c, { error: part ? 'No room for more files: remove some first.' : `At most ${MAX_SLOTS} cloud saves a key: overwrite or delete one.` }, 409)
   await db.rawSQL({
     q: 'INSERT INTO saves (id, owner, slot, name, data, version, size) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (owner, slot) DO UPDATE SET name = excluded.name, data = excluded.data, version = excluded.version, size = excluded.size',
     v: [crypto.randomUUID(), owner, b.slot, name, b.data, version, b.data.length],

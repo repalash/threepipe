@@ -1,0 +1,243 @@
+import type {ICamera, ThreeViewer} from 'threepipe'
+import {RtsCamera} from '../view/camera.js'
+
+// A map's controls for a camera over a plane: the ground under your finger stays under it.
+//   touch: one finger moves, two pinch to zoom, twist to turn and move together; a double tap goes closer
+//   mouse: drag moves, the wheel zooms to the cursor, a right-drag turns and tilts
+//   trackpad: two fingers move, a pinch zooms; keys: arrows or WASD move, + and - zoom, Q and E turn
+// A move glides on a little when let go. flyTo() goes somewhere smoothly.
+
+interface View {x: number, z: number, dist: number, yaw: number, pitch: number}
+interface Finger {x: number, y: number}
+const {sin, cos, tan, exp, hypot, atan2, min, max, abs, PI} = Math
+const clamp = (v: number, a: number, b: number) => min(b, max(a, v))
+
+export class MapControls {
+    /** where the camera is going, and where it is */
+    readonly goal: View = {x: 0, z: 0, dist: 60, yaw: 0.18, pitch: 0.66}
+    private _at: View = {...this.goal}
+    private _fingers = new Map<number, Finger>()
+    private _grab: [number, number] | null = null
+    private _pinch: {span: number, angle: number, dist: number, yaw: number} | null = null
+    private _turn: {x: number, y: number, yaw: number, pitch: number} | null = null
+    private _speed = {x: 0, z: 0}
+    private _last = {x: 0, z: 0, t: 0}
+    private _tap = {t: 0, x: 0, y: 0}
+    private _press = {x: 0, y: 0, moved: false}
+    private _keys = new Set<string>()
+    private _ease = 16
+    private _time = 0
+
+    constructor(private _viewer: ThreeViewer, private _camera: ICamera, private _canvas: HTMLCanvasElement,
+        public bounds = {x0: -100, x1: 100, z0: -20, z1: 200}, public minDist = 7, public maxDist = 420) {
+        _camera.setInteractions(false, 'MapControls')
+        _canvas.style.touchAction = 'none'
+        _canvas.addEventListener('pointerdown', this._down)
+        addEventListener('pointermove', this._move)
+        addEventListener('pointerup', this._up)
+        addEventListener('pointercancel', this._up)
+        _canvas.addEventListener('contextmenu', e => e.preventDefault())
+        _canvas.addEventListener('wheel', this._wheel, {passive: false})
+        addEventListener('keydown', e => { if (!(e.target as HTMLElement).closest?.('input, textarea, select') && !e.metaKey && !e.ctrlKey) this._keys.add(e.key.toLowerCase()) })
+        addEventListener('keyup', e => this._keys.delete(e.key.toLowerCase()))
+        addEventListener('blur', () => this._keys.clear())
+        _viewer.addEventListener('preFrame', this._frame)
+    }
+
+    get distance() { return this._at.dist }
+
+    /** goes there smoothly (or at once) */
+    flyTo(to: Partial<View>, now = false) {
+        Object.assign(this.goal, to)
+        this._speed.x = this._speed.z = 0
+        this._limit()
+        this._ease = 5.5
+        if (now) Object.assign(this._at, this.goal)
+        this._apply()
+    }
+
+    /** the ground under a point of the screen, for a view */
+    private _ground(px: number, py: number, v: View): [number, number] {
+        const r = this._canvas.getBoundingClientRect(), t = tan((this._camera.fov ?? 26) * PI / 360)
+        const nx = ((px - r.left) / r.width * 2 - 1) * t * r.width / r.height, ny = (1 - (py - r.top) / r.height * 2) * t
+        const cp = cos(v.pitch), sp = sin(v.pitch), sy = sin(v.yaw), cy = cos(v.yaw)
+        // the camera's forward, right and up (it looks at (x, 0, z) from (sin yaw, -cos yaw) behind and above)
+        const f = [-sy * cp, -sp, cy * cp], right = [-cy, 0, -sy], up = [-sy * sp, cp, cy * sp]
+        const d = f.map((c, i) => c + right[i] * nx + up[i] * ny)
+        const o = [v.x + sy * cp * v.dist, sp * v.dist, v.z - cy * cp * v.dist]
+        // (toward the horizon the ground runs away: at most a few times the distance)
+        const k = o[1] / max(0.12, -d[1])
+        return [o[0] + d[0] * k, o[2] + d[2] * k]
+    }
+
+    private _hold(px: number, py: number) {
+        if (!this._grab) return
+        const [x, z] = this._ground(px, py, this.goal)
+        this.goal.x += this._grab[0] - x
+        this.goal.z += this._grab[1] - z
+    }
+
+    private _limit() {
+        const g = this.goal, b = this.bounds
+        g.x = clamp(g.x, b.x0, b.x1)
+        g.z = clamp(g.z, b.z0, b.z1)
+        g.dist = clamp(g.dist, this.minDist, this.maxDist)
+        g.pitch = clamp(g.pitch, 0.3, 1.45)
+    }
+
+    private _start() {
+        const f = [...this._fingers.values()]
+        this._pinch = null
+        if (!f.length) { this._grab = null; return }
+        const [a, b] = f, mx = b ? (a.x + b.x) / 2 : a.x, my = b ? (a.y + b.y) / 2 : a.y
+        // stop where it is, not where it was going
+        Object.assign(this.goal, this._at)
+        this._speed.x = this._speed.z = 0
+        this._grab = this._ground(mx, my, this.goal)
+        if (b) this._pinch = {span: max(20, hypot(a.x - b.x, a.y - b.y)), angle: atan2(b.y - a.y, b.x - a.x), dist: this.goal.dist, yaw: this.goal.yaw}
+    }
+
+    private _down = (e: PointerEvent) => {
+        ;(document.activeElement as HTMLElement | null)?.blur?.()
+        this._press = {x: e.clientX, y: e.clientY, moved: this._fingers.size > 0}
+        if (e.pointerType === 'mouse' && (e.button === 2 || e.ctrlKey)) {
+            Object.assign(this.goal, this._at)
+            this._turn = {x: e.clientX, y: e.clientY, yaw: this.goal.yaw, pitch: this.goal.pitch}
+            return
+        }
+        if (this._fingers.size >= 2) return
+        this._fingers.set(e.pointerId, {x: e.clientX, y: e.clientY})
+        this._last = {x: this._at.x, z: this._at.z, t: performance.now()}
+        this._start()
+    }
+
+    private _move = (e: PointerEvent) => {
+        const g = this.goal
+        if (this._turn) {
+            g.yaw = this._turn.yaw + (e.clientX - this._turn.x) * 0.006
+            g.pitch = this._turn.pitch + (e.clientY - this._turn.y) * 0.004
+            this._limit()
+            this._now()
+            return
+        }
+        const p = this._fingers.get(e.pointerId)
+        if (!p) return
+        if (hypot(e.clientX - this._press.x, e.clientY - this._press.y) > 8) this._press.moved = true
+        p.x = e.clientX
+        p.y = e.clientY
+        const [a, b] = [...this._fingers.values()]
+        if (b && this._pinch) {
+            const span = max(20, hypot(a.x - b.x, a.y - b.y))
+            let turn = atan2(b.y - a.y, b.x - a.x) - this._pinch.angle
+            if (turn > PI) turn -= 2 * PI
+            if (turn < -PI) turn += 2 * PI
+            g.dist = clamp(this._pinch.dist * this._pinch.span / span, this.minDist, this.maxDist)
+            // (a small twist is only an unsteady pinch)
+            g.yaw = this._pinch.yaw - (abs(turn) > 0.12 ? turn - Math.sign(turn) * 0.12 : 0)
+            this._hold((a.x + b.x) / 2, (a.y + b.y) / 2)
+        } else this._hold(a.x, a.y)
+        this._limit()
+        const now = performance.now(), dt = now - this._last.t
+        if (dt > 12) {
+            const k = min(1, dt / 60)
+            this._speed.x += ((g.x - this._last.x) / dt - this._speed.x) * k
+            this._speed.z += ((g.z - this._last.z) / dt - this._speed.z) * k
+            this._last = {x: g.x, z: g.z, t: now}
+        }
+        this._now()
+    }
+
+    private _up = (e: PointerEvent) => {
+        if (e.pointerType === 'mouse') this._turn = null
+        if (!this._fingers.delete(e.pointerId)) return
+        const {x, z} = this._speed, late = performance.now() - this._last.t > 80
+        const now = performance.now()
+        if (!this._fingers.size && !this._press.moved && e.type === 'pointerup') {
+            // a second tap in the same place: closer
+            if (now - this._tap.t < 320 && hypot(e.clientX - this._tap.x, e.clientY - this._tap.y) < 30) {
+                this._zoom(e.clientX, e.clientY, 0.5)
+                this._ease = 8
+                this._tap.t = 0
+            } else this._tap = {t: now, x: e.clientX, y: e.clientY}
+        }
+        if (this._fingers.size) this._start()
+        else {
+            this._grab = null
+            this._pinch = null
+            // the glide
+            if (this._press.moved && !late) this._speed = {x, z}
+            else this._speed = {x: 0, z: 0}
+        }
+    }
+
+    /** nearer or farther by a factor, the ground at a point of the screen staying there */
+    private _zoom(px: number, py: number, k: number) {
+        const g = this.goal, at = this._ground(px, py, g)
+        g.dist = clamp(g.dist * k, this.minDist, this.maxDist)
+        const [x, z] = this._ground(px, py, g)
+        g.x += at[0] - x
+        g.z += at[1] - z
+        this._speed.x = this._speed.z = 0
+        this._limit()
+        this._viewer.setDirty()
+    }
+
+    private _device = {wheelDevice: null as 'mouse' | 'trackpad' | null}
+    private _wheel = (e: WheelEvent) => {
+        e.preventDefault()
+        const px = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1
+        this._ease = 16
+        if (e.ctrlKey) return this._zoom(e.clientX, e.clientY, exp(clamp(e.deltaY * px, -60, 60) * 0.012))
+        // (the game's own way to tell a trackpad from a wheel: view/camera.ts)
+        if (RtsCamera.prototype.wheelSource.call(this._device as unknown as RtsCamera, e) === 'mouse') return this._zoom(e.clientX, e.clientY, exp(clamp(e.deltaY * px, -240, 240) * 0.0016))
+        const g = this.goal, r = this._canvas.getBoundingClientRect(), mx = r.left + r.width / 2, my = r.top + r.height / 2
+        const a = this._ground(mx, my, g), b = this._ground(mx + e.deltaX * px, my + e.deltaY * px, g)
+        g.x += b[0] - a[0]
+        g.z += b[1] - a[1]
+        this._limit()
+        this._viewer.setDirty()
+    }
+
+    /** the camera where the hand has put it, without easing */
+    private _now() {
+        this._ease = 16
+        Object.assign(this._at, this.goal)
+        this._apply()
+    }
+
+    private _apply() {
+        const v = this._at, c = this._camera, cp = cos(v.pitch)
+        c.target.set(v.x, 0, v.z)
+        c.position.set(v.x + sin(v.yaw) * cp * v.dist, sin(v.pitch) * v.dist, v.z - cos(v.yaw) * cp * v.dist)
+        c.setDirty()
+    }
+
+    private _frame = () => {
+        const now = performance.now(), dt = min(0.05, (now - this._time) / 1000), g = this.goal, v = this._at
+        this._time = now
+        if (this._keys.size) {
+            const k = this._keys, right = +(k.has('arrowright') || k.has('d')) - +(k.has('arrowleft') || k.has('a')), ahead = +(k.has('arrowup') || k.has('w')) - +(k.has('arrowdown') || k.has('s'))
+            const step = g.dist * 0.7 * dt
+            g.x += (-cos(g.yaw) * right - sin(g.yaw) * ahead) * step
+            g.z += (-sin(g.yaw) * right + cos(g.yaw) * ahead) * step
+            g.yaw += (+k.has('e') - +k.has('q')) * 1.2 * dt
+            g.dist *= exp((+k.has('-') - +(k.has('+') || k.has('='))) * 1.4 * dt)
+            this._limit()
+        }
+        if (!this._fingers.size && (this._speed.x || this._speed.z)) {
+            g.x += this._speed.x * dt * 1000
+            g.z += this._speed.z * dt * 1000
+            const f = exp(-dt * 4.5)
+            this._speed.x *= f
+            this._speed.z *= f
+            if (hypot(this._speed.x, this._speed.z) * 1000 < g.dist * 0.004) this._speed.x = this._speed.z = 0
+            this._limit()
+        }
+        const far = max(abs(g.x - v.x), abs(g.z - v.z)) / g.dist + abs(g.dist - v.dist) / g.dist + abs(g.yaw - v.yaw) + abs(g.pitch - v.pitch)
+        if (far < 1e-5) return
+        const k = far < 4e-4 ? 1 : 1 - exp(-dt * this._ease)
+        for (const n of ['x', 'z', 'yaw', 'pitch'] as const) v[n] += (g[n] - v[n]) * k
+        v.dist *= (g.dist / v.dist) ** k
+        this._apply()
+    }
+}

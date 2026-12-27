@@ -7,6 +7,8 @@ import {curve} from '../looklab/picture.js'
 import {dressMaterial, KIND, STRENGTH, SUN} from '../looklab/style.js'
 import {dress} from './dress.js'
 import {Ledger, slug} from './ledger.js'
+import {MapControls} from './map-controls.js'
+import {Store} from './store.js'
 import {batched, CULTURES, type Group, type Item, makeItems} from './items.js'
 
 // Everything Gablecrown draws, laid out on one plane in the game's look (looklab): each kind of building at every age,
@@ -54,8 +56,12 @@ async function init() {
     viewer.scene.addObject(sun, {addToRoot: true})
     viewer.scene.addObject(sky, {addToRoot: true})
 
-    const ledger = await new Ledger().load()
+    const store = new Store(), ledger = await new Ledger(store).load()
     const made = await makeItems(viewer, culture, s => { info.textContent = s })
+
+    // what Palash marked on the review page counts over the grammars' own word
+    const marked: Record<string, {finished?: boolean}> = JSON.parse(await store.get('board-notes').catch(() => null) ?? '{}')
+    for (const g of made.groups) for (const i of g.items) i.final = marked[slug(g.name) + '/' + slug(i.name)]?.finished ?? i.final
 
     // ── laid out: a section a band, its groups in rows of up to about 95 m, from the front (-z) back; +x is left
     interface Placed {item: Item, group: Group, id: string, code: string, x: number, z: number, h: number, tag: HTMLElement}
@@ -118,6 +124,9 @@ async function init() {
     cam.near = 1
     cam.far = 900
     cam.fov = 26
+    cam.updateProjectionMatrix()
+    const map = new MapControls(viewer, cam, el('mcanvas') as HTMLCanvasElement, {x0: -WIDE / 2 - 10, x1: WIDE / 2 + 10, z0: -12, z1: z + 6})
+    let first = true
     const fit = (b: Box3, pitch = 38 * Math.PI / 180) => {
         const s = b.getSize(new Vector3()), aspect = innerWidth / innerHeight, t = Math.tan(26 * Math.PI / 360)
         b.getCenter(target).setY(1)
@@ -127,10 +136,8 @@ async function init() {
         if (across < s.x) target.x = b.max.x - across / 2
         const dist = Math.max(across / (2 * t * aspect) * 1.08, (s.z * 0.75 + s.y) / (2 * t) * 1.15, 18), yaw = 0.18
         target.z -= dist * 0.06
-        cam.target.copy(target)
-        cam.position.set(target.x + Math.sin(yaw) * Math.cos(pitch) * dist, target.y + Math.sin(pitch) * dist, target.z - Math.cos(yaw) * Math.cos(pitch) * dist)
-        cam.updateProjectionMatrix()
-        cam.setDirty()
+        map.flyTo({x: target.x, z: target.z, dist, yaw, pitch}, first)
+        first = false
     }
     let shadowKey = '', named = true
     const light = () => {
@@ -172,7 +179,7 @@ async function init() {
         card.replaceChildren(...[
             ['b', `${p.code} ${p.group.name}: ${p.item.name}`], ['span', `Stage: ${ledger.stage(p.id, p.item)}`], ['span', `Improved: ${say(e.passes, 'pass', 'passes')}`],
             ['span', `Looked at by agents: ${say(e.agents, 'time')}`], ['span', `Looked at by you: ${say(e.you, 'time')}`], ...e.note ? [['small', e.note]] : [],
-        ].map(([t, text]) => Object.assign(document.createElement(t), {textContent: text})))
+        ].map(([t, text]) => Object.assign(document.createElement(t), {textContent: text})), Object.assign(document.createElement('a'), {href: '../review/index.html?piece=' + p.id, textContent: 'Open it on its own'}))
     }
     const tap = (p: Placed) => { if (open_ === p.id && !card.hidden) card.hidden = true; else { look(p); showCard(p) } }
     placed.forEach(p => { p.tag.onclick = () => tap(p) })
@@ -224,7 +231,7 @@ async function init() {
     let draws = 0
     const count = (o: Object3D) => { if ((o as any).isMesh) draws++ }
     for (const l of Object.values(layers)) l.traverse(count)
-    ;(window as any).__board = {viewer, fit: (s: string) => fit(sections.get(s) ?? all), setShow, next, ledger, ids: placed.map(p => p.id), kinds: made.groups.map(g => [slug(g.name), g.section, g.items.map(i => slug(i.name))]), pieces: placed.length, final: done.length, draws, groups: heads.length,
+    ;(window as any).__board = {viewer, fit: (s: string) => fit(sections.get(s) ?? all), setShow, next, map, ledger, ids: placed.map(p => p.id), kinds: made.groups.map(g => [slug(g.name), g.section, g.items.map(i => slug(i.name))]), pieces: placed.length, final: done.length, draws, groups: heads.length,
         get progress() { return {frame: viewer.renderManager.frameCount} }}
 }
 

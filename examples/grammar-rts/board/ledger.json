@@ -430,7 +430,7 @@
   }
  },
  "agents": {
-  "homestead/hearth": 5,
+  "homestead/hearth": 6,
   "homestead/kiln": 5,
   "homestead/guild": 5,
   "homestead/crown": 5,
@@ -441,7 +441,7 @@
   "field/tilled": 4,
   "field/growing": 4,
   "field/ripening": 4,
-  "field/ripe": 4,
+  "field/ripe": 5,
   "granary/hearth": 4,
   "granary/kiln": 4,
   "granary/guild": 4,
@@ -507,7 +507,7 @@
   "hewers/hearth": 3,
   "hewers/kiln": 3,
   "hewers/guild": 3,
-  "hewers/crown": 3,
+  "hewers/crown": 4,
   "pikewards/kiln": 3,
   "pikewards/guild": 3,
   "pikewards/crown": 3,
@@ -525,7 +525,7 @@
   "animals/galloping": 1,
   "animals/grazing": 1,
   "animals/deer": 1,
-  "trees/english-oak": 1,
+  "trees/english-oak": 2,
   "trees/european-beech": 1,
   "trees/silver-birch": 1,
   "trees/scots-pine": 1,
@@ -542,9 +542,9 @@
   "bushes/large-shrub": 1,
   "bushes/garden-tree": 1,
   "bushes/berry-bush": 1,
-  "hearthhall/hearth": 1,
+  "hearthhall/hearth": 2,
   "hearthhall/kiln": 1,
-  "hearthhall/guild": 1,
+  "hearthhall/guild": 2,
   "hearthhall/crown": 1
  }
 }

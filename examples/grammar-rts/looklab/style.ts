@@ -18,6 +18,8 @@ export interface Surface {
     ref?: number
     /** metres one repeat of the surface's texture covers (thatch: its strokes and courses are laid in metres) */
     span?: number
+    /** the way up the slope in the texture's coordinates (thatch; default [0, 1], from 0 at the eave: with it given, any start) */
+    up?: [number, number]
     /** the bank's line on the world's z, for water: the pale water is along it (none: open water) */
     shore?: number
 }
@@ -39,6 +41,7 @@ uniform float labSun;
 uniform int labKind;
 uniform float labRef;
 uniform float labSpan;
+uniform vec3 labUp;
 uniform float labShore;
 uniform vec3 labClean;
 uniform vec3 labAccent;
@@ -120,7 +123,7 @@ vec3 labShadeAlbedo;
         if (labClean.r >= 0.0 || labKind == 9) {
             vec3 painted = labClean * detail * piece * (0.86 + 0.28 * brush);
 #ifdef USE_MAP
-            if (labKind == 9) painted = labThatch(vMapUv * labSpan, smoothstep(0.80, 0.95, abs(normalize(cross(dFdx(labWorld), dFdy(labWorld))).y))) * mix(1.0, piece, 0.6);
+            if (labKind == 9) painted = labThatch(vec2(dot(vMapUv, vec2(labUp.y, -labUp.x)), dot(vMapUv, labUp.xy)) * labSpan + vec2(0.0, labUp.z), smoothstep(0.80, 0.95, abs(normalize(cross(dFdx(labWorld), dFdy(labWorld))).y))) * mix(1.0, piece, 0.6);
 #endif
             base = mix(base, painted, labSimple);
         }
@@ -177,7 +180,7 @@ export function dressMaterial(m: IMaterial, s: Surface) {
     m.registerMaterialExtensions?.([{
         extraUniforms: {
             labShade: STRENGTH.shade, labWhites: STRENGTH.whites, labGreens: STRENGTH.greens, labSimple: STRENGTH.simple, labAccents: STRENGTH.accents, labSun: SUN,
-            labKind: {value: s.kind}, labRef: {value: s.ref ?? 0.2}, labSpan: {value: s.span ?? 1.76}, labShore: {value: s.shore ?? -1e6}, labClean: {value: linear(s.clean)}, labAccent: {value: linear(s.accent)},
+            labKind: {value: s.kind}, labRef: {value: s.ref ?? 0.2}, labSpan: {value: s.span ?? 1.76}, labUp: {value: new Vector3(...s.up ?? [0, 1], s.up ? 29.6 : 0)}, labShore: {value: s.shore ?? -1e6}, labClean: {value: linear(s.clean)}, labAccent: {value: linear(s.accent)},
         },
         parsFragmentSnippet: PARS,
         shaderExtender: (shader: {fragmentShader: string}) => {
@@ -186,7 +189,7 @@ export function dressMaterial(m: IMaterial, s: Surface) {
                 .replace('#include <lights_physical_fragment>', SURFACE + '\n#include <lights_physical_fragment>')
                 .replace('vec3 totalDiffuse =', LIGHT + '\nvec3 totalDiffuse =')
         },
-        computeCacheKey: 'look-lab-2',
+        computeCacheKey: 'look-lab-3',
         isCompatible: () => true,
     } as MaterialExtension])
 }
