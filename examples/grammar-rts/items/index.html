@@ -46,6 +46,13 @@
         .cells button { aspect-ratio: 1; min-height: 0; padding: 0; border-radius: 5px; font-size: 13px; border: 1px solid #c4c8dc; }
         #values .choice { flex-wrap: wrap; margin: 0 0 10px; }
         .cells .mark { outline: 3px solid #3b4488; font-weight: 700; }
+        .place { display: flex; align-items: center; gap: 5px; padding: 5px 4px; border-radius: 10px; }
+        .place.on { background: #fff3c9; }
+        .place span:nth-child(1) { width: 18px; font-weight: 700; }
+        .place span:nth-child(2) { flex: 1; min-width: 0; white-space: nowrap; font-variant-numeric: tabular-nums; color: #5b6080; font-size: 14px; }
+        .place button { min-height: 40px; padding: 0 8px; font-size: 13.5px; white-space: nowrap; }
+        .place button[aria-pressed=true], #places .choice button[aria-pressed=true] { background: #ffd94a; border-color: #d9a91e; color: #3a2c00; }
+        #places p { color: #5b6080; font-size: 14px; }
         #values canvas { width: 100%; max-width: 300px; display: block; border-radius: 8px; image-rendering: pixelated; }
         #values p { color: #5b6080; font-size: 14px; }
         #views { position: absolute; left: 12px; top: calc(12px + env(safe-area-inset-top)); display: flex; border-radius: 12px; overflow: hidden; border: 1px solid #c4c8dc; background: #fff; }
@@ -148,6 +155,7 @@
     <div id="made"></div>
     <div id="used"></div>
     <div id="settings"></div>
+    <div id="places"></div>
     <div id="partly"></div>
     <div id="code"></div>
     <h2>Your notes</h2>

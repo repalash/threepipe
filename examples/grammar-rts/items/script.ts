@@ -6,7 +6,7 @@ import {makeViewer} from '../review/look.js'
 import {Notes} from '../review/notes.js'
 import {Alone, GROUND_PIECE} from './alone.js'
 import {Game} from './game.js'
-import {LOOK, PLACES} from './places.js'
+import {LOOK, ONE, type Place, PLACES, WALKERS} from './places.js'
 import {seenBox} from './names.js'
 import {Orbit} from './orbit.js'
 import {hold, preview, type Shown, spot} from './preview.js'
@@ -111,7 +111,7 @@ async function init() {
         const o = alone.object
         field.ground.root.visible = !on
         game.root.visible = !on
-        if (on) field.grass.root.visible = field.grains.root.visible = false
+        if (on) field.grass.root.visible = field.grains.root.visible = marker.visible = false
         else void inIt(all).then(() => { field.ground.root.visible = !orbit.on; looked = ''; viewer.renderManager.resetShadows(); viewer.setDirty() })
         if (shown) { shown.visible = on && o === shown; if (shown.visible) hold(shown) }
         viewer.scene.setBackgroundColor(on ? '#e9ecf5' : '#abb9c5')
@@ -141,6 +141,7 @@ async function init() {
             ssao.occlusionWorldRadius = around
             // (to where this item is seen: once for each, whatever was on show before)
             if (was || fresh) place()
+            spotLight()
             fresh = false
             // (what was changed while only the item was on show)
             if (late) { late = false; apply() }
@@ -160,6 +161,52 @@ async function init() {
         clearTimeout(wait)
         if (n.textContent === 'Putting the game together…') n.textContent = was
     }
+    // ── where a thing stands: seen, moved, turned, added and taken away on its page; kept with the settings tried
+    const PLACED = 'items-places'
+    game.moved = Object.fromEntries(Object.entries(JSON.parse(await store.get(PLACED).catch(() => null) ?? '{}') as Record<string, Place[]>).filter(([id, p]) => PLACES[id] && Array.isArray(p)))
+    /** the one looked at, and the one waiting for a tap on the ground */
+    let spotted = 0, placing: number | null = null, keepPlaces = 0
+    const marker = new Mesh(new TorusGeometry(1, 0.05, 6, 60).rotateX(Math.PI / 2), new UnlitMaterial({color: '#ffd94a'}) as any)
+    marker.visible = false
+    viewer.scene.addObject(marker as any, {addToRoot: true})
+    const spotLight = () => { const p = inGame && PLACES[at.id] && !WALKERS.includes(at.id) ? game.places(at.id)[spotted] : undefined; marker.visible = !!p; if (p) { marker.position.set(p[0], field.land.height(p[0], p[1]) + 0.12, p[1]); marker.scale.setScalar(1.4) } if (inGame) { el('note').textContent = placing === null ? where() : 'Tap the ground where it should stand. Drag to look elsewhere first.'; el('note').hidden = false } viewer.setDirty() }
+    const setPlaces = (list: Place[] | null) => {
+        if (list) game.moved[at.id] = list
+        else delete game.moved[at.id]
+        spotted = Math.max(0, Math.min(spotted, game.places(at.id).length - 1))
+        panel()
+        void game.sync(everything, false).then(() => { spotLight(); looked = ''; viewer.renderManager.resetShadows(); viewer.setDirty() })
+        clearTimeout(keepPlaces)
+        keepPlaces = window.setTimeout(() => void store.put(PLACED, JSON.stringify(game.moved), 'Items: where things stand', true).then(() => status(store.key ? 'Saved' : 'Kept in this browser only'), (e: Error) => status('Not saved: ' + e.message)), 700)
+    }
+    const toGame = () => { if (just) look(false) }
+    function placesOf() {
+        const box = el('places')
+        if (!PLACES[at.id] || WALKERS.includes(at.id)) { box.replaceChildren(...WALKERS.includes(at.id) ? [make('h2', '', 'Places'), make('p', '', 'They walk about, so they have no fixed place.')] : []); return }
+        const list = game.places(at.id), off = stage(at) === 'scratch', change = (f: (l: Place[]) => void) => { const l = game.places(at.id).map(p => [...p] as Place); f(l); setPlaces(l) }
+        const button = (text: string, label: string, f: () => void, on = false) => { const b = make('button', '', text) as HTMLButtonElement; b.disabled = off; b.setAttribute('aria-label', label); b.setAttribute('aria-pressed', String(on)); b.onclick = f; return b }
+        const rows = list.map(([x, z], k) => make('div', 'place' + (k === spotted && !off ? ' on' : ''), make('span', '', `${k + 1}`), make('span', '', `${x.toFixed(1)}, ${z.toFixed(1)}`),
+            button('Show', `Show number ${k + 1}`, () => { spotted = k; placing = null; toGame(); place(); spotLight(); panel() }),
+            button(placing === k ? 'Tap…' : 'Move', `Move number ${k + 1}`, () => { spotted = k; placing = placing === k ? null : k; toGame(); spotLight(); panel() }, placing === k),
+            ...at.id === 'pond' ? [] : [button('Turn', `Turn number ${k + 1} by an eighth`, () => { spotted = k; toGame(); change(l => { l[k][2] = ((l[k][2] ?? 0) + Math.PI / 4) % (Math.PI * 2) }) })],
+            ...ONE.includes(at.id) ? [] : [button('✕', `Take number ${k + 1} away`, () => { placing = null; toGame(); change(l => { l.splice(k, 1) }) })]))
+        box.replaceChildren(make('h2', '', `Places (${list.length})`),
+            make('p', '', off ? 'Where it will stand, once it is out of scratch: metres across and up from the middle of the map.' : 'Where each one stands: metres across and up from the middle of the map.'), ...rows,
+            make('div', 'choice', ...ONE.includes(at.id) ? [] : [button(placing === list.length ? 'Tap the ground' : 'Add one', 'Add one', () => { placing = placing === list.length ? null : list.length; toGame(); spotLight(); panel() }, placing === list.length)],
+                ...game.moved[at.id] ? [button('Back to the first places', 'Back to the first places', () => { placing = null; setPlaces(null) })] : []))
+    }
+    let press = {x: 0, y: 0}
+    canvas.addEventListener('pointerdown', e => { press = {x: e.clientX, y: e.clientY} })
+    canvas.addEventListener('pointerup', e => {
+        if (placing === null || !inGame || Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) return
+        const c = canvas.getBoundingClientRect(), p = field.under((e.clientX - c.left) / c.width * 2 - 1, 1 - (e.clientY - c.top) / c.height * 2), half = field.land.like.size / 2 - 2
+        if (!p || Math.abs(p.x) > half || Math.abs(p.z) > half) return
+        const l = game.places(at.id).map(o => [...o] as Place), k = placing, x = +p.x.toFixed(2), z = +p.z.toFixed(2)
+        l[k] = l[k] ? [x, z, l[k][2] ?? 0] : [x, z, 0]
+        spotted = k
+        placing = null
+        setPlaces(l)
+    })
     /** how far the villager or the scout on show sees: a ring round them, in the game */
     let sees: Mesh | null = null
     const ring = () => {
@@ -208,6 +255,8 @@ async function init() {
     let at = table.find(q.get('item') ?? '') ?? table.get('field'), shown: Object3D | undefined, turn = 0
     const go = (i: Item, push = true) => {
         at = i
+        spotted = 0
+        placing = null
         const s = new URLSearchParams({...Object.fromEntries(q), item: i.id})
         history[push ? 'pushState' : 'replaceState']({item: i.id}, '', '?' + s + store.tail)
         el('all').hidden = true
@@ -255,8 +304,8 @@ async function init() {
         place = () => {
             controls.touched = false
             // (a thing at its place in the game; a part where the thing made of it is)
-            const s = game.seenIn(at.id), now = s ? game.where(s) : null, there = now ? [now] : s ? PLACES[s] : undefined
-            controls.flyTo(there && s ? eye({...p, at: LOOK[s] ?? [there[0][0], there[0][1]], far: Math.max(p.far, s === at.id ? 0 : 16)}, shown ? tall : 1) : eye(p, shown ? tall : 1), true)
+            const s = game.seenIn(at.id), now = s ? game.where(s) : null, there = now ? [now] : s ? game.places(s).slice(spotted) : undefined
+            controls.flyTo(there?.length && s ? eye({...p, at: [there[0][0] + (LOOK[s]?.[0] ?? 0), there[0][1] + (LOOK[s]?.[1] ?? 0)], far: Math.max(p.far, s === at.id ? 0 : 16)}, shown ? tall : 1) : eye(p, shown ? tall : 1), true)
         }
         from = null
         fresh = true
@@ -388,6 +437,7 @@ async function init() {
         // those of its parts, and of theirs: the same settings, wherever a part is used
         const below = (i: Item, out = new Map<string, Item>()): Map<string, Item> => { for (const m of i.made ?? []) if (!out.has(m.item)) { const p = table.get(m.item); out.set(p.id, p); below(p, out) } return out }
         const parts = [...below(at).values()].filter(p => p.from === 'table' && Object.keys(p.settings ?? {}).length)
+        placesOf()
         el('partly').replaceChildren(...parts.length ? [make('details', '', make('summary', '', `Settings of its parts (${parts.length})`), make('p', '', 'A change here changes the part everywhere it is used.'),
             ...parts.map(p => make('section', '', make('h3', '', p.name), ...Object.entries(p.settings!).map(([k, s]) => row(p.id + '.' + k, s)))))] : [])
         // (a few: open; the whole world's: when asked for)

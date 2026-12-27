@@ -2,7 +2,8 @@ import {POND_AT} from '../field/land.js'
 
 // Where in the game each thing stands (game.ts): the approved cottage scene's places (looklab/scene.ts: its x + 1, its z - 3)
 
-type Place = [x: number, z: number, turn?: number]
+export type Place = [x: number, z: number, turn?: number]
+/** the first ones; Palash moves them on an item's page (kept with his settings, game.ts) */
 export const PLACES: Record<string, Place[]> = {
     'cottage': [[26, 22]], 'garden-fence': [[26, 22]], 'garden-path': [[26, 17.2]], 'paved-lane': [[26, 13.8]],
     'washing-line': [[29.6, 18.25]], 'cabbage-bed': [[22.11, 17.46]], 'flower-pot': [[25.05, 19.2], [27.1, 19.15]], 'garden-bench': [[28.5, 19.05]], 'water-barrel': [[22.02, 20.8]], 'wood-pile': [[30.55, 22.8]],
@@ -15,7 +16,11 @@ export const PLACES: Record<string, Place[]> = {
 export const THERE = new Set(['ground', 'map-shape', 'grass-blades', 'sand-soil', 'sand-grains', 'sun-light', 'sky-light', 'camera-view', 'field', 'world', 'gablecrown', 'cottage-with-garden'])
 /** parts of the game itself, not of its world: the world's own page is without them */
 export const OF_GAME = ['cottage', 'villager', 'scout']
-/** where to look for one that is not at its own middle */
-export const LOOK: Record<string, [x: number, z: number]> = {'garden-fence': [22, 15.6], 'paved-lane': [24, 13.8]}
+/** where to look for one that is not at its own middle: so far from it */
+export const LOOK: Record<string, [x: number, z: number]> = {'garden-fence': [-4, -6.4], 'paved-lane': [-2, 0]}
+/** they walk about: no places to give them */
+export const WALKERS = ['villager', 'scout']
+/** one only: the house is one piece, the land holds one pond */
+export const ONE = ['cottage', 'pond']
 /** nowhere yet, though it is a thing or a place: a stream has to cross the map, and to lower it */
 export const NOWHERE = ['stream', 'ground-cell']

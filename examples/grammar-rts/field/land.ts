@@ -37,10 +37,10 @@ export interface LandLike {
     hollow: number
     /** a round of sand, an exact one: its radius (0: none) */
     sand: number
-    /** a pond at `POND_AT` */
-    pond?: PondLike | null
+    /** a pond, and its middle */
+    pond?: PondLike & {at: [x: number, z: number]} | null
 }
-/** the pond's middle: past the cottage's lane, on nearly level ground */
+/** the pond's middle, if it is not moved: past the cottage's lane, on nearly level ground */
 export const POND_AT: [x: number, z: number] = [42, 3]
 /** the middle of that round */
 export const SAND_AT: [x: number, z: number] = [2, 6]
@@ -90,8 +90,8 @@ export class Land {
         this.sand = new Float32Array(sampled ? this.side * this.side : 0)
         if (like.sand > 0) this._shapes.push({of: circle(...SAND_AT, like.sand), about: [...SAND_AT, like.sand]})
         if (like.pond) {
-            const [x, z] = POND_AT, p = pond(like.pond), ground = this.surface(x, z)[0]
-            this.water = {at: POND_AT, side: like.pond.across * 1.3, level: ground + p.level}
+            const [x, z] = like.pond.at, p = pond(like.pond), ground = this.surface(x, z)[0]
+            this.water = {at: [x, z], side: like.pond.across * 1.3, level: ground + p.level}
             this._pond = (a, b) => p.bed(a - x, b - z)
             if (like.pond.sand > 0) this._shapes.push({of: (a, b) => p.sandy(a - x, b - z), about: [x, z, like.pond.across * 0.7 + like.pond.sand]})
         }
@@ -171,7 +171,7 @@ export class Land {
             const off = (t - low - 0.5) / Math.max(0.02, Math.hypot(gx, gz) / (l.step * l.cell)) + wander
             height += ((low + smooth(-wide, wide, off)) * l.step - height) * gathered
         }
-        return [height * this._rim(x, z, l.size) + this._waves(x, z) + (this._pond && Math.hypot(x - POND_AT[0], z - POND_AT[1]) < l.pond!.across ? this._pond(x, z) : 0), grown]
+        return [height * this._rim(x, z, l.size) + this._waves(x, z) + (this._pond && Math.hypot(x - l.pond!.at[0], z - l.pond!.at[1]) < l.pond!.across ? this._pond(x, z) : 0), grown]
     }
 
     private _sample(i0: number, j0: number, i1: number, j1: number) {

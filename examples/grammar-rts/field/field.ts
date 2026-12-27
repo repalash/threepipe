@@ -25,7 +25,7 @@ export class Field {
     grass!: Grass
     grains!: SandGrains
     private _soil!: PhysicalMaterial
-    private _in = {sand: true, pond: false}
+    private _in: {sand: boolean, pond: [x: number, z: number] | null} = {sand: true, pond: null}
     private _stood: Parameters<GroundMesh['clear']>[0] = []
     /** a sheet of water, where the land has any */
     water: Mesh | null = null
@@ -53,10 +53,10 @@ export class Field {
     /** the lawn's photo */
     get soilMap() { return this._map }
 
-    private _like() { const t = this.table, l = landLike(t); return {...l, sand: this._in.sand ? l.sand : 0, pond: this._in.pond ? pondLike(t) : null} }
-    /** what of the land is in: its round of sand, a pond */
-    compose(what: {sand: boolean, pond: boolean}) {
-        if (what.sand === this._in.sand && what.pond === this._in.pond) return
+    private _like() { const t = this.table, l = landLike(t); return {...l, sand: this._in.sand ? l.sand : 0, pond: this._in.pond ? {...pondLike(t), at: this._in.pond} : null} }
+    /** what of the land is in: its round of sand, a pond and where */
+    compose(what: {sand: boolean, pond: [x: number, z: number] | null}) {
+        if (what.sand === this._in.sand && String(what.pond) === String(this._in.pond)) return
         this._in = {...what}
         this.apply()
     }

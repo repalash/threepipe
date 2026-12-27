@@ -3,7 +3,7 @@ import {wholeFence} from '../board/garden.js'
 import {both, box, circle, type Outline} from '../field/border.js'
 import type {Field} from '../field/field.js'
 import {People, Townsfolk} from '../field/people.js'
-import {OF_GAME, PLACES, THERE} from './places.js'
+import {OF_GAME, type Place, PLACES, THERE, WALKERS} from './places.js'
 import {hold, preview, stones} from './preview.js'
 import type {Item, Table} from './table.js'
 
@@ -11,16 +11,22 @@ import type {Item, Table} from './table.js'
 // stages do (Palash moves them), and `sync` puts in and takes out by them. The places are the approved cottage scene's
 // (looklab/scene.ts: its x + 1, its z - 3), the cottage on the flat of the land.
 
-/** where a thing stands no grass grows through it */
-const CLEAR: Record<string, (x: number, z: number) => [Outline, number]> = {
-    'cottage': (x, z) => [box(x, z - 0.2, 7.9, 6.2), 5.2], 'garden-path': (x, z) => [box(x, z, 1.2, 4.7), 2.6], 'paved-lane': (x, z) => [box(x, z, 44, 2.3), 22.2], 'cabbage-bed': (x, z) => [box(x, z, 3.05, 1.95), 2],
-    'water-barrel': (x, z) => [both(circle(x, z - 0.4, 0.36), circle(x, z + 0.4, 0.36)), 1], 'wood-pile': (x, z) => [box(x, z, 1.4, 1.45), 1.2], 'flower-pot': (x, z) => [circle(x, z, 0.28), 0.5],
+/** where a thing stands no grass grows through it: its own shape about 0, 0, and how far that reaches */
+const CLEAR: Record<string, [Outline, number]> = {
+    'cottage': [box(0, -0.2, 7.9, 6.2), 5.4], 'garden-path': [box(0, 0, 1.2, 4.7), 2.6], 'paved-lane': [box(0, 0, 44, 2.3), 22.2], 'cabbage-bed': [box(0, 0, 3.05, 1.95), 2],
+    'water-barrel': [both(circle(0, -0.4, 0.36), circle(0, 0.4, 0.36)), 1], 'wood-pile': [box(0, 0, 1.4, 1.45), 1.2], 'flower-pot': [circle(0, 0, 0.28), 0.5],
 }
+/** a shape put at a place, turned as a thing there is */
+const put = (of: Outline, [x, z, turn = 0]: Place): Outline => { const c = Math.cos(turn), s = Math.sin(turn); return (a, b) => of(c * (a - x) - s * (b - z), s * (a - x) + c * (b - z)) }
 /** what is longer in the game than in its own picture */
 const WHOLE: Record<string, () => Promise<Object3D> | Object3D> = {'garden-fence': wholeFence, 'garden-path': () => stones(10, 1.12), 'paved-lane': () => stones(5, 44)}
 
 export class Game {
     readonly root = new Object3D()
+    /** those moved by hand, over the first ones */
+    moved: Record<string, Place[]> = {}
+    /** each thing as made: the first of them is it, the others its copies */
+    private _ones = new Map<string, Object3D>()
     private _things = new Map<string, Object3D>()
     private _turn = 0
     private _folk?: Townsfolk
@@ -31,11 +37,14 @@ export class Game {
         _viewer.scene.addObject(this.root as any, {addToRoot: true})
     }
 
+    /** where all of a kind stand now */
+    places(id: string): Place[] { return this.moved[id] ?? PLACES[id] ?? [] }
+
     /** out of scratch */
     has(id: string) { return this._stage(this._table.get(id)) !== 'scratch' }
 
     /** what stands in the world now, out of scratch, and how many of each */
-    get standing(): [id: string, count: number][] { return Object.entries(PLACES).filter(([id]) => !OF_GAME.includes(id) && this.has(id)).map(([id, at]) => [id, at.length]) }
+    get standing(): [id: string, count: number][] { return Object.entries(PLACES).filter(([id]) => !OF_GAME.includes(id) && this.has(id)).map(([id]) => [id, this.places(id).length] as [string, number]).filter(([, n]) => n) }
 
     /** where in the game an item is seen: itself or, a part, in what is made of it; null: nowhere yet */
     seenIn(id: string): string | null {
@@ -60,12 +69,12 @@ export class Game {
 
     /** The field and its things by the stages, as they are now; `all` false: the field by itself, whatever its parts' stages; `world`: without what is the game's own */
     async sync(all: boolean, world = false) {
-        const me = ++this._turn, f = this._field, inside = Object.keys(PLACES).filter(id => all && !(world && OF_GAME.includes(id)) && !['pond', 'villager', 'scout'].includes(id) && this.has(id))
+        const me = ++this._turn, f = this._field, inside = Object.keys(PLACES).filter(id => all && !(world && OF_GAME.includes(id)) && id !== 'pond' && !WALKERS.includes(id) && this.has(id))
         f.grass.root.visible = !all || this.has('grass-blades')
         f.grains.root.visible = !all || this.has('sand-grains')
-        f.compose({sand: !all || this.has('sand-soil'), pond: all && this.has('pond')})
+        f.compose({sand: !all || this.has('sand-soil'), pond: all && this.has('pond') && this.places('pond').length ? [this.places('pond')[0][0], this.places('pond')[0][1]] : null})
         for (const [id, o] of this._things) o.visible = inside.includes(id)
-        f.clear(inside.flatMap(id => CLEAR[id] ? PLACES[id].map(([x, z]) => { const [of, reach] = CLEAR[id](x, z); return {of, about: [x, z, reach] as [number, number, number]} }) : []))
+        f.clear(inside.flatMap(id => CLEAR[id] ? this.places(id).map(p => ({of: put(CLEAR[id][0], p), about: [p[0], p[1], CLEAR[id][1]] as [number, number, number]})) : []))
         const villagers = all && !world && this.has('villager'), scouts = all && !world && this.has('scout')
         if ((villagers || scouts) && !this._folk) {
             const p = new People(this._viewer)
@@ -74,20 +83,25 @@ export class Game {
         }
         this._folk?.set(villagers, scouts)
         for (const id of inside) {
-            if (!this._things.has(id)) {
+            if (!this._ones.has(id)) {
                 const one = await (WHOLE[id]?.() ?? preview(this._table.get(id)).then(p => p.object))
-                if (this._things.has(id) || !one) continue
-                const o = new Object3D()
-                o.name = id
-                PLACES[id].forEach(([, , turn], k) => { const c = k ? one.clone() : one; c.rotation.y = turn ?? 0; o.add(c) })
-                o.traverse(c => { if ((c as any).isMesh) c.castShadow = c.receiveShadow = true })
-                o.visible = me === this._turn
-                this._things.set(id, o)
-                this.root.add(o)
+                if (!one) continue
+                if (!this._ones.has(id)) {
+                    one.traverse(c => { if ((c as any).isMesh) c.castShadow = c.receiveShadow = true })
+                    this._ones.set(id, one)
+                    const o = new Object3D()
+                    o.name = id
+                    this._things.set(id, o)
+                    this.root.add(o)
+                }
             }
             if (me !== this._turn) return
+            const o = this._things.get(id)!, one = this._ones.get(id)!, places = this.places(id)
+            o.visible = true
+            while (o.children.length > places.length) o.remove(o.children[o.children.length - 1])
+            while (o.children.length < places.length) o.add(o.children.length ? one.clone() : one)
             // (on the ground as it is now)
-            this._things.get(id)!.children.forEach((c, k) => { const [x, z] = PLACES[id][k]; c.position.set(x, f.land.height(x, z), z); hold(c) })
+            o.children.forEach((c, k) => { const [x, z, turn = 0] = places[k]; c.position.set(x, f.land.height(x, z), z); c.rotation.y = turn; hold(c) })
         }
         this.root.updateMatrixWorld(true)
     }
