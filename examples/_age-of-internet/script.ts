@@ -2,7 +2,7 @@ import {_testFinish, _testStart} from 'threepipe'
 import {Sound} from '../_age-of-internet-fight/sound.js'
 import {
     amount, can, canMake, canMove, canPlace, clock, count, createGame, DAY, energyOf, fedOf, FLOWS, Game, GameEvent, GARAGE, grower, HEAP, HOMES, hourOf, isA, isInside, isLow, isOpen, isOut,
-    isResting, isTired, isTooHard, lifeOf, likes, Make, Npc, NPCS, onGrass, onStand, Order, owns, packOf, packs, Person, PIECES, PLACES, planned, Point, priceOf, progress, RESOURCES, step, TICKS, TIME, VISITORS, walkSpeed,
+    isResting, isTired, isTooHard, lifeOf, likes, Make, Npc, NPCS, onGrass, onStand, Order, owns, packOf, packs, Person, PIECES, PLACES, planned, Point, priceOf, progress, ResourceId, RESOURCES, step, TICKS, TIME, VISITORS, walkSpeed,
     waiting, wantsMeal, waresOf, workSpeed,
 } from './sim.js'
 import {GameView} from './view.js'
@@ -17,6 +17,14 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 /** What a computer costs */
 const PRICE = priceOf('computers')
 const cashOf = (p: Person) => amount(p.has, 'money'), foodOf = (p: Person) => amount(p.has, 'food'), scrapOf = (g: Game) => count(g.places.heap, 'computerParts'), tvsOf = (g: Game) => count(g.places.garage, 'computerParts')
+/** Pictures of the skills, 48 wide */
+const ICONS: Record<string, string> = {
+    canBuild: '<rect x="8" y="7" width="32" height="26" rx="4" fill="#e3d9bd"/><rect x="12" y="11" width="24" height="16" rx="2" fill="#0d3a22"/><path d="M15 16h12M15 21h8" stroke="#7dffa8" stroke-width="2.500"/><rect x="5" y="35" width="38" height="7" rx="2.500" fill="#cfc4a2"/>',
+    canStand: '<path d="M10 14v27M38 14v27" stroke="#8a5a33" stroke-width="3.500"/><rect x="4" y="5" width="40" height="14" rx="2" fill="#fffdf5" stroke="#c43a2c" stroke-width="2.500"/><path d="M10 12h28" stroke="#c43a2c" stroke-width="4" stroke-dasharray="5 2.500"/><rect x="4" y="27" width="40" height="6" rx="1.500" fill="#d3a062"/>',
+    canFetch: '<path d="M17 4l7 9 7-9" fill="none" stroke="#5a6468" stroke-width="2.500"/><rect x="5" y="13" width="38" height="27" rx="4" fill="#8a5a33"/><rect x="9" y="17" width="23" height="19" rx="4" fill="#5b6f6c"/><circle cx="37.500" cy="21" r="2.500" fill="#efe4c8"/><circle cx="37.500" cy="29" r="2.500" fill="#efe4c8"/>',
+    canSell: '<ellipse cx="18" cy="35" rx="13" ry="6" fill="#c98f0c"/><ellipse cx="18" cy="31" rx="13" ry="6" fill="#ffcf1a"/><ellipse cx="18" cy="26" rx="13" ry="6" fill="#c98f0c"/><ellipse cx="18" cy="22" rx="13" ry="6" fill="#ffcf1a"/><path d="M37 20V6M31 12l6-6 6 6" fill="none" stroke="#2f7d3b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>',
+    canBuy: '<circle cx="17" cy="17" r="7" fill="#c4372a"/><circle cx="30" cy="16" r="7" fill="#a9bf3a"/><path d="M8 19h32l-3 23H11z" fill="#d9b98a"/><path d="M8 19h32l-1 5H9z" fill="#c19f6d"/>',
+}
 const PIECE_SAYS: Record<typeof PIECES[number], string> = {
     board: 'You put in the board with the chips. It does the thinking.',
     power: 'You put in the power supply.',
@@ -302,6 +310,51 @@ async function init() {
         sound.play('select')
         fetch()
     }
+    // ── skills: what you have done once, you can do from here ────────────────────────────────────────────────────────
+    const say = (text: string) => {
+        note = text
+        noteUntil = performance.now() + 5000
+    }
+    /** For each: can it be done now, why not, and doing it */
+    const SKILLS: [ResourceId, () => boolean, () => string, () => void][] = [
+        ['canBuild', () => canMake(game), () => 'You need an old TV for that. There are some on the scrap heap.', () => {
+            if (!tired('build')) queue.push({type: 'build'})
+        }],
+        ['canStand', () => !!game.stand && !game.stand.open, () => 'You have a stand already, and there is no more wood for a second one.', () => {
+            if (!tired('stand')) queue.push({type: 'stand'})
+        }],
+        ['canFetch', () => canMove(game, 'fetch'), () => scrapOf(game) ? 'There is no room for more old TVs in your garage.' : 'There are no old TVs left on the heap.', () => fetch()],
+        ['canSell', () => buyer() >= 0, () => 'Nobody wants to buy anything now.', () => sell(buyer())],
+        ['canBuy', () => can(game, {type: 'buy'}), () => 'You have no cash for food.', () => need('buy')()],
+    ]
+    /** Which job of yours a skill is */
+    const jobOf: Partial<Record<ResourceId, string>> = {canBuild: 'build', canStand: 'stand', canFetch: 'fetch', canSell: 'sell', canBuy: 'buy'}
+    const skillButtons = SKILLS.map(([id, now, why, run]) => {
+        const {name} = RESOURCES[id], el = $('skills').appendChild(Object.assign(document.createElement('button'), {type: 'button', className: 'paper', hidden: true}))
+        el.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true">${ICONS[id]}</svg><span>${name}</span><b></b>`
+        el.onclick = () => {
+            sound.play('select')
+            tapped = true
+            own = false
+            place()
+            noteUntil = 0
+            if (now()) run()
+            else say(why())
+        }
+        return el
+    })
+    /** Tells of a new one, and shows which can be used now */
+    const showSkills = () => SKILLS.forEach(([id, now], i) => {
+        const el = skillButtons[i], n = amount(game.you.has, id)
+        if (el.hidden && n) {
+            say(`New skill: ${RESOURCES[id].name.toLowerCase()}. Tap its picture on the left to do it again.`)
+            sound.play('won')
+        }
+        el.hidden = !n
+        el.classList.toggle('off', !now())
+        el.classList.toggle('on', game.you.job === jobOf[id])
+        if (el.lastElementChild!.textContent !== String(n)) el.lastElementChild!.textContent = String(n)
+    })
     /** Who the button sells to: the one you tapped last, else the first who came */
     const buyer = () => game.npcs[asked]?.doing === 'waits' ? asked : game.npcs.findIndex(n => n.doing === 'waits')
     offer.onclick = () => {
@@ -372,6 +425,7 @@ async function init() {
             if (at.x > innerWidth - 40) hand.toggleAttribute('hidden', true)
             hand.style.transform = `translate(${at.x - 20}px, ${at.y + Math.abs(Math.sin(time * 4)) * 14}px)`
         }
+        showSkills()
         me.hidden = tapped
         if (!tapped) put(me, view.over('you', 2.7))
         // everybody's name and cash; and one of them speaks: who you tapped, else who is in the yard for a computer
@@ -443,6 +497,7 @@ async function init() {
         tapped = own = false
         asked = -1
         askedUntil = noteUntil = 0
+        for (const el of skillButtons) el.hidden = true
         view.reset(game)
     }
     again.onclick = fresh

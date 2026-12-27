@@ -1,6 +1,6 @@
 /** Shows the tables of `data.ts` as a page. Nothing is written twice: what is here is what the game runs on */
 import {FLOWS, Flow, HOUR, Needs, NPCS, PEOPLE, PLACES, ResourceId, RESOURCES, TICKS, TypeId, TYPES, VISITORS, What} from './data.js'
-import {amount, groups, kinds, things, trait} from './engine.js'
+import {amount, groups, kinds, levels as levelsOf, trait} from './engine.js'
 
 const esc = (s: unknown) => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`)
 const nameOf = (w: What) => (w in RESOURCES ? RESOURCES[w as ResourceId] : TYPES[w as TypeId]).name
@@ -23,6 +23,7 @@ const way = (w: What): TypeId[] => groups(w).length ? [...way(groups(w)[0]), gro
 const also = (w: What) => groups(w).length > 1 && `also in ${groups(w).slice(1).map(nameOf).join(', ')}`
 const says = (w: What) => {
     const o = w in RESOURCES ? RESOURCES[w as ResourceId] : TYPES[w as TypeId]
+    if (w === 'skills') return 'one learns them by doing. The number is how often'
     return [o.price && `${o.price} cash${(trait(w, 'pack') ?? 1) > 1 ? ` for ${trait(w, 'pack')}` : ''}`, o.speeds && `whoever owns one works ${o.speeds} times as fast`, o.personal && 'what everybody has a level of'].filter(Boolean).join(', ')
 }
 /** A thing is shown in each of its groups. In people it goes by the name of its level */
@@ -46,7 +47,7 @@ const usedFor = (r: ResourceId) => [...flows.filter(f => f.kind !== 'move' && as
 
 // ── levels ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-const levels = things('person')
+const levels = levelsOf('person')
 const byHour = (r: ResourceId, up: boolean) => {
     const o = trait(r, 'perHour'), all = o === undefined ? [] : typeof o === 'number' ? [['every hour', o] as const] : Object.entries(o).map(([k, n]) => [`an hour ${k}`, n] as const)
     return all.filter(([, n]) => n > 0 === up).map(([k, n]) => `${n > 0 ? '+' : '−'}${Math.abs(n)} ${k}`)
@@ -79,14 +80,15 @@ const people = [
 // ── flows ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const flowRows = (Object.entries(FLOWS) as [string, Flow][]).map(([id, f]) => {
-    if (f.kind === 'move') return [esc(f.does), `<div class="flow">${pill(f.what)}<i>${esc(PLACES[f.from].name)} → ${esc(PLACES[f.to].name)}</i></div>`, 'One at a time']
-    return [esc(f.does), `<div class="flow">${pills(f.takes)}<i>→</i>${id === 'stand' ? '<span class="pill scale">The stand</span>' : pills(f.gives)}</div>`, seconds(f.steps.reduce((a, o) => a + o.ticks, 0))]
+    const learns = f.teaches ? `<br><i>Teaches: ${esc(nameOf(f.teaches))}</i>` : ''
+    if (f.kind === 'move') return [esc(f.does), `<div class="flow">${pill(f.what)}<i>${esc(PLACES[f.from].name)} → ${esc(PLACES[f.to].name)}</i></div>${learns}`, 'One at a time']
+    return [esc(f.does), `<div class="flow">${pills(f.takes)}<i>→</i>${id === 'stand' ? '<span class="pill scale">The stand</span>' : pills(f.gives)}</div>${learns}`, seconds(f.steps.reduce((a, o) => a + o.ticks, 0))]
 })
 
 document.getElementById('all')!.innerHTML = `
 <h2>Everything is an item</h2><p>Items are in groups, and groups can be in other groups. An item can be in several. What is true for a group is true for everything in it.</p><div class="tree">${branch()}</div>
 <h2>Levels</h2><p>What every person has some of.</p>${table(['', 'Scale', 'Goes up', 'Goes down', 'When it is low'], levelRows, true)}
-<h2>Items</h2>${table(['', 'Group', 'Price', 'Comes from', 'Used for'], items.filter(r => groups(r)[0] !== 'person').map(r => [pill(r), esc([way(r).map(nameOf).join(' › '), also(r)].filter(Boolean).join(', ')), trait(r, 'price') ? `${trait(r, 'price')} cash${(trait(r, 'pack') ?? 1) > 1 ? ` for ${trait(r, 'pack')}` : ''}` : '–', esc(comesFrom(r)), esc(usedFor(r))]), true)}
+<h2>Items</h2>${table(['', 'Group', 'Price', 'Comes from', 'Used for'], items.filter(r => !trait(r, 'personal') || trait(r, 'level') && groups(r)[0] !== 'person').map(r => [pill(r), esc([way(r).map(nameOf).join(' › '), also(r)].filter(Boolean).join(', ')), trait(r, 'price') ? `${trait(r, 'price')} cash${(trait(r, 'pack') ?? 1) > 1 ? ` for ${trait(r, 'pack')}` : ''}` : '–', esc(comesFrom(r)), esc(usedFor(r))]), true)}
 <h2>People</h2><p>${esc(PEOPLE.npc1.name)} stands for everybody else. The numbers are the ones of ${esc(one.name)}.</p>${table(['', PEOPLE.main.name, PEOPLE.npc1.name], people)}
 <h2>Flows</h2><p>What turns items into others. The times are for normal speed.</p>${table(['', 'What happens', 'Time'], flowRows)}
 <h3>Buying and selling</h3><p>Everything with a price can be bought from whoever makes it. Visitors bring ${PEOPLE.visitor.owns.cash} cash each, come between ${VISITORS.from}:00 and ${VISITORS.to}:00, and buy up to ${VISITORS.buys} things. One hour is ${HOUR / TICKS} seconds.</p>`

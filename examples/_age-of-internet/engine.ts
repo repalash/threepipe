@@ -195,6 +195,8 @@ export function gain(g: Game, p: Person, what: ResourceId, n: number) {
     else delete p.has[what]
     addOne(g.net, what, then - now)
 }
+/** What somebody has a level of, without the skills */
+export const levels = remembered((what: What) => things(what).filter(k => groups(k).includes(what as TypeId)))
 /** The things that say something about `key`, with what they say */
 const saying = remembered((key: keyof Traits) => (Object.keys(RESOURCES) as ResourceId[]).flatMap(k => trait(k, key) === undefined ? [] : [[k, trait(k, key)] as [ResourceId, any]]))
 /** What a tick does to somebody's body, by what they are doing */
@@ -253,7 +255,7 @@ export const isSpent = (p: Person, flow: MakeId) => takesOut(flow).some(([k]) =>
 /** A tick of work. `step`: one is done, `made`: all of them. What it gives is counted; where it goes is up to who calls */
 export function work(g: Game, p: Person, w: Work): 'step' | 'made' | undefined {
     if (isSpent(p, w.flow)) return
-    const {steps, gives, even} = FLOWS[w.flow] as Make, speed = even ? 1 : workSpeed(p)
+    const {steps, gives, even, teaches} = FLOWS[w.flow] as Make, speed = even ? 1 : workSpeed(p)
     for (const [k, n] of takesOut(w.flow)) for (const o of things(k)) gain(g, p, o, -n * speed / lengthOf(w.flow))
     w.done += speed
     if (w.done < steps[w.step].ticks) return
@@ -261,6 +263,7 @@ export function work(g: Game, p: Person, w: Work): 'step' | 'made' | undefined {
     if (++w.step < steps.length) return 'step'
     w.step = 0
     made(g, gives)
+    if (teaches) gain(g, p, teaches, 1)
     return 'made'
 }
 /** How far it is, 0 to 1 */

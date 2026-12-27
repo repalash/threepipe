@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest'
 import {
     amount, canMake, canPlace, count, createGame, DAY, DOOR, energyOf, fedOf, findPath, FLOWS, Game, GameEvent, GARAGE, GARDENS, HOMES, HOUR, hourOf, isInside, isLow, isOpen, isTired, Make, NPCS, onGrass, onPath, onStand,
-    Order, owns, packOf, packs, Person, PLACES, priceOf, progress, ResourceId, RESOURCES, SIZE, step, TICKS, total, TV_SPOTS, VISITORS, waiting, WALL, waresOf, YARD,
+    Order, owns, packOf, packs, Person, PLACES, priceOf, progress, ResourceId, RESOURCES, SIZE, step, things, TICKS, total, TV_SPOTS, VISITORS, waiting, WALL, waresOf, YARD,
 } from '../../examples/_age-of-internet/sim'
 
 const PRICE = priceOf('computers'), MEALS = packOf('food'), SCRAP = PLACES.heap.room
@@ -34,6 +34,29 @@ const opened = (seed = 1) => {
 const mealOf = (g: Game): Order[] | undefined => food(g.you) && fedOf(g.you) < 50 ? [{type: 'eat'}] : energyOf(g.you) < 15 ? [{type: 'sleep'}] : food(g.you) < 2 && cash(g.you) >= 5 && g.npcs[1].doing === 'home' ? [{type: 'buy'}] : undefined
 
 describe('Age of Internet: you and a garage', () => {
+    it('you learn by doing: each thing you finish for the first time is a skill, and counts from then on', () => {
+        const g = createGame(), skills = () => things('skills').filter(k => amount(g.you.has, k)), n = (k: ResourceId) => amount(g.you.has, k)
+        expect(skills()).toEqual([])
+        run(g, o => !!o.bench.work, make)
+        expect(skills()).toEqual([])
+        run(g, o => onGrass(o) === 1)
+        expect(skills()).toEqual(['canBuild'])
+        run(g, o => onStand(o) === 1, stand)
+        expect(skills()).toEqual(['canBuild', 'canStand'])
+        run(g, o => !o.you.job, scrap)
+        expect([skills(), n('canFetch')]).toEqual([['canBuild', 'canStand', 'canFetch'], 1])
+        run(g, o => computers(o) === 2, make)
+        expect(n('canBuild')).toBe(2)
+        run(g, someoneWaits, [], 1200)
+        run(g, o => !o.you.job, sell(g.npcs.findIndex(o => o.doing === 'waits')))
+        expect(n('canSell')).toBe(1)
+        run(g, o => o.npcs[1].doing === 'home', [], 600)
+        run(g, o => !o.you.job, [{type: 'buy'}])
+        expect(skills()).toEqual(['canBuild', 'canStand', 'canFetch', 'canSell', 'canBuy'])
+        // they belong to you: nobody can buy them, and nobody else has them
+        expect(g.npcs.some(o => things('skills').some(k => amount(o.has, k)))).toBe(false)
+    })
+
     it('nothing of yours happens by itself', () => {
         const g = createGame(), yours = () => JSON.stringify([{...g.you, has: [food(g.you), cash(g.you)]}, g.places, g.bench, g.stand]), before = yours()
         for (let i = 0; i < 200 * TICKS; i++) step(g)

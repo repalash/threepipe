@@ -5,6 +5,7 @@
  * - a type of resources: a row in TYPES
  * - something about a person that goes up and down (energy; later: tiredness): a resource too, `in` the type `person`
  * - something that turns goods into others (one, or several together), uses them up, or carries them: a row in FLOWS
+ * - a skill: a resource `in` the type `skills`, and `teaches` in the flow one learns it from
  * - a place where things lie: a row in PLACES, and where that is in `map.ts`
  * - a person: a row in NPCS, of a kind in PEOPLE
  *
@@ -58,7 +59,7 @@ export interface Traits {
  * something nearer says otherwise, and of two that are as near the first one counts. A flow or a rule may ask for a type
  * (any food) as well as for a thing (apples)
  */
-export type TypeId = 'money' | 'food' | 'goods' | 'computers' | 'crafts' | 'computerParts' | 'materials' | 'person'
+export type TypeId = 'money' | 'food' | 'goods' | 'computers' | 'crafts' | 'computerParts' | 'materials' | 'person' | 'skills'
 export type Groups = TypeId | TypeId[]
 export const TYPES: Table<TypeId, Traits & {name: string, in?: Groups}> = {
     money: {name: 'Money', color: '#ffcf1a'},
@@ -71,9 +72,11 @@ export const TYPES: Table<TypeId, Traits & {name: string, in?: Groups}> = {
     materials: {name: 'Building materials', in: 'goods', color: '#d3a062'},
     // what every person has a level of: it is part of them
     person: {name: 'Person', color: '#4f9a4a', personal: true},
+    // one learns by doing: so many times somebody has done it
+    skills: {name: 'Skills', in: 'person', color: '#33586b'},
 }
 /** The things themselves: these are what people own, hold and put down */
-export type ResourceId = 'cash' | 'apples' | 'computer' | 'book' | 'puzzles' | 'map' | 'tv' | 'wood' | 'fed' | 'energy'
+export type ResourceId = 'cash' | 'apples' | 'computer' | 'book' | 'puzzles' | 'map' | 'tv' | 'wood' | 'fed' | 'energy' | 'canBuild' | 'canStand' | 'canFetch' | 'canSell' | 'canBuy'
 export const RESOURCES: Table<ResourceId, Traits & {name: string, in: Groups, /** one of it, in a sentence */ one: string}> = {
     // the item, and the level of money that somebody has
     cash: {name: 'Cash', in: ['money', 'person'], one: 'cash', level: 'Money level'},
@@ -88,6 +91,11 @@ export const RESOURCES: Table<ResourceId, Traits & {name: string, in: Groups, /*
     fed: {name: 'Food level', in: 'person', one: 'food level', level: 'Food level', most: 100, color: '#c9772b', perHour: -4, speedAt: [[0, 0.5], [40, 1]], low: 40},
     // work takes it too. Two days without sleep use up all of it, and who is tired walks slowly
     energy: {name: 'Energy', in: 'person', one: 'energy', level: 'Energy', most: 100, perHour: {awake: -2, carrying: -6, resting: 4, asleep: 11}, restsTo: 30, walkAt: [[0, 0.4], [30, 1]], low: 30},
+    canBuild: {name: 'Build a computer', in: 'skills', one: 'building computers'},
+    canStand: {name: 'Build a stand', in: 'skills', one: 'building stands'},
+    canFetch: {name: 'Get old TVs', in: 'skills', one: 'getting old TVs'},
+    canSell: {name: 'Sell', in: 'skills', one: 'selling'},
+    canBuy: {name: 'Buy food', in: 'skills', one: 'buying food'},
 }
 /** A thing, or any of a type */
 export type What = ResourceId | TypeId
@@ -112,22 +120,22 @@ export const PLACES: Table<PlaceId, Place> = {
 // ── flows ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Work: takes some things, one or many, and makes others out of them. What it takes of a body goes bit by bit; the rest when it begins. It goes step by step. How long it takes depends on who does it */
-export interface Make {kind: 'make', does: string, takes: Needs, gives: Amounts, steps: {name: string, ticks: number}[], /** takes everybody the same time */ even?: boolean, /** nobody makes more than so many packs ahead */ most?: number}
+export interface Make {kind: 'make', does: string, takes: Needs, gives: Amounts, steps: {name: string, ticks: number}[], /** takes everybody the same time */ even?: boolean, /** nobody makes more than so many packs ahead */ most?: number, /** the skill one gets by doing it */ teaches?: ResourceId}
 /** Carries things from one place to another, one by one */
-export interface Move {kind: 'move', does: string, what: What, from: PlaceId, to: PlaceId}
+export interface Move {kind: 'move', does: string, what: What, from: PlaceId, to: PlaceId, teaches?: ResourceId}
 export type Flow = Make | Move
 const step = (name: string, seconds: number) => ({name, ticks: Math.round(seconds * TICKS)})
 /** What people do at their table: how long one takes, and how much energy */
 const craft = (does: string, gives: Amounts, seconds: number, energy: number, most = 4): Make => ({kind: 'make', does, takes: {energy}, gives, steps: [step(does, seconds)], most})
 export const FLOWS = {
-    build: {kind: 'make', does: 'Builds a computer', takes: {computerParts: 1, energy: 10}, gives: {computer: 1}, steps: [step('apart', 2.8), step('board', 1.9), step('power', 1.9), step('screen', 1.9), step('case', 1.9), step('on', 1.3)]} as Make,
-    stand: {kind: 'make', does: 'Builds a stand', takes: {materials: 1, energy: 10}, gives: {}, steps: ['legs', 'top', 'posts', 'board', 'letters'].map(o => step(o, 1.7))} as Make,
+    build: {kind: 'make', does: 'Builds a computer', takes: {computerParts: 1, energy: 10}, gives: {computer: 1}, steps: [step('apart', 2.8), step('board', 1.9), step('power', 1.9), step('screen', 1.9), step('case', 1.9), step('on', 1.3)], teaches: 'canBuild'} as Make,
+    stand: {kind: 'make', does: 'Builds a stand', takes: {materials: 1, energy: 10}, gives: {}, steps: ['legs', 'top', 'posts', 'board', 'letters'].map(o => step(o, 1.7)), teaches: 'canStand'} as Make,
     write: craft('Writes a book', {book: 1}, 55, 10),
     puzzle: craft('Makes chess puzzles', {puzzles: 1}, 38, 7),
     draw: craft('Draws a star map', {map: 1}, 62, 11),
     grow: craft('Picks apples', {apples: 3}, 24, 4, 12),
     eat: {kind: 'make', does: 'Eats', takes: {food: 1}, gives: {fed: 50}, steps: [step('eat', 2.5)], even: true} as Make,
-    fetch: {kind: 'move', does: 'Gets old TVs', what: 'computerParts', from: 'heap', to: 'garage'} as Move,
+    fetch: {kind: 'move', does: 'Gets old TVs', what: 'computerParts', from: 'heap', to: 'garage', teaches: 'canFetch'} as Move,
     stock: {kind: 'move', does: 'Puts computers on the stand', what: 'computers', from: 'grass', to: 'stand'} as Move,
 }
 export type FlowId = keyof typeof FLOWS

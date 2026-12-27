@@ -8,7 +8,7 @@
  */
 import {Amounts, ErrandId, FLOWS, Life, Make, MakeId, Move, NPCS, PlaceId, ResourceId, START, State, TICKS, TIME, VISITORS, What} from './data.js'
 import {
-    add, age, amount, arrives, begin, count, Doing, find, Game, Goal, hourOf, isSpent, Job, lay, missing, newPerson, newPlaces, Npc, packs, pay, Person, pocket, isA, isLow, priceOf, room, rowFor, trade, trait, use, Visitor, walkSpeed,
+    add, age, amount, arrives, begin, count, Doing, find, gain, Game, Goal, hourOf, isSpent, Job, lay, missing, newPerson, newPlaces, Npc, packs, pay, Person, pocket, isA, isLow, priceOf, room, rowFor, trade, trait, use, Visitor, walkSpeed,
     Work, work, You,
 } from './engine.js'
 import {
@@ -196,9 +196,12 @@ function works(g: Game, u: You, w: Work): boolean {
 
 /** Carries things from one place to another, while there are some and there is room */
 const carries = (id: 'fetch' | 'stock') => (g: Game, u: You) => {
-    const {what, from} = FLOWS[id] as Move
+    const {what, from, teaches} = FLOWS[id] as Move
     if (u.holds) {
-        if (unload(g, u) && !canMove(g, id)) u.job = undefined
+        const right = isA(u.holds.what, what)
+        if (!unload(g, u)) return
+        if (right && teaches) gain(g, u, teaches, 1)
+        if (!canMove(g, id)) u.job = undefined
     } else if (canMove(g, id)) take(g, u, from, what)
     else u.job = undefined
 }
@@ -265,6 +268,7 @@ const JOBS: Record<Job, {can(g: Game, o: Order): boolean, run(g: Game, u: You): 
             if (!took(n, TIME.pay)) return
             n.doing = 'fetches'
             pay(n, u, priceOf('computers'))
+            gain(g, u, 'canSell', 1)
             u.job = undefined
             g.events.push('sold')
         },
@@ -285,6 +289,7 @@ const JOBS: Record<Job, {can(g: Game, o: Order): boolean, run(g: Game, u: You): 
             trade(g, n, u, what)
             pocket(u)
             u.holds = held
+            gain(g, u, 'canBuy', 1)
             g.events.push('bought')
         },
     },
