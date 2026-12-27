@@ -39,6 +39,11 @@ export class ChunkedInstances {
         this.root = root
     }
 
+    /** every instanced mesh of the set (all chunks, all parts) */
+    get meshes(): InstancedMesh[] {
+        return [...this._chunks.values()].flatMap(c => c.meshes)
+    }
+
     private _chunkOf(x: number, z: number) {
         const c = this._opts.chunk ?? CHUNK
         return Math.floor(z / c) * 1024 + Math.floor(x / c)

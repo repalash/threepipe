@@ -38,6 +38,8 @@ export interface Look {
     tonemap?: Record<string, number | boolean>
     /** the terrain's grass grade (TerrainView.grassUniforms) */
     grass?: {saturation: number, tint: [number, number, number]}
+    /** the cottage editor's lawn on the terrain (TerrainView.lawnUniforms): its share, the image's scale (m), its tint */
+    lawn?: {mix: number, scale: number, color: string}
 }
 
 export interface Shot {
@@ -217,6 +219,12 @@ export const buildWorld = {
     },
 }
 
+/** The camera's turn (RtsCamera.yaw) that looks at a building's front (its door: local -z after its quarter turns) */
+export function frontYaw(b: Building): number {
+    const t = b.rot * Math.PI / 2
+    return Math.atan2(Math.sin(t), -Math.cos(t))
+}
+
 /** The camera's turn (RtsCamera.yaw) that looks from where the sun is at `time` (game.ts _light: the day's arc) */
 export function sunYaw(time: number): number {
     const az = Math.min(1, time / 0.8) * Math.PI * 0.9 + 0.5
@@ -234,12 +242,14 @@ const DAY: Look = {
     bloom: {intensity: 0.1, threshold: 1.6},
     lighting: {sunIntensity: 0.9, fillIntensity: 0.75, envIntensity: 0.3, hazeDensity: 0.0062},
     tonemap: {saturation: 0.95, contrast: 1.04},
-    grass: {saturation: 0.74, tint: [0.96, 0.93, 0.8]},
+    grass: {saturation: 1, tint: [1, 1, 1]},
+    lawn: {mix: 1, scale: 3.2, color: '#c6d2bc'},
 }
 
 export const SHOTS: Shot[] = [
     {id: 'close', name: '1 · Town, close', time: 0.7, look: {...DAY, dof: {pass: {depthRange: 2.4, nearBlurScale: 0.12, farBlurScale: 0.18}}},
-        camera: a => { const h = a.openHouse; return {x: h.x, z: h.z, distance: 18, yaw: sunYaw(0.7) + 0.6, pitch: 0.44} }},
+        // in front of the house at three quarters (its door faces local -z, turned by its quarter turns)
+        camera: a => { const h = a.openHouse; return {x: h.x, z: h.z, distance: 18, yaw: frontYaw(h) + 0.6, pitch: 0.44} }},
     {id: 'town', name: '2 · Town, mid zoom', time: 0.7, look: DAY,
         camera: a => ({x: a.hall.x, z: a.hall.z + 4, distance: 58, yaw: sunYaw(0.7) - 0.7, pitch: 0.52})},
     {id: 'battle', name: '3 · Battle at the wall', time: 0.66, look: DAY,

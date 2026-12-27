@@ -1,5 +1,5 @@
 import {
-    Color, CylinderGeometry, Matrix4, MeshBasicMaterial, Object3D, PhysicalMaterial, Quaternion, RingGeometry, type ThreeViewer, Vector3,
+    Color, CylinderGeometry, type InstancedMesh, Matrix4, MeshBasicMaterial, Object3D, PhysicalMaterial, Quaternion, RingGeometry, type ThreeViewer, Vector3,
 } from 'threepipe'
 import {TILE} from '../sim/defs.js'
 import {heightAt} from '../sim/map.js'
@@ -58,6 +58,12 @@ export class NatureView {
     private _falling = new Map<number, Falling>()
     private _fallen = new Set<number>()
     private _ready = false
+
+    /** The instanced meshes drawing a kind of node (the key art puts its own shrubs where the berry thickets are) */
+    meshesOf(type: 'tree' | 'stone' | 'ore' | 'berry'): InstancedMesh[] {
+        const sets = {tree: this._trees, stone: this._stones, ore: this._ores, berry: this._berries}[type]
+        return sets.flatMap(s => s.meshes)
+    }
     private _oreTint = new Color('#c49a7a')
 
     constructor(private _viewer: ThreeViewer, private _world: World, private _fog: WarFog) {

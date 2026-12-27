@@ -106,6 +106,9 @@ uniform vec3 terrainPath;
 uniform float terrainWater;
 uniform vec3 terrainGrassTint;
 uniform float terrainGrassSat;
+uniform float terrainLawn;
+uniform float terrainLawnScale;
+uniform vec3 terrainLawnColor;
 float terrainHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float terrainNoise(vec2 p) {
     vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
@@ -130,6 +133,13 @@ const FRAGMENT = /* glsl */`
     vec3 dry = terrainTwice(terrainGrass, tp, 2.1) * 1.02;
     float dryness = smoothstep(0.55, 0.85, meso) * 0.55 + smoothstep(0.6, 0.9, macro) * 0.25;
     vec3 g = mix(lush, dry, dryness);
+    // the cottage editor's lawn (the key art's): the meadow image at one scale, sharp, tinted, in slow light patches
+    // (lush, dry) instead of the two images blended at two scales
+    if (terrainLawn > 0.0) {
+        vec3 lawn = texture2D(terrainGrass, tp / terrainLawnScale).rgb * terrainLawnColor;
+        lawn *= (0.9 + 0.2 * meso) * mix(vec3(1.0, 1.02, 0.94), vec3(1.06, 0.98, 0.84), smoothstep(0.45, 0.85, macro));
+        g = mix(g, lawn, terrainLawn);
+    }
     // the grass's grade (the art direction's: less saturated, a little olive)
     g = mix(vec3(dot(g, vec3(0.3, 0.59, 0.11))), g, terrainGrassSat) * terrainGrassTint;
     g *= mix(vec3(0.97, 1.02, 0.94), vec3(1.05, 1.0, 0.9), macro) * (0.9 + 0.2 * micro);
@@ -173,6 +183,8 @@ export class TerrainView {
     /** the grass's grade: a tint (linear) and a saturation */
     readonly grassTint = new Color(1, 1, 1)
     grassUniforms!: {tint: {value: Color}, saturation: {value: number}}
+    /** the cottage editor's lawn instead of the game's blend (0 the game's, 1 the editor's: the key art), its scale and tint */
+    lawnUniforms!: {lawn: {value: number}, scale: {value: number}, color: {value: Color}}
     /** the water's uniforms (its time set each frame: game.ts) */
     waterUniforms!: {waterTime: {value: number}, waterDepth: {value: Texture}, waterSize: {value: number[]}}
 
@@ -224,8 +236,10 @@ export class TerrainView {
             terrainSand: {value: new Color('#a99b7c').convertSRGBToLinear()}, terrainPath: {value: new Color('#9a8264').convertSRGBToLinear()},
             terrainWater: {value: map.waterLevel},
             terrainGrassTint: {value: this.grassTint}, terrainGrassSat: {value: 1},
+            terrainLawn: {value: 0}, terrainLawnScale: {value: 3.2}, terrainLawnColor: {value: new Color(1, 1, 1)},
         }
         this.grassUniforms = {tint: uniforms.terrainGrassTint, saturation: uniforms.terrainGrassSat}
+        this.lawnUniforms = {lawn: uniforms.terrainLawn, scale: uniforms.terrainLawnScale, color: uniforms.terrainLawnColor}
         this.material = new PhysicalMaterial({color: '#ffffff', roughness: 0.96, metalness: 0, vertexColors: true})
         this.material.name = 'Terrain'
         this.material.userData.disposeOnIdle = false
@@ -237,7 +251,7 @@ export class TerrainView {
                 shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + VERTEX)
                 shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n' + FRAGMENT)
             },
-            computeCacheKey: 'rts-terrain-2',
+            computeCacheKey: 'rts-terrain-3',
             isCompatible: () => true,
         } as MaterialExtension])
         fog.apply(this.material)

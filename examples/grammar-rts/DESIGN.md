@@ -89,6 +89,29 @@ pier-kit-001), mill or bridge on the river; (5) the SSGI repro page (a box on a 
 config or bug; a bug goes to issues/open/ with screenshots, no core change). Kit bug seen: viewer.dispose() with its
 batch in the scene throws in BatchedMesh.dispose (tmp/kit-review/VERDICT.md has the repro steps).
 
+**Key art round two, progress (2026-12-27, waiting on Palash's grade pick)**. Done in keyart/ (each part off with
+`?kit=0`, `?wall=0`, `?fields=0`, `?meadow=0`, `?shrubs=0`, `?tiles=0`): dress.ts runs after the world is grown;
+meadow.ts ports the cottage editor's garden.js to the valley: clumps of ten blade triangles, a sixth with five-petal
+flowers, gathered at seams (walls, lot fences, field edges, lane edges, banks) and sparse on open lawn (425k blades,
+30k flowers, 0.16 s), plus its shrubs and trees (GardenPlants); the terrain gets the editor's lawn (terrain.ts
+`lawnUniforms`: the meadow image at one 3.2 m scale, tinted; 0 in the game, so the game is unchanged); kit.ts puts the
+architecture kit (a/896b6bee2af4e5e1/building.js, generateBatch, LOD 3) in place of every house (era 1500 thatch, shell
+6.3-7.4 × 4.8-5.5 m set back in its 10 m lot), the hall and the market (54 game buildings replaced), with the editor's
+yard round each home (split-rail fence with a gate gap, a paver path); the wall and gate are the kit's gate family
+over the authored 38 m line, plus a crenellated parapet and a battered plinth (geometry carrying the kit's vertex
+colour and weather channels; without them the kit's material draws black); fields.ts draws ploughed ridges and
+wheat/barley/green/stubble crops as geometry (104k stalks in 15 fields), fenced; restyle.ts swaps the palette's `Tile`
+maps for ambientCG RoofingTiles015C (CC0, keyart/assets at 1K; 014B there too; both to list for a catalog copy on a/)
+and draws the berry thickets as the editor's shrubs (nature.ts `meshesOf`, instances.ts `meshes`). Grades
+(grades.ts, the page's dropdown, `?grade=`, keyart.mjs `GRADES=`): filmic (now), vivid (Neutral, ~6000 K sun, blue
+fill, clear-sky HDRI), stylized (vivid + cleaner albedos), painterly (AgX, soft cool shade). Look sheet:
+tmp/keyart/looks/sheet.jpg (rows close, town, river; columns the four grades). Work renders: tmp/keyart2/k3. Next,
+after the pick: tune all six shots in the chosen grade, the 1500 meadow-houses designs for variety
+(s/meadow-eras-01/residential.js: roundhouse, octagonal lodge, clay hall; the 1900-2100 ones are out of period),
+far-wood tree cards, figure cloth and shields, the river pier (pier-kit-001), the SSGI and BatchedMesh repros.
+Seen: the game's banners stand on non-civic buildings (lumber, barracks, farm sheds); a game hall build logs "still
+running after 60 s" in the key art (its view is removed by then).
+
 **Controls** (pass 11, Palash could not pan with a Mac trackpad): a trackpad's two-finger scroll pans (the ground
 follows the fingers), a pinch (wheel + ctrlKey) zooms, a mouse wheel zooms; told apart in view/camera.ts
 `wheelSource` (deltaMode lines → wheel; deltaX or a fraction → trackpad; whole steps ≥ 50 px → wheel; else the device
