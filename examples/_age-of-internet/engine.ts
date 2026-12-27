@@ -113,10 +113,13 @@ function remembered<K, V>(look: (k: K) => V): (k: K) => V {
         return v
     }
 }
-/** The thing itself, the type it is in, the type that one is in, and so on to the top */
+/** The types something is in, the main one first */
+export const groups = (what: What): TypeId[] => [isThing(what) ? RESOURCES[what].in : TYPES[what].in ?? []].flat()
+/** The thing itself, the types it is in, then the types those are in, and so on to the top: the nearest first, each once */
 export const kinds = remembered((what: What): What[] => {
-    const above = isThing(what) ? RESOURCES[what].in : TYPES[what].in
-    return above ? [what, ...kinds(above)] : [what]
+    const all = [what]
+    for (const k of all) all.push(...groups(k).filter(o => !all.includes(o)))
+    return all
 })
 /** An old television is one of the computer parts, and one of the parts */
 export const isA = (thing: ResourceId, what: What) => kinds(thing).includes(what)

@@ -1,6 +1,6 @@
 /** Shows the tables of `data.ts` as a page. Nothing is written twice: what is here is what the game runs on */
 import {ATTRIBUTES, FLOWS, Flow, HOUR, Needs, NPCS, PEOPLE, PLACES, ResourceId, RESOURCES, TICKS, TypeId, TYPES, VISITORS, What} from './data.js'
-import {kinds, trait} from './engine.js'
+import {groups, kinds, trait} from './engine.js'
 
 const esc = (s: unknown) => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`)
 const nameOf = (w: What) => (w in RESOURCES ? RESOURCES[w as ResourceId] : TYPES[w as TypeId]).name
@@ -18,12 +18,15 @@ const table = (heads: string[], rows: string[][], wide = false) => `<div class="
 
 // ── types: a tree ────────────────────────────────────────────────────────────────────────────────────────────────────
 
+/** The way up the tree, and what else it is in */
+const way = (w: What): TypeId[] => groups(w).length ? [...way(groups(w)[0]), groups(w)[0]] : []
+const also = (w: What) => groups(w).length > 1 && `also in ${groups(w).slice(1).map(nameOf).join(', ')}`
 const says = (w: What) => {
     const o = w in RESOURCES ? RESOURCES[w as ResourceId] : TYPES[w as TypeId]
-    return [o.price && `${o.price} cash${(trait(w, 'pack') ?? 1) > 1 ? ` for ${trait(w, 'pack')}` : ''}`, o.speeds && `whoever owns one works ${o.speeds} times as fast`].filter(Boolean).join(', ')
+    return [o.price && `${o.price} cash${(trait(w, 'pack') ?? 1) > 1 ? ` for ${trait(w, 'pack')}` : ''}`, o.speeds && `whoever owns one works ${o.speeds} times as fast`, also(w)].filter(Boolean).join(', ')
 }
 const branch = (inside?: TypeId): string => {
-    const all: What[] = [...types.filter(t => TYPES[t].in === inside), ...inside ? items.filter(r => RESOURCES[r].in === inside) : []]
+    const all: What[] = [...types.filter(t => groups(t)[0] === inside), ...inside ? items.filter(r => groups(r)[0] === inside) : []]
     return all.length ? `<ul>${all.map(w => `<li>${w in RESOURCES ? pill(w) : `<b>${esc(nameOf(w))}</b>`} <small>${esc(says(w))}</small>${w in RESOURCES ? '' : branch(w as TypeId)}</li>`).join('')}</ul>` : ''
 }
 
@@ -61,8 +64,8 @@ const flowRows = (Object.entries(FLOWS) as [string, Flow][]).map(([id, f]) => {
 })
 
 document.getElementById('all')!.innerHTML = `
-<h2>Types of resources</h2><p>A type can be inside another one. What is true for a type is true for everything in it.</p><div class="tree">${branch()}</div>
-<h2>Resources</h2>${table(['', 'Type', 'Price', 'Comes from', 'Used for'], items.map(r => [pill(r), esc(kinds(r).slice(1).reverse().map(nameOf).join(' › ')), trait(r, 'price') ? `${trait(r, 'price')} cash${(trait(r, 'pack') ?? 1) > 1 ? ` for ${trait(r, 'pack')}` : ''}` : '–', esc(comesFrom(r)), esc(usedFor(r))]), true)}
+<h2>Types of resources</h2><p>A type is a group. It can be inside another one, and something can be in several. What is true for a type is true for everything in it.</p><div class="tree">${branch()}</div>
+<h2>Resources</h2>${table(['', 'Type', 'Price', 'Comes from', 'Used for'], items.map(r => [pill(r), esc([way(r).map(nameOf).join(' › '), also(r)].filter(Boolean).join(', ')), trait(r, 'price') ? `${trait(r, 'price')} cash${(trait(r, 'pack') ?? 1) > 1 ? ` for ${trait(r, 'pack')}` : ''}` : '–', esc(comesFrom(r)), esc(usedFor(r))]), true)}
 <h2>Attributes</h2><p>Scales that every person has.</p>${table(['', 'Scale', 'Every hour', 'Work speed'], Object.values(ATTRIBUTES).map(a => [esc(a.name), `${a.least} to ${a.most}, starts at ${a.start}`, `${a.perHour > 0 ? '+' : ''}${Math.round(a.perHour * 10) / 10}`, a.speed.map(([v, s]) => `${s * 100}% at ${v}`).join(', ')]))}
 <h2>People</h2><p>${esc(PEOPLE.npc1.name)} stands for everybody else. The numbers are the ones of ${esc(one.name)}.</p>${table(['', PEOPLE.main.name, PEOPLE.npc1.name], people)}
 <h2>Flows</h2><p>What turns one thing into another. The times are for normal speed.</p>${table(['', 'What happens', 'Time'], flowRows)}

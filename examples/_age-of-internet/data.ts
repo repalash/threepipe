@@ -1,7 +1,7 @@
 /**
  * What there is in the game, as tables. The rules in `engine.ts` run any row of them, so that most new things are a new row:
  *
- * - a resource: a row in RESOURCES, `in` one of the TYPES. With a `price` people can trade it
+ * - a resource: a row in RESOURCES, `in` one or more of the TYPES. With a `price` people can trade it
  * - a type of resources: a row in TYPES
  * - something about a person that goes up and down (energy; later: tiredness): a row in ATTRIBUTES
  * - something that turns goods into others (one, or several together), uses them up, or carries them: a row in FLOWS
@@ -35,11 +35,14 @@ export interface Traits {
     speeds?: number
 }
 /**
- * Types of resources, as a tree: each is `in` another one, or at the top. What is said of a type is true for all in it,
- * unless one of them says otherwise. A flow or a rule may ask for a type (any food) as well as for a thing (apples)
+ * Types of resources: groups, `in` other groups, or at the top. A thing or a type can be in several: `in: ['food', 'goods']`.
+ * The first is the main one, where the page of the tables shows it. What is said of a type is true for all in it, unless
+ * something nearer says otherwise, and of two that are as near the first one counts. A flow or a rule may ask for a type
+ * (any food) as well as for a thing (apples)
  */
 export type TypeId = 'money' | 'food' | 'goods' | 'computers' | 'crafts' | 'computerParts' | 'materials'
-export const TYPES: Table<TypeId, Traits & {name: string, in?: TypeId}> = {
+export type Groups = TypeId | TypeId[]
+export const TYPES: Table<TypeId, Traits & {name: string, in?: Groups}> = {
     money: {name: 'Money', color: '#ffcf1a'},
     food: {name: 'Food', color: '#c4372a', unit: 'meals', pack: 3, keeps: 3, forNpcs: 4},
     // everything one can make, use to make something else, or sell when it has a price
@@ -51,7 +54,7 @@ export const TYPES: Table<TypeId, Traits & {name: string, in?: TypeId}> = {
 }
 /** The things themselves: these are what people own, hold and put down */
 export type ResourceId = 'cash' | 'apples' | 'computer' | 'book' | 'puzzles' | 'map' | 'tv' | 'wood'
-export const RESOURCES: Table<ResourceId, Traits & {name: string, in: TypeId, /** one of it, in a sentence */ one: string}> = {
+export const RESOURCES: Table<ResourceId, Traits & {name: string, in: Groups, /** one of it, in a sentence */ one: string}> = {
     cash: {name: 'Cash', in: 'money', one: 'cash'},
     apples: {name: 'Apples', in: 'food', one: 'apples', price: 5},
     computer: {name: 'Computer', in: 'computers', one: 'a computer'},

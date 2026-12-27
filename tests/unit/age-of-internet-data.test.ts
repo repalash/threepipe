@@ -41,6 +41,7 @@ describe('Age of Internet: adding to the tables', () => {
         change(await import('../../examples/_age-of-internet/data'))
         return await import('../../examples/_age-of-internet/sim')
     }
+    const foodColor = (sim: any) => sim.TYPES.food.color
     const minutes = (sim: any, g: any, n: number, each?: () => void) => {
         for (let i = 0; i < n * 60 * sim.TICKS; i++) {
             sim.step(g)
@@ -74,6 +75,33 @@ describe('Age of Internet: adding to the tables', () => {
         // one of each went into every one of them
         expect(g.net.atlas).toBeGreaterThan(1)
         for (const k of ['atlas', 'map', 'book']) expect(sim.total(g, k), k).toBe((k === 'atlas' ? 0 : 1) + (g.net[k] ?? 0))
+    })
+
+    it('one thing in several groups: apples are food, and go into a pie too', async() => {
+        const sim: any = await load(d => {
+            d.TYPES.ingredients = {name: 'Ingredients', in: 'goods', price: 1, color: '#123456'}
+            d.RESOURCES.apples.in = ['food', 'ingredients']
+            d.RESOURCES.pie = {name: 'Pie', in: ['crafts', 'food'], one: 'a pie', price: 9}
+            d.FLOWS.bake = {kind: 'make', does: 'Bakes a pie', takes: {ingredients: 2}, gives: {pie: 1}, steps: [{name: 'pie', ticks: 300}], most: 4}
+            Object.assign(d.NPCS[2], {craft: 'bake', owns: {cash: 60, apples: 6}})
+        }), g = sim.createGame(3)
+        expect(sim.kinds('apples')).toEqual(['apples', 'food', 'ingredients', 'goods'])
+        expect([sim.isA('apples', 'food'), sim.isA('apples', 'goods'), sim.isA('pie', 'food')]).toEqual([true, true, true])
+        // the main group comes first, and what only the other one says is true too
+        expect([sim.trait('apples', 'color'), sim.trait('apples', 'price'), sim.trait('pie', 'pack')]).toEqual([foodColor(sim), 5, 3])
+        minutes(sim, g, 16)
+        expect(g.net.pie).toBeGreaterThan(1)
+        for (const k of ['pie', 'apples']) expect(sim.total(g, k), k).toBe(sim.total(sim.createGame(3), k) + (g.net[k] ?? 0))
+        // and people still eat
+        for (const n of g.npcs) expect(n.is.energy, n.name).toBeGreaterThan(20)
+    })
+
+    it('a type can be in several, and in a circle by mistake: every one counts once', async() => {
+        const sim: any = await load(d => {
+            d.TYPES.tools = {name: 'Tools', in: ['goods', 'computers']}
+            d.TYPES.computers.in = ['goods', 'tools']
+        })
+        expect(sim.kinds('computer')).toEqual(['computer', 'computers', 'goods', 'tools'])
     })
 
     it('your bench too: it waits until all is there, and then the work begins', async() => {
