@@ -77,6 +77,7 @@ import {OrbitControls3} from '../three'
 
 import {Object3DManager} from '../assetmanager/Object3DManager'
 import {ViewerTimeline} from '../utils/ViewerTimeline'
+import {isUntypedViewerConfig, untypedViewerConfigDefaults} from '../utils/legacy'
 import {defaultObjectProcessor} from '../utils/objectProcessor'
 import {AViewerPlugin} from './AViewerPlugin'
 
@@ -531,10 +532,12 @@ export class ThreeViewer extends EventDispatcher<Record<IViewerEventTypes, IView
             }
         }
 
-        // Update camera controls postFrame if allowed to interact
+        // Update camera controls postFrame if allowed to interact.
+        // Disabled controls are skipped: their target is not synced with the camera target (see setDirty), so
+        // update() would turn the camera toward a stale target every frame and progressive rendering would never converge.
         this.addEventListener('postFrame', () => { // todo: move inside RootScene.
             const cam = this._scene.mainCamera
-            if (cam && cam.canUserInteract) {
+            if (cam && cam.canUserInteract && cam.controls?.enabled !== false) {
                 const d = this.getPlugin<ProgressivePlugin>('ProgressivePlugin')?.postFrameConvergedRecordingDelta()
                 // if (d && d > 0) delta = d
                 if (d !== undefined && d === 0) return // not converged yet.
@@ -1428,6 +1431,8 @@ export class ThreeViewer extends EventDispatcher<Record<IViewerEventTypes, IView
      * @returns {Promise<this>} - The viewer instance with the imported config.
      */
     async importConfig(json: ISerializedConfig|ISerializedViewerConfig, meta?: SerializationMetaType): Promise<this | IViewerPlugin | undefined> {
+        if (isUntypedViewerConfig(json)) // legacy
+            json = {...untypedViewerConfigDefaults, assetType: 'config', ...json as Partial<ISerializedViewerConfig>} as ISerializedViewerConfig
         if (json.type !== this.type && <string>json.type !== 'ViewerApp' && <string>json.type !== 'ThreeViewer') {
             if (this.getPlugin(json.type)) {
                 return this.importPluginConfig(json)
@@ -1532,6 +1537,12 @@ export class ThreeViewer extends EventDispatcher<Record<IViewerEventTypes, IView
                 data2.scene.background = data2.background
             }
             delete data2.background
+        }
+        // files saved before config version 3 (or, with only the viewer version, before there was a config version): the
+        // environment did not turn the background. A config without any version was not saved by a viewer.
+        const configVersion = data2.metadata?.version ?? (data2.version ? 0 : undefined)
+        if (configVersion !== undefined && configVersion < 3 && data2.scene?.background === 'environment' && data2.scene.backgroundFollowsEnvironment === undefined) {
+            data2.scene = {...data2.scene, backgroundFollowsEnvironment: false}
         }
 
         // endregion
@@ -1700,7 +1711,7 @@ export class ThreeViewer extends EventDispatcher<Record<IViewerEventTypes, IView
         version: ThreeViewer.VERSION,
         metadata: {
             generator: 'ThreePipe',
-            version: 2,
+            version: 3, // 3: RootScene.backgroundFollowsEnvironment
         },
         plugins: [],
     }

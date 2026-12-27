@@ -15,7 +15,7 @@ const {values: args} = parseArgs({options: {
 }})
 // the catalog tables are admin-only, reads too
 const token = adminToken(args['token-file'])
-if (!token) throw new Error('no ADMIN_SERVICE_TOKEN: set it in the environment or give --token-file')
+if (!token) throw new Error('no ADMIN_SERVICE_TOKEN: set it in the environment or give --token-file (a staff key does not open the table API this script reads)')
 
 // the API's previewLinks of every material and HDRI
 const preview = new Map()

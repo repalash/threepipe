@@ -1,6 +1,6 @@
 /**
- * ExtendedRenderPass.transmissionHook: what three's transmission render samples, and the hook that wraps it, with and
- * without RGBM. No WebGL: a renderer with the parts the pass and three's RenderPass use, which records each render.
+ * ExtendedRenderPass: what three's transmission render samples and the hook that wraps it (transmissionHook), with and
+ * without RGBM, and the blending of the objects in the transparent layer. No WebGL: a renderer with the parts the pass and three's RenderPass use, which records each render.
  */
 import {beforeAll, describe, expect, test} from 'vitest'
 
@@ -43,7 +43,7 @@ function renderer() {
         setClearAlpha: () => undefined,
         clear: () => undefined,
         properties: {get: (t: any) => t?.__props ?? {}},
-        state: {setScissorTest: () => undefined, bindFramebuffer: () => undefined},
+        state: {setScissorTest: () => undefined, bindFramebuffer: () => undefined, setMaterial: () => undefined, setBlending: () => undefined},
         getContext: () => ({READ_FRAMEBUFFER: 1, DRAW_FRAMEBUFFER: 2, COLOR_BUFFER_BIT: 4, NEAREST: 5, blitFramebuffer: (...a: number[]) => r.events.push({resolve: a})}),
         events: [] as any[],
     }
@@ -162,5 +162,57 @@ describe.each([false, true])('ExtendedRenderPass.transmissionHook (rgbm: %s)', (
         // pixels 1..2 of the 4x4 target, copied before anything reads it (with rgbm, the blend into write)
         expect(r.events[0]).toEqual({resolve: [1, 1, 2, 2, 1, 1, 2, 2, 4, 5]})
         if (rgbm) expect(r.events.slice(1).some((e: any) => e.render === write)).toBe(true)
+    })
+})
+
+describe('ExtendedRenderPass, objects without blending in the transparent layer', () => {
+
+    /** Renders with a renderer that sets up `material` for each render, and returns the blending it ends up with. */
+    function blendings(material: any, rgbm: boolean, nested?: any) {
+        const {p} = pass(rgbm)
+        const r = renderer()
+        const write = new tp.WebGLRenderTarget(4, 4), read = new tp.WebGLRenderTarget(4, 4)
+        const out: {modes: any, blending: any[]}[] = []
+        let current: any[] = []
+        r.state.setBlending = (...args: any[]) => { current = args }
+        // as three.js: NoBlending for an object that is not transparent
+        r.state.setMaterial = (m: any) => r.state.setBlending(m.blending === tp.NormalBlending && !m.transparent ? tp.NoBlending : m.blending)
+        const setMaterial = r.state.setMaterial
+        const render = r.render
+        r.render = () => {
+            const layer = r.getRenderTarget()
+            if (nested) r.setRenderTarget(nested) // an object that renders to its own target before it is drawn
+            r.state.setMaterial(material, false)
+            if (nested) r.setRenderTarget(layer)
+            render()
+            out.push({modes: r.renders[r.renders.length - 1].modes, blending: current})
+        }
+        p.render(r, write, read)
+        expect(r.state.setMaterial).toBe(setMaterial) // put back
+        return {
+            opaque: out.filter(o => o.modes.opaqueRender && o.modes.shadowMapRender).map(o => o.blending),
+            transmission: out.filter(o => o.modes.transmissionRender && !o.modes.opaqueRender).map(o => o.blending),
+            transparent: out.filter(o => o.modes.transparentRender && !o.modes.opaqueRender).map(o => o.blending),
+        }
+    }
+    const premultiplied = () => [tp.CustomBlending, tp.AddEquation, tp.SrcAlphaFactor, tp.ZeroFactor, tp.AddEquation, tp.OneFactor, tp.ZeroFactor]
+
+    test('are written multiplied by their alpha: transmissive and not transparent, or NoBlending', () => {
+        const ground = new tp.PhysicalMaterial({transmission: 0.05, transparent: false})
+        const none = new tp.PhysicalMaterial({transparent: true, blending: tp.NoBlending})
+        for (const m of [ground, none]) {
+            const b = blendings(m, true)
+            expect(b.transmission.map(a => a.slice(0, 7))).toEqual([premultiplied()])
+            expect(b.transparent.map(a => a.slice(0, 7))).toEqual([premultiplied()])
+            expect(b.opaque).toEqual([[tp.NoBlending]]) // the opaque objects as they were
+        }
+        expect(ground.blending).toBe(tp.NormalBlending) // the material is not changed
+    })
+
+    test('others keep their blending: blended, premultiplied by the material, without rgbm, or drawn to another target', () => {
+        expect(blendings(new tp.PhysicalMaterial({transmission: 0.05, transparent: true}), true).transmission).toEqual([[tp.NormalBlending]])
+        expect(blendings(new tp.PhysicalMaterial({transmission: 0.05, premultipliedAlpha: true}), true).transmission).toEqual([[tp.NoBlending]])
+        expect(blendings(new tp.PhysicalMaterial({transmission: 0.05}), false).transmission).toEqual([[tp.NoBlending]])
+        expect(blendings(new tp.PhysicalMaterial({transmission: 0.05}), true, new tp.WebGLRenderTarget(4, 4)).transmission).toEqual([[tp.NoBlending]])
     })
 })

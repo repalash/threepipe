@@ -1,7 +1,7 @@
 ---
 prev:
-    text: 'ParallaxMappingPlugin'
-    link: './ParallaxMappingPlugin'
+    text: 'ProjectedDecalsPlugin'
+    link: './ProjectedDecalsPlugin'
 
 next:
     text: 'CanvasRecorderPlugin'

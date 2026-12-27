@@ -13,8 +13,14 @@ const HOUR = 60 * 60
 export const DAY = 24 * HOUR
 
 // ---- uploads (src/uploads.ts, src/drive.ts, src/buckets.ts) ----
-/** One file per PUT, streamed through the Worker. */
+/** One file per PUT, streamed through the Worker (Cloudflare takes at most 100 MB in one request on our plan). */
 export const UPLOAD_MAX_BYTES = 90 * MB
+/**
+ * A bigger file goes up in parts (src/parts.ts), each UPLOAD_PART_BYTES but the last, up to UPLOAD_FILE_MAX_BYTES: the
+ * largest file anywhere (s/ b/ p/ a/, the drive, the staff buckets). R2 takes parts of 5 MB at least (but the last).
+ */
+export const UPLOAD_FILE_MAX_BYTES = GB
+export const UPLOAD_PART_BYTES = 50 * MB
 /** Many files per POST (multipart, read into the Worker's memory, 128 MB): bytes and files per request. */
 export const UPLOAD_BATCH_BYTES = 40 * MB
 export const UPLOAD_BATCH_FILES = 500
