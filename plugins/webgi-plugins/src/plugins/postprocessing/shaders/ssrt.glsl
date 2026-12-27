@@ -94,7 +94,7 @@ vec3 traceRay(in vec3 ray_origin_view, in vec3 ray_dir_view, in float tolerance,
 #ifndef SSRT_MAX_CROSSINGS
 #define SSRT_MAX_CROSSINGS 4
 #endif
-// 4 iterations per chunk: 1 per step, up to 8 per crossing
+// 4 iterations per chunk: 1 per step (the ray end included), up to 8 per crossing
 #ifdef SSR_STEP_COUNT
 #define SSRT_CHUNKS ((SSR_STEP_COUNT + 8 * SSRT_MAX_CROSSINGS + 3) / 4)
 #else
@@ -123,8 +123,12 @@ struct SsrtMarch {
 void _ssrtIteration(inout SsrtMarch m, const in vec4 ray_origin, const in vec4 ray_dir, const in float tolerance, const in float iStepCount) {
     if (m.done || m.validate) return;
     if (m.search == 0 && m.t >= 1.) {
-        m.done = true;
-        return;
+        // the last step can jump past the ray end: sample the end itself first
+        if (m.lastT >= 1.) {
+            m.done = true;
+            return;
+        }
+        m.t = 1.;
     }
     float tt = m.search > 0 ? 0.5 * (m.lo + m.hi) : m.t;
     vec4 s = ray_origin + ray_dir * tt;
@@ -208,7 +212,8 @@ vec3 traceRayThick(in vec3 ray_origin_view, in vec3 ray_dir_view, in float toler
     float iStepCount = 1./float(_STEP_COUNT);
     tolerance *= 0.125;
 
-    SsrtMarch m = SsrtMarch(state.y, 1., ray_origin.z / ray_origin.w, 0., 0., 0., 0., 0., 0., 0., 0., 2., 0, false, false);
+    // half a step later than the jitter (state.y in [0.5, 1.5) steps): steps - 1 samples before the ray end, then the end
+    SsrtMarch m = SsrtMarch(state.y + 0.5 * iStepCount, 1., ray_origin.z / ray_origin.w, 0., 0., 0., 0., 0., 0., 0., 0., 2., 0, false, false);
     if (!m.done) _ssrtChunk(m, ray_origin, ray_dir, tolerance, thickness, iStepCount);
     if (!m.done) _ssrtChunk(m, ray_origin, ray_dir, tolerance, thickness, iStepCount);
     if (!m.done) _ssrtChunk(m, ray_origin, ray_dir, tolerance, thickness, iStepCount);
