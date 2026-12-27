@@ -532,10 +532,12 @@ export class ThreeViewer extends EventDispatcher<Record<IViewerEventTypes, IView
             }
         }
 
-        // Update camera controls postFrame if allowed to interact
+        // Update camera controls postFrame if allowed to interact.
+        // Disabled controls are skipped: their target is not synced with the camera target (see setDirty), so
+        // update() would turn the camera toward a stale target every frame and progressive rendering would never converge.
         this.addEventListener('postFrame', () => { // todo: move inside RootScene.
             const cam = this._scene.mainCamera
-            if (cam && cam.canUserInteract) {
+            if (cam && cam.canUserInteract && cam.controls?.enabled !== false) {
                 const d = this.getPlugin<ProgressivePlugin>('ProgressivePlugin')?.postFrameConvergedRecordingDelta()
                 // if (d && d > 0) delta = d
                 if (d !== undefined && d === 0) return // not converged yet.
@@ -1536,6 +1538,12 @@ export class ThreeViewer extends EventDispatcher<Record<IViewerEventTypes, IView
             }
             delete data2.background
         }
+        // files saved before config version 3 (or, with only the viewer version, before there was a config version): the
+        // environment did not turn the background. A config without any version was not saved by a viewer.
+        const configVersion = data2.metadata?.version ?? (data2.version ? 0 : undefined)
+        if (configVersion !== undefined && configVersion < 3 && data2.scene?.background === 'environment' && data2.scene.backgroundFollowsEnvironment === undefined) {
+            data2.scene = {...data2.scene, backgroundFollowsEnvironment: false}
+        }
 
         // endregion
 
@@ -1703,7 +1711,7 @@ export class ThreeViewer extends EventDispatcher<Record<IViewerEventTypes, IView
         version: ThreeViewer.VERSION,
         metadata: {
             generator: 'ThreePipe',
-            version: 2,
+            version: 3, // 3: RootScene.backgroundFollowsEnvironment
         },
         plugins: [],
     }

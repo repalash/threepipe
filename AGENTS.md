@@ -39,11 +39,12 @@
 - One branch: `master`. Base pull requests on it (a three.js upgrade on its `lane/rNNN`). Change a package `version` only in a release PR: a push to `master` publishes every version not on npm. A release PR has the `release` label and fits `publish.yml`: a `## [<version>]` section in each bumped package's CHANGELOG.md; on `master` a release version without `publishConfig.tag`, on `next` or a lane the prerelease with its tag. CONTRIBUTING.md, Branches and sites and Publishing.
 - Read CONTRIBUTING.md when contributing or making PRs
 - Every PR that changes or adds an example has a preview link to that example's page in its description (see threepipe cloud below)
+- Never quote the user's or anyone's private messages in public PRs, issues or commits: state the decision itself
 - A PR's Try it links work with clicks only, and show the change: when no example shows it, make a demo page from `scripts/pr-demo/` (CONTRIBUTING.md, Pull requests). Before opening or updating a PR, open each Try it link and do its What to test steps there (Playwright is fine); tick the checklist only for what you did
 
 ## threepipe cloud
 
-- https://cloud.threepipe.org: the portal (/drive, /reports, /findings for staff: search the s/report/ files, /account) and the API; files are served on https://files.threepipe.org. Code: services/cloud (a teenybase worker, see its README.md and AGENTS.md); the client is `@threepipe/plugin-cloud` (plugins/cloud: feedback dialog, Sign in with threepipe, drive, share).
+- https://cloud.threepipe.org: the portal (/drive, /reports, /files for staff: a gallery of every upload, /findings for staff: search the s/report/ files, /account) and the API; files are served on https://files.threepipe.org. Code: services/cloud (a teenybase worker, see its README.md and AGENTS.md); the client is `@threepipe/plugin-cloud` (plugins/cloud: feedback dialog, Sign in with threepipe, drive, share).
 - Access: threepipe cloud user makes an access link at /account → Apps & keys and gives you its URL. Read its agents.md, which says how to get the key with the code after `#` in the link, save the key as `TP_CLOUD_KEY=…` in `~/.config/threepipe-cloud/.env` (chmod 600). Keep the link in quotes in a `.env` file: some parsers drop the part after `#`. The URL and the key act as the user: never print, commit or paste them anywhere.
   - In a cloud session, if `THREEPIPE_CLOUD_ACCESS_URL` is set (in the environment settings), it is that access link: use it, no need to ask.
 - Sharing: an upload is public on the web. Upload what the task needs without asking: PR previews, test and demo pages, videos and screenshots. Ask first for anything with project data or private files, or a large upload to the samples bucket.

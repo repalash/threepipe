@@ -4,8 +4,8 @@ prev:
     link: './GBufferPlugin'
 
 next: 
-    text: 'TransmissionPlugin'
-    link: './TransmissionPlugin'
+    text: 'ScreenSpaceDecalsPlugin'
+    link: './ScreenSpaceDecalsPlugin'
 
 aside: false
 ---
