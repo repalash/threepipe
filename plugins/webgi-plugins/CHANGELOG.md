@@ -6,9 +6,7 @@ All notable changes to this plugin will be documented in this file.
 
 ## [Unreleased]
 
-### Fixed
-
-- `FSShadowMaterial.dispose(force?)` now respects `userData.disposeOnIdle === false` when called with `force: false`, matching core material dispose semantics.
+## [0.9.0] - 2026-12-27
 
 ### Added
 
@@ -34,6 +32,7 @@ All notable changes to this plugin will be documented in this file.
 
 ### Changed
 
+- `peerDependencies.threepipe` is `>=0.7.1-0` (was `>=0.5.1`): the plugins import `SpatioTemporalDenoiser` and `renderableHdrType` from threepipe, which threepipe has from 0.8.0. With an older threepipe the package threw when it loaded
 - License: Apache 2.0, like threepipe, replacing the webgi Free Forever License of 0.8.0. Releases up to 0.8.0 keep the license they shipped with
 - `SSGIPlugin`: new ray estimator. Rays are cosine-weighted and averaged (the old one took the maximum of the rays) and the noise changes on every frame (with `renderManager.stableNoise`, counted from the last history reset, so a still image converges to the same result). The look of existing scenes changes: bounce light is physically scaled, so `intensity` defaults to 1 (was 2), and `falloff` defaults to 0, no distance falloff (was 0.7). `falloff` is now an exponent on the hit distance (it was a multiplier)
 - `SSGIPlugin`: scenes saved before this change (they carry `bilateralPass`) map the old defaults to the new ones on load: `intensity` is halved, `falloff` 0.7 becomes 0, and `objectRadius` is halved with `autoRadius` on, which keeps the old ray length (`objectRadius * scene bounding radius`, which the old shader used with `autoRadius` on or off)
@@ -51,6 +50,7 @@ All notable changes to this plugin will be documented in this file.
 
 ### Fixed
 
+- `FSShadowMaterial.dispose(force?)` now respects `userData.disposeOnIdle === false` when called with `force: false`, matching core material dispose semantics.
 - `SSContactShadowsPlugin`: with `CascadedShadowsPlugin` also added (even disabled), materials lit by a light with shadows and no cascades compiled no shader (`'getShadow' : no matching overloaded function found`): of the shadow calls in the lights chunk, only the first (one of the cascades') got the light's direction its `getShadow` takes. Every call gets it now
 - `SSGIPlugin`, `SSReflectionPlugin`: a transparent material that draws as opaque (opacity 1, no map or alpha map) but is left out of the G-buffer (`userData.renderToGBuffer` or `renderToDepth` false) took the SSGI and SSR of the surface behind it; it is now treated as not in the G-buffer, as `GBufferRenderPass` does
 - `OutlinePlugin` hides the box widget of the `PickingPlugin` with `PickingPlugin.setWidgetHidden`, not `widgetEnabled`, so it does not undo another plugin that hides it (`SelectionOutlinePlugin` of the tweakpane editor), and a removed `OutlinePlugin` stops hiding it (the box stayed off). The box also follows a change of the selection made while the transparency animation runs (a selected line keeps its box). On a threepipe before `setWidgetHidden` it hides the box through `widgetEnabled`, as before

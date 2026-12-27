@@ -6,9 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
-### Fixed
-
-- `IMaterial.dispose(force?)` is now forwarded by all core material classes and `FSShadowMaterial`, so `userData.disposeOnIdle = false` is honored when disposing with `force: false` (e.g. shadow map bake materials no longer recompile every frame).
+## [0.8.0] - 2026-12-27
 
 ### Added
 
@@ -61,6 +59,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- `three` is `three-modded` 0.168.10011 (was 0.168.10010). **Breaking:** with `scene.background = 'environment'`, the sky turns with `scene.environmentRotation` for every environment; with an equirectangular one (an HDR or EXR) or a blurred background only the light and the reflections turned. A scene set up in code with such a rotation shows another part of its sky, the one its reflections show; `scene.backgroundFollowsEnvironment = false` keeps the sky as it was, and a file saved by an older version loads with it, so it looks the same. **Breaking:** three's `Cache.get(url)` without a type no longer returns a `FileLoader` response: pass its type (`Cache.get(url, 'text')`). Also: an image's downloaded blob is cached only once the image decodes (a broken download is fetched again); `GLTFExporter` writes a GLB into one `ArrayBuffer` (exports past 2 GiB, a failed read reaches `onError`); 3DM SubD objects load with rhino3dm 8.0.1, with a budget of faces, and the 3DM worker runs with rhino3dm 8.x and 9.x. **Breaking:** the 3DM worker no longer reads `isClosed`, `isOriented`, `isSolid`, `isManifold` and `isValid` (each walks the whole mesh), so the `userData` of a loaded 3DM object (and of its layer) no longer has them, nor a GLB exported from it. The [three-modded changelog](https://github.com/repalash/three.js-modded/blob/master/CHANGELOG.md) has the details
 - `TransmissionPlugin` `depth-aware`: the blur of rough glass is calibrated against Blender Cycles (GGX glass) instead of three-gpu-pathtracer, whose rough transmission is not GGX. The cone is 1.16 times the GGX spherical Gaussian (light crosses two rough surfaces), and `thicknessWeight` defaults to 0.5 (was 0): a 6 mm rough slab now blurs within 5% of Cycles for roughness 0.2 to 0.35 (was 20% too sharp), a solid ball with half the error. The prefiltered blur and the sampled or denoised one now agree, so rough glass no longer changes look when it starts or stops moving
 - [`USDZLoadPlugin`](https://threepipe.org/plugin/USDZLoadPlugin.html) uses the three.js r187 `USDLoader` (three-modded): binary USD (`.usdc`, binary `.usd` and `.usdz` with a USDC layer) loads, as written by Houdini Solaris and most USD tools. `.usda` and text `.usd` load directly, without the zip workaround. `USDLoader` is exported from `threepipe`; `USDZLoader` is now its deprecated subclass. UVs in a `float2[]` primvar with another name than `st` (the Smithsonian's USDZ files) load too
 - Upgrade `three` to v0.168.10010 and `@types/three` to v0.168.10005 (`USDLoader` and its types)
@@ -70,9 +69,11 @@ All notable changes to this project will be documented in this file.
 - **Breaking**: `__sourceBlob`, `__sourceBuffer` and `__needsSourceBuffer` moved from `userData` to the asset itself (`IImportResultUserData` → `ImportResultExtras`). `AssetImporter.processRaw` sets `asset.__sourceBlob` / `asset.__sourceBuffer`, and loaders request the buffer with `asset.__needsSourceBuffer = true`. `serializeTextureInExtras` already read `texture.__sourceBuffer`, so the buffer saved in `userData` was never used
 - **Breaking**: `FilmicGrainPlugin.priority` changed from `-50` to `-200`, the grain is now applied after tonemapping and the LUT instead of before tonemapping
 - `LineHelper` only draws: the points of a line are dots of a constant size on the screen (`Points` with `sizeAttenuation: false`). A click on a dot (also on a Bezier handle off the line) picks the line, within `pickRadius` of it on the screen (a part of the view height, default 0.01). The cube handles at the control points of a curve, with their `isWidgetHandle`, `transformControls` gizmo and write back to the curve, are removed, so there is one way to edit a curve. `showPoints` hides the points. The properties `handleSize`, `editableHandleSize`, `handleColor` and `editableHandleColor` are now `pointSize`, `curvePointSize` (in pixels), `pointColor` and `curvePointColor`. Migration: to edit the points of a curve, add `PathToolPlugin` (double-click the line, or `pathTool.edit(line)`)
+- `PolyhavenMaterialGLTFLoader` (`fileExtension: 'phmatgltf'`) moved from core to `@threepipe/plugins-extra-importers` (`PolyhavenMaterialLoadPlugin`): an app that loads Poly Haven material glTFs adds that plugin
 
 ### Fixed
 
+- `IMaterial.dispose(force?)` is now forwarded by all core material classes and `FSShadowMaterial`, so `userData.disposeOnIdle = false` is honored when disposing with `force: false` (e.g. shadow map bake materials no longer recompile every frame).
 - `LoadingScreenPlugin`: a disabled loading screen (`enabled = false`) stayed hidden only for the asset manager's process-state updates; the scene's hierarchy updates (`showOnSceneEmpty`, a load after the scene was cleared) call `show()`, which made it visible again on every rebuild of a scene's model. `show()` now does nothing while it is disabled.
 - glTF: a file with `EXT_meshopt_compression` loaded right after the viewer is created waits for `GLTFMeshOptDecodePlugin`'s decoder. The plugin loads it from a CDN, and the load failed ("Add GLTFMeshOptDecodePlugin(and initialize it)...") when the file was parsed first. A plugin added with `initialize` false loads the decoder when such a file is loaded, as its docs said. `GLTFMeshOptDecodePlugin.initialize()` rejects when the decoder cannot be loaded (the module fails, or the page's Content-Security-Policy blocks the inline script) instead of never settling, and the next call tries again
 - `GLTFAnimationPlugin` drops the entry of the model root when its clips are cleared (`modelRoot.animations = []`, a viewer reused for the next scene): its mixer and old actions stayed, bound to objects that were gone: `animations` listed them and `playAnimation` played them. The actions of clips that are replaced (the root's clips of the next scene), and of a removed object, are freed from their mixer too (`uncacheAction`, `uncacheRoot`), and `animationDuration` follows the animations left (0 with none)
@@ -146,11 +147,6 @@ All notable changes to this project will be documented in this file.
 - `FrameFadePlugin`: a fade cut off by `disable()` stops, instead of going on with its old saved frame when the plugin is turned on again (after an animation, for example)
 - `LineHelper` follows its line after a change: the points of a regenerated curve (a point moved, added or removed) stayed at the old positions. The update waited for a `beforeRender` event of the object, which objects do not dispatch; the helper now updates in `preRender`, like the light and camera helpers
 - `LineGeometryGenerator`: a line of a `CurvePath` (a `CurvePath3`, a path of `PathToolPlugin`) whose points changed was regenerated with the old lengths of its curves, so its vertices were spaced wrong along the path (crowded on a curve that grew, missing on one that shrank). `CurvePath.updateArcLengths` keeps the cached lengths of each curve; the generator now resets them too (`updateCurveArcLengths`)
-
-
-### Changed
-
-- `PolyhavenMaterialGLTFLoader` (`fileExtension: 'phmatgltf'`) moved from core to `@threepipe/plugins-extra-importers` (`PolyhavenMaterialLoadPlugin`): an app that loads Poly Haven material glTFs adds that plugin
 
 ## [0.7.0] - 2026-12-01
 

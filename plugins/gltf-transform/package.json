@@ -1,7 +1,7 @@
 {
     "name": "@threepipe/plugin-gltf-transform",
     "description": "Utility plugins for threepipe using gltf-transform to optimize/compress glTF files.",
-    "version": "0.4.0",
+    "version": "0.5.0",
     "devDependencies": {
         "@gltf-transform/core": "4.2.0",
         "@gltf-transform/extensions": "4.2.0",
