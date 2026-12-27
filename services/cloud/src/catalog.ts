@@ -1,12 +1,13 @@
 import type {Context, Hono} from 'hono'
 import {HTTPException} from 'hono/http-exception'
 import {base64url, CloudEnv, jsonBody} from './env'
-import {assertScope, requireUser} from './auth'
+import {assertScope, isStaff, requireUser} from './auth'
 import {CATALOG_TAG, purgeCache, sentCredentials} from './cache'
 import {CATALOG_BROWSER_CACHE, CATALOG_EDGE_CACHE} from './limits'
+import {callerOf, linkSite} from './catalogStats'
 import {
-    ADMIN_STATUSES, authorsProblem, generatorProblem, CATALOG_KINDS, CATALOG_RELATIONS, CATALOG_STATUSES, FACET_VOCABULARY, FileWant, FORMAT, httpUrl,
-    LinkFile, metadataUrlProblem, NAME, normTag, PART_KINDS, pickFile, SOURCE, sourceInfo, spdxLicense, TAG_MAX, tagProblem, VARIANT,
+    ADMIN_STATUSES, authorsProblem, GENERATOR_FOLDERS, generatorProblem, resourceProblem, CATALOG_KINDS, CATALOG_RELATIONS, CATALOG_STATUSES, FACET_VOCABULARY, FileWant, FORMAT, httpUrl,
+    fileView, FRAMES_MAX, kindFilesProblem, LinkFile, linkPath, metadataUrlProblem, NAME, normTag, PART_KINDS, pickFile, SIBLING_KINDS, siblingUrl, SOURCE, sourceInfo, spdxLicense, TAG_MAX, tagProblem, urlExtension, VARIANT,
 } from './catalogRules'
 
 export {CATALOG_KINDS, CATALOG_RELATIONS, CATALOG_SOURCES, CATALOG_STATUSES, PART_KINDS} from './catalogRules'
@@ -23,15 +24,17 @@ export {CATALOG_KINDS, CATALOG_RELATIONS, CATALOG_SOURCES, CATALOG_STATUSES, PAR
  *                                                     of them, not_tag: none of them); count=1 adds the number of matches
  *   GET    /api/v1/catalog/assets/<source>/<name>     → the card with source_url, metadata, files, tags, parts and links
  *   GET    /api/v1/catalog/assets/<source>/<name>/files → {files}
- *   GET    /api/v1/catalog/parts?kind&role&asset&q&status&cursor&limit&count → {items: [part], next, total?}: what is inside
+ *   GET    /api/v1/catalog/parts?kind&role&asset&q&source&commercial&attribution&tag&status&cursor&limit&count → {items: [part], next, total?}: what is inside
  *                                                     the assets' files (the textures of the models), across assets
  *   GET    /api/v1/catalog/tags?prefix&kind&source&status&order&limit → {items: [{tag, n}], facets}: the tags in use with
  *                                                     their number of assets, and the facets' vocabulary
  *   GET    /api/v1/catalog/summary                    → {total, kinds, sources, statuses, source_info}: counts of the `ok` assets
- *   POST   /api/v1/catalog/assets {assets: [...]}     admin token: writes assets with their files, tags, parts and links, one D1 batch
- *   DELETE /api/v1/catalog/assets/<source>/<name>     admin token: removes an asset with its files, tags, parts and links
- *   POST   /api/v1/catalog/purge                      admin: purges the cached catalog responses (once after a batch of writes)
+ *   POST   /api/v1/catalog/assets {assets: [...]}     staff or admin (or the admin token): writes assets with their files, tags, parts and links, one D1 batch
+ *   DELETE /api/v1/catalog/assets/<source>/<name>     staff or admin (or the admin token): removes an asset with its files, tags, parts and links
+ *   POST   /api/v1/catalog/purge                      staff or admin (or the admin token): purges the cached catalog responses (once after a batch of writes)
  *   GET    /api/v1/assets/<source>/<name>[?format&variant&res&lod&version] → 302 to the asset's file, wherever it is (a stable link)
+ *   GET    /api/v1/assets/<source>/<name>/<name>.<format>  → the same, with the extension loaders pick by; under the same
+ *                                                     folder, the files next to the default one (a GLB's textures)
  *
  * Every public response, errors too, is built by catalogJson(): the edge cache (the `catalog` cache tag, purged on write)
  * and the anonymous read rate limit (PUBLIC_DB_RL) attach there. Errors have one shape everywhere in the API (teenybase's):
@@ -103,20 +106,38 @@ export function catalogJson(c: Context<CloudEnv>, body: unknown, status: 200 | 4
 /** A 404 of the catalog, in the API's one error shape ({code, message, data}, as an HTTPException gives) */
 const catalogMissing = (c: Context<CloudEnv>, message: string, data: Record<string, unknown> = {}) => catalogJson(c, {code: 404, message, data}, 404)
 
-/** The admin token, or a signed-in admin (a key of one too); else 401 or 403 */
-async function requireCatalogAdmin(c: Context<CloudEnv>) {
+/**
+ * The catalog's writers: the admin token, or a signed-in staff member or admin (a key of one too: a session's access
+ * link); else 401 or 403. For the writes, the purge, and reading what they may write (hidden and pending assets).
+ * → who it is, for the audit log: 'admin-token' or 'user:<id>'
+ */
+async function requireCatalogWriter(c: Context<CloudEnv>): Promise<string> {
     const db = c.get('$db')
     await db.initAuth()
-    if (db.auth?.superadmin) return
+    if (db.auth?.superadmin) return 'admin-token'
     const user = await requireUser(c)
-    assertScope(user)
-    if (user.role !== 'admin') throw new HTTPException(403, {message: 'admins only'})
+    assertScope(user) // app keys: never, as for the staff buckets
+    if (!isStaff(user)) throw new HTTPException(403, {message: 'the admin token, staff or admins only'})
+    return `user:${user.id}`
 }
-/** The status filter of a list: ok by default; hidden, pending and all for admins only */
+/** Whether the request is a catalog writer's (requireCatalogWriter passes); an anonymous request is not, without a database read */
+async function isCatalogWriter(c: Context<CloudEnv>) {
+    if (!sentCredentials(c.req.raw)) return false
+    return requireCatalogWriter(c).then(() => true, () => false)
+}
+/**
+ * One line in the worker's logs (Workers Logs) for each change of the catalog: who, what, which assets. A staff key can
+ * replace or delete any asset, and neither has an undo: this is how a change is traced (review of 46bbeff)
+ */
+const auditCatalog = (c: Context<CloudEnv>, by: string, action: 'write' | 'delete' | 'purge', keys: string[]) =>
+    console.log(JSON.stringify({catalog_audit: {action, by, keys: keys.slice(0, 100), count: keys.length, path: c.req.path}}))
+/** A pending asset (sent, not reviewed) is a catalog writer's to see: anyone else gets the answer of no such asset */
+const PENDING = 'pending'
+/** The status filter of a list: ok by default; hidden, pending and all for catalog writers only */
 async function statusFilter(c: Context<CloudEnv>) {
     const status = c.req.query('status') ?? 'ok'
     if (status !== 'all' && !STATUSES.includes(status)) throw bad(`status: one of ${STATUSES.join(', ')}, or all`)
-    if (status === 'all' || ADMIN_STATUSES.includes(status)) await requireCatalogAdmin(c)
+    if (status === 'all' || ADMIN_STATUSES.includes(status)) await requireCatalogWriter(c)
     return status
 }
 
@@ -137,19 +158,16 @@ const queryTags = (list: string[], name: string) => {
     return tags
 }
 
-/** The WHERE of a list (without its cursor) and its parameters; `status` checked by statusFilter */
-function listFilter(q: (k: string) => string | undefined, all: (k: string) => string[], status: string) {
-    const where: string[] = [], params: unknown[] = []
-    const kind = q('kind'), source = q('source'), commercial = q('commercial'), attribution = q('attribution')
-    if (kind) {
-        if (!KINDS.includes(kind)) throw bad(`kind: one of ${KINDS.join(', ')}`)
-        where.push('kind = ?'); params.push(kind)
-    }
+/**
+ * The asset filters on threepipe_assets' own columns: its source and its licence's terms (commercial, attribution). One
+ * place for the asset list and the parts (which take them as the set of their assets' keys)
+ */
+function assetTermsFilter(q: (k: string) => string | undefined, where: string[], params: unknown[]) {
+    const source = q('source'), commercial = q('commercial'), attribution = q('attribution')
     if (source) {
         if (!SOURCE.test(source)) throw bad('source: a source name, like threepipe or poly-haven')
         where.push('source = ?'); params.push(source)
     }
-    if (status !== 'all') { where.push('status = ?'); params.push(status) }
     if (commercial !== undefined) {
         if (!['0', '1', 'unknown'].includes(commercial)) throw bad('commercial: 1, 0 or unknown')
         where.push(commercial === 'unknown' ? 'commercial IS NULL' : 'commercial = ?')
@@ -159,15 +177,32 @@ function listFilter(q: (k: string) => string | undefined, all: (k: string) => st
         if (!['0', '1'].includes(attribution)) throw bad('attribution: 1 or 0')
         where.push('attribution = ?'); params.push(Number(attribution))
     }
-    const tags = queryTags(all('tag'), 'tag')
-    // the assets that have every tag: the (tag, asset) index gives each tag's assets. A list is one bound JSON value
-    // (json_each), so the statement stays under D1's 100 bound parameters however long the lists are
+}
+
+/**
+ * The assets that have every tag, as `<column> IN (...)`: the (tag, asset) index gives each tag's assets. A list is one
+ * bound JSON value (json_each), so the statement stays under D1's 100 bound parameters however long the lists are
+ */
+function allTagsFilter(column: string, tags: string[], where: string[], params: unknown[]) {
     if (tags.length === 1) {
-        where.push('key IN (SELECT asset FROM threepipe_asset_tags WHERE tag = ?)'); params.push(tags[0])
+        where.push(`${column} IN (SELECT asset FROM threepipe_asset_tags WHERE tag = ?)`); params.push(tags[0])
     } else if (tags.length) {
-        where.push('key IN (SELECT asset FROM threepipe_asset_tags WHERE tag IN (SELECT value FROM json_each(?)) GROUP BY asset HAVING COUNT(*) = ?)')
+        where.push(`${column} IN (SELECT asset FROM threepipe_asset_tags WHERE tag IN (SELECT value FROM json_each(?)) GROUP BY asset HAVING COUNT(*) = ?)`)
         params.push(JSON.stringify(tags), tags.length)
     }
+}
+
+/** The WHERE of a list (without its cursor) and its parameters; `status` checked by statusFilter */
+function listFilter(q: (k: string) => string | undefined, all: (k: string) => string[], status: string) {
+    const where: string[] = [], params: unknown[] = []
+    const kind = q('kind')
+    if (kind) {
+        if (!KINDS.includes(kind)) throw bad(`kind: one of ${KINDS.join(', ')}`)
+        where.push('kind = ?'); params.push(kind)
+    }
+    if (status !== 'all') { where.push('status = ?'); params.push(status) }
+    assetTermsFilter(q, where, params)
+    allTagsFilter('key', queryTags(all('tag'), 'tag'), where, params)
     const notTags = queryTags(all('not_tag'), 'not_tag')
     // none of these tags
     if (notTags.length) {
@@ -256,8 +291,11 @@ const FILES_SQL = `SELECT ${FILE.join(', ')} FROM threepipe_asset_files WHERE as
 const TAGS_SQL = 'SELECT tag FROM threepipe_asset_tags WHERE asset = ? ORDER BY tag'
 /** an asset's parts, in the order written; an asset has at most PARTS_MAX (the write refuses more) */
 const PARTS_SQL = `SELECT ${PART.filter(k => k !== 'asset').join(', ')} FROM threepipe_asset_parts WHERE asset = ? ORDER BY rowid`
-const LINKS_SQL = 'SELECT relation, to_asset AS asset FROM threepipe_asset_links WHERE from_asset = ? LIMIT 500'
-const USED_BY_SQL = 'SELECT relation, from_asset AS asset FROM threepipe_asset_links WHERE to_asset = ? LIMIT 500'
+// the links of an asset, without the pending assets at their other end
+const LINKS_SQL = `SELECT l.relation, l.to_asset AS asset FROM threepipe_asset_links l LEFT JOIN threepipe_assets a ON a.key = l.to_asset
+    WHERE l.from_asset = ? AND (a.status IS NULL OR a.status != '${PENDING}') LIMIT 500`
+const USED_BY_SQL = `SELECT l.relation, l.from_asset AS asset FROM threepipe_asset_links l LEFT JOIN threepipe_assets a ON a.key = l.from_asset
+    WHERE l.to_asset = ? AND (a.status IS NULL OR a.status != '${PENDING}') LIMIT 500`
 // each reads one index from start to end, in its order (kind, source, status first), with no table rows
 const SUMMARY_SQL = [
     'SELECT kind AS k, SUM(status = \'ok\') AS n FROM threepipe_assets GROUP BY kind',
@@ -272,7 +310,7 @@ export const CATALOG_QUERIES = {ASSET_SQL, FILES_SQL, TAGS_SQL, PARTS_SQL, LINKS
  * (ok by default), by asset in the order written; a page continues after the last part's (asset, rowid). Exported to
  * check its query plans (README.md, The catalog's queries).
  */
-export function partsQuery(q: (k: string) => string | undefined, status = q('status') ?? 'ok') {
+export function partsQuery(q: (k: string) => string | undefined, all: (k: string) => string[] = () => [], status = q('status') ?? 'ok') {
     const kind = q('kind') ?? 'texture', role = q('role'), asset = q('asset'), text = q('q')?.trim()
     if (!(PART_KINDS as readonly string[]).includes(kind)) throw bad(`kind: one of ${PART_KINDS.join(', ')}`)
     const limitText = q('limit')
@@ -292,6 +330,14 @@ export function partsQuery(q: (k: string) => string | undefined, status = q('sta
         if (text.length > Q_MAX) throw bad(`q: at most ${Q_MAX} characters`)
         where.push('p.name LIKE ? ESCAPE \'\\\''); params.push(like(text))
     }
+    // the asset list's filters, on the part's asset: its source, its licence's terms and its tags (all of them), so a
+    // page's filters narrow the parts the way they narrow the assets. As sets of asset keys (p.asset IN ...): the parts are
+    // then read asset by asset through (kind, asset), in key order, so a narrow filter reads only its assets' parts and a
+    // page still comes in (asset, rowid) order (README.md, The catalog's queries)
+    const own: string[] = [], ownParams: unknown[] = []
+    assetTermsFilter(q, own, ownParams)
+    if (own.length) { where.push(`p.asset IN (SELECT key FROM threepipe_assets WHERE ${own.join(' AND ')})`); params.push(...ownParams) }
+    allTagsFilter('p.asset', queryTags(all('tag'), 'tag'), where, params)
     const from = 'threepipe_asset_parts p JOIN threepipe_assets a ON a.key = p.asset'
     const countSql = `SELECT COUNT(*) AS n FROM ${from} WHERE ${where.join(' AND ')}`
     const countParams = [...params]
@@ -316,57 +362,82 @@ function assetParams(c: Context<CloudEnv>) {
 const LINK_TTL = 300
 /** How long a data centre keeps an asset link's miss (no such asset or file): each one is still counted */
 const LINK_MISS_TTL = 60
-/** What a data centre keeps of an asset link: the URL, or why there is none */
-type LinkPick = {url: string} | {miss: 'asset'} | {miss: 'file', files: Record<string, unknown>[]}
+/** What a data centre keeps of an asset link: the URL (`sibling`: of a file next to the asset's, not the asset), or why there is none */
+type LinkPick = {url: string, sibling?: true} | {miss: 'asset'} | {miss: 'file', files: Record<string, unknown>[]}
 
 export function catalogRoutes(app: Hono<CloudEnv>) {
     /**
      * A stable link to an asset's file: a 302 to it where it is (files.threepipe.org, samples.threepipe.org or its
      * source), so the link keeps working when the file moves, e.g. when threepipe starts hosting a file it links to.
      * The default file, or the one that matches `format`, `variant`, `res` (resolution), `lod` and `version` (pickFile:
-     * the latest version when none is asked); a 404 lists the files. Every request runs the Worker (neither the redirect
-     * nor a 404 is stored at the edge) and is counted, hits and misses (ASSET_HITS, Workers Analytics Engine: which assets
-     * and files are asked for); the pick is kept LINK_TTL seconds (a miss LINK_MISS_TTL) in the data centre's cache.
+     * the latest version when none is asked); a 404 lists the files.
+     *
+     * With a path (linkPath): `<name>.<format>` is the file, so a loader finds its extension; any other path is a file next
+     * to the default one, since a loader resolves a GLB's or a glTF's relative files against the link, not against where it
+     * redirects. Relative URLs have no query, so only the default file's folder is reached this way.
+     *
+     * Every request runs the Worker (neither the redirect nor a 404 is stored at the edge) and is counted, hits and misses
+     * (ASSET_HITS, Workers Analytics Engine: which assets and files are asked for, and the site that asks: linkSite), but
+     * the files next to an asset's, which are part of a load already counted; the pick is kept LINK_TTL seconds (a miss
+     * LINK_MISS_TTL) in the data centre's cache.
      */
-    app.get('/api/v1/assets/:source/:name', async c => {
-        const {key} = assetParams(c)
+    const assetLink = async(c: Context<CloudEnv>) => {
+        const {key, name} = assetParams(c)
+        const path = c.req.param('path') ?? ''
         const want: FileWant = {format: c.req.query('format') || '', variant: c.req.query('variant') || '', res: c.req.query('res') || '',
             lod: c.req.query('lod') || '', version: c.req.query('version') || ''}
         if ([want.format, want.variant, want.res, want.version].some(v => v.length > 40) || want.lod && !/^\d{1,2}$/.test(want.lod))
             throw bad('format, variant, res, version: text; lod: a number')
         const cache = (globalThis as any).caches?.default as Cache | undefined
         // a key on this zone's own host (the Cache API keeps only those), never served: the Worker reads it
-        const cacheKey = new Request(new URL(`/_asset-links/${encodeURI(key)}?${new URLSearchParams({...want})}`, c.req.url))
+        const cacheKey = new Request(new URL(`/_asset-links/${encodeURI(key)}?${new URLSearchParams({...want, ...path ? {path} : {}})}`, c.req.url))
         let pick = await cache?.match(cacheKey).then(r => r?.json<LinkPick>()).catch(() => undefined)
         if (!pick) {
             const db = c.env.PRIMARY_DB
-            const [asset, files] = await db.batch([db.prepare('SELECT url FROM threepipe_assets WHERE key = ?').bind(key),
+            // a pending asset has no link yet: the pick is shared by everyone in the data centre
+            const [asset, files] = await db.batch([db.prepare(`SELECT kind, url FROM threepipe_assets WHERE key = ? AND status != '${PENDING}'`).bind(key),
                 db.prepare('SELECT format, variant, version, resolution, lod, url, is_default FROM threepipe_asset_files WHERE asset = ? ORDER BY rowid').bind(key)])
-            const a = asset.results[0] as {url: string} | undefined
-            const list = files.results as unknown as LinkFile[]
-            const nothingAsked = !want.format && !want.variant && !want.res && !want.lod && !want.version
-            const url = !a ? undefined : nothingAsked ? list.find(f => f.is_default && f.url)?.url ?? a.url : pickFile(list, want)?.url ?? undefined
-            pick = url ? {url} : !a ? {miss: 'asset'} : {miss: 'file', files: list.filter(f => f.url).map(f => ({format: f.format,
+            const a = asset.results[0] as {kind: string, url: string} | undefined
+            const rows = files.results as unknown as LinkFile[]
+            // an asset without files is its url alone
+            const list = rows.length || !a ? rows : [{format: urlExtension(a.url), variant: null, version: null, resolution: null, lod: null, url: a.url, is_default: 1}]
+            const def = a && (list.find(f => f.is_default && f.url)?.url ?? a.url)
+            const asked = a && path ? linkPath(name, path, list) : undefined
+            if (a && def && asked && 'sibling' in asked) {
+                const url = SIBLING_KINDS.includes(a.kind) ? siblingUrl(def, asked.sibling) : undefined
+                if (url) pick = {url, sibling: true}
+            } else if (a) {
+                // the format of the path, unless the query asks for one
+                const wanted = asked && 'format' in asked && !want.format ? {...want, format: asked.format} : want
+                const nothingAsked = !wanted.format && !wanted.variant && !wanted.res && !wanted.lod && !wanted.version
+                const url = nothingAsked ? def : pickFile(list, wanted)?.url ?? undefined
+                if (url) pick = {url}
+            }
+            pick ??= !a ? {miss: 'asset'} : {miss: 'file', files: list.filter(f => f.url).map(f => ({format: f.format,
                 ...f.variant ? {variant: f.variant} : {}, ...f.version ? {version: f.version} : {}, res: f.resolution, lod: f.lod}))}
+            // tagged: a catalog write's purge (or POST /api/v1/catalog/purge) drops the pick too
             c.executionCtx.waitUntil(cache?.put(cacheKey, new Response(JSON.stringify(pick), {headers: {'content-type': 'application/json',
-                'cache-control': `max-age=${'url' in pick ? LINK_TTL : LINK_MISS_TTL}`}})) ?? Promise.resolve())
+                'cache-control': `max-age=${'url' in pick ? LINK_TTL : LINK_MISS_TTL}`, 'cache-tag': CATALOG_TAG}})) ?? Promise.resolve())
         }
         const result = 'url' in pick ? 'ok' : pick.miss === 'asset' ? 'no-asset' : 'no-file'
-        c.env.ASSET_HITS?.writeDataPoint({indexes: [key.slice(0, 96)],
-            blobs: [key, want.format, want.res, want.lod, String((c.req.raw as any).cf?.country ?? ''), want.variant, want.version, result], doubles: [1]})
+        if (!('url' in pick && pick.sibling)) c.env.ASSET_HITS?.writeDataPoint({indexes: [key.slice(0, 96)],
+            blobs: [key, want.format, want.res, want.lod, String((c.req.raw as any).cf?.country ?? ''), want.variant, want.version, result,
+                linkSite(c.req.raw.headers), callerOf(c.req.header('user-agent'))], doubles: [1]})
         if ('url' in pick) return c.body(null, 302, {location: pick.url, 'cache-control': `public, max-age=${LINK_TTL}`, 'cloudflare-cdn-cache-control': 'no-store', 'access-control-allow-origin': '*'})
         // a miss is never stored (at the edge it would not be counted): {code, message, data}, the API's error shape
         return c.body(JSON.stringify({code: 404, message: pick.miss === 'asset' ? 'no such asset' : 'no such file', data: pick.miss === 'file' ? {files: pick.files} : {}}), 404,
             {'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'cloudflare-cdn-cache-control': 'no-store', 'access-control-allow-origin': '*'})
-    })
+    }
+    app.get('/api/v1/assets/:source/:name', assetLink)
+    app.get('/api/v1/assets/:source/:name/:path{.+}', assetLink)
 
     /**
      * Purges the catalog responses from the edge cache. Writes with the admin token don't purge each request (the
      * importer writes in batches): a script that writes the catalog calls this once at the end.
-     * The admin token, or a signed-in admin. 503 with Retry-After when Cloudflare refused the purge (its rate limit).
+     * The admin token, or a signed-in staff member or admin. 503 with Retry-After when Cloudflare refused the purge (its rate limit).
      */
     app.post('/api/v1/catalog/purge', async(c) => {
-        await requireCatalogAdmin(c)
+        auditCatalog(c, await requireCatalogWriter(c), 'purge', [])
         const result = await purgeCache(c, [CATALOG_TAG])
         if (result.errors) return c.json({tags: [CATALOG_TAG], ...result}, 503, {'retry-after': '60'})
         // purged: false with no errors: no edge cache here (local dev)
@@ -395,7 +466,7 @@ export function catalogRoutes(app: Hono<CloudEnv>) {
             db.prepare(ASSET_SQL).bind(source, name), db.prepare(FILES_SQL).bind(key), db.prepare(TAGS_SQL).bind(key),
             db.prepare(PARTS_SQL).bind(key), db.prepare(LINKS_SQL).bind(key), db.prepare(USED_BY_SQL).bind(key)])
         const row = asset.results[0] as Row | undefined
-        if (!row) return catalogMissing(c, 'no such asset')
+        if (!row || row.status === PENDING && !await isCatalogWriter(c)) return catalogMissing(c, 'no such asset')
         parseRow(row)
         return catalogJson(c, {...row, source_label: sourceInfo(source).label, files: (files.results as Row[]).map(fileRow),
             tags: (tags.results as {tag: string}[]).map(t => t.tag), parts: (parts.results as Row[]).map(partRow), links: {uses: links.results, used_by: usedBy.results}})
@@ -404,15 +475,16 @@ export function catalogRoutes(app: Hono<CloudEnv>) {
     app.get('/api/v1/catalog/assets/:source/:name/files', async c => {
         const {source, name, key} = assetParams(c)
         const db = c.env.PRIMARY_DB
-        const [asset, files] = await db.batch([db.prepare('SELECT key FROM threepipe_assets WHERE source = ? AND name = ?').bind(source, name), db.prepare(FILES_SQL).bind(key)])
-        if (!asset.results.length) return catalogMissing(c, 'no such asset')
+        const [asset, files] = await db.batch([db.prepare('SELECT status FROM threepipe_assets WHERE source = ? AND name = ?').bind(source, name), db.prepare(FILES_SQL).bind(key)])
+        const row = asset.results[0] as {status: string} | undefined
+        if (!row || row.status === PENDING && !await isCatalogWriter(c)) return catalogMissing(c, 'no such asset')
         return catalogJson(c, {files: (files.results as Row[]).map(fileRow)})
     })
 
     /** What is inside the assets' files, across assets: e.g. every normal map (kind=texture&role=normal), with its asset */
     app.get('/api/v1/catalog/parts', async c => {
         const status = await statusFilter(c)
-        const {sql, params, limit, countSql, countParams} = partsQuery(k => c.req.query(k), status)
+        const {sql, params, limit, countSql, countParams} = partsQuery(k => c.req.query(k), k => c.req.queries(k) ?? [], status)
         const db = c.env.PRIMARY_DB
         const count = c.req.query('count') === '1'
         const [list, total] = count
@@ -447,10 +519,15 @@ export function catalogRoutes(app: Hono<CloudEnv>) {
     })
 
     app.post('/api/v1/catalog/assets', async c => {
-        await requireAdminToken(c)
+        const by = await requireCatalogWriter(c)
         const body = await jsonBody<{assets: unknown[]}>(c)
         if (!Array.isArray(body.assets) || !body.assets.length || body.assets.length > WRITE_MAX) throw bad(`assets: 1 to ${WRITE_MAX}`)
-        const assets = body.assets.map((a, i) => checkAsset(a, i))
+        // the files of the whole write, before any asset is checked (a sequence has up to FRAMES_MAX)
+        const fileCount = body.assets.reduce((n: number, a) => n + (isObject(a) && Array.isArray(a.files) ? a.files.length : 0), 0)
+        if (fileCount > FILES_PER_WRITE) throw bad(`assets: ${fileCount} files in one write, at most ${FILES_PER_WRITE}: split it into several writes (fewer assets in each; a long sequence in one of its own)`)
+        // a generator's files: in a generator folder on the files host (none locally: there the files are on this origin)
+        const folders = c.env.FILES_HOST ? GENERATOR_FOLDERS.map(id => `https://${c.env.FILES_HOST}/a/${id}/`) : undefined
+        const assets = body.assets.map((a, i) => checkAsset(a, i, folders))
         const keys = assets.map(a => a.key)
         if (new Set(keys).size !== keys.length) throw bad('assets: an asset twice')
         const db = c.env.PRIMARY_DB
@@ -495,16 +572,17 @@ export function catalogRoutes(app: Hono<CloudEnv>) {
         const statements = writeStatements(db, assets)
         if (statements.length > STATEMENTS_MAX) throw bad(`assets: too many files, tags and links for one request (${statements.length} statements, at most ${STATEMENTS_MAX}): send fewer assets`)
         await db.batch(statements)
+        auditCatalog(c, by, 'write', keys)
         return c.json({written: assets.length, files: assets.reduce((n, a) => n + a.files.length, 0), tags: assets.reduce((n, a) => n + a.tags.length, 0),
             parts: assets.reduce((n, a) => n + a.parts.length, 0), links: assets.reduce((n, a) => n + (a.links?.length ?? 0), 0)})
     })
 
     /**
      * Removes an asset: its row, files, tags and parts, and its links both ways (one D1 batch, a transaction). The admin
-     * token (an owner's own assets later); purges nothing, like a write: POST /api/v1/catalog/purge after.
+     * token, staff or admins (an owner's own assets later); purges nothing, like a write: POST /api/v1/catalog/purge after.
      */
     app.delete('/api/v1/catalog/assets/:source/:name', async c => {
-        await requireAdminToken(c)
+        const by = await requireCatalogWriter(c)
         const {source, name, key} = assetParams(c)
         const db = c.env.PRIMARY_DB
         const [asset, files, tags, parts, links] = await db.batch([
@@ -515,27 +593,30 @@ export function catalogRoutes(app: Hono<CloudEnv>) {
             db.prepare('DELETE FROM threepipe_asset_links WHERE from_asset = ? OR to_asset = ?').bind(key, key),
         ])
         if (!asset.meta.changes) throw new HTTPException(404, {message: 'no such asset'})
+        auditCatalog(c, by, 'delete', [key])
         return c.json({deleted: key, files: files.meta.changes, tags: tags.meta.changes, parts: parts.meta.changes, links: links.meta.changes})
     })
 }
 
-/** The admin token (ADMIN_SERVICE_TOKEN) only: the catalog's writes */
-async function requireAdminToken(c: Context<CloudEnv>) {
-    const db = c.get('$db')
-    await db.initAuth()
-    if (!db.auth.superadmin) throw new HTTPException(db.auth.uid ? 403 : 401, {message: 'the admin token only'})
-}
 
-/* ---------- writing (the admin token) ---------- */
+/* ---------- writing (the admin token, staff or admins) ---------- */
 
 const WRITE_MAX = 100 // assets in one request
-const STATEMENTS_MAX = 900 // statements in one D1 batch (a Worker runs at most 1,000 queries per request)
+// statements in one D1 batch: D1 counts a batch as one query, but runs it as one call that must end in 30 s (D1 limits);
+// 900 statements keep a write well inside that
+const STATEMENTS_MAX = 900
 const D1_PARAMS = 100 // bound parameters in one statement
 const PARTS_MAX = 500 // parts of one asset
 const LINKS_MAX = 500 // links from one asset (an asset reads up to 500 each way)
 const ASSET_COLUMNS = ['kind', 'source', 'name', 'label', 'tags', 'license', 'authors', 'source_url', 'url', 'thumb_url', 'video_url',
     'size', 'triangles', 'poly', 'metadata', 'key', 'status', 'owner', 'commercial', 'attribution', 'files_main'] as const
 const FILE_COLUMNS = ['asset', ...FILE] as const
+/**
+ * The files of one write at most, checked before the assets are: a file row has FILE_COLUMNS and its id as bound
+ * parameters, so an INSERT takes 5 of them (D1_PARAMS 100), and 800 such statements leave 100 of STATEMENTS_MAX for the
+ * asset rows, deletes, tags, parts and links: 4,000 files (four sequences of 1,000 frames, or 100 assets of 40 files)
+ */
+const FILES_PER_WRITE = (STATEMENTS_MAX - 100) * Math.floor(D1_PARAMS / (FILE_COLUMNS.length + 1))
 
 interface FileIn {format: string, is_default: number, [k: string]: unknown}
 interface PartIn {kind: string, name: string, [k: string]: unknown}
@@ -552,11 +633,11 @@ const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v =
 const nul = (v: unknown) => v === undefined ? null : v
 
 /**
- * One asset of a write, checked; `key`, `files_main` and the tags rows come from it here. `id` (optional): the id of a new
+ * One asset of a write, checked; `key`, `files_main`, the tags rows and a file's `metadata.view` come from it here. `id` (optional): the id of a new
  * row (a copy of the catalog keeps its ids); a row already there keeps its own. Tags are normalised (normTag) and each
  * kept once; every URL is an absolute http(s) URL; the licence an SPDX expression.
  */
-function checkAsset(a: unknown, i: number): AssetIn {
+function checkAsset(a: unknown, i: number, generatorFolders?: string[]): AssetIn {
     const at = (msg: string) => bad(`assets[${i}]: ${msg}`)
     if (!isObject(a)) throw at('an object')
     if (!KINDS.includes(a.kind as string)) throw at(`kind: one of ${KINDS.join(', ')}`)
@@ -587,12 +668,19 @@ function checkAsset(a: unknown, i: number): AssetIn {
     const metaUrl = metadataUrlProblem(a.metadata)
     if (metaUrl) throw at(`${metaUrl}: an http(s) URL`)
     if (isObject(a.metadata) && 'preview_model' in a.metadata) throw at('metadata.preview_model: the model is a preview_on link now (links: [{relation: \'preview_on\', asset}])')
-    const generator = generatorProblem(isObject(a.metadata) ? a.metadata.generator : undefined)
+    const generator = generatorProblem(isObject(a.metadata) ? a.metadata.generator : undefined, generatorFolders)
     if (generator) throw at(generator)
+    const resource = resourceProblem(a.kind, isObject(a.metadata) ? a.metadata.resource : undefined)
+    if (resource) throw at(resource)
     if (a.created !== undefined && !(typeof a.created === 'string' && /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(a.created))) throw at('created: YYYY-MM-DD HH:MM:SS')
     const filesIn = a.files ?? []
-    if (!Array.isArray(filesIn) || !filesIn.length || filesIn.length > 100) throw at('files: 1 to 100, one of them the default (is_default: true, its url the asset\'s url)')
+    // an image sequence has a file per frame: up to FRAMES_MAX
+    const filesMax = a.kind === 'image' && isObject(a.metadata) && isObject(a.metadata.frames) ? FRAMES_MAX : 100
+    if (!Array.isArray(filesIn) || !filesIn.length || filesIn.length > filesMax) throw at(`files: 1 to ${filesMax}${filesMax === 100 ? ` (an image sequence: ${FRAMES_MAX})` : ''}, one of them the default (is_default: true, its url the asset's url)`)
     const checked = filesIn.map((f, j) => checkFile(f, (msg: string) => at(`files[${j}]: ${msg}`)))
+    // an image's and a file's formats, a sequence's frames in the order sent (scripts/sample-assets/kind-files.mjs)
+    const kindFiles = kindFilesProblem(a.kind, checked, a.metadata)
+    if (kindFiles) throw at(kindFiles)
     // the default first, the rest in their order: the files are read back in the order they were written
     const files = [...checked.filter(f => f.is_default), ...checked.filter(f => !f.is_default)]
     const defaults = files.filter(f => f.is_default)
@@ -623,10 +711,13 @@ function checkAsset(a: unknown, i: number): AssetIn {
         if (links && previewOn.length !== 1) throw at('links: an animation has one preview_on link, to the model its preview plays on')
     } else if (previewOn.length) throw at('links: preview_on is an animation\'s link to the model it plays on')
     const json = (v: unknown) => v === undefined || v === null ? null : JSON.stringify(v)
+    // a file's metadata.view: how a browser shows it (text, markdown, pdf, video, audio) or download, from its format; a
+    // view sent (a copy of the catalog, written before FILE_VIEWS changed) is replaced
+    const metadata = a.kind === 'file' ? {...isObject(a.metadata) ? a.metadata : {}, view: fileView(defaults[0].format)} : a.metadata
     const row = {
         kind: a.kind, source: a.source, name: a.name, label: a.label, tags: JSON.stringify(tags), license: nul(a.license), authors: json(a.authors),
         source_url: nul(a.source_url), url: a.url, thumb_url: nul(a.thumb_url), video_url: nul(a.video_url), size: nul(a.size), triangles: nul(a.triangles),
-        poly: nul(a.poly), metadata: json(a.metadata), key, status, owner: nul(a.owner), commercial: nul(a.commercial), attribution: a.attribution,
+        poly: nul(a.poly), metadata: json(metadata), key, status, owner: nul(a.owner), commercial: nul(a.commercial), attribution: a.attribution,
         files_main: json(filesMain(files)),
     }
     return {key, id: a.id as string | undefined, row, created: a.created as string | undefined, files, tags, parts, links}

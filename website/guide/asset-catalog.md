@@ -19,7 +19,7 @@ credit, and counts to filter on (size, triangles); models also have turntable vi
 
 The catalog is an API you can query from any app, script or agent, with no key. It holds no files, only URLs: you
 find assets with a query, then load each file from its URL. Browse it at
-[cloud.threepipe.org/samples](https://cloud.threepipe.org/samples).
+[cloud.threepipe.org/catalog](https://cloud.threepipe.org/catalog).
 
 It holds about 4,700 assets (December 2026): 356 models (22 of them worlds), 1,440 environments, 2,919 materials and 2
 pages, and the 1,319 textures inside 210 of the models. More sources are being added.
@@ -31,16 +31,20 @@ An asset is a **kind**, a **source**, **tags**, **files**, and a **licence** wit
 
 - **Kind:** the viewer that shows it. Any format can be in any kind: the format only picks the loader.
 
-  | Kind | Viewer (on /samples) | Formats |
+  | Kind | Viewer (on /catalog) | Formats |
   |---|---|---|
   | `model` | a 3D view, with a generator's parameters when it has one | glb, gltf, fbx, obj, ply, stl, usdz, drc, 3dm, splats, 3D tiles, ... |
   | `material` | the material on a shader ball, with shapes and lights | a Poly Haven material glTF (`phmatgltf`), an ambientCG zip (`acgzip`) |
   | `environment` | the map around a chrome and a matte ball, with its exposure | hdr, exr, or an image: jpg, png, webp |
   | `texture` | the image | jpg, png, webp, ... |
-  | `page` | the page in a frame, with a link to open it | html, md |
+  | `page` | something you open and use on the web, in a frame, with a link to open it (a game, a demo, an app, a tool, a gallery; tags say which). A site that refuses a frame (`metadata.frame: false`) shows its still and video | html, md |
+  | `animation` | the clip, played on the model its `preview_on` link names | glb, gltf (a skeleton and its clip) |
+  | `image` | the picture, large and zoomable; a sequence (render frames) plays and scrubs | png, jpg, webp, avif, gif, svg |
+  | `file` | what a browser shows of it (text, markdown and code as text, a PDF, video and audio), its Download button and its stable link | any (its extension) |
+  | `link` | something you read, watch or download elsewhere (a book, a paper, a tutorial, a course, an article, a video, a talk, a repo, docs, a tool, a dataset, an asset pack): its cover, what it is (`metadata.resource`: `{type, year?, publisher?, isbn?, doi?, cost?: 'free' \| 'paid', language?}`, `type` one of those) and a link to it | any (a URL) |
 
 - **Source:** who made it, or the collection its maker publishes it in under its licence: `threepipe` (our own),
-  `poly-haven`, `ambientcg`, `khronos`, `gltf-research-scenes`, `blender`, `threejs`, `sketchfab`, ... (`summary` lists
+  `poly-haven`, `ambientcg`, `khronos`, `gltf-research-scenes`, `blender`, `threejs`, `sketchfab`, `microsoft-rocketbox`, ... (`summary` lists
   them with their labels). The makers themselves are the `authors`.
 - **Tags:** what it is and what it has: `world`, `generator`, `demo`, `test`, `animated`, `transmission`, facets like
   `style:gothic` (below). What an asset is, a world or a generator, is a tag, not a kind.
@@ -83,7 +87,7 @@ curl -s 'https://cloud.threepipe.org/api/v1/catalog/assets?kind=model&order=-tri
 
 | Parameter | |
 |---|---|
-| `kind` | `model`, `material`, `environment`, `texture` or `page` |
+| `kind` | `model`, `material`, `environment`, `texture`, `page`, `animation`, `link`, `image` or `file` |
 | `source` | who made it: `threepipe`, `poly-haven`, `ambientcg`, `khronos`, ... |
 | `tag` | assets with this tag; repeat it for assets with all of them: `tag=style:cycladic&tag=size:large` |
 | `not_tag` | assets without this tag (repeat it: none of them) |
@@ -196,24 +200,32 @@ Load a file with `fileExtension: file.load_as ?? file.format`. A zip (`format: '
 
 #### Stable links
 
-`https://cloud.threepipe.org/api/v1/assets/<source>/<name>` redirects (302) to the asset's default file, wherever it is
-(threepipe's buckets or the source). Use it when you want a link that keeps working if the file moves, for example when
+`https://cloud.threepipe.org/api/v1/assets/<source>/<name>/<name>.<format>` redirects (302) to the asset's file, wherever it
+is (threepipe's buckets or the source); without the last part, to its default file. Use it when you want a link that keeps working if the file moves, for example when
 threepipe starts hosting a file it links to today. `format`, `variant`, `res`, `lod` and `version` pick another file
 (any of them left out: the plain file, the default's resolution, lod 0, the latest version); a 404 lists the files
 there are in `data.files`:
 
 ```ts
-await viewer.setEnvironmentMap('https://cloud.threepipe.org/api/v1/assets/poly-haven/venice_sunset?format=exr&res=2k', {fileExtension: 'exr'})
-await viewer.load('https://cloud.threepipe.org/api/v1/assets/threepipe/alligator?lod=1', {fileExtension: 'glb'})
-await viewer.load('https://cloud.threepipe.org/api/v1/assets/khronos/DamagedHelmet', {fileExtension: 'glb'}) // the default file, a GLB
+await viewer.load('https://cloud.threepipe.org/api/v1/assets/khronos/DamagedHelmet/DamagedHelmet.glb')
+await viewer.setEnvironmentMap('https://cloud.threepipe.org/api/v1/assets/poly-haven/venice_sunset/venice_sunset.exr?res=2k')
+await viewer.load('https://cloud.threepipe.org/api/v1/assets/threepipe/alligator/alligator.glb?lod=1')
+await viewer.load('https://cloud.threepipe.org/api/v1/assets/khronos/DamagedHelmet', {fileExtension: 'glb'}) // the default file, no extension
 ```
 
-The link has no file extension, so pass `fileExtension` (the file's `load_as`, or its `format`). It suits a file that
-holds everything (a GLB, an HDR or EXR, a zip): a glTF whose `.bin` and textures are files next to it (Khronos' glTF
-versions, Poly Haven's material glTFs) loads them relative to the URL it was given, the link's, so load those from
-the file's own `url`. It works anonymously
-and with an access key. Each request through a link is counted, misses too (which assets and files are used: the
-most used are the ones threepipe will host), so prefer the file's own `url` in a loop that loads it often.
+The last part is the asset's name and a format it has a file in, not the file's own name (which may change when the file
+moves), so a loader finds the extension. Pass `fileExtension` when the file has a `load_as`, or for the link without the
+last part.
+
+A loader reads the files next to a model (the textures of Kenney's GLBs, a glTF's `.bin`) relative to the link, and
+`…/<source>/<name>/Textures/colormap.png` redirects to them in the folder of the default file. That needs the last part of
+the link: from `…/assets/<source>/<name>` alone they are not found, and the model has no textures. Load from the file's own
+`url`: a file in another folder than the default one that has files next to it (Khronos' glTF versions of a GLB), and Poly
+Haven's material glTFs (`load_as: phmatgltf`), whose loader knows them by their URL.
+
+It works anonymously and with an access key. Each request through a link is counted, misses too, with the host name of the
+site it comes from, never the page (which assets are used, and on how many sites: for the catalog's ranking, and to choose
+the files threepipe will host), so prefer the file's own `url` in a loop that loads it often.
 
 ### Authors
 
@@ -250,8 +262,9 @@ Credit for a CC BY asset is the names of its `author`, `co-author` and `original
   `category:` (`tree`, `building`, `furniture`, `vehicle`, ...), `style:` (`cycladic`, `gothic`, `japanese`,
   `industrial`, ...), `setting:` (`coastal`, `forest`, `urban`, `interior`, ...), `era:` (`ancient`, `medieval`,
   `modern`, ...), `size:` (`tiny` under 0.3 m, `small` under 1.2 m, `medium` under 4 m, `large` under 20 m, `huge`),
-  `material:` (`stone`, `wood`, `metal`, ...), `palette:` (`warm`, `cool`, `white`, ...), and the open facet `rig:` (any
-  slug: the skeleton a model has and an animation is made for; a clip plays on the models with its rig tag). The procedural models and the
+  `material:` (`stone`, `wood`, `metal`, ...), `palette:` (`warm`, `cool`, `white`, ...), and the open facets `rig:` and `kit:` (any
+  slug: `rig:` the skeleton a model has and an animation is made for, a clip plays on the models with its rig tag; `kit:` the
+  kit a model is a piece of, e.g. `kit:kenney-city-kit-roads`). The procedural models and the
   avatars have them; the other assets follow. `tag=style:cycladic&tag=size:large` finds the large Cycladic ones, and
   `…/tags?prefix=style:` lists the styles in use. The values are a fixed list
   ([`facets.mjs`](https://github.com/repalash/threepipe/blob/master/scripts/sample-assets/facets.mjs); `…/tags` sends it
@@ -331,7 +344,7 @@ curl -s 'https://cloud.threepipe.org/api/v1/catalog/parts?kind=texture&role=norm
 Each item has the part's fields with its `asset` (the key), and the asset's `asset_label`, `asset_kind`, `license`,
 `commercial` and `attribution`: the licence of a texture is its model's.
 
-## Environments, materials and procedural assets
+## Environments, materials, procedural assets, animations, images and files
 
 - **Environments** (`kind=environment`, the HDRIs): `url` is a 2k HDR (Poly Haven), or ambientCG's single EXR of
   1536 × 768 (its downloads are zips: every one is in `files`, `format: 'zip'`, `load_as: 'acgzip'`, with its 6144 ×
@@ -358,6 +371,42 @@ Each item has the part's fields with its `asset` (the key), and the asset's `ass
   folder that never changes, so a page can load them with that integrity. The plugin is not in a threepipe release yet:
   until it is, load `url`, the baked GLB, which works in any viewer. A world (tag `world`) is a model like any other; the galleries of the worlds are pages.
 
+- **Animations** (`kind=animation`): a skeletal clip in a file of its own: the skeleton it was made on (no mesh) and the
+  clip. Its tracks bind by bone name, so any model with those bones plays it: the models with its `rig:` tag. Its
+  `preview_on` link names the model it was made on, which the viewer and the preview video play it on. `metadata` also has `rig`,
+  `duration`, `loop`, `root_motion` (`none`: in place; `xy`: the hips travel on the ground, `speed` in m/s; `xyz`: they
+  travel and change height, `turn_deg` for a turn) and `category`. Play one on a model:
+  ```ts
+  await viewer.addPluginSync(GLTFMeshOptDecodePlugin).initialize() // the Rocketbox files are meshopt-compressed
+  viewer.addPluginSync(GLTFAnimationPlugin)
+  const clip = (await viewer.import(asset.url)).animations[0] // asset: kind animation
+  // the model of its preview_on link (`asset` read from …/catalog/assets/<source>/<name>), or any model with its rig: tag
+  const on = asset.links.uses.find(l => l.relation === 'preview_on').asset
+  const model = await viewer.import(`https://cloud.threepipe.org/api/v1/assets/${on}`, {fileExtension: 'glb'})
+  model.animations = [clip]
+  viewer.scene.addObject(model)
+  viewer.getPlugin(GLTFAnimationPlugin).playAnimation()
+  ```
+- **Images** (`kind=image`): a picture shown as itself (concept art, a UI concept, a reference sheet, a render), in a
+  browser image format: `png`, `jpg`, `webp`, `avif`, `gif` or `svg` (an HDR or EXR is an environment, a KTX2 a texture).
+  `metadata.width` and `height` are its size; more files are other sizes of it. A **sequence** (render frames) is one
+  image with `metadata.frames: {count, fps}`: its `files` are the frames in order (up to 1,000), the first the default
+  (`url` and the stable link give it). Load one as a texture with `viewer.load(asset.url)`, a sequence's frames with
+  `…/assets/<source>/<name>/files`.
+- **Files** (`kind=file`): anything else, to download: code, docs, data, zips, video, audio. Its `format` is the
+  extension of its url; `metadata.view` says how a browser shows it, set by the catalog from the format: `text` (code,
+  data and html as text, never run), `markdown`, `pdf`, `video`, `audio`, or `download` (a browser can't show it: a zip,
+  a `.blend`). Download it from its `url`, or by its stable link (above).
+  The formats and views are listed in `scripts/sample-assets/kind-files.mjs`.
+- **Microsoft Rocketbox** (`source=microsoft-rocketbox`, MIT): 115 avatars and 25 animals (`kind=model`, tags `avatar`,
+  `animal`) and 471 animations made on the avatars' two Biped rigs (tags `rig:rocketbox-female`, `rig:rocketbox-male`,
+  on the clips and on the avatars that play them: `kind=animation&tag=rig:rocketbox-female` and
+  `kind=model&tag=rig:rocketbox-female`). Each model has its levels of detail in `files` (`lod` 0 to 2, one skeleton:
+  any clip plays on any level), a 2048 px resolution, and for an avatar a file with all 175 face shapes (`variant:
+  'facial'`; the others keep ARKit's 52 and 15 visemes). An avatar's `metadata.rig.clips` says which rig's clips it
+  plays; a child plays its gender's, with the pelvis track scaled by `rig.clip_scale`. The files are in a/ folders of
+  threepipe cloud.
+
 Environments and materials are linked where their source hosts them (with CORS); their thumbnail is the source's own
 preview until threepipe's render of it replaces it.
 
@@ -374,11 +423,12 @@ The relations, from one list:
 
 | Relation | |
 |---|---|
-| `uses` | a gallery page or a world uses the assets it shows or loads (the worlds, the procedural models) |
+| `uses` | a page (a game, a demo, a gallery) or a world uses the assets it shows or loads (the worlds, the procedural models); a link (a tutorial) the assets it teaches with |
 | `preview_on` | an animation's preview and live view play it on this model (any model with the same `rig:` tag can) |
 | `variant_of` | the same asset in another form, look or copy: a demo scene of a source's model, a hidden copy of an asset the catalog has from its source |
 | `generated_by` | the generator or kit that builds it |
-| `derived_from` | a remix or a seed variant of it |
+| `derived_from` | a remix or a seed variant of it; a port or conversion of it (a generator from the library it ports, an asset from the game it was taken from) |
+| `based_on` | made by its method or design, nothing copied (a generator from the paper or library it follows) |
 | `optimized_from` | an optimized copy of it |
 
 ## Licences and credit
@@ -418,8 +468,8 @@ A tool or a session that makes assets can publish them with a manifest in the ca
 like https://files.threepipe.org/p/ssgi-worlds/props/manifest.json): add it to a list in `scripts/sample-assets/lists`
 and run the steps below. Assets are added by the threepipe maintainers with the scripts in
 [`scripts/sample-assets`](https://github.com/repalash/threepipe/tree/master/scripts/sample-assets): they read the
-sources, render the previews with threepipe on a GPU, upload them, and write the rows with the cloud's admin token.
-The steps are in its README. Only the admin token writes the catalog (`POST /api/v1/catalog/assets`: an asset's row, files,
+sources, render the previews with threepipe on a GPU, upload them, and write the rows with the cloud's admin token or a staff member's key.
+The steps are in its README. Only the admin token and staff members' keys write the catalog (`POST /api/v1/catalog/assets`: an asset's row, files,
 tags and parts at once, checked: http(s) URLs, an SPDX licence, author objects, normalised tags and known facets;
 `DELETE /api/v1/catalog/assets/<source>/<name>`: an asset with its files, tags, parts and links); anyone reads it
 through the API above. A write may set `owner` (a user id; empty for the assets threepipe curates); later, users add their

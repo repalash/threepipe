@@ -3,10 +3,16 @@ import {
     _testStart,
     Box3,
     ContactShadowGroundPlugin,
-    RuntimeGeneratorPlugin,
+    IMaterial,
     IObject3D,
+    ITexture,
     LoadingScreenPlugin,
+    Mesh,
+    PhysicalMaterial,
     PickingPlugin,
+    PlaneGeometry,
+    RuntimeGeneratorPlugin,
+    SphereGeometry,
     ThreeViewer,
     Vector3,
 } from 'threepipe'
@@ -35,6 +41,18 @@ async function init() {
     const barrel = await viewer.load<IObject3D>(GENERATORS + 'model-barrel.js', {fileExtension: 'tpgen', params: {staves: 18}})
     // its sails turn on the viewer's timeline, started below
     const windmill = await viewer.load<IObject3D>(GENERATORS + 'model-windmill.js', {fileExtension: 'tpgen'})
+    // textures and materials come from generators too: two small modules in this example's folder (generators/). A page
+    // on a file host has no origin of its own to trust, so their folder is trusted here
+    const LOCAL = new URL('./generators/', location.href).href
+    generators.trustedUrls.push(LOCAL)
+    // a material generator: tiles, their grout and shades (by the seed); the same material stays in use from build to build
+    const tiles = await viewer.load<IMaterial>(LOCAL + 'tiles-material.mjs', {fileExtension: 'tpgen', seed: 2})
+    // a texture generator: a checker board, here the map of a panel's material
+    const checker = await viewer.load<ITexture>(LOCAL + 'checker-texture.mjs', {fileExtension: 'tpgen'})
+    const ball = tiles ? new Mesh(new SphereGeometry(0.8, 64, 32), tiles) as unknown as IObject3D : undefined
+    const panel = checker ? new Mesh(new PlaneGeometry(1.6, 1.6), new PhysicalMaterial({map: checker, roughness: 0.6})) as unknown as IObject3D : undefined
+    if (ball) { ball.name = 'Tiles (a material generator)'; ball.position.set(0, 0.8, 0); viewer.scene.addObject(ball) }
+    if (panel) { panel.name = 'Checker (a texture generator)'; panel.position.set(0, 0.8, 0); viewer.scene.addObject(panel) }
     const models = [barrel, house, windmill].filter((m): m is IObject3D => !!m)
 
     // the house and the windmill side by side, the barrel in front of the house
@@ -43,7 +61,10 @@ async function init() {
     house?.position.set(-houseSize.x / 2 - 1, 0, 0)
     windmill?.position.set(millSize.x / 2 + 1, 0, 0)
     barrel?.position.set(-houseSize.x * 0.3, 0, houseSize.z / 2 + 1.5)
-    for (const m of models) m.setDirty?.()
+    // the tiled ball and the checker panel in front of the windmill
+    ball?.position.set(millSize.x / 2 - 0.2, 0.8, millSize.z / 2 + 1.6)
+    panel?.position.set(millSize.x / 2 + 1.8, 0.8, millSize.z / 2 + 1.2)
+    for (const m of [...models, ball, panel]) m?.setDirty?.()
 
     // the ground under all of them, and a three-quarter view from the front, a little above
     const box = new Box3()
@@ -62,6 +83,8 @@ async function init() {
     const ui = viewer.addPluginSync(new TweakpaneUiPlugin(true))
     ui.setupPluginUi(PickingPlugin, {expanded: true})
     ui.setupPluginUi(RuntimeGeneratorPlugin)
+    // the checker texture's parameters (a material's are in its panel, under the selected object: select the ball)
+    if (checker) ui.appendChild({type: 'folder', label: 'Checker texture', expanded: false, children: [generators.generatorUi(checker)]})
     // the selected object's panel has its parameters (Generator), the seed and the presets
     picking.setSelectedObject(house ?? null)
 
@@ -74,6 +97,7 @@ async function init() {
         description: [
             'Procedural models from the asset catalog, built live by RuntimeGeneratorPlugin from their generator modules. Click a model: its panel on the right has a control for each parameter, its presets and the seed; a change builds it again.',
             'Saved to GLB, a model keeps its geometry and its recipe (userData.generator): loaded back with the plugin, it is live again.',
+            'The tiled ball and the checker panel come from a material generator and a texture generator (generators/ in this example): select the ball for the material\'s parameters, and open Checker texture on the right for the texture\'s.',
         ],
         actions: [
             {type: 'monitor', label: 'Selected', property: [state, 'selected']},
@@ -100,7 +124,7 @@ async function init() {
     viewer.timeline.start()
 
     // for checks (tests, agents): the viewer, the plugin and the models
-    ;(window as any).generatorExample = {viewer, generators, models}
+    ;(window as any).generatorExample = {viewer, generators, models, tiles, checker}
 }
 
 _testStart()

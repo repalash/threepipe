@@ -33,6 +33,11 @@ test('ipSender: NAT64 addresses', () => {
     for (const ip of ['64:ff9b::198.51.100.23', '64:FF9B::C633:6417', '0064:ff9b:0000:0000:0000:0000:c633:6417', '64:ff9b:0:0:0:0:198.51.100.23'])
         assert.equal(ipSender(ip), '198.51.100.23', ip)
     assert.notEqual(ipSender('64:ff9b::198.51.100.23'), ipSender('64:ff9b::198.51.100.24'))
+    // RFC 3056 6to4 2002:AABB:CCDD::/48: the site's IPv4 (192.0.2.4 here), whatever its subnet and host
+    assert.equal(ipSender('2002:c000:204::1'), '192.0.2.4')
+    assert.equal(ipSender('2002:C000:0204:ffff:1:2:3:4'), '192.0.2.4')
+    assert.equal(ipSender('2002:c000:204:1::1'), ipSender('2002:c000:204:2::1'))
+    assert.notEqual(ipSender('2002:c000:204::1'), ipSender('2002:c000:205::1'))
     // RFC 8215 local-use 64:ff9b:1::/48: the prefix length is not known, the whole address is the key
     assert.equal(ipSender('64:ff9b:1::198.51.100.23'), '64:ff9b:1:0:0:0:c633:6417')
     assert.equal(ipSender('64:FF9B:1:0:0:0:C633:6417'), '64:ff9b:1:0:0:0:c633:6417')

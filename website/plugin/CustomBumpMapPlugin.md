@@ -37,13 +37,13 @@ const customBump = viewer.addPluginSync(CustomBumpMapPlugin)
 customBump.enableCustomBump(material, bumpMap, 0.2)
 
 // Change properties with code or use the UI
-material.userData._customBumpMat = texture
+material.userData._customBumpMap = texture
 material.setDirty()
 
 // Disable
 material.userData._hasCustomBump = false
 // or 
-material.userData._customBumpMat = null
+material.userData._customBumpMap = null
 material.setDirty()
 ```
 

@@ -19,7 +19,7 @@ next:
 
 ThreeFirstPersonControlsPlugin adds support for using FirstPersonControls from three.js. It works similar to idle look around in first person games, it does not capture the mouse pointer.
 
-After the plugin is added, it adds support for setting `threeFirstPerson` as the key in `scene.mainCamera.controlMode`.
+After the plugin is added, it adds support for setting `threeFirstPerson` as the key in `scene.mainCamera.controlsMode`.
 
 Sample Usage
 ```typescript

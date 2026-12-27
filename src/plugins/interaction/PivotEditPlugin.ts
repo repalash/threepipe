@@ -100,6 +100,7 @@ export class PivotEditPlugin extends AViewerPluginSync {
         // hitObject fires before setSelected, so setting selectedObject to the
         // current selection prevents any selection change — no other plugin sees the click.
         picking.addEventListener('hitObject', (event) => {
+            if (event.kind !== 'select') return // clicks only: with hover on, every pointer move over the marker is a hit too
             if (event.intersects?.selectedHandle?.userData.isPivotMarker) {
                 // Mark consumed so the picker skips selection changes for this click
                 event.intersects.consumed = true

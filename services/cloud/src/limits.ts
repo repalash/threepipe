@@ -13,8 +13,14 @@ const HOUR = 60 * 60
 export const DAY = 24 * HOUR
 
 // ---- uploads (src/uploads.ts, src/drive.ts, src/buckets.ts) ----
-/** One file per PUT, streamed through the Worker. */
+/** One file per PUT, streamed through the Worker (Cloudflare takes at most 100 MB in one request on our plan). */
 export const UPLOAD_MAX_BYTES = 90 * MB
+/**
+ * A bigger file goes up in parts (src/parts.ts), each UPLOAD_PART_BYTES but the last, up to UPLOAD_FILE_MAX_BYTES: the
+ * largest file anywhere (s/ b/ p/ a/, the drive, the staff buckets). R2 takes parts of 5 MB at least (but the last).
+ */
+export const UPLOAD_FILE_MAX_BYTES = GB
+export const UPLOAD_PART_BYTES = 50 * MB
 /** Many files per POST (multipart, read into the Worker's memory, 128 MB): bytes and files per request. */
 export const UPLOAD_BATCH_BYTES = 40 * MB
 export const UPLOAD_BATCH_FILES = 500
@@ -24,6 +30,11 @@ export const UPLOAD_BATCH_FILES = 500
  */
 export const ASSET_FOLDER_FILES = 5000
 export const ASSET_FOLDER_MANIFEST_BYTES = 1024 * 1024
+/**
+ * New a/ folders a member declares in 24 hours (staff: no limit): each is a D1 row of up to ASSET_FOLDER_MANIFEST_BYTES
+ * that stays (only staff remove a folder).
+ */
+export const ASSET_FOLDER_DECLARES_DAILY = 100
 /**
  * Hex characters of an a/ folder's id (the start of its manifest's sha256): 64 bits. With n folders two share an id with
  * a chance of about n² / 2^65: 3e-8 at a million folders, 3e-4 at a hundred million (8 characters, 32 bits, gave 1% at
@@ -81,8 +92,7 @@ export const DRIVE_LIST_MAX = 1000
 export const FOLDER_DEPTH_MAX = 64
 
 // ---- invites (src/invites.ts) ----
-/** The drive quota an invite gives (a member's is DRIVE_QUOTA.member). No caps on an invite's sign-ups or days (Palash,
- * 2026-12-14: "remove the limits, keep it simple, we can add limits and all if its a prob later"). */
+/** The drive quota an invite gives (a member's is DRIVE_QUOTA.member). No caps on an invite's sign-ups or days. */
 export const INVITE_DRIVE_QUOTA = 10 * GB
 
 /** Names people give a project, an access link or an invite: characters kept. */

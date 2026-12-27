@@ -22,9 +22,11 @@ import {
     PhysicalMaterial,
     PipelinePassPlugin,
     ProgressivePlugin,
+    renderableHdrType,
     serialize,
     shaderReplaceString,
     shaderUtils,
+    SpatioTemporalDenoiser,
     SSAAPlugin,
     SSAOPlugin,
     Texture,
@@ -46,9 +48,7 @@ import {
 import samplePointHelpers from './shaders/samplePointHelpers.glsl'
 import ssgiTrace from './shaders/ssgiTrace.glsl'
 import ssgiPatch from './shaders/giPatch.glsl'
-import {SpatioTemporalDenoiser} from '../../passes/SpatioTemporalDenoiser'
 import {VelocityBufferPlugin} from '../buffer/VelocityBufferPlugin'
-import {renderableHdrType} from '../../utils/renderableHdrType'
 import {writesGBuffer} from '../../utils/writesGBuffer'
 
 export type SSGIPluginTarget = WebGLRenderTarget
@@ -714,7 +714,6 @@ ${ssgiTrace}
         if (old) this.material.unregisterMaterialExtensions([old])
         this._gbufferUnpackExtension = extension
         if (extension) this.material.registerMaterialExtensions([extension])
-        this.denoiser.setGBufferUnpackExtension(extension, old)
     }
 
     // todo update gbuffer flag like in AO?

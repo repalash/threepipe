@@ -4,8 +4,8 @@ prev:
   link: './SSGIPlugin'
 
 next:
-  text: 'AdvancedGroundPlugin'
-  link: './AdvancedGroundPlugin'
+  text: 'TriplanarUVMappingPlugin'
+  link: './TriplanarUVMappingPlugin'
 
 aside: false
 ---

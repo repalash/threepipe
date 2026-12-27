@@ -33,7 +33,13 @@ export interface IRenderTarget extends RenderTarget<Texture> {
     clone(trackTarget?: boolean): this
     setSize(width: number, height: number, depth?: number): void;
     copy(source: IRenderTarget|RenderTarget): this;
-    dispose(): void;
+    /**
+     * Frees the GPU memory of the target.
+     * @param untrack - `true` when done with the target: the render manager also forgets it, the same as
+     * `renderManager.disposeTarget(target)`. By default it stays tracked, as it can be used again: three.js calls `dispose()`
+     * from `setSize()` on each resize, and a target that is not tracked is not resized with the viewer.
+     */
+    dispose(untrack?: boolean): void;
 
     scissor: Vector4;
     /**

@@ -2,7 +2,7 @@ import type {Context} from 'hono'
 import type {$Env} from 'teenybase/worker'
 import type {CloudUser} from './auth'
 
-export type CloudEnv = $Env<CloudflareBindings, {cloudUser?: CloudUser}>
+export type CloudEnv = $Env<CloudflareBindings, {cloudUser?: CloudUser, /** a part upload's staging object (src/parts.ts), deleted after the request */ partsStaging?: string}>
 
 /** sha256 of a string, lowercase hex */
 export async function sha256Hex(s: string | ArrayBuffer): Promise<string> {
@@ -28,6 +28,7 @@ export function randomCode(bytes = 24): string {
  *   (not `::` or `::1`: an address in 0.0.0.0/8 is no client);
  * - NAT64 `64:ff9b::a.b.c.d` (RFC 6052 well-known prefix);
  * - Teredo `2001:0::/32` (RFC 4380): the client's public IPv4, inverted, in the last 32 bits (the /64 is the Teredo server's).
+ * - 6to4 `2002::/16` (RFC 3056): the site's IPv4 in bits 16-47; that IPv4 has the whole /48 (65,536 /64s).
  * Local-use NAT64 `64:ff9b:1::/48` (RFC 8215): the operator picks the prefix length (/48 to /96), so where the IPv4
  * address sits is not known; the whole address is the key (one per IPv4 client of the translator).
  * Upper case and a zone id (`%eth0`) don't change the key. Anything that does not parse is its own key, as it is.
@@ -44,6 +45,7 @@ export function ipSender(ip: string): string {
     if (g[0] === 0x64 && g[1] === 0xff9b && zero(2, 6)) return v4(g[6], g[7])
     if (g[0] === 0x64 && g[1] === 0xff9b && g[2] === 1) return g.map(x => x.toString(16)).join(':')
     if (g[0] === 0x2001 && g[1] === 0) return v4(g[6] ^ 0xffff, g[7] ^ 0xffff)
+    if (g[0] === 0x2002) return v4(g[1], g[2])
     return g.slice(0, 4).map(x => x.toString(16)).join(':') + '::/64'
 }
 
@@ -144,3 +146,22 @@ export const redactLog = (line: string) => line
     .replace(/(\/api\/v1\/access\/(?:agents\.md#)?)[\w-]{16,}/g, '$1…')
     .replace(/(\/invite#)[\w-]{16,}/g, '$1…')
     .replace(/(\/t\/)\d+\.[\w-]{16,}/g, '$1…')
+
+/** D1's errors that a retry may get past (https://developers.cloudflare.com/d1/observability/debug-d1/#error-list) */
+const D1_TRANSIENT = /D1 DB is overloaded|D1 DB reset because|caused object to be reset|Network connection lost|transient issue on remote node|Replica disconnected/i
+
+/**
+ * Whether an error is one of D1's that passes (D1_TRANSIENT): our own query's (D1's message), or teenybase's D1Error (its
+ * message is "SQL Error"; D1's is in errorMessage, the original error in cause). Never an HTTP error (hono's HTTPException,
+ * teenybase's HTTPError: they have a status), whose message can hold what a user sent (a file name).
+ */
+export function d1Transient(e: unknown): boolean {
+    const err = e as {status?: unknown, message?: unknown, errorMessage?: unknown, cause?: {message?: unknown, errorMessage?: unknown}} | null | undefined
+    if (!err) return false
+    const transient = (m: unknown) => typeof m === 'string' && D1_TRANSIENT.test(m)
+    // an error with a status (an HTTP error, teenybase's ProcessError): only its cause, the D1 error it wraps (its own
+    // message can hold what a user sent, a file name); teenybase's several D1 errors at once are such a ProcessError. The
+    // cause is the raw D1 error (its message), or a teenybase D1Error ("SQL Error", D1's message in errorMessage)
+    if (err.status !== undefined) return transient(err.cause?.message) || transient(err.cause?.errorMessage)
+    return [err.message, err.errorMessage, err.cause?.message].some(transient)
+}

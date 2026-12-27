@@ -1,5 +1,6 @@
 import type {Context, Hono} from 'hono'
 import type {CloudEnv} from './env'
+import {apiOrigin, filesOrigin} from './env'
 import {assertScope, requireUser} from './auth'
 import {driveUsage} from './drive'
 import {driveQuota} from './limits'
@@ -11,6 +12,9 @@ import REPORTS from './page/reports.html'
 import REPORTS_SCRIPT from './page/reports.client.js'
 import FINDINGS from './page/findings.html'
 import FINDINGS_SCRIPT from './page/findings.client.js'
+import FILES from './page/files.html'
+import FILES_SCRIPT from './page/files.client.js'
+import FILES_CSS from './page/files.css'
 import ACCOUNT from './page/account.html'
 import ACCOUNT_SCRIPT from './page/account.client.js'
 import INVITE from './page/invite.html'
@@ -54,7 +58,7 @@ export async function revalidated(c: Context<CloudEnv>, body: string, headers: R
 
 /**
  * The pages on the API host, with the session cookie: the drive (src/drive.ts), the reports of your projects
- * (src/projects.ts), the findings (staff, src/findings.ts), the account (connected apps and access links, src/access.ts;
+ * (src/projects.ts), the findings (staff, src/findings.ts), the files (staff, src/fileList.ts), the account (connected apps and access links, src/access.ts;
  * staff also see the invites) and an invite's page (src/invites.ts). One look for all of them, also the server-rendered cards (the consent page,
  * src/connect.ts, and the local sign-in, src/devLogin.ts): /ui.css, the clean colour mode of @threepipe/plugin-tweakpane.
  */
@@ -69,6 +73,15 @@ export function pageRoutes(app: Hono<CloudEnv>) {
     app.get('/reports/page.js', c => c.body(REPORTS_SCRIPT, 200, js))
     app.get('/findings', c => c.body(FINDINGS, 200, html))
     app.get('/findings/page.js', c => c.body(FINDINGS_SCRIPT, 200, js))
+    // the files page shows pictures, videos and (in a sandboxed frame) pages from the files host; locally that is this origin
+    app.get('/files', c => {
+        const files = filesOrigin(c.env, apiOrigin(c)), from = c.env.FILES_HOST ? files : '\'self\''
+        return c.body(FILES.replace('<meta name="files" content="">', () => `<meta name="files" content="${files}">`), 200, {...html,
+            'content-security-policy': HEADERS['content-security-policy'].replace('img-src \'self\'', () => `img-src 'self'${c.env.FILES_HOST ? ' ' + files : ''}`)
+                + `; media-src ${from}; frame-src ${from}`})
+    })
+    app.get('/files/page.js', c => revalidated(c, FILES_SCRIPT, js))
+    app.get('/files/page.css', c => revalidated(c, FILES_CSS, css))
     app.get('/', c => c.redirect('/drive', 302))
     app.get('/account', c => c.body(ACCOUNT, 200, html))
     app.get('/account/page.js', c => c.body(ACCOUNT_SCRIPT, 200, js))

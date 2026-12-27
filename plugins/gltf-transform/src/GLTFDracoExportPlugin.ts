@@ -70,11 +70,13 @@ export class GLTFDracoExportPlugin extends AViewerPluginSync {
         ['WEBGI_materials_anisotropy', {
             anisotropyDirection: 'RGB',
         }],
+        // TriplanarUVMappingPlugin, ThinFilmLayerPlugin, LayeredMaterialPlugin
+        ['WEBGI_materials_triplanar', undefined],
+        ['WEBGI_materials_thin_film_layer', undefined],
+        ['WEBGI_materials_layered', undefined],
         // todo port
         // DiamondMaterialExtension
         // AnimationMarkersExtension
-        // ThinFilmLayerMaterialExtension
-        // TriplanarMappingMaterialExtension
         // SSBevelMaterialExtension
     ] as [string, Record<string, string|number>|undefined][]
 

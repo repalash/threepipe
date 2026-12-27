@@ -77,6 +77,7 @@ import {OrbitControls3} from '../three'
 
 import {Object3DManager} from '../assetmanager/Object3DManager'
 import {ViewerTimeline} from '../utils/ViewerTimeline'
+import {isUntypedViewerConfig, untypedViewerConfigDefaults} from '../utils/legacy'
 import {defaultObjectProcessor} from '../utils/objectProcessor'
 import {AViewerPlugin} from './AViewerPlugin'
 
@@ -1428,6 +1429,8 @@ export class ThreeViewer extends EventDispatcher<Record<IViewerEventTypes, IView
      * @returns {Promise<this>} - The viewer instance with the imported config.
      */
     async importConfig(json: ISerializedConfig|ISerializedViewerConfig, meta?: SerializationMetaType): Promise<this | IViewerPlugin | undefined> {
+        if (isUntypedViewerConfig(json)) // legacy
+            json = {...untypedViewerConfigDefaults, assetType: 'config', ...json as Partial<ISerializedViewerConfig>} as ISerializedViewerConfig
         if (json.type !== this.type && <string>json.type !== 'ViewerApp' && <string>json.type !== 'ThreeViewer') {
             if (this.getPlugin(json.type)) {
                 return this.importPluginConfig(json)
