@@ -113,6 +113,7 @@ export default defineConfig({
               {text: 'FrameFadePlugin', link: 'plugin/FrameFadePlugin'},
               {text: 'ViewOverridesPlugin', link: 'plugin/ViewOverridesPlugin'},
               {text: 'RenderBatchingPlugin', link: 'plugin/RenderBatchingPlugin'},
+              {text: 'ImpostorPlugin (Octahedral Impostors)', link: 'plugin/ImpostorPlugin'},
             ],
           },
           {

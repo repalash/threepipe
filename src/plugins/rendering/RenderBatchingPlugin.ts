@@ -520,7 +520,9 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
         if (!g || !g.attributes.position || !m || Array.isArray(m)) return false
         if (!m.visible || m.transparent || ((m as any).transmission ?? 0) > 0 || (m as any).isShaderMaterial) return false
         if (Object.keys(g.morphAttributes).length) return false
-        if (o.customDepthMaterial || o.customDistanceMaterial || o.customGBufferMaterial || o.forcedOverrideMaterial) return false
+        // a custom depth or distance material (an impostor's shadow) goes with the batch; a G-buffer material set on the
+        // object or a forced one does not (the passes read them from upgraded objects)
+        if (o.customGBufferMaterial || o.forcedOverrideMaterial) return false
         const triangles = (g.index ? g.index.count : g.attributes.position.count) / 3
         return triangles <= this.maxTriangles
     }
@@ -534,7 +536,7 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
         }
         const m = o.material as IMaterial
         return [m.uuid, o.geometry!.uuid, o.matrixWorld.determinant() < 0 ? 'm' : '', o.castShadow ? 1 : 0, o.receiveShadow ? 1 : 0,
-            o.renderOrder, o.layers.mask, o.frustumCulled ? 1 : 0, chunk].join('|')
+            o.renderOrder, o.layers.mask, o.frustumCulled ? 1 : 0, o.customDepthMaterial?.uuid ?? '', o.customDistanceMaterial?.uuid ?? '', chunk].join('|')
     }
 
     /** The chunk cell of a point */
@@ -605,6 +607,9 @@ export class RenderBatchingPlugin extends AViewerPluginSync<RenderBatchingPlugin
         mesh.renderOrder = first.renderOrder
         mesh.layers.mask = first.layers.mask
         mesh.frustumCulled = first.frustumCulled
+        // the shadow maps draw the batch with the meshes' own depth materials (in the key)
+        if (first.customDepthMaterial) mesh.customDepthMaterial = first.customDepthMaterial
+        if (first.customDistanceMaterial) mesh.customDistanceMaterial = first.customDistanceMaterial
         mesh.instanceMatrix.setUsage(DynamicDrawUsage)
         // a mirrored group: the batch carries the mirror, so three.js flips the winding for it (from its matrixWorld),
         // and each instance is the mirror (its own inverse) times the mesh's world matrix
