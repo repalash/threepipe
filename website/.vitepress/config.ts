@@ -1,6 +1,15 @@
 import {defineConfig} from 'vitepress'
 import llmstxt from 'vitepress-plugin-llms'
 
+function absoluteLinks<T>(items: T): T {
+  if (Array.isArray(items)) return items.map(absoluteLinks) as T
+  if (!items || typeof items !== 'object') return items
+  const item = {...items} as {link?: string, items?: unknown}
+  if (item.link && !/^(\/|https?:)/.test(item.link)) item.link = '/' + item.link
+  if (item.items) item.items = absoluteLinks(item.items)
+  return item as T
+}
+
 // https://vitepress.dev/reference/site-config
 export default defineConfig({
   title: "Threepipe",
@@ -12,6 +21,8 @@ export default defineConfig({
     // llms.txt, llms-full.txt and a Markdown copy of each page, for agents
     plugins: [llmstxt({
       domain: 'https://threepipe.org',
+      // the sidebar's links have no leading slash, which the plugin needs to match them to the pages
+      sidebar: (sidebar) => absoluteLinks(sidebar),
       customLLMsTxtTemplate: `# threepipe
 
 > A 3D web framework built on three.js: load a model, add plugins, render. Rendering, materials, post-processing,
