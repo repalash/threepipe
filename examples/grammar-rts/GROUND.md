@@ -1,0 +1,64 @@
+# Gablecrown: the ground, alive
+
+What the land has to become: sand, snow, crops, streams, rocks, and a land one paints by hand (Palash, 2026-12-27). As good as the
+reference below or better, in **our** look (`LOOK.md`), not in its brushstrokes.
+
+## The reference
+https://x.com/pradeepXkapoor/status/2137226519349281210 (four scenes and their prompt, in the first reply), and the rocks it quotes:
+https://x.com/Aaron_porter/status/2135055699583578397. Small painted islands; one gesture changes each, then it goes back by itself.
+To learn from; none of it is copied, and its videos stay out of the repository and of our pages.
+
+| Scene | What one sees | What makes it good |
+|---|---|---|
+| Snow | a finger wipes snow off a meadow; it falls again | a **thick** layer with a broken, upright edge, blue inside; caps on the wall and the gate; tracks; what is under it comes back in stages: straw, green, flowers |
+| Desert stream | a finger draws a river bed; water runs in; it dries up | the bed is dug, wet earth darkens, water follows, plants come outwards from it: moss, reeds, bushes. The sand has patches of ochre, rose and violet, long wind streaks, cracks, pebbles, dry tufts, long shadows |
+| Wheat | wind goes through it, a finger parts it | every ear drawn; wind as **pale waves**; stems bend from the foot; green stems under gold ears; the field's cut side; poppies |
+| Courtyard | a finger moves the sun | two families of light: warm cream, cool violet; a lattice's shadow over the steps |
+| Rocks (quoted) | one lifts and sets boulders | flat faces, straight layers, deep cracks, moss on top; stones seen through green water, a thin bright line where it touches them |
+
+## What we take
+- Detail in **patches**: large quiet areas of slowly changing hue, small things gathered in a few places, never evenly.
+- Every cover has a **thickness and an edge** of its own. Two covers never just fade.
+- Things **answer** a touch with their own weight, in stages, and settle.
+- Shapes chosen, not rolled: rock with faces and layers, plants in mixed heights and ages.
+- Light and shade as two families of colour. Ours already are.
+
+## What we do not take
+The strokes, the cream paper, the ragged island, the muted colours, the fixed camera. Ours stays bright, solid and clear, seen from
+every side, over a whole map, while a game runs in it.
+
+## Where ours goes further
+- **The game does it, not only a finger.** People wear paths into grass and snow; a stream waters the fields beside it; crops are
+  sown, grow, ripen, and are cut row by row; building sites are cleared; the seasons change.
+- It stays: a path walked often becomes a path.
+- It holds on a map of 256 m, at 60 frames a second on Palash's laptop (`BUILD-PLAN.md`, the budget).
+
+## How: one state of the ground
+Each place on the land has a few numbers, kept in one map of the whole land and changed by rules, by people and by hand:
+
+| | 0 | 1 | Who changes it |
+|---|---|---|---|
+| **height** | | metres | made with the map; dug, raised, a building's floor |
+| **wet** | dry | under water | streams and ponds, spreading some metres; it dries |
+| **snow** | none | a deep layer | winter; feet, wheels, a finger |
+| **growth** | bare | full | near water faster; season; grazing, cutting, feet |
+| **worn** | untouched | trodden earth | feet |
+| **kind** | sand, soil, field | | made with the map; a farm field |
+
+Everything on the ground is drawn from these numbers and nothing else: the soil's colour, how high grass stands, how thick snow lies,
+which plants there are. So any new thing (rain, a flood, a fire) is a rule that changes numbers. `field/border.ts` and `field/land.ts`
+have the first two already.
+
+## In this order
+| | What | Good when |
+|---|---|---|
+| 1 | **Sand**: patches of hue, wind streaks and ripples, a crust with cracks, pebbles and dry tufts gathered, a low bank where grass begins | beside the reference it has as much to look at, near and far |
+| 2 | **The state of the ground**, and a hand that paints it: dig, wet, snow, sow, wear, take back | one brush for all of them, at full speed |
+| 3 | **Stream**: a dug bed, water that runs in and flows, stones seen through it, foam where it meets them; its banks turn green in stages | drawn with a finger anywhere on the map |
+| 4 | **Crops**: wheat with every ear, wind in waves, parted by people, sown to stubble | a whole field in sight at the budget |
+| 5 | **Snow**: a thick layer with its broken edge, caps on roofs, walls and fences, tracks; it melts in stages | wiped off, it uncovers what is really there |
+| 6 | **Rocks**: faces, layers, cracks, moss; dry, wet and under water | they replace *Stone outcrop* and *Boulder shape* |
+
+Each is an item in the table, starts in scratch, and is looked at beside a still of the reference, near, from the game's camera, and moving.
+
+This takes the place of "water comes later" in BUILD-PLAN.md for part two. Part one stays without water.
