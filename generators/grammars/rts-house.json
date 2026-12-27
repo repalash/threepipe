@@ -587,10 +587,10 @@
     "Iron": "Iron",
     "Rope": "Rope",
     "Lead": "Iron",
-    "Dark": "Soot",
-    "Slate": "Slate",
-    "Paver": "Paver",
-    "ReedEnds": "ReedEnds"
+    "Dark": "Iron",
+    "Slate": "SlateCap",
+    "Paver": "Stone",
+    "ReedEnds": "Reed"
    }
   }
  ]

@@ -1,6 +1,6 @@
 // @label Homestead
-// @doc Gablecrown's Homestead: a family of houses in their yards that grows with its owner's age. The seed picks the plan (a rectangle, an outshut, an L, a T, a side annex), the storeys (one, one and a half with dormers, two, jettied), the roof (gable, hip, half-hip, saltbox), the walls and their frame, the door, porch and chimneys, the windows and the yard. Age: 0 timber, wattle, thatch and turf, a smoke hole; 1 a tall stone plinth or a stone ground floor, clay tiles, chimneys; 2 two storeys, dormers, glazed windows with window boxes, painted shutters and door; 3 a stone ground floor under ashlar or plaster, slate, a walled garden, gilded finials. Level makes the house bigger (a wing or an annex, a storey more) and its yard busier; Wear breaks it (holes in the roof, soot, rubble, a burnt slope); Wealth, Culture (Lowland, Northern, Southern) and Stone as the house; a pennant in the owner's colour at every age
-// @credit threepipe (MIT); materials: Poly Haven, ShareTextures and cgbookcase (CC0)
+// @doc Gablecrown's Homestead: in the Hearth and Kiln Ages the cottage (the Meadow Cottage study's rules: a timber frame and plaster on a stone plinth, casements with stone sills, a gable truss, a bound reed roof with its roll and a chimney through it, post and rail round a lawn, a paved path, a well, shrubs, the woodpile and barrels; the registry's details stage adds the fittings); from the Guild Age a family of houses whose seed picks the plan (a rectangle, an outshut, an L, a T, a side annex), the storeys, the roof, the walls and their frame, the door, porch and chimneys, the windows and the yard. Age: 0 the cottage under reed, turf or shingles, a stone chimney; 1 a taller plinth, clay tiles for most, a brick chimney; 2 two storeys, dormers, glazed windows with window boxes, painted shutters and door; 3 a stone ground floor under ashlar or plaster, slate, a walled garden, gilded finials. Level makes the house bigger (the cottage a loft; the family a wing or an annex, a storey more) and its yard busier; Wear breaks it (holes in the roof, soot, rubble, a burnt slope); Wealth, Culture (Lowland, Northern, Southern) and Stone; a pennant in the owner's colour at every age
+// @credit threepipe (MIT); the cottage's rules and the details stage from the Meadow Cottage study (Palash Bansal, Apache-2.0), its reed and meadow images (MIT); materials: Poly Haven, ShareTextures and cgbookcase (CC0)
 // @lot 10 x 10
 // @seed 1
 // @param width 7.5..20 step 0.5 "Width"
@@ -760,9 +760,8 @@ const CEave = 0.45
 const CRidgeW = 0.86
 const CLoft = 1.4
 
-// The lot: one ground under it all (a lawn), a fence round it (open at the path)
-CLot        --> Extrude(40) Split(Y) { 0.03: CLotGround | ~1: CLotAbove }
-CLotGround  --> Mat("Lawn") I("Ground")
+// The lot: one ground under it all, a fence round it (open at the path)
+CLot        --> Extrude(40) Split(Y) { 0.03: LotGround | ~1: CLotAbove }
 CLotAbove   --> Size(scope.x, 0, scope.z) CLotPlan
 CLotPlan    --> Split(Z) { Fence: CFrontFence | ~1: CLotBody | Fence: CBackFence }
 CLotBody    --> Split(X) { Fence: CSideFence(0) | ~1: CGrounds | Fence: CSideFence(1) }

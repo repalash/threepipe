@@ -52,6 +52,20 @@ function reedTile(tp: Threepipe, kind: 'eave' | 'verge', s: number): BufferGeome
     return g
 }
 
+/**
+ * A geometry in the generated pieces' vertex layout (meshGeometry's: position, normal, uv, tangent, `weather`, a 32-bit
+ * index): a weathered material reads `weather` on every mesh it draws, and a host batching by material and layout
+ * (Gablecrown's BatchedMeshes) draws the fittings in the same batch as the pieces of their material
+ */
+function grammarLayout(tp: Threepipe, g: BufferGeometry): BufferGeometry {
+    const n = g.attributes.position.count
+    if (!g.index) g.setIndex(Array.from({length: n}, (_, i) => i))
+    g.setIndex(new tp.BufferAttribute(Uint32Array.from(g.index!.array as ArrayLike<number>), 1))
+    g.computeTangents()
+    g.setAttribute('weather', new tp.BufferAttribute(new Float32Array(n * 2), 2))
+    return g
+}
+
 function geometryOf(tp: Threepipe, shape: Shape): BufferGeometry {
     return sharedOf(tp, 'details:' + shape, () => {
         let g: BufferGeometry
@@ -66,7 +80,8 @@ function geometryOf(tp: Threepipe, shape: Shape): BufferGeometry {
         }
         g.name = 'details ' + shape
         g.userData.disposeOnIdle = false
-        return g
+        // (the paver is a generated piece: in that layout already)
+        return shape === 'paver' ? g : grammarLayout(tp, g)
     })
 }
 

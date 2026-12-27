@@ -2,16 +2,19 @@
 
 ## Status
 
-## State and next steps (2026-12-26, for whoever continues)
+## State and next steps (2026-12-27, for whoever continues)
 
 **Branch and worktree**: feat/grammar-rts in /Users/palash/Projects/threepipe/.claude/worktrees/grammar-rts (not
 pushed). feat/grammar-world (worktree grammar-world) holds examples/grammar-draw and the grammar engine; it is merged
-into feat/grammar-rts (last merge 6785886b2); grammar engine changes made on feat/grammar-rts since then
-(pieces-roof.ts thatch `binding`, model-grammar.ts material fallback) are on feat/grammar-rts only.
+into feat/grammar-rts (last merge 6785886b2); grammar engine changes made on feat/grammar-rts since then are on
+feat/grammar-rts only: pieces-roof.ts thatch `binding`, model-grammar.ts material fallback, and pass 10's post
+stages (generators/src/stages, asset.ts `post`, model-grammar.ts `grammarStages`, build-grammars.mjs), images of the
+catalog as materials (asset.ts `isImageUrl`, `bump`, `roughness`; model-grammar.ts `loadMaterial`), the cottage's
+rules and registry, and their tests (tests/unit/grammar/grammar-stages.test.ts, grammar-modules, grammar-pieces-gen).
 
 **How to check** (npm scripts only; static server: `npm run test:e2e:serve -- -p 9231`, kill its node process after):
 - `npm run build:generators`, `npm run build-examples`, `npm run lint`,
-  `npm run test:unit -- tests/unit/grammar-rts tests/unit/grammar tests/unit/grammar-draw` (830 pass),
+  `npm run test:unit -- tests/unit/grammar-rts tests/unit/grammar tests/unit/grammar-draw` (836 pass),
   `TEST_PORT=9241 npm run test:e2e -- --grep "grammar-rts"` (5 tests; software GL is slow: --workers 2).
 - examples/grammar-rts/tools: `tutorial.mjs`, `smoke.mjs` (desktop, BASE=http://127.0.0.1:9231/),
   `mobile.mjs webkit|chromium` (49 phone checks), `save-out.mjs webkit|chromium` (sandboxed save paths),
@@ -19,52 +22,96 @@ into feat/grammar-rts (last merge 6785886b2); grammar engine changes made on fea
   client /tmp/pw/node_modules/playwright 1.64; the game reached as http://9231.threepipe.aibox.localhost/; env
   FRAMES, MINUTES, BURSTS; writes results.json, shots, a contact sheet), `clips.mjs` (GPU mp4s). One GPU client at a
   time; keep `FRAMES` ≤ 24 (big read-backs closed the browser once).
-- Budgets to keep: still-scene flicker 0 (visual.mjs), 58-60 fps on the M4 Pro, ~270-340 draw calls, ~4.6-4.7 M
-  triangles in a two-minute town; phones: light trees below high quality, textures capped at 1024, no SSAO default.
+- The side-by-side with the cottage editor: /tmp/compare.cjs <out> (a copy is /tmp/gcs/compare.cjs), then
+  `ffmpeg -i <out>/cottage-editor.jpg -i <out>/game-house-0.jpg -filter_complex "[0]scale=-1:600[a];[1]scale=-1:600[b];[a][b]hstack=2" <out>/side-by-side.jpg`.
+  A grammar on the GPU: the preview page (`examples/grammar-rts/preview/?g=rts-house&vary=Age&values=0,1,2&seed=3`)
+  through a Playwright client like /tmp/gcs/gpu-shot.cjs.
+- Budgets to keep: still-scene flicker 0 (visual.mjs), 58-60 fps on the M4 Pro, ~270-340 draw calls (now 343-409:
+  see pass 10, Palash to decide), ~4.6-4.9 M triangles in a two-minute town; a building ≤ 100k triangles and ≤ 90
+  meshes (grammars-civic.test.ts); phones: light trees below high quality, textures capped at 1024, no SSAO default.
 
-**Done** (passes 1-9 above): the game, tutorial, touch scheme, saves (slots, file, code, cloud on teenyapp.com
+**Done** (passes 1-10 above): the game, tutorial, touch scheme, saves (slots, file, code, cloud on teenyapp.com
 "gablecrown": claim before 2026-12-27 08:57 UTC via ~/.config/teenyapp/gablecrown.json; backend source in cloud/),
 flicker fix, waterfront light and haze, European trees, card bushes, painterly fog edge, water, skinned horse crowd
-(view/crowd.ts), Kenney siege engines, bound thatch and deeper reveals.
+(view/crowd.ts), Kenney siege engines, bound thatch and deeper reveals; pass 10: the Homestead is the cottage in the
+Hearth and Kiln Ages (the study's rules, the details stage, the study's reed and meadow images), side-by-side in
+tmp/compare-after (side-by-side.jpg at 16 m, side-by-side-24m.jpg).
 
 **Next, in this order** (approved by the coordinator):
-1. **Houses on the cottage grammar.** generators/grammars/cottage.cga/.json (same engine) and Palash's improved
-   version (MIT, data only, do not run): /tmp/dl/meadow/cm-source.zip → work/cottage.cga, pieces.json, variants.json,
-   details.js, garden.js, materials.js. Make rts-house (and the Hearth/Kiln homestead variants) a thin wrapper:
-   the game's params (Age, Level, Wealth, Wear, Culture, Stone, Grass, width/depth from the tile footprint, a drawn
-   lot's `footprint`) mapped onto the cottage's; keep the game's hooks: an owner-colour banner (material named
-   `Banner`, ≥ 1 × 0.6 m), `SmokeCap` on the chimney, `Glass` for night windows, nothing outside the lot but ≤ 0.5 m
-   overhang (tests/unit/grammar-rts/grammars-civic.test.ts checks these), construction by the view's height reveal,
-   damage through Wear. Keep plaster-and-timber walls, a saddle-rolled ridge, a brick chimney, a fenced garden with
-   path, well and shrubs (the palisade only where defence matters). Then the side-by-side again
-   (/tmp/compare.cjs pattern: the cottage editor https://files.threepipe.org/s/cottage-meadow-01/ and the game at
-   its closest camera: RtsCamera.minDistance 16).
-   What the improved cottage is (read 2026-12-26, extracted to /tmp/cmsrc; its work/LICENSE is **Apache-2.0**, not
-   MIT: credit it so): `work/cottage.js` is a RuntimeGeneratorPlugin module that derives `work/cottage.cga` with the
-   same interpreter, builds the terminals with `work/pieces.json`, then runs three JS stages on the result:
-   `details.js` (fitting), `garden.js` (a continuous lawn, site-aware scatter, trees, individual pavers: it drops the
-   grammar's Tree/Shrub/Tuft/lawn/cobble terminals and replaces them) and `materials.js` (its palette, with
-   `weatherExtension`). Its `.cga` differs from the repo's `generators/grammars/cottage.cga` in a few rules: RidgeW
-   0.86, a shrub corner when the tree cell is under 4.4 m, a stone sill under every casement, a capped eave overhang
-   (`min(Eave, WallH · min(x, z) / (8 · RoofH))`), a taller ground-floor tier, the door nearer the head beam, the
-   ridge roll. Plan: (a) bring those rule changes into the repo's cottage.cga and its pieces into cottage.json;
-   (b) give build-grammars.mjs (generators/) a way to attach post stages to a grammar module (the garden and details
-   stages as engine-side TS in generators/src, fed the terminals; this is generator work, not threepipe core), or
-   express the garden in the grammar if that is enough; (c) write rts-house.cga as the wrapper: map the game's
-   params, add the banner, SmokeCap, Glass names, the Age looks (Hearth: the cottage as is; Kiln: tiled roof, brick
-   chimney; Guild/Crown: the existing rts-house storeys until the shared architecture system arrives), the palisade
-   only on defensive variants; (d) keep `tests/unit/grammar-rts/grammars-*.test.ts` green (banner size, lot bounds,
-   one ground, SmokeCap) and the triangle budget per house (the cottage's grass and tree meshes are heavy: use the
-   game's own meadow cards and trees instead in the town).
-2. **People** from the Meadow port's figures (port-life.js: lofted period clothes, knees, elbows) through the skinned
-   crowd technique (view/crowd.ts: bake clips into the bone texture; one draw per figure type); Kenney figures stay
-   the fallback.
+1. ~~Houses on the cottage grammar~~ (pass 10). Left of it: the garden stage (the study's garden.js: a lawn mesh,
+   site-aware grass and flowers, procedural trees) is not ported (the game has its own meadow cards and trees; port it
+   for the standalone cottage module only if wanted); Guild and Crown houses stay the family's storeys until the
+   shared architecture system (ARCHITECTURE-PLAN.md); a thatch material of the study's reeds as a catalog `.pmat` on
+   files.threepipe.org/a/ (it is read from the share s/cottage-study-1afa442b7/ now) is Palash's call (paths).
+2. **People** from the Meadow port's figures (rp18.zip, extracted to /tmp/rp18: port-life.js `figure` builds a
+   figure from lofted clothes (port-tailor.js `clothing`: tabard, doublet, skirt, cloak, slacks, boots, upper arms,
+   cuffs, face, beard, hats) and blobs, bars and posts of port-kit.js's Batch, each part owned by a joint; its
+   `update` poses the joints procedurally: base → chest (x-turn at y 0.933) → look (yaw at 1.42) → head; base → hip±
+   (0.856) → knee± (0.448) → foot± (0.102); chest → arm± (1.297) → elbow± (1.047); a walk with the knee folding in
+   the recovery half, idle gestures, a porter's hoist, a basket carried). Plan: build each figure kind as one geometry
+   (vertex colours, a team mask where the coat is) skinned rigidly (skinIndex = its joint, weight 1), bake the game's
+   clips (idle, walk, sprint, attack-melee, shoot, holding, interact, pick-up, die, sit, carry) from joint-angle
+   functions at 30 fps into crowd.ts's bone texture (one draw per kind, one shadow draw), and evaluate the same
+   functions on the CPU for the hand (tools, weapons, shields: units.ts's grips) and the back (loads). Kenney stays
+   the fallback (a rig that does not load). units.ts hard-codes Kenney's bone indices (armR 5, armL 4, torso 3).
 3. **Siege engines as rts grammars** (planks, logs, frame, post pieces; catalog rough_wood, an iron, a rope
    material), posed by the code in units.ts `_drawEngine` (wheels, ram, arm by node names).
 4. **Ground cover** (flowers, stones as meadow card kinds; mud and wear by paths and lots in the terrain splat),
    **tree LODs** (treegen lod0/1/2 by distance per chunk) and **wind** (a sway extension like meadow.ts's).
 - Open smaller items: deer stay procedural (no animated catalog deer); the waterfront's planar mirror not ported;
   an intermittent WebKit miss of the one-finger field draw (mobile.mjs logs its state when it happens).
+
+**Pass 10 (the Homestead is the cottage)** — 2026-12-27
+
+- **The cottage on the study's rules**: generators/grammars/cottage.cga has the Meadow Cottage study's rule changes
+  (ridge roll 0.86 m, a shrub corner where a tree cell is under 4.4 m, a stone sill under every casement, the eave
+  capped at `min(Eave, WallH · min(x, z) / (8 · RoofH))`, a taller ground tier, the door nearer the head beam, a
+  gable truss of tie, king post and braces), cottage.json its pieces, the `details` stage and the study's reed and
+  meadow images. Credit: the study's work/LICENSE is Apache-2.0 (threepipe's own licence text, Palash Bansal); the
+  catalog rows of the same files say MIT. Palash decides; the credit line says Apache-2.0 as the file does.
+- **Post stages on grammar modules** (generators/src/stages, the generator library, not threepipe core): a
+  registry's `post` names stages run after buildObject on the derived terminals; a stage may leave terminals out (it
+  replaces them), draws with registry materials (a role's id from its options, else its own default colour) and shares
+  its geometries across builds, in the generated pieces' vertex layout (so the game's BatchedMeshes take them into the
+  batch of their material). The `details` stage is the study's details.js ported: rope saddles and oak liggers on the
+  ridge roll, cut reed ends (instanced tiles of fibres) and verge and eave boards on the thatch, strap hinges, pintles,
+  nails, a latch and a ring on doors and shutters, leaded lights and a frame on casements, hoops on barrels, ropes on
+  haystacks, a windlass on the well, pots, slates and lead flashing on the chimney cap, a cobbled path laid as pavers.
+  An id `<mesh>/<material>` takes that mesh in that material only (the game's `SmokeCap/SlateCap`: the cottage's cap,
+  not the Guild Age's). The study's garden.js (lawn mesh, grass blades, procedural trees) is not ported: the game has
+  its own meadow cards, card bushes and treegen trees, and the study's grass alone is ~145k triangles a lot.
+- **Images of the catalog as materials**: a catalog material whose `url` is an image (a texture of the catalog) is a
+  material with it as its colour map (`bump`: its bump map too; `roughness`). The reed of the study
+  (threepipe/cottage-study-thatch-basecolor) and its meadow (threepipe/meadow-cottage-meadow) are the palette's `Reed`,
+  `ReedOld` (the stage's reed ends use `Reed`) and `Grass`. Why: Poly Haven's reed_roof_03 (the palette's `Thatch`) is a photo of a roof with
+  its bound ridge in it, and tiled down a slope that ridge showed as a pale band with spars every repeat.
+- **rts-house**: the Hearth and Kiln Ages build the cottage (its rules in rts-house.cga with a C before their names;
+  the root `Lot` splits on the age, the family's lot is `HouseLot`), the Guild and Crown Ages the family's storeys as
+  before. The cottage on the 10 × 10 lot: the house a part of the lot growing with Wealth and Level, the pennant in the
+  front corner, a shrub, the woodpile against the house, the path to the door between shrubs, a well for the richer,
+  a garden from Level 1, the back yard's barrels (the family's yard rules where they fit: Shrubs, Tree, Garden, Field,
+  BackYard, Rubble). Kiln: a 0.95 m plinth, a brick chimney, clay tiles for most. Culture: the north steeper (×1.2)
+  under turf or shingles with clay-daubed panels; the south lower (×0.88) with ochre panels. Level 2: a loft (the
+  frame's second tier, windows in both). Wear: worn panels and old reed (all panels or none: a Pick, as the family's
+  soot), holes and a burnt or charred slope, a scorched gable, gaps in the fence, rubble, breached bays, the door gone.
+- **Budget** (Node, 8 seeds, mean): the Hearth house 30.5k → 66.0k triangles, 55 → 67 meshes; Kiln 33.5k → 48.4k,
+  57 → 64; Level 2 with Grass 2: 47.7k → 92.3k (Hearth), 51.5k → 70.9k (Kiln), 68-70 → 82-86 meshes; all within 100k
+  and 90 (the cottage's thatch with 2 bevel segments, its plinth, frames and fence with 1, a 6-sided rod for the
+  fittings).
+- **GPU** (M4 Pro, tools/visual.mjs, the two-minute town, FRAMES 24): before (tmp/visual-thatch) → after (tmp/visual-cottage3; the AI's town differs a little between runs): still
+  flicker 0 → 0-0.001 % (scattered single pixels: units and the swaying cards, as pass 9's runs had), 58-60 → 60 fps,
+  281-339 → 343-409 draw calls, 4.61-4.71 → 4.75-4.95 M triangles. The draw calls are over the ~270-340 budget by
+  ~40-60: the cottage brings materials a chunk (Reed, ReedOld, SlateCap, Rope, Iron; Brick in the Kiln Age) and the
+  details' shapes. Already folded (−15): the stage's Oak into Timber, Lead and Dark into Iron, Slate into SlateCap,
+  Paver into Stone, ReedEnds into Reed; the palette's Grass is the study's meadow (one lawn material for every rts
+  yard); the details geometries in the pieces' layout (they batch with their material's pieces).
+- **The side-by-side** (tmp/compare-after/side-by-side.jpg, the game at RtsCamera.minDistance 16): plaster and timber,
+  a straw roof with its roll (saddles, liggers), a stone chimney with its cap, post and rail round a lawn, a paved path,
+  the well with its windlass, shrubs. Left: the yard is the lot's 10 × 10 (the editor's 14 × 12): no tree, and the
+  game's card bushes stand for the study's shrubs.
+- Tests changed for the new design (tests/unit/grammar-rts/grammars-civic.test.ts): no smoke holes (every cottage has
+  its chimney: stone, then brick), the cottage's post and rail at Age 0 in every culture, wings and the cross gable from
+  the Guild Age, a loft at Level 2. New: tests/unit/grammar/grammar-stages.test.ts.
 
 **Pass 9 (bushes, the fog's edge, water, the skinned horse, siege engines)** — 2026-12-26
 

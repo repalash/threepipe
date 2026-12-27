@@ -465,7 +465,7 @@ describe('the cottage', () => {
         expect(thatch.bumpMap!.repeat.x).toBeCloseTo(1 / 1.72, 12)
         expect(thatch.bumpScale).toBe(0.016)
         expect(thatch.map!.colorSpace).toBe(tp.SRGBColorSpace)
-        expect(thatch.color.getHexString(tp.SRGBColorSpace)).toBe('cfc3ad')
+        expect(thatch.color.getHexString(tp.SRGBColorSpace)).toBe('c2bcac')
         // Door and Shutter share a file: one load, two materials
         expect(byId('Door')[0].material).not.toBe(byId('Shutter')[0].material)
         // the timbers (posts and beams; the well's posts and beam) in a few InstancedMeshes: by rounded size and seed bucket

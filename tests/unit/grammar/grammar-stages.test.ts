@@ -94,6 +94,9 @@ describe('the details stage on the cottage', () => {
         const both = [...a].filter(([n]) => b.has(n))
         expect(both.length).toBeGreaterThan(3)
         for (const [n, o] of both) {
+            // in the generated pieces' layout (a host batches them with the pieces of their material)
+            expect(Object.keys(o.geometry.attributes).sort(), n).toEqual(['normal', 'position', 'tangent', 'uv', 'weather'])
+            expect(o.geometry.index.array, n).toBeInstanceOf(Uint32Array)
             expect(b.get(n)?.geometry, n).toBe(o.geometry)
             expect(b.get(n)?.material, n).toBe(o.material)
         }

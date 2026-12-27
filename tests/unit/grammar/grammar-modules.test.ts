@@ -164,8 +164,9 @@ describe('the grammar modules', () => {
             'draw-cart': /^threepipe \(MIT\); materials: ShareTextures \(CC0\)$/, 'draw-wall': /^threepipe \(MIT\); materials: Poly Haven and ShareTextures \(CC0\)$/,
             'draw-house': /^threepipe \(MIT\); materials: Poly Haven and ShareTextures \(CC0\)$/, 'draw-field': /^threepipe \(MIT\); materials: Poly Haven \(CC0\)$/, 'draw-road': /^threepipe \(MIT\); materials: Poly Haven \(CC0\)$/,
         }
-        // Gablecrown's: threepipe's, with the catalog's CC0 materials (and treegen where a grammar has its trees)
-        const rts = /^threepipe \(MIT\); materials: .*\(CC0\)/
+        // Gablecrown's: threepipe's, with the catalog's CC0 materials (and treegen where a grammar has its trees; the
+        // Homestead the Meadow Cottage study's rules and images)
+        const rts = /^threepipe \(MIT\); (the cottage's rules .*; )?materials: .*\(CC0\)/
         expect(info.extras?.credit).toMatch(credits[name] ?? (name.startsWith('rts-') ? rts : /MIT, TheJanusStream/))
         expect(Object.keys(info.params)).toEqual([...grammar.attrs.map(a => a.name), 'width', 'depth', 'footprint'])
         expect(info.presets).toEqual(grammar.styles.length ? grammar.stylePresets : undefined)
