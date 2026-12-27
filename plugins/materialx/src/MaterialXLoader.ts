@@ -35,6 +35,12 @@ import {mxSupportedSurfaces, type MxTarget} from './surfaces'
 import {type MxMaterialPlan, mxUvToThree, type MxTexExpr, texColorSpaceKind} from './MxBinder'
 import {type MxCompiledMaterial, mxCompileNode, type MxMaterialFlags, type MxMaterialUserData, mxSamplerKey, mxSetCompiledMaterial} from './glsl/mxCompile'
 
+/** The texture coordinates of a map have the directions of uv0: uv0 with an offset and a positive scale */
+function sameFrameAsUv0(tex: MxTexExpr) {
+    const t = mxUvToThree(tex.uv.matrix)
+    return tex.uv.channel === 0 && !!t && t.rotation === 0 && t.repeat[0] > 0 && t.repeat[1] > 0
+}
+
 /**
  * Options of {@link MaterialXLoader}, passed as `materialx` in the import options:
  * `viewer.load('material.mtlx', {materialx: {material: 'Brass'}})`.
@@ -196,6 +202,9 @@ export class MaterialXLoader extends Loader<MaterialXFile> implements ILoader<Ma
             const bound = (targets: MxTarget[]) => c.plan.maps.some(m => targets.includes(m.target) && (material as any)[m.slot]?.isTexture)
             const flags: MxMaterialFlags = {}
             if (bound(['normal', 'clearcoatNormal'])) flags.flatZeroNormals = true
+            // a normal map read with uvs whose frame is not uv0's: another uv set, a rotation or a mirror (a positive
+            // scale and an offset keep the directions of uv0)
+            if (c.plan.maps.some(m => (m.target === 'normal' || m.target === 'clearcoatNormal') && (material as any)[m.slot]?.isTexture && !sameFrameAsUv0(m.tex))) flags.normalFrameUv0 = true
             if (bound(['color'])) flags.colorMapRGB = true
             if (c.program || c.plan.maps.some(m => (material as any)[m.slot]?.isTexture)) flags.texcoords = true
             if (c.program) {

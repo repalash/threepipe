@@ -69,6 +69,13 @@ Done: Stage 1 and Stage 2, the `materialx-load` example. Changes from the plan a
   replaces the tangent space read of `normal_fragment_maps` and `clearcoat_normal_fragment_maps` with the checked one
   (part of the program cache key). Scanning the texels at load was not taken: costly for large maps, and compressed
   normal maps can't be read.
+- **Normal map frame.** MaterialX takes a normal map's tangent frame from the mesh tangents, which MaterialXView makes
+  from uv0; three.js derives it from the map's transformed uvs (`vNormalMapUv` in `normal_fragment_begin`) on a geometry
+  without tangents, so a rotated or mirrored `place2d`, or another uv set, turned the normal (Codex finding: a
+  constant tilted texel lit 239, rotated 6, mirrored 0). The loader sets `normalFrameUv0` for such a map, and the
+  extension feeds three.js's derivative frame with uv0 (`mxv_frameUv`, flipped as the maps' uvs), in the G-buffer
+  shader too. With a tangent attribute three.js uses it, as MaterialX. Generating the normal instead was not taken: a
+  glTF export would lose the normal map.
 - **Colour map alpha.** `mx_image_color3` reads `.rgb`; three.js `map_fragment` multiplies `diffuseColor` (with its
   alpha) by the texel. The loader sets `userData._materialX.colorMapRGB` on a material with `map`, and the extension
   multiplies the colour only. The flags (`MxMaterialFlags`) are in `chunkPatches` of the extension, one cache key part

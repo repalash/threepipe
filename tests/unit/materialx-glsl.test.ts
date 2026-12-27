@@ -306,7 +306,7 @@ describe('MaterialXLoader with generated targets', () => {
         const [m] = await loader.parseMaterials(doc, 'x.mtlx') as any[]
         const ud = mx.getMaterialXUserData(m)!
         expect(ud).toBeTruthy()
-        expect(mx.getMaterialXFlags(m)).toEqual({flatZeroNormals: true, colorMapRGB: true, texcoords: true})
+        expect(mx.getMaterialXFlags(m)).toEqual({flatZeroNormals: true, colorMapRGB: true, texcoords: true, normalFrameUv0: false})
         const program = mx.mxCompileMaterial(ud.document, ud.material)!.program!
         expect(program.targets).toEqual({roughness: 'float'})
         // the fragment shader of MeshPhysicalMaterial, its includes not expanded (as onBeforeCompile gets it)
@@ -424,7 +424,7 @@ describe('MaterialXLoader with generated targets', () => {
         const loader = new mx.MaterialXLoader()
         loader.importer = {resolveURL: (u: string) => u, importSingle: async() => new tp.Texture()} as any
         const [m] = await loader.parseMaterials(doc, 'x.mtlx') as any[]
-        expect(mx.getMaterialXFlags(m)).toEqual({flatZeroNormals: false, colorMapRGB: true, texcoords: true})
+        expect(mx.getMaterialXFlags(m)).toEqual({flatZeroNormals: false, colorMapRGB: true, texcoords: true, normalFrameUv0: false})
         const ext = new mx.MaterialXMaterialExtension()
         const gb = new tp.GBufferMaterial()
         expect(ext.isCompatible!(gb)).toBe(true)
@@ -504,6 +504,55 @@ describe('MaterialXLoader with generated targets', () => {
         expect(warnings).toEqual([])
         expect(shader.fragmentShader).toContain('mapN = dot( mapN, mapN ) == 0.0 ? vec3( 0.0, 0.0, 1.0 ) : mapN * 2.0 - 1.0; // as mx_normalmap')
         expect(shader.fragmentShader).not.toContain('clearcoatMapN')
+    })
+
+    it('takes the frame of a rotated, mirrored or uv1 normal map from uv0, as MaterialX (three.js: the transformed uvs)', async() => {
+        const load = async(place: string, texcoord = '<texcoord name="tc" type="vector2" />') => {
+            const doc = `<?xml version="1.0"?>
+<materialx version="1.39">
+  ${texcoord}
+  <place2d name="p" type="vector2"><input name="texcoord" type="vector2" nodename="tc" />${place}</place2d>
+  <image name="i" type="vector3"><input name="file" type="filename" value="n.png" /><input name="texcoord" type="vector2" nodename="p" /></image>
+  <normalmap name="nm" type="vector3"><input name="in" type="vector3" nodename="i" /></normalmap>
+  <standard_surface name="ss" type="surfaceshader"><input name="normal" type="vector3" nodename="nm" /></standard_surface>
+  <surfacematerial name="m" type="material"><input name="surfaceshader" type="surfaceshader" nodename="ss" /></surfacematerial>
+</materialx>`
+            const loader = new mx.MaterialXLoader()
+            loader.importer = {resolveURL: (u: string) => u, importSingle: async() => new tp.Texture()} as any
+            const [m] = await loader.parseMaterials(doc, 'x.mtlx') as any[]
+            expect(m.normalMap?.isTexture).toBe(true)
+            return m
+        }
+        // uv0 with an offset and a positive scale: the directions of uv0, nothing to change
+        expect(mx.getMaterialXFlags(await load('<input name="scale" type="vector2" value="2, 3" /><input name="offset" type="vector2" value="0.2, 0.1" />')).normalFrameUv0).toBe(false)
+        expect(mx.getMaterialXFlags(await load('<input name="rotate" type="float" value="30" />')).normalFrameUv0).toBe(true)
+        expect(mx.getMaterialXFlags(await load('<input name="scale" type="vector2" value="1, -1" />')).normalFrameUv0).toBe(true)
+        const uv1 = await load('', '<texcoord name="tc" type="vector2"><input name="index" type="integer" value="1" /></texcoord>')
+        expect(mx.getMaterialXFlags(uv1).normalFrameUv0).toBe(true)
+
+        const m = await load('<input name="rotate" type="float" value="30" />')
+        const ext = new mx.MaterialXMaterialExtension()
+        expect(ext.computeCacheKey!(m)).toContain(':normalFrameUv0')
+        expect(ext.parsVertexSnippet!(undefined as any, m)).toContain('varying vec2 mxv_frameUv;')
+        expect(ext.parsFragmentSnippet!(undefined as any, m)).toContain('varying vec2 mxv_frameUv;')
+        // the physical shader and the G-buffer's (the object's material as sourceMaterial)
+        const gb = new tp.GBufferMaterial()
+        gb.sourceMaterial = m
+        for (const [material, vertexShader, fragmentShader] of [
+            [m, 'void main() {\n#include <uv_vertex>\n}', 'void main() {\n#include <normal_fragment_begin>\n#include <normal_fragment_maps>\n}'],
+            [gb, gb.vertexShader, gb.fragmentShader],
+        ] as const) {
+            const shader = {vertexShader, fragmentShader, uniforms: {}} as any
+            ext.shaderExtender!(shader, material as any, undefined as any)
+            const vs: string = shader.vertexShader, frag: string = shader.fragmentShader
+            // uv0 as the maps read it (flipped on glTF meshes), after uv_vertex
+            expect(vs).toContain('mxv_frameUv = mx_texcoord( uv );')
+            expect(vs.indexOf('mxv_frameUv = mx_texcoord( uv );')).toBeGreaterThan(vs.indexOf('vNormalMapUv = '))
+            // the derivative frame of three.js reads it, for the normal map and the clearcoat normal map
+            expect(frag).toContain('mxv_frameUv // the frame of uv0, as MaterialX')
+            expect(frag).toContain('getTangentFrame( - vViewPosition, normal, mxv_frameUv )')
+            expect(frag).not.toMatch(/getTangentFrame\( - vViewPosition, normal, vClearcoatNormalMapUv \)/)
+        }
     })
 
     it('reads the texture coordinates of generated code through mx_texcoord', () => {

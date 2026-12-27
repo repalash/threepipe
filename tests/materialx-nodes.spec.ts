@@ -429,3 +429,92 @@ test('materialx g-buffer', async({page}) => {
     expect(res.tilted.left.slice(0, 2)).toEqual(res.flat.left.slice(0, 2))
     expect(Math.abs(res.tilted.left[2] - res.flat.left[2]) + Math.abs(res.tilted.left[3] - res.flat.left[3])).toBeGreaterThan(20)
 })
+
+// A normal map's tangent frame comes from the mesh's uv0 in MaterialX (MaterialXView makes the tangents from uv0), not
+// from the transformed uvs the map is read with: a constant tilted texel shades the same with a rotated or mirrored
+// place2d as without. The plane has no tangent attribute (three.js's derivative frame). The materials are also drawn in
+// the G-buffer, whose shader gets the same patch (compiled; GBufferMaterial does not apply normal maps yet).
+test('materialx normal map frame', async({page}) => {
+    test.setTimeout(120000)
+    await page.route(/examples\/materialx-load\/script\.js/, r => r.fulfill({body: '', contentType: 'application/javascript'}))
+    await page.goto('examples/materialx-load/')
+    const res = await page.evaluate(async() => {
+        const tp: typeof import('threepipe') = await (0, eval)('import("threepipe")')
+        const mx: typeof import('@threepipe/plugin-materialx') = await (0, eval)('import("@threepipe/plugin-materialx")')
+        const viewer = new tp.ThreeViewer({canvas: document.getElementById('mcanvas') as HTMLCanvasElement, plugins: [mx.MaterialXPlugin, tp.GBufferPlugin]})
+        const renderer = viewer.renderManager.webglRenderer
+        let shaderError = ''
+        renderer.debug.checkShaderErrors = true
+        renderer.debug.onShaderError = (gl, program, vs, fs) => {
+            shaderError += (gl.getShaderInfoLog(fs) || '') + (gl.getShaderInfoLog(vs) || '') + (gl.getProgramInfoLog(program) || '')
+        }
+        viewer.setDirty()
+        await viewer.doOnce('postFrame')
+        const gbuffer = viewer.getPlugin(tp.GBufferPlugin)! as any
+        const camera = viewer.scene.mainCamera as any
+        camera.position.set(0, 0, 3)
+        camera.target.set(0, 0, 0)
+        camera.setDirty()
+        camera.updateMatrixWorld(true)
+        camera.updateProjectionMatrix()
+        const size = 32
+        const target = new tp.WebGLRenderTarget(size, size)
+        const centre = (t: any, w: number, h: number) => {
+            const px = new Uint8Array(4)
+            renderer.readRenderTargetPixels(t, Math.floor(w / 2), Math.floor(h / 2), 1, 1, px)
+            return Array.from(px)
+        }
+        // lit from +x: a normal tilted along +x (the tangent of a plane facing the camera) is brighter
+        const light = new tp.DirectionalLight(0xffffff, 3)
+        light.position.set(1, 0, 0.3)
+        const plane = new tp.PlaneGeometry(1, 1)
+        const shade = (material: any) => {
+            const scene = new tp.Scene()
+            scene.add(light, new tp.Mesh(plane, material))
+            renderer.setRenderTarget(target)
+            renderer.setClearColor(0x000000, 1)
+            renderer.clear()
+            renderer.render(scene, camera)
+            const lit = centre(target, size, size)
+            const g = new tp.Mesh(plane, gbuffer._variantOf(material))
+            ;(g as any).currentMaterial = material
+            renderer.setRenderTarget(gbuffer.target)
+            renderer.setClearColor(0xffffff, 1)
+            renderer.clear()
+            renderer.render(g, camera)
+            const normal = centre(gbuffer.target, gbuffer.target.width, gbuffer.target.height)
+            renderer.setRenderTarget(null)
+            return {lit, normal}
+        }
+        // tangent space (1, 0, 0.1): tilted along +T
+        const canvas = document.createElement('canvas')
+        canvas.width = canvas.height = 4
+        const ctx = canvas.getContext('2d')!
+        ctx.fillStyle = 'rgb(255,128,140)'
+        ctx.fillRect(0, 0, 4, 4)
+        const texel = canvas.toDataURL('image/png')
+        const load = async(place: string, name: string) => await viewer.load<any>(new File([`<?xml version="1.0"?>
+<materialx version="1.39">
+  <texcoord name="tc" type="vector2" />
+  <place2d name="p" type="vector2"><input name="texcoord" type="vector2" nodename="tc" />${place}</place2d>
+  <image name="i" type="vector3"><input name="file" type="filename" value="${texel}" /><input name="texcoord" type="vector2" nodename="p" /></image>
+  <normalmap name="nm" type="vector3"><input name="in" type="vector3" nodename="i" /></normalmap>
+  <standard_surface name="ss" type="surfaceshader"><input name="base_color" type="color3" value="1, 1, 1" /><input name="specular" type="float" value="0" /><input name="normal" type="vector3" nodename="nm" /></standard_surface>
+  <surfacematerial name="M" type="material"><input name="surfaceshader" type="surfaceshader" nodename="ss" /></surfacematerial>
+</materialx>`], name + '.mtlx'))
+        const plain = await load('', 'plain')
+        const rotated = await load('<input name="rotate" type="float" value="90" />', 'rotated')
+        const mirrored = await load('<input name="scale" type="vector2" value="-1, 1" />', 'mirrored')
+        return {shaderError, bound: [plain, rotated, mirrored].every(m => !!m.normalMap && !m.userData._materialX?.document),
+            plain: shade(plain), rotated: shade(rotated), mirrored: shade(mirrored)}
+    })
+    console.log('materialx normal map frame', JSON.stringify(res))
+    expect(res.shaderError).toBe('')
+    // the maps are bound (no generated code), so this checks the three.js chunks
+    expect(res.bound).toBe(true)
+    const close = (a: number[], b: number[]) => a.slice(0, 3).every((v, i) => Math.abs(v - b[i]) <= 3)
+    expect(close(res.rotated.lit, res.plain.lit)).toBe(true)
+    expect(close(res.mirrored.lit, res.plain.lit)).toBe(true)
+    // lit along the tilt: brighter than an untilted normal would be with this light
+    expect(res.plain.lit[0]).toBeGreaterThan(150)
+})

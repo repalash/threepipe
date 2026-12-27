@@ -12,7 +12,8 @@ export function getMaterialXUserData(material: IMaterial): MxMaterialUserData | 
 /** The flags of a material from MaterialX, see {@link MxMaterialFlags} */
 export function getMaterialXFlags(material: IMaterial): MxMaterialFlags {
     const ud = material.userData?._materialX as MxMaterialFlags | undefined
-    return {flatZeroNormals: ud?.flatZeroNormals === true, colorMapRGB: ud?.colorMapRGB === true, texcoords: ud?.texcoords === true}
+    return {flatZeroNormals: ud?.flatZeroNormals === true, colorMapRGB: ud?.colorMapRGB === true, texcoords: ud?.texcoords === true,
+        normalFrameUv0: ud?.normalFrameUv0 === true}
 }
 
 /** A line of a three.js chunk and the line that replaces it */
@@ -39,8 +40,10 @@ function normalMapPatch(chunk: string, v: string, map: string, physicalChunk?: b
  * - `flatZeroNormals`: a normal map sample of (0, 0, 0) is the flat normal (0, 0, 1), as `mx_normalmap`
  *   (libraries/stdlib/genglsl/mx_normalmap.glsl)
  * - `colorMapRGB`: `map` multiplies the colour only, as `mx_image_color3` reads `.rgb`
+ * - `normalFrameUv0`: the tangent frame of the normal maps from uv0 (`mxv_frameUv`, see {@link FRAME_UV_VARYING}), not
+ *   from the map's transformed uvs (three.js `normal_fragment_begin` on a geometry without tangents)
  */
-const chunkPatches: Record<'flatZeroNormals' | 'colorMapRGB', {physical: boolean, patches: ChunkPatch[]}> = {
+const chunkPatches: Record<'flatZeroNormals' | 'colorMapRGB' | 'normalFrameUv0', {physical: boolean, patches: ChunkPatch[]}> = {
     flatZeroNormals: {physical: true, patches: [
         normalMapPatch('normal_fragment_maps', 'mapN', 'normalMap'),
         normalMapPatch('clearcoat_normal_fragment_maps', 'clearcoatMapN', 'clearcoatNormalMap', true),
@@ -48,7 +51,15 @@ const chunkPatches: Record<'flatZeroNormals' | 'colorMapRGB', {physical: boolean
     colorMapRGB: {physical: false, patches: [
         {chunk: 'map_fragment', line: 'diffuseColor *= sampledDiffuseColor;', patched: 'diffuseColor.rgb *= sampledDiffuseColor.rgb; // as mx_image_color3'},
     ]},
+    normalFrameUv0: {physical: true, patches: [
+        {chunk: 'normal_fragment_begin', line: '\t\t\tvNormalMapUv\n', patched: '\t\t\tmxv_frameUv // the frame of uv0, as MaterialX\n'},
+        {chunk: 'normal_fragment_begin', line: '\t\t\tvClearcoatNormalMapUv\n', patched: '\t\t\tmxv_frameUv\n'},
+        {chunk: 'normal_fragment_begin', line: 'getTangentFrame( - vViewPosition, normal, vClearcoatNormalMapUv )', patched: 'getTangentFrame( - vViewPosition, normal, mxv_frameUv )'},
+    ]},
 }
+
+/** The texture coordinates the normal maps' frame comes from with `normalFrameUv0`: uv0, flipped as the maps' uvs */
+const FRAME_UV_VARYING = 'varying vec2 mxv_frameUv;'
 
 function patchChunks(fs: string, flag: string, patches: ChunkPatch[], gbuffer: boolean) {
     for (const {chunk, line, patched, physicalChunk} of patches) {
@@ -203,12 +214,20 @@ export class MaterialXMaterialExtension implements MaterialExtension {
 
     parsVertexSnippet = (_?: unknown, material?: IMaterial) => {
         const source = material && sourceOf(material)
-        const p = source && this._compiled(source)?.program
-        if (p) return p.vertexPars // with mx_texcoord
-        return source && getMaterialXFlags(source).texcoords ? MX_TEXCOORD_GLSL : ''
+        if (!source) return ''
+        const p = this._compiled(source)?.program
+        const flags = getMaterialXFlags(source)
+        // with mx_texcoord
+        const pars = p ? p.vertexPars : flags.texcoords ? MX_TEXCOORD_GLSL : ''
+        return flags.normalFrameUv0 ? pars + '\n' + FRAME_UV_VARYING : pars
     }
 
-    parsFragmentSnippet = (_?: unknown, material?: IMaterial) => (material && this._compiled(sourceOf(material))?.program!.fragmentPars) ?? ''
+    parsFragmentSnippet = (_?: unknown, material?: IMaterial) => {
+        const source = material && sourceOf(material)
+        if (!source) return ''
+        const pars = this._compiled(source)?.program!.fragmentPars ?? ''
+        return getMaterialXFlags(source).normalFrameUv0 ? pars + '\n' + FRAME_UV_VARYING : pars
+    }
 
     shaderExtender = (shader: MaterialExtensionShader, material: IMaterial) => {
         const source = sourceOf(material)
@@ -222,6 +241,8 @@ export class MaterialXMaterialExtension implements MaterialExtension {
         for (const [flag, patch] of Object.entries(chunkPatches)) {
             if (flags[flag as keyof MxMaterialFlags] && (physical || !patch.physical)) shader.fragmentShader = patchChunks(shader.fragmentShader, flag, patch.patches, gbuffer)
         }
+        // uv0 as the maps read it (mx_texcoord), set after uv_vertex (before the patch below expands it)
+        if (flags.normalFrameUv0) shader.vertexShader = shaderReplaceString(shader.vertexShader, '#include <uv_vertex>', '\nmxv_frameUv = mx_texcoord( uv );', {append: true})
         if (flags.texcoords) shader.vertexShader = patchUvVertex(shader.vertexShader)
         if (flags.texcoords || c?.program) shader.uniforms.mx_uv_top_left = this.uvTopLeftUniform
     }

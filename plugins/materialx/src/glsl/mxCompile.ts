@@ -47,6 +47,13 @@ export interface MxMaterialFlags {
      * flips the uvs of glTF meshes). Set by the loader on a material with a map or generated code.
      */
     texcoords?: boolean
+    /**
+     * The tangent frame of `normalMap` and `clearcoatNormalMap` comes from uv0, as in MaterialX (MaterialXView makes the
+     * tangents of a mesh from its uv0), not from the uvs the map is read with: three.js derives it from the map's
+     * transformed uvs on a geometry without a tangent attribute, so a rotated or mirrored map, or one on another uv
+     * set, turns the normal. Set by the loader on a material with such a map.
+     */
+    normalFrameUv0?: boolean
 }
 
 /** A material compiled from a document: its plan and the GLSL of its generated targets */

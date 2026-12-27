@@ -90,6 +90,7 @@ Some maps are read differently by MaterialX and three.js. The loader sets flags 
 - `flatZeroNormals`: a normal map sample of (0, 0, 0) is the flat normal in MaterialX (`mx_normalmap`), where three.js decodes it as (-1, -1, -1).
 - `colorMapRGB`: a colour image gives its rgb only (`mx_image_color3`), where three.js's `map` also multiplies the opacity by its alpha.
 - `texcoords`: the texture coordinates are flipped in V on a glTF mesh, see below.
+- `normalFrameUv0`: a normal map that is rotated, mirrored or on another uv set takes its tangent frame from uv0, as MaterialX does (MaterialXView makes a mesh's tangents from uv0). three.js derives it from the map's transformed uvs on a geometry without tangents, which would turn the normal.
 
 The result is a normal material: it saves to JSON and glTF, and works without the plugin (without it, these flags are not applied).
 
