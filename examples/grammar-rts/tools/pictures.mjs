@@ -1,4 +1,4 @@
-// The item table's pictures (items/pictures): each item as its page shows it, on the Mac's GPU browser. After an item has
+// The item table's pictures (items/pictures): each item by itself, on the Mac's GPU browser. After an item has
 // changed, its picture again:  node examples/grammar-rts/tools/pictures.mjs [id …]   (all of them without ids)
 // It needs a static server of the repo root on 9231 (npm run test:e2e:serve -- -p 9231).
 import {mkdirSync, readFileSync, writeFileSync} from 'node:fs'
@@ -20,9 +20,11 @@ try {
     for (const id of ids) {
         await page.evaluate(i => window.__items.go(i), id)
         await page.waitForFunction(i => window.__items.shown === i, id, {timeout: 60000, polling: 50})
-        if (!await page.evaluate(() => window.__items.pictured)) { have.delete(id); continue }
-        await page.waitForTimeout(550)
-        const jpg = await page.screenshot({type: 'jpeg', quality: 84})
+        // by itself; what is nothing by itself (a field, the view) as the page shows it
+        const own = await page.evaluate(() => document.getElementById('itself').hidden ? null : window.__items.alone.picture())
+        if (!own && !await page.evaluate(() => window.__items.pictured)) { have.delete(id); continue }
+        if (!own) await page.waitForTimeout(550)
+        const jpg = own ? Buffer.from(own.split(',')[1], 'base64') : await page.screenshot({type: 'jpeg', quality: 84})
         writeFileSync(new URL(id + '.jpg', out), jpg)
         bytes += jpg.length
         have.add(id)

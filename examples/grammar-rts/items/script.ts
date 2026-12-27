@@ -4,6 +4,7 @@ import {Store} from '../board/store.js'
 import {Field} from '../field/field.js'
 import {makeViewer} from '../review/look.js'
 import {Notes} from '../review/notes.js'
+import {Alone} from './alone.js'
 import {preview} from './preview.js'
 import {FROM, type Item, KINDS, loadTable, type Setting, type Stage, STAGES, type Surface, SURFACES} from './table.js'
 
@@ -46,9 +47,10 @@ async function init() {
     })
     // (settings while a slider moves: at most one change a frame)
     let due = false
-    const apply = () => { if (due) return; due = true; requestAnimationFrame(() => { due = false; field.apply(); lens() }) }
+    const apply = () => { if (due) return; due = true; requestAnimationFrame(() => { due = false; field.apply(); lens(); itself() }) }
     const lens = () => { cam.fov = table.number('view', 'lens'); cam.updateProjectionMatrix(); cam.setDirty() }
 
+    const alone = new Alone(viewer, field, table, el<HTMLCanvasElement>('alone'))
     let at = table.items.get(q.get('item') ?? '') ?? table.get('field'), shown: Object3D | undefined, turn = 0
     const go = (i: Item, push = true) => {
         at = i
@@ -89,9 +91,12 @@ async function init() {
         viewer.renderManager.resetShadows()
         viewer.setDirty()
         inside()
+        itself()
         Object.assign((window as any).__items, {shown: at.id, pictured: !!p.object || !p.note})
     }
 
+    /** the item by itself */
+    function itself() { el('itself').hidden = !alone.show(at, shown) }
     /** a material's insides, off the one on show: its photos, how it shines */
     function inside() {
         const box = el('inside')
@@ -134,6 +139,14 @@ async function init() {
         el('from').textContent = FROM[at.from]
         el('made').replaceChildren(...at.made?.length ? [make('h2', '', 'Made of'), make('div', 'chips', ...at.made.map(m => chip(table.get(m.item), m.count)))] : [make('h2', '', 'Made of'), make('p', '', at.kind === 'game' ? 'Not taken apart yet.' : 'Nothing else: a leaf, where taking things apart ends.')])
         el('used').replaceChildren(...users.length ? [make('h2', '', 'Used in'), make('div', 'chips', ...users.map(u => chip(u)))] : [])
+        // what it is in the code
+        const c = at.code, file = c && make('a', '', c.file.startsWith('https:') ? 'building.js, in the kit' : c.file) as HTMLAnchorElement | undefined
+        if (file) Object.assign(file, {href: c!.file.startsWith('https:') ? c!.file : 'https://github.com/repalash/threepipe/blob/feat/grammar-rts/examples/grammar-rts/' + c!.file, target: '_blank', rel: 'noopener'})
+        const entry = {...at, settings: at.settings && Object.fromEntries(Object.entries(at.settings).map(([k, s]) => [k, s.value]))}
+        el('code').replaceChildren(make('h2', '', 'In the code'),
+            make('p', '', c ? c.is + '.' : 'Not made yet.', ...c?.object ? [' Its class: ', make('code', '', c.object), '.'] : []), ...file ? [make('p', '', 'Made in ', file)] : [],
+            make('p', '', table.leaf(at.id) ? 'A leaf: its entry has no “made” list.' : `Not a leaf: its entry is “made” of ${at.made!.length} ${at.made!.length === 1 ? 'item' : 'items'}.`),
+            make('details', '', make('summary', '', 'Its entry in items.json'), make('pre', '', JSON.stringify(entry, null, 2))))
         const rows = Object.entries(at.settings ?? {}).map(([k, s]) => row(at.id + '.' + k, s))
         el('settings').replaceChildren(...rows.length ? [make('h2', '', 'Settings'), ...at.from === 'table' ? [] : [make('p', '', 'As the cottage scene has it. To be changed here once it is built from the table.')], ...rows] : [])
         el<HTMLTextAreaElement>('text').value = n.text ?? ''
@@ -201,7 +214,7 @@ async function init() {
     el('close').onclick = () => { el('all').hidden = true }
     if (q.get('clean') === '1') document.body.classList.add('clean')
     if (!store.key) status('Open your own link to keep notes and settings for the agents.')
-    ;(window as any).__items = {viewer, table, field, go: (id: string) => go(table.get(id)), ids: items.map(i => i.id), tried, shown: ''}
+    ;(window as any).__items = {viewer, table, field, alone, go: (id: string) => go(table.get(id)), ids: items.map(i => i.id), tried, shown: ''}
     go(at, false)
     // (the table first, unless the address names an item)
     if (!q.has('item')) { sheet(); el('all').hidden = false }

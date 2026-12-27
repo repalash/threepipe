@@ -4,7 +4,7 @@ import {describe, expect, test} from 'vitest'
 import {type Item, Table} from '../../../examples/grammar-rts/items/table.js'
 
 const data = JSON.parse(readFileSync(new URL('../../../examples/grammar-rts/items/items.json', import.meta.url), 'utf8')) as {items: Item[]}
-const base = (id: string, more: Partial<Item> = {}): Item => ({id, name: id, kind: 'thing', from: 'table', says: '', ...more})
+const base = (id: string, more: Partial<Item> = {}): Item => ({id, name: id, kind: 'thing', from: 'table', says: '', code: {is: 'A thing', file: 'x.ts'}, ...more})
 
 describe('the table', () => {
     const t = new Table(data)
@@ -20,6 +20,14 @@ describe('the table', () => {
         const leaves = data.items.filter(i => t.leaf(i.id))
         expect(new Set(leaves.map(i => i.kind))).toEqual(new Set(['material', 'shape', 'light', 'game']))
         for (const i of data.items) if (['material', 'shape', 'light'].includes(i.kind)) expect(t.leaf(i.id), i.id).toBe(true)
+    })
+    test('what an item is in the code is there: its file, and its class in it', () => {
+        for (const {id, code} of data.items) {
+            if (!code || code.file.startsWith('https:')) continue
+            const text = readFileSync(new URL('../../../examples/grammar-rts/' + code.file, import.meta.url), 'utf8')
+            if (code.object) expect(text, `${id}: ${code.object} in ${code.file}`).toContain(code.object)
+        }
+        expect(t.get('sun').code?.object).toBe('DirectionalLight2')
     })
     test('a material says what it is made with', () => {
         const by = (s: string) => data.items.filter(i => i.surface === s).length

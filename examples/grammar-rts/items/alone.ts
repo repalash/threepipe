@@ -1,0 +1,243 @@
+import {
+    BoxGeometry, BufferGeometry, Color, DataUtils, DirectionalLight, DoubleSide, Float32BufferAttribute, HalfFloatType, HemisphereLight, type IMaterial, LinearFilter, type MaterialExtension, Mesh, Object3D,
+    PerspectiveCamera, PhysicalMaterial, Scene, SphereGeometry, type Texture, type ThreeViewer, Vector3, WebGLRenderTarget, Box3,
+} from 'threepipe'
+import {Land} from '../field/land.js'
+import type {Field} from '../field/field.js'
+import {random} from '../looklab/plants.js'
+import {dressMaterial, KIND, type Surface} from '../looklab/style.js'
+import type {Item, Table} from './table.js'
+
+// An item by itself: nothing round it, on plain paper, turned by a drag. Drawn by the page's own renderer into a small
+// target and copied to a canvas of its own, so that no image or shape is on the graphics card twice.
+
+const SIZE = 360
+
+/** three's Khronos PBR Neutral curve and the screen's own, for one pixel (the look's picture: looklab/picture.ts) */
+function develop(c: Float32Array, exposure: number, contrast: number) {
+    for (let k = 0; k < 3; k++) c[k] *= exposure
+    const x = Math.min(c[0], c[1], c[2]), off = x < 0.08 ? x - 6.25 * x * x : 0.04
+    for (let k = 0; k < 3; k++) c[k] -= off
+    const peak = Math.max(c[0], c[1], c[2]), start = 0.8 - 0.04
+    if (peak >= start) {
+        const d = 1 - start, to = 1 - d * d / (peak + d - start), g = 1 - 1 / (0.15 * (peak - to) + 1)
+        for (let k = 0; k < 3; k++) { c[k] *= to / peak; c[k] = c[k] * (1 - g) + to * g }
+    }
+    for (let k = 0; k < 3; k++) { const v = Math.max(0, (c[k] - 0.5) * contrast + 0.5); c[k] = v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055 }
+}
+
+export class Alone {
+    private _scene = new Scene()
+    private _camera = new PerspectiveCamera(24, 1, 0.01, 2000)
+    private _sun = new DirectionalLight('#fff3e2', 5)
+    private _sky = new HemisphereLight('#b4c0ff', '#a89cd8', 1.9)
+    private _target: WebGLRenderTarget
+    private _raw = new Uint16Array(SIZE * SIZE * 4)
+    private _image = new ImageData(SIZE, SIZE)
+    private _object?: Object3D
+    private _box = new Box3()
+    private _turn = 0.6
+    private _tilt = 0.42
+    private _due = false
+    private _mats = new Map<string, PhysicalMaterial>()
+
+    constructor(private _viewer: ThreeViewer, private _field: Field, private _table: Table, private _canvas: HTMLCanvasElement) {
+        _canvas.width = _canvas.height = SIZE
+        this._target = new WebGLRenderTarget(SIZE, SIZE, {type: HalfFloatType, samples: 4, minFilter: LinearFilter, magFilter: LinearFilter})
+        this._scene.matrixWorldAutoUpdate = false
+        let from: {x: number, y: number} | null = null
+        _canvas.addEventListener('pointerdown', e => { from = {x: e.clientX, y: e.clientY}; _canvas.setPointerCapture(e.pointerId) })
+        _canvas.addEventListener('pointermove', e => {
+            if (!from) return
+            this._turn += (e.clientX - from.x) * 0.011
+            this._tilt = Math.min(1.45, Math.max(-0.3, this._tilt + (e.clientY - from.y) * 0.008))
+            from = {x: e.clientX, y: e.clientY}
+            this.draw()
+        })
+        const let_ = () => { from = null }
+        _canvas.addEventListener('pointerup', let_)
+        _canvas.addEventListener('pointercancel', let_)
+    }
+
+    /** Shows an item: made for this, or the object the page has of it. False: it is nothing by itself */
+    show(i: Item, object?: Object3D): boolean {
+        const made = this._make(i)
+        this._object = made === undefined ? object : made ?? undefined
+        if (!this._object) return false
+        if (made) made.updateMatrixWorld(true)
+        this._box.makeEmpty().expandByObject(this._object)
+        if (this._box.isEmpty()) return false
+        // (an edge from its low side, its face to the light)
+        this._turn = i.id.startsWith('edge-') ? -0.6 : 0.6
+        this._tilt = ['ground', 'land', 'ground-cell'].includes(i.id) ? 0.62 : 0.42
+        this._sun.intensity = i.id === 'sky' ? 0.0001 : this._table.number('sun', 'strength')
+        this._sky.intensity = i.id === 'sun' ? 0.0001 : this._table.number('sky', 'strength') * 1.4
+        this.draw()
+        return true
+    }
+
+    /** what is drawn, on its paper, as a small picture (tools/pictures.mjs) */
+    picture(size = 240): string {
+        this._draw()
+        const c = document.createElement('canvas'), g = c.getContext('2d')!
+        c.width = c.height = size
+        g.fillStyle = '#eef0f7'
+        g.fillRect(0, 0, size, size)
+        g.imageSmoothingQuality = 'high'
+        g.drawImage(this._canvas, 0, 0, size, size)
+        return c.toDataURL('image/jpeg', 0.86)
+    }
+
+    draw() {
+        if (this._due) return
+        this._due = true
+        requestAnimationFrame(() => { this._due = false; this._draw() })
+    }
+
+    private _draw() {
+        const o = this._object
+        if (!o) return
+        const c = this._box.getCenter(new Vector3()), r = this._box.getSize(new Vector3()).length() / 2, d = r / Math.sin(12 * Math.PI / 180) * 0.96, cam = this._camera, t = this._turn, p = this._tilt
+        cam.position.set(c.x + Math.sin(t) * Math.cos(p) * d, c.y + Math.sin(p) * d, c.z - Math.cos(t) * Math.cos(p) * d)
+        cam.near = d * 0.05
+        cam.far = d * 4
+        cam.lookAt(c)
+        cam.updateProjectionMatrix()
+        cam.updateMatrixWorld()
+        // (the light stays with the one who looks: always over the left shoulder)
+        this._sun.position.copy(c).add(new Vector3(Math.sin(t - 1.1), 0.95, -Math.cos(t - 1.1)).multiplyScalar(d))
+        this._sun.target.position.copy(c)
+        for (const l of [this._sun, this._sun.target, this._sky]) l.updateMatrixWorld()
+        // the object is not taken out of the page's scene: only drawn from here too
+        this._scene.children = [this._sun, this._sky, o]
+        this._scene.environment = this._viewer.scene.environment as Texture | null
+        this._scene.environmentIntensity = 0.12
+        const gl = this._viewer.renderManager.webglRenderer, was = {target: gl.getRenderTarget(), auto: gl.autoClear, shadows: gl.shadowMap.autoUpdate, need: gl.shadowMap.needsUpdate, colour: gl.getClearColor(new Color()), alpha: gl.getClearAlpha()}, seen = o.visible
+        o.visible = true
+        gl.shadowMap.autoUpdate = gl.shadowMap.needsUpdate = false
+        gl.autoClear = true
+        gl.setClearColor(0, 0)
+        gl.setRenderTarget(this._target)
+        try {
+            gl.render(this._scene, cam)
+            gl.readRenderTargetPixels(this._target, 0, 0, SIZE, SIZE, this._raw)
+        } finally {
+            o.visible = seen
+            gl.setRenderTarget(was.target)
+            gl.setClearColor(was.colour, was.alpha)
+            gl.autoClear = was.auto
+            gl.shadowMap.autoUpdate = was.shadows
+            gl.shadowMap.needsUpdate = was.need
+            this._scene.children = []
+        }
+        const raw = this._raw, out = this._image.data, px = new Float32Array(3), half = DataUtils.fromHalfFloat
+        for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) {
+            const a = ((SIZE - 1 - y) * SIZE + x) * 4, b = (y * SIZE + x) * 4, alpha = Math.min(1, half(raw[a + 3]))
+            if (alpha <= 0) { out[b + 3] = 0; continue }
+            for (let k = 0; k < 3; k++) px[k] = half(raw[a + k]) / alpha
+            develop(px, 1.08, 1.04)
+            out[b] = px[0] * 255; out[b + 1] = px[1] * 255; out[b + 2] = px[2] * 255; out[b + 3] = alpha * 255
+        }
+        this._canvas.getContext('2d')!.putImageData(this._image, 0, 0)
+    }
+
+    // ── what the field has no object of
+    private _mat(key: string, o: ConstructorParameters<typeof PhysicalMaterial>[0], s: Surface, before?: MaterialExtension) {
+        const k = key + JSON.stringify([s, (o as {color?: string}).color])
+        let m = this._mats.get(k)
+        if (!m) {
+            this._mats.set(k, m = new PhysicalMaterial({roughness: 0.95, side: DoubleSide, ...o}))
+            m.name = 'Alone ' + key
+            m.userData.disposeOnIdle = false
+            if (before) (m as unknown as IMaterial).registerMaterialExtensions([before])
+            dressMaterial(m as unknown as IMaterial, s)
+        }
+        return m
+    }
+    private _greens(): [string, string, string] { const t = this._table; return [t.colour('grass-green', 'deep'), t.colour('grass-green', 'sunny'), t.colour('grass-green', 'shade')] }
+
+    /** a flat piece and a ball of a material; its images in metres */
+    private _swatch(m: PhysicalMaterial, across = 1.6) {
+        const inMetres = (g: BoxGeometry | SphereGeometry, u: number, v: number) => { const a = g.attributes.uv; for (let i = 0; i < a.count; i++) a.setXY(i, a.getX(i) * u, a.getY(i) * v); return g }
+        const o = new Object3D(), flat = new Mesh(inMetres(new BoxGeometry(across, 0.1, across), across, across), m), ball = new Mesh(inMetres(new SphereGeometry(across * 0.27, 48, 32), across * 1.7, across * 0.85), m)
+        ball.position.set(0, across * 0.27 + 0.05, 0)
+        o.add(flat, ball)
+        return o
+    }
+
+    /** blades of grass on a square: as many as grow there */
+    private _blades(side: number, count: number, whole = 1) {
+        const t = this._table, low = t.number('blade', 'low'), high = Math.max(low, t.number('blade', 'high')), width = t.number('blade', 'width'), lean = t.number('blade', 'lean'), r = random(5), p: number[] = [], c: number[] = [], n: number[] = []
+        for (let i = 0; i < count; i++) {
+            const one = count === 1, x = one ? 0 : (r() - 0.5) * side, z = one ? 0 : (r() - 0.5) * side, a = one ? 0 : r() * 6.283, w = width * (one ? 0.5 : 0.353 + r() * 0.294) * whole, h = (one ? (low + high) / 2 : low + r() * (high - low)) * whole, k = one ? 1 : 0.72 + r() * 0.5
+            const lx = (one ? 0.25 : r() - 0.5) * h * lean, lz = (one ? 0 : r() - 0.5) * h * lean
+            p.push(x - Math.cos(a) * w, 0, z - Math.sin(a) * w, x + Math.cos(a) * w, 0, z + Math.sin(a) * w, x + lx, h, z + lz)
+            for (const v of [0.45, 0.45, 1]) { const tip = v === 1; c.push((tip ? 0.18 : 0.04) * k, (tip ? 0.3 : 0.07) * k, (tip ? 0.075 : 0.02) * k); n.push(0, 1, 0) }
+        }
+        const g = new BufferGeometry()
+        g.setAttribute('position', new Float32BufferAttribute(p, 3))
+        g.setAttribute('normal', new Float32BufferAttribute(n, 3))
+        g.setAttribute('color', new Float32BufferAttribute(c, 3))
+        return new Mesh(g, this._mat('blades', {vertexColors: true}, {kind: KIND.green, ref: 0.17, greens: this._greens()}))
+    }
+
+    private _earth() {
+        const c = new Color(this._table.colour('bare-earth', 'colour'))
+        return this._mat('earth', {color: '#ffffff'}, {kind: KIND.green, ref: 0.15}, {
+            parsFragmentSnippet: '', isCompatible: () => true, computeCacheKey: 'alone-earth-' + c.getHexString(), priority: -10,
+            shaderExtender: (s: {fragmentShader: string}) => { s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\nlabGrass = 0.0; labBare = vec3(${[c.r, c.g, c.b].map(v => v.toFixed(5)).join(', ')});`) },
+        } as MaterialExtension)
+    }
+    private _lawn() {
+        const f = this._field, map = f.soilMap
+        return this._mat('lawn', {color: this._table.colour('meadow-soil', 'colour'), map}, {kind: KIND.green, ref: 0.15, greens: this._greens()})
+    }
+
+    /** a block cut out of a land: its top lawn, its steep parts and its sides earth */
+    private _block(land: Land, x0: number, z0: number, x1: number, z1: number, n: number, under: number, up = 1) {
+        const p: number[] = [], uv: number[] = [], tops: number[] = [], sides: number[] = [], h = (x: number, z: number) => land.surface(x, z)[0] * up, at = (i: number, j: number) => [x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * j / n]
+        let low = Infinity
+        for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const [x, z] = at(i, j), y = h(x, z); low = Math.min(low, y); p.push(x, y, z); uv.push(x, z) }
+        const q = (j: number, i: number) => j * (n + 1) + i
+        for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+            const a = q(j, i), b = q(j, i + 1), c = q(j + 1, i), d = q(j + 1, i + 1), steep = Math.max(...[a, b, c, d].map(k => p[k * 3 + 1])) - Math.min(...[a, b, c, d].map(k => p[k * 3 + 1])) > (x1 - x0) / n * 1.2 * up
+            ;(steep ? sides : tops).push(a, c, b, b, c, d)
+        }
+        const wall = (i0: number, j0: number, i1: number, j1: number) => { const b = p.length / 3; for (const [i, j] of [[i0, j0], [i1, j1]]) { const [x, z] = at(i, j), y = p[q(j, i) * 3 + 1]; p.push(x, y, z, x, low - under, z); uv.push(x + z, y, x + z, low - under) } sides.push(b, b + 1, b + 2, b + 2, b + 1, b + 3) }
+        for (let k = 0; k < n; k++) { wall(k, 0, k + 1, 0); wall(k, n, k + 1, n); wall(0, k, 0, k + 1); wall(n, k, n, k + 1) }
+        const o = new Object3D()
+        for (const [idx, m] of [[tops, this._lawn()], [sides, this._earth()]] as const) {
+            if (!idx.length) continue
+            const g = new BufferGeometry()
+            g.setAttribute('position', new Float32BufferAttribute(p, 3))
+            g.setAttribute('uv', new Float32BufferAttribute(uv, 2))
+            g.setIndex([...idx])
+            g.computeVertexNormals()
+            o.add(new Mesh(g, m))
+        }
+        return o
+    }
+
+    /** undefined: the page's own object will do; null: nothing to see by itself */
+    private _make(i: Item): Object3D | null | undefined {
+        const t = this._table
+        switch (i.id) {
+        case 'meadow-soil': return this._swatch(this._lawn(), t.number('meadow-soil', 'repeat'))
+        case 'bare-earth': return this._swatch(this._earth())
+        case 'grass-green': return this._swatch(this._mat('green', {color: '#6a7d4c'}, {kind: KIND.green, ref: 0.17, greens: this._greens()}))
+        case 'blade': return this._blades(0, 1)
+        case 'grass': return this._blades(1, Math.round(t.number('grass', 'perMetre')))
+        case 'sun': case 'sky': return new Mesh(new SphereGeometry(1, 64, 40), this._mat('white', {color: '#f3efe8', roughness: 1}, {kind: KIND.plain}))
+        case 'edge-smooth': case 'edge-bank': case 'edge-step': {
+            const e = i.id.slice(5) as 'smooth' | 'bank' | 'step', l = new Land({...this._field.land.like, size: 32, rolling: 0, hill: 0, terrace: 0, hollow: 0}), up = []
+            for (let z = 0; z < l.n; z++) for (let x = l.n / 2; x < l.n; x++) up.push({x, z, height: l.like.step, edge: e})
+            l.change(up)
+            return this._block(l, -3.5, -1.5, 3.5, 1.5, 84, 0.5)
+        }
+        case 'ground-cell': { const c = t.number('ground-cell', 'size'), o = this._block(new Land({...this._field.land.like, size: 32, rolling: 0, hill: 0, terrace: 0, hollow: 0}), 0, 0, c, c, 6, 0.6), g = this._blades(c, Math.round(c * c * t.number('grass', 'perMetre'))); g.position.set(c / 2, 0, c / 2); o.add(g); return o }
+        case 'ground': case 'land': { const s = t.number('ground', 'size') / 2; return this._block(this._field.land, -s, -s, s, s, 128, 6, 3) }
+        case 'field': case 'world': case 'view': case 'game': case 'rules': case 'interface': return null
+        default: return undefined
+        }
+    }
+}

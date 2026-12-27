@@ -21,6 +21,11 @@
      "label": "Size of its texture",
      "unit": "m"
     }
+   },
+   "code": {
+    "is": "A material object",
+    "object": "PhysicalMaterial",
+    "file": "field/field.ts"
    }
   },
   {
@@ -35,6 +40,10 @@
      "value": "#8b6a4e",
      "label": "Colour"
     }
+   },
+   "code": {
+    "is": "One colour, painted by the ground's shader where nothing grows: not an object of its own",
+    "file": "field/grass.ts"
    }
   },
   {
@@ -57,6 +66,10 @@
      "value": "#227c63",
      "label": "In the shade"
     }
+   },
+   "code": {
+    "is": "Three colours, given to the materials of the grass and the ground: not an object of its own",
+    "file": "field/field.ts"
    }
   },
   {
@@ -76,7 +89,11 @@
    "scene": {
     "material": "oak"
    },
-   "stage": "not-ready"
+   "stage": "not-ready",
+   "code": {
+    "is": "A material object, made by ChatGPT's building kit",
+    "file": "https://files.threepipe.org/a/2382c1500b51f6f5/building.js"
+   }
   },
   {
    "id": "lime-plaster",
@@ -95,7 +112,11 @@
    "scene": {
     "material": "lime"
    },
-   "stage": "not-ready"
+   "stage": "not-ready",
+   "code": {
+    "is": "A material object, made by ChatGPT's building kit",
+    "file": "https://files.threepipe.org/a/2382c1500b51f6f5/building.js"
+   }
   },
   {
    "id": "thatch",
@@ -114,7 +135,11 @@
    "scene": {
     "material": "thatch"
    },
-   "stage": "not-ready"
+   "stage": "not-ready",
+   "code": {
+    "is": "A material object, made by ChatGPT's building kit",
+    "file": "https://files.threepipe.org/a/2382c1500b51f6f5/building.js"
+   }
   },
   {
    "id": "house-stone",
@@ -133,7 +158,11 @@
    "scene": {
     "material": "stone"
    },
-   "stage": "not-ready"
+   "stage": "not-ready",
+   "code": {
+    "is": "A material object, made by ChatGPT's building kit",
+    "file": "https://files.threepipe.org/a/2382c1500b51f6f5/building.js"
+   }
   },
   {
    "id": "brick",
@@ -152,7 +181,11 @@
    "scene": {
     "material": "brick"
    },
-   "stage": "not-ready"
+   "stage": "not-ready",
+   "code": {
+    "is": "A material object, made by ChatGPT's building kit",
+    "file": "https://files.threepipe.org/a/2382c1500b51f6f5/building.js"
+   }
   },
   {
    "id": "iron",
@@ -169,6 +202,10 @@
    },
    "scene": {
     "material": "iron"
+   },
+   "code": {
+    "is": "A material object, made by ChatGPT's building kit",
+    "file": "https://files.threepipe.org/a/2382c1500b51f6f5/building.js"
    }
   },
   {
@@ -186,6 +223,10 @@
    },
    "scene": {
     "material": "paint"
+   },
+   "code": {
+    "is": "A material object, made by ChatGPT's building kit",
+    "file": "https://files.threepipe.org/a/2382c1500b51f6f5/building.js"
    }
   },
   {
@@ -203,6 +244,10 @@
    },
    "scene": {
     "material": "glass"
+   },
+   "code": {
+    "is": "A material object, made by ChatGPT's building kit",
+    "file": "https://files.threepipe.org/a/2382c1500b51f6f5/building.js"
    }
   },
   {
@@ -221,6 +266,11 @@
    },
    "scene": {
     "material": "Fence wood"
+   },
+   "code": {
+    "is": "A material object",
+    "object": "PhysicalMaterial",
+    "file": "looklab/scene.ts"
    }
   },
   {
@@ -239,6 +289,11 @@
    },
    "scene": {
     "material": "Barrels"
+   },
+   "code": {
+    "is": "A material object",
+    "object": "PhysicalMaterial",
+    "file": "looklab/scene.ts"
    }
   },
   {
@@ -256,6 +311,11 @@
    },
    "scene": {
     "material": "Garden oak"
+   },
+   "code": {
+    "is": "A material object",
+    "object": "PhysicalMaterial",
+    "file": "keyart/meadow.ts"
    }
   },
   {
@@ -273,6 +333,11 @@
    },
    "scene": {
     "material": "Bush leaves"
+   },
+   "code": {
+    "is": "A material object",
+    "object": "PhysicalMaterial",
+    "file": "looklab/scene.ts"
    }
   },
   {
@@ -290,6 +355,11 @@
    },
    "scene": {
     "material": "Blossom"
+   },
+   "code": {
+    "is": "A material object",
+    "object": "PhysicalMaterial",
+    "file": "keyart/meadow.ts"
    }
   },
   {
@@ -308,6 +378,11 @@
    },
    "scene": {
     "material": "Flagstones"
+   },
+   "code": {
+    "is": "A material object",
+    "object": "PhysicalMaterial",
+    "file": "looklab/scene.ts"
    }
   },
   {
@@ -326,6 +401,11 @@
    },
    "scene": {
     "material": "Bank stones"
+   },
+   "code": {
+    "is": "A material object",
+    "object": "PhysicalMaterial",
+    "file": "looklab/scene.ts"
    }
   },
   {
@@ -344,6 +424,11 @@
    },
    "scene": {
     "material": "Clay pots"
+   },
+   "code": {
+    "is": "A material object",
+    "object": "PhysicalMaterial",
+    "file": "looklab/scene.ts"
    }
   },
   {
@@ -361,6 +446,11 @@
    },
    "scene": {
     "material": "Glazed pots"
+   },
+   "code": {
+    "is": "A material object",
+    "object": "PhysicalMaterial",
+    "file": "looklab/scene.ts"
    }
   },
   {
@@ -379,6 +469,11 @@
    },
    "scene": {
     "material": "Bed soil"
+   },
+   "code": {
+    "is": "A material object",
+    "object": "PhysicalMaterial",
+    "file": "looklab/scene.ts"
    }
   },
   {
@@ -396,6 +491,11 @@
    },
    "scene": {
     "material": "Bench paint"
+   },
+   "code": {
+    "is": "A material object",
+    "object": "PhysicalMaterial",
+    "file": "looklab/scene.ts"
    }
   },
   {
@@ -413,6 +513,11 @@
    },
    "scene": {
     "material": "Washing 1"
+   },
+   "code": {
+    "is": "A material object",
+    "object": "PhysicalMaterial",
+    "file": "looklab/scene.ts"
    }
   },
   {
@@ -430,6 +535,11 @@
    },
    "scene": {
     "material": "Stream"
+   },
+   "code": {
+    "is": "A material object",
+    "object": "PhysicalMaterial",
+    "file": "looklab/scene.ts"
    }
   },
   {
@@ -470,6 +580,11 @@
      "step": 0.05,
      "label": "Lean"
     }
+   },
+   "code": {
+    "is": "A triangle: three corners, with its height and lean",
+    "object": "BufferGeometry",
+    "file": "field/grass.ts"
    }
   },
   {
@@ -477,7 +592,11 @@
    "name": "Smooth slope",
    "kind": "shape",
    "from": "table",
-   "says": "A cell goes over to a lower one in one long soft slope."
+   "says": "A cell goes over to a lower one in one long soft slope.",
+   "code": {
+    "is": "A rule: how the height goes from one cell to a lower one",
+    "file": "field/land.ts"
+   }
   },
   {
    "id": "edge-bank",
@@ -494,6 +613,10 @@
      "label": "Width on the ground",
      "unit": "m"
     }
+   },
+   "code": {
+    "is": "A rule: how the height goes from one cell to a lower one",
+    "file": "field/land.ts"
    }
   },
   {
@@ -511,6 +634,10 @@
      "label": "Width on the ground",
      "unit": "m"
     }
+   },
+   "code": {
+    "is": "A rule: how the height goes from one cell to a lower one",
+    "file": "field/land.ts"
    }
   },
   {
@@ -518,35 +645,56 @@
    "name": "Leaf",
    "kind": "shape",
    "from": "scene",
-   "says": "One oval leaf, lighter to its tip."
+   "says": "One oval leaf, lighter to its tip.",
+   "code": {
+    "is": "A few triangles, made by a function",
+    "file": "looklab/plants.ts"
+   }
   },
   {
    "id": "blossom",
    "name": "Blossom",
    "kind": "shape",
    "from": "scene",
-   "says": "Five petals round a heart."
+   "says": "Five petals round a heart.",
+   "code": {
+    "is": "A few triangles, made by a function",
+    "file": "looklab/plants.ts"
+   }
   },
   {
    "id": "board",
    "name": "Hewn board",
    "kind": "shape",
    "from": "scene",
-   "says": "A board or a post, never quite straight, its corners cut."
+   "says": "A board or a post, never quite straight, its corners cut.",
+   "code": {
+    "is": "Flat faces, made by a function",
+    "file": "looklab/scene.ts"
+   }
   },
   {
    "id": "flagstone",
    "name": "Flagstone",
    "kind": "shape",
    "from": "scene",
-   "says": "A laid stone with uneven corners and a worn edge."
+   "says": "A laid stone with uneven corners and a worn edge.",
+   "code": {
+    "is": "Flat faces, made by a function",
+    "file": "looklab/scene.ts"
+   }
   },
   {
    "id": "rounded-stone",
    "name": "Rounded stone",
    "kind": "shape",
    "from": "scene",
-   "says": "A stone the river has worn."
+   "says": "A stone the river has worn.",
+   "code": {
+    "is": "A ball pushed out of shape",
+    "object": "IcosahedronGeometry",
+    "file": "looklab/scene.ts"
+   }
   },
   {
    "id": "turned-pot",
@@ -556,6 +704,11 @@
    "says": "A profile turned round: pots, barrels.",
    "scene": {
     "thing": "Barrels"
+   },
+   "code": {
+    "is": "A line turned round into a shape",
+    "object": "LatheGeometry",
+    "file": "looklab/scene.ts"
    }
   },
   {
@@ -566,6 +719,11 @@
    "says": "A sheet in folds, from a line or over a rail.",
    "scene": {
     "thing": "Washing line"
+   },
+   "code": {
+    "is": "A flat sheet, bent into folds",
+    "object": "PlaneGeometry",
+    "file": "looklab/scene.ts"
    }
   },
   {
@@ -582,7 +740,11 @@
     {
      "item": "leaf-green"
     }
-   ]
+   ],
+   "code": {
+    "is": "Leaves about a stem, made by a function",
+    "file": "looklab/plants.ts"
+   }
   },
   {
    "id": "grass",
@@ -628,6 +790,11 @@
      "step": 0.01,
      "label": "Light at a blade's foot"
     }
+   },
+   "code": {
+    "is": "Tiles of blades, one mesh drawn many times",
+    "object": "InstancedMesh",
+    "file": "field/grass.ts"
    }
   },
   {
@@ -643,7 +810,11 @@
     {
      "item": "petal"
     }
-   ]
+   ],
+   "code": {
+    "is": "A blossom on tufts of grass, made by functions",
+    "file": "looklab/scene.ts"
+   }
   },
   {
    "id": "grass-tuft",
@@ -659,7 +830,12 @@
     {
      "item": "grass-green"
     }
-   ]
+   ],
+   "code": {
+    "is": "Many leaves or blades in one mesh, made by a function",
+    "object": "Mesh",
+    "file": "looklab/plants.ts"
+   }
   },
   {
    "id": "round-bush",
@@ -674,6 +850,11 @@
    ],
    "scene": {
     "thing": "Round bush"
+   },
+   "code": {
+    "is": "Many leaves or blades in one mesh, made by a function",
+    "object": "Mesh",
+    "file": "looklab/plants.ts"
    }
   },
   {
@@ -692,6 +873,11 @@
    ],
    "scene": {
     "thing": "Tall bush"
+   },
+   "code": {
+    "is": "Many leaves or blades in one mesh, made by a function",
+    "object": "Mesh",
+    "file": "looklab/plants.ts"
    }
   },
   {
@@ -710,6 +896,11 @@
    ],
    "scene": {
     "thing": "Flowering bush"
+   },
+   "code": {
+    "is": "Many leaves or blades in one mesh, made by a function",
+    "object": "Mesh",
+    "file": "looklab/plants.ts"
    }
   },
   {
@@ -726,7 +917,12 @@
      "item": "round-bush",
      "count": 4
     }
-   ]
+   ],
+   "code": {
+    "is": "Mesh objects",
+    "object": "Mesh",
+    "file": "looklab/scene.ts"
+   }
   },
   {
    "id": "fence",
@@ -745,6 +941,11 @@
    ],
    "scene": {
     "thing": "Fence"
+   },
+   "code": {
+    "is": "Mesh objects",
+    "object": "Mesh",
+    "file": "looklab/scene.ts"
    }
   },
   {
@@ -760,7 +961,12 @@
     {
      "item": "paving-stone"
     }
-   ]
+   ],
+   "code": {
+    "is": "Mesh objects",
+    "object": "Mesh",
+    "file": "looklab/scene.ts"
+   }
   },
   {
    "id": "lane",
@@ -775,7 +981,12 @@
     {
      "item": "paving-stone"
     }
-   ]
+   ],
+   "code": {
+    "is": "Mesh objects",
+    "object": "Mesh",
+    "file": "looklab/scene.ts"
+   }
   },
   {
    "id": "flower-pot",
@@ -799,6 +1010,11 @@
    ],
    "scene": {
     "thing": "Flower pot"
+   },
+   "code": {
+    "is": "Mesh objects",
+    "object": "Mesh",
+    "file": "looklab/scene.ts"
    }
   },
   {
@@ -817,6 +1033,11 @@
    ],
    "scene": {
     "thing": "Barrels"
+   },
+   "code": {
+    "is": "Mesh objects",
+    "object": "Mesh",
+    "file": "looklab/scene.ts"
    }
   },
   {
@@ -836,6 +1057,11 @@
    ],
    "scene": {
     "thing": "Woodpile"
+   },
+   "code": {
+    "is": "Mesh objects",
+    "object": "Mesh",
+    "file": "looklab/scene.ts"
    }
   },
   {
@@ -864,6 +1090,11 @@
    ],
    "scene": {
     "thing": "Kitchen bed"
+   },
+   "code": {
+    "is": "Mesh objects",
+    "object": "Mesh",
+    "file": "looklab/scene.ts"
    }
   },
   {
@@ -883,6 +1114,11 @@
    ],
    "scene": {
     "thing": "Bench"
+   },
+   "code": {
+    "is": "Mesh objects",
+    "object": "Mesh",
+    "file": "looklab/scene.ts"
    }
   },
   {
@@ -909,6 +1145,11 @@
    ],
    "scene": {
     "thing": "Washing line"
+   },
+   "code": {
+    "is": "Mesh objects",
+    "object": "Mesh",
+    "file": "looklab/scene.ts"
    }
   },
   {
@@ -945,6 +1186,10 @@
    ],
    "scene": {
     "cottage": "house"
+   },
+   "code": {
+    "is": "Mesh objects, one for each material, made by ChatGPT's building kit",
+    "file": "https://files.threepipe.org/a/2382c1500b51f6f5/building.js"
    }
   },
   {
@@ -996,6 +1241,11 @@
    ],
    "scene": {
     "cottage": "all"
+   },
+   "code": {
+    "is": "The whole scene: the kit's house and the garden's meshes",
+    "object": "Object3D",
+    "file": "looklab/scene.ts"
    }
   },
   {
@@ -1032,6 +1282,11 @@
      "label": "From which side",
      "unit": "°"
     }
+   },
+   "code": {
+    "is": "A light object: parallel rays from one side, with shadows",
+    "object": "DirectionalLight2",
+    "file": "review/look.ts"
    }
   },
   {
@@ -1056,6 +1311,11 @@
      "step": 0.05,
      "label": "Strength"
     }
+   },
+   "code": {
+    "is": "A light object: one colour from above, one from below, no shadows",
+    "object": "HemisphereLight2",
+    "file": "review/look.ts"
    }
   },
   {
@@ -1098,6 +1358,11 @@
      "label": "Height of a step or a bank",
      "unit": "m"
     }
+   },
+   "code": {
+    "is": "Numbers in a grid: a height, an edge, a cover",
+    "object": "Float32Array",
+    "file": "field/land.ts"
    }
   },
   {
@@ -1120,6 +1385,11 @@
      "label": "Size",
      "unit": "m"
     }
+   },
+   "code": {
+    "is": "Meshes, one for every 32 m, made from the cells",
+    "object": "Mesh",
+    "file": "field/ground.ts"
    }
   },
   {
@@ -1166,6 +1436,10 @@
      "label": "The hollow",
      "unit": "m"
     }
+   },
+   "code": {
+    "is": "A rule: the height each cell starts with",
+    "file": "field/land.ts"
    }
   },
   {
@@ -1181,7 +1455,11 @@
     {
      "item": "grass"
     }
-   ]
+   ],
+   "code": {
+    "is": "The ground's meshes and the grass, put together",
+    "file": "field/field.ts"
+   }
   },
   {
    "id": "stream",
@@ -1199,7 +1477,12 @@
     {
      "item": "river-stone"
     }
-   ]
+   ],
+   "code": {
+    "is": "Mesh objects",
+    "object": "Mesh",
+    "file": "looklab/scene.ts"
+   }
   },
   {
    "id": "view",
@@ -1231,6 +1514,11 @@
      "step": 0.05,
      "label": "Blur"
     }
+   },
+   "code": {
+    "is": "The camera, and an effect that blurs what is before and behind",
+    "object": "DepthOfFieldPlugin",
+    "file": "review/look.ts"
    }
   },
   {
@@ -1249,7 +1537,11 @@
     {
      "item": "sky"
     }
-   ]
+   ],
+   "code": {
+    "is": "The page's scene, with the field and the lights in it",
+    "file": "field/field.ts"
+   }
   },
   {
    "id": "folk",
@@ -1261,7 +1553,12 @@
     {
      "item": "cloth"
     }
-   ]
+   ],
+   "code": {
+    "is": "One mesh for each kind of person, drawn many times and posed on the graphics card",
+    "object": "InstancedMesh",
+    "file": "view/figures.ts"
+   }
   },
   {
    "id": "rules",
@@ -1302,7 +1599,11 @@
     {
      "item": "interface"
     }
-   ]
+   ],
+   "code": {
+    "is": "The page: a viewer with the world in it",
+    "file": "field/script.ts"
+   }
   }
  ]
 }

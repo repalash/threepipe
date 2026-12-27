@@ -32,6 +32,8 @@
         #name { flex: 1; min-width: 0; font-size: 19px; line-height: 1.2; text-align: center; }
         body.clean #panel, body.clean #all, body.clean #note { display: none !important; }
         #inside p { color: #5b6080; font-size: 14px; }
+        #alone { width: 100%; max-width: 340px; aspect-ratio: 1; display: block; margin: 0 auto; border-radius: 14px; background: #eef0f7; touch-action: pan-y; cursor: grab; }
+        #alone:active { cursor: grabbing; }
         .photos { display: flex; gap: 8px; margin-bottom: 8px; }
         figure { margin: 0; flex: 1; max-width: 120px; }
         figure canvas { width: 100%; aspect-ratio: 1; border-radius: 10px; display: block; }
@@ -40,6 +42,11 @@
         #says { margin: 12px 0 8px; }
         h2 { font-size: 14px; font-weight: 600; margin: 18px 0 8px; color: #5b6080; }
         p { margin: 0 0 8px; }
+        #code p { color: #3e4363; font-size: 15px; }
+        #code a { color: #2f3fae; }
+        #code code { background: #eef0f7; padding: 1px 6px; border-radius: 6px; font-size: 14px; }
+        #code summary { cursor: pointer; min-height: 40px; line-height: 40px; font-weight: 600; font-size: 15px; }
+        #code pre { margin: 0; padding: 10px 12px; border-radius: 10px; background: #f3f4fb; font: 12.5px/1.45 ui-monospace, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
         #made p, #settings p { color: #5b6080; font-size: 14px; }
         /* the three stages: scratch in pencil and paper, not ready amber, final green */
         :root { --scratch: #f1f2f7; --scratch-line: #a9aec6; --scratch-ink: #3e4363; --not-ready: #ffe3a6; --not-ready-line: #d99a1c; --not-ready-ink: #5b3a00; --final: #bfeccd; --final-line: #3f9e63; --final-ink: #0f4a26; }
@@ -55,14 +62,12 @@
         .card .none { display: grid; place-items: center; font-size: 12px; font-weight: 500; color: #6a6f8c; background: #f7f8fb; padding: 8px; }
         .card .label { flex: 1; width: 100%; padding: 6px 5px 7px; font-size: 13px; line-height: 1.2; display: grid; place-items: center; }
         .card.scratch { border: 2px dashed var(--scratch-line); background: var(--scratch); color: var(--scratch-ink); }
-        .card.scratch img { filter: saturate(.55); opacity: .82; }
         .card.not-ready { border: 2px solid var(--not-ready-line); background: var(--not-ready); color: var(--not-ready-ink); }
         .card.final { border: 2px solid var(--final-line); background: var(--final); color: var(--final-ink); }
         .card.leaf { position: relative; }
         .card.leaf::after { content: ''; position: absolute; right: 7px; top: 7px; width: 11px; height: 11px; border-radius: 50%; background: #3b4488; border: 2px solid #fff; }
         .card small { display: block; font-size: 11px; font-weight: 500; opacity: .8; }
         .card[aria-pressed=true] { box-shadow: 0 0 0 4px #3b4488; }
-        .card[aria-pressed=true] img { filter: none; opacity: 1; }
         #tray { position: sticky; bottom: calc(-28px - env(safe-area-inset-bottom)); margin: 14px -18px calc(-28px - env(safe-area-inset-bottom)); padding: 10px 18px calc(14px + env(safe-area-inset-bottom)); background: #fff; box-shadow: 0 -2px 14px rgba(30, 34, 70, .16); }
         #picked { font-weight: 600; margin-bottom: 8px; }
         #moves { display: flex; gap: 8px; max-width: 520px; }
@@ -105,10 +110,12 @@
     <p id="says"></p>
     <div id="stages" role="group" aria-label="Where it stands"></div>
     <p id="from"></p>
+    <div id="itself" hidden><h2>The item alone</h2><canvas id="alone" aria-label="The item by itself. Drag to turn it."></canvas></div>
     <div id="inside"></div>
     <div id="made"></div>
     <div id="used"></div>
     <div id="settings"></div>
+    <div id="code"></div>
     <h2>Your notes</h2>
     <textarea id="text" aria-label="Notes" placeholder="What should change?"></textarea>
     <div id="status" role="status"></div>

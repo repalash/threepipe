@@ -41,6 +41,9 @@ export class Field {
         return this
     }
 
+    /** the lawn's photo */
+    get soilMap() { return this._map }
+
     /** The field as the table says now */
     apply() {
         const t = this.table, scene = this._v.viewer.scene, like = grassLike(t), lie = landLike(t), made = [lie.size, ...like.greens, t.colour('meadow-soil', 'colour')].join(), lies = JSON.stringify(lie)
@@ -51,8 +54,10 @@ export class Field {
             this._soil = new PhysicalMaterial({color: t.colour('meadow-soil', 'colour'), map: this._map, roughness: 1})
             this._soil.name = 'Meadow soil'
             dressMaterial(this._soil as unknown as IMaterial, {kind: KIND.green, ref: 0.15, greens: like.greens})
+            const seen = this.grass?.root.visible ?? true
             this.grass?.root.removeFromParent()
             this.grass = new Grass(lie.size, like, this._dense)
+            this.grass.root.visible = seen
             this.grass.cover(this._soil)
             scene.addObject(this.grass.root, {addToRoot: true})
         } else this.grass.set(like)

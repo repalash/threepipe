@@ -29,6 +29,8 @@ export interface Item {
     says: string
     made?: {item: string, count?: number}[]
     settings?: Record<string, Setting>
+    /** what it is in the code: in words, the class if it is one object, and the file that makes it (from examples/grammar-rts, or an address) */
+    code?: {is: string, object?: string, file: string}
     /** where it is in the cottage scene's code, until it is built from here */
     scene?: {material?: string, thing?: string, cottage?: 'house' | 'all'}
 }
@@ -49,6 +51,7 @@ export class Table {
             for (const [k, s] of Object.entries(i.settings ?? {})) {
                 if (typeof s.value === 'string' ? !/^#[0-9a-f]{6}$/.test(s.value) : !('min' in s) || !(s.min <= s.value && s.value <= s.max && s.step > 0)) fail(`${i.id}.${k}: ${JSON.stringify(s)}`)
             }
+            if (!i.code !== (i.from === 'none')) fail(`${i.id}: what is made says what it is in the code`)
             this.items.set(i.id, i)
             this._users.set(i.id, [])
         }
