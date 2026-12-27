@@ -1,0 +1,186 @@
+import type {Table} from '../items/table.js'
+
+// The land under the field, by its cells: squares two metres a side, never seen as such. Each has a height, what grows
+// on it, and how it goes down to lower neighbours: smooth (a slope), a bank (round, over a metre or so) or a step
+// (nearly upright, its earth bare). The surface is one smooth curve through the cells' heights (a quadratic B-spline);
+// a bank or a step gathers the way down round the line halfway between two levels, which is a curve of its own and
+// does not follow the squares. Nothing here draws (ground.ts does, grass.ts grows on it).
+
+export const EDGES = ['smooth', 'bank', 'step'] as const
+export type Edge = typeof EDGES[number]
+export const COVERS = ['grass', 'bare'] as const
+export type Cover = typeof COVERS[number]
+export interface Cell {x: number, z: number, height: number, edge: Edge, cover: Cover}
+/** What was changed by hand: a cell's place in the grid, its height, edge and cover */
+export type Change = [x: number, z: number, height: number, edge: number, cover: number]
+
+export interface LandLike {
+    size: number
+    cell: number
+    /** the height of one step or bank */
+    step: number
+    /** how wide a bank and a step are on the ground (metres) */
+    bank: number
+    upright: number
+    /** the lie of this land: how high its gentle waves, its hill and its terrace are, how deep its hollow */
+    rolling: number
+    hill: number
+    terrace: number
+    hollow: number
+}
+export const landLike = (t: Table): LandLike => ({
+    size: t.number('ground', 'size'), cell: t.number('ground-cell', 'size'), step: t.number('ground-cell', 'step'), bank: t.number('edge-bank', 'width'), upright: t.number('edge-step', 'width'),
+    rolling: t.number('land', 'rolling'), hill: t.number('land', 'hill'), terrace: t.number('land', 'terrace'), hollow: t.number('land', 'hollow'),
+})
+
+const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
+
+export class Land {
+    /** cells a side */
+    readonly n: number
+    readonly level: Float32Array
+    readonly edge: Uint8Array
+    readonly cover: Uint8Array
+    /** samples a metre, a side, and height and cover of each (what is drawn and grown on) */
+    static readonly FINE = 4
+    readonly side: number
+    readonly samples: Float32Array
+    /** the levels evened out over the cells about each: where a bank or a step runs, without the squares' corners */
+    private _even: Float32Array
+    /** the edge a cell takes part in: its own, or that of one near it (the foot of a step is the step's too) */
+    private _near: Uint8Array
+    private _hand = new Map<number, Change>()
+
+    constructor(readonly like: LandLike) {
+        const n = this.n = Math.round(like.size / like.cell)
+        this.level = new Float32Array(n * n)
+        this.edge = new Uint8Array(n * n)
+        this.cover = new Uint8Array(n * n)
+        this._even = new Float32Array(n * n)
+        this._near = new Uint8Array(n * n)
+        this._lie()
+        this._evenOut(0, 0, n - 1, n - 1)
+        this.side = Math.round(like.size * Land.FINE) + 1
+        this.samples = new Float32Array(this.side * this.side * 2)
+        this._sample(0, 0, this.side - 1, this.side - 1)
+    }
+
+    /** the land as it lies: a hill to the back, a terrace beside it, a hollow in front; flat where the cottage is to stand */
+    private _lie() {
+        const {n, like: l} = this, q = l.step
+        for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+            const [x, z] = this.middle(i, j), k = j * n + i
+            // a slope up a round hill
+            const hill = l.hill * smooth(34, 4, Math.hypot(x + 46, (z - 52) * 1.15))
+            // levels with an outline of their own: whole steps
+            const out = Math.hypot((x - 78) / 1.15, z - 44) + 2.5 * Math.sin(Math.atan2(z - 44, x - 78) * 3 + 1), up = Math.round(l.terrace / q)
+            const terrace = up > 0 ? Math.min(up, Math.max(0, Math.ceil((24 - out) / 9))) * q : 0
+            const down = Math.hypot((x + 6) / 2.2, z + 46) + 1.8 * Math.sin(x * 0.16), deep = Math.round(l.hollow / q)
+            const hollow = deep > 0 && down < 13 ? -deep * q : 0
+            this.level[k] = hill + terrace + hollow
+            // (the rim of the hollow is a bank: its cells and those about them)
+            this.edge[k] = terrace ? 2 : down < 17 ? 1 : 0
+        }
+    }
+
+    private _evenOut(i0: number, j0: number, i1: number, j1: number) {
+        const {n, level, edge} = this, w = [1, 4, 6, 4, 1], c = (v: number) => Math.min(n - 1, Math.max(0, v))
+        for (let j = c(j0); j <= c(j1); j++) for (let i = c(i0); i <= c(i1); i++) {
+            let s = 0, e = 0
+            for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) { const k = c(j + b) * n + c(i + a); s += w[a + 2] * w[b + 2] * level[k]; e = Math.max(e, edge[k]) }
+            this._even[j * n + i] = s / 256
+            this._near[j * n + i] = e
+        }
+    }
+
+    /** the middle of a cell, in metres from the land's own middle */
+    middle(i: number, j: number): [number, number] { const {cell, size} = this.like; return [(i + 0.5) * cell - size / 2, (j + 0.5) * cell - size / 2] }
+    /** the cell at a place (null: off the land) */
+    at(x: number, z: number): Cell | null {
+        const {cell, size} = this.like, i = Math.floor((x + size / 2) / cell), j = Math.floor((z + size / 2) / cell)
+        if (i < 0 || j < 0 || i >= this.n || j >= this.n) return null
+        const k = j * this.n + i
+        return {x: i, z: j, height: this.level[k], edge: EDGES[this.edge[k]], cover: COVERS[this.cover[k]]}
+    }
+
+    /** the gentle waves of all of it, nothing where the cottage is to stand nor at the edge */
+    private _waves(x: number, z: number) {
+        const {rolling, size} = this.like
+        if (!rolling) return 0
+        const w = Math.sin(x * 0.045 + 1.3) * Math.cos(z * 0.038 + 0.4) * 0.6 + Math.sin(x * 0.09 - z * 0.07 + 2) * 0.4
+        return rolling * w * smooth(24, 50, Math.hypot(x - 26, z - 22)) * this._rim(x, z, size)
+    }
+    private _rim(x: number, z: number, size: number) { return smooth(size / 2, size / 2 - 22, Math.max(Math.abs(x), Math.abs(z))) }
+
+    /** The height and the cover (0 bare … 1 grown) at a place, from the cells about it */
+    surface(x: number, z: number): [height: number, cover: number] {
+        const {like: l, n} = this, fx = (x + l.size / 2) / l.cell - 0.5, fz = (z + l.size / 2) / l.cell - 0.5, i = Math.round(fx), j = Math.round(fz), u = fx - i, v = fz - j
+        const wx = [0.5 * (0.5 - u) ** 2, 0.75 - u * u, 0.5 * (0.5 + u) ** 2], wz = [0.5 * (0.5 - v) ** 2, 0.75 - v * v, 0.5 * (0.5 + v) ** 2]
+        const dx = [u - 0.5, -2 * u, 0.5 + u], dz = [v - 0.5, -2 * v, 0.5 + v]
+        let height = 0, line = 0, gx = 0, gz = 0, bank = 0, step = 0, grown = 0
+        for (let b = 0; b < 3; b++) for (let a = 0; a < 3; a++) {
+            const k = Math.min(n - 1, Math.max(0, j + b - 1)) * n + Math.min(n - 1, Math.max(0, i + a - 1)), w = wx[a] * wz[b]
+            height += w * this.level[k]
+            line += w * this._even[k]
+            gx += dx[a] * wz[b] * this._even[k]
+            gz += wx[a] * dz[b] * this._even[k]
+            if (this._near[k] === 1) bank += w
+            else if (this._near[k] === 2) step += w
+            if (this.cover[k] === 0) grown += w
+        }
+        const gathered = smooth(0.1, 0.75, bank + step)
+        if (gathered > 0) {
+            // between two levels: all of the way down within the edge's width, about the line halfway
+            // (the line wanders a little, as ground does)
+            const wander = 0.17 * Math.sin(x * 1.05 + 1.7 * Math.sin(z * 0.61)) + 0.13 * Math.sin(z * 1.27 + 1.4 * Math.sin(x * 0.83 + 2))
+            const t = line / l.step + 1e-4, low = Math.floor(t), wide = (l.bank * bank + l.upright * step) / (bank + step) / 2
+            // how far the line halfway is from here, in metres: by how fast the levels change
+            const off = (t - low - 0.5) / Math.max(0.02, Math.hypot(gx, gz) / (l.step * l.cell)) + wander
+            height += ((low + smooth(-wide, wide, off)) * l.step - height) * gathered
+        }
+        return [height * this._rim(x, z, l.size) + this._waves(x, z), grown]
+    }
+
+    private _sample(i0: number, j0: number, i1: number, j1: number) {
+        const {side, samples, like: {size}} = this
+        for (let j = Math.max(0, j0); j <= Math.min(side - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(side - 1, i1); i++) {
+            const [h, c] = this.surface(i / Land.FINE - size / 2, j / Land.FINE - size / 2), k = (j * side + i) * 2
+            samples[k] = h
+            samples[k + 1] = c
+        }
+    }
+
+    /** the height at a place, between the samples */
+    height(x: number, z: number): number {
+        const {side, samples: s, like: {size}} = this, fx = Math.min(side - 1.001, Math.max(0, (x + size / 2) * Land.FINE)), fz = Math.min(side - 1.001, Math.max(0, (z + size / 2) * Land.FINE)), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, k = (j * side + i) * 2
+        return (s[k] * (1 - u) + s[k + 2] * u) * (1 - v) + (s[k + side * 2] * (1 - u) + s[k + side * 2 + 2] * u) * v
+    }
+
+    /** Changes cells by hand; the part of the samples made again: [i0, j0, i1, j1] */
+    change(cells: {x: number, z: number, height?: number, edge?: Edge, cover?: Cover}[]): [number, number, number, number] {
+        const {n, like: {cell}} = this
+        let i0 = Infinity, j0 = Infinity, i1 = -1, j1 = -1
+        for (const c of cells) {
+            if (c.x < 0 || c.z < 0 || c.x >= n || c.z >= n) continue
+            const k = c.z * n + c.x
+            if (c.height !== undefined) this.level[k] = Math.min(30, Math.max(-10, c.height))
+            if (c.edge) this.edge[k] = EDGES.indexOf(c.edge)
+            if (c.cover) this.cover[k] = COVERS.indexOf(c.cover)
+            this._hand.set(k, [c.x, c.z, this.level[k], this.edge[k], this.cover[k]])
+            i0 = Math.min(i0, c.x); j0 = Math.min(j0, c.z); i1 = Math.max(i1, c.x); j1 = Math.max(j1, c.z)
+        }
+        // (a cell shows in those about it)
+        const f = cell * Land.FINE, r: [number, number, number, number] = [Math.floor((i0 - 3.5) * f), Math.floor((j0 - 3.5) * f), Math.ceil((i1 + 4.5) * f), Math.ceil((j1 + 4.5) * f)]
+        if (i1 >= 0) {
+            this._evenOut(i0 - 2, j0 - 2, i1 + 2, j1 + 2)
+            this._sample(...r)
+        }
+        return r
+    }
+
+    /** what was changed by hand, to keep, and put back */
+    get changes(): Change[] { return [...this._hand.values()] }
+    restore(changes: Change[]) {
+        this.change(changes.filter(c => Array.isArray(c) && c.length === 5 && c.every(Number.isFinite)).map(([x, z, height, e, c]) => ({x, z, height, edge: EDGES[e] ?? 'smooth', cover: COVERS[c] ?? 'grass'})))
+    }
+}

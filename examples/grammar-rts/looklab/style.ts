@@ -140,6 +140,22 @@ vec3 labShadeAlbedo;
         green = mix(green, warm * 1.1, smoothstep(1.05, 1.6, k) * 0.75);
         base = mix(base, green * k, labGreens);
         labShadeAlbedo = mix(base, labCool * k, labGreens);
+        // where nothing grows (field/ground.ts says where): its earth, in layers down a steep face
+        if (labBare.r >= 0.0 && labGrass < 1.0) {
+            float level = smoothstep(0.72, 0.92, abs(normalize(cross(dFdx(labWorld), dFdy(labWorld))).y));
+            float layer = labNoise(vec2(labWorld.y * 7.0, (labWorld.x + labWorld.z) * 0.35)) * 0.6 + labNoise(vec2(labWorld.y * 19.0, (labWorld.x - labWorld.z) * 0.8)) * 0.4;
+            // painted earth: layers, a few pale stones set in it, dark under the turf
+            vec2 face = vec2((labWorld.x - labWorld.z) * 1.9 + labNoise(labWorld.xz * 2.0) * 0.6, labWorld.y * 3.4);
+            // (trodden earth where it lies level: small stones, no layers)
+            face = mix(face, labWorld.xz * 2.6, step(0.5, level));
+            layer = mix(layer, labNoise(labWorld.xz * 1.7) * 0.5 + labNoise(labWorld.xz * 6.0) * 0.5, level);
+            float stone = smoothstep(0.66 + 0.06 * level, 0.72 + 0.06 * level, labNoise(face) * 0.75 + labNoise(face * 2.3 + 5.0) * 0.25);
+            vec3 earth = labBare * (0.62 + 0.62 * labTones(0.5 + 1.0 * layer) * (0.75 + 0.35 * brush) - 0.12);
+            earth = mix(earth, vec3(0.255, 0.225, 0.275) * (0.75 + 0.45 * labNoise(face * 3.0)), stone * 0.9);
+            earth *= mix(1.0, 0.42, smoothstep(0.02, 0.55, labGrass));
+            base = mix(earth, base, labGrass);
+            labShadeAlbedo = mix(earth, labShadeAlbedo, labGrass);
+        }
     } else if (labKind == 6) {
         // a flower's colour by its own patch of ground: yellow, coral, white, a little blue
         float pick = labHash(floor(labWorld.xz * 1.1));
@@ -239,7 +255,7 @@ export function dressMaterial(m: IMaterial, s: Surface) {
                 .replace('#include <lights_physical_fragment>', SURFACE + '\n#include <lights_physical_fragment>')
                 .replace('vec3 totalDiffuse =', LIGHT + '\nvec3 totalDiffuse =')
         },
-        computeCacheKey: 'look-lab-10',
+        computeCacheKey: 'look-lab-14',
         isCompatible: () => true,
     } as MaterialExtension])
 }

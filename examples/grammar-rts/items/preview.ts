@@ -17,12 +17,18 @@ export interface Shown {
     clear?: number
     /** the grass away, the ground bare */
     bare?: boolean
+    /** where on the land */
+    at?: [number, number]
+    /** the camera's turn and tilt, degrees */
+    turn?: number
+    tilt?: number
     note?: string
 }
 
 /** the field itself, from how near */
 const FIELD: Record<string, Shown> = {
-    'blade': {far: 2.2}, 'grass-green': {far: 16}, 'grass': {far: 7}, 'meadow-soil': {far: 9, bare: true}, 'ground': {far: 60, bare: true}, 'field': {far: 37}, 'world': {far: 60}, 'view': {far: 37}, 'game': {far: 60},
+    'blade': {far: 2.2}, 'grass-green': {far: 16}, 'grass': {far: 7}, 'meadow-soil': {far: 9, bare: true}, 'field': {far: 60, at: [40, 30]}, 'world': {far: 185, at: [0, 0]}, 'view': {far: 37}, 'game': {far: 185, at: [0, 0]},
+    'edge-smooth': {far: 70, at: [-40, 40], tilt: 20}, 'edge-bank': {far: 26, at: [-6, -30], turn: 195, tilt: 24}, 'edge-step': {far: 24, at: [53, 30], tilt: 28}, 'bare-earth': {far: 9, at: [53, 30], tilt: 28}, 'ground-cell': {far: 40, at: [62, 34]}, 'ground': {far: 90, at: [50, 36], bare: true}, 'land': {far: 185, at: [0, 0]},
 }
 
 const mats = new Map<string, PhysicalMaterial>()

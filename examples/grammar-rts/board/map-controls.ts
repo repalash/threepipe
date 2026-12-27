@@ -29,6 +29,9 @@ export class MapControls {
     /** someone has moved the camera: it should not be taken elsewhere on its own */
     touched = false
     private _time = 0
+    /** the ground's height where it looks (the plane's when not given): the camera goes up and down with it */
+    ground?: (x: number, z: number) => number
+    private _y = 0
 
     constructor(private _viewer: ThreeViewer, private _camera: ICamera, private _canvas: HTMLCanvasElement,
         public bounds = {x0: -100, x1: 100, z0: -20, z1: 200}, public minDist = 7, public maxDist = 420) {
@@ -54,7 +57,7 @@ export class MapControls {
         this._speed.x = this._speed.z = 0
         this._limit()
         this._ease = ease
-        if (now) Object.assign(this._at, this.goal)
+        if (now) { Object.assign(this._at, this.goal); this._y = this.ground?.(this._at.x, this._at.z) ?? 0 }
         this._apply()
     }
 
@@ -211,8 +214,8 @@ export class MapControls {
 
     private _apply() {
         const v = this._at, c = this._camera, cp = cos(v.pitch)
-        c.target.set(v.x, 0, v.z)
-        c.position.set(v.x + sin(v.yaw) * cp * v.dist, sin(v.pitch) * v.dist, v.z - cos(v.yaw) * cp * v.dist)
+        c.target.set(v.x, this._y, v.z)
+        c.position.set(v.x + sin(v.yaw) * cp * v.dist, this._y + sin(v.pitch) * v.dist, v.z - cos(v.yaw) * cp * v.dist)
         c.setDirty()
     }
 
@@ -239,7 +242,9 @@ export class MapControls {
             this._limit()
         }
         const far = max(abs(g.x - v.x), abs(g.z - v.z)) / g.dist + abs(g.dist - v.dist) / g.dist + abs(g.yaw - v.yaw) + abs(g.pitch - v.pitch)
-        if (far < 1e-5) return
+        const rise = (this.ground?.(v.x, v.z) ?? 0) - this._y
+        if (far < 1e-5 && abs(rise) < 1e-3) return
+        this._y += abs(rise) < 1e-3 ? rise : rise * (1 - exp(-dt * 7))
         const k = far < 4e-4 ? 1 : 1 - exp(-dt * this._ease)
         for (const n of ['x', 'z', 'yaw', 'pitch'] as const) v[n] += (g[n] - v[n]) * k
         v.dist *= (g.dist / v.dist) ** k

@@ -13,8 +13,8 @@ describe('the table', () => {
         expect(t.level('grass')).toBe(1)
         expect(t.level('game')).toBeGreaterThan(t.level('world'))
         expect(t.usedIn('grass').map(i => i.id)).toContain('field')
-        // nothing lies about unused, but for the game itself and what is planned for the ground
-        expect([...t.items.values()].filter(i => !t.usedIn(i.id).length).map(i => i.id).sort()).toEqual(['game', 'grass-tuft', 'ground-cell', 'lane', 'small-tree', 'stream'])
+        // nothing lies about unused, but for the game itself and what the scene has beyond the garden
+        expect([...t.items.values()].filter(i => !t.usedIn(i.id).length).map(i => i.id).sort()).toEqual(['game', 'grass-tuft', 'lane', 'small-tree', 'stream'])
     })
     test('nothing is final: begun from scratch, and only Palash says what is', () => {
         expect(data.items.filter(i => i.final).map(i => i.id)).toEqual([])

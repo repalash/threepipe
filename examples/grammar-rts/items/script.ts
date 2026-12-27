@@ -31,6 +31,7 @@ async function init() {
     const field = await new Field(made, table, phone ? 0.6 : 1).load(), cam = viewer.scene.mainCamera, size = table.number('ground', 'size')
     cam.autoNearFar = false
     const controls = new MapControls(viewer, cam, canvas, {x0: -size / 2, x1: size / 2, z0: -size / 2, z1: size / 2}, 1.4, 190), target = new Vector3()
+    controls.ground = (x, z) => field.land.height(x, z)
     let looked = ''
     viewer.addEventListener('preFrame', () => {
         const d = cam.position.distanceTo(target.copy(cam.target)), key = [target.x, target.z, d].map(v => v.toFixed(2)).join()
@@ -64,11 +65,14 @@ async function init() {
         el('note').textContent = ''
         const p = await preview(at).catch(e => { console.error(e); return {far: 30, note: 'It did not load'} as Awaited<ReturnType<typeof preview>> })
         if (me !== turn) return
-        shown?.removeFromParent()
+        if (shown) { shown.removeFromParent(); shown.position.x -= 26; shown.position.z -= 22 }
         shown = p.object
         if (shown) {
             shown.traverse(o => { if ((o as any).isMesh) o.castShadow = o.receiveShadow = true })
             viewer.scene.addObject(shown as any, {addToRoot: true})
+            // (on the flat of the land)
+            shown.position.x += 26
+            shown.position.z += 22
             shown.updateMatrixWorld(true)
             // (all of it in the picture, up to its top)
             const b = new Box3().setFromObject(shown), s = b.getSize(new Vector3())
@@ -76,12 +80,12 @@ async function init() {
             p.far = Math.max(p.far, b.max.y * 5.8, Math.hypot(s.x, s.z) * 3)
         }
         field.grass.root.visible = !p.bare
-        field.grass.clear(0, 0, shown ? p.clear ?? 0 : 0)
+        field.grass.clear(26, 22, shown ? p.clear ?? 0 : 0)
         el('note').textContent = p.note ?? ''
         // a long picture shows a thing from further off
         const tall = Math.max(1, 1.15 * canvas.clientHeight / Math.max(1, canvas.clientWidth))
         lens()
-        controls.flyTo({x: 0, z: 0, dist: p.far * (shown ? tall : 1), yaw: 0.6, pitch: (at.id === 'blade' ? 24 : table.number('view', 'tilt')) * Math.PI / 180}, true)
+        controls.flyTo({x: p.at?.[0] ?? 26, z: p.at?.[1] ?? 22, dist: p.far * (shown ? tall : 1), yaw: (p.turn ?? 34.4) * Math.PI / 180, pitch: (p.tilt ?? (at.id === 'blade' ? 24 : table.number('view', 'tilt'))) * Math.PI / 180}, true)
         viewer.renderManager.resetShadows()
         viewer.setDirty()
         ;(window as any).__items.shown = at.id

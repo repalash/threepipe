@@ -17,13 +17,36 @@
     <style>
         html, body, #canvas-container, #mcanvas { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #7fa860; }
         #mcanvas { touch-action: none; display: block; }
-        #info { position: fixed; left: 12px; top: calc(12px + env(safe-area-inset-top)); padding: 8px 14px; border-radius: 10px; background: rgba(255, 255, 255, .9); color: #23263a; font: 600 14px/1.3 system-ui, sans-serif; pointer-events: none; }
-        body.clean #info { display: none; }
+        * { box-sizing: border-box; }
+        [hidden] { display: none !important; }
+        body { font: 15px/1.35 system-ui, sans-serif; color: #23263a; }
+        #busy { position: fixed; left: 50%; top: calc(14px + env(safe-area-inset-top)); transform: translateX(-50%); padding: 7px 14px; border-radius: 99px; background: rgba(255, 255, 255, .92); }
+        button { font: inherit; font-weight: 600; min-height: 42px; border: 1px solid #c4c8dc; border-radius: 11px; background: #fff; color: inherit; cursor: pointer; padding: 0 13px; }
+        button:disabled { opacity: .45; }
+        button:focus-visible { outline: 3px solid #8b95e6; outline-offset: 1px; }
+        button[aria-pressed=true] { background: #3b4488; border-color: #3b4488; color: #fff; }
+        #bar { position: fixed; left: 0; right: 0; bottom: 0; display: grid; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: rgba(255, 255, 255, .94); }
+        .row { display: flex; gap: 7px; align-items: center; overflow-x: auto; scrollbar-width: none; }
+        .row > * { flex: none; }
+        #tools { display: grid; gap: 8px; }
+        #say { font-variant-numeric: tabular-nums; min-height: 1.35em; }
+        .row span { color: #5b6080; min-width: 52px; }
+        body.clean #bar, body.clean #busy { display: none; }
+        @media (min-width: 900px) { #bar { left: 12px; right: auto; bottom: 12px; border-radius: 14px; padding: 12px 14px; } }
     </style>
 </head>
 <body>
 <div id="canvas-container"><canvas id="mcanvas"></canvas></div>
-<div id="info">Growing the grass…</div>
-<script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./grass.ts;../board/map-controls.ts;../review/look.ts;../looklab/style.ts"></script>
+<div id="busy" role="status">Growing the grass…</div>
+<div id="bar">
+    <div id="tools" hidden>
+        <div id="say" role="status"></div>
+        <div class="row"><span>Pick</span><button data-wide="1">1</button><button data-wide="3">3 × 3</button><button data-wide="7">7 × 7</button><button id="up">Raise</button><button id="down">Lower</button></div>
+        <div class="row"><span>Edge</span><button data-edge="smooth">Smooth</button><button data-edge="bank">Bank</button><button data-edge="step">Step</button></div>
+        <div class="row"><span>Cover</span><button data-cover="grass">Grass</button><button data-cover="bare">Bare</button><button id="reset">Take back all</button></div>
+    </div>
+    <div class="row" id="places"><button id="cells" aria-pressed="false">Cells</button><button data-go="26,22,37">Flat</button><button data-go="-40,40,75">Hill</button><button data-go="66,34,60">Terrace</button><button data-go="-6,-38,60">Hollow</button><button data-go="0,0,185">All</button></div>
+</div>
+<script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./field.ts;./land.ts;./ground.ts;./grass.ts;../items/items.json;../board/map-controls.ts;../review/look.ts;../looklab/style.ts"></script>
 </body>
 </html>

@@ -1,10 +1,12 @@
-import {type IMaterial, Mesh, PhysicalMaterial, PlaneGeometry, RepeatWrapping, SRGBColorSpace, type Texture, TextureLoader, Vector3} from 'threepipe'
+import {type IMaterial, type PerspectiveCamera, PhysicalMaterial, RepeatWrapping, SRGBColorSpace, type Texture, TextureLoader, Vector3} from 'threepipe'
 import type {Table} from '../items/table.js'
 import {dressMaterial, KIND, SUN} from '../looklab/style.js'
 import type {makeViewer} from '../review/look.js'
 import {Grass, type GrassLike} from './grass.js'
+import {GroundMesh} from './ground.js'
+import {type Change, Land, landLike} from './land.js'
 
-// The empty field, made from its items (items/items.json): the ground and its soil, the grass, the light, the view.
+// The field, made from its items (items/items.json): the land by its cells, its soil, the grass, the light, the view.
 // A setting changed in the table and `apply` again: the field as it says.
 
 type Made = Awaited<ReturnType<typeof makeViewer>>
@@ -16,8 +18,11 @@ const grassLike = (t: Table): GrassLike => ({
 })
 
 export class Field {
-    lawn!: Mesh
+    land!: Land
+    ground!: GroundMesh
     grass!: Grass
+    private _soil!: PhysicalMaterial
+    private _lies = ''
     private _map!: Texture
     /** where it looks, how far off (the light and the sharpness follow) */
     private _at = new Vector3()
@@ -38,28 +43,88 @@ export class Field {
 
     /** The field as the table says now */
     apply() {
-        const t = this.table, scene = this._v.viewer.scene, like = grassLike(t), size = t.number('ground', 'size'), made = [size, ...like.greens, t.colour('meadow-soil', 'colour')].join()
+        const t = this.table, scene = this._v.viewer.scene, like = grassLike(t), lie = landLike(t), made = [lie.size, ...like.greens, t.colour('meadow-soil', 'colour')].join(), lies = JSON.stringify(lie)
         this._map.repeat.setScalar(1 / t.number('meadow-soil', 'repeat'))
-        if (made !== this._made) {
+        const soilNew = made !== this._made, landNew = soilNew || lies !== this._lies
+        if (soilNew) {
             this._made = made
-            this.lawn?.removeFromParent()
+            this._soil = new PhysicalMaterial({color: t.colour('meadow-soil', 'colour'), map: this._map, roughness: 1})
+            this._soil.name = 'Meadow soil'
+            dressMaterial(this._soil as unknown as IMaterial, {kind: KIND.green, ref: 0.15, greens: like.greens})
             this.grass?.root.removeFromParent()
-            // (on past the map's edge: the land goes on)
-            const g = new PlaneGeometry(size * 4, size * 4).rotateX(-Math.PI / 2), uv = g.attributes.uv, pos = g.attributes.position
-            for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i), pos.getZ(i))
-            const soil = new PhysicalMaterial({color: t.colour('meadow-soil', 'colour'), map: this._map, roughness: 1})
-            soil.name = 'Meadow soil'
-            dressMaterial(soil as unknown as IMaterial, {kind: KIND.green, ref: 0.15, greens: like.greens})
-            this.lawn = new Mesh(g, soil)
-            this.lawn.name = 'Ground'
-            this.lawn.receiveShadow = true
-            scene.addObject(this.lawn, {addToRoot: true})
-            this.grass = new Grass(size, like, this._dense)
-            this.grass.cover(soil)
+            this.grass = new Grass(lie.size, like, this._dense)
+            this.grass.cover(this._soil)
             scene.addObject(this.grass.root, {addToRoot: true})
         } else this.grass.set(like)
+        if (landNew) {
+            // (what was changed by hand stays, as long as the cells are the same ones)
+            const hand = this.land?.changes ?? []
+            this._lies = lies
+            this.land = new Land(lie)
+            if (hand.length) this.land.restore(hand)
+            this._ground()
+        }
+        this.grass.uniforms.landEarth.value.set(t.colour('bare-earth', 'colour'))
         this._light()
         this._v.viewer.setDirty()
+    }
+
+    private _ground() {
+        this.ground?.dispose()
+        this.ground = new GroundMesh(this.land, this._soil)
+        this._v.viewer.scene.addObject(this.ground.root, {addToRoot: true})
+        const u = this.grass.uniforms
+        u.landMap.value = this.ground.map
+        u.landSize.value.set(this.land.like.size, this.land.side, u.landSize.value.z)
+        u.landCell.value = this.land.like.cell
+        this.grass.ground = this.ground.range
+        this.grass.lowest = this.ground.lowest
+        this.grass.refresh()
+    }
+
+    /** Cells changed by hand */
+    change(cells: Parameters<Land['change']>[0]) {
+        this.ground.update(this.land.change(cells))
+        this.grass.lowest = this.ground.lowest
+        this.grass.refresh()
+        this._v.viewer.renderManager.resetShadows()
+        this._v.viewer.setDirty()
+    }
+    /** what was changed by hand before, put back */
+    restore(changes: Change[]) {
+        this.land.restore(changes)
+        this._ground()
+        this._v.viewer.setDirty()
+    }
+    /** without what was changed by hand */
+    reset() {
+        this.land = new Land(landLike(this.table))
+        this._ground()
+        this._v.viewer.renderManager.resetShadows()
+        this._v.viewer.setDirty()
+    }
+
+    /** The cells' lines drawn, and a square of picked ones lit: its middle and half its side */
+    cells(shown: boolean, pick?: [x: number, z: number, half: number]) {
+        const u = this.grass.uniforms
+        u.landSize.value.z = shown ? 1 : 0
+        u.landPick.value.set(pick?.[0] ?? 0, pick?.[1] ?? 0, pick?.[2] ?? 0, shown && pick ? 1 : 0)
+        this._v.viewer.setDirty()
+    }
+
+    /** The ground under a point of the picture (-1..1, up) */
+    under(nx: number, ny: number): Vector3 | null {
+        const c = this._v.viewer.scene.mainCamera as unknown as PerspectiveCamera, o = c.getWorldPosition(new Vector3()), d = new Vector3(nx, ny, 0.5).unproject(c).sub(o).normalize(), p = new Vector3()
+        let t0 = 0
+        for (let t = 0.5; t < 900; t += Math.max(0.1, Math.min(2, (p.y - this.land.height(p.x, p.z)) * 0.4))) {
+            p.copy(o).addScaledVector(d, t)
+            if (p.y <= this.land.height(p.x, p.z)) {
+                for (let k = 0; k < 16; k++) { const m = (t0 + t) / 2; p.copy(o).addScaledVector(d, m); if (p.y <= this.land.height(p.x, p.z)) t = m; else t0 = m }
+                return p
+            }
+            t0 = t
+        }
+        return null
     }
 
     /** the light and the lens about a place, from `far` metres off */

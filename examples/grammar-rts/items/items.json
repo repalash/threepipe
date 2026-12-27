@@ -22,6 +22,19 @@
    }
   },
   {
+   "id": "bare-earth",
+   "name": "Bare earth",
+   "kind": "material",
+   "state": "built",
+   "says": "What shows where nothing grows: a step's face, a worn place.",
+   "settings": {
+    "colour": {
+     "value": "#8b6a4e",
+     "label": "Colour"
+    }
+   }
+  },
+  {
    "id": "grass-green",
    "name": "Grass green",
    "kind": "material",
@@ -415,6 +428,47 @@
      "max": 2,
      "step": 0.05,
      "label": "Lean"
+    }
+   }
+  },
+  {
+   "id": "edge-smooth",
+   "name": "Smooth slope",
+   "kind": "shape",
+   "state": "built",
+   "says": "A cell goes over to a lower one in one long soft slope."
+  },
+  {
+   "id": "edge-bank",
+   "name": "Bank",
+   "kind": "shape",
+   "state": "built",
+   "says": "A round way down, grass over it: a river bank, a field's edge.",
+   "settings": {
+    "width": {
+     "value": 1.6,
+     "min": 0.5,
+     "max": 4,
+     "step": 0.05,
+     "label": "Width on the ground",
+     "unit": "m"
+    }
+   }
+  },
+  {
+   "id": "edge-step",
+   "name": "Step",
+   "kind": "shape",
+   "state": "built",
+   "says": "A nearly upright way down, its earth bare: a terrace.",
+   "settings": {
+    "width": {
+     "value": 0.5,
+     "min": 0.3,
+     "max": 1,
+     "step": 0.05,
+     "label": "Width on the ground",
+     "unit": "m"
     }
    }
   },
@@ -964,14 +1018,56 @@
    }
   },
   {
+   "id": "ground-cell",
+   "name": "Ground cell",
+   "kind": "place",
+   "state": "built",
+   "says": "A square of the ground, never seen as one: its height, its material, what grows on it, and how it goes down to lower neighbours.",
+   "made": [
+    {
+     "item": "meadow-soil"
+    },
+    {
+     "item": "bare-earth"
+    },
+    {
+     "item": "edge-smooth"
+    },
+    {
+     "item": "edge-bank"
+    },
+    {
+     "item": "edge-step"
+    }
+   ],
+   "settings": {
+    "size": {
+     "value": 2,
+     "min": 1,
+     "max": 4,
+     "step": 1,
+     "label": "A side",
+     "unit": "m"
+    },
+    "step": {
+     "value": 1,
+     "min": 0.5,
+     "max": 2,
+     "step": 0.25,
+     "label": "Height of a step or a bank",
+     "unit": "m"
+    }
+   }
+  },
+  {
    "id": "ground",
    "name": "Ground",
    "kind": "place",
    "state": "built",
-   "says": "Flat for now. Next: cells with a height at each corner, a material, a cover, and edges to their neighbours.",
+   "says": "Cells side by side, one smooth surface through all their heights.",
    "made": [
     {
-     "item": "meadow-soil"
+     "item": "ground-cell"
     }
    ],
    "settings": {
@@ -986,35 +1082,60 @@
    }
   },
   {
-   "id": "ground-cell",
-   "name": "Ground cell",
-   "kind": "place",
-   "state": "planned",
-   "says": "A square of the ground: its heights, its material, what grows on it, how it meets the next one (smooth, step, curve).",
-   "made": [
-    {
-     "item": "meadow-soil"
-    },
-    {
-     "item": "garden-soil"
-    },
-    {
-     "item": "paving-stone"
-    },
-    {
-     "item": "grass"
-    }
-   ]
-  },
-  {
-   "id": "field",
-   "name": "Empty field",
+   "id": "land",
+   "name": "This land",
    "kind": "place",
    "state": "built",
-   "says": "The ground with grass on it.",
+   "says": "How this map lies: gentle waves, a round hill, a terrace of steps, a hollow with a bank. Flat where the cottage is to stand.",
    "made": [
     {
      "item": "ground"
+    }
+   ],
+   "settings": {
+    "rolling": {
+     "value": 0.6,
+     "min": 0,
+     "max": 2,
+     "step": 0.05,
+     "label": "Gentle waves",
+     "unit": "m"
+    },
+    "hill": {
+     "value": 5,
+     "min": 0,
+     "max": 14,
+     "step": 0.5,
+     "label": "The hill",
+     "unit": "m"
+    },
+    "terrace": {
+     "value": 2,
+     "min": 0,
+     "max": 6,
+     "step": 1,
+     "label": "The terrace",
+     "unit": "m"
+    },
+    "hollow": {
+     "value": 1,
+     "min": 0,
+     "max": 3,
+     "step": 1,
+     "label": "The hollow",
+     "unit": "m"
+    }
+   }
+  },
+  {
+   "id": "field",
+   "name": "Field",
+   "kind": "place",
+   "state": "built",
+   "says": "The land with grass on it, and nothing else yet.",
+   "made": [
+    {
+     "item": "land"
     },
     {
      "item": "grass"
@@ -1076,7 +1197,7 @@
    "name": "World",
    "kind": "place",
    "state": "built",
-   "says": "Everything outdoors. So far the empty field in its light.",
+   "says": "Everything outdoors. So far the field in its light.",
    "made": [
     {
      "item": "field"
