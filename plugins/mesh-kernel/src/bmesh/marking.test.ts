@@ -387,3 +387,71 @@ describe('selectInvert flushes up as the select mode does (BM_mesh_select_mode_f
         expect(bm.totfacesel).toBe(3)
     })
 })
+
+describe('combined select modes: the lowest domain is authoritative, as in Blender', () => {
+    // EDBM_selectmode_set and BM_mesh_select_mode_flush_ex check vertex mode first, then edge, then face.
+    it('vertex + face mode keeps a lone selected vertex and its history entry', () => {
+        const {bm, v} = grid2x2()
+        selectModeSet(bm, SelectMode.Vertex)
+        vertSelectSet(bm, v[4], true)
+        selectHistoryStore(bm, v[4])
+        selectModeSet(bm, SelectMode.Vertex | SelectMode.Face)
+        expect(v[4].hflag & ElemFlag.Select).toBeTruthy()
+        expect(bm.totvertsel).toBe(1)
+        expect(selectHistoryActive(bm)).toBe(v[4])
+        expectCountsConsistent(bm)
+    })
+
+    it('vertex + edge mode keeps a lone selected vertex', () => {
+        const {bm, v} = grid2x2()
+        selectModeSet(bm, SelectMode.Vertex)
+        vertSelectSet(bm, v[4], true)
+        selectModeSet(bm, SelectMode.Vertex | SelectMode.Edge)
+        expect(v[4].hflag & ElemFlag.Select).toBeTruthy()
+        expect(bm.totvertsel).toBe(1)
+        expect(bm.totedgesel).toBe(0)
+        expectCountsConsistent(bm)
+    })
+
+    it('selectFlushMode in vertex + face mode does not flush down from faces', () => {
+        const {bm, v} = grid2x2()
+        selectModeSet(bm, SelectMode.Vertex | SelectMode.Face)
+        vertSelectSet(bm, v[0], true)
+        selectFlushMode(bm)
+        expect(bm.totvertsel).toBe(1)
+    })
+
+    it('selectInvert in vertex + face mode inverts the vertices', () => {
+        const {bm, v} = grid2x2()
+        selectModeSet(bm, SelectMode.Vertex | SelectMode.Face)
+        vertSelectSet(bm, v[0], true)
+        selectFlush(bm)
+        selectInvert(bm)
+        expect(v[0].hflag & ElemFlag.Select).toBe(0)
+        expect(bm.totvertsel).toBe(8)
+        // the three faces away from v[0] have all their vertices selected
+        expect(bm.totfacesel).toBe(3)
+        expectCountsConsistent(bm)
+    })
+
+    it('edge mode flush leaves a loose selected vertex selected', () => {
+        const {bm} = grid2x2()
+        const loose = bm.vertCreate(5, 0, 5)
+        selectModeSet(bm, SelectMode.Vertex)
+        vertSelectSet(bm, loose, true)
+        bm.selectMode = SelectMode.Edge
+        selectFlushMode(bm)
+        expect(loose.hflag & ElemFlag.Select).toBeTruthy()
+        expect(bm.totvertsel).toBe(1)
+        expectCountsConsistent(bm)
+    })
+
+    it('face mode alone still rebuilds edges and vertices from the faces', () => {
+        const {bm, faces} = grid2x2()
+        selectModeSet(bm, SelectMode.Vertex)
+        faceSelectSet(bm, faces[0], true)
+        selectModeSet(bm, SelectMode.Face)
+        expect([bm.totvertsel, bm.totedgesel, bm.totfacesel]).toEqual([4, 4, 1])
+        expectCountsConsistent(bm)
+    })
+})

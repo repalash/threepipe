@@ -177,40 +177,114 @@ function selectFlushUp(bm: BMesh, mode: SelectModeMask): void {
     }
 }
 
+/** `BM_edge_select_set_noflush`: the edge alone, never a hidden one. */
+function edgeSelectSetNoflush(bm: BMesh, e: BMEdge, select: boolean): void {
+    if (e.hflag & ElemFlag.Hidden) return
+    if (rawSelectSet(e, select)) bm.totedgesel += select ? 1 : -1
+}
+
 /**
- * Flush downward from the mode's domain, then upward.
- *
- * Port of `BM_mesh_select_mode_flush_ex` with `BMSelectFlushFlag::Down`. In edge mode every selected
- * edge selects its vertices; in face mode every selected face selects its edges and vertices. Used on
- * a mode change, where the authoritative domain has just changed.
+ * `bm_mesh_select_mode_flush_edge_to_vert`: the vertices of unselected edges are deselected, then, if any edge is
+ * selected, the vertices of the selected ones are selected again. Hidden edges are skipped, and a vertex no visible
+ * edge uses (a loose one) keeps its selection.
  */
-export function selectFlushMode(bm: BMesh): void {
-    if (bm.selectMode & SelectMode.Face) {
-        for (const v of bm.verts) if (rawSelectSet(v, false)) bm.totvertsel--
-        for (const e of bm.edges) if (rawSelectSet(e, false)) bm.totedgesel--
-        for (const f of bm.faces) {
-            if (!(f.hflag & ElemFlag.Select)) continue
-            for (const l of f.eachLoop()) {
-                if (rawSelectSet(l.v, true)) bm.totvertsel++
-                if (l.e && rawSelectSet(l.e, true)) bm.totedgesel++
-            }
-        }
-    } else if (bm.selectMode & SelectMode.Edge) {
-        for (const v of bm.verts) if (rawSelectSet(v, false)) bm.totvertsel--
-        for (const e of bm.edges) {
-            if (!(e.hflag & ElemFlag.Select)) continue
-            if (rawSelectSet(e.v1, true)) bm.totvertsel++
-            if (rawSelectSet(e.v2, true)) bm.totvertsel++
+function selectFlushEdgeToVert(bm: BMesh): void {
+    let anySelect = false
+    for (const e of bm.edges) {
+        if (e.hflag & ElemFlag.Hidden) continue
+        if (e.hflag & ElemFlag.Select) {
+            anySelect = true
+        } else {
+            vertSelectSet(bm, e.v1, false)
+            vertSelectSet(bm, e.v2, false)
         }
     }
-    selectFlushUp(bm, bm.selectMode)
+    if (!anySelect) return
+    for (const e of bm.edges) {
+        if (e.hflag & ElemFlag.Hidden) continue
+        if (e.hflag & ElemFlag.Select) {
+            vertSelectSet(bm, e.v1, true)
+            vertSelectSet(bm, e.v2, true)
+        }
+    }
+}
+
+/**
+ * `bm_mesh_select_mode_flush_face_to_vert_and_edge`: the same from faces down to their vertices and edges. Loose
+ * edges and vertices keep their selection.
+ */
+function selectFlushFaceToVertAndEdge(bm: BMesh): void {
+    let anySelect = false
+    for (const f of bm.faces) {
+        if (f.hflag & ElemFlag.Hidden) continue
+        if (f.hflag & ElemFlag.Select) {
+            anySelect = true
+        } else {
+            for (const l of f.eachLoop()) {
+                vertSelectSet(bm, l.v, false)
+                if (l.e) edgeSelectSetNoflush(bm, l.e, false)
+            }
+        }
+    }
+    if (!anySelect) return
+    for (const f of bm.faces) {
+        if (f.hflag & ElemFlag.Hidden) continue
+        if (f.hflag & ElemFlag.Select) {
+            for (const l of f.eachLoop()) {
+                vertSelectSet(bm, l.v, true)
+                if (l.e) edgeSelectSetNoflush(bm, l.e, true)
+            }
+        }
+    }
+}
+
+/**
+ * Flush downward from the mode's lowest domain, then upward.
+ *
+ * Port of `BM_mesh_select_mode_flush_ex` with `BMSelectFlushFlag::Down`. The lowest domain the mode includes is the
+ * authoritative one, as in Blender: with vertex mode on (alone or combined) nothing flushes down; else with edge mode
+ * on the edges flush down to their vertices; else (face mode alone) the faces flush down to their edges and
+ * vertices. Then the usual upward flush, and the history drops what is no longer selected.
+ */
+export function selectFlushMode(bm: BMesh): void {
+    const mode = bm.selectMode
+    if (mode & SelectMode.Vertex) {
+        // Pass.
+    } else if (mode & SelectMode.Edge) {
+        selectFlushEdgeToVert(bm)
+    } else if (mode & SelectMode.Face) {
+        selectFlushFaceToVertAndEdge(bm)
+    }
+    selectFlushUp(bm, mode)
     selectHistoryValidate(bm)
+}
+
+/**
+ * `BM_mesh_select_flush_from_verts(bm, true)`: select every visible edge whose vertices are both selected and every
+ * visible face whose vertices all are. It only adds to the selection.
+ */
+function selectFlushFromVertsSelect(bm: BMesh): void {
+    for (const e of bm.edges) {
+        if (e.hflag & ElemFlag.Hidden) continue
+        if ((e.v1.hflag & ElemFlag.Select) && (e.v2.hflag & ElemFlag.Select) && rawSelectSet(e, true)) bm.totedgesel++
+    }
+    for (const f of bm.faces) {
+        if (f.hflag & ElemFlag.Hidden) continue
+        let ok = true
+        for (const l of f.eachLoop()) {
+            if (!(l.v.hflag & ElemFlag.Select)) {
+                ok = false
+                break
+            }
+        }
+        if (ok && rawSelectSet(f, true)) bm.totfacesel++
+    }
 }
 
 /**
  * Change the select mode, converting the existing selection to it.
  *
- * Port of `EDBM_selectmode_set` (`editors/mesh/editmesh_select.cc:2985`). History entries whose type
+ * Port of `EDBM_selectmode_set` (`editors/mesh/editmesh_select.cc`). History entries whose type
  * the new mode cannot represent are dropped, as Blender's `edbm_strip_selections` does.
  */
 export function selectModeSet(bm: BMesh, mode: SelectModeMask): void {
@@ -221,7 +295,28 @@ export function selectModeSet(bm: BMesh, mode: SelectModeMask): void {
         if (h.elem instanceof BMEdge) return (mode & SelectMode.Edge) !== 0
         return (mode & SelectMode.Face) !== 0
     })
-    selectFlushMode(bm)
+    if (bm.totvertsel === 0 && bm.totedgesel === 0 && bm.totfacesel === 0) return
+
+    // The lowest domain the new mode includes rebuilds the ones above it; with combined modes the selection in that
+    // domain is kept as it is.
+    if (mode & SelectMode.Vertex) {
+        if (bm.totvertsel) selectFlushFromVertsSelect(bm)
+    } else if (mode & SelectMode.Edge) {
+        // Deselect vertices, and select again based on edge select.
+        for (const v of bm.verts) vertSelectSet(bm, v, false)
+        if (bm.totedgesel) {
+            for (const e of bm.edges) if (e.hflag & ElemFlag.Select) edgeSelectSet(bm, e, true)
+            // Selects faces based on edge status (`EDBM_selectmode_flush`).
+            selectFlushUp(bm, mode)
+            selectHistoryValidate(bm)
+        }
+    } else if (mode & SelectMode.Face) {
+        // Deselect edges, and select again based on face select.
+        for (const e of bm.edges) edgeSelectSet(bm, e, false)
+        if (bm.totfacesel) {
+            for (const f of bm.faces) if (f.hflag & ElemFlag.Select) faceSelectSet(bm, f, true)
+        }
+    }
 }
 
 /** Select every visible element. Port of the `SELECT` branch of `MESH_OT_select_all`. */
@@ -243,18 +338,19 @@ export function selectNone(bm: BMesh): void {
  * Hidden elements stay deselected.
  */
 export function selectInvert(bm: BMesh): void {
-    if (bm.selectMode & SelectMode.Face) {
-        const wanted = [...bm.faces].filter(f => !(f.hflag & ElemFlag.Hidden) && !(f.hflag & ElemFlag.Select))
+    // `EDBM_select_swap` inverts the lowest domain the mode includes: vertices, else edges, else faces.
+    if (bm.selectMode & SelectMode.Vertex) {
+        const wanted = [...bm.verts].filter(v => !(v.hflag & ElemFlag.Hidden) && !(v.hflag & ElemFlag.Select))
         selectNone(bm)
-        for (const f of wanted) faceSelectSet(bm, f, true)
+        for (const v of wanted) vertSelectSet(bm, v, true)
     } else if (bm.selectMode & SelectMode.Edge) {
         const wanted = [...bm.edges].filter(e => !(e.hflag & ElemFlag.Hidden) && !(e.hflag & ElemFlag.Select))
         selectNone(bm)
         for (const e of wanted) edgeSelectSet(bm, e, true)
     } else {
-        const wanted = [...bm.verts].filter(v => !(v.hflag & ElemFlag.Hidden) && !(v.hflag & ElemFlag.Select))
+        const wanted = [...bm.faces].filter(f => !(f.hflag & ElemFlag.Hidden) && !(f.hflag & ElemFlag.Select))
         selectNone(bm)
-        for (const v of wanted) vertSelectSet(bm, v, true)
+        for (const f of wanted) faceSelectSet(bm, f, true)
     }
     // EDBM_select_swap then EDBM_selectmode_flush: up from the mode's domain only.
     selectFlushUp(bm, bm.selectMode)
