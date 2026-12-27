@@ -379,12 +379,37 @@ describe('a turntable with locked controls (enabled = false, autoRotate) shares 
         expect(cam.target.toArray()).toEqual([0, 2, 0])
     })
 
+    test('a target set while it is locked and still is the pivot when it starts to turn, or is unlocked', () => {
+        for (const start of ['autoRotate', 'enabled']) {
+            const cam = turntable(PerspectiveCamera2)
+            cam.target.set(0, 2, 0)
+            cam.setDirty()
+            cam.controls[start] = true
+            cam.controls.update()
+            expect(cam.target.toArray(), start).toEqual([0, 2, 0])
+            expect(cam.getWorldDirection(new Vector3()).angleTo(cam.target.clone().sub(cam.position)), start).toBeLessThan(1e-6)
+        }
+    })
+
+    test('a target set on the locked controls themselves stays, also when the camera changes otherwise', () => {
+        const cam = turntable(PerspectiveCamera2)
+        cam.controls.target.set(0, 3, 0)
+        cam.setDirty()
+        expect(cam.controls.target.toArray()).toEqual([0, 3, 0])
+        cam.controls.update() // called by the app: the camera's target is then ahead of it, not the pivot
+        cam.setDirty()
+        expect(cam.controls.target.toArray()).toEqual([0, 3, 0])
+        cam.controls.autoRotate = true
+        cam.controls.update()
+        expect(cam.target.toArray()).toEqual([0, 3, 0])
+    })
+
     test('without autoRotate, or while interactions are off, the camera looks at its target itself', () => {
         const cam = turntable(PerspectiveCamera2)
         const looks = (x: number) => {
             cam.target.set(x, 0, 0)
             cam.setDirty()
-            expect(cam.controls.target.toArray()).toEqual([1, 0, 0]) // not given to the controls
+            expect(cam.controls.target.toArray()).toEqual([x, 0, 0]) // kept for when the controls are used again
             expect(cam.getWorldDirection(new Vector3()).angleTo(cam.target.clone().sub(cam.position))).toBeLessThan(1e-6)
         }
         expect(cameraControlsActive(cam)).toBe(false)

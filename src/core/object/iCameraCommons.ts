@@ -12,6 +12,18 @@ interface TargetAhead {distance: number, target: Vector3}
 const targetAhead = new WeakMap<ICamera, TargetAhead>()
 const cameraPosition = new Vector3()
 
+/** The target of a camera at its last {@link iCameraCommons.setDirty}, to know when it was set since */
+const lastTarget = new WeakMap<ICamera, Vector3>()
+
+/** Whether the camera's target was set since the last call, from outside its controls */
+function targetWasSet(camera: ICamera, fromControls: boolean) {
+    const last = lastTarget.get(camera)
+    if (last?.equals(camera.target)) return false
+    if (last) last.copy(camera.target)
+    else lastTarget.set(camera, camera.target.clone())
+    return !fromControls
+}
+
 export const iCameraCommons = {
     setDirty: function(this: ICamera, options?: ICameraSetDirtyOptions): void {
         if (!this._positionWorld) return // not initialized yet
@@ -33,6 +45,7 @@ export const iCameraCommons = {
         this.getWorldPosition(this._positionWorld)
         // console.log('target', target, this._controls, this._camera)
         // noinspection PointlessBooleanExpressionJS
+        const targetSet = targetWasSet(this, changeKey === 'controls')
         if (this.controls?.target && cameraControlsActive(this) && this.target !== this.controls.target) {
             this.controls.target.copy(this.target)
             // this.controls.update() // this should be done automatically postFrame
@@ -42,6 +55,9 @@ export const iCameraCommons = {
         else if (cameraLooksAtTargetOnDirty(this)) {
             this.lookAt(this.target)
         }
+        // controls that are not in use (disabled) take a target set meanwhile too, else they turn the camera back to the
+        // old one when they start (enabled, or autoRotate). A target set on the controls themselves stays.
+        if (targetSet && this.controls?.target && !cameraControlsActive(this) && this.target !== this.controls.target) this.controls.target.copy(this.target)
         // set from outside (setView, fitObject, an animation, the app): the distance to the target that controls without a
         // target keep is the one now, also when the target itself is the same
         if (changeKey !== 'controls' && this.controls && !this.controls.target && targetAhead.has(this)) iCameraCommons.rememberTargetDistance.call(this)
