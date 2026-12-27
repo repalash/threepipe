@@ -30,10 +30,24 @@ export interface PerfStats {
     /** Draw calls and triangles of the last render, summed over all its passes (shadows, scene, effects, screen) */
     drawCalls: number
     triangles: number
+    /**
+     * The same split by pass, in the order the passes first drew: one entry per `passId` of the composer's passes (the
+     * class name for a pass without one), and `shadows` for the shadow maps, which three.js draws inside the pass that
+     * renders the scene.
+     */
+    passes: PerfPassStats[]
     /** GPU name from WebGL, '' when the browser hides it */
     gpu: string
     /** Active warnings, the most important first */
     warnings: PerfWarning[]
+}
+
+/** Draw calls and triangles of one pass in the last render, see {@link PerfStats.passes} */
+export interface PerfPassStats {
+    /** The pass id (`gbuffer`, `render`, `screen`, ...), or `shadows` */
+    id: string
+    drawCalls: number
+    triangles: number
 }
 
 /** What the browser tells beside the frames */
@@ -61,7 +75,7 @@ const SOFTWARE_GPU = /swiftshader|llvmpipe|softpipe|basic render|software/i
 export class PerfMeter {
     readonly stats: PerfStats = {
         fps: 0, refreshRate: 0, frameAvg: 0, frameP95: 0, frameMax: 0, renderAvg: 0, renderMax: 0,
-        rendersPerSecond: 0, drawCalls: 0, triangles: 0, gpu: '', warnings: [],
+        rendersPerSecond: 0, drawCalls: 0, triangles: 0, passes: [], gpu: '', warnings: [],
     }
 
     // ring buffer, one sample per animation frame

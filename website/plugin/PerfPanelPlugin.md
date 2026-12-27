@@ -27,6 +27,7 @@ The card shows:
 - Render CPU: the CPU time of a render, from the viewer `preRender` to `postRender` event. The GPU works after it, in parallel.
 - Renders/s: the renders in the last second, and the progressive frame (`frame 12/32`) while `ProgressivePlugin` converges. 0 is normal for a still scene: the viewer renders only when something changes.
 - Draws · tris: the draw calls and triangles of the last render, summed over all its passes (shadows, scene, effects, screen).
+- By pass: the draw calls of the last render in each pass, in the order the passes ran (`gbuffer 854 · render 856 · screen 1`). `shadows` are the shadow maps, which three.js draws inside the scene pass. In code: `stats.passes`, with the triangles too.
 - Canvas: the size in CSS pixels, the render scale and the device pixel ratio.
 - GPU: the renderer name from WebGL, where the browser shows it.
 - JS heap: used and limit (Chrome only).

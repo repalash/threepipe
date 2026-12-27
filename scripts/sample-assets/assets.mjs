@@ -13,6 +13,8 @@ const COMMANDS = {
     'hevc-batch': ['hevc-batch.mjs', 'make the Safari videos (HEVC with alpha) of rendered assets on a Mac, in batches'],
     'rocketbox': ['rocketbox/rocketbox.mjs', 'build the Microsoft Rocketbox assets (avatars, animals, clips) and their rows'],
     'rocketbox-check': ['rocketbox/check-rocketbox.mjs', 'load the Rocketbox files in Node and check them (skins, LODs, clips on every avatar)'],
+    'scan-lods': ['scan-lods.mjs', 'make web levels of detail (lod0-lod3, meshopt, WebP) of Poly Haven scans, for the batching showcases'],
+    'scan-lods-publish': ['scan-lods-publish.mjs', 'upload scan-lods levels as a/ folders and write an example\'s manifest of them'],
     'upload': ['upload-folders.mjs', 'upload a build\'s copied files (a/ folders) and previews (p/samples/) to threepipe cloud'],
     'insert': ['insert-catalog.mjs', 'write catalog.json\'s rows (files, tags, parts, links) to a catalog, local or remote'],
     'migrate-schema': ['migrate-schema.mjs', 'convert the catalog\'s rows of before 2026-12-10 to the current schema (the deploy\'s migration)'],

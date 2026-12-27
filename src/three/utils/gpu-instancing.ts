@@ -1,5 +1,5 @@
 import {IGeometry, IMaterial, IObject3D} from '../../core'
-import {BufferAttribute, InstancedMesh} from 'three'
+import {BufferAttribute, InstancedMesh, Matrix4, Quaternion, Vector3} from 'three'
 // noinspection ES6PreferShortImport
 import {copyObject3DUserData} from '../../utils/serialization'
 
@@ -12,15 +12,18 @@ export function autoGPUInstanceMeshes(matOrGeom: IMaterial|IGeometry) {
             !Array.isArray(m.material)
     )
     if (meshes.length < 2) return
+    for (const mesh1 of meshes) mesh1.updateMatrix()
+    // A mirrored mesh (a local matrix with a negative determinant) gets its own InstancedMesh: three.js turns the
+    // triangle winding of a draw from the determinant of the object's matrixWorld, not of the instance matrices, so a
+    // mirrored instance among unmirrored ones would be drawn with its faces culled the wrong way.
     const getKey = (m: IObject3D) => {
-        return m.parent!.uuid + '_' + m.geometry?.uuid + '_' + (m.material as IMaterial)?.uuid // + '_' + (m.matrix.determinant()<0)
+        return m.parent!.uuid + '_' + m.geometry?.uuid + '_' + (m.material as IMaterial)?.uuid + '_' + (m.matrix.determinant() < 0 ? 'm' : '')
     }
     const keyMeshMap = new Map<string, IObject3D[]>()
     for (const mesh1 of meshes) {
         const key = getKey(mesh1)
         if (!keyMeshMap.has(key)) keyMeshMap.set(key, [])
         keyMeshMap.get(key)!.push(mesh1)
-        mesh1.updateMatrix()
     }
     const keys = keyMeshMap.keys()
     for (const key of keys) {
@@ -34,33 +37,35 @@ export function autoGPUInstanceMeshes(matOrGeom: IMaterial|IGeometry) {
         inst.copy(baseMesh)
         copyObject3DUserData(inst.userData, ud)
         const parent = baseMesh.parent!
+        // a mirrored group: the InstancedMesh carries the mirror (x scale -1), so three.js flips the winding for it, and
+        // each instance matrix is that mirror's inverse (itself) times the mesh's matrix, with a positive determinant:
+        // the instance is drawn at mirror * (mirror * matrix) = matrix, as the mesh was
+        const mirrored = baseMesh.matrix.determinant() < 0
         inst.position.set(0, 0, 0)
         inst.rotation.set(0, 0, 0)
-        inst.scale.set(1, 1, 1)
+        inst.scale.set(mirrored ? -1 : 1, 1, 1)
         inst.updateMatrix()
 
         const translationAttr = new Float32Array(inst.count * 3)
         const rotationAttr = new Float32Array(inst.count * 4)
         const scaleAttr = new Float32Array(inst.count * 3)
 
-        // const pos = new Vector3()
-        // const quat = new Quaternion()
-        // const scale = new Vector3()
+        const mat = new Matrix4()
+        const pos = new Vector3()
+        const quat = new Quaternion()
+        const scale = new Vector3()
 
         for (let i = 0; i < iMeshes.length; i++) {
             const m = iMeshes[i]
-            // const mat = inst.matrix.clone().invert().multiply(m.matrix)
-            const mat = m.matrix
-            // mat.decompose(pos, quat, scale)
-            if (mat.determinant() < 0) {
-                mat.elements[0] *= -1
-                mat.elements[1] *= -1
-                mat.elements[2] *= -1
-            }
+            mat.copy(m.matrix)
+            // the mirror on the left: negate the first row
+            if (mirrored) for (let c = 0; c < 4; c++) mat.elements[c * 4] *= -1
             inst.setMatrixAt(i, mat)
-            m.position.toArray(translationAttr, i * 3)
-            m.quaternion.toArray(rotationAttr, i * 4)
-            m.scale.toArray(scaleAttr, i * 3)
+            // the TRS of the instance matrix, as EXT_mesh_gpu_instancing stores it
+            mat.decompose(pos, quat, scale)
+            pos.toArray(translationAttr, i * 3)
+            quat.toArray(rotationAttr, i * 4)
+            scale.toArray(scaleAttr, i * 3)
             m.removeFromParent()
             // ;(m.material as any)?.appliedMeshes?.delete(m)
             // m.geometry?.appliedMeshes?.delete(m)
