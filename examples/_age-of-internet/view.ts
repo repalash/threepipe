@@ -4,12 +4,12 @@ import {
     PhysicalMaterial, PlaneGeometry, Quaternion, RingGeometry, ThreeViewer, UnlitMaterial, Vector3,
 } from 'threepipe'
 import {
-    appleGeometry, benchGeometry, coinsGeometry, cornerGeometry, crateGeometry, flowerGeometry, garageGeometry, gardenGeometry, glowGeometry, heapGeometry, houseGeometry, lampGeometry, lidGeometry, lookOf, personGeometry,
+    closedGeometry, appleGeometry, benchGeometry, coinsGeometry, cornerGeometry, crateGeometry, flowerGeometry, garageGeometry, gardenGeometry, glowGeometry, heapGeometry, houseGeometry, lampGeometry, lidGeometry, lookOf, personGeometry,
     pieceGeometry, planksGeometry, Pose, signpostGeometry, STAND_TOP, standGeometries, tableGeometry, thingGeometry, TOWNSPEOPLE, tuftGeometry, tvGeometry, windowsGeometry, woodGeometry, workGeometry, YOU,
 } from './models.js'
 import {
     amount, BED, BENCH, count, FLOWS, FOOD_BOX, Game, GARAGE, GARDENS, HEAP, HOMES, hourOf, isInside, isResting, lifeOf, MakeId, NPCS, onPath, owns, packs, PATHS, Person, PIECES,
-    PLACES, Point, ResourceId, SHELF, SIZE, STAND, trait, TV_SPOTS, waresOf, WOOD, YARD, Make,
+    PLACES, Point, ResourceId, SHELF, SIZE, STAND, trait, TV_SPOTS, waresOf, WOOD, YARD, Make, isBuilt, isOpen,
 } from './sim.js'
 
 const mm = 0.001, GRASS = '#a7bd68'
@@ -60,6 +60,7 @@ export class GameView {
     private _scrap: Mesh[] = []
     private _stand = new Object3D()
     private _standParts: Mesh[] = []
+    private _closed!: Mesh
     private _planks!: Mesh
     private _shelf: Spot[] = []
     private _ghost = new Object3D()
@@ -255,6 +256,7 @@ export class GameView {
         const pieces = standGeometries()
         this._root.add(this._stand, this._ghost)
         this._standParts = pieces.map(p => this._mesh(p, this._stand))
+        this._closed = this._mesh(closedGeometry(), this._stand)
         this._planks = this._mesh(planksGeometry(), this._stand)
         this._planks.position.set(0, 0, 0.1)
         for (const p of pieces) {
@@ -500,6 +502,9 @@ export class GameView {
         if (s) {
             this._stand.position.set(s.x * mm, 0, s.y * mm)
             this._standParts.forEach((m, i) => m.visible = s.open || i < (s.work?.step ?? 0))
+            // the last part is what the sign says
+            this._closed.visible = isBuilt(g) && !isOpen(g)
+            if (this._closed.visible) this._standParts[this._standParts.length - 1].visible = false
             this._planks.visible = !s.open && (s.work?.step ?? 0) < 3
             this._shelf.forEach((o, i) => this._put(o, g.places.stand[i]))
         }

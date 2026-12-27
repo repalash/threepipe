@@ -19,16 +19,14 @@ export interface Person extends Point {
     faceX: number
     faceY: number
 }
-export type Job = 'build' | 'sell' | 'stand' | 'stock' | 'fetch' | 'buy' | 'eat' | 'sleep'
+export type Job = 'build' | 'tend' | 'stand' | 'stock' | 'fetch' | 'buy' | 'eat' | 'sleep'
 export interface You extends Person {
     job?: Job
     asleep: boolean
-    /** Who it is sold to: a place in `npcs` */
-    to: number
     /** At work now */
     busy: boolean
 }
-export type Doing = 'home' | 'eats' | 'bed' | 'sleeps' | 'strolls' | 'comes' | 'looks' | 'waits' | 'pays' | 'fetches' | 'brings' | 'shops' | 'buys' | 'back'
+export type Doing = 'home' | 'eats' | 'bed' | 'sleeps' | 'strolls' | 'comes' | 'looks' | 'asks' | 'thinks' | 'pays' | 'fetches' | 'brings' | 'shops' | 'buys' | 'back'
 export interface Goal extends Point {what: ErrandId, stay: number, looks: Point, /** a neighbour, by their place in the list */ who?: number}
 export interface Npc extends Person {
     /** Their place in NPCS and HOMES */
@@ -36,7 +34,7 @@ export interface Npc extends Person {
     name: string
     /**
      * `home`: works at the table, or rests. `eats` there. To `bed`, then `sleeps` in the house. `strolls`: free time. Who sees the stand `comes` over and `looks`; then goes
-     * on with the walk, or `waits` for you, `pays`, `fetches` the computer and `brings` it home. `shops` at a neighbour's, then `buys`. `back`: on the way home
+     * on, or `asks` you something, and `thinks` about the answer when it was a poor one. Else `pays`, `fetches` the computer and `brings` it home. `shops` at a neighbour's, then `buys`. `back`: on the way home
      */
     doing: Doing
     /** Ticks into what takes a while on the spot */
@@ -51,6 +49,10 @@ export interface Npc extends Person {
     spot: number
     /** Has been at the stand on this walk */
     seen: boolean
+    /** How many of their questions you have answered well */
+    convinced: number
+    /** The answers to the present one, in the order they are shown in */
+    answers?: number[]
     /** How often they have looked at a computer, on the stand or at a neighbour's */
     visits: number
     /** Whose goods this one wants: a place in `npcs` */
@@ -92,7 +94,7 @@ export interface Game {
     seed: number
     events: GameEvent[]
 }
-export type GameEvent = 'took' | 'laid' | 'step' | 'made' | 'empty' | 'sees' | 'asks' | 'sold' | 'home' | 'trade' | 'visitor' | 'stand' | 'put' | 'ate' | 'bought' | 'away' | 'left' | 'awake' | 'tired'
+export type GameEvent = 'took' | 'laid' | 'step' | 'made' | 'empty' | 'sees' | 'asks' | 'good' | 'poor' | 'sold' | 'home' | 'trade' | 'visitor' | 'stand' | 'put' | 'ate' | 'bought' | 'away' | 'left' | 'awake' | 'tired'
 
 // ── the time ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 

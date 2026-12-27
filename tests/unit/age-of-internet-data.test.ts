@@ -159,7 +159,7 @@ describe('Age of Internet: adding to the tables', () => {
 
     it('one more person: a house, a craft and a day of their own', async() => {
         const sim: any = await load(d => {
-            d.NPCS.push({kind: 'npc1', name: 'Lena', house: [8, 8], seat: 'sits', craft: 'write', sure: 1, life: {wakes: 7, out: [[12, 15]], dinner: 18, evening: 'rests', sleeps: 22, goes: ['garden', 'visit']}})
+            d.NPCS.push({kind: 'npc1', name: 'Lena', house: [8, 8], seat: 'sits', craft: 'write', life: {wakes: 7, out: [[12, 15]], dinner: 18, evening: 'rests', sleeps: 22, goes: ['garden', 'visit']}})
         }), g = sim.createGame(1), lena = g.npcs[4], did = new Set<string>()
         expect([lena.name, lena.has]).toEqual(['Lena', {cash: 60, apples: 3, fed: 50, energy: 90}])
         minutes(sim, g, 12, () => did.add(lena.doing))

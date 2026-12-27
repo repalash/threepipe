@@ -144,7 +144,7 @@ export type MakeId = {[K in FlowId]: (typeof FLOWS)[K] extends Make ? K : never}
 export const PIECES = ['board', 'power', 'screen', 'case'] as const
 
 /** How long other things take (ticks) */
-export const TIME = {lift: 12, pay: 22, look: 60, answer: 80, rest: 24, visit: 28 * TICKS, patience: 160, waits: 4 * HOUR}
+export const TIME = {lift: 12, pay: 22, look: 40, answer: 80, decide: 50, rest: 24, visit: 28 * TICKS, patience: 160, waits: 4 * HOUR}
 
 // ── people ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -159,6 +159,9 @@ export const PEOPLE: Table<KindId, {name: string, control: 'you' | 'plan', owns:
 export type ErrandId = 'garden' | 'visit' | 'stand' | 'roam'
 /** The plan of a day, in hours: everybody has the same one, with other hours in it. After midnight it goes on: 26 is two at night */
 export interface Life {wakes: number, /** from when until when they are out */ out: [number, number][], dinner: number, /** after dinner: works on, or not */ evening: 'works' | 'rests', sleeps: number, /** why they go out when there is nothing to buy, one after the other */ goes: ErrandId[]}
+/** A question about what you sell. The first answer convinces, the others do not; in the game they are in another order */
+export interface Question {asks: string, answers: string[]}
+export const ASKS: Question[] = [{asks: 'What is it good for?', answers: ['You get your work done much faster.', 'I am not sure.', 'It looks nice on a table.']}]
 export interface NpcData {
     kind: KindId
     name: string
@@ -171,14 +174,14 @@ export interface NpcData {
     /** What they work on */
     craft: MakeId
     life: Life
-    /** How often they look at a computer before they are sure that they want it */
-    sure: number
+    /** What they want to know before they buy a computer. Without any of their own they ask ASKS */
+    asks?: Question[]
 }
 export const NPCS: NpcData[] = [
-    {kind: 'npc1', name: 'Rosa', house: [9.5, 22], seat: 'sits', owns: {book: 1}, craft: 'write', sure: 1, life: {wakes: 7, out: [[11, 15]], dinner: 18, evening: 'works', sleeps: 22.5, goes: ['garden', 'visit', 'garden', 'roam']}},
-    {kind: 'npc1', name: 'Omar', house: [34, 25.5], seat: 'stands', owns: {cash: 25, apples: 27}, craft: 'grow', sure: 1, life: {wakes: 5.5, out: [[13, 15.5]], dinner: 17.5, evening: 'rests', sleeps: 21, goes: ['visit', 'garden']}},
-    {kind: 'npc1', name: 'Kenji', house: [18, 32.5], seat: 'sits', owns: {cash: 50, puzzles: 1}, craft: 'puzzle', sure: 2, life: {wakes: 8, out: [[9.5, 12], [15.5, 18]], dinner: 19, evening: 'rests', sleeps: 23, goes: ['garden', 'visit', 'visit']}},
-    {kind: 'npc1', name: 'Ada', house: [30, 8.5], seat: 'sits', owns: {cash: 70, map: 1}, craft: 'draw', sure: 2, life: {wakes: 10, out: [[14, 17.5]], dinner: 19.5, evening: 'works', sleeps: 26, goes: ['garden', 'roam', 'visit', 'garden']}},
+    {kind: 'npc1', name: 'Rosa', house: [9.5, 22], seat: 'sits', owns: {book: 1}, craft: 'write', asks: [{asks: 'If I type a wrong letter, do I have to type the whole page again?', answers: ['No. You just change the letter.', 'Yes, but it looks much nicer.', 'You never make mistakes with it.']}], life: {wakes: 7, out: [[11, 15]], dinner: 18, evening: 'works', sleeps: 22.5, goes: ['garden', 'visit', 'garden', 'roam']}},
+    {kind: 'npc1', name: 'Omar', house: [34, 25.5], seat: 'stands', owns: {cash: 25, apples: 27}, craft: 'grow', asks: [{asks: 'Can it remember who still has to pay me for apples?', answers: ['Yes. It keeps the list for you.', 'It can pick the apples for you.', 'No, but it is good at chess.']}], life: {wakes: 5.5, out: [[13, 15.5]], dinner: 17.5, evening: 'rests', sleeps: 21, goes: ['visit', 'garden']}},
+    {kind: 'npc1', name: 'Kenji', house: [18, 32.5], seat: 'sits', owns: {cash: 50, puzzles: 1}, craft: 'puzzle', asks: [{asks: 'Can it play chess with me?', answers: ['Yes, and it never gets tired.', 'No, it is only for typing.', 'It is a chess board with a light.']}, {asks: 'It costs a lot. What do I get for that?', answers: ['You make your puzzles more than twice as fast.', 'I need the cash.', 'It is the only one I have.']}], life: {wakes: 8, out: [[9.5, 12], [15.5, 18]], dinner: 19, evening: 'rests', sleeps: 23, goes: ['garden', 'visit', 'visit']}},
+    {kind: 'npc1', name: 'Ada', house: [30, 8.5], seat: 'sits', owns: {cash: 70, map: 1}, craft: 'draw', asks: [{asks: 'Can I trust its sums?', answers: ['Yes. Try one that you know the answer of.', 'I think so. Mostly.', 'Nobody can check them anyway.']}, {asks: 'I work at night. Can I read it in the dark?', answers: ['Yes, the screen shines by itself.', 'No, you need a lamp.', 'It is better to work by day.']}], life: {wakes: 10, out: [[14, 17.5]], dinner: 19.5, evening: 'works', sleeps: 26, goes: ['garden', 'roam', 'visit', 'garden']}},
 ]
 /** Visitors from the town: so many at a time, between these hours */
 export const VISITORS = {most: 2, from: 8, to: 18, buys: 2}

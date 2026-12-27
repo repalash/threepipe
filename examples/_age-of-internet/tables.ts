@@ -1,5 +1,5 @@
 /** Shows the tables of `data.ts` as a page. Nothing is written twice: what is here is what the game runs on */
-import {FLOWS, Flow, HOUR, Needs, NPCS, PEOPLE, PLACES, ResourceId, RESOURCES, TICKS, TypeId, TYPES, VISITORS, What} from './data.js'
+import {ASKS, FLOWS, Flow, HOUR, Needs, NPCS, PEOPLE, PLACES, ResourceId, RESOURCES, TICKS, TypeId, TYPES, VISITORS, What} from './data.js'
 import {amount, groups, kinds, levels as levelsOf, trait} from './engine.js'
 
 const esc = (s: unknown) => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`)
@@ -72,7 +72,7 @@ const people = [
     ['Items at the start', pills(itemsOf(PEOPLE.main.owns)), pills(itemsOf(ownsOne))],
     ['Work speed', 'From the food level', `The same, times ${TYPES.computers.speeds} with a computer`],
     ['Makes', pills(FLOWS.build.gives), `${pills(craft.gives)} in ${seconds(craft.steps.reduce((a, o) => a + o.ticks, 0))}`],
-    ['Sure about a computer', '–', `After looking ${one.sure === 1 ? 'once' : one.sure + ' times'}`],
+    ['Buys a computer', '–', 'When you have answered all their questions well, and they have the cash'],
     ['Gets up', you, clock(life.wakes)], ['Goes out', you, life.out.map(([a, b]) => `${clock(a)} to ${clock(b)}`).join(', ')], ['Has dinner', you, clock(life.dinner)],
     ['After dinner', you, life.evening === 'works' ? 'Works on' : 'Rests'], ['Goes to bed', you, clock(life.sleeps)],
 ]
@@ -91,4 +91,5 @@ document.getElementById('all')!.innerHTML = `
 <h2>Items</h2>${table(['', 'Group', 'Price', 'Comes from', 'Used for'], items.filter(r => !trait(r, 'personal') || trait(r, 'level') && groups(r)[0] !== 'person').map(r => [pill(r), esc([way(r).map(nameOf).join(' › '), also(r)].filter(Boolean).join(', ')), trait(r, 'price') ? `${trait(r, 'price')} cash${(trait(r, 'pack') ?? 1) > 1 ? ` for ${trait(r, 'pack')}` : ''}` : '–', esc(comesFrom(r)), esc(usedFor(r))]), true)}
 <h2>People</h2><p>${esc(PEOPLE.npc1.name)} stands for everybody else. The numbers are the ones of ${esc(one.name)}.</p>${table(['', PEOPLE.main.name, PEOPLE.npc1.name], people)}
 <h2>Flows</h2><p>What turns items into others. The times are for normal speed.</p>${table(['', 'What happens', 'Time'], flowRows)}
-<h3>Buying and selling</h3><p>Everything with a price can be bought from whoever makes it. Visitors bring ${PEOPLE.visitor.owns.cash} cash each, come between ${VISITORS.from}:00 and ${VISITORS.to}:00, and buy up to ${VISITORS.buys} things. One hour is ${HOUR / TICKS} seconds.</p>`
+<h2>Questions at your stand</h2><p>The stand is open only while you stand there. Then people ask, and you choose one of three answers.</p>${table(['', 'Asks', 'What convinces them'], NPCS.flatMap(n => (n.asks ?? ASKS).map((q, i) => [i ? '' : esc(n.name), esc(q.asks), esc(q.answers[0])])))}
+<h3>Buying and selling</h3><p>Everything else with a price can be bought from whoever makes it. Visitors bring ${PEOPLE.visitor.owns.cash} cash each, come between ${VISITORS.from}:00 and ${VISITORS.to}:00, and buy up to ${VISITORS.buys} things. One hour is ${HOUR / TICKS} seconds.</p>`
