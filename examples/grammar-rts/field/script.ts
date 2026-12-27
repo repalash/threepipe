@@ -16,15 +16,15 @@ async function init() {
     if (q.get('clean') === '1') document.body.classList.add('clean')
     const made = await makeViewer(canvas, phone, Number(q.get('frames')) || (phone ? 12 : 24)), {viewer} = made
 
-    const table = await loadTable(), field = await new Field(made, table, Number(q.get('dense')) || (phone ? 0.6 : 1)).load(), SIZE = table.number('land', 'size')
+    const table = await loadTable(), field = await new Field(made, table, Number(q.get('dense')) || (phone ? 0.6 : 1)).load(), SIZE = table.number('map-shape', 'size')
 
     // ── the view: the cottage scene's lens and tilt to start with, over a map
     const cam = viewer.scene.mainCamera
     cam.autoNearFar = false
-    cam.fov = table.number('view', 'lens')
+    cam.fov = table.number('camera-view', 'lens')
     const controls = new MapControls(viewer, cam, canvas, {x0: -SIZE / 2, x1: SIZE / 2, z0: -SIZE / 2, z1: SIZE / 2}, 9, 190)
     controls.ground = (x, z) => field.land.height(x, z)
-    controls.flyTo({x: 0, z: 0, dist: phone ? 44 : 37, yaw: 0.6, pitch: table.number('view', 'tilt') * Math.PI / 180}, true)
+    controls.flyTo({x: 0, z: 0, dist: phone ? 44 : 37, yaw: 0.6, pitch: table.number('camera-view', 'tilt') * Math.PI / 180}, true)
     const target = new Vector3()
     let looked = ''
     viewer.addEventListener('preFrame', () => {
@@ -55,7 +55,7 @@ async function init() {
         if (picked) picked = field.land.at(...m!)
         el('cells').setAttribute('aria-pressed', String(on))
         el('tools').hidden = !on
-        el('say').textContent = picked ? `Height ${+picked.height.toFixed(2)} m, ${{grass: 'grass on meadow soil', bare: 'bare earth', sand: 'sand'}[picked.cover]}` : 'Tap the ground to pick a cell.'
+        el('say').textContent = picked ? `Height ${+picked.height.toFixed(2)} m, ${{grass: 'grass on grass soil', bare: 'bare earth', sand: 'sand soil'}[picked.cover]}` : 'Tap the ground to pick a cell.'
         for (const b of el('tools').querySelectorAll('button')) {
             const {edge, cover, wide: w} = b.dataset
             if (w) b.setAttribute('aria-pressed', String(Number(w) === wide))

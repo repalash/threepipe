@@ -33,6 +33,15 @@ export const STRENGTH = {
 /** The sun's radiance (luminance), so a pixel knows how much of it reaches it */
 export const SUN = {value: 1}
 
+/** What the look's shading takes from a ground or a water that has more to say than a colour: declared once in a shader,
+ *  by the look or by the material's own snippets, whichever comes first (view/terrain.ts, field/, items/) */
+export const GIVEN = /* glsl */`
+#ifndef LAB_GIVEN
+#define LAB_GIVEN
+// (what a material's own shader may say first: view/terrain.ts)
+float labGrass = 0.0; vec3 labBare = vec3(-1.0); float labDepth = -1.0; float labFoam = 0.0; float labSand = 0.0; vec3 labSandy = vec3(0.0); float labWet = 0.0; vec3 labWaterDeep = vec3(0.030, 0.140, 0.270); vec3 labWaterPale = vec3(0.150, 0.430, 0.460);
+#endif
+`
 const PARS = /* glsl */`
 uniform float labShade;
 uniform float labWhites;
@@ -51,12 +60,7 @@ uniform vec3 labDeep;
 uniform vec3 labSunny;
 uniform vec3 labCool;
 const vec3 LAB_LUMA = vec3(0.2126, 0.7152, 0.0722);
-#ifndef LAB_GIVEN
-#define LAB_GIVEN
-// (what a material's own shader may say first: view/terrain.ts)
-float labGrass = 0.0; vec3 labBare = vec3(-1.0); float labDepth = -1.0; float labFoam = 0.0; float labSand = 0.0; vec3 labSandy = vec3(0.0);
-#endif
-// (from far off a meadow's small patches would be camouflage: 1 broad slow tones in their place; field/grass.ts)
+${GIVEN}// (from far off a meadow's small patches would be camouflage: 1 broad slow tones in their place; field/grass.ts)
 float labBroad = 0.0;
 float labHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float labNoise(vec2 p) {
@@ -170,8 +174,10 @@ vec3 labShadeAlbedo;
         float shallow = labDepth >= 0.0 ? 1.0 - smoothstep(0.1, 1.9, labDepth + 0.5 * labNoise(labWorld.xz * vec2(0.8, 0.5)) - 0.2) : labShore > -1e5 ? smoothstep(-3.4, 0.5, from) : 0.35;
         // soft bands lying along the stream, two sizes, their edges brushed
         float band = labNoise(vec2(labWorld.x * 0.34, labWorld.z * 1.5 + 0.7 * labNoise(labWorld.xz * 0.6))) * 0.65 + labNoise(vec2(labWorld.x * 0.9 + 4.0, labWorld.z * 3.4)) * 0.35;
-        vec3 water = mix(vec3(0.030, 0.140, 0.270), vec3(0.150, 0.430, 0.460), clamp(shallow + (smoothstep(0.40, 0.62, band) - 0.5) * 0.30, 0.0, 1.0));
+        vec3 water = mix(labWaterDeep, labWaterPale, clamp(shallow + (smoothstep(0.40, 0.62, band) - 0.5) * 0.30, 0.0, 1.0));
         water += vec3(0.16, 0.24, 0.25) * smoothstep(0.62, 0.78, band) * (0.35 + 0.65 * shallow);
+        // (shallow and clear: what is under it)
+        water = mix(water, labSandy * mix(vec3(1.0), labWaterPale * 2.0, 0.45), labWet);
         water = mix(water, vec3(0.80, 0.88, 0.90), labFoam);
         base = mix(base, water, labSimple);
         labShadeAlbedo = base;
@@ -257,7 +263,7 @@ export function dressMaterial(m: IMaterial, s: Surface) {
                 .replace('#include <lights_physical_fragment>', SURFACE + '\n#include <lights_physical_fragment>')
                 .replace('vec3 totalDiffuse =', LIGHT + '\nvec3 totalDiffuse =')
         },
-        computeCacheKey: 'look-lab-16',
+        computeCacheKey: 'look-lab-17',
         isCompatible: () => true,
     } as MaterialExtension])
 }

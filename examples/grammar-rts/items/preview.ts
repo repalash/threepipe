@@ -4,8 +4,9 @@ import {swatch} from '../board/parts.js'
 import {blossom, bush, random, Tris, tuft} from '../looklab/plants.js'
 import {board, flag} from '../looklab/scene.js'
 import {dressMaterial, KIND, type Surface} from '../looklab/style.js'
-import {SAND_AT} from '../field/land.js'
-import type {Item} from './table.js'
+import {Land, landLike, SAND_AT} from '../field/land.js'
+import {grainLike, grainMesh, scatter} from '../field/sand.js'
+import type {Item, Table} from './table.js'
 import {bit, ITEM} from '../view/figure-rig.js'
 import {FigureCrowds} from '../view/figures.js'
 
@@ -30,16 +31,17 @@ export interface Shown {
 
 /** the field itself, from how near */
 const FIELD: Record<string, Shown> = {
-    'blade': {far: 2.2}, 'grass-green': {far: 16}, 'grass': {far: 7}, 'meadow-soil': {far: 9, bare: true}, 'field': {far: 60, at: [60, 32], tilt: 30}, 'world': {far: 185, at: [38, 40], tilt: 24}, 'view': {far: 37}, 'game': {far: 185, at: [38, 40], tilt: 24},
-    'sand': {far: 34, at: SAND_AT}, 'border': {far: 22, at: [SAND_AT[0] - 4, SAND_AT[1] - 3]},
-    'edge-smooth': {far: 70, at: [-40, 40], tilt: 20}, 'edge-bank': {far: 26, at: [-6, -30], turn: 195, tilt: 24}, 'edge-step': {far: 24, at: [53, 30], tilt: 28}, 'bare-earth': {far: 9, at: [53, 30], tilt: 28}, 'ground-cell': {far: 40, at: [62, 34]}, 'ground': {far: 90, at: [50, 36], bare: true}, 'land': {far: 185, at: [0, 0]},
+    'grass-blade-shape': {far: 2.2}, 'grass-colour': {far: 16}, 'grass-blades': {far: 7}, 'grass-soil': {far: 9, bare: true}, 'field': {far: 60, at: [60, 32], tilt: 30}, 'world': {far: 185, at: [38, 40], tilt: 24}, 'camera-view': {far: 37}, 'gablecrown': {far: 185, at: [38, 40], tilt: 24},
+    'pond': {far: 40, note: 'Not in the field yet'},
+    'sand-soil': {far: 34, at: SAND_AT}, 'soil-border': {far: 22, at: [SAND_AT[0] - 4, SAND_AT[1] - 3]},
+    'smooth-edge': {far: 70, at: [-40, 40], tilt: 20}, 'bank-edge': {far: 26, at: [-6, -30], turn: 195, tilt: 24}, 'step-edge': {far: 24, at: [53, 30], tilt: 28}, 'bare-soil': {far: 9, at: [53, 30], tilt: 28}, 'ground-cell': {far: 40, at: [62, 34]}, 'ground': {far: 90, at: [50, 36], bare: true}, 'map-shape': {far: 185, at: [0, 0]},
 }
 
 /** where in the field a setting of a part of it is seen: by `item.setting`, or for all of an item's. (Two show nothing in an
  * empty field, with no shadow in it and nothing to light from below.) */
 const SPOTS: Record<string, Shown> = {
-    'land.hill': FIELD['edge-smooth'], 'land.terrace': FIELD['ground-cell'], 'land.hollow': {...FIELD['edge-bank'], far: 60}, 'land.rolling': {far: 150, at: [-60, 0], tilt: 20}, 'land.size': {far: 150, at: [118, 0]},
-    'land.sand': FIELD.sand, 'sand': FIELD.sand, 'border': FIELD.border, 'ground-cell': FIELD['ground-cell'], 'ground-cell.edge': FIELD['edge-smooth'], 'edge-bank': FIELD['edge-bank'], 'edge-step': FIELD['edge-step'], 'bare-earth': FIELD['edge-step'], 'blade': FIELD.grass, 'grass': FIELD.grass, 'meadow-soil': {far: 12},
+    'map-shape.hill': FIELD['smooth-edge'], 'map-shape.terrace': FIELD['ground-cell'], 'map-shape.hollow': {...FIELD['bank-edge'], far: 60}, 'map-shape.rolling': {far: 150, at: [-60, 0], tilt: 20}, 'map-shape.size': {far: 150, at: [118, 0]},
+    'map-shape.sand': FIELD['sand-soil'], 'sand-soil': FIELD['sand-soil'], 'soil-border': FIELD['soil-border'], 'ground-cell': FIELD['ground-cell'], 'ground-cell.edge': FIELD['smooth-edge'], 'bank-edge': FIELD['bank-edge'], 'step-edge': FIELD['step-edge'], 'bare-soil': FIELD['step-edge'], 'grass-blade-shape': FIELD['grass-blades'], 'grass-blades': FIELD['grass-blades'], 'grass-soil': {far: 12},
 }
 export const spot = (key: string): Shown | undefined => SPOTS[key] ?? SPOTS[key.split('.')[0]]
 
@@ -81,13 +83,13 @@ const FOLK: ['folkMan' | 'folkWoman', string, number, string, string][] = [
 ]
 /** the ones made here, of the scene's own parts */
 const MADE: Record<string, () => Shown> = {
-    'leaf': () => { const t = new Tris(); bush(t, new Tris(), random(2), 'round', 0, 0, 0, 0.02); const m = t.mesh('Leaves', LEAF()); m.geometry.setDrawRange(0, 12); return {object: larger(m, 7, 0.6), far: 7, clear: 0.9, note: 'Seven times its size'} },
-    'sprig': () => { const t = new Tris(); bush(t, new Tris(), random(2), 'round', 0, 0, 0, 0.02); const m = t.mesh('Leaves', LEAF()); m.geometry.setDrawRange(0, 60); return {object: larger(m, 4.5, 0.7), far: 8, clear: 0.9, note: 'About five times its size'} },
-    'blossom': () => { const t = new Tris(); blossom(t, V(0, 0, 0), V(0.3, 0.6, -0.7).normalize(), 0.06, 0.4); return {object: larger(t.mesh('Blossom', BLOOM()), 6, 0.6, 0.45), far: 8, clear: 1.2, note: 'Six times its size'} },
-    'flower': () => { const t = new Tris(), g = new Tris(), r = random(5); for (let i = 0; i < 14; i++) { const x = (r() - 0.5) * 1.1, z = (r() - 0.5) * 1.1, h = 0.18 + r() * 0.16; blossom(t, V(x, h, z), V((r() - 0.5) * 0.7, 1, -r() * 0.7).normalize(), 0.05 + r() * 0.03, r() * 6); tuft(g, r, x, 0, z, h, 6) } return {object: group(t.mesh('Blossom', BLOOM()), g.mesh('Stems', mat('Stems', {kind: KIND.green, ref: 0.17}))), far: 5} },
-    'board': () => { const t = new Tris(), r = random(3); board(t, r, V(-0.9, 0.35, 0), V(0.9, 0.42, 0.1), 0.14, 0.06); board(t, r, V(-0.75, 0, 0.1), V(-0.72, 0.8, 0.1), 0.12, 0.12, V(1, 0, 0)); return {object: t.mesh('Boards', WOOD()), far: 7, clear: 1} },
-    'flagstone': () => ({object: larger(stones(1, 0.6), 2.2, 0.1), far: 7, clear: 1.1, note: 'Twice its size'}),
-    'rounded-stone': () => { const g = new IcosahedronGeometry(0.6, 4).scale(1.2, 0.7, 1), p = g.attributes.position; for (let k = 0; k < p.count; k++) { const q = 0.86 + 0.16 * Math.sin(p.getX(k) * 4.7) * Math.cos(p.getZ(k) * 5.1 + 2); p.setXYZ(k, p.getX(k) * q, p.getY(k) * q, p.getZ(k) * q) } g.computeVertexNormals(); return {object: new Mesh(g.translate(0, 0.3, 0), river()), far: 7, clear: 0.7} },
+    'leaf-shape': () => { const t = new Tris(); bush(t, new Tris(), random(2), 'round', 0, 0, 0, 0.02); const m = t.mesh('Leaves', LEAF()); m.geometry.setDrawRange(0, 12); return {object: larger(m, 7, 0.6), far: 7, clear: 0.9, note: 'Seven times its size'} },
+    'leaf-sprig': () => { const t = new Tris(); bush(t, new Tris(), random(2), 'round', 0, 0, 0, 0.02); const m = t.mesh('Leaves', LEAF()); m.geometry.setDrawRange(0, 60); return {object: larger(m, 4.5, 0.7), far: 8, clear: 0.9, note: 'About five times its size'} },
+    'blossom-shape': () => { const t = new Tris(); blossom(t, V(0, 0, 0), V(0.3, 0.6, -0.7).normalize(), 0.06, 0.4); return {object: larger(t.mesh('Blossom', BLOOM()), 6, 0.6, 0.45), far: 8, clear: 1.2, note: 'Six times its size'} },
+    'wild-flower': () => { const t = new Tris(), g = new Tris(), r = random(5); for (let i = 0; i < 14; i++) { const x = (r() - 0.5) * 1.1, z = (r() - 0.5) * 1.1, h = 0.18 + r() * 0.16; blossom(t, V(x, h, z), V((r() - 0.5) * 0.7, 1, -r() * 0.7).normalize(), 0.05 + r() * 0.03, r() * 6); tuft(g, r, x, 0, z, h, 6) } return {object: group(t.mesh('Blossom', BLOOM()), g.mesh('Stems', mat('Stems', {kind: KIND.green, ref: 0.17}))), far: 5} },
+    'board-shape': () => { const t = new Tris(), r = random(3); board(t, r, V(-0.9, 0.35, 0), V(0.9, 0.42, 0.1), 0.14, 0.06); board(t, r, V(-0.75, 0, 0.1), V(-0.72, 0.8, 0.1), 0.12, 0.12, V(1, 0, 0)); return {object: t.mesh('Boards', WOOD()), far: 7, clear: 1} },
+    'paving-slab-shape': () => ({object: larger(stones(1, 0.6), 2.2, 0.1), far: 7, clear: 1.1, note: 'Twice its size'}),
+    'river-stone-shape': () => { const g = new IcosahedronGeometry(0.6, 4).scale(1.2, 0.7, 1), p = g.attributes.position; for (let k = 0; k < p.count; k++) { const q = 0.86 + 0.16 * Math.sin(p.getX(k) * 4.7) * Math.cos(p.getZ(k) * 5.1 + 2); p.setXYZ(k, p.getX(k) * q, p.getY(k) * q, p.getZ(k) * q) } g.computeVertexNormals(); return {object: new Mesh(g.translate(0, 0.3, 0), river()), far: 7, clear: 0.7} },
     'grass-tuft': () => { const t = new Tris(), r = random(8); for (let i = 0; i < 3; i++) tuft(t, r, (i - 1) * 0.5, 0, (i % 2) * 0.3, 0.42); return {object: t.mesh('Tufts', mat('Stems', {kind: KIND.green, ref: 0.17})), far: 6, clear: 0.95} },
     'small-tree': () => { const t = new Tris(), r = random(11); for (const [x, y, z, k] of [[-0.4, 2.2, -0.4, 0.95], [0.6, 2.6, 0.1, 0.9], [-0.9, 2.8, 0.6, 0.95], [0, 3.4, 0, 0.9]]) bush(t, new Tris(), r, 'round', x, y, z, k); const trunk = new Mesh(new CylinderGeometry(0.08, 0.15, 3, 9).translate(-0.2, 1.5, 0), trunkMat()); return {object: group(t.mesh('Crown', LEAF()), trunk), far: 20, clear: 0.2} },
     // (the scene's bushes, without what grows about them there)
@@ -102,7 +104,7 @@ const MADE: Record<string, () => Shown> = {
         for (let x = -4.1; x < 4.3; x += 0.75 + r() * 0.5) { const k = 0.2 + r() * 0.3, s = new IcosahedronGeometry(1, 3), p = s.attributes.position; for (let q = 0; q < p.count; q++) { const w = 0.86 + 0.16 * Math.sin(p.getX(q) * 2.7 + x) * Math.cos(p.getZ(q) * 3.1 + x * 2); p.setXYZ(q, p.getX(q) * w, p.getY(q) * w, p.getZ(q) * w) } s.computeVertexNormals(); g.add(new Mesh(s.scale(k * 1.2, k * 0.7, k).translate(x, k * 0.25, 2.15 + r() * 0.2), river())) }
         return {object: g, far: 22, clear: 4.4}
     },
-    'folk': () => {
+    'villagers': () => {
         const crowd = new FigureCrowds(x => dressMaterial(x as unknown as IMaterial, {kind: KIND.figure}), 8)
         FOLK.forEach(([kind, clip, mask, coat, linen], k) => crowd.push(kind, new Matrix4().makeRotationY(Math.PI + 0.5).setPosition(1.65 - k * 1.1, 0, 0), crowd.row(clip, 0.35), {mask, coat: new Color(coat), skin: new Color('#c98f6b'), hair: new Color('#5a3a26'), cloth: new Color(linen)}))
         crowd.flush()
@@ -111,15 +113,23 @@ const MADE: Record<string, () => Shown> = {
         people.userData.seen = new Box3(V(-2.3, 0, -0.7), V(2.3, 1.8, 0.7))
         return {object: people, far: 14, clear: 2.6}
     },
-    'path': () => ({object: stones(8, 1.12), far: 14, clear: 1.9}),
-    'lane': () => ({object: stones(5, 7), far: 22, clear: 3.6}),
+    'garden-path': () => ({object: stones(8, 1.12), far: 14, clear: 1.9}),
+    'paved-lane': () => ({object: stones(5, 7), far: 22, clear: 3.6}),
 }
 const single = (name: string, s: Surface) => { const m = mat(name, s); m.vertexColors = false; return m }
 const river = () => single('River stone', {kind: KIND.painted, clean: '#a59cb4'}), trunkMat = () => single('Bark', {kind: KIND.painted, clean: '#a07a62'})
 
-export async function preview(i: Item): Promise<Shown> {
+export async function preview(i: Item, t: Table): Promise<Shown> {
+    if (i.id === 'sand-grains') {
+        // on the field's round of sand, a trial: it is no part of the field yet
+        const l = grainLike(t), r = Math.max(1, t.number('map-shape', 'sand') - 0.15), land = new Land(landLike(t), false), grains = scatter(l, r * 2, (x, z) => Math.hypot(x, z) < r)
+        for (const g of grains) g.y = land.surface(g.x + SAND_AT[0], g.z + SAND_AT[1])[0]
+        const o = group(grainMesh(grains, l))
+        o.children[0].position.set(SAND_AT[0] - 26, 0, SAND_AT[1] - 22)
+        return {object: o, far: 15, at: SAND_AT, note: 'Tried on the sand of the field; not a part of it yet'}
+    }
     if (FIELD[i.id]) return FIELD[i.id]
-    if (i.id === 'sun' || i.id === 'sky') {
+    if (i.id === 'sun-light' || i.id === 'sky-light') {
         // the light needs something to fall on
         const ball = new Mesh(new IcosahedronGeometry(0.7, 6).translate(-1, 0.72, 0), single('White', {kind: KIND.plaster, clean: '#f3e6cc'})), post = new Mesh(new CylinderGeometry(0.12, 0.12, 2.4, 20).translate(1, 1.2, 0), PLAIN())
         return {object: group(ball, post), far: 14, note: 'A ball and a post to see it by'}

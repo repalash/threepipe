@@ -41,8 +41,8 @@ export interface LandLike {
 export const SAND_AT: [x: number, z: number] = [2, 6]
 export const landLike = (t: Table): LandLike => ({
     shape: shapeOf(t.choice('ground-cell', 'shape')), edge: edgeOf(t.choice('ground-cell', 'edge')),
-    size: t.number('land', 'size'), cell: t.number('ground-cell', 'size'), step: t.number('ground-cell', 'step'), bank: t.number('edge-bank', 'width'), upright: t.number('edge-step', 'width'),
-    rolling: t.number('land', 'rolling'), hill: t.number('land', 'hill'), terrace: t.number('land', 'terrace'), hollow: t.number('land', 'hollow'), sand: t.number('land', 'sand'),
+    size: t.number('map-shape', 'size'), cell: t.number('ground-cell', 'size'), step: t.number('ground-cell', 'step'), bank: t.number('bank-edge', 'width'), upright: t.number('step-edge', 'width'),
+    rolling: t.number('map-shape', 'rolling'), hill: t.number('map-shape', 'hill'), terrace: t.number('map-shape', 'terrace'), hollow: t.number('map-shape', 'hollow'), sand: t.number('map-shape', 'sand'),
 })
 
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }

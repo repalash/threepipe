@@ -12,9 +12,9 @@ import {type Change, Land, landLike} from './land.js'
 type Made = Awaited<ReturnType<typeof makeViewer>>
 
 const grassLike = (t: Table): GrassLike => ({
-    perMetre: t.number('grass', 'perMetre'), lush: t.number('grass', 'lush'), foot: t.number('grass', 'foot'), between: t.number('grass', 'between'),
-    low: t.number('blade', 'low'), high: Math.max(t.number('blade', 'low'), t.number('blade', 'high')), width: t.number('blade', 'width'), lean: t.number('blade', 'lean'),
-    greens: [t.colour('grass-green', 'deep'), t.colour('grass-green', 'sunny'), t.colour('grass-green', 'shade')],
+    perMetre: t.number('grass-blades', 'perMetre'), lush: t.number('grass-blades', 'lush'), foot: t.number('grass-blades', 'foot'), between: t.number('grass-blades', 'between'),
+    low: t.number('grass-blade-shape', 'low'), high: Math.max(t.number('grass-blade-shape', 'low'), t.number('grass-blade-shape', 'high')), width: t.number('grass-blade-shape', 'width'), lean: t.number('grass-blade-shape', 'lean'),
+    greens: [t.colour('grass-colour', 'deep'), t.colour('grass-colour', 'sunny'), t.colour('grass-colour', 'shade')],
 })
 
 export class Field {
@@ -46,12 +46,12 @@ export class Field {
 
     /** The field as the table says now */
     apply() {
-        const t = this.table, scene = this._v.viewer.scene, like = grassLike(t), lie = landLike(t), made = [lie.size, ...like.greens, t.colour('meadow-soil', 'colour')].join(), lies = JSON.stringify(lie)
-        this._map.repeat.setScalar(1 / t.number('meadow-soil', 'repeat'))
+        const t = this.table, scene = this._v.viewer.scene, like = grassLike(t), lie = landLike(t), made = [lie.size, ...like.greens, t.colour('grass-soil', 'colour')].join(), lies = JSON.stringify(lie)
+        this._map.repeat.setScalar(1 / t.number('grass-soil', 'repeat'))
         const soilNew = made !== this._made, landNew = soilNew || lies !== this._lies
         if (soilNew) {
             this._made = made
-            this._soil = new PhysicalMaterial({color: t.colour('meadow-soil', 'colour'), map: this._map, roughness: 1})
+            this._soil = new PhysicalMaterial({color: t.colour('grass-soil', 'colour'), map: this._map, roughness: 1})
             this._soil.name = 'Meadow soil'
             dressMaterial(this._soil as unknown as IMaterial, {kind: KIND.green, ref: 0.15, greens: like.greens})
             const seen = this.grass?.root.visible ?? true
@@ -70,11 +70,13 @@ export class Field {
             this._ground()
         }
         const u = this.grass.uniforms
-        u.landEarth.value.set(t.colour('bare-earth', 'colour'))
-        u.borderSand.value.set(t.colour('sand', 'colour'))
-        u.borderFade.value = t.number('border', 'fade')
-        u.borderRough.value = t.number('border', 'rough')
-        u.borderWave.value = t.number('border', 'wave')
+        u.landEarth.value.set(t.colour('bare-soil', 'colour'))
+        u.borderSand.value.set(t.colour('sand-soil', 'colour'))
+        u.sandRipple.value = t.number('sand-soil', 'ripple')
+        u.sandApart.value = t.number('sand-soil', 'apart')
+        u.borderFade.value = t.number('soil-border', 'fade')
+        u.borderRough.value = t.number('soil-border', 'rough')
+        u.borderWave.value = t.number('soil-border', 'wave')
         this._light()
         this._v.viewer.setDirty()
     }
@@ -149,17 +151,17 @@ export class Field {
     }
 
     private _light() {
-        const t = this.table, {sun, sky, setLook, dof, band, viewer} = this._v, a = t.number('sun', 'height') * Math.PI / 180, s = t.number('sun', 'side') * Math.PI / 180
+        const t = this.table, {sun, sky, setLook, dof, band, viewer} = this._v, a = t.number('sun-light', 'height') * Math.PI / 180, s = t.number('sun-light', 'side') * Math.PI / 180
         setLook(true, this._at, this._far * 0.17)
-        sun.color.set(t.colour('sun', 'colour'))
-        sun.intensity = t.number('sun', 'strength')
+        sun.color.set(t.colour('sun-light', 'colour'))
+        sun.intensity = t.number('sun-light', 'strength')
         SUN.value = Math.max(1e-3, (sun.color.r * 0.2126 + sun.color.g * 0.7152 + sun.color.b * 0.0722) * sun.intensity)
         sun.position.copy(this._at).addScaledVector(new Vector3(Math.cos(s) * Math.cos(a), Math.sin(a), Math.sin(s) * Math.cos(a)), 80)
         sun.lookAt(this._at)
-        sky.color.set(t.colour('sky', 'above'))
-        sky.groundColor.set(t.colour('sky', 'below'))
-        sky.intensity = t.number('sky', 'strength')
-        const blur = t.number('view', 'blur')
+        sky.color.set(t.colour('sky-light', 'above'))
+        sky.groundColor.set(t.colour('sky-light', 'below'))
+        sky.intensity = t.number('sky-light', 'strength')
+        const blur = t.number('camera-view', 'blur')
         dof.enabled = blur > 0
         Object.assign(dof.pass!, {nearBlurScale: 0.45 * blur, farBlurScale: 0.3 * blur})
         // (more blur is also less that is sharp)

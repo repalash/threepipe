@@ -1,8 +1,9 @@
 {
  "items": [
   {
-   "id": "meadow-soil",
-   "name": "Meadow soil",
+   "id": "grass-soil",
+   "name": "Grass soil",
+   "was": "meadow-soil",
    "kind": "material",
    "surface": "photo",
    "photo": "Meadow study (Palash Bansal)",
@@ -31,8 +32,9 @@
    "stage": "not-ready"
   },
   {
-   "id": "bare-earth",
-   "name": "Bare earth",
+   "id": "bare-soil",
+   "name": "Bare soil",
+   "was": "bare-earth",
    "kind": "material",
    "surface": "painted",
    "from": "table",
@@ -51,28 +53,47 @@
    "stage": "not-ready"
   },
   {
-   "id": "sand",
-   "name": "Sand",
+   "id": "sand-soil",
+   "name": "Sand soil",
+   "was": "sand",
    "kind": "material",
    "surface": "painted",
    "from": "table",
-   "says": "Pale and dry, with low ripples.",
+   "says": "The ground under sand: pale and dry, in low ripples.",
    "settings": {
     "colour": {
      "value": "#e3c58c",
      "label": "Colour"
+    },
+    "ripple": {
+     "value": 0.012,
+     "min": 0,
+     "max": 0.05,
+     "step": 0.001,
+     "label": "Ripples: how high",
+     "unit": "m"
+    },
+    "apart": {
+     "value": 0.34,
+     "min": 0.1,
+     "max": 1.5,
+     "step": 0.02,
+     "label": "Ripples: how far apart",
+     "unit": "m",
+     "with": "ripple"
     }
    },
    "code": {
     "type": "Colour",
-    "is": "One colour, painted by the ground's shader on the other side of a border: not an object of its own",
+    "is": "A colour and its ripples, painted by the ground's shader on the other side of a border: not an object of its own",
     "file": "field/border.ts"
    },
    "stage": "not-ready"
   },
   {
-   "id": "grass-green",
-   "name": "Grass green",
+   "id": "grass-colour",
+   "name": "Grass colour",
+   "was": "grass-green",
    "kind": "material",
    "surface": "painted",
    "from": "table",
@@ -99,8 +120,37 @@
    "stage": "not-ready"
   },
   {
-   "id": "oak",
-   "name": "Oak timber",
+   "id": "sand-grain-colour",
+   "name": "Sand grain colour",
+   "was": "grain-colours",
+   "kind": "material",
+   "surface": "painted",
+   "from": "table",
+   "says": "Three colours the grains have, each a little lighter or darker.",
+   "settings": {
+    "pale": {
+     "value": "#f7e7c6",
+     "label": "Pale, half of them"
+    },
+    "warm": {
+     "value": "#d8ae7c",
+     "label": "Warm"
+    },
+    "dark": {
+     "value": "#b09a86",
+     "label": "Dark, the fewest"
+    }
+   },
+   "code": {
+    "type": "Colour",
+    "is": "Three colours, given to the corners of the grains",
+    "file": "field/sand.ts"
+   }
+  },
+  {
+   "id": "house-timber",
+   "name": "House timber",
+   "was": "oak",
    "kind": "material",
    "surface": "pbr",
    "photo": "poly-haven/oak_wood_planks",
@@ -124,8 +174,9 @@
    }
   },
   {
-   "id": "lime-plaster",
-   "name": "Lime plaster",
+   "id": "house-plaster",
+   "name": "House plaster",
+   "was": "lime-plaster",
    "kind": "material",
    "surface": "pbr",
    "photo": "poly-haven/white_plaster_02",
@@ -149,8 +200,9 @@
    }
   },
   {
-   "id": "thatch",
-   "name": "Thatch",
+   "id": "house-thatch",
+   "name": "House thatch",
+   "was": "thatch",
    "kind": "material",
    "surface": "pbr",
    "photo": "poly-haven/thatch_roof_angled",
@@ -199,8 +251,9 @@
    }
   },
   {
-   "id": "brick",
-   "name": "Brick",
+   "id": "house-brick",
+   "name": "House brick",
+   "was": "brick",
    "kind": "material",
    "surface": "pbr",
    "photo": "poly-haven/brick_wall_001",
@@ -224,8 +277,9 @@
    }
   },
   {
-   "id": "iron",
-   "name": "Iron",
+   "id": "house-iron",
+   "name": "House iron",
+   "was": "iron",
    "kind": "material",
    "surface": "painted",
    "from": "scene",
@@ -248,7 +302,7 @@
   },
   {
    "id": "door-paint",
-   "name": "Coral paint",
+   "name": "Door paint",
    "kind": "material",
    "surface": "painted",
    "from": "scene",
@@ -293,8 +347,9 @@
    }
   },
   {
-   "id": "fence-wood",
-   "name": "Fence wood",
+   "id": "garden-wood",
+   "name": "Garden wood",
+   "was": "fence-wood",
    "kind": "material",
    "surface": "photo",
    "photo": "poly-haven/rough_wood",
@@ -341,8 +396,9 @@
    }
   },
   {
-   "id": "trunk-bark",
-   "name": "Bark",
+   "id": "tree-bark",
+   "name": "Tree bark",
+   "was": "trunk-bark",
    "kind": "material",
    "surface": "painted",
    "from": "scene",
@@ -364,8 +420,9 @@
    }
   },
   {
-   "id": "leaf-green",
-   "name": "Leaf green",
+   "id": "leaf-colour",
+   "name": "Leaf colour",
+   "was": "leaf-green",
    "kind": "material",
    "surface": "painted",
    "from": "scene",
@@ -387,8 +444,9 @@
    }
   },
   {
-   "id": "petal",
-   "name": "Petals",
+   "id": "petal-colour",
+   "name": "Petal colour",
+   "was": "petal",
    "kind": "material",
    "surface": "painted",
    "from": "scene",
@@ -458,8 +516,9 @@
    }
   },
   {
-   "id": "clay",
-   "name": "Clay",
+   "id": "pot-clay",
+   "name": "Pot clay",
+   "was": "clay",
    "kind": "material",
    "surface": "photo",
    "photo": "poly-haven/rock_boulder_dry",
@@ -482,8 +541,9 @@
    }
   },
   {
-   "id": "yellow-glaze",
-   "name": "Yellow glaze",
+   "id": "pot-glaze",
+   "name": "Pot glaze",
+   "was": "yellow-glaze",
    "kind": "material",
    "surface": "painted",
    "from": "scene",
@@ -526,11 +586,13 @@
     "is": "A material object",
     "object": "PhysicalMaterial",
     "file": "looklab/scene.ts"
-   }
+   },
+   "stage": "not-ready"
   },
   {
-   "id": "blue-paint",
-   "name": "Blue paint",
+   "id": "bench-paint",
+   "name": "Bench paint",
+   "was": "blue-paint",
    "kind": "material",
    "surface": "painted",
    "from": "scene",
@@ -549,11 +611,13 @@
     "is": "A material object",
     "object": "PhysicalMaterial",
     "file": "looklab/scene.ts"
-   }
+   },
+   "stage": "not-ready"
   },
   {
-   "id": "cloth",
-   "name": "Cloth",
+   "id": "cloth-fabric",
+   "name": "Cloth fabric",
+   "was": "cloth",
    "kind": "material",
    "surface": "painted",
    "from": "scene",
@@ -572,19 +636,39 @@
     "is": "A material object",
     "object": "PhysicalMaterial",
     "file": "looklab/scene.ts"
-   }
+   },
+   "stage": "not-ready"
   },
   {
    "id": "water",
    "name": "Water",
    "kind": "material",
    "surface": "painted",
-   "from": "scene",
-   "says": "Pale at the bank, deep blue further out, with bands of light.",
+   "from": "table",
+   "says": "Pale and clear at the shore, deep blue further out, with bands of light.",
    "settings": {
-    "colour": {
-     "value": "#4a9fc0",
-     "label": "Colour"
+    "deep": {
+     "value": "#30698e",
+     "label": "Colour where it is deep"
+    },
+    "pale": {
+     "value": "#6cb0b5",
+     "label": "Colour where it is shallow"
+    },
+    "clear": {
+     "value": 0.5,
+     "min": 0,
+     "max": 3,
+     "step": 0.05,
+     "label": "Clear: how far down one sees",
+     "unit": "m"
+    },
+    "foam": {
+     "value": 0.5,
+     "min": 0,
+     "max": 1,
+     "step": 0.05,
+     "label": "Foam at the shore"
     }
    },
    "scene": {
@@ -592,14 +676,15 @@
    },
    "code": {
     "type": "Painted material",
-    "is": "A material object",
+    "is": "A material object. It looks up how deep the ground lies under it",
     "object": "PhysicalMaterial",
-    "file": "looklab/scene.ts"
+    "file": "field/water.ts"
    }
   },
   {
-   "id": "blade",
-   "name": "Grass blade",
+   "id": "grass-blade-shape",
+   "name": "Grass blade shape",
+   "was": "blade",
    "kind": "shape",
    "from": "table",
    "says": "One bent triangle, dark at the foot, light at the tip.",
@@ -645,8 +730,41 @@
    "stage": "not-ready"
   },
   {
-   "id": "edge-smooth",
-   "name": "Smooth slope",
+   "id": "sand-grain-shape",
+   "name": "Sand grain shape",
+   "was": "grain",
+   "kind": "shape",
+   "from": "table",
+   "says": "One worn stone, from a speck to a small pebble.",
+   "settings": {
+    "small": {
+     "value": 0.012,
+     "min": 0.004,
+     "max": 0.03,
+     "step": 0.001,
+     "label": "Smallest",
+     "unit": "m"
+    },
+    "large": {
+     "value": 0.08,
+     "min": 0.01,
+     "max": 0.2,
+     "step": 0.005,
+     "label": "Largest",
+     "unit": "m"
+    }
+   },
+   "code": {
+    "type": "Shape",
+    "is": "A few rings of corners round a middle, each a little off",
+    "object": "BufferGeometry",
+    "file": "field/sand.ts"
+   }
+  },
+  {
+   "id": "smooth-edge",
+   "name": "Smooth edge",
+   "was": "edge-smooth",
    "kind": "shape",
    "from": "table",
    "says": "A cell goes over to a lower one in one long soft slope.",
@@ -658,8 +776,9 @@
    "stage": "not-ready"
   },
   {
-   "id": "edge-bank",
-   "name": "Bank",
+   "id": "bank-edge",
+   "name": "Bank edge",
+   "was": "edge-bank",
    "kind": "shape",
    "from": "table",
    "says": "A round way down, grass over it: a river bank, a field's edge.",
@@ -681,8 +800,9 @@
    "stage": "not-ready"
   },
   {
-   "id": "edge-step",
-   "name": "Step",
+   "id": "step-edge",
+   "name": "Step edge",
+   "was": "edge-step",
    "kind": "shape",
    "from": "table",
    "says": "A nearly upright way down, its earth bare: a terrace.",
@@ -704,8 +824,9 @@
    "stage": "not-ready"
   },
   {
-   "id": "border",
-   "name": "Border",
+   "id": "soil-border",
+   "name": "Soil border",
+   "was": "border",
    "kind": "shape",
    "from": "table",
    "says": "Where two ground materials meet: the line where they are half and half.",
@@ -745,8 +866,9 @@
    "stage": "not-ready"
   },
   {
-   "id": "leaf",
-   "name": "Leaf",
+   "id": "leaf-shape",
+   "name": "Leaf shape",
+   "was": "leaf",
    "kind": "shape",
    "from": "scene",
    "says": "One oval leaf, lighter to its tip.",
@@ -758,8 +880,9 @@
    }
   },
   {
-   "id": "blossom",
-   "name": "Blossom",
+   "id": "blossom-shape",
+   "name": "Blossom shape",
+   "was": "blossom",
    "kind": "shape",
    "from": "scene",
    "says": "Five petals round a heart.",
@@ -771,8 +894,9 @@
    }
   },
   {
-   "id": "board",
-   "name": "Hewn board",
+   "id": "board-shape",
+   "name": "Board shape",
+   "was": "board",
    "kind": "shape",
    "from": "scene",
    "says": "A board or a post, never quite straight, its corners cut.",
@@ -784,8 +908,9 @@
    }
   },
   {
-   "id": "flagstone",
-   "name": "Flagstone",
+   "id": "paving-slab-shape",
+   "name": "Paving slab shape",
+   "was": "flagstone",
    "kind": "shape",
    "from": "scene",
    "says": "A laid stone with uneven corners and a worn edge.",
@@ -797,8 +922,9 @@
    }
   },
   {
-   "id": "rounded-stone",
-   "name": "Rounded stone",
+   "id": "river-stone-shape",
+   "name": "River stone shape",
+   "was": "rounded-stone",
    "kind": "shape",
    "from": "scene",
    "says": "A stone the river has worn.",
@@ -810,8 +936,9 @@
    }
   },
   {
-   "id": "turned-pot",
-   "name": "Turned shape",
+   "id": "pot-shape",
+   "name": "Pot shape",
+   "was": "turned-pot",
    "kind": "shape",
    "from": "scene",
    "says": "A profile turned round: pots, barrels.",
@@ -826,8 +953,9 @@
    }
   },
   {
-   "id": "hung-cloth",
-   "name": "Hanging cloth",
+   "id": "hanging-cloth-shape",
+   "name": "Hanging cloth shape",
+   "was": "hung-cloth",
    "kind": "shape",
    "from": "scene",
    "says": "A sheet in folds, from a line or over a rail.",
@@ -842,19 +970,20 @@
    }
   },
   {
-   "id": "sprig",
+   "id": "leaf-sprig",
    "name": "Leaf sprig",
+   "was": "sprig",
    "kind": "part",
    "from": "scene",
    "says": "A rosette of leaves: what bushes and crowns are made of.",
    "see": "One sprig, five times its size: a few leaves from one point. Bushes and tree crowns are hundreds of these.",
    "made": [
     {
-     "item": "leaf",
+     "item": "leaf-shape",
      "count": 5
     },
     {
-     "item": "leaf-green"
+     "item": "leaf-colour"
     }
    ],
    "code": {
@@ -865,18 +994,19 @@
    }
   },
   {
-   "id": "grass",
-   "name": "Grass",
+   "id": "grass-blades",
+   "name": "Grass blades",
+   "was": "grass",
    "kind": "part",
    "from": "table",
    "says": "Blades close together, longer in the lush patches, dark between them. Fewer and wider ones further off.",
    "see": "One square metre of grass: many blades and nothing else. The field repeats this wherever grass grows.",
    "made": [
     {
-     "item": "blade"
+     "item": "grass-blade-shape"
     },
     {
-     "item": "grass-green"
+     "item": "grass-colour"
     }
    ],
    "settings": {
@@ -919,24 +1049,64 @@
    "stage": "not-ready"
   },
   {
-   "id": "flower",
+   "id": "sand-grains",
+   "name": "Sand grains",
+   "was": "loose-sand",
+   "kind": "part",
+   "from": "table",
+   "says": "Grains on sand soil: many specks, a few small pebbles, gathered in drifts.",
+   "see": "One square metre of sand: grains from specks to small pebbles, and nothing else. It lies on sand soil as grass stands on grass soil.",
+   "made": [
+    {
+     "item": "sand-grain-shape"
+    },
+    {
+     "item": "sand-grain-colour"
+    }
+   ],
+   "settings": {
+    "perMetre": {
+     "value": 280,
+     "min": 20,
+     "max": 900,
+     "step": 10,
+     "label": "Grains on a square metre"
+    },
+    "gather": {
+     "value": 0.85,
+     "min": 0,
+     "max": 1,
+     "step": 0.05,
+     "label": "How much they gather in drifts"
+    }
+   },
+   "code": {
+    "type": "Mesh",
+    "is": "One mesh of many grains",
+    "object": "Mesh",
+    "file": "field/sand.ts"
+   }
+  },
+  {
+   "id": "wild-flower",
    "name": "Wild flower",
+   "was": "flower",
    "kind": "part",
    "from": "scene",
    "says": "A blossom, with a few blades for its stem and leaves.",
    "see": "Fourteen wild flowers: a blossom of five petals on each, grass blades for the stem and leaves.",
    "made": [
     {
-     "item": "blossom"
+     "item": "blossom-shape"
     },
     {
-     "item": "petal"
+     "item": "petal-colour"
     },
     {
-     "item": "blade"
+     "item": "grass-blade-shape"
     },
     {
-     "item": "grass-green"
+     "item": "grass-colour"
     }
    ],
    "code": {
@@ -955,11 +1125,11 @@
    "see": "Three tufts. Each is about eleven long blades from one foot.",
    "made": [
     {
-     "item": "blade",
+     "item": "grass-blade-shape",
      "count": 11
     },
     {
-     "item": "grass-green"
+     "item": "grass-colour"
     }
    ],
    "code": {
@@ -978,7 +1148,7 @@
    "see": "One bush: sprigs all over a ball, and nothing inside.",
    "made": [
     {
-     "item": "sprig"
+     "item": "leaf-sprig"
     }
    ],
    "scene": {
@@ -1000,10 +1170,10 @@
    "see": "One bush: stems from one foot, sprigs along them, flowers near the top.",
    "made": [
     {
-     "item": "sprig"
+     "item": "leaf-sprig"
     },
     {
-     "item": "flower"
+     "item": "wild-flower"
     }
    ],
    "scene": {
@@ -1028,7 +1198,7 @@
      "item": "round-bush"
     },
     {
-     "item": "flower"
+     "item": "wild-flower"
     }
    ],
    "scene": {
@@ -1050,7 +1220,7 @@
    "see": "Four round bushes on a trunk.",
    "made": [
     {
-     "item": "trunk-bark"
+     "item": "tree-bark"
     },
     {
      "item": "round-bush",
@@ -1065,19 +1235,20 @@
    }
   },
   {
-   "id": "fence",
-   "name": "Post and rail fence",
+   "id": "garden-fence",
+   "name": "Garden fence",
+   "was": "fence",
    "kind": "thing",
    "from": "scene",
    "says": "Hewn posts with two split rails.",
    "see": "Three lengths of the fence: four posts and six rails, all hewn boards.",
    "made": [
     {
-     "item": "board",
+     "item": "board-shape",
      "count": 10
     },
     {
-     "item": "fence-wood"
+     "item": "garden-wood"
     }
    ],
    "scene": {
@@ -1091,15 +1262,16 @@
    }
   },
   {
-   "id": "path",
+   "id": "garden-path",
    "name": "Garden path",
+   "was": "path",
    "kind": "thing",
    "from": "scene",
    "says": "Flagstones two abreast from the lane to the door.",
    "see": "A piece of the path: flagstones, two in each row.",
    "made": [
     {
-     "item": "flagstone"
+     "item": "paving-slab-shape"
     },
     {
      "item": "paving-stone"
@@ -1113,15 +1285,16 @@
    }
   },
   {
-   "id": "lane",
+   "id": "paved-lane",
    "name": "Paved lane",
+   "was": "lane",
    "kind": "thing",
    "from": "scene",
    "says": "Rows of flagstones.",
    "see": "A piece of the lane: flagstones in five rows.",
    "made": [
     {
-     "item": "flagstone"
+     "item": "paving-slab-shape"
     },
     {
      "item": "paving-stone"
@@ -1143,13 +1316,13 @@
    "see": "One pot with a flowering bush in it. This one is glazed yellow; others are plain clay.",
    "made": [
     {
-     "item": "turned-pot"
+     "item": "pot-shape"
     },
     {
-     "item": "clay"
+     "item": "pot-clay"
     },
     {
-     "item": "yellow-glaze"
+     "item": "pot-glaze"
     },
     {
      "item": "flowering-bush"
@@ -1166,15 +1339,16 @@
    }
   },
   {
-   "id": "barrel",
-   "name": "Barrel",
+   "id": "water-barrel",
+   "name": "Water barrel",
+   "was": "barrel",
    "kind": "thing",
    "from": "scene",
    "says": "A water barrel by the wall.",
    "see": "Two barrels: one turned shape, in barrel wood.",
    "made": [
     {
-     "item": "turned-pot"
+     "item": "pot-shape"
     },
     {
      "item": "barrel-wood"
@@ -1191,19 +1365,20 @@
    }
   },
   {
-   "id": "woodpile",
-   "name": "Woodpile",
+   "id": "wood-pile",
+   "name": "Wood pile",
+   "was": "woodpile",
    "kind": "thing",
    "from": "scene",
    "says": "Split logs in three rows.",
    "see": "Eighteen thick boards in three rows.",
    "made": [
     {
-     "item": "board",
+     "item": "board-shape",
      "count": 18
     },
     {
-     "item": "fence-wood"
+     "item": "garden-wood"
     }
    ],
    "scene": {
@@ -1217,25 +1392,26 @@
    }
   },
   {
-   "id": "kitchen-bed",
-   "name": "Kitchen bed",
+   "id": "cabbage-bed",
+   "name": "Cabbage bed",
+   "was": "kitchen-bed",
    "kind": "thing",
    "from": "scene",
    "says": "Rows of cabbages in a boarded bed.",
    "see": "Four boards round a bed of soil, with small round bushes of sprigs as cabbages.",
    "made": [
     {
-     "item": "board",
+     "item": "board-shape",
      "count": 4
     },
     {
-     "item": "fence-wood"
+     "item": "garden-wood"
     },
     {
      "item": "garden-soil"
     },
     {
-     "item": "sprig"
+     "item": "leaf-sprig"
     }
    ],
    "scene": {
@@ -1249,19 +1425,20 @@
    }
   },
   {
-   "id": "bench",
-   "name": "Bench",
+   "id": "garden-bench",
+   "name": "Garden bench",
+   "was": "bench",
    "kind": "thing",
    "from": "scene",
    "says": "A painted bench by the door.",
    "see": "Six boards, painted: two to sit on, four legs.",
    "made": [
     {
-     "item": "board",
+     "item": "board-shape",
      "count": 6
     },
     {
-     "item": "blue-paint"
+     "item": "bench-paint"
     }
    ],
    "scene": {
@@ -1283,18 +1460,18 @@
    "see": "Two posts, a line between them and three cloths on it.",
    "made": [
     {
-     "item": "board",
+     "item": "board-shape",
      "count": 2
     },
     {
-     "item": "fence-wood"
+     "item": "garden-wood"
     },
     {
-     "item": "hung-cloth",
+     "item": "hanging-cloth-shape",
      "count": 3
     },
     {
-     "item": "cloth"
+     "item": "cloth-fabric"
     }
    ],
    "scene": {
@@ -1316,22 +1493,22 @@
    "see": "The whole house, without its garden. The names are its materials: its walls, roof and door are not items yet.",
    "made": [
     {
-     "item": "oak"
+     "item": "house-timber"
     },
     {
-     "item": "lime-plaster"
+     "item": "house-plaster"
     },
     {
-     "item": "thatch"
+     "item": "house-thatch"
     },
     {
      "item": "house-stone"
     },
     {
-     "item": "brick"
+     "item": "house-brick"
     },
     {
-     "item": "iron"
+     "item": "house-iron"
     },
     {
      "item": "door-paint"
@@ -1351,8 +1528,9 @@
    }
   },
   {
-   "id": "cottage-garden",
+   "id": "cottage-with-garden",
    "name": "Cottage with garden",
+   "was": "cottage-garden",
    "kind": "thing",
    "from": "scene",
    "says": "The reference: what everything here is to match.",
@@ -1362,25 +1540,25 @@
      "item": "cottage"
     },
     {
-     "item": "fence"
+     "item": "garden-fence"
     },
     {
-     "item": "path"
+     "item": "garden-path"
     },
     {
-     "item": "kitchen-bed"
+     "item": "cabbage-bed"
     },
     {
      "item": "washing-line"
     },
     {
-     "item": "bench"
+     "item": "garden-bench"
     },
     {
-     "item": "barrel"
+     "item": "water-barrel"
     },
     {
-     "item": "woodpile"
+     "item": "wood-pile"
     },
     {
      "item": "flower-pot"
@@ -1395,10 +1573,10 @@
      "item": "flowering-bush"
     },
     {
-     "item": "grass"
+     "item": "grass-blades"
     },
     {
-     "item": "flower"
+     "item": "wild-flower"
     }
    ],
    "scene": {
@@ -1412,8 +1590,9 @@
    }
   },
   {
-   "id": "sun",
-   "name": "Sun",
+   "id": "sun-light",
+   "name": "Sun light",
+   "was": "sun",
    "kind": "light",
    "from": "table",
    "says": "Nearly white, over your left shoulder.",
@@ -1455,8 +1634,9 @@
    "stage": "not-ready"
   },
   {
-   "id": "sky",
+   "id": "sky-light",
    "name": "Sky light",
+   "was": "sky",
    "kind": "light",
    "from": "table",
    "says": "Blue-violet from above, lilac back from the ground: the colour of every shade.",
@@ -1494,25 +1674,25 @@
    "see": "A cell beside a lower one, with each edge it can have. The last one goes over into sand.",
    "made": [
     {
-     "item": "meadow-soil"
+     "item": "grass-soil"
     },
     {
-     "item": "bare-earth"
+     "item": "bare-soil"
     },
     {
-     "item": "sand"
+     "item": "sand-soil"
     },
     {
-     "item": "border"
+     "item": "soil-border"
     },
     {
-     "item": "edge-smooth"
+     "item": "smooth-edge"
     },
     {
-     "item": "edge-bank"
+     "item": "bank-edge"
     },
     {
-     "item": "edge-step"
+     "item": "step-edge"
     }
    ],
    "settings": {
@@ -1558,6 +1738,88 @@
    "stage": "not-ready"
   },
   {
+   "id": "pond",
+   "name": "Pond",
+   "kind": "place",
+   "from": "table",
+   "says": "Water in a dip of the ground, sand about it.",
+   "see": "One pond, cut out of the ground. Inside its outline the ground goes down; water lies in it at one level. The shoreline is where the two meet.",
+   "made": [
+    {
+     "item": "grass-soil"
+    },
+    {
+     "item": "bare-soil"
+    },
+    {
+     "item": "sand-soil"
+    },
+    {
+     "item": "soil-border"
+    },
+    {
+     "item": "water"
+    }
+   ],
+   "settings": {
+    "shape": {
+     "value": "bean",
+     "options": [
+      "round",
+      "bean",
+      "long",
+      "odd"
+     ],
+     "label": "Outline"
+    },
+    "across": {
+     "value": 14,
+     "min": 4,
+     "max": 40,
+     "step": 1,
+     "label": "From side to side",
+     "unit": "m"
+    },
+    "depth": {
+     "value": 1.6,
+     "min": 0.3,
+     "max": 4,
+     "step": 0.1,
+     "label": "How deep the ground goes",
+     "unit": "m"
+    },
+    "shore": {
+     "value": 2.2,
+     "min": 0.3,
+     "max": 8,
+     "step": 0.1,
+     "label": "How wide the way down is",
+     "unit": "m"
+    },
+    "under": {
+     "value": 0.2,
+     "min": 0,
+     "max": 2,
+     "step": 0.05,
+     "label": "Water level: how far under the grass",
+     "unit": "m"
+    },
+    "sand": {
+     "value": 0.6,
+     "min": 0,
+     "max": 4,
+     "step": 0.1,
+     "label": "Sand about it: how wide",
+     "unit": "m"
+    }
+   },
+   "code": {
+    "type": "Rule",
+    "is": "A rule: an outline, and the height of the ground inside it; the water is one flat sheet",
+    "file": "field/water.ts"
+   }
+  },
+  {
    "id": "ground",
    "name": "Ground",
    "kind": "place",
@@ -1578,8 +1840,9 @@
    "stage": "not-ready"
   },
   {
-   "id": "land",
+   "id": "map-shape",
    "name": "Map shape",
+   "was": "land",
    "kind": "place",
    "from": "table",
    "says": "The heights of this map: gentle waves, a round hill, a terrace of steps, a hollow with a bank; and a round of sand. Flat where the cottage is to stand.",
@@ -1655,18 +1918,17 @@
    "see": "A place in the field, by the terrace: the map shape, with grass growing on it.",
    "made": [
     {
-     "item": "land"
+     "item": "map-shape"
     },
     {
-     "item": "grass"
+     "item": "grass-blades"
     }
    ],
    "code": {
     "type": "Group",
     "is": "The ground's meshes and the grass, put together",
     "file": "field/field.ts"
-   },
-   "stage": "not-ready"
+   }
   },
   {
    "id": "stream",
@@ -1680,7 +1942,7 @@
      "item": "water"
     },
     {
-     "item": "rounded-stone"
+     "item": "river-stone-shape"
     },
     {
      "item": "river-stone"
@@ -1694,8 +1956,9 @@
    }
   },
   {
-   "id": "view",
-   "name": "View",
+   "id": "camera-view",
+   "name": "Camera view",
+   "was": "view",
    "kind": "light",
    "from": "table",
    "says": "A long lens from high up, soft before and behind where you look.",
@@ -1729,7 +1992,8 @@
     "is": "The camera, and an effect that blurs what is before and behind",
     "object": "DepthOfFieldPlugin",
     "file": "review/look.ts"
-   }
+   },
+   "stage": "not-ready"
   },
   {
    "id": "world",
@@ -1743,29 +2007,29 @@
      "item": "field"
     },
     {
-     "item": "sun"
+     "item": "sun-light"
     },
     {
-     "item": "sky"
+     "item": "sky-light"
     }
    ],
    "code": {
     "type": "Group",
     "is": "The page's scene, with the field and the lights in it",
     "file": "field/field.ts"
-   },
-   "stage": "not-ready"
+   }
   },
   {
-   "id": "folk",
-   "name": "Folk",
+   "id": "villagers",
+   "name": "Villagers",
+   "was": "folk",
    "kind": "thing",
    "from": "scene",
    "says": "The people of the scene: standing, walking, hoeing.",
    "see": "The four people of the scene. They are not taken apart yet: only their cloth is an item.",
    "made": [
     {
-     "item": "cloth"
+     "item": "cloth-fabric"
     }
    ],
    "code": {
@@ -1776,22 +2040,27 @@
    }
   },
   {
-   "id": "rules",
-   "name": "Rules",
+   "id": "game-rules",
+   "name": "Game rules",
+   "was": "rules",
    "kind": "game",
    "from": "none",
-   "says": "What can be built, what it costs, how a match is won. In the game as it is (0.2.1), not in this one yet."
+   "says": "What can be built, what it costs, how a match is won. In the game as it is (0.2.1), not in this one yet.",
+   "stage": "not-ready"
   },
   {
-   "id": "interface",
-   "name": "Interface",
+   "id": "game-interface",
+   "name": "Game interface",
+   "was": "interface",
    "kind": "game",
    "from": "none",
-   "says": "Resources, the small map, buttons. In the game as it is (0.2.1), not in this one yet."
+   "says": "Resources, the small map, buttons. In the game as it is (0.2.1), not in this one yet.",
+   "stage": "not-ready"
   },
   {
-   "id": "game",
+   "id": "gablecrown",
    "name": "Gablecrown",
+   "was": "game",
    "kind": "game",
    "from": "table",
    "says": "The game: all the way up from the base.",
@@ -1801,19 +2070,19 @@
      "item": "world"
     },
     {
-     "item": "view"
+     "item": "camera-view"
     },
     {
-     "item": "cottage-garden"
+     "item": "cottage-with-garden"
     },
     {
-     "item": "folk"
+     "item": "villagers"
     },
     {
-     "item": "rules"
+     "item": "game-rules"
     },
     {
-     "item": "interface"
+     "item": "game-interface"
     }
    ],
    "code": {

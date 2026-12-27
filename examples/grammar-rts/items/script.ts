@@ -27,13 +27,14 @@ async function init() {
     const own = new Map(items.flatMap(i => Object.entries(i.settings ?? {}).map(([k, s]) => [i.id + '.' + k, s.value] as const))), SLOT = 'items-settings'
     const tried: Record<string, number | string> = JSON.parse(await store.get(SLOT).catch(() => null) ?? '{}')
     const setting = (key: string): Setting | undefined => { const [id, k] = key.split('.'); return table.items.get(id)?.settings?.[k] }
-    // (the map's size was the ground's until 0.3.13)
-    if ('ground.size' in tried) { tried['land.size'] ??= tried['ground.size']; delete tried['ground.size'] }
+    // (the map's size was the ground's until 0.3.13; and settings kept under an item's former id)
+    if ('ground.size' in tried) { tried['map-shape.size'] ??= tried['ground.size']; delete tried['ground.size'] }
+    for (const key of Object.keys(tried)) { const [id, k] = key.split('.'), i = table.find(id); if (i && i.id !== id) { tried[i.id + '.' + k] ??= tried[key]; delete tried[key] } }
     for (const [key, v] of Object.entries(tried)) { const s = setting(key); if (s && typeof s.value === typeof v && (!('options' in s) || s.options.includes(v as string))) s.value = v as never; else delete tried[key] }
     let keep = 0
     const kept = () => { status('Saving…'); clearTimeout(keep); keep = window.setTimeout(() => void store.put(SLOT, JSON.stringify(tried), 'Items: settings tried', true).then(() => status(store.key ? 'Saved' : 'Saved on this device only'), e => status('Not saved: ' + e.message)), 800) }
 
-    const field = await new Field(made, table, phone ? 0.6 : 1).load(), cam = viewer.scene.mainCamera, size = table.number('land', 'size')
+    const field = await new Field(made, table, phone ? 0.6 : 1).load(), cam = viewer.scene.mainCamera, size = table.number('map-shape', 'size')
     cam.autoNearFar = false
     const controls = new MapControls(viewer, cam, canvas, {x0: -size / 2, x1: size / 2, z0: -size / 2, z1: size / 2}, 1.4, 190), target = new Vector3()
     controls.ground = (x, z) => field.land.height(x, z)
@@ -53,13 +54,13 @@ async function init() {
     })
     // while a slider moves the item alone follows; the field, which can take a while, when it is let go. The light and the
     // lens cost nothing: at once
-    const LIGHT = new Set(['sun', 'sky', 'view'])
+    const LIGHT = new Set(['sun-light', 'sky-light', 'camera-view'])
     let soon = false, late = false
     const follow = (id: string) => { if (LIGHT.has(id)) { apply(); return } late = true; if (soon) return; soon = true; requestAnimationFrame(() => { soon = false; if (orbit.on) itself() }) }
-    const settle = () => { if (late && !orbit.on) { late = false; apply() } }
+    const settle = () => { if (late && !orbit.on) { late = false; apply(); if (at.id === 'sand-grains') void show(true) } }
     let due = false
     const apply = () => { if (due) return; due = true; requestAnimationFrame(() => { due = false; field.apply(); lens(); if (orbit.on) itself() }) }
-    const lens = () => { cam.fov = table.number('view', 'lens'); cam.updateProjectionMatrix(); cam.setDirty() }
+    const lens = () => { cam.fov = table.number('camera-view', 'lens'); cam.updateProjectionMatrix(); cam.setDirty() }
 
     const alone = new Alone(viewer, field, table)
     // ── the big view: just the item, or the item in the field
@@ -69,8 +70,8 @@ async function init() {
     /** the light on an item alone: all of it sharp; a light shows what it does by itself */
     function itemLight() {
         made.dof.enabled = false
-        if (at.id === 'sun') made.sky.intensity = 0
-        if (at.id === 'sky') made.sun.intensity = 0
+        if (at.id === 'sun-light') made.sky.intensity = 0
+        if (at.id === 'sky-light') made.sun.intensity = 0
         // a wide one (all of the land): the sun far enough off to be over all of it
         const {reach, middle} = alone.frame, {sun} = made
         sun.shadowFar = 160
@@ -95,7 +96,7 @@ async function init() {
         // (nothing to see by itself: no choice of views)
         el('views').hidden = !has
         // what one sees: a made one's own words, else what the picture has to say
-        const n = String(Math.round(table.number('land', 'size') / table.number('ground-cell', 'size'))), fill: Record<string, string> = {shown: String(GROUND_PIECE), all: n, size: String(table.number('land', 'size'))}
+        const n = String(Math.round(table.number('map-shape', 'size') / table.number('ground-cell', 'size'))), fill: Record<string, string> = {shown: String(GROUND_PIECE), all: n, size: String(table.number('map-shape', 'size'))}
         el('note').textContent = at.see && (on || !has) ? at.see.replace(/\{(\w+)\}/g, (_, k) => fill[k]) : noted
         el('note').hidden = on && o !== shown && !at.see
         // the parts named in the picture: each opens its own item; the one set is marked
@@ -103,7 +104,7 @@ async function init() {
         el('names').hidden = !on || !alone.tags.length
         el('names').setAttribute('aria-pressed', String(naming))
         el('lines').replaceChildren(...named.map(() => document.createElementNS('http://www.w3.org/2000/svg', 'path')))
-        el('tags').replaceChildren(...named.length ? named.map(t => { const set = t.id.split('.')[1], b = make('button', '', set ? at.settings![set].label.split(':')[0] : table.get(t.id).name); b.setAttribute('aria-current', String(t.id === 'edge-' + table.choice('ground-cell', 'edge'))); b.onclick = () => { if (set) el('s-' + t.id).scrollIntoView({block: 'center', behavior: 'smooth'}); else go(table.get(t.id)) }; return b }) : [])
+        el('tags').replaceChildren(...named.length ? named.map(t => { const set = t.id.split('.')[1], b = make('button', '', set ? at.settings![set].label.split(':')[0] : table.get(t.id).name); b.setAttribute('aria-current', String(t.id === table.choice('ground-cell', 'edge') + '-edge')); b.onclick = () => { if (set) el('s-' + t.id).scrollIntoView({block: 'center', behavior: 'smooth'}); else go(table.get(t.id)) }; return b }) : [])
         if (on && o) {
             if (o !== shown) viewer.scene.addObject(o as any, {addToRoot: true})
             o.traverse(c => { if ((c as Mesh).isMesh) c.castShadow = c.receiveShadow = true })
@@ -155,7 +156,7 @@ async function init() {
     const look = (item: boolean) => { just = item; itself() }
     el('names').onclick = () => { naming = !naming; itself() }
     for (const b of el('views').children) (b as HTMLElement).onclick = () => look((b as HTMLElement).dataset.view === 'item')
-    let at = table.items.get(q.get('item') ?? '') ?? table.get('field'), shown: Object3D | undefined, turn = 0
+    let at = table.find(q.get('item') ?? '') ?? table.get('field'), shown: Object3D | undefined, turn = 0
     const go = (i: Item, push = true) => {
         at = i
         const s = new URLSearchParams({...Object.fromEntries(q), item: i.id})
@@ -164,10 +165,10 @@ async function init() {
         panel()
         void show()
     }
-    addEventListener('popstate', e => { if (e.state?.item) go(table.get(e.state.item), false) })
+    addEventListener('popstate', e => { const i = table.find(e.state?.item ?? ''); if (i) go(i, false) })
 
     /** from where a place in the field is looked at */
-    const eye = (p: Shown, further = 1) => ({x: p.at?.[0] ?? 26, z: p.at?.[1] ?? 22, dist: p.far * further, yaw: (p.turn ?? 34.4) * Math.PI / 180, pitch: (p.tilt ?? (at.id === 'blade' ? 24 : table.number('view', 'tilt'))) * Math.PI / 180})
+    const eye = (p: Shown, further = 1) => ({x: p.at?.[0] ?? 26, z: p.at?.[1] ?? 22, dist: p.far * further, yaw: (p.turn ?? 34.4) * Math.PI / 180, pitch: (p.tilt ?? (at.id === 'grass-blade-shape' ? 24 : table.number('camera-view', 'tilt'))) * Math.PI / 180})
     /** what is looked at from close by (the setting whose Show was pressed), and the view to go back to */
     let from: {key: string, view: typeof controls.goal} | null = null
     const near = () => { for (const b of document.querySelectorAll<HTMLElement>('.row .show')) { const on = b.dataset.key === from?.key; b.textContent = on ? 'Back' : 'Show'; b.setAttribute('aria-pressed', String(on)) } }
@@ -176,9 +177,10 @@ async function init() {
         near()
     }
 
-    async function show() {
+    /** `again`: only its settings changed, the camera stays */
+    async function show(again = false) {
         const me = ++turn
-        const p = await preview(at).catch(e => { console.error(e); return {far: 30, note: 'It did not load'} as Awaited<ReturnType<typeof preview>> })
+        const p = await preview(at, table).catch(e => { console.error(e); return {far: 30, note: 'It did not load'} as Awaited<ReturnType<typeof preview>> })
         if (me !== turn) return
         if (shown) { shown.removeFromParent(); shown.position.x -= 26; shown.position.z -= 22 }
         shown = p.object
@@ -192,7 +194,7 @@ async function init() {
             // (all of it in the picture, up to its top)
             const b = seenBox(shown), s = b.getSize(new Vector3())
             if (s.lengthSq() === 0) console.warn('items: nothing to see of', at.id)
-            p.far = Math.max(p.far, b.max.y * 5.8, Math.hypot(s.x, s.z) * 3)
+            if (!p.at) p.far = Math.max(p.far, b.max.y * 5.8, Math.hypot(s.x, s.z) * 3)
         }
         bare = !!p.bare
         field.grass.clear(26, 22, shown ? p.clear ?? 0 : 0)
@@ -201,8 +203,8 @@ async function init() {
         const tall = Math.max(1, 1.15 * canvas.clientHeight / Math.max(1, canvas.clientWidth))
         lens()
         place = () => controls.flyTo(eye(p, shown ? tall : 1), true)
-        from = null
-        fresh = true
+        if (!again) from = null
+        fresh = !again
         viewer.renderManager.resetShadows()
         viewer.setDirty()
         inside()
@@ -214,7 +216,7 @@ async function init() {
     /** ground is a grid of numbers: they are shown, lying as the picture does (its far corner on top, seen from the sunny side) */
     function values() {
         const g = alone.piece, box = el('values')
-        if (at.id === 'border') {
+        if (at.id === 'soil-border') {
             // the shares of its cells: a tap changes one, and the line with it
             const n = GROUND_PIECE, set = (f: (x: number, z: number) => number) => { alone.cells.forEach((_, k) => { alone.cells[k] = f(k % n, Math.floor(k / n)) }); itself() }
             const grid = make('div', 'cells'), shapes: [string, (x: number, z: number) => number][] = [
@@ -259,11 +261,11 @@ async function init() {
         box.replaceChildren()
         if (at.kind !== 'material') return
         let m: PhysicalMaterial | undefined
-        const grounds = ['meadow-soil', 'bare-earth', 'grass-green'].includes(at.id)
+        const grounds = ['grass-soil', 'bare-soil', 'grass-colour'].includes(at.id)
         ;(grounds ? field.ground.root : shown)?.traverse(o => { m ??= (o as Mesh).material as PhysicalMaterial })
         if (!m) return
         const photos = ([['Colour', m.map], ['Bumps', m.normalMap], ['Roughness', m.roughnessMap]] as const).flatMap(([name, t]) => {
-            const image = at.id === 'bare-earth' || at.id === 'grass-green' ? null : t?.image as CanvasImageSource & {width: number} | undefined
+            const image = at.id === 'bare-soil' || at.id === 'grass-colour' ? null : t?.image as CanvasImageSource & {width: number} | undefined
             if (!image) return []
             const c = document.createElement('canvas')
             c.width = c.height = 160
@@ -279,7 +281,9 @@ async function init() {
     }
 
     // ── the panel; a thing's colour is its stage, a dot before its name says that it is made of nothing else
-    const stage = (i: Item): Stage => { const s = notes.of('item:' + i.id).stage as Stage; return STAGES[s] ? s : i.stage ?? 'scratch' }
+    /** his marks: those under the id it had before too, until there are newer ones */
+    const marks = (i: Item) => ({...i.was ? notes.of('item:' + i.was) : {}, ...notes.of('item:' + i.id)})
+    const stage = (i: Item): Stage => { const s = marks(i).stage as Stage; return STAGES[s] ? s : i.stage ?? 'scratch' }
     /** its parts in scratch, but for those that go along */
     const waits = (i: Item, along: ReadonlySet<string> = new Set()) => table.waitsFor(i.id, stage).filter(p => !along.has(p.id))
     /** items moved: up only when no part of theirs stays in scratch; what a thing gone back to scratch is in goes back with it */
@@ -298,7 +302,7 @@ async function init() {
     addEventListener('keydown', e => { if ((e.target as HTMLElement).matches('textarea, select, input')) return; if (e.key === '[') step(-1); if (e.key === ']') step(1) })
 
     function panel() {
-        const n = notes.of('item:' + at.id), users = table.usedIn(at.id)
+        const n = marks(at), users = table.usedIn(at.id)
         el('name').textContent = at.name
         el('name').className = stage(at)
         el('says').textContent = at.says
@@ -335,7 +339,7 @@ async function init() {
     }
     /** in a big place a setting may be out of the picture: a button that goes there */
     function showing(key: string, name: string): HTMLElement[] {
-        if (!['field', 'world', 'game'].includes(at.id) || !spot(key)) return []
+        if (!['field', 'world', 'gablecrown'].includes(at.id) || !spot(key)) return []
         const b = make('button', 'show', from?.key === key ? 'Back' : 'Show')
         b.dataset.key = key
         b.setAttribute('aria-label', `Show where ${name} is seen`)
@@ -359,7 +363,7 @@ async function init() {
         const say = () => { out.textContent = typeof s.value === 'number' ? `${+s.value.toFixed(3)}${unit}` : s.value; back.hidden = s.value === was }
         if (typeof s.value === 'number' && 'min' in s) { input.type = 'range'; input.min = String(s.min); input.max = String(s.max); input.step = String(s.step) } else input.type = 'color'
         input.value = String(s.value)
-        const change = (v: number | string) => { s.value = v as never; if (v === was) delete tried[key]; else tried[key] = v; say(); idle(); follow(key.split('.')[0]); if (key === 'view.tilt') controls.flyTo({pitch: Number(v) * Math.PI / 180}, true); kept() }
+        const change = (v: number | string) => { s.value = v as never; if (v === was) delete tried[key]; else tried[key] = v; say(); idle(); follow(key.split('.')[0]); if (key === 'camera-view.tilt') controls.flyTo({pitch: Number(v) * Math.PI / 180}, true); kept() }
         input.oninput = () => change(typeof s.value === 'number' ? Number(input.value) : input.value)
         input.onchange = settle
         if ('with' in s && s.with) { input.dataset.with = key.split('.')[0] + '.' + s.with; idle([input]) }

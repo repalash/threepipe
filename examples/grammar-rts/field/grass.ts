@@ -4,7 +4,7 @@ import {
 } from 'threepipe'
 import {random} from '../looklab/plants.js'
 import {dressMaterial, KIND} from '../looklab/style.js'
-import {BORDER, borderUniforms} from './border.js'
+import {BORDER, borderUniforms, RIPPLES} from './border.js'
 
 // The field's grass: the look lab's turf (looklab/scene.ts: a triangle a blade, dark at the foot and light at the tip,
 // longer in the lush patches) over a whole map. Blades grow in tiles where the camera looks. Each knows its rank: far
@@ -237,8 +237,8 @@ export class Grass {
     /** The ground under the grass: shaded by it (its material, dressed already) */
     cover(m: PhysicalMaterial) {
         ;(m as unknown as IMaterial).registerMaterialExtensions([{
-            extraUniforms: this.uniforms, parsFragmentSnippet: SHARE, computeCacheKey: 'field-under-10', isCompatible: () => true,
-            shaderExtender: (s: {fragmentShader: string}) => { s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', UNDER).replace('#include <color_fragment>', BROAD + EARTH) },
+            extraUniforms: this.uniforms, parsFragmentSnippet: SHARE, computeCacheKey: 'field-under-11', isCompatible: () => true,
+            shaderExtender: (s: {fragmentShader: string}) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', RIPPLES).replace('#include <roughnessmap_fragment>', UNDER).replace('#include <color_fragment>', BROAD + EARTH) },
         } as MaterialExtension])
     }
 

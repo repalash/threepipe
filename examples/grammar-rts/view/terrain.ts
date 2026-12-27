@@ -2,6 +2,7 @@ import {
     BufferAttribute, BufferGeometry, Color, DataTexture, type ITexture, Mesh, type MaterialExtension, PhysicalMaterial, PlaneGeometry, RepeatWrapping, RGBAFormat,
     LinearFilter, SRGBColorSpace, type Texture, type ThreeViewer, UnsignedByteType, Vector3,
 } from 'threepipe'
+import {GIVEN} from '../looklab/style.js'
 import {TILE} from '../sim/defs.js'
 import {type GameMap, Ground} from '../sim/map.js'
 import {hash3, perlin2, permutation} from '../sim/rng.js'
@@ -15,14 +16,6 @@ import type {WarFog} from './fog.js'
 // shallowest; more opaque with depth, more reflective at a grazing view.
 const WATER_VERTEX_PARS = 'varying vec3 vWaterWorld;'
 const WATER_VERTEX = 'vWaterWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;'
-/** What the look's shading takes from the ground's and the water's own (looklab/style.ts has the same lines) */
-const GIVEN = /* glsl */`
-#ifndef LAB_GIVEN
-#define LAB_GIVEN
-// (for the look's shading, looklab/style.ts: how much is grass here, the clean colour of what is not; the water's depth)
-float labGrass = 0.0; vec3 labBare = vec3(-1.0); float labDepth = -1.0; float labFoam = 0.0;
-#endif
-`
 const WATER_FRAGMENT_PARS = GIVEN + `
 varying vec3 vWaterWorld;
 uniform float waterTime;

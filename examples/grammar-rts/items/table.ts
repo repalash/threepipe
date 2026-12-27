@@ -17,8 +17,11 @@ export type Surface = keyof typeof SURFACES
 /** a number with its range, one of a few choices, or a colour */
 export type Setting = {value: string, options: string[], label: string} | {value: number, min: number, max: number, step: number, label: string, unit?: string, /** does nothing while this other setting of the item is 0 */ with?: string} | {value: string, label: string}
 export interface Item {
+    /** its name in small letters: what it belongs to, and with the last word what it is (tests/unit/grammar-rts/items.test.ts) */
     id: string
     name: string
+    /** the id it had before Dec 27 2026: marks, settings and links made with it still count */
+    was?: string
     kind: Kind
     from: keyof typeof FROM
     /** as Palash set it, once it is written back here from his marks (tools/ledger.mjs notes); none: scratch */
@@ -84,6 +87,9 @@ export class Table {
         for (const u of this.usedIn(id)) if (!out.has(u.id)) { out.add(u.id); this.above(u.id, out) }
         return out
     }
+
+    /** the item of an id, or of one it had before */
+    find(id: string): Item | undefined { return this.items.get(id) ?? [...this.items.values()].find(i => i.was === id) }
 
     /** what it is a part of */
     usedIn(id: string): Item[] { return this._users.get(id) ?? [] }

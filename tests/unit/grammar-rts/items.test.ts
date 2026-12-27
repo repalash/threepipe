@@ -10,12 +10,12 @@ const base = (id: string, more: Partial<Item> = {}): Item => ({id, name: id, kin
 describe('the table', () => {
     const t = new Table(data)
     test('from the base to the game', () => {
-        expect(t.level('oak')).toBe(0)
-        expect(t.level('grass')).toBe(1)
-        expect(t.level('game')).toBeGreaterThan(t.level('world'))
-        expect(t.usedIn('grass').map(i => i.id)).toContain('field')
+        expect(t.level('house-timber')).toBe(0)
+        expect(t.level('grass-blades')).toBe(1)
+        expect(t.level('gablecrown')).toBeGreaterThan(t.level('world'))
+        expect(t.usedIn('grass-blades').map(i => i.id)).toContain('field')
         // nothing lies about unused, but for the game itself and what the scene has beyond the garden
-        expect([...t.items.values()].filter(i => !t.usedIn(i.id).length).map(i => i.id).sort()).toEqual(['game', 'grass-tuft', 'lane', 'small-tree', 'stream'])
+        expect([...t.items.values()].filter(i => !t.usedIn(i.id).length).map(i => i.id).sort()).toEqual(['gablecrown', 'grass-tuft', 'paved-lane', 'pond', 'sand-grains', 'small-tree', 'stream'])
     })
     test('the leaves: materials, shapes and light, and what of the game is not taken apart yet', () => {
         const leaves = data.items.filter(i => t.leaf(i.id))
@@ -28,38 +28,51 @@ describe('the table', () => {
             const text = readFileSync(new URL('../../../examples/grammar-rts/' + code.file, import.meta.url), 'utf8')
             if (code.object) expect(text, `${id}: ${code.object} in ${code.file}`).toContain(code.object)
         }
-        expect(t.get('sun').code?.object).toBe('DirectionalLight2')
+        expect(t.get('sun-light').code?.object).toBe('DirectionalLight2')
     })
     test('a material says what it is made with', () => {
         const by = (s: string) => data.items.filter(i => i.surface === s).length
-        expect([by('pbr'), by('photo'), by('painted')]).toEqual([5, 7, 13])
+        expect([by('pbr'), by('photo'), by('painted')]).toEqual([5, 7, 14])
         expect(() => new Table({items: [base('a', {kind: 'material'})]})).toThrow(/what it is made with/)
         expect(() => new Table({items: [base('a', {kind: 'material', surface: 'pbr'})]})).toThrow(/photos are from/)
     })
     test('an item with a part in scratch stays in scratch', () => {
         for (const i of data.items) if (i.stage && i.stage !== 'scratch') expect(t.waitsFor(i.id), i.id).toEqual([])
-        expect(t.waitsFor('bench').map(i => i.id)).toEqual(['board', 'blue-paint'])
-        expect(t.waitsFor('bench', i => i.id === 'board' ? 'not-ready' : 'scratch').map(i => i.id)).toEqual(['blue-paint'])
-        expect(t.waitsFor('oak')).toEqual([])
+        expect(t.waitsFor('garden-bench', () => 'scratch').map(i => i.id)).toEqual(['board-shape', 'bench-paint'])
+        expect(t.waitsFor('garden-bench', i => i.id === 'board-shape' ? 'not-ready' : 'scratch').map(i => i.id)).toEqual(['bench-paint'])
+        expect(t.waitsFor('house-timber')).toEqual([])
         // what goes back with a part
-        expect([...t.above('blade')]).toEqual(expect.arrayContaining(['grass', 'grass-tuft', 'field', 'world', 'game']))
-        expect(t.above('game').size).toBe(0)
+        expect([...t.above('grass-blade-shape')]).toEqual(expect.arrayContaining(['grass-blades', 'grass-tuft', 'field', 'world', 'gablecrown']))
+        expect(t.above('gablecrown').size).toBe(0)
     })
     test('only Palash moves an item on: so far the materials with a full set of photos, and the field with all it is made of', () => {
-        expect(data.items.filter(i => i.stage).map(i => i.id + ' ' + i.stage)).toEqual(['meadow-soil', 'bare-earth', 'sand', 'grass-green', 'oak', 'lime-plaster', 'thatch', 'house-stone', 'brick', 'blade', 'edge-smooth', 'edge-bank', 'edge-step', 'border', 'grass', 'sun', 'sky', 'ground-cell', 'ground', 'land', 'field', 'world'].map(i => i + ' not-ready'))
+        expect(data.items.filter(i => i.stage).map(i => i.id + ' ' + i.stage)).toEqual(['grass-soil', 'bare-soil', 'sand-soil', 'grass-colour', 'house-timber', 'house-plaster', 'house-thatch', 'house-stone', 'house-brick', 'garden-soil', 'bench-paint', 'cloth-fabric', 'grass-blade-shape', 'smooth-edge', 'bank-edge', 'step-edge', 'soil-border', 'grass-blades', 'sun-light', 'sky-light', 'ground-cell', 'ground', 'map-shape', 'camera-view', 'game-rules', 'game-interface'].map(i => i + ' not-ready'))
         expect(() => new Table({items: [base('a', {stage: 'done' as never})]})).toThrow(/no stage done/)
     })
     test('what is built is made of what is built, but for the game, which is under way', () => {
-        for (const i of data.items) if (i.from === 'table' && i.id !== 'game') for (const m of i.made ?? []) expect(t.get(m.item).from, i.id + ' > ' + m.item).toBe('table')
+        for (const i of data.items) if (i.from === 'table' && i.id !== 'gablecrown') for (const m of i.made ?? []) expect(t.get(m.item).from, i.id + ' > ' + m.item).toBe('table')
     })
     test('a picture names the parts of its item, and nothing that is none', () => {
         // (named by the picture itself: items/alone.ts; and those with a place in the field for a picture)
-        const elsewhere = ['ground-cell', 'ground', 'field', 'world', 'game'], unseen: Record<string, string[]> = {'flower-pot': ['clay']}
+        const elsewhere = ['ground-cell', 'pond', 'ground', 'field', 'world', 'gablecrown'], unseen: Record<string, string[]> = {'flower-pot': ['pot-clay']}
         for (const i of data.items) if (i.made?.length && !elsewhere.includes(i.id)) {
             const named = NAMES[i.id].map(n => n.id), own = named.filter(n => n.startsWith(i.id + '.'))
             for (const n of own) expect(i.settings, n).toHaveProperty(n.split('.')[1])
             expect(named.filter(n => !own.includes(n)).sort(), i.id).toEqual(i.made.map(m => m.item).filter(m => !unseen[i.id]?.includes(m)).sort())
         }
+    })
+    test('a name says what it is: the last word by its kind, no two alike, the id the same words', () => {
+        const material = /^(soil|colour|timber|plaster|thatch|stone|brick|iron|paint|glass|wood|bark|clay|glaze|fabric|water)$/
+        for (const i of data.items) {
+            expect(i.id).toBe(i.name.toLowerCase().replace(/ /g, '-'))
+            const last = i.id.split('-').pop()!
+            if (i.kind === 'material') expect(last, i.name).toMatch(material)
+            else if (i.code?.type === 'Shape' && !i.made) expect(last, i.name).toBe('shape')
+            else if (i.kind === 'shape') expect(last, i.name).toMatch(/^(edge|border)$/)
+            else expect(last, i.name).not.toMatch(/^(soil|colour|stone|paint|wood)$/)
+        }
+        expect(t.find('meadow-soil')!.name).toBe('Grass soil')
+        expect(new Set(data.items.flatMap(i => i.was ? [i.was] : [])).size).toBe(data.items.filter(i => i.was).length)
     })
     test('a wrong table says what is wrong', () => {
         expect(() => new Table({items: [base('a', {made: [{item: 'b'}]})]})).toThrow(/a is made of b/)
@@ -69,6 +82,6 @@ describe('the table', () => {
         expect(() => new Table({items: [base('a', {settings: {x: {value: 5, min: 0, max: 1, step: 0.1, label: 'X'}}})]})).toThrow(/a\.x/)
         expect(t.choice('ground-cell', 'shape')).toBe('square')
         expect(() => new Table({items: [base('a', {settings: {x: {value: 'round', options: ['square'], label: 'X'}}})]})).toThrow(/a\.x/)
-        expect(() => t.number('grass', 'colour')).toThrow(/no colour/)
+        expect(() => t.number('grass-blades', 'colour')).toThrow(/no colour/)
     })
 })

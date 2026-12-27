@@ -4,6 +4,8 @@ import {
 } from 'threepipe'
 import {borderOf, borderUniforms, both, box, circle, type Outline, Shares, way, without} from '../field/border.js'
 import {type Edge, Land, landLike, SAND_AT} from '../field/land.js'
+import {grainLike, grainMesh, scatter} from '../field/sand.js'
+import {heights, pond, waterMaterial, waterUniforms} from '../field/water.js'
 import {placeNames, seenBox} from './names.js'
 import type {Field} from '../field/field.js'
 import {random} from '../looklab/plants.js'
@@ -86,13 +88,13 @@ export class Alone {
         this._id = i.id
         if (!again) {
             // (a block of ground from the sunny side, an edge from its low side)
-            const land = ['ground', 'land', 'ground-cell', 'border'].includes(i.id)
-            this._turn = land || i.id.startsWith('edge-') ? -0.6 : 0.6
-            this._tilt = i.id === 'border' ? 0.95 : land ? 0.62 : 0.42
+            const land = ['ground', 'map-shape', 'ground-cell', 'soil-border', 'pond', 'water'].includes(i.id)
+            this._turn = land || i.id.endsWith('-edge') ? -0.6 : 0.6
+            this._tilt = i.id === 'soil-border' ? 0.95 : land ? 0.62 : 0.42
         }
-        if (!this.tags.length) { const l = i.id === 'land' ? this.piece!.land : null; this.tags = placeNames(i.id, this._object, this._box, l ? (x, z) => l.surface(x, z)[0] * TALLER : undefined) }
-        this._sun.intensity = i.id === 'sky' ? 0.0001 : this._table.number('sun', 'strength')
-        this._sky.intensity = i.id === 'sun' ? 0.0001 : this._table.number('sky', 'strength') * 1.4
+        if (!this.tags.length) { const l = i.id === 'map-shape' ? this.piece!.land : null; this.tags = placeNames(i.id, this._object, this._box, l ? (x, z) => l.surface(x, z)[0] * TALLER : undefined) }
+        this._sun.intensity = i.id === 'sky-light' ? 0.0001 : this._table.number('sun-light', 'strength')
+        this._sky.intensity = i.id === 'sun-light' ? 0.0001 : this._table.number('sky-light', 'strength') * 1.4
         return true
     }
 
@@ -170,7 +172,7 @@ export class Alone {
         }
         return m
     }
-    private _greens(): [string, string, string] { const t = this._table; return [t.colour('grass-green', 'deep'), t.colour('grass-green', 'sunny'), t.colour('grass-green', 'shade')] }
+    private _greens(): [string, string, string] { const t = this._table; return [t.colour('grass-colour', 'deep'), t.colour('grass-colour', 'sunny'), t.colour('grass-colour', 'shade')] }
 
     /** a flat piece and a ball of a material; its images in metres */
     private _swatch(m: PhysicalMaterial, across = 1.6) {
@@ -183,7 +185,7 @@ export class Alone {
 
     /** blades of grass on a square: as many as grow there */
     private _blades(side: number, count: number, whole = 1) {
-        const t = this._table, low = t.number('blade', 'low'), high = Math.max(low, t.number('blade', 'high')), width = t.number('blade', 'width'), lean = t.number('blade', 'lean'), r = random(5), p: number[] = [], c: number[] = [], n: number[] = []
+        const t = this._table, low = t.number('grass-blade-shape', 'low'), high = Math.max(low, t.number('grass-blade-shape', 'high')), width = t.number('grass-blade-shape', 'width'), lean = t.number('grass-blade-shape', 'lean'), r = random(5), p: number[] = [], c: number[] = [], n: number[] = []
         for (let i = 0; i < count; i++) {
             const one = count === 1, x = one ? 0 : (r() - 0.5) * side, z = one ? 0 : (r() - 0.5) * side, a = one ? 0 : r() * 6.283, w = width * (one ? 0.5 : 0.353 + r() * 0.294) * whole, h = (one ? (low + high) / 2 : low + r() * (high - low)) * whole, k = one ? 1 : 0.72 + r() * 0.5
             const lx = (one ? 0.25 : r() - 0.5) * h * lean, lz = (one ? 0 : r() - 0.5) * h * lean
@@ -198,7 +200,7 @@ export class Alone {
     }
 
     private _earth() {
-        const c = new Color(this._table.colour('bare-earth', 'colour'))
+        const c = new Color(this._table.colour('bare-soil', 'colour'))
         return this._mat('earth', {color: '#ffffff'}, {kind: KIND.green, ref: 0.15}, {
             parsFragmentSnippet: '', isCompatible: () => true, computeCacheKey: 'alone-earth-' + c.getHexString(), priority: -10,
             shaderExtender: (s: {fragmentShader: string}) => { s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\nlabGrass = 0.0; labBare = vec3(${[c.r, c.g, c.b].map(v => v.toFixed(5)).join(', ')});`) },
@@ -217,9 +219,29 @@ export class Alone {
     }
     private _border = borderUniforms()
     private _sand() {
-        this._border.borderSand.value.set(this._table.colour('sand', 'colour'))
+        this._border.borderSand.value.set(this._table.colour('sand-soil', 'colour'))
+        this._border.sandRipple.value = this._table.number('sand-soil', 'ripple')
+        this._border.sandApart.value = this._table.number('sand-soil', 'apart')
         const map = this._lawn().map
-        return this._mat('border', {color: this._table.colour('meadow-soil', 'colour'), map}, {kind: KIND.green, ref: 0.15, greens: this._greens()}, borderOf(this._border))
+        return this._mat('border', {color: this._table.colour('grass-soil', 'colour'), map}, {kind: KIND.green, ref: 0.15, greens: this._greens()}, borderOf(this._border))
+    }
+    private _wet = waterUniforms()
+    private _waterMat?: PhysicalMaterial
+    /** a sheet of water so many metres a side at a level, over ground of those heights */
+    private _water(bed: Outline, side: number, level: number) {
+        const t = this._table, u = this._wet
+        u.waterBed.value?.dispose()
+        u.waterBed.value = heights(bed, [-side / 2, -side / 2], side, 256)
+        u.waterFrom.value.setScalar(-side / 2)
+        u.waterSize.value = side
+        u.waterLevel.value = level
+        u.waterDeep.value.set(t.colour('water', 'deep'))
+        u.waterPale.value.set(t.colour('water', 'pale'))
+        u.waterSand.value.set(t.colour('sand-soil', 'colour'))
+        u.waterClear.value = t.number('water', 'clear')
+        u.waterFoam.value = t.number('water', 'foam')
+        this._waterMat ??= waterMaterial(u)
+        return new Mesh(new BoxGeometry(side, 0.001, side).translate(0, level, 0), this._waterMat)
     }
     /** the border by its cells, or sand all over */
     private _meet(shares: Shares, over?: Outline, from?: [x: number, z: number]) {
@@ -228,20 +250,20 @@ export class Alone {
         u.borderMap.value = shares.texture(Math.min(shares.cell > 2 ? 6 : 8, 512 / side), over)
         u.borderFrom.value.set(...from ?? [-side / 2, -side / 2] as [number, number])
         u.borderSize.value = side
-        u.borderFade.value = t.number('border', 'fade')
-        u.borderRough.value = t.number('border', 'rough')
-        u.borderWave.value = t.number('border', 'wave')
+        u.borderFade.value = t.number('soil-border', 'fade')
+        u.borderRough.value = t.number('soil-border', 'rough')
+        u.borderWave.value = t.number('soil-border', 'wave')
         return this._sand()
     }
     private _lawn() {
         const f = this._field, map = f.soilMap
         // (the field's own image: it is given the same when it is next shown)
-        map.repeat.setScalar(1 / this._table.number('meadow-soil', 'repeat'))
-        return this._mat('lawn', {color: this._table.colour('meadow-soil', 'colour'), map}, {kind: KIND.green, ref: 0.15, greens: this._greens()})
+        map.repeat.setScalar(1 / this._table.number('grass-soil', 'repeat'))
+        return this._mat('lawn', {color: this._table.colour('grass-soil', 'colour'), map}, {kind: KIND.green, ref: 0.15, greens: this._greens()})
     }
 
     /** a block cut out of a land: its top lawn, its steep parts and its sides earth */
-    private _block(land: Land, x0: number, z0: number, x1: number, z1: number, n: number, under: number, up = 1, top = this._lawn()) {
+    private _block(land: {surface(x: number, z: number): ArrayLike<number>}, x0: number, z0: number, x1: number, z1: number, n: number, under: number, up = 1, top = this._lawn()) {
         const p: number[] = [], uv: number[] = [], tops: number[] = [], sides: number[] = [], h = (x: number, z: number) => land.surface(x, z)[0] * up, at = (i: number, j: number) => [x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * j / n]
         let low = Infinity
         for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const [x, z] = at(i, j), y = h(x, z); low = Math.min(low, y); p.push(x, y, z); uv.push(x, z) }
@@ -297,34 +319,55 @@ export class Alone {
     private _make(i: Item): Object3D | null | undefined {
         const t = this._table
         switch (i.id) {
-        case 'meadow-soil': return this._swatch(this._lawn(), 3.2)
-        case 'bare-earth': return this._swatch(this._earth())
-        case 'sand': return this._swatch(this._meet(new Shares([1, 1, 1, 1], 2, 2)))
-        case 'border': {
+        case 'grass-soil': return this._swatch(this._lawn(), 3.2)
+        case 'bare-soil': return this._swatch(this._earth())
+        case 'sand-soil': return this._swatch(this._meet(new Shares([1, 1, 1, 1], 2, 2)))
+        case 'sand-grains': { const l = grainLike(t); return grainMesh(scatter(l, 1), l) }
+        // (a worn one, ten times its size; and one of each colour)
+        case 'sand-grain-shape': { const l = grainLike(t); return grainMesh([{x: 0, z: 0, across: l.large * 10, colour: 0}, {x: l.large * 8, z: 0, across: l.small * 10, colour: 0}], l) }
+        case 'sand-grain-colour': { const l = grainLike(t); return grainMesh([0, 1, 2].map(k => ({x: (1 - k) * 0.6, z: 0, across: 0.5, colour: k})), l) }
+        case 'water': {
+            // a square of it, from the shore on one side to deep on the other
+            const m = this._water(x => -Math.max(0, (2 - x) * 0.6), 4, 0)
+            return m
+        }
+        case 'pond': {
+            const w = t.number('pond', 'across'), side = w * 1.5, {bed, sandy, level, inside} = pond({shape: t.choice('pond', 'shape'), across: w, depth: t.number('pond', 'depth'), shore: t.number('pond', 'shore'), under: t.number('pond', 'under'), sand: t.number('pond', 'sand')}), half = side / 2, o = this._block({surface: (x, z) => [bed(x, z)]}, -half, -half, half, half, 150, w * 0.05, 1, this._meet(new Shares([0, 0, 0, 0], 2, half), t.number('pond', 'sand') > 0 ? (x, z) => sandy(x - half, z - half) : undefined))
+            // (the sheet ends inside the block: the ground is over it there)
+            const sheet = this._water(bed, side * 0.94, level), at = new Vector3(0, level, 0)
+            o.add(sheet)
+            for (let x = -half, far = 0; x < half; x += w / 20) for (let z = -half; z < half; z += w / 20) if (inside(x, z) > far) { far = inside(x, z); at.set(x, level, z) }
+            // (along a line toward the one who looks: where its sand is, and where that ends)
+            const edge = (of: Outline) => { let r = half; while (r > 0 && of(-r * 0.56, -r * 0.83) < 0) r -= side / 200; return r }, rim = edge(sandy), dry = edge((x, z) => level - bed(x, z)), mid = (rim + dry) / 2, on = (r: number) => new Vector3(-r * 0.56, bed(-r * 0.56, -r * 0.83), -r * 0.83)
+            this.tags.push({id: 'water', at}, {id: 'grass-soil', at: new Vector3(half * 0.8, 0, half * 0.8)}, {id: 'bare-soil', at: new Vector3(-half * 0.1, -w * 0.05, -half)})
+            if (t.number('pond', 'sand') > 0) this.tags.push({id: 'sand-soil', at: on(mid)}, {id: 'soil-border', at: on(rim)})
+            return o
+        }
+        case 'soil-border': {
             const c = t.number('ground-cell', 'size'), half = GROUND_PIECE / 2 * c, l = new Land({...landLike(t), size: 20 * c, rolling: 0, hill: 0, terrace: 0, hollow: 0}, false)
             const shares = new Shares(this.cells, GROUND_PIECE, c), over = this.exact.size ? [...this.exact].map(k => Alone.EXACT[k](GROUND_PIECE * c)).reduce(both) : undefined, top = this._meet(shares, over), o = this._block(l, -half, -half, half, half, 20, c * 0.2, 1, top)
             o.add(this._lines(l, half, false))
             // (each named well inside its own side; not at all where there is none of it)
-            const inside = {'sand': {far: 0.1, at: new Vector3()}, 'meadow-soil': {far: 0.1, at: new Vector3()}}
+            const inside = {'sand-soil': {far: 0.1, at: new Vector3()}, 'grass-soil': {far: 0.1, at: new Vector3()}}
             for (let z = 1; z < GROUND_PIECE; z++) for (let x = 1; x < GROUND_PIECE; x++) {
-                const m = Math.max(shares.at(x * c, z * c)[1], over?.(x * c, z * c) ?? -Infinity), rim = Math.min(x, z, GROUND_PIECE - x, GROUND_PIECE - z) * c, s = inside[m > 0 ? 'sand' : 'meadow-soil'], far = Math.min(Math.abs(m), rim)
+                const m = Math.max(shares.at(x * c, z * c)[1], over?.(x * c, z * c) ?? -Infinity), rim = Math.min(x, z, GROUND_PIECE - x, GROUND_PIECE - z) * c, s = inside[m > 0 ? 'sand-soil' : 'grass-soil'], far = Math.min(Math.abs(m), rim)
                 if (far > s.far) { s.far = far; s.at.set(x * c - half, 0, z * c - half) }
             }
             for (const [id, s] of Object.entries(inside)) if (s.far > 0.1) this.tags.push({id, at: s.at})
             return o
         }
-        case 'grass-green': return this._swatch(this._mat('green', {color: '#6a7d4c'}, {kind: KIND.green, ref: 0.17, greens: this._greens()}))
-        case 'blade': return this._blades(0, 1)
-        case 'grass': return this._blades(1, Math.round(t.number('grass', 'perMetre')))
-        case 'sun': case 'sky': return new Mesh(new SphereGeometry(1, 64, 40), this._mat('white', {color: '#f3efe8', roughness: 1}, {kind: KIND.plain}))
-        case 'edge-smooth': case 'edge-bank': case 'edge-step': return this._down(i.id.slice(5) as Edge, 3.5, 1.5)
+        case 'grass-colour': return this._swatch(this._mat('green', {color: '#6a7d4c'}, {kind: KIND.green, ref: 0.17, greens: this._greens()}))
+        case 'grass-blade-shape': return this._blades(0, 1)
+        case 'grass-blades': return this._blades(1, Math.round(t.number('grass-blades', 'perMetre')))
+        case 'sun-light': case 'sky-light': return new Mesh(new SphereGeometry(1, 64, 40), this._mat('white', {color: '#f3efe8', roughness: 1}, {kind: KIND.plain}))
+        case 'smooth-edge': case 'bank-edge': case 'step-edge': return this._down(i.id.slice(0, -5) as Edge, 3.5, 1.5)
         case 'ground-cell': {
             // a cell and a lower neighbour, for each of its ways down (alone it would have none), the step in front
             const c = t.number('ground-cell', 'size'), o = new Object3D(), high = t.number('ground-cell', 'step')
             // (the lower end of the last one is sand)
             const sandy = this._meet(new Shares(Array.from({length: 64}, (_, k) => k % 8 < 4 ? 1 : 0), 8, c / 2), undefined, [-2 * c, -0.3 * c])
-            ;(['step', 'bank', 'smooth'] as const).forEach((e, k) => { const b = this._down(e, c, c / 2, k === 2 ? sandy : undefined); b.position.z = (k - 1) * c * 1.7; o.add(b); this.tags.push({id: 'edge-' + e, at: new Vector3(c * 0.55, high + c * 0.12, b.position.z)}) })
-            this.tags.push({id: 'meadow-soil', at: new Vector3(-c * 0.7, 0, -c * 1.7)}, {id: 'bare-earth', at: new Vector3(0, high / 2, -c * 1.9)}, {id: 'sand', at: new Vector3(-c * 0.7, 0, c * 1.7)}, {id: 'border', at: new Vector3(0, high * 0.5, c * 1.25)})
+            ;(['step', 'bank', 'smooth'] as const).forEach((e, k) => { const b = this._down(e, c, c / 2, k === 2 ? sandy : undefined); b.position.z = (k - 1) * c * 1.7; o.add(b); this.tags.push({id: e + '-edge', at: new Vector3(c * 0.55, high + c * 0.12, b.position.z)}) })
+            this.tags.push({id: 'grass-soil', at: new Vector3(-c * 0.7, 0, -c * 1.7)}, {id: 'bare-soil', at: new Vector3(0, high / 2, -c * 1.9)}, {id: 'sand-soil', at: new Vector3(-c * 0.7, 0, c * 1.7)}, {id: 'soil-border', at: new Vector3(0, high * 0.5, c * 1.25)})
             return o
         }
         case 'ground': {
@@ -345,8 +388,8 @@ export class Alone {
             this.tags.push({id: 'ground-cell', at: new Vector3(-c * 1.5, l.surface(-c * 1.5, -c * 3.5)[0], -c * 3.5)})
             return o
         }
-        case 'land': { const s = t.number('land', 'size') / 2; const l = new Land(landLike(t), false); this.piece = {land: l, from: 0, cells: l.n}; return this._block(l, -s, -s, s, s, 128, 6, TALLER, this._meet(new Shares([0, 0, 0, 0], 2, s), l.like.sand > 0 ? circle(SAND_AT[0] + s, SAND_AT[1] + s, l.like.sand) : undefined)) }
-        case 'field': case 'world': case 'view': case 'game': case 'rules': case 'interface': return null
+        case 'map-shape': { const s = t.number('map-shape', 'size') / 2; const l = new Land(landLike(t), false); this.piece = {land: l, from: 0, cells: l.n}; return this._block(l, -s, -s, s, s, 128, 6, TALLER, this._meet(new Shares([0, 0, 0, 0], 2, s), l.like.sand > 0 ? circle(SAND_AT[0] + s, SAND_AT[1] + s, l.like.sand) : undefined)) }
+        case 'field': case 'world': case 'camera-view': case 'gablecrown': case 'game-rules': case 'game-interface': return null
         default: return undefined
         }
     }
