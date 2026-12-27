@@ -1,7 +1,7 @@
 {
     "name": "@threepipe/plugin-annotations",
     "description": "3D annotations for ThreePipe: numbered markers on objects with a title, a text and a camera view, saved in the scene",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "dependencies": {
         "threepipe": "file:./../../src/"
     },
