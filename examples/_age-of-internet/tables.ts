@@ -1,14 +1,14 @@
 /** Shows the tables of `data.ts` as a page. Nothing is written twice: what is here is what the game runs on */
 import {FLOWS, Flow, HOUR, Needs, NPCS, PEOPLE, PLACES, ResourceId, RESOURCES, TICKS, TypeId, TYPES, VISITORS, What} from './data.js'
-import {groups, kinds, trait} from './engine.js'
+import {amount, groups, kinds, things, trait} from './engine.js'
 
 const esc = (s: unknown) => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`)
 const nameOf = (w: What) => (w in RESOURCES ? RESOURCES[w as ResourceId] : TYPES[w as TypeId]).name
 const flows = Object.values(FLOWS) as Flow[], items = Object.keys(RESOURCES) as ResourceId[], types = Object.keys(TYPES) as TypeId[]
 const light = (color: string) => parseInt(color.slice(1, 3), 16) * 0.3 + parseInt(color.slice(3, 5), 16) * 0.6 + parseInt(color.slice(5, 7), 16) * 0.1 > 150
-const pill = (w: What, n?: number | string) => {
+const pill = (w: What, n?: number | string, name = nameOf(w)) => {
     const color = trait(w, 'color') ?? '#a9b1b3'
-    return `<span class="pill" style="background:${color};color:${light(color) ? '#10201f' : '#fff'}">${n !== undefined ? n + ' ' : ''}${esc(nameOf(w))}</span>`
+    return `<span class="pill" style="background:${color};color:${light(color) ? '#10201f' : '#fff'}">${n !== undefined ? n + ' ' : ''}${esc(name)}</span>`
 }
 const pills = (a: Needs) => Object.entries(a).map(([k, n]) => pill(k as What, n)).join(' ') || '<span class="none">Nothing</span>'
 const seconds = (ticks: number) => `${Math.round(ticks / TICKS)} s`
@@ -23,11 +23,16 @@ const way = (w: What): TypeId[] => groups(w).length ? [...way(groups(w)[0]), gro
 const also = (w: What) => groups(w).length > 1 && `also in ${groups(w).slice(1).map(nameOf).join(', ')}`
 const says = (w: What) => {
     const o = w in RESOURCES ? RESOURCES[w as ResourceId] : TYPES[w as TypeId]
-    return [o.price && `${o.price} cash${(trait(w, 'pack') ?? 1) > 1 ? ` for ${trait(w, 'pack')}` : ''}`, o.speeds && `whoever owns one works ${o.speeds} times as fast`, o.personal && `part of a person, 0 to ${o.most}`, o.perHour && `${Math.round(o.perHour * 10) / 10} every hour`, o.speedAt && `work speed ${o.speedAt.map(([v, n]) => `${n * 100}% at ${v}`).join(', ')}`, also(w)].filter(Boolean).join(', ')
+    return [o.price && `${o.price} cash${(trait(w, 'pack') ?? 1) > 1 ? ` for ${trait(w, 'pack')}` : ''}`, o.speeds && `whoever owns one works ${o.speeds} times as fast`, o.personal && 'what everybody has a level of'].filter(Boolean).join(', ')
+}
+/** A thing is shown in each of its groups. In people it goes by the name of its level */
+const leaf = (r: ResourceId, inside: TypeId) => {
+    const level = trait(inside, 'personal') && trait(r, 'level')
+    return `<li>${pill(r, undefined, level || undefined)} <small>${esc(level && groups(r)[0] !== inside ? `how much ${nameOf(r).toLowerCase()} somebody has` : says(r))}</small></li>`
 }
 const branch = (inside?: TypeId): string => {
-    const all: What[] = [...types.filter(t => groups(t)[0] === inside), ...inside ? items.filter(r => groups(r)[0] === inside) : []]
-    return all.length ? `<ul>${all.map(w => `<li>${w in RESOURCES ? pill(w) : `<b>${esc(nameOf(w))}</b>`} <small>${esc(says(w))}</small>${w in RESOURCES ? '' : branch(w as TypeId)}</li>`).join('')}</ul>` : ''
+    const inner = types.filter(t => groups(t)[0] === inside).map(t => `<li><b>${esc(nameOf(t))}</b> <small>${esc(says(t))}</small>${branch(t)}</li>`), leaves = inside ? items.filter(r => groups(r).includes(inside)).map(r => leaf(r, inside)) : []
+    return inner.length + leaves.length ? `<ul>${[...inner, ...leaves].join('')}</ul>` : ''
 }
 
 // ── resources ────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -35,19 +40,36 @@ const branch = (inside?: TypeId): string => {
 const asks = (needs: Needs, r: ResourceId) => kinds(r).some(k => k in needs)
 function comesFrom(r: ResourceId): string {
     const places = Object.values(PLACES).filter(p => p.start?.[r]).map(p => `${p.start![r]} at the start: ${p.name.toLowerCase()}`), work = flows.filter(f => f.kind === 'make' && r in f.gives).map(f => f.does)
-    return [...work, ...places, ...r === 'cash' ? ['Selling. New cash comes with visitors from the town'] : []].join('. ')
+    return [...work, ...places, ...r === 'cash' ? ['Selling. New cash comes with visitors from the town'] : r === 'energy' ? ['Sleeping, and a little from resting'] : []].join('. ')
 }
-const usedFor = (r: ResourceId) => [...flows.filter(f => f.kind !== 'move' && asks(f.takes, r)).map(f => f.does), ...r === 'cash' ? ['Paying'] : trait(r, 'speedAt') ? ['Working fast'] : trait(r, 'price') ? ['Selling'] : []].join('. ')
+const usedFor = (r: ResourceId) => [...flows.filter(f => f.kind !== 'move' && asks(f.takes, r)).map(f => f.does), ...r === 'cash' ? ['Paying'] : trait(r, 'speedAt') ? ['Working fast'] : trait(r, 'walkAt') ? ['Walking fast'] : trait(r, 'price') ? ['Selling'] : []].join('. ')
+
+// ── levels ───────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+const levels = things('person')
+const byHour = (r: ResourceId, up: boolean) => {
+    const o = trait(r, 'perHour'), all = o === undefined ? [] : typeof o === 'number' ? [['every hour', o] as const] : Object.entries(o).map(([k, n]) => [`an hour ${k}`, n] as const)
+    return all.filter(([, n]) => n > 0 === up).map(([k, n]) => `${n > 0 ? '+' : '−'}${Math.abs(n)} ${k}`)
+}
+const by = (f: Flow, r: ResourceId, up: boolean) => f.kind === 'make' && (up ? r in f.gives && `+${f.gives[r]} ${f.does.toLowerCase()}` : asks(f.takes, r) && `−${Object.entries(f.takes).find(([k]) => kinds(r).includes(k as What))![1]} ${f.does.toLowerCase()}`)
+const line = (l: [number, number][] | undefined, what: string) => l ? [`${what} ${l.map(([v, n]) => `${n * 100}% at ${v}`).join(', ')}`] : []
+const levelRows = levels.map(r => [
+    pill(r, undefined, trait(r, 'level')), trait(r, 'most') ? `0 to ${trait(r, 'most')}` : 'No limit',
+    [...flows.map(f => by(f, r, true)).filter(Boolean), ...byHour(r, true), ...r === 'cash' ? ['Selling something'] : []].join('<br>'),
+    [...byHour(r, false), ...flows.map(f => by(f, r, false)).filter(Boolean), ...r === 'cash' ? ['Buying something'] : []].join('<br>'),
+    [...line(trait(r, 'speedAt'), 'Work speed'), ...line(trait(r, 'walkAt'), 'Walking speed'), ...r === 'energy' ? ['No work at 0'] : r === 'cash' ? ['Nothing to buy food with'] : []].join('<br>'),
+])
 
 // ── people ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const one = NPCS[0], {life} = one, craft = FLOWS[one.craft], ownsOne = {...PEOPLE[one.kind].owns, ...one.owns}
-const you = 'You decide'
+const you = 'You decide', itemsOf = (a: Needs): Needs => Object.fromEntries(Object.entries(a).filter(([k]) => !trait(k as What, 'personal')))
 const people = [
     ['Controlled by', 'You', 'The game, after the plan of a day'],
     ['How many', '1', `${NPCS.length} (${NPCS.map(n => esc(n.name)).join(', ')})`],
-    ['Owns at the start', pills(PEOPLE.main.owns), pills(ownsOne)],
-    ['Work speed', 'From energy', `The same, times ${TYPES.computers.speeds} with a computer`],
+    ...levels.map(k => [`${trait(k, 'level')} at the start`, String(amount(PEOPLE.main.owns, k)), String(amount(ownsOne, k))]),
+    ['Items at the start', pills(itemsOf(PEOPLE.main.owns)), pills(itemsOf(ownsOne))],
+    ['Work speed', 'From the food level', `The same, times ${TYPES.computers.speeds} with a computer`],
     ['Makes', pills(FLOWS.build.gives), `${pills(craft.gives)} in ${seconds(craft.steps.reduce((a, o) => a + o.ticks, 0))}`],
     ['Sure about a computer', '–', `After looking ${one.sure === 1 ? 'once' : one.sure + ' times'}`],
     ['Gets up', you, clock(life.wakes)], ['Goes out', you, life.out.map(([a, b]) => `${clock(a)} to ${clock(b)}`).join(', ')], ['Has dinner', you, clock(life.dinner)],
@@ -62,8 +84,9 @@ const flowRows = (Object.entries(FLOWS) as [string, Flow][]).map(([id, f]) => {
 })
 
 document.getElementById('all')!.innerHTML = `
-<h2>Types of resources</h2><p>A type is a group. It can be inside another one, and something can be in several. What is true for a type is true for everything in it.</p><div class="tree">${branch()}</div>
-<h2>Resources</h2>${table(['', 'Type', 'Price', 'Comes from', 'Used for'], items.map(r => [pill(r), esc([way(r).map(nameOf).join(' › '), also(r)].filter(Boolean).join(', ')), trait(r, 'price') ? `${trait(r, 'price')} cash${(trait(r, 'pack') ?? 1) > 1 ? ` for ${trait(r, 'pack')}` : ''}` : '–', esc(comesFrom(r)), esc(usedFor(r))]), true)}
+<h2>Everything is an item</h2><p>Items are in groups, and groups can be in other groups. An item can be in several. What is true for a group is true for everything in it.</p><div class="tree">${branch()}</div>
+<h2>Levels</h2><p>What every person has some of.</p>${table(['', 'Scale', 'Goes up', 'Goes down', 'When it is low'], levelRows, true)}
+<h2>Items</h2>${table(['', 'Group', 'Price', 'Comes from', 'Used for'], items.filter(r => groups(r)[0] !== 'person').map(r => [pill(r), esc([way(r).map(nameOf).join(' › '), also(r)].filter(Boolean).join(', ')), trait(r, 'price') ? `${trait(r, 'price')} cash${(trait(r, 'pack') ?? 1) > 1 ? ` for ${trait(r, 'pack')}` : ''}` : '–', esc(comesFrom(r)), esc(usedFor(r))]), true)}
 <h2>People</h2><p>${esc(PEOPLE.npc1.name)} stands for everybody else. The numbers are the ones of ${esc(one.name)}.</p>${table(['', PEOPLE.main.name, PEOPLE.npc1.name], people)}
-<h2>Flows</h2><p>What turns one thing into another. The times are for normal speed.</p>${table(['', 'What happens', 'Time'], flowRows)}
+<h2>Flows</h2><p>What turns items into others. The times are for normal speed.</p>${table(['', 'What happens', 'Time'], flowRows)}
 <h3>Buying and selling</h3><p>Everything with a price can be bought from whoever makes it. Visitors bring ${PEOPLE.visitor.owns.cash} cash each, come between ${VISITORS.from}:00 and ${VISITORS.to}:00, and buy up to ${VISITORS.buys} things. One hour is ${HOUR / TICKS} seconds.</p>`

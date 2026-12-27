@@ -1,8 +1,8 @@
 import {_testFinish, _testStart} from 'threepipe'
 import {Sound} from '../_age-of-internet-fight/sound.js'
 import {
-    amount, can, canMake, canMove, canPlace, clock, count, createGame, DAY, energyOf, FLOWS, Game, GameEvent, GARAGE, grower, HEAP, HOMES, hourOf, isA, isInside, isLow, isOpen, isOut,
-    isResting, lifeOf, likes, Make, Npc, NPCS, onGrass, onStand, Order, owns, packOf, needs, packs, Person, PIECES, PLACES, planned, Point, priceOf, progress, RESOURCES, step, TICKS, TIME, tooTired, VISITORS,
+    amount, can, canMake, canMove, canPlace, clock, count, createGame, DAY, energyOf, fedOf, FLOWS, Game, GameEvent, GARAGE, grower, HEAP, HOMES, hourOf, isA, isInside, isLow, isOpen, isOut,
+    isResting, isTired, isTooHard, lifeOf, likes, Make, Npc, NPCS, onGrass, onStand, Order, owns, packOf, packs, Person, PIECES, PLACES, planned, Point, priceOf, progress, RESOURCES, step, TICKS, TIME, VISITORS, walkSpeed,
     waiting, wantsMeal, waresOf, workSpeed,
 } from './sim.js'
 import {GameView} from './view.js'
@@ -17,8 +17,6 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 /** What a computer costs */
 const PRICE = priceOf('computers')
 const cashOf = (p: Person) => amount(p.has, 'money'), foodOf = (p: Person) => amount(p.has, 'food'), scrapOf = (g: Game) => count(g.places.heap, 'computerParts'), tvsOf = (g: Game) => count(g.places.garage, 'computerParts')
-/** What a job takes out of you */
-const ENERGY = {build: needs('build', true).energy ?? 0, stand: needs('stand', true).energy ?? 0}
 const PIECE_SAYS: Record<typeof PIECES[number], string> = {
     board: 'You put in the board with the chips. It does the thinking.',
     power: 'You put in the power supply.',
@@ -38,7 +36,7 @@ function says(g: Game): string {
         if (!u.busy) return 'You go to the stand.'
         return s!.work.step < 2 ? 'You build a table.' : 'You put up a sign: for sale.'
     }
-    if (u.asleep) return 'You sleep until seven. Tap anything to get up.'
+    if (u.asleep) return `You sleep until ${hourOf(g) >= 7 && hourOf(g) < 20 ? 'you are rested' : 'seven'}. Tap anything to get up.`
     if (u.job === 'sleep') return 'You go to bed.'
     if (u.job === 'eat') return u.lift ? 'You eat.' : 'You go to your food.'
     if (u.job === 'buy') return u.lift ? 'You buy a bag of apples.' : `You go to ${grower(g).name} to buy food.`
@@ -62,7 +60,8 @@ function says(g: Game): string {
     if (takes) return `Sold for ${PRICE} cash! ${takes.name} takes the computer home.`
     if (held) return `You are holding ${RESOURCES[held].one}. Tap the garage to go on.`
     if (b.ready) return 'A finished computer is on your bench. Tap the garage to carry it out.'
-    if (Object.keys(b.lies).length) return `What you need lies on your bench. ${tooTired(g, 'build') ? `You need ${ENERGY.build} energy to begin: ${foodOf(u) ? 'eat' : 'sleep'} first.` : 'Tap the garage to go on.'}`
+    if (isTired(u)) return 'You are very tired. Rest a while, or go to sleep.'
+    if (Object.keys(b.lies).length) return 'What you need lies on your bench. Tap the garage to go on.'
     if (b.work) return 'Your computer is not finished. Tap the garage to go on.'
     if (s && !isOpen(g)) return 'Your stand is not finished. Tap it to go on.'
     if (grass) return s ? 'A computer still stands on the grass. Tap your stand to put it there.' : 'It works, and here it stands. But nobody knows that it is for sale.'
@@ -124,10 +123,10 @@ const speedOf = (p: Person) => `${Math.round(workSpeed(p) * 100)}%`
 function day(n: Npc, g: Game): string {
     const life = lifeOf(n), hour = hourOf(g), what = waresOf(n), {does, most} = doesOf(n)
     const now = n.doing === 'sleeps' ? 'Sleeps' : n.doing === 'bed' ? 'Goes to bed' : n.doing === 'eats' ? planned(life, hour) >= life.dinner ? 'Eats dinner' : 'Eats breakfast'
-        : n.doing === 'home' ? isResting(life, hour) ? 'Rests after dinner' : packs(n, what) >= most! ? 'Has enough to sell, and waits for buyers' : `${does}: ${Math.floor(progress(n.work) * 100)}%`
+        : n.doing === 'home' ? isResting(life, hour) ? 'Rests after dinner' : n.tired ? 'Is tired, and rests' : packs(n, what) >= most! ? 'Has enough to sell, and waits for buyers' : `${does}: ${Math.floor(progress(n.work) * 100)}%`
             : n.doing === 'strolls' ? outing(n, g) : n.doing === 'shops' || n.doing === 'buys' ? `Buys ${RESOURCES[waresOf(g.npcs[n.to])].one} from ${NPCS[n.to].name}`
                 : n.doing === 'back' || n.doing === 'brings' ? 'Goes home' : 'At your stand'
-    return `${now}\nEnergy ${Math.round(energyOf(n))} of 100, work speed ${speedOf(n)}\nUp ${hours(life.wakes)}, out ${life.out.map(([a, b]) => `${hours(a)} to ${hours(b)}`).join(' and ')}, dinner ${hours(life.dinner)}, bed ${hours(life.sleeps)}`
+    return `${now}\nFood level ${Math.round(fedOf(n))}, energy ${Math.round(energyOf(n))}, work speed ${speedOf(n)}\nUp ${hours(life.wakes)}, out ${life.out.map(([a, b]) => `${hours(a)} to ${hours(b)}`).join(' and ')}, dinner ${hours(life.dinner)}, bed ${hours(life.sleeps)}`
 }
 /** `neighbourHas`: who they visit owns a computer */
 function talk(n: Npc, asked: boolean, neighbourHas = false): string {
@@ -182,15 +181,16 @@ async function init() {
         own = false
         queue.push({type: 'sell', to})
     }
-    /** Says so, when a job would take more energy than you have */
-    const tired = (job: 'build' | 'stand') => {
-        if (!tooTired(game, job)) return false
-        note = `You need ${ENERGY[job]} energy for that, and have ${Math.floor(energyOf(game.you))}. ${foodOf(game.you) ? 'Eat something first.' : 'A night of sleep gives you some.'}`
+    /** Says so, when you are too tired for a job */
+    const tired = (job: 'build' | 'stand' | 'fetch' | 'stock') => {
+        if (!isTooHard(game, job)) return false
+        note = 'You are too tired for that. Rest a while, or go to sleep.'
         noteUntil = performance.now() + 5000
         return true
     }
     const fetch = () => {
         own = false
+        if (tired('fetch')) return
         if (canMove(game, 'fetch')) queue.push({type: 'fetch'})
         else {
             note = scrapOf(game) ? 'There is no room for more old TVs in your garage. Build a computer first.' : 'There are no old TVs left on the heap.'
@@ -208,8 +208,8 @@ async function init() {
         if (view.onStand(game.stand, p.x, p.y) && !(isOpen(game) && !onGrass(game))) {
             own = false
             sound.play('select')
-            if (isOpen(game)) queue.push({type: 'stock'})
-            else if (!tired('stand')) queue.push({type: 'stand'})
+            const type = isOpen(game) ? 'stock' : 'stand'
+            if (!tired(type)) queue.push({type})
             return
         }
         if (view.onHeap(p.x, p.y)) {
@@ -333,16 +333,19 @@ async function init() {
         bar.hidden = !part
         ;(bar.firstElementChild as HTMLElement).style.width = part * 100 + '%'
         const to = buyer(), all = game.npcs.every(n => owns(n, 'computers'))
-        const hour = hourOf(game), you = game.you, omar = grower(game), sells = waresOf(omar), energy = energyOf(you)
+        const hour = hourOf(game), you = game.you, omar = grower(game), sells = waresOf(omar)
         $('clock').textContent = `Day ${Math.floor(clock(game) / DAY) + 1}, ${hours(hour)}`
         $('food').textContent = String(foodOf(you))
         $('eat').classList.toggle('due', foodOf(you) > 0 && wantsMeal(you) && you.job !== 'eat')
-        $('sleep').classList.toggle('due', (hour >= 22 || hour < 5) && you.job !== 'sleep')
-        const low = isLow(you, 'energy'), scale = $('energy')
-        scale.className = 'paper' + (low ? ' low' : wantsMeal(you) ? ' half' : '')
-        scale.querySelector('u')!.style.width = energy + '%'
-        const speedNow = `Energy ${Math.round(energy)}${low ? `, work speed ${speedOf(you)}` : ''}`
-        if (scale.firstElementChild!.textContent !== speedNow) scale.firstElementChild!.textContent = speedNow
+        $('sleep').classList.toggle('due', (hour >= 22 || hour < 5 || isLow(you, 'energy')) && you.job !== 'sleep')
+        // your body: how full, and how awake
+        const slow = Math.round(walkSpeed(you) * 100)
+        for (const [id, name, value, half, much] of [['fed', 'Food level', fedOf(you), wantsMeal(you), `work ${speedOf(you)}`], ['energy', 'Energy', energyOf(you), energyOf(you) < 50, `walk ${slow}%`]] as const) {
+            const scale = $(id), low = isLow(you, id), says_ = `${name} ${Math.round(value)}${low ? `: ${much}` : ''}`
+            scale.className = low ? 'low' : half ? 'half' : ''
+            scale.querySelector('u')!.style.width = value + '%'
+            if (scale.firstElementChild!.textContent !== says_) scale.firstElementChild!.textContent = says_
+        }
         // food: when you ask who sells it, or have one meal left
         const wantsFood = asked === omar.id && time * 1000 < askedUntil || foodOf(you) < 2
         const bag = `Buy a bag of ${RESOURCES[sells].name.toLowerCase()} for ${priceOf(sells)} cash: ${packOf(sells)} meals`
@@ -361,7 +364,7 @@ async function init() {
         if (to >= 0 && offer.textContent !== deal) offer.textContent = deal
         again.hidden = !!game.you.job || !(all || !canMake(game) && !scrapOf(game) && !(onGrass(game) + onStand(game)) && !game.npcs.some(n => n.spot >= 0 || n.doing === 'brings'))
         // the hand taps the garage when that is what to do next
-        const next = !game.you.job && !game.you.path.length && (empty || canMake(game)) && !all && time * 1000 > askedUntil && !onGrass(game) && !onStand(game) && !placing && !game.npcs.some(n => n.doing === 'brings')
+        const next = !game.you.job && !isTired(game.you) && !game.you.path.length && (empty || canMake(game)) && !all && time * 1000 > askedUntil && !onGrass(game) && !onStand(game) && !placing && !game.npcs.some(n => n.doing === 'brings')
         hand.toggleAttribute('hidden', !next)
         if (next) {
             const at = empty ? view.page(HEAP.x + HEAP.w / 2, HEAP.y + HEAP.h, 0.6) : view.page(GARAGE.x + GARAGE.w * 0.72, GARAGE.y + GARAGE.h, 1.6)
@@ -416,11 +419,7 @@ async function init() {
         if (e === 'made') sound.play('free')
         else if (e === 'stand' || e === 'put' && game.you.job !== 'fetch') sound.play('hire')
         else if (e === 'asks') sound.play('order')
-        else if (e === 'laid') {
-            sound.play('click')
-            const cost = game.you.job === 'stand' ? ENERGY.stand : ENERGY.build
-            if (cost && (game.you.job === 'stand' ? game.stand?.work : game.bench.work)) rise('you', `−${cost} energy`)
-        } else if (e === 'tired') sound.play('lost')
+        else if (e === 'tired') sound.play('lost')
         else if (e === 'sold') {
             sound.play('sale')
             rise('you', `+${PRICE}`)

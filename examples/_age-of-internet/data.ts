@@ -3,7 +3,7 @@
  *
  * - a resource: a row in RESOURCES, `in` one or more of the TYPES. With a `price` people can trade it
  * - a type of resources: a row in TYPES
- * - something about a person that goes up and down (energy; later: tiredness): a resource too, `in` the type `body`
+ * - something about a person that goes up and down (energy; later: tiredness): a resource too, `in` the type `person`
  * - something that turns goods into others (one, or several together), uses them up, or carries them: a row in FLOWS
  * - a place where things lie: a row in PLACES, and where that is in `map.ts`
  * - a person: a row in NPCS, of a kind in PEOPLE
@@ -18,6 +18,8 @@ type Table<K extends string, T> = Record<K, T>
 
 // ── resources ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
+/** What somebody is doing, as far as their body is concerned */
+export type State = 'awake' | 'carrying' | 'resting' | 'asleep'
 /** What can be said of a resource, or of a whole type of them */
 export interface Traits {
     color?: string
@@ -33,14 +35,20 @@ export interface Traits {
     forNpcs?: number
     /** Who owns one works so many times as fast */
     speeds?: number
-    /** Is part of somebody: nobody can hold it, sell it or put it down */
+    /** Is part of somebody: nobody can sell it or put it down */
     personal?: boolean
+    /** What one calls how much of it a person has */
+    level?: string
     /** Nobody can have more of it */
     most?: number
-    /** What an hour adds to it */
-    perHour?: number
+    /** What an hour adds to it: always, or by what somebody is doing */
+    perHour?: number | Record<State, number>
+    /** Resting adds to it only up to here. Above that a rest is like any other hour */
+    restsTo?: number
     /** How fast one works with so much of it: a line through these points. All that say something about speed are multiplied */
     speedAt?: [amount: number, speed: number][]
+    /** The same for walking */
+    walkAt?: [amount: number, speed: number][]
     /** So little of it is worth a warning */
     low?: number
 }
@@ -50,7 +58,7 @@ export interface Traits {
  * something nearer says otherwise, and of two that are as near the first one counts. A flow or a rule may ask for a type
  * (any food) as well as for a thing (apples)
  */
-export type TypeId = 'money' | 'food' | 'goods' | 'computers' | 'crafts' | 'computerParts' | 'materials' | 'body'
+export type TypeId = 'money' | 'food' | 'goods' | 'computers' | 'crafts' | 'computerParts' | 'materials' | 'person'
 export type Groups = TypeId | TypeId[]
 export const TYPES: Table<TypeId, Traits & {name: string, in?: Groups}> = {
     money: {name: 'Money', color: '#ffcf1a'},
@@ -61,13 +69,14 @@ export const TYPES: Table<TypeId, Traits & {name: string, in?: Groups}> = {
     crafts: {name: 'Crafts', in: 'goods', price: 12},
     computerParts: {name: 'Computer parts', in: 'goods', color: '#8a5a33'},
     materials: {name: 'Building materials', in: 'goods', color: '#d3a062'},
-    // what is in people, not in their pockets
-    body: {name: 'Body', color: '#4f9a4a', personal: true, most: 100},
+    // what every person has a level of: it is part of them
+    person: {name: 'Person', color: '#4f9a4a', personal: true},
 }
 /** The things themselves: these are what people own, hold and put down */
-export type ResourceId = 'cash' | 'apples' | 'computer' | 'book' | 'puzzles' | 'map' | 'tv' | 'wood' | 'energy'
+export type ResourceId = 'cash' | 'apples' | 'computer' | 'book' | 'puzzles' | 'map' | 'tv' | 'wood' | 'fed' | 'energy'
 export const RESOURCES: Table<ResourceId, Traits & {name: string, in: Groups, /** one of it, in a sentence */ one: string}> = {
-    cash: {name: 'Cash', in: 'money', one: 'cash'},
+    // the item, and the level of money that somebody has
+    cash: {name: 'Cash', in: ['money', 'person'], one: 'cash', level: 'Money level'},
     apples: {name: 'Apples', in: 'food', one: 'apples', price: 5},
     computer: {name: 'Computer', in: 'computers', one: 'a computer'},
     book: {name: 'Book', in: 'crafts', one: 'a book'},
@@ -75,8 +84,10 @@ export const RESOURCES: Table<ResourceId, Traits & {name: string, in: Groups, /*
     map: {name: 'Star map', in: 'crafts', one: 'a star map', price: 14},
     tv: {name: 'Old TV', in: 'computerParts', one: 'an old TV'},
     wood: {name: 'Wood', in: 'materials', one: 'wood'},
-    // two meals a day are for this: most of it goes with time, and the rest with work. Below 40 work gets slower
-    energy: {name: 'Energy', in: 'body', one: 'energy', perHour: -78 / 24, speedAt: [[0, 0.5], [40, 1]], low: 40},
+    // two meals a day keep it up. Who is hungry works slowly
+    fed: {name: 'Food level', in: 'person', one: 'food level', level: 'Food level', most: 100, color: '#c9772b', perHour: -4, speedAt: [[0, 0.5], [40, 1]], low: 40},
+    // work takes it too. Two days without sleep use up all of it, and who is tired walks slowly
+    energy: {name: 'Energy', in: 'person', one: 'energy', level: 'Energy', most: 100, perHour: {awake: -2, carrying: -6, resting: 4, asleep: 11}, restsTo: 30, walkAt: [[0, 0.4], [30, 1]], low: 30},
 }
 /** A thing, or any of a type */
 export type What = ResourceId | TypeId
@@ -100,7 +111,7 @@ export const PLACES: Table<PlaceId, Place> = {
 
 // ── flows ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** Work: takes some things, one or many, and makes others out of them, step by step. How long it takes depends on who does it */
+/** Work: takes some things, one or many, and makes others out of them. What it takes of a body goes bit by bit; the rest when it begins. It goes step by step. How long it takes depends on who does it */
 export interface Make {kind: 'make', does: string, takes: Needs, gives: Amounts, steps: {name: string, ticks: number}[], /** takes everybody the same time */ even?: boolean, /** nobody makes more than so many packs ahead */ most?: number}
 /** Carries things from one place to another, one by one */
 export interface Move {kind: 'move', does: string, what: What, from: PlaceId, to: PlaceId}
@@ -115,7 +126,7 @@ export const FLOWS = {
     puzzle: craft('Makes chess puzzles', {puzzles: 1}, 38, 7),
     draw: craft('Draws a star map', {map: 1}, 62, 11),
     grow: craft('Picks apples', {apples: 3}, 24, 4, 12),
-    eat: {kind: 'make', does: 'Eats', takes: {food: 1}, gives: {energy: 50}, steps: [step('eat', 2.5)], even: true} as Make,
+    eat: {kind: 'make', does: 'Eats', takes: {food: 1}, gives: {fed: 50}, steps: [step('eat', 2.5)], even: true} as Make,
     fetch: {kind: 'move', does: 'Gets old TVs', what: 'computerParts', from: 'heap', to: 'garage'} as Move,
     stock: {kind: 'move', does: 'Puts computers on the stand', what: 'computers', from: 'grass', to: 'stand'} as Move,
 }
@@ -123,9 +134,6 @@ export type FlowId = keyof typeof FLOWS
 export type MakeId = {[K in FlowId]: (typeof FLOWS)[K] extends Make ? K : never}[FlowId]
 /** What a computer is made of, in the order it goes in. All of it was in the television */
 export const PIECES = ['board', 'power', 'screen', 'case'] as const
-
-/** Who has slept until morning has at least so much of it: with no food and no cash one can always begin again */
-export const RESTED: Amounts = {energy: 20}
 
 /** How long other things take (ticks) */
 export const TIME = {lift: 12, pay: 22, look: 60, answer: 80, rest: 24, visit: 28 * TICKS, patience: 160, waits: 4 * HOUR}
@@ -135,9 +143,9 @@ export const TIME = {lift: 12, pay: 22, look: 60, answer: 80, rest: 24, visit: 2
 export type KindId = 'main' | 'npc1' | 'visitor'
 /** A kind of person: who decides for them, and what they own at the start */
 export const PEOPLE: Table<KindId, {name: string, control: 'you' | 'plan', owns: Amounts}> = {
-    main: {name: 'Main character', control: 'you', owns: {apples: 4, energy: 50}},
-    npc1: {name: 'NPC1', control: 'plan', owns: {cash: 60, apples: 3, energy: 50}},
-    visitor: {name: 'Visitor', control: 'plan', owns: {cash: 30}},
+    main: {name: 'Main character', control: 'you', owns: {apples: 4, fed: 50, energy: 90}},
+    npc1: {name: 'NPC1', control: 'plan', owns: {cash: 60, apples: 3, fed: 50, energy: 90}},
+    visitor: {name: 'Visitor', control: 'plan', owns: {cash: 30, fed: 100, energy: 100}},
 }
 /** To sit in a garden, to see a neighbour, to look at your stand once more, or without a goal */
 export type ErrandId = 'garden' | 'visit' | 'stand' | 'roam'
