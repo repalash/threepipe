@@ -53,6 +53,9 @@ export const TOWNSPEOPLE: Look[] = [
     {shirt: '#6f7a83', trousers: '#33383f', shoes: '#22292c', skin: '#d9a077', hair: '#7a3f22'},
     {shirt: '#a7937a', trousers: '#4a3f38', shoes: '#22292c', skin: '#7d4f33', hair: '#1c1512', long: true},
 ]
+/** Those who work for you: all in your colour */
+export const WORKPEOPLE: Look[] = [['#7d4f33', '#1c1512'], ['#f0c9a0', '#b5642c'], ['#d9a077', '#2b1d14'], ['#a56a43', '#1c1512'], ['#f0c9a0', '#d9b25a'], ['#c68a5e', '#5a3420']]
+    .map(([skin, hair], i) => ({...YOU, trousers: '#5d5446', skin, hair, long: i % 2 === 0}))
 /** Roof, its darker side, and door */
 const PAINT: Record<string, [string, string, string]> = {Rosa: ['#d9593c', '#b5452c', '#2d6f74'], Omar: ['#d79a2b', '#b57f1f', '#6b7d3a'], Kenji: ['#4f67b8', '#3f5297', '#c9764f'], Ada: ['#7d5299', '#66417f', '#e0a02e']}
 export type Pose = 'stand' | 'stepLeft' | 'stepRight' | 'carry' | 'carryLeft' | 'carryRight' | 'workLeft' | 'workRight' | 'sitLeft' | 'sitRight'
@@ -223,7 +226,7 @@ export function workGeometry(name: string): BufferGeometry {
     return typewriterGeometry()
 }
 /** Words of little blocks: five rows of three */
-const LETTERS: Record<string, string> = {C: '011100100100011', D: '110101101101110', F: '111100110100100', O: '010101101101010', R: '110101110101101', S: '011100010001110', A: '010101111101101', L: '100100100100111', T: '111010010010010', W: '101101111111101', N: '101111111111101', E: '111100110100111'}
+const LETTERS: Record<string, string> = {J: '001001001101010', B: '110101110101110', C: '011100100100011', D: '110101101101110', F: '111100110100100', O: '010101101101010', R: '110101110101101', S: '011100010001110', A: '010101111101101', L: '100100100100111', T: '111010010010010', W: '101101111111101', N: '101111111111101', E: '111100110100111'}
 const words = (text: string, k: number, color: string, y: number, z: number): Part[] => [...text].flatMap((l, i) => [...LETTERS[l] ?? ''].flatMap((on, n) =>
     on === '1' ? [box(k * 0.98, k * 0.98, 0.06, color, (i * 4 + n % 3 - (text.length * 4 - 1) / 2 + 0.5) * k, y + (4 - Math.floor(n / 3)) * k, z)] : []))
 const PLANK = '#d3a062', POST = '#8a5a33'
@@ -261,6 +264,8 @@ export const thingGeometry = (what: ResourceId, color = '#a9b1b3'): BufferGeomet
     if (what === 'puzzles') return merge([box(0.42, 0.07, 0.5, '#fffdf5'), box(0.3, 0.01, 0.3, '#5a6fc0', 0, 0.07, 0.04), ...[0, 1, 2, 3, 4, 5, 6, 7].map(i => box(0.07, 0.012, 0.07, '#fffdf5', (i % 4 - 1.5) * 0.075, 0.071, (i % 2 + (i >> 2) * 2 - 1.5) * 0.075 + 0.04))])
     // a rolled map of the sky
     if (what === 'map') return merge([tube(0.085, 0.085, 0.62, '#2f3f7c', 0, 0.09, 0, [0, 0, Math.PI / 2]), tube(0.09, 0.09, 0.07, '#ffcf1a', 0, 0.09, 0, [0, 0, Math.PI / 2]), tube(0.06, 0.06, 0.63, '#fffdf5', 0, 0.09, 0, [0, 0, Math.PI / 2])])
+    // a sheet on a stick
+    if (what === 'post') return merge([box(0.09, 1.7, 0.09, POST), box(0.95, 0.72, 0.05, '#fffdf5', 0, 0.98, 0.07), box(0.95, 0.12, 0.055, '#e08a2c', 0, 1.6, 0.07), ...words('JOB', 0.062, '#33434d', 1.2, 0.11)])
     // a disk in its paper sleeve, leaning back
     if (isA(what, 'programs')) return merge([box(0.36, 0.36, 0.02, '#22292c', 0, 0.07, 0, [-0.16, 0, 0]), box(0.38, 0.26, 0.035, color, 0, 0, 0.012, [-0.16, 0, 0]), box(0.24, 0.1, 0.01, '#fffdf5', 0, 0.09, 0.022, [-0.16, 0, 0])])
     return merge([box(0.5, 0.4, 0.45, color), box(0.52, 0.06, 0.12, '#fffdf5', 0, 0.36)])

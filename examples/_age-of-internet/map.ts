@@ -56,6 +56,10 @@ const HALF_PATH = 850
 
 /** Planks beside the garage */
 export const WOOD: Point = {x: 29300, y: 21500}
+/** Where job posts stand, beside the path from the town */
+export const POSTS: Point[] = [22300, 21200, 20100, 19000].map(x => ({x, y: 28900}))
+/** Where your workers wait, before the garage */
+export const WAITS: Point[] = [0, 1, 2, 3, 4, 5].map(i => ({x: 27900 + i % 3 * 900, y: 25900 + (i / 3 | 0) * 1000}))
 /** The scrap heap: people throw their old televisions there */
 export const HEAP: Rect = {x: 40300, y: 21000, w: 3400, h: 2600}
 /** The stand where things are for sale: a table with a sign over it. Its middle is where you want it */
@@ -85,6 +89,7 @@ export function spotOf(g: Game, place: PlaceId, i: number): Point {
     if (place === 'stand') return {x: g.stand!.x + SHELF[i], y: g.stand!.y}
     if (place === 'rack') return {x: g.stand!.x + RACK[i], y: g.stand!.y}
     if (place === 'desk' || place === 'disks') return {x: DESK.x + DESK.w / 2 + (place === 'desk' ? ON_DESK.computer : ON_DESK.disks[i]), y: DESK.y + DESK.h / 2}
+    if (place === 'posts') return POSTS[i]
     return place === 'heap' ? {x: HEAP.x, y: HEAP.y + HEAP.h / 2} : WOOD
 }
 /** Where one stands to put something there, or to take it */
@@ -104,7 +109,7 @@ const standRect = (s: Point): Rect => ({x: s.x - STAND.w / 2, y: s.y - STAND.h /
 /** The stand fits there: not on or right before anything, with room for people in front of it */
 export function canPlace(x: number, y: number): boolean {
     const o = standRect({x, y}), room = {x: o.x - 900, y: o.y - 900, w: o.w + 1800, h: o.h + 4200}
-    const others = [GARAGE, ...GARDENS, {x: GARAGE.x, y: GARAGE.y + GARAGE.h, w: GARAGE.w, h: 2900}, ...SOLID, ...HOMES.map(h => ({x: h.table.x - 600, y: h.house.y + h.house.h, w: 2900, h: 3600}))]
+    const others = [{x: 18400, y: 28300, w: 4500, h: 2000}, GARAGE, ...GARDENS, {x: GARAGE.x, y: GARAGE.y + GARAGE.h, w: GARAGE.w, h: 2900}, ...SOLID, ...HOMES.map(h => ({x: h.table.x - 600, y: h.house.y + h.house.h, w: 2900, h: 3600}))]
     if (room.x < 3 * MM || room.y < 3 * MM || room.x + room.w > (SIZE - 3) * MM || room.y + room.h > (SIZE - 3) * MM) return false
     return !others.some(b => room.x < b.x + b.w && b.x < room.x + room.w && room.y < b.y + b.h && b.y < room.y + room.h)
 }

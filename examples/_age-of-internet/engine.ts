@@ -21,27 +21,48 @@ export interface Person extends Point {
 }
 /** A job to do, and the routine that began it */
 export interface Want {job: Job, routine?: RoutineId}
-export interface You extends Person {
-    /** What you do now: the last of `todo`, else your `task`, as far as it can be done */
+/** Somebody who works in the garage: you, and those who work for you */
+export interface Doer extends Person {
+    /** What they do now: the last of `todo`, else their `task`, as far as it can be done */
     job?: Job
-    /** The job that you go on with, until you want another one */
+    /** The job that they go on with, until you want another one */
     task?: Want
     /** What comes before that, each of them once. The last one is the first to do */
     todo: Want[]
-    /** Has worked until there was no energy left. Before the next work you rest */
+    /** Has worked until there was no energy left. Before the next work they rest */
     worn: boolean
     asleep: boolean
     /** Has opened the stand, and is still there */
     opened: boolean
     /** At work now */
     busy: boolean
+}
+export interface You extends Doer {
     /** What you do by yourself. One that is not here is removed */
     routines: Partial<Record<RoutineId, {on: boolean}>>
     /** All that you have had so far, also those that you have removed */
     known: RoutineId[]
+    /** The skills that opened because you had enough for them */
+    open: ResourceId[]
     /** The one that you follow now, and the one that could not be done at its time */
     routine?: RoutineId
     skipped?: RoutineId
+}
+/** Somebody from the town who looks for work, and works for you once they have taken a job post */
+export interface Worker extends Doer {
+    id: number
+    name: string
+    hired: boolean
+    /** At home in the town, out of sight */
+    away: boolean
+    /** Does not come back: you have let them go, or did not pay them */
+    quits: boolean
+    /** Has been paid today */
+    paid: boolean
+    /** While they look for work: the post they go to, and how many places they have been to. In the shops: who they buy from, and where they have been */
+    to: number
+    been: number[]
+    wait: number
 }
 export type Doing = 'home' | 'eats' | 'bed' | 'sleeps' | 'strolls' | 'comes' | 'looks' | 'asks' | 'thinks' | 'pays' | 'fetches' | 'brings' | 'shops' | 'buys' | 'back'
 export interface Goal extends Point {what: ErrandId, stay: number, looks: Point, /** a neighbour, by their place in the list */ who?: number}
@@ -101,6 +122,10 @@ export interface Game {
     you: You
     npcs: Npc[]
     visitors: Visitor[]
+    /** Those who work for you, and those who look for work */
+    workers: Worker[]
+    /** The job post that you write now */
+    notice: {work?: Work}
     places: Record<PlaceId, Spots>
     /** What is being made on your bench, or lies there finished, and what lies there until all is there that the work takes */
     bench: {work?: Work, ready?: ResourceId, lies: Amounts}
@@ -119,7 +144,7 @@ export interface Game {
     seed: number
     events: GameEvent[]
 }
-export type GameEvent = 'took' | 'laid' | 'step' | 'made' | 'empty' | 'sees' | 'asks' | 'good' | 'poor' | 'routine' | 'skipped' | 'added' | 'left' | 'over' | 'sold' | 'home' | 'trade' | 'visitor' | 'stand' | 'put' | 'ate' | 'bought' | 'away' | 'awake' | 'tired'
+export type GameEvent = 'took' | 'laid' | 'step' | 'made' | 'empty' | 'sees' | 'asks' | 'good' | 'poor' | 'routine' | 'skipped' | 'added' | 'opened' | 'hired' | 'quit' | 'paid' | 'left' | 'over' | 'sold' | 'home' | 'trade' | 'visitor' | 'stand' | 'put' | 'ate' | 'bought' | 'away' | 'awake' | 'tired'
 
 // ── the time ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -208,7 +233,7 @@ export const room = (g: Game, place: PlaceId) => g.places[place].indexOf(undefin
 export const find = (g: Game, place: PlaceId, what: What) => g.places[place].findLastIndex(o => o && isA(o, what))
 /** What there is of it in the whole game: with people, in their hands, in every place, and on the bench */
 export function total(g: Game, what: What): number {
-    const people: Person[] = [g.you, ...g.npcs, ...g.visitors]
+    const people: Person[] = [g.you, ...g.npcs, ...g.visitors, ...g.workers]
     return people.reduce((a, p) => a + amount(p.has, what) + (p.holds && isA(p.holds.what, what) ? p.holds.n : 0), 0) +
         Object.values(g.places).reduce((a, o) => a + count(o, what), 0) + (g.bench.ready && isA(g.bench.ready, what) ? 1 : 0) + amount(g.bench.lies, what)
 }
@@ -267,7 +292,7 @@ export const walkSpeed = (p: Person) => saying('walkAt').reduce((v, [k, line]) =
 // ── flows ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Counts what comes into the game and goes out of it */
-function made(g: Game, a: Amounts, times = 1) {
+export function made(g: Game, a: Amounts, times = 1) {
     add(g.net, a, times)
 }
 const isPersonal = (what: What) => !!trait(what, 'personal')

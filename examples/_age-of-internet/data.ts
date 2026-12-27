@@ -39,6 +39,8 @@ export interface Traits {
     speeds?: number
     /** Is part of somebody: nobody can sell it or put it down */
     personal?: boolean
+    /** A skill that opens the first time that you have so much. The others come by doing */
+    opens?: Amounts
     /** A skill that nobody has to learn */
     inborn?: boolean
     /** What one calls how much of it a person has */
@@ -62,7 +64,7 @@ export interface Traits {
  * something nearer says otherwise, and of two that are as near the first one counts. A flow or a rule may ask for a type
  * (any food) as well as for a thing (apples)
  */
-export type TypeId = 'money' | 'food' | 'goods' | 'computers' | 'programs' | 'crafts' | 'computerParts' | 'materials' | 'person' | 'skills'
+export type TypeId = 'money' | 'food' | 'goods' | 'computers' | 'programs' | 'crafts' | 'computerParts' | 'materials' | 'notices' | 'person' | 'skills'
 export type Groups = TypeId | TypeId[]
 export const TYPES: Table<TypeId, Traits & {name: string, in?: Groups}> = {
     money: {name: 'Money', color: '#ffcf1a'},
@@ -75,13 +77,14 @@ export const TYPES: Table<TypeId, Traits & {name: string, in?: Groups}> = {
     crafts: {name: 'Crafts', in: 'goods', price: 12},
     computerParts: {name: 'Computer parts', in: 'goods', color: '#8a5a33'},
     materials: {name: 'Building materials', in: 'goods', color: '#d3a062'},
+    notices: {name: 'Notices', color: '#e08a2c'},
     // what every person has a level of: it is part of them
     person: {name: 'Person', color: '#4f9a4a', personal: true},
     // one learns by doing: so many times somebody has done it
     skills: {name: 'Skills', in: 'person', color: '#33586b'},
 }
 /** The things themselves: these are what people own, hold and put down */
-export type ResourceId = 'cash' | 'apples' | 'computer' | 'program' | 'book' | 'puzzles' | 'map' | 'tv' | 'wood' | 'fed' | 'energy' | 'canBuild' | 'canStand' | 'canStock' | 'canCode' | 'canFetch' | 'canTend' | 'canAnswer' | 'canBuy' | 'canEat' | 'canSleep'
+export type ResourceId = 'cash' | 'apples' | 'computer' | 'program' | 'book' | 'puzzles' | 'map' | 'tv' | 'wood' | 'fed' | 'energy' | 'canBuild' | 'canStand' | 'canStock' | 'canCode' | 'canFetch' | 'canTend' | 'canAnswer' | 'canBuy' | 'canEat' | 'canSleep' | 'canHire' | 'post'
 export const RESOURCES: Table<ResourceId, Traits & {name: string, in: Groups, /** one of it, in a sentence */ one: string}> = {
     // the item, and the level of money that somebody has
     cash: {name: 'Cash', in: ['money', 'person'], one: 'cash', level: 'Money level'},
@@ -91,6 +94,7 @@ export const RESOURCES: Table<ResourceId, Traits & {name: string, in: Groups, /*
     book: {name: 'Book', in: 'crafts', one: 'a book'},
     puzzles: {name: 'Chess puzzles', in: 'crafts', one: 'chess puzzles', price: 8},
     map: {name: 'Star map', in: 'crafts', one: 'a star map', price: 14},
+    post: {name: 'Job post', in: 'notices', one: 'a job post'},
     tv: {name: 'Old TV', in: 'computerParts', one: 'an old TV'},
     wood: {name: 'Wood', in: 'materials', one: 'wood'},
     // two meals a day keep it up. Who is hungry works slowly
@@ -105,6 +109,7 @@ export const RESOURCES: Table<ResourceId, Traits & {name: string, in: Groups, /*
     canTend: {name: 'Open the stand', in: 'skills', one: 'keeping a stand'},
     canAnswer: {name: 'Answer questions', in: 'skills', one: 'answering questions'},
     canBuy: {name: 'Buy food', in: 'skills', one: 'buying food', inborn: true},
+    canHire: {name: 'Hire a worker', in: 'skills', one: 'hiring workers', opens: {cash: 40}},
     canEat: {name: 'Eat', in: 'skills', one: 'eating', inborn: true},
     canSleep: {name: 'Sleep', in: 'skills', one: 'sleeping', inborn: true},
 }
@@ -117,7 +122,7 @@ export type Needs = Partial<Record<What, number>>
 
 // ── places ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-export type PlaceId = 'heap' | 'garage' | 'grass' | 'stand' | 'woodpile' | 'desk' | 'disks' | 'rack'
+export type PlaceId = 'heap' | 'garage' | 'grass' | 'stand' | 'woodpile' | 'desk' | 'disks' | 'rack' | 'posts'
 /** Somewhere that things lie, one in each of its spots */
 export interface Place {name: string, room: number, start?: Amounts}
 export const PLACES: Table<PlaceId, Place> = {
@@ -130,13 +135,14 @@ export const PLACES: Table<PlaceId, Place> = {
     disks: {name: 'Beside your computer', room: 3},
     // between the computers
     rack: {name: 'Stand, for disks', room: 3},
+    posts: {name: 'Beside the path', room: 4},
     woodpile: {name: 'Beside the garage', room: 1, start: {wood: 1}},
 }
 
 // ── flows ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Work: takes some things, one or many, and makes others out of them. What it takes of a body goes bit by bit; the rest when it begins. It goes step by step. How long it takes depends on who does it */
-export interface Make {kind: 'make', does: string, takes: Needs, /** has to be there, and is not used up */ using?: Needs, gives: Amounts, steps: {name: string, ticks: number}[], /** takes everybody the same time */ even?: boolean, /** nobody makes more than so many packs ahead */ most?: number, /** the skill one gets by doing it */ teaches?: ResourceId, /** when you want it, it is your task: you go on with it until you want another. The others are done once */ lasts?: boolean}
+export interface Make {kind: 'make', does: string, takes: Needs, /** has to be there, and is not used up */ using?: Needs, gives: Amounts, steps: {name: string, ticks: number}[], /** takes everybody the same time */ even?: boolean, /** nobody makes more than so many packs ahead */ most?: number, /** the skill one gets by doing it */ teaches?: ResourceId, /** when you want it, it is your task: you go on with it until you want another. The others are done once */ lasts?: boolean, /** each time you want it is one more */ stacks?: boolean}
 /** Carries one thing from one place to another */
 export interface Move {kind: 'move', does: string, what: What, from: PlaceId, to: PlaceId, teaches?: ResourceId, lasts?: boolean}
 /** Something else that somebody does, for as long as they like or until it is done. What it changes happens on the way */
@@ -161,6 +167,13 @@ export const FLOWS = {
     tend: {kind: 'act', does: 'Stands at the open stand', takes: {computers: 1}, gives: {cash: TYPES.computers.price}, time: 'For each good talk', teaches: 'canTend', lasts: true} as Act,
     buy: {kind: 'act', does: 'Buys food', takes: {cash: RESOURCES.apples.price}, gives: {apples: TYPES.food.pack}, time: 'A bag', teaches: 'canBuy'} as Act,
     sleep: {kind: 'act', does: 'Sleeps', takes: {}, gives: {energy: 11}, time: 'Every hour'} as Act,
+    // one post, one worker. Whoever looks for work and sees it takes it
+    post: {kind: 'make', does: 'Puts up a job post', takes: {energy: 2}, gives: {post: 1}, steps: [step('write', 2), step('put up', 1.5)], teaches: 'canHire', stacks: true} as Make,
+    seek: {kind: 'act', does: 'Looks for work, and takes a job post', takes: {post: 1}, gives: {}, time: 'By day'} as Act,
+    come: {kind: 'act', does: 'Comes to the garage', takes: {}, gives: {}, time: 'Once a day'} as Act,
+    lunch: {kind: 'act', does: 'Eats what they brought', takes: {food: 1}, gives: {fed: 50}, time: 'Once a day'} as Act,
+    shop: {kind: 'act', does: 'Gets paid, and buys food and something nice', takes: {}, gives: {cash: 10}, time: 'Once a day'} as Act,
+    leave: {kind: 'act', does: 'Goes home to the town, eats and sleeps', takes: {food: 1}, gives: {fed: 50}, time: 'Once a day'} as Act,
 }
 export type FlowId = keyof typeof FLOWS
 export type MakeId = {[K in FlowId]: (typeof FLOWS)[K] extends Make ? K : never}[FlowId]
@@ -173,7 +186,7 @@ export const TIME = {lift: 12, pay: 22, look: 40, answer: 80, decide: 50, rest: 
 // ── routines ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** What you can be told to do */
-export type Job = 'build' | 'tend' | 'stand' | 'stock' | 'fetch' | 'code' | 'buy' | 'eat' | 'sleep'
+export type Job = 'build' | 'tend' | 'stand' | 'stock' | 'fetch' | 'code' | 'buy' | 'eat' | 'sleep' | 'post' | 'seek' | 'come' | 'lunch' | 'shop' | 'leave'
 /** When it is so late, when there is only so much of something in you, or when somebody asks you something */
 export type Trigger = {at: number} | {low: What, to: number} | {asked: true}
 /** Something that you do by yourself when something happens, whatever you are doing: once, and then you go on. A job that lasts becomes your task. You can pause and remove it */
@@ -188,13 +201,19 @@ export const ROUTINES: Table<RoutineId, Routine> = {
     answer: {when: {asked: true}, does: 'answer', after: 'canAnswer'},
 }
 
+/** The day of a worker: what they do by themselves, each day. In between they do the task that you gave them */
+export const WORKDAY: {when: {at: number}, does: Job}[] = [{when: {at: 8}, does: 'come'}, {when: {at: 12}, does: 'lunch'}, {when: {at: 17}, does: 'shop'}, {when: {at: 17}, does: 'leave'}]
+/** So many work for you at most, and so many look for work at a time, between these hours */
+export const WORKERS = {most: 6, seek: 2, from: 8, to: 15}
+
 // ── people ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-export type KindId = 'main' | 'npc1' | 'visitor'
+export type KindId = 'main' | 'npc1' | 'npc2' | 'visitor'
 /** A kind of person: who decides for them, and what they own at the start */
 export const PEOPLE: Table<KindId, {name: string, control: 'you' | 'plan', owns: Amounts}> = {
     main: {name: 'Main character', control: 'you', owns: {apples: 4, fed: 50, energy: 90}},
     npc1: {name: 'NPC1', control: 'plan', owns: {cash: 60, apples: 3, fed: 50, energy: 90}},
+    npc2: {name: 'NPC2', control: 'plan', owns: {cash: 10, apples: 3, fed: 70, energy: 90}},
     visitor: {name: 'Visitor', control: 'plan', owns: {cash: 30, fed: 100, energy: 100}},
 }
 /** To sit in a garden, to see a neighbour, to look at your stand once more, or without a goal */

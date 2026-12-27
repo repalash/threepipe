@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest'
 import {
-    amount, asking, canCode, canMake, canMove, canPlace, clock, count, createGame as newGame, DAY, DOOR, energyOf, fedOf, findPath, FLOWS, forSale, Game, GameEvent, GARAGE, GARDENS, HOMES, HOUR, hourOf, isBuilt, isConvinced, isInside, isLow, isOpen, isOut, isTired, Job, lifeOf, Make, NPCS, onGrass, onPath, onStand,
-    Order, owns, packOf, packs, Person, PLACES, priceOf, progress, questionOf, ResourceId, RESOURCES, RoutineId, ROUTINES, SIZE, step, stepOf, stuck, things, TICKS, TIME, timeLeft, total, TV_SPOTS, VISITORS, WALL, waresOf, wishOf, WISHES, workSpeed, YARD, yours,
+    amount, asking, can, canCode, canMake, canMove, canPlace, clock, count, createGame as newGame, DAY, DOOR, energyOf, fedOf, findPath, FLOWS, forSale, Game, GameEvent, GARAGE, GARDENS, HOMES, hired, HOUR, hourOf, isBuilt, isConvinced, isInside, isLow, isMine, isOpen, isOut, isTired, Job, keeper, lifeOf, Make, NPCS, onGrass, onPath, onStand,
+    Order, owns, packOf, packs, Person, PLACES, postsLeft, priceOf, progress, questionOf, ResourceId, RESOURCES, RoutineId, ROUTINES, SIZE, step, stepOf, stuck, things, TICKS, TIME, timeLeft, total, TV_SPOTS, VISITORS, WALL, waresOf, wishOf, WISHES, workSpeed, YARD, yours,
 } from '../../examples/_age-of-internet/sim'
 
 /** A game in which you do nothing by yourself, but for these routines */
@@ -626,7 +626,7 @@ describe('Age of Internet: you and a garage', () => {
         const [n] = asking(g), had = cash(n)
         for (let i = 0; i < 9 && n.doing === 'asks'; i++) step(g, answer(g))
         expect([n.doing, isConvinced(n), cash(g.you)]).toEqual(['pays', true, 0])
-        expect(run(g, () => owns(n, 'computers')).filter(e => !['sees', 'asks'].includes(e))).toEqual(['sold', 'home'])
+        expect(run(g, () => owns(n, 'computers')).filter(e => !['sees', 'asks', 'opened'].includes(e))).toEqual(['sold', 'home'])
         // all is sold: you do not stand there for nothing
         expect([cash(g.you), cash(n), computers(g), g.you.job]).toEqual([PRICE, had - PRICE, 0, undefined])
     })
@@ -1107,5 +1107,177 @@ describe('Age of Internet: your routines', () => {
             expect(cash(g.you)).toBe(sold[sold.length - 1] * PRICE - bought * priceOf('apples'))
         }
         expect(Math.min(...sold), sold.join()).toBeGreaterThan(0)
+    })
+})
+
+describe('Age of Internet: those who work for you', () => {
+    const post: Order[] = [{type: 'post'}]
+    /** A game with some cash, and so many who work for you, each with a task */
+    const withWorkers = (tasks: (Job | undefined)[], seed = 1) => {
+        const g = createGame(seed)
+        give(g.you, 'cash', 500)
+        g.net.cash = 500
+        step(g)
+        for (const job of tasks) {
+            step(g, post)
+            const n = hired(g).length
+            for (let i = 0; i < 2 * DAY && hired(g).length === n; i++) live(g)
+            if (job) step(g, [{type: 'task', who: hired(g)[n].id, job}])
+        }
+        return g
+    }
+    /** A tick in which you neither starve nor get tired */
+    const live = (g: Game, orders: Order[] = []) => {
+        for (const k of ['fed', 'energy'] as const) {
+            g.net[k] = amount(g.net, k) + 100 - amount(g.you.has, k)
+            give(g.you, k, 100)
+        }
+        return step(g, orders)
+    }
+    const until = (g: Game, hour: number) => {
+        do live(g)
+        while (hourOf(g) !== hour)
+    }
+
+    it('hiring opens the first time that you have enough cash for it; each tap is one more post, as long as there is room', () => {
+        const g = createGame()
+        give(g.you, 'cash', 39)
+        expect([step(g).events.includes('opened'), g.you.open]).toEqual([false, []])
+        give(g.you, 'cash', 40)
+        expect([step(g).events.includes('opened'), g.you.open]).toEqual([true, ['canHire']])
+        // it stays open when the cash is gone
+        g.you.has.cash = 0
+        expect([step(g).events.includes('opened'), g.you.open]).toEqual([false, ['canHire']])
+        step(g, [...post, ...post, ...post])
+        expect([g.you.todo.map(w => w.job), postsLeft(g)]).toEqual([['post', 'post', 'post'], 1])
+        const steps: number[] = []
+        for (let i = 0; i < 60 * TICKS && g.you.job; i++) {
+            const at = stepOf(g, 'post')
+            if (steps[steps.length - 1] !== at) steps.push(at)
+            step(g)
+        }
+        expect(steps.slice(0, 3)).toEqual([0, 1, 2])
+        expect([count(g.places.posts) + hired(g).length, g.you.todo, amount(g.you.has, 'canHire')]).toEqual([3, [], 3])
+        run(g, o => !o.you.job, post)
+        expect(step(g, post).events.includes('empty') || postsLeft(g) >= 0).toBe(true)
+    })
+
+    it('people from the town come by to look for work; who sees a post takes it, one each; without a post they go again', () => {
+        const g = createGame()
+        give(g.you, 'cash', 500)
+        g.net.cash = 500
+        const names = new Set<string>()
+        for (let i = 0; i < 5 * HOUR; i++) live(g).workers.forEach(w => names.add(w.name))
+        expect([[...names], hired(g).length]).toEqual([['NPC2'], 0])
+        live(g, [...post, ...post])
+        for (let i = 0; i < 2 * DAY && hired(g).length < 2; i++) live(g)
+        expect([hired(g).map(w => w.name), count(g.places.posts)]).toEqual([['Worker 1', 'Worker 2'], 0])
+        until(g, 19)
+        until(g, 7)
+        // whoever found nothing is gone, with all that was theirs
+        expect(g.workers.every(w => w.hired && w.away)).toBe(true)
+        expect(lost(g, createGame())).toEqual([])
+    })
+
+    it('a worker has a day of their own: comes at eight, eats, works, gets paid, goes shopping, and sleeps at home', () => {
+        const g = withWorkers(['fetch']), [w] = g.workers.filter(o => o.hired), did: string[] = []
+        until(g, 7)
+        const had = cash(g.you)
+        for (let i = 0; i < DAY; i++) {
+            const was = w.away ? 'away' : w.job ?? 'waits'
+            live(g)
+            const is = w.away ? 'away' : w.job ?? 'waits'
+            if (was !== is) did.push(`${Math.floor(hourOf(g))} ${is}`)
+        }
+        const all = did.join(', ')
+        expect(did[0]).toBe('8 come')
+        expect(all).toContain('12 lunch')
+        expect(all).toContain('17 shop')
+        expect(all).toMatch(/17 shop.*leave.*away$/)
+        expect(cash(g.you)).toBe(had - FLOWS.shop.gives.cash!)
+        expect([w.away, food(w) > 0, energyOf(w) > 90]).toEqual([true, true, true])
+        // who gets up hungry has breakfast before they come
+        until(g, 8.5)
+        expect([w.away, fedOf(w) > 50]).toEqual([false, true])
+    })
+
+    it('you give them a task, and they go on with it each day; another one, or none, whenever you want', () => {
+        const g = withWorkers(['fetch']), w = hired(g)[0], tvs_ = tvs(g)
+        g.places.garage.fill(undefined)
+        g.net.tv = amount(g.net, 'tv') - tvs_
+        until(g, 11)
+        until(g, 11)
+        expect([tvs(g), w.task]).toEqual([3, {job: 'fetch'}])
+        live(g, [{type: 'task', who: w.id, job: 'build'}])
+        until(g, 16)
+        expect(onGrass(g)).toBeGreaterThan(0)
+        live(g, [{type: 'task', who: w.id}])
+        for (let i = 0; i < HOUR / 2; i++) live(g)
+        expect([w.task, w.job]).toEqual([undefined, undefined])
+        // you are not told to do what they do
+        expect([g.you.task, g.you.job]).toEqual([undefined, undefined])
+    })
+
+    it('several at one bench build one computer after the other, faster than one alone, and nothing gets lost or doubled', () => {
+        const time = (n: number) => {
+            const g = withWorkers(Array.from({length: n}, () => undefined))
+            until(g, 19)
+            until(g, 9)
+            const from = g.tick
+            live(g, hired(g).map(w => ({type: 'task', who: w.id, job: 'build'})))
+            for (let i = 0; i < DAY / 2 && onGrass(g) < 3; i++) live(g)
+            expect([onGrass(g), lost(g, createGame())], `${n} at work`).toEqual([3, []])
+            return g.tick - from
+        }
+        const one = time(1), three = time(3)
+        expect(three).toBeLessThan(one * 0.75)
+    })
+
+    it('nobody is left with something in their hands: all go home, whatever there is no room for', () => {
+        for (const tasks of [['build', 'build', 'build'], ['fetch', 'fetch', 'fetch'], ['build', 'fetch', 'stock'], ['build', 'code', 'fetch', 'build']] as Job[][]) {
+            const g = withWorkers(tasks), start = createGame()
+            for (let day = 0; day < 4; day++) {
+                until(g, 20)
+                expect(hired(g).map(w => [w.away, w.holds]), `${tasks.join()}, day ${day}`).toEqual(tasks.map(() => [true, undefined]))
+                expect(lost(g, start), tasks.join()).toEqual([])
+            }
+        }
+    }, 30000)
+
+    it('a worker can keep the stand: they answer, and the cash is yours', () => {
+        const g = withWorkers([undefined]), w = hired(g)[0]
+        run(g, o => onGrass(o) === 1, make)
+        run(g, isBuilt, stand)
+        run(g, o => !o.you.job, stock)
+        const had = cash(g.you)
+        live(g, [{type: 'task', who: w.id, job: 'tend'}])
+        let sold = 0, days = 0
+        for (let i = 0; i < 12 * DAY && !sold; i++) {
+            if (hourOf(g) === 17) days++
+            live(g)
+            if (isOpen(g)) expect([keeper(g) === w, isMine(g)]).toEqual([true, false])
+            if (g.events.includes('sold')) sold = g.sold!.cash
+        }
+        expect(sold).toBe(PRICE)
+        expect(cash(g.you)).toBe(had + PRICE - days * FLOWS.shop.gives.cash!)
+        // one at a time: you cannot stand there as well
+        run(g, o => onGrass(o) === 1 || !o.you.job, make)
+        run(g, o => !o.you.job, stock)
+        while (!isOpen(g)) live(g)
+        expect(can(g, {type: 'tend'})).toBe(false)
+    })
+
+    it('without their pay they do not come back, and whom you let go does not either', () => {
+        const g = withWorkers(['fetch', 'fetch']), [a, b] = hired(g)
+        until(g, 9)
+        live(g, [{type: 'dismiss', who: a.id}])
+        expect(hired(g)).toEqual([b])
+        g.net.cash = amount(g.net, 'cash') - cash(g.you)
+        delete g.you.has.cash
+        const events: GameEvent[] = []
+        while (hourOf(g) !== 20) events.push(...live(g).events)
+        expect(events).toContain('quit')
+        expect(g.workers.filter(w => w.hired)).toEqual([])
+        expect(lost(g, createGame())).toEqual([])
     })
 })

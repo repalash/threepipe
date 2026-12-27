@@ -1,5 +1,5 @@
 /** Shows the tables of `data.ts` as a page. Nothing is written twice: what is here is what the game runs on */
-import {FLOWS, Flow, HOUR, Needs, NPCS, PEOPLE, PLACES, PROGRAMS, ResourceId, RESOURCES, ROUTINES, TICKS, TIME, TypeId, TYPES, VISITORS, WISHES, What} from './data.js'
+import {FLOWS, Flow, HOUR, Needs, NPCS, PEOPLE, PLACES, PROGRAMS, ResourceId, RESOURCES, ROUTINES, TICKS, TIME, TypeId, TYPES, VISITORS, WISHES, What, WORKDAY, WORKERS} from './data.js'
 import {amount, groups, kinds, levels as levelsOf, trait, whenOf, things} from './engine.js'
 
 const esc = (s: unknown) => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`)
@@ -23,6 +23,7 @@ const way = (w: What): TypeId[] => groups(w).length ? [...way(groups(w)[0]), gro
 const also = (w: What) => groups(w).length > 1 && `also in ${groups(w).slice(1).map(nameOf).join(', ')}`
 const says = (w: What) => {
     const o = w in RESOURCES ? RESOURCES[w as ResourceId] : TYPES[w as TypeId]
+    if (w !== 'skills' && 'opens' in o && o.opens) return `opens at ${o.opens.cash} cash`
     if (w === 'skills') return 'one learns them by doing. The number is how often'
     if ('inborn' in o && o.inborn) return 'nobody has to learn it'
     return [o.price && `${o.price} cash${(trait(w, 'pack') ?? 1) > 1 ? ` for ${trait(w, 'pack')}` : ''}`, o.speeds && `whoever owns one works ${o.speeds} times as fast`, o.personal && 'what everybody has a level of'].filter(Boolean).join(', ')
@@ -94,5 +95,6 @@ document.getElementById('all')!.innerHTML = `
 <h2>People</h2><p>${esc(PEOPLE.npc1.name)} stands for everybody else. The numbers are the ones of ${esc(one.name)}.</p>${table(['', PEOPLE.main.name, PEOPLE.npc1.name], people)}
 <h2>Flows</h2><p>What turns items into others, or carries them. What lasts becomes the main character’s task: it goes on with that until you want something else, and waits when it cannot. The others are done once, and then it goes back to its task. The times are for normal speed.</p>${table(['', 'What happens', 'Time'], flowRows)}
 <h2>Routines</h2><p>What the main character does without being told, when something happens. After it, the task goes on. Each can be paused, removed and added again.</p>${table(['', 'Does', 'Added'], (Object.values(ROUTINES)).map(o => [esc(whenOf(o)), o.does === 'answer' ? 'Says any of the answers' : esc((FLOWS[o.does] as Flow).does), o.after ? `After the first time: ${esc(nameOf(o.after).toLowerCase())}` : 'At the start']), true)}
+<h2>The day of a worker</h2><p>${esc(PEOPLE.npc2.name)} comes from the town. Whoever sees a job post takes it and works for you. In between they do the task that you give them. At most ${WORKERS.most} work for you.</p>${table(['', 'Does'], [...WORKDAY.flatMap((o, i) => [[`At ${o.when.at}:00`, esc((FLOWS[o.does] as Flow).does)], ...i < 2 ? [['Then', 'The task: any job that lasts']] : []])])}
 <h2>Questions at your stand</h2><p>The stand is open only while you stand there. Then people ask, and you choose one of three answers, or the routine says any of them at once. Nobody waits longer than ${TIME.waits / HOUR} hours.</p>${table(['', 'Wants', 'Asks', 'What convinces them'], NPCS.flatMap(n => WISHES.flatMap((w, k) => (n.asks?.[w.what] ?? w.asks).map((q, i) => [i + k ? '' : esc(n.name), i ? '' : pill(things(w.what)[0]) + (w.runsOn ? `<br><small>Once they have ${esc(nameOf(w.runsOn).toLowerCase())}</small>` : ''), esc(q.asks), esc(q.answers[0])]))), true)}
 <h3>Buying and selling</h3><p>Everything else with a price can be bought from whoever makes it. Visitors bring ${PEOPLE.visitor.owns.cash} cash each, come between ${VISITORS.from}:00 and ${VISITORS.to}:00, and buy up to ${VISITORS.buys} things. One hour is ${HOUR / TICKS} seconds.</p>`

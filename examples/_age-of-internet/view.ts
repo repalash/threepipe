@@ -5,10 +5,10 @@ import {
 } from 'threepipe'
 import {
     closedGeometry, appleGeometry, benchGeometry, coinsGeometry, cornerGeometry, crateGeometry, flowerGeometry, garageGeometry, gardenGeometry, glowGeometry, heapGeometry, houseGeometry, lampGeometry, lidGeometry, lookOf, personGeometry,
-    deskGeometry, pieceGeometry, planksGeometry, Pose, signpostGeometry, STAND_TOP, standGeometries, tableGeometry, thingGeometry, TOWNSPEOPLE, tuftGeometry, tvGeometry, windowsGeometry, woodGeometry, workGeometry, YOU,
+    WORKPEOPLE, deskGeometry, pieceGeometry, planksGeometry, Pose, signpostGeometry, STAND_TOP, standGeometries, tableGeometry, thingGeometry, TOWNSPEOPLE, tuftGeometry, tvGeometry, windowsGeometry, woodGeometry, workGeometry, YOU,
 } from './models.js'
 import {
-    amount, BED, BENCH, count, DESK, ON_DESK, RACK, things, FLOWS, FOOD_BOX, Game, GARAGE, GARDENS, HEAP, HOMES, hourOf, isInside, isResting, lifeOf, MakeId, NPCS, onPath, owns, packs, PATHS, Person, PIECES,
+    amount, BED, BENCH, POSTS, Worker, WORKERS, count, DESK, ON_DESK, RACK, things, FLOWS, FOOD_BOX, Game, GARAGE, GARDENS, HEAP, HOMES, hourOf, isInside, isResting, lifeOf, MakeId, NPCS, onPath, owns, packs, PATHS, Person, PIECES,
     PLACES, Point, ResourceId, SHELF, SIZE, STAND, trait, TV_SPOTS, waresOf, WOOD, YARD, Make, isBuilt, isOpen,
 } from './sim.js'
 
@@ -56,6 +56,13 @@ export class GameView {
     private _night = new Color('#7f9dff')
     private _day = new Color('#fff1dc')
     private _visitors: {figure: Figure, id: number}[] = []
+    /** Those who look for work, and those who work for you */
+    private _seekers: {figure: Figure, id: number}[] = []
+    private _workers: {figure: Figure, id: number}[] = []
+    private _posts: Spot[] = []
+    private _chosen!: Mesh
+    /** The worker that you give a task to: a ring lies under them */
+    selected?: number
     private _wood!: Mesh
     private _scrap: Mesh[] = []
     private _stand = new Object3D()
@@ -276,6 +283,12 @@ export class GameView {
         this._rack = RACK.map(x => this._spot(this._stand, x * mm, STAND_TOP, 0.3, 1.05))
         this._you = this._figure(YOU, [...WALKS, 'workLeft', 'workRight'])
         this._visitors = TOWNSPEOPLE.map(look => ({figure: this._figure(look, WALKS), id: -1}))
+        this._seekers = Array.from({length: WORKERS.seek}, (_, i) => ({figure: this._figure({...WORKPEOPLE[i], shirt: '#8d8576'}, WALKS), id: -1}))
+        this._workers = Array.from({length: WORKERS.most}, (_, i) => ({figure: this._figure(WORKPEOPLE[i % WORKPEOPLE.length], [...WALKS, 'workLeft', 'workRight']), id: -1}))
+        this._posts = POSTS.map(o => this._spot(this._root, o.x * mm, 0, o.y * mm))
+        this._chosen = this._mesh(new RingGeometry(0.62, 0.8, 36).rotateX(-Math.PI / 2), this._root, new UnlitMaterial({color: '#ffcf1a'}))
+        this._chosen.castShadow = this._chosen.receiveShadow = false
+        this._chosen.visible = false
         this._npcs = HOMES.map(({house, table}, id) => {
             const {name, seat, craft} = NPCS[id], stands = seat === 'stands'
             const walls = this._mesh(houseGeometry(name)), desk = new Object3D()
@@ -402,7 +415,7 @@ export class GameView {
 
     /** The point of the page over somebody, some metres up */
     over(who: 'you' | number | {id: number}, height: number) {
-        const f = who === 'you' ? this._you : typeof who === 'number' ? this._npcs[who].figure : this._visitors.find(o => o.id === who.id)?.figure, p = (f ?? this._you).all.position
+        const f = who === 'you' ? this._you : typeof who === 'number' ? this._npcs[who].figure : 'hired' in who ? this._figureOf(who as Worker) : this._visitors.find(o => o.id === who.id)?.figure, p = (f ?? this._you).all.position
         return this.page(p.x / mm, p.z / mm, height)
     }
 
@@ -412,12 +425,26 @@ export class GameView {
         this._ringAge = 0
     }
 
+    private _figureOf = (w: Worker) => (w.hired ? this._workers : this._seekers).find(o => o.id === w.id)?.figure
+    /** Who works for you or looks for work, under a point of the page: their place in the list */
+    onWorker(g: Game, clientX: number, clientY: number): Worker | undefined {
+        const reach = Math.max(26, 1.1 * this.viewer.canvas.clientHeight / this.zoom), far = (w: Worker) => {
+            const p = this.over(w, 1.1)
+            return Math.hypot(p.x - clientX, p.y - clientY)
+        }
+        // not through the roof
+        return g.workers.filter(w => !w.away && this._figureOf(w) && (this._open > 0.5 || !isInside(w)) && far(w) < reach).sort((a, b) => far(a) - far(b))[0]
+    }
     private _everybody(g: Game): [Figure, Person][] {
         const from = g.visitors.flatMap(v => {
             const o = this._visitors.find(a => a.id === v.id)
             return o ? [[o.figure, v] as [Figure, Person]] : []
         })
-        return [[this._you, g.you], ...from, ...g.npcs.map((n, i) => [this._npcs[i].figure, n] as [Figure, Person])]
+        const work = g.workers.flatMap(w => {
+            const f = this._figureOf(w)
+            return f ? [[f, w] as [Figure, Person]] : []
+        })
+        return [[this._you, g.you], ...from, ...work, ...g.npcs.map((n, i) => [this._npcs[i].figure, n] as [Figure, Person])]
     }
 
     reset(g: Game) {
@@ -425,7 +452,8 @@ export class GameView {
             f.from = f.to = {x: u.x, y: u.y}
             f.angle = Math.atan2(u.faceX, u.faceY)
         }
-        for (const o of this._visitors) o.id = -1
+        for (const o of [...this._visitors, ...this._seekers, ...this._workers]) o.id = -1
+        this.selected = undefined
         this._pieces = 0
         this._open = 0
         this._ringAge = 1
@@ -433,6 +461,15 @@ export class GameView {
 
     /** After every tick: where you were, and are */
     stepped(g: Game) {
+        // who takes a job gets a shirt in your colour
+        for (const w of g.workers) {
+            const pool = w.hired ? this._workers : this._seekers
+            if (pool.some(o => o.id === w.id)) continue
+            const o = pool.find(a => !g.workers.some(b => b.id === a.id && b.hired === w.hired))
+            if (!o) continue
+            o.id = w.id
+            o.figure.from = o.figure.to = {x: w.x, y: w.y}
+        }
         // somebody new from the town gets a figure that is free
         for (const v of g.visitors) if (!this._visitors.some(o => o.id === v.id)) {
             const o = this._visitors.find(a => !g.visitors.some(b => b.id === a.id))
@@ -474,6 +511,20 @@ export class GameView {
             this._move(figure, v, part, dt, v.doing === 'buys' ? 'carry' : undefined)
             figure.coins.visible = v.doing === 'buys'
         }
+        // who works in there while you look at them: the roof goes too
+        let look = false
+        for (const pool of [this._seekers, this._workers]) for (const {figure, id} of pool) {
+            const w = g.workers.find(o => o.id === id && o.hired === (pool === this._workers)), {all, coins} = figure
+            all.visible = !!w && !w.away
+            if (!w || w.away) continue
+            const works = w.busy ? Math.sin(now * 9 + id) > 0 ? 'workLeft' : 'workRight' : undefined, within = this._move(figure, w, part, dt, works, w.job === 'lunch' ? 'apples' : w.holds?.what)
+            coins.visible = w.job === 'shop' && w.wait > 0 && !w.path.length
+            if (w.id === this.selected && within) look = true
+        }
+        const chosen = g.workers.find(w => w.id === this.selected && !w.away), under = chosen && this._figureOf(chosen)?.all.position
+        this._chosen.visible = !!under
+        if (under) this._chosen.position.set(under.x, under.y + 0.06, under.z)
+        this._posts.forEach((o, i) => this._put(o, g.places.posts[i]))
         g.npcs.forEach((n, i) => {
             const {figure, thing, computer, disk, goods, windows, lamp} = this._npcs[i], pays = n.doing === 'pays' || n.doing === 'buys', eats = n.doing === 'eats', sits = (n.doing === 'home' || eats) && NPCS[i].seat === 'sits', rests = isResting(lifeOf(n), hour), own = owns(n, 'computers')
             this._move(figure, n, part, dt, sits ? Math.sin(now * (eats ? 5 : rests ? 0.6 : own ? 11 : HASTE[n.name] ?? 7)) > 0 ? 'sitLeft' : 'sitRight' : pays || eats ? 'carry' : undefined, eats ? 'apples' : n.holds?.what)
@@ -497,7 +548,7 @@ export class GameView {
         })
 
         // the roof and the near walls go while you are inside
-        const open = inside ? 1 : 0
+        const open = inside || look ? 1 : 0
         this._open += Math.max(-dt * 3.5, Math.min(dt * 3.5, open - this._open))
         this._lidMaterial.opacity = 1 - this._open
         this._lid.visible = this._open < 0.98

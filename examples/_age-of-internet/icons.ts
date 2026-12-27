@@ -1,11 +1,12 @@
 import {ResourceId, trait} from './sim.js'
 
 /** What is no thing, but has a picture */
-type Sign = 'clock' | 'question' | 'say'
+type Sign = 'clock' | 'question' | 'say' | 'worker'
 
 /** Pictures of what there is, 48 wide. Something without one is a square in its colour */
 const PICTURES: Partial<Record<ResourceId | Sign, string>> = {
     clock: '<circle cx="24" cy="24" r="19" fill="#fff" stroke="#33586b" stroke-width="4"/><path d="M24 12v12l8 5" fill="none" stroke="#33586b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>',
+    worker: '<circle cx="24" cy="14" r="9" fill="#d9a077"/><path d="M15 13a9 9 0 0 1 18 0q-4-4-9-4t-9 4z" fill="#4a2c1a"/><path d="M8 44q0-19 16-19t16 19z" fill="#0f8a8d"/>',
     question: '<path d="M6 8h36v25H23l-9 9v-9H6z" fill="#33586b" stroke="#33586b" stroke-width="3" stroke-linejoin="round"/><text x="24" y="28.500" text-anchor="middle" font-size="23" font-weight="800" fill="#fff">?</text>',
     say: '<path d="M6 8h36v25H25l9 9v-9H6z" fill="#0e8a86" stroke="#0e8a86" stroke-width="3" stroke-linejoin="round"/><path d="M13 17h22M13 24h15" stroke="#fff" stroke-width="3.500" stroke-linecap="round"/>',
     cash: '<ellipse cx="24" cy="37" rx="17" ry="7" fill="#c98f0c"/><ellipse cx="24" cy="32" rx="17" ry="7" fill="#ffcf1a"/><ellipse cx="24" cy="25" rx="17" ry="7" fill="#c98f0c"/><ellipse cx="24" cy="20" rx="17" ry="7" fill="#ffcf1a"/><ellipse cx="24" cy="13" rx="17" ry="7" fill="#c98f0c"/><ellipse cx="24" cy="9" rx="17" ry="7" fill="#ffcf1a"/>',
@@ -13,6 +14,7 @@ const PICTURES: Partial<Record<ResourceId | Sign, string>> = {
     computer: '<rect x="8" y="7" width="32" height="26" rx="4" fill="#e3d9bd"/><rect x="12" y="11" width="24" height="16" rx="2" fill="#0d3a22"/><path d="M15 16h12M15 21h8" stroke="#7dffa8" stroke-width="2.500"/><rect x="5" y="35" width="38" height="7" rx="2.500" fill="#cfc4a2"/>',
     tv: '<path d="M17 4l7 9 7-9" fill="none" stroke="#5a6468" stroke-width="2.500"/><rect x="5" y="13" width="38" height="27" rx="4" fill="#8a5a33"/><rect x="9" y="17" width="23" height="19" rx="4" fill="#5b6f6c"/><circle cx="37.500" cy="21" r="2.500" fill="#efe4c8"/><circle cx="37.500" cy="29" r="2.500" fill="#efe4c8"/>',
     wood: '<g stroke="#8a5a33" stroke-width="1.500"><rect x="4" y="9" width="40" height="9" rx="2" fill="#d3a062"/><rect x="7" y="20" width="37" height="9" rx="2" fill="#c08a4e"/><rect x="4" y="31" width="38" height="9" rx="2" fill="#d3a062"/></g>',
+    post: '<path d="M24 30v16" stroke="#8a5a33" stroke-width="5"/><rect x="6" y="4" width="36" height="28" rx="2" fill="#fffdf5" stroke="#33434d" stroke-width="2"/><path d="M6 4h36v7H6z" fill="#e08a2c"/><path d="M13 18h22M13 24h14" stroke="#33434d" stroke-width="3"/>',
     program: '<rect x="6" y="4" width="36" height="40" rx="3" fill="#22292c"/><path d="M6 18h36v23q0 3-3 3H9q-3 0-3-3z" fill="#b0418c"/><rect x="13" y="23" width="22" height="13" rx="1.500" fill="#fffdf5"/><path d="M17 28h14M17 32h9" stroke="#22292c" stroke-width="2"/><circle cx="24" cy="11" r="3.500" fill="#8b979c"/>',
     book: '<path d="M8 8q0-3 3-3h27v34H11q-3 0-3 3z" fill="#c4372a"/><path d="M38 39H11q-3 0-3 2.500T11 44h27z" fill="#fff" stroke="#c4372a" stroke-width="1.500"/><path d="M16 14h15M16 20h10" stroke="#fff" stroke-width="2.500"/>',
     puzzles: '<rect x="6" y="6" width="36" height="36" rx="2" fill="#fff" stroke="#33434d" stroke-width="2"/><path d="M6 6h12v12H6zM30 6h12v12H30zM18 18h12v12H18zM6 30h12v12H6zM30 30h12v12H30z" fill="#33434d"/>',
@@ -25,6 +27,7 @@ const PICTURES: Partial<Record<ResourceId | Sign, string>> = {
     canStand: '<path d="M10 14v27M38 14v27" stroke="#8a5a33" stroke-width="3.500"/><rect x="4" y="5" width="40" height="14" rx="2" fill="#fffdf5" stroke="#c43a2c" stroke-width="2.500"/><path d="M10 12h28" stroke="#c43a2c" stroke-width="4" stroke-dasharray="5 2.500"/><rect x="4" y="27" width="40" height="6" rx="1.500" fill="#d3a062"/>',
     canStock: '<rect x="14" y="17" width="20" height="15" rx="3" fill="#e3d9bd"/><rect x="17" y="20" width="14" height="9" rx="1.500" fill="#0d3a22"/><path d="M24 2v11M18.500 8l5.500 5.500L29.500 8" fill="none" stroke="#2f7d3b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 36v9M38 36v9" stroke="#8a5a33" stroke-width="3.500"/><rect x="4" y="32" width="40" height="6" rx="1.500" fill="#d3a062"/>',
     canCode: '<rect x="5" y="6" width="38" height="29" rx="4" fill="#e3d9bd"/><rect x="9" y="10" width="30" height="20" rx="2" fill="#0d3a22"/><path d="M20 15l-5 5 5 5M28 15l5 5-5 5" fill="none" stroke="#7dffa8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><rect x="3" y="37" width="42" height="7" rx="2.500" fill="#b0418c"/>',
+    canHire: '<circle cx="18" cy="15" r="8.500" fill="#d9a077"/><path d="M9.500 14a8.500 8.500 0 0 1 17 0q-4-4-8.500-4t-8.500 4z" fill="#4a2c1a"/><path d="M3 43q0-18 15-18t15 18z" fill="#0f8a8d"/><path d="M38 9v16M30 17h16" stroke="#2f7d3b" stroke-width="5" stroke-linecap="round"/>',
     canFetch: '<path d="M17 4l7 9 7-9" fill="none" stroke="#5a6468" stroke-width="2.500"/><rect x="5" y="13" width="38" height="27" rx="4" fill="#8a5a33"/><rect x="9" y="17" width="23" height="19" rx="4" fill="#5b6f6c"/><circle cx="37.500" cy="21" r="2.500" fill="#efe4c8"/><circle cx="37.500" cy="29" r="2.500" fill="#efe4c8"/>',
     canTend: '<path d="M12 15L24 4l12 11" fill="none" stroke="#8a5a33" stroke-width="3" stroke-linejoin="round"/><rect x="3" y="15" width="42" height="22" rx="4" fill="#2f7d3b"/><text x="24" y="30.500" text-anchor="middle" font-size="12.500" font-weight="800" fill="#fff">OPEN</text>',
     canEat: '<path d="M22 15C14 10 5 15 7 26c2 9 8 15 15 11 7 4 13-2 15-11 2-11-7-16-15-11z" fill="#c4372a"/><path d="M22 15c0-5 2-8 6-10" fill="none" stroke="#6b4a2a" stroke-width="3" stroke-linecap="round"/><circle cx="36" cy="22" r="8" fill="#fffdf5"/><circle cx="30" cy="18" r="4" fill="#fffdf5"/>',
