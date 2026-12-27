@@ -5,7 +5,7 @@ import {Field} from '../field/field.js'
 import {makeViewer} from '../review/look.js'
 import {Notes} from '../review/notes.js'
 import {preview} from './preview.js'
-import {FROM, type Item, KINDS, loadTable, type Setting, type Stage, STAGES} from './table.js'
+import {FROM, type Item, KINDS, loadTable, type Setting, type Stage, STAGES, type Surface, SURFACES} from './table.js'
 
 // The table of what the game is made of, to look through: every item from the base up, what it is made of and where it is
 // used, its settings to try on the field at once, Palash's notes. #<id> or ?item=<id>; #me=<key> keeps notes and settings.
@@ -109,9 +109,12 @@ async function init() {
             c.getContext('2d')!.drawImage(image, 0, 0, image.width / 2, image.width / 2, 0, 0, 160, 160)
             return [make('figure', '', c, make('figcaption', '', name))]
         })
+        // (the table's word against the material itself)
+        const is = photos.length === 3 ? 'pbr' : photos.length ? 'photo' : 'painted'
+        if (is !== at.surface) console.warn(`items: ${at.id} is ${is}, the table says ${at.surface}`)
         const says = photos.length === 3 ? 'A full PBR material: three photos of one real surface. The look paints over the colour photo in clean tones.' : photos.length ? 'One photo, of its colour. Its bumps and roughness are not there: it is even all over.' : 'No photo: a clean colour with painted strokes over it.'
         const shine = m.roughness < 0.3 ? 'glossy' : m.roughness < 0.65 ? 'satin' : 'matt'
-        box.append(make('h2', '', 'What it is made with'), make('p', '', says), ...photos.length ? [make('div', 'photos', ...photos)] : [], make('p', '', `Surface: ${shine}${m.metalness > 0.4 ? ', metal' : ''}.`))
+        box.append(make('h2', '', 'What it is made with'), make('p', '', make('span', 'tag', SURFACES[at.surface!]), ' ', says), ...photos.length ? [make('div', 'photos', ...photos)] : [], make('p', '', `Surface: ${shine}${m.metalness > 0.4 ? ', metal' : ''}.${at.photo ? ` Photos: ${at.photo}.` : ''}`))
     }
 
     // ── the panel; a thing's colour is its stage, a dot before its name says that it is made of nothing else
@@ -166,16 +169,32 @@ async function init() {
     const card = (i: Item) => {
         const b = make('button', `card ${stage(i)}${table.leaf(i.id) ? ' leaf' : ''}`)
         if (pictures.has(i.id)) { const m = document.createElement('img'); m.src = new URL(`./pictures/${i.id}.jpg`, import.meta.url).href; m.alt = ''; m.loading = 'lazy'; b.append(m) } else b.append(make('span', 'none', 'No picture yet'))
-        b.append(make('span', 'label', i.name))
-        b.onclick = () => go(i)
+        b.append(make('span', 'label', i.name, ...i.surface ? [make('small', '', SURFACES[i.surface])] : []))
+        if (picking) b.setAttribute('aria-pressed', String(picked.has(i.id)))
+        b.onclick = () => { if (!picking) { go(i); return } if (!picked.delete(i.id)) picked.add(i.id); b.setAttribute('aria-pressed', String(picked.has(i.id))); tray() }
         return b
     }
-    let only: Stage | 'leaf' | null = null
+    // ── several at once: picked in the grid, moved together
+    const picked = new Set<string>()
+    let picking = false
+    const tray = () => {
+        el('pick').setAttribute('aria-pressed', String(picking))
+        el('pick').textContent = picking ? 'Done' : 'Select'
+        el('tray').hidden = !picking
+        el('picked').textContent = picked.size ? `Move ${picked.size} to:` : 'Tap the items to move.'
+        for (const b of el('moves').children) (b as HTMLButtonElement).disabled = !picked.size
+    }
+    for (const [s, name] of Object.entries(STAGES)) { const b = make('button', s, name); b.dataset.stage = s; b.onclick = () => together(s); el('moves').append(b) }
+    const together = (to: string) => { for (const id of picked) notes.set('item:' + id, {stage: to}); picked.clear(); sheet(); tray(); panel() }
+    el('pick').onclick = () => { picking = !picking; picked.clear(); tray(); sheet() }
+
+    let only: Stage | Surface | 'leaf' | null = null
     const sheet = () => {
-        const has = (i: Item, f: typeof only) => !f || (f === 'leaf' ? table.leaf(i.id) : stage(i) === f)
-        const pick = (f: Stage | 'leaf', name: string) => { const b = make('button', 'count ' + f, `${items.filter(i => has(i, f)).length} ${name}`); b.setAttribute('aria-pressed', String(only === f)); b.onclick = () => { only = only === f ? null : f; sheet() }; return b }
+        const has = (i: Item, f: typeof only) => !f || (f === 'leaf' ? table.leaf(i.id) : f in SURFACES ? i.surface === f : stage(i) === f)
+        const pick = (f: NonNullable<typeof only>, name: string) => { const b = make('button', 'count ' + f, `${items.filter(i => has(i, f)).length} ${name}`); b.setAttribute('aria-pressed', String(only === f)); b.onclick = () => { only = only === f ? null : f; sheet() }; return b }
         const shown_ = items.filter(i => has(i, only))
-        el('sheet').replaceChildren(make('div', 'counts', ...Object.entries(STAGES).map(([k, name]) => pick(k as Stage, name.toLowerCase())), pick('leaf', 'leaves')),
+        el('sheet').replaceChildren(make('div', 'counts', ...Object.entries(STAGES).map(([k, name]) => pick(k as Stage, name.toLowerCase())), pick('leaf', 'leaves')), make('div', 'counts small', ...Object.entries(SURFACES).map(([k, name]) => pick(k as Surface, name))),
+            make('p', 'key', make('i', 'dot'), ' A leaf: made of nothing else. Things without the dot are made of others.'),
             ...Object.entries(KINDS).flatMap(([k, name]) => { const l = shown_.filter(i => i.kind === k); return l.length ? [make('section', '', make('h2', '', name), make('div', 'grid', ...l.map(card)))] : [] }), ...shown_.length ? [] : [make('p', '', 'None yet.')])
     }
     el('list').onclick = () => { sheet(); el('all').hidden = false }

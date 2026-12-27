@@ -21,6 +21,12 @@ describe('the table', () => {
         expect(new Set(leaves.map(i => i.kind))).toEqual(new Set(['material', 'shape', 'light', 'game']))
         for (const i of data.items) if (['material', 'shape', 'light'].includes(i.kind)) expect(t.leaf(i.id), i.id).toBe(true)
     })
+    test('a material says what it is made with', () => {
+        const by = (s: string) => data.items.filter(i => i.surface === s).length
+        expect([by('pbr'), by('photo'), by('painted')]).toEqual([5, 7, 12])
+        expect(() => new Table({items: [base('a', {kind: 'material'})]})).toThrow(/what it is made with/)
+        expect(() => new Table({items: [base('a', {kind: 'material', surface: 'pbr'})]})).toThrow(/photos are from/)
+    })
     test('only Palash moves an item on: so far the materials with a full set of photos', () => {
         expect(data.items.filter(i => i.stage).map(i => i.id + ' ' + i.stage)).toEqual(['oak', 'lime-plaster', 'thatch', 'house-stone', 'brick'].map(i => i + ' not-ready'))
         expect(() => new Table({items: [base('a', {stage: 'done' as never})]})).toThrow(/no stage done/)

@@ -8,7 +8,10 @@ export const STAGES = {scratch: 'Scratch', 'not-ready': 'Not ready', final: 'Fin
 /** what draws it for now */
 export const FROM = {table: 'Built from this table', scene: 'Still drawn by the cottage scene\'s own code', none: 'Not made yet'} as const
 export type Kind = keyof typeof KINDS
+/** what a material is made with */
+export const SURFACES = {pbr: 'Full PBR', photo: 'Colour photo', painted: 'Painted'} as const
 export type Stage = keyof typeof STAGES
+export type Surface = keyof typeof SURFACES
 /** a number with its range, or a colour */
 export type Setting = {value: number, min: number, max: number, step: number, label: string, unit?: string} | {value: string, label: string}
 export interface Item {
@@ -18,6 +21,10 @@ export interface Item {
     from: keyof typeof FROM
     /** as Palash set it, once it is written back here from his marks (tools/ledger.mjs notes); none: scratch */
     stage?: Stage
+    /** a material's: three photos of a surface (colour, bumps, roughness), one of its colour, or none */
+    surface?: Surface
+    /** where its photos are from: a catalog asset, a study */
+    photo?: string
     /** in a sentence */
     says: string
     made?: {item: string, count?: number}[]
@@ -37,6 +44,7 @@ export class Table {
             if (this.items.has(i.id)) fail(`${i.id} is there twice`)
             if (!KINDS[i.kind]) fail(`${i.id}: no kind ${i.kind}`)
             if (!FROM[i.from]) fail(`${i.id}: not from ${i.from}`)
+            if (i.kind === 'material' ? !SURFACES[i.surface!] || (i.surface === 'painted') !== !i.photo : i.surface || i.photo) fail(`${i.id}: a material says what it is made with, and where its photos are from`)
             if (i.stage && !STAGES[i.stage]) fail(`${i.id}: no stage ${i.stage}`)
             for (const [k, s] of Object.entries(i.settings ?? {})) {
                 if (typeof s.value === 'string' ? !/^#[0-9a-f]{6}$/.test(s.value) : !('min' in s) || !(s.min <= s.value && s.value <= s.max && s.step > 0)) fail(`${i.id}.${k}: ${JSON.stringify(s)}`)

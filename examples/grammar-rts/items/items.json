@@ -4,6 +4,8 @@
    "id": "meadow-soil",
    "name": "Meadow soil",
    "kind": "material",
+   "surface": "photo",
+   "photo": "Meadow study (Palash Bansal)",
    "from": "table",
    "says": "The ground under the grass, seen between the blades and from far off.",
    "settings": {
@@ -25,6 +27,7 @@
    "id": "bare-earth",
    "name": "Bare earth",
    "kind": "material",
+   "surface": "painted",
    "from": "table",
    "says": "What shows where nothing grows: a step's face, a worn place.",
    "settings": {
@@ -38,6 +41,7 @@
    "id": "grass-green",
    "name": "Grass green",
    "kind": "material",
+   "surface": "painted",
    "from": "table",
    "says": "Two greens in soft patches, and a blue-green where the sun does not reach.",
    "settings": {
@@ -59,6 +63,8 @@
    "id": "oak",
    "name": "Oak timber",
    "kind": "material",
+   "surface": "pbr",
+   "photo": "poly-haven/oak_wood_planks",
    "from": "scene",
    "says": "The cottage's frame, door posts and window bars.",
    "settings": {
@@ -76,6 +82,8 @@
    "id": "lime-plaster",
    "name": "Lime plaster",
    "kind": "material",
+   "surface": "pbr",
+   "photo": "poly-haven/white_plaster_02",
    "from": "scene",
    "says": "The pale walls between the timbers.",
    "settings": {
@@ -93,6 +101,8 @@
    "id": "thatch",
    "name": "Thatch",
    "kind": "material",
+   "surface": "pbr",
+   "photo": "poly-haven/thatch_roof_angled",
    "from": "scene",
    "says": "Reed in long strokes, in courses down the roof.",
    "settings": {
@@ -110,6 +120,8 @@
    "id": "house-stone",
    "name": "House stone",
    "kind": "material",
+   "surface": "pbr",
+   "photo": "poly-haven/castle_wall_slates",
    "from": "scene",
    "says": "The plinth, the steps and the window sills.",
    "settings": {
@@ -127,6 +139,8 @@
    "id": "brick",
    "name": "Brick",
    "kind": "material",
+   "surface": "pbr",
+   "photo": "poly-haven/brick_wall_001",
    "from": "scene",
    "says": "The chimney.",
    "settings": {
@@ -144,6 +158,7 @@
    "id": "iron",
    "name": "Iron",
    "kind": "material",
+   "surface": "painted",
    "from": "scene",
    "says": "Hinges, latches and nails.",
    "settings": {
@@ -160,6 +175,7 @@
    "id": "door-paint",
    "name": "Coral paint",
    "kind": "material",
+   "surface": "painted",
    "from": "scene",
    "says": "The door.",
    "settings": {
@@ -176,6 +192,7 @@
    "id": "window-glass",
    "name": "Window glass",
    "kind": "material",
+   "surface": "painted",
    "from": "scene",
    "says": "The window panes.",
    "settings": {
@@ -192,6 +209,8 @@
    "id": "fence-wood",
    "name": "Fence wood",
    "kind": "material",
+   "surface": "photo",
+   "photo": "poly-haven/rough_wood",
    "from": "scene",
    "says": "Hewn posts and split rails, pale at the ends.",
    "settings": {
@@ -208,6 +227,8 @@
    "id": "barrel-wood",
    "name": "Barrel wood",
    "kind": "material",
+   "surface": "photo",
+   "photo": "poly-haven/rough_wood",
    "from": "scene",
    "says": "Staves of the barrels.",
    "settings": {
@@ -224,6 +245,7 @@
    "id": "trunk-bark",
    "name": "Bark",
    "kind": "material",
+   "surface": "painted",
    "from": "scene",
    "says": "Trunks and branches.",
    "settings": {
@@ -240,6 +262,7 @@
    "id": "leaf-green",
    "name": "Leaf green",
    "kind": "material",
+   "surface": "painted",
    "from": "scene",
    "says": "The leaves of bushes and trees, lighter at the tips.",
    "settings": {
@@ -256,6 +279,7 @@
    "id": "petal",
    "name": "Petals",
    "kind": "material",
+   "surface": "painted",
    "from": "scene",
    "says": "Yellow, coral, white and a little blue, by where a flower stands.",
    "settings": {
@@ -272,6 +296,8 @@
    "id": "paving-stone",
    "name": "Paving stone",
    "kind": "material",
+   "surface": "photo",
+   "photo": "poly-haven/rock_boulder_dry",
    "from": "scene",
    "says": "The flagstones of the lane and the path.",
    "settings": {
@@ -288,6 +314,8 @@
    "id": "river-stone",
    "name": "River stone",
    "kind": "material",
+   "surface": "photo",
+   "photo": "poly-haven/rock_boulder_dry",
    "from": "scene",
    "says": "The rounded stones at the water.",
    "settings": {
@@ -304,6 +332,8 @@
    "id": "clay",
    "name": "Clay",
    "kind": "material",
+   "surface": "photo",
+   "photo": "poly-haven/rock_boulder_dry",
    "from": "scene",
    "says": "Pots.",
    "settings": {
@@ -320,6 +350,7 @@
    "id": "yellow-glaze",
    "name": "Yellow glaze",
    "kind": "material",
+   "surface": "painted",
    "from": "scene",
    "says": "The glazed pots.",
    "settings": {
@@ -336,6 +367,8 @@
    "id": "garden-soil",
    "name": "Garden soil",
    "kind": "material",
+   "surface": "photo",
+   "photo": "Meadow study (Palash Bansal)",
    "from": "scene",
    "says": "The kitchen bed.",
    "settings": {
@@ -352,6 +385,7 @@
    "id": "blue-paint",
    "name": "Blue paint",
    "kind": "material",
+   "surface": "painted",
    "from": "scene",
    "says": "The bench.",
    "settings": {
@@ -368,6 +402,7 @@
    "id": "cloth",
    "name": "Cloth",
    "kind": "material",
+   "surface": "painted",
    "from": "scene",
    "says": "Washing and cloths over the fence: white, coral, yellow.",
    "settings": {
@@ -384,6 +419,7 @@
    "id": "water",
    "name": "Water",
    "kind": "material",
+   "surface": "painted",
    "from": "scene",
    "says": "Pale at the bank, deep blue further out, with bands of light.",
    "settings": {
