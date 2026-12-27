@@ -101,5 +101,5 @@ export async function preview(i: Item): Promise<Shown> {
         return {object: o, far: whole ? 44 : 34, clear: whole ? 6.6 : 3.2}
     }
     const f = MADE[i.id]?.()
-    return f?.object ? f : {far: 30, note: i.state === 'planned' ? 'Not made yet' : 'No picture of it alone yet'}
+    return f?.object ? f : {far: 30, note: i.from === 'none' ? 'Not made yet' : 'No picture of it alone yet'}
 }

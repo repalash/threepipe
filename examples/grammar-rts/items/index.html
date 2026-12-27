@@ -34,22 +34,25 @@
         h2 { font-size: 14px; font-weight: 600; margin: 18px 0 8px; color: #5b6080; }
         p { margin: 0 0 8px; }
         #made p, #settings p { color: #5b6080; font-size: 14px; }
-        .state { display: inline-block; padding: 3px 11px; border-radius: 99px; font-size: 13px; font-weight: 600; background: #eceef7; }
-        .state.built { background: #d5f0dd; color: #14542d; }
-        .state.scene { background: #ffedc9; color: #6a4300; }
-        .state.planned { background: #e4e6f2; color: #43486a; }
+        /* the three stages: scratch in pencil and paper, not ready amber, final green */
+        :root { --scratch: #f1f2f7; --scratch-line: #a9aec6; --scratch-ink: #3e4363; --not-ready: #ffe3a6; --not-ready-line: #d99a1c; --not-ready-ink: #5b3a00; --final: #bfeccd; --final-line: #3f9e63; --final-ink: #0f4a26; }
+        #stages { display: flex; gap: 7px; margin-bottom: 8px; }
+        #stages button { flex: 1; padding: 0 6px; color: #5b6080; }
+        #stages .scratch[aria-pressed=true], .count.scratch, .chip.scratch { background: var(--scratch); border: 1.5px dashed var(--scratch-line); color: var(--scratch-ink); }
+        #stages .not-ready[aria-pressed=true], .count.not-ready, .chip.not-ready { background: var(--not-ready); border: 1.5px solid var(--not-ready-line); color: var(--not-ready-ink); }
+        #stages .final[aria-pressed=true], .count.final, .chip.final { background: var(--final); border: 1.5px solid var(--final-line); color: var(--final-ink); }
+        .count { min-height: 40px; border-radius: 99px; font-size: 15px; }
+        .count[aria-pressed=true] { box-shadow: 0 0 0 2px #fff, 0 0 0 4.5px #3b4488; }
+        .chip.leaf::before, .count.leaf::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #3b4488; margin-right: 8px; vertical-align: 1px; }
+        #from { font-size: 14px; color: #5b6080; margin: 0; }
         .chips { display: flex; flex-wrap: wrap; gap: 8px; }
         .chip { min-height: 40px; border-radius: 99px; font-size: 15px; font-weight: 500; }
-        .chip.built { background: #eaf8ee; border-color: #9fd6b1; }
-        .chip.scene { background: #fff7e6; border-color: #ecca86; }
-        .chip.planned { background: #fff; border-style: dashed; color: #5b6080; }
         .row { display: grid; grid-template-columns: 1fr auto auto; align-items: center; column-gap: 8px; margin-bottom: 10px; }
         .row output { font-variant-numeric: tabular-nums; color: #5b6080; font-size: 15px; }
         .row .back { min-height: 32px; padding: 0 10px; }
         .row input { grid-column: 1 / -1; width: 100%; height: 34px; margin: 0; accent-color: #3b4488; }
         .row input[type=color] { border: 1px solid #c4c8dc; border-radius: 9px; padding: 3px; background: #fff; }
         #text { font: inherit; width: 100%; height: 84px; resize: none; border: 1px solid #c4c8dc; border-radius: 11px; padding: 10px 12px; background: #fbfbfe; color: inherit; display: block; margin-bottom: 8px; }
-        #final[aria-pressed=true] { background: #1d8a4d; border-color: #1d8a4d; color: #fff; }
         #status { font-size: 13px; color: #5b6080; min-height: 1.4em; margin-top: 8px; }
         #all { position: fixed; inset: 0; z-index: 5; background: #fff; overflow-y: auto; padding: 16px 18px calc(28px + env(safe-area-inset-bottom)); }
         #all .head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
@@ -65,13 +68,13 @@
 <div id="panel">
     <div class="bar"><button id="prev" aria-label="The item before">‹</button><select id="where" aria-label="Choose an item"></select><button id="next" aria-label="The next item">›</button><button id="list">All</button></div>
     <p id="says"></p>
-    <span id="state" class="state"></span>
+    <div id="stages" role="group" aria-label="Where it stands"></div>
+    <p id="from"></p>
     <div id="made"></div>
     <div id="used"></div>
     <div id="settings"></div>
     <h2>Your notes</h2>
     <textarea id="text" aria-label="Notes" placeholder="What should change?"></textarea>
-    <button id="final" aria-pressed="false">Not final</button>
     <div id="status" role="status"></div>
 </div>
 <div id="all" hidden><div class="head"><h1>Everything, from the base up</h1><button id="close">Close</button></div><div id="sheet"></div></div>

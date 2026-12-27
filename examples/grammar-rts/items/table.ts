@@ -1,26 +1,29 @@
 // The table of everything the game is made of (items.json): each thing once, by what it is made of, from the base
-// (materials, shapes) up to the game itself. What is `built` is drawn from here: the field (field/) takes its settings
+// (materials, shapes) up to the game itself. What is `from` the table is drawn from here: the field (field/) takes its settings
 // from its items. Things that name the same item share it: a change to it shows in all of them.
 
 export const KINDS = {material: 'Materials', shape: 'Shapes', part: 'Parts', light: 'Light and view', thing: 'Things', place: 'Places', game: 'The game'} as const
-export const STATES = {built: 'Built from this table', scene: 'In the cottage scene only', planned: 'Planned'} as const
+/** where an item stands; only Palash moves one: made or changed it is scratch, seen it is in the game but not ready, then final */
+export const STAGES = {scratch: 'Scratch', 'not-ready': 'Not ready', final: 'Final'} as const
+/** what draws it for now */
+export const FROM = {table: 'Built from this table', scene: 'Still drawn by the cottage scene\'s own code', none: 'Not made yet'} as const
 export type Kind = keyof typeof KINDS
-export type State = keyof typeof STATES
+export type Stage = keyof typeof STAGES
 /** a number with its range, or a colour */
 export type Setting = {value: number, min: number, max: number, step: number, label: string, unit?: string} | {value: string, label: string}
 export interface Item {
     id: string
     name: string
     kind: Kind
-    state: State
+    from: keyof typeof FROM
+    /** as Palash set it, once it is written back here from his marks (tools/ledger.mjs notes); none: scratch */
+    stage?: Stage
     /** in a sentence */
     says: string
     made?: {item: string, count?: number}[]
     settings?: Record<string, Setting>
     /** where it is in the cottage scene's code, until it is built from here */
     scene?: {material?: string, thing?: string, cottage?: 'house' | 'all'}
-    /** only Palash says so */
-    final?: boolean
 }
 
 export class Table {
@@ -33,7 +36,8 @@ export class Table {
             if (!/^[a-z][a-z0-9-]*$/.test(i.id)) fail(`${i.id} is not an id`)
             if (this.items.has(i.id)) fail(`${i.id} is there twice`)
             if (!KINDS[i.kind]) fail(`${i.id}: no kind ${i.kind}`)
-            if (!STATES[i.state]) fail(`${i.id}: no state ${i.state}`)
+            if (!FROM[i.from]) fail(`${i.id}: not from ${i.from}`)
+            if (i.stage && !STAGES[i.stage]) fail(`${i.id}: no stage ${i.stage}`)
             for (const [k, s] of Object.entries(i.settings ?? {})) {
                 if (typeof s.value === 'string' ? !/^#[0-9a-f]{6}$/.test(s.value) : !('min' in s) || !(s.min <= s.value && s.value <= s.max && s.step > 0)) fail(`${i.id}.${k}: ${JSON.stringify(s)}`)
             }
@@ -49,6 +53,9 @@ export class Table {
         if (!i) throw new Error('items: no ' + id)
         return i
     }
+
+    /** made of nothing else: a primitive, where taking things apart ends */
+    leaf(id: string): boolean { return !this.get(id).made?.length }
 
     /** what it is a part of */
     usedIn(id: string): Item[] { return this._users.get(id) ?? [] }

@@ -4,7 +4,7 @@ import {describe, expect, test} from 'vitest'
 import {type Item, Table} from '../../../examples/grammar-rts/items/table.js'
 
 const data = JSON.parse(readFileSync(new URL('../../../examples/grammar-rts/items/items.json', import.meta.url), 'utf8')) as {items: Item[]}
-const base = (id: string, more: Partial<Item> = {}): Item => ({id, name: id, kind: 'thing', state: 'built', says: '', ...more})
+const base = (id: string, more: Partial<Item> = {}): Item => ({id, name: id, kind: 'thing', from: 'table', says: '', ...more})
 
 describe('the table', () => {
     const t = new Table(data)
@@ -16,11 +16,17 @@ describe('the table', () => {
         // nothing lies about unused, but for the game itself and what the scene has beyond the garden
         expect([...t.items.values()].filter(i => !t.usedIn(i.id).length).map(i => i.id).sort()).toEqual(['game', 'grass-tuft', 'lane', 'small-tree', 'stream'])
     })
-    test('nothing is final: begun from scratch, and only Palash says what is', () => {
-        expect(data.items.filter(i => i.final).map(i => i.id)).toEqual([])
+    test('the leaves: materials, shapes and light, and what of the game is not taken apart yet', () => {
+        const leaves = data.items.filter(i => t.leaf(i.id))
+        expect(new Set(leaves.map(i => i.kind))).toEqual(new Set(['material', 'shape', 'light', 'game']))
+        for (const i of data.items) if (['material', 'shape', 'light'].includes(i.kind)) expect(t.leaf(i.id), i.id).toBe(true)
+    })
+    test('all is scratch: only Palash moves an item on', () => {
+        expect(data.items.filter(i => i.stage).map(i => i.id)).toEqual([])
+        expect(() => new Table({items: [base('a', {stage: 'done' as never})]})).toThrow(/no stage done/)
     })
     test('what is built is made of what is built, but for the game, which is under way', () => {
-        for (const i of data.items) if (i.state === 'built' && i.id !== 'game') for (const m of i.made ?? []) expect(t.get(m.item).state, i.id + ' > ' + m.item).toBe('built')
+        for (const i of data.items) if (i.from === 'table' && i.id !== 'game') for (const m of i.made ?? []) expect(t.get(m.item).from, i.id + ' > ' + m.item).toBe('table')
     })
     test('a wrong table says what is wrong', () => {
         expect(() => new Table({items: [base('a', {made: [{item: 'b'}]})]})).toThrow(/a is made of b/)

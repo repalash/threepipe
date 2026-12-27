@@ -5,7 +5,7 @@ import {Field} from '../field/field.js'
 import {makeViewer} from '../review/look.js'
 import {Notes} from '../review/notes.js'
 import {preview} from './preview.js'
-import {type Item, KINDS, loadTable, type Setting, STATES} from './table.js'
+import {FROM, type Item, KINDS, loadTable, type Setting, type Stage, STAGES} from './table.js'
 
 // The table of what the game is made of, to look through: every item from the base up, what it is made of and where it is
 // used, its settings to try on the field at once, Palash's notes. #<id> or ?item=<id>; #me=<key> keeps notes and settings.
@@ -91,8 +91,9 @@ async function init() {
         ;(window as any).__items.shown = at.id
     }
 
-    // ── the panel
-    const chip = (i: Item, count?: number) => { const b = make('button', 'chip ' + i.state, i.name + (count ? ` ×${count}` : '')); b.onclick = () => go(i); return b }
+    // ── the panel; a thing's colour is its stage, a dot before its name says that it is made of nothing else
+    const stage = (i: Item): Stage => { const s = notes.of('item:' + i.id).stage as Stage; return STAGES[s] ? s : i.stage ?? 'scratch' }
+    const chip = (i: Item, count?: number) => { const b = make('button', `chip ${stage(i)}${table.leaf(i.id) ? ' leaf' : ''}`, i.name + (count ? ` ×${count}` : '')); b.onclick = () => go(i); return b }
     const where = el<HTMLSelectElement>('where')
     for (const [k, name] of Object.entries(KINDS)) { const g = document.createElement('optgroup'); g.label = name; for (const i of items.filter(x => x.kind === k)) g.append(new Option(i.name, i.id)); where.append(g) }
     where.onchange = () => go(table.get(where.value))
@@ -102,25 +103,22 @@ async function init() {
     addEventListener('keydown', e => { if ((e.target as HTMLElement).matches('textarea, select, input')) return; if (e.key === '[') step(-1); if (e.key === ']') step(1) })
 
     function panel() {
-        const id = 'item:' + at.id, n = notes.of(id), users = table.usedIn(at.id)
+        const n = notes.of('item:' + at.id), users = table.usedIn(at.id)
         where.value = at.id
         el('says').textContent = at.says
-        el('state').textContent = STATES[at.state]
-        el('state').className = 'state ' + at.state
-        el('made').replaceChildren(...at.made?.length ? [make('h2', '', 'Made of'), make('div', 'chips', ...at.made.map(m => chip(table.get(m.item), m.count)))] : [make('h2', '', 'Made of'), make('p', '', 'Nothing else: it is part of the base.')])
+        for (const b of el('stages').children) b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.stage === stage(at)))
+        el('from').textContent = FROM[at.from]
+        el('made').replaceChildren(...at.made?.length ? [make('h2', '', 'Made of'), make('div', 'chips', ...at.made.map(m => chip(table.get(m.item), m.count)))] : [make('h2', '', 'Made of'), make('p', '', at.kind === 'game' ? 'Not taken apart yet.' : 'Nothing else: a leaf, where taking things apart ends.')])
         el('used').replaceChildren(...users.length ? [make('h2', '', 'Used in'), make('div', 'chips', ...users.map(u => chip(u)))] : [])
         const rows = Object.entries(at.settings ?? {}).map(([k, s]) => row(at.id + '.' + k, s))
-        el('settings').replaceChildren(...rows.length ? [make('h2', '', 'Settings'), ...at.state === 'built' ? [] : [make('p', '', 'As the cottage scene has it. To be changed here once it is built from the table.')], ...rows] : [])
+        el('settings').replaceChildren(...rows.length ? [make('h2', '', 'Settings'), ...at.from === 'table' ? [] : [make('p', '', 'As the cottage scene has it. To be changed here once it is built from the table.')], ...rows] : [])
         el<HTMLTextAreaElement>('text').value = n.text ?? ''
-        const f = el('final')
-        f.setAttribute('aria-pressed', String(!!(n.finished ?? at.final)))
-        f.textContent = n.finished ?? at.final ? 'Final ✓' : 'Not final'
         el('panel').scrollTop = 0
     }
     function row(key: string, s: Setting) {
         const input = document.createElement('input'), out = make('output'), was = own.get(key)!, back = make('button', 'back', '↺')
         input.id = 's-' + key
-        input.disabled = at.state !== 'built'
+        input.disabled = at.from !== 'table'
         const unit = 'unit' in s && s.unit ? (s.unit === '°' ? '' : ' ') + s.unit : ''
         const say = () => { out.textContent = typeof s.value === 'number' ? `${+s.value.toFixed(3)}${unit}` : s.value; back.hidden = s.value === was }
         if (typeof s.value === 'number' && 'min' in s) { input.type = 'range'; input.min = String(s.min); input.max = String(s.max); input.step = String(s.step) } else input.type = 'color'
@@ -138,14 +136,19 @@ async function init() {
     const text = el<HTMLTextAreaElement>('text')
     text.oninput = () => notes.set('item:' + at.id, {text: text.value})
     text.onblur = () => void notes.flush()
-    el('final').onclick = () => { const id = 'item:' + at.id; notes.set(id, {finished: !(notes.of(id).finished ?? at.final)}); panel() }
+    const move = (to: string) => { notes.set('item:' + at.id, {stage: to}); panel() }
+    for (const [s, name] of Object.entries(STAGES)) { const b = make('button', s, name); b.dataset.stage = s; b.onclick = () => move(s); el('stages').append(b) }
 
     // ── all of them, from the base up
-    el('list').onclick = () => {
-        const counts = Object.keys(STATES).map(s => make('span', 'state ' + s, `${items.filter(i => i.state === s).length} ${STATES[s as keyof typeof STATES].toLowerCase()}`)), finals = items.filter(i => notes.of('item:' + i.id).finished ?? i.final).length
-        el('sheet').replaceChildren(make('div', 'counts', ...counts, make('span', 'state', `${finals} final`)), ...Object.entries(KINDS).map(([k, name]) => make('section', '', make('h2', '', name), make('div', 'chips', ...items.filter(i => i.kind === k).map(i => chip(i))))))
-        el('all').hidden = false
+    let only: Stage | 'leaf' | null = null
+    const sheet = () => {
+        const has = (i: Item, f: typeof only) => !f || (f === 'leaf' ? table.leaf(i.id) : stage(i) === f)
+        const pick = (f: Stage | 'leaf', name: string) => { const b = make('button', 'count ' + f, `${items.filter(i => has(i, f)).length} ${name}`); b.setAttribute('aria-pressed', String(only === f)); b.onclick = () => { only = only === f ? null : f; sheet() }; return b }
+        const shown_ = items.filter(i => has(i, only))
+        el('sheet').replaceChildren(make('div', 'counts', ...Object.entries(STAGES).map(([k, name]) => pick(k as Stage, name.toLowerCase())), pick('leaf', 'leaves')),
+            ...Object.entries(KINDS).flatMap(([k, name]) => { const l = shown_.filter(i => i.kind === k); return l.length ? [make('section', '', make('h2', '', name), make('div', 'chips', ...l.map(i => chip(i))))] : [] }), ...shown_.length ? [] : [make('p', '', 'None yet.')])
     }
+    el('list').onclick = () => { sheet(); el('all').hidden = false }
     el('close').onclick = () => { el('all').hidden = true }
     if (!store.key) status('Open your own link to keep notes and settings for the agents.')
     ;(window as any).__items = {viewer, table, field, go: (id: string) => go(table.get(id)), ids: items.map(i => i.id), tried, shown: ''}

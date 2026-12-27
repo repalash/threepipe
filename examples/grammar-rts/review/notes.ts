@@ -5,7 +5,7 @@ import type {Store} from '../board/store.js'
 // tools/ledger.mjs notes.
 
 export interface Attached {id: string, name: string, type: string, size: number, parts: number, at: string}
-export interface Note {text?: string, finished?: boolean, files?: Attached[], at: string}
+export interface Note {text?: string, finished?: boolean, /** an item's stage (items/table.ts) */ stage?: string, files?: Attached[], at: string}
 const SLOT = 'board-notes', PART = 1_050_000
 export const MAX_FILE = 20 * 1024 * 1024
 

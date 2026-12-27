@@ -41,8 +41,8 @@ if (what === 'passes') {
     console.table(rows.sort((a, b) => a.passes + a.agents + a.palash * 3 - (b.passes + b.agents + b.palash * 3)))
 } else if (what === 'notes') {
     for (const [id, n] of Object.entries(JSON.parse(await slot('board-notes') ?? '{}'))) {
-        if (!n.text && !n.finished && !n.files?.length) continue
-        console.log(`${id}${n.finished ? '  [finished]' : ''}  ${n.at}\n  ${n.text ?? ''}`)
+        if (!n.text && !n.finished && !n.stage && !n.files?.length) continue
+        console.log(`${id}${n.finished ? '  [finished]' : ''}${n.stage ? `  [${n.stage}]` : ''}  ${n.at}\n  ${n.text ?? ''}`)
         for (const f of n.files ?? []) {
             console.log(`  file ${f.name} (${f.size} bytes)`)
             if (!args[0]) continue

@@ -4,7 +4,7 @@
    "id": "meadow-soil",
    "name": "Meadow soil",
    "kind": "material",
-   "state": "built",
+   "from": "table",
    "says": "The ground under the grass, seen between the blades and from far off.",
    "settings": {
     "colour": {
@@ -25,7 +25,7 @@
    "id": "bare-earth",
    "name": "Bare earth",
    "kind": "material",
-   "state": "built",
+   "from": "table",
    "says": "What shows where nothing grows: a step's face, a worn place.",
    "settings": {
     "colour": {
@@ -38,7 +38,7 @@
    "id": "grass-green",
    "name": "Grass green",
    "kind": "material",
-   "state": "built",
+   "from": "table",
    "says": "Two greens in soft patches, and a blue-green where the sun does not reach.",
    "settings": {
     "deep": {
@@ -59,7 +59,7 @@
    "id": "oak",
    "name": "Oak timber",
    "kind": "material",
-   "state": "scene",
+   "from": "scene",
    "says": "The cottage's frame, door posts and window bars.",
    "settings": {
     "colour": {
@@ -75,7 +75,7 @@
    "id": "lime-plaster",
    "name": "Lime plaster",
    "kind": "material",
-   "state": "scene",
+   "from": "scene",
    "says": "The pale walls between the timbers.",
    "settings": {
     "colour": {
@@ -91,7 +91,7 @@
    "id": "thatch",
    "name": "Thatch",
    "kind": "material",
-   "state": "scene",
+   "from": "scene",
    "says": "Reed in long strokes, in courses down the roof.",
    "settings": {
     "colour": {
@@ -107,7 +107,7 @@
    "id": "house-stone",
    "name": "House stone",
    "kind": "material",
-   "state": "scene",
+   "from": "scene",
    "says": "The plinth, the steps and the window sills.",
    "settings": {
     "colour": {
@@ -123,7 +123,7 @@
    "id": "brick",
    "name": "Brick",
    "kind": "material",
-   "state": "scene",
+   "from": "scene",
    "says": "The chimney.",
    "settings": {
     "colour": {
@@ -139,7 +139,7 @@
    "id": "iron",
    "name": "Iron",
    "kind": "material",
-   "state": "scene",
+   "from": "scene",
    "says": "Hinges, latches and nails.",
    "settings": {
     "colour": {
@@ -155,7 +155,7 @@
    "id": "door-paint",
    "name": "Coral paint",
    "kind": "material",
-   "state": "scene",
+   "from": "scene",
    "says": "The door.",
    "settings": {
     "colour": {
@@ -171,7 +171,7 @@
    "id": "window-glass",
    "name": "Window glass",
    "kind": "material",
-   "state": "scene",
+   "from": "scene",
    "says": "The window panes.",
    "settings": {
     "colour": {
@@ -187,7 +187,7 @@
    "id": "fence-wood",
    "name": "Fence wood",
    "kind": "material",
-   "state": "scene",
+   "from": "scene",
    "says": "Hewn posts and split rails, pale at the ends.",
    "settings": {
     "colour": {
@@ -203,7 +203,7 @@
    "id": "barrel-wood",
    "name": "Barrel wood",
    "kind": "material",
-   "state": "scene",
+   "from": "scene",
    "says": "Staves of the barrels.",
    "settings": {
     "colour": {
@@ -219,7 +219,7 @@
    "id": "trunk-bark",
    "name": "Bark",
    "kind": "material",
-   "state": "scene",
+   "from": "scene",
    "says": "Trunks and branches.",
    "settings": {
     "colour": {
@@ -235,7 +235,7 @@
    "id": "leaf-green",
    "name": "Leaf green",
    "kind": "material",
-   "state": "scene",
+   "from": "scene",
    "says": "The leaves of bushes and trees, lighter at the tips.",
    "settings": {
     "colour": {
@@ -251,7 +251,7 @@
    "id": "petal",
    "name": "Petals",
    "kind": "material",
-   "state": "scene",
+   "from": "scene",
    "says": "Yellow, coral, white and a little blue, by where a flower stands.",
    "settings": {
     "colour": {
@@ -267,7 +267,7 @@
    "id": "paving-stone",
    "name": "Paving stone",
    "kind": "material",
-   "state": "scene",
+   "from": "scene",
    "says": "The flagstones of the lane and the path.",
    "settings": {
     "colour": {
@@ -283,7 +283,7 @@
    "id": "river-stone",
    "name": "River stone",
    "kind": "material",
-   "state": "scene",
+   "from": "scene",
    "says": "The rounded stones at the water.",
    "settings": {
     "colour": {
@@ -299,7 +299,7 @@
    "id": "clay",
    "name": "Clay",
    "kind": "material",
-   "state": "scene",
+   "from": "scene",
    "says": "Pots.",
    "settings": {
     "colour": {
@@ -315,7 +315,7 @@
    "id": "yellow-glaze",
    "name": "Yellow glaze",
    "kind": "material",
-   "state": "scene",
+   "from": "scene",
    "says": "The glazed pots.",
    "settings": {
     "colour": {
@@ -331,7 +331,7 @@
    "id": "garden-soil",
    "name": "Garden soil",
    "kind": "material",
-   "state": "scene",
+   "from": "scene",
    "says": "The kitchen bed.",
    "settings": {
     "colour": {
@@ -347,7 +347,7 @@
    "id": "blue-paint",
    "name": "Blue paint",
    "kind": "material",
-   "state": "scene",
+   "from": "scene",
    "says": "The bench.",
    "settings": {
     "colour": {
@@ -363,7 +363,7 @@
    "id": "cloth",
    "name": "Cloth",
    "kind": "material",
-   "state": "scene",
+   "from": "scene",
    "says": "Washing and cloths over the fence: white, coral, yellow.",
    "settings": {
     "colour": {
@@ -379,7 +379,7 @@
    "id": "water",
    "name": "Water",
    "kind": "material",
-   "state": "scene",
+   "from": "scene",
    "says": "Pale at the bank, deep blue further out, with bands of light.",
    "settings": {
     "colour": {
@@ -395,7 +395,7 @@
    "id": "blade",
    "name": "Grass blade",
    "kind": "shape",
-   "state": "built",
+   "from": "table",
    "says": "One bent triangle, dark at the foot, light at the tip.",
    "settings": {
     "low": {
@@ -435,14 +435,14 @@
    "id": "edge-smooth",
    "name": "Smooth slope",
    "kind": "shape",
-   "state": "built",
+   "from": "table",
    "says": "A cell goes over to a lower one in one long soft slope."
   },
   {
    "id": "edge-bank",
    "name": "Bank",
    "kind": "shape",
-   "state": "built",
+   "from": "table",
    "says": "A round way down, grass over it: a river bank, a field's edge.",
    "settings": {
     "width": {
@@ -459,7 +459,7 @@
    "id": "edge-step",
    "name": "Step",
    "kind": "shape",
-   "state": "built",
+   "from": "table",
    "says": "A nearly upright way down, its earth bare: a terrace.",
    "settings": {
     "width": {
@@ -476,42 +476,42 @@
    "id": "leaf",
    "name": "Leaf",
    "kind": "shape",
-   "state": "scene",
+   "from": "scene",
    "says": "One oval leaf, lighter to its tip."
   },
   {
    "id": "blossom",
    "name": "Blossom",
    "kind": "shape",
-   "state": "scene",
+   "from": "scene",
    "says": "Five petals round a heart."
   },
   {
    "id": "board",
    "name": "Hewn board",
    "kind": "shape",
-   "state": "scene",
+   "from": "scene",
    "says": "A board or a post, never quite straight, its corners cut."
   },
   {
    "id": "flagstone",
    "name": "Flagstone",
    "kind": "shape",
-   "state": "scene",
+   "from": "scene",
    "says": "A laid stone with uneven corners and a worn edge."
   },
   {
    "id": "rounded-stone",
    "name": "Rounded stone",
    "kind": "shape",
-   "state": "scene",
+   "from": "scene",
    "says": "A stone the river has worn."
   },
   {
    "id": "turned-pot",
    "name": "Turned shape",
    "kind": "shape",
-   "state": "scene",
+   "from": "scene",
    "says": "A profile turned round: pots, barrels.",
    "scene": {
     "thing": "Barrels"
@@ -521,7 +521,7 @@
    "id": "hung-cloth",
    "name": "Hanging cloth",
    "kind": "shape",
-   "state": "scene",
+   "from": "scene",
    "says": "A sheet in folds, from a line or over a rail.",
    "scene": {
     "thing": "Washing line"
@@ -531,7 +531,7 @@
    "id": "sprig",
    "name": "Leaf sprig",
    "kind": "part",
-   "state": "scene",
+   "from": "scene",
    "says": "A rosette of leaves: what bushes and crowns are made of.",
    "made": [
     {
@@ -547,7 +547,7 @@
    "id": "grass",
    "name": "Grass",
    "kind": "part",
-   "state": "built",
+   "from": "table",
    "says": "Blades close together, longer in the lush patches, dark between them. Fewer and wider ones further off.",
    "made": [
     {
@@ -593,7 +593,7 @@
    "id": "flower",
    "name": "Wild flower",
    "kind": "part",
-   "state": "scene",
+   "from": "scene",
    "says": "A blossom on a stem in the grass.",
    "made": [
     {
@@ -608,7 +608,7 @@
    "id": "grass-tuft",
    "name": "Grass tuft",
    "kind": "thing",
-   "state": "scene",
+   "from": "scene",
    "says": "Long blades bending out, by fences and water.",
    "made": [
     {
@@ -624,7 +624,7 @@
    "id": "round-bush",
    "name": "Round bush",
    "kind": "thing",
-   "state": "scene",
+   "from": "scene",
    "says": "An uneven ball of sprigs with a loose bright edge over a dark inside.",
    "made": [
     {
@@ -639,7 +639,7 @@
    "id": "tall-bush",
    "name": "Tall bush",
    "kind": "thing",
-   "state": "scene",
+   "from": "scene",
    "says": "Stems fanning up from one foot, some in flower.",
    "made": [
     {
@@ -657,7 +657,7 @@
    "id": "flowering-bush",
    "name": "Flowering bush",
    "kind": "thing",
-   "state": "scene",
+   "from": "scene",
    "says": "A round bush set with blossoms.",
    "made": [
     {
@@ -675,7 +675,7 @@
    "id": "small-tree",
    "name": "Small tree",
    "kind": "thing",
-   "state": "scene",
+   "from": "scene",
    "says": "A trunk under four round crowns.",
    "made": [
     {
@@ -691,7 +691,7 @@
    "id": "fence",
    "name": "Post and rail fence",
    "kind": "thing",
-   "state": "scene",
+   "from": "scene",
    "says": "Hewn posts with two split rails.",
    "made": [
     {
@@ -710,7 +710,7 @@
    "id": "path",
    "name": "Garden path",
    "kind": "thing",
-   "state": "scene",
+   "from": "scene",
    "says": "Flagstones two abreast from the lane to the door.",
    "made": [
     {
@@ -725,7 +725,7 @@
    "id": "lane",
    "name": "Paved lane",
    "kind": "thing",
-   "state": "scene",
+   "from": "scene",
    "says": "Rows of flagstones, grass between some.",
    "made": [
     {
@@ -740,7 +740,7 @@
    "id": "flower-pot",
    "name": "Flower pot",
    "kind": "thing",
-   "state": "scene",
+   "from": "scene",
    "says": "A clay or glazed pot with a small flowering bush.",
    "made": [
     {
@@ -764,7 +764,7 @@
    "id": "barrel",
    "name": "Barrel",
    "kind": "thing",
-   "state": "scene",
+   "from": "scene",
    "says": "A water barrel by the wall.",
    "made": [
     {
@@ -782,7 +782,7 @@
    "id": "woodpile",
    "name": "Woodpile",
    "kind": "thing",
-   "state": "scene",
+   "from": "scene",
    "says": "Split logs in three rows.",
    "made": [
     {
@@ -801,7 +801,7 @@
    "id": "kitchen-bed",
    "name": "Kitchen bed",
    "kind": "thing",
-   "state": "scene",
+   "from": "scene",
    "says": "Rows of cabbages and flowers in a boarded bed.",
    "made": [
     {
@@ -829,7 +829,7 @@
    "id": "bench",
    "name": "Bench",
    "kind": "thing",
-   "state": "scene",
+   "from": "scene",
    "says": "A painted bench by the door.",
    "made": [
     {
@@ -848,7 +848,7 @@
    "id": "washing-line",
    "name": "Washing line",
    "kind": "thing",
-   "state": "scene",
+   "from": "scene",
    "says": "A sagging line between two posts, three cloths on it.",
    "made": [
     {
@@ -874,7 +874,7 @@
    "id": "cottage",
    "name": "Cottage",
    "kind": "thing",
-   "state": "scene",
+   "from": "scene",
    "says": "The one finished building. Still one piece: its walls, windows, door and roof are to become items of their own.",
    "made": [
     {
@@ -910,7 +910,7 @@
    "id": "cottage-garden",
    "name": "Cottage with garden",
    "kind": "thing",
-   "state": "scene",
+   "from": "scene",
    "says": "The reference: what everything here is to match.",
    "made": [
     {
@@ -961,7 +961,7 @@
    "id": "sun",
    "name": "Sun",
    "kind": "light",
-   "state": "built",
+   "from": "table",
    "says": "Nearly white, over your left shoulder.",
    "settings": {
     "colour": {
@@ -997,7 +997,7 @@
    "id": "sky",
    "name": "Sky light",
    "kind": "light",
-   "state": "built",
+   "from": "table",
    "says": "Blue-violet from above, lilac back from the ground: the colour of every shade.",
    "settings": {
     "above": {
@@ -1021,7 +1021,7 @@
    "id": "ground-cell",
    "name": "Ground cell",
    "kind": "place",
-   "state": "built",
+   "from": "table",
    "says": "A square of the ground, never seen as one: its height, its material, what grows on it, and how it goes down to lower neighbours.",
    "made": [
     {
@@ -1063,7 +1063,7 @@
    "id": "ground",
    "name": "Ground",
    "kind": "place",
-   "state": "built",
+   "from": "table",
    "says": "Cells side by side, one smooth surface through all their heights.",
    "made": [
     {
@@ -1085,7 +1085,7 @@
    "id": "land",
    "name": "This land",
    "kind": "place",
-   "state": "built",
+   "from": "table",
    "says": "How this map lies: gentle waves, a round hill, a terrace of steps, a hollow with a bank. Flat where the cottage is to stand.",
    "made": [
     {
@@ -1131,7 +1131,7 @@
    "id": "field",
    "name": "Field",
    "kind": "place",
-   "state": "built",
+   "from": "table",
    "says": "The land with grass on it, and nothing else yet.",
    "made": [
     {
@@ -1146,7 +1146,7 @@
    "id": "stream",
    "name": "Stream",
    "kind": "place",
-   "state": "scene",
+   "from": "scene",
    "says": "Water in the low ground, stones along its bank.",
    "made": [
     {
@@ -1164,7 +1164,7 @@
    "id": "view",
    "name": "View",
    "kind": "light",
-   "state": "built",
+   "from": "table",
    "says": "A long lens from high up, soft before and behind where you look.",
    "settings": {
     "lens": {
@@ -1196,7 +1196,7 @@
    "id": "world",
    "name": "World",
    "kind": "place",
-   "state": "built",
+   "from": "table",
    "says": "Everything outdoors. So far the field in its light.",
    "made": [
     {
@@ -1214,7 +1214,7 @@
    "id": "folk",
    "name": "Folk",
    "kind": "thing",
-   "state": "scene",
+   "from": "scene",
    "says": "The people of the scene: standing, walking, hoeing.",
    "made": [
     {
@@ -1226,21 +1226,21 @@
    "id": "rules",
    "name": "Rules",
    "kind": "game",
-   "state": "planned",
+   "from": "none",
    "says": "What can be built, what it costs, how a match is won. In the game as it is (0.2.1), not in this one yet."
   },
   {
    "id": "interface",
    "name": "Interface",
    "kind": "game",
-   "state": "planned",
+   "from": "none",
    "says": "Resources, the small map, buttons. In the game as it is (0.2.1), not in this one yet."
   },
   {
    "id": "game",
    "name": "Gablecrown",
    "kind": "game",
-   "state": "built",
+   "from": "table",
    "says": "The game: all the way up from the base.",
    "made": [
     {
