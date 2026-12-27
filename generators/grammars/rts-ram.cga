@@ -1,0 +1,71 @@
+// @label Gatebreaker
+// @doc Gablecrown's covered ram (a unit, not a building: the game draws one model an age for every Gatebreaker and moves its wheels and log): a chassis of sills and cross beams on four plank wheels, braced timber frames down both sides, a pitched roof over them (planks under hides, iron scales in the Crown Age), the log slung from the tie beams on ropes, iron-headed and banded, a pennant on the ridge. Front −Z; the wheels, the log and its ropes are known to the game by their ids (Wheel*, Tyre, Hub; Ram*)
+// @credit threepipe (MIT); materials: Poly Haven, ShareTextures and cgbookcase (CC0)
+// @lot 2.4 x 4.2
+// @seed 1
+// @param width 2..3 step 0.1 "Width"
+// @param depth 3.6..5 step 0.1 "Length"
+// @param Age 0..3 step 1 "Age (hearth, kiln, guild, crown)"
+// @param Wear 0..1 step 0.05 "Wear and damage"
+attr Age = 2
+attr Wear = 0
+
+const R = 0.42
+const Deck = 0.56
+const WallH = 1.34
+const Beam = 0.18
+
+Lot        --> Extrude(3.2) Split(Y) { 0.0001: Wheels | 0.0001: Chassis | 0.0001: Frames | 0.0001: Ties | 0.0001: Cover | 0.0001: Log | 0.0001: Ropes | ~1: Pennant }
+
+// ── the running gear: a wheel at each corner (planks on an axle, an iron tyre and hub from the Crown Age)
+Wheels     --> Size(scope.x, R * 2, scope.z) Split(Z) { 0.33: NIL | R * 2: WheelPair | ~1: NIL | R * 2: WheelPair | 0.33: NIL }
+WheelPair  --> Split(X) { 0.16: WheelAt | ~1: AxleBar | 0.16: WheelAt }
+WheelAt    --> Split(Y) { 0.0001: HubAt | ~1: WheelDisc }
+WheelDisc  --> Size(scope.x, R * 2, scope.z) Mat("Planks") I("Wheel")
+HubAt      --> when(Age >= 3): Translate(-0.04, R - 0.09, R - 0.09) Size(scope.x + 0.08, 0.18, 0.18) Mat("Iron") I("Hub")
+             | else: Translate(-0.03, R - 0.08, R - 0.08) Size(scope.x + 0.06, 0.16, 0.16) Mat("Timber") I("Hub")
+AxleBar    --> Translate(0, R - 0.05, R - 0.05) Size(scope.x, 0.1, 0.1) Mat("Iron") I("WheelAxle")
+
+// ── the chassis: two sills along the length, cross beams
+Chassis    --> Translate(0.18, Deck - 0.2, -0.1) Size(scope.x - 0.36, 0.2, scope.z + 0.2) Split(X) { Beam: Sill | ~1: Cross | Beam: Sill }
+Sill       --> Mat("Timber") I("Beam")
+Cross      --> Split(Z) { Beam: CrossBeam | ~1: NIL | Beam: CrossBeam | ~1: NIL | Beam: CrossBeam }
+CrossBeam  --> Translate(0, 0.02, 0) Size(scope.x, 0.16, scope.z) Mat("Timber") I("Beam")
+
+// ── the sides: a braced frame along each, posts and a rail (worn: a brace gone)
+Frames     --> Translate(0.18, Deck, 0) Size(scope.x - 0.36, WallH, scope.z) Comp(Faces) { Left: SideFrame | Right: SideFrame | Front: NIL | Back: NIL | Top: NIL | Bottom: NIL }
+SideFrame  --> when(Wear >= 0.6): Mat("Charred") I("SideFrame")
+             | else: Mat("Timber") I("SideFrame")
+
+// ── the tie beams over the frames (the log hangs from them), a ridge pole on posts
+Ties       --> Translate(0.1, Deck + WallH, 0) Size(scope.x - 0.2, 0.16, scope.z) Split(Z) { 0.16: Tie | ~1: NIL | 0.16: Tie | ~1: NIL | 0.16: Tie }
+Tie        --> Mat("Timber") I("Beam")
+
+// ── the roof: planks under hides (Guild), iron scales (Crown); a gable of boards at each end, the front open below
+Cover      --> Translate(-0.06, Deck + WallH + 0.16, -0.12) Size(scope.x + 0.12, 0.02, scope.z + 0.24) Roof(Gable, 44, ridge=Z, overhang=0.08) { Slope: CoverSlope | GableEnd: GableBoards }
+CoverSlope --> when(Age >= 3): Mat("Iron") I("Scales")
+             | when(rand() < Wear * 0.6): Mat("Planks") I("RoofPlanks")
+             | else: Mat("Sack") I("Hides")
+GableBoards --> Mat("Planks") I("GablePlanks")
+
+// ── the log: along the length, its iron head out in front, iron bands, slung at mid height
+Log        --> Translate(scope.x / 2 - 0.2, Deck + 0.46, -0.95) Size(0.4, 0.4, scope.z + 0.7) Split(Z) { 0.42: RamHeadAt | ~1: RamShaft }
+RamHeadAt  --> Split(Y) { 0.0001: RamCap | ~1: RamHeadCore }
+RamHeadCore --> Translate(-0.03, -0.03, 0) Size(scope.x + 0.06, 0.46, scope.z) Mat("Iron") I("RamHead")
+RamCap     --> when(Age >= 3): Translate(-0.04, -0.04, 0.3) Size(scope.x + 0.08, 0.48, 0.16) Mat("Iron") I("RamBand")
+             | else: NIL
+RamShaft   --> Split(Y) { 0.0001: RamBands | ~1: RamWood }
+RamWood    --> Size(scope.x, 0.4, scope.z) Mat("LogWood") I("RamLog")
+RamBands   --> Translate(-0.025, -0.025, 0) Size(scope.x + 0.05, 0.45, scope.z) Split(Z) { 0.1: RamBand | ~1: NIL | 0.1: RamBand | ~1: NIL | 0.1: RamBand }
+RamBand    --> Mat("Iron") I("RamBand")
+
+// ── the slings: a pair of ropes from each end tie down to the log
+Ropes      --> Translate(scope.x / 2 - 0.25, Deck + 0.82, 0) Size(0.5, WallH - 0.82, scope.z) Split(Z) { 0.5: NIL | 0.05: RopePair | ~1: NIL | 0.05: RopePair | 0.5: NIL }
+RopePair   --> Split(X) { 0.05: RamRope | ~1: NIL | 0.05: RamRope }
+RamRope    --> Mat("Rope") I("RamRope")
+
+// ── the owner's pennant on a pole at the back of the ridge
+Pennant    --> Translate(scope.x / 2 - 0.04, Deck + WallH + 0.9, scope.z - 0.5) Size(0.08, 1.7, 0.08) Split(Y) { ~1: PolePart | 0.45: FlagRow }
+PolePart   --> Mat("Timber") I("Pole")
+FlagRow    --> Split(Y) { ~1: Flag | 0.0001: NIL }
+Flag       --> Translate(0.04, 0, 0) Size(0.04, scope.y, 0.7) Mat("Banner") I("Flag")

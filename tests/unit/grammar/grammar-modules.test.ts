@@ -30,9 +30,10 @@ let dir: string, trusted: string
 // (draw-*: the drawn things of examples/grammar-draw: a carriage, a field, a house on a drawn outline, a road and a wall module)
 const NAMES = ['cottage', 'detailed-villa', 'draw-cart', 'draw-field', 'draw-house', 'draw-road', 'draw-wall', 'facade-street', 'facade-street-kit', 'house',
     'medieval-castle', 'parametric-hall',
-    // Gablecrown's buildings (examples/grammar-rts/GRAMMARS.md; their own tests in tests/unit/grammar-rts)
-    'rts-barracks', 'rts-farm', 'rts-gate', 'rts-granary', 'rts-hall', 'rts-house', 'rts-lumber', 'rts-market', 'rts-monument', 'rts-quarry',
-    'rts-range', 'rts-smithy', 'rts-stable', 'rts-tower', 'rts-wall', 'rts-workshop', 'ruins', 'simple-building']
+    // Gablecrown's buildings (examples/grammar-rts/GRAMMARS.md; their own tests in tests/unit/grammar-rts) and its siege engines
+    // (rts-caster, rts-ram: drawn as units)
+    'rts-barracks', 'rts-caster', 'rts-farm', 'rts-gate', 'rts-granary', 'rts-hall', 'rts-house', 'rts-lumber', 'rts-market', 'rts-monument', 'rts-quarry',
+    'rts-ram', 'rts-range', 'rts-smithy', 'rts-stable', 'rts-tower', 'rts-wall', 'rts-workshop', 'ruins', 'simple-building']
 const engine = pathToFileURL(join(import.meta.dirname, '../../../generators/src/model-grammar.ts')).href
 const url = (name: string) => trusted + 'model-grammar-' + name + '.mjs'
 
@@ -122,7 +123,7 @@ const terminalsOf = (o: Object3D) => shapeObjects(o).filter(c => !((c.userData a
 const sizeOf = (o: Object3D) => new tp.Box3().setFromObject(o).getSize(new tp.Vector3())
 
 describe('the grammar files', () => {
-    test('are the four examples, our five, the five drawn things and Gablecrown\'s sixteen', () => {
+    test('are the four examples, our five, the five drawn things and Gablecrown\'s sixteen buildings and two engines', () => {
         expect(grammarNames()).toEqual(NAMES)
     })
 

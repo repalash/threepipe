@@ -70,8 +70,13 @@ const LOAD: Record<string, number> = {food: ITEM.loadFood, wood: ITEM.loadWood, 
 
 /** The siege engines: Kenney's Castle Kit (CC0), their wheels, ram and arm posed by code */
 const SIEGE = {ram: KENNEY + 'e0f1459b41a83b2f/siege-ram.glb', caster: KENNEY + '1c29f3328a66a51e/siege-trebuchet.glb'}
+/** The siege engines as rts grammars (generators/grammars/rts-ram.cga, rts-caster.cga): built once an age, their wheels, log and arm known by id */
+const GENERATORS = new URL('../../../generators/dist/', import.meta.url).href
+const ENGINE_GRAMMARS = {ram: 'rts-ram', caster: 'rts-caster'} as const
+/** the grammars' engines a little under life size (a unit's footprint is 2.2 m across) */
+const ENGINE_SCALE = 0.9
 /** A siege engine's piece: its mesh in the model's rest frame, what moves it */
-interface SiegePart {batch: PartBatch, rest: Matrix4, kind: 'frame' | 'wheel' | 'ram' | 'arm', pivot?: Matrix4, pivotInv?: Matrix4}
+interface SiegePart {batch: PartBatch, rest: Matrix4, kind: 'frame' | 'wheel' | 'ram' | 'arm', pivot?: Matrix4, pivotInv?: Matrix4, grammar?: boolean, banner?: boolean}
 
 /** The horse (Mesh2Motion, CC0): smooth-skinned, drawn as a skinned crowd (crowd.ts), its clips */
 const HORSE = {
@@ -90,6 +95,7 @@ interface Baked {frames: Float32Array, n: number, duration: number}
 interface RigPart {bone: number, geometry: BufferGeometry, material: Material, team: number}
 interface Rig {name: string, bones: number, parts: RigPart[], clips: Map<string, Baked>, hand: Vector3, gripR: Matrix4, gripBow: Matrix4, gripL: Matrix4}
 
+const ease = (t: number) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t) }
 const _m = new Matrix4(), _m2 = new Matrix4(), _q = new Quaternion(), _v = new Vector3(), _s = new Vector3()
 const UP = new Vector3(0, 1, 0)
 
@@ -283,7 +289,15 @@ export class UnitsView {
         this._makeTools()
         this._makeProcedural()
         // the siege engines (the procedural ones stand in if they do not load)
+        // (the grammars' engines for the Guild and Crown Ages; Kenney's stand in where one does not build)
+        await Promise.all((Object.entries(ENGINE_GRAMMARS) as ['ram' | 'caster', string][]).flatMap(([kind, g]) => [2, 3].map(async age => {
+            try {
+                const o = await this._viewer.import(GENERATORS + 'model-grammar-' + g + '.js', {fileExtension: 'tpgen', params: {Age: age, Wear: 0.1}, seed: 3} as any) as Object3D
+                this._siege.set(kind + ':' + age, this._grammarEngine(o))
+            } catch (e) { console.warn('units: the engine grammar did not build', g, age, e) }
+        })))
         for (const [kind, url] of Object.entries(SIEGE) as ['ram' | 'caster', string][]) {
+            if (this._siege.has(kind + ':2') && this._siege.has(kind + ':3')) continue
             try { this._siege.set(kind, this._siegeParts(await this._viewer.import(url) as Object3D)) } catch (e) { console.warn('units: could not load', url, e) }
         }
         // the horse: the skinned crowd (the procedural horse stands in if it does not load)
@@ -462,7 +476,8 @@ export class UnitsView {
         for (const b of this._proc.values()) b.flush()
         this._horses?.flush()
         this._figures?.flush()
-        for (const kit of this._siege.values()) for (const p of kit) p.batch.flush()
+        // (a grammar engine's parts share their piece mesh's batch: each batch flushed once)
+        for (const b of new Set([...this._siege.values()].flatMap(kit => kit.map(p => p.batch)))) b.flush()
     }
 
     private _clipOf(u: Unit, mounted: boolean): {clip: Clip, loop: boolean, t: number} {
@@ -650,7 +665,62 @@ export class UnitsView {
     }
 
     /** the Castle Kit engines' parts, by engine */
-    private _siege = new Map<'ram' | 'caster', SiegePart[]>()
+    private _siege = new Map<string, SiegePart[]>()
+
+    /**
+     * A grammar's engine: each instance of each piece mesh a part at its rest place (the lot centred on its wheels,
+     * turned to face +z: the grammars' front is −Z, scaled by ENGINE_SCALE), one batch a piece mesh; Wheel*, Hub turn on
+     * their own axles, Ram* slide along the length, Arm* turn about the ArmAxle; the pennant takes the owner's colour
+     */
+    private _grammarEngine(o: Object3D): SiegePart[] {
+        o.updateMatrixWorld(true)
+        const rootInv = new Matrix4().copy(o.matrixWorld).invert()
+        const found: {mesh: InstancedMesh, rest: Matrix4, id: string}[] = []
+        o.traverse(c => {
+            const mesh = c as InstancedMesh
+            if (!(mesh as unknown as Mesh).isMesh || !mesh.geometry) return
+            const local = new Matrix4().multiplyMatrices(rootInv, mesh.matrixWorld)
+            const ids = (mesh.userData?.meshIds ?? []) as string[]
+            const n = mesh.isInstancedMesh ? mesh.count : 1
+            for (let i = 0; i < n; i++) {
+                const m = new Matrix4()
+                if (mesh.isInstancedMesh) mesh.getMatrixAt(i, m)
+                found.push({mesh, rest: m.premultiply(local), id: ids[i] ?? mesh.name ?? ''})
+            }
+        })
+        // the frame: centred on the wheels, turned to face +z, scaled
+        const centre = new Vector3(), p = new Vector3()
+        let n = 0
+        for (const f of found) if (/^Wheel$/.test(f.id)) { centre.add(p.setFromMatrixPosition(f.rest)); n++ }
+        if (n) centre.divideScalar(n)
+        centre.y = 0
+        const F = new Matrix4().makeScale(ENGINE_SCALE, ENGINE_SCALE, ENGINE_SCALE).multiply(new Matrix4().makeRotationY(Math.PI)).multiply(new Matrix4().makeTranslation(-centre.x, 0, -centre.z))
+        const axle = found.find(f => f.id === 'ArmAxle')
+        const pivot = axle ? new Matrix4().makeTranslation(p.setFromMatrixPosition(new Matrix4().multiplyMatrices(F, axle.rest)).x, p.y, p.z) : undefined
+        const batches = new Map<string, PartBatch>()
+        const parts: SiegePart[] = []
+        for (const f of found) {
+            const banner = /^Flag/.test(f.id)
+            let material = (Array.isArray(f.mesh.material) ? f.mesh.material[0] : f.mesh.material) as Material
+            if (banner) {
+                // the pennant white, so the instance's colour is the owner's own
+                const key = 'engine-banner'
+                material = (this as any)[key] ??= this._material('Engine pennant', '#ffffff', 0.85)
+            } else this._prep(material)
+            f.mesh.geometry.userData.disposeOnIdle = false
+            const key = f.mesh.geometry.uuid + '|' + material.uuid
+            let batch = batches.get(key)
+            if (!batch) {
+                batches.set(key, batch = new PartBatch(this.root, f.mesh.geometry, material, 16))
+                if (/Rope|Flag|Pole/.test(f.id)) { batch.mesh.castShadow = false; batch.shadows = false }
+            }
+            const kind: SiegePart['kind'] = /^(Wheel|Hub)/.test(f.id) ? 'wheel' : /^Ram/.test(f.id) ? 'ram' : /^Arm/.test(f.id) && f.id !== 'ArmAxle' ? 'arm' : 'frame'
+            const part: SiegePart = {batch, rest: new Matrix4().multiplyMatrices(F, f.rest), kind, grammar: true, banner}
+            if (kind === 'arm' && pivot) { part.pivot = pivot; part.pivotInv = pivot.clone().invert() }
+            parts.push(part)
+        }
+        return parts
+    }
 
     /**
      * A Castle Kit model's pieces: each mesh at its rest place in the model, turned to face +z (the kit's engines face
@@ -690,7 +760,28 @@ export class UnitsView {
     }
 
     private _drawEngine(u: Unit, x: number, y: number, z: number, angle: number, time: number) {
-        const kit = this._siege.get(LOOKS[u.type].engine!)
+        const engine = LOOKS[u.type].engine!
+        const age = Math.min(3, Math.max(2, this._world.players[u.owner]?.age ?? 2))
+        const kit = this._siege.get(engine + ':' + age) ?? this._siege.get(engine)
+        if (kit?.[0]?.grammar) {
+            const root = new Matrix4().compose(_v.set(x, y, z), _q.setFromAxisAngle(UP, angle), _s.set(1, 1, 1))
+            const t = this._world.time - u.animAt
+            // the wheels roll with the ground covered (0.42 m wheels, a little smaller at the engine's scale)
+            const roll = u.anim === 'walk' ? time * UNITS[u.type].speed / (0.41 * ENGINE_SCALE) : 0
+            const swing = u.anim === 'attack' ? (t < 0.6 ? t / 0.6 * 0.5 : Math.max(0, 0.5 - (t - 0.6) * 4)) : 0
+            const rate = this._world.rateOf(u)
+            // the arm: cocked with its long end down at the back, thrown up and over, wound back down over the reload
+            const throwA = u.anim === 'attack' ? (t < 0.35 ? ease(t / 0.35) : Math.max(0, 1 - (t - 0.35) / Math.max(0.5, rate - 0.8))) : 0
+            const m = new Matrix4(), r = new Matrix4()
+            for (const p of kit) {
+                if (p.kind === 'wheel') m.copy(p.rest).multiply(r.makeRotationX(roll))
+                else if (p.kind === 'arm' && p.pivot) m.copy(p.pivot).multiply(r.makeRotationX(-0.75 + throwA * 2.05)).multiply(p.pivotInv!).multiply(p.rest)
+                else if (p.kind === 'ram') m.makeTranslation(0, 0, -swing * 1.2).multiply(p.rest)
+                else m.copy(p.rest)
+                p.batch.push(new Matrix4().multiplyMatrices(root, m), p.banner ? this._tint(u.owner, 1) : undefined)
+            }
+            return
+        }
         if (kit) {
             const root = new Matrix4().compose(_v.set(x, y, z), _q.setFromAxisAngle(UP, angle), _s.set(1, 1, 1))
             const roll = u.anim === 'walk' ? time * 2.6 : 0

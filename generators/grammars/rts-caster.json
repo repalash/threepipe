@@ -1,0 +1,19 @@
+{
+ "palette": "rts",
+ "pieces": {
+  "Wheel": {"gen": "post", "axis": "x", "segments": 14, "variants": 1},
+  "Hub": {"gen": "post", "axis": "x", "segments": 8, "variants": 1},
+  "WheelAxle": {"gen": "post", "axis": "x", "segments": 6, "variants": 1},
+  "ArmAxle": {"gen": "post", "axis": "x", "segments": 10, "variants": 1},
+  "Beam": {"gen": "bevel", "radius": 0.02, "segments": 1, "variants": 1},
+  "ArmBeam": {"gen": "bevel", "radius": 0.03, "segments": 1, "variants": 1},
+  "ArmWeight": {"gen": "planks", "depth": 0.04, "axis": "x", "width": 0.18, "gap": 0.008, "segments": 1, "variants": 1},
+  "ArmStones": {"gen": "stones", "course": 0.12, "lengthMin": 0.16, "lengthMax": 0.3, "bevel": 0.03, "segments": 1, "jitter": 0.02, "mortar": 0, "variants": 1},
+  "ArmRope": {"gen": "post", "segments": 4, "variants": 1},
+  "ArmPouch": {"gen": "bevel", "radius": 0.1, "segments": 2, "variants": 1},
+  "Shot": {"gen": "bevel", "radius": 0.13, "segments": 2, "variants": 2},
+  "Winch": {"gen": "post", "axis": "x", "segments": 10, "variants": 1},
+  "Pole": {"gen": "post", "segments": 6, "variants": 1},
+  "Flag": {"gen": "bevel", "radius": 0.004, "segments": 1, "variants": 1}
+ }
+}

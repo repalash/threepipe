@@ -1,0 +1,71 @@
+// @label Stonecaster
+// @doc Gablecrown's counterweight stone-thrower (a unit, not a building: the game draws one model an age for every Stonecaster and moves its wheels and arm): a chassis on four plank wheels, an A-frame trestle each side with a post under the axle and ties across, the throwing arm on an iron axle (the short end a crate of stones on iron straps, the long end a rope and pouch), shot on the deck, a winch at the back, a pennant. Front −Z. The arm is drawn level: the game turns it about the axle (ids Arm*: the arm; ArmAxle: the axle; Wheel*, Hub: the wheels)
+// @credit threepipe (MIT); materials: Poly Haven, ShareTextures and cgbookcase (CC0)
+// @lot 2.6 x 4
+// @seed 1
+// @param width 2.2..3.2 step 0.1 "Width"
+// @param depth 3.6..4.6 step 0.1 "Length"
+// @param Age 0..3 step 1 "Age (hearth, kiln, guild, crown)"
+// @param Wear 0..1 step 0.05 "Wear and damage"
+attr Age = 3
+attr Wear = 0
+
+const R = 0.4
+const Deck = 0.56
+const AxleY = 3.0
+const AxleZ = 2.2
+const Beam = 0.2
+
+Lot        --> Extrude(3.4) Split(Y) { 0.0001: Wheels | 0.0001: Chassis | 0.0001: Trestles | 0.0001: Ties | 0.0001: Axle | 0.0001: Arm | 0.0001: Deckload | ~1: Pennant }
+
+// ── the running gear (as the ram's)
+Wheels     --> Size(scope.x, R * 2, scope.z) Split(Z) { 0.25: NIL | R * 2: WheelPair | ~1: NIL | R * 2: WheelPair | 0.25: NIL }
+WheelPair  --> Split(X) { 0.16: WheelAt | ~1: AxleBar | 0.16: WheelAt }
+WheelAt    --> Split(Y) { 0.0001: HubAt | ~1: WheelDisc }
+WheelDisc  --> Size(scope.x, R * 2, scope.z) Mat("Planks") I("Wheel")
+HubAt      --> when(Age >= 3): Translate(-0.04, R - 0.09, R - 0.09) Size(scope.x + 0.08, 0.18, 0.18) Mat("Iron") I("Hub")
+             | else: Translate(-0.03, R - 0.08, R - 0.08) Size(scope.x + 0.06, 0.16, 0.16) Mat("Timber") I("Hub")
+AxleBar    --> Translate(0, R - 0.05, R - 0.05) Size(scope.x, 0.1, 0.1) Mat("Iron") I("WheelAxle")
+
+Chassis    --> Translate(0.18, Deck - 0.22, -0.1) Size(scope.x - 0.36, 0.22, scope.z + 0.2) Split(X) { Beam: Sill | ~1: Cross | Beam: Sill }
+Sill       --> Mat("Timber") I("Beam")
+Cross      --> Split(Z) { Beam: CrossBeam | ~1: NIL | Beam: CrossBeam | ~1: NIL | Beam: CrossBeam | ~1: NIL | Beam: CrossBeam }
+CrossBeam  --> Translate(0, 0.02, 0) Size(scope.x, 0.18, scope.z) Mat("Timber") I("Beam")
+
+// ── a trestle on each sill: two legs leaning in to the axle, a post under it, a cheek block at the top
+Trestles   --> Translate(0.18, 0, 0) Size(scope.x - 0.36, 3.4, scope.z) Split(X) { Beam: Trestle | ~1: NIL | Beam: Trestle }
+Trestle    --> Split(Y) { 0.0001: LegF | 0.0001: LegB | 0.0001: Upright | ~1: Cheek }
+LegF       --> Translate(0, Deck, AxleZ - 1.0) Rotate(0.98115, 0.19325, 0, 0) Translate(0, 0, -0.1) Size(scope.x, 2.64, 0.2) Mat("Timber") I("Beam")
+LegB       --> Translate(0, Deck, AxleZ + 1.0) Rotate(0.98115, -0.19325, 0, 0) Translate(0, 0, -0.1) Size(scope.x, 2.64, 0.2) Mat("Timber") I("Beam")
+Upright    --> Translate(0, Deck, AxleZ - 0.1) Size(scope.x, AxleY - Deck - 0.1, 0.2) Mat("Timber") I("Beam")
+Cheek      --> Translate(-0.03, AxleY - 0.2, AxleZ - 0.24) Size(scope.x + 0.06, 0.36, 0.48) Mat("Timber") I("Beam")
+
+// ── ties across between the trestles (a low one and a high one)
+Ties       --> Translate(0.18 + Beam, 0, AxleZ - 0.08) Size(scope.x - 0.36 - Beam * 2, 3.4, 0.16) Split(Y) { 1.6: NIL | 0.16: Tie | ~1: NIL }
+Tie        --> Mat("Timber") I("Beam")
+
+// ── the axle across the cheeks
+Axle       --> Translate(0.08, AxleY - 0.07, AxleZ - 0.07) Size(scope.x - 0.16, 0.14, 0.14) Mat("Iron") I("ArmAxle")
+
+// ── the arm, level: the short end forward with the counterweight, the long end back with the sling
+Arm        --> Translate(scope.x / 2 - 0.12, AxleY - 0.12, AxleZ - 0.95) Size(0.24, 0.24, 4.2) Split(Y) { 0.0001: ArmWeightAt | 0.0001: ArmSlingAt | ~1: ArmBeamAt }
+ArmBeamAt  --> Size(scope.x, 0.24, scope.z) Split(Z) { 0.95: ArmBeam | ~1: ArmLong }
+ArmBeam    --> Mat("Timber") I("ArmBeam")
+ArmLong    --> Translate(0.03, 0.03, 0) Size(scope.x - 0.06, 0.18, scope.z) Mat("Timber") I("ArmBeam")
+ArmWeightAt --> Translate(-0.36, -1.12, 0.02) Size(0.96, 0.84, 0.72) Split(Y) { ~1: ArmWeight | 0.12: ArmStones | 0.0001: NIL }
+ArmWeight  --> Mat("Crate") I("ArmWeight")
+ArmStones  --> Translate(0.06, 0, 0.06) Size(scope.x - 0.12, scope.y, scope.z - 0.12) Mat("RoughStone") I("ArmStones")
+ArmSlingAt --> Translate(0.09, -0.9, 4.05) Size(0.06, 0.9, 0.06) Split(Y) { 0.24: ArmPouchAt | ~1: ArmRope }
+ArmRope    --> Mat("Rope") I("ArmRope")
+ArmPouchAt --> Translate(-0.13, 0, -0.13) Size(0.32, 0.24, 0.32) Mat("Sack") I("ArmPouch")
+
+// ── shot on the deck before the trestles, a winch drum at the back
+Deckload   --> Translate(0.5, Deck, 0.25) Size(scope.x - 1.0, 0.3, scope.z - 0.5) Split(Z) { 0.7: ShotRow | ~1: NIL | 0.3: Winch | 0.2: NIL }
+ShotRow    --> Split(X) { ~1: NIL | 0.3: Shot | 0.05: NIL | 0.3: Shot | 0.05: NIL | 0.3: Shot | ~1: NIL }
+Shot       --> Size(0.3, 0.28, 0.3) Mat("Stone") I("Shot")
+Winch      --> Translate(-0.3, 0.05, 0) Size(scope.x + 0.6, 0.3, 0.3) Mat("Timber") I("Winch")
+
+// ── the owner's pennant on top of the right trestle
+Pennant    --> Translate(scope.x - 0.3, AxleY + 0.16, AxleZ - 0.04) Size(0.08, 1.4, 0.08) Split(Y) { ~1: PolePart | 0.4: Flag }
+PolePart   --> Mat("Timber") I("Pole")
+Flag       --> Translate(0.04, 0, 0) Size(0.04, scope.y, 0.62) Mat("Banner") I("Flag")

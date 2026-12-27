@@ -14,7 +14,8 @@ const palette = JSON.parse(readFileSync(join(dir, 'palettes/rts.json'), 'utf8'))
 
 describe('the rts palette', () => {
     test('every rts grammar takes the palette and defines no material of its own', () => {
-        expect(RTS.length).toBe(16)
+        // (16 buildings and 2 siege engines)
+        expect(RTS.length).toBe(18)
         for (const name of RTS) {
             const raw = JSON.parse(readFileSync(join(dir, name + '.json'), 'utf8'))
             expect(raw.palette, name).toBe('rts')

@@ -1,0 +1,20 @@
+{
+ "palette": "rts",
+ "pieces": {
+  "Wheel": {"gen": "post", "axis": "x", "segments": 14, "variants": 1},
+  "Hub": {"gen": "post", "axis": "x", "segments": 8, "variants": 1},
+  "WheelAxle": {"gen": "post", "axis": "x", "segments": 6, "variants": 1},
+  "Beam": {"gen": "bevel", "radius": 0.02, "segments": 1, "variants": 1},
+  "SideFrame": {"gen": "frame", "depth": 0.14, "post": 0.16, "beam": 0.15, "spacing": 1.3, "rails": 1, "braces": "cross", "brace": 0.1, "segments": 1, "variants": 1},
+  "Scales": {"gen": "tiles", "depth": 0.05, "width": 0.2, "length": 0.26, "overlap": 0.4, "thickness": 0.012, "gap": 0.006, "bevel": 0, "jitter": 0.004, "variants": 1},
+  "Hides": {"gen": "planks", "axis": "y", "width": 0.5, "gap": 0.012, "segments": 1, "jitterDepth": 0.012, "jitterTilt": 0.01, "variants": 1},
+  "RoofPlanks": {"gen": "planks", "axis": "y", "width": 0.2, "gap": 0.01, "segments": 1, "variants": 1},
+  "GablePlanks": {"gen": "planks", "axis": "y", "width": 0.2, "gap": 0.008, "segments": 1, "variants": 1},
+  "RamHead": {"gen": "post", "axis": "z", "segments": 10, "variants": 1},
+  "RamLog": {"gen": "post", "axis": "z", "segments": 10, "variants": 1},
+  "RamBand": {"gen": "post", "axis": "z", "segments": 10, "variants": 1},
+  "RamRope": {"gen": "post", "segments": 4, "variants": 1},
+  "Pole": {"gen": "post", "segments": 6, "variants": 1},
+  "Flag": {"gen": "bevel", "radius": 0.004, "segments": 1, "variants": 1}
+ }
+}
