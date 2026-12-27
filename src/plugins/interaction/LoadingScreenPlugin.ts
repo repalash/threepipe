@@ -153,6 +153,9 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
         return this.hide()
     }
     show() {
+        // a disabled loading screen stays hidden: the scene's hierarchy updates (showOnSceneEmpty, a load after the
+        // scene was cleared) call show() directly, which skipped the check _updateMainDiv makes
+        if (!this.enabled) return
         if (!this._isHidden) return
         this._isHidden = false
         this._showMainDiv()
