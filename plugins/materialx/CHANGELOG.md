@@ -6,6 +6,8 @@ All notable changes to this plugin will be documented in this file.
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-27
+
 ### Added
 
 - First version. `MaterialXPlugin`: loads `.mtlx` documents (also in a zip or dropped with their textures) as `PhysicalMaterial` (`standard_surface`, `open_pbr_surface`, `gltf_pbr`, `UsdPreviewSurface`) or `UnlitMaterial` (`surface_unlit`), with the 1.38 to 1.39 upgrade
