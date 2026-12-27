@@ -13,6 +13,8 @@ export const PLACES: Record<string, Place[]> = {
 }
 /** those of the field and the light, that are there or not without a thing at a place; and a group, there with its parts */
 export const THERE = new Set(['ground', 'map-shape', 'grass-blades', 'sand-soil', 'sand-grains', 'sun-light', 'sky-light', 'camera-view', 'field', 'world', 'gablecrown', 'cottage-with-garden'])
+/** parts of the game itself, not of its world: the world's own page is without them */
+export const OF_GAME = ['cottage', 'villager', 'scout']
 /** where to look for one that is not at its own middle */
 export const LOOK: Record<string, [x: number, z: number]> = {'garden-fence': [22, 15.6], 'paved-lane': [24, 13.8]}
 /** nowhere yet, though it is a thing or a place: a stream has to cross the map, and to lower it */

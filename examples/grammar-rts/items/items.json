@@ -403,6 +403,7 @@
    "kind": "material",
    "surface": "painted",
    "from": "scene",
+   "stage": "not-ready",
    "says": "Trunks and branches.",
    "settings": {
     "colour": {
@@ -427,6 +428,7 @@
    "kind": "material",
    "surface": "painted",
    "from": "scene",
+   "stage": "not-ready",
    "says": "The leaves of bushes and trees, lighter at the tips.",
    "settings": {
     "colour": {
@@ -769,6 +771,7 @@
    "kind": "material",
    "surface": "painted",
    "from": "table",
+   "stage": "not-ready",
    "says": "Pale and clear at the shore, deep blue further out, with bands of light.",
    "settings": {
     "deep": {
@@ -996,6 +999,7 @@
    "was": "leaf",
    "kind": "shape",
    "from": "scene",
+   "stage": "not-ready",
    "says": "One oval leaf, lighter to its tip.",
    "code": {
     "type": "Shape",
@@ -1267,6 +1271,7 @@
    "was": "sprig",
    "kind": "part",
    "from": "scene",
+   "stage": "not-ready",
    "says": "A rosette of leaves: what bushes and crowns are made of.",
    "see": "One sprig, five times its size: a few leaves from one point. Bushes and tree crowns are hundreds of these.",
    "made": [
@@ -1437,6 +1442,7 @@
    "name": "Round bush",
    "kind": "thing",
    "from": "scene",
+   "stage": "not-ready",
    "says": "An uneven ball of sprigs with a loose bright edge over a dark inside.",
    "see": "One bush: sprigs all over a ball, and nothing inside.",
    "made": [
@@ -1509,6 +1515,7 @@
    "name": "Small tree",
    "kind": "thing",
    "from": "scene",
+   "stage": "not-ready",
    "says": "A trunk under four round crowns.",
    "see": "Four round bushes on a trunk.",
    "made": [
@@ -2357,6 +2364,7 @@
    "name": "Field",
    "kind": "place",
    "from": "table",
+   "stage": "not-ready",
    "says": "The map shape with what lies and grows on it: grass blades, sand grains.",
    "see": "A place in the field: the map shape, with grass growing on most of it and a round of sand. The hill, the terrace and the hollow are elsewhere: press Show at their settings.",
    "made": [
@@ -2446,8 +2454,9 @@
    "name": "World",
    "kind": "place",
    "from": "table",
-   "says": "Everything outdoors. So far the field in its light.",
-   "see": "The field from high up, lit by the sun (behind you, from the left) and by the sky.",
+   "stage": "not-ready",
+   "says": "Everything outdoors: the field in its light, and what stands on it.",
+   "see": "Everything outdoors: the field, lit by the sun (behind you, from the left) and by the sky, and what you have moved out of scratch, each at its place.",
    "made": [
     {
      "item": "field"

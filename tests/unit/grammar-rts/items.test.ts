@@ -47,7 +47,7 @@ describe('the table', () => {
         expect(t.above('gablecrown').size).toBe(0)
     })
     test('only Palash moves an item on: so far the materials with a full set of photos, and the field with all it is made of', () => {
-        expect(data.items.filter(i => i.stage).map(i => i.id + ' ' + i.stage)).toEqual(['grass-soil', 'bare-soil', 'sand-soil', 'grass-colour', 'sand-grain-colour', 'house-timber', 'house-plaster', 'house-thatch', 'house-stone', 'house-brick', 'garden-soil', 'bench-paint', 'cloth-fabric', 'grass-blade-shape', 'sand-grain-shape', 'smooth-edge', 'bank-edge', 'step-edge', 'soil-border', 'grass-blades', 'sand-grains', 'sun-light', 'sky-light', 'ground-cell', 'ground', 'map-shape', 'camera-view', 'game-rules', 'game-interface'].map(i => i + ' not-ready'))
+        expect(data.items.filter(i => i.stage).map(i => i.id + ' ' + i.stage)).toEqual(['grass-soil', 'bare-soil', 'sand-soil', 'grass-colour', 'sand-grain-colour', 'house-timber', 'house-plaster', 'house-thatch', 'house-stone', 'house-brick', 'tree-bark', 'leaf-colour', 'garden-soil', 'bench-paint', 'cloth-fabric', 'water', 'grass-blade-shape', 'sand-grain-shape', 'smooth-edge', 'bank-edge', 'step-edge', 'soil-border', 'leaf-shape', 'leaf-sprig', 'grass-blades', 'sand-grains', 'round-bush', 'small-tree', 'sun-light', 'sky-light', 'ground-cell', 'ground', 'map-shape', 'field', 'camera-view', 'world', 'game-rules', 'game-interface'].map(i => i + ' not-ready'))
         expect(() => new Table({items: [base('a', {stage: 'done' as never})]})).toThrow(/no stage done/)
     })
     test('what is built is made of what is built, but for the game, which is under way', () => {

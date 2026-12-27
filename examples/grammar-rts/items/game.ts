@@ -3,7 +3,7 @@ import {wholeFence} from '../board/garden.js'
 import {both, box, circle, type Outline} from '../field/border.js'
 import type {Field} from '../field/field.js'
 import {People, Townsfolk} from '../field/people.js'
-import {PLACES, THERE} from './places.js'
+import {OF_GAME, PLACES, THERE} from './places.js'
 import {hold, preview, stones} from './preview.js'
 import type {Item, Table} from './table.js'
 
@@ -34,6 +34,9 @@ export class Game {
     /** out of scratch */
     has(id: string) { return this._stage(this._table.get(id)) !== 'scratch' }
 
+    /** what stands in the world now, out of scratch, and how many of each */
+    get standing(): [id: string, count: number][] { return Object.entries(PLACES).filter(([id]) => !OF_GAME.includes(id) && this.has(id)).map(([id, at]) => [id, at.length]) }
+
     /** where in the game an item is seen: itself or, a part, in what is made of it; null: nowhere yet */
     seenIn(id: string): string | null {
         if (!this.has(id)) return null
@@ -55,15 +58,15 @@ export class Game {
         return any
     }
 
-    /** The field and its things by the stages, as they are now; `all` false: the field by itself, whatever its parts' stages */
-    async sync(all: boolean) {
-        const me = ++this._turn, f = this._field, inside = Object.keys(PLACES).filter(id => all && !['pond', 'villager', 'scout'].includes(id) && this.has(id))
+    /** The field and its things by the stages, as they are now; `all` false: the field by itself, whatever its parts' stages; `world`: without what is the game's own */
+    async sync(all: boolean, world = false) {
+        const me = ++this._turn, f = this._field, inside = Object.keys(PLACES).filter(id => all && !(world && OF_GAME.includes(id)) && !['pond', 'villager', 'scout'].includes(id) && this.has(id))
         f.grass.root.visible = !all || this.has('grass-blades')
         f.grains.root.visible = !all || this.has('sand-grains')
         f.compose({sand: !all || this.has('sand-soil'), pond: all && this.has('pond')})
         for (const [id, o] of this._things) o.visible = inside.includes(id)
         f.clear(inside.flatMap(id => CLEAR[id] ? PLACES[id].map(([x, z]) => { const [of, reach] = CLEAR[id](x, z); return {of, about: [x, z, reach] as [number, number, number]} }) : []))
-        const villagers = all && this.has('villager'), scouts = all && this.has('scout')
+        const villagers = all && !world && this.has('villager'), scouts = all && !world && this.has('scout')
         if ((villagers || scouts) && !this._folk) {
             const p = new People(this._viewer)
             this._folk = new Townsfolk(p, this._table, (x, z) => f.land.height(x, z))

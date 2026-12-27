@@ -68,7 +68,7 @@ async function init() {
     const follow = (id: string) => { if (LIGHT.has(id)) { apply(); return } late = true; if (soon) return; soon = true; requestAnimationFrame(() => { soon = false; if (orbit.on) itself() }) }
     const settle = () => { if (late && !orbit.on) { late = false; apply() } }
     let due = false
-    const apply = () => { if (due) return; due = true; requestAnimationFrame(() => { due = false; field.apply(); lens(); if (orbit.on) itself(); else void game.sync(everything) }) }
+    const apply = () => { if (due) return; due = true; requestAnimationFrame(() => { due = false; field.apply(); lens(); if (orbit.on) itself(); else void game.sync(everything, !inGame && at.id === 'world') }) }
     const lens = () => { cam.fov = table.number('camera-view', 'lens'); cam.updateProjectionMatrix(); cam.setDirty() }
 
     const alone = new Alone(viewer, field, table)
@@ -156,7 +156,7 @@ async function init() {
     const inIt = async(all: boolean) => {
         everything = all
         const n = el('note'), was = n.textContent, wait = setTimeout(() => { n.textContent = 'Putting the game together…'; n.hidden = false }, 300)
-        await game.sync(all)
+        await game.sync(all, !inGame && at.id === 'world')
         clearTimeout(wait)
         if (n.textContent === 'Putting the game together…') n.textContent = was
     }
@@ -370,7 +370,11 @@ async function init() {
         el('type').replaceChildren(make('span', 'tag', at.code?.type ?? 'Not made yet'), ...at.code?.object && at.code.object !== at.code.type ? [make('code', '', at.code.object)] : [])
         el('from').textContent = FROM[at.from]
         el('made').replaceChildren(...at.made?.length ? [make('h2', '', 'Made of'), make('div', 'chips', ...at.made.map(m => chip(table.get(m.item), m.count)))] : [make('h2', '', 'Made of'), make('p', '', at.kind === 'game' ? 'Not taken apart yet.' : 'Nothing else: a leaf, where taking things apart ends.')])
-        el('used').replaceChildren(...users.length ? [make('h2', '', 'Used in'), make('div', 'chips', ...users.map(u => chip(u)))] : [])
+        // (what has left scratch and has a place stands in the world: said on both pages)
+        const standing = game.standing
+        if (at.id === 'world' && standing.length) el('made').append(make('h2', '', 'Standing in it now'), make('div', 'chips', ...standing.map(([id, many]) => chip(table.get(id), many > 1 ? many : undefined))), make('p', '', 'You moved these out of scratch, so each is in the world at its place. Move one back and it is gone.'))
+        const used = [...users, ...standing.some(([id]) => id === at.id) ? [table.get('world')] : []]
+        el('used').replaceChildren(...used.length ? [make('h2', '', 'Used in'), make('div', 'chips', ...used.map(u => chip(u)))] : [])
         // what it is in the code
         const c = at.code, file = c && make('a', '', c.file.startsWith('https:') ? 'building.js, in the kit' : c.file) as HTMLAnchorElement | undefined
         if (file) Object.assign(file, {href: c!.file.startsWith('https:') ? c!.file : 'https://github.com/repalash/threepipe/blob/feat/grammar-rts/examples/grammar-rts/' + c!.file, target: '_blank', rel: 'noopener'})
