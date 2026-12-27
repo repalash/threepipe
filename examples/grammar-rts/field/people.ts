@@ -111,7 +111,7 @@ export class Folk {
     constructor(readonly people: People, private _table: Table) {}
 
     draw(play: Play, height: (x: number, z: number) => number, look: string) {
-        const t = this._table, time = play.state.time, size = t.number('villager-body-shape', 'height'), ride = t.number('scout', 'speed')
+        const t = this._table, time = play.state.time, size = t.number('person-body-shape', 'height'), ride = t.number('scout', 'speed')
         // (their looks made again when a colour or a share changed)
         if (look !== this._last) { this._last = look; this._looks.clear() }
         for (const p of play.state.people) {

@@ -7,10 +7,13 @@ import {Notes} from '../review/notes.js'
 import {Alone, GROUND_PIECE} from './alone.js'
 import {icon} from '../ui/icons.js'
 import {Game} from './game.js'
+import {Blend} from './blend.js'
 import {Handles} from './handles.js'
 import {Interface, type PanelId, PANELS} from './interface.js'
 import {layoutNow, PLOT_GRAMMAR} from './plot.js'
+import {pulling} from './pull.js'
 import {represent} from './represent.js'
+import {GLYPHS, HEADS, type Scale, scale, type Stop, svg, TOOLS} from './scales.js'
 import {LOOK, ONE, type Place, PLACES, WALKERS} from './places.js'
 import {seenBox} from './names.js'
 import {Orbit} from './orbit.js'
@@ -38,6 +41,9 @@ async function init() {
     if ('ground.size' in tried) { tried['map-shape.size'] ??= tried['ground.size']; delete tried['ground.size'] }
     for (const key of Object.keys(tried)) { const [id, k] = key.split('.'), i = table.find(id); if (i && i.id !== id) { tried[i.id + '.' + k] ??= tried[key]; delete tried[key] } }
     for (const [key, v] of Object.entries(tried)) { const s = setting(key); if (s && typeof s.value === typeof v && (!('options' in s) || s.options.includes(v as string))) s.value = v as never; else delete tried[key] }
+    // (a link made with Share: the numbers it was made with)
+    for (const pair of (q.get('set') ?? '').split('~~')) { const [key, v] = pair.split('~'), s = v === undefined ? undefined : setting(key); if (!s) continue; const n = typeof s.value === 'number' ? Number(v) : v; if (typeof n === 'number' ? !Number.isFinite(n) || !('min' in s) || n < s.min || n > s.max : 'options' in s ? !(s.options as string[]).includes(n) : !/^#[0-9a-f]{6}$/.test(n)) continue; s.value = n as never; tried[key] = n }
+    q.delete('set')
     let keep = 0
     const kept = () => { status('Saving…'); clearTimeout(keep); keep = window.setTimeout(() => void store.put(SLOT, JSON.stringify(tried), 'Items: settings tried', true).then(() => status(store.key ? 'Saved' : 'Saved on this device only'), e => status('Not saved: ' + e.message)), 800) }
 
@@ -81,7 +87,7 @@ async function init() {
     const apply = () => { if (due) return; due = true; requestAnimationFrame(() => { due = false; field.apply(); face.forget(); face.look(); lens(); if (orbit.on) itself(); else void game.sync(everything, !inGame && at.id === 'world').then(() => { grip(); viewer.renderManager.resetShadows(); viewer.setDirty() }) }) }
     const lens = () => { cam.fov = table.number('camera-view', 'lens'); cam.updateProjectionMatrix(); cam.setDirty() }
 
-    const alone = new Alone(viewer, field, table)
+    const alone = new Alone(viewer, field, table), blend = new Blend(viewer)
     // ── the big view: just the item, or the game with all that is out of scratch
     const game = new Game(viewer, field, table, i => stage(i))
     let drawnAt = 0, frames = 0, paperOn = false, inGame = false
@@ -103,27 +109,65 @@ async function init() {
         on: rule => game.has(rule), seen: (x, z) => game.seen(x, z), playerColour: () => table.colour('coat-fabric', 'player'),
     })
     el('stage').append(face.root)
-    // ── grips on the thing itself: pulling one is moving its slider (handles.ts)
+    // ── a number changed, by a scale or by a grip: kept, its scales moved, and the picture after it. 50 steps to go back
+    const scales = new Map<string, Scale[]>()
+    const put = (key: string, v: number | string) => {
+        const s = setting(key)!
+        s.value = v as never
+        if (v === own.get(key)) delete tried[key]; else tried[key] = v
+        for (const o of scales.get(key) ?? []) o.sync()
+        idle()
+        follow(key.split('.')[0])
+        if (key === 'camera-view.tilt') controls.flyTo({pitch: Number(v) * Math.PI / 180}, true)
+        kept()
+    }
+    let before: Record<string, number | string> | null = null
+    const undone: Record<string, number | string>[] = [], redone: Record<string, number | string>[] = []
+    const begin = () => { before = {...tried} }
+    const ended = () => {
+        const b = before
+        before = null
+        if (!b || JSON.stringify(Object.entries(b).sort()) === JSON.stringify(Object.entries(tried).sort())) return
+        undone.push(b)
+        if (undone.length > 50) undone.shift()
+        redone.length = 0
+        buttons()
+    }
+    const goBack = (from: typeof undone, to: typeof undone) => {
+        const s = from.pop()
+        if (!s || pulling()) return
+        to.push({...tried})
+        for (const key of new Set([...Object.keys(tried), ...Object.keys(s)])) { const v = s[key] ?? own.get(key)!; if (setting(key)!.value !== v) put(key, v) }
+        settle()
+        buttons()
+    }
+    const buttons = () => {
+        el<HTMLButtonElement>('undo').disabled = !undone.length
+        el<HTMLButtonElement>('redo').disabled = !redone.length
+        el<HTMLButtonElement>('reset').disabled = !Object.keys(tried).some(k => k.startsWith(at.id + '.'))
+    }
+    /** the part of the picture that no card covers */
+    const free = () => {
+        const w = canvas.clientWidth, h = canvas.clientHeight
+        if (document.body.classList.contains('clean')) return {left: 0, right: w, top: 0, bottom: h}
+        const card = el('panel').getBoundingClientRect(), side = card.top < h * 0.5 && card.width ? w - card.left + 6 : 0, deck = el('deck').getBoundingClientRect()
+        return {left: side, right: w - side, top: el('bar').getBoundingClientRect().bottom, bottom: deck.height && !inGame ? deck.top : h}
+    }
+    // ── grips on the thing itself: pulling one is moving its scale (handles.ts)
     const handles: Handles = new Handles(viewer, cam, canvas, table, {
-        put: (of, key, v) => {
-            const s = table.get(of).settings![key], k = `${of}.${key}`, input = document.getElementById('s-' + k) as HTMLInputElement | null
-            if (input) { input.value = String(v); input.dispatchEvent(new Event('input', {bubbles: true})); return }
-            s.value = v as never
-            if (v === own.get(k)) delete tried[k]; else tried[k] = v
-            kept()
-        },
+        begin, put: (of, key, v) => put(`${of}.${key}`, v),
         pieces: id => layoutNow(plotLike(table, id)),
         live: () => follow(at.id),
-        done: changed => { if (!changed) return; pulled = true; clearTimeout(building); if (orbit.on) void show(true); else { late = true; settle() } },
-        frame: () => ({top: 62, bottom: canvas.clientHeight - (el('note').hidden ? 12 : 56)}),
+        done: changed => { ended(); if (!changed) return; clearTimeout(building); if (orbit.on) void show(true); else { late = true; settle() } },
+        frame: free,
     }, el('stage'))
     /** grips or names on the picture: both at once hide it */
-    let gripping = true, pulled = false
+    let gripping = true
     const grips = () => gripping && Handles.has(at) && !paperOn && !document.body.classList.contains('clean')
     const grip = () => {
         const can = Handles.has(at) && !paperOn && (orbit.on || inGame && !!game.one(at.id, spotted))
         el('handles').hidden = !can
-        el('handles').setAttribute('aria-pressed', String(gripping))
+        el('handles').setAttribute('aria-pressed', String(grips()))
         handles.show(can && grips() ? at : null, orbit.on ? alone.object : inGame ? game.one(at.id, spotted) : null)
     }
     /** what is on show in place of a picture: the steps of a rule, a panel by itself */
@@ -182,7 +226,7 @@ async function init() {
         if (on) field.grass.root.visible = field.grains.root.visible = marker.visible = false
         else void inIt(all).then(() => { field.ground.root.visible = !orbit.on; looked = ''; viewer.renderManager.resetShadows(); viewer.setDirty() })
         if (shown) { shown.visible = on && o === shown; if (shown.visible) hold(shown) }
-        viewer.scene.setBackgroundColor(on ? '#e9ecf5' : '#abb9c5')
+        viewer.scene.setBackgroundColor(on ? '#ebeadd' : '#abb9c5')
         // what one sees: a made one's own words, else what the picture has to say
         const n = String(Math.round(table.number('map-shape', 'size') / table.number('ground-cell', 'size'))), fill: Record<string, string> = {shown: String(GROUND_PIECE), all: n, size: String(table.number('map-shape', 'size'))}
         el('note').textContent = inGame ? where() : at.see && (on || !has) ? at.see.replace(/\{(\w+)\}/g, (_, k) => fill[k]) : noted
@@ -196,13 +240,12 @@ async function init() {
         if (on && o) {
             if (o !== shown) viewer.scene.addObject(o as any, {addToRoot: true})
             o.traverse(c => { if ((c as Mesh).isMesh) c.castShadow = c.receiveShadow = true })
-            const f = alone.frame, tall = Math.max(1, canvas.clientHeight / Math.max(1, canvas.clientWidth)), far = f.reach / Math.sin((cam.fov ?? 20) * Math.PI / 360) * 1.02 * tall, again = was && seen === at.id
-            // (room for the names over it and the words under it: on a low picture they take more of it)
-            const low = canvas.clientHeight < 460
-            if (alone.tags.length) f.middle = f.middle.clone().setY(f.middle.y + f.reach * (low ? -0.12 : 0.1))
-            // (one that was pulled stays where it is under the finger)
-            if (!(pulled && again)) orbit.frame(f.middle, far * (alone.tags.length ? low ? 1.3 : 1.14 : 1), again ? undefined : f.turn, again ? undefined : f.tilt)
-            pulled = false
+            // (all of it in the part that no card covers; the names over it need a little more)
+            const f = alone.frame, {left, right, top, bottom} = free(), h = Math.max(1, canvas.clientHeight), again = was && seen === at.id && !refit, half = Math.tan((cam.fov ?? 20) * Math.PI / 360), part = Math.max(0.2, Math.min((bottom - top) / h, (right - left) / h))
+            orbit.shift = (top + bottom - h) / (2 * h)
+            // (still during a pull: bigger looks bigger; it fits when that is let go)
+            if (!again || !orbit.touched && !pulling()) orbit.frame(f.middle, f.reach / Math.sin(Math.atan(half * part)) * (named.length ? 1.2 : 1.04), again ? undefined : f.turn, again ? undefined : f.tilt, again || refit)
+            refit = false
             orbit.apply()
             // (the shade in corners by the thing's own size: a blade of grass is ten centimetres)
             ssao.occlusionWorldRadius = Math.min(around, f.reach * 0.4)
@@ -346,16 +389,16 @@ async function init() {
     viewer.addEventListener('postFrame', () => {
         if (!orbit.on) return
         // each over its place, a line to it; moved up or down where two would lie on each other
-        const w = canvas.clientWidth, h = canvas.clientHeight, laid: {x: number, y: number, w: number}[] = []
+        const w = canvas.clientWidth, h = canvas.clientHeight, room_ = free(), laid: {x: number, y: number, w: number}[] = []
         const all = [...el('tags').children].map((b, k) => { spotOf.copy(alone.tags[k].at).project(cam as any); return {b: b as HTMLElement, line: el('lines').children[k], px: (spotOf.x + 1) / 2 * w, py: (1 - spotOf.y) / 2 * h, wide: (b as HTMLElement).offsetWidth, side: alone.tags[k].side ?? 0} })
         for (const t of all.sort((a, b) => a.py - b.py)) {
-            const x = Math.min(w - t.wide / 2 - 8, Math.max(t.wide / 2 + 8, t.px + t.side * (t.wide / 2 + w * 0.09)))
+            const x = Math.min(room_.right - t.wide / 2 - 8, Math.max(room_.left + t.wide / 2 + 8, t.px + t.side * (t.wide / 2 + (room_.right - room_.left) * 0.09)))
             // (the nearest free place, up or down, between the buttons and the words below)
-            const low = h - el('note').offsetHeight - 24, first = Math.min(low, Math.max(88, t.py - 16)), free = (v: number) => v >= 88 && v <= low && !laid.some(o => Math.abs(o.x - x) < (o.w + t.wide) / 2 + 4 && Math.abs(o.y - v) < TAG + 3)
+            const low = room_.bottom - 8, high = room_.top + 36, first = Math.min(low, Math.max(high, t.py - 16)), open = (v: number) => v >= high && v <= low && !laid.some(o => Math.abs(o.x - x) < (o.w + t.wide) / 2 + 4 && Math.abs(o.y - v) < TAG + 3)
             let y = first
-            for (let k = 0; k < 12 && !free(y); k++) y = first + (k % 2 ? -1 : 1) * (Math.floor(k / 2) + 1) * (TAG + 4) / 2
+            for (let k = 0; k < 12 && !open(y); k++) y = first + (k % 2 ? -1 : 1) * (Math.floor(k / 2) + 1) * (TAG + 4) / 2
             // (no room for it: it is in the list of parts all the same)
-            const room = free(y)
+            const room = open(y)
             t.b.style.visibility = room ? '' : 'hidden'
             if (!room) { t.line.setAttribute('d', ''); continue }
             laid.push({x, y, w: t.wide})
@@ -363,10 +406,9 @@ async function init() {
             t.line.setAttribute('d', `M${x.toFixed(1)} ${(y - TAG / 2).toFixed(1)}L${t.px.toFixed(1)} ${t.py.toFixed(1)}m-2.5 0a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0`)
         }
     })
+    let refit = false
     let seen = '', noted = '', fresh = false, place = () => { /* the camera to where the item is in the game */ }
     const look = (item: boolean) => { just = item; fresh = true; itself(); tell() }
-    el('names').onclick = () => { if (Handles.has(at)) gripping = !gripping; else naming = !naming; itself() }
-    el('handles').onclick = () => { gripping = !gripping; itself() }
     for (const b of el('views').children) (b as HTMLElement).onclick = () => look((b as HTMLElement).dataset.view === 'item')
     let at = table.find(q.get('item') ?? '') ?? table.get('field'), shown: Object3D | undefined, turn = 0
     const go = (i: Item, push = true) => {
@@ -397,7 +439,10 @@ async function init() {
 
     /** `again`: the same item, only built anew: the camera stays */
     async function show(again = false) {
-        const me = ++turn
+        const me = ++turn, blocks = handles.shown
+        // (the picture as it is, over the new one until that is there)
+        if (again && orbit.on && !pulling()) await blend.before()
+        if (me !== turn) return
         const p = await preview(at, table).catch(e => { console.error(e); return {far: 30, note: 'It did not load'} as Awaited<ReturnType<typeof preview>> })
         if (me !== turn) return
         if (shown) { shown.removeFromParent(); shown.position.x -= 26; shown.position.z -= 22 }
@@ -416,7 +461,7 @@ async function init() {
         }
         noted = p.note ?? ''
         // a long picture shows a thing from further off
-        const tall = Math.max(1, 1.15 * canvas.clientHeight / Math.max(1, canvas.clientWidth))
+        const open = free(), tall = Math.max(1, 1.15 * canvas.clientHeight / Math.max(1, open.right - open.left))
         lens()
         place = () => {
             controls.touched = false
@@ -430,6 +475,7 @@ async function init() {
         viewer.setDirty()
         inside()
         itself()
+        blend.after(blocks ? 145 : 310)
         Object.assign((window as any).__items, {shown: at.id, pictured: !!p.object || !p.note || onPaper(at)})
     }
 
@@ -554,10 +600,12 @@ async function init() {
             make('p', '', c ? c.is + '.' : 'Not made yet.', ...c?.object ? [' Its class: ', make('code', '', c.object), '.'] : []), ...file ? [make('p', '', 'Made in ', file)] : [],
             make('p', '', table.leaf(at.id) ? 'A leaf: its entry has no “made” list.' : `Not a leaf: its entry is “made” of ${at.made!.length} ${at.made!.length === 1 ? 'item' : 'items'}.`),
             make('details', '', make('summary', '', 'Its entry in items.json'), make('pre', '', JSON.stringify(entry, null, 2))))
-        const rows = Object.entries(at.settings ?? {}).map(([k, s]) => row(at.id + '.' + k, s))
-        el('settings').replaceChildren(...rows.length ? [make('h2', '', 'Settings'), ...at.from === 'table' ? [] : [make('p', '', 'As the cottage scene has it. To be changed here once it is built from the table.')], ...rows] : [])
+        scales.clear()
+        const rows = headed(at)
+        el('settings').replaceChildren(...rows.length ? [...at.from === 'table' ? [] : [make('p', '', 'As the cottage scene has it. To be changed here once it is built from the table.')], ...rows] : [])
         // those of its parts, and of theirs: the same settings, wherever a part is used
-        const below = (i: Item, out = new Map<string, Item>()): Map<string, Item> => { for (const m of i.made ?? []) if (!out.has(m.item)) { const p = table.get(m.item); out.set(p.id, p); below(p, out) } return out }
+        const below = (i: Item, out = new Map<string, Item>()): Map<string, Item> => { for (const m of i.made ?? []) if (!out.has(m.item) && !(i.set && m.item === i.of)) { const p = table.get(m.item); out.set(p.id, p); below(p, out) } return out }
+        // (a variant has numbers of its own: those of its general thing do nothing to it)
         const parts = [...below(at).values()].filter(p => p.from === 'table' && Object.keys(p.settings ?? {}).length)
         placesOf()
         el('steps').replaceChildren(...at.steps ? [make('h2', '', 'Its steps'), steps(at)] : [])
@@ -568,6 +616,10 @@ async function init() {
         // (a few: open; the whole world's: when asked for)
         const few = el('partly').querySelector('details')
         if (few) few.open = parts.length <= 6
+        idle()
+        el('numbers').hidden = !rows.length && !at.steps && !parts.length && !['soil-border', 'ground-cell', 'ground', 'land'].includes(at.id)
+        timeline()
+        buttons()
         el<HTMLTextAreaElement>('text').value = n.text ?? ''
         el('panel').scrollTop = 0
     }
@@ -581,36 +633,73 @@ async function init() {
         return [b]
     }
     /** what is seen in the game only is off in the item's own picture */
-    const gameOnly = () => { for (const b of document.querySelectorAll<HTMLButtonElement>('.show[data-key$=".sight"]')) b.disabled = !inGame; for (const i of document.querySelectorAll<HTMLInputElement>('input[data-in=game]')) i.disabled = !inGame }
-    /** a setting that does nothing while another is 0: off for as long */
-    const idle = (of: Iterable<HTMLInputElement> = document.querySelectorAll<HTMLInputElement>('input[data-with]')) => { for (const i of of) { const [item, k] = i.dataset.with!.split('.'); i.disabled = table.number(item, k) === 0 } }
-    function row(key: string, s: Setting) {
-        if ('options' in s) {
-            // a choice: a button each
-            const set: HTMLElement = make('div', 'choice', ...s.options.map(o => { const b = make('button', '', o[0].toUpperCase() + o.slice(1).replace(/-/g, ' ')); b.setAttribute('aria-pressed', String(o === s.value)); b.onclick = () => { s.value = o; if (o === own.get(key)) delete tried[key]; else tried[key] = o; follow(key.split('.')[0]); settle(); kept(); for (const c of set.children) c.setAttribute('aria-pressed', String(c === b)) }; return b }))
-            set.setAttribute('role', 'group')
-            set.setAttribute('aria-label', s.label)
-            return make('div', 'row', make('span', '', s.label), ...s.options.length > 1 ? showing(key, s.label) : [], set)
+    const gameOnly = () => { for (const b of document.querySelectorAll<HTMLButtonElement>('.show[data-key$=".sight"]')) b.disabled = !inGame; idle() }
+    /** a setting that does nothing (another is 0, it is for the game, or the item is not built from the table): off for as long */
+    const idle = () => { for (const [key, list] of scales) { const s = setting(key)!, [id] = key.split('.'); for (const o of list) o.off(table.get(id).from !== 'table' || 'with' in s && !!s.with && table.number(id, s.with) === 0 || s.in === 'game' && !inGame) } }
+    /** one setting: a scale, or for a colour its swatch */
+    function row(key: string, s: Setting): HTMLElement {
+        const name = s.label + (s.in === 'game' ? ' (seen in the game)' : ''), more = 'options' in s && s.options.length < 2 ? [] : showing(key, s.label)
+        if (!('options' in s) && !('min' in s)) {
+            const input = document.createElement('input'), out = make('b'), say = () => { input.value = String(s.value); out.textContent = String(s.value) }, root = make('label', 'control colour', make('div', 'read', make('span', '', name), out), input)
+            input.type = 'color'
+            input.disabled = table.get(key.split('.')[0]).from !== 'table'
+            input.oninput = () => { if (!before) begin(); put(key, input.value) }
+            input.onchange = () => { ended(); settle() }
+            say()
+            scales.set(key, [...scales.get(key) ?? [], {root, id: key, sync: say, off: () => { /* its own */ }}])
+            return more.length ? make('div', 'with', root, ...more) : root
         }
-        const input = document.createElement('input'), out = make('output'), was = own.get(key)!, back = make('button', 'back', '↺')
-        input.id = 's-' + key
-        input.disabled = table.get(key.split('.')[0]).from !== 'table'
-        const unit = 'unit' in s && s.unit ? (s.unit === '°' ? '' : ' ') + s.unit : ''
-        const say = () => { out.textContent = typeof s.value === 'number' ? `${+s.value.toFixed(3)}${unit}` : s.value; back.hidden = s.value === was }
-        if (typeof s.value === 'number' && 'min' in s) { input.type = 'range'; input.min = String(s.min); input.max = String(s.max); input.step = String(s.step) } else input.type = 'color'
-        input.value = String(s.value)
-        const change = (v: number | string) => { s.value = v as never; if (v === was) delete tried[key]; else tried[key] = v; say(); idle(); follow(key.split('.')[0]); if (key === 'camera-view.tilt') controls.flyTo({pitch: Number(v) * Math.PI / 180}, true); kept() }
-        input.oninput = () => change(typeof s.value === 'number' ? Number(input.value) : input.value)
-        input.onchange = settle
-        if ('with' in s && s.with) { input.dataset.with = key.split('.')[0] + '.' + s.with; idle([input]) }
-        if (s.in === 'game') { input.dataset.in = 'game'; input.disabled = !inGame }
-        back.title = 'Back to the table\'s'
-        back.setAttribute('aria-label', 'Back to the table\'s value')
-        back.onclick = () => { change(was); input.value = String(was); settle() }
-        say()
-        const label = make('label', '', s.label, ...s.in === 'game' ? [make('small', '', ' (seen in the game)')] : [])
-        label.setAttribute('for', input.id)
-        return make('div', 'row', label, out, back, ...showing(key, s.label), input)
+        const stops: Stop[] | undefined = 'options' in s ? s.options.map(o => ({value: o, label: o[0].toUpperCase() + o.slice(1).replace(/-/g, ' '), icon: s.options.every(v => GLYPHS[v]) ? GLYPHS[o] : undefined})) : undefined, unit = 'unit' in s && s.unit ? (s.unit === '°' ? '' : ' ') + s.unit : ''
+        const o = scale({
+            id: key, label: name, stops, ...'min' in s ? {min: s.min, max: s.max, step: s.step} : {min: 0, max: 0, step: 1},
+            value: () => stops ? stops.findIndex(p => p.value === s.value) : s.value as number,
+            text: () => stops ? stops.find(p => p.value === s.value)?.label ?? '' : 'min' in s && s.min === 0 && s.max === 1 && !unit ? Math.round(s.value * 100) + '%' : `${+(s.value as number).toFixed(3)}${unit}`,
+            begin, set: v => put(key, stops ? stops[v].value : v),
+            end: changed => { ended(); if (changed) { if (orbit.on && madeBy(at.id)) { clearTimeout(building); void show(true) } else if (orbit.on) itself(); settle() } },
+        })
+        scales.set(key, [...scales.get(key) ?? [], o])
+        return more.length ? make('div', 'with', o.root, ...more) : o.root
+    }
+    /** its settings under their headings */
+    const headed = (i: Item) => {
+        const by = new Map<string, HTMLElement[]>()
+        for (const [k, s] of Object.entries(i.settings ?? {})) { const g = s.group ?? 'Settings'; by.set(g, [...by.get(g) ?? [], row(i.id + '.' + k, s)]) }
+        return [...by].flatMap(([g, rows]) => { const h = make('h2', 'head', g); h.insertAdjacentHTML('afterbegin', svg(HEADS[g] ?? HEADS.Settings, 17)); return [h, ...rows] })
+    }
+    // ── the tools over the picture
+    for (const [id, label, f] of [
+        ['undo', 'Undo (Ctrl Z)', () => goBack(undone, redone)], ['redo', 'Redo (Shift Ctrl Z)', () => goBack(redone, undone)], ['fit', 'Fit it in the picture', () => { refit = true; if (orbit.on) itself(); else { fresh = true; itself() } }],
+        ['reset', 'Its own settings again', () => { begin(); for (const k of Object.keys(tried)) if (k.startsWith(at.id + '.')) put(k, own.get(k)!); ended(); settle() }], ['share', 'Copy a link to it as it is', () => void share()],
+        ['handles', 'Grips on it', () => { gripping = !gripping; itself() }], ['names', 'Names of its parts', () => { if (Handles.has(at)) gripping = !gripping; else naming = !naming; itself() }], ['hide', 'Hide the cards (H)', () => hide()],
+    ] as const) { const b = make('button', 'tool'); b.id = id; b.title = label; b.setAttribute('aria-label', label); b.innerHTML = svg(TOOLS[id], 18); b.onclick = () => { if (!pulling()) f() }; el('tools').append(b) }
+    const hide = () => { document.body.classList.toggle('bare'); refit = !orbit.touched; requestAnimationFrame(() => itself()) }
+    el('show').onclick = hide
+    /** a link to this item with the numbers it has now (without the key of whoever made it) */
+    const share = async() => {
+        const u = new URL(/\/p\/gablecrown\/v\//.test(location.href) ? location.href.replace(/\/v\/.*/, '/items/') : location.href.replace(/[?#].*/, '')), of = [at.id, ...at.settings?.house ? [table.choice(at.id, 'house')] : []]
+        u.searchParams.set('item', at.id)
+        const set = Object.entries(tried).filter(([k]) => of.includes(k.split('.')[0])).map(([k, v]) => `${k}~${v}`).join('~~')
+        if (set) u.searchParams.set('set', set)
+        const n = el('note'), text = u.href
+        try { await navigator.clipboard.writeText(text); n.textContent = 'The link is copied.' } catch { const i = make('input') as HTMLInputElement; i.value = text; i.readOnly = true; i.setAttribute('aria-label', 'The link'); n.replaceChildren(i); i.select() }
+        n.hidden = false
+    }
+    addEventListener('keydown', e => {
+        if ((e.target as HTMLElement).matches('textarea, select, input') || e.altKey) return
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) goBack(redone, undone); else goBack(undone, redone) } else if (e.key.toLowerCase() === 'h' && !e.ctrlKey && !e.metaKey) hide()
+    })
+    // ── the general thing and its variants on one line: pulled along, the other is shown when it is let go
+    const timeline = () => {
+        const general = at.set ? table.get(at.of!) : at, all = [general, ...table.variants(general.id).filter(v => v.set)], box = el('timeline')
+        const k = all.indexOf(at), n = items.indexOf(at)
+        el('era').textContent = all.length > 1 ? `${k + 1} / ${all.length}` : `${n + 1} / ${items.length}`
+        el('design').textContent = at.name
+        el('kind').textContent = all.length > 1 && !k ? 'The general one' : at.set ? 'Variant of ' + general.name : KINDS[at.kind]
+        box.hidden = all.length < 2
+        if (box.hidden) { box.replaceChildren(); return }
+        let to = k
+        const o = scale({id: 'timeline', label: 'Variants', kind: 'home', stops: all.map(i => ({value: i.id, label: i.name})), min: 0, max: 0, step: 1, value: () => to, text: () => all[to].name, begin: () => { /* */ }, set: v => { to = v; el('design').textContent = all[v].name; el('era').textContent = `${v + 1} / ${all.length}` }, end: changed => { if (changed) go(all[to]) }})
+        box.replaceChildren(o.root, make('div', 'epochs', ...all.map((i, j) => make('span', j === k ? 'current' : '', i.name))))
     }
     const text = el<HTMLTextAreaElement>('text')
     text.oninput = () => notes.set('item:' + at.id, {text: text.value})

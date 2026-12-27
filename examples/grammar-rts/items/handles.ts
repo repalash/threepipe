@@ -2,6 +2,8 @@ import {BoxGeometry, BufferGeometry, DoubleSide, Float32BufferAttribute, type IC
 import type {Box3} from 'threepipe'
 import {seenBox} from './names.js'
 import type {Piece} from './plot.js'
+import {pull} from './pull.js'
+import {svg as drawn} from './scales.js'
 import type {Item, Setting, Table} from './table.js'
 
 // Changing a thing by dragging it: round grips that sit on the thing itself, each for one of its numbers. Ported from the
@@ -27,27 +29,29 @@ interface Spec {
     at: (v: number, sx: number, sz: number) => P3
     /** the side that lights up */
     size: () => Size
+    /** in the corner of the picture, not on the thing */
+    corner?: boolean
 }
 interface Grip {spec: Spec, el: HTMLElement, pad?: SVGPolygonElement, sx: number, sz: number, x: number, y: number, point: P3, dir: [number, number], angle: number}
-interface Drag {g: Grip, id: number, x: number, y: number, dir: [number, number], key?: string, from: number, second: number, value: number, next: number, scale?: (dots: number) => number, frame: number, stop: AbortController}
+interface Drag {g: Grip, x: number, y: number, dir: [number, number], key?: string, from: number, second: number, value: number, next: number, scale?: (dots: number) => number}
 
-const LAND = '#126bc0', SIDE = '#11725f', UP = '#b4501b', MANY = '#853e1c', DARK = '#143e32'
+const LAND = '#126bc0', SIDE = '#11725f', UP = '#b4501b', MANY = '#853e1c', DARK = '#143e32', SUN = '#ffdc8d'
 const ICONS = {
     arrow: 'M3 12h18M8 7l-5 5 5 5M16 7l5 5-5 5', many: 'M12 3 2 8l10 5 10-5zM2 12l10 5 10-5M2 16l10 5 10-5', leaf: 'M12 21v-9m0 5C4 17 3 13 3 8c6 0 9 3 9 8m0-4C12 5 16 3 21 3c0 5-2 9-9 9', chip: '',
+    sun: 'M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2M17 12a5 5 0 1 0-10 0 5 5 0 0 0 10 0',
 }
 /** the height of the stone foot of a house (the building kit's) */
 const FOOT = 0.55
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
-const svg = (d: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`
 /** the general item it is or is a variant of */
-export const sort = (i: Item) => i.set ? i.of! : i.kind === 'general' ? i.id : ''
+export const sort = (i: Item) => i.set ? i.of! : i.kind === 'general' || i.id === 'sun-light' ? i.id : ''
 
 /** the grips of one thing. `box`: as large as it is now (its own metres); `house`: where a plot's house is */
 function gripsOf(t: Table, i: Item, box: () => Box3, house: () => Piece | undefined): Spec[] {
     const n = (k: string, id = i.id) => t.number(id, k), of = i.id
     /** grips by what is seen: a number that is a share of the thing's size, or its metres (`per` of them a metre) */
     const seen = (): Size => { const b = box(); return {w: b.max.x - b.min.x, h: b.max.y, d: b.max.z - b.min.z, x: (b.max.x + b.min.x) / 2, z: (b.max.z + b.min.z) / 2} }
-    const share = (key: string, axis: 0 | 1 | 2, color: string): Spec => { let was = n(key), s = seen(); return {of, key, axis, color, icon: 'arrow', size: seen, at: (v, sx, sz) => { if (n(key) !== was || v === was) { was = n(key); s = seen() } const f = v / was; return axis === 1 ? [s.x, s.h * f, s.z] : axis === 0 ? [s.x + sx * s.w / 2 * f, s.h * 0.4, s.z] : [s.x, s.h * 0.4, s.z + sz * s.d / 2 * f] }} }
+    const share = (key: string, axis: 0 | 1 | 2, color: string, up = 0.4): Spec => { let was = n(key), s = seen(); return {of, key, axis, color, icon: 'arrow', size: seen, at: (v, sx, sz) => { if (n(key) !== was || v === was) { was = n(key); s = seen() } const f = v / was; return axis === 1 ? [s.x, s.h * f, s.z] : axis === 0 ? [s.x + sx * s.w / 2 * f, s.h * up, s.z] : [s.x, s.h * up, s.z + sz * s.d / 2 * f] }} }
     const many = (key: string): Spec => ({of, key, up: true, color: MANY, icon: 'many', size: seen, at: (_, sx) => { const s = seen(); return [s.x - sx * s.w * 0.42, s.h * 0.8, s.z] }})
     /** a building's, by itself or on a plot */
     const building = (id: string, on: () => [number, number]): Spec[] => {
@@ -74,11 +78,12 @@ function gripsOf(t: Table, i: Item, box: () => Box3, house: () => Piece | undefi
         ]
     }
     case 'bush': return [share('size', 0, SIDE), share('size', 1, UP)]
-    case 'tree': return [share('height', 1, UP), share('crown', 0, SIDE), many('crowns')]
+    case 'tree': return [share('height', 1, UP), share('crown', 0, SIDE, 0.74), many('crowns')]
     case 'rock-pile': return [share('spread', 0, SIDE), share('size', 1, UP), many('count')]
     case 'paving': return [share('wide', 0, LAND), share('long', 2, LAND)]
     case 'rail-fence': return [share('long', 0, LAND), share('height', 1, UP), many('rails')]
-    case 'flag': return [share('height', 1, UP), share('wide', 0, SIDE)]
+    case 'sun-light': return [{of, key: 'side', second: 'height', color: SUN, icon: 'sun', corner: true, size: seen, at: () => [0, 0, 0]}]
+    case 'flag': return [share('height', 1, UP), share('wide', 0, SIDE, 0.8)]
     }
     return []
 }
@@ -126,7 +131,7 @@ function plotBlocks(t: Table, id: string, pieces: Piece[]): Object3D {
 }
 
 /** what the page gives: `put` sets a number (kept, and its slider moved), `done` when it is let go (`changed`: build it again) */
-export interface Hands {put(of: string, key: string, v: number | string): void, pieces(id: string): Piece[], done(changed: boolean): void, live(): void, frame(): {top: number, bottom: number}}
+export interface Hands {put(of: string, key: string, v: number | string): void, pieces(id: string): Piece[], /** a pull, or a key, begins: what undo goes back to */ begin(): void, done(changed: boolean): void, live(): void, frame(): {left: number, right: number, top: number, bottom: number}}
 export class Handles {
     /** in the picture: the side that is lit, and the blocks */
     readonly root = new Object3D()
@@ -161,14 +166,14 @@ export class Handles {
         _viewer.scene.addObject(this.root as any, {addToRoot: true})
         _viewer.addEventListener('preFrame', () => this._project())
         addEventListener('resize', () => requestAnimationFrame(() => this._project(true)))
-        addEventListener('keydown', e => { if (e.key === 'Escape' && this._drag) { e.preventDefault(); e.stopImmediatePropagation(); this._end(true) } }, {capture: true})
     }
 
-    get dragging() { return !!this._drag }
+    /** blocks stand there now */
+    get shown() { return !!this._blocks }
     /** blocks stand in for the thing: it need not be built while it is pulled */
     get plain() { return !!this._drag && this._heavy }
     private get _heavy() { const s = this._item ? sort(this._item) : ''; return s === 'timber-building' || s === 'plot' }
-    static has(i: Item) { return ['timber-building', 'plot', 'bush', 'tree', 'rock-pile', 'paving', 'rail-fence', 'flag'].includes(sort(i)) }
+    static has(i: Item) { return ['timber-building', 'plot', 'bush', 'tree', 'rock-pile', 'paving', 'rail-fence', 'flag', 'sun-light'].includes(sort(i)) }
 
     /** On this thing, as it stands (null: none). Called again whenever it was built anew */
     show(item: Item | null, target?: Object3D | null) {
@@ -203,7 +208,7 @@ export class Handles {
         const t = this._table, i = this._item!
         this._grips = gripsOf(t, i, () => this._box!, () => this._hands.pieces(i.id).find(p => p.name === 'House')).map(spec => {
             const el = document.createElement('div'), s = this._set(spec.of, spec.key), g: Grip = {spec, el, sx: 1, sz: 1, x: 0, y: 0, point: [0, 0, 0], dir: [1, 0], angle: 0}
-            el.className = 'grip' + (spec.icon === 'chip' ? ' chip' : spec.icon === 'many' ? ' many' : spec.color === LAND ? ' land' : '')
+            el.className = 'grip' + (spec.icon === 'chip' ? ' surface' : spec.icon === 'many' ? ' many' : spec.color === LAND ? ' land' : spec.icon === 'sun' ? ' sun' : '')
             el.dataset.grip = `${spec.of}.${spec.key}`
             el.style.setProperty('--ink3', spec.color)
             el.tabIndex = 0
@@ -211,7 +216,7 @@ export class Handles {
             el.setAttribute('aria-label', (spec.of === i.id ? '' : t.get(spec.of).name + ': ') + s.label + (spec.second ? ' and ' + this._set(spec.of, spec.second).label : ''))
             el.setAttribute('aria-valuemin', String(s.options ? 0 : s.min))
             el.setAttribute('aria-valuemax', String(s.options ? s.options.length - 1 : s.max))
-            el.innerHTML = spec.icon === 'chip' ? '<i></i>' : svg(ICONS[spec.icon]) + (spec.icon === 'many' ? '<b></b>' : '')
+            el.innerHTML = spec.icon === 'chip' ? '<i></i>' : drawn(ICONS[spec.icon]) + (spec.icon === 'many' ? '<b></b>' : '')
             if (spec.axis !== undefined) {
                 g.pad = document.createElementNS('http://www.w3.org/2000/svg', 'polygon')
                 g.pad.setAttribute('fill', spec.color)
@@ -228,6 +233,7 @@ export class Handles {
                 e.preventDefault()
                 const next = this._snap(spec.of, key, to)
                 if (next === v) return
+                this._hands.begin()
                 this._put(spec.of, key, next)
                 this._say()
                 this._project(true)
@@ -247,14 +253,18 @@ export class Handles {
         const w = this._canvas.clientWidth, h = this._canvas.clientHeight, key = [...this._camera.matrixWorld.elements, ...this._camera.projectionMatrix.elements, w, h].join()
         if (!force && key === this._last) return
         this._last = key
-        const eye = this._camera.position.clone().applyMatrix4(this._to.copy(this.root.matrix).invert()), {top, bottom} = this._hands.frame(), gap = w < 470 || bottom - top < 360 ? 34 : 41, used: Grip[] = []
+        const eye = this._camera.position.clone().applyMatrix4(this._to.copy(this.root.matrix).invert()), {left, right, top, bottom} = this._hands.frame(), small = right - left < 470 || bottom - top < 360, gap = small ? 34 : 41, used: Grip[] = []
         for (const g of this._grips) {
+            // (no room for them all on a small picture: what is no measure stays a scale only)
+            const off = small && g.spec.icon === 'chip' && this._drag?.g !== g
+            g.el.hidden = off
+            if (off) continue
             if (this._drag?.g !== g) { g.sx = eye.x < 0 ? -1 : 1; g.sz = eye.z < 0 ? -1 : 1 }
-            const point = g.point = this._screen(this._at(g)), a = clamp(point[0], gap * 0.6, w - gap * 0.6), b = clamp(point[1], top + gap * 0.6, bottom - gap * 0.6)
+            const point = g.point = g.spec.corner ? [right - gap, top + gap * 1.1, 0] as P3 : this._screen(this._at(g)), a = clamp(point[0], left + gap * 0.6, right - gap * 0.6), b = clamp(point[1], top + gap * 0.6, bottom - gap * 0.6)
             let x = a, y = b
             for (let n = 0; n < 112 && used.some(u => Math.hypot(x - u.x, y - u.y) < gap); n++) {
                 const r = gap * (1 + Math.floor(n / 16)) * 0.69, t = n * 2.4
-                x = clamp(a + r * Math.cos(t), gap * 0.6, w - gap * 0.6)
+                x = clamp(a + r * Math.cos(t), left + gap * 0.6, right - gap * 0.6)
                 y = clamp(b + r * Math.sin(t), top + gap * 0.6, bottom - gap * 0.6)
             }
             g.x = x
@@ -308,7 +318,7 @@ export class Handles {
     }
     private _text(of: string, key: string) {
         const s = this._set(of, key), v = s.value, whose = of === this._item!.id ? '' : this._table.get(of).name + ' · '
-        return `${whose}${s.label.split(':')[0]}  ${typeof v === 'number' ? s.max === 1 && s.min === 0 ? Math.round(v * 100) + '%' : `${+v.toFixed(2)}${s.unit ? ' ' + s.unit : ''}` : String(v).replace(/-/g, ' ')}`
+        return `${whose}${s.label.split(':')[0]}  ${typeof v === 'number' ? s.max === 1 && s.min === 0 ? Math.round(v * 100) + '%' : `${+v.toFixed(2)}${s.unit ? (s.unit === '°' ? '' : ' ') + s.unit : ''}` : String(v).replace(/-/g, ' ')}`
     }
     private _feedback() {
         const g = this._drag?.g ?? this._hover
@@ -317,9 +327,9 @@ export class Handles {
         if (!g) return
         const {of, key, second} = g.spec
         this._tip.textContent = second && !this._drag?.key ? `↔ ${this._text(of, key)}   ↕ ${this._text(of, second)}` : this._text(of, this._drag?.key ?? key)
-        const half = this._tip.offsetWidth / 2 + 6
-        this._tip.style.left = clamp(g.x, half, this._canvas.clientWidth - half) + 'px'
-        this._tip.style.top = (g.y < this._hands.frame().top + 61 ? g.y + 30 : g.y - 62) + 'px'
+        const half = this._tip.offsetWidth / 2 + 6, free = this._hands.frame()
+        this._tip.style.left = clamp(g.x, free.left + half, free.right - half) + 'px'
+        this._tip.style.top = (g.y < free.top + 61 ? g.y + 30 : g.y - 62) + 'px'
     }
     /** their numbers and colours */
     private _say() {
@@ -355,14 +365,9 @@ export class Handles {
             if (this._drag || e.button !== 0 || !e.isPrimary) return
             e.preventDefault()
             e.stopPropagation()
-            const {of, key, second, axis} = g.spec, from = this._value(of, key), d: Drag = this._drag = {g, id: e.pointerId, x: e.clientX, y: e.clientY, dir: g.dir, from, second: second ? this._value(of, second) : 0, value: from, next: from, frame: 0, stop: new AbortController(), scale: axis === undefined ? undefined : this._scale(g)}
-            const on = {signal: d.stop.signal, capture: true}
-            window.addEventListener('pointermove', v => { if (v.pointerId !== d.id) return; if (v.pointerType === 'mouse' && !(v.buttons & 1)) { this._end(false); return } this._move(v, d); if (!d.frame) d.frame = requestAnimationFrame(() => this._paint(d)) }, on)
-            const up = (v: PointerEvent) => { if (v.pointerId !== d.id) return; if (v.type === 'pointerup') this._move(v, d); this._end(false) }
-            window.addEventListener('pointerup', up, on)
-            window.addEventListener('pointercancel', up, on)
-            window.addEventListener('blur', () => this._end(false), on)
-            try { node.setPointerCapture(e.pointerId) } catch { /* a pointer that is gone: the window has it */ }
+            const {of, key, second, axis} = g.spec, from = this._value(of, key), d: Drag = this._drag = {g, x: e.clientX, y: e.clientY, dir: g.dir, from, second: second ? this._value(of, second) : 0, value: from, next: from, scale: axis === undefined ? undefined : this._scale(g)}
+            this._hands.begin()
+            pull(node, e, {move: v => this._move(v, d), paint: () => this._paint(d), end: back => this._end(back)})
             g.el.classList.add('pull')
             this._layer.classList.add('pulling')
             this._feedback()
@@ -380,7 +385,6 @@ export class Handles {
         else { const steps = s.options ? 1 / 44 : up ? 1 / 30 : (s.max - s.min) / 170; d.next = this._snap(of, d.key, (d.key === key ? d.from : d.second) + (up || d.key === second ? dy : dx) * gain * steps) }
     }
     private _paint(d: Drag) {
-        d.frame = 0
         if (!d.key || d.value === d.next) return
         d.value = d.next
         this._put(d.g.spec.of, d.key, d.value)
@@ -391,8 +395,6 @@ export class Handles {
     private _end(back: boolean) {
         const d = this._drag
         if (!d) return
-        d.stop.abort()
-        cancelAnimationFrame(d.frame)
         const from = d.key === d.g.spec.second ? d.second : d.from
         if (back) d.next = from
         this._paint(d)
@@ -404,7 +406,7 @@ export class Handles {
         // (the blocks stay until the thing is built: show() takes them away)
         if (!changed) this._clear()
         this._feedback()
-        if (changed || d.key && !this._heavy) this._hands.done(changed)
+        this._hands.done(changed)
     }
 
     private _plainly() {

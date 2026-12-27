@@ -1646,7 +1646,8 @@
       "house",
       "hall"
      ],
-     "label": "Planned as"
+     "label": "Planned as",
+     "group": "Architecture"
     },
     "width": {
      "value": 10,
@@ -1654,7 +1655,8 @@
      "max": 24,
      "step": 0.1,
      "label": "How wide",
-     "unit": "m"
+     "unit": "m",
+     "group": "Architecture"
     },
     "depth": {
      "value": 7,
@@ -1662,14 +1664,16 @@
      "max": 16,
      "step": 0.1,
      "label": "How deep",
-     "unit": "m"
+     "unit": "m",
+     "group": "Architecture"
     },
     "floors": {
      "value": 2,
      "min": 1,
      "max": 4,
      "step": 1,
-     "label": "Floors"
+     "label": "Floors",
+     "group": "Architecture"
     },
     "height": {
      "value": 2.9,
@@ -1677,7 +1681,8 @@
      "max": 5,
      "step": 0.05,
      "label": "How high a floor is",
-     "unit": "m"
+     "unit": "m",
+     "group": "Architecture"
     },
     "rise": {
      "value": 3.6,
@@ -1685,14 +1690,16 @@
      "max": 8,
      "step": 0.05,
      "label": "How high the roof is",
-     "unit": "m"
+     "unit": "m",
+     "group": "Architecture"
     },
     "wealth": {
      "value": 0.6,
      "min": 0,
      "max": 1,
      "step": 0.01,
-     "label": "How well off: more windows, finer work"
+     "label": "How well off: more windows, finer work",
+     "group": "Time & character"
     },
     "age": {
      "value": 0,
@@ -1700,7 +1707,8 @@
      "max": 400,
      "step": 5,
      "label": "How old",
-     "unit": "years"
+     "unit": "years",
+     "group": "Time & character"
     },
     "condition": {
      "value": "new",
@@ -1710,21 +1718,24 @@
       "damaged",
       "ruin"
      ],
-     "label": "Condition"
+     "label": "Condition",
+     "group": "Time & character"
     },
     "progress": {
      "value": 1,
      "min": 0,
      "max": 1,
      "step": 0.05,
-     "label": "How far it is built"
+     "label": "How far it is built",
+     "group": "Time & character"
     },
     "seed": {
      "value": 7,
      "min": 1,
      "max": 60,
      "step": 1,
-     "label": "Another one like it"
+     "label": "Another one like it",
+     "group": "Time & character"
     }
    },
    "code": {
@@ -1780,7 +1791,8 @@
       "cottage",
       "town-hall"
      ],
-     "label": "The house on it"
+     "label": "The house on it",
+     "group": "Lot"
     },
     "wide": {
      "value": 20,
@@ -1788,7 +1800,8 @@
      "max": 50,
      "step": 0.5,
      "label": "How wide",
-     "unit": "m"
+     "unit": "m",
+     "group": "Lot"
     },
     "deep": {
      "value": 18,
@@ -1796,14 +1809,16 @@
      "max": 50,
      "step": 0.5,
      "label": "How deep",
-     "unit": "m"
+     "unit": "m",
+     "group": "Lot"
     },
     "front": {
      "value": 1.2,
      "min": 0.3,
      "max": 4,
      "step": 0.1,
-     "label": "Yard before the house: to one behind it"
+     "label": "Front yard: a share of the back one",
+     "group": "Lot"
     },
     "path": {
      "value": 1.2,
@@ -1811,7 +1826,8 @@
      "max": 5,
      "step": 0.1,
      "label": "How wide the path is",
-     "unit": "m"
+     "unit": "m",
+     "group": "Lot"
     },
     "fence": {
      "value": "yes",
@@ -1819,7 +1835,8 @@
       "yes",
       "no"
      ],
-     "label": "A fence round it"
+     "label": "A fence round it",
+     "group": "Lot"
     },
     "flag": {
      "value": "no",
@@ -1827,35 +1844,40 @@
       "yes",
       "no"
      ],
-     "label": "A flag before the door"
-    },
-    "beds": {
-     "value": 0.8,
-     "min": 0,
-     "max": 1,
-     "step": 0.05,
-     "label": "Garden beds: a share"
-    },
-    "work": {
-     "value": 0.8,
-     "min": 0,
-     "max": 1,
-     "step": 0.05,
-     "label": "Wood, barrels, a bench: a share"
+     "label": "A flag before the door",
+     "group": "Lot"
     },
     "green": {
      "value": 0.7,
      "min": 0,
      "max": 1,
      "step": 0.05,
-     "label": "Bushes and trees: a share"
+     "label": "Bushes and trees: a share",
+     "group": "Living"
+    },
+    "beds": {
+     "value": 0.8,
+     "min": 0,
+     "max": 1,
+     "step": 0.05,
+     "label": "Garden beds: a share",
+     "group": "Living"
+    },
+    "work": {
+     "value": 0.8,
+     "min": 0,
+     "max": 1,
+     "step": 0.05,
+     "label": "Wood, barrels, a bench: a share",
+     "group": "Living"
     },
     "seed": {
      "value": 3,
      "min": 1,
      "max": 60,
      "step": 1,
-     "label": "Another one like it"
+     "label": "Another one like it",
+     "group": "Living"
     }
    },
    "code": {

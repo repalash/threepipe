@@ -56,7 +56,7 @@ export class Alone {
     private _object?: Object3D
     private _own?: Object3D
     private _box = new Box3()
-    /** the frame it is seen in: its middle, how far round it reaches. It stays while a setting changes, so that bigger looks bigger */
+    /** the frame it is seen in: its middle, how far round it reaches */
     private _middle = new Vector3()
     private _reach = 1
     private _id = ''
@@ -85,7 +85,7 @@ export class Alone {
         seenBox(this._object, this._box)
         if (this._box.isEmpty()) return false
         const reach = this._box.getSize(new Vector3()).length() / 2, again = this._id === i.id
-        if (!again || reach > this._reach * 1.25 || reach < this._reach * 0.4) this._reach = reach
+        this._reach = reach
         this._box.getCenter(this._middle)
         this._id = i.id
         if (!again) {
@@ -105,7 +105,7 @@ export class Alone {
         this._draw()
         const c = document.createElement('canvas'), g = c.getContext('2d')!
         c.width = c.height = size
-        g.fillStyle = '#eef0f7'
+        g.fillStyle = '#f2f1e4'
         g.fillRect(0, 0, size, size)
         g.imageSmoothingQuality = 'high'
         g.drawImage(this._canvas, 0, 0, size, size)

@@ -15,7 +15,7 @@ export const SURFACES = {pbr: 'Full PBR', photo: 'Colour photo', painted: 'Paint
 export type Stage = keyof typeof STAGES
 export type Surface = keyof typeof SURFACES
 /** a number with its range, one of a few choices, or a colour */
-export type Setting = ({value: string, options: string[], label: string} | {value: number, min: number, max: number, step: number, label: string, unit?: string, /** does nothing while this other setting of the item is 0 */ with?: string} | {value: string, label: string}) & {/** seen only there: off in the item's own picture */ in?: 'game'}
+export type Setting = ({value: string, options: string[], label: string} | {value: number, min: number, max: number, step: number, label: string, unit?: string, /** does nothing while this other setting of the item is 0 */ with?: string} | {value: string, label: string}) & {/** seen only there: off in the item's own picture */ in?: 'game'} & {/** the heading it stands under (scales.ts) */ group?: string}
 export interface Item {
     /** its name in small letters: what it belongs to, and with the last word what it is (tests/unit/grammar-rts/items.test.ts) */
     id: string

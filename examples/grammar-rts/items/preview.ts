@@ -100,7 +100,7 @@ async function plotOf(t: Table, id: string): Promise<Object3D> {
     for (const p of await plotPieces(t, id)) {
         k++
         const long = p.deep > p.wide
-        const c = p.name === 'House' ? await timberBuilding(t, t.choice(id, 'house') as House, id) : p.name === 'Fence' ? fenceOf(but(t, {plan: 'line', long: Math.max(p.wide, p.deep), seed: k}), 'garden-fence', wood)
+        const c = p.name === 'House' ? shared(await timberBuilding(t, t.choice(id, 'house') as House, id)) : p.name === 'Fence' ? fenceOf(but(t, {plan: 'line', long: Math.max(p.wide, p.deep), seed: k}), 'garden-fence', wood)
             : p.name === 'Path' ? pavingOf(but(t, {long: p.deep, wide: p.wide}), 'garden-path') : p.name === 'Flag' ? flagOf(t, 'player-flag') : p.name === 'Bed' ? await other('cabbage-bed') : p.name === 'Wood pile' ? await other('wood-pile')
                 : p.name === 'Barrels' ? await other('water-barrel') : p.name === 'Bench' ? await other('garden-bench') : p.name === 'Tree' ? await other('small-tree') : await other(bushes[k % 3])
         const holder = new Object3D()
@@ -151,10 +151,14 @@ const river = () => single('River stone', {kind: KIND.painted, clean: '#a59cb4'}
 
 /** the cottage is one, wherever it is shown: whoever shows it now takes it */
 export function hold(own: Object3D) {
-    const s = own.userData.shares as {it: Object3D, whole: boolean} | undefined
-    if (!s) return
-    for (const c of s.it.children) c.visible = s.whole || !!(c as any).isBatchedMesh
-    own.add(s.it)
+    // (a plot holds a house that others show too)
+    const holders: Object3D[] = []
+    own.traverse(o => { if (o.userData.shares) holders.push(o) })
+    for (const h of holders) {
+        const s = h.userData.shares as {it: Object3D, whole: boolean}
+        for (const c of s.it.children) c.visible = s.whole || !!(c as any).isBatchedMesh
+        h.add(s.it)
+    }
 }
 
 export async function preview(i: Item, t: Table): Promise<Shown> {

@@ -1,5 +1,7 @@
 # Gablecrown: art direction (the key art's decisions)
 
+> Older: the look that was picked is in [../LOOK.md](../LOOK.md); where they differ, that one counts.
+
 The key art is a set of finished-looking stills of the game, drawn in real time by the game's own renderer and views,
 from the game's own camera (RtsCamera: a point, a distance, a turn, a pitch). Nothing simulates while a shot stands:
 the view is held still (`Game.still`), so the renderer can accumulate frames. These notes are the game's acceptance
