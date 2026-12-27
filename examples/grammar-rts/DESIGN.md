@@ -13,7 +13,7 @@ catalog as materials (asset.ts `isImageUrl`, `bump`, `roughness`; model-grammar.
 rules and registry, and their tests (tests/unit/grammar/grammar-stages.test.ts, grammar-modules, grammar-pieces-gen).
 
 **How to check** (npm scripts only; static server: `npm run test:e2e:serve -- -p 9231`, kill its node process after):
-- `npm run build:generators`, `npm run build-examples`, `npm run lint`,
+- `npm run build:generators`, `npm run build-examples`, `npm run lint`, tools/controls.mjs (mouse and trackpad),
   `npm run test:unit -- tests/unit/grammar-rts tests/unit/grammar tests/unit/grammar-draw` (836 pass),
   `TEST_PORT=9241 npm run test:e2e -- --grep "grammar-rts"` (5 tests; software GL is slow: --workers 2).
 - examples/grammar-rts/tools: `tutorial.mjs`, `smoke.mjs` (desktop, BASE=http://127.0.0.1:9231/),
@@ -46,7 +46,24 @@ tmp/compare-after (side-by-side.jpg at 16 m, side-by-side-24m.jpg).
 
 **Licence** (Palash, pass 11): his Meadow work, the cottage study and the rp18 study are MIT; the credits say so.
 
-**Next, in this order** (approved by the coordinator):
+**The plan now (Palash, end of pass 11)**: the game aims at a fixed target, a key-art scene of 5-6 hero shots
+approved first; the game is then made to match it. That target settles unit scale, trees and the rest, so the list
+below is on hold except as notes. Done before the change: people, siege engines, ground, yards, the phone drag, MIT
+credits, engines at life size, readability (distance upscale, stronger coats, no permanent discs), far figures, the
+pennants checked, and the trackpad and controls fix (below). Dropped for the key art to decide (notes): the
+readability scale values (1 → 1.35 with distance) and far-figure distance (40 m) may change with the target's unit
+scale; tree LODs not started.
+
+**Controls** (pass 11, Palash could not pan with a Mac trackpad): a trackpad's two-finger scroll pans (the ground
+follows the fingers), a pinch (wheel + ctrlKey) zooms, a mouse wheel zooms; told apart in view/camera.ts
+`wheelSource` (deltaMode lines → wheel; deltaX or a fraction → trackpad; whole steps ≥ 50 px → wheel; else the device
+last told apart for sure, kept in storage `gablecrown.wheelDevice`); Settings "Scroll wheel" Auto / Zoom / Pan. A
+right-drag pans (past 6 px; a right click still orders). Edge-pan only with the pointer on the game itself
+(`elementFromPoint`), at 0.6 × distance + 12 m/s (37 m/s at 40 m). Checks: tests/unit/grammar-rts/camera-wheel.test.ts,
+tools/controls.mjs (GPU browser, or LOCAL=1): ALL OK (9 checks). Real hardware (Palash's trackpad, a Safari mouse,
+whose wheel can send fractional pixel deltas and would read as a trackpad: the setting is the way out) is the last check.
+
+**Next, in this order** (approved by the coordinator; on hold for the key art):
 1. ~~Houses on the cottage grammar~~ (pass 10). Left of it: the garden stage (the study's garden.js: a lawn mesh,
    site-aware grass and flowers, procedural trees) is not ported (the game has its own meadow cards and trees; port it
    for the standalone cottage module only if wanted); Guild and Crown houses stay the family's storeys until the
@@ -65,11 +82,10 @@ tmp/compare-after (side-by-side.jpg at 16 m, side-by-side-24m.jpg).
    the fallback (a rig that does not load). units.ts hard-codes Kenney's bone indices (armR 5, armL 4, torso 3).
 3. ~~**Siege engines as rts grammars**~~ (pass 11) (planks, logs, frame, post pieces; catalog rough_wood, an iron, a rope
    material), posed by the code in units.ts `_drawEngine` (wheels, ram, arm by node names).
-4. Ground cover: ~~flowers, pebbles, mud and wear by paths and lots, wind, furrows~~ (pass 11). Left: **tree LODs**
+4. Ground cover: ~~flowers, pebbles, mud and wear by paths and lots, wind, furrows~~ (pass 11). **Next: tree LODs**
    (the trees are treegen's lod2 everywhere; nearer chunks on lod1/lod0 would need those GLBs in the catalog and a
    draw a species a chunk more: measure first), the deer (procedural; no animated catalog deer).
-5. Open from pass 11: people's triangles (4-6.8k a figure with every item, ~3-4.5k drawn; LOD for far figures if the
-   budget needs it), a Folk's attack shows a knife only, riders do not dismount, the siege crews are not drawn, the
+5. Open from pass 11: a Folk's attack shows a knife only, riders do not dismount, the siege crews are not drawn, the
    draw calls of the river shot (345) at the budget's top.
 - Open smaller items: deer stay procedural (no animated catalog deer); the waterfront's planar mirror not ported;
   the one-finger field draw's intermittent WebKit miss not seen in pass 11's runs (mobile.mjs still logs its state if it
@@ -99,7 +115,17 @@ tmp/compare-after (side-by-side.jpg at 16 m, side-by-side-24m.jpg).
   triangles; with the engines and the ground (tmp/visual-ground): still flicker 0-0.001 %, 60 fps, 261-345 draw calls,
   4.82-5.26 M triangles. Before/after pictures: tmp/pass11 (units close and mid, the siege shot, the town at 58 m). Units
   close and mid (tools: /tmp/gcs/units-shot.cjs): tmp/units-before (Kenney) vs tmp/units-after2, tmp/units-engines.
-- **Checks** (pass 11's last head): unit 862 pass (grammar-rts, grammar, grammar-draw), lint clean, tutorial.mjs ALL
+- **Round two (the coordinator's notes)**: credits MIT for Palash's Meadow, cottage and rp18 work (grammars' @credit,
+  details.ts, the Credits screen, UNIT_CREDITS); engines at life size; **readability**: people and horses drawn larger as
+  the camera pulls back (1 at 16 m → 1.35 from 60 m, units.ts `_upscale`, `zoom` set by game.ts), the owner's colour
+  stronger (Folk coats 66 %, tabards 92 %, women's bodices in the coat, skirts in the cloth), no disc under every unit
+  (fx.ts's rings round the selected; Kenney's fallback keeps its disc); judged by GPU shots at 16, 32, 48 m
+  (tmp/readable/compare.jpg: before at 32 m, after at 32 and 48 m; tmp/readable-far/crop48.jpg). **Far figures** from
+  40 m (FAR_FIGURES): the same kinds built with half-round garments, six-sided rods, twenty-face balls and nothing
+  under 6 cm (figure-rig.ts `buildFigure(kind, true)`, under 55 % of the near triangles; −120k triangles at 48 m in the
+  army shot); one more mesh a kind, only one of the two drawn. **Pennants** render (tmp/pennant/crop.jpg: the
+  caster's flag on its trestle, the ram's pole over the ridge).
+- **Checks** (pass 11's last head before round two): unit 862 pass (grammar-rts, grammar, grammar-draw), lint clean, tutorial.mjs ALL
   STEPS OK, smoke.mjs ALL OK, mobile.mjs webkit ALL OK twice (49), chromium ALL OK, e2e 5 passed.
 - Tests: tests/unit/grammar-rts/figures.test.ts (budgets, attributes, finite rigid clips, feet on the ground, the fall),
   grammars-engines.test.ts; the palette and module lists know the two engines.
