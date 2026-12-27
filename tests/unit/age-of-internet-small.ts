@@ -9,6 +9,8 @@ export function small(all: any) {
     Object.assign(all.PLACES.done, {room: 3, start: {}})
     all.PLACES.disks.room = 3
     Object.assign(all.WORKERS, {most: 6, start: 0})
+    // all of it is seen from the start
+    all.VIEW.on = false
     all.PEOPLE.main.owns = {apples: 4, fed: 50, energy: 90}
     return {...all, PLAN, plots, NPCS}
 }

@@ -1,5 +1,5 @@
 /** Where things are, and finding the way. Places are whole millimetres */
-import {BUILDINGS, NPCS, PLACES, PlaceId, PLAN, PLOT, PlotAt, plots, WORKERS} from './data.js'
+import {BUILDINGS, NPCS, PLACES, PlaceId, PLAN, PLOT, PlotAt, plots, VIEW, WORKERS} from './data.js'
 import type {Game} from './engine.js'
 
 export const MM = 1000
@@ -8,6 +8,7 @@ const CELL = 500
 
 export interface Point {x: number, y: number}
 export interface Rect extends Point {w: number, h: number}
+export const within = (p: Point, r: Rect, by = 0) => p.x > r.x - by && p.x < r.x + r.w + by && p.y > r.y - by && p.y < r.y + r.h + by
 
 /** The garage: its outer walls, and the door in the front one (mm) */
 export const GARAGE: Rect = {x: 19500, y: 17500, w: 9000, h: 7000}
@@ -19,6 +20,11 @@ export const FIELD: Rect = (() => {
     return {x: o.x - 4 * MM, y: o.y - 4 * MM, w: (PLAN[0].length * PLOT.w + 8) * MM, h: (PLAN.length * PLOT.h + 8) * MM}
 })()
 const COLS = Math.round(FIELD.w / CELL), ROWS = Math.round(FIELD.h / CELL)
+/** All of the ground that is yours */
+export const LOT: Rect = (() => {
+    const all = [...plots('L'), ...plots('Y'), ...plots('O'), ...plots('W')], cols = all.map(p => p.col), rows = all.map(p => p.row), o = cornerOf({what: '', col: Math.min(...cols), row: Math.min(...rows)})
+    return {...o, w: (Math.max(...cols) - Math.min(...cols) + 1) * PLOT.w * MM, h: (Math.max(...rows) - Math.min(...rows) + 1) * PLOT.h * MM}
+})()
 export const DOOR = {x: 24900, w: 2800}
 export const MID = {x: GARAGE.x + GARAGE.w / 2, y: GARAGE.y + GARAGE.h / 2}
 /** Before the door of the garage: that is the way to bed */
@@ -82,21 +88,49 @@ export const GARDENS: Garden[] = Object.keys(KINDS).flatMap(k => plots(k)).map(p
     }
 })
 const benchRect = ({x, y, looks}: Garden['benches'][0]): Rect => looks.x ? {x: looks.x > 0 ? x - 750 : x + 300, y: y - 600, w: 450, h: 1200} : {x: x - 600, y: looks.y > 0 ? y - 750 : y + 300, w: 1200, h: 450}
-/** Paths between all of it, as lines (m): one along each row of plots, some across, and one from every door. One can walk anywhere, but on a path it goes better */
+/** Paths, as lines: one from your door past your office and off your lot, and on from there to every place, the nearest first, each the shortest way along the plots to where there is a path already. One can walk anywhere, but on a path it goes better */
 export const PATHS: [number, number][][] = (() => {
-    const o = cornerOf({what: '', col: 0, row: 0}), right = o.x + PLAN[0].length * PLOT.w * MM, line = (row: number) => o.y + ((row + 1) * PLOT.h + 1) * MM, lines: [number, number][][] = []
-    PLAN.forEach((_, row) => lines.push([[o.x, line(row)], [right, line(row)]]))
-    for (let col = 1; col < PLAN[0].length; col++) lines.push([[o.x + col * PLOT.w * MM, line(0)], [o.x + col * PLOT.w * MM, line(PLAN.length - 1)]])
-    NPCS.forEach(({house}, i) => {
-        const d = doorOf(HOMES[i])
-        lines.push([[d.x, d.y + 300], [d.x, line(house.row)]])
-    })
-    for (const p of [...plots('P'), ...plots('F'), ...plots('M'), ...plots('C'), ...plots('T')]) {
-        const c = cornerOf(p), x = c.x + PLOT.w / 2 * MM
-        lines.push([[x, c.y + (p.what === 'T' ? 11 : p.what === 'C' ? 14.5 : 12.5) * MM], [x, line(p.row)]])
+    const o = cornerOf({what: '', col: 0, row: 0}), wide = PLAN[0].length + 1, X_ = (col: number) => o.x + col * PLOT.w * MM, Y_ = (row: number) => o.y + ((row + 1) * PLOT.h + 1) * MM, lines: [number, number][][] = []
+    const corner = (col: number, row: number) => row * wide + col, done = new Set([corner(HOME.col, HOME.row), corner(HOME.col + 1, HOME.row), corner(HOME.col + 2, HOME.row)])
+    lines.push([[AT_BED.x, 25200], [AT_BED.x, Y_(HOME.row)]], [[AT_BED.x, Y_(HOME.row)], [X_(HOME.col + 2), Y_(HOME.row)]], [[OFFICE.x + OFFICE.w / 2, OFFICE.y + OFFICE.h], [OFFICE.x + OFFICE.w / 2, Y_(HOME.row)]], [[AT_BED.x, 26400], [OFFICE.x + 1000, 26400]])
+    // every place: where the way to it begins, and its plot
+    const places = [...new Map(NPCS.map(({house}, i) => [house.col + ',' + house.row, {x: doorOf(HOMES[i]).x, y: doorOf(HOMES[i]).y + 300, ...house}])).values(), ...['P', 'F', 'M', 'C', 'T'].flatMap(k => plots(k)).map(p => {
+        const c = cornerOf(p)
+        return {...p, x: c.x + PLOT.w / 2 * MM, y: c.y + (p.what === 'T' ? 11 : p.what === 'C' ? 14.5 : 12.5) * MM}
+    })].sort((a, b) => Math.abs(a.col - HOME.col) + Math.abs(a.row - HOME.row) - Math.abs(b.col - HOME.col) - Math.abs(b.row - HOME.row))
+    for (const {x, y, col, row} of places) {
+        // on your own lot straight to the path that you have
+        if (within({x, y}, LOT)) {
+            const side = X_(HOME.col + 1)
+            lines.push(row > HOME.row ? [[x, y - 4000], [x, Y_(HOME.row)]] : [[x, y], [x, Y_(row)], [side, Y_(row)], [side, Y_(HOME.row)]])
+            continue
+        }
+        lines.push([[x, y], [x, Y_(row)]])
+        // from both corners of the plot at once
+        const from = new Map<number, number>(), open = [corner(col, row), corner(col + 1, row)]
+        open.forEach(c => from.set(c, -1))
+        let end = open.find(c => done.has(c))
+        for (let i = 0; end === undefined && i < open.length; i++) {
+            const c = open[i], a = c % wide, b = Math.floor(c / wide)
+            for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+                const next = corner(a + dx, b + dy), mid = {x: X_(a + dx / 2), y: Y_(b + dy / 2)}
+                // not across your lot
+                if (a + dx < 0 || a + dx >= wide || b + dy < 0 || b + dy >= PLAN.length || from.has(next) || b + dy !== HOME.row && within(mid, LOT, 500)) continue
+                from.set(next, c)
+                open.push(next)
+                if (done.has(next)) {
+                    end = next
+                    break
+                }
+            }
+        }
+        const way: number[] = []
+        for (let c = end ?? open[0]; c >= 0; c = from.get(c)!) way.push(c)
+        const last = way[way.length - 1]
+        lines.push([...way.map(c => [X_(c % wide), Y_(Math.floor(c / wide))] as [number, number]), [x, Y_(row)]])
+        way.forEach(c => done.add(c))
+        done.add(last)
     }
-    // from your door, and to your office
-    lines.push([[AT_BED.x, 25200], [AT_BED.x, line(HOME.row)]], [[OFFICE.x + OFFICE.w / 2, OFFICE.y + OFFICE.h], [OFFICE.x + OFFICE.w / 2, line(HOME.row)]], [[AT_BED.x, 26400], [OFFICE.x + 1000, 26400]])
     return lines
 })()
 const HALF_PATH = 850
@@ -104,7 +138,7 @@ const HALF_PATH = 850
 /** Trees on the plots with nothing else */
 export const TREES: (Point & {size: number})[] = plots('.').flatMap(p => {
     const o = cornerOf(p), k = p.row * PLAN[0].length + p.col
-    return Array.from({length: 5 + k % 4}, (_, i) => ({x: Math.round(o.x + (3 + (i * 37 + k * 13) % 15) * MM), y: Math.round(o.y + (3 + (i * 23 + k * 7) % 12) * MM), size: 0.85 + (i * 5 + k) % 7 / 12}))
+    return Array.from({length: 3 + k % 4}, (_, i) => ({x: Math.round(o.x + (3 + (i * 37 + k * 13) % 15) * MM), y: Math.round(o.y + (3 + (i * 23 + k * 7) % 12) * MM), size: 0.85 + (i * 5 + k) % 7 / 12}))
 })
 /** Planks beside the garage */
 export const WOOD: Point = {x: 29300, y: 21500}
@@ -147,7 +181,6 @@ export function beside(g: Game, place: PlaceId, i: number): Point {
     return place === 'heap' ? {x: s.x - 700, y: s.y} : place === 'woodpile' ? {x: s.x + 1000, y: s.y} : {x: s.x, y: s.y + 1150}
 }
 
-export const within = (p: Point, r: Rect, by = 0) => p.x > r.x - by && p.x < r.x + r.w + by && p.y > r.y - by && p.y < r.y + r.h + by
 /** In the office, or on the way in */
 export const inOffice = (p: Point) => within(p, OFFICE, 1000)
 
@@ -171,8 +204,17 @@ function fixed(p: Point): boolean {
 }
 const middleOf = (cell: number): Point => ({x: FIELD.x + (cell % COLS + 0.5) * CELL, y: FIELD.y + (Math.floor(cell / COLS) + 0.5) * CELL})
 const cellOf = (p: Point) => Math.floor((p.y - FIELD.y) / CELL) * COLS + Math.floor((p.x - FIELD.x) / CELL)
+/** The cells whose middle is in one of these, or so near to it */
+function cellsIn(all: Rect[], by: number, has: (p: Point) => boolean): boolean[] {
+    const out = Array.from({length: COLS * ROWS}, () => false)
+    for (const o of all) for (let row = Math.max(0, Math.floor((o.y - by - FIELD.y) / CELL)); row < ROWS && FIELD.y + row * CELL < o.y + o.h + by; row++) for (let col = Math.max(0, Math.floor((o.x - by - FIELD.x) / CELL)); col < COLS && FIELD.x + col * CELL < o.x + o.w + by; col++) {
+        const i = row * COLS + col
+        out[i] ||= has(middleOf(i))
+    }
+    return out
+}
 /** The same for the middle of every cell, worked out once */
-const FIXED = Array.from({length: COLS * ROWS}, (_, i) => fixed(middleOf(i)))
+const FIXED = cellsIn([...SOLID, ...[[0, 0, 1, 0], [0, 1, 1, 0], [0, 0, 0, 1], [1, 0, 0, 1]].map(([x, y, w, h]) => ({x: FIELD.x + x * FIELD.w - MM, y: FIELD.y + y * FIELD.h - MM, w: w * FIELD.w + 2 * MM, h: h * FIELD.h + 2 * MM}))], APART, fixed)
 /** What comes and goes is in the way: televisions, computers, the stand */
 function inTheWay(g: Game): (p: Point) => boolean {
     // so wide that there is no way between them and the wall behind them
@@ -187,7 +229,7 @@ export const onPath = (p: Point) => PATHS.some(line => line.some(([x, y], i) => 
     const [x0, y0] = line[i - 1], dx = x - x0, dy = y - y0, k = Math.max(0, Math.min(1, ((p.x - x0) * dx + (p.y - y0) * dy) / (dx * dx + dy * dy)))
     return (x0 + dx * k - p.x) ** 2 + (y0 + dy * k - p.y) ** 2 <= HALF_PATH * HALF_PATH
 }))
-const PAVED = FIXED.map((_, i) => onPath(middleOf(i)))
+const PAVED = cellsIn(PATHS.flatMap(line => line.slice(1).map(([x1, y1], i) => ({x: Math.min(x1, line[i][0]), y: Math.min(y1, line[i][1]), w: Math.abs(x1 - line[i][0]), h: Math.abs(y1 - line[i][1])}))), HALF_PATH, onPath)
 
 /** The cost of the best way to each cell so far, where one came from, and in which search that was: kept, so that nothing has to be made anew */
 const COST = new Float64Array(COLS * ROWS), BEFORE = new Int32Array(COLS * ROWS), SEARCH = new Int32Array(COLS * ROWS)
@@ -263,3 +305,22 @@ export function findPath(g: Game, from: Point, to: Point): Point[] {
     }
     return out
 }
+
+// ── what you have seen ───────────────────────────────────────────────────────────────────────────────────────────────
+
+/** The field in squares of two metres: which of them you have seen */
+export const SQUARE = 2000, SEEN = {cols: Math.ceil(FIELD.w / SQUARE), rows: Math.ceil(FIELD.h / SQUARE)}
+const squareOf = (p: Point) => Math.floor((p.y - FIELD.y) / SQUARE) * SEEN.cols + Math.floor((p.x - FIELD.x) / SQUARE)
+/** At the start: your lot, and a little around it */
+export const firstSeen = (): boolean[] => Array.from({length: SEEN.cols * SEEN.rows}, (_, i) => !VIEW.on || within({x: FIELD.x + (i % SEEN.cols + 0.5) * SQUARE, y: FIELD.y + (Math.floor(i / SEEN.cols) + 0.5) * SQUARE}, LOT, 5000))
+/** Somebody of yours is there, and looks around */
+export function lookAround(g: Game, p: Point) {
+    const far = VIEW.far * MM
+    for (let y = p.y - far; y <= p.y + far; y += SQUARE) for (let x = p.x - far; x <= p.x + far; x += SQUARE) {
+        const o = {x, y}
+        if (within(o, FIELD) && (x - p.x) ** 2 + (y - p.y) ** 2 <= far * far) g.seen[squareOf(o)] = true
+    }
+}
+export const isSeen = (g: Game, p: Point) => within(p, FIELD) && g.seen[squareOf(p)]
+/** Any corner of it, or its middle */
+export const isFound = (g: Game, o: Rect) => [[0, 0], [1, 0], [0, 1], [1, 1], [0.5, 0.5]].some(([a, b]) => isSeen(g, {x: o.x + a * o.w, y: o.y + b * o.h}))

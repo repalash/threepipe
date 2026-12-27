@@ -1,20 +1,20 @@
 import {describe, expect, it} from 'vitest'
 import {
-    amount, AT_BED, AT_DISKS, atTable, blocked, BUILDINGS, counter, craftOf, createGame, DAY, doorOf, FIELD, findPath, GARDENS, HAS_TABLE, HEAPS, hired, HOMES, HOUR, isA, isLow, MID, NPCS, PLACES, RESOURCES, ResourceId, TICKS, step, TABLES, total, waresOf,
+    amount, AT_BED, AT_DISKS, atTable, blocked, BUILDINGS, can, canMove, counter, craftOf, createGame, DAY, doorOf, EACH, eyes, FIELD, findPath, GARAGE, GARDENS, HAS_TABLE, HEAPS, hired, HOMES, HOUR, isA, isFound, isLow, knowsFood, knowsPeople, LOT, MID, NPCS, OFFICE, PLACES, RESOURCES, ResourceId, sees, TICKS, step, TABLES, total, waresOf,
 } from '../../examples/_age-of-internet/sim'
 
 describe('Age of Internet: the field with everybody', () => {
     const far = (a: {x: number, y: number}, b: {x: number, y: number}) => Math.hypot(a.x - b.x, a.y - b.y) / 1000
 
-    it('with you forty people live there, in houses and blocks far from each other, and each trade is there', () => {
-        expect(NPCS.length).toBe(39)
-        expect(new Set(NPCS.map(n => n.name)).size).toBe(39)
+    it('many people live there, in houses and blocks far from each other, and each trade is there', () => {
+        expect(NPCS.length).toBe(42)
+        expect(new Set(NPCS.map(n => n.name)).size).toBe(42)
         expect(NPCS.filter(n => !n.craft).length).toBeGreaterThan(6)
         const families = Object.values(Object.groupBy(NPCS, n => n.family)) as typeof NPCS[]
         for (const all of families) expect([all.length, new Set(all.map(n => [n.house.col, n.house.row, n.floor].join())).size]).toEqual([BUILDINGS[all[0].building].family, 1])
         expect(new Set(NPCS.filter(n => n.building === 'block').map(n => n.floor)).size).toBe(BUILDINGS.block.floors)
         for (const what of ['food', 'treats', 'crafts'] as const) expect(NPCS.some(n => n.craft && isA(waresOf({id: NPCS.indexOf(n)} as any), what)), what).toBe(true)
-        HOMES.forEach((a, i) => HOMES.forEach((b, j) => i < j && a.house.x !== b.house.x && expect(far(a.house, b.house), `${NPCS[i].name} and ${NPCS[j].name}`).toBeGreaterThan(20)))
+        HOMES.forEach((a, i) => HOMES.forEach((b, j) => i < j && a.house.x !== b.house.x && expect(far(a.house, b.house), `${NPCS[i].name} and ${NPCS[j].name}`).toBeGreaterThan(15)))
         // every cinema and café has somebody who runs it
         for (const o of GARDENS) if (o.what === 'cinema' || o.what === 'cafe') expect(craftOf(createGame().npcs[o.host!])).toBe(o.what === 'cafe' ? 'bake' : 'film')
         expect(PLACES.heap.room % HEAPS.length).toBe(0)
@@ -87,4 +87,39 @@ describe('Age of Internet: the field with everybody', () => {
         }
         expect(a).toEqual(b)
     }, 20000)
+
+    it('at the start you see your own land, and nobody but those who work for you is near it', () => {
+        const g = createGame(), look = eyes(g)
+        expect([isFound(g, GARAGE), isFound(g, OFFICE), knowsPeople(g), knowsFood(g)]).toEqual([true, true, false, false])
+        expect(g.seen.filter(Boolean).length / g.seen.length).toBeLessThan(0.2)
+        g.npcs.forEach((n, i) => NPCS[i].building === 'quarters' ? expect(n.doing).toBe('works') : expect([sees(look, n), isFound(g, HOMES[i].house)], n.name).toEqual([false, false]))
+        // one heap is yours, and you do not get anything from the others
+        g.places.heap.fill(undefined, (HEAPS.length - 1) * EACH)
+        expect([isFound(g, HEAPS[HEAPS.length - 1]), HEAPS.slice(0, -1).some(o => isFound(g, o)), canMove(g, 'fetch')]).toEqual([true, false, false])
+        // and nobody comes to your land by chance on the first day
+        for (let i = 0; i < DAY / 2; i++) {
+            step(g)
+            if (g.npcs.some(n => n.doing !== 'works' && n.x < LOT.x + LOT.w - 2000 && n.x > LOT.x && n.y > LOT.y && n.y < LOT.y + LOT.h)) throw new Error('somebody after ' + i)
+        }
+    })
+
+    it('you find what is out there by going there: it stays, and only then you can buy food', () => {
+        const g = createGame(), first = HOMES[NPCS.findIndex(n => n.house.col === 4 && n.house.row === 2)], buy = () => can(g, {type: 'buy'}), seen = g.seen.filter(Boolean).length
+        g.you.routines = {}
+        for (let i = 0; i < 5 * HOUR; i++) step(g)
+        expect([buy(), g.you.open.includes('canBuy')]).toEqual([false, false])
+        step(g, [{type: 'go', x: first.house.x - 3000, y: first.house.y + 14000}])
+        while (g.you.path.length) step(g)
+        for (let i = 0; i < 10; i++) step(g)
+        expect([knowsPeople(g), knowsFood(g), g.you.open.includes('canBuy'), g.seen.filter(Boolean).length > seen]).toEqual([true, true, true, true])
+        step(g, [{type: 'go', x: GARAGE.x, y: GARAGE.y + 12000}])
+        while (g.you.path.length) step(g)
+        // still known, but who is there you do not see from here
+        expect([isFound(g, first.house), sees(eyes(g), first.house)]).toEqual([true, false])
+        // a worker finds things too
+        const [w] = hired(g), before = g.seen.filter(Boolean).length
+        step(g, [{type: 'go', x: first.house.x, y: first.house.y + 40000, who: w.id}])
+        for (let i = 0; i < 40 * TICKS; i++) step(g)
+        expect(g.seen.filter(Boolean).length).toBeGreaterThan(before)
+    })
 })

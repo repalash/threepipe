@@ -92,6 +92,8 @@ export interface Npc extends Person {
     spot: number
     /** Has been at the stand on this walk */
     seen: boolean
+    /** The day of the last poor answer: not again on the same day */
+    poor?: number
     /** How many of their questions you have answered well */
     convinced: number
     /** What they asked last, and what you said */
@@ -137,6 +139,8 @@ export interface Game {
     net: Amounts
     /** What was sold in this tick: by whom, and for how much */
     sales: {by: number, cash: number}[]
+    /** Which squares of the field you have seen */
+    seen: boolean[]
     /** For the walks people take */
     seed: number
     events: GameEvent[]

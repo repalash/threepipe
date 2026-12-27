@@ -37,10 +37,8 @@ export interface Traits {
     speeds?: number
     /** Is part of somebody: nobody can sell it or put it down */
     personal?: boolean
-    /** A skill that opens the first time that you have so much. The others come by doing */
-    opens?: Amounts
-    /** A skill that nobody has to learn */
-    inborn?: boolean
+    /** A skill that opens the first time that one of these is so. The others come by doing */
+    opens?: Opens[]
     /** What one calls how much of it a person has */
     level?: string
     /** Nobody can have more of it */
@@ -110,13 +108,15 @@ export const RESOURCES: Table<ResourceId, Traits & {name: string, in: Groups, /*
     canFetch: {name: 'Get an old TV', in: 'skills', one: 'getting old TVs'},
     canTend: {name: 'Open the stand', in: 'skills', one: 'keeping a stand'},
     canAnswer: {name: 'Answer questions', in: 'skills', one: 'answering questions'},
-    canBuy: {name: 'Buy food', in: 'skills', one: 'buying food', inborn: true},
-    canHire: {name: 'Hire a worker', in: 'skills', one: 'hiring workers', opens: {cash: 40}},
-    canEat: {name: 'Eat', in: 'skills', one: 'eating', inborn: true},
-    canSleep: {name: 'Sleep', in: 'skills', one: 'sleeping', inborn: true},
+    canBuy: {name: 'Buy food', in: 'skills', one: 'buying food', opens: [{found: 'food'}]},
+    canHire: {name: 'Hire a worker', in: 'skills', one: 'hiring workers', opens: [{high: 'cash', to: 140}]},
+    canEat: {name: 'Eat', in: 'skills', one: 'eating', opens: [{low: 'fed', to: 60}]},
+    canSleep: {name: 'Sleep', in: 'skills', one: 'sleeping', opens: [{at: 20}, {low: 'energy', to: 30}]},
 }
 /** A thing, or any of a type */
 export type What = ResourceId | TypeId
+/** You need a skill for the first time: at an hour, when there is only so much of something left, when you have so much of it, or when you have found somebody who sells it */
+export type Opens = {at: number} | {low: What, to: number} | {high: What, to: number} | {found: What}
 /** So many of each thing: what somebody owns, what work gives */
 export type Amounts = Partial<Record<ResourceId, number>>
 /** So many of each thing or type: what a flow needs */
@@ -276,23 +276,29 @@ export const NAMES = ('Rosa Omar Kenji Ada Bela Carlo Dina Emil Fatma Goran Hana
 // ── the field ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /**
- * The whole field from above, a letter for each plot: H a house, B a block of flats, Y your garage and O your office beside it, P a garden with a
- * pond, F one with flowers, M a cinema, C a café, T a scrap heap, and a dot for trees. Change it as you like: everything else follows
+ * The whole field from above, a letter for each plot. Yours is the lot at the left: L is open ground, Y your garage, O your office beside it, and
+ * W the house of those who work for you from the start. Far from there: H a house, B a block of flats, P a garden with a pond, F one with flowers,
+ * M a cinema, C a café. T is a scrap heap, and a dot is trees. Change it as you like: paths and everything else follow
  */
 export const PLAN = [
-    'H.P.HT',
-    '.B.C.M',
-    'H.M.B.',
-    '.TYO.H',
-    '.C.F.P',
-    'H.TFB.',
+    '....P..H.',
+    'LWL...C..',
+    'LYO.H...B',
+    'LTL....M.',
+    '....C.B..',
+    '......F.H',
+    'H..T.H..B',
+    '..P..M.T.',
 ]
-export type BuildingId = 'house' | 'block'
+/** You see only what is near you and your people: so far (m). What you have seen stays on the field; without `on` all of it is there from the start */
+export const VIEW = {on: true, far: 16}
+export type BuildingId = 'house' | 'block' | 'quarters'
 /** Where people live. A family lives on each floor, and shares its food */
 export interface Building {name: string, letter: string, floors: number, /** so many in each family */ family: number, /** how big it is (m) */ w: number, h: number}
 export const BUILDINGS: Table<BuildingId, Building> = {
     house: {name: 'House', letter: 'H', floors: 1, family: 3, w: 7, h: 5},
     block: {name: 'Block of flats', letter: 'B', floors: 4, family: 2, w: 9, h: 6},
+    quarters: {name: 'House of your workers', letter: 'W', floors: 1, family: 3, w: 7, h: 5},
 }
 /** How big a plot is (m) */
 export const PLOT = {w: 21, h: 18}
@@ -322,7 +328,7 @@ export function peopleOf(plan: string[]): NpcData[] {
         // one from each building in turn, so that not all with the same trade live together
         return Array.from({length: floors * n}, (_, i) => all.map(o => o[i])).flat()
     })
-    const of: (TradeId | undefined)[] = homes.map(() => undefined), places: (PlotAt | undefined)[] = homes.map(() => undefined), you = plots('Y', plan)[0]
+    const of: (TradeId | undefined)[] = homes.map(h => h.building === 'quarters' ? 'none' : undefined), places: (PlotAt | undefined)[] = homes.map(() => undefined), you = plots('Y', plan)[0]
     const nearest = (p: PlotAt, blocks = false) => homes.reduce((best, h, i) => of[i] || blocks && h.floor < 1 || best >= 0 && apart(homes[best].house, p) <= apart(h.house, p) ? best : i, -1)
     const take = (trade: TradeId, p: PlotAt, runs = false) => {
         // their table is at the place: they need none at home

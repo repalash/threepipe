@@ -189,7 +189,7 @@ const windowsOf = (kind: BuildingId, floor: number): {x: number, y: number, z: n
 }
 /** A building from its middle, in one of the colours, with room for so many tables before it */
 export function buildingGeometry(kind: BuildingId, paint: number, tables: number): BufferGeometry {
-    const {w, h: d, floors} = BUILDINGS[kind], [roof, dark, door] = paintOf(paint), frame = '#fffdf5', wide = Math.max(w + 1.2, tables ? 3.4 + tables * 3.7 : 0), slab = box(wide, FLOOR, 2.9, '#dccfb0', (wide - w) / 2 - 0.2, 0, d / 2 + 1.35)
+    const {w, h: d, floors} = BUILDINGS[kind], [roof, dark, door] = kind === 'quarters' ? [ROOF, ROOF_DARK, '#e0a02e'] : paintOf(paint), frame = '#fffdf5', wide = Math.max(w + 1.2, tables ? 3.4 + tables * 3.7 : 0), slab = box(wide, FLOOR, 2.9, '#dccfb0', (wide - w) / 2 - 0.2, 0, d / 2 + 1.35)
     const panes = Array.from({length: floors}, (_, f) => windowsOf(kind, f)).flat().flatMap(({x, y, z, side}) => side ?
         [box(0.08, 1.15, 1.2, frame, x + 0.01, y - 0.13, z), box(0.08, 0.9, 0.96, '#3d5f68', x + 0.03, y, z)] :
         [box(1.3, 1.15, 0.08, frame, x, y - 0.13, z + 0.01), box(1.06, 0.9, 0.08, '#3d5f68', x, y, z + 0.03), box(0.07, 0.9, 0.1, frame, x, y, z + 0.04), box(1.4, 0.1, 0.22, dark, x, y - 0.23, z + 0.1)])

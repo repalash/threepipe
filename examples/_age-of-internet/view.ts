@@ -1,18 +1,22 @@
 /** The picture of the game, drawn with threepipe. It reads the state and never changes it. */
 import {
-    BufferGeometry, CircleGeometry, Color, DirectionalLight2, HemisphereLight2, InstancedMesh2, Matrix4, Mesh, Object3D, OrthographicCamera2,
-    PhysicalMaterial, PlaneGeometry, Quaternion, RingGeometry, ThreeViewer, UnlitMaterial, Vector3,
+    BufferGeometry, CanvasTexture, CircleGeometry, Color, DirectionalLight2, HemisphereLight2, InstancedMesh2, Matrix4, Mesh, Object3D, OrthographicCamera2,
+    PhysicalMaterial, PlaneGeometry, Quaternion, RingGeometry, SRGBColorSpace, ThreeViewer, UnlitMaterial, Vector3,
 } from 'threepipe'
 import {
     appleGeometry, benchGeometry, buildingGeometry, closedGeometry, coinsGeometry, crateGeometry, FLOOR, flowerGeometry, garageGeometry, garageLightGeometry, gardenGeometry, glowGeometry, heapGeometry, inYours, lampGeometry, lookOf, officeGeometry,
     personGeometry, pieceGeometry, planksGeometry, Pose, STAND_TOP, standGeometries, tableGeometry, thingGeometry, treeGeometry, tuftGeometry, tvGeometry, windowsGeometry, woodGeometry, workGeometry, YOU,
 } from './models.js'
 import {
-    count, craftOf, Desk, EACH, FIELD, FLOWS, Game, GARAGE, GARDENS, HAS_TABLE, HEAPS, HOMES, hourOf, IN, inOffice, isBuilt, isOpen, isResting, lifeOf, Make, MakeId, NPCS, OFFICE, onPath, OUT, owns, packs, PATHS, Person, PIECES, PLACES, Point, POSTS, RACK, Rect,
-    ResourceId, SHELF, spotOf, STAND, TABLES, team, things, TradeId, trait, TREES, waresOf, WOOD,
+    count, craftOf, Desk, EACH, eyes, FIELD, FLOWS, Game, GARAGE, GARDENS, HAS_TABLE, HEAPS, HOMES, hourOf, IN, inOffice, isBuilt, isFound, isOpen, isResting, isSeen, lifeOf, Make, MakeId, NPCS, OFFICE, onPath, OUT, owns, packs, PATHS, Person, PIECES, PLACES, Point, POSTS, RACK, Rect,
+    ResourceId, SEEN, sees, SHELF, SQUARE, spotOf, STAND, TABLES, team, things, TradeId, trait, TREES, waresOf, WOOD,
 } from './sim.js'
 
 const mm = 0.001, GRASS = '#a7bd68'
+/** Land that you have not seen yet is blank paper, by day and at night */
+const PAPER = new Color('#eee5cf'), PAPER_NIGHT = new Color('#46505f')
+/** How much of the paper lies on what you have seen, but do not see now */
+const FAINT = 0.3
 /** The camera looks from the south-east, down: it moves and zooms, and never turns */
 export const YAW = 0.62
 const PITCH = 0.72
@@ -55,7 +59,7 @@ export class GameView {
     private _glow = new UnlitMaterial({color: '#ffe08a', transparent: true, opacity: 0.32, depthWrite: false})
     private _light!: Mesh
     /** The lit windows of each family */
-    private _windows: {mesh: Mesh, people: number[]}[] = []
+    private _windows: {mesh: Mesh, people: number[], house: Rect}[] = []
     private _night = new Color('#7f9dff')
     private _day = new Color('#fff1dc')
     /** Those who work for you, in your colour, by their place in `npcs`: made when somebody is hired for the first time */
@@ -66,6 +70,14 @@ export class GameView {
     private _shapes = new Map<string, BufferGeometry>()
     private _posts: Spot[] = []
     private _rings: Mesh[] = []
+    /** What stands somewhere for good: it is there from the time that you have seen the place */
+    private _places: {o: Object3D, rect: Rect}[] = []
+    private _tiles: {o: InstancedMesh2, all: Matrix4[]}[] = []
+    private _paper = Object.assign(document.createElement('canvas'), {width: SEEN.cols, height: SEEN.rows})
+    private _paperTexture = new CanvasTexture(this._paper)
+    private _paperMaterial = new UnlitMaterial({color: '#ffffff', transparent: true, depthWrite: false})
+    private _game?: Game
+    private _drawn = -9
     /** Who you give orders to: a ring lies under each */
     selected = new Set<Mine>(['you'])
     private _wood!: Mesh
@@ -178,14 +190,59 @@ export class GameView {
             o.computeBoundingSphere()
             o.receiveShadow = true
             into.add(o)
+            this._tiles.push({o, all: list})
         }
+    }
+
+    /** From the time that you have seen the place it is there */
+    private _at<T extends Object3D>(o: T, rect: Rect): T {
+        this._places.push({o, rect})
+        return o
+    }
+
+    /** Paper over what you have not seen, and nothing stands there. Not in every picture: people are not that fast */
+    private _uncover(g: Game) {
+        const now = performance.now() / 1000
+        if (now - this._drawn < 0.12) return
+        this._drawn = now
+        for (const {o, rect} of this._places) o.visible = isFound(g, rect)
+        const look = eyes(g), pen = this._paper.getContext('2d')!, image = pen.createImageData(SEEN.cols, SEEN.rows)
+        for (let i = 0; i < g.seen.length; i++) {
+            const at = {x: FIELD.x + (i % SEEN.cols + 0.5) * SQUARE, y: FIELD.y + (Math.floor(i / SEEN.cols) + 0.5) * SQUARE}
+            image.data[i * 4] = image.data[i * 4 + 1] = image.data[i * 4 + 2] = 255
+            image.data[i * 4 + 3] = !g.seen[i] ? 255 : sees(look, at) ? 0 : FAINT * 255
+        }
+        pen.putImageData(image, 0, 0)
+        this._paperTexture.needsUpdate = true
+        for (const {o, all} of this._tiles) {
+            const there = all.filter(m => isSeen(g, {x: m.elements[12] / mm, y: m.elements[14] / mm}))
+            o.visible = there.length > 0
+            if (o.count === there.length) continue
+            there.forEach((m, i) => o.setMatrixAt(i, m))
+            o.count = there.length
+            o.instanceMatrix.needsUpdate = true
+        }
+    }
+    /** The paper as a picture, a dot for each square of the field */
+    get paper() {
+        return this._paper
     }
 
     private _build() {
         this._root.add(this._grass)
         const flat = (color: string) => new PhysicalMaterial({color, roughness: 1, metalness: 0})
-        const land = this._mesh(new PlaneGeometry(400, 400).rotateX(-Math.PI / 2), this._root, flat(GRASS))
+        const middle = [(FIELD.x + FIELD.w / 2) * mm, (FIELD.y + FIELD.h / 2) * mm] as const, land = this._mesh(new PlaneGeometry(800, 800).rotateX(-Math.PI / 2), this._root, flat(GRASS))
         land.castShadow = false
+        land.position.set(middle[0], 0, middle[1])
+        // the paper lies on the ground: its picture fits the field, and goes on around it
+        const sheet = new PlaneGeometry(800, 800).rotateX(-Math.PI / 2), {position, uv} = sheet.attributes as any
+        for (let i = 0; i < uv.count; i++) uv.setXY(i, position.getX(i) / (FIELD.w * mm) + 0.5, 0.5 - position.getZ(i) / (FIELD.h * mm))
+        this._paperTexture.colorSpace = SRGBColorSpace
+        this._paperMaterial.map = this._paperTexture as any
+        const paper = this._mesh(sheet, this._root, this._paperMaterial)
+        paper.castShadow = paper.receiveShadow = false
+        paper.position.set(middle[0], 0.035, middle[1])
+        paper.renderOrder = 1
         // the field: lighter and darker places, grass, a few flowers
         let seed = 7
         const rand = () => (seed = seed * 16807 % 2147483647) / 2147483647
@@ -224,7 +281,7 @@ export class GameView {
             const size = 0.8 + Math.sin(i * 1.7) * 0.07
             return new Matrix4().compose(new Vector3(x * mm, 0.012 + i % 40 * 0.0002, y * mm), new Quaternion(), new Vector3(size, 1, size))
         }))
-        GARDENS.forEach((o, i) => this._mesh(gardenGeometry(i)).position.set((o.x + o.w / 2) * mm, 0, (o.y + o.h / 2) * mm))
+        GARDENS.forEach((o, i) => this._at(this._mesh(gardenGeometry(i)), o).position.set((o.x + o.w / 2) * mm, 0, (o.y + o.h / 2) * mm))
 
         const mid = {x: (GARAGE.x + GARAGE.w / 2) * mm, y: (GARAGE.y + GARAGE.h / 2) * mm}
         this._light = this._mesh(garageLightGeometry(), this._root, this._bright)
@@ -268,7 +325,7 @@ export class GameView {
         this._scrap = HEAPS.flatMap((o, k) => {
             const heap = new Object3D()
             heap.position.set((o.x + o.w / 2) * mm, 0, (o.y + o.h / 2) * mm)
-            this._root.add(heap)
+            this._root.add(this._at(heap, o))
             this._mesh(this._shape('heap', heapGeometry), heap)
             return Array.from({length: EACH}, (_, i) => {
                 const [x, z, y] = lies[i % lies.length], m = this._mesh(this._shape('tv', tvGeometry), heap), turn = (i * 2.4 + k) % 6.28, lean = y ? Math.sin(i * 3 + k) * 0.2 : 0
@@ -309,21 +366,21 @@ export class GameView {
             if (!built.has(key)) {
                 const paint = built.size, tables = NPCS.filter((n, k) => n.house.col === col && n.house.row === row && HAS_TABLE[k] && !n.place).length
                 built.set(key, paint)
-                this._mesh(buildingGeometry(building, paint, tables)).position.set(...at)
+                this._at(this._mesh(buildingGeometry(building, paint, tables)), house).position.set(...at)
             }
             const known = this._windows[family]
             if (known) return void known.people.push(id)
             const mesh = this._mesh(this._shape(`windows ${building} ${floor}`, () => windowsGeometry(building, floor)), this._root, this._bright)
             mesh.position.set(...at)
             mesh.castShadow = false
-            this._windows[family] = {mesh, people: [id]}
+            this._windows[family] = {mesh, people: [id], house}
         })
         this._npcs = HOMES.map(({table}, id) => {
             const {trade, seat, craft} = NPCS[id], stands = seat === 'stands', figure = this._figure(lookOf(id), [...WALKS, 'sitLeft', 'sitRight'])
             if (!HAS_TABLE[id]) return {figure}
             const desk = new Object3D()
             desk.position.set((table.x + table.w / 2) * mm, 0.06, (table.y + table.h / 2) * mm)
-            this._root.add(desk)
+            this._root.add(this._at(desk, table))
             this._mesh(this._shape('table' + trade, () => tableGeometry(trade)), desk)
             // they sit at its right, and what they work on looks at them
             const thing = this._mesh(this._shape('work' + trade, () => workGeometry(trade)), desk), computer = this._computer(desk)
@@ -368,13 +425,13 @@ export class GameView {
     private _aim() {
         this.x = Math.max(FIELD.x * mm + 6, Math.min((FIELD.x + FIELD.w) * mm - 6, this.x))
         this.y = Math.max(FIELD.y * mm + 6, Math.min((FIELD.y + FIELD.h) * mm - 6, this.y))
-        this.zoom = Math.max(9, Math.min(130, this.zoom))
+        this.zoom = Math.max(9, Math.min(170, this.zoom))
         this._grass.visible = this.zoom < 80
-        const cam = this._camera, d = 150
+        const cam = this._camera, d = 210
         cam.position.set(this.x + Math.sin(YAW) * Math.cos(PITCH) * d, Math.sin(PITCH) * d, this.y + Math.cos(YAW) * Math.cos(PITCH) * d)
         cam.target.set(this.x, 0, this.y)
         cam.near = 1
-        cam.far = 420
+        cam.far = 560
         cam.frustumSize = this.zoom
         cam.setDirty()
         const canvas = this.viewer.canvas, wide = canvas.clientWidth / Math.max(1, canvas.clientHeight)
@@ -417,12 +474,12 @@ export class GameView {
         if (far[near] < Math.max(30, 1.2 * this.viewer.canvas.clientHeight / this.zoom)) return near
         // of two houses under it, the one in front
         const all = HOMES.map((h, i) => ({i, front: h.house.x * Math.sin(YAW) + h.house.y * Math.cos(YAW), on: this._on(h.house, NPCS[i].building === 'block' ? 11 : 4, clientX, clientY) || HAS_TABLE[i] && this._on(h.table, 1.4, clientX, clientY)}))
-        return all.filter(o => o.on).sort((a, b) => b.front - a.front)[0]?.i ?? -1
+        return all.filter(o => o.on && isFound(this._game!, HOMES[o.i].house)).sort((a, b) => b.front - a.front)[0]?.i ?? -1
     }
 
     /** A scrap heap is under a point of the page */
     onHeap(clientX: number, clientY: number): boolean {
-        return HEAPS.some(o => this._on(o, 1.8, clientX, clientY))
+        return HEAPS.some(o => isFound(this._game!, o) && this._on(o, 1.8, clientX, clientY))
     }
 
     /** The stand is under a point of the page */
@@ -494,6 +551,7 @@ export class GameView {
         for (const f of this._workers.values()) f.all.visible = false
         this.selected = new Set(['you'])
         for (const b of this._benches) b.pieces = 0
+        this._drawn = -9
         this._ringAge = 1
     }
 
@@ -520,13 +578,16 @@ export class GameView {
     /** `part`: how much of the next tick has gone by. `dt`: seconds for all that moves by itself */
     draw(g: Game, part: number, dt: number) {
         this._time += dt
-        const u = g.you, now = this._time
+        this._game = g
+        this._uncover(g)
+        const u = g.you, now = this._time, look = eyes(g)
         // the light of the hour: full by day, blue at night, never so dark that one sees nothing
         const hour = hourOf(g), sunny = Math.max(0, Math.min(1, (hour - 5) / 2, (20.5 - hour) / 2)), dark = sunny < 0.45
         this._sun.intensity = 0.75 + 1.95 * sunny
         this._sun.color.copy(this._night).lerp(this._day, sunny)
         this._hemi.intensity = 0.75 + 1.25 * sunny
         this._hemi.color.copy(this._night).lerp(this._day, sunny)
+        this._paperMaterial.color.copy(PAPER_NIGHT).lerp(PAPER, sunny)
         this._move(this._you, u, part, dt, u.busy ? Math.sin(now * 9) > 0 ? 'workLeft' : 'workRight' : undefined, u.job === 'eat' && u.lift > 0 ? 'apples' : u.holds?.what)
         // in bed, behind the closed door
         this._you.all.visible = !u.asleep
@@ -546,7 +607,7 @@ export class GameView {
             m.visible = !!at
             if (at) m.position.set(at.x, at.y + 0.05, at.z)
         })
-        for (const {mesh, people} of this._windows) mesh.visible = dark && people.some(i => g.npcs[i].doing !== 'sleeps' && (g.npcs[i].doing !== 'works' || !!g.workers.find(w => w.id === i)?.away && hour < 22 && hour > 6))
+        for (const {mesh, people, house} of this._windows) mesh.visible = dark && isFound(g, house) && people.some(i => g.npcs[i].doing !== 'sleeps' && (g.npcs[i].doing !== 'works' || !!g.workers.find(w => w.id === i)?.away && hour < 22 && hour > 6))
         this._posts.forEach((o, i) => this._put(o, g.places.posts[i]))
         g.npcs.forEach((n, i) => {
             const {figure, table} = this._npcs[i], pays = n.doing === 'pays' || n.doing === 'buys', eats = n.doing === 'eats', sits = (n.doing === 'home' || eats) && NPCS[i].seat === 'sits' && !!table, rests = isResting(lifeOf(n), hour), own = owns(n, 'computers')
@@ -561,7 +622,7 @@ export class GameView {
             if (sits) figure.all.position.y = 0.06
             figure.coins.visible = pays
             // who has no table is indoors at home
-            figure.all.visible = n.doing !== 'sleeps' && n.doing !== 'works' && (!!table || n.doing !== 'home' && !eats)
+            figure.all.visible = n.doing !== 'sleeps' && n.doing !== 'works' && (!!table || n.doing !== 'home' && !eats) && sees(look, n)
             if (!table) return
             const {thing, computer, disk, goods, lamp} = table
             lamp.visible = dark && (n.doing === 'home' || eats)

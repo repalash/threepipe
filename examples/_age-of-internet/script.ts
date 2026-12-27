@@ -1,9 +1,9 @@
 import {_testFinish, _testStart} from 'threepipe'
 import {Sound} from '../_age-of-internet-fight/sound.js'
 import {
-    amount, asking, can, canCode, canMake, canMove, canPlace, clock, count, craftOf, createGame, DAY, Doer, EACH, energyOf, FIELD, fedOf, Flow, FLOWS, forSale, Game, GameEvent, GARAGE, GARDENS, grower, HEAPS, hired, HOMES, hourOf, isA, isBuilt, isConvinced, isLow, isMine,
-    isOn, isOpen, isOut, isResting, isTired, isTooHard, Job, keeper, lasts, lifeOf, Make, Npc, NPCS, OFFICE, onGrass, Order, owns, packs, PATHS, Person, PIECES, PLACES, planned, PLANS, Point, postsLeft, priceOf, progress, questionOf, Rect, ResourceId, RESOURCES,
-    RoutineId, ROUTINES, STAND, step, stepOf, stuck, team, things, TICKS, timeLeft, TradeId, trait, TypeId, TYPES, walkSpeed, wantsMeal, waresOf, What, whenOf, wishOf, Worker, WORKDAY, WORKERS, workSpeed, yours,
+    amount, asking, can, canCode, canMake, canMove, canPlace, clock, count, craftOf, createGame, DAY, Doer, EACH, energyOf, FIELD, fedOf, Flow, FLOWS, forSale, Game, GameEvent, GARAGE, GARDENS, grower, HEAPS, hired, HOMES, hourOf, isFound, isA, isBuilt, isConvinced, isLow, isMine,
+    isOn, isOpen, isOut, isResting, isTired, isTooHard, Job, keeper, knowsFood, knowsPeople, lasts, LOT, lifeOf, Make, Npc, NPCS, OFFICE, onGrass, Order, owns, packs, PATHS, Person, PIECES, PLACES, planned, PLANS, Point, postsLeft, priceOf, progress, questionOf, Rect, ResourceId, RESOURCES, SEEN, SQUARE,
+    RoutineId, ROUTINES, STAND, step, stepOf, stuck, TABLES, team, things, TICKS, timeLeft, TradeId, trait, TypeId, TYPES, walkSpeed, wantsMeal, waresOf, What, whenOf, wishOf, Worker, WORKDAY, WORKERS, workSpeed, yours,
 } from './sim.js'
 import {GameView, Mine, YAW} from './view.js'
 import {AGAIN, icon} from './icons.js'
@@ -70,7 +70,8 @@ function says(g: Game): string {
     if (held) return `You are holding ${RESOURCES[held].one}. Tap the office to go on.`
     if (isTired(u)) return 'You are very tired. Rest a while, or go to sleep.'
     if (idle.length) return `${idle.length === 1 ? `${idle[0].name} waits` : `${idle.length} workers wait`} for a task. Tap ${idle.length === 1 ? 'them' : 'one'}, then tap what they shall do: the scrap heap, the office, or a picture.`
-    if (!s) return done ? 'These computers work, but nobody knows that they are for sale. Build a stand.' : 'Build a computer first. Then you can sell it.'
+    if (!knowsPeople(g)) return 'Nobody else lives on your land. Follow the path and find out who is there: tap where you want to go.'
+    if (!s) return done ? 'These people have no computer yet. Build a stand near them, where they walk past.' : 'Build a computer first. Then you can sell it.'
     if (!isBuilt(g)) return 'Your stand is not finished. Tap it to go on.'
     if (forSale(g)) return keeper(g) ? 'Your stand is open.' : 'Your stand is closed. People can only buy while somebody stands there.'
     if (done) return `Your stand is empty. Put ${done > 1 ? 'the computers' : 'the computer'} on it, so that people can buy ${done > 1 ? 'them' : 'it'}.`
@@ -206,6 +207,9 @@ async function init() {
 
     // ── the camera is yours: nothing moves it but you ────────────────────────────────────────────────────────────────
     const tall = () => canvas.clientWidth / Math.max(1, canvas.clientHeight) < 1
+    /** So far you have seen no more than your own land */
+    let landed = 0
+    const seenNow = () => game.seen.reduce((n, o) => n + (o ? 1 : 0), 0)
     /** Your garage and the office */
     const home = () => Object.assign(view, tall() ? {x: 43.5, y: 25, zoom: 48} : {x: 37.5, y: 26.5, zoom: Math.max(34, 44 * canvas.clientHeight / canvas.clientWidth)})
     const lookAt = (p: Point) => Object.assign(view, {x: p.x / 1000, y: p.y / 1000 + view.zoom * 0.08})
@@ -384,6 +388,7 @@ async function init() {
     const NEAR = 62
     /** Who sells food is not there */
     const away = () => {
+        if (!knowsFood(game)) return 'You do not know anybody who sells food yet. Follow the paths and find somebody.'
         const n = grower(game), {wakes, out, sleeps} = lifeOf(n)
         return `${n.name} is not there now. Try between ${hours(wakes)} and ${hours(sleeps)}, but not from ${hours(out[0][0])} to ${hours(out[0][1])}.`
     }
@@ -397,7 +402,7 @@ async function init() {
         ['canCode', 'code', () => canCode(game), () => count(game.places.disks ?? []) >= game.places.disks.length ? 'There is no room for another disk on the shelf. Put some on your stand first.' : 'You need a computer for that. Build one first.'],
         ['canStand', 'stand', () => !!game.stand && !game.stand.open, () => 'You have a stand already, and there is no more wood for a second one.'],
         ['canHire', 'post', () => postsLeft(game) > 0, () => game.places.posts.includes(undefined) ? `${WORKERS.most} is the most that can work for you.` : 'There is no room for another job post.'],
-        ['canEat', 'eat', () => can(game, {type: 'eat'}), () => foodOf(game.you) ? 'You are full.' : `You have no food left. ${grower(game).name} sells some.`],
+        ['canEat', 'eat', () => can(game, {type: 'eat'}), () => foodOf(game.you) ? 'You are full.' : knowsFood(game) ? `You have no food left. ${grower(game).name} sells some.` : 'You have no food left. Find somebody who sells some.'],
         ['canBuy', 'buy', () => can(game, {type: 'buy'}), () => cashOf(game.you) < priceOf(waresOf(grower(game))) ? 'You have no cash for food.' : away()],
         ['canSleep', 'sleep', () => true, () => ''],
     ] as [ResourceId, Job, () => boolean, () => string][]).filter(([id]) => id in RESOURCES)
@@ -517,11 +522,14 @@ async function init() {
     let known = new Set<ResourceId>()
     /** What those who are selected can do: which of it now, and which your body asks for */
     const showSkills = (due?: ResourceId) => SKILLS.forEach(([id, job, now], i) => {
-        const {box, main, times, mark} = skillButtons[i], n = amount(game.you.has, id), has = !!n || !!trait(id, 'inborn') || game.you.open.includes(id), me = isMe(), all = chosen(), on = me ? game.you.job === job : all.every(k => hasJob(k, job)), label = me && n ? String(n) : ''
+        const {box, main, times, mark} = skillButtons[i], n = amount(game.you.has, id), has = !!n || game.you.open.includes(id), me = isMe(), all = chosen(), on = me ? game.you.job === job : all.every(k => hasJob(k, job)), label = me && n ? String(n) : ''
         if (n && !known.has(id)) {
             known.add(id)
-            say(`New skill: ${small(RESOURCES[id].name)}. Its picture is at the bottom left now.`)
-            sound.play('won')
+            // those that open tell more about themselves
+            if (!game.you.open.includes(id)) {
+                say(`New skill: ${small(RESOURCES[id].name)}. Its picture is at the bottom left now.`)
+                sound.play('won')
+            }
         }
         // the others can do what goes on, once you have shown them
         box.hidden = !has || !me && !lasts(job)
@@ -544,11 +552,11 @@ async function init() {
     auto.onclick = () => {
         sound.play('select')
         panel.hidden = false
-        auto.hidden = true
     }
+    /** You have done something by yourself: from then on you see the routines */
+    let routines = false
     const hide = () => {
         panel.hidden = true
-        auto.hidden = false
     }
     let shownRoutines = ''
     const showRoutines = () => {
@@ -592,9 +600,25 @@ async function init() {
             return el
         }))
     }
+    /** A place where the stand fits, near the first people that you have found */
+    const nearPeople = (): Point => {
+        const o = HOMES.find((h, i) => NPCS[i].building !== 'quarters' && isFound(game, h.house))!.house, to = {x: o.x - 4000, y: o.y + o.h + 9000}
+        let best = to, d = Infinity
+        for (let x = to.x - 20000; x <= to.x + 26000; x += 1000) for (let y = to.y - 14000; y <= to.y + 12000; y += 1000) {
+            const e = (x - to.x) ** 2 + (y - to.y) ** 2
+            if (e >= d || !canPlace(x, y)) continue
+            d = e
+            best = {x, y}
+        }
+        return best
+    }
     plan.onclick = () => {
         sound.play('select')
-        if (!placing) return place({x: 30000, y: 29500})
+        if (!placing) {
+            const at = nearPeople()
+            lookAt(at)
+            return place(at)
+        }
         if (!canPlace(placing.x, placing.y)) return
         give('stand', placing)
         place()
@@ -644,7 +668,7 @@ async function init() {
         letGo.hidden = !worker() || !!placing || !!game.over
         const w = worker(), me = isMe(), {you} = game, news = time * 1000 < noteUntil, fits = !!placing && canPlace(placing.x, placing.y)
         const text = game.over ? ending() : placing ? 'Where should your stand be? Tap a place. People see it when they walk past, so near a path is good.' : !speed ? 'Paused. Move the slider to go on.' : news ? note :
-            !tapped ? 'This is you, with your garage, your office and three workers. Tap a worker.' : w ? forWorker(w) : !me ? 'Tap what they shall do: the scrap heap, the office, your stand, or a picture.' :
+            !tapped ? 'This is your land: your garage, your office, and a house for your three workers. Tap a worker.' : w ? forWorker(w) : !me ? 'Tap what they shall do: the scrap heap, the office, your stand, or a picture.' :
                 danger() || (you.task && !you.job && !you.path.length ? waitsFor(you) : '') || says(game)
         if (line.textContent !== text) line.textContent = text
         showHave()
@@ -661,14 +685,14 @@ async function init() {
         code.hidden = !first('canCode', 'code') || !wantsProgram(game) || !can(game, {type: 'code'})
         fill.hidden = !first('canStock', 'stock') || !can(game, {type: 'stock'})
         offer.hidden = !first('canTend', 'tend') || !can(game, {type: 'tend'})
-        plan.hidden = !!game.over || !!game.stand || !onGrass(game) || !tapped
+        plan.hidden = !!game.over || !!game.stand || !onGrass(game) || !knowsPeople(game)
         const does = !placing ? 'Build a stand' : fits ? 'Build it here' : 'It does not fit here'
         if (plan.textContent !== does) plan.textContent = does
         plan.toggleAttribute('disabled', !!placing && !fits)
         $('later').hidden = !placing
         again.hidden = !game.over && !all
         // the hand shows how it goes: first somebody, then what they shall do
-        const idle = hired(game).find(o => !o.task && !o.away), to = game.over || placing || !speed || team(game).some(o => o.task || o.todo.length) || !idle ? undefined : !tapped || me && !game.stand ? view.over(idle, 1.2) : w === idle ? view.page(HEAPS[HEAPS.length - 1].x + 1700, HEAPS[HEAPS.length - 1].y + 1600, 0.6) : undefined
+        const idle = hired(game).find(o => !o.task && !o.away), to = game.over || placing || !speed || team(game).some(o => o.task || o.todo.length) || !idle ? undefined : !tapped || me && !game.stand ? view.over(idle, 1.2) : w === idle ? view.page(TABLES[w.table].x, TABLES[w.table].y, 1) : undefined
         hand.toggleAttribute('hidden', !to || to.x < 20 || to.x > innerWidth - 40 || to.y > $('deck').getBoundingClientRect().top - 30)
         if (to) hand.style.transform = `translate(${to.x - 20}px, ${to.y + Math.abs(Math.sin(time * 4)) * 14}px)`
         document.body.classList.toggle('over', !!game.over)
@@ -676,12 +700,20 @@ async function init() {
         showSkills(foodOf(you) < 2 && can(game, {type: 'buy'}) && you.job !== 'buy' ? 'canBuy' : foodOf(you) && wantsMeal(you) && you.job !== 'eat' ? 'canEat' : (hour >= 22 || hour < 5 || isLow(you, 'energy')) && you.job !== 'sleep' ? 'canSleep' : undefined)
         showJob()
         showRoutines()
+        // each of these is there from the time that it is of use
+        auto.hidden = !routines || !panel.hidden
+        map.hidden = seenNow() < landed + 60
         showMap(time)
+        findsPlaces()
+        const next = game.over || placing ? undefined : goalNow(), goal = $('goal')
+        goal.hidden = !next
+        if (next) write(goal, `<b>Next</b> ${next}`)
         // everybody's name and cash; and one of them speaks: who you tapped, else who is in the yard for a computer
         const heard = time * 1000 < askedUntil ? asked : -1, speaks = heard >= 0 && talk(game.npcs[heard], true) ? heard : placing ? -1 : AT_STAND.map(d => game.npcs.findIndex(n => n.doing === d)).sort((a, b) => b - a)[0]
         game.npcs.forEach((n, i) => {
             const p = view.over(i, n.doing === 'home' && NPCS[n.id].seat === 'sits' ? 2.3 : 2.7)
-            tags[i].hidden = i === speaks || !view.shows(i) || view.zoom > NEAR || p.x < -80 || p.y < -20 || p.x > innerWidth + 80 || p.y > innerHeight + 60
+            // only who is at your stand has a name over them. Tap the others
+            tags[i].hidden = i === speaks || !view.shows(i) || n.spot < 0 && !AT_STAND.includes(n.doing) || view.zoom > NEAR || p.x < -80 || p.y < -20 || p.x > innerWidth + 80 || p.y > innerHeight + 60
             if (tags[i].hidden) return
             write(tags[i], n.name + purse(n))
             tags[i].style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`
@@ -700,7 +732,7 @@ async function init() {
             const o = HEAPS[k], h = view.page(o.x + o.w / 2, o.y + o.h / 2, 2.6), n = count(game.places.heap.slice(k * EACH, (k + 1) * EACH))
             write(el, `Scrap heap${icon('tv')}${n}`)
             el.style.transform = `translate(${h.x}px, ${h.y}px) translate(-50%, -100%)`
-            el.hidden = view.zoom > NEAR
+            el.hidden = view.zoom > NEAR || !isFound(game, o)
         })
         bubble.hidden = speaks < 0
         if (speaks < 0) return
@@ -725,6 +757,7 @@ async function init() {
         setTimeout(() => el.remove(), 1500)
     }
     const react = (e: GameEvent) => {
+        if (e === 'routine' || e === 'added' || e === 'skipped') routines = true
         if (e === 'made') sound.play('free')
         else if (e === 'stand' || e === 'put' && game.you.job !== 'fetch') sound.play('hire')
         else if (e === 'asks') sound.play('order')
@@ -739,10 +772,11 @@ async function init() {
             const o = ROUTINES[game.you.skipped!], skill = skillFor(o.does as Job)
             if (skill) say(`Your routine ${small(whenOf(o))} was to ${small(RESOURCES[skill[0]].name)}. ${skill[3]()}`)
         } else if (e === 'opened') {
-            // from the start there is enough for some
-            if (game.tick < 2) return
             sound.play('won')
-            say('New skill: hire a worker. Each tap puts up one job post beside the path.')
+            say({
+                canEat: 'You are getting hungry. From now on you can eat, whenever you want.', canSleep: 'It is late. From now on you can go to bed in your garage.', canBuy: 'Somebody here sells food. From now on you can buy some.',
+                canHire: 'You have earned some cash. From now on you can hire more workers: each tap puts up one job post beside your path.',
+            }[game.you.open[game.you.open.length - 1] as string] ?? '')
         } else if (e === 'hired') {
             sound.play('won')
             say(`${hired(game)[hired(game).length - 1].name} works for you now, for ${FLOWS.shop.gives.cash} cash a day. Tap them, and give them a task.`)
@@ -758,13 +792,41 @@ async function init() {
             rise('you', `+${game.sold!.cash}`)
             have[0][1].classList.add('got')
             setTimeout(() => have[0][1].classList.remove('got'), 900)
-        } else if (e === 'home') sound.play('crowd')
-        else if (e === 'trade') sound.play('sale', 0.3)
-        else if (e === 'bought') sound.play('sale')
+        } else if (e === 'bought') sound.play('sale')
         else if (e === 'away') {
             say(away())
         } else if (e === 'awake') sound.play('hire')
-        else if (!['empty', 'ate', 'left'].includes(e)) sound.play('click')
+        else if (!['empty', 'ate', 'left', 'trade', 'home'].includes(e)) sound.play('click')
+    }
+    // ── one thing after the other ────────────────────────────────────────────────────────────────────────────────────
+    /** What comes next at the beginning: until it is so. Who has done all of it knows how it goes */
+    const GOALS: [string, () => boolean][] = [
+        ['Give each worker something to do', () => hired(game).every(w => w.task)],
+        ['Follow the path, and find out who lives there', () => knowsPeople(game)],
+        ['Build a stand near them', () => isBuilt(game)],
+        ['Put a computer on the stand', () => forSale(game) > 0],
+        ['Open the stand, and sell something', () => !!game.sold],
+    ]
+    let goalAt = 0
+    const goalNow = () => {
+        while (GOALS[goalAt]?.[1]()) {
+            goalAt++
+            sound.play('won')
+        }
+        return GOALS[goalAt]?.[0]
+    }
+    /** Everything out there, and whether you have found it. In one building live several */
+    const PLACES_THERE: [string, Rect][] = [
+        ...[...new Set(HOMES.map(h => h.house))].flatMap((house, _, all): [string, Rect][] => all.findIndex(o => o.x === house.x && o.y === house.y) !== all.indexOf(house) ? [] : [[({house: 'a house with a family', block: 'a block of flats, where eight people live', quarters: ''})[NPCS[HOMES.findIndex(h => h.house === house)].building], house]]).filter(([name]) => name),
+        ...GARDENS.map((o): [string, Rect] => [({pond: 'a garden with a pond', flowers: 'a garden with flowers', cinema: 'a cinema', cafe: 'a café'})[o.what], o]), ...HEAPS.map((o): [string, Rect] => ['a scrap heap with old TVs', o]),
+    ]
+    let unknown: typeof PLACES_THERE = []
+    const findsPlaces = () => {
+        const found = unknown.filter(([, o]) => isFound(game, o))
+        if (!found.length) return
+        unknown = unknown.filter(o => !found.includes(o))
+        sound.play('hire')
+        say(`You have found ${found.map(([name]) => name).join(' and ')}.`)
     }
     const fresh = () => {
         // another day, other walks
@@ -776,6 +838,10 @@ async function init() {
         known = new Set(things('skills').filter(k => amount(game.you.has, k)))
         for (const o of skillButtons) o.box.hidden = true
         hide()
+        routines = false
+        goalAt = 0
+        landed = seenNow()
+        unknown = PLACES_THERE.filter(([, o]) => !isFound(game, o))
         view.reset(game)
         view.stepped(game)
         select(['you'])
@@ -811,10 +877,21 @@ async function init() {
         for (const o of GARDENS) rect(o, {pond: '#5fb4cf', flowers: '#c45fb0', cinema: '#7d2f4a', cafe: '#d8567a'}[o.what])
         new Set(HOMES.map(h => h.house)).forEach(o => rect(o, '#8a5a45'))
         for (const o of HEAPS) rect(o, '#5a4632')
+        rect(LOT, '#ffffff30')
         rect(GARAGE, '#0b7376')
         rect(OFFICE, '#fffdf5')
-        return pen.getImageData(0, 0, map.width, map.height)
+        const copy = Object.assign(document.createElement('canvas'), {width: map.width, height: map.height})
+        copy.getContext('2d')!.drawImage(map, 0, 0)
+        return copy
     })()
+    /** The paper over it: the same picture as on the field, turned like the map */
+    const cover = () => {
+        const [x0, y0] = onMap(FIELD.x, FIELD.y), [x1, y1] = onMap(FIELD.x + SQUARE, FIELD.y), [x2, y2] = onMap(FIELD.x, FIELD.y + SQUARE)
+        pen.save()
+        pen.setTransform(x1 - x0, y1 - y0, x2 - x0, y2 - y0, x0, y0)
+        pen.drawImage(view.paper, 0, 0, SEEN.cols, SEEN.rows)
+        pen.restore()
+    }
     const dot = (p: Point, r_: number, color: string) => {
         pen.beginPath()
         pen.arc(...onMap(p.x, p.y), r_ * DOTS, 0, 7)
@@ -825,7 +902,10 @@ async function init() {
     const showMap = (time: number) => {
         if (time - drawn < 0.1) return
         drawn = time
-        pen.putImageData(land, 0, 0)
+        if (map.hidden) return
+        pen.clearRect(0, 0, map.width, map.height)
+        pen.drawImage(land, 0, 0)
+        cover()
         if (game.stand) rect({x: game.stand.x - STAND.w / 2, y: game.stand.y - STAND.h, w: STAND.w, h: STAND.h * 2}, '#c43a2c')
         game.npcs.forEach((n, i) => view.shows(i) && dot(n, 1.3, '#3c4a35'))
         for (const w of hired(game)) if (!w.away) dot(w, view.selected.has(w.id) ? 3 : 2.3, view.selected.has(w.id) ? '#ffcf1a' : '#0f8a8d')
@@ -835,7 +915,7 @@ async function init() {
             const p = view.ground(x, y)
             return onMap(p.x, p.y)
         })
-        shape(seen, undefined, '#fff', 3)
+        shape(seen, undefined, '#10201f', 3)
     }
     const goThere = (e: PointerEvent) => {
         const o = map.getBoundingClientRect(), a = (e.clientX - o.left) / o.width * map.width / scale + left, b = ((e.clientY - o.top) / o.height * map.height / scale + top) / SQUASH
@@ -880,7 +960,6 @@ async function init() {
             queue = []
             view.stepped(game)
             game.events.forEach(react)
-            for (const o of game.sales) rise(o.by, `+${o.cash}`)
             // the small sound of tools
             if (game.you.busy && game.tick % 9 === 0) sound.play('click', 0.12)
         }

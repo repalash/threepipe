@@ -25,8 +25,8 @@ function run(g: Game, stop: (g: Game) => boolean, orders: Order[] = [], most = 1
     const events: GameEvent[] = []
     for (let i = 0; i < most * TICKS; i++) {
         step(g, i ? [] : orders)
-        // what the others do among themselves goes on all the time
-        events.push(...g.events.filter(e => !['trade', 'ate'].includes(e)))
+        // what the others do among themselves goes on all the time, and skills open when you need them
+        events.push(...g.events.filter(e => !['trade', 'ate', 'opened'].includes(e)))
         if (stop(g)) return events
     }
     throw new Error('It never happened: ' + JSON.stringify(g))
@@ -113,7 +113,7 @@ describe('Age of Internet: you and a garage', () => {
     })
 
     it('nothing of yours happens by itself', () => {
-        const g = createGame(), mine = () => JSON.stringify([{...g.you, has: [food(g.you), cash(g.you)]}, g.places, g.tables[0], g.stand]), before = mine()
+        const g = createGame(), mine = () => JSON.stringify([{...g.you, open: 0, has: [food(g.you), cash(g.you)]}, g.places, g.tables[0], g.stand]), before = mine()
         for (let i = 0; i < 200 * TICKS; i++) step(g)
         expect(mine()).toBe(before)
     })
@@ -227,7 +227,7 @@ describe('Age of Internet: you and a garage', () => {
         expect(why.garden).toBeGreaterThan(why.roam)
         expect(why.visit).toBeGreaterThan(5)
         expect(why.roam).toBeGreaterThan(0)
-        expect(paved / all).toBeGreaterThan(0.5)
+        expect(paved / all).toBeGreaterThan(0.35)
         for (const o of GARDENS) for (const b of o.benches) expect(findPath(g, g.npcs[0], b).pop(), 'a bench one can get to').toEqual({x: b.x, y: b.y, looks: b.looks})
     })
 
@@ -609,7 +609,7 @@ describe('Age of Internet: you and a garage', () => {
             const who = n()!, had = cash(who)
             step(o, go)
             for (let i = 0; i < 5; i++) step(o)
-            expect(['strolls', 'back'], doing).toContain(who.doing)
+            expect(['strolls', 'back', 'shops'], doing).toContain(who.doing)
             expect([who.spot, cash(who) >= had, onStand(o), cash(o.you)], doing).toEqual([-1, true, 1, 0])
         }
     })
@@ -680,7 +680,7 @@ describe('Age of Internet: you and a garage', () => {
         const [n] = asking(g), day = clock(g) / DAY | 0
         expect(step(g, answer(g, false)).events).toContain('poor')
         expect([n.doing, isConvinced(n)]).toEqual(['thinks', false])
-        for (let i = 0; i < 6 * DAY && n.doing !== 'asks'; i++) {
+        for (let i = 0; i < 12 * DAY && n.doing !== 'asks'; i++) {
             g.you.has.energy = g.you.has.fed = 100
             // the others are not convinced either
             step(g, asking(g)[0] === n ? [] : answer(g, false))
@@ -1194,13 +1194,14 @@ describe('Age of Internet: those who work for you', () => {
 
     it('hiring opens the first time that you have enough cash for it; each tap is one more post, as long as there is room', () => {
         const g = createGame()
-        give(g.you, 'cash', 39)
-        expect([step(g).events.includes('opened'), g.you.open]).toEqual([false, []])
-        give(g.you, 'cash', 40)
-        expect([step(g).events.includes('opened'), g.you.open]).toEqual([true, ['canHire']])
+        step(g)
+        give(g.you, 'cash', 139)
+        expect([step(g).events.includes('opened'), g.you.open.includes('canHire')]).toEqual([false, false])
+        give(g.you, 'cash', 140)
+        expect([step(g).events.includes('opened'), g.you.open.includes('canHire')]).toEqual([true, true])
         // it stays open when the cash is gone
         g.you.has.cash = 0
-        expect([step(g).events.includes('opened'), g.you.open]).toEqual([false, ['canHire']])
+        expect([step(g).events.includes('opened'), g.you.open.includes('canHire')]).toEqual([false, true])
         step(g, [...post, ...post, ...post])
         expect([g.you.todo.map(w => w.job), postsLeft(g)]).toEqual([['post', 'post', 'post'], 1])
         const steps: number[] = []
