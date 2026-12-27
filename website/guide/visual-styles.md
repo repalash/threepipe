@@ -5,7 +5,7 @@ prev:
 
 next: false
 
-description: A shared vocabulary for how a 3D scene or game looks. Seven layers with short codes, from the layout grid to the light and the effects, and well-known games described with them.
+description: A shared vocabulary for how a 3D scene or game looks. Seven layers with short codes, from the layout grid to the light and the effects, and signatures and tags to describe one particular look.
 ---
 
 # Visual Styles
@@ -25,8 +25,11 @@ A look is not one choice. It is seven, and each can change without the others:
 | **6. Light transport** | How does the computer work out the light? | R1 to R6 |
 | **7. Grade and effects** | What happens to the picture at the end? | E1 to E9 |
 
-What people call a "style" is a combination of these. Anno 1800 and Manor Lords share their view and their kind of
-surface, and still look different, because the shapes and the light are not the same. Name the layer first, then the change: "keep the surface, change the light from T4 to T1".
+Name the layer first, then the change: "keep the surface, change the light from T4 to T1".
+
+The codes say what *kind* of thing each part is. They can't say what makes one game look like itself, because many
+games share the same codes. For that, use a **signature** and **tags**: see
+[Describing one particular look](#describing-one-particular-look).
 
 ## 1. Layout
 
@@ -163,31 +166,45 @@ What is done to the finished picture. Good for the last tenth of a look, and una
 | **E8** | Vignette, chromatic aberration | Dark corners, coloured fringes: the faults of a real lens |
 | **E9** | Motion blur | Moving things smear |
 
-## Well-known games, described this way
+## Describing one particular look
 
-The codes are our reading of each game's public screenshots, except where a source is linked. The links open the store
-pages, which have the pictures.
+"Stylized realism" fits hundreds of games. To describe one look so that nobody mistakes it for another, write:
 
-| Game | In words | Codes |
+1. **Signature**: the two or three things that make it recognisable. Test it: if the signature also fits another game,
+   it is too general.
+2. **Tags**: everything else you can point at in the picture. "Violet shadows" is a tag, "beautiful" is not.
+3. **A picture**: one, and always the same one.
+
+Good tags name a colour, a shape, a material or a kind of light. Tags about the light and the colours are the ones to
+copy from a reference. Tags about the subject, such as "palm trees", only describe that one picture.
+
+These are our descriptions of public screenshots. The links open the store pages, which have the pictures.
+
+| Game | Signature | Tags |
 |---|---|---|
-| [Tiny Delivery](https://store.steampowered.com/app/3812830) | **Illustrative diorama.** Everyday things under painted-looking light: bright greens, pale paving, violet shadows, strong blur | L8 V6 S2 M4 T1 · E3 E4 |
-| [Mirror's Edge](https://store.steampowered.com/app/17410) | **Clean, graphic realism.** A white city, one or two pure colours at a time, hard sun, [bounced light baked in advance](https://www.slideshare.net/slideshow/henrikgdc09-compat/3128065) | L8 V1 S2 M5 T1 R3 · E3 |
-| Super Mario 64 and other N64 games | **Retro low poly.** [Few triangles, small blurred textures, colour painted on corners](https://polycount.com/discussion/226167/retro-3d-art-faq-everything-you-need-to-know-to-create-ps1-n64-dreamcast-etc-3d-art), and fog that hides the distance | V2 S5 M3 M7 R1 R2 |
-| [Grand Theft Auto V](https://store.steampowered.com/app/3240220) | **Cinematic realism.** A real city, slightly tidied, with a warm film look | L7 V2 S1 M6 T4 · E2 E3 |
-| Grand Theft Auto VI | **Photoreal.** [Ray-traced bounced light and reflections, by analysis of its trailers](https://wccftech.com/grand-theft-auto-vi-ray-tracing-global-illumination/), with bright, saturated colour | L7 V2 S1 M6 T1 T4 R5 |
-| [Cyberpunk 2077, Overdrive mode](https://www.nvidia.com/en-us/geforce/news/cyberpunk-2077-ray-tracing-overdrive-mode-interview/) | **Path-traced realism** with neon at night | L7 V1 S1 M6 T7 R6 · E3 |
-| [Anno 1800](https://store.steampowered.com/app/916440) | **Stylized realism.** Dense, detailed, sunny, blue sea in most views | L1 V3 S2 M6 T1 |
-| [Manor Lords](https://store.steampowered.com/app/1363080) | **Naturalistic.** Close to a photo of the countryside, muted | L7 V3 S1 M6 T3 |
-| [Cities: Skylines](https://store.steampowered.com/app/255710) | **Simulation look.** Real cities, neutral shapes, a yellow-green tint | L7 V3 S2 M5 T1 · E2 |
-| [Tropico 6](https://store.steampowered.com/app/492720) | **Bright holiday.** Pale walls, turquoise water, light violet shadows | V3 S2 M5 T2 |
-| [Foundation](https://store.steampowered.com/app/690830) | **Clean cartoon daylight.** Simple, sturdy shapes | L8 V3 S3 M4 T2 |
-| [Pioneers of Pagonia](https://store.steampowered.com/app/2155180) | **Storybook.** Oversized roofs, very saturated | V3 S3 M4 T1 |
-| [Tiny Glade](https://store.steampowered.com/app/2198150) | **Dreamy storybook.** Soft light, soft haze, flowers | L8 V3 S3 M4 T2 T4 · E4 |
-| [Townscaper](https://store.steampowered.com/app/1291340) | **Toy town.** Plain blocks in pastel and primary colours on flat water | L5 V3 S6 M1 T2 |
-| [Dorfromantik](https://store.steampowered.com/app/1455840) | **Board game.** Hexagon tiles on a plain coloured table | L3 V3 S4 M1 T2 |
+| [Tiny Delivery](https://store.steampowered.com/app/3812830) | Violet-blue shadows. Blurred edges, like a miniature. Painted light on real objects | emerald grass, lilac paving, yellow accents, pastel house walls, glowing whites, dense clutter |
+| [Mirror's Edge](https://store.steampowered.com/app/17410) | Almost everything is white. One pure colour at a time. Hard-edged blue shadows | deep cyan sky, orange and yellow signs, no dirt or wear, plain flat surfaces, very high contrast |
+| Nintendo 64 games | Blurry, stretched textures on few triangles. Colour fades across whole walls. Fog hides the distance | [simple blocky characters, painted corner colours](https://polycount.com/discussion/226167/retro-3d-art-faq-everything-you-need-to-know-to-create-ps1-n64-dreamcast-etc-3d-art), low resolution |
+| [Grand Theft Auto V](https://store.steampowered.com/app/3240220) | Low orange sun. Satirical real-life America. Film-poster contrast | violet mountains, wrinkled real clothing, worn signs, dust and smoke |
+| [Cyberpunk 2077](https://store.steampowered.com/app/1091500) | Red neon edges on black. Smoggy, glowing sky. Shiny leather and metal | gold accents, night, towers fading in haze, glowing signs |
+| [Anno 1800](https://store.steampowered.com/app/916440) | Tiny detail everywhere. Warm sun, dark greens. Crowded market life | red and cream walls, rust-red roofs, orange dirt roads, grey-blue clouds |
+| [Kingdom Come: Deliverance](https://store.steampowered.com/app/379430) | Looks like a holiday photo. Nothing is prettified. Cloudy, even light | grey-brown wood, muddy roads, pale blue sky, low saturation |
+| [Tropico 6](https://store.steampowered.com/app/492720) | Cream-white grand buildings. Lavender clouds and shadows. Holiday postcard | soft afternoon sun, green hills, clean surfaces, light haze |
+| [Pioneers of Pagonia](https://store.steampowered.com/app/2155180) | Swollen, curvy orange roofs. Flowers everywhere. Fairy-tale village | juicy green grass, round puffy trees, warm paths, turquoise sea, thick shapes |
+| [Tiny Glade](https://store.steampowered.com/app/2198150) | Light filtered through leaves. Buildings and plants grown together. Brush-stroke foliage | mint and sage greens, purple flowers, cream stone, chunky stones, peaceful |
+| [Townscaper](https://store.steampowered.com/app/1291340) | Rainbow blocks piled into a town. Thin ink-like outlines. Empty teal sea and sky | orange roofs on everything, flat colours, tiny identical windows, grainy, no people |
+| [Dorfromantik](https://store.steampowered.com/app/1455840) | Tabletop tiles on coloured paper. The world ends in hexagon edges. Autumn colours | tiny toy houses, dense little forests, dusty blue rivers, thin ink outlines, no sky |
 
-Tiny Delivery and Mirror's Edge look nothing alike, and yet they get their freshness the same way: large pale areas,
-a few pure accents, and shadows that are blue or violet, never brown.
+If you can't write a signature for your own scene, that is the problem to solve first. More detail won't fix it.
+
+### Ray traced and path traced looks
+
+"Like GTA VI" usually means photoreal, and that is a goal for several layers at once: true shapes (S1), scanned surfaces
+(M6), and light that bounces believably (R5 or R6). Grand Theft Auto VI shows
+[ray-traced bounced light and reflections, by analysis of its trailers](https://wccftech.com/grand-theft-auto-vi-ray-tracing-global-illumination/).
+Cyberpunk 2077 has a [path-traced mode](https://www.nvidia.com/en-us/geforce/news/cyberpunk-2077-ray-tracing-overdrive-mode-interview/).
+Mirror's Edge looks clean and well lit without either: its
+[bounced light was baked in advance](https://www.slideshare.net/slideshow/henrikgdc09-compat/3128065).
 
 ## Doing it in threepipe
 
@@ -208,8 +225,9 @@ dropdown.
 Fill this in before building, and keep it next to the project. When something looks wrong, find the line it breaks.
 
 ```md
-Style: <a short name>
-Reference: <one picture, not five>
+Signature: <two or three things that make it recognisable>
+Tags:      <what you can point at: colours, shapes, materials, light>
+Picture:   <one, not five>
 
 Layout:   L7 road-led plots
 View:     V3 high angle, about 30 degrees, horizon visible
@@ -223,5 +241,5 @@ Palette:  3 main colours, 1 accent
 Never:    brown shadows, beige haze
 ```
 
-For a coding agent, give the codes and the reference picture together. The codes say what to change, the picture says
-how much.
+For a coding agent, give the signature, the codes and the picture together. The signature says what must be there, the
+codes say which part to change, and the picture says how much.
