@@ -15,9 +15,10 @@ import os from 'node:os'
 import path from 'node:path'
 import parseSpdx from 'spdx-expression-parse'
 import {unknownFacets} from './facets.mjs'
+import {fileView, FRAMES_MAX, kindFilesProblem} from './kind-files.mjs'
 
 /** The kinds (services/cloud/src/catalog.ts CATALOG_KINDS): one kind is one viewer of /samples and one renderer here */
-export const CATALOG_KINDS = ['model', 'material', 'environment', 'texture', 'page', 'animation', 'link']
+export const CATALOG_KINDS = ['model', 'material', 'environment', 'texture', 'page', 'animation', 'link', 'image', 'file']
 /**
  * The statuses (validated in the Worker; no SQL CHECK): ok (listed), wip (shows, but not right yet), broken (doesn't load
  * or render), hidden (left out of lists: a duplicate, or replaced), pending (a submission waiting for review).
@@ -263,6 +264,9 @@ export function toAsset(row, {keepCreated = false} = {}) {
         ...keepCreated && row.created ? {created: row.created} : {},
         ...keepCreated && row.id ? {id: row.id} : {},
     }
+    // a file's metadata.view from its default file's format, as the Worker writes it (one stored before FILE_VIEWS
+    // changed is replaced, not refused)
+    if (asset.kind === 'file' && files.length) asset.metadata = {...asset.metadata, view: fileView((files.find(f => f.is_default) ?? files[0]).format)}
     problems.push(...assetProblems(asset))
     return {id, asset, problems}
 }
@@ -354,7 +358,12 @@ export function assetProblems(a) {
         }
     }
     const files = a.files ?? []
-    if (files.length > 100) out.push('files: up to 100')
+    // an image sequence (metadata.frames) has a file per frame
+    const sequence = a.kind === 'image' && isObject(a.metadata?.frames)
+    if (files.length > (sequence ? FRAMES_MAX : 100)) out.push(`files: up to ${sequence ? FRAMES_MAX : 100}`)
+    // an image's and a file's formats, a sequence's frames (kind-files.mjs, as the Worker checks them)
+    const kindFiles = kindFilesProblem(a.kind, files, a.metadata)
+    if (kindFiles) out.push(kindFiles)
     for (const [i, f] of files.entries()) {
         if (!TOKEN.test(f.format ?? '')) out.push(`file ${i}: format ${f.format}`)
         if (f.variant !== undefined && !TOKEN.test(f.variant)) out.push(`file ${i}: variant ${f.variant}`)
@@ -365,9 +374,10 @@ export function assetProblems(a) {
     const defaults = files.filter(f => f.is_default)
     if (files.length && defaults.length !== 1) out.push(`${defaults.length} default files`)
     if (defaults[0] && defaults[0].url !== a.url) out.push(`the default file is not the url (${defaults[0].url})`)
-    // two files a stable link can't tell apart (format, variant, resolution, lod): the second can't be picked
+    // two files a stable link can't tell apart (format, variant, resolution, lod): the second can't be picked. Not the
+    // frames of a sequence: they are one image, its first frame the one a link gives
     const seen = new Map()
-    for (const f of files) {
+    for (const f of sequence ? [] : files) {
         if (!f.url) continue
         const k = [f.format, f.variant ?? '', f.resolution ?? '', f.lod ?? ''].join('|')
         if (seen.has(k) && seen.get(k) !== f.url) out.push(`two files with the same format, variant, resolution and lod: ${seen.get(k)} and ${f.url}`)
@@ -512,21 +522,22 @@ export function withLinks(assets, links) {
 }
 /** The assets that have to be in one request (a cycle of links), by asset (withLinks) */
 const GROUP = new WeakMap()
-const BATCH_STATEMENTS = 800, BATCH_ASSETS = 100
+// the Worker's limits of one write (services/cloud/src/catalog.ts WRITE_MAX, STATEMENTS_MAX, FILES_PER_WRITE)
+const BATCH_STATEMENTS = 800, BATCH_ASSETS = 100, BATCH_FILES = 4000
 
 /**
- * Requests of at most 100 assets and 800 statements each, in order; the assets of a cycle of links (withLinks) stay in
+ * Requests of at most 100 assets, 800 statements and 4,000 files each, in order; the assets of a cycle of links (withLinks) stay in
  * one request, and a cycle too big for one is an error before anything is written
  */
 export function writeBatches(assets) {
     const out = []
-    let cur = [], n = 0
+    let cur = [], n = 0, files = 0
     for (let i = 0; i < assets.length;) {
         const group = GROUP.get(assets[i]) ?? [assets[i]]
-        const s = group.reduce((t, a) => t + statementsOf(a), 0)
-        if (group.length > BATCH_ASSETS || s > BATCH_STATEMENTS) throw new Error(`${group.length} assets link to each other in a cycle (${group.slice(0, 3).map(a => `${a.source}/${a.name}`).join(', ')}, ...): too many for one request`)
-        if (cur.length && (cur.length + group.length > BATCH_ASSETS || n + s > BATCH_STATEMENTS)) { out.push(cur); cur = []; n = 0 }
-        cur.push(...group); n += s
+        const s = group.reduce((t, a) => t + statementsOf(a), 0), f = group.reduce((t, a) => t + (a.files?.length ?? 0), 0)
+        if (group.length > BATCH_ASSETS || s > BATCH_STATEMENTS || f > BATCH_FILES) throw new Error(`${group.length} assets link to each other in a cycle (${group.slice(0, 3).map(a => `${a.source}/${a.name}`).join(', ')}, ...): too many for one request`)
+        if (cur.length && (cur.length + group.length > BATCH_ASSETS || n + s > BATCH_STATEMENTS || files + f > BATCH_FILES)) { out.push(cur); cur = []; n = 0; files = 0 }
+        cur.push(...group); n += s; files += f
         i += group.length
     }
     if (cur.length) out.push(cur)

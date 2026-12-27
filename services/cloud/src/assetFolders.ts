@@ -3,7 +3,7 @@ import {HTTPException} from 'hono/http-exception'
 import type {CloudEnv} from './env'
 import {cleanSegments, fileUrl, hex, sha256Hex} from './env'
 import {assertScope, isStaff, requireUserAndScope} from './auth'
-import {contentTypeFor, formFiles, inParallel, putStreamed} from './uploads'
+import {contentTypeFor, formFiles, inParallel, madeBy, putStreamed} from './uploads'
 import {uploadSource} from './parts'
 import {ASSET_FOLDER_DECLARES_DAILY, ASSET_FOLDER_FILES, ASSET_FOLDER_ID_HEX, ASSET_FOLDER_MANIFEST_BYTES, ASSET_FOLDER_REMOVE_BATCH, UPLOAD_FILE_MAX_BYTES, sizeText} from './limits'
 import {purgeCache, scopeTag} from './cache'
@@ -183,7 +183,7 @@ export function assetFolderRoutes(app: Hono<CloudEnv>) {
             const key = `a/${id}/${want.path}`
             const put = await c.env.CLOUD_BUCKET.put(key, body, {
                 httpMetadata: {contentType: contentTypeFor(key)},
-                customMetadata: {owner: user.id, sha256: want.sha256, folder: '1'},
+                customMetadata: {owner: user.id, sha256: want.sha256, folder: '1', ...madeBy(c, user)},
                 onlyIf: new Headers({'if-none-match': '*'}),
             })
             if (!put) return existingFile(c, key, want)
@@ -210,7 +210,7 @@ export function assetFolderRoutes(app: Hono<CloudEnv>) {
         // R2 checks the bytes against the manifest's sha256 as it stores them: other bytes are never at the public key
         const {stored, sha256, mismatch} = await putStreamed(c.env.CLOUD_BUCKET, key, await src.body(), src.size, {
             httpMetadata: {contentType: contentTypeFor(key)},
-            customMetadata: {owner: user.id, sha256: want.sha256, folder: '1'},
+            customMetadata: {owner: user.id, sha256: want.sha256, folder: '1', ...madeBy(c, user)},
             sha256: want.sha256,
             onlyIf: new Headers({'if-none-match': '*'}),
         })

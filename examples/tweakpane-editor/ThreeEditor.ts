@@ -18,7 +18,10 @@ import {
     FilmicGrainPlugin,
     LUTPlugin,
     GeometryGeneratorPlugin,
+    HotspotUVPlugin,
+    DecalsPlugin,
     FragmentClippingExtensionPlugin,
+    ProjectedDecalsPlugin,
     FrameFadePlugin,
     FullScreenPlugin,
     GBufferPlugin,
@@ -51,6 +54,7 @@ import {
     Rhino3dmLoadPlugin,
     SSAAPlugin,
     SSAOPlugin,
+    ScreenSpaceDecalsPlugin,
     STLLoadPlugin,
     TextureLoader2,
     ThreeFirstPersonControlsPlugin,
@@ -138,6 +142,7 @@ export class ThreeEditor extends ThreeViewer {
         ViewerUiConfigPlugin,
         ClearcoatTintPlugin,
         FragmentClippingExtensionPlugin,
+        ProjectedDecalsPlugin,
         NoiseBumpMaterialPlugin,
         CustomBumpMapPlugin,
         AnisotropyPlugin,
@@ -157,6 +162,7 @@ export class ThreeEditor extends ThreeViewer {
         new FilmicGrainPlugin(false),
         new LUTPlugin(false),
         new SSAOPlugin(UnsignedByteType, 1),
+        ScreenSpaceDecalsPlugin,
         SSReflectionPlugin, new SSContactShadowsPlugin(false),
         new DepthOfFieldPlugin(false), BloomPlugin,
         TemporalAAPlugin, new VelocityBufferPlugin(UnsignedByteType, false),
@@ -171,6 +177,8 @@ export class ThreeEditor extends ThreeViewer {
         GeometryGeneratorExtrasPlugin,
         // draw and edit paths: Shift+P draws a new one, Enter (or a double-click) edits the points of the selected line
         PathToolPlugin, // after GeometryGeneratorPlugin, its dependency
+        HotspotUVPlugin,
+        DecalsPlugin,
         GaussianSplattingPlugin,
         // BaseGroundPlugin,
         ContactShadowGroundPlugin,
@@ -200,13 +208,13 @@ export class ThreeEditor extends ThreeViewer {
 
     editorModes: Record<string, Class<IViewerPlugin<any>>[]> = {
         ['Viewer']: [ViewerUiConfigPlugin, EditorCameraPlugin, DropzonePlugin, BaseGroundPlugin, ContactShadowGroundPlugin, TweakpaneUiPlugin, TweakpaneEditorPlugin, InteractionPromptPlugin, ThreeGpuPathTracerPlugin, FullScreenPlugin],
-        ['Interaction']: [LayersPanelPlugin, InspectorPlugin, TransformControlsPlugin, PivotControlsPlugin, PivotEditPlugin, PathToolPlugin, PickingPlugin, OutlinePlugin, SelectionOutlinePlugin, AnnotationsPlugin, Object3DGeneratorPlugin, GeometryGeneratorPlugin, EditorViewWidgetPlugin, ObjectConstraintsPlugin, Object3DWidgetsPlugin, MeshOptSimplifyModifierPlugin],
+        ['Interaction']: [LayersPanelPlugin, InspectorPlugin, TransformControlsPlugin, PivotControlsPlugin, PivotEditPlugin, PathToolPlugin, PickingPlugin, OutlinePlugin, SelectionOutlinePlugin, AnnotationsPlugin, Object3DGeneratorPlugin, GeometryGeneratorPlugin, HotspotUVPlugin, DecalsPlugin, EditorViewWidgetPlugin, ObjectConstraintsPlugin, Object3DWidgetsPlugin, MeshOptSimplifyModifierPlugin],
         ['Buffers']: [GBufferPlugin, DepthBufferPlugin, NormalBufferPlugin, CascadedShadowsPlugin],
-        ['Post-processing']: [TonemapPlugin, ProgressivePlugin, SSAAPlugin, SSAOPlugin, SSReflectionPlugin, BloomPlugin, DepthOfFieldPlugin, SSGIPlugin, FrameFadePlugin, VignettePlugin, ChromaticAberrationPlugin, FilmicGrainPlugin, LUTPlugin, TemporalAAPlugin, VelocityBufferPlugin, SSContactShadowsPlugin],
+        ['Post-processing']: [TonemapPlugin, ProgressivePlugin, SSAAPlugin, SSAOPlugin, ScreenSpaceDecalsPlugin, SSReflectionPlugin, BloomPlugin, DepthOfFieldPlugin, SSGIPlugin, FrameFadePlugin, VignettePlugin, ChromaticAberrationPlugin, FilmicGrainPlugin, LUTPlugin, TemporalAAPlugin, VelocityBufferPlugin, SSContactShadowsPlugin],
         ['Export']: [AssetExporterPlugin, CanvasSnapshotPlugin, AWSClientPlugin, TransfrSharePlugin, AssimpJsPlugin, LoadingScreenPlugin],
         ['Configurator']: [MaterialConfiguratorPlugin, SwitchNodePlugin, GLTFKHRMaterialVariantsPlugin],
         ['Animation']: [TimelineUiPlugin, AnimationObjectPlugin, GLTFAnimationPlugin, CameraViewPlugin],
-        ['Extras']: [HDRiGroundPlugin, Rhino3dmLoadPlugin, ClearcoatTintPlugin, FragmentClippingExtensionPlugin, NoiseBumpMaterialPlugin, AnisotropyPlugin, TriplanarUVMappingPlugin, ThinFilmLayerPlugin, LayeredMaterialPlugin, CustomBumpMapPlugin, VirtualCamerasPlugin, TilesRendererPlugin, EntityComponentPlugin, StickyNotesUiPlugin, NotesPlugin],
+        ['Extras']: [HDRiGroundPlugin, Rhino3dmLoadPlugin, ClearcoatTintPlugin, FragmentClippingExtensionPlugin, ProjectedDecalsPlugin, NoiseBumpMaterialPlugin, AnisotropyPlugin, TriplanarUVMappingPlugin, ThinFilmLayerPlugin, LayeredMaterialPlugin, CustomBumpMapPlugin, VirtualCamerasPlugin, TilesRendererPlugin, EntityComponentPlugin, StickyNotesUiPlugin, NotesPlugin],
         ['Debug']: [RenderTargetPreviewPlugin, PerfPanelPlugin, DynamicImportPlugin],
     }
 

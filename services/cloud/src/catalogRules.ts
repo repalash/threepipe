@@ -3,6 +3,10 @@ import parseSpdx from 'spdx-expression-parse'
 // also type-check the pages' scripts, which are text here), typed where it is used below
 // @ts-expect-error TS7016: no declaration file for a .mjs outside this project
 import {FACETS, OPEN_FACETS} from '../../../scripts/sample-assets/facets.mjs'
+// the files of the image and file kinds (formats, how a browser shows a file, their checks), shared with the catalog
+// scripts the same way
+// @ts-expect-error TS7016: no declaration file for a .mjs outside this project
+import * as kindFiles from '../../../scripts/sample-assets/kind-files.mjs'
 
 /**
  * The catalog's vocabulary and the rules of a written asset, in one place (src/catalog.ts uses them; the unit tests import
@@ -19,12 +23,20 @@ import {FACETS, OPEN_FACETS} from '../../../scripts/sample-assets/facets.mjs'
  *   texture      an image
  *   page         something you open and use on the web, framed (a game, a demo, an app, a tool, a gallery: tags say
  *                which), with a link to it; a site that refuses a frame shows its still and video
- *   link         something you read or watch that the catalog doesn't show itself (a book, a paper, a tutorial, a course,
- *                an article, a video, a talk, a repo): a card with its cover, its `metadata.resource` and a link to it
+ *   link         something you read, watch or download elsewhere that the catalog doesn't show itself (a book, a paper,
+ *                a tutorial, a course, an article, a video, a talk, a repo, a dataset, an asset pack): a card with its
+ *                cover, its `metadata.resource` and a link to it
  *   animation    a skeletal clip, played on a model with its skeleton: the clip and its models share a `rig:` tag, and one
  *                `preview_on` link names the model its preview uses (any model with the clip's bone names plays it)
+ *   image        a picture shown as itself (concept art, a UI concept, a reference sheet, a render): its files in a browser
+ *                image format (IMAGE_FORMATS), other sizes of it, or with metadata.frames {count, fps} a sequence, its files
+ *                the frames in order
+ *   file         anything else, to download (code, docs, data, a zip, a video, audio): its format the extension of its url,
+ *                metadata.view how a browser shows it (text, markdown, pdf, video, audio, or download: set here from the
+ *                format, FILE_VIEWS)
+ * The image's and file's rules are in scripts/sample-assets/kind-files.mjs (kindFilesProblem), shared with the scripts.
  */
-export const CATALOG_KINDS = ['model', 'material', 'environment', 'texture', 'page', 'animation', 'link'] as const
+export const CATALOG_KINDS = ['model', 'material', 'environment', 'texture', 'page', 'animation', 'link', 'image', 'file'] as const
 /** The kinds of part (what is inside an asset's file, threepipe_asset_parts): textures, for now */
 export const PART_KINDS = ['texture'] as const
 /**
@@ -207,8 +219,21 @@ export const GENERATOR_FOLDERS = [
     'dfa9199311ef76d2',
 ]
 
+/** The formats of an image (png, jpg, webp, avif, gif, svg: a browser shows them in an <img>, which runs no script) */
+export const IMAGE_FORMATS: readonly string[] = kindFiles.IMAGE_FORMATS
+/** The files of an image sequence at most (other assets: 100) */
+export const FRAMES_MAX: number = kindFiles.FRAMES_MAX
+/** How a browser shows a file of the `file` kind, by its format ({text: [...], markdown, pdf, video, audio}) */
+export const FILE_VIEWS: Record<string, readonly string[]> = kindFiles.FILE_VIEWS
+/** A file's metadata.view: text, markdown, pdf, video, audio, or download (a browser can't show it) */
+export const fileView: (format: string | undefined) => string = kindFiles.fileView
+/** What is wrong with the files of an image or a file (formats, a sequence's frames, metadata.view), or '' (other kinds: '') */
+export const kindFilesProblem: (kind: unknown, files: {format: string, url?: unknown, [k: string]: unknown}[], metadata: unknown) => string = kindFiles.kindFilesProblem
+/** The MIME type of an image's or a file's format, when known */
+export const MIME_TYPES: Record<string, string> = kindFiles.MIME_TYPES
+
 /** What a link is (its `metadata.resource.type`); the same word is its tag */
-export const RESOURCE_TYPES = ['book', 'paper', 'tutorial', 'course', 'article', 'video', 'talk', 'repo', 'docs', 'tool'] as const
+export const RESOURCE_TYPES = ['book', 'paper', 'tutorial', 'course', 'article', 'video', 'talk', 'repo', 'docs', 'tool', 'dataset', 'asset-pack'] as const
 
 /**
  * An ISBN-10 (nine digits and a check digit, 0-9 or X: the digits weighted 10 to 1 sum to a multiple of 11) or an
@@ -299,4 +324,38 @@ export function pickFile(files: LinkFile[], want: FileWant): LinkFile | undefine
         for (const k of keys) { const d = k(a.f, b.f); if (d) return d }
         return a.i - b.i
     })[0].f
+}
+
+/** A URL's extension, lower case */
+export const urlExtension = (u: string) => (u.split(/[?#]/)[0].split('/').pop()!.split('.').slice(1).pop() ?? '').toLowerCase()
+
+/** The kinds whose default file may load others next to it (a GLB's textures, a glTF's buffers, a tileset's tiles) */
+export const SIBLING_KINDS: readonly string[] = ['model', 'material', 'animation']
+
+/**
+ * What the path after an asset link's `<source>/<name>/` asks for:
+ * - `<name>.<format>` (`…/khronos/DamagedHelmet/DamagedHelmet.glb`), a format the asset has a file in: that file. The
+ *   asset's name and not its file's, which changes when the file moves (its URL may have a hash);
+ * - anything else: a file next to the default one, which its loader asks for relative to the link (`Textures/colormap.png`).
+ */
+export function linkPath(name: string, path: string, files: {format: string, url: string | null}[]): {format: string} | {sibling: string} {
+    const format = [...new Set(files.filter(f => f.url).map(f => f.format))].find(f => path === linkFileName(name, f))
+    return format ? {format} : {sibling: path}
+}
+/** The file name an asset link ends with: the asset's name and the format, once (a name like `cottage.zip` has it already) */
+export const linkFileName = (name: string, format: string) => name.toLowerCase().endsWith('.' + format) ? name : `${name}.${format}`
+
+/**
+ * The URL of a file next to an asset's default file, for {@link linkPath}'s `sibling`; undefined when it is not one: it
+ * stays in that file's folder (no `..`, no other host), as an asset link never redirects anywhere the catalog doesn't name.
+ */
+export function siblingUrl(defaultUrl: string, path: string): string | undefined {
+    if (path.length > 500 || path.includes('\\') || [...path].some(ch => ch < ' ') || path.split('/').some(s => !s || s === '.' || s === '..')) return undefined
+    try {
+        const file = new URL(defaultUrl)
+        file.search = file.hash = ''
+        const folder = file.href.slice(0, file.href.lastIndexOf('/') + 1)
+        const url = new URL(folder + path.split('/').map(encodeURIComponent).join('/')).href
+        return url.startsWith(folder) && url.length > folder.length ? url : undefined
+    } catch { return undefined }
 }

@@ -9,10 +9,15 @@ An asset is a **kind**, a **source**, tags, files and a licence with its credit,
 
 - The kind is the viewer that shows it on /catalog, and the renderer of its previews here (`render-catalog.mjs`
   `RENDERERS`): `model` (a 3D view: meshes, worlds, point clouds, splats, 3D tiles), `material` (on the shader ball),
-  `environment` (lights a scene: hdr, exr, or an image), `texture` (an image), `page` (an html or md page) and
-  `animation` (a skeletal clip, played on a model with its rig). Any format can be in any kind: the format only picks
-  the loader. What an asset is (a world, a generator, a demo, a test) is a tag. Textures and pages have no renderer
-  yet: they keep their source's preview.
+  `environment` (lights a scene: hdr, exr, or an image), `texture` (an image), `page` (an html or md page),
+  `animation` (a skeletal clip, played on a model with its rig), `link` (read or watched elsewhere), `image` (a picture
+  shown as itself: concept art, a UI concept, a reference sheet, a render; or a sequence of frames) and `file`
+  (anything else, to download: code, docs, data, zips, video, audio). Any format can be in any kind: the format only
+  picks the loader, except an image (png, jpg, webp, avif, gif, svg) and a file (its format the extension of its url):
+  `kind-files.mjs` has their rules, which the Worker and `catalog-tables.mjs` both check. What an asset is (a world, a
+  generator, a demo, a test) is a tag. Textures and pages have no renderer yet: they keep their source's preview. An
+  image has none either: its previews are resized copies of itself (`thumb-512.webp`, `thumb-1024.webp`; a sequence's
+  of its first frame); a file has none, its card shows its format (or the picture its `preview` gives).
 - The source is who made it, or the collection its maker publishes it in under its licence: `threepipe` for our own
   (models, worlds, demos, tests), `poly-haven`, `ambientcg`, `khronos`, `threejs`, `sketchfab`, `microsoft-rocketbox`,
   ... The makers are the `authors`. A new source gets its label and home page in `CATALOG_SOURCES`
@@ -45,7 +50,7 @@ An asset is a **kind**, a **source**, tags, files and a licence with its credit,
   copied there before 2026-12-14 (the `khronos`, `gltf-research-scenes`, `poly-haven` and `bucket` groups: a rebuild of
   them gives the URLs their rows have). Nothing new goes there.
 - **Linked files** stay where their source has them (Poly Haven, ambientCG, Khronos' other versions): the asset link
-  `/api/v1/assets/<source>/<name>` keeps an app's URL the same if we host one later.
+  `/api/v1/assets/<source>/<name>/<name>.<format>` keeps an app's URL the same if we host one later.
 
 ## Groups (`npm run assets -- catalog --group <group>`)
 
@@ -104,6 +109,11 @@ An asset is a **kind**, a **source**, tags, files and a licence with its credit,
 - **Optional:**
   - `name`, when two files would get the same one;
   - `kind`, when it isn't a `model`; `folder`, the folder of its previews when it isn't the source (older rows);
+  - an image (`kind: "image"`): its `url` (copied as it is, never zipped, or linked with `link: true`); a sequence has
+    `frames`, its frames' URLs in order (anywhere: each can be in an a/ folder of its own), and `fps` (24 without it):
+    one row, its files the frames, `metadata.frames` `{count, fps}`, its previews made from the first frame;
+  - a file (`kind: "file"`): its `url`, copied as it is or linked (never zipped, never read: a GLB there is a download),
+    and `preview`, a picture's URL for its card (optional: without it the card shows its format);
   - `files`, the files next to it;
   - `crawl: "tileset"`, to fetch every tile of a 3D tileset;
   - `link: true`, to keep the source's URL (nothing is copied);
@@ -232,7 +242,7 @@ The catalog tables are admin-only to read too, so every script sends the token (
 |---|---|
 | `npm run assets -- migrate-schema` | converts the catalog of before 2026-12-10 (`set_name`; kinds hdri, scene, texture; files in metadata; status tags) to kinds, sources and parts, and reports what changes: dry run by default (below) |
 | `npm run assets -- upload` | uploads a build's a/ folders and previews (step 4) |
-| `npm run assets -- rename-source` | a source under a new name, with its files, tags, parts and links |
+| `npm run assets -- rename-source` | a source under a new name, with its files, tags, parts and links, and how much its assets were used |
 | `npm run assets -- patch-generators` | stages the generators' build as an a/ folder (`--build`), and gives assets already in the tables (or a pending set, `--rows`) their generator pinned by hash (the migration and `--convert` pin with `--generators`): `metadata.generator` `{url, sha256, chunks: [{url, sha256}], load_as, seed}`, the module and every chunk it imports, which /catalog loads with that integrity |
 | `npm run assets -- patch-material-parts` | gives the materials already in the tables their maps as parts (kind texture: role, size, a 256 px thumbnail, the map's URL), as a model's textures are: Poly Haven's 1k JPEG maps from its API, ambientCG's single-file maps; `--apply` uploads the thumbnails, writes the rows and purges the catalog's cache |
 | `npm run assets -- patch-ambientcg` | adds ambientCG's single files to its assets already in the tables |
