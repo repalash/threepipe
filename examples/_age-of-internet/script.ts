@@ -1,24 +1,26 @@
 import {_testFinish, _testStart} from 'threepipe'
 import {Sound} from '../_age-of-internet-fight/sound.js'
 import {
-    beds, Building, BUILDINGS, BuildingKind, canPay, Cost, createGame, eraKinds, ERA_NEEDS, Game, GameEvent, idle, isSeen, middleOf, Node, Order,
-    people, Res, RESOURCES, SIZE, step, TechKind, TECHS, Thing, TICKS, Town, TOWN_USERS, Unit, UNITS, UnitKind, workersOn,
+    affords, Building, BUILDINGS, BuildingKind, canPay, COMPUTER, Cost, createGame, ERA_USERS, Game, GameEvent, Heap, homePeople, idle, isSeen, jobless,
+    middleOf, Order, people, Place, PLACES, Res, RESOURCES, room, SHOP_PRICE, SIZE, staffOf, step, TechKind, TECHS, Thing, TICKS, Unit, UNITS, UnitKind,
+    users, wants, workersOn,
 } from './sim.js'
-import {GameView, RES_COLOR} from './view.js'
+import {GameView} from './view.js'
 
 /**
- * Age of Internet, from the start: a garage, three interns and a courier on a dark map. Gather users, silicon and cash,
- * build, hire, bring towns online, and take the company to the PC era. No rival yet.
+ * Age of Internet, from the start: a garage in a small city. Fetch scrap, make computers, sell them to the companies,
+ * hire people, and take the company to the PC era. Everybody in the city has cash and things of their own. No rival yet.
  */
 const FILES = 'https://files.threepipe.org/p/age-of-internet/'
-const BUILDING_NAMES: Record<BuildingKind, [string, string]> = {garage: ['Garage', 'Headquarters'], desks: ['Desks', 'Offices'], depot: ['Depot', 'Warehouse'], list: ['Mailing list', 'Bulletin board'], hub: ['Community hub', 'Computer club']}
-const BUILDING_WHY: Record<BuildingKind, string> = {garage: 'Hires people. Everything gathered comes here.', desks: 'Room for five more people.', depot: 'Interns bring things here: a shorter way.', list: 'Gives users for ever, one intern at a time.', hub: 'Teaches new tricks. Needed to grow.'}
+const BUILDING_NAMES: Record<BuildingKind, [string, string]> = {garage: ['Garage', 'Headquarters'], office: ['Office', 'Office'], store: ['Storage', 'Warehouse'], work: ['Workshop', 'Factory'], oven: ['Pizza oven', 'Pizza oven']}
+const BUILDING_WHY: Record<BuildingKind, string> = {
+    garage: 'People start here. Its bench makes computers from parts.', office: 'Desks for five more people.', store: 'People bring things here too: a shorter way.',
+    work: 'A second bench: twice as many computers.', oven: 'Your own pizza. One intern bakes, and nobody has to be paid.',
+}
 const UNIT_NAMES: Record<UnitKind, string> = {intern: 'Intern', courier: 'Courier'}
-const TECH_NAMES: Record<TechKind, string> = {coffee: 'Free coffee', mouth: 'Word of mouth', era: 'Enter the PC era'}
-const TECH_WHY: Record<TechKind, string> = {coffee: 'Everybody walks and works faster.', mouth: 'Users come 20% faster.', era: 'New buildings, a new look.'}
-const NODE_NAMES = {club: 'Hobby club', chips: 'Silicon', cash: 'Cash'}
-const NODE_WHY = {club: 'users left to win here', chips: 'silicon left here', cash: 'cash left here'}
-const MENU: BuildingKind[] = ['desks', 'depot', 'list', 'hub']
+const TECH_NAMES: Record<TechKind, string> = {coffee: 'Free coffee', era: 'Enter the PC era'}
+const TECH_WHY: Record<TechKind, string> = {coffee: 'Everybody walks and works faster.', era: 'New buildings, a new look.'}
+const MENU: BuildingKind[] = ['office', 'store', 'work', 'oven']
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 const html = (s: string) => {
@@ -26,11 +28,12 @@ const html = (s: string) => {
     t.innerHTML = s.trim()
     return t.content.firstElementChild as HTMLElement
 }
+const pictureOf = (kind: BuildingKind, era: number) => kind + (kind === 'oven' ? 1 : era)
 const img = (name: string) => `<img src="${FILES}${name}.webp" alt="" draggable="false">`
 const price = (c: Cost) => RESOURCES.filter(r => c[r]).map(r => `${c[r]} ${r}`).join('<br>')
 interface Point {x: number, y: number}
 /** What a tap can be on */
-type Spot = Building | Node | Town
+type Spot = Building | Heap | Place
 
 /** One thing to do at a time, in the order that makes a good start */
 interface Goal {
@@ -44,20 +47,25 @@ interface Goal {
     /** What has to be picked first */
     needs?: UnitKind | 'garage'
 }
-const closest = (g: Game, kind: Node['kind']) => g.nodes.filter(n => n.kind === kind && isSeen(g, n)).sort((a, b) => Math.hypot(a.x - SIZE / 2, a.y - SIZE / 2) - Math.hypot(b.x - SIZE / 2, b.y - SIZE / 2))[0]
+const near = <T extends Thing>(g: Game, all: T[]) => {
+    const home = middleOf(g.buildings[0]), d = (t: Thing) => Math.hypot(middleOf(t).x - home.x, middleOf(t).y - home.y)
+    return all.filter(t => isSeen(g, t)).sort((a, b) => d(a) - d(b))[0]
+}
 const on = (g: Game, res: Res) => g.units.filter(u => (u.job?.type === 'gather' || u.job?.type === 'deliver') && u.loadOf === res).length
 const has = (g: Game, kind: BuildingKind, done = true) => g.buildings.filter(b => b.kind === kind && (b.done || !done)).length
+const customers = (g: Game) => g.places.filter(p => p.customer)
 const GOALS: Goal[] = [
-    {say: 'Win your first users', how: 'Your three interns are picked. Tap the hobby club, the people around a computer.', part: g => on(g, 'users') ? 1 : 0, at: g => closest(g, 'club'), needs: 'intern'},
-    {say: 'Hire an intern', how: 'Tap the garage, then Intern. It costs 50 users.', part: g => people(g) > 4 ? 1 : 0, needs: 'garage', button: 'intern'},
-    {say: 'Gather silicon', how: 'Tap an intern, then tap the green chips. You build with silicon.', part: g => on(g, 'silicon') ? 1 : 0, at: g => closest(g, 'chips'), needs: 'intern'},
-    {say: 'Build desks', how: 'Tap an intern, then Desks, and choose a free place. Without desks nobody new can come.', part: g => has(g, 'desks', false) ? 0.5 + has(g, 'desks') * 0.5 : 0, button: 'desks', needs: 'intern'},
-    {say: 'Bring a town online', how: 'Tap the courier, then one of the dark houses far away. A new town brings 25 users.', part: g => g.towns.some(t => t.online) ? 1 : 0, at: g => g.towns.filter(t => !t.online).sort((a, b) => Math.hypot(a.x - SIZE / 2, a.y - SIZE / 2) - Math.hypot(b.x - SIZE / 2, b.y - SIZE / 2))[0], needs: 'courier'},
-    {say: 'Grow to ten people', how: 'Keep hiring. Put most of them on users, the rest on silicon.', part: g => Math.min(1, g.units.length / 10), button: 'intern', needs: 'garage'},
-    {say: 'Build a depot next to the silicon', how: 'The shorter the way back, the more they bring.', part: g => has(g, 'depot', false) ? 0.5 + has(g, 'depot') * 0.5 : 0, button: 'depot', needs: 'intern'},
-    {say: 'Gather cash', how: 'Two or three interns are enough.', part: g => on(g, 'cash') ? 1 : 0, at: g => closest(g, 'cash'), needs: 'intern'},
-    {say: 'Build a mailing list or a hub', how: 'Clubs run out. A mailing list gives users for ever.', part: g => Math.min(1, eraKinds(g) / ERA_NEEDS), button: 'list', needs: 'intern'},
-    {say: 'Enter the PC era', how: 'Save 400 users and 100 cash. Then tap the garage and choose it.', part: g => g.era > 1 ? 1 : g.buildings[0].queue.some(t => t.what === 'era') ? 0.95 : Math.min(0.9, (Math.min(1, g.stock.users / 400) + Math.min(1, g.stock.cash / 100)) * 0.45), button: 'era', needs: 'garage'},
+    {say: 'Fetch some parts', how: 'Your three interns are picked. Tap a heap of old televisions: it is free, and full of parts.', part: g => on(g, 'parts') ? 1 : 0, at: g => near(g, g.heaps), needs: 'intern'},
+    {say: 'Make a computer', how: 'The bench in your garage does it by itself: 20 parts become one computer.', part: g => g.computers || customers(g).length || g.units.some(u => u.computers) ? 1 : 1 - (g.buildings[0].bench || COMPUTER.time) / COMPUTER.time},
+    {say: 'Sell it to the corner shop', how: 'Tap the courier, then the shop. It pays 40, and sells it on to the people around.', part: g => customers(g).length ? 1 : 0, at: g => near(g, g.places.filter(p => p.kind === 'shop')), needs: 'courier'},
+    {say: 'Buy pizza', how: 'Tap an intern, then the pizzeria. Ten pizzas cost 5 cash. Nobody starts here without pizza.', part: g => on(g, 'pizza') || g.stock.pizza > 10 ? 1 : 0, at: g => near(g, g.places.filter(p => p.kind === 'pizzeria')), needs: 'intern'},
+    {say: 'Hire somebody', how: 'Tap the garage, then Intern. Somebody without a job comes out of a house near you.', part: g => people(g) > 4 ? 1 : 0, needs: 'garage', button: 'intern'},
+    {say: 'Build an office', how: 'Tap an intern, then Office, and choose a free place. It has desks for five more people.', part: g => has(g, 'office', false) ? 0.5 + has(g, 'office') * 0.5 : 0, button: 'office', needs: 'intern'},
+    {say: 'Look around the city', how: 'Send the courier down a street into the dark. Find a school, a newspaper or a bank.', part: g => g.places.some(p => ['school', 'news', 'bank'].includes(p.kind) && isSeen(g, p)) ? 1 : 0, at: g => g.places.filter(p => ['school', 'news', 'bank'].includes(p.kind)).sort((a, b) => Math.hypot(a.x - g.buildings[0].x, a.y - g.buildings[0].y) - Math.hypot(b.x - g.buildings[0].x, b.y - g.buildings[0].y))[0], needs: 'courier'},
+    {say: 'Win three customers', how: 'Every company has its own cash and wants its own number of computers. Tap one to see.', part: g => Math.min(1, customers(g).length / 3), at: g => near(g, g.places.filter(p => !p.customer && affords(p) > 0)), needs: 'courier'},
+    {say: 'Build a workshop', how: 'A second bench. Keep enough interns on the scrap for both.', part: g => has(g, 'work', false) ? 0.5 + has(g, 'work') * 0.5 : 0, button: 'work', needs: 'intern'},
+    {say: `${ERA_USERS} people use your computers`, how: 'Companies count, and so do families: they save their wages and buy in the shop. Keep it stocked.', part: g => Math.min(1, users(g) / ERA_USERS)},
+    {say: 'Enter the PC era', how: `Save ${TECHS.era.cost.cash} cash. Then tap the garage and choose it.`, part: g => g.era > 1 ? 1 : g.buildings[0].queue.some(t => t.what === 'era') ? 0.95 : Math.min(0.9, g.stock.cash / TECHS.era.cost.cash! * 0.9), button: 'era', needs: 'garage'},
 ]
 
 async function init() {
@@ -89,23 +97,37 @@ async function init() {
     }
     const react = (e: GameEvent) => {
         if (e.type === 'brought') {
-            say('+' + e.n, e.x, e.y)
+            say(`+${e.n} ${e.res}`, e.x, e.y)
             sound.play(e.res === 'cash' ? 'sale' : 'click', 0.12)
             const el = document.querySelector(`#stock [data-res=${e.res}]`)
             el?.classList.add('bump')
             setTimeout(() => el?.classList.remove('bump'), 250)
+        } else if (e.type === 'made') {
+            const m = middleOf(e.building)
+            say('A new computer', m.x, m.y, 4)
+            sound.play('free')
+        } else if (e.type === 'sold') {
+            const m = middleOf(e.place)
+            say(`Sold ${e.n} for ${e.cash}`, m.x, m.y, 5)
+            sound.play('sale')
+        } else if (e.type === 'user' && e.place.kind === 'house') {
+            if (isSeen(game, e.place)) {
+                const m = middleOf(e.place)
+                say('Our first computer!', m.x, m.y, 4)
+                sound.play('crowd', 1)
+            }
+        } else if (e.type === 'found') {
+            say(`An investor! +${e.cash} cash`, e.x, e.y, 4)
+            sound.play('won')
+        } else if (e.type === 'told') {
+            tell(e.text)
         } else if (e.type === 'finished') {
             sound.play('hire')
             const m = middleOf(e.building)
             say(BUILDING_NAMES[e.building.kind][game.era - 1] + ' ready', m.x, m.y, 4)
-        } else if (e.type === 'trained') {
+        } else if (e.type === 'hired') {
             sound.play('hire')
-            say('New ' + UNIT_NAMES[e.unit.kind].toLowerCase(), e.unit.x, e.unit.y)
-            if (!e.unit.job) tell(`A new ${UNIT_NAMES[e.unit.kind].toLowerCase()} waits at the garage`)
-        } else if (e.type === 'online') {
-            sound.play('crowd')
-            const m = middleOf(e.town)
-            setTimeout(() => say(`Online! +${TOWN_USERS} users`, m.x, m.y, 4), 1300)
+            say('Count me in!', e.unit.x, e.unit.y)
         } else if (e.type === 'refused') {
             sound.play('quit')
             tell(e.why)
@@ -119,25 +141,29 @@ async function init() {
 
     // ── the stock ─────────────────────────────────────────────────────────────────────────────────────────────────────
     const stock = $('stock')
-    stock.innerHTML = [['users', 'club', 'Users'], ['silicon', 'chips', 'Silicon'], ['cash', 'cash', 'Cash']].map(([r, i, n]) => `<div data-res="${r}">${img(i)}<span><b></b><small>${n}</small></span></div>`).join('') + '<div data-res="people"><span><b></b><small>People, desks</small></span></div><div data-res="era"><span><b></b><small></small></span></div>'
+    stock.innerHTML = [['parts', 'heap1'], ['pizza', 'boxpizza'], ['cash', 'cash'], ['computers', 'computer']].map(([r, i]) => `<div data-res="${r}">${img(i)}<span><b></b><small></small></span></div>`).join('') + ['people', 'users', 'era'].map(r => `<div data-res="${r}"><span><b></b><small></small></span></div>`).join('')
     const field = (name: string) => stock.querySelector(`[data-res=${name}]`)!
     const showStock = () => {
-        for (const r of RESOURCES) {
-            field(r).querySelector('b')!.textContent = String(game.stock[r])
-            field(r).querySelector('small')!.textContent = `${r[0].toUpperCase() + r.slice(1)}, ${on(game, r)} on it`
+        const put = (name: string, value: string | number, under: string) => {
+            field(name).querySelector('b')!.textContent = String(value)
+            field(name).querySelector('small')!.textContent = under
         }
-        const n = people(game), most = beds(game)
-        field('people').querySelector('b')!.textContent = `${n} of ${most}`
+        const n = people(game), most = room(game), making = game.buildings.some(b => b.bench)
+        put('parts', game.stock.parts, `Parts (${on(game, 'parts')} on it)`)
+        put('pizza', game.stock.pizza, `Pizza (${on(game, 'pizza')} on it)`)
+        put('cash', game.stock.cash, 'Cash')
+        put('computers', game.computers, making ? 'Making one' : game.computers >= COMPUTER.shelf ? 'Shelf full' : 'Needs parts')
+        put('people', `${n} of ${most}`, 'People, desks')
+        put('users', users(game), 'Users')
+        put('era', game.era === 1 ? 'Lab era' : 'PC era', clock())
         field('people').classList.toggle('short', n >= most)
-        field('era').querySelector('b')!.textContent = game.era === 1 ? 'Lab era' : 'PC era'
-        field('era').querySelector('small')!.textContent = clock()
     }
     const clock = () => `${Math.floor(game.tick / TICKS / 60)}:${String(Math.floor(game.tick / TICKS) % 60).padStart(2, '0')}`
 
     // ── what is picked, and what it can do ────────────────────────────────────────────────────────────────────────────
     const who = $('who'), cmds = $('cmds')
     const chosen = () => game.units.filter(u => units.has(u.id))
-    const thing = () => picked ? game.buildings.find(b => b.id === picked) ?? game.nodes.find(n => n.id === picked) : undefined
+    const thing = () => picked ? game.buildings.find(b => b.id === picked) ?? game.heaps.find(n => n.id === picked) ?? game.places.find(p => p.id === picked) : undefined
     let shown = ''
     const command = (id: string, picture: string, name: string, c: Cost | string, act: () => void, hot = false) => {
         const cost = typeof c === 'string' ? c : price(c), b = html(`<button type="button" class="cmd ${hot ? 'hot' : ''}" data-id="${id}">${picture ? img(picture) : ''}${name}<span>${cost}</span></button>`)
@@ -162,9 +188,9 @@ async function init() {
             } else if (us.length) {
                 const interns = us.filter(u => u.kind === 'intern'), kind = interns.length ? 'intern' : 'courier'
                 who.append(html(img(kind)), html(`<div><b>${us.length > 1 ? us.length + ' ' + (interns.length === us.length ? 'interns' : 'people') : UNIT_NAMES[kind]}</b><span></span></div>`))
-                if (interns.length) for (const k of MENU) command(k, k + era, BUILDING_NAMES[k][era - 1], BUILDINGS[k].cost, () => startPlacing(k))
+                if (interns.length) for (const k of MENU) command(k, pictureOf(k, era), BUILDING_NAMES[k][era - 1], BUILDINGS[k].cost, () => startPlacing(k))
             } else if (b) {
-                who.append(html(img(b.kind + era)), html(`<div><b>${BUILDING_NAMES[b.kind][era - 1]}</b><span></span><div id="queue"></div></div>`))
+                who.append(html(img(pictureOf(b.kind, era))), html(`<div><b>${BUILDING_NAMES[b.kind][era - 1]}</b><span></span><div id="queue"></div></div>`))
                 const q = who.querySelector('#queue')!
                 b.queue.forEach(task => {
                     const el = html(`<button type="button" aria-label="Cancel the last">${task.what in UNITS ? img(task.what) : `<small>${TECH_NAMES[task.what as TechKind].split(' ')[0]}</small>`}<u></u></button>`)
@@ -178,17 +204,21 @@ async function init() {
                 for (const [k, tech] of Object.entries(TECHS) as [TechKind, typeof TECHS.era][]) {
                     if (b.done && tech.at === b.kind && !game.learned.has(k) && !b.queue.some(x => x.what === k)) command(k, k === 'era' ? 'garage2' : '', TECH_NAMES[k], tech.cost, () => train(b, k), k === 'era')
                 }
-            } else if (t?.type === 'node') who.append(html(img(t.kind)), html(`<div><b>${NODE_NAMES[t.kind]}</b><span></span></div>`))
-            else who.append(html('<div><b>Nothing picked</b><span>Tap a person or a building.</span></div>'))
+            } else if (t?.type === 'heap') who.append(html(img('heap1')), html('<div><b>Scrap heap</b><span></span></div>'))
+            else if (t?.type === 'place') {
+                who.append(html(img(t.kind === 'house' ? 'house' + (t.look + 1) : t.kind)), html(`<div><b>${t.name}</b><span></span></div>`))
+                cmds.append(html('<dl></dl>'))
+            } else who.append(html('<div><b>Nothing picked</b><span>Tap a person or a building.</span></div>'))
         }
         const line = who.querySelector('span')
         if (line && !placing) {
             if (us.length === 1) line.textContent = doing(us[0])
             else if (us.length) line.textContent = 'Tap what they should work on, or choose what to build.'
-            else if (b) line.textContent = b.done ? b.kind === 'list' && !workersOn(game, b.id) ? 'Nobody works here. Send an intern.' : BUILDING_WHY[b.kind] : `Being built: ${Math.floor(b.built / BUILDINGS[b.kind].work * 100)}%`
-            else if (t?.type === 'node') line.textContent = `${t.left} ${NODE_WHY[t.kind]}`
+            else if (b) line.textContent = b.done ? b.kind === 'oven' && !workersOn(game, b.id) ? 'Nobody bakes. Send an intern.' : b.kind === 'garage' ? `${BUILDING_WHY.garage} ${jobless(game).length} people you know look for a job.` : BUILDING_WHY[b.kind] : `Being built: ${Math.floor(b.built / BUILDINGS[b.kind].work * 100)}%`
+            else if (t?.type === 'heap') line.textContent = `Old televisions and radios nobody wants. ${t.left} parts left, free to take.`
+            else if (t?.type === 'place') aboutPlace(t, line)
         }
-        cmds.querySelectorAll<HTMLElement>('[data-cost]').forEach(c => c.classList.toggle('no', !canPay(game, JSON.parse(c.dataset.cost!)) || c.dataset.id === 'era' && eraKinds(game) < ERA_NEEDS))
+        cmds.querySelectorAll<HTMLElement>('[data-cost]').forEach(c => c.classList.toggle('no', !canPay(game, JSON.parse(c.dataset.cost!)) || c.dataset.id === 'era' && users(game) < ERA_USERS))
         if (b?.queue.length) {
             const bar = who.querySelector<HTMLElement>('#queue u')
             if (bar) bar.style.width = (1 - b.queue[0].left / b.queue[0].time) * 100 + '%'
@@ -199,9 +229,31 @@ async function init() {
         $('home').textContent = BUILDING_NAMES.garage[era - 1]
     }
     const doing = (u: Unit) => {
-        if (u.kind === 'courier') return u.job ? 'On the way.' : 'Fast. Send it into the dark to find towns.'
-        const j = u.job, load = u.load ? ` Carries ${u.load} ${u.loadOf}.` : ''
-        return !j ? 'Waits for something to do.' : j.type === 'gather' ? `Gathers ${u.loadOf}.${load}` : j.type === 'build' ? 'Builds.' : j.type === 'deliver' ? `Brings ${u.load} ${u.loadOf} home.` : 'On the way.'
+        const j = u.job, in_ = u.load ? ` Carries ${u.load} ${u.loadOf}.` : ''
+        if (j?.type === 'sell') {
+            const p = game.places.find(o => o.id === j.target)!
+            return j.leg === 'there' ? `Brings ${u.computers > 1 ? u.computers + ' computers' : 'a computer'} to the ${p.name.toLowerCase()}.` : j.leg === 'back' ? `Brings ${u.cash} cash home.` : game.computers ? 'Waits: nobody you know can buy one now.' : 'Waits at the garage for a computer.'
+        }
+        if (u.kind === 'courier') return j ? 'On the way.' : 'Sells computers, and sees new streets. Tap a company, or the dark.'
+        return !j ? 'Waits for something to do.' : j.type === 'gather' ? `Fetches ${u.loadOf}.${in_}` : j.type === 'build' ? 'Builds.' : j.type === 'deliver' ? `Brings ${u.load} ${u.loadOf} home.` : 'On the way.'
+    }
+    const jobName = (id: number) => PLACES[game.places.find(o => o.id === id)!.kind].name.toLowerCase()
+    /** What a house or a company has: everybody here has things of their own */
+    const aboutPlace = (p: Place, line: Element) => {
+        const rows: [string, string | number][] = [['Cash', p.cash]]
+        if (p.kind === 'house') {
+            const here = homePeople(game, p), work = here.filter(c => c.work).map(c => jobName(c.work))
+            const look = here.length - work.length
+            line.textContent = p.computers ? 'They have a computer and love it.' : work.length ? `Saving for a computer: ${Math.min(p.cash, SHOP_PRICE)} of ${SHOP_PRICE}.` : 'No wages come in here, so no computer either.'
+            rows.push(['People', here.length], ['Work', work.length ? `at the ${work.join(', ')}` : 'nobody'], ['Look for a job', look], ['Computer', p.computers ? 'yes' : 'no'])
+        } else {
+            const want = wants(p), can = affords(p)
+            line.textContent = !want ? p.kind === 'shop' ? 'Its shelf is full. People buy here when they have saved enough.' : 'Has all the computers it wants.' : can ? `Wants ${want} more ${want > 1 ? 'computers' : 'computer'}. Send the courier.` : `Wants ${want} more, but has to earn the cash first.`
+            rows.push([p.kind === 'shop' ? 'Pays you' : 'Pays', `${PLACES[p.kind].price} each`], [p.kind === 'shop' ? 'Computers to sell' : 'Computers', p.computers], ['People who work here', staffOf(game, p).length])
+            if (p.kind === 'pizzeria') rows.push(['Pizzas ready', p.pizza])
+        }
+        const list = cmds.querySelector('dl')
+        if (list) list.innerHTML = rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')
     }
     const pick = (ids: number[], other = 0) => {
         units.clear()
@@ -223,14 +275,14 @@ async function init() {
         ghost()
     }
     const startPlacing = (kind: BuildingKind) => {
-        if (!canPay(game, BUILDINGS[kind].cost)) return tell(`Not enough silicon: ${BUILDINGS[kind].cost.silicon} needed`)
+        if (!canPay(game, BUILDINGS[kind].cost)) return tell(`Not enough cash: ${BUILDINGS[kind].cost.cash} needed`)
         placing = {kind, x: 0, y: 0, touch: touching}
-        // the free place nearest to a good one: the silicon for a depot, else the builder
-        const chips = kind === 'depot' && closest(game, 'chips'), near = chips ? middleOf(chips) : chosen()[0] ?? middleOf(game.buildings[0])
+        // the free place nearest to a good one: the scrap for a storage, else the garage
+        const heap = kind === 'store' && near(game, game.heaps), good = middleOf(heap || game.buildings[0])
         const {w, h} = BUILDINGS[kind]
         let best = Infinity
         for (let y = 0; y < SIZE - h; y++) for (let x = 0; x < SIZE - w; x++) {
-            const d = Math.hypot(x + w / 2 - near.x / 1000, y + h / 2 - near.y / 1000)
+            const d = Math.hypot(x + w / 2 - good.x / 1000, y + h / 2 - good.y / 1000)
             if (d < best && view.ghost(game, kind, x, y)) {
                 best = d
                 placing.x = x
@@ -270,11 +322,11 @@ async function init() {
     }
     const thingAt = (p: Point): Spot | undefined => {
         const g = view.ground(p.x, p.y), cx = g.x / 1000, cy = g.y / 1000
-        const all: Spot[] = [...game.nodes.filter(n => isSeen(game, n)), ...game.buildings, ...game.towns]
+        const all: Spot[] = [...game.heaps, ...game.buildings, ...game.places].filter(t => isSeen(game, t))
         const under = all.find(t => cx >= t.x - 0.4 && cy >= t.y - 0.4 && cx < t.x + t.w + 0.4 && cy < t.y + t.h + 0.4)
         if (under) return under
         // a house is taller than its ground: its walls and roof count too
-        return all.filter(t => t.type === 'town' || t.type === 'building' && t.kind !== 'list').find(t => {
+        return all.filter(t => t.type !== 'heap').find(t => {
             const m = middleOf(t), s = view.page(m.x, m.y, 1.8), r = (t.w + t.h) / 4 * view.scale
             return Math.hypot((s.x - p.x) / r, (s.y - p.y) / (r * 0.8)) < 0.85
         })
@@ -285,20 +337,19 @@ async function init() {
         if (!ids.length) return
         const t = thingAt(p), g = view.ground(p.x, p.y)
         sound.play('order')
-        if (t && t.type !== 'town') {
+        if (t) {
             queue.push({type: 'work', ids, target: t.id})
             const m = middleOf(t)
             view.mark(m.x, m.y, '#ffcf1a')
         } else {
-            const to = t ? middleOf(t) : g
-            queue.push({type: 'go', ids, x: Math.round(to.x), y: Math.round(to.y)})
-            view.mark(to.x, to.y, '#ffffff')
+            queue.push({type: 'go', ids, x: g.x, y: g.y})
+            view.mark(g.x, g.y, '#ffffff')
         }
     }
     const rally = (p: Point) => {
         const b = game.buildings.find(q => q.id === picked)
         if (b?.kind !== 'garage') return false
-        const t = thingAt(p), g = view.ground(p.x, p.y), work = t && (t.type === 'node' || t.type === 'building' && t.kind === 'list')
+        const t = thingAt(p), g = view.ground(p.x, p.y), work = t && (t.type === 'heap' || t.type !== 'building' && t.kind === 'pizzeria' || t.type === 'building' && t.kind === 'oven')
         const to = work ? middleOf(t) : g
         queue.push({type: 'rally', at: b.id, x: Math.round(to.x), y: Math.round(to.y), target: work ? t.id : 0})
         view.flag(to)
@@ -313,11 +364,12 @@ async function init() {
         const interns = chosen().some(o => o.kind === 'intern')
         if (touch && units.size) {
             // a finger has no second button: with people picked, a tap sends them, except on a finished building
-            if (t?.type === 'building' && t.done && !(t.kind === 'list' && interns) && !(BUILDINGS[t.kind].drop && chosen().some(o => o.load))) return pick([], t.id)
+            // and on a house, which has nothing to do for them
+            if (t?.type === 'building' && t.done && !(t.kind === 'oven' && interns) && !(BUILDINGS[t.kind].drop && chosen().some(o => o.load)) || t?.type === 'place' && t.kind === 'house') return pick([], t.id)
             return send(p)
         }
-        if (touch && t?.type === 'node' && rally(p)) return
-        pick([], t && t.type !== 'town' ? t.id : 0)
+        if (touch && t?.type === 'heap' && rally(p)) return
+        pick([], t ? t.id : 0)
     }
     const onScreen = (u: Unit) => {
         const s = view.page(u.x, u.y)
@@ -336,6 +388,7 @@ async function init() {
     }
     canvas.addEventListener('contextmenu', e => e.preventDefault())
     canvas.addEventListener('pointerdown', e => {
+        glide = {x: 0, y: 0}
         sound.unlock()
         if (!active()) return
         const touch = touching = e.pointerType !== 'mouse'
@@ -443,7 +496,7 @@ async function init() {
         if (mapSeen !== game.seenCount + game.era * 1e6) {
             mapSeen = game.seenCount + game.era * 1e6
             const d = small.createImageData(SIZE, SIZE), land = game.era === 1 ? [216, 185, 138] : [205, 198, 174]
-            game.seen.forEach((s, i) => d.data.set([...s ? land : [11, 92, 95], 255], i * 4))
+            game.seen.forEach((s, i) => d.data.set([...s ? game.road[i] ? [150, 140, 122] : land : [11, 92, 95], 255], i * 4))
             small.putImageData(d, 0, 0)
         }
         pen.imageSmoothingEnabled = false
@@ -452,8 +505,9 @@ async function init() {
             pen.fillStyle = c
             pen.fillRect(t.x * k, t.y * k, t.w * k, t.h * k)
         }
-        game.nodes.forEach(n => isSeen(game, n) && dot(n, n.kind === 'club' ? RES_COLOR.users : n.kind === 'chips' ? RES_COLOR.silicon : '#d9a800'))
-        game.towns.forEach(t => dot(t, t.online ? '#8a5a33' : '#1b8488'))
+        game.heaps.forEach(n => isSeen(game, n) && dot(n, '#6f7a74'))
+        const colors = {house: '#b98a62', shop: '#d9793a', pizzeria: '#c4372a', school: '#2d57b0', news: '#2b3236', bank: '#3f7a5a'}
+        game.places.forEach(p => isSeen(game, p) && dot(p, colors[p.kind]))
         game.buildings.forEach(b => dot(b, '#0f8a8d'))
         pen.fillStyle = '#fff'
         game.units.forEach(u => pen.fillRect(u.x / 1000 * k - 1.5, u.y / 1000 * k - 1.5, 3, 3))
@@ -476,6 +530,28 @@ async function init() {
     map.addEventListener('pointerdown', jump)
     map.addEventListener('pointermove', jump)
 
+    // ── a sign over every company: what it wants, or that it is served ────────────────────────────────────────────────
+    const signs = $('signs'), signOf = new Map<number, HTMLElement>()
+    const drawSigns = () => {
+        for (const p of game.places) {
+            if (p.kind === 'house' || !isSeen(game, p)) continue
+            let el = signOf.get(p.id)
+            if (!el) {
+                signs.append(el = html('<div class="sign"></div>'))
+                signOf.set(p.id, el)
+            }
+            const want = wants(p), can = affords(p), text = `${p.name}|${want ? can ? `wants ${want}, pays ${PLACES[p.kind].price}` : `wants ${want}, saves up` : p.kind === 'shop' ? 'stocked' : 'has all it wants'}`
+            if (el.dataset.text !== text) {
+                el.dataset.text = text
+                el.innerHTML = `<b>${text.split('|')[0]}</b>${text.split('|')[1]}`
+                el.classList.toggle('buys', can > 0)
+            }
+            const m = middleOf(p), s = view.page(m.x, m.y, p.kind === 'news' ? 9.4 : p.kind === 'bank' || p.kind === 'school' ? 7.4 : 6.2)
+            el.hidden = s.x < -80 || s.x > innerWidth + 80 || s.y < 40 || s.y > innerHeight || view.zoom > 56
+            el.style.transform = `translate(${s.x}px, ${s.y}px) translate(-50%, -100%)`
+        }
+    }
+
     // ── goals ─────────────────────────────────────────────────────────────────────────────────────────────────────────
     const card = $('goal'), hand = document.getElementById('hand')!
     let goalShown = -1
@@ -497,6 +573,21 @@ async function init() {
         (card.querySelector('u') as HTMLElement).style.width = g.part(game) * 100 + '%'
     }
     /** The hand taps what the goal is about; when its button is in the panel, the button glows instead */
+    /** What a step is about comes into view, once: the way still to glide, in pixels. A touch ends it */
+    let glide = {x: 0, y: 0}, glideFor = -1
+    const showWhere = (dt: number) => {
+        if (glideFor !== goal && active() && !placing) {
+            glideFor = goal
+            const t = GOALS[goal]?.at?.(game), p = t && middle(t)
+            // clear of the bars, and of the card of the steps
+            const to = p && {x: Math.max(Math.min(400, innerWidth / 2), Math.min(innerWidth - 120, p.x)), y: Math.max(230, Math.min(innerHeight - 220, p.y))}
+            glide = to ? {x: to.x - p.x, y: to.y - p.y} : {x: 0, y: 0}
+        }
+        if (Math.abs(glide.x) + Math.abs(glide.y) < 1) return
+        const part = Math.min(1, dt * 4), x = glide.x * part, y = glide.y * part
+        pan(x, y)
+        glide = {x: glide.x - x, y: glide.y - y}
+    }
     const showHand = (time: number) => {
         const g = GOALS[goal]
         let at: Point | undefined
@@ -537,6 +628,7 @@ async function init() {
         queue = []
         goal = 0
         goalShown = -1
+        glideFor = -1
         finished = false
         mapSeen = -1
         shown = ''
@@ -544,6 +636,8 @@ async function init() {
         stopPlacing()
         view.reset(game)
         view.stepped(game)
+        signs.replaceChildren()
+        signOf.clear()
         pick(game.units.filter(u => u.kind === 'intern').map(u => u.id))
         showStock()
     }
@@ -563,7 +657,7 @@ async function init() {
     const start = () => {
         playing = false
         $('hud').hidden = true
-        const c = html(`<div class="card"><h1>Age of Internet</h1><p>It is 1973. You have a garage, three interns and a courier. Everything around you is offline.</p><p>Win users, build a company, and be ready when the PC era comes.</p>
+        const c = html(`<div class="card"><h1>Age of Internet</h1><p>It is 1973, and nobody in this city has a computer. You have a garage, three interns and a courier with a bike.</p><p>Make computers from scrap. Sell them to the shop, the school, the bank. People work there, save their wages, and one day buy one too.</p>
             <div class="wrap"><button type="button" class="go">Start</button></div></div>`)
         ;(c.querySelector('.go') as HTMLElement).onclick = () => {
             sound.unlock()
@@ -572,12 +666,12 @@ async function init() {
         open(c)
     }
     const end = () => {
-        const t = game.tick, towns = game.towns.filter(x => x.online).length, old = best(), record = !old || t < old
+        const t = game.tick, homes = game.places.filter(p => p.kind === 'house' && p.computers).length, old = best(), record = !old || t < old
         try {
             if (record) localStorage.setItem('aoi-start-best', String(t))
         } catch {/* a page that may not save has no best time */}
-        const c = html(`<div class="card"><h2>Welcome to the PC era</h2><p>You got there in ${clock()} with ${game.units.length} people and ${towns} ${towns === 1 ? 'town' : 'towns'} online.${record ? old ? ' Your best time so far.' : '' : ` Your best is ${Math.floor(old / TICKS / 60)}:${String(Math.floor(old / TICKS) % 60).padStart(2, '0')}.`}</p>
-            <p>This is as far as the game goes today. Next come a rival company and the fights.</p><div class="wrap"><button type="button" class="go">Play again, a new map</button><button type="button" class="soft">Look around</button></div></div>`)
+        const c = html(`<div class="card"><h2>Welcome to the PC era</h2><p>You got there in ${clock()} with ${game.units.length} people. ${users(game)} people use your computers, ${homes} ${homes === 1 ? 'family' : 'families'} among them.${record ? old ? ' Your best time so far.' : '' : ` Your best is ${Math.floor(old / TICKS / 60)}:${String(Math.floor(old / TICKS) % 60).padStart(2, '0')}.`}</p>
+            <p>This is as far as the game goes today. Next come cables between the computers, and a rival who wants the same customers.</p><div class="wrap"><button type="button" class="go">Play again, a new map</button><button type="button" class="soft">Look around</button></div></div>`)
         const [again, stay] = Array.from(c.querySelectorAll('button'))
         again.onclick = () => {
             fresh(1 + Math.floor(Math.random() * 1000))
@@ -635,7 +729,9 @@ async function init() {
         }
         view.draw(game, owed / slice, paused ? 0 : dt, units, new Set(picked ? [picked] : []))
         if (!playing) return
+        showWhere(dt)
         showHand(now / 1000)
+        drawSigns()
         if (toastUntil && now > toastUntil) {
             toast.hidden = true
             toastUntil = 0

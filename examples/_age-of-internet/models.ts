@@ -71,4 +71,12 @@ function merge(parts: Part[]): BufferGeometry {
     return out
 }
 
+/** People of the city: plain clothes, nobody's colours */
+const CITIZENS: Look[] = [
+    {shirt: '#c9764f', trousers: '#4a4f55', skin: '#e0b08a', hair: '#6b3f22', left: [-0.6, 1.15, 0.2], right: [0.6, 1.15, 0.2]},
+    {shirt: '#8d6a9f', trousers: '#3d4a63', skin: '#a8714a', hair: '#1f1a17', left: [-0.6, 1.15, 0.2], right: [0.6, 1.15, 0.2], longHair: true},
+    {shirt: '#e6dcc0', trousers: '#6b5a42', skin: '#d9a077', hair: '#c9c4b8', left: [-0.6, 1.15, 0.2], right: [0.6, 1.15, 0.2]},
+]
+export const CITIZEN_LOOKS = CITIZENS.length
 export const unitGeometry = (kind: UnitKind, team: string) => merge(LOOKS[kind](team))
+export const citizenGeometry = (look: number) => merge(person(CITIZENS[look]))
