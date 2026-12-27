@@ -59,7 +59,8 @@ tmp/compare-after (side-by-side.jpg at 16 m, side-by-side-24m.jpg).
 4. **Ground cover** (flowers, stones as meadow card kinds; mud and wear by paths and lots in the terrain splat),
    **tree LODs** (treegen lod0/1/2 by distance per chunk) and **wind** (a sway extension like meadow.ts's).
 - Open smaller items: deer stay procedural (no animated catalog deer); the waterfront's planar mirror not ported;
-  an intermittent WebKit miss of the one-finger field draw (mobile.mjs logs its state when it happens).
+  intermittent WebKit misses of the one-finger field draw (mobile.mjs logs its state when it happens) and, once, of
+  the drag from a selected Folk (it had walked off the touch point); the draw calls over budget (pass 10).
 
 **Pass 10 (the Homestead is the cottage)** — 2026-12-27
 
@@ -109,6 +110,10 @@ tmp/compare-after (side-by-side.jpg at 16 m, side-by-side-24m.jpg).
   a straw roof with its roll (saddles, liggers), a stone chimney with its cap, post and rail round a lawn, a paved path,
   the well with its windlass, shrubs. Left: the yard is the lot's 10 × 10 (the editor's 14 × 12): no tree, and the
   game's card bushes stand for the study's shrubs.
+- **Checks**: unit 836 pass, lint clean, tutorial.mjs ALL STEPS OK, smoke.mjs ALL OK, mobile.mjs chromium ALL OK
+  (49), webkit ALL OK (49) on the second run (the first missed "a drag from the selected Folk sends it where the drag
+  ends" once: the Folk had walked off the touch point; an intermittent like the field draw's), e2e 5 passed (a first run had the tutorial test flaky while the generators were rebuilt under it; 5 of 5 on
+  the rerun).
 - Tests changed for the new design (tests/unit/grammar-rts/grammars-civic.test.ts): no smoke holes (every cottage has
   its chimney: stone, then brick), the cottage's post and rail at Age 0 in every culture, wings and the cross gable from
   the Guild Age, a loft at Level 2. New: tests/unit/grammar/grammar-stages.test.ts.
