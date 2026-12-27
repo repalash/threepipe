@@ -462,7 +462,7 @@ export class BuildingsView {
             let t = this._teamMaterials.get(key)
             if (!t) {
                 t = (m as any).clone() as Material
-                ;(t as any).color?.set(TEAM_COLOURS[colour] ?? '#ffffff')
+                ;(t as any).color?.copy(dyedCloth(TEAM_COLOURS[colour] ?? '#ffffff'))
                 t.name = 'Banner ' + colour
                 t.userData.disposeOnIdle = false
                 this._teamMaterials.set(key, t)
@@ -685,3 +685,13 @@ export class BuildingsView {
 }
 
 export const BANNER_COLOURS = TEAM_COLOURS.map(c => new Color(c))
+
+/**
+ * The owner's colour as a dyed cloth (banners, shutters, doors): the bright team colour of the interface toned the way
+ * a plant dye on wool reads in daylight (less saturated, a little darker, warmed): the key art's direction
+ */
+export function dyedCloth(team: string, out = new Color()): Color {
+    const hsl = {h: 0, s: 0, l: 0}
+    out.set(team).getHSL(hsl)
+    return out.setHSL(hsl.h, hsl.s * 0.62, hsl.l * 0.82).lerp(new Color('#6b5a44'), 0.12)
+}

@@ -35,12 +35,14 @@ export interface GrammarWeatherData {
     ground?: number
     /** the noise's size, metres (default 0.7) */
     noise?: number
+    /** faded by sun and rain: the colour washed toward its grey (0 none, 1 grey): a strong texture's dye toned down */
+    fade?: number
 }
 
 /** The keys of GrammarWeatherData and their ranges */
 export const WEATHER_KEYS: Record<keyof GrammarWeatherData, 'strength' | 'metres' | 'colour' | 'fraction' | 'height'> = {
     grime: 'strength', grimeHeight: 'metres', grimeColor: 'colour', damp: 'strength', dampHeight: 'metres', soot: 'strength',
-    sootFrom: 'fraction', sootColor: 'colour', edges: 'strength', vary: 'strength', varyScale: 'metres', ground: 'height', noise: 'metres',
+    sootFrom: 'fraction', sootColor: 'colour', edges: 'strength', vary: 'strength', varyScale: 'metres', ground: 'height', noise: 'metres', fade: 'strength',
 }
 
 /** The parts of threepipe's namespace the extension needs (a colour's sRGB to linear) */
@@ -79,6 +81,7 @@ uniform vec2 weatherSoot;       // strength, from (a fraction of the piece's hei
 uniform vec3 weatherSootColor;
 uniform float weatherEdges;
 uniform vec2 weatherVary;       // strength, size
+uniform float weatherFade;
 float weatherHash(vec2 p) {
     p = fract(p * vec2(123.34, 456.21));
     p += dot(p, p + 45.32);
@@ -103,6 +106,7 @@ float weatherEdgeF = weatherEdges * smoothstep(0.15, 0.85, vWeather.x) * (0.5 + 
 // the macro variation: two octaves of noise across the surfaces, metres apart (breaks a texture's visible repeats)
 vec2 weatherQ = vec2(vWeatherWorld.x - 0.7 * vWeatherWorld.z, 0.6 * vWeatherWorld.y + vWeatherWorld.z) / max(weatherVary.y, 1e-3);
 float weatherV = 0.7 * weatherNoise(weatherQ) + 0.3 * weatherNoise(weatherQ * 2.3 + 3.0);
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), weatherFade);
 diffuseColor.rgb *= 1.0 + weatherVary.x * 1.3 * (weatherV - 0.5);
 diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * weatherGrimeColor, weatherGrimeF);
 diffuseColor.rgb *= 1.0 - 0.55 * weatherDampF;
@@ -148,6 +152,7 @@ export function weatherExtension(THREE: WeatherNamespace, data: GrammarWeatherDa
         weatherSootColor: {value: colour(data.sootColor ?? '#1b1814')},
         weatherEdges: {value: data.edges ?? 0},
         weatherVary: {value: [data.vary ?? 0, data.varyScale ?? 3]},
+        weatherFade: {value: data.fade ?? 0},
     }
     return {
         extraUniforms: uniforms,
@@ -157,7 +162,7 @@ export function weatherExtension(THREE: WeatherNamespace, data: GrammarWeatherDa
             shader.vertexShader = after(shader.vertexShader, WEATHER_SHADER.vertexAfter, VERTEX)
             shader.fragmentShader = after(after(shader.fragmentShader, WEATHER_SHADER.colorAfter, FRAGMENT_COLOR), WEATHER_SHADER.roughnessAfter, FRAGMENT_ROUGHNESS)
         },
-        computeCacheKey: 'grammar-weather-2',
+        computeCacheKey: 'grammar-weather-3',
         isCompatible: (m: Material) => (m as {isMeshStandardMaterial?: boolean}).isMeshStandardMaterial === true,
     } as MaterialExtension
 }

@@ -195,6 +195,13 @@ export class RtsCamera {
         this.z = Math.min(this._size - m, Math.max(m, this.z))
     }
 
+    /** At rest: where it was sent, no key held, no glide, no shake (a still view need not be drawn again) */
+    get settled() {
+        const g = this.goal, e = 1e-3
+        return !this.keys.size && !this._fling.x && !this._fling.z && this._shake <= 0 &&
+            Math.abs(g.x - this.x) < e && Math.abs(g.z - this.z) < e && Math.abs(g.distance - this.distance) < e && Math.abs(g.yaw - this.yaw) < 1e-4
+    }
+
     /** Moves the camera for a frame of `dt` seconds */
     update(dt: number) {
         const keys = this.keys

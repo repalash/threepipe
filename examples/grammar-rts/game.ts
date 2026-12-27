@@ -1,5 +1,5 @@
 import {
-    Color, DirectionalLight2, FogExp2, HemisphereLight2, type Material, PCFSoftShadowMap, type RuntimeGeneratorPlugin, SSAOPlugin, type ThreeViewer, TonemapPlugin, Vector3,
+    Color, type ColorRepresentation, DirectionalLight2, FogExp2, HemisphereLight2, type Material, PCFSoftShadowMap, type RuntimeGeneratorPlugin, SSAOPlugin, type ThreeViewer, TonemapPlugin, Vector3,
 } from 'threepipe'
 import {createAi} from './sim/ai.js'
 import {BUILDINGS, DT, TECHS, TICK_RATE, TILE, UNITS} from './sim/defs.js'
@@ -38,6 +38,25 @@ export interface Settings {
     batching?: boolean
 }
 export const DEFAULT_SETTINGS: Settings = {quality: 'high', shadows: true, ssao: true, dayNight: true, edgePan: true, wheel: 'auto', volume: 0.7, music: 0.5, effects: 0.8, lodDistance: 60, batching: true}
+
+/** The light through the day (game.ts _light): each colour [day, golden hour, night]; intensities as factors of the ramps */
+export interface Lighting {
+    sun: [ColorRepresentation, ColorRepresentation, ColorRepresentation]
+    sky: [ColorRepresentation, ColorRepresentation, ColorRepresentation]
+    ground: [ColorRepresentation, ColorRepresentation, ColorRepresentation]
+    haze: [ColorRepresentation, ColorRepresentation, ColorRepresentation]
+    sunIntensity: number
+    fillIntensity: number
+    envIntensity: number
+    /** the haze's density at the closest view (thinner further out) */
+    hazeDensity: number
+    exposure: number
+}
+/** the Meadow waterfront's ramps (its light2), as the game has them */
+export const LIGHTING: Lighting = {
+    sun: [0xffe4bf, 0xff9948, 0x96bcff], sky: [0xd5e6ff, 0xa8beec, 0x95b3df], ground: [0xc6ad90, 0xe19261, 0x777185], haze: [0xabb9c5, 0xe7a975, 0x344d71],
+    sunIntensity: 0.72, fillIntensity: 0.62, envIntensity: 0.32, hazeDensity: 0.0042, exposure: 1.05,
+}
 
 /** A notice for the page (the HUD shows them) */
 export interface Notice {text: string, kind: 'info' | 'alert' | 'good' | 'hint', x?: number, z?: number, t: number}
@@ -82,6 +101,15 @@ export class Game {
     demo: boolean
     /** the title screen's slow tour of the towns */
     attract = false
+    /**
+     * The view held still (the key art, a photo): no ticks, no effects, no frame asked for unless the camera moves, so
+     * the renderer can accumulate its frames (soft shadows, clean occlusion and light)
+     */
+    still = false
+    /** A fixed time of day (0 dawn … 0.8 dusk … 1 the next dawn), the key art's; unset: the day's clock */
+    timeOfDay?: number
+    /** The light through the day: colours as [day, golden hour, night], intensities as factors (the key art sets its own) */
+    lighting: Lighting = {...LIGHTING}
 
     constructor(readonly viewer: ThreeViewer, private _generators: RuntimeGeneratorPlugin, options: GameOptions | SaveData, public settings: Settings, public audio: Audio | null, demo = false) {
         this.demo = demo
@@ -100,6 +128,7 @@ export class Game {
         this.fog.enabled = !this.demo
         this.terrain = new TerrainView(v, w.map, this.fog)
         v.scene.addObject(this.terrain.mesh, {addToRoot: true})
+        v.scene.addObject(this.terrain.skirt, {addToRoot: true})
         v.scene.addObject(this.terrain.water, {addToRoot: true})
         this.nature = new NatureView(v, w, this.fog)
         // (a phone below high quality too: the European trees double the town's triangles)
@@ -162,6 +191,8 @@ export class Game {
         this.applySettings()
         v.addEventListener('preFrame', this._frame)
         await Promise.all([this.nature.load(), this.units.load(), this.meadow.load(this.nature.root)])
+        // woods on the land beyond the map: high quality on a computer only (a phone's triangles are spent in the town)
+        if (this.settings.quality === 'high' && !TOUCH) this.nature.addBeyond(this.terrain.woodsBeyond(1400))
         for (const b of w.buildings.values()) this.meadow.clear(b.tx, b.tz, b.w, b.h)
         this.ready = true
     }
@@ -184,7 +215,7 @@ export class Game {
         this.buildings.dispose()
         this.meadow.dispose()
         this.viewer.removeEventListener('preFrame', this._frame)
-        for (const o of [this.terrain.mesh, this.terrain.water, this.nature.root, this.units.root, this.buildings.root, this.fx.root, this.sun, this.fill]) {
+        for (const o of [this.terrain.mesh, this.terrain.skirt, this.terrain.water, this.nature.root, this.units.root, this.buildings.root, this.fx.root, this.sun, this.fill]) {
             o.removeFromParent()
         }
         this.viewer.setDirty()
@@ -199,6 +230,11 @@ export class Game {
         const dt = Math.min(0.1, (now - this._last) / 1000)
         this._last = now
         const w = this.world
+        if (this.still) {
+            // only a camera on the move redraws (its light, the figures' and buildings' detail by distance follow it)
+            if (!this.camera.settled) this.redrawStill(dt)
+            return
+        }
         if (!this.paused && w.winner === null) {
             this._acc += dt * this.speed
             const t0 = performance.now()
@@ -217,6 +253,20 @@ export class Game {
         this._frameMs.push(dt * 1000)
         if (this._frameMs.length > 120) this._frameMs.shift()
         if (this._tickMs.length > 120) this._tickMs.shift()
+        this.viewer.setDirty()
+    }
+
+    /** The still view drawn again as it stands (after a camera move, a change of the time of day): nothing moves on */
+    redrawStill(dt = 0) {
+        const w = this.world, me = w.players[this.me]
+        this.camera.update(dt)
+        this.fx.setCamera(this.viewer.scene.mainCamera)
+        const visible = (x: number, z: number) => this.reveal || this.demo || !!me.visible[Math.floor(z / TILE) * w.map.w + Math.floor(x / TILE)]
+        this.units.update(0, 1, w.time + this._acc, visible)
+        this.buildings.focus.set(this.camera.x, 0, this.camera.z)
+        this.buildings.camera.copy(this.viewer.scene.mainCamera.position)
+        this.buildings.update(0)
+        this._light(0)
         this.viewer.setDirty()
     }
 
@@ -302,6 +352,7 @@ export class Game {
 
     /** Where in the day it is (0 dawn … 0.8 dusk … 1 the next dawn): most of a day is day, the night short */
     dayPhase(): number {
+        if (this.timeOfDay !== undefined) return this.timeOfDay
         if (!this.settings.dayNight) return 0.32
         return ((this.world.time + DAY * 0.06) % DAY) / DAY
     }
@@ -336,24 +387,25 @@ export class Game {
         if (this.sun.shadowFrustum !== frustum) this.sun.shadowFrustum = frustum
         // the light's colours through the day (the Meadow waterfront's ramps, its light2: day, the golden hour, night):
         // the gold peaks with the sun just over the horizon
+        const L = this.lighting
         const gold = Math.exp(-Math.abs(Math.sin(sunElev) - 0.18) * 4.9) * (1 - night)
-        const tone = (out: Color, day: number, dusk: number, nightC: number) => out.set(day).lerp(this._c1.set(dusk), gold).lerp(this._c2.set(nightC), night)
-        tone(this.sun.color, 0xffe4bf, 0xff9948, 0x96bcff)
-        this.sun.intensity = Math.max(1.2, 5.81 - 2.21 * gold - 5.32 * night) * 0.72
-        tone(this.fill.color, 0xd5e6ff, 0xa8beec, 0x95b3df)
-        tone(this.fill.groundColor, 0xc6ad90, 0xe19261, 0x777185)
-        this.fill.intensity = 1.36 * (1 - 0.55 * night - 0.24 * gold) * 0.62
-        this.viewer.scene.environmentIntensity = 0.32 - night * 0.14
+        const tone = (out: Color, c: [ColorRepresentation, ColorRepresentation, ColorRepresentation]) => out.set(c[0]).lerp(this._c1.set(c[1]), gold).lerp(this._c2.set(c[2]), night)
+        tone(this.sun.color, L.sun)
+        this.sun.intensity = Math.max(1.2, 5.81 - 2.21 * gold - 5.32 * night) * L.sunIntensity
+        tone(this.fill.color, L.sky)
+        tone(this.fill.groundColor, L.ground)
+        this.fill.intensity = 1.36 * (1 - 0.55 * night - 0.24 * gold) * L.fillIntensity
+        this.viewer.scene.environmentIntensity = L.envIntensity - night * 0.14
         // the haze: its colour with the light, thinner as the view closes in (distance-adapted, as the waterfront)
         const fog = this.viewer.scene.fog as FogExp2 | null
         if (fog) {
-            tone(fog.color, 0xabb9c5, 0xe7a975, 0x344d71)
+            tone(fog.color, L.haze)
             const d = cam.distance
-            fog.density = 0.0042 / (1 + d * 0.006 + d * d * 4e-6)
+            fog.density = L.hazeDensity / (1 + d * 0.006 + d * d * 4e-6)
         }
         this.viewer.scene.setBackgroundColor('#' + (fog ? fog.color.getHexString() : 'c8d4de'))
         const tm = this.viewer.getPlugin(TonemapPlugin)
-        if (tm) { const e = Math.round((1.05 + night * 0.46) * 100) / 100; if (tm.exposure !== e) tm.exposure = e }
+        if (tm) { const e = Math.round((L.exposure + night * 0.46) * 100) / 100; if (tm.exposure !== e) tm.exposure = e }
         // windows glow only in the night (none by day)
         const lit = Math.round(Math.pow(night, 1.5) * 10) / 10
         if (lit !== this._glassLit) {

@@ -35,12 +35,13 @@ export class ChunkedInstances {
     private _where = new Map<number, {chunk: number, i: number}>()
     readonly root: Object3D
 
-    constructor(root: Object3D, private _parts: Part[], private _opts: {shadows?: boolean, receive?: boolean, colours?: boolean} = {}) {
+    constructor(root: Object3D, private _parts: Part[], private _opts: {shadows?: boolean, receive?: boolean, colours?: boolean, /** metres a chunk (default 64) */ chunk?: number} = {}) {
         this.root = root
     }
 
     private _chunkOf(x: number, z: number) {
-        return Math.floor(z / CHUNK) * 1024 + Math.floor(x / CHUNK)
+        const c = this._opts.chunk ?? CHUNK
+        return Math.floor(z / c) * 1024 + Math.floor(x / c)
     }
 
     private _make(capacity: number): InstancedMesh[] {

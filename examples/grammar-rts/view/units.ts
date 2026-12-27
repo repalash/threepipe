@@ -7,6 +7,7 @@ import {heightAt} from '../sim/map.js'
 import {hash3} from '../sim/rng.js'
 import type {ResourceNode, Unit, World} from '../sim/world.js'
 import type {WarFog} from './fog.js'
+import {dyedCloth} from './buildings.js'
 import {SkinnedCrowd} from './crowd.js'
 import {FigureCrowds, type FigureLook} from './figures.js'
 import {bit, type FigureKind, ITEM, teamCoat, WOOLS} from './figure-rig.js'
@@ -43,8 +44,11 @@ const ITEMS: Record<string, string> = {
 export const UNIT_CREDITS = 'people: the period figures of Palash Bansal\'s Meadow study (MIT; its clothes and joints, ported); the horse: Mesh2Motion (CC0); ' +
     'fallback characters, weapons, shields and engines: Kenney, Mini Characters and Castle Kit (CC0)'
 
-/** The period figures (figure-rig.ts): their size (1.73 m figures a little larger than life, to read from above, as the Kenney ones were), a rider's */
-const FIG = 1.13, RIDER = 1.0
+/**
+ * The period figures (figure-rig.ts): their size (1.73 m figures at life size: the key art's direction, the houses'
+ * doors and eaves set the scale; they read from afar by the distance upscale and their coats), a rider's
+ */
+const FIG = 1.0, RIDER = 1.0
 /** the camera's distance from which the lighter (far) figures are drawn */
 const FAR_FIGURES = 40
 /** A stride of the figures' walk: 1.264 m at their own size */
@@ -262,12 +266,13 @@ export class UnitsView {
     private _proc = new Map<string, PartBatch>()
     private _shown = new Map<number, Shown>()
     private _corpses: Corpse[] = []
-    private _team: Color[] = TEAM_COLOURS.map(c => new Color(c))
+    /** the owners' colours as dyed wool (buildings.ts dyedCloth: the key art's direction), not the interface's bright ones */
+    private _team: Color[] = TEAM_COLOURS.map(c => dyedCloth(c))
     private _tints = new Map<string, Color>()
     ready = false
     /** the camera's distance (game.ts sets it): people and horses are drawn larger as it pulls back, to read from afar */
     zoom: () => number = () => 16
-    /** the size people and horses are drawn at: 1 at the closest zoom (16 m), up to 1.35 from 60 m */
+    /** the size people and horses are drawn at: life size to 24 m, up to 1.25 from 80 m (the key art's direction) */
     private _upscale = 1
     private _far = false
 
@@ -453,7 +458,7 @@ export class UnitsView {
         if (!this.ready) return
         const w = this._world
         this.drawn = 0
-        this._upscale = 1 + 0.35 * Math.min(1, Math.max(0, (this.zoom() - 16) / 44))
+        this._upscale = 1 + 0.25 * Math.min(1, Math.max(0, (this.zoom() - 24) / 56))
         // the lighter figures from 40 m (a figure is then ~30 px tall: the small details are under a pixel)
         this._far = this.zoom() > FAR_FIGURES
         for (const u of w.units.values()) {

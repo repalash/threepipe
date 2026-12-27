@@ -1,5 +1,5 @@
 import {
-    CircleGeometry, Color, CylinderGeometry, Matrix4, MeshBasicMaterial, Object3D, PhysicalMaterial, Quaternion, type ThreeViewer, Vector3,
+    Color, CylinderGeometry, Matrix4, MeshBasicMaterial, Object3D, PhysicalMaterial, Quaternion, RingGeometry, type ThreeViewer, Vector3,
 } from 'threepipe'
 import {TILE} from '../sim/defs.js'
 import {heightAt} from '../sim/map.js'
@@ -66,6 +66,7 @@ export class NatureView {
 
     /** the lighter trees (low quality) */
     light = false
+    private _treeParts: Part[][] = []
 
     async load() {
         const load = async(list: {url: string, height: number}[]) => Promise.all(list.map(async a => {
@@ -85,6 +86,7 @@ export class NatureView {
             const m = p.material as any
             if (!m.userData.rtsWind) { m.registerMaterialExtensions?.([TREE_WIND]); m.userData.rtsWind = true }
         }
+        this._treeParts = trees
         this._trees = trees.map(p => new ChunkedInstances(this.root, p))
         this._stones = stones.map(p => new ChunkedInstances(this.root, p))
         this._ores = ores.map(p => new ChunkedInstances(this.root, p, {colours: true}))
@@ -94,10 +96,11 @@ export class NatureView {
         this._prepare({material: bark} as unknown as Part)
         const stump = new CylinderGeometry(0.22, 0.3, 0.45, 9).translate(0, 0.22, 0)
         this._stumps = new ChunkedInstances(this.root, [{geometry: stump, material: bark, matrix: new Matrix4()}])
-        const ripple = new MeshBasicMaterial({color: '#cfe6ea', transparent: true, opacity: 0.35, depthWrite: false})
+        const ripple = new MeshBasicMaterial({color: '#cfe6ea', transparent: true, opacity: 0.22, depthWrite: false})
         ripple.name = 'Ripples'
         this._prepare({material: ripple} as unknown as Part)
-        const ring = new CircleGeometry(1, 20).rotateX(-Math.PI / 2)
+        // (rings, not discs: a filled disc read as a marker of the interface, not a ripple)
+        const ring = new RingGeometry(0.82, 1, 24).rotateX(-Math.PI / 2)
         this._fish = new ChunkedInstances(this.root, [{geometry: ring, material: ripple, matrix: new Matrix4()}], {shadows: false, receive: false})
         this._ready = true
         for (const n of this._world.nodes.values()) this._addNode(n)
@@ -169,6 +172,20 @@ export class NatureView {
             this._fallen.add(n.id)
             this._stumps.add(-n.id, n.x, n.z, new Matrix4().compose(new Vector3(n.x, p.y, n.z), new Quaternion(), new Vector3(1, 1, 1).multiplyScalar(0.8 + hash3(n.id, 1, 1) * 0.5)))
         }
+    }
+
+    /**
+     * Woods on the land beyond the map (terrain.ts woodsBeyond): oaks and pines of the map's species, never cut, in
+     * chunks of 512 m (a few draws for all of them; the frustum culls little out there anyway), no shadows cast
+     */
+    addBeyond(points: Vector3[]) {
+        if (!this._trees.length || !this._treeParts.length) return
+        const kinds = [0, Math.min(3, this._treeParts.length - 1)]
+        const sets = kinds.map(k => new ChunkedInstances(this.root, this._treeParts[k], {chunk: 512, shadows: false}))
+        points.forEach((pt, k) => {
+            const r = hash3(k, 5, 11), s = 0.85 + hash3(k, 6, 11) * 0.6
+            sets[pt.y > 5 || r < 0.3 ? 1 : 0].add(-1e7 - k, pt.x, pt.z, new Matrix4().compose(pt, new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), r * 6.283), new Vector3(s, s, s)))
+        })
     }
 
     /** The world's events since the last frame that change the resources */

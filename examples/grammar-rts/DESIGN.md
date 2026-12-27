@@ -54,6 +54,20 @@ pennants checked, and the trackpad and controls fix (below). Dropped for the key
 readability scale values (1 → 1.35 with distance) and far-figure distance (40 m) may change with the target's unit
 scale; tree LODs not started.
 
+**Key art** (pass 12, 2026-12-27; the target the game is made to match): examples/grammar-rts/keyart/ (page),
+keyart/shots.ts (the authored world and six shots), keyart/ART-DIRECTION.md (the decisions, the light table, what is
+short of the bar), tools/keyart.mjs (GPU render: PNG a shot + contact sheet). Renders: tmp/keyart/final (the six
+1920×1080 PNGs, contact.jpg); before: tmp/keyart/r1 (`*-game.png`: the game's look as it was). Game support added:
+`Game.still` (hold the view; only a camera move redraws, so frames accumulate), `Game.timeOfDay`, `Game.lighting`
+(the light ramps as data, `LIGHTING` = the old values), `RtsCamera.settled`, `TerrainView.grassUniforms`. Changed in
+the game itself (the art direction): the land beyond the map (terrain.ts `skirt`, woods there: `woodsBeyond`,
+nature.ts `addBeyond`), people at life size (`FIG` 1.0, upscale ×1 to 24 m → ×1.25 at 80 m), the owner's colour as a
+dyed cloth (buildings.ts `dyedCloth`: banners, shutters, figures), clay tiles toned down (palette `Tile`, weather `fade`
+new in generators weather.ts), banks narrower and muddier, darker water, fish ripples as rings. Not adopted yet (the
+key art sets them): the light table, the grass grade, the lower pitch curve. Open for Palash: the flag on every house
+and on every wall pier/post (tests grammars-civic/works hold "a banner at every age"; the key art suggests the owner's
+colour on shutters, doors and people instead), the woods' cost (below), SSGI darkening (ART-DIRECTION.md).
+
 **Controls** (pass 11, Palash could not pan with a Mac trackpad): a trackpad's two-finger scroll pans (the ground
 follows the fingers), a pinch (wheel + ctrlKey) zooms, a mouse wheel zooms; told apart in view/camera.ts
 `wheelSource` (deltaMode lines → wheel; deltaX or a fraction → trackpad; whole steps ≥ 50 px → wheel; else the device

@@ -1,6 +1,6 @@
 import {
     BufferAttribute, BufferGeometry, Color, DataTexture, type ITexture, Mesh, type MaterialExtension, PhysicalMaterial, PlaneGeometry, RepeatWrapping, RGBAFormat,
-    LinearFilter, SRGBColorSpace, type Texture, type ThreeViewer, UnsignedByteType,
+    LinearFilter, SRGBColorSpace, type Texture, type ThreeViewer, UnsignedByteType, Vector3,
 } from 'threepipe'
 import {TILE} from '../sim/defs.js'
 import {type GameMap, Ground} from '../sim/map.js'
@@ -48,7 +48,7 @@ const WATER_NORMAL = `
 const WATER_COLOR = `
 {
     float wDepth = texture2D(waterDepth, (vWaterWorld.xz / 2.0 + 0.5) / waterSize).r * 4.0;
-    vec3 wShallow = vec3(0.20, 0.29, 0.22), wDeep = vec3(0.025, 0.095, 0.12);
+    vec3 wShallow = vec3(0.15, 0.2, 0.15), wDeep = vec3(0.026, 0.06, 0.066);
     diffuseColor.rgb = mix(wShallow, wDeep, smoothstep(0.05, 2.2, wDepth));
     // foam: a broken line at the bank, moving
     float wFoam = (1.0 - smoothstep(0.01, 0.09, wDepth)) * smoothstep(0.55, 0.8, waterNoise(vWaterWorld.xz * 2.3 + vec2(waterTime * 0.4, -waterTime * 0.25)));
@@ -104,6 +104,8 @@ uniform sampler2D terrainSoil;
 uniform vec3 terrainSand;
 uniform vec3 terrainPath;
 uniform float terrainWater;
+uniform vec3 terrainGrassTint;
+uniform float terrainGrassSat;
 float terrainHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float terrainNoise(vec2 p) {
     vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
@@ -128,6 +130,8 @@ const FRAGMENT = /* glsl */`
     vec3 dry = terrainTwice(terrainGrass, tp, 2.1) * 1.02;
     float dryness = smoothstep(0.55, 0.85, meso) * 0.55 + smoothstep(0.6, 0.9, macro) * 0.25;
     vec3 g = mix(lush, dry, dryness);
+    // the grass's grade (the art direction's: less saturated, a little olive)
+    g = mix(vec3(dot(g, vec3(0.3, 0.59, 0.11))), g, terrainGrassSat) * terrainGrassTint;
     g *= mix(vec3(0.97, 1.02, 0.94), vec3(1.05, 1.0, 0.9), macro) * (0.9 + 0.2 * micro);
     float gh = dot(g, vec3(0.3, 0.59, 0.11)) * 2.2;
     vec3 d = terrainTwice(terrainDirt, tp, 2.07) * (0.92 + 0.16 * micro);
@@ -157,6 +161,8 @@ const FRAGMENT = /* glsl */`
 
 export class TerrainView {
     readonly mesh: Mesh
+    /** the land beyond the map, out to the haze */
+    readonly skirt: Mesh
     readonly water: Mesh
     readonly geometry: BufferGeometry
     private _splat: Float32Array
@@ -164,6 +170,9 @@ export class TerrainView {
     private _troddenAttr: BufferAttribute
     material: PhysicalMaterial
     private _plain: DataTexture[] = []
+    /** the grass's grade: a tint (linear) and a saturation */
+    readonly grassTint = new Color(1, 1, 1)
+    grassUniforms!: {tint: {value: Color}, saturation: {value: number}}
     /** the water's uniforms (its time set each frame: game.ts) */
     waterUniforms!: {waterTime: {value: number}, waterDepth: {value: Texture}, waterSize: {value: number[]}}
 
@@ -212,9 +221,11 @@ export class TerrainView {
         }
         const uniforms = {
             terrainGrass: {value: plain('#7d8f4e')}, terrainLush: {value: plain('#6f8f45')}, terrainDirt: {value: plain('#8a7559')}, terrainRock: {value: plain('#86827a')}, terrainSoil: {value: plain('#6e5d4b')},
-            terrainSand: {value: new Color('#cdb88f').convertSRGBToLinear()}, terrainPath: {value: new Color('#9a8264').convertSRGBToLinear()},
+            terrainSand: {value: new Color('#a99b7c').convertSRGBToLinear()}, terrainPath: {value: new Color('#9a8264').convertSRGBToLinear()},
             terrainWater: {value: map.waterLevel},
+            terrainGrassTint: {value: this.grassTint}, terrainGrassSat: {value: 1},
         }
+        this.grassUniforms = {tint: uniforms.terrainGrassTint, saturation: uniforms.terrainGrassSat}
         this.material = new PhysicalMaterial({color: '#ffffff', roughness: 0.96, metalness: 0, vertexColors: true})
         this.material.name = 'Terrain'
         this.material.userData.disposeOnIdle = false
@@ -235,6 +246,10 @@ export class TerrainView {
         this.mesh.receiveShadow = true
         this.mesh.castShadow = true
         this.mesh.userData.userSelectable = false
+        this.skirt = new Mesh(this._skirtGeometry(), this.material)
+        this.skirt.name = 'Land beyond'
+        this.skirt.receiveShadow = true
+        this.skirt.userData.userSelectable = false
 
         // the grass images (the ground shows colours until they load)
         for (const [key, url] of Object.entries(GRASS)) {
@@ -271,7 +286,7 @@ export class TerrainView {
         wg.rotateX(-Math.PI / 2)
         wg.translate(size / 2, map.waterLevel - 0.15, size / 2)
         // (the sky's reflection stronger on the water than on the land: the scene's environment is turned down)
-        const wm = new PhysicalMaterial({color: '#ffffff', roughness: 0.05, metalness: 0, transparent: true, opacity: 1, envMapIntensity: 3})
+        const wm = new PhysicalMaterial({color: '#ffffff', roughness: 0.05, metalness: 0, transparent: true, opacity: 1, envMapIntensity: 2})
         wm.name = 'Water'
         wm.userData.disposeOnIdle = false
         // the depth under the water per tile corner (0..4 m in a byte), for its colour, clarity and foam
@@ -305,6 +320,92 @@ export class TerrainView {
         this.water.userData.userSelectable = false
     }
 
+    /**
+     * The land beyond the map, out to the haze (a low view saw the map end in a sea): rings of vertices along rays from
+     * the map's centre through each corner of its edge (the first ring the edge itself, so the two meet without a
+     * crack), the ground going from the edge's height to low rolling country rising gently to far hills; where the edge
+     * is under water the river runs on out. Grass and meadow, sand by the water; the terrain's own material
+     */
+    private _skirtGeometry(): BufferGeometry {
+        const m = this.map, W = m.w + 1, size = m.w * TILE, c = size / 2
+        const perm = permutation(m.seed + 91)
+        // the edge's corners in order round the map
+        const edge: number[] = []
+        for (let x = 0; x < m.w; x++) edge.push(x, 0)
+        for (let z = 0; z < m.h; z++) edge.push(m.w, z)
+        for (let x = m.w; x > 0; x--) edge.push(x, m.h)
+        for (let z = m.h; z > 0; z--) edge.push(0, z)
+        const N = edge.length / 2
+        const RINGS = [0, 3, 8, 16, 28, 45, 70, 105, 150, 210, 290, 400, 560]
+        const K = RINGS.length
+        let mean = 0
+        for (const h of m.heights) mean += Math.max(h, m.waterLevel)
+        mean /= m.heights.length
+        const pos = new Float32Array(N * K * 3), splat = new Float32Array(N * K * 4), col = new Float32Array(N * K * 3)
+        for (let i = 0; i < N; i++) {
+            const ex = edge[i * 2], ez = edge[i * 2 + 1]
+            const x0 = ex * TILE, z0 = ez * TILE, h0 = m.heights[ez * W + ex]
+            const dl = Math.hypot(x0 - c, z0 - c), dx = (x0 - c) / dl, dz = (z0 - c) / dl
+            const wet = h0 < m.waterLevel
+            for (let k = 0; k < K; k++) {
+                const d = RINGS[k], x = x0 + dx * d, z = z0 + dz * d
+                const far = perlin2(perm, x / 60, z / 60) * 5 + perlin2(perm, x / 23 + 7, z / 23) * 1.6 + Math.max(0, d - 120) * 0.05
+                const t = Math.min(1, d / 90)
+                let h = h0 + (mean + far - h0) * t * t * (3 - 2 * t)
+                // a river leaving the map: its bed stays under the water
+                if (wet) h = Math.min(h, m.waterLevel - 0.6 - Math.min(1.5, d * 0.05))
+                const j = i * K + k
+                pos.set([x, h, z], j * 3)
+                const n = perlin2(perm, x / 31 + 20, z / 31)
+                const sand = h < m.waterLevel + 0.35 ? 1 : 0
+                const g = Math.max(0, 1 - sand), dirt = Math.max(0, n * 0.8) * g
+                splat.set([g - dirt, dirt, 0, sand], j * 4)
+                col.set([0.96, 0.98, 0.94], j * 3)
+            }
+        }
+        const idx: number[] = []
+        for (let i = 0; i < N; i++) {
+            const a = i, b = (i + 1) % N
+            for (let k = 0; k < K - 1; k++) idx.push(a * K + k, b * K + k, a * K + k + 1, b * K + k, b * K + k + 1, a * K + k + 1)
+        }
+        this._skirtShape = {N, K, rings: RINGS}
+        const g = new BufferGeometry()
+        g.setAttribute('position', new BufferAttribute(pos, 3))
+        g.setAttribute('splat', new BufferAttribute(splat, 4))
+        g.setAttribute('trodden', new BufferAttribute(new Float32Array(N * K), 1))
+        g.setAttribute('color', new BufferAttribute(col, 3))
+        g.setIndex(idx)
+        g.computeVertexNormals()
+        g.computeBoundingSphere()
+        return g
+    }
+
+    private _skirtShape = {N: 0, K: 0, rings: [] as number[]}
+
+    /**
+     * Points on the land beyond the map for woods: `n` tries over its quads out to `reach` metres, kept where a slow
+     * noise makes woodland (clumps and belts) and the ground is dry (each a point in a quad, between its corners)
+     */
+    woodsBeyond(n: number, reach = 320, seed = 3): Vector3[] {
+        const {N, K, rings} = this._skirtShape
+        const p = (this.skirt.geometry.getAttribute('position') as BufferAttribute).array as Float32Array
+        const perm = permutation(this.map.seed + 17 + seed)
+        const kMax = Math.max(2, rings.findIndex(r => r > reach))
+        const out: Vector3[] = []
+        for (let t = 0; t < n; t++) {
+            const i = Math.floor(hash3(t, 1, seed) * N), k = 1 + Math.floor(hash3(t, 2, seed) * (kMax - 1))
+            const u = hash3(t, 3, seed), v = hash3(t, 4, seed)
+            const a = (i * K + k) * 3, b = (((i + 1) % N) * K + k) * 3, c = (i * K + k + 1) * 3, d = (((i + 1) % N) * K + k + 1) * 3
+            const at = (o: number) => (p[a + o] * (1 - u) + p[b + o] * u) * (1 - v) + (p[c + o] * (1 - u) + p[d + o] * u) * v
+            const x = at(0), y = at(1), z = at(2)
+            if (y < this.map.waterLevel + 0.6) continue
+            const wood = perlin2(perm, x / 70, z / 70) + perlin2(perm, x / 19 + 4, z / 19) * 0.35
+            if (wood < 0.08) continue
+            out.push(new Vector3(x, y - 0.25, z))
+        }
+        return out
+    }
+
     /** Ground weights and tints from the map: grass, dirt (meadow, slopes), rock (steep), sand (shore) */
     computeLook() {
         const m = this.map, W = m.w + 1, H = m.h + 1
@@ -331,7 +432,7 @@ export class TerrainView {
                     if (tx < 0 || tz < 0 || tx >= m.w || tz >= m.h || m.ground[tz * m.w + tx] !== Ground.Water) continue
                     near = Math.min(near, Math.max(Math.abs(dx + 0.5), Math.abs(dz + 0.5)))
                 }
-                if (near < 3) sand += near < 1.6 ? 2.5 : 0.9
+                if (near < 3) sand += near < 1.6 ? 1.3 : 0.35
             }
             const s = grass + dirt + rock + sand
             this._splat.set([grass / s, dirt / s, rock / s, sand / s], i * 4)

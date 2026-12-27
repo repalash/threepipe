@@ -683,11 +683,12 @@
    "color": "#a8553a",
    "rotate": 90,
    "scale": 2.5,
-   "tint": "#e8b8a0",
+   "tint": "#c8a090",
    "url": "https://files.threepipe.org/a/c1b03343940563ec/clay_roof_tiles_02.pmat",
    "weather": {
-    "edges": 0.3,
-    "vary": 0.35,
+    "edges": 0.4,
+    "fade": 0.4,
+    "vary": 0.6,
     "varyScale": 3
    }
   },
