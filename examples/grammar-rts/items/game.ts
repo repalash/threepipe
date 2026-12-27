@@ -15,8 +15,8 @@ import {GROVE} from './town.js'
 
 /** where a thing stands no grass grows through it: its own shape about 0, 0, and how far that reaches */
 const CLEAR: Record<string, [Outline, number]> = {
-    'town-centre': [box(0, 0, 14.6, 13), 9.9], 'berry-bush': [circle(0, 0, 0.4), 0.6], 'stone-outcrop': [circle(0, 0, 1.3), 1.5],
-    'cottage': [box(0, -0.2, 7.9, 6.2), 5.4], 'garden-path': [box(0, 0, 1.2, 4.7), 2.6], 'paved-lane': [box(0, 0, 44, 2.3), 22.2], 'cabbage-bed': [box(0, 0, 3.05, 1.95), 2],
+    'berry-bush': [circle(0, 0, 0.4), 0.6], 'stone-outcrop': [circle(0, 0, 1.3), 1.5],
+    'garden-path': [box(0, 0, 1.2, 4.7), 2.6], 'paved-lane': [box(0, 0, 44, 2.3), 22.2], 'cabbage-bed': [box(0, 0, 3.05, 1.95), 2],
     'water-barrel': [both(circle(0, -0.4, 0.36), circle(0, 0.4, 0.36)), 1], 'wood-pile': [box(0, 0, 1.4, 1.45), 1.2], 'flower-pot': [circle(0, 0, 0.28), 0.5],
 }
 /** a shape put at a place, turned as a thing there is */
@@ -28,7 +28,6 @@ const WHOLE: Record<string, () => Promise<Object3D> | Object3D> = {'garden-fence
 const GIVES: Record<string, {what: What, amount: string, wide: number, parts?: [x: number, z: number, size: number, turn: number][]}> = {
     'small-tree': {what: 'wood', amount: 'tree', wide: 0.9}, 'tree-grove': {what: 'wood', amount: 'tree', wide: 0.9, parts: GROVE}, 'berry-bush': {what: 'food', amount: 'bush', wide: 1.7}, 'stone-outcrop': {what: 'stone', amount: 'outcrop', wide: 3.2},
 }
-const TOWN = {wide: 14.5, deep: 12.9}
 /** a square of the map one has seen or not: so many metres */
 const SQUARE = 2
 
@@ -38,6 +37,8 @@ export class Game {
     moved: Record<string, Place[]> = {}
     /** each thing as made: the first of them is it, the others its copies */
     private _ones = new Map<string, Object3D>()
+    /** what each house was built by */
+    private _by = new Map<string, string>()
     private _things = new Map<string, Object3D>()
     private _turn = 0
     private _folk?: Folk
@@ -135,12 +136,16 @@ export class Game {
     }
     seen(x: number, z: number): boolean { const size = this._field.land.like.size, n = Math.round(size / SQUARE), c = (v: number) => Math.max(0, Math.min(n - 1, Math.floor((v + size / 2) / SQUARE))); return !!this._seen[c(z) * n + c(x)] }
 
+    /** the ground a house stands on: its walls and a little more */
+    private _floor(id: 'town-centre' | 'cottage') { return {wide: this._table.number(id, 'width') + 0.75, deep: this._table.number(id, 'depth') + 0.75} }
+    private _clearing(id: string): [Outline, number] | undefined { if (id !== 'town-centre' && id !== 'cottage') return CLEAR[id]; const {wide, deep} = this._floor(id); return [box(0, 0, wide, deep), Math.hypot(wide, deep) / 2 + 0.3] }
+
     /** what one walks round */
     private _close() {
         const s = this.play.state, boxes = s.sources.filter(o => o.left > 0).map(o => ({x: o.x, z: o.z, wide: o.wide, deep: o.wide})), w = this._field.land.water
         if (s.town) boxes.push({x: s.town.x, z: s.town.z, wide: s.town.wide, deep: s.town.deep})
         const house = this.has('cottage') ? this.places('cottage')[0] : null
-        if (house) boxes.push({x: house[0], z: house[1], wide: 8.2, deep: 6.6})
+        if (house) boxes.push({x: house[0], z: house[1], wide: this._floor('cottage').wide + 0.6, deep: this._floor('cottage').deep + 0.6})
         this.play.close(boxes, w ? (x, z) => Math.abs(x - w.at[0]) < w.side / 2 && Math.abs(z - w.at[1]) < w.side / 2 && this._field.land.height(x, z) < w.level + 0.05 : undefined)
     }
 
@@ -151,8 +156,8 @@ export class Game {
             for (const [part, [a, b]] of (g.parts ?? [[0, 0, 1, 0]] as typeof GROVE).entries()) sources.push({item, index, part, what: g.what, wide: g.wide, left: t.number('gathering-rule', g.amount), x: x + Math.cos(turn) * a + Math.sin(turn) * b, z: z - Math.sin(turn) * a + Math.cos(turn) * b})
         })
         // (a town centre turned by a quarter: as wide as it was deep)
-        const turn = at?.[2] ?? 0, across = Math.abs(Math.sin(turn)) > 0.7
-        this.play.restart({villagers: this.has('villager') ? Math.round(t.number('villager', 'count')) : 0, scouts: this.has('scout') ? Math.round(t.number('scout', 'count')) : 0, sources, town: at && {x: at[0], z: at[1], wide: across ? TOWN.deep : TOWN.wide, deep: across ? TOWN.wide : TOWN.deep, turn}})
+        const {wide, deep} = this._floor('town-centre'), turn = at?.[2] ?? 0, across = Math.abs(Math.sin(turn)) > 0.7
+        this.play.restart({villagers: this.has('villager') ? Math.round(t.number('villager', 'count')) : 0, scouts: this.has('scout') ? Math.round(t.number('scout', 'count')) : 0, sources, town: at && {x: at[0], z: at[1], wide: across ? deep : wide, deep: across ? wide : deep, turn}})
         this._gone = '-'
         this._seen.fill(0)
         this._look = 0
@@ -166,7 +171,7 @@ export class Game {
         f.grains.root.visible = !all || this.has('sand-grains')
         f.compose({sand: !all || this.has('sand-soil'), pond: all && this.has('pond') && this.places('pond').length ? [this.places('pond')[0][0], this.places('pond')[0][1]] : null})
         for (const [id, o] of this._things) o.visible = inside.includes(id)
-        f.clear(inside.flatMap(id => CLEAR[id] ? this.places(id).map(p => ({of: put(CLEAR[id][0], p), about: [p[0], p[1], CLEAR[id][1]] as [number, number, number]})) : []))
+        f.clear(inside.flatMap(id => { const c = this._clearing(id); return c ? this.places(id).map(p => ({of: put(c[0], p), about: [p[0], p[1], c[1]] as [number, number, number]})) : [] }))
         if (all && !world) {
             if (!this._folk && (this.has('villager') || this.has('scout'))) {
                 const p = new People(this._viewer)
@@ -174,21 +179,26 @@ export class Game {
                 this.root.add(p.root)
             }
             // what the game starts with has changed: it begins again
-            const t = this._table, start = JSON.stringify([...Object.keys(GIVES), 'town-centre', 'cottage'].map(id => this.has(id) && this.places(id)).concat([this.has('villager') && t.number('villager', 'count'), this.has('scout') && t.number('scout', 'count'), this.has('starting-stock-rule') && JSON.stringify(t.get('starting-stock-rule').settings), ...['tree', 'bush', 'outcrop'].map(k => t.number('gathering-rule', k)), String(this.has('pond') && this.places('pond'))] as any))
+            const t = this._table, start = JSON.stringify([...Object.keys(GIVES), 'town-centre', 'cottage'].map(id => this.has(id) && this.places(id)).concat([this.has('villager') && t.number('villager', 'count'), this.has('scout') && t.number('scout', 'count'), this.has('starting-stock-rule') && JSON.stringify(t.get('starting-stock-rule').settings), ...['tree', 'bush', 'outcrop'].map(k => t.number('gathering-rule', k)), String(this.has('pond') && this.places('pond')), ...(['town-centre', 'cottage'] as const).map(id => this.has(id) && JSON.stringify(this._floor(id)))] as any))
             if (start !== this._start) { this._start = start; this.begin() }
         }
         if (this._folk) this._folk.people.root.visible = all && !world
         for (const id of inside) {
+            // (a house of other measures is another house)
+            const by = id === 'cottage' || id === 'town-centre' ? JSON.stringify(this._table.get(id).settings) : ''
+            if (by !== (this._by.get(id) ?? '')) { this._by.set(id, by); this._ones.delete(id); this._things.get(id)?.clear() }
             if (!this._ones.has(id)) {
                 const one = await (WHOLE[id]?.() ?? preview(this._table.get(id), this._table).then(p => p.object))
                 if (!one) continue
                 if (!this._ones.has(id)) {
                     one.traverse(c => { if ((c as any).isMesh) c.castShadow = c.receiveShadow = true })
                     this._ones.set(id, one)
-                    const o = new Object3D()
-                    o.name = id
-                    this._things.set(id, o)
-                    this.root.add(o)
+                    if (!this._things.has(id)) {
+                        const o = new Object3D()
+                        o.name = id
+                        this._things.set(id, o)
+                        this.root.add(o)
+                    }
                 }
             }
             if (me !== this._turn) return

@@ -69,7 +69,11 @@ async function init() {
     const OUTDOORS = new Set(['field', 'world', 'camera-view', 'gablecrown'])
     const LIGHT = new Set(['sun-light', 'sky-light', 'camera-view'])
     let soon = false, late = false
-    const follow = (id: string) => { if (LIGHT.has(id)) { apply(); return } late = true; if (soon) return; soon = true; requestAnimationFrame(() => { soon = false; if (orbit.on) itself(); else if (paperOn) { face.look(); paper() } if (at.steps) el('steps').replaceChildren(make('h2', '', 'Its steps'), steps(at)) }) }
+    const follow = (id: string) => { if (HOUSE.includes(id) && orbit.on) { rebuild(); return } if (LIGHT.has(id)) { apply(); return } late = true; if (soon) return; soon = true; requestAnimationFrame(() => { soon = false; if (orbit.on) itself(); else if (paperOn) { face.look(); paper() } if (at.steps) el('steps').replaceChildren(make('h2', '', 'Its steps'), steps(at)) }) }
+    /** a house takes the kit a moment: built again when a slider rests or is let go, the newest numbers last */
+    const HOUSE = ['cottage', 'town-centre']
+    let building = 0
+    const rebuild = () => { clearTimeout(building); building = window.setTimeout(() => void show(true), 90) }
     const settle = () => { if (late && !orbit.on) { late = false; apply() } }
     let due = false
     const apply = () => { if (due) return; due = true; requestAnimationFrame(() => { due = false; field.apply(); face.forget(); face.look(); lens(); if (orbit.on) itself(); else void game.sync(everything, !inGame && at.id === 'world') }) }
@@ -361,7 +365,8 @@ async function init() {
         near()
     }
 
-    async function show() {
+    /** `again`: the same item, only built anew: the camera stays */
+    async function show(again = false) {
         const me = ++turn
         const p = await preview(at, table).catch(e => { console.error(e); return {far: 30, note: 'It did not load'} as Awaited<ReturnType<typeof preview>> })
         if (me !== turn) return
@@ -389,8 +394,8 @@ async function init() {
             const s = game.seenIn(at.id), now = s ? game.where(s) : null, there = now ? [now] : s ? game.places(s).slice(spotted) : undefined
             controls.flyTo(there?.length && s ? eye({...p, at: [there[0][0] + (LOOK[s]?.[0] ?? 0), there[0][1] + (LOOK[s]?.[1] ?? 0)], far: Math.max(p.far, s === at.id ? 0 : 16)}, shown ? tall : 1) : eye(p, shown ? tall : 1), true)
         }
-        from = null
-        fresh = true
+        if (!again) from = null
+        fresh = !again
         viewer.renderManager.resetShadows()
         viewer.setDirty()
         inside()

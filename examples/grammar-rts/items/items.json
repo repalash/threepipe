@@ -1956,9 +1956,9 @@
    "id": "town-centre",
    "name": "Town centre",
    "kind": "thing",
-   "from": "scene",
+   "from": "table",
    "says": "The main building: new villagers come from here, and what is gathered goes in.",
-   "see": "The whole town centre, about fourteen metres wide, its flag before the door.",
+   "see": "The whole town centre, its flag before the door. Change its measures and it is built anew.",
    "made": [
     {
      "item": "town-centre-base"
@@ -1967,8 +1967,7 @@
      "item": "town-centre-wall"
     },
     {
-     "item": "town-centre-window",
-     "count": 51
+     "item": "town-centre-window"
     },
     {
      "item": "town-centre-door"
@@ -1977,8 +1976,7 @@
      "item": "town-centre-roof"
     },
     {
-     "item": "town-centre-chimney",
-     "count": 2
+     "item": "town-centre-chimney"
     },
     {
      "item": "town-centre-tower"
@@ -1987,10 +1985,90 @@
      "item": "player-flag"
     }
    ],
+   "settings": {
+    "width": {
+     "value": 13.8,
+     "min": 8,
+     "max": 24,
+     "step": 0.1,
+     "label": "How wide",
+     "unit": "m"
+    },
+    "depth": {
+     "value": 12.2,
+     "min": 6,
+     "max": 16,
+     "step": 0.1,
+     "label": "How deep",
+     "unit": "m"
+    },
+    "floors": {
+     "value": 2,
+     "min": 1,
+     "max": 4,
+     "step": 1,
+     "label": "Floors"
+    },
+    "height": {
+     "value": 3.65,
+     "min": 2.4,
+     "max": 5,
+     "step": 0.05,
+     "label": "How high a floor is",
+     "unit": "m"
+    },
+    "rise": {
+     "value": 5,
+     "min": 0.8,
+     "max": 8,
+     "step": 0.05,
+     "label": "How high the roof is",
+     "unit": "m"
+    },
+    "wealth": {
+     "value": 0.64,
+     "min": 0,
+     "max": 1,
+     "step": 0.01,
+     "label": "How well off: more windows, finer work"
+    },
+    "age": {
+     "value": 0,
+     "min": 0,
+     "max": 400,
+     "step": 5,
+     "label": "How old",
+     "unit": "years"
+    },
+    "condition": {
+     "value": "new",
+     "options": [
+      "new",
+      "worn",
+      "damaged",
+      "ruin"
+     ],
+     "label": "Condition"
+    },
+    "progress": {
+     "value": 1,
+     "min": 0,
+     "max": 1,
+     "step": 0.05,
+     "label": "How far it is built"
+    },
+    "seed": {
+     "value": 16,
+     "min": 1,
+     "max": 60,
+     "step": 1,
+     "label": "Another one like it"
+    }
+   },
    "code": {
     "type": "Mesh",
-    "is": "Mesh objects, one for each material, from the building kit",
-    "object": "Mesh",
+    "is": "A grammar: rules that divide a box into floors, walls, windows and a roof, run anew for other numbers",
+    "object": "townHall",
     "file": "items/town.ts"
    }
   },
@@ -2316,9 +2394,9 @@
    "id": "cottage",
    "name": "Cottage",
    "kind": "thing",
-   "from": "scene",
-   "says": "A house for a family. Still one piece: its walls, windows, door and roof are to become items of their own.",
-   "see": "The whole house, without its garden. The names are its materials: its walls, roof and door are not items yet.",
+   "from": "table",
+   "says": "A house for a family, built by a grammar from these numbers. Its walls, windows, door and roof are to become items of their own.",
+   "see": "The whole house. Change its measures below and it is built anew. The names are its materials.",
    "made": [
     {
      "item": "house-timber"
@@ -2345,14 +2423,91 @@
      "item": "window-glass"
     }
    ],
-   "scene": {
-    "cottage": "house"
+   "settings": {
+    "width": {
+     "value": 7.2,
+     "min": 5,
+     "max": 16,
+     "step": 0.1,
+     "label": "How wide",
+     "unit": "m"
+    },
+    "depth": {
+     "value": 4.9,
+     "min": 4,
+     "max": 12,
+     "step": 0.1,
+     "label": "How deep",
+     "unit": "m"
+    },
+    "floors": {
+     "value": 1,
+     "min": 1,
+     "max": 4,
+     "step": 1,
+     "label": "Floors"
+    },
+    "height": {
+     "value": 2.7,
+     "min": 2.4,
+     "max": 5,
+     "step": 0.05,
+     "label": "How high a floor is",
+     "unit": "m"
+    },
+    "rise": {
+     "value": 3.62,
+     "min": 0.8,
+     "max": 8,
+     "step": 0.05,
+     "label": "How high the roof is",
+     "unit": "m"
+    },
+    "wealth": {
+     "value": 0.43,
+     "min": 0,
+     "max": 1,
+     "step": 0.01,
+     "label": "How well off: more windows, finer work"
+    },
+    "age": {
+     "value": 105,
+     "min": 0,
+     "max": 400,
+     "step": 5,
+     "label": "How old",
+     "unit": "years"
+    },
+    "condition": {
+     "value": "new",
+     "options": [
+      "new",
+      "worn",
+      "damaged",
+      "ruin"
+     ],
+     "label": "Condition"
+    },
+    "progress": {
+     "value": 1,
+     "min": 0,
+     "max": 1,
+     "step": 0.05,
+     "label": "How far it is built"
+    },
+    "seed": {
+     "value": 13,
+     "min": 1,
+     "max": 60,
+     "step": 1,
+     "label": "Another one like it"
+    }
    },
    "code": {
     "type": "Mesh",
-    "is": "Mesh objects, one for each material, made by ChatGPT's building kit",
-    "object": "BatchedMesh",
-    "file": "https://files.threepipe.org/a/2382c1500b51f6f5/building.js"
+    "is": "A grammar: rules that divide a box into floors, walls, windows and a roof, run anew for other numbers",
+    "object": "house",
+    "file": "looklab/hall.ts"
    }
   },
   {

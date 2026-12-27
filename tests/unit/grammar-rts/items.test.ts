@@ -51,7 +51,8 @@ describe('the table', () => {
         expect(() => new Table({items: [base('a', {stage: 'done' as never})]})).toThrow(/no stage done/)
     })
     test('what is built is made of what is built, but for the game, which is under way', () => {
-        for (const i of data.items) if (i.from === 'table' && i.id !== 'gablecrown') for (const m of i.made ?? []) expect(t.get(m.item).from, i.id + ' > ' + m.item).toBe('table')
+        // (the kit's houses are built by the table's numbers, of the kit's own materials)
+        for (const i of data.items) if (i.from === 'table' && !['gablecrown', 'cottage', 'town-centre'].includes(i.id)) for (const m of i.made ?? []) expect(t.get(m.item).from, i.id + ' > ' + m.item).toBe('table')
     })
     test('a picture names the parts of its item, and nothing that is none', () => {
         // (named by the picture itself: items/alone.ts; and those with a place in the field for a picture)

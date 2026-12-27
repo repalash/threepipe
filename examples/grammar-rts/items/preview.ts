@@ -6,7 +6,7 @@ import {board, flag} from '../looklab/scene.js'
 import {dressMaterial, KIND, type Surface} from '../looklab/style.js'
 import {POND_AT, SAND_AT} from '../field/land.js'
 import type {Item, Table} from './table.js'
-import {berry, berryBush, boulder, flag as playerFlag, GROVE, outcrop, townHall, townPart} from './town.js'
+import {berry, berryBush, boulder, cottage as kitCottage, flag as playerFlag, GROVE, outcrop, townHall, townPart} from './town.js'
 
 // An item to look at, standing in the field: what is built shows as the field itself, from as near as it needs; what is
 // still the cottage scene's is taken from there. Small things are shown larger, and say so.
@@ -74,24 +74,21 @@ export const stones = (rows: number, wide: number) => {
     return t.mesh('Flagstones', STONE())
 }
 
+/** a holder for a building there is one of */
+const shared = (it: Object3D) => { const o = new Object3D(); o.userData.shares = {it, whole: true}; hold(o); return o }
 /** the ones made here, of the scene's own parts */
 const MADE: Record<string, (t: Table) => Shown | Promise<Shown>> = {
-    'town-centre-base': async() => ({object: await townPart('base'), far: 40}),
-    'town-centre-wall': async() => ({object: await townPart('wall'), far: 40}),
-    'town-centre-window': async() => ({object: await townPart('window'), far: 40}),
-    'town-centre-door': async() => ({object: await townPart('door'), far: 40}),
-    'town-centre-roof': async() => ({object: await townPart('roof'), far: 40}),
-    'town-centre-chimney': async() => ({object: await townPart('chimney'), far: 40}),
-    'town-centre-tower': async() => ({object: await townPart('tower'), far: 40}),
-    'town-centre': async t => {
-        const it = await townHall(), own = new Object3D()
-        if (!it.userData.flag) { const f = playerFlag(t); f.position.set(4.6, 0, -8.6); it.userData.flag = f; it.add(f) }
-        own.userData.shares = {it, whole: true}
-        hold(own)
-        return {object: own, far: 62}
-    },
+    'town-centre-base': async t => ({object: await townPart('base', t), far: 40}),
+    'town-centre-wall': async t => ({object: await townPart('wall', t), far: 40}),
+    'town-centre-window': async t => ({object: await townPart('window', t), far: 40}),
+    'town-centre-door': async t => ({object: await townPart('door', t), far: 40}),
+    'town-centre-roof': async t => ({object: await townPart('roof', t), far: 40}),
+    'town-centre-chimney': async t => ({object: await townPart('chimney', t), far: 40}),
+    'town-centre-tower': async t => ({object: await townPart('tower', t), far: 40}),
+    'town-centre': async t => ({object: shared(await townHall(t)), far: 62}),
+    'cottage': async t => ({object: shared(await kitCottage(t)), far: 34, clear: 3.2}),
     'player-flag': t => ({object: playerFlag(t), far: 18}), 'flag-shape': t => ({object: playerFlag(t), far: 18}),
-    'house-slate': async() => { let m: PhysicalMaterial | undefined; (await townHall()).traverse(c => { if (((c as Mesh).material as any)?.name === 'slate') m = (c as Mesh).material as PhysicalMaterial }); return {object: swatch(m!), far: 10} },
+    'house-slate': async t => { let m: PhysicalMaterial | undefined; (await townHall(t)).traverse(c => { if (((c as Mesh).material as any)?.name === 'slate') m = (c as Mesh).material as PhysicalMaterial }); return {object: swatch(m!), far: 10} },
     'berry-colour': () => ({object: swatch(berry(1).material as PhysicalMaterial), far: 10}), 'boulder-stone': () => ({object: swatch(boulder(1, 1).material as PhysicalMaterial), far: 10}),
     'berry-shape': () => { const b = berry(0.5); b.position.y = 0.5; return {object: group(b), far: 6} }, 'boulder-shape': () => { const b = boulder(1.8, 2); b.position.y = 0.4; return {object: group(b), far: 9} },
     'berry-bush': () => ({object: berryBush(LEAF()), far: 10}), 'stone-outcrop': () => ({object: outcrop(), far: 14}),

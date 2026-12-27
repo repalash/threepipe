@@ -38,7 +38,7 @@ export const NAMES: Record<string, Named[]> = {
     'town-centre-door': [n('door-paint', 0.6, 0.6, 0, /paint/), n('house-iron', 0.8, 0.8, 0, /iron/), n('house-timber', 0.5, 1, 0, /oak/)], 'town-centre-roof': [n('house-slate', 0.5, 0.6, 0.1, /slate/), n('house-timber', 1, 0.3, 0.05, /oak/)],
     'town-centre-chimney': [n('house-brick', 0.5, 0.5, 0, /brick/), n('house-stone', 0.6, 0.85, 0, /stone/), n('house-iron', 0.2, 0.95, 0.3, /iron/)], 'town-centre-tower': [n('house-slate', 0.5, 0.95, 0.3, /slate/), n('house-timber', 0.8, 0.55, 0, /oak/), n('door-paint', 0.3, 0.35, 0, /paint/), n('house-stone', 0.7, 0.15, 0, /stone/), n('house-iron', 0.4, 0.6, 0.4, /iron/)],
     'player-flag': [n('flag-shape', 0, 0.35, 0.5, /pole/), n('coat-fabric', 0.7, 0.9, 0.5, /cloth/)],
-    'town-centre': [m('town-centre-tower', 0, 14.2, 0), m('town-centre-chimney', 4.6, 12.4, 0), m('town-centre-roof', 3.5, 9.6, -3.6), m('town-centre-wall', 7, 5, 1), m('town-centre-window', -3.1, 4.9, -6.3), m('town-centre-door', 0, 2.4, -6.4), m('town-centre-base', 6.4, 0.4, -6.4), m('player-flag', 4.6, 4.9, -8.6)],
+    'town-centre': [n('town-centre-tower', 0.5, 0.93, 0.55, /slate/), n('town-centre-chimney', 0.8, 0.85, 0.55, /brick/), n('town-centre-roof', 0.75, 0.62, 0.35, /slate/), n('town-centre-wall', 0.97, 0.3, 0.6, /lime/), n('town-centre-window', 0.3, 0.32, 0.15, /Glass/), n('town-centre-door', 0.5, 0.12, 0.15, /paint/), n('town-centre-base', 0.95, 0.02, 0.15, /stone/), n('player-flag', 0.8, 0.3, 0, /cloth/)],
     'berry-bush': [n('round-bush', 0.55, 1, 0.5, /Lea/), n('berry-shape', 0.8, 0.5, 0.1, /Berries/), n('berry-colour', 0.25, 0.4, 0.05, /Berries/)], 'tree-grove': [n('small-tree', 0.6, 0.95, 0.5, /Lea/)], 'stone-outcrop': [n('boulder-shape', 0.55, 1, 0.5), n('boulder-stone', 0.2, 0.4, 0.1)],
     'cottage': [n('house-brick', 0.9, 0.95, 0.5, /brick/), n('house-thatch', 0.4, 0.85, 0.3, /thatch/), n('house-timber', 1, 0.5, 0.4, /oak/), n('house-plaster', 1, 0.3, 0.7, /lime/), n('window-glass', 0.75, 0.3, 0.1, /Glass/), n('door-paint', 0.45, 0.25, 0.1, /paint/), n('house-iron', 0.4, 0.3, 0.1, /iron/), n('house-stone', 0.8, 0.03, 0, /stone/)],
     'cottage-with-garden': [m('cottage', 0, 6.2, 1), m('washing-line', 3.6, 1.9, -3.75), m('cabbage-bed', -3.9, 0.45, -4.5), m('flower-pot', -0.95, 0.8, -2.8), m('garden-bench', 2.5, 0.5, -2.95), m('water-barrel', -4, 0.95, -1.2), m('wood-pile', 4.55, 0.6, 0.8), m('garden-fence', 6.6, 1.1, 3), m('garden-path', 0, 0.1, -5), m('round-bush', 5.6, 1.1, -5), m('tall-bush', -3, 1.1, -2.15), m('flowering-bush', -5.7, 1.1, -1.7), m('grass-blades', 4, 0.1, -5.6), m('wild-flower', -3, 0.3, -6.2)],
@@ -88,6 +88,7 @@ export function placeNames(id: string, o: Object3D, box: Box3, ground?: (x: numb
                 for (let i = 0; i < c._drawInfo.length; i++) { if (!c._drawInfo[i].active) continue; const r = c._drawRanges[c._drawInfo[i].geometryIndex]; c.getMatrixAt(i, mat4); look(c, mat4.premultiply(c.matrixWorld), r.start, r.count) }
             } else { const all = c.geometry.index?.count ?? c.geometry.attributes.position.count, r = c.geometry.drawRange; look(c, c.matrixWorld, r.start, Math.min(all, r.count)) }
         })
-        return {id: part, at: best}
-    })
+        // (a material that is not in it now, a thatch on a bare frame: no name)
+        return near === Infinity && on!.source !== '.' ? null : {id: part, at: best}
+    }).filter(t => !!t)
 }

@@ -1,6 +1,6 @@
 import {BufferGeometry, CylinderGeometry, Float32BufferAttribute, DoubleSide, IcosahedronGeometry, type IMaterial, Mesh, Object3D, PhysicalMaterial, PlaneGeometry} from 'threepipe'
 import {bush, random, Tris} from '../looklab/plants.js'
-import {hall, type HallPart, hallParts} from '../looklab/hall.js'
+import {type HallPart, hallParts, house, type HouseLike} from '../looklab/hall.js'
 import {dressMaterial, KIND, type Surface} from '../looklab/style.js'
 import type {Table} from './table.js'
 
@@ -30,12 +30,36 @@ export function flag(t: Table): Object3D {
     return o
 }
 
-let whole: Promise<Object3D> | undefined, parts: Promise<ReturnType<typeof hallParts>> | undefined
-/** the hall, one for all who show it (preview.ts `hold`) */
-export const townHall = () => whole ??= hall()
+/** what the table says of one of the houses the kit builds */
+export const houseLike = (t: Table, id: 'cottage' | 'town-centre'): HouseLike => ({
+    family: id === 'cottage' ? 'house' : 'hall', width: t.number(id, 'width'), depth: t.number(id, 'depth'), floors: t.number(id, 'floors'), height: t.number(id, 'height'), rise: t.number(id, 'rise'),
+    wealth: t.number(id, 'wealth'), age: t.number(id, 'age'), condition: t.choice(id, 'condition'), progress: t.number(id, 'progress'), seed: t.number(id, 'seed'),
+})
+/** the last few built of each, by what they were built by: no need to build one twice */
+const built = new Map<string, Promise<Object3D>>()
+function build(t: Table, id: 'cottage' | 'town-centre'): Promise<Object3D> {
+    const like = houseLike(t, id), key = JSON.stringify(like)
+    let o = built.get(key)
+    if (!o) {
+        built.set(key, o = house(like))
+        o.catch(() => built.delete(key))
+        if (built.size > 6) { const [old, was] = built.entries().next().value!; built.delete(old); void was.then((h: Object3D) => { if (!h.parent) h.traverse((c: Object3D) => { if ((c as any).isBatchedMesh) (c as any).dispose(); else (c as Mesh).geometry?.dispose() }) }) }
+    }
+    return o
+}
+export const cottage = (t: Table) => build(t, 'cottage')
+/** the hall, one for all who show it (preview.ts `hold`); its flag before the door */
+export async function townHall(t: Table): Promise<Object3D> {
+    const o = await build(t, 'town-centre')
+    if (!o.userData.flag) { const f = flag(t); f.position.set(Math.min(4.6, t.number('town-centre', 'width') / 2 - 1.5), 0, -t.number('town-centre', 'depth') / 2 - 2.5); o.userData.flag = f; o.add(f) }
+    return o
+}
+let parts: {key: string, of: ReturnType<typeof hallParts>} | undefined
 /** one part of it by itself; of windows and chimneys, one */
-export async function townPart(k: HallPart): Promise<Object3D> {
-    const all = await (parts ??= townHall().then(hallParts)), o = all[k === 'window' ? 'oneWindow' : k].clone()
+export async function townPart(k: HallPart, t: Table): Promise<Object3D> {
+    const like = houseLike(t, 'town-centre'), key = JSON.stringify(like)
+    if (parts?.key !== key) parts = {key, of: hallParts(await townHall(t), like)}
+    const o = parts.of[k === 'window' ? 'oneWindow' : k].clone()
     if (k !== 'chimney') return o
     const out = new Object3D()
     o.children.forEach(c => {
