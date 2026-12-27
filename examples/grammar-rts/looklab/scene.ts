@@ -147,8 +147,10 @@ export async function buildScene(phone: boolean): Promise<Lab> {
     const surfaces: Record<string, Surface> = {
         lime: {kind: KIND.plaster, clean: '#f3e6cc'}, thatch: {kind: KIND.thatch}, oak: {kind: KIND.painted, clean: '#ae8062'},
         stone: {kind: KIND.painted, clean: '#b3aab4'}, brick: {kind: KIND.painted, clean: '#cc7a5c'}, slate: {kind: KIND.painted, clean: '#7d84a0'},
-        paint: {kind: KIND.painted, accent: '#f27f66'}, iron: {kind: KIND.plain}, Glass: {kind: KIND.plain},
+        paint: {kind: KIND.painted, accent: '#f27f66'}, iron: {kind: KIND.painted, clean: '#6a6e74'}, Glass: {kind: KIND.glass},
     }
+    // (iron as worn grey iron: a bare metal has nothing to shine with here, and was black)
+    kit.object.traverse((c: any) => { if (c.material?.name === 'iron') c.material.metalness = 0.1 })
     kit.object.traverse((c: any) => { if (c.material) dressMaterial(c.material, surfaces[c.material.name] ?? {kind: KIND.plain}) })
 
     // ── the fence: hewn posts and two split rails, the gate's gap at the path

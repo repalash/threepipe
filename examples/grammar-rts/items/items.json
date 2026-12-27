@@ -287,7 +287,7 @@
    "says": "Hinges, latches and nails.",
    "settings": {
     "colour": {
-     "value": "#5d6166",
+     "value": "#6a6e74",
      "label": "Colour"
     }
    },
@@ -330,10 +330,10 @@
    "kind": "material",
    "surface": "painted",
    "from": "scene",
-   "says": "The window panes.",
+   "says": "The window panes: blue with the sky in them, a bright band or two across.",
    "settings": {
     "colour": {
-     "value": "#54779b",
+     "value": "#6f97b0",
      "label": "Colour"
     }
    },

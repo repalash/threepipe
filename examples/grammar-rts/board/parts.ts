@@ -1,4 +1,4 @@
-import {Box3, BoxGeometry, Color, InstancedMesh, type Material, Matrix4, Mesh, Object3D, type PhysicalMaterial, SphereGeometry, Vector3} from 'threepipe'
+import {Box3, BoxGeometry, Color, Float32BufferAttribute, InstancedMesh, type Material, Matrix4, Mesh, Object3D, type PhysicalMaterial, SphereGeometry, Vector3} from 'threepipe'
 import {instancesOf, rangeOf} from './batch.js'
 
 // Taking a piece apart: a building made by a grammar into the parts its rules name (generators/src/lib/grammar/parts.ts),
@@ -110,6 +110,8 @@ export function byMaterial(objects: Object3D[], name: string, words: (material: 
 export function swatch(material: Material): Object3D {
     const o = new Object3D(), metres = (g: BoxGeometry | SphereGeometry, u: number, v: number) => { const a = g.attributes.uv; for (let i = 0; i < a.count; i++) a.setXY(i, a.getX(i) * u, a.getY(i) * v); g.setAttribute('weather', a.clone()); (g.attributes.weather.array as Float32Array).fill(0); return g }
     const slab = new Mesh(metres(new BoxGeometry(1.7, 1.5, 0.12), 1.7, 1.5), material), ball = new Mesh(metres(new SphereGeometry(0.42, 48, 32), 2.6, 1.3), material)
+    // (many a material takes a tint from its shape too: none here is white, not the black of one that is missing)
+    for (const m of [slab, ball]) m.geometry.setAttribute('color', new Float32BufferAttribute(new Float32Array(m.geometry.attributes.position.count * 3).fill(1), 3))
     slab.position.set(0, 0.75, 0.15)
     slab.rotation.x = 0.12
     ball.position.set(0.35, 0.42, -0.55)
