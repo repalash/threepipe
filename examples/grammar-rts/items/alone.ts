@@ -35,6 +35,8 @@ export class Alone {
     private _target: WebGLRenderTarget
     private _raw = new Uint16Array(SIZE * SIZE * 4)
     private _image = new ImageData(SIZE, SIZE)
+    /** parts of it to be named in the picture, and where */
+    tags: {id: string, at: Vector3}[] = []
     /** what it shows now */
     get object() { return this._object }
     get frame() { return {middle: this._middle, reach: this._reach, turn: this._turn, tilt: this._tilt} }
@@ -58,6 +60,7 @@ export class Alone {
     /** Shows an item: made for this, or the object the page has of it. False: it is nothing by itself */
     show(i: Item, object?: Object3D): boolean {
         // (the one made before is done with: its shape, not its material)
+        this.tags = []
         const old = this._own, made = this._make(i)
         this._own = made ?? undefined
         old?.removeFromParent()
@@ -224,7 +227,7 @@ export class Alone {
 
     /** where the land goes down by one step or bank, cut out: so far to each side of the line, so wide */
     private _down(edge: Edge, far: number, wide: number) {
-        const l = new Land({...landLike(this._table), /* (an even number of whole cells: the line is in the middle) */ size: 16 * this._table.number('ground-cell', 'size'), rolling: 0, hill: 0, terrace: 0, hollow: 0}, false), up = []
+        const l = new Land({...landLike(this._table), /* (an even number of whole cells: the line is in the middle) */ size: 16 * this._table.number('ground-cell', 'size'), edge: 'smooth', rolling: 0, hill: 0, terrace: 0, hollow: 0}, false), up = []
         for (let z = 0; z < l.n; z++) for (let x = l.n / 2; x < l.n; x++) up.push({x, z, height: l.like.step, edge})
         l.change(up)
         return this._block(l, -far, -wide, far, wide, 84, 0.5)
@@ -243,8 +246,8 @@ export class Alone {
         case 'edge-smooth': case 'edge-bank': case 'edge-step': return this._down(i.id.slice(5) as Edge, 3.5, 1.5)
         case 'ground-cell': {
             // a cell and a lower neighbour, for each of its ways down (alone it would have none), the step in front
-            const c = t.number('ground-cell', 'size'), o = new Object3D()
-            ;(['step', 'bank', 'smooth'] as const).forEach((e, k) => { const b = this._down(e, c, c / 2); b.position.z = (k - 1) * c * 1.7; o.add(b) })
+            const c = t.number('ground-cell', 'size'), o = new Object3D(), high = t.number('ground-cell', 'step')
+            ;(['step', 'bank', 'smooth'] as const).forEach((e, k) => { const b = this._down(e, c, c / 2); b.position.z = (k - 1) * c * 1.7; o.add(b); this.tags.push({id: 'edge-' + e, at: new Vector3(c * 0.55, high + c * 0.12, b.position.z)}) })
             return o
         }
         case 'ground': case 'land': { const s = t.number('ground', 'size') / 2; return this._block(new Land(landLike(t), false), -s, -s, s, s, 96, 6, 3) }

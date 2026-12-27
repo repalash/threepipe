@@ -2,7 +2,7 @@
 import {describe, expect, test} from 'vitest'
 import {Land, type LandLike} from '../../../examples/grammar-rts/field/land.js'
 
-const FLAT: LandLike = {shape: 'square', size: 64, cell: 2, step: 1, bank: 1.4, upright: 0.3, rolling: 0, hill: 0, terrace: 0, hollow: 0}
+const FLAT: LandLike = {shape: 'square', edge: 'smooth', size: 64, cell: 2, step: 1, bank: 1.4, upright: 0.3, rolling: 0, hill: 0, terrace: 0, hollow: 0}
 /** a block of cells raised to one level */
 const raised = (edge: 'smooth' | 'bank' | 'step', height = 1) => {
     const l = new Land(FLAT), cells = []
@@ -23,6 +23,11 @@ const across = (l: Land) => {
 }
 
 describe('the land', () => {
+    test('a cell goes down as the table says, where nothing else is said of it', () => {
+        const flat = new Land({...FLAT, edge: 'step'}), was = new Land(FLAT)
+        expect(flat.at(1, 1)!.edge).toBe('step')
+        expect(was.at(1, 1)!.edge).toBe('smooth')
+    })
     test('flat is flat, and grown over', () => {
         const l = new Land(FLAT)
         expect(Math.max(...l.samples.filter((_, i) => !(i % 2)))).toBe(0)

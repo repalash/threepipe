@@ -12,12 +12,15 @@ export const COVERS = ['grass', 'bare'] as const
 export type Cover = typeof COVERS[number]
 export interface Cell {x: number, z: number, height: number, edge: Edge, cover: Cover}
 const shapeOf = (s: string): 'square' => { if (s !== 'square') throw new Error(`land: no ${s} cells yet`); return s }
+const edgeOf = (s: string): Edge => { const e = EDGES.find(o => o === s); if (!e) throw new Error(`land: no edge ${s}`); return e }
 /** What was changed by hand: a cell's place in the grid, its height, edge and cover */
 export type Change = [x: number, z: number, height: number, edge: number, cover: number]
 
 export interface LandLike {
     /** the cells' outline: only squares so far */
     shape: 'square'
+    /** how a cell goes down to a lower one, where nothing else is said of it */
+    edge: Edge
     size: number
     cell: number
     /** the height of one step or bank */
@@ -32,7 +35,7 @@ export interface LandLike {
     hollow: number
 }
 export const landLike = (t: Table): LandLike => ({
-    shape: shapeOf(t.choice('ground-cell', 'shape')),
+    shape: shapeOf(t.choice('ground-cell', 'shape')), edge: edgeOf(t.choice('ground-cell', 'edge')),
     size: t.number('ground', 'size'), cell: t.number('ground-cell', 'size'), step: t.number('ground-cell', 'step'), bank: t.number('edge-bank', 'width'), upright: t.number('edge-step', 'width'),
     rolling: t.number('land', 'rolling'), hill: t.number('land', 'hill'), terrace: t.number('land', 'terrace'), hollow: t.number('land', 'hollow'),
 })
@@ -84,7 +87,7 @@ export class Land {
             const hollow = deep > 0 && down < 13 ? -deep * q : 0
             this.level[k] = hill + terrace + hollow
             // (the rim of the hollow is a bank: its cells and those about them)
-            this.edge[k] = terrace ? 2 : down < 17 ? 1 : 0
+            this.edge[k] = terrace ? 2 : down < 17 ? 1 : EDGES.indexOf(l.edge)
         }
     }
 

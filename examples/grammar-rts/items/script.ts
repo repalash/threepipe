@@ -80,12 +80,16 @@ async function init() {
         if (shown) shown.visible = !on || o === shown
         viewer.scene.setBackgroundColor(on ? '#e9ecf5' : '#abb9c5')
         el('note').hidden = on && o !== shown && at.id !== 'ground-cell'
-        if (at.id === 'ground-cell') el('note').textContent = on ? 'A cell beside a lower one. From the front: a step, a bank, a smooth slope' : ''
+        if (at.id === 'ground-cell') el('note').textContent = on ? 'A cell beside a lower one, with each edge it can have' : ''
+        // the parts named in the picture: each opens its own item; the one set is marked
+        el('tags').replaceChildren(...on ? alone.tags.map(t => { const b = make('button', '', table.get(t.id).name); b.setAttribute('aria-current', String(t.id === 'edge-' + table.choice('ground-cell', 'edge'))); b.onclick = () => go(table.get(t.id)); return b }) : [])
         if (on && o) {
             if (o !== shown) viewer.scene.addObject(o as any, {addToRoot: true})
             o.traverse(c => { if ((c as Mesh).isMesh) c.castShadow = c.receiveShadow = true })
             const f = alone.frame, tall = Math.max(1, canvas.clientHeight / Math.max(1, canvas.clientWidth)), far = f.reach / Math.sin((cam.fov ?? 20) * Math.PI / 360) * 1.02 * tall, again = was && seen === at.id
-            orbit.frame(f.middle, far, again ? undefined : f.turn, again ? undefined : f.tilt)
+            // (room for the names over it)
+            if (alone.tags.length) f.middle = f.middle.clone().setY(f.middle.y + f.reach * 0.16)
+            orbit.frame(f.middle, far * (alone.tags.length ? 1.14 : 1), again ? undefined : f.turn, again ? undefined : f.tilt)
             orbit.apply()
             // (the shade in corners by the thing's own size: a blade of grass is ten centimetres)
             ssao.occlusionWorldRadius = Math.min(around, f.reach * 0.4)
@@ -103,6 +107,11 @@ async function init() {
         viewer.renderManager.resetShadows()
         viewer.setDirty()
     }
+    const spotOf = new Vector3()
+    viewer.addEventListener('postFrame', () => {
+        if (!orbit.on) return
+        alone.tags.forEach((t, k) => { const b = el('tags').children[k] as HTMLElement | undefined; if (!b) return; spotOf.copy(t.at).project(cam as any); b.style.transform = `translate(${((spotOf.x + 1) / 2 * canvas.clientWidth).toFixed(1)}px, ${((1 - spotOf.y) / 2 * canvas.clientHeight).toFixed(1)}px) translate(-50%, -100%)` })
+    })
     let seen = '', bare = false, fresh = false, place = () => { /* the camera to where the item is in the field */ }
     const look = (item: boolean) => { just = item; itself() }
     for (const b of el('views').children) (b as HTMLElement).onclick = () => look((b as HTMLElement).dataset.view === 'item')
@@ -242,13 +251,22 @@ async function init() {
         el<HTMLTextAreaElement>('text').value = n.text ?? ''
         el('panel').scrollTop = 0
     }
+    /** in a big place a setting may be out of the picture: a button that goes there */
+    function showing(key: string, name: string): HTMLElement[] {
+        if (!['field', 'world', 'game'].includes(at.id) || !spot(key)) return []
+        const b = make('button', 'show', from?.key === key ? 'Back' : 'Show')
+        b.dataset.key = key
+        b.setAttribute('aria-label', `Show where ${name} is seen`)
+        b.onclick = () => goNear(key)
+        return [b]
+    }
     function row(key: string, s: Setting) {
         if ('options' in s) {
             // a choice: a button each
-            const set = make('div', 'choice', ...s.options.map(o => { const b = make('button', '', o[0].toUpperCase() + o.slice(1)); b.setAttribute('aria-pressed', String(o === s.value)); b.onclick = () => { s.value = o; if (o === own.get(key)) delete tried[key]; else tried[key] = o; follow(key.split('.')[0]); settle(); kept(); panel() }; return b }))
+            const set: HTMLElement = make('div', 'choice', ...s.options.map(o => { const b = make('button', '', o[0].toUpperCase() + o.slice(1)); b.setAttribute('aria-pressed', String(o === s.value)); b.onclick = () => { s.value = o; if (o === own.get(key)) delete tried[key]; else tried[key] = o; follow(key.split('.')[0]); settle(); kept(); for (const c of set.children) c.setAttribute('aria-pressed', String(c === b)) }; return b }))
             set.setAttribute('role', 'group')
             set.setAttribute('aria-label', s.label)
-            return make('div', 'row', make('span', '', s.label), set)
+            return make('div', 'row', make('span', '', s.label), ...s.options.length > 1 ? showing(key, s.label) : [], set)
         }
         const input = document.createElement('input'), out = make('output'), was = own.get(key)!, back = make('button', 'back', '↺')
         input.id = 's-' + key
@@ -266,10 +284,7 @@ async function init() {
         say()
         const label = make('label', '', s.label)
         label.setAttribute('for', input.id)
-        // (a big place: this may be out of the picture)
-        const there = ['field', 'world', 'game'].includes(at.id) && spot(key) ? make('button', 'show', from?.key === key ? 'Back' : 'Show') : null
-        if (there) { there.dataset.key = key; there.setAttribute('aria-label', `Show where ${s.label} is seen`); there.onclick = () => goNear(key) }
-        return make('div', 'row', label, out, back, ...there ? [there] : [], input)
+        return make('div', 'row', label, out, back, ...showing(key, s.label), input)
     }
     const text = el<HTMLTextAreaElement>('text')
     text.oninput = () => notes.set('item:' + at.id, {text: text.value})

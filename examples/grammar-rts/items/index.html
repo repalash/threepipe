@@ -32,6 +32,10 @@
         #name { flex: 1; min-width: 0; font-size: 19px; line-height: 1.2; text-align: center; }
         body.clean #panel, body.clean #all, body.clean #note { display: none !important; }
         #inside p { color: #5b6080; font-size: 14px; }
+        #tags { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+        #tags button { position: absolute; left: 0; top: 0; pointer-events: auto; min-height: 36px; padding: 0 12px; font-size: 14px; border-radius: 18px; white-space: nowrap; background: #ffffffe8; }
+        #tags button[aria-current=true] { background: #3b4488; border-color: #3b4488; color: #fff; }
+        body.clean #tags { display: none; }
         #views { position: absolute; left: 12px; top: calc(12px + env(safe-area-inset-top)); display: flex; border-radius: 12px; overflow: hidden; border: 1px solid #c4c8dc; background: #fff; }
         #views button { border: 0; border-radius: 0; min-height: 42px; padding: 0 14px; font-size: 15px; }
         #views button[aria-pressed=true] { background: #3b4488; color: #fff; }
@@ -119,7 +123,7 @@
     </style>
 </head>
 <body>
-<div id="stage"><div id="canvas-container"><canvas id="mcanvas"></canvas></div><div id="busy" role="status">Growing the grass…</div><div id="note"></div><div id="views" role="group" aria-label="What to see"><button data-view="item">Just the item</button><button data-view="field">In the field</button></div></div>
+<div id="stage"><div id="canvas-container"><canvas id="mcanvas"></canvas></div><div id="busy" role="status">Growing the grass…</div><div id="note"></div><div id="tags"></div><div id="views" role="group" aria-label="What to see"><button data-view="item">Just the item</button><button data-view="field">In the field</button></div></div>
 <div id="panel">
     <div class="bar"><button id="prev" aria-label="The item before">‹</button><h1 id="name"></h1><button id="next" aria-label="The next item">›</button><button id="list">All</button></div>
     <p id="says"></p>

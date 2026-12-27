@@ -1426,6 +1426,15 @@
      ],
      "label": "Shape"
     },
+    "edge": {
+     "value": "smooth",
+     "options": [
+      "smooth",
+      "bank",
+      "step"
+     ],
+     "label": "Edge: its way down to a lower cell"
+    },
     "size": {
      "value": 2,
      "min": 1,
