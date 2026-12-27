@@ -4,8 +4,8 @@ prev:
     link: './ViewOverridesPlugin'
 
 next:
-    text: '@threepipe/webgi-plugins'
-    link: '../package/webgi-plugins'
+    text: 'ImpostorPlugin'
+    link: './ImpostorPlugin'
 
 ---
 
