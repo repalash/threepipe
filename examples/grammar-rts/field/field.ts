@@ -5,6 +5,7 @@ import type {makeViewer} from '../review/look.js'
 import {Grass, type GrassLike} from './grass.js'
 import {GroundMesh} from './ground.js'
 import {type Change, Land, landLike} from './land.js'
+import {grainLike, SandGrains} from './sand.js'
 
 // The field, made from its items (items/items.json): the land by its cells, its soil, the grass, the light, the view.
 // A setting changed in the table and `apply` again: the field as it says.
@@ -21,6 +22,7 @@ export class Field {
     land!: Land
     ground!: GroundMesh
     grass!: Grass
+    grains!: SandGrains
     private _soil!: PhysicalMaterial
     private _lies = ''
     private _map!: Texture
@@ -60,6 +62,10 @@ export class Field {
             this.grass.root.visible = seen
             this.grass.cover(this._soil)
             scene.addObject(this.grass.root, {addToRoot: true})
+            this.grains?.root.removeFromParent()
+            this.grains = new SandGrains(lie.size, this.grass.uniforms, this._dense, (x, z, side) => this.land.anySand(x, z, side))
+            this.grains.root.visible = seen
+            scene.addObject(this.grains.root, {addToRoot: true})
         } else this.grass.set(like)
         if (landNew) {
             // (what was changed by hand stays, as long as the cells are the same ones)
@@ -69,6 +75,7 @@ export class Field {
             if (hand.length) this.land.restore(hand)
             this._ground()
         }
+        this.grains.set(grainLike(t))
         const u = this.grass.uniforms
         u.landEarth.value.set(t.colour('bare-soil', 'colour'))
         u.borderSand.value.set(t.colour('sand-soil', 'colour'))
@@ -96,6 +103,7 @@ export class Field {
         this.grass.ground = this.ground.range
         this.grass.lowest = this.ground.lowest
         this.grass.refresh()
+        this.grains.refresh()
     }
 
     /** Cells changed by hand */
@@ -103,6 +111,7 @@ export class Field {
         this.ground.update(this.land.change(cells))
         this.grass.lowest = this.ground.lowest
         this.grass.refresh()
+        this.grains.refresh()
         this._v.viewer.renderManager.resetShadows()
         this._v.viewer.setDirty()
     }
@@ -172,6 +181,7 @@ export class Field {
     /** Each frame: the grass where the camera looks */
     update() {
         const m = this._v.viewer.renderManager
-        if (this.grass.update(this._v.viewer.scene.mainCamera, m.renderSize.y * m.renderScale)) this._v.viewer.setDirty()
+        const cam = this._v.viewer.scene.mainCamera, high = m.renderSize.y * m.renderScale, blades = this.grass.update(cam, high)
+        if (this.grains.update(cam, high, this.ground.lowest, this.ground.range) || blades) this._v.viewer.setDirty()
     }
 }

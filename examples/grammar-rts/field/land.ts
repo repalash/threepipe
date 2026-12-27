@@ -183,6 +183,13 @@ export class Land {
         }
     }
 
+    /** whether there is any sand on a square, by its corner (or so near that its border's wandering may reach it) */
+    anySand(x: number, z: number, side: number): boolean {
+        const F = Land.FINE, n = this.side, s = this.like.size / 2, c = (v: number) => Math.min(n - 1, Math.max(0, Math.round((v + s) * F)))
+        for (let j = c(z); j <= c(z + side); j += 2) for (let i = c(x); i <= c(x + side); i += 2) if (this.sand[j * n + i] > -1.2) return true
+        return false
+    }
+
     /** the height at a place, between the samples */
     height(x: number, z: number): number {
         const {side, samples: s, like: {size}} = this, fx = Math.min(side - 1.001, Math.max(0, (x + size / 2) * Land.FINE)), fz = Math.min(side - 1.001, Math.max(0, (z + size / 2) * Land.FINE)), i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, k = (j * side + i) * 2

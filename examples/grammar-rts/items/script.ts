@@ -57,7 +57,7 @@ async function init() {
     const LIGHT = new Set(['sun-light', 'sky-light', 'camera-view'])
     let soon = false, late = false
     const follow = (id: string) => { if (LIGHT.has(id)) { apply(); return } late = true; if (soon) return; soon = true; requestAnimationFrame(() => { soon = false; if (orbit.on) itself() }) }
-    const settle = () => { if (late && !orbit.on) { late = false; apply(); if (at.id === 'sand-grains') void show(true) } }
+    const settle = () => { if (late && !orbit.on) { late = false; apply() } }
     let due = false
     const apply = () => { if (due) return; due = true; requestAnimationFrame(() => { due = false; field.apply(); lens(); if (orbit.on) itself() }) }
     const lens = () => { cam.fov = table.number('camera-view', 'lens'); cam.updateProjectionMatrix(); cam.setDirty() }
@@ -91,6 +91,7 @@ async function init() {
         const o = alone.object
         field.ground.root.visible = !on
         field.grass.root.visible = !on && !bare
+        field.grains.root.visible = !on
         if (shown) shown.visible = !on || o === shown
         viewer.scene.setBackgroundColor(on ? '#e9ecf5' : '#abb9c5')
         // (nothing to see by itself: no choice of views)
@@ -177,10 +178,9 @@ async function init() {
         near()
     }
 
-    /** `again`: only its settings changed, the camera stays */
-    async function show(again = false) {
+    async function show() {
         const me = ++turn
-        const p = await preview(at, table).catch(e => { console.error(e); return {far: 30, note: 'It did not load'} as Awaited<ReturnType<typeof preview>> })
+        const p = await preview(at).catch(e => { console.error(e); return {far: 30, note: 'It did not load'} as Awaited<ReturnType<typeof preview>> })
         if (me !== turn) return
         if (shown) { shown.removeFromParent(); shown.position.x -= 26; shown.position.z -= 22 }
         shown = p.object
@@ -203,8 +203,8 @@ async function init() {
         const tall = Math.max(1, 1.15 * canvas.clientHeight / Math.max(1, canvas.clientWidth))
         lens()
         place = () => controls.flyTo(eye(p, shown ? tall : 1), true)
-        if (!again) from = null
-        fresh = !again
+        from = null
+        fresh = true
         viewer.renderManager.resetShadows()
         viewer.setDirty()
         inside()

@@ -4,9 +4,8 @@ import {swatch} from '../board/parts.js'
 import {blossom, bush, random, Tris, tuft} from '../looklab/plants.js'
 import {board, flag} from '../looklab/scene.js'
 import {dressMaterial, KIND, type Surface} from '../looklab/style.js'
-import {Land, landLike, SAND_AT} from '../field/land.js'
-import {grainLike, grainMesh, scatter} from '../field/sand.js'
-import type {Item, Table} from './table.js'
+import {SAND_AT} from '../field/land.js'
+import type {Item} from './table.js'
 import {bit, ITEM} from '../view/figure-rig.js'
 import {FigureCrowds} from '../view/figures.js'
 
@@ -31,9 +30,9 @@ export interface Shown {
 
 /** the field itself, from how near */
 const FIELD: Record<string, Shown> = {
-    'grass-blade-shape': {far: 2.2}, 'grass-colour': {far: 16}, 'grass-blades': {far: 7}, 'grass-soil': {far: 9, bare: true}, 'field': {far: 60, at: [60, 32], tilt: 30}, 'world': {far: 185, at: [38, 40], tilt: 24}, 'camera-view': {far: 37}, 'gablecrown': {far: 185, at: [38, 40], tilt: 24},
+    'grass-blade-shape': {far: 2.2}, 'grass-colour': {far: 16}, 'grass-blades': {far: 7}, 'grass-soil': {far: 9, bare: true}, 'field': {far: 42, at: SAND_AT, tilt: 32}, 'world': {far: 185, at: [38, 40], tilt: 24}, 'camera-view': {far: 37}, 'gablecrown': {far: 185, at: [38, 40], tilt: 24},
     'pond': {far: 40, note: 'Not in the field yet'},
-    'sand-soil': {far: 34, at: SAND_AT}, 'soil-border': {far: 22, at: [SAND_AT[0] - 4, SAND_AT[1] - 3]},
+    'sand-soil': {far: 34, at: SAND_AT}, 'sand-grains': {far: 15, at: SAND_AT}, 'sand-grain-shape': {far: 8, at: SAND_AT}, 'sand-grain-colour': {far: 8, at: SAND_AT}, 'soil-border': {far: 22, at: [SAND_AT[0] - 4, SAND_AT[1] - 3]},
     'smooth-edge': {far: 70, at: [-40, 40], tilt: 20}, 'bank-edge': {far: 26, at: [-6, -30], turn: 195, tilt: 24}, 'step-edge': {far: 24, at: [53, 30], tilt: 28}, 'bare-soil': {far: 9, at: [53, 30], tilt: 28}, 'ground-cell': {far: 40, at: [62, 34]}, 'ground': {far: 90, at: [50, 36], bare: true}, 'map-shape': {far: 185, at: [0, 0]},
 }
 
@@ -41,7 +40,7 @@ const FIELD: Record<string, Shown> = {
  * empty field, with no shadow in it and nothing to light from below.) */
 const SPOTS: Record<string, Shown> = {
     'map-shape.hill': FIELD['smooth-edge'], 'map-shape.terrace': FIELD['ground-cell'], 'map-shape.hollow': {...FIELD['bank-edge'], far: 60}, 'map-shape.rolling': {far: 150, at: [-60, 0], tilt: 20}, 'map-shape.size': {far: 150, at: [118, 0]},
-    'map-shape.sand': FIELD['sand-soil'], 'sand-soil': FIELD['sand-soil'], 'soil-border': FIELD['soil-border'], 'ground-cell': FIELD['ground-cell'], 'ground-cell.edge': FIELD['smooth-edge'], 'bank-edge': FIELD['bank-edge'], 'step-edge': FIELD['step-edge'], 'bare-soil': FIELD['step-edge'], 'grass-blade-shape': FIELD['grass-blades'], 'grass-blades': FIELD['grass-blades'], 'grass-soil': {far: 12},
+    'map-shape.sand': FIELD['sand-soil'], 'sand-soil.ripple': FIELD['sand-grains'], 'sand-soil.apart': FIELD['sand-grains'], 'sand-grains': FIELD['sand-grains'], 'sand-grain-shape': FIELD['sand-grain-shape'], 'sand-grain-colour': FIELD['sand-grain-shape'], 'sand-soil': FIELD['sand-soil'], 'soil-border': FIELD['soil-border'], 'ground-cell': FIELD['ground-cell'], 'ground-cell.edge': FIELD['smooth-edge'], 'bank-edge': FIELD['bank-edge'], 'step-edge': FIELD['step-edge'], 'bare-soil': FIELD['step-edge'], 'grass-blade-shape': FIELD['grass-blades'], 'grass-blades': FIELD['grass-blades'], 'grass-soil': {far: 12},
 }
 export const spot = (key: string): Shown | undefined => SPOTS[key] ?? SPOTS[key.split('.')[0]]
 
@@ -119,15 +118,7 @@ const MADE: Record<string, () => Shown> = {
 const single = (name: string, s: Surface) => { const m = mat(name, s); m.vertexColors = false; return m }
 const river = () => single('River stone', {kind: KIND.painted, clean: '#a59cb4'}), trunkMat = () => single('Bark', {kind: KIND.painted, clean: '#a07a62'})
 
-export async function preview(i: Item, t: Table): Promise<Shown> {
-    if (i.id === 'sand-grains') {
-        // on the field's round of sand, a trial: it is no part of the field yet
-        const l = grainLike(t), r = Math.max(1, t.number('map-shape', 'sand') - 0.15), land = new Land(landLike(t), false), grains = scatter(l, r * 2, (x, z) => Math.hypot(x, z) < r)
-        for (const g of grains) g.y = land.surface(g.x + SAND_AT[0], g.z + SAND_AT[1])[0]
-        const o = group(grainMesh(grains, l))
-        o.children[0].position.set(SAND_AT[0] - 26, 0, SAND_AT[1] - 22)
-        return {object: o, far: 15, at: SAND_AT, note: 'Tried on the sand of the field; not a part of it yet'}
-    }
+export async function preview(i: Item): Promise<Shown> {
     if (FIELD[i.id]) return FIELD[i.id]
     if (i.id === 'sun-light' || i.id === 'sky-light') {
         // the light needs something to fall on

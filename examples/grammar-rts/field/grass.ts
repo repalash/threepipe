@@ -12,7 +12,8 @@ import {BORDER, borderUniforms, RIPPLES} from './border.js'
 // shrinks away as its rank goes, and nothing pops. What a blade looks like depends on where it stands, not on its tile.
 
 /** metres a side of a tile, tiles different from one another */
-const TILE = 4, KINDS = 3
+export const TILE = 4
+const KINDS = 3
 
 /** What grass is like (items/: `grass`, `blade`, `grass-green`); metres */
 export interface GrassLike {
@@ -33,7 +34,7 @@ export interface GrassLike {
 const SHARES = [1, 0.5, 0.25, 0.11]
 
 /** how much of the close-up grass stands at a place, by the pixels a metre has there; the ground reckons with it too */
-const SHARE = BORDER + /* glsl */`
+export const SHARE = BORDER + /* glsl */`
 uniform float grassPixels; // pixels a metre has at one metre from the camera
 uniform float grassDense;
 uniform vec4 grassLike; // the lush patches' extra height, the lean, and a round place without grass: its radius
@@ -156,6 +157,38 @@ function tile(seed: number, like: GrassLike): BufferGeometry {
     return g
 }
 
+/** The tiles of the ground in the picture, each with its corner, its place in the grid and how near it is */
+export function tilesInSight(c: PerspectiveCamera, size: number, lowest: number, ground: (x: number, z: number, side: number) => [number, number], each: (x: number, z: number, tx: number, tz: number, near: number) => void) {
+    // the ground in the picture: its corners' rays down to it
+    const v = new Vector3(), box = new Box3()
+    for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+        v.set(x, y, 0.5).applyMatrix4(c.projectionMatrixInverse).applyMatrix4(c.matrixWorld).sub(c.position).normalize()
+        // (a ray that hardly falls: as far as grass shows at all)
+        const t = v.y < -0.02 ? Math.min((lowest - c.position.y) / v.y, 420) : 420
+        box.expandByPoint(v.multiplyScalar(t).add(c.position))
+    }
+    const planes = c.projectionMatrix.clone().multiply(c.matrixWorldInverse), p = new Vector3(), q = new Vector3(), half = size / 2
+    for (let tz = Math.floor(Math.max(-half, box.min.z - 1) / TILE); tz * TILE < Math.min(half, box.max.z + 1); tz++) for (let tx = Math.floor(Math.max(-half, box.min.x - 1) / TILE); tx * TILE < Math.min(half, box.max.x + 1); tx++) {
+        const x = tx * TILE, z = tz * TILE
+        // out of the picture on one side: all four corners past it
+        let l = 0, r = 0, d = 0, u = 0, near = Infinity
+        const [y0, y1] = ground(x, z, TILE)
+        for (let k = 0; k < 8; k++) {
+            p.set(x + (k & 1) * TILE, k & 4 ? y1 + 0.3 : y0, z + (k >> 1 & 1) * TILE)
+            near = Math.min(near, p.distanceTo(c.position))
+            q.copy(p).applyMatrix4(c.matrixWorldInverse)
+            if (q.z > 0) continue
+            p.applyMatrix4(planes)
+            if (p.x < -1.02) l++
+            if (p.x > 1.02) r++
+            if (p.y < -1.04) d++
+            if (p.y > 1.02) u++
+        }
+        if (l === 8 || r === 8 || d === 8 || u === 8) continue
+        each(x, z, tx, tz, near)
+    }
+}
+
 export class Grass {
     readonly root = new Object3D()
     readonly material: PhysicalMaterial
@@ -253,46 +286,21 @@ export class Grass {
         if (key === this._key) return false
         this._key = key
         this.uniforms.grassPixels.value = px
-        // the ground in the picture: its corners' rays down to it
-        const v = new Vector3(), box = new Box3()
-        for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-            v.set(x, y, 0.5).applyMatrix4(c.projectionMatrixInverse).applyMatrix4(c.matrixWorld).sub(c.position).normalize()
-            // (a ray that hardly falls: as far as grass shows at all)
-            const t = v.y < -0.02 ? Math.min((this.lowest - c.position.y) / v.y, 420) : 420
-            box.expandByPoint(v.multiplyScalar(t).add(c.position))
-        }
-        const planes = c.projectionMatrix.clone().multiply(c.matrixWorldInverse), dense = this.uniforms.grassDense.value
-        const counts = this._meshes.map(m => m.map(() => 0)), at = new Matrix4(), turn = new Quaternion(), UP = new Vector3(0, 1, 0), one = new Vector3(1, 1, 1), p = new Vector3(), q = new Vector3(), half = this.size / 2
-        for (let tz = Math.floor(Math.max(-half, box.min.z - 1) / TILE); tz * TILE < Math.min(half, box.max.z + 1); tz++) for (let tx = Math.floor(Math.max(-half, box.min.x - 1) / TILE); tx * TILE < Math.min(half, box.max.x + 1); tx++) {
-            const x = tx * TILE, z = tz * TILE
-            // out of the picture on one side: all four corners past it
-            let l = 0, r = 0, d = 0, u = 0, near = Infinity
-            const [y0, y1] = this.ground(x, z, TILE)
-            for (let k = 0; k < 8; k++) {
-                p.set(x + (k & 1) * TILE, k & 4 ? y1 + 0.3 : y0, z + (k >> 1 & 1) * TILE)
-                near = Math.min(near, p.distanceTo(c.position))
-                q.copy(p).applyMatrix4(c.matrixWorldInverse)
-                if (q.z > 0) continue
-                p.applyMatrix4(planes)
-                if (p.x < -1.02) l++
-                if (p.x > 1.02) r++
-                if (p.y < -1.04) d++
-                if (p.y > 1.02) u++
-            }
-            if (l === 8 || r === 8 || d === 8 || u === 8) continue
+        const dense = this.uniforms.grassDense.value, counts = this._meshes.map(m => m.map(() => 0)), at = new Matrix4(), turn = new Quaternion(), UP = new Vector3(0, 1, 0), one = new Vector3(1, 1, 1), p = new Vector3(), q = new Vector3()
+        tilesInSight(c, this.size, this.lowest, this.ground, (x, z, tx, tz, near) => {
             const share = Math.min(1, Math.pow(px / Math.max(1, near) / 62, 1.35)) * dense
-            if (share < 0.012) continue
+            if (share < 0.012) return
             let s = 0
             while (s < SHARES.length - 1 && SHARES[s + 1] >= share) s++
             const h = Math.abs((tx * 73856093) ^ (tz * 19349663)), kind = h % KINDS, quarter = (h >> 4) % 4
             // turned by quarters about its own middle, so that the few tiles do not show
             turn.setFromAxisAngle(UP, quarter * Math.PI / 2)
             const mesh = this._meshes[kind][s], i = counts[kind][s]
-            if (i >= mesh.instanceMatrix.count) continue
+            if (i >= mesh.instanceMatrix.count) return
             p.set(-TILE / 2, 0, -TILE / 2).applyQuaternion(turn).add(q.set(x + TILE / 2, 0, z + TILE / 2))
             mesh.setMatrixAt(i, at.compose(p, turn, one))
             counts[kind][s]++
-        }
+        })
         this._meshes.forEach((m, k) => m.forEach((mesh, s) => { mesh.count = counts[k][s]; mesh.visible = mesh.count > 0; mesh.instanceMatrix.needsUpdate = true }))
         return true
     }

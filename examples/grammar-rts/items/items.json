@@ -126,6 +126,7 @@
    "kind": "material",
    "surface": "painted",
    "from": "table",
+   "stage": "not-ready",
    "says": "Three colours the grains have, each a little lighter or darker.",
    "settings": {
     "pale": {
@@ -735,6 +736,7 @@
    "was": "grain",
    "kind": "shape",
    "from": "table",
+   "stage": "not-ready",
    "says": "One worn stone, from a speck to a small pebble.",
    "settings": {
     "small": {
@@ -1054,6 +1056,7 @@
    "was": "loose-sand",
    "kind": "part",
    "from": "table",
+   "stage": "not-ready",
    "says": "Grains on sand soil: many specks, a few small pebbles, gathered in drifts.",
    "see": "One square metre of sand: grains from specks to small pebbles, and nothing else. It lies on sand soil as grass stands on grass soil.",
    "made": [
@@ -1081,9 +1084,9 @@
     }
    },
    "code": {
-    "type": "Mesh",
-    "is": "One mesh of many grains",
-    "object": "Mesh",
+    "type": "Instanced mesh",
+    "is": "A few squares of grains, drawn again and again where there is sand in sight",
+    "object": "InstancedMesh",
     "file": "field/sand.ts"
    }
   },
@@ -1914,14 +1917,17 @@
    "name": "Field",
    "kind": "place",
    "from": "table",
-   "says": "The map shape with grass on it, and nothing else yet.",
-   "see": "A place in the field, by the terrace: the map shape, with grass growing on it.",
+   "says": "The map shape with what lies and grows on it: grass blades, sand grains.",
+   "see": "A place in the field: the map shape, with grass growing on most of it and a round of sand. The hill, the terrace and the hollow are elsewhere: press Show at their settings.",
    "made": [
     {
      "item": "map-shape"
     },
     {
      "item": "grass-blades"
+    },
+    {
+     "item": "sand-grains"
     }
    ],
    "code": {
