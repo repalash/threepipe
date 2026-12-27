@@ -96,6 +96,8 @@ export type Making = 'build' | 'desktop' | 'wire'
 const makingOf = (u: Doer): Making | undefined => u.job === 'build' || u.job === 'desktop' || u.job === 'wire' ? u.job : undefined
 /** Where the finished ones go */
 const GOES: Record<Making, [PlaceId, What]> = {build: ['done', 'computers'], desktop: ['done', 'computers'], wire: ['cables', 'cable']}
+/** The office is full, but it can go straight to the stand: old computers do not keep new ones on the tables */
+const straight = (g: Game, u: Doer, what: ResourceId) => isA(what, 'computers') && !isOutdated(g, what) && isBuilt(g) && hasRoom(g, 'stand', 'computers', u)
 /** There will be room for it: also when one of what it is made of leaves its spot for it */
 const fits = (g: Game, u: Doer, flow: Making) => hasRoom(g, ...GOES[flow], u) || (Object.keys((FLOWS[flow] as Make).takes) as ResourceId[]).some(k => k in RESOURCES && isA(k, GOES[flow][1]) && count(g.places[GOES[flow][0]], k) > 0)
 const goesFor = (what: ResourceId) => isA(what, 'cable') ? GOES.wire : GOES.build
@@ -260,7 +262,7 @@ function laysDown(g: Game, u: Doer): boolean | undefined {
 }
 const BELONGS: Partial<Record<What, (g: Game, u: Doer) => boolean>> = {
     // on the stand or on their table when that is what they are doing, else to the finished ones
-    computers: (g, u) => laysDown(g, u) ?? (u.job === 'code' && !g.places.desk[u.table] ? put(g, u, 'desk', u.table) : put(g, u, u.job === 'stock' && room(g, 'stand') >= 0 ? 'stand' : 'done')),
+    computers: (g, u) => laysDown(g, u) ?? (u.job === 'code' && !g.places.desk[u.table] ? put(g, u, 'desk', u.table) : put(g, u, u.job === 'stock' && room(g, 'stand') >= 0 || room(g, 'done') < 0 && straight(g, u, u.holds!.what) ? 'stand' : 'done')),
     programs: (g, u) => laysDown(g, u) ?? put(g, u, u.job === 'stock' && room(g, 'rack') >= 0 ? 'rack' : 'disks'),
     // where the stand will be
     materials(g, u) {
@@ -328,7 +330,7 @@ const makes = (flow: Making) => (g: Game, u: Doer) => {
             if (!works(g, u, t.work)) return
             t.ready = Object.keys(gives)[0] as ResourceId
             t.work = undefined
-        } else if (hasRoom(g, ...goesFor(t.ready!), u) && took(u)) {
+        } else if ((hasRoom(g, ...goesFor(t.ready!), u) || straight(g, u, t.ready!)) && took(u)) {
             u.holds = {what: t.ready!, n: 1}
             t.ready = undefined
             g.events.push('took')
@@ -1003,12 +1005,18 @@ function forFun(n: Npc): number {
     return amount(n.has, 'money') - 12 - (w && n.visits ? priceOf(w.what) : 0)
 }
 
+/** Straight there leads over your land */
+const crosses = (a: Point, b: Point) => Array.from({length: 40}, (_, i) => i / 39).some(k => within({x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k}, LOT, -2 * MM))
+
 /** What somebody can go out for: where that is, or nothing if it cannot be done now */
 const ERRANDS: Record<ErrandId, (g: Game, n: Npc) => Goal | undefined> = {
     // still thinking about something, and able to pay it now: back to the stand, for that
     stand: (g, n) => wishOf(n) && !n.seen && n.poor !== dayOf(g) && n.visits && canPay(n) && isBuilt(g) && count(g.places[placeFor(wishOf(n)!.what)], wishOf(n)!.what) ?
         {what: 'stand', x: g.stand!.x, y: g.stand!.y + 2600, stay: 2 * TICKS, looks: {x: 0, y: -1000}} : undefined,
-    garden: (g, n) => seatIn(g, nearby(g, n, GARDENS.filter(o => o.host === undefined), 3)),
+    garden(g, n) {
+        const open = GARDENS.filter(o => o.host === undefined), round = open.filter(o => !crosses(n, o.benches[0]))
+        return seatIn(g, nearby(g, n, round.length ? round : open, 3))
+    },
     // where one pays: first to who runs it, and with what one has bought to a seat
     treat(g, n) {
         if (goShopping(g, n, 'treats', forFun(n), 3)) return {what: 'treat', x: n.x, y: n.y, stay: 0, looks: {x: 0, y: 1000}}

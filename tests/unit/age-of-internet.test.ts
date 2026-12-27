@@ -227,7 +227,7 @@ describe('Age of Internet: you and a garage', () => {
         expect(why.garden).toBeGreaterThan(why.roam)
         expect(why.visit).toBeGreaterThan(5)
         expect(why.roam).toBeGreaterThan(0)
-        expect(paved / all).toBeGreaterThan(0.35)
+        expect(paved / all).toBeGreaterThan(0.3)
         for (const o of GARDENS) for (const b of o.benches) expect(findPath(g, g.npcs[0], b).pop(), 'a bench one can get to').toEqual({x: b.x, y: b.y, looks: b.looks})
     })
 
@@ -953,6 +953,18 @@ describe('Age of Internet: the next age', () => {
         expect([onGrass(g), can(g, desktop[0])]).toEqual([PLACES.done.room, true])
         run(g, o => count(o.places.done, 'desktop') === 1, desktop)
         expect(onGrass(g)).toBe(PLACES.done.room)
+    })
+
+    it('a finished desktop goes straight to the stand when the office is full of old computers', () => {
+        const g = later(1)
+        run(g, isBuilt, stand)
+        give(g.you, 'canDesktop', 1)
+        g.net.computer! += PLACES.done.room - 1
+        run(g, o => !!o.tables[0].ready, desktop)
+        g.places.done.fill('computer')
+        g.you.has.energy = 100
+        run(g, o => o.places.stand.includes('desktop'), desktop)
+        expect([g.tables[0].ready, onGrass(g)]).toEqual([undefined, PLACES.done.room])
     })
 
     it('job posts are the first thing that people without work go for, however far they live', () => {
