@@ -39,7 +39,7 @@ export const GIVEN = /* glsl */`
 #ifndef LAB_GIVEN
 #define LAB_GIVEN
 // (what a material's own shader may say first: view/terrain.ts)
-float labGrass = 0.0; vec3 labBare = vec3(-1.0); float labDepth = -1.0; float labFoam = 0.0; float labSea = 0.0; float labSeaTime = 0.0; float labSwell = 0.0; vec4 labFlow = vec4(0.0); float labSand = 0.0; vec3 labSandLike = vec3(1.0); float labSandWet = 0.0; float labSandTide = 99.0; vec3 labSandy = vec3(0.0); float labWet = 0.0; vec3 labWaterDeep = vec3(0.030, 0.140, 0.270); vec3 labWaterPale = vec3(0.150, 0.430, 0.460);
+float labGrass = 0.0; vec3 labBare = vec3(-1.0); float labDepth = -1.0; float labFoam = 0.0; float labSea = 0.0; float labSeaTime = 0.0; float labSwell = 0.0; vec4 labFlow = vec4(0.0); float labSand = 0.0; float labStony = 1.0; vec3 labSandLike = vec3(1.0); float labSandWet = 0.0; float labSandTide = 99.0; vec3 labSandy = vec3(0.0); float labWet = 0.0; vec3 labWaterDeep = vec3(0.030, 0.140, 0.270); vec3 labWaterPale = vec3(0.150, 0.430, 0.460);
 #endif
 `
 const PARS = /* glsl */`
@@ -219,7 +219,7 @@ vec3 labShadeAlbedo;
             // (trodden earth where it lies level: small stones, no layers)
             face = mix(face, labWorld.xz * 2.6, step(0.5, level));
             layer = mix(layer, labNoise(labWorld.xz * 1.7) * 0.5 + labNoise(labWorld.xz * 6.0) * 0.5, level);
-            float stone = smoothstep(0.66 + 0.06 * level, 0.72 + 0.06 * level, labNoise(face) * 0.75 + labNoise(face * 2.3 + 5.0) * 0.25);
+            float stone = smoothstep(0.66 + 0.06 * level, 0.72 + 0.06 * level, labNoise(face) * 0.75 + labNoise(face * 2.3 + 5.0) * 0.25) * labStony;
             vec3 earth = labBare * (0.62 + 0.62 * labTones(0.5 + 1.0 * layer) * (0.75 + 0.35 * brush) - 0.12);
             earth = mix(earth, vec3(0.255, 0.225, 0.275) * (0.75 + 0.45 * labNoise(face * 3.0)), stone * 0.9);
             earth *= mix(1.0, 0.42, smoothstep(0.02, 0.55, labGrass));
@@ -361,7 +361,7 @@ export function dressMaterial(m: IMaterial, s: Surface) {
                 .replace('#include <lights_physical_fragment>', SURFACE + '\n#include <lights_physical_fragment>')
                 .replace('vec3 totalDiffuse =', LIGHT + '\nvec3 totalDiffuse =')
         },
-        computeCacheKey: 'look-lab-30',
+        computeCacheKey: 'look-lab-31',
         isCompatible: () => true,
     } as MaterialExtension])
 }

@@ -8,14 +8,18 @@ import {Land} from './land.js'
 //   along              when the water got there: its share of the stream's length; 0: long ago
 //   worn               how trodden: 1 is bare earth
 //   rock               how near a stone in the water is
+//   crop               whether it is sown (from a half on), how far that has grown, and whether it is cut. Grown: from 128 on, so
+//                      far (0..1); under it, still growing by itself since that tick (`TICK` seconds each, round and round)
 // Nothing here draws. Who changes it (a hand, feet, a stream) makes no difference to it.
 
 /** metres from the water's edge as far as `near` tells */
 export const REACH = 9
-export const TOOLS = {dig: 'Dig', raise: 'Raise', sand: 'Sand', grass: 'Grass', path: 'Path', stream: 'Stream'} as const
+export const TOOLS = {dig: 'Dig', raise: 'Raise', sand: 'Sand', grass: 'Grass', path: 'Path', cut: 'Cut', sow: 'Sow', stream: 'Stream'} as const
 export type Tool = keyof typeof TOOLS
 /** `at`: x, z, x, z …, metres; `wide`: across, metres */
 export interface Stroke {tool: Tool, at: number[], wide: number}
+/** growing crops keep the time they were sown in ticks of so many seconds, of which there are 128; they are ripe after `RIPE` seconds */
+export const TICK = 0.5, RIPE = 9
 type Rect = [i0: number, j0: number, i1: number, j1: number]
 
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
@@ -27,6 +31,9 @@ export class GroundState {
     readonly map: DataTexture
     readonly data: Uint8Array<ArrayBuffer>
     readonly n: number
+    /** crop, grown, cut, (snow) */
+    readonly crops: DataTexture
+    readonly sown: Uint8Array<ArrayBuffer>
     /** what was dug (under 0) or raised by hand, metres */
     private _dug: Float32Array
 
@@ -34,12 +41,18 @@ export class GroundState {
         const n = this.n = land.side
         this.data = new Uint8Array(n * n * 4)
         this._dug = new Float32Array(n * n)
-        const t = this.map = new DataTexture(this.data, n, n, RGBAFormat, UnsignedByteType)
-        t.minFilter = t.magFilter = LinearFilter
-        t.wrapS = t.wrapT = ClampToEdgeWrapping
-        t.generateMipmaps = false
-        t.userData.disposeOnIdle = false
-        t.needsUpdate = true
+        this.sown = new Uint8Array(n * n * 4)
+        const made = (d: Uint8Array<ArrayBuffer>) => {
+            const t = new DataTexture(d, n, n, RGBAFormat, UnsignedByteType)
+            t.minFilter = t.magFilter = LinearFilter
+            t.wrapS = t.wrapT = ClampToEdgeWrapping
+            t.generateMipmaps = false
+            t.userData.disposeOnIdle = false
+            t.needsUpdate = true
+            return t
+        }
+        this.map = made(this.data)
+        this.crops = made(this.sown)
     }
 
     /** the samples about a box in metres */
@@ -49,14 +62,19 @@ export class GroundState {
     }
 
     /** One touch of a brush, `wide` across. What it changed: the samples, and whether the heights are among it */
-    dab(tool: Exclude<Tool, 'stream'>, x: number, z: number, wide: number): {rect: Rect, heights: boolean} {
-        const {land, n} = this, r = wide / 2, reach = tool === 'sand' || tool === 'grass' ? r + 3 : r * 1.35, rect = this.rect(x - reach, z - reach, x + reach, z + reach), half = land.like.size / 2
+    dab(tool: Exclude<Tool, 'stream'>, x: number, z: number, wide: number, /** now, in ticks; none: what is sown is ripe */ tick?: number): {rect: Rect, heights: boolean} {
+        const {land, n} = this, r = wide / 2, reach = tool === 'sand' || tool === 'grass' ? r + 3 : tool === 'sow' || tool === 'cut' ? r + 1 : r * 1.35, rect = this.rect(x - reach, z - reach, x + reach, z + reach), half = land.like.size / 2
         for (let j = rect[1]; j <= rect[3]; j++) for (let i = rect[0]; i <= rect[2]; i++) {
             const k = j * n + i, d = Math.hypot(i / Land.FINE - half - x, j / Land.FINE - half - z)
-            if (tool === 'sand') land.sand[k] = Math.max(land.sand[k], r - d)
+            if (tool === 'sow') {
+                const in_ = 255 * Math.min(1, Math.max(0, 0.5 + (r - d)))
+                if (in_ > 127 && (this.sown[k * 4] <= 127 || this.sown[k * 4 + 2] > 127)) { this.sown[k * 4 + 1] = tick === undefined ? 255 : Math.floor(tick) % 128; this.sown[k * 4 + 2] = 0 }
+                this.sown[k * 4] = Math.max(this.sown[k * 4], in_)
+            } else if (tool === 'cut') { if (d < r) this.sown[k * 4 + 2] = 255 } else if (tool === 'sand') land.sand[k] = Math.max(land.sand[k], r - d)
             else if (tool === 'grass') {
                 land.sand[k] = Math.min(land.sand[k], d - r)
                 this.data[k * 4 + 2] = Math.min(this.data[k * 4 + 2], 255 * smooth(r * 0.7, r * 1.2, d))
+                this.sown[k * 4] = Math.min(this.sown[k * 4], 255 * Math.min(1, Math.max(0, 0.5 + (d - r))))
             } else if (tool === 'path') this.data[k * 4 + 2] = Math.max(this.data[k * 4 + 2], 255 * (1 - smooth(r * 0.55, r * 1.25, d)))
             else {
                 const by = (tool === 'dig' ? -DIG : DIG) * (1 - smooth(0, reach, d)), was = this._dug[k], now = Math.min(MOST, Math.max(-MOST, was + by))
@@ -65,6 +83,7 @@ export class GroundState {
             }
         }
         if (tool === 'grass' || tool === 'path') this.map.needsUpdate = true
+        if (tool === 'grass' || tool === 'sow' || tool === 'cut') this.crops.needsUpdate = true
         return {rect, heights: tool === 'dig' || tool === 'raise'}
     }
 
@@ -76,6 +95,20 @@ export class GroundState {
             for (let d = Math.hypot(at[k] - x, at[k + 1] - z); d >= every; d = Math.hypot(at[k] - x, at[k + 1] - z)) { x += (at[k] - x) / d * every; z += (at[k + 1] - z) / d * every; out.push([x, z]) }
         }
         return out
+    }
+
+    /** what has had its time is ripe for good (before its ticks come round again); whether any is still growing */
+    ripen(tick: number): boolean {
+        let some = false, more = false
+        for (let k = 1; k < this.sown.length; k += 4) if (this.sown[k - 1] > 127 && this.sown[k] < 128) { if ((tick - this.sown[k] + 128) % 128 * TICK > RIPE + 1) { this.sown[k] = 255; some = true } else more = true }
+        if (some) this.crops.needsUpdate = true
+        return more
+    }
+    /** whether anything is sown on a square, by its corner */
+    anyCrop(x: number, z: number, side: number): boolean {
+        const [i0, j0, i1, j1] = this.rect(x, z, x + side, z + side)
+        for (let j = j0; j <= j1; j += 2) for (let i = i0; i <= i1; i += 2) if (this.sown[(j * this.n + i) * 4] > 100) return true
+        return false
     }
 
     /** the water that is there now has been there long */

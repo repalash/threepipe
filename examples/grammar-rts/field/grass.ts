@@ -5,6 +5,7 @@ import {
 import {random} from '../looklab/plants.js'
 import {dressMaterial, KIND} from '../looklab/style.js'
 import {BORDER, borderUniforms, RIPPLES} from './border.js'
+import {CROP, cropUniforms} from './crop.js'
 import {STATE, streamUniforms} from './stream.js'
 
 // The field's grass: the look lab's turf (looklab/scene.ts: a triangle a blade, dark at the foot and light at the tip,
@@ -35,7 +36,7 @@ export interface GrassLike {
 const SHARES = [1, 0.8, 0.62, 0.48, 0.36, 0.27, 0.2, 0.15, 0.1]
 
 /** how much of the close-up grass stands at a place, by the pixels a metre has there; the ground reckons with it too */
-export const SHARE = BORDER + STATE + /* glsl */`
+export const SHARE = BORDER + STATE + CROP + /* glsl */`
 uniform float grassPixels; // pixels a metre has at one metre from the camera
 uniform float grassDense;
 uniform vec4 grassLike; // the lush patches' extra height, the lean, and a round place without grass: its radius
@@ -45,6 +46,7 @@ uniform vec3 landSize; // metres a side, samples a side, the cells' lines drawn 
 uniform vec4 landPick; // the cells picked: their middle, half a side, 1
 uniform float landCell;
 uniform vec3 landEarth;
+uniform vec3 cropRipe, cropGreen;
 vec4 landAll(vec2 p) { return texture2D(landMap, ((p / landSize.x + 0.5) * (landSize.y - 1.0) + 0.5) / landSize.y); }
 vec2 landAt(vec2 p) { return landAll(p).rg; }
 /* the way up: how much it rises a metre along x and z */
@@ -87,9 +89,28 @@ const EARTH = /* glsl */`
     float grown = off ? 1.0 : landGrown(p, rise) * (1.0 - worn) * (1.0 - bed), metres = landGreens(p, state, borderMetres(p));
     // (sand lies on the level: a step's face stays earth)
     float sandy = off ? 0.0 : (1.0 - borderGrass(p, metres, fwidth(metres) * 1.5)) * (1.0 - smoothstep(0.9, 1.3, length(rise)));
+    // a field: tilled in rows; under what stands there little light; stubble leaves its straw about
+    vec4 crop = off ? vec4(0.0) : cropAt(p);
+    float sown = smoothstep(0.44, 0.56, crop.r + 0.10 * (borderNoise(p * 3.1) - 0.5));
+    sandy *= 1.0 - sown;
+    grown *= 1.0 - sown;
     labGrass = grown * (1.0 - sandy);
     labBare = landEarth;
     labSandy = borderSand;
+    if (sown > 0.0) {
+        float up = cropGrown(crop, 0.5), cut = step(0.5, crop.b), row = 0.5 + 0.5 * cos(p.x / 0.21052632 * 6.2831853), fine = 1.0 - smoothstep(0.05, 0.12, fwidth(p.x));
+        vec3 field = landEarth * mix(vec3(0.86), vec3(0.62 + 0.50 * row), fine) * mix(vec3(1.0), vec3(0.26, 0.40, 0.30), smoothstep(0.10, 0.60, up) * (1.0 - cut));
+        // (from too far for a stalk: the field's own colour)
+        float far = 1.0 - smoothstep(7.0, 16.0, grassPixels / max(1.0, length(vViewPosition)));
+        field = mix(field, mix(cropGreen * 0.8, cropRipe * 0.92, smoothstep(0.66, 0.98, up)), far * smoothstep(0.2, 0.6, up) * (1.0 - cut));
+        // (straws lie every way, fine ones)
+        vec2 q = p * 3.0 + 0.6 * vec2(borderNoise(p * 2.0), borderNoise(p * 2.0 + 7.0));
+        float straw = 0.0;
+        for (int k = 0; k < 4; k++) { float a = 0.5 + float(k) * 0.83; vec2 d = vec2(cos(a), sin(a)); straw = max(straw, smoothstep(0.70, 0.80, borderNoise(vec2(dot(q, d) * 1.1, dot(q, vec2(-d.y, d.x)) * 13.0) + float(k) * 19.0))); }
+        field = mix(field, cropRipe * (0.70 + 0.35 * borderNoise(p * 14.0)), cut * (0.22 + 0.70 * straw * (1.0 - smoothstep(0.02, 0.07, fwidth(p.x)))));
+        labBare = mix(labBare, field, sown);
+        labStony = 1.0 - 0.92 * sown;
+    }
     labSandLike = sandLike;
     if (sandWet.w > 0.0) {
         // how far above the water (it creeps higher here, lower there), and the lines the last tides left
@@ -128,7 +149,7 @@ const PLACE = /* glsl */`
     float share = grassShare(grassPixels / max(1.0, distance(at, cameraPosition)));
     // it goes over the last tenth of its rank
     float stands = smoothstep(0.0, 0.12 * share + 0.004, share - rank) * smoothstep(grassLike.z, grassLike.z + 0.25, distance(at.xz, grassClear) + 0.001) * landGrown(at.xz, grassRise, grassLand.y) * smoothstep(0.0, 0.12, borderGrass(at.xz, landGreens(at.xz, state, borderMetres(at.xz)), 0.08) - 0.94 * borderHash(at.xz * 7.3)) * (1.0 - smoothstep(0.3, 0.7, texture2D(borderMap, (at.xz - borderFrom) / borderSize).g));
-    stands *= (1.0 - landWorn(at.xz, state)) * (1.0 - landBed(state));
+    stands *= (1.0 - landWorn(at.xz, state)) * (1.0 - landBed(state)) * (1.0 - step(0.47, cropAt(at.xz).r));
     vGrassAt = at;
     float wide = min(3.4, 1.0 / max(0.05, share)) * stands;
     float lush = 0.5 + 0.5 * sin(at.x * 1.7 + sin(at.z * 1.3)) * sin(at.z * 1.1);
@@ -222,7 +243,7 @@ export class Grass {
     readonly root = new Object3D()
     readonly material: PhysicalMaterial
     readonly uniforms = {grassPixels: {value: 1000}, grassDense: {value: 1}, grassDeep: {value: new Vector4(0.72, 0.62, 0.8, 1.1)}, grassLike: {value: new Vector4(0.12, 0.9, -1, 0)}, grassClear: {value: new Vector2()},
-        landMap: {value: null as Texture | null}, landSize: {value: new Vector3(256, 1025, 0)}, landPick: {value: new Vector4()}, landCell: {value: 2}, landEarth: {value: new Color()}, stateMap: {value: null as Texture | null}, ...streamUniforms(), ...borderUniforms()}
+        landMap: {value: null as Texture | null}, landSize: {value: new Vector3(256, 1025, 0)}, landPick: {value: new Vector4()}, landCell: {value: 2}, landEarth: {value: new Color()}, stateMap: {value: null as Texture | null}, ...streamUniforms(), ...cropUniforms(), ...borderUniforms()}
     /** by kind of tile, then by share */
     private _meshes: InstancedMesh[][] = []
     private _key = ''
@@ -238,7 +259,7 @@ export class Grass {
         // (a blade is only a place there, drawn as nothing: once is enough)
         m.userData.renderToGBuffer = false
         ;(m as unknown as IMaterial).registerMaterialExtensions([{
-            extraUniforms: this.uniforms, parsVertexSnippet: PARS, computeCacheKey: 'field-grass-19', isCompatible: () => true,
+            extraUniforms: this.uniforms, parsVertexSnippet: PARS, computeCacheKey: 'field-grass-22', isCompatible: () => true,
             parsFragmentSnippet: SHARE + 'varying float vGrassUp;\nvarying vec3 vGrassAt;',
             shaderExtender: (s: {vertexShader: string, fragmentShader: string}) => {
                 s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', RISE).replace('#include <begin_vertex>', PLACE)
@@ -303,7 +324,7 @@ export class Grass {
     /** The ground under the grass: shaded by it (its material, dressed already) */
     cover(m: PhysicalMaterial) {
         ;(m as unknown as IMaterial).registerMaterialExtensions([{
-            extraUniforms: this.uniforms, parsFragmentSnippet: SHARE, computeCacheKey: 'field-under-17', isCompatible: () => true,
+            extraUniforms: this.uniforms, parsFragmentSnippet: SHARE, computeCacheKey: 'field-under-20', isCompatible: () => true,
             shaderExtender: (s: {fragmentShader: string}) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', RIPPLES).replace('#include <roughnessmap_fragment>', UNDER).replace('#include <color_fragment>', BROAD + EARTH) },
         } as MaterialExtension])
     }

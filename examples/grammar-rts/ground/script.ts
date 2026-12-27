@@ -22,7 +22,7 @@ async function init() {
     if (q.get('clean') === '1') document.body.classList.add('clean')
     const made = await makeViewer(canvas, phone, phone ? 12 : 24), {viewer} = made, table = await loadTable(), el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
     const set = (id: string, key: string, v: number) => { (table.get(id).settings![key] as {value: number}).value = v }, shape = {hill: table.number('map-shape', 'hill'), rolling: table.number('map-shape', 'rolling')}
-    let land = LANDS[q.get('land') ?? ''] ? q.get('land')! : 'meadow', tool: Tool | 'move' = 'stream'
+    let land = LANDS[q.get('land') ?? ''] ? q.get('land')! : 'meadow', tool: Tool | 'move' | 'touch' = 'stream'
     const field = new Field(made, table, phone ? 0.6 : 1)
     const lie = () => {
         const l = LANDS[land]
@@ -65,18 +65,28 @@ async function init() {
     const button = (row: string, key: string, text: string, to: () => void) => { const b = document.createElement('button'); b.textContent = text; b.dataset.key = key; b.onclick = () => { to(); show() }; el(row).append(b) }
     Object.entries(LANDS).forEach(([k, l]) => button('lands', k, l.name, () => { land = k; lie(); field.strokes.length = 0; field.apply(); controls.flyTo(l.view, true) }))
     button('tools', 'move', 'Move', () => { tool = 'move' })
+    button('tools', 'touch', 'Touch', () => { tool = 'touch' })
     Object.entries(TOOLS).reverse().forEach(([k, name]) => button('tools', k, name, () => { tool = k as Tool }))
     el('back').onclick = () => { field.back(); show() }
     el('clear').onclick = () => { field.back(true); show() }
 
     // ── the brush: one finger or the left button draws; two fingers, the right button and the wheel move the view as ever
     const wide = () => Number(el<HTMLInputElement>('wide').value), ring = el('ring'), under = (e: PointerEvent) => { const r = canvas.getBoundingClientRect(); return field.under((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2) }
-    let drawing: number | null = null, line: number[] = []
+    let drawing: number | null = null, line: number[] = [], finger: [x: number, z: number, much: number] | null = null
+    // (what a finger has parted stands up again behind it, a little past upright, then still)
+    const past: [x: number, z: number, t: number][] = []
+    viewer.addEventListener('preFrame', () => {
+        const now = performance.now() / 1000, last = past[past.length - 1]
+        if (finger && drawing !== null && (!last || Math.hypot(finger[0] - last[0], finger[1] - last[1]) > 0.55)) past.push([finger[0], finger[1], now])
+        while (past.length && now - past[0][2] > 1.6 || past.length > 11) past.shift()
+        field.feet([...finger && drawing !== null ? [[finger[0], finger[1], 1.9, 1] as [number, number, number, number]] : [], ...past.map(([x, z, t]): [number, number, number, number] => { const k = (now - t) / 1.6; return [x, z, 1.7, Math.max(0, (1 - k) ** 1.6)] })])
+        if (past.length || drawing !== null) viewer.setDirty()
+    })
     const rest = () => { drawing = null; line = []; controls.on = true; show() }
     canvas.addEventListener('pointerdown', e => {
         if (tool === 'move' || e.button || e.ctrlKey) return
         // (a second finger: it was the view one meant)
-        if (drawing !== null) { if (tool !== 'stream') field.lift(); rest(); return }
+        if (drawing !== null) { if (tool !== 'stream' && tool !== 'touch') field.lift(); rest(); return }
         const p = under(e)
         if (!p) return
         e.stopImmediatePropagation()
@@ -84,6 +94,7 @@ async function init() {
         drawing = e.pointerId
         canvas.setPointerCapture(e.pointerId)
         line = [p.x, p.z]
+        if (tool === 'touch') { finger = [p.x, p.z, 1]; return }
         // (a stream shows as one draws it: its line dug a little, until the water comes)
         field.paint(tool === 'stream' ? 'path' : tool, tool === 'stream' ? Math.max(1, wide() * 0.5) : wide(), p.x, p.z)
     }, {capture: true})
@@ -94,12 +105,14 @@ async function init() {
         if (e.pointerId !== drawing || tool === 'move') return
         const p = under(e)
         if (!p) return
+        if (tool === 'touch') { finger = [p.x, p.z, 1]; return }
         line.push(p.x, p.z)
         field.paint(tool === 'stream' ? 'path' : tool, tool === 'stream' ? Math.max(1, wide() * 0.5) : wide(), p.x, p.z)
     })
     const end = (e: PointerEvent) => {
         if (e.pointerId !== drawing) return
         const at = line
+        if (tool === 'touch') { rest(); return }
         field.lift()
         if (tool === 'stream') {
             // the mark it was drawn with goes, the stream comes

@@ -4,10 +4,11 @@ import {dressMaterial, KIND, SUN} from '../looklab/style.js'
 import type {makeViewer} from '../review/look.js'
 import {Grass, type GrassLike} from './grass.js'
 import {GroundMesh} from './ground.js'
+import {Crops, FEET} from './crop.js'
 import {Dry, DRY} from './dry.js'
 import {type Change, Land, landLike, SAND_AT} from './land.js'
 import {grainLike, SandGrains} from './sand.js'
-import {GroundState, type Stroke, type Tool} from './state.js'
+import {GroundState, type Stroke, TICK, type Tool} from './state.js'
 import {carve, course, rocks, Streams} from './stream.js'
 import {type Coast, inland, sandLike, sea} from './sands.js'
 import {pondLike, waterMaterial, waterUniforms} from './water.js'
@@ -53,8 +54,12 @@ export class Field {
     readonly strokes: Stroke[] = []
     state!: GroundState
     streams!: Streams
+    crops?: Crops
     private _changed: {rect: [number, number, number, number], heights: boolean} | null = null
     private _then = 0
+    private _ripe = 0
+    /** now, as crops reckon it */
+    private get _tick() { return performance.now() / 1000 / TICK }
     /** stones and dry grass on its sand */
     readonly dry = new Dry()
     /** a sheet of water, where the land has any */
@@ -149,6 +154,7 @@ export class Field {
 
     private _ground() {
         this.state?.map.dispose()
+        this.state?.crops.dispose()
         this.state = new GroundState(this.land)
         this.streams ??= new Streams(this._wet, this._stateUniforms(), this.grass.uniforms as any)
         this.streams.clear()
@@ -156,6 +162,8 @@ export class Field {
         this._changed = null
         this.grass.uniforms.stateMap.value = this.state.map
         this.grass.uniforms.streamAge.value = 999
+        this.grass.uniforms.cropMap.value = this.state.crops
+        this._sown()
         this.ground?.dispose()
         this.ground = new GroundMesh(this.land, this._soil)
         this._v.viewer.scene.addObject(this.ground.root, {addToRoot: true})
@@ -229,11 +237,26 @@ export class Field {
     /** One stroke of a brush goes on: from its last place to here. A stream is made when it is finished (`stroke`) */
     paint(tool: Exclude<Tool, 'stream'>, wide: number, x: number, z: number) {
         const s = this._going
-        if (!s) { this._going = {tool, wide, at: [x, z]}; this._last = [x, z]; this._mark(this.state.dab(tool, x, z, wide)) } else {
+        const tick = this._tick
+        if (!s) { this._going = {tool, wide, at: [x, z]}; this._last = [x, z]; this._mark(this.state.dab(tool, x, z, wide, tick)) } else {
             const dabs = GroundState.dabs({tool, wide, at: [...this._last, x, z]}).slice(1)
-            for (const [a, b] of dabs) { this._mark(this.state.dab(tool, a, b, wide)); s.at.push(+a.toFixed(2), +b.toFixed(2)); this._last = [a, b] }
+            for (const [a, b] of dabs) { this._mark(this.state.dab(tool, a, b, wide, tick)); s.at.push(+a.toFixed(2), +b.toFixed(2)); this._last = [a, b] }
         }
         this._v.viewer.setDirty()
+    }
+    /** the crops, once there are any */
+    private _sown() {
+        if (!this.strokes.some(s => s.tool === 'sow') && this._going?.tool !== 'sow') return
+        if (!this.crops) {
+            this.crops = new Crops(this.land.like.size, this.grass.uniforms, this._dense, (x, z, side) => this.state.anyCrop(x, z, side))
+            this._v.viewer.scene.addObject(this.crops.root, {addToRoot: true})
+        }
+        this.crops.refresh()
+    }
+    /** who stands or goes about on it: the crop parts before them (x, z, how far, how much: 0..1); the nearest to where one looks */
+    feet(all: [x: number, z: number, wide: number, much: number][]) {
+        const f = this.grass.uniforms.cropFeet.value, near = all.length > FEET ? [...all].sort((a, b) => Math.hypot(a[0] - this._at.x, a[1] - this._at.z) - Math.hypot(b[0] - this._at.x, b[1] - this._at.z)) : all
+        f.forEach((v, k) => { const o = near[k]; if (o) v.set(...o); else v.set(0, 0, 1, 0) })
     }
     private _going: Stroke | null = null
     private _last: [number, number] = [0, 0]
@@ -332,16 +355,19 @@ export class Field {
         const u = this.grass.uniforms, dt = Math.min(0.1, Math.max(0, now - this._then))
         this._then = now
         if (this.streams.courses.length) { u.streamTime.value = now % 3600; u.streamAge.value = Math.min(999, u.streamAge.value + dt); if (this.streams.grown()) this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
+        if (this.crops?.triangles) { u.cropTime.value = now % 3600; u.cropTick.value = this._tick % 128; if (now - this._ripe > 15) { this._ripe = now; this.state.ripen(this._tick % 128) } this._v.viewer.setDirty() }
         // (what the brush did since the last frame, at once)
         if (this._changed) {
             this.ground.update(this._changed.rect, this._changed.heights)
             if (this._changed.heights) { this.grass.lowest = this.ground.lowest; this._v.viewer.renderManager.resetShadows() }
             this.grass.refresh()
             this.grains.refresh()
+            this._sown()
             this._changed = null
         }
         const m = this._v.viewer.renderManager
         const cam = this._v.viewer.scene.mainCamera, /* (as many blades as a plain screen shows: on a sharp one they would be thinner than one sees) */ plain = m.renderSize.y * Math.min(m.renderScale, 1), blades = this.grass.update(cam, plain)
+        if (this.crops?.update(cam, plain, this.ground.lowest, this.ground.range)) this._v.viewer.setDirty()
         if (this.grains.update(cam, plain, this.ground.lowest, this.ground.range) || blades) this._v.viewer.setDirty()
     }
 }

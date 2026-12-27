@@ -83,3 +83,37 @@ describe('the kinds of sand', () => {
         }
     })
 })
+
+describe('a crop', () => {
+    const at = (s: GroundState, x: number, z: number) => { const [i, j] = s.rect(x, z, x, z), k = (j * s.n + i) * 4; return [...s.sown.slice(k, k + 3)] }
+    test('each strip keeps the time it was sown, and is ripe for good before the ticks come round', () => {
+        const s = new GroundState(land())
+        s.dab('sow', 0, 0, 4, 120)
+        s.dab('sow', 10, 0, 4, 126)
+        expect([at(s, 0, 0)[1], at(s, 10, 0)[1]]).toEqual([120, 126])
+        // 21 ticks after the first (past the round of 128): that one is ripe, the other not yet
+        expect(s.ripen((120 + 21) % 128)).toBe(true)
+        expect([at(s, 0, 0)[1], at(s, 10, 0)[1]]).toEqual([255, 126])
+        expect(s.ripen((126 + 21) % 128)).toBe(false)
+        expect(at(s, 10, 0)[1]).toBe(255)
+    })
+    test('sown again it goes on growing; cut it is stubble; sown over stubble it begins anew; grass takes its place', () => {
+        const s = new GroundState(land())
+        s.dab('sow', 0, 0, 4, 5)
+        s.dab('sow', 0, 0, 4, 9)
+        expect(at(s, 0, 0)[1]).toBe(5)
+        s.dab('cut', 0, 0, 2)
+        expect([at(s, 0, 0)[2], at(s, 1.5, 0)[2]]).toEqual([255, 0])
+        s.dab('sow', 0, 0, 1, 30)
+        expect(at(s, 0, 0).slice(1)).toEqual([30, 0])
+        expect(s.anyCrop(-2, -2, 4)).toBe(true)
+        s.dab('grass', 0, 0, 7)
+        expect(at(s, 0, 0)[0]).toBe(0)
+        expect(s.anyCrop(-2, -2, 4)).toBe(false)
+    })
+    test('a stroke done again later (undo, a saved ground) is a ripe field', () => {
+        const s = new GroundState(land())
+        s.dab('sow', 0, 0, 4)
+        expect(at(s, 0, 0)).toEqual([255, 255, 0])
+    })
+})

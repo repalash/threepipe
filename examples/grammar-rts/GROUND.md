@@ -57,6 +57,13 @@ A beach is a coast (`Coast`: where, how wide, how it falls, how deep) with that 
 Each is seen on its item page, a land of it alone, with its sliders.
 Open: a frame time at the budget for a wide view of dunes; rounder, less violet stones.
 
+## The state, the brush, the stream, wheat (made, first versions, 2026-12-27)
+Try them: `ground/index.html` (live: the usual address with `?page=ground`). `field/state.ts` keeps strokes, and numbers for every quarter
+of a metre. `field/stream.ts`: a line drawn is a stream: it digs its bed, never runs up, breaks at its stones, and what is sand turns green
+along it. `field/crop.ts`: wheat is sown, comes up, gets ears, ripens; wind crosses it as pale fronts; it parts round whoever stands in it
+(`Field.feet`); cut it is stubble. The *Farm field* of the game is to be drawn by it in part two, its growth the rules' own.
+Open: a hitch of a quarter of a second when a stream is finished; feet of the people not joined yet; poppies and a field's grassy edge.
+
 ## In this order
 | | What | Good when |
 |---|---|---|

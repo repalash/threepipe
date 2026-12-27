@@ -95,7 +95,7 @@ const PLACE = /* glsl */`
     // (and those in a few large places, with clean sand between)
     stands *= step(grainKeep * 0.9 + 0.1, 0.10 + 1.1 * smoothstep(0.50, 0.74, borderNoise(at / 4.6 + 13.0) * 0.75 + borderNoise(at / 1.9) * 0.25));
     stands *= smoothstep(0.02, 0.12, borderMetres(at) - borderFade * 0.35) * (1.0 - smoothstep(0.7, 1.0, length(landRise(at))));
-    stands *= smoothstep(0.02, 0.2, landGreens(at, stateAt(at), 9.0)) * (1.0 - landWorn(at, stateAt(at)));
+    stands *= smoothstep(0.02, 0.2, landGreens(at, stateAt(at), 9.0)) * (1.0 - landWorn(at, stateAt(at))) * (1.0 - step(0.45, cropAt(at).r));
     vec3 ground = vec3(at.x, landAt(at).x, at.y);
     stands *= smoothstep(1.5, 2.6, grain.w * grassPixels / max(1.0, distance(ground, cameraPosition)));
     transformed = position + grain.xyz * stands + vec3(0.0, ground.y, 0.0);
@@ -121,7 +121,7 @@ export class SandGrains {
         m.userData.disposeOnIdle = false
         m.userData.renderToGBuffer = false
         ;(m as unknown as IMaterial).registerMaterialExtensions([{
-            extraUniforms: {...uniforms, grainGather: this._gather}, computeCacheKey: 'field-grains-6', isCompatible: () => true,
+            extraUniforms: {...uniforms, grainGather: this._gather}, computeCacheKey: 'field-grains-8', isCompatible: () => true,
             parsVertexSnippet: SHARE + 'attribute vec4 grain; attribute float grainKeep; uniform float grainGather;', parsFragmentSnippet: '',
             shaderExtender: (s: {vertexShader: string}) => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', PLACE) },
         } as MaterialExtension])
