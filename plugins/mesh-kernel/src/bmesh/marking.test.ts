@@ -446,6 +446,17 @@ describe('combined select modes: the lowest domain is authoritative, as in Blend
         expectCountsConsistent(bm)
     })
 
+    it('selectedElements in vertex + face mode returns the selected vertices', () => {
+        const {bm, v} = grid2x2()
+        selectModeSet(bm, SelectMode.Vertex)
+        vertSelectSet(bm, v[4], true)
+        selectModeSet(bm, SelectMode.Vertex | SelectMode.Face)
+        expect(selectedElements(bm)).toEqual([v[4]])
+        selectModeSet(bm, SelectMode.Edge | SelectMode.Face)
+        // edge + face: edges are authoritative, and a lone vertex is not an edge
+        expect(selectedElements(bm)).toEqual([])
+    })
+
     it('face mode alone still rebuilds edges and vertices from the faces', () => {
         const {bm, faces} = grid2x2()
         selectModeSet(bm, SelectMode.Vertex)

@@ -450,9 +450,12 @@ export function revealAll(bm: BMesh, select = true): boolean {
 
 // endregion
 
-/** Every selected element of the mode's authoritative domain. */
+/**
+ * Every selected element of the mode's authoritative domain: the lowest one the mode includes (vertices, else edges,
+ * else faces), as `selectModeSet` and `selectFlushMode` treat it.
+ */
 export function selectedElements(bm: BMesh): (BMVert | BMEdge | BMFace)[] {
-    if (bm.selectMode & SelectMode.Face) return [...bm.faces].filter(f => f.hflag & ElemFlag.Select)
+    if (bm.selectMode & SelectMode.Vertex) return [...bm.verts].filter(v => v.hflag & ElemFlag.Select)
     if (bm.selectMode & SelectMode.Edge) return [...bm.edges].filter(e => e.hflag & ElemFlag.Select)
-    return [...bm.verts].filter(v => v.hflag & ElemFlag.Select)
+    return [...bm.faces].filter(f => f.hflag & ElemFlag.Select)
 }
