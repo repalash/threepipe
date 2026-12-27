@@ -72,7 +72,7 @@ export interface Npc extends Person {
     heard?: {asks: string, words: string}
     /** The answers to the present one, in the order they are shown in */
     answers?: number[]
-    /** How often they have looked at a computer, on the stand or at a neighbour's */
+    /** How often they have looked at what they want, on the stand or at a neighbour's */
     visits: number
     /** Whose goods this one wants: a place in `npcs` */
     to: number
@@ -104,6 +104,12 @@ export interface Game {
     places: Record<PlaceId, Spots>
     /** What is being made on your bench, or lies there finished, and what lies there until all is there that the work takes */
     bench: {work?: Work, ready?: ResourceId, lies: Amounts}
+    /** The program that you write now, at your own computer */
+    desk: {work?: Work}
+    /** You had nothing left to eat, and a food level of 0: nothing happens any more */
+    over?: boolean
+    /** What you sold last, and for how much */
+    sold?: {what: ResourceId, cash: number}
     stand?: Stand
     /** What came into the game since the start, less what went out of it: made and used up, or brought and taken away by visitors */
     net: Amounts
@@ -113,7 +119,7 @@ export interface Game {
     seed: number
     events: GameEvent[]
 }
-export type GameEvent = 'took' | 'laid' | 'step' | 'made' | 'empty' | 'sees' | 'asks' | 'good' | 'poor' | 'routine' | 'skipped' | 'added' | 'left' | 'sold' | 'home' | 'trade' | 'visitor' | 'stand' | 'put' | 'ate' | 'bought' | 'away' | 'awake' | 'tired'
+export type GameEvent = 'took' | 'laid' | 'step' | 'made' | 'empty' | 'sees' | 'asks' | 'good' | 'poor' | 'routine' | 'skipped' | 'added' | 'left' | 'over' | 'sold' | 'home' | 'trade' | 'visitor' | 'stand' | 'put' | 'ate' | 'bought' | 'away' | 'awake' | 'tired'
 
 // ── the time ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 

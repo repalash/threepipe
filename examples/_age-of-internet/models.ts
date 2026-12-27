@@ -3,7 +3,7 @@ import {
     BoxGeometry, BufferAttribute, BufferGeometry, CapsuleGeometry, Color, ConeGeometry, CylinderGeometry, Euler, Matrix4, Quaternion, SphereGeometry,
     TorusGeometry, Vector3,
 } from 'threepipe'
-import {BED, BENCH, DOOR, FOOD_BOX, GARAGE, GARDENS, HOMES, PIECES, ResourceId, STAND, WALL} from './sim.js'
+import {BED, BENCH, DOOR, FOOD_BOX, GARAGE, GARDENS, HOMES, PIECES, ResourceId, STAND, WALL, DESK, isA} from './sim.js'
 
 type V3 = [number, number, number]
 interface Part {geometry: BufferGeometry, color: string}
@@ -261,7 +261,14 @@ export const thingGeometry = (what: ResourceId, color = '#a9b1b3'): BufferGeomet
     if (what === 'puzzles') return merge([box(0.42, 0.07, 0.5, '#fffdf5'), box(0.3, 0.01, 0.3, '#5a6fc0', 0, 0.07, 0.04), ...[0, 1, 2, 3, 4, 5, 6, 7].map(i => box(0.07, 0.012, 0.07, '#fffdf5', (i % 4 - 1.5) * 0.075, 0.071, (i % 2 + (i >> 2) * 2 - 1.5) * 0.075 + 0.04))])
     // a rolled map of the sky
     if (what === 'map') return merge([tube(0.085, 0.085, 0.62, '#2f3f7c', 0, 0.09, 0, [0, 0, Math.PI / 2]), tube(0.09, 0.09, 0.07, '#ffcf1a', 0, 0.09, 0, [0, 0, Math.PI / 2]), tube(0.06, 0.06, 0.63, '#fffdf5', 0, 0.09, 0, [0, 0, Math.PI / 2])])
+    // a disk in its paper sleeve, leaning back
+    if (isA(what, 'programs')) return merge([box(0.36, 0.36, 0.02, '#22292c', 0, 0.07, 0, [-0.16, 0, 0]), box(0.38, 0.26, 0.035, color, 0, 0, 0.012, [-0.16, 0, 0]), box(0.24, 0.1, 0.01, '#fffdf5', 0, 0.09, 0.022, [-0.16, 0, 0])])
     return merge([box(0.5, 0.4, 0.45, color), box(0.52, 0.06, 0.12, '#fffdf5', 0, 0.36)])
+}
+/** Your desk, for the computer that you keep */
+export function deskGeometry(): BufferGeometry {
+    const w = DESK.w / 1000, d = DESK.h / 1000
+    return merge([box(w, 0.09, d, '#d9b98a', 0, 0.83, 0), ...[-1, 1].map(x => box(0.09, 0.83, d - 0.1, '#b08a58', x * (w / 2 - 0.08), 0, 0)), box(w - 0.2, 0.42, 0.05, '#b08a58', 0, 0.4, -d / 2 + 0.08)])
 }
 /** The box beside a table where finished pieces lie */
 export const crateGeometry = () => merge([box(1.16, 0.42, 0.56, '#c99250'), ...[0.04, 0.24].map(y => box(1.2, 0.13, 0.6, PLANK, 0, y)), box(1.24, 0.05, 0.64, '#8a5a33', 0, 0.42)])

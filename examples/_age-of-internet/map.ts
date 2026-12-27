@@ -70,16 +70,27 @@ export const BED: Rect = {x: MID.x + 2500, y: MID.y - 3000, w: 1500, h: 2150}
 export const FOOD_BOX: Point = {x: MID.x + 1150, y: MID.y - 2800}
 export const AT_BED: Point = {x: MID.x + 2050, y: MID.y - 1600}, AT_BOX: Point = {x: MID.x + 1150, y: MID.y - 1750}
 
+/** Your desk, with the computer that you keep. You stand before it */
+export const DESK: Rect = {x: MID.x + 2250, y: MID.y - 150, w: 1950, h: 850}
+export const AT_DESK: Point = {x: MID.x + 3000, y: MID.y + 1250}
+/** On the desk: the computer, and the disks beside it, from its middle */
+export const ON_DESK = {computer: -430, disks: [230, 530, 830]}
+/** Disks on the stand stand between the computers */
+export const RACK = [-675, 675, 1980]
+
 /** Where each spot of a place is */
 export function spotOf(g: Game, place: PlaceId, i: number): Point {
     if (place === 'garage') return TV_SPOTS[i]
     if (place === 'grass') return YARD[i]
     if (place === 'stand') return {x: g.stand!.x + SHELF[i], y: g.stand!.y}
+    if (place === 'rack') return {x: g.stand!.x + RACK[i], y: g.stand!.y}
+    if (place === 'desk' || place === 'disks') return {x: DESK.x + DESK.w / 2 + (place === 'desk' ? ON_DESK.computer : ON_DESK.disks[i]), y: DESK.y + DESK.h / 2}
     return place === 'heap' ? {x: HEAP.x, y: HEAP.y + HEAP.h / 2} : WOOD
 }
 /** Where one stands to put something there, or to take it */
 export function beside(g: Game, place: PlaceId, i: number): Point {
     const s = spotOf(g, place, i)
+    if (place === 'desk' || place === 'disks') return AT_DESK
     return place === 'heap' ? {x: s.x - 700, y: s.y} : place === 'woodpile' ? {x: s.x + 1000, y: s.y} : {x: s.x, y: s.y + 1150}
 }
 
@@ -88,7 +99,7 @@ export const isInside = (p: Point) => within(p, GARAGE)
 
 // ── the way ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-const SOLID = [BENCH, BED, HEAP, ...GARDENS.flatMap(o => [o.middle, ...o.benches.map(benchRect)]), ...HOMES.flatMap(h => [h.house, h.table]), {x: WOOD.x - 350, y: WOOD.y - 1300, w: 700, h: 2600}]
+const SOLID = [BENCH, BED, DESK, HEAP, ...GARDENS.flatMap(o => [o.middle, ...o.benches.map(benchRect)]), ...HOMES.flatMap(h => [h.house, h.table]), {x: WOOD.x - 350, y: WOOD.y - 1300, w: 700, h: 2600}]
 const standRect = (s: Point): Rect => ({x: s.x - STAND.w / 2, y: s.y - STAND.h / 2, w: STAND.w, h: STAND.h})
 /** The stand fits there: not on or right before anything, with room for people in front of it */
 export function canPlace(x: number, y: number): boolean {

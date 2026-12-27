@@ -5,10 +5,10 @@ import {
 } from 'threepipe'
 import {
     closedGeometry, appleGeometry, benchGeometry, coinsGeometry, cornerGeometry, crateGeometry, flowerGeometry, garageGeometry, gardenGeometry, glowGeometry, heapGeometry, houseGeometry, lampGeometry, lidGeometry, lookOf, personGeometry,
-    pieceGeometry, planksGeometry, Pose, signpostGeometry, STAND_TOP, standGeometries, tableGeometry, thingGeometry, TOWNSPEOPLE, tuftGeometry, tvGeometry, windowsGeometry, woodGeometry, workGeometry, YOU,
+    deskGeometry, pieceGeometry, planksGeometry, Pose, signpostGeometry, STAND_TOP, standGeometries, tableGeometry, thingGeometry, TOWNSPEOPLE, tuftGeometry, tvGeometry, windowsGeometry, woodGeometry, workGeometry, YOU,
 } from './models.js'
 import {
-    amount, BED, BENCH, count, FLOWS, FOOD_BOX, Game, GARAGE, GARDENS, HEAP, HOMES, hourOf, isInside, isResting, lifeOf, MakeId, NPCS, onPath, owns, packs, PATHS, Person, PIECES,
+    amount, BED, BENCH, count, DESK, ON_DESK, RACK, things, FLOWS, FOOD_BOX, Game, GARAGE, GARDENS, HEAP, HOMES, hourOf, isInside, isResting, lifeOf, MakeId, NPCS, onPath, owns, packs, PATHS, Person, PIECES,
     PLACES, Point, ResourceId, SHELF, SIZE, STAND, trait, TV_SPOTS, waresOf, WOOD, YARD, Make, isBuilt, isOpen,
 } from './sim.js'
 
@@ -27,7 +27,7 @@ interface Spot {at: Object3D, things: Map<ResourceId, Object3D>, size: number}
 interface Figure {all: Object3D, poses: Map<Pose, Mesh>, hands: Spot, coins: Mesh, angle: number, from: Point, to: Point}
 
 /** Somebody of the houses, what they do it with, and the computer that takes its place */
-interface Shown {figure: Figure, thing: Mesh, computer: Computer, /** finished pieces beside the table */ goods: Mesh[], windows: Mesh, lamp: Object3D}
+interface Shown {figure: Figure, thing: Mesh, computer: Computer, /** the disk that they have bought */ disk: Spot, /** finished pieces beside the table */ goods: Mesh[], windows: Mesh, lamp: Object3D}
 /** How fast hands move at the table: typing, thinking about a move, sums. Omar stands */
 const HASTE: Record<string, number> = {Rosa: 13, Omar: 0, Kenji: 1.1, Ada: 6}
 
@@ -63,6 +63,9 @@ export class GameView {
     private _closed!: Mesh
     private _planks!: Mesh
     private _shelf: Spot[] = []
+    private _rack: Spot[] = []
+    private _own!: Spot
+    private _disks: Spot[] = []
     private _ghost = new Object3D()
     private _ghostMaterial = new UnlitMaterial({color: '#ffffff', transparent: true, opacity: 0.6, depthTest: false})
     private _tvs: Spot[] = []
@@ -237,6 +240,10 @@ export class GameView {
             m.position.set([-1.05, 1, -1.05, 1.02][i], 0, [0.28, 0.32, -0.3, -0.25][i])
             return m
         })
+        const yours = this._mesh(deskGeometry()), middle = {x: (DESK.x + DESK.w / 2) * mm, z: (DESK.y + DESK.h / 2) * mm}
+        yours.position.set(middle.x, 0.02, middle.z)
+        this._own = this._spot(this._root, middle.x + ON_DESK.computer * mm, 0.94, middle.z, 0.8)
+        this._disks = ON_DESK.disks.map(x => this._spot(this._root, middle.x + x * mm, 0.94, middle.z))
         this._tvs = TV_SPOTS.map(o => this._spot(this._root, o.x * mm, 0.08, o.y * mm))
         this._yard = YARD.map(o => this._spot(this._root, o.x * mm, 0, o.y * mm))
         const heap = new Object3D()
@@ -266,6 +273,7 @@ export class GameView {
             m.renderOrder = 10
         }
         this._shelf = SHELF.map(x => this._spot(this._stand, x * mm, STAND_TOP, 0.06, 0.95))
+        this._rack = RACK.map(x => this._spot(this._stand, x * mm, STAND_TOP, 0.3, 1.05))
         this._you = this._figure(YOU, [...WALKS, 'workLeft', 'workRight'])
         this._visitors = TOWNSPEOPLE.map(look => ({figure: this._figure(look, WALKS), id: -1}))
         this._npcs = HOMES.map(({house, table}, id) => {
@@ -282,6 +290,8 @@ export class GameView {
                 o.rotation.y = Math.PI / 2
             }
             computer.all.scale.setScalar(stands ? 0.68 : 0.85)
+            const disk = this._spot(desk, 0.1, 0.92, stands ? 0.2 : 0.45, 0.8)
+            disk.at.rotation.y = Math.PI / 2
             // Omar's apples lie on the stand, the others have a box
             const {gives, most} = FLOWS[craft as MakeId] as Make, what = Object.keys(gives)[0] as ResourceId, crate = stands ? undefined : this._mesh(crateGeometry(), desk)
             crate?.position.set(-0.1, 0, 1.08)
@@ -302,7 +312,7 @@ export class GameView {
             light.castShadow = false
             light.position.set(-0.3, 0.92, -0.55)
             desk.add(lamp)
-            return {thing, computer, goods, windows, lamp, figure: this._figure(lookOf(name, id), [...WALKS, 'sitLeft', 'sitRight'])}
+            return {thing, computer, disk, goods, windows, lamp, figure: this._figure(lookOf(name, id), [...WALKS, 'sitLeft', 'sitRight'])}
         })
 
         this._ring = this._mesh(new RingGeometry(0.8, 1, 36).rotateX(-Math.PI / 2), this._root, new UnlitMaterial({color: '#ffffff', transparent: true}))
@@ -465,7 +475,7 @@ export class GameView {
             figure.coins.visible = v.doing === 'buys'
         }
         g.npcs.forEach((n, i) => {
-            const {figure, thing, computer, goods, windows, lamp} = this._npcs[i], pays = n.doing === 'pays' || n.doing === 'buys', eats = n.doing === 'eats', sits = (n.doing === 'home' || eats) && NPCS[i].seat === 'sits', rests = isResting(lifeOf(n), hour), own = owns(n, 'computers')
+            const {figure, thing, computer, disk, goods, windows, lamp} = this._npcs[i], pays = n.doing === 'pays' || n.doing === 'buys', eats = n.doing === 'eats', sits = (n.doing === 'home' || eats) && NPCS[i].seat === 'sits', rests = isResting(lifeOf(n), hour), own = owns(n, 'computers')
             this._move(figure, n, part, dt, sits ? Math.sin(now * (eats ? 5 : rests ? 0.6 : own ? 11 : HASTE[n.name] ?? 7)) > 0 ? 'sitLeft' : 'sitRight' : pays || eats ? 'carry' : undefined, eats ? 'apples' : n.holds?.what)
             // on a bench: back onto it, and still
             const bench = n.doing === 'strolls' && n.goal?.what === 'garden' && !n.path.length && n.x === n.goal.x && n.y === n.goal.y
@@ -483,6 +493,7 @@ export class GameView {
             const lies = packs(n, waresOf(n))
             goods.forEach((m, k) => m.visible = k < lies)
             computer.all.visible = own
+            this._put(disk, things('programs').find(k => owns(n, k)))
         })
 
         // the roof and the near walls go while you are inside
@@ -507,8 +518,11 @@ export class GameView {
             if (this._closed.visible) this._standParts[this._standParts.length - 1].visible = false
             this._planks.visible = !s.open && (s.work?.step ?? 0) < 3
             this._shelf.forEach((o, i) => this._put(o, g.places.stand[i]))
+            this._rack.forEach((o, i) => this._put(o, g.places.rack[i]))
         }
         this._yard.forEach((o, i) => this._put(o, g.places.grass[i]))
+        this._put(this._own, g.places.desk[0])
+        this._disks.forEach((o, i) => this._put(o, g.places.disks[i]))
         // on the bench: a television that is taken apart, its pieces, and the computer they become
         const {work: w, ready} = g.bench, apart = !!w && w.step === 0, pieces = piecesIn(g)
         this._benchTv.visible = apart

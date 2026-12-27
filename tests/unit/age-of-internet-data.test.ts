@@ -77,7 +77,11 @@ describe('Age of Internet: adding to the tables', () => {
             d.FLOWS.bind = {kind: 'make', does: 'Binds an atlas', takes: {map: 1, book: 1}, gives: {atlas: 1}, steps: [{name: 'atlas', ticks: 300}], most: 4}
             Object.assign(d.NPCS[2], {craft: 'bind', owns: {cash: 90}})
         }), g = sim.createGame(3), bought = new Set<string>()
-        minutes(sim, g, 20, () => g.npcs[2].holds && bought.add(g.npcs[2].holds.what))
+        minutes(sim, g, 20, () => {
+            // you live on
+            g.you.has.fed = 50
+            if (g.npcs[2].holds) bought.add(g.npcs[2].holds.what)
+        })
         expect([bought.has('map'), bought.has('book')]).toEqual([true, true])
         // one of each went into every one of them
         expect(g.net.atlas).toBeGreaterThan(0)

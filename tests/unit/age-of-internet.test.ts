@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest'
 import {
-    amount, asking, canMake, canMove, canPlace, clock, count, createGame as newGame, DAY, DOOR, energyOf, fedOf, findPath, FLOWS, Game, GameEvent, GARAGE, GARDENS, HOMES, HOUR, hourOf, isBuilt, isConvinced, isInside, isLow, isOpen, isOut, isTired, Job, lifeOf, Make, NPCS, onGrass, onPath, onStand,
-    Order, owns, packOf, packs, Person, PLACES, priceOf, progress, questionOf, ResourceId, RESOURCES, RoutineId, ROUTINES, SIZE, step, stepOf, stuck, things, TICKS, TIME, timeLeft, total, TV_SPOTS, VISITORS, WALL, waresOf, YARD, yours,
+    amount, asking, canCode, canMake, canMove, canPlace, clock, count, createGame as newGame, DAY, DOOR, energyOf, fedOf, findPath, FLOWS, forSale, Game, GameEvent, GARAGE, GARDENS, HOMES, HOUR, hourOf, isBuilt, isConvinced, isInside, isLow, isOpen, isOut, isTired, Job, lifeOf, Make, NPCS, onGrass, onPath, onStand,
+    Order, owns, packOf, packs, Person, PLACES, priceOf, progress, questionOf, ResourceId, RESOURCES, RoutineId, ROUTINES, SIZE, step, stepOf, stuck, things, TICKS, TIME, timeLeft, total, TV_SPOTS, VISITORS, WALL, waresOf, wishOf, workSpeed, YARD, yours,
 } from '../../examples/_age-of-internet/sim'
 
 /** A game in which you do nothing by yourself, but for these routines */
@@ -315,9 +315,9 @@ describe('Age of Internet: you and a garage', () => {
         expect(energyOf(g.you)).toBeGreaterThan(95)
     })
 
-    it('with no food, no cash and no energy you are never stuck', () => {
+    it('with no food, no cash and no energy you can still work, while there is something in you', () => {
         const g = createGame()
-        g.you.has = {}
+        g.you.has = {fed: 60}
         run(g, o => energyOf(o.you) > 25, [], 200)
         run(g, o => computers(o) === 1, make)
         expect(food(g.you)).toBe(0)
@@ -668,7 +668,7 @@ describe('Age of Internet: you and a garage', () => {
         const g = opened()
         expect(step(g, [{type: 'answer', to: 0, choice: 0}]).events).toContain('empty')
         expect([isOpen(g), g.npcs[0].convinced]).toEqual([true, 0])
-        for (const n of g.npcs) for (const q of NPCS[n.id].asks ?? []) expect(q.answers.length, q.asks).toBe(3)
+        for (const n of g.npcs) for (const w of NPCS[n.id].wants ?? []) for (const q of w.asks) expect(q.answers.length, q.asks).toBe(3)
     })
 
     it('everything sells within some minutes, for any walks and any place; nothing is made from nothing or lost, nobody walks through a wall', () => {
@@ -763,6 +763,82 @@ describe('Age of Internet: you and a garage', () => {
             expect(cash(g.you)).toBeGreaterThan(3 * PRICE)
         }
         expect(Math.max(...times), times.join()).toBeLessThan(1500)
+    })
+})
+
+describe('Age of Internet: programs', () => {
+    const code: Order[] = [{type: 'code', once: true}]
+    const written = () => {
+        const g = createGame()
+        run(g, o => onGrass(o) === 1, make)
+        run(g, o => !o.you.job, code)
+        return g
+    }
+
+    it('you need a computer of your own for it: you carry one inside and keep it, and it is not used up', () => {
+        const g = createGame()
+        expect(step(g, code).events).toContain('empty')
+        run(g, o => onGrass(o) === 1, make)
+        const before = energyOf(g.you), events = run(g, o => !o.you.job, code)
+        expect(events).toEqual(['took', 'put', ...FLOWS.code.steps.slice(1).map(() => 'step'), 'made', 'put'])
+        expect([onGrass(g), count(g.places.desk, 'computers'), count(g.places.disks, 'programs'), yours(g, 'writer')]).toEqual([0, 1, 1, 1])
+        expect(before - energyOf(g.you)).toBeGreaterThan(10)
+        // the next one on the same computer
+        run(g, o => !o.you.job, code)
+        expect([count(g.places.desk), count(g.places.disks), amount(g.you.has, 'canCode')]).toEqual([1, 2, 2])
+        expect(lost(g, createGame())).toEqual([])
+    })
+
+    it('there is room for three disks beside it, and for three between the computers on the stand', () => {
+        const g = written()
+        give(g.you, 'energy', 100)
+        run(g, o => !o.you.job, [{type: 'code'}], 300)
+        expect([count(g.places.disks), canCode(g), g.you.task]).toEqual([3, false, {job: 'code'}])
+        run(g, isBuilt, stand)
+        run(g, o => !o.you.job, fillUp)
+        expect([count(g.places.disks), count(g.places.rack), forSale(g), canCode(g)]).toEqual([0, 3, 3, true])
+        // with programs only the stand can be open too
+        run(g, isOpen, tend)
+    })
+
+    it('one can leave it half done, and go on where one was', () => {
+        const g = createGame()
+        run(g, o => onGrass(o) === 1, make)
+        run(g, o => o.desk.work?.step === 1, code)
+        run(g, o => !o.you.path.length, [{type: 'go', x: 26300, y: 30000}])
+        const part = progress(g.desk.work)
+        expect(part).toBeGreaterThan(0.2)
+        step(g, code)
+        run(g, o => !!o.you.busy)
+        expect(progress(g.desk.work)).toBeGreaterThanOrEqual(part)
+        run(g, o => count(o.places.disks) === 1)
+    })
+
+    it('Rosa wants one once she has a computer, and works faster with it; nobody without a computer buys one', () => {
+        const g = written(), rosa = g.npcs[0], sold: string[] = []
+        run(g, isBuilt, stand)
+        run(g, o => !o.you.job, stock)
+        expect(wishOf(rosa)!.what).toBe('computers')
+        const days = (n: number, stop: () => boolean) => {
+            for (let i = 0; i < n * DAY && !stop(); i++) {
+                for (const p of [g.you, ...g.npcs]) p.has.energy = p.has.fed = 100
+                step(g, g.you.job ? answer(g) : tend)
+                if (g.events.includes('sold')) sold.push(g.sold!.what)
+            }
+        }
+        days(3, () => false)
+        expect(sold).toEqual([])
+        give(rosa, 'computer', 1)
+        expect(wishOf(rosa)).toMatchObject({what: 'writer', runsOn: 'computers'})
+        const before = workSpeed(rosa), had = cash(g.you)
+        days(6, () => owns(rosa, 'programs'))
+        expect([sold, cash(g.you) - had, count(g.places.rack), wishOf(rosa)]).toEqual([['writer'], priceOf('writer'), 0, undefined])
+        expect(workSpeed(rosa) / before).toBeCloseTo(1.5)
+        // the others have no use for it
+        for (const n of g.npcs.slice(1)) {
+            give(n, 'computer', 1)
+            expect(wishOf(n), n.name).toBeUndefined()
+        }
     })
 })
 
@@ -901,14 +977,38 @@ describe('Age of Internet: your routines', () => {
         expect(cash(paid.you)).toBe(PRICE)
     })
 
-    it('with no food at 0 you go on; as soon as there is some you eat', () => {
-        const g = createGame(1, 'hungry')
-        g.you.has = {energy: 90}
+    it('the game is over when your food level is 0 and you have no food left, and only then', () => {
+        const g = createGame()
+        // food left, or something in you: it goes on
+        give(g.you, 'fed', 0)
         for (let i = 0; i < HOUR; i++) step(g)
-        expect(g.you.job).toBeUndefined()
-        give(g.you, 'apples', 1)
-        step(g)
-        expect(g.you.job).toBe('eat')
+        g.you.has = {fed: 1, energy: 90, cash: 100}
+        expect(step(g).over).toBeUndefined()
+        const events = run(g, o => !!o.over)
+        expect([events[events.length - 1], fedOf(g.you), food(g.you)]).toEqual(['over', 0, 0])
+        // nothing happens any more
+        const was = JSON.stringify([g.tick, g.you, g.npcs, g.places])
+        for (let i = 0; i < 50; i++) step(g, make)
+        expect([JSON.stringify([g.tick, g.you, g.npcs, g.places]) === was, g.events]).toEqual([true, []])
+    })
+
+    it('your last meal saves you, and buying in time too', () => {
+        const g = createGame(1, 'hungry')
+        g.you.has = {fed: 0.05, energy: 90, apples: 1}
+        run(g, o => food(o.you) === 0)
+        expect([g.over, fedOf(g.you) > 45]).toEqual([undefined, true])
+        const o = createGame(1, 'hungry', 'shopping')
+        o.you.has = {fed: 12, energy: 90, cash: 5}
+        run(o, a => a.you.job === 'buy')
+        run(o, a => fedOf(a.you) > 45, [], 200)
+        expect([o.over, cash(o.you)]).toEqual([undefined, 0])
+    })
+
+    it('who does nothing at all starves within some days', () => {
+        const g = newGame()
+        run(g, o => !!o.over, [], 2000)
+        expect(clock(g) / DAY).toBeGreaterThan(2.5)
+        expect(clock(g) / DAY).toBeLessThan(5)
     })
 
     it('with an energy of 0 you sleep, also in the middle of work', () => {
@@ -954,19 +1054,18 @@ describe('Age of Internet: your routines', () => {
         expect([g.you.job, food(g.you), stuck(g)]).toEqual(['tend', 4, []])
     })
 
-    it('hungry with nothing to eat and no cash you are stuck, and the game knows why; with some cash you buy and eat', () => {
+    it('with no food left and no cash you cannot buy any, and the game knows; with some cash you do, and go back to the stand', () => {
         const g = opened(3, 'hungry', 'shopping')
-        g.you.has = {...g.you.has, apples: 0, fed: 0}
+        g.you.has = {...g.you.has, apples: 0, fed: 90}
         for (let i = 0; i < 20; i++) step(g)
-        expect([g.you.job, stuck(g)]).toEqual(['tend', ['hungry', 'shopping']])
+        expect([g.you.job, stuck(g)]).toEqual(['tend', ['shopping']])
         give(g.you, 'cash', 5)
         run(g, o => o.you.job === 'buy', [], 600)
         // also when you tap the stand on the way
         for (let i = 0; i < 15; i++) step(g)
         step(g, tend)
-        run(g, o => o.you.job === 'eat', [], 600)
-        run(g, isOpen)
-        expect([food(g.you), cash(g.you), stuck(g)]).toEqual([MEALS - 1, 0, []])
+        run(g, isOpen, [], 200)
+        expect([food(g.you), cash(g.you), stuck(g)]).toEqual([MEALS, 0, []])
     })
 
     it('a routine that is paused or removed does nothing, until you turn it on or add it again', () => {

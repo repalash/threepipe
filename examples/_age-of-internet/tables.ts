@@ -1,6 +1,6 @@
 /** Shows the tables of `data.ts` as a page. Nothing is written twice: what is here is what the game runs on */
-import {ASKS, FLOWS, Flow, HOUR, Needs, NPCS, PEOPLE, PLACES, ResourceId, RESOURCES, ROUTINES, TICKS, TIME, TypeId, TYPES, VISITORS, What} from './data.js'
-import {amount, groups, kinds, levels as levelsOf, trait, whenOf} from './engine.js'
+import {FLOWS, Flow, HOUR, Needs, NPCS, PEOPLE, PLACES, ResourceId, RESOURCES, ROUTINES, TICKS, TIME, TypeId, TYPES, VISITORS, WISHES, What} from './data.js'
+import {amount, groups, kinds, levels as levelsOf, trait, whenOf, things} from './engine.js'
 
 const esc = (s: unknown) => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`)
 const nameOf = (w: What) => (w in RESOURCES ? RESOURCES[w as ResourceId] : TYPES[w as TypeId]).name
@@ -59,7 +59,7 @@ const levelRows = levels.map(r => [
     pill(r, undefined, trait(r, 'level')), trait(r, 'most') ? `0 to ${trait(r, 'most')}` : 'No limit',
     [...flows.map(f => by(f, r, true)).filter(Boolean), ...byHour(r, true), ...r === 'cash' ? ['Selling something'] : []].join('<br>'),
     [...byHour(r, false), ...flows.map(f => by(f, r, false)).filter(Boolean), ...r === 'cash' ? ['Buying something'] : []].join('<br>'),
-    [...line(trait(r, 'speedAt'), 'Work speed'), ...line(trait(r, 'walkAt'), 'Walking speed'), ...r === 'energy' ? ['No work at 0'] : r === 'cash' ? ['Nothing to buy food with'] : []].join('<br>'),
+    [...line(trait(r, 'speedAt'), 'Work speed'), ...line(trait(r, 'walkAt'), 'Walking speed'), ...r === 'energy' ? ['No work at 0'] : r === 'cash' ? ['Nothing to buy food with'] : r === 'fed' ? ['At 0 with no food left the game is over'] : []].join('<br>'),
 ])
 
 // ── people ───────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -71,9 +71,9 @@ const people = [
     ['How many', '1', `${NPCS.length} (${NPCS.map(n => esc(n.name)).join(', ')})`],
     ...levels.map(k => [`${trait(k, 'level')} at the start`, String(amount(PEOPLE.main.owns, k)), String(amount(ownsOne, k))]),
     ['Items at the start', pills(itemsOf(PEOPLE.main.owns)), pills(itemsOf(ownsOne))],
-    ['Work speed', 'From the food level', `The same, times ${TYPES.computers.speeds} with a computer`],
+    ['Work speed', 'From the food level', `The same, times ${TYPES.computers.speeds} with a computer, and times ${TYPES.programs.speeds} with a program for it`],
     ['Makes', pills(FLOWS.build.gives), `${pills(craft.gives)} in ${seconds(craft.steps.reduce((a, o) => a + o.ticks, 0))}`],
-    ['Buys a computer', '–', 'When you have answered all their questions well, and they have the cash'],
+    ['Buys from you', '–', 'When you have answered all their questions well, and they have the cash'],
     ['Gets up', you, clock(life.wakes)], ['Goes out', you, life.out.map(([a, b]) => `${clock(a)} to ${clock(b)}`).join(', ')], ['Has dinner', you, clock(life.dinner)],
     ['After dinner', you, life.evening === 'works' ? 'Works on' : 'Rests'], ['Goes to bed', you, clock(life.sleeps)],
 ]
@@ -84,7 +84,7 @@ const flowRows = (Object.entries(FLOWS) as [string, Flow][]).map(([id, f]) => {
     const learns = f.teaches ? `<br><i>Teaches: ${esc(nameOf(f.teaches))}${f.lasts ? '. Lasts' : ''}</i>` : ''
     if (f.kind === 'move') return [esc(f.does), `<div class="flow">${pill(f.what)}<i>${esc(PLACES[f.from].name)} → ${esc(PLACES[f.to].name)}</i></div>${learns}`, 'One each time']
     if (f.kind === 'act') return [esc(f.does), `<div class="flow">${pills(f.takes)}<i>→</i>${pills(f.gives)}</div>${learns}`, esc(f.time)]
-    return [esc(f.does), `<div class="flow">${pills(f.takes)}<i>→</i>${id === 'stand' ? '<span class="pill scale">The stand</span>' : pills(f.gives)}</div>${learns}`, seconds(f.steps.reduce((a, o) => a + o.ticks, 0))]
+    return [esc(f.does), `<div class="flow">${f.using ? `<i>With</i>${pills(f.using)}<i>that stays, and</i>` : ''}${pills(f.takes)}<i>→</i>${id === 'stand' ? '<span class="pill scale">The stand</span>' : pills(f.gives)}</div>${learns}`, seconds(f.steps.reduce((a, o) => a + o.ticks, 0))]
 })
 
 document.getElementById('all')!.innerHTML = `
@@ -94,5 +94,5 @@ document.getElementById('all')!.innerHTML = `
 <h2>People</h2><p>${esc(PEOPLE.npc1.name)} stands for everybody else. The numbers are the ones of ${esc(one.name)}.</p>${table(['', PEOPLE.main.name, PEOPLE.npc1.name], people)}
 <h2>Flows</h2><p>What turns items into others, or carries them. What lasts becomes the main character’s task: it goes on with that until you want something else, and waits when it cannot. The others are done once, and then it goes back to its task. The times are for normal speed.</p>${table(['', 'What happens', 'Time'], flowRows)}
 <h2>Routines</h2><p>What the main character does without being told, when something happens. After it, the task goes on. Each can be paused, removed and added again.</p>${table(['', 'Does', 'Added'], (Object.values(ROUTINES)).map(o => [esc(whenOf(o)), o.does === 'answer' ? 'Says any of the answers' : esc((FLOWS[o.does] as Flow).does), o.after ? `After the first time: ${esc(nameOf(o.after).toLowerCase())}` : 'At the start']), true)}
-<h2>Questions at your stand</h2><p>The stand is open only while you stand there. Then people ask, and you choose one of three answers, or the routine says any of them at once. Nobody waits longer than ${TIME.waits / HOUR} hours.</p>${table(['', 'Asks', 'What convinces them'], NPCS.flatMap(n => (n.asks ?? ASKS).map((q, i) => [i ? '' : esc(n.name), esc(q.asks), esc(q.answers[0])])))}
+<h2>Questions at your stand</h2><p>The stand is open only while you stand there. Then people ask, and you choose one of three answers, or the routine says any of them at once. Nobody waits longer than ${TIME.waits / HOUR} hours.</p>${table(['', 'Wants', 'Asks', 'What convinces them'], NPCS.flatMap(n => (n.wants ?? WISHES).flatMap((w, k) => w.asks.map((q, i) => [i + k ? '' : esc(n.name), i ? '' : pill(things(w.what)[0]) + (w.runsOn ? `<br><small>Once they have ${esc(nameOf(w.runsOn).toLowerCase())}</small>` : ''), esc(q.asks), esc(q.answers[0])]))), true)}
 <h3>Buying and selling</h3><p>Everything else with a price can be bought from whoever makes it. Visitors bring ${PEOPLE.visitor.owns.cash} cash each, come between ${VISITORS.from}:00 and ${VISITORS.to}:00, and buy up to ${VISITORS.buys} things. One hour is ${HOUR / TICKS} seconds.</p>`
