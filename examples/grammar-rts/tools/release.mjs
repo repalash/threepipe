@@ -1,19 +1,28 @@
 // Releases a version of the game: a copy of its own at files.threepipe.org/p/gablecrown/v/<version>/, never changed again,
 // and that address to the Teeny App Store. Build and test first (npm run build:generators, build-examples, the tests).
-//   node examples/grammar-rts/tools/release.mjs 0.2.0 --notes "What changed" [--dry]
+//   node examples/grammar-rts/tools/release.mjs 0.2.0 [--dry]              the copy, published
+//   (then play it at its address: live.mjs)
+//   node examples/grammar-rts/tools/release.mjs 0.2.0 --submit "What changed"   that address, to the store
 // It needs the cloud key (npm run cloud:upload), the store's command line signed in (~/.teeny-app-store) and a commit.
 import {execFileSync} from 'node:child_process'
 import {cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs'
 import {homedir, tmpdir} from 'node:os'
-import {join, resolve} from 'node:path'
+import {dirname, join, relative, resolve} from 'node:path'
 import {parseArgs} from 'node:util'
 
-const {values: opt, positionals: [version]} = parseArgs({allowPositionals: true, options: {notes: {type: 'string'}, dry: {type: 'boolean'}}})
-if (!/^\d+\.\d+\.\d+$/.test(version ?? '') || !opt.notes) throw new Error('usage: release.mjs <x.y.z> --notes "What changed" [--dry]')
+const {values: opt, positionals: [version]} = parseArgs({allowPositionals: true, options: {submit: {type: 'string'}, dry: {type: 'boolean'}}})
+if (!/^\d+\.\d+\.\d+$/.test(version ?? '') ) throw new Error('usage: release.mjs <x.y.z> [--dry | --submit "What changed"]')
 const root = resolve(import.meta.dirname, '../../..'), path = `p/gablecrown/v/${version}/`, url = 'https://files.threepipe.org/' + path
 const git = (...a) => execFileSync('git', ['-c', 'safe.directory=*', ...a], {cwd: root, encoding: 'utf8'}).trim()
 const store = (...a) => execFileSync('node', [join(homedir(), '.teeny-app-store/store.mjs'), ...a], {encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit']})
 if (git('status', '--porcelain', '--', 'examples/grammar-rts', 'generators')) throw new Error('commit first: a version is a commit')
+
+if (opt.submit) {
+    if (!existsSync(join(tmpdir(), 'gablecrown', version, '.checked'))) throw new Error('play it first: node examples/grammar-rts/tools/live.mjs ' + version)
+    console.log(store('submit', url, '--app', 'gablecrown', '--name', 'Gablecrown', '--version', version, '--notes', opt.submit, '--source', git('rev-parse', 'HEAD')))
+    store('app', 'gablecrown', '--link', `Asset browser=${url}board/`)
+    process.exit()
+}
 
 // a version stays as it is (the query: an address that is not there yet is not to be remembered as missing)
 if ((await fetch(url + `index.html?${Date.now()}`)).ok) throw new Error(`${version} is out already: ${url}`)
@@ -30,6 +39,22 @@ copy(join(root, 'dist'), join(out, 'dist'))
 // (the plugins its import maps name)
 const maps = ['index.html', 'board/index.html', 'review/index.html'].map(f => readFileSync(join(game, f), 'utf8')).join('')
 for (const p of new Set([...maps.matchAll(/plugins\/([\w-]+)\/dist/g)].map(m => m[1]))) copy(join(root, 'plugins', p, 'dist'), join(out, 'plugins', p, 'dist'))
+// (and whatever else of the repo its modules import: the drawing tools of another example)
+const listed = () => readdirSync(join(out, 'examples'), {recursive: true}).map(f => join(out, 'examples', f)).filter(f => f.endsWith('.js'))
+for (let todo = listed(); todo.length;) {
+    const more = []
+    for (const f of todo) for (const [, to] of readFileSync(f, 'utf8').matchAll(/(?:from|import)\s*\(?\s*['"](\.{1,2}\/[^'"]+)['"]/g)) {
+        const file = resolve(dirname(f), to), at = relative(out, file)
+        if (at.startsWith('..')) throw new Error(`${f} imports ${to}: outside of the copy`)
+        if (existsSync(file)) continue
+        if (!existsSync(join(root, at))) throw new Error(`${relative(out, f)} imports ${to}: no such file`)
+        mkdirSync(dirname(file), {recursive: true})
+        cpSync(join(root, at), file)
+        console.log('with', at)
+        if (file.endsWith('.js')) more.push(file)
+    }
+    todo = more
+}
 // short addresses: the game at the version's own, its asset browser at board/
 const to = (where, dir) => { mkdirSync(join(out, dir), {recursive: true}); writeFileSync(join(out, dir, 'index.html'), `<!doctype html><meta charset="utf-8"><title>Gablecrown</title><script>location.replace(new URL(${JSON.stringify(where)}, location.href).href + location.search + location.hash)</script>\n`) }
 to('examples/grammar-rts/index.html', '.')
@@ -45,5 +70,4 @@ if (opt.dry) process.exit()
 
 execFileSync('npm', ['run', '-s', 'cloud:upload', '--', out + '/', path], {cwd: root, stdio: ['ignore', 'ignore', 'inherit']})
 for (const f of ['', 'board/', 'examples/grammar-rts/index.html', 'generators/dist/grammar-parts.json']) if (!(await fetch(url + f)).ok) throw new Error('not there: ' + url + f)
-console.log(store('submit', url, '--app', 'gablecrown', '--name', 'Gablecrown', '--version', version, '--notes', opt.notes, '--source', git('rev-parse', 'HEAD')))
-store('app', 'gablecrown', '--link', `Asset browser=${url}board/`)
+console.log(`published. Play it: node examples/grammar-rts/tools/live.mjs ${version}`)
