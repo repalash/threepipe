@@ -1,10 +1,11 @@
 /** The table of what the game is made of (examples/grammar-rts/items): its items stand, and refer to one another right. */
 import {readFileSync} from 'node:fs'
 import {describe, expect, test} from 'vitest'
+import {NAMES} from '../../../examples/grammar-rts/items/names.js'
 import {type Item, Table} from '../../../examples/grammar-rts/items/table.js'
 
 const data = JSON.parse(readFileSync(new URL('../../../examples/grammar-rts/items/items.json', import.meta.url), 'utf8')) as {items: Item[]}
-const base = (id: string, more: Partial<Item> = {}): Item => ({id, name: id, kind: 'thing', from: 'table', says: '', code: {type: 'Mesh', is: 'A thing', file: 'x.ts'}, ...more})
+const base = (id: string, more: Partial<Item> = {}): Item => ({id, name: id, kind: 'thing', from: 'table', says: '', code: {type: 'Mesh', is: 'A thing', file: 'x.ts'}, ...more.made ? {see: 'Its parts'} : {}, ...more})
 
 describe('the table', () => {
     const t = new Table(data)
@@ -51,9 +52,19 @@ describe('the table', () => {
     test('what is built is made of what is built, but for the game, which is under way', () => {
         for (const i of data.items) if (i.from === 'table' && i.id !== 'game') for (const m of i.made ?? []) expect(t.get(m.item).from, i.id + ' > ' + m.item).toBe('table')
     })
+    test('a picture names the parts of its item, and nothing that is none', () => {
+        // (named by the picture itself: items/alone.ts; and those with a place in the field for a picture)
+        const elsewhere = ['ground-cell', 'ground', 'field', 'world', 'game'], unseen: Record<string, string[]> = {'flower-pot': ['clay']}
+        for (const i of data.items) if (i.made?.length && !elsewhere.includes(i.id)) {
+            const named = NAMES[i.id].map(n => n.id), own = named.filter(n => n.startsWith(i.id + '.'))
+            for (const n of own) expect(i.settings, n).toHaveProperty(n.split('.')[1])
+            expect(named.filter(n => !own.includes(n)).sort(), i.id).toEqual(i.made.map(m => m.item).filter(m => !unseen[i.id]?.includes(m)).sort())
+        }
+    })
     test('a wrong table says what is wrong', () => {
         expect(() => new Table({items: [base('a', {made: [{item: 'b'}]})]})).toThrow(/a is made of b/)
         expect(() => new Table({items: [base('a', {made: [{item: 'b'}]}), base('b', {made: [{item: 'a'}]})]})).toThrow(/ring: a > b > a/)
+        expect(() => new Table({items: [base('b'), base('a', {made: [{item: 'b'}], see: undefined})]})).toThrow(/what one sees/)
         expect(() => new Table({items: [base('a'), base('a')]})).toThrow(/twice/)
         expect(() => new Table({items: [base('a', {settings: {x: {value: 5, min: 0, max: 1, step: 0.1, label: 'X'}}})]})).toThrow(/a\.x/)
         expect(t.choice('ground-cell', 'shape')).toBe('square')

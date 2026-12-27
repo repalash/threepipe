@@ -1,0 +1,84 @@
+import {Box3, Matrix4, type Mesh, type Object3D, Vector3} from 'threepipe'
+
+// What is named in the picture of an item, and where: each of its parts that can be seen, and nothing that is no part of it
+// (tests/unit/grammar-rts/items.test.ts). A place is a share of the item's box (0 … 1 along x, y, z), or metres from its own
+// middle; with the name of a material it goes to the nearest point drawn with it.
+
+export interface Named {
+    /** a part's id, or a setting of the item's own (land.hill) */
+    id: string
+    at: [x: number, y: number, z: number]
+    on?: RegExp
+    metres?: boolean
+}
+const n = (id: string, x: number, y: number, z: number, on?: RegExp): Named => ({id, at: [x, y, z], on: on ?? /./})
+const m = (id: string, x: number, y: number, z: number): Named => ({id, at: [x, y, z], metres: true})
+
+export const NAMES: Record<string, Named[]> = {
+    'sprig': [n('leaf', 0.5, 1, 0.5), n('leaf-green', 0.1, 0.5, 0.2)],
+    'grass': [n('blade', 0.75, 1, 0.5), n('grass-green', 0.2, 0.6, 0.3)],
+    'flower': [n('blossom', 0.7, 1, 0.8, /Bloom/), n('petal', 0.2, 0.9, 0.5, /Bloom/), n('blade', 0.9, 0.3, 0.2, /Stems/), n('grass-green', 0.1, 0.3, 0.1, /Stems/)],
+    'grass-tuft': [n('blade', 0.95, 1, 0.5), n('grass-green', 0.1, 0.7, 0.5)],
+    'round-bush': [n('sprig', 0.5, 0.95, 0.4)],
+    'tall-bush': [n('sprig', 0.6, 0.3, 0.3, /Leaf/), n('flower', 0.4, 1, 0.5, /Bloom/)],
+    'flowering-bush': [n('round-bush', 0.6, 0.9, 0.5, /Leaf/), n('flower', 0.3, 0.5, 0.05, /Bloom/)],
+    'small-tree': [n('round-bush', 0.6, 0.9, 0.4, /Leaf/), n('trunk-bark', 0.5, 0.2, 0.5, /Bark/)],
+    'fence': [n('board', 1, 1, 0.5), n('fence-wood', 0.3, 0.7, 0.5)],
+    'path': [n('flagstone', 0.7, 1, 0.8), n('paving-stone', 0.3, 1, 0.2)],
+    'lane': [n('flagstone', 0.8, 1, 0.5), n('paving-stone', 0.2, 1, 0.5)],
+    'flower-pot': [n('flowering-bush', 0.5, 1, 0.5, /Bush/), n('turned-pot', 0.9, 0.35, 0.3, /Glazed/), n('yellow-glaze', 0.2, 0.15, 0.1, /Glazed/)],
+    'barrel': [n('turned-pot', 0.5, 1, 0.9), n('barrel-wood', 0.5, 0.5, 0)],
+    'woodpile': [n('board', 0.8, 1, 0.5), n('fence-wood', 0.2, 0.5, 0)],
+    'kitchen-bed': [n('sprig', 0.6, 1, 0.6, /Bush/), n('garden-soil', 0.35, 0.3, 0.35, /soil/), n('board', 1, 0.6, 0.5, /Fence/), n('fence-wood', 0.4, 0.6, 0, /Fence/)],
+    'bench': [n('board', 0.9, 1, 0.5), n('blue-paint', 0.1, 0.5, 0.2)],
+    'washing-line': [n('board', 1, 1, 0.5, /Fence/), n('hung-cloth', 0.75, 0.6, 0.5, /Washing/), n('cloth', 0.2, 0.7, 0.5, /Washing/), n('fence-wood', 0, 0.4, 0.5, /Fence/)],
+    'cottage': [n('brick', 0.9, 0.95, 0.5, /brick/), n('thatch', 0.4, 0.85, 0.3, /thatch/), n('oak', 1, 0.5, 0.4, /oak/), n('lime-plaster', 1, 0.3, 0.7, /lime/), n('window-glass', 0.75, 0.3, 0.1, /Glass/), n('door-paint', 0.45, 0.25, 0.1, /paint/), n('iron', 0.4, 0.3, 0.1, /iron/), n('house-stone', 0.8, 0.03, 0, /stone/)],
+    'cottage-garden': [m('cottage', 0, 6.2, 1), m('washing-line', 3.6, 1.9, -3.75), m('kitchen-bed', -3.9, 0.45, -4.5), m('flower-pot', -0.95, 0.8, -2.8), m('bench', 2.5, 0.5, -2.95), m('barrel', -4, 0.95, -1.2), m('woodpile', 4.55, 0.6, 0.8), m('fence', 6.6, 1.1, 3), m('path', 0, 0.1, -5), m('round-bush', 5.6, 1.1, -5), m('tall-bush', -3, 1.1, -2.15), m('flowering-bush', -5.7, 1.1, -1.7), m('grass', 4, 0.1, -5.6), m('flower', -3, 0.3, -6.2)],
+    'ground-cell': [],
+    'ground': [],
+    'land': [m('land.hill', -46, 0, 52), m('land.terrace', 78, 0, 44), m('land.hollow', -6, 0, -46), m('ground', 60, 0, -90)],
+    'stream': [m('water', 0.6, 0.05, -0.4), n('rounded-stone', 0.8, 1, 1, /River/), n('river-stone', 0.2, 1, 1, /River/)],
+    'folk': [n('cloth', 0.6, 0.5, 0.2)],
+}
+
+const v = new Vector3(), mat4 = new Matrix4(), one = new Box3()
+
+/** the box round what is seen of an object (three's own counts what is hidden in it too); `userData.seen` is its own word for it */
+export function seenBox(o: Object3D, out = new Box3()): Box3 {
+    out.makeEmpty()
+    const add = (x: Object3D) => {
+        const c = x as Mesh & {count?: number, isBatchedMesh?: boolean, isInstancedMesh?: boolean, boundingBox?: Box3 | null, computeBoundingBox?: () => void}
+        if (x.userData.seen) { out.union(one.copy(x.userData.seen).applyMatrix4(x.matrixWorld)); return }
+        if (c.isMesh && c.count !== 0) {
+            if (c.isBatchedMesh || c.isInstancedMesh) c.computeBoundingBox!(); else c.geometry.computeBoundingBox()
+            out.union(one.copy((c.isBatchedMesh || c.isInstancedMesh ? c.boundingBox : c.geometry.boundingBox)!).applyMatrix4(c.matrixWorld))
+        }
+        for (const k of x.children) if (k.visible) add(k)
+    }
+    add(o)
+    return out
+}
+/** the places of an item's names, in the world */
+export function placeNames(id: string, o: Object3D, box: Box3, ground?: (x: number, z: number) => number): {id: string, at: Vector3}[] {
+    const size = box.getSize(new Vector3())
+    return (NAMES[id] ?? []).map(({id: part, at, on, metres}) => {
+        if (metres) { const p = new Vector3(...at); if (ground) p.y = ground(p.x, p.z); return {id: part, at: p.applyMatrix4(o.matrixWorld)} }
+        const want = new Vector3(...at).multiply(size).add(box.min), best = want.clone()
+        let near = Infinity
+        const look = (c: any, world: Matrix4, from: number, count: number) => {
+            const p = c.geometry.attributes.position, index = c.geometry.index, step = Math.max(1, Math.floor(count / 1500))
+            for (let k = from; k < from + count; k += step) {
+                const d = v.fromBufferAttribute(p, index ? index.getX(k) : k).applyMatrix4(world).distanceToSquared(want)
+                if (d < near) { near = d; best.copy(v) }
+            }
+        }
+        o.traverse(x => {
+            const c = x as Mesh & {isBatchedMesh?: boolean, isInstancedMesh?: boolean, /* (r168 has no public way to a piece's range) */ _drawInfo: {active: boolean, geometryIndex: number}[], _drawRanges: {start: number, count: number}[], getMatrixAt(i: number, m: Matrix4): void}
+            if (!c.isMesh || c.isInstancedMesh || !c.visible || !on!.test((c.material as any).name + ' ' + c.name)) return
+            if (c.isBatchedMesh) {
+                for (let i = 0; i < c._drawInfo.length; i++) { if (!c._drawInfo[i].active) continue; const r = c._drawRanges[c._drawInfo[i].geometryIndex]; c.getMatrixAt(i, mat4); look(c, mat4.premultiply(c.matrixWorld), r.start, r.count) }
+            } else { const all = c.geometry.index?.count ?? c.geometry.attributes.position.count, r = c.geometry.drawRange; look(c, c.matrixWorld, r.start, Math.min(all, r.count)) }
+        })
+        return {id: part, at: best}
+    })
+}

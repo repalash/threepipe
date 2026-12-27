@@ -779,6 +779,7 @@
    "kind": "part",
    "from": "scene",
    "says": "A rosette of leaves: what bushes and crowns are made of.",
+   "see": "One sprig, five times its size: a few leaves from one point. Bushes and tree crowns are hundreds of these.",
    "made": [
     {
      "item": "leaf",
@@ -801,6 +802,7 @@
    "kind": "part",
    "from": "table",
    "says": "Blades close together, longer in the lush patches, dark between them. Fewer and wider ones further off.",
+   "see": "One square metre of grass: many blades and nothing else. The field repeats this wherever grass grows.",
    "made": [
     {
      "item": "blade"
@@ -853,6 +855,7 @@
    "kind": "part",
    "from": "scene",
    "says": "A blossom, with a few blades for its stem and leaves.",
+   "see": "Fourteen wild flowers: a blossom of five petals on each, grass blades for the stem and leaves.",
    "made": [
     {
      "item": "blossom"
@@ -880,6 +883,7 @@
    "kind": "thing",
    "from": "scene",
    "says": "Long blades bending out, by fences and water.",
+   "see": "Three tufts. Each is about eleven long blades from one foot.",
    "made": [
     {
      "item": "blade",
@@ -902,6 +906,7 @@
    "kind": "thing",
    "from": "scene",
    "says": "An uneven ball of sprigs with a loose bright edge over a dark inside.",
+   "see": "One bush: sprigs all over a ball, and nothing inside.",
    "made": [
     {
      "item": "sprig"
@@ -923,6 +928,7 @@
    "kind": "thing",
    "from": "scene",
    "says": "Stems fanning up from one foot, some in flower.",
+   "see": "One bush: stems from one foot, sprigs along them, flowers near the top.",
    "made": [
     {
      "item": "sprig"
@@ -947,6 +953,7 @@
    "kind": "thing",
    "from": "scene",
    "says": "A round bush set with blossoms.",
+   "see": "A round bush with flowers set on it.",
    "made": [
     {
      "item": "round-bush"
@@ -971,6 +978,7 @@
    "kind": "thing",
    "from": "scene",
    "says": "A trunk under four round crowns.",
+   "see": "Four round bushes on a trunk.",
    "made": [
     {
      "item": "trunk-bark"
@@ -993,10 +1001,11 @@
    "kind": "thing",
    "from": "scene",
    "says": "Hewn posts with two split rails.",
+   "see": "Three lengths of the fence: four posts and six rails, all hewn boards.",
    "made": [
     {
      "item": "board",
-     "count": 3
+     "count": 10
     },
     {
      "item": "fence-wood"
@@ -1018,6 +1027,7 @@
    "kind": "thing",
    "from": "scene",
    "says": "Flagstones two abreast from the lane to the door.",
+   "see": "A piece of the path: flagstones, two in each row.",
    "made": [
     {
      "item": "flagstone"
@@ -1038,7 +1048,8 @@
    "name": "Paved lane",
    "kind": "thing",
    "from": "scene",
-   "says": "Rows of flagstones, grass between some.",
+   "says": "Rows of flagstones.",
+   "see": "A piece of the lane: flagstones in five rows.",
    "made": [
     {
      "item": "flagstone"
@@ -1060,6 +1071,7 @@
    "kind": "thing",
    "from": "scene",
    "says": "A clay or glazed pot with a small flowering bush.",
+   "see": "One pot with a flowering bush in it. This one is glazed yellow; others are plain clay.",
    "made": [
     {
      "item": "turned-pot"
@@ -1090,6 +1102,7 @@
    "kind": "thing",
    "from": "scene",
    "says": "A water barrel by the wall.",
+   "see": "Two barrels: one turned shape, in barrel wood.",
    "made": [
     {
      "item": "turned-pot"
@@ -1114,6 +1127,7 @@
    "kind": "thing",
    "from": "scene",
    "says": "Split logs in three rows.",
+   "see": "Eighteen thick boards in three rows.",
    "made": [
     {
      "item": "board",
@@ -1138,7 +1152,8 @@
    "name": "Kitchen bed",
    "kind": "thing",
    "from": "scene",
-   "says": "Rows of cabbages and flowers in a boarded bed.",
+   "says": "Rows of cabbages in a boarded bed.",
+   "see": "Four boards round a bed of soil, with small round bushes of sprigs as cabbages.",
    "made": [
     {
      "item": "board",
@@ -1152,9 +1167,6 @@
     },
     {
      "item": "sprig"
-    },
-    {
-     "item": "flower"
     }
    ],
    "scene": {
@@ -1173,6 +1185,7 @@
    "kind": "thing",
    "from": "scene",
    "says": "A painted bench by the door.",
+   "see": "Six boards, painted: two to sit on, four legs.",
    "made": [
     {
      "item": "board",
@@ -1198,6 +1211,7 @@
    "kind": "thing",
    "from": "scene",
    "says": "A sagging line between two posts, three cloths on it.",
+   "see": "Two posts, a line between them and three cloths on it.",
    "made": [
     {
      "item": "board",
@@ -1230,6 +1244,7 @@
    "kind": "thing",
    "from": "scene",
    "says": "The one finished building. Still one piece: its walls, windows, door and roof are to become items of their own.",
+   "see": "The whole house, without its garden. The names are its materials: its walls, roof and door are not items yet.",
    "made": [
     {
      "item": "oak"
@@ -1272,6 +1287,7 @@
    "kind": "thing",
    "from": "scene",
    "says": "The reference: what everything here is to match.",
+   "see": "The approved scene: the cottage and all that stands on its plot.",
    "made": [
     {
      "item": "cottage"
@@ -1311,6 +1327,9 @@
     },
     {
      "item": "grass"
+    },
+    {
+     "item": "flower"
     }
    ],
    "scene": {
@@ -1401,6 +1420,7 @@
    "kind": "place",
    "from": "table",
    "says": "A piece of the ground, never seen as one: its height, its material, what grows on it, and how it goes down to lower neighbours.",
+   "see": "A cell beside a lower one, with each edge it can have.",
    "made": [
     {
      "item": "meadow-soil"
@@ -1465,6 +1485,7 @@
    "kind": "place",
    "from": "table",
    "says": "Cells side by side, one smooth surface through all their heights.",
+   "see": "A piece of the ground, {shown} × {shown} of its {all} × {all} cells, some set higher or lower. The white lines show the cells; the game never does.",
    "made": [
     {
      "item": "ground-cell"
@@ -1493,6 +1514,7 @@
    "kind": "place",
    "from": "table",
    "says": "How this map lies: gentle waves, a round hill, a terrace of steps, a hollow with a bank. Flat where the cottage is to stand.",
+   "see": "The whole map, {size} m a side, without its grass. Heights are drawn five times as tall as they are, to be seen from here.",
    "made": [
     {
      "item": "ground"
@@ -1544,6 +1566,7 @@
    "kind": "place",
    "from": "table",
    "says": "The land with grass on it, and nothing else yet.",
+   "see": "A place in the field, by the terrace: the land, with grass growing on it.",
    "made": [
     {
      "item": "land"
@@ -1564,6 +1587,7 @@
    "kind": "place",
    "from": "scene",
    "says": "Water in the low ground, stones along its bank.",
+   "see": "A piece of the stream: a sheet of water, stones along its bank.",
    "made": [
     {
      "item": "water"
@@ -1626,6 +1650,7 @@
    "kind": "place",
    "from": "table",
    "says": "Everything outdoors. So far the field in its light.",
+   "see": "The field from high up, lit by the sun (behind you, from the left) and by the sky.",
    "made": [
     {
      "item": "field"
@@ -1649,6 +1674,7 @@
    "kind": "thing",
    "from": "scene",
    "says": "The people of the scene: standing, walking, hoeing.",
+   "see": "The four people of the scene. They are not taken apart yet: only their cloth is an item.",
    "made": [
     {
      "item": "cloth"
@@ -1681,6 +1707,7 @@
    "kind": "game",
    "from": "table",
    "says": "The game: all the way up from the base.",
+   "see": "All that is in the new game so far: the world. The cottage, its garden and the folk come in when you move them out of scratch.",
    "made": [
     {
      "item": "world"

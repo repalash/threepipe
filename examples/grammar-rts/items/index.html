@@ -22,7 +22,7 @@
         #stage { position: relative; flex: 1; min-height: 0; }
         #canvas-container, #mcanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
         #busy { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); padding: 7px 14px; border-radius: 99px; background: rgba(255, 255, 255, .92); font-size: 14px; white-space: nowrap; }
-        #note { position: absolute; left: 14px; bottom: 12px; padding: 5px 12px; border-radius: 99px; background: rgba(35, 38, 58, .82); color: #fff; font-size: 13px; }
+        #note { position: absolute; left: 14px; bottom: 12px; max-width: calc(100% - 28px); padding: 6px 12px; border-radius: 12px; background: rgba(35, 38, 58, .82); color: #fff; font-size: 13px; }
         #note:empty { display: none; }
         #panel { flex: none; height: 54dvh; overflow-y: auto; overscroll-behavior: contain; background: #fff; padding: 12px 16px calc(14px + env(safe-area-inset-bottom)); box-shadow: 0 -2px 14px rgba(30, 34, 70, .13); z-index: 1; }
         button, select { font: inherit; font-weight: 600; min-height: 44px; border: 1px solid #c4c8dc; border-radius: 11px; background: #fff; color: inherit; cursor: pointer; padding: 0 14px; }
@@ -33,9 +33,14 @@
         body.clean #panel, body.clean #all, body.clean #note { display: none !important; }
         #inside p { color: #5b6080; font-size: 14px; }
         #tags { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-        #tags button { position: absolute; left: 0; top: 0; pointer-events: auto; min-height: 36px; padding: 0 12px; font-size: 14px; border-radius: 18px; white-space: nowrap; background: #ffffffe8; }
+        #lines { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+        #lines path { stroke: #3b4488; stroke-width: 1.5; fill: #3b4488; }
+        #names { position: absolute; right: 12px; top: calc(12px + env(safe-area-inset-top)); min-height: 44px; font-size: 15px; }
+        #names[aria-pressed=true] { background: #3b4488; border-color: #3b4488; color: #fff; }
+        #views[hidden], #names[hidden] { display: none; }
+        #tags button { position: absolute; left: 0; top: 0; pointer-events: auto; height: 30px; min-height: 30px; padding: 0 10px; font-size: 13px; border-radius: 15px; white-space: nowrap; background: #ffffffe8; }
         #tags button[aria-current=true] { background: #3b4488; border-color: #3b4488; color: #fff; }
-        body.clean #tags { display: none; }
+        body.clean #tags, body.clean #lines, body.clean #names { display: none; }
         #views { position: absolute; left: 12px; top: calc(12px + env(safe-area-inset-top)); display: flex; border-radius: 12px; overflow: hidden; border: 1px solid #c4c8dc; background: #fff; }
         #views button { border: 0; border-radius: 0; min-height: 42px; padding: 0 14px; font-size: 15px; }
         #views button[aria-pressed=true] { background: #3b4488; color: #fff; }
@@ -123,7 +128,7 @@
     </style>
 </head>
 <body>
-<div id="stage"><div id="canvas-container"><canvas id="mcanvas"></canvas></div><div id="busy" role="status">Growing the grass…</div><div id="note"></div><div id="tags"></div><div id="views" role="group" aria-label="What to see"><button data-view="item">Just the item</button><button data-view="field">In the field</button></div></div>
+<div id="stage"><div id="canvas-container"><canvas id="mcanvas"></canvas></div><div id="busy" role="status">Growing the grass…</div><div id="note"></div><svg id="lines" aria-hidden="true"></svg><div id="tags"></div><button id="names" aria-pressed="true" hidden>Names</button><div id="views" role="group" aria-label="What to see"><button data-view="item">Just the item</button><button data-view="field">In the field</button></div></div>
 <div id="panel">
     <div class="bar"><button id="prev" aria-label="The item before">‹</button><h1 id="name"></h1><button id="next" aria-label="The next item">›</button><button id="list">All</button></div>
     <p id="says"></p>

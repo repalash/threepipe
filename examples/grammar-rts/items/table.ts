@@ -29,6 +29,8 @@ export interface Item {
     photo?: string
     /** in a sentence */
     says: string
+    /** made of others: what one sees in its picture ({…}: numbers the page fills in) */
+    see?: string
     made?: {item: string, count?: number}[]
     settings?: Record<string, Setting>
     /** what it is in the code: in words, the class if it is one object, and the file that makes it (from examples/grammar-rts, or an address) */
@@ -53,6 +55,7 @@ export class Table {
             for (const [k, s] of Object.entries(i.settings ?? {})) {
                 if ('options' in s ? !s.options.includes(s.value) : typeof s.value === 'string' ? !/^#[0-9a-f]{6}$/.test(s.value) : !('min' in s) || !(s.min <= s.value && s.value <= s.max && s.step > 0)) fail(`${i.id}.${k}: ${JSON.stringify(s)}`)
             }
+            if (!i.see !== !i.made?.length) fail(`${i.id}: what is made of others says what one sees of it`)
             if (!i.code !== (i.from === 'none')) fail(`${i.id}: what is made says what it is in the code`)
             if (i.code && !TYPES.includes(i.code.type)) fail(`${i.id}: no type ${i.code.type}`)
             this.items.set(i.id, i)

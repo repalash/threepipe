@@ -3,6 +3,7 @@ import {
     PerspectiveCamera, PhysicalMaterial, Scene, SphereGeometry, type Texture, type ThreeViewer, Vector3, WebGLRenderTarget, Box3,
 } from 'threepipe'
 import {type Edge, Land, landLike} from '../field/land.js'
+import {placeNames, seenBox} from './names.js'
 import type {Field} from '../field/field.js'
 import {random} from '../looklab/plants.js'
 import {dressMaterial, KIND, type Surface} from '../looklab/style.js'
@@ -25,6 +26,11 @@ function develop(c: Float32Array, exposure: number, contrast: number) {
     }
     for (let k = 0; k < 3; k++) { const v = Math.max(0, (c[k] - 0.5) * contrast + 0.5); c[k] = v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055 }
 }
+
+/** how much higher than it is the whole land is drawn, to be seen from so far */
+const TALLER = 5
+/** cells a side of the piece of ground that is shown */
+export const GROUND_PIECE = 10
 
 export class Alone {
     private _canvas = document.createElement('canvas')
@@ -68,7 +74,7 @@ export class Alone {
         this._object = made === undefined ? object : made ?? undefined
         if (!this._object) return false
         if (made) made.updateMatrixWorld(true)
-        this._box.makeEmpty().expandByObject(this._object)
+        seenBox(this._object, this._box)
         if (this._box.isEmpty()) return false
         const reach = this._box.getSize(new Vector3()).length() / 2, again = this._id === i.id
         if (!again || reach > this._reach * 1.25 || reach < this._reach * 0.4) this._reach = reach
@@ -80,6 +86,7 @@ export class Alone {
             this._turn = land || i.id.startsWith('edge-') ? -0.6 : 0.6
             this._tilt = land ? 0.62 : 0.42
         }
+        if (!this.tags.length) { const l = i.id === 'land' ? new Land(landLike(this._table), false) : null; this.tags = placeNames(i.id, this._object, this._box, l ? (x, z) => l.surface(x, z)[0] * TALLER : undefined) }
         this._sun.intensity = i.id === 'sky' ? 0.0001 : this._table.number('sun', 'strength')
         this._sky.intensity = i.id === 'sun' ? 0.0001 : this._table.number('sky', 'strength') * 1.4
         return true
@@ -233,6 +240,26 @@ export class Alone {
         return this._block(l, -far, -wide, far, wide, 84, 0.5)
     }
 
+    /** the cells of a piece of ground as thin lines on it, one cell marked */
+    private _lines(l: Land, half: number) {
+        const p: number[] = [], c = l.like.cell, w = c * 0.018, lift = c * 0.02, up = (x: number, z: number) => l.surface(x, z)[0] + lift
+        const line = (x0: number, z0: number, x1: number, z1: number, wide: number) => {
+            const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / c * 10), ax = x1 === x0 ? wide : 0, az = x1 === x0 ? 0 : wide
+            for (let k = 0; k < n; k++) {
+                const q = [k / n, (k + 1) / n].map(t => [x0 + (x1 - x0) * t, z0 + (z1 - z0) * t]), [a, b, d, e] = [[q[0][0] - ax, q[0][1] - az], [q[0][0] + ax, q[0][1] + az], [q[1][0] - ax, q[1][1] - az], [q[1][0] + ax, q[1][1] + az]].map(([x, z]) => [x, up(x, z), z])
+                // (its face up, whichever way it runs)
+                if (ax) p.push(...a, ...d, ...b, ...b, ...d, ...e); else p.push(...a, ...b, ...d, ...b, ...e, ...d)
+            }
+        }
+        for (let v = -half + c; v < half - c / 2; v += c) { line(v, -half, v, half, w); line(-half, v, half, v, w) }
+        const [x, z] = [-2 * c, -4 * c]
+        for (const [a, b, d, e] of [[x, z, x + c, z], [x, z + c, x + c, z + c], [x, z, x, z + c], [x + c, z, x + c, z + c]]) line(a, b, d, e, w * 4)
+        const g = new BufferGeometry()
+        g.setAttribute('position', new Float32BufferAttribute(p, 3))
+        g.setAttribute('normal', new Float32BufferAttribute(p.map((_, k) => k % 3 === 1 ? 1 : 0), 3))
+        return new Mesh(g, this._mat('lines', {color: '#ffffff'}, {kind: KIND.plain}))
+    }
+
     /** undefined: the page's own object will do; null: nothing to see by itself */
     private _make(i: Item): Object3D | null | undefined {
         const t = this._table
@@ -248,9 +275,25 @@ export class Alone {
             // a cell and a lower neighbour, for each of its ways down (alone it would have none), the step in front
             const c = t.number('ground-cell', 'size'), o = new Object3D(), high = t.number('ground-cell', 'step')
             ;(['step', 'bank', 'smooth'] as const).forEach((e, k) => { const b = this._down(e, c, c / 2); b.position.z = (k - 1) * c * 1.7; o.add(b); this.tags.push({id: 'edge-' + e, at: new Vector3(c * 0.55, high + c * 0.12, b.position.z)}) })
+            this.tags.push({id: 'meadow-soil', at: new Vector3(-c * 0.7, 0, -c * 1.7)}, {id: 'bare-earth', at: new Vector3(0, high / 2, -c * 1.9)})
             return o
         }
-        case 'ground': case 'land': { const s = t.number('ground', 'size') / 2; return this._block(new Land(landLike(t), false), -s, -s, s, s, 96, 6, 3) }
+        case 'ground': {
+            // a piece of it with its cells drawn on: one part higher by a step, one lower by a bank, one higher as the table has it
+            const like = landLike(t), c = like.cell, half = GROUND_PIECE / 2 * c, l = new Land({...like, size: 20 * c, rolling: 0, hill: 0, terrace: 0, hollow: 0}, false), up = []
+            for (let z = 0; z < 20; z++) for (let x = 0; x < 20; x++) {
+                const [a, b] = [x - 10, z - 10]
+                if (a >= 1 && b >= 1) up.push({x, z, height: like.step, edge: 'step' as const})
+                else if (a < -2 && b >= 1) up.push({x, z, height: -like.step, edge: 'bank' as const})
+                else if (a >= 1 && b < -3) up.push({x, z, height: like.step})
+            }
+            l.change(up)
+            const o = this._block(l, -half, -half, half, half, 120, c * 0.4), lines = this._lines(l, half)
+            o.add(lines)
+            this.tags.push({id: 'ground-cell', at: new Vector3(-c * 1.5, l.surface(-c * 1.5, -c * 3.5)[0], -c * 3.5)})
+            return o
+        }
+        case 'land': { const s = t.number('ground', 'size') / 2; return this._block(new Land(landLike(t), false), -s, -s, s, s, 128, 6, TALLER) }
         case 'field': case 'world': case 'view': case 'game': case 'rules': case 'interface': return null
         default: return undefined
         }

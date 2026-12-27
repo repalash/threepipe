@@ -1,10 +1,11 @@
-import {_testFinish, _testStart, Box3, type Mesh, type Object3D, type PhysicalMaterial, SSAOPlugin, Vector3} from 'threepipe'
+import {_testFinish, _testStart, type Mesh, type Object3D, type PhysicalMaterial, SSAOPlugin, Vector3} from 'threepipe'
 import {MapControls} from '../board/map-controls.js'
 import {Store} from '../board/store.js'
 import {Field} from '../field/field.js'
 import {makeViewer} from '../review/look.js'
 import {Notes} from '../review/notes.js'
-import {Alone} from './alone.js'
+import {Alone, GROUND_PIECE} from './alone.js'
+import {seenBox} from './names.js'
 import {Orbit} from './orbit.js'
 import {preview, type Shown, spot} from './preview.js'
 import {FROM, type Item, KINDS, loadTable, type Setting, type Stage, STAGES, type Surface, SURFACES} from './table.js'
@@ -60,13 +61,23 @@ async function init() {
 
     const alone = new Alone(viewer, field, table)
     // ── the big view: just the item, or the item in the field
-    let just = q.get('view') !== 'field'
+    let just = q.get('view') !== 'field', naming = true
+    const sun_ = new Vector3()
     const ssao = viewer.getPlugin(SSAOPlugin)!.pass!, around = ssao.occlusionWorldRadius
     /** the light on an item alone: all of it sharp; a light shows what it does by itself */
     function itemLight() {
         made.dof.enabled = false
         if (at.id === 'sun') made.sky.intensity = 0
         if (at.id === 'sky') made.sun.intensity = 0
+        // a wide one (all of the land): the sun far enough off to be over all of it
+        const {reach, middle} = alone.frame, {sun} = made
+        sun.shadowFar = 160
+        if (reach > 40) {
+            sun.position.sub(sun_.copy(cam.target)).normalize().multiplyScalar(reach * 1.6).add(middle)
+            sun.lookAt(middle)
+            sun.shadowFrustum = reach * 2.1
+            sun.shadowFar = reach * 3.4
+        }
     }
     /** the item by itself in the big view, if that is asked for and there is anything to see; made again when a setting changes */
     function itself() {
@@ -79,17 +90,26 @@ async function init() {
         field.grass.root.visible = !on && !bare
         if (shown) shown.visible = !on || o === shown
         viewer.scene.setBackgroundColor(on ? '#e9ecf5' : '#abb9c5')
-        el('note').hidden = on && o !== shown && at.id !== 'ground-cell'
-        if (at.id === 'ground-cell') el('note').textContent = on ? 'A cell beside a lower one, with each edge it can have' : ''
+        // (nothing to see by itself: no choice of views)
+        el('views').hidden = !has
+        // what one sees: a made one's own words, else what the picture has to say
+        const n = String(Math.round(table.number('ground', 'size') / table.number('ground-cell', 'size'))), fill: Record<string, string> = {shown: String(GROUND_PIECE), all: n, size: String(table.number('ground', 'size'))}
+        el('note').textContent = at.see && (on || !has) ? at.see.replace(/\{(\w+)\}/g, (_, k) => fill[k]) : noted
+        el('note').hidden = on && o !== shown && !at.see
         // the parts named in the picture: each opens its own item; the one set is marked
-        el('tags').replaceChildren(...on ? alone.tags.map(t => { const b = make('button', '', table.get(t.id).name); b.setAttribute('aria-current', String(t.id === 'edge-' + table.choice('ground-cell', 'edge'))); b.onclick = () => go(table.get(t.id)); return b }) : [])
+        const named = on && naming ? alone.tags : []
+        el('names').hidden = !on || !alone.tags.length
+        el('names').setAttribute('aria-pressed', String(naming))
+        el('lines').replaceChildren(...named.map(() => document.createElementNS('http://www.w3.org/2000/svg', 'path')))
+        el('tags').replaceChildren(...named.length ? named.map(t => { const set = t.id.split('.')[1], b = make('button', '', set ? at.settings![set].label : table.get(t.id).name); b.setAttribute('aria-current', String(t.id === 'edge-' + table.choice('ground-cell', 'edge'))); b.onclick = () => { if (set) el('s-' + t.id).scrollIntoView({block: 'center', behavior: 'smooth'}); else go(table.get(t.id)) }; return b }) : [])
         if (on && o) {
             if (o !== shown) viewer.scene.addObject(o as any, {addToRoot: true})
             o.traverse(c => { if ((c as Mesh).isMesh) c.castShadow = c.receiveShadow = true })
             const f = alone.frame, tall = Math.max(1, canvas.clientHeight / Math.max(1, canvas.clientWidth)), far = f.reach / Math.sin((cam.fov ?? 20) * Math.PI / 360) * 1.02 * tall, again = was && seen === at.id
-            // (room for the names over it)
-            if (alone.tags.length) f.middle = f.middle.clone().setY(f.middle.y + f.reach * 0.16)
-            orbit.frame(f.middle, far * (alone.tags.length ? 1.14 : 1), again ? undefined : f.turn, again ? undefined : f.tilt)
+            // (room for the names over it and the words under it: on a low picture they take more of it)
+            const low = canvas.clientHeight < 460
+            if (alone.tags.length) f.middle = f.middle.clone().setY(f.middle.y + f.reach * (low ? -0.12 : 0.1))
+            orbit.frame(f.middle, far * (alone.tags.length ? low ? 1.3 : 1.14 : 1), again ? undefined : f.turn, again ? undefined : f.tilt)
             orbit.apply()
             // (the shade in corners by the thing's own size: a blade of grass is ten centimetres)
             ssao.occlusionWorldRadius = Math.min(around, f.reach * 0.4)
@@ -107,13 +127,30 @@ async function init() {
         viewer.renderManager.resetShadows()
         viewer.setDirty()
     }
-    const spotOf = new Vector3()
+    const spotOf = new Vector3(), TAG = 30
     viewer.addEventListener('postFrame', () => {
         if (!orbit.on) return
-        alone.tags.forEach((t, k) => { const b = el('tags').children[k] as HTMLElement | undefined; if (!b) return; spotOf.copy(t.at).project(cam as any); b.style.transform = `translate(${((spotOf.x + 1) / 2 * canvas.clientWidth).toFixed(1)}px, ${((1 - spotOf.y) / 2 * canvas.clientHeight).toFixed(1)}px) translate(-50%, -100%)` })
+        // each over its place, a line to it; moved up or down where two would lie on each other
+        const w = canvas.clientWidth, h = canvas.clientHeight, laid: {x: number, y: number, w: number}[] = []
+        const all = [...el('tags').children].map((b, k) => { spotOf.copy(alone.tags[k].at).project(cam as any); return {b: b as HTMLElement, line: el('lines').children[k], px: (spotOf.x + 1) / 2 * w, py: (1 - spotOf.y) / 2 * h, wide: (b as HTMLElement).offsetWidth} })
+        for (const t of all.sort((a, b) => a.py - b.py)) {
+            const x = Math.min(w - t.wide / 2 - 8, Math.max(t.wide / 2 + 8, t.px))
+            // (the nearest free place, up or down, between the buttons and the words below)
+            const low = h - el('note').offsetHeight - 24, first = Math.min(low, Math.max(88, t.py - 16)), free = (v: number) => v >= 88 && v <= low && !laid.some(o => Math.abs(o.x - x) < (o.w + t.wide) / 2 + 4 && Math.abs(o.y - v) < TAG + 3)
+            let y = first
+            for (let k = 0; k < 12 && !free(y); k++) y = first + (k % 2 ? -1 : 1) * (Math.floor(k / 2) + 1) * (TAG + 4) / 2
+            // (no room for it: it is in the list of parts all the same)
+            const room = free(y)
+            t.b.style.visibility = room ? '' : 'hidden'
+            if (!room) { t.line.setAttribute('d', ''); continue }
+            laid.push({x, y, w: t.wide})
+            t.b.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`
+            t.line.setAttribute('d', `M${x.toFixed(1)} ${(y - TAG / 2).toFixed(1)}L${t.px.toFixed(1)} ${t.py.toFixed(1)}m-2.5 0a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0`)
+        }
     })
-    let seen = '', bare = false, fresh = false, place = () => { /* the camera to where the item is in the field */ }
+    let seen = '', noted = '', bare = false, fresh = false, place = () => { /* the camera to where the item is in the field */ }
     const look = (item: boolean) => { just = item; itself() }
+    el('names').onclick = () => { naming = !naming; itself() }
     for (const b of el('views').children) (b as HTMLElement).onclick = () => look((b as HTMLElement).dataset.view === 'item')
     let at = table.items.get(q.get('item') ?? '') ?? table.get('field'), shown: Object3D | undefined, turn = 0
     const go = (i: Item, push = true) => {
@@ -138,7 +175,6 @@ async function init() {
 
     async function show() {
         const me = ++turn
-        el('note').textContent = ''
         const p = await preview(at).catch(e => { console.error(e); return {far: 30, note: 'It did not load'} as Awaited<ReturnType<typeof preview>> })
         if (me !== turn) return
         if (shown) { shown.removeFromParent(); shown.position.x -= 26; shown.position.z -= 22 }
@@ -151,13 +187,13 @@ async function init() {
             shown.position.z += 22
             shown.updateMatrixWorld(true)
             // (all of it in the picture, up to its top)
-            const b = new Box3().setFromObject(shown), s = b.getSize(new Vector3())
+            const b = seenBox(shown), s = b.getSize(new Vector3())
             if (s.lengthSq() === 0) console.warn('items: nothing to see of', at.id)
             p.far = Math.max(p.far, b.max.y * 5.8, Math.hypot(s.x, s.z) * 3)
         }
         bare = !!p.bare
         field.grass.clear(26, 22, shown ? p.clear ?? 0 : 0)
-        el('note').textContent = p.note ?? ''
+        noted = p.note ?? ''
         // a long picture shows a thing from further off
         const tall = Math.max(1, 1.15 * canvas.clientHeight / Math.max(1, canvas.clientWidth))
         lens()
