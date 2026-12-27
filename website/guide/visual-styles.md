@@ -25,10 +25,8 @@ A look is not one choice. It is seven, and each can change without the others:
 | **6. Light transport** | How does the computer work out the light? | R1 to R6 |
 | **7. Grade and effects** | What happens to the picture at the end? | E1 to E9 |
 
-What people call a "style" is a combination of these. Anno 1800 and Manor Lords share most of their layers, and differ
-mainly in light and grade. Name the layer first, then the change: "keep the surface, change the light from T4 to T1".
-
-[[toc]]
+What people call a "style" is a combination of these. Anno 1800 and Manor Lords share their view and their kind of
+surface, and still look different, because the shapes and the light are not the same. Name the layer first, then the change: "keep the surface, change the light from T4 to T1".
 
 ## 1. Layout
 
