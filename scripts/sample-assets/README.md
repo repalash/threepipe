@@ -50,7 +50,7 @@ An asset is a **kind**, a **source**, tags, files and a licence with its credit,
   copied there before 2026-12-14 (the `khronos`, `gltf-research-scenes`, `poly-haven` and `bucket` groups: a rebuild of
   them gives the URLs their rows have). Nothing new goes there.
 - **Linked files** stay where their source has them (Poly Haven, ambientCG, Khronos' other versions): the asset link
-  `/api/v1/assets/<source>/<name>` keeps an app's URL the same if we host one later.
+  `/api/v1/assets/<source>/<name>/<name>.<format>` keeps an app's URL the same if we host one later.
 
 ## Groups (`npm run assets -- catalog --group <group>`)
 
@@ -242,7 +242,7 @@ The catalog tables are admin-only to read too, so every script sends the token (
 |---|---|
 | `npm run assets -- migrate-schema` | converts the catalog of before 2026-12-10 (`set_name`; kinds hdri, scene, texture; files in metadata; status tags) to kinds, sources and parts, and reports what changes: dry run by default (below) |
 | `npm run assets -- upload` | uploads a build's a/ folders and previews (step 4) |
-| `npm run assets -- rename-source` | a source under a new name, with its files, tags, parts and links |
+| `npm run assets -- rename-source` | a source under a new name, with its files, tags, parts and links, and how much its assets were used |
 | `npm run assets -- patch-generators` | stages the generators' build as an a/ folder (`--build`), and gives assets already in the tables (or a pending set, `--rows`) their generator pinned by hash (the migration and `--convert` pin with `--generators`): `metadata.generator` `{url, sha256, chunks: [{url, sha256}], load_as, seed}`, the module and every chunk it imports, which /catalog loads with that integrity |
 | `npm run assets -- patch-material-parts` | gives the materials already in the tables their maps as parts (kind texture: role, size, a 256 px thumbnail, the map's URL), as a model's textures are: Poly Haven's 1k JPEG maps from its API, ambientCG's single-file maps; `--apply` uploads the thumbnails, writes the rows and purges the catalog's cache |
 | `npm run assets -- patch-ambientcg` | adds ambientCG's single files to its assets already in the tables |
