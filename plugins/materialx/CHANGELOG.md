@@ -6,6 +6,10 @@ All notable changes to this plugin will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- The package has a `LICENSE` file (Apache-2.0, as the repository), and `NOTICE` has the full licence texts of what the package includes from others: the BSD-3 notice of the Open Shading Language noise functions in MaterialX's `mx_noise.glsl` (in `src/library/mxLibraryData.ts`), and the MIT notice of three.js for the surface mappings ported from r187 (`src/surfaces.ts`)
+
 ## [0.1.0] - 2026-12-27
 
 ### Added
