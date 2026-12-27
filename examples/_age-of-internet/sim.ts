@@ -6,9 +6,9 @@
  * No 3D in here. What there is, is in the tables of `data.ts`; `engine.ts` runs them; `map.ts` is where it all stands. The
  * same orders give the same game on every machine: time is ticks (20 a second), places are whole millimetres.
  */
-import {Act, Amounts, DAY, ErrandId, FLOWS, HOUR, Job, Life, Make, MakeId, Move, NPCS, Opens, PlaceId, ResourceId, RoutineId, ROUTINES, START, State, TICKS, TIME, Trigger, VIEW, What, Wish, WISHES, WORKDAY, WORKERS} from './data.js'
+import {Act, AGES, Amounts, DAY, ErrandId, FLOWS, HOUR, Job, Life, Make, Move, NPCS, Opens, PlaceId, ResourceId, RoutineId, ROUTINES, START, State, TICKS, TIME, Trigger, VIEW, What, Wish, WISHES, WORKDAY, WORKERS} from './data.js'
 import {
-    add, age, amount, begin, clock, count, Doer, Doing, find, gain, Game, GameEvent, Goal, hourOf, isSpent, lay, made, missing, newPerson, newPlaces, Npc, packs, pay, Person, pocket, isA, isLow, priceOf, room, rowFor, spend, trade, things, trait, use, walkSpeed, Want,
+    add, age, amount, begin, clock, count, Doer, Doing, gain, Game, GameEvent, Goal, hourOf, isSpent, lay, made, missing, newPerson, newPlaces, Npc, packs, pay, Person, pocket, isA, isLow, priceOf, room, rowFor, spend, trade, things, trait, use, walkSpeed, Want,
     Work, work, Worker, You,
 } from './engine.js'
 import {
@@ -53,13 +53,15 @@ export const yours = (g: Game, what: ResourceId) => amount(g.you.has, what) + te
 export const onGrass = (g: Game) => count(g.places.done, 'computers')
 export const onStand = (g: Game) => count(g.places.stand, 'computers')
 /** All that is for sale */
-export const forSale = (g: Game) => SHOWS.reduce((n, id) => n + count(g.places[(FLOWS[id] as Move).to], (FLOWS[id] as Move).what), 0)
+export const forSale = (g: Game) => SHOWS.reduce((n, id) => n + g.places[(FLOWS[id] as Move).to].filter(o => o && !isOutdated(g, o)).length, 0)
 /** What can be put on the stand: one flow for each kind of thing */
 const SHOWS = (['stock', 'show'] as const).filter(id => id in FLOWS)
 /** Those who wait for an answer of yours */
 export const asking = (g: Game) => g.npcs.filter(n => n.doing === 'asks')
+/** Nobody wants this any more: there is something better in its place since this age */
+export const isOutdated = (g: Game, k: ResourceId) => WISHES.some(w => w.instead && (w.age ?? 0) <= g.age && isA(k, w.instead) && !isA(k, w.what))
 /** What somebody wants from you next: the first thing that they do not have yet, if they have what it runs on */
-export const wishOf = (n: Npc): Wish | undefined => WISHES.find(w => !owns(n, w.what) && (!w.runsOn || owns(n, w.runsOn)))
+export const wishOf = (n: Npc): Wish | undefined => WISHES.find(w => (w.age ?? 0) <= n.age && !owns(n, w.what) && (!w.runsOn || owns(n, w.runsOn)))
 function questionsOf(n: Npc) {
     const w = wishOf(n)
     return w ? NPCS[n.id].asks?.[w.what] ?? w.asks : []
@@ -73,7 +75,9 @@ export function questionOf(n: Npc): {asks: string, answers: string[], good: numb
 }
 type MoveId = 'fetch' | 'stock' | 'show'
 /** The last one of it there. On the scrap heaps only where you have been */
-const findAt = (g: Game, place: PlaceId, what: What) => place === 'heap' ? g.places.heap.findLastIndex((o, i) => o && isA(o, what) && isFound(g, HEAPS[Math.floor(i / EACH)])) : find(g, place, what)
+const findAt = (g: Game, place: PlaceId, what: What) => place === 'heap' ? g.places.heap.findLastIndex((o, i) => o && isA(o, what) && isFound(g, HEAPS[Math.floor(i / EACH)])) :
+    // what nobody wants any more only if one asks for just that
+    g.places[place].findLastIndex(o => o && isA(o, what) && (o === what || !isOutdated(g, o)))
 /** A flow that carries things: there is one to get, and room for it */
 export function canMove(g: Game, id: MoveId, u: Doer = g.you): boolean {
     const {what, from, to} = FLOWS[id] as Move
@@ -82,20 +86,37 @@ export function canMove(g: Game, id: MoveId, u: Doer = g.you): boolean {
 /** There is a place for one more, also when the others have put down what they carry: nobody picks up what they cannot put down again */
 const hasRoom = (g: Game, place: PlaceId, what: What, u: Doer) => g.places[place].filter(o => !o).length > team(g).filter(o => o !== u && o.holds && isA(o.holds.what, what)).length
 /** Where a computer to keep for yourself comes from */
-const spare = (g: Game) => (['done', 'stand'] as PlaceId[]).find(k => count(g.places[k], 'computers'))
+const spare = (g: Game): [PlaceId, What] | undefined => (['computer', 'computers'] as What[]).flatMap(what => (['done', 'stand'] as PlaceId[]).map((k): [PlaceId, What] => [k, what])).find(([k, what]) => findAt(g, k, what) >= 0)
 /** There is a computer on their table, or one to put there, and room for the disk */
 export const canCode = (g: Game, u: Doer = g.you) => 'code' in FLOWS && hasRoom(g, 'disks', 'programs', u) && (!!g.places.desk[u.table] || !!u.holds && !u.holds.from || !!u.holds && isA(u.holds.what, 'computers') || !!spare(g))
-/** What the tables are for */
-const MAKES: MakeId = 'build'
-/** The next thing that their table needs and that is there */
-const toTable = (g: Game, u: Doer) => (Object.keys(missing(g.tables[u.table].lies, MAKES)) as What[]).find(k => find(g, 'parts', k) >= 0)
+/** What one makes at a table in the office, from things that lie about there */
+export type Making = 'build' | 'desktop'
+const makingOf = (u: Doer): Making | undefined => u.job === 'build' || u.job === 'desktop' ? u.job : undefined
+/** Where the things for that are, the first place first: what nobody buys any more goes off the stand */
+const FROM: PlaceId[] = ['parts', 'stand', 'done', 'disks', 'rack']
+/** The next thing that their table needs, and where there is one */
+function toTable(g: Game, u: Doer, flow: Making): [PlaceId, What] | undefined {
+    for (const what of Object.keys(missing(g.tables[u.table].lies, flow)) as What[]) {
+        const from = FROM.find(k => g.places[k] && findAt(g, k, what) >= 0)
+        if (from) return [from, what]
+    }
+    return
+}
 /** Too tired for work: one has to rest or sleep first */
 export const isTired = (p: Person) => energyOf(p) < 5
-/** There is a place for the next computer. All that is needed is there or on their table, or there is something to go on with */
-export function canMake(g: Game, u: Doer = g.you): boolean {
-    const t = g.tables[u.table]
-    return hasRoom(g, 'done', 'computers', u) && (!!t.work || !!t.ready || !!u.holds || Object.entries(missing(t.lies, MAKES)).every(([k, n]) => count(g.places.parts, k as What) >= n))
+/** So many computers that nobody buys any more may lie there, to be made into something better. The rest of the room is for that */
+const OLD = 3
+/** There is a place for the next one. All that is needed is there or on their table, or there is something to go on with */
+export function canMake(g: Game, u: Doer = g.you, flow: Making = 'build'): boolean {
+    const t = g.tables[u.table], [gives] = Object.keys((FLOWS[flow] as Make).gives) as ResourceId[], holds = u.job === flow && !!u.holds
+    if (((FLOWS[flow] as Make).age ?? 0) > g.age || !hasRoom(g, 'done', 'computers', u)) return false
+    if (isOutdated(g, gives) && g.places.done.filter(o => o === gives).length >= OLD && !t.work && !t.ready && !holds) return false
+    return !!t.work || !!t.ready || holds || Object.entries(missing(t.lies, flow)).every(([k, n]) => FROM.reduce((m, place) => m + (g.places[place] ? count(g.places[place], k as What) : 0), 0) >= n)
 }
+/** So much cash it takes to begin with it: its price, and what your workers get in two days, so that nobody leaves because of it */
+export const agePrice = (g: Game) => (nextAge(g)?.costs.cash ?? 0) + 2 * hired(g).length * FLOWS.shop.gives.cash!
+/** What the next age costs, if there is one */
+export const nextAge = (g: Game) => AGES[g.age + 1] as (typeof AGES)[number] | undefined
 export const isOn = (g: Game, id: RoutineId) => !!g.you.routines[id]?.on
 /** How much of the time for an answer is left, 1 to 0 */
 export const timeLeft = (n: Npc) => 1 - n.wait / TIME.waits
@@ -111,7 +132,7 @@ const PECKISH = FULL - MEAL / 2
 
 export function createGame(seed = 1): Game {
     const g: Game = {
-        seed, tick: 0, places: newPlaces(), tables: TABLES.map(() => ({lies: {}})), net: {}, sales: [], events: [], workers: [], notice: {}, seen: firstSeen(),
+        seed, tick: 0, places: newPlaces(), tables: TABLES.map(() => ({lies: {}})), net: {}, sales: [], events: [], workers: [], notice: {}, age: 0, seen: firstSeen(),
         you: {...newPerson('main', {x: atTable(0).x, y: atTable(0).y}), table: 0, todo: [], worn: false, busy: false, opened: false, asleep: false, routines: {}, known: [], open: []},
         npcs: NPCS.map((o, id) => {
             // at seven some sleep, and some are up and have eaten
@@ -119,7 +140,7 @@ export function createGame(seed = 1): Game {
             if (up && life.wakes < START) p.has.fed = Math.min(FULL, fedOf(p) + MEAL)
             return {
                 ...p, id, name: o.name, faceX: h.looks.x, faceY: h.looks.y, doing: up ? 'home' : 'sleeps', wait: 0, outings: 0, spot: -1,
-                seen: false, visits: 0, convinced: 0, to: -1, shopped: false, tired: false,
+                seen: false, visits: 0, convinced: 0, age: 0, to: -1, shopped: false, tired: false,
             }
         }),
     }
@@ -204,10 +225,22 @@ function put(g: Game, u: Person, place: PlaceId, i = room(g, place)): boolean {
 const atSite = (s: Point): Point => ({x: s.x, y: s.y + 1200})
 
 /** Where each type of thing belongs that you hold: true when your hands are empty */
+/** On their table, if what they make there needs it. The work begins when all is there. Nothing, if it does not */
+function laysDown(g: Game, u: Doer): boolean | undefined {
+    const flow = makingOf(u), t = g.tables[u.table]
+    if (!flow || !u.holds!.from || t.work || t.ready || !Object.keys(missing(t.lies, flow)).some(k => isA(u.holds!.what, k as What))) return
+    if (!isAt(g, u, atTable(u.table))) return false
+    face(u, u.x, u.y + 1)
+    if (!took(u)) return false
+    lay(u, t.lies)
+    t.work = begin(g, t.lies, flow)
+    g.events.push('laid')
+    return true
+}
 const BELONGS: Partial<Record<What, (g: Game, u: Doer) => boolean>> = {
     // on the stand or on their table when that is what they are doing, else to the finished ones
-    computers: (g, u) => u.job === 'code' && !g.places.desk[u.table] ? put(g, u, 'desk', u.table) : put(g, u, u.job === 'stock' && room(g, 'stand') >= 0 ? 'stand' : 'done'),
-    programs: (g, u) => put(g, u, u.job === 'stock' && room(g, 'rack') >= 0 ? 'rack' : 'disks'),
+    computers: (g, u) => laysDown(g, u) ?? (u.job === 'code' && !g.places.desk[u.table] ? put(g, u, 'desk', u.table) : put(g, u, u.job === 'stock' && room(g, 'stand') >= 0 ? 'stand' : 'done')),
+    programs: (g, u) => laysDown(g, u) ?? put(g, u, u.job === 'stock' && room(g, 'rack') >= 0 ? 'rack' : 'disks'),
     // where the stand will be
     materials(g, u) {
         const s = g.stand!
@@ -222,18 +255,8 @@ const BELONGS: Partial<Record<What, (g: Game, u: Doer) => boolean>> = {
         g.events.push('laid')
         return true
     },
-    // on their table if the work there needs it, or else to the others at the back wall. The work begins when all is there
-    goods(g, u) {
-        const b = g.tables[u.table], needed = Object.keys(missing(b.lies, MAKES)).some(k => isA(u.holds!.what, k as What))
-        if (u.job === 'fetch' || b.work || b.ready || !needed) return put(g, u, 'parts')
-        if (!isAt(g, u, atTable(u.table))) return false
-        face(u, u.x, u.y + 1)
-        if (!took(u)) return false
-        lay(u, b.lies)
-        b.work = begin(g, b.lies, MAKES)
-        g.events.push('laid')
-        return true
-    },
+    // to the others at the back wall
+    goods: (g, u) => laysDown(g, u) ?? put(g, u, 'parts'),
 }
 const unload = (g: Game, u: Doer) => !u.holds || rowFor(BELONGS, u.holds.what)!(g, u)
 
@@ -263,6 +286,34 @@ const carries = (...ids: MoveId[]) => (g: Game, u: Doer) => {
     else u.job = undefined
 }
 
+/** Gets what it takes, makes it at their table, and puts it with the finished ones. What was begun there before is finished first */
+const makes = (flow: Making) => (g: Game, u: Doer) => {
+    const t = g.tables[u.table], held = u.holds
+    if (held) {
+        // the finished one is with the others: done. Not so with one that they had taken from there
+        if (unload(g, u) && !held.from) u.job = undefined
+    } else if (!t.work && !t.ready) {
+        // all of it may lie there already
+        t.work = begin(g, t.lies, flow)
+        if (t.work) return
+        const next_ = toTable(g, u, flow)
+        if (next_) take(g, u, ...next_)
+        else u.job = undefined
+    } else if (isAt(g, u, atTable(u.table))) {
+        face(u, u.x, u.y + 1)
+        if (t.work) {
+            const {gives} = FLOWS[t.work.flow] as Make
+            if (!works(g, u, t.work)) return
+            t.ready = Object.keys(gives)[0] as ResourceId
+            t.work = undefined
+        } else if (hasRoom(g, 'done', 'computers', u) && took(u)) {
+            u.holds = {what: t.ready!, n: 1}
+            t.ready = undefined
+            g.events.push('took')
+        }
+    }
+}
+
 /** Has done one of these: that is how one learns */
 const learn = (g: Game, u: Doer, id: 'tend' | 'buy') => gain(g, u, (FLOWS[id] as Act).teaches!, 1)
 
@@ -270,28 +321,27 @@ const learn = (g: Game, u: Doer, id: 'tend' | 'buy') => gain(g, u, (FLOWS[id] as
  * for the next order. You can leave anything and come back to it later */
 type DayJob = 'come' | 'lunch' | 'shop' | 'leave'
 const WORK: Record<Exclude<Job, DayJob>, {can(g: Game, o: Order, u: Doer): boolean, run(g: Game, u: Doer): void}> = {
-    build: {
-        can: (g, _o, u) => canMake(g, u),
+    build: {can: (g, _o, u) => canMake(g, u), run: makes('build')},
+    // from a computer and a program
+    desktop: {can: (g, _o, u) => canMake(g, u, 'desktop'), run: makes('desktop')},
+    // you alone, at your table. It is paid when it begins, and all that you buy for it comes from the people around you
+    advance: {
+        can: (g, _o, u) => u === g.you && !!nextAge(g) && (!!g.plan || amount(u.has, 'money') >= agePrice(g)),
         run(g, u) {
-            const b = g.tables[u.table], held = u.holds
-            if (held) {
-                // the finished one is with the others: done. Not so with one that they had taken from there
-                if (unload(g, u) && isA(held.what, 'computers') && !held.from) u.job = undefined
-            } else if (!b.work && !b.ready) {
-                const what = toTable(g, u)
-                if (what) take(g, u, 'parts', what)
-                else u.job = undefined
-            } else if (isAt(g, u, atTable(u.table))) {
+            if (u.holds) unload(g, u)
+            else if (isAt(g, u, atTable(u.table))) {
                 face(u, u.x, u.y + 1)
-                if (b.work) {
-                    if (!works(g, u, b.work)) return
-                    b.ready = Object.keys((FLOWS[MAKES] as Make).gives)[0] as ResourceId
-                    b.work = undefined
-                } else if (hasRoom(g, 'done', 'computers', u) && took(u)) {
-                    u.holds = {what: b.ready!, n: 1}
-                    b.ready = undefined
-                    g.events.push('took')
+                if (!g.plan) {
+                    const cash = nextAge(g)!.costs.cash!, all = g.npcs.filter(n => n.doing !== 'works')
+                    if (amount(u.has, 'money') < agePrice(g)) return void (u.job = undefined)
+                    all.forEach((n, i) => pay(u, n, Math.floor(cash / all.length) + (i < cash % all.length ? 1 : 0)))
+                    g.plan = begin(g, {}, 'advance')
                 }
+                if (!works(g, u, g.plan!)) return
+                g.plan = undefined
+                g.age++
+                u.job = undefined
+                g.events.push('age')
             }
         },
     },
@@ -324,7 +374,7 @@ const WORK: Record<Exclude<Job, DayJob>, {can(g: Game, o: Order, u: Doer): boole
                 if (unload(g, u) && isA(held.what, 'programs') && !held.from) u.job = undefined
             } else if (!g.places.desk[u.table]) {
                 const from = spare(g)
-                if (from) take(g, u, from, 'computers')
+                if (from) take(g, u, ...from)
                 else u.job = undefined
             } else if (isAt(g, u, atTable(u.table))) {
                 face(u, u.x, u.y + 1)
@@ -431,12 +481,14 @@ const postsFree = (g: Game) => Math.min(g.places.posts.filter(o => !o).length, W
 export const postsLeft = (g: Game) => postsFree(g) - g.you.todo.filter(w => w.job === 'post').length
 export const hired = (g: Game) => g.workers.filter(w => !w.quits)
 /** Hard work: not when you are too tired */
-const HARD: Job[] = ['build', 'stand', 'fetch', 'stock', 'code', 'post']
+const HARD: Job[] = ['build', 'stand', 'fetch', 'stock', 'code', 'desktop', 'advance', 'post']
 export const isTooHard = (g: Game, job: Job, u: Doer = g.you) => HARD.includes(job) && isTired(u)
 /** The steps of each job, in words. The one you are at is the last one that is true; the first always is */
 export const PLANS: Record<Job, [name: string, now?: (g: Game, u: Doer) => boolean][]> = {
     build: [['Get old TV'], ['To the table', (_g, u) => !!u.holds], ['Take apart', (g, u) => g.tables[u.table].work?.step === 0], ['Put together', (g, u) => (g.tables[u.table].work?.step ?? 0) > 0],
-        ['Switch on', (g, u) => !!g.tables[u.table].ready || g.tables[u.table].work?.step === (FLOWS[MAKES] as Make).steps.length - 1], ['Carry out', (_g, u) => !!u.holds && isA(u.holds.what, 'computers')]],
+        ['Switch on', (g, u) => !!g.tables[u.table].ready || g.tables[u.table].work?.step === FLOWS.build.steps.length - 1], ['Carry out', (_g, u) => !!u.holds && isA(u.holds.what, 'computers')]],
+    desktop: [['Get a computer'], ['Get a program', (g, u) => !!g.tables[u.table].lies.computer], ['Put the program in', (g, u) => g.tables[u.table].work?.flow === 'desktop'], ['Add a mouse', (g, u) => g.tables[u.table].work?.flow === 'desktop' && g.tables[u.table].work!.step > 1], ['Try it out', (g, u) => g.tables[u.table].ready === 'desktop' || g.tables[u.table].work?.flow === 'desktop' && g.tables[u.table].work!.step > 2], ['Carry out', (_g, u) => u.holds?.what === 'desktop']],
+    advance: [['Go to your table'], ['Think about it', g => !!g.plan], ['Draw a plan', g => (g.plan?.step ?? 0) > 0], ['Order what you need', g => (g.plan?.step ?? 0) > 1], ['Set it up', g => (g.plan?.step ?? 0) > 2]],
     stand: [['Get wood'], ['Carry it there', (_g, u) => !!u.holds], ['Build a table', g => !!g.stand?.work], ['Put up a sign', g => (g.stand?.work?.step ?? 0) > 1]],
     stock: [['Get one'], ['Put on the stand', (_g, u) => !!u.holds]],
     tend: [['Go to the stand'], ['Wait for people', (_g, u) => u.opened], ['Answer questions', g => g.npcs.some(n => n.doing === 'asks')], ['Get the cash', g => g.npcs.some(n => n.doing === 'pays')]],
@@ -1119,6 +1171,16 @@ function goesHome(g: Game, n: Npc) {
     if (n.doing === 'brings') {
         g.events.push('home')
         n.convinced = 0
+        // the old one goes to a scrap heap. What is in it is as good as an old television
+        const old = n.holds && WISHES.find(w => w.instead && isA(n.holds!.what, w.what))?.instead, k = old && things(old).find(o => o !== n.holds!.what && owns(n, o)), free = g.places.heap.lastIndexOf(undefined)
+        if (k) {
+            made(g, {[k]: 1}, -1)
+            add(n.has, {[k]: -1})
+            if (free >= 0) {
+                g.places.heap[free] = 'tv'
+                made(g, {tv: 1})
+            }
+        }
         // they know where you are now
         n.visits = 1
         // everybody in the building hears of it, and comes to see it when they have the cash
@@ -1158,6 +1220,11 @@ export function step(g: Game, orders: Order[] = []): Game {
     for (const n of g.npcs) {
         if (n.path.length && n.doing !== 'strolls') walk(n, n.doing === 'comes' ? SPEED.comes : SPEED.walk)
         else DOES[n.doing](g, n)
+    }
+    // they hear of the new age, but not in the middle of buying something
+    for (const n of g.npcs) if (n.age < g.age && n.spot < 0 && n.doing !== 'brings' && n.doing !== 'fetches') {
+        n.age = g.age
+        n.convinced = 0
     }
     for (const w of [...g.workers]) toils(g, w)
     if (VIEW.on && g.tick % 5 === 0) for (const p of eyes(g)) lookAround(g, p)

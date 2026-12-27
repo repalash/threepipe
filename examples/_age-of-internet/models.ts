@@ -119,6 +119,18 @@ export function garageGeometry(): BufferGeometry {
 /** Light in its window */
 export const garageLightGeometry = () => merge([-0.42, 0.42].map(x => box(0.76, 0.86, 0.02, '#ffd977', -2 + x, 1.39, D / 2 + 0.08)))
 
+/** What is new at your garage and office in each age, from the middle of the garage: a mast with a dish, a banner, and plants in the office */
+export const ageGeometry = (age: number) => {
+    const ox = (OFFICE.x - GARAGE.x - GARAGE.w / 2) / 1000, oz = (OFFICE.y - GARAGE.y - GARAGE.h / 2) / 1000, w = OFFICE.w / 1000, top = HIGH + RISE
+    const plant = (x: number, z: number) => [tube(0.26, 0.2, 0.42, '#b0583f', x, 0.27, z), ball(0.34, '#5f8c3e', x, 0.72, z), ball(0.24, '#7aab52', x + 0.14, 0.98, z + 0.05)]
+    return merge(age === 1 ? [
+        tube(0.07, 0.09, 2.6, '#5a6468', -2.4, top + 1, 0), limb([-3, top + 1.9, 0], [-1.8, top + 1.9, 0], 0.035, '#5a6468'), limb([-2.8, top + 1.5, 0], [-2, top + 1.5, 0], 0.035, '#5a6468'), part(new SphereGeometry(0.62, 14, 6, 0, Math.PI * 2, 0, Math.PI / 2.6), '#fffdf5', [-2.1, top + 0.85, 0.45], [2.1, 0, 0.2], [1, 0.7, 1]), ball(0.08, '#c43a2c', -2.4, top + 2.35, 0),
+        // flags along the back wall, in turn
+        ...Array.from({length: 16}, (_, i) => part(new ConeGeometry(0.2, 0.42, 4), ['#ffcf1a', '#5a6fc0', '#d8567a', '#fffdf5'][i % 4], [ox + 0.8 + i * (w - 1.6) / 15, 1.62 - Math.sin(i / 15 * Math.PI * 3) ** 2 * 0.14, oz + 0.1], [Math.PI, 0, 0], [1, 1, 0.2])), limb([ox + 0.4, 1.86, oz + 0.1], [ox + w - 0.4, 1.86, oz + 0.1], 0.025, '#5a6468'),
+        ...plant(ox + 0.7, oz + 7.9), ...plant(ox + w - 0.6, oz + 4), ...plant(ox + w - 0.6, oz + OFFICE.h / 1000 - 0.7), ...plant(ox + 0.7, oz + OFFICE.h / 1000 - 0.7),
+    ] : [box(0.01, 0.01, 0.01, '#fffdf5')])
+}
+
 // ── the office ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** How high its floor is */
@@ -299,6 +311,12 @@ export const thingGeometry = (what: ResourceId, color = '#a9b1b3'): BufferGeomet
     if (what === 'puzzles') return merge([box(0.42, 0.07, 0.5, '#fffdf5'), box(0.3, 0.01, 0.3, '#5a6fc0', 0, 0.07, 0.04), ...[0, 1, 2, 3, 4, 5, 6, 7].map(i => box(0.07, 0.012, 0.07, '#fffdf5', (i % 4 - 1.5) * 0.075, 0.071, (i % 2 + (i >> 2) * 2 - 1.5) * 0.075 + 0.04))])
     // a rolled map of the sky
     if (what === 'map') return merge([tube(0.085, 0.085, 0.62, '#2f3f7c', 0, 0.09, 0, [0, 0, Math.PI / 2]), tube(0.09, 0.09, 0.07, '#ffcf1a', 0, 0.09, 0, [0, 0, Math.PI / 2]), tube(0.06, 0.06, 0.63, '#fffdf5', 0, 0.09, 0, [0, 0, Math.PI / 2])])
+    // a flat case, a colour screen with a window on it, a keyboard and a mouse
+    if (what === 'desktop') return merge([
+        box(0.86, 0.17, 0.62, '#d8d2c0', 0, 0, -0.1), box(0.3, 0.03, 0.02, '#8d8776', 0.2, 0.08, 0.21), box(0.74, 0.62, 0.52, '#e8e3d4', 0, 0.18, -0.12), box(0.6, 0.46, 0.02, '#2f6fb3', 0, 0.27, 0.14),
+        box(0.36, 0.28, 0.02, '#fffdf5', -0.06, 0.34, 0.152), box(0.36, 0.06, 0.02, '#1f3f7c', -0.06, 0.58, 0.156), box(0.22, 0.03, 0.02, '#8a939c', -0.1, 0.5, 0.158), box(0.26, 0.03, 0.02, '#8a939c', -0.08, 0.43, 0.158), box(0.6, 0.035, 0.02, '#c9c4b4', 0, 0.27, 0.156),
+        box(0.66, 0.05, 0.22, '#d8d2c0', -0.06, 0, 0.42), ...[0, 1, 2].map(i => box(0.58, 0.02, 0.045, '#fffdf5', -0.06, 0.05, 0.36 + i * 0.06)), box(0.1, 0.05, 0.15, '#fffdf5', 0.4, 0, 0.42),
+    ])
     if (what === 'ticket') return merge([box(0.34, 0.02, 0.17, '#d8567a'), box(0.2, 0.022, 0.1, '#fffdf5', 0.02, 0.002)])
     if (what === 'cake') return merge([tube(0.17, 0.14, 0.02, '#fffdf5', 0, 0.01, 0), box(0.2, 0.11, 0.13, '#e9c98a', 0, 0.02), box(0.21, 0.04, 0.14, '#d8567a', 0, 0.11), ball(0.03, '#c4372a', 0, 0.17, 0)])
     // a sheet on a stick

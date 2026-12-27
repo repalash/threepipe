@@ -4,11 +4,11 @@ import {
     PhysicalMaterial, PlaneGeometry, Quaternion, RingGeometry, SRGBColorSpace, ThreeViewer, UnlitMaterial, Vector3,
 } from 'threepipe'
 import {
-    appleGeometry, benchGeometry, buildingGeometry, closedGeometry, coinsGeometry, crateGeometry, FLOOR, flowerGeometry, garageGeometry, garageLightGeometry, gardenGeometry, glowGeometry, heapGeometry, inYours, lampGeometry, lookOf, officeGeometry,
+    ageGeometry, appleGeometry, benchGeometry, buildingGeometry, closedGeometry, coinsGeometry, crateGeometry, FLOOR, flowerGeometry, garageGeometry, garageLightGeometry, gardenGeometry, glowGeometry, heapGeometry, inYours, lampGeometry, lookOf, officeGeometry,
     personGeometry, pieceGeometry, planksGeometry, Pose, STAND_TOP, standGeometries, tableGeometry, thingGeometry, treeGeometry, tuftGeometry, tvGeometry, windowsGeometry, woodGeometry, workGeometry, YOU,
 } from './models.js'
 import {
-    count, craftOf, Desk, EACH, eyes, FIELD, FLOWS, Game, GARAGE, GARDENS, HAS_TABLE, HEAPS, HOMES, hourOf, IN, inOffice, isBuilt, isFound, isOpen, isResting, isSeen, lifeOf, Make, MakeId, NPCS, OFFICE, onPath, OUT, owns, packs, PATHS, Person, PIECES, PLACES, Point, POSTS, RACK, Rect,
+    AGES, count, craftOf, Desk, EACH, eyes, FIELD, FLOWS, Game, GARAGE, GARDENS, HAS_TABLE, HEAPS, HOMES, hourOf, IN, inOffice, isBuilt, isFound, isOpen, isResting, isSeen, lifeOf, Make, MakeId, NPCS, OFFICE, onPath, OUT, owns, packs, PATHS, Person, PIECES, PLACES, Point, POSTS, RACK, Rect,
     ResourceId, SEEN, sees, SHELF, SQUARE, spotOf, STAND, TABLES, team, things, TradeId, trait, TREES, waresOf, WOOD,
 } from './sim.js'
 
@@ -32,7 +32,7 @@ interface Spot {at: Object3D, things: Map<ResourceId, Object3D>, size: number}
 interface Figure {all: Object3D, poses: Map<Pose, Mesh>, hands: Spot, coins: Mesh, angle: number, from: Point, to: Point}
 
 /** Somebody of the houses, what they do it with, and the computer that takes its place */
-interface Shown {figure: Figure, table?: {thing: Mesh, computer: Computer, /** the disk that they have bought */ disk: Spot, /** finished pieces beside the table */ goods: Mesh[], lamp: Object3D}}
+interface Shown {figure: Figure, table?: {thing: Mesh, computer: Computer, /** the disk that they have bought */ disk: Spot, /** the better computer */ better: Spot, /** finished pieces beside the table */ goods: Mesh[], lamp: Object3D}}
 /** A table in the office: what is made there, and the computer that somebody keeps on it */
 interface Bench {tv: Mesh, lies: Spot[], loose: Mesh[], making: Computer, own: Spot, lamp: Object3D, /** when the newest piece went in: it drops into its place */ dropped: number, pieces: number}
 /** You, or somebody who works for you: their place in `npcs` */
@@ -41,7 +41,7 @@ export type Mine = 'you' | number
 const HASTE: Partial<Record<TradeId, number>> = {writer: 13, puzzler: 1.1, mapper: 6}
 
 /** Pieces of a computer that are in: the first step takes the television apart, the last one switches it on */
-const piecesIn = (t: Desk) => t.ready ? PIECES.length : Math.max(0, (t.work?.step ?? 0) - 1)
+const piecesIn = (t: Desk) => t.ready === 'computer' ? PIECES.length : t.work?.flow === 'build' ? Math.max(0, t.work.step - 1) : 0
 
 export class GameView {
     readonly viewer: ThreeViewer
@@ -58,6 +58,8 @@ export class GameView {
     private _hemi = new HemisphereLight2(0xf4fbff, 0xb9ab8c, 2)
     private _glow = new UnlitMaterial({color: '#ffe08a', transparent: true, opacity: 0.32, depthWrite: false})
     private _light!: Mesh
+    /** What each age adds to your land */
+    private _ages: Mesh[] = []
     /** The lit windows of each family */
     private _windows: {mesh: Mesh, people: number[], house: Rect}[] = []
     private _night = new Color('#7f9dff')
@@ -297,6 +299,11 @@ export class GameView {
         this._light = this._mesh(garageLightGeometry(), this._root, this._bright)
         for (const m of [this._mesh(garageGeometry()), this._light]) m.position.set(mid.x, 0, mid.y)
         this._light.castShadow = false
+        this._ages = AGES.map((_, i) => {
+            const m = this._mesh(ageGeometry(i))
+            m.position.set(mid.x, 0, mid.y)
+            return m
+        })
         // the office: a floor, and a table for everybody
         this._mesh(officeGeometry()).position.set(OFFICE.x * mm, 0, OFFICE.y * mm)
         this._benches = TABLES.map(at => {
@@ -401,6 +408,8 @@ export class GameView {
             computer.all.scale.setScalar(stands ? 0.68 : 0.85)
             const disk = this._spot(desk, 0.1, 0.92, stands ? 0.2 : 0.45, 0.8)
             disk.at.rotation.y = Math.PI / 2
+            const better = this._spot(desk, 0, stands ? 0.95 : 0.92, stands ? -0.34 : -0.1, stands ? 0.75 : 0.95)
+            better.at.rotation.y = Math.PI / 2
             // Omar's apples lie on the stand, the others have a box
             const {gives = {}, most = 0} = (craft ? FLOWS[craft as MakeId] : {}) as Make, what = Object.keys(gives)[0] as ResourceId, crate = stands || !craft ? undefined : this._mesh(this._shape('crate', crateGeometry), desk)
             crate?.position.set(-0.1, 0, 1.08)
@@ -419,7 +428,7 @@ export class GameView {
             light.castShadow = false
             light.position.set(-0.3, 0.92, -0.55)
             desk.add(lamp)
-            return {figure, table: {thing, computer, disk, goods, lamp}}
+            return {figure, table: {thing, computer, disk, better, goods, lamp}}
         })
 
         this._ring = this._mesh(new RingGeometry(0.8, 1, 36).rotateX(-Math.PI / 2), this._root, new UnlitMaterial({color: '#ffffff', transparent: true}))
@@ -602,6 +611,7 @@ export class GameView {
         // in bed, behind the closed door
         this._you.all.visible = !u.asleep
         this._light.visible = dark && !u.asleep
+        this._ages.forEach((m, i) => m.visible = i > 0 && i <= g.age)
         this._you.coins.visible = false
         for (const [id, figure] of this._workers) {
             const w = g.workers.find(o => o.id === id), {all, coins} = figure
@@ -634,12 +644,13 @@ export class GameView {
             // who has no table is indoors at home
             figure.all.visible = n.doing !== 'sleeps' && n.doing !== 'works' && (!!table || n.doing !== 'home' && !eats) && sees(look, n)
             if (!table) return
-            const {thing, computer, disk, goods, lamp} = table
+            const {thing, computer, disk, better, goods, lamp} = table, best = things('desktops').find(k => owns(n, k))
             lamp.visible = dark && (n.doing === 'home' || eats)
             thing.visible = !own
             const lies = craftOf(n) ? packs(n, waresOf(n)) : 0
             goods.forEach((m, k) => m.visible = k < lies)
-            computer.all.visible = own
+            computer.all.visible = own && !best
+            this._put(better, best)
             this._put(disk, things('programs').find(k => owns(n, k)))
         })
 
@@ -663,21 +674,23 @@ export class GameView {
         const all = team(g)
         // on each table: a television that is taken apart, its pieces, and the computer they become
         this._benches.forEach(({tv, lies, loose, making, own, lamp, dropped}, k) => {
-            const t = g.tables[k], {work: w, ready} = t, apart = !!w && w.step === 0, pieces = piecesIn(t), who = all.find(o => o.table === k), rests = (Object.entries(t.lies) as [ResourceId, number][]).flatMap(([what, n]) => Array.from({length: n}, () => what))
+            const t = g.tables[k], {work: w, ready} = t, old = w?.flow === 'build', apart = old && w!.step === 0, pieces = piecesIn(t), who = all.find(o => o.table === k), rests = (Object.entries(t.lies) as [ResourceId, number][]).flatMap(([what, n]) => Array.from({length: n}, () => what))
             tv.visible = apart
             this._put(own, g.places.desk?.[k])
             // goods that wait there for the others
-            lies.forEach((o, i) => this._put(o, rests[i]))
+            // a computer and its program, and then the better one that they become
+            const joins = w?.flow === 'desktop' ? w.step < 2 ? ['computer', ...w.step ? [] : ['program']] : ['desktop'] : ready === 'desktop' ? ['desktop'] : rests
+            lies.forEach((o, i) => this._put(o, joins[i] as ResourceId | undefined))
             // it shakes a little as somebody takes it apart
-            tv.rotation.z = who?.busy && apart ? Math.sin(now * 26) * 0.03 * Math.min(1, w.done / 28) : 0
-            loose.forEach((m, i) => m.visible = !!w && !apart && i >= pieces)
+            tv.rotation.z = who?.busy && apart ? Math.sin(now * 26) * 0.03 * Math.min(1, w!.done / 28) : 0
+            loose.forEach((m, i) => m.visible = old && !apart && i >= pieces)
             making.pieces.forEach((m, i) => {
                 m.visible = i < pieces
                 const drop = i === pieces - 1 && !ready ? Math.min(1, (now - dropped) / 0.3) : 1
                 m.position.y = (1 - drop * drop) * 0.9
             })
             // before it is on for good, it flickers
-            making.glow.visible = !!ready || !!w && pieces === PIECES.length && w.done > 6 && Math.sin(w.done * 1.7) > 0
+            making.glow.visible = ready === 'computer' || old && pieces === PIECES.length && w!.done > 6 && Math.sin(w!.done * 1.7) > 0
             lamp.visible = dark && !!who?.busy
         })
 

@@ -38,7 +38,7 @@
         #time { pointer-events: auto; padding: 6px 14px 2px; display: block; }
         #time span { display: flex; justify-content: space-between; font-size: 15px; }
         #time b { font-variant-numeric: tabular-nums; }
-        #speed { display: block; width: 190px; height: 28px; margin: 0; accent-color: var(--teal); cursor: pointer; touch-action: none; }
+        #speed { display: block; width: 236px; height: 28px; margin: 0; accent-color: var(--teal); cursor: pointer; touch-action: none; }
         #mute { pointer-events: auto; padding: 0 14px; min-height: 52px; }
 
         #helpme { pointer-events: auto; min-width: 52px; min-height: 52px; font-size: 24px; font-weight: 850; }
@@ -48,6 +48,9 @@
         #help dl { display: grid; grid-template-columns: 148px 1fr; gap: 0 14px; margin: 8px 0 0; font-size: 15px; line-height: 1.3; }
         #help dt, #help dd { margin: 0; padding: 8px 0; border-top: 1px solid #e2ddcc; }
         #help dt { font-weight: 750; }
+        #banner { position: fixed; z-index: 5; left: 50%; top: 38%; transform: translate(-50%, -50%); width: min(560px, calc(100vw - 28px)); padding: 24px 28px 26px; text-align: center; display: grid; gap: 12px; justify-items: center; box-shadow: 0 0 0 6px var(--yellow); }
+        #banner b { font-size: 40px; line-height: 1.05; font-weight: 900; letter-spacing: -.01em; }
+        #banner span { font-size: 18px; line-height: 1.35; text-wrap: balance; }
         #hint { position: fixed; z-index: 2; left: 0; top: 0; background: var(--ink); color: #fff; font-size: 14px; font-weight: 700; border-radius: 7px; padding: 3px 9px 4px; pointer-events: none; white-space: nowrap; }
         #eye { position: fixed; right: 10px; top: 50%; transform: translateY(-50%); display: grid; gap: 6px; }
         #eye button { width: 46px; height: 46px; padding: 0; font-size: 26px; font-weight: 800; display: grid; place-items: center; }
@@ -194,6 +197,7 @@
 <div id="tags"></div>
 <div id="bubble" class="paper" role="status" hidden><b></b><small id="day"></small><span></span></div>
 <svg id="hand" viewBox="0 0 48 48" aria-hidden="true" hidden><path d="M17 23V8a4 4 0 0 1 8 0v11l2-.6a4 4 0 0 1 5 1.6 4 4 0 0 1 5 1.4 4 4 0 0 1 5 3.800V33c0 7-5 12-12 12h-3c-4 0-7-1.500-9.500-4.500L7 28a3.600 3.600 0 0 1 5.500-4.700Z" fill="#fff" stroke="#10201f" stroke-width="2.500" stroke-linejoin="round"/></svg>
+<section id="banner" class="paper" role="status" hidden></section>
 <div id="box" hidden></div>
 <div id="hint" aria-hidden="true" hidden></div>
 <section id="help" class="paper" aria-label="Controls" hidden></section>
@@ -209,7 +213,7 @@
     <div id="say" class="paper" role="status">
         <div id="head"><div id="who"></div><button type="button" id="none" aria-label="Select nobody">✕</button><div id="body"><div id="fed" role="group" aria-label="Food level"><span></span><i><u></u></i></div><div id="energy" role="group" aria-label="Energy"><span></span><i><u></u></i></div></div></div>
         <div id="now" aria-live="off" hidden></div><p id="line"></p><div id="bar" hidden><i></i></div><div id="answers" role="group" aria-label="Your answers" hidden></div>
-        <div id="do"><button type="button" id="plan" class="big" hidden></button><button type="button" id="later" class="big soft" hidden>Not now</button><button type="button" id="code" class="big" hidden>Write a program</button><button type="button" id="fill" class="big" hidden>Put it on your stand</button><button type="button" id="offer" class="big" hidden>Open your stand</button><button type="button" id="letgo" class="big soft" hidden>Let them go</button><button type="button" id="again" class="big" hidden>Start again</button></div>
+        <div id="do"><button type="button" id="plan" class="big" hidden></button><button type="button" id="later" class="big soft" hidden>Not now</button><button type="button" id="better" class="big" hidden>Build a desktop</button><button type="button" id="code" class="big" hidden>Write a program</button><button type="button" id="fill" class="big" hidden>Put it on your stand</button><button type="button" id="offer" class="big" hidden>Open your stand</button><button type="button" id="letgo" class="big soft" hidden>Let them go</button><button type="button" id="again" class="big" hidden>Start again</button></div>
     </div>
     <canvas id="map" class="paper" width="448" height="332" role="img" aria-label="Map of the field. Tap a place to look at it"></canvas>
 </div>

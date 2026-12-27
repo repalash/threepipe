@@ -92,6 +92,8 @@ export interface Npc extends Person {
     spot: number
     /** Has been at the stand on this walk */
     seen: boolean
+    /** The age that they have heard of */
+    age: number
     /** The day of the last poor answer: not again on the same day */
     poor?: number
     /** How many of their questions you have answered well */
@@ -139,13 +141,16 @@ export interface Game {
     net: Amounts
     /** What was sold in this tick: by whom, and for how much */
     sales: {by: number, cash: number}[]
+    /** Which age it is, a place in AGES, and the plan for the next one, once it is paid */
+    age: number
+    plan?: Work
     /** Which squares of the field you have seen */
     seen: boolean[]
     /** For the walks people take */
     seed: number
     events: GameEvent[]
 }
-export type GameEvent = 'took' | 'laid' | 'step' | 'made' | 'empty' | 'sees' | 'asks' | 'good' | 'poor' | 'routine' | 'skipped' | 'added' | 'opened' | 'hired' | 'quit' | 'paid' | 'left' | 'over' | 'sold' | 'home' | 'trade' | 'stand' | 'put' | 'ate' | 'bought' | 'away' | 'awake' | 'tired'
+export type GameEvent = 'age' | 'took' | 'laid' | 'step' | 'made' | 'empty' | 'sees' | 'asks' | 'good' | 'poor' | 'routine' | 'skipped' | 'added' | 'opened' | 'hired' | 'quit' | 'paid' | 'left' | 'over' | 'sold' | 'home' | 'trade' | 'stand' | 'put' | 'ate' | 'bought' | 'away' | 'awake' | 'tired'
 
 // ── the time ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 

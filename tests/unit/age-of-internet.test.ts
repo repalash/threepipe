@@ -3,7 +3,7 @@ import {describe, expect, it, vi} from 'vitest'
 // a small field: the big one is in age-of-internet-field.test.ts
 vi.mock('../../examples/_age-of-internet/data', async(load) => (await import('./age-of-internet-small')).small(await load()))
 import {
-    amount, asking, AT_BED, can, canCode, canMake, canMove, canPlace, clock, count, craftOf, createGame as newGame, DAY, DOOR, energyOf, fedOf, FIELD, findPath, FLOWS, forSale, Game, GameEvent, GARAGE, GARDENS, grower, HAS_TABLE, hired, HOMES, HOUR, hourOf, IN, isBuilt, isConvinced, isLow, isMine, isOpen, isTired, Job, keeper, Make, NPCS, onGrass, onPath, onStand, Order, OUT, owns, packOf, packs, Person, PLACES, postsLeft, priceOf, progress, questionOf, ResourceId, RESOURCES, RoutineId, ROUTINES, step, stepOf, stuck, TABLE, TABLES, team, things, TICKS, TIME, timeLeft, total, waresOf, WISHES, wishOf, workSpeed, yours,
+    agePrice, AGES, amount, asking, AT_BED, can, canCode, canMake, canMove, canPlace, clock, count, craftOf, createGame as newGame, DAY, DOOR, energyOf, fedOf, FIELD, findPath, FLOWS, forSale, Game, GameEvent, GARAGE, GARDENS, grower, HAS_TABLE, hired, HOMES, HOUR, hourOf, IN, isBuilt, isConvinced, isLow, isMine, isOpen, isOutdated, isTired, Job, keeper, Make, nextAge, NPCS, onGrass, onPath, onStand, Order, OUT, owns, packOf, packs, Person, PLACES, postsLeft, priceOf, progress, questionOf, ResourceId, RESOURCES, RoutineId, ROUTINES, step, stepOf, stuck, TABLE, TABLES, team, things, TICKS, TIME, timeLeft, total, waresOf, WISHES, wishOf, workSpeed, yours,
 } from '../../examples/_age-of-internet/sim'
 
 /** A game in which you do nothing by yourself, but for these routines */
@@ -888,6 +888,78 @@ describe('Age of Internet: programs', () => {
         const who = g.npcs.find(n => owns(n, 'programs'))!
         expect([sold, cash(g.you) - had, count(g.places.rack), wishOf(who)]).toEqual([['program'], priceOf('program'), 0, undefined])
         expect(workSpeed(who) / before[who.id]).toBeCloseTo(1.5)
+    })
+})
+
+describe('Age of Internet: the next age', () => {
+    const desktop: Order[] = [{type: 'desktop', once: true}], price = AGES[1].costs.cash!
+    /** You have got there, with so many computers and programs */
+    const later = (n = 1) => {
+        const g = createGame()
+        give(g.you, 'cash', price)
+        g.net.cash = price
+        run(g, o => o.age === 1, [{type: 'advance'}])
+        for (let i = 0; i < n; i++) {
+            g.places.done[i] = 'computer'
+            g.places.disks[i] = 'program'
+        }
+        Object.assign(g.net, {computer: n, program: n})
+        give(g.you, 'energy', 100)
+        return g
+    }
+
+    it('it costs cash, which goes to the people around you, and some is kept for your workers', () => {
+        const g = createGame()
+        give(g.you, 'cash', price - 1)
+        expect([can(g, {type: 'advance'}), can(g, {type: 'desktop'}), g.age]).toEqual([false, false, 0])
+        give(g.you, 'cash', price + 5)
+        const had = g.npcs.map(cash)
+        expect(run(g, o => o.age === 1, [{type: 'advance'}])).toContain('age')
+        expect(cash(g.you)).toBe(5)
+        expect(g.npcs.reduce((n, o) => n + cash(o), 0) - had.reduce((a, b) => a + b)).toBe(price)
+        expect([amount(g.you.has, 'canAdvance'), g.you.job, nextAge(g) === AGES[2]]).toEqual([1, undefined, true])
+        // two days of wages for each worker on top of it
+        const o = newGame()
+        expect(agePrice(o)).toBe(price)
+    })
+
+    it('you can leave the plan half done, and it is paid only once', () => {
+        const g = createGame()
+        give(g.you, 'cash', price + 50)
+        run(g, o => o.plan?.step === 1, [{type: 'advance'}])
+        run(g, o => !o.you.path.length, [{type: 'go', x: 26300, y: 30000}])
+        expect([cash(g.you), g.plan?.step]).toEqual([50, 1])
+        run(g, o => o.age === 1, [{type: 'advance'}])
+        expect(cash(g.you)).toBe(50)
+    })
+
+    it('a desktop is made from a computer and a program, by whoever has the task; both are used up', () => {
+        const g = later(2)
+        run(g, o => o.places.done.includes('desktop'), desktop)
+        expect([count(g.places.done, 'computer'), count(g.places.done, 'desktop'), count(g.places.disks), amount(g.you.has, 'canDesktop')]).toEqual([1, 1, 1, 1])
+        expect([g.net.desktop, g.net.computer, g.net.program]).toEqual([1, 1, 1])
+        // half done, and then something else: nothing is lost
+        run(g, o => o.tables[0].work?.flow === 'desktop', desktop)
+        run(g, o => !o.you.path.length, [{type: 'go', x: 26300, y: 30000}])
+        run(g, o => count(o.places.done, 'desktop') === 2, desktop)
+        expect([count(g.places.done, 'computer'), count(g.places.disks)]).toEqual([0, 0])
+    })
+
+    it('from then on people want the desktop: old computers stay in the office, and the old one of who buys it goes to a scrap heap', () => {
+        const g = later(1), [n] = g.npcs
+        g.places.disks[0] = undefined
+        expect(g.npcs.every(o => o.age === 1 && wishOf(o)!.what === 'desktops')).toBe(true)
+        // nobody carries an old one to the stand
+        run(g, isBuilt, stand)
+        expect([isOutdated(g, 'computer'), can(g, {type: 'stock'})]).toEqual([true, false])
+        // somebody with an old one brings the new one home
+        give(n, 'computer', 1)
+        g.places.heap[0] = undefined
+        const speed = workSpeed(n)
+        Object.assign(n, {doing: 'brings', holds: {what: 'desktop', n: 1}, path: []})
+        run(g, () => owns(n, 'desktops'))
+        expect([amount(n.has, 'computer'), g.places.heap[0], wishOf(n)?.what]).toEqual([0, 'tv', 'programs'])
+        expect(workSpeed(n)).toBeGreaterThan(speed)
     })
 })
 
