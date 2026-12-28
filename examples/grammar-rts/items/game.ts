@@ -110,7 +110,7 @@ export class Game {
     private _sketches = new Map<string, Object3D>()
     private _start = ''
     private _rings: Mesh[] = []
-    private _frame?: Object3D
+    private _frames: Object3D[] = []
     private _gone = new Set<number>()
     /** what is built while one plays */
     readonly town: Buildings
@@ -244,7 +244,8 @@ export class Game {
         if (stirs) this._viewer.setDirty()
         if (this._still) { this._deer(now / 1000); return this.root.visible && !!this._herd }
         if (!this.root.visible || !s.people.length && !s.town?.queue.length) { this._mark(); return stirs }
-        for (let k = 0; k < (this.paused ? 0 : this.speed); k++) play.step(dt)
+        // (faster: more steps, none longer than the rules take)
+        for (let left = this.paused ? 0 : Math.min(0.1, dt) * this.speed; left > 1e-6; left -= 0.1) play.step(Math.min(0.1, left))
         if (this.paused) play.step(0)
         const t = this._table, look = ['skin-colour', 'hair-colour', 'coat-fabric', 'trouser-fabric'].map(id => JSON.stringify(t.get(id).settings)).join() + t.number('villager', 'women')
         this._folk?.draw(play, (x, z) => f.land.height(x, z), look, kind => this._paper(kind === 'villager' || kind === 'scout' ? kind : 'soldier', kind))
@@ -368,23 +369,41 @@ export class Game {
         arrow.rotation.y = t * 0.9
     }
     private _points?: Object3D
-    /** a ring under each of those picked; a frame round the town centre */
+    /** what the pointer is over (null: nothing to be had there): a pale ring, or a frame */
+    hover: {x: number, z: number, wide: number, deep?: number} | null = null
+    /** where an order dragged from someone will take them (a finger) */
+    aim: {x: number, z: number} | null = null
+    private _flash: {x: number, z: number, at: number, colour: string} | null = null
+    /** an order was given there: a ring that closes */
+    flash(x: number, z: number, colour: string) { this._flash = {x, z, at: performance.now(), colour} }
+
+    /** a ring under each of those picked, a frame round each building; what one looks at, is over, sends to, and where the trained go */
     private _mark() {
-        const chosen = this.play.chosen, s = this.play.state, yellow = () => new UnlitMaterial({color: '#ffd94a'}) as any
-        while (this._rings.length < chosen.length) { const m = new Mesh(new TorusGeometry(0.55, 0.045, 6, 40).rotateX(Math.PI / 2), yellow()); this._rings.push(m); this.root.add(m) }
-        this._rings.forEach((m, k) => {
-            const p = chosen[k]
-            m.visible = !!p
-            if (p) { m.position.set(p.x, this._field.land.height(p.x, p.z) + 0.1, p.z); m.scale.setScalar(p.kind === 'scout' || p.kind === 'rider' ? 2.2 : p.kind === 'battering-ram' || p.kind === 'stone-thrower' ? 3.6 : 1) }
-        })
-        const h = s.houses.find(o => o.id === s.pickedHouse), t = s.townPicked ? s.town : h ?? null
-        if (t && !this._frame) { this._frame = new Object3D(); for (let k = 0; k < 4; k++) this._frame.add(new Mesh(new BoxGeometry(1, 0.05, 1), yellow())); this.root.add(this._frame) }
-        if (this._frame) this._frame.visible = !!t
-        if (t) {
-            const w = t.wide + 1.4, d = t.deep + 1.4
-            this._frame!.position.set(t.x, this._field.land.height(t.x, t.z) + 0.12, t.z)
-            this._frame!.children.forEach((c, k) => { const along = k < 2, side = k % 2 ? 1 : -1; c.scale.set(along ? w + 0.14 : 0.14, 1, along ? 0.14 : d); c.position.set(along ? 0 : side * w / 2, 0, along ? side * d / 2 : 0) })
+        const chosen = this.play.chosen, s = this.play.state, land = this._field.land, rings: [x: number, z: number, wide: number, colour: string][] = [], frames: [x: number, z: number, wide: number, deep: number, colour: string][] = []
+        for (const p of chosen) rings.push([p.x, p.z, p.kind === 'scout' || p.kind === 'rider' ? 1.2 : p.kind === 'battering-ram' || p.kind === 'stone-thrower' ? 2 : 0.55, '#7be07b'])
+        const l = s.looked, o = l?.source !== undefined ? s.sources.find(q => q.id === l.source && q.left > 0) : undefined, f = l?.foe !== undefined ? s.foes.find(q => q.id === l.foe) : undefined
+        if (o) rings.push([o.x, o.z, o.wide / 2 + 0.5, '#ffd24a'])
+        if (f) rings.push([f.x, f.z, 0.7, '#ff5a4a'])
+        for (const h of [...s.houses.filter(q => s.pickedHouses.includes(q.id)), ...s.theirs.filter(q => q.id === l?.house)]) {
+            const t = h.type === 'hall' && !h.looks && !h.owner && s.town ? s.town : h
+            frames.push([t.x, t.z, t.wide + 1.4, t.deep + 1.4, h.owner ? '#ff5a4a' : '#7be07b'])
+            if (h.rally) rings.push([h.rally.x, h.rally.z, 0.5, '#ffd24a'], [h.rally.x, h.rally.z, 0.9, '#ffd24a'])
         }
+        if (this.hover) { const {x, z, wide, deep} = this.hover; if (deep === undefined) rings.push([x, z, wide, '#ffffff']); else frames.push([x, z, wide, deep, '#e8e4d8']) }
+        if (this.aim) rings.push([this.aim.x, this.aim.z, 1.4, '#7be07b'], [this.aim.x, this.aim.z, 0.5, '#7be07b'])
+        if (this._flash) { const {x, z, at, colour} = this._flash, k = (performance.now() - at) / 550; if (k < 1) { rings.push([x, z, 0.25 + 1.3 * (1 - k), colour]); this._viewer.setDirty() } else this._flash = null }
+        const colour = (m: Mesh, c: string) => (m.material as unknown as UnlitMaterial).color.set(c), plain = (m: Mesh) => { m.castShadow = false; Object.assign(m.userData, {__keepShadowDef: true, userSelectable: false}); return m }
+        while (this._rings.length < rings.length) { const m = plain(new Mesh(new TorusGeometry(1, 0.075, 6, 40).rotateX(Math.PI / 2), new UnlitMaterial() as any)); this._rings.push(m); this.root.add(m) }
+        this._rings.forEach((m, k) => { const r = rings[k]; m.visible = !!r; if (r) { m.position.set(r[0], land.height(r[0], r[1]) + 0.1, r[1]); m.scale.set(r[2], 0.6, r[2]); colour(m, r[3]) } })
+        while (this._frames.length < frames.length) { const g = new Object3D(); for (let k = 0; k < 4; k++) g.add(plain(new Mesh(new BoxGeometry(1, 0.05, 1), new UnlitMaterial() as any))); this._frames.push(g); this.root.add(g) }
+        this._frames.forEach((g, n) => {
+            const r = frames[n]
+            g.visible = !!r
+            if (!r) return
+            const [x, z, w, d, c] = r
+            g.position.set(x, land.height(x, z) + 0.12, z)
+            g.children.forEach((m, k) => { const along = k < 2, side = k % 2 ? 1 : -1; m.scale.set(along ? w + 0.14 : 0.14, 1, along ? 0.14 : d); m.position.set(along ? 0 : side * w / 2, 0, along ? side * d / 2 : 0); colour(m as Mesh, c) })
+        })
     }
 
     /** the ground a house stands on: its walls and a little more */

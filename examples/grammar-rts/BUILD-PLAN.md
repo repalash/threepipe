@@ -77,7 +77,11 @@ not yet in the new game; a setting that `waits` says for what), 3 (`items/sketch
 9 (`items/sheets.ts`: a new game, how it went; up to three others of `sim/ai.ts` on one land, `items/fog.ts` the mist over what nobody has seen;
 won and lost in `tests/unit/grammar-rts/war.test.ts`; how the new game's opponent plays differs from the older one's by `Own.tuning`, handed in by `play/match.ts`, its first wave set in the *Opponent rule*; the game's size stays that of the *Map shape*),
 10 (`items/sounds.ts`, `items/keep.ts` games kept here and on the server, `items/guide.ts` the first steps, settings and the menu in `items/sheets.ts`;
-several picked in a box, with Shift or a finger held still; the land and its people are there first, the town hall as soon as its photos are).
+the title stays until the land stands).
+
+The interface and the controls are the older game's (`ui/hud.ts`, `ui/menus.ts`, `input.ts`), over the new game's state: `items/interface.ts` the bar, the map,
+whom one has picked and the orders, `items/sheets.ts` the title, the menu and what they open, `items/hands.ts` mouse, keys and fingers (what a click means stays
+`items/pick.ts`). Pictures and numbers first: names, prices and reasons are in the tooltip, no sentences stand over the land.
 
 Each step is published when it works, at the one link. After step 10 Palash plays it and marks.
 
