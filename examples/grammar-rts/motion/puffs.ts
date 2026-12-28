@@ -1,8 +1,8 @@
-import {Color, IcosahedronGeometry, type IMaterial, InstancedMesh, Matrix4, PhysicalMaterial, Quaternion, Vector3} from 'threepipe'
+import {Color, IcosahedronGeometry, type IMaterial, InstancedMesh, type MaterialExtension, Matrix4, PhysicalMaterial, Quaternion, Vector3} from 'threepipe'
 import {dressMaterial, KIND} from '../looklab/style.js'
 
-// Dust: small round clouds that swell, drift and are gone. Solid ones, as a painter would set them, not smoke: so they need no
-// sorting and cost next to nothing. All of a page's in one draw.
+// Dust and smoke: small round clouds that swell, drift and are gone, thick in the middle and nothing at the edge. All of a
+// page's in one draw.
 
 interface Puff {x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, born: number, life: number, still: boolean}
 const MANY = 700
@@ -12,11 +12,19 @@ export class Puffs {
     private _now = 0
 
     constructor() {
-        const m = new PhysicalMaterial({color: '#ffffff', roughness: 1})
+        const m = new PhysicalMaterial({color: '#ffffff', roughness: 1, transparent: true, depthWrite: false})
         m.name = 'Dust'
         m.userData.disposeOnIdle = false
         m.userData.renderToGBuffer = false
         dressMaterial(m as unknown as IMaterial, {kind: KIND.plain})
+        ;(m as unknown as IMaterial).registerMaterialExtensions?.([{
+            isCompatible: () => true, computeCacheKey: 'motion-puff-2', priority: -20,
+            // (light goes through it: its shade is never dark)
+            shaderExtender: (h: {fragmentShader: string}) => { h.fragmentShader = h.fragmentShader.replace('#include <opaque_fragment>', `float puff = abs(dot(normalize(vNormal), normalize(vViewPosition)));
+outgoingLight = mix(outgoingLight, diffuseColor.rgb * (ambientLightColor * 0.5 + 0.35 * length(outgoingLight)), 0.35);
+diffuseColor.a *= 0.60 * pow(smoothstep(0.10, 1.0, puff), 1.8);
+#include <opaque_fragment>`) },
+        } as unknown as MaterialExtension])
         const mesh = this.mesh = new InstancedMesh(new IcosahedronGeometry(1, 2), m, MANY)
         mesh.name = 'Puffs'
         mesh.count = 0
@@ -36,12 +44,12 @@ export class Puffs {
     }
     /** a ring of dust out from under something so wide and deep */
     ring(x: number, y: number, z: number, wide: number, deep: number, turn = 0, much = 1, colour?: string) {
-        const round = 2 * (wide + deep), n = Math.round(Math.min(70, round * 1.5) * much), c = Math.cos(turn), s = Math.sin(turn)
+        const round = 2 * (wide + deep), n = Math.round(Math.min(140, round * 2.6) * much), c = Math.cos(turn), s = Math.sin(turn)
         for (let k = 0; k < n; k++) {
             let at = (k + Math.random()) / n * round, a = 0, b = 0, ox = 0, oz = 0
             if (at < wide) { a = at - wide / 2; b = -deep / 2; oz = -1 } else if ((at -= wide) < deep) { a = wide / 2; b = at - deep / 2; ox = 1 } else if ((at -= deep) < wide) { a = wide / 2 - at; b = deep / 2; oz = 1 } else { at -= wide; a = -wide / 2; b = deep / 2 - at; ox = -1 }
-            const go = 1.1 + Math.random() * 1.5
-            this.add(x + c * a + s * b, y + 0.08, z - s * a + c * b, 0.16 + Math.random() * 0.26, (c * ox + s * oz) * go, (c * oz - s * ox) * go, colour, {life: 0.45 + Math.random() * 0.5, vy: 0.35 + Math.random() * 0.5, wait: Math.random() * 0.05})
+            const go = 0.7 + Math.random() * 2.1
+            this.add(x + c * a + s * b, y + 0.08, z - s * a + c * b, 0.18 + Math.random() ** 2 * 0.42, (c * ox + s * oz) * go, (c * oz - s * ox) * go, colour, {life: 0.45 + Math.random() * 0.5, vy: 0.35 + Math.random() * 0.5, wait: Math.random() * 0.05})
         }
     }
 
