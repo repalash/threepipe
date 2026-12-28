@@ -6,6 +6,12 @@ import {dressMaterial, KIND} from '../looklab/style.js'
 
 interface Puff {x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, born: number, life: number, still: boolean}
 const MANY = 700
+const SOFT = /* glsl */`
+float puff = abs(dot(normalize(vNormal), normalize(vViewPosition)));
+outgoingLight = mix(outgoingLight, diffuseColor.rgb * (ambientLightColor * 0.5 + 0.35 * length(outgoingLight)), 0.35);
+diffuseColor.a *= 0.60 * pow(smoothstep(0.10, 1.0, puff), 1.8);
+#include <opaque_fragment>
+`
 export class Puffs {
     readonly mesh: InstancedMesh
     private _all: Puff[] = []
@@ -20,10 +26,9 @@ export class Puffs {
         ;(m as unknown as IMaterial).registerMaterialExtensions?.([{
             isCompatible: () => true, computeCacheKey: 'motion-puff-2', priority: -20,
             // (light goes through it: its shade is never dark)
-            shaderExtender: (h: {fragmentShader: string}) => { h.fragmentShader = h.fragmentShader.replace('#include <opaque_fragment>', `float puff = abs(dot(normalize(vNormal), normalize(vViewPosition)));
-outgoingLight = mix(outgoingLight, diffuseColor.rgb * (ambientLightColor * 0.5 + 0.35 * length(outgoingLight)), 0.35);
-diffuseColor.a *= 0.60 * pow(smoothstep(0.10, 1.0, puff), 1.8);
-#include <opaque_fragment>`) },
+            shaderExtender: (h: {fragmentShader: string}) => {
+                h.fragmentShader = h.fragmentShader.replace('#include <opaque_fragment>', SOFT)
+            },
         } as unknown as MaterialExtension])
         const mesh = this.mesh = new InstancedMesh(new IcosahedronGeometry(1, 2), m, MANY)
         mesh.name = 'Puffs'
