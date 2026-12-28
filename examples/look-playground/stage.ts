@@ -43,7 +43,7 @@ export class Stage {
     constructor(canvas: HTMLCanvasElement, phone: boolean) {
         this._picture = new PicturePlugin()
         const viewer = this.viewer = new ThreeViewer({
-            canvas, msaa: true, renderScale: Math.min(phone ? 1.5 : 2, devicePixelRatio), tonemap: true,
+            canvas, msaa: true, renderScale: Math.min(phone ? 1.25 : 1.5, devicePixelRatio), tonemap: true,
             plugins: [GBufferPlugin, SSAOPlugin, BloomPlugin, DepthOfFieldPlugin, this._picture],
         })
         viewer.renderManager.renderer.shadowMap.type = PCFShadowMap
@@ -358,7 +358,7 @@ export class Stage {
         const u = this._picture.extraUniforms, cam = this.viewer.scene.mainCamera, k = f.half[1]
         cam.updateMatrixWorld()
         const on = (x: number, y: number, z: number) => this._v.set(x, y, z).project(cam as any)
-        if (light.beam) {
+        if (light.beam && !this._board) {
             const [x, y, z] = f.who ?? f.hero, top = on(x - 1.5, y + 6.5, z - 1.5), a = [top.x * 0.5 + 0.5, top.y * 0.5 + 0.5], foot = on(x + 0.25, y - 1.15, z - 0.4)
             u.picBeam.value.set(a[0], a[1], foot.x * 0.5 + 0.5, foot.y * 0.5 + 0.5)
             u.picBeamAt.value.set(0.42 / k, 0.95 / k, light.beam.k, off + 0.7)

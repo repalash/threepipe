@@ -187,6 +187,7 @@ function voxels(parts: Part[], joint: string, size: number, out: Points) {
         const m = matrixOf(p), back = m.clone().invert(), half = new Vector3(...p.s).multiplyScalar(0.5), r = half.length() + v, c = new Vector3(...p.p)
         // (a part thinner than a cube still shows)
         half.set(Math.max(half.x, v * 0.51), Math.max(half.y, v * 0.51), Math.max(half.z, v * 0.51))
+        const before = found.size
         const lo = [c.x - r, c.y - r, c.z - r].map(n => Math.floor(n / v)), hi = [c.x + r, c.y + r, c.z + r].map(n => Math.ceil(n / v))
         for (let x = lo[0]; x <= hi[0]; x++) for (let y = Math.max(0, lo[1]); y <= hi[1]; y++) for (let z = lo[2]; z <= hi[2]; z++) {
             q.set((x + 0.5) * v, (y + 0.5) * v, (z + 0.5) * v).applyMatrix4(back).divide(half)
@@ -194,6 +195,8 @@ function voxels(parts: Part[], joint: string, size: number, out: Points) {
             const there = p.k === 'box' ? Math.max(Math.abs(q.x), Math.abs(q.y), Math.abs(q.z)) <= 1 : p.k === 'ball' ? q.lengthSq() <= 1.05 : Math.abs(q.y) <= 1 && flat <= (p.k === 'tube' ? 1.05 : ((1 - q.y) / 2 + 0.08) ** 2)
             if (there) found.set(key(x, y, z), {role: p.c, part: i})
         }
+        // (one smaller than a cube is a cube)
+        if (found.size === before && !parts.some(o => o !== p && (o.j ?? '') === joint)) found.set(key(Math.floor(c.x / v), Math.floor(c.y / v), Math.floor(c.z / v)), {role: p.c, part: i})
     }
     const sides: [number, number, number][] = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], n = new Vector3(), a = new Vector3(), b = new Vector3(), half = new Vector3(v / 2, v / 2, v / 2), at = new Vector3(), inside = new Vector3()
     for (const [k, {role}] of found) {

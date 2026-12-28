@@ -1,4 +1,5 @@
-import {Color, DoubleSide, IMaterial, LinearMipmapLinearFilter, MaterialExtension, PhysicalMaterial, RepeatWrapping, SRGBColorSpace, Texture, TextureLoader, Vector3, Vector4} from 'threepipe'
+import {Color, Data3DTexture, DoubleSide, IMaterial, LinearFilter, LinearMipmapLinearFilter, MaterialExtension, PhysicalMaterial, RedFormat, RepeatWrapping, SRGBColorSpace, Texture, TextureLoader, Vector3, Vector4} from 'threepipe'
+import {random} from './games/types.js'
 import {type Role, ROLES} from './models.js'
 import type {Surface} from './looks.js'
 
@@ -17,6 +18,16 @@ const MAP_OF: Record<Role, typeof MAPS[number]> = {
 /** What burns when lamps are lit: windows and signs fully, what one gathers a little */
 const BURNS: Partial<Record<Role, number>> = {lamp: 1, pickup: 0.22, hazard: 0.12, accent: 0.1}
 
+/** Random numbers, 32 by 32 by 32, smoothed between by the graphics card */
+function noiseMap() {
+    const n = 32, rand = random(11), t = new Data3DTexture(Uint8Array.from({length: n * n * n}, () => Math.floor(rand() * 256)), n, n, n)
+    t.format = RedFormat
+    t.minFilter = t.magFilter = LinearFilter
+    t.wrapS = t.wrapT = t.wrapR = RepeatWrapping
+    t.unpackAlignment = 1
+    t.needsUpdate = true
+    return t
+}
 const roles = <T>(f: (r: Role) => T) => ROLES.map(f)
 export const U = {
     lookColour: {value: roles(() => new Color())},
@@ -43,6 +54,7 @@ export const U = {
     /** haze: its colour and the most of it; the depth it starts at and how far it takes */
     lookHaze: {value: new Vector4()},
     lookHazeAt: {value: new Vector4(0, 1, 0, 0)},
+    lookNoiseMap: {value: noiseMap()},
     /** seconds; how grown over the land is (0..1); half the width of a dot (metres a metre off) */
     lookTime: {value: 0},
     lookGrass: {value: 0},
@@ -94,14 +106,11 @@ const PARS = /* glsl */`
 flat varying vec3 vRole; varying vec3 vIn, vHalf, vLocal, vWorld; varying vec2 vThing;
 uniform vec3 lookColour[${N}]; uniform int lookMap[${N}]; uniform float lookBurn[${N}];
 ${MAPS.map(m => `uniform sampler2D lookPhoto_${m};`).join(' ')}
-uniform vec3 lookPaper, lookLit, lookSunDir, lookSnap; uniform vec4 lookToon, lookA, lookB, lookC, lookD, lookShade, lookHaze, lookHazeAt, lookLeaves, lookInk, lookDrawn; uniform vec3 lookPoolAt; uniform float lookSun, lookTime, lookGrass;
+uniform vec3 lookPaper, lookLit, lookSunDir, lookSnap; uniform vec4 lookToon, lookA, lookB, lookC, lookD, lookShade, lookHaze, lookHazeAt, lookLeaves, lookInk, lookDrawn; uniform highp sampler3D lookNoiseMap; uniform vec3 lookPoolAt; uniform float lookSun, lookTime, lookGrass;
 const vec3 LOOK_LUMA = vec3(0.2126, 0.7152, 0.0722);
 float lookHash(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
-float lookNoise(vec3 p) {
-    vec3 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
-    return mix(mix(mix(lookHash(i), lookHash(i + vec3(1, 0, 0)), u.x), mix(lookHash(i + vec3(0, 1, 0)), lookHash(i + vec3(1, 1, 0)), u.x), u.y),
-        mix(mix(lookHash(i + vec3(0, 0, 1)), lookHash(i + vec3(1, 0, 1)), u.x), mix(lookHash(i + vec3(0, 1, 1)), lookHash(i + vec3(1, 1, 1)), u.x), u.y), u.z);
-}
+/* soft noise from a texture, 32 on a side and round: one look-up where hashing eight corners took most of a frame */
+float lookNoise(vec3 p) { vec3 i = floor(p), f = p - i; return texture(lookNoiseMap, (i + f * f * (3.0 - 2.0 * f) + 0.5) / 32.0).r; }
 /* the sun that comes through the leaves over a place: 0..1. Gaps of three sizes, more of them round the one who plays */
 float lookThrough(vec3 w) {
     if (lookLeaves.x <= 0.0) return 1.0;
@@ -153,11 +162,13 @@ vec3 lookAlbedo; float lookBump = 0.0, lookEdge = 0.0, lookLine = 0.0;
     } else base *= vIn.x;
 #else
     // painted: patches at three sizes, warm above, cool at the foot
+    if (lookA.z > 0.0) {
     float brush = lookNoise(p * 0.55) * 0.5 + lookNoise(p * 1.7 + 9.0) * 0.32 + lookNoise(p * vec3(5.0, 2.2, 5.0) + 21.0) * 0.18;
     float up = wide ? 0.5 : vIn.y * 0.5 + 0.5;
     vec3 painted = base * (0.72 + 0.56 * smoothstep(0.25, 0.75, brush)) * mix(vec3(0.86, 0.88, 1.02), vec3(1.10, 1.06, 0.94), up);
     painted *= 0.94 + 0.12 * step(0.5, fract(brush * 5.0));
     base = mix(base, painted, lookA.z);
+    }
     // the land's sides are earth and rock, and green creeps over stone from above
     if (wide && lookRole == ${ROLES.indexOf('ground')} && abs(lookFace.y) < 0.5) {
         float lay = lookNoise(vec3(vWorld.x * 0.7, vWorld.y * 2.6, 3.0)) * 0.6 + lookNoise(vec3(vWorld.x * 2.1, vWorld.y * 5.0, 8.0)) * 0.4;
@@ -170,8 +181,7 @@ vec3 lookAlbedo; float lookBump = 0.0, lookEdge = 0.0, lookLine = 0.0;
     // the land under its grass
     if (wide) base *= mix(1.0, 0.52, lookGrass);
     // a tiny texture stretched wide: soft stains four to a tile
-    float stain = lookNoise(p * 4.0) * 0.6 + lookNoise(p * 1.1 + 5.0) * 0.4;
-    base *= mix(1.0, 0.55 + 0.9 * stain, lookA.w);
+    if (lookA.w > 0.0) base *= mix(1.0, 0.55 + 0.9 * (lookNoise(p * 4.0) * 0.6 + lookNoise(p * 1.1 + 5.0) * 0.4), lookA.w);
     // square dots
     if (lookB.x > 0.0) {
         vec3 cell = floor(p * lookB.x + lookFace * 0.01); float dot_ = lookHash(cell + 50.0), group = lookHash(floor(cell / 3.0) + 9.0), far = smoothstep(0.03, 0.12, pixel);
@@ -188,7 +198,7 @@ vec3 lookAlbedo; float lookBump = 0.0, lookEdge = 0.0, lookLine = 0.0;
         float wear = lookNoise(p * 0.7 + 3.0) * 0.6 + lookNoise(p * 2.9) * 0.4;
         seen = mix(seen, seen * vec3(0.72, 0.66, 0.58), smoothstep(0.5, 0.8, wear) * 0.6);
         base = mix(base, clamp(seen, 0.0, 1.0), lookB.y);
-        lookBump = lum * 0.022 * lookB.y;
+        lookBump = lum * 0.009 * lookB.y;
     }
     // paper: fibres and a cloudy sheet
     if (lookB.z > 0.0) base *= 1.0 + lookB.z * (0.16 * (lookNoise(p * vec3(60.0, 14.0, 60.0)) - 0.5) + 0.12 * (lookNoise(p * 11.0) - 0.5));

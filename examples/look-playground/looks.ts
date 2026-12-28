@@ -135,6 +135,8 @@ export interface PaletteOption extends Option {
 /** What every palette has beside its own: the green snake and dinosaur everyone knows, water. A palette of few colours
  *  (`few`) takes them from its hero instead */
 const KNOWN: [Role, string][] = [['snake', '#58b83a'], ['snakeB', '#3f9438'], ['dino', '#6fae48'], ['dinoB', '#4c8440'], ['water', '#2f8fb8'], ['glass', '#4c78a8']]
+/** (where the green one would be lost on its ground) */
+const OWN: Record<string, Partial<Record<Role, string>>> = {cartridge: {snake: '#f0b428', snakeB: '#c83c28'}, lantern: {snake: '#2c2c2c', snakeB: '#4c4c4c'}}
 const FEW = ['grey', 'lantern', 'white', 'neon', 'blueprint', 'news']
 /** The colours in the order of ROLES, up to `lamp`:
  *  ground soil path pathB rim block | blockB stone leaf leafB trunk hero | heroB skin enemy enemyB hazard pickup | accent white dark far cloud lamp */
@@ -142,7 +144,7 @@ function palette(id: string, name: string, note: string, ink: string, paper: str
     const list = colours.trim().split(/\s+/)
     const own = ROLES.slice(0, -KNOWN.length)
     if (list.length !== own.length) throw new Error(`Palette ${id} has ${list.length} colours, not ${own.length}`)
-    return {id, code: 'P', name, note, ink: '#' + ink, paper: '#' + paper, sky, colours: {...Object.fromEntries(own.map((r, i) => [r, '#' + list[i]])), ...Object.fromEntries(KNOWN.map(([r, c]) => [r, FEW.includes(id) ? '#' + list[own.indexOf(r === 'water' ? 'soil' : r === 'glass' ? 'dark' : r.endsWith('B') ? 'heroB' : 'hero')] : c]))} as Record<Role, string>}
+    return {id, code: 'P', name, note, ink: '#' + ink, paper: '#' + paper, sky, colours: {...Object.fromEntries(own.map((r, i) => [r, '#' + list[i]])), ...Object.fromEntries(KNOWN.map(([r, c]) => [r, FEW.includes(id) ? '#' + list[own.indexOf(r === 'water' ? 'soil' : r === 'glass' ? 'dark' : r.endsWith('B') ? 'heroB' : 'hero')] : c])), ...OWN[id]} as Record<Role, string>}
 }
 export const PALETTES: PaletteOption[] = [
     palette('grey', 'Grey study', 'No colour: judge shape, light and contrast alone', '222222', 'e4e4e4', `
