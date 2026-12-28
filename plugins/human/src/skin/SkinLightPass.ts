@@ -312,6 +312,7 @@ void main() { vPosition = position * mm; gl_Position = vec4((${map.uvName} * ski
         Object.assign(map, r)
         map.lightMaterial.uvTransform.value.set(...r.layout.scale, ...r.layout.offset)
         map.lightMaterial.copySkin(r.material)
+        map.lightMaterial.through.value.set(r.mmPerUnit, r.mesh.geometry.attributes.skinThickness ? r.material.userData._skin?.through ?? 1 : 0)
         return map
     }
 
@@ -383,7 +384,7 @@ const versionOf = (a: any): number | undefined => a?.version ?? a?.data?.version
 export function meshState({mesh, material, size, uvName, mmPerUnit}: SkinMapRequest): unknown[] {
     const g = mesh.geometry, m = material as any
     const state: unknown[] = [size, uvName, mmPerUnit, g, versionOf(g.attributes.position), versionOf(g.attributes.normal), versionOf(g.attributes[uvName]), versionOf(g.index),
-        mesh.receiveShadow, ...mesh.matrixWorld.elements, ...mesh.morphTargetInfluences ?? [],
+        versionOf(g.attributes.skinThickness), material.userData._skin?.through, mesh.receiveShadow, ...mesh.matrixWorld.elements, ...mesh.morphTargetInfluences ?? [],
         material.version, ...material.color.toArray(), ...material.normalScale.toArray(), ...material.specularColor.toArray(),
         material.envMapRotation.x, material.envMapRotation.y, material.envMapRotation.z]
     for (const k of SKIN_LIGHT_PROPERTIES) state.push(m[k], m[k]?.isTexture ? m[k].version : 0)

@@ -61,6 +61,11 @@ export interface SkinSettings {
      */
     poreHighlight?: number
     /**
+     * Light of rect area lights that shines through thin parts like ears. It needs how thick the skin is at each vertex,
+     * in the unit of the geometry, in the attribute `skinThickness`.
+     */
+    through?: number
+    /**
      * Linear texture with more about the surface: r: cavity (how open a pore or a crease is, for all the light), g: roughness
      * of the wide lobe, b: share of the wide lobe, a: strength of the highlight, 0.5 for the one of the material. It
      * replaces {@link wideRoughness} and {@link wideShare}.
@@ -78,6 +83,7 @@ export const SKIN_DEFAULTS: Required<Omit<SkinSettings, 'enable' | 'detailMap'>>
     wideShare: 0.5,
     wideSmooth: 0.7,
     poreHighlight: 1,
+    through: 1,
     uvChannel: 0,
 }
 
@@ -338,6 +344,7 @@ export class SkinPlugin extends PipelinePassPlugin<SkinLightPass, 'skinLight'> {
                 {type: 'slider', label: 'Wide lobe', bounds: [0, 1], hidden, property: () => [state(), 'wideShare']},
                 {type: 'slider', label: 'Wide roughness', bounds: [0, 0.6], hidden, property: () => [state(), 'wideRoughness']},
                 {type: 'slider', label: 'Pores in highlight', bounds: [0, 3], hidden, property: () => [state(), 'poreHighlight']},
+                {type: 'slider', label: 'Light through', bounds: [0, 3], hidden, property: () => [state(), 'through']},
                 {type: 'image', label: 'Detail map', hidden, property: () => [state(), 'detailMap']},
                 {type: 'slider', label: 'Wide smoothness', bounds: [0, 1], hidden, property: () => [state(), 'wideSmooth']},
                 {type: 'dropdown', label: 'UV set', hidden, property: () => [state(), 'uvChannel'], children: [0, 1, 2, 3].map(value => ({label: value.toString(), value}))},

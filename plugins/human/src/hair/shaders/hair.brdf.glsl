@@ -37,6 +37,6 @@ vec3 hairScatter(const in vec3 L, const in vec3 V, const in float area, const in
     S *= reach;
     c *= sqrt(reach);
     S += hairLook.y * 0.3183 * saturate((dot(N, L) + 1.) * 0.25) * 2. * sqrt(1. - sl * sl) * c;
-    return S;
+    return min(S, vec3(1.5)); // strands seen from their end shine without limit: single white pixels
 }
 vec3 hairAmbient(const in vec3 irradiance) { return irradiance * 0.3183 * (hairLook.y * 0.6 + 0.12) * hairTint(hairAbsorption()) * sqrt(hairReach()); }
