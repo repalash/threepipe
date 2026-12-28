@@ -12,6 +12,10 @@ All notable changes to this plugin will be documented in this file.
 
 - `GLTFDracoExportPlugin` keeps the material extensions of `TriplanarUVMappingPlugin`, `ThinFilmLayerPlugin` and `LayeredMaterialPlugin` of `@threepipe/webgi-plugins` (`WEBGI_materials_triplanar`, `WEBGI_materials_thin_film_layer`, `WEBGI_materials_layered`)
 
+### Fixed
+
+- `GLTFDracoExportPlugin`: register `EXT_materials_bump` as a generic extension. three.js exports bump maps as `EXT_materials_bump` which is not in glTF-Transform `ALL_EXTENSIONS`, so the bump map was dropped from every material in the draco export round-trip.
+
 ## [0.4.0] - 2026-12-01
 
 ### Added
@@ -21,10 +25,6 @@ All notable changes to this plugin will be documented in this file.
 ### Changed
 
 - `peerDependencies.threepipe` is `>=0.7.0-next.1` (was `>=0.1.0`): `GLTFLightsAmbientExtensionGP` imports `GLTFLightsAmbientExtension` from threepipe, which threepipe has from 0.7.0. With an older threepipe the plugin threw when it loaded
-
-### Fixed
-
-- `GLTFDracoExportPlugin`: register `EXT_materials_bump` as a generic extension. three.js exports bump maps as `EXT_materials_bump` which is not in glTF-Transform `ALL_EXTENSIONS`, so the bump map was dropped from every material in the draco export round-trip.
 
 ## [0.3.0] - 2026-04-19
 

@@ -6,7 +6,7 @@ All notable changes to this plugin will be documented in this file.
 
 ## [Unreleased]
 
-## [0.11.0] - 2026-12-01
+## [0.12.0] - 2026-12-27
 
 ### Added
 
@@ -14,6 +14,11 @@ All notable changes to this plugin will be documented in this file.
 - `tpImageInputGenerator`: per-input extension override — `params.extensions` now honours `config.extensions` (e.g. `@uiImage('LUT', {extensions: ['.cube']})`) before falling back to the default image extensions list.
 - `tpImageInputGenerator`: `.cube`-only slot guard in `setterTex` that rejects non-LUT values via `renderer.alert(...)`. Catches drag-drop, which bypasses the file-picker accept list.
 - `tpImageInputGenerator.proxyGetValue`: generic `staticData.textureMap[ret] = cc` registration so non-`Texture` wrappers (e.g. `LUTCubeTextureWrapper`) survive inter-slot drag-drop recovery in `tweakpane-image-plugin@1.1.404+`, which transfers only the source `<img>`'s `src`/`id`.
+
+## [0.11.0] - 2026-12-01
+
+### Added
+
 - Color modes `clean` and `clean-dark` (`TweakpaneUiPlugin.colorMode`): a property-panel look with Inter at 11px, 24px fields on a grey fill, grey labels, sections split by thin lines with a chevron, 14px checkboxes filled with the accent, a thin slider track with a round knob, and outlined buttons.
 
 ### Changed
