@@ -21,7 +21,7 @@ for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) {
     let light = 0.96 + 0.22 * Math.tanh(slope) + Math.min(0.12, h / 240)
     if (g === Ground.Ford) { tint = 0xa5e7da; light = 1 }
     else if (g === Ground.Water || h < 0) { tint = 0x48afc9; light = 1 + Math.max(-0.47, h / 15) }
-    else if (h > 30) tint = 0xf4faff
+    else if (big?.snowLine !== 0 && h > (big?.snowLine ?? 31) - 1) tint = 0xf4faff
     else if (big?.cover(x, z) === 1) tint = colours.alpine
     for (let c = 0; c < 3; c++) data[(j * side + i) * 3 + c] = Math.min(255, (tint >> (2 - c) * 8 & 255) * light)
 }

@@ -29,6 +29,8 @@ export interface River {at: number[], /** how wide it is at its head and at its 
 /** what the drawing needs to know of such a land */
 export interface Big {
     rivers: River[]
+    /** Height of permanent snow. Zero for a frost-free landscape. */
+    snowLine?: number
     kind(x: number, z: number): LandKind
     /** what covers a place: 0 grass, 1 bare rock and stones, 2 sand */
     cover(x: number, z: number): 0 | 1 | 2
@@ -123,6 +125,7 @@ interface Plan {
     starts: Made['starts']
     height(x: number, z: number): number
     rivers?: River[]
+    snowLine?: number
     wind?: number
     climate?(x: number, z: number, warm: number, wet: number): [number, number]
 }
@@ -316,5 +319,5 @@ function settleLand({seed, size, towns}: MadeLike, m: Nature, plan?: Plan): Made
         if (r() > much || !stands(x, z) || cover(x, z) !== (k === 'desert' ? 2 : 0) || !free(x, z, like[0] * (0.62 + 0.38 * r()))) continue
         put('tree', x, z)
     }
-    return {starts, given, height, steep: (x, z) => lies[tile(x, z)] === Ground.Rock, big: {rivers, kind, cover, wet, warm, ground: (x, z) => lies[tile(x, z)]}}
+    return {starts, given, height, steep: (x, z) => lies[tile(x, z)] === Ground.Rock, big: {rivers, snowLine: plan?.snowLine, kind, cover, wet, warm, ground: (x, z) => lies[tile(x, z)]}}
 }
