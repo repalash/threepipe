@@ -6,6 +6,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- `userData.disposeOnIdle = false` works on materials: a material that no object uses for a moment (its mesh gets another one for a frame, as the ground in a shadow bake) keeps its shader. The material classes dropped the `force` of `dispose(force)`, so `dispose(false)` always disposed. `iMaterialCommons.upgradeMaterial` now sets `dispose` on every material, and no class has its own: a subclass that overrides `dispose` to free more gets `force`, and is not called for a material that is kept. The type of `dispose` on the classes is now `dispose(force?: boolean): void`, as in `IMaterial` (it was `this`, but returned nothing) (#213)
+
 ## [0.8.1] - 2026-12-28
 
 ### Fixed
