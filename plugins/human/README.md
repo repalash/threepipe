@@ -27,4 +27,4 @@ head.traverse(o => {
 })
 ```
 
-What is planned next (a parametric head, faces from portraits) is in [PLAN.md](./PLAN.md).
+What is planned next (packages for characters in games and for making them, a character file, real time) is in [PLAN.md](./PLAN.md).

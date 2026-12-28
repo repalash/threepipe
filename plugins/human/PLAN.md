@@ -1,253 +1,209 @@
-# @threepipe/plugin-human: plan
+# People in threepipe: the plan
 
-Detailed human faces in threepipe, for any face: skin, eyes and hair that render well on any head model, an open
-parametric head to make heads from, and a tool that turns portraits into a face asset.
+Everything needed to make, show and use realistic people in a browser, as parts that work alone. Three kinds of users decide what the parts are:
 
-- **Phase 1: skin and eyes.** `SkinPlugin` and `EyePlugin`, material extensions for `PhysicalMaterial` on the WebGL
-  renderer. They work on any head with UVs: a scan, a game character, a generated head.
-- **Phase 2: the head model.** [GNM Head](https://github.com/google/gnm) (Apache-2.0) in threepipe: identity and
-  expression controls, one topology and one UV layout for every face.
-- **Phase 3: the fitter.** Portraits in, one GLB out: shape, skin maps and expression shapes. Runs offline on a GPU.
-- **Phase 4: strand hair.** Needs compute shaders, so it follows the WebGPU renderer.
-- **Phase 5: soft tissue** (skin that can be pulled). Optional, decided after phase 4.
-
-Each phase is its own pull requests, and is useful without the ones after it.
-
-**Status:** a still picture of the head of "nobody", drawn with the plugins here from its geometry and maps, is close to the original. The same plugins draw a second person, with expressions and controls, in `examples/human-face`. It is not real time yet. See [Compared with the original](#compared-with-the-original) and [Status of phase 1](#status-of-phase-1).
-
-**The rule that keeps it general: no code for one face.** A fix is made in a map, in the settings of a region (nose,
-cheek, lip, ...) or in the shading model, so that every face gets it. A shader branch for one head is not merged.
-
-## Where this comes from
-
-[Nobody](https://github.com/EddizEge/nobody) (MIT, WebGPU) draws one invented man at a quality real-time faces in a
-browser rarely have. What its source shows:
-
-- The shading is known work, done carefully: skin colour from melanin and blood, scattering in UV space, two highlight
-  lobes with their own normals, pores in real millimetres.
-- The likeness is measured: tables of creases, spots and small grids, fitted to portraits. The scripts that measured
-  them are not published.
-- The last part of the quality is hand-made corrections at fixed places of this man's face, in the shader
-  (`src/cizici/yuzey.wgsl`: a highlight for one temple at one age, with 19 traced creases).
-
-The first can be ported. The second needs a fitter (phase 3). The third does not carry over to another face: a shared
-topology with regions (phase 2) replaces it.
-
-## Phase 1: skin and eyes
-
-### `SkinPlugin`
-
-A material extension, registered by the plugin, on when `material.userData._skin` is set. Saved in glTF as
-`WEBGI_materials_skin`, like `AnisotropyPlugin` and the other material extensions.
-
-| Part | What it does | Reference |
+| Who | What they want | What they should need |
 |---|---|---|
-| Colour | Either the usual `map`, or a melanin and a blood map (with oxygen as a value) read through a 3D colour table. The table is computed once on the CPU: two-layer Kubelka-Munk over 31 wavelengths | Nobody `src/cizici/renk.ts`; absorption data of [OMLC](https://omlc.org/spectra/hemoglobin/) |
-| Scattering | The diffuse light is drawn into the UV space of the mesh, blurred per colour channel in millimetres, and read back in the main render | Burley's diffusion profile as a sum of Gaussians; d'Eon and Luebke, GPU Gems 3, chapter 14 |
-| Thin parts | Light through the ears and nostrils, from a thickness map | Same chapter |
-| Highlight | Two GGX lobes. The narrow one sees the pores, the wide one a smoother normal | Nobody `yuzey.wgsl` |
-| Fine relief | Close up, a 3D cell pattern cut by the surface, in millimetres: it does not stretch where the UVs do | Nobody `src/hucre/kubbe.wgsl` |
-| Regions | A region map sets oiliness, pore size, relief and scattering per region. Without one, one setting for the whole material | |
-| Fuzz | The soft edge of vellus hair at grazing angles, from three.js's `sheen` | |
+| **Game or app** | Characters that load fast, move and run in real time | A GLB and one small plugin |
+| **Portrait** | The quality of the first demo, for a picture or a page | The same GLB, a studio preset |
+| **Creator app** | Their own character editor | The tools as plugins, with their own interface |
 
-**Why the blur is in UV space, not on the screen.** It needs no G-buffer and no split of the forward render into
-diffuse and specular targets, it is steady under temporal anti-aliasing, and light can spread around a nose that hides
-part of the cheek. The cost: one more draw of the skin per frame, and the mesh needs UVs that do not overlap.
+What was built and measured so far: [plans/rendering-and-face-model.md](./plans/rendering-and-face-model.md).
 
-Frame order, per skin mesh:
+## Rules
 
-1. Shadow maps only (`renderWithModes`, `sceneRender: false`), so that this frame's shadows are used.
-2. The skin into a half float target, `gl_Position` from the UVs: diffuse light without the albedo, coverage in alpha.
-3. The borders of the UV islands are filled, then the blur, separable, scaled by a map of millimetres per texel.
-4. The main render reads it instead of its own diffuse light. Specular light stays per pixel.
+1. **No part knows one head.** Not the renderer, not the editor. What a part needs (where the eyes are, where hair grows) comes with the character, by name.
+2. **One recipe, many qualities.** The same person as a portrait, in a game and in a crowd.
+3. **The file is the contract.** A character made with the creator opens in any glTF viewer, and at full quality with our plugins. Whoever shows it never loads the creator.
+4. **Every tool works without our interface.** It has a method, settings (`uiConfig`), undo and an event. Our own editor uses nothing else.
+5. **Quality is measured, not claimed:** same light, same camera, side by side, with the time of a frame next to it.
 
-### `EyePlugin`
+## The parts
 
-For a separate cornea and eyeball, as GNM and most game characters have: refraction of the view ray at the cornea, an
-iris with depth, a soft edge between iris and white, the wet line on the lower lid, and the shadow of the lids. One
-mesh with a painted iris gets the cornea highlight and refraction from an analytic eyeball.
+```mermaid
+flowchart LR
+  subgraph sources["Where a character comes from"]
+    A["Detailed head"]
+    B["GNM head and body"]
+    C["Scan or own GLB"]
+    D["MetaHuman"]
+  end
+  sources --> E["Creator<br>recipe, sliders, sculpt, hair, skin"]
+  E --> F[("Character file<br>GLB")]
+  F --> G["Character<br>expressions, gaze, animation, detail"]
+  G --> H["Rendering<br>skin, eyes, hair, mouth"]
+  I["Studio<br>soft lights, camera"] --> H
+```
 
-### Feasibility test (done)
+| Package | Has in it | State |
+|---|---|---|
+| `@threepipe/plugin-human` | **Rendering.** `SkinPlugin`, `EyePlugin`, `HairPlugin`, later `MouthPlugin`. For any mesh | Works, not real time with strands |
+| `@threepipe/webgi-plugins` | **Studio.** `AreaLightShadowPlugin`, `PortraitCameraPlugin`. They have nothing to do with people: products and rooms need them too | Works, to be moved here |
+| `@threepipe/plugin-character` | **The character in a scene.** Reads and writes the character file, expressions, gaze, blinking, level of detail, animation from other skeletons | New |
+| `@threepipe/plugin-character-creator` | **Making one.** Sources, recipe, and the tools | `Face`, `FaceModel`, `FaceSkin` and `growHair` move here |
+| `@threepipe/plugin-metahuman` | **MetaHuman as a source,** under its own licence | New |
 
-The question was whether a plugin can light skin in UV space, with shadows and environment light, without a change in
-the core. It can. A material extension and one extra draw, on released threepipe 0.7.0, with a head scan, a directional
-light, an environment and a ball that casts a shadow on the face
-([the test page](https://files.threepipe.org/b/threepipe/pr-468/demo/skin-uv/index.html)):
+Dependencies go one way: creator → character → rendering. A game installs the first two, or only the renderer for its own characters.
 
-- The head with its diffuse light read from the UV map against normal shading, 8 bit per channel, over the head: median
-  difference 0, 95% within 1, 99% within 5. The map was 512 x 512.
-- With a blur the edge of the shadow turns soft, as on skin.
+### How it should feel to use
 
-What it showed that the plugin has to handle:
+These are proposals. The names can change, the number of lines should not grow.
 
-- **UVs outside 0 to 1.** The scan's bust repeats its texture there and turned black. Wrap or offset per island, and
-  fall back to normal shading where the coverage is 0.
-- **Lights and layers.** three.js skips lights and shadow casters that the camera's layers exclude. The UV draw has to
-  select the skin mesh without losing them; the test changed the layers for the draw and put them back.
-- **Mirrored UVs** (from three.js's shader, the scan has none). Their triangles are back faces in UV space. Drawn double sided, three.js flips the normal, so the
-  extension must use the facing of the mesh, not `gl_FrontFacing`. Overlapping mirrored UVs (both halves of a face on
-  the same texels) can not hold two different lights: normal shading with a warning.
+```ts
+// A game: load a character and use it
+viewer.addPluginSync(CharacterPlugin)            // brings skin, eyes and hair
+const person = await viewer.load('anna.glb')
+const anna = CharacterPlugin.Get(person)
+anna.setExpression({smile: 0.6})
+anna.lookAt(player)
+anna.play(walk)                                  // a clip made for another skeleton
+```
 
-### Phase 1 steps
+```ts
+// The first demo: the same file in a studio
+viewer.addPluginSync(new PortraitStudioPlugin()) // lights, soft shadows, lens, refinement
+await viewer.load('anna.glb')
+```
 
-1. Measure the UV draw and blur on a GPU, desktop and phone. Set the time budget from the numbers. **Done on a desktop, a phone is open.**
-2. `SkinPlugin`: scattering, two lobes, `map` colour. Saving and loading, UI, unit tests. **Done.**
-3. Melanin and blood colour, with the table checked against published skin reflectance.
-4. Fine relief and regions. Light through thin parts (ears), from a thickness map.
-5. `EyePlugin`.
-6. Examples `skin-plugin` (done) and `eye-plugin`, docs pages, e2e tests.
+```ts
+// Someone's own creator: pick the parts, draw your own buttons
+const creator = viewer.addPluginSync(new CharacterCreatorPlugin({source: detailedHead}))
+await creator.random({age: 40})
+await creator.set({'nose.width': 0.8, 'skin.freckles': 0.3})
+viewer.addPluginSync(HairBrushPlugin)
+await creator.export({quality: 'game'})          // a GLB
+```
 
-No core change is planned. If one turns out to be needed, it is proposed on its own first.
+Today `examples/human-face` needs 377 lines and `examples/face-maker` 245. The same demos made from these parts are the test of whether it is easy.
 
-### Status of phase 1
+## The character file
 
-**Speed**, on an Apple M1 Pro (in a virtual machine, Chrome, Metal), 1920 x 1080, the head scan of the example (17,684 triangles), one frame with the GPU's work included. Two runs differ by up to 0.5 ms:
+A GLB. Khronos is drafting [KHR_character](https://github.com/KhronosGroup/glTF/pull/2512) with companies like Meta and pixiv, and VRM is meant to converge with it. We use it where it fits, so that our characters work elsewhere and others' characters work here.
 
-| | 512 map | 1024 map | 2048 map |
+| What | Stored as |
+|---|---|
+| Expressions, by morph targets or joints | `KHR_character_expression` and its `_morphtarget`, `_joint` |
+| Names of others (VRM, ARKit, OpenXR) for the same expressions | `KHR_character_expression_mapping` |
+| Which bone is which, and the pose at rest | `KHR_character_skeleton_mapping`, `KHR_character_reference_pose` |
+| Licence and maker | `KHR_xmp_json_ld`, so the terms travel with the file |
+| Skin and eyes | Our material extensions, which exist: `WEBGI_materials_skin`, `WEBGI_materials_eye` |
+| Strands of hair | Own extension: packed points and which triangle they grow on. glTF has nothing for it. Cards next to it for other viewers |
+| Named places and regions, levels of detail | Own extension, small |
+| The recipe, to go on editing | `userData.generator`, as `RuntimeGeneratorPlugin` stores it |
+
+**Risk:** the draft can still change. Reading and writing it is one module, with a version, and nothing else in the code sees its names.
+
+## Sources: any head, one interface
+
+A source turns a recipe into a character. The creator only knows this:
+
+```ts
+interface CharacterSource {
+    id: string
+    license: {name: string, url?: string, note?: string}
+    /** Named controls with range, unit and group: sliders come from these */
+    controls: Record<string, GeneratorParam>
+    create(recipe: Recipe, quality: Quality): Promise<CharacterParts>
+    /** Only what changed. False: create it again */
+    update?(parts: CharacterParts, recipe: Recipe): Promise<boolean>
+    random?(seed: number, known: Partial<Recipe>): Recipe
+    /** A person from places in a photo or on a scan */
+    fit?(target: Places): Promise<Recipe>
+}
+```
+
+`CharacterParts` is mesh, skeleton, expressions, maps, and by name: eyes, jaw, regions, where hair grows. `controls` has the form of the parameters of `RuntimeGeneratorPlugin`, which already has the panel, undo, saving and building again on load. **To test first:** whether a source can be a generator module as it is, with a recipe of about 60 values, and stay as fast as `Face.set()` is now.
+
+What each one is good for, from its files:
+
+| | Detailed head (now) | GNM | MetaHuman |
 |---|---|---|---|
-| Without skin | 2.8 ms | 2.8 ms | 2.8 ms |
-| Only the camera moves | 2.9 ms | 3.0 ms | 3.0 ms |
-| The light, the pose or the material changes | 3.8 ms | 5.5 ms | 12.7 ms |
+| Skin mesh | about 330,000 triangles | about 11,300 quads for the head | about 24,000 vertices for the head |
+| Expressions | 4 | 383 numbers | a rig of 870 joints |
+| Body and hands | no | yes (preview) | yes |
+| Teeth, tongue | no | yes, smooth | yes |
+| Levels of detail | none | none | 8 |
+| Skin maps | of one man, three ages | none | made by its creator |
+| Different people | shape of GNM | from scans | from scans |
+| Licence | MIT, Apache 2.0 | Apache 2.0 | Epic's |
 
-In a close-up, 512 differs from 2048 by at most 8 of 255 for 99% of the pixels, and 1024 by 5. The default is 1024. Not measured: phones, where 512 is the likely choice.
+No source wins in all rows, so the default is chosen after step 1, not now.
 
-What changed from the plan above while building it:
+## Quality levels
 
-- **The light is drawn by a material of its own** (`SkinLightMaterial`), not by the skin material in another mode. Extensions that read screen buffers (ambient occlusion, contact shadows) would read them at the wrong place in UV space. It is drawn with a scene that has only the lights and a stand-in for the mesh, so nothing in the user's scene is changed.
-- **It is a pass of the pipeline**, not a listener: the RenderManager's budget of shadow maps holds only inside its render. The shadow maps drawn for it are not drawn again by the main render.
-- **It does not depend on the camera**, so it is drawn only when something it depends on changed (`lightState`, `meshState`).
-- **Three blurs** (0.5, 1.4 and 4 mm) fit the diffusion profile as well as four, within 5.5% of the light at any distance over 0.3 mm. The weights are fitted for any scatter distance; the default distances are measured skin (Jensen 2001).
-- **Samples on another UV island are left out by their distance on the head**, from a map of the position of each texel. That keeps the light of one lip off the other.
-- **`realSize`** sets the scale (the longest side of the mesh in mm), as a model can have any unit.
+One recipe, four outputs. The numbers for the last three are **targets to confirm on devices**, not measurements.
 
-Checked on two models that share no settings: the head scan, and a Rocketbox avatar with a skeleton, morph targets and darker skin.
+| | Portrait | Hero | Game | Crowd |
+|---|---|---|---|---|
+| For | A still, a product page | One person, close, moving | Several people | Many |
+| Frame | refined over 64 frames | 16 ms, laptop GPU, one person | 60 fps with 5 people, laptop | 60 fps with 50 |
+| Head mesh | all of it | about 40,000 triangles + relief in the normal map | about 10,000 | about 2,000 |
+| Hair | every strand | fewer, thicker strands | cards, baked from the strands | a shell in the texture |
+| Skin | light map 1024 or 2048, updated when needed | 512 | one lookup, no extra draw | plain |
+| Light | area lights, 52 shadow views | one soft light | shadow map | shadow map |
+| File | 36 MB now for a first face | under 15 MB | under 5 MB | under 1 MB |
 
-Known gaps: seams between UV islands get no light from the other side (none seen on these two models); normals and lights changed by other extensions (`CustomBumpMapPlugin`, `CascadedShadowsPlugin`) are not in the light map; one material per mesh.
+Measured now, on an Apple M1 Pro at 1100 x 773: 46 to 48 ms while a light or the face moves, 63 ms while the camera does. The most goes to soft shadows and to the light on the skin; in a still picture, to the strands.
 
-### Compared with the original
+## The creator's tools
 
-The lab page draws the geometry, maps, strands and lamps of "nobody" with `SkinPlugin`, `HairPlugin`, `EyePlugin`, `AreaLightShadowPlugin` and `PortraitCameraPlugin`, at the camera of a still of the original: [both pictures](https://files.threepipe.org/b/threepipe/pr-468/original-and-threepipe.png), [live](https://files.threepipe.org/b/threepipe/pr-468/lab/index.html).
+Each is a plugin that works on a character of any source, or says which control it needs.
 
-Mean colour at 12 places on the face and hair, of 255: 8 are within 6 in every channel. The others: the lit cheek (15 too dark), the chin (13 too light), the neck (38 too dark), the ear (12 too little red against green and blue). The ambient light of the scene was fitted to the still (a quarter of the original's number), and so were the wall and the turn of the eyes.
+| Tool | What it does | State |
+|---|---|---|
+| Sliders, random, mix two people | From `controls` | Works in Face Maker |
+| Drag the face | Handles on named places. The most likely face for the move, as the sliders do | New. The maths exists |
+| Sculpt | Offsets on top of the recipe. Kept when the recipe changes | New |
+| Hair | Comb, cut, lengthen, thin out, colour, on guide strands. The full hair follows | New |
+| Skin | Age, tone, freckles, scars; a brush on the maps | Settings work, the brush is new |
+| Expressions and pose | Sliders, clips, face tracking by camera | 4 expressions work |
+| Clothes and hair from files | Any skinned GLB, fitted to the body | New |
+| Fit | From a scan, then from photos | Scan works offline |
 
-What is missing, most visible first:
+Undo is `UndoManagerPlugin`, picking `PickingPlugin`, the panels `uiConfig`. **Not planned:** sewing patterns and cloth simulation. Humanoit has them, and they are a project of their own.
 
-1. **Speed.** On an M1 Pro (virtual machine, 1100 x 773), with the GPU waited for in each frame, in the Human Face example: 46 to 48 ms while a light, the head or the face moves, 63 ms while the camera moves, 96 ms for each averaged frame of a still picture (first person; the second one has more hair: 60, 83 and 178 ms). The original runs in real time. While something moves, 10 of the 52 shadow views are drawn at once, about 3.5 ms each, and the others in the next frames; the light on the skin and its shadow lookups take about 15 ms, and in a still picture drawing every strand takes the most.
-2. **A seam** down the back of a head without hair: the skin colour of the original's bake differs on the two sides of its UV cut. Its hair hides it.
-3. **Ears**: the light that bounces inside the ear. Light that comes through from behind works.
-4. **Eyes**: the reflection of the window and the wet edge of the lids.
-5. **Hair**: a few white pixels in the beard, and it is too dark under the jaw.
-6. The streak on the temple of the original is a lobe placed by hand for this face. It stays out; `detailMap` can paint one.
+## Steps
 
-### Two people
+Each step ends with something to use, and a check that decides if it is done. They are ordered by what later steps need.
 
-`examples/human-face` shows two heads with the same code. What differs is data: positions, maps, strands, and settings for melanin, eyes and hair.
+| | Step | Done when |
+|---|---|---|
+| **0** | **Merge what is there** (PR 468). The package is private, nothing is published, so the split below can be small pull requests | Merged |
+| **1** | **Compare the bases.** A MetaHuman, GNM and our head through our renderer: same light, same camera, still and in motion. Look and time | A page with all three, and a decision on the default |
+| **2** | **Split the packages.** Studio plugins to `webgi-plugins`, `Face` to the creator, no import from rendering to the rest | The demos look the same, checked with pictures |
+| **3** | **Character file and `CharacterPlugin`.** Export with hair, load without the creator | A person saved in Face Maker opens in an empty page in 5 lines, and looks the same |
+| **4** | **Real time.** Levels of detail, hair cards, cheaper skin and shadows. Phones too | The Hero column is measured, not a target |
+| **5** | **Mouth and expressions.** Teeth, gums, tongue, `MouthPlugin` for wet surfaces; the common 52 expressions; better ears and nostrils | A person says a sentence, close up |
+| **6** | **Creator tools.** Drag the face, hair brushes, skin brush. `examples/character-creator` | Someone else builds a small creator from the docs alone |
+| **7** | **MetaHuman package** | A user's own MetaHuman loads, moves and exports |
+| **8** | **Body and clothes** | A whole person walks, from the same recipe |
+| **9** | **Face from photos** | Judged by face recognition and by eye, on people who agreed |
 
-- **First:** the head of "nobody".
-- **Second:** the shape is a sample of GNM (phase 2), carried over to the mesh of the original: GNM was fitted to that mesh (0.84 mm), and its difference between two people was added. The skin maps are the original's bake for age 24. The skin tone is a melanin filter on its colour; the hair on the head is from `growHair()`.
-- **Expressions** of both are from GNM, carried over the same way: smile, kiss, frown. The lips are kept closed, because there are no teeth yet. Closing the eyes comes from the original.
-- They are morph targets, and the neck is a skeleton of two bones. Hair follows both with `HairPlugin.Follow()`.
+- Step 1 comes early because it decides the skeleton and expressions of steps 3 and 5.
+- Steps 5 and 6 can run side by side after step 3.
+- Details of each step go in `plans/<step>.md` when it starts.
 
-### Any number of people
+**WebGPU** is not a step of its own. `feat/webgpu-renderer` does not run pipeline passes or material extensions yet. When it does, strands drawn by compute shaders are the first thing to move. Until then the maths stays in small functions with a TypeScript twin, so that both renderers can be checked against the same numbers.
 
-`Face` makes a person from a recipe, and `examples/face-maker` has sliders for it. This is the first part of phase 2, on the mesh of "nobody" in place of GNM's own: its lids, lips and folds are finer.
+## Licences
 
-- **Shape:** the man of the mesh was fitted with GNM's identity numbers (0.73 mm from his face). A person is his mesh, moved by the difference of the numbers. How it is done: `scripts/face-model/README.md`.
-- **Sliders:** the most likely change of a face for a measure, from how 2,400 sampled faces vary.
-- **Skin:** drawn on the GPU into the maps of three ages (24, 58, 90).
-- **Still the same in all faces:** pores and folds of one head, the shape of the ears' inside, the shirt. No teeth, so no open mouth.
+Terms stay outside the engine. `plugin-svg-renderer` (GPL) is already a package of its own for the same reason.
 
-### A real person, beside a photo
+- **All packages are Apache 2.0,** except `plugin-metahuman`. None of them depends on it.
+- **`plugin-metahuman`** is installed by those who want it and accept its terms. Epic's code to read and move the rig, [OpenRigLogic](https://github.com/EpicGames/OpenRigLogic), is MIT. The characters stay under Epic's agreement. The package starts without data: users bring their own character. Before its release Epic's agreement is read once more, for what it asks of a tool that exports.
+- **Data packs** (heads, skin, hair) each have their licence in the pack, in `license` of the source, and in every file made with it.
+- The creator shows the licence of a source and does nothing more. What users do with it is up to them.
 
-`examples/face-from-scan` is Abraham Lincoln, from two casts of his face (CC0), seen from where the camera of his photo of 1863 stood. For a face recognition network (dlib: the same person under 0.6) the page is 0.49 from the photo, the 100 numbers alone 0.58, the average head with his hair 0.68, and other prints of the same sitting 0.26 to 0.28. So it is taken for him, and is not as near as a photo. What it still misses: his own skin (spots, pores, the mole), the fold of his lids, and his hair, which is not combed by hand.
+## Changes in the core
 
-What is left for a real person's face is phase 3: photos in, `modes`, a surface and maps out.
+None is needed to start. Three may come up. Each is proposed on its own first:
 
-## Phase 2: the head model
+1. **A flag on `MaterialExtension`** for extensions that change light. It replaces the list in `SkinLightMaterial`, which `AreaLightShadowPlugin` imports today and which stops it from moving.
+2. **Levels of detail.** threepipe has no general support for them. `CharacterPlugin` can start with its own. If models need it too, it belongs in the core.
+3. **Animation from one skeleton to another** in `GLTFAnimationPlugin`.
 
-GNM Head v4, code and weights under Apache-2.0. Read from its data file:
+## Open
 
-| | |
-|---|---|
-| Mesh | 17,821 vertices, 17,662 quads: skin (12,410 quads), eyeballs with separate corneas, teeth and gums, tongue |
-| Controls | 253 for identity (170 head, 3 eyes, 80 teeth), 383 for expression, 4 joints |
-| Regions | Vertex groups for forehead, brows, temples, eye sockets, cheeks, nose, lips, chin, ears and more |
-| UVs | One tile per part, not mirrored. A 4096 skin map has 0.12 mm per texel (median; 0.09 to 0.18 for the middle 90%) |
-| Not in it | Skin colour, pores, wrinkles, hair |
-
-What this gives: one region map and one set of region settings, made once, fit every GNM face.
-
-- **`GNMHead`**: the model in TypeScript, for the browser and Node.js. Google's
-  [XR Blocks sample](https://github.com/google/xrblocks/tree/main/samples/avatar_lab/gnm) (Apache-2.0) has a JavaScript
-  port to follow, with fitting to face landmarks.
-- **Download size.** The two bases are 136 MB as floats. Stored as int8 and gzipped they are 9.4 MB, with an error
-  of at most 0.23 mm in each (measured on 24 random faces and 24 random expressions). Loaded at runtime from a URL a user can set, not
-  part of the npm package.
-- **Subdivision.** Two steps give about 199,000 skin quads, for displacement of the larger wrinkles. Smaller ones are
-  normal maps and the fine relief: 0.12 mm per texel is too coarse for pores close up.
-- **Baked heads.** A face exports as a normal GLB with [68 OpenXR](https://github.com/google/gnm/blob/main/gnm/prediction/README.md)
-  expression shapes as morph targets, so it loads without GNM.
-
-Limits of the model, from its authors: trained with two gender labels and four broad groups of ancestry. The sliders
-and the docs say so, and the test set below is chosen to show where it fails.
-
-## Phase 3: the fitter
-
-An offline tool on a machine with a GPU. In: one or more portraits. Out: a GLB for phases 1 and 2.
-
-1. **Shape and expression:** GNM Prediction (Apache-2.0): 729 landmarks, a mesh regressor, a fitter that solves one
-   identity from several photos.
-2. **Finer shape:** offsets of the subdivided mesh, solved from the shading.
-3. **Removing the light:** albedo and lighting apart. The Marigold lighting model runs in the browser already
-   (`examples/marigold-relight`), but is not trained on faces. Whether it is good enough for skin is the first thing to
-   test. The license of its weights (OpenRAIL++-M) has use restrictions to pass on.
-4. **Skin maps:** melanin and blood from the albedo, by inverting the colour table of phase 1. Creases and spots as
-   strokes with a place, direction, size and strength, as Nobody stores them: sharp at any size, small to store.
-5. **What no photo shows** (the back of the head, behind the ears) is filled from the region settings and marked in a
-   confidence map.
-
-**This is the part with the most risk.** No face colour model was found that is clearly free for commercial use:
-
-| Source | Status |
-|---|---|
-| [AlbedoMM](https://github.com/waps101/AlbedoMM) | Academic research only |
-| [Controllable Biophysical Human Faces](https://arxiv.org/abs/2612.40133) (Meta) | The closest to this plan. No code or weights found |
-| [FFHQ-UV](https://github.com/csbhr/FFHQ-UV) | Not for commercial use: the code is MIT, but the photos it is made from (FFHQ) are CC BY-NC-SA |
-| XR Blocks `gnm_texture_from_photo.py` | Paints a GNM skin map with a Gemini image model: a second way to compare with |
-
-**Real people.** A face asset of a real person needs that person's consent. The tool says so, and examples use invented
-faces or scans with a license that allows it.
-
-## Phase 4: hair
-
-- **Done, in WebGL:** `HairPlugin` draws strands as ribbons (191,639 on the head of "nobody"), too slowly for real time.
-- **Strands:** drawn by a compute shader with exact pixel coverage. `feat/webgpu-renderer` does not run pipeline passes
-  or material extensions yet, so this starts after it does. References:
-  [frostbitten-hair-webgpu](https://github.com/Scthe/frostbitten-hair-webgpu) (MIT) and Nobody `src/kil/`.
-- Models that make strands from a photo: the ones found so far do not allow commercial use, or say nothing about it.
-
-`SkinPlugin` and `EyePlugin` need a TSL version for the WebGPU renderer. The maths stays in small functions with a
-TypeScript twin for the unit tests, so both versions are checked against the same numbers.
-
-## How it is checked
-
-- **Test heads:** at least 12, over four age groups and the 10 shades of the
-  [Monk Skin Tone scale](https://skintone.google/), in three lightings (studio, outdoor HDRI, one hard light). GNM
-  gives the shapes; the skin maps come from openly licensed scans first, from the fitter later.
-- **Same light:** without blur, the UV path matches normal shading (the numbers of the feasibility test, as an e2e test).
-- **Skin colour:** the colour table against published reflectance; the fitter's result against its portrait, in CIEDE2000.
-- **Blind comparison** with real photos at the same size and light, for each phase that changes the look. The pass
-  mark is set before the first one is run.
-- **A new head** that was not used while tuning is added for every release.
-
-## Licenses
-
-Every table, weight and scan that ships is listed in `NOTICE` with its source. Anything for research only stays out,
-also from the fitter and the tests.
-
-## Open questions
-
-- Should `SkinPlugin` and `EyePlugin` be in `@threepipe/webgi-plugins`, next to the other material extensions, with only
-  GNM and hair here? This plan keeps them together, as they share the regions and the eye geometry.
-- Where the fitter lives: it is Python with large models, so probably its own repository.
-- The terms of generated portraits as fitting input, for each image service.
+- **For step 1:** a MetaHuman exported by someone who accepted Epic's terms, with maps, hair and rig.
+- Where the skin of different people comes from. Shape varies, but pores and folds are those of one man. Openly licensed scans first, then step 9. This is the largest gap in quality between two of our people.
+- Whether GNM's body is good enough at the shoulders and hips: its authors call it a preview, without corrections for strong bends.
