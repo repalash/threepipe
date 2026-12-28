@@ -33,7 +33,7 @@
 //   nasa-blue-marble       NASA's Blue Marble: Next Generation, each month of 2004, and GEBCO's elevation and depth
 //   physically-based       Physically Based's measured materials (CC0), each a threepipe material file (.pmat)
 //   cgbookcase, texturecan PBR sets (CC0): the 1k maps copied to an a/ folder, a .pmat of them in another (mapsMaterial)
-//   sharetextures          ShareTextures' PBR sets (CC0), the same way
+//   sharetextures          ShareTextures' PBR sets (LicenseRef-ShareTextures), the same way
 //   texture-ninja          Texture Ninja's photos (CC0): 2048 px copies (its host has no CORS), the originals linked
 //
 // Any format: a glTF is read here (counts, cameras, clips, embedded textures). Any other file is copied as it is, or zipped
@@ -1110,12 +1110,14 @@ async function* cgbookcase() {
     }
 }
 
-// ---- ShareTextures: PBR materials (CC0) ----
+// ---- ShareTextures: PBR materials (LicenseRef-ShareTextures) ----
 
 const SHARETEXTURES = 'https://www.sharetextures.com'
+// its licence is not CC0-1.0, although it has the name: it adds rules (https://www.sharetextures.com/p/license)
+const SHARETEXTURES_LICENCE = {license: 'LicenseRef-ShareTextures', license_note: 'ShareTextures\' "custom CC0-based license": free for personal and commercial use, no attribution required. "No asset redistribution on other websites, in plugins, or as part of collections without our written permission." https://www.sharetextures.com/p/license'}
 const SHARETEXTURES_API = 'https://api2.sharetextures.com/api/v0/for-frontend/items'
 /**
- * ShareTextures' textures (https://www.sharetextures.com, CC0): each a material, the maps of its 1K zip in an a/ folder
+ * ShareTextures' textures (https://www.sharetextures.com, SHARETEXTURES_LICENCE): each a material, the maps of its 1K zip in an a/ folder
  * and a threepipe material file of them (mapsMaterial) in another, as cgbookcase's. The list comes from the API its pages
  * use (100 a page); the zip is files.sharetextures.com/file/Share-Textures/<slug with _>-1K.zip, else the one its page
  * links. Early-access items (not free yet) are left out; a normal map's convention is read from its height map (else
@@ -1162,7 +1164,7 @@ async function* sharetextures() {
         }
         const used = Object.entries(MAPS).filter(([k]) => byMap[k]).filter(([, key], i, list) => list.findIndex(([, k2]) => k2 === key) === i)
         const tags = [...new Set([...item.tagNames ?? [], item.category?.slug, ...item.colorNames ?? []].filter(Boolean).map(t => String(t).toLowerCase()))]
-        const credit = {source: 'sharetextures', name, label: item.title, tags, license: 'CC0-1.0',
+        const credit = {source: 'sharetextures', name, label: item.title, tags, ...SHARETEXTURES_LICENCE,
             authors: [{name: 'ShareTextures', role: 'author', kind: 'organisation', url: SHARETEXTURES}], source_url: pageUrl, links: []}
         // one image and no map names (a decal: dirt, grunge, scratches): a texture of it
         const images = Object.values(byMap)

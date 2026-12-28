@@ -69,6 +69,9 @@ const TERMS = [
     // NASA's images and media: not copyrighted, NASA asks to be credited and not to imply its endorsement
     // (https://www.nasa.gov/nasa-brand-center/images-and-media/)
     [/^LicenseRef-NASA-Media$/, {commercial: 1, attribution: 1}],
+    // ShareTextures' "custom CC0-based license" (https://www.sharetextures.com/p/license): any use, commercial too, with no
+    // credit, but no redistribution of the files without its written permission, so not CC0-1.0
+    [/^LicenseRef-ShareTextures$/, {commercial: 1, attribution: 0}],
     // limited to testing (the guide: the CRYENGINE and 3DRT models)
     [/^LicenseRef-(3DRT-Testing|CRYENGINE-Agreement)$/, {commercial: 0, attribution: 1}],
     [/^LicenseRef-LegalMark-/, 'neutral'],

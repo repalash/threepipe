@@ -445,6 +445,9 @@ isn't known. A legal mark (`LicenseRef-LegalMark-…`, a trademark notice for a 
 - `LicenseRef-CC-BY`, `LicenseRef-CC-BY-SA`, `LicenseRef-CC-BY-ND`: a Creative Commons licence that its source gives
   without a version (several of Blender's demo files); `metadata.license_note` has the source's words. Use them as
   that licence: credit; share alike (SA); share only unchanged, a format conversion is fine (ND).
+- `LicenseRef-ShareTextures`: [ShareTextures' own licence](https://www.sharetextures.com/p/license), based on CC0 but with rules
+  added: use the textures in anything, commercial too, without credit; don't redistribute the files (on another site, in a
+  plugin, in a collection) without its written permission.
 - An expression with `AND` has parts under each licence; all of them apply.
 - An empty `license` is not known yet: don't use those in public work.
 
