@@ -235,8 +235,10 @@ export async function createViewer(canvas) {
     let revealFrame, inspecting, customRays
     // Moving frames have no accumulated samples. Keep the full-resolution
     // buffers and spend more rays as soon as progressive refinement begins.
+    // Write the uniform, as the pass does for its per-frame values: setting gi.pass.rayCount marks the viewer dirty,
+    // which restarts the refinement at frame 0 and flips the count again, so a still scene never stopped rendering.
     viewer.addEventListener('preRender', () => {
-        gi.pass.rayCount = customRays ?? (viewer.renderManager.frameCount === 0 && !inspecting ? 3 : 6)
+        gi.pass.uniforms.rayCount.value = customRays ?? (viewer.renderManager.frameCount === 0 && !inspecting ? 3 : 6)
     })
     function stopReveal() {
         cancelAnimationFrame(revealFrame)
