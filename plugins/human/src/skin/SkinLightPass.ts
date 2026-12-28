@@ -1,5 +1,4 @@
 import {
-    type BufferGeometry,
     Color,
     FloatType,
     FullScreenQuad,
@@ -9,7 +8,6 @@ import {
     type IScene,
     type IWebGLRenderer,
     LinearFilter,
-    Matrix4,
     Mesh,
     NearestFilter,
     NoBlending,
@@ -26,6 +24,7 @@ import {
 import {SKIN_BLUR_SIGMAS} from './diffusion'
 import {SKIN_LIGHT_PROPERTIES, SkinLightMaterial, skinUvAttribute} from './SkinLightMaterial'
 import type {UvLayout} from './uvLayout'
+import {makeMeshProxy, syncMeshProxy} from '../utils/meshProxy'
 import blurFrag from './shaders/skinBlur.frag.glsl'
 import blurVert from './shaders/skinBlur.vert.glsl'
 
@@ -85,6 +84,8 @@ export class SkinLightPass implements IPipelinePass<'skinLight'> {
     readonly maps = new Map<Mesh, SkinMap>()
     /** Draw the light in every frame, not only when something it depends on changed. */
     always = false
+    /** More that the light depends on, compared as {@link lightState}. For plugins that change it, like the shadows of area lights. */
+    readonly state: (() => unknown)[] = []
     /** How many times a light map was drawn */
     drawn = 0
 
@@ -140,7 +141,7 @@ export class SkinLightPass implements IPipelinePass<'skinLight'> {
         }
         if (!this._requests.length) return
         scene.updateMatrixWorld() // three.js does it in the render, after this comparison
-        const lights = lightState(scene)
+        const lights = [...lightState(scene), ...this.state.map(f => f())]
         // The light does not depend on the camera: a camera that moves around a still head needs no new light map. Shadow
         // maps that are out of date mean that something in the scene moved, which can shade the skin.
         const shadows = this._shadowsStale(scene)
@@ -222,9 +223,7 @@ export class SkinLightPass implements IPipelinePass<'skinLight'> {
 
     private _drawMap(renderer: IWebGLRenderer, map: SkinMap, camera: ICamera) {
         const {mesh, proxy, size} = map
-        proxy.matrixWorld.copy(mesh.matrixWorld)
-        proxy.receiveShadow = mesh.receiveShadow
-        proxy.layers.mask = camera.layers.mask
+        syncMeshProxy(proxy, mesh, camera.layers.mask)
         this._updatePosition(renderer, map, camera)
 
         const [light, half] = this._getScratch(size)
@@ -265,8 +264,8 @@ export class SkinLightPass implements IPipelinePass<'skinLight'> {
     }
 
     private _updatePosition(renderer: IWebGLRenderer, map: SkinMap, camera: ICamera) {
-        const p = map.mesh.geometry.attributes.position as any
-        const key = [map.mesh.geometry.uuid, p.version ?? p.data?.version, map.uvName, map.mmPerUnit, ...map.layout.scale, ...map.layout.offset].join()
+        const g = map.mesh.geometry
+        const key = [g.uuid, versionOf(g.attributes.position), versionOf(g.attributes[map.uvName]), versionOf(g.index), map.uvName, map.mmPerUnit, ...map.layout.scale, ...map.layout.offset].join()
         if (map.positionKey === key) return
         map.positionKey = key
         let material = this._positionMaterials.get(map.uvName)
@@ -303,7 +302,7 @@ void main() { vPosition = position * mm; gl_Position = vec4((${map.uvName} * ski
             const lightMaterial = new SkinLightMaterial(r.uvName)
             map = {
                 ...r, lightMaterial,
-                proxy: makeProxy(r.mesh, lightMaterial),
+                proxy: makeMeshProxy(r.mesh, lightMaterial),
                 position: this._createTarget(r.size, r.size, 'skinPosition', float ? FloatType : undefined),
                 blurred: this._createTarget(r.size, r.size * 1.5, 'skinBlurred'),
                 positionKey: '', ready: false, state: [], unseen: 0,
@@ -313,8 +312,6 @@ void main() { vPosition = position * mm; gl_Position = vec4((${map.uvName} * ski
         Object.assign(map, r)
         map.lightMaterial.uvTransform.value.set(...r.layout.scale, ...r.layout.offset)
         map.lightMaterial.copySkin(r.material)
-        map.proxy.morphTargetInfluences = r.mesh.morphTargetInfluences
-        map.proxy.morphTargetDictionary = r.mesh.morphTargetDictionary
         return map
     }
 
@@ -379,32 +376,18 @@ export function lightState(scene: Pick<IScene, 'traverseVisible' | 'environment'
     return state
 }
 
+/** Version of an attribute, also of an interleaved one */
+const versionOf = (a: any): number | undefined => a?.version ?? a?.data?.version
+
 /** The place, the shape and the material of a skin mesh, as a list to compare with the one of the last draw. */
 export function meshState({mesh, material, size, uvName, mmPerUnit}: SkinMapRequest): unknown[] {
-    const g = mesh.geometry, m = material as any, version = (a: any) => a?.version ?? a?.data?.version
-    const state: unknown[] = [size, uvName, mmPerUnit, g, version(g.attributes.position), version(g.attributes.normal), version(g.index),
+    const g = mesh.geometry, m = material as any
+    const state: unknown[] = [size, uvName, mmPerUnit, g, versionOf(g.attributes.position), versionOf(g.attributes.normal), versionOf(g.attributes[uvName]), versionOf(g.index),
         mesh.receiveShadow, ...mesh.matrixWorld.elements, ...mesh.morphTargetInfluences ?? [],
-        material.version, ...material.color.toArray(), ...material.normalScale.toArray(), ...material.specularColor.toArray()]
+        material.version, ...material.color.toArray(), ...material.normalScale.toArray(), ...material.specularColor.toArray(),
+        material.envMapRotation.x, material.envMapRotation.y, material.envMapRotation.z]
     for (const k of SKIN_LIGHT_PROPERTIES) state.push(m[k], m[k]?.isTexture ? m[k].version : 0)
     const skeleton = (mesh as SkinnedMesh).skeleton
     if (skeleton) for (const bone of skeleton.bones) state.push(...bone.matrixWorld.elements)
     return state
 }
-
-function makeProxy(mesh: Mesh, material: SkinLightMaterial): Mesh {
-    let proxy: Mesh
-    if ((mesh as SkinnedMesh).isSkinnedMesh) {
-        const from = mesh as SkinnedMesh, to = new SkinnedMesh(mesh.geometry as BufferGeometry, material as any)
-        to.bindMode = from.bindMode
-        to.skeleton = from.skeleton
-        to.bindMatrix = from.bindMatrix
-        to.bindMatrixInverse = from.bindMatrixInverse
-        proxy = to
-    } else proxy = new Mesh(mesh.geometry, material as any)
-    proxy.matrixAutoUpdate = false
-    proxy.matrixWorldAutoUpdate = false
-    proxy.frustumCulled = false
-    proxy.matrixWorld = new Matrix4()
-    return proxy
-}
-

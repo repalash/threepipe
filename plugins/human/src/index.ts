@@ -2,3 +2,7 @@ export {SkinPlugin, SKIN_DEFAULTS, skinGLTFExtension, type SkinSettings} from '.
 export {SkinLightPass, type SkinMap, type SkinMapRequest} from './skin/SkinLightPass'
 export {analyzeUvs, type UvLayout} from './skin/uvLayout'
 export {diffusionCdf, fitDiffusion, gaussianCdf, MEASURED_SKIN, scatterDistance, SKIN_BLUR_SIGMAS, type DiffusionWeights} from './skin/diffusion'
+export {AreaLightShadowPlugin, ambientDirections, areaSamples} from './light/AreaLightShadowPlugin'
+export {SkinLightMaterial} from './skin/SkinLightMaterial'
+export {createHairDepthMaterial, createHairGeometry, HAIR_DEFAULTS, HairPlugin, type HairSettings, type HairStrands} from './hair/HairPlugin'
+export {PortraitCameraPlugin} from './camera/PortraitCameraPlugin'

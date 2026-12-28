@@ -2,6 +2,9 @@ uniform sampler2D skinLightMap; // the light at three blurs: the first in the lo
 uniform vec4 skinUvTransform; // scale, offset
 uniform vec3 skinWeights[4]; // of the light that is not blurred and of the three blurs, for red, green and blue
 uniform float skinActive;
+#ifdef SKIN_DETAIL_MAP
+uniform sampler2D skinDetailMap;
+#endif
 uniform vec2 skinMapTexel;
 varying vec2 vSkinUv;
 

@@ -149,6 +149,8 @@ describe('when the light on the skin is drawn again', () => {
         ['the environment is dimmed', s => {s.scene.environmentIntensity = 0.5}],
         ['the head moves', s => s.mesh.position.setY(1)],
         ['the shape changes', s => {s.mesh.geometry.attributes.position.needsUpdate = true}],
+        ['the UVs change', s => {s.mesh.geometry.attributes.uv.needsUpdate = true}],
+        ['the environment map of the material turns', s => {s.material.envMapRotation.y = 1}],
         ['an expression changes', s => {s.mesh.morphTargetInfluences = [0.5]}],
         ['the colour of the skin changes', s => s.material.color.set(0x884422)],
         ['the normal map changes', s => {s.material.normalMap = new Texture()}],

@@ -24,6 +24,12 @@ const MAPS = SKIN_LIGHT_PROPERTIES.filter(k => k.endsWith('Map') || k === 'map')
  * sides, as mirrored UVs turn the triangles around.
  */
 export class SkinLightMaterial extends PhysicalMaterial {
+    /**
+     * Material extensions (by uuid) that the light on the skin is drawn with too, when the skin material has them. For the
+     * ones that change the light by the place on the surface, not by the place on the screen.
+     */
+    static readonly LightExtensions = new Set<string>()
+
     readonly uvTransform = {value: new Vector4(1, 1, 0, 0)}
     private _key = ''
 
@@ -45,6 +51,13 @@ export class SkinLightMaterial extends PhysicalMaterial {
         this.color.copy(source.color)
         this.normalScale.copy(source.normalScale)
         this.specularColor.copy(source.specularColor)
+        this.envMapRotation.copy(source.envMapRotation)
+        const extensions = source.materialExtensions.filter(e => e.uuid && SkinLightMaterial.LightExtensions.has(e.uuid))
+        const now = this.materialExtensions.filter(e => e.uuid !== 'SkinLightMaterial')
+        if (extensions.length !== now.length || extensions.some(e => !now.includes(e))) {
+            this.unregisterMaterialExtensions(now)
+            this.registerMaterialExtensions(extensions)
+        }
         const key = MAPS.map(k => {
             const t = (source as any)[k]
             return t ? `${t.channel}${t.colorSpace}` : '-'

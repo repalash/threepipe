@@ -13,3 +13,11 @@ if (skinActive > 0.) {
     reflectedLight.directDiffuse = skinTotal * skinShare;
     reflectedLight.indirectDiffuse = skinTotal * (1. - skinShare);
 }
+{
+    // what the highlight takes from the light that enters the skin, and the pores and creases that light does not leave well
+    vec3 skinTaken = EnvironmentBRDF(geometryNormal, geometryViewDir, material.specularColor, material.specularF90, mix(material.roughness, skinWideRoughness, skinWideShare));
+    reflectedLight.directDiffuse *= skinCavity * (1. - skinTaken);
+    reflectedLight.indirectDiffuse *= skinCavity;
+    reflectedLight.directSpecular *= skinCavity;
+    reflectedLight.indirectSpecular *= skinCavity;
+}

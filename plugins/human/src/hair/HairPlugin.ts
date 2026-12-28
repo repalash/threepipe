@@ -1,0 +1,303 @@
+import {
+    AViewerPluginSync,
+    BufferAttribute,
+    type BufferGeometry,
+    DataTexture,
+    DoubleSide,
+    FloatType,
+    type IMaterial,
+    InstancedBufferAttribute,
+    InstancedBufferGeometry,
+    type IWebGLRenderer,
+    type MaterialExtension,
+    Mesh2,
+    NearestFilter,
+    PhysicalMaterial,
+    RenderManager,
+    RGBAFormat,
+    serialize,
+    ShaderMaterial,
+    shaderReplaceString,
+    Sphere,
+    ThreeViewer,
+    uiFolderContainer,
+    type UiObjectConfig,
+    uiToggle,
+    Vector2,
+    Vector3,
+    Vector4,
+} from 'threepipe'
+import vertPars from './shaders/hair.vert.pars.glsl'
+import vertMain from './shaders/hair.vert.glsl'
+import fragPars from './shaders/hair.frag.pars.glsl'
+import hash from './shaders/hairHash.glsl'
+import brdf from './shaders/hair.brdf.glsl'
+
+/** Strands of hair: every strand is a line of points, one after the other in {@link points}. */
+export interface HairStrands {
+    /** x, y, z of each point */
+    points: Float32Array
+    /** Number of points of each strand, 2 or more */
+    counts: ArrayLike<number>
+    /** Radius of each strand, in the unit of the points */
+    radius: ArrayLike<number>
+    /** Width along the strand for each point, 0 to 1. Default: a thin tip */
+    taper?: ArrayLike<number>
+    /**
+     * Two numbers for each strand: eumelanin (0.3 blond, 1.3 brown, 8 black) and pheomelanin (red). Negative pheomelanin
+     * is a pigment without colour, for hair that turns grey.
+     */
+    pigment?: ArrayLike<number>
+}
+
+export interface HairSettings {
+    /** Roughness along the strand: how long the highlight is */
+    roughness?: number
+    /** Light that goes from strand to strand: blond and white hair needs more */
+    scatter?: number
+    /** Strength of the highlights */
+    specular?: number
+    /** Strands thinner than this many pixels are drawn fewer and wider */
+    minWidth?: number
+    /** Multiplies the radius */
+    width?: number
+}
+
+export const HAIR_DEFAULTS: Required<HairSettings> = {roughness: 0.35, scatter: 0.6, specular: 1, minWidth: 0.5, width: 1}
+
+const HAIR_WIDTH = 2048
+
+/** One instance for each piece between two points; the points and the strands are in textures. */
+export function createHairGeometry(strands: HairStrands): InstancedBufferGeometry {
+    const {points, counts, radius, taper, pigment} = strands
+    const n = counts.length, total = points.length / 3
+    const tex = (count: number) => {
+        const height = Math.max(1, Math.ceil(count / HAIR_WIDTH))
+        const t = new DataTexture(new Float32Array(HAIR_WIDTH * height * 4), HAIR_WIDTH, height, RGBAFormat, FloatType)
+        t.minFilter = t.magFilter = NearestFilter
+        t.needsUpdate = true
+        return t
+    }
+    const P = tex(total), S = tex(n), p = P.image.data as unknown as Float32Array, s = S.image.data as unknown as Float32Array
+    let segments = 0
+    for (let i = 0; i < n; i++) segments += counts[i] - 1
+    const segment = new Float32Array(2 * segments), along = new Float32Array(2 * segments)
+    let k = 0, first = 0
+    // strands in a random order, so the first ones can stand for all of them
+    let seed = 1
+    const random = () => {
+        seed = Math.imul(seed ^ seed >>> 15, 1 | seed) + 0x6d2b79f5 | 0
+        return ((seed ^ seed >>> 14) >>> 0) / 4294967296
+    }
+    for (let i = 0; i < n; i++) {
+        const c = counts[i]
+        for (let j = 0; j < c; j++) {
+            const o = first + j, t = c > 1 ? j / (c - 1) : 0
+            // the first and the last point of a strand have their width with a minus: no neighbour there
+            const w = Math.max(1e-3, taper ? taper[o] : 1 - 0.8 * t * t)
+            p[4 * o] = points[3 * o]
+            p[4 * o + 1] = points[3 * o + 1]
+            p[4 * o + 2] = points[3 * o + 2]
+            p[4 * o + 3] = j === 0 || j === c - 1 ? -w : w
+            if (j < c - 1) {
+                segment.set([o, i], 2 * k)
+                along.set([t, (j + 1) / (c - 1)], 2 * k)
+                k++
+            }
+        }
+        s[4 * i] = radius[i]
+        s[4 * i + 1] = pigment ? pigment[2 * i] : 1.3
+        s[4 * i + 2] = pigment ? pigment[2 * i + 1] : 0
+        s[4 * i + 3] = random()
+        first += c
+    }
+    const g = new InstancedBufferGeometry()
+    g.setAttribute('position', new BufferAttribute(new Float32Array([0, -1, 0, 0, 1, 0, 1, -1, 0, 1, 1, 0]), 3))
+    g.setAttribute('normal', new BufferAttribute(new Float32Array(12).fill(0).map((_, i) => i % 3 === 2 ? 1 : 0), 3))
+    g.setIndex([0, 1, 2, 1, 3, 2])
+    g.setAttribute('hairSegment', new InstancedBufferAttribute(segment, 2))
+    g.setAttribute('uv', new InstancedBufferAttribute(along, 2))
+    g.instanceCount = segments
+    const min = new Vector3(Infinity, Infinity, Infinity), max = min.clone().negate(), v = new Vector3()
+    for (let i = 0; i < total; i++) {
+        v.fromArray(points, 3 * i)
+        min.min(v)
+        max.max(v)
+    }
+    const center = min.clone().add(max).multiplyScalar(0.5)
+    g.boundingSphere = new Sphere(center, center.distanceTo(max))
+    g.userData.hair = {points: P, strands: S, count: n}
+    g.addEventListener('dispose', () => {
+        P.dispose()
+        S.dispose()
+    })
+    return g
+}
+
+/**
+ * Hair Plugin
+ *
+ * Draws hair strand by strand: ribbons that face the camera, with the exact share of each pixel that a strand covers. Lit by
+ * the lights, shadows and environment of the scene with a model of light in a hair (reflection, light through the strand,
+ * and light reflected inside it), coloured by pigment.
+ *
+ * Make a hair object with {@link createHair}. Thin strands are drawn with a random test for each pixel, which a still image
+ * (ProgressivePlugin) or TemporalAAPlugin averages.
+ * @category Plugins
+ */
+@uiFolderContainer('Hair')
+export class HairPlugin extends AViewerPluginSync {
+    static readonly PluginType = 'HairPlugin'
+
+    @uiToggle('Enabled', (that: HairPlugin) => ({onChange: that.setDirty}))
+    @serialize() enabled = true
+
+    private _uniforms = {
+        hairPoints: {value: null as any},
+        hairStrands: {value: null as any},
+        hairView: {value: new Vector4(1080, 0.5, 1, 0)},
+        hairLook: {value: new Vector3()},
+        hairFrame: {value: 0},
+    }
+
+    /** A mesh of hair strands. Add it to the head that it grows on, with the points in the space of the head. */
+    static CreateHair(strands: HairStrands, settings: HairSettings = {}, material = new PhysicalMaterial({name: 'hair', roughness: 0.5})): Mesh2 {
+        material.userData._hair = {...HAIR_DEFAULTS, ...settings}
+        const mesh = new Mesh2(createHairGeometry(strands) as any, material as any) as any as Mesh2
+        mesh.name = 'hair'
+        mesh.castShadow = mesh.receiveShadow = true
+        mesh.frustumCulled = false
+        mesh.userData.__areaShadowMaterial = createHairDepthMaterial(mesh.geometry as any, material)
+        return mesh
+    }
+
+    private _isHair(material?: IMaterial | null) { return !!material?.userData._hair }
+
+    /** The size of the picture in pixels; `shadow` for a depth map */
+    static SetView(uniform: Vector4, height: number, settings: HairSettings, shadow = false) {
+        uniform.set(height, settings.minWidth ?? HAIR_DEFAULTS.minWidth, settings.width ?? HAIR_DEFAULTS.width, shadow ? 1 : 0)
+    }
+
+    readonly materialExtension: MaterialExtension = {
+        uuid: HairPlugin.PluginType,
+        priority: 20, // in front of the shadows of area lights, which work on the light loop
+        extraUniforms: {...this._uniforms},
+        isCompatible: material => (material as PhysicalMaterial).isPhysicalMaterial,
+        computeCacheKey: material => this._isHair(material) ? 'hair' : '0',
+        parsVertexSnippet: (_, material) => this._isHair(material) ? vertPars : '',
+        shaderExtender: (shader, material) => {
+            if (!this._isHair(material)) return
+            const chunk = RenderManager.ShaderChunk
+            let v = shader.vertexShader
+            v = shaderReplaceString(v, '#include <begin_vertex>', vertMain)
+            v = shaderReplaceString(v, '#include <morphtarget_vertex>', '')
+            v = shaderReplaceString(v, '#include <skinning_vertex>', '')
+            v = shaderReplaceString(v, '#include <displacementmap_vertex>', '')
+            v = shaderReplaceString(v, '#include <project_vertex>', '')
+            shader.vertexShader = v
+
+            let f = shader.fragmentShader
+            for (const name of ['lights_physical_pars_fragment', 'lights_fragment_begin', 'normal_fragment_begin'] as const) f = f.replace(`#include <${name}>`, chunk[name])
+            f = shaderReplaceString(f, 'struct PhysicalMaterial {', hash + fragPars + brdf + '\n', {prepend: true})
+            // hair faces the eye: the normal of the middle of the strand
+            f = shaderReplaceString(f, 'vec3 normal = normalize( vNormal );', 'vec3 hairV = normalize( vViewPosition ); vec3 normal = normalize( hairV - dot( hairV, vHairTangent ) * vHairTangent );')
+            f = shaderReplaceString(f, '#include <clipping_planes_fragment>', `
+                { float c = hairCoverage(); if (c <= hairHash(vec3(gl_FragCoord.xy, hairFrame + vHair.w))) discard; }
+            `, {append: true})
+            const direct = (s: string) => `
+                {${s}}
+                return;
+            `
+            f = shaderReplaceString(f, 'float dotNL = saturate( dot( geometryNormal, directLight.direction ) );',
+                direct('reflectedLight.directSpecular += directLight.color * hairScatter( directLight.direction, geometryViewDir, 0.02, 1. );') + 'float dotNL = 0.;')
+            f = shaderReplaceString(f, 'vec3 normal = geometryNormal;\n\t\tvec3 viewDir = geometryViewDir;', direct(`
+                // the area light as four lights
+                vec3 lightN = cross( rectAreaLight.halfWidth, rectAreaLight.halfHeight );
+                float area = 4. * length( lightN );
+                lightN = normalize( lightN );
+                float d0 = length( rectAreaLight.position - geometryPosition );
+                float size = 0.5 * sqrt( 0.5 * area / 3.1416 ) / d0;
+                for ( int k = 0; k < 4; k ++ ) {
+                    vec3 q = rectAreaLight.position + ( float( k & 1 ) - 0.5 ) * rectAreaLight.halfWidth + ( float( k >> 1 ) - 0.5 ) * rectAreaLight.halfHeight - geometryPosition;
+                    float d2 = dot( q, q ); vec3 l = q / sqrt( d2 );
+                    float e = 0.25 * area * max( dot( lightN, l ), 0. ) / d2;
+                    if ( e > 0. ) reflectedLight.directSpecular += rectAreaLight.color * e * hairScatter( l, geometryViewDir, size, 1. );
+                }
+            `) + 'vec3 normal = geometryNormal;\n\t\tvec3 viewDir = geometryViewDir;')
+            f = shaderReplaceString(f, 'reflectedLight.indirectDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );', 'reflectedLight.indirectDiffuse += hairAmbient( irradiance );')
+            f = shaderReplaceString(f, 'reflectedLight.indirectSpecular += radiance * singleScattering;', 'reflectedLight.indirectDiffuse += hairAmbient( irradiance ); return;', {prepend: true})
+            shader.fragmentShader = f
+        },
+        onObjectRender: (object, material, renderer) => {
+            if (!this._isHair(material)) return
+            const hair = (object as any).geometry.userData.hair, s = material.userData._hair as HairSettings, u = this._uniforms
+            u.hairPoints.value = hair?.points
+            u.hairStrands.value = hair?.strands
+            const target = renderer.getRenderTarget()
+            HairPlugin.SetView(u.hairView.value, target ? target.viewport.w || target.height : renderer.getDrawingBufferSize(SIZE).y, s)
+            u.hairLook.value.set(s.roughness ?? HAIR_DEFAULTS.roughness, s.scatter ?? HAIR_DEFAULTS.scatter, s.specular ?? HAIR_DEFAULTS.specular)
+            u.hairFrame.value = (this._viewer?.renderManager.totalFrameCount ?? 0) % 1024
+            ;(renderer as IWebGLRenderer & {resetCurrentMaterial?: () => void}).resetCurrentMaterial?.()
+        },
+        getUiConfig: material => this._materialUi(material),
+    }
+
+    private _materialUi(material: IMaterial): UiObjectConfig {
+        const state = () => material.userData._hair
+        return {
+            type: 'folder', label: 'Hair', hidden: () => !state(),
+            onChange: (ev) => ev.config && material.setDirty?.(),
+            children: ([['Roughness', 'roughness', 0.1, 1], ['Scatter', 'scatter', 0, 2], ['Highlights', 'specular', 0, 3], ['Width', 'width', 0.2, 3], ['Min width (px)', 'minWidth', 0, 2]] as const)
+                .map(([label, key, a, b]) => ({type: 'slider', label, bounds: [a, b], property: () => [state(), key]})),
+        }
+    }
+
+    setDirty = (): void => {
+        this.materialExtension.setDirty?.()
+        this._viewer?.setDirty()
+    }
+
+    onAdded(viewer: ThreeViewer) {
+        super.onAdded(viewer)
+        viewer.assetManager.materials.registerMaterialExtension(this.materialExtension)
+    }
+
+    onRemove(viewer: ThreeViewer) {
+        viewer.assetManager.materials?.unregisterMaterialExtension(this.materialExtension)
+        super.onRemove(viewer)
+    }
+}
+
+const SIZE = new Vector2()
+
+/**
+ * Draws the strands into a depth map, for shadows. A strand is thinner than a texel: it is drawn a texel wide, with holes
+ * for the share that it does not cover.
+ */
+export function createHairDepthMaterial(geometry: BufferGeometry, material: IMaterial): ShaderMaterial {
+    const hair = geometry.userData.hair, view = new Vector4()
+    const m = new ShaderMaterial({
+        uniforms: {hairPoints: {value: hair.points}, hairStrands: {value: hair.strands}, hairView: {value: view}, hairSeed: {value: 0}},
+        vertexShader: `${vertPars}\nvoid main() {\n${vertMain}\n}`,
+        fragmentShader: `${hash}\nuniform float hairSeed; varying vec4 vHair;
+void main() { if (min(abs(vHair.y) / 0.5, 1.) <= hairHash(vec3(gl_FragCoord.xy, hairSeed + vHair.w))) discard; gl_FragColor = vec4(1.); }`,
+        colorWrite: false, side: DoubleSide,
+    })
+    m.name = 'HairDepth'
+    m.onBeforeRender = (renderer) => {
+        const target = renderer.getRenderTarget()
+        HairPlugin.SetView(view, target ? target.viewport.w : renderer.getDrawingBufferSize(SIZE).y, {...material.userData._hair, minWidth: 0.25}, true)
+        m.uniforms.hairSeed.value = (m.uniforms.hairSeed.value + 1) % 64
+        m.uniformsNeedUpdate = true
+    }
+    return m
+}
+
+declare module 'threepipe' {
+    interface IMaterialUserData {
+        /**
+         * Settings of HairPlugin
+         */
+        _hair?: HairSettings
+    }
+}

@@ -2,6 +2,7 @@ import {
     Box3,
     type IMaterial,
     type IObject3D,
+    type ITexture,
     type IScene,
     type IWebGLRenderer,
     type MaterialExtension,
@@ -29,6 +30,7 @@ import {analyzeUvs, type UvLayout} from './uvLayout'
 import diffusePars from './shaders/skinDiffuse.pars.glsl'
 import diffusePatch from './shaders/skinDiffuse.patch.glsl'
 import specularPars from './shaders/skinSpecular.pars.glsl'
+import specularSetup from './shaders/skinSpecular.setup.glsl'
 import rectSpecularPars from './shaders/skinRectSpecular.pars.glsl'
 
 /** Settings of the skin of a material, in `material.userData._skin`. */
@@ -52,23 +54,39 @@ export interface SkinSettings {
     wideShare?: number
     /** How much of the normal map the wide lobe does not see, 0 to 1. Pores break up the narrow lobe only. */
     wideSmooth?: number
+    /**
+     * How much steeper the normal map is for the narrow lobe. The small relief of skin is softened by the light in it, but
+     * not in the highlight.
+     */
+    poreHighlight?: number
+    /**
+     * Linear texture with more about the surface: r: cavity (how open a pore or a crease is, for all the light), g: roughness
+     * of the wide lobe, b: share of the wide lobe, a: strength of the highlight, 0.5 for the one of the material. It
+     * replaces {@link wideRoughness} and {@link wideShare}.
+     */
+    detailMap?: ITexture | null
     /** The UV set of the mesh to map the light in, 0 to 3. The triangles must not overlap in it. */
     uvChannel?: number
 }
 
-export const SKIN_DEFAULTS: Required<Omit<SkinSettings, 'enable'>> = {
+export const SKIN_DEFAULTS: Required<Omit<SkinSettings, 'enable' | 'detailMap'>> = {
     scatterDistance: MEASURED_SKIN.meanFreePath.map((l, i) => Math.round(1000 * scatterDistance(l, MEASURED_SKIN.reflectance[i])) / 1000) as [number, number, number],
     scatter: 1,
     realSize: 0,
     wideRoughness: 0.2,
     wideShare: 0.5,
     wideSmooth: 0.7,
+    poreHighlight: 1,
     uvChannel: 0,
 }
 
 const LOBE_PARS = `
-uniform vec3 skinLobe; // roughness added to the wide lobe, its share, how much of the normal map it does not see
-vec3 skinWideNormal; // set before the lights
+uniform vec4 skinLobe; // roughness added to the wide lobe, its share, how much of the normal map it does not see, slope of the narrow one
+vec3 skinNarrowNormal; // these are set before the lights
+vec3 skinWideNormal;
+float skinWideRoughness;
+float skinWideShare;
+float skinCavity;
 `
 
 /** Overlap of the UVs (share of the used area) above which a mesh gets no scattering */
@@ -108,7 +126,8 @@ export class SkinPlugin extends PipelinePassPlugin<SkinLightPass, 'skinLight'> {
         skinWeights: {value: [new Vector3(1, 1, 1), new Vector3(), new Vector3(), new Vector3()]},
         skinActive: {value: 0},
         skinMapTexel: {value: new Vector2()},
-        skinLobe: {value: new Vector3()},
+        skinLobe: {value: new Vector4()},
+        skinDetailMap: {value: null as any},
     }
 
     constructor(mapSize = 1024) {
@@ -233,12 +252,14 @@ export class SkinPlugin extends PipelinePassPlugin<SkinLightPass, 'skinLight'> {
         uuid: SkinPlugin.PluginType,
         extraUniforms: {...this._uniforms},
         isCompatible: material => (material as PhysicalMaterial).isPhysicalMaterial,
-        computeCacheKey: material => this._isActive(material) ? 'skin' + (material.userData._skin!.uvChannel ?? 0) : '0',
+        computeCacheKey: material => this._isActive(material) ? 'skin' + (material.userData._skin!.uvChannel ?? 0) + (material.userData._skin!.detailMap ? 'd' : '') : '0',
         parsVertexSnippet: (_, material) => !this._isActive(material) ? '' : skinUvAttribute(uvNameOf(material!)) + 'varying vec2 vSkinUv;\n',
         parsFragmentSnippet: (_, material) => !this._isActive(material) ? '' : diffusePars,
+        ownedDefines: ['SKIN_DETAIL_MAP'],
         shaderExtender: (shader, material) => {
             if (!this._isActive(material)) return
             const chunk = RenderManager.ShaderChunk
+            if (material.userData._skin!.detailMap) shader.defines = {...shader.defines, ['SKIN_DETAIL_MAP']: ''}
             shader.vertexShader = shaderReplaceString(shader.vertexShader, '#include <fog_vertex>', `\nvSkinUv = ${uvNameOf(material)};\n`, {append: true})
 
             // another extension can have put a chunk in place of its include already
@@ -252,12 +273,12 @@ export class SkinPlugin extends PipelinePassPlugin<SkinLightPass, 'skinLight'> {
                 'reflectedLight.directSpecular += directLight.color * skinSpecular( directLight.direction, geometryViewDir, geometryNormal, material );')
             f = shaderReplaceString(f, 'void RE_Direct_RectArea_Physical(', rectSpecularPars + '\n', {prepend: true})
             f = shaderReplaceString(f, 'reflectedLight.directSpecular += lightColor * fresnel * LTC_Evaluate( normal, viewDir, position, mInv, rectCoords );',
-                `reflectedLight.directSpecular += lightColor * mix( fresnel * LTC_Evaluate( normal, viewDir, position, mInv, rectCoords ),
-                    skinRectLobe( skinWideNormal, viewDir, position, min( roughness + skinLobe.x, 1. ), material.specularColor, rectCoords ), skinLobe.y );`)
+                `reflectedLight.directSpecular += lightColor * mix( skinRectLobe( skinNarrowNormal, viewDir, position, roughness, material.specularColor, rectCoords ),
+                    skinRectLobe( skinWideNormal, viewDir, position, skinWideRoughness, material.specularColor, rectCoords ), skinWideShare );`)
             f = shaderReplaceString(f, 'radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );',
-                `radiance += mix( getIBLRadiance( geometryViewDir, geometryNormal, material.roughness ),
-                    getIBLRadiance( geometryViewDir, skinWideNormal, min( material.roughness + skinLobe.x, 1. ) ), skinLobe.y );`)
-            f = shaderReplaceString(f, 'IncidentLight directLight;', 'skinWideNormal = normalize( mix( normal, nonPerturbedNormal, skinLobe.z ) );\n', {prepend: true})
+                `radiance += mix( getIBLRadiance( geometryViewDir, skinNarrowNormal, material.roughness ),
+                    getIBLRadiance( geometryViewDir, skinWideNormal, skinWideRoughness ), skinWideShare );`)
+            f = shaderReplaceString(f, 'IncidentLight directLight;', specularSetup + '\n', {prepend: true})
 
             // in front of what other extensions put at the marker, like the ambient occlusion
             shader.fragmentShader = shaderReplaceString(f, '#glMarker beforeModulation', diffusePatch + '\n', {prepend: true})
@@ -275,7 +296,8 @@ export class SkinPlugin extends PipelinePassPlugin<SkinLightPass, 'skinLight'> {
                 const [r, g, b] = this._getWeights(skin)
                 u.skinWeights.value.forEach((w, i) => w.set(r[i], g[i], b[i]))
             }
-            u.skinLobe.value.set(skin.wideRoughness ?? SKIN_DEFAULTS.wideRoughness, skin.wideShare ?? SKIN_DEFAULTS.wideShare, skin.wideSmooth ?? SKIN_DEFAULTS.wideSmooth)
+            u.skinLobe.value.set(skin.wideRoughness ?? SKIN_DEFAULTS.wideRoughness, skin.wideShare ?? SKIN_DEFAULTS.wideShare, skin.wideSmooth ?? SKIN_DEFAULTS.wideSmooth, skin.poreHighlight ?? SKIN_DEFAULTS.poreHighlight)
+            u.skinDetailMap.value = skin.detailMap ?? null
             // three.js uploads the uniforms of a material when another one was drawn before it: a second mesh with the same
             // material needs the upload for its own light map
             if (this._lastObject.get(material) !== object) {
@@ -314,6 +336,8 @@ export class SkinPlugin extends PipelinePassPlugin<SkinLightPass, 'skinLight'> {
                 {type: 'number', label: 'Real size (mm, 0: auto)', hidden, property: () => [state(), 'realSize']},
                 {type: 'slider', label: 'Wide lobe', bounds: [0, 1], hidden, property: () => [state(), 'wideShare']},
                 {type: 'slider', label: 'Wide roughness', bounds: [0, 0.6], hidden, property: () => [state(), 'wideRoughness']},
+                {type: 'slider', label: 'Pores in highlight', bounds: [0, 3], hidden, property: () => [state(), 'poreHighlight']},
+                {type: 'image', label: 'Detail map', hidden, property: () => [state(), 'detailMap']},
                 {type: 'slider', label: 'Wide smoothness', bounds: [0, 1], hidden, property: () => [state(), 'wideSmooth']},
                 {type: 'dropdown', label: 'UV set', hidden, property: () => [state(), 'uvChannel'], children: [0, 1, 2, 3].map(value => ({label: value.toString(), value}))},
             ],
