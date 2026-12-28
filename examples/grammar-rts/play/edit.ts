@@ -21,7 +21,13 @@ export class Edit {
     get steps() { return this._back.length }
     undo() { const f = this._back.pop(); f?.(); this._shown(); return !!f }
     forget() { this._back = [] }
-    private _did(back: () => void) { this._back.push(back); if (this._back.length > 200) this._back.shift(); this._shown() }
+    /** all that is done from now on is one step, until `end`; and what it changed is only shown when asked for */
+    private _bundle: (() => void)[] | null = null
+    begin() { this._bundle = [] }
+    /** whether anything was done */
+    end(): boolean { const all = this._bundle; this._bundle = null; if (all?.length) this._did(() => { while (all.length) all.pop()!() }); return !!all?.length }
+    refresh() { this._shown() }
+    private _did(back: () => void) { if (this._bundle) { this._bundle.push(back); return } this._back.push(back); if (this._back.length > 200) this._back.shift(); this._shown() }
     private _shown() { this._w.updatePop(); this._w.updateVision(); this._play.step(0) }
 
     /** what has a number */
@@ -73,10 +79,11 @@ export class Edit {
     }
     /** put back just as it was, its number too */
     private _again(b: Building) { this._w.insertBuilding(b) }
-    build(type: BuildingType, x: number, z: number, rot = 0, owner = 0): number | string {
+    build(type: BuildingType, x: number, z: number, rot = 0, owner = 0, seed?: number): number | string {
         const f = this.fit(type, x, z, rot, owner)
         if (f.no) return f.no
         const back = this._clear(f), b = this._put(type, f, rot, owner)
+        if (seed !== undefined) b.seed = seed
         this._did(() => { this._w.takeAway(b); back() })
         return b.id
     }
@@ -156,8 +163,19 @@ export class Edit {
     }
 
     // ── people and nature
-    person(kind: Kind, x: number, z: number, owner = 0): number {
+    /** whether somebody can stand there, or something grow (null), or what is in the way */
+    room(x: number, z: number, /** nothing else grows so near (metres) */ apart = 0): string | null {
+        const w = this._w, h = this._half, i = Math.floor((x + h) / TILE), j = Math.floor((z + h) / TILE)
+        if (i < 1 || j < 1 || i > w.map.w - 2 || j > w.map.w - 2) return 'That is the edge of the land'
+        if (w.occupied[j * w.map.w + i]) return 'Something stands there'
+        if (this._play.shut?.(x, z)) return 'It is too steep or wet here'
+        return apart && this._play.state.sources.some(s => s.left > 0 && Math.abs(s.x - x) < apart && Math.hypot(s.x - x, s.z - z) < apart) ? 'Something grows there' : null
+    }
+    person(kind: Kind, x: number, z: number, owner = 0, turn = 0): number | string {
+        const no = this.room(x, z)
+        if (no) return no
         const u = this._w.spawnUnit(owner, UNIT_OF[kind] as UnitType, x + this._half, z + this._half)
+        u.angle = turn
         this._did(() => this._w.takeAway(u))
         return u.id
     }
@@ -174,8 +192,8 @@ export class Edit {
         this._nature.take(part)
         return () => { this._w.insertNode(it); this._play.state.sources.splice(k, 0, s); this._nature.back(part) }
     }
-    grow(kind: Gives, x: number, z: number, shape = 0, look?: string): number {
-        const r = Math.random, n = this._putNature({kind, x, z, size: +(0.9 + r() * 0.35).toFixed(2), turn: +(r() * 6.28).toFixed(2), shape, ...look ? {look} : {}})
+    grow(kind: Gives, x: number, z: number, shape = 0, look?: string, size = +(0.9 + Math.random() * 0.35).toFixed(2), turn = +(Math.random() * 6.28).toFixed(2)): number {
+        const n = this._putNature({kind, x, z, size, turn, shape, ...look ? {look} : {}})
         this._did(() => this._takeNature(n))
         return n.it.id
     }

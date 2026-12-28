@@ -14,13 +14,15 @@ import {Land} from './land.js'
 
 /** metres from the water's edge as far as `near` tells */
 export const REACH = 9
-export const TOOLS = {dig: 'Dig', raise: 'Raise', sand: 'Sand', grass: 'Grass', path: 'Path', road: 'Road', terrace: 'Terrace', cut: 'Cut', sow: 'Sow', stream: 'Stream'} as const
+export const TOOLS = {dig: 'Dig', raise: 'Raise', sand: 'Sand', grass: 'Grass', path: 'Path', road: 'Road', terrace: 'Terrace', pond: 'Pond', cut: 'Cut', sow: 'Sow', stream: 'Stream'} as const
 export type Tool = keyof typeof TOOLS
+/** what a brush does as it goes; the others are made when the line is drawn */
+export type Brush = Exclude<Tool, 'stream' | 'terrace' | 'pond'>
 /** `at`: x, z, x, z …, metres; `wide`: across, metres */
 export interface Stroke {tool: Tool, at: number[], wide: number}
 /** growing crops keep the time they were sown in ticks of so many seconds, of which there are 128; they are ripe after `RIPE` seconds */
 export const TICK = 0.5, RIPE = 9
-type Rect = [i0: number, j0: number, i1: number, j1: number]
+export type Rect = [i0: number, j0: number, i1: number, j1: number]
 
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
 /** how much one pass of the brush digs or raises (metres), and the most of it */
@@ -75,7 +77,7 @@ export class GroundState {
     }
 
     /** One touch of a brush, `wide` across. What it changed: the samples, and whether the heights are among it */
-    dab(tool: Exclude<Tool, 'stream' | 'terrace'>, x: number, z: number, wide: number, /** now, in ticks; none: what is sown is ripe */ tick?: number): {rect: Rect, heights: boolean} {
+    dab(tool: Brush, x: number, z: number, wide: number, /** now, in ticks; none: what is sown is ripe */ tick?: number): {rect: Rect, heights: boolean} {
         const {land, n} = this, r = wide / 2, reach = tool === 'sand' || tool === 'grass' ? r + 3 : tool === 'sow' || tool === 'cut' ? r + 1 : r * 1.35, rect = this.rect(x - reach, z - reach, x + reach, z + reach), half = land.like.size / 2
         for (let j = rect[1]; j <= rect[3]; j++) for (let i = rect[0]; i <= rect[2]; i++) {
             const k = j * n + i, d = Math.hypot(i / Land.FINE - half - x, j / Land.FINE - half - z)
@@ -102,6 +104,12 @@ export class GroundState {
 
     /** water stands so high at a sample */
     level(k: number, high: number) { this._levels[k] = DataUtils.toHalfFloat(high); this.wet = true }
+    /** how high the water stands at a place (null: it is dry) */
+    waterAt(x: number, z: number): number | null {
+        if (!this.wet) return null
+        const [i, j] = this.rect(x, z, x, z), k = j * this.n + i, high = DataUtils.fromHalfFloat(this._levels[k])
+        return high > -90 && this.land.samples[k * 2] < high - 0.02 ? high : null
+    }
     /** a sheet of water over a square: wherever the land lies lower, or hardly higher */
     flood(x: number, z: number, side: number, high: number) {
         const [i0, j0, i1, j1] = this.rect(x - side / 2, z - side / 2, x + side / 2, z + side / 2), h = this.land.samples

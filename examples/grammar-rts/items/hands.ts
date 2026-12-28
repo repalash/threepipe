@@ -179,7 +179,9 @@ export class Hands {
     }
     siteAt(x: number, z: number) {
         const s = this.site, {game} = this._d, {play} = game
-        if (!s || s.type === 'wall') return
+        if (!s) return
+        // (a wall is drawn: until one begins a step of it hangs there)
+        if (s.type === 'wall') { if (!this._drawing) game.site('wall', play.fit('wall', x, z, 0)); return }
         const t = play.state.town, along = s.type === 'gate' ? play.gateAlong(x, z) : null, rot = s.turned || !t ? s.rot : along ?? faceRot(x, z, t.x, t.z)
         Object.assign(s, {x, z, rot, fit: play.fit(s.type, x, z, rot)})
         game.site(s.type, s.fit, rot)
@@ -187,11 +189,12 @@ export class Hands {
     }
     turn() { const s = this.site; if (s && s.type !== 'wall') { s.turned = true; s.rot = (s.rot + 1) % 4; if (!TOUCH || s.put) this.siteAt(s.x, s.z) } }
     /** `more`: another of the same after it */
-    here(more = false) { const s = this.site, {play} = this._d.game; if (!s || TOUCH && !s.put) return; if (play.build(s.type, s.x, s.z, s.rot, more)) { if (more) this.siteAt(s.x, s.z); else this.choose(null) } this._d.face().draw() }
+    here(more = false) { const s = this.site, {play} = this._d.game; if (!s || TOUCH && !s.put) return; if (play.build(s.type, s.x, s.z, s.rot, more, this._d.game.town.seed)) { if (more) this.siteAt(s.x, s.z); else this.choose(null) } this._d.face().draw() }
     /** a wall, on to where the pointer is */
     private _wallTo(cx: number, cy: number) {
         const p = this.ground(cx, cy), end = this._points.at(-1), s = this.site, {game} = this._d
         if (!s || !p || end && Math.hypot(p.x - end[0], p.z - end[1]) < 1.2) return
+        if (!this._points.length) game.site(null)
         this._points.push([p.x, p.z])
         const w = game.play.wall(this._points), n = w.steps.filter(q => q.ok).length
         s.fit = {...s.fit, no: w.no}
@@ -286,11 +289,16 @@ export class Hands {
             return
         }
         if (d) {
+            // (pressed and drawn: it stays there and looks to where one draws)
+            if (d.button === 0 && this.site && this.site.type !== 'wall' && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 22) {
+                const a = this.ground(d.x, d.y), b = this.ground(e.clientX, e.clientY)
+                if (a && b) { this.site.turned = true; this.site.rot = faceRot(a.x, a.z, b.x, b.z); this.siteAt(a.x, a.z) }
+            }
             if (d.button === 0 && !this.site && !this.attacking && Math.hypot(e.clientX - d.x, e.clientY - d.y) > MOVED) { if (!this._box) this._begin(d.x, d.y); this._draw(e.clientX, e.clientY) }
             return
         }
         if (e.target !== this._d.canvas || !this._d.playing() || e.buttons) { if (this._d.game.hover) { this._d.game.hover = null; this._d.again() } return }
-        if (this.site) { const p = this.ground(e.clientX, e.clientY); if (p && this.site.type !== 'wall') this.siteAt(p.x, p.z); this._d.canvas.style.cursor = 'crosshair'; return }
+        if (this.site) { const p = this.ground(e.clientX, e.clientY); if (p) this.siteAt(p.x, p.z); this._d.canvas.style.cursor = 'crosshair'; return }
         // (over something: it is marked, and the pointer tells what an order would do; not at every move)
         if (performance.now() - this._hovered < 60) return
         this._hovered = performance.now()
@@ -311,7 +319,7 @@ export class Hands {
         if (d.button === 2) { if (moved) return; if (this.site || this.attacking) this.back(); else this.order(e.clientX, e.clientY, e.shiftKey); return }
         if (d.button !== 0) return
         if (this._drawing) { if (moved || this._drawing.open) this._wallEnd(); else this._drawing.open = true; return }
-        if (this.site) { const p = this.ground(e.clientX, e.clientY); if (p) { this.siteAt(p.x, p.z); this.here(e.shiftKey) } return }
+        if (this.site) { const p = this.ground(d.x, d.y); if (p) { this.siteAt(p.x, p.z); this.here(e.shiftKey) } return }
         if (this.attacking) { this.order(e.clientX, e.clientY, e.shiftKey); return }
         if (this._box) { this._end(e.clientX, e.clientY, e.shiftKey); return }
         this.pick(e.clientX, e.clientY, e.shiftKey)

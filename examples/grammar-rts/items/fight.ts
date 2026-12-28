@@ -2,6 +2,7 @@ import {BoxGeometry, BufferGeometry, type Camera, CanvasTexture, IcosahedronGeom
 import type {House, Match, Person} from '../play/match.js'
 import {joined, type Piece, pieces} from './buildings.js'
 import {paint} from './general.js'
+import type {Air} from './hanging.js'
 import {KIND} from '../looklab/style.js'
 import {inColour, siegeEngine} from './older.js'
 import {sketches, sketchOf} from './sketch.js'
@@ -68,7 +69,7 @@ export class Fight {
     }
 
     /** Everything as it is now; whether there was anything */
-    draw(play: Match, height: (x: number, z: number) => number, camera: Camera, paper: (item: string) => boolean) {
+    draw(play: Match, height: (x: number, z: number) => number, camera: Camera, paper: (item: string) => boolean, /** those in the air */ air: Air[] = []) {
         const s = play.state, down = v.set(0, 0, 1)
         // in the air
         let arrows = 0, stones = 0
@@ -78,9 +79,10 @@ export class Fight {
         }
         for (const [m, n] of [[this._arrows, arrows], [this._stones, stones]] as const) { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true }
         // engines
-        const all = [...s.people, ...s.foes].filter(p => p.kind === 'battering-ram' || p.kind === 'stone-thrower'), here = new Set(all.map(p => p.id))
+        const hangs = air.find(a => !a.id), all = [...s.people, ...s.foes, ...hangs ? [play.likeness(hangs.kind, hangs.owner, 0)] : []].filter(p => p.kind === 'battering-ram' || p.kind === 'stone-thrower'), here = new Set(all.map(p => p.id))
         for (const [id, e] of this._shown) if (!here.has(id)) { e.root.removeFromParent(); this._shown.delete(id) }
-        for (const p of all) this._engine(p, height(p.x, p.z), paper(p.kind))
+        const flown = new Map(air.map(a => [a.id, a]))
+        for (const p of all) this._engine(p, height(p.x, p.z), paper(p.kind), flown.get(p.id))
         this._bars(s.people, s.foes, [...s.houses, ...s.theirs], s.picked, s.pickedHouse, s.time, height, camera)
     }
 
@@ -128,7 +130,7 @@ export class Fight {
             return {moves: g.moves, made, pivot: g.pivot}
         })}
     }
-    private _engine(p: Person, y: number, paper: boolean) {
+    private _engine(p: Person, y: number, paper: boolean, air?: Air) {
         const age = Math.max(2, p.age), key = `${p.kind} ${age} ${JSON.stringify(this._table.get(p.kind).settings?.wear)}`, e = this._engines.get(key)
         if (!e) { this._engines.set(key, this._make(p.kind, age).then(r => { this._engines.set(key, r); return r })); return }
         if (e instanceof Promise) return
@@ -140,8 +142,7 @@ export class Fight {
             this._shown.set(p.id, s = {key: look, root, parts})
             this.root.add(root)
         }
-        s.root.position.set(p.x, y, p.z)
-        s.root.rotation.y = p.angle
+        if (air) { air.root.updateMatrix(); m4.copy(air.root.matrix).multiply(new Matrix4().makeRotationY(air.angle)).decompose(s.root.position, s.root.quaternion, s.root.scale) } else { s.root.position.set(p.x, y, p.z); s.root.rotation.set(0, p.angle, 0); s.root.scale.setScalar(1) }
         const fights = p.doing === 'fight', t = p.since, back = fights ? t < 0.6 ? t / 0.6 * 0.5 : Math.max(0, 0.5 - (t - 0.6) * 4) : 0, every = this._table.number(p.kind, 'every'), thrown = fights ? t < 0.35 ? ease(t / 0.35) : Math.max(0, 1 - (t - 0.35) / Math.max(0.5, every - 0.8)) : 0
         e.parts.forEach((q_, k) => {
             const o = s.parts[k]

@@ -48,6 +48,7 @@ export const ICONS: Record<string, string> = {
     demolish: svg('<path d="M3.5 21V10.5l6.5-5.5 6.5 5.5V21z" fill="currentColor" fill-opacity=".22"/><path d="M10 5l-1.3 5 3 3-2 4 1 4"/><path d="M18 4l3 2M19 9h3M18 13.5l3 1.5" stroke-width="1.3"/>'),
     confirm: svg('<circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".15"/><path d="M7.5 12.5l3 3 6-6.5" stroke-width="2.2"/>'),
     cancel: svg('<circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".15"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7" stroke-width="2"/>'),
+    turn: svg('<path d="M19.5 12a7.5 7.5 0 1 1-2.4-5.5"/><path d="M19.8 3.4v4.4h-4.4"/>'),
     back: svg('<path d="M15 5l-7 7 7 7"/>'),
     shelter: svg('<path d="M3 11l9-7 9 7"/><path d="M5 9.6V20h14V9.6"/><path d="M6.5 15h8M11.5 12l3 3-3 3" stroke-width="1.8"/>'),
     unshelter: svg('<path d="M3 11l9-7 9 7"/><path d="M5 9.6V20h9M19 9.6V12"/><path d="M11 16h11M19 13l3 3-3 3" stroke-width="1.8"/>'),

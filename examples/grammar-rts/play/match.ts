@@ -478,6 +478,12 @@ export class Match {
     get kinds(): BuildingType[] { return [...this._has('town-centre') && this._on('winning-rule') && !this._hall ? ['hall' as const] : [], ...BUILT.filter(t => this._has(ITEM_OF[t]))] }
     costOf(type: BuildingType): Cost { return this.world.costOf(0, type) }
     /** A wall drawn from place to place: its steps on the map (two metres each), which of them can be, what it costs, and why it cannot */
+    /** the squares a line goes over, one after another: their middles (metres) */
+    along(points: [x: number, z: number][]): [x: number, z: number][] {
+        const w = this.world, h = this._half, c = (v: number) => Math.min(w.map.w - 2, Math.max(1, Math.floor((v + h) / TILE))), path: [number, number][] = [], was = new Set<string>()
+        for (const [k, [x, z]] of points.entries()) { const at: [number, number] = [c(x), c(z)], from = path.at(-1); if (!k) path.push(at); else if (from) path.push(...lineTiles(...from, ...at).slice(1)) }
+        return path.filter(p => { const key = p.join(); if (was.has(key)) return false; was.add(key); return true }).map(([x, z]) => [(x + 0.5) * TILE - h, (z + 0.5) * TILE - h])
+    }
     wall(points: [x: number, z: number][]): {steps: {x: number, z: number, ok: boolean}[], cost: Cost, no: string | null, path: [number, number][]} {
         const w = this.world, h = this._half, c = (v: number) => Math.min(w.map.w - 2, Math.max(1, Math.floor((v + h) / TILE)))
         let path: [number, number][] = []
@@ -565,13 +571,13 @@ export class Match {
     gives: (kind: Gives) => Pick<Source, 'item' | 'what' | 'left' | 'wide'> = () => { throw new Error('the page says what nature gives') }
     nameOf(type: BuildingType) { return ITEM_OF[type].replace(/-/g, ' ') }
     /** building-rule 1 and 2: paid, marked out, and those picked go and build it (nobody picked: the nearest who has nothing to do, or the nearest) */
-    build(type: BuildingType, x: number, z: number, rot = 0, queue = false): boolean {
+    build(type: BuildingType, x: number, z: number, rot = 0, queue = false, seed?: number): boolean {
         const f = this.fit(type, x, z, rot)
         if (f.no) { this.say(f.no); return false }
         const ids = this._builders(f.x, f.z, 1), tx = Math.round((f.x + this._half - f.wide / 2) / TILE), tz = Math.round((f.z + this._half - f.deep / 2) / TILE), a = Math.round(f.wide / TILE)
         // (a gate takes the place of the wall it goes into)
         if (type === 'gate') { this._mine = true; this.world.obey({c: 'delete', p: 0, ids: this.world.wallsOn(0, Array.from({length: a * Math.round(f.deep / TILE)}, (_, k) => (tz + Math.floor(k / a)) * this.world.map.w + tx + k % a))}) }
-        this.world.obey({c: 'build', p: 0, ids, type, tx, tz, rot, queue})
+        this.world.obey({c: 'build', p: 0, ids, type, tx, tz, rot, queue, seed})
         this._show(0)
         return true
     }
@@ -671,6 +677,10 @@ export class Match {
     private _mineIs(id: number) { return this.world.units.get(id)?.owner === 0 }
     private _yielded = false
     /** the colour of a player (null: one's own, by the table) */
+    /** what a building put there now would look like, all of it standing */
+    looksOf(type: BuildingType, owner = 0): Record<string, number> { return this.world.grammarParams({type, owner, hp: 1, maxHp: 1, done: true, builtAt: this.world.time, level: 0, stone: 0, food: type === 'farm' ? 1e9 : 0, ripen: 0.6, links: [0, 0, 0, 0]} as unknown as Building) }
+    /** somebody who is not in the game yet, as they would be */
+    likeness(kind: Kind, owner: number, id: number): Person { return {id, kind, x: 0, z: 0, angle: 0, doing: 'stand', gone: 0, job: null, at: null, idle: false, health: 1, hitAt: -99, since: 0, foe: owner !== 0, owner, colour: this.colourOf(owner), age: this.world.players[owner]?.age ?? 0, carrying: null, work: null, why: ''} }
     colourOf(owner: number): string | null { return owner === 0 ? null : this._begun.rivals?.[owner - 1]?.colour ?? WILD }
     /** given up: the game is over */
     /** a won game goes on, in peace */

@@ -310,7 +310,7 @@ export type Command =
     | {c: 'smart', p: number, ids: number[], x: number, z: number, target?: number, queue?: boolean}
     | {c: 'gather', p: number, ids: number[], target: number, queue?: boolean}
     | {c: 'attack', p: number, ids: number[], target: number, queue?: boolean}
-    | {c: 'build', p: number, ids: number[], type: BuildingType, tx: number, tz: number, rot?: number, queue?: boolean}
+    | {c: 'build', p: number, ids: number[], type: BuildingType, tx: number, tz: number, rot?: number, queue?: boolean, /** which of its kind's looks */ seed?: number}
     | {c: 'wall', p: number, ids: number[], from: [number, number], to: [number, number], queue?: boolean, path?: [number, number][]}
     /** a drawn lot: a field on the tiles of a drawn island (its outline the field's), or a house on the largest rectangle in them */
     | {c: 'lot', p: number, ids: number[], type: 'farm' | 'house', cells: number[], outline?: [number, number][], queue?: boolean}
@@ -488,6 +488,21 @@ export class World {
             part[from] = ++n
             while (l.length) { const k = l.pop()!, x = k % w; for (const q of [x ? k - 1 : -1, x < w - 1 ? k + 1 : -1, k - w, k + w]) if (q >= 0 && q < part.length && !part[q] && open(q)) { part[q] = n; l.push(q) } }
         }
+    }
+    /** the land was changed by hand (a pond was dug, a stream drawn): what each tile is now; those who walk go by it */
+    relay(of: (tile: number, was: number) => number) {
+        const {ground} = this.map, shut = (g: number) => g === Ground.Water || g === Ground.Rock
+        let some = false
+        for (let i = 0; i < ground.length; i++) {
+            const g = of(i, ground[i]), was = ground[i]
+            if (g === was) continue
+            ground[i] = g
+            if (shut(g) === shut(was)) continue
+            some = true
+            if (shut(g)) this._block(i, BLOCK_TERRAIN)
+            else this._squares(i, k => { this.grid.block[k] &= ~BLOCK_TERRAIN; if (this.shapes.shut?.((k % this.grid.w + 0.5) * this._cell, (Math.floor(k / this.grid.w) + 0.5) * this._cell)) this.grid.block[k] |= BLOCK_TERRAIN })
+        }
+        if (some && this._part) this._parts()
     }
     /** where someone at a place gets to who is sent to another: there, or, over water or behind rock, the nearest place to it that can be walked to (metres) */
     reachable(fromX: number, fromZ: number, x: number, z: number): [number, number] {
@@ -1020,6 +1035,8 @@ export class World {
             if (!this.canPlace(c.p, c.type, c.tx, c.tz, c.rot ?? 0).ok) break
             const b = this.placeBuilding(c.p, c.type, c.tx, c.tz, c.rot ?? 0)
             if (!b) break
+            // (the very one that hung from the hand)
+            if (c.seed !== undefined) b.seed = c.seed
             this._pay(c.p, cost)
             b.paid = cost
             for (const u of builders) this._give(u, {kind: 'build', target: b.id}, !!c.queue)

@@ -248,7 +248,7 @@ async function init() {
         if (tool === 'move' || e.button || e.ctrlKey) return
         if (tool === 'place') { const p = under(e); if (p) { e.stopImmediatePropagation(); if (held.state === 'held') held.to(p.x, p.z); else if (!next) void hold(p.x, p.z); setting = e.pointerType !== 'mouse' || held.state === 'held' ? e.pointerId : null; controls.on = false } return }
         // (a second finger: it was the view one meant)
-        if (drawing !== null) { if (tool !== 'stream' && tool !== 'touch' && tool !== 'terrace') field.lift(); frame(); rest(); return }
+        if (drawing !== null) { if (tool !== 'stream' && tool !== 'pond' && tool !== 'touch' && tool !== 'terrace') field.lift(); frame(); rest(); return }
         const p = under(e)
         if (!p) return
         e.stopImmediatePropagation()
@@ -259,7 +259,7 @@ async function init() {
         if (tool === 'touch') { finger = [p.x, p.z, 1]; return }
         if (tool === 'terrace') return
         // (a stream shows as one draws it: its line dug a little, until the water comes)
-        field.paint(tool === 'stream' ? 'path' : tool, tool === 'stream' ? Math.max(1, wide() * 0.5) : wide(), p.x, p.z)
+        field.paint(tool === 'stream' || tool === 'pond' ? 'path' : tool, tool === 'stream' || tool === 'pond' ? Math.max(1, wide() * 0.5) : wide(), p.x, p.z)
     }, {capture: true})
     addEventListener('pointermove', e => {
         const r = canvas.getBoundingClientRect(), px = r.height / (2 * cam.position.distanceTo(cam.target) * Math.tan((cam.fov ?? 20) * Math.PI / 360))
@@ -272,7 +272,7 @@ async function init() {
         if (tool === 'touch') { finger = [p.x, p.z, 1]; return }
         line.push(p.x, p.z)
         if (tool === 'terrace') { const [a, b] = line; frame(a, b, p.x, p.z); return }
-        field.paint(tool === 'stream' ? 'path' : tool, tool === 'stream' ? Math.max(1, wide() * 0.5) : wide(), p.x, p.z)
+        field.paint(tool === 'stream' || tool === 'pond' ? 'path' : tool, tool === 'stream' || tool === 'pond' ? Math.max(1, wide() * 0.5) : wide(), p.x, p.z)
     })
     let setting: number | null = null, asking = false
     const end = (e: PointerEvent) => {
@@ -282,7 +282,7 @@ async function init() {
         if (tool === 'touch') { rest(); return }
         if (tool === 'terrace') { frame(); say(field.stroke({tool, wide: 1, at: [at[0], at[1], at[at.length - 2], at[at.length - 1]]}) ? '' : 'Draw a longer line for a terrace.'); rest(); return }
         field.lift()
-        if (tool === 'stream') {
+        if (tool === 'stream' || tool === 'pond') {
             // the mark it was drawn with goes, the stream comes
             field.back()
             say(field.stroke({tool, wide: wide(), at}) ? '' : 'A stream needs a longer line.')

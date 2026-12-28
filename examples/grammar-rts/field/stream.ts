@@ -2,6 +2,7 @@ import {fording, type River} from '../play/big.js'
 import {BufferGeometry, Color, Float32BufferAttribute, type IMaterial, InstancedBufferAttribute, InstancedMesh, type MaterialExtension, Matrix4, Mesh, Object3D, PhysicalMaterial, Quaternion, Vector3} from 'threepipe'
 import {random} from '../looklab/plants.js'
 import {dressMaterial, KIND} from '../looklab/style.js'
+import {type Pond, sheet, shore} from './pond.js'
 import {block} from './block.js'
 import {dryTuft} from './dry.js'
 import {Land} from './land.js'
@@ -27,8 +28,25 @@ export interface Course {
 }
 const STEP = 0.5
 
-/** The course of a line drawn on a land: its corners rounded, from its higher end to its lower, its level never rising */
-export function course(at: number[], wide: number, height: (x: number, z: number) => number): Course | null {
+/** Without its loops: where a line comes near to where it was before, the water goes straight on. What is left of it */
+function straight(all: [number, number][], near: number): [number, number][] {
+    let cut = false
+    const out: [number, number][] = [], cells = new Map<string, number[]>(), key = (x: number, z: number) => Math.floor(x / near) + ',' + Math.floor(z / near)
+    for (const [x, z] of all) {
+        let met = -1
+        for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const k of cells.get(key(x + a * near, z + b * near)) ?? []) if (k < out.length && (met < 0 || k < met) && (out.length - k) * STEP > near * 2.6 && out[k] && Math.hypot(out[k][0] - x, out[k][1] - z) < near) met = k
+        if (met >= 0) { out.length = met + 1; cut = true }
+        const k = out.push([x, z]) - 1, c = key(x, z), l = cells.get(c)
+        if (l) l.push(k); else cells.set(c, [k])
+    }
+    // (where it was cut it turns too sharply)
+    if (cut) for (let turn = 0; turn < 6; turn++) for (let k = 2; k < out.length - 2; k++) out[k] = [(out[k - 2][0] + out[k - 1][0] + out[k][0] * 2 + out[k + 1][0] + out[k + 2][0]) / 6, (out[k - 2][1] + out[k - 1][1] + out[k][1] * 2 + out[k + 1][1] + out[k + 2][1]) / 6]
+    return out
+}
+
+/** The course of a line drawn on a land: its corners rounded, from its higher end to its lower, its level never rising. `water`:
+ * how high water stands at a place already: it ends where it runs into that, and does not run over itself */
+export function course(at: number[], wide: number, height: (x: number, z: number) => number, water?: (x: number, z: number) => number | null): Course | null {
     let p: [number, number][] = []
     for (let k = 0; k < at.length; k += 2) if (!p.length || Math.hypot(at[k] - p[p.length - 1][0], at[k + 1] - p[p.length - 1][1]) > 0.8) p.push([at[k], at[k + 1]])
     if (p.length < 3) return null
@@ -37,18 +55,29 @@ export function course(at: number[], wide: number, height: (x: number, z: number
         return !b ? [a] : k === 0 ? [a, [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]] : [[a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]]
     })
     for (let turn = 0; turn < 4; turn++) p = rounder(p)
-    const out: [number, number][] = [p[0]]
+    let out: [number, number][] = [p[0]]
     let [x, z] = p[0]
     for (const [a, b] of p) for (let d = Math.hypot(a - x, b - z); d >= STEP; d = Math.hypot(a - x, b - z)) { x += (a - x) / d * STEP; z += (b - z) / d * STEP; out.push([x, z]) }
     if (out.length < 6) return null
-    if (height(...out[out.length - 1]) > height(...out[0]) + 0.3) out.reverse()
+    if (water) out = straight(out, wide * 1.15)
+    if (out.length < 6) return null
+    // (one that starts in water runs out of that; one that ends in it, into it)
+    const wets = water ? out.map(q => water(...q)) : [], first = wets[0] ?? null, last = wets[wets.length - 1] ?? null
+    if (first === null && (last !== null ? height(...out[0]) < last : height(...out[out.length - 1]) > height(...out[0]) + 0.3)) { out.reverse(); wets.reverse() }
+    if (water) {
+        const dry = wets.findIndex(v => v === null), from = Math.max(0, dry - 3), to = wets.findIndex((v, k) => k > dry && v !== null)
+        if (dry < 0) return null
+        out = out.slice(from, to < 0 ? undefined : to + 3)
+        wets.splice(0, from)
+        if (out.length < 6) return null
+    }
     const deep = Math.min(2.2, 0.34 + wide * 0.23), under = 0.16, points = out.map(([a, b], k) => {
         const [c, d] = out[Math.max(0, k - 2)], [e, f] = out[Math.min(out.length - 1, k + 2)], l = Math.hypot(e - c, f - d) || 1
         return {x: a, z: b, level: 0, dx: (e - c) / l, dz: (f - d) / l}
     })
     // the lowest ground across it so far down is where its water stands
     let level = Infinity
-    for (const q of points) { for (const s of [-0.5, 0, 0.5]) level = Math.min(level, height(q.x - q.dz * wide * s, q.z + q.dx * wide * s) - under); q.level = level }
+    for (const [k, q] of points.entries()) { const there = wets[k] ?? null; if (there !== null) level = Math.min(level, there); else for (const s of [-0.5, 0, 0.5]) level = Math.min(level, height(q.x - q.dz * wide * s, q.z + q.dx * wide * s) - under); q.level = level }
     // (and it goes down evenly, not in steps)
     for (let turn = 0; turn < 3; turn++) for (let k = points.length - 2; k > 0; k--) points[k].level = Math.min(points[k].level, (points[k - 1].level + points[k].level + points[k + 1].level) / 3 + 0.004)
     for (let k = 1; k < points.length; k++) points[k].level = Math.min(points[k].level, points[k - 1].level)
@@ -157,18 +186,20 @@ const FLOWS = /* glsl */`#include <color_fragment>
     // (it creeps in: thin and torn at its front)
     float torn = labNoise(vec2(vStream.x * 1.1, vStream.y * 2.2));
     if (labDepth < 0.0 || since < 0.9 * torn - 0.3 * labDepth) discard;
-    float t = streamTime, s = vStream.x, a = vStream.y;
+    // (what stands is hardly stirred)
+    float runs = min(1.0, length(vFlow)); vec2 way = vFlow / max(0.001, length(vFlow));
+    float t = streamTime * mix(0.25, 1.0, smoothstep(0.2, 0.9, runs)), s = vStream.x, a = vStream.y;
     labFlow = vec4(s, a, t, 0.35 + 0.65 * vStream.z);
     // where it meets a stone: a bright line about it, and a wake down the stream
     vec2 px = place.xz;
-    float rock = stateAt(px).a, wake = max(stateAt(px - vFlow * 0.45).a * 0.9, max(stateAt(px - vFlow * 0.95).a * 0.7, stateAt(px - vFlow * 1.6).a * 0.5));
+    float rock = stateAt(px).a, wake = runs * max(stateAt(px - way * 0.45).a * 0.9, max(stateAt(px - way * 0.95).a * 0.7, stateAt(px - way * 1.6).a * 0.5));
     float strands = 1.0 - smoothstep(0.05, 0.16, abs(labNoise(vec2(s * 0.9 - t * 1.7, a * 3.4 + 0.8 * labNoise(vec2(s * 0.7 - t, a)))) - 0.5));
     float foam = smoothstep(0.80, 0.92, rock + 0.10 * (labNoise(px * 9.0 + vec2(t, -t)) - 0.5)) * (0.55 + 0.45 * strands);
     foam = max(foam, smoothstep(0.35, 0.75, wake) * strands * 0.75);
     // its edge: a thin line that comes and goes; white where it falls; white at its front while it runs in
     foam = max(foam, (1.0 - smoothstep(0.015, 0.05, labDepth)) * smoothstep(0.35, 0.6, labNoise(vec2(s * 0.8 - t * 0.5, 3.0))) * 0.8);
     // (a few long threads of it drift along anywhere)
-    foam = max(foam, 0.55 * strands * smoothstep(0.60, 0.78, labNoise(vec2(s * 0.16 - t * 0.55, a * 0.8 + 30.0))));
+    foam = max(foam, 0.55 * runs * strands * smoothstep(0.60, 0.78, labNoise(vec2(s * 0.16 - t * 0.55, a * 0.8 + 30.0))));
     foam = max(foam, vStream.z * strands * smoothstep(0.45, 0.7, labNoise(vec2(s * 0.45 - t * 0.9, a * 1.2))) * 0.9);
     foam = max(foam, (1.0 - smoothstep(0.1, 1.1, since)) * (0.4 + 0.6 * strands));
     labFoam = clamp(foam, 0.0, 1.0);
@@ -178,7 +209,7 @@ const FLOWS = /* glsl */`#include <color_fragment>
     labWaterPale = waterPale;
     float fine = 1.0 - smoothstep(0.03, 0.16, fwidth(px.x) + fwidth(px.y));
     vec2 slope = labSlopes(vec2(a * 1.6, s * 1.1), t * (1.1 + vStream.z), fine) * (0.85 + 0.6 * vStream.z) * smoothstep(-0.03, 0.4, labDepth);
-    vec2 tilt = vFlow * slope.y + vec2(-vFlow.y, vFlow.x) * slope.x;
+    vec2 tilt = (way * slope.y + vec2(-way.y, way.x) * slope.x) * mix(0.45, 1.0, runs);
     labWave = vec3(-tilt.x, 1.0, -tilt.y);
     labClearWater = 1.0;
 }`
@@ -201,7 +232,7 @@ export class Streams {
         m.userData.disposeOnIdle = false
         m.userData.renderToGBuffer = false
         ;(m as unknown as IMaterial).registerMaterialExtensions([{
-            extraUniforms: {...this._water_, ...this._state, streamFresh: {value: fresh ? 1 : 0}}, isCompatible: () => true, computeCacheKey: 'field-stream-4', priority: -10,
+            extraUniforms: {...this._water_, ...this._state, streamFresh: {value: fresh ? 1 : 0}}, isCompatible: () => true, computeCacheKey: 'field-stream-5', priority: -10,
             parsVertexSnippet: 'attribute vec4 stream; attribute vec2 flow; varying vec4 vStream; varying vec2 vFlow;',
             parsFragmentSnippet: 'varying vec4 vStream; varying vec2 vFlow; uniform float streamFresh; uniform sampler2D waterBed; uniform vec2 waterFrom; uniform float waterSize, waterClear; uniform vec3 waterDeep, waterPale, waterSand; uniform vec2 borderFrom; uniform float borderSize;' + STATE,
             shaderExtender: (s: {vertexShader: string, fragmentShader: string}) => {
@@ -223,23 +254,11 @@ export class Streams {
 
     clear() { this.courses.length = 0; for (const o of [...this.root.children] as Mesh[]) { o.removeFromParent(); if (o.name === 'Stream') o.geometry.dispose() } }
 
-    /** one more; `fresh`: its water is only coming */
-    add(c: Course, stones: Rock[], state: GroundState, fresh: boolean) {
-        this.courses.push(c)
-        for (const o of this.root.children as Mesh[]) if (o.name === 'Stream') o.material = this._old ??= this._material(false)
-        // A tidal bed is already under the sea mesh, including the whole fork.
-        if (!c.tidal) {
-            const water = new Mesh(ribbon(c), fresh ? this._water ??= this._material(true) : this._old ??= this._material(false))
-            water.name = 'Stream'
-            water.receiveShadow = true
-            water.castShadow = false
-            water.userData.__keepShadowDef = true
-            this.root.add(water)
-        }
-        const m = new Matrix4(), q = new Quaternion(), UP = new Vector3(0, 1, 0), tint = new Color(), other = new Color('#848d80')
+    private _put(fresh: boolean, whole: boolean) {
+        const m = new Matrix4(), q = new Quaternion(), UP = new Vector3(0, 1, 0)
         type Put = <T extends {x: number, z: number}>(all: T[], shapes: BufferGeometry[], material: PhysicalMaterial, each: (o: T) => {x: number, y: number, z: number, turn: number, size: number, high: number, colour: Color, born: number}, shadow: boolean) => void
         // (a long river: by squares, so that only what is in the picture is drawn)
-        const put: Put = (all, shapes, ...more) => { if (c.long < 200) { some(all, shapes, ...more); return } const by = new Map<string, typeof all>(); for (const o of all) { const key = Math.floor(o.x / 44) + ',' + Math.floor(o.z / 44), l = by.get(key); if (l) l.push(o); else by.set(key, [o]) } for (const l of by.values()) some(l, shapes.slice(0, 2), ...more) }
+        const put: Put = (all, shapes, ...more) => { if (whole) { some(all, shapes, ...more); return } const by = new Map<string, typeof all>(); for (const o of all) { const key = Math.floor(o.x / 44) + ',' + Math.floor(o.z / 44), l = by.get(key); if (l) l.push(o); else by.set(key, [o]) } for (const l of by.values()) some(l, shapes.slice(0, 2), ...more) }
         const some: Put = (all, shapes, material, each, shadow) => shapes.forEach((shape, k) => {
             const mine = all.filter((_, i) => i % shapes.length === k)
             if (!mine.length) return
@@ -254,6 +273,63 @@ export class Streams {
             mesh.userData.userSelectable = false
             this.root.add(mesh)
         })
+        return put
+    }
+    /** a pond: its sheet, a few stones, and what grows on its shore once the water has come there */
+    pond(p: Pond, state: GroundState, fresh: boolean) {
+        this._drown(state)
+        for (const o of this.root.children as Mesh[]) if (o.name === 'Stream') o.material = this._old ??= this._material(false)
+        const {land} = state, water = new Mesh(sheet(p, land), fresh ? this._water ??= this._material(true) : this._old ??= this._material(false)), run = 0.6 + p.far / RUNS
+        water.name = 'Stream'
+        water.receiveShadow = true
+        water.castShadow = false
+        water.userData.__keepShadowDef = true
+        this.root.add(water)
+        const put = this._put(fresh, true), all = shore(p, land), r = random(23 + all.length), reeds: Plant[] = [], herbs: Plant[] = [], stones: Rock[] = [], tint = new Color(), other = new Color('#848d80')
+        for (const {x, z} of all) {
+            // (in companies: half of the shore is bare)
+            const thick = Math.max(0, Math.sin(x * 0.42 + z * 0.23) * Math.sin(z * 0.37 - x * 0.19 + 1) * 1.6 + 0.25), at = fresh ? Math.min(1, Math.hypot(x - p.from[0], z - p.from[1]) / p.far) * run : -99, off = () => (r() - 0.5) * 0.9
+            if (r() < thick) reeds.push({x: x + off(), z: z + off(), size: 0.8 + r() * 0.5, high: 0.55 + r() * 0.75, turn: r() * 6.28, tone: r(), born: at + 1.2 + r() * 2})
+            if (r() < 0.35) herbs.push({x: x + off() * 2.6, z: z + off() * 2.6, size: 0.3 + r() * 0.45, high: 0.2 + r() * 0.35, turn: r() * 6.28, tone: r(), born: at + 1 + r()})
+            if (r() < 0.05) { const size = 0.3 + r() * r() * 0.7; stones.push({x: x + off(), z: z + off(), size, high: 0.8 + r() * 0.5, turn: r() * 6.28, tone: r(), y: p.level - size * 0.1 - r() * 0.05}) }
+        }
+        for (const s of stones) state.rock(s.x, s.z, s.size * 0.42)
+        put(stones, this._shapes.stone, this._stone, s => ({...s, high: s.size * s.high, colour: tint.set('#a39c8c').lerp(other, s.tone).clone(), born: -99}), true)
+        this._grow(put, land, reeds, herbs)
+        const u = this.uniforms
+        if (fresh) { u.streamAge.value = 0; u.streamRun.value = run }
+    }
+    /** what grew where there is water now is gone */
+    private _drown(state: GroundState) {
+        const m = new Matrix4(), v = new Vector3()
+        for (const o of this.root.children as InstancedMesh[]) if (o.userData.grows) for (let k = 0; k < o.count; k++) {
+            o.getMatrixAt(k, m)
+            v.setFromMatrixPosition(m)
+            const high = state.waterAt(v.x, v.z)
+            if (high !== null && high - state.land.height(v.x, v.z) > 0.55) { o.setMatrixAt(k, m.makeScale(0, 0, 0).setPosition(v)); o.instanceMatrix.needsUpdate = true }
+        }
+    }
+    private _grow(put: ReturnType<Streams['_put']>, land: Land, reeds: Plant[], herbs: Plant[]) {
+        const [reedy, herby] = this._plants.length ? this._plants : this._plants = [make('Reeds', KIND.plain, this.uniforms), make('Bank herbs', KIND.plain, this.uniforms)]
+        const plant = (a: string, b: string) => (s: Plant) => ({...s, y: land.height(s.x, s.z) - 0.02, colour: new Color(a).lerp(new Color(b), s.tone)})
+        put(reeds, this._shapes.reed, reedy, plant('#4f8f45', '#a9bf56'), true)
+        put(herbs, this._shapes.herb, herby, plant('#3f8a4c', '#8fb84a'), true)
+    }
+    /** one more; `fresh`: its water is only coming */
+    add(c: Course, stones: Rock[], state: GroundState, fresh: boolean) {
+        if (this.root.children.length) this._drown(state)
+        this.courses.push(c)
+        for (const o of this.root.children as Mesh[]) if (o.name === 'Stream') o.material = this._old ??= this._material(false)
+        // A tidal bed is already under the sea mesh, including the whole fork.
+        if (!c.tidal) {
+            const water = new Mesh(ribbon(c), fresh ? this._water ??= this._material(true) : this._old ??= this._material(false))
+            water.name = 'Stream'
+            water.receiveShadow = true
+            water.castShadow = false
+            water.userData.__keepShadowDef = true
+            this.root.add(water)
+        }
+        const put = this._put(fresh, c.long < 200), tint = new Color(), other = new Color('#848d80')
         put(stones, this._shapes.stone, this._stone, s => ({...s, high: s.size * s.high, colour: tint.set('#a39c8c').lerp(other, s.tone).clone(), born: -99}), true)
         // the banks: reeds stand in companies at the water's edge, herbs behind them; each when the water has been there a while
         const r = random(17 + Math.round(c.long)), land = state.land, run = c.long / RUNS, reeds: Plant[] = [], herbs: Plant[] = []
@@ -267,10 +343,7 @@ export class Streams {
                 if (r() < 0.5) { const d = w + 0.35 + r() ** 1.6 * 2.6; herbs.push({x: p.x - p.dz * d * side, z: p.z + p.dx * d * side, size: 0.3 + r() * 0.45, high: 0.2 + r() * 0.35, turn: r() * 6.28, tone: r(), born: at + 1.4 + (d - w) * 0.9 + r()}) }
             }
         })
-        const [reedy, herby] = this._plants.length ? this._plants : this._plants = [make('Reeds', KIND.plain, this.uniforms), make('Bank herbs', KIND.plain, this.uniforms)]
-        const plant = (a: string, b: string) => (s: Plant) => ({...s, y: land.height(s.x, s.z) - 0.02, colour: new Color(a).lerp(new Color(b), s.tone)})
-        put(reeds, this._shapes.reed, reedy, plant('#4f8f45', '#a9bf56'), true)
-        put(herbs, this._shapes.herb, herby, plant('#3f8a4c', '#8fb84a'), true)
+        this._grow(put, land, reeds, herbs)
         const u = this.uniforms
         if (fresh) { u.streamAge.value = 0; u.streamRun.value = run }
     }

@@ -1,18 +1,19 @@
 import {mapKind} from '../play/maps/index.js'
-import {Box3, BoxGeometry, ConeGeometry, Mesh, Object3D, Ray, type ThreeViewer, TorusGeometry, UnlitMaterial, Vector3} from 'threepipe'
+import {Box3, BoxGeometry, ConeGeometry, type Material, Mesh, Object3D, Ray, type ThreeViewer, TorusGeometry, UnlitMaterial, Vector3} from 'threepipe'
 import {both, box, circle, type Outline} from '../field/border.js'
 import type {Field} from '../field/field.js'
 import {Folk, People} from '../field/people.js'
 import {type Given, type Gives, made, type Made, type MadeLike, sizeOf} from '../play/made.js'
 import {type Fit, type House, ITEM_OF, Match, PEOPLES, type People as APeople, type Saved, type Source, type Start, type Standing, type What} from '../play/match.js'
-import type {Edit, Nature} from '../play/edit.js'
+import type {Nature} from '../play/edit.js'
 import {GroundState, type Stroke} from '../field/state.js'
 import type {BuildingType} from '../sim/defs.js'
 import {Ground} from '../sim/map.js'
 import {type AiLevel, type Box, faceRot} from '../sim/world.js'
-import {Buildings} from './buildings.js'
+import {Buildings, NOT_HERE} from './buildings.js'
 import {Fight} from './fight.js'
 import {Fog} from './fog.js'
+import {Hanging, type Hung} from './hanging.js'
 import {OF_GAME, ON_LAND, type Place, PLACES, ROUND, roundEach, THERE, WALKERS, WILD, YARD} from './places.js'
 import {forest} from './forest.js'
 import {kindsOf, speciesLook, speciesOf} from './species.js'
@@ -146,6 +147,13 @@ export class Game {
         _viewer.scene.addObject(this.root as any, {addToRoot: true})
         this.play = new Match((item, key) => _table.number(item, key), (item, key) => _table.choice(item, key), rule => this.has(rule), _table.number('map-shape', 'size'), item => this.has(item))
         this.town = new Buildings(_table, (x, z) => _field.land.height(x, z))
+        this.town.now = type => this.play.looksOf(type)
+        this.root.add(this.hanging.root)
+        this.hanging.landed = (what, x, z) => {
+            const y = this._field.land.height(x, z), wide = 'kind' in what ? 0.6 : 1.4 * what.size
+            this.town.dust.ring(x, y, z, wide, wide, 0, 0.45)
+            this.town.heard('parts' in what && what.parts.length > 1 ? 'rustling-sound' : 'laying-sound', x, z)
+        }
         this.town.changed = () => { this._drawnAt = 0; _viewer.renderManager.resetShadows(); _viewer.setDirty() }
         this.play.gives = kind => { const l = LAND[kind]; return {item: l.item, what: l.what, wide: l.wide, left: _table.number(...l.amount)} }
         this.town.stirred = () => _viewer.renderManager.resetShadows()
@@ -221,11 +229,24 @@ export class Game {
     ground() {
         const w = this.play.world, m = w.map, half = this._field.land.like.size / 2, W = m.w + 1
         for (let z = 0; z <= m.h; z++) for (let x = 0; x <= m.w; x++) m.heights[z * W + x] = this._field.land.height(Math.min(half - 0.01, x * 2 - half), Math.min(half - 0.01, z * 2 - half))
+        this._waters()
         for (const o of this._things.values()) for (const c of o.children) { c.position.y = this._field.land.height(c.position.x, c.position.z); hold(c) }
         this._lots.clear()
         this._drawnAt = 0
         this._own()
         this._replant()
+    }
+    /** where water was let in by hand: deep, nobody walks there; shallow, they wade */
+    private _waded = new Map<number, number>()
+    private _waters() {
+        const w = this.play.world, n = w.map.w, half = this._field.land.like.size / 2, f = this._field, hand = f.strokes.some(s => s.tool === 'stream' || s.tool === 'pond')
+        if (!hand && !this._waded.size) return
+        w.relay((k, now) => {
+            const was = this._waded.get(k) ?? now, x = (k % n + 0.5) * 2 - half, z = (Math.floor(k / n) + 0.5) * 2 - half, high = hand ? f.state.waterAt(x, z) : null
+            if (high === null || was === Ground.Water || was === Ground.Ford) { this._waded.delete(k); return was }
+            this._waded.set(k, was)
+            return high - f.land.height(x, z) > 0.45 ? Ground.Water : Ground.Ford
+        })
     }
     /** which kinds stand there from the start; where no grass grows for all that stands */
     private _inside: string[] = []
@@ -240,8 +261,8 @@ export class Game {
     private _later = 0
     private _replant() { cancelAnimationFrame(this._later); this._later = requestAnimationFrame(() => { this._plant(); this._open(); this._clear(); this._viewer.renderManager.resetShadows(); this._viewer.setDirty() }) }
     /** the land's things for the sandbox: one more, one less */
-    readonly nature: Nature & {grow(e: Edit, kind: Gives, x: number, z: number, look?: string): number, again(): void, sized(part: number, size: number): void, species(): string[]} = {
-        grow: (e, kind, x, z, look) => e.grow(kind, x, z, Math.floor(Math.random() * 3), look),
+    readonly nature: Nature & {/** the looks of these kinds of trees are loaded, whatever their shape: then what is planted is there at once */ ready(species: string[]): Promise<void>, again(): void, sized(part: number, size: number): void, species(): string[]} = {
+        ready: async species => { await Promise.all(species.flatMap(id => [0, 1, 2, 3].map(async n => { const k = `tree.${id}.${n}`; if (!this._looks.has(k)) this._looks.set(k, await speciesLook(pageViewer(), speciesOf(this._table, id, n))) }))) },
         again: () => { this._own(); this._replant() },
         sized: (k, size) => { const own = this._own(), w = this._wild.get(k); own.given[k].size = size; if (w) w.size = size; this._replant() },
         stands: (x, z) => STOOD.filter(id => this.has(id)).flatMap(id => this._all(id).map((p, k) => ({key: id + ':' + k, place: p}))).find(o => Math.hypot(o.place[0] - x, o.place[1] - z) < 6) ?? null,
@@ -346,7 +367,8 @@ export class Game {
         const turned = this.root.visible && !!this._woods?.root.visible && this._woods.update(this._viewer.scene.mainCamera as any)
         if (turned) this._viewer.setDirty()
         const ducks = this._ducks.step(Math.min(0.05, dt)), stirs = this.root.visible && this.town.step(Math.min(0.05, dt), this._viewer.scene.mainCamera.target) || ducks
-        if (this._woods?.step(Math.min(0.05, dt)) || ducks) { this._viewer.renderManager.resetShadows(); this._viewer.setDirty() }
+        const hangs = this.hanging.any && this.hanging.step(Math.min(0.05, dt))
+        if (this._woods?.step(Math.min(0.05, dt)) || ducks || hangs) { this._viewer.renderManager.resetShadows(); this._viewer.setDirty() }
         if (stirs) this._viewer.setDirty()
         if (this._still) { this._deer(now / 1000); return this.root.visible && !!this._herd }
         if (!this.root.visible || !s.people.length && !s.town?.queue.length) { this._mark(); return stirs }
@@ -354,7 +376,7 @@ export class Game {
         for (let left = this.paused ? 0 : Math.min(0.1, dt) * this.speed; left > 1e-6; left -= 0.1) play.step(Math.min(0.1, left))
         if (this.paused) play.step(0)
         const t = this._table, look = ['skin-colour', 'hair-colour', 'coat-fabric', 'trouser-fabric'].map(id => JSON.stringify(t.get(id).settings)).join() + t.number('villager', 'women')
-        this._folk?.draw(play, (x, z) => f.land.height(x, z), look, kind => this._paper(kind === 'villager' || kind === 'scout' ? kind : 'soldier', kind))
+        this._folk?.draw(play, (x, z) => f.land.height(x, z), look, kind => this._paper(kind === 'villager' || kind === 'scout' ? kind : 'soldier', kind), this.hanging.people)
         this._mark()
         // what is gathered up is gone
         // (many at once: a game kept is opened, or time was run ahead: they are long gone)
@@ -372,7 +394,7 @@ export class Game {
         const feast = s.feast && s.time - s.feast.at
         if (s.feast && feast !== null && feast < 45 && !this.paused) for (let k = 0; k < 3; k++) { const a = Math.random() * 6.283, r = Math.random() ** 0.5 * 26, up = 8 + Math.random() * 22; this.town.dust.add(s.feast.x + Math.cos(a) * r, f.land.height(s.feast.x, s.feast.z) + up, s.feast.z + Math.sin(a) * r, 0.16 + Math.random() * 0.2, (Math.random() - 0.5) * 1.6, (Math.random() - 0.5) * 1.6, FEAST[k + Math.floor(Math.random() * 3)], {life: 2.6 + Math.random(), vy: -0.6, still: true}) }
         if (this._fog?.mesh.visible && this._fog.step(Math.min(0.1, dt), this._knows(), play.world.map.w)) this._viewer.setDirty()
-        this._fight.draw(play, (x, z) => f.land.height(x, z), this._viewer.scene.mainCamera as any, item => sketchesNow() && this._paper(item))
+        this._fight.draw(play, (x, z) => f.land.height(x, z), this._viewer.scene.mainCamera as any, item => sketchesNow() && this._paper(item), this.hanging.people)
         if (now - this._drawnAt > 130) { this._drawnAt = now; this._settle(); this._centres(); this.town.draw([...s.houses, ...s.theirs], this._viewer.scene.mainCamera as any) }
         return true
     }
@@ -415,6 +437,16 @@ export class Game {
         for (const id of ['town-centre', 'cottage-plot', 'cottage', 'town-hall']) for (const c of this._things.get(id)?.children ?? []) if (c.visible) for (const l of c.userData.lights as Vector3[] ?? (c.userData.lights = lightsIn(c))) { v.copy(l).applyMatrix4(c.matrixWorld); out.push([v.x, v.y, v.z, 1]) }
         return out
     }
+    /** what hangs from the pointer in the sandbox, and what falls out of it (items/hanging.ts) */
+    readonly hanging = new Hanging((x, z) => this._field.land.height(x, z), NOT_HERE as unknown as Material)
+    /** a plant or a stone as it would stand there: what it is made of (null: it is not loaded yet) */
+    plant(look: string, size: number, part?: number): Hung | null { const l = this._looks.get(look); return l ? {parts: this._paper(LAND[look.split('.')[0] as Gives]?.item ?? 'wild-tree', look.split('.')[1]) && l.paper || l.levels[0], size, part} : null }
+    /** how a part of the land looks (tree.oak-tree.1) */
+    lookOf(part: number): string { return this._wild.get(part)?.look ?? this._land!.given[part].kind + '.' + this._land!.given[part].shape }
+    /** one is taken away by hand: a tree falls over first */
+    fells(part: number, index: number) { if (index < 0) this._woods?.remove(part, true) }
+    /** what is in the air has come down: it is drawn where it stands */
+    landed() { this._replant() }
     /** where the player is about to build (null: nowhere) */
     site(type: BuildingType | null, fit?: Fit, rot = 0) {
         this.town.ghost(type, fit, rot)
@@ -555,6 +587,8 @@ export class Game {
         }
         if (this._kept) this.play.load(start, this._kept); else this.play.restart(start)
         this._kept = null
+        this._waded.clear()
+        this._waters()
         if (c) {
             if (this._fog && this._fog.size !== land.like.size) { this._fog.mesh.removeFromParent(); this._fog.mesh.geometry.dispose(); this._fog = undefined }
             if (!this._fog) { this._fog = new Fog(land.like.size); this.root.add(this._fog.mesh) }
@@ -596,7 +630,7 @@ export class Game {
     private _plant() {
         const m = this._land
         if (!m || !this._woods) return
-        const land = this._field.land, all: Still[] = this._given.filter(k => m.given[k].kind === 'deer' || this._looks.has(this._wild.get(k)?.look ?? m.given[k].kind + '.' + m.given[k].shape)).flatMap(k => { const g = m.given[k]; return g.kind === 'deer' ? [] : [{id: k, look: this._wild.get(k)?.look ?? g.kind + '.' + g.shape, x: g.x, z: g.z, y: land.height(g.x, g.z), size: this._wild.get(k)?.size ?? g.size, turn: g.turn}] })
+        const air = this.hanging.parts, land = this._field.land, all: Still[] = this._given.filter(k => !air.has(k) && (m.given[k].kind === 'deer' || this._looks.has(this._wild.get(k)?.look ?? m.given[k].kind + '.' + m.given[k].shape))).flatMap(k => { const g = m.given[k]; return g.kind === 'deer' ? [] : [{id: k, look: this._wild.get(k)?.look ?? g.kind + '.' + g.shape, x: g.x, z: g.z, y: land.height(g.x, g.z), size: this._wild.get(k)?.size ?? g.size, turn: g.turn}] })
         this._woods.fill(all)
         this._field.wooded(all.filter(a => a.look.startsWith('tree')).map(a => [a.x, a.z, ((this._looks.get(a.look) as {wide?: number}).wide ?? 3) * 0.5 * a.size] as [number, number, number]))
     }
@@ -635,7 +669,7 @@ export class Game {
         const towns: Place[] = this._land && all && !bare && !world && this.has('town-centre') ? [this.places('town-centre')[0], ...this._others] : []
         this._village = towns.length ? village(towns, id => this.has(id)) : null
         const ways = (this._village?.strokes ?? []).filter(s => s.tool === 'stream' || s.tool === 'road').flatMap(s => GroundState.dabs(s).map(([x, z]) => ({x, z, r: s.wide / 2 + (s.tool === 'stream' ? 0.8 : 0.2), what: s.tool === 'stream' ? 'stream' : 'lane'})))
-        this.play.ways = (x, z) => ways.find(w => Math.hypot(w.x - x, w.z - z) < w.r)?.what ?? null
+        this.play.ways = (x, z) => ways.find(w => Math.hypot(w.x - x, w.z - z) < w.r)?.what ?? (this._field.state.waterAt(x, z) !== null ? 'water' : null)
         f.compose({village: this._village, made: like, sand: !all || this.has('sand-soil'), pond: all && this.has('pond') && this.places('pond').length ? [this.places('pond')[0][0], this.places('pond')[0][1]] : null})
         for (const [id, o] of this._things) o.visible = inside.includes(id)
         for (const id of ['town-centre', 'cottage-plot']) if (this.has(id)) this._plots.set(id, await plotPieces(this._table, id)); else this._plots.delete(id)

@@ -20,13 +20,13 @@ interface Part {geometry: BufferGeometry, material: Material}
 /** one piece as the grammar set it: a post, a board, a wall */
 export interface Piece extends Part {/** what its grammar calls it */ id: string, matrix: Matrix4, box: Box3, /** when it goes up: 0 with the ground, 1 last */ when: number}
 /** what is held where it cannot stand */
-const NOT_HERE = new UnlitMaterial({color: '#f0483a', transparent: true, opacity: 0.8, depthWrite: true})
+export const NOT_HERE = new UnlitMaterial({color: '#f0483a', transparent: true, opacity: 0.8, depthWrite: true})
 NOT_HERE.userData.disposeOnIdle = false
 interface Model {pieces: Piece[], high: number, stages: Map<string, Part[]>, /** as it was made; what puts it up piece by piece, as made and as a sketch */ from: Object3D, coming: Map<string, Coming>, chimney: Vector3 | null, lights: Vector3[]}
-/** one that is going up: how far it is seen to be, how long it still waits */
-interface Site {it: Coming, key: string, k: number, to: number, wait: number, holder: Object3D}
+/** one that is going up: how far it is seen to be, and how far it is */
+interface Site {it: Coming, key: string, k: number, to: number, holder: Object3D}
 /** what is drawn of one once it is let go of, until its first stone lies */
-const LYING = 0.5
+const LYING = 0.22
 /** how far a building is up, in so many steps */
 const STEPS = 6
 /** from so many metres on only its main shapes are drawn */
@@ -133,15 +133,23 @@ export class Buildings {
     private _groups = new Map<string, Group>()
     private _paper: (item: string) => boolean = () => false
     private _held: Held
-    private _drops: {held: Held, age: number}[] = []
+    /** those that were let go of: each falls just as it hung there, and is drawn so until what it is now can take its place */
+    private _drops = new Map<number, {held: Held, age: number, ready: boolean}>()
+    /** which of its kind's looks hangs from the hand: the one that is built */
+    seed = Math.floor(Math.random() * 1e6)
+    /** what one put there now would look like (play/match.ts) */
+    now: (type: BuildingType) => Record<string, number> = () => ({})
     private _sites = new Map<number, Site>()
     private _known: Set<number> | null = null
     /** posts and a rope about each lot where something is being built */
     private _ropes = new Map<number, Object3D>()
     private _rope(h: House) {
         if (this._ropes.has(h.id)) return
+        // (a wall's: a rope from post to post along it, not a pen about each step)
+        const wall = h.type === 'wall' && h.looks, to: [number, number][] = wall ? [...wall.E ? [[h.wide, 0]] : [], ...wall.S ? [[0, h.deep]] : []] as [number, number][] : []
+        if (wall && !to.length) { this._ropes.set(h.id, new Object3D()); return }
         const m = new Marks(paint('Marking wood', {kind: KIND.painted, clean: '#e8c894'}), paint('Marking rope', {kind: KIND.painted, clean: '#fff6e0'})), a = h.wide / 2 - 0.15, b = h.deep / 2 - 0.15
-        m.set(([[-a, -b], [a, -b], [a, b], [-a, b]] as const).map(([p, q]) => [h.x + p, this._height(h.x + p, h.z + q), h.z + q]), null)
+        m.set((wall ? to.length > 1 ? [[0, 0], to[0], [0, 0], to[1]] : [[0, 0], to[0], to[0], [0, 0]] : [[-a, -b], [a, -b], [a, b], [-a, b]]).map(([p, q]) => [h.x + p, this._height(h.x + p, h.z + q), h.z + q]), null)
         this.root.add(m.root)
         this._ropes.set(h.id, m.root)
     }
@@ -149,8 +157,6 @@ export class Buildings {
     private _first = ''
     /** something that stands there has no model yet (seen anew each time they are drawn) */
     private _waits = false
-    /** when those just put down were let go of */
-    private _fell = new Map<number, number>()
     private _smokes: {x: number, y: number, z: number, wait: number}[] = []
     readonly dust = new Puffs()
     private _ghostOf = ''
@@ -158,7 +164,7 @@ export class Buildings {
     /** how many are being made: most of the time each waits for its pictures, so several go side by side */
     private _busy = 0
     /** something is heard there: a stone laid, a building that lands, one taken up (sounds.ts) */
-    heard: (id: 'laying-sound' | 'landing-sound' | 'lifting-sound', x: number, z: number) => void = () => { /* the page's */ }
+    heard: (id: 'laying-sound' | 'landing-sound' | 'lifting-sound' | 'rustling-sound', x: number, z: number) => void = () => { /* the page's */ }
     private _was = new Map<number, [string, Model]>()
     /** something is there to be drawn that was not */
     changed: () => void = () => { /* the page's */ }
@@ -186,7 +192,7 @@ export class Buildings {
     /** made before they are asked for, one after another, so that a site is no empty square */
     async prepare(types: BuildingType[]) {
         for (const type of types) {
-            const {key, make} = this._look({item: ITEM_OF[type], looks: type === 'farm' ? {Growth: 0} : {}, health: 1, seed: 0})
+            const {key, make} = this._look({item: ITEM_OF[type], looks: this.now(type), health: 1, seed: this.seed})
             while (this._models.get(key) === undefined || this._models.get(key) instanceof Promise) { this._model(key, make, true); await new Promise(r => setTimeout(r, 120)) }
             const m = this._models.get(key)
             if (m && !(m instanceof Promise)) this._warm(stage(m, STEPS, 'near'))
@@ -194,18 +200,19 @@ export class Buildings {
     }
     /** Materials not drawn yet: each is drawn once, too small to be seen, some frames apart. The first of a kind held the game up
      * for a fifth of a second: that is when its shader is made and its pictures go to the graphics card */
-    private _cold: Part[] = []
+    private _cold: (Part & {depth?: Material})[] = []
     private _drawn = new Set<Material>()
-    private _tiny: InstancedMesh | null = null
+    private _tiny: Mesh | null = null
     private _pause = 0
     private _warm(parts: Part[]) { for (const p of parts) if (!this._drawn.has(p.material)) { this._drawn.add(p.material); this._cold.push(p) } }
     private _warming(eye: Vector3): boolean {
         if (this._pause-- > 0) return !!this._cold.length
-        if (this._tiny) { this._tiny.removeFromParent(); this._tiny.dispose(); this._tiny = null }
+        if (this._tiny) { this._tiny.removeFromParent(); (this._tiny as InstancedMesh).dispose?.(); this._tiny = null }
         const p = this._cold.shift()
         if (!p) return false
-        const m = this._tiny = new InstancedMesh(p.geometry, p.material as PhysicalMaterial, 1)
-        m.setMatrixAt(0, new Matrix4().makeScale(1e-4, 1e-4, 1e-4).setPosition(eye.x, this._height(eye.x, eye.z) - 1, eye.z))
+        // (one that goes up piece by piece is a mesh of its own, the others are drawn many at once)
+        const at = new Matrix4().makeScale(1e-4, 1e-4, 1e-4).setPosition(eye.x, this._height(eye.x, eye.z) - 1, eye.z), one = p.depth ? null : new InstancedMesh(p.geometry, p.material as PhysicalMaterial, 1), m = this._tiny = one ?? new Mesh(p.geometry, p.material as PhysicalMaterial)
+        if (one) one.setMatrixAt(0, at); else { at.decompose(m.position, m.quaternion, m.scale); m.customDepthMaterial = p.depth as typeof m.customDepthMaterial }
         m.name = 'Drawn once'
         m.frustumCulled = false
         m.castShadow = m.receiveShadow = true
@@ -218,17 +225,28 @@ export class Buildings {
     }
 
     /** one like it that can go up piece by piece */
-    private _coming(m: Model, how: 'near' | 'paper'): Coming {
+    private _coming(m: Model, how: 'near' | 'paper'): Coming { return new Coming(this._parts(m, how)) }
+    private _parts(m: Model, how: 'near' | 'paper'): Coming {
         let first = m.coming.get(how)
-        if (!first) m.coming.set(how, first = new Coming(how === 'near' ? m.from : sketchOf(m.from, false)))
-        return new Coming(first)
+        if (!first) {
+            m.coming.set(how, first = new Coming(how === 'near' ? m.from : sketchOf(m.from, false)))
+            for (const c of first.root.children as Mesh[]) this._cold.unshift({geometry: c.geometry, material: c.material as Material, depth: c.customDepthMaterial as Material})
+        }
+        return first
     }
+    /** those that come up out of the ground piece by piece, one after another (a wall drawn in the sandbox), and when each begins (seconds) */
+    private _rising = new Map<number, number>()
+    rise(ids: number[]) { const now = performance.now() / 1000; ids.forEach((id, k) => this._rising.set(id, now + k * 0.07)) }
+    /** they are put down finished (the sandbox) */
+    whole = false
+    private _next = Math.floor(Math.random() * 1e6)
     private _end(id: number) {
         const s = this._sites.get(id)
         if (!s) return
         s.it.dispose()
         s.holder.removeFromParent()
         this._sites.delete(id)
+        this._rising.delete(id)
         // (what puts one up is as heavy as the house: kept only while one of its kind is going up)
         const key = s.key.replace(/paper$/, ''), m = this._models.get(key)
         if (m && !(m instanceof Promise) && ![...this._sites.values()].some(o => o.key.replace(/paper$/, '') === key)) { for (const c of m.coming.values()) c.dispose(); m.coming.clear() }
@@ -237,14 +255,22 @@ export class Buildings {
     step(dt: number, /** where one looks */ at = v.set(0, 0, 0)): boolean {
         const warm = this._warming(at)
         let moves = this._held.step(dt)
-        for (const d of [...this._drops]) {
-            d.held.step(dt)
+        for (const [id, d] of [...this._drops]) {
+            const still = !d.held.step(dt)
             if (d.held.state === 'stands') d.age += dt
-            if (d.age > LYING) { d.held.root.removeFromParent(); this._drops = this._drops.filter(o => o !== d) }
+            // (it stands; and one that is still to be built takes itself apart again, down to its first stones)
+            if (still && d.age > (this._sites.has(id) ? LYING : 0) && (d.ready || d.age > 5)) {
+                d.held.root.removeFromParent()
+                this._drops.delete(id)
+                const s = this._sites.get(id)
+                if (s) s.holder.visible = true
+                this.changed()
+            }
             moves = true
         }
         for (const [id, s] of this._sites) {
-            if (s.wait > 0) { s.wait -= dt; moves = true; continue }
+            if (this._drops.has(id)) continue
+            if ((this._rising.get(id) ?? 0) > performance.now() / 1000) { moves = true; continue }
             const was = s.k
             s.k += (s.to - s.k) * (1 - Math.exp(-dt * 4)) + (s.to >= 1 ? dt * 0.08 : 0)
             if (Math.abs(s.k - was) < 1e-5) continue
@@ -275,18 +301,19 @@ export class Buildings {
         for (const h of houses) {
             if (!h.looks) continue
             // (it falls at once out of the hand, also when what it will look like is still being made)
-            if (!h.done && !known.has(h.id) && !this._sites.has(h.id) && this._drop(h)) this._fell.set(h.id, performance.now() / 1000)
-            const fell = this._fell.get(h.id)
+            if (!known.has(h.id) && !this._sites.has(h.id) && !this._drops.has(h.id) && !this._rising.has(h.id) && h.type !== 'wall') this._drop(h)
+            const falls = this._drops.get(h.id)
             const look = this._look(h.done ? h : {...h, health: 1}), y = this._height(h.x, h.z), now = this._model(look.key, look.make), /* (until its new look is made it keeps the one it had) */ [key, model] = now ? [look.key, now] : this._was.get(h.id) ?? [look.key, null], step = h.done ? STEPS : Math.min(STEPS - 1, Math.floor(h.progress * STEPS)), place = new Matrix4().makeRotationY(-h.rot * Math.PI / 2).setPosition(h.x, y + 0.02, h.z)
             const how = this._paper(h.item) ? 'paper' : Math.hypot(eye.x - h.x, eye.y - y, eye.z - h.z) > FAR ? 'far' : 'near', k = model ? `${key} ${step} ${how}` : 'lot'
             if (model) this._was.set(h.id, [key, model])
             // (posts and a rope where something is being built, or is still being made; that before all others)
-            if (!h.done || !model) this._rope(h)
+            if (falls && model) falls.ready = true
+            if ((!h.done || !model) && !falls) this._rope(h)
             if (!model && this._models.get(look.key) !== null) this._waits = true
-            if (model && (!h.done || this._sites.has(h.id))) {
+            if (model && (!h.done || this._sites.has(h.id) || this._rising.has(h.id))) {
                 const drawnAs = key + (how === 'paper' ? 'paper' : ''), was = this._sites.get(h.id)
                 if (was?.key !== drawnAs) {
-                    const holder = new Object3D(), it = this._coming(model, how === 'paper' ? 'paper' : 'near'), at = was?.k ?? (fell !== undefined || !known.has(h.id) ? 0 : h.progress)
+                    const holder = new Object3D(), it = this._coming(model, how === 'paper' ? 'paper' : 'near'), at = was?.k ?? (falls ? 1 : !known.has(h.id) || this._rising.has(h.id) ? 0 : h.progress)
                     if (was) this._end(h.id)
                     holder.name = 'Site'
                     holder.position.set(h.x, y, h.z)
@@ -294,7 +321,8 @@ export class Buildings {
                     holder.add(it.root)
                     it.at(at)
                     this.root.add(holder)
-                    this._sites.set(h.id, {it, key: drawnAs, k: at, to: at, wait: fell === undefined ? 0 : Math.max(0, fell + LYING + 0.35 - performance.now() / 1000), holder})
+                    this._sites.set(h.id, {it, key: drawnAs, k: at, to: at, holder})
+                    holder.visible = !falls
                 }
                 // (a first few stones lie at once: one sees where it will be)
                 this._sites.get(h.id)!.to = h.done ? 1.001 : 0.05 + h.progress * 0.93
@@ -305,12 +333,13 @@ export class Buildings {
                 smokes.push(was ?? {x: c.x, y: c.y, z: c.z, wait: Math.random()})
             }
             // (its look is not made yet: its posts and rope say that it will be there)
-            if (!model && !h.done) continue
+            if (falls || !model && !h.done) continue
             let w = want.get(k)
             if (!w) want.set(k, w = {parts: model ? stage(model, step, how) : [{geometry: BOX, material: this._plate.material as unknown as Material}], at: [], ids: []})
             w.ids.push(h.id)
             w.at.push(model ? place : new Matrix4().makeScale(h.wide, 0.1, h.deep).setPosition(h.x, y + 0.05, h.z))
         }
+        if (this._empty) { this._empty = false; this._held.drop() }
         this._smokes = smokes
         this._known = new Set(houses.map(h => h.id))
         for (const [k, g] of this._groups) if (!want.has(k)) { for (const m of g.meshes) { m.removeFromParent(); m.dispose() } this._groups.delete(k) }
@@ -332,33 +361,44 @@ export class Buildings {
         }
     }
 
-    /** one was let go of here: it falls, with dust; whether it was in the hand */
-    private _drop(h: House): boolean {
+    /** one was let go of here: it falls, with dust */
+    private _drop(h: House) {
         const g = this._held, [x, z] = g.at
-        if (this._ghostItem !== h.item || !g.root.children.length || Math.hypot(x - h.x, z - h.z) > 4) return false
+        if (this._ghostItem !== h.item || !g.root.children.length || Math.hypot(x - h.x, z - h.z) > 4) return
         const held = new Held(this._height)
         for (const c of g.root.children) held.root.add(c.clone())
-        held.take(x, z)
+        held.as(g)
         held.down(h.x, h.z, () => { this.heard('landing-sound', h.x, h.z); this.dust.ring(h.x, this._height(h.x, h.z), h.z, h.wide, h.deep, 0, 0.8) })
         this.root.add(held.root)
-        this._drops.push({held, age: 0})
-        return true
+        this._drops.set(h.id, {held, age: 0, ready: false})
+        g.drop()
+        // (another one is in the hand now)
+        this.seed = this._next
+        this._next = Math.floor(Math.random() * 1e6)
     }
     private _ghostItem = ''
+    /** nothing is held any more: seen until what was let go of falls in its place (else there is nothing for a moment) */
+    private _empty = false
+    /** whose it will be: in their colour (null: the player's own) */
+    colour: string | null = null
     /** the hand as it was last told: what it holds is there now */
     private _again?: () => void
     /** What one is about to build, hanging from the hand over its lot; null: nothing is */
     ghost(type: BuildingType | null, fit?: Fit, rot = 0) {
         const g = this._held
         this._again = type && fit ? () => this.ghost(type, fit, rot) : undefined
-        if (!type || !fit) { this._first = ''; if (g.state === 'held') { g.drop(); this.changed() } return }
-        const item = ITEM_OF[type], {key, make} = this._look({item, looks: type === 'farm' ? {Growth: 0.6} : {}, health: 1, seed: 0}), model = (this._models.has(key) || (this._first = key), this._model(key, make)), how = this._paper(item) ? 'paper' : 'near', of = key + how + !!model
+        if (!type || !fit) { this._first = ''; if (g.state === 'held') { this._empty = true; this.changed() } return }
+        this._empty = false
+        const item = ITEM_OF[type], {key, make} = this._look({item, looks: this.now(type), health: 1, seed: this.seed, colour: this.colour}), model = (this._models.has(key) || (this._first = key), this._model(key, make)), how = this._paper(item) ? 'paper' : 'near', of = key + how + !!model
         if (this._ghostOf !== of) {
             this._ghostOf = of
             this._ghostItem = item
             g.root.clear()
             if (model) for (const p of stage(model, STEPS, how)) { const m = new Mesh(p.geometry, p.material as PhysicalMaterial); m.castShadow = true; m.userData.__keepShadowDef = true; m.name = 'Ghost'; g.root.add(m) }
         }
+        // (what is needed once it is let go of is made while it hangs there: the pieces it goes up by; the one after it)
+        if (model && !this.whole) this._parts(model, how)
+        else if (model) { const n = this._look({item, looks: this.now(type), health: 1, seed: this._next, colour: this.colour}); this._model(n.key, n.make, true) }
         if (g.state === 'held') g.to(fit.x, fit.z); else { g.take(fit.x, fit.z); this.heard('lifting-sound', fit.x, fit.z) }
         for (const c of g.root.children as Mesh[]) {
             c.rotation.y = -rot * Math.PI / 2
@@ -379,5 +419,5 @@ export class Buildings {
         return houses.filter(h => h.done && h.looks).flatMap(h => { const m = this._models.get(this._look(h).key); if (!m || m instanceof Promise) return []; const y = this._height(h.x, h.z), a = -h.rot * Math.PI / 2, c = Math.cos(a), s = Math.sin(a); return m.lights.map(l => [h.x + c * l.x + s * l.z, y + l.y, h.z - s * l.x + c * l.z, 0.8] as [number, number, number, number]) })
     }
     /** they are made anew (numbers of an item changed) */
-    forget() { for (const id of [...this._sites.keys()]) this._end(id); this._known = null; this._fell.clear(); this._first = ''; for (const m of this._ropes.values()) m.removeFromParent(); this._ropes.clear(); for (const m of this._models.values()) if (m && !(m instanceof Promise)) for (const c of m.coming.values()) c.dispose(); for (const g of this._groups.values()) for (const m of g.meshes) { m.removeFromParent(); m.dispose() } this._groups.clear(); this._models.clear(); this._was.clear(); this._ghostOf = '' }
+    forget() { for (const id of [...this._sites.keys()]) this._end(id); this._known = null; for (const d of this._drops.values()) d.held.root.removeFromParent(); this._drops.clear(); this._first = ''; for (const m of this._ropes.values()) m.removeFromParent(); this._ropes.clear(); for (const m of this._models.values()) if (m && !(m instanceof Promise)) for (const c of m.coming.values()) c.dispose(); for (const g of this._groups.values()) for (const m of g.meshes) { m.removeFromParent(); m.dispose() } this._groups.clear(); this._models.clear(); this._was.clear(); this._ghostOf = '' }
 }

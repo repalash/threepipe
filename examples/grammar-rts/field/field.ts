@@ -18,11 +18,12 @@ import {Ground} from '../sim/map.js'
 import {type MadeLike, sizeOf} from '../play/made.js'
 import {Crags, crags} from './crags.js'
 import {grainLike, SandGrains} from './sand.js'
-import {levelled, Road, terrace, wallOf} from './roads.js'
+import {fill, type Pond, pond} from './pond.js'
+import {levelled, Road, terrace, type Terrace, wallOf} from './roads.js'
 import {type Dots, edged, Flowers, MEADOW, type Meadow, meadowMap, meadowTexture} from './meadow.js'
 import {type Box, growing, Undergrowth} from './undergrowth.js'
-import {GroundState, type Stroke, TICK, type Tool} from './state.js'
-import {carve, course, riverCourse, rocks, Streams} from './stream.js'
+import {type Brush, GroundState, type Stroke, TICK} from './state.js'
+import {carve, type Course, course, riverCourse, rocks, Streams} from './stream.js'
 import {type Coast, inland, sandLike, sea} from './sands.js'
 import {pondLike, waterMaterial, waterUniforms} from './water.js'
 
@@ -393,8 +394,19 @@ export class Field {
     /** a stroke done to the land's samples; the stream it makes, if it is one (`fresh`: its water only comes) */
     private _do(s: Stroke, fresh: boolean): boolean {
         if (s.tool === 'terrace') return this._terrace(s.at, fresh)
-        if (s.tool !== 'stream') { for (const [x, z] of GroundState.dabs(s)) { this._mark(this.state.dab(s.tool, x, z, s.wide)); if (s.tool === 'road') this._pave(x, z, s.wide, -9) } return true }
-        const c = course(s.at, s.wide, (x, z) => this.land.height(x, z))
+        if (s.tool !== 'stream' && s.tool !== 'pond') { const {tool} = s; for (const [x, z] of GroundState.dabs(s)) { this._mark(this.state.dab(tool, x, z, s.wide)); if (tool === 'road') this._pave(x, z, s.wide, -9) } return true }
+        if (s.tool === 'pond' || this._zigzag(s)) {
+            const p = pond(s.at, s.wide, this.land, (x, z) => this.state.waterAt(x, z))
+            if (!p) return false
+            if (fresh) this.state.settle()
+            const rect = fill(p, this.state)
+            if (!fresh) this.state.settle()
+            this.streams.pond(p, this.state, fresh)
+            this._flooded()
+            this._mark({rect, heights: true})
+            return true
+        }
+        const c = course(s.at, s.wide, (x, z) => this.land.height(x, z), (x, z) => this.state.waterAt(x, z))
         if (!c) return false
         if (fresh) this.state.settle()
         const stones = rocks(c), rect = carve(c, this.state, stones)
@@ -445,11 +457,11 @@ export class Field {
     /** what stands on it: no grass grows there */
     stand(all: {x: number, z: number, wide: number, deep: number, of?: (x: number, z: number) => number}[]) { this.clear(all.map(b => ({of: b.of ?? box(b.x, b.z, b.wide - 0.6, b.deep - 0.6), about: [b.x, b.z, Math.hypot(b.wide, b.deep) / 2] as [number, number, number]}))) }
     /** One stroke of a brush goes on: from its last place to here. A stream is made when it is finished (`stroke`) */
-    paint(tool: Exclude<Tool, 'stream' | 'terrace'>, wide: number, x: number, z: number) {
+    paint(tool: Brush, wide: number, x: number, z: number, /** it is held still there: once more */ again = false) {
         const s = this._going
         const tick = this._tick
         if (!s) { this._going = {tool, wide, at: [x, z]}; this._last = [x, z]; this._mark(this.state.dab(tool, x, z, wide, tick)); if (tool === 'road') this._pave(x, z, wide, this._now) } else {
-            const dabs = GroundState.dabs({tool, wide, at: [...this._last, x, z]}).slice(1)
+            const dabs: [number, number][] = again ? [[x, z]] : GroundState.dabs({tool, wide, at: [...this._last, x, z]}).slice(1)
             for (const [a, b] of dabs) { this._mark(this.state.dab(tool, a, b, wide, tick)); if (tool === 'road') this._pave(a, b, wide, this._now); s.at.push(+a.toFixed(2), +b.toFixed(2)); this._last = [a, b] }
         }
         this._v.viewer.setDirty()
@@ -472,6 +484,24 @@ export class Field {
     private _last: [number, number] = [0, 0]
     /** the brush is lifted: that stroke is kept */
     lift() { if (this._going) this.strokes.push(this._going); this._going = null; this._stands(); this._v.viewer.renderManager.resetShadows() }
+    /** a stream drawn to and fro over the same place: most of it would run over itself, so it is a pond as wide as what was drawn */
+    private _zigzag({tool, at, wide}: Stroke): boolean {
+        if (tool !== 'stream') return false
+        let long = 0
+        for (let k = 2; k < at.length; k += 2) long += Math.hypot(at[k] - at[k - 2], at[k + 1] - at[k - 1])
+        if (long < wide * 6) return false
+        const c = course(at, wide, (x, z) => this.land.height(x, z), (x, z) => this.state.waterAt(x, z)), dry = course(at, wide, (x, z) => this.land.height(x, z))
+        return !!c && !!dry && c.long < dry.long * 0.5 && !at.some((_, k) => k % 2 === 0 && this.state.waterAt(at[k], at[k + 1]) !== null)
+    }
+    /** what a line would make as it is drawn now: the way a stream runs and how high, a pond's sheet, a terrace; null: nothing yet */
+    future(s: Stroke): {stream: Course} | {pond: Pond} | {terrace: Terrace} | null {
+        const {at, wide} = s, tool = this._zigzag(s) ? 'pond' : s.tool
+        const height = (x: number, z: number) => this.land.height(x, z), water = (x: number, z: number) => this.state.waterAt(x, z)
+        if (tool === 'stream') { const c = course(at, wide, height, water); return c && {stream: c} }
+        if (tool === 'pond') { const p = pond(at, wide, this.land, water); return p && {pond: p} }
+        if (tool === 'terrace') { const t = terrace(at, height); return t && {terrace: t} }
+        return null
+    }
     /** a whole stroke at once; whether it could be done */
     stroke(s: Stroke, fresh = true): boolean {
         if (!this._do(s, fresh)) return false
@@ -489,6 +519,8 @@ export class Field {
     /** sand is there, no path, and no water near */
     private _dryAt(x: number, z: number) { const [i, j] = this.state.rect(x, z, x, z), k = j * this.state.n + i, d = this.state.data; return this.land.sand[k] > 0.3 && d[k * 4 + 2] < 60 && d[k * 4] < 190 }
 
+    /** open grass: no way, no water, nothing that stands there */
+    open(x: number, z: number) { return this._turfAt(x, z) && this._stood.every(({of, about: [a, b, r]}) => Math.abs(x - a) > r || Math.abs(z - b) > r || of(x, z) < -0.2) }
     /** grass, no sand, no way, not at the water */
     private _turfAt(x: number, z: number) { const [i, j] = this.state.rect(x, z, x, z), k = j * this.state.n + i, d = this.state.data; return !(this.land.sand[k] > 0.2) && d[k * 4 + 2] < 60 && d[k * 4] < 235 }
 
@@ -632,7 +664,7 @@ export class Field {
         if (this.state.wet) { UNDER.labTime.value = this._wet.waterTime.value = now % 3600; this._v.viewer.setDirty() }
         const u = this.grass.uniforms, dt = Math.min(0.1, Math.max(0, now - this._then))
         this._then = now
-        if (this.streams.courses.length) { u.streamTime.value = now % 3600; u.streamAge.value = Math.min(999, u.streamAge.value + dt); if (this.streams.grown()) this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
+        if (this.streams.root.children.length) { u.streamTime.value = now % 3600; u.streamAge.value = Math.min(999, u.streamAge.value + dt); if (this.streams.grown()) this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
         if (this.crops?.triangles) { u.cropTime.value = now % 3600; u.cropTick.value = this._tick % 128; if (now - this._ripe > 15) { this._ripe = now; this.state.ripen(this._tick % 128) } this._v.viewer.setDirty() }
         const laid = this._now
         while (this._coming.length && this._coming[0].t < laid) { const o = this._coming.shift()!; this.laid(o.x, o.y, o.z, 'wall') }

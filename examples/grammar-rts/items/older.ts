@@ -69,8 +69,9 @@ export async function townBuilding(t: Table, id: string, show = 'full'): Promise
 export function buildingNow(t: Table, item: string, looks: Record<string, number>, health: number, seed: number, colour: string | null = null): {key: string, make(): Promise<Object3D>} {
     // (a town centre built again: the older hall)
     const hall = item === 'town-centre', id = hall ? 'town-building' : item, own = numbers(t, id), p: Record<string, number> = {...own, Level: Math.max(own.Level, looks.Level ?? 0), Age: Math.max(own.Age, looks.Age ?? 0), Culture: looks.Culture ?? own.Culture, Wear: Math.max(own.Wear, health > 0.95 ? 0 : health > 0.5 ? 0.35 : 0.7)}, type = hall ? 'hall' : GRAMMAR_OF[t.choice(id, 'plan')], which = t.number(id, 'seed') + (type === 'wall' ? 0 : seed % 3)
+    if (looks.Riches !== undefined && 'Wealth' in p) p.Wealth = looks.Riches
     if (type === 'farm') p.Growth = Math.round((looks.Growth ?? 1) * 4) / 4
-    if (type === 'wall') { p.Runs = 1; for (const k of ['N', 'E', 'S', 'W']) p[k] = looks[k] ?? 0 }
+    if (type === 'wall') { p.Runs = 1; for (const k of ['N', 'E', 'S', 'W']) p[k] = looks[k] ?? 0; /* (one by itself: a short stretch of wall, not a post) */ if (!(p.N + p.E + p.S + p.W)) p.E = p.W = 1 }
     return {key: [type, which, colour, ...Object.values(p)].join(), make: async() => { const o = await grammar(type, p, which); return colour ? inColour(o, colour) : o }}
 }
 export const siegeEngine = async(t: Table, id: string, show = 'full', age = 0) => grammar(t.choice(id, 'plan') === 'battering-ram' ? 'ram' : 'caster', {Age: Math.max(age, AGES.indexOf(t.choice(id, 'age'))), Wear: t.number(id, 'wear')}, 3, show)

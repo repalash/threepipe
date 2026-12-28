@@ -2,17 +2,17 @@
 
 | | What | State |
 |---|---|---|
-| S1 | Trees and the like are painted, as with a brush | open |
-| S2 | Placing one tree takes long; it is only one more of the same | open |
-| S3 | People hang from the pointer, and drop when they are put down | open |
-| S4 | Pictures of the things and people in place of icons, with a name when the mouse is over them | open |
-| S5 | What is placed can be turned, in the sandbox and in the game | open |
-| S6 | Paths, paving, terraces: show what will happen before the click, and while one draws | open |
-| S7 | The stream: which way does it run? A pond, a hollow that fills; zigzags over one another leave faults | open |
-| S8 | Sliders act while they are dragged, not only when let go | open |
-| S9 | Putting a building down: right in both, as nice as holding it (now it just appears, or flashes and is an empty site) | open |
-| S10 | A wall: only posts come, not the wall between them; how one draws it is not clear | open |
-| S11 | A frame drop whenever something new appears: where from, and can it be kept ready | open |
+| S1 | Trees and the like are painted, as with a brush | done: Brush width and thickness, one kind, several (Shift) or all mixed, a brush that clears; one stroke is one step back. Not on roads, in yards, in water |
+| S2 | Placing one tree takes long; it is only one more of the same | done: 285 ms to none over 30. It made the whole wood, the whole meadow and all undergrowth again, and 7 shaders; now only what changed |
+| S3 | People hang from the pointer, and drop when they are put down | done: they hang and kick, look red where they cannot stand, fall and land; engines and riders too, and those moved about |
+| S4 | Pictures of the things and people in place of icons, with a name when the mouse is over them | done for buildings, nature and people (items/pictures); the ground's brushes keep their words |
+| S5 | What is placed can be turned, in the sandbox and in the game | done: press and draw, it looks there; R or the turn button; both in the game and in the sandbox |
+| S6 | Paths, paving, terraces: show what will happen before the click, and while one draws | done: a ring in the colour of what comes; a stream's way with arrows; a pond's and a terrace's shape; Raise shows the hill |
+| S7 | The stream: which way does it run? A pond, a hollow that fills; zigzags over one another leave faults | done: it runs from the higher end to the lower. New: Pond (click a hollow: it fills to its rim; else it is dug as painted). A stream drawn to and fro is one pond; one that meets water ends there; people go round, nobody builds in it |
+| S8 | Sliders act while they are dragged, not only when let go | done: at once, and one slide is one step back. Wealth did nothing: it does now |
+| S9 | Putting a building down: right in both, as nice as holding it (now it just appears, or flashes and is an empty site) | done: the very house that hangs there falls, lands with dust and stands (sandbox), or takes itself apart down to its first stones (game). Before, the one placed was another one (age, variant) that was not made yet: that was the flash |
+| S10 | A wall: only posts come, not the wall between them; how one draws it is not clear | done: in the sandbox each click set one lone piece, which was a post. Now it is drawn, as in the game, and rises piece by piece; one by itself is a short stretch; while it is built one rope runs along it |
+| S11 | A frame drop whenever something new appears: where from, and can it be kept ready | done: a core fault (materials thrown away although kept, fixed by #478), all remade for one thing (S2), and shaders made at first sight: now each is drawn once ahead of time. First barracks 663 to 59 ms, a wall 370 to 36, a road 280 to 81 |
 | V1 | Interactions like https://x.com/pierscowburn/status/2135685265083801912 (its water, its drawn land with houses): is it like our grammar, can we make it apart from the game, what does it need | open |
 | V2 | Ruins and variety like https://x.com/neilsonks/status/2134851654788985096: note for the pass over all ages; check that our grammar system can do it, not by making every asset by hand | open |
 | D1 | The plan from huts to robots and all research so far, documented, with an index | open |

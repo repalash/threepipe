@@ -1,11 +1,12 @@
-import {Object3D, type Vector3} from 'threepipe'
+import {Object3D, Vector3} from 'threepipe'
 
 // A thing held in the hand: it hangs over the ground and comes after the hand with its weight, swings as it is moved, and when it
 // is let go falls, gives a little where it lands, and stands. And what is in its way draws in, and comes out again when it has passed.
 
-export interface HandLike {/** metres over the ground */ lift: number, /** how hard it is pulled after the hand, and how soon it is still */ pull: number, calm: number, /** how far it swings */ swing: number}
+export interface HandLike {/** metres over the ground */ lift: number, /** how hard it is pulled after the hand, and how soon it is still */ pull: number, calm: number, /** how far it swings */ swing: number, /** at most (radians; none: a sixth) */ most?: number, /** it hangs by a point so high over its foot (none: it swings about its foot) */ top?: number}
 export const HAND: HandLike = {lift: 1.6, pull: 90, calm: 15, swing: 0.03}
 
+const UP = new Vector3()
 export class Held {
     /** what is held is put in here */
     readonly root = new Object3D()
@@ -24,15 +25,23 @@ export class Held {
     get state() { return this._state }
     get at(): [x: number, z: number] { return [this._x, this._z] }
 
-    take(x: number, z: number) {
+    take(x: number, z: number, /** so high it is already */ up = this.like.lift * 0.35) {
         this._state = 'held'
         this._x = this._want.x = x
         this._z = this._want.z = z
-        this._y = this._ground(x, z) + this.like.lift * 0.35
+        this._y = this._ground(x, z) + up
         Object.assign(this._v, {x: 0, y: 0, z: 0})
         Object.assign(this._tilt, {x: 0, z: 0, vx: 0, vz: 0})
         this._give = {k: 0, v: 0}
         this.root.visible = true
+    }
+    /** just as another hangs there: as high, swinging as it does */
+    as(o: Held) {
+        this.take(o._x, o._z)
+        this._y = o._y
+        Object.assign(this._v, o._v)
+        Object.assign(this._tilt, o._tilt)
+        this.step(0)
     }
     to(x: number, z: number) { this._want = {x, z} }
     /** let go: it falls where it is meant to be, not where it swings; `then` when it stands */
@@ -65,9 +74,10 @@ export class Held {
             this._give.v += (-420 * this._give.k - 17 * this._give.v) * h
             this._give.k += this._give.v * h
         }
-        const s = 1 + Math.max(-0.16, Math.min(0.1, this._give.k))
+        const s = 1 + Math.max(-0.16, Math.min(0.1, this._give.k)), {most = 0.17, top} = this.like
         this.root.position.set(this._x, this._y, this._z)
-        this.root.rotation.set(Math.max(-0.17, Math.min(0.17, t.x)), 0, Math.max(-0.17, Math.min(0.17, t.z)))
+        this.root.rotation.set(Math.max(-most, Math.min(most, t.x)), 0, Math.max(-most, Math.min(most, t.z)))
+        if (top) this.root.position.add(UP.set(0, top, 0)).sub(UP.applyEuler(this.root.rotation))
         this.root.scale.set(1 / Math.sqrt(s), s, 1 / Math.sqrt(s))
         if (landed) this._then?.()
         return this._state !== 'stands' || Math.abs(this._give.v) + Math.abs(this._give.k) > 0.002

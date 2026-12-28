@@ -1,6 +1,7 @@
 import {BufferAttribute, BufferGeometry, Color, DoubleSide, GLTFMeshOptDecodePlugin, type IMaterial, type InstancedMesh, type Material, type MaterialExtension, Matrix4, Mesh, Object3D, PhysicalMaterial, Quaternion, type ThreeViewer, Vector3} from 'threepipe'
 import type {Table} from '../items/table.js'
 import {isSoldier, type Kind, type Match, type Person as Now} from '../play/match.js'
+import type {Air} from '../items/hanging.js'
 import {ARMS, HELMETS} from './soldiers.js'
 import {random} from '../looklab/plants.js'
 import {dressMaterial, KIND} from '../looklab/style.js'
@@ -41,6 +42,10 @@ export function scout(t: Table, n: number): Person {
 const UP = new Vector3(0, 1, 0), q = new Quaternion(), at = new Vector3(), one = new Vector3()
 
 /** Figures and horses drawn, each frame anew */
+const posed = (o: Object3D, angle: number, size: number) => { o.updateMatrix(); return o.matrix.clone().multiply(new Matrix4().makeRotationY(angle)).multiply(new Matrix4().makeScale(size, size, size)) }
+/** who cannot stand there */
+const RED = new Color('#f0483a')
+
 export class People {
     readonly root = new Object3D()
     /** 1: the horses are drawn as a sketch */
@@ -67,14 +72,14 @@ export class People {
         })().catch(e => console.warn('people: the horse did not load', e))
     }
 
-    person(p: Person, x: number, y: number, z: number, angle: number, clip: string, t: number, size = 1) {
-        this._figures.push(p.kind, new Matrix4().compose(at.set(x, y, z), q.setFromAxisAngle(UP, angle), one.setScalar(size)), this._figures.row(clip, t), p)
+    person(p: Person, x: number, y: number, z: number, angle: number, clip: string, t: number, size = 1, /** how it hangs or falls (then not at that place) */ pose?: Object3D) {
+        this._figures.push(p.kind, pose ? posed(pose, angle, size) : new Matrix4().compose(at.set(x, y, z), q.setFromAxisAngle(UP, angle), one.setScalar(size)), this._figures.row(clip, t), p)
     }
     /** a horse, and on it, if given, a rider */
-    horse(rider: Person | null, x: number, y: number, z: number, angle: number, clip: string, t: number, ride = 'ride', size = 1, rideAt = t) {
+    horse(rider: Person | null, x: number, y: number, z: number, angle: number, clip: string, t: number, ride = 'ride', size = 1, rideAt = t, pose?: Object3D) {
         const H = this._horses
         if (!H) return
-        const root = new Matrix4().compose(at.set(x, y, z), q.setFromAxisAngle(UP, angle), one.setScalar(1))
+        const root = pose ? posed(pose, angle, 1) : new Matrix4().compose(at.set(x, y, z), q.setFromAxisAngle(UP, angle), one.setScalar(1))
         H.push(root, clip, t)
         if (!rider) return
         const s = H.seat(clip, t)
@@ -123,11 +128,20 @@ export class Folk {
     constructor(readonly people: People, private _table: Table) {}
 
     /** `drawn`: this kind as a sketch */
-    draw(play: Match, height: (x: number, z: number) => number, look: string, drawn: (kind: Kind) => boolean) {
+    draw(play: Match, height: (x: number, z: number) => number, look: string, drawn: (kind: Kind) => boolean, /** those in the air */ air: Air[] = []) {
         const t = this._table, time = play.state.time, size = t.number('person-body-shape', 'height'), ride = t.number('scout', 'speed')
         // (their looks made again when a colour or a share changed)
         if (look !== this._last) { this._last = look; this._looks.clear() }
+        const flown = new Set(air.map(a => a.id))
+        for (const a of air) {
+            if (a.kind === 'battering-ram' || a.kind === 'stone-thrower') continue
+            const p = play.likeness(a.kind, a.owner, a.id || play.world.nextId), own = isSoldier(a.kind) ? this._armed(p) : inCoat(t, a.kind === 'villager' ? villager(t, p.id) : scout(t, p.id), p.colour), now = performance.now() / 1000 + p.id
+            own.mask = own.gear
+            const l: Person = drawn(a.kind) ? {...own, skin: PAPER} : a.can ? own : {...own, skin: RED, hair: RED, coat: RED, cloth: RED}, high = t.number('scout-body-shape', 'height')
+            if (a.kind === 'scout' || a.kind === 'rider') { this.people.paperHorse.value = drawn(a.kind) ? 1 : 0; this.people.horse(l, 0, 0, 0, a.angle, a.up ? 'run' : 'idle', now * 0.8, 'ride', high, now, a.root) } else this.people.person(l, 0, 0, 0, a.angle, a.up ? 'dangle' : 'idle', now, size, a.root)
+        }
         for (const p of [...play.state.people, ...play.state.foes]) {
+            if (flown.has(p.id)) continue
             // (in shelter: not to be seen; engines are drawn by items/fight.ts)
             if (p.why === 'sheltering-rule.2' || p.kind === 'battering-ram' || p.kind === 'stone-thrower') continue
             if (isSoldier(p.kind)) { this._soldier(p, height(p.x, p.z), time, size, drawn(p.kind)); continue }

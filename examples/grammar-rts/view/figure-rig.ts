@@ -343,6 +343,14 @@ export const CLIPS: ClipDef[] = [
         p.twist = mix(0.35, -0.3, r); p.lean = mix(0.22, 0.02, r)
         return p
     }},
+    // held up by the collar: the legs kick, the arms are out for balance
+    {name: 'dangle', duration: 1.2, loop: true, pose: t => {
+        const p = rest(); const a = TAU * t / 1.2, k = Math.sin(a), q = Math.sin(a + 1.9)
+        p.thigh = [-0.35 + 0.55 * k, -0.35 - 0.55 * k]; p.shin = [0.75 - 0.45 * q, 0.75 + 0.45 * q]; p.foot = [0.45, 0.45]; p.spread = [0.12, 0.12]
+        p.arm = [-0.35 + 0.22 * q, -0.35 - 0.22 * q]; p.out = [0.95 + 0.16 * k, 0.95 - 0.16 * k]; p.elbow = [-0.5, -0.5]
+        p.nod = 0.3; p.twist = 0.1 * k; p.look = 0.18 * q
+        return p
+    }},
     // down: the knees go, a fall on the back, the arms out (the figure then lies still)
     {name: 'die', duration: 1.4, loop: false, pose: t => {
         const p = rest(); const u = t / 1.4
