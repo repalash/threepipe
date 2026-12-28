@@ -35,6 +35,35 @@ describe('upgradeObject3D: shared methods and a lazy uiConfig', {timeout}, () =>
         expect(Object.getOwnPropertyDescriptor(a, 'geometry')!.set).toBe(Object.getOwnPropertyDescriptor(b, 'geometry')!.set)
     })
 
+    test('objects of a class with its own material and geometry accessors share them too, apart from other classes', () => {
+        // as troika's Text: accessors on the prototype
+        const make = () => class extends Object3D {
+            isMesh = true
+            m: any = new MeshBasicMaterial()
+            g: any = new BoxGeometry()
+            get material() { return this.m }
+            set material(v) { this.m = v }
+            get geometry() { return this.g }
+            set geometry(v) { this.g = v }
+        }
+        const A = make(), B = make()
+        const get = (o: any, k: string) => Object.getOwnPropertyDescriptor(o, k)!.get
+        const a = upgrade(new A()), a2 = upgrade(new A()), b = upgrade(new B()), sub = upgrade(new class extends A {}())
+        const mesh = upgrade(new Mesh(new BoxGeometry(), new MeshBasicMaterial()))
+        for (const k of ['geometry', 'currentMaterial']) {
+            expect(get(a, k), k).toBe(get(a2, k))
+            expect(get(a, k), k).toBe(get(sub, k))
+            expect(get(a, k), k).not.toBe(get(b, k))
+            expect(get(a, k), k).not.toBe(get(mesh, k))
+        }
+        const m = new MeshBasicMaterial(), g = new SphereGeometry()
+        a.material = m
+        a.geometry = g
+        expect([a.m, a.material, a.g, a.geometry]).toEqual([m, m, g, g])
+        expect(a2.material).not.toBe(m)
+        expect(a2.geometry).not.toBe(g)
+    })
+
     test('the shared accessors keep each object its own material and geometry', () => {
         const ga = new BoxGeometry(), gb = new SphereGeometry()
         const ma = new MeshBasicMaterial(), mb = new MeshBasicMaterial()

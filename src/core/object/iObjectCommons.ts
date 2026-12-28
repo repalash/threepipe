@@ -38,10 +38,17 @@ const wrapperCaches = {
 /** The wrapper of an object without its own dispose */
 const noDispose = () => undefined
 
-/** The material accessors of an object, by the accessor of its prototype (none for most classes) */
-const materialDescriptorCache = new Map<PropertyDescriptor | undefined, Record<'currentMaterial'|'material'|'materials', PropertyDescriptor>>()
-function materialDescriptors(protoDesc: PropertyDescriptor | undefined) {
-    let d = materialDescriptorCache.get(protoDesc)
+/** The key of the accessor caches below for the classes with no accessor of their own (most) */
+const noAccessor = {}
+
+/**
+ * The material accessors of an object, by the prototype that has a `material` accessor (none for most classes). Not by its
+ * descriptor: `Object.getOwnPropertyDescriptor` gives a new one for each call.
+ */
+const materialDescriptorCache = new WeakMap<object, Record<'currentMaterial'|'material'|'materials', PropertyDescriptor>>()
+function materialDescriptors({proto, protoDesc}: ReturnType<typeof getPropDesc>) {
+    const key = protoDesc ? proto : noAccessor
+    let d = materialDescriptorCache.get(key)
     if (d) return d
     d = {
         currentMaterial: {
@@ -73,14 +80,15 @@ function materialDescriptors(protoDesc: PropertyDescriptor | undefined) {
             set: iObjectCommons.setMaterials,
         },
     }
-    materialDescriptorCache.set(protoDesc, d)
+    materialDescriptorCache.set(key, d)
     return d
 }
 
-/** The geometry accessor of an object, by the accessor of its prototype */
-const geometryDescriptorCache = new Map<PropertyDescriptor | undefined, PropertyDescriptor>()
-function geometryDescriptor(protoDesc: PropertyDescriptor | undefined) {
-    let d = geometryDescriptorCache.get(protoDesc)
+/** The geometry accessor of an object, by the prototype that has a `geometry` accessor, as {@link materialDescriptors} */
+const geometryDescriptorCache = new WeakMap<object, PropertyDescriptor>()
+function geometryDescriptor({proto, protoDesc}: ReturnType<typeof getPropDesc>) {
+    const key = protoDesc ? proto : noAccessor
+    let d = geometryDescriptorCache.get(key)
     if (d) return d
     d = {
         configurable: true,
@@ -94,7 +102,7 @@ function geometryDescriptor(protoDesc: PropertyDescriptor | undefined) {
             protoDesc?.set?.call(this, val)
         },
     }
-    geometryDescriptorCache.set(protoDesc, d)
+    geometryDescriptorCache.set(key, d)
     return d
 }
 
@@ -357,11 +365,11 @@ export const iObjectCommons = {
         if (objectHasOwn(this, '_currentMaterial')) return
         this._currentMaterial = null
 
-        const {protoDesc} = getPropDesc(this, 'material')
+        const propDesc = getPropDesc(this, 'material')
         const currentMaterial = this.material
         delete this.material
-        // the accessors are shared by every object with the same prototype accessor (most have none)
-        const descs = materialDescriptors(protoDesc)
+        // the accessors are shared by every object whose class has the same accessor (most have none)
+        const descs = materialDescriptors(propDesc)
         Object.defineProperty(this, 'currentMaterial', descs.currentMaterial)
         Object.defineProperty(this, 'material', descs.material)
         Object.defineProperty(this, 'materials', descs.materials)
@@ -484,11 +492,11 @@ export const iObjectCommons = {
 
     initGeometry: function(this: IObject3D): void {
         this._currentGeometry = null
-        const {protoDesc} = getPropDesc(this, 'geometry')
+        const propDesc = getPropDesc(this, 'geometry')
         const currentGeometry = this.geometry
         delete this.geometry
-        // shared by every object with the same prototype accessor (most have none)
-        Object.defineProperty(this, 'geometry', geometryDescriptor(protoDesc))
+        // shared by every object whose class has the same accessor (most have none)
+        Object.defineProperty(this, 'geometry', geometryDescriptor(propDesc))
         this.geometry = currentGeometry
 
         // Legacy
