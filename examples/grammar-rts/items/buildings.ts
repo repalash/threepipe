@@ -133,7 +133,7 @@ export class Buildings {
     private _smokes: {x: number, y: number, z: number, wait: number}[] = []
     readonly dust = new Puffs()
     private _ghostOf = ''
-    private _plate = new Mesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new UnlitMaterial({color: '#4ade80', transparent: true, opacity: 0.4, depthWrite: false}) as any)
+    private _plate = new Mesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new UnlitMaterial({color: '#8a6f45', transparent: true, opacity: 0.35, depthWrite: false}) as any)
     private _busy = false
     /** something is heard there: a stone laid, a building that lands, one taken up (sounds.ts) */
     heard: (id: 'laying-sound' | 'landing-sound' | 'lifting-sound', x: number, z: number) => void = () => { /* the page's */ }

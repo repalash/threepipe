@@ -230,7 +230,7 @@ export class Game {
         const turned = this.root.visible && !!this._woods?.root.visible && this._woods.update(this._viewer.scene.mainCamera as any)
         if (turned) this._viewer.setDirty()
         const ducks = this._ducks.step(Math.min(0.05, dt)), stirs = this.root.visible && this.town.step(Math.min(0.05, dt)) || ducks
-        if (ducks) this._viewer.renderManager.resetShadows()
+        if (this._woods?.step(Math.min(0.05, dt)) || ducks) { this._viewer.renderManager.resetShadows(); this._viewer.setDirty() }
         if (stirs) this._viewer.setDirty()
         if (this._still) { this._deer(now / 1000); return this.root.visible && !!this._herd }
         if (!this.root.visible || !s.people.length && !s.town?.queue.length) { this._mark(); return stirs }
@@ -240,9 +240,11 @@ export class Game {
         this._folk?.draw(play, (x, z) => f.land.height(x, z), look, kind => this._paper(kind === 'villager' || kind === 'scout' ? kind : 'soldier', kind))
         this._mark()
         // what is gathered up is gone
-        for (const o of s.sources) if (o.left <= 0 && !this._gone.has(o.id)) {
+        // (many at once: a game kept is opened, or time was run ahead: they are long gone)
+        const gone = s.sources.filter(o => o.left <= 0 && !this._gone.has(o.id))
+        for (const o of gone) {
             this._gone.add(o.id)
-            if (o.index < 0) { this._woods?.remove(o.part); continue }
+            if (o.index < 0) { this._woods?.remove(o.part, gone.length < 4); continue }
             const thing = this._things.get(o.item)?.children[o.index], part = GIVES[o.item].parts ? thing?.children[o.part] : thing
             if (part) part.visible = false
         }
@@ -436,7 +438,7 @@ export class Game {
             const need = new Set(this._given.flatMap(k => { const g = this._land!.given[k]; return g.kind === 'deer' ? [] : [g.kind + '.' + g.shape] }))
             for (const k of need) if (!this._looks.has(k)) this._looks.set(k, await lookOf(t_, k.split('.')[0], Number(k.split('.')[1])))
             if (me !== this._turn) return
-            if (!this._woods) { this._woods = new Woods(this._looks); this._herd = new Herd(); this.root.add(this._woods.root, this._herd.root) }
+            if (!this._woods) { this._woods = new Woods(this._looks); this._woods.fell = (x, y, z, long) => this.town.dust.ring(x, y, z, long * 0.5, long * 0.5, 0, 0.7, '#dcd9ae'); this._herd = new Herd(); this.root.add(this._woods.root, this._herd.root) }
         }
         if (this._woods) this._woods.root.visible = this._herd!.root.visible = !!this._land
         // (numbers of a building's item: those that stand are made anew)

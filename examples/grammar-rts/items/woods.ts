@@ -1,4 +1,4 @@
-import {BufferGeometry, type Camera, Color, Float32BufferAttribute, IcosahedronGeometry, InstancedMesh, type LOD, type Material, Matrix4, Mesh, Object3D, type PhysicalMaterial, Quaternion, Vector3} from 'threepipe'
+import {Box3, BufferGeometry, type Camera, Color, Float32BufferAttribute, IcosahedronGeometry, InstancedMesh, type LOD, type Material, Matrix4, Mesh, Object3D, type PhysicalMaterial, Quaternion, Vector3} from 'threepipe'
 import {deerShapes, poseDeer} from '../view/units.js'
 import {bushOf, crownsOf, leaves, rocksOf, treeOf} from './general.js'
 import {deerSkins, oreRock} from './older.js'
@@ -17,6 +17,7 @@ interface Part {geometry: BufferGeometry, material: Material}
 /** how one shape is drawn: from near to far, and as a sketch */
 export interface Look {levels: Part[][], paper?: Part[]}
 export interface Still {id: number, look: string, x: number, y: number, z: number, size: number, turn: number}
+interface Falls {o: Object3D, along: Vector3, turn: Quaternion, lean: number, speed: number, rests: number, size: number, y: number, high: number}
 interface Square {look: string, x: number, z: number, all: Still[], meshes: InstancedMesh[][], shown: number}
 
 const keep = (g: BufferGeometry) => { g.userData.disposeOnIdle = false; return g }
@@ -125,10 +126,52 @@ export class Woods {
             return m
         }))
     }
-    /** one of them is gone */
-    remove(id: number) {
+    private _falls: Falls[] = []
+    /** one lies: where its crown came down, how long it is */
+    fell: (x: number, y: number, z: number, long: number) => void = () => { /* the page's */ }
+    /** a tree as it is seen now, by itself, to fall */
+    private _fall(c: Square, s: Still) {
+        const l = this._looks.get(c.look)!, o = new Object3D(), way = s.id * 2.399, box = new Box3()
+        for (const p of (c.shown === 3 ? l.paper : l.levels[c.shown]) ?? []) {
+            const m = new Mesh(p.geometry, p.material as PhysicalMaterial)
+            m.castShadow = m.receiveShadow = true
+            m.userData.__keepShadowDef = true
+            m.userData.userSelectable = false
+            if (!p.geometry.boundingBox) p.geometry.computeBoundingBox()
+            box.union(p.geometry.boundingBox!)
+            o.add(m)
+        }
+        o.name = 'Tree that falls'
+        o.position.set(s.x, s.y, s.z)
+        o.scale.setScalar(s.size)
+        this.root.add(o)
+        this._falls.push({o, along: new Vector3(Math.cos(way), 0, Math.sin(way)), turn: new Quaternion().setFromAxisAngle(up, s.turn), lean: 0.02, speed: 0.12, rests: 0, size: s.size, y: s.y, high: box.max.y * s.size})
+    }
+    /** a moment on; whether any falls */
+    step(dt: number): boolean {
+        for (const f of [...this._falls]) {
+            const down = 1.42
+            if (!f.rests) {
+                // (slowly at first, as it leaves the stump, then all at once; it gives a little where it lands)
+                f.speed += Math.sin(f.lean) * 5.2 * dt
+                f.lean += f.speed * dt
+                if (f.lean >= down) { f.lean = down; if (f.speed > 0.7) { f.speed *= -0.16; this.fell(f.o.position.x - f.along.z * f.high * 0.75, f.y, f.o.position.z + f.along.x * f.high * 0.75, f.high) } else f.rests = 1e-3 }
+            } else {
+                f.rests += dt
+                // it lies a moment, then it is cut up and carried off
+                const k = Math.max(0, f.rests - 1.4) / 0.7
+                if (k >= 1) { f.o.removeFromParent(); this._falls = this._falls.filter(o => o !== f); continue }
+                f.o.scale.setScalar(f.size * (1 - k * k))
+            }
+            f.o.quaternion.setFromAxisAngle(f.along, f.lean).multiply(f.turn)
+        }
+        return !!this._falls.length
+    }
+    /** one of them is gone; a tree falls first, where it is seen */
+    remove(id: number, falls = false) {
         const c = this._of.get(id)
         if (!c) return
+        if (falls && c.look.startsWith('tree') && c.shown >= 0) this._fall(c, c.all.find(s => s.id === id)!)
         this._of.delete(id)
         c.all = c.all.filter(s => s.id !== id)
         if (c.all.length) this._build(c)
@@ -152,7 +195,7 @@ export class Woods {
         }
         return changed
     }
-    clear() { for (const c of this._squares) for (const m of c.meshes.flat()) { m.removeFromParent(); m.dispose() } this._squares = []; this._of.clear() }
+    clear() { for (const f of this._falls) f.o.removeFromParent(); this._falls = []; for (const c of this._squares) for (const m of c.meshes.flat()) { m.removeFromParent(); m.dispose() } this._squares = []; this._of.clear() }
     get triangles() { let n = 0; for (const c of this._squares) if (c.shown >= 0) for (const m of c.meshes[c.shown]) n += (m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3 * m.count; return n }
 }
 
