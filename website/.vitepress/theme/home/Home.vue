@@ -1,7 +1,7 @@
 <script setup>
 import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
 import {withBase} from 'vitepress'
-import {backdrops, editorShot, editorUrl, modelUrl, posterUrl, renderPosters, shots, thumbnails} from './assets.js'
+import {backdrops, editorShot, editorUrl, modelUrl, posterUrl, renderPosters, sets, shots, thumbnails} from './assets.js'
 import {useStage} from './useStage.js'
 import {studios} from './studios.js'
 import Benchmark from './Benchmark.vue'
@@ -184,7 +184,7 @@ async function copy(event) {
 
 <template>
   <div id="top" class="homepage" @keydown.esc="menu = false">
-    <div class="wrap" :data-scene="inspecting ? 'courtyard' : selected">
+    <div class="wrap" :data-scene="inspecting ? 'courtyard' : selected" :data-set="sets[selected] && !inspecting ? '' : undefined">
       <header>
         <a class="brand" :href="withBase('/')"><img :src="withBase('/logo.svg')" alt="">threepipe</a>
         <nav id="navigation" :class="{open: menu}" @click="menu = false">
@@ -204,13 +204,13 @@ async function copy(event) {
       <main>
         <section class="hero" :class="{inspecting}" @keydown.esc="closeLayers">
           <Transition name="atmosphere">
-            <div :key="selected" class="atmosphere" :style="{'--level': time, '--backdrop': backdrops[selected] ? 'url(' + backdrops[selected] + ')' : undefined}" :class="inspecting ? 'courtyard' : selected" aria-hidden="true"/>
+            <div :key="selected" class="atmosphere" :style="{'--level': time, '--backdrop': !sets[selected] && backdrops[selected] ? 'url(' + backdrops[selected] + ')' : undefined}" :class="inspecting ? 'courtyard' : [selected, {set: sets[selected]}]" aria-hidden="true"/>
           </Transition>
           <Benchmark :inert="inspecting" v-model:running="running" :label="assets[selected]" :hint="studios[selected].hint" :app="app" :enabled="enabled" :ready="ready" :failed="status === 'error'"/>
           <div ref="stage" class="stage" :inert="inspecting">
-            <div v-if="shooting" class="viewport" :class="selected"><img :src="preview" :alt="assets[selected]"></div>
+            <div v-if="shooting" class="viewport" :class="[selected, {set: sets[selected]}]"><img :src="preview" :alt="assets[selected]"></div>
             <Teleport :to="dock || 'body'" :disabled="!shooting">
-            <div class="viewport" :class="selected" @pointermove="steer" @pointerdown="press = $event" @pointerup="tap" @pointercancel="press = null">
+            <div class="viewport" :class="[selected, {set: sets[selected]}]" @pointermove="steer" @pointerdown="press = $event" @pointerup="tap" @pointercancel="press = null">
               <canvas ref="canvas" :class="{ready}" :aria-label="selected === 'courtyard' ? 'Move to steer sunlight, tap for wind or drag to orbit' : 'Drag to rotate ' + assets[selected]"></canvas>
               <Transition name="poster">
                 <picture v-if="!ready" :key="selected">

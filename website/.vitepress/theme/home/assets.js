@@ -26,6 +26,12 @@ export const backdrops = {
     pagoda: files + '3049714fc40af2f0/pagoda.webp',
 }
 
+/**
+ * The 3D set around a subject: scene name -> GLB, in the subject's own coordinates and without the subject. A scene
+ * with a set has a plain gradient behind it; one without still shows its flat backdrop above.
+ */
+export const sets = {}
+
 export function modelUrl(name) {
     return models + name + '.glb'
 }

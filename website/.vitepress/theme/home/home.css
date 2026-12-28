@@ -371,3 +371,14 @@
     .homepage .stage .viewport.pagoda :is(canvas,img) {mask-image:linear-gradient(90deg,transparent,#000 15% 85%,transparent),linear-gradient(#000 89%,transparent);mask-composite:intersect}
     .homepage .atmosphere.olive {background-position:62% center}
 }
+
+/* A subject in its own 3D set (assets.js, sets): a plain gradient, with nothing in it that should turn with the scene,
+   and the canvas unmasked, as the set has its own edges. */
+.homepage .atmosphere.set {background:radial-gradient(ellipse 62% 78% at 68% 50%,var(--near),var(--far) 88%)}
+.homepage .atmosphere.set.lamp {--near:#7c1712;--far:#2a0508}
+.homepage .atmosphere.set.coupe {--near:#a9b7c5;--far:#76879a}
+.homepage .atmosphere.set.pagoda {background:linear-gradient(#151d42,#3f3d68 58%,#76506f)}
+.homepage .atmosphere.set.copper {--near:#c25a27;--far:#6d2610}
+.homepage .atmosphere.set.olive {--near:#dcdcc0;--far:#aab393}
+.homepage [data-scene=copper][data-set] {--ink:#fff1e6;--secondary:#ffc9a3;--gold:#ffd3a6} /* light text on its darker wall */
+.homepage .stage .viewport.set :is(canvas,img) {mask-image:none}
