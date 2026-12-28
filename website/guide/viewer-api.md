@@ -67,6 +67,8 @@ const viewer = new ThreeViewer({
   rgbm: true,
   // Use rendered gbuffer as depth-prepass / z-prepass.
   zPrepass: false,
+  // Only for heavy scenes, see Frame queue
+  // maxQueuedFrames: 2,
 
   // Options for AssetManager
   assetManager: {
@@ -663,6 +665,55 @@ const buffer = renderManager.renderTargetToBuffer(renderTarget)
 [`renderManager.resetShadows`](https://threepipe.org/docs/classes/RenderManager.html#resetshadows) - Resets all shadow maps in the scene. This is useful when some object is moved and the shadows need to be updated. This is automatically called when `scene.setDirty` or any `object.setDirty` is called, and during animation with plugins.
 
 [`renderManager.keepRenderingWhenHidden`](https://threepipe.org/docs/classes/RenderManager.html#keeprenderingwhenhidden) - Keeps the viewer rendering while its browser tab is hidden. A browser stops `requestAnimationFrame` in a hidden tab, so the viewer normally stops there. While a key holds it, a clock in a worker brings the frames instead, about 60 a second, until the tab is visible again ([HiddenPageClock](https://threepipe.org/docs/classes/HiddenPageClock.html)). [`stopRenderingWhenHidden`](https://threepipe.org/docs/classes/RenderManager.html#stoprenderingwhenhidden) with the same key lets go; it stops when the last key does. Use it for a task that has to finish in the background: it uses the CPU and GPU while hidden. [CanvasRecorderPlugin](../plugin/CanvasRecorderPlugin) holds it during a recording. It does nothing in WebXR or in Node.js. Browsers (as of November 2026): works in Chrome and other Chromium browsers. Safari still pauses a hidden tab (a recording waits until the tab is visible again). Firefox and phones are not tested yet. Chrome can still freeze a tab hidden for long (Energy Saver). [Example](https://threepipe.org/examples/#hidden-tab-rendering/)
+
+[`renderManager.maxQueuedFrames`](https://threepipe.org/docs/classes/RenderManager.html#maxqueuedframes) - The most frames that wait for the GPU. See [Frame queue](#frame-queue).
+
+### Frame queue
+
+In a heavy scene, frames pile up on the GPU, and a change shows only after all of them. `maxQueuedFrames` limits how many. Off by default (`Infinity`).
+
+```typescript
+const viewer = new ThreeViewer({canvas, maxQueuedFrames: 2}) // or viewer.renderManager.maxQueuedFrames = 2
+```
+
+Set it only when someone changes the scene while it renders (orbit, drag, slider, new material) and the GPU needs long for a frame:
+
+| GPU time of one frame | Value | Often |
+|---|---|---|
+| Up to 16 ms | Leave it out | Simple models, anything at the refresh rate |
+| 16 to 40 ms | `3` | Heavy animation, games |
+| More than 40 ms | `2` | `ProgressivePlugin` or `SSAAPlugin` with heavy materials, path tracing, editors with heavy models |
+
+**Signs:** a slider or drag lags behind the pointer, or a new material shows a second late.
+
+**Not for** a low frame rate (lower `renderScale`), a freeze while a model loads, recordings or WebXR.
+
+**With a limit,** move things by `deltaTime`, not by a fixed step for each frame: a frame that waits sends no events. The picture stays the same.
+
+To choose the value on the device of each visitor, after loading (not in software rendering, where every scene is heavy):
+
+```typescript
+import {ThreeViewer} from 'threepipe'
+
+/** GPU milliseconds of one frame, without what plugins draw in preFrame (path tracing) */
+function gpuFrameTime(viewer: ThreeViewer) {
+  const manager = viewer.renderManager, gl = manager.webglRenderer.getContext()
+  const finish = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
+  finish()
+  const start = performance.now()
+  manager.reset()
+  manager.render(viewer.scene, true)
+  finish()
+  viewer.setDirty()
+  return performance.now() - start
+}
+
+for (let i = 0; i < 5; i++) await viewer.nextFrame()
+const ms = Math.min(gpuFrameTime(viewer), gpuFrameTime(viewer), gpuFrameTime(viewer))
+viewer.renderManager.maxQueuedFrames = ms > 40 ? 2 : ms > 16 ? 3 : Infinity
+```
+
+With frames of 60 ms, a change shows after 0.15 s with `2` and 0.4 s without a limit (Chrome on a Mac; Firefox, Windows and phones are not tested yet). [Example](https://threepipe.org/examples/#frame-queue/)
 
 ### Rendering Pipeline
 

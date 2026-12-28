@@ -1,6 +1,7 @@
 export {RenderManager} from './RenderManager'
 export {HiddenPageClock} from './HiddenPageClock'
 export {makeBlueNoiseTexture} from './blueNoise'
+export {FrameQueue} from './FrameQueue'
 export {RenderTargetManager} from './RenderTargetManager'
 export {createRenderTargetKey} from './RenderTarget'
 export type {IRenderTarget, CreateRenderTargetOptions} from './RenderTarget'
