@@ -136,7 +136,7 @@ export interface Company {
     wires: boolean[]
     /** When the cable got to each building: a tick, or nothing */
     since: (number | undefined)[]
-    /** Enough people are online: they have won */
+    /** They were at the top of the list first */
     won?: boolean
     /** What came in for being online this morning */
     bill?: number

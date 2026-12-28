@@ -3,7 +3,7 @@ import {describe, expect, it, vi} from 'vitest'
 // a small field: the big one is in age-of-internet-field.test.ts
 vi.mock('../../examples/_age-of-internet/data', async(load) => (await import('./age-of-internet-small')).small(await load()))
 import {
-    AGES, amount, BETTER, canPlace, costOf, count, craftOf, createGame, DAY, Doer, energyOf, fedOf, FIELD, findPath, FLOWS, Game, GameEvent, GARAGE, GARDENS, goodsOf, GOODS, HOMES, HOUR, hourOf, inStock, isLow, isOpen, isOutdated, NPCS, OFFICE, online, ONLINE, onPath, onStands, Order, OUT, owns, packs, Person, PLACES,
+    AGES, amount, BETTER, LIST, canPlace, costOf, count, craftOf, createGame, DAY, Doer, energyOf, fedOf, FIELD, findPath, FLOWS, Game, GameEvent, GARAGE, GARDENS, goodsOf, GOODS, HOMES, HOUR, hourOf, inStock, isLow, isOpen, isOutdated, NPCS, OFFICE, online, ONLINE, onPath, onStands, Order, OUT, owns, packs, Person, PLACES,
     priceOf, ResourceId, RESOURCES, RoleId, ROUTE_OF, ROUTES, step, TABLE, TABLES, team, TICKS, tieOf, total, UP, waitsFor, waresOf, whyNot, WIRES, wishOf, within, Worker, SIZES, workSpeed,
 } from '../../examples/_age-of-internet/sim'
 
@@ -499,16 +499,15 @@ describe('Age of Internet: the network', () => {
         expect([events.includes('bill'), g.bill, cash(g.you) - had]).toEqual([true, who.length * ONLINE.pays, who.length * ONLINE.pays])
     }, 30000)
 
-    it('with enough people online you have won, once, and can go on', () => {
-        const g = network(), {wins} = ONLINE, some = () => Array.from({length: 3 * TICKS}, () => [...step(g).events]).flat()
-        ONLINE.wins = 3
+    it('at the top of the list you have won, once, and can go on', () => {
+        const g = network(), some = () => Array.from({length: 3 * TICKS}, () => [...step(g).events]).flat()
         g.since.fill(0)
+        g.earned = LIST.needs - 3 * LIST.online
         for (const n of g.npcs.slice(0, 2)) n.has.desktop = 1
         expect(some()).not.toContain('won')
         for (const n of g.npcs) n.has.desktop = 1
         expect(some()).toContain('won')
         expect(some()).not.toContain('won')
         expect(g.over).toBeFalsy()
-        ONLINE.wins = wins
     })
 })

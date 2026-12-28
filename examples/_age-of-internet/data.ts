@@ -420,11 +420,19 @@ export const NPCS: NpcData[] = peopleOf(PLAN)
 // ── ages ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** An age: what one can make in it, and what people want, says so itself with `age`. The first is where you begin */
-export interface Age {name: string, /** to get there. The cash goes to the people around you */ costs: Amounts, /** what is new, in a sentence */ news: string, /** so much faster is all work in your office */ speeds?: number, /** about when that was */ year: number}
+export interface Age {name: string, /** to get there. The cash goes to the people around you */ costs: Amounts, /** what is new, in a sentence */ news: string, /** so much faster is all work in your office */ speeds?: number}
 export const AGES: Age[] = [
-    {name: 'Garage Age', costs: {}, news: '', year: 1975},
-    {name: 'Desktop Age', costs: {cash: 500}, news: 'Your builders make desktops now, each from two old TVs. Everybody will want one, also those who have an old computer. And all work in your office goes twice as fast.', speeds: 2, year: 1984},
-    {name: 'Network Age', costs: {cash: 1400}, news: 'Now you can have cable layers, who connect homes. Select one and tap a home, and they go there first. Who has a desktop there is online, and pays you every morning. And work goes faster again.', speeds: 3, year: 1995},
+    {name: 'Garage Age', costs: {}, news: ''},
+    {name: 'Desktop Age', costs: {cash: 500}, news: 'Your builders make desktops now, each from two old TVs. Everybody will want one, also those who have an old computer. And all work in your office goes twice as fast.', speeds: 2},
+    {name: 'Network Age', costs: {cash: 1400}, news: 'Now you can have cable layers, who connect homes. Select one and tap a home, and they go there first. Who has a desktop there is online, and pays you every morning. And work goes faster again.', speeds: 3},
 ]
-/** Somebody is online with a desktop in a home that is connected. For that they pay so much cash each day at this hour. With so many online you have won */
-export const ONLINE = {pays: 4, at: 8, wins: 50, /** pieces of the way with one roll of cable */ roll: 3}
+/** The first day is in this year, and each one after it so many years later: that way the ages come about when they really were */
+export const YEARS = {first: 1975, each: 4}
+/**
+ * The list of the biggest companies, like the score in Age of Empires: everybody in the area is measured in the same way. The size of a company like yours is
+ * all the cash that it has earned, and `online` for each desktop that is online with it. One in the city has so much for each of its `floors`, and for each
+ * of its `desktops`. The smallest one on the list has the size `from`. Whoever gets into the `top`, with the size `needs`, first has won
+ */
+export const LIST = {long: 500, from: 1500, top: 100, needs: 10000, online: 100, floors: 1000, desktops: 300}
+/** Somebody is online with a desktop in a home that is connected. For that they pay so much cash each day at this hour. */
+export const ONLINE = {pays: 8, at: 8, /** pieces of the way with one roll of cable */ roll: 3}

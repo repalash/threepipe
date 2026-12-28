@@ -1,5 +1,5 @@
 /** What is around the game: the start, a break, the settings and the end. It knows nothing of the rules, and says what was chosen */
-import {LevelId, LEVELS} from './sim.js'
+import {LevelId, LEVELS, YEARS} from './sim.js'
 
 export interface Settings {sound: boolean, music: boolean, /** all that makes it look good, or a fast picture on a slow machine */ picture: 'best' | 'fast', /** the last choices, and the fewest days it took against each */ level: LevelId, name: string, best: Partial<Record<LevelId, number>>}
 export type Screen = 'start' | 'new' | 'pause' | 'settings' | 'controls' | 'code' | 'end'
@@ -9,7 +9,7 @@ export interface Result {
     title: string
     text: string
     /** Each company: its name, its colour, and a number for each row */
-    companies: {name: string, color: string, values: number[], line: number[]}[]
+    companies: {name: string, color: string, values: (number | string)[], line: number[]}[]
     rows: string[]
     /** One can go on after that */
     goesOn: boolean
@@ -134,8 +134,8 @@ export class Menu {
         const back = button('back', 'Back', 'quiet'), title = '<h1><small>Age of</small>Internet</h1>'
         const onOff = (what: 'sound' | 'music', text: string) => `<button type="button" role="switch" aria-checked="${s[what]}" data-do="${what}" class="row"><b>${text}</b><i>${s[what] ? 'On' : 'Off'}</i></button>`
         el.innerHTML = {
-            start: () => `${title}<p>Build computers in your garage. Get everybody online before the others do.</p><nav>${this.saved ? button('go', `Go on<small>${this.saved}</small>`, 'main') : ''}${button('new', 'New game', this.saved ? '' : 'main')}${button('code', 'Go on with a code')}${button('controls', 'Controls')}${button('settings', 'Settings')}</nav>`,
-            new: () => `<h2>New game</h2><label>Your company<input type="text" maxlength="18" placeholder="Your company" autocomplete="off" spellcheck="false" value="${safe(s.name)}"></label><h3>Who do you play against?</h3><div class="levels" role="group">${(Object.keys(LEVELS) as LevelId[]).map(k => `<button type="button" data-do="level" data-value="${k}" aria-pressed="${s.level === k}"><b>${LEVELS[k].name}</b><span>${LEVELS[k].says}</span>${s.best[k] ? `<em>Won in ${s.best[k]} days</em>` : ''}</button>`).join('')}</div><nav>${button('play', 'Start', 'main')}${back}</nav>`,
+            start: () => `${title}<p>From a garage to one of the biggest companies there are.</p><nav>${this.saved ? button('go', `Go on<small>${this.saved}</small>`, 'main') : ''}${button('new', 'New game', this.saved ? '' : 'main')}${button('code', 'Go on with a code')}${button('controls', 'Controls')}${button('settings', 'Settings')}</nav>`,
+            new: () => `<h2>New game</h2><label>Your company<input type="text" maxlength="18" placeholder="Your company" autocomplete="off" spellcheck="false" value="${safe(s.name)}"></label><h3>Who do you play against?</h3><div class="levels" role="group">${(Object.keys(LEVELS) as LevelId[]).map(k => `<button type="button" data-do="level" data-value="${k}" aria-pressed="${s.level === k}"><b>${LEVELS[k].name}</b><span>${LEVELS[k].says}</span>${s.best[k] ? `<em>Won in ${YEARS.first + YEARS.each * (s.best[k]! - 1)}</em>` : ''}</button>`).join('')}</div><nav>${button('play', 'Start', 'main')}${back}</nav>`,
             code: () => `<h2>Go on with a code</h2><label>The code of your game<input type="text" maxlength="20" placeholder="ABCD-EFGH-JKLM" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><p>${this._note || 'You find it in the menu of the game, on the other device.'}</p><nav>${button('open', 'Go on', 'main')}${back}</nav>`,
             pause: () => `<h2>Break</h2><p>${this.code ? 'Your game is saved. With this code you can go on with it on any device:' : 'Your game is saved in this browser.'}</p>${this.code ? `<div class="code"><b>${this.code}</b><button type="button" data-do="copy" data-text="${this.code}">Copy</button></div>` : ''}<nav>${button('go', 'Go on', 'main')}${button('controls', 'Controls')}${button('settings', 'Settings')}${button('leave', 'Back to the start')}</nav>`,
             settings: () => `<h2>Settings</h2><div class="rows">${onOff('music', 'Music')}${onOff('sound', 'Sounds')}<div class="row"><b>Picture</b><span>${button('picture', 'Best', s.picture === 'best' ? 'on' : '', 'best')}${button('picture', 'Fast', s.picture === 'fast' ? 'on' : '', 'fast')}</span></div></div><nav>${back}</nav>`,
@@ -151,6 +151,6 @@ export class Menu {
         const {title, text, companies, rows, goesOn, won} = this._result!, most = Math.max(1, ...companies.flatMap(c => c.line)), long = Math.max(2, ...companies.map(c => c.line.length)), W = 560, H = 150
         const graph = companies.map(c => `<polyline points="${c.line.map((v, i) => `${(i / (long - 1) * (W - 8) + 4).toFixed(1)},${(H - 4 - v / most * (H - 12)).toFixed(1)}`).join(' ')}" fill="none" stroke="${c.color}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>`).join('')
         return `<h2 class="${won ? 'won' : 'lost'}">${title}</h2><p>${text}</p><table><thead><tr><th></th>${companies.map(c => `<th><i style="background:${c.color}"></i>${safe(c.name)}</th>`).join('')}</tr></thead><tbody>${rows.map((r, i) => `<tr><th>${r}</th>${companies.map(c => `<td>${c.values[i]}</td>`).join('')}</tr>`).join('')}</tbody></table>
-            <figure><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Cash earned from day to day"><path d="M4 ${H - 4}H${W - 4}" stroke="#ffffff40" stroke-width="2"/>${graph}</svg><figcaption>Cash earned, from the first day to the last</figcaption></figure><nav>${button('new', 'New game', 'main')}${goesOn ? button('go', 'Go on playing') : ''}${button('leave', 'Back to the start', 'quiet')}</nav>`
+            <figure><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Cash earned from day to day"><path d="M4 ${H - 4}H${W - 4}" stroke="#ffffff40" stroke-width="2"/>${graph}</svg><figcaption>Cash earned, year after year</figcaption></figure><nav>${button('new', 'New game', 'main')}${goesOn ? button('go', 'Go on playing') : ''}${button('leave', 'Back to the start', 'quiet')}</nav>`
     }
 }

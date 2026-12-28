@@ -43,6 +43,14 @@
         #phase { position: relative; display: flex; gap: 2px; height: 9px; margin: 5px 0 3px; } #phase i { border-radius: 3px; background: #7fb069; } #phase .evening { background: #f0a24b; } #phase .night { background: #45548c; }
         #phase u { position: absolute; top: -3px; width: 4px; height: 15px; margin-left: -2px; border-radius: 2px; background: var(--ink); }
         #phaseIs { display: block; font-size: 13px; font-weight: 600; line-height: 1.2; width: 236px; }
+        /* your place on the list of the biggest companies, and the list */
+        #place { pointer-events: auto; margin-right: auto; min-height: 56px; padding: 6px 14px 6px 8px; display: grid; gap: 3px; align-content: center; text-align: left; }
+        #place span { display: grid; border-left: 6px solid var(--c); border-radius: 2px; padding-left: 8px; grid-auto-flow: column; justify-content: start; align-items: baseline; gap: 8px; white-space: nowrap; }
+        #place b { font-size: 18px; line-height: 1.1; font-weight: 800; font-variant-numeric: tabular-nums; } #place b.none { font-size: 14px; font-weight: 650; } #place small { font-size: 13px; font-weight: 650; min-width: 62px; }
+        #list { position: fixed; z-index: 4; left: 50%; top: calc(84px + env(safe-area-inset-top)); transform: translateX(-50%); width: 440px; max-height: calc(100vh - 260px); overflow-y: auto; padding: 16px 20px; cursor: pointer; }
+        #list h2 { margin: 0 0 8px; font-size: 23px; font-weight: 850; letter-spacing: -.01em; } #list ol { list-style: none; margin: 0; padding: 0; } #list li { display: grid; grid-template-columns: 44px 1fr auto; gap: 10px; align-items: center; min-height: 32px; padding: 0 8px; border-radius: 7px; font-size: 16px; }
+        #list em { font-style: normal; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; } #list b { font-weight: 650; } #list span { display: flex; align-items: center; gap: 4px; font-size: 14px; } #list svg { width: 20px; height: 20px; }
+        #list .you { background: var(--teal); color: #fff; } #list .other { background: #ffd9c8; } #list p { margin: 10px 0 0; font-size: 14.500px; }
         #report { position: fixed; z-index: 3; left: 50%; top: 30%; transform: translate(-50%, -50%); padding: 18px 26px 20px; min-width: 300px; max-width: calc(100vw - 28px); pointer-events: none; animation: day .5s ease-out; } @keyframes day { from { opacity: 0; transform: translate(-50%, -38%); } }
         #report h2 { margin: 0 0 8px; font-size: 28px; font-weight: 900; letter-spacing: -.01em; } #report ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; font-size: 17px; font-weight: 600; } #report li { display: flex; align-items: center; gap: 7px; } #report svg { width: 26px; height: 26px; } #report b { min-width: 46px; text-align: right; font-size: 19px; font-weight: 850; font-variant-numeric: tabular-nums; }
         #menuButton { pointer-events: auto; padding: 0 16px; min-height: 52px; }
@@ -64,14 +72,6 @@
         #eye svg { width: 26px; height: 26px; }
         #none { min-width: 34px; min-height: 34px; border-radius: 9px; background: var(--soft); font-size: 15px; }
 
-        /* at the top in the middle: the race */
-        #race { position: fixed; left: 50%; top: calc(10px + env(safe-area-inset-top)); transform: translateX(-50%); padding: 7px 12px 8px; display: grid; gap: 4px; pointer-events: none; font-size: 14px; }
-        #race div { display: grid; grid-template-columns: 112px 96px 90px auto; gap: 10px; align-items: center; }
-        #race b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-left: 6px solid var(--c); padding-left: 7px; border-radius: 2px; }
-        #race i { height: 8px; border-radius: 4px; background: #e2ddcc; overflow: hidden; }
-        #race u { display: block; height: 100%; background: var(--c); transition: width .6s; }
-        #race em { font-style: normal; font-variant-numeric: tabular-nums; min-width: 92px; }
-        @media (max-width: 1280px) { #race { top: calc(110px + env(safe-area-inset-top)); } }
 
         /* before, after and in between */
         #menu { position: fixed; inset: 0; z-index: 10; overflow: auto; display: grid; align-content: center; justify-items: start; gap: 14px; padding: 40px max(24px, 8vw); color: #fffdf5; background: linear-gradient(90deg, #0c1c1bf2 0%, #0c1c1bcc 34%, #0c1c1b22 72%, #0c1c1b00 100%); }
@@ -105,8 +105,8 @@
         #menu dl { display: grid; grid-template-columns: 170px 1fr; font-size: 16px; line-height: 1.32; } #menu dt, #menu dd { margin: 0; padding: 7px 0; } #menu dt { font-weight: 800; }
         #menu table { border-collapse: collapse; font-size: 18px; font-variant-numeric: tabular-nums; } #menu th { text-align: left; font-weight: 650; padding: 5px 0; } #menu td, #menu thead th:not(:first-child) { text-align: right; font-weight: 850; padding-left: 20px; } #menu thead i { display: inline-block; width: 13px; height: 13px; border-radius: 4px; margin-right: 7px; }
         #menu figure svg { width: 100%; height: auto; } #menu figcaption { font-size: 14px; font-weight: 600; color: #d6dbc8; }
-        body.menu #top, body.menu #race, body.menu #team, body.menu #deck, body.menu #eye, body.menu #tags, body.menu #bubble, body.menu #hint, body.menu #banner, body.menu #report, body.menu #help { visibility: hidden; }
-        @media (max-width: 760px) { #menu { padding: 26px 20px; background: #0c1c1bd4; } #menu .levels { grid-template-columns: 1fr; } #menu .levels button { min-height: 0; } #menu nav button { min-width: min(320px, 100%); } #menu dl { grid-template-columns: 118px 1fr; font-size: 15px; } #race { top: calc(124px + env(safe-area-inset-top)); left: 134px; transform: none; width: calc(100vw - 134px - 112px); padding: 6px 8px; font-size: 13px; } #race div { grid-template-columns: 1fr; gap: 1px; } #race span, #race i { display: none; } #race em { padding-left: 13px; } }
+        body.menu #top, body.menu #team, body.menu #deck, body.menu #eye, body.menu #tags, body.menu #bubble, body.menu #hint, body.menu #banner, body.menu #report, body.menu #list, body.menu #help { visibility: hidden; }
+        @media (max-width: 760px) { #menu { padding: 26px 20px; background: #0c1c1bd4; } #menu .levels { grid-template-columns: 1fr; } #menu .levels button { min-height: 0; } #menu nav button { min-width: min(320px, 100%); } #menu dl { grid-template-columns: 118px 1fr; font-size: 15px; } }
         @media (prefers-reduced-motion: reduce) { #menu > * { animation: none; } }
 
         /* on the left: you and your people */
@@ -177,7 +177,8 @@
             #right { gap: 6px; } #helpme { display: none; } #menuButton { min-height: 40px; min-width: 0; padding: 0 10px; font-size: 14px; }
             #time { padding: 4px 9px 5px; font-size: 12px; min-height: 40px; } #time #speedIs, #phaseIs { display: none; } #clock { font-size: 13px; white-space: nowrap; } #clock em { display: none; } #phase { width: 84px; height: 6px; margin: 3px 0 0; } #phase u { height: 11px; }
             #speed { display: none; } #time.open #speed { display: block; width: 150px; } #time.open #speedIs { display: inline; }
-            #race { display: none; } body.mapped #race:not([hidden]) { display: grid; z-index: 4; left: 12px; right: 12px; top: calc(60px + env(safe-area-inset-top)); transform: none; } #race div { grid-template-columns: 1fr 70px auto; } #race span { display: none; }
+                #place { position: fixed; left: 8px; top: calc(56px + env(safe-area-inset-top)); min-height: 44px; padding: 4px 11px 4px 7px; gap: 2px; } #place b { font-size: 15px; } #place b.none { font-size: 13px; } #place small { min-width: 34px; font-size: 12px; }
+            #list { left: 8px; right: 8px; width: auto; top: calc(110px + env(safe-area-inset-top)); transform: none; max-height: calc(100vh - 280px); padding: 12px 12px; } #list h2 { font-size: 19px; } #list li { font-size: 15px; min-height: 30px; grid-template-columns: 34px 1fr auto; }
             #eye { display: grid; right: 8px; top: calc(58px + env(safe-area-inset-top)); bottom: auto; transform: none; gap: 6px; } #eye #nearer, #eye #further { display: none; } #eye button { width: 44px; height: 44px; } #eye #mapButton:not([hidden]) { display: grid; place-items: center; }
             #deck { left: 0; right: 0; bottom: calc(6px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 6px; align-items: stretch; } #deck > * { min-height: 0; margin: 0 8px; }
             #deck > #goal { position: static; order: 1; transform: none; width: auto; max-width: none; font-size: 14px; line-height: 1.25; padding: 6px 12px 7px; align-self: center; } body:not(.quiet) #goal { display: none; }
@@ -188,7 +189,7 @@
             #team button { flex: none; min-height: 44px; font-size: 13.500px; padding: 0 9px 0 6px; } #team button > svg:first-child { display: none; } #team svg { width: 22px; height: 22px; } #team em { width: auto; font-size: 17px; } #team .free { order: -1; } #team [data-id=you] { order: -2; }
             #deck > #skills { order: 3; margin: 0; padding: 6px 8px; border-radius: 0; background: none; box-shadow: none; } #skills button { flex: none; width: 68px; height: 62px; background: var(--paper); } #skills .role { background: #dcebe6; } #skills svg { width: 26px; height: 26px; } #skills span { font-size: 11px; }
             #map { display: none; } body.mapped #map:not([hidden]) { display: block; position: fixed; z-index: 3; left: 12px; right: 12px; margin: 0; top: 50%; transform: translateY(-50%); width: calc(100vw - 24px); max-width: 560px; height: auto; margin-inline: auto; }
-            .tag { font-size: 12px; } #tags .crew span { display: none; } #tags .crew svg { margin: 0; } #report { min-width: 0; padding: 12px 18px; } #report h2 { font-size: 20px; } #report ul { font-size: 14px; } #report b { font-size: 15px; min-width: 38px; } #bubble { font-size: 14px; padding: 8px 12px 9px; width: min(270px, calc(100vw - 28px)); } #help dl { grid-template-columns: 110px 1fr; }
+            .tag { font-size: 12px; } #tags .crew span { display: none; } #tags .crew svg { margin: 0; } #report { min-width: 0; width: max-content; padding: 12px 18px; } #report h2 { font-size: 20px; } #report ul { font-size: 14px; } #report b { font-size: 15px; min-width: 38px; white-space: nowrap; flex: none; } #bubble { font-size: 14px; padding: 8px 12px 9px; width: min(270px, calc(100vw - 28px)); } #help dl { grid-template-columns: 110px 1fr; }
         }
         @media (prefers-reduced-motion: reduce) { #have.got .cash b { animation: none; } }
     </style>
@@ -205,8 +206,9 @@
 <section id="help" class="paper" aria-label="Controls" hidden></section>
 <div id="eye"><button type="button" id="mapButton" class="paper" aria-label="Map" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.500 9 4l6 2.500L21 4v13.500L15 20l-6-2.500L3 20zM9 4v13.500M15 6.500V20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button><button type="button" id="nearer" class="paper" aria-label="Zoom in">+</button><button type="button" id="further" class="paper" aria-label="Zoom out">−</button><button type="button" id="house" class="paper" aria-label="Back to your land"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.500 12 4l9 7.500V20h-6v-5H9v5H3z" fill="#0f8a8d"/></svg></button></div>
 <div id="top"><div id="have" class="paper" role="group" aria-label="What you have"></div>
+    <button type="button" id="place" class="paper" aria-label="Your place on the list of the biggest companies"></button>
     <div id="right"><label id="time" class="paper"><span><b id="clock"></b> <b id="speedIs">1×</b></span><div id="phase" aria-hidden="true"></div><small id="phaseIs"></small><input id="speed" aria-label="Speed" type="range" min="0" max="10" step="1" value="1"></label><button type="button" id="helpme" class="paper" aria-label="Controls">?</button><button type="button" id="menuButton" class="paper">Menu</button></div></div>
-<div id="race" class="paper" role="group" aria-label="How it stands" hidden></div>
+<section id="list" class="paper" aria-label="The biggest companies" hidden></section>
 <div id="team" role="group" aria-label="You and your workers"></div>
 <div id="deck">
     <div id="teamSpot" aria-hidden="true"></div>

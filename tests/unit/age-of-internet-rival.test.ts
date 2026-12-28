@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest'
-import {amount, BASES, canPlace, count, createGame, DAY, Game, HOMES, isFound, isOnline, lineOf, NETS, NPCS, online, ONLINE, ResourceId, RESOURCES, ROUTE_OF, sides, step, TICKS, total, within, WORKERS} from '../../examples/_age-of-internet/sim'
+import {amount, BASES, canPlace, count, createGame, DAY, Game, HOMES, isFound, isOnline, lineOf, NETS, NPCS, online, LIST, rankOf, sizeOf, sizeOfFirm, yearOf, YEARS, ResourceId, RESOURCES, ROUTE_OF, sides, step, TICKS, total, within, WORKERS} from '../../examples/_age-of-internet/sim'
 import {play, think} from '../../examples/_age-of-internet/rival'
 
 describe('Age of Internet: companies', () => {
@@ -74,15 +74,41 @@ describe('Age of Internet: companies', () => {
         expect([lineOf(g, route), online(a), online(b)]).toEqual([0, 1, 0])
     })
 
-    it('the first with enough people online has won, and then nobody else can', () => {
+    it('the first at the top of the list has won, and then nobody else can', () => {
         const g = createGame(), [a, b] = sides(g)
         a.age = b.age = 2
         b.since.fill(1)
+        b.earned = LIST.needs - 5 * LIST.online
         for (const n of g.npcs) if (n.doing !== 'works') n.has.desktop = 1
         for (let i = 0; i < 2 * TICKS; i++) step(g)
-        expect([online(b) >= ONLINE.wins, b.won, a.won]).toEqual([true, true, undefined])
-        a.since.fill(0)
+        expect([rankOf(sizeOf(b))! <= LIST.top, b.won, a.won]).toEqual([true, true, undefined])
+        a.earned = LIST.needs
         for (let i = 0; i < 2 * TICKS; i++) step(g)
-        expect([online(a) >= ONLINE.wins, a.won]).toEqual([true, undefined])
+        expect([rankOf(sizeOf(a))! <= LIST.top, a.won]).toEqual([true, undefined])
+    })
+
+    it('one list for everybody: cash earned and desktops online count, and those in the city are on it too', () => {
+        const at = (size: number) => rankOf(size)
+        expect([at(0), at(LIST.from - 1), at(LIST.from), at(LIST.needs - 1)! > LIST.top, at(LIST.needs), at(1e12)]).toEqual([undefined, undefined, LIST.long, true, LIST.top, 1])
+        for (let size = LIST.from; size < 3 * LIST.needs; size += 40) expect(at(size + 40)!).toBeLessThanOrEqual(at(size)!)
+        const g = createGame(), n = g.npcs.find(o => NPCS[o.id].firm !== undefined)!, was = sizeOfFirm(n)
+        g.earned = 500
+        expect(sizeOf(g)).toBe(500)
+        // a desktop makes both of them bigger: who has it, and who it is online with
+        n.has.desktop = 1
+        g.since[ROUTE_OF[n.id]] = 1
+        expect([sizeOf(g), sizeOfFirm(n) - was]).toEqual([500 + LIST.online, LIST.desktops])
+        // nobody in the city is out of reach
+        for (const o of g.npcs) if (NPCS[o.id].firm !== undefined) {
+            o.has.desktop = NPCS[o.id].wants
+            expect(sizeOfFirm(o), o.name).toBeLessThan(LIST.needs)
+        }
+    })
+
+    it('the years go on with the days', () => {
+        const g = createGame()
+        expect(yearOf(g)).toBe(YEARS.first)
+        g.tick += DAY
+        expect(yearOf(g)).toBe(YEARS.first + YEARS.each)
     })
 })

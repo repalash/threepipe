@@ -1,8 +1,8 @@
 import {_testFinish, _testStart} from 'threepipe'
 import {Sound} from './sound.js'
 import {
-    AGES, amount, BASES, BETTER, BRIDGES, canPlace, CITY, clock, costOf, count, craftOf, createGame, DAY, Doer, EACH, FIELD, FIRMS, FLOWS, Game, GameEvent, GARDENS, Good, GOODS, goodsOf, HEAPS, HOMES, HOUR, hourOf, inStock, isFound, isSeen, isA, isConnected, isOut, isResting, Job, SIGHTS_THERE, LevelId, lifeOf, lineOf, MEADOWS,
-    NETS, nextAge, Npc, NPCS, officesOf, online, ONLINE, onStands, Order, owns, packs, PATHS, Person, phaseAt, PHASES, planned, Point, priceOf, progress, Rect, ResourceId, RESOURCES, RIVERS, RoleId, ROLES, ROUTE_OF, ROUTES, seats, SEEN, sides, SIZES, biggerThan, InOffice, PLACES, placesOf, Stand, tablesOf, SIGHTS, SQUARE, STAND, START, step, team, things, thoseWho, TICKS, tieOf, TradeId, VIEW, waitsFor, waresOf, WIRES, wishOf, Worker, WORKERS, whyNot,
+    AGES, amount, BASES, BETTER, BRIDGES, canPlace, CITY, clock, costOf, count, craftOf, createGame, DAY, Doer, EACH, FIELD, FIRMS, FLOWS, Game, GameEvent, GARDENS, Good, GOODS, goodsOf, HEAPS, HOMES, hourOf, inStock, isFound, isSeen, isA, isConnected, isOut, isResting, Job, SIGHTS_THERE, LevelId, lifeOf, lineOf, MEADOWS,
+    NETS, nextAge, Npc, NPCS, officesOf, online, onStands, Order, owns, packs, PATHS, Person, phaseAt, PHASES, planned, Point, priceOf, progress, Rect, ResourceId, RESOURCES, RIVERS, RoleId, ROLES, ROUTE_OF, ROUTES, seats, SEEN, sides, SIZES, biggerThan, LIST, rankOf, sizeOf, sizeOfFirm, yearOf, InOffice, PLACES, placesOf, Stand, tablesOf, SIGHTS, SQUARE, STAND, START, step, team, things, thoseWho, TICKS, tieOf, TradeId, VIEW, waitsFor, waresOf, WIRES, wishOf, Worker, WORKERS, whyNot, YEARS,
 } from './sim.js'
 import {GameView, Mine, YAW} from './view.js'
 import {icon} from './icons.js'
@@ -638,9 +638,9 @@ async function init() {
         showPanel()
         showLine(time * 1000 < noteUntil)
         showHave()
-        write($('clock'), `<em>${AGES[game.age].name} · </em>Day ${daysNow()}, ${hours(hour)}`)
+        write($('clock'), `<em>${AGES[game.age].name} · </em>${yearOf(game)}, ${hours(hour)}`)
         showPhase(hour)
-        showRace()
+        showPlace()
         map.hidden = seenNow() < landed + 60
         showMap(time)
         showHint(time)
@@ -725,21 +725,49 @@ async function init() {
         if (at === 1) {
             const {deals, earned, got, made} = game.today, what = things('goods').filter(k => made[k]).map(k => `<li>${icon(k)}<b>${made[k]}</b> ${RESOURCES[k].name.toLowerCase()}${made[k] === 1 || k === 'cable' ? '' : 's'} made</li>`).join('')
             sound.play('hire')
-            report.innerHTML = `<h2>Day ${daysNow()} is over</h2><ul><li>${icon('cash')}<b>+${earned}</b> cash, from ${deals} sold</li>${what}${got ? `<li>${icon('tv')}<b>${got}</b> old TVs brought in</li>` : ''}</ul>`
+            report.innerHTML = `<h2>${yearOf(game)} is over</h2><ul>${rankOf(sizeOf(game)) ? `<li>${icon('age')}<b>No. ${rankOf(sizeOf(game))}</b> of the biggest companies</li>` : ''}<li>${icon('cash')}<b>+${earned}</b> cash, from ${deals} sold</li>${what}${got ? `<li>${icon('tv')}<b>${got}</b> old TVs brought in</li>` : ''}</ul>`
             report.hidden = false
         } else report.hidden = true
         if (!at) {
             sound.play('order')
-            say(`Day ${daysNow()}. Work begins.`)
+            say(`${yearOf(game)}. Work begins.`)
         }
     }
-    /** How it stands between the companies: once there is a race */
-    const race = $('race')
-    const showRace = () => {
-        const all = sides(game).filter(c => !c.over || c.side === 0)
-        race.hidden = all.length < 2 || !all.some(c => c.age) && !isFound(game, BASES[1].garage)
-        if (race.hidden) return
-        write(race, all.map(c => `<div style="--c:${COLORS[c.side][0]}"><b>${names(c.side).replace(/</g, '&lt;')}</b><span>${AGES[c.age].name}</span><i><u style="width:${Math.min(100, online(c) / ONLINE.wins * 100)}%"></u></i><em>${c.won ? `${online(c)} online, won` : `${online(c)} of ${ONLINE.wins} online`}</em></div>`).join(''))
+    // ── your place on the list of the biggest companies. Tap it and you see who else is on it ────────────────────────
+    const placeEl = $('place'), list = $('list'), safe = (text: string) => text.replace(/</g, '&lt;')
+    placeEl.onclick = () => {
+        sound.play('select')
+        list.hidden = !list.hidden
+    }
+    list.onclick = () => list.hidden = true
+    /** The other one, once you know of them */
+    const known = () => sides(game).filter(c => c.side === 0 || !c.over && (sides(game).some(o => o.age) || isFound(game, BASES[c.side].garage)))
+    const firms = () => game.npcs.filter(n => NPCS[n.id].firm !== undefined), foundFirms = () => firms().filter(n => isFound(game, HOMES[n.id].house))
+    const placed_ = (size: number) => rankOf(size) ?? '–'
+    const showPlace = () => {
+        const all = known()
+        write(placeEl, all.map(c => `<span style="--c:${COLORS[c.side][0]}">${all.length > 1 ? `<small>${c.side ? safe(names(c.side)) : 'You'}</small>` : ''}${rankOf(sizeOf(c)) ? `<b>No. ${rankOf(sizeOf(c))}</b>` : `<b class="none">Not in the top ${LIST.long}</b>`}</span>`).join(''))
+        overtakes()
+        if (list.hidden) return
+        const rows = [
+            ...all.map(c => ({size: sizeOf(c), html: `<b>${safe(names(c.side))}</b><span>${AGES[c.age].name}</span>`, look: c.side ? 'other' : 'you'})),
+            ...foundFirms().map(n => ({size: sizeOfFirm(n), html: `<b>${NPCS[n.id].name}</b><span>${icon('desktop')}${amount(n.has, 'desktops')} of ${NPCS[n.id].wants}</span>`, look: ''})),
+        ].sort((a, b) => b.size - a.size)
+        const hiding = firms().length - foundFirms().length
+        write(list, `<h2>The ${LIST.long} biggest companies</h2><ol>${rows.map(o => `<li class="${o.look}"><em>${placed_(o.size)}</em>${o.html}</li>`).join('')}</ol><p>${hiding ? `${hiding} more in the area that you have not found yet. ` : ''}All the cash that you earn counts, and each desktop online counts ${LIST.online}. ${game.level === 'alone' ? `Get to No. ${LIST.top}.` : `Who is No. ${LIST.top} first has won.`}</p>`)
+    }
+    /** Those in the city that you were bigger than already, and whether you were on the list */
+    let smaller: Set<number> | undefined, listed = false
+    const overtakes = () => {
+        const size = sizeOf(game), now = foundFirms().filter(n => sizeOfFirm(n) < size && rankOf(size)), place_ = rankOf(size)
+        if (smaller) {
+            const next = now.find(n => !smaller!.has(n.id))
+            if (place_ && !listed) say(`You are on the list of the ${LIST.long} biggest companies now: No. ${place_}!`)
+            else if (next) say(`You are bigger than ${NPCS[next.id].name} now: No. ${place_}.`)
+            if (place_ && !listed || next) sound.play('won')
+        }
+        smaller = new Set([...smaller ?? [], ...now.map(n => n.id)])
+        listed ||= !!place_
     }
     /** What one hears of another company */
     const hears = (c: Game, e: GameEvent) => {
@@ -759,10 +787,10 @@ async function init() {
         const all = sides(game).filter(c => c.side === 0 || game.level !== 'alone'), days = daysNow(), first = won && !!game.won && menu.record(game.level, days)
         const homes = (c: Game) => NETS[c.side].routes.filter((_, i) => lineOf(game, i) === c.side).length
         const result: Result = {
-            won, goesOn: !game.over, rows: ['People online', 'Buildings connected', 'Things sold', 'Cash earned'],
-            title: won ? 'You built the internet!' : `${names(1)} was faster`,
-            text: won ? `${online(game)} people are online, ${days === 1 ? 'on the first day' : `after ${days} days`}. It began with one garage and four workers.${first ? ' That is your best game so far.' : ''}` : `${online(sides(game)[1])} people are online with them, ${days === 1 ? 'on the first day' : `after ${days} days`}. Next time get your desktops out earlier, and connect the blocks of flats first.`,
-            companies: all.map(c => ({name: names(c.side), color: ['#3fd0cf', '#ff8a5a'][c.side], values: [online(c), homes(c), c.deals, c.earned], line: [...game.log.map(o => o[c.side]?.[0] ?? 0), c.earned]})),
+            won, goesOn: !game.over, rows: ['Place on the list', 'Desktops online', 'Buildings connected', 'Things sold', 'Cash earned'],
+            title: won ? `You are No. ${rankOf(sizeOf(game))}!` : `${names(1)} was faster`,
+            text: won ? `Of the ${LIST.long} biggest companies, in ${yearOf(game)}. It began in ${YEARS.first} with one garage and four workers.${first ? ' That is your best game so far.' : ''}` : `They are No. ${rankOf(sizeOf(sides(game)[1]))} of the biggest companies in ${yearOf(game)}, and you are ${rankOf(sizeOf(game)) ? `No. ${rankOf(sizeOf(game))}` : 'not on the list yet'}. Next time get your desktops out earlier, and connect the companies and the blocks of flats first.`,
+            companies: all.map(c => ({name: names(c.side), color: ['#3fd0cf', '#ff8a5a'][c.side], values: [placed_(sizeOf(c)), online(c), homes(c), c.deals, c.earned], line: [...game.log.map(o => o[c.side]?.[0] ?? 0), c.earned]})),
         }
         setTimeout(() => menu.show('end', result), won ? 1600 : 600)
     }
@@ -777,7 +805,7 @@ async function init() {
         } else if (e === 'online') {
             sound.play('won')
             const n = online(game)
-            say(`A home is connected! ${n ? `${n === 1 ? '1 person is online now, and pays' : n + ' people are online now, and pay'} you every morning.` : 'Who buys a desktop there is online, and pays you every morning.'}`)
+            say(`A home is connected! ${n ? `${n} ${n === 1 ? 'desktop is' : 'desktops are'} online now. Each pays you every morning, and counts ${LIST.online} for your place on the list.` : 'Who buys a desktop there is online, and pays you every morning.'}`)
         } else if (e === 'bill') {
             sound.play('sale')
             rise(BASES[0].mid, `+${game.bill}`)
@@ -815,11 +843,12 @@ async function init() {
         [() => 'Buy a second stand where other people live, and make somebody a seller', () => game.stands.length > 1 || game.age > 1],
         [() => `Make a stand or your office bigger: tap ${isNobody() ? 'it' : NOBODY() + ', then the stand'}`, () => [...game.stands, ...game.offices].some(o => o.level) || game.age > 0],
         [() => `Get to the ${AGES[1]?.name}: ${saves()}`, () => game.age > 0],
+        [() => `Get on the list of the ${LIST.long} biggest companies: you have earned ${game.earned} of ${LIST.from} cash`, () => sizeOf(game) >= LIST.from],
         [() => 'Cross a bridge to the city: companies there buy several computers each', () => FIRMS.some((_, i) => isFound(game, HOMES[NPCS.findIndex(n => n.firm === i)].house)) || game.age > 1],
         [() => `Get to the ${AGES[2]?.name}: ${saves()}`, () => game.age > 1],
         [() => 'Make somebody a cable layer', () => team(game).some(u => u.role === 'layer') || !!game.won],
         [() => 'Wait until the first home is connected. To choose which one: tap your cable layer, then a home', () => ROUTES.some((_, i) => isConnected(game, i))],
-        [() => `Get people online: ${online(game)} of ${ONLINE.wins}. They need a desktop, and cable to their home`, () => !!game.won],
+        [() => `Get to No. ${LIST.top} of the biggest companies${rankOf(sizeOf(game)) ? `. You are No. ${rankOf(sizeOf(game))}` : ''}: connect more homes, and sell more desktops`, () => !!game.won],
     ]
     let goalAt = 0
     const goalNow = () => {
@@ -902,7 +931,7 @@ async function init() {
         once_more = false
         await save(now)
     }
-    const labelOf = (g: Game) => `${AGES[g.age].name}, day ${Math.floor(clock(g) / DAY) + 1}`
+    const labelOf = (g: Game) => `${AGES[g.age].name}, ${yearOf(g)}`
     const read = async(text: string) => {
         try {
             return JSON.parse(await unpack(text))
@@ -1194,7 +1223,7 @@ async function init() {
     const isSaved = async(): Promise<string | undefined> => {
         try {
             const o = await read(kept())
-            return o?.version === VERSION && o.people === NPCS.length ? `${AGES[o.game.age].name}, day ${Math.floor((o.game.tick + START * HOUR) / DAY) + 1}` : undefined
+            return o?.version === VERSION && o.people === NPCS.length ? `${AGES[o.game.age].name}, ${yearOf(o.game)}` : undefined
         } catch {
             return undefined
         }
@@ -1228,7 +1257,7 @@ async function init() {
     fits_()
     if (await load()) {
         // one sees where one was, and goes on with a tap
-        menu.saved = `${AGES[game.age].name}, day ${daysNow()}`
+        menu.saved = labelOf(game)
         menu.show('start')
     } else {
         demo()

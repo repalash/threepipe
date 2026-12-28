@@ -6,7 +6,7 @@
  * No 3D in here. What there is, is in the tables of `data.ts`; `engine.ts` runs them; `map.ts` is where it all stands. The
  * same orders give the same game on every machine: time is ticks (20 a second), places are whole millimetres.
  */
-import {AGES, COMPANIES, DAY, ErrandId, FlowId, FLOWS, GOODS, GoodId, HOUR, Job, LevelId, Life, NEWCOMERS, NPCS, ONLINE, phaseAt, PlaceId, ResourceId, RoleId, ROLES, SIZES, START, State, THROWN, TICKS, TIME, UP, VIEW, What, Wish, WISHES, WORKERS} from './data.js'
+import {AGES, COMPANIES, DAY, ErrandId, FIRMS, FlowId, FLOWS, GOODS, GoodId, HOUR, Job, LevelId, Life, LIST, NEWCOMERS, NPCS, ONLINE, phaseAt, PlaceId, ResourceId, RoleId, ROLES, SIZES, START, State, THROWN, TICKS, TIME, UP, VIEW, What, Wish, WISHES, WORKERS, YEARS} from './data.js'
 import {
     add, age, amount, begin, clock, Company, count, Desk, Doer, Doing, freeIn, Game, Goal, InOffice, hourOf, isSpent, lay, made, missing, newPerson, newStand, newToday, morePlaces, newPlaces, Npc, OfficeAt, officeOf, packs, pay, Person, pocket, isA, isLow, placesOf, priceOf, rowFor, seats, sides, Stand, tablesOf, Tie, trade, things, trait, use, walkSpeed,
     Work, work, Worker,
@@ -69,6 +69,13 @@ const wantsLine = (g: Game, route: number) => sides(g).every(c => c === g || c.o
 export const isOnline = (g: Game, n: Npc) => owns(n, 'desktops') && lineOf(g, ROUTE_OF[n.id]) === g.side
 /** So many are online: in a company one at each desktop */
 export const online = (g: Game) => g.npcs.reduce((n, o) => n + (isOnline(g, o) ? amount(o.has, 'desktops') : 0), 0)
+/** How big a company is, and one in the city */
+export const sizeOf = (g: Game) => g.earned + LIST.online * online(g)
+export const sizeOfFirm = (n: Npc) => FIRMS[NPCS[n.id].firm!].floors * LIST.floors + amount(n.has, 'desktops') * LIST.desktops
+/** The place of this size on the list of the biggest companies. Nothing: too small for it */
+export const rankOf = (size: number) => size < LIST.from ? undefined : Math.max(1, Math.ceil(LIST.long * (LIST.from / size) ** (Math.log(LIST.long / LIST.top) / Math.log(LIST.needs / LIST.from)) - 1e-9))
+/** The year in which this day is */
+export const yearOf = (g: Pick<Game, 'tick'>) => YEARS.first + YEARS.each * Math.floor((g.tick + START * HOUR) / DAY)
 /** The next piece of cable that somebody can put up: towards the home that you know and that takes the fewest. Not one that somebody else is at */
 function nextWire(g: Game, u: Doer): number {
     const free = (i: number) => !g.wires[i] && !team(g).some(o => o !== u && o.wire === i && o.job === 'connect')
@@ -1134,8 +1141,8 @@ export function step(g: Game, ...orders: Order[][]): Game {
         n++
     }
     if (clock(g) % DAY === 0) g.log.push(all.map(c => [c.earned, online(c)]))
-    // the first with enough people online has won
-    if (g.tick % TICKS === 0 && !all.some(c => c.won)) for (const c of all) if (c.age > 1 && online(c) >= ONLINE.wins) {
+    // the first at the top of the list has won
+    if (g.tick % TICKS === 0 && !all.some(c => c.won)) for (const c of all) if (sizeOf(c) >= LIST.needs) {
         c.won = true
         c.events.push('won')
         break
