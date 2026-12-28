@@ -6,6 +6,16 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- `CascadedShadowsPlugin.autoFit` (Auto Fit, off by default, saved with the plugin): the shadows of the sun fit the scene with nothing to set by hand. They reach as far as there is something to see (up to `maxFar`), the depth range of each cascade holds everything that can cast a shadow into it, and its biases follow from the size of its shadow texels, so lit floors have no stripes at any scale of the scene
+- `RootScene.sceneBounds`: the bounds of everything visible, computed once for all the changes since the last frame
+
+### Fixed
+
+- `CascadedShadowsPlugin`: a new `shadowMapSize` applies to cascades that have drawn already (they kept the map of the old size); the shadow maps are freed when the plugin or a cascade is removed; the light shines again after the plugin is removed (it stayed hidden); when the light is removed from the scene its cascades go out (they went on shining); an update of the cascades does not undo a jitter of the camera's projection
+- `SSAOPlugin`: removing the plugin and then `GBufferPlugin` threw `pass/viewer not created yet` (a listener was left behind)
+
 ## [0.8.0] - 2026-12-27
 
 ### Added

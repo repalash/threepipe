@@ -11,7 +11,7 @@
 
 varying vec2 vUv;
 uniform vec2 previousRTSize;
-uniform vec2 jitterSample;
+uniform bool backgroundFixed;
 uniform vec2 feedBack;
 uniform bool firstFrame;
 #ifdef TAA_SPLIT
@@ -95,10 +95,8 @@ vec4 clip_aabb(const in vec4 aabb_min, const in vec4 aabb_max, vec4 p )
     else return p;
 }
 
-#if HAS_VELOCITY_BUFFER == 0 || defined(DEBUG_VELOCITY)
 #include <computeScreenSpaceVelocity>
 #include <getWorldPositionFromViewZ>
-#endif
 
 vec4 currentRTTexelToLinear1(vec4 a){
     if(isinf(a.x) || isinf(a.y) || isinf(a.z) || isinf(a.w)){
@@ -106,42 +104,59 @@ vec4 currentRTTexelToLinear1(vec4 a){
     }
     return currentRTTexelToLinear(a);
 }
-vec4 computeTAA(const in vec2 uv, const in vec2 screenSpaceVelocity, const in float feedbackScale) {
-//    vec2 jitterOffset = jitterSample/previousRTSize; // todo
-    vec2 uvUnJitter = uv;
+// Luma and two chroma: the box around a pixel's neighbours is tight along the luma, and a colour clipped to it keeps its hue
+// (B. Karis, "High Quality Temporal Supersampling", SIGGRAPH 2014)
+vec4 toYCoCg(const in vec4 c) { return vec4(dot(c.rgb, vec3(0.25, 0.5, 0.25)), 0.5 * (c.r - c.b), dot(c.rgb, vec3(-0.25, 0.5, -0.25)), c.a); }
+vec4 fromYCoCg(const in vec4 c) { return vec4(c.x + c.y - c.z, c.x + c.z, c.x - c.y - c.z, c.a); }
 
-    vec4 currentColor = currentRTTexelToLinear(texture2D(currentRT, uvUnJitter));
-    vec4 previousColor = previousRTTexelToLinear(texture2D(previousRT, uv - screenSpaceVelocity));
+vec4 lastFrame(const in vec2 uv) {
+    return previousRTTexelToLinear(texture2D(previousRT, uv));
+}
+// The last frame between its pixels, with a Catmull-Rom filter: a bilinear one blurs the picture a little in each frame,
+// and TAA reads its own result again and again. 5 bilinear reads for the 16 pixels, without the 4 corners, whose weights
+// are small: J. Jimenez, "Filmic SMAA", SIGGRAPH 2016; the weights as in M. Pettineo's TextureCatmullRom (MIT).
+vec4 sampleHistory(const in vec2 uv) {
+    vec2 position = uv * previousRTSize, center = floor(position - 0.5) + 0.5, f = position - center;
+    vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f), w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f);
+    vec2 w12 = w1 + w2, tc0 = (center - 1.0) / previousRTSize, tc3 = (center + 2.0) / previousRTSize, tc12 = (center + w2 / w12) / previousRTSize;
+    float top = w12.x * w0.y, left = w0.x * w12.y, middle = w12.x * w12.y, right = w3.x * w12.y, bottom = w12.x * w3.y;
+    vec4 t = lastFrame(vec2(tc12.x, tc0.y)), l = lastFrame(vec2(tc0.x, tc12.y)), m = lastFrame(tc12), r = lastFrame(vec2(tc3.x, tc12.y)), b = lastFrame(vec2(tc12.x, tc3.y));
+    vec4 sum = (t * top + l * left + m * middle + r * right + b * bottom) / (top + left + middle + right + bottom);
+    // the filter shoots over at hard edges, in each channel by its own amount: coloured fringes along dark lines
+    return clamp(sum, min(m, min(min(t, l), min(r, b))), max(m, max(max(t, l), max(r, b))));
+}
+
+vec4 computeTAA(const in vec2 uv, const in vec2 screenSpaceVelocity) {
+    vec4 currentColor = currentRTTexelToLinear(texture2D(currentRT, uv));
+    vec2 previousUv = uv - screenSpaceVelocity;
+    // it was outside of the last frame: nothing to go on from
+    if (any(lessThan(previousUv, vec2(0.0))) || any(greaterThan(previousUv, vec2(1.0)))) return currentColor;
+    vec4 previousColor = sampleHistory(previousUv);
     const vec3 offset = vec3(1., -1., 0.);
     vec2 texelSize = 1./previousRTSize;
 
-    float texelSpeed = length( screenSpaceVelocity );
-
     // todo pick only the neighbors which are not background?
-    vec4 tl = currentRTTexelToLinear1(texture2D(currentRT, uvUnJitter + offset.yx * texelSize));
-    vec4 tc = currentRTTexelToLinear1(texture2D(currentRT, uvUnJitter + offset.zx * texelSize));
-    vec4 tr = currentRTTexelToLinear1(texture2D(currentRT, uvUnJitter + offset.xx * texelSize));
-    vec4 ml = currentRTTexelToLinear1(texture2D(currentRT, uvUnJitter + offset.yz * texelSize));
+    vec4 tl = currentRTTexelToLinear1(texture2D(currentRT, uv + offset.yx * texelSize));
+    vec4 tc = currentRTTexelToLinear1(texture2D(currentRT, uv + offset.zx * texelSize));
+    vec4 tr = currentRTTexelToLinear1(texture2D(currentRT, uv + offset.xx * texelSize));
+    vec4 ml = currentRTTexelToLinear1(texture2D(currentRT, uv + offset.yz * texelSize));
     vec4 mc = currentColor;
-    vec4 mr = currentRTTexelToLinear1(texture2D(currentRT, uvUnJitter + offset.xz * texelSize));
-    vec4 bl = currentRTTexelToLinear1(texture2D(currentRT, uvUnJitter + offset.yy * texelSize));
-    vec4 bc = currentRTTexelToLinear1(texture2D(currentRT, uvUnJitter + offset.zy * texelSize));
-    vec4 br = currentRTTexelToLinear1(texture2D(currentRT, uvUnJitter + offset.xy * texelSize));
+    vec4 mr = currentRTTexelToLinear1(texture2D(currentRT, uv + offset.xz * texelSize));
+    vec4 bl = currentRTTexelToLinear1(texture2D(currentRT, uv + offset.yy * texelSize));
+    vec4 bc = currentRTTexelToLinear1(texture2D(currentRT, uv + offset.zy * texelSize));
+    vec4 br = currentRTTexelToLinear1(texture2D(currentRT, uv + offset.xy * texelSize));
 
-    // Sharpen the centre sample for the clamp box below: unsharp mask with the diagonal neighbours,
-    // mc + k * (4 mc - (tl + tr + bl + br)), k = 0.2718.
-    mc = max(vec4(0.0), mc + 0.2718 * (4.0 * mc - (tl + tr + bl + br)));
-
+    #ifndef TAA_NO_CLAMP
+    tl = toYCoCg(tl); tc = toYCoCg(tc); tr = toYCoCg(tr); ml = toYCoCg(ml); mc = toYCoCg(mc); mr = toYCoCg(mr); bl = toYCoCg(bl); bc = toYCoCg(bc); br = toYCoCg(br);
     vec4 min5 = min(tc, min(ml, min(mc, min(mr, bc))));
     vec4 max5 = max(tc, max(ml, max(mc, max(mr, bc))));
 
     vec4 cmin = min(min5, min(tl, min(tr, min(bl, br))));
-    vec4 cmax = max(min5, max(tl, max(tr, max(bl, br))));;
+    vec4 cmax = max(min5, max(tl, max(tr, max(bl, br))));
 
     cmin = 0.5 * (cmin + min5);
     cmax = 0.5 * (cmax + max5);
-    #ifndef TAA_NO_CLAMP
-    previousColor = clip_aabb(cmin, cmax, previousColor);
+    previousColor = max(fromYCoCg(clip_aabb(cmin, cmax, toYCoCg(previousColor))), vec4(0.0));
     #endif
 
     float lum0 = luminance(currentColor.rgb);
@@ -151,81 +166,43 @@ vec4 computeTAA(const in vec2 uv, const in vec2 screenSpaceVelocity, const in fl
     float unbiased_weight_sqr = unbiased_weight * unbiased_weight;
     float k_feedback = mix(feedBack.x, feedBack.y, unbiased_weight_sqr);
 
-    return mix(currentColor, previousColor, clamp(k_feedback * feedbackScale, 0., 1.));
+    return mix(currentColor, previousColor, clamp(k_feedback, 0., 1.));
 
 }
 
 void main() {
 
-    //    gl_FragColor.rgb = vec3(getDepth( vUv ));
-    //    gl_FragColor.a = 1.;
-    //    return;
-    // vec2 jitterOffset = jitterSample/previousRTSize;
-
-    #if HAS_VELOCITY_BUFFER == 0 // todo why not using closest fragment in velocity buffer?
+    // the motion of the nearest surface around the pixel: an edge moves with what is in front
     #if QUALITY == 1
     vec3 c_frag = find_closest_fragment_3x3(vUv);
     #else
     vec3 c_frag = find_closest_fragment_5tap(vUv);
     #endif
-    #else
-    vec3 c_frag = vec3(vUv, 0.);
-    #endif
 
-    bool bg = firstFrame;
+    bool off = firstFrame;
     #ifdef TAA_SPLIT
     // left of the split: the current frame, as without TAA
-    bg = bg || vUv.x < taaSplitX;
+    off = off || vUv.x < taaSplitX;
     #endif
 
-    #if BACKGROUND_TAA // this is required for edge artifacts in msaa
-
-//    float d = getDepth(vUv);
-    float d = c_frag.z;
-    float edgef = min(1., max(0., 1.- (d*100. - 99.)));
-
-    #else
-
-    bg = bg || c_frag.z > 0.999;
-
-    #endif
-
-    if( bg ) {
+    if (off) {
 
         gl_FragColor = currentRTTexelToLinear1(texture2D(currentRT, vUv));
 
     } else {
-        #if HAS_VELOCITY_BUFFER == 0
-        //        #if LINEAR_DEPTH == 0
-        //            float sampleViewZ = getViewZ( c_frag.z );
-        //        #else
-        float sampleViewZ = mix(-cameraNearFar.x, -cameraNearFar.y, c_frag.z);
-        //        #endif
-        vec3 worldPosition = getWorldPositionFromViewZ(c_frag.xy, sampleViewZ);
-        vec2 screenSpaceVelocity = computeScreenSpaceVelocity(worldPosition);
-        #else
-        vec2 screenSpaceVelocity = getVelocity(c_frag.xy);
+
+        bool background = c_frag.z > 0.999;
+        vec2 screenSpaceVelocity = vec2(0.0);
+        #if HAS_VELOCITY_BUFFER != 0
+        // (the velocity buffer has nothing where there is only background)
+        if (!background) screenSpaceVelocity = getVelocity(c_frag.xy);
+        else
         #endif
-
-//        float previousDepth = getDepth(vUv - screenSpaceVelocity);
-
-//        screenSpaceVelocity *= min(1., edgef);
-//        screenSpaceVelocity *= (d >= 0.99) ? 0. : 1.;
-//        screenSpaceVelocity *= abs(d-previousDepth) > 0.01 ? 0. : 1.;
-//        screenSpaceVelocity *= 0.;
-
-        // todo add velocity scale also
-        #if BACKGROUND_TAA
-        gl_FragColor = computeTAA(vUv, screenSpaceVelocity * edgef, edgef);
-        #else
-        gl_FragColor = computeTAA(vUv, screenSpaceVelocity, 1.);
-        #endif
-
-//        gl_FragColor = firstFrame /* || previousDepth > 0.999*/ ? currentRTTexelToLinear1(texture2D(currentRT, vUv)) : computeTAA(vUv, screenSpaceVelocity, edgef);
-//        gl_FragColor = vec4(1. - max(0., (d - 0.9) * 10.0), 0., 0., 1.0);
-//        gl_FragColor = vec4(10. * length(screenSpaceVelocity));
-//        gl_FragColor = vec4(abs(d-previousDepth) > 0.1, 0., 0., 1.);
-//        gl_FragColor = vec4(abs(d-previousDepth) > 0.1, 0., 0., 1.);
+        if (!background || !backgroundFixed) {
+            float sampleViewZ = mix(-cameraNearFar.x, -cameraNearFar.y, c_frag.z);
+            screenSpaceVelocity = computeScreenSpaceVelocity(getWorldPositionFromViewZ(c_frag.xy, sampleViewZ));
+        }
+        gl_FragColor = computeTAA(vUv, screenSpaceVelocity);
 
     }
 

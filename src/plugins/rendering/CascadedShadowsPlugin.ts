@@ -112,6 +112,17 @@ export class CascadedShadowsPlugin extends AViewerPluginSync {
     @serialize()
         attachToFirstLight = true
 
+    /**
+     * Fit the shadows to the scene, with nothing to set by hand: they reach as far as there is something to see (not
+     * further than {@link maxFar}), each cascade's depth range holds all that can cast a shadow into it, and its biases
+     * follow from the size of its shadow texels, so lit floors have no stripes. With it the biases, near and far of the
+     * light and `lightMargin`, `shadowBias`, `lightNear`, `lightFar` of its parameters are not used.
+     */
+    @onChange('cameraNeedsUpdate')
+    @serialize()
+    @uiToggle('Auto Fit')
+        autoFit = false
+
     /** Enable fade between cascades for smoother transitions */
     @onChange('cameraNeedsUpdate')
     @serialize()
@@ -195,6 +206,7 @@ export class CascadedShadowsPlugin extends AViewerPluginSync {
         }
 
         if (!this.light) {
+            this.parent.visible = false // the light is gone (removed from the scene): its cascades shine no more
             return
         }
 
@@ -238,8 +250,10 @@ export class CascadedShadowsPlugin extends AViewerPluginSync {
             // (RenderManager.maxShadowMaps)
             const cascade: DirectionalLight & {shadowGroup?: object} = light
             cascade.shadowGroup = this.lights
-            light.shadow.mapSize.width = data.shadowMapSize
-            light.shadow.mapSize.height = data.shadowMapSize
+            if (light.shadow.mapSize.width !== data.shadowMapSize) {
+                light.shadow.mapSize.set(data.shadowMapSize, data.shadowMapSize)
+                this._disposeShadowMap(light) // three.js makes a map of the new size only when there is none
+            }
 
             light.shadow.camera.near = data.lightNear ?? this.light.shadow.camera.near
             light.shadow.camera.far = data.lightFar ?? this.light.shadow.camera.far
@@ -255,6 +269,7 @@ export class CascadedShadowsPlugin extends AViewerPluginSync {
             for (const light of remove) {
                 this.parent.remove(light.target)
                 this.parent.remove(light)
+                this._disposeShadowMap(light)
             }
         }
 
@@ -263,6 +278,13 @@ export class CascadedShadowsPlugin extends AViewerPluginSync {
             'intensity', 'castShadow', 'mapSize', 'bias', 'radius', 'shadow', 'deserialize',
         ].includes(changeKey)) this.cameraNeedsUpdate()
         // this._initialFrames = 4 // re-render shadows for a few frames after light setup
+    }
+
+    private _disposeShadowMap(light: DirectionalLight) {
+        const {shadow} = light
+        shadow.map?.dispose()
+        shadow.mapPass?.dispose()
+        shadow.map = shadow.mapPass = null as any
     }
 
     private _mainCameraChange = (event: ISceneEventMap['mainCameraChange']) => {
@@ -310,6 +332,8 @@ export class CascadedShadowsPlugin extends AViewerPluginSync {
         preRender: () => {
             if (this.isDisabled() || !this.light) return
             let updated = false
+            // what the camera sees of the scene can end nearer or further with every move of either
+            if (this.autoFit && !this._cameraUpdated && this._autoFar() !== this._far) this._cameraUpdated = true
             if (/* this.camera?.isOrthographicCamera || */this._cameraUpdated) {
                 // updateOrthoCamera()
                 this._updateFrustums()
@@ -353,16 +377,25 @@ export class CascadedShadowsPlugin extends AViewerPluginSync {
         viewer.object3dManager.removeEventListener('lightAdd', this.refreshAttachedLight)
         viewer.object3dManager.removeEventListener('lightRemove', this.refreshAttachedLight)
         this.refreshAttachedLight()
-        if (this.light && this._lightAutoAttached) {
+        const sun = this.light
+        if (sun && this._lightAutoAttached) {
             this.light = undefined
             this._lightAutoAttached = false
         }
+        if (this._lightRef) this._lightRef.removeEventListener('objectUpdate', this._lightUpdate)
+        this._lightRef = undefined
+        // the cascades were drawn in the light's place: it shines again (after the listener is gone, which would hide it)
+        if (sun && !this.isDisabled()) {
+            sun.castShadow = true
+            sun.visible = true
+        }
 
         for (const light of this.lights) {
-            // todo dispose shadowmaps
             this.parent.remove(light.target)
             this.parent.remove(light)
+            this._disposeShadowMap(light)
         }
+        this.lights = []
         this.parent.clear()
         this.parent.removeFromParent()
 
@@ -374,8 +407,7 @@ export class CascadedShadowsPlugin extends AViewerPluginSync {
     protected _initCascades(breaks: number[]) {
         const camera = this.camera
         if (!camera) return this.frustums
-        camera.updateProjectionMatrix && camera.updateProjectionMatrix() // this is not needed actually
-        this.mainFrustum.setFromProjectionMatrix(camera.projectionMatrix, this.maxFar)
+        this.mainFrustum.setFromProjectionMatrix(camera.projectionMatrix, this._far)
         this.mainFrustum.split(breaks, this.frustums)
 
         return this.frustums
@@ -411,13 +443,16 @@ export class CascadedShadowsPlugin extends AViewerPluginSync {
 
                 // expand the shadow extents by the fade margin if fade is enabled.
                 const camera = this.camera
-                const far = Math.max(camera.far, this.maxFar)
+                const far = this.autoFit ? this._far : Math.max(camera.far, this.maxFar)
                 const linearDepth = frustum.vertices.far[0].z / (far - camera.near)
                 const margin = 0.25 * Math.pow(linearDepth, 2.0) * (far - camera.near)
 
                 squaredBBWidth += margin
 
             }
+
+            // in steps of about 4%, or the shadows' edges crawl as the camera's near and far follow the scene
+            if (this.autoFit) squaredBBWidth = 2 ** (Math.ceil(Math.log2(squaredBBWidth) * 16) / 16)
 
             shadowCam.left = -squaredBBWidth / 2
             shadowCam.right = squaredBBWidth / 2
@@ -429,13 +464,34 @@ export class CascadedShadowsPlugin extends AViewerPluginSync {
 
     }
 
+    /** The distance the shadows reach, in front of the camera */
+    private _far = Infinity
+    private _corner = new Vector3()
+
+    /**
+     * How far in front of the camera the scene ends. In steps, each about a fifth further than the last: the cascades'
+     * sizes follow from it, and shadow edges crawl when a cascade's size changes in every frame.
+     */
+    protected _autoFar(): number {
+        const camera = this.camera, bounds = this._viewer?.scene.sceneBounds
+        const most = Math.min(camera?.far ?? Infinity, this.maxFar)
+        if (!camera || !bounds || bounds.isEmpty()) return most
+        let depth = 0
+        for (let i = 0; i < 8; i++) {
+            this._corner.set(i & 1 ? bounds.max.x : bounds.min.x, i & 2 ? bounds.max.y : bounds.min.y, i & 4 ? bounds.max.z : bounds.min.z)
+            depth = Math.max(depth, -this._corner.applyMatrix4(camera.matrixWorldInverse).z)
+        }
+        const steps = 4
+        return Math.min(most, Math.max(camera.near * 2, 2 ** (Math.ceil(Math.log2(Math.max(depth, 1e-6)) * steps) / steps)))
+    }
+
     protected _getBreaks(cascades: number) {
         this.breaks.length = 0
 
         const camera = this.camera
         if (!camera) return this.breaks
 
-        const far = Math.min(camera.far, this.maxFar)
+        const far = this._far
 
         let mode = this.mode
         if (mode === 'custom' && this.customSplitsCallback === undefined) {
@@ -454,7 +510,8 @@ export class CascadedShadowsPlugin extends AViewerPluginSync {
             break
         case 'practical':
         default:
-            this._practicalSplit(cascades, camera.near, far, 0.5, this.breaks)
+            // (with autoFit more is given to what is near, where a texel is seen largest)
+            this._practicalSplit(cascades, camera.near, far, this.autoFit ? 0.75 : 0.5, this.breaks)
             break
         case 'custom':
             if (this.customSplitsCallback) {
@@ -534,6 +591,10 @@ export class CascadedShadowsPlugin extends AViewerPluginSync {
             this._lightDirection.sub(lightPos).normalize()
         }
 
+        // the scene from the light, for the depth range of the cascades
+        const fit = this.autoFit ? this._sceneInLightSpace() : undefined
+
+        let refit = false
         const centers = []
         for (let i = 0; i < frustums.length; i++) {
 
@@ -556,6 +617,7 @@ export class CascadedShadowsPlugin extends AViewerPluginSync {
 
             this._bbox.getCenter(this._center)
             this._center.z = this._bbox.max.z + lightMargin
+            if (fit && this._fitCascade(light, this._bbox, fit, texelWidth)) refit = true
             this._center.x = Math.floor(this._center.x / texelWidth) * texelWidth
             this._center.y = Math.floor(this._center.y / texelHeight) * texelHeight
             this._center.applyMatrix4(this._lightOrientationMatrix)
@@ -565,7 +627,8 @@ export class CascadedShadowsPlugin extends AViewerPluginSync {
             light.target.position.copy(this._center).add(this._lightDirection)
 
         }
-        let same = true
+        // (a map drawn with another depth range is wrong, wherever its light is)
+        let same = !refit
         if (centers.length === this._lastCenters.length) {
             for (let i = 0; i < centers.length; i++) {
                 if (Math.abs(centers[i].x - this._lastCenters[i].x) + Math.abs(centers[i].y - this._lastCenters[i].y) + Math.abs(centers[i].z - this._lastCenters[i].z) > 0.001) {
@@ -576,6 +639,39 @@ export class CascadedShadowsPlugin extends AViewerPluginSync {
         } else same = false
         this._lastCenters = centers
         return same
+    }
+
+    private _sceneBox = new Box3()
+    private _sceneInLightSpace(): Box3 | undefined {
+        const bounds = this._viewer?.scene.sceneBounds
+        if (!bounds || bounds.isEmpty()) return undefined
+        return this._sceneBox.copy(bounds).applyMatrix4(this._lightOrientationMatrixInverse)
+    }
+
+    /**
+     * The depth range and the biases of a cascade. The light looks along -z of its space.
+     * @param light - of the cascade
+     * @param frustum - the part of the camera's view it is for, in light space
+     * @param scene - in light space
+     * @param texel - the size of a texel of its map, in the world
+     * @returns whether the depth range changed, so the map has to be drawn again
+     */
+    private _fitCascade(light: DirectionalLight, frustum: Box3, scene: Box3, texel: number): boolean {
+        const {shadow} = light
+        // from before the first thing that can cast a shadow into it, to behind the last that can get one
+        const top = Math.max(scene.max.z, scene.min.z) + texel, bottom = Math.max(scene.min.z, frustum.min.z) - texel, // in steps, so that a small move of the camera does not ask for new maps
+            range = 2 ** (Math.ceil(Math.log2(Math.max(top - bottom, texel * 2)) * 4) / 4)
+        this._center.z = top
+        const changed = shadow.camera.near !== 0 || shadow.camera.far !== range
+        if (changed) {
+            shadow.camera.near = 0
+            shadow.camera.far = range
+            shadow.camera.updateProjectionMatrix()
+        }
+        // a filtered lookup reads the texels around: the surface is looked up from as far above itself as those are wide
+        shadow.normalBias = texel * (1 + Math.max(1, shadow.radius) * 0.5)
+        shadow.bias = -0.5 * texel / range
+        return changed
     }
 
     private _lightAutoAttached = false
@@ -617,6 +713,7 @@ export class CascadedShadowsPlugin extends AViewerPluginSync {
             cascades = defaultData.cascades,
         } = this.light.userData[CascadedShadowsPlugin.PluginType] as CSMLightData|undefined || {}
 
+        this._far = this.autoFit ? this._autoFar() : Math.min(this.camera?.far ?? Infinity, this.maxFar)
         const breaks = this._getBreaks(cascades)
         /* const frustums = */this._initCascades(breaks)
         this._updateShadowBounds()
@@ -706,7 +803,7 @@ export class CascadedShadowsPlugin extends AViewerPluginSync {
 
             ;(material as any).__csmVersion = this._sversion
             material.extraUniformsToUpload.cameraNear.value = this.camera?.near ?? 0.01
-            material.extraUniformsToUpload.shadowFar.value = Math.min(this.camera?.far ?? 1000, this.maxFar)
+            material.extraUniformsToUpload.shadowFar.value = Math.min(this.camera?.far ?? 1000, this._far)
             material.extraUniformsToUpload.CSM_cascades.value = this.extendedBreaks// .map(v=>v.clone())
 
         },

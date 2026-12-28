@@ -250,6 +250,7 @@ export class SSAOPlugin
     }
 
     onRemove(viewer: ThreeViewer): void {
+        viewer.renderManager.removeEventListener('gbufferUnpackExtensionChanged', this._gbufferUnpackExtensionChanged)
         this._disposeTarget()
         return super.onRemove(viewer)
     }

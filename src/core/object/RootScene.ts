@@ -736,6 +736,15 @@ export class RootScene<TE extends ISceneEventMap = ISceneEventMap> extends Scene
         return true
     }
 
+    /**
+     * The bounds of everything visible in the scene, computed once for all the changes since the last frame (see
+     * {@link flushSceneBounds}). Not a copy: do not change it. {@link getBounds} computes them again.
+     */
+    get sceneBounds(): Box3B {
+        this.flushSceneBounds()
+        return this._sceneBounds
+    }
+
     updateShaderProperties(material: {defines: Record<string, string|number|undefined>, uniforms: {[name: string]: IUniform}}): this {
         this.flushSceneBounds()
         if (material.uniforms.sceneBoundingRadius) material.uniforms.sceneBoundingRadius.value = this._sceneBoundingRadius

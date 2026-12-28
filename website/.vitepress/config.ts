@@ -118,6 +118,7 @@ export default defineConfig({
             text: 'Realistic Rendering (webgi)', collapsed: true,
             items: [
               {text: '@threepipe/webgi-plugins (Overview)', link: 'package/webgi-plugins'},
+              {text: 'RenderQualityPlugin', link: 'plugin/RenderQualityPlugin'},
               {text: 'TemporalAAPlugin', link: 'plugin/TemporalAAPlugin'},
               {text: 'VelocityBufferPlugin', link: 'plugin/VelocityBufferPlugin'},
               {text: 'BloomPlugin', link: 'plugin/BloomPlugin'},

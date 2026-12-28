@@ -42,6 +42,7 @@ Plugins configuring the rendering pipeline and providing resources for other plu
 
 Advanced rendering plugins from the `@threepipe/webgi-plugins` package for high-quality visuals and realistic effects.
 
+- [RenderQualityPlugin](../plugin/RenderQualityPlugin) - The best picture a machine can hold, with one plugin and nothing to set: anti-aliasing, fitted sun shadows, bounced light, automatic levels
 - [TemporalAAPlugin](../plugin/TemporalAAPlugin) - Temporal Anti-Aliasing using motion vectors for smoother, higher quality rendering with reduced aliasing artifacts.
 - [VelocityBufferPlugin](../plugin/VelocityBufferPlugin) - Pre-rendering of velocity/motion vector buffer for temporal effects like TAA and motion blur.
 - [BloomPlugin](../plugin/BloomPlugin) - HDR bloom effect with threshold, intensity, and radius controls for glowing highlights.

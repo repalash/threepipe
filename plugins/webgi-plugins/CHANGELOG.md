@@ -6,6 +6,22 @@ All notable changes to this plugin will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- [`RenderQualityPlugin`](https://threepipe.org/plugin/RenderQualityPlugin.html): the best picture a machine can hold, with one plugin and nothing to set. Four levels (`low`, `medium`, `high`, `ultra`) of anti-aliasing, sun shadows that fit the scene, ambient occlusion or bounced light, contact shadows and reflections, each with its plugins added in the right order and set up for each other; `quality = 'auto'` (the default) moves between them, and their resolution, to hold `targetFps`. It leaves the look (tone mapping, bloom) and the plugins of the app alone, and with it off the viewer renders as before. Example `render-quality-plugin`, with five fixed test scenes and a stress test
+- `SSContactShadowsPlugin.worldRadius` (0 by default, saved with the plugin): the reach of the contact shadows in world units, for small things in a large world. With 0, `radius` is used, relative to the size of the scene, as before
+- `TemporalAAPlugin.jitter` (on by default, saved with the plugin): the main camera is moved by a part of a pixel in each frame that TAA smooths, in a sequence of 8 places. Before, only what moved on the screen was smoothed: with a still camera and one moving object, every other edge stayed as jagged as without TAA. The motion vectors, the reprojection and the camera's listeners do not see the jitter. A camera with `userData.disableJitter` is left alone, as with `SSAAPlugin`
+
+### Fixed
+
+- `TemporalAAPlugin`: sharper in motion. The last frame is read with a Catmull-Rom filter (bilinear blurred it a little more in every frame), and the clamp of the history works in luma and chroma, without the over-sharpened limits that hid the blur. Measured against 16 samples a pixel, on a town scene: error 37% lower with a still camera and a moving object, 11% and 15% lower with a slow and a fast camera
+- `TemporalAAPlugin`: the sky is smoothed too and moves with the camera (it was left out without MSAA, and had no motion with `VelocityBufferPlugin`); the edges of moving objects take the motion of what is in front with `VelocityBufferPlugin` too; a pixel that was outside of the last frame starts over
+- `SSContactShadowsPlugin`, `SSReflectionPlugin`: no dark specks beside objects that float or move in front of something. The filtered depth at an edge is between the object and what is behind it, and rays hit that; a hit now counts only when the depth of the texel itself agrees
+
+### Removed
+
+- `TemporalAAPluginPass`: the third constructor argument (`applyOnBackground`), which has no use any more
+
 ## [0.9.0] - 2026-12-27
 
 ### Added

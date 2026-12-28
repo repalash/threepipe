@@ -84,6 +84,9 @@ sscs.radius = 0.015 // Default, subtle contact shadows
 sscs.radius = 0.030 // Larger, softer shadows
 sscs.radius = 0.005 // Tighter, sharper shadows
 
+// World radius: the reach in world units, in place of radius, which is relative to the size of the scene (0: not used)
+sscs.worldRadius = 0.2 // for characters and props in a large world, where radius reaches too far
+
 // Intensity: shadow strength (0-1)
 sscs.intensity = 1.0 // Default, full strength
 sscs.intensity = 0.5 // Subtle, light shadows

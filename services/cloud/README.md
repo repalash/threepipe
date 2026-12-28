@@ -138,6 +138,10 @@ npm run deploy                   # the first one creates the D1 database: commit
 | `DELETE /api/v1/catalog/assets/<source>/<name>` | admin token, or a staff or admin key | removes the asset with its files, tags, parts and its links both ways, in one batch |
 | `GET /api/v1/assets/<source>/<name>?format&variant&res&lod&version` | anyone, keys too | 302 to the file: the default, or the one that matches (the latest `version` when none is asked; for what is not asked, the one most like the default); 404 `{code, message, data: {files}}` |
 | `GET /api/v1/assets/<source>/<name>/<name>.<format>?variant&res&lod&version` | anyone, keys too | the same with the extension, for loaders. Another path under `<source>/<name>/` is a file next to the default one of a model, material or animation (a GLB's textures): a 302 into that file's folder, not counted |
+| `GET /api/v1/catalog/pair?kind=`, `POST /api/v1/catalog/votes` `{ticket, winner}` | anyone (votes: same origin) | two assets of a kind to compare → `{pair, ticket, voted}`; a vote on them: `a`, `b`, `bad` or `skip` → `{voted}` (below, How the catalog is ranked) |
+| `GET /api/v1/catalog/likes`, `PUT` / `DELETE …/likes/<source>/<name>`, `POST …/likes` `{assets}` | signed in (session or key) | the assets you like → `{items: [key]}`; like one, take it back, or up to 100 at once. `GET /api/v1/catalog/assets?liked=1` lists them with every filter. Signed out, the page keeps up to 100 in the browser and sends them at the next sign-in |
+| `POST /api/v1/catalog/choices` `{game, shown, picked}` | the /catalog page, for a game in its frame | the asset a player picked, of 2 to 6 shown: a vote for it over each other one. Only for a page of the source `threepipe`, between the assets of its `uses` links |
+| `/catalog/vote` | anyone | which one of two looks better: the page that votes |
 | `POST /api/v1/catalog/events` | the /catalog page (same origin) | `{events: [{type, asset, place?, list?, position?}]}` → 204: what is seen, opened, downloaded, copied and shared (below, How assets are used) |
 | `GET /api/v1/me` | signed in (not app keys) | handle, name, role, drive use and quota (the pages' side bar) |
 | `GET /api/v1/connect?return=<app url>` | browser | "Sign in with threepipe" for apps (below) |
@@ -166,6 +170,7 @@ of the production catalog (5,897 assets, 2026-12-07; the parts and source querie
 | Query | Index |
 |---|---|
 | a list by name, with `kind` / `source` / neither (and each next page) | (`kind`, `status`, `name`, `key`) / (`source`, `status`, `name`, `key`) / (`status`, `name`, `key`), in order: a page stops after `limit` rows |
+| a list by rank (`order=best`), with `kind` / `source` / neither | the same three with `rank` in place of `name`, in order |
 | a list by created, with `kind` | (`kind`, `status`, `created`, `key`), in order |
 | by created with `source`, or by size or triangles | the index of the filters, then the matching rows sorted |
 | `tag`, `not_tag` | the list's index, each row checked against the tag's assets from (`tag`, `asset`) of `threepipe_asset_tags` |
@@ -186,7 +191,7 @@ cache tag, purged after a write) and the anonymous read rate limit attach there.
 
 Counted for the catalog's ranking (`src/catalogStats.ts` the rules, `src/catalogEvents.ts` the Worker's part):
 
-1. The `/catalog` page reports what is seen (a card in view for a second), opened, opened live, downloaded, copied, shared and
+1. The `/catalog` page reports what is seen (a card in view for a second), opened, opened live, downloaded, copied, shared, liked and
    opened from a shared link (`?ref=share`), a few seconds later in one request, to the dataset `threepipe_asset_events`
    (Workers Analytics Engine). Each asset link writes to `threepipe_asset_hits`, with the host name of the site it is on.
 2. Every night (`triggers` in `wrangler.jsonc`, 02:23 UTC) the days that are not in D1 yet are added up into
@@ -203,6 +208,48 @@ The nightly run reads Analytics Engine with the secret `ANALYTICS_TOKEN`, an acc
 Analytics: Read. Without it the events are still written and nothing is added up. Set within three months of the first
 event, nothing is lost. Locally there is no Analytics Engine: `npm test` runs a stand-in (`test/analyticsServer.mjs`) and
 starts the nightly run with `curl http://localhost:8787/cdn-cgi/handler/scheduled`.
+
+## Not in the public API yet
+
+`order=best`, `liked=1`, the votes and likes routes, and the asset links that end with a file name
+(`/api/v1/assets/<source>/<name>/<name>.<format>`) answer everyone, for our own pages, and may still change. They are not in
+the [guide](../../website/guide/asset-catalog.md), the agents.md (`src/access.ts`) or the `order` error's list (`PUBLIC_ORDERS`),
+and the page hands out no such link. Once documented, they stay.
+
+## How the catalog is ranked
+
+`order=best` sorts by `threepipe_assets.rank`, against the other assets of a kind: 0 is an average one. A nightly run
+(`src/votes.ts` `scoreCatalog`, after the counts above; the model: `src/ranking.ts`) makes it of three scores:
+
+- **Looks**, from the votes on `/catalog/vote`: two assets that are alike, which one is better. A Bradley-Terry model, so the
+  order of the votes doesn't matter. An asset's score is what the votes say of its source, tags, triangles and size, plus
+  its own part, which grows with the votes on it: one nobody voted on is placed by the ones like it.
+- **Liked**, from three months of likes: how often those who saw it liked it, against the average.
+- **Useful**, from three months of use: how often those who saw it took it, against the average, and on how many sites it is.
+  A game (a page with the tag `game`) also has how it is enjoyed: how long a player plays in a day, how few leave in the first minute,
+  and how many say they would play again.
+
+`rank` is looks plus half of each of the other two. With no votes and no use every rank is 0.
+
+A vote needs the signed ticket of a pair we gave, so nobody chooses what to vote on. A voter's second vote on a pair
+replaces the first. Staff count twice, signed-in users once, anonymous visitors a quarter; the limits of a day are
+`VOTES_DAILY` (`src/limits.ts`). `threepipe_asset_votes` keeps no IP: an anonymous voter is a keyed hash of the day and the IP.
+
+**Guess the favourite** (`/catalog/vote?mode=guess`) asks which one most people pick, and shows the crowd's share after it. A
+guess is a vote like any other.
+
+**Games.** The page times a game in its frame while the player is in it, and asks after it whether they would play again.
+A game can say more, from its frame:
+
+```js
+parent.postMessage({threepipe: 'game', type: 'start'}, '*') // and 'stop': the time between them counts, not the menus
+parent.postMessage({threepipe: 'game', type: 'choice', shown: ['kenney/car-a', 'kenney/car-b'], picked: 'kenney/car-b'}, '*')
+```
+
+A choice counts half a vote, and only for our own games. How long a game is played never counts for the assets in it.
+
+The run's log line (`catalog_scores`) has `accuracy` per kind: how often the model says the winner of votes kept out of it
+(one in ten), where 0.5 is a coin's. A rank that changed is written without touching the asset's `updated` date.
 
 ## Projects and reports
 
