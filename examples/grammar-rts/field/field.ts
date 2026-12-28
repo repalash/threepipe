@@ -1,3 +1,4 @@
+import {largeLand} from '../play/maps/index.js'
 import {BoxGeometry, BufferGeometry, Color, Float32BufferAttribute, type IMaterial, Mesh, type PerspectiveCamera, PhysicalMaterial, RepeatWrapping, SRGBColorSpace, type Texture, TextureLoader, Vector3} from 'threepipe'
 import type {Table} from '../items/table.js'
 import {dressMaterial, KIND, SUN, UNDER} from '../looklab/style.js'
@@ -116,9 +117,9 @@ export class Field {
     /** the lawn's photo */
     get soilMap() { return this._map }
 
-    private _like() { const t = this.table, l = landLike(t); const all = !this._only && this._in.made?.kind === 'big'; return {...l, size: this._in.made ? sizeOf(this._in.made.kind, l.size) : l.size, sand: this._in.sand && !this._in.made ? l.sand : 0, made: this._in.made ?? null, pond: this._in.pond ? {...pondLike(t), at: this._in.pond} : null, dune: all ? [0, 1] as [number, number] : [t.number(this.sandKind, 'dune'), t.number(this.sandKind, 'duneApart')] as [number, number], coast: this._in.sand ? this.coast : null, relief: this.rocky ? {...cliffLike(t), z: -40} : null, ...this._only ? {hill: 0, terrace: 0, hollow: 0, rolling: 0, sand: this.coast || this.rocky ? 0 : 70} : {}} }
+    private _like() { const t = this.table, l = landLike(t); const all = !this._only && largeLand(this._in.made?.kind); return {...l, size: this._in.made ? sizeOf(this._in.made.kind, l.size) : l.size, sand: this._in.sand && !this._in.made ? l.sand : 0, made: this._in.made ?? null, pond: this._in.pond ? {...pondLike(t), at: this._in.pond} : null, dune: all ? [0, 1] as [number, number] : [t.number(this.sandKind, 'dune'), t.number(this.sandKind, 'duneApart')] as [number, number], coast: this._in.sand ? this.coast : null, relief: this.rocky ? {...cliffLike(t), z: -40} : null, ...this._only ? {hill: 0, terrace: 0, hollow: 0, rolling: 0, sand: this.coast || this.rocky ? 0 : 70} : {}} }
     /** which sand it has now: the Big land's is its desert's */
-    private get _sand() { return this._in.made?.kind === 'big' && !this._only ? DESERT : this.sandKind }
+    private get _sand() { return largeLand(this._in.made?.kind) && !this._only ? DESERT : this.sandKind }
     /** what of the land is in: its round of sand, a pond and where */
     compose(what: Field['_in']) {
         if (what.sand === this._in.sand && String(what.pond) === String(this._in.pond) && JSON.stringify([what.made ?? null, what.village ?? null]) === JSON.stringify([this._in.made ?? null, this._in.village ?? null])) return
