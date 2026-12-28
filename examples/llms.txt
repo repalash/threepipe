@@ -27,12 +27,11 @@ Pages are at `https://threepipe.org/examples/<name>/` (the released version) and
 - List all examples: `https://api.github.com/repos/repalash/threepipe/contents/examples?ref=master`
 - All of threepipe: `git clone --depth 1 https://github.com/repalash/threepipe`, or `npm install threepipe`, which also has `src/`.
 
-## Heavy scenes: changes that show late
+## Heavy scenes
 
-When the GPU needs more than about 16 ms for a frame, frames pile up, and a drag, a slider or a new model shows only after
-them. Only then set `maxQueuedFrames` in the options of `ThreeViewer`: `3` up to 40 ms, `2` above (often progressive
-rendering, path tracing, editors with heavy models). Leave it out for scenes that run at the refresh rate, light editors too.
-It does not raise a low frame rate (lower `renderScale` for that). When to use it, and code to measure a scene: https://threepipe.org/guide/viewer-api.html#frame-queue
+When a drag or slider shows late because the GPU needs more than 16 ms for a frame, set `maxQueuedFrames` of `ThreeViewer`
+(`3`; `2` over 40 ms). Else leave it out: it does not raise the frame rate.
+https://threepipe.org/guide/viewer-api.html#frame-queue
 
 ## Read more
 

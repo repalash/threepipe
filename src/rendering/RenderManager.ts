@@ -320,18 +320,10 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
     public frameWaitTime = 0 // time to wait before next frame // used by canvas recorder //todo/
 
     /**
-     * The most frames that the GPU has to do at a time: the one that it draws, and those that wait. When there are as
-     * many, the next frame waits, so a change in the scene shows sooner. It does not make frames faster.
-     *
-     * Use it when the GPU needs more than about 16 ms for a frame and someone changes the scene while it renders: `3` up to
-     * 40 ms, `2` above (often progressive rendering, path tracing, editors with heavy models). Signs: a slider or drag lags
-     * behind the pointer, a new model or material shows a second late, Safari stops for seconds.
-     *
-     * Leave it at `Infinity` for scenes that run at the refresh rate, and for recordings. Not for a low frame rate: lower
-     * {@link renderScale} or draw less. `1` lowers the frame rate. No effect in WebXR.
-     *
-     * A frame that waits sends no events, and its time goes to the `deltaTime` of the next one: move things by `deltaTime`.
-     * How to measure a scene: https://threepipe.org/guide/viewer-api.html#frame-queue
+     * The most frames that wait for the GPU, with the one that it draws. In a heavy scene a change then shows sooner.
+     * `3` when the GPU needs 16 to 40 ms for a frame, `2` above, else leave it out. It does not raise the frame rate.
+     * A frame that waits sends no events, its time goes to the `deltaTime` of the next one. No effect in WebXR.
+     * See https://threepipe.org/guide/viewer-api.html#frame-queue
      * @default Infinity
      */
     public maxQueuedFrames = Infinity

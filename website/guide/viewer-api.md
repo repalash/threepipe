@@ -67,7 +67,7 @@ const viewer = new ThreeViewer({
   rgbm: true,
   // Use rendered gbuffer as depth-prepass / z-prepass.
   zPrepass: false,
-  // Only for heavy scenes (more than about 16 ms a frame) that someone changes while they render. See Frame queue
+  // Only for heavy scenes, see Frame queue
   // maxQueuedFrames: 2,
 
   // Options for AssetManager
@@ -663,101 +663,54 @@ const buffer = renderManager.renderTargetToBuffer(renderTarget)
 
 [`renderManager.keepRenderingWhenHidden`](https://threepipe.org/docs/classes/RenderManager.html#keeprenderingwhenhidden) - Keeps the viewer rendering while its browser tab is hidden. A browser stops `requestAnimationFrame` in a hidden tab, so the viewer normally stops there. While a key holds it, a clock in a worker brings the frames instead, about 60 a second, until the tab is visible again ([HiddenPageClock](https://threepipe.org/docs/classes/HiddenPageClock.html)). [`stopRenderingWhenHidden`](https://threepipe.org/docs/classes/RenderManager.html#stoprenderingwhenhidden) with the same key lets go; it stops when the last key does. Use it for a task that has to finish in the background: it uses the CPU and GPU while hidden. [CanvasRecorderPlugin](../plugin/CanvasRecorderPlugin) holds it during a recording. It does nothing in WebXR or in Node.js. Browsers (as of November 2026): works in Chrome and other Chromium browsers. Safari still pauses a hidden tab (a recording waits until the tab is visible again). Firefox and phones are not tested yet. Chrome can still freeze a tab hidden for long (Energy Saver). [Example](https://threepipe.org/examples/#hidden-tab-rendering/)
 
-[`renderManager.maxQueuedFrames`](https://threepipe.org/docs/classes/RenderManager.html#maxqueuedframes) - The most frames that the GPU has to do at a time. Off by default. For heavy scenes where changes show late: when to use it is in [Frame queue](#frame-queue).
+[`renderManager.maxQueuedFrames`](https://threepipe.org/docs/classes/RenderManager.html#maxqueuedframes) - The most frames that wait for the GPU. See [Frame queue](#frame-queue).
 
 ### Frame queue
 
-`maxQueuedFrames` makes changes show sooner in heavy scenes. It is off by default (`Infinity`). It does not make frames faster.
-
-WebGL calls only write commands to a queue. When the GPU needs longer for a frame than the page needs to send it, frames pile up: 6 in Chrome, more in Safari. A change in the scene shows only after all of them. With a limit, the next frame waits while the GPU has that many to do.
+In a heavy scene, frames pile up on the GPU, and a change shows only after all of them. `maxQueuedFrames` limits how many. Off by default (`Infinity`).
 
 ```typescript
-const viewer = new ThreeViewer({canvas, maxQueuedFrames: 2})
-// or at any time
-viewer.renderManager.maxQueuedFrames = 2
+const viewer = new ThreeViewer({canvas, maxQueuedFrames: 2}) // or viewer.renderManager.maxQueuedFrames = 2
 ```
 
-#### When to use it
+Set it only when someone changes the scene while it renders (orbit, drag, slider, new material) and the GPU needs long for a frame:
 
-Set it when both are true: the GPU needs more than about 16 ms for a frame on the devices you build for, and someone changes the scene while it renders (orbits, drags, moves a slider, swaps a model or material).
+| GPU time of one frame | Value | Often |
+|---|---|---|
+| Up to 16 ms | Leave it out | Simple models, anything at the refresh rate |
+| 16 to 40 ms | `3` | Heavy animation, games |
+| More than 40 ms | `2` | `ProgressivePlugin` or `SSAAPlugin` with heavy materials, path tracing, editors with heavy models |
 
-The GPU time of one frame decides. It is not the time between two frames, which has the work of the CPU in it too: [measure it](#measure-a-scene).
+**Signs:** a slider or drag lags behind the pointer, or a new material shows a second late.
 
-| GPU time of one frame | Value |
-|---|---|
-| Up to 16 ms | Leave it out |
-| 16 to 40 ms | `3` |
-| More than 40 ms | `2` |
+**Not for** a low frame rate (lower `renderScale`), a freeze while a model loads, recordings or WebXR.
 
-When you cannot measure, go by the kind of scene. If both tables apply, the measured time wins.
+**With a limit,** move things by `deltaTime`, not by a fixed step for each frame: a frame that waits sends no events. The picture stays the same.
 
-| Heavy scene | Value |
-|---|---|
-| Product viewer or configurator that refines a still picture (`ProgressivePlugin`, `SSAAPlugin`) with heavy materials, many lights or soft shadows | `2` |
-| Path tracing (`ThreeGpuPathTracerPlugin`) with changes while it runs | `2` |
-| Editor or tool with sliders and gizmos on a heavy model | `2` |
-| Animation, walkthrough or game that does not reach the refresh rate of the screen | `3` |
-| Any of these that runs at the refresh rate, and simple models with plain materials | Leave it out |
-| Recording or export with no one waiting (`CanvasRecorderPlugin`, `CanvasSnapshotPlugin`) | Leave it out |
-| WebXR | No effect, the headset sets the pace |
-
-Reports that point to it: a slider or drag lags behind the pointer; the camera keeps moving after the drag ends; a new model or material shows a second late; the page stops for seconds in Safari.
-
-It is the wrong tool for a low frame rate. Lower `renderManager.renderScale`, use fewer or smaller shadow maps, or draw less. It is also wrong for a page that stops while a model loads or shaders compile: that is work of the CPU, so show a loading screen (`LoadingScreenPlugin`) and load smaller files.
-
-Values: `1` lowers the frame rate, as the GPU has nothing to do between two frames. Above `4` there is no gain in Chrome.
-
-#### Measure a scene
-
-Load the scene, let it draw a few frames, then measure on a device with a GPU. In a headless browser with software rendering (SwiftShader) every scene looks heavy.
+To choose the value on the device of each visitor, after loading (not in software rendering, where every scene is heavy):
 
 ```typescript
 import {ThreeViewer} from 'threepipe'
 
-/** Milliseconds that the GPU needs for one frame. Waits for the GPU, so call it once after loading, not in each frame. */
-function gpuFrameTime(viewer: ThreeViewer, frames = 2) {
-  const manager = viewer.renderManager, gl = manager.webglRenderer.getContext(), pixel = new Uint8Array(4)
-  const finish = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel)
+/** GPU milliseconds of one frame, without what plugins draw in preFrame (path tracing) */
+function gpuFrameTime(viewer: ThreeViewer) {
+  const manager = viewer.renderManager, gl = manager.webglRenderer.getContext()
+  const finish = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
   finish()
   const start = performance.now()
-  for (let i = 0; i < frames; i++) {
-    manager.reset()
-    manager.render(viewer.scene, true)
-  }
+  manager.reset()
+  manager.render(viewer.scene, true)
   finish()
   viewer.setDirty()
-  return (performance.now() - start) / frames
+  return performance.now() - start
 }
 
-// for visitors with all kinds of devices: choose the value on theirs
-await viewer.load(url)
 for (let i = 0; i < 5; i++) await viewer.nextFrame()
-const ms = Math.min(gpuFrameTime(viewer), gpuFrameTime(viewer))
+const ms = Math.min(gpuFrameTime(viewer), gpuFrameTime(viewer), gpuFrameTime(viewer))
 viewer.renderManager.maxQueuedFrames = ms > 40 ? 2 : ms > 16 ? 3 : Infinity
 ```
 
-It leaves out what plugins draw in `preFrame` and `preRender`, like the samples of a path tracer: set `2` there without measuring.
-
-#### Code that runs with a limit
-
-- Move things by `deltaTime`, not by a fixed step for each frame. A frame that waits sends no `preFrame`, `preRender`, `postRender` or `postFrame`, as on a slower screen, and its time goes to the `deltaTime` of the next one.
-- Do not switch `viewer.renderEnabled` to pace frames. Screenshots, recordings and components read `false` as "paused".
-- `await viewer.nextFrame()` and `getScreenshotBlob()` work as before.
-- With `rendersPerFrame` or `maxFramePerLoop` above 1, all renders of one animation frame count as one.
-- The picture is the same: progressive rendering draws the same number of frames.
-- A frame waits for a second at most, so a driver that does not report finished frames cannot stop the viewer. Without WebGL 2 fences (some contexts in Node.js) there is no limit.
-
-#### Measurements
-
-Time from a change until the first frame with it is done, and frames a second. Chrome 145 on a Mac with a virtual, shared GPU, so the numbers are rough. Not tested yet: Firefox, Windows, phones.
-
-| GPU time of one frame | No limit | `4` | `3` | `2` | `1` |
-|---|---|---|---|---|---|
-| 2 ms | 50 ms, 54 fps | | 33 ms, 53 fps | 33 ms, 53 fps | 33 ms, 45 fps |
-| 60 ms | 401 ms, 16 fps | 292 ms, 17 fps | 226 ms, 15 fps | 152 ms, 15 fps | 140 ms, 11 fps |
-| 180 ms | 1107 ms, 6.0 fps | 843 ms, 5.8 fps | 674 ms, 5.6 fps | 485 ms, 5.6 fps | 317 ms, 4.7 fps |
-
-The [Frame Queue Limit](https://threepipe.org/examples/#frame-queue/) example measures it on your device. API: [`RenderManager.maxQueuedFrames`](https://threepipe.org/docs/classes/RenderManager.html#maxqueuedframes).
+With frames of 60 ms, a change shows after 0.15 s with `2` and 0.4 s without a limit (Chrome on a Mac; Firefox, Windows and phones are not tested yet). [Example](https://threepipe.org/examples/#frame-queue/)
 
 ### Rendering Pipeline
 
