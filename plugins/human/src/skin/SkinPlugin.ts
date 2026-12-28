@@ -202,6 +202,8 @@ export class SkinPlugin extends PipelinePassPlugin<SkinLightPass, 'skinLight'> {
                 return this._warn(mesh, `no scattering, ${Math.round(layout.overlap * 100)}% of its UVs (${uvName}) overlap` +
                     (other === undefined ? '. It needs a UV set where every triangle has its own place' : `. UV set ${other} does not: set uvChannel to ${other}`))
             }
+            // AreaLightShadowPlugin collects its shadows in the same place
+            mesh.userData.__areaShadowUv = {uv: uvName, size: this.mapSize, scale: layout.scale, offset: layout.offset}
             requests.push({mesh, material, layout, uvName, size: this.mapSize, mmPerUnit: this._mmPerUnit(mesh, skin.realSize ?? 0)})
         })
         return requests

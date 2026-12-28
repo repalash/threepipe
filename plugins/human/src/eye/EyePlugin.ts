@@ -77,6 +77,7 @@ export class EyePlugin extends AViewerPluginSync {
     /** An eyeball. `radius`: of the white, in the unit of the scene; 11.6 mm for a grown-up */
     static CreateEye(radius = 0.0116, settings: EyeSettings = {}, material = new PhysicalMaterial({name: 'eye', roughness: 0.08})): Mesh2 {
         material.ior = EYE.ior
+        material.userData.areaShadowPerPixel = 0 // small, and it turns: all views of an area light, in place of noise
         material.userData._eye = {...EYE_DEFAULTS, ...settings.iris && !settings.irisMap ? irisMapsOf(settings.iris) : {}, ...settings}
         const mesh = new Mesh2(createEyeGeometry(radius) as any, material as any) as any as Mesh2
         mesh.name = 'eye'
@@ -90,6 +91,7 @@ export class EyePlugin extends AViewerPluginSync {
      * its rotation. `nose`: where the nose is along x, -1 or 1
      */
     static CreateTissue(radius = 0.0116, nose: 1 | -1 = 1, material = new PhysicalMaterial({name: 'eyeTissue', vertexColors: true, roughness: 0.3})): Mesh2 {
+        material.userData.areaShadowPerPixel = 0
         const mesh = new Mesh2(createEyeTissueGeometry(radius, nose) as any, material as any) as any as Mesh2
         mesh.name = 'eyeTissue'
         mesh.receiveShadow = true

@@ -4,6 +4,7 @@ uniform highp sampler2D hairStrands; // radius, eumelanin, pheomelanin, random
 uniform vec4 hairView; // height of the picture in pixels, thinning of far strands, width factor, 1: a shadow map is drawn, 2: MSAA smooths the edges
 varying vec4 vHair; // pixels across (from the middle), half width in pixels, share of the strand along its length, random
 varying vec2 vHairPigment;
+varying float vHairStands; // how much the strand stands for others, that are left out: 0 only for itself, to 1
 varying vec3 vHairTangent; // view space
 varying vec3 vHairRoot;
 

@@ -14,7 +14,7 @@ import {
     Vector3,
 } from 'threepipe'
 import {growHair, HairPlugin, SkinPlugin} from '@threepipe/plugin-human'
-import {AreaLightShadowPlugin} from '@threepipe/webgi-plugins'
+import {AreaLightShadowPlugin, TemporalAAPlugin} from '@threepipe/webgi-plugins'
 import {createExampleCard} from '../examples-utils/example-card.js'
 
 // Infinite, 3D Head Scan by Lee Perry-Smith (CC BY 3.0, http://www.ir-ltd.net), based on a work at triplegangers.com
@@ -26,6 +26,7 @@ const viewer = new ThreeViewer({
     msaa: true,
     plugins: [LoadingScreenPlugin, new ProgressivePlugin(64), SSAAPlugin, new AreaLightShadowPlugin(), SkinPlugin, HairPlugin],
 })
+viewer.addPluginSync(new TemporalAAPlugin()).pass!.sharpHistory = true // hair does not flicker while the camera moves
 
 const PIGMENTS = {
     black: [6, 0],

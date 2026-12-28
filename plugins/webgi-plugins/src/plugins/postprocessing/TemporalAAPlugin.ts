@@ -296,6 +296,23 @@ export class TemporalAAPluginPass<Tid extends IPassID> extends ExtendedShaderPas
     @onChange(TemporalAAPluginPass.prototype._clampChanged)
     @serialize() clamp = true
 
+    /**
+     * Reads the history with a sharper filter (Catmull-Rom, 5 lookups in place of 1), so that surfaces keep their detail
+     * while the camera moves. Off, the default, each moving frame blurs it a bit more.
+     */
+    @uiToggle('Sharp history')
+    @onChange(TemporalAAPluginPass.prototype._sharpChanged)
+    @serialize() sharpHistory = false
+
+    protected _sharpChanged() {
+        if (!!this.material.defines.TAA_SHARP_HISTORY !== this.sharpHistory) {
+            if (this.sharpHistory) this.material.defines.TAA_SHARP_HISTORY = 1
+            else delete this.material.defines.TAA_SHARP_HISTORY
+            this.material.needsUpdate = true
+        }
+        this.setDirty()
+    }
+
     protected _clampChanged() {
         const off = !this.clamp
         if (!!this.material.defines.TAA_NO_CLAMP !== off) {

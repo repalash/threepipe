@@ -168,3 +168,15 @@ describe('randomFace', () => {
         }
     })
 })
+
+describe('shirtGeometry', () => {
+    it('has a UV of its own for each place, and faces outwards', async() => {
+        const {shirtGeometry} = await import('../../plugins/character-creator/src/face/Face')
+        // a tube that gets wider downwards, its rings in the direction of those of the model
+        const rings = 5, points = new Float32Array(3 * 160 * rings)
+        for (let i = 0; i < rings; i++) for (let j = 0; j < 160; j++) points.set([(1 + i / 4) * Math.cos(j / 160 * 2 * Math.PI), -i, (1 + i / 4) * Math.sin(j / 160 * 2 * Math.PI)], 3 * (i * 160 + j))
+        const g = shirtGeometry(points), {position: p, normal: n, uv} = g.attributes
+        for (let i = 0; i < p.count; i++) expect(p.getX(i) * n.getX(i) + p.getZ(i) * n.getZ(i)).toBeGreaterThan(0)
+        expect(new Set(Array.from({length: uv.count}, (_, i) => `${uv.getX(i)},${uv.getY(i)}`)).size).toBe(161 * rings)
+    })
+})

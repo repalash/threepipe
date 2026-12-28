@@ -123,6 +123,31 @@ async function readData(model: FaceModel): Promise<Data> {
     }
 }
 
+/** The shirt: rings of 160 points, with the first one again at the end, so that each place has its own UV */
+export function shirtGeometry(points: Float32Array) {
+    const cloth = new BufferGeometry2(), around = 160, rings = points.length / 3 / around, faces: number[] = [], places = new Float32Array(3 * rings * (around + 1)), flat = new Float32Array(2 * rings * (around + 1))
+    for (let i = 0; i < rings; i++) {
+        for (let j = 0; j <= around; j++) {
+            const at = i * (around + 1) + j, from = 3 * (i * around + j % around)
+            places.set(points.subarray(from, from + 3), 3 * at)
+            flat.set([j / around, i / (rings - 1)], 2 * at)
+            if (i < rings - 1 && j < around) faces.push(at, at + 1, at + around + 1, at + 1, at + around + 2, at + around + 1)
+        }
+    }
+    cloth.setAttribute('position', new BufferAttribute(places, 3))
+    cloth.setAttribute('uv', new BufferAttribute(flat, 2))
+    cloth.setIndex(faces)
+    cloth.computeVertexNormals()
+    const bend = cloth.attributes.normal as BufferAttribute, one = new Vector3(), other = new Vector3()
+    for (let i = 0; i < rings; i++) {
+        const a = i * (around + 1), b = a + around
+        one.fromBufferAttribute(bend, a).add(other.fromBufferAttribute(bend, b)).normalize()
+        bend.setXYZ(a, one.x, one.y, one.z)
+        bend.setXYZ(b, one.x, one.y, one.z)
+    }
+    return cloth
+}
+
 /** What long hair lies on: skull, face, neck and shoulders */
 const BODY = [[0, 0.036, 0, 0.099], [0, 0.0, 0.03, 0.092], [0, -0.055, 0.03, 0.07], [0, -0.105, -0.005, 0.064], [0.12, -0.24, -0.045, 0.085], [-0.12, -0.24, -0.045, 0.085], [0, -0.24, -0.05, 0.11]]
     .map(([x, y, z, r]) => new Sphere(new Vector3(x, y, z), r))
@@ -240,18 +265,10 @@ export class Face {
         this._tissues = [-1, 1].map(nose => EyePlugin.CreateTissue(info.eyeRadius, nose as 1 | -1))
         this.neck.add(...this.eyes as any[], ...this._tissues as any[])
 
-        const cloth = new BufferGeometry2(), around = 160, faces: number[] = []
-        for (let i = 0; i < d.shirt.length / 3 / around - 1; i++) {
-            for (let j = 0; j < around; j++) {
-                const a = i * around + j, b = i * around + (j + 1) % around
-                faces.push(a, a + around, b, b, a + around, b + around)
-            }
-        }
-        cloth.setAttribute('position', new BufferAttribute(d.shirt, 3))
-        cloth.setIndex(faces)
-        cloth.computeVertexNormals()
+        const cloth = shirtGeometry(d.shirt)
         this.shirt = new Mesh2(cloth, new PhysicalMaterial({name: 'shirt', color: '#101014', roughness: 0.9, sheen: 1, sheenRoughness: 0.6, sheenColor: '#1a1a20' as any, side: DoubleSide}) as any) as any
         this.shirt.name = 'shirt'
+        this.shirt.userData.areaShadowMap = 512
         this.shirt.castShadow = this.shirt.receiveShadow = true
         this.object.name = 'face'
         this.object.add(this.head as any, this.shirt as any)

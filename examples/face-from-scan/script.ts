@@ -1,7 +1,7 @@
 import {_testFinish, _testStart, AmbientLight2, LoadingScreenPlugin, ProgressivePlugin, RectAreaLight2, SSAAPlugin, ThreeViewer, Vector3} from 'threepipe'
 import {EyePlugin, HairPlugin, SkinPlugin} from '@threepipe/plugin-human'
 import {Face, FaceModel, type FaceRecipe} from '@threepipe/plugin-character-creator'
-import {AreaLightShadowPlugin, PortraitCameraPlugin} from '@threepipe/webgi-plugins'
+import {AreaLightShadowPlugin, PortraitCameraPlugin, TemporalAAPlugin} from '@threepipe/webgi-plugins'
 import {TweakpaneUiPlugin} from '@threepipe/plugin-tweakpane'
 
 // Abraham Lincoln, rebuilt from the two casts that were made of his face, beside a photo of him. The colours, the hair and
@@ -19,6 +19,7 @@ const viewer = new ThreeViewer({
     maxQueuedFrames: 2, // changes do not wait for many frames of the picture before
     plugins: [LoadingScreenPlugin, new ProgressivePlugin(64), SSAAPlugin, AreaLightShadowPlugin, HairPlugin, EyePlugin, new SkinPlugin(1024), new PortraitCameraPlugin(1.85)],
 })
+viewer.addPluginSync(new TemporalAAPlugin()).pass!.sharpHistory = true // hair does not flicker while the camera moves
 
 const recipe: FaceRecipe & {hair: object, beard: object, skin: object, eyes: object} = {
     age: 24, neck: 0.9, // the folds are in the surface of the casts

@@ -1,10 +1,14 @@
 import {
     Color,
+    ConstantAlphaFactor,
+    ConstantColorFactor,
+    CustomBlending,
     DataTexture,
     DepthTexture,
     DoubleSide,
     FloatType,
     FullScreenQuad,
+    HalfFloatType,
     type ICamera,
     type IPipelinePass,
     type IScene,
@@ -12,6 +16,7 @@ import {
     type InstancedMesh,
     LessEqualCompare,
     LinearFilter,
+    LinearMipmapLinearFilter,
     makeMeshProxy,
     type MaterialExtension,
     MathUtils,
@@ -22,6 +27,8 @@ import {
     NearestFilter,
     NoBlending,
     onChange,
+    OneMinusConstantAlphaFactor,
+    OneMinusConstantColorFactor,
     OrthographicCamera,
     PerspectiveCamera,
     type PhysicalMaterial,
@@ -46,10 +53,15 @@ import {
     UnsignedIntType,
     Vector2,
     Vector3,
+    Vector4,
     WebGLRenderTarget,
 } from 'threepipe'
 import shadowPars from './shaders/areaShadow.pars.glsl'
+import collect from './shaders/areaShadowCollect.glsl'
 import pointsFrag from './shaders/areaShadowPoints.frag.glsl'
+import surfaceVert from './shaders/areaShadowSurface.vert.glsl'
+import surfaceFrag from './shaders/areaShadowSurface.frag.glsl'
+import borderFrag from './shaders/areaShadowBorder.frag.glsl'
 
 /** Van der Corput sequence in base `b` */
 function halton(i: number, b: number) {
@@ -123,6 +135,16 @@ export class ViewTurns {
         return i * step % count
     }
 }
+
+/** The most views that are drawn in a frame */
+const MAX_NEW = 64
+/** Views that were drawn in this frame, by light with the ambient light last, and whether something changed */
+interface Fresh {fresh: number[], whole: boolean}
+/** Shadows that are collected over frames. `seen`: how many views are in them, for the first three area lights and the ambient light */
+interface Collected {target: WebGLRenderTarget, seen: number[], drop: () => void}
+interface Surface extends Collected {sums: [WebGLRenderTarget, WebGLRenderTarget], size: number, uv: string, lights: number, material: ShaderMaterial, proxy: Mesh}
+/** A UV set where each triangle has its own place, and how it is laid out in a square */
+interface Layout {uv: string, size: number, scale: [number, number], offset: [number, number]}
 
 const materialsOf = (mesh: Mesh) => (Array.isArray(mesh.material) ? mesh.material : [mesh.material]) as PhysicalMaterial[]
 
@@ -201,6 +223,9 @@ class AreaShadowPass implements IPipelinePass<'areaShadow'> {
  * converges to the exact soft shadow of the light. All views are drawn when a light or a caster changes. While a still
  * image accumulates only {@link refresh} of them are drawn in each frame, and none while only the camera moves.
  *
+ * On a mesh with `userData.areaShadowMap` (the size of a texture, like 512) the shadows are collected in its UVs, where each
+ * triangle needs its own place: then they have no noise, and stay when the camera moves. SkinPlugin and HairPlugin do it.
+ *
  * Casters are the meshes with `castShadow`. One that moves its vertices in its own shader sets the material that draws its
  * depth in `userData.__areaShadowMaterial`. A light with `userData.areaShadow = false` gets no shadows.
  * @category Plugins
@@ -242,8 +267,17 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
     @serialize() refresh = 4
 
     /**
+     * Frames after a change that go on adding new points on the lights. Then the shadows are done, and nothing of them is drawn
+     * again until a light or a caster moves: the camera is no such change.
+     */
+    @uiSlider('Frames', [8, 256], 1) @onChange(AreaLightShadowPlugin.prototype.setDirty)
+    @serialize() frames = 64
+
+    /**
      * Views that a pixel looks up for each light, another few in each frame: the rest is averaged over the frames
-     * (ProgressivePlugin, TemporalAAPlugin). 0: all of them, without noise in a single frame. Skin and hair always use all.
+     * (ProgressivePlugin, TemporalAAPlugin). 0: all of them, without noise in a single frame. Hair, skin and meshes with
+     * `userData.areaShadowMap` have their shadows collected on them, without noise. A material can have its own number, in
+     * `userData.areaShadowPerPixel`.
      */
     @uiSlider('Views per pixel', [0, 32], 1) @onChange(AreaLightShadowPlugin.prototype.setDirty)
     @serialize() perPixel = 4
@@ -291,6 +325,8 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
     private _turns = new ViewTurns()
     /** Counts the draws of the shadows, for what depends on them */
     version = 0
+    /** Frames since the last change */
+    private _step = 0
     /** Area lights of the last frame, part of the program of the materials */
     private _lightCount = 0
 
@@ -299,6 +335,10 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
         areaShadowViews: {value: null as any},
         areaShadowSubset: {value: new Vector3(1, 1, 0)},
         areaShadowPoints: {value: null as any},
+        areaShadowBaked: {value: null as any},
+        areaShadowBakedUv: {value: new Vector4()},
+        areaShadowNew: {value: Array.from({length: MAX_NEW}, () => new Vector2())},
+        areaShadowNewCount: {value: 0},
         areaShadowRange: {value: [new Vector2()]},
         areaShadowBias: {value: new Vector2(1.2, 0.0005)},
     }
@@ -345,15 +385,22 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
         const casters: Mesh[] = [], all = new Sphere(), s = new Sphere()
         all.makeEmpty()
         // meshes that keep their shadows at points (hair), also those that cast none themselves
-        const keepers: Mesh[] = []
+        const keepers: Mesh[] = [], surfaces: Mesh[] = []
         scene.traverseVisible((o: any) => {
             if (o.isMesh && o.geometry.userData.__areaShadowPoints && o.layers.test(camera.layers)) keepers.push(o)
+            if (o.isMesh && o.receiveShadow && o.layers.test(camera.layers) && this._layoutOf(o)) surfaces.push(o)
             if (!o.isMesh || !o.castShadow || !o.layers.test(camera.layers)) return
             if (!materialsOf(o).some(m => m?.visible) || o.isBatchedMesh || o.userData.areaShadow === false) return
             casters.push(o)
             const sphere = casterSphere(o)
             all.union(s.copy(sphere).applyMatrix4(o.matrixWorld))
         })
+        for (const mesh of surfaces) {
+            const m = mesh.material as PhysicalMaterial, {uv} = this._layoutOf(mesh)!
+            if (m.userData.__areaShadowBaked === uv) continue
+            m.userData.__areaShadowBaked = uv
+            m.needsUpdate = true
+        }
         const lights = this._lights(scene, camera)
         const bounds = this.bounds ?? all
         const u = this._uniforms
@@ -374,23 +421,27 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
         }
         u.areaShadowBias.value.x = this.normalBias
         for (const [mesh, map] of this._points) if (!keepers.includes(mesh)) map.drop()
+        for (const [mesh, map] of this._surfaces) if (!surfaces.includes(mesh)) map.drop()
         if (!total) {
             // the last shadows are gone: that is a change too, for what is made with them
             if (this._state.length) this.version++
             this._state = []
             setRanges([...count, 0].map(() => 0))
-            return {camera, casters, keepers, lights, bounds, count, ambient, total, whole: false, drawn: new Set<number>(), full: false}
+            return {camera, casters, keepers, surfaces, lights, bounds, count, ambient, total, whole: false, drawn: new Set<number>()}
         }
         const state: unknown[] = [this.size, this.views, this.ambientViews, camera.layers.mask, ...bounds.center.toArray(), bounds.radius]
         for (const l of lights) state.push(l, l.width, l.height, l.userData.areaShadow, ...l.matrixWorld.elements)
         for (const mesh of casters) state.push(...casterState(mesh))
         for (const mesh of keepers) state.push(mesh, mesh.geometry, mesh.userData.__areaShadowVersion, ...mesh.matrixWorld.elements)
+        for (const mesh of surfaces) if (!mesh.castShadow) state.push(...casterState(mesh))
+        for (const mesh of surfaces) state.push(...Object.values(this._layoutOf(mesh)!).flat())
         const made = this._prepare(total)
         const whole = made || state.length !== this._state.length || state.some((v, i) => v !== this._state[i])
         this._state = state
         // the first frame after a change of anything, like the camera, is not one of a still image yet
         const settles = this.accumulate && !!this._viewer?.getPlugin<ProgressivePlugin>('ProgressivePlugin')
-        if (!whole && !(this.accumulate && manager.frameCount > 0)) {
+        this._step = whole ? 0 : this._step
+        if (!whole && !(this.accumulate && manager.frameCount > 0 && this._step < this.frames)) {
             setRanges(this._turns.have)
             return undefined
         }
@@ -398,17 +449,18 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
         const few = (n: number, share: number) => settles && this.movingViews > 0 ? Math.min(n, share) : n
         const drawn = whole ? this._turns.start([...count, ambient], [...count.map(n => few(n, this.movingViews)), few(ambient, 2 * this.movingViews)]) : this._turns.next(this.refresh)
         setRanges(this._turns.have)
-        const full = drawn.size < total && this._turns.complete
+        this._step++
         this.version++
-        return {camera, casters, keepers, lights, bounds, count, ambient, total, whole, drawn, full}
+        return {camera, casters, keepers, surfaces, lights, bounds, count, ambient, total, whole, drawn}
     }
 
     private _render(renderer: IWebGLRenderer) {
         if (!this._job) return
-        const {camera, casters, keepers, lights, bounds, count, ambient, total, whole, drawn, full} = this._job, u = this._uniforms
+        const {camera, casters, keepers, surfaces, lights, bounds, count, ambient, total, whole, drawn} = this._job, u = this._uniforms
         this._job = undefined
         if (!total) {
-            for (const mesh of keepers) this._drawPoints(renderer, mesh, lights.length, 0)
+            for (const mesh of keepers) this._drawPoints(renderer, mesh, lights.length, undefined)
+            for (const [, map] of this._surfaces) map.drop()
             return
         }
         const target = this._target!, data = this._views!.image.data as unknown as Float32Array
@@ -489,22 +541,43 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
         this._views!.needsUpdate = true
         u.areaShadowMap.value = target.depthTexture
         u.areaShadowViews.value = this._views
-        for (const mesh of keepers) this._drawPoints(renderer, mesh, lights.length, whole || !full ? 1 : drawn.size / total)
+        const fresh = [...count, ambient].map(() => 0)
+        let n = 0, group = 0, end = 0
+        for (let view = 0; view < total; view++) {
+            while (view >= end) end += [...count, ambient][group++]
+            if (!drawn.has(view) || n >= MAX_NEW) continue
+            u.areaShadowNew.value[n++].set(view, group - 1)
+            fresh[group - 1]++
+        }
+        u.areaShadowNewCount.value = n
+        for (const mesh of keepers) this._drawPoints(renderer, mesh, lights.length, {fresh, whole})
+        for (const mesh of surfaces) this._drawSurface(renderer, mesh, lights.length, {fresh, whole}, camera)
         renderer.autoClear = autoClear
         renderer.xr.enabled = xr
         renderer.setRenderTarget(last, face, mip)
     }
 
-    private _points = new Map<Mesh, {target: WebGLRenderTarget, row: number, drop: () => void}>()
+    private _points = new Map<Mesh, Collected>()
     private _pointsQuad = new FullScreenQuad()
     private _pointsMaterial?: ShaderMaterial
+
+    /** The first three area lights and the ambient light: how much of what was collected before stays, and how much comes now */
+    private _weigh(map: Collected, lights: number, {fresh, whole}: Fresh) {
+        const now = [fresh[0], fresh[1], fresh[2], 0].map((v, i) => i < lights ? v : 0)
+        now[3] = fresh[lights]
+        // after a change the shadows of before go in a few frames, which looks like a light that moves and not like a new start
+        if (whole) map.seen = map.seen.map((v, i) => Math.min(v, 2 * now[i]))
+        const before = [...map.seen]
+        map.seen = before.map((v, i) => v + now[i])
+        return {before, now}
+    }
 
     /**
      * The shadows at the points of a mesh that keeps them in a texture (`geometry.userData.__areaShadowPoints`), like hair:
      * strands lie on top of each other many times in each pixel, so a look up for each of them in each pixel is slow.
-     * `share`: of the points to draw now, the others keep what they have. 0: there are no shadows, all points are lit.
+     * Without `fresh` there are no shadows, all points are lit.
      */
-    private _drawPoints(renderer: IWebGLRenderer, mesh: Mesh, lights: number, share: number) {
+    private _drawPoints(renderer: IWebGLRenderer, mesh: Mesh, lights: number, fresh: Fresh | undefined) {
         const g = mesh.geometry, points = g.userData.__areaShadowPoints as DataTexture, {width, height} = points.image
         let map = this._points.get(mesh)
         if (map && (map.target.width !== width || map.target.height !== height)) {
@@ -512,7 +585,7 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
             map = undefined
         }
         if (!map) {
-            const target = new WebGLRenderTarget(width, height, {minFilter: NearestFilter, magFilter: NearestFilter, generateMipmaps: false, depthBuffer: false})
+            const target = new WebGLRenderTarget(width, height, {type: HalfFloatType, minFilter: NearestFilter, magFilter: NearestFilter, generateMipmaps: false, depthBuffer: false})
             target.texture.name = 'areaShadowPoints'
             const drop = () => {
                 target.dispose()
@@ -520,12 +593,11 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
                 g.removeEventListener('dispose', drop)
             }
             g.addEventListener('dispose', drop)
-            this._points.set(mesh, map = {target, row: 0, drop})
-            if (share > 0) share = 1
+            this._points.set(mesh, map = {target, seen: [0, 0, 0, 0], drop})
         }
-        if (!(share > 0)) {
+        if (!fresh) {
             const last = renderer.getRenderTarget(), color = renderer.getClearColor(new Color()), alpha = renderer.getClearAlpha()
-            map.target.scissorTest = false
+            map.seen = [0, 0, 0, 0]
             renderer.setClearColor(0xffffff, 1)
             renderer.setRenderTarget(map.target)
             renderer.clear(true, false, false)
@@ -536,23 +608,90 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
         if (this._pointsMaterial?.defines.AREA_SHADOW_LIGHTS !== lights) {
             this._pointsMaterial?.dispose()
             this._pointsMaterial = new ShaderMaterial({
-                defines: {['AREA_SHADOW_LIGHTS']: lights},
+                defines: {['AREA_SHADOW_LIGHTS']: lights, ['AREA_SHADOW_NEW']: MAX_NEW},
                 uniforms: {...this._uniforms, points: {value: null}, pointsMatrix: {value: new Matrix4()}},
                 vertexShader: 'void main() { gl_Position = vec4(position.xy, 0., 1.); }',
-                fragmentShader: `#define AREA_SHADOW_ALL_VIEWS\n${shadowPars}\n${pointsFrag}`,
-                depthTest: false, depthWrite: false, blending: NoBlending, toneMapped: false,
+                fragmentShader: `#define AREA_SHADOW_ALL_VIEWS\n${shadowPars}\n${collect}\n${pointsFrag}`,
+                depthTest: false, depthWrite: false, toneMapped: false, transparent: true,
+                // each light by its own weight
+                blending: CustomBlending, blendSrc: ConstantColorFactor, blendDst: OneMinusConstantColorFactor, blendSrcAlpha: ConstantAlphaFactor, blendDstAlpha: OneMinusConstantAlphaFactor,
             })
         }
-        const m = this._pointsMaterial!
+        const m = this._pointsMaterial!, {before, now} = this._weigh(map, lights, fresh)
+        const share = before.map((v, i) => now[i] ? now[i] / (v + now[i]) : v ? 0 : 1)
+        m.blendColor.setRGB(share[0], share[1], share[2])
+        m.blendAlpha = share[3]
         m.uniforms.points.value = points
         m.uniforms.pointsMatrix.value.copy(mesh.matrixWorld)
-        const rows = Math.min(height, Math.ceil(height * share))
-        if (share >= 1) map.row = 0
-        map.target.scissorTest = true
-        map.target.scissor.set(0, map.row, width, Math.min(rows, height - map.row))
-        map.row = (map.row + rows) % height < rows ? 0 : map.row + rows
         renderer.setRenderTarget(map.target)
         this._pointsQuad.material = m
+        this._pointsQuad.render(renderer)
+    }
+
+    private _surfaces = new Map<Mesh, Surface>()
+    private _surfaceScene = new Scene()
+    private _border?: ShaderMaterial
+
+    /** Where the shadows of a mesh are collected: in its UVs, for `userData.areaShadowMap`, or as another plugin says */
+    private _layoutOf(mesh: Mesh): Layout | undefined {
+        const size = mesh.userData.areaShadowMap as number | undefined
+        const layout = mesh.userData.__areaShadowUv as Layout | undefined ?? (size ? {uv: 'uv', size, scale: [1, 1], offset: [0, 0]} : undefined)
+        return layout && mesh.geometry.attributes[layout.uv] && !(mesh as InstancedMesh).isInstancedMesh && !Array.isArray(mesh.material) ? layout : undefined
+    }
+
+    /** Adds the new views to the shadows on a mesh, in its UV space */
+    private _drawSurface(renderer: IWebGLRenderer, mesh: Mesh, lights: number, fresh: Fresh, camera: ICamera) {
+        const layout = this._layoutOf(mesh)!, {uv, size, scale, offset} = layout
+        let map = this._surfaces.get(mesh)
+        if (map && (map.size !== size || map.uv !== uv || map.lights !== lights || map.proxy.geometry !== mesh.geometry)) {
+            map.drop()
+            map = undefined
+        }
+        if (!map) {
+            const make = (last: boolean) => new WebGLRenderTarget(size, size, last ? {minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, depthBuffer: false} :
+                {type: HalfFloatType, minFilter: NearestFilter, magFilter: NearestFilter, generateMipmaps: false, depthBuffer: false})
+            const material = new ShaderMaterial({
+                name: 'areaShadowSurface',
+                defines: {['AREA_SHADOW_LIGHTS']: lights, ['AREA_SHADOW_NEW']: MAX_NEW, ['AREA_SHADOW_UV']: uv},
+                uniforms: {...this._uniforms, before: {value: null}, seen: {value: new Vector4()}, uvTransform: {value: new Vector4()}},
+                vertexShader: (uv === 'uv' ? '' : `attribute vec2 ${uv};\n`) + surfaceVert, fragmentShader: `#define AREA_SHADOW_ALL_VIEWS\n${shadowPars}\n${collect}\n${surfaceFrag}`,
+                depthTest: false, depthWrite: false, blending: NoBlending, toneMapped: false, side: DoubleSide,
+            })
+            const target = make(true), sums = [make(false), make(false)] as [WebGLRenderTarget, WebGLRenderTarget], g = mesh.geometry
+            target.texture.name = 'areaShadowBaked'
+            const drop = () => {
+                for (const t of [target, ...sums]) this._viewer?.renderManager.disposeTarget(t as any)
+                material.dispose()
+                this._surfaces.delete(mesh)
+                g.removeEventListener('dispose', drop)
+            }
+            g.addEventListener('dispose', drop)
+            this._surfaces.set(mesh, map = {target, sums, seen: [0, 0, 0, 0], size, uv, lights, material, proxy: makeMeshProxy(mesh, material), drop})
+        }
+        const u = map.material.uniforms, {before} = this._weigh(map, lights, fresh), [from, to] = map.sums
+        map.sums = [to, from]
+        u.before.value = from.texture
+        u.seen.value.fromArray(before)
+        u.uvTransform.value.set(...scale, ...offset)
+        syncMeshProxy(map.proxy, mesh, camera.layers.mask)
+        const color = renderer.getClearColor(new Color()), alpha = renderer.getClearAlpha()
+        renderer.setClearColor(0x000000, 0)
+        renderer.setRenderTarget(to)
+        renderer.clear(true, false, false)
+        renderer.setClearColor(color, alpha)
+        this._surfaceScene.children.push(map.proxy)
+        renderer.renderWithModes({
+            shadowMapRender: false, backgroundRender: false, sceneRender: true, opaqueRender: true,
+            transparentRender: false, transmissionRender: false, mainRenderPass: false,
+        }, () => renderer.render(this._surfaceScene, camera))
+        this._surfaceScene.children.length = 0
+        const border = this._border ??= new ShaderMaterial({
+            uniforms: {from: {value: null}}, vertexShader: 'void main() { gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: borderFrag,
+            depthTest: false, depthWrite: false, blending: NoBlending, toneMapped: false,
+        })
+        border.uniforms.from.value = to.texture
+        renderer.setRenderTarget(map.target)
+        this._pointsQuad.material = border
         this._pointsQuad.render(renderer)
     }
 
@@ -586,13 +725,19 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
         priority: -10, // after the extensions that change the light loop
         extraUniforms: {...this._uniforms},
         isCompatible: material => (material as PhysicalMaterial).isPhysicalMaterial,
-        computeCacheKey: (material) => this.isDisabled() ? '0' : 'area' + this._lightCount + (material.userData.__areaShadowPoint ?? ''),
+        computeCacheKey: (material) => this.isDisabled() ? '0' : 'area' + this._lightCount + (material.userData.__areaShadowPoint ?? '') + (material.userData.__areaShadowBaked ?? '') + (material.userData.areaShadowPerPixel === 0 ? 'all' : ''),
         shaderExtender: (shader, material) => {
             if (this.isDisabled()) return
             const chunk = RenderManager.ShaderChunk
             let f = shader.fragmentShader
             for (const name of ['lights_fragment_begin', 'lights_fragment_end'] as const) f = f.replace(`#include <${name}>`, chunk[name])
-            f = shaderReplaceString(f, 'void main()', `#define AREA_SHADOW_LIGHTS ${this._lightCount}\n${shadowPars}\n`, {prepend: true})
+            const baked = material.userData.__areaShadowBaked as string | undefined, all = material.userData.areaShadowPerPixel === 0 ? '#define AREA_SHADOW_ALL_VIEWS\n' : ''
+            f = shaderReplaceString(f, 'void main()', `#define AREA_SHADOW_LIGHTS ${this._lightCount}\n${all}${shadowPars}\n${baked ? bakedPars : ''}`, {prepend: true})
+            if (baked) {
+                const own = baked === 'uv' ? '' : `#ifndef USE_${baked.toUpperCase()}\nattribute vec2 ${baked};\n#endif\n`
+                shader.vertexShader = shaderReplaceString(shader.vertexShader, 'void main()', own + 'uniform vec4 areaShadowBakedUv;\nvarying vec2 vAreaShadowUv;\n', {prepend: true})
+                shader.vertexShader = shaderReplaceString(shader.vertexShader, '#include <fog_vertex>', `\nvAreaShadowUv = ${baked} * areaShadowBakedUv.xy + areaShadowBakedUv.zw;\n`, {append: true})
+            }
             // hair: the shadows are in a texture, read for each vertex
             // only when the shader has what it reads: not when HairPlugin is disabled
             const needs = material.userData.__areaShadowPointNeeds as string | undefined
@@ -610,9 +755,9 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
                         if ( receiveShadow ) rectAreaLight.color *= areaShadow( UNROLLED_LOOP_INDEX, geometryPosition, nonPerturbedNormal );
                     #endif
                 `, {append: true})
-            } else if (this._lightCount) f = shaderReplaceString(f, 'rectAreaLight = rectAreaLights[ i ];', '\nif ( receiveShadow && areaLightInFront( rectAreaLight, geometryPosition, nonPerturbedNormal, geometryNormal ) ) rectAreaLight.color *= areaShadow( UNROLLED_LOOP_INDEX, geometryPosition, nonPerturbedNormal );\n', {append: true})
+            } else if (this._lightCount) f = shaderReplaceString(f, 'rectAreaLight = rectAreaLights[ i ];', `\nif ( receiveShadow && areaLightInFront( rectAreaLight, geometryPosition, nonPerturbedNormal, geometryNormal ) ) rectAreaLight.color *= ${baked ? 'areaShadowOf' : 'areaShadow'}( UNROLLED_LOOP_INDEX, geometryPosition, nonPerturbedNormal );\n`, {append: true})
             f = shaderReplaceString(f, 'RE_IndirectDiffuse( irradiance,', `
-                float areaAmbient = ${point ? 'vAreaShadow.a' : 'areaShadowAmbient( geometryPosition, nonPerturbedNormal )'};
+                float areaAmbient = ${point ? 'vAreaShadow.a' : baked ? 'areaShadowAmbientOf( geometryPosition, nonPerturbedNormal )' : 'areaShadowAmbient( geometryPosition, nonPerturbedNormal )'};
                 irradiance *= areaAmbient;
                 #if defined( USE_ENVMAP ) && defined( STANDARD )
                     iblIrradiance *= areaAmbient;
@@ -623,6 +768,12 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
         },
         onObjectRender: (object, material, renderer) => {
             this._uniforms.areaShadowMap.value = this._target?.depthTexture ?? null
+            if (material.userData.__areaShadowBaked) {
+                const mesh = (object as any).userData.__areaShadowOf ?? object, map = this._surfaces.get(mesh), layout = map && this._layoutOf(mesh)
+                this._uniforms.areaShadowBaked.value = layout ? map.target.texture : null
+                this._uniforms.areaShadowBakedUv.value.set(...layout?.scale ?? [0, 0], ...layout?.offset ?? [0, 0])
+                ;(renderer as IWebGLRenderer & {resetCurrentMaterial?: () => void}).resetCurrentMaterial?.()
+            }
             if (!material.userData.__areaShadowPoint) return
             this._uniforms.areaShadowPoints.value = this._points.get(object as any)?.target.texture ?? null
             ;(renderer as IWebGLRenderer & {resetCurrentMaterial?: () => void}).resetCurrentMaterial?.()
@@ -645,7 +796,9 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
         this._target?.dispose()
         this._views?.dispose()
         this._target = this._views = undefined
-        for (const {drop} of [...this._points.values()]) drop()
+        for (const {drop} of [...this._points.values(), ...this._surfaces.values()]) drop()
+        this._border?.dispose()
+        this._border = undefined
         this._points.clear()
         this._pointsMaterial?.dispose()
         this._pointsMaterial = undefined
@@ -653,6 +806,20 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
         super.onRemove(viewer)
     }
 }
+
+/** For meshes that have their shadows collected in a texture. Another mesh with the same material may not: its transform is 0 */
+const bakedPars = `
+uniform sampler2D areaShadowBaked;
+uniform vec4 areaShadowBakedUv;
+varying vec2 vAreaShadowUv;
+float areaShadowOf(const in int light, const in vec3 position, const in vec3 normal) {
+    if (areaShadowBakedUv.x == 0. || light > 2) return areaShadow(light, position, normal);
+    return texture2D(areaShadowBaked, vAreaShadowUv)[light];
+}
+float areaShadowAmbientOf(const in vec3 position, const in vec3 normal) {
+    return areaShadowBakedUv.x == 0. ? areaShadowAmbient(position, normal) : texture2D(areaShadowBaked, vAreaShadowUv).a;
+}
+`
 
 const Z = new Vector3()
 

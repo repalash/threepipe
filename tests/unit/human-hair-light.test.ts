@@ -1,6 +1,7 @@
 import {describe, expect, it} from 'vitest'
 import {Bone, BoxGeometry, CylinderGeometry, Float32BufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene, Skeleton, SkinnedMesh, Texture, Uint16BufferAttribute, Vector3} from 'three'
 import {createHairGeometry, hairShare} from '../../plugins/human/src'
+import {meanColor} from '../../plugins/human/src/hair/HairPlugin'
 import {ambientDirections, areaSamples, casterSphere, casterState, ViewTurns} from '../../plugins/webgi-plugins/src'
 
 describe('createHairGeometry', () => {
@@ -224,5 +225,16 @@ describe('samples of the area light shadows', () => {
         mesh.material = [new MeshBasicMaterial(), new MeshBasicMaterial()]
         expect(changed(() => mesh.material[1].visible = false)).toBe(true)
         expect(changed(() => mesh.geometry.groups[0].materialIndex = 1)).toBe(true)
+    })
+})
+
+describe('meanColor', () => {
+    it('is between that of white and dark strands, by their share, and warm for brown hair', () => {
+        const of = (pigment: number[]) => meanColor(createHairGeometry({points: new Float32Array(3 * pigment.length), counts: new Array(pigment.length / 2).fill(2), radius: new Float32Array(pigment.length / 2), pigment}).userData.__hair)
+        const white = of([0.05, 0]), dark = of([3, 0.15]), half = of([0.05, 0, 3, 0.15])
+        expect(half.x).toBeCloseTo((white.x + dark.x) / 2, 5)
+        expect(white.x).toBeGreaterThan(0.9)
+        expect(dark.x).toBeLessThan(0.05)
+        expect(dark.x).toBeGreaterThan(dark.z)
     })
 })

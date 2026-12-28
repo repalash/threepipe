@@ -11,6 +11,9 @@ All notable changes to this plugin will be documented in this file.
 - `AreaLightShadowPlugin`: soft shadows for `RectAreaLight` and for ambient light, from many small depth maps per light. They are drawn again only when a light or a caster changes, a few of them in each frame of a still image; hair reads its shadows from a texture with a value for each point of a strand. While something moves it draws fewer of them (`movingViews`)
 - `PortraitCameraPlugin`: exposure, contrast curve, sharpening, grain and the depth of field of a real lens (averaged with `ProgressivePlugin`), in place of `TonemapPlugin`
 
+- `AreaLightShadowPlugin`: shadows are collected on hair, skin and meshes with `userData.areaShadowMap`, for `frames` (64) frames after a change, and stay when the camera moves. A light that moves fades into its new shadows
+- `TemporalAAPluginPass.sharpHistory`: a sharper filter for the history, which keeps the detail of surfaces while the camera moves
+
 ### Changed
 
 - `peerDependencies.threepipe` is `>=0.8.2-0`: `AreaLightShadowPlugin` imports helpers that threepipe has from the release after 0.8.1

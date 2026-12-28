@@ -214,6 +214,7 @@ export class HairPlugin extends AViewerPluginSync {
         hairLook: {value: new Vector3()},
         hairFrame: {value: 0},
         hairDepth: {value: 1},
+        hairMean: {value: new Vector3()},
     }
 
     /** A mesh of hair strands, or of a geometry from {@link createHairGeometry}. Add it to the head that it grows on, with the points in the space of the head. */
@@ -275,6 +276,7 @@ export class HairPlugin extends AViewerPluginSync {
         const {strands, count, order} = hair.geometry.userData.__hair, data = strands.image.data as Float32Array
         for (let i = 0; i < count; i++) data.set(pigment(order[i]), 4 * i + 1)
         strands.needsUpdate = true
+        hair.geometry.userData.__hair.mean = undefined
     }
 
     private _isHair(material?: IMaterial | null) { return this.enabled && !!material?.userData._hair }
@@ -344,6 +346,7 @@ export class HairPlugin extends AViewerPluginSync {
             u.hairLook.value.set(s.roughness ?? HAIR_DEFAULTS.roughness, s.scatter ?? HAIR_DEFAULTS.scatter, s.specular ?? HAIR_DEFAULTS.specular)
             u.hairDepth.value = s.depth ?? HAIR_DEFAULTS.depth
             u.hairFrame.value = now.frame
+            if (hair) u.hairMean.value.copy(meanColor(hair))
             ;(renderer as IWebGLRenderer & {resetCurrentMaterial?: () => void}).resetCurrentMaterial?.()
         },
         getUiConfig: material => this._materialUi(material),
@@ -454,6 +457,21 @@ function addDepthMaterials(mesh: Mesh2, material: PhysicalMaterial) {
         mesh.customDistanceMaterial?.dispose()
         gbuffer.dispose()
     })
+}
+
+/** The colour of light that went through a few strands, on average: hair.brdf.glsl has the same absorption */
+export function meanColor(hair: {strands: DataTexture, count: number, mean?: Vector3}): Vector3 {
+    if (hair.mean) return hair.mean
+    const s = hair.strands.image.data as unknown as Float32Array, mean = hair.mean = new Vector3(), step = Math.max(1, Math.floor(hair.count / 5000))
+    let n = 0
+    // they are in a random order: the first ones are like all
+    for (let i = 0; i < hair.count; i += step, n++) {
+        const eu = s[4 * i + 1], pheo = Math.max(s[4 * i + 2], 0), grey = Math.max(-s[4 * i + 2], 0)
+        mean.x += Math.exp(-3 * (0.419 * eu + 0.187 * pheo + grey))
+        mean.y += Math.exp(-3 * (0.697 * eu + 0.4 * pheo + 1.04 * grey))
+        mean.z += Math.exp(-3 * (1.37 * eu + 1.05 * pheo + 1.12 * grey))
+    }
+    return mean.multiplyScalar(1 / Math.max(1, n))
 }
 
 const SIZE = new Vector2()

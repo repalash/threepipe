@@ -22,6 +22,11 @@ Adapted in `src/utils/Reflector2.ts` (from `examples/jsm/objects/Reflector.js`) 
 `src/utils/shaders/seperableBlurShaderMasked.glsl` (separable Gaussian blur of
 `examples/jsm/postprocessing/UnrealBloomPass.js`).
 
+## SampleTextureCatmullRom (MIT License)
+
+Copyright (c) 2019 MJP. https://gist.github.com/TheRealMJP/c83b8c0f46b63f3a88a5986f4fa982b1
+Adapted in `src/utils/shaders/temporalaa.glsl` (`previousSharp`).
+
 ## nobody (MIT License)
 
 Copyright (c) 2026 Ediz Ege Mercan. https://github.com/EddizEge/nobody

@@ -132,7 +132,7 @@ Strands from another program work too: `CreateHair({points, counts, radius, tape
 
 Settings, in `material.userData._hair` and in the UI of the material: `roughness`, `scatter` (light that goes from strand to strand), `specular`, `depth` (how dark the roots are), `width`, `minWidth` and `movingMinWidth` (pixels: strands thinner than this are drawn fewer and wider).
 
-Strands are thinner than a pixel, so a single frame has noise, which `ProgressivePlugin` averages in a still image. Use `msaa: true` in the viewer: it smooths the strands while something moves. Hair is saved in glTF files, every strand, with the `WEBGI_hair_strands` extension. `HairPlugin.GetStrands(hair)` gives the strands back, to change them.
+Strands are thinner than a pixel, so a single frame has noise, which `ProgressivePlugin` averages in a still image. While something moves, use `msaa: true` in the viewer and `TemporalAAPlugin` with `pass.sharpHistory = true` (`@threepipe/webgi-plugins`): white hair flickers half as much with it. Hair is saved in glTF files, every strand, with the `WEBGI_hair_strands` extension. `HairPlugin.GetStrands(hair)` gives the strands back, to change them.
 
 ## EyePlugin
 

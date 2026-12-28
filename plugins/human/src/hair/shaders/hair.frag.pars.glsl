@@ -4,6 +4,8 @@ uniform float hairFrame;
 uniform float hairDepth; // optical depth of the coat of hair at the roots
 varying vec4 vHair;
 varying vec2 vHairPigment;
+varying float vHairStands;
+uniform vec3 hairMean; // colour of light that went through a few strands, on average over all of them
 varying vec3 vHairTangent;
 
 // share of the pixel that the strand covers

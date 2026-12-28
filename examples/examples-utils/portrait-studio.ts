@@ -10,9 +10,11 @@ import {
     type ThreeViewer,
     Vector3,
 } from 'threepipe'
-import type {PortraitCameraPlugin} from '@threepipe/webgi-plugins'
+import {type PortraitCameraPlugin, TemporalAAPlugin} from '@threepipe/webgi-plugins'
 
 export function portraitStudio(viewer: ThreeViewer, lens: PortraitCameraPlugin, onView?: () => void) {
+    // thin hair flickers while the camera moves: the frames before smooth it, with a sharp filter that keeps the skin sharp
+    viewer.addPluginSync(new TemporalAAPlugin()).pass!.sharpHistory = true
     const state = {lightAngle: -30, lightHeight: 38, lightSize: 1, key: 1, fill: 1, rim: 1, room: 1}
     const key = new RectAreaLight2(0xffffff, 1, 1, 1), fill = new RectAreaLight2(0xffffff, 1, 3.6, 2.4), rim = new RectAreaLight2(0xffffff, 1, 0.3, 1.4)
     const room = new AmbientLight2(0xffffff, 1), center = new Vector3(0, -0.01, 0.05)

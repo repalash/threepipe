@@ -309,6 +309,7 @@ void main() { vPosition = position * mm; gl_Position = vec4((${map.uvName} * ski
                 blurred: this._createTarget(r.size, r.size * 1.5, 'skinBlurred'),
                 positionKey: '', ready: false, state: [], unseen: 0,
             }
+            map.proxy.userData.__areaShadowOf = r.mesh
             this.maps.set(r.mesh, map)
         }
         Object.assign(map, r)

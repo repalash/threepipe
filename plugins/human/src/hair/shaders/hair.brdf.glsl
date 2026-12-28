@@ -2,7 +2,9 @@
 // course): reflection (R), light through the strand (TT), and reflected inside it (TRT).
 // Colour from pigment: absorption for a unit of strand radius, Chiang et al. 2016 and d'Eon et al. 2011.
 vec3 hairAbsorption() {
-    return vHairPigment.x * vec3(0.419, 0.697, 1.37) + max(vHairPigment.y, 0.) * vec3(0.187, 0.4, 1.05) + max(-vHairPigment.y, 0.) * vec3(1., 1.04, 1.12);
+    vec3 own = vHairPigment.x * vec3(0.419, 0.697, 1.37) + max(vHairPigment.y, 0.) * vec3(0.187, 0.4, 1.05) + max(-vHairPigment.y, 0.) * vec3(1., 1.04, 1.12);
+    // one that stands for others has the colour of all: white and dark strands would be coarse dots else
+    return vHairStands < 0.01 ? own : -log(max(mix(exp(-3. * own), hairMean, vHairStands), 1e-4)) / 3.;
 }
 float hairGauss(const in float b, const in float x) { return exp(-0.5 * x * x / (b * b)) / (2.5066283 * b); }
 float hairFresnel(const in float c) { float q = 1. - saturate(c); float q2 = q * q; return 0.0465 + 0.9535 * q2 * q2 * q; }

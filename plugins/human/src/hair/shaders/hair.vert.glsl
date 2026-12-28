@@ -32,5 +32,6 @@ if (hairStrand.w > hairKeep) hairEdge = 0.;
 mvPosition.xyz += hairSide * position.y * hairEdge / hairPixels;
 vHair = vec4(position.y * hairEdge, hairR, hairRow > 1 ? float(hairJ + hairEnd) / float(hairRow - 1) : hairEnd == 0 ? uv.x : uv.y, hairStrand.w);
 vHairPigment = hairStrand.yz;
+vHairStands = 1. - hairKeep;
 vHairTangent = hairT;
 gl_Position = projectionMatrix * mvPosition;

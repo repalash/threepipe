@@ -106,12 +106,29 @@ vec4 currentRTTexelToLinear1(vec4 a){
     }
     return currentRTTexelToLinear(a);
 }
+#ifdef TAA_SHARP_HISTORY
+// Catmull-Rom from 5 bilinear lookups: a bilinear one alone blurs the history a bit more in each frame that moves.
+// SampleTextureCatmullRom by Matt Pettineo (MIT), without the corners as in Jimenez 2016, "Filmic SMAA"
+vec4 previousSharp(const in vec2 uv) {
+    vec2 at = uv * previousRTSize, p1 = floor(at - 0.5) + 0.5, f = at - p1;
+    vec2 w0 = f * (-0.5 + f * (1. - 0.5 * f)), w1 = 1. + f * f * (-2.5 + 1.5 * f), w2 = f * (0.5 + f * (2. - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f);
+    vec2 w12 = w1 + w2, p0 = (p1 - 1.) / previousRTSize, p3 = (p1 + 2.) / previousRTSize, p12 = (p1 + w2 / w12) / previousRTSize;
+    float a = w12.x * w0.y, b = w0.x * w12.y, c = w12.x * w12.y, d = w3.x * w12.y, e = w12.x * w3.y;
+    vec4 s = a * previousRTTexelToLinear(texture2D(previousRT, vec2(p12.x, p0.y))) + b * previousRTTexelToLinear(texture2D(previousRT, vec2(p0.x, p12.y))) +
+        c * previousRTTexelToLinear(texture2D(previousRT, p12)) + d * previousRTTexelToLinear(texture2D(previousRT, vec2(p3.x, p12.y))) + e * previousRTTexelToLinear(texture2D(previousRT, vec2(p12.x, p3.y)));
+    return max(s / (a + b + c + d + e), vec4(0.));
+}
+#endif
 vec4 computeTAA(const in vec2 uv, const in vec2 screenSpaceVelocity, const in float feedbackScale) {
 //    vec2 jitterOffset = jitterSample/previousRTSize; // todo
     vec2 uvUnJitter = uv;
 
     vec4 currentColor = currentRTTexelToLinear(texture2D(currentRT, uvUnJitter));
+    #ifdef TAA_SHARP_HISTORY
+    vec4 previousColor = previousSharp(uv - screenSpaceVelocity);
+    #else
     vec4 previousColor = previousRTTexelToLinear(texture2D(previousRT, uv - screenSpaceVelocity));
+    #endif
     const vec3 offset = vec3(1., -1., 0.);
     vec2 texelSize = 1./previousRTSize;
 

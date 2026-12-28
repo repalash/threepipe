@@ -303,7 +303,10 @@ import {AreaLightShadowPlugin} from '@threepipe/webgi-plugins'
 const viewer = new ThreeViewer({canvas, plugins: [new ProgressivePlugin(64), AreaLightShadowPlugin]})
 ```
 
-Meshes cast with `castShadow` and receive with `receiveShadow`. `views` (12) and `ambientViews` (16) are the points on each light and the directions of the ambient light, `perPixel` (4) how many of them a pixel looks up in a frame, `size` (4096) the width of the depth texture, and `bounds` the part of the scene that needs shadows. All views are drawn again when a light or a caster moves, a few per frame in a still image, and none when only the camera moves. With `ProgressivePlugin` only `movingViews` (2) of each light are drawn at once when something moves, and the others in the frames after it.
+Meshes cast with `castShadow` and receive with `receiveShadow`. `views` (12) and `ambientViews` (16) are the points on each light and the directions of the ambient light, `frames` (64) how long they go on adding new points after a change, `size` (4096) the width of the depth texture, and `bounds` the part of the scene that needs shadows. Nothing is drawn again until a light or a caster moves: the camera is no such change.
+
+Hair and skin have their shadows collected on them, over the frames after a change, without noise. For other meshes set `mesh.userData.areaShadowMap = 512`, the size of a texture in their UVs, where each triangle needs its own place and normals point outwards. All others look up `perPixel` (4) views in each frame, another few each time, which `ProgressivePlugin` averages. `material.userData.areaShadowPerPixel = 0` looks up all of them, for small things that move.
+ With `ProgressivePlugin` only `movingViews` (2) of each light are drawn at once when something moves, and the others in the frames after it.
 
 ### PortraitCameraPlugin
 
