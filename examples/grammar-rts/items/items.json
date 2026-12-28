@@ -5466,9 +5466,9 @@
      "unit": "s"
     },
     "reach": {
-     "value": 45,
+     "value": 120,
      "min": 5,
-     "max": 150,
+     "max": 300,
      "step": 5,
      "label": "How far they look for work",
      "unit": "m"
