@@ -1268,19 +1268,19 @@
    "kind": "material",
    "surface": "painted",
    "from": "table",
-   "says": "The colours of the interface.",
+   "says": "The colours of the interface: paper, ink and one more for what is marked. The buttons, the edges and the paler letters are mixed from them.",
    "settings": {
     "paper": {
-     "value": "#fffaf0",
-     "label": "The panels"
+     "value": "#f2e8d2",
+     "label": "The paper: panels, buttons and sheets"
     },
     "ink": {
-     "value": "#2c3050",
-     "label": "Letters and icons"
+     "value": "#2a241c",
+     "label": "Letters, icons and the main button"
     },
     "accent": {
-     "value": "#e8663c",
-     "label": "What can be pressed"
+     "value": "#b4562a",
+     "label": "What is marked: the guide, what is chosen, how far something is"
     }
    },
    "code": {
@@ -1803,7 +1803,7 @@
    "says": "What every panel looks like.",
    "settings": {
     "round": {
-     "value": 16,
+     "value": 6,
      "min": 0,
      "max": 30,
      "step": 1,
@@ -1811,9 +1811,9 @@
      "unit": "px"
     },
     "text": {
-     "value": 16,
-     "min": 12,
-     "max": 24,
+     "value": 14,
+     "min": 11,
+     "max": 22,
      "step": 1,
      "label": "How large the letters are",
      "unit": "px"
@@ -1823,7 +1823,7 @@
      "min": 0.4,
      "max": 1,
      "step": 0.02,
-     "label": "How solid: 1 lets nothing through"
+     "label": "How solid the paper is: 1 lets nothing through"
     }
    },
    "code": {
@@ -1854,19 +1854,19 @@
      "label": "Shown here"
     },
     "line": {
-     "value": 2,
+     "value": 1.6,
      "min": 1,
      "max": 3.5,
      "step": 0.1,
-     "label": "How thick the lines are",
+     "label": "How thick the lines are (on a square of 24)",
      "unit": "px"
     },
     "size": {
-     "value": 22,
-     "min": 14,
-     "max": 34,
+     "value": 28,
+     "min": 18,
+     "max": 38,
      "step": 1,
-     "label": "How large",
+     "label": "How large on a button; the others go with it",
      "unit": "px"
     }
    },
@@ -5172,9 +5172,10 @@
    "from": "table",
    "says": "How you say whom you mean.",
    "steps": [
-    "Tap a person: that one is picked. A tap within {reach} dots of them is near enough.",
-    "Tap the town centre: it is picked.",
-    "Tap the same villager twice: all villagers in the picture are picked."
+    "Click a person: that one is picked. A click within {reach} dots of them is near enough. With Shift they come to those picked already.",
+    "Click a building of yours: it is picked.",
+    "Click the same one twice: all of that kind in the picture are picked. Or drag a box round several.",
+    "Click open ground: nobody is picked any more. With a finger: a tap does all this, and a tap on something to do sends those picked there."
    ],
    "settings": {
     "reach": {
@@ -5182,14 +5183,15 @@
      "min": 10,
      "max": 80,
      "step": 2,
-     "label": "How near a tap has to be",
+     "label": "How near a click has to be",
      "unit": "dots"
     }
    },
    "code": {
     "type": "Rule",
-    "is": "What a tap on the picture does",
-    "file": "items/script.ts"
+    "is": "What a click on the picture does",
+    "object": "Hands",
+    "file": "items/hands.ts"
    }
   },
   {
@@ -5199,7 +5201,7 @@
    "from": "table",
    "says": "How those picked go where you say.",
    "steps": [
-    "Tap the ground: all picked go there, each to a spot of their own, {apart} m from the next.",
+    "Press the right button on the ground (or hold a finger there): all picked go there, each to a spot of their own, {apart} m from the next. With Shift: after what they do now.",
     "There they stay for {stay} seconds, then other rules may tell them something."
    ],
    "settings": {
@@ -5233,7 +5235,7 @@
    "from": "table",
    "says": "How a villager gets wood, food, stone and ore.",
    "steps": [
-    "Tap a tree, a berry bush, a boulder or a rock with ore, with villagers picked: they go to it.",
+    "Press the right button on a tree, a berry bush, a boulder or a rock with ore, with villagers picked (or tap it): they go to it.",
     "There they work with the right tool. One wood takes {wood} s, one food {food} s, one stone {stone} s; one ore takes as long as its own page says. With {carry} in hand they are full.",
     "A tree has {tree} wood, a bush {bush} food, an outcrop {outcrop} stone. Empty, it is gone.",
     "Then they look for the nearest other one, no further than {looks} m."
@@ -5505,8 +5507,8 @@
    "name": "Stock panel",
    "kind": "panel",
    "from": "table",
-   "says": "What is in the stores, and how many people there are.",
-   "see": "What is in the stores. In the game it stands at the top.",
+   "says": "One bar at the top: what is in the stores, the people and the room for them, the age, the time and how fast it goes.",
+   "see": "What is in the stores, the people, the age, the time and its speed. In the game it stands at the top, in the middle.",
    "made": [
     {
      "item": "panel-colour"
@@ -5529,7 +5531,7 @@
    "name": "Map panel",
    "kind": "panel",
    "from": "table",
-   "says": "The whole map, small. Tap it to look there.",
+   "says": "The whole map, small. Press it to look there; the right button sends those picked there. Over it: who has nothing to do, and the controls.",
    "see": "The whole map from above: green trees, red berries, grey stone; the people and the town centre in the player's colour.",
    "made": [
     {
@@ -5550,8 +5552,8 @@
    "name": "Picked panel",
    "kind": "panel",
    "from": "table",
-   "says": "Whom you have picked, and what they do.",
-   "see": "Whom you have picked. Here nobody is.",
+   "says": "Whom you have picked: health, what they can do, what they do now, what is in training. With nothing picked: you, and what the next age needs.",
+   "see": "Whom you have picked. Here nobody is: it says who you are, and what the next age needs.",
    "made": [
     {
      "item": "panel-colour"
@@ -5574,8 +5576,8 @@
    "name": "Order panel",
    "kind": "panel",
    "from": "table",
-   "says": "What you can tell those you have picked.",
-   "see": "The buttons for whom you have picked.",
+   "says": "What you can tell those you have picked: a button for each, with its key. Point at one to read what it is and costs. What one builds, learns and trades stands here too.",
+   "see": "The buttons for whom you have picked; here nobody is.",
    "made": [
     {
      "item": "panel-colour"
@@ -5598,8 +5600,8 @@
    "name": "Message panel",
    "kind": "panel",
    "from": "table",
-   "says": "What the game has to say to you.",
-   "see": "One line of words, for six seconds.",
+   "says": "What the game has to say to you, at the top left. A message goes after some seconds; press one to look where it happened.",
+   "see": "What the game says: an example.",
    "made": [
     {
      "item": "panel-colour"
@@ -5619,8 +5621,8 @@
    "name": "Menu panel",
    "kind": "panel",
    "from": "table",
-   "says": "What one does with the game itself: a new one, the games kept, the settings, the guide.",
-   "see": "The button, with all it opens.",
+   "says": "The menu: the time stands still. On with it, the games kept, the settings, how to play, the first steps, or give up.",
+   "see": "The menu. In the game the button with three lines opens it, or Esc.",
    "made": [
     {
      "item": "panel-colour"
@@ -5634,8 +5636,9 @@
    ],
    "code": {
     "type": "Panel",
-    "is": "Buttons",
-    "file": "items/interface.ts"
+    "is": "A sheet over the game",
+    "object": "_menu",
+    "file": "items/sheets.ts"
    }
   },
   {
@@ -12185,7 +12188,7 @@
    "from": "table",
    "says": "What happens when two meet.",
    "steps": [
-    "Send soldiers to an enemy, or to one of their buildings: they go for it. Sent anywhere else, they fight what they meet on the way.",
+    "Send soldiers to an enemy, or to one of their buildings: they go for it. With Attack (A) and a click they go somewhere and fight what they meet on the way.",
     "Each hits as often as its weapon allows, once in reach. A hit takes its strength less the armour, and at least one.",
     "Some are much stronger against some: spears against riders, riders against archers, archers against those on foot, axes against spears and buildings, engines against buildings only.",
     "Soldiers with nothing to do go for enemies they see, and come when something of theirs is attacked within {help} m. Hit, they hit back. With no health left one falls."
@@ -12436,7 +12439,7 @@
    "kind": "panel",
    "from": "table",
    "says": "What villagers can build, what each costs, and why one cannot be built now.",
-   "see": "What one can build, what it costs, and what is still missing for it.",
+   "see": "What one can build. In the game: villagers picked, then Build or War; the buttons stand where the orders do.",
    "made": [
     {
      "item": "panel-colour"
@@ -12461,7 +12464,7 @@
    "kind": "panel",
    "from": "table",
    "says": "What a building can teach, and the way to the next age.",
-   "see": "A few of the things one can learn, and what each costs.",
+   "see": "A few of the things one can learn. In the game they stand among the orders of the building that teaches them.",
    "made": [
     {
      "item": "panel-colour"
@@ -12486,7 +12489,7 @@
    "kind": "panel",
    "from": "table",
    "says": "What the market buys and sells, and for how much.",
-   "see": "What the market buys and sells, and for how much.",
+   "see": "What the market buys and sells, and for how much. In the game: among the orders of the market.",
    "made": [
     {
      "item": "panel-colour"
@@ -12510,7 +12513,7 @@
    "name": "Start panel",
    "kind": "panel",
    "from": "table",
-   "says": "A new game: a peaceful town or battles, which people, which land, and how strong the others are.",
+   "says": "The title, and a new game: which people, how many others and how strong, which land.",
    "see": "What one chooses before a game begins.",
    "made": [
     {
@@ -12535,7 +12538,7 @@
    "name": "Saves panel",
    "kind": "panel",
    "from": "table",
-   "says": "The games kept, here and on the server.",
+   "says": "The games kept, here, on the server or in a file.",
    "see": "The places a game can be kept in, here and on the server.",
    "made": [
     {
@@ -12560,7 +12563,7 @@
    "name": "Settings panel",
    "kind": "panel",
    "from": "table",
-   "says": "How loud the game is, how much moves, how fast time goes.",
+   "says": "How loud the game is, how the view is moved, how much moves in the picture.",
    "see": "The settings a player has.",
    "made": [
     {
@@ -12585,7 +12588,7 @@
    "name": "Guide panel",
    "kind": "panel",
    "from": "table",
-   "says": "The first steps, one after another, each shown where it is.",
+   "says": "The first steps, one after another, each shown where it is. At the top right.",
    "see": "One of the steps of the guide.",
    "made": [
     {

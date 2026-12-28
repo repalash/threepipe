@@ -63,6 +63,10 @@ export interface House {
     food: number, workers: number
     /** when it was last hit; how many are in it for shelter, and how many it takes */
     hitAt: number, inside: number, holds: number
+    /** its health in numbers, and whole */
+    hp: number, most: number
+    /** where those it trains go first */
+    rally: {x: number, z: number} | null
 }
 /** someone or something a building could send out: what is in the way of it (null: nothing) */
 export interface Recruit {kind: Kind, cost: Cost, no: string | null}
@@ -71,6 +75,12 @@ export interface Lesson {id: TechId, item: string, cost: Cost, no: string | null
 /** where a building would go, on the squares of the map, and why it cannot (null: it can) */
 export interface Fit {x: number, z: number, wide: number, deep: number, no: string | null}
 export interface Town {x: number, z: number, wide: number, deep: number, turn: number, queue: {kind: Kind, left: number, of: number}[]}
+/** what the game says: how much it matters (`quiet`: only heard), and where it is */
+export interface Notice {text: string, kind: 'info' | 'alert' | 'good' | 'quiet', x?: number, z?: number}
+/** what waits in a building: someone, or something to learn; how far it is */
+export interface Job {kind: Kind | null, tech: TechId | null, done: number}
+/** what someone can do, in numbers */
+export interface Card {hp: number, most: number, attack: number, far: boolean, armour: [number, number], reach: number, sight: number, bonus: string[]}
 /** another player: their name and people, whether they still stand */
 export interface Rival {id: number, name: string, people: People, colour: string, alive: boolean, age: number, score: number}
 /** a game that is over: won or lost, and how */
@@ -102,8 +112,11 @@ export interface State {
     picked: number[]
     /** the town centre is picked */
     townPicked: boolean
-    /** the building picked, the town centre too */
+    /** the building picked, the town centre too; and others of its kind picked with it */
     pickedHouse: number | null
+    pickedHouses: number[]
+    /** something looked at that is not one's own to tell: what gives, somebody else, a building of theirs (its id) */
+    looked: {source?: number, foe?: number, house?: number} | null
     houses: House[]
     /** room for so many people (null: no rule of it) */
     room: number | null
@@ -262,12 +275,12 @@ export class Match {
         }
         const life: Life = {on: r => this._on(r as RuleId), num: this._num, yard: {x: with_.yard.x + h, z: with_.yard.z + h}, round: with_.round.map(([x, z]) => [x + h, z + h])}
         // (opponent-rule 3: when each comes first, and with how many)
-        const plan: BuildingType[][] = [['lumber', 'granary', 'barracks', 'quarry'], ['smithy', 'range', 'market'], ['stable', 'workshop'], []], comes = (l: AiLevel) => ({plan, firstWave: this._num('opponent-rule', l + 'First') * 60, waveSize: this._num('opponent-rule', l + 'Many'), arm: l === 'hard' ? 300 : 240, least: 3, horn: 2, turns: true, makesDo: true, ...l === 'easy' ? {most: 1.25, growth: 1} : {}})
+        const plan: BuildingType[][] = [['lumber', 'granary', 'barracks', 'quarry'], ['smithy', 'range', 'market'], ['stable', 'workshop'], []], comes = (l: AiLevel) => ({plan, firstWave: this._num('opponent-rule', l + 'First') * 60, waveSize: this._num('opponent-rule', l + 'Many'), arm: l === 'hard' ? 300 : 240, least: 3, horn: 2, turns: true, makesDo: true, ageBy: 660, ...l === 'easy' ? {most: 1.25, growth: 1} : {}})
         return {map, shapes, life, tuning: with_.rivals?.length ? {easy: comes('easy'), normal: comes('normal'), hard: comes('hard')} : undefined, numbers: numbersOf(this._num, this._choice, this._on, () => { const b = this._hall; return b ? Math.max(b.w, b.h) * TILE / 2 : 0 }, i => this._has(i))}
     }
     private _tile(lot: Box): [number, number] { return [Math.max(0, Math.floor((lot.x0 + this._half) / TILE)), Math.max(0, Math.floor((lot.z0 + this._half) / TILE))] }
     private _blank() {
-        this.state = {rivals: [], theirs: [], over: null, homeless: null, lit: null, foes: [], fallen: [], flying: [], alarm: null, horn: false, queue: [], time: 0, stock: {food: 0, wood: 0, stone: 0, ore: 0}, people: [], sources: [], houses: [], town: null, picked: [], townPicked: false, pickedHouse: null, room: null, age: 0, next: null, prices: {food: {buy: 0, sell: 0}, wood: {buy: 0, sell: 0}, stone: {buy: 0, sell: 0}}, said: '', saidAt: -99}
+        this.state = {rivals: [], theirs: [], over: null, homeless: null, lit: null, foes: [], fallen: [], flying: [], alarm: null, horn: false, queue: [], time: 0, stock: {food: 0, wood: 0, stone: 0, ore: 0}, people: [], sources: [], houses: [], town: null, picked: [], townPicked: false, pickedHouse: null, pickedHouses: [], looked: null, room: null, age: 0, next: null, prices: {food: {buy: 0, sell: 0}, wood: {buy: 0, sell: 0}, stone: {buy: 0, sell: 0}}, said: '', saidAt: -99}
     }
     restart(with_: Start) {
         const h = this._half, tiles = Math.round(this._size / TILE), own = this._own(with_), rivals = with_.rivals ?? []
@@ -283,7 +296,9 @@ export class Match {
             // (the others begin with as many as oneself, before their door)
             if (owner && b.type === 'hall') for (let k = 0; k < with_.villagers + Math.min(1, with_.scouts); k++) w.spawnUnit(owner, k < with_.villagers ? 'folk' : 'pathfinder', b.door[0] + h + (k - 1.5) * 1.3, b.door[1] + h)
         }
-        rivals.forEach((r, k) => createAi(w, k + 1, r.level))
+        // (one's cottages: the others get the wood for as many)
+        const homes = with_.buildings.filter(b => b.type === 'house' && !b.owner).length
+        rivals.forEach((r, k) => { createAi(w, k + 1, r.level); w.players[k + 1].res.wood += homes * (w.costOf(k + 1, 'house').wood ?? 0) })
         this._ready()
     }
     private _ready() {
@@ -330,35 +345,38 @@ export class Match {
     }
     seen(x: number, z: number): boolean { const n = this.world.map.w, c = (v: number) => Math.max(0, Math.min(n - 1, Math.floor((v + this._half) / TILE))); return !!this.world.players[0].explored[c(z) * n + c(x)] }
     /** something worth knowing; and something that cannot be done */
-    tell(what: string) { this.state.said = what; this.state.saidAt = this.state.time }
+    tell(what: string, kind: Notice['kind'] = 'info', x?: number, z?: number) { this.state.said = what; this.state.saidAt = this.state.time; this.told({text: what, kind, x, z}) }
+    told: (n: Notice) => void = () => { /* the page's */ }
     say(what: string) { this.tell(what); this.refused() }
     refused: () => void = () => { /* the page's */ }
 
     // ── what the player does
     /** picking-rule: these are the ones spoken to; none: nobody is */
-    pick(ids: number[]) { if (!this._on('picking-rule')) return; this.state.picked = ids; this.state.townPicked = false; this.state.pickedHouse = null }
+    pick(ids: number[]) { if (!this._on('picking-rule')) return; Object.assign(this.state, {picked: ids, townPicked: false, pickedHouse: null, pickedHouses: [], looked: null}) }
     pickTown() { const h = this._hall; if (h) this.pickHouse(h.id) }
-    pickHouse(id: number) { const h = this.state.houses.find(o => o.id === id); if (!this._on('picking-rule') || !h) return; this.state.picked = []; this.state.pickedHouse = id; this.state.townPicked = h.type === 'hall' }
+    /** `all`: these of its kind too */
+    pickHouse(id: number, all: number[] = [id]) { const h = this.state.houses.find(o => o.id === id); if (!this._on('picking-rule') || !h) return; Object.assign(this.state, {picked: [], pickedHouse: id, pickedHouses: all, townPicked: h.type === 'hall', looked: null}) }
+    /** only looked at: nobody to tell anything */
+    look(at: State['looked']) { if (!this._on('picking-rule')) return; this.pick([]); this.state.looked = at }
     /** all with nothing to do, or the next one of them */
     get idle() { return this.state.people.filter(p => p.idle && p.kind === 'villager') }
     get chosen() { return this.state.people.filter(p => this.state.picked.includes(p.id)) }
-    /** sending-rule 1: to a place, each to a spot of their own beside the others */
-    send(x: number, z: number) {
+    /** sending-rule 1: to a place, each to a spot of their own beside the others; `attack`: soldiers fight what they meet on the way; `queue`: after what they do now */
+    send(x: number, z: number, attack = false, queue = false) {
         const ids = this.chosen.map(p => p.id)
         if (!ids.length) return
         if (!this._on('sending-rule')) { this.say('They do not know how to go where they are told: the Sending rule is in scratch.'); return }
-        // (soldiers fight what they meet on their way)
-        const war = this._on('fighting-rule') ? this.chosen.filter(p => isSoldier(p.kind)).map(p => p.id) : [], rest = ids.filter(id => !war.includes(id))
-        if (war.length) this.world.obey({c: 'move', p: 0, ids: war, x: x + this._half, z: z + this._half, attack: true})
-        if (rest.length) this.world.obey({c: 'move', p: 0, ids: rest, x: x + this._half, z: z + this._half})
+        const war = attack && this._on('fighting-rule') ? this.chosen.filter(p => isSoldier(p.kind)).map(p => p.id) : [], rest = ids.filter(id => !war.includes(id))
+        if (war.length) this.world.obey({c: 'move', p: 0, ids: war, x: x + this._half, z: z + this._half, attack: true, queue})
+        if (rest.length) this.world.obey({c: 'move', p: 0, ids: rest, x: x + this._half, z: z + this._half, queue})
         this._show(0)
     }
     /** fighting-rule 1: those of the picked who can go for it (someone, or a building) */
-    attack(id: number): boolean {
+    attack(id: number, queue = false): boolean {
         const go = this.chosen.filter(p => isSoldier(p.kind)).map(p => p.id)
         if (!go.length) { if (this.chosen.length) this.say('They are no fighters.'); return false }
         if (!this._on('fighting-rule')) { this.say('They do not know how to fight: the Fighting rule is in scratch.'); return true }
-        this.world.obey({c: 'attack', p: 0, ids: go, target: id})
+        this.world.obey({c: 'attack', p: 0, ids: go, target: id, queue})
         this._show(0)
         return true
     }
@@ -370,18 +388,43 @@ export class Match {
         this._show(0)
     }
     /** gathering-rule 1: to something that gives */
-    gather(source: number) {
+    gather(source: number, queue = false) {
         const s = this.state.sources.find(o => o.id === source), go = this.chosen.filter(p => p.kind === 'villager')
         if (!s || s.left <= 0) return
         if (!go.length) { if (this.chosen.length) this.say('A scout does not gather. Pick a villager.'); return }
         const deer = s.kind === 'deer'
         if (deer && !this._on('hunting-rule')) { this.say('They do not know how to hunt: the Hunting rule is in scratch.'); return }
         if (!deer && !this._on('gathering-rule')) { this.say('They do not know how to gather: the Gathering rule is in scratch.'); return }
-        this.world.obey({c: 'gather', p: 0, ids: go.map(p => p.id), target: source})
+        this.world.obey({c: 'gather', p: 0, ids: go.map(p => p.id), target: source, queue})
         this._show(0)
     }
     /** those picked stop where they are */
     stop() { this.world.obey({c: 'stop', p: 0, ids: this.state.picked}); this._show(0) }
+    /** sheltering-rule 1, for those picked: into the nearest hall, tower or house with room */
+    shelter() {
+        if (!this._on('sheltering-rule')) { this.say('They do not know where to: the Sheltering rule is in scratch.'); return }
+        for (const id of this.state.picked) { const u = this.world.units.get(id), b = u && this.world.shelterFor(u); if (b) this.world.obey({c: 'garrison', p: 0, ids: [id], target: b.id}) }
+        this._show(0)
+    }
+    /** those inside a building come out */
+    letOut(id: number) { this.world.obey({c: 'ungarrison', p: 0, building: id}); this._show(0) }
+    /** sent away for good */
+    dismiss() { this.world.obey({c: 'delete', p: 0, ids: this.state.picked}); for (const e of this.world.events.splice(0)) { this._heard(e); this.heard(e, v => v - this._half) } this._show(0) }
+    /** training-rule 3: where those a building trains go first; to something that gives: they gather it */
+    rally(x: number, z: number, target?: number) { for (const b of this.state.pickedHouses) this.world.obey({c: 'rally', p: 0, building: b, x: x + this._half, z: z + this._half, target}); this._show(0) }
+    /** what waits in a building, the first under way */
+    jobs(id: number): Job[] { return this.world.buildings.get(id)?.queue.map(j => ({kind: j.kind === 'unit' ? KIND_OF(j.id) : null, tech: j.kind === 'unit' ? null : j.id as TechId, done: j.t / j.total})) ?? [] }
+    /** one of them taken back: it is paid back */
+    takeBack(id: number, index: number) { this.world.obey({c: 'cancel', p: 0, building: id, index}); this._show(0) }
+    /** the way to the next age (null: the last one, or no rule of it) */
+    get way() { const w = this._on('advancing-rule') ? this.world.ageStatus(0) : null; return w && this._has(TECH_OF[w.tech]) ? w : null }
+    /** what someone can do, in numbers */
+    card(id: number): Card | null {
+        const w = this.world, u = w.units.get(id)
+        if (!u) return null
+        const d = w.numbers.UNITS[u.type], name = {villager: 'villagers', infantry: 'those on foot', ranged: 'archers', cavalry: 'riders', siege: 'engines', building: 'buildings'}
+        return {hp: Math.ceil(u.hp), most: w.maxHp(u), attack: Math.round(w.attackOf(u)), far: d.kind === 'pierce', armour: w.armourOf(u), reach: w.rangeOf(u), sight: Math.round(w.sightOf(u)), bonus: Object.entries(d.bonus).map(([k, v]) => `+${v} against ${name[k as 'villager']}`)}
+    }
     /** training-rule 1: paid at once, then it takes its time; what is in the way, in words, or null */
     cannot(kind: Kind): string | null {
         const n = this._num, s = this.state
@@ -415,11 +458,15 @@ export class Match {
     costOf(type: BuildingType): Cost { return this.world.costOf(0, type) }
     /** A wall drawn from place to place: its steps on the map (two metres each), which of them can be, what it costs, and why it cannot */
     wall(points: [x: number, z: number][]): {steps: {x: number, z: number, ok: boolean}[], cost: Cost, no: string | null, path: [number, number][]} {
-        const w = this.world, h = this._half, path: [number, number][] = [], c = (v: number) => Math.min(w.map.w - 2, Math.max(1, Math.floor((v + h) / TILE)))
+        const w = this.world, h = this._half, c = (v: number) => Math.min(w.map.w - 2, Math.max(1, Math.floor((v + h) / TILE)))
+        let path: [number, number][] = []
         for (const [k, [x, z]] of points.entries()) { const at: [number, number] = [c(x), c(z)], from = path.at(-1); if (!k) path.push(at); else if (from) path.push(...lineTiles(...from, ...at).slice(1)) }
+        // (as far as the stores reach: the rest of the line stays undone)
+        const one = this.costOf('wall'), most = Math.floor(Math.min(...RESOURCES.filter(r => one[r]).map(r => w.players[0].res[r] / one[r]!)) + 1e-6), all = w.checkWall(0, path).take, whole = path, end = all.length > most && most > 0 ? path.findIndex(([x, z]) => x === all[most][0] && z === all[most][1]) : -1
+        if (end > 0) path = path.slice(0, end)
         const no = this.cannotBuild('wall'), check = w.checkWall(0, path), take = new Set(check.take.map(([x, z]) => x + ',' + z))
         return {
-            path, cost: check.cost, steps: path.map(([x, z]) => ({x: (x + 0.5) * TILE - h, z: (z + 0.5) * TILE - h, ok: take.has(x + ',' + z)})),
+            path, cost: check.cost, steps: whole.map(([x, z]) => ({x: (x + 0.5) * TILE - h, z: (z + 0.5) * TILE - h, ok: take.has(x + ',' + z)})),
             no: no ?? (check.ok ? null : check.reason === 'Outside your territory' ? 'Too far from the town' : check.reason === 'Not enough resources' ? `Not enough ${Object.keys(check.cost).join(' and ')}` : check.reason ?? 'Not here'),
         }
     }
@@ -493,27 +540,27 @@ export class Match {
     gives: (kind: Gives) => Pick<Source, 'item' | 'what' | 'left' | 'wide'> = () => { throw new Error('the page says what nature gives') }
     nameOf(type: BuildingType) { return ITEM_OF[type].replace(/-/g, ' ') }
     /** building-rule 1 and 2: paid, marked out, and those picked go and build it (nobody picked: the nearest who has nothing to do, or the nearest) */
-    build(type: BuildingType, x: number, z: number, rot = 0): boolean {
+    build(type: BuildingType, x: number, z: number, rot = 0, queue = false): boolean {
         const f = this.fit(type, x, z, rot)
         if (f.no) { this.say(f.no); return false }
         const ids = this._builders(f.x, f.z, 1), tx = Math.round((f.x + this._half - f.wide / 2) / TILE), tz = Math.round((f.z + this._half - f.deep / 2) / TILE), a = Math.round(f.wide / TILE)
         // (a gate takes the place of the wall it goes into)
         if (type === 'gate') { this._mine = true; this.world.obey({c: 'delete', p: 0, ids: this.world.wallsOn(0, Array.from({length: a * Math.round(f.deep / TILE)}, (_, k) => (tz + Math.floor(k / a)) * this.world.map.w + tx + k % a))}) }
-        this.world.obey({c: 'build', p: 0, ids, type, tx, tz, rot})
+        this.world.obey({c: 'build', p: 0, ids, type, tx, tz, rot, queue})
         this._show(0)
         return true
     }
     /** those picked help build it, mend it, or work in it; whether there was anything to do for them */
-    help(id: number): boolean {
+    help(id: number, queue = false): boolean {
         const b = this.world.buildings.get(id), ids = this.chosen.filter(p => p.kind === 'villager').map(p => p.id)
         if (!b || !ids.length) return false
         if (!b.done || b.hp < b.maxHp - 0.5) {
             const rule = b.done ? 'repairing-rule' : 'building-rule'
             if (!this._on(rule)) { this.say(`They do not know how: the ${b.done ? 'Repairing' : 'Building'} rule is in scratch.`); return true }
-            this.world.obey({c: 'help', p: 0, ids, target: id})
+            this.world.obey({c: 'help', p: 0, ids, target: id, queue})
         } else if (b.type === 'farm') {
             if (!this._on('farming-rule')) { this.say('They do not know how to farm: the Farming rule is in scratch.'); return true }
-            this.world.obey({c: 'gather', p: 0, ids, target: id})
+            this.world.obey({c: 'gather', p: 0, ids, target: id, queue})
         } else if (this.chosen.some(p => p.carrying)) this.world.obey({c: 'smart', p: 0, ids, x: b.x, z: b.z, target: id})
         else return false
         this._show(0)
@@ -556,27 +603,27 @@ export class Match {
         }
         this._show(dt)
     }
+    private _placeOf(id: number): [number, number] | [] { const b = this.world.buildings.get(id); return b ? [b.x - this._half, b.z - this._half] : [] }
     private _heard(e: GameEvent) {
-        if (e.e === 'trained' && e.owner === 0) this.tell(`A new ${KIND_OF(e.type).replace(/-/g, ' ')} has come out${isSoldier(KIND_OF(e.type)) ? '' : ' of the town centre'}.`)
+        if (e.e === 'trained' && e.owner === 0) this.tell(`A new ${KIND_OF(e.type).replace(/-/g, ' ')} has come out${isSoldier(KIND_OF(e.type)) ? '' : ' of the town centre'}.`, 'quiet')
         else if (e.e === 'death') {
             const w = this.world, h = this._half, x = e.x - h, z = e.z - h, was = this._people.get(e.id) ?? {angle: e.angle, gone: 0}
             if (e.owner === 0 || w.players[0].visible[Math.floor(e.z / TILE) * w.map.w + Math.floor(e.x / TILE)]) this.state.fallen.push({id: e.id, kind: KIND_OF(e.type), job: null, at: null, idle: false, carrying: null, work: null, why: '', since: 0, health: 0, foe: e.owner !== 0, owner: e.owner, colour: this.colourOf(e.owner), age: w.players[e.owner].age, doing: 'stand', ...was, x, z, hitAt: w.time})
-        } else if (e.e === 'attacked' && e.owner === 0) { this.state.alarm = {x: e.x - this._half, z: e.z - this._half, at: this.world.time}; this.tell('We are under attack!') } else if (e.e === 'outlaws') this.tell(e.n ? 'Outlaws have come out of the wilds.' : this._defended() ? 'Outlaws have been seen in the wilds.' : 'Outlaws have been seen in the wilds. Build a training yard and train soldiers: they come in two minutes.')
+        } else if (e.e === 'attacked' && e.owner === 0) { this.state.alarm = {x: e.x - this._half, z: e.z - this._half, at: this.world.time}; this.tell('We are under attack!', 'alert', e.x - this._half, e.z - this._half) } else if (e.e === 'outlaws') this.tell(e.n ? 'Outlaws are coming!' : 'Outlaws seen in the wilds.', 'alert', e.n ? e.x - this._half : undefined, e.n ? e.z - this._half : undefined)
         else if (e.e === 'destroyed' && e.owner === 0 && this.world.players[0].alive) {
-            if (!this._mine) this.tell(`The ${this.nameOf(e.type)} has fallen.`)
+            if (!this._mine) this.tell(`The ${this.nameOf(e.type)} has fallen.`, 'alert', e.x - this._half, e.z - this._half)
             this._mine = false
         } else if (e.e === 'none' && this._mineIs(e.id)) this.tell(`There is no more ${e.res} near.`)
-        else if (e.e === 'built' && !e.owner) this.tell(`The ${this.nameOf(e.type)} is finished.`)
+        else if (e.e === 'built' && !e.owner) this.tell(`The ${this.nameOf(e.type)} is finished.`, 'good', ...this._placeOf(e.id))
         else if (e.e === 'victory' || e.e === 'defeated' && e.owner === 0) { if (!this.state.over) { const won = e.e === 'victory' && e.owner === 0; this.state.over = {won, how: this._yielded ? 'resigned' : e.e === 'victory' ? e.how : 'conquest', at: this.world.time}; this.tell(won ? 'You have won.' : 'Your town has fallen.') } } else if (e.e === 'defeated') this.tell(`${this.world.players[e.owner].name} has fallen.`)
         else if (e.e === 'resigned' && e.owner) this.tell(`${this.world.players[e.owner].name} gives up.`)
-        else if (e.e === 'lit' && !this.world.options.peace) this.tell(e.owner ? `The lantern spire of ${this.world.players[e.owner].name} is lit. Bring it down before it is too late.` : 'Your lantern spire is lit. Keep it standing.')
+        else if (e.e === 'lit' && !this.world.options.peace) this.tell(e.owner ? `${this.world.players[e.owner].name} has lit a spire!` : 'Your spire is lit.')
         else if (e.e === 'age' && e.owner) this.tell(`${this.world.players[e.owner].name} has reached the ${AGES[e.age]} age.`)
-        else if (e.e === 'age') { this._agedAt = this.world.time; this.tell(`The ${AGES[e.age]} age has begun.`) } else if (e.e === 'researched' && !e.owner) this.tell(`Learned: ${TECH_OF[e.tech].replace(/-technology$/, '').replace(/-/g, ' ')}.`)
-        else if (e.e === 'fallow' && !e.owner) this.tell('A field lies empty: there is not enough wood to sow it.')
+        else if (e.e === 'age') { this._agedAt = this.world.time; this.tell(`The ${AGES[e.age]} age has begun.`, 'good') } else if (e.e === 'researched' && !e.owner) this.tell(`Learned: ${TECH_OF[e.tech].replace(/-technology$/, '').replace(/-/g, ' ')}.`, 'good')
+        else if (e.e === 'fallow' && !e.owner) this.tell('A field is empty: not enough wood to sow.')
         else if (e.e === 'blocked' && this._mineIs(e.id)) this.tell('There is no way there.')
-        else if (e.e === 'full' && this._mineIs(e.id)) this.tell(this._hall ? 'Their hands are full, and they do not know where to bring it: the Delivery rule is in scratch.' : 'Their hands are full, and there is no town centre to bring it to.')
+        else if (e.e === 'full' && this._mineIs(e.id)) this.tell(this._hall ? 'Their hands are full, and they do not know where to bring it: the Delivery rule is in scratch.' : 'Hands full: no town centre.')
     }
-    private _defended() { return this.state.people.some(p => isSoldier(p.kind)) }
     private _mineIs(id: number) { return this.world.units.get(id)?.owner === 0 }
     private _yielded = false
     /** the colour of a player (null: one's own, by the table) */
@@ -593,7 +640,7 @@ export class Match {
             if (looks && looks.Age > 0 && b.owner === 0 && hall && since < Math.hypot(b.x - hall.x, b.z - hall.z) * 0.14) looks.Age--
             return {
                 owner: b.owner, colour: this.colourOf(b.owner), id: b.id, item: stands && b.type === 'house' ? 'cottage-plot' : ITEM_OF[b.type], type: b.type, x: b.x - h, z: b.z - h, wide: b.w * TILE, deep: b.h * TILE, rot: b.rot, progress: b.done ? 1 : b.progress, health: b.hp / b.maxHp, done: b.done,
-                looks, seed: b.seed, food: Math.ceil(b.food), workers: b.type === 'farm' ? w.farmers(b) : 0, hitAt: b.hitAt, inside: b.garrison.length, holds: w.capacity(b),
+                looks, seed: b.seed, food: Math.ceil(b.food), workers: b.type === 'farm' ? w.farmers(b) : 0, hitAt: b.hitAt, inside: b.garrison.length, holds: w.capacity(b), hp: Math.ceil(b.hp), most: b.maxHp, rally: b.rally ? {x: b.rally.x - h, z: b.rally.z - h} : null,
             }
         }
         s.houses = []
@@ -607,7 +654,7 @@ export class Match {
         s.homeless = !w.options.peace && this._on('winning-rule') && mine.hallLostAt !== undefined && mine.alive ? Math.max(0, w.hallGrace - (w.time - mine.hallLostAt)) : null
         if (!w.options.peace) w.options.lanternTime = this._num('winning-rule', 'spire') * 60
         s.lit = spire ? {owner: spire.owner, left: Math.max(0, w.options.lanternTime! - (w.time - spire.litAt!))} : null
-        if (s.pickedHouse !== null && !w.buildings.has(s.pickedHouse)) { s.pickedHouse = null; s.townPicked = false }
+        if (s.pickedHouses.some(id => !w.buildings.has(id))) { s.pickedHouses = s.pickedHouses.filter(id => w.buildings.has(id)); s.pickedHouse = s.pickedHouses[0] ?? null; s.townPicked &&= s.pickedHouse !== null }
         const on = this._on('advancing-rule') ? w.ageStatus(0) : null
         s.age = w.players[0].age
         s.next = on && this._has(TECH_OF[on.tech]) ? {id: on.tech, item: TECH_OF[on.tech], needs: on.need, have: on.have, missing: on.missing.filter(t => BUILT.includes(t) && this._has(ITEM_OF[t])).map(t => this.nameOf(t))} : null

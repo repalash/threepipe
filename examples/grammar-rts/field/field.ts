@@ -44,7 +44,7 @@ export class Field {
     grass!: Grass
     grains!: SandGrains
     private _soil!: PhysicalMaterial
-    private _in: {sand: boolean, pond: [x: number, z: number] | null, /** a land made from a seed, instead of the one drawn by hand */ made?: MadeLike | null} = {sand: true, pond: null}
+    private _in: {sand: boolean, pond: [x: number, z: number] | null, /** a land made from a seed, instead of the one drawn by hand */ made?: MadeLike | null, /** what a town begins with: its lane and stream, where flowers grow (items/village.ts) */ village?: {strokes: Stroke[], gardens: [number, number, number][], calm: [number, number, number][]} | null} = {sand: true, pond: null}
     private _stood: Parameters<GroundMesh['clear']>[0] = []
     /** which sand it has: an item that is a variant of *Sand* */
     sandKind = 'dry-sand'
@@ -112,7 +112,7 @@ export class Field {
     private _like() { const t = this.table, l = landLike(t); return {...l, sand: this._in.sand && !this._in.made ? l.sand : 0, made: this._in.made ?? null, pond: this._in.pond ? {...pondLike(t), at: this._in.pond} : null, dune: [t.number(this.sandKind, 'dune'), t.number(this.sandKind, 'duneApart')] as [number, number], coast: this._in.sand ? this.coast : null, relief: this.rocky ? {...cliffLike(t), z: -40} : null, ...this._only ? {hill: 0, terrace: 0, hollow: 0, rolling: 0, sand: this.coast || this.rocky ? 0 : 70} : {}} }
     /** what of the land is in: its round of sand, a pond and where */
     compose(what: Field['_in']) {
-        if (what.sand === this._in.sand && String(what.pond) === String(this._in.pond) && JSON.stringify(what.made ?? null) === JSON.stringify(this._in.made ?? null)) return
+        if (what.sand === this._in.sand && String(what.pond) === String(this._in.pond) && JSON.stringify([what.made ?? null, what.village ?? null]) === JSON.stringify([this._in.made ?? null, this._in.village ?? null])) return
         this._in = {...what}
         this.apply()
     }
@@ -122,7 +122,7 @@ export class Field {
     /** The field as the table says now */
     apply() {
         if (this._only && !this.rocky) this.coast = this.table.choice(this._only, 'coast') === 'sea' ? {z: -44, wide: 26, slope: 0.038, deep: 10} : null
-        const t = this.table, scene = this._v.viewer.scene, like = grassLike(t), lie = this._like(), made = [lie.size, ...like.greens, t.colour('grass-soil', 'colour')].join(), lies = JSON.stringify([lie, sandLike(t, this.sandKind)])
+        const t = this.table, scene = this._v.viewer.scene, like = grassLike(t), lie = this._like(), made = [lie.size, ...like.greens, t.colour('grass-soil', 'colour')].join(), lies = JSON.stringify([this._in.village ?? null, lie, sandLike(t, this.sandKind)])
         this._map.repeat.setScalar(1 / t.number('grass-soil', 'repeat'))
         const soilNew = made !== this._made, landNew = soilNew || lies !== this._lies
         if (soilNew) {
@@ -180,6 +180,8 @@ export class Field {
         this._v.viewer.setDirty()
     }
 
+    /** how high the land is by itself, before anything was dug or raised */
+    private _raw = new Float32Array(0)
     private _ground() {
         this.state?.map.dispose()
         this.state?.crops.dispose()
@@ -194,7 +196,8 @@ export class Field {
         this._walls?.clear()
         this._rises = []
         this._coming = []
-        for (const s of this.strokes) this._do(s, false)
+        this._raw = Float32Array.from({length: this.land.samples.length / 2}, (_, k) => this.land.samples[k * 2])
+        for (const s of [...this._in.village?.strokes ?? [], ...this.strokes]) this._do(s, false)
         this._changed = null
         this.grass.uniforms.stateMap.value = this.state.map
         this.grass.uniforms.streamAge.value = 999
@@ -257,7 +260,7 @@ export class Field {
     /** what kind of meadow it is at each place, from the land as it lies (meadow.ts) */
     private _sow() {
         const size = this.land.like.size, t = this.table, own = (k: keyof typeof MEADOW) => t.items.get('field')?.settings?.[k] ? t.number('field', k) : MEADOW[k]
-        this._meadow = meadowMap(size, (x, z) => this.land.height(x, z), {tones: 1, flowers: own('flowers'), bare: own('bare'), long: own('long')}, this._trees)
+        this._meadow = meadowMap(size, (x, z) => this.land.height(x, z), {tones: 1, flowers: own('flowers'), bare: own('bare'), long: own('long')}, this._trees, this._in.village?.gardens, this._in.village?.calm)
         edged(this._meadow, this._stood)
         const u = this.grass.uniforms
         u.meadowMap.value.dispose()
@@ -396,7 +399,10 @@ export class Field {
 
     /** Cells changed by hand */
     change(cells: Parameters<Land['change']>[0]) {
-        this.ground.update(this.land.change(cells))
+        // (the land makes that part of itself anew: what was dug, raised and carved in it stays as deep and as high as it was)
+        const s = this.land.samples, was = s.slice(), rect = this.land.change(cells), n = this.land.side, raw = this._raw
+        for (let j = Math.max(0, rect[1]); j <= Math.min(n - 1, rect[3]); j++) for (let i = Math.max(0, rect[0]); i <= Math.min(n - 1, rect[2]); i++) { const k = j * n + i, by = was[k * 2] - raw[k]; raw[k] = s[k * 2]; if (by) s[k * 2] += by }
+        this.ground.update(rect)
         this.grass.lowest = this.ground.lowest
         this.grass.refresh()
         this.grains.refresh()

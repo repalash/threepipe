@@ -57,7 +57,12 @@ export class Keeper {
         const slot = this._at(from)
         const code = !slot.far ? this._read(slot.id)?.code : this._mine.key ? (await this._mine.call('get', {slot: slot.id})).save.data as string : (await cloudGet(ensureKey(), slot.id)).data
         if (!code) throw new Error('There is no game there.')
-        const k = JSON.parse(await saveCodeText(code)) as Kept
+        return this.read(await saveCodeText(code))
+    }
+    /** a game from its text (a file, a place): checked */
+    read(text: string): Kept {
+        let k: Kept | null = null
+        try { k = JSON.parse(text) } catch { /* no game */ }
         if (k?.v !== 1 || !k.game?.world || !k.chosen) throw new Error('This is a game of another version: it cannot be read.')
         return k
     }

@@ -6,17 +6,18 @@ import type {Gives} from '../play/made.js'
 export type Place = [x: number, z: number, turn?: number]
 /** the first ones; Palash moves them on an item's page (kept with his settings, game.ts) */
 export const PLACES: Record<string, Place[]> = {
-    // the start: the town centre on the flat of the land, what there is to gather round it
-    'town-centre': [[26, 24]], 'tree-grove': [[40, 37]], 'berry-bush': [[7.4, 13.5], [10, 12.1, 1], [9.1, 15.6, 2], [5.7, 11.6, 3], [11.4, 14.4, 4]], 'stone-outcrop': [[41.5, 21.5]],
-    'round-bush': [[34.9, 17], [35.4, 23], [35, 31], [16.6, 28.4], [36.8, 26.4, 1], [17, 19, 2]], 'small-tree': [[14, 21.5], [37, 29.4, 1], [15, 33, 2]],
-    'villager': [[26, 11]], 'scout': [[11, 9]], 'pond': [POND_AT],
-    // the cottage and its garden, as in the approved scene, beside it
-    'cottage-plot': [[-7, 29]],
-    'cottage': [[8.5, 31]], 'garden-fence': [[8.5, 31]], 'garden-path': [[8.5, 26.2]], 'paved-lane': [[26, 13.8, Math.PI / 2]],
-    'washing-line': [[12.1, 27.25]], 'cabbage-bed': [[4.61, 26.46]], 'flower-pot': [[7.55, 28.2], [9.6, 28.15]], 'garden-bench': [[11, 28.05]], 'water-barrel': [[4.52, 29.8]], 'wood-pile': [[13.05, 31.8]],
-    'tall-bush': [[11.5, 28.85], [5.5, 28.85, 1], [12.7, 28.7, 2]], 'flowering-bush': [[10, 25.2], [2.8, 29.3, 1], [16.9, 28.6, 2]],
-    'wild-flower': [[24, 16.1], [21.2, 16.2, 1], [30.6, 16.1, 2], [35.6, 20, 3], [0.5, 35, 1], [6.5, 39, 2], [16, 16.4, 3], [38, 17, 1]],
+    // the start: a small village by a lane and a stream (village.ts has these): the town centre on the square, a cottage's plot on either side
+    'town-centre': [[26, 24]], 'cottage-plot': [[2, 20], [50.5, 19.5]],
+    // what there is to gather: berries on the bank, stone across the lane, the wood behind the hall
+    'berry-bush': [[18, 2], [20.6, 0.6, 1], [19.7, 4.1, 2], [16.3, 0.1, 3], [22, 2.9, 4]], 'stone-outcrop': [[41, 1.2]], 'tree-grove': [[39, 38.5]],
+    'round-bush': [[15.4, 10.3], [36.9, 10.4], [-8.4, 9.8], [60.6, 9.2, 1], [30.2, 1.4, 1], [7.6, -0.8, 2]], 'small-tree': [[-10, 14], [62.4, 14.4, 1], [11.6, 34, 2]],
+    'flowering-bush': [[12.9, 9.4], [39.4, 9.3, 1], [33.4, -1.6, 2]], 'tall-bush': [[-6.4, 11.2], [58.9, 10.9, 1], [11.6, 3.4, 2]],
+    'wild-flower': [[17.9, 10.8], [34.4, 10.9, 1], [21.6, 5.2, 2], [31.2, 5, 3], [-2, 4.8, 1], [52, 3.6, 2], [9.6, 5, 3], [44, 4.4, 1]],
+    'washing-line': [[-2.4, 21.5, 1.57]], 'cabbage-bed': [[42, 28.5]], 'flower-pot': [[0.7, 11.4], [3.3, 11.4]], 'garden-bench': [[21.4, 10.9]], 'water-barrel': [[30.6, 11]], 'wood-pile': [[45.2, 25]],
     'grass-tuft': [[17.6, 17, 0], [17.7, 21.6, 1], [34.4, 19.6, 2], [34.3, 26.6, 0], [23, 33, 1], [28.6, 33.2, 2], [40, 16, 1], [12, 16, 2]],
+    'villager': [[26, 11]], 'scout': [[13, 6]], 'pond': [POND_AT],
+    // (by themselves they are parts: of the plots, of the lane)
+    'cottage': [], 'garden-fence': [], 'garden-path': [], 'paved-lane': [],
 }
 /** those of the field and the light, that are there or not without a thing at a place; and a group, there with its parts */
 /** which stands where, the land says (items/forest.ts) */
@@ -31,7 +32,7 @@ export const LOOK: Record<string, [x: number, z: number]> = {'garden-fence': [-4
 /** they walk about: no places to give them */
 export const WALKERS = ['villager', 'scout']
 /** one only: the house is one piece, the land holds one pond */
-export const ONE = ['town-centre', 'cottage', 'pond', 'town-hall', 'cottage-plot']
+export const ONE = ['town-centre', 'cottage', 'pond', 'town-hall']
 /** nowhere yet by itself, though it is a thing or a place: a stream has to cross the map, and to lower it; the flag and the town hall are parts of the town centre; and the sixteen homes of the library */
 export const NOWHERE = [
     // the older game's: they come with building, and with a map that has them
@@ -39,7 +40,7 @@ export const NOWHERE = [
     'stream', 'dune-sand', 'beach-sand', 'rocky-coast', 'ground-cell', 'player-flag', 'town-hall',
     'timber-cottage', 'reed-roundhouse', 'octagonal-watch-lodge', 'clay-hall', 'victorian-villa', 'copper-conservatory', 'mansard-residence', 'queen-anne-turret', 'suburban-house', 'zinc-barrel-house', 'terrace-bungalow', 'terracotta-pavilion', 'solar-house', 'glass-rotunda', 'wave-house', 'sky-garden']
 /** the scout's round */
-export const ROUND: [x: number, z: number][] = [[11, 8], [6, 21], [17, 38], [29, 40], [46, 29], [44, 15], [31, 9]]
+export const ROUND: [x: number, z: number][] = [[12, 6], [11.8, 22], [13, 38], [27, 40], [33, 38.5], [40.2, 24], [40, 6], [26, 4]]
 /** what stands round one's own town centre, as it stands round those of the others: turned as their town is */
 export const roundEach = (own: Place[], [cx, cz]: Place, others: Place[]): Place[] => others.flatMap(([x, z, turn = 0]) => {
     const c = Math.cos(turn), s = Math.sin(turn)

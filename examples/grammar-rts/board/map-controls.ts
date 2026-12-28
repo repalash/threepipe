@@ -28,6 +28,12 @@ export class MapControls {
     private _ease = 16
     /** someone has moved the camera: it should not be taken elsewhere on its own */
     touched = false
+    /** in the game (view/camera.ts has the older one's): the left button is for picking; the right or the middle one, or the left with Space, moves the land, Alt turns it; so does the picture's edge */
+    game?: () => boolean
+    edge = true
+    /** what the wheel does: told by the device ('auto'), or always one */
+    wheels: 'auto' | 'zoom' | 'pan' = 'auto'
+    private _over = {x: 0, y: 0, on: false}
     /** a press that is someone else's (a wall is drawn, a box): the camera leaves it alone */
     yields?: (e: PointerEvent) => boolean
     /** off: the camera is someone else's for now */
@@ -50,9 +56,13 @@ export class MapControls {
         addEventListener('keydown', e => { if (!(e.target as HTMLElement).closest?.('input, textarea, select') && !e.metaKey && !e.ctrlKey) this._keys.add(e.key.toLowerCase()) })
         addEventListener('keyup', e => this._keys.delete(e.key.toLowerCase()))
         addEventListener('blur', () => this._keys.clear())
+        _canvas.addEventListener('pointermove', e => { this._over = {x: e.clientX, y: e.clientY, on: e.pointerType === 'mouse'} })
+        _canvas.addEventListener('pointerleave', () => { this._over.on = false })
         _viewer.addEventListener('preFrame', this._frame)
     }
 
+    /** a key is held down */
+    holds(key: string) { return this._keys.has(key) }
     get distance() { return this._at.dist }
 
     /** goes there smoothly (or at once) */
@@ -111,7 +121,9 @@ export class MapControls {
         this.touched = true
         ;(document.activeElement as HTMLElement | null)?.blur?.()
         this._press = {x: e.clientX, y: e.clientY, moved: this._fingers.size > 0}
-        if (e.pointerType === 'mouse' && (e.button === 2 || e.ctrlKey)) {
+        const game = this.game?.()
+        if (e.pointerType === 'mouse' && game && e.button === 0 && !e.altKey && !this._keys.has(' ')) return
+        if (e.pointerType === 'mouse' && (game ? e.button === 0 && e.altKey : e.button === 2 || e.ctrlKey)) {
             Object.assign(this.goal, this._at)
             this._turn = {x: e.clientX, y: e.clientY, yaw: this.goal.yaw, pitch: this.goal.pitch}
             return
@@ -163,7 +175,7 @@ export class MapControls {
         if (!this._fingers.delete(e.pointerId)) return
         const {x, z} = this._speed, late = performance.now() - this._last.t > 80
         const now = performance.now()
-        if (!this._fingers.size && !this._press.moved && e.type === 'pointerup') {
+        if (!this._fingers.size && !this._press.moved && e.type === 'pointerup' && !this.game?.()) {
             // a second tap in the same place: closer
             if (now - this._tap.t < 320 && hypot(e.clientX - this._tap.x, e.clientY - this._tap.y) < 30) {
                 this._zoom(e.clientX, e.clientY, 0.5)
@@ -206,7 +218,7 @@ export class MapControls {
         this._ease = 16
         if (e.ctrlKey) return this._zoom(e.clientX, e.clientY, exp(clamp(e.deltaY * px, -60, 60) * 0.012))
         // (the game's own way to tell a trackpad from a wheel: view/camera.ts)
-        if (RtsCamera.prototype.wheelSource.call(this._device as unknown as RtsCamera, e) === 'mouse') return this._zoom(e.clientX, e.clientY, exp(clamp(e.deltaY * px, -240, 240) * 0.0016))
+        if ((this.wheels === 'auto' ? RtsCamera.prototype.wheelSource.call(this._device as unknown as RtsCamera, e) === 'mouse' : this.wheels === 'zoom')) return this._zoom(e.clientX, e.clientY, exp(clamp(e.deltaY * px, -240, 240) * 0.0016))
         const g = this.goal, r = this._canvas.getBoundingClientRect(), mx = r.left + r.width / 2, my = r.top + r.height / 2
         const a = this._ground(mx, my, g), b = this._ground(mx + e.deltaX * px, my + e.deltaY * px, g)
         g.x += b[0] - a[0]
@@ -233,10 +245,13 @@ export class MapControls {
         const now = performance.now(), dt = min(0.05, (now - this._time) / 1000), g = this.goal, v = this._at
         this._time = now
         if (!this.on) return
-        if (this._keys.size) {
+        // (the picture's edge, only where nothing lies over it)
+        const o = this._over, r = o.on && this.edge && this.game?.() && !this._fingers.size && !this._turn && document.elementFromPoint(o.x, o.y) === this._canvas ? this._canvas.getBoundingClientRect() : null
+        const side = r ? +(o.x >= r.right - 6) - +(o.x <= r.left + 6) : 0, on = r ? +(o.y <= r.top + 6) - +(o.y >= r.bottom - 6) : 0
+        if (this._keys.size || side || on) {
             this.touched = true
-            const k = this._keys, right = +(k.has('arrowright') || k.has('d')) - +(k.has('arrowleft') || k.has('a')), ahead = +(k.has('arrowup') || k.has('w')) - +(k.has('arrowdown') || k.has('s'))
-            const step = g.dist * 0.7 * dt
+            const k = this._keys, right = +(k.has('arrowright') || k.has('d')) - +(k.has('arrowleft') || k.has('a')) || side, ahead = +(k.has('arrowup') || k.has('w')) - +(k.has('arrowdown') || k.has('s')) || on
+            const step = g.dist * 0.7 * dt * (k.has('shift') ? 2 : 1)
             g.x += (-cos(g.yaw) * right - sin(g.yaw) * ahead) * step
             g.z += (-sin(g.yaw) * right + cos(g.yaw) * ahead) * step
             g.yaw += (+k.has('e') - +k.has('q')) * 1.2 * dt

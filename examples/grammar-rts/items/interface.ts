@@ -1,19 +1,24 @@
-import {AGE_ITEMS, BUILT, type Fit, isSoldier, ITEM_OF, type Kind, type Lesson, TECH_OF, type Match, type Person, type RuleId, type What} from '../play/match.js'
-import type {BuildingType, Cost} from '../sim/defs.js'
+import {AGE_ITEMS, BUILT, type Fit, type House, isSoldier, ITEM_OF, type Kind, type Match, type Notice, type Person, type RuleId, TECH_OF, type What, WHATS} from '../play/match.js'
+import type {BuildingType, Cost, TechId} from '../sim/defs.js'
 import {icon} from '../ui/icons.js'
+import {TOUCH} from '../ui/touch.js'
 import type {NewGame} from './game.js'
 import {Guide, guideSeen} from './guide.js'
-import type {Keeper, Slot} from './keep.js'
+import type {Kept, Keeper, Slot} from './keep.js'
+import {CONTROLS, type SheetId, SHEETS, Sheets} from './sheets.js'
 import type {Sounds} from './sounds.js'
-import {type SheetId, SHEETS, Sheets} from './sheets.js'
 import type {Table} from './table.js'
 
-// The interface of the game: panels over its picture, each an item. Each shows a part of the state (play/match.ts) and asks the
-// rules for something; none knows more than that. In the game a panel is there once it is out of scratch.
+// The interface of the game: panels over its picture, each an item, in the places and the look of the older game's (ui/hud.ts). A bar at
+// the top; the map at the bottom left, beside it what is picked, and what one can tell it as buttons with their keys; what the game
+// says at the top left, the guide at the top right. Each shows a part of the state (play/match.ts) and asks the rules for something;
+// none knows more than that. In the game a panel is there once it is out of scratch.
 
-export const PANELS = ['stock-panel', 'map-panel', 'picked-panel', 'order-panel', 'building-panel', 'research-panel', 'trading-panel', 'message-panel', 'menu-panel', 'guide-panel', ...SHEETS] as const
+export const PANELS = ['stock-panel', 'map-panel', 'picked-panel', 'order-panel', 'building-panel', 'research-panel', 'trading-panel', 'message-panel', 'guide-panel', ...SHEETS] as const
 export type PanelId = typeof PANELS[number]
 /** what a panel needs beside the state */
+/** (what the page itself does not have to know: `page` is the panel's own) */
+export type Page = Omit<Around, 'page'>
 export interface Around {
     /** the land from above, once (a canvas), and its size in metres */
     land(): {picture: HTMLCanvasElement, size: number}
@@ -21,20 +26,27 @@ export interface Around {
     view(): [number, number][]
     /** somewhere else to look */
     look(x: number, z: number): void
+    /** the first turn and distance again */
+    straighten(): void
     /** another game, with what was chosen */
     begin(n: NewGame): Promise<void>
     keeper: Keeper
     sounds: Sounds
     keep(s: Slot): Promise<void>
     goOn(s: Slot): Promise<void>
+    /** the game written down, and one that was goes on */
+    written(): {name: string, game: Kept}
+    goOnWith(k: Kept): Promise<void>
     speed(v?: number): number
+    /** the player has stopped the time */
+    stopped(v?: boolean): boolean
+    /** the picture's edge moves the land; what the wheel does */
+    moves(v?: Partial<Moves>): Moves
     /** where one looks, and from how far; a place of the land on the page (so high over the ground) */
-    camera(): {x: number, z: number, dist: number}
+    camera(): {x: number, z: number, dist: number, yaw: number}
     dot(x: number, up: number, z: number): [number, number] | null
     /** the minute the first outlaws come in */
     minute(): number
-    /** the list of buildings is open (the interface's own) */
-    shop(): boolean
     canFight(): boolean
     has(item: string): boolean
     /** a sheet over the game was opened or put away: the game stands still for as long */
@@ -42,24 +54,38 @@ export interface Around {
     on(rule: RuleId): boolean
     seen(x: number, z: number): boolean
     playerColour(): string
-    /** a building is chosen: where to, on the land; and what is said of the place it is over now */
+    /** a building is chosen: where to, on the land; and what is said of the place it is over now (`put`: a finger has put it there) */
     place(type: BuildingType | null): void
-    placing(): {type: BuildingType, fit: Fit} | null
-    turn(): void
+    placing(): {type: BuildingType, fit: Fit, put: boolean} | null
     here(): void
-    /** all of a kind in the picture (none: soldiers of every kind, wherever they are) */
-    soldiers(): void
+    /** the next click sends to fight; (fingers) the next drag is a box */
+    attacking(v?: boolean): boolean
+    boxing(v?: boolean): boolean
+    /** the page of buildings that is open */
+    page(): 'main' | 'town' | 'war'
+    /** a step back: what is being placed, the box, whom one has picked */
+    back(): void
+    /** the items' own page, if the game stands in it */
+    items?(): void
+    /** everything can be changed, time stands (items/sandbox.ts) */
+    sandbox?(): void
 }
+export interface Moves {edge: boolean, wheel: 'auto' | 'zoom' | 'pan'}
+/** something one can press: its key and icon, its name, what it costs, why not */
+export interface Action {key: string, icon: string, label: string, cost?: Cost, /** what a press does with it: buy (+), sell (−) */ mark?: string, enabled: boolean, reason?: string | null, says?: string, count?: number, active?: boolean, /** marked to be seen: the next age can begin */ ready?: boolean, run(): void}
 
-const make = (tag: string, cls = '', ...of: (Node | string)[]) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...of); return e }
-const sign = (name: string) => { const e = make('i', 'g-icon'); e.innerHTML = icon(name); return e }
-const NAMES: Record<What, string> = {food: 'Food', wood: 'Wood', stone: 'Stone', ore: 'Ore'}
-const DOES: Record<string, string> = {stand: 'Standing', walk: 'Walking', mime: 'Busy with nothing much', gather: 'Gathering', build: 'Building', hunt: 'Hunting', fight: 'Fighting'}
+const make = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', html = ''): HTMLElementTagNameMap[K] => { const e = document.createElement(tag); if (cls) e.className = cls; e.innerHTML = html; return e }
 const SIGN: Record<Kind, string> = {'villager': 'folk', 'scout': 'pathfinder', 'axe-fighter': 'hewer', 'spear-fighter': 'pikeward', 'archer': 'yewbow', 'rider': 'outrider', 'battering-ram': 'gatebreaker', 'stone-thrower': 'stonecaster'}
-const PLURAL = (k: Kind, n: number) => `${n} ${k.replace(/-/g, ' ')}${n > 1 ? 's' : ''}`
-/** what something costs, in words; short: with a sign for each */
-const price = (c: Cost) => Object.entries(c).filter(([, n]) => n).map(([r, n]) => `${n} ${r}`).join(', ') || 'nothing'
-const high = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+const DOES: Record<string, string> = {stand: 'Standing', walk: 'Walking', mime: 'Busy with nothing much', gather: 'Gathering', build: 'Building', hunt: 'Hunting', fight: 'Fighting'}
+const GIVES: Record<Source['kind'], [name: string, sign: string]> = {tree: ['Tree', 'wood'], berry: ['Berry bush', 'food'], stone: ['Stone outcrop', 'stone'], ore: ['Ore outcrop', 'ore'], deer: ['Deer', 'food']}
+type Source = Match['state']['sources'][number]
+const high = (s: string) => s.charAt(0).toUpperCase() + s.slice(1), first = (t: string) => (/^.*?[.!?](\s|$)/.exec(t)?.[0] ?? t).trim()
+const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`
+const priced = (c: Cost, stock?: Record<What, number>) => WHATS.filter(r => c[r]).map(r => `<span class="cost${stock && stock[r] < c[r]! ? ' short' : ''}">${icon(r)}${Math.ceil(c[r]!)}</span>`).join(' ')
+/** what one can build, on two pages: for the town, and for war */
+const TOWN: BuildingType[] = ['house', 'farm', 'granary', 'lumber', 'quarry', 'market', 'hall', 'wall', 'gate'], WAR: BuildingType[] = ['barracks', 'range', 'stable', 'workshop', 'smithy', 'tower', 'monument']
+const SPEEDS = [0.5, 1, 1.5, 2, 3, 4, 8]
+
 /** what someone does, in words */
 export const doing = (p: Person, play: Match): string => {
     const at = p.at === null ? null : play.state.houses.find(h => h.id === p.at), name = at && play.nameOf(at.type)
@@ -80,49 +106,98 @@ export const doing = (p: Person, play: Match): string => {
 export class Interface {
     readonly root = make('div', 'g-panels')
     private _of = new Map<PanelId, HTMLElement>()
-    private _drawn = ''
+    private _top = make('div', 'g-top')
+    private _bottom = make('div', 'g-bottom')
+    private _cover = make('div', 'g-cover')
+    private _tip = make('div', 'g-tip')
+    private _hint = make('div', 'g-drawtip')
+    private _sandbox: HTMLButtonElement
+    private _dawn = make('div', 'g-dawn', '<b></b>')
+    private _controls = make('div', 'g-controls')
+    private _float: Record<'keys' | 'idle' | 'box' | 'view' | 'confirm' | 'cancel' | 'away', HTMLButtonElement>
+    private _map = make('canvas')
     private _land: ReturnType<Around['land']> | null = null
-    /** the list of buildings is open */
-    private _shop = false
+    /** the map's ground, a dot for each square of the rules */
+    private _base: Uint8ClampedArray | null = null
+    private _page: 'main' | 'town' | 'war' = 'main'
+    private _actions: Action[] = []
+    /** each part as it was drawn last: drawn again only when it is another (a button must not be swapped under a finger) */
+    private _html = new Map<HTMLElement, string>()
+    private _notices: (Notice & {at: number})[] = []
+    private _lastNotice = -1
     private _idle = 0
-    /** a finished building that is to go: asked for once, not yet a second time */
-    private _sure = -1
     private _shown: PanelId[] = []
     private _alone = false
     private _sheets: Sheets
     readonly guide: Guide
-    /** the sheet that lies over the game; the menu is open; the end of this game was shown */
+    /** the sheet that lies over the game */
     sheet: SheetId | null = null
-    private _menu = false
     private _ended: unknown = null
-    private _yield = false
+    private _age = -1
+    private _whom = ''
+    private _around: Around
 
-    constructor(private _play: Match, private _table: Table, private _around: Around) {
-        for (const id of PANELS) { const e = make('div', 'g-panel g-' + id); e.hidden = true; this._of.set(id, e); this.root.append(e) }
-        this._sheets = new Sheets(_play, _table, {begin: (n, first) => { this.open(null); this.guide.end(); void _around.begin(n).then(() => { if (first && _around.has('guide-panel')) this.guide.begin() }) }, keeper: _around.keeper, sounds: _around.sounds, keep: async s => _around.keep(s), goOn: async s => { await _around.goOn(s); this.guide.end(); this.open(null) }, get speed() { return _around.speed() }, set speed(v) { _around.speed(v) }, get guide() { return !guideSeen() }, canFight: () => _around.canFight(), has: i => _around.has(i), playerColour: () => _around.playerColour(), close: () => this.open(null), open: id => this.open(id)})
-        _around.shop = () => this._shop
+    constructor(private _play: Match, private _table: Table, around: Page) {
+        const _around = this._around = Object.assign(around, {page: () => this._page}) as Around
+        const button = (cls: string, sign: string, title: string, text = '', f: () => void = () => { /* */ }) => { const b = make('button', cls, `${sign ? icon(sign) : ''}${text}`); b.title = title; b.dataset.sign = sign; b.setAttribute('aria-label', title); b.onclick = () => { f(); this.draw() }; return b }
+        for (const id of PANELS) {
+            const over = (SHEETS as readonly string[]).includes(id), e = make('div', `g-panel g-${id}${over ? ' g-card' : ['order-panel', 'building-panel', 'research-panel', 'trading-panel'].includes(id) ? ' g-orders' : ''}`)
+            e.hidden = true
+            this._of.set(id, e)
+            ;(over ? this._cover : ['map-panel', 'picked-panel', 'order-panel'].includes(id) ? this._bottom : id === 'stock-panel' ? this._top : this.root).append(e)
+        }
+        this._float = {
+            keys: button('g-hint', '', 'The controls (?)', '<kbd>?</kbd>', () => this.controls()),
+            idle: button('g-idle', 'idle', 'Villagers with nothing to do (.)', '<b>0</b>', () => this._nextIdle()),
+            box: button('g-boxbtn', 'box', 'Draw a box to pick several', '', () => _around.boxing(!_around.boxing())),
+            view: button('g-resetview', 'compass', 'The first turn and distance again', '', () => _around.straighten()),
+            confirm: button('g-confirm', 'confirm', 'Build it here', '', () => _around.here()),
+            cancel: button('g-cancel', 'cancel', 'Not now (Esc, or the right button)', '', () => { this._page = 'main'; _around.back() }),
+            away: button('g-deselect', 'cancel', 'Let go (Esc; two fingers tapped)', '', () => _around.back()),
+        }
+        const menu = button('menu', 'menu', 'Menu (Esc)', '', () => this.open('menu-panel'))
+        this._sandbox = button('menu sand', 'sites', 'Sandbox: time stands, change anything', '', () => _around.sandbox?.())
+        this._top.append(this._sandbox, menu)
+        this._of.get('map-panel')!.append(this._map)
+        this.root.append(this._top, ...Object.values(this._float), this._bottom, this._tip, this._hint, this._dawn, this._controls, this._cover)
+        this._sheets = new Sheets(_play, _table, {
+            begin: async(n, steps) => { this.guide.end(); await _around.begin(n); this.open(null); if (steps && _around.has('guide-panel')) this.guide.begin() }, keeper: _around.keeper, sounds: _around.sounds, keep: async s => _around.keep(s),
+            goOn: async s => { await _around.goOn(s); this.guide.end(); this.open(null) }, written: () => _around.written(), goOnWith: async k => { await _around.goOnWith(k); this.guide.end(); this.open(null) }, moves: v => _around.moves(v), get guide() { return !guideSeen() }, steps: () => { this.open(null); this.guide.begin() }, resign: () => { this.open(null); this._play.resign() },
+            canFight: () => _around.canFight(), has: i => _around.has(i), shown: id => this._shown.includes(id), playerColour: () => _around.playerColour(), close: () => this.open(null), open: id => this.open(id), items: _around.items, sandbox: () => _around.sandbox,
+        })
         this.guide = new Guide(_play, _around, this.root)
-        this.root.addEventListener('click', e => { const b = (e.target as HTMLElement).closest('button'); if (b) _around.sounds.play('button-sound') }, true)
-        const map = make('canvas') as HTMLCanvasElement
-        map.width = map.height = 260
-        map.setAttribute('aria-label', 'The map: tap to look there')
-        map.addEventListener('pointerdown', e => { const r = map.getBoundingClientRect(), s = this._land?.size ?? 256; this._around.look((0.5 - (e.clientX - r.left) / r.width) * s, (0.5 - (e.clientY - r.top) / r.height) * s) })
-        this._of.get('map-panel')!.append(map)
+        this.root.addEventListener('click', e => { if ((e.target as HTMLElement).closest('button')) _around.sounds.play('button-sound') }, true)
+        _play.told = n => this._told(n)
+        this._bindMap()
+        this._stock(true)
     }
 
-    /** the land has another shape */
-    forget() { this._land = null }
+    /** the land has another shape, or it is another game */
+    forget() { this._land = this._base = null; this._age = -1; this._notices = []; this._of.get('message-panel')!.replaceChildren(); this._page = 'main' }
 
     /** Which panels are seen; `alone`: one by itself, large, in the middle of its page */
     show(which: PanelId[], alone = false) {
-        if (alone || !which.includes('start-panel')) { this.sheet = null; this._menu = false }
-        const sheet = (id: PanelId) => (SHEETS as readonly string[]).includes(id)
-        for (const [id, e] of this._of) { e.hidden = !which.includes(id) || !alone && sheet(id) && id !== this.sheet; if (alone && sheet(id) && which.includes(id)) this._sheets.draw(id as SheetId, e, true) }
-        this.root.classList.toggle('alone', alone)
+        if (alone || !which.includes('start-panel')) this.sheet = null
         this._shown = which
         this._alone = alone
-        this._shop = false
-        this._drawn = ''
+        const sheet = (id: PanelId) => (SHEETS as readonly string[]).includes(id)
+        for (const [id, e] of this._of) {
+            // (what one builds, learns and trades is among the orders; by itself it has a page of its own)
+            e.hidden = !which.includes(id) || !alone && (sheet(id) ? id !== this.sheet : ['building-panel', 'research-panel', 'trading-panel'].includes(id))
+            if (alone && sheet(id) && which.includes(id)) this._sheets.draw(id as SheetId, e, true)
+        }
+        const has = (id: PanelId) => which.includes(id)
+        this.root.classList.toggle('alone', alone)
+        this.root.classList.toggle('covered', !!this.sheet)
+        this._top.hidden = !has('stock-panel') && (alone || !has('menu-panel'))
+        this._bottom.hidden = !['map-panel', 'picked-panel', 'order-panel'].some(id => has(id as PanelId))
+        this._cover.hidden = !alone && !this.sheet
+        for (const b of this._top.querySelectorAll<HTMLElement>('.menu')) b.hidden = alone || !has('menu-panel')
+        if (alone) for (const b of Object.values(this._float)) b.style.display = 'none'
+        this._html.clear()
+        const said = this._of.get('message-panel')!
+        if (alone && has('message-panel')) said.replaceChildren(...([['alert', 'We are under attack!']] as const).map(([k, t]) => { const e = make('div', 'notice ' + k); e.textContent = t; return e }))
+        else if (this._alone) said.replaceChildren()
         this.look()
         this.draw()
     }
@@ -130,119 +205,366 @@ export class Interface {
     /** a sheet over the game, or none */
     open(id: SheetId | null) {
         this.sheet = id && this._shown.includes(id) ? id : null
-        this._menu = false
-        this._yield = false
+        this._page = 'main'
+        this.controls(false)
+        this._untip()
         for (const s of SHEETS) this._of.get(s)!.hidden = s !== this.sheet
-        this._sheets.opened()
+        this._cover.hidden = !this.sheet
+        this._sheets.opened(this.sheet)
         if (this.sheet) this._sheets.draw(this.sheet, this._of.get(this.sheet)!, false)
         this.root.classList.toggle('covered', !!this.sheet)
         this._around.covered(!!this.sheet)
-        this._drawn = ''
         this.draw()
     }
 
-    /** the colours, the corners and the size of the letters, as the table says */
+    /** the colours, the corners, the size of letters and icons, as the table says */
     look() {
         const t = this._table, s = this.root.style
         for (const k of ['paper', 'ink', 'accent']) s.setProperty('--' + k, t.colour('panel-colour', k))
         s.setProperty('--round', t.number('panel-shape', 'round') + 'px')
         s.setProperty('--text', t.number('panel-shape', 'text') + 'px')
         s.setProperty('--clear', String(t.number('panel-shape', 'solid')))
-        s.setProperty('--line', t.number('icon-shape', 'line') + 'px')
+        s.setProperty('--line', String(t.number('icon-shape', 'line')))
         s.setProperty('--icon', t.number('icon-shape', 'size') + 'px')
-        this._drawn = ''
     }
+
+    /** the controls at a glance: ? opens and closes it */
+    controls(on = !this._controls.classList.contains('on')) {
+        if (on && !this._controls.firstChild) { this._controls.innerHTML = `<div class="head"><b>Controls</b><button class="x" title="Close (?)" aria-label="Close">×</button></div><table>${CONTROLS()}</table>`; this._controls.querySelector('button')!.onclick = () => this.controls(false) }
+        this._controls.classList.toggle('on', on)
+    }
+
+    /** beside the pointer while a wall is drawn: how much of it, and why not (null: nothing) */
+    hint(text: string | null, no: string | null = null, x = 0, y = 0) {
+        const e = this._hint, o = this.root.getBoundingClientRect()
+        e.style.display = text === null ? 'none' : 'block'
+        e.replaceChildren(text ?? '', ...no ? [make('span', '', ' ' + no)] : [])
+        Object.assign(e.style, {left: Math.min(x - o.left + 16, o.width - e.offsetWidth - 6) + 'px', top: y - o.top + 14 + 'px'})
+    }
+
+    // ── what is drawn, a few times a second
+    private _put(e: HTMLElement, html: string): boolean { if (this._html.get(e) === html) return false; this._html.set(e, html); e.innerHTML = html; return true }
 
     draw() {
-        if (this._sure !== this._play.state.pickedHouse) this._sure = -1
-        const table = this._table, s = this._play.state, picked = this._play.chosen, room = s.room, q = s.town?.queue ?? [], placing = this._around.placing(), house = s.houses.find(h => h.id === s.pickedHouse), idle = this._play.idle, kinds = this._play.kinds
-        this._map()
-        // (only when what they say has changed: a button must not be swapped under a finger)
-        const now = JSON.stringify([s.stock, s.people.length, room, picked.map(p => [p.id, doing(p, this._play), p.carrying, Math.round(p.health * 20)]), s.queue.map(o => [o.kind, Math.ceil(o.left)]), house && this._play.recruits(house.id).map(r => r.no), house?.inside, s.horn, s.people.filter(p => isSoldier(p.kind)).length, s.townPicked, q.map(o => [o.kind, Math.ceil(o.left)]), s.time - s.saidAt < 6 && s.said, this._play.cannot('villager'), this._play.cannot('scout'), this._shop, placing && [placing.type, placing.fit.no], house && [house.id, house.type, Math.round(house.progress * 100), Math.round(house.health * 100), house.food, house.workers], house && this._play.lessons(house.id).map(l => [l.id, l.no, l.going && Math.round(l.going * 50)]), this._menu, this._yield, this._around.sounds.loud.on, this.guide.now(), !!this.guide.away, !!s.over, s.rivals.map(r => [r.alive, r.age]), s.homeless && Math.ceil(s.homeless), s.lit && [s.lit.owner, Math.ceil(s.lit.left)], s.age, idle.length, this._sure, kinds.map(k => this._play.cannotBuild(k)), s.prices])
-        if (now === this._drawn) return
-        this._drawn = now
-        const put = (id: PanelId, ...of: (Node | string)[]) => this._of.get(id)!.replaceChildren(...of)
-        put('stock-panel', ...(['food', 'wood', 'stone', 'ore'] as What[]).map(w => { const e = make('span', 'g-stock', sign(w), make('b', '', String(s.stock[w]))); e.title = NAMES[w]; return e }), make('span', 'g-stock', sign('pop'), make('b', '', room === null ? String(s.people.length) : `${s.people.length} / ${room}`)), ...this._around.on('advancing-rule') ? [make('span', 'g-stock g-age', sign('age'), make('b', '', table.get(AGE_ITEMS[s.age]).name))] : [])
-        const what: (Node | string)[] = []
-        if (placing) what.push(make('div', 'g-who', sign(placing.type), make('div', '', make('b', '', high(this._play.nameOf(placing.type))), make('small', '', placing.fit.no ?? (placing.type === 'wall' ? `${price(this._play.costOf('wall'))} for each step. Draw it on the ground; ${matchMedia('(pointer: coarse)').matches ? 'two fingers move' : 'the wheel, the keys and the right button move'} the land.` : `${price(this._play.costOf(placing.type))}. Say where it should stand.`)))))
-        else if (s.townPicked) what.push(make('div', 'g-who', sign('hall'), make('div', '', make('b', '', 'Town centre'), make('small', '', q.length ? `Training: ${q[0].kind}, ${Math.ceil(q[0].left)} s${q.length > 1 ? `, ${q.length - 1} more waiting` : ''}` : 'Nobody in training'))))
-        else if (house) {
-            const says = !house.done ? `Being built: ${Math.round(house.progress * 100)}%` : house.type === 'farm' ? house.food > 0 ? `${house.food} food in it, ${house.workers} at work` : 'Empty' : s.queue.length ? `Training: ${s.queue[0].kind.replace(/-/g, ' ')}, ${Math.ceil(s.queue[0].left)} s${s.queue.length > 1 ? `, ${s.queue.length - 1} more waiting` : ''}` : house.inside ? `${house.inside} of ${house.holds} in shelter` : house.type === 'house' ? `Room for ${this._table.number(house.item === 'cottage-plot' ? 'family-house' : house.item, 'room')}` : table.get(house.item).says
-            what.push(make('div', 'g-who', sign(house.type), make('div', '', make('b', '', table.get(house.item).name), make('small', '', says + (house.health < 0.99 && house.done ? `, damaged: ${Math.round(house.health * 100)}%` : '')))))
-        } else if (picked.length === 1) { const p = picked[0]; what.push(make('div', 'g-who', sign(SIGN[p.kind]), make('div', '', make('b', '', table.get(p.kind).name), make('small', '', doing(p, this._play) + (p.health < 0.995 ? `, health ${Math.round(p.health * 100)}%` : '') + (p.carrying ? `, carrying ${p.carrying.amount} ${p.carrying.what}` : ''))))) } else if (picked.length) {
-            const by = new Map<Kind, number>()
-            for (const p of picked) by.set(p.kind, (by.get(p.kind) ?? 0) + 1)
-            what.push(make('div', 'g-who', sign('army'), make('div', '', make('b', '', [...by].map(([k, n]) => PLURAL(k, n)).join(', ')), make('small', '', [...new Set(picked.map(p => doing(p, this._play)))].slice(0, 2).join(', ')))))
-        } else what.push(make('small', '', 'Tap a villager, the scout or a building.'))
-        put('picked-panel', ...what)
-        const button = (name: string, text: string, no: string | null, f: () => void) => { const b = make('button', 'g-button', sign(name), make('span', '', text)) as HTMLButtonElement; b.disabled = !!no; b.title = no ?? text; b.dataset.sign = name; if (no) b.append(make('small', '', no)); b.onclick = f; return b }
-        const n = (k: string) => this._table.number('training-rule', k), after = (f: () => void) => () => { f(); this.draw() }
-        const shop = this._shown.includes('building-panel') && this._around.on('building-rule') && kinds.length ? [button('build', this._shop ? 'Close' : 'Build', null, after(() => { this._shop = !this._shop }))] : []
-        const list = this._alone ? kinds.length ? kinds : BUILT : kinds
-        put('building-panel', ...list.map(k => { const no = this._alone ? null : this._play.cannotBuild(k), b = button(k, high(this._play.nameOf(k)), null, after(() => { if (this._alone) return; this._shop = false; this._around.place(k) })); b.append(make('small', '', no ?? price(this._play.costOf(k)))); b.title = table.get(ITEM_OF[k]).says; b.disabled = !!no; return b }))
-        this._of.get('building-panel')!.classList.toggle('empty', !this._alone && (!this._shop || !!placing || !shop.length))
-        const lessons: Lesson[] = this._alone ? (['fellingaxes', 'handcarts', 'ironpicks', 'heavyplough'] as const).map(id => ({id, item: TECH_OF[id], cost: this._play.world.numbers.TECHS[id].cost, no: null, going: null})) : house ? this._play.lessons(house.id) : []
-        put('research-panel', ...lessons.map(l => {
-            const i = table.get(l.item), up = l.id.startsWith('age'), b = button(l.going !== null ? 'cancel' : up ? 'age' : 'tech', up ? `On to the ${i.name.toLowerCase()}` : i.name.replace(/ technology$/, ''), null, after(() => { if (this._alone || !house) return; if (l.going !== null) this._play.forget(l.id); else this._play.learn(house.id, l.id) }))
-            b.append(make('small', '', l.going !== null ? `${Math.round(l.going * 100)}%: take it back` : l.no ?? price(l.cost)))
-            b.title = i.says
-            b.disabled = l.going === null && !!l.no
-            return b
-        }))
-        this._of.get('research-panel')!.classList.toggle('empty', !lessons.length || !!placing)
-        const market = this._alone || house?.type === 'market' && house.done
-        put('trading-panel', ...(['food', 'wood', 'stone'] as const).flatMap(r => [button('buy', `Buy 100 ${r}`, !this._alone && s.stock.ore < s.prices[r].buy ? `${s.prices[r].buy} ore needed` : null, after(() => this._play.trade(r, true))), button('sell', `Sell 100 ${r}`, !this._alone && s.stock[r] < 100 ? `Not enough ${r}` : null, after(() => this._play.trade(r, false)))].map((b, i) => { if (!b.disabled) b.append(make('small', '', `${i ? 'for' : 'costs'} ${i ? s.prices[r].sell : s.prices[r].buy} ore`)); return b })))
-        this._of.get('trading-panel')!.classList.toggle('empty', !market)
-        const recruits = house ? this._play.recruits(house.id).map(r => button(SIGN[r.kind], `New ${r.kind.replace(/-/g, ' ')}, ${price(r.cost)}`, r.no, after(() => this._play.train(r.kind, house.id)))) : []
-        const horn = this._around.on('sheltering-rule') ? [button('alert', s.horn ? 'All clear' : 'Sound the horn', null, after(() => this._play.sound()))] : []
-        if (placing) {
-            const {fit} = placing
-            if (placing.type === 'wall') put('order-panel', button('cancel', 'Not now', null, after(() => this._around.place(null))))
-            else put('order-panel', button('confirm', 'Build here', fit.no, after(() => this._around.here())), button('back', 'Turn', null, after(() => this._around.turn())), button('cancel', 'Not now', null, after(() => this._around.place(null))))
-        } else put('order-panel', ...house && !s.townPicked ? house.item === 'cottage-plot' ? [button('dismiss', 'Let go', null, after(() => this._play.pick([])))] : [...recruits, button('demolish', this._sure === house.id ? 'Sure? Take it down' : house.done ? 'Take it down' : 'Give it up', null, after(() => { if (house.done && this._sure !== house.id) { this._sure = house.id; return } this._sure = -1; this._play.giveUp(house.id) })), button('dismiss', 'Let go', null, after(() => this._play.pick([])))] : s.townPicked ? [button('folk', `New villager, ${n('villager')} food`, this._play.cannot('villager'), () => { this._play.train('villager'); this.draw() }), button('pathfinder', `New scout, ${n('scout')} food`, this._play.cannot('scout'), () => { this._play.train('scout'); this.draw() }), ...horn]
-            : picked.length ? [...picked.some(p => p.kind === 'villager') ? shop : [], button('stop', 'Stop', null, () => { this._play.stop(); this.draw() }), button('dismiss', 'Let go', null, () => { this._play.pick([]); this.draw() })]
-                : [...idle.length ? [button('idle', `Idle: ${idle.length}`, null, after(() => { const p = idle[this._idle++ % idle.length]; this._play.pick([p.id]); this._around.look(p.x, p.z) }))] : [], ...shop, ...s.people.some(p => isSoldier(p.kind)) ? [button('army', 'Soldiers', null, after(() => this._around.soldiers()))] : [], button('folk', 'All villagers', s.people.some(p => p.kind === 'villager') ? null : 'There are none', () => { this._play.pick(s.people.filter(p => p.kind === 'villager').map(p => p.id)); this.draw() })])
-        const clock = (left: number) => `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}`
-        const said = s.over ? '' : s.homeless !== null ? `Your town centre is gone. Build another one: ${clock(s.homeless)} left.` : s.time - s.saidAt < 6 ? s.said : s.lit ? `${s.lit.owner ? `The spire of ${s.rivals.find(r => r.id === s.lit!.owner)?.name}` : 'Your spire'} is lit: ${clock(s.lit.left)}` : ''
-        put('message-panel', said || (this.root.classList.contains('alone') ? 'What the game has to say stands here for six seconds.' : ''))
-        this._of.get('message-panel')!.classList.toggle('empty', !said && !this.root.classList.contains('alone'))
-        const can = (id: SheetId) => this._shown.includes(id) && !this._alone
-        this.root.classList.toggle('menued', this._menu)
-        put('menu-panel', button('menu', this._menu ? 'Close' : 'Menu', null, after(() => { this._menu = !this._menu; this._yield = false })), ...this._menu || this._alone ? [
-            button('play', 'A new game', can('start-panel') || this._alone ? null : 'The Start panel is in scratch', () => { if (!this._alone) this.open('start-panel') }),
-            ...s.over && can('ending-panel') ? [button('age', 'How it went', null, () => this.open('ending-panel'))] : [],
-            ...can('saves-panel') && this._around.on('saving-rule') || this._alone ? [button('sites', 'Games kept', null, () => { if (!this._alone) this.open('saves-panel') })] : [],
-            ...can('settings-panel') || this._alone ? [button('speed', 'Settings', null, () => { if (!this._alone) this.open('settings-panel') })] : [],
-            button('alert', this._around.sounds.loud.on ? 'Sound off' : 'Sound on', null, after(() => this._around.sounds.set({on: !this._around.sounds.loud.on}))),
-            ...this._shown.includes('guide-panel') && !this.guide.on ? [button('help', 'First steps', null, after(() => { this._menu = false; this.guide.begin() }))] : [],
-            ...s.rivals.length && !s.over ? [button('dismiss', this._yield ? 'Sure? Give up' : 'Give up', null, after(() => { if (this._yield) this._play.resign(); this._yield = !this._yield }))] : [],
-        ] : [])
-        const g = this._alone ? {title: 'Wood', says: 'Now tap a tree. They cut it and bring the wood home, again and again.', k: 3, of: 12, waits: true} : this.guide.now()
-        put('guide-panel', ...g ? [make('div', 'g-head', make('b', '', g.title), make('small', '', `${g.k} of ${g.of}`)), make('p', '', g.says), make('div', 'g-row', ...!this._alone && this.guide.away ? [button('eye', 'Show me', null, after(() => { const w = this.guide.away; if (w) this._around.look(w.x, w.z) }))] : [], button(g.waits ? 'back' : 'confirm', g.waits ? 'Skip' : 'Go on', null, after(() => this.guide.next())), ...g.k < g.of ? [button('cancel', 'End', null, after(() => this.guide.end()))] : [])] : [])
-        this._of.get('guide-panel')!.classList.toggle('empty', !g)
-        if (s.over && this._ended !== s.over && can('ending-panel')) { this._ended = s.over; setTimeout(() => this.open('ending-panel'), 1800) }
+        const s = this._play.state, whom = JSON.stringify([s.picked, s.pickedHouses, s.looked])
+        // (another picked: the first page again)
+        if (whom !== this._whom) { this._whom = whom; this._page = 'main' }
+        if (this._age >= 0 && s.age === this._age + 1 && !this._alone && this._shown.includes('message-panel')) this._newAge(s.age)
+        this._age = s.age
+        this._sandbox.hidden = this._alone || !this._around.sandbox
+        this._stock()
+        this._picked()
+        this._orders()
+        this._guided()
+        if (this._alone) { this._drawMap(); return }
+        this._place()
+        this._says()
+        this._drawMap()
+        if (s.over && this._ended !== s.over && this._shown.includes('ending-panel')) { this._ended = s.over; setTimeout(() => this.open('ending-panel'), 1800) }
     }
 
-    private _map() {
-        const e = this._of.get('map-panel')!
-        if (e.hidden) return
-        const c = e.querySelector('canvas')!, g = c.getContext('2d')!, L = this._land ??= this._around.land(), W = c.width, s = this._play.state
-        const at = (x: number, z: number): [number, number] => [(0.5 - x / L.size) * W, (0.5 - z / L.size) * W]
-        g.imageSmoothingEnabled = true
-        g.drawImage(L.picture, 0, 0, W, W)
-        if (this._around.on('sight-rule')) { const n = 52, k = W / n; g.fillStyle = 'rgba(24, 28, 48, .72)'; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (!this._around.seen((0.5 - (i + 0.5) / n) * L.size, (0.5 - (j + 0.5) / n) * L.size)) g.fillRect(i * k - 0.3, j * k - 0.3, k + 0.6, k + 0.6) }
-        const dot = (x: number, z: number, r: number, colour: string, square = false) => { const [a, b] = at(x, z); g.fillStyle = colour; g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.beginPath(); if (square) g.rect(a - r, b - r, r * 2, r * 2); else g.arc(a, b, r, 0, 7); g.fill(); g.stroke() }
-        const colours: Record<string, string> = {tree: '#2f6b35', berry: '#d8364f', stone: '#a9a4bd', ore: '#b4633f', deer: '#7a4a28'}
-        g.save()
-        for (const o of s.sources) if (o.left > 0) { const [a, b] = at(o.x, o.z); g.fillStyle = colours[o.kind]; if (o.index < 0 && o.kind === 'tree') g.fillRect(a - 1, b - 1, 2.2, 2.2); else { g.beginPath(); g.arc(a, b, 2.4, 0, 7); g.fill() } }
-        g.restore()
-        for (const h of s.houses) if (h.type !== 'hall') dot(h.x, h.z, Math.max(2.6, h.wide / L.size * W / 2), h.done ? this._around.playerColour() : '#dfe6f5', true)
-        for (const h of s.theirs) dot(h.x, h.z, h.type === 'hall' ? 6 : Math.max(2.6, h.wide / L.size * W / 2), h.colour ?? '#e0362c', true)
-        for (const f of s.foes) dot(f.x, f.z, 3.6, f.colour ?? '#e0362c')
-        if (s.alarm && s.time - s.alarm.at < 6) { const [a, b] = at(s.alarm.x, s.alarm.z); g.strokeStyle = '#ff4a3c'; g.lineWidth = 3; g.beginPath(); g.arc(a, b, 6 + (s.time - s.alarm.at) * 9 % 18, 0, 7); g.stroke() }
-        if (s.town) dot(s.town.x, s.town.z, 6, this._around.playerColour(), true)
-        for (const p of s.people) if (p.why !== 'sheltering-rule.2') dot(p.x, p.z, p.kind === 'scout' ? 4.5 : 3.4, s.picked.includes(p.id) ? '#ffd94a' : this._around.playerColour())
-        const v = this._around.view()
-        if (v.length > 2) { g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); v.forEach(([x, z], k) => { const [a, b] = at(x, z); if (k) g.lineTo(a, b); else g.moveTo(a, b) }); g.closePath(); g.stroke() }
+    // ── the bar at the top
+    private _stock(begin = false) {
+        const e = this._of.get('stock-panel')!, {_play: play, _table: table} = this, s = play.state, $ = <T extends HTMLElement>(q: string) => e.querySelector<T>(q)!
+        if (begin) {
+            e.innerHTML = `${WHATS.map(r => `<span class="res" data-r="${r}" title="${high(r)}">${icon(r)}<b>0</b></span>`).join('')}<span class="res pop" title="People, and room for so many">${icon('pop')}<b>0</b></span>
+                <button class="age" title="The age, and the way to the next one">${icon('age')}<b></b><i class="bar"><i></i></i></button><span class="clock" title="The time of this game">${icon('clock')}<b>0:00</b></span>
+                <span class="speed" title="How fast time goes ([ and ])"><button data-s="-" aria-label="Slower">−</button><b>1×</b><button data-s="+" aria-label="Faster">+</button><button data-s="p" title="Stop the time (P)" aria-label="Stop the time">${icon('pause')}</button></span>`
+            $('.age').onclick = () => this._toAge()
+            for (const b of e.querySelectorAll<HTMLElement>('[data-s]')) b.onclick = () => { this._speed(b.dataset.s!); this.draw() }
+            return
+        }
+        const text = (q: string, t: string) => { const o = $(q); if (o.textContent !== t) o.textContent = t }
+        for (const r of WHATS) text(`[data-r="${r}"] b`, s.stock[r].toLocaleString('en'))
+        text('.pop b', s.room === null ? String(s.people.length) : `${s.people.length} / ${s.room}`)
+        $('.pop').classList.toggle('short', s.room !== null && s.people.length >= s.room)
+        const way = play.way, up = way?.queued
+        $('.age').hidden = !this._alone && !this._around.on('advancing-rule')
+        text('.age b', table.get(AGE_ITEMS[s.age]).name + (up ? ` → ${table.get(AGE_ITEMS[s.age + 1]).name}` : ''))
+        $('.age .bar').style.display = up ? '' : 'none'
+        if (up) $('.age .bar i').style.width = `${Math.round(way.progress * 100)}%`
+        $('.age').classList.toggle('ready', !!way?.ready)
+        text('.clock b', clock(s.time))
+        text('.speed b', this._around.stopped() ? 'stopped' : this._around.speed() + '×')
     }
+    private _speed(k: string) {
+        const a = this._around
+        if (k === 'p') { a.stopped(!a.stopped()); return }
+        const i = SPEEDS.indexOf(a.speed())
+        a.speed(SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, (i < 0 ? 1 : i) + (k === '+' ? 1 : -1)))])
+    }
+    /** the town centre, which leads on to the next age */
+    private _toAge() { const t = this._play.state.town; if (!t) return; this._play.pickTown(); this._around.look(t.x, t.z); this.draw() }
+    /** the next age begins now, if it can */
+    private _advance() { const w = this._play.way, h = this._play.state.houses.find(o => o.type === 'hall'); if (w?.ready && h) this._play.learn(h.id, w.tech); else this._toAge() }
+    private _nextIdle() { const l = this._play.idle; if (!l.length) return; const now = l.findIndex(p => this._play.state.picked.includes(p.id)), p = l[now >= 0 ? (now + 1) % l.length : this._idle++ % l.length]; this._play.pick([p.id]); this._around.look(p.x, p.z) }
+
+    // ── what is picked
+    /** what the next age still wants, in words */
+    private _missing(): string[] {
+        const w = this._play.way
+        if (!w) return []
+        const names = w.missing.filter(t => this._play.kinds.includes(t)).map(t => this._play.nameOf(t)), list = names.length > 1 ? `${names.slice(0, -1).join(', ')} or ${names.at(-1)}` : names[0]
+        return [...w.short.map(x => `${x.need} ${x.res} (you have ${x.have})`), ...w.have < w.need ? [`${w.need - w.have === 1 ? 'one more kind of workplace' : `${w.need - w.have} more kinds of workplaces`}${list ? `: a ${list}` : ''} (${w.have} of ${w.need})`] : [], ...w.hall === undefined ? ['a town centre'] : []]
+    }
+    private _goal(): string {
+        const w = this._play.way, s = this._play.state
+        if (!w) return ''
+        const name = this._table.get(AGE_ITEMS[w.next]).name, title = w.ready ? `On to the ${name.toLowerCase()} (U)` : w.queued ? `On the way to the ${name.toLowerCase()}` : `The ${name.toLowerCase()} needs ${this._missing().join('; ')}`
+        return `<button class="goal${w.ready ? ' ready' : ''}" data-goal="${w.ready ? 'advance' : 'open'}" title="${title}">${icon('age')}${w.queued ? `<i class="bar"><i style="width:${Math.round(w.progress * 100)}%"></i></i>` : `<b>${name}</b>${priced(w.cost, s.stock)}<span class="cost${w.have < w.need ? ' short' : ''}">${icon('build')}${w.have}/${w.need}</span>`}</button>`
+    }
+    private _picked() {
+        const e = this._of.get('picked-panel')!
+        if (e.hidden) return
+        const {_play: play, _table: table} = this, s = play.state, l = s.looked, chosen = play.chosen, houses = s.houses.filter(h => s.pickedHouses.includes(h.id)).sort((a, b) => Number(b.id === s.pickedHouse) - Number(a.id === s.pickedHouse))
+        const health = (k: number, big = true) => `<i class="hp${big ? ' big' : ''}"><i style="width:${Math.round(k * 100)}%"></i></i>`, one = (sign: string, body: string) => `<div class="one"><div class="big">${icon(sign)}</div><div>${body}</div></div>`
+        const owner = (id: number, colour: string | null) => `<span class="owner" style="--c:${colour ?? this._around.playerColour()}">${id ? s.rivals.find(r => r.id === id)?.name ?? 'Outlaws' : 'You'}</span>`
+        const person = (p: Person) => {
+            const c = play.card(p.id), n = (sign: string, v: string | number, title: string) => `<span title="${title}">${icon(sign)}${v}</span>`
+            if (!c) return ''
+            return one(SIGN[p.kind], `<h3 title="${p.foe ? '' : doing(p, play)}">${table.get(p.kind).name} ${owner(p.owner, p.colour)}</h3>${health(p.health)}<small>${c.hp}</small>
+                <p class="stats">${n('swords', c.attack, `Its blow${c.bonus.length ? `: ${c.bonus.join(', ')}` : ''}`)}${n('shield', c.armour.join('/'), 'Armour against blows / arrows')}${c.reach > 2 ? n('range', Math.round(c.reach), 'How far it reaches (m)') : ''}${p.carrying ? n(p.carrying.what, p.carrying.amount, 'In hand') : ''}</p>`)
+        }
+        const house = (h: House) => {
+            const i = table.get(h.item), d = play.world.numbers.BUILDINGS[h.type], jobs = h.owner ? [] : play.jobs(h.id), n = (sign: string, v: string | number, title: string) => `<span title="${title}">${icon(sign)}${v}</span>`
+            const info = !h.done ? n('build', Math.round(h.progress * 100) + '%', 'Being built') : h.owner ? '' : [h.type === 'farm' ? n('food', h.food ?? 0, 'Food left') + n('folk', `${h.workers}/2`, 'At work') : '', h.type === 'monument' && s.lit?.owner === 0 ? n('clock', clock(s.lit.left), 'Until you have won') : '', d.pop ? n('pop', d.pop, 'Room for so many') : '', h.inside ? n('shelter', `${h.inside}/${h.holds}`, 'In shelter') : ''].join('')
+            const tags = jobs.map((j, k) => `<button class="q" data-q="${k}" title="${j.kind ? table.get(j.kind).name : table.get(TECH_OF[j.tech!]).name}: take it back">${icon(j.kind ? SIGN[j.kind] : j.tech!.startsWith('age') ? 'age' : 'tech')}${k ? '' : `<i class="prog" style="height:${Math.round(j.done * 100)}%"></i>`}</button>`).join('')
+            return one(h.type, `<h3 title="${first(i.says).replace(/"/g, '')}">${i.name} ${owner(h.owner, h.colour)}</h3>${health(h.health)}<small>${h.hp}</small>${info ? `<p class="stats">${info}</p>` : ''}${tags ? `<div class="queue">${tags}</div>` : ''}`)
+        }
+        const group = (k: string, sign: string, n: number, name: string, hp: number) => `<button class="grp" data-k="${k}" title="${n} × ${name}">${icon(sign)}<b>${n}</b>${health(hp, false)}</button>`
+        const mean = (all: {health: number}[]) => all.reduce((a, o) => a + o.health, 0) / all.length
+        let html: string
+        const source = l?.source !== undefined ? s.sources.find(o => o.id === l.source && o.left > 0) : undefined, foe = l?.foe !== undefined ? s.foes.find(p => p.id === l.foe) : undefined, theirs = l?.house !== undefined ? s.theirs.find(h => h.id === l.house) : undefined
+        if (chosen.length > 1) html = `<div class="multi">${[...new Set(chosen.map(p => p.kind))].map(k => { const all = chosen.filter(p => p.kind === k); return group(k, SIGN[k], all.length, table.get(k).name, mean(all)) }).join('')}</div>`
+        else if (houses.length > 1) html = `<div class="multi">${group('', houses[0].type, houses.length, table.get(houses[0].item).name, mean(houses))}</div>`
+        else if (chosen.length) html = person(chosen[0])
+        else if (houses.length) html = house(houses[0])
+        else if (foe) html = person(foe)
+        else if (theirs) html = house(theirs)
+        else if (source) html = one(GIVES[source.kind][1], `<h3>${GIVES[source.kind][0]}</h3><p class="stats"><span title="Left">${icon(source.what)}${source.left}</span></p>`)
+        // (by itself, on its page: one of the people)
+        else html = this._alone && !s.people.length ? one('folk', `<h3>Villager ${owner(0, null)}</h3>${health(0.8)}<small>20</small><p class="stats"><span>${icon('swords')}3</span><span>${icon('shield')}0/0</span><span>${icon('wood')}10</span></p>`) : this._goal()
+        e.classList.toggle('empty', !html)
+        if (!this._put(e, html)) return
+        for (const b of e.querySelectorAll<HTMLElement>('[data-goal]')) b.onclick = () => { if (b.dataset.goal === 'advance') this._advance(); else this._toAge(); this.draw() }
+        for (const b of e.querySelectorAll<HTMLElement>('.grp')) b.onclick = () => { if (b.dataset.k) { play.pick(play.chosen.filter(p => p.kind === b.dataset.k).map(p => p.id)); this.draw() } }
+        for (const b of e.querySelectorAll<HTMLElement>('[data-q]')) b.onclick = () => { if (s.pickedHouse !== null) play.takeBack(s.pickedHouse, Number(b.dataset.q)); this.draw() }
+    }
+    // ── what one can tell them
+    private _building(t: BuildingType): Action {
+        const play = this._play, d = play.world.numbers.BUILDINGS[t], no = this._alone ? null : play.cannotBuild(t), i = this._table.get(ITEM_OF[t])
+        return {key: d.hotkey.toLowerCase(), icon: t, label: high(play.nameOf(t)), cost: play.costOf(t), says: i.says, enabled: !no, reason: no, active: this._around.placing()?.type === t, run: () => { this._page = 'main'; this._around.place(t) }}
+    }
+    private _lessons(h: House): Action[] {
+        const play = this._play
+        return play.lessons(h.id).filter(l => l.going === null).map(l => { const i = this._table.get(l.item), up = l.id.startsWith('age'); return {key: up ? 'u' : '', icon: up ? 'age' : 'tech', label: up ? `On to the ${i.name.toLowerCase()}` : i.name.replace(/ technology$/, ''), cost: l.cost, says: i.says, enabled: !l.no, reason: up && l.no ? this._missing().join('; ') || l.no : l.no, ready: up && !l.no, run: () => play.learn(h.id, l.id)} })
+    }
+    private _trades(): Action[] {
+        const {stock, prices} = this._play.state
+        return (['food', 'wood', 'stone'] as const).flatMap(r => [
+            {key: '', icon: r, mark: '+', label: `Buy 100 ${r} for ${prices[r].buy} ore`, cost: {ore: prices[r].buy}, enabled: this._alone || stock.ore >= prices[r].buy, reason: stock.ore >= prices[r].buy ? null : 'Not enough ore', run: () => this._play.trade(r, true)},
+            {key: '', icon: r, mark: '−', label: `Sell 100 ${r} for ${prices[r].sell} ore`, cost: {[r]: 100}, enabled: this._alone || stock[r] >= 100, reason: stock[r] >= 100 ? null : `Not enough ${r}`, run: () => this._play.trade(r, false)}])
+    }
+    private _horn(key = 'n'): Action[] { const s = this._play.state; return this._around.on('sheltering-rule') ? [{key, icon: 'alert', label: s.horn ? 'All clear: everybody back to work' : 'Sound the horn: villagers near a shelter go in', says: 'In shelter they heal, and more arrows fly.', enabled: !!s.town, reason: s.town ? null : 'There is no town centre', run: () => this._play.sound()}] : [] }
+    /** what can be pressed now */
+    private _can(): Action[] {
+        const {_play: play, _around: a} = this, s = play.state, chosen = play.chosen, has = (id: PanelId) => this._shown.includes(id), out: Action[] = []
+        if (s.looked) return []
+        if (chosen.length) {
+            const folk = chosen.every(p => p.kind === 'villager'), builds = folk && has('building-panel') && a.on('building-rule') && play.kinds.length > 0
+            if (builds && this._page !== 'main') return [...(this._page === 'town' ? TOWN : WAR).filter(t => play.kinds.includes(t)).map(t => this._building(t)), {key: 'escape', icon: 'back', label: 'Back', enabled: true, run: () => { this._page = 'main' }}]
+            if (builds) for (const [key, page, sign, label, all] of [['b', 'town', 'build', 'Build for the town', TOWN], ['v', 'war', 'buildMil', 'Build for war', WAR]] as const) if (all.some(t => play.kinds.includes(t))) out.push({key, icon: sign, label, says: `${high(all.filter(t => play.kinds.includes(t)).map(t => play.nameOf(t)).join(', '))}.`, enabled: true, run: () => { this._page = page }})
+            if (chosen.some(p => isSoldier(p.kind)) && a.on('fighting-rule')) out.push({key: 'a', icon: 'attack', label: `Attack (then ${TOUCH ? 'tap' : 'click'})`, says: 'They go there and fight what they meet on the way.', enabled: true, active: a.attacking(), run: () => { a.attacking(true) }})
+            out.push({key: 'x', icon: 'stop', label: 'Stop', says: 'They stop what they do.', enabled: true, run: () => play.stop()})
+            if (a.on('sheltering-rule')) out.push({key: 'g', icon: 'shelter', label: 'Into shelter', says: 'Into the nearest town centre, watchtower or house. There they heal, and more arrows fly.', enabled: true, run: () => play.shelter()})
+            out.push({key: 'delete', icon: 'dismiss', label: 'Send away for good', says: 'They leave the town and do not come back.', enabled: true, run: () => { if (chosen.length < 2 || confirm(`Send ${chosen.length} people away for good?`)) play.dismiss() }})
+            return out
+        }
+        const houses = s.houses.filter(h => s.pickedHouses.includes(h.id)), h = houses.find(o => o.id === s.pickedHouse)
+        if (h) {
+            const down: Action = {key: 'delete', icon: h.done ? 'demolish' : 'cancel', label: h.done ? 'Take it down' : 'Give it up', says: h.done ? 'Nothing is paid back.' : 'What it cost comes back: all of it, before anybody has worked on it.', enabled: true, run: () => { if (!h.done) play.giveUp(h.id); else if (confirm(houses.length > 1 ? `Take down ${houses.length} buildings?` : `Take down the ${play.nameOf(h.type)}?`)) for (const o of houses) play.giveUp(o.id) }}
+            if (!h.done) return [down]
+            const same = houses.filter(o => o.done), busy = (o: House) => play.jobs(o.id).length, free = () => same.reduce((b, o) => busy(o) < busy(b) ? o : b, h)
+            for (const r of play.recruits(h.id)) { const d = play.world.numbers.UNITS[({'villager': 'folk', 'scout': 'pathfinder', 'axe-fighter': 'hewer', 'spear-fighter': 'pikeward', 'archer': 'yewbow', 'rider': 'outrider', 'battering-ram': 'gatebreaker', 'stone-thrower': 'stonecaster'} as const)[r.kind]], n = same.reduce((k, o) => k + play.jobs(o.id).filter(j => j.kind === r.kind).length, 0), no = play.recruits(free().id).find(q => q.kind === r.kind)?.no ?? null; out.push({key: d.hotkey.toLowerCase(), icon: SIGN[r.kind], label: this._table.get(r.kind).name, cost: r.cost, says: this._table.get(r.kind).says, count: n || undefined, enabled: !no, reason: no, run: () => play.train(r.kind, free().id)}) }
+            if (has('research-panel')) out.push(...this._lessons(h))
+            if (h.type === 'hall') out.push(...this._horn())
+            else if (h.inside) out.push({key: 'n', icon: 'unshelter', label: 'Out again', says: 'Those in shelter there come out.', enabled: true, run: () => play.letOut(h.id)})
+            if (h.type === 'market' && has('trading-panel') && a.on('trading-rule')) out.push(...this._trades())
+            return h.type === 'hall' || h.item === 'cottage-plot' ? out : [...out, down]
+        }
+        // nothing picked: the town at a glance
+        const idle = play.idle, army = s.people.filter(p => isSoldier(p.kind)), sites = s.houses.filter(o => !o.done), t = s.town
+        out.push({key: '', icon: 'idle', label: `With nothing to do: ${idle.length}`, count: idle.length || undefined, enabled: idle.length > 0, reason: idle.length ? null : 'Everybody is at work', run: () => this._nextIdle()},
+            {key: '', icon: 'army', label: `Your soldiers: ${army.length}`, says: 'All of them are picked.', count: army.length || undefined, enabled: army.length > 0, reason: army.length ? null : 'There are none yet: a training yard trains them', run: () => { play.pick(army.map(p => p.id)); a.look(army.reduce((k, p) => k + p.x, 0) / army.length, army.reduce((k, p) => k + p.z, 0) / army.length) }},
+            {key: 'h', icon: 'hall', label: 'The town centre', enabled: !!t, reason: t ? null : 'There is none', run: () => this._toAge()},
+            {key: '', icon: 'sites', label: sites.length ? `Being built: ${sites.slice(0, 4).map(o => `${play.nameOf(o.type)} ${Math.round(o.progress * 100)}%`).join(', ')}` : 'Nothing is being built', count: sites.length || undefined, enabled: sites.length > 0, run: () => { const o = sites[this._idle++ % sites.length]; play.pickHouse(o.id); a.look(o.x, o.z) }}, ...this._horn(''))
+        if (!t && play.kinds.includes('hall')) out.push(this._building('hall'))
+        return out
+    }
+    private _orders() {
+        const draw = (e: HTMLElement, all: () => Action[]) => {
+            if (e.hidden) return
+            const now = all()
+            if (e === this._of.get('order-panel')) this._actions = now
+            const html = now.map((a, i) => `<button class="act${a.enabled ? '' : ' off'}${a.active ? ' on' : ''}${a.ready ? ' ready' : ''}" data-i="${i}" data-sign="${a.icon}" aria-label="${a.label}${a.reason ? `: ${a.reason}` : ''}" aria-disabled="${!a.enabled}"><span class="ico">${icon(a.icon)}</span>${a.count ?? a.mark ? `<span class="n">${a.count ?? a.mark}</span>` : ''}${a.key.length === 1 ? `<span class="k">${a.key.toUpperCase()}</span>` : ''}${a.cost ? `<span class="p">${priced(a.cost, this._alone ? undefined : this._play.state.stock)}</span>` : ''}</button>`).join('')
+            if (!this._put(e, html)) return
+            for (const b of e.querySelectorAll<HTMLButtonElement>('.act')) this._bind(b, () => e === this._of.get('order-panel') ? this._actions[Number(b.dataset.i)] : all()[Number(b.dataset.i)])
+        }
+        draw(this._of.get('order-panel')!, () => this._can())
+        if (!this._alone) return
+        draw(this._of.get('building-panel')!, () => (this._play.kinds.length ? this._play.kinds : BUILT).map(t => this._building(t)))
+        draw(this._of.get('research-panel')!, () => (['fellingaxes', 'handcarts', 'ironpicks', 'heavyplough'] as TechId[]).map(id => { const i = this._table.get(TECH_OF[id]); return {key: '', icon: 'tech', label: i.name.replace(/ technology$/, ''), cost: this._play.world.numbers.TECHS[id].cost, says: i.says, enabled: true, run: () => { /* */ }} }))
+        draw(this._of.get('trading-panel')!, () => this._trades())
+    }
+    /** a button and what is behind it: a click acts, over it one reads what it is; a finger held on it reads, and does not act */
+    private _bind(b: HTMLButtonElement, of: () => Action | undefined) {
+        let held = 0, read = false
+        b.onpointerdown = e => { if (e.pointerType !== 'touch') return; read = false; held = window.setTimeout(() => { const a = of(); if (a) { this._explain(b, a); read = true; navigator.vibrate?.(8) } }, 250) }
+        b.onpointerup = () => clearTimeout(held)
+        b.onpointercancel = () => { clearTimeout(held); this._untip() }
+        b.oncontextmenu = e => e.preventDefault()
+        b.onclick = () => {
+            const a = of()
+            if (!a || this._alone) return
+            if (read) { read = false; this._untip(1500); return }
+            if (a.enabled) { a.run(); this._untip() } else { this._around.sounds.play('refusal-sound'); if (TOUCH) { this._explain(b, a); this._untip(2500) } }
+            this.draw()
+        }
+        b.onpointerenter = e => { const a = of(); if (a && e.pointerType !== 'touch') this._explain(b, a) }
+        b.onpointerleave = e => { if (e.pointerType !== 'touch') this._untip() }
+    }
+    private _tips = 0
+    private _explain(b: HTMLElement, a: Action) {
+        clearTimeout(this._tips)
+        const e = this._tip, o = this.root.getBoundingClientRect(), r = b.getBoundingClientRect()
+        e.innerHTML = `<b>${a.label}</b>${a.key && !TOUCH && a.key !== 'escape' ? ` <kbd>${a.key === 'delete' ? 'Delete' : a.key.toUpperCase()}</kbd>` : ''}${a.cost ? `<div>${priced(a.cost, this._alone ? undefined : this._play.state.stock)}</div>` : ''}${a.says ? `<p>${first(a.says)}</p>` : ''}${a.reason ? `<p class="why">${a.reason}</p>` : ''}`
+        e.style.display = 'block'
+        e.style.left = Math.max(6, Math.min(o.width - e.offsetWidth - 6, r.left - o.left - 40)) + 'px'
+        e.style.top = Math.max(6, r.top - o.top - e.offsetHeight - 8) + 'px'
+    }
+    private _untip(ms = 0) { clearTimeout(this._tips); if (ms) this._tips = window.setTimeout(() => { this._tip.style.display = 'none' }, ms); else this._tip.style.display = 'none' }
+
+    /** a key; whether it means something in the game */
+    key(k: string): boolean {
+        const a = this._around, {_play: play} = this, s = play.state, done = () => { this.draw(); return true }
+        if (k === '?' || k === '/') { this.controls(); return true }
+        if (k === 'escape') { if (this._controls.classList.contains('on')) this.controls(false); else if (this._page !== 'main') this._page = 'main'; else if (s.picked.length || s.pickedHouse !== null || s.looked) play.pick([]); else if (this._shown.includes('menu-panel')) this.open('menu-panel'); return done() }
+        if (k === 'f1') { this.open('menu-panel'); return true }
+        if (k === 'p') { this._speed('p'); return done() }
+        if (k === '.') { this._nextIdle(); return done() }
+        if (k === ']' || k === 'pageup') { this._speed('+'); return done() }
+        if (k === '[' || k === 'pagedown') { this._speed('-'); return done() }
+        if (k === 'u' && !s.picked.length && s.pickedHouse === null && this._shown.includes('research-panel')) { this._advance(); return done() }
+        if (k === 'home') { this._toAge(); return done() }
+        // (to the last thing that happened somewhere; again: the one before)
+        if (k === 'backspace') { const l = this._notices.filter(n => n.x !== undefined && s.time - n.at < 120); if (!l.length) a.sounds.play('refusal-sound'); else { this._lastNotice = (this._lastNotice + 1) % l.length; const n = l[l.length - 1 - this._lastNotice]; a.look(n.x!, n.z!) } return true }
+        this._orders()
+        const act = this._shown.includes('order-panel') ? this._actions.find(o => o.key === k) : undefined
+        if (!act) return false
+        if (act.enabled) act.run(); else { a.sounds.play('refusal-sound'); if (act.reason) play.tell(act.reason) }
+        return done()
+    }
+
+    // ── what the game says
+    private _told(n: Notice) {
+        if (n.kind === 'quiet' || this._alone) return
+        const box = this._of.get('message-panel')!, last = this._notices.at(-1), now = this._play.state.time
+        this._notices.push({...n, at: now})
+        if (this._notices.length > 40) this._notices.shift()
+        if (n.x !== undefined) this._lastNotice = -1
+        // (one at a time, the newest; but an alert is read first)
+        if (last?.kind === 'alert' && n.kind !== 'alert' && now - last.at < 3) return
+        const e = make('div', 'notice ' + n.kind)
+        e.textContent = n.text.replace(/\.$/, '')
+        if (n.x !== undefined) { e.classList.add('go'); e.onclick = () => this._around.look(n.x!, n.z!) }
+        for (const o of [...box.querySelectorAll('.notice:not(.stays)')]) o.remove()
+        box.prepend(e)
+        setTimeout(() => e.classList.add('fade'), 3500)
+        setTimeout(() => e.remove(), 4400)
+    }
+    /** what stays as long as it is so: no town centre, a spire that burns */
+    private _says() {
+        const s = this._play.state, box = this._of.get('message-panel')!, text = s.over ? '' : s.homeless !== null ? `No town centre: ${clock(s.homeless)}` : s.lit ? `${s.lit.owner ? `Spire of ${s.rivals.find(r => r.id === s.lit!.owner)?.name}` : 'Your spire'}: ${clock(s.lit.left)}` : ''
+        let e = box.querySelector<HTMLElement>('.stays')
+        if (!text) { e?.remove(); return }
+        if (!e) box.append(e = make('div', 'notice alert stays'))
+        if (e.textContent !== text) e.textContent = text
+    }
+    private _newAge(age: number) {
+        const i = this._table.get(AGE_ITEMS[age]), e = this._dawn
+        e.querySelector('b')!.textContent = i.name
+        e.classList.remove('show')
+        void e.offsetWidth
+        e.classList.add('show')
+    }
+
+    // ── what floats over the bottom, and where the messages have room (their heights change with the page)
+    private _place() {
+        const f = this._float, a = this._around, o = this.root.getBoundingClientRect(), up = this._bottom.hidden ? 8 : Math.round(o.bottom - this._bottom.getBoundingClientRect().top + 8), site = a.placing(), busy = !!site || a.attacking(), s = this._play.state, map = this._shown.includes('map-panel'), idle = this._play.idle.length, set = (b: HTMLElement, on: boolean, y = up) => { b.style.display = on ? '' : 'none'; b.style.bottom = y + 'px' }
+        set(f.idle, map && this._shown.includes('picked-panel'))
+        f.idle.querySelector('b')!.textContent = String(idle)
+        f.idle.classList.toggle('none', !idle)
+        set(f.keys, map)
+        set(f.box, TOUCH && map)
+        f.box.classList.toggle('on', a.boxing())
+        set(f.view, TOUCH && map)
+        set(f.cancel, busy)
+        set(f.confirm, !!site?.put)
+        if (site?.put) { f.confirm.style.right = 12 + f.cancel.offsetWidth + 10 + 'px'; f.confirm.classList.toggle('no', !!site.fit.no); f.confirm.title = site.fit.no ?? 'Build it here' }
+        set(f.away, TOUCH && !busy && (a.boxing() || s.picked.length > 0 || s.pickedHouse !== null || !!s.looked))
+        const box = this._of.get('message-panel')!, guide = this._of.get('guide-panel')!, g = guide.hidden || !guide.firstChild ? null : guide.getBoundingClientRect(), beside = g && g.left - o.left - 24 >= 200, top = Math.round((this._top.hidden ? 0 : this._top.getBoundingClientRect().bottom - o.top) + 10), y0 = g && !beside ? Math.round(g.bottom - o.top + 8) : top
+        Object.assign(box.style, {top: y0 + 'px', maxHeight: Math.max(40, o.height - up - (map ? 90 : 10) - y0) + 'px', maxWidth: Math.max(200, Math.min(420, (beside ? g.left - o.left : o.width) - 24)) + 'px'})
+    }
+
+    // ── the guide
+    private _guided() {
+        const e = this._of.get('guide-panel')!
+        if (e.hidden) return
+        const g = this._alone ? {says: '<b>Right-click a tree</b>', how: '', k: 5, of: 13, checks: []} : this.guide.now(), away = !this._alone && this.guide.away
+        e.classList.toggle('empty', !g)
+        if (!this._put(e, g ? `<span title="${g.how}">${g.checks.length ? g.checks.map(c => `<span class="${c.got ? 'got' : ''}">${c.got ? '✓' : '○'} ${c.label}</span>`).join(' ') : g.says}</span>${away ? `<button data-g="away" title="Show me" aria-label="Show me">${icon('eye')}</button>` : ''}<button data-g="next" title="Next (${g.k} of ${g.of})" aria-label="Next">›</button><button data-g="end" title="End the first steps" aria-label="End the first steps">×</button>` : '')) return
+        for (const b of e.querySelectorAll<HTMLElement>('[data-g]')) b.onclick = () => { if (this._alone) return; const w = this.guide.away; if (b.dataset.g === 'next') this.guide.next(); else if (b.dataset.g === 'end') this.guide.end(); else if (w) this._around.look(w.x, w.z); this.draw() }
+    }
+
+    // ── the map: as the camera sees it, right is less x
+    private _bindMap() {
+        const c = this._map, at = (e: PointerEvent): [number, number] => { const r = c.getBoundingClientRect(), S = this._land?.size ?? 256; return [(0.5 - (e.clientX - r.left) / r.width) * S, (0.5 - (e.clientY - r.top) / r.height) * S] }
+        let drags = false
+        c.width = c.height = 200
+        c.setAttribute('aria-label', 'The map: press to look there')
+        c.oncontextmenu = e => e.preventDefault()
+        c.onpointerdown = e => {
+            if (this._alone) return
+            const [x, z] = at(e)
+            // (the right button sends those picked there)
+            if (e.button === 2) { this._play.send(x, z, false, e.shiftKey); return }
+            drags = true
+            c.setPointerCapture(e.pointerId)
+            this._around.look(x, z)
+        }
+        c.onpointermove = e => { if (drags) this._around.look(...at(e)) }
+        c.onpointerup = c.onpointercancel = () => { drags = false }
+    }
+    private _drawMap() {
+        if (this._of.get('map-panel')!.hidden) return
+        const {_play: play} = this, w = play.world, M = w.map.w, s = play.state, me = w.players[0], L = this._land ??= this._around.land(), W = this._map.width, g = this._map.getContext('2d')!, a = this._around, fog = a.on('sight-rule')
+        const small = this._small ??= document.createElement('canvas'), sg = small.getContext('2d', {willReadFrequently: true})!
+        if (!this._base || small.width !== M) { small.width = small.height = M; sg.drawImage(L.picture, 0, 0, M, M); this._base = sg.getImageData(0, 0, M, M).data.slice() }
+        const img = sg.createImageData(M, M), d = img.data, cell = (x: number, z: number) => { const i = Math.floor((0.5 - x / L.size) * M), j = Math.floor((0.5 - z / L.size) * M); return i < 0 || j < 0 || i >= M || j >= M ? -1 : j * M + i }
+        d.set(this._base)
+        const COLOURS = {tree: [52, 122, 72], stone: [190, 190, 186], ore: [214, 140, 64], berry: [210, 90, 140], deer: [210, 90, 140]}
+        for (const o of s.sources) if (o.left > 0) { const i = cell(o.x, o.z); if (i >= 0) d.set(COLOURS[o.kind], i * 4) }
+        // (the mist's colours: seen before, through it; never seen, the mist itself)
+        if (fog) for (let i = 0; i < M * M; i++) { const o = M * M - 1 - i; if (me.visible[o]) continue; const k = me.explored[o] ? 0.55 : 0; d[i * 4] = d[i * 4] * k + 142 * (1 - k); d[i * 4 + 1] = d[i * 4 + 1] * k + 166 * (1 - k); d[i * 4 + 2] = d[i * 4 + 2] * k + 200 * (1 - k) }
+        sg.putImageData(img, 0, 0)
+        g.imageSmoothingEnabled = false
+        g.drawImage(small, 0, 0, W, W)
+        const at = (x: number, z: number): [number, number] => [(0.5 - x / L.size) * W, (0.5 - z / L.size) * W], k = W / L.size, own = a.playerColour()
+        for (const h of [...s.houses, ...s.theirs]) { const [x, z] = at(h.x, h.z), wide = Math.max(2, h.wide * k), deep = Math.max(2, h.deep * k); g.fillStyle = h.colour ?? own; g.fillRect(x - wide / 2, z - deep / 2, wide, deep); if (h.type === 'hall' || h.type === 'monument') { g.strokeStyle = '#fff'; g.lineWidth = 1; g.strokeRect(x - wide / 2, z - deep / 2, wide, deep) } }
+        for (const p of [...s.people, ...s.foes]) if (p.why !== 'sheltering-rule.2') { const [x, z] = at(p.x, p.z), r = p.kind === 'villager' ? 2 : 3; g.fillStyle = p.colour ?? own; g.fillRect(x - r / 2, z - r / 2, r, r) }
+        for (const n of this._notices) if (n.kind === 'alert' && n.x !== undefined && s.time - n.at < 6) { const [x, z] = at(n.x, n.z!); g.strokeStyle = 'rgba(255, 80, 60, .9)'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, z, 4 + (s.time - n.at) % 1 * 10, 0, 7); g.stroke() }
+        const v = a.view()
+        if (v.length > 2) { g.strokeStyle = 'rgba(255, 255, 255, .9)'; g.lineWidth = 1.2; g.beginPath(); v.forEach(([x, z], i) => { const [p, q] = at(x, z); if (i) g.lineTo(p, q); else g.moveTo(p, q) }); g.closePath(); g.stroke() }
+    }
+    private _small?: HTMLCanvasElement
 }

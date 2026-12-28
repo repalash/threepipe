@@ -519,5 +519,70 @@ describe('fighting', () => {
         NUM['raiding-rule.stay'] = 4
         NUM['raiding-rule.first'] = 10
     })
+    test('a plain order goes there, an attack fights on its way, a queued one comes after', () => {
+        const p = game(['wandering-rule', 'patrol-rule'], 2), id = put(p, 0, 'axe-fighter', 10, -14), order = () => p.world.units.get(id)!.order as {kind: string, attackMove?: boolean}
+        p.step(0)
+        p.pick([id])
+        p.send(20, -20)
+        expect([order().kind, !!order().attackMove]).toEqual(['move', false])
+        p.send(20, -20, true)
+        expect(order().attackMove).toBe(true)
+        const [v] = men(p)
+        p.pick([v.id])
+        p.gather(p.state.sources[0].id)
+        p.send(-20, -20, false, true)
+        expect(p.world.units.get(v.id)!.order!.kind).toBe('gather')
+        expect(p.world.units.get(v.id)!.queue.length).toBeGreaterThan(0)
+    })
+    test('several buildings are picked at once; what waits is seen and taken back; where they go first', () => {
+        const p = game(['wandering-rule', 'patrol-rule'], 2), hall = () => p.state.houses.find(h => h.type === 'hall')!, {food} = p.state.stock
+        p.pickHouse(hall().id, [hall().id])
+        expect([p.state.pickedHouses.length, p.state.townPicked]).toEqual([1, true])
+        p.train('villager', hall().id)
+        expect(p.jobs(hall().id).map(j => j.kind)).toEqual(['villager'])
+        p.takeBack(hall().id, 0)
+        expect([p.jobs(hall().id).length, p.state.stock.food]).toEqual([0, food])
+        p.rally(20, -20)
+        p.step(0.05)
+        expect(Math.hypot(hall().rally!.x - 20, hall().rally!.z + 20)).toBeLessThan(1.5)
+        p.pick([])
+        expect([p.state.pickedHouses, p.state.pickedHouse, p.state.townPicked]).toEqual([[], null, false])
+    })
+    test('what is only looked at is nobody to tell anything; a card says what someone can do', () => {
+        const p = game(), [v] = men(p)
+        p.pick([v.id])
+        p.look({source: p.state.sources[0].id})
+        expect([p.chosen.length, p.state.looked]).toEqual([0, {source: p.state.sources[0].id}])
+        p.pick([v.id])
+        expect(p.state.looked).toBe(null)
+        const c = p.card(v.id)!
+        expect(c.hp).toBe(c.most)
+        expect(c.attack).toBeGreaterThan(0)
+    })
+    test('those picked go into shelter and come out again; dismissed they are gone', () => {
+        const p = game(['wandering-rule', 'patrol-rule'], 2), hall = p.state.houses[0].id, [a, b] = men(p)
+        p.pick([a.id])
+        p.shelter()
+        run(p, 20)
+        expect(p.state.houses[0].inside).toBe(1)
+        p.letOut(hall)
+        run(p, 1)
+        expect(p.state.houses[0].inside).toBe(0)
+        p.pick([b.id])
+        p.dismiss()
+        run(p, 0.2)
+        expect(men(p).map(q => q.id)).toEqual([a.id])
+    })
+    test('a message says how much it matters and where', () => {
+        const p = game(['wandering-rule', 'patrol-rule'], 2), all: {text: string, kind: string, x?: number}[] = []
+        p.told = n => all.push(n)
+        p.state.stock.wood = 500
+        p.world.players[0].res.wood = 500
+        p.build('house', -14, 4)
+        run(p, 60)
+        const done = all.find(n => /finished/.test(n.text))!
+        expect(done.kind).toBe('good')
+        expect(Math.abs(done.x! + 14)).toBeLessThan(3)
+    })
     test('each who is in the game is an item', () => { for (const k of ['villager', 'scout', ...Object.keys(UNIT)] as Kind[]) expect(ITEMS.items.has(k), k).toBe(true) })
 })

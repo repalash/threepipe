@@ -31,6 +31,8 @@ export interface Tuning {
     turns?: boolean
     /** what is used up round the town it asks nobody to fetch: they do something else, and the market brings it */
     makesDo?: boolean
+    /** still in its first age so late (seconds): the next one comes before more people and before the army */
+    ageBy?: number
 }
 const TUNING: Record<AiLevel, Tuning> = {
     easy: {villagers: [14, 20, 26, 30], firstWave: 660, interval: 300, waveSize: 5, growth: 2, ageAt: [12, 18, 24], towers: 0, reaction: 0.6},
@@ -140,15 +142,18 @@ function think(w: World, p: number, s: AiState, tune: Tuning) {
     // comes first: else all food goes into wave after wave, and it never gets on)
     // (a town that has lost half its villagers feeds itself and grows again before anything else)
     const weak = !!tune.makesDo && me.age > 0 && folk.length < tune.villagers[me.age] * 0.5
-    const arming = !weak && tune.arm !== undefined && (me.age > 0 || s.waveSize === tune.waveSize && s.nextWave === tune.firstWave) && !s.attacking && w.time > s.nextWave - tune.arm && army.length < s.waveSize
+    const due = tune.ageBy !== undefined && me.age === 0 && w.time > tune.ageBy && folk.length >= tune.ageAt[0] * 0.55
+    const arming = !weak && !due && tune.arm !== undefined && (me.age > 0 || s.waveSize === tune.waveSize && s.nextWave === tune.firstWave) && !s.attacking && w.time > s.nextWave - tune.arm && army.length < s.waveSize
     // (and nowhere to train them: all wood is kept for a yard, but for a house when there is no room)
     const yard = arming && count('barracks') === 0
     // ── Villagers
     const vilTarget = tune.villagers[me.age]
     const hallQueue = hall?.queue.filter(j => j.kind === 'unit').length ?? 0
     // (villagers wait for the soldiers only while there is not food for both)
-    if (!(arming && folk.length >= vilTarget * 0.6 && me.res.food < 130) && hall?.done && folk.length + hallQueue < vilTarget && hallQueue < 2 && me.pop < me.popCap) w.command({c: 'train', p, building: hall.id, unit: 'folk'})
-    if (hall?.done && w.time > 20 && !units.some(u => u.type === 'pathfinder') && (w.time < 900 || !!tune.turns && s.thinks % 60 === 0) && me.res.food > 300 && hallQueue < 1) w.command({c: 'train', p, building: hall.id, unit: 'pathfinder'})
+    // (nor while it saves for the age that is due: with just enough for it, a villager was bought first, over and over)
+    const saves = due && w.ageProgress(p).have >= w.numbers.AGES[1].needs && !hall?.queue.some(j => j.id.startsWith('age'))
+    if (!saves && !(arming && folk.length >= vilTarget * 0.6 && me.res.food < 130) && hall?.done && folk.length + hallQueue < vilTarget && hallQueue < 2 && me.pop < me.popCap) w.command({c: 'train', p, building: hall.id, unit: 'folk'})
+    if (!due && hall?.done && w.time > 20 && !units.some(u => u.type === 'pathfinder') && (w.time < 900 || !!tune.turns && s.thinks % 60 === 0) && me.res.food > 300 && hallQueue < 1) w.command({c: 'train', p, building: hall.id, unit: 'pathfinder'})
 
     // houses ahead of the cap
     const producing = mine.filter(b => b.done && w.numbers.BUILDINGS[b.type].trains).length
@@ -188,6 +193,8 @@ function think(w: World, p: number, s: AiState, tune: Tuning) {
     // (the first soldiers are ore as much as food: enough hands for those that are missing)
     if (arming && me.res.ore < 20 * (s.waveSize - army.length)) split.ore += 0.22
     if (yard) split.wood += 0.25
+    // (wood lies about and there is nothing to eat: from the woods to the fields)
+    if (tune.makesDo && me.res.food < 120 && me.res.wood > 160) { split.food += 0.3; split.wood *= me.res.wood > 320 ? 0.2 : 0.5 }
     const none = (r: Res) => !!tune.makesDo && r !== 'food' && !reach(w, p, r, home)
     for (const r of RESOURCES) if (none(r)) split[r] = 0
     // a big pile wants fewer hands, an empty store more (wood is always wanted: houses, fields, buildings)
@@ -256,7 +263,7 @@ function think(w: World, p: number, s: AiState, tune: Tuning) {
     // ── The ages: what the advance needs, then the advance
     const plan = (tune.plan ?? AGE_BUILDINGS)[me.age]
     const prog = w.ageProgress(p)
-    const vilOk = folk.length >= tune.ageAt[Math.min(2, me.age)]
+    const vilOk = due || folk.length >= tune.ageAt[Math.min(2, me.age)]
     if (me.age < 3) {
         for (const t of yard ? [] : plan) {
             if (count(t) > 0) continue
@@ -312,7 +319,7 @@ function think(w: World, p: number, s: AiState, tune: Tuning) {
         }
         const counters = pickUnits(w, p, s)
         // what the next age needs is kept back while saving (unless the enemy is at the gate)
-        const keep: Cost = saving && !underThreat && !arming ? reserveFor(w, p, plan, count) : {}
+        const keep: Cost = saving && (!underThreat || due && army.length >= 3) && !arming ? reserveFor(w, p, plan, count) : {}
         // a town short of its Folk keeps their food back, and a fallow field's seed (soldiers bought with the last food
         // starved two towns that had lost their villagers: neither could grow back, and the war went on for an hour)
         if (folk.length < vilTarget * (arming ? 0.5 : 0.85)) keep.food = Math.max(keep.food ?? 0, 60)

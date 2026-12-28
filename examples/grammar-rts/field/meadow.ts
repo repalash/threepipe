@@ -52,7 +52,7 @@ function spots(cell: number, k: number, some: number, large: [number, number]) {
 
 export interface Meadow {data: Uint8Array, n: number, /** how high the grass is without what stands on it */ grown: Uint8Array, /** how much it is under trees (0 … 1) */ wood: Float32Array, size: number}
 /** The picture of it: `height` of the land, where the trees are (their places and how far their crowns reach) */
-export function meadowMap(size: number, height: Outline, like: MeadowLike, trees: [x: number, z: number, r: number][]): Meadow {
+export function meadowMap(size: number, height: Outline, like: MeadowLike, trees: [x: number, z: number, r: number][], /** where all is in flower, and where no earth lies bare */ gardens: [x: number, z: number, r: number][] = [], calm: [x: number, z: number, r: number][] = []): Meadow {
     const n = Math.round(size) + 1, half = size / 2, h = new Float32Array(n * n), data = new Uint8Array(n * n * 4), wood = new Float32Array(n * n), edge = new Float32Array(n * n)
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) h[j * n + i] = height(i - half, j - half)
     const about = mean(h, n, 7), wide = mean(h, n, 24)
@@ -67,11 +67,14 @@ export function meadowMap(size: number, height: Outline, like: MeadowLike, trees
         lush = 0.5 + (Math.min(1, Math.max(0, lush)) - 0.5) * like.tones
         const [f, which] = drift(x, z), [b] = bald(x, z), [t] = high(x, z), open = 1 - wood[k]
         const flowers = Math.max(smooth(0.02, 0.6, f) * (0.35 + 0.65 * noise(x / 2.7, z / 2.7, 11)), 0.11 * like.flowers * smooth(0.5, 0.75, noise(x / 17, z / 17, 13))) * open, bare = smooth(0.05, 0.4, b) * (1 - smooth(0.55, 0.8, lush)) * (1 - edge[k])
+        const loved = gardens.reduce((m, [gx, gz, r]) => Math.max(m, 1 - Math.hypot(x - gx, z - gz) / r), 0), quiet = calm.some(([gx, gz, r]) => Math.hypot(x - gx, z - gz) < r)
         const tall = Math.max(edge[k] * (0.45 + 0.75 * noise(x / 3, z / 3, 12)), smooth(0.05, 0.6, t) * (0.55 + 0.5 * lush) * open)
         data[k * 4] = lush * 255
-        data[k * 4 + 1] = flowers * 255
-        data[k * 4 + 2] = (Math.floor(which * FLOWERS.length) + 0.5) / FLOWERS.length * 255
-        data[k * 4 + 3] = 255 * (bare > 0.02 ? USUAL * (1 - bare) : USUAL + (1 - USUAL) * Math.min(1, tall))
+        // (a garden's are of many kinds, side by side)
+        const many = loved > 0 ? smooth(0, 0.45, loved) * (0.45 + 0.55 * noise(x / 1.6, z / 1.6, 21)) * open : 0, kind = many > flowers ? hash(Math.floor(x / 2), Math.floor(z / 2), 22) : which
+        data[k * 4 + 1] = Math.max(flowers, many) * 255
+        data[k * 4 + 2] = (Math.floor(kind * FLOWERS.length) + 0.5) / FLOWERS.length * 255
+        data[k * 4 + 3] = 255 * (bare > 0.02 && !quiet ? USUAL * (1 - bare) : USUAL + (1 - USUAL) * Math.min(1, tall))
     }
     // (a drift's kind reaches past its edge: so no other kind shows between two)
     const kinds = data.slice()

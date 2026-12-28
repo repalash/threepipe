@@ -73,8 +73,8 @@ export class Fight {
             m[0].setMatrixAt(n[0]++, m4.compose(at, turn, new Vector3(w + 0.07 * k, h + 0.07 * k, 1)))
             m[low].setMatrixAt(n[low]++, m4.compose(at.addScaledVector(right, -w * (1 - share) / 2), turn, new Vector3(Math.max(0.001, w * share), h, 1)))
         }
-        for (const p of [...people, ...foes]) if (p.why !== 'sheltering-rule.2' && p.health < 0.999 && (time - p.hitAt < 7 || picked.includes(p.id) || p.foe)) put(p.x, height(p.x, p.z) + (p.kind === 'rider' || p.kind === 'scout' ? 3.1 : 2.3), p.z, 0.9, p.health)
-        for (const h of houses) if (h.done && h.health < 0.995 && (time - h.hitAt < 7 || h.id === house)) put(h.x, height(h.x, h.z) + (h.type === 'hall' ? 13 : h.type === 'wall' ? 3.2 : 7), h.z, h.type === 'wall' ? 1.4 : 3.4, h.health)
+        for (const p of [...people, ...foes]) if (p.why !== 'sheltering-rule.2' && (picked.includes(p.id) || p.health < 0.999 && (time - p.hitAt < 7 || p.foe))) put(p.x, height(p.x, p.z) + (p.kind === 'rider' || p.kind === 'scout' ? 3.1 : 2.3), p.z, 0.9, p.health)
+        for (const h of houses) if (h.done && (h.id === house || h.health < 0.995 && time - h.hitAt < 7)) put(h.x, height(h.x, h.z) + (h.type === 'hall' ? 13 : h.type === 'wall' ? 3.2 : 7), h.z, h.type === 'wall' ? 1.4 : 3.4, h.health)
         for (const [k, m] of [this._back, this._bar, this._low].entries()) { m.count = n[k]; m.visible = n[k] > 0; m.instanceMatrix.needsUpdate = true }
     }
 
