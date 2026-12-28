@@ -170,7 +170,7 @@ Each step ends with something to use, and a check that decides if it is done. Th
 |---|---|---|
 | **1** | **Compare the bases.** A MetaHuman, GNM and our head through our renderer: same light, same camera, still and in motion. Look and time | A page with all three, and a decision on the default |
 | **2** | **Split the packages.** Done. Studio plugins to `webgi-plugins`, `Face` to the creator, no import from rendering to the rest | The demos look the same, checked with pictures |
-| **3** | **Character file and `CharacterPlugin`.** Works; open: a comparison of the finished picture on a GPU. Export with hair, load without the creator | A person saved in Face Maker opens in an empty page in 5 lines, and looks the same |
+| **3** | **Character file and `CharacterPlugin`.** Done. Export with hair, load without the creator | A person saved in Face Maker opens in an empty page in 5 lines, and looks the same |
 | **4** | **Real time.** Levels of detail, hair cards, cheaper skin and shadows. Phones too | The Hero column is measured, not a target |
 | **5** | **Mouth and expressions.** Teeth, gums, tongue, `MouthPlugin` for wet surfaces; the common 52 expressions; better ears and nostrils | A person says a sentence, close up |
 | **6** | **Creator tools.** Drag the face, hair brushes, skin brush. `examples/character-creator` | Someone else builds a small creator from the docs alone |
