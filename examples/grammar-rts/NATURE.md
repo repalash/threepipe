@@ -40,6 +40,19 @@ how they lie, and the rule is what nature did there. `items/formations.ts`; each
 | Hares | singly in the meadow, quick, little food |
 | Ducks, fish | on ponds, in shoals; need water and a boat or a net |
 
+## Painted from the ground, not placed (trial, 2026-12-28)
+Palash: painted from the base, different parts combined with parameters, not single elements put at places. `items/painted.ts`; seen in
+pictures only, not in the game. The ways in the tables above become settings of one brush.
+
+- **The brush says where and how much, the kind of rock says the rest:** height, layers, block size, lean, rough, broken, worn, moss.
+- **One body:** high and large blocks inside, broken at its edge, loose stones beyond. Two strokes that touch grow together.
+- **Joints, layers and veins run one way through all of it.** Ore is a share of a rock, not a thing of its own.
+- **Each block belongs to its place:** painting more never changes what stands; digging takes blocks away and shows what is inside.
+- **Thickets the same way:** elder in the middle, bramble round it, strawberries at the edge.
+- Costs: 5,000 to 20,000 triangles a body. A thicket takes about half a second to make: too slow to paint with, to be made in parts.
+- Open: how villagers walk round it and how much is in it (count of blocks), its simple far version, grass and earth in its cracks,
+  the ore's orange is too loud, saving (the strokes only).
+
 ## Next, in this order
 1. **The map puts them where they belong**, by slope, height, water and wood (the tables above). So far they are in the sandbox only.
 2. **They are used up in sight:** a crag becomes a quarry face with cut blocks, a vein an open cut, a bush loses its berries and gets them again.

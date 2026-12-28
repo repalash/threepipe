@@ -13,8 +13,10 @@ type R = () => number
 const HOST = '#aaa3a8', DARK = '#6d6a78', PALE = '#cbbfae', VEIN = '#d9822f', RUST = '#9c5236', SHINE = '#ffd055', MOSS = new Color('#6f9a3a')
 
 /** pieces put together: all of one material, each with a colour of its own */
-class Rocks {
+export class Rocks {
     private _all: Mesh[] = []
+    /** the next piece is always this one, whatever else is there (painted.ts) */
+    next: number | null = null
     constructor(readonly r: R, private _seed: number) {}
     private _put(g: BufferGeometry, colour: string, at: number[], size: number[], turn: number[], moss = 0) {
         const c = new Color(colour), p = g.attributes.position.count, was = g.attributes.color, m = new Matrix4().compose(new Vector3(...at), new Quaternion().setFromEuler(new Euler(turn[0] ?? 0, turn[1] ?? 0, turn[2] ?? 0, 'YXZ')), new Vector3(...size)), out = new Float32Array(p * 3)
@@ -27,7 +29,7 @@ class Rocks {
         this._all.push(new Mesh(g, stuff()))
     }
     /** a broken block: its middle, its width, height and depth, turned */
-    block(at: number[], size: number[], turn: number[] = [], colour = HOST, moss = 0) { this._put(block(701 + this._seed * 31 + this._all.length * 13), colour, at, size, turn, moss) }
+    block(at: number[], size: number[], turn: number[] = [], colour = HOST, moss = 0) { this._put(block(this.next ?? 701 + this._seed * 31 + this._all.length * 13), colour, at, size, turn, moss) }
     /** a stone that water or ice has rounded; `square`: a block whose corners the weather took (1: a ball) */
     round(at: number[], size: number[], turn: number[] = [], colour = HOST, moss = 0, square = 1) {
         const g = new IcosahedronGeometry(0.5, 3), p = g.attributes.position, a = this.r() * 6, b = this.r() * 6
