@@ -15,6 +15,26 @@ try {
     page.on('pageerror', e => console.log('error', e.message.slice(0, 200)))
     await page.goto((process.env.BASE ?? 'http://9231.threepipe.aibox.localhost/') + 'examples/grammar-rts/items/index.html?clean=1&view=item&item=field')
     await page.waitForFunction(() => window.__items?.shown, null, {timeout: 60000, polling: 100})
+    // the ways stone, ore and berries lie (items/formations.ts), and three of each kind together:  pictures.mjs forms
+    if (process.argv[2] === 'forms') {
+        const all = await page.evaluate(async() => {
+            const {FORMS, formation} = await import(new URL('./formations.js', location.href).href), taken = {}, {alone} = window.__items
+            const take = (id, o) => { if (!alone.show({id, name: id, kind: 'model', settings: {}}, o)) throw new Error('nothing to see of ' + id); taken[id] = alone.picture() }
+            for (const kind in FORMS) {
+                for (const form of FORMS[kind]) take(`${kind}-${form}`, formation(kind, form, 0).o)
+                const three = FORMS[kind].slice(0, 3).map((form, k) => { const {o} = formation(kind, form, 1); o.position.set((k - 1) * 3.4, 0, k === 1 ? -2 : 0.6); return o })
+                three[0].add(...three.slice(1).map(o => { o.position.sub(three[0].position); return o }))
+                three[0].position.set(0, 0, 0)
+                take(kind + '-all', three[0])
+            }
+            return taken
+        })
+        for (const id in all) writeFileSync(new URL(id + '.jpg', out), Buffer.from(all[id].split(',')[1], 'base64'))
+        console.log(Object.keys(all).length + ' pictures of the ways things lie')
+        process.exitCode = 0
+        await browser.close()
+        process.exit()
+    }
     const all = await page.evaluate(() => window.__items.ids), ids = process.argv.length > 2 ? process.argv.slice(2) : all
     let bytes = 0
     for (const id of ids) {

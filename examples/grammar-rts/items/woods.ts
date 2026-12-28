@@ -3,6 +3,7 @@ import {deerShapes, poseDeer} from '../view/units.js'
 import {shownIn, sight} from '../field/squares.js'
 import {bushOf, crownsOf, leaves, rocksOf, treeOf} from './general.js'
 import {deerSkins, oreRock} from './older.js'
+import {formation} from './formations.js'
 import {sketchOf} from './sketch.js'
 import type {Table} from './table.js'
 
@@ -73,12 +74,14 @@ function grown(o: Object3D, crowns: number[][]): Look {
     for (const c of crowns) { heart(mid, c, 0.82, 2); heart(far, c, 0.95, 1, 1.35) }
     return {levels: [[{geometry: near, material}, ...rest], [{geometry: mesh(mid), material}, ...rest], [{geometry: mesh(far), material}, ...rest], [{geometry: mesh(far), material}]]}
 }
-/** what a thing of the made land looks like: `tree.0` … `ore.2` */
-export async function lookOf(t: Table, kind: string, shape: number): Promise<Look> {
+/** what a thing of the made land looks like: `tree.0` … `ore.2`, or in a way of its own: `stone.ledge.1` (formations.ts) */
+export async function lookOf(t: Table, look: string): Promise<Look> {
+    const [kind, which, more] = look.split('.'), own = more === undefined ? null : formation(kind, which, Number(more)), shape = Number(more ?? which) || 0
+    if (own?.crowns) return grown(own.o, own.crowns)
     const s = other(t, shape * 7)
     if (kind === 'tree') return grown(treeOf(s, 'small-tree'), crownsOf(s, 'small-tree'))
     if (kind === 'berry') { const r = t.number('berry-bush', 'size'); return grown(bushOf(s, 'berry-bush'), [[0, r * 0.62, 0, r * 0.95]]) }
-    const o = kind === 'stone' ? rocksOf(s, 'stone-outcrop') : await oreRock(shape), parts: Part[] = []
+    const o = own ? own.o : kind === 'stone' ? rocksOf(s, 'stone-outcrop') : await oreRock(shape), parts: Part[] = []
     o.updateMatrixWorld(true)
     o.traverse(c => { const m = c as Mesh; if (m.isMesh) parts.push({geometry: moved(m.geometry, m.matrixWorld), material: m.material as Material}) })
     return {levels: [parts, parts, parts, parts]}

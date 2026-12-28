@@ -21,10 +21,10 @@ export const paint = (name: string, s: Surface, vertexColors = false) => {
     return m
 }
 export const leaves = () => paint('Leaf', {kind: KIND.leaf, ref: 0.19}, true), blooms = () => paint('Bloom', {kind: KIND.flower}, true), slabs = () => paint('Paving', {kind: KIND.paving, clean: '#aca2ac'}, true), bark = () => paint('Bark', {kind: KIND.painted, clean: '#a07a62'})
-const group = (...o: Object3D[]) => { const g = new Object3D(); g.add(...o.filter(c => !(c as Mesh).isMesh || (c as Mesh).geometry.attributes.position.count > 0)); return g }
+export const group = (...o: Object3D[]) => { const g = new Object3D(); g.add(...o.filter(c => !(c as Mesh).isMesh || (c as Mesh).geometry.attributes.position.count > 0)); return g }
 
 /** many meshes of one material as one: drawn at once */
-function joined(of: Mesh[]): Mesh {
+export function joined(of: Mesh[]): Mesh {
     const p: number[] = [], n: number[] = [], c: number[] = []
     for (const m of of) {
         m.updateMatrix()

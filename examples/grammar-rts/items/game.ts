@@ -261,9 +261,10 @@ export class Game {
     private _village: Village | null = null
     private _later = 0
     private _replant() { cancelAnimationFrame(this._later); this._later = requestAnimationFrame(() => { this._plant(); this._open(); this._clear(); this._viewer.renderManager.resetShadows(); this._viewer.setDirty() }) }
+    private async _lookFor(k: string) { const [kind, id, n] = k.split('.'); return kind === 'tree' && WILD.includes(id) ? speciesLook(pageViewer(), speciesOf(this._table, id, Number(n ?? 0))) : lookOf(this._table, k) }
     /** the land's things for the sandbox: one more, one less */
-    readonly nature: Nature & {/** the looks of these kinds of trees are loaded, whatever their shape: then what is planted is there at once */ ready(species: string[]): Promise<void>, again(): void, sized(part: number, size: number): void, species(): string[]} = {
-        ready: async species => { await Promise.all(species.flatMap(id => [0, 1, 2, 3].map(async n => { const k = `tree.${id}.${n}`; if (!this._looks.has(k)) this._looks.set(k, await speciesLook(pageViewer(), speciesOf(this._table, id, n))) }))) },
+    readonly nature: Nature & {/** the looks of these kinds of trees are loaded, whatever their shape: then what is planted is there at once */ ready(ids: string[], kind?: Gives): Promise<void>, again(): void, sized(part: number, size: number): void, species(): string[]} = {
+        ready: async(ids, kind = 'tree') => { await Promise.all(ids.flatMap(id => (kind === 'tree' ? [0, 1, 2, 3] : [0, 1, 2]).map(async n => { const k = `${kind}.${id}.${n}`; if (!this._looks.has(k)) this._looks.set(k, await this._lookFor(k)) }))) },
         again: () => { this._own(); this._replant() },
         sized: (k, size) => { const own = this._own(), w = this._wild.get(k); own.given[k].size = size; if (w) w.size = size; this._replant() },
         stands: (x, z) => STOOD.filter(id => this.has(id)).flatMap(id => this._all(id).map((p, k) => ({key: id + ':' + k, place: p}))).find(o => Math.hypot(o.place[0] - x, o.place[1] - z) < 6) ?? null,
@@ -282,13 +283,13 @@ export class Game {
             own.given.push(g)
             own.stands.push(k)
             this._given = own.stands
-            if (g.kind === 'tree' && this._wild.size) {
+            if (g.look || g.kind === 'tree' && this._wild.size) {
                 // (of the species asked for, else of the one that stands nearest)
                 let near = Infinity, like = ''
-                if (!g.look) for (const [n, w] of this._wild) { const o = own.given[n], d = Math.hypot(o.x - g.x, o.z - g.z); if (d < near) { near = d; like = w.look } }
-                const w = {look: g.look ? 'tree.' + g.look : like, size: g.size}
+                if (!g.look) for (const [n, w] of this._wild) if (w.look.startsWith('tree')) { const o = own.given[n], d = Math.hypot(o.x - g.x, o.z - g.z); if (d < near) { near = d; like = w.look } }
+                const w = {look: g.look ? g.kind + '.' + g.look : like, size: g.size}
                 this._wild.set(k, w)
-                if (!this._looks.has(w.look)) { void speciesLook(pageViewer(), speciesOf(this._table, w.look.split('.')[1], Number(w.look.split('.')[2] ?? 0))).then(l => { this._looks.set(w.look, l); this._replant() }); return k }
+                if (!this._looks.has(w.look)) { void this._lookFor(w.look).then(l => { this._looks.set(w.look, l); this._replant() }); return k }
             }
             this._replant()
             return k
@@ -694,7 +695,7 @@ export class Game {
             // (what is to stand comes meanwhile; the woods as soon as all their kinds are there)
             // (of the wild ones first the young shape, for all of its kind: a wood stands at once; the grown ones take their place as they come)
             const wild = [...need].filter(k => !this._looks.has(k) && WILD.includes(k.split('.')[1])), load = async(k: string, shape: number) => speciesLook(pageViewer(), speciesOf(t_, k.split('.')[1], shape)), planted = () => { if (me === this._turn) this._plant() }
-            woods = Promise.all([...need].filter(k => !this._looks.has(k)).map(async k => { const [kind, which] = k.split('.'); this._looks.set(k, wild.includes(k) ? await load(k, 0) : await lookOf(t_, kind, Number(which))) })).then(planted)
+            woods = Promise.all([...need].filter(k => !this._looks.has(k)).map(async k => { this._looks.set(k, wild.includes(k) ? await load(k, 0) : await lookOf(t_, k)) })).then(planted)
             const grown = wild.filter(k => k.split('.')[2])
             // (on a slow line they would keep the town waiting)
             const stands = async() => { while (this.has('town-centre') && !bare && !world && !this._things.get('town-centre')?.children[0]?.children.length && me === this._turn) await new Promise(r => setTimeout(r, 150)) }

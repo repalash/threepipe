@@ -17,14 +17,14 @@
 | V2 | Ruins and variety like https://x.com/neilsonks/status/2134851654788985096: note for the pass over all ages; check that our grammar system can do it, not by making every asset by hand | open |
 | D1 | The plan from huts to robots and all research so far, documented, with an index | open |
 
-## Second round (2026-12-29, on 0.3.52)
+## Second round (2026-12-28, on 0.3.52)
 
 | | What | State |
 |---|---|---|
 | T1 | Sand cannot be painted where a building's lot is | done: a lot is the land's own ground now, its yard is painted on it |
 | T2 | Painted trees flicker about a second later, all at once | done: a fallen tree stays until the wood draws it |
-| T3 | What do the food, wood and stone sliders do? | open |
-| T4 | Icons for the ground's brushes | open |
-| T5 | Boats, a dock and the like, to place | open |
-| T6 | The bar changes its width with every tab: a better interface | open |
-| T7 | Stone, ore, animals and berries as varied as trees: how do they occur in nature, and what would one see | open |
+| T3 | What do the food, wood and stone sliders do? | done: they are what your town owns; now under *Your stores*, each with its sign |
+| T4 | Icons for the ground's brushes | done: a drawing of what each does, in groups |
+| T5 | Boats, a dock and the like, to place | in the catalog, not in the game: `NATURE.md`, *Water things*; next |
+| T6 | The bar changes its width with every tab: a better interface | done: one size in every tab, the settings always at the right; nature in five kinds |
+| T7 | Stone, ore, animals and berries as varied as trees: how do they occur in nature, and what would one see | design in `NATURE.md`; 8 ways for stone, 4 for ore, 4 for berries to try in the sandbox; the map and animals open |

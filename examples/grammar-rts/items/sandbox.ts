@@ -8,6 +8,7 @@ import {BUILT, ITEM_OF, type Kind} from '../play/match.js'
 import type {BuildingType} from '../sim/defs.js'
 import {icon} from '../ui/icons.js'
 import {BrushMark} from './brush.js'
+import {FORMS} from './formations.js'
 import type {Game} from './game.js'
 import {capture} from './hands.js'
 import type {Table} from './table.js'
@@ -17,10 +18,24 @@ import type {Table} from './table.js'
 // all that can be added, and the ground's brushes. Every step can be taken back. "Play on" and the game goes on from there.
 
 type Tab = 'build' | 'nature' | 'people' | 'ground' | 'sky'
-const TABS: [Tab, string, string][] = [['build', 'Buildings', 'house'], ['nature', 'Nature', 'wood'], ['people', 'People', 'pop'], ['ground', 'Ground', 'compass'], ['sky', 'Time and stores', 'clock']]
+const TABS: [Tab, string, string][] = [['build', 'Buildings', 'house'], ['nature', 'Nature', 'wood'], ['people', 'People', 'pop'], ['ground', 'Ground', 'compass'], ['sky', 'Time', 'clock']]
 const PEOPLE: Kind[] = ['villager', 'scout', 'axe-fighter', 'spear-fighter', 'archer', 'rider', 'battering-ram', 'stone-thrower']
 /** the ground's brushes, and the colour of what each brings */
-const GROUND: [Tool, string][] = [['raise', 'Raise'], ['dig', 'Dig'], ['terrace', 'Terrace'], ['pond', 'Pond'], ['stream', 'Stream'], ['road', 'Road'], ['path', 'Path'], ['sand', 'Sand'], ['grass', 'Grass'], ['sow', 'Wheat'], ['cut', 'Reap']]
+const GROUND: [Tool, string][][] = [[['raise', 'Raise'], ['dig', 'Dig'], ['terrace', 'Terrace']], [['pond', 'Pond'], ['stream', 'Stream']], [['grass', 'Grass'], ['sand', 'Sand'], ['path', 'Path'], ['road', 'Road']], [['sow', 'Wheat'], ['cut', 'Reap']]]
+/** each brush drawn: what the ground is like after it */
+const DRAWING: Record<Tool, string> = {
+    raise: '<path d="M2 25c6 0 8-13 14-13s8 13 14 13v5H2z" fill="#6fae3f"/><path d="M16 9V2m-3.5 3.5L16 2l3.5 3.5" class="l"/>',
+    dig: '<path d="M2 15h6c3 0 4 10 8 10s5-10 8-10h6v15H2z" fill="#a9713f"/><path d="M2 15h6l1.500 2.500H2zM30 15h-6l-1.500 2.500H30z" fill="#6fae3f"/><path d="M16 3v12m-3.500-3.500L16 15l3.500-3.500" class="l"/>',
+    terrace: '<path d="M2 30V22h9v-7h9V8h10v22z" fill="#a9713f"/><path d="M2 20h9v3H2zM11 13h9v3h-9zM20 6h10v3H20z" fill="#6fae3f"/>',
+    pond: '<path d="M2 12h28v18H2z" fill="#6fae3f"/><ellipse cx="16" cy="20.500" rx="11" ry="6.500" fill="#e9d3a0"/><ellipse cx="16" cy="20.500" rx="9" ry="5" fill="#38a9dc"/><path d="M11 20c1.500-1 3-1 4.500 0s3 1 4.500 0" class="w"/>',
+    stream: '<path d="M2 4h28v26H2z" fill="#6fae3f"/><path d="M20 4c-9 6 7 9-1 15-4 3-9 5-9 11h9c0-4 5-5 8-9 5-8-9-9 1-17z" fill="#38a9dc"/><path d="M20 9c-1 3 4 5 3 9M17 23c-2 2-3 3-3 5" class="w"/>',
+    road: '<path d="M2 4h28v26H2z" fill="#6fae3f"/><path d="M12 4h8l5 26H7z" fill="#8f8a80"/><path d="M12.500 5h3v5h-3.600zM17 5h2.600l.8 5H17zM11.200 11.500h5.600v6H10zM18.300 11.500h2.500l1.100 6h-3.600zM9.700 19h4l-.3 9H8zM15.200 19h7l1.700 9h-9z" fill="#dcd8ce"/>',
+    path: '<path d="M2 4h28v26H2z" fill="#6fae3f"/><path d="M19 4c3 7-9 8-7 15 1 4-2 7-4 11h9c1-4 4-6 3-11-1-6 8-8 5-15z" fill="#b98a55"/>',
+    sand: '<path d="M2 4h28v26H2z" fill="#6fae3f"/><path d="M6 11c5-5 9 0 14-2s8 4 7 9 1 9-6 9-8-1-13-1-6-10-2-15z" fill="#f0d592"/><path d="M10 15c2-1 4-1 6 0M15 21c2-1 5-1 7 0M9 21h.01M21 14h.01" stroke="#c9a55a" stroke-width="1.600" stroke-linecap="round" fill="none"/>',
+    grass: '<path d="M2 23h28v7H2z" fill="#6fae3f"/><path d="M6 24c0-6-1-9-3-12 5 2 6 7 6 12zM13 24c-1-8 0-13 3-19 2 7 2 13 0 19zM22 24c0-6 2-10 6-13-1 5-2 9-2 13z" fill="#4f9430"/>',
+    sow: '<path d="M2 25h28v5H2z" fill="#a9713f"/><path d="M8 26V13M16 26V9M24 26V13" stroke="#c99a22" stroke-width="1.800" fill="none"/><path d="M8 5l2.600 4.500L8 16 5.400 9.500zM16 2l2.800 5L16 14l-2.800-7zM24 5l2.600 4.500L24 16l-2.600-6.500z" fill="#f2c230"/>',
+    cut: '<path d="M2 25h28v5H2z" fill="#a9713f"/><path d="M4 25v-4M8 25v-5M12 25v-4" stroke="#d9b548" stroke-width="1.800" fill="none"/><path d="M27 13C24 4 13 2 7 9c6-3 13-2 15 6z" fill="#8d979c"/><path d="M23.500 14l4 9" stroke="#7a4a26" stroke-width="3" stroke-linecap="round" fill="none"/>',
+}
 const title = (id: string) => id.replace(/-/g, ' ').replace(/^./, c => c.toUpperCase())
 const make = (tag: string, cls = '', ...inner: (Node | string)[]) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...inner); return e }
 const sign = (k: string) => { const s = make('i', 's-sign'); s.innerHTML = icon(k); return s }
@@ -28,10 +43,18 @@ const COLOURS: Record<Tool, string> = {raise: '#ffd94a', dig: '#c98a4a', terrace
 /** drawn as a line, and made when it is finished */
 const DRAWN: Tool[] = ['stream', 'pond', 'terrace']
 const picture = (id: string) => new URL(`pictures/${id}.jpg`, import.meta.url).href
-/** `looks`: kinds of trees; more than one are mixed */
+/** `looks`: kinds of trees, or ways a stone lies (formations.ts); more than one are mixed */
 type Adds = {type: BuildingType} | {kind: Kind} | {grows: Gives, looks: string[]}
 /** the next plant, as it hangs there and as it will stand */
 interface Next {look: string, shape: number, size: number, turn: number}
+/** what grows and lies there, and a small drawing of each */
+const NATURE: [Gives, string, string][] = [
+    ['tree', 'Trees', '<path d="M14.500 20h3v9h-3z" fill="#8a5a33"/><circle cx="16" cy="13" r="9.500" fill="#5da03a"/><circle cx="12.500" cy="10.500" r="4" fill="#7fc04f"/>'],
+    ['stone', 'Stone', '<path d="M3 26l4-11 7-6 8 2 6 8 1 7z" fill="#aaa3a8"/><path d="M7 15l7-6 8 2-6 5z" fill="#d3ced2"/>'],
+    ['ore', 'Ore', '<path d="M3 26l4-11 7-6 8 2 6 8 1 7z" fill="#8a8490"/><path d="M12 26l3-9-2-7 6 0-1 8 2 8z" fill="#e08a2c"/><path d="M23 17l2 3-2 3-2-3z" fill="#ffc94d"/>'],
+    ['berry', 'Berries', '<path d="M4 24c0-10 5-14 12-14s12 4 12 14z" fill="#5da03a"/><g fill="#e0364f"><circle cx="11" cy="17" r="2.600"/><circle cx="18" cy="14" r="2.600"/><circle cx="21" cy="20" r="2.600"/><circle cx="14.500" cy="21.500" r="2.600"/></g>'],
+    ['deer', 'Deer', '<path d="M7 27V17l3-3h9l3-5 5 2-2 4-3 2v10h-2.500v-7h-9v7z" fill="#a8713f"/><path d="M22 9c-3-1-4-3-4-6M23 9c1-2 3-3 3-6" stroke="#8a6a45" stroke-width="1.600" fill="none"/>'],
+]
 /** so near to each other they are painted (metres), at the thickest */
 const APART: Record<Gives, number> = {tree: 2.6, berry: 2.4, stone: 4, ore: 4, deer: 4}
 
@@ -50,6 +73,8 @@ export class Sandbox {
     private _thick = 0.6
     private _clears = false
     private _next: Next | null = null
+    /** which of nature's things are shown */
+    private _kind: Gives = 'tree'
     /** where the pointer is on the ground */
     private _on: {x: number, z: number} | null = null
     private _brush: BrushMark
@@ -277,7 +302,7 @@ export class Sandbox {
         const r = Math.random(), look = a.looks[Math.floor(Math.random() * a.looks.length)] ?? '', kind = a.grows === 'tree' ? r < 0.14 ? 0 : r > 0.88 ? 3 : r < 0.5 ? 1 : 2 : Math.floor(r * 3)
         return {look, shape: kind, size: +(a.grows !== 'tree' ? 0.85 + Math.random() * 0.4 : kind === 0 ? 0.36 + Math.random() * 0.26 : kind === 3 ? 1.12 + Math.random() * 0.18 : 0.82 + Math.random() * 0.36).toFixed(2), turn: +(Math.random() * 6.28).toFixed(2)}
     }
-    private _looked(n: Next) { const a = this._adds as {grows: Gives}; return a.grows === 'tree' ? `tree.${n.look}.${n.shape}` : `${a.grows}.${n.shape}` }
+    private _looked(n: Next) { const a = this._adds as {grows: Gives}; return n.look ? `${a.grows}.${n.look}.${n.shape}` : `${a.grows}.${n.shape}` }
     /** what one is about to put down hangs from the pointer there */
     private _hover({x, z}: {x: number, z: number}) {
         const a = this._adds, {game} = this._d
@@ -322,7 +347,7 @@ export class Sandbox {
         let r: number | string
         if ('type' in a) r = this._edit.build(a.type, x, z, this._turn, this._owner, game.town.seed)
         else if ('kind' in a) r = this._edit.person(a.kind, x, z, this._owner, this._angle0)
-        else { const n = this._next ?? this._roll()!; r = this._edit.room(x, z, 1.2) ?? this._edit.grow(a.grows, x, z, n.shape, a.grows === 'tree' ? n.look + '.' + n.shape : undefined, n.size, n.turn); if (typeof r === 'number') this._next = null }
+        else { const n = this._next ?? this._roll()!; r = this._edit.room(x, z, 1.2) ?? this._edit.grow(a.grows, x, z, n.shape, n.look ? n.look + '.' + n.shape : undefined, n.size, n.turn); if (typeof r === 'number') this._next = null }
         this._did(r)
         // (the next one hangs there once the pointer goes on)
         if (typeof r === 'number') { this._put++; if ('type' in a) game.site(null); else this._letGo(r, x, z) }
@@ -345,7 +370,7 @@ export class Sandbox {
         for (let k = 0; k < 24 && n < 2; k++) {
             const w = Math.random() * 6.283, d = Math.sqrt(Math.random()) * r, x = on.x + Math.cos(w) * d, z = on.z + Math.sin(w) * d
             if (this._edit.room(x, z, apart) || !this._d.field.open(x, z)) continue
-            const next = this._roll()!, key = this._looked(next), id = this._edit.grow(a.grows, x, z, next.shape, a.grows === 'tree' ? next.look + '.' + next.shape : undefined, next.size, next.turn), t = this._edit.thing(id)
+            const next = this._roll()!, key = this._looked(next), id = this._edit.grow(a.grows, x, z, next.shape, next.look ? next.look + '.' + next.shape : undefined, next.size, next.turn), t = this._edit.thing(id)
             this._edit.refresh()
             n++
             const what = t?.sort === 'nature' && a.grows !== 'deer' ? game.plant(key, next.size, t.part) : null
@@ -407,7 +432,7 @@ export class Sandbox {
     }
     /** `name`: its picture (then the words are its tip), or none (then the words) */
     private _button(name: string, text: string, f: () => void, on = false, tip = text) { const b = make('button', 's-button', name ? sign(name) : text) as HTMLButtonElement; b.type = 'button'; b.title = tip; b.setAttribute('aria-label', text); b.setAttribute('aria-pressed', String(on)); b.onclick = () => { f(); this._draw() }; return b }
-    private _slide(label: string, v: number, lo: number, hi: number, by: number, f: (v: number) => void, say = (n: number) => String(+n.toFixed(2))) {
+    private _slide(label: string | Node, v: number, lo: number, hi: number, by: number, f: (v: number) => void, say = (n: number) => String(+n.toFixed(2)), done?: () => void) {
         const i = make('input') as HTMLInputElement, o = make('output', '', say(v))
         Object.assign(i, {type: 'range', min: String(lo), max: String(hi), step: String(by), value: String(v)})
         // (at once while it is moved, and all of it one step to take back)
@@ -420,7 +445,7 @@ export class Sandbox {
             mine = this._order.length > n
             this._stirred()
         }
-        i.onchange = () => { mine = false; this._undoable() }
+        i.onchange = () => { mine = false; this._undoable(); done?.() }
         return make('label', 's-slide', make('span', '', label), i, o)
     }
     private _choose<T extends string | number>(label: string, now: T, all: [T, string][], f: (v: T) => void) { return make('div', 's-choose', make('span', '', label), make('div', '', ...all.map(([v, n]) => { const b = make('button', '', n) as HTMLButtonElement; b.type = 'button'; b.setAttribute('aria-pressed', String(v === now)); b.onclick = () => { f(v); this._stirred(); this._draw() }; return b }))) }
@@ -435,10 +460,21 @@ export class Sandbox {
         b.setAttribute('aria-pressed', String(on))
         b.append(i)
         b.onclick = e => { f(e); this._tip.hidden = true; this._draw() }
-        b.onpointerenter = () => { const r = b.getBoundingClientRect(), o = this._root.getBoundingClientRect(); this._tip.textContent = text; this._tip.hidden = false; this._tip.style.transform = `translate(${Math.round(r.left - o.left + r.width / 2)}px, ${Math.round(r.top - o.top - 8)}px) translate(-50%, -100%)` }
+        b.onpointerenter = e => { if (e.pointerType !== 'mouse') return; const r = b.getBoundingClientRect(), o = this._root.getBoundingClientRect(); this._tip.textContent = text; this._tip.hidden = false; this._tip.style.transform = `translate(${Math.round(r.left - o.left + r.width / 2)}px, ${Math.round(r.top - o.top - 8)}px) translate(-50%, -100%)` }
         b.onpointerleave = () => { this._tip.hidden = true }
         return b
     }
+    /** a brush: its drawing, its name under it */
+    private _tool_(t: Tool, name: string, on: boolean, f: () => void) {
+        const b = make('button', 's-brush') as HTMLButtonElement
+        b.type = 'button'
+        b.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true">${DRAWING[t]}</svg>`
+        b.append(make('span', '', name))
+        b.setAttribute('aria-pressed', String(on))
+        b.onclick = () => { f(); this._draw() }
+        return b
+    }
+    private _kindTile(text: string, svg: string, f: () => void, on: boolean) { const b = this._button('', text, f, on); b.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true">${svg}</svg>`; return b }
     private _tip = make('div', 's-tip')
     private _step(f: () => void) { f(); this._order.push({ground: false}) }
 
@@ -471,34 +507,40 @@ export class Sandbox {
         const take = (a: Adds | null) => { this._tool = null; this._picked = null; this._next = null; this._adds = a; this._hand(null); this._brush.hide() }
         const add = (a: Adds, id: string, text: string) => { const same = JSON.stringify(a) === JSON.stringify(this._adds); return this._tile(id, text, () => take(same ? null : a), same) }
         // (kinds of trees: with Shift or Ctrl held, or once the mix is on, more than one)
-        const trees = d.game.nature.species(), now = this._adds && 'grows' in this._adds && this._adds.grows === 'tree' ? this._adds.looks : []
-        const tree = (id: string) => this._tile(id, title(id.replace(/-tree$/, '')), e => {
+        const kind = this._kind, kinds = kind === 'tree' ? d.game.nature.species() : kind === 'deer' ? [] : FORMS[kind], now = this._adds && 'grows' in this._adds && this._adds.grows === kind ? this._adds.looks : []
+        const one = (id: string) => this._tile(kind === 'tree' ? id : `${kind}-${id}`, title(id.replace(/-tree$/, '')), e => {
             const more = e.shiftKey || e.ctrlKey || e.metaKey || now.length > 1, looks = more ? now.includes(id) ? now.filter(l => l !== id) : [...now, id] : now.includes(id) ? [] : [id]
-            void d.game.nature.ready(looks)
-            take(looks.length ? {grows: 'tree', looks} : null)
+            void d.game.nature.ready(looks, kind)
+            take(looks.length ? {grows: kind, looks} : null)
         }, now.includes(id))
         const whose = sides.length > 1 ? [this._choose('For', this._owner, sides, v => { this._owner = v })] : [], [hour, season] = d.time.get(), s = play.state.stock
         const body: Record<Tab, () => Node[]> = {
             build: () => [...whose, ...BUILT.map(t => add({type: t}, ITEM_OF[t], title(ITEM_OF[t])))],
             nature: () => [
-                this._slide('Brush', this._spread, 0, 30, 1, v => { this._spread = v; this._next = null; this._hand(null); this._brush.hide() }, n => n < 2 ? 'one' : n + ' m'),
-                this._slide('Thick', this._thick, 0, 1, 0.05, v => { this._thick = v }, n => Math.round(n * 100) + '%'),
-                this._button('delete', 'Clear', () => { this._clears = !this._clears; if (this._clears && !(this._adds && 'grows' in this._adds)) take({grows: 'tree', looks: [trees[0]]}); this._hand(null) }, this._clears, 'Take away what grows under the brush'),
-                this._tile('tree-grove', 'All kinds mixed', () => { void d.game.nature.ready(trees); take(now.length === trees.length ? null : {grows: 'tree', looks: [...trees]}) }, now.length > 0 && now.length === trees.length),
-                ...trees.map(tree), add({grows: 'berry', looks: []}, 'berry-bush', 'Berries'), add({grows: 'stone', looks: []}, 'stone-outcrop', 'Stone'), add({grows: 'ore', looks: []}, 'ore-outcrop', 'Ore'), add({grows: 'deer', looks: []}, 'deer', 'Deer')],
+                this._slide('Brush', this._spread, 0, 30, 1, v => { this._spread = v; this._next = null; this._hand(null); this._brush.hide() }, n => n < 2 ? 'one' : n + ' m', () => { this._draw() }),
+                ...this._spread >= 2 ? [this._slide('Thick', this._thick, 0, 1, 0.05, v => { this._thick = v }, n => Math.round(n * 100) + '%')] : [],
+                make('div', 's-kinds', ...NATURE.map(([k, n, svg]) => this._kindTile(n, svg, () => { this._kind = k; take(null) }, k === kind)), this._button('delete', 'Clear', () => { this._clears = !this._clears; if (this._clears && !(this._adds && 'grows' in this._adds)) take({grows: kind, looks: kinds.slice(0, 1)}); this._hand(null) }, this._clears, 'Take away what the brush goes over')), make('i', 's-gap'),
+                ...kinds.length ? [this._tile(kind === 'tree' ? 'tree-grove' : kind + '-all', 'All kinds mixed', () => { void d.game.nature.ready(kinds, kind); take(now.length === kinds.length ? null : {grows: kind, looks: [...kinds]}) }, now.length > 0 && now.length === kinds.length)] : [],
+                ...kinds.map(one), ...kind === 'berry' ? [add({grows: 'berry', looks: []}, 'berry-bush', 'Round bush')] : kind === 'stone' ? [add({grows: 'stone', looks: []}, 'stone-outcrop', 'Pile')] : kind === 'deer' ? [add({grows: 'deer', looks: []}, 'deer', 'Deer')] : []],
             people: () => [...whose, ...PEOPLE.map(k => add({kind: k}, k, title(k)))],
-            ground: () => [...GROUND.map(([t, n]) => this._button('', n, () => { const same = this._tool === t; take(null); this._tool = same ? null : t }, this._tool === t)), this._slide('Width', this._wide, 1, 24, 0.5, v => { this._wide = v }, n => n + ' m')],
+            ground: () => [...GROUND.flatMap((g, k) => [...k ? [make('i', 's-gap')] : [], ...g.map(([t, n]) => this._tool_(t, n, this._tool === t, () => { const same = this._tool === t; take(null); this._tool = same ? null : t }))]), this._slide('Width', this._wide, 1, 24, 0.5, v => { this._wide = v }, n => n + ' m')],
             sky: () => [this._slide('Hour', hour, 0, 24, 0.25, v => d.time.set(v, d.time.get()[1]), n => `${Math.floor(n)}:${String(Math.round(n % 1 * 60)).padStart(2, '0')}`), this._slide('Season', season, 0, 4, 0.05, v => d.time.set(d.time.get()[0], v), n => ['Spring', 'Summer', 'Autumn', 'Winter'][Math.floor(n) % 4]),
-                ...(['food', 'wood', 'stone', 'ore'] as const).map(k => this._slide(title(k), s[k], 0, 5000, 50, v => this._step(() => this._edit.stock(k, v))))],
+                make('div', 's-stores', make('b', '', 'Your stores'), ...(['food', 'wood', 'stone', 'ore'] as const).map(k => this._slide(make('span', 's-of', sign(k), title(k)), s[k], 0, 5000, 50, v => this._step(() => this._edit.stock(k, v)))))],
         }
         // (what is in the hand can be turned: drawn while it is put down, or by this)
-        const turn = this._adds && !this._paints ? [this._button('turn', 'Turn', () => this._quarter(), false, 'Turn it (R), or draw as you put it down')] : []
+        const turn = this._tab === 'build' || this._tab === 'people' || this._tab === 'nature' && this._spread < 2 ? [this._button('turn', 'Turn', () => this._quarter(), false, 'Turn it (R), or draw as you put it down') as HTMLButtonElement] : []
+        for (const b of turn) { b.append(' Turn'); b.disabled = !this._adds }
         const scrolled = this._root.querySelector('.s-list')?.scrollLeft ?? 0
         const tabs = make('div', 's-tabs', ...TABS.map(([k, n, i]) => this._button(i, n, () => { this._tab = k; take(null) }, this._tab === k)))
         // (sliders and choices apart from the things themselves: on a phone they have a row of their own)
         const all = body[this._tab](), sets = (e: Node) => /\bs-(slide|choose)\b/.test((e as HTMLElement).className)
-        this._root.replaceChildren(top, side, this._tips, this._said, make('div', 's-foot', tabs, make('div', 's-set', ...turn, ...all.filter(sets)), make('div', 's-list', ...all.filter(e => !sets(e)))), this._tip)
+        this._root.replaceChildren(top, side, this._tips, this._said, make('div', 's-foot', tabs, make('div', 's-list', ...all.filter(e => !sets(e))), make('div', 's-set', ...all.filter(sets), ...turn)), this._tip)
         this._tip.hidden = true
-        this._root.querySelector('.s-list')!.scrollLeft = scrolled
+        // (a wheel goes along it; where it goes on it fades)
+        const list = this._root.querySelector<HTMLElement>('.s-list')!, ends = () => { list.classList.toggle('before', list.scrollLeft > 4); list.classList.toggle('after', list.scrollLeft < list.scrollWidth - list.clientWidth - 4) }
+        list.scrollLeft = scrolled
+        list.onscroll = ends
+        list.addEventListener('wheel', e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { list.scrollLeft += e.deltaY; e.preventDefault() } }, {passive: false})
+        ends()
     }
 }
