@@ -2,7 +2,7 @@ if (skinActive > 0.) {
     vec4 skinB0 = skinBlurred(vec4(0., 0., 1., 2. / 3.));
     vec4 skinB1 = skinBlurred(vec4(0., 2. / 3., 0.5, 1. / 3.));
     vec4 skinB2 = skinBlurred(vec4(0.5, 2. / 3., 0.5, 1. / 3.));
-    vec3 skinOwn = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse;
+    vec3 skinOwn = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + material.diffuseColor * skinBounced(skinUvTransform.zw + vSkinUv * skinUvTransform.xy, skinAmbient);
     // half of the colour of the skin (its square root) is taken where the light enters, half where it leaves
     vec3 skinSpread = skinWeights[0] * skinOwn + sqrt(material.diffuseColor) * (
         skinWeights[1] * skinB0.rgb / max(skinB0.a, 1e-3) + skinWeights[2] * skinB1.rgb / max(skinB1.a, 1e-3) + skinWeights[3] * skinB2.rgb / max(skinB2.a, 1e-3));

@@ -2,6 +2,7 @@ import {
     AViewerPluginSync,
     BufferAttribute,
     type BufferGeometry,
+    Color,
     DataTexture,
     DoubleSide,
     FloatType,
@@ -35,6 +36,7 @@ import {HairFollow} from './HairFollow'
 import {finish, type Steps} from '../utils/steps'
 import {hairMaterialGLTFExtension, hairStrandsGLTFExtension, restoreHair} from './hairGLTFExtension'
 import {strandsOf} from './strandsOf'
+import {hairTufts} from './hairTufts'
 import {createHairGBufferMaterial, createHairShadowMaterial, type HairUniforms} from './hairDepth'
 import vertPars from './shaders/hair.vert.pars.glsl'
 import vertMain from './shaders/hair.vert.glsl'
@@ -76,9 +78,13 @@ export interface HairSettings {
     width?: number
     /** How much of the light the coat of hair keeps from the roots: 0 for single hairs, 1 for short hair, 3 for thick hair */
     depth?: number
+    /** How much strands that grow together shine as one, with dark gaps to the next ones: 0 for hair that is washed and combed, 1 for thick short hair */
+    tufts?: number
+    /** Colour of what the hair grows on. Light from there warms the hair, most of all grey hair. Black for hair on nothing */
+    underColor?: string | number
 }
 
-export const HAIR_DEFAULTS: Required<HairSettings> = {roughness: 0.35, scatter: 0.6, specular: 1, minWidth: 0.3, movingMinWidth: 0.6, width: 1, depth: 1}
+export const HAIR_DEFAULTS: Required<HairSettings> = {roughness: 0.35, scatter: 0.6, specular: 1, minWidth: 0.3, movingMinWidth: 0.6, width: 1, depth: 1, tufts: 0.7, underColor: '#c98f78'}
 
 const HAIR_WIDTH = 2048
 /** Smallest share of the strands that is drawn, as in hair.vert.glsl */
@@ -117,6 +123,7 @@ export function *createHairGeometrySteps(strands: HairStrands): Steps<InstancedB
         if (strands.counts[i] !== row) row = 0
     }
     if (row < 2) row = 0
+    const tufts = yield* hairTufts(strands)
     yield
     key.sort()
     yield
@@ -149,7 +156,7 @@ export function *createHairGeometrySteps(strands: HairStrands): Steps<InstancedB
         s[4 * at] = radius[i]
         s[4 * at + 1] = pigment ? pigment[2 * i] : 1.3
         s[4 * at + 2] = pigment ? pigment[2 * i + 1] : 0
-        s[4 * at + 3] = share[i]
+        s[4 * at + 3] = tufts[i] + Math.min(share[i], 0.9999)
         counts[at] = c
         if (triangles) triangles[at] = strands.triangles![i]
         maxRadius = Math.max(maxRadius, radius[i])
@@ -214,6 +221,8 @@ export class HairPlugin extends AViewerPluginSync {
         hairLook: {value: new Vector3()},
         hairFrame: {value: 0},
         hairDepth: {value: 1},
+        hairTufts: {value: 0},
+        hairUnder: {value: new Color()},
         hairMean: {value: new Vector3()},
     }
 
@@ -345,6 +354,8 @@ export class HairPlugin extends AViewerPluginSync {
             if (now.moving && this._viewer!.renderManager.msaa) u.hairView.value.w = 2
             u.hairLook.value.set(s.roughness ?? HAIR_DEFAULTS.roughness, s.scatter ?? HAIR_DEFAULTS.scatter, s.specular ?? HAIR_DEFAULTS.specular)
             u.hairDepth.value = s.depth ?? HAIR_DEFAULTS.depth
+            u.hairTufts.value = s.tufts ?? HAIR_DEFAULTS.tufts
+            u.hairUnder.value.set(s.underColor ?? HAIR_DEFAULTS.underColor)
             u.hairFrame.value = now.frame
             if (hair) u.hairMean.value.copy(meanColor(hair))
             ;(renderer as IWebGLRenderer & {resetCurrentMaterial?: () => void}).resetCurrentMaterial?.()
@@ -357,7 +368,7 @@ export class HairPlugin extends AViewerPluginSync {
         return {
             type: 'folder', label: 'Hair', hidden: () => !state(),
             onChange: (ev) => ev.config && material.setDirty?.(),
-            children: ([['Roughness', 'roughness', 0.1, 1], ['Scatter', 'scatter', 0, 2], ['Highlights', 'specular', 0, 3], ['Depth', 'depth', 0, 4], ['Width', 'width', 0.2, 3], ['Min width (px)', 'minWidth', 0, 2], ['Min width, moving', 'movingMinWidth', 0, 2]] as const)
+            children: ([['Roughness', 'roughness', 0.1, 1], ['Scatter', 'scatter', 0, 2], ['Highlights', 'specular', 0, 3], ['Depth', 'depth', 0, 4], ['Tufts', 'tufts', 0, 1], ['Width', 'width', 0.2, 3], ['Min width (px)', 'minWidth', 0, 2], ['Min width, moving', 'movingMinWidth', 0, 2]] as const)
                 .map(([label, key, a, b]) => ({type: 'slider', label, bounds: [a, b], property: () => [state(), key]})),
         }
     }

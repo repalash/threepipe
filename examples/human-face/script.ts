@@ -22,12 +22,13 @@ import {
 import {
     createIrisMaps,
     EyePlugin,
+    gatherTufts,
     growHair,
     HairPlugin,
     IRIS_COLORS,
     SkinPlugin,
 } from '@threepipe/plugin-human'
-import {AreaLightShadowPlugin, PortraitCameraPlugin} from '@threepipe/webgi-plugins'
+import {AreaLightShadowPlugin, PortraitCameraPlugin, SoftboxPlugin} from '@threepipe/webgi-plugins'
 import {TweakpaneUiPlugin} from '@threepipe/plugin-tweakpane'
 import {portraitStudio} from '../examples-utils/portrait-studio.js'
 
@@ -57,7 +58,7 @@ const viewer = new ThreeViewer({
     rgbm: false,
     tonemap: false, // the portrait camera has its own curve
     maxQueuedFrames: 2, // changes do not wait for many frames of the picture before
-    plugins: [LoadingScreenPlugin, new ProgressivePlugin(64), SSAAPlugin, AreaLightShadowPlugin, HairPlugin, EyePlugin, new SkinPlugin(1024), new PortraitCameraPlugin(1.85)],
+    plugins: [LoadingScreenPlugin, new ProgressivePlugin(64), SSAAPlugin, AreaLightShadowPlugin, SoftboxPlugin, HairPlugin, EyePlugin, new SkinPlugin(1024), new PortraitCameraPlugin(1.85)],
 })
 
 const state = {
@@ -65,7 +66,7 @@ const state = {
     smile: 0, pucker: 0, frown: 0, blink: 0,
     turn: 0, nod: 0,
     follow: true, iris: 'green' as keyof typeof IRIS_COLORS, pupil: 1.6,
-    tone: 0, scatter: 1, shine: 1, pores: 1.6,
+    tone: 0, scatter: 1, shine: 1, pores: 2.4,
     hair: true, hairColor: 'natural', hairWidth: 1, curls: 0.55, hairLength: 26,
 }
 
@@ -157,7 +158,7 @@ async function loadPerson(id: keyof typeof PEOPLE) {
         g.morphAttributes.normal.push(new BufferAttribute(moved.map((v, i) => v - normal[i]), 3))
     }
 
-    const skin = new PhysicalMaterial({name: 'skin', map, normalMap, roughnessMap, roughness: 1, side: DoubleSide})
+    const skin = new PhysicalMaterial({name: 'skin', map, normalMap, roughnessMap, roughness: 0.85, side: DoubleSide})
     SkinPlugin.EnableSkin(skin, {scatterDistance: [0.36, 0.125, 0.095], wideSmooth: 0, poreHighlight: state.pores, detailMap: detailMap as any})
     const head = new SkinnedMesh(g, skin)
     head.name = 'head'
@@ -171,7 +172,7 @@ async function loadPerson(id: keyof typeof PEOPLE) {
     head.castShadow = head.receiveShadow = true
 
     const eyes = (['L', 'R'] as const).map((side, i) => {
-        const eye = EyePlugin.CreateEye(info.eyeRadius, {...createIrisMaps(IRIS_COLORS[PEOPLE[id].iris]), scleraMap: scleras[i] as any, scleraColor: '#a08c80', pupil: state.pupil})
+        const eye = EyePlugin.CreateEye(info.eyeRadius, {...createIrisMaps(IRIS_COLORS[PEOPLE[id].iris]), scleraMap: scleras[i] as any, scleraColor: '#a08c80', irisColor: '#b0aaa4', pupil: state.pupil})
         eye.position.fromArray(info.eyes[side]).sub(neck.position)
         eye.castShadow = false // it lies behind the lids: then a glance does not draw all shadows again
         const tissue = EyePlugin.CreateTissue(info.eyeRadius, eye.position.x > 0 ? -1 : 1)
@@ -183,11 +184,14 @@ async function loadPerson(id: keyof typeof PEOPLE) {
     // the strands of the original: all of the first person, only brows and lashes of the second
     const [points, counts, radius, taper, pigment, triangles] = strands
     const natural = Float32Array.from(new Int16Array(pigment), v => v / 4000)
-    const settings = {scatter: 0.6, specular: 0.6, minWidth: 0.1}
-    const hairs = [HairPlugin.CreateHair({
+    const settings = {scatter: 0.6, specular: 0.8, minWidth: 0.25, tufts: 1}
+    const own = {
         points: unpack(new Uint16Array(points), info.hair_points), counts: new Uint8Array(counts), triangles: new Uint32Array(triangles),
         radius: Float32Array.from(new Uint16Array(radius), v => v * 1e-8), taper: Float32Array.from(new Uint8Array(taper), v => v / 255), pigment: natural,
-    }, settings)]
+    }
+    // on the scalp strands lean together in small tufts
+    gatherTufts(own, i => 0.7 * g.attributes.scalp.getX(index[3 * own.triangles[i]]))
+    const hairs = [HairPlugin.CreateHair(own, settings)]
     HairPlugin.Follow(hairs[0], head as any)
 
     const shirt = new Mesh(new BufferGeometry(), new PhysicalMaterial({name: 'shirt', color: '#101014', roughness: 0.9, sheen: 1, sheenRoughness: 0.6, sheenColor: '#1a1a20' as any, side: DoubleSide}))
@@ -226,8 +230,8 @@ function grow(p: Person) {
     const old = p.hairs[1]
     const hair = HairPlugin.CreateHair(growHair(p.head.geometry as any, {
         count: 240000, mask: 'scalp', length: state.hairLength / 1000, lengthVariation: 0.4, radius: 4.6e-5, points: 10, gravity: 0,
-        curl: state.curls, curls: 1 + state.hairLength / 9, pigment: [6, 0],
-    }), {scatter: 0.8, specular: 1.2, minWidth: 0.15, depth: 0.9})
+        curl: state.curls, curls: 1 + state.hairLength / 9, pigment: [6, 0], tufts: 0.6 * (1 - state.curls),
+    }), {scatter: 0.8, specular: 1.2, minWidth: 0.25, depth: 0.9, tufts: 1})
     HairPlugin.Follow(hair, p.head as any)
     p.hairs[1] = hair
     if (!old) return

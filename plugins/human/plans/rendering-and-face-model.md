@@ -253,3 +253,31 @@ also from the fitter and the tests.
   GNM and hair here? This plan keeps them together, as they share the regions and the eye geometry.
 - Where the fitter lives: it is Python with large models, so probably its own repository.
 - The terms of generated portraits as fitting input, for each image service.
+
+## Closer to the original (after the split)
+
+The head of the original, drawn by our plugins, against captures of the original: the same camera, lamps and data. Mean light and contrast (standard deviation / mean, in linear light) of pieces of the picture.
+
+| | Original | Before | Now |
+|---|---|---|---|
+| Hair at the side, contrast | 0.82 | 0.60 | 0.73 |
+| Hair at the side, red / green | 1.34 | 1.21 | 1.36 |
+| Hair at the side, light | 0.098 | 0.100 | 0.085 |
+| Highlights on the cheek, contrast | 1.01 | 0.77 | 0.99 |
+| Highlights on the nose tip, contrast | 1.36 | 1.08 | 1.22 |
+| Highlights on the nose tip, light | 0.040 | 0.029 | 0.028 |
+
+What did it, each a setting that works for any head:
+
+- **Tufts.** Strands that grow together share their light and leave dark gaps. Without them hair is even, like felt. Shading alone was not enough: they lean together too, and are drawn a little fewer and wider.
+- **Light from the skin under the hair.** Physical hair in grey tones looks green next to skin. The roots get warm light, tips stay neutral.
+- **The catchlight.** The original mirrors its lamp in the eye more brightly than nature does. Without it eyes look dead.
+- **Lamps with a bright middle** (`SoftboxPlugin`). A second look-up of the lamp cost 22 ms on the skin of a portrait; following the mirrored ray to its place on the lamp costs about 5 and fades more softly.
+- **Bounce light** from skin to skin, collected in the UV space together with the shadows.
+
+Still different, in the order in which it is seen:
+
+1. Oil: the tip of the nose and the forehead are more shiny there, painted by hand for that head. For us: a map of oil for the face model, with a slider.
+2. Relief finer than the maps: from very close, the original draws cells and pores in the shader. For us: a detail relief of `SkinPlugin`, in mm on the surface.
+3. The corners of the eyes, the wet edge of the lid, and the shadow of the upper lid on the iris.
+4. Ears and nostrils, and the edge of the upper lip.

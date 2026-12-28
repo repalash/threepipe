@@ -12,6 +12,7 @@ All notable changes to this plugin will be documented in this file.
 - `PortraitCameraPlugin`: exposure, contrast curve, sharpening, grain and the depth of field of a real lens (averaged with `ProgressivePlugin`), in place of `TonemapPlugin`
 
 - `AreaLightShadowPlugin`: shadows are collected on hair, skin and meshes with `userData.areaShadowMap`, for `frames` (64) frames after a change, and stay when the camera moves. A light that moves fades into its new shadows
+- `SoftboxPlugin`: rect area lights that are brighter in the middle, so that their reflections have a bright core and fade to the edge
 - `TemporalAAPluginPass.sharpHistory`: a sharper filter for the history, which keeps the detail of surfaces while the camera moves
 
 ### Changed

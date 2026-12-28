@@ -36,6 +36,11 @@ export interface EyeSettings {
     limbusWidth?: number
     /** Depth of the relief in {@link irisHeightMap} */
     relief?: number
+    /**
+     * Strength of the lights that the wet surface mirrors. 1: as in nature, 3 (default): like with the extra small light that
+     * photographers put near the camera. Eyes without it look dead
+     */
+    catchlight?: number
     /** What {@link irisMap} and {@link irisHeightMap} are made from ({@link createIrisMaps}). A file then has only these few numbers of them */
     iris?: IrisOptions
     /** Iris in polar coordinates: x goes around the pupil, y from the pupil to the edge. Alpha: how open to light it is */
@@ -46,7 +51,7 @@ export interface EyeSettings {
     scleraMap?: ITexture | null
 }
 
-export const EYE_DEFAULTS = {pupil: 1.6, irisColor: '#6b6a52', scleraColor: '#c4b1a6', limbus: 0.5, limbusWidth: 0.6, relief: 1} as const
+export const EYE_DEFAULTS = {pupil: 1.6, irisColor: '#6b6a52', scleraColor: '#c4b1a6', limbus: 0.5, limbusWidth: 0.6, relief: 1, catchlight: 3} as const
 
 /**
  * Eye Plugin
@@ -67,6 +72,7 @@ export class EyePlugin extends AViewerPluginSync {
     private _uniforms = {
         eyeScale: {value: 1},
         eyeLook: {value: new Vector4()},
+        eyeCatchlight: {value: 1},
         eyeIrisColor: {value: new Color()},
         eyeScleraColor: {value: new Color()},
         eyeIrisMap: {value: null as any},
@@ -134,6 +140,7 @@ export class EyePlugin extends AViewerPluginSync {
                 'reflectedLight.directDiffuse += saturate( dot( eyeNormal, directLight.direction ) ) * directLight.color * BRDF_Lambert( material.diffuseColor );')
             f = shaderReplaceString(f, 'reflectedLight.directDiffuse += lightColor * material.diffuseColor * LTC_Evaluate( normal,',
                 'reflectedLight.directDiffuse += lightColor * material.diffuseColor * LTC_Evaluate( eyeNormal,')
+            f = shaderReplaceString(f, '#include <lights_fragment_end>', '\nreflectedLight.directSpecular *= eyeCatchlight;\n', {append: true})
             shader.fragmentShader = f
         },
         onObjectRender: (object, material, renderer) => {
@@ -141,6 +148,7 @@ export class EyePlugin extends AViewerPluginSync {
             const s = material.userData._eye!, u = this._uniforms, d = EYE_DEFAULTS
             u.eyeScale.value = EYE.radius / ((object as any).userData.eyeRadius || 0.0116)
             u.eyeLook.value.set(Math.min(s.pupil ?? d.pupil, 5), s.limbus ?? d.limbus, s.relief ?? d.relief, s.limbusWidth ?? d.limbusWidth)
+            u.eyeCatchlight.value = s.catchlight ?? d.catchlight
             u.eyeIrisColor.value.set(s.irisColor as any ?? d.irisColor)
             u.eyeScleraColor.value.set(s.scleraColor as any ?? d.scleraColor)
             u.eyeIrisMap.value = s.irisMap ?? null
@@ -156,7 +164,7 @@ export class EyePlugin extends AViewerPluginSync {
         return {
             type: 'folder', label: 'Eye', hidden: () => !state(),
             onChange: (ev) => ev.config && material.setDirty?.(),
-            children: ([['Pupil (mm)', 'pupil', 0.8, 4], ['Limbus', 'limbus', 0, 1], ['Limbus width (mm)', 'limbusWidth', 0.1, 2], ['Relief', 'relief', 0, 3]] as const)
+            children: ([['Pupil (mm)', 'pupil', 0.8, 4], ['Limbus', 'limbus', 0, 1], ['Limbus width (mm)', 'limbusWidth', 0.1, 2], ['Relief', 'relief', 0, 3], ['Catchlight', 'catchlight', 0, 5]] as const)
                 .map(([label, key, a, b]) => ({type: 'slider', label, bounds: [a, b], property: () => [state(), key]})),
         }
     }

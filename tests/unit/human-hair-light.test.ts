@@ -56,13 +56,13 @@ describe('createHairGeometry', () => {
         const n = 20000
         const many = createHairGeometry({points: new Float32Array(6 * n), counts: new Array(n).fill(2), radius: new Float32Array(n)})
         const bins = new Array(10).fill(0)
-        for (let i = 0; i < n; i++) bins[Math.floor(many.userData.__hair.strands.image.data[4 * i + 3] * 10)]++
+        for (let i = 0; i < n; i++) bins[Math.floor(many.userData.__hair.strands.image.data[4 * i + 3] % 1 * 10)]++ // the whole part is the tuft
         for (const b of bins) expect(Math.abs(b / n - 0.1)).toBeLessThan(0.01)
         // the first pieces are those of the strands with the lowest numbers, which the vertex shader keeps
         const {upTo} = many.userData.__hair, number = many.userData.__hair.strands.image.data
         expect(upTo[64]).toBe(n)
         for (const step of [8, 20, 63]) {
-            for (let i = 0; i < n; i += 97) expect(number[4 * i + 3] <= step / 64).toBe(i < upTo[step])
+            for (let i = 0; i < n; i += 97) expect(number[4 * i + 3] % 1 <= step / 64).toBe(i < upTo[step])
         }
         // a sixth of them casts shadows, six times as wide
         expect(many.userData.__hair.shadowSegments).toBe(Math.ceil(n / 6))

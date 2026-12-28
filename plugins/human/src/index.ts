@@ -8,6 +8,7 @@ export {EyePlugin, eyeGLTFExtension, EYE_DEFAULTS, type EyeSettings} from './eye
 export {createEyeGeometry, createEyeTissueGeometry, EYE, eyeDistance} from './eye/eyeShape'
 export {createIrisMaps, createIrisMapsSteps, irisMapsOf, IRIS_COLORS, type IrisMaps, type IrisOptions} from './eye/irisMaps'
 export {growHair, growHairSteps, type GrowHairOptions} from './hair/growHair'
+export {gatherTufts, gatherTuftsSteps} from './hair/hairTufts'
 export {HairFollow} from './hair/HairFollow'
 export {hairMaterialGLTFExtension, hairStrandsGLTFExtension} from './hair/hairGLTFExtension'
 export {packHair, unpackHair, type PackedHairInfo} from './hair/packHair'

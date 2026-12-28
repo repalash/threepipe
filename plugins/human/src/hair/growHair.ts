@@ -2,6 +2,7 @@ import {type BufferGeometry, type Sphere, Vector2, Vector3} from 'threepipe'
 import {gaussian, periodicNoise, seededRandom} from '../utils/random'
 import {finish, type Steps} from '../utils/steps'
 import type {HairStrands} from './HairPlugin'
+import {gatherTuftsSteps} from './hairTufts'
 
 export interface GrowHairOptions {
     /** Number of strands on the whole mesh, before {@link where} leaves some out */
@@ -34,6 +35,8 @@ export interface GrowHairOptions {
     clump?: number
     /** Number of wisps */
     clumps?: number
+    /** Short hair: how much strands lean together in small tufts, 0 to 1. Their size follows from the length and the radius */
+    tufts?: number
     /** Width of the waves, as a share of the length */
     curl?: number
     /** Waves along a strand */
@@ -50,7 +53,7 @@ export function growHair(geometry: BufferGeometry, options: GrowHairOptions = {}
 
 /** {@link growHair} in small pieces */
 export function *growHairSteps(geometry: BufferGeometry, options: GrowHairOptions = {}): Steps<HairStrands> {
-    const {count = 50000, where, mask, length = 0.1, lengthVariation = 0.25, radius = 0.0002, points = 8, comb, gravity = 0.4, lieOn, steer, hug = 0, volume = 0, clump = 0, clumps = 1500, curl = 0, curls = 3, pigment = [1.3, 0.1], grey = 0, seed = 1} = options
+    const {count = 50000, where, mask, length = 0.1, lengthVariation = 0.25, radius = 0.0002, points = 8, comb, gravity = 0.4, lieOn, steer, hug = 0, volume = 0, clump = 0, clumps = 1500, tufts = 0, curl = 0, curls = 3, pigment = [1.3, 0.1], grey = 0, seed = 1} = options
     const random = seededRandom(seed), position = geometry.attributes.position, normal = geometry.attributes.normal, uv = geometry.attributes.uv, share = mask ? geometry.attributes[mask] : undefined, index = geometry.index
     if (mask && !share) throw new Error(`growHair: the geometry has no attribute ${mask}`)
     const vertices = position.count, triangles = (index ? index.count : vertices) / 3
@@ -255,10 +258,12 @@ export function *growHairSteps(geometry: BufferGeometry, options: GrowHairOption
     yield
     if (clump > 0) yield *gather(all, points, clump, clumps, random)
     yield
-    return {
+    const grown: HairStrands = {
         triangles: roots.slice(0, strands), points: all, counts: new Uint16Array(strands).fill(points), taper, pigment: tint.slice(0, 2 * strands),
         radius: Float32Array.from({length: strands}, () => radius * (0.8 + 0.4 * random())),
     }
+    if (tufts > 0) yield *gatherTuftsSteps(grown, tufts)
+    return grown
 }
 
 /** Finds the skin near a point: the mean place and normal of the vertices in the nearest cell */

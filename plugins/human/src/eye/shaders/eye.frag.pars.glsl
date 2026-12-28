@@ -6,6 +6,7 @@
 #define EYE_DEPTH 3.1
 #define EYE_IOR 1.336
 uniform vec4 eyeLook; // radius of the pupil (mm), darkness of the limbus, relief of the iris, width of the limbus (mm)
+uniform float eyeCatchlight;
 uniform vec3 eyeIrisColor;
 uniform vec3 eyeScleraColor;
 #ifdef EYE_IRIS_MAP

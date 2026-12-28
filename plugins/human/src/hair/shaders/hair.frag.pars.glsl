@@ -5,6 +5,9 @@ uniform float hairDepth; // optical depth of the coat of hair at the roots
 varying vec4 vHair;
 varying vec2 vHairPigment;
 varying float vHairStands;
+varying vec2 vHairTuft;
+uniform float hairTufts;
+uniform vec3 hairUnder; // colour of what the hair grows on
 uniform vec3 hairMean; // colour of light that went through a few strands, on average over all of them
 varying vec3 vHairTangent;
 

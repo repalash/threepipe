@@ -17,10 +17,14 @@ All notable changes to this plugin will be documented in this file.
 
 - `HairPlugin`: strands are saved in glTF files with `WEBGI_hair_strands`, in about a fifth of the bytes of their numbers, and follow their mesh again after loading. `HairPlugin.GetStrands()` gives the strands of a hair object back; `packHair()` and `unpackHair()` for other files
 - `EyePlugin`: `iris` in the settings of an eye, what the maps of its iris are made from. A file has only these numbers
+- `SkinPlugin`: `bounce`, light that goes from skin to skin
+- `HairPlugin`: `tufts` and `underColor`. Strands that grow together catch the light together, with dark gaps between them, and light from the skin warms the roots. `growHair({tufts})` and `gatherTufts()` let short hair lean together
+- `EyePlugin`: `catchlight`, the strength of the lights that the wet eye mirrors
 - Textures in the settings of skin and eyes are images of the glTF file, not text in its JSON
 
 ### Fixed
 
+- `HairPlugin`: stubble that is smaller than a pixel made lone white dots
 - `HairPlugin`: a strand that stands for others, far away or while something moves, has the average colour of the hair. Grey hair was coarse white and dark dots
 - `SkinPlugin`: a `detailMap` that was loaded from a URL is there again after a glTF is saved and loaded
 - `SkinPlugin`: the light map is drawn again when the UVs or the index of a mesh change, and when `envMapRotation` changes

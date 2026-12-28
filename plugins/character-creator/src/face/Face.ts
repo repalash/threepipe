@@ -244,7 +244,7 @@ export class Face {
 
         this.skin = new FaceSkin(model, d.uv, d.masks, model.read, scale)
         const {color, normal: relief, detail, narrow} = this.skin.targets
-        this.material = new PhysicalMaterial({name: 'skin', map: color.texture as any, normalMap: relief.texture as any, roughnessMap: narrow.texture as any, roughness: 1, side: DoubleSide})
+        this.material = new PhysicalMaterial({name: 'skin', map: color.texture as any, normalMap: relief.texture as any, roughnessMap: narrow.texture as any, roughness: 0.88, side: DoubleSide})
         SkinPlugin.EnableSkin(this.material, {scatterDistance: [0.36, 0.125, 0.095], wideSmooth: 0, detailMap: detail.texture as any})
         this.head = new SkinnedMesh(g, this.material)
         this.head.name = 'head'
@@ -410,7 +410,7 @@ export class Face {
             })
         }
         this.material.specularIntensity = shine ?? 1
-        Object.assign(this.material.userData._skin!, {scatter: scatter ?? 1, poreHighlight: pores ?? 1.3})
+        Object.assign(this.material.userData._skin!, {scatter: scatter ?? 1, poreHighlight: pores ?? 1.9})
         this.material.setDirty()
         if (skinChanged) {
             await this.skin.draw(this._renderer, skinAge, skin)
@@ -513,7 +513,7 @@ export class Face {
             length: sides < length ? (p: Vector3) => mm * MathUtils.lerp(sides, length, MathUtils.smoothstep(p.y, 0.03, 0.085)) : length * mm,
             lengthVariation: long ? 0.16 : 0.3, radius: long ? 3.8e-5 : 4.2e-5, points: long ? 26 : lies ? 16 : length > 25 ? 12 : 7,
             gravity: long ? 4.5 : lies ? 0.5 : 0.15 * lay * (1 - curls), lieOn: long ? BODY : undefined, hug: lies && !long ? (3 + 16 * volume) * mm : 0, steer: long && comb !== 'forward' ? besideFace : undefined, volume: (2 + (long ? 16 : 11) * volume) * mm,
-            clump: MathUtils.clamp(length / 40, 0, 1) * (long ? 0.55 : 0.5) * (1 - 0.3 * curls), clumps: long ? 2600 : 3800,
+            clump: MathUtils.clamp(length / 40, 0, 1) * (long ? 0.55 : 0.5) * (1 - 0.3 * curls), clumps: long ? 2600 : 3800, tufts: lies ? 0 : 0.7 * (1 - curls),
             curl: curls * (long ? 0.1 : 0.6), curls: (long ? 3 : 1) + length / (long ? 40 : 9), pigment: pigmentOf(color), grey,
             comb: comb === 'none' && !lies ? undefined : (p, n) => {
                 if (lies && comb !== 'forward') {
@@ -526,7 +526,7 @@ export class Face {
                 // where the skin faces that way, down: else the hair would stand around one point there
                 return way.lerp(down, MathUtils.smoothstep(Math.abs(way.dot(n)), 0.35, 0.8)).multiplyScalar(long ? 1.5 : lay)
             },
-        }), {scatter: 0.8, specular: 1.1 * shine, minWidth: 0.15, depth: long ? 0.7 : 0.9})
+        }), {scatter: 0.8, specular: 1.1 * shine, minWidth: 0.25, depth: long ? 0.7 : 0.9, tufts: long ? 0.35 : lies ? 0.6 : 1})
     }
 
     private *_growBeard({beard: b = {}, hair, seed = 0}: FaceRecipe): Steps<Mesh2 | undefined> {
@@ -539,8 +539,8 @@ export class Face {
         }
         return yield *this._strands(growHairSteps(this._rest as any, {
             count: Math.round(420000 * amount), mask: style === 'goatee' ? 'goatee' : 'beard', where: style === 'curtain' ? curtain : undefined, seed: seed + 2, length: length * 1e-3, lengthVariation: 0.5, radius: 4.8e-5,
-            points: length > 8 ? 9 : 6, gravity: 0.9, curl: 0.35, curls: 1 + length / 9, pigment: pigmentOf(color), grey: hair?.grey ?? 0, comb: () => new Vector3(0, -0.9, 0.15),
-        }), {scatter: 0.7, specular: 0.8 * (hair?.shine ?? 1), minWidth: 0.12, depth: 0.8})
+            points: length > 8 ? 9 : 6, tufts: 0.35, gravity: 0.9, curl: 0.35, curls: 1 + length / 9, pigment: pigmentOf(color), grey: hair?.grey ?? 0, comb: () => new Vector3(0, -0.9, 0.15),
+        }), {scatter: 0.7, specular: 0.8 * (hair?.shine ?? 1), minWidth: 0.2, depth: 0.8, tufts: 0.8})
     }
 
     /** Brows and lashes: strands of the head that the model was made from */
@@ -571,7 +571,7 @@ export class Face {
         return HairPlugin.CreateHair(yield *createHairGeometrySteps({
             points: new Float32Array(points), counts: keep.map(i => s.counts[i]), triangles: keep.map(i => s.triangles[i]), taper, pigment,
             radius: keep.map(i => s.radius[i] * (s.kind[i] === 2 ? 0.75 + 0.3 * Math.min(1.5, amount) : 1)),
-        }), {scatter: 0.6, specular: 0.6 * (hair?.shine ?? 1), minWidth: 0.1})
+        }), {scatter: 0.6, specular: 0.6 * (hair?.shine ?? 1), minWidth: 0.2, tufts: 0.3})
     }
 
     /** Smile, pucker, frown and blink, 0 to 1. What is left out stays */

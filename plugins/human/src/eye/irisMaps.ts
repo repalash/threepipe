@@ -36,7 +36,7 @@ export interface IrisOptions {
 export const IRIS_COLORS = {
     blue: {color: '#7f9db3', ring: '#a99a7c', ringAmount: 0.45, fibres: 1},
     grey: {color: '#8d979b', ring: '#9c947f', ringAmount: 0.4, fibres: 0.9},
-    green: {color: '#7f8a63', ring: '#a27c43', ringAmount: 0.8, fibres: 0.8},
+    green: {color: '#80826a', ring: '#95784d', ringAmount: 0.65, fibres: 0.8},
     hazel: {color: '#7a6a42', ring: '#8a5526', ringAmount: 0.85, fibres: 0.65},
     brown: {color: '#5b371f', ring: '#7f5128', ringAmount: 0.7, fibres: 0.5},
     dark: {color: '#36211a', ring: '#4b2e1c', ringAmount: 0.6, fibres: 0.3},

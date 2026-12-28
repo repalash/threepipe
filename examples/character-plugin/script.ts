@@ -1,6 +1,6 @@
 import {_testFinish, _testStart, type IObject3D, LoadingScreenPlugin, ProgressivePlugin, SSAAPlugin, ThreeViewer, type UiObjectConfig} from 'threepipe'
 import {type CharacterComponent, CharacterPlugin} from '@threepipe/plugin-character'
-import {AreaLightShadowPlugin, PortraitCameraPlugin} from '@threepipe/webgi-plugins'
+import {AreaLightShadowPlugin, PortraitCameraPlugin, SoftboxPlugin} from '@threepipe/webgi-plugins'
 import {TweakpaneUiPlugin} from '@threepipe/plugin-tweakpane'
 import {portraitStudio} from '../examples-utils/portrait-studio.js'
 
@@ -12,7 +12,7 @@ const PERSON = new URLSearchParams(location.search).get('file') ?? 'https://file
 const viewer = new ThreeViewer({
     canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
     msaa: true, rgbm: false, tonemap: false, maxQueuedFrames: 2,
-    plugins: [LoadingScreenPlugin, new ProgressivePlugin(64), SSAAPlugin, AreaLightShadowPlugin, CharacterPlugin, new PortraitCameraPlugin(1.85)],
+    plugins: [LoadingScreenPlugin, new ProgressivePlugin(64), SSAAPlugin, AreaLightShadowPlugin, SoftboxPlugin, CharacterPlugin, new PortraitCameraPlugin(1.85)],
 })
 
 async function init() {

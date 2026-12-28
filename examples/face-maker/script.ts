@@ -2,7 +2,7 @@ import {_testFinish, _testStart, LoadingScreenPlugin, MathUtils, ProgressivePlug
 import {IRIS_COLORS} from '@threepipe/plugin-human'
 import {CharacterPlugin} from '@threepipe/plugin-character'
 import {Face, FaceModel, type FaceRecipe, HAIR_COLORS, randomFace} from '@threepipe/plugin-character-creator'
-import {AreaLightShadowPlugin, PortraitCameraPlugin} from '@threepipe/webgi-plugins'
+import {AreaLightShadowPlugin, PortraitCameraPlugin, SoftboxPlugin} from '@threepipe/webgi-plugins'
 import {TweakpaneUiPlugin} from '@threepipe/plugin-tweakpane'
 import {portraitStudio} from '../examples-utils/portrait-studio.js'
 
@@ -17,7 +17,7 @@ const viewer = new ThreeViewer({
     rgbm: false,
     tonemap: false, // the portrait camera has its own curve
     maxQueuedFrames: 2, // changes do not wait for many frames of the picture before
-    plugins: [LoadingScreenPlugin, new ProgressivePlugin(64), SSAAPlugin, AreaLightShadowPlugin, CharacterPlugin, new PortraitCameraPlugin(1.85)],
+    plugins: [LoadingScreenPlugin, new ProgressivePlugin(64), SSAAPlugin, AreaLightShadowPlugin, SoftboxPlugin, CharacterPlugin, new PortraitCameraPlugin(1.85)],
 })
 
 type Full = Required<{[K in keyof FaceRecipe]: Required<NonNullable<FaceRecipe[K]>>}>
@@ -60,7 +60,7 @@ async function init() {
     // what a recipe does not say
     const plain: FaceRecipe = {
         seed: 0, feminine: 0.5, ancestry: [1, 1, 1, 1], variety: 1, neck: 0.6, age: 30, shape: {}, eyes: {color: 'brown', pupil: 1.7, open: 1},
-        skin: {melanin: 0, blood: 0.2, unevenness: 0.5, freckles: 0, moles: 4, spots: 0, blemishes: 0, clear: 0.3, lips: 0.2, shaved: 0, seed: 0, shine: 1, pores: 1.3, scatter: 1},
+        skin: {melanin: 0, blood: 0.2, unevenness: 0.5, freckles: 0, moles: 4, spots: 0, blemishes: 0, clear: 0.3, lips: 0.2, shaved: 0, seed: 0, shine: 1, pores: 1.9, scatter: 1},
         hair: {amount: 1, length: 12, sides: 12, curls: 0.1, color: 'brown', grey: 0, comb: 'none', volume: 0.5}, brows: {amount: 1}, beard: {amount: 0, length: 3, style: 'full'},
     }
     const whole = (given: FaceRecipe): FaceRecipe => {

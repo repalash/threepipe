@@ -29,6 +29,7 @@ export {TriplanarUVMappingPlugin, triplanarMappingGLTFExtension} from './extras/
 export {ThinFilmLayerPlugin, thinFilmLayerGLTFExtension} from './extras/ThinFilmLayerPlugin'
 export {LayeredMaterialPlugin, layeredMaterialGLTFExtension} from './extras/LayeredMaterialPlugin'
 export {AreaLightShadowPlugin, ambientDirections, areaSamples, casterSphere, casterState, ViewTurns} from './lighting/AreaLightShadowPlugin'
+export {SoftboxPlugin} from './lighting/SoftboxPlugin'
 export {PortraitCameraPlugin, lensPoint, shiftLens} from './camera/PortraitCameraPlugin'
 
 /** The plugins that work together in one viewer. AreaLightShadowPlugin is not in it (every rect area light gets shadows with it), nor PortraitCameraPlugin (it takes the place of TonemapPlugin). */

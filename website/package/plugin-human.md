@@ -72,6 +72,7 @@ Of a material, in `material.userData._skin` and in its UI. Call `material.setDir
 | `poreHighlight` | `1` | How much steeper the normal map is in the narrow highlight |
 | `detailMap` | | Linear texture. r: cavity, g: roughness of the wide lobe, b: its share, a: strength of the highlight (0.5: that of the material) |
 | `through` | `1` | Light of rect area lights that shines through ears. Needs the thickness of the skin at each vertex, in the unit of the geometry, in the attribute `skinThickness` |
+| `bounce` | `1` | Light that goes from skin to skin: warm light under the chin, beside the nose and in the ears, in place of black. `0`: none. It needs `scatter` |
 | `uvChannel` | `0` | The UV set to map the light in |
 
 Of the plugin: `mapSize` (1024), the width of the light map of each mesh, and `alwaysUpdate`.
@@ -79,6 +80,8 @@ Of the plugin: `mapSize` (1024), the width of the light map of each mesh, and `a
 ### How it works
 
 The diffuse light on each skin mesh is drawn into its UV space, with the lights, shadows and the environment of the scene. It is blurred there at 0.5, 1.4 and 4 mm, by distances on the surface, and the material mixes the blurs for each colour. The highlight is drawn as usual, with two lobes.
+
+Light that goes from skin to skin is collected in the UV space too: each place looks at a few others in each frame, for some frames after a change, and keeps the average. How much of its view is skin comes from `AreaLightShadowPlugin`, when the viewer has it.
 
 The light map does not depend on the camera. It is drawn again when a light, the pose, a shadow or the material changes, so a camera that moves around a still head adds almost nothing. On an Apple M1 Pro (in a virtual machine, 1920 x 1080, a head of 17,684 triangles):
 
@@ -128,9 +131,11 @@ HairPlugin.Follow(hair, head) // instead of head.add(hair)
 
 For combed hair, `hug` is how far it stands off the skin that it follows. For long hair, give the spheres it lies on: `lieOn: [skull, neck, shoulder]`. It falls, `volume` is how thick it lies, `steer` can move its points out of the face, and `clump` draws strands together in wisps.
 
+For short hair and beards, `tufts: 0.7` lets strands lean together in small tufts. Hair without them looks like fur or felt. `gatherTufts(strands, 0.7)` does it to strands from another program. The size of a tuft follows from the length and the radius of the strands.
+
 Strands from another program work too: `CreateHair({points, counts, radius, taper, pigment, triangles})`. `triangles`, the triangle under each strand, is only needed to follow a mesh. `pigment` has two numbers for each strand: eumelanin (0.2 blond, 1.3 brown, 6 black) and pheomelanin (red).
 
-Settings, in `material.userData._hair` and in the UI of the material: `roughness`, `scatter` (light that goes from strand to strand), `specular`, `depth` (how dark the roots are), `width`, `minWidth` and `movingMinWidth` (pixels: strands thinner than this are drawn fewer and wider).
+Settings, in `material.userData._hair` and in the UI of the material: `roughness`, `scatter` (light that goes from strand to strand), `specular`, `depth` (how dark the roots are), `tufts` (0 to 1: how much strands that grow together shine as one, with dark gaps between them), `underColor` (what the hair grows on, by default skin: its light warms the roots), `width`, `minWidth` and `movingMinWidth` (pixels: strands thinner than this are drawn fewer and wider).
 
 Strands are thinner than a pixel, so a single frame has noise, which `ProgressivePlugin` averages in a still image. While something moves, use `msaa: true` in the viewer and `TemporalAAPlugin` with `pass.sharpHistory = true` (`@threepipe/webgi-plugins`): white hair flickers half as much with it. Hair is saved in glTF files, every strand, with the `WEBGI_hair_strands` extension. `HairPlugin.GetStrands(hair)` gives the strands back, to change them.
 
@@ -146,4 +151,4 @@ eye.lookAt(viewer.scene.mainCamera.position) // it looks along its +z
 
 Lids are wider than the eyeball. `EyePlugin.CreateTissue(0.0116, nose)` makes the pink skin that is seen in the corners: put it at the same place, but do not turn it with the eye. `nose` is the side of the nose along x, -1 or 1.
 
-The radius is that of the white, in the unit of the scene. Settings, in `material.userData._eye`: `pupil` (mm), `irisColor`, `scleraColor`, `limbus` (the dark ring), `limbusWidth`, `relief`, `iris` (what the maps of the iris are made from: a file then has only these numbers), or the textures `irisMap` and `irisHeightMap` themselves, and `scleraMap`. They are saved in glTF files with the `WEBGI_materials_eye` extension.
+The radius is that of the white, in the unit of the scene. Settings, in `material.userData._eye`: `pupil` (mm), `irisColor`, `scleraColor`, `limbus` (the dark ring), `limbusWidth`, `relief`, `catchlight` (strength of the mirrored lights: 1 as in nature, 3 by default, like with the small extra light of a photographer), `iris` (what the maps of the iris are made from: a file then has only these numbers), or the textures `irisMap` and `irisHeightMap` themselves, and `scleraMap`. They are saved in glTF files with the `WEBGI_materials_eye` extension.

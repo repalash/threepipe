@@ -28,9 +28,11 @@ hairSide /= max(length(hairSide), 0.05);
 float hairEdge = hairR + (hairView.w > 0.5 ? 0. : 0.75);
 if (hairView.w > 0.5 && hairView.w < 1.5) { hairEdge = max(hairR, 0.5); }
 // one of the strands that are left out: no width (both ends decide on their own, so the place must stay)
-if (hairStrand.w > hairKeep) hairEdge = 0.;
+float hairShare = fract(hairStrand.w), hairTuft = floor(hairStrand.w);
+if (hairShare > hairKeep) hairEdge = 0.;
 mvPosition.xyz += hairSide * position.y * hairEdge / hairPixels;
-vHair = vec4(position.y * hairEdge, hairR, hairRow > 1 ? float(hairJ + hairEnd) / float(hairRow - 1) : hairEnd == 0 ? uv.x : uv.y, hairStrand.w);
+vHair = vec4(position.y * hairEdge, hairR, hairRow > 1 ? float(hairJ + hairEnd) / float(hairRow - 1) : hairEnd == 0 ? uv.x : uv.y, hairShare);
+vHairTuft = vec2(floor(hairTuft / 16.), mod(hairTuft, 16.)) / 15.;
 vHairPigment = hairStrand.yz;
 vHairStands = 1. - hairKeep;
 vHairTangent = hairT;

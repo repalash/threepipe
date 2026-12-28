@@ -5,10 +5,13 @@ import {
     PhysicalMaterial,
     RenderManager,
     shaderReplaceString,
+    type Texture,
     Vector2,
     Vector4,
 } from 'threepipe'
 
+import bounceMain from './shaders/skinBounce.main.glsl'
+import bouncePars from './shaders/skinBounce.pars.glsl'
 import throughPars from './shaders/skinThrough.pars.glsl'
 import throughMain from './shaders/skinThrough.glsl'
 
@@ -37,6 +40,9 @@ export class SkinLightMaterial extends PhysicalMaterial {
     readonly uvTransform = {value: new Vector4(1, 1, 0, 0)}
     /** mm for a unit of the geometry, strength of the light that comes through thin parts (0 without `skinThickness` on the geometry) */
     readonly through = {value: new Vector2()}
+    /** Light from other skin around ({@link SkinLightPass}), and how much of it */
+    readonly bounce = {value: null as Texture | null}
+    readonly bounces = {value: 0}
     private _key = ''
 
     constructor(readonly uvName: string) {
@@ -85,12 +91,12 @@ export class SkinLightMaterial extends PhysicalMaterial {
             uuid: 'SkinLightMaterial',
             computeCacheKey: 'SkinLight' + this.uvName,
             isCompatible: () => true,
-            extraUniforms: {skinUvTransform: this.uvTransform, skinThrough: this.through},
-            parsVertexSnippet: skinUvAttribute(this.uvName) + 'uniform vec4 skinUvTransform;\nattribute float skinThickness;\nvarying vec2 vSkinThickness;\n',
-            parsFragmentSnippet: '#define AREA_SHADOW_ALL_VIEWS\n' + throughPars,
+            extraUniforms: {skinUvTransform: this.uvTransform, skinThrough: this.through, skinBounce: this.bounce, skinBounces: this.bounces},
+            parsVertexSnippet: skinUvAttribute(this.uvName) + 'uniform vec4 skinUvTransform;\nattribute float skinThickness;\nvarying vec2 vSkinThickness;\nvarying vec2 vSkinPlace;\n',
+            parsFragmentSnippet: '#define AREA_SHADOW_ALL_VIEWS\nvarying vec2 vSkinPlace;\n' + throughPars,
             shaderExtender: (shader) => {
                 shader.vertexShader = shaderReplaceString(shader.vertexShader, '#include <fog_vertex>',
-                    `\nvSkinThickness = skinThickness * vec2(1., length(modelMatrix[0].xyz)); // of the geometry, of the scene\ngl_Position = vec4((${this.uvName} * skinUvTransform.xy + skinUvTransform.zw) * 2. - 1., 0., 1.);\n`, {append: true})
+                    `\nvSkinThickness = skinThickness * vec2(1., length(modelMatrix[0].xyz)); // of the geometry, of the scene\nvSkinPlace = ${this.uvName} * skinUvTransform.xy + skinUvTransform.zw;\ngl_Position = vec4((${this.uvName} * skinUvTransform.xy + skinUvTransform.zw) * 2. - 1., 0., 1.);\n`, {append: true})
                 let f = shader.fragmentShader
                 // the outside of the mesh, whichever way its triangles turn in UV space
                 f = f.replace('#include <normal_fragment_begin>', chunk.normal_fragment_begin)
@@ -102,7 +108,10 @@ export class SkinLightMaterial extends PhysicalMaterial {
                     'vec3 geometryViewDir = normalize( geometryNormal + 0.1 * normalize( cross( geometryNormal, abs( geometryNormal.y ) < 0.9 ? vec3( 0, 1, 0 ) : vec3( 1, 0, 0 ) ) ) );\nmaterial.diffuseColor = sqrt( material.diffuseColor );')
                 f = shaderReplaceString(f, 'RE_Direct_RectArea( rectAreaLight,', throughMain, {prepend: true})
                 f = shaderReplaceString(f, 'IncidentLight directLight;', 'vec3 skinThroughLight = vec3( 0. );\n', {prepend: true})
-                f = shaderReplaceString(f, '#glMarker beforeModulation', 'vec3 skinLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + skinThroughLight / max( material.diffuseColor, vec3( 0.1 ) );\n', {prepend: true})
+                f = shaderReplaceString(f, 'void main()', bouncePars + '\n', {prepend: true}) // after what other extensions define
+                f = shaderReplaceString(f, '#glMarker beforeModulation', `${bounceMain}vec3 skinLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + skinThroughLight / max( material.diffuseColor, vec3( 0.1 ) );
+                skinLight += material.diffuseColor * skinBounced( vSkinPlace, skinAmbient );
+`, {prepend: true})
                 f = shaderReplaceString(f, '#include <dithering_fragment>', '\ngl_FragColor = vec4(min(skinLight, vec3(1000.)), 1.);\n', {append: true})
                 shader.fragmentShader = f
             },

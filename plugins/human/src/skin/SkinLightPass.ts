@@ -27,6 +27,9 @@ import {
 import {SKIN_BLUR_SIGMAS} from './diffusion'
 import {SKIN_LIGHT_PROPERTIES, SkinLightMaterial, skinUvAttribute} from './SkinLightMaterial'
 import type {UvLayout} from './uvLayout'
+import bounceFrag from './shaders/skinBounce.frag.glsl'
+import placesFrag from './shaders/skinPlaces.frag.glsl'
+import placesVert from './shaders/skinPlaces.vert.glsl'
 import blurFrag from './shaders/skinBlur.frag.glsl'
 import blurVert from './shaders/skinBlur.vert.glsl'
 
@@ -65,6 +68,24 @@ export interface SkinMapRequest {
     size: number
 }
 
+/** Width of the texture for light that goes from skin to skin, texels that each of its texels looks at in a frame, and the frames it takes */
+const BOUNCE_SIZE = 256, PICK_GRID = 6, BOUNCE_FRAMES = 14
+/** While the light changes, like when its shadows get finer, the average goes over about so many frames */
+const BOUNCE_MEMORY = 12
+
+/** Light that goes from skin to skin, on a mesh in its pose */
+interface Bounce {
+    material: ShaderMaterial
+    proxy: Mesh
+    places: WebGLRenderTarget
+    surfaces: WebGLRenderTarget
+    light: [WebGLRenderTarget, WebGLRenderTarget]
+    /** Frames that are in it */
+    frame: number
+    /** What the places were drawn with */
+    pose: unknown[]
+}
+
 /**
  * Draws the light on every skin mesh into its UV space and blurs it, before the main render reads it.
  *
@@ -100,6 +121,8 @@ export class SkinLightPass implements IPipelinePass<'skinLight'> {
     private readonly _quad: FullScreenQuad
     private readonly _blurMaterial: ShaderMaterial
     private readonly _positionMaterials = new Map<string, ShaderMaterial>()
+    private readonly _bounceMaterial: ShaderMaterial
+    private readonly _bounces = new Map<Mesh, Bounce>()
     /** Shared by the meshes with the same size: the light as drawn, and between the two directions of a blur */
     private readonly _scratch = new Map<number, [WebGLRenderTarget, WebGLRenderTarget]>()
 
@@ -126,6 +149,16 @@ export class SkinLightPass implements IPipelinePass<'skinLight'> {
             toneMapped: false,
         })
         this._quad = new FullScreenQuad(this._blurMaterial)
+        this._bounceMaterial = new ShaderMaterial({
+            defines: {['SKIN_PICKS']: PICK_GRID * PICK_GRID, ['SKIN_GRID']: PICK_GRID},
+            uniforms: {
+                places: {value: null}, surfaces: {value: null}, before: {value: null}, light: {value: null}, colorMap: {value: null}, hasMap: {value: false},
+                color: {value: new Color()}, skinUvTransform: {value: new Vector4()}, frame: {value: 0},
+            },
+            vertexShader: 'void main() { gl_Position = vec4(position.xy, 0., 1.); }',
+            fragmentShader: bounceFrag,
+            blending: NoBlending, depthTest: false, depthWrite: false, toneMapped: false,
+        })
     }
 
     setSize() { return }
@@ -153,7 +186,10 @@ export class SkinLightPass implements IPipelinePass<'skinLight'> {
             const same = map.ready && !this.always && !(shadows && r.mesh.receiveShadow) &&
                 state.length === map.state.length && state.every((v, i) => v === map.state[i])
             map.state = state
-            return !same
+            const bounce = this._bounces.get(r.mesh)
+            // after a change light goes on from skin to skin for some more frames
+            if (!same && bounce) bounce.frame = Math.min(bounce.frame, BOUNCE_MEMORY)
+            return !same || bouncesOf(r) > 0 && (bounce?.frame ?? 0) < BOUNCE_FRAMES
         })
     }
 
@@ -227,6 +263,9 @@ export class SkinLightPass implements IPipelinePass<'skinLight'> {
         const {mesh, proxy, size} = map
         syncMeshProxy(proxy, mesh, camera.layers.mask)
         this._updatePosition(renderer, map, camera)
+        const bounce = map.ready && bouncesOf(map) > 0 ? this._drawBounce(renderer, map, camera) : undefined
+        map.lightMaterial.bounce.value = bounce?.light[0].texture ?? null
+        map.lightMaterial.bounces.value = bounce ? bouncesOf(map) : 0
 
         const [light, half] = this._getScratch(size)
         this._lightScene.children.push(proxy)
@@ -253,6 +292,70 @@ export class SkinLightPass implements IPipelinePass<'skinLight'> {
         })
         map.ready = true
         this.drawn++
+    }
+
+    /** One more step of the light that goes from skin to skin. It starts from the light of the frame before, so it goes on and on */
+    private _drawBounce(renderer: IWebGLRenderer, map: SkinMap, camera: ICamera): Bounce {
+        const {mesh, uvName} = map
+        let b = this._bounces.get(mesh)
+        if (b && (b.proxy.geometry !== mesh.geometry || b.material.defines.SKIN_UV !== uvName)) {
+            this._removeBounce(mesh)
+            b = undefined
+        }
+        if (!b) {
+            const float = this._manager.webglRenderer.extensions.has('EXT_color_buffer_float') ? FloatType : undefined
+            const material = new ShaderMaterial({
+                name: 'skinPlaces', defines: {['SKIN_UV']: uvName}, uniforms: {skinUvTransform: {value: new Vector4()}, surface: {value: false}},
+                vertexShader: skinUvAttribute(uvName) + placesVert, fragmentShader: placesFrag,
+                side: DoubleSide, blending: NoBlending, depthTest: false, depthWrite: false, toneMapped: false,
+            })
+            const make = (name: string, type?: typeof FloatType) => this._createTarget(BOUNCE_SIZE, BOUNCE_SIZE, name, type)
+            this._bounces.set(mesh, b = {
+                material, proxy: makeMeshProxy(mesh, material), places: make('skinPlaces', float), surfaces: make('skinSurfaces', float),
+                light: [make('skinBounce'), make('skinBounce')], frame: 0, pose: [],
+            })
+        }
+        const uv = [...map.layout.scale, ...map.layout.offset] as const
+        const pose = [versionOf(mesh.geometry.attributes.position), versionOf(mesh.geometry.attributes.normal), ...uv, ...mesh.matrixWorld.elements, ...mesh.morphTargetInfluences ?? [],
+            ...((mesh as SkinnedMesh).skeleton?.bones ?? []).flatMap(o => o.matrixWorld.elements)]
+        if (pose.length !== b.pose.length || pose.some((v, i) => v !== b.pose[i])) {
+            b.pose = pose
+            syncMeshProxy(b.proxy, mesh, camera.layers.mask)
+            b.material.uniforms.skinUvTransform.value.set(...uv)
+            this._positionScene.children.push(b.proxy)
+            for (const target of [b.places, b.surfaces]) {
+                b.material.uniforms.surface.value = target === b.surfaces
+                b.material.uniformsNeedUpdate = true
+                renderer.setRenderTarget(target)
+                renderer.clear(true, false, false)
+                renderer.render(this._positionScene, camera)
+            }
+            this._positionScene.children.length = 0
+        }
+        const u = this._bounceMaterial.uniforms, [from, to] = b.light, material = map.material as PhysicalMaterial
+        u.places.value = b.places.texture
+        u.surfaces.value = b.surfaces.texture
+        u.before.value = from.texture
+        u.light.value = map.blurred.texture
+        u.colorMap.value = material.map
+        u.hasMap.value = !!material.map
+        u.color.value.copy(material.color)
+        u.skinUvTransform.value.set(...uv)
+        u.frame.value = b.frame++
+        this._quad.material = this._bounceMaterial
+        renderer.setRenderTarget(to)
+        this._quad.render(renderer)
+        this._quad.material = this._blurMaterial
+        b.light = [to, from]
+        return b
+    }
+
+    private _removeBounce(mesh: Mesh) {
+        const b = this._bounces.get(mesh)
+        if (!b) return
+        this._bounces.delete(mesh)
+        for (const t of [b.places, b.surfaces, ...b.light]) this._manager.disposeTarget(t as any)
+        b.material.dispose()
     }
 
     private _blur(renderer: IWebGLRenderer, from: {target: WebGLRenderTarget, x: number, y: number, s: number}, to: WebGLRenderTarget, x: number, y: number, s: number) {
@@ -340,6 +443,7 @@ void main() { vPosition = position * mm; gl_Position = vec4((${map.uvName} * ski
         const map = this.maps.get(mesh)
         if (!map) return
         this.maps.delete(mesh)
+        this._removeBounce(mesh)
         this._manager.disposeTarget(map.position as any)
         this._manager.disposeTarget(map.blurred as any)
         map.lightMaterial.dispose()
@@ -364,6 +468,8 @@ void main() { vPosition = position * mm; gl_Position = vec4((${map.uvName} * ski
 // The numbers of a light that are not in its matrix, for all the kinds of three.js
 const LIGHT_NUMBERS = ['intensity', 'distance', 'decay', 'angle', 'penumbra', 'width', 'height', 'castShadow'] as const
 
+const bouncesOf = ({material}: Pick<SkinMapRequest, 'material'>) => material.userData._skin?.bounce ?? 1
+
 /** The lights and the environment of a scene, as a list to compare with the one of the last draw. */
 export function lightState(scene: Pick<IScene, 'traverseVisible' | 'environment' | 'environmentIntensity' | 'environmentRotation'>): unknown[] {
     const state: unknown[] = [scene.environment, scene.environment?.version, scene.environmentIntensity,
@@ -387,7 +493,7 @@ const versionOf = (a: any): number | undefined => a?.version ?? a?.data?.version
 export function meshState({mesh, material, size, uvName, mmPerUnit}: SkinMapRequest): unknown[] {
     const g = mesh.geometry, m = material as any
     const state: unknown[] = [size, uvName, mmPerUnit, g, versionOf(g.attributes.position), versionOf(g.attributes.normal), versionOf(g.attributes[uvName]), versionOf(g.index),
-        versionOf(g.attributes.skinThickness), material.userData._skin?.through, mesh.receiveShadow, ...mesh.matrixWorld.elements, ...mesh.morphTargetInfluences ?? [],
+        versionOf(g.attributes.skinThickness), material.userData._skin?.through, material.userData._skin?.bounce, mesh.receiveShadow, ...mesh.matrixWorld.elements, ...mesh.morphTargetInfluences ?? [],
         material.version, ...material.color.toArray(), ...material.normalScale.toArray(), ...material.specularColor.toArray(),
         material.envMapRotation.x, material.envMapRotation.y, material.envMapRotation.z]
     for (const k of SKIN_LIGHT_PROPERTIES) state.push(...textureState(m[k]))

@@ -290,7 +290,7 @@ dof.enableEdit = true
 
 ## Portrait studio
 
-Soft light and the camera of a portrait, for people, products and rooms. [Example](https://threepipe.org/examples/#area-light-shadow-plugin/). Neither is part of `webgiPlugins`, add them by hand.
+Soft light and the camera of a portrait, for people, products and rooms. [Example](https://threepipe.org/examples/#area-light-shadow-plugin/). None of them is part of `webgiPlugins`, add them by hand.
 
 ### AreaLightShadowPlugin
 
@@ -307,6 +307,16 @@ Meshes cast with `castShadow` and receive with `receiveShadow`. `views` (12) and
 
 Hair and skin have their shadows collected on them, over the frames after a change, without noise. For other meshes set `mesh.userData.areaShadowMap = 512`, the size of a texture in their UVs, where each triangle needs its own place and normals point outwards. All others look up `perPixel` (4) views in each frame, another few each time, which `ProgressivePlugin` averages. `material.userData.areaShadowPerPixel = 0` looks up all of them, for small things that move.
  With `ProgressivePlugin` only `movingViews` (2) of each light are drawn at once when something moves, and the others in the frames after it.
+
+### SoftboxPlugin
+
+A real softbox is brighter in the middle than at its edge. three.js has a `RectAreaLight` equally bright all over, so its reflection on skin, paint or metal is a flat patch with a hard border. With this plugin the reflection has a bright core and fades to the edge. The lamp gives as much light as before, and nothing else changes.
+
+```typescript
+import {SoftboxPlugin} from '@threepipe/webgi-plugins'
+
+viewer.addPluginSync(new SoftboxPlugin()).hotspot = 0.35 // 0: equally bright, 1: only the middle
+```
 
 ### PortraitCameraPlugin
 

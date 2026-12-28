@@ -28,6 +28,8 @@ import {type DiffusionWeights, fitDiffusion, MEASURED_SKIN, scatterDistance} fro
 import {skinUvAttribute} from './SkinLightMaterial'
 import {SkinLightPass, type SkinMapRequest} from './SkinLightPass'
 import {analyzeUvs, type UvLayout} from './uvLayout'
+import bounceMain from './shaders/skinBounce.main.glsl'
+import bouncePars from './shaders/skinBounce.pars.glsl'
 import diffusePars from './shaders/skinDiffuse.pars.glsl'
 import diffusePatch from './shaders/skinDiffuse.patch.glsl'
 import specularPars from './shaders/skinSpecular.pars.glsl'
@@ -65,6 +67,8 @@ export interface SkinSettings {
      * in the unit of the geometry, in the attribute `skinThickness`.
      */
     through?: number
+    /** Light that goes from skin to skin, like from the chin to the neck. 1: as much as there is, 0: none. It needs a light map ({@link scatter}) */
+    bounce?: number
     /**
      * Linear texture with more about the surface: r: cavity (how open a pore or a crease is, for all the light), g: roughness
      * of the wide lobe, b: share of the wide lobe, a: strength of the highlight, 0.5 for the one of the material. It
@@ -84,6 +88,7 @@ export const SKIN_DEFAULTS: Required<Omit<SkinSettings, 'enable' | 'detailMap'>>
     wideSmooth: 0.7,
     poreHighlight: 1,
     through: 1,
+    bounce: 1,
     uvChannel: 0,
 }
 
@@ -128,6 +133,8 @@ export class SkinPlugin extends PipelinePassPlugin<SkinLightPass, 'skinLight'> {
     @serialize() alwaysUpdate = false
 
     private _uniforms = {
+        skinBounce: {value: null as any},
+        skinBounces: {value: 0},
         skinLightMap: {value: null as any},
         skinUvTransform: {value: new Vector4(1, 1, 0, 0)},
         skinWeights: {value: [new Vector3(1, 1, 1), new Vector3(), new Vector3(), new Vector3()]},
@@ -273,6 +280,7 @@ export class SkinPlugin extends PipelinePassPlugin<SkinLightPass, 'skinLight'> {
 
             // another extension can have put a chunk in place of its include already
             let f = shader.fragmentShader
+            f = shaderReplaceString(f, 'void main()', bouncePars + '\n', {prepend: true})
             for (const name of ['lights_physical_pars_fragment', 'lights_fragment_begin', 'lights_fragment_maps'] as const) f = f.replace(`#include <${name}>`, chunk[name])
 
             // two lobes, for point lights, area lights and the environment
@@ -290,7 +298,7 @@ export class SkinPlugin extends PipelinePassPlugin<SkinLightPass, 'skinLight'> {
             f = shaderReplaceString(f, 'IncidentLight directLight;', specularSetup + '\n', {prepend: true})
 
             // in front of what other extensions put at the marker, like the ambient occlusion
-            shader.fragmentShader = shaderReplaceString(f, '#glMarker beforeModulation', diffusePatch + '\n', {prepend: true})
+            shader.fragmentShader = shaderReplaceString(f, '#glMarker beforeModulation', bounceMain + diffusePatch + '\n', {prepend: true})
         },
         onObjectRender: (object, material, renderer) => {
             if (!this._isActive(material)) return
@@ -299,6 +307,8 @@ export class SkinPlugin extends PipelinePassPlugin<SkinLightPass, 'skinLight'> {
             const active = !!map?.ready && (skin.scatter ?? 1) > 0
             u.skinActive.value = active ? 1 : 0
             u.skinLightMap.value = active ? map.blurred.texture : null
+            u.skinBounce.value = map?.lightMaterial.bounce.value ?? null
+            u.skinBounces.value = active ? map.lightMaterial.bounces.value : 0
             if (active) {
                 u.skinUvTransform.value.set(...map.layout.scale, ...map.layout.offset)
                 u.skinMapTexel.value.set(1 / map.size, 1 / (1.5 * map.size))
@@ -346,6 +356,7 @@ export class SkinPlugin extends PipelinePassPlugin<SkinLightPass, 'skinLight'> {
                 {type: 'slider', label: 'Wide lobe', bounds: [0, 1], hidden, property: () => [state(), 'wideShare']},
                 {type: 'slider', label: 'Wide roughness', bounds: [0, 0.6], hidden, property: () => [state(), 'wideRoughness']},
                 {type: 'slider', label: 'Pores in highlight', bounds: [0, 3], hidden, property: () => [state(), 'poreHighlight']},
+                {type: 'slider', label: 'Bounce', bounds: [0, 2], hidden, property: () => [state(), 'bounce']},
                 {type: 'slider', label: 'Light through', bounds: [0, 3], hidden, property: () => [state(), 'through']},
                 {type: 'image', label: 'Detail map', hidden, property: () => [state(), 'detailMap']},
                 {type: 'slider', label: 'Wide smoothness', bounds: [0, 1], hidden, property: () => [state(), 'wideSmooth']},
