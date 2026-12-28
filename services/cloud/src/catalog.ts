@@ -5,6 +5,7 @@ import {assertScope, isStaff, requireUser} from './auth'
 import {CATALOG_TAG, purgeCache, sentCredentials} from './cache'
 import {CATALOG_BROWSER_CACHE, CATALOG_EDGE_CACHE} from './limits'
 import {callerOf, linkSite} from './catalogStats'
+import {LIKED_SQL} from './likes'
 import {
     ADMIN_STATUSES, authorsProblem, GENERATOR_FOLDERS, generatorProblem, resourceProblem, CATALOG_KINDS, CATALOG_RELATIONS, CATALOG_STATUSES, FACET_VOCABULARY, FileWant, FORMAT, httpUrl,
     fileView, FRAMES_MAX, kindFilesProblem, LinkFile, linkPath, metadataUrlProblem, NAME, normTag, PART_KINDS, pickFile, SIBLING_KINDS, siblingUrl, SOURCE, sourceInfo, spdxLicense, TAG_MAX, tagProblem, urlExtension, VARIANT,
@@ -63,15 +64,20 @@ const PART = ['asset', 'kind', 'name', 'role', 'width', 'height', 'thumb_url', '
 const JSON_COLUMNS = new Set(['authors', 'tags', 'files_main', 'metadata', 'map_urls'])
 
 /**
- * The sort orders: the SQL value and its direction. A missing size or triangle count sorts last either way. `name` and
- * `created` read an index in order; size and triangles sort the rows the filters give.
+ * The sort orders: the SQL value and its direction. A missing size or triangle count sorts last either way. `name`,
+ * `created` and `best` read an index in order; size and triangles sort the rows the filters give.
  */
 const ORDERS: Record<string, {expr: string, desc: boolean}> = {
     'name': {expr: 'name', desc: false}, '-name': {expr: 'name', desc: true},
     'created': {expr: 'created', desc: false}, '-created': {expr: 'created', desc: true},
     'size': {expr: 'IFNULL(size, 9007199254740991)', desc: false}, '-size': {expr: 'IFNULL(size, -1)', desc: true},
+    // the rank of the nightly run (src/votes.ts), best first: it has one direction
+    'best': {expr: 'rank', desc: true},
     'triangles': {expr: 'IFNULL(triangles, 9007199254740991)', desc: false}, '-triangles': {expr: 'IFNULL(triangles, -1)', desc: true},
 }
+
+/** The documented orders: `best` is the page's own until the API guide has it */
+const PUBLIC_ORDERS = Object.keys(ORDERS).filter(o => o !== 'best')
 
 type Row = Record<string, unknown>
 const parseRow = (r: Row) => {
@@ -228,16 +234,17 @@ function listFilter(q: (k: string) => string | undefined, all: (k: string) => st
 
 /**
  * The list query: cards in `order`, after the cursor. Exported to check its query plans (README.md, The
- * catalog's queries). `status`: checked by statusFilter (ok, the default, when not given).
+ * catalog's queries). `status`: checked by statusFilter (ok, the default, when not given); `likedBy`: only what this user likes.
  */
-export function listQuery(q: (k: string) => string | undefined, all: (k: string) => string[], status = q('status') ?? 'ok') {
+export function listQuery(q: (k: string) => string | undefined, all: (k: string) => string[], status = q('status') ?? 'ok', likedBy?: string) {
     const orderName = q('order') ?? 'name'
     const order = ORDERS[orderName]
-    if (!order) throw bad(`order: one of ${Object.keys(ORDERS).join(', ')}`)
+    if (!order) throw bad(`order: one of ${PUBLIC_ORDERS.join(', ')}`)
     const limitText = q('limit')
     const limit = limitText === undefined ? LIST_DEFAULT : Number(limitText)
     if (!Number.isInteger(limit) || limit < 1 || limit > LIST_MAX) throw bad(`limit: 1 to ${LIST_MAX}`)
     const {where, params} = listFilter(q, all, status)
+    if (likedBy) { where.push(LIKED_SQL); params.push(likedBy) }
     // a list of keys: one lookup each in the key index. The planner can't size a json_each list, and would scan every
     // asset in name order instead (idx_threepipe_assets_key is teenybase's index of the unique `key` field)
     const table = all('key').some(Boolean) ? 'threepipe_assets INDEXED BY idx_threepipe_assets_key' : 'threepipe_assets'
@@ -445,7 +452,10 @@ export function catalogRoutes(app: Hono<CloudEnv>) {
     })
     app.get('/api/v1/catalog/assets', async c => {
         const status = await statusFilter(c)
-        const {sql, params, limit, countSql, countParams} = listQuery(k => c.req.query(k), k => c.req.queries(k) ?? [], status)
+        // the signed-in user's own likes (src/likes.ts): a 401 for anyone else
+        let likedBy: string | undefined
+        if (c.req.query('liked') === '1') { const user = await requireUser(c); assertScope(user); likedBy = user.id }
+        const {sql, params, limit, countSql, countParams} = listQuery(k => c.req.query(k), k => c.req.queries(k) ?? [], status, likedBy)
         const db = c.env.PRIMARY_DB
         const count = c.req.query('count') === '1'
         const [list, total] = count
@@ -591,6 +601,8 @@ export function catalogRoutes(app: Hono<CloudEnv>) {
             db.prepare('DELETE FROM threepipe_asset_tags WHERE asset = ?').bind(key),
             db.prepare('DELETE FROM threepipe_asset_parts WHERE asset = ?').bind(key),
             db.prepare('DELETE FROM threepipe_asset_links WHERE from_asset = ? OR to_asset = ?').bind(key, key),
+            // its votes and use stay: they are history, and count again if it comes back
+            db.prepare('DELETE FROM threepipe_asset_scores WHERE asset = ?').bind(key),
         ])
         if (!asset.meta.changes) throw new HTTPException(404, {message: 'no such asset'})
         auditCatalog(c, by, 'delete', [key])
