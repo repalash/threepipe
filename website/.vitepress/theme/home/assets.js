@@ -7,7 +7,7 @@ const files = 'https://files.threepipe.org/a/'
 /** The studio HDR (the logo in this folder is the old mark: the site's is website/public/logo.svg) */
 export const studio = files + 'db7d18dc4fac0e5a/'
 /** WebGI captures shown while a model loads (and the wide courtyard behind the copy) */
-export const renderPosters = files + 'ec9b1f78ef03ab07/'
+export const renderPosters = files + 'ad4bb57a77909813/'
 /** WebGI captures of the models on their own, without their sets: the guides, and the source of the thumbnails */
 export const modelPosters = files + '938e90205b60a7c4/'
 /** The hero's model buttons: each loading preview trimmed to a 128 px square (`npm run home:thumbnails`) */
@@ -35,8 +35,9 @@ export function sourceModelUrl(name) {
     return files + (name === 'courtyard' ? 'f513896ff66bb167/' : '91c98bcdd5ad51e0/') + name + '.glb'
 }
 
-export function posterUrl(name) {
-    return renderPosters + name + '.webp'
+/** wide: the whole page's width, for wide screens; else a phone's */
+export function posterUrl(name, wide = false) {
+    return renderPosters + name + (wide ? '-wide' : '') + '.webp'
 }
 
 export function modelPosterUrl(name) {

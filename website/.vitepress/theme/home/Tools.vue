@@ -112,7 +112,7 @@ async function expose() {
 .cap::before,.cap::after {content:'';position:absolute;bottom:100%;left:7%;width:16%;height:1.8cqw;border-radius:.45cqw .45cqw 0 0;background:repeating-linear-gradient(90deg,#181818 0 .21cqw,#69645e .27cqw .45cqw);box-shadow:inset 0 .25cqw #918b86,inset 0 -.38cqw #060605}
 .cap::after {left:77%;width:12%;height:1.4cqw}
 .finder {position:relative;aspect-ratio:1.4;min-width:0;overflow:hidden;border-radius:.6cqw;box-shadow:0 0 0 .92cqw #0a0909,0 .2cqw 0 1.1cqw #ffffff40}
-.finder > img {width:100%;height:100%;object-fit:contain}
+.finder > img {width:100%;height:100%;object-fit:cover}
 .finder :deep(.viewport) {position:absolute;inset:0}
 .homepage .finder :deep(.viewport canvas) {mask-image:none}
 .reticle,.flash {position:absolute;inset:0;pointer-events:none}
@@ -130,6 +130,7 @@ async function expose() {
 .prints {position:absolute;width:31%;right:0;display:grid;align-items:center}
 .paper {--order:0;grid-area:1/1;display:block;position:relative;padding:5% 5% 8%;background:#f1ede1;box-shadow:0 1.4cqw 2cqw #0006,0 .16cqw .2cqw #0005;color:#312e29;transform:translate(calc(-5% * var(--order)),calc(-24% * var(--order))) rotate(calc(7deg - var(--order)*10deg));z-index:calc(4 - var(--order))}
 .paper img {width:100%;aspect-ratio:1.4;object-fit:contain}
+.proof img {object-fit:cover}
 .paper span {display:flex;justify-content:space-between;align-items:center;font:500 max(10px,1.4cqw) monospace;margin-top:6%}
 .paper:hover,.paper:focus-visible {z-index:6;color:#9a260b}
 .paper b {font-size:1.5em}

@@ -2,7 +2,8 @@
 // the same camera pose, without changing the viewer's render graph or adding
 // persistent targets. The two difference images include tonemapping.
 export async function captureLayers(canvas, overscan, render) {
-    const sourceWidth = Math.round(canvas.width / (1 + overscan))
+    // the stage's part of the canvas
+    const sourceWidth = Math.round(canvas.width / (1 + overscan.left + overscan.right))
     const width = Math.min(sourceWidth, 840)
     const height = Math.round(width * canvas.height / sourceWidth)
     const images = []
@@ -14,7 +15,7 @@ export async function captureLayers(canvas, overscan, render) {
         const ctx = image.getContext('2d', {willReadFrequently: true})
         ctx.fillStyle = '#101012'
         ctx.fillRect(0, 0, width, height)
-        ctx.drawImage(canvas, canvas.width - sourceWidth, 0, sourceWidth, canvas.height, 0, 0, width, height)
+        ctx.drawImage(canvas, Math.round(sourceWidth * overscan.left), 0, sourceWidth, canvas.height, 0, 0, width, height)
         images.push(ctx.getImageData(0, 0, width, height))
     }
     // Absolute differences show both brightening and darkening. Amplify

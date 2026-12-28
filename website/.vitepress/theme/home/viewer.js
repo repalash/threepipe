@@ -70,31 +70,24 @@ export async function createViewer(canvas) {
         return texture
     }
 
-    // The pagoda's pond: the ground, with its reflection and ripples, takes the place of the set's water.
-    let pond
-    function setPond() {
-        const {PlaneGeometry} = window.threepipe
-        const surface = pond
-        pond = undefined
-        if (!courtyard) model.traverse(part => { if (part.material?.name === 'Indigo water') pond = part })
-        if (!pond && !surface) return
-        const box = pond && new Box3().expandByObject(pond), size = box?.getSize(new Vector3())
-        ground.setGeometry(new PlaneGeometry(1, pond ? size.z / size.x : 1))
-        ground.autoAdjustTransform = !pond
-        ground.edgeFade = !pond
-        if (!pond) return
-        pond.visible = false
-        ground.size = size.x
-        box.getCenter(ground.mesh.position)
-    }
-
     function setGround(size, room) {
+        const stage = stages[exhibit]
+        // The pagoda's lake is the ground itself, for its reflection and ripples: it goes on over the page where the
+        // set has its pool.
+        let pond
+        if (!room) model.traverse(part => {
+            if (part.material?.name === 'Indigo water') pond = part
+            if (/^Pool/.test(part.name)) part.visible = /submerged/.test(part.name)
+        })
+        if (pond) pond.visible = false
         const span = Math.max(size.x, size.y, size.z)
-        // Under a set it is only a soft pool of shadow and reflection, which fades out inside the canvas.
-        const pool = !room && !pond
-        if (!pond) ground.size = span * (pool ? 1.6 : 3)
+        ground.size = room ? span * 3 : stage.floor.fade[1] * 2
+        ground.edgeFadeStart = room ? 0.26 : stage.floor.fade[0] / stage.floor.fade[1]
+        ground.edgeFadeEnd = room ? 0.76 : 1
         // Positive offsets lower the reflector. Keep it clear of coplanar faces.
         ground.yOffset = span * 0.0005
+        ground.autoAdjustTransform = !pond
+        if (pond) ground.mesh.position.set(0, new Box3().expandByObject(pond).max.y, 0)
         ground.physicalReflections = true
         ground.bakedShadows = false
         ground.reflectionDistortion = exhibit === 'pagoda' ? 1 : 0
@@ -112,13 +105,12 @@ export async function createViewer(canvas) {
             floor.normalMap = lake ??= lakeNormals()
             water.value = 0
         }
-        floor.transparent = !pond // the water covers the pool's stone floor
-        floor.opacity = room ? 0.9 : pond ? 1 : 0.4
-        floor.color.set(room ? studios.courtyard.floor : pond ? 0x0b1830 : studios[exhibit].backdrop)
-        if (pool) floor.color.multiplyScalar(0.4) // darker than the page, as a shadow is
+        floor.transparent = true
+        floor.opacity = room ? 0.9 : stage.floor.opacity
+        floor.color.set(room ? studios.courtyard.floor : stage.floor.color)
         floor.metalness = room ? 0 : 0.07
-        floor.roughness = room ? 0.34 : pond ? 0.05 : 0.4
-        floor.envMapIntensity = pond ? 0.3 : 1
+        floor.roughness = room ? 0.34 : stage.floor.roughness
+        floor.envMapIntensity = room ? 1 : stage.floor.gloss ?? 0.2
         floor.setDirty()
     }
 
@@ -250,7 +242,7 @@ export async function createViewer(canvas) {
     const eye = new Vector3()
     let exhibit, time = studios.courtyard.value, courtyard = false, revision = 0, disposed = false
     let model, bounds, studio, onFrame, previous, frame
-    let overscan = 0, lastAspect, listener, lastFrame, frameId = 0, savedPosition
+    let overscan = {left: 0, right: 0}, lastAspect, listener, lastFrame, frameId = 0, savedPosition
     let settings = {bounce: true, reflections: true, occlusion: true, split: 0}
 
     // Both inline passes read the same screen-space boundary. No second viewer
@@ -260,7 +252,7 @@ export async function createViewer(canvas) {
         ssr.enabled = reflections
         gi.pass.giEnabled = bounce
         gi.pass.power = occlusion ? 1.1 : 0
-        gi.pass.split = ssr.pass.split = split ? (split + overscan) / (1 + overscan) : 0
+        gi.pass.split = ssr.pass.split = split ? (split + overscan.left) / (1 + overscan.left + overscan.right) : 0
         viewer.setDirty()
     }
 
@@ -328,29 +320,39 @@ export async function createViewer(canvas) {
             refit = true
         }
         sizeReflection()
-        // The desktop courtyard extends under the copy to catch the sun.
-        // Keep the model and the comparison divider in the original viewport.
-        const widthPx = courtyard ? canvas.parentElement.clientWidth : canvas.clientWidth
-        const aspect = widthPx / canvas.clientHeight
-        const extra = canvas.clientWidth / widthPx - 1
-        if (lastAspect === aspect && extra === overscan) return
-        overscan = extra
-        camera.filmOffset = -camera.getFilmWidth() * Math.tan(camera.fov * Math.PI / 360) * aspect * extra
+        // The canvas runs on past the stage (the viewport), under the copy and to the edges of the page. Keep the
+        // subject and the comparison divider in the stage.
+        const box = canvas.parentElement.getBoundingClientRect(), bleed = canvas.getBoundingClientRect()
+        const left = Math.max(0, box.left - bleed.left) / box.width, right = Math.max(0, bleed.right - box.right) / box.width
+        const aspect = box.width / box.height, tall = canvas.clientHeight / box.height
+        if (lastAspect === aspect && left === overscan.left && right === overscan.right) return
+        overscan = {left, right}
+        const tan = Math.tan(camera.fov * Math.PI / 360) / tall // of half the stage's height
+        camera.filmOffset = -camera.getFilmWidth() * tan * aspect * (left - right)
         camera.updateProjectionMatrix()
         if (!onFrame && !inspecting) applyEffects(settings)
         stopReveal()
         const direction = lastAspect && camera.position.clone().sub(camera.target)
         lastAspect = aspect
         const size = bounds.getSize(new Vector3())
+        const look = courtyard ? [0, 1.82, 0] : stages[exhibit].look
         eye.normalize()
-        const width = Math.hypot(size.x, size.z)
-        const height = size.y + width * Math.abs(eye.y)
-        const distance = Math.max(width / aspect, height) / (2 * Math.tan(camera.fov * Math.PI / 360))
-        eye.setLength(distance * (courtyard ? 1.02 : 1.06 * stages[exhibit].zoom) + size.z / 2)
+        if (courtyard) {
+            const width = Math.hypot(size.x, size.z)
+            const height = size.y + width * Math.abs(eye.y)
+            eye.setLength(Math.max(width / aspect, height) / (2 * tan) * 0.86 + size.z / 2)
+        } else {
+            // A phone's stage is the whole page wide, and closer still.
+            const [width, height] = stages[exhibit].frame
+            eye.setLength(Math.max(width * (canvas.clientWidth < 700 ? 0.84 : 1) / aspect, height) / (2 * tan))
+        }
+        // The canvas also goes on below the stage: aim lower by half of that, so that look is in the stage's middle.
+        camera.target.fromArray(look)
+        camera.target.y -= (tall - 1) * tan * eye.length()
         // Not from straight above, where a set is only its roof or its floor
         camera.controls.minPolarAngle = courtyard ? 0 : Math.PI * (exhibit === 'coupe' ? 0.36 : 0.25)
         // Allow low views of the lamp shade without orbiting under the floor.
-        const clearance = camera.target.y - bounds.min.y
+        const clearance = Math.max(0, camera.target.y - bounds.min.y)
         camera.controls.maxPolarAngle = Math.acos(-0.9 * clearance / eye.length())
         // Include the floor between the camera and model. Clipping at the
         // model bounds cuts a horizontal line across low-angle reflections.
@@ -416,10 +418,7 @@ export async function createViewer(canvas) {
         model.traverse(part => {
             if (part.isMesh && !['Braided_flex', 'Flex'].includes(part.name)) bounds.expandByObject(part)
         })
-        bounds.getCenter(camera.target)
-        setPond()
         setGround(bounds.getSize(new Vector3()), room)
-        if (room) camera.target.set(0, 1.82, 0)
         prepareLights()
         if (!room) subject = studioMotion(name, canvas, model, viewer, sky, sun, water)
         subject?.pause(!motion.matches || !viewer.enabled || !!onFrame || !!inspecting)

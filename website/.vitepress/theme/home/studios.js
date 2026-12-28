@@ -9,33 +9,37 @@ export const studios = {
 }
 
 // How each subject's 3D set (assets.js, sets) is seen and lit.
-//   view: the camera's direction from the centre; zoom: its distance, 1 for the whole set with some air
+//   view: the camera's direction from look, the point it orbits
+//   frame: the metres across and up that fill the stage. The subject sets them, not its set, which runs on past the
+//   stage over the page
+//   floor: the ground around the set, in the page's colour so that it is part of the background. It takes the shadows
+//   and reflections, and fades out from [from, to] metres
 //   sun: its position, outside the set; frustum: the width of its shadow map, over the whole set
 //   spots: lights of the set without shadows, [from, to, color, intensity, distance, angle]
 //   gloss: how much of the studio's reflection a material shows, where all of it would wash out its colour
 export const stages = {
     lamp: {
-        view: [0.16, 0.15, 1], zoom: 0.9, sun: [-2.1, 3.2, 2.7], frustum: 1.3, sunColor: 0xfff6ec, sunIntensity: 0.35, sky: 0.08, environment: 0.2,
+        view: [0.16, 0.15, 1], look: [-0.05, 0.165, 0], frame: [0.86, 0.56], floor: {color: 0x5a0f0b, opacity: 0.7, roughness: 0.3, fade: [0.5, 2.2]}, sun: [-2.1, 3.2, 2.7], frustum: 1.3, sunColor: 0xfff6ec, sunIntensity: 0.35, sky: 0.08, environment: 0.2,
         spots: [[[-0.15, 0.21, 0.12], [-0.42, 0.1, -0.12], 0xff9a4a, 0.9, 1.2, 0.75]], // the shade's spill on the walnut
         gloss: {'Oxblood lacquer': 0.6},
     },
     coupe: {
-        view: [1, 0.115, 0.66], zoom: 0.68, sun: [8, 12, 4], frustum: 9, sunColor: 0xffedd7, sunIntensity: 3, sky: 0.4, environment: 0.8,
+        view: [1, 0.115, 0.66], look: [0, 1.02, 0], frame: [6, 3.7], floor: {color: 0x74869a, opacity: 0.6, roughness: 0.3, fade: [4, 16]}, sun: [8, 12, 4], frustum: 9, sunColor: 0xffedd7, sunIntensity: 3, sky: 0.4, environment: 0.8,
         spots: [1.2, -1.2].map(z => [[-0.4, 2.38, z], [-0.2, 0, z * 0.8], 0xffebce, 16, 5, 1.1]), // the canopy's two panels
         gloss: {'Honed concrete': 0.7},
     },
     // its sun, sky and environment follow the Dusk slider
     pagoda: {
-        view: [0.2, 0.2, 1], zoom: 0.9, sun: [-8, 16, -4], frustum: 24, sunColor: 0xa1bdff,
+        view: [0.2, 0.17, 1], look: [-0.6, 4, 0.6], frame: [14.5, 13.8], floor: {color: 0x1a2350, opacity: 0.9, roughness: 0.05, gloss: 0.3, fade: [9, 34]}, sun: [-8, 16, -4], frustum: 24, sunColor: 0xa1bdff,
         spots: [[[-1.5, 5, 12], [-7, 3.5, 3.5], 0xffa078, 260, 16, 0.5]], // the last sunlight on the maple
         gloss: {'Acer palmatum': 0.4},
     },
     copper: {
-        view: [0.17, 0.3, 1], zoom: 1, sun: [-4, 1.44, -2.08], frustum: 1.1, sunColor: 0xffc78a, sunIntensity: 17, sky: 0.05, environment: 0.3,
+        view: [0.17, 0.26, 1], look: [0, 0.14, 0], frame: [0.62, 0.5], floor: {color: 0x8a3c18, opacity: 0.6, roughness: 0.4, fade: [0.4, 1.7]}, sun: [-4, 1.44, -2.08], frustum: 1.1, sunColor: 0xffc78a, sunIntensity: 17, sky: 0.05, environment: 0.3,
         gloss: {'Honey travertine': 0.3},
     },
     olive: {
-        view: [0.24, 0.22, 1], zoom: 0.98, sun: [2.5, 4.8, -4], frustum: 2.8, sunColor: 0xffd9a6, sunIntensity: 9, sky: 0.2, environment: 0.32,
+        view: [0.24, 0.17, 1], look: [-0.06, 0.52, 0], frame: [1.5, 1.32], floor: {color: 0x9aa382, opacity: 0.5, roughness: 0.5, fade: [1, 4.4]}, sun: [2.5, 4.8, -4], frustum: 2.8, sunColor: 0xffd9a6, sunIntensity: 9, sky: 0.2, environment: 0.32,
         gloss: {'Shell limestone': 0.3},
     },
 }

@@ -1,7 +1,7 @@
 <script setup>
 import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
 import {withBase} from 'vitepress'
-import {editorShot, editorUrl, modelUrl, posterUrl, renderPosters, shots, thumbnails} from './assets.js'
+import {editorShot, editorUrl, modelUrl, posterUrl, shots, thumbnails} from './assets.js'
 import {useStage} from './useStage.js'
 import {studios} from './studios.js'
 import Benchmark from './Benchmark.vue'
@@ -208,14 +208,19 @@ async function copy(event) {
           </Transition>
           <Benchmark :inert="inspecting" v-model:running="running" :label="assets[selected]" :hint="studios[selected].hint" :app="app" :enabled="enabled" :ready="ready" :failed="status === 'error'"/>
           <div ref="stage" class="stage" :inert="inspecting">
-            <div v-if="shooting" class="viewport" :class="selected"><img :src="preview" :alt="assets[selected]"></div>
+            <div v-if="shooting" class="viewport" :class="selected">
+              <picture>
+                <source media="(min-width:761px)" :srcset="posterUrl(selected, true)">
+                <img :src="preview" :alt="assets[selected]" fetchpriority="high">
+              </picture>
+            </div>
             <Teleport :to="dock || 'body'" :disabled="!shooting">
             <div class="viewport" :class="selected" @pointermove="steer" @pointerdown="press = $event" @pointerup="tap" @pointercancel="press = null">
               <canvas ref="canvas" :class="{ready}" :aria-label="selected === 'courtyard' ? 'Move to steer sunlight, tap for wind or drag to orbit' : 'Drag to rotate ' + assets[selected]"></canvas>
               <Transition name="poster">
                 <picture v-if="!ready" :key="selected">
-                  <source v-if="selected === 'courtyard'" media="(min-width:961px)" :srcset="renderPosters + 'courtyard-wide.webp'">
-                  <img :src="preview" :class="{'wide-poster': selected === 'courtyard'}" :alt="assets[selected]" fetchpriority="high">
+                  <source media="(min-width:761px)" :srcset="posterUrl(selected, true)">
+                  <img :src="preview" :alt="assets[selected]" fetchpriority="high">
                 </picture>
               </Transition>
               <div v-if="comparing" class="compare" :style="{'--position': split + '%'}">

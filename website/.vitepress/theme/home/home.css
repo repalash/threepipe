@@ -69,11 +69,29 @@
 .homepage .controls .light {gap:.65em;font-size:.9em}
 .homepage .light span {white-space:nowrap}
 .homepage .light output {font-variant-numeric:tabular-nums;min-width:4.2em;text-align:right}
-/* A defined max-width keeps ThreeViewer from setting width:100% inline. */
-.homepage .viewport canvas {max-width:130%}
-.homepage .wrap .viewport.courtyard :is(canvas,img) {mask-image:linear-gradient(90deg,transparent,black 12%,black 81%,transparent),linear-gradient(black 90%,transparent);mask-composite:intersect}
-@media(min-width:961px) {
-    .homepage .stage:not(:fullscreen) .viewport.courtyard :is(canvas,.wide-poster) {left:-30%;width:130%}
+/* Defined maximums keep ThreeViewer from setting width and height to 100% inline. */
+.homepage .viewport canvas {max-width:100vw;max-height:200vh}
+/* The scene runs on over the page: under the copy, to both edges and behind the controls. It fades towards the copy and
+   the bottom, so that its floor is a part of the background. */
+@media(min-width:761px) {
+    .homepage .stage:not(:fullscreen) .viewport :is(canvas,picture) {
+        --wrap:min(89vw,1360px);
+        left:calc((var(--wrap) - 100vw)/2 - .35*var(--wrap));right:auto;width:100vw;height:calc(100% + 170px);
+        mask-image:linear-gradient(90deg,transparent 1%,#0006 20%,#000 40%),linear-gradient(#000 66%,#0005 82%,transparent);mask-composite:intersect
+    }
+}
+@media(min-width:761px) and (max-width:960px) {
+    .homepage .stage:not(:fullscreen) .viewport :is(canvas,picture) {--wrap:92vw}
+}
+@media(min-width:761px) {
+    /* the wide preview, captured on a 1920 px page: its subject (62.4% across) in the middle of the stage */
+    .homepage .stage:not(:fullscreen) .viewport picture img {width:auto;left:calc(50vw + .175*var(--wrap));transform:translateX(-62.4%)}
+}
+@media(max-width:760px) {
+    /* phones: from edge to edge, right under the buttons; the frame rate goes under the scene */
+    .homepage .stage:not(:fullscreen) .viewport {margin-inline:calc(50% - 50vw);aspect-ratio:1}
+    .homepage .stage:not(:fullscreen) .viewport :is(canvas,picture) {height:calc(100% + 70px);mask-image:linear-gradient(#000 80%,transparent)}
+    .homepage .stage {order:2}
 }
 @media(max-width:760px) {
     .homepage .atmosphere {top:-60px}
@@ -89,20 +107,20 @@
 .homepage canvas:not(.ready) {touch-action:pan-y}
 .homepage canvas.ready {opacity:1}
 .homepage canvas:active {cursor:grabbing}
-.homepage .viewport picture {position:absolute;inset:0;pointer-events:none}
-.homepage .viewport img {position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;max-width:130%}
+.homepage .viewport picture {position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.homepage .viewport img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;max-width:none}
 .homepage .controls {justify-content:space-between;gap:1em;padding:0 4% 3px;position:relative}
 /* The models: one tap each, a thumbnail and (selected) its name. A rail along the stage's right edge on desktop, a row
    under it on phones and tablets. */
 .homepage .subjects {display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin:4px 0 8px;position:relative;z-index:1}
 .homepage .subjects button {
     display:flex;align-items:center;flex-direction:row-reverse;height:48px;padding:2px;border-radius:24px;color:inherit;cursor:pointer;
-    background:color-mix(in srgb,var(--studio,#0c0c0e) 42%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 16%,transparent)
+    background:color-mix(in srgb,var(--studio,#0c0c0e) 62%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 16%,transparent)
 }
 .homepage .subjects img {width:44px;height:44px;border-radius:50%;object-fit:contain;flex:none}
 .homepage .subjects span {max-width:0;overflow:hidden;white-space:nowrap;opacity:0;font-size:.9em}
 .homepage .subjects button:is(:hover,:focus-visible) {box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--gold) 60%,transparent)}
-.homepage .subjects [aria-pressed=true] {color:var(--gold);box-shadow:inset 0 0 0 1.5px var(--gold);background:color-mix(in srgb,var(--studio,#0c0c0e) 62%,transparent)}
+.homepage .subjects [aria-pressed=true] {color:var(--gold);box-shadow:inset 0 0 0 1.5px var(--gold);background:color-mix(in srgb,var(--studio,#0c0c0e) 82%,transparent)}
 .homepage .subjects [aria-pressed=true] span {max-width:10em;opacity:1;padding:0 6px 0 16px}
 @media (prefers-reduced-motion:no-preference) {
     .homepage .subjects button {transition:box-shadow .2s,background-color .2s,color .2s}
@@ -339,4 +357,7 @@
         content:'';position:absolute;inset:0;background:linear-gradient(#1515109c,transparent 22%,transparent 68%,#171610b3 92%)
     }
 }
-
+/* short laptop screens: the controls start after the copy, not under its last row */
+@media(min-width:961px) and (max-height:740px) {
+    .homepage .hero .stage:not(:fullscreen) :is(.controls,.tuning) {margin-left:0}
+}

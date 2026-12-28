@@ -70,9 +70,9 @@ next release the loader moves to the released packages on jsdelivr.
 
 GLBs use metres, Y up, with the default views defined in `viewer.js`.
 
-- The [loading previews](https://files.threepipe.org/a/ec9b1f78ef03ab07/courtyard.webp)
+- The [loading previews](https://files.threepipe.org/a/ad4bb57a77909813/courtyard.webp)
   are transparent WebGI frames captured on an Apple M4 Pro. The desktop
-  [wide view](https://files.threepipe.org/a/ec9b1f78ef03ab07/courtyard-wide.webp)
+  [wide view](https://files.threepipe.org/a/ad4bb57a77909813/courtyard-wide.webp)
   adds 30% to the left of the frame. Capture both with the initial sun and camera
   after the viewer settles. The five subjects' frames show their sets, with the default control values in studios.js.
   The [models on their own](https://files.threepipe.org/a/938e90205b60a7c4/lamp.webp) stay for the guides and thumbnails.

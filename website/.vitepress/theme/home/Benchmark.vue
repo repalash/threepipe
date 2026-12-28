@@ -178,13 +178,18 @@ small {display:block;margin-bottom:1em;color:var(--gold)}
     .controls-hint .gust {display:none}
 }
 @media(max-width:760px) {
-  .intro {margin:1.25rem auto 0;text-align:center}
+  /* the scene (order 2) comes between the copy and its frame rate */
+  .intro {display:contents}
+  .headings,.chart,.actions {position:relative;z-index:1}
+  .headings {margin-top:1.25rem;text-align:center}
+  .chart {order:3}
+  .actions {order:4}
   .legend,.actions,.cta {justify-content:center}
   .cta {gap:8px}
   .cta a {padding:0 1em}
   p {margin:.8em auto}
-  .chart {margin:auto}
-  .actions {margin-top:1em}
+  .chart {margin:0 auto}
+  .actions {margin-top:0}
   .hint {display:block;visibility:hidden;height:1.45em}
   .hint {visibility:visible}
 }
