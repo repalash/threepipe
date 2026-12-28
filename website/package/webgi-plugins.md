@@ -36,6 +36,7 @@ License: Apache 2.0 from the release after 0.8.0, like threepipe; see the packag
 
 ## Plugins
 
+- [RenderQualityPlugin](../plugin/RenderQualityPlugin) - The best picture a machine can hold, with one plugin and nothing to set ([demo](https://threepipe.org/examples/#render-quality-plugin/))
 - [TemporalAAPlugin](../plugin/TemporalAAPlugin) - Temporal anti-aliasing when the camera or objects move ([demo](https://threepipe.org/examples/#temporalaa-plugin/))
 - [VelocityBufferPlugin](../plugin/VelocityBufferPlugin) - Per-pixel motion vectors for TAA, motion blur, etc. ([demo](https://threepipe.org/examples/#velocity-buffer-plugin/))
 - [BloomPlugin](../plugin/BloomPlugin) - Screen space HDR bloom ([demo](https://threepipe.org/examples/#bloom-plugin/))

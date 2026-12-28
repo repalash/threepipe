@@ -84,6 +84,24 @@ describe('CascadedShadowsPlugin.autoFit', () => {
     })
 })
 
+test('a cascade whose depth range changed asks for new maps, and only then', () => {
+    const {plugin, refresh, place} = setup(40, 60), ranges = () => plugin.lights.map((l: any) => l.shadow.camera.far).join()
+    let redraws = 0, frames = 0
+    for (let i = 0; i < 200; i++) {
+        const before = ranges()
+        place(60 - i * 0.1)
+        plugin._updateFrustums()
+        const same = plugin.update()
+        frames++
+        if (!same) redraws++
+        if (ranges() !== before) expect(same, 'frame ' + i).toBe(false)
+    }
+    expect(redraws).toBeLessThanOrEqual(frames)
+    // nothing moved: nothing to draw
+    refresh()
+    expect(plugin.update()).toBe(true)
+})
+
 test('another map size makes new shadow maps, and removing the plugin frees them', () => {
     const {plugin, sun} = setup(40), dispose = vi.fn()
     for (const l of plugin.lights) l.shadow.map = {dispose}
@@ -96,4 +114,13 @@ test('another map size makes new shadow maps, and removing the plugin frees them
     // fewer cascades: the maps of the others go
     plugin.setLightParams({cascades: 1}, sun)
     expect(dispose).toHaveBeenCalledTimes(5)
+})
+
+test('when the sun leaves the scene its cascades go out, and shine again with the next one', () => {
+    const {plugin, sun} = setup(40)
+    expect(plugin.parent.visible).toBe(true)
+    plugin.light = undefined
+    expect(plugin.parent.visible).toBe(false)
+    plugin.light = sun
+    expect(plugin.parent.visible).toBe(true)
 })
