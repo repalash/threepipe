@@ -55,11 +55,20 @@ const mark = (z: number): Part[] => ['01110', '10001', '00001', '00110', '00100'
 })
 /** A wall a tile high: four rows of bricks round a core of mortar */
 const bricks = (): Part[] => [box('blockB', [0.95, 0.97, 0.95], [0, 0.5, 0]), ...[0, 1, 2, 3].flatMap(y => (y % 2 ? [[-0.25, 0.47], [0.25, 0.47]] : [[-0.375, 0.22], [0, 0.47], [0.375, 0.22]]).map(([x, w]) => box('block', [w, 0.215, 0.99], [x, 0.125 + y * 0.25, 0])))]
-/** The face of the ground: laid stones, another set each time */
-const laid = (seed: number): Part[] => [0, 1, 2].flatMap(y => {
-    const cut = 0.32 + 0.36 * hash(seed, y), high = [0.62, 0.8, 0.9][y], at = [-0.76, -1.5, -2.38][y]
-    return [[-0.5, cut - 0.5], [cut - 0.5, 0.5]].map(([a, b], i) => box('stone', [b - a - 0.035, high - 0.04, 0.96 + 0.05 * hash(seed + i, y + 3)], [(a + b) / 2, at, 0], {r: [0, 0, (hash(seed + i, y + 7) - 0.5) * 0.07]}))
-})
+/** The face of the ground: a wall of rough stones, no row at its neighbour's height */
+const laid = (seed: number): Part[] => {
+    const out: Part[] = []
+    let y = -0.43
+    for (let row = 0; y > -2.7; row++) {
+        const high = 0.4 + 0.5 * hash(seed, row), whole = hash(seed, row + 20) < 0.3, cut = whole ? 0.5 : 0.3 + 0.4 * hash(seed, row + 40)
+        for (const [a, b] of whole ? [[-0.5, 0.5]] : [[-0.5, cut - 0.5], [cut - 0.5, 0.5]]) {
+            const k = seed * 13 + row * 5 + a
+            out.push(box('stone', [b - a - 0.03, high - 0.03, 0.94 + 0.12 * hash(k, 3)], [(a + b) / 2, y - high / 2, 0], {r: [0, 0, (hash(k, 7) - 0.5) * 0.12]}))
+        }
+        y -= high
+    }
+    return out
+}
 
 function tower(w: number, h: number, c: Role, seed: number): Model {
     const parts = [box(c, [w, h, w], [0, h / 2, 0]), box('rim', [w * 1.06, 0.16, w * 1.06], [0, h, 0]), box('stone', [w * 0.35, 0.5, w * 0.35], [w * 0.12, h + 0.3, 0])]
@@ -177,6 +186,7 @@ export const MODELS: Record<string, Model> = {
         return ball(i % 2 ? 'leaf' : 'leafB', [1.6, 0.16, 0.5], [0.52 + Math.cos(a) * 0.72, 3.02, -Math.sin(a) * 0.72], {r: [0, a, -0.35]})
     }), ball('block', [0.24, 0.24, 0.24], [0.6, 2.95, 0.14])]},
     cactus: {soft: 0.12, parts: [tube('leaf', [0.5, 2.1, 0.5], [0, 1.05, 0]), ball('leaf', [0.5, 0.5, 0.5], [0, 2.1, 0]), tube('leafB', [0.6, 0.3, 0.3], [0.4, 1, 0], {r: [0, 0, Math.PI / 2]}), tube('leafB', [0.3, 0.8, 0.3], [0.66, 1.35, 0]), tube('leafB', [0.5, 0.28, 0.28], [-0.36, 1.35, 0], {r: [0, 0, Math.PI / 2]}), tube('leafB', [0.28, 0.6, 0.28], [-0.6, 1.6, 0]), ball('accent', [0.24, 0.2, 0.24], [0, 2.38, 0])]},
+    hedge: {soft: 0.4, leafy: true, parts: [ball('leafB', [2.6, 1.5, 1.4], [0, 0.6, 0]), ball('leaf', [1.8, 1.2, 1.2], [1.2, 0.5, 0.2]), ball('leafB', [1.7, 1.1, 1.2], [-1.3, 0.45, 0.1])]},
     bush: {soft: 0.22, leafy: true, parts: [ball('leafB', [1.1, 0.8, 1], [0, 0.36, 0]), ball('leaf', [0.8, 0.7, 0.8], [0.4, 0.3, 0.2]), ball('accent', [0.14, 0.14, 0.14], [0.1, 0.72, 0.32]), ball('accent', [0.14, 0.14, 0.14], [-0.3, 0.6, 0.36]), ball('accent', [0.14, 0.14, 0.14], [0.55, 0.6, 0.45])]},
     rock: {chipped: true, soft: 0.12, parts: [ball('stone', [1, 0.8, 0.9], [0, 0.3, 0]), ball('stone', [0.6, 0.5, 0.6], [0.5, 0.18, 0.25])]},
     fence: {parts: [...[-0.7, 0, 0.7].map(x => box('trunk', [0.16, 0.9, 0.14], [x, 0.45, 0])), box('trunk', [1.8, 0.14, 0.08], [0, 0.65, 0.06]), box('trunk', [1.8, 0.14, 0.08], [0, 0.35, 0.06])]},
@@ -215,7 +225,7 @@ export const MODELS: Record<string, Model> = {
 
 /** What fills each slot, set by set (the first layer of a look) */
 export const FILLS: Record<string, Record<Slot, string[]>> = {
-    glade: {tall: ['tree', 'poplar', 'tree'], back: ['tree', 'poplar', 'tree'], low: ['bush', 'bush', 'rock', 'fence', 'bush'], tiny: ['flower', 'tuft', 'flower'], far: ['woods'], sky: ['canopy'], hurdle: ['stump', 'boulder', 'stump'], near: ['poppy', 'poppy', 'tuft', 'bush']},
+    glade: {tall: ['tree', 'poplar', 'tree'], back: ['tree', 'hedge', 'hedge', 'poplar', 'hedge'], low: ['bush', 'bush', 'rock', 'fence', 'bush'], tiny: ['flower', 'tuft', 'flower'], far: ['woods'], sky: ['canopy'], hurdle: ['stump', 'boulder', 'stump'], near: ['poppy', 'poppy', 'tuft', 'bush']},
     garden: {tall: ['tree', 'poplar', 'tree'], back: ['tree', 'poplar', 'tree'], low: ['bush', 'bush', 'rock', 'fence'], tiny: ['flower', 'tuft', 'flower'], far: ['hill'], sky: ['cloud'], hurdle: ['stump', 'boulder', 'stump'], near: ['poppy', 'tuft']},
     village: {tall: ['house', 'tree', 'houseB'], back: ['house', 'tree', 'houseB'], low: ['bush', 'fence', 'crate'], tiny: ['flower', 'tuft'], far: ['hill'], sky: ['cloud'], hurdle: ['crate', 'stump'], near: ['poppy', 'tuft']},
     desert: {tall: ['cactus', 'cactus', 'rock'], back: ['cactus', 'cactus', 'rock'], low: ['rock', 'cactusSmall'], tiny: ['pebbles', 'tuft'], far: ['mesa'], sky: ['cloud'], hurdle: ['cactusSmall'], near: []},

@@ -205,7 +205,7 @@ export class Stage {
             }
             if (name === 'field') {
                 // a stream runs before a side-on game, the other bank beyond it
-                if (set.water && t.z > 0 && !this._board) { this._lay('water', {...t, m: 'water', y: -2.15, z: 30}); continue }
+                if (set.water && t.z > 0 && !this._board) { this._lay('water', {...t, m: 'water', y: -1.25, z: 30}); continue }
                 lands.push(t)
             }
             if (name === '@near' && !front) continue

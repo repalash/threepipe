@@ -116,9 +116,9 @@ float lookThrough(vec3 w) {
     if (lookLeaves.x <= 0.0) return 1.0;
     vec2 q = (w.xz + lookSunDir.xz / max(0.25, lookSunDir.y) * (6.0 - w.y)) / lookLeaves.y;
     float n = 0.46 * lookNoise(vec3(q * 0.42, 3.0)) + 0.32 * lookNoise(vec3(q * 1.25, 9.0 + lookTime * 0.05)) + 0.22 * lookNoise(vec3(q * 3.6, 17.0 + lookTime * 0.12));
-    vec2 away = (w.xz - lookPoolAt.xz) * vec2(0.62, 0.9); float near = 1.0 - smoothstep(lookLeaves.z * 0.45, lookLeaves.z * 1.25, length(away));
+    vec2 away = (w.xz - lookPoolAt.xz) * vec2(0.62, w.z < lookPoolAt.z ? 1.5 : 0.9); float near = 1.0 - smoothstep(lookLeaves.z * 0.45, lookLeaves.z * 1.25, length(away));
     if (lookLeaves.y > 30.0) return mix(1.0, near, lookLeaves.x);
-    return mix(1.0, smoothstep(0.47, 0.545, n + mix(-0.055, 0.13, near)), lookLeaves.x);
+    return mix(1.0, smoothstep(0.47, 0.545, n + mix(-0.10, 0.14, near)), lookLeaves.x);
 }
 vec4 lookPhotoAt(int i, vec2 uv) {
 ${MAPS.map((m, i) => `    if (i == ${i}) return texture2D(lookPhoto_${m}, uv);`).join('\n')}
@@ -172,7 +172,7 @@ vec3 lookAlbedo; float lookBump = 0.0, lookEdge = 0.0, lookLine = 0.0;
     // the land's sides are earth and rock, and green creeps over stone from above
     if (wide && lookRole == ${ROLES.indexOf('ground')} && abs(lookFace.y) < 0.5) {
         float lay = lookNoise(vec3(vWorld.x * 0.7, vWorld.y * 2.6, 3.0)) * 0.6 + lookNoise(vec3(vWorld.x * 2.1, vWorld.y * 5.0, 8.0)) * 0.4;
-        base = mix(lookColour[${ROLES.indexOf('soil')}], lookColour[${ROLES.indexOf('stone')}], smoothstep(0.45, 0.6, lay)) * (0.30 + 0.22 * lay);
+        base = mix(lookColour[${ROLES.indexOf('soil')}], lookColour[${ROLES.indexOf('stone')}], smoothstep(0.45, 0.6, lay)) * (0.5 + 0.35 * lay);
     }
     if (lookGrass > 0.0 && lookB.w < 0.5 && (lookRole == ${ROLES.indexOf('stone')} || lookRole == ${ROLES.indexOf('soil')} || lookRole == ${ROLES.indexOf('block')} && vThing.x > 0.5)) {
         float creep = lookNoise(p * 1.5) * 0.55 + lookNoise(p * 5.0) * 0.3 + 0.15 * lookNoise(p * 17.0), top = vHalf.x > 0.0 ? smoothstep(-0.2, 1.0, vIn.y) : smoothstep(0.1, 0.9, lookFace.y);
@@ -246,6 +246,8 @@ normal *= faceDirection; nonPerturbedNormal *= faceDirection; roughnessFactor = 
 /** The light's sum: how much of the sun is here, and the shade's own colour where it is not */
 const LIGHT = /* glsl */`
 float lookOpen = lookThrough(vWorld);
+// (who plays, who is met and what is hit catch the light wherever they are)
+if (lookLeaves.x > 0.0 && (vThing.x < 0.5 || vWorld.z > -1.0 && (lookRole == ${ROLES.indexOf('block')} || lookRole == ${ROLES.indexOf('blockB')} || lookRole == ${ROLES.indexOf('pickup')}))) lookOpen = max(lookOpen, lookLeaves.y > 30.0 ? 0.9 : 0.4);
 reflectedLight.directDiffuse *= lookOpen; reflectedLight.directSpecular *= lookOpen;
 float lookReach = clamp(dot(reflectedLight.directDiffuse, LOOK_LUMA) / max(1e-5, dot(material.diffuseColor, LOOK_LUMA) * lookSun * RECIPROCAL_PI), 0.0, 1.0);
 {

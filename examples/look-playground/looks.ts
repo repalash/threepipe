@@ -136,7 +136,7 @@ export interface PaletteOption extends Option {
  *  (`few`) takes them from its hero instead */
 const KNOWN: [Role, string][] = [['snake', '#58b83a'], ['snakeB', '#3f9438'], ['dino', '#6fae48'], ['dinoB', '#4c8440'], ['water', '#2f8fb8'], ['glass', '#4c78a8']]
 /** (where the green one would be lost on its ground) */
-const OWN: Record<string, Partial<Record<Role, string>>> = {cartridge: {snake: '#f0b428', snakeB: '#c83c28'}, lantern: {snake: '#2c2c2c', snakeB: '#4c4c4c'}}
+const OWN: Record<string, Partial<Record<Role, string>>> = {cartridge: {snake: '#f0b428', snakeB: '#c83c28'}, lantern: {pickup: '#383838', snake: '#2c2c2c', snakeB: '#4c4c4c'}}
 const FEW = ['grey', 'lantern', 'white', 'neon', 'blueprint', 'news']
 /** The colours in the order of ROLES, up to `lamp`:
  *  ground soil path pathB rim block | blockB stone leaf leafB trunk hero | heroB skin enemy enemyB hazard pickup | accent white dark far cloud lamp */
@@ -170,7 +170,7 @@ export const PALETTES: PaletteOption[] = [
     palette('mud', 'Mud and oak', 'Grey-brown wood, dull greens, muddy roads: nothing prettified', '2a2620', 'c8c4b8', `
         6d7844 5c4836 7a6954 706049 8c7c66 8c6850  7a5843 8f8a80 576b3a 465930 6a5c4e 9c3a30  44566c cfa07c 5a4a3a b0a088 8c3028 c8a048  8a5a38 d8d0be 2a2622 8c9c9c d8dcdc f0d090`, ['#8fb0c8', '#dbe4e6']),
     palette('cartoon', 'Saturday morning', 'As bright as the screen goes', '1b1533', 'fff3c4', `
-        84d43c d0833c ffd860 ffcb46 fff0b8 ff7a3c  e85c28 b0b4d8 3cbc48 1f9c5c 9c5a34 ff3424  2456ee ffcf9c 8a3cd0 ffd8f0 ff2860 ffe020  ff4fa8 ffffff 1b1533 78cce0 ffffff fff08a`, ['#1464f0', '#86d2ff']),
+        84d43c 4a3a6c fbf6ee ffd23c ffd23c f0442c  8a2038 6a74c4 3cbc48 1f9c5c 9c5a34 ff3424  2456ee ffcf9c c8642c ffe6bc ff2860 ffd800  ff4fa8 ffffff 1b1533 a4dcff ffffff fff08a`, ['#0a4ae0', '#4aa4ff']),
     palette('plasticine', 'Plasticine', 'Soft mixed colours, none of them pure', '3a2e34', 'e8dcd0', `
         86b46a a8765a e4b878 d9aa6a ecd8c0 d47a5a  bc6448 b4a8a4 6aa45c 4e8c62 96684c cc4038  3f74b8 f0c098 c4524a ecc8a4 cc3c50 f0c040  e08898 f8efe0 3c3034 98bca4 f8f4ec ffe0a0`, ['#8cc0dc', '#e0eef0']),
     palette('toybox', 'Toy box', 'Red, blue, yellow, green, straight from the mould', '14161c', 'f4f4f0', `
