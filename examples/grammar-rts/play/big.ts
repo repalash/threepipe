@@ -29,6 +29,8 @@ export interface River {/** Shares the sea surface with its other arms. */ tidal
 /** what the drawing needs to know of such a land */
 export interface Big {
     rivers: River[]
+    /** Height of permanent snow. Zero for a frost-free landscape. */
+    snowLine?: number
     kind(x: number, z: number): LandKind
     /** what covers a place: 0 grass, 1 bare rock and stones, 2 sand */
     cover(x: number, z: number): 0 | 1 | 2
@@ -123,6 +125,9 @@ interface Plan {
     starts: Made['starts']
     height(x: number, z: number): number
     rivers?: River[]
+    snowLine?: number
+    /** Space berry bushes singly across dry grass. */
+    scrub?: boolean
     habitat?(x: number, z: number, kind: LandKind, height: number): LandKind
     /** Fraction of natural trees retained outside the towns. */
     trees?(x: number, z: number): number
@@ -310,6 +315,7 @@ function settleLand({seed, size, towns}: MadeLike, m: Nature, plan?: Plan): Made
     many('stone', 16, [3, 3], 3.9, 26, rocky)
     many('ore', 16, [3, 3], 3.9, 26, rocky)
     many('berry', 16, [3, 5], 2.3, 26, (x, z) => ['meadow', 'steppe', 'wood'].includes(kind(x, z)) && [0, 1, 2, 3].some(k => woody(x + 14 * Math.cos(k * 1.57), z + 14 * Math.sin(k * 1.57)) !== woody(x, z)))
+    if (plan?.scrub) many('berry', 28, [1, 1], 2, 12, (x, z) => kind(x, z) === 'steppe')
     many('deer', 14, [3, 5], 3.4, 26, (x, z) => ['meadow', 'steppe', 'taiga'].includes(kind(x, z)))
     // the woods: thick where it is wet, in clearings and tongues at their edges; a few trees anywhere else
     const THICK: Partial<Record<LandKind, [every: number, share: number]>> = {wood: [4.7, 0.80], taiga: [4.9, 0.70], marsh: [6, 0.35], meadow: [6.5, 0.10], steppe: [8, 0.07], desert: [9, 0.022], alpine: [7, 0.10]}
@@ -323,5 +329,5 @@ function settleLand({seed, size, towns}: MadeLike, m: Nature, plan?: Plan): Made
         if (r() > much * (plan?.trees?.(x, z) ?? 1) || !stands(x, z) || cover(x, z) !== (k === 'desert' ? 2 : 0) || !free(x, z, like[0] * (0.62 + 0.38 * r()))) continue
         put('tree', x, z)
     }
-    return {starts, given, height, steep: (x, z) => lies[tile(x, z)] === Ground.Rock, big: {rivers, kind, cover, wet, warm, ground: (x, z) => lies[tile(x, z)]}}
+    return {starts, given, height, steep: (x, z) => lies[tile(x, z)] === Ground.Rock, big: {rivers, snowLine: plan?.snowLine, kind, cover, wet, warm, ground: (x, z) => lies[tile(x, z)]}}
 }
