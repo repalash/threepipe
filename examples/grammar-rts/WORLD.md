@@ -1,0 +1,39 @@
+# Later: one world, the whole Earth, that goes on by itself
+
+Talked through with Palash on 2026-12-28. **For later: nothing here is begun.** His ideas: a very large world, kept and run on a
+server, streamed, fully playable from near to far; it runs at the speed its resources allow, goes on while one is away, and several
+people share it; the whole Earth, where one keeps going and finds other landscapes.
+
+## The shape of it
+- **Land in tiles at about 12 levels of detail.** A device holds only what is on its screen, so a frame costs about the same however large the world is.
+- **Kept: a seed or the Earth's data, and every change** (digging, roads, buildings, plants). We keep strokes already.
+- **The real Earth, about 1:50** (my advice, not decided): 800 km round, the 30 m height data becomes a point every 60 cm. Data gives the shape, our rules the detail, so the look stays ours.
+- **A place wakes when someone settles there.** The cost follows the places lived in, not the planet.
+- **The rules on a server, with a dial for speed.** Real speed while somebody is there, fast when nobody is. One region runs on one core: more cores are more regions, not a faster one.
+- **While one is away:** standing orders, and a report on return, best as a time-lapse. My advice: a town that lives and is steered, not a game where one falls behind.
+- **Transport becomes needed, not decoration** ([AGES.md](AGES.md)); goods that exist only in some places are the reason to travel.
+
+## Measured (0.3.48, the Mac's GPU, 1920 × 876, once each)
+| | 600 m (now) | 900 m | 1200 m |
+|---|---|---|---|
+| A frame at the town | 30 ms | 32 | 35 |
+| All of the land in view | 41 ms | 77 | 120 |
+| The same without trees | 31 ms | 67 | 100 |
+| Frozen at the start | 3 s | 7 | 12 |
+| Page memory | 1.3 GB | 1.7 | 2.5 |
+
+The rules took about 0.1 ms for a tenth of a second in a town just begun (600 m). Not measured: a big town, an iPad.
+
+## In what order
+1. What the view of the whole land costs without trees (helps today's maps too).
+2. Fine ground only near the camera and where something was changed; the land made in pieces, no freeze at the start.
+3. Impostors for far forests and towns (draft PRs #461, #462, #463).
+4. One town on a server: speed dial, report, time-lapse. Then a second person, first to watch, then to play. The sandbox's changes have to become orders for that.
+5. Regions side by side; then the Earth's data; landscape kits (10 to 15) and building styles by region.
+
+## Data (licences to be read in full before anything is public)
+Heights: [Copernicus DEM](https://registry.opendata.aws/copernicus-dem/), 30 m, some countries missing. Cover: [ESA WorldCover](https://registry.opendata.aws/esa-worldcover-vito/index.html), 10 m, CC BY 4.0,
+ESA's approval asked for advertising. Rivers: [HydroRIVERS](https://hydrosheds.org/page/hydrorivers), sources differ on commercial use.
+
+## Open, for Palash
+One shared world, or one for each player? A living town, or a game one can fall behind in? The real Earth, or an invented one?

@@ -6,6 +6,7 @@ Working name *Everytown*; the id, the address and the saves are still `gablecrow
 | | |
 |---|---|
 | [AGES.md](AGES.md) | **the whole game, from huts to robots**: ages, what ties them, lessons from ten games, the order |
+| [WORLD.md](WORLD.md) | later: the whole Earth, streamed, on a server, going on while one is away; what our maps can take today |
 | [BUILD-PLAN.md](BUILD-PLAN.md) | the game of the first four ages: what is decided, the ten steps, then the assets |
 | [SANDBOX.md](SANDBOX.md), [PLAYTEST.md](PLAYTEST.md) | what was asked for and found, and what became of it |
 
