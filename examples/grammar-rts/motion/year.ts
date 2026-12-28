@@ -1,22 +1,42 @@
-import {Color, type Texture, Vector4} from 'threepipe'
+import {Color, DataTexture, LinearFilter, RepeatWrapping, RGBAFormat, UnsignedByteType, Vector4} from 'threepipe'
 
 // The day and the year. The year is a number (0 spring, 1 summer, 2 autumn, 3 winter, 4 spring again), the day its hour. All of
 // it lies in a few numbers that every material reads (looklab/style.ts): so a season comes over the whole land at once, but in
 // its own time at each place: tree by tree, patch by patch.
 
+/** The air as a picture that repeats: clouds (red) and gusts (green), 16 patches of noise a side. One look at it is all a dot of
+ *  the screen pays for either */
+function airMap(): DataTexture {
+    const n = 256, data = new Uint8Array(n * n * 4), hash = (x: number, y: number, k: number) => { const v = Math.sin(x * 127.1 + y * 311.7 + k * 74.7) * 43758.5453; return v - Math.floor(v) }
+    const noise = (x: number, y: number, cells: number, k: number) => {
+        const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), w = g * g * (3 - 2 * g), at = (a: number, b: number) => hash((i + a) % cells, (j + b) % cells, k)
+        return (at(0, 0) * (1 - u) + at(1, 0) * u) * (1 - w) + (at(0, 1) * (1 - u) + at(1, 1) * u) * w
+    }
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+        const a = x / n * 16, b = y / n * 16, k = (y * n + x) * 4
+        data[k] = 255 * (0.75 * noise(a, b, 16, 1) + 0.25 * noise(a * 4, b * 4, 64, 2))
+        data[k + 1] = 255 * noise(a, b, 16, 3)
+        data[k + 3] = 255
+    }
+    const t = new DataTexture(data, n, n, RGBAFormat, UnsignedByteType)
+    t.wrapS = t.wrapT = RepeatWrapping
+    t.minFilter = t.magFilter = LinearFilter
+    t.needsUpdate = true
+    return t
+}
 /** autumn, snow, blossom, lamps (each 0 … 1); the air: time (seconds), wind, the clouds' shadows; the lamps: where, how strong */
 export const YEAR = {
-    labYear: {value: new Vector4()}, labAir: {value: new Vector4()},
+    labYear: {value: new Vector4()}, labAir: {value: new Vector4()}, labAirMap: {value: airMap()},
     labLamps: {value: Array.from({length: 12}, () => new Vector4(0, -999, 0, 0))},
 }
-export type YearUniforms = typeof YEAR & Record<string, {value: Texture | Vector4 | Vector4[]}>
 /** in GLSL, for vertices and for dots alike: how much snow lies at a place, how strong the wind is there */
 export const YEAR_GLSL = /* glsl */`
 #ifndef LAB_YEAR
 #define LAB_YEAR
-uniform vec4 labYear; uniform vec4 labAir;
+uniform vec4 labYear; uniform vec4 labAir; uniform sampler2D labAirMap;
 float yearHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-float yearNoise(vec2 p) { vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f); return mix(mix(yearHash(i), yearHash(i + vec2(1.0, 0.0)), u.x), mix(yearHash(i + vec2(0.0, 1.0)), yearHash(i + vec2(1.0, 1.0)), u.x), u.y); }
+/* (soft noise, one patch a unit: looked up, not reckoned, as a dot of the screen asks for it many times) */
+float yearNoise(vec2 p) { return texture2D(labAirMap, p / 16.0).g; }
 /* snow comes in patches, large ones that small ones run into, and goes the same way */
 float yearSnow(vec2 p) {
     if (labYear.y <= 0.0) return 0.0;
@@ -26,8 +46,10 @@ float yearSnow(vec2 p) {
 /* gusts: long fronts that go over the land */
 float yearGust(vec2 p, float t) {
     float a = dot(p, vec2(0.8, 0.6)), b = dot(p, vec2(-0.6, 0.8));
-    return smoothstep(0.42, 0.80, yearNoise(vec2(a * 0.11 - t * 0.55, b * 0.045 + 0.4 * yearNoise(p * 0.07))));
+    return smoothstep(0.42, 0.80, texture2D(labAirMap, vec2(a * 0.11 - t * 0.55 + 0.35 * sin(b * 0.09), b * 0.045) / 16.0).g);
 }
+/* the clouds' shadow at a place (0 … 1): large, soft, going with the wind */
+float yearCloud(vec2 p) { return smoothstep(0.50, 0.68, texture2D(labAirMap, (p - vec2(0.8, 0.6) * labAir.x * 1.6) * 0.017 / 16.0).r); }
 #endif
 `
 const smooth = (a: number, b: number, v: number) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k) }
@@ -59,7 +81,7 @@ const mix = (a: string, b: string, k: number) => new Color(a).lerp(new Color(b),
 /** its colours: of the sun or the moon, of the sky above and what comes back from below */
 export function coloursAt(d: ReturnType<typeof dayAt>, sun: string, above: string, below: string) {
     return {
-        sun: d.day ? mix(sun, '#ffb870', d.low * 0.7) : new Color('#a9c0ff'), power: d.day ? d.strength * (1 + 0.45 * d.low) : 0.44 * d.strength,
+        sun: d.day ? mix(sun, '#ffd29a', d.low * 0.7) : new Color('#a9c0ff'), power: d.day ? d.strength * (1 + 0.45 * d.low) : 0.44 * d.strength,
         above: mix(above, '#c08fd8', d.dusk * 0.6).lerp(new Color('#4f6fe0'), d.night), below: mix(below, '#e08a86', d.dusk * 0.6).lerp(new Color('#3a3f8a'), d.night),
         sky: 1 + 0.25 * d.dusk + 0.05 * d.night, around: 1 - 0.65 * Math.max(d.night, d.dusk * 0.5),
     }

@@ -17,8 +17,12 @@ const NIGHT = 2.5
 export class Weather {
     private _falling = new Falling()
     private _begun = ''
+    private _last = ''
     private _at = new Vector3()
     private _lampsAt = 0
+    /** the hour and the season to the moment; the land follows in small steps (each one sets the light anew) */
+    private _hour = 11
+    private _season = 1.6
 
     constructor(private _field: Field, private _table: Table, scene: {addObject: (o: any, opt: any) => unknown}) { scene.addObject(this._falling.mesh, {addToRoot: true}) }
     get mesh(): Object3D { return this._falling.mesh }
@@ -35,13 +39,17 @@ export class Weather {
         const t = this._table, f = this._field, day = on('day-movement'), year = on('year-movement'), wind = on('wind-movement') && !CALM
         this.hands()
         const begins = [day ? t.number('day-movement', 'hour') : 11, year ? t.number('year-movement', 'season') : 1.6], by = begins.join()
-        let {hour, season} = f.time
+        let hour = this._hour, season = this._season
         if (by !== this._begun) { this._begun = by; [hour, season] = begins; this._lampsAt = 0 } else if (goes) {
             const long = day ? t.number('day-movement', 'length') : 0, whole = year ? t.number('year-movement', 'length') : 0
             if (long) hour += dt * 24 / 60 / long * (hour > 20 || hour < 4.5 ? NIGHT : 1)
             if (whole) season += dt * 4 / 60 / whole
         }
-        if (hour !== f.time.hour || season !== f.time.season) f.set(hour, season % 4)
+        const now = by !== this._last, near = Math.abs(hour - f.time.hour) < 0.012 && Math.abs(season - f.time.season) < 0.0005
+        this._last = by
+        this._hour = hour % 24
+        this._season = season % 4
+        if (now || !near) f.set(this._hour, this._season)
         Object.assign(f.air, {wind: wind ? t.number('wind-movement', 'wind') : 0, clouds: wind ? t.number('wind-movement', 'clouds') : 0})
         if ((this._lampsAt -= dt) < 0 && (f.time.hour > 17 || f.time.hour < 7)) { this._lampsAt = 0.6; f.lamps(lamps()) }
         const much = fallsAt(f.time.season), share = wind ? t.number('wind-movement', 'falls') : 0, h = f.time.hour

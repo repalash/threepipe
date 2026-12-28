@@ -64,7 +64,6 @@ uniform float labGreens;
 uniform float labSimple;
 uniform float labAccents;
 uniform float labSun;
-uniform int labKind;
 uniform float labRef;
 uniform float labSpan;
 uniform vec3 labUp;
@@ -472,7 +471,7 @@ if (labKind == 7 && labClearWater > 0.0) {
 const LIGHT = /* glsl */`
 {
     // (clouds go over the land: their shade is large and soft)
-    if (labAir.z > 0.0) reflectedLight.directDiffuse *= 1.0 - labAir.z * smoothstep(0.50, 0.68, yearNoise((labWorld.xz - vec2(0.8, 0.6) * labAir.x * 1.6) * 0.017) * 0.75 + 0.25 * yearNoise((labWorld.xz - vec2(0.8, 0.6) * labAir.x * 1.6) * 0.061));
+    if (labAir.z > 0.0) reflectedLight.directDiffuse *= 1.0 - labAir.z * yearCloud(labWorld.xz);
     float reach = dot(reflectedLight.directDiffuse, LAB_LUMA) / max(1e-5, dot(material.diffuseColor, LAB_LUMA) * labSun * RECIPROCAL_PI);
     float shaded = 1.0 - smoothstep(0.02, 0.30, reach);
     reflectedLight.indirectDiffuse *= mix(vec3(1.0), labShadeAlbedo / max(vec3(0.004), diffuseColor.rgb), shaded);
@@ -535,11 +534,12 @@ export function dressMaterial(m: IMaterial, s: Surface) {
     m.registerMaterialExtensions?.([{
         extraUniforms: {
             labShade: STRENGTH.shade, labWhites: STRENGTH.whites, labGreens: STRENGTH.greens, labSimple: STRENGTH.simple, labAccents: STRENGTH.accents, labSun: SUN,
-            ...UNDER, ...YEAR, labKind: {value: s.kind}, labRef: {value: s.ref ?? 0.2}, labSpan: {value: s.span ?? 1.76}, labUp: {value: new Vector3(...s.up ?? [0, 1], s.up ? 29.6 : 0)}, labShore: {value: s.shore ?? -1e6}, labClean: {value: linear(s.clean)}, labAccent: {value: linear(s.accent)},
+            ...UNDER, ...YEAR, labRef: {value: s.ref ?? 0.2}, labSpan: {value: s.span ?? 1.76}, labUp: {value: new Vector3(...s.up ?? [0, 1], s.up ? 29.6 : 0)}, labShore: {value: s.shore ?? -1e6}, labClean: {value: linear(s.clean)}, labAccent: {value: linear(s.accent)},
             ...greensOf(s),
         },
-        parsFragmentSnippet: PARS,
-        parsVertexSnippet: YEAR_GLSL + 'uniform int labKind;\n',
+        // (what kind of surface it is, is known when it is compiled: the code for all other kinds falls away)
+        parsFragmentSnippet: `const int labKind = ${s.kind};\n` + PARS,
+        parsVertexSnippet: YEAR_GLSL + `const int labKind = ${s.kind};\n`,
         shaderExtender: (shader: {fragmentShader: string, vertexShader: string}) => {
             shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + SWAY)
             shader.fragmentShader = shader.fragmentShader
@@ -548,7 +548,7 @@ export function dressMaterial(m: IMaterial, s: Surface) {
                 .replace('vec3 totalDiffuse =', LIGHT + '\nvec3 totalDiffuse =')
                 .replace('#include <opaque_fragment>', OUT + '\n#include <opaque_fragment>')
         },
-        computeCacheKey: 'look-lab-38',
+        computeCacheKey: 'look-lab-41-' + s.kind,
         isCompatible: () => true,
     } as MaterialExtension])
 }
