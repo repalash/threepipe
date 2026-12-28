@@ -267,7 +267,6 @@ export class Field {
             c.set(crags(this.land.like.size, (x, z) => this.land.height(x, z), (x, z) => big.cover(x, z) === 1 && big.ground(x, z) === Ground.Rock, l.seed), cliffLike(this.table).colours)
             this.ground.root.add(c.root)
         }
-        this.dry.root.visible = true
         this._stands()
         this._sow()
         this.grass.ground = this.ground.range
@@ -619,16 +618,6 @@ export class Field {
         }
         const m = this._v.viewer.renderManager
         const cam = this._v.viewer.scene.mainCamera, /* (as many blades as a plain screen shows: on a sharp one they would be thinner than one sees) */ plain = m.renderSize.y * Math.min(m.renderScale, 1), blades = this.grass.update(cam, plain)
-        if (this.land.big?.nearDetails) {
-            const distance = cam.position.distanceTo(cam.target)
-            const near = plain / (2 * Math.tan((cam as unknown as PerspectiveCamera).fov * Math.PI / 360)) > 3 * distance
-            if (this.dry.root.visible !== near) {
-                this.dry.root.visible = near
-                this.streams.details(near)
-                m.resetShadows()
-                this._v.viewer.setDirty()
-            }
-        }
         if (this.land.big && this.crags?.update(cam as any)) { this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
         if (this.undergrowth?.update(cam as any, Math.min(1, plain / 800))) { this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
         if (this.crops?.update(cam, plain, this.ground.lowest, this.ground.range)) this._v.viewer.setDirty()
