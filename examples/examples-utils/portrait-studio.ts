@@ -12,30 +12,7 @@ import {
 } from 'threepipe'
 import type {PortraitCameraPlugin} from '@threepipe/plugin-human'
 
-/**
- * Lets the page draw a frame only when the graphics card has at most one other to do. A still picture is refined over many
- * frames, and a browser queues several of them: all that changes would show only after these. The same frames are drawn.
- */
-export function shortQueue(viewer: ThreeViewer) {
-    const gl = viewer.renderManager.webglRenderer.getContext() as WebGL2RenderingContext, queue: WebGLSync[] = []
-    let held = false
-    viewer.addEventListener('postRender', () => {
-        const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0)
-        if (fence) queue.push(fence)
-        gl.flush()
-    })
-    viewer.addEventListener('postFrame', () => {
-        while (queue.length && (gl.isContextLost() || gl.getSyncParameter(queue[0], gl.SYNC_STATUS) === gl.SIGNALED)) gl.deleteSync(queue.shift()!)
-        const wait = queue.length > 1
-        if (wait === held || wait && !viewer.renderEnabled) return
-        held = wait
-        viewer.renderEnabled = !wait
-    })
-}
-
-/** The lamps of a portrait studio, a wall and a camera, for a head at the origin that looks along +z */
 export function portraitStudio(viewer: ThreeViewer, lens: PortraitCameraPlugin, onView?: () => void) {
-    shortQueue(viewer)
     const state = {lightAngle: -30, lightHeight: 38, lightSize: 1, key: 1, fill: 1, rim: 1, room: 1}
     const key = new RectAreaLight2(0xffffff, 1, 1, 1), fill = new RectAreaLight2(0xffffff, 1, 3.6, 2.4), rim = new RectAreaLight2(0xffffff, 1, 0.3, 1.4)
     const room = new AmbientLight2(0xffffff, 1), center = new Vector3(0, -0.01, 0.05)

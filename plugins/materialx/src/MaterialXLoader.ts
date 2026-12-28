@@ -174,7 +174,13 @@ export class MaterialXLoader extends Loader<MaterialXFile> implements ILoader<Ma
 
         const compiled: {node: MxNode, c: MxCompiledMaterial}[] = []
         for (const node of nodes) {
-            const c = mxCompileNode(lifter, node)
+            let c: MxCompiledMaterial | undefined
+            try {
+                c = mxCompileNode(lifter, node)
+            } catch (e: any) { // the other materials of the document still load
+                doc.error(`material "${node.name}" can not be read: ${e?.message ?? e}`, node.element)
+                continue
+            }
             if (!c) {
                 const surface = node.category === 'surfacematerial' ? node.input('surfaceshader') : undefined
                 if (surface?.kind === 'node') doc.warn(`surface "${surface.node.category}" is not supported (supported: ${mxSupportedSurfaces.join(', ')})`, surface.node.element)

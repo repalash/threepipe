@@ -57,6 +57,7 @@ const viewer = new ThreeViewer({
     msaa: true,
     rgbm: false,
     tonemap: false, // the portrait camera has its own curve
+    maxQueuedFrames: 2, // changes do not wait for many frames of the picture before
     plugins: [LoadingScreenPlugin, new ProgressivePlugin(64), SSAAPlugin, AreaLightShadowPlugin, HairPlugin, EyePlugin, new SkinPlugin(1024), new PortraitCameraPlugin(1.85)],
 })
 
