@@ -39,6 +39,18 @@ things marked; taking turns; processor time of a render; nothing ended up in a w
 
 Worth it from the larger lands on. It needs a call (`invalidateMatrixWorld`) wherever a marked thing is moved: trees that fall, bushes that draw in, things moved in the sandbox.
 
+**Our own groups of trees against threepipe's RenderBatchingPlugin** (#462, tried 2026-12-28 in a copy: each tree an object of its own with the same four levels, 244 batches;
+taking turns, the pictures the same). A frame, and in brackets the processor's part:
+
+| | ours | the plugin |
+|---|---|---|
+| 600 m, 3,400 trees: town, half way out, all of it | 15 (4), 21 (6), 17 (5) ms | 20 (7), 24 (8), 18 (7) ms |
+| 1200 m, 9,900 trees | 18 (8), 23 (9), 22 (8) ms | 26 (12), 28 (13), 24 (11) ms |
+| memory for them | | 140 MB more, 270 at 1200 m |
+| the slowest frame after one tree more | 25 ms, 64 at 1200 m | 81 ms, 195 at 1200 m |
+
+So the trees stay ours. Buildings that look the same are in groups of our own already (`items/buildings.ts`). The plugin is for things without such code, once there are many.
+
 ## In what order
 1. ~~What the view of the whole land costs without trees~~: it was the ground in full detail, and trees drawn in 554 small groups (done, 0.3.49).
 2. Fine ground only near the camera and where something was changed; the land made in pieces, no freeze at the start.
