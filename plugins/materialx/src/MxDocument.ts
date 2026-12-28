@@ -177,10 +177,13 @@ export class MxDocument {
     /**
      * The nodedef to read a surface shader with when {@link getNodedefFor} finds none (an input that no version declares,
      * an input of another type, a version not in the library): the default version of its category, else the first one.
-     * @returns undefined for a node that is not a surface shader
+     * @returns undefined for a node that is not a surface shader, also of a category that has surface shaders among others
+     * (`dot`, `mix`, `convert`)
      */
     getSurfaceFallbackNodedef(node: MxElement): MxElement | undefined {
-        const candidates = this.getNodedefsByCategory(node.tag).filter(nd => this.getNodedefOutputs(nd)[0].type === 'surfaceshader')
+        const all = this.getNodedefsByCategory(node.tag)
+        const candidates = all.filter(nd => this.getNodedefOutputs(nd)[0].type === 'surfaceshader')
+        if (node.type !== 'surfaceshader' && candidates.length < all.length) return undefined
         return candidates.find(nd => nd.attrs.isdefaultversion === 'true') ?? candidates[0]
     }
 

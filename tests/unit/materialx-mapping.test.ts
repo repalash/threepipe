@@ -336,6 +336,14 @@ describe('a surface that matches no nodedef', () => {
         expect(doc.messages[0].message).toContain('base_color')
     })
 
+    it('is not used for other nodes of a category that also has surface shaders', () => {
+        for (const type of ['type="color3"', '']) {
+            const {mapping, doc} = load(surfaceDoc(`<dot name="n" ${type}><input name="in" type="color3" value="1, 0, 0" /><input name="unknown" type="float" value="1" /></dot>`))
+            expect(round((mapping.targets.color as {v: number[]}).v), type).toEqual([1, 0, 0])
+            expect(doc.messages.map(m => m.message).join(' '), type).not.toContain('surface')
+        }
+    })
+
     it('reads a version that is not in the library', () => {
         for (const [category, color] of [['open_pbr_surface', 'base_color'], ['UsdPreviewSurface', 'diffuseColor'], ['gltf_pbr', 'base_color']]) {
             const {plan, doc} = load(surface(category, 'version="9.9"', red(color)))

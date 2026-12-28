@@ -6,6 +6,12 @@ All notable changes to this plugin will be documented in this file.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-28
+
+### Fixed
+
+- A `dot`, `mix` or `convert` node of a colour or a value, with an input its definition does not have, is not read as a surface shader: its value became 0 (black)
+
 ## [0.1.0] - 2026-12-27
 
 ### Added

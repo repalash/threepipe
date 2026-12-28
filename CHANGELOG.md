@@ -6,6 +6,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-28
+
+### Fixed
+
+- `GLTFMeshOptDecodePlugin`: in a browser without WebAssembly (iOS Lockdown Mode), loading a glTF file with `EXT_meshopt_compression` fails with an error. In 0.8.0 the load never ended
+
 ## [0.8.0] - 2026-12-27
 
 ### Added
