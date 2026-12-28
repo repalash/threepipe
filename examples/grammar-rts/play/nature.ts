@@ -22,7 +22,7 @@ export interface Nature {
     kind: Uint8Array
 }
 
-const smooth = (a: number, b: number, v: number) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k) }
+export const smooth = (a: number, b: number, v: number) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k) }
 /** noise of a seed: soft, in all its sizes */
 function noises(seed: number) {
     const h = (x: number, z: number, k: number) => { let v = Math.imul(x | 0, 374761393) ^ Math.imul(z | 0, 668265263) ^ Math.imul(k + seed * 31, 1274126177); v = Math.imul(v ^ v >>> 13, 1274126177); return ((v ^ v >>> 16) >>> 0) / 4294967296 }
@@ -75,7 +75,7 @@ function gathered(to: Int32Array, order: Int32Array, rain: (k: number) => number
 }
 
 export function nature({seed, size, step, high}: NatureLike): Nature {
-    const n = Math.round(size / step) + 1, N = n * n, {many, one, h: hash} = noises(seed), cell = step * step
+    const n = Math.round(size / step) + 1, N = n * n, {many, h: hash} = noises(seed), cell = step * step
     // the lie of it: the range on one side, the sea on the other, which side is the seed's; the north is cold
     const turn = (hash(1, 2, 3) - 0.5) * 1.3 + (hash(4, 5, 6) < 0.5 ? 0 : Math.PI), dx = Math.cos(turn), dz = Math.sin(turn)
     const up = new Float32Array(N), h = new Float32Array(N), across = new Float32Array(N)
@@ -109,6 +109,12 @@ export function nature({seed, size, step, high}: NatureLike): Nature {
         // a plain low down for the towns; the heights keep their shape
         h[k] = across[k] < -0.33 && h[k] <= 0.05 ? -9 * smooth(-0.33, -0.55, across[k]) - 0.25 : high * (0.72 * Math.pow(v, 1.5) + 0.28 * v) + 0.3
     }
+    return weather({seed, size, step, high}, h, out, dx, dz)
+}
+
+/** Drainage and climate on an already raised relief. Wind blows along (dx, dz). */
+export function weather({seed, size, step, high}: NatureLike, h: Float32Array, out: (k: number) => boolean, dx: number, dz: number, climate?: (x: number, z: number, warm: number, wet: number) => [number, number]): Nature {
+    const n = Math.round(size / step) + 1, N = n * n, {many, one, h: hash} = noises(seed), cell = step * step
     const {to, order, full} = drained(h, n, k => h[k] < 0 || out(k)), lake = new Float32Array(N).fill(-99)
     for (let k = 0; k < N; k++) if (h[k] < 0) lake[k] = 0; else if (full[k] - h[k] > 0.35) lake[k] = full[k]
     // the rain comes off the sea, falls where the land rises, and is spent behind it
@@ -134,6 +140,11 @@ export function nature({seed, size, step, high}: NatureLike): Nature {
         const x = k % n / (n - 1) - 0.5, z = Math.floor(k / n) / (n - 1) - 0.5, side = -x * dz + z * dx
         warm[k] = Math.min(1, Math.max(0, 0.5 + north * 1.0 * side + 0.24 * (many(x * 3, z * 3, 50) - 0.5) - 0.013 * Math.max(0, h[k])))
         wet[k] = damp[k] * 0.72 + 0.20 * (many(x * 5, z * 5, 60) - 0.5)
+        if (climate) {
+            const [heat, rain] = climate(x * size, z * size, warm[k], wet[k])
+            warm[k] = heat
+            wet[k] = rain
+        }
     }
     const flow = gathered(to, order, k => cell * (0.3 + 1.2 * Math.max(0, wet[k]))), kind = new Uint8Array(N)
     // near a river, and in a hollow, it is wetter
