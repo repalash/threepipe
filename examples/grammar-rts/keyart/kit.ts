@@ -144,8 +144,8 @@ export class Yards {
             return t
         }
         const [wood, rock] = await Promise.all([
-            load('https://files.threepipe.org/a/9e545d3dff81db6b/rough_wood_diff_2k.jpg', 1),
-            load('https://files.threepipe.org/a/97e6f932f45220c1/rock_boulder_dry_diff_2k.jpg', 0.5),
+            load(new URL('../photos/rough-wood-colour.webp', import.meta.url).href, 1),
+            load(new URL('../photos/rock-boulder-dry-colour.webp', import.meta.url).href, 0.5),
         ])
         wood.rotation = Math.PI / 2
         // the editor's Fence and Paver (materials.js)

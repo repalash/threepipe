@@ -63,6 +63,20 @@ for (const f of readdirSync(join(out, 'examples'), {recursive: true}).filter(x =
         if (to.startsWith('.') && (relative(out, file).startsWith('..') || !existsSync(file))) throw new Error(`${f}: its import map's ${to} is not in the copy`)
     }
 }
+// (the new game's page names all its scripts at once: found one in another, ten deep, they took 40 s on a slow line)
+{
+    const page = join(out, 'examples/grammar-rts/items/index.html'), text = readFileSync(page, 'utf8'), [head, map] = /<script type="importmap">([^]*?)<\/script>/.exec(text), names = JSON.parse(map).imports
+    const seen = new Set(), add = file => {
+        if (seen.has(file) || !existsSync(file)) return
+        seen.add(file)
+        // (what is imported as it starts; not what is asked for later)
+        for (const [, to] of readFileSync(file, 'utf8').matchAll(/(?:^|[;}\s])(?:import|export)\s*(?:[\w$*{][^'"()]*?from\s*)?['"]([^'"]+)['"]/g)) { const from = names[to] ? page : file, at = names[to] ?? to; if (at.startsWith('.')) add(resolve(dirname(from), at)) }
+    }
+    add(join(dirname(page), 'script.js'))
+    if (seen.size < 60) throw new Error('only ' + seen.size + ' scripts found for the page of the items')
+    writeFileSync(page, text.replace(head, head + [...seen].map(f => `\n    <link rel="modulepreload" href="./${relative(dirname(page), f)}">`).join('')))
+    console.log(seen.size, 'scripts named in the head of items/index.html')
+}
 // short addresses: the game at the version's own, its asset browser at board/, the game begun again at field/, the table of its items at items/
 const to = (where, dir) => { mkdirSync(join(out, dir), {recursive: true}); writeFileSync(join(out, dir, 'index.html'), `<!doctype html><meta charset="utf-8"><title>Gablecrown</title><script>location.replace(new URL(${JSON.stringify(where)}, location.href).href + location.search + location.hash)</script>\n`) }
 to('examples/grammar-rts/index.html', '.')

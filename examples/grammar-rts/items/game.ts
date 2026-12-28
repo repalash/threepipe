@@ -656,7 +656,9 @@ export class Game {
             const wild = [...need].filter(k => !this._looks.has(k) && WILD.includes(k.split('.')[1])), load = async(k: string, shape: number) => speciesLook(pageViewer(), speciesOf(t_, k.split('.')[1], shape)), planted = () => { if (me === this._turn) this._plant() }
             woods = Promise.all([...need].filter(k => !this._looks.has(k)).map(async k => { const [kind, which] = k.split('.'); this._looks.set(k, wild.includes(k) ? await load(k, 0) : await lookOf(t_, kind, Number(which))) })).then(planted)
             const grown = wild.filter(k => k.split('.')[2])
-            if (grown.length) void woods.then(async() => Promise.all(grown.map(async k => { const l = await load(k, Number(k.split('.')[2])); this._looks.set(k, l) }))).then(planted).catch(e => console.error(e))
+            // (on a slow line they would keep the town waiting)
+            const stands = async() => { while (this.has('town-centre') && !bare && !world && !this._things.get('town-centre')?.children[0]?.children.length && me === this._turn) await new Promise(r => setTimeout(r, 150)) }
+            if (grown.length) void woods.then(stands).then(async() => Promise.all(grown.map(async k => { const l = await load(k, Number(k.split('.')[2])); this._looks.set(k, l) }))).then(planted).catch(e => console.error(e))
             if (!this._woods) { this._woods = new Woods(this._looks); this._woods.fell = (x, y, z, long) => this.town.dust.ring(x, y, z, long * 0.5, long * 0.5, 0, 0.7, '#dcd9ae'); this._herd = new Herd(); this.root.add(this._woods.root, this._herd.root) }
         }
         if (this._woods) this._woods.root.visible = this._herd!.root.visible = !!this._land
