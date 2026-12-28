@@ -99,7 +99,7 @@ export class Land {
     /** `sampled` false: to ask for `surface` here and there only (a picture of a few cells), not to draw and grow on */
     constructor(readonly like: LandLike, sampled = true) {
         const n = this.n = Math.round(like.size / like.cell)
-        this.big = like.made?.kind === 'big' ? made(like.made).big! : null
+        this.big = like.made ? made(like.made).big ?? null : null
         this.level = new Float32Array(n * n)
         this.edge = new Uint8Array(n * n)
         this.cover = new Uint8Array(n * n)

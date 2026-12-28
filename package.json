@@ -47,6 +47,7 @@
     "build:all": "turbo run build && npm run build-examples",
     "new:pack": "npm run build:all 1>&2 && npm run docs-all 1>&2 && clean-package && npm pack --silent && clean-package restore",
     "build-examples": "npm run generate-example-env && tsc --project examples/tsconfig.build.json",
+    "gablecrown:map": "node examples/grammar-rts/tools/map.mjs",
     "build:generators": "tsc -p generators/tsconfig.json && node generators/build-grammars.mjs",
     "watch-examples": "npm run generate-example-env && tsc --project examples/tsconfig.build.json -w",
     "serve-docs": "ws -d docs -p 8080",

@@ -1,14 +1,15 @@
 import {type NodeType, TILE} from '../sim/defs.js'
 import {generateMap, heightAt, type MapKind, tileSpan} from '../sim/map.js'
 import {Rng} from '../sim/rng.js'
-import {big, type Big, BIG_SIZE} from './big.js'
+import {type Big, BIG_SIZE} from './big.js'
+import {largeLand, type MapName} from './maps/index.js'
 
 // A land made from a seed: the older game's maps (sim/map.ts), without their water, for the new land and its game. Its hills, and
 // what can be gathered on it: woods, berries, stone, ore, deer, the same round every start. Places are metres from the middle
 // of the map. Plain data: field/land.ts makes the ground of it, items/game.ts what stands there.
 
 export interface MadeLike {
-    kind: Exclude<MapKind, 'fens'> | 'big'
+    kind: MapName
     seed: number
     /** metres a side */
     size: number
@@ -29,7 +30,7 @@ export interface Made {
     big?: Big
 }
 /** how large it is: the Big land has a size of its own */
-export const sizeOf = (kind: MadeLike['kind'], size: number) => kind === 'big' ? BIG_SIZE : size
+export const sizeOf = (kind: MadeLike['kind'], size: number) => largeLand(kind) ? BIG_SIZE : size
 
 /** level ground round a start, and how far on it eases into the land (metres) */
 const LEVEL = 33, EASE = 18
@@ -43,7 +44,7 @@ export function made(like: MadeLike): Made {
     const key = JSON.stringify([like.kind, like.seed, like.size, like.towns])
     let m = kept.get(key)
     if (!m) {
-        kept.set(key, m = like.kind === 'big' ? big(like) : make(like as MadeLike & {kind: MapKind}))
+        kept.set(key, m = largeLand(like.kind)?.(like) ?? make(like as MadeLike & {kind: MapKind}))
         if (kept.size > 3) kept.delete(kept.keys().next().value!)
     }
     return m

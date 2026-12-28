@@ -5,7 +5,7 @@ import {Ground} from '../sim/map.js'
 import {Rng} from '../sim/rng.js'
 import {faceRot} from '../sim/world.js'
 import {type Given, type Gives, type Made, made, type MadeLike} from './made.js'
-import {LANDS, type LandKind, type Nature, nature} from './nature.js'
+import {LANDS, type LandKind, type Nature, nature, weather} from './nature.js'
 
 // The Big land: a land that came about (nature.ts), made ready to be played on. All lands are on one map: the sea and its beach,
 // meadow, woods, firs, mountains, desert. Every town begins alike: on level meadow, with the same round it as in a valley. Rivers
@@ -59,7 +59,7 @@ const straight = (a: ArrayLike<number>, n: number, size: number) => (x: number, 
 }
 
 /** a river along these places: how long it is, where one can cross it */
-function river(at: number[], wide: [number, number]): River {
+export function river(at: number[], wide: [number, number]): River {
     let long = 0
     for (let k = 2; k < at.length; k += 2) long += Math.hypot(at[k] - at[k - 2], at[k + 1] - at[k - 1])
     const n = Math.max(1, Math.round(long / FORD[0]))
@@ -112,14 +112,34 @@ export const fording = (r: River, at: number) => r.fords.reduce((m, f) => Math.m
 
 /** always with room for four towns, however many there are: a number is one land. (One without that room gives the next that has it) */
 export function big(like: MadeLike): Made {
-    for (let k = 0; k < 60; k++) { const m = tried(like, like.seed + k * 7919); if (m) return m }
+    for (let k = 0; k < 60; k++) { const m = settleLand(like, nature({seed: like.seed + k * 7919, size: like.size, step: STEP, high: HIGH})); if (m) return m }
     throw new Error('big: no land for ' + like.seed)
 }
 const MOST = 4
-function tried({seed, size, towns}: MadeLike, from: number): Made | null {
-    const m = nature({seed: from, size, step: STEP, high: HIGH}), {n} = m, half = size / 2, tiles = Math.round(size / TILE), W = tiles + 1, K = (k: LandKind) => LANDS.indexOf(k)
+
+/** A particular landscape supplies its bed and four sites. Keep the climate, levelling,
+ * crags, walking grid and resources in one place for all large lands. */
+interface Plan {
+    starts: Made['starts']
+    height(x: number, z: number): number
+    rivers?: River[]
+    wind?: number
+    climate?(x: number, z: number, warm: number, wet: number): [number, number]
+}
+export function landscape(like: MadeLike, plan: Plan): Made {
+    const {seed, size} = like, n = Math.round(size / STEP) + 1, wind = plan.wind ?? 0
+    const h = Float32Array.from({length: n * n}, (_, k) => plan.height(k % n * STEP - size / 2, Math.floor(k / n) * STEP - size / 2))
+    const edge = (k: number) => k < n || k >= n * (n - 1) || k % n === 0 || k % n === n - 1
+    const m = weather({seed, size, step: STEP, high: HIGH}, h, edge, Math.cos(wind), Math.sin(wind), plan.climate)
+    const land = settleLand(like, m, plan)
+    if (!land) throw new Error(like.kind + ': unreachable start for ' + seed)
+    return land
+}
+
+function settleLand({seed, size, towns}: MadeLike, m: Nature, plan?: Plan): Made | null {
+    const {n} = m, half = size / 2, tiles = Math.round(size / TILE), W = tiles + 1, K = (k: LandKind) => LANDS.indexOf(k)
     // (a hollow with no way out is filled: there are no lakes yet)
-    const h0 = curve(m.height.map((v, k) => m.lake[k] > v && v > 0 ? m.lake[k] : v), n, size), wet = straight(m.wet, n, size), warm = straight(m.warm, n, size), drawn = traced(m)
+    const h0 = curve(m.height.map((v, k) => m.lake[k] > v && v > 0 ? m.lake[k] : v), n, size), wet = straight(m.wet, n, size), warm = straight(m.warm, n, size), drawn = plan ? plan.rivers ?? [] : traced(m)
     let rivers = drawn
     const kindAt = (x: number, z: number): LandKind => {
         // (its borders wander, they do not follow the squares it was reckoned on)
@@ -129,7 +149,7 @@ function tried({seed, size, towns}: MadeLike, from: number): Made | null {
 
     // ── the towns: where the land is level far enough, by no water, apart from one another
     const spots: {x: number, z: number, bad: number}[] = [], GOOD: Partial<Record<LandKind, number>> = {meadow: 0, steppe: 1.2, wood: 0.8, taiga: 1.6, marsh: 3, desert: 5, alpine: 4}, border = half - 74
-    for (let z = -border; z <= border; z += 6) for (let x = -border; x <= border; x += 6) {
+    if (!plan) for (let z = -border; z <= border; z += 6) for (let x = -border; x <= border; x += 6) {
         let lo = Infinity, hi = -Infinity, bad = 0, c = 0
         for (let b = -66; b <= 66 && bad < 1e3; b += 11) for (let a = -66; a <= 66; a += 11) {
             if (Math.hypot(a, b) > 68) continue
@@ -206,7 +226,11 @@ function tried({seed, size, towns}: MadeLike, from: number): Made | null {
     // (as far apart as there is room for, and all of them within reach of one another)
     const byTown = (x: number, z: number) => starts.some(([a, b]) => Math.hypot(x - a, z - b) < 72)
     let found = false
-    if (spots.length) search: for (const [apart, worst] of [[TOWNS, 12], [150, 12], [130, 12], [116, 12], [150, 24], [116, 24]]) for (let first = 0; first < Math.min(spots.length, 60); first += 6) {
+    if (plan) {
+        starts = plan.starts
+        lie()
+        found = true
+    } else if (spots.length) search: for (const [apart, worst] of [[TOWNS, 12], [150, 12], [130, 12], [116, 12], [150, 24], [116, 24]]) for (let first = 0; first < Math.min(spots.length, 60); first += 6) {
         const l = settle(first, apart)
         if (l.length < MOST || l.some(s => s.bad > worst)) continue
         starts = l.map(s => [s.x, s.z])
@@ -239,6 +263,7 @@ function tried({seed, size, towns}: MadeLike, from: number): Made | null {
     craggy()
     tiled()
     flood()
+    if (plan && !starts.every(s => reach[tile(...s)])) return null
     const slope = (x: number, z: number) => Math.hypot(height(x + 2, z) - height(x - 2, z), height(x, z + 2) - height(x, z - 2)) / 4
     const kind = (x: number, z: number): LandKind => { const y = height(x, z); if (y < 0) return 'sea'; if (away(x, z) < OWN - 8 + 16 * noise(x / 9, z / 9, 7)) return 'meadow'; const k = kindAt(x, z); return k === 'sea' ? 'beach' : k }
     /** its heights are bare; the cold plain at their foot is heath */

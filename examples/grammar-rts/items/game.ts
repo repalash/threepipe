@@ -1,3 +1,4 @@
+import {mapKind} from '../play/maps/index.js'
 import {Box3, BoxGeometry, ConeGeometry, Mesh, Object3D, Ray, type ThreeViewer, TorusGeometry, UnlitMaterial, Vector3} from 'threepipe'
 import {both, box, circle, type Outline} from '../field/border.js'
 import type {Field} from '../field/field.js'
@@ -277,7 +278,7 @@ export class Game {
     private _madeLike(): MadeLike {
         const t = this._table
         const c = this.chosen
-        const lies = c?.land ?? t.choice('made-map', 'land'), kind = lies === 'big' ? 'big' : lies === 'hills' ? 'highlands' : 'vale'
+        const lies = c?.land ?? t.choice('made-map', 'land'), kind = mapKind(lies)
         return {kind, seed: c?.seed ?? t.number('made-map', 'seed'), size: sizeOf(kind, t.number('map-shape', 'size')), towns: 1 + (this._battle ? c!.rivals : 0)}
     }
 
