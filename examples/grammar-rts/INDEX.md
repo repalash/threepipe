@@ -22,6 +22,7 @@ Working name *Everytown*; the id, the address and the saves are still `gablecrow
 | | |
 |---|---|
 | [VARIETY.md](VARIETY.md) | **many things from few pieces**: ruins, towns that follow the land, what our grammars still lack |
+| [together/README.md](together/README.md) | playing together with an AI through Agent Socket; knows nothing of the game |
 | [GRAMMARS.md](GRAMMARS.md), [ARCHITECTURE-PLAN.md](ARCHITECTURE-PLAN.md) | the contract between the game and its buildings; the shared architecture system |
 | [items/HOUSE-EDITOR.md](items/HOUSE-EDITOR.md) | the handles on a thing |
 | [DESIGN.md](DESIGN.md) | the older game: its rules, units, numbers and technologies, still the rules of the new one |

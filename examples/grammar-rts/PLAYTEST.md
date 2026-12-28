@@ -85,3 +85,15 @@ what blocks one; villagers and soldiers acting by themselves; touch; the look.
 - Of pass 5: 4.5 for new houses (the lane and the stream refuse them; the opponents' own still may).
 - New here: the first buildings waited for photos of the asset server, up to 27 s on a slow line: small copies come with the game (3 s); the land 50 m round the town is known from the start.
 - Pass 5, begun: 4.1 (dusk and night lighter), 4.2 (the year jumped where it begins again; snow comes and goes over half a season, patch by patch), 4.3 (the sun goes round 168 degrees in a day, 15 to 43 high), 4.4 (the meadow's tones lay over the snow), 4.10 (it has depth: edges, drifts, no small bumps through it). 4.6 (one wall where it runs straight, piers at corners, ends and crossings), 4.8 (sharp from where one plays). Open: 4.7 (with the new buildings), 4.9.
+
+## On Palash's iPhone (2026-12-28, 0.3.50 to 0.3.52, measured in his Safari)
+| | Small map | Large map (600 m) |
+|---|---|---|
+| a frame at the town, half way out, all of it | 41, 63, 38 ms | 35, 38, 33 ms |
+| sharpness it settles at | 1.0 of 3 | 1.0 of 3 |
+| frozen at the start | | 7.6 s |
+
+- **The page was zoomed in for good:** Safari zoomed by 16/13 into the menus of *New game* (letters of 13 px) and the game took every pinch. Fixed.
+- Fixed: the first view cut the town hall, the map lay under the orders, the sandbox's sliders pushed the pictures away, a lifted finger still held somebody.
+- Played through *Play with an AI* (together/): a house built, a villager followed, a pond dug.
+- **Next: the start (7.6 s), then the grass:** the phone draws at its lowest sharpness.
