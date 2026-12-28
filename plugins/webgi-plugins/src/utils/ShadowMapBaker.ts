@@ -120,6 +120,9 @@ export class ShadowMapBaker extends SimpleEventDispatcher<'shadowBaking'|'shadow
             transparent: false,
             blending: NoBlending,
         })
+        // put on the mesh only while a frame is baked: kept in between, else its shader is compiled again for each one.
+        // dispose() frees it
+        this._shadowMat.userData.disposeOnIdle = false
 
         this._shadowBlurMat = new ShaderMaterial2({
             uniforms: {

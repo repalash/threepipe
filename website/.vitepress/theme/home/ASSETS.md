@@ -34,8 +34,8 @@ threepipe cloud, and the [uncompressed exports](https://files.threepipe.org/a/e4
   [Travertine001](https://ambientcg.com/view?id=Travertine001), [Concrete003](https://ambientcg.com/view?id=Concrete003),
   [Concrete012](https://ambientcg.com/view?id=Concrete012), [Wood049](https://ambientcg.com/view?id=Wood049),
   [Rock003](https://ambientcg.com/view?id=Rock003) and [Bark012](https://ambientcg.com/view?id=Bark012), all CC0.
-- The pagoda's `Indigo water` marks the pond: the viewer hides it and puts AdvancedGroundPlugin's ground there, for its
-  planar reflection and ripples. Keep that material name, and those in `stages` (`gloss`), when re-exporting.
+- The pagoda's lake is AdvancedGroundPlugin's ground at the height of the set's `Indigo water`, for its planar reflection
+  and ripples: the viewer hides that mesh and the pool around it (`Pool …`), so the lake goes on over the page. Keep that material name, and those in `stages` (`gloss`), when re-exporting.
 
 All URLs come from `assets.js`; the studio examples keep copies, which `tests/unit/site-assets.test.ts` checks. Upload a changed set with `npm run cloud:upload -- <folder> a/ --folder`, set
 the new folder ID in `assets.js` and update the catalog list.
@@ -70,11 +70,10 @@ next release the loader moves to the released packages on jsdelivr.
 
 GLBs use metres, Y up, with the default views defined in `viewer.js`.
 
-- The [loading previews](https://files.threepipe.org/a/ad4bb57a77909813/courtyard.webp)
-  are transparent WebGI frames captured on an Apple M4 Pro. The desktop
-  [wide view](https://files.threepipe.org/a/ad4bb57a77909813/courtyard-wide.webp)
-  adds 30% to the left of the frame. Capture both with the initial sun and camera
-  after the viewer settles. The five subjects' frames show their sets, with the default control values in studios.js.
+- The [loading previews](https://files.threepipe.org/a/ad4bb57a77909813/courtyard-wide.webp) are transparent WebGI frames of
+  each scene, with the default control values in studios.js: `<name>-wide.webp` of a 1920 × 950 page, its canvas as wide
+  as the page, and `<name>.webp` of a 390 × 844 phone. home.css places the wide one by its subject, 62.4% across.
+  Capture them again after a change of `view`, `look`, `frame` or `floor` in `stages`.
   The [models on their own](https://files.threepipe.org/a/938e90205b60a7c4/lamp.webp) stay for the guides and thumbnails.
 - `courtyard.glb` is a cutaway with a winding stone stair, an olive tree, recessed
   lights and a skylight. The plaster texture is a reduced copy of [White Plaster 02](https://polyhaven.com/a/white_plaster_02)

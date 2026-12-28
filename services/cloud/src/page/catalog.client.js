@@ -302,7 +302,7 @@ const VIEWERS = {
         bar: fileBar,
         acts: (r, main) => downloadButton(main, r),
         codeTitle: 'Stable link',
-        code: (r, main) => main.url,
+        code: r => stableLink(assetId(r)),
     },
     link: {
         one: 'Link', many: 'Links', open: 'Open', auto: false,
@@ -324,28 +324,6 @@ const pictureBytes = a => a.m?.frames ? a.r.size ?? (a.size || 0) * (a.m.frames.
 const formatOf = r => (r.files_main?.[0]?.format || ext(r.url) || '').toUpperCase()
 /** The stable link of an asset (it redirects to its file, wherever that is) */
 const stableLink = id => location.origin + '/api/v1/assets/' + assetPath(id)
-/** Loaders that know their files by where they are (Poly Haven's materials, a generator's pinned module): their own URL */
-const OWN_URL_LOADERS = ['phmatgltf', 'tpgen']
-/** The kinds that may load files next to theirs through their link (src/catalogRules.ts SIBLING_KINDS) */
-const SIBLING_KINDS = ['model', 'material', 'animation']
-/**
- * A file as the page hands it out (its copied link, the code): with its stable link, which ends with the asset's name and
- * the format, so a loader finds the extension, and is counted (src/catalog.ts). The default file, or another resolution of
- * it. Its own URL where the link would not do: the loaders above, a file the link's parameters don't tell from the others,
- * and a resolution in another folder of a kind whose files load others next to them.
- */
-function linked(r, f) {
-    const format = f.format || ext(f.url), id = assetId(r)
-    if (r.kind === 'link' || OWN_URL_LOADERS.includes(f.load_as) || !format || !f.url) return f
-    const link = r.kind === 'page' ? stableLink(id) : stableLink(id) + '/' + encodeURIComponent(r.name.toLowerCase().endsWith('.' + format) ? r.name : r.name + '.' + format)
-    if (f.url === r.url) return {...f, url: link}
-    const main = (r.files || []).find(x => x.is_default), folder = u => u.slice(0, u.lastIndexOf('/'))
-    const same = (x, y, keys) => keys.every(k => (x[k] ?? null) === (y[k] ?? null))
-    if (!main || !f.resolution || !same(f, main, ['format', 'variant', 'lod', 'version', 'load_as'])) return f
-    if (r.files.filter(x => x.url && same(x, f, ['format', 'resolution', 'variant', 'lod'])).length > 1) return f
-    if (SIBLING_KINDS.includes(r.kind) && folder(f.url) !== folder(main.url)) return f
-    return {...f, url: link + '?res=' + encodeURIComponent(f.resolution)}
-}
 /** A pdf is framed only from the files host, another origin than this page's (the browser's PDF viewer needs an unsandboxed frame) */
 const pdfFramed = u => { try { const o = new URL(u).origin; return o === FILES_ORIGIN && o !== location.origin } catch (e) { return false } }
 /** A card's or a stage's tile for a file without a picture: its format, large, with an icon of how it shows */
@@ -365,8 +343,8 @@ const fileName = (u, r) => {
 /* ---------- the view, in the URL ---------- */
 // tag: the tags chosen, all of them apply
 // labels: the sources' labels the assets opened so far gave (before the summary has them all)
-const S = {kind: '', q: '', source: '', license: '', order: '', tag: [], a: '', summary: null, labels: {}}
-const FILTERS = ['kind', 'q', 'source', 'license', 'order', 'tag']
+const S = {kind: '', q: '', source: '', license: '', order: '', tag: [], likes: '', a: '', summary: null, labels: {}}
+const FILTERS = ['kind', 'q', 'source', 'license', 'order', 'tag', 'likes'] // likes: '1', only what this person likes
 function readUrl() {
     const p = new URLSearchParams(location.search)
     for (const k of FILTERS) S[k] = k === 'tag' ? [...new Set(p.getAll('tag').map(t => t.slice(0, 100)).filter(Boolean))].slice(0, 8) : (p.get(k) || '').slice(0, 100)
@@ -380,13 +358,77 @@ function writeUrl(push) {
     const url = location.pathname + (p.toString() ? '?' + p : '')
     if (url !== location.pathname + location.search) history[push ? 'pushState' : 'replaceState'](null, '', url)
 }
-const browsing = () => !!(S.kind || S.q || S.source || S.license || S.tag.length || S.order)
+const browsing = () => !!(S.kind || S.q || S.source || S.license || S.tag.length || S.order || S.likes)
 // the licence filter: the columns the catalog derives from each licence (commercial, attribution)
 const LICENCES = {free: {label: 'No conditions', params: {commercial: 1, attribution: 0}}, commercial: {label: 'Commercial use', params: {commercial: 1}}}
 /** The list's parameters for the view (status ok: the catalog's default) */
 function query() {
-    return {kind: S.kind, source: S.source, tag: S.tag, q: S.q, order: S.order || 'name', ...LICENCES[S.license]?.params}
+    return {kind: S.kind, source: S.source, tag: S.tag, q: S.q, order: S.order || 'name', ...LICENCES[S.license]?.params, ...S.likes ? likedQuery() : {}}
 }
+
+/* ---------- likes: with an account in it (src/likes.ts), else in this browser until the next sign-in ---------- */
+const LIKES_KEY = 'tp-catalog-likes', LOCAL_LIKES = 100 // a list by keys asks for up to 100
+const localLikes = () => { try { const l = JSON.parse(localStorage.getItem(LIKES_KEY) || '[]'); return Array.isArray(l) ? l.map(validId).filter(Boolean) : [] } catch (e) { return [] } }
+const keepLikes = list => { try { localStorage.setItem(LIKES_KEY, JSON.stringify(list)) } catch (e) { /* no storage */ } }
+let likes = new Set(localLikes()), account = false // whether they are the account's
+const likedQuery = () => account ? {liked: 1} : {key: likes.size ? [...likes] : 'none/none'}
+const likesCall = (path, method, body) => fetch(API + 'likes' + path, {method, credentials: 'same-origin', ...body ? {headers: {'content-type': 'application/json'}, body: JSON.stringify(body)} : {}})
+    .then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.message || 'HTTP ' + r.status); return j })
+const heart = (id, cls) => '<span class="' + cls + (likes.has(id) ? ' liked' : '') + '" role="button" tabindex="0" data-like="' + esc(id) + '" aria-pressed="' + likes.has(id) + '" aria-label="Like" title="Like">' + icon('heart') + '</span>'
+function drawHearts() {
+    document.querySelectorAll('[data-like]').forEach(x => { const on = likes.has(x.dataset.like); x.classList.toggle('liked', on); x.setAttribute('aria-pressed', on) })
+}
+let likesReady = Promise.resolve() // done once the account's likes are read
+// what the account has, and its saves, one after the other
+let accountLikes = new Set(), saving = Promise.resolve()
+const setLike = (id, on) => { if (on) likes.add(id); else likes.delete(id); drawHearts() }
+/** Makes the account as the heart is now, however often it was pressed; when that fails, the heart as the account is */
+async function saveLike(id) {
+    const on = likes.has(id)
+    if (on === accountLikes.has(id)) return
+    try {
+        await likesCall('/' + assetPath(id), on ? 'PUT' : 'DELETE')
+        if (on) accountLikes.add(id); else accountLikes.delete(id)
+    } catch (e) {
+        // pressed again meanwhile: that press has its own save
+        if (likes.has(id) !== on) return
+        setLike(id, !on); toast(e.message, true)
+    }
+}
+async function toggleLike(id) {
+    // what the press meant, by the heart as it was: the account's likes may still be on their way
+    const on = !likes.has(id)
+    await likesReady
+    if (likes.has(id) === on) return
+    if (on && !account && likes.size >= LOCAL_LIKES) { toast('Sign in to like more than ' + LOCAL_LIKES + ' assets', true); return }
+    setLike(id, on)
+    if (on) report('like', id)
+    if (!account) { keepLikes([...likes]); return }
+    saving = saving.then(() => saveLike(id))
+}
+/** The account's likes, with those this browser kept before the sign-in */
+async function readLikes() {
+    if (!UI.user()) return
+    const kept = localLikes()
+    const full = kept.length ? (await likesCall('', 'POST', {assets: kept})).full : false
+    const {items} = await likesCall('', 'GET')
+    likes = new Set(items); accountLikes = new Set(items); account = true
+    // those a full account did not take stay in the browser
+    const left = full ? kept.filter(k => !likes.has(k)) : []
+    keepLikes(left)
+    if (left.length) toast('Your list of likes is full: ' + left.length + ' from this browser are not in it', true)
+    drawHearts()
+    if (S.likes) draw()
+}
+// before the card's own click, which opens the asset
+document.addEventListener('click', e => {
+    const t = e.target.closest('[data-like]')
+    if (t) { e.preventDefault(); e.stopPropagation(); toggleLike(t.dataset.like) }
+}, true)
+document.addEventListener('keydown', e => {
+    const t = (e.key === 'Enter' || e.key === ' ') && e.target.closest?.('[data-like]')
+    if (t) { e.preventDefault(); e.stopPropagation(); toggleLike(t.dataset.like) }
+}, true)
 
 /* ---------- toolbar ---------- */
 el('show-filters').addEventListener('click', e => {
@@ -400,6 +442,7 @@ function drawToolbar() {
     el('kinds').innerHTML = KINDS.filter(([key]) => !key || !S.summary || k[key] || key === 'texture').map(([key, label]) =>
         '<button type="button" role="tab" data-kind="' + key + '" aria-selected="' + (S.kind === key) + '" class="' + (S.kind === key ? 'on' : '') + '">'
         + esc(label) + (S.summary ? '<span class="n">' + esc(count(key ? k[key] : S.summary.total)) + '</span>' : '') + '</button>').join('')
+        + '<button type="button" class="mylikes' + (S.likes ? ' on' : '') + '" data-likes aria-pressed="' + !!S.likes + '">' + icon('heart') + 'My likes</button>'
     const tabs = el('kinds'), selected = tabs.querySelector('.on')
     if (selected) tabs.scrollLeft = selected.offsetLeft - tabs.clientWidth / 2 + selected.offsetWidth / 2
     const sources = S.summary ? Object.entries(S.summary.sources).sort((a, b) => b[1] - a[1]) : []
@@ -418,7 +461,7 @@ filtersNode.className = 'side-filters'
 filtersNode.setAttribute('role', 'group')
 filtersNode.setAttribute('aria-label', 'Filters')
 UI.sideSection(filtersNode)
-const ORDERS = [['', 'Name'], ['-created', 'Newest'], ['size', 'Smallest file'], ['-triangles', 'Most triangles']]
+const ORDERS = [['', 'Name'], ['best', 'Best'], ['-created', 'Newest'], ['size', 'Smallest file'], ['-triangles', 'Most triangles']]
 /** the facets shown (scripts/sample-assets/facets.mjs), in this order; the open ones (rig:, kit:) are too many to list */
 const FACET_ORDER = ['category', 'style', 'setting', 'era', 'size', 'material', 'palette']
 const SHOWN = 8
@@ -496,7 +539,7 @@ function card(r, big) {
             : r.kind === 'image' && IMAGE_FORMATS.has(fileExt({url: r.url, format: r.files_main?.[0]?.format})) && safeUrl(r.url) ? '<img src="' + esc(r.url) + '" alt="" loading="lazy" decoding="async">'
             : r.kind === 'file' ? formatTile(r) : '<span class="none">No preview</span>')
         + (r.video_url ? '<video muted loop playsinline preload="none" data-src="' + esc(alphaVideo(r.video_url)) + '"></video>' : '')
-        + (S.kind ? '' : '<span class="badge">' + esc(V.one) + '</span>') + '</span>'
+        + (S.kind ? '' : '<span class="badge">' + esc(V.one) + '</span>') + heart(id, 'heart') + '</span>'
         + '<span class="t" title="' + esc(r.label) + '">' + esc(r.label) + '</span>'
         + '<span class="s"><span class="meta">' + esc(sub.filter(Boolean).join(' · ')) + '</span><span class="lic">' + esc(r.license || 'licence unknown') + '</span></span></a>'
 }
@@ -624,17 +667,18 @@ async function drawResults() {
     grid = {next: null, started: false, total: 0, shown: 0, loading: false, token}
     // what narrows the list, each removable on its own (a tag on its own: data-untag)
     const chips = [S.q && ['data-unset="q"', esc('“' + S.q + '”')], ...S.tag.map(t => ['data-untag="' + esc(t) + '"', esc('#' + t)]),
-        S.source && ['data-unset="source"', sourceSpan(S.source)], S.license && ['data-unset="license"', esc(LICENCES[S.license].label)]].filter(Boolean)
+        S.likes && ['data-unset="likes"', 'My likes'], S.source && ['data-unset="source"', sourceSpan(S.source)], S.license && ['data-unset="license"', esc(LICENCES[S.license].label)]].filter(Boolean)
     el('content').innerHTML = '<div class="results-h"><b>' + esc(KINDS.find(([k]) => k === S.kind)[1]) + '</b><span id="found"></span>'
         + chips.map(([attr, label]) => '<button type="button" class="chip" ' + attr + ' title="Remove this filter">' + label + icon('x') + '</button>').join('')
         + '<a class="clear" data-clear>' + (chips.length > 1 ? 'Clear all' : browsing() ? 'Back to the front page' : '') + '</a></div>'
         + '<div class="grid" id="grid"></div><div id="more"></div>'
         // the Textures tab: the texture assets, then the textures inside the models (the catalog's parts), searched with q
-        + (S.kind === 'texture' ? '<section class="parts-sec"><div class="results-h"><b>Inside models and materials</b><span id="pfound"></span></div>'
+        // (not in My likes: a like is of an asset, not of what is in its file)
+        + (S.kind === 'texture' && !S.likes ? '<section class="parts-sec"><div class="results-h"><b>Inside models and materials</b><span id="pfound"></span></div>'
             + '<div class="grid" id="pgrid"></div><div id="pmore"></div></section>' : '')
         + '<div class="sentinel" id="sentinel"></div>'
     el('scroll').scrollTop = 0
-    if (S.kind === 'texture') moreParts(token)
+    if (S.kind === 'texture' && !S.likes) moreParts(token)
     await more()
     observer.disconnect(); if (el('sentinel')) observer.observe(el('sentinel'))
 }
@@ -658,7 +702,8 @@ async function more() {
         el('more').innerHTML = S.kind === 'texture' && next ? '<div class="empty"><button data-amore>Show more textures</button></div>' : ''
         landed = true
         // the Textures tab goes on with the textures inside models: no empty state for its assets
-        if (!grid.shown && S.kind !== 'texture') el('more').innerHTML = '<div class="empty"><span class="big">' + icon('search') + '</span><b>Nothing matches</b><span>Try fewer words, or another kind or licence.</span><button data-clear>Clear the filters</button></div>'
+        if (!grid.shown && S.likes) el('more').innerHTML = '<div class="empty"><span class="big">' + icon('heart') + '</span><b>Nothing here yet</b><span>Press the heart on an asset to keep it here.</span><button data-clear>Back to the catalog</button></div>'
+        else if (!grid.shown && S.kind !== 'texture') el('more').innerHTML = '<div class="empty"><span class="big">' + icon('search') + '</span><b>Nothing matches</b><span>Try fewer words, or another kind or licence.</span><button data-clear>Clear the filters</button></div>'
     } catch (e) {
         if (token === grid.token) el('more').innerHTML = '<div class="empty"><p class="err">Could not read the catalog (' + esc(e.message) + ').</p><button data-retry>Try again</button></div>'
     } finally { if (token === grid.token) grid.loading = false }
@@ -705,7 +750,7 @@ document.addEventListener('click', e => { if (e.target.closest('[data-pmore]')) 
 const nearEnd = () => { const s = el('sentinel'), r = el('scroll'); return !!s && !!r && s.getBoundingClientRect().top < r.getBoundingClientRect().bottom + 1200 }
 // the list scrolls inside #scroll, so that is the observer's root; the next page starts loading well before the end
 const observer = new IntersectionObserver(entries => { if (S.kind !== 'texture' && entries.some(e => e.isIntersecting)) more() }, {root: el('scroll'), rootMargin: '0px 0px 1200px 0px'})
-document.addEventListener('click', e => { if (e.target.closest('[data-amore]')) more() })
+document.addEventListener('click', e => { if (e.target.closest('[data-amore]')) more(); else if (e.target.closest('[data-likes]')) go({likes: S.likes ? '' : '1', kind: '', tag: []}, true) })
 
 function draw() {
     rowObserver?.disconnect()
@@ -807,7 +852,7 @@ async function drawPanel() {
     // the code loads the default file; an environment whose default doesn't open here (an ambientCG zip) the one shown
     const codeFile = V.live(fileExt(main), a) ? main : shown
     const plugin = {phmatgltf: 'PolyhavenMaterialLoadPlugin', acgzip: 'AmbientCGLoadPlugin'}[fileExt(codeFile)]
-    const code = V.code(r, linked(r, codeFile))
+    const code = V.code(r, codeFile)
     const details = [
         main.format && ['Format', main.format.toUpperCase()], main.size && ['File size', size(main.size)],
         r.triangles && [files.length > 1 ? 'Triangles (default file)' : 'Triangles', r.triangles.toLocaleString()], m.vertices && ['Vertices', m.vertices.toLocaleString()],
@@ -859,8 +904,10 @@ async function drawPanel() {
         + '<button class="icon" data-close title="Close" aria-label="Close">' + icon('x') + '</button></div>'
         + '<div class="acts-bar">'
         + (V.acts?.(r, main) || '')
+        + heart(id, 'btn heart-btn')
         // the stable link (it redirects to the file wherever it is)
-        + '<button data-copy="' + esc(linked(r, main).url) + '" data-report="copy" title="' + esc(linked(r, main).url) + '">' + icon('copy') + 'Copy file URL</button>'
+        + '<button data-copy="' + esc(main.url) + '" data-report="copy" title="' + esc(main.url) + '">' + icon('copy') + 'Copy file URL</button>'
+        + (r.kind === 'image' ? '<button data-copy="' + esc(stableLink(id)) + '" data-report="copy" title="' + esc(stableLink(id)) + '">' + icon('link') + 'Copy stable link</button>' : '')
         + '<button data-copy="' + esc(pageLink) + '" data-report="share" title="A link to this page">' + icon('link') + 'Share</button>'
         + (safeUrl(r.source_url) ? '<a class="btn ghost" target="_blank" rel="noopener" href="' + esc(safeUrl(r.source_url)) + '">' + icon('globe') + 'Source</a>' : '')
         + '</div>'
@@ -882,9 +929,9 @@ async function drawPanel() {
         + (plugin ? '<div class="muted">Needs ' + esc(plugin) + ' from @threepipe/plugins-extra-importers.</div>' : '') + '</div></div>'
         + partsHtml(r.parts || [])
         + '<div class="sec"><div class="sh">Files <span class="muted">' + files.length + '</span></div><div class="sb">'
-        + files.slice(0, 16).map(f => f.url ? fileRow(f.url, linked(r, f).url, fileLabel(f, files.length > 1), [f.triangles ? count(f.triangles) + ' tris' : '', size(f.size)], f.is_default)
+        + files.slice(0, 16).map(f => f.url ? fileRow(f.url, fileLabel(f, files.length > 1), [f.triangles ? count(f.triangles) + ' tris' : '', size(f.size)], f.is_default)
             // a map set has no file of its own: a row for each map (color, normal, ...)
-            : f.map_urls ? Object.entries(f.map_urls).map(([map, u]) => fileRow(u, u, fileLabel(f, files.length > 1) + ' · ' + map, [f.normal_convention && map === 'normal' ? f.normal_convention : ''])).join('') : '').join('')
+            : f.map_urls ? Object.entries(f.map_urls).map(([map, u]) => fileRow(u, fileLabel(f, files.length > 1) + ' · ' + map, [f.normal_convention && map === 'normal' ? f.normal_convention : ''])).join('') : '').join('')
         + (files.length > 16 ? '<div class="muted">' + (files.length - 16) + ' more: <a href="' + esc(API + 'assets/' + assetPath(id) + '/files') + '" target="_blank" rel="noopener">all files</a></div>' : '') + '</div></div>'
         + linksSection(r)
         + (tags.length ? '<div class="sec"><div class="sh">Tags</div><div class="sb tags">' + tags.slice(0, 40).map(t => '<a data-tag="' + esc(t) + '">' + esc(t) + '</a>').join('') + '</div></div>' : '')
@@ -921,10 +968,10 @@ function showCode(code) {
     if (el('usecode')) el('usecode').textContent = code
     if (el('usecopy')) el('usecopy').dataset.copy = code
 }
-/** A file in the Files list: its name, its counts, copy (its link) and download */
-const fileRow = (url, link, label, info, isDefault) => '<div class="file"><span class="f" title="' + esc(url) + '">' + esc(label) + (isDefault ? '<small>default</small>' : '') + '</span>'
+/** A file in the Files list: its name, its counts, copy (its URL) and download */
+const fileRow = (url, label, info, isDefault) => '<div class="file"><span class="f" title="' + esc(url) + '">' + esc(label) + (isDefault ? '<small>default</small>' : '') + '</span>'
     + '<span class="z">' + esc(info.filter(Boolean).join(' · ')) + '</span>'
-    + '<button class="icon ghost" data-copy="' + esc(link) + '" data-report="copy" title="Copy URL" aria-label="Copy URL">' + icon('copy') + '</button>'
+    + '<button class="icon ghost" data-copy="' + esc(url) + '" data-report="copy" title="Copy URL" aria-label="Copy URL">' + icon('copy') + '</button>'
     + '<a class="btn icon ghost" href="' + esc(safeUrl(url)) + '" target="_blank" rel="noopener" data-report="download" title="Download" aria-label="Download">' + icon('download') + '</a></div>'
 
 /**
@@ -1401,13 +1448,13 @@ function animationBar() {
         + ORBIT + '<button data-animplay>' + icon(playing ? 'pause' : 'play') + (playing ? 'Pause' : 'Play') + '</button>' + RESET()
 }
 /**
- * The code that plays it: the clip, the model its preview uses (by its stable asset link: any model with the clip's rig
- * tag plays it), the plugin that plays the clips of what is added
+ * The code that plays it: the clip, the model its preview uses (any model with the clip's rig tag
+ * plays it), the plugin that plays the clips of what is added
  */
 function animationCode(r, main, row) {
     const on = row ? assetId(row) : (r.links?.uses || []).find(l => l.relation === 'preview_on')?.asset
-    // its link has its format, known once its row is read
-    const model = row ? linked(row, cardFile(row)) : {url: on ? stableLink(on) : 'model.glb'}
+    // its file's own URL, so the files next to it load too; its stable link until its row is read
+    const model = row ? cardFile(row) : {url: on ? stableLink(on) : 'model.glb'}
     const importCall = f => 'await viewer.import(' + lit(f.url) + (extOption(f) ? ', {fileExtension: ' + lit(extOption(f)) + '}' : '') + ')'
     // the meshopt decoder when the clip or the model needs it (the model: by its row's tags; until its row is read, kept)
     const meshopt = (r.tags || []).includes('meshopt') || !row || (row.tags || []).includes('meshopt')
@@ -1416,7 +1463,7 @@ function animationCode(r, main, row) {
         + extraCall(main, row && cardFile(row))
         + 'viewer.addPluginSync(GLTFAnimationPlugin)\n'
         + '// the clip binds by bone names: any model with the same skeleton (the same rig: tag) plays it\n'
-        + 'const clip = (' + importCall(linked(r, main)) + ').animations[0]\n'
+        + 'const clip = (' + importCall(main) + ').animations[0]\n'
         + 'const model = ' + importCall(model) + '\n'
         + 'model.animations = [clip]\n'
         + 'viewer.scene.addObject(model)\n'
@@ -1712,7 +1759,63 @@ async function startPage(a, token, stage) {
     frame.setAttribute('sandbox', 'allow-scripts allow-popups allow-forms allow-pointer-lock' + (own ? '' : ' allow-same-origin'))
     frame.setAttribute('referrerpolicy', 'no-referrer')
     stage.appendChild(frame)
+    if ((a.r.tags || []).includes('game')) startPlay(a, frame)
 }
+
+/* ---------- playing a game in its frame: for how long, and whether again ---------- */
+/**
+ * The game being played: its seconds count while the tab is seen and the person is in the frame, or, for a game that says
+ * so itself, between its `start` and `stop`. A game talks to the page with
+ *   parent.postMessage({threepipe: 'game', type: 'start' | 'stop'}, '*')
+ *   parent.postMessage({threepipe: 'game', type: 'choice', shown: ['<source>/<name>', …], picked: '<source>/<name>'}, '*')
+ */
+let play = null
+// seconds; a game left open for longer than an hour says no more (however often the tab is left in between)
+const PLAY_MIN = 60, ASK_AFTER = 30, PLAY_MAX = 3600
+/** A play is a minute, or a round the game says has ended; less is leaving it: one or the other */
+const played = p => p.seconds >= PLAY_MIN || p.seconds > 0 && p.rounds > 0
+function startPlay(a, frame) {
+    endPlay()
+    play = {id: a.r.source + '/' + a.r.name, label: a.r.label, frame, seconds: 0, sent: 0, said: null, rounds: 0}
+    play.timer = setInterval(() => { if (play.seconds < PLAY_MAX && !document.hidden && (play.said ?? document.activeElement === frame)) play.seconds++ }, 1000)
+}
+/** Reports the seconds played since the last time: when the tab is left (it may not come back) and at the end */
+function reportPlay() {
+    if (!play || !played(play) || play.seconds === play.sent) return
+    report('play', play.id, {seconds: play.seconds - play.sent})
+    play.sent = play.seconds
+}
+function endPlay() {
+    if (!play) return
+    const {id, label, seconds} = play, enough = played(play)
+    clearInterval(play.timer); reportPlay(); play = null
+    if (seconds > 0 && !enough) report('quit', id)
+    if (enough || seconds >= ASK_AFTER) askAgain(id, label)
+}
+function askAgain(id, label) {
+    el('again')?.remove()
+    const box = document.createElement('div')
+    box.id = 'again'; box.setAttribute('role', 'status')
+    box.innerHTML = '<span>Would you play ' + esc(label) + ' again?</span><button type="button" data-again="again">Yes</button><button type="button" data-again="not_again">No</button>'
+    box.addEventListener('click', e => { const t = e.target.closest('[data-again]'); if (t) { report(t.dataset.again, id); box.remove() } })
+    document.body.appendChild(box)
+    setTimeout(() => box.remove(), 15000)
+}
+window.addEventListener('message', e => {
+    // only the game's own frame: its origin says nothing (a sandboxed page has none)
+    if (!play || e.source !== play.frame.contentWindow || e.data?.threepipe !== 'game') return
+    const {type, shown, picked} = e.data
+    if (type === 'start' || type === 'stop') {
+        // a round that ended stays one, whatever starts after it
+        if (type === 'stop' && play.said) play.rounds++
+        play.said = type === 'start'
+    }
+    else if (type === 'choice' && Array.isArray(shown) && !navigator.globalPrivacyControl)
+        fetch(API + 'choices', {method: 'POST', credentials: 'same-origin', headers: {'content-type': 'application/json'}, body: JSON.stringify({game: play.id, shown: shown.slice(0, 6).map(String), picked: String(picked)})}).catch(() => undefined)
+})
+// before the reports of the page are sent (sendReports)
+document.addEventListener('visibilitychange', () => { if (document.hidden) reportPlay() }, true)
+window.addEventListener('pagehide', () => { reportPlay(); if (play?.seconds > 0 && !played(play)) report('quit', play.id) }, true)
 /** Shows the material on a shape in the studio of the stills: the shader ball, its cloth, or a generated shape on its floor */
 async function showShape(shape, token) {
     if (!viewer || !mat) return
@@ -1829,6 +1932,7 @@ function closeViewerOnly() {
 }
 /** Ends the open asset's view; the viewer stays for the next one (parkViewer) */
 function closeStage() {
+    endPlay()
     stageToken++; stageFor = null; mat = null; modelHome = null; genStill(genState); genState = null; anim = null; pic?.observer.disconnect(); pic = null; closeSequence(seq); seq = null
     parkViewer()
     el('stage')?.querySelectorAll(':scope > .live').forEach(x => x.remove())
@@ -1956,8 +2060,8 @@ document.addEventListener('click', e => {
     else if (t.dataset.copy) navigator.clipboard.writeText(t.dataset.copy).then(() => toast('Copied'), () => toast('Could not copy', true))
     // a tag adds to the chosen ones (all of them apply: style:cycladic and size:large)
     else if (t.dataset.tag) go({tag: S.tag.includes(t.dataset.tag) ? S.tag : [...S.tag, t.dataset.tag].slice(-8), kind: '', a: panel.classList.contains('inspect') ? '' : S.a}, true)
-    else if (t.dataset.see !== undefined) go({kind: '', q: '', source: '', license: '', order: '', tag: [], ...ROWS[+t.dataset.see].see}, true)
-    else if (t.hasAttribute('data-clear')) go({kind: '', q: '', source: '', license: '', order: '', tag: []}, true)
+    else if (t.dataset.see !== undefined) go({kind: '', q: '', source: '', license: '', order: '', tag: [], likes: '', ...ROWS[+t.dataset.see].see}, true)
+    else if (t.hasAttribute('data-clear')) go({kind: '', q: '', source: '', license: '', order: '', tag: [], likes: ''}, true)
     else if (t.hasAttribute('data-retry')) drawResults()
     else if (t.hasAttribute('data-live')) startStage()
     else if (t.dataset.preview) showPreview(t.dataset.preview)
@@ -2096,7 +2200,7 @@ resizer('panel', '--panel-w', false, 320, () => Math.max(320, innerWidth - 560))
 readUrl()
 // a shared link (its ref=share) says so once: the address bar's own link doesn't
 if (S.a && new URLSearchParams(location.search).get('ref') === 'share') { openedFrom = 'share'; writeUrl(false) }
-UI.side('catalog', '', false, true)
+likesReady = UI.side('catalog', '', false, true).then(readLikes).catch(e => toast('Could not read your likes (' + e.message + ')', true))
 draw(); drawPanel()
 api('summary').then(s => {
     S.summary = s; drawToolbar()

@@ -45,7 +45,7 @@ export class MxNode {
         this.id = scope.prefix + element.name
         this.nodedef = graph.doc.getNodedefFor(element)
         if (!this.nodedef) {
-            const nodedef = this.nodedef = graph.doc.getSurfaceFallbackNodedef(element)
+            const nodedef = this.nodedef = graph.doc.getSurfaceFallbackNodedef(element) ?? graph.doc.getInputFallbackNodedef(element)
             if (nodedef) this.leftOutInputs = this._readWith(nodedef)
         }
     }
@@ -57,7 +57,8 @@ export class MxNode {
             const decl = doc.getNodedefInput(nodedef, i.name)
             return !decl || i.type && i.type !== decl.type
         }).map(i => i.name)
-        doc.warn(`surface "${this.element.name}" (${this.element.tag}${version ? ' ' + version : ''}) matches no definition, read as ${nodedef.name}` +
+        const kind = doc.getNodedefOutputs(nodedef)[0]?.type === 'surfaceshader' ? 'surface' : 'node'
+        doc.warn(`${kind} "${this.element.name}" (${this.element.tag}${version ? ' ' + version : ''}) matches no definition, read as ${nodedef.name}` +
             (leftOut.length ? `, without the inputs it does not have or has with another type: ${leftOut.join(', ')}` : ''), this.element)
         return new Set(leftOut)
     }
