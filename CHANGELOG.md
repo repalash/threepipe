@@ -6,10 +6,20 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- `BlobExt.compressionError`: set on the blob of a compressed export (`compress: true`, `@threepipe/plugin-gltf-transform`) that could not be compressed, e.g. a mesh too large for the Draco encoder; the blob is then the uncompressed file
+- A check before a large export on an iPhone or an iPad, where Safari reloads the page (losing unsaved work) when it runs out of memory, without an error to catch: `AssetExporter` estimates the memory the export of a model needs (`estimateExportMemory`: geometry and textures, about 3 times for a GLB, 5 with Draco, once more with encryption) and, over `memoryBudget` (1 GB on iOS, no limit elsewhere), asks `confirmLargeExport` (the viewer's `dialog.confirm`, set by the asset manager) whether to go on; no exports nothing. `memoryCheck: false` in the export options skips it. `isIOSBrowser()`
+
 ### Changed
 
 - `TransmissionPlugin` `denoise`: rough glass is denoised as EEVEE denoises its traced rays (`TransmissionRayDenoiser`, in place of `SpatioTemporalDenoiser` for the glass, with a history for each camera as it has): each pixel reuses up to 16 rays of its neighbours as rays of its own lobe, weighted by the density of its lobe for their direction over the density they were sampled with (Stachowiak 2015), then a temporal pass clamped to the new light around the pixel and a bilateral filter where it is still noisy. The first frames after a change no longer smear the refracted image, and an object close behind very rough glass no longer keeps a sharp outline. `traced` and `peeled` glass keeps its own ray
 - `TransmissionPlugin` `sampled` and `denoise`: as EEVEE, the first refraction of thick glass goes along the dominant direction of its lobe and only the exit is sampled, from the visible GGX normals (spherical caps), so each ray has a known density. `sampleRoughnessScale` (default 1.6) widens the sampled exit to spread as two rough surfaces (1: EEVEE's own). `traced` and `peeled` still sample each surface
+
+### Fixed
+
+- `DRACOLoader2`: Draco export uses the WebAssembly encoder (`draco_encoder_wrapper.js` and `draco_encoder.wasm` from `DRACO_LIBRARY_PATH`, which the default path has), about twice as fast as the JS one, and it compresses larger meshes (a 5-million-vertex mesh: 19 MB, where the JS encoder aborted and the file was saved uncompressed, 278 MB). The JS encoder is the fallback when the WebAssembly files cannot be loaded, or with `encoderConfig = {type: 'js'}`. The WebAssembly path loaded the decoder's wrapper (`draco_wasm_wrapper.js`), and an encoder that could not be created never settled. New `resetEncoder()`
+- `AssetExporterPlugin.toJSON()` leaves out `exportOptions.encryptKey`: the plugin's settings go into presets and the viewer config of every exported file, so a password set for encryption was saved in plain text, also in files exported without encryption
 
 ## [0.8.1] - 2026-12-28
 

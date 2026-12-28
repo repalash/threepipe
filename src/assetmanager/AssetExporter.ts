@@ -1,7 +1,7 @@
 import {EventDispatcher, WebGLRenderTarget} from 'three'
 import {IMaterial, IObject3D, ITexture} from '../core'
 import {BlobExt, ExportFileOptions, IAssetExporter, IExporter, IExportWriter} from './IExporter'
-import {assetExportHook, AssetExportHooks, EXRExporter2, SimpleJSONExporter, SimpleTextExporter} from './export'
+import {assetExportHook, AssetExportHooks, estimateExportMemory, EXRExporter2, isIOSBrowser, SimpleJSONExporter, SimpleTextExporter} from './export'
 import {IRenderTarget} from '../rendering'
 import {Zippable, zipSync} from 'three/examples/jsm/libs/fflate.module.js'
 
@@ -55,6 +55,19 @@ export class AssetExporter extends EventDispatcher<AssetExporterEventMap> implem
     // this can be set from outside to add custom processing during export, apart from the exportFile event
     exportHooks: AssetExportHooks = {}
 
+    /**
+     * Memory (bytes) that the export of a model may need ({@link estimateExportMemory}) before {@link confirmLargeExport}
+     * is asked. Default 1 GB on an iPhone or an iPad, where Safari reloads the page above about 1.5 to 2 GB, without an
+     * error to catch; no limit elsewhere. Skip the check for one export with the option `memoryCheck: false`.
+     */
+    memoryBudget = isIOSBrowser() ? 1_000_000_000 : Infinity
+
+    /**
+     * Asks whether to go on with an export that may need more than {@link memoryBudget}; resolve `true` to export.
+     * The viewer's asset manager sets it to `viewer.dialog.confirm`. Unset: the export goes on without asking.
+     */
+    confirmLargeExport?: (message: string) => Promise<boolean>
+
     constructor() {
         super()
 
@@ -64,6 +77,10 @@ export class AssetExporter extends EventDispatcher<AssetExporterEventMap> implem
     public async exportObject(obj?: IObject3D|IMaterial|ITexture|IRenderTarget, options: ExportFileOptions = {}): Promise<BlobExt|undefined> {
         if (!obj?.assetType) {
             console.error('Object has no asset type')
+            return undefined
+        }
+        if (obj.assetType === 'model' && options.memoryCheck !== false && !await this._confirmMemory(obj as IObject3D, options)) {
+            console.warn('AssetExporter: export cancelled, it may need more memory than this device allows')
             return undefined
         }
         const excluded: IObject3D[] = []
@@ -84,6 +101,16 @@ export class AssetExporter extends EventDispatcher<AssetExporterEventMap> implem
             delete (obj as any)!.userData!.__exportViewerConfig
         }
         return blob
+    }
+
+    /**
+     * Whether to export: under {@link memoryBudget}, or {@link confirmLargeExport} answered yes.
+     */
+    private async _confirmMemory(obj: IObject3D, options: ExportFileOptions) {
+        if (!this.confirmLargeExport || !isFinite(this.memoryBudget)) return true
+        const needed = estimateExportMemory(obj, {compress: !!options.compress, encrypt: !!options.encrypt})
+        if (needed <= this.memoryBudget) return true
+        return await this.confirmLargeExport(`Large export: this scene needs about ${(needed / 1e9).toFixed(1)} GB of memory to export, more than the browser on this device usually allows. The page may reload, and unsaved changes would be lost. Export anyway?`)
     }
 
     // export to blob
