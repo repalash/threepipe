@@ -30,6 +30,7 @@
         "src",
         "README.md",
         "CHANGELOG.md",
+        "LICENSE",
         "docs",
         "tsconfig.json"
     ],

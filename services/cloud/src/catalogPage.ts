@@ -9,6 +9,9 @@ import {etagOf, revalidated, sha256} from './page'
 import CATALOG from './page/catalog.html'
 import CATALOG_SCRIPT from './page/catalog.client.js'
 import CATALOG_CSS from './page/catalog.css'
+import VOTE from './page/vote.html'
+import VOTE_SCRIPT from './page/vote.client.js'
+import VOTE_CSS from './page/vote.css'
 
 /**
  * The public page of the asset catalog (`threepipe_assets`, teenybase.ts): /catalog, for everyone, signed in or not
@@ -104,6 +107,12 @@ export function catalogPageRoutes(app: Hono<CloudEnv>) {
     const headers = {...BASE_HEADERS, 'content-security-policy': 'default-src \'none\'; frame-ancestors \'none\''}
     app.get('/catalog/page.js', c => revalidated(c, CATALOG_SCRIPT, {'content-type': 'text/javascript; charset=utf-8', ...headers}))
     app.get('/catalog/page.css', c => revalidated(c, CATALOG_CSS, {'content-type': 'text/css; charset=utf-8', ...headers}))
+    // two assets, which one looks better (src/votes.ts): no 3D, so scripts from this origin alone; the previews from any host
+    app.get('/catalog/vote', c => revalidated(c, VOTE, {'content-type': 'text/html; charset=utf-8', ...BASE_HEADERS,
+        'content-security-policy': 'default-src \'none\'; script-src \'self\' https://static.cloudflareinsights.com; style-src \'self\'; img-src \'self\' https: data:; media-src https:; '
+            + 'connect-src \'self\'; base-uri \'none\'; form-action \'none\'; frame-ancestors \'none\''}))
+    app.get('/catalog/vote.js', c => revalidated(c, VOTE_SCRIPT, {'content-type': 'text/javascript; charset=utf-8', ...headers}))
+    app.get('/catalog/vote.css', c => revalidated(c, VOTE_CSS, {'content-type': 'text/css; charset=utf-8', ...headers}))
     app.get('/catalog/lib/*', async c => {
         const m = LIB.exec(c.req.path)
         if (!m || m[1] === 'manifest.json' || m[1].split('/').some(s => s.startsWith('.'))) return c.text('not found', 404)

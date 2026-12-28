@@ -10,6 +10,10 @@ All notable changes to this plugin will be documented in this file.
 
 - `SSReflectionPlugin`: `rayReuse` (trace pass mode), after Stachowiak, "Stochastic Screen-Space Reflections" (SIGGRAPH 2015). The trace shoots one ray per traced pixel and writes its direction and density (a third raw texture); a full-resolution resolve pass (`resolvePass`) combines the rays of 11 traced pixels around each pixel, on a spiral rotated per pixel over the footprint of the lobe on screen, weighted by the pixel's own lobe over the density of each ray, between pixels of the same surface and roughness; the denoiser then runs only its temporal filter (`SpatioTemporalDenoiser.render` with `spatial` false now also skips the reflection prefilter). In moving frames only, as the prefilter: a still image converges to the same image as without ray reuse. The SSR pass costs 3.4 ms on the watch example and 6.1 ms on Sponza at 1920x1080 in motion (4.9 and 9.4 ms with the denoiser's prefilter and spatial filter), and glossy reflections keep the shape of their lobe; in moving test scenes the error against a converged reference was 4-5% higher than with the prefilter
 
+### Fixed
+
+- `ShadowMapBaker` (the shadow bake of `AdvancedGroundPlugin`) keeps the shader of its bake material between frames, instead of compiling it again for each one. `FSShadowMaterial.dispose(false)` follows `userData.disposeOnIdle`. With threepipe after 0.8.1, `userData.disposeOnIdle = false` on the ground's material keeps that one too (#213)
+
 ## [0.9.0] - 2026-12-27
 
 ### Added
@@ -36,7 +40,7 @@ All notable changes to this plugin will be documented in this file.
 
 ### Changed
 
-- `peerDependencies.threepipe` is `>=0.7.1-0` (was `>=0.5.1`): the plugins import `SpatioTemporalDenoiser` and `renderableHdrType` from threepipe, which threepipe has from 0.8.0. With an older threepipe the package threw when it loaded
+- `peerDependencies.threepipe` is `>=0.8.0` (was `>=0.5.1`): the plugins import `SpatioTemporalDenoiser` and `renderableHdrType` from threepipe, which threepipe has from 0.8.0. With an older threepipe the package threw when it loaded
 - License: Apache 2.0, like threepipe, replacing the webgi Free Forever License of 0.8.0. Releases up to 0.8.0 keep the license they shipped with
 - `SSGIPlugin`: new ray estimator. Rays are cosine-weighted and averaged (the old one took the maximum of the rays) and the noise changes on every frame (with `renderManager.stableNoise`, counted from the last history reset, so a still image converges to the same result). The look of existing scenes changes: bounce light is physically scaled, so `intensity` defaults to 1 (was 2), and `falloff` defaults to 0, no distance falloff (was 0.7). `falloff` is now an exponent on the hit distance (it was a multiplier)
 - `SSGIPlugin`: scenes saved before this change (they carry `bilateralPass`) map the old defaults to the new ones on load: `intensity` is halved, `falloff` 0.7 becomes 0, and `objectRadius` is halved with `autoRadius` on, which keeps the old ray length (`objectRadius * scene bounding radius`, which the old shader used with `autoRadius` on or off)
