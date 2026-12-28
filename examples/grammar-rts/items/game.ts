@@ -9,11 +9,13 @@ import {type AiLevel, type Box, faceRot} from '../sim/world.js'
 import {Buildings} from './buildings.js'
 import {Fight} from './fight.js'
 import {Fog} from './fog.js'
-import {OF_GAME, ON_LAND, type Place, PLACES, ROUND, roundEach, THERE, WALKERS, YARD} from './places.js'
+import {OF_GAME, ON_LAND, type Place, PLACES, ROUND, roundEach, THERE, WALKERS, WILD, YARD} from './places.js'
+import {forest} from './forest.js'
+import {kindsOf, speciesLook, speciesOf} from './species.js'
 import {Ducks} from '../motion/hand.js'
 import {lightsIn} from '../motion/pieces.js'
 import {hallFloor} from './hall.js'
-import {inColour} from './older.js'
+import {inColour, pageViewer} from './older.js'
 import type {Piece} from './plot.js'
 import {hold, plotPieces, preview, whole} from './preview.js'
 import {sketches, sketchesNow, sketchOf, team} from './sketch.js'
@@ -442,13 +444,24 @@ export class Game {
         }
         this._given = m.given.flatMap((g, k) => (all || this.has(LAND[g.kind].item)) && (g.kind !== 'tree' || k * 0.618 % 1 < share) && near.every(([x, z, far]) => Math.hypot(g.x - x, g.z - z) > far) ? [k] : [])
     }
+    /** each tree's kind and size, by the ground it stands on, once there are wild ones out of scratch */
+    private _wild = new Map<number, {look: string, size: number}>()
+    private _sort() {
+        this._wild.clear()
+        const m = this._land!, kinds = kindsOf(this._table, id => this.has(id) && this.has('wild-tree'))
+        if (!kinds.some(k => !k.small)) return
+        const all = this._given.filter(k => m.given[k].kind === 'tree'), hs = all.map(k => m.height(m.given[k].x, m.given[k].z)), lo = Math.min(...hs), span = Math.max(4, Math.max(...hs) - lo)
+        // (wet: lower than the land about it, or where the meadow is lush)
+        const wet = (x: number, z: number) => { const h = m.height(x, z); let about = 0; for (let a = 0; a < 8; a++) about += m.height(x + 22 * Math.cos(a * Math.PI / 4), z + 22 * Math.sin(a * Math.PI / 4)) / 8; return Math.min(1, Math.max(0, 0.45 + (about - h) * 0.22 - 0.25 * ((h - lo) / span - 0.4))) }
+        forest(all.map(k => m.given[k]), kinds, (x, z) => ({wet: wet(x, z), high: (m.height(x, z) - lo) / span})).forEach((s, n) => this._wild.set(all[n], {look: 'tree.' + s.kind, size: s.size}))
+    }
     /** the woods and stones drawn, all that stand */
     private _plant() {
         const m = this._land
         if (!m || !this._woods) return
-        const land = this._field.land, all: Still[] = this._given.flatMap(k => { const g = m.given[k]; return g.kind === 'deer' ? [] : [{id: k, look: g.kind + '.' + g.shape, x: g.x, z: g.z, y: land.height(g.x, g.z), size: g.size, turn: g.turn}] })
+        const land = this._field.land, all: Still[] = this._given.flatMap(k => { const g = m.given[k]; return g.kind === 'deer' ? [] : [{id: k, look: this._wild.get(k)?.look ?? g.kind + '.' + g.shape, x: g.x, z: g.z, y: land.height(g.x, g.z), size: this._wild.get(k)?.size ?? g.size, turn: g.turn}] })
         this._woods.fill(all)
-        this._field.wooded(all.filter(a => a.look.startsWith('tree')).map(a => [a.x, a.z, 1.5 * a.size] as [number, number, number]))
+        this._field.wooded(all.filter(a => a.look.startsWith('tree')).map(a => [a.x, a.z, ((this._looks.get(a.look) as {wide?: number}).wide ?? 3) * 0.5 * a.size] as [number, number, number]))
     }
     /** the deer, as they are at a moment */
     private _deer(time: number) {
@@ -478,11 +491,12 @@ export class Game {
         for (const id of ['town-centre', 'cottage-plot']) if (this.has(id)) this._plots.set(id, await plotPieces(this._table, id)); else this._plots.delete(id)
         if (me !== this._turn) return
         if (this._land) {
-            const by = JSON.stringify(['small-tree', 'berry-bush', 'stone-outcrop'].map(id => t_.get(id).settings))
+            const by = JSON.stringify(['small-tree', 'berry-bush', 'stone-outcrop', ...WILD].map(id => t_.get(id).settings))
             if (by !== this._lookBy) { this._lookBy = by; this._looks.clear() }
             this._choose(bare)
-            const need = new Set(this._given.flatMap(k => { const g = this._land!.given[k]; return g.kind === 'deer' ? [] : [g.kind + '.' + g.shape] }))
-            for (const k of need) if (!this._looks.has(k)) this._looks.set(k, await lookOf(t_, k.split('.')[0], Number(k.split('.')[1])))
+            this._sort()
+            const need = new Set(this._given.flatMap(k => { const g = this._land!.given[k]; return g.kind === 'deer' ? [] : [this._wild.get(k)?.look ?? g.kind + '.' + g.shape] }))
+            await Promise.all([...need].filter(k => !this._looks.has(k)).map(async k => { const [kind, which] = k.split('.'); this._looks.set(k, WILD.includes(which) ? await speciesLook(pageViewer(), speciesOf(t_, which)) : await lookOf(t_, kind, Number(which))) }))
             if (me !== this._turn) return
             if (!this._woods) { this._woods = new Woods(this._looks); this._woods.fell = (x, y, z, long) => this.town.dust.ring(x, y, z, long * 0.5, long * 0.5, 0, 0.7, '#dcd9ae'); this._herd = new Herd(); this.root.add(this._woods.root, this._herd.root) }
         }

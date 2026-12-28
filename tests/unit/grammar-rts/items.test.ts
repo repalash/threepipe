@@ -34,7 +34,7 @@ describe('the table', () => {
     })
     test('a material says what it is made with', () => {
         const by = (s: string) => data.items.filter(i => i.surface === s).length
-        expect([by('pbr'), by('photo'), by('painted')]).toEqual([6, 28, 39])
+        expect([by('pbr'), by('photo'), by('painted')]).toEqual([6, 30, 39])
         expect(() => new Table({items: [base('a', {kind: 'material'})]})).toThrow(/what it is made with/)
         expect(() => new Table({items: [base('a', {kind: 'material', surface: 'pbr'})]})).toThrow(/photos are from/)
     })

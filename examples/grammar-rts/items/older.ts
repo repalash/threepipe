@@ -29,6 +29,8 @@ const RUN: [x: number, z: number, links: Record<string, number>][] = [[-3, 0, {E
 let viewer: ThreeViewer | undefined
 /** the page's viewer: it loads the grammars and the models */
 export const olderIn = (v: ThreeViewer) => { viewer = v }
+/** the page's viewer, for whoever loads a model */
+export const pageViewer = () => viewer!
 let bushes: ReturnType<typeof crowns> | undefined
 const dressed = new WeakSet<object>()
 /** in the look, each material once */

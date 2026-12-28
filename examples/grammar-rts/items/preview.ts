@@ -8,7 +8,8 @@ import {POND_AT, SAND_AT} from '../field/land.js'
 import type {Item, Table} from './table.js'
 import {berry, boulder, bushOf, fenceOf, flagOf, pavingOf, rock, rocksOf, treeOf} from './general.js'
 import {glow, gold} from './hall.js'
-import {olderPiece} from './older.js'
+import {olderPiece, pageViewer} from './older.js'
+import {speciesLook, speciesOf} from './species.js'
 import {homeOf, homePiece, ofHomes} from './homes.js'
 import {grammarEngine, layout, type PlotLike} from './plot.js'
 import {GROVE, type House, timberBuilding, townPart} from './town.js'
@@ -83,9 +84,16 @@ export const stones = (rows: number, wide: number) => {
 /** a holder for a building there is one of */
 const shared = (it: Object3D) => { const o = new Object3D(); o.userData.shares = {it, whole: true}; hold(o); return o }
 /** the ones made here, of the scene's own parts */
+/** a real species, as it is seen from near */
+async function wildTree(t: Table, id: string): Promise<Object3D> {
+    const l = await speciesLook(pageViewer(), speciesOf(t, id)), o = new Object3D()
+    for (const p of l.levels[0]) { const m = new Mesh(p.geometry, p.material as PhysicalMaterial); m.castShadow = m.receiveShadow = true; o.add(m) }
+    o.userData.kept = true
+    return o
+}
 /** the general things (general.ts), by their own numbers or those of a variant */
 const GENERAL: Record<string, (t: Table, id: string) => Object3D | Promise<Object3D>> = {
-    'timber-building': async(t, id) => shared(await timberBuilding(t, id as House)), 'bush': bushOf, 'tree': treeOf, 'rock-pile': rocksOf, 'paving': pavingOf, 'flag': flagOf, 'plot': plotOf, 'home': homeOf,
+    'timber-building': async(t, id) => shared(await timberBuilding(t, id as House)), 'bush': bushOf, 'tree': treeOf, 'rock-pile': rocksOf, 'paving': pavingOf, 'flag': flagOf, 'plot': plotOf, 'home': homeOf, 'wild-tree': wildTree,
     'rail-fence': async(t, id) => fenceOf(t, id, (await sceneMaterial('Fence wood') ?? WOOD()) as PhysicalMaterial),
 }
 /** the table, but for a few numbers */

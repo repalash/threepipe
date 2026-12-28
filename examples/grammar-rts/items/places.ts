@@ -19,7 +19,9 @@ export const PLACES: Record<string, Place[]> = {
     'grass-tuft': [[17.6, 17, 0], [17.7, 21.6, 1], [34.4, 19.6, 2], [34.3, 26.6, 0], [23, 33, 1], [28.6, 33.2, 2], [40, 16, 1], [12, 16, 2]],
 }
 /** those of the field and the light, that are there or not without a thing at a place; and a group, there with its parts */
-export const THERE = new Set(['made-map', 'dry-sand', 'ground', 'map-shape', 'grass-blades', 'sand-soil', 'sand-grains', 'sun-light', 'sky-light', 'camera-view', 'piece-movement', 'holding-movement', 'day-movement', 'year-movement', 'wind-movement', 'field', 'world', 'gablecrown', 'game-rules', 'game-interface'])
+/** which stands where, the land says (items/forest.ts) */
+export const WILD = ['species-bark', 'species-leaf-picture', 'wild-tree', 'oak-tree', 'beech-tree', 'birch-tree', 'maple-tree', 'lime-tree', 'aspen-tree', 'willow-tree', 'pine-tree', 'spruce-tree', 'fir-tree', 'larch-tree', 'rowan-tree', 'hawthorn-tree', 'apple-tree', 'juniper-tree']
+export const THERE = new Set([...WILD, 'made-map', 'dry-sand', 'ground', 'map-shape', 'grass-blades', 'sand-soil', 'sand-grains', 'sun-light', 'sky-light', 'camera-view', 'piece-movement', 'holding-movement', 'day-movement', 'year-movement', 'wind-movement', 'field', 'world', 'gablecrown', 'game-rules', 'game-interface'])
 /** parts of the game itself, not of its world: the world's own page is without them */
 export const OF_GAME = ['town-centre', 'tree-grove', 'berry-bush', 'stone-outcrop', 'villager', 'scout']
 /** where these are, the made map says (play/made.ts) */

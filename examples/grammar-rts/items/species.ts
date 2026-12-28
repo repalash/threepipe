@@ -1,5 +1,7 @@
 import {BufferGeometry, Color, DoubleSide, Float32BufferAttribute, type IMaterial, type InterleavedBufferAttribute, type BufferAttribute, type Material, Matrix4, type Mesh, type Object3D, PhysicalMaterial, type Texture, type ThreeViewer, Vector3} from 'threepipe'
 import {dressMaterial, KIND} from '../looklab/style.js'
+import type {Kind} from './forest.js'
+import type {Table} from './table.js'
 import type {Look} from './woods.js'
 
 // Real species as our trees: treegen's models from the catalog (MIT, SamG-Coder; each grown by its own recipe), brought into our
@@ -66,7 +68,7 @@ export function lookOfSpecies(o: Object3D, s: Species): Look & {high: number, wi
     let mx = 0, mz = 0, mn = 0
     for (const q of parts) if (!q.leaf) for (let k = 0; k < q.p.length; k += 3) if (q.p[k + 1] < foot + (hi.y - foot) * 0.08) { mx += q.p[k]; mz += q.p[k + 2]; mn++ }
     if (mn) { mx /= mn; mz /= mn }
-    const levels: Look['levels'] = [[], [], []], triangles = [0, 0, 0]
+    const levels: Look['levels'] = [[], [], []], triangles = [0, 0, 0], seen = [0, 0, 0]
     // the crown's middle: a leaf is lit as the outside of the whole, half by its own turn
     const crown = new Vector3(), at = new Vector3(), away = new Vector3()
     let leaves = 0
@@ -102,9 +104,11 @@ export function lookOfSpecies(o: Object3D, s: Species): Look & {high: number, wi
         dressMaterial(leaf as unknown as IMaterial, {kind: KIND.leaf, ref: tone.light, greens: [hex(own.clone().multiply(new Color(0.46, 0.70, 0.85))), hex(own.clone().multiplyScalar(1.12)), hex(own.clone().multiply(new Color(0.22, 0.72, 1.2)).lerp(new Color(0.016, 0.200, 0.125), 0.6))]})
         const all = cards(q.p, q.index)
         levels.forEach((l, k) => {
-            const out = soup(), every = [1, 2.6, 7][k], grow = [1.12, 1.62, 2.55][k]
-            for (let c = 0; c < all.length; c += every) {
-                const t = all[Math.floor(c)], mid = new Vector3()
+            const out = soup(), every = [1, 2.4, 5.5][k], grow = [1.12, 1.55, 2.15][k]
+            for (const t of all) {
+                // (one of so many, over all the meshes its leaves come in)
+                const n = seen[k]++, mid = new Vector3()
+                if (Math.floor((n + 1) / every) === Math.floor(n / every)) continue
                 for (const f of t) for (let e = 0; e < 3; e++) { const i = q.index[f * 3 + e] * 3; mid.x += q.p[i]; mid.y += q.p[i + 1]; mid.z += q.p[i + 2] }
                 mid.multiplyScalar(1 / (t.length * 3))
                 // (dark within, light without)
@@ -120,4 +124,27 @@ export function lookOfSpecies(o: Object3D, s: Species): Look & {high: number, wi
 
 const made = new Map<string, Promise<ReturnType<typeof lookOfSpecies>>>()
 /** loaded once, however many of it stand */
-export const speciesLook = (viewer: ThreeViewer, s: Species) => { const key = s.url + s.height; let l = made.get(key); if (!l) made.set(key, l = viewer.import(s.url, {autoCenter: false, autoScale: false} as any).then(o => { if (!o) throw new Error('species: no ' + s.url); return lookOfSpecies(o as unknown as Object3D, s) })); return l }
+export const speciesLook = (viewer: ThreeViewer, s: Species) => { const key = [s.url, s.height, s.bark, s.green].join(); let l = made.get(key); if (!l) made.set(key, l = viewer.import(s.url, {autoCenter: false, autoScale: false} as any).then(o => { if (!o) throw new Error('species: no ' + s.url); return lookOfSpecies(o as unknown as Object3D, s) })); return l }
+
+/** the species there are: their models in the catalog (treegen, MIT) */
+export const SPECIES: Record<string, string> = {
+    'english-oak': '84152352f6437d33/english-oak-young-lod2.glb',
+    'european-beech': '89fdac3443ecbea9/european-beech-young-lod2.glb',
+    'silver-birch': 'acdc16f611649d6e/silver-birch-young-lod2.glb',
+    'field-maple': '46295b5d28e0354f/field-maple-young-lod2.glb',
+    'small-leaved-lime': '356f8af7ad282b48/small-leaved-lime-young-lod2.glb',
+    'european-aspen': 'ac3fdd634b4e5498/european-aspen-young-lod2.glb',
+    'crack-willow': '306690c6f7b91145/crack-willow-young-lod2.glb',
+    'scots-pine': '6087efa2db4c1722/scots-pine-young-lod2.glb',
+    'norway-spruce': '504190a539e3b39d/norway-spruce-young-lod2.glb',
+    'silver-fir': '15cdb914b18b0a63/european-silver-fir-young-lod2.glb',
+    'european-larch': '7f2fb56bc604ccf8/european-larch-young-lod2.glb',
+    'rowan': 'a7cf6dd5419b066c/european-rowan-young-lod2.glb',
+    'hawthorn': '55abaf154edf8e95/common-hawthorn-young-lod2.glb',
+    'crab-apple': '1942c7bf121dea05/european-crab-apple-young-lod2.glb',
+    'juniper': 'e747534322caecb9/common-juniper-young-lod2.glb',
+}
+/** a wild tree as the table has it */
+export const speciesOf = (t: Table, id: string): Species => ({url: 'https://files.threepipe.org/a/' + SPECIES[t.choice(id, 'species')], height: t.number(id, 'height'), bark: t.colour(id, 'bark'), green: t.colour(id, 'leaves')})
+/** the kinds that are out of scratch, for a wood (forest.ts) */
+export const kindsOf = (t: Table, has: (id: string) => boolean): Kind[] => t.variants('wild-tree').filter(i => has(i.id)).map(i => ({id: i.id, wet: t.number(i.id, 'wet'), high: t.number(i.id, 'high'), small: t.number(i.id, 'height') < 6}))

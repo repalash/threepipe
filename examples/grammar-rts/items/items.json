@@ -802,6 +802,36 @@
    }
   },
   {
+   "id": "species-bark",
+   "name": "Species bark",
+   "kind": "material",
+   "surface": "photo",
+   "from": "table",
+   "says": "A picture of each species’ bark, its lights and darks in our tones.",
+   "photo": "treegen/english-oak-young",
+   "code": {
+    "type": "Image material",
+    "is": "A material object with a picture; its colour is the tree’s own",
+    "object": "PhysicalMaterial",
+    "file": "items/species.ts"
+   }
+  },
+  {
+   "id": "species-leaf-picture",
+   "name": "Species leaf picture",
+   "kind": "material",
+   "surface": "photo",
+   "from": "table",
+   "says": "A picture of each species’ leaves, cut out; as light as our leaves are, in the tree’s own green.",
+   "photo": "treegen/english-oak-young",
+   "code": {
+    "type": "Image material",
+    "is": "A material object with a picture, cut where there is no leaf",
+    "object": "PhysicalMaterial",
+    "file": "items/species.ts"
+   }
+  },
+  {
    "id": "leaf-colour",
    "name": "Leaf colour",
    "was": "leaf-green",
@@ -2393,6 +2423,81 @@
    }
   },
   {
+   "id": "wild-tree",
+   "name": "Wild tree",
+   "kind": "general",
+   "from": "table",
+   "says": "A real species, grown by its own recipe, in our colours. What it likes decides where it stands.",
+   "see": "A wild tree with the numbers below. The game uses its variants.",
+   "made": [
+    {
+     "item": "species-bark"
+    },
+    {
+     "item": "species-leaf-picture"
+    }
+   ],
+   "settings": {
+    "species": {
+     "value": "english-oak",
+     "options": [
+      "english-oak",
+      "european-beech",
+      "silver-birch",
+      "field-maple",
+      "small-leaved-lime",
+      "european-aspen",
+      "crack-willow",
+      "scots-pine",
+      "norway-spruce",
+      "silver-fir",
+      "european-larch",
+      "rowan",
+      "hawthorn",
+      "crab-apple",
+      "juniper"
+     ],
+     "label": "Species"
+    },
+    "height": {
+     "value": 8.6,
+     "min": 1,
+     "max": 24,
+     "step": 0.2,
+     "label": "How high it stands",
+     "unit": "m"
+    },
+    "leaves": {
+     "value": "#6c9a3c",
+     "label": "Its leaves in the sun"
+    },
+    "bark": {
+     "value": "#8a6a52",
+     "label": "Its bark"
+    },
+    "wet": {
+     "value": 0.5,
+     "min": 0,
+     "max": 1,
+     "step": 0.02,
+     "label": "How wet it likes the ground (seen in the game)"
+    },
+    "high": {
+     "value": 0.35,
+     "min": 0,
+     "max": 1,
+     "step": 0.02,
+     "label": "How high up it grows (seen in the game)"
+    }
+   },
+   "code": {
+    "type": "Mesh",
+    "is": "A model of the species, brought into our look: its leaves and bark, near, further and far",
+    "object": "lookOfSpecies",
+    "file": "items/species.ts"
+   }
+  },
+  {
    "id": "rock-pile",
    "name": "Rock pile",
    "kind": "general",
@@ -3065,6 +3170,426 @@
     "is": "A variant: the tree with numbers of its own",
     "object": "treeOf",
     "file": "items/general.ts"
+   }
+  },
+  {
+   "id": "oak-tree",
+   "name": "Oak tree",
+   "kind": "thing",
+   "from": "table",
+   "says": "Broad and knotted, on good ground.",
+   "see": "Oak tree: a variant of the wild tree.",
+   "made": [
+    {
+     "item": "wild-tree"
+    }
+   ],
+   "of": "wild-tree",
+   "set": {
+    "species": "english-oak",
+    "height": 8.6,
+    "leaves": "#6c9a3c",
+    "bark": "#8a6a52",
+    "wet": 0.5,
+    "high": 0.35
+   },
+   "code": {
+    "type": "Mesh",
+    "is": "A variant: the wild tree with a species and numbers of its own",
+    "object": "lookOfSpecies",
+    "file": "items/species.ts"
+   }
+  },
+  {
+   "id": "beech-tree",
+   "name": "Beech tree",
+   "kind": "thing",
+   "from": "table",
+   "says": "Smooth and grey, its woods dark below.",
+   "see": "Beech tree: a variant of the wild tree.",
+   "made": [
+    {
+     "item": "wild-tree"
+    }
+   ],
+   "of": "wild-tree",
+   "set": {
+    "species": "european-beech",
+    "height": 9.4,
+    "leaves": "#7fae45",
+    "bark": "#a59a98",
+    "wet": 0.42,
+    "high": 0.5
+   },
+   "code": {
+    "type": "Mesh",
+    "is": "A variant: the wild tree with a species and numbers of its own",
+    "object": "lookOfSpecies",
+    "file": "items/species.ts"
+   }
+  },
+  {
+   "id": "birch-tree",
+   "name": "Birch tree",
+   "kind": "thing",
+   "from": "table",
+   "says": "White bark, light leaves; the first on poor ground.",
+   "see": "Birch tree: a variant of the wild tree.",
+   "made": [
+    {
+     "item": "wild-tree"
+    }
+   ],
+   "of": "wild-tree",
+   "set": {
+    "species": "silver-birch",
+    "height": 8.8,
+    "leaves": "#93b44a",
+    "bark": "#e9e4e2",
+    "wet": 0.3,
+    "high": 0.62
+   },
+   "code": {
+    "type": "Mesh",
+    "is": "A variant: the wild tree with a species and numbers of its own",
+    "object": "lookOfSpecies",
+    "file": "items/species.ts"
+   }
+  },
+  {
+   "id": "maple-tree",
+   "name": "Maple tree",
+   "kind": "thing",
+   "from": "table",
+   "says": "Round and dense; gold in autumn.",
+   "see": "Maple tree: a variant of the wild tree.",
+   "made": [
+    {
+     "item": "wild-tree"
+    }
+   ],
+   "of": "wild-tree",
+   "set": {
+    "species": "field-maple",
+    "height": 7.2,
+    "leaves": "#7ea53a",
+    "bark": "#93765c",
+    "wet": 0.55,
+    "high": 0.4
+   },
+   "code": {
+    "type": "Mesh",
+    "is": "A variant: the wild tree with a species and numbers of its own",
+    "object": "lookOfSpecies",
+    "file": "items/species.ts"
+   }
+  },
+  {
+   "id": "lime-tree",
+   "name": "Lime tree",
+   "kind": "thing",
+   "from": "table",
+   "says": "Tall, full of bees.",
+   "see": "Lime tree: a variant of the wild tree.",
+   "made": [
+    {
+     "item": "wild-tree"
+    }
+   ],
+   "of": "wild-tree",
+   "set": {
+    "species": "small-leaved-lime",
+    "height": 8.8,
+    "leaves": "#86b04c",
+    "bark": "#8d7a6c",
+    "wet": 0.62,
+    "high": 0.3
+   },
+   "code": {
+    "type": "Mesh",
+    "is": "A variant: the wild tree with a species and numbers of its own",
+    "object": "lookOfSpecies",
+    "file": "items/species.ts"
+   }
+  },
+  {
+   "id": "aspen-tree",
+   "name": "Aspen tree",
+   "kind": "thing",
+   "from": "table",
+   "says": "Its leaves never keep still.",
+   "see": "Aspen tree: a variant of the wild tree.",
+   "made": [
+    {
+     "item": "wild-tree"
+    }
+   ],
+   "of": "wild-tree",
+   "set": {
+    "species": "european-aspen",
+    "height": 9.6,
+    "leaves": "#8fae58",
+    "bark": "#b9b7a6",
+    "wet": 0.72,
+    "high": 0.3
+   },
+   "code": {
+    "type": "Mesh",
+    "is": "A variant: the wild tree with a species and numbers of its own",
+    "object": "lookOfSpecies",
+    "file": "items/species.ts"
+   }
+  },
+  {
+   "id": "willow-tree",
+   "name": "Willow tree",
+   "kind": "thing",
+   "from": "table",
+   "says": "Where the ground is wet.",
+   "see": "Willow tree: a variant of the wild tree.",
+   "made": [
+    {
+     "item": "wild-tree"
+    }
+   ],
+   "of": "wild-tree",
+   "set": {
+    "species": "crack-willow",
+    "height": 8,
+    "leaves": "#94ab5c",
+    "bark": "#8b7a64",
+    "wet": 0.88,
+    "high": 0.12
+   },
+   "code": {
+    "type": "Mesh",
+    "is": "A variant: the wild tree with a species and numbers of its own",
+    "object": "lookOfSpecies",
+    "file": "items/species.ts"
+   }
+  },
+  {
+   "id": "pine-tree",
+   "name": "Pine tree",
+   "kind": "thing",
+   "from": "table",
+   "says": "Red bark, dry ground.",
+   "see": "Pine tree: a variant of the wild tree.",
+   "made": [
+    {
+     "item": "wild-tree"
+    }
+   ],
+   "of": "wild-tree",
+   "set": {
+    "species": "scots-pine",
+    "height": 10,
+    "leaves": "#5c8f58",
+    "bark": "#c07a4e",
+    "wet": 0.14,
+    "high": 0.66
+   },
+   "code": {
+    "type": "Mesh",
+    "is": "A variant: the wild tree with a species and numbers of its own",
+    "object": "lookOfSpecies",
+    "file": "items/species.ts"
+   }
+  },
+  {
+   "id": "spruce-tree",
+   "name": "Spruce tree",
+   "kind": "thing",
+   "from": "table",
+   "says": "Dark and pointed, high up.",
+   "see": "Spruce tree: a variant of the wild tree.",
+   "made": [
+    {
+     "item": "wild-tree"
+    }
+   ],
+   "of": "wild-tree",
+   "set": {
+    "species": "norway-spruce",
+    "height": 10.6,
+    "leaves": "#477f4c",
+    "bark": "#86644e",
+    "wet": 0.45,
+    "high": 0.9
+   },
+   "code": {
+    "type": "Mesh",
+    "is": "A variant: the wild tree with a species and numbers of its own",
+    "object": "lookOfSpecies",
+    "file": "items/species.ts"
+   }
+  },
+  {
+   "id": "fir-tree",
+   "name": "Fir tree",
+   "kind": "thing",
+   "from": "table",
+   "says": "Straight, in cool woods.",
+   "see": "Fir tree: a variant of the wild tree.",
+   "made": [
+    {
+     "item": "wild-tree"
+    }
+   ],
+   "of": "wild-tree",
+   "set": {
+    "species": "silver-fir",
+    "height": 11,
+    "leaves": "#4d8a5c",
+    "bark": "#958a86",
+    "wet": 0.6,
+    "high": 0.85
+   },
+   "code": {
+    "type": "Mesh",
+    "is": "A variant: the wild tree with a species and numbers of its own",
+    "object": "lookOfSpecies",
+    "file": "items/species.ts"
+   }
+  },
+  {
+   "id": "larch-tree",
+   "name": "Larch tree",
+   "kind": "thing",
+   "from": "table",
+   "says": "A needle tree that turns yellow and drops them.",
+   "see": "Larch tree: a variant of the wild tree.",
+   "made": [
+    {
+     "item": "wild-tree"
+    }
+   ],
+   "of": "wild-tree",
+   "set": {
+    "species": "european-larch",
+    "height": 9.6,
+    "leaves": "#8db24e",
+    "bark": "#93684e",
+    "wet": 0.25,
+    "high": 0.95
+   },
+   "code": {
+    "type": "Mesh",
+    "is": "A variant: the wild tree with a species and numbers of its own",
+    "object": "lookOfSpecies",
+    "file": "items/species.ts"
+   }
+  },
+  {
+   "id": "rowan-tree",
+   "name": "Rowan tree",
+   "kind": "thing",
+   "from": "table",
+   "says": "Small, feathery leaves, red berries.",
+   "see": "Rowan tree: a variant of the wild tree.",
+   "made": [
+    {
+     "item": "wild-tree"
+    }
+   ],
+   "of": "wild-tree",
+   "set": {
+    "species": "rowan",
+    "height": 5.4,
+    "leaves": "#739f42",
+    "bark": "#9b8a80",
+    "wet": 0.4,
+    "high": 0.7
+   },
+   "code": {
+    "type": "Mesh",
+    "is": "A variant: the wild tree with a species and numbers of its own",
+    "object": "lookOfSpecies",
+    "file": "items/species.ts"
+   }
+  },
+  {
+   "id": "hawthorn-tree",
+   "name": "Hawthorn tree",
+   "kind": "thing",
+   "from": "table",
+   "says": "Low and thorny, at the edge of a wood.",
+   "see": "Hawthorn tree: a variant of the wild tree.",
+   "made": [
+    {
+     "item": "wild-tree"
+    }
+   ],
+   "of": "wild-tree",
+   "set": {
+    "species": "hawthorn",
+    "height": 4.4,
+    "leaves": "#6d9640",
+    "bark": "#83705f",
+    "wet": 0.4,
+    "high": 0.35
+   },
+   "code": {
+    "type": "Mesh",
+    "is": "A variant: the wild tree with a species and numbers of its own",
+    "object": "lookOfSpecies",
+    "file": "items/species.ts"
+   }
+  },
+  {
+   "id": "apple-tree",
+   "name": "Apple tree",
+   "kind": "thing",
+   "from": "table",
+   "says": "Wild, small and crooked.",
+   "see": "Apple tree: a variant of the wild tree.",
+   "made": [
+    {
+     "item": "wild-tree"
+    }
+   ],
+   "of": "wild-tree",
+   "set": {
+    "species": "crab-apple",
+    "height": 4.8,
+    "leaves": "#86a94e",
+    "bark": "#8c7460",
+    "wet": 0.6,
+    "high": 0.3
+   },
+   "code": {
+    "type": "Mesh",
+    "is": "A variant: the wild tree with a species and numbers of its own",
+    "object": "lookOfSpecies",
+    "file": "items/species.ts"
+   }
+  },
+  {
+   "id": "juniper-tree",
+   "name": "Juniper tree",
+   "kind": "thing",
+   "from": "table",
+   "says": "A dark column on dry slopes.",
+   "see": "Juniper tree: a variant of the wild tree.",
+   "made": [
+    {
+     "item": "wild-tree"
+    }
+   ],
+   "of": "wild-tree",
+   "set": {
+    "species": "juniper",
+    "height": 2.8,
+    "leaves": "#5f8c66",
+    "bark": "#86644e",
+    "wet": 0.12,
+    "high": 0.6
+   },
+   "code": {
+    "type": "Mesh",
+    "is": "A variant: the wild tree with a species and numbers of its own",
+    "object": "lookOfSpecies",
+    "file": "items/species.ts"
    }
   },
   {
@@ -4215,6 +4740,51 @@
     },
     {
      "item": "small-tree"
+    },
+    {
+     "item": "oak-tree"
+    },
+    {
+     "item": "beech-tree"
+    },
+    {
+     "item": "birch-tree"
+    },
+    {
+     "item": "maple-tree"
+    },
+    {
+     "item": "lime-tree"
+    },
+    {
+     "item": "aspen-tree"
+    },
+    {
+     "item": "willow-tree"
+    },
+    {
+     "item": "pine-tree"
+    },
+    {
+     "item": "spruce-tree"
+    },
+    {
+     "item": "fir-tree"
+    },
+    {
+     "item": "larch-tree"
+    },
+    {
+     "item": "rowan-tree"
+    },
+    {
+     "item": "hawthorn-tree"
+    },
+    {
+     "item": "apple-tree"
+    },
+    {
+     "item": "juniper-tree"
     },
     {
      "item": "berry-bush"

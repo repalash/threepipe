@@ -38,7 +38,7 @@ What makes it look alike from far is that it is one thing everywhere. What the p
 
 ## Order
 1. **The meadow**: the three distances above. It is what one sees most, and what looks weakest. (In: `field/meadow.ts`, `field/undergrowth.ts`; its sliders are on *Field*. It costs under 1 ms a frame.)
-2. **The plants**: about 30 species for the start, their greens matched, light ones for far away; woods that grow as woods do.
+2. **The plants**: about 30 species for the start, their greens matched, light ones for far away; woods that grow as woods do. (In: 15 trees, items under *Wild tree*, `items/species.ts` and `items/forest.ts`. Each stands where the ground suits it; as quick as before. To do: more bushes, stumps and fallen logs, old giants, the yard's own trees.)
 3. **The land comes about**: steps 1 to 4 for the whole map, still one number. The towns' starts stay fair.
 4. **Land after land**: forest and mountains, then coast and sea, then desert, each finished before the next.
 5. **In the game**: what each land gives (fish, palms, stone), who lives there.
