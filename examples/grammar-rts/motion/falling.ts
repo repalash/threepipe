@@ -1,4 +1,4 @@
-import {Color, DoubleSide, Euler, type IMaterial, InstancedMesh, Matrix4, PhysicalMaterial, PlaneGeometry, Quaternion, Vector3} from 'threepipe'
+import {CircleGeometry, Color, DoubleSide, Euler, type IMaterial, InstancedMesh, Matrix4, PhysicalMaterial, Quaternion, Vector3} from 'threepipe'
 import {dressMaterial, KIND} from '../looklab/style.js'
 
 // What comes down through the air: petals in spring, leaves in autumn, snow as winter comes. As many as the year has just now,
@@ -20,7 +20,7 @@ export class Falling {
         m.userData.disposeOnIdle = false
         m.userData.renderToGBuffer = false
         dressMaterial(m as unknown as IMaterial, {kind: KIND.figure})
-        const mesh = this.mesh = new InstancedMesh(new PlaneGeometry(1, 1), m, MANY)
+        const mesh = this.mesh = new InstancedMesh(new CircleGeometry(0.55, 7), m, MANY)
         mesh.name = 'Falling'
         mesh.count = 0
         mesh.frustumCulled = false
@@ -47,7 +47,7 @@ export class Falling {
         }
         // (light goes through a petal and a flake: neither has a dark side)
         this._mat.emissiveIntensity = {petals: 0.35, leaves: 0.04, snow: 0.6}[kind] * (0.25 + 0.75 * day)
-        const speed = {petals: 0.55, leaves: 0.9, snow: 1.5}[kind], size = {petals: 0.16, leaves: 0.26, snow: 0.14}[kind] * Math.max(1, far / 55), wind = {petals: 1.1, leaves: 1.3, snow: 0.8}[kind]
+        const speed = {petals: 0.55, leaves: 0.9, snow: 1.5}[kind], size = {petals: 0.13, leaves: 0.24, snow: 0.13}[kind] * Math.max(1, far / 55), wind = {petals: 1.1, leaves: 1.3, snow: 0.8}[kind]
         this._drift[0] += dt * wind * 0.8
         this._drift[1] += dt * wind * 0.6
         const m = new Matrix4(), p = new Vector3(), q = new Quaternion(), e = new Euler(), s = new Vector3(), wrap = (v: number) => (v % 1 + 1) % 1

@@ -3821,7 +3821,7 @@
    "says": "Blossom, summer, leaves that turn tree by tree, snow in patches.",
    "settings": {
     "season": {
-     "value": 1.2,
+     "value": 1.5,
      "min": 0,
      "max": 4,
      "step": 0.05,
