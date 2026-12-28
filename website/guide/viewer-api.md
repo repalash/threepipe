@@ -67,6 +67,8 @@ const viewer = new ThreeViewer({
   rgbm: true,
   // Use rendered gbuffer as depth-prepass / z-prepass.
   zPrepass: false,
+  // Show changes sooner in heavy scenes. See RenderManager, Frame queue
+  maxQueuedFrames: 2,
 
   // Options for AssetManager
   assetManager: {
@@ -660,6 +662,41 @@ const buffer = renderManager.renderTargetToBuffer(renderTarget)
 [`renderManager.resetShadows`](https://threepipe.org/docs/classes/RenderManager.html#resetshadows) - Resets all shadow maps in the scene. This is useful when some object is moved and the shadows need to be updated. This is automatically called when `scene.setDirty` or any `object.setDirty` is called, and during animation with plugins.
 
 [`renderManager.keepRenderingWhenHidden`](https://threepipe.org/docs/classes/RenderManager.html#keeprenderingwhenhidden) - Keeps the viewer rendering while its browser tab is hidden. A browser stops `requestAnimationFrame` in a hidden tab, so the viewer normally stops there. While a key holds it, a clock in a worker brings the frames instead, about 60 a second, until the tab is visible again ([HiddenPageClock](https://threepipe.org/docs/classes/HiddenPageClock.html)). [`stopRenderingWhenHidden`](https://threepipe.org/docs/classes/RenderManager.html#stoprenderingwhenhidden) with the same key lets go; it stops when the last key does. Use it for a task that has to finish in the background: it uses the CPU and GPU while hidden. [CanvasRecorderPlugin](../plugin/CanvasRecorderPlugin) holds it during a recording. It does nothing in WebXR or in Node.js. Browsers (as of November 2026): works in Chrome and other Chromium browsers. Safari still pauses a hidden tab (a recording waits until the tab is visible again). Firefox and phones are not tested yet. Chrome can still freeze a tab hidden for long (Energy Saver). [Example](https://threepipe.org/examples/#hidden-tab-rendering/)
+
+[`renderManager.maxQueuedFrames`](https://threepipe.org/docs/classes/RenderManager.html#maxqueuedframes) - The most frames that the GPU has to do at a time. See [Frame queue](#frame-queue).
+
+### Frame queue
+
+WebGL calls only write commands to a queue. In a heavy scene the page sends frames faster than the GPU draws them, and a browser lets several wait: 6 were seen in Chrome. All that changes in the scene (a drag, a slider, a new model) shows only after those. With frames of 200 ms that is more than a second.
+
+`maxQueuedFrames` keeps that queue short. When the GPU has as many frames to do, the next one waits.
+
+```typescript
+const viewer = new ThreeViewer({canvas, maxQueuedFrames: 2})
+// or at any time
+viewer.renderManager.maxQueuedFrames = 2
+```
+
+| Value | Use it for |
+|---|---|
+| `Infinity` (default) | Light scenes. The browser decides |
+| `3` | Heavy scenes where the frame rate matters most |
+| `2` | Heavy scenes with progressive rendering (`ProgressivePlugin`, `SSAAPlugin`), where a change should show soon |
+| `1` | Seldom: the GPU often has nothing to do between two frames |
+
+Measured in Chrome 145 on a Mac with a virtual, shared GPU, so the numbers are rough: time from a change until the first frame with it is done, and frames a second.
+
+| One frame takes | No limit | `3` | `2` | `1` |
+|---|---|---|---|---|
+| 2 ms | 50 ms, 54 fps | 33 ms, 53 fps | 33 ms, 53 fps | 33 ms, 45 fps |
+| 60 ms | 401 ms, 16 fps | 226 ms, 15 fps | 152 ms, 15 fps | 140 ms, 11 fps |
+| 180 ms | 1107 ms, 6.0 fps | 674 ms, 5.6 fps | 485 ms, 5.6 fps | 317 ms, 4.7 fps |
+
+The [Frame Queue Limit](https://threepipe.org/examples/#frame-queue/) example measures it on your device.
+
+**What changes for your code:** a frame that waits sends no `preFrame`, `preRender`, `postRender` or `postFrame`, as on a slower screen, and its time goes to the `deltaTime` of the next frame. So animations keep their speed. Code that counts frames instead of using `deltaTime` gets slower, if frames were sent in advance before.
+
+**What does not change:** the picture. Progressive rendering draws the same number of frames. WebXR is not limited, the headset sets its pace there. Without WebGL 2 fences (some contexts in Node.js) there is no limit. A frame never waits longer than a second, so a driver that does not report finished frames cannot stop the viewer.
 
 ### Rendering Pipeline
 

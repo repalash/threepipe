@@ -1,3 +1,4 @@
+import {FrameQueue} from './FrameQueue'
 import {HiddenPageClock} from './HiddenPageClock'
 import {
     AddEquation,
@@ -318,6 +319,18 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
 
     public frameWaitTime = 0 // time to wait before next frame // used by canvas recorder //todo/
 
+    /**
+     * The most frames that the GPU has to do at a time: the one that it draws, and those that wait. When there are as
+     * many, the next frame waits, so changes in the scene show sooner in heavy scenes. The same frames are drawn: a
+     * skipped tick sends no events, and its time goes to the `deltaTime` of the next frame.
+     *
+     * `2` keeps the GPU busy and the queue short. `1` is the shortest, but the GPU can have nothing to do between frames.
+     * `Infinity` leaves it to the browser. No effect in WebXR, where the headset sets the pace.
+     * @default Infinity
+     */
+    public maxQueuedFrames = Infinity
+    private _frameQueue: FrameQueue
+
     protected _dirty = true
 
     /**
@@ -353,12 +366,17 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
     animationLoop(time: number, frame?:XRFrame) {
         // while the page is hidden two clocks can bring frames (the worker of keepRenderingWhenHidden, and a late
         // requestAnimationFrame, whose time is when its frame began): a time older than the last frame does not step back
+        const limit = !frame && this.maxQueuedFrames < Infinity
+        // before the time is counted: it goes to the next frame
+        if (limit && this._frameQueue.isFull(this.maxQueuedFrames, time)) return
         const deltaTime = Math.max(0, time - this._lastTime)
         this._lastTime = Math.max(time, this._lastTime)
         this.frameWaitTime -= deltaTime
         if (this.frameWaitTime > 0) return
         this.frameWaitTime = 0
+        const drawn = this._totalFrameCount
         this.dispatchEvent({type: 'animationLoop', deltaTime, time, renderer: this._renderer, xrFrame: frame})
+        if (limit && this._totalFrameCount !== drawn) this._frameQueue.push()
     }
 
     /** Frames while the page is hidden, for {@link keepRenderingWhenHidden} */
@@ -381,7 +399,7 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
         this._hiddenClock.release(key)
     }
 
-    constructor({canvas, alpha = true, renderScale = 1, powerPreference, targetOptions}:IRenderManagerOptions) {
+    constructor({canvas, alpha = true, renderScale = 1, powerPreference, targetOptions, maxQueuedFrames = Infinity}:IRenderManagerOptions) {
         super()
         this.animationLoop = this.animationLoop.bind(this)
         this._hiddenClock = new HiddenPageClock(time => {
@@ -392,6 +410,8 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
         this._renderScale = renderScale
         this._renderer = this._initWebGLRenderer(canvas, alpha, targetOptions?.stencilBuffer ?? false, powerPreference)
         this._context = this._renderer.getContext()
+        this.maxQueuedFrames = maxQueuedFrames
+        this._frameQueue = new FrameQueue(this._context as WebGL2RenderingContext)
         this._isWebGL2 = this._renderer.capabilities.isWebGL2
         if (!this._isWebGL2) console.error('RenderManager: WebGL 1 is not officially supported anymore. Some features may not work.')
         this.resetShadows()
@@ -576,6 +596,7 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
 
     dispose(clear = true): void {
         this._hiddenClock.dispose()
+        this._frameQueue.clear()
         super.dispose(clear)
         this._renderer.dispose()
     }

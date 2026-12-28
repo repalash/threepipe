@@ -257,6 +257,13 @@ export interface ThreeViewerOptions {
     powerPreference?: WebGLPowerPreference
 
     /**
+     * The most frames that wait for the GPU, with the one that it draws. A low number shows changes sooner in heavy scenes.
+     * See {@link RenderManager.maxQueuedFrames}
+     * @default Infinity
+     */
+    maxQueuedFrames?: number
+
+    /**
      * Options for the asset manager.
      */
     assetManager?: AssetManagerOptions
@@ -593,6 +600,7 @@ export class ThreeViewer extends EventDispatcher<Record<IViewerEventTypes, IView
                 options.renderScale,
             maxHDRIntensity: options.maxHDRIntensity,
             powerPreference: options.powerPreference,
+            maxQueuedFrames: options.maxQueuedFrames,
         })
         this.renderManager.addEventListener('animationLoop', this._animationLoop as any)
         this.renderManager.addEventListener('resize', ()=> this._scene.mainCamera.refreshAspect())

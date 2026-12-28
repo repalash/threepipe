@@ -6,6 +6,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- `maxQueuedFrames`, an option of `ThreeViewer` and a property of `RenderManager`: the most frames that wait for the GPU. In a heavy scene a browser queues several, and changes show only after all of them; with `2` they show two to three times sooner, with the same frames. Off by default (`Infinity`). [Guide](https://threepipe.org/guide/viewer-api.html#frame-queue), [example](https://threepipe.org/examples/#frame-queue/)
+
 ## [0.8.0] - 2026-12-27
 
 ### Added
