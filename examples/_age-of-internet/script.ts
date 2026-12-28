@@ -1,8 +1,8 @@
 import {_testFinish, _testStart} from 'threepipe'
 import {Sound} from '../_age-of-internet-fight/sound.js'
 import {
-    AGES, amount, BASES, BETTER, canPlace, clock, costOf, count, craftOf, createGame, DAY, Doer, EACH, energyOf, FIELD, fedOf, FLOWS, Game, GameEvent, GARDENS, Good, GOODS, goodsOf, HEAPS, HOMES, HOUR, hourOf, inStock, isFound, isSeen, isA, isConnected, isOut, isResting, Job, LevelId, lifeOf, lineOf,
-    NETS, nextAge, Npc, NPCS, online, ONLINE, onStands, Order, owns, packs, PATHS, Person, phaseAt, PHASES, planned, Point, priceOf, progress, Rect, ResourceId, RESOURCES, RoleId, ROLES, ROUTE_OF, ROUTES, SEEN, SHELVES, sides, SQUARE, STAND, START, step, team, things, thoseWho, TICKS, tieOf, TradeId, VIEW, waitsFor, waresOf, WIRES, wishOf, Worker, WORKERS, whyNot, workSpeed,
+    AGES, amount, BASES, BETTER, BRIDGES, canPlace, CITY, clock, costOf, count, craftOf, createGame, DAY, Doer, EACH, energyOf, FIELD, fedOf, FIRMS, FLOWS, Game, GameEvent, GARDENS, Good, GOODS, goodsOf, HEAPS, HOMES, HOUR, hourOf, inStock, isFound, isSeen, isA, isConnected, isOut, isResting, Job, LANDMARKS, LevelId, lifeOf, lineOf, MEADOWS,
+    NETS, nextAge, Npc, NPCS, officesOf, online, ONLINE, onStands, Order, owns, packs, PATHS, Person, phaseAt, PHASES, planned, Point, priceOf, progress, Rect, ResourceId, RESOURCES, RIVERS, RoleId, ROLES, ROUTE_OF, ROUTES, SEEN, SHELVES, sides, SIGHTS, SQUARE, STAND, START, step, team, things, thoseWho, TICKS, tieOf, TradeId, VIEW, waitsFor, waresOf, WIRES, wishOf, Worker, WORKERS, whyNot, workSpeed,
 } from './sim.js'
 import {GameView, Mine, YAW} from './view.js'
 import {icon} from './icons.js'
@@ -10,7 +10,7 @@ import {codeFrom, fetchGame, newCode, spelled, store} from './cloud.js'
 import {COLORS} from './models.js'
 import {Menu, readSettings, Result} from './menu.js'
 import {Music} from './music.js'
-import {play, think} from './rival.js'
+import {play, siteFor, think} from './rival.js'
 
 /**
  * Age of Internet: your people bring old televisions, make computers from them, and sell them at your stands. With somebody selected you say what they
@@ -79,6 +79,12 @@ const TALK: Record<TradeId, Talk> = {
         wants: `No more sums on a napkin! Here is ${PRICE}.`,
         has: 'It does the sums, and I bake. The cake was never so fresh!',
     },
+    firm: {
+        home: '',
+        first: 'Would that do for a whole company?',
+        wants: `We take one! And then some more. Here is ${PRICE}.`,
+        has: 'We want one on every desk!',
+    },
     none: {
         home: 'I have no work. Maybe somebody needs me one day.',
         first: 'Could I learn something with that?',
@@ -86,7 +92,7 @@ const TALK: Record<TradeId, Talk> = {
         has: 'I learn something new on it each day. Maybe somebody needs that.',
     },
 }
-const talkOf = (n: Npc): Talk => TALK[NPCS[n.id].trade]
+const talkOf = (n: Npc): Talk => ({...TALK[NPCS[n.id].trade], ...NPCS[n.id].firm !== undefined && {home: FIRMS[NPCS[n.id].firm!].says}})
 const doesOf = (n: Npc) => FLOWS[craftOf(n)!]
 /** In the middle of a sentence */
 const small = (text: string) => text[0].toLowerCase() + text.slice(1)
@@ -149,11 +155,12 @@ async function init() {
     let placing: Point | undefined
     /** At the start two companies play by themselves behind the menu: there everything can be seen */
     let showing = false
-    /** A stand can be there, as far as one can see */
-    const fits = (p: Point) => isSeen(game, p) && canPlace(game, p.x, p.y)
+    /** What you choose a place for, and whether it can be there, as far as one can see */
+    let placed: 'stand' | 'office' = 'stand'
+    const fits = (p: Point) => isSeen(game, p) && canPlace(game, p.x, p.y, placed)
     const place = (at?: Point) => {
         placing = at
-        view.ghost(at, !!at && fits(at))
+        view.ghost(at, !!at && fits(at), placed)
     }
     const names = (i: number) => game.names[i]
     const say = (text: string) => {
@@ -174,7 +181,7 @@ async function init() {
     let landed = 0
     const seenNow = () => game.seen.reduce((n, o) => n + (o ? 1 : 0), 0)
     /** Your garage and the office */
-    const home = () => Object.assign(view, tall() ? {x: 43.5, y: 25, zoom: 48} : {x: 37.5, y: 26.5, zoom: Math.max(34, 44 * canvas.clientHeight / canvas.clientWidth)})
+    const home = () => Object.assign(view, tall() ? {x: 41, y: 26, zoom: 58} : {x: 37.5, y: 26.5, zoom: Math.max(34, 44 * canvas.clientHeight / canvas.clientWidth)})
     const lookAt = (p: Point) => Object.assign(view, {x: p.x / 1000, y: p.y / 1000 + view.zoom * 0.08})
     /** By so many points of the page */
     const pan = (dx: number, dy: number) => {
@@ -186,7 +193,7 @@ async function init() {
     /** Nearer or further, and what is under the pointer stays there */
     const zoomBy = (k: number, at?: Point) => {
         const p = at && view.ground(at.x, at.y)
-        view.zoom = Math.max(9, Math.min(170, view.zoom * k))
+        view.zoom = Math.max(9, Math.min(230, view.zoom * k))
         if (!at || !p) return
         view.aim()
         const q = view.ground(at.x, at.y)
@@ -350,7 +357,7 @@ async function init() {
     // two fingers on a trackpad move the field, and a pinch zooms. The wheel of a mouse zooms: it turns in steps of 120
     let padUntil = 0
     addEventListener('wheel', e => {
-        if ((e.target as HTMLElement).closest?.('#help')) return
+        if ((e.target as HTMLElement).closest?.('#help, #team, #skills')) return
         e.preventDefault()
         const now = performance.now(), {wheelDeltaY = 0} = e as WheelEvent & {wheelDeltaY?: number}, steps = e.deltaMode !== 0 || !e.deltaX && Math.abs(wheelDeltaY) >= 120 && wheelDeltaY % 120 === 0
         if (e.ctrlKey || e.metaKey) return zoomBy(Math.exp(Math.max(-40, Math.min(40, e.deltaY)) * 0.012), {x: e.clientX, y: e.clientY})
@@ -402,7 +409,7 @@ async function init() {
     // ── the page over the picture ────────────────────────────────────────────────────────────────────────────────────
     const line = $('line'), bar = $('bar'), bubble = $('bubble'), buyHere = $('buyHere')
     const newTag = () => $('tags').appendChild(Object.assign(document.createElement('div'), {className: 'tag'}))
-    const tags = HOMES.map(newTag), crewTags = Array.from({length: WORKERS.most + 1}, newTag), heapTags = HEAPS.map(newTag)
+    const tags = HOMES.map(newTag), crewTags = Array.from({length: 4 * WORKERS.tables}, newTag), heapTags = HEAPS.map(newTag)
     /** From further away than this (m) names would only be in the way */
     const NEAR = 62
     const write = (el: Element, html: string) => {
@@ -462,7 +469,7 @@ async function init() {
         if (chosen().some(k => !doer(k))) select(chosen().filter(k => doer(k)))
         const all = game.workers, on = (k: Mine) => view.selected.has(k) ? 'on' : ''
         const one = (k: Mine, u: Doer) => button(String(k), `${on(k)} ${u !== game.you && !u.role || isIdle(u) ? 'free' : ''} ${u.away ? 'gone' : ''}`, `${icon('worker')}<span>${nameOf(k)}</span>${u.role ? icon(u.role) : k === 'you' ? '' : '<em>?</em>'}${isIdle(u) ? '<em>!</em>' : ''}`)
-        writeButtons(crew, one('you', game.you) + all.map(w => one(w.id, w)).join('') + (all.length > 1 ? button('all', '', '<span>All workers</span>') : '') + (all.length < WORKERS.most ? button('worker', whyNot(game, 'worker') ? 'later' : '', `<span>+ Worker</span>${icon('cash')}<b>${costOf(game, 'worker')}</b>`) : ''))
+        writeButtons(crew, one('you', game.you) + all.map(w => one(w.id, w)).join('') + (all.length > 1 ? button('all', '', '<span>All workers</span>') : '') + (all.length < game.tables.length - 1 ? button('worker', whyNot(game, 'worker') ? 'later' : '', `<span>+ Worker</span>${icon('cash')}<b>${costOf(game, 'worker')}</b>`) : ''))
     }
     // ── at the bottom left: with somebody selected what they can be, else what you can buy ───────────────────────────
     const panel = $('skills')
@@ -471,11 +478,14 @@ async function init() {
     const buy = (what: Good) => {
         const why = whyNot(game, what), {name, says} = wordsOf(what)
         if (why) return say(`${name}: ${says} ${why}`)
-        if (what !== 'stand') return void queue.push({type: 'buy', what})
-        // where shall it be? At first near the people that you have found, then where you look
-        const mid = view.ground(innerWidth / 2, innerHeight * 0.42), at = game.stands.length && fits(mid) ? mid : nearPeople(mid)
+        if (what !== 'stand' && what !== 'office') return void queue.push({type: 'buy', what})
+        // where shall it be? The first stand near the people that you have found, then where you look, and an office on open ground
+        placed = what
+        const mid = view.ground(innerWidth / 2, innerHeight * 0.42), open_ = what === 'office' ? MEADOWS.filter(fits).sort((a, b) => Math.hypot(a.x - mid.x, a.y - mid.y) - Math.hypot(b.x - mid.x, b.y - mid.y))[0] : undefined
+        if (what === 'office' && !open_ && !fits(mid)) return say('An office needs open ground, and you know none. Send somebody to look around.')
+        const at = open_ ?? ((game.stands.length || what === 'office') && fits(mid) ? mid : nearPeople(mid))
         select([])
-        if (!game.stands.length) lookAt(at)
+        if (!game.stands.length || what === 'office') lookAt(at)
         place(at)
     }
     panel.onclick = e => {
@@ -494,6 +504,19 @@ async function init() {
             goodsOf(game).filter(k => k !== 'worker').map(k => button(k, `good ${whyNot(game, k) ? 'off' : ''} ${k === 'age' ? 'next' : ''}`, `${icon(signOf(k))}<span>${wordsOf(k).name}</span><b>${costOf(game, k)}</b>`)).join(''))
     }
     // ── in the middle: who that is and what they do, or how it goes ──────────────────────────────────────────────────
+    /** The step that you do not want to see */
+    let hiddenGoal = -1
+    $('goal').onclick = () => hiddenGoal = goalAt
+    $('mapButton').onclick = () => {
+        sound.play('select')
+        document.body.classList.toggle('mapped')
+    }
+    // on a phone the slider for the speed is behind the clock
+    $('time').addEventListener('click', e => {
+        if ((e.target as HTMLElement).id === 'speed' || !matchMedia('(max-width: 760px), (max-height: 520px)').matches) return
+        e.preventDefault()
+        $('time').classList.toggle('open')
+    })
     $('none').onclick = () => {
         sound.play('select')
         select([])
@@ -510,11 +533,11 @@ async function init() {
     const saysOf = (u: Doer) => u.away ? 'At home until the morning.' : u.job ? DOING[u.job] : u.path.length ? 'On the way.' : u.role ? waitsFor(game, u) : u === game.you ? 'You are free to walk around and find things. Or take a role yourself.' : 'Has no role yet. Tap a picture on the left.'
     const showLine = (news: boolean) => {
         const all = chosen(), one = all.length === 1 ? doer(all[0]) : undefined
-        const text = placing ? fits(placing) ? 'Where shall your stand be? Tap a place beside a path, near houses: people see it when they walk past.' : 'It does not fit here. Tap another place.' : !speed ? 'Paused. Move the slider to go on.' : news ? note : one ? saysOf(one) : all.length ? 'What shall they be? Tap a picture on the left.' : status(game)
+        const text = placing ? fits(placing) ? placed === 'office' ? 'Where shall your office be? Near a scrap heap or many homes your people walk less.' : 'Where shall your stand be? Tap a place beside a path, near houses: people see it when they walk past.' : 'It does not fit here. Tap another place.' : !speed ? 'Paused. Move the slider to go on.' : news ? note : one ? saysOf(one) : all.length ? 'What shall they be? Tap a picture on the left.' : status(game)
         if (line.textContent !== fit(text)) line.textContent = fit(text)
         buyHere.hidden = $('later').hidden = !placing
         if (!placing) return
-        buyHere.textContent = `Build it here: ${costOf(game, 'stand')} cash`
+        buyHere.textContent = `Build it here: ${costOf(game, placed)} cash`
         buyHere.toggleAttribute('disabled', !fits(placing))
     }
     /** Somewhere beside the path at the first home that you have found, where the stand fits */
@@ -531,7 +554,7 @@ async function init() {
     }
     buyHere.onclick = () => {
         if (!placing || !fits(placing)) return
-        queue.push({type: 'buy', what: 'stand', ...placing})
+        queue.push({type: 'buy', what: placed, ...placing})
         place()
     }
     $('later').onclick = () => place()
@@ -549,7 +572,7 @@ async function init() {
         showPanel()
         showLine(time * 1000 < noteUntil)
         showHave()
-        $('clock').textContent = `${AGES[game.age].name} · Day ${daysNow()}, ${hours(hour)}`
+        write($('clock'), `<em>${AGES[game.age].name} · </em>Day ${daysNow()}, ${hours(hour)}`)
         showPhase(hour)
         showRace()
         map.hidden = seenNow() < landed + 60
@@ -558,15 +581,19 @@ async function init() {
         findsPlaces()
         const next = placing ? undefined : goalNow(), goal = $('goal')
         goal.hidden = !next
+        if (hiddenGoal === goalAt) goal.hidden = true
         if (next) write(goal, `<b>Next</b> ${next}`)
-        // one of them speaks: who you tapped, else who is at a stand of yours
-        const heard = time * 1000 < askedUntil ? asked : -1, speaks = heard >= 0 && talk(game, game.npcs[heard], true) ? heard : placing ? -1 : AT_STAND.map(d => game.npcs.findIndex(n => n.shop === 0 && n.doing === d)).sort((a, b) => b - a)[0]
+        // on a phone there is one line: what is new, or what comes next
+        document.body.classList.toggle('quiet', isNobody() && !placing && time * 1000 >= noteUntil && !!speed)
+        $('mapButton').hidden = map.hidden
+        // who you tapped speaks. The others have small signs
+        const speaks = time * 1000 < askedUntil && talk(game, game.npcs[asked], true) ? asked : -1
         game.npcs.forEach((n, i) => {
             const p = view.over(i, n.doing === 'home' && NPCS[n.id].seat === 'sits' ? 2.3 : 2.7)
-            // only who is at your stand has a name over them. Tap the others
+            // who is at your stand: do they buy, or have they too little cash?
             tags[i].hidden = i === speaks || !view.shows(i) || n.shop !== 0 || n.at < 0 || view.zoom > NEAR || p.x < -80 || p.y < -20 || p.x > innerWidth + 80 || p.y > innerHeight + 60
             if (tags[i].hidden) return
-            write(tags[i], n.name + purse(n))
+            write(tags[i], n.doing === 'thinks' ? `too little${icon('cash')}` : n.doing === 'looks' || n.doing === 'comes' ? '?' : icon(game.age ? 'desktop' : 'computer'))
             tags[i].style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`
         })
         crewTags.forEach((el, i) => {
@@ -574,7 +601,7 @@ async function init() {
             // from far away only who is selected
             el.hidden = !u || view.zoom > NEAR && !view.selected.has(k)
             if (el.hidden || !u) return
-            write(el, nameOf(k) + (u.role ? icon(u.role) : k === 'you' ? '' : ' ?'))
+            write(el, `<span>${nameOf(k)}</span>` + (u.role ? icon(u.role) : k === 'you' ? '' : ' ?'))
             el.className = `tag crew${view.selected.has(k) ? ' chosen' : ''}`
             const p = view.over(k === 'you' ? k : u as Worker, 2.7)
             el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`
@@ -587,7 +614,7 @@ async function init() {
         })
         bubble.hidden = speaks < 0
         if (speaks < 0) return
-        const n = game.npcs[speaks], friend = game.npcs[n.goal?.who ?? -1], words = talk(game, n, speaks === heard, !!friend && owns(friend, 'computers')), now = day(n, game), nowEl = $('day')
+        const n = game.npcs[speaks], friend = game.npcs[n.goal?.who ?? -1], words = talk(game, n, true, !!friend && owns(friend, 'computers')), now = day(n, game), nowEl = $('day')
         if (nowEl.textContent !== now) nowEl.textContent = now
         // to you they talk, and that is enough to read
         nowEl.hidden = AT_STAND.includes(n.doing)
@@ -714,6 +741,7 @@ async function init() {
         [() => `Find more people: tap yourself, then ${isTouch() ? 'tap' : RIGHT()} far away on a path`, () => homesFound() > 2 || game.age > 0],
         [() => 'Buy a second stand where other people live, and make somebody a seller', () => game.stands.length > 1 || game.age > 1],
         [() => `Get to the ${AGES[1]?.name}: ${saves()}`, () => game.age > 0],
+        [() => 'Cross a bridge to the city: companies there buy several computers each', () => FIRMS.some((_, i) => isFound(game, HOMES[NPCS.findIndex(n => n.firm === i)].house)) || game.age > 1],
         [() => `Get to the ${AGES[2]?.name}: ${saves()}`, () => game.age > 1],
         [() => 'Make somebody a cable layer', () => team(game).some(u => u.role === 'layer') || !!game.won],
         [() => 'Wait until the first home is connected. To choose which one: tap your cable layer, then a home', () => ROUTES.some((_, i) => isConnected(game, i))],
@@ -729,8 +757,8 @@ async function init() {
     }
     /** Everything out there, and whether you have found it. In one building live several */
     const PLACES_THERE: [string, Rect][] = [
-        ...[...new Set(HOMES.map(h => h.house))].flatMap((house, _, all): [string, Rect][] => all.findIndex(o => o.x === house.x && o.y === house.y) !== all.indexOf(house) ? [] : [[({house: 'a house with a family', block: 'a block of flats, where eight people live', quarters: ''})[NPCS[HOMES.findIndex(h => h.house === house)].building], house]]).filter(([name]) => name),
-        ...GARDENS.map((o): [string, Rect] => [({pond: 'a garden with a pond', flowers: 'a garden with flowers', cinema: 'a cinema', cafe: 'a café'})[o.what], o]), ...HEAPS.map((o): [string, Rect] => ['a scrap heap with old TVs', o]), ...BASES.slice(1).map((b): [string, Rect] => ['the garage of the other company', b.garage]),
+        ...[...new Set(HOMES.map(h => h.house))].flatMap((house, _, all): [string, Rect][] => all.findIndex(o => o.x === house.x && o.y === house.y) !== all.indexOf(house) ? [] : [[({house: 'a house with a family', block: 'a block of flats, where eight people live', tower: 'a high-rise, where six people live', firm: FIRMS[NPCS[HOMES.findIndex(h => h.house === house)].firm ?? 0].name, quarters: ''})[NPCS[HOMES.findIndex(h => h.house === house)].building], house]]).filter(([name]) => name),
+        ...GARDENS.map((o): [string, Rect] => [({pond: 'a garden with a pond', flowers: 'a garden with flowers', cinema: 'a cinema', cafe: 'a café'})[o.what], o]), ...HEAPS.map((o): [string, Rect] => ['a scrap heap with old TVs', o]), ...BASES.slice(1).map((b): [string, Rect] => ['the garage of the other company', b.garage]), ...SIGHTS.map((o): [string, Rect] => [LANDMARKS[o.what].name, o]), ...RIVERS.slice(0, 1).map((o): [string, Rect] => ['a river. Look for a bridge', o]), ...CITY ? [['the city', CITY] as [string, Rect]] : [],
     ]
     let unknown: typeof PLACES_THERE = []
     const findsPlaces = () => {
@@ -738,10 +766,11 @@ async function init() {
         if (!found.length) return
         unknown = unknown.filter(o => !found.includes(o))
         sound.play('hire')
-        say(`You have found ${found.map(([name]) => name).join(' and ')}.`)
+        const all = [...new Set(found.map(([name]) => name))], more = all.length - 3
+        say(`You have found ${[...all.slice(0, more > 0 ? 3 : 2), ...more > 0 ? [`${more} more`] : all.slice(2)].join(', ').replace(/, ([^,]*)$/, ' and $1')}.`)
     }
     // ── saving: by itself. In this browser, and where that is not allowed in the address of the page: close it or load it again, and go on ──
-    const SAVED = 'age-of-internet', VERSION = 8
+    const SAVED = 'age-of-internet 9', VERSION = 9
     /** The code of this game in the database, and when it was last put there */
     let code_ = newCode(), stored = 0
     /** When somebody last played it: a break does not make a game newer than the same one on another device */
@@ -893,6 +922,10 @@ async function init() {
     const land = (() => {
         rect(FIELD, '#a7bd68')
         for (const way of PATHS) shape(way.map(([x, y]) => onMap(x, y)), undefined, '#e3d3a0', 2.5)
+        if (CITY) rect(CITY, '#cfcbbd')
+        for (const o of RIVERS) rect(o, '#5fb4cf')
+        for (const o of BRIDGES) rect(o, '#c4472f')
+        for (const o of SIGHTS) rect(o, '#8a5aa8')
         for (const o of GARDENS) rect(o, {pond: '#5fb4cf', flowers: '#c45fb0', cinema: '#7d2f4a', cafe: '#d8567a'}[o.what])
         new Set(HOMES.map(h => h.house)).forEach(o => rect(o, '#8a5a45'))
         for (const o of HEAPS) rect(o, '#5a4632')
@@ -947,6 +980,7 @@ async function init() {
             const mine = !c.side, {wires, routes} = NETS[c.side], color = COLORS[c.side][0]
             wires.forEach(({line: way}, i) => c.wires[i] && (mine || way.some(p => isSeen(game, p))) && shape(way.map(p => onMap(p.x, p.y)), undefined, color, 3))
             routes.forEach(({house}, i) => lineOf(game, i) === c.side && (mine || isFound(game, house)) && dot({x: house.x + house.w / 2, y: house.y + house.h / 2}, 3.5, color))
+            for (const {office: o} of officesOf(c).slice(1)) if (mine || isFound(game, o)) rect(o, '#fffdf5')
             for (const o of c.stands) if (mine || isSeen(game, o)) rect({x: o.x - STAND.w / 2, y: o.y - STAND.h, w: STAND.w, h: STAND.h * 2}, color)
         })
         for (const w of game.workers) if (!w.away) dot(w, view.selected.has(w.id) ? 3 : 2.3, view.selected.has(w.id) ? '#ffcf1a' : '#0f8a8d')
@@ -968,6 +1002,8 @@ async function init() {
         map.setPointerCapture(e.pointerId)
         goThere(e)
     }
+    // the big map of a phone closes by itself
+    map.onpointerup = () => document.body.classList.remove('mapped')
     map.onpointermove = e => {
         if (e.buttons) goThere(e)
     }
@@ -1022,7 +1058,7 @@ async function init() {
             c.age = 2
             c.seen.fill(true)
             c.you.has.cash = 400
-            c.stands = [{...c.side ? {x: 183400, y: 117000} : {x: 74120, y: 27776}, done: true, shelf: Array.from({length: SHELVES}, () => 'desktop' as const)}]
+            c.stands = [{...siteFor(c) ?? {x: 0, y: 0}, done: true, shelf: Array.from({length: SHELVES}, () => 'desktop' as const)}]
             c.places.done.fill('desktop', 0, 3)
             c.places.cables.fill('cable')
             const {routes} = NETS[c.side]
@@ -1154,9 +1190,9 @@ async function init() {
         // behind the menu the picture wanders slowly from one company to the other
         if (showing) {
             const k = now / 1000 * 0.03
-            view.x = 108 + Math.sin(k + 4) * 58
-            view.y = 62 + Math.sin(k * 0.8 + 4.2) * 36
-            view.zoom = 58 + Math.sin(k * 1.3) * 10
+            view.x = 190 + Math.sin(k + 4) * 120
+            view.y = 95 + Math.sin(k * 0.8 + 4.2) * 60
+            view.zoom = 72 + Math.sin(k * 1.3) * 10
         }
         music.age = game.age
         music.night = hourOf(game) < 6 || hourOf(game) > 20.5

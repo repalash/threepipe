@@ -16,7 +16,7 @@ export interface Result {
 }
 const KEY = 'age-of-internet settings'
 export const readSettings = (): Settings => {
-    const first: Settings = {sound: true, music: true, picture: 'best', level: 'easy', name: '', best: {}}
+    const first: Settings = {sound: true, music: true, picture: matchMedia('(pointer: coarse)').matches ? 'fast' : 'best', level: 'easy', name: '', best: {}}
     try {
         return {...first, ...JSON.parse(localStorage.getItem(KEY) ?? '{}')}
     } catch {

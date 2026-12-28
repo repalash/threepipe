@@ -9,7 +9,7 @@ describe('Age of Internet: the tables', () => {
         expect(kinds('book')).toEqual(['book', 'crafts', 'goods'])
         expect(kinds('tv')).toEqual(['tv', 'computerParts', 'goods'])
         expect([isA('computer', 'goods'), isA('book', 'goods'), isA('tv', 'goods'), isA('apples', 'goods')]).toEqual([true, true, true, false])
-        expect(things('crafts')).toEqual(['book', 'puzzles', 'map'])
+        expect(things('crafts').slice(0, 3)).toEqual(['book', 'puzzles', 'map'])
         // no two of the same name, no type that is in itself
         expect(Object.keys(TYPES).filter(k => k in RESOURCES)).toEqual([])
         for (const k of [...Object.keys(TYPES), ...Object.keys(RESOURCES)]) expect(kinds(k as TypeId).length).toBeLessThan(6)

@@ -38,7 +38,7 @@
         #right { display: flex; gap: 8px; }
         #time { pointer-events: auto; padding: 6px 14px 2px; display: block; }
         #time span { display: flex; justify-content: space-between; font-size: 15px; }
-        #time b { font-variant-numeric: tabular-nums; }
+        #time b { font-variant-numeric: tabular-nums; } #clock { white-space: nowrap; } #clock em { font-style: normal; }
         #speed { display: block; width: 236px; height: 28px; margin: 0; accent-color: var(--teal); cursor: pointer; touch-action: none; }
         #phase { position: relative; display: flex; gap: 2px; height: 9px; margin: 5px 0 3px; } #phase i { border-radius: 3px; background: #7fb069; } #phase .evening { background: #f0a24b; } #phase .night { background: #45548c; }
         #phase u { position: absolute; top: -3px; width: 4px; height: 15px; margin-left: -2px; border-radius: 2px; background: var(--ink); }
@@ -110,7 +110,7 @@
         @media (prefers-reduced-motion: reduce) { #menu > * { animation: none; } }
 
         /* on the left: you and your people */
-        #team { position: fixed; left: 10px; top: calc(74px + env(safe-area-inset-top)); display: grid; gap: 6px; justify-items: start; }
+        #team { position: fixed; left: 10px; top: calc(74px + env(safe-area-inset-top)); max-height: calc(100vh - 290px); overflow-y: auto; scrollbar-width: none; display: grid; gap: 6px; justify-items: start; } #team::-webkit-scrollbar { display: none; }
         #team button { display: flex; align-items: center; gap: 5px; min-height: 44px; padding: 0 10px 0 6px; border-radius: 10px; background: var(--paper); font-size: 15px; }
         #team svg { width: 26px; height: 26px; }
         #team em { font-style: normal; width: 24px; text-align: center; font-size: 20px; color: #a02c1a; }
@@ -122,8 +122,8 @@
 
         /* at the bottom: what they can do, who is selected, and the map */
         #deck { position: fixed; left: 10px; right: 10px; bottom: var(--edge); display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: end; pointer-events: none; }
-        #deck > * { pointer-events: auto; min-height: 132px; }
-        #deck > #goal { position: absolute; left: 50%; bottom: calc(100% + 10px); transform: translateX(-50%); min-height: 0; margin: 0; padding: 7px 16px 8px; font-size: 17px; font-weight: 650; width: max-content; max-width: min(760px, calc(100vw - 20px)); text-align: center; pointer-events: none; background: var(--ink); color: #fff; }
+        #deck > * { pointer-events: auto; min-height: 132px; } #teamSpot { display: none; } @media (max-width: 760px), (max-height: 520px) { #teamSpot { display: block; pointer-events: none; } }
+        #deck > #goal { position: absolute; left: 50%; bottom: calc(100% + 10px); transform: translateX(-50%); min-height: 0; margin: 0; padding: 7px 16px 8px; font-size: 17px; font-weight: 650; width: max-content; max-width: min(760px, calc(100vw - 20px)); text-align: center; cursor: pointer; background: var(--ink); color: #fff; }
         #goal b { color: var(--yellow); margin-right: 6px; }
         #skills { display: grid; grid-template-columns: repeat(5, 74px); grid-auto-rows: 76px; gap: 6px; padding: 10px; align-content: start; }
         #skills button { position: relative; width: 100%; height: 100%; padding: 4px 2px; display: grid; justify-items: center; align-content: center; gap: 2px; background: var(--soft); border-radius: 10px; }
@@ -168,24 +168,27 @@
         #wait { position: fixed; inset: 0; display: grid; place-items: center; font-size: 20px; font-weight: 700; background: #a7bd68; }
 
         @media (max-width: 1000px) { #skills { grid-template-columns: repeat(4, 70px); } #map { width: 190px; } }
-        /* a phone upright: the pictures under the text, and the map beside the routines */
-        @media (max-width: 760px) {
-            #top { flex-wrap: wrap; gap: 6px; }
-            #have { width: 100%; justify-content: space-between; gap: 0; padding: 0 6px; }
-            #have b { font-size: 17px; } #have svg { width: 21px; height: 21px; }
-            #eye { display: none; } #help dl { grid-template-columns: 110px 1fr; } #menuButton { padding: 0 10px; font-size: 15px; } #helpme { min-width: 44px; }
-            #right { width: 100%; } #time { flex: 1; } #speed { width: 100%; }
-            #team { top: calc(142px + env(safe-area-inset-top)); gap: 5px; } #team button { font-size: 14px; }
-            #phaseIs { display: none; }
-            #race { left: 10px; right: 10px; top: calc(142px + env(safe-area-inset-top)); transform: none; } #race div { grid-template-columns: 1fr 70px auto; } #race span { display: none; } #race:not([hidden]) ~ #team { top: calc(204px + env(safe-area-inset-top)); } #race:not([hidden]) ~ #deck #map { top: calc(204px + env(safe-area-inset-top)); }
-            #deck { grid-template-columns: minmax(0, 1fr); gap: 6px; } #deck > #skills, #deck > #say { grid-column: 1; }
-            #deck > * { min-height: 0; } #deck > #goal { font-size: 15px; }
-            #say { order: -1; padding: 8px 12px 10px; gap: 6px; }
-            #skills { grid-template-columns: repeat(5, 1fr); grid-auto-rows: 62px; gap: 5px; padding: 7px; } #skills svg { width: 28px; height: 28px; } #skills span { font-size: 11px; }
-            #line { font-size: 16px; }
-            #map { position: fixed; right: 10px; top: calc(142px + env(safe-area-inset-top)); width: 128px; height: 97px; padding: 4px; }
+        #eye #mapButton { display: none; }
+        /* a phone, upright or not: the picture has most of the room. What you have is one slim bar, people and pictures are strips to swipe, and the map is behind a button */
+        @media (max-width: 760px), (max-height: 520px) {
+            #top { left: 8px; right: 8px; top: calc(8px + env(safe-area-inset-top)); flex-wrap: nowrap; gap: 6px; align-items: flex-start; justify-content: space-between; }
+            #have { padding: 0 6px; gap: 0; } #have div { min-height: 40px; column-gap: 3px; padding: 0 2px; } #have svg { width: 20px; height: 20px; } #have b { font-size: 16px; } #have small { display: none; } #have i { font-size: 13px; }
+            #right { gap: 6px; } #helpme { display: none; } #menuButton { min-height: 40px; min-width: 0; padding: 0 10px; font-size: 14px; }
+            #time { padding: 4px 9px 5px; font-size: 12px; min-height: 40px; } #time #speedIs, #phaseIs { display: none; } #clock { font-size: 13px; white-space: nowrap; } #clock em { display: none; } #phase { width: 84px; height: 6px; margin: 3px 0 0; } #phase u { height: 11px; }
+            #speed { display: none; } #time.open #speed { display: block; width: 150px; } #time.open #speedIs { display: inline; }
+            #race { display: none; } body.mapped #race:not([hidden]) { display: grid; z-index: 4; left: 12px; right: 12px; top: calc(60px + env(safe-area-inset-top)); transform: none; } #race div { grid-template-columns: 1fr 70px auto; } #race span { display: none; }
+            #eye { display: grid; right: 8px; top: calc(58px + env(safe-area-inset-top)); bottom: auto; transform: none; gap: 6px; } #eye #nearer, #eye #further { display: none; } #eye button { width: 44px; height: 44px; } #eye #mapButton:not([hidden]) { display: grid; place-items: center; }
+            #deck { left: 0; right: 0; bottom: calc(6px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 6px; align-items: stretch; } #deck > * { min-height: 0; margin: 0 8px; }
+            #deck > #goal { position: static; order: 1; transform: none; width: auto; max-width: none; font-size: 14px; line-height: 1.25; padding: 6px 12px 7px; align-self: center; } body:not(.quiet) #goal { display: none; }
+            #say { order: 1; padding: 7px 12px 8px; gap: 5px; } body.quiet #say { display: none; } #line { font-size: 14.500px; line-height: 1.25; } #who b { font-size: 16px; margin-right: 2px; } #head { gap: 4px 10px; } #none { min-height: 32px; } .big { min-height: 40px; padding: 0 14px; font-size: 15px; }
+            #team { position: static; order: 2; } #deck > #teamSpot { order: 2; min-height: 44px; margin: 0; }
+            #team, #deck > #skills { display: flex; flex-flow: row nowrap; gap: 6px; overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+            #team { position: fixed; left: 0; right: 0; bottom: calc(80px + env(safe-area-inset-bottom)); top: auto; max-height: none; padding: 0 8px; } #team::-webkit-scrollbar, #skills::-webkit-scrollbar { display: none; }
+            #team button { flex: none; min-height: 44px; font-size: 13.500px; padding: 0 9px 0 6px; } #team button > svg:first-child { display: none; } #team svg { width: 22px; height: 22px; } #team em { width: auto; font-size: 17px; } #team .free { order: -1; } #team [data-id=you] { order: -2; }
+            #deck > #skills { order: 3; margin: 0; padding: 6px 8px; border-radius: 0; background: none; box-shadow: none; } #skills button { flex: none; width: 68px; height: 62px; background: var(--paper); } #skills .role { background: #dcebe6; } #skills svg { width: 26px; height: 26px; } #skills span { font-size: 11px; }
+            #map { display: none; } body.mapped #map:not([hidden]) { display: block; position: fixed; z-index: 3; left: 12px; right: 12px; margin: 0; top: 50%; transform: translateY(-50%); width: calc(100vw - 24px); max-width: 560px; height: auto; margin-inline: auto; }
+            .tag { font-size: 12px; } #tags .crew span { display: none; } #tags .crew svg { margin: 0; } #report { min-width: 0; padding: 12px 18px; } #report h2 { font-size: 20px; } #report ul { font-size: 14px; } #report b { font-size: 15px; min-width: 38px; } #bubble { font-size: 14px; padding: 8px 12px 9px; width: min(270px, calc(100vw - 28px)); } #help dl { grid-template-columns: 110px 1fr; }
         }
-        @media (max-height: 560px) { #deck > * { min-height: 0; } #skills { grid-auto-rows: 58px; } #map { height: 140px; } #team { grid-auto-flow: column; } }
         @media (prefers-reduced-motion: reduce) { #have.got .cash b { animation: none; } }
     </style>
     <script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./script.js"></script>
@@ -199,12 +202,13 @@
 <div id="box" hidden></div>
 <div id="hint" aria-hidden="true" hidden></div>
 <section id="help" class="paper" aria-label="Controls" hidden></section>
-<div id="eye"><button type="button" id="nearer" class="paper" aria-label="Zoom in">+</button><button type="button" id="further" class="paper" aria-label="Zoom out">−</button><button type="button" id="house" class="paper" aria-label="Back to your land"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.500 12 4l9 7.500V20h-6v-5H9v5H3z" fill="#0f8a8d"/></svg></button></div>
+<div id="eye"><button type="button" id="mapButton" class="paper" aria-label="Map" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.500 9 4l6 2.500L21 4v13.500L15 20l-6-2.500L3 20zM9 4v13.500M15 6.500V20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button><button type="button" id="nearer" class="paper" aria-label="Zoom in">+</button><button type="button" id="further" class="paper" aria-label="Zoom out">−</button><button type="button" id="house" class="paper" aria-label="Back to your land"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.500 12 4l9 7.500V20h-6v-5H9v5H3z" fill="#0f8a8d"/></svg></button></div>
 <div id="top"><div id="have" class="paper" role="group" aria-label="What you have"></div>
     <div id="right"><label id="time" class="paper"><span><b id="clock"></b> <b id="speedIs">1×</b></span><div id="phase" aria-hidden="true"></div><small id="phaseIs"></small><input id="speed" aria-label="Speed" type="range" min="0" max="10" step="1" value="1"></label><button type="button" id="helpme" class="paper" aria-label="Controls">?</button><button type="button" id="menuButton" class="paper">Menu</button></div></div>
 <div id="race" class="paper" role="group" aria-label="How it stands" hidden></div>
 <div id="team" role="group" aria-label="You and your workers"></div>
 <div id="deck">
+    <div id="teamSpot" aria-hidden="true"></div>
     <p id="goal" class="paper" role="status" hidden></p>
     <div id="skills" class="paper" role="group" ></div>
     <div id="say" class="paper" role="status">

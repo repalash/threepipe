@@ -124,6 +124,8 @@ export interface Company {
     /** What was done since the morning */
     today: Today
     stands: Stand[]
+    /** The corner of each office: the first is beside the garage */
+    offices: Point[]
     /** Which age it is, a place in AGES */
     age: number
     /** Which pieces of the cable are there */
@@ -168,7 +170,7 @@ export function sides(g: Game): Game[] {
         // the scrap heaps are for all
         o.places.heap = g.places.heap
         const look = (from: object, keys: readonly string[]) => Object.fromEntries(keys.map(k => [k, {enumerable: true, get: () => (from as any)[k], set: (v: unknown) => (from as any)[k] = v}]))
-        return Object.defineProperties({}, {...look(o, ['side', 'you', 'workers', 'places', 'tables', 'over', 'sold', 'earned', 'deals', 'today', 'stands', 'age', 'wires', 'since', 'won', 'bill', 'seen', 'events']), ...look(g, SHARED)}) as Game
+        return Object.defineProperties({}, {...look(o, ['side', 'you', 'workers', 'places', 'tables', 'over', 'sold', 'earned', 'deals', 'today', 'stands', 'offices', 'age', 'wires', 'since', 'won', 'bill', 'seen', 'events']), ...look(g, SHARED)}) as Game
     })
     for (const o of all) SIDES.set(o, all)
     return all
@@ -379,6 +381,11 @@ export function trade(g: Game, seller: Npc, buyer: Person, what: ResourceId) {
     buyer.holds = {what, n: packOf(what)}
     g.sales.push({by: seller.id, cash: priceOf(what)})
     g.events.push('trade')
+}
+/** Room for more: what a new office brings */
+export const morePlaces = (g: Pick<Game, 'places' | 'tables'>, tables: number) => {
+    for (const k of Object.keys(PLACES) as PlaceId[]) if (k !== 'heap') g.places[k].push(...Array.from({length: PLACES[k].room}, () => undefined))
+    g.tables.push(...Array.from({length: tables}, () => ({lies: {}})))
 }
 export const newPlaces = (): Game['places'] => Object.fromEntries(Object.entries(PLACES).map(([k, {room: n, start = {}}]) => {
     const lie = each(start).flatMap(([what, m]) => Array.from({length: m}, () => what))

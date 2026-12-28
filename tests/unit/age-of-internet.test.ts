@@ -199,7 +199,7 @@ describe('Age of Internet: what you can buy', () => {
         const g = createGame(), jobless = NPCS.filter(n => !n.craft).length
         earn(g, 1000)
         for (let i = 0; i < 9; i++) step(g, [{type: 'buy', what: 'worker'}])
-        expect(g.workers.length).toBe(Math.min(WORKERS.most, jobless))
+        expect(g.workers.length).toBe(Math.min(WORKERS.tables - 1, jobless))
         expect(whyNot(g, 'worker')).not.toBe('')
         expect(new Set(g.workers.map(w => w.table)).size).toBe(g.workers.length)
     })
