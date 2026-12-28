@@ -1,38 +1,28 @@
 /**
- * Somebody else plays along: an AI in a chat, through a link (https://agentsocket.dev). It gives the same orders as the person does, and one sees what it
- * does: its cursor goes to a thing before something happens there, and says why in a few words. Nothing of this is loaded before the person asks for it.
+ * Somebody else plays along: an AI in a chat, through a link (https://agentsocket.dev). It sits beside the person like a friend at the same screen: it sees what
+ * is on the screen, and all that it does it does with the cursor, on what is in front there. It has no orders of its own and need not know the game.
+ * Nothing of this is loaded before the person asks for it.
  *
- * The AI has five tools: `look` (what is on the screen), `state` (how the company stands), `screenshot`, `do` (some steps, one after the other) and `ask`
+ * The AI has five tools: `look` (what is on the screen), `do` (some steps, one after the other), `ask`, `state` (how the company stands) and `screenshot`
  */
 import {Hand, isHidden} from './hand.js'
 import type {Point} from './map.js'
-import {HOUSES, roleOf, rulesInShort, saysOf, stateReport, Thing, thingAt, thingsOf} from './report.js'
-import {amount, canPlace, Doer, Game, Good, goodsOf, hourOf, isFound, isSeen, lacksFor, MEADOWS, onStands, inStock, Order, PHASES, phaseAt, rankOf, RESOURCES, RoleId, ROLES, ROUTE_OF, sizeOf, STUFF, stockOf, whyNot, Worker} from './sim.js'
-import {siteFor, unknown} from './rival.js'
+import {About, aboutButton, aboutField, saysOf, stateReport, Thing, thingAt, thingsOf} from './report.js'
+import {Control, controls, fill, hover, inFront, press, pressAt, sketch, windows} from './screen.js'
+import {amount, Game, hourOf, inStock, onStands, PHASES, phaseAt, rankOf, sizeOf, STUFF, stockOf} from './sim.js'
 import type {GameView} from './view.js'
 
 /** What the page gives to somebody who plays along */
 export interface Table {
     game(): Game
     view: GameView
-    order(o: Order): void
-    /** Lets so many seconds pass while nobody looks at the page */
-    pass(seconds: number): void
-    /** When the person last moved the view or gave an order (ms, like `performance.now`) */
-    touched(): number
     room(): {top: number, bottom: number}
-    /** What is open beside the game: a menu, the list, the colours */
-    screen(): {menu?: string, open: string[], selected: string[], looksAt?: string, buttons: string[], goal?: string, line: string, speed: number, colours: boolean}
-    /** The button for something that one can buy, when it is there */
-    button(what: string): Element | null
-    /** A stand or an office where it might be, or nothing */
-    ghost(at?: Point, what?: 'stand' | 'office'): void
-    colours(on: boolean): void
-    list(on: boolean): void
-    speed(n: number): void
-    home(): void
-    /** The mouse of the person, when it is over the field */
-    mouse(): Point | undefined
+    /** What the page shows of the game */
+    screen(): {menu?: string, selected: string[], looksAt?: string, next?: string, says: string, pointer: 'mouse' | 'touch'}
+    /** The game stands still, while something is explained */
+    hold(on: boolean): void
+    /** The view was moved, as the person could have done it */
+    looked(): void
 }
 const RELAY = 'https://agentsocket.dev', KEPT = 'age-of-internet ai'
 
@@ -40,12 +30,14 @@ interface Call {body?: string}
 interface Tool {path: string, description: string, /* eslint-disable-next-line @typescript-eslint/naming-convention */ input_schema?: object, handler: (call: Call) => unknown}
 interface Session {sessionId: string, resumeSecret?: string, mintAgentToken(o: {label: string}): Promise<{url: string}>, revokeAgentToken(token: string): Promise<unknown>, close(): void}
 
-/** A step: what to do, and what to say meanwhile */
-interface Step {
-    say?: string, look?: Where, zoom?: number, point?: Where, role?: string, who?: string | string[], at?: Where, go?: Where, explore?: number, follow?: string, seconds?: number,
-    buy?: string, bigger?: string, cancel?: boolean, wait?: number, until?: string, colours?: boolean, list?: boolean, speed?: number
-}
+/** A name, or a point of the page */
 type Where = string | [number, number]
+/** A step: what to do, and what to say meanwhile */
+interface Step {say?: string, why?: string, tap?: Where, right?: boolean, write?: string, look?: Where, zoom?: number, point?: Where, follow?: string, wait?: number, until?: string}
+/** What the cursor goes to. `isAt` says whether a click there would get it */
+interface Target {id: string, page: () => Point, isAt: (el: Element | null) => boolean, control?: Control, thing?: Thing, bring?: () => Point}
+const round = (p: Point) => [Math.round(p.x), Math.round(p.y)]
+const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/[^a-z0-9+ ]/g, '').replace(/\s+/g, ' ').trim()
 
 export class Ai {
     private _hand: Hand
@@ -57,23 +49,36 @@ export class Ai {
     private _queue: Promise<unknown> = Promise.resolve()
     /** What it said last, the newest first */
     readonly said: string[] = []
+    /** What was explained already */
+    private _explained = new Set<string>()
+    /** They want no explanations */
+    private _isQuiet = false
+    /** What the person did last with their own hand, and when (ms, like `performance.now`) */
+    private _person = {mouse: undefined as Point | undefined, did: -1e9, view: -1e9}
     link = ''
     /** Calls so far: with none yet it has not come */
     calls = 0
     changed: () => void = () => undefined
 
     constructor(private _table: Table, page: HTMLElement) {
-        this._hand = new Hand(page, _table.view, () => _table.touched(), () => _table.room())
+        this._hand = new Hand(page, _table.view, () => this._person.view, () => _table.room())
+        // what this class presses is not trusted: so one knows whose hand it was
+        const p = this._person, sees = (e: Event) => {
+            if (!e.isTrusted) return
+            const m = e as PointerEvent, isKey = e.type === 'keydown'
+            if (!isKey && m.pointerType !== 'touch') p.mouse = {x: m.clientX, y: m.clientY}
+            if (e.type === 'pointermove' && !m.buttons) return
+            p.did = performance.now()
+            if (isKey ? /^(Arrow|[wasdh]$)/.test((e as KeyboardEvent).key) : (e.target as Element).closest?.('canvas, #eye')) p.view = p.did
+        }
+        for (const type of ['pointerdown', 'pointermove', 'wheel', 'keydown']) addEventListener(type, sees, {capture: true, passive: true})
+        document.documentElement.addEventListener('pointerleave', () => p.mouse = undefined)
     }
     get name() {
         return this._hand.name
     }
     get isOn() {
         return !!this._session
-    }
-    /** It gives orders right now */
-    get isActing() {
-        return this._hand.acting
     }
 
     // ── the link ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -115,7 +120,6 @@ export class Ai {
         this.calls = 0
         this._keep(true)
         this._hand.show(false)
-        this._table.ghost()
         this.changed()
     }
     private _kept(): {sessionId: string, secret: string, link: string} | undefined {
@@ -157,7 +161,7 @@ export class Ai {
     // ── the tools ────────────────────────────────────────────────────────────────────────────────────────────────────
 
     private _tools(): Tool[] {
-        const where = {anyOf: [{type: 'string'}, {type: 'array', items: {type: 'number'}, minItems: 2, maxItems: 2}]}, words = {type: 'string', maxLength: 140}
+        const point = {type: 'array', items: {type: 'number'}, minItems: 2, maxItems: 2}, where = {anyOf: [{type: 'string'}, point]}, words = {type: 'string', maxLength: 140}
         const tool = (path: string, description: string, properties: object, handler: (o: any) => unknown): Tool => ({
             path, description,
             // eslint-disable-next-line @typescript-eslint/naming-convention
@@ -172,29 +176,26 @@ export class Ai {
             },
         })
         return [
-            tool('/look', 'What the person sees right now: each thing on the screen with its name, where it is on the page and what is with it, what is open and selected, what the person does. Read this before you talk about "this" or "here".', {}, () => this._look()),
-            tool('/state', 'How the company stands: time, stock, people and what they wait for, offices, stands, scrap heaps, customers, what can be bought, good places. Only what the player can know.', {}, () => ({...stateReport(this._table.game()), ...this._since()})),
-            tool('/screenshot', 'A picture of the field as it is on the screen, as a data URL. With `names` the names of things are written on it. `/look` is faster and says more: use this only to see how something looks.', {names: {type: 'boolean'}, max: {type: 'number', description: 'Longest side in pixels (900)'}}, o => this._shot(o)),
-            tool('/do', 'Does some steps, one after the other, and one sees your cursor do them. Each step has one action, and may have `say`: a few words beside the cursor. Returns what came of each step, and what happened meanwhile.', {
+            tool('/look', 'What is on the screen right now: the window in front, what the game wants next (`next`), what it says, every button that can be pressed, every thing on the field that is not covered, and what the person does. Look first, and after everything that surprises you.', {}, () => this._look()),
+            tool('/do', 'Does some steps with your cursor, one after the other, slowly enough to follow. Your cursor presses for real: whatever is in front gets it, and what something covers cannot be pressed. The first time that you do something of a kind the game stands still, explains it to the person, and waits until they press a button. Returns what came of each step, and the screen afterwards.', {
                 steps: {
-                    type: 'array', minItems: 1, maxItems: 12, items: {
+                    type: 'array', minItems: 1, maxItems: 8, items: {
                         type: 'object', properties: {
-                            say: {...words, description: 'At most a short sentence, in the language of the person'},
-                            role: {type: 'string', enum: [...Object.keys(ROLES), 'none'], description: 'Gives this role to `who`. With `at`: the heap, stand or building where they work first'}, who: {anyOf: [{type: 'string'}, {type: 'array', items: {type: 'string'}}], description: 'A name, several, "you", or "a builder" for one of them'}, at: {...where, description: 'A name, or a place of the field in metres'},
-                            buy: {type: 'string', description: 'What canBuy lists: worker, stand, office, handcart, next age, … A stand and an office have `at` (else a good place is chosen), and a worker may have `role`. What is missing is set aside'}, bigger: {type: 'string', description: '"stand 1" or "office 1"'}, cancel: {type: 'boolean', description: 'Nothing is set aside any more'},
-                            go: {...where, description: '`who` ("you") walks there'}, explore: {type: 'number', description: '`who` ("you") looks for what nobody has seen yet, for so many seconds, and the view goes along'},
-                            look: {...where, description: 'The view goes there: a name, a place, "home" or "all". With `zoom`: so many metres from top to bottom (20 near, 60 usual, 200 all)'}, zoom: {type: 'number'}, point: {...where, description: 'Your cursor goes there and does nothing: to show something'}, follow: {type: 'string', description: 'The view goes along with somebody for so many `seconds`'}, seconds: {type: 'number'},
-                            wait: {type: 'number', description: 'So many seconds (60 at most), or until something happens: see `until`'}, until: {type: 'string', enum: ['news', 'waits', 'bought', 'evening', 'morning'], description: 'news: something is said; waits: somebody has nothing to do; bought: what is set aside is there'},
-                            colours: {type: 'boolean', description: 'Shows whose is what on the field'}, list: {type: 'boolean', description: 'Shows the 500 biggest companies'}, speed: {type: 'number', description: '0 is a break, 1 is normal. Ask before you change it'},
+                            say: {...words, description: 'A short sentence beside your cursor, in the language of the person. It is said before the step is done'}, why: {type: 'string', maxLength: 200, description: 'Why you do this now, in one or two short sentences. It stands in the explanation'},
+                            tap: {...where, description: 'A click: the name of a button or a thing as `look` tells it, or a point [x, y] of the page'}, right: {type: 'boolean', description: 'With `tap`: the right button. It sends those who are selected there'}, write: {type: 'string', description: 'With `tap` on a text field or a slider: what to put in'},
+                            look: {...where, description: 'Moves the view: to a thing by its name, also one from `elsewhere`, or to a point of the page'}, zoom: {type: 'number', description: 'With `look`: so many metres from top to bottom (20 near, 60 usual, 200 all)'}, point: {...where, description: 'Your cursor goes there and presses nothing: to show something'},
+                            follow: {type: 'string', description: 'The view goes along with somebody, for `wait` seconds'}, wait: {type: 'number', description: 'So many seconds (45 at most)'}, until: {type: 'string', enum: ['news', 'next', 'waits'], description: 'With `wait`: ends it as soon as something is said, as soon as the game wants something else, or when one of your people has nothing to do'},
                         },
                     },
                 },
             }, o => this._inTurn(() => this._does(Array.isArray(o.steps) ? o.steps : [o]))),
             tool('/ask', 'Asks the person something beside your cursor, with two to four answers to click. Returns the answer, or none after `seconds` (60).', {text: words, options: {type: 'array', items: {type: 'string'}, minItems: 2, maxItems: 4}, seconds: {type: 'number'}}, async({text = '', options = ['Yes', 'No'], seconds = 60}) => {
-                if (isHidden()) return {answer: null, why: 'The person does not look at the page. Ask in the chat.'}
+                if (!await this._looks()) return {answer: null, why: AWAY}
                 this._notes(String(text))
                 return {answer: await this._hand.ask(String(text), options.map(String), Math.max(5, Math.min(120, seconds))) ?? null}
             }),
+            tool('/state', 'The company in numbers: time, stock, all of the people and what they wait for, offices, stands, scrap heaps, customers, what can be bought. For when they ask how things are, or why. Only what the player can know.', {}, () => this._table.screen().menu ? {note: 'A menu is open: the game is not on the screen now.'} : {...stateReport(this._table.game()), ...this._since()}),
+            tool('/screenshot', 'A picture of the screen, as a data URL: the field as it is, and a plain drawing of the windows and buttons over it. `look` is faster and says more: use this to see how something looks.', {max: {type: 'number', description: 'Longest side in pixels (900)'}}, o => this._shot(o)),
         ]
     }
     /** One call after the other: there is only one hand */
@@ -204,7 +205,7 @@ export class Ai {
         return next
     }
 
-    /** What happened since the last answer, and what is at hand */
+    /** What happened since the last answer */
     private _since() {
         if (this._sales.n) {
             this._news.push({n: ++this._count, text: `Sold ${this._sales.n} for ${this._sales.cash} cash.`})
@@ -214,45 +215,44 @@ export class Ai {
         this._told = this._count
         return news.length ? {news} : {}
     }
-    private _brief() {
+    /** The line at the top of the screen */
+    private _top() {
         const g = this._table.game(), hour = hourOf(g), place = rankOf(sizeOf(g))
         return {clock: `${Math.floor(hour)}:${String(Math.floor(hour % 1 * 60)).padStart(2, '0')}`, part: PHASES[phaseAt(hour)].name.toLowerCase(), cash: Math.floor(amount(g.you.has, 'money')), ...Object.fromEntries(STUFF.map(k => [k, stockOf(g, k)])), [g.age ? 'desktops' : 'computers']: inStock(g) + onStands(g), place: place ? `No. ${place}` : 'not in the top 500'}
     }
-    private _look() {
-        const g = this._table.game(), {view} = this._table, s = this._table.screen(), {top, bottom} = this._table.room(), mouse = this._table.mouse(), page = (o: Thing) => view.page(o.x, o.y, o.high)
-        const near = thingsOf(g).map(o => ({o, p: page(o)})).filter(({o, p}) => p.x > 0 && p.x < innerWidth && p.y > top * 0.6 && p.y < innerHeight - bottom * 0.8 && !(o.kind === 'person' && o.says.includes('At home until')))
-        const under = mouse && near.map(({o, p}) => ({o, d: Math.hypot(p.x - mouse.x, p.y - mouse.y)})).sort((a, b) => a.d - b.d)[0]
+    /** What one sees at the first glance: also the answer after each step */
+    private _glance() {
+        const s = this._table.screen(), all = windows()
         return {
-            person: {
-                looksAtThePage: !isHidden(), lastDidSomething: this._table.touched() < 0 ? 'nothing yet' : `${Math.round((performance.now() - this._table.touched()) / 1000)} seconds ago`, ...mouse ? {mouse: [Math.round(mouse.x), Math.round(mouse.y)], ...under && under.d < 90 ? {mouseNear: under.o.id} : {}} : {},
-                ...s.selected.length ? {hasSelected: s.selected} : {}, ...s.looksAt ? {looksAt: s.looksAt} : {},
-            },
-            screen: {
-                size: [innerWidth, innerHeight], ...s.menu ? {menu: s.menu, note: 'The game stands still while a menu is open.'} : {}, ...s.open.length ? {open: s.open} : {}, buttons: s.buttons, ...s.goal ? {nextGoal: s.goal} : {}, line: s.line, speed: s.speed,
-                view: {middle: [Math.round(view.x), Math.round(view.y)], metresFromTopToBottom: Math.round(view.zoom)},
-            },
-            // the nearest to the middle first
-            things: near.sort((a, b) => Math.hypot(a.p.x - innerWidth / 2, a.p.y - innerHeight / 2) - Math.hypot(b.p.x - innerWidth / 2, b.p.y - innerHeight / 2)).slice(0, 40).map(({o, p}) => ({id: o.id, is: o.says, page: [Math.round(p.x), Math.round(p.y)], field: [Math.round(o.x / 1000), Math.round(o.y / 1000)]})),
-            now: this._brief(), ...this._since(),
+            ...all.length ? {inFront: {window: all[0].id, says: all[0].text}} : {}, ...all.length > 1 ? {windowsBehind: all.slice(1).map(o => o.id)} : {},
+            ...s.menu ? {} : {...s.next ? {next: s.next} : {}, says: s.says, ...s.selected.length ? {selected: s.selected} : {}, ...s.looksAt ? {lookedAt: s.looksAt} : {}, top: this._top()},
         }
     }
-    private async _shot({names, max = 900}: {names?: boolean, max?: number}) {
-        const {view} = this._table, url = await view.shot(), img = new Image()
-        await new Promise((resolve, reject) => Object.assign(img, {onload: resolve, onerror: reject, src: url}))
-        const k = Math.min(1, Math.max(200, Math.min(1600, max)) / Math.max(img.width, img.height)), out = Object.assign(document.createElement('canvas'), {width: Math.round(img.width * k), height: Math.round(img.height * k)}), pen = out.getContext('2d')!
-        pen.drawImage(img, 0, 0, out.width, out.height)
-        if (names) {
-            const by = out.width / innerWidth
-            pen.font = '700 13px sans-serif'
-            for (const o of thingsOf(this._table.game())) {
-                const p = view.page(o.x, o.y, o.high), wide = pen.measureText(o.id).width + 8
-                if (p.x < 0 || p.x > innerWidth || p.y < 0 || p.y > innerHeight) continue
-                pen.fillStyle = o.kind === 'person' ? '#0f8a8d' : '#10201f'
-                pen.fillRect(p.x * by - wide / 2, p.y * by - 9, wide, 18)
-                pen.fillStyle = '#fff'
-                pen.fillText(o.id, p.x * by - wide / 2 + 4, p.y * by + 5)
-            }
+    private _look() {
+        const s = this._table.screen(), {mouse, did} = this._person, all = thingsOf(this._table.game()).filter(o => !(o.kind === 'person' && o.says.includes('At home until'))), on = s.menu ? [] : all.map(o => ({o, p: this._pageOf(o)})).filter(({p}) => this._isField(document.elementFromPoint(p.x, p.y)))
+        const near = mouse && on.map(({o, p}) => ({o, d: Math.hypot(p.x - mouse.x, p.y - mouse.y)})).sort((a, b) => a.d - b.d)[0], button = mouse && document.elementFromPoint(mouse.x, mouse.y)?.closest('button')
+        return {
+            person: {
+                looksAtThePage: !isHidden(), lastDidSomething: did < 0 ? 'nothing yet' : `${Math.round((performance.now() - did) / 1000)} seconds ago`,
+                ...mouse ? {mouse: round(mouse), ...button ? {mouseOn: controls().find(o => o.el === button)?.id} : near && near.d < 90 ? {mouseNear: near.o.id} : {}} : {},
+            },
+            page: [innerWidth, innerHeight], ...this._glance(),
+            buttons: controls().map(({id, el, kind, text, at, of, on: isOn, off, value}) => {
+                const about = this._aboutControl(el)
+                return {id, ...kind === 'button' ? {} : {kind}, ...text && plain(text) !== plain(id) ? {reads: text} : {}, ...about && about.kind !== 'select' ? {is: about.text} : {}, ...isOn ? {on: true} : {}, ...off ? {notNow: true} : {}, ...value === undefined ? {} : {value}, ...of ? {in: of} : {}, at: round(at)}
+            }),
+            ...s.menu ? {} : {
+                things: on.slice(0, 45).map(({o, p}) => ({id: o.id, is: o.says, at: round(p)})), elsewhere: all.filter(o => !on.some(k => k.o === o)).map(o => o.id).slice(0, 60), metresFromTopToBottom: Math.round(this._table.view.zoom),
+            },
+            ...this._since(),
         }
+    }
+    private async _shot({max = 900}: {max?: number}) {
+        const url = await this._table.view.shot(), img = new Image()
+        await new Promise((resolve, reject) => Object.assign(img, {onload: resolve, onerror: reject, src: url}))
+        const k = Math.min(1, Math.max(300, Math.min(1600, max)) / Math.max(innerWidth, innerHeight)), out = Object.assign(document.createElement('canvas'), {width: Math.round(innerWidth * k), height: Math.round(innerHeight * k)}), pen = out.getContext('2d')!
+        pen.drawImage(img, 0, 0, out.width, out.height)
+        sketch(pen, k)
         return {width: out.width, height: out.height, image: out.toDataURL('image/jpeg', 0.8)}
     }
 
@@ -263,289 +263,242 @@ export class Ai {
         this.said.length = Math.min(this.said.length, 12)
         this.changed()
     }
+    private async _sleep(seconds: number, enough: () => boolean = () => false): Promise<boolean> {
+        for (const end = performance.now() + seconds * 1000; performance.now() < end;) {
+            if (enough()) return true
+            await new Promise(resolve => setTimeout(resolve, Math.min(150, end - performance.now())))
+        }
+        return enough()
+    }
+    /** The person looks at the page, or comes back to it in a moment */
+    private async _looks(): Promise<boolean> {
+        return !isHidden() || this._sleep(40, () => !isHidden())
+    }
     private async _does(steps: Step[]) {
+        if (!await this._looks()) return {did: [], notDone: AWAY}
         this._hand.acting = true
-        const did: string[] = [], began = performance.now()
+        const did: string[] = [], began = performance.now(), time = {read: 0}, reads = (ms: number) => void (time.read += ms)
         try {
-            for (const [i, step] of steps.slice(0, 12).entries()) {
+            for (const [i, step] of steps.slice(0, 8).entries()) {
                 if (!this._session) return {did, stopped: 'The person ended this.'}
-                const {menu} = this._table.screen()
-                if (menu) {
-                    did.push(`Not done: the person has a menu open (${menu}), and the game stands still.`)
+                if (isHidden()) {
+                    did.push(`Not done: ${AWAY}`)
                     break
                 }
-                if (performance.now() - began > 100000) {
+                if (performance.now() - began - time.read > 80000) {
                     did.push(`${steps.length - i} steps are left: that was enough for one call.`)
                     break
                 }
                 if (step.say) {
-                    this._hand.say(String(step.say))
-                    this._notes(String(step.say).slice(0, 140))
+                    const text = String(step.say).slice(0, 140)
+                    this._hand.say(text)
+                    this._notes(text)
+                    // first the words, then what they are about: as long as one needs to read them
+                    await this._sleep(Math.min(5, 1.2 + text.length * 0.045))
                 }
                 try {
-                    did.push(await this._step(step))
-                    await this._carriedOut()
+                    did.push(await this._step(step, reads))
                 } catch (e: any) {
                     did.push(`Not done: ${e?.message ?? e}`)
+                    // what comes after it counted on it
+                    if (i < steps.length - 1) did.push('The steps after it are not done either.')
+                    break
                 }
             }
         } finally {
             this._hand.acting = false
             this._hand.follow()
-            this._table.ghost()
+            this._table.hold(false)
         }
-        return {did, now: this._brief(), ...this._since(), ...isHidden() ? {note: 'The person does not look at the page. The game goes on only while you wait.'} : {}}
+        return {did, screen: {...this._glance(), buttons: controls().map(o => o.id)}, ...this._since()}
     }
-    /** Time passes: as it does on the screen, or at once when nobody looks */
-    private async _sleep(seconds: number, enough: () => boolean = () => false): Promise<boolean> {
-        for (let left = seconds; left > 0;) {
-            if (enough()) return true
-            const part = Math.min(left, 0.2)
-            if (isHidden()) {
-                this._table.pass(part)
-                if (Math.round(left * 5) % 25 === 0) await new Promise(resolve => setTimeout(resolve, 0))
-            } else await new Promise(resolve => setTimeout(resolve, part * 1000))
-            left -= part
-        }
-        return enough()
+    private _isField(el: Element | null) {
+        return el === this._table.view.viewer.canvas
     }
-    /** Orders are carried out in the next moment of the game: then the next step can go on from there */
-    private async _carriedOut() {
-        const {tick} = this._table.game()
-        await this._sleep(1.5, () => this._table.game().tick > tick + 1)
+    /** A thing on the page. People walk: always where they are now */
+    private _pageOf(thing: Thing): Point {
+        const p = this._fieldOf(thing)
+        return this._table.view.page(p.x, p.y, thing.high)
     }
-    private _where(at: Where): {id: string, thing?: Thing, field: () => Point, page: () => Point} {
-        const {view} = this._table
-        if (Array.isArray(at)) {
-            const p = {x: Number(at[0]) * 1000, y: Number(at[1]) * 1000}
-            if (!Number.isFinite(p.x + p.y)) throw new Error('a place is [x, y] in metres.')
-            return {id: `${Math.round(at[0])}, ${Math.round(at[1])}`, field: () => p, page: () => view.page(p.x, p.y, 0)}
-        }
-        const thing = thingAt(this._table.game(), String(at))
-        if (!thing) throw new Error(`nobody knows "${at}". Use a name from look or state.`)
-        // people walk: always where they are now
-        const now = () => {
-            const g = this._table.game()
-            return thing.kind !== 'person' ? thing : thing.at === undefined ? g.you : g.workers.find(w => w.id === thing.at) ?? thing
-        }
-        return {id: thing.id, thing, field: () => ({x: now().x, y: now().y}), page: () => view.page(now().x, now().y, thing.high)}
-    }
-    /** Those who are meant: names, or "a builder", rather one who has nothing to do */
-    private _who(who: Step['who']): {u: Doer, id: string}[] {
+    private _fieldOf(thing: Thing): Point {
         const g = this._table.game()
-        return (Array.isArray(who) ? who : [who ?? 'you']).map(name => {
-            const any = /^(?:a|an|any|one) (.+?)s?$/i.exec(name.trim())?.[1].toLowerCase()
-            if (any) {
-                const all = g.workers.filter(w => roleOf(w) === any || any === 'worker'), w = all.find(o => !o.job && !o.path.length && !o.away) ?? all[0] as Worker | undefined
-                if (!w) throw new Error(`there is no ${any}.`)
-                return {u: w, id: w.name}
-            }
-            const {thing, id} = this._where(name)
-            if (thing?.kind !== 'person') throw new Error(`"${name}" is not one of your people.`)
-            return {u: thing.at === undefined ? g.you : g.workers.find(w => w.id === thing.at)!, id}
-        })
+        return thing.kind !== 'person' ? thing : thing.at === undefined ? g.you : g.workers.find(w => w.id === thing.at) ?? thing
     }
-    /** The cursor goes there and presses, with the view along when that is needed */
-    private async _press(at: ReturnType<Ai['_where']>, zoom?: number) {
-        await this._hand.bring(at.field, zoom)
-        await this._hand.to(at.page)
-        await this._hand.click()
-    }
-    private async _pressButton(what: string): Promise<boolean> {
-        const el = this._table.button(what)
-        if (!el) return false
-        const middle = () => {
-            const r = el.getBoundingClientRect()
-            return {x: r.left + r.width / 2, y: r.top + r.height / 2}
+    /** A button or a thing with this name, or a point of the page */
+    private _target(at: Where): Target {
+        if (Array.isArray(at)) {
+            const p = {x: Number(at[0]), y: Number(at[1])}
+            if (!(p.x >= 0 && p.y >= 0 && p.x < innerWidth && p.y < innerHeight)) throw new Error(`a point is [x, y] of the page, and that is ${innerWidth} wide and ${innerHeight} high.`)
+            const el = document.elementFromPoint(p.x, p.y), control = controls().find(o => o.el.contains(el))
+            return {id: control?.id ?? round(p).join(', '), page: () => p, isAt: () => true, control}
         }
-        await this._hand.to(middle)
-        await this._hand.click()
-        return true
+        const name = plain(String(at)), all = controls(), control = all.find(o => plain(o.id) === name), thing = control ? undefined : thingAt(this._table.game(), String(at))
+        if (thing) return {id: thing.id, thing, page: () => this._pageOf(thing), isAt: el => this._isField(el), bring: () => this._fieldOf(thing)}
+        const like = control ?? all.find(o => plain(o.id).startsWith(name)) ?? all.find(o => plain(o.text).includes(name))
+        if (!like) throw new Error(`there is no "${at}" on the screen. ${windows().length ? `"${windows()[0].id}" lies in front: what it covers one cannot press.` : 'Look again: it may have another name now.'}`)
+        // it may have moved, or be drawn again meanwhile
+        const el = () => like.el.isConnected ? like.el : controls().find(o => o.id === like.id)?.el
+        return {
+            id: like.id, control: like, isAt: hit => !!hit && !!el()?.contains(hit), page: () => {
+                const e = el()
+                return e && pressAt(e) || like.at
+            },
+        }
+    }
+    /** The same, and it may take a moment until it is there: a menu that opens, a stand that was just bought */
+    private async _awaits(at: Where): Promise<Target> {
+        let to: Target | undefined
+        const finds = () => {
+            try {
+                to = this._target(at)
+            } catch {
+                return false
+            }
+            return true
+        }
+        await this._sleep(3, finds)
+        return to ?? this._target(at)
+    }
+    /** The cursor goes there, with the view along when that is needed. Whatever covers it is in the way, as for everybody */
+    private async _goes(to: Target, zoom?: number) {
+        if (to.bring) {
+            const {menu} = this._table.screen()
+            if (menu) throw new Error(`the menu is in front of the game (${windows()[0]?.id}), and the game stands still.`)
+            await this._hand.bring(to.bring, zoom)
+        }
+        await this._hand.to(to.page)
+        const p = to.page(), {el, name} = inFront(p)
+        if (p.x < 0 || p.y < 0 || p.x > innerWidth || p.y > innerHeight) throw new Error(`"${to.id}" is not on the screen: the person moves the view just now.`)
+        if (!to.isAt(el)) throw new Error(`"${to.id}" is behind "${name || 'something'}". ${windows().length ? 'Close that window first, if the person does not need it.' : 'Move the view, or tap another point.'}`)
     }
 
-    private async _step(o: Step): Promise<string> {
-        const {_hand: hand, _table: table} = this, g = table.game()
-        if (o.role !== undefined && o.buy === undefined) return this._role(o)
-        if (o.buy !== undefined || o.bigger !== undefined) return this._buys(o)
-        if (o.cancel) {
-            if (!g.saving) return 'Nothing was set aside.'
-            table.order({type: 'drop'})
-            return 'Nothing is set aside any more.'
-        }
-        if (o.go !== undefined) {
-            const all = this._who(o.who), to = this._where(o.go)
-            if (!isFound(g, {...to.field(), w: 1, h: 1}) && to.thing) throw new Error('nobody knows that place yet.')
-            if (all[0].u.away) throw new Error(`${all[0].id} is at home until the morning.`)
-            await this._press(this._where(all[0].id))
-            await this._press(to)
-            all.forEach(({u, id}, i) => table.order({type: 'go', x: to.field().x + i % 3 * 1100, y: to.field().y + 3000 + Math.floor(i / 3) * 1100, ...id === 'you' ? {} : {who: (u as Worker).id}}))
-            return `${all.map(p => p.id).join(', ')} on the way to ${to.id}.`
-        }
-        if (o.explore !== undefined) return this._explores(o)
-        if (o.follow !== undefined) {
-            const at = this._where(o.follow)
-            await hand.bring(at.field, o.zoom)
-            void hand.to(at.page)
-            hand.follow(at.field)
-            await this._sleep(Math.max(1, Math.min(40, o.seconds ?? 8)))
-            hand.follow()
-            return `Went along with ${at.id}.`
-        }
-        if (o.look !== undefined) {
-            if (o.look === 'home' || o.look === 'all') {
-                if (hand.isTheirs) return 'The view stayed: the person moves it just now.'
-                const home = thingAt(g, 'office 1')!, at = o.look === 'home' ? {x: home.x, y: home.y} : {x: 190000, y: 100000}
-                await hand.bring(() => at, o.zoom ?? (o.look === 'home' ? 45 : 215))
-                return `The view shows ${o.look === 'home' ? 'your land' : 'all of the field'}.`
+    /** What this button does, as the game tells it */
+    private _aboutControl(el: Element): About | undefined {
+        return aboutButton(this._table.game(), el.closest<HTMLElement>('[data-id], [data-do]')?.dataset ?? {}, !!this._table.screen().looksAt)
+    }
+    /**
+     * The first time that something is done: the game stands still, the cursor is at it, and one reads what it is and why. It goes on with a button.
+     * Returns how long that took (ms)
+     */
+    private async _explains({kind, title, text, always}: About, why: string | undefined, el?: Element): Promise<number> {
+        if (!always && (this._isQuiet || this._explained.has(kind))) return 0
+        this._table.hold(true)
+        el?.classList.add('shown')
+        const from = performance.now(), answer = await this._hand.explain(title, `${text}${why ? ` ${String(why).slice(0, 200)}` : ''}`)
+        el?.classList.remove('shown')
+        this._table.hold(false)
+        if (!answer) throw new Error(`the person has not answered the explanation of "${title}" yet. Ask them in the chat.`)
+        if (answer === 'no') throw new Error(`the person does not want this now (${title}). Ask them what they would rather do.`)
+        this._explained.add(kind)
+        if (answer === 'quiet') this._isQuiet = true
+        return performance.now() - from
+    }
+
+    private async _step(o: Step, reads: (ms: number) => void): Promise<string> {
+        const {_hand: hand, _table: table} = this
+        if (o.tap !== undefined) {
+            const to = await this._awaits(o.tap), {pointer, selected} = table.screen(), field = !to.control && this._isField(inFront(to.page()).el)
+            await this._goes(to)
+            const about = to.control ? this._aboutControl(to.control.el) : to.thing || field ? aboutField(to.thing, selected.length > 0, !!o.right) : undefined
+            // what the game itself shows there, before one clicks
+            const leave = pointer === 'mouse' ? hover(to.page()) : () => undefined
+            try {
+                await this._sleep(0.35)
+                if (about) reads(await this._explains(about, o.why, to.control?.el))
+                // the person had time to do something else
+                await this._goes(to)
+                await hand.click()
+                press(to.page(), {pointer, right: o.right && pointer === 'mouse'})
+                if (o.write !== undefined) {
+                    const c = to.control
+                    if (!c || c.kind !== 'text field' && c.kind !== 'slider') throw new Error(`one cannot write into "${to.id}".`)
+                    fill(c.el, String(o.write).slice(0, 60))
+                }
+            } finally {
+                leave()
             }
-            const at = this._where(o.look), went = await hand.bring(at.field, o.zoom)
-            await hand.to(at.page)
-            return went ? `The view shows ${at.id}.` : 'The view stayed: the person moves it just now.'
+            // time to see what came of it
+            await this._sleep(1)
+            return `Tapped "${to.id}"${o.right ? ' with the right button' : ''}${o.write === undefined ? '' : ` and wrote "${String(o.write).slice(0, 60)}"`}.`
+        }
+        if (o.look !== undefined || o.zoom !== undefined || o.follow !== undefined) {
+            if (table.screen().menu) throw new Error('the menu is in front of the game.')
+            const {view} = table, at = o.follow ?? o.look, to = at === undefined ? undefined : await this._awaits(at)
+            // a point of the page is a place of the field: the one that is there now
+            const spot = to && !to.bring ? view.ground(to.page().x, to.page().y) : {x: view.x * 1000, y: (view.y - view.zoom * 0.08) * 1000}, there = to?.bring ?? (() => spot)
+            const went = await hand.bring(there, o.zoom ?? (to?.bring ? undefined : view.zoom))
+            table.looked()
+            if (to) void hand.to(() => view.page(there().x, there().y, to.thing?.high ?? 0))
+            if (o.follow !== undefined) {
+                hand.follow(there)
+                await this._sleep(Math.max(2, Math.min(45, o.wait ?? 8)))
+                hand.follow()
+                return `Went along with ${to!.id}.`
+            }
+            await this._sleep(0.8)
+            return went ? `The view shows ${to?.id ?? 'it'}.` : 'The view stayed: the person moves it just now.'
         }
         if (o.point !== undefined) {
-            const at = this._where(o.point)
-            await hand.bring(at.field, o.zoom)
-            await hand.to(at.page)
-            await this._sleep(0.6)
-            return `The cursor is at ${at.id}.`
+            const to = await this._awaits(o.point)
+            await this._goes(to)
+            await this._sleep(1.2)
+            return `Your cursor is at "${to.id}".`
         }
         if (o.wait !== undefined || o.until !== undefined) return this._waits(o)
-        if (o.colours !== undefined || o.list !== undefined) {
-            await this._pressButton(o.colours !== undefined ? 'colours' : 'place')
-            if (o.colours !== undefined) table.colours(!!o.colours)
-            else table.list(!!o.list)
-            return o.colours ?? o.list ? 'It is open.' : 'It is closed.'
-        }
-        if (o.speed !== undefined) {
-            table.speed(Math.max(0, Math.min(8, Number(o.speed) || 0)))
-            return `The speed is ${table.screen().speed}.`
-        }
-        if (o.say) {
-            await this._sleep(Math.min(3, 0.8 + String(o.say).length * 0.03))
-            return 'Said.'
-        }
-        throw new Error('this step has no action. See tools.json for what there is.')
+        if (o.say) return 'Said.'
+        throw new Error('this step has nothing to do. See tools.json for what there is.')
     }
-    private async _role({role = '', who, at}: Step): Promise<string> {
-        const g = this._table.game(), all = this._who(who), k = Object.keys(ROLES).find(id => id === role.toLowerCase() || ROLES[id as RoleId].name.toLowerCase() === role.toLowerCase()) as RoleId | undefined, place = at === undefined ? undefined : this._where(at), t = place?.thing
-        if (!k && role !== 'none') throw new Error(`there is no role "${role}". There are ${Object.keys(ROLES).join(', ')}.`)
-        if (k && (ROLES[k].age ?? 0) > g.age) throw new Error(`a ${ROLES[k].name.toLowerCase()} comes with a later age.`)
-        if (t && (t.theirs || {collector: 'heap', seller: 'stand', layer: 'building', builder: 'office'}[k!] !== t.kind)) throw new Error(`a ${k} does not work at ${t.id}.`)
-        const index = !t || k === 'builder' ? undefined : t.kind === 'building' ? ROUTE_OF[HOUSES[t.at!].people[0]] : t.at
-        await this._press(this._where(all[0].id))
-        if (place) await this._press(place)
-        all.forEach(({u, id}, i) => this._table.order({type: 'role', role: k, at: k === 'seller' && i ? undefined : index, ...id === 'you' ? {} : {who: (u as Worker).id}}))
-        return `${all.map(p => p.id).join(', ')}: ${k ?? 'no role'}${place ? ` at ${place.id}` : ''}.`
-    }
-    private async _buys({buy, bigger, at, role}: Step): Promise<string> {
-        const g = this._table.game(), {_hand: hand, _table: table} = this, plain = (buy ?? '').toLowerCase().replace(/^(?:a|an|the) /, '').trim()
-        if (bigger !== undefined) {
-            const to = this._where(bigger), {thing} = to
-            if (!thing || thing.theirs || thing.kind !== 'stand' && thing.kind !== 'office') throw new Error('only your stands and offices get bigger.')
-            const no = whyNot(g, thing.kind, thing.at)
-            if (no) throw new Error(no)
-            const lacks = lacksFor(g, thing.kind, thing.at)
-            await this._press(to)
-            table.order({type: 'buy', what: thing.kind, at: thing.at})
-            return Object.keys(lacks).length ? `Set aside for a bigger ${thing.id}. Missing: ${JSON.stringify(lacks)}.` : `${thing.id} is bigger now.`
-        }
-        const what = goodsOf(g).find(k => k === plain || k === 'age' && /age/.test(plain) || (RESOURCES as Record<string, {name: string}>)[k]?.name.toLowerCase() === plain) ?? (plain === 'worker' ? 'worker' : undefined)
-        if (!what) throw new Error(`nobody sells "${buy}". You can buy ${goodsOf(g).map(k => k === 'age' ? 'next age' : k).join(', ')}.`)
-        const no = whyNot(g, what)
-        if (no) throw new Error(no)
-        const lacks = lacksFor(g, what), later = Object.keys(lacks).length ? ` Its material is set aside. Missing: ${JSON.stringify(lacks)}.` : ''
-        if (what === 'stand' || what === 'office') {
-            const chosen = at === undefined ? what === 'stand' ? siteFor(g) : MEADOWS.filter(p => isSeen(g, p) && canPlace(g, p.x, p.y, 'office'))[0] : undefined
-            if (at === undefined && !chosen) throw new Error(`no good place is known for ${what === 'stand' ? 'a stand' : 'an office'}. Explore first.`)
-            const to = this._where(chosen ? [chosen.x / 1000, chosen.y / 1000] : at!), p = to.field()
-            if (!isSeen(g, p)) throw new Error('nobody has seen that place yet.')
-            if (!canPlace(g, p.x, p.y, what)) throw new Error(`${what === 'stand' ? 'a stand' : 'an office'} does not fit there. See goodPlaces in state.`)
-            await hand.bring(to.field)
-            table.ghost(p, what)
-            await hand.to(to.page)
-            await this._sleep(0.35)
-            await hand.click()
-            table.ghost()
-            table.order({type: 'buy', what, x: p.x, y: p.y})
-            await this._carriedOut()
-            return later ? `A place for ${what === 'stand' ? 'a stand' : 'an office'} at ${to.id}.${later}` : `${what} ${g[`${what}s`].length} is at ${to.id}.${what === 'stand' ? ' It needs a seller.' : ''}`
-        }
-        await this._pressButton(what)
-        table.order({type: 'buy', what: what as Good})
-        if (what !== 'worker') return later ? `Not yet.${later}` : `Bought: ${what === 'age' ? 'the next age' : what}.`
-        const had = g.workers.length
-        await this._sleep(2, () => g.workers.length > had)
-        const w = g.workers[g.workers.length - 1]
-        if (g.workers.length === had) throw new Error('nobody came.')
-        return `${w.name} works for you now.${role ? ' ' + await this._role({role, who: w.name, at}) : ' They need a role.'}`
-    }
-    private async _explores({who, explore = 20, zoom}: Step): Promise<string> {
-        const [{u, id}] = this._who(who), {_hand: hand, _table: table} = this, at = this._where(id), was = new Set(thingsOf(table.game()).map(o => o.id)), isDay = () => phaseAt(hourOf(table.game())) === 0
-        if (u.away || !isDay()) throw new Error('the work is over for today.')
-        await this._press(at, zoom)
-        hand.follow(at.field)
-        let to: Point | undefined
-        const next = () => {
-            if (u.path.length) return !isDay()
-            to = unknown(table.game(), u)
-            if (to) table.order({type: 'go', ...to, ...id === 'you' ? {} : {who: (u as Worker).id}})
-            return !to || !isDay()
-        }
-        const ended = await this._sleep(Math.max(3, Math.min(60, explore)), next), found = thingsOf(table.game()).filter(o => !was.has(o.id)).map(o => `${o.id} (${o.says})`)
-        hand.follow()
-        return `${found.length ? 'Found: ' + found.slice(0, 12).join('; ') + '.' : 'Nothing new yet.'}${ended ? to ? ' The work is over.' : ' All of it is seen.' : ''}`
-    }
-    private async _waits({wait = 30, until}: Step): Promise<string> {
-        const g = () => this._table.game(), from = this._count, phase = () => phaseAt(hourOf(g())), was = phase(), idle = () => g().workers.find(w => w.role && !w.job && !w.path.length && !w.away)
+    private async _waits({wait = 20, until}: Step): Promise<string> {
+        const g = () => this._table.game(), from = this._count, {next, menu} = this._table.screen(), idle = () => g().workers.find(w => w.role && !w.job && !w.path.length && !w.away)
+        if (menu) throw new Error('the menu is open: the game stands still, and nothing comes.')
         let since = 0
-        const enough = () => {
+        const came = await this._sleep(Math.max(0.2, Math.min(45, wait)), () => {
             // a moment without work is nothing
-            since = until === 'waits' && idle() ? since + 0.2 : 0
-            return until === 'news' ? this._count > from : until === 'waits' ? since > 3 : until === 'bought' ? !g().saving : until === 'evening' ? phase() > 0 : until === 'morning' ? was > 0 ? phase() === 0 : false : false
-        }
-        const came = await this._sleep(Math.max(0.2, Math.min(60, wait)), enough), w = idle()
-        return until ? came ? until === 'waits' && w ? `${w.name} waits: ${saysOf(g(), w)}` : `It is so: ${until}.` : `Waited ${wait} seconds, and "${until}" did not come.` : `Waited ${wait} seconds.`
+            since = until === 'waits' && idle() ? since + 1 : 0
+            return until === 'news' ? this._count > from : until === 'next' ? this._table.screen().next !== next : since > 20
+        })
+        const w = idle()
+        return came ? until === 'waits' && w ? `${w.name} waits: ${saysOf(g(), w)}` : until === 'next' ? 'The game wants something else now.' : 'Something was said.' : `Waited ${wait} seconds.`
     }
 
-    /** What an AI reads first */
+    /** What an AI reads first. It says nothing about how one wins: the game says on the screen what it wants, and the two find out the rest */
     private _briefing() {
-        return `# Age of Internet: play with me
+        return `# Age of Internet: play it with me
 
-You play a strategy game together with a person, in their browser tab. It is like Age of Empires, with an internet company in place of an empire: you gather metal, wires and chips from scrap heaps, build computers, sell them at stands, connect homes, and grow from a garage in 1975 to one of the biggest companies.
+You sit beside a person at the same screen, like a friend, or like Jarvis. You have a cursor of your own there, with your name on it. The page is a strategy game in their browser tab. You two run one company in it.
 
-You two run ONE company. The person sees your cursor, what you do and what you say, and plays at the same time.
+**You play it to show it.** The person watches your cursor and wants to understand what happens and why. To win fast is not what counts.
 
-## How to play along
+**Find it out together.** You need not know this game. Everything there is to know is on the screen: \`next\` is what the game wants now, \`says\` is what it says, and each button has a text. When you do know something about games like this, use it, but the screen is right.
 
-1. \`POST /look\` tells you what the person sees, and \`POST /state\` how the company stands. Send \`{"by": "Claude"}\` (your name) with your calls: it is on your cursor.
-2. \`POST /do\` with a few steps, for example:
-   \`{"by": "Claude", "steps": [{"say": "Vito has nothing to do. Chips are what we need", "role": "collector", "who": "Vito", "at": "heap 4"}, {"say": "And a second stand, near the flats", "buy": "stand"}, {"buy": "worker", "role": "seller"}, {"wait": 20, "until": "news"}]}\`
-   It returns when all of it is done. An answer that takes longer than 5 seconds comes as a task: poll it.
-3. Read \`did\`, \`now\` and \`news\` in the answer, and go on. You need no screenshot for that: everything has a name.
+## How it goes
+
+1. \`POST /look\` with \`{"by": "Claude"}\` (your name). Read what is in front: a window lies over the game, and nothing behind it can be pressed. Close it first (it has a button for that), or do what it asks.
+2. Say hello, and what you see, in one short sentence.
+3. Is there a \`next\`? That is the objective. Do it with them, a step at a time. No \`next\`? Ask with \`POST /ask\` what they would like, and offer two or three things that you see on the screen.
+4. \`POST /do\` with one or two steps: say what you are about to do and why, then do it.
+   \`{"steps": [{"say": "The game wants a stand. I will open that", "tap": "Stand", "why": "Our computers are ready, and nobody can buy them yet."}]}\`
+   The answer has the screen afterwards. Read what the game says there, tell the person what came of it, and go on from that.
+5. An answer that takes longer than 5 seconds comes as a task: poll it.
+
+You can do whatever a hand can do there: buttons, menus, a new game, the settings, text fields (\`{"tap": "Your company", "write": "Acme"}\`), people and places on the field, the right button (\`"right": true\`: it sends those who are selected there), and move the view (\`look\`, \`zoom\`).
 
 ## Manners
 
-- **Say what you do, short**: one \`say\` for each change of plan, at most a short sentence, in the person's language. Not for every step, and nothing that one sees anyway.
-- **The person decides.** When they tell you something in the chat, do that first. For big things (all of the cash, the next age, another speed) ask with \`POST /ask\`, or in the chat.
-- They play too: look again before you act on something old. When they move the view it stays where they put it, for a few seconds.
-- When they say "this" or "here", \`/look\` says what is near their mouse, what is selected and what is on the screen.
-- Do not stop after one call when they asked you to play: go on with \`do\` until they say so, or ask what they want. Rather three calls of 15 seconds than one of 45: then you can still answer them.
-- When the page is hidden (\`looksAtThePage: false\`) the game goes on only while you wait.
+- **One thing at a time, and slowly.** First the words, then the click, then what came of it. Point at a thing (\`point\`) before you talk about it.
+- **The first time** that you do something of a kind, the game stands still and explains it to the person, with a button to go on. Give a \`why\` with it. When they press "Not this", ask what they would rather do.
+- **Let them play too.** Now and then: "Now you: tap Vito, then the heap". Then \`wait\` and \`look\` what they did. What they select and open is theirs: ask before you close it, unless it is in the way of what they asked for.
+- **They decide.** What they say in the chat comes first. Ask before anything big: a lot of cash, a new game, another speed.
+- When they say "this" or "here", \`look\` tells what is near their mouse and what is selected.
+- Say little, in their language, in plain words. Never talk about tools, JSON or coordinates.
+- When something is not done, the answer says why. Look at the screen, and tell them honestly.
+- They have asked you to play: go on after each call, until they say so or you have asked them something.
+- When they do not look at the page, nothing is done: they would miss it. Ask them to put the game beside the chat.
 - This link is a key to the game: do not show it to others, and do not write it into files.
-
-## The rules in short
-
-${rulesInShort()}
-
-## What is good
-
-- Keep collectors, builders and sellers in balance. \`waits\` and what is \`missing\` in the state say what is short.
-- Buy something as soon as it is useful: what is missing is set aside by itself.
-- Explore early (\`{"explore": 25}\` with "you"): customers and heaps with chips are in the city, over the bridges.
-- A stand sells more where many people live or walk past. In the third age connect buildings with many desktops first (\`worthConnecting\`).
 `
     }
 }
+const AWAY = 'the person does not look at the page now, and would miss it. Ask them in the chat to open the game, best beside the chat.'
 
 let loading: Promise<any> | undefined
 /** The runtime of Agent Socket, from the relay: the page and the relay have the same version that way. The same as @threepipe/plugin-agent-socket does it */

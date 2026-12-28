@@ -162,8 +162,6 @@ async function init() {
     const names = (i: number) => game.names[i]
     /** Somebody else who plays along, through a link */
     let ai = undefined as Ai | undefined
-    /** When you last moved the view or gave an order */
-    let touchedAt = -1e9
     const say = (text: string) => {
         ai?.hears(text)
         note = text
@@ -187,7 +185,6 @@ async function init() {
     const lookAt = (p: Point) => Object.assign(view, {x: p.x / 1000, y: p.y / 1000 + view.zoom * 0.08})
     /** By so many points of the page */
     const pan = (dx: number, dy: number) => {
-        touchedAt = performance.now()
         const a = view.ground(0, 0), b = view.ground(dx, dy)
         view.x -= (b.x - a.x) / 1000
         view.y -= (b.y - a.y) / 1000
@@ -195,7 +192,6 @@ async function init() {
     }
     /** Nearer or further, and what is under the pointer stays there */
     const zoomBy = (k: number, at?: Point) => {
-        touchedAt = performance.now()
         const p = at && view.ground(at.x, at.y)
         view.zoom = Math.max(9, Math.min(230, view.zoom * k))
         if (!at || !p) return
@@ -317,13 +313,13 @@ async function init() {
     }
     canvas.addEventListener('contextmenu', e => e.preventDefault())
     canvas.addEventListener('pointerdown', e => {
-        touchedAt = performance.now()
         sound.unlock()
         if (e.pointerType !== 'mouse') plays = 'touch'
         else if (isTouch()) plays = 'mouse'
         // from here on the keys are for the field again
         ;(document.activeElement as HTMLElement | null)?.blur?.()
-        canvas.setPointerCapture(e.pointerId)
+        // the cursor of an AI is no real pointer
+        if (e.isTrusted) canvas.setPointerCapture(e.pointerId)
         // on a Mac a click with ctrl is the right button. With the space bar held a drag moves the field
         const mouse = e.pointerType === 'mouse', button = mouse && e.ctrlKey ? 2 : e.button, p: Press = {x: e.clientX, y: e.clientY, fromX: e.clientX, fromY: e.clientY, moved: false, slack: mouse ? 6 : 12, boxes: mouse && !button && !space, button}
         if (!mouse) p.timer = window.setTimeout(() => {
@@ -892,8 +888,6 @@ async function init() {
             // what shall they be? That is the next question
             const w = game.workers[game.workers.length - 1]
             sound.play('won')
-            // whom somebody else hired they give a role: what you have selected stays
-            if (ai?.isActing) return say(`${w.name} works for you now.`)
             select([w.id])
             say(`${w.name} works for you now. What shall they be? Tap a picture.`)
         } else if (e === 'sold') {
@@ -1187,12 +1181,11 @@ async function init() {
     const goThere = (e: PointerEvent) => {
         const o = map.getBoundingClientRect(), a = (e.clientX - o.left) / o.width * map.width / scale + left, b = ((e.clientY - o.top) / o.height * map.height / scale + top) / SQUASH
         moved = true
-        touchedAt = performance.now()
         view.x = (a * cos + b * sin) / 1000
         view.y = (b * cos - a * sin) / 1000
     }
     map.onpointerdown = e => {
-        map.setPointerCapture(e.pointerId)
+        if (e.isTrusted) map.setPointerCapture(e.pointerId)
         goThere(e)
     }
     // the big map of a phone closes by itself
@@ -1370,7 +1363,9 @@ async function init() {
         if (game.you.busy && game.tick % 9 === 0) sound.play('click', 0.12)
     }
     /** So many seconds of yours go by. There are more ticks in each of them at another speed: the rules stay the same. When the work is over the time passes by */
+    let isHeld = false
     const passes = (dt: number) => {
+        if (isHeld) return 0
         const {times} = PHASES[phaseAt(hourOf(game))], fast = game.over ? 0 : menu.screen ? showing ? times : 0 : speed && Math.max(speed, Math.min(40, speed * times))
         owed += dt * fast
         while (owed >= 1 / TICKS) {
@@ -1403,34 +1398,24 @@ async function init() {
     // ── an AI that plays along ───────────────────────────────────────────────────────────────────────────────────────
     const friend = $('friend'), aiButton = $('aiButton')
     ai = new Ai({
-        game: () => game, view, order: o => void queue.push(o), pass: seconds => void passes(seconds), touched: () => touchedAt,
+        game: () => game, view, hold: on => void (isHeld = on), looked: () => void (moved = true),
         room: () => ({top: $('top').getBoundingClientRect().bottom, bottom: innerHeight - $('deck').getBoundingClientRect().top}),
         screen: () => ({
-            ...menu.screen ? {menu: menu.screen} : {}, open: [...list.hidden ? [] : ['the 500 biggest companies'], ...legend.hidden ? [] : ['the colours: whose is what'], ...placing ? [`a place for ${placed === 'stand' ? 'a stand' : 'an office'}, which is not chosen yet`] : []],
-            selected: chosen().map(k => k === 'you' ? k : nameOf(k)), ...looks ? {looksAt: `${looks.what} ${looks.at + 1}`} : {}, buttons: [...panel.querySelectorAll('button span')].map(o => o.textContent ?? ''),
-            ...$('goal').hidden ? {} : {goal: $('goal').textContent?.replace(/^Next\s*/, '') ?? ''}, line: line.textContent ?? '', speed, colours: !!view.colours,
+            ...menu.screen ? {menu: menu.screen} : {}, selected: chosen().map(k => k === 'you' ? k : nameOf(k)), ...looks ? {looksAt: `${looks.what} ${looks.at + 1}`} : {}, ...$('goal').hidden ? {} : {next: $('goal').textContent?.replace(/^Next\s*/, '') ?? ''},
+            says: line.textContent ?? '', pointer: isTouch() ? 'touch' : 'mouse',
         }),
-        button: what => {
-            const el = what === 'colours' ? coloursEl : what === 'place' ? placeEl : what === 'worker' ? crew.querySelector('[data-id=worker]') : isNobody() && !looks ? panel.querySelector(`[data-id="${what}"]`) : null
-            return el && (el as HTMLElement).offsetParent !== null ? el : null
-        },
-        ghost: (at, what = 'stand') => {
-            if (!placing) view.ghost(at, true, what)
-        },
-        colours: on => on !== !!view.colours && colours(on), list: on => {
-            if (on && view.colours) colours(false)
-            list.hidden = !on
-        },
-        speed: n => {
-            slider.value = String(n)
-            setSpeed()
-        }, home, mouse: () => over,
     }, document.body)
+    /** It has come: then the window with the link has done its work, and is out of the way */
+    let hasCome = false
     const showFriend = () => {
+        if (!ai!.calls !== !hasCome) {
+            hasCome = !hasCome
+            if (hasCome) friend.hidden = true
+        }
         const {isOn, calls, name, said, words} = ai!
         aiButton.classList.toggle('on', isOn)
         friend.innerHTML = '<button type="button" data-do="close" aria-label="Close">✕</button>' + (isOn ? `<h2>${calls ? `${safe(name)} plays with you` : 'Give this to your AI chat'}</h2>${calls ? `<ol>${said.slice(0, 6).map(o => `<li>${safe(o)}</li>`).join('') || '<li>It looks around.</li>'}</ol>` : '<p>Paste it into Claude or another AI chat that can use the web. Then tell it there what you want.</p>'}
-            <textarea readonly rows="3" aria-label="What to paste into the chat">${safe(words)}</textarea><div><button type="button" class="big" data-do="copy">Copy</button><button type="button" class="big soft" data-do="stop">Stop</button></div><small>Whoever has this link can play too, until you stop.</small>` :
+            <textarea data-private readonly rows="3" aria-label="What to paste into the chat">${safe(words)}</textarea><div><button type="button" class="big" data-do="copy">Copy</button><button type="button" class="big soft" data-private data-do="stop">Stop</button></div><small>Whoever has this link can play too, until you stop.</small>` :
             '<h2>Play with an AI</h2><p>It sees your game and plays with you. You see its cursor, and what it does and why. You tell it in the chat what you want.</p><div><button type="button" class="big" data-do="connect">Make a link</button></div><small>This connects the game to agentsocket.dev, which passes on what the AI asks and does.</small>')
     }
     ai.changed = showFriend

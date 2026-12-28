@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 import {createGame, DAY, FIRMS, GOODS, HEAPS, HOMES, isFound, NPCS, step, STUFF, stockOf} from '../../examples/_age-of-internet/sim'
-import {HOUSES, rulesInShort, stateReport, thingAt, thingsOf} from '../../examples/_age-of-internet/report'
+import {aboutButton, aboutField, HOUSES, stateReport, thingAt, thingsOf} from '../../examples/_age-of-internet/report'
 
 describe('Age of Internet: what somebody who plays along is told', () => {
     it('each thing has a name of its own, and is found by it however it is written', () => {
@@ -38,10 +38,18 @@ describe('Age of Internet: what somebody who plays along is told', () => {
         const stand = o.canBuy.find(p => p.what === 'stand')!
         expect([stand.cash, stand.needs]).toEqual([GOODS.stand.price, GOODS.stand.takes])
         g.seen.fill(true)
-        g.age = 2
-        for (const n of g.npcs) n.has.desktop = 1
-        expect((stateReport(g) as any).worthConnecting.length).toBe(5)
         expect(JSON.stringify(stateReport(g)).length).toBeLessThan(9000)
-        expect(rulesInShort()).toContain('1 metal, 1 wires, 1 chips')
+    })
+
+    it('each button says what it does and costs, and nothing is told about a button that the game does not have', () => {
+        const g = createGame(3), about = (id: string, looks = false) => aboutButton(g, {id}, looks)
+        for (const id of ['worker', 'stand', 'age', 'collector', 'builder', 'seller', 'you', '1']) expect(about(id)?.text, id).toBeTruthy()
+        expect(about('stand')!.text).toContain(`${GOODS.stand.price} cash and ${GOODS.stand.takes!.metal} metal`)
+        expect([about('nearer'), about('')]).toEqual([undefined, undefined])
+        expect(about('stand', true)!.kind).toBe('bigger')
+        // a new game ends the one that is played: that is asked each time
+        expect(aboutButton(g, {do: 'play'}, false)).toMatchObject({always: true})
+        const heap = thingAt(g, 'heap 1')
+        expect([aboutField(heap, true, false)?.kind, aboutField(heap, false, false)?.kind, aboutField(undefined, true, true)?.kind, aboutField(thingAt(g, 'you'), true, false)?.kind]).toEqual(['work', undefined, 'go', 'select'])
     })
 })

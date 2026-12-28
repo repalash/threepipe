@@ -3,10 +3,8 @@
  * state of the company. It says only what the player can know too: nothing of places that nobody has found yet
  */
 import {
-    AGES, amount, biggerThan, clock, costOf, count, DAY, Doer, FIRMS, FLOWS, Game, GARDENS, Good, GOODS, goodsOf, HEAPS, HEAPS_OF, EACH, HOMES, hourOf, inStock, InOffice, isFound, isSeen, Job, lacksFor, lineOf, LIST, MEADOWS, canPlace, nextAge, NPCS,
-    officesOf, online, onStands, owns, phaseAt, PHASES, placesOf, Point, rankOf, Rect, RESOURCES, ResourceId, ROLES, ROUTE_OF, seats, sides, SIGHTS, SIGHTS_THERE, sizeOf, sizeOfFirm, SIZES, stockOf, STUFF, takesOf, netOf, team, waitsFor, whyNot, Worker, yearOf,
+    AGES, amount, biggerThan, clock, costOf, count, DAY, Doer, FIRMS, Game, GARDENS, Good, GOODS, goodsOf, HEAPS, HEAPS_OF, EACH, HOMES, hourOf, inStock, InOffice, isFound, isSeen, Job, lacksFor, lineOf, LIST, nextAge, NPCS, officesOf, online, onStands, owns, phaseAt, PHASES, placesOf, Point, rankOf, Rect, RESOURCES, ResourceId, ROLES, ROUTE_OF, seats, sides, SIGHTS, SIGHTS_THERE, sizeOf, sizeOfFirm, stockOf, STUFF, takesOf, team, waitsFor, whyNot, Worker, yearOf,
 } from './sim.js'
-import {siteFor} from './rival.js'
 
 /** What somebody in a company does now, in a sentence */
 export const DOING: Record<Job, string> = {
@@ -95,21 +93,20 @@ const offer = (g: Game, what: Good, name: string, at?: number) => {
     const no = whyNot(g, what, at), lacks = lacksFor(g, what, at), needs = takesOf(g, what, at)
     return {what: name, cash: costOf(g, what, at), ...Object.keys(needs).length ? {needs} : {}, ...no ? {notNow: no} : Object.keys(lacks).length ? {missing: lacks} : {canHaveNow: true}}
 }
-const metres = (p: Point) => [Math.round(p.x / 1000), Math.round(p.y / 1000)]
 
 /** How the company stands: all that one needs to decide what to do next */
 export function stateReport(g: Game) {
     const hour = hourOf(g), phase = PHASES[phaseAt(hour)], product = g.age ? 'desktops' : 'computers', found = HOUSES.filter(o => isFound(g, o.house)), states = found.map(o => stateOf(g, o.people)), place = rankOf(sizeOf(g)), age = nextAge(g)
-    const all = thingsOf(g), of = (kind: Thing['kind']) => all.filter(o => o.kind === kind), known = knowsOther(g), size = sizeOf(g), site = siteFor(g)
-    const row = ({id, says, x, y}: Thing) => ({id, is: says, at: metres({x, y})})
+    const all = thingsOf(g), of = (kind: Thing['kind']) => all.filter(o => o.kind === kind), known = knowsOther(g), size = sizeOf(g)
+    const row = ({id, says}: Thing) => ({id, is: says})
     return {
         time: {year: yearOf(g), clock: `${Math.floor(hour)}:${String(Math.floor(hour % 1 * 60)).padStart(2, '0')}`, part: phase.name.toLowerCase(), day: Math.floor(clock(g) / DAY) + 1},
         company: {name: g.names[g.side], age: AGES[g.age].name, place: place ? `No. ${place} of the 500 biggest companies` : 'not in the top 500 yet', size, wonAt: `No. ${LIST.top}, that is a size of ${LIST.needs}`, ...g.won ? {won: true} : {}},
         has: {cash: Math.floor(amount(g.you.has, 'money')), ...Object.fromEntries(STUFF.map(k => [k, stockOf(g, k)])), [product]: inStock(g), [product + 'OnStands']: onStands(g), ...g.age > 1 ? {rollsOfCable: count(g.places.cables)} : {}},
         ...g.saving ? {setAside: {for: g.saving.at === undefined ? g.saving.what : `a bigger ${g.saving.what} ${g.saving.at + 1}`, needs: takesOf(g, g.saving.what as Good, g.saving.at), missing: lacksFor(g, g.saving.what as Good, g.saving.at)}} : {},
-        people: of('person').map(({id, says, at, x, y}) => {
+        people: of('person').map(({id, says, at}) => {
             const u = at === undefined ? g.you : g.workers.find(w => w.id === at)!
-            return {id, role: roleOf(u), now: says.replace(/^[^.]*\. /, ''), ...u.role && !u.job && !u.away && !u.path.length ? {waits: true} : {}, at: metres({x, y})}
+            return {id, role: roleOf(u), now: says.replace(/^[^.]*\. /, ''), ...u.role && !u.job && !u.away && !u.path.length ? {waits: true} : {}}
         }),
         tables: `${g.workers.length + 1} of ${seats(g)} in use`,
         offices: of('office').map(row), stands: of('stand').map(row), heaps: of('heap').map(row),
@@ -121,21 +118,34 @@ export function stateReport(g: Game) {
         biggestInTheCity: g.npcs.filter(n => NPCS[n.id].firm !== undefined && isFound(g, HOMES[n.id].house)).map(n => ({name: NPCS[n.id].name, place: rankOf(sizeOfFirm(n)) ?? null})).sort((a, b) => (a.place ?? 999) - (b.place ?? 999)).slice(0, 5),
         canBuy: goodsOf(g).map(k => k === 'age' ? {...offer(g, k, 'next age'), name: age!.name} : offer(g, k, k in GOODS ? GOODS[k as keyof typeof GOODS].name.toLowerCase() : RESOURCES[k as ResourceId].name.toLowerCase())),
         canMakeBigger: (['stand', 'office'] as const).flatMap(what => g[`${what}s`].flatMap((_, at) => biggerThan(g, what, at) ? [offer(g, what, `${what} ${at + 1}`, at)] : [])),
-        // homes with desktops and without cable: the most desktops for the shortest way first
-        ...g.age > 1 ? {worthConnecting: netOf(g).routes.flatMap(({house, wires}, route) => {
-            const i = HOUSES.findIndex(o => o.house.x === house.x && o.house.y === house.y), desktops = i < 0 ? 0 : HOUSES[i].people.reduce((n, k) => n + amount(g.npcs[k].has, 'desktops'), 0), pieces = wires.filter(k => !g.wires[k]).length
-            return desktops && pieces && isFound(g, house) && lineOf(g, route) < 0 ? [{id: all.find(o => o.kind === 'building' && o.at === i)!.id, desktops, piecesOfCable: pieces}] : []
-        }).sort((a, b) => b.desktops / b.piecesOfCable - a.desktops / a.piecesOfCable).slice(0, 5)} : {},
-        goodPlaces: {...site ? {stand: metres(site)} : {}, office: MEADOWS.filter(p => isSeen(g, p) && canPlace(g, p.x, p.y, 'office')).map(metres).slice(0, 6)},
         seen: `${Math.round(g.seen.filter(Boolean).length / g.seen.length * 100)}% of the field`,
     }
 }
-/** The rules in short, straight from the tables: they are right also when the numbers change */
-export const rulesInShort = () => {
-    const takes = (o: object) => Object.entries(o).map(([k, n]) => `${n} ${k}`).join(', ')
-    return `- A computer takes ${takes(FLOWS.build.takes)} and sells for ${RESOURCES.computer.price ?? 40} cash. From the ${AGES[1].name} on builders make desktops instead: ${takes(FLOWS.desktop.takes)}, for 80 cash.
-- Roles: ${Object.values(ROLES).map(o => `${o.name.toLowerCase()} (${o.says.replace(/\.$/, '')}${o.age ? `, from the ${AGES[o.age].name} on` : ''})`).join('; ')}.
-- An office starts with ${SIZES.office[0].tables} tables, and everybody needs one. A stand sells only with a seller.
-- The size of the company is all the cash it ever earned, and ${LIST.online} for each desktop online. No. ${LIST.top} of the biggest companies wins.
-- ${PHASES[0].name} is from ${PHASES[0].from}:00 to ${PHASES[1].from}:00. Evening and night pass by quickly, and nobody works then.`
+/** What something is, in the words of the game. `kind`: once one knows it, it needs no words again. `always`: one is asked each time */
+export interface About {kind: string, title: string, text: string, always?: boolean}
+/** What a button of the page does, by what is written into it (`data-id`, `data-do`) */
+export function aboutButton(g: Game, {id = '', do: does = ''}: {id?: string, do?: string}, looksAtOne: boolean): About | undefined {
+    if (does === 'play') return {kind: 'new game', title: 'A new game', text: 'It begins from the start. The game that you play now ends.', always: true}
+    if (id === 'you' || /^\d+$/.test(id)) return SELECT
+    if (id in ROLES) {
+        const {name, says} = ROLES[id as keyof typeof ROLES]
+        return {kind: 'role ' + id, title: name, text: `${says} Whoever is selected gets this role.`}
+    }
+    const what = id as Good
+    if (what !== 'worker' && !goodsOf(g).includes(what)) return undefined
+    if (looksAtOne) return {kind: 'bigger', title: 'Make it bigger', text: what === 'stand' ? 'A bigger stand has room for more computers, and one sees it from further away.' : 'A bigger office has more tables and more room.'}
+    const lacks = Object.keys(lacksFor(g, what)).length ? ' Some material is missing: your people set it aside for this, and you get it as soon as all of it is there.' : ''
+    const costs = `It costs ${costOf(g, what)} cash${Object.entries(takesOf(g, what)).map(([k, n]) => ` and ${n} ${k}`).join('')}.${lacks}`, age = nextAge(g)
+    return what === 'worker' ? {kind: 'worker', title: 'Hire somebody', text: `${costs} Everybody needs a table in an office, and then a role.`} :
+        what === 'stand' ? {kind: 'stand', title: 'A stand', text: `Here people buy our computers. ${costs} You choose the place, and it needs a seller.`} :
+            what === 'office' ? {kind: 'office', title: 'An office', text: `It has tables for more people, and room for more things. ${costs} You choose the place.`} :
+                what === 'age' ? {kind: 'age', title: `The ${age?.name}`, text: `${age?.news ?? ''} ${costs}`} : {kind: 'better', title: RESOURCES[what as ResourceId].name, text: `${RESOURCES[what as ResourceId].says ?? ''} ${costs} You buy it once, and it helps everybody.`}
+}
+const SELECT: About = {kind: 'select', title: 'Select somebody', text: 'You tap one of your people, or their name on the left. Then you can tell them what to do.'}
+/** What a click on the field does: on a thing, or on the ground, with somebody selected or not */
+export function aboutField(thing: Thing | undefined, isSelected: boolean, isRight: boolean): About | undefined {
+    if (thing?.kind === 'person') return SELECT
+    if (!isSelected) return thing && !thing.theirs && (thing.kind === 'stand' || thing.kind === 'office') ? {kind: 'look at', title: `Look at your ${thing.kind}`, text: 'With nobody selected you tap a stand or an office. Then you see how it is, and can make it bigger.'} : undefined
+    if (thing && (thing.kind === 'heap' || thing.kind === 'stand' || thing.kind === 'office')) return {kind: 'work', title: 'Say where they work', text: `Somebody is selected. You tap ${thing.kind === 'heap' ? 'a scrap heap, and they collect there' : thing.kind === 'stand' ? 'a stand, and they sell there' : 'an office, and they build there'}.`}
+    return isRight ? {kind: 'go', title: 'Send them somewhere', text: 'Whoever is selected walks there. What is white nobody has seen yet: customers, scrap heaps and a city are out there.'} : undefined
 }

@@ -1,0 +1,133 @@
+/**
+ * Reads a page like somebody who looks at it: which windows are open, what is written there, and what one can press. What something else covers one cannot
+ * press. And it presses for real: whatever is in front at that point gets the click. It knows nothing of the game
+ */
+export interface Spot {x: number, y: number}
+export interface Control {
+    id: string
+    el: HTMLElement
+    kind: 'button' | 'switch' | 'text field' | 'slider'
+    /** All that is written on it */
+    text: string
+    /** Where one can press it */
+    at: Spot
+    on?: boolean
+    off?: boolean
+    value?: string
+    /** The window or the part of the page that it is in */
+    of: string
+}
+export interface OpenWindow {id: string, el: HTMLElement, text: string}
+
+const line = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim()
+const WINDOWS = 'main, section, dialog, [role=dialog]'
+/** What nobody else shall read or press: `data-private` on it, or around it */
+const isPrivate = (el: Element) => !!el.closest('[data-private]')
+
+function isVisible(el: Element): boolean {
+    const r = el.getBoundingClientRect()
+    return r.width > 3 && r.height > 3 && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight && (el as any).checkVisibility?.({visibilityProperty: true, opacityProperty: false}) !== false
+}
+/** A point where this gets the click, or nothing when all of it is covered */
+export function pressAt(el: Element): Spot | undefined {
+    const r = el.getBoundingClientRect(), a = {x: Math.max(1, r.left), y: Math.max(1, r.top)}, b = {x: Math.min(innerWidth - 1, r.right), y: Math.min(innerHeight - 1, r.bottom)}
+    for (const [u, v] of [[0.5, 0.5], [0.25, 0.5], [0.75, 0.5], [0.5, 0.25], [0.5, 0.8], [0.12, 0.5], [0.88, 0.5]]) {
+        const p = {x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * v}, hit = document.elementFromPoint(p.x, p.y)
+        if (hit && (el === hit || el.contains(hit))) return p
+    }
+    return undefined
+}
+const nameOf = (el: Element) => {
+    const head = el.matches('h1, h2, h3') ? el : el.querySelector('h1, h2, h3, legend')
+    return line(el.getAttribute('aria-label')) || (head ? textOf(head as HTMLElement, 60) : '') || line(el.id)
+}
+/** What is written there, without what is private */
+function textOf(el: HTMLElement, longest: number, without = ''): string {
+    const out: string[] = [], walk = (n: Node) => {
+        if (n.nodeType === 3) out.push(n.textContent ?? '')
+        else if (n instanceof HTMLElement && !n.hidden && !isPrivate(n) && n.tagName !== 'TEXTAREA' && !(without && n.matches(without)) && isVisible(n)) {
+            out.push(' ')
+            n.childNodes.forEach(walk)
+            out.push(' ')
+        }
+    }
+    walk(el)
+    return line(out.join('')).slice(0, longest)
+}
+
+/** Everything that one can press, the way it is named on the page */
+export function controls(): Control[] {
+    const names = new Map<string, number>()
+    return [...document.querySelectorAll<HTMLElement>('button, input, select, [role=button]')].flatMap((el): Control[] => {
+        if (isPrivate(el) || el.closest('#hand') || (el as HTMLButtonElement).disabled || !isVisible(el)) return []
+        const at = pressAt(el)
+        if (!at) return []
+        const input = el instanceof HTMLInputElement ? el : undefined, text = textOf(el, 160)
+        // what is written on it itself, else the first word in it that says something
+        const own = line([...el.childNodes].map(o => o.nodeType === 3 ? o.textContent : '').join(' ')), first = own || line(el.querySelector('b, span')?.textContent)
+        const label = line(el.getAttribute('aria-label')) || (input ? line(input.labels?.[0]?.textContent) || input.placeholder : '') || (first.length > 1 ? first : text).slice(0, 40), n = (names.get(label) ?? 0) + 1
+        names.set(label, n)
+        const pressed = el.getAttribute('aria-pressed') ?? el.getAttribute('aria-checked'), box = el.closest(WINDOWS + ', [role=group]')
+        return [{
+            id: n > 1 ? `${label} ${n}` : label, el, at, text, kind: input ? input.type === 'range' ? 'slider' : 'text field' : el.getAttribute('role') === 'switch' ? 'switch' : 'button', of: box ? nameOf(box) : '',
+            ...pressed === 'true' || el.classList.contains('on') ? {on: true} : {}, ...el.classList.contains('off') ? {off: true} : {}, ...input ? {value: input.value} : {},
+        }]
+    })
+}
+/** The windows that lie over the rest, the one in front first */
+export const windows = (): OpenWindow[] => [...document.querySelectorAll<HTMLElement>(WINDOWS)].filter(el => !el.hidden && isVisible(el) && line(el.textContent)).reverse().map(el => ({id: nameOf(el.querySelector('h1, h2') ?? el) || nameOf(el), el, text: textOf(el, 700)}))
+/** What is at this point of the page, and what that belongs to */
+export function inFront(p: Spot): {el: Element | null, name: string} {
+    const el = document.elementFromPoint(p.x, p.y), box = el?.closest(WINDOWS), part = el?.closest('[aria-label], [role=group]')
+    return {el, name: box ? nameOf(box.querySelector('h1, h2') ?? box) || nameOf(box) : part ? nameOf(part) : ''}
+}
+
+/** A click at this point, on whatever is in front there */
+export function press(p: Spot, how: {pointer: 'mouse' | 'touch', right?: boolean}) {
+    const el = document.elementFromPoint(p.x, p.y)
+    if (!el) return
+    const button = how.right ? 2 : 0, all = {clientX: p.x, clientY: p.y, bubbles: true, cancelable: true, pointerId: 77, pointerType: how.pointer, isPrimary: true, button}
+    el.dispatchEvent(new PointerEvent('pointerdown', {...all, buttons: how.right ? 2 : 1}))
+    el.dispatchEvent(new PointerEvent('pointerup', {...all, buttons: 0}))
+    // what is there may be the picture in a button: the click goes up to it, as a real one does
+    if (!how.right) el.dispatchEvent(new PointerEvent('click', all))
+}
+/** The mouse is there, without a button: then the page shows what a click would do. Returns what takes it away again */
+export function hover(p: Spot): () => void {
+    const el = document.elementFromPoint(p.x, p.y), all = {bubbles: true, pointerId: 77, pointerType: 'mouse', isPrimary: true, clientX: p.x, clientY: p.y}
+    el?.dispatchEvent(new PointerEvent('pointermove', all))
+    return () => void el?.dispatchEvent(new PointerEvent('pointerleave', {...all, bubbles: false}))
+}
+/** Writes into a field, or moves a slider, like somebody at the keyboard */
+export function fill(el: HTMLElement, value: string) {
+    const input = el as HTMLInputElement
+    input.focus()
+    input.value = value
+    for (const type of ['input', 'change']) input.dispatchEvent(new Event(type, {bubbles: true}))
+}
+
+/** A plain drawing of what lies over the picture: enough to see what covers what */
+export function sketch(pen: CanvasRenderingContext2D, scale: number) {
+    const box = (el: Element, color: string) => {
+        const r = el.getBoundingClientRect()
+        pen.fillStyle = color
+        pen.beginPath()
+        pen.roundRect(r.left * scale, r.top * scale, r.width * scale, r.height * scale, 8 * scale)
+        pen.fill()
+        return r
+    }
+    const words = (text: string, r: {left: number, top: number, width: number, height: number}, color: string, middle = false) => {
+        const size = Math.max(9, 14 * scale), rows: string[] = []
+        pen.font = `700 ${size}px sans-serif`
+        pen.fillStyle = color
+        for (const w of text.split(' ')) {
+            const last = rows[rows.length - 1]
+            if (last !== undefined && pen.measureText(last + ' ' + w).width < r.width * scale - 12) rows[rows.length - 1] += ' ' + w
+            else rows.push(w)
+        }
+        const fit = rows.slice(0, Math.max(1, Math.floor(r.height * scale / (size * 1.25))))
+        fit.forEach((o, i) => pen.fillText(o, r.left * scale + 6, r.top * scale + (middle ? (r.height * scale - fit.length * size * 1.25) / 2 : 4) + size * (1 + i * 1.25)))
+    }
+    for (const el of document.querySelectorAll<HTMLElement>('.paper, main, section')) if (!el.hidden && el.tagName !== 'BUTTON' && isVisible(el) && !el.querySelector('.paper') && !(el instanceof HTMLCanvasElement)) words(textOf(el, 400, 'button'), box(el, el.tagName === 'MAIN' ? '#10201fd8' : '#fffdf5'), el.tagName === 'MAIN' ? '#fff' : '#10201f')
+    for (const c of controls()) words(c.id, box(c.el, c.on ? '#0f8a8d' : c.off ? '#c9c4b2' : '#e8e2cd'), c.on ? '#fff' : '#10201f', true)
+}

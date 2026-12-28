@@ -30,6 +30,10 @@ export class Hand {
     /** A call is running */
     acting = false
     name = 'AI'
+    /** What it explains, in place of its name */
+    private _title = ''
+    /** So far its words are moved to be on the page */
+    private _shift = [0, 0]
 
     /** `touched` says when the person last moved the view, and `room` how much of the page is covered at the top and at the bottom */
     constructor(private _page: HTMLElement, private _game: GameView, private _touched: () => number, private _room: () => {top: number, bottom: number}) {
@@ -53,13 +57,13 @@ export class Hand {
     }
 
     /** A few words beside the cursor. They stay as long as one needs to read them */
-    say(text: string) {
-        this._said = {at: this._time, text: text.slice(0, 140), lasts: clamp(1.8 + text.length * 0.065, 3, 9)}
+    say(text: string, longest = 140) {
+        this._said = {at: this._time, text: text.slice(0, longest), lasts: clamp(1.8 + text.length * 0.065, 3, 9)}
         this._busy = this._time
     }
     /** A question with answers to click */
-    ask(text: string, options: string[], seconds: number): Promise<string | undefined> {
-        this.say(text)
+    ask(text: string, options: string[], seconds: number, longest = 140): Promise<string | undefined> {
+        this.say(text, longest)
         this._said.lasts = seconds
         return new Promise(resolve => {
             const end = (answer?: string) => {
@@ -79,6 +83,17 @@ export class Hand {
         })
     }
 
+    /** Explains something, and waits until the person has read it. Nothing: they did not answer */
+    async explain(title: string, text: string): Promise<'go' | 'no' | 'quiet' | undefined> {
+        const NAMES = {go: 'Go on', no: 'Not this', quiet: 'Explain nothing more'} as const
+        this._title = title
+        this._words.classList.add('lesson')
+        const answer = await this.ask(text, Object.values(NAMES), 240, 400)
+        this._words.classList.remove('lesson')
+        this._title = ''
+        return (Object.keys(NAMES) as (keyof typeof NAMES)[]).find(k => NAMES[k] === answer)
+    }
+
     /** Goes there, and stays with it. Done when it is there */
     to(target: () => Point): Promise<void> {
         this._way?.done()
@@ -90,7 +105,7 @@ export class Hand {
             return Promise.resolve()
         }
         return new Promise(resolve => this._way = {
-            from, t: 0, lasts: clamp(0.32 + far * 0.0008, 0.4, 1.15), bend: clamp(far * 0.13, 6, 90) * (p.x > from.x === p.y > from.y ? 1 : -1), done: () => {
+            from, t: 0, lasts: clamp(0.5 + far * 0.0012, 0.6, 1.6), bend: clamp(far * 0.13, 6, 90) * (p.x > from.x === p.y > from.y ? 1 : -1), done: () => {
                 this._way = undefined
                 resolve()
             },
@@ -196,13 +211,17 @@ export class Hand {
         const {at, text, lasts} = this._said, age = this._time - at, talks = age < lasts, dots = !talks && rests > 0.8 && rests < 45
         const [name, line] = [this._words.children[0], this._words.children[1]] as HTMLElement[]
         // letter by letter, faster than one reads
-        const now = talks ? text.slice(0, Math.ceil(age * 55)) : dots ? '•'.repeat(1 + Math.floor(this._time * 2.5) % 3) : ''
-        if (name.textContent !== this.name) name.textContent = this.name
+        const now = talks ? this._title ? text : text.slice(0, Math.ceil(age * 55)) : dots ? '•'.repeat(1 + Math.floor(this._time * 2.5) % 3) : ''
+        if (name.textContent !== (this._title || this.name)) name.textContent = this._title || this.name
         if (line.textContent !== now) line.textContent = now
         this._words.classList.toggle('dots', dots)
         // on the side where there is room, by how long it will be and not by how much of it is there
-        const wide = Math.min(260, 60 + text.length * 7.5)
+        const wide = this._title ? 320 : Math.min(260, 60 + text.length * 7.5)
         this._words.classList.toggle('left', this._at.x + wide + 40 > innerWidth)
-        this._words.classList.toggle('up', this._at.y + 130 > innerHeight - this._room().bottom)
+        this._words.classList.toggle('up', this._at.y + (this._title ? 230 : 130) > innerHeight - (this._title ? 0 : this._room().bottom))
+        // all of it is on the page, also on a narrow one
+        const r = this._words.getBoundingClientRect(), [x, y] = this._shift, left = r.left - x, top = r.top - y
+        this._shift = [Math.max(8 - left, Math.min(0, innerWidth - 8 - left - r.width)), Math.max(8 - top, Math.min(0, innerHeight - 8 - top - r.height))]
+        this._words.style.translate = `${this._shift[0].toFixed(1)}px ${this._shift[1].toFixed(1)}px`
     }
 }
