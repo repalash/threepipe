@@ -13,7 +13,7 @@ def ball(size,u,v,ru,rv):
 def color(src,dst):
     c=np.asarray(Image.open(src).convert('RGB')).astype(np.float32)/255; n=len(c); lin=np.log(np.maximum(c,.01)**2.2)
     back=np.abs(c-c[int(.02*n),int(.1*n)]).max(-1)<.03; back[n//6:]=False; edge=np.argmin(back[:n//5],0); lin=np.where(back[...,None],lin[np.minimum(edge+4,n-1),np.arange(n)][None],lin) # around the neck: its colour, for the blurs
-    keep=np.maximum.reduce([ball(n,.395,.675,.07,.05),ball(n,.605,.675,.07,.05),ball(n,.5,.475,.10,.05)]) # eyes and lips
+    keep=np.maximum.reduce([ball(n,.398,.675,.044,.023),ball(n,.602,.675,.044,.023),ball(n,.5,.475,.10,.05)]) # eyes and lips
     keep=np.maximum(keep,np.clip((.10-np.mgrid[0:n,0:n][0]/n)/.02,0,1)*(np.abs(np.mgrid[0:n,0:n][1]/n-.5)<.17)) # inside of the mouth
     out=np.empty_like(c); near=np.stack([blur(lin[...,i],36) for i in range(3)],-1); wide=np.stack([blur(lin[...,i],300) for i in range(3)],-1); wide=(wide+wide[:,::-1])/2
     # of the two sides the one that is less of a patch counts more

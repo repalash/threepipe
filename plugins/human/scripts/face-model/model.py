@@ -29,13 +29,13 @@ def under(P):
     d,_=cKDTree(sh58).query(P,k=1); u=smooth(-P[:,1],.135,.165)*(1-smooth(d,.02,.04)); inner=P-np.array([0,-.2,-.02]); inner[:,1]*=.6; inner/=np.linalg.norm(inner,axis=1,keepdims=True); return P-inner*(u*.012)[:,None]
 bases={}
 for a in (24,58,90):
-    P=load(f'data{a}','position').reshape(-1,3).astype(float); P=under(P*(1-wS)+P58*wS); e=[np.array(v['merkez']) for v in meta(f'data{a}')['eyes'].values()]; P=corners(P,F,UN,e) if a==24 else P; before=P; P=repair(P,F,UN,e) if a==24 else P; shift=P-before if a==24 else shift; bases[a]=(P,e)
+    P=load(f'data{a}','position').reshape(-1,3).astype(float); P=under(P*(1-wS)+P58*wS); e=[np.array(v['merkez']) for v in meta(f'data{a}')['eyes'].values()]; P=corners(P,F,UN,e) if a==24 else P; before=P; P=repair(P,F,UN,e,a); shift=P-before if a==24 else shift; bases[a]=(P,e)
 q16(bases[24][0],'position'); info['eyeRadius']=.0116; info['ages']=[24,58,90]; info['eyes']={str(a):[x.tolist() for x in bases[a][1]] for a in bases}
 for a in (58,90): i16(bases[a][0]-bases[24][0],f'age{a}'); print('age',a,'moves mm mean',np.linalg.norm(bases[a][0]-bases[24][0],axis=1).mean()*1e3)
 P=bases[24][0]; e=bases[24][1]
 fade_=fade*(1-wS[:,0]); live=UN==np.arange(len(P)); print('own vertices',live.sum())
 def put(Q,name):
-    i,w=weights(Q); w8=np.round(w*255).astype(int); w8[:,0]+=255-w8.sum(1); i.astype(np.uint16).tofile(O+name+'_index.bin'); w8.clip(0,255).astype(np.uint8).tofile(O+name+'_weight.bin')
+    i,w=weights(Q); w16=np.round(w*65535).astype(int); w16[:,0]+=65535-w16.sum(1); i.astype(np.uint16).tofile(O+name+'_index.bin'); w16.clip(0,65535).astype(np.uint16).tofile(O+name+'_weight.bin')
 own=np.flatnonzero(live); put(P24[own],'move'); np.round(fade_*255).astype(np.uint8).tofile(O+'fade.bin'); info['neighbours']=K
 # expressions; the lids for each age, and the weights where the lids are when closed
 ex={k:even(expression(v[0],P24,P,F,e)*v[1],F,UN) for k,v in {'smile':('SMILE_WIDE',.8),'pucker':('PUCKER',.9),'frown':('CORNERS_DOWN',1.3)}.items()}; ex['smile']=closed(ex['smile'],P,F,e,lining(uv),1.)
@@ -58,5 +58,5 @@ for n_,r_ in (('cheek','elmacik'),('ear','kulak')):
     for s_,k_ in ((1,'L'),(-1,'R')): places[n_+k_]=P24[at(r_)&(P24[:,0]*s_>0)].mean(0)
 info['places']={k:v.round(5).tolist() for k,v in places.items()}
 soft=lambda a,times: even(np.repeat(a.astype(float)[:,None],3,1),F,UN,times)[:,0]
-u8(soft(at('dudak'),6),'lips'); u8(soft(np.maximum(at('boyun'),.45*at('cenealti'))*smooth(-P24[:,1],.04,.075),80),'throat')
+u8(soft(at('dudak'),6),'lips'); tw=np.maximum(np.maximum(at('boyun'),at('govde')),.45*at('cenealti'))*smooth(-P24[:,1],.04,.075)*(1-smooth(-P24[:,1],.145,.200)); kt=~(at('agizici')|at('kapakici')|at('burunici')|at('kulak')); tw=blur_field(P24[kt],tw[kt][:,None],P24,.007,300)[:,0]*(1-soft(at('agizici'),2)); np.round(np.clip(tw,0,1)*255).astype(np.uint8).tofile(O+'throat.bin') # by distance: the neck and the body are not one mesh
 json.dump(info,open(O+'model.json','w')); print({f:round(os.path.getsize(O+f)/1e6,2) for f in sorted(os.listdir(O))},'MB',sum(os.path.getsize(O+f) for f in os.listdir(O))/1e6)

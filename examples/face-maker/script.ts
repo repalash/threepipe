@@ -17,7 +17,7 @@ import {portraitStudio} from '../examples-utils/portrait-studio.js'
 
 // People who do not exist, from numbers. The head mesh and its skin: "nobody" by Ediz Ege Mercan (MIT,
 // https://github.com/EddizEge/nobody). How heads and expressions differ: GNM by Google (Apache 2.0, https://github.com/google/gnm)
-const MODEL = 'https://files.threepipe.org/a/a886ceb4c2844fe7/'
+const MODEL = 'https://files.threepipe.org/a/658327264a497faf/'
 
 const viewer = new ThreeViewer({
     canvas: document.getElementById('mcanvas') as HTMLCanvasElement,

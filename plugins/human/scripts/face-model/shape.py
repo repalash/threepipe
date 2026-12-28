@@ -1,10 +1,12 @@
 # the shape of a person, as FaceModel.ts does it
 from fit import *
-fz=np.load(S+'fit24.npz'); X0,LOW=fz['x'],fz['pos']; P24=P0; F=load('data24','index',np.uint32).reshape(-1,3); UN=load('data24','unique',np.uint32); M24=meta('data24'); EYES={k:np.array(v['merkez']) for k,v in M24['eyes'].items()}; R_=.0116; K=12; SIG=.004
+fz=np.load(S+'fit24.npz'); X0,LOW=fz['x'],fz['pos']; P24=P0; F=load('data24','index',np.uint32).reshape(-1,3); UN=load('data24','unique',np.uint32); M24=meta('data24'); EYES={k:np.array(v['merkez']) for k,v in M24['eyes'].items()}; R_=.0116; K=16; SIG=.004
 T24=cKDTree(LOW)
+GAP=cKDTree(LOW).query(LOW,k=7)[0][:,1:].mean(1); GAP=blur_field(LOW,GAP[:,None],LOW,.012,64)[:,0]
 def weights(Q,k=K):
-    # a kernel that is zero at the next neighbour, so nothing jumps where the neighbours change
-    d,i=T24.query(Q,k=k+1); w=np.maximum(1-(d[:,:k]/d[:,k:])**2,0)**2+1e-9; return i[:,:k],w/w.sum(1,keepdims=True)
+    """how much each vertex goes with which points of the coarse head: a bell as wide as the space between these points there.
+    It has to be smooth itself: smoothing along the mesh does little where its vertices are close"""
+    d,i=T24.query(Q,k=k+1,workers=-1); w=.85*blur_field(LOW,GAP[:,None],Q,.012,64)[:,0]; a=np.exp(-.5*(d[:,:k]/w[:,None])**2)*np.maximum(1-(d[:,:k]/d[:,k:])**2,0)**2+1e-12; return i[:,:k],a/a.sum(1,keepdims=True)
 WI,WW=weights(P24); fade=smooth(P24[:,1],-.19,-.13)
 def field(low,i=WI,w=WW): return (w[...,None]*low[i]).sum(1)
 def eyes_of(low,strength=.6):

@@ -30,7 +30,8 @@ for map in color normal rest; do python3 skinmaps.py bake24 model/skin24 $map; d
 
 The base has flaws that belong to one portrait, and all faces would get them. They are repaired here, not in the plugin:
 
-- `repair()` in `expr.py`, for the mesh: a hump over the left eye, folds on one side of the neck, a ridge along the right jaw.
+- `repair()` in `expr.py`, for the mesh at all three ages: lumps between the lids and the brows, folds on
+  one side of the neck and where it meets the shoulders, a ridge along the right jaw.
 - `evenskin.py <model> <out>`, for the skin maps of all three ages: patches of colour on one side (a brown one on the left
   temple), a seam down the back of the head, relief on the forehead that is stronger than on the cheeks and glitters.
 
@@ -38,7 +39,10 @@ The base has flaws that belong to one portrait, and all faces would get them. Th
 
 1. `fit.py` finds the numbers of the man that the mesh shows. What is left after that (0.7 mm: folds, lids, lips) is detail
    that all faces keep.
-2. A person is that mesh, moved by the difference between their numbers and his, smoothed along the mesh.
+2. A person is that mesh, moved by the difference between their numbers and his. Each vertex goes with the 16
+   nearest points of the coarse head, by a bell as wide as the space between them, so the movement is smooth by itself. Never
+   smooth it with the plain average of the neighbours in the mesh: these are not evenly spread, and that leaves scratches.
+   Look at new faces in clay, with light from several sides: skin and one light hide such flaws.
 3. Near the eyes the skin only slides along the eyeball, so lids fit every face and close.
 4. The numbers are changed to independent ones that each vary by 1 between people (`modes`), so the size of a set of them
    says how unusual a face is.

@@ -2,8 +2,8 @@ import {describe, expect, it} from 'vitest'
 import {DataUtils, SphereGeometry} from 'three'
 import {FaceModel, HAIR_COLORS, IRIS_COLORS, randomFace, smoothNormals} from '../../plugins/human/src'
 
-/** A ball as a head, with two modes: 0 makes it wider, 1 taller. Half of the ball moves */
-async function ball() {
+/** A ball as a head, with two modes: 0 makes it wider, 1 taller. With `body` its lower half does not move, and all of it is neck */
+async function ball(body = false) {
     const g = new SphereGeometry(0.1, 64, 48), p = g.attributes.position, n = p.count, at = new Map<string, number>()
     const unique = Uint32Array.from({length: n}, (_, i) => {
         const key = [p.getX(i), p.getY(i), p.getZ(i)].map(v => Math.round(v * 1e5)).join()
@@ -17,14 +17,14 @@ async function ball() {
         modes[3 * i] = Math.round(1270 * p.getX(i))
         modes[3 * (n + i) + 1] = Math.round(1270 * p.getY(i))
     }
-    const index = (list: number[]) => Uint16Array.from(list.flatMap(i => [i, i])), weight = (list: number[]) => Uint8Array.from(list.flatMap(() => [128, 127]))
+    const index = (list: number[]) => Uint16Array.from(list.flatMap(i => [i, i])), weight = (list: number[]) => Uint16Array.from(list.flatMap(() => [32768, 32767]))
     const half = (a: number[]) => Uint16Array.from(a, v => DataUtils.toHalfFloat(v)), eyes = [[0.03, 0, 0.093], [-0.03, 0, 0.093]], lids = own.slice(0, 5)
     const files: Record<string, ArrayBufferView | object> = {
         'model.json': {
             modes: {count: 2, vertices: n, scale: [0.01, 0.01]}, decoder: {layers: [[8, 2]], latent: 2}, sliders: ['faceWidth', 'faceLength'], start: [0, 0], neighbours: 2, ages: [24, 58, 90],
             eyes: {24: eyes, 58: eyes, 90: eyes}, eyeRadius: 0.0116, places: {}, position: {min: [-0.1, -0.1, -0.1], size: [0.2, 0.2, 0.2]}, age58: {scale: 0.01}, age90: {scale: 0.02}, ['morph_blink24']: {scale: 0.001},
         },
-        index: Uint32Array.from(g.index!.array), unique, modes, sliders: new Float32Array([1, 0, 0, 1]), position: u16(p.array), fade: new Uint8Array(n).fill(255), throat: new Uint8Array(n),
+        index: Uint32Array.from(g.index!.array), unique, modes, sliders: new Float32Array([1, 0, 0, 1]), position: u16(p.array), fade: Uint8Array.from({length: n}, (_, i) => body && p.getY(i) < 0 ? 0 : 255), throat: new Uint8Array(n).fill(body ? 255 : 0),
         ['move_index']: index(own), ['move_weight']: weight(own), lids: Uint32Array.from(lids), ['blink_index']: index(lids), ['blink_weight']: weight(lids), ['blinkHalf_index']: index(lids), ['blinkHalf_weight']: weight(lids),
         // latent 0 and 1, woman, man, four groups: to the two modes
         decoder: half([1, 0, 0, 1, 0.5, 0, -0.5, 0, 0, 1, 0, 0, 0, 0, 0, -1, 0, 0]),
@@ -61,6 +61,27 @@ describe('FaceModel', () => {
         expect(widest(wide.position, 0) - widest(none.position, 0)).toBeGreaterThan(0.004)
         expect(widest(wide.position, 1)).toBeCloseTo(widest(none.position, 1), 3)
         expect(() => model.identity({shape: {nose: 1} as any})).toThrow('faceWidth')
+    })
+
+    it('moves each vertex by its place only, also where the mesh is dense', async() => {
+        // the triangles of a ball are very uneven near its poles: an average over neighbours would leave scratches there
+        const {model, rest} = await ball(), {position} = await model.shape([2, 0])
+        for (let i = 0; i < rest.length; i += 3) {
+            if (rest[i + 2] > 0.05) continue // not around the eyes
+            expect(Math.abs(position[i] - 1.2 * rest[i])).toBeLessThan(1.2e-4)
+            expect(Math.abs(position[i + 1] - rest[i + 1])).toBeLessThan(1e-5)
+        }
+    })
+
+    it('leaves the body where it is when the neck gets slim', async() => {
+        const {model, rest} = await ball(true), {position} = await model.shape([1, 1], 24, {neck: 0})
+        let slimmer = 0
+        for (let i = 0; i < rest.length; i += 3) {
+            const moved = Math.hypot(position[i] - rest[i], position[i + 1] - rest[i + 1], position[i + 2] - rest[i + 2])
+            if (rest[i + 1] < 0) expect(moved).toBeLessThan(1e-5)
+            else if (moved > 0.002) slimmer++
+        }
+        expect(slimmer).toBeGreaterThan(100)
     })
 
     it('keeps doubled vertices together and the skin on the eyeballs', async() => {

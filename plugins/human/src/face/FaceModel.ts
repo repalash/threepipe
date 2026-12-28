@@ -49,7 +49,7 @@ export interface FaceShape {
     /** What {@link FaceModel.lids} needs of this face */
     moves: {low: Float32Array, eyes: number[][], moved: Float32Array}
 }
-interface Weights {index: Uint16Array, weight: Uint8Array}
+interface Weights {index: Uint16Array, weight: Uint16Array}
 
 /** The normals of a mesh, smooth over the seams where vertices are doubled. `unique`: for each vertex the first one at its place */
 export function smoothNormals(position: Float32Array, index: Uint32Array, unique: Uint32Array, out = new Float32Array(position.length)) {
@@ -73,24 +73,6 @@ export function smoothNormals(position: Float32Array, index: Uint32Array, unique
         out[3 * i + 2] = n[u + 2] / l
     }
     return out
-}
-
-/** Triangles around each vertex, for {@link smoothNormals} neighbours: compressed rows */
-function neighbours(index: Uint32Array, unique: Uint32Array) {
-    const n = unique.length, first = new Uint32Array(n + 1)
-    for (const i of index) first[unique[i] + 1] += 2
-    for (let i = 0; i < n; i++) first[i + 1] += first[i]
-    const at = first.slice(0, n), to = new Uint32Array(first[n])
-    for (let t = 0; t < index.length; t += 3) {
-        const a = unique[index[t]], b = unique[index[t + 1]], c = unique[index[t + 2]]
-        to[at[a]++] = b
-        to[at[a]++] = c
-        to[at[b]++] = a
-        to[at[b]++] = c
-        to[at[c]++] = a
-        to[at[c]++] = b
-    }
-    return {first, to}
 }
 
 const EYE_EDGE = [0.0145, 0.026] as const
@@ -120,7 +102,6 @@ export class FaceModel {
     private _lids: Uint32Array
     private _throat: Uint8Array
     private _closed: Record<'blink' | 'blinkHalf', Weights>
-    private _near: ReturnType<typeof neighbours>
     private _signed = new Map<string, Float32Array>()
 
     /** @param read gives a file of the model by its name; the files of ages are asked for when they are needed */
@@ -136,12 +117,11 @@ export class FaceModel {
         const own: number[] = []
         this.unique.forEach((u, i) => u === i && own.push(i))
         this._own = new Uint32Array(own)
-        const weights = (name: string) => ({index: new Uint16Array(f[name + '_index']), weight: new Uint8Array(f[name + '_weight'])})
+        const weights = (name: string) => ({index: new Uint16Array(f[name + '_index']), weight: new Uint16Array(f[name + '_weight'])})
         this._move = weights('move')
         this._lids = new Uint32Array(f.lids)
         this._throat = new Uint8Array(f.throat)
         this._closed = {blink: weights('blink'), blinkHalf: weights('blinkHalf')}
-        this._near = neighbours(this.index, this.unique)
         const decoder = Float32Array.from(new Uint16Array(f.decoder), v => DataUtils.fromHalfFloat(v))
         let at = 0
         for (const [from, to] of info.decoder.layers) {
@@ -247,9 +227,9 @@ export class FaceModel {
             y += w * low[j + 1]
             z += w * low[j + 2]
         }
-        out[o] = x / 255
-        out[o + 1] = y / 255
-        out[o + 2] = z / 255
+        out[o] = x / 65535
+        out[o + 1] = y / 65535
+        out[o + 2] = z / 65535
     }
 
     private _ages(age: number): [number, number, number] {
@@ -304,10 +284,10 @@ export class FaceModel {
 
     /**
      * The mesh of a person
-     * @param options `neck`: see {@link FaceIdentity.neck}. `surface`: how much further each vertex goes, like to the surface of a scan. `rounds`: smoothing, 2 is enough while a slider moves
+     * @param options `neck`: see {@link FaceIdentity.neck}. `surface`: how much further each vertex goes, like to the surface of a scan.
      */
-    async shape(modes: ArrayLike<number>, age = this.info.ages[0], {neck = 1, rounds = 8, surface = null as ArrayLike<number> | null} = {}): Promise<FaceShape> {
-        const low = this._field(modes), {_own: own, _fade: fade, _base: base, unique} = this, d = new Float32Array(3 * this.count), {first, to} = this._near
+    async shape(modes: ArrayLike<number>, age = this.info.ages[0], {neck = 1, surface = null as ArrayLike<number> | null} = {}): Promise<FaceShape> {
+        const low = this._field(modes), {_own: own, _fade: fade, _base: base, unique} = this, d = new Float32Array(3 * this.count)
         own.forEach((v, i) => {
             if (fade[v]) this._at(low, this._move, i, d, 3 * v)
         })
@@ -315,28 +295,11 @@ export class FaceModel {
         const slim = -0.17 * (1 - neck)
         if (slim) {
             for (const v of own) {
+                if (!fade[v]) continue // the body does not move at all
                 const w = slim * this._throat[v] / 255
                 d[3 * v] += w * base[3 * v]
                 d[3 * v + 2] += w * (base[3 * v + 2] + 0.02)
             }
-        }
-        const next = new Float32Array(d.length)
-        for (let r = 0; r < rounds; r++) {
-            for (const v of own) {
-                const n = first[v + 1] - first[v], o = 3 * v
-                if (!n || !fade[v]) continue
-                let x = 0, y = 0, z = 0
-                for (let k = first[v]; k < first[v + 1]; k++) {
-                    const j = 3 * to[k]
-                    x += d[j]
-                    y += d[j + 1]
-                    z += d[j + 2]
-                }
-                next[o] = 0.4 * d[o] + 0.6 * x / n
-                next[o + 1] = 0.4 * d[o + 1] + 0.6 * y / n
-                next[o + 2] = 0.4 * d[o + 2] + 0.6 * z / n
-            }
-            d.set(next)
         }
         const eyes = this._eyes(d)
         for (const v of own) {

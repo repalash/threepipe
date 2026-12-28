@@ -290,7 +290,7 @@ export class Face {
     }
 
     private async _shape(r: FaceRecipe, age: number, quick: boolean) {
-        const {model} = this, g = this.head.geometry, shape = await model.shape(model.identity(r), age, {neck: r.neck ?? 1 - 0.75 * (r.feminine ?? 0.5), rounds: quick ? 2 : 8, surface: this.surface}), {position, normal, eyes} = shape
+        const {model} = this, g = this.head.geometry, shape = await model.shape(model.identity(r), age, {neck: r.neck ?? 1 - 0.75 * (r.feminine ?? 0.5), surface: this.surface}), {position, normal, eyes} = shape
         for (const [name, values] of [['position', position], ['normal', normal]] as const) {
             const a = g.attributes[name] as BufferAttribute
             a.array.set(values)
