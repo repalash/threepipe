@@ -44,3 +44,15 @@ What makes it look alike from far is that it is one thing everywhere. What the p
 5. **In the game**: what each land gives (fish, palms, stone), who lives there.
 
 Good when: one cannot tell from any height where a pattern repeats; each land is known by its outline alone; and it runs as fast as now.
+
+## Fuller trees (next; decided 2026-12-28)
+
+Our 15 species stand in one shape each, the young one. The catalog (treegen, MIT) has three more of every one of them: `<name>`,
+`<name>-seed-2`, `<name>-old`, 54,000 to 216,000 triangles and 3 to 10 MB a file (their lod2 16,000 to 25,000). As they are they are too
+heavy, above all for a tablet, so they are prepared once, as the buildings' photos were (tools/photos.mjs):
+
+1. A tool makes our own near, middle and far shapes of each (`lookOfSpecies` in items/species.ts), near at most about 7,000 triangles, and
+   writes them small (whole numbers for places, one byte for directions), with one small picture of leaves and of bark a species.
+2. The game loads those in place of the catalog's files: the young ones too, so that a page opens with less than now.
+3. Each tree of a wood gets one of its species' four shapes by its place; old ones stand alone or in the middle of a wood.
+4. Measured before and after at his screen's size and on the iPad: frames, memory, time to open.
