@@ -314,7 +314,7 @@ export class Stage {
         if (joint.startsWith('leg')) z = run ? Math.sin(beat) * (model.hangs ? 1.05 : 0.85) * swing : air ? model.hangs ? right ? 1.35 : -0.55 : right ? -0.6 : 0.75 : 0
         // (a knee bends one way only: as the leg comes forward)
         else if (joint.startsWith('shin')) z = run ? -(0.2 + 0.95 * Math.max(0, Math.cos(beat))) * swing : air ? right ? -1.25 : -0.95 : 0
-        else if (joint.startsWith('arm')) z = run ? -Math.sin(beat) * 0.95 * swing : air ? right === !model.hangs ? 2.7 : model.hangs && !right ? 1.05 : -0.9 : Math.sin((t.t ?? 0) * 2.2) * 0.06
+        else if (joint.startsWith('arm')) z = run ? -Math.sin(beat) * 0.95 * swing : air ? right ? 2 : -0.9 : Math.sin((t.t ?? 0) * 2.2) * 0.06
         else if (joint.startsWith('wing')) x = (right ? 1 : -1) * (Math.sin((t.t ?? 0) * 1.6) * 0.5 - 0.12) * swing
         else if (joint === 'body') z = -(t.t ?? 0)
         else if (joint === 'cloth') y = Math.sin((t.t ?? 0) * 3) * 0.22 * swing
