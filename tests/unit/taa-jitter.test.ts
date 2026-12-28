@@ -19,19 +19,18 @@ const cameras = () => {
 describe('camera jitter', () => {
     test('moves every point by the same part of a pixel, near and far, in both kinds of camera', () => {
         for (const [name, camera] of Object.entries(cameras())) {
-            const points = [[0, 0, -1], [0.4, -0.2, -3], [-1.5, 1, -60]].map(p => new tp.Vector3(...p as [number, number, number]))
-            const before = points.map(p => p.clone().applyMatrix4(camera.projectionMatrix))
-            jitterCamera(camera, 0.25, -0.5, 800, 400)
-            for (let i = 0; i < points.length; i++) {
-                const p = points[i], moved = p.clone().applyMatrix4(camera.projectionMatrix)
+            for (const [x, y, z] of [[0, 0, -1], [0.4, -0.2, -3], [-1.5, 1, -60]]) {
+                const p = new tp.Vector3(x, y, z), before = p.clone().applyMatrix4(camera.projectionMatrix)
+                jitterCamera(camera, 0.25, -0.5, 800, 400)
+                const moved = p.clone().applyMatrix4(camera.projectionMatrix)
                 // from -1..1 to pixels; the sign is the same for every point, so the picture only shifts
-                expect(Math.abs((moved.x - before[i].x) * 400), name).toBeCloseTo(0.25, 4)
-                expect(Math.abs((moved.y - before[i].y) * 200), name).toBeCloseTo(0.5, 4)
-                expect(moved.z, name).toBeCloseTo(before[i].z, 6)
+                expect(Math.abs((moved.x - before.x) * 400), name).toBeCloseTo(0.25, 4)
+                expect(Math.abs((moved.y - before.y) * 200), name).toBeCloseTo(0.5, 4)
+                expect(moved.z, name).toBeCloseTo(before.z, 6)
                 const back = moved.clone().applyMatrix4(camera.projectionMatrixInverse)
                 expect(back.distanceTo(p), name + ': the inverse is the jittered one’s').toBeLessThan(1e-2)
+                clearCameraJitter(camera)
             }
-            clearCameraJitter(camera)
         }
     })
 
