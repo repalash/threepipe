@@ -106,6 +106,7 @@ export const CATALOG_SOURCES: Record<string, {label: string, url?: string}> = {
     'kenney': {label: 'Kenney', url: 'https://kenney.nl'},
     'quaternius': {label: 'Quaternius', url: 'https://quaternius.com'},
     'smithsonian': {label: 'Smithsonian 3D', url: 'https://3d.si.edu'},
+    'alexwohlbruck-landmarks': {label: 'Landmarks (Alex Wohlbruck)', url: 'https://landmarks.barrelman.dev'},
     'pixar': {label: 'Pixar One Twenty Eight', url: 'https://renderman.pixar.com/pixar-one-twenty-eight'},
     'solar-system-scope': {label: 'Solar System Scope', url: 'https://www.solarsystemscope.com/textures/'},
     'nasa': {label: 'NASA', url: 'https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/'},

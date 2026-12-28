@@ -33,6 +33,7 @@
 //   nasa-blue-marble       NASA's Blue Marble: Next Generation, each month of 2004, and GEBCO's elevation and depth
 //   physically-based       Physically Based's measured materials (CC0), each a threepipe material file (.pmat)
 //   cgbookcase, texturecan PBR sets (CC0): the 1k maps copied to an a/ folder, a .pmat of them in another (mapsMaterial)
+//   landmarks              Landmarks (Alex Wohlbruck and contributors, CC0): low-poly models of real buildings, bridges, monuments
 //   sharetextures          ShareTextures' PBR sets (LicenseRef-ShareTextures), the same way
 //   texture-ninja          Texture Ninja's photos (CC0): 2048 px copies (its host has no CORS), the originals linked
 //
@@ -57,7 +58,7 @@ import {BUCKET_FOLDER_TAGS, BUCKET_MODELS, bucketName} from './bucket-models.mjs
 import {extensionOf, singleFileDefault, spdxOf} from './catalog-tables.mjs'
 import {aiTags, toAuthors} from './authors.mjs'
 import {generatorFile, generatorOf} from './generators.mjs'
-import {sizeFacet, unknownFacets} from './facets.mjs'
+import {FACETS, sizeFacet, unknownFacets} from './facets.mjs'
 import {fileTags, partsOf, polyClass, sceneTriangles, tagsOf} from './gltf-info.mjs'
 import {DONE} from './previews.mjs'
 
@@ -751,6 +752,67 @@ async function* smithsonian() {
             sourceThumb: true,
         }
         if (args['drop-sources']) fs.rmSync(dir, {recursive: true, force: true})
+    }
+}
+
+// ---- Landmarks: low-poly models of real landmarks (CC0), with a coarser level each ----
+
+const LANDMARKS = 'https://github.com/alexwohlbruck/landmarks'
+const LANDMARKS_REF = '6090cd7fd59f5cc99b9d8477ec16609a3da2b0d0'
+/** Its types as `category:` facets; the type itself is a tag too */
+const LANDMARK_CATEGORY = {building: 'building', stadium: 'structure', tower: 'structure', bridge: 'structure', monument: 'structure', infrastructure: 'structure',
+    coaster: 'structure', ride: 'structure', fountain: 'structure', sculpture: 'decoration'}
+/**
+ * Landmarks (https://landmarks.barrelman.dev, CC0-1.0: every model's entry says so): real landmarks at their real size in
+ * metres, made from code by people with AI models, from the repository at LANDMARKS_REF. One row per model: its finer GLB
+ * (`detail`, at most 40,000 triangles) is the default file, lod 0, and the GLB for maps lod 1, both in one a/ folder; a
+ * model without the finer one has only that. The label is its placement's name (with the place when two landmarks share
+ * it). The people who made it are its authors and the AI models its tools; the architects and makers of the real thing are
+ * in `metadata.depicts`. Where it stands (the coordinates, the OSM elements it replaces) is ODbL data and stays there.
+ */
+async function* landmarks() {
+    const dir = path.join(args.src, 'landmarks')
+    if (!fs.existsSync(dir)) {
+        const part = dir + '.part'
+        fs.rmSync(part, {recursive: true, force: true})
+        run('git', 'init', '-q', part)
+        run('git', '-C', part, 'fetch', '-q', '--depth', '1', LANDMARKS, LANDMARKS_REF)
+        run('git', '-C', part, 'checkout', '-q', 'FETCH_HEAD')
+        fs.renameSync(part, dir)
+    }
+    const read = kind => fs.readdirSync(path.join(dir, 'catalog', kind)).filter(f => f.endsWith('.json')).sort()
+        .map(f => JSON.parse(fs.readFileSync(path.join(dir, 'catalog', kind, f), 'utf8')))
+    const places = new Map(read('places').map(p => [p.id, p]))
+    const placements = read('landmarks')
+    const named = Object.groupBy(placements, l => l.name)
+    const have = args['skip-existing'] ? catalogNames('alexwohlbruck-landmarks') : new Set()
+    for (const model of limited(read('models').filter(m => !have.has(m.id) && (!onlyNames || onlyNames.has(m.id))))) {
+        // placed more than once (the Eiffel Tower in Paris, and at half its size in Las Vegas): the one with its own id, at full size
+        const placed = placements.filter(l => l.model === model.id)
+        const at = placed.find(l => l.id === model.id) ?? placed.find(l => (l.scale ?? 1) === 1) ?? placed[0]
+        const place = places.get(at.place)
+        const within = []
+        for (let p = place; p; p = places.get(p.parent)) within.push(p)
+        const file = path.join(dir, model.detail ?? model.file)
+        const root = (await io.read(file)).getRoot(), {min, max} = getBounds(root.getDefaultScene() ?? root.listScenes()[0])
+        const size = sizeFacet(max.map((v, k) => v - min[k]))
+        const people = model.credits.filter(c => c.role === 'creator' || c.role === 'source campus model')
+        const made = [...people.filter(c => c.role === 'creator').map((c, i) => ({name: c.name, role: i ? 'co-author' : 'author', kind: 'person', url: c.url ?? (c.github && `https://github.com/${c.github}`)})),
+            ...people.filter(c => c.role !== 'creator').map(c => ({name: c.name, role: 'original', kind: 'person', url: c.url ?? (c.github && `https://github.com/${c.github}`), credit: c.role})),
+            ...[...new Map(model.credits.filter(c => c.kind === 'ai').map(c => [c.model ?? c.name, c])).values()].map(c => ({name: c.model ?? c.name, role: 'tool', kind: 'ai', credit: c.role}))]
+        const depicts = model.credits.filter(c => c.kind !== 'ai' && !people.includes(c)).map(({name, role, url}) => ({name, role, ...url ? {url} : {}}))
+        const wikidata = at.wikidata ?? model.wikidata
+        yield {
+            source: 'alexwohlbruck-landmarks', name: model.id,
+            label: new Set(named[at.name].map(l => l.model)).size > 1 && place ? `${at.name}, ${place.name}` : at.name,
+            tags: ['landmark', 'low-poly', model.type, ...model.tags, ...within.map(p => p.id), ...LANDMARK_CATEGORY[model.type] ? [`category:${LANDMARK_CATEGORY[model.type]}`] : [],
+                ...size ? [size] : [], ...FACETS.material.filter(m => model.tags.includes(m)).map(m => `material:${m}`), ...model.tags.includes('gothic') ? ['style:gothic'] : []],
+            license: model.license, authors: made, source_url: `https://landmarks.barrelman.dev/#${at.id}`, links: [], file,
+            lods: model.detail ? [{file: path.join(dir, model.file), lod: 1, label: 'the model for maps'}] : [],
+            changes: 'the GLBs of its repository, as they are', images: [],
+            extra: {...model.description ? {description: model.description} : {}, ...place ? {place: within.map(p => p.name).join(', ')} : {}, ...wikidata ? {wikidata} : {},
+                ...depicts.length ? {depicts} : {}, source_code_url: `${LANDMARKS}/blob/${LANDMARKS_REF}/${model.source}`},
+        }
     }
 }
 
@@ -2061,14 +2123,14 @@ const rows = [], failed = []
 const failedFile = group => path.join(args.src, `failed-${group}.json`)
 const earlierFailed = group => new Set(args['skip-failed'] && fs.existsSync(failedFile(group)) ? JSON.parse(fs.readFileSync(failedFile(group), 'utf8')).map(n => String(n).toLowerCase()) : [])
 const thumbs = new Map(), links = new Set(), names = new Map(), paths = new Map()
-const groups = {khronos, 'gltf-research-scenes': research, bucket, 'poly-haven': polyHaven, 'poly-haven-models': polyHavenModels, kenney, quaternius, smithsonian, lists,
+const groups = {khronos, 'gltf-research-scenes': research, bucket, 'poly-haven': polyHaven, 'poly-haven-models': polyHavenModels, kenney, quaternius, smithsonian, landmarks, lists,
     'poly-haven-hdris': polyHavenHdris, 'poly-haven-materials': polyHavenMaterials, 'ambientcg-hdris': ambientcgHdris, 'ambientcg-materials': ambientcgMaterials, 'ambientcg-textures': ambientcgTextures, 'ambientcg-zip-textures': ambientcgZipTextures, 'pixar-128': pixar128, 'solar-system-scope': solarSystemScope, 'physically-based': physicallyBased, 'nasa-blue-marble': nasaBlueMarble, cgbookcase, texturecan, sharetextures, 'texture-ninja': textureNinja}
 /**
  * Where a group's copies go: `a`, an a/ folder of threepipe cloud per asset (the rule for copies of others' files); the
  * groups made before 2026-12-14 keep the samples bucket, so a rebuild gives the URLs their rows have (old models). The
  * research scenes were imported again from v1.3.0 (2026-12-14): their new files go to a/ folders.
  */
-const HOSTING = {khronos: 'samples', 'gltf-research-scenes': 'a', 'poly-haven': 'samples', 'poly-haven-models': 'a', kenney: 'a', quaternius: 'a', smithsonian: 'a', 'pixar-128': 'a', 'ambientcg-zip-textures': 'a', 'solar-system-scope': 'a', 'physically-based': 'a', 'nasa-blue-marble': 'a', cgbookcase: 'a', texturecan: 'a', sharetextures: 'a', 'texture-ninja': 'a', lists: 'a'}
+const HOSTING = {khronos: 'samples', 'gltf-research-scenes': 'a', 'poly-haven': 'samples', 'poly-haven-models': 'a', kenney: 'a', quaternius: 'a', smithsonian: 'a', landmarks: 'a', 'pixar-128': 'a', 'ambientcg-zip-textures': 'a', 'solar-system-scope': 'a', 'physically-based': 'a', 'nasa-blue-marble': 'a', cgbookcase: 'a', texturecan: 'a', sharetextures: 'a', 'texture-ninja': 'a', lists: 'a'}
 for (const [group, list] of Object.entries(groups)) {
     if (args.group && args.group !== group) continue
     for await (const {file, ...m} of list()) {
@@ -2082,7 +2144,7 @@ for (const [group, list] of Object.entries(groups)) {
         names.set(unique, m.label)
         // links to other assets the source of the row gives: [[relation, key]]
         for (const [relation, to] of m.relations ?? []) links.add(`${m.source}/${m.name}|${relation}|${to}`)
-        const {images = [], linked, read, pack, extra, sourceZip, tileset, link, markers, sourceThumb, several: withFiles, environmentFile, frames, ...fields} = m
+        const {images = [], linked, read, pack, extra, sourceZip, tileset, link, markers, sourceThumb, several: withFiles, environmentFile, frames, lods = [], ...fields} = m
         delete fields.fromManifest // read below from m
         delete fields.uses
         delete fields.files // a row's files go into metadata, with its default file first
@@ -2156,6 +2218,9 @@ for (const [group, list] of Object.entries(groups)) {
             }
             // a model's own environment map (a research scene's HDR, metadata.environment.file): in its folder, next to it
             if (environmentFile && aHosted) fs.copyFileSync(environmentFile, path.join(path.dirname(dest), path.basename(environmentFile)))
+            // other levels of detail of a model (lods: [{file, lod, label?}]), files of its folder; the default file is lod 0
+            if (lods.length && !aHosted) throw new Error('lods: only for a copy in an a/ folder')
+            for (const l of lods) fs.copyFileSync(l.file, path.join(path.dirname(dest), path.basename(l.file)))
             if (!linked && !several && fs.statSync(dest).size > MAX_BYTES) {
                 const was = fs.statSync(dest).size
                 const steps = await shrink(doc)
@@ -2185,7 +2250,9 @@ for (const [group, list] of Object.entries(groups)) {
             })
             const triangles = sceneTriangles(root)
             // every file of the asset, the default one first; other versions, levels of detail and formats add entries
-            const files = [{default: true, format: file.endsWith('.gltf') && !pack ? 'gltf' : 'glb', url, size, triangles}, ...m.files ?? []]
+            const files = [{default: true, format: file.endsWith('.gltf') && !pack ? 'gltf' : 'glb', ...lods.length ? {lod: 0} : {}, url, size, triangles}, ...m.files ?? []]
+            for (const l of lods) files.push({format: path.extname(l.file).slice(1), lod: l.lod, ...l.label ? {label: l.label} : {}, url: new URL(encodeURIComponent(path.basename(l.file)), url).href,
+                size: fs.statSync(l.file).size, triangles: sceneTriangles((await io.read(l.file)).getRoot())})
             const status = {...markers, ...BROKEN[modelPath] ? {broken: BROKEN[modelPath]} : {}}
             if (sourceThumb && images[0]) fields.thumb_url = await sourceThumbnail(images[0].file, previews)
             const tags = [...new Set([...tagsOf(m.tags, root), ...fileTags(files)])].sort()
