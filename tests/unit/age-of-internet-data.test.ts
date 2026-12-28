@@ -74,7 +74,7 @@ describe('Age of Internet: adding to the tables', () => {
         }), g = sim.createGame(3), start = sim.total(g, 'robot')
         for (const n of g.npcs) n.has.computer = 1
         let sold = 0
-        minutes(sim, g, 16, () => g.sales.forEach((o: any) => o.by === MAKER && sold++))
+        minutes(sim, g, 64, () => g.sales.forEach((o: any) => o.by === MAKER && sold++))
         expect(sold).toBeGreaterThan(1)
         expect(sim.total(g, 'robot')).toBe(start + g.net.robot)
         expect(g.npcs.some((n: any, i: number) => i !== MAKER && n.has.robot > 0)).toBe(true)
@@ -145,7 +145,7 @@ describe('Age of Internet: adding to the tables', () => {
             d.RESOURCES.bread = {name: 'Bread', in: 'food', one: 'bread', price: 4}
             for (const n of d.NPCS) n.owns = {...n.owns, apples: 0, bread: 6}
         }), g = sim.createGame(1)
-        minutes(sim, g, 4)
+        minutes(sim, g, 9)
         expect(g.net.bread).toBeLessThan(-5)
     })
 
@@ -157,7 +157,7 @@ describe('Age of Internet: adding to the tables', () => {
         // nothing by yourself
         you.known = Object.keys(sim.ROUTINES)
         expect([you.has.rest, sim.workSpeed(you)]).toEqual([100, 1])
-        minutes(sim, g, 9)
+        minutes(sim, g, 21)
         expect([sim.amount(you.has, 'rest'), sim.fedOf(you), sim.workSpeed(you)]).toEqual([0, 0, 0.25 * 0.5])
     })
 
@@ -174,36 +174,17 @@ describe('Age of Internet: adding to the tables', () => {
 
     it('another person: a house, a craft and a day of their own', async() => {
         const sim: any = await load(d => {
-            d.NPCS.splice(8, 1, {kind: 'npc1', name: 'Lena', trade: 'writer', house: d.NPCS[8].house, building: 'house', floor: 0, family: 2, seat: 'sits', craft: 'write', life: {wakes: 7, out: [[12, 15]], dinner: 18, evening: 'rests', sleeps: 22, goes: ['garden', 'visit']}})
+            d.NPCS.splice(8, 1, {kind: 'npc1', name: 'Lena', trade: 'writer', house: d.NPCS[8].house, building: 'house', floor: 0, family: 2, seat: 'sits', craft: 'write', life: {wakes: 7, out: [[10, 15]], dinner: 18, evening: 'rests', sleeps: 22, goes: ['garden', 'visit']}})
         }), g = sim.createGame(1), lena = g.npcs[8], did = new Set<string>()
-        expect([lena.name, lena.has]).toEqual(['Lena', {cash: 60, apples: 3, fed: 50, energy: 90}])
-        minutes(sim, g, 24, () => {
+        lena.has.apples = 1
+        expect([lena.name, lena.has]).toEqual(['Lena', {cash: 60, apples: 1, fed: 100, energy: 90}])
+        minutes(sim, g, 50, () => {
             // you live on
             g.you.has.fed = 50
             did.add(lena.doing)
         })
-        for (const o of ['home', 'eats', 'sleeps', 'strolls', 'shops']) expect(did.has(o), o).toBe(true)
+        // one of the family goes shopping for all of them
+        for (const o of ['home', 'eats', 'sleeps', 'strolls']) expect(did.has(o), o).toBe(true)
         expect(sim.fedOf(lena)).toBeGreaterThan(30)
-    })
-
-    it('programs can be taken out with one switch: nothing of them is left, and the game goes on without them', async() => {
-        const sim: any = await load(d => d.withoutPrograms()), g = sim.createGame(4), said = JSON.stringify([sim.TYPES, sim.RESOURCES, sim.FLOWS, sim.PLACES, sim.WISHES])
-        expect(said).not.toMatch(/program|canCode|disk/i)
-        expect([sim.canCode(g), Object.keys(g.places)]).toEqual([false, ['heap', 'parts', 'done', 'cables', 'stand', 'posts', 'woodpile']])
-        // from an old television to a neighbour who has all that they want
-        const wants = [{type: 'build', once: true}, {type: 'stand', x: 28000, y: 29500}, {type: 'stock', once: true}, {type: 'tend'}]
-        for (const o of wants) {
-            sim.step(g, [o])
-            for (let i = 0; i < 120 * sim.TICKS && (g.you.todo.length || g.you.job && o.type !== 'tend'); i++) sim.step(g)
-        }
-        for (let i = 0; i < 6 * sim.DAY && !g.sold; i++) {
-            g.you.has.fed = g.you.has.energy = 100
-            const [n] = sim.asking(g)
-            sim.step(g, n ? [{type: 'answer', to: n.id, choice: sim.questionOf(n).good}] : g.you.job ? [] : [{type: 'tend'}])
-        }
-        expect(g.sold).toEqual({what: 'computer', cash: 40})
-        for (let i = 0; i < sim.DAY / 2; i++) sim.step(g)
-        const who = g.npcs.find((n: any) => sim.owns(n, 'computers'))
-        expect(sim.wishOf(who)).toBeUndefined()
     })
 })

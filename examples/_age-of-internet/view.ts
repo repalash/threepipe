@@ -1,14 +1,14 @@
 /** The picture of the game, drawn with threepipe. It reads the state and never changes it. */
 import {
-    BufferGeometry, CanvasTexture, CircleGeometry, Color, DirectionalLight2, HemisphereLight2, GBufferPlugin, InstancedMesh2, Matrix4, Mesh, Object3D, OrthographicCamera2,
+    Box3, BufferGeometry, CanvasTexture, CircleGeometry, Color, DirectionalLight2, HemisphereLight2, GBufferPlugin, InstancedMesh2, Matrix4, Mesh, Object3D, OrthographicCamera2,
     PhysicalMaterial, PlaneGeometry, Quaternion, RingGeometry, SphereGeometry, SRGBColorSpace, SSAOPlugin, ThreeViewer, UnlitMaterial, UnsignedByteType, Vector3, VignettePlugin,
 } from 'threepipe'
 import {
     ageGeometry, alongWire, appleGeometry, benchGeometry, bossOf, buildingGeometry, closedGeometry, coinsGeometry, crateGeometry, FLOOR, flowerGeometry, garageGeometry, garageLightGeometry, gardenGeometry, glowGeometry, heapGeometry, inYours, lampGeometry, lookOf, officeGeometry,
     ARM, birdGeometry, HIP, personParts, pieceGeometry, planksGeometry, Pose, puffGeometry, SHOULDER, STAND_TOP, wingGeometry, standGeometries, tableGeometry, thingGeometry, treeGeometry, tuftGeometry, tvGeometry, windowsGeometry, wireGeometry, woodGeometry, workGeometry, YOU,
 } from './models.js'
-import {
-    AGES, BASES, count, craftOf, Desk, EACH, eyes, FIELD, FLOWS, Game, GARAGE, GARDENS, HAS_TABLE, HEAPS, HOMES, hourOf, isConnected, isBuilt, isFound, isOpen, isResting, isSeen, lifeOf, lineOf, Make, MakeId, NETS, NPCS, OFFICE, onPath, owns, packs, PATHS, Person, PIECES, PLACES, Point, RACK, Rect,
+import {ROW,
+    AGES, BASES, count, craftOf, Desk, EACH, eyes, FIELD, FLOWS, Game, GARAGE, GARDENS, HAS_TABLE, HEAPS, HOMES, hourOf, isConnected, isBuilt, isFound, isOpen, isResting, isSeen, lifeOf, lineOf, Make, MakeId, NETS, NPCS, OFFICE, onPath, owns, packs, PATHS, Person, PIECES, PLACES, Point, Rect,
     ResourceId, SEEN, sees, SHELF, sides, SQUARE, spotOf, STAND, team, things, TradeId, trait, TREES, waresOf, within,
 } from './sim.js'
 
@@ -31,7 +31,7 @@ interface Spot {at: Object3D, things: Map<ResourceId, Object3D>, size: number}
 interface Figure {all: Object3D, /** all of them but the shadow on the ground bends a little */ body: Object3D, arms: Mesh[], legs: Mesh[], bent: Mesh[], /** where their hands are now */ reach: Vector3[], /** how far into a step */ stride: number, hands: Spot, coins: Mesh, angle: number, from: Point, to: Point}
 
 /** Somebody of the houses, what they do it with, and the computer that takes its place */
-interface Shown {figure: Figure, table?: {thing: Mesh, computer: Computer, /** the disk that they have bought */ disk: Spot, /** the better computer */ better: Spot, /** finished pieces beside the table */ goods: Mesh[], lamp: Object3D}}
+interface Shown {figure: Figure, table?: {thing: Mesh, computer: Computer, /** the better computer */ better: Spot, /** finished pieces beside the table */ goods: Mesh[], lamp: Object3D}}
 /** A table in the office: what is made there, and the computer that somebody keeps on it */
 interface Bench {tv: Mesh, lies: Spot[], loose: Mesh[], making: Computer, own: Spot, lamp: Object3D, /** when the newest piece went in: it drops into its place */ dropped: number, pieces: number}
 /** You, or somebody who works for you: their place in `npcs` */
@@ -68,7 +68,6 @@ interface Side {
     closed: Mesh
     planks: Mesh
     shelf: Spot[]
-    rack: Spot[]
 }
 
 export class GameView {
@@ -224,6 +223,21 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
             spot.things.set(what, o)
         }
         for (const [k, o] of spot.things) o.visible = k === what
+    }
+
+    /** What stands in a row, and more of it on top. If what was below is gone it stands on the floor */
+    private _stack(spots: Spot[], things_: (ResourceId | undefined)[], row: number) {
+        spots.forEach((k, i) => {
+            this._put(k, things_[i])
+            const under = things_[i] && i >= row ? things_[i - row] : undefined, o = under && spots[i - row].things.get(under)
+            if (i >= row) k.at.position.y = FLOOR + 0.13 + (o ? this._height(under!, o) : 0)
+        })
+    }
+    private _heights = new Map<ResourceId, number>()
+    private _height(what: ResourceId, o: Object3D): number {
+        let h = this._heights.get(what)
+        if (h === undefined) this._heights.set(what, h = new Box3().setFromObject(o).max.y - o.getWorldPosition(new Vector3()).y)
+        return h
     }
 
     private _figure(look: typeof YOU): Figure {
@@ -460,8 +474,6 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
                 o.rotation.y = Math.PI / 2
             }
             computer.all.scale.setScalar(stands ? 0.68 : 0.85)
-            const disk = this._spot(desk, 0.1, 0.92, stands ? 0.2 : 0.45, 0.8)
-            disk.at.rotation.y = Math.PI / 2
             const better = this._spot(desk, 0, stands ? 0.95 : 0.92, stands ? -0.34 : -0.1, stands ? 0.75 : 0.95)
             better.at.rotation.y = Math.PI / 2
             // Omar's apples lie on the stand, the others have a box
@@ -482,7 +494,7 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
             light.castShadow = false
             light.position.set(-0.3, 0.92, -0.55)
             desk.add(lamp)
-            return {figure, table: {thing, computer, disk, better, goods, lamp}}
+            return {figure, table: {thing, computer, better, goods, lamp}}
         })
 
         // smoke over the chimneys, and a few birds
@@ -573,7 +585,7 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
             root, light, ages, wires, pulses, benches, stand, planks, wood: pile, workers: new Map(), boss: this._figure(bossOf(side)), cables: spots('cables', FLOOR, 1.1), disks: spots('disks', 0.88),
             tvs: parts.map(o => this._spot(root, o.x * mm, FLOOR + 0.13, o.y * mm)), yard: done.map(o => this._spot(root, o.x * mm, FLOOR + 0.13, o.y * mm)), posts: posts.map(o => this._spot(root, o.x * mm, 0, o.y * mm)),
             // the stand, piece by piece
-            standParts: standGeometries(side).map(p => this._mesh(p, stand)), closed: this._mesh(this._shape('closed', closedGeometry), stand), shelf: SHELF.map(x => this._spot(stand, x * mm, STAND_TOP, 0.02, 0.78)), rack: RACK.map(x => this._spot(stand, x * mm, STAND_TOP, 0.36, 0.95)),
+            standParts: standGeometries(side).map(p => this._mesh(p, stand)), closed: this._mesh(this._shape('closed', closedGeometry), stand), shelf: SHELF.map(x => this._spot(stand, x * mm, STAND_TOP, 0.02, 0.78)),
         }
     }
 
@@ -782,14 +794,13 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
             if (sits) figure.all.position.y = 0.06
             figure.coins.visible = pays
             if (!table) return
-            const {thing, computer, disk, better, goods, lamp} = table, best = things('desktops').find(k => owns(n, k))
+            const {thing, computer, better, goods, lamp} = table, best = things('desktops').find(k => owns(n, k))
             lamp.visible = dark && (n.doing === 'home' || eats)
             thing.visible = !own
             const lies = craftOf(n) ? packs(n, waresOf(n)) : 0
             goods.forEach((m, k) => m.visible = k < lies)
             computer.all.visible = own && !best
             this._put(better, best)
-            this._put(disk, things('programs').find(k => owns(n, k)))
         })
 
         this._scrap.forEach((m, i) => m.visible = !!g.places.heap[i])
@@ -848,7 +859,6 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
             if (o.closed.visible) o.standParts[o.standParts.length - 1].visible = false
             o.planks.visible = !s.open && (s.work?.step ?? 0) < 3
             o.shelf.forEach((k, i) => this._put(k, c.places.stand[i]))
-            o.rack.forEach((k, i) => this._put(k, c.places.rack?.[i]))
         }
         const {wires, routes} = NETS[c.side]
         o.wires.forEach((m, i) => m.visible = c.wires[i] && (mine || wires[i].line.some(p => isSeen(g, p))))
@@ -869,9 +879,9 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
         o.light.visible = dark && !u.asleep && !c.over
         o.ages.forEach((m, i) => m.visible = i > 0 && i <= c.age)
         o.posts.forEach((k, i) => this._put(k, c.places.posts[i]))
-        o.tvs.forEach((k, i) => this._put(k, c.places.parts[i]))
+        this._stack(o.tvs, c.places.parts, ROW.parts)
         o.wood.visible = count(c.places.woodpile) > 0
-        o.yard.forEach((k, i) => this._put(k, c.places.done[i]))
+        this._stack(o.yard, c.places.done, ROW.done)
         o.cables.forEach((k, i) => this._put(k, c.places.cables[i]))
         o.disks.forEach((k, i) => this._put(k, c.places.disks?.[i]))
         const crew = team(c)
@@ -879,10 +889,10 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
         o.benches.forEach(({tv, lies, loose, making, own, lamp, dropped}, k) => {
             const t = c.tables[k], {work: w, ready} = t, old = w?.flow === 'build', apart = old && w!.step === 0, pieces = piecesIn(t), who = crew.find(p => p.table === k), rests = (Object.entries(t.lies) as [ResourceId, number][]).flatMap(([what, n]) => Array.from({length: n}, () => what))
             tv.visible = apart
-            this._put(own, c.places.desk?.[k])
+            // programs are written at a computer
+            this._put(own, w?.flow === 'code' || ready === 'program' ? 'computer' : undefined)
             // goods that wait there for the others
-            // a computer and its program, and then the better one that they become
-            const joins = w?.flow === 'desktop' ? w.step < 2 ? ['computer', ...w.step ? [] : ['program']] : ['desktop'] : ready === 'desktop' ? ['desktop'] : rests
+            const joins = w?.flow === 'desktop' ? w.step < 2 ? ['tv', ...w.step ? [] : ['program']] : ['desktop'] : ready === 'desktop' || ready === 'program' ? [ready] : rests
             lies.forEach((p, i) => this._put(p, joins[i] as ResourceId | undefined))
             // it shakes a little as somebody takes it apart
             tv.rotation.z = who?.busy && apart ? Math.sin(now * 26) * 0.03 * Math.min(1, w!.done / 28) : 0

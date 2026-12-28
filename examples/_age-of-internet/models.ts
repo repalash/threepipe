@@ -3,7 +3,7 @@ import {
     BoxGeometry, BufferAttribute, BufferGeometry, CapsuleGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, Euler, Matrix4, Quaternion, SphereGeometry,
     TorusGeometry, Vector3,
 } from 'threepipe'
-import {BuildingId, BUILDINGS, DISKS, DOOR, GARAGE, Garden, GARDENS, HOMES, IN, isA, OFFICE, OUT, PIECES, Point, ResourceId, STAND, TABLE, TradeId, Wire} from './sim.js'
+import {BuildingId, BUILDINGS, DISKS, DOOR, GARAGE, Garden, GARDENS, HOMES, IN, isA, OFFICE, OUT, PIECES, Point, ResourceId, ROW, STAND, TABLE, TradeId, Wire} from './sim.js'
 
 type V3 = [number, number, number]
 interface Part {geometry: BufferGeometry, color: string}
@@ -177,7 +177,7 @@ export function officeGeometry(side = 0): BufferGeometry {
     return merge([
         box(w + 0.3, FLOOR - 0.02, d + 0.3, '#b5ad9b', w / 2, 0, d / 2), ...tiles,
         box(w, 1.15, 0.2, wall, w / 2, 0, 0.1), box(0.2, 1.15, 7.5, wall, 0.1, 0, 3.75), box(w + 0.1, 0.1, 0.32, cap, w / 2, 1.15, 0.1), box(0.32, 0.1, 7.6, cap, 0.1, 1.15, 3.75),
-        ...IN.flatMap(p => pallet(p, '#a9713c')), ...OUT.flatMap(p => pallet(p, dark)),
+        ...IN.slice(0, ROW.parts).flatMap(p => pallet(p, '#a9713c')), ...OUT.slice(0, ROW.done).flatMap(p => pallet(p, dark)),
         // a shelf for disks
         box(sw, 0.08, sd, '#c98f52', sx, 0.8, sz), box(sw, 0.06, sd, '#c98f52', sx, 0.35, sz), ...[-1, 1].map(i => box(0.08, 0.9, sd, '#8a5a33', sx + i * (sw / 2 - 0.04), 0, sz)),
         // its sign on the wall at the back

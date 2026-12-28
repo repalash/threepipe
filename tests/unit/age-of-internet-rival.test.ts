@@ -12,13 +12,13 @@ describe('Age of Internet: companies', () => {
         return g
     }
 
-    it('both begin the same: a garage, an office, a house for workers, a scrap heap, three workers and the same things', () => {
+    it('both begin the same: a garage, an office, a house for workers, a scrap heap, four workers and the same things', () => {
         const g = createGame(), [a, b] = sides(g)
         expect(sides(g).length).toBe(2)
         for (const k of ['garage', 'office', 'lot'] as const) expect([BASES[1][k].w, BASES[1][k].h]).toEqual([BASES[0][k].w, BASES[0][k].h])
         expect(b.you.has).toEqual(a.you.has)
-        expect([hired(a).length, hired(b).length]).toEqual([WORKERS.start, WORKERS.start])
-        expect(new Set([...a.workers, ...b.workers].map(w => w.id)).size).toBe(2 * WORKERS.start)
+        expect([hired(a).length, hired(b).length]).toEqual([WORKERS.start.length, WORKERS.start.length])
+        expect(new Set([...a.workers, ...b.workers].map(w => w.id)).size).toBe(2 * WORKERS.start.length)
         // nobody else lives on their land, and they do not see each other
         HOMES.forEach((h, i) => NPCS[i].building !== 'quarters' && BASES.forEach(o => expect(within(h.house, o.lot)).toBe(false)))
         expect([isFound(a, BASES[1].garage), isFound(b, BASES[0].garage)]).toEqual([false, false])
@@ -29,10 +29,12 @@ describe('Age of Internet: companies', () => {
 
     it('what one does is only theirs, and what is on the field is for both', () => {
         const g = createGame(), [a, b] = sides(g)
-        step(g, [], [{type: 'task', who: b.workers[0].id, job: 'build'}])
+        // yours do nothing, and one of theirs builds
+        const had = count(a.places.done, 'computers')
+        step(g, a.workers.map(w => ({type: 'task', who: w.id})), [{type: 'task', who: b.workers[0].id, job: 'build'}])
         expect([a.workers.some(w => w.task), b.workers[0].task?.job]).toEqual([false, 'build'])
         for (let i = 0; i < 40 * TICKS; i++) step(g)
-        expect([count(a.places.done, 'computers'), count(b.places.done, 'computers')]).toEqual([2, 3])
+        expect([count(a.places.done, 'computers'), count(b.places.done, 'computers') > had]).toEqual([had, true])
         expect(b.places.heap).toBe(a.places.heap)
         expect(b.tick).toBe(g.tick)
         // not on the land of the other
@@ -62,7 +64,7 @@ describe('Age of Internet: companies', () => {
         for (let i = 0; i < TICKS; i++) play(g)
         const [, b] = sides(g)
         expect([b.over, b.workers.length, think(b)]).toEqual([true, 0, []])
-        expect(g.npcs.filter(n => n.doing === 'works').length).toBe(WORKERS.start)
+        expect(g.npcs.filter(n => n.doing === 'works').length).toBe(WORKERS.start.length)
     })
 
     it('improvements are for all who work there, cost cash that goes to the people, and can be had once', () => {
@@ -79,7 +81,7 @@ describe('Age of Internet: companies', () => {
         step(g, [{type: 'improve', what: 'shoes'}])
         for (let i = 0; i < 20 * TICKS && !g.you.has.shoes; i++) step(g)
         expect([g.you.has.shoes, g.you.has.cash, betterNow(g).includes('shoes'), can(g, {type: 'improve', what: 'shoes'})]).toEqual([1, 200 - RESOURCES.shoes.price!, false, false])
-        expect(total(g, 'cash')).toBe(cash + 100)
+        expect(total(g, 'cash')).toBe(cash)
         expect(walk()).toBeCloseTo(slow * 1.25, -1)
         // not before its age
         expect(can(g, {type: 'improve', what: 'bikes'})).toBe(false)

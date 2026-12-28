@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 import {
-    amount, AT_BED, AT_DISKS, atTable, blocked, BUILDINGS, can, canMove, counter, craftOf, createGame, DAY, doorOf, EACH, eyes, FIELD, findPath, GARAGE, GARDENS, HAS_TABLE, HEAPS, hired, HOMES, HOUR, isA, isFound, isLow, knowsFood, knowsPeople, LOT, MID, NPCS, OFFICE, PLACES, RESOURCES, ResourceId, sees, TICKS, step, TABLES, total, waresOf,
+    amount, AT_BED, AT_DISKS, atTable, blocked, BUILDINGS, can, canMove, counter, craftOf, createGame, DAY, doorOf, EACH, eyes, FIELD, findPath, GARAGE, GARDENS, HAS_TABLE, HEAPS, hired, HOMES, HOUR, isA, isFound, isLow, knowsFood, knowsPeople, LOT, MID, NPCS, OFFICE, PLACES, RESOURCES, ResourceId, sees, TICKS, step, TABLES, total, waresOf, roleOf, count,
 } from '../../examples/_age-of-internet/sim'
 
 describe('Age of Internet: the field with everybody', () => {
@@ -30,11 +30,11 @@ describe('Age of Internet: the field with everybody', () => {
         }
     })
 
-    it('for six days they eat, spend time and cash in gardens, cinemas and cafés, and nothing is lost', () => {
+    it('for four days they eat, spend time and cash in gardens, cinemas and cafés, and nothing is lost', () => {
         const g = createGame(3), start = createGame(3), bought: Record<string, number> = {}, sat = new Set<string>(), low = NPCS.map(() => 0)
         const solid = HOMES.flatMap((h, i) => HAS_TABLE[i] ? [h.house, h.table] : [h.house])
         g.you.routines = {}
-        for (let i = 0; i < 6 * DAY; i++) {
+        for (let i = 0; i < 4 * DAY; i++) {
             // you live on
             g.net.fed = amount(g.net, 'fed') + 100 - amount(g.you.has, 'fed')
             g.you.has.fed = 100
@@ -51,18 +51,40 @@ describe('Age of Internet: the field with everybody', () => {
         expect([...sat].sort()).toEqual(['cafe', 'cinema', 'flowers', 'pond'])
         for (const k of ['apples', 'ticket', 'cake', 'book', 'puzzles', 'map']) expect(bought[k], k).toBeGreaterThan(3)
         // on the whole they have enough to eat
-        expect(low.reduce((a, b) => a + b) / NPCS.length / 6 / HOUR).toBeLessThan(4)
+        expect(low.reduce((a, b) => a + b) / NPCS.length / 4 / HOUR).toBeLessThan(4)
     }, 30000)
 
-    it('you start with three workers, each at a table, and some things to go on with', () => {
-        const g = createGame()
-        expect(hired(g).map(w => [w.table, w.x, w.y, w.task])).toEqual([1, 2, 3].map(i => [i, atTable(i).x, atTable(i).y, undefined]))
-        expect([amount(g.you.has, 'cash') > 50, g.places.done.filter(Boolean).length, g.places.parts.filter(Boolean).length]).toEqual([true, 2, 5])
-        // two of them build at the same time, each at their own table
-        step(g, hired(g).slice(0, 2).map(w => ({type: 'task', who: w.id, job: 'build'})))
-        let both = false
-        for (let i = 0; i < 60 * TICKS; i++) both ||= step(g).tables.filter(t => t.work).length === 2
-        expect(both).toBe(true)
+    it('you start with four workers who have a role each and are at it, and with some things to go on with', () => {
+        const g = createGame(1, 'alone'), start = {tv: count(g.places.parts, 'tv'), program: count(g.places.disks, 'program'), computer: count(g.places.done, 'computer')}
+        expect(hired(g).map(w => [w.table, w.x, w.y, roleOf(w)])).toEqual(['collector', 'programmer', 'builder', 'seller'].map((k, i) => [i + 1, atTable(i + 1).x, atTable(i + 1).y, k]))
+        expect(start).toEqual({tv: 8, program: 6, computer: 4})
+        for (let i = 0; i < 3 * HOUR; i++) step(g)
+        // in the first minutes all of them have done something, but the seller: there is no stand yet
+        expect([g.today.got > 2, (g.today.made.program ?? 0) > 3, (g.today.made.computer ?? 0) > 2, hired(g)[3].job]).toEqual([true, true, true, undefined])
+        // each computer took an old television and a program
+        const made = g.today.made.computer!
+        expect(count(g.places.done, 'computer')).toBeGreaterThanOrEqual(start.computer + made - 1)
+        expect([amount(g.net, 'tv') <= -made, amount(g.net, 'program') <= g.today.made.program! - made]).toEqual([true, true])
+    })
+
+    it('a role is all of the work that belongs to it, and another one can be had at any time', () => {
+        const g = createGame(), [, , builder, seller] = hired(g)
+        g.stand = {x: 74120, y: 27776, open: true}
+        const did = new Set<string>()
+        for (let i = 0; i < 3 * HOUR; i++) {
+            step(g)
+            did.add(seller.job ?? '')
+        }
+        // brings them there, and then stands there
+        expect([did.has('stock'), did.has('tend')]).toEqual([true, true])
+        // a builder does not write programs: there has to be a programmer
+        step(g, [{type: 'task', who: hired(g)[1].id, job: 'fetch'}])
+        g.places.disks.fill(undefined)
+        for (let i = 0; i < 2 * HOUR; i++) step(g)
+        expect([builder.job, roleOf(builder), roleOf(hired(g)[1])]).toEqual([undefined, 'builder', 'collector'])
+        step(g, [{type: 'task', who: builder.id, job: 'code'}])
+        for (let i = 0; i < 2 * HOUR; i++) step(g)
+        expect([roleOf(builder), count(g.places.disks, 'program') > 2]).toEqual(['programmer', true])
     })
 
     it('a family shares its food: who has nothing takes from the others at home', () => {

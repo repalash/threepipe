@@ -3,7 +3,7 @@
  * They get nothing for free. Nothing is remembered in here: what to do next follows from what is there, so that a saved game goes on the same way
  */
 import {
-    Act, amount, baseOf, can, canCode, canPlace, count, FLOWS, forSale, Game, hired, HOMES, hourOf, isFound, isOutdated, isSeen, Job, clock, DAY, agePrice, BETTER, betterNow, canGet, knowsHeap, knowsPeople, LEVELS, Make, MM, nextAge, NPCS, onPath, Order, PATHS, Point, postsLeft, priceOf, sides, step, TICKS, wagesOf,
+    Act, amount, baseOf, can, canPlace, count, FLOWS, Game, hired, HOMES, hourOf, isFound, isSeen, RoleId, roleOf, ROLES, clock, DAY, agePrice, BETTER, betterNow, knowsHeap, knowsPeople, LEVELS, MM, nextAge, NPCS, onPath, Order, PATHS, Point, postsLeft, priceOf, sides, step, TICKS, wagesOf, Worker,
 } from './sim.js'
 
 /** Points along all paths: whoever looks for something follows them */
@@ -26,23 +26,23 @@ function siteFor(g: Game): Point | undefined {
 export function think(g: Game): Order[] {
     const {every, workers, spare, from} = LEVELS[g.level], u = g.you, hour = hourOf(g), crew = hired(g), cash = amount(u.has, 'money'), out: Order[] = []
     if (!every || g.over || (g.tick + g.side * 7) % (every * TICKS)) return out
-    const knows = (id: Job) => amount(u.has, (FLOWS[id] as Make).teaches!) > 0, room = (place: 'disks' | 'rack') => count(g.places[place] ?? [])
-    // one of them looks for what is out there, by day, once there is something to sell
-    const next = unknown(g, baseOf(g).mid), scout = next && g.stand?.open && crew.length > 1 && hour > 8 && hour < 15 ? crew[crew.length - 1] : undefined
+    // who sells looks for what is out there, by day: who runs it stands at the stand meanwhile
+    const next = unknown(g, baseOf(g).mid), scout = next && g.stand?.open && crew.length > 1 && hour >= 8 && hour < 16 ? crew[0] : undefined
     if (scout && !scout.away && !scout.path.length && !scout.todo.length) {
         const to = unknown(g, scout) ?? next
         out.push({type: 'go', ...to, who: scout.id})
     }
-    // the first fills the stand, and the others make what people want, or connect them
+    // who gets what the builders need builds too while there is plenty of it
+    const gets = (w: Worker, id: RoleId, place: 'parts' | 'disks'): RoleId => count(g.places[place]) < (roleOf(w) === id ? g.places[place].length - 1 : 4) ? id : 'builder'
     crew.forEach((w, i) => {
         if (w === scout) return
-        const job: Job = !i ? g.stand?.open && knows('stock') ? 'stock' : 'build' : g.age > 1 && knows('connect') && i % 2 ? 'connect' : g.age && knows('desktop') ? 'desktop' : i === 2 && knows('code') && room('disks') + room('rack') < 3 ? 'code' : 'build'
-        if (w.task?.job !== job) out.push({type: 'task', who: w.id, job})
+        const id = !i ? 'seller' : i === 1 ? gets(w, 'collector', 'parts') : i === 2 || i === 5 && g.age ? gets(w, 'programmer', 'disks') : g.age > 1 && i % 2 === 0 ? 'layer' : 'builder'
+        if (roleOf(w) !== id) out.push({type: 'task', who: w.id, job: ROLES[id].does[0]})
     })
     // who runs it does what nobody else can do: hires, goes to the next age, does everything for the first time, and sells
     if (u.todo.some(w => !w.routine)) return out
     const later = nextAge(g), day = clock(g) / DAY, wages = 2 * wagesOf(g), enough = BETTER.filter(k => amount(u.has, k)).length >= 2 * (g.age + 1), better = g.earned > 100 && !(later && enough) ? betterNow(g).find(k => cash >= priceOf(k) * 1.4 + wages + spare) : undefined
-    if (u.open.includes('canHire') && crew.length + count(g.places.posts) < Math.min(workers, 4 + 2 * g.age) && postsLeft(g) > 0 && cash >= 60 + spare + 3 * (FLOWS.shop as Act).gives.cash! * (crew.length + 1)) out.push({type: 'post'})
+    if (u.open.includes('canHire') && crew.length + count(g.places.posts) < Math.min(workers, 5 + g.age) && postsLeft(g) > 0 && cash >= 60 + spare + 3 * (FLOWS.shop as Act).gives.cash! * (crew.length + 1)) out.push({type: 'post'})
     // something better, as long as it does not cost too much of what there is
     else if (better && u.job !== 'improve') out.push({type: 'improve', what: better})
     else if (later && day >= from * (g.age + 1) && u.job !== 'advance' && (g.plan || cash >= agePrice(g) + spare) && can(g, {type: 'advance'})) out.push({type: 'advance'})
@@ -53,15 +53,7 @@ export function think(g: Game): Order[] {
         const at = siteFor(g)
         if (at) out.push({type: 'stand', ...at})
     } else if (!g.stand.open) out.push({type: 'stand'})
-    else {
-        const firsts = (['desktop', 'wire', 'connect'] as const).find(id => !knows(id) && canGet(g, id)), empty = !g.places.stand.some(k => k && !isOutdated(g, k))
-        if (firsts) out.push({type: firsts, once: true})
-        else if (!knows('code') && g.earned > 60 && canCode(g)) out.push({type: 'code', once: true})
-        else {
-            const job = empty && can(g, {type: 'stock'}) ? 'stock' : forSale(g) && can(g, {type: 'tend'}) && hour >= 7.5 && hour < 21 ? 'tend' : undefined
-            if (job && u.task?.job !== job && u.job !== job) out.push({type: job})
-        }
-    }
+    else if (hour >= 7.5 && hour < 18 && roleOf(u) !== 'seller') out.push({type: 'tend'})
     return out
 }
 /** A tick with everybody in it: your orders, and what the others want */

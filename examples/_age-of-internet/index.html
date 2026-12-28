@@ -39,6 +39,11 @@
         #time span { display: flex; justify-content: space-between; font-size: 15px; }
         #time b { font-variant-numeric: tabular-nums; }
         #speed { display: block; width: 236px; height: 28px; margin: 0; accent-color: var(--teal); cursor: pointer; touch-action: none; }
+        #phase { position: relative; display: flex; gap: 2px; height: 9px; margin: 5px 0 3px; } #phase i { border-radius: 3px; background: #7fb069; } #phase .evening { background: #f0a24b; } #phase .night { background: #45548c; }
+        #phase u { position: absolute; top: -3px; width: 4px; height: 15px; margin-left: -2px; border-radius: 2px; background: var(--ink); }
+        #phaseIs { display: block; font-size: 13px; font-weight: 600; line-height: 1.2; width: 236px; }
+        #report { position: fixed; z-index: 3; left: 50%; top: 30%; transform: translate(-50%, -50%); padding: 18px 26px 20px; min-width: 300px; max-width: calc(100vw - 28px); pointer-events: none; animation: day .5s ease-out; } @keyframes day { from { opacity: 0; transform: translate(-50%, -38%); } }
+        #report h2 { margin: 0 0 8px; font-size: 28px; font-weight: 900; letter-spacing: -.01em; } #report ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; font-size: 17px; font-weight: 600; } #report li { display: flex; align-items: center; gap: 7px; } #report svg { width: 26px; height: 26px; } #report b { min-width: 46px; text-align: right; font-size: 19px; font-weight: 850; font-variant-numeric: tabular-nums; }
         #menuButton { pointer-events: auto; padding: 0 16px; min-height: 52px; }
 
         #helpme { pointer-events: auto; min-width: 52px; min-height: 52px; font-size: 24px; font-weight: 850; }
@@ -65,7 +70,7 @@
         #race i { height: 8px; border-radius: 4px; background: #e2ddcc; overflow: hidden; }
         #race u { display: block; height: 100%; background: var(--c); transition: width .6s; }
         #race em { font-style: normal; font-variant-numeric: tabular-nums; min-width: 92px; }
-        @media (max-width: 1280px) { #race { top: calc(74px + env(safe-area-inset-top)); } }
+        @media (max-width: 1280px) { #race { top: calc(110px + env(safe-area-inset-top)); } }
 
         /* before, after and in between */
         #menu { position: fixed; inset: 0; z-index: 10; overflow: auto; display: grid; align-content: center; justify-items: start; gap: 14px; padding: 40px max(24px, 8vw); color: #fffdf5; background: linear-gradient(90deg, #0c1c1bf2 0%, #0c1c1bcc 34%, #0c1c1b22 72%, #0c1c1b00 100%); }
@@ -99,7 +104,7 @@
         #menu dl { display: grid; grid-template-columns: 170px 1fr; font-size: 16px; line-height: 1.32; } #menu dt, #menu dd { margin: 0; padding: 7px 0; } #menu dt { font-weight: 800; }
         #menu table { border-collapse: collapse; font-size: 18px; font-variant-numeric: tabular-nums; } #menu th { text-align: left; font-weight: 650; padding: 5px 0; } #menu td, #menu thead th:not(:first-child) { text-align: right; font-weight: 850; padding-left: 20px; } #menu thead i { display: inline-block; width: 13px; height: 13px; border-radius: 4px; margin-right: 7px; }
         #menu figure svg { width: 100%; height: auto; } #menu figcaption { font-size: 14px; font-weight: 600; color: #d6dbc8; }
-        body.menu #top, body.menu #race, body.menu #team, body.menu #auto, body.menu #deck, body.menu #eye, body.menu #tags, body.menu #bubble, body.menu #hand, body.menu #hint, body.menu #banner, body.menu #help, body.menu #routines { visibility: hidden; }
+        body.menu #top, body.menu #race, body.menu #team, body.menu #auto, body.menu #deck, body.menu #eye, body.menu #tags, body.menu #bubble, body.menu #hand, body.menu #hint, body.menu #banner, body.menu #report, body.menu #help, body.menu #routines { visibility: hidden; }
         @media (max-width: 760px) { #menu { padding: 26px 20px; background: #0c1c1bd4; } #menu .levels { grid-template-columns: 1fr; } #menu .levels button { min-height: 0; } #menu nav button { min-width: min(320px, 100%); } #menu dl { grid-template-columns: 118px 1fr; font-size: 15px; } #race { top: calc(124px + env(safe-area-inset-top)); left: 134px; transform: none; width: calc(100vw - 134px - 112px); padding: 6px 8px; font-size: 13px; } #race div { grid-template-columns: 1fr; gap: 1px; } #race span, #race i { display: none; } #race em { padding-left: 13px; } }
         @media (prefers-reduced-motion: reduce) { #menu > * { animation: none; } }
 
@@ -115,7 +120,7 @@
         #team [data-id=hire] { background: var(--teal); color: #fff; } #team [data-id=hire] small { font-weight: 650; font-size: 13px; opacity: .85; } #team [data-id=hire].later { background: var(--paper); color: #56665f; }
 
         /* on the right: routines */
-        #auto { position: fixed; right: 10px; top: calc(74px + env(safe-area-inset-top)); padding: 8px 10px 9px; display: grid; gap: 3px; text-align: left; font-size: 14px; }
+        #auto { position: fixed; right: 10px; top: calc(110px + env(safe-area-inset-top)); padding: 8px 10px 9px; display: grid; gap: 3px; text-align: left; font-size: 14px; }
         #auto > b { font-size: 15px; padding: 0 3px; }
         #auto > small { display: none; }
         #auto i, #routines i { font-style: normal; display: flex; align-items: center; gap: 5px; border-radius: 7px; padding: 2px 5px; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -153,11 +158,10 @@
         #skills .off svg { opacity: .38; filter: grayscale(.7); }
         #skills .off span { color: #6a746f; }
         #skills .on { background: var(--yellow); }
+        #skills .role button { background: #dcebe6; } #skills .role .on { background: var(--teal); color: #fff; }
         #skills .better button { background: #e9e0f1; } #skills .better .on { background: var(--yellow); }
         #skills .better b { background: #6a4390; }
         #skills .due:not(.on) { box-shadow: 0 0 0 3px #c4372a; }
-        #skills div > i { position: absolute; left: -4px; top: -5px; width: 24px; height: 24px; padding: 3px; border-radius: 50%; background: var(--teal); color: #fff; pointer-events: none; }
-        #skills div > i svg { width: 18px; height: 18px; }
         #say { padding: 10px 16px 12px; display: flex; flex-direction: column; gap: 7px; }
         #head { display: flex; align-items: center; gap: 6px 18px; flex-wrap: wrap; }
         #who { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
@@ -223,11 +227,11 @@
         @media (max-width: 760px) {
             #top { flex-wrap: wrap; gap: 6px; }
             #have { width: 100%; justify-content: space-between; gap: 0; padding: 0 6px; }
-            #have b { font-size: 19px; } #have svg { width: 24px; height: 24px; }
+            #have b { font-size: 17px; } #have svg { width: 21px; height: 21px; }
             #eye { display: none; } #help dl { grid-template-columns: 110px 1fr; } #menuButton { padding: 0 10px; font-size: 15px; } #helpme { min-width: 44px; }
             #right { width: 100%; } #time { flex: 1; } #speed { width: 100%; }
-            #team { top: calc(124px + env(safe-area-inset-top)); gap: 5px; } #team button { font-size: 14px; }
-            #auto { top: calc(124px + env(safe-area-inset-top)); } #auto i { display: none; } #auto > small { display: block; font-size: 13px; padding: 0 3px; }
+            #team { top: calc(142px + env(safe-area-inset-top)); gap: 5px; } #team button { font-size: 14px; }
+            #phaseIs { display: none; } #auto { top: calc(142px + env(safe-area-inset-top)); } #auto i { display: none; } #auto > small { display: block; font-size: 13px; padding: 0 3px; }
             #routines { top: calc(64px + env(safe-area-inset-top)); } #routines li { grid-template-columns: 112px 1fr; } #routines li div { grid-column: 2; }
             #deck { grid-template-columns: minmax(0, 1fr); gap: 6px; } #deck > #skills, #deck > #say { grid-column: 1; }
             #deck > * { min-height: 0; } #deck > #goal { font-size: 15px; }
@@ -235,7 +239,7 @@
             #skills { grid-template-columns: repeat(5, 1fr); grid-auto-rows: 62px; gap: 5px; padding: 7px; } #skills button svg { width: 28px; height: 28px; } #skills span { font-size: 11px; }
             #body { gap: 10px; } #body div { grid-template-columns: 20px 70px; }
             #line { font-size: 16px; }
-            #map { position: fixed; right: 10px; top: calc(186px + env(safe-area-inset-top)); width: 128px; height: 97px; padding: 4px; }
+            #map { position: fixed; right: 10px; top: calc(204px + env(safe-area-inset-top)); width: 128px; height: 97px; padding: 4px; }
             body.asked #now, body.asked #skills { display: none; }
         }
         @media (max-height: 560px) { #deck > * { min-height: 0; } #skills { grid-auto-rows: 58px; } #map { height: 140px; } #auto i { display: none; } #auto > small { display: block; } #team { grid-auto-flow: column; } }
@@ -248,13 +252,14 @@
 <div id="tags"></div>
 <div id="bubble" class="paper" role="status" hidden><b></b><small id="day"></small><span></span></div>
 <svg id="hand" viewBox="0 0 48 48" aria-hidden="true" hidden><path d="M17 23V8a4 4 0 0 1 8 0v11l2-.6a4 4 0 0 1 5 1.6 4 4 0 0 1 5 1.4 4 4 0 0 1 5 3.800V33c0 7-5 12-12 12h-3c-4 0-7-1.500-9.500-4.500L7 28a3.600 3.600 0 0 1 5.500-4.700Z" fill="#fff" stroke="#10201f" stroke-width="2.500" stroke-linejoin="round"/></svg>
+<section id="report" class="paper" role="status" hidden></section>
 <section id="banner" class="paper" role="status" hidden></section>
 <div id="box" hidden></div>
 <div id="hint" aria-hidden="true" hidden></div>
 <section id="help" class="paper" aria-label="Controls" hidden></section>
 <div id="eye"><button type="button" id="nearer" class="paper" aria-label="Zoom in">+</button><button type="button" id="further" class="paper" aria-label="Zoom out">−</button><button type="button" id="house" class="paper" aria-label="Back to your land"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.500 12 4l9 7.500V20h-6v-5H9v5H3z" fill="#0f8a8d"/></svg></button></div>
 <div id="top"><div id="have" class="paper" role="group" aria-label="What you have"></div>
-    <div id="right"><label id="time" class="paper"><span><b id="clock"></b> <b id="speedIs">1×</b></span><input id="speed" aria-label="Speed" type="range" min="0" max="10" step="1" value="1"></label><button type="button" id="helpme" class="paper" aria-label="Controls">?</button><button type="button" id="menuButton" class="paper">Menu</button></div></div>
+    <div id="right"><label id="time" class="paper"><span><b id="clock"></b> <b id="speedIs">1×</b></span><div id="phase" aria-hidden="true"></div><small id="phaseIs"></small><input id="speed" aria-label="Speed" type="range" min="0" max="10" step="1" value="1"></label><button type="button" id="helpme" class="paper" aria-label="Controls">?</button><button type="button" id="menuButton" class="paper">Menu</button></div></div>
 <div id="race" class="paper" role="group" aria-label="How it stands" hidden></div>
 <div id="team" role="group" aria-label="You and your workers"></div>
 <button type="button" id="auto" class="paper"></button>
@@ -265,7 +270,7 @@
     <div id="say" class="paper" role="status">
         <div id="head"><div id="who"></div><button type="button" id="none" aria-label="Select nobody">✕</button><div id="body"><div id="fed" role="group" aria-label="Food level"><span></span><i><u></u></i></div><div id="energy" role="group" aria-label="Energy"><span></span><i><u></u></i></div></div></div>
         <div id="now" aria-live="off" hidden></div><p id="line"></p><div id="bar" hidden><i></i></div><div id="answers" role="group" aria-label="Your answers" hidden></div>
-        <div id="do"><button type="button" id="plan" class="big" hidden></button><button type="button" id="later" class="big soft" hidden>Not now</button><button type="button" id="wire" class="big" hidden>Make cable</button><button type="button" id="connect" class="big" hidden>Connect a home</button><button type="button" id="better" class="big" hidden>Build a desktop</button><button type="button" id="code" class="big" hidden>Write a program</button><button type="button" id="fill" class="big" hidden>Put it on your stand</button><button type="button" id="offer" class="big" hidden>Open your stand</button><button type="button" id="letgo" class="big soft" hidden>Let them go</button><button type="button" id="again" class="big" hidden>Start again</button></div>
+        <div id="do"><button type="button" id="plan" class="big" hidden></button><button type="button" id="later" class="big soft" hidden>Not now</button><button type="button" id="letgo" class="big soft" hidden>Let them go</button><button type="button" id="again" class="big" hidden>Start again</button></div>
     </div>
     <canvas id="map" class="paper" width="448" height="332" role="img" aria-label="Map of the field. Tap a place to look at it"></canvas>
 </div>

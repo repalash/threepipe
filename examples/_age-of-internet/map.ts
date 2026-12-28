@@ -47,6 +47,8 @@ export interface Base {
     /** The plot of the garage */
     home: {col: number, row: number}
 }
+/** So many stand side by side in the office; the others are on top of them */
+export const ROW = {parts: 8, done: 6}
 export const BASES: Base[] = HOMES_.map((home, side) => {
     const o = cornerOf(home), lots = ['L', 'Y', 'O', 'W'].flatMap(k => plots(k)).filter(p => p.side === side), cols = lots.map(p => p.col), rows = lots.map(p => p.row)
     const corner = cornerOf({col: Math.min(...cols), row: Math.min(...rows)}), garage = {x: o.x + 6 * MM, y: o.y + 5.5 * MM, w: 9000, h: 7000}, floor = cornerOf(plots('O').find(p => p.side === side)!), office = {x: floor.x + 2 * MM, y: floor.y + 2 * MM, w: 17 * MM, h: 13.5 * MM}
@@ -56,8 +58,8 @@ export const BASES: Base[] = HOMES_.map((home, side) => {
         mid: {x: garage.x + garage.w / 2, y: garage.y + garage.h / 2}, bed: {x: door.x + door.w / 2, y: garage.y + garage.h + 500}, atDisks: {x: disks.x + disks.w / 2, y: disks.y + 1500},
         walls: [{x: office.x, y: office.y, w: office.w, h: 200}, {x: office.x, y: office.y, w: 200, h: 7500}],
         tables: Array.from({length: WORKERS.most + 1}, (_, i) => ({x: office.x + 2700 + i % 4 * 3900, y: office.y + 5000 + (i >> 2) * 3900})),
-        parts: Array.from({length: PLACES.parts.room}, (_, i) => ({x: office.x + 1700 + i * 1500, y: office.y + 1100})),
-        done: Array.from({length: PLACES.done.room}, (_, i) => ({x: office.x + 3000 + i * 2100, y: office.y + office.h - 2100})),
+        parts: Array.from({length: PLACES.parts.room}, (_, i) => ({x: office.x + 1700 + i % ROW.parts * 1500, y: office.y + 1100})),
+        done: Array.from({length: PLACES.done.room}, (_, i) => ({x: office.x + 3000 + i % ROW.done * 2100, y: office.y + office.h - 2100})),
         wood: {x: garage.x + 9800, y: garage.y + 4000}, posts: [2800, 1700, 600, -500].map(x => ({x: garage.x + x, y: garage.y + 11400})),
     }
 })
@@ -198,19 +200,15 @@ export const SHELF = [-500, 500, -1500, 1500]
 /** From how far away one sees what is for sale */
 export const SIGHT = 11000
 
-/** Disks on the stand stand between the computers */
-export const RACK = [0, -1000, 1000]
 
 /** Where each spot of a place is */
 export function spotOf(g: Game, place: PlaceId, i: number): Point {
-    const {parts, done, office, tables, disks, posts, wood} = baseOf(g)
+    const {parts, done, office, disks, posts, wood} = baseOf(g)
     if (place === 'parts') return parts[i]
     if (place === 'done') return done[i]
     if (place === 'cables') return {x: office.x + 1000, y: office.y + 8700 + i * 1050}
     if (place === 'stand') return {x: g.stand!.x + SHELF[i], y: g.stand!.y}
-    if (place === 'rack') return {x: g.stand!.x + RACK[i], y: g.stand!.y}
-    if (place === 'desk') return {x: tables[i].x + 750, y: tables[i].y}
-    if (place === 'disks') return {x: disks.x + 250 + i * 360, y: disks.y + disks.h / 2}
+    if (place === 'disks') return {x: disks.x + 150 + i * 180, y: disks.y + disks.h / 2}
     if (place === 'posts') return posts[i]
     const o = HEAPS[Math.floor(i / EACH)]
     return place === 'heap' ? {x: o.x, y: o.y + o.h / 2} : wood
@@ -218,7 +216,6 @@ export function spotOf(g: Game, place: PlaceId, i: number): Point {
 /** Where one stands to put something there, or to take it */
 export function beside(g: Game, place: PlaceId, i: number): Point {
     const s = spotOf(g, place, i)
-    if (place === 'desk') return atTable(i, g.side)
     if (place === 'disks') return baseOf(g).atDisks
     if (place === 'cables') return {x: s.x - 1500, y: s.y}
     return place === 'heap' ? {x: s.x - 700, y: s.y} : place === 'woodpile' ? {x: s.x + 1000, y: s.y} : {x: s.x, y: s.y + 1150}
@@ -286,6 +283,8 @@ export const onPath = (p: Point) => PATHS.some(line => line.some(([x, y], i) => 
 }))
 const PAVED = cellsIn(PATHS.flatMap(line => line.slice(1).map(([x1, y1], i) => ({x: Math.min(x1, line[i][0]), y: Math.min(y1, line[i][1]), w: Math.abs(x1 - line[i][0]), h: Math.abs(y1 - line[i][1])}))), HALF_PATH, onPath)
 
+/** The land of the companies: who has nothing to do there goes around it */
+const PRIVATE = cellsIn(BASES.map(b => b.lot), 0, p => landOf(p) >= 0)
 /** The cost of the best way to each cell so far, where one came from, and in which search that was: kept, so that nothing has to be made anew */
 const COST = new Float64Array(COLS * ROWS), BEFORE = new Int32Array(COLS * ROWS), SEARCH = new Int32Array(COLS * ROWS)
 let search = 0
@@ -333,7 +332,7 @@ export function findPath(g: Game, from: Point, to: Point): Point[] {
         return 10 * Math.max(dx, dy) + 4 * Math.min(dx, dy)
     }
     // one ring of cells after the other, by what the whole way costs at least; more on grass
-    const id = ++search, first = left(start), rings: number[][] = [[start]]
+    const strange = landOf(from) < 0 && landOf(to) < 0, id = ++search, first = left(start), rings: number[][] = [[start]]
     COST[start] = 0
     SEARCH[start] = id
     BEFORE[start] = -1
@@ -345,7 +344,7 @@ export function findPath(g: Game, from: Point, to: Point): Point[] {
             break
         }
         for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-            const n = i + dy * COLS + dx, v = c + (dx && dy ? PAVED[n] ? 14 : 24 : PAVED[n] ? 10 : 17)
+            const n = i + dy * COLS + dx, v = c + (dx && dy ? PAVED[n] ? 14 : 24 : PAVED[n] ? 10 : 17) + (strange && PRIVATE[n] ? 25 : 0)
             if (SEARCH[n] === id && v >= COST[n] || !isFree(n) || dx && dy && !(isFree(i + dx) && isFree(i + dy * COLS))) continue
             COST[n] = v
             SEARCH[n] = id

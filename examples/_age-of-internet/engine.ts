@@ -107,6 +107,8 @@ export interface Npc extends Person {
     outings: number
     /** Whose stand or job post this is about, or who they work for: a place in `sides` */
     shop: number
+    /** When they brought home the last thing that they bought from a company */
+    since?: number
     /** The spot on the stand of what this is about, or -1 */
     spot: number
     /** What they know of each company */
@@ -126,14 +128,17 @@ export interface Npc extends Person {
     /** Has worked until there was nothing left, and rests now */
     tired: boolean
 }
-/** A table: what is being made there, or lies there finished, and what lies there until all is there that the work takes. And the program that somebody writes at the computer on it */
-export interface Desk {work?: Work, ready?: ResourceId, lies: Amounts, code?: Work, /** the poles that they put up now */ poles?: Work}
+/** A table: what is being made there, or lies there finished, and what lies there until all is there that the work takes. */
+export interface Desk {work?: Work, ready?: ResourceId, lies: Amounts, /** the poles that they put up now */ poles?: Work}
 export interface Stand extends Point {
     /** The planks are there, and it is being built */
     work?: Work
     /** Finished */
     open: boolean
 }
+/** What a company has done since the morning: for the report in the evening */
+export interface Today {deals: number, earned: number, wages: number, /** old televisions that were brought in */ got: number, /** so many of each thing were made */ made: Amounts}
+export const newToday = (): Today => ({deals: 0, earned: 0, wages: 0, got: 0, made: {}})
 /** What a company has: all of it is theirs alone */
 export interface Company {
     /** Which one, a place in `sides`: 0 is yours */
@@ -154,6 +159,8 @@ export interface Company {
     earned: number
     /** So many things were sold */
     deals: number
+    /** What was done since the morning */
+    today: Today
     stand?: Stand
     /** Which age it is, a place in AGES, and the plan for the next one, once it is paid */
     age: number
@@ -202,7 +209,7 @@ export function sides(g: Game): Game[] {
         // the scrap heaps are for all
         o.places.heap = g.places.heap
         const look = (from: object, keys: readonly string[]) => Object.fromEntries(keys.map(k => [k, {enumerable: true, get: () => (from as any)[k], set: (v: unknown) => (from as any)[k] = v}]))
-        return Object.defineProperties({}, {...look(o, ['side', 'you', 'workers', 'notice', 'places', 'tables', 'over', 'sold', 'earned', 'deals', 'stand', 'age', 'plan', 'order', 'wires', 'since', 'won', 'bill', 'seen', 'events']), ...look(g, SHARED)}) as Game
+        return Object.defineProperties({}, {...look(o, ['side', 'you', 'workers', 'notice', 'places', 'tables', 'over', 'sold', 'earned', 'deals', 'today', 'stand', 'age', 'plan', 'order', 'wires', 'since', 'won', 'bill', 'seen', 'events']), ...look(g, SHARED)}) as Game
     })
     for (const o of all) SIDES.set(o, all)
     return all
@@ -214,7 +221,7 @@ export type GameEvent = 'owes' | 'told' | 'better' | 'age' | 'online' | 'bill' |
 /** Ticks since midnight before the first day */
 /** When a routine begins, in words */
 export function whenOf({when}: Routine): string {
-    if ('at' in when) return `At ${when.at}:00`
+    if ('at' in when) return `At ${when.at}:00${when.low ? `, with ${when.to} meals or fewer` : ''}`
     if ('low' in when) {
         const level = trait(when.low, 'level'), name = (level ?? rowFor({...TYPES, ...RESOURCES}, when.low)!.name).toLowerCase()
         return level ? `When ${name} is ${when.to}` : when.to ? `When you have ${when.to} ${name} left` : `When you have no ${name} left`
