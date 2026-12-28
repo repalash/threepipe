@@ -42,6 +42,8 @@ export function pieces(o: Object3D): Model {
         const m = c as InstancedMesh
         if (!m.isMesh || !m.visible) return
         if (!m.geometry.boundingBox) m.geometry.computeBoundingBox()
+        // (a tenth of all its numbers, and our look does without)
+        if (m.geometry.attributes.tangent) m.geometry.deleteAttribute('tangent')
         for (let i = 0; i < (m.isInstancedMesh ? m.count : 1); i++) {
             const matrix = new Matrix4()
             if (m.isInstancedMesh) m.getMatrixAt(i, matrix)
@@ -192,7 +194,16 @@ export class Buildings {
         if (!first) m.coming.set(how, first = new Coming(how === 'near' ? m.from : sketchOf(m.from, false)))
         return new Coming(first)
     }
-    private _end(id: number) { const s = this._sites.get(id); if (!s) return; s.it.dispose(); s.holder.removeFromParent(); this._sites.delete(id) }
+    private _end(id: number) {
+        const s = this._sites.get(id)
+        if (!s) return
+        s.it.dispose()
+        s.holder.removeFromParent()
+        this._sites.delete(id)
+        // (what puts one up is as heavy as the house: kept only while one of its kind is going up)
+        const key = s.key.replace(/paper$/, ''), m = this._models.get(key)
+        if (m && !(m instanceof Promise) && ![...this._sites.values()].some(o => o.key.replace(/paper$/, '') === key)) { for (const c of m.coming.values()) c.dispose(); m.coming.clear() }
+    }
     /** A moment on: what goes up, falls, smokes, hangs from the hand; whether any of it moves */
     step(dt: number): boolean {
         let moves = this._held.step(dt)

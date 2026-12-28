@@ -90,6 +90,8 @@ export interface State {
     rivals: Rival[]
     theirs: House[]
     over: Over | null
+    /** one's own spire was lit there: the town celebrates for a while (seconds of the game) */
+    feast: {x: number, z: number, at: number} | null
     /** without a town centre: how many seconds are left to build another (null: there is one, or no rule of it) */
     homeless: number | null
     /** a lantern spire that is lit: whose, and how many seconds until they have won */
@@ -291,7 +293,7 @@ export class Match {
     }
     private _tile(lot: Box): [number, number] { return [Math.max(0, Math.floor((lot.x0 + this._half) / TILE)), Math.max(0, Math.floor((lot.z0 + this._half) / TILE))] }
     private _blank() {
-        this.state = {rivals: [], theirs: [], over: null, homeless: null, lit: null, foes: [], fallen: [], flying: [], alarm: null, horn: false, queue: [], time: 0, stock: {food: 0, wood: 0, stone: 0, ore: 0}, people: [], sources: [], houses: [], town: null, picked: [], townPicked: false, pickedHouse: null, pickedHouses: [], looked: null, room: null, age: 0, next: null, prices: {food: {buy: 0, sell: 0}, wood: {buy: 0, sell: 0}, stone: {buy: 0, sell: 0}}, said: '', saidAt: -99}
+        this.state = {rivals: [], theirs: [], over: null, feast: null, homeless: null, lit: null, foes: [], fallen: [], flying: [], alarm: null, horn: false, queue: [], time: 0, stock: {food: 0, wood: 0, stone: 0, ore: 0}, people: [], sources: [], houses: [], town: null, picked: [], townPicked: false, pickedHouse: null, pickedHouses: [], looked: null, room: null, age: 0, next: null, prices: {food: {buy: 0, sell: 0}, wood: {buy: 0, sell: 0}, stone: {buy: 0, sell: 0}}, said: '', saidAt: -99}
     }
     restart(with_: Start) {
         const own = this._own(with_), h = this._half, tiles = Math.round(this._size / TILE), rivals = with_.rivals ?? []
@@ -603,7 +605,8 @@ export class Match {
     // ── what goes on by itself
     step(dt: number) {
         dt = Math.min(0.1, dt)
-        this._left += dt
+        // (a game that is over stands still, its clock too)
+        if (!this.state.over) this._left += dt
         const w = this.world
         w.options.revealMap = !this._on('sight-rule') || !!this._known
         while (this._left >= DT - 1e-9) {
@@ -628,8 +631,11 @@ export class Match {
         else if (e.e === 'built' && !e.owner) this.tell(`The ${this.nameOf(e.type)} is finished.`, 'good', ...this._placeOf(e.id))
         else if (e.e === 'victory' || e.e === 'defeated' && e.owner === 0) { if (!this.state.over) { const won = e.e === 'victory' && e.owner === 0; this.state.over = {won, how: this._yielded ? 'resigned' : e.e === 'victory' ? e.how : 'conquest', at: this.world.time}; this.tell(won ? 'You have won.' : 'Your town has fallen.') } } else if (e.e === 'defeated') this.tell(`${this.world.players[e.owner].name} has fallen.`)
         else if (e.e === 'resigned' && e.owner) this.tell(`${this.world.players[e.owner].name} gives up.`)
-        else if (e.e === 'lit' && !this.world.options.peace) this.tell(e.owner ? `${this.world.players[e.owner].name} has lit a spire!` : 'Your spire is lit.')
-        else if (e.e === 'age' && e.owner) this.tell(`${this.world.players[e.owner].name} has reached the ${AGES[e.age]} age.`)
+        else if (e.e === 'lit') {
+            const [x, z] = this._placeOf(e.id), peace = !!this.world.options.peace
+            if (!e.owner && x !== undefined && z !== undefined) this.state.feast = {x, z, at: this.world.time}
+            this.tell(e.owner ? `${this.world.players[e.owner].name} has lit a spire!` : peace ? 'The lantern spire burns: the town celebrates!' : 'Your spire is lit.', e.owner ? 'alert' : 'good', ...this._placeOf(e.id))
+        } else if (e.e === 'age' && e.owner) this.tell(`${this.world.players[e.owner].name} has reached the ${AGES[e.age]} age.`)
         else if (e.e === 'age') { this._agedAt = this.world.time; this.tell(`The ${AGES[e.age]} age has begun.`, 'good') } else if (e.e === 'researched' && !e.owner) this.tell(`Learned: ${TECH_OF[e.tech].replace(/-technology$/, '').replace(/-/g, ' ')}.`, 'good')
         else if (e.e === 'fallow' && !e.owner) this.tell('A field is empty: not enough wood to sow.')
         else if (e.e === 'blocked' && this._mineIs(e.id)) this.tell('There is no way there.')
@@ -640,6 +646,15 @@ export class Match {
     /** the colour of a player (null: one's own, by the table) */
     colourOf(owner: number): string | null { return owner === 0 ? null : this._begun.rivals?.[owner - 1]?.colour ?? WILD }
     /** given up: the game is over */
+    /** a won game goes on, in peace */
+    playOn() {
+        if (!this.state.over?.won) return
+        const w = this.world
+        w.winnerTeam = w.winner = null
+        w.options.peace = true
+        w.options.lanternTime = Infinity
+        this.state.over = null
+    }
     resign() { if (this.state.over || !this.state.rivals.length) return; this._yielded = true; this.world.obey({c: 'resign', p: 0}); for (const e of this.world.events.splice(0)) this._heard(e); this._yielded = false; this._show(0) }
     private _houseOf(u: Unit) { const t = u.order?.target; return t !== undefined && this.world.buildings.has(t) ? t : null }
     private _houses() {
@@ -663,7 +678,8 @@ export class Match {
         s.rivals = w.players.filter(p => p.id && !p.neutral).map(p => ({id: p.id, name: p.name, people: PEOPLES.find(q_ => FOLK_OF[q_] === p.folk)!, colour: this.colourOf(p.id)!, alive: p.alive, age: p.age, score: w.score(p.id)}))
         const mine = w.players[0], spire = w.options.peace ? undefined : [...w.buildings.values()].find(b => b.type === 'monument' && b.litAt !== undefined)
         s.homeless = !w.options.peace && this._on('winning-rule') && mine.hallLostAt !== undefined && mine.alive ? Math.max(0, w.hallGrace - (w.time - mine.hallLostAt)) : null
-        if (!w.options.peace) w.options.lanternTime = this._num('winning-rule', 'spire') * 60
+        // (winning-rule 4: a peaceful town has no end)
+        w.options.lanternTime = w.options.peace ? Infinity : this._num('winning-rule', 'spire') * 60
         s.lit = spire ? {owner: spire.owner, left: Math.max(0, w.options.lanternTime! - (w.time - spire.litAt!))} : null
         if (s.pickedHouses.some(id => !w.buildings.has(id))) { s.pickedHouses = s.pickedHouses.filter(id => w.buildings.has(id)); s.pickedHouse = s.pickedHouses[0] ?? null; s.townPicked &&= s.pickedHouse !== null }
         const on = this._on('advancing-rule') ? w.ageStatus(0) : null

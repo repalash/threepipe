@@ -63,6 +63,8 @@ const STANDS: Record<string, number> = {'Tree': 0.9, 'Bench': 1.7, 'Barrels': 1.
 /** What one chooses before a game begins (the Start panel) */
 /** what the player changed of a land, to be kept: the town centre and the first cottages moved ('town-centre:0'), which things are gone, those that are more or not as they were (by their number), of which species their trees are and how large; what was done to the ground */
 export interface Changed {placed?: Record<string, Place>, gone: number[], more: [part: number, as: Given][], wild: [part: number, look: string, size: number][], strokes: Stroke[]}
+/** the colours of a feast */
+const FEAST = ['#ffd34d', '#ff8f6b', '#fff6e2', '#6fb7ff', '#ff9fc4']
 /** what stands from the start as buildings */
 const STOOD = ['town-centre', 'cottage-plot', 'cottage']
 export interface NewGame {battle: boolean, people: APeople, rivals: number, level: AiLevel, land: string, seed: number, /** all of the land is known from the start */ known: boolean}
@@ -352,6 +354,9 @@ export class Game {
         // (put back by the sandbox)
         if (this._gone.size) for (const o of s.sources) if (o.left > 0 && this._gone.delete(o.id) && o.index >= 0) { const thing = this._things.get(o.item)?.children[o.index], part = GIVES[o.item].parts ? thing?.children[o.part] : thing; if (part) part.visible = true }
         this._deer(s.time)
+        // (the spire is lit: lights and petals over the town for a while)
+        const feast = s.feast && s.time - s.feast.at
+        if (s.feast && feast !== null && feast < 45 && !this.paused) for (let k = 0; k < 3; k++) { const a = Math.random() * 6.283, r = Math.random() ** 0.5 * 26, up = 8 + Math.random() * 22; this.town.dust.add(s.feast.x + Math.cos(a) * r, f.land.height(s.feast.x, s.feast.z) + up, s.feast.z + Math.sin(a) * r, 0.16 + Math.random() * 0.2, (Math.random() - 0.5) * 1.6, (Math.random() - 0.5) * 1.6, FEAST[k + Math.floor(Math.random() * 3)], {life: 2.6 + Math.random(), vy: -0.6, still: true}) }
         if (this._fog?.mesh.visible && this._fog.step(Math.min(0.1, dt), play.world.players[0].explored, play.world.map.w)) this._viewer.setDirty()
         this._fight.draw(play, (x, z) => f.land.height(x, z), this._viewer.scene.mainCamera as any, item => sketchesNow() && this._paper(item))
         if (now - this._drawnAt > 130) { this._drawnAt = now; this._settle(); this._centres(); this.town.draw([...s.houses, ...s.theirs], this._viewer.scene.mainCamera as any) }

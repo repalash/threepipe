@@ -586,3 +586,35 @@ describe('fighting', () => {
     })
     test('each who is in the game is an item', () => { for (const k of ['villager', 'scout', ...Object.keys(UNIT)] as Kind[]) expect(ITEMS.items.has(k), k).toBe(true) })
 })
+
+describe('after the play test', () => {
+    test('a hole of a few unseen tiles in known land is known; where the mist lies nothing can be built', () => {
+        const p = game(), w = p.world, e = w.players[0].explored, at = (x: number, z: number) => Math.floor((z + 64) / 2) * w.map.w + Math.floor((x + 64) / 2)
+        e.fill(1)
+        const free = p.fit('house', 30, -30)
+        expect(free.no).toBeNull()
+        e[at(30, -30)] = 0
+        e[at(32, -30)] = 0
+        expect(p.fit('house', 30, -30).no).toBeNull()
+        for (let z = -44; z < -16; z += 2) for (let x = 16; x < 44; x += 2) e[at(x, z)] = 0
+        expect(p.fit('house', 30, -30).no).toBe('Nobody has seen this place yet')
+    })
+    test('a peaceful town has no end: a lit spire is a feast; a war that is won goes on in peace, a lost one stands still', () => {
+        const p = game(), w = p.world
+        const b = w.placeBuilding(0, 'monument', 40, 12, 0, true, undefined, undefined, undefined, true)!
+        b.litAt = w.time
+        w.events.push({e: 'lit', id: b.id, owner: 0})
+        run(p, 1)
+        expect(p.state.feast).toMatchObject({x: b.x - 64, z: b.z - 64})
+        for (let k = 0; k < 60 * 12; k++) { w.run(1); p.step(0.05) }
+        expect(p.state.over).toBeNull()
+        p.state.over = {won: true, how: 'lantern', at: w.time}
+        const t = p.state.time
+        run(p, 2)
+        expect(p.state.time).toBeCloseTo(t, 1)
+        p.playOn()
+        run(p, 2)
+        expect(p.state.over).toBeNull()
+        expect(p.state.time).toBeGreaterThan(t + 1.5)
+    })
+})

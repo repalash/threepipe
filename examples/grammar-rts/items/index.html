@@ -152,6 +152,8 @@
         .g-top .speed button, .g-top .menu { background: none; border: 1px solid transparent; border-radius: 4px; padding: 1px 6px; }
         .g-top .speed button:hover, .g-top .menu:hover { border-color: var(--g-edge); background: #fff6e2; }
         .g-top .speed b { min-width: 3.2em; text-align: center; }
+        /* (a finger: large enough, and apart) */
+        @media (pointer: coarse) { .g-top { gap: 2px; } .g-top .speed button, .g-top .menu, .g-top .age { min-width: 42px; min-height: 40px; } }
         .g-idle { position: absolute; left: 12px; display: flex; align-items: center; gap: 6px; font-size: calc(var(--icon) * 0.714); padding: 6px 10px;
             background: var(--g-panel); border: 1.5px solid var(--accent); border-radius: var(--round); box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2); }
         .g-idle b { font-size: calc(var(--text) * 1.071); }
@@ -239,12 +241,12 @@
             .g-map-panel { width: 108px; height: 108px; } .g-orders { justify-self: end; max-width: 100%; gap: 4px; padding: 5px; } .g-orders .act { width: 46px; height: 46px; font-size: calc(var(--icon) * 0.857); }
             /* (the sandbox is in the menu here) */
             .g-top .menu.sand { display: none; }
+            .g-top .menu:not(.sand) { position: sticky; right: 0; }
             .g-top { left: 4px; right: 4px; transform: none; max-width: none; overflow-x: auto; justify-content: space-between; font-size: calc(var(--text) * 0.786); } .g-stock-panel > span { gap: 3px; padding: 2px 4px; } .g-stock-panel > span svg { font-size: calc(var(--icon) * .5); } .g-stock-panel b { min-width: 0; }
             .g-top .clock, .g-top .age b, .g-top .speed b, .g-top .speed [data-s="-"], .g-top .speed [data-s="+"] { display: none; } .g-top .menu { padding: 2px 8px; background: var(--paper); border-color: var(--g-edge); }
             .g-guide-panel { left: 8px; right: auto; top: 46px; max-width: calc(100% - 16px); } .g-message-panel { left: 8px; } .g-card { padding: 16px; } .g-card .grid { grid-template-columns: 1fr 1fr; } .g-card .folk { padding: 9px 6px; }
         }
         .g-stock-panel { display: contents; }
-        .g-top .menu:not(.sand) { position: sticky; right: 0; }
         .g-panels .g-top .menu { font-size: calc(var(--icon) * .64); }
         .g-card .slot { display: flex; gap: 6px; } .g-card .slot > button:first-child { flex: 1; } .g-card .slot .x { flex: none; padding: 9px 13px; font-size: calc(var(--text) * 1.3); }
         .g-card .status { min-height: 1.2em; font-size: calc(var(--text) * .93); color: var(--g-ink2); }

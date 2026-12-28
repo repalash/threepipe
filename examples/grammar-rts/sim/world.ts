@@ -623,6 +623,15 @@ export class World {
         return rot % 2 ? [h, w] : [w, h]
     }
 
+    /** nobody has seen this tile, as the mist shows it (items/fog.ts): a hole of a few tiles in known land is known; the older game takes each tile as it is */
+    private _unknown(p: Player, x: number, z: number): boolean {
+        const m = this.map
+        if (p.explored[z * m.w + x]) return false
+        if (!this.life) return true
+        let no = 0, all = 0
+        for (let b = -3; b <= 3; b++) for (let a = -3; a <= 3; a++) { const i = x + a, j = z + b; if (i < 0 || j < 0 || i >= m.w || j >= m.h) continue; all++; if (!p.explored[j * m.w + i]) no++ }
+        return no / all > 0.4
+    }
     /** Whether a building of `type` fits at (tx, tz) for `owner` */
     canPlace(owner: number, type: BuildingType, tx: number, tz: number, rot = 0, ignoreFog = false, size?: [number, number]): PlaceCheck {
         const [w, h] = size ?? this.footprint(type, rot)
@@ -635,7 +644,7 @@ export class World {
             const g = m.ground[i]
             if (g === Ground.Water || g === Ground.Rock || g === Ground.Ford) return {ok: false, reason: g === Ground.Rock ? 'Too steep' : 'Water'}
             if (this.occupied[i] || this.nodeAt[i]) return {ok: false, reason: 'Something is in the way'}
-            if (!ignoreFog && p && !p.explored[i]) return {ok: false, reason: 'Unexplored'}
+            if (!ignoreFog && p && this._unknown(p, x, z)) return {ok: false, reason: 'Unexplored'}
         }
         const W = m.w + 1
         for (let z = tz; z <= tz + h; z++) for (let x = tx; x <= tx + w; x++) {
@@ -894,7 +903,7 @@ export class World {
         if (g === Ground.Water || g === Ground.Ford) return 'Water'
         if (g === Ground.Rock) return 'Too steep'
         if (this.occupied[i] || this.nodeAt[i]) return 'Over a building or a resource'
-        if (!ignoreFog && !this.players[p].explored[i]) return 'Unexplored'
+        if (!ignoreFog && this._unknown(this.players[p], x, z)) return 'Unexplored'
         if (!this.inTerritory(p, i)) return 'Outside your territory'
         return ''
     }

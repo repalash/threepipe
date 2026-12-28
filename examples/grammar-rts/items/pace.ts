@@ -22,6 +22,9 @@ export class Pace {
     private _good = 0
     private _tried = -1e9
     private _wait = 8
+    /** how often in a row it came too late; not judged before (a page that opens, a town that is built up again, is slow for a while) */
+    private _late = 0
+    private _from = performance.now() + 25000
     constructor(private _viewer: ThreeViewer, private _strength: Strength, private _best = Math.min(2, devicePixelRatio), private _sharp = _best) {
         this.fit()
         addEventListener('resize', () => this.fit())
@@ -58,9 +61,10 @@ export class Pace {
             if (now - this._tried < 6000) this._wait = Math.min(120, this._wait * 3)
             // (as sharp as a dot of the page: then a lighter picture, and only then less sharp than that)
             const least = this._strength.level === 2 ? LEAST : 1
-            if (m.renderScale <= 1.01 && this._strength.less()) { this._rest = now + 1500; return }
+            this._late++
+            if (m.renderScale <= 1.01 && this._late >= 4 && now > this._from && this._strength.less()) { this._late = 0; this._rest = now + 1500; return }
             if (m.renderScale > least + 0.01) { this._sharp = Math.max(least, m.renderScale * (half > SLOW * 1.6 ? STEP * STEP : STEP)); this._set(this._sharp) }
-        } else if (half < SLOW * 0.945 && ++this._good >= this._wait && m.renderScale < this._most() - 0.02) {
+        } else if (this._late = 0, half < SLOW * 0.945 && ++this._good >= this._wait && m.renderScale < this._most() - 0.02) {
             this._good = 0
             this._tried = now
             this._sharp = Math.min(this._most(), m.renderScale / STEP)

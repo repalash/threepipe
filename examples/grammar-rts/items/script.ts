@@ -167,7 +167,8 @@ async function init() {
         canFight: () => game.canFight, has: id => game.has(id), covered: on => { game.paused = on || stopped || !!sandbox?.on; if (on && innerWidth < 1000) document.body.classList.add('bare') },
         place: type => hands.choose(type), placing: () => hands.site, here: () => hands.here(), attacking: v => { if (v !== undefined) hands.attacking = v; return hands.attacking }, boxing: v => { if (v !== undefined) hands.boxing = v; return hands.boxing }, back: () => { hands.back() },
         sandbox: () => { if (!inGame || !game.play.state.houses.length) return; face.open(null); sandbox?.enter() },
-        items: () => { document.body.classList.remove('bare'); itself() },
+        // (the game played by itself has no table behind it)
+        items: played ? undefined : () => { document.body.classList.remove('bare'); itself() },
         on: rule => game.has(rule), seen: (x, z) => game.play.seen(x, z), playerColour: () => table.colour('coat-fabric', 'player'),
     })
     controls.edge = moves.edge

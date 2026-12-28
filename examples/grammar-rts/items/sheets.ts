@@ -103,7 +103,7 @@ export class Sheets {
             desk.begin(n, steps).catch(e => { this._said = (e as Error).message; again() })
         }
         const does: Record<string, () => void> = {
-            title: go('title'), new: go('new'), help: go('help'), back, close: () => desk.close(), save: other('saves-panel', true), load: other('saves-panel'), settings: other('settings-panel'), goOn: () => void this._do(async() => desk.goOn(near), again),
+            title: go('title'), new: go('new'), help: go('help'), back, close: () => desk.close(), playOn: () => { this._play.playOn(); desk.close() }, save: other('saves-panel', true), load: other('saves-panel'), settings: other('settings-panel'), goOn: () => void this._do(async() => desk.goOn(near), again),
             tutorial: () => begin({...this._new, battle: desk.canFight(), rivals: 1, level: 'easy', land: 'valley'}, true), steps: () => desk.steps(), begin: () => { begin({...this._new, battle: this._new.battle && desk.canFight()}, this._wants ?? desk.guide); this._new.seed = 1 + Math.floor(Math.random() * 99999) },
             resign: () => { if (confirm('Give up? The others have won then.')) desk.resign() }, start: () => desk.open('start-panel'), newGame: () => { desk.open('start-panel'); this._page = 'new'; this._redraw(box) }, sandbox: () => { desk.close(); desk.sandbox()?.() }, items: () => { desk.close(); desk.items?.() },
             file: () => { const {name, game} = desk.written(); void this._toFile(name + '.json', JSON.stringify(game), again) }, fromFile: () => this._fromFile(again),
@@ -260,6 +260,6 @@ export class Sheets {
             <table class="stats"><tr><td></td>${all.map(p => `<th style="color:${p.colour}">${p.name}</th>`).join('')}</tr>
             ${row('Age', p => this._table.get(AGE_ITEMS[p.age]).name)}${row('Points', p => p.score)}${row('Food gathered', p => Math.round(p.food))}${row('Wood gathered', p => Math.round(p.wood))}${row('Stone and ore', p => Math.round(p.rock))}
             ${row('Trained', p => p.trained)}${row('Beaten / lost', p => `${p.killed} / ${p.lost}`)}${row('Built / razed', p => `${p.built} / ${p.razed}`)}${row('Learned', p => p.learned)}</table>
-            <div class="row"><button data-go="close">See the land</button><button data-go="start">Title</button><button class="primary" data-go="newGame">New game</button></div>`
+            <div class="row">${played && over.won ? '<button class="primary" data-go="playOn">Play on</button>' : '<button data-go="close">See the land</button>'}<button data-go="start">Title</button><button class="${played && over.won ? '' : 'primary'}" data-go="newGame">New game</button></div>`
     }
 }
