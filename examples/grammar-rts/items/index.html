@@ -151,6 +151,9 @@
         .g-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
         .g-panels.alone { display: flex; flex-wrap: wrap; align-content: center; justify-content: center; align-items: center; gap: 16px; }
         .g-panels.alone .g-panel { position: static; transform: none; max-width: 90%; max-height: none; zoom: 1.25; }
+        .g-panels.alone { align-content: safe center; overflow-y: auto; pointer-events: auto; }
+        .g-panels.alone :is(.g-start-panel, .g-saves-panel, .g-settings-panel, .g-ending-panel) { zoom: 1; }
+        body.clean .g-panels.alone :is(.g-start-panel, .g-saves-panel, .g-settings-panel, .g-ending-panel) { zoom: .78; overflow: visible; }
         /* (all of them at once: smaller) */
         .g-panels.alone:has(.g-panel:not([hidden]) ~ .g-panel:not([hidden]) ~ .g-panel:not([hidden]) ~ .g-panel:not([hidden])) .g-panel { zoom: .85; }
         .g-panels.alone .g-map-panel canvas { width: 260px; height: 260px; }

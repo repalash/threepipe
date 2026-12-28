@@ -75,7 +75,9 @@ not yet in the new game; a setting that `waits` says for what), 3 (`items/sketch
 7 (ages and technologies, `research-panel`; the buildings change from the town hall outwards), 8 (`items/fight.ts` draws engines, arrows, stones and health,
 `field/people.ts` the soldiers; walls drawn by hand, gate, watchtower, the horn, outlaws who raid),
 9 (`items/sheets.ts`: a new game, how it went; up to three others of `sim/ai.ts` on one land, `items/fog.ts` the mist over what nobody has seen;
-won and lost in `tests/unit/grammar-rts/war.test.ts`; the game's size stays that of the *Map shape*).
+won and lost in `tests/unit/grammar-rts/war.test.ts`; the game's size stays that of the *Map shape*),
+10 (`items/sounds.ts`, `items/keep.ts` games kept here and on the server, `items/guide.ts` the first steps, settings and the menu in `items/sheets.ts`;
+several picked in a box, with Shift or a finger held still; the land and its people are there first, the town hall as soon as its photos are).
 
 Each step is published when it works, at the one link. After step 10 Palash plays it and marks.
 

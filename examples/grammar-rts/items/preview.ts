@@ -102,10 +102,13 @@ async function plotOf(t: Table, id: string): Promise<Object3D> {
     const other = async(item: string) => { let one = ready.get(item); if (!one) ready.set(item, one = (await preview(t.get(item), t)).object ?? new Object3D()); return one.clone() }
     const bushes = ['round-bush', 'flowering-bush', 'tall-bush']
     let k = 0
+    const houses: Promise<unknown>[] = []
+    // (its house takes longest, for its photos: the plot is there before it, and says when it has come)
+    const coming = () => { const h = new Object3D(); houses.push(timberBuilding(t, t.choice(id, 'house') as House, id).then(it => { h.userData.shares = {it, whole: true}; hold(h) })); return h }
     for (const p of await plotPieces(t, id)) {
         k++
         const long = p.deep > p.wide
-        const c = p.name === 'House' ? shared(await timberBuilding(t, t.choice(id, 'house') as House, id)) : p.name === 'Fence' ? fenceOf(but(t, {plan: 'line', long: Math.max(p.wide, p.deep), seed: k}), 'garden-fence', wood)
+        const c = p.name === 'House' ? coming() : p.name === 'Fence' ? fenceOf(but(t, {plan: 'line', long: Math.max(p.wide, p.deep), seed: k}), 'garden-fence', wood)
             : p.name === 'Path' ? pavingOf(but(t, {long: p.deep, wide: p.wide}), 'garden-path') : p.name === 'Flag' ? flagOf(t, 'player-flag') : p.name === 'Bed' ? await other('cabbage-bed') : p.name === 'Wood pile' ? await other('wood-pile')
                 : p.name === 'Barrels' ? await other('water-barrel') : p.name === 'Bench' ? await other('garden-bench') : p.name === 'Tree' ? await other('small-tree') : await other(bushes[k % 3])
         const holder = new Object3D()
@@ -119,8 +122,11 @@ async function plotOf(t: Table, id: string): Promise<Object3D> {
         if (p.name === 'Wood pile' || p.name === 'Bench') holder.rotation.y = p.x < 0 ? Math.PI / 2 : -Math.PI / 2
         o.add(holder)
     }
+    whole.set(o, Promise.all(houses))
     return o
 }
+/** when a plot has its house (`preview` with `soon` does not wait for it) */
+export const whole = new WeakMap<Object3D, Promise<unknown>>()
 const MADE: Record<string, (t: Table) => Shown | Promise<Shown>> = {
     'building-base': async t => ({object: await townPart('base', t), far: 40}),
     'building-wall': async t => ({object: await townPart('wall', t), far: 40}),
@@ -170,7 +176,7 @@ export function hold(own: Object3D) {
     }
 }
 
-export async function preview(i: Item, t: Table): Promise<Shown> {
+export async function preview(i: Item, t: Table, soon = false): Promise<Shown> {
     if (FIELD[i.id]) return FIELD[i.id]
     if (i.id === 'sun-light' || i.id === 'sky-light') {
         // the light needs something to fall on
@@ -181,7 +187,7 @@ export async function preview(i: Item, t: Table): Promise<Shown> {
     if (i.from === 'older') return {object: await olderPiece(t, i), far: 12}
     const own = await MADE[i.id]?.(t)
     const general = own ? undefined : GENERAL[i.of ?? i.id]
-    if (general) return {object: await general(t, i.id), far: 12}
+    if (general) { const o = await general(t, i.id); if (!soon) await whole.get(o); return {object: o, far: 12} }
     if (own) return own
     const s = i.scene
     if (s?.material) {

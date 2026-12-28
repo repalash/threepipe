@@ -15,7 +15,7 @@ import {lightsIn} from '../motion/pieces.js'
 import {hallFloor} from './hall.js'
 import {inColour} from './older.js'
 import type {Piece} from './plot.js'
-import {hold, plotPieces, preview} from './preview.js'
+import {hold, plotPieces, preview, whole} from './preview.js'
 import {sketches, sketchesNow, sketchOf, team} from './sketch.js'
 import type {Item, Table} from './table.js'
 import {GROVE} from './town.js'
@@ -55,6 +55,8 @@ const STANDS: Record<string, number> = {'Tree': 0.9, 'Bench': 1.7, 'Barrels': 1.
 
 /** What one chooses before a game begins (the Start panel) */
 export interface NewGame {battle: boolean, people: APeople, rivals: number, level: AiLevel, land: string, seed: number, /** all of the land is known from the start */ known: boolean}
+/** a copy with a house of its own: not the one that goes from holder to holder (preview.ts: `hold`) */
+const ownCopy = (one: Object3D) => { hold(one); const c = one.clone(); c.traverse(o => { if (o.userData.shares) o.userData = {...o.userData, shares: undefined} }); return c }
 /** the others' towns, by name */
 const TOWNS = ['Ashwick', 'Dunmere', 'Holloway'], COLOURS = ['first', 'second', 'third']
 
@@ -170,13 +172,13 @@ export class Game {
     /** drawn as a sketch: not final, itself or by what it is a piece of */
     private _paper(id: string, of = id) { return this.drawn && ![id, of].some(i => this._table.items.has(i) && this._stage(this._table.get(i)) === 'final') }
     /** Each thing that stands here as made or as a sketch, piece by piece: a final hall in a fence that is none */
-    async show(drawn = this.drawn) {
+    async show(drawn = this.drawn, only?: string) {
         this.drawn = drawn
         // (a player of another colour: what is in it is drawn again)
         const colour = this._table.colour('coat-fabric', 'player')
         if (colour !== team.colour) { team.colour = colour; this._sketches.clear(); for (const all of this._things.values()) for (const s of this._drawnIn(all)) s.removeFromParent() }
         if (drawn) await sketches()
-        for (const [id, all] of this._things) for (const c of all.children) {
+        for (const [id, all] of this._things) if (!only || id === only) for (const c of all.children) {
             const pieces: Object3D[] = []
             c.traverse(o => { if (o !== c && o.userData.item) pieces.push(o) })
             for (const [k, p] of (pieces.length ? pieces : [c]).entries()) {
@@ -439,7 +441,7 @@ export class Game {
         if (this._woods) this._woods.root.visible = this._herd!.root.visible = !!this._land
         // (numbers of a building's item: those that stand are made anew)
         const looks = JSON.stringify(Object.values(this.play.kinds).map(k => t_.get(ITEM_OF[k]).settings))
-        if (looks !== this._townBy) { this._townBy = looks; this.town.forget(); if (all && !world && !bare) void this.town.prepare(this.play.kinds) }
+        if (looks !== this._townBy) { this._townBy = looks; this.town.forget(); this._kinds = all && !world && !bare }
         this.town.root.visible = this._fight.root.visible = all && !world && !bare
         if (!this.town.root.visible) this.line(null)
         const land = JSON.stringify([like, this._given, this._lookBy])
@@ -457,33 +459,50 @@ export class Game {
             if (start !== this._start) { this._start = start; this.begin() }
         }
         if (this._folk) this._folk.people.root.visible = all && !world && !bare
-        for (const id of inside) {
-            // (one of other numbers is made anew)
-            const i = this._table.get(id), by = JSON.stringify([i.settings, id === 'tree-grove' && this._table.get('small-tree').settings, i.of === 'plot' && [this._table.choice(id, 'house'), 'player-flag', 'garden-fence', 'garden-path', 'small-tree', 'round-bush', 'flowering-bush', 'tall-bush'].map(k => this._table.get(k).settings), this._table.colour('coat-fabric', 'player')])
-            if (by !== (this._by.get(id) ?? '')) { this._by.set(id, by); this._ones.delete(id); this._things.get(id)?.clear(); for (const [k, m] of this._sketches) if (k.startsWith(id + ':')) { this._sketches.delete(k); for (const c of m.children) (c as Mesh).geometry.dispose() } }
+        // each as soon as it is there, all of them at once; the kinds of buildings only then
+        await Promise.all(inside.map(async id => this._stand(id, me)))
+        if (me !== this._turn) return
+        await this.show()
+        this.root.updateMatrixWorld(true)
+        if (this._kinds) { this._kinds = false; void this.town.prepare(this.play.kinds) }
+    }
+    /** the kinds of buildings are to be made */
+    private _kinds = false
+
+    /** one of the first things: made if it is not there, and each of it at its place */
+    private async _stand(id: string, me: number) {
+        const t_ = this._table, f = this._field, rivals = id === 'town-centre' ? this._others : []
+        // (one of other numbers is made anew)
+        const i = t_.get(id), by = JSON.stringify([i.settings, id === 'tree-grove' && t_.get('small-tree').settings, i.of === 'plot' && [t_.choice(id, 'house'), 'player-flag', 'garden-fence', 'garden-path', 'small-tree', 'round-bush', 'flowering-bush', 'tall-bush'].map(k => t_.get(k).settings), t_.colour('coat-fabric', 'player')])
+        if (by !== (this._by.get(id) ?? '')) { this._by.set(id, by); this._ones.delete(id); this._things.get(id)?.clear(); for (const [k, m] of this._sketches) if (k.startsWith(id + ':')) { this._sketches.delete(k); for (const c of m.children) (c as Mesh).geometry.dispose() } }
+        if (!this._ones.has(id)) {
+            const one = (await preview(i, t_, true)).object
+            if (!one) return
             if (!this._ones.has(id)) {
-                const one = (await preview(this._table.get(id), this._table)).object
-                if (!one) continue
-                if (!this._ones.has(id)) {
-                    one.traverse(c => { if ((c as any).isMesh && !c.userData.__keepShadowDef) c.castShadow = c.receiveShadow = true })
-                    this._ones.set(id, one)
-                    if (!this._things.has(id)) {
-                        const o = new Object3D()
-                        o.name = id
-                        this._things.set(id, o)
-                        this.root.add(o)
-                    }
+                one.traverse(c => { if ((c as any).isMesh && !c.userData.__keepShadowDef) c.castShadow = c.receiveShadow = true })
+                this._ones.set(id, one)
+                if (!this._things.has(id)) {
+                    const o = new Object3D()
+                    o.name = id
+                    this._things.set(id, o)
+                    this.root.add(o)
                 }
             }
-            if (me !== this._turn) return
-            const o = this._things.get(id)!, one = this._ones.get(id)!, places = [...this.places(id), ...id === 'town-centre' ? this._others : []]
+        }
+        const one = this._ones.get(id)!, house = whole.get(one)
+        // (those of the others are copies of one that is whole)
+        if (rivals.length) await house
+        if (me !== this._turn) return
+        const o = this._things.get(id)!, places = [...this.places(id), ...rivals], put_ = () => {
             o.visible = true
             while (o.children.length > places.length) o.remove(o.children[o.children.length - 1])
-            while (o.children.length < places.length) o.add(o.children.length ? id === 'town-centre' ? inColour(one.clone(), t_.colour('opponent-rule', COLOURS[o.children.length - 1])) : one.clone() : one)
+            while (o.children.length < places.length) o.add(o.children.length ? id === 'town-centre' ? inColour(ownCopy(one), t_.colour('opponent-rule', COLOURS[o.children.length - 1])) : one.clone() : one)
             // (on the ground as it is now)
             o.children.forEach((c, k) => { const [x, z, turn = 0] = places[k]; c.position.set(x, f.land.height(x, z), z); c.rotation.y = turn; hold(c) })
         }
-        await this.show()
-        this.root.updateMatrixWorld(true)
+        put_()
+        await this.show(this.drawn, id)
+        this.town.changed()
+        if (house && !rivals.length) await house.then(async() => { if (me !== this._turn) return; one.traverse(c => { if ((c as any).isMesh && !c.userData.__keepShadowDef) c.castShadow = c.receiveShadow = true }); for (const k of [...this._sketches.keys()]) if (k.startsWith(id + ':')) this._sketches.delete(k); for (const c of o.children) for (const q of this._drawnIn(c)) q.removeFromParent(); put_(); await this.show(this.drawn, id); this.town.changed() })
     }
 }

@@ -46,7 +46,7 @@ All five are in, on the ground page (`?page=ground`) and in the game. In the gam
 | Holding | `motion/hand.ts` (`Held`, `Ducks`), `motion/puffs.ts` (dust, smoke), `motion/marks.ts` | trees do not draw in (they block a building) |
 | Ground | `field/roads.ts`, `motion/laid.ts` | roads and terraces in the rules of the game (they are only on the ground page) |
 | Day, year | `motion/year.ts`, `looklab/style.ts` (the year), `items/weather.ts` | bare trees in winter, ice |
-| Small life, sound | `motion/falling.ts`, `audio.ts` | sounds in the game (step 10 of BUILD-PLAN.md) |
+| Small life, sound | `motion/falling.ts`, `audio.ts`, `items/sounds.ts` (what is heard when) | |
 
 What it costs: the noise of the seasons is looked up in one small picture, and each material is compiled for its own kind of surface only.
 So the whole of it draws as quickly as the game did before.

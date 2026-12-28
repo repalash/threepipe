@@ -13,6 +13,7 @@ import {Handles} from './handles.js'
 import {AS_MADE, idleNow, release, rulesOf} from './homes.js'
 import {type Kept, Keeper, type Slot} from './keep.js'
 import {olderIdle, olderIn} from './older.js'
+import {SHEETS} from './sheets.js'
 import {SOUND_IDS, Sounds} from './sounds.js'
 import {Interface, type PanelId, PANELS} from './interface.js'
 import {Pace} from './pace.js'
@@ -242,7 +243,7 @@ async function init() {
         document.body.classList.toggle('gaming', inGame)
         el('drawn').hidden = !inGame && !['gablecrown', 'world'].includes(at.id)
         if (inGame) { face.show(PANELS.filter(p => game.has(p))); return }
-        const only: PanelId[] = !paperOn ? [] : at.kind === 'panel' ? PANELS.filter(p => p === at.id) : at.id === 'game-interface' ? [...PANELS] : at.id === 'panel-colour' || at.id === 'panel-shape' ? ['stock-panel', 'picked-panel', 'order-panel'] : []
+        const only: PanelId[] = !paperOn ? [] : at.kind === 'panel' ? PANELS.filter(p => p === at.id) : at.id === 'game-interface' ? PANELS.filter(p => !(SHEETS as readonly string[]).includes(p)) : at.id === 'panel-colour' || at.id === 'panel-shape' ? ['stock-panel', 'picked-panel', 'order-panel'] : []
         face.show(only, true)
         if (at.kind === 'rule' || at.kind === 'technology') box.replaceChildren(make('div', 'steps card-steps', make('h2', '', at.name), steps(at)))
         else if (at.kind === 'sound') { const b = make('button', 'show', 'Play it') as HTMLButtonElement; b.disabled = !SOUND_IDS.includes(at.id); b.onclick = () => void sounds.alone(at.id); box.replaceChildren(make('div', 'steps card-steps', make('h2', '', at.name), make('p', '', at.says), b)) } else if (at.kind === 'panel' && at.from === 'later') box.replaceChildren(make('div', 'steps card-steps', make('h2', '', at.name), make('p', '', at.says), make('p', '', at.see!)))
@@ -293,11 +294,12 @@ async function init() {
         field.only(!inGame && SANDS.has(at.id) ? at.id : null)
         paper()
         gameOnly()
+        if (inGame && at.id === 'gablecrown' && !greeted && !game.chosen && game.has('start-panel')) { greeted = true; face.open('start-panel') }
         const o = alone.object
         field.ground.root.visible = !on
         game.root.visible = !on
         if (on) field.grass.root.visible = field.grains.root.visible = marker.visible = false
-        else void inIt(all).then(() => { if (settled !== String(game.home) && !controls.touched && !orbit.on) place(); if (settled !== String(game.home)) face.forget(); settled = String(game.home); if (inGame && at.id === 'gablecrown' && !greeted && !game.chosen && game.has('start-panel')) { greeted = true; face.open('start-panel') } field.ground.root.visible = !orbit.on; looked = ''; viewer.renderManager.resetShadows(); viewer.setDirty() })
+        else void inIt(all).then(() => { if (settled !== String(game.home) && !controls.touched && !orbit.on) place(); if (settled !== String(game.home)) face.forget(); settled = String(game.home); field.ground.root.visible = !orbit.on; looked = ''; viewer.renderManager.resetShadows(); viewer.setDirty() })
         if (shown) { shown.visible = on && o === shown; if (shown.visible) hold(shown) }
         viewer.scene.setBackgroundColor(on ? '#ebeadd' : '#abb9c5')
         // what one sees: a made one's own words, else what the picture has to say
