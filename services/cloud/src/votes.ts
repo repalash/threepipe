@@ -58,7 +58,11 @@ async function voterOf(c: Context<CloudEnv>): Promise<{voter: string, who: 'staf
 const votedSql = `SELECT (SELECT COUNT(*) FROM threepipe_asset_votes WHERE voter = ?1 AND created >= datetime('now', '-1 day'))
     + (SELECT COUNT(*) FROM threepipe_set_votes WHERE voter = ?1 AND created >= datetime('now', '-1 day')) AS n`
 
-/** What a pair is drawn from: a set (src/ranking.ts setsOf), or the few assets of a small source (`set` false). `kits`: the source's kits, which are not in it */
+/**
+ * What a pair is drawn from: a set (src/ranking.ts setsOf), or the few assets of a small source (`set` false). `n`: its assets
+ * with a picture; what is a kit is told from all of them, as setsOf does, or a vote would be on a set the run doesn't know.
+ * `kits`: the source's kits, which are not in it
+ */
 interface Group {name: string, source: string, kits: string[], n: number, set: boolean, score: number, votes: number}
 /** The groups of a kind: read again every few minutes in an isolate, and after a run in it */
 const groups = new Map<string, {at: number, list: Group[]}>()
@@ -67,14 +71,14 @@ async function groupsOf(db: D1Database, kind: string): Promise<Group[]> {
     const known = groups.get(kind)
     if (known && known.at > Date.now() - GROUPS_MS) return known.list
     const [counts, scores] = await db.batch([
-        db.prepare(`SELECT a.source, k.kit, COUNT(*) AS n FROM threepipe_assets a
+        db.prepare(`SELECT a.source, k.kit, COUNT(*) AS listed, COUNT(a.thumb_url) AS n FROM threepipe_assets a
             LEFT JOIN (SELECT asset, MIN(tag) AS kit FROM threepipe_asset_tags WHERE tag >= 'kit:' AND tag < 'kit;' GROUP BY asset) k ON k.asset = a.key
-            WHERE a.kind = ? AND a.status = 'ok' AND a.thumb_url IS NOT NULL GROUP BY a.source, k.kit`).bind(kind),
+            WHERE a.kind = ? AND a.status = 'ok' GROUP BY a.source, k.kit`).bind(kind),
         db.prepare('SELECT name, score, votes FROM threepipe_set_scores WHERE kind = ?').bind(kind),
     ])
-    const rows = counts.results as {source: string, kit: string | null, n: number}[], scored = new Map((scores.results as {name: string, score: number, votes: number}[]).map(x => [x.name, x]))
+    const rows = counts.results as {source: string, kit: string | null, listed: number, n: number}[], scored = new Map((scores.results as {name: string, score: number, votes: number}[]).map(x => [x.name, x]))
     const kits = new Map<string, number>()
-    for (const r of rows) if (r.kit) kits.set(r.kit, (kits.get(r.kit) ?? 0) + r.n)
+    for (const r of rows) if (r.kit) kits.set(r.kit, (kits.get(r.kit) ?? 0) + r.listed)
     const found = new Map<string, Group>()
     for (const {source, kit, n} of rows) {
         const own = kit && kits.get(kit)! >= SET_MIN, name = own ? kit : 'source:' + source
@@ -83,7 +87,7 @@ async function groupsOf(db: D1Database, kind: string): Promise<Group[]> {
         if (!own) g.kits = [...new Set(rows.flatMap(x => x.source === source && x.kit && kits.get(x.kit)! >= SET_MIN ? [x.kit] : []))]
         found.set(name, g)
     }
-    const list = [...found.values()]
+    const list = [...found.values()].filter(g => g.n)
     if (list.reduce((t, x) => t + x.n, 0) > 1) groups.set(kind, {at: Date.now(), list})
     return list
 }
@@ -91,8 +95,10 @@ async function groupsOf(db: D1Database, kind: string): Promise<Group[]> {
 function membersOf(db: D1Database, kind: string, g: Group, end: string, ...params: unknown[]): D1PreparedStatement {
     const select = `SELECT ${CARD}, s.votes FROM threepipe_assets a LEFT JOIN threepipe_asset_scores s ON s.asset = a.key`
     const listed = 'a.kind = ? AND a.status = \'ok\' AND a.thumb_url IS NOT NULL'
-    if (g.name.startsWith('kit:')) return db.prepare(`${select} JOIN threepipe_asset_tags t ON t.asset = a.key WHERE t.tag = ? AND ${listed} ${end}`).bind(g.name, kind, ...params)
-    return db.prepare(`${select} WHERE a.source = ? AND ${listed}${g.kits.length ? ' AND NOT EXISTS (SELECT 1 FROM threepipe_asset_tags t WHERE t.asset = a.key AND t.tag IN (SELECT value FROM json_each(?)))' : ''} ${end}`)
+    // an asset is in one kit, the first by name (setsOf)
+    const kit = '(SELECT MIN(k.tag) FROM threepipe_asset_tags k WHERE k.asset = a.key AND k.tag >= \'kit:\' AND k.tag < \'kit;\')'
+    if (g.name.startsWith('kit:')) return db.prepare(`${select} JOIN threepipe_asset_tags t ON t.asset = a.key WHERE t.tag = ? AND ${kit} = t.tag AND ${listed} ${end}`).bind(g.name, kind, ...params)
+    return db.prepare(`${select} WHERE a.source = ? AND ${listed}${g.kits.length ? ` AND IFNULL(${kit}, '') NOT IN (SELECT value FROM json_each(?))` : ''} ${end}`)
         .bind(g.source, kind, ...g.kits.length ? [JSON.stringify(g.kits)] : [], ...params)
 }
 /** How often a group comes up: by the root of its size (one with thousands doesn't fill every pair), and the more the better its assets look */

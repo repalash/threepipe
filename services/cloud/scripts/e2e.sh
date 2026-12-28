@@ -927,19 +927,23 @@ for t in tags files; do admin threepipe_asset_$t/delete "{\"where\":\"asset ~ 'k
 KITS=$(python3 -c "
 import json,sys
 s=sys.argv[1]
-print(json.dumps({'assets':[{'kind':'environment','source':s,'name':f'{k}-{i}','label':f'{k} {i}','url':f'https://example.com/{k}{i}.hdr','thumb_url':'https://example.com/t.webp','attribution':0,'tags':[f'kit:{s}-{k}'],
-  'files':[{'format':'hdr','url':f'https://example.com/{k}{i}.hdr','is_default':True}]} for k in ('ka','kb') for i in range(6)]}))" "kits-$S")
+# ka and kb; one in both is in the first by name; kc has six but five pictures, so it is no set to vote on, nor are its five with the one outside any kit
+row=lambda n,tags,pic=True:{'kind':'environment','source':s,'name':n,'label':n,'url':f'https://example.com/{n}.hdr','thumb_url':'https://example.com/t.webp' if pic else None,'attribution':0,'tags':tags,'files':[{'format':'hdr','url':f'https://example.com/{n}.hdr','is_default':True}]}
+kit=lambda k:f'kit:{s}-{k}'
+print(json.dumps({'assets':[row(f'{k}-{i}',[kit(k)]) for k in ('ka','kb') for i in range(6)]+[row('both',[kit('ka'),kit('kb')])]+[row(f'kc-{i}',[kit('kc')],i>0) for i in range(6)]+[row('alone',[])]}))" "kits-$S")
 curl -s -o /dev/null -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H 'content-type: application/json' -d "$KITS" "$A/api/v1/catalog/assets"
 admin threepipe_set_votes/delete "{\"where\":\"voter != ''\"}" > /dev/null
 [ "$(code -X POST "$A/api/v1/catalog/score")" = "401" ] && [ "$(code -X POST -H "$H0" "$A/api/v1/catalog/score")" = "403" ] && [ "$(code -X POST -H "Authorization: Bearer $TS" "$A/api/v1/catalog/score")" = "200" ] && ok "ranking now: staff only" || bad "score: $(curl -s -X POST -H "Authorization: Bearer $TS" "$A/api/v1/catalog/score" | head -c 300)"
 P=$(curl -s "$A/api/v1/catalog/pair?kind=environment&of=sets"); TK=$(echo "$P" | j "['ticket']"); SA=$(echo "$P" | j "['sets'][0]['name']"); SB=$(echo "$P" | j "['sets'][1]['name']")
-[ "$(echo "$P" | python3 -c "import json,sys;d=json.load(sys.stdin);print(sorted(x['name'] for x in d['sets'])==['kit:kits-$S-ka','kit:kits-$S-kb'] and all(x['assets']==6 and len({c['key'] for c in x['cards']})==6 and 'rank' not in x['cards'][0] and 'score' not in x for x in d['sets']))")" = "True" ] \
-  && [ "$(code "$A/api/v1/catalog/pair?kind=page&of=sets")" = "400" ] && ok "sets: two kits, six different pictures of each, without their score" || bad "sets: ${P:0:400}"
+[ "$(echo "$P" | python3 -c "import json,sys;d=json.load(sys.stdin);print(sorted(x['name'] for x in d['sets'])==['kit:kits-$S-ka','kit:kits-$S-kb'] and all(x['assets']==(7 if x['name'][-1]=='a' else 6) and len({c['key'] for c in x['cards']})==6 and 'rank' not in x['cards'][0] and 'score' not in x for x in d['sets']))")" = "True" ] \
+  && [ "$(code "$A/api/v1/catalog/pair?kind=page&of=sets")" = "400" ] && [ "$(curl -s "$A/api/v1/catalog/sets?kind=environment" | python3 -c "import json,sys;print(sorted((x['name'][-2:],x['assets']) for x in json.load(sys.stdin)['sets']))")" = "[('ka', 7), ('kb', 6)]" ] \
+  && [ "$(for i in $(seq 1 12); do curl -s "$A/api/v1/catalog/pair?kind=environment&of=sets"; echo; done | python3 -c "import json,sys;print(any(c['label']=='both' for l in sys.stdin if l.strip() for x in json.loads(l)['sets'] if x['name'][-1]=='b' for c in x['cards']))")" = "False" ] \
+  && ok "sets: the kits the ranking knows, six different pictures of each and only its own, without their score" || bad "sets: ${P:0:400}"
 [ "$(vote "$TK" b "$A" "Authorization: Bearer $TS")" = "200" ] && [ "$(vote "$TK" a "$A" "Authorization: Bearer $TS")" = "200" ] && [ "$(rows threepipe_set_votes | python3 -c 'import json,sys;d=json.load(sys.stdin);print(len(d),d[0]["winner"],d[0]["kind"])')" = "1 a environment" ] && [ "$(vote "$TK" a https://example.com)" = "403" ] \
   && ok "sets: a second vote on a pair replaces the first (undo)" || bad "sets: vote: $(cat "$TMP/vote.json") $(rows threepipe_set_votes | head -c 300)"
 [ "$(code -X POST -H "Authorization: Bearer $TS" "$A/api/v1/catalog/score")" = "200" ]
 [ "$(curl -s "$A/api/v1/catalog/sets?kind=environment" | python3 -c "import json,sys;d=json.load(sys.stdin)['sets'];print([x['name'] for x in d if x['votes']], d[0]['score']>0>d[-1]['score'])")" = "['$SA', '$SB'] True" ] \
-  && [ "$(curl -s "$A/api/v1/catalog/assets?source=kits-$S&kind=environment&tag=$SA&order=best" | python3 -c "import json,sys;d=json.load(sys.stdin)['items'];print(len(d), all(x['rank']>0 for x in d))")" = "6 True" ] \
+  && [ "$(curl -s "$A/api/v1/catalog/assets?source=kits-$S&kind=environment&tag=$SA&order=best" | python3 -c "import json,sys;d=json.load(sys.stdin)['items'];print(len(d)>5, all(x['rank']>0 for x in d if x['name']!='both'))")" = "True True" ] \
   && [ "$(curl -s "$A/api/v1/catalog/assets?source=kits-$S&limit=1" | python3 -c "import json,sys;print('rank' in json.load(sys.stdin)['items'][0])")" = "False" ] \
   && ok "sets: one vote ranks both and every asset in them; the documented list has no rank" || bad "sets: scores: $(curl -s "$A/api/v1/catalog/sets?kind=environment" | head -c 300)"
 # in the day it runs only when someone voted
