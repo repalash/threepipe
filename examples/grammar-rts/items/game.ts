@@ -2,8 +2,10 @@ import {Box3, BoxGeometry, ConeGeometry, Mesh, Object3D, Ray, type ThreeViewer, 
 import {both, box, circle, type Outline} from '../field/border.js'
 import type {Field} from '../field/field.js'
 import {Folk, People} from '../field/people.js'
-import {type Gives, made, type Made, type MadeLike} from '../play/made.js'
+import {type Given, type Gives, made, type Made, type MadeLike} from '../play/made.js'
 import {type Fit, type House, ITEM_OF, Match, PEOPLES, type People as APeople, type Saved, type Source, type Start, type Standing, type What} from '../play/match.js'
+import type {Edit, Nature} from '../play/edit.js'
+import type {Stroke} from '../field/state.js'
 import type {BuildingType} from '../sim/defs.js'
 import {type AiLevel, type Box, faceRot} from '../sim/world.js'
 import {Buildings} from './buildings.js'
@@ -57,6 +59,10 @@ const ROOM = 2.6
 const STANDS: Record<string, number> = {'Tree': 0.9, 'Bench': 1.7, 'Barrels': 1.5, 'Wood pile': 2.2}
 
 /** What one chooses before a game begins (the Start panel) */
+/** what the player changed of a land, to be kept: the town centre and the first cottages moved ('town-centre:0'), which things are gone, those that are more or not as they were (by their number), of which species their trees are and how large; what was done to the ground */
+export interface Changed {placed?: Record<string, Place>, gone: number[], more: [part: number, as: Given][], wild: [part: number, look: string, size: number][], strokes: Stroke[]}
+/** what stands from the start as buildings */
+const STOOD = ['town-centre', 'cottage-plot', 'cottage']
 export interface NewGame {battle: boolean, people: APeople, rivals: number, level: AiLevel, land: string, seed: number, /** all of the land is known from the start */ known: boolean}
 /** a copy with a house of its own: not the one that goes from holder to holder (preview.ts: `hold`) */
 const ownCopy = (one: Object3D) => { hold(one); const c = one.clone(); c.traverse(o => { if (o.userData.shares) o.userData = {...o.userData, shares: undefined} }); return c }
@@ -128,6 +134,7 @@ export class Game {
         this.play = new Match((item, key) => _table.number(item, key), (item, key) => _table.choice(item, key), rule => this.has(rule), _table.number('map-shape', 'size'), item => this.has(item))
         this.town = new Buildings(_table, (x, z) => _field.land.height(x, z))
         this.town.changed = () => { this._drawnAt = 0; _viewer.renderManager.resetShadows(); _viewer.setDirty() }
+        this.play.gives = kind => { const l = LAND[kind]; return {item: l.item, what: l.what, wide: l.wide, left: _table.number(...l.amount)} }
         this.town.stirred = () => _viewer.renderManager.resetShadows()
         this.town.drawn(item => this._paper(item))
         this._fight = new Fight(_table)
@@ -145,8 +152,8 @@ export class Game {
     }
     /** all of a kind that stands from the start: one's own, and for each of the others the same: their town centre, and what there is to gather round it, turned as their town is */
     private _all(id: string): Place[] {
-        const own = this.places(id)
-        if (id === 'town-centre') return [...own, ...this._others]
+        const own = this.places(id), moved = this._placed
+        if (STOOD.includes(id)) return [...own, ...id === 'town-centre' ? this._others : []].map((p, k) => moved[id + ':' + k] ?? p)
         if (!GIVES[id] || !this._others.length) return own
         return [...own, ...roundEach(own, this.places('town-centre')[0], this._others)]
     }
@@ -162,12 +169,91 @@ export class Game {
     get canFight() { return ['made-map', 'town-centre', 'opponent-rule', 'winning-rule', 'fighting-rule'].every(id => this.has(id)) }
     private get _battle() { return !!this.chosen?.battle && this.canFight }
     /** another game: with what was chosen, or as it was kept */
-    async start(chosen: NewGame | null, kept: Saved | null = null) {
+    async start(chosen: NewGame | null, kept: Saved | null = null, land: Changed | null = null) {
         this.chosen = chosen
+        this._mine = null
+        this._opened = land && structuredClone(land)
+        this._placed = {...land?.placed}
+        const f = this._field.strokes
+        if (f.length || land?.strokes.length) { f.length = 0; f.push(...land?.strokes ?? []); this._field.again() }
         this._kept = kept
         this._start = ''
         // (the page may ask for it to be put together anew meanwhile: until it has begun)
         while (!this._start) await this.sync(true)
+    }
+    /** the land's things once the player changed some of them (the sandbox): all of them, and which stand; what an opened game says of it */
+    private _mine: {given: Given[], stands: number[]} | null = null
+    private _opened: Changed | null = null
+    private _placed: Record<string, Place> = {}
+    /** as the land is by itself: its things, and which of them stand */
+    private _first: {given: Given[], stands: number[]} = {given: [], stands: []}
+    /** what is to be kept of it (null: nothing was changed) */
+    get changed(): Changed | null {
+        const m = this._mine, strokes = [...this._field.strokes], f = this._first
+        if (!m && !(strokes.length && this._land)) return null
+        const more = (m?.given ?? []).flatMap((g, k) => { const o = f.given[k]; return o && o.size === g.size && o.turn === g.turn ? [] : [[k, g] as [number, Given]] }), stands = new Set(m?.stands ?? f.stands)
+        return {placed: this._placed, gone: [...f.stands, ...more.map(([k]) => k)].filter((k, n, l) => !stands.has(k) && l.indexOf(k) === n), more, wild: more.flatMap(([k]) => { const w = this._wild.get(k); return w ? [[k, w.look, w.size] as [number, string, number]] : [] }), strokes}
+    }
+    /** the land's things are this game's own from now on */
+    private _own() {
+        if (!this._mine) { this._mine = {given: this._land!.given.map(g => ({...g})), stands: [...this._given]}; this._land = {...this._land!, given: this._mine.given} }
+        return this._mine
+    }
+    /** the ground was changed by hand: the rules know of it, and what stands on it stands on it again */
+    ground() {
+        const w = this.play.world, m = w.map, half = this._field.land.like.size / 2, W = m.w + 1
+        for (let z = 0; z <= m.h; z++) for (let x = 0; x <= m.w; x++) m.heights[z * W + x] = this._field.land.height(Math.min(half - 0.01, x * 2 - half), Math.min(half - 0.01, z * 2 - half))
+        for (const o of this._things.values()) for (const c of o.children) { c.position.y = this._field.land.height(c.position.x, c.position.z); hold(c) }
+        this._lots.clear()
+        this._drawnAt = 0
+        this._own()
+        this._replant()
+    }
+    /** which kinds stand there from the start; where no grass grows for all that stands */
+    private _inside: string[] = []
+    private _open() {
+        const inside = this._inside
+        this._clears = [...this._land ? this._given.flatMap(k => { const {kind, x, z} = this._land!.given[k], r = LAND[kind].clear; return r ? [{of: circle(x, z, r), about: [x, z, r + 0.2] as [number, number, number]}] : [] }) : [], ...inside.flatMap(id => { const c = this._clearing(id); return c ? this._all(id).map(p => ({of: put(c[0], p), about: [p[0], p[1], c[1]] as [number, number, number]})) : [] })]
+    }
+    /** all of the land is seen for now (the sandbox); then what was known of it before */
+    reveal(on: boolean) { this._bared = on; this.play.reveal(on); if (this._fog) this._fog.mesh.visible = !on && !!this.chosen && !this.chosen.known && this.has('sight-rule') }
+    private _bared = false
+    private _later = 0
+    private _replant() { cancelAnimationFrame(this._later); this._later = requestAnimationFrame(() => { this._plant(); this._open(); this._clear(); this._viewer.renderManager.resetShadows(); this._viewer.setDirty() }) }
+    /** the land's things for the sandbox: one more, one less */
+    readonly nature: Nature & {grow(e: Edit, kind: Gives, x: number, z: number, look?: string): number, again(): void, sized(part: number, size: number): void, species(): string[]} = {
+        grow: (e, kind, x, z, look) => e.grow(kind, x, z, Math.floor(Math.random() * 3), look),
+        again: () => { this._own(); this._replant() },
+        sized: (k, size) => { const own = this._own(), w = this._wild.get(k); own.given[k].size = size; if (w) w.size = size; this._replant() },
+        stands: (x, z) => STOOD.filter(id => this.has(id)).flatMap(id => this._all(id).map((p, k) => ({key: id + ':' + k, place: p}))).find(o => Math.hypot(o.place[0] - x, o.place[1] - z) < 6) ?? null,
+        lot: (key, place) => { const [id, k] = key.split(':'); return this._stood(id, +k, place) },
+        stand: (key, place) => {
+            const [id, k] = key.split(':'), c = this._things.get(id)?.children[+k]
+            this._own()
+            this._placed = {...this._placed, [key]: place}
+            if (c) { c.position.set(place[0], this._field.land.height(place[0], place[1]), place[1]); c.rotation.y = place[2] ?? 0; hold(c) }
+            this._replant()
+        },
+        species: () => WILD.filter(id => this._table.get(id).of === 'wild-tree' && this.has(id)),
+        of: k => this._land!.given[k],
+        put: g => {
+            const own = this._own(), k = own.given.length
+            own.given.push(g)
+            own.stands.push(k)
+            this._given = own.stands
+            if (g.kind === 'tree' && this._wild.size) {
+                // (of the species asked for, else of the one that stands nearest)
+                let near = Infinity, like = ''
+                if (!g.look) for (const [n, w] of this._wild) { const o = own.given[n], d = Math.hypot(o.x - g.x, o.z - g.z); if (d < near) { near = d; like = w.look } }
+                const w = {look: g.look ? 'tree.' + g.look : like, size: g.size}
+                this._wild.set(k, w)
+                if (!this._looks.has(w.look)) { void speciesLook(pageViewer(), speciesOf(this._table, w.look.slice(5))).then(l => { this._looks.set(w.look, l); this._replant() }); return k }
+            }
+            this._replant()
+            return k
+        },
+        take: k => { const own = this._own(); own.stands = own.stands.filter(n => n !== k); this._given = own.stands; this._replant() },
+        back: k => { const own = this._own(); own.stands.push(k); this._replant() },
     }
     /** the land to be made, if it is out of scratch */
     private _madeLike(): MadeLike {
@@ -258,6 +344,8 @@ export class Game {
             const thing = this._things.get(o.item)?.children[o.index], part = GIVES[o.item].parts ? thing?.children[o.part] : thing
             if (part) part.visible = false
         }
+        // (put back by the sandbox)
+        if (this._gone.size) for (const o of s.sources) if (o.left > 0 && this._gone.delete(o.id) && o.index >= 0) { const thing = this._things.get(o.item)?.children[o.index], part = GIVES[o.item].parts ? thing?.children[o.part] : thing; if (part) part.visible = true }
         this._deer(s.time)
         if (this._fog?.mesh.visible && this._fog.step(Math.min(0.1, dt), play.world.players[0].explored, play.world.map.w)) this._viewer.setDirty()
         this._fight.draw(play, (x, z) => f.land.height(x, z), this._viewer.scene.mainCamera as any, item => sketchesNow() && this._paper(item))
@@ -336,7 +424,7 @@ export class Game {
         const s = this.play.state, all = [...s.houses, ...s.theirs], b = this.town.hit(ray, all)
         let best = b && all.some(h => h.id === b.id) ? {house: all.find(h => h.id === b.id)!, far: b.far} : null
         const near = (o: Object3D, h: House | undefined) => { if (!h) return; const {far} = meets(ray, o); if (far < (best?.far ?? Infinity)) best = {house: h, far} }
-        const at = [...this.places('town-centre'), ...this._others]
+        const at = this._all('town-centre')
         this._things.get('town-centre')?.children.forEach((c, k) => {
             const p = at[k]
             if (!p || !c.visible) return
@@ -344,7 +432,7 @@ export class Game {
             near(hall, all.find(h => h.type === 'hall' && !h.looks && Math.hypot(h.x - p[0], h.z - p[1]) < 6))
         })
         // (the cottage that stands there from the start)
-        for (const id of ['cottage-plot', 'cottage']) this._things.get(id)?.children.forEach((c, k) => { const p = this.places(id)[k]; if (p && c.visible) near(c, all.find(h => h.type === 'house' && !h.looks && Math.hypot(h.x - p[0], h.z - p[1]) < 6)) })
+        for (const id of ['cottage-plot', 'cottage']) this._things.get(id)?.children.forEach((c, k) => { const p = this._all(id)[k]; if (p && c.visible) near(c, all.find(h => h.type === 'house' && !h.looks && Math.hypot(h.x - p[0], h.z - p[1]) < 6)) })
         return best
     }
     /** the same from a place, one way (tests of the page) */
@@ -391,19 +479,19 @@ export class Game {
     private _floor(id: 'town-hall' | 'cottage') { return {wide: this._table.number(id, 'width') + 0.75, deep: this._table.number(id, 'depth') + 0.75} }
     private _clearing(id: string): [Outline, number] | undefined { if (this._table.get(id).of === 'paving') { const w = this._table.number(id, 'wide') + 0.1, l = this._table.number(id, 'long') + 0.1; return [box(0, 0, w, l), Math.hypot(w, l) / 2 + 0.2] } const plot = this._plots.get(id); if (plot) { const flat = plot.filter(p => ['House', 'Path', 'Bed', 'Wood pile', 'Barrels'].includes(p.name)); const t = this._table, house = t.choice(id, 'house'), w = t.number(house, 'width'), d = t.number(house, 'depth'); return [flat.flatMap(p => p.name === 'House' ? (t.choice(house, 'plan') === 'hall' ? hallFloor(w, d) : [[0, 0, w + 0.7, d + 0.7]]).map(([x, z, a, b]) => box(p.x + x, p.z + z, a, b)) : [box(p.x, p.z, p.wide, p.deep)]).reduce(both), Math.hypot(this._table.number(id, 'wide'), this._table.number(id, 'deep')) / 2] } if (id !== 'cottage') return CLEAR[id]; const {wide, deep} = this._floor(id); return [box(0, 0, wide, deep), Math.hypot(wide, deep) / 2 + 0.3] }
 
+    /** the `k`th of one of them, there */
+    private _stood(id: string, k: number, [x, z, turn = 0]: Place): Standing {
+        const c = Math.cos(turn), n = Math.sin(turn), across = Math.abs(n) > 0.7, t = this._table, pieces = this._plots.get(id) ?? [], home = pieces.find(p => p.name === 'House')
+        // (turned by quarters: as wide as it was deep)
+        const at = (a: number, b: number, wide: number, deep: number): Box => { const mx = x + c * a + n * b, mz = z - n * a + c * b, w = (across ? deep : wide) / 2, d = (across ? wide : deep) / 2; return {x0: mx - w, z0: mz - d, x1: mx + w, z1: mz + d} }
+        const {wide, deep} = this._floor(id === 'town-centre' ? 'town-hall' : 'cottage'), more = id === 'town-centre' ? 0 : id === 'cottage' ? 0.6 : 0, house = at(home?.x ?? 0, home?.z ?? 0, wide + more, deep + more)
+        const solid = pieces.filter(p => !['Path', 'Flag', 'Bush', 'House'].includes(p.name)).map(p => { const own = STANDS[p.name]; return at(p.x, p.z, own ? Math.min(own, p.wide) : p.wide, own ? Math.min(own, p.deep) : p.deep) })
+        const lot = pieces.length ? at(0, 0, t.number(id, 'wide'), t.number(id, 'deep')) : house, d = (house.z1 - house.z0) / 2 + 0.9
+        return {owner: id === 'town-centre' ? k : 0, type: id === 'town-centre' ? 'hall' : 'house', turn, lot, house, solid, door: [(house.x0 + house.x1) / 2 - n * (across ? (house.x1 - house.x0) / 2 + 0.9 : d), (house.z0 + house.z1) / 2 - c * d]}
+    }
     /** What stands at the start as buildings: the town centre, the cottage on its plot or by itself. What of it one walks round (a fence, to its gate), and where its door is */
     private _standing(): Standing[] {
-        const out: Standing[] = []
-        for (const id of ['town-centre', 'cottage-plot', 'cottage'] as const) if (this.has(id)) for (const [k, [x, z, turn = 0]] of this._all(id).entries()) {
-            const c = Math.cos(turn), n = Math.sin(turn), across = Math.abs(n) > 0.7, t = this._table, pieces = this._plots.get(id) ?? [], home = pieces.find(p => p.name === 'House')
-            // (turned by quarters: as wide as it was deep)
-            const at = (a: number, b: number, wide: number, deep: number): Box => { const mx = x + c * a + n * b, mz = z - n * a + c * b, w = (across ? deep : wide) / 2, d = (across ? wide : deep) / 2; return {x0: mx - w, z0: mz - d, x1: mx + w, z1: mz + d} }
-            const {wide, deep} = this._floor(id === 'town-centre' ? 'town-hall' : 'cottage'), more = id === 'town-centre' ? 0 : id === 'cottage' ? 0.6 : 0, house = at(home?.x ?? 0, home?.z ?? 0, wide + more, deep + more)
-            const solid = pieces.filter(p => !['Path', 'Flag', 'Bush', 'House'].includes(p.name)).map(p => { const own = STANDS[p.name]; return at(p.x, p.z, own ? Math.min(own, p.wide) : p.wide, own ? Math.min(own, p.deep) : p.deep) })
-            const lot = pieces.length ? at(0, 0, t.number(id, 'wide'), t.number(id, 'deep')) : house, d = (house.z1 - house.z0) / 2 + 0.9
-            out.push({owner: id === 'town-centre' ? k : 0, type: id === 'town-centre' ? 'hall' : 'house', turn, lot, house, solid, door: [(house.x0 + house.x1) / 2 - n * (across ? (house.x1 - house.x0) / 2 + 0.9 : d), (house.z0 + house.z1) / 2 - c * d]})
-        }
-        return out
+        return STOOD.filter(id => this.has(id)).flatMap(id => this._all(id).map((p, k) => this._stood(id, k, p)))
     }
 
     /** The game from its start: as many as the table says, all there is to gather full */
@@ -427,7 +515,7 @@ export class Game {
             if (!this._fog) { this._fog = new Fog(land.like.size); this.root.add(this._fog.mesh) }
             this._fog.begin((x, z) => land.height(x, z))
         }
-        if (this._fog) this._fog.mesh.visible = !!c && !c.known && this.has('sight-rule')
+        if (this._fog) this._fog.mesh.visible = !!c && !c.known && this.has('sight-rule') && !this._bared
         // (all there again)
         for (const o of this.play.state.sources) if (o.index >= 0 && this._gone.size) { const thing = this._things.get(o.item)?.children[o.index], part = GIVES[o.item].parts ? thing?.children[o.part] : thing; if (part) part.visible = true }
         if (this._gone.size) this._plant()
@@ -438,11 +526,11 @@ export class Game {
     private _choose(all: boolean) {
         const m = this._land!, t = this._table, share = t.number('made-map', 'woods'), near: [x: number, z: number, far: number][] = []
         if (!all) {
-            for (const id of Object.keys(PLACES)) if (this.has(id)) for (const [x, z] of id === 'town-centre' ? this.places(id) : this._all(id)) near.push([x, z, ROOM + (t.get(id).of === 'plot' ? Math.hypot(t.number(id, 'wide'), t.number(id, 'deep')) / 2 : id === 'cottage' ? 5 : id === 'tree-grove' ? 7 : 0)])
+            for (const id of Object.keys(PLACES)) if (this.has(id)) for (const [x, z] of STOOD.includes(id) ? this.places(id) : this._all(id)) near.push([x, z, ROOM + (t.get(id).of === 'plot' ? Math.hypot(t.number(id, 'wide'), t.number(id, 'deep')) / 2 : id === 'cottage' ? 5 : id === 'tree-grove' ? 7 : 0)])
             for (const [x, z] of this._others) near.push([x, z, ROOM + Math.hypot(t.number('town-centre', 'wide'), t.number('town-centre', 'deep')) / 2])
             for (const [x, z] of [...ROUND, [YARD.x, YARD.z]]) near.push([x + this.home[0], z + this.home[1], 3])
         }
-        this._given = m.given.flatMap((g, k) => (all || this.has(LAND[g.kind].item)) && (g.kind !== 'tree' || k * 0.618 % 1 < share) && near.every(([x, z, far]) => Math.hypot(g.x - x, g.z - z) > far) ? [k] : [])
+        this._given = m.given.slice(0, this._first.given.length).flatMap((g, k) => (all || this.has(LAND[g.kind].item)) && (g.kind !== 'tree' || k * 0.618 % 1 < share) && near.every(([x, z, far]) => Math.hypot(g.x - x, g.z - z) > far) ? [k] : [])
     }
     /** each tree's kind and size, by the ground it stands on, once there are wild ones out of scratch */
     private _wild = new Map<number, {look: string, size: number}>()
@@ -459,7 +547,7 @@ export class Game {
     private _plant() {
         const m = this._land
         if (!m || !this._woods) return
-        const land = this._field.land, all: Still[] = this._given.flatMap(k => { const g = m.given[k]; return g.kind === 'deer' ? [] : [{id: k, look: this._wild.get(k)?.look ?? g.kind + '.' + g.shape, x: g.x, z: g.z, y: land.height(g.x, g.z), size: this._wild.get(k)?.size ?? g.size, turn: g.turn}] })
+        const land = this._field.land, all: Still[] = this._given.filter(k => this._wild.get(k) === undefined || this._looks.has(this._wild.get(k)!.look)).flatMap(k => { const g = m.given[k]; return g.kind === 'deer' ? [] : [{id: k, look: this._wild.get(k)?.look ?? g.kind + '.' + g.shape, x: g.x, z: g.z, y: land.height(g.x, g.z), size: this._wild.get(k)?.size ?? g.size, turn: g.turn}] })
         this._woods.fill(all)
         this._field.wooded(all.filter(a => a.look.startsWith('tree')).map(a => [a.x, a.z, ((this._looks.get(a.look) as {wide?: number}).wide ?? 3) * 0.5 * a.size] as [number, number, number]))
     }
@@ -478,6 +566,13 @@ export class Game {
         this._bare = bare
         this._still = bare || world
         this._land = like && made(like)
+        if (this._land) {
+            this._first.given = this._land.given
+            // (as the player left it)
+            const o = this._opened
+            if (o && !bare) { const given = this._land.given.map(g => ({...g})); for (const [k, g] of o.more) given[k] = g; this._mine = {given, stands: []} }
+            if (this._mine && !bare) this._land = {...this._land, given: this._mine.given}
+        }
         // (the town goes where the land has room for it)
         const [tx, tz] = (this.moved['town-centre'] ?? PLACES['town-centre'])[0]
         this.home = this._land ? [Math.round(this._land.starts[0][0] - tx), Math.round(this._land.starts[0][1] - tz)] : [0, 0]
@@ -495,6 +590,12 @@ export class Game {
             if (by !== this._lookBy) { this._lookBy = by; this._looks.clear() }
             this._choose(bare)
             this._sort()
+            if (this._mine && !bare) {
+                this._first.stands = this._given.filter(k => k < this._first.given.length)
+                const o = this._opened
+                if (o) { const gone = new Set(o.gone); this._mine.stands = [...new Set([...this._first.stands, ...o.more.map(([k]) => k)])].filter(k => !gone.has(k)); for (const [k, look, size] of o.wild) this._wild.set(k, {look, size}); this._opened = null }
+                this._given = this._mine.stands
+            } else this._first.stands = [...this._given]
             const need = new Set(this._given.flatMap(k => { const g = this._land!.given[k]; return g.kind === 'deer' ? [] : [this._wild.get(k)?.look ?? g.kind + '.' + g.shape] }))
             await Promise.all([...need].filter(k => !this._looks.has(k)).map(async k => { const [kind, which] = k.split('.'); this._looks.set(k, WILD.includes(which) ? await speciesLook(pageViewer(), speciesOf(t_, which)) : await lookOf(t_, kind, Number(which))) }))
             if (me !== this._turn) return
@@ -508,7 +609,8 @@ export class Game {
         if (!this.town.root.visible) this.line(null)
         const land = JSON.stringify([like, this._given, this._lookBy])
         if (this._land && land !== this._landBy) { this._landBy = land; this._plant() }
-        this._clears = [...this._land ? this._given.flatMap(k => { const {kind, x, z} = this._land!.given[k], r = LAND[kind].clear; return r ? [{of: circle(x, z, r), about: [x, z, r + 0.2] as [number, number, number]}] : [] }) : [], ...inside.flatMap(id => { const c = this._clearing(id); return c ? this._all(id).map(p => ({of: put(c[0], p), about: [p[0], p[1], c[1]] as [number, number, number]})) : [] })]
+        this._inside = inside
+        this._open()
         this._clear()
         if (all && !world && !bare) {
             if (!this._folk && (this.has('villager') || this.has('scout'))) {

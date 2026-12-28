@@ -180,6 +180,8 @@ export interface Unit {
 export interface Job {kind: 'unit' | 'tech', id: string, t: number, total: number}
 export interface Building {
     id: number
+    /** its own numbers over the game's: Age, Level, Wealth … (the sandbox) */
+    look?: Record<string, number>
     kind: 'building'
     type: BuildingType
     owner: number
@@ -574,6 +576,9 @@ export class World {
         this.units.set(u.id, u)
         return u
     }
+
+    /** Out of the world, without a trace: nobody gains or loses by it (the sandbox) */
+    takeAway(e: Unit | Building | ResourceNode) { if (e.kind === 'building') this._removeBuilding(e, false); else if (e.kind === 'node') this._removeNode(e); else { this.entities.delete(e.id); this.units.delete(e.id); this.updatePop() } }
 
     /** A building's footprint after a quarter turn (w, h in tiles) */
     footprint(type: BuildingType, rot = 0): [number, number] {
@@ -2514,7 +2519,7 @@ export class World {
         }
         if (b.type === 'farm') params.Growth = b.done ? Math.round(Math.min(b.ripen, b.food / this.farmFood(b.owner, b)) * 5) / 5 : 0
         if (b.type === 'wall') { params.N = b.links[0]; params.E = b.links[1]; params.S = b.links[2]; params.W = b.links[3] }
-        return params
+        return b.look ? {...params, ...b.look} : params
     }
 }
 

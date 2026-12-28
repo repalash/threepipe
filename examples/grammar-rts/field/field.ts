@@ -384,7 +384,9 @@ export class Field {
         return true
     }
     /** the last stroke (or all of them) taken back: the land made again without it */
-    back(all = false) { if (all) this.strokes.length = 0; else this.strokes.pop(); this.land = new Land(this._like()); this._ground(); this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
+    back(all = false) { if (all) this.strokes.length = 0; else this.strokes.pop(); this.again() }
+    /** the land made again, with the strokes there are */
+    again() { this.land = new Land(this._like()); this._ground(); this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
 
     /** sand is there, no path, and no water near */
     private _dryAt(x: number, z: number) { const [i, j] = this.state.rect(x, z, x, z), k = j * this.state.n + i, d = this.state.data; return this.land.sand[k] > 0.3 && d[k * 4 + 2] < 60 && d[k * 4] < 190 }

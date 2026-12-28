@@ -16,7 +16,7 @@ export interface MadeLike {
 }
 export type Gives = Exclude<NodeType, 'fish'>
 /** one thing to gather: how large (1: as the table has it), how turned, and which of its shapes */
-export interface Given {kind: Gives, x: number, z: number, size: number, turn: number, shape: number}
+export interface Given {kind: Gives, x: number, z: number, size: number, turn: number, shape: number, /** a tree of just this species (items/species.ts) */ look?: string}
 export interface Made {
     /** each town's middle */
     starts: [x: number, z: number][]

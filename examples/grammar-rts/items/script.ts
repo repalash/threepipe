@@ -24,6 +24,7 @@ import {GLYPHS, HEADS, type Scale, scale, type Stop, svg, SWATCHES, TOOLS} from 
 import {LOOK, NOWHERE, ONE, type Place, PLACES, WALKERS} from './places.js'
 import {seenBox} from './names.js'
 import {meant} from './pick.js'
+import {Sandbox} from './sandbox.js'
 import {Weather} from './weather.js'
 import {Orbit} from './orbit.js'
 import {hold, plotLike, preview, type Shown, spot} from './preview.js'
@@ -70,7 +71,7 @@ async function init() {
     controls.ground = (x, z) => field.land.height(x, z)
     let looked = ''
     const weather = new Weather(field, table, viewer.scene as any)
-    let weathered = performance.now(), begun = false
+    let weathered = performance.now(), begun = false, sandbox: Sandbox | null = null
     const still = q.has('still')
     const orbit = new Orbit(cam, canvas, () => { orbit.apply(); viewer.setDirty() })
     viewer.addEventListener('preFrame', () => {
@@ -90,7 +91,7 @@ async function init() {
             // (in the game time goes; on a movement's own page only what one sets)
             const dt = Math.min(0.1, (now - weathered) / 1000), was = field.time.hour
             weathered = now
-            if (begun && !paperOn && weather.step(dt, id => game.has(id) && (inGame || ['world', 'gablecrown'].includes(at.id)) || at.id === id, inGame && !still, controls.goal, () => game.lamps())) { viewer.setDirty(); if (tick === undefined) pace.moved(now) }
+            if (begun && !paperOn && weather.step(dt, id => game.has(id) && (inGame || ['world', 'gablecrown'].includes(at.id)) || at.id === id, inGame && !still && !game.paused, controls.goal, () => game.lamps())) { viewer.setDirty(); if (tick === undefined) pace.moved(now) }
             if (was !== field.time.hour) looked = ''
             field.update()
         }
@@ -99,6 +100,8 @@ async function init() {
         if (inGame && now - drawnAt > 180) { drawnAt = now; face.draw(); keepBy(now) }
         if (!begun) return
         sounds.outdoors(inGame && !game.paused && !document.hidden, field.time.hour)
+        sandbox?.step()
+        if (sandbox?.on && !inGame) sandbox.leave()
         face.guide.show(inGame && !face.sheet)
         game.point(inGame && !face.sheet ? face.guide.at : null)
     })
@@ -143,7 +146,7 @@ async function init() {
         begin: async n => newGame(n), keeper, sounds, keep: async s => keepGame(s), goOn: async s => { const k = await keeper.get(s); await newGame(k.chosen, k) },
         speed: v => { if (v) game.speed = v; return game.speed }, camera: () => ({x: controls.goal.x, z: controls.goal.z, dist: controls.goal.dist}), minute: () => table.number('raiding-rule', 'first'), shop: () => false,
         dot: (x, up, z) => { const v = new Vector3(x, field.land.height(x, z) + up, z).project(cam as any); return v.z > 1 ? null : [(v.x + 1) / 2 * canvas.clientWidth, (1 - v.y) / 2 * canvas.clientHeight] },
-        canFight: () => game.canFight, has: id => game.has(id), covered: on => { game.paused = on; if (on && innerWidth < 1000) document.body.classList.add('bare') },
+        canFight: () => game.canFight, has: id => game.has(id), covered: on => { game.paused = on || !!sandbox?.on; if (on && innerWidth < 1000) document.body.classList.add('bare') },
         place: type => chooseSite(type), placing: () => site && {type: site.type, fit: site.fit}, turn: () => turnSite(), here: () => buildHere(), soldiers: () => { const p = game.play; p.pick(p.state.people.filter(u => isSoldier(u.kind)).map(u => u.id)) },
         on: rule => game.has(rule), seen: (x, z) => game.play.seen(x, z), playerColour: () => table.colour('coat-fabric', 'player'),
     })
@@ -156,7 +159,7 @@ async function init() {
         look(false)
         document.body.classList.add('bare')
         // (the page may be putting the game together still: one after the other)
-        await inIt(true, async() => game.start(n, old?.game))
+        await inIt(true, async() => game.start(n, old?.game, old?.land))
         face.forget()
         if (old) { weather.now = [old.hour, old.season]; settled = String(game.home); controls.flyTo(old.look, true) } else { weather.now = [game.has('day-movement') ? table.number('day-movement', 'hour') : 11, game.has('year-movement') ? table.number('year-movement', 'season') : 1.6]; toTown() }
         keptAt = game.play.state.time
@@ -167,7 +170,7 @@ async function init() {
     /** the game written down in a place; what it is called there says how far it is */
     const keepGame = async(s: Pick<Slot, 'id' | 'far'>) => {
         const p = game.play, {state} = p, c = game.chosen ?? {battle: false, people: 'lowland', rivals: 1, level: 'normal', land: table.choice('made-map', 'land'), seed: table.number('made-map', 'seed'), known: false}, [hour, season] = weather.now, {x, z, dist} = controls.goal
-        await keeper.put(s, `${Math.max(1, Math.round(state.time / 60))} min, ${table.get(AGE_ITEMS[state.age]).name}, ${state.rivals.length ? 'against ' + state.rivals.map(r => r.name).join(', ') : 'a peaceful town'}`, {v: 1, chosen: c, game: p.save(), hour, season, look: {x, z, dist}})
+        await keeper.put(s, `${Math.max(1, Math.round(state.time / 60))} min, ${table.get(AGE_ITEMS[state.age]).name}, ${state.rivals.length ? 'against ' + state.rivals.map(r => r.name).join(', ') : 'a peaceful town'}`, {v: 1, chosen: c, game: p.save(), ...game.changed ? {land: game.changed} : {}, hour, season, look: {x, z, dist}})
     }
     /** kept by itself: only a game one has begun, every few minutes and when the page is left */
     let keptAt = 0
@@ -519,7 +522,7 @@ async function init() {
     canvas.addEventListener('pointerdown', e => {
         clearTimeout(holding)
         boxed = false
-        if (!inGame || site || placing !== null || face.sheet || !game.has('picking-rule')) return
+        if (sandbox?.on || !inGame || site || placing !== null || face.sheet || !game.has('picking-rule')) return
         if (!e.isPrimary) { endBox(null); return }
         if (e.pointerType === 'mouse') { if (e.shiftKey && !e.button) { canvas.setPointerCapture(e.pointerId); beginBox(e.clientX, e.clientY) } return }
         const {clientX, clientY, pointerId} = e
@@ -533,7 +536,7 @@ async function init() {
     let press = {x: 0, y: 0}
     canvas.addEventListener('pointerdown', e => { press = {x: e.clientX, y: e.clientY} })
     canvas.addEventListener('pointerup', e => {
-        if (!inGame || boxed || face.sheet || site?.type === 'wall' || Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) return
+        if (sandbox?.on || !inGame || boxed || face.sheet || site?.type === 'wall' || Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) return
         if (site) { const p = groundAt(e); if (p) { siteAt(p.x, p.z); if (e.pointerType === 'mouse') buildHere(e.shiftKey); else face.draw() } return }
         if (placing === null) { tapped(e.clientX, e.clientY); return }
         const c = canvas.getBoundingClientRect(), p = field.under((e.clientX - c.left) / c.width * 2 - 1, 1 - (e.clientY - c.top) / c.height * 2), half = field.land.like.size / 2 - 2
@@ -951,8 +954,11 @@ async function init() {
     el('close').onclick = () => { el('all').hidden = true }
     if (q.get('clean') === '1') document.body.classList.add('clean')
     if (!store.key) status('Open your own link to keep notes and settings for the agents.')
+    // ── the sandbox: time stands, everything can be taken in hand
+    sandbox = new Sandbox({viewer, canvas, camera: cam, controls, game, field, table, over: el('stage'), time: {get: () => weather.now, set: (h, y) => { weather.now = [h, y] }}, turned: on => { document.body.classList.toggle('sandbox', on); face.draw() }})
+    el('sandbox').onclick = () => { if (!inGame || !game.play.state.houses.length) return; face.open(null); sandbox!.enter() }
     begun = true
-    ;(window as any).__items = {viewer, table, field, alone, game, handles, pace, go: (id: string) => go(table.get(id)), ids: items.map(i => i.id), tried, shown: '', orbit, controls, /** (tools/pictures.mjs) */ alonePicture: () => alone.show(at, shown) ? alone.picture() : null}
+    ;(window as any).__items = {sandbox, viewer, table, field, alone, game, handles, pace, go: (id: string) => go(table.get(id)), ids: items.map(i => i.id), tried, shown: '', orbit, controls, /** (tools/pictures.mjs) */ alonePicture: () => alone.show(at, shown) ? alone.picture() : null}
     go(at, false)
     // (the table first, unless the address names an item)
     if (!q.has('item')) { sheet(); el('all').hidden = false }

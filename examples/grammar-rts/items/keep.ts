@@ -3,14 +3,14 @@ import {type Saved} from '../play/match.js'
 import {saveCode, saveCodeText} from '../sim/save.js'
 import {persistent, store as here} from '../storage.js'
 import {cloudDelete, cloudGet, cloudKey, cloudList, cloudPut, ensureKey, keepKeyInAddress} from '../ui/cloud.js'
-import type {NewGame} from './game.js'
+import type {Changed, NewGame} from './game.js'
 
 // Games kept (the Saving rule): on this device, and on the server under the player's key. A game is written down as text, packed.
 // Where a page may keep nothing on the device (the files host's sandbox), the one kept by itself goes to the server too, and the
 // player's key into the page's address: a bookmark of it is the way back to one's games.
 
 /** all that is needed to go on */
-export interface Kept {v: 1, chosen: NewGame, game: Saved, /** the hour of the day and the season, where one looked */ hour: number, season: number, look: {x: number, z: number, dist: number}}
+export interface Kept {v: 1, chosen: NewGame, game: Saved, /** what the player changed of the land (the sandbox) */ land?: Changed, /** the hour of the day and the season, where one looked */ hour: number, season: number, look: {x: number, z: number, dist: number}}
 /** one of the places a game can be kept in: what is there (null: nothing) */
 export interface Slot {id: string, far: boolean, name: string | null, when: number}
 /** by itself, every so often; and three of one's own */

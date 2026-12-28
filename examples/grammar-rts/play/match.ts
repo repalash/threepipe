@@ -2,7 +2,7 @@ import {type BuildingDef, type BuildingType, type Cost, type FolkId, NUMBERS, ty
 import {createAi} from '../sim/ai.js'
 import {type GameMap, Ground} from '../sim/map.js'
 import {loadWorld, type SaveData, saveWorld, unrle} from '../sim/save.js'
-import type {Gives} from './made.js'
+import type {Given, Gives} from './made.js'
 import {type AiLevel, type Box, type Building, type GameEvent, type Life, lineTiles, type Own, type Shapes, type Unit, World} from '../sim/world.js'
 
 // The new game as it runs: a match of the one set of rules (sim/world.ts), by the numbers of the table and the rules that are
@@ -158,7 +158,7 @@ export const TECH_OF: Record<TechId, string> = {
     hoardings: 'wooden-gallery-technology', arrowslits: 'arrow-slit-technology', bloodlines: 'horse-breeding-technology', counterweights: 'counterweight-technology', guildcharter: 'trade-charter-technology', waxedstrings: 'waxed-string-technology',
 }
 export const AGE_ITEMS = ['timber-age', 'tile-age', 'glass-age', 'tower-age']
-const UNIT_OF: Record<Kind, UnitType> = {'villager': 'folk', 'scout': 'pathfinder', 'axe-fighter': 'hewer', 'spear-fighter': 'pikeward', 'archer': 'yewbow', 'rider': 'outrider', 'battering-ram': 'gatebreaker', 'stone-thrower': 'stonecaster'}
+export const UNIT_OF: Record<Kind, UnitType> = {'villager': 'folk', 'scout': 'pathfinder', 'axe-fighter': 'hewer', 'spear-fighter': 'pikeward', 'archer': 'yewbow', 'rider': 'outrider', 'battering-ram': 'gatebreaker', 'stone-thrower': 'stonecaster'}
 const KIND_OF = (type: string): Kind => (Object.keys(UNIT_OF) as Kind[]).find(k => UNIT_OF[k] === type)!
 export const isSoldier = (k: Kind): k is Soldier => k !== 'villager' && k !== 'scout'
 /** the coats of those who come out of the wilds */
@@ -289,7 +289,7 @@ export class Match {
     private _ready() {
         const w = this.world
         w.updatePop()
-        w.options.revealMap = !this._on('sight-rule')
+        w.options.revealMap = !this._on('sight-rule') || !!this._known
         w.updateVision()
         if (this._begun.known) w.players[0].explored.fill(1)
         w.events.length = 0
@@ -300,7 +300,12 @@ export class Match {
     save(): Saved {
         // (who sees what is worked out anew when it is read: here too, so that both go on alike)
         this.world.updateVision()
-        return {v: 1, start: {people: this._begun.people, rivals: this._begun.rivals, known: this._begun.known}, given: this.state.sources.map(s => [s.id, s.item, s.index, s.part]), agedAt: this._agedAt, horn: this.state.horn, world: saveWorld(this.world)}
+        // (all is seen in the sandbox: what is kept is what was known)
+        const p = this.world.players[0], all = p.explored
+        if (this._known) p.explored = this._known
+        const world = saveWorld(this.world)
+        p.explored = all
+        return {v: 1, start: {people: this._begun.people, rivals: this._begun.rivals, known: this._begun.known}, given: this.state.sources.map(s => [s.id, s.item, s.index, s.part]), agedAt: this._agedAt, horn: this.state.horn, world}
     }
     /** saving-rule 2: as it was; `with_`: the town and the land it was played on */
     load(with_: Start, d: Saved) {
@@ -460,6 +465,32 @@ export class Match {
         }
         return {...out, no: can.reason === 'Something is in the way' ? `${(what || 'something').replace(/^./, c => c.toUpperCase())} is in the way` : can.reason === 'Unexplored' ? 'Nobody has seen this place yet' : can.reason ?? 'Not here'}
     }
+    /** (the sandbox) where nothing can stand; what a unit of the rules is called; one more thing to gather, just put there */
+    get shut() { return this._shut }
+    kindOf(type: string): Kind { return KIND_OF(type) }
+    private _known: Uint8Array | null = null
+    /** all is seen for a while; and then just what was known of it before */
+    reveal(on: boolean) {
+        const w = this.world, p = w.players[0]
+        if (on === !!this._known) return
+        const was = this._known
+        this._known = on ? new Uint8Array(p.explored) : null
+        w.options.revealMap = !this._on('sight-rule') || on
+        if (was) { p.explored.set(was); for (const [id, o] of this._theirs) if (!was[Math.floor((o.z + this._half) / TILE) * w.map.w + Math.floor((o.x + this._half) / TILE)]) this._theirs.delete(id) }
+        w.updateVision()
+        this._show(0)
+    }
+    /** it stood there when the game began (the town centre): its lot is its own; the squares of such a lot; it stands elsewhere now */
+    isFirst(b: Building) { const s = this._stands.get(b.tx + ',' + b.tz); return s?.type === b.type && (s.owner ?? 0) === b.owner && b.builtAt <= 0 }
+    tilesOf(lot: Box): {tile: [number, number], size: [number, number]} { const tile = this._tile(lot), most = this.world.map.w, to = (v: number, from: number) => Math.min(most, Math.ceil((v + this._half) / TILE)) - from; return {tile, size: [to(lot.x1, tile[0]), to(lot.z1, tile[1])]} }
+    restand(from: Standing, to: Standing) { this._stands.delete(this._tile(from.lot).join()); this._stands.set(this._tile(to.lot).join(), to) }
+    source(g: Given, part: number, amount?: number): Source {
+        const like = this.gives(g.kind), n = this.world.addNode(g.kind, g.x + this._half, g.z + this._half, amount ?? like.left, part % 64, g.kind === 'deer' ? undefined : like.wide), s = {...like, kind: g.kind, index: -1, part, x: g.x, z: g.z, id: n.id, left: amount ?? like.left}
+        this.state.sources.push(s)
+        return s
+    }
+    /** how much each kind of thing gives, by those there are (the page says it for all: items/game.ts) */
+    gives: (kind: Gives) => Pick<Source, 'item' | 'what' | 'left' | 'wide'> = () => { throw new Error('the page says what nature gives') }
     nameOf(type: BuildingType) { return ITEM_OF[type].replace(/-/g, ' ') }
     /** building-rule 1 and 2: paid, marked out, and those picked go and build it (nobody picked: the nearest who has nothing to do, or the nearest) */
     build(type: BuildingType, x: number, z: number, rot = 0): boolean {
@@ -516,7 +547,7 @@ export class Match {
         dt = Math.min(0.1, dt)
         this._left += dt
         const w = this.world
-        w.options.revealMap = !this._on('sight-rule')
+        w.options.revealMap = !this._on('sight-rule') || !!this._known
         while (this._left >= DT - 1e-9) {
             this._left = Math.max(0, this._left - DT)
             w.step()

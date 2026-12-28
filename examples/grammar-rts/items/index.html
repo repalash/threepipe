@@ -352,6 +352,38 @@
         body.bare.gaming .g-panels:not(.alone) { top: env(safe-area-inset-top); }
         body.bare.gaming #note { display: none; }
         body.bare.gaming .g-guide-panel { left: 80px; }
+        /* the sandbox (sandbox.ts): its own bar, card and tray; the game's panels wait */
+        #sandbox { display: none; position: absolute; right: 14px; top: 50%; z-index: 3; background: var(--p-paper); box-shadow: var(--shadow); border: 0; }
+        body.gaming #sandbox { display: block; }
+        body.sandbox :is(#sandbox, #show, .g-panels), body:has(.g-panels.covered) #sandbox { display: none !important; }
+        .s-box { position: absolute; inset: 0; z-index: 4; pointer-events: none; color: var(--p-ink); font-size: 14px; }
+        .s-box [hidden], .s-box[hidden] { display: none; }
+        .s-top, .s-card, .s-foot, .s-tips { position: absolute; pointer-events: auto; background: var(--p-paper); border-radius: 16px; box-shadow: var(--shadow); }
+        .s-top { top: calc(12px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 16px; white-space: nowrap; }
+        .s-top b { font-size: 16px; margin-right: 6px; }
+        .s-button { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; min-height: 40px; padding: 0 10px; font-size: 13px; white-space: nowrap; }
+        .s-button[aria-pressed=true], .s-choose button[aria-pressed=true] { background: var(--p-pine); border-color: var(--p-pine); color: #fff; }
+        .s-button:disabled { opacity: .45; cursor: default; }
+        .s-sign { display: inline-grid; } .s-sign svg { width: 21px; height: 21px; }
+        .s-top .s-button:last-child { background: var(--p-pine); border-color: var(--p-pine); color: #fff; }
+        .s-tips { left: 0; top: 0; padding: 5px; }
+        .s-row { display: flex; gap: 6px; }
+        .s-card { right: 14px; top: calc(76px + env(safe-area-inset-top)); width: 216px; box-sizing: border-box; padding: 10px 12px; max-height: calc(100% - 170px); overflow-y: auto; }
+        .s-card h3 { margin: 0 0 4px; font-size: 15px; }
+        .s-choose { margin: 7px 0; } .s-choose > span { display: block; color: var(--p-muted); font-size: 12px; margin-bottom: 2px; }
+        .s-choose > div { display: flex; gap: 4px; flex-wrap: wrap; } .s-choose button { min-height: 28px; padding: 0 7px; font-size: 12px; border-radius: 8px; }
+        .s-slide { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; margin: 6px 0; font-size: 12px; } .s-slide input { grid-column: 1 / -1; order: 3; width: 100%; accent-color: var(--p-pine); }
+        .s-slide span { color: var(--p-muted); } .s-slide output { font-weight: 600; font-variant-numeric: tabular-nums; }
+        .s-said { position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%); background: #1d382ee8; color: #fff; padding: 8px 16px; border-radius: 99px; max-width: 80%; }
+        .s-foot { left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); box-sizing: border-box; padding: 6px; display: flex; gap: 10px; align-items: center; }
+        .s-tabs, .s-list { display: flex; gap: 6px; } .s-tabs { flex: none; padding-right: 10px; border-right: 1px solid var(--p-line); gap: 2px; } .s-tabs .s-button { border: 0; }
+        .s-list { overflow-x: auto; align-items: center; scrollbar-width: none; min-height: 44px; } .s-list > * { flex: none; }
+        .s-list .s-slide { width: 132px; margin: 0 8px 0 0; } .s-list .s-choose { margin: 0 12px 0 0; } .s-list .s-choose > div { flex-wrap: nowrap; } .s-list .s-choose > span { margin-bottom: 1px; }
+        @media (max-width: 760px) {
+            .s-foot { display: block; width: calc(100% - 16px); max-width: none; }
+            .s-tabs { border: 0; padding: 0 0 4px; } .s-tabs .s-button { flex: 1; }
+            .s-card { left: 8px; right: 8px; width: auto; top: auto; bottom: 118px; max-height: 30dvh; }
+        }
         /* a phone, or a tablet held upright: the picture above, the cards below it */
         @media (max-width: 999px), (orientation: portrait) {
             body { display: flex; flex-direction: column; --inset: 0px; }
@@ -403,6 +435,7 @@
     <div id="bar"><div id="views" role="group" aria-label="What to see"><button data-view="item"><span>Just the </span>item</button><button data-view="game"><span>In the </span>game</button></div><div id="drawn" role="group" aria-label="How what is not final is drawn" hidden><button data-drawn="yes" title="What is not final yet is a sketch">Sketch</button><button data-drawn="no" title="Everything as it is made so far">As made</button></div><div id="tools"></div></div>
     <div id="deck"><div id="headline"><div><small id="era"></small><strong id="design"></strong></div><small id="kind"></small></div><div id="timeline"></div><div id="note"></div></div>
     <button id="show" aria-label="Show the cards">Edit</button>
+    <button id="sandbox" title="Time stands, and everything can be moved, added and changed">Sandbox</button>
 </div>
 <div id="panels">
 <aside id="numbers" aria-label="Its settings">

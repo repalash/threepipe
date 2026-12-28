@@ -225,16 +225,18 @@ export class Buildings {
         // (those there when one comes to it stand; one that is new was just put down)
         const known = this._known ?? new Set(houses.map(h => h.id)), smokes: Buildings['_smokes'] = []
         for (const id of [...this._sites.keys()]) if (!houses.some(h => h.id === id)) this._end(id)
-        for (const [id, m] of this._ropes) if (!houses.some(h => h.id === id && !h.done)) { m.removeFromParent(); this._ropes.delete(id) }
+        for (const [id, m] of this._ropes) if (!houses.some(h => h.id === id && (!h.done || !this._was.has(id)))) { m.removeFromParent(); this._ropes.delete(id) }
         for (const h of houses) {
             if (!h.looks) continue
             // (it falls at once out of the hand, also when what it will look like is still being made)
             if (!h.done && !known.has(h.id) && !this._sites.has(h.id) && this._drop(h)) this._fell.set(h.id, performance.now() / 1000)
             const fell = this._fell.get(h.id)
-            if (!h.done) this._rope(h)
             const look = this._look(h.done ? h : {...h, health: 1}), y = this._height(h.x, h.z), now = this._model(look.key, look.make), /* (until its new look is made it keeps the one it had) */ [key, model] = now ? [look.key, now] : this._was.get(h.id) ?? [look.key, null], step = h.done ? STEPS : Math.min(STEPS - 1, Math.floor(h.progress * STEPS)), place = new Matrix4().makeRotationY(-h.rot * Math.PI / 2).setPosition(h.x, y + 0.02, h.z)
             const how = this._paper(h.item) ? 'paper' : Math.hypot(eye.x - h.x, eye.y - y, eye.z - h.z) > FAR ? 'far' : 'near', k = model ? `${key} ${step} ${how}` : 'lot'
             if (model) this._was.set(h.id, [key, model])
+            // (posts and a rope where something is being built, or is still being made; that before all others)
+            if (!h.done || !model) this._rope(h)
+            if (!model && !this._first) this._first = look.key
             if (model && (!h.done || this._sites.has(h.id))) {
                 const drawnAs = key + (how === 'paper' ? 'paper' : ''), was = this._sites.get(h.id)
                 if (was?.key !== drawnAs) {
