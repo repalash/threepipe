@@ -29,6 +29,7 @@ export interface River {at: number[], /** how wide it is at its head and at its 
 /** what the drawing needs to know of such a land */
 export interface Big {
     rivers: River[]
+    rockyShore?: boolean
     kind(x: number, z: number): LandKind
     /** what covers a place: 0 grass, 1 bare rock and stones, 2 sand */
     cover(x: number, z: number): 0 | 1 | 2
@@ -123,6 +124,7 @@ interface Plan {
     starts: Made['starts']
     height(x: number, z: number): number
     rivers?: River[]
+    rockyShore?: boolean
     wind?: number
     climate?(x: number, z: number, warm: number, wet: number): [number, number]
 }
@@ -265,10 +267,18 @@ function settleLand({seed, size, towns}: MadeLike, m: Nature, plan?: Plan): Made
     flood()
     if (plan && !starts.every(s => reach[tile(...s)])) return null
     const slope = (x: number, z: number) => Math.hypot(height(x + 2, z) - height(x - 2, z), height(x, z + 2) - height(x, z - 2)) / 4
-    const kind = (x: number, z: number): LandKind => { const y = height(x, z); if (y < 0) return 'sea'; if (away(x, z) < OWN - 8 + 16 * noise(x / 9, z / 9, 7)) return 'meadow'; const k = kindAt(x, z); return k === 'sea' ? 'beach' : k }
+    const kind = (x: number, z: number): LandKind => {
+        if (height(x, z) < 0) return 'sea'
+        if (away(x, z) < OWN - 8 + 16 * noise(x / 9, z / 9, 7)) return 'meadow'
+        const k = kindAt(x, z)
+        if (k === 'sea' || k === 'beach') return plan?.rockyShore ? 'meadow' : 'beach'
+        return k
+    }
     /** its heights are bare; the cold plain at their foot is heath */
     const cover = (x: number, z: number): 0 | 1 | 2 => {
         const y = height(x, z), k = kind(x, z), s = slope(x, z)
+        // Fresh water sits in a rock basin. Grass comes down to its shallow banks.
+        if (plan?.rockyShore && (y < 0.6 || kindAt(x, z) === 'beach')) return y < 0.15 || s > 0.28 ? 1 : 0
         // (low by the sea it is the beach's; a low valley is not)
         if (y < 0.15 || y < 0.6 && ['sea', 'beach'].includes(kindAt(x, z))) return 2
         if (s > 0.62 || k === 'alpine' && (s > 0.42 || y + 7 * (noise(x / 13, z / 13, 8) - 0.5) > 13)) return 1
@@ -316,5 +326,5 @@ function settleLand({seed, size, towns}: MadeLike, m: Nature, plan?: Plan): Made
         if (r() > much || !stands(x, z) || cover(x, z) !== (k === 'desert' ? 2 : 0) || !free(x, z, like[0] * (0.62 + 0.38 * r()))) continue
         put('tree', x, z)
     }
-    return {starts, given, height, steep: (x, z) => lies[tile(x, z)] === Ground.Rock, big: {rivers, kind, cover, wet, warm, ground: (x, z) => lies[tile(x, z)]}}
+    return {starts, given, height, steep: (x, z) => lies[tile(x, z)] === Ground.Rock, big: {rivers, rockyShore: plan?.rockyShore, kind, cover, wet, warm, ground: (x, z) => lies[tile(x, z)]}}
 }

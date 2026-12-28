@@ -177,7 +177,7 @@ export class Field {
         w.waterDeep.value.set(t.colour('water', 'deep'))
         w.waterPale.value.set(t.colour('water', 'pale'))
         w.waterSand.value.set(s.colour)
-        if (whole) w.waterSand.value.set(t.colour(BEACH, 'colour'))
+        if (whole) w.waterSand.value.set(this.land.big?.rockyShore ? cliffLike(t).colours[0] : t.colour(BEACH, 'colour'))
         w.waterRun.value = lie.coast || lie.relief || whole ? RUN : 0
         if (lie.relief || whole) { const c = new Color(cliffLike(t).colours[0]); u.landRock.value.set(c.r, c.g, c.b, whole ? 2 : 1) } else u.landRock.value.set(0, 0, 0, 0)
         YEAR.labPeaks.value = whole ? PEAKS : 0
