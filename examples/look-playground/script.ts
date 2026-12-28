@@ -203,10 +203,24 @@ async function init() {
         draw()
     }
     if (query.has('still')) still(Number(query.get('still')) || 6)
+    // a device that can't keep up gets fewer pixels, a step at a time, never less than three quarters of a dot a dot
+    let slow = 0, since = 0
+    const keepUp = (dt: number) => {
+        since += dt
+        // (the first moment is for loading: not counted)
+        if (since < 2) return
+        slow = dt > 0.027 ? slow + dt : Math.max(0, slow - dt * 2)
+        const {renderManager: r} = viewer
+        if (slow < 1.3 || r.renderScale <= 0.75) return
+        r.renderScale = Math.max(0.75, r.renderScale * 0.8)
+        slow = since = 0
+    }
     let last = performance.now()
     viewer.addEventListener('preFrame', () => {
-        const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000)
+        const now = performance.now(), took = (now - last) / 1000, dt = Math.min(0.1, took)
         last = now
+        // (a tab that was hidden comes back with one long frame)
+        if (!paused && took < 3) keepUp(took)
         if (!paused) advance(dt)
         if (!paused || due) draw()
     })
