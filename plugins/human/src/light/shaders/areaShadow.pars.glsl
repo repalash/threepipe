@@ -10,7 +10,8 @@ float areaShadowView(const in int k, const in vec3 world, const in vec3 worldNor
     float w = m[0][3] * world.x + m[1][3] * world.y + m[2][3] * world.z + m[3][3];
     vec4 p = m * vec4(world + worldNormal * areaShadowBias.x * tile.w * w, 1.);
     vec3 q = p.xyz / p.w * 0.5 + 0.5;
-    if (any(lessThan(q.xy, vec2(0.))) || any(greaterThan(q.xyz, vec3(1.)))) return 1.;
+    if (p.w <= 0. || any(lessThan(q, vec3(0.))) || any(greaterThan(q.xy, vec2(1.)))) return 1.;
+    q.z = min(q.z, 1.); // behind all casters, like a floor that casts no shadow: any caster on the way is in front of it
     float texel = 1. / float(textureSize(areaShadowMap, 0).x);
     vec2 uv = tile.xy + clamp(q.xy * tile.z, vec2(texel), vec2(tile.z - texel));
     float z = q.z - areaShadowBias.y;
