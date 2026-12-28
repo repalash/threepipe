@@ -15,6 +15,7 @@ import {
 } from 'threepipe'
 import {gaussian, periodicNoise, seededRandom} from '../utils/random'
 import {EYE} from './eyeShape'
+import {finish, type Steps} from '../utils/steps'
 
 export interface IrisOptions {
     /** Colour of the fibres, in the outer part */
@@ -47,13 +48,18 @@ const PUPIL = 1.65
 const DEPTH = EYE.irisRadius - PUPIL
 const {smoothstep, clamp, lerp} = MathUtils
 
+export interface IrisMaps {irisMap: DataTexture, irisHeightMap: DataTexture, irisColor: string}
+
 /**
  * Makes the maps of an iris for {@link EyeSettings}: colour with openness to light in alpha, and height in mm. Three layers
  * of fibres that flow around pits, the frill around the pupil, and a ring of another colour.
  *
  * A shorter version of the one in "nobody" by Ediz Ege Mercan (MIT, see NOTICE).
  */
-export function createIrisMaps({color = IRIS_COLORS.green.color, ring = IRIS_COLORS.green.ring, ringAmount = 0.7, fibres = 0.8, seed = 1, size = 1024}: IrisOptions = {}) {
+export function createIrisMaps(options: IrisOptions = {}) { return finish(createIrisMapsSteps(options)) }
+
+/** {@link createIrisMaps} in small pieces */
+export function *createIrisMapsSteps({color = IRIS_COLORS.green.color, ring = IRIS_COLORS.green.ring, ringAmount = 0.7, fibres = 0.8, seed = 1, size = 1024}: IrisOptions = {}): Steps<IrisMaps> {
     const W = size, H = size / 4, random = seededRandom(seed), texel = TAU / W
     const base = new Color(color as any).toArray(), inner = new Color(ring as any).toArray()
     const C = new Float32Array(W * H * 3), Y = new Float32Array(W * H)
@@ -93,6 +99,7 @@ export function createIrisMaps({color = IRIS_COLORS.green.color, ring = IRIS_COL
     // the dark layer under the fibres
     const cloud = noise(30, 6), cloud2 = noise(120, 18), fill = 1.1 * (1 - fibres)
     for (let j = 0, o = 0; j < H; j++) {
+        if (j % 16 === 15) yield
         for (let i = 0; i < W; i++, o++) {
             const t = i * texel, rho = (j + 0.5) / H
             const b = (0.62 + 0.25 * cloud(t, rho) + 0.16 * cloud2(t, rho)) * (1 + 0.7 * (1 - smoothstep(rho, 0.22, 0.36)))
@@ -120,16 +127,19 @@ export function createIrisMaps({color = IRIS_COLORS.green.color, ring = IRIS_COL
     }
     for (const [n, wide, high, light, opacity, own] of [[150, 0.085, 0.01, 0.95, 0.7, 0.02], [230, 0.05, 0.035, 1.35, 0.72, 0.022], [300, 0.026, 0.055, 1.75, 0.66, 0.026]]) {
         for (let i = 0; i < n; i++) {
+            if (i % 8 === 7) yield
             const t = (i + random()) / n * TAU, short = random() < 0.35, from = short ? frill(t) + 0.5 * random() : frill(t) - 0.02 * random()
             fibre(t, from, Math.min(1.12, short ? from + 0.25 + 0.45 * random() : 0.97 + 0.12 * random()), wide * (0.6 + 0.9 * random()), high * (0.7 + 0.6 * random()), light * (0.7 + 0.7 * random()), opacity, own)
         }
     }
     // fine straight ones from the pupil to the frill
     for (let i = 0; i < 260; i++) {
+        if (i % 16 === 15) yield
         const t = (i + random()) / 260 * TAU
         fibre(t, 0.005, frill(t) + 0.02 + 0.06 * random(), 0.02 + 0.05 * random(), 0.008 + 0.024 * random(), 0.75 + 0.7 * random(), 0.3 + 0.35 * random(), 0.01)
     }
     for (const p of pits) {
+        yield
         const ly = p.long / DEPTH * H, lx = p.wide / (radius(p.rho) * texel), cj = p.rho * H, ci = p.t / texel, edge = periodicNoise(random, 9, 1)
         for (let j = Math.max(0, Math.floor(cj - ly * 1.5)); j < Math.min(H, cj + ly * 1.5); j++) {
             for (let i = Math.floor(ci - lx * 1.5); i < ci + lx * 1.5; i++) {
@@ -147,6 +157,7 @@ export function createIrisMaps({color = IRIS_COLORS.green.color, ring = IRIS_COL
     const ring1 = noise(7, 1), ring2 = noise(38, 3), spots = noise(5, 4), seam = noise(52, 1)
     const luma = (c: ArrayLike<number>, o = 0) => 0.3 * c[o] + 0.6 * c[o + 1] + 0.1 * c[o + 2]
     for (let j = 0, o = 0; j < H; j++) {
+        if (j % 16 === 15) yield
         for (let i = 0; i < W; i++, o++) {
             const t = i * texel, rho = (j + 0.5) / H, light = luma(C, 3 * o) / luma(base)
             const a = ringAmount * (1 - smoothstep(rho + 0.13 * ring1(t, 0.3) + 0.06 * ring2(t, rho), 0.16, 0.52))
@@ -157,11 +168,14 @@ export function createIrisMaps({color = IRIS_COLORS.green.color, ring = IRIS_COL
     }
 
     // how deep a place is between its neighbours, at two sizes
+    yield
     const smooth = blur(Y, W, H, 1, 1)
     for (let o = 0; o < Y.length; o++) Y[o] = 0.35 * Y[o] + 0.65 * smooth[o]
+    yield
     const near = blur(Y, W, H, Math.round(W / 400), Math.round(H / 73)), far = blur(Y, W, H, Math.round(W / 114), Math.round(H / 21))
     const pixels = new Uint8Array(W * H * 4), c = new Color()
     for (let o = 0; o < W * H; o++) {
+        if (o % 16384 === 16383) yield
         c.setRGB(clamp(C[3 * o], 0, 1), clamp(C[3 * o + 1], 0, 1), clamp(C[3 * o + 2], 0, 1)).convertLinearToSRGB()
         pixels.set([c.r * 255, c.g * 255, c.b * 255, 255 * clamp(1 - 9 * Math.max(0, near[o] - Y[o]) - 5 * Math.max(0, far[o] - Y[o]), 0.18, 1)], 4 * o)
     }

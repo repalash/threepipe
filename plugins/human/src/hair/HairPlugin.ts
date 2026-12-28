@@ -32,6 +32,7 @@ import {
     type WebGLRenderer,
 } from 'threepipe'
 import {HairFollow} from './HairFollow'
+import {finish, type Steps} from '../utils/steps'
 import {createHairGBufferMaterial, createHairShadowMaterial, type HairUniforms} from './hairDepth'
 import vertPars from './shaders/hair.vert.pars.glsl'
 import vertMain from './shaders/hair.vert.glsl'
@@ -87,9 +88,12 @@ const SHADOW_SHARE = 1 / 6
 const MOVING_SHADOW_SHARE = 1 / 4
 
 /** One instance for each piece between two points; the points and the strands are in textures. */
-export function createHairGeometry(strands: HairStrands): InstancedBufferGeometry {
-    const {points, counts, radius, taper, pigment} = strands
-    const n = counts.length, total = points.length / 3
+export function createHairGeometry(strands: HairStrands): InstancedBufferGeometry { return finish(createHairGeometrySteps(strands)) }
+
+/** {@link createHairGeometry} in small pieces */
+export function *createHairGeometrySteps(strands: HairStrands): Steps<InstancedBufferGeometry> {
+    const {points, radius, taper, pigment} = strands
+    const n = strands.counts.length, total = points.length / 3
     const tex = (count: number) => {
         const height = Math.max(1, Math.ceil(count / HAIR_WIDTH))
         const t = new DataTexture(new Float32Array(HAIR_WIDTH * height * 4), HAIR_WIDTH, height, RGBAFormat, FloatType)
@@ -98,70 +102,84 @@ export function createHairGeometry(strands: HairStrands): InstancedBufferGeometr
         return t
     }
     const P = tex(total), S = tex(n), p = P.image.data as unknown as Float32Array, s = S.image.data as unknown as Float32Array
-    let segments = 0
-    for (let i = 0; i < n; i++) segments += counts[i] - 1
-    const segment = new Float32Array(2 * segments), along = new Float32Array(2 * segments)
-    let first = 0
-    const start = new Uint32Array(n)
-    let seed = 1
-    const random = () => {
+    // in a random order, so the first strands can stand for all of them (the shadows draw only those)
+    const share = new Float32Array(n), key = new Float64Array(n), order = new Uint32Array(n), start = new Uint32Array(n)
+    let seed = 1, segments = 0, row = n ? strands.counts[0] : 0
+    for (let i = 0, first = 0; i < n; i++) {
         seed = Math.imul(seed ^ seed >>> 15, 1 | seed) + 0x6d2b79f5 | 0
-        return ((seed ^ seed >>> 14) >>> 0) / 4294967296
-    }
-    for (let i = 0; i < n; i++) {
-        const c = counts[i]
-        for (let j = 0; j < c; j++) {
-            const o = first + j, t = c > 1 ? j / (c - 1) : 0
-            // the first and the last point of a strand have their width with a minus: no neighbour there
-            const w = Math.max(1e-3, taper ? taper[o] : 1 - 0.8 * t * t)
-            p[4 * o] = points[3 * o]
-            p[4 * o + 1] = points[3 * o + 1]
-            p[4 * o + 2] = points[3 * o + 2]
-            p[4 * o + 3] = j === 0 || j === c - 1 ? -w : w
-        }
-        s[4 * i] = radius[i]
-        s[4 * i + 1] = pigment ? pigment[2 * i] : 1.3
-        s[4 * i + 2] = pigment ? pigment[2 * i + 1] : 0
-        s[4 * i + 3] = random()
+        share[i] = ((seed ^ seed >>> 14) >>> 0) / 4294967296
+        key[i] = Math.floor(share[i] * 2 ** 24) * 2 ** 28 + i
         start[i] = first
-        first += c
+        first += strands.counts[i]
+        segments += strands.counts[i] - 1
+        if (strands.counts[i] !== row) row = 0
     }
-    // drawn in a random order, so the first strands can stand for all of them (the shadows draw only those)
-    const order = Uint32Array.from({length: n}, (_, i) => i).sort((a, b) => s[4 * a + 3] - s[4 * b + 3])
+    if (row < 2) row = 0
+    yield
+    key.sort()
+    yield
+    for (let at = 0; at < n; at++) order[at] = key[at] % 2 ** 28
+    const counts = new Uint16Array(n), triangles = strands.triangles ? new Uint32Array(n) : undefined
+    // when all strands have as many points, the shader finds those of a piece itself
+    const segment = new Float32Array(row ? 0 : 2 * segments), along = new Float32Array(row ? 0 : 2 * segments)
     // pieces of the strands with a random number up to 0/64, 1/64, … 64/64
-    const upTo = new Uint32Array(LOD_STEPS + 1)
-    let k = 0, share = segments
-    order.forEach((i, at) => {
-        const c = counts[i]
-        for (let j = 0; j < c - 1; j++, k++) {
-            segment[2 * k] = start[i] + j
-            segment[2 * k + 1] = i
-            along[2 * k] = j / (c - 1)
-            along[2 * k + 1] = (j + 1) / (c - 1)
+    const upTo = new Uint32Array(LOD_STEPS + 1), shadowStrands = Math.ceil(n * SHADOW_SHARE)
+    let k = 0, first = 0, shadowSegments = segments, maxRadius = 0
+    let ax = Infinity, ay = Infinity, az = Infinity, bx = -Infinity, by = -Infinity, bz = -Infinity
+    for (let at = 0; at < n; at++) {
+        if (at % 4096 === 4095) yield
+        const i = order[at], c = strands.counts[i]
+        for (let j = 0; j < c; j++) {
+            const from = start[i] + j, o = 4 * (first + j), t = c > 1 ? j / (c - 1) : 0
+            // the first and the last point of a strand have their width with a minus: no neighbour there
+            const w = Math.max(1e-3, taper ? taper[from] : 1 - 0.8 * t * t), x = points[3 * from], y = points[3 * from + 1], z = points[3 * from + 2]
+            p[o] = x
+            p[o + 1] = y
+            p[o + 2] = z
+            p[o + 3] = j === 0 || j === c - 1 ? -w : w
+            if (x < ax) ax = x
+            if (y < ay) ay = y
+            if (z < az) az = z
+            if (x > bx) bx = x
+            if (y > by) by = y
+            if (z > bz) bz = z
         }
-        if (at + 1 === Math.ceil(n * SHADOW_SHARE)) share = k
-        upTo[Math.min(LOD_STEPS, Math.ceil(s[4 * i + 3] * LOD_STEPS))] = k
-    })
+        s[4 * at] = radius[i]
+        s[4 * at + 1] = pigment ? pigment[2 * i] : 1.3
+        s[4 * at + 2] = pigment ? pigment[2 * i + 1] : 0
+        s[4 * at + 3] = share[i]
+        counts[at] = c
+        if (triangles) triangles[at] = strands.triangles![i]
+        maxRadius = Math.max(maxRadius, radius[i])
+        if (!row) {
+            for (let j = 0; j < c - 1; j++) {
+                segment[2 * (k + j)] = first + j
+                segment[2 * (k + j) + 1] = at
+                along[2 * (k + j)] = j / (c - 1)
+                along[2 * (k + j) + 1] = (j + 1) / (c - 1)
+            }
+        }
+        k += c - 1
+        first += c
+        if (at + 1 === shadowStrands) shadowSegments = k
+        upTo[Math.min(LOD_STEPS, Math.ceil(share[i] * LOD_STEPS))] = k
+    }
     for (let i = 1; i <= LOD_STEPS; i++) upTo[i] = Math.max(upTo[i], upTo[i - 1])
-    let maxRadius = 0
-    for (let i = 0; i < n; i++) maxRadius = Math.max(maxRadius, radius[i])
     const g = new InstancedBufferGeometry()
     g.setAttribute('position', new BufferAttribute(new Float32Array([0, -1, 0, 0, 1, 0, 1, -1, 0, 1, 1, 0]), 3))
     g.setAttribute('normal', new BufferAttribute(new Float32Array(12).fill(0).map((_, i) => i % 3 === 2 ? 1 : 0), 3))
     g.setIndex([0, 1, 2, 1, 3, 2])
-    g.setAttribute('hairSegment', new InstancedBufferAttribute(segment, 2))
-    g.setAttribute('uv', new InstancedBufferAttribute(along, 2))
-    g.instanceCount = segments
-    const min = new Vector3(Infinity, Infinity, Infinity), max = min.clone().negate(), v = new Vector3()
-    for (let i = 0; i < total; i++) {
-        v.fromArray(points, 3 * i)
-        min.min(v)
-        max.max(v)
+    // one value for all instances says that they follow from their number
+    if (row) g.setAttribute('hairSegment', new InstancedBufferAttribute(new Float32Array([-row, 0]), 2, false, Math.max(1, segments)))
+    else {
+        g.setAttribute('hairSegment', new InstancedBufferAttribute(segment, 2))
+        g.setAttribute('uv', new InstancedBufferAttribute(along, 2))
     }
-    const center = min.clone().add(max).multiplyScalar(0.5)
+    g.instanceCount = segments
+    const max = new Vector3(bx, by, bz), center = new Vector3(ax, ay, az).add(max).multiplyScalar(0.5)
     g.boundingSphere = new Sphere(center, center.distanceTo(max))
     g.userData.areaShadowPoints = P
-    g.userData.hair = {points: P, strands: S, count: n, counts, triangles: strands.triangles, upTo, maxRadius, shadowSegments: share, shadowWidth: segments / Math.max(1, share)}
+    g.userData.hair = {points: P, strands: S, count: n, counts, triangles, order, row, upTo, maxRadius, shadowSegments, shadowWidth: segments / Math.max(1, shadowSegments)}
     g.addEventListener('dispose', () => {
         P.dispose()
         S.dispose()
@@ -196,13 +214,13 @@ export class HairPlugin extends AViewerPluginSync {
         hairDepth: {value: 1},
     }
 
-    /** A mesh of hair strands. Add it to the head that it grows on, with the points in the space of the head. */
-    static CreateHair(strands: HairStrands, settings: HairSettings = {}, material = new PhysicalMaterial({name: 'hair', roughness: 0.5})): Mesh2 {
+    /** A mesh of hair strands, or of a geometry from {@link createHairGeometry}. Add it to the head that it grows on, with the points in the space of the head. */
+    static CreateHair(strands: HairStrands | InstancedBufferGeometry, settings: HairSettings = {}, material = new PhysicalMaterial({name: 'hair', roughness: 0.5})): Mesh2 {
         material.userData._hair = {...HAIR_DEFAULTS, ...settings}
         // where a vertex of the strands reads its shadow of area lights
         material.userData.__areaShadowPoint = 'ivec2( ( hairP + hairEnd ) % textureSize( hairPoints, 0 ).x, ( hairP + hairEnd ) / textureSize( hairPoints, 0 ).x )'
         material.userData.__areaShadowPointNeeds = 'vec4 hairPoint('
-        const mesh = new Mesh2(createHairGeometry(strands) as any, material as any) as any as Mesh2
+        const mesh = new Mesh2(((strands as InstancedBufferGeometry).isBufferGeometry ? strands : createHairGeometry(strands as HairStrands)) as any, material as any) as any as Mesh2
         mesh.name = 'hair'
         mesh.castShadow = mesh.receiveShadow = true
         mesh.frustumCulled = false
@@ -249,8 +267,8 @@ export class HairPlugin extends AViewerPluginSync {
 
     /** Gives strands another colour: eumelanin and pheomelanin (see {@link HairStrands.pigment}) for each strand */
     static SetPigment(hair: Mesh2, pigment: (strand: number) => [number, number]) {
-        const {strands, count} = hair.geometry.userData.hair, data = strands.image.data as Float32Array
-        for (let i = 0; i < count; i++) data.set(pigment(i), 4 * i + 1)
+        const {strands, count, order} = hair.geometry.userData.hair, data = strands.image.data as Float32Array
+        for (let i = 0; i < count; i++) data.set(pigment(order[i]), 4 * i + 1)
         strands.needsUpdate = true
     }
 

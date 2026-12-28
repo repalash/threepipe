@@ -130,7 +130,7 @@ export function casterState(mesh: Mesh): unknown[] {
     const g = (mesh.userData.areaShadowGeometry ?? mesh.geometry) as Mesh['geometry']
     const state: unknown[] = [mesh, g, (g.attributes.position as any)?.version, (g.index as any)?.version, g.drawRange.start, g.drawRange.count,
         mesh.userData.__areaShadowMaterial, mesh.userData.__areaShadowVersion, ...mesh.matrixWorld.elements, ...mesh.morphTargetInfluences ?? []]
-    for (const m of materialsOf(mesh)) state.push(m, m.version, m.visible, m.alphaTest, m.map, m.alphaMap, m.displacementMap, m.displacementMap?.version, m.displacementScale, m.displacementBias)
+    for (const m of materialsOf(mesh)) state.push(m, m.version, m.visible, m.alphaTest, m.map, m.map?.version, m.alphaMap, m.alphaMap?.version, m.displacementMap, m.displacementMap?.version, m.displacementScale, m.displacementBias)
     if (Array.isArray(mesh.material)) for (const group of g.groups) state.push(group.start, group.count, group.materialIndex)
     const instanced = mesh as InstancedMesh, skeleton = (mesh as SkinnedMesh).skeleton
     if (instanced.isInstancedMesh) state.push(instanced.count, instanced.instanceMatrix.version)

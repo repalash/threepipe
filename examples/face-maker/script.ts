@@ -61,8 +61,8 @@ async function init() {
 
     // a link holds a whole person
     const link = new URLSearchParams(location.hash.slice(1)), seed = Number(new URLSearchParams(location.search).get('seed') ?? 0)
-    // someone of the first age of the model: the others load after that
-    const someone = () => seed ? randomFace(seed) : randomFace(21, {age: 24, feminine: 1, ancestry: [1, 0, 0, 0]})
+    // someone of an age that the model has, so that only one set of skin maps loads first
+    const someone = () => seed ? randomFace(seed) : randomFace(7, {age: 58, feminine: 0})
     const recipe = someone() as Full, view = {ancestry: ['Middle Eastern', 'Asian', 'European', 'African'], parent: 0.5, turn: 0, nod: 0, smile: 0, pucker: 0, frown: 0, blink: 0}
     const zero = Object.fromEntries(model.sliders.map(s => [s, 0])) as Full['shape']
     // what a recipe does not say
@@ -71,9 +71,14 @@ async function init() {
         skin: {melanin: 0, blood: 0.2, unevenness: 0.5, freckles: 0, moles: 4, spots: 0, blemishes: 0, clear: 0.3, lips: 0.2, shaved: 0, seed: 0, shine: 1, pores: 1.3, scatter: 1},
         hair: {amount: 1, length: 12, sides: 12, curls: 0.1, color: 'brown', grey: 0, comb: 'none', volume: 0.5}, brows: {amount: 1}, beard: {amount: 0, length: 3, style: 'full'},
     }
-    const take = (given: FaceRecipe) => {
+    const whole = (given: FaceRecipe): FaceRecipe => {
         const r: any = {...plain, ...given}
         for (const [key, value] of Object.entries(plain)) if (value && typeof value === 'object' && !Array.isArray(value)) r[key] = {...value, ...(given as any)[key]}
+        r.shape = {...zero, ...r.shape}
+        return r
+    }
+    const take = (given: FaceRecipe) => {
+        const r: any = whole(given)
         for (const key of Object.keys(recipe) as (keyof Full)[]) if (!(key in r)) delete (recipe as any)[key]
         for (const [key, value] of Object.entries(r)) {
             const now = (recipe as any)[key]
@@ -82,7 +87,6 @@ async function init() {
             else if (Array.isArray(now) && Array.isArray(value)) now.splice(0, now.length, ...value)
             else (recipe as any)[key] = value
         }
-        Object.assign(recipe.shape, zero, r.shape)
     }
     take(link.has('face') ? JSON.parse(atob(link.get('face')!)) : someone())
 
@@ -103,14 +107,18 @@ async function init() {
         look()
     })
 
-    let waiting: any
+    let waiting: any, shown = JSON.stringify(recipe)
+    // the sliders also say that they changed when they are set to another person
+    const same = () => JSON.stringify(recipe) === shown
     const show = async(quick = false) => {
+        shown = JSON.stringify(recipe)
         await face.set(recipe, quick)
         look()
         viewer.setDirty()
     }
     // a slider that moves changes the shape at once, and the rest a moment after it stops
     const change = () => {
+        if (same()) return
         clearTimeout(waiting)
         // counted from when the quick change is there, so that it does not come in the middle of a drag
         show(true).then(() => {
@@ -119,8 +127,16 @@ async function init() {
         })
     }
     const later = () => {
+        if (same()) return
         clearTimeout(waiting)
         waiting = setTimeout(() => show(), 120)
+    }
+    // the next person is worked out while one looks at this one, so that the button only has to show them
+    let next = randomFace(), soon: any
+    const prepare = (person = randomFace()) => {
+        next = person
+        clearTimeout(soon)
+        soon = setTimeout(async() => face.prepare(whole(next)), 250)
     }
     const history: string[] = []
     const become = async(r: FaceRecipe) => {
@@ -148,7 +164,11 @@ async function init() {
     const group = (s: any) => ({...s, hidden: () => !!recipe.modes})
     made.panel = {
         type: 'folder', label: 'Face Maker', expanded: true, children: [
-            button('New person', async() => become(randomFace())),
+            button('New person', async() => {
+                clearTimeout(soon)
+                await become(next)
+                prepare()
+            }),
             button('A relative', async() => {
                 // half of this person, half of another one
                 const other = randomFace(undefined, {ancestry: [...recipe.ancestry]}), own = face.modes
@@ -216,8 +236,8 @@ async function init() {
     }
     ui.appendChild(made.panel)
     // so that the first change of age does not wait
-    face.skin.load(41).then(async() => face.skin.load(74))
-    ;(window as any).faceMaker = {face, recipe, become, model}
+    face.skin.load(41).then(async() => face.skin.load(74)).then(() => prepare(next))
+    ;(window as any).faceMaker = {face, recipe, become, model, prepare, next: () => next}
 }
 
 _testStart()

@@ -125,7 +125,7 @@ describe('hair that follows', () => {
         const other = mesh.geometry.attributes.position.clone()
         mesh.geometry.setAttribute('position', other)
         expect(follow.update(r)).toBe(true)
-        expect((follow as any)._proxy.geometry.attributes.position).toBe(other)
+        expect((follow as any)._pose._proxy.geometry.attributes.position).toBe(other)
         const gone: string[] = []
         ;(hair.userData.areaShadowGeometry as any).addEventListener('dispose', () => gone.push('geometry'))
         ;(hair.userData.__areaShadowMaterial as any).addEventListener('dispose', () => gone.push('material'))
@@ -134,11 +134,27 @@ describe('hair that follows', () => {
         expect(gone.sort()).toEqual(['geometry', 'material'])
     })
 
+    it('shares the pose of a head between all the hair on it', () => {
+        const mesh = face(), r = renderer(), make = () => HairPlugin.Follow(HairPlugin.CreateHair(growHair(mesh.geometry, {count: 50, points: 4})), mesh)
+        const hair = make(), beard = make(), calls = () => r.render.mock.calls.length
+        expect(hair.update(r)).toBe(true)
+        const both = calls() // the vertices of the head, and the points of the hair
+        expect(beard.update(r)).toBe(true)
+        expect(calls() - both).toBe(both - 1)
+        // hair that goes leaves the pose to the other
+        hair.dispose()
+        mesh.morphTargetInfluences![0] = 0.5
+        expect(beard.update(r)).toBe(true)
+        expect(beard.update(r)).toBe(false)
+        beard.dispose()
+        expect(make().update(r)).toBe(true)
+    })
+
     it('can get another colour', () => {
-        const hair = HairPlugin.CreateHair(growHair(new SphereGeometry(1), {count: 5, points: 4})), {strands, count} = hair.geometry.userData.hair
+        const hair = HairPlugin.CreateHair(growHair(new SphereGeometry(1), {count: 5, points: 4})), {strands, count, order} = hair.geometry.userData.hair
         const radius = strands.image.data[0], version = strands.version
         HairPlugin.SetPigment(hair, i => [i, 0.5])
-        for (let i = 0; i < count; i++) expect([...strands.image.data.slice(4 * i + 1, 4 * i + 3)]).toEqual([i, 0.5])
+        for (let i = 0; i < count; i++) expect([...strands.image.data.slice(4 * i + 1, 4 * i + 3)]).toEqual([order[i], 0.5])
         expect(strands.image.data[0]).toBe(radius)
         expect(strands.version).toBeGreaterThan(version)
     })

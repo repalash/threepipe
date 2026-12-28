@@ -1,5 +1,7 @@
-int hairP = int(hairSegment.x + 0.5);
-int hairS = int(hairSegment.y + 0.5);
+int hairRow = int(-hairSegment.x + 0.5);
+int hairS = hairRow > 1 ? gl_InstanceID / (hairRow - 1) : int(hairSegment.y + 0.5);
+int hairJ = hairRow > 1 ? gl_InstanceID - hairS * (hairRow - 1) : 0;
+int hairP = hairRow > 1 ? hairS * hairRow + hairJ : int(hairSegment.x + 0.5);
 int hairW = textureSize(hairStrands, 0).x;
 vec4 hairStrand = texelFetch(hairStrands, ivec2(hairS % hairW, hairS / hairW), 0);
 int hairEnd = int(position.x + 0.5); // 0 or 1: the start or the end of the segment
@@ -28,7 +30,7 @@ if (hairView.w > 0.5 && hairView.w < 1.5) { hairEdge = max(hairR, 0.5); }
 // one of the strands that are left out: no width (both ends decide on their own, so the place must stay)
 if (hairStrand.w > hairKeep) hairEdge = 0.;
 mvPosition.xyz += hairSide * position.y * hairEdge / hairPixels;
-vHair = vec4(position.y * hairEdge, hairR, hairEnd == 0 ? uv.x : uv.y, hairStrand.w);
+vHair = vec4(position.y * hairEdge, hairR, hairRow > 1 ? float(hairJ + hairEnd) / float(hairRow - 1) : hairEnd == 0 ? uv.x : uv.y, hairStrand.w);
 vHairPigment = hairStrand.yz;
 vHairTangent = hairT;
 gl_Position = projectionMatrix * mvPosition;

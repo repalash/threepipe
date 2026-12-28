@@ -1,4 +1,4 @@
-attribute vec2 hairSegment; // first point, strand
+attribute vec2 hairSegment; // first point, strand. Or -(points of each strand), when all have as many: then they follow from the instance
 uniform highp sampler2D hairPoints; // rgb: place, a: width along the strand, 0 to 1
 uniform highp sampler2D hairStrands; // radius, eumelanin, pheomelanin, random
 uniform vec4 hairView; // height of the picture in pixels, thinning of far strands, width factor, 1: a shadow map is drawn, 2: MSAA smooths the edges

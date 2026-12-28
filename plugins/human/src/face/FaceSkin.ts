@@ -131,9 +131,9 @@ export class FaceSkin {
     }
 
     /** Loads the maps for an age */
-    async load(age: number) {
+    async load(age: number): Promise<Texture[]> {
         const [a, b, t] = this._model.agesAround(age), names = Object.keys(SIZES) as MapName[]
-        await Promise.all([t < 1 ? a : b, t > 0 ? b : a].flatMap(v => names.map(async n => this._map(v, n))))
+        return Promise.all([...new Set([t < 1 ? a : b, t > 0 ? b : a])].flatMap(v => names.map(async n => this._map(v, n))))
     }
 
     /** Places of moles, spread over the front and the sides of the head and the neck */

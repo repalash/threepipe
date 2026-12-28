@@ -245,7 +245,10 @@ export class FaceModel {
     private async _aged(prefix: string, age: number, first: Float32Array | null): Promise<Float32Array> {
         const [a, b, t] = this._ages(age)
         const [da, db] = await Promise.all([a, b].map(async(v, i) => i && t === 0 || v === this.info.ages[0] && first ? null : this.movement(prefix + v)))
-        return Float32Array.from({length: 3 * this.count}, (_, i) => (first?.[i] ?? 0) + (da ? da[i] * (1 - t) : 0) + (db ? db[i] * t : 0))
+        const out = first ? first.slice() : new Float32Array(3 * this.count)
+        if (da) for (let i = 0; i < out.length; i++) out[i] += da[i] * (1 - t)
+        if (db) for (let i = 0; i < out.length; i++) out[i] += db[i] * t
+        return out
     }
 
     /** The skin around each eyeball */
@@ -284,13 +287,15 @@ export class FaceModel {
 
     /**
      * The mesh of a person
-     * @param options `neck`: see {@link FaceIdentity.neck}. `surface`: how much further each vertex goes, like to the surface of a scan.
+     * @param options `rest`: called between its parts, to wait there. `neck`: see {@link FaceIdentity.neck}. `surface`: how much further each vertex goes, like to the surface of a scan.
      */
-    async shape(modes: ArrayLike<number>, age = this.info.ages[0], {neck = 1, surface = null as ArrayLike<number> | null} = {}): Promise<FaceShape> {
+    async shape(modes: ArrayLike<number>, age = this.info.ages[0], {neck = 1, surface = null as ArrayLike<number> | null, rest = undefined as (() => Promise<void>) | undefined} = {}): Promise<FaceShape> {
         const low = this._field(modes), {_own: own, _fade: fade, _base: base, unique} = this, d = new Float32Array(3 * this.count)
-        own.forEach((v, i) => {
-            if (fade[v]) this._at(low, this._move, i, d, 3 * v)
-        })
+        await rest?.()
+        for (let i = 0; i < own.length; i++) {
+            if (rest && i % 16384 === 16383) await rest()
+            if (fade[own[i]]) this._at(low, this._move, i, d, 3 * own[i])
+        }
         // the neck comes closer to its axis
         const slim = -0.17 * (1 - neck)
         if (slim) {
@@ -301,6 +306,7 @@ export class FaceModel {
                 d[3 * v + 2] += w * (base[3 * v + 2] + 0.02)
             }
         }
+        await rest?.()
         const eyes = this._eyes(d)
         for (const v of own) {
             const o = 3 * v, f = fade[v] / 255
@@ -313,6 +319,7 @@ export class FaceModel {
         // several faces can be worked out at the same time: `this` may change while this one waits
         const head = this._head?.age === age ? this._head : {age, position: await this._aged('age', age, base)}
         this._head = head
+        await rest?.()
         const position = head.position.slice()
         if (surface) for (let i = 0; i < position.length; i++) position[i] += surface[i]
         for (let i = 0; i < unique.length; i++) {
@@ -322,6 +329,7 @@ export class FaceModel {
             position[o + 2] += d[u + 2]
         }
         const [a, b, t] = this._ages(age), {info} = this
+        await rest?.()
         return {
             position, normal: smoothNormals(position, this.index, unique), moves: {low, eyes, moved: d},
             eyes: [0, 1].map(e => [0, 1, 2].map(k => MathUtils.lerp(info.eyes[a][e][k], info.eyes[b][e][k], t) + eyes[e][k])) as any,

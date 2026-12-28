@@ -1,6 +1,7 @@
 import {_testFinish, _testStart, AmbientLight2, LoadingScreenPlugin, ProgressivePlugin, RectAreaLight2, SSAAPlugin, ThreeViewer, Vector3} from 'threepipe'
 import {AreaLightShadowPlugin, EyePlugin, Face, FaceModel, type FaceRecipe, HairPlugin, PortraitCameraPlugin, SkinPlugin} from '@threepipe/plugin-human'
 import {TweakpaneUiPlugin} from '@threepipe/plugin-tweakpane'
+import {shortQueue} from '../examples-utils/portrait-studio.js'
 
 // Abraham Lincoln, rebuilt from the two casts that were made of his face, beside a photo of him. The colours, the hair and
 // the beard are made up to go with the photo. Casts: Leonard Volk, 1860, and Clark Mills, 1865, scanned by the Smithsonian
@@ -28,6 +29,7 @@ const recipe: FaceRecipe & {hair: object, beard: object, skin: object, eyes: obj
 const state = {photo: 0, plate: true, angle: -40, height: 46, size: 0.6, key: 2.15, fill: 0.6, room: 1.1}
 
 async function init() {
+    shortQueue(viewer)
     const read = async(f: string) => fetch(PERSON + f).then(async r => {
         if (!r.ok) throw new Error(`${f}: ${r.status}`)
         return r.arrayBuffer()

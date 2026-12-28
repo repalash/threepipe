@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest'
-import {Bone, BoxGeometry, CylinderGeometry, Float32BufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene, Skeleton, SkinnedMesh, Uint16BufferAttribute, Vector3} from 'three'
+import {Bone, BoxGeometry, CylinderGeometry, Float32BufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene, Skeleton, SkinnedMesh, Texture, Uint16BufferAttribute, Vector3} from 'three'
 import {ambientDirections, areaSamples, casterSphere, casterState, createHairGeometry, hairShare, ViewTurns} from '../../plugins/human/src'
 
 describe('createHairGeometry', () => {
@@ -8,25 +8,41 @@ describe('createHairGeometry', () => {
         points: new Float32Array([0, 0, 0, 0, 1, 0, 0, 2, 0, 5, 0, 0, 5, 1, 0]),
         counts: [3, 2], radius: [0.1, 0.2], pigment: [1.3, 0, 0.3, 0.5],
     })
-    const {points, strands} = g.userData.hair
+    const {points, strands, order} = g.userData.hair, lone = order[0] === 1 ? 0 : 1 // where the strand of 2 points is
 
     it('has one instance for each piece between two points, none between strands', () => {
         expect(g.instanceCount).toBe(3)
         // the strands are in a random order, the pieces of one strand stay together
         const a = Array.from(g.getAttribute('hairSegment').array), t = Array.from(g.getAttribute('uv').array)
-        const pieces = [0, 1, 2].map(i => [a[2 * i], a[2 * i + 1], t[2 * i], t[2 * i + 1]]).sort((x, y) => x[0] - y[0])
-        expect(pieces).toEqual([[0, 0, 0, 0.5], [1, 0, 0.5, 1], [3, 1, 0, 1]])
+        const pieces = [0, 1, 2].map(i => [a[2 * i], a[2 * i + 1], t[2 * i], t[2 * i + 1]])
+        expect(pieces).toEqual(lone ? [[0, 0, 0, 0.5], [1, 0, 0.5, 1], [3, 1, 0, 1]] : [[0, 0, 0, 1], [2, 1, 0, 0.5], [3, 1, 0.5, 1]])
+    })
+
+    it('leaves the pieces to the shader when all strands have as many points, and keeps what belongs to a strand together', () => {
+        const n = 500, row = 4, places = Float32Array.from({length: 3 * row * n}, (_, i) => i), radius = Float32Array.from({length: n}, (_, i) => i + 1)
+        const even = createHairGeometry({points: places, counts: new Array(n).fill(row), radius, triangles: Uint32Array.from({length: n}, (_, i) => 10 * i)}), hair = even.userData.hair
+        expect(Array.from(even.getAttribute('hairSegment').array)).toEqual([-row, 0])
+        expect(even.getAttribute('uv')).toBeUndefined()
+        expect(even.instanceCount).toBe(n * (row - 1))
+        expect(hair.row).toBe(row)
+        expect([...hair.order].sort((a, b) => a - b)).toEqual(Array.from({length: n}, (_, i) => i))
+        for (let at = 0; at < n; at++) {
+            const i = hair.order[at]
+            expect(hair.strands.image.data[4 * at]).toBe(i + 1)
+            expect(hair.triangles[at]).toBe(10 * i)
+            for (let j = 0; j < row; j++) expect(hair.points.image.data[4 * (row * at + j)]).toBe(3 * (row * i + j))
+        }
     })
 
     it('marks the ends of a strand with a negative width, so it never bends towards the next strand', () => {
         const w = [0, 1, 2, 3, 4].map(i => points.image.data[4 * i + 3])
-        expect(w.map(Math.sign)).toEqual([-1, 1, -1, -1, -1])
+        expect(w.map(Math.sign)).toEqual(lone ? [-1, 1, -1, -1, -1] : [-1, -1, -1, 1, -1])
     })
 
     it('keeps the radius and the pigment of each strand', () => {
-        expect(strands.image.data[0]).toBeCloseTo(0.1)
-        expect(strands.image.data[4]).toBeCloseTo(0.2)
-        expect(Array.from(strands.image.data.slice(5, 7) as Float32Array).map(v => +v.toFixed(3))).toEqual([0.3, 0.5])
+        expect(strands.image.data[lone ? 0 : 4]).toBeCloseTo(0.1)
+        expect(strands.image.data[4 * lone]).toBeCloseTo(0.2)
+        expect(Array.from(strands.image.data.slice(4 * lone + 1, 4 * lone + 3) as Float32Array).map(v => +v.toFixed(3))).toEqual([0.3, 0.5])
     })
 
     it('has bounds that hold all points', () => {
@@ -41,10 +57,10 @@ describe('createHairGeometry', () => {
         for (let i = 0; i < n; i++) bins[Math.floor(many.userData.hair.strands.image.data[4 * i + 3] * 10)]++
         for (const b of bins) expect(Math.abs(b / n - 0.1)).toBeLessThan(0.01)
         // the first pieces are those of the strands with the lowest numbers, which the vertex shader keeps
-        const {upTo} = many.userData.hair, strand = many.getAttribute('hairSegment').array, number = many.userData.hair.strands.image.data
+        const {upTo} = many.userData.hair, number = many.userData.hair.strands.image.data
         expect(upTo[64]).toBe(n)
         for (const step of [8, 20, 63]) {
-            for (let i = 0; i < n; i += 97) expect(number[4 * strand[2 * i + 1] + 3] <= step / 64).toBe(i < upTo[step])
+            for (let i = 0; i < n; i += 97) expect(number[4 * i + 3] <= step / 64).toBe(i < upTo[step])
         }
         // a sixth of them casts shadows, six times as wide
         expect(many.userData.hair.shadowSegments).toBe(Math.ceil(n / 6))
@@ -187,6 +203,10 @@ describe('samples of the area light shadows', () => {
         expect(changed(() => mesh.material.alphaTest = 0.5)).toBe(true)
         expect(changed(() => mesh.morphTargetInfluences = [0.5])).toBe(true)
         expect(changed(() => mesh.material.displacementScale = 0.1)).toBe(true)
+        // a canvas or video that is a cutout
+        mesh.material.alphaMap = new Texture()
+        changed(() => { /* the new map */ })
+        expect(changed(() => mesh.material.alphaMap.needsUpdate = true)).toBe(true)
         expect(changed(() => mesh.material.visible = false)).toBe(true)
         mesh.material = [new MeshBasicMaterial(), new MeshBasicMaterial()]
         expect(changed(() => mesh.material[1].visible = false)).toBe(true)
