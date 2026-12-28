@@ -810,6 +810,8 @@ async function* landmarks() {
             license: model.license, authors: made, source_url: `https://landmarks.barrelman.dev/#${at.id}`, links: [], file,
             lods: model.detail ? [{file: path.join(dir, model.file), lod: 1, label: 'the model for maps'}] : [],
             changes: 'the GLBs of its repository, as they are', images: [],
+            // a building of a few boxes (a shed, a kiosk) is not listed with the rest; a plain monument (an obelisk) is what it is
+            ...model.type === 'building' && sceneTriangles(root) < 100 ? {markers: {wip: 'a plain box, without the detail of the others'}} : {},
             extra: {...model.description ? {description: model.description} : {}, ...place ? {place: within.map(p => p.name).join(', ')} : {}, ...wikidata ? {wikidata} : {},
                 ...depicts.length ? {depicts} : {}, source_code_url: `${LANDMARKS}/blob/${LANDMARKS_REF}/${model.source}`},
         }
