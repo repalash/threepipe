@@ -98,7 +98,7 @@ curl -s -H 'sec-fetch-dest: document' "$CMURL" | grep -q '<video controls playsi
   && curl -sI -H 'sec-fetch-dest: document' "$CMURL" | grep -qi "media-src \* data: blob:" && ok ".md: a video link plays in the page" || bad ".md video"
 printf '<h1>page</h1>' > $TMP/index.html
 R=$(curl -s -X PUT -H "$H" -H 'content-type: text/html' --data-binary @$TMP/index.html "$A/api/v1/uploads/p/$U-page/index.html"); PURL=$(echo "$R" | j "['url']") && ok "upload p/" || bad "upload p/: $R"
-HDR=$(curl -sI "${PURL%index.html}"); echo "$HDR" | grep -qi "content-security-policy: sandbox" && ok "p/ folder serves index.html with sandbox CSP" || bad "p/ headers: $HDR"
+HDR=$(curl -sI "${PURL%index.html}"); echo "$HDR" | grep -qi "^HTTP.* 200" && ! echo "$HDR" | grep -qi "sandbox" && ok "p/ folder serves index.html, with no sandbox (its own origin and storage)" || bad "p/ headers: $HDR"
 [ "$(curl -s -o /dev/null -w '%{http_code}' "${PURL%/index.html}")" = "301" ] && ok "folder without slash redirects" || bad "folder redirect"
 # conditional writes: If-Match <etag> / If-None-Match * (src/uploads.ts writeCondition)
 CU="$A/api/v1/uploads/p/$U-cond/inv.json"; echo v1 > $TMP/v1.txt; echo v2 > $TMP/v2.txt; echo v3 > $TMP/v3.txt
@@ -113,15 +113,12 @@ E3=$(curl -s -X PUT -H "$H" -H "if-match: W/$E2" --data-binary @$TMP/v3.txt "$CU
 curl -s -o /dev/null -X DELETE -H "$H" "$CU"; [ "$(code -X PUT -H "$H" -H 'if-match: *' --data-binary @$TMP/v3.txt "$CU")" = "412" ] && ok "if-match *: a removed file counts as none" || bad "if-match * over a tombstone"
 [ "$(code -X PUT -H "$H" -H 'if-none-match: *' --data-binary @$TMP/v3.txt "$CU")" = "200" ] && [ "$(curl -s "$CURL?fresh=3")" = "v3" ] && ok "if-none-match *: a removed file counts as none" || bad "if-none-match over a tombstone"
 R=$(curl -s -X PUT -H "$H" -H 'content-type: Text/HTML' --data-binary @$TMP/index.html "$A/api/v1/uploads/p/$U-page/noext"); NURL=$(echo "$R" | j "['url']")
-HDR=$(curl -sI "$NURL"); echo "$HDR" | grep -qi "content-security-policy: sandbox" && ! curl -sI "$SURL" | grep -qi "content-security-policy" && ok "a type given at upload (Text/HTML, no extension) gets the sandbox; text/plain does not" || bad "given type sandbox: $HDR"
-# media, fonts and models are passive, but any +xml type parses as XML, which can run scripts
-PASSIVE_BAD=""; for t in video/mp4 audio/mpeg font/woff2 model/gltf-binary 'video/mp4; codecs=avc1' model/gltf+json; do
-  R=$(curl -s -X PUT -H "$H" -H "content-type: $t" --data-binary @$TMP/a.txt "$A/api/v1/uploads/p/$U-page/passive-$RANDOM"); curl -sI "$(echo "$R" | j "['url']")" | grep -qi "content-security-policy" && PASSIVE_BAD="$PASSIVE_BAD $t"
+HDR=$(curl -sI "$NURL"); echo "$HDR" | grep -qi "content-type: text/html" && ! echo "$HDR" | grep -qi "sandbox" && ok "a type given at upload (Text/HTML, no extension) is served as it is, with no sandbox" || bad "given type: $HDR"
+# no type gets a sandbox CSP (pages run in the files host's own origin): media, fonts, models, +xml and svg alike
+SANDBOXED=""; for t in video/mp4 audio/mpeg font/woff2 model/gltf-binary model/x3d+xml image/svg+xml text/html; do
+  R=$(curl -s -X PUT -H "$H" -H "content-type: $t" --data-binary @$TMP/a.txt "$A/api/v1/uploads/p/$U-page/type-$RANDOM"); curl -sI "$(echo "$R" | j "['url']")" | grep -qi "sandbox" && SANDBOXED="$SANDBOXED $t"
 done
-for t in model/x3d+xml video/x+xml font/x+xml; do
-  R=$(curl -s -X PUT -H "$H" -H "content-type: $t" --data-binary @$TMP/a.txt "$A/api/v1/uploads/p/$U-page/active-$RANDOM"); curl -sI "$(echo "$R" | j "['url']")" | grep -qi "content-security-policy: sandbox" || PASSIVE_BAD="$PASSIVE_BAD $t"
-done
-[ -z "$PASSIVE_BAD" ] && ok "video, audio, font, model have no sandbox; their +xml types do" || bad "passive types:$PASSIVE_BAD"
+[ -z "$SANDBOXED" ] && ok "no file type gets a sandbox" || bad "sandboxed types:$SANDBOXED"
 SHA=$(sha256sum $TMP/a.txt | cut -d' ' -f1)
 R=$(curl -s -X PUT -H "$H" -H "x-content-sha256: $SHA" --data-binary @$TMP/a.txt "$A/api/v1/uploads/a/$U.txt"); AURL=$(echo "$R" | j "['url']") && ok "upload a/ -> $AURL" || bad "upload a/: $R"
 curl -sI "$AURL" | grep -qi "immutable" && ok "a/ cached immutable" || bad "a/ cache header"
