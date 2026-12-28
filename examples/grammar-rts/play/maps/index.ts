@@ -2,6 +2,7 @@ import {big} from '../big.js'
 import {islands} from './islands.js'
 import {delta} from './delta.js'
 import {canyon} from './canyon.js'
+import {lakes} from './lakes.js'
 
 // Save IDs are independent of the terrain names. Keep the two older, variable-size lands first.
 export const MAPS = [
@@ -11,6 +12,7 @@ export const MAPS = [
     {id: 'islands', name: 'Islands', kind: 'islands', build: islands},
     {id: 'delta', name: 'River delta', kind: 'delta', build: delta},
     {id: 'canyon', name: 'Canyon', kind: 'canyon', build: canyon},
+    {id: 'lakes', name: 'Lakes', kind: 'lakes', build: lakes},
 ] as const
 export type MapName = typeof MAPS[number]['kind']
 export const mapKind = (id: string) => MAPS.find(m => m.id === id)?.kind ?? 'vale'
