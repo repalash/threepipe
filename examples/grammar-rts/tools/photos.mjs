@@ -26,5 +26,12 @@ for (const url of urls) {
     for (const [role, kind] of [['map', 'colour'], ['normalMap', 'relief']]) { const u = of(m[role]); if (u && !list[u]) await pack(u, kind) }
     for (const t of m.textures ?? []) { const u = t.userData?.rootPath; if (u && list[u] === undefined) list[u] = null }
 }
+// the house kit's own (keyart/kit.ts): the first buildings waited for these, 20 s on a slow line
+const KIT = 'https://files.threepipe.org/a/896b6bee2af4e5e1/maps/'
+for (const name of ['stone', 'slate', 'thatch', 'lime', 'oak', 'brick']) for (const [channel, kind] of [['color', 'colour'], ['normal', 'relief'], ['roughness', 'rough']]) {
+    const url = `${KIT}${name}-${channel}-1k.jpg`, data = await get(url), size = kind === 'colour' ? 1024 : 512, small = await sharp(data).resize({width: size, height: size, fit: 'inside', withoutEnlargement: true}).webp({quality: 82}).toBuffer(), file = `kit-${name}-${kind}.webp`
+    before += data.length; after += small.length
+    writeFileSync(new URL(file, out), small); list[url] = file
+}
 writeFileSync(new URL('list.json', out), JSON.stringify(list, null, 1) + '\n')
 console.log(urls.size, 'materials;', Object.values(list).filter(Boolean).length, 'photos kept,', Object.values(list).filter(v => v === null).length, 'left out;', (before / 1e6).toFixed(0), 'MB ->', (after / 1e6).toFixed(1), 'MB')

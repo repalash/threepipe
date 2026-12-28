@@ -1,5 +1,6 @@
 import * as T from 'threepipe'
 import {type Material, Matrix4, Mesh, Object3D} from 'threepipe'
+import {copyOf} from '../items/photos.js'
 import {KIT} from '../keyart/kit.js'
 import {dressMaterial, KIND, type Surface} from './style.js'
 
@@ -22,6 +23,9 @@ export interface HouseLike {
     /** another one like it: other windows, chimneys, small things */
     seed: number
 }
+/** threepipe as the kit gets it: its photos are the small copies that come with the game (items/photos.ts) */
+class Copies extends T.TextureLoader { override async loadAsync(url: string, onProgress?: (e: ProgressEvent) => void) { return super.loadAsync(await copyOf(url), onProgress) } }
+const OURS = {...T, TextureLoader: Copies}
 const SURFACES: Record<string, Surface> = {
     lime: {kind: KIND.plaster, clean: '#f3e6cc'}, thatch: {kind: KIND.thatch}, oak: {kind: KIND.painted, clean: '#ae8062'}, stone: {kind: KIND.painted, clean: '#b3aab4'}, brick: {kind: KIND.painted, clean: '#cc7a5c'},
     slate: {kind: KIND.painted, clean: '#7d84a0'}, paint: {kind: KIND.painted, accent: '#f27f66'}, iron: {kind: KIND.painted, clean: '#6a6e74'}, Glass: {kind: KIND.glass},
@@ -30,13 +34,13 @@ const SURFACES: Record<string, Surface> = {
 const dressed = new WeakSet<object>()
 
 /** The kit and its photos, asked for before the first house is: they come while the page does other things */
-export const kitSoon = () => { void import(/* @vite-ignore */ KIT + 'building.js').then(async kit => kit.generateBatch({provided: {threepipe: T}, mobile: true, buildings: []})).catch(() => { /* (nothing was to be built; what fails is said when a house is) */ }) }
+export const kitSoon = () => { void import(/* @vite-ignore */ KIT + 'building.js').then(async kit => kit.generateBatch({provided: {threepipe: OURS}, mobile: true, buildings: []})).catch(() => { /* (nothing was to be built; what fails is said when a house is) */ }) }
 
 /** A house by the building kit's grammar, dressed as the cottage scene is (looklab/scene.ts); its door to -z, about 0, 0 */
 export async function house(like: HouseLike): Promise<Object3D> {
     const {seed, ...params} = like, kit = await import(/* @vite-ignore */ KIT + 'building.js')
     // (`mobile`: its photos at 1024, 6 MB of them in place of 22; the same look, there much sooner)
-    const {object} = await kit.generateBatch({provided: {threepipe: T}, mobile: true, buildings: [{params: {...params, lod: 3, era: 1500, owner: '#3f74d6'}, seed, matrix: new Matrix4()}]})
+    const {object} = await kit.generateBatch({provided: {threepipe: OURS}, mobile: true, buildings: [{params: {...params, lod: 3, era: 1500, owner: '#3f74d6'}, seed, matrix: new Matrix4()}]})
     object.traverse((c: any) => {
         if (!c.isMesh) return
         c.castShadow = c.receiveShadow = true

@@ -6,7 +6,7 @@ import {describe, expect, test} from 'vitest'
 import {AGE_ITEMS, BUILT, ITEM_OF, type Kind, Match, type Soldier, TECH_OF, type RuleId, type Source, type Standing} from '../../../examples/grammar-rts/play/match.js'
 
 const NUM: Record<string, number> = {
-    'villager.speed': 2, 'scout.speed': 3.4, 'villager.sight': 14, 'scout.sight': 24, 'sight-rule.town': 26, 'wandering-rule.stands': 2, 'wandering-rule.reach': 30, 'wandering-rule.wide': 8, 'patrol-rule.rests': 0.3, 'sending-rule.apart': 1, 'sending-rule.stay': 20,
+    'villager.speed': 2, 'scout.speed': 3.4, 'villager.sight': 14, 'scout.sight': 24, 'sight-rule.town': 26, 'sight-rule.known': 26, 'wandering-rule.stands': 2, 'wandering-rule.reach': 30, 'wandering-rule.wide': 8, 'patrol-rule.rests': 0.3, 'sending-rule.apart': 1, 'sending-rule.stay': 20,
     'gathering-rule.carry': 5, 'gathering-rule.wood': 0.5, 'gathering-rule.food': 0.5, 'gathering-rule.stone': 1, 'gathering-rule.looks': 20, 'training-rule.villager': 50, 'training-rule.scout': 80, 'training-rule.villagerTime': 3, 'training-rule.scoutTime': 4, 'training-rule.queue': 2,
     'housing-rule.room': 6, 'starting-stock-rule.food': 200, 'starting-stock-rule.wood': 100, 'starting-stock-rule.stone': 0, 'starting-stock-rule.ore': 0, 'ore-outcrop.seconds': 0.8, 'deer.seconds': 0.5, 'farming-rule.seconds': 0.6, 'farming-rule.food': 30, 'farming-rule.seed': 40,
 }
@@ -651,5 +651,14 @@ describe('after the play test', () => {
         run(p, 8)
         expect(was).toBeGreaterThan(40)
         expect(d()).toBeLessThan(was - 8)
+    })
+    test('no house stands on the lane or in the stream', () => {
+        const p = game()
+        p.world.players[0].explored.fill(1)
+        expect(p.fit('house', 30, -30).no).toBeNull()
+        p.ways = x => x > 28 && x < 32 ? 'lane' : null
+        expect(p.fit('house', 30, -30).no).toBe('The lane is in the way')
+        expect(p.build('house', 30, -30)).toBe(false)
+        expect(p.fit('house', 44, -30).no).toBeNull()
     })
 })

@@ -19,6 +19,9 @@ import type {Table} from './table.js'
 interface Part {geometry: BufferGeometry, material: Material}
 /** one piece as the grammar set it: a post, a board, a wall */
 export interface Piece extends Part {/** what its grammar calls it */ id: string, matrix: Matrix4, box: Box3, /** when it goes up: 0 with the ground, 1 last */ when: number}
+/** what is held where it cannot stand */
+const NOT_HERE = new UnlitMaterial({color: '#f0483a', transparent: true, opacity: 0.8, depthWrite: true})
+NOT_HERE.userData.disposeOnIdle = false
 interface Model {pieces: Piece[], high: number, stages: Map<string, Part[]>, /** as it was made; what puts it up piece by piece, as made and as a sketch */ from: Object3D, coming: Map<string, Coming>, chimney: Vector3 | null, lights: Vector3[]}
 /** one that is going up: how far it is seen to be, how long it still waits */
 interface Site {it: Coming, key: string, k: number, to: number, wait: number, holder: Object3D}
@@ -330,7 +333,12 @@ export class Buildings {
             if (model) for (const p of stage(model, STEPS, how)) { const m = new Mesh(p.geometry, p.material as PhysicalMaterial); m.castShadow = true; m.userData.__keepShadowDef = true; m.name = 'Ghost'; g.root.add(m) }
         }
         if (g.state === 'held') g.to(fit.x, fit.z); else { g.take(fit.x, fit.z); this.heard('lifting-sound', fit.x, fit.z) }
-        for (const c of g.root.children) c.rotation.y = -rot * Math.PI / 2
+        for (const c of g.root.children as Mesh[]) {
+            c.rotation.y = -rot * Math.PI / 2
+            // (where it cannot stand it is red all over)
+            c.userData.own ??= c.material
+            c.material = fit.no ? NOT_HERE : c.userData.own
+        }
     }
     /** which building a ray meets first, as it is drawn (one going up: its lot, as high as it is) */
     hit(ray: Ray, houses: House[]): {id: number, far: number} | null {

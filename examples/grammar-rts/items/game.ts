@@ -5,7 +5,7 @@ import {Folk, People} from '../field/people.js'
 import {type Given, type Gives, made, type Made, type MadeLike, sizeOf} from '../play/made.js'
 import {type Fit, type House, ITEM_OF, Match, PEOPLES, type People as APeople, type Saved, type Source, type Start, type Standing, type What} from '../play/match.js'
 import type {Edit, Nature} from '../play/edit.js'
-import type {Stroke} from '../field/state.js'
+import {GroundState, type Stroke} from '../field/state.js'
 import type {BuildingType} from '../sim/defs.js'
 import {Ground} from '../sim/map.js'
 import {type AiLevel, type Box, faceRot} from '../sim/world.js'
@@ -624,6 +624,8 @@ export class Game {
         // (the lane, the stream and the gardens of each town: nothing of them on a land by itself)
         const towns: Place[] = this._land && all && !bare && !world && this.has('town-centre') ? [this.places('town-centre')[0], ...this._others] : []
         this._village = towns.length ? village(towns, id => this.has(id)) : null
+        const ways = (this._village?.strokes ?? []).filter(s => s.tool === 'stream' || s.tool === 'road').flatMap(s => GroundState.dabs(s).map(([x, z]) => ({x, z, r: s.wide / 2 + (s.tool === 'stream' ? 0.8 : 0.2), what: s.tool === 'stream' ? 'stream' : 'lane'})))
+        this.play.ways = (x, z) => ways.find(w => Math.hypot(w.x - x, w.z - z) < w.r)?.what ?? null
         f.compose({village: this._village, made: like, sand: !all || this.has('sand-soil'), pond: all && this.has('pond') && this.places('pond').length ? [this.places('pond')[0][0], this.places('pond')[0][1]] : null})
         for (const [id, o] of this._things) o.visible = inside.includes(id)
         for (const id of ['town-centre', 'cottage-plot']) if (this.has(id)) this._plots.set(id, await plotPieces(this._table, id)); else this._plots.delete(id)

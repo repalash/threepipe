@@ -51,9 +51,9 @@ const kbd = (k: string) => `<kbd>${k}</kbd>`
 export const CONTROLS = () => (TOUCH ? [
     ['Look', 'drag · pinch · twist'],
     ['Pick', 'tap · twice: all of a kind · box button, drag'],
-    ['Let go', 'tap open ground, or two fingers'],
-    ['Order', 'tap a tree, a site, an enemy · hold on open ground'],
-    ['Build', 'tap a place, then ✓'],
+    ['Let go', 'the × button, or tap with two fingers'],
+    ['Order', 'tap where to go, a tree, a site, an enemy'],
+    ['Build', 'drag it, or tap a place, then ✓'],
     ['Button', 'hold it: what it is'],
 ] : [
     ['Look', `${kbd('W')}${kbd('A')}${kbd('S')}${kbd('D')}, edges or right-drag · wheel · ${kbd('Q')}${kbd('E')} or Alt-drag`],
@@ -105,7 +105,8 @@ export class Sheets {
         const does: Record<string, () => void> = {
             title: go('title'), new: go('new'), help: go('help'), back, close: () => desk.close(), playOn: () => { this._play.playOn(); desk.close() }, save: other('saves-panel', true), load: other('saves-panel'), settings: other('settings-panel'), goOn: () => void this._do(async() => desk.goOn(near), again),
             tutorial: () => begin({...this._new, battle: desk.canFight(), rivals: 1, level: 'easy', land: 'valley'}, true), steps: () => desk.steps(), begin: () => { begin({...this._new, battle: this._new.battle && desk.canFight()}, this._wants ?? desk.guide); this._new.seed = 1 + Math.floor(Math.random() * 99999) },
-            resign: () => { if (confirm('Give up? The others have won then.')) desk.resign() }, start: () => desk.open('start-panel'), newGame: () => { desk.open('start-panel'); this._page = 'new'; this._redraw(box) }, sandbox: () => { desk.close(); desk.sandbox()?.() }, items: () => { desk.close(); desk.items?.() },
+            // (pressed twice: a page in a frame may not ask)
+            resign: () => { if (this._sure === 'resign') { this._sure = ''; desk.resign(); return } this._sure = 'resign'; this._said = 'Again to give up'; again() }, start: () => desk.open('start-panel'), newGame: () => { desk.open('start-panel'); this._page = 'new'; this._redraw(box) }, sandbox: () => { desk.close(); desk.sandbox()?.() }, items: () => { desk.close(); desk.items?.() },
             file: () => { const {name, game} = desk.written(); void this._toFile(name + '.json', JSON.stringify(game), again) }, fromFile: () => this._fromFile(again),
         }
         // (by itself it is only looked at; what it sets, it sets)

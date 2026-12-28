@@ -312,6 +312,12 @@ export class Match {
         // (one's cottages: the others get the wood for as many)
         const homes = with_.buildings.filter(b => b.type === 'house' && !b.owner).length
         rivals.forEach((r, k) => { createAi(w, k + 1, r.level); w.players[k + 1].res.wood += homes * (w.costOf(k + 1, 'house').wood ?? 0) })
+        // (sight-rule 2: they know the land they live in)
+        const hall = with_.buildings.find(b => b.type === 'hall' && !b.owner)
+        if (hall && this._on('sight-rule')) {
+            const r = this._num('sight-rule', 'known'), M = w.map.w, x = (hall.house.x0 + hall.house.x1) / 2 + h, z = (hall.house.z0 + hall.house.z1) / 2 + h, seen = w.players[0].explored
+            for (let j = 0; j < w.map.h; j++) for (let i = 0; i < M; i++) if (Math.hypot((i + 0.5) * TILE - x, (j + 0.5) * TILE - z) < r) seen[j * M + i] = 1
+        }
         this._ready()
     }
     private _ready() {
@@ -517,6 +523,8 @@ export class Match {
         const w = this.world, h = this._half, [a, b] = w.footprint(type, rot), clamp = (v: number, n: number) => Math.min(w.map.w - 1 - n, Math.max(1, Math.round((v + h) / TILE - n / 2))), tx = clamp(x, a), tz = clamp(z, b)
         const out = {x: (tx + a / 2) * TILE - h, z: (tz + b / 2) * TILE - h, wide: a * TILE, deep: b * TILE}, tiles = Array.from({length: a * b}, (_, k) => (tz + Math.floor(k / a)) * w.map.w + tx + k % a), can = type === 'gate' ? w.without(0, tiles, () => w.canPlace(0, type, tx, tz, rot)) : w.canPlace(0, type, tx, tz, rot)
         if (can.ok) for (let j = tz; j < tz + b; j++) for (let i = tx; i < tx + a; i++) if (this._shut?.((i + 0.5) * TILE - h, (j + 0.5) * TILE - h)) return {...out, no: 'It is too steep or wet here'}
+        // (a wall may cross them, and its gate)
+        if (can.ok && type !== 'gate') for (let j = tz; j < tz + b; j++) for (let i = tx; i < tx + a; i++) { const way = this.ways((i + 0.5) * TILE - h, (j + 0.5) * TILE - h); if (way) return {...out, no: `The ${way} is in the way`} }
         if (can.ok) return {...out, no: this.cannotBuild(type)}
         // (what it is that stands there, by name)
         let what = ''
@@ -529,6 +537,8 @@ export class Match {
     }
     /** (the sandbox) where nothing can stand; what a unit of the rules is called; one more thing to gather, just put there */
     get shut() { return this._shut }
+    /** the page's: the lane or the stream that runs there, if one does */
+    ways: (x: number, z: number) => string | null = () => null
     kindOf(type: string): Kind { return KIND_OF(type) }
     private _known: Uint8Array | null = null
     /** all is seen for a while; and then just what was known of it before */

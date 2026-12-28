@@ -75,7 +75,7 @@ export interface Around {
 }
 export interface Moves {edge: boolean, wheel: 'auto' | 'zoom' | 'pan'}
 /** something one can press: its key and icon, its name, what it costs, why not */
-export interface Action {key: string, icon: string, label: string, cost?: Cost, /** what a press does with it: buy (+), sell (−) */ mark?: string, enabled: boolean, reason?: string | null, says?: string, count?: number, active?: boolean, /** marked to be seen: the next age can begin */ ready?: boolean, run(): void}
+export interface Action {key: string, icon: string, label: string, /** a word for it, under the sign (a finger has nothing to hover with) */ name?: string, cost?: Cost, /** what a press does with it: buy (+), sell (−) */ mark?: string, enabled: boolean, reason?: string | null, says?: string, count?: number, active?: boolean, /** marked to be seen: the next age can begin */ ready?: boolean, run(): void}
 
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', html = ''): HTMLElementTagNameMap[K] => { const e = document.createElement(tag); if (cls) e.className = cls; e.innerHTML = html; return e }
 const SIGN: Record<Kind, string> = {'villager': 'folk', 'scout': 'pathfinder', 'axe-fighter': 'hewer', 'spear-fighter': 'pikeward', 'archer': 'yewbow', 'rider': 'outrider', 'battering-ram': 'gatebreaker', 'stone-thrower': 'stonecaster'}
@@ -85,6 +85,8 @@ type Source = Match['state']['sources'][number]
 const high = (s: string) => s.charAt(0).toUpperCase() + s.slice(1), first = (t: string) => (/^.*?[.!?](\s|$)/.exec(t)?.[0] ?? t).trim()
 const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`
 const priced = (c: Cost, stock?: Record<What, number>) => WHATS.filter(r => c[r]).map(r => `<span class="cost${stock && stock[r] < c[r]! ? ' short' : ''}">${icon(r)}${Math.ceil(c[r]!)}</span>`).join(' ')
+/** what cannot be taken back stands a little apart */
+const HARD = new Set(['demolish', 'dismiss', 'cancel'])
 /** what one can build, on two pages: for the town, and for war */
 const TOWN: BuildingType[] = ['house', 'farm', 'granary', 'lumber', 'quarry', 'market', 'hall', 'wall', 'gate', 'monument'], WAR: BuildingType[] = ['barracks', 'range', 'stable', 'workshop', 'smithy', 'tower']
 const SPEEDS = [0.5, 1, 1.5, 2, 3, 4, 8]
@@ -367,6 +369,13 @@ export class Interface {
         for (const b of e.querySelectorAll<HTMLElement>('[data-q]')) b.onclick = () => { if (s.pickedHouse !== null) play.takeBack(s.pickedHouse, Number(b.dataset.q)); this.draw() }
     }
     // ── what one can tell them
+    /** the two pages of what one can build; one of them, open */
+    private _builds(): Action[] {
+        const {kinds} = this._play
+        return ([['b', 'town', 'build', 'Build for the town', TOWN], ['v', 'war', 'buildMil', 'Build for war', WAR]] as const).filter(([,,,, all]) => all.some(t => kinds.includes(t)))
+            .map(([key, page, sign, label, all]) => ({key, icon: sign, name: page === 'town' ? 'Build' : 'War', label, says: `${high(all.filter(t => kinds.includes(t)).map(t => this._play.nameOf(t)).join(', '))}.`, enabled: true, run: () => { this._page = page }}))
+    }
+    private _pages(): Action[] { return [...(this._page === 'town' ? TOWN : WAR).filter(t => this._play.kinds.includes(t)).map(t => this._building(t)), {key: 'escape', icon: 'back', label: 'Back', enabled: true, run: () => { this._page = 'main' }}] }
     private _building(t: BuildingType): Action {
         const play = this._play, d = play.world.numbers.BUILDINGS[t], no = this._alone ? null : play.cannotBuild(t), i = this._table.get(ITEM_OF[t])
         return {key: d.hotkey.toLowerCase(), icon: t, label: high(play.nameOf(t)), cost: play.costOf(t), says: i.says, enabled: !no, reason: no, active: this._around.placing()?.type === t, run: () => { this._page = 'main'; this._around.place(t) }}
@@ -378,27 +387,34 @@ export class Interface {
     private _trades(): Action[] {
         const {stock, prices} = this._play.state
         return (['food', 'wood', 'stone'] as const).flatMap(r => [
-            {key: '', icon: r, mark: '+', label: `Buy 100 ${r} for ${prices[r].buy} ore`, cost: {ore: prices[r].buy}, enabled: this._alone || stock.ore >= prices[r].buy, reason: stock.ore >= prices[r].buy ? null : 'Not enough ore', run: () => this._play.trade(r, true)},
-            {key: '', icon: r, mark: '−', label: `Sell 100 ${r} for ${prices[r].sell} ore`, cost: {[r]: 100}, enabled: this._alone || stock[r] >= 100, reason: stock[r] >= 100 ? null : `Not enough ${r}`, run: () => this._play.trade(r, false)}])
+            {key: '', icon: r, mark: '+', name: 'Buy', label: `Buy 100 ${r} for ${prices[r].buy} ore`, cost: {ore: prices[r].buy}, enabled: this._alone || stock.ore >= prices[r].buy, reason: stock.ore >= prices[r].buy ? null : 'Not enough ore', run: () => this._play.trade(r, true)},
+            {key: '', icon: r, mark: '−', name: 'Sell', label: `Sell 100 ${r} for ${prices[r].sell} ore`, cost: {[r]: 100}, enabled: this._alone || stock[r] >= 100, reason: stock[r] >= 100 ? null : `Not enough ${r}`, run: () => this._play.trade(r, false)}])
     }
-    private _horn(key = 'n'): Action[] { const s = this._play.state; return this._around.on('sheltering-rule') ? [{key, icon: 'alert', label: s.horn ? 'All clear: everybody back to work' : 'Sound the horn: villagers near a shelter go in', says: 'In shelter they heal, and more arrows fly.', enabled: !!s.town, reason: s.town ? null : 'There is no town centre', run: () => this._play.sound()}] : [] }
+    private _horn(key = 'n'): Action[] { const s = this._play.state; return this._around.on('sheltering-rule') ? [{key, icon: 'alert', name: s.horn ? 'All clear' : 'Horn', label: s.horn ? 'All clear: everybody back to work' : 'Sound the horn: villagers near a shelter go in', says: 'In shelter they heal, and more arrows fly.', enabled: !!s.town, reason: s.town ? null : 'There is no town centre', run: () => this._play.sound()}] : [] }
+    /** what cannot be taken back is pressed twice; the button says so meanwhile */
+    private _sure = {what: '', until: 0}
+    private _surely(what: string, does: string, run: () => void) {
+        if (this._sure.what === what && performance.now() < this._sure.until) { this._sure.what = ''; run(); return }
+        this._sure = {what, until: performance.now() + 4000}
+        this._play.tell(`Press again to ${does}.`, 'alert')
+    }
     /** what can be pressed now */
     private _can(): Action[] {
         const {_play: play, _around: a} = this, s = play.state, chosen = play.chosen, has = (id: PanelId) => this._shown.includes(id), out: Action[] = []
         if (s.looked) return []
         if (chosen.length) {
             const folk = chosen.every(p => p.kind === 'villager'), builds = folk && has('building-panel') && a.on('building-rule') && play.kinds.length > 0
-            if (builds && this._page !== 'main') return [...(this._page === 'town' ? TOWN : WAR).filter(t => play.kinds.includes(t)).map(t => this._building(t)), {key: 'escape', icon: 'back', label: 'Back', enabled: true, run: () => { this._page = 'main' }}]
-            if (builds) for (const [key, page, sign, label, all] of [['b', 'town', 'build', 'Build for the town', TOWN], ['v', 'war', 'buildMil', 'Build for war', WAR]] as const) if (all.some(t => play.kinds.includes(t))) out.push({key, icon: sign, label, says: `${high(all.filter(t => play.kinds.includes(t)).map(t => play.nameOf(t)).join(', '))}.`, enabled: true, run: () => { this._page = page }})
-            if (chosen.some(p => isSoldier(p.kind)) && a.on('fighting-rule')) out.push({key: 'a', icon: 'attack', label: `Attack (then ${TOUCH ? 'tap' : 'click'})`, says: 'They go there and fight what they meet on the way.', enabled: true, active: a.attacking(), run: () => { a.attacking(true) }})
+            if (builds && this._page !== 'main') return this._pages()
+            if (builds) out.push(...this._builds())
+            if (chosen.some(p => isSoldier(p.kind)) && a.on('fighting-rule')) out.push({key: 'a', icon: 'attack', name: 'Attack', label: `Attack (then ${TOUCH ? 'tap' : 'click'})`, says: 'They go there and fight what they meet on the way.', enabled: true, active: a.attacking(), run: () => { a.attacking(true) }})
             out.push({key: 'x', icon: 'stop', label: 'Stop', says: 'They stop what they do.', enabled: true, run: () => play.stop()})
-            if (a.on('sheltering-rule')) out.push({key: 'g', icon: 'shelter', label: 'Into shelter', says: 'Into the nearest town centre, watchtower or house. There they heal, and more arrows fly.', enabled: true, run: () => play.shelter()})
-            out.push({key: 'delete', icon: 'dismiss', label: 'Send away for good', says: 'They leave the town and do not come back.', enabled: true, run: () => { if (chosen.length < 2 || confirm(`Send ${chosen.length} people away for good?`)) play.dismiss() }})
+            if (a.on('sheltering-rule')) out.push({key: 'g', icon: 'shelter', name: 'Shelter', label: 'Into shelter', says: 'Into the nearest town centre, watchtower or house. There they heal, and more arrows fly.', enabled: true, run: () => play.shelter()})
+            out.push({key: 'delete', icon: 'dismiss', name: 'Send away', label: 'Send away for good', says: 'They leave the town and do not come back.', enabled: true, run: () => { this._surely('away', `send ${chosen.length > 1 ? chosen.length + ' people' : 'them'} away for good`, () => play.dismiss()) }})
             return out
         }
         const houses = s.houses.filter(h => s.pickedHouses.includes(h.id)), h = houses.find(o => o.id === s.pickedHouse)
         if (h) {
-            const down: Action = {key: 'delete', icon: h.done ? 'demolish' : 'cancel', label: h.done ? 'Take it down' : 'Give it up', says: h.done ? 'Nothing is paid back.' : 'What it cost comes back: all of it, before anybody has worked on it.', enabled: true, run: () => { if (!h.done) play.giveUp(h.id); else if (confirm(houses.length > 1 ? `Take down ${houses.length} buildings?` : `Take down the ${play.nameOf(h.type)}?`)) for (const o of houses) play.giveUp(o.id) }}
+            const down: Action = {key: 'delete', icon: h.done ? 'demolish' : 'cancel', label: h.done ? 'Take it down' : 'Give it up', says: h.done ? 'Nothing is paid back.' : 'What it cost comes back: all of it, before anybody has worked on it.', enabled: true, run: () => { if (!h.done) play.giveUp(h.id); else this._surely('down' + h.id, houses.length > 1 ? `take down ${houses.length} buildings` : `take down the ${play.nameOf(h.type)}`, () => { for (const o of houses) play.giveUp(o.id) }) }}
             if (!h.done) return [down]
             const same = houses.filter(o => o.done), busy = (o: House) => play.jobs(o.id).length, free = () => same.reduce((b, o) => busy(o) < busy(b) ? o : b, h)
             for (const r of play.recruits(h.id)) { const d = play.world.numbers.UNITS[({'villager': 'folk', 'scout': 'pathfinder', 'axe-fighter': 'hewer', 'spear-fighter': 'pikeward', 'archer': 'yewbow', 'rider': 'outrider', 'battering-ram': 'gatebreaker', 'stone-thrower': 'stonecaster'} as const)[r.kind]], n = same.reduce((k, o) => k + play.jobs(o.id).filter(j => j.kind === r.kind).length, 0), no = play.recruits(free().id).find(q => q.kind === r.kind)?.no ?? null; out.push({key: d.hotkey.toLowerCase(), icon: SIGN[r.kind], label: this._table.get(r.kind).name, cost: r.cost, says: this._table.get(r.kind).says, count: n || undefined, enabled: !no, reason: no, run: () => play.train(r.kind, free().id)}) }
@@ -408,12 +424,15 @@ export class Interface {
             if (h.type === 'market' && has('trading-panel') && a.on('trading-rule')) out.push(...this._trades())
             return h.type === 'hall' || h.item === 'cottage-plot' ? out : [...out, down]
         }
-        // nothing picked: the town at a glance
+        // nothing picked: the town at a glance, and building (who is nearest goes, the idle ones first)
+        const builds = has('building-panel') && a.on('building-rule') && play.kinds.length > 0 && s.people.some(p => p.kind === 'villager')
+        if (builds && this._page !== 'main') return this._pages()
+        if (builds) out.push(...this._builds())
         const idle = play.idle, army = s.people.filter(p => isSoldier(p.kind)), sites = s.houses.filter(o => !o.done), t = s.town
-        out.push({key: '', icon: 'idle', label: `With nothing to do: ${idle.length}`, count: idle.length || undefined, enabled: idle.length > 0, reason: idle.length ? null : 'Everybody is at work', run: () => this._allIdle()},
-            {key: '', icon: 'army', label: `Your soldiers: ${army.length}`, says: 'All of them are picked.', count: army.length || undefined, enabled: army.length > 0, reason: army.length ? null : 'There are none yet: a training yard trains them', run: () => { play.pick(army.map(p => p.id)); a.look(army.reduce((k, p) => k + p.x, 0) / army.length, army.reduce((k, p) => k + p.z, 0) / army.length) }},
-            {key: 'h', icon: 'hall', label: 'The town centre', enabled: !!t, reason: t ? null : 'There is none', run: () => this._toAge()},
-            {key: '', icon: 'sites', label: sites.length ? `Being built: ${sites.slice(0, 4).map(o => `${play.nameOf(o.type)} ${Math.round(o.progress * 100)}%`).join(', ')}` : 'Nothing is being built', count: sites.length || undefined, enabled: sites.length > 0, run: () => { const o = sites[this._idle++ % sites.length]; play.pickHouse(o.id); a.look(o.x, o.z) }}, ...this._horn(''))
+        out.push({key: '', icon: 'idle', name: 'Idle', label: `With nothing to do: ${idle.length}`, count: idle.length || undefined, enabled: idle.length > 0, reason: idle.length ? null : 'Everybody is at work', run: () => this._allIdle()},
+            {key: '', icon: 'army', name: 'Soldiers', label: `Your soldiers: ${army.length}`, says: 'All of them are picked.', count: army.length || undefined, enabled: army.length > 0, reason: army.length ? null : 'There are none yet: a training yard trains them', run: () => { play.pick(army.map(p => p.id)); a.look(army.reduce((k, p) => k + p.x, 0) / army.length, army.reduce((k, p) => k + p.z, 0) / army.length) }},
+            {key: 'h', icon: 'hall', name: 'Town', label: 'The town centre', enabled: !!t, reason: t ? null : 'There is none', run: () => this._toAge()},
+            {key: '', icon: 'sites', name: 'Sites', label: sites.length ? `Being built: ${sites.slice(0, 4).map(o => `${play.nameOf(o.type)} ${Math.round(o.progress * 100)}%`).join(', ')}` : 'Nothing is being built', count: sites.length || undefined, enabled: sites.length > 0, run: () => { const o = sites[this._idle++ % sites.length]; play.pickHouse(o.id); a.look(o.x, o.z) }}, ...this._horn(''))
         if (!t && play.kinds.includes('hall')) out.push(this._building('hall'))
         return out
     }
@@ -422,7 +441,7 @@ export class Interface {
             if (e.hidden) return
             const now = all()
             if (e === this._of.get('order-panel')) this._actions = now
-            const html = now.map((a, i) => `<button class="act${a.enabled ? '' : ' off'}${a.active ? ' on' : ''}${a.ready ? ' ready' : ''}" data-i="${i}" data-sign="${a.icon}" aria-label="${a.label}${a.reason ? `: ${a.reason}` : ''}" aria-disabled="${!a.enabled}"><span class="ico">${icon(a.icon)}</span>${a.count ?? a.mark ? `<span class="n">${a.count ?? a.mark}</span>` : ''}${a.key.length === 1 ? `<span class="k">${a.key.toUpperCase()}</span>` : ''}${a.cost ? `<span class="p">${priced(a.cost, this._alone ? undefined : this._play.state.stock)}</span>` : ''}</button>`).join('')
+            const html = now.map((a, i) => `<button class="act${a.enabled ? '' : ' off'}${a.active ? ' on' : ''}${a.ready ? ' ready' : ''}${HARD.has(a.icon) ? ' hard' : ''}${a.cost ? ' paid' : ''}" data-i="${i}" data-sign="${a.icon}" aria-label="${a.label}${a.reason ? `: ${a.reason}` : ''}" aria-disabled="${!a.enabled}"><span class="ico">${icon(a.icon)}</span>${a.count ?? a.mark ? `<span class="n">${a.count ?? a.mark}</span>` : ''}${a.key.length === 1 ? `<span class="k">${a.key.toUpperCase()}</span>` : ''}${a.cost ? `<span class="p">${priced(a.cost, this._alone ? undefined : this._play.state.stock)}</span>` : ''}<span class="nm">${a.name ?? a.label.replace(/^On to the /, '').split(/[:(]/)[0].trim()}</span></button>`).join('')
             if (!this._put(e, html)) return
             for (const b of e.querySelectorAll<HTMLButtonElement>('.act')) this._bind(b, () => e === this._of.get('order-panel') ? this._actions[Number(b.dataset.i)] : all()[Number(b.dataset.i)])
         }
@@ -449,6 +468,7 @@ export class Interface {
         b.onpointerenter = e => { const a = of(); if (a && e.pointerType !== 'touch') this._explain(b, a) }
         b.onpointerleave = e => { if (e.pointerType !== 'touch') this._untip() }
     }
+    private _whys = false
     private _tips = 0
     private _explain(b: HTMLElement, a: Action) {
         clearTimeout(this._tips)
@@ -534,6 +554,9 @@ export class Interface {
         set(f.cancel, busy)
         set(f.confirm, !!site?.put)
         if (site?.put) { f.confirm.style.right = 12 + f.cancel.offsetWidth + 10 + 'px'; f.confirm.classList.toggle('no', !!site.fit.no); f.confirm.title = site.fit.no ?? 'Build it here' }
+        // (where it cannot stand: why, beside it)
+        const why = site && site.type !== 'wall' && (!TOUCH || site.put) ? site.fit.no : null, spot = why && site ? a.dot(site.fit.x, 0, site.fit.z) : null
+        if (spot) { this.hint('', why, spot[0] + o.left, spot[1] + o.top + 14); this._whys = true } else if (this._whys) { this._whys = false; this.hint(null) }
         set(f.away, TOUCH && !busy && (a.boxing() || s.picked.length > 0 || s.pickedHouse !== null || !!s.looked))
         const box = this._of.get('message-panel')!, guide = this._of.get('guide-panel')!, g = guide.hidden || !guide.firstChild ? null : guide.getBoundingClientRect(), beside = g && g.left - o.left - 24 >= 200, top = Math.round((this._top.hidden ? 0 : this._top.getBoundingClientRect().bottom - o.top) + 10), y0 = g && !beside ? Math.round(g.bottom - o.top + 8) : top
         Object.assign(box.style, {top: y0 + 'px', maxHeight: Math.max(40, o.height - up - (map ? 90 : 10) - y0) + 'px', maxWidth: Math.max(200, Math.min(420, (beside ? g.left - o.left : o.width) - 24)) + 'px'})

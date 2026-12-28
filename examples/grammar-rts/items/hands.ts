@@ -53,7 +53,7 @@ export class Hands {
     /** a wall as it is drawn; whose finger or button draws it */
     private _points: [x: number, z: number][] = []
     private _drawing: {id: number, x: number, y: number, /** begun with a click: the next one ends it */ open?: boolean} | null = null
-    private _finger: {id: number, x: number, y: number, t: number, moved: boolean, /** it began on someone picked: they are sent */ order: boolean} | null = null
+    private _finger: {id: number, x: number, y: number, t: number, moved: boolean, /** it began on someone picked: they are sent */ order: boolean, /** it began on what is being placed: from the finger to its middle */ drags?: [number, number]} | null = null
     private _count = 0
     private _two: {t: number, moved: boolean, x: number, y: number} | null = null
     private _held = 0
@@ -164,8 +164,17 @@ export class Hands {
         this.attacking = false
         game.line(null)
         this.site = type && {type, x: 0, z: 0, rot: 0, turned: false, put: false, fit: {x: 0, z: 0, wide: 2, deep: 2, no: type === 'wall' ? game.play.cannotBuild('wall') : null}}
-        if (type && type !== 'wall' && !TOUCH) this.siteAt(controls.goal.x, controls.goal.z)
-        else game.site(null)
+        if (type && type !== 'wall') {
+            // (a finger: it is there at once, at the nearest free place to the middle of the picture, to be dragged)
+            const {x, z} = controls.goal
+            let [px, pz] = [x, z]
+            if (TOUCH && this.site) {
+                this.site.put = true
+                if (type !== 'gate') out: for (let r = 0; r <= 48; r += 3) for (let k = 0; k < (r ? 12 : 1); k++) { const ax = x + Math.cos(k * 0.5236) * r, az = z + Math.sin(k * 0.5236) * r; if (!game.play.fit(type, ax, az).no) { [px, pz] = [ax, az]; break out } }
+            }
+            this.siteAt(px, pz)
+            if (Math.hypot(px - x, pz - z) > 14) controls.flyTo({x: px, z: pz})
+        } else game.site(null)
         this._d.again()
     }
     siteAt(x: number, z: number) {
@@ -207,11 +216,18 @@ export class Hands {
     /** the camera leaves this press alone */
     private _yields(e: PointerEvent): boolean {
         if (!this._d.playing() || e.pointerType !== 'touch') return false
-        if (e.isPrimary) return this.site?.type === 'wall' || this.boxing || this._onPicked(e.clientX, e.clientY)
+        if (e.isPrimary) return this.site?.type === 'wall' || this._onSite(e.clientX, e.clientY) || this.boxing || this._onPicked(e.clientX, e.clientY)
         // a second finger: both are the camera's now
         const f = this._drawing ?? this._finger
-        if (f && (this._drawing || this._box || this._finger?.order || this.boxing)) this._d.controls.take(f.id, f.x, f.y) // (_press, after this, gives up what was begun)
+        if (f && (this._drawing || this._box || this._finger?.order || this._finger?.drags || this.boxing)) this._d.controls.take(f.id, f.x, f.y) // (_press, after this, gives up what was begun)
         return false
+    }
+    /** on the building that is being placed: a finger drags it */
+    private _onSite(x: number, y: number): boolean {
+        const s = this.site
+        if (!s?.put || s.type === 'wall') return false
+        const f = s.fit, p = this.ground(x, y), h = this._d.field.land.height(f.x, f.z), [ax, ay] = this._screen(f.x, h, f.z), [bx, by] = this._screen(f.x, h + 5, f.z), dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)))
+        return !!p && Math.abs(p.x - f.x) < f.wide / 2 + 0.5 && Math.abs(p.z - f.z) < f.deep / 2 + 0.5 || Math.hypot(x - ax - dx * t, y - ay - dy * t) < 40
     }
     private _onPicked(x: number, y: number) { const {play} = this._d.game; return !this.site && play.chosen.some(p => { const [a, b] = this._screen(p.x, this._d.field.land.height(p.x, p.z) + 1, p.z); return Math.hypot(a - x, b - y) < 36 }) }
     /** what was begun is given up: a box, a wall, an order */
@@ -243,14 +259,15 @@ export class Hands {
         }
         this._two = null
         const order = !this.site && !this.boxing && this._onPicked(e.clientX, e.clientY)
-        this._finger = {id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), moved: false, order}
+        const at = this._onSite(e.clientX, e.clientY) ? this.ground(e.clientX, e.clientY) : null
+        this._finger = {id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), moved: false, order, ...at && this.site ? {drags: [this.site.fit.x - at.x, this.site.fit.z - at.z]} : {}}
         if (this.site?.type === 'wall') { canvas.setPointerCapture(e.pointerId); if (this._drawing?.open) { this._drawing.id = e.pointerId; this._line(e.clientX, e.clientY); return } this._points = []; this._drawing = {id: e.pointerId, x: e.clientX, y: e.clientY}; canvas.setPointerCapture(e.pointerId); return }
         this._held = window.setTimeout(() => {
             const f = this._finger
             if (!f || f.moved || this._count !== 1 || this.boxing) return
             this._finger = null
             navigator.vibrate?.(20)
-            if (this.site) { this._put(f.x, f.y); this.here() } else this.order(f.x, f.y)
+            if (this.site) { if (!f.drags) this._put(f.x, f.y) } else this.order(f.x, f.y)
         }, HELD)
     }
     private _put(x: number, y: number) { const p = this.ground(x, y); if (p && this.site) { this.site.put = true; this.siteAt(p.x, p.z); this._d.face().draw() } }
@@ -264,7 +281,7 @@ export class Hands {
             if (f?.id !== e.pointerId) return
             if (!f.moved && Math.hypot(e.clientX - f.x, e.clientY - f.y) > 10) { f.moved = true; clearTimeout(this._held); if (this.boxing) this._begin(f.x, f.y) }
             if (!f.moved) return
-            if (this._box) this._draw(e.clientX, e.clientY)
+            if (f.drags) { const p = this.ground(e.clientX, e.clientY); if (p && this.site) this.siteAt(p.x + f.drags[0], p.z + f.drags[1]) } else if (this._box) this._draw(e.clientX, e.clientY)
             else if (f.order) { const p = this.ground(e.clientX, e.clientY); this._d.game.aim = p && {x: p.x, z: p.z}; this._d.again() }
             return
         }
@@ -311,17 +328,27 @@ export class Hands {
         if (f.moved) { if (this._box) { this._end(e.clientX, e.clientY, false); this.boxing = false; this._d.face().draw() } else if (f.order) this.order(e.clientX, e.clientY); return }
         this._tap(e.clientX, e.clientY)
     }
+    /** the building whose ground is under a finger, behind the one it touches */
+    private _behind(x: number, y: number, not: number) { const p = this.ground(x, y); return p && this._d.game.play.state.houses.find(h => h.id !== not && Math.abs(h.x - p.x) < h.wide / 2 && Math.abs(h.z - p.z) < h.deep / 2) }
     /** a finger, short and not moved */
     private _tap(x: number, y: number) {
-        const {game: {play}, controls} = this._d
-        if (this.site) { const s = this.site; if (s.put) { const [a, b] = this._screen(s.fit.x, this._d.field.land.height(s.fit.x, s.fit.z), s.fit.z); if (Math.hypot(a - x, b - y) < 34) { this.here(); return } } this._put(x, y); return }
+        const {game, controls} = this._d, {play} = game
+        if (this.site) { const s = this.site; if (s.put) { const [a, b] = this._screen(s.fit.x, this._d.field.land.height(s.fit.x, s.fit.z), s.fit.z); if (Math.hypot(a - x, b - y) < 34) return } this._put(x, y); return }
         if (this.attacking) { this.order(x, y); return }
         const twice = performance.now() - this._tapped.t < 320 && Math.hypot(x - this._tapped.x, y - this._tapped.y) < 30, t = this.what(x, y, false), s = play.state
         this._tapped = {t: twice ? 0 : performance.now(), x, y}
         const mine = !!t && ('person' in t && !t.person.foe || 'house' in t && !t.house.owner)
-        if (twice && !mine) { const p = this.ground(x, y); if (p) controls.flyTo({x: p.x, z: p.z}); return }
+        if (twice && !mine && !play.chosen.length) { const p = this.ground(x, y); if (p) controls.flyTo({x: p.x, z: p.z}); return }
         // (something for those picked to do)
         if (!twice && play.chosen.length && t && ('source' in t || !mine || 'house' in t && (!t.house.done || t.house.health < 0.995 || t.house.type === 'farm'))) { this.order(x, y); return }
+        // (open ground: they go there; the X, or two fingers, let them go)
+        if (!t && play.chosen.length) { this.order(x, y); return }
+        // (a house in the way, of what is behind it: a field for those picked, or the second time one taps it)
+        if (!twice && t && 'house' in t && (play.chosen.length || s.pickedHouse === t.house.id)) {
+            const b = this._behind(x, y, t.house.id)
+            if (b && play.chosen.some(q => q.kind === 'villager') && (b.type === 'farm' || !b.done)) { if (play.help(b.id)) { game.flash(b.x, b.z, '#ffd24a'); this._done(); return } }
+            if (b && !play.chosen.length) { play.pickHouse(b.id); this._done(); return }
+        }
         // (those picked again: let go; of several, that one)
         if (!twice && t && ('person' in t && s.picked.includes(t.person.id))) { this._last = {id: t.person.id, t: performance.now()}; play.pick(s.picked.filter(q => q !== t.person.id)); this._done(); return }
         if (!twice && t && 'house' in t && s.pickedHouse === t.house.id) { this._last = {id: t.house.id, t: performance.now()}; play.pick([]); this._done(); return }

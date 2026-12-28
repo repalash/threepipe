@@ -81,3 +81,6 @@ what blocks one; villagers and soldiers acting by themselves; touch; the look.
 - Pass 2: 1.3, 1.4, 1.5, 1.6 (a new game shows as soon as one's town centre stands), 1.7 (kept every minute and when the page is left).
 - Pass 3: 2.1, 2.2, 2.3 (all idle ones at once), 2.4, 2.5, 2.6 (said when no stone or ore is known; the food still grows without end), 2.7, 2.8, 2.9.
 - Open from these: 2.10, and food without end.
+- Pass 4: 3.1 (a tap on open ground sends them; the X lets go), 3.2 (it is there at once and can be dragged), 3.3 (red, and why, beside it), 3.4 (a word under each sign, the price below), 3.5, 3.6 (tapped twice, or with villagers picked: the field behind the house), 3.7 (pressed twice), 3.8, 3.9, 3.10.
+- Of pass 5: 4.5 for new houses (the lane and the stream refuse them; the opponents' own still may).
+- New here: the first buildings waited for photos of the asset server, up to 27 s on a slow line: small copies come with the game (3 s); the land 50 m round the town is known from the start.

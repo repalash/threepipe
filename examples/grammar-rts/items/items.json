@@ -5416,10 +5416,19 @@
    "says": "What you know of the map.",
    "steps": [
     "Everyone sees as far as their own page says; the town centre sees {town} m.",
+    "The land {known} m round one's own town centre is known from the start.",
     "What nobody has seen yet is dark on the map.",
     "In a game begun on unknown land a mist lies over what nobody has seen."
    ],
    "settings": {
+    "known": {
+     "value": 50,
+     "min": 0,
+     "max": 150,
+     "step": 2,
+     "label": "Known from the start round the town",
+     "unit": "m"
+    },
     "town": {
      "value": 26,
      "min": 5,

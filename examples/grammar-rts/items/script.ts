@@ -156,7 +156,7 @@ async function init() {
             return {picture, size: S}
         },
         view: () => ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).flatMap(([a, b]) => { const p = field.under(a, b) ?? field.under(a, b * 0.4); return p ? [[p.x, p.z] as [number, number]] : [] }),
-        look: (x, z) => { controls.touched = true; controls.flyTo({x, z}) }, straighten: () => controls.flyTo({yaw: YAW, dist: phone ? 95 : 74}),
+        look: (x, z) => { controls.touched = true; controls.flyTo({x, z}) }, straighten: () => controls.flyTo({yaw: YAW}),
         begin: async n => newGame(n), keeper, sounds, keep: async s => keepGame(s), goOn: async s => goOnWith(await keeper.get(s)), goOnWith: async k => goOnWith(k),
         written: () => { const w = writtenDown(); return {...w, name: 'gablecrown-' + w.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')} },
         speed: v => { if (v) game.speed = v; return game.speed }, stopped: v => { if (v !== undefined) { stopped = v; game.paused = v } return stopped },
@@ -863,7 +863,7 @@ async function init() {
     // ── the sandbox: time stands, everything can be taken in hand
     sandbox = new Sandbox({viewer, canvas, camera: cam, controls, game, field, table, over: el('stage'), time: {get: () => weather.now, set: (h, y) => { weather.now = [h, y] }}, turned: on => { document.body.classList.toggle('sandbox', on); face.draw() }})
     begun = true
-    ;(window as any).__items = {sandbox, viewer, strength, table, field, alone, game, handles, hands, pace, go: (id: string) => go(table.get(id)), ids: items.map(i => i.id), tried, shown: '', orbit, controls, /** (tools/pictures.mjs) */ alonePicture: () => alone.show(at, shown) ? alone.picture() : null}
+    ;(window as any).__items = {face, sandbox, viewer, strength, table, field, alone, game, handles, hands, pace, go: (id: string) => go(table.get(id)), ids: items.map(i => i.id), tried, shown: '', orbit, controls, /** (tools/pictures.mjs) */ alonePicture: () => alone.show(at, shown) ? alone.picture() : null}
     go(at, false)
     // (the table first, unless the address names an item)
     if (!q.has('item')) { sheet(); el('all').hidden = false }

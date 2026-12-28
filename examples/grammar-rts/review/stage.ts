@@ -55,7 +55,7 @@ export class Stages {
         }
         const at = (p: string) => new URL(p, import.meta.url).href
         const [turfMap, soilMap, rockMap, woodMap] = await (this._maps ??= Promise.all([load(at('../textures/meadow.jpg'), 1 / 3.2), load(at('../textures/soil.jpg'), 1 / 3.2),
-            load('https://files.threepipe.org/a/97e6f932f45220c1/rock_boulder_dry_diff_2k.jpg', 1), load('https://files.threepipe.org/a/9e545d3dff81db6b/rough_wood_diff_2k.jpg', 1)]))
+            load(at('../photos/rock-boulder-dry-colour.webp'), 1), load(at('../photos/rough-wood-colour.webp'), 1)]))
         const root = new Object3D(), rand = random(11), phone = this._phone, hw = W / 2, hd = small ? 1.6 : D / 2
         root.name = 'Garden'
         const add = (o: Mesh, cast = true) => { o.castShadow = cast; o.receiveShadow = true; root.add(o); return o }

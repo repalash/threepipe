@@ -153,7 +153,7 @@
         .g-top .speed button:hover, .g-top .menu:hover { border-color: var(--g-edge); background: #fff6e2; }
         .g-top .speed b { min-width: 3.2em; text-align: center; }
         /* (a finger: large enough, and apart) */
-        @media (pointer: coarse) { .g-top { gap: 2px; } .g-top .speed button, .g-top .menu, .g-top .age { min-width: 42px; min-height: 40px; } }
+        @media (pointer: coarse) { .g-top { gap: 2px; } .g-top .speed button, .g-top .menu, .g-top .age { min-width: 44px; min-height: 44px; } }
         .g-idle { position: absolute; left: 12px; display: flex; align-items: center; gap: 6px; font-size: calc(var(--icon) * 0.714); padding: 6px 10px;
             background: var(--g-panel); border: 1.5px solid var(--accent); border-radius: var(--round); box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2); }
         .g-idle b { font-size: calc(var(--text) * 1.071); }
@@ -182,9 +182,11 @@
         @keyframes g-in { from { transform: translateX(-12px); opacity: 0 } to { transform: none; opacity: 1 } }
         .g-bottom { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 6px; padding: 8px; box-sizing: border-box; align-items: flex-end; pointer-events: none; }
         .g-bottom > * { pointer-events: auto; }
+        /* (what one can press stays at the right, whatever is beside it) */
+        .g-bottom > .g-map-panel { margin-right: auto; }
         .g-map-panel { width: 168px; height: 168px; flex: none; border: 2px solid var(--g-edge); border-radius: 4px; overflow: hidden; box-shadow: 0 0 0 3px var(--g-panel), 0 4px 14px rgba(0, 0, 0, 0.3); background: #000; }
         .g-map-panel canvas { width: 100%; height: 100%; display: block; cursor: crosshair; }
-        .g-picked-panel { flex: none; max-width: 330px; background: var(--g-panel); border: 1.5px solid var(--g-edge); border-radius: var(--round); box-shadow: 0 3px 12px rgba(0, 0, 0, 0.22); padding: 6px 10px; margin-left: auto; }
+        .g-picked-panel { flex: none; max-width: 330px; background: var(--g-panel); border: 1.5px solid var(--g-edge); border-radius: var(--round); box-shadow: 0 3px 12px rgba(0, 0, 0, 0.22); padding: 6px 10px; }
         .g-picked-panel h3 { margin: 0 0 2px; font-variant: small-caps; letter-spacing: 0.04em; font-size: calc(var(--text) * 1.143); white-space: nowrap; }
         .g-picked-panel p { margin: 4px 0; line-height: 1.35; }
         .g-picked-panel .one { display: flex; gap: 12px; } .g-picked-panel .big { font-size: calc(var(--icon) * 1.3); color: var(--g-ink2); line-height: 1; }
@@ -201,6 +203,8 @@
         .g-orders { width: max-content; max-width: 304px; flex: none; display: flex; flex-wrap: wrap; gap: 5px; padding: 6px; background: var(--g-panel); border: 1.5px solid var(--g-edge); border-radius: var(--round); box-shadow: 0 3px 12px rgba(0, 0, 0, 0.22); }
         .g-orders .act { position: relative; width: 52px; height: 52px; display: flex; align-items: center; justify-content: center; font-size: calc(var(--icon) * 1); background: var(--g-paper2);
             border: 1px solid var(--g-edge); border-radius: 5px; color: var(--ink); transition: background .1s, transform .06s; }
+        .g-orders .act .nm { display: none; } .g-orders .act.hard { margin-left: 14px; }
+        .g-orders .act.paid { flex-direction: column; justify-content: flex-start; height: auto; min-height: 58px; padding: 7px 1px 3px; gap: 3px; box-sizing: border-box; } .g-orders .act.paid .p { position: static; }
         .g-orders .act:hover { background: #fff6e2; } .g-orders .act:active { transform: scale(0.95); }
         .g-orders .act.off { opacity: 0.42; } .g-orders .act.on { box-shadow: inset 0 0 0 2px var(--accent); }
         .g-orders .p { position: absolute; left: 0; right: 0; bottom: 1px; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 2px; font: 600 calc(var(--text) * .64)/1 system-ui, sans-serif; letter-spacing: -.03em; } .g-orders .p svg { font-size: .85em; } .g-orders .p .cost { margin: 0; gap: 0; } .g-orders .p .cost.short { color: var(--g-bad); } .g-orders .act:has(.p) .ico { margin-top: -11px; font-size: .86em; }
@@ -229,6 +233,13 @@
         .g-hint { position: absolute; z-index: 10; left: 86px; padding: 8px 9px; background: var(--g-panel); border: 1.5px solid var(--g-edge); border-radius: var(--round); box-shadow: 0 3px 12px rgba(0, 0, 0, 0.22); }
         .g-card label.check { flex-direction: row; gap: 6px; align-items: center; grid-column: 1 / -1; }
 
+        /* a finger: a word under each sign, and room for it */
+        @media (pointer: coarse) {
+            .g-panels .g-orders { max-width: 372px; } .g-panels .g-orders .act { width: 66px; height: auto; min-height: 60px; flex-direction: column; justify-content: flex-start; gap: 3px; padding: 7px 1px 4px; box-sizing: border-box; font-size: calc(var(--icon) * .9); }
+            .g-orders .act .nm { display: block; max-width: 100%; font: 600 calc(var(--text) * .74)/1.05 system-ui, sans-serif; letter-spacing: -.02em; overflow-wrap: anywhere; } .g-orders .act .p { position: static; order: 2; font-size: calc(var(--text) * .74); }
+            .g-picked-panel .q { min-width: 44px; min-height: 44px; margin-right: 8px; } .g-picked-panel .q::after { content: '×'; position: absolute; right: 3px; top: 0; font: 700 calc(var(--text) * .9)/1 system-ui, sans-serif; color: var(--g-bad); }
+            .g-cancel, .g-confirm, .g-deselect { min-width: 52px; min-height: 48px; justify-content: center; } .g-idle, .g-boxbtn, .g-resetview, .g-hint { min-height: 44px; min-width: 44px; justify-content: center; }
+        }
         @media (pointer: coarse) { .g-guide-panel button { width: 38px; height: 36px; } .g-orders .act .k { display: none; } .g-hint { left: 194px; } }
         /* a tablet upright, a low window */
         @container game (max-width: 900px) or (max-height: 560px) {
