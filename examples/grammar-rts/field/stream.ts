@@ -221,11 +221,6 @@ export class Streams {
         return true
     }
 
-    /** The flowing ribbon remains visible when individual reed and stone meshes fall below a pixel. */
-    details(on: boolean) {
-        for (const o of this.root.children) if (o.name === 'Of the stream') o.visible = on
-    }
-
     clear() { this.courses.length = 0; for (const o of [...this.root.children] as Mesh[]) { o.removeFromParent(); if (o.name === 'Stream') o.geometry.dispose() } }
 
     /** one more; `fresh`: its water is only coming */
