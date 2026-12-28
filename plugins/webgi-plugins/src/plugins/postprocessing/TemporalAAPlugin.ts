@@ -18,6 +18,7 @@ import {
     PipelinePassPlugin,
     ProgressivePlugin,
     serialize,
+    Texture,
     ThreeViewer,
     uiConfig,
     UiObjectConfig,
@@ -25,11 +26,13 @@ import {
     uiToggle,
     uiVector,
     uniform,
+    UVMapping,
     ValOrFunc,
     Vector2,
     WebGLRenderTarget,
 } from 'threepipe'
 import {getShaders} from "../../utils/shaders";
+import {clearCameraJitter, halton, jitterCamera, unjitteredProjection} from '../../utils/cameraJitter'
 
 const passId = 'taa'
 type TemporalAAPassId = typeof passId
@@ -37,7 +40,9 @@ type TemporalAAPassId = typeof passId
 /**
  * Temporal Anti-Aliasing Plugin
  *
- * This plugin uses a temporal anti-aliasing pass to smooth out the final image when the camera or some mesh is moving
+ * This plugin uses a temporal anti-aliasing pass to smooth out the final image when the camera or some mesh is moving.
+ * The camera is moved by a part of a pixel in each of those frames ({@link jitter}), so edges and thin things get their
+ * samples from all over a pixel, also where nothing moves. A still image is smoothed by `SSAAPlugin`.
  * @category Plugins
  */
 export class TemporalAAPlugin
@@ -69,6 +74,34 @@ export class TemporalAAPlugin
         this._stableNoise = v
     }
 
+    /**
+     * Move the main camera by a part of a pixel in each frame that TAA smooths. Off, only what moves on the screen is
+     * smoothed: what stands still while something else moves stays jagged.
+     */
+    @uiToggle('Jitter')
+    @serialize()
+        jitter = true
+
+    /** How many different places in a pixel {@link jitter} takes, one after the other */
+    static readonly JitterSamples = 8
+
+    private _jitterFrame = 0
+    private _jitteredCamera?: ICamera
+    private _preRender = () => {
+        const v = this._viewer
+        // the frames that this plugin smooths (see _beforeRender); the later ones, of a still image, are SSAAPlugin's
+        if (!v || !this.jitter || this.isDisabled() || !this._pass?.enabled || v.renderManager.frameCount > 1) return
+        const camera = v.scene.mainCamera
+        if (camera.userData.disableJitter) return
+        const i = this._jitterFrame++ % TemporalAAPlugin.JitterSamples + 1, {renderSize, renderScale} = v.renderManager
+        jitterCamera(camera, halton(i, 2) - 0.5, halton(i, 3) - 0.5, renderSize.x * renderScale, renderSize.y * renderScale)
+        this._jitteredCamera = camera
+    }
+    private _postRender = () => {
+        if (this._jitteredCamera) clearCameraJitter(this._jitteredCamera)
+        this._jitteredCamera = undefined
+    }
+
     @uiConfig(undefined, {unwrapContents: true}) declare protected _pass?: TemporalAAPluginPass<TemporalAAPassId>
 
     private _gbufferUnpackExtension = undefined as MaterialExtension|undefined
@@ -86,8 +119,7 @@ export class TemporalAAPlugin
         if (!this._viewer) throw new Error('TemporalAAPlugin: viewer not set')
         if (!this._viewer.renderManager.gbufferTarget || !this._viewer.renderManager.gbufferUnpackExtension)
             throw new Error('TemporalAAPlugin: GBuffer target not created. GBufferPlugin is required.')
-        const applyOnBackground = !!this._viewer.renderManager.msaa
-        const t = new TemporalAAPluginPass(this.passId, ()=>this._viewer?.getPlugin(ProgressivePlugin)?.target, applyOnBackground)
+        const t = new TemporalAAPluginPass(this.passId, ()=>this._viewer?.getPlugin(ProgressivePlugin)?.target)
         return t
     }
 
@@ -98,12 +130,17 @@ export class TemporalAAPlugin
         this._gbufferUnpackExtensionChanged()
         viewer.renderManager.addEventListener('gbufferUnpackExtensionChanged', this._gbufferUnpackExtensionChanged)
         viewer.renderManager.addEventListener('resize', this._pass!.onSizeUpdate)
+        viewer.addEventListener('preRender', this._preRender)
+        viewer.addEventListener('postRender', this._postRender)
         // viewer.materialManager.registerMaterialExtension(this.materialExtension)
     }
 
     onRemove(viewer: ThreeViewer) {
         viewer.renderManager.removeEventListener('gbufferUnpackExtensionChanged', this._gbufferUnpackExtensionChanged)
         viewer.renderManager.removeEventListener('resize', this._pass!.onSizeUpdate)
+        viewer.removeEventListener('preRender', this._preRender)
+        viewer.removeEventListener('postRender', this._postRender)
+        this._postRender()
         super.onRemove(viewer)
         // viewer.materialManager.unregisterMaterialExtension(this.materialExtension)
     }
@@ -135,6 +172,10 @@ export class TemporalAAPlugin
         cam.updateShaderProperties(pass.material) // for cameraNearFar
 
         pass.updateCameraProperties(cam)
+
+        // an image behind the scene stays where it is on the screen; a sky turns with the camera
+        const background = scene.background as Texture | null
+        pass.backgroundFixed = !!background?.isTexture && background.mapping === UVMapping
 
         pass.target = v.getPlugin(ProgressivePlugin)!.target as any
         return true
@@ -197,7 +238,7 @@ export class TemporalAAPluginPass<Tid extends IPassID> extends ExtendedShaderPas
     public target: ValOrFunc<WebGLRenderTarget|undefined>
     public readonly passId: Tid
 
-    constructor(pid: Tid, target: ValOrFunc<WebGLRenderTarget|undefined>, applyOnBackground = false) {
+    constructor(pid: Tid, target: ValOrFunc<WebGLRenderTarget|undefined>) {
         super({
             vertexShader: CopyShader.vertexShader,
             fragmentShader: getShaders().temporalAA,
@@ -210,14 +251,12 @@ export class TemporalAAPluginPass<Tid extends IPassID> extends ExtendedShaderPas
                 currentProjectionViewMatrix: {value: new Matrix4()},
                 projection: {value: new Matrix4()},
                 inverseViewMatrix: {value: new Matrix4()},
-                jitterSample: {value: new Vector2()},
                 firstFrame: {value: true},
+                backgroundFixed: {value: false},
                 taaSplitX: {value: 0},
             },
             defines: {
                 ['QUALITY']: 1,
-                ['UNJITTER']: 0,
-                ['BACKGROUND_TAA']: applyOnBackground ? 1 : 0,
             },
 
         }, 'currentRT', 'previousRT')
@@ -233,6 +272,9 @@ export class TemporalAAPluginPass<Tid extends IPassID> extends ExtendedShaderPas
      * to switch with ssaa, for internal use only, dont set from outside
      */
     taaEnabled = true
+
+    /** The background is an image that does not move with the camera, set by the plugin */
+    set backgroundFixed(v: boolean) { this.uniforms.backgroundFixed.value = v }
 
     render(renderer: IWebGLRenderer, writeBuffer?: WebGLRenderTarget | null, readBuffer?: WebGLRenderTarget, deltaTime?: number, maskActive?: boolean) {
         if (!this.taaEnabled || !this.enabled) {
@@ -256,7 +298,7 @@ export class TemporalAAPluginPass<Tid extends IPassID> extends ExtendedShaderPas
 
     updateCameraProperties(camera?: Camera): void {
         if (!camera) return
-        this.uniforms.currentProjectionViewMatrix.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+        this.uniforms.currentProjectionViewMatrix.value.multiplyMatrices(unjitteredProjection(camera), camera.matrixWorldInverse)
         // this.uniforms.lastProjectionViewMatrix.value.copy(this.lastProjectionViewMatrix_)
         // this.uniforms.ProjectionMatrix.value.copy(this.projectionMatrix_)
         this.uniforms.inverseViewMatrix.value.copy(camera.matrixWorld)
