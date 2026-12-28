@@ -133,10 +133,12 @@ export interface PaletteOption extends Option {
     sky?: [string, string]
 }
 /** What every palette has beside its own: the green snake and dinosaur everyone knows, water. A palette of few colours
- *  (`few`) takes them from its hero instead */
-const KNOWN: [Role, string][] = [['snake', '#58b83a'], ['snakeB', '#3f9438'], ['dino', '#6fae48'], ['dinoB', '#4c8440'], ['water', '#2f8fb8'], ['glass', '#4c78a8']]
+ *  (`few`) takes them from its hero instead. A pipe has the leaves' greens in all of them */
+const KNOWN: [Role, string][] = [['snake', '#58b83a'], ['snakeB', '#3f9438'], ['dino', '#6fae48'], ['dinoB', '#4c8440'], ['water', '#2f8fb8'], ['glass', '#4c78a8'], ['pipe', ''], ['pipeB', '']]
 /** (where the green one would be lost on its ground) */
-const OWN: Record<string, Partial<Record<Role, string>>> = {cartridge: {snake: '#f0b428', snakeB: '#c83c28'}, lantern: {pickup: '#383838', snake: '#2c2c2c', snakeB: '#4c4c4c'}}
+const OWN: Record<string, Partial<Record<Role, string>>> = {
+    grey: {pickup: '#7a7a7a'}, white: {glass: '#6f9cc4'}, neon: {glass: '#16324c'},
+    cartridge: {snake: '#f0b428', snakeB: '#c83c28'}, lantern: {pickup: '#383838', snake: '#2c2c2c', snakeB: '#4c4c4c'}}
 const FEW = ['grey', 'lantern', 'white', 'neon', 'blueprint', 'news']
 /** The colours in the order of ROLES, up to `lamp`:
  *  ground soil path pathB rim block | blockB stone leaf leafB trunk hero | heroB skin enemy enemyB hazard pickup | accent white dark far cloud lamp */
@@ -144,7 +146,7 @@ function palette(id: string, name: string, note: string, ink: string, paper: str
     const list = colours.trim().split(/\s+/)
     const own = ROLES.slice(0, -KNOWN.length)
     if (list.length !== own.length) throw new Error(`Palette ${id} has ${list.length} colours, not ${own.length}`)
-    return {id, code: 'P', name, note, ink: '#' + ink, paper: '#' + paper, sky, colours: {...Object.fromEntries(own.map((r, i) => [r, '#' + list[i]])), ...Object.fromEntries(KNOWN.map(([r, c]) => [r, FEW.includes(id) ? '#' + list[own.indexOf(r === 'water' ? 'soil' : r === 'glass' ? 'dark' : r.endsWith('B') ? 'heroB' : 'hero')] : c])), ...OWN[id]} as Record<Role, string>}
+    return {id, code: 'P', name, note, ink: '#' + ink, paper: '#' + paper, sky, colours: {...Object.fromEntries(own.map((r, i) => [r, '#' + list[i]])), ...Object.fromEntries(KNOWN.map(([r, c]) => [r, r.startsWith('pipe') ? '#' + list[own.indexOf(r === 'pipe' ? 'leaf' : 'leafB')] : FEW.includes(id) ? '#' + list[own.indexOf(r === 'water' ? 'soil' : r === 'glass' ? 'dark' : r.endsWith('B') ? 'heroB' : 'hero')] : c])), ...OWN[id]} as Record<Role, string>}
 }
 export const PALETTES: PaletteOption[] = [
     palette('grey', 'Grey study', 'No colour: judge shape, light and contrast alone', '222222', 'e4e4e4', `
@@ -152,13 +154,13 @@ export const PALETTES: PaletteOption[] = [
     palette('emerald', 'Emerald and lilac', 'Emerald grass, warm earth, lilac stone, small pure accents', '2c2a3c', 'efe6f2', `
         4f9a4a 8a5c40 cf9a68 c08a5a efe2cc c4553c  a8664c 8c86a4 3f8f3e 2b7a55 8a6248 d8392c  2f5fc0 f6c9a0 d8503c f4dcb8 e0364f ffcf33  f27f66 fff6e6 2c2a3c 7fb59a ffffff ffd98a`, ['#3f8ae0', '#cfe6ff']),
     palette('white', 'White and one red', 'Almost everything white. Red only for what matters', '1d3a5c', 'ffffff', `
-        f1f4f7 dbe3ea fbfcfd dde6ee ffffff f6f8fa  e6ecf1 eef2f5 f4f7f9 e8eef2 e2e8ed e8231c  b3140f ffe9dc 22303c 5a6b78 ff7a00 ffc400  e8231c ffffff 1c2a36 e2ecf4 ffffff ffe9a0`, ['#0b74d6', '#9fdcff']),
+        d4dbe2 b8c4d0 eef1f4 d3dce5 f4f6f8 e4442c  c9d2da dfe5ea e4eaee d3dce3 aab6c2 e8231c  2c3e54 ffd9c0 34485c e6ebf0 ff7a00 ffc400  e8231c f4f6f8 3a4854 cfdeea ffffff ffe9a0`, ['#0b74d6', '#9fdcff']),
     palette('cartridge', 'Cartridge', 'Strong primary colours, a little muddy', '20182c', 'c8d8e8', `
         3f9a34 9a6432 68b83e 5cab38 c8a060 b85c30  a04c28 a89c90 3a8c3a 2c7440 7c5230 d83028  2848b0 f0b888 8c4c28 e0b888 e03040 f8c820  e84898 f8f0e0 281c18 6aa878 f8f8ff f8d870`, ['#3c78e0', '#a8d0f8']),
     palette('sunbaked', 'Sunbaked', 'Dry grass, asphalt, dusty walls, one teal', '1c1a22', 'd8c8ac', `
         a0965c 8c6848 8a8783 807d79 cbb692 b98860  a5744f a89c8c 627a42 4c6438 6d5441 b8392c  34507c c58c63 7c2f2a c8a888 d8542c f0b040  1f9aa8 ece2ce 24222a 9488ac f4e4d0 ffd08a`),
     palette('neon', 'Black, red and cyan', 'Nearly black, then red, cyan and a little gold', '05060a', '0b0c14', `
-        1a1e30 12141f 343a58 2a2f4a 4a5178 3c2850  54285c 2c3350 0f4d55 123c58 2a2030 f2e52e  20222f e0a080 ff2348 4a1030 ff2348 ffc02e  12dcff cfe0ff 06070c 1b1d36 3a2446 ff3560`),
+        1a1e30 12141f 4c5468 3a4254 16a8c4 a82438  341828 3a4258 0f4d55 123c58 2a2030 f2e52e  2c3650 e0a080 ff2348 d8c8c0 ff2348 ffc02e  12dcff a4b0cc 06070c 151a2a 2a2436 ffb468`),
     palette('juicy', 'Juicy', 'Bright greens, orange roofs, warm paths', '4a2c1a', 'fff2d8', `
         79c23e b5793f ecc684 e0b574 f6ecd6 f28a34  de6c26 d2c8b4 4fb038 38944a 9b6a3e e2392c  2a6cc8 ffd0a4 e2463a ffe2b8 e83048 ffd028  ff6fa0 fffaf0 3a2820 8ccc74 ffffff ffe08a`, ['#3aa0ee', '#c8ecff']),
     palette('harbour', 'Harbour', 'Teal sea and sky, and every house another colour', '24424a', 'bfe3dc', `
@@ -176,7 +178,7 @@ export const PALETTES: PaletteOption[] = [
     palette('toybox', 'Toy box', 'Red, blue, yellow, green, straight from the mould', '14161c', 'f4f4f0', `
         22a848 8a5a30 f6f6f2 e8e8e4 f8c810 e02820  b81c18 a8acb4 18a040 0c8038 8a5428 e02820  1c64d8 ffcc98 e02820 f8c810 ff7010 ffd010  ff5aa0 ffffff 14161c 58b8e8 ffffff fff0a0`, ['#48b0f0', '#d8f0ff']),
     palette('lantern', 'Lantern', 'Greys far apart, for few colours: what matters is nearly white or nearly black', '000000', '000000', `
-        5a5a5a 4c4c4c b4b4b4 a4a4a4 c8c8c8 d0d0d0  4a4a4a 8c8c8c 767676 5e5e5e 6a6a6a f0f0f0  383838 ffffff 5c5c5c f4f4f4 cccccc f4f4f4  dcdcdc ffffff 101010 3c3c3c 303030 ffffff`),
+        5a5a5a 4c4c4c b4b4b4 a4a4a4 c8c8c8 e0e0e0  3a3a3a 585858 767676 5e5e5e 6a6a6a f0f0f0  383838 ffffff 5c5c5c f4f4f4 cccccc f4f4f4  dcdcdc ffffff 101010 3c3c3c 303030 ffffff`),
     palette('blueprint', 'Blueprint', 'White lines on blue', 'e4eeff', '1d4f9f', `
         1d4f9f 1a4892 2458a8 2054a4 2a60b0 2c62b4  2860b0 2458a8 2a62b4 2458a8 2054a4 5a8ad0  4a7ac4 6a98dc 3a70c0 2c62b4 6a98dc 9cc0f4  7aa8e8 88b4f0 12386f 1f54a6 2458a8 cfe2ff`, ['#1d4f9f', '#1d4f9f']),
     palette('news', 'Ink on newsprint', 'Black ink, cream paper, one red', '17120f', 'f3e9d2', `
@@ -217,14 +219,14 @@ export const LIGHTS: LightOption[] = [
     {id: 'shafts', code: 'T2', name: 'Light through leaves', note: 'Soft green light, pale shafts between the trees', sun: {az: 140, up: 46, colour: '#fff2c4', power: 6, soft: 4}, fill: {sky: '#c4e0c8', ground: '#7c8c60', power: 1.0, around: 0.2}, shade: {colour: '#5c9080', k: 0.6}, sky: {top: '#40604c', low: '#a4c098', glow: '#fff8d0'}, haze: {colour: '#7c9c84', from: 0.4, over: 3, most: 0.85}, lamps: 0.3, leaves: {k: 0.8, size: 2.2, pool: 6}, rays: {colour: '#fff4c8', k: 0.5}, air: 'petals'},
     {id: 'beam', code: 'T7', name: 'One beam', note: 'Darkness, and one hard beam from above on the one who plays', sun: {az: 100, up: 66, colour: '#ffffff', power: 5, soft: 0.8}, fill: {sky: '#8090a0', ground: '#404850', power: 0.5, around: 0}, shade: {colour: '#808890', k: 0}, sky: {top: '#000000', low: '#000000', glow: '#000000'}, haze: {colour: '#000000', from: 0.6, over: 5, most: 0.7}, lamps: 1.2, leaves: {k: 1, size: 60, pool: 4.2}, beam: {colour: '#ffffff', k: 0.62}},
     {id: 'noon', code: 'T1', name: 'Clear midday', note: 'A strong, nearly white sun; shade turns violet-blue', day: true, sun: {az: 128, up: 48, colour: '#fff3e2', power: 5, soft: 2.5}, fill: {sky: '#b4c0ff', ground: '#a89cd8', power: 1.35, around: 0.25}, shade: {colour: '#8a86ee', k: 0.75}, sky: {top: '#3f8ae0', low: '#cfe6ff', glow: '#fff4dc'}, haze: {colour: '#c4dcff', from: 0.8, over: 5, most: 0.7}, lamps: 0.1},
-    {id: 'hard', code: 'T1', name: 'Hard blue midday', note: 'White sun, sharp-edged pure blue shadows', day: true, sun: {az: 140, up: 50, colour: '#fffaf2', power: 6.5, soft: 0.6}, fill: {sky: '#c4e0ff', ground: '#f0f4f8', power: 1.5, around: 0.2}, shade: {colour: '#3f8cf0', k: 1}, sky: {top: '#0b74d6', low: '#9fdcff', glow: '#ffffff'}, haze: {colour: '#bfe6ff', from: 2.2, over: 7, most: 0.6}, lamps: 0},
+    {id: 'hard', code: 'T1', name: 'Hard blue midday', note: 'White sun, sharp-edged pure blue shadows', day: true, sun: {az: 140, up: 50, colour: '#fffaf2', power: 3.7, soft: 0.6}, fill: {sky: '#c4e0ff', ground: '#dce6f0', power: 1.15, around: 0.15}, shade: {colour: '#3f8cf0', k: 1}, sky: {top: '#0b74d6', low: '#9fdcff', glow: '#ffffff'}, haze: {colour: '#bfe6ff', from: 2.2, over: 7, most: 0.6}, lamps: 0},
     {id: 'soft', code: 'T2', name: 'Bright and soft', note: 'High-key: gentle sun, light shadows', day: true, sun: {az: 120, up: 55, colour: '#fff6e6', power: 3, soft: 6}, fill: {sky: '#dce8ff', ground: '#cfc6c8', power: 1.55, around: 0.3}, shade: {colour: '#a49cf0', k: 0.5}, sky: {top: '#6fb6f0', low: '#e8f5ff', glow: '#ffffff'}, haze: {colour: '#e4f0fa', from: 1.1, over: 6, most: 0.7}, lamps: 0.1},
     {id: 'overcast', code: 'T3', name: 'Overcast', note: 'No sun to be seen, almost no shadows', sun: {az: 110, up: 70, colour: '#f0f4f8', power: 0.9, soft: 10}, fill: {sky: '#dfe6ec', ground: '#a8a498', power: 2.6, around: 0.55}, shade: {colour: '#a8b4c0', k: 0.15}, sky: {top: '#a4b4c0', low: '#dbe2e4', glow: '#e8ecec'}, haze: {colour: '#ccd4d6', from: 0.5, over: 4, most: 0.85}, lamps: 0.3},
     {id: 'golden', code: 'T4', name: 'Golden hour', note: 'Low orange sun, long violet shadows, warm haze', sun: {az: 155, up: 19, colour: '#ffb468', power: 6, soft: 3}, fill: {sky: '#98a4e4', ground: '#c89878', power: 1.25, around: 0.4}, shade: {colour: '#6c62c8', k: 0.6}, sky: {top: '#5c90cc', low: '#ffd8a4', glow: '#ffb050'}, haze: {colour: '#f8c896', from: 0.7, over: 5, most: 0.82}, lamps: 0.6},
     {id: 'sunset', code: 'T5', name: 'Sunset', note: 'The sun nearly down, orange to red', sun: {az: 34, up: 16, colour: '#ff8240', power: 8, soft: 3}, fill: {sky: '#7c70d0', ground: '#b05c6c', power: 1.15, around: 0.4}, shade: {colour: '#5044a8', k: 0.65}, sky: {top: '#34306c', low: '#ff8c58', glow: '#ffd070'}, haze: {colour: '#ec7f62', from: 1.1, over: 5.5, most: 0.82}, lamps: 1},
     {id: 'mist', code: 'T6', name: 'Mist', note: 'Far things go; what is near stands alone', sun: {az: 100, up: 60, colour: '#f4f0e4', power: 1.1, soft: 9}, fill: {sky: '#dce8e8', ground: '#a4b0ac', power: 2.2, around: 0.4}, shade: {colour: '#90a8ac', k: 0.3}, sky: {top: '#c0d0d0', low: '#dce6e2', glow: '#f4f4ec'}, haze: {colour: '#d4e0dc', from: 0.02, over: 1.1, most: 1}, lamps: 0.8},
     {id: 'night', code: 'T7', name: 'Moonlight', note: 'Blue and dark; lit windows become the focus', sun: {az: 130, up: 50, colour: '#a0bcff', power: 2.6, soft: 2}, fill: {sky: '#4460c8', ground: '#2c3470', power: 0.7, around: 0.35}, shade: {colour: '#3444b0', k: 0.6}, sky: {top: '#060a24', low: '#26386c', glow: '#8ca4e0', stars: true}, haze: {colour: '#22346c', from: 1.2, over: 6, most: 0.8}, lamps: 4},
-    {id: 'signs', code: 'T7', name: 'City night', note: 'Red and cyan light from signs, a smoggy glowing sky', sun: {az: 25, up: 32, colour: '#ff4a78', power: 7, soft: 4}, fill: {sky: '#28b4d8', ground: '#c02860', power: 3.4, around: 3}, shade: {colour: '#1c4c98', k: 0.5}, sky: {top: '#0a0a1c', low: '#7c2040', glow: '#ff5060'}, haze: {colour: '#4a1638', from: 0.5, over: 3.4, most: 0.9}, lamps: 2.6, air: 'rain'},
+    {id: 'signs', code: 'T7', name: 'City night', note: 'Red and cyan light from signs, a smoggy glowing sky', sun: {az: 25, up: 32, colour: '#ff5a68', power: 5, soft: 4}, fill: {sky: '#3cc4e4', ground: '#a83050', power: 3.4, around: 1.1}, shade: {colour: '#2460a0', k: 0.6}, sky: {top: '#0c1224', low: '#4c2a48', glow: '#ff7a70'}, haze: {colour: '#33213c', from: 0.7, over: 3.4, most: 0.88}, lamps: 1.7, air: 'rain'},
     {id: 'fogwall', code: 'T6', name: 'Fog wall', note: 'Plain day, and then a wall of fog that hides the distance', day: true, sun: {az: 120, up: 60, colour: '#ffffff', power: 3.4, soft: 0.5}, fill: {sky: '#d8e0f0', ground: '#a8a090', power: 1.7, around: 0}, shade: {colour: '#7880a8', k: 0.2}, sky: {top: '#5c90e0', low: '#a8c8f0', glow: '#c8dcf4'}, haze: {colour: '#a8c8f0', from: 0.12, over: 0.75, most: 1}, lamps: 0.2},
     {id: 'brown', code: 'T8', name: 'Brown filmic', note: 'What to avoid: yellow sun, weak sky, brown shadows, haze like dust', sun: {az: 150, up: 30, colour: '#ffc878', power: 4, soft: 3}, fill: {sky: '#a89070', ground: '#5c4830', power: 0.7, around: 0.1}, shade: {colour: '#6c5030', k: 0.7}, sky: {top: '#a89470', low: '#d8c090', glow: '#ffe0a0'}, haze: {colour: '#c4a874', from: 0.2, over: 3, most: 0.85}, lamps: 0.4},
 ]
@@ -281,7 +283,7 @@ export const EFFECTS: EffectsOption[] = [
     effects('console', 'dots', 'Old console', '240 lines, few colours, dither, a soft tube', {curve: 'none', dots: 240, levels: 24, dither: 1, scan: 0.12, saturation: 1.1}),
     effects('sprites', 'dots', 'Pixel art', '180 lines, few colours, a dark line one dot wide', {curve: 'none', dots: 180, levels: 10, dither: 0.35, line: 1, lineK: 0.8, saturation: 1.1}),
     effects('pocket', 'dots', 'Pocket screen', '144 lines in four greens', {curve: 'none', dots: 144, levels: 4, dither: 0.75, contrast: 1.2, ramp: ['#1a2e16', '#3f6a34', '#8aa83c', '#c4d264'], line: 1, lineK: 0.7}),
-    effects('onebit', 'dots', 'One bit', 'Two colours: lines first, all shade by dots', {curve: 'none', dots: 432, levels: 2, dither: 1, contrast: 1, ramp: ['#2e2a14', '#d9fbf4'], line: 1, lineK: 1, turned: true}),
+    effects('onebit', 'dots', 'One bit', 'Two colours: lines first, all shade by dots', {curve: 'none', dots: 432, levels: 2, dither: 0.62, contrast: 1, ramp: ['#2e2a14', '#d9fbf4'], line: 1, lineK: 1, turned: true}),
     effects('craft', 'E4', 'Craft table', 'Paper grain, a shallow lens, a soft dark corner', {exposure: 1.04, blur: 0.8, paper: 0.45, vignette: 0.35, glow: [0.08, 1]}),
 ]
 
@@ -343,10 +345,10 @@ const preset = (id: string, name: string, after: string, signature: string, laye
 // The layers in order:                                            set view shape palette surface light transport effects motion
 export const PRESETS: Preset[] = [
     preset('miniature', 'Painted miniature', 'Tiny Delivery', 'Violet-blue shade. Blurred edges, like a model. Painted light on real things', 'glade diorama tidy emerald painted pool corners miniature smooth'),
-    preset('whitecity', 'White city', 'Mirror’s Edge', 'Almost everything is white. One pure colour. Hard blue shadows', 'city high blocks white clean hard corners crisp smooth'),
+    preset('whitecity', 'White city', 'Mirror’s Edge', 'Almost everything is white. One pure colour. Hard blue shadows', 'city high tidy white clean hard corners crisp smooth'),
     preset('cartridge', 'Cartridge', 'Nintendo 64 games', 'Stretched, blurry textures on few triangles. Fog hides the distance', 'garden front retro cartridge stretched fogwall direct console old'),
     preset('goldencoast', 'Golden coast', 'Grand Theft Auto V', 'Low orange sun. Dusty real surfaces. Film-poster contrast', 'coast front tidy sunbaked scanned golden corners poster smooth'),
-    preset('neon', 'Neon rain', 'Cyberpunk 2077', 'Red neon edges on black. Smoggy, glowing sky. Shiny dark surfaces', 'city front blocks neon wet signs corners signs smooth'),
+    preset('neon', 'Neon rain', 'Cyberpunk 2077', 'Red neon edges on black. Smoggy, glowing sky. Shiny dark surfaces', 'city front tidy neon wet signs corners signs smooth'),
     preset('market', 'Market town', 'Anno 1800', 'Warm sun on dark greens. Red and cream walls. Detail everywhere', 'village iso tidy market scanned noon corners crisp smooth'),
     preset('oak', 'Mud and oak', 'Kingdom Come: Deliverance', 'Looks like a holiday photo. Nothing prettified. Cloudy, even light', 'village front tidy mud scanned overcast corners photo smooth'),
     preset('postcard', 'Postcard', 'Tropico 6', 'Cream-white buildings. Lavender shadows. A holiday', 'coast high tidy postcard clean soft corners dreamy smooth'),

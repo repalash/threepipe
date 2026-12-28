@@ -6,7 +6,7 @@ import {BloomPlugin, DepthOfFieldPlugin, SSGIPlugin} from '@threepipe/webgi-plug
 import type {Frame, Slot, Thing} from './games/index.js'
 import {hash} from './games/types.js'
 import {BASE, EVEN, type LightOption, type Look, option, type Tune, type ViewOption} from './looks.js'
-import {FILLS, MODELS, type Role, ROLES} from './models.js'
+import {FILLS, type Model, MODELS, type Role, ROLES} from './models.js'
 import {lip, TILE, turf} from './plants.js'
 import {PicturePlugin} from './picture.js'
 import {loadPhotos, lookMaterial, setSurface, U} from './shade.js'
@@ -19,6 +19,8 @@ const DEEP = 12 // metres one "depth of the scene" is, for haze and blur
 const luminance = (c: Color) => c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722
 const rad = Math.PI / 180
 
+/** Who leans into a run */
+const LEANS = new Set(['hero', 'lizard'])
 const drawn = new Map<string, ReturnType<typeof option<'shape'>>>()
 /** A look's shape. One with outlines has solid crowns and bare land: a line round every blade would be all line */
 function shapeOf(look: Look) {
@@ -185,7 +187,6 @@ export class Stage {
     }
 
     private _m = new Matrix4()
-    private _j = new Matrix4()
     private _t = new Matrix4()
     private _q = new Quaternion()
     private _e = new Euler()
@@ -198,8 +199,8 @@ export class Stage {
         this._picNo = picture
         U.lookTime.value = this.time
         for (const r of this._rows.values()) r.n = 0
-        const front = !this._board && (look.view === 'front' || look.view === 'diorama'), lands: Thing[] = []
-        for (let t of [...things, ...this._air(frame)]) {
+        const front = !this._board && (look.view === 'front' || look.view === 'diorama'), blurred = option('effects', look.effects).fx.blur > 0, lands: Thing[] = []
+        for (let t of [...things, ...set.water && !this._board ? this._bank(frame) : [], ...this._air(frame)]) {
             let name = t.m
             if (set.deep && t.still) {
                 // on a roof: the land and its towers lie below, and nothing else stands behind
@@ -207,6 +208,7 @@ export class Stage {
                 if (name === 'field' || name === '@back' || name === '@far') t = {...t, y: t.y - set.deep + (name === '@back' ? hash(t.seed ?? 0, 51) * 7 : 0), s: name === '@back' ? 1.5 : t.s}
                 else if (off && name !== '@sky') continue
             }
+            if (set.deep && name.startsWith('ground')) name = name.replace('ground', 'deck')
             if (set.tall && (name === '@tall' || name === '@back') && typeof t.s === 'number') t = {...t, s: t.s * set.tall}
             if (name.startsWith('ground') && shape.grass && set.grass) for (const side of [1, -1]) {
                 const n = Math.floor(hash(t.seed ?? 0, 13 + side) * 3), row = this._row('turf', 'lip' + n, this._turf.lip[n], true), i = row.n++
@@ -218,7 +220,9 @@ export class Stage {
                 if (set.water && t.z > 0 && !this._board) { this._lay('water', {...t, m: 'water', y: -1.25, z: 30}); continue }
                 lands.push(t)
             }
-            if (name === '@near' && !front) continue
+            if (name === '@near' && !(front && blurred)) continue
+            // (nothing stands in a board's rim)
+            if (this._board && frame.clear && name[0] === '@' && Math.abs(t.x) < frame.clear[0] + 1.3 && Math.abs(t.z) < frame.clear[1] + 1.3) continue
             // (what is well out of the picture to either side)
             if (front && t.still && name !== 'field' && Math.abs(t.x - frame.focus[0]) > 13 + Math.max(0, -t.z) * 0.75) continue
             if (set.bare && (name === '@far' || name === '@sky' || name[0] === '@' && t.z < -9)) continue
@@ -245,7 +249,7 @@ export class Stage {
         if (name === 'water') this._place(t, 0, 0)
         for (const [joint, g] of buildModel(name, model, shape.id, shape)) {
             const plant = joint === LEAVES, row = this._row(name, joint, g, plant), i = row.n++
-            const m = joint && !plant && model.joints ? this._limb(joint, model.joints[joint], t, swing) : this._m
+            const m = joint && !plant && model.joints ? this._limb(joint, model, t, swing) : this._m
             m.toArray(row.mesh.instanceMatrix.array, i * 16)
             row.thing.setXYZW(i, t.seed ?? 0, t.still ? 1 : 0, t.flash ?? 0, 0)
         }
@@ -263,6 +267,17 @@ export class Stage {
             this._m.toArray(row.mesh.instanceMatrix.array, at * 16)
             row.thing.setXYZW(at, 0, 1, 0, 0)
         }
+    }
+    /** Stones and reeds in the stream, along the wall's foot and in the gaps (where there is ground they are inside it) */
+    private _bank(f: Frame): Thing[] {
+        const out: Thing[] = []
+        for (let i = Math.floor(f.focus[0]) - 13; i < f.focus[0] + 14; i++) {
+            const k = hash(i, 61)
+            if (k < 0.42) out.push({m: 'rock', x: i + hash(i, 62) * 0.8, y: -1.42, z: 1.75 + hash(i, 63) * 1.5, yaw: hash(i, 64) * 6.3, s: 0.45 + hash(i, 65) * 0.65, seed: i, still: true})
+            if (k > 0.3 && k < 0.62) out.push({m: 'reed', x: i + 0.4 + hash(i, 66) * 0.5, y: -1.3, z: 1.7 + hash(i, 67) * 0.4, yaw: hash(i, 68) * 6.3, s: 0.6 + hash(i, 69) * 0.4, seed: i, still: true})
+            if (hash(i, 70) < 0.5) out.push({m: 'rock', x: i + 0.2, y: -1.42, z: -1 + hash(i, 71) * 2, yaw: hash(i, 72) * 6.3, s: 0.5 + hash(i, 73) * 0.4, seed: i + 5, still: true})
+        }
+        return out
     }
     /** What drifts or falls through the picture: each its own way, round and round */
     private _air(f: Frame): Thing[] {
@@ -289,21 +304,22 @@ export class Stage {
         if (k) { v.y *= 1 + k; const w = 1 / Math.sqrt(1 + Math.max(-0.75, k)); v.x *= w; v.z *= w }
         if (t.pose === 'duck') { v.y *= 0.56; v.x *= 1.25 }
         const h = (n: number) => boil ? (hash(this._picNo * 7 + n, (t.seed ?? 0) + n) - 0.5) * boil : 0
-        this._e.set(h(1) * 0.07, (t.yaw ?? 0) + h(2) * 0.09, t.pose === 'flat' ? 0.7 : h(3) * 0.07, 'YXZ')
+        this._e.set(h(1) * 0.07, (t.yaw ?? 0) + h(2) * 0.09, t.pose === 'flat' ? 0.7 : h(3) * 0.07 - (LEANS.has(t.m) ? t.pose === 'run' ? 0.16 : t.pose === 'air' ? 0.1 : 0 : 0), 'YXZ')
         this._m.compose(this._w.set(t.x + h(4) * 0.03, t.y, t.z + h(5) * 0.03), this._q.setFromEuler(this._e), v)
     }
-    private _limb(joint: string, at: [number, number, number], t: Thing, swing: number) {
-        const right = joint.endsWith('R'), beat = Math.sin((t.t ?? 0) * Math.PI + (right ? Math.PI : 0))
+    private _limb(joint: string, model: Model, t: Thing, swing: number): Matrix4 {
+        const right = joint.endsWith('R'), beat = (t.t ?? 0) * Math.PI + (right ? Math.PI : 0), at = model.joints![joint], on = model.hangs?.[joint]
         const run = t.pose === 'run' || t.pose === 'duck', air = t.pose === 'air' || t.pose === 'flat'
         let x = 0, y = 0, z = 0
-        if (joint.startsWith('leg')) z = run ? beat * 0.85 * swing : air ? right ? -0.6 : 0.75 : 0
-        else if (joint.startsWith('arm')) z = run ? -beat * 0.8 * swing : air ? right ? 2.7 : -0.8 : Math.sin((t.t ?? 0) * 2.2) * 0.06
-        else if (joint.startsWith('wing')) x = (right ? 1 : -1) * Math.sin((t.t ?? 0) * 1.6) * 0.75 * swing
+        if (joint.startsWith('leg')) z = run ? Math.sin(beat) * (model.hangs ? 1.05 : 0.85) * swing : air ? model.hangs ? right ? 1.35 : -0.55 : right ? -0.6 : 0.75 : 0
+        // (a knee bends one way only: as the leg comes forward)
+        else if (joint.startsWith('shin')) z = run ? -(0.2 + 0.95 * Math.max(0, Math.cos(beat))) * swing : air ? right ? -1.25 : -0.95 : 0
+        else if (joint.startsWith('arm')) z = run ? -Math.sin(beat) * 0.95 * swing : air ? right === !model.hangs ? 2.7 : model.hangs && !right ? 1.05 : -0.9 : Math.sin((t.t ?? 0) * 2.2) * 0.06
+        else if (joint.startsWith('wing')) x = (right ? 1 : -1) * (Math.sin((t.t ?? 0) * 1.6) * 0.5 - 0.12) * swing
         else if (joint === 'body') z = -(t.t ?? 0)
         else if (joint === 'cloth') y = Math.sin((t.t ?? 0) * 3) * 0.22 * swing
-        this._j.makeRotationFromEuler(this._e.set(x, y, z)).setPosition(...at)
-        this._j.multiply(this._t.makeTranslation(-at[0], -at[1], -at[2]))
-        return this._j.premultiply(this._m)
+        const own = new Matrix4().makeRotationFromEuler(this._e.set(x, y, z)).setPosition(...at).multiply(this._t.makeTranslation(-at[0], -at[1], -at[2]))
+        return own.premultiply(on ? this._limb(on, model, t, swing) : this._m)
     }
 
     // ── the camera ───────────────────────────────────────────────────────────────────────────────────────────────────

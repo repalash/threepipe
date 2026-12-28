@@ -7,7 +7,7 @@ import {hash, type Slot} from './games/types.js'
 export const ROLES = [
     'ground', 'soil', 'path', 'pathB', 'rim', 'block', 'blockB', 'stone', 'leaf', 'leafB', 'trunk', 'hero',
     'heroB', 'skin', 'enemy', 'enemyB', 'hazard', 'pickup', 'accent', 'white', 'dark', 'far', 'cloud', 'lamp',
-    'snake', 'snakeB', 'dino', 'dinoB', 'water', 'glass',
+    'snake', 'snakeB', 'dino', 'dinoB', 'water', 'glass', 'pipe', 'pipeB',
 ] as const
 export type Role = typeof ROLES[number]
 type V3 = [number, number, number]
@@ -26,6 +26,8 @@ export interface Model {
     parts: Part[]
     /** where each joint turns */
     joints?: Record<string, V3>
+    /** a joint that hangs on another: a shin on its thigh */
+    hangs?: Record<string, string>
     /** a piece that must meet its neighbour: never puffed up, bent or cut into voxels */
     tile?: boolean
     /** parts of one colour run into each other, as from one piece (soft.ts): how far, in tiles */
@@ -59,8 +61,11 @@ const bricks = (): Part[] => [box('blockB', [0.95, 0.97, 0.95], [0, 0.5, 0]), ..
 const laid = (seed: number): Part[] => {
     const out: Part[] = []
     let y = -0.43
-    for (let row = 0; y > -2.7; row++) {
-        const high = 0.4 + 0.5 * hash(seed, row), whole = hash(seed, row + 20) < 0.3, cut = whole ? 0.5 : 0.3 + 0.4 * hash(seed, row + 40)
+    // (every one ends at the same foot)
+    for (let row = 0; y > -2.99; row++) {
+        let high = 0.4 + 0.5 * hash(seed, row)
+        if (y - high < -2.65) high = y + 3
+        const whole = hash(seed, row + 20) < 0.3, cut = whole ? 0.5 : 0.3 + 0.4 * hash(seed, row + 40)
         for (const [a, b] of whole ? [[-0.5, 0.5]] : [[-0.5, cut - 0.5], [cut - 0.5, 0.5]]) {
             const k = seed * 13 + row * 5 + a
             out.push(box('stone', [b - a - 0.03, high - 0.03, 0.94 + 0.12 * hash(k, 3)], [(a + b) / 2, y - high / 2, 0], {r: [0, 0, (hash(k, 7) - 0.5) * 0.12]}))
@@ -70,13 +75,27 @@ const laid = (seed: number): Part[] => {
     return out
 }
 
-function tower(w: number, h: number, c: Role, seed: number): Model {
-    const parts = [box(c, [w, h, w], [0, h / 2, 0]), box('rim', [w * 1.06, 0.16, w * 1.06], [0, h, 0]), box('stone', [w * 0.35, 0.5, w * 0.35], [w * 0.12, h + 0.3, 0])]
-    // a band of glass a floor, some of its panes lit; on all four sides
-    for (let y = 0; y < Math.floor(h / 0.8) - 1; y++) for (let side = 0; side < 4; side++) for (let x = 0; x < 3; x++) {
-        const u = (x - 1) * w * 0.3, lit: Role = hash(seed + y * 7 + x + side * 31) < 0.22 ? 'lamp' : 'glass', out = (side % 2 ? -1 : 1) * (w / 2 + 0.005)
-        parts.push(side > 1 ? box(lit, [0.05, 0.44, w * 0.25], [out, 0.85 + y * 0.8, u]) : box(lit, [w * 0.25, 0.44, 0.05], [u, 0.85 + y * 0.8, out]))
+/** What stands on a roof: air units, a water tank on legs, a mast with its light */
+const roof = (kind: number, w: number, h: number): Part[] => kind === 0 ? [box('stone', [w * 0.35, 0.5, w * 0.35], [w * 0.16, h + 0.3, -w * 0.1]), box('white', [w * 0.22, 0.3, w * 0.26], [-w * 0.24, h + 0.22, w * 0.18]), tube('dark', [w * 0.16, 0.06, w * 0.16], [-w * 0.24, h + 0.4, w * 0.18])]
+    : kind === 1 ? [...[[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([x, z]) => box('dark', [0.07, 0.6, 0.07], [x * w * 0.17, h + 0.36, z * w * 0.17])), tube('trunk', [w * 0.52, 0.85, w * 0.52], [0, h + 1.05, 0]), cone('blockB', [w * 0.6, 0.4, w * 0.6], [0, h + 1.66, 0])]
+        : [box('stone', [w * 0.4, 0.4, w * 0.4], [0, h + 0.26, 0]), tube('dark', [0.09, 1.9, 0.09], [0, h + 1.3, 0]), box('dark', [0.5, 0.05, 0.05], [0, h + 1.5, 0]), box('dark', [0.34, 0.05, 0.05], [0, h + 1.8, 0]), ball('hazard', [0.18, 0.18, 0.18], [0, h + 2.3, 0])]
+function tower(w: number, h: number, c: Role, seed: number, step = 0): Model {
+    const parts = [box(c, [w, h, w], [0, h / 2, 0]), box('rim', [w * 1.06, 0.16, w * 1.06], [0, h, 0]), box('dark', [w * 0.94, 0.04, w * 0.94], [0, h + 0.09, 0])]
+    // (a narrower part on top of some)
+    if (step) parts.push(box(c, [w * 0.64, step, w * 0.64], [0, h + step / 2, 0]), box('rim', [w * 0.7, 0.14, w * 0.7], [0, h + step, 0]))
+    parts.push(...roof(seed % 3, step ? w * 0.6 : w, h + step))
+    // a floor's band of glass between two ledges, some of its panes lit; on all four sides
+    const floors = Math.floor(h / 0.8) - 1
+    for (let y = 0; y < floors; y++) {
+        const at = 0.85 + y * 0.8
+        parts.push(box(c, [w * 1.03, 0.07, w * 1.03], [0, at - 0.28, 0]))
+        for (let side = 0; side < 4; side++) for (let x = 0; x < 3; x++) {
+            const u = (x - 1) * w * 0.3, lit: Role = hash(seed + y * 7 + x + side * 31) < 0.18 ? 'lamp' : 'glass', out = (side % 2 ? -1 : 1) * (w / 2 + 0.005)
+            parts.push(side > 1 ? box(lit, [0.05, 0.44, w * 0.25], [out, at, u]) : box(lit, [w * 0.25, 0.44, 0.05], [u, at, out]))
+        }
     }
+    // a sign hung on its corner
+    if (seed % 2) parts.push(box('accent', [0.12, Math.min(2.2, h * 0.34), 0.62], [w / 2 + 0.1, h * 0.62, w * 0.24]), box('white', [0.14, Math.min(1.5, h * 0.22), 0.2], [w / 2 + 0.1, h * 0.62, w * 0.24]))
     return {parts, tile: true}
 }
 function house(c: Role, w = 2.2): Model {
@@ -99,6 +118,10 @@ export const MODELS: Record<string, Model> = {
     ground: {tile: true, parts: [box('path', [1, 0.42, 1], [0, -0.21, 0], {flush: true}), box('soil', [1, 2.6, 0.9], [0, -1.7, 0]), ...laid(1)]},
     groundB: {tile: true, parts: [box('path', [1, 0.42, 1], [0, -0.21, 0], {flush: true}), box('soil', [1, 2.6, 0.9], [0, -1.7, 0]), ...laid(5)]},
     groundC: {tile: true, parts: [box('path', [1, 0.42, 1], [0, -0.21, 0], {flush: true}), box('soil', [1, 2.6, 0.9], [0, -1.7, 0]), ...laid(9)]},
+    // (a roof's edge, for a game played high up: a pale deck, a coloured trim, the house's front below)
+    deck: {tile: true, parts: [box('path', [1, 0.26, 1], [0, -0.13, 0]), box('rim', [1, 0.17, 1.04], [0, -0.345, 0]), box('dark', [1, 0.07, 0.99], [0, -0.465, 0]), box('stone', [1, 2.5, 0.96], [0, -1.75, 0]), box('glass', [0.72, 0.8, 0.97], [0, -1.3, 0]), box('stone', [0.06, 0.8, 0.98], [0, -1.3, 0]), box('glass', [0.72, 0.8, 0.97], [0, -2.5, 0])]},
+    deckB: {tile: true, parts: [box('path', [1, 0.26, 1], [0, -0.13, 0]), box('rim', [1, 0.17, 1.04], [0, -0.345, 0]), box('dark', [1, 0.07, 0.99], [0, -0.465, 0]), box('stone', [1, 2.5, 0.96], [0, -1.75, 0]), ...[0, 1, 2, 3, 4].map(i => box('dark', [0.6, 0.07, 0.97], [0, -0.95 - i * 0.15, 0])), box('stone', [1, 0.1, 0.98], [0, -1.95, 0])]},
+    deckC: {tile: true, parts: [box('path', [1, 0.26, 1], [0, -0.13, 0]), box('rim', [1, 0.17, 1.04], [0, -0.345, 0]), box('dark', [1, 0.07, 0.99], [0, -0.465, 0]), box('stone', [1, 2.5, 0.96], [0, -1.75, 0]), box('dark', [0.16, 2.5, 0.985], [-0.3, -1.75, 0]), box('rim', [0.24, 0.1, 0.99], [-0.3, -0.9, 0]), box('rim', [0.24, 0.1, 0.99], [-0.3, -2.1, 0])]},
     water: {tile: true, parts: [box('water', [1, 1, 1], [0, -0.5, 0])]},
     // ── blocks
     brick: {tile: true, parts: bricks()},
@@ -106,19 +129,22 @@ export const MODELS: Record<string, Model> = {
     spent: {tile: true, parts: [box('blockB', [0.98, 0.98, 0.98], [0, 0.5, 0])]},
     hard: {tile: true, parts: [box('stone', [0.98, 0.98, 0.98], [0, 0.5, 0])]},
     spikes: {parts: [-0.33, 0, 0.33].flatMap(x => [-0.3, 0.3].map(z => cone('hazard', [0.32, 0.62, 0.32], [x, 0.31, z])))},
-    pipe: {parts: [tube('leafB', [1.7, 1.55, 1.7], [0, 0.77, 0]), tube('leaf', [2, 0.5, 2], [0, 1.75, 0]), tube('dark', [1.46, 0.12, 1.46], [0, 2.02, 0])]},
+    pipe: {parts: [tube('pipeB', [1.7, 1.55, 1.7], [0, 0.77, 0]), tube('pipe', [2, 0.5, 2], [0, 1.75, 0]), tube('dark', [1.46, 0.12, 1.46], [0, 2.02, 0])]},
     // ── the ones who play
     hero: {
         soft: 0.09,
-        joints: {legL: [0, 0.42, 0.15], legR: [0, 0.42, -0.15], armL: [0, 0.92, 0.27], armR: [0, 0.92, -0.27]},
+        joints: {legL: [0, 0.58, 0.15], legR: [0, 0.58, -0.15], shinL: [0, 0.34, 0.15], shinR: [0, 0.34, -0.15], armL: [0, 1.04, 0.27], armR: [0, 1.04, -0.27]},
+        hangs: {shinL: 'legL', shinR: 'legR'},
         parts: [
-            ...[0.15, -0.15].flatMap(z => { const j = z > 0 ? 'legL' : 'legR'; return [tube('heroB', [0.27, 0.36, 0.27], [0, 0.32, z], {j}), ball('trunk', [0.42, 0.22, 0.27], [0.07, 0.11, z], {j}), ball('trunk', [0.27, 0.26, 0.25], [-0.02, 0.15, z], {j})] }),
-            ball('heroB', [0.64, 0.56, 0.62], [0, 0.6, 0]), ball('hero', [0.55, 0.46, 0.58], [0, 0.84, 0]),
-            box('heroB', [0.12, 0.34, 0.36], [0.24, 0.78, 0]), ...[0.17, -0.17].flatMap(z => [box('heroB', [0.5, 0.12, 0.1], [0.02, 0.99, z], {r: [0, 0, -0.12]}), ball('pickup', [0.09, 0.11, 0.11], [0.305, 0.88, z])]),
-            ...[1, -1].flatMap(d => { const j = d > 0 ? 'armL' : 'armR'; return [ball('hero', [0.23, 0.4, 0.23], [0, 0.78, d * 0.34], {j, r: [d * -0.16, 0, 0]}), ball('white', [0.24, 0.23, 0.22], [0.02, 0.55, d * 0.39], {j})] }),
-            ball('skin', [0.6, 0.56, 0.6], [0.03, 1.2, 0]), ball('skin', [0.22, 0.2, 0.21], [0.36, 1.16, 0]), ball('skin', [0.13, 0.17, 0.09], [-0.03, 1.17, 0.3]), ball('skin', [0.13, 0.17, 0.09], [-0.03, 1.17, -0.3]),
-            ball('dark', [0.13, 0.11, 0.24], [0.31, 1.06, 0.09], {r: [0.25, 0, 0]}), ball('dark', [0.13, 0.11, 0.24], [0.31, 1.06, -0.09], {r: [-0.25, 0, 0]}), ball('trunk', [0.36, 0.34, 0.6], [-0.16, 1.16, 0]),
-            ...eyes(0.3, 1.27, 0.105, 0.085), ball('hero', [0.7, 0.42, 0.68], [-0.03, 1.44, 0]), ball('hero', [0.46, 0.1, 0.5], [0.3, 1.36, 0], {r: [0, 0, -0.1]}), ball('white', [0.06, 0.17, 0.19], [0.3, 1.49, 0], {r: [0, 0, 0.35]}),
+            ...[0.15, -0.15].flatMap(z => { const j = z > 0 ? 'legL' : 'legR', k = z > 0 ? 'shinL' : 'shinR'; return [ball('heroB', [0.3, 0.44, 0.29], [0, 0.46, z], {j}), tube('heroB', [0.23, 0.3, 0.23], [0, 0.25, z], {j: k}), ball('trunk', [0.42, 0.22, 0.27], [0.07, 0.11, z], {j: k}), ball('trunk', [0.27, 0.26, 0.25], [-0.02, 0.15, z], {j: k})] }),
+            ...([
+                ball('heroB', [0.64, 0.56, 0.62], [0, 0.6, 0]), ball('hero', [0.55, 0.46, 0.58], [0, 0.84, 0]),
+                box('heroB', [0.12, 0.34, 0.36], [0.24, 0.78, 0]), ...[0.17, -0.17].flatMap(z => [box('heroB', [0.5, 0.12, 0.1], [0.02, 0.99, z], {r: [0, 0, -0.12]}), ball('pickup', [0.09, 0.11, 0.11], [0.305, 0.88, z])]),
+                ...[1, -1].flatMap(d => { const j = d > 0 ? 'armL' : 'armR'; return [ball('hero', [0.23, 0.4, 0.23], [0, 0.78, d * 0.34], {j, r: [d * -0.16, 0, 0]}), ball('white', [0.24, 0.23, 0.22], [0.02, 0.55, d * 0.39], {j})] }),
+                ball('skin', [0.6, 0.56, 0.6], [0.03, 1.2, 0]), ball('skin', [0.22, 0.2, 0.21], [0.36, 1.16, 0]), ball('skin', [0.13, 0.17, 0.09], [-0.03, 1.17, 0.3]), ball('skin', [0.13, 0.17, 0.09], [-0.03, 1.17, -0.3]),
+                ball('dark', [0.13, 0.11, 0.24], [0.31, 1.06, 0.09], {r: [0.25, 0, 0]}), ball('dark', [0.13, 0.11, 0.24], [0.31, 1.06, -0.09], {r: [-0.25, 0, 0]}), ball('trunk', [0.36, 0.34, 0.6], [-0.16, 1.16, 0]),
+                ...[0.105, -0.105].flatMap(z => [ball('white', [0.1, 0.22, 0.17], [0.31, 1.26, z]), ball('dark', [0.07, 0.15, 0.09], [0.355, 1.255, z * 0.92])]), ball('hero', [0.7, 0.42, 0.68], [-0.03, 1.44, 0]), ball('hero', [0.46, 0.1, 0.5], [0.3, 1.36, 0], {r: [0, 0, -0.1]}), ball('white', [0.06, 0.17, 0.19], [0.3, 1.49, 0], {r: [0, 0, 0.35]}),
+            ] as Part[]).map(p => ({...p, p: [p.p[0], p.p[1] + 0.12, p.p[2]] as V3})),
         ],
     },
     walker: {
@@ -146,12 +172,14 @@ export const MODELS: Record<string, Model> = {
         ],
     },
     flyer: {
-        soft: 0.08,
-        joints: {wingL: [0, 0.35, 0.14], wingR: [0, 0.35, -0.14]},
+        // the one everyone jumps over: a pterodactyl, long beak, crest, skin wings
+        soft: 0.1,
+        joints: {wingL: [0, 0.4, 0.1], wingR: [0, 0.4, -0.1]},
         parts: [
-            ball('enemy', [0.72, 0.42, 0.4], [0, 0.3, 0]), ball('enemy', [0.34, 0.32, 0.32], [0.38, 0.42, 0]), cone('pickup', [0.14, 0.34, 0.14], [0.66, 0.4, 0], {r: [0, 0, -Math.PI / 2]}),
-            box('enemyB', [0.4, 0.07, 0.72], [-0.02, 0.38, 0.48], {j: 'wingL'}), box('enemyB', [0.4, 0.07, 0.72], [-0.02, 0.38, -0.48], {j: 'wingR'}),
-            cone('enemyB', [0.3, 0.4, 0.1], [-0.45, 0.32, 0], {r: [0, 0, Math.PI / 2]}), ...eyes(0.5, 0.48, 0.12, 0.08),
+            ball('enemy', [0.78, 0.32, 0.34], [-0.06, 0.34, 0], {r: [0, 0, 0.12]}), ball('enemy', [0.34, 0.22, 0.2], [0.34, 0.44, 0], {r: [0, 0, 0.5]}), ball('enemy', [0.36, 0.28, 0.26], [0.5, 0.54, 0]),
+            cone('pickup', [0.17, 0.52, 0.15], [0.86, 0.5, 0], {r: [0, 0, -Math.PI / 2 - 0.1]}), cone('enemy', [0.14, 0.44, 0.1], [0.24, 0.7, 0], {r: [0, 0, 1.05]}), cone('enemy', [0.18, 0.4, 0.16], [-0.52, 0.28, 0], {r: [0, 0, Math.PI / 2]}),
+            ...[1, -1].flatMap(d => { const j = d > 0 ? 'wingL' : 'wingR'; return [ball('enemyB', [0.52, 0.07, 0.62], [-0.04, 0.41, d * 0.34], {j}), ball('enemyB', [0.34, 0.06, 0.6], [-0.14, 0.42, d * 0.74], {j, r: [0, d * -0.45, 0]}), ball('enemy', [0.12, 0.09, 0.95], [0.14, 0.43, d * 0.5], {j, r: [0, d * -0.3, 0]})] }),
+            ...eyes(0.58, 0.59, 0.1, 0.07),
         ],
     },
     snakeHead: {soft: 0.12, parts: [
@@ -193,12 +221,15 @@ export const MODELS: Record<string, Model> = {
     flower: {parts: [tube('leaf', [0.05, 0.34, 0.05], [0, 0.17, 0]), ball('accent', [0.26, 0.12, 0.26], [0, 0.36, 0]), ball('pickup', [0.12, 0.1, 0.12], [0, 0.42, 0]), tube('leaf', [0.05, 0.24, 0.05], [0.24, 0.12, 0.12]), ball('white', [0.2, 0.1, 0.2], [0.24, 0.26, 0.12])]},
     poppy: {parts: [[0, 0, 0.9, 'hazard'], [0.3, 0.2, 0.7, 'heroB'], [-0.28, 0.1, 0.78, 'white'], [0.1, -0.3, 0.6, 'pickup']].flatMap(([x, z, h, c]) => [tube('leaf', [0.035, h as number, 0.035], [x as number, h as number / 2, z as number]), ball(c as Role, [0.3, 0.15, 0.3], [x as number, h as number, z as number], {r: [0.4, 0, 0.2]}), ball('dark', [0.09, 0.07, 0.09], [x as number, h as number + 0.06, z as number + 0.03])])},
     tuft: {parts: [[0, 0, 0.42], [0.14, 0.06, 0.3], [-0.13, 0.08, 0.32], [0.04, -0.13, 0.28]].map(([x, z, h]) => cone('leaf', [0.12, h, 0.12], [x, h / 2, z], {r: [z * 2, 0, -x * 2]}))},
+    reed: {parts: [[0, 0, 1.1, 0.05], [0.12, 0.05, 0.85, 0.2], [-0.13, 0.06, 0.95, -0.16], [0.05, -0.12, 0.75, 0.3], [-0.07, -0.1, 0.7, -0.3], [0.2, -0.04, 0.55, 0.42], [-0.22, 0, 0.5, -0.45]].map(([x, z, h, lean], i) => cone(i % 2 ? 'leafB' : 'leaf', [0.07, h, 0.045], [x + lean * h * 0.4, h / 2, z], {r: [z, 0, -lean]})).concat([[0.03, 0.02, 1.15], [-0.16, 0.08, 0.95]].flatMap(([x, z, h]) => [tube('leaf', [0.025, h, 0.025], [x, h / 2, z]), tube('trunk', [0.08, 0.24, 0.08], [x, h, z])]))},
     pebbles: {chipped: true, soft: 0.04, parts: [ball('stone', [0.3, 0.2, 0.26], [0, 0.07, 0]), ball('stone', [0.18, 0.13, 0.18], [0.24, 0.05, 0.1])]},
     house: house('white'),
     houseB: house('blockB', 2.6),
     towerA: tower(2.2, 5.6, 'white', 1),
     towerB: tower(1.8, 8, 'stone', 2),
-    towerC: tower(2.6, 4, 'rim', 3),
+    towerC: tower(2.6, 4, 'blockB', 3),
+    towerD: tower(2.8, 5.6, 'stone', 4, 2.4),
+    towerE: tower(2.4, 6.4, 'white', 5, 1.6),
     streetlight: {parts: [tube('dark', [0.12, 3, 0.12], [0, 1.5, 0]), box('dark', [0.8, 0.1, 0.12], [0.34, 3, 0]), box('lamp', [0.42, 0.1, 0.2], [0.55, 2.92, 0])]},
     sign: {parts: [tube('dark', [0.14, 1.9, 0.14], [0, 0.95, 0]), box('accent', [1.5, 0.8, 0.12], [0, 2.1, 0]), box('lamp', [1.1, 0.14, 0.05], [0, 2.22, 0.08]), box('lamp', [0.7, 0.14, 0.05], [-0.2, 1.98, 0.08])]},
     crate: {parts: [box('trunk', [0.8, 0.8, 0.8], [0, 0.4, 0]), box('blockB', [0.84, 0.12, 0.84], [0, 0.72, 0]), box('blockB', [0.84, 0.12, 0.84], [0, 0.08, 0])]},
@@ -207,7 +238,7 @@ export const MODELS: Record<string, Model> = {
     hill: {soft: 2, parts: [ball('far', [16, 9, 9], [0, 0, 0]), ball('far', [10, 6, 7], [7, 0, 1])]},
     mesa: {parts: [tube('far', [9, 6, 6], [0, 3, 0]), tube('far', [11, 2.6, 7.4], [0.4, 1.3, 0]), tube('far', [4, 4, 4], [7, 2, 1])]},
     peak: {parts: [cone('far', [13, 13, 9], [0, 6.5, 0]), cone('white', [4.4, 4.4, 3.1], [0, 10.9, 0]), cone('far', [9, 8, 7], [6.5, 4, 1])]},
-    skyline: {parts: [[-6, 9, 3], [-3, 14, 2.6], [0, 11, 3.4], [3.4, 17, 2.4], [6.4, 8, 3]].map(([x, h, w]) => box('far', [w, h, 3], [x, h / 2, 0]))},
+    skyline: {parts: [[-6, 9, 3], [-3, 14, 2.6], [0, 11, 3.4], [3.4, 17, 2.4], [6.4, 8, 3]].flatMap(([x, h, w], i) => [box('far', [w, h, 3], [x, h / 2, 0]), box('far', [w * 0.6, 1.2 + i * 0.5, 1.8], [x + 0.2, h + 0.6 + i * 0.25, 0]), ...i % 2 ? [box('far', [0.16, 3, 0.16], [x, h + 3, 0])] : []])},
     woods: {soft: 0.6, leafy: true, parts: [[-4.5, 3.4, 5], [-1, 4.4, 6], [3, 3.6, 5.4], [6, 4.6, 5]].flatMap(([x, y, w], i) => [tube('trunk', [0.7, y, 0.7], [x, y / 2, 0]), ball(i % 2 ? 'leafB' : 'leaf', [w, w * 0.95, w * 0.8], [x, y + 0.6, 0]), ball('leafB', [w * 0.7, w * 0.6, w * 0.7], [x + 1.4, y - 1.2, 0.9])])},
     canopy: {leafy: true, soft: 0.6, parts: [[-4, 0, 5], [0, 1, 6], [4, -0.4, 5.4]].map(([x, y, w], i) => ball(i % 2 ? 'leafB' : 'leaf', [w, w * 0.8, w * 0.7], [x, y, 0]))},
     streak: {parts: [ball('cloud', [7, 0.5, 0.6], [0, 0, 0], {r: [0, 0, 0.16]}), ball('cloud', [4.4, 0.7, 0.6], [1.4, 0.36, 0], {r: [0, 0, 0.12]}), ball('cloud', [3, 0.36, 0.5], [-2.8, -0.5, 0], {r: [0, 0, 0.2]})]},
@@ -230,6 +261,6 @@ export const FILLS: Record<string, Record<Slot, string[]>> = {
     village: {tall: ['house', 'tree', 'houseB'], back: ['house', 'tree', 'houseB'], low: ['bush', 'fence', 'crate'], tiny: ['flower', 'tuft'], far: ['hill'], sky: ['cloud'], hurdle: ['crate', 'stump'], near: ['poppy', 'tuft']},
     desert: {tall: ['cactus', 'cactus', 'rock'], back: ['cactus', 'cactus', 'rock'], low: ['rock', 'cactusSmall'], tiny: ['pebbles', 'tuft'], far: ['mesa'], sky: ['cloud'], hurdle: ['cactusSmall'], near: []},
     coast: {tall: ['palm', 'palm', 'house'], back: ['palm', 'palm', 'house'], low: ['rock', 'bush'], tiny: ['tuft', 'pebbles', 'flower'], far: ['hill'], sky: ['cloud'], hurdle: ['crate', 'boulder'], near: []},
-    city: {tall: ['streetlight', 'sign'], back: ['towerA', 'towerB', 'towerC', 'towerB'], low: ['sign', 'barrier', 'crate'], tiny: ['trafficCone'], far: ['skyline'], sky: ['streak'], hurdle: ['hydrant', 'crate'], near: []},
+    city: {tall: ['streetlight', 'sign'], back: ['towerA', 'towerB', 'towerC', 'towerD', 'towerE'], low: ['sign', 'barrier', 'crate'], tiny: ['trafficCone'], far: ['skyline'], sky: ['streak'], hurdle: ['hydrant', 'crate'], near: []},
     forest: {tall: ['pine', 'pine', 'rock'], back: ['pine', 'pine', 'rock'], low: ['rock', 'stump', 'bush'], tiny: ['tuft', 'pebbles'], far: ['peak'], sky: ['cloud'], hurdle: ['stump', 'boulder'], near: ['tuft', 'bush']},
 }

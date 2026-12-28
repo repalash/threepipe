@@ -13,7 +13,7 @@ const MAPS = ['grass', 'soil', 'brick', 'stone', 'wood', 'cloth'] as const
 const MAP_URL = 'https://files.threepipe.org/a/7325873732870d46/'
 const MAP_OF: Record<Role, typeof MAPS[number]> = {
     ground: 'grass', soil: 'soil', path: 'stone', pathB: 'stone', rim: 'stone', block: 'brick', blockB: 'brick', stone: 'stone', leaf: 'grass', leafB: 'grass', trunk: 'wood', hero: 'cloth',
-    heroB: 'cloth', skin: 'cloth', enemy: 'cloth', enemyB: 'cloth', hazard: 'cloth', pickup: 'cloth', accent: 'cloth', white: 'stone', dark: 'wood', far: 'grass', cloud: 'cloth', lamp: 'cloth', snake: 'cloth', snakeB: 'cloth', dino: 'cloth', dinoB: 'cloth', water: 'cloth', glass: 'cloth',
+    heroB: 'cloth', skin: 'cloth', enemy: 'cloth', enemyB: 'cloth', hazard: 'cloth', pickup: 'cloth', accent: 'cloth', white: 'stone', dark: 'wood', far: 'grass', cloud: 'cloth', lamp: 'cloth', snake: 'cloth', snakeB: 'cloth', dino: 'cloth', dinoB: 'cloth', water: 'cloth', glass: 'cloth', pipe: 'cloth', pipeB: 'cloth',
 }
 /** What burns when lamps are lit: windows and signs fully, what one gathers a little */
 const BURNS: Partial<Record<Role, number>> = {lamp: 1, pickup: 0.22, hazard: 0.12, accent: 0.1}
@@ -124,6 +124,10 @@ vec4 lookPhotoAt(int i, vec2 uv) {
 ${MAPS.map((m, i) => `    if (i == ${i}) return texture2D(lookPhoto_${m}, uv);`).join('\n')}
     return vec4(0.5);
 }
+vec3 lookPhotoMean(int i) {
+${MAPS.map((m, i) => `    if (i == ${i}) return textureLod(lookPhoto_${m}, vec2(0.5), 16.0).rgb;`).join('\n')}
+    return vec3(0.5);
+}
 /* the photograph laid on from three sides; against its own average, so the palette's colour stays */
 vec3 lookScan(int i, vec3 p, vec3 n) {
     vec3 w = pow(abs(n), vec3(6.0)); w /= w.x + w.y + w.z;
@@ -171,12 +175,23 @@ vec3 lookAlbedo; float lookBump = 0.0, lookEdge = 0.0, lookLine = 0.0;
     }
     // the land's sides are earth and rock, and green creeps over stone from above
     if (wide && lookRole == ${ROLES.indexOf('ground')} && abs(lookFace.y) < 0.5) {
+        // (strata where things are painted or real; plain earth where all is plain)
+        base = lookColour[${ROLES.indexOf('soil')}] * 0.8;
+        if (lookA.z + lookB.y + lookA.w > 0.0) {
         float lay = lookNoise(vec3(vWorld.x * 0.7, vWorld.y * 2.6, 3.0)) * 0.6 + lookNoise(vec3(vWorld.x * 2.1, vWorld.y * 5.0, 8.0)) * 0.4;
-        base = mix(lookColour[${ROLES.indexOf('soil')}], lookColour[${ROLES.indexOf('stone')}], smoothstep(0.45, 0.6, lay)) * (0.5 + 0.35 * lay);
+        base = mix(lookColour[${ROLES.indexOf('soil')}], lookColour[${ROLES.indexOf('stone')}], smoothstep(0.28, 0.5, lay)) * (0.34 + 0.34 * lay);
+        }
     }
     if (lookGrass > 0.0 && lookB.w < 0.5 && (lookRole == ${ROLES.indexOf('stone')} || lookRole == ${ROLES.indexOf('soil')} || lookRole == ${ROLES.indexOf('block')} && vThing.x > 0.5)) {
         float creep = lookNoise(p * 1.5) * 0.55 + lookNoise(p * 5.0) * 0.3 + 0.15 * lookNoise(p * 17.0), top = vHalf.x > 0.0 ? smoothstep(-0.2, 1.0, vIn.y) : smoothstep(0.1, 0.9, lookFace.y);
         base = mix(base, lookColour[${ROLES.indexOf('ground')}] * (0.75 + 0.6 * lookNoise(p * 9.0)), lookGrass * smoothstep(0.66, 0.74, creep + 0.26 * top * top - (lookRole == ${ROLES.indexOf('block')} ? 0.13 : 0.0)) * 0.8);
+    }
+    // a path over grown land: it is trodden in the middle, the grass comes in from both sides and hangs over the edge
+    if (lookGrass > 0.0 && lookRole == ${ROLES.indexOf('path')} && vHalf.x == 0.0) {
+        float rag = 0.55 * lookNoise(p * vec3(0.55, 0.0, 0.55) + 2.0) + 0.30 * lookNoise(p * vec3(2.3, 0.0, 2.3)) + 0.15 * lookNoise(p * vec3(9.0, 0.0, 9.0));
+        vec3 green = lookColour[${ROLES.indexOf('ground')}] * (0.42 + 0.3 * lookNoise(p * 6.0));
+        if (lookFace.y > 0.5) { base *= 0.80 + 0.34 * lookNoise(p * vec3(3.1, 0.0, 3.1) + 8.0) + 0.10 * lookNoise(p * 14.0); base = mix(base, green, lookGrass * smoothstep(0.80, 0.98, abs(vWorld.z) + 0.75 * (rag - 0.5))); }
+        else base = mix(lookColour[${ROLES.indexOf('soil')}] * (0.55 + 0.5 * lookNoise(p * vec3(2.2, 7.0, 2.2))), green * 0.8, lookGrass * smoothstep(0.42, 0.58, vIn.y * 0.5 + 0.5 + 0.8 * (rag - 0.5)));
     }
     // the land under its grass
     if (wide) base *= mix(1.0, 0.52, lookGrass);
@@ -190,8 +205,8 @@ vec3 lookAlbedo; float lookBump = 0.0, lookEdge = 0.0, lookLine = 0.0;
     // photographs
     if (lookB.y > 0.0) {
         int i = lookMap[lookRole];
-        vec3 photo = lookScan(i, p, lookFace), mean = lookPhotoAt(i, vec2(0.5)).rgb;
-        mean = i == 0 ? vec3(0.052, 0.045, 0.008) : i == 1 ? vec3(0.26, 0.21, 0.15) : i == 2 ? vec3(0.17, 0.075, 0.06) : i == 3 ? vec3(0.33, 0.27, 0.23) : i == 4 ? vec3(0.13, 0.11, 0.09) : vec3(0.09);
+        // (its own average is its smallest mip)
+        vec3 photo = lookScan(i, p, lookFace), mean = lookPhotoMean(i);
         float lum = dot(photo, LOOK_LUMA) / dot(mean, LOOK_LUMA);
         // (half its own hue, all of its lights and darks)
         vec3 seen = base * mix(vec3(lum), photo / mean, 0.35);
@@ -207,12 +222,28 @@ vec3 lookAlbedo; float lookBump = 0.0, lookEdge = 0.0, lookLine = 0.0;
     if (lookC.x > 0.0) base = mix(base, base * 1.45 + 0.035, lookEdge * lookC.x);
     else base *= 1.0 + lookEdge * lookC.x;
     if (lookRole == ${ROLES.indexOf('water')}) {
-        // water: deep and pale bands lying along the stream, a net of light on it, foam that breaks
-        vec2 q = vWorld.xz * vec2(0.55, 1.0) + vec2(-lookTime * 0.35, 0.0); q += 0.5 * vec2(lookNoise(vec3(q * 0.9, lookTime * 0.2)), lookNoise(vec3(q * 0.9 + 9.0, lookTime * 0.2)));
-        float a = 1.0 - abs(2.0 * lookNoise(vec3(q * 1.5, lookTime * 0.25)) - 1.0), b2 = 1.0 - abs(2.0 * lookNoise(vec3(q * 2.3 + 7.0, lookTime * 0.3)) - 1.0), net = pow(min(a, b2), 6.0);
-        base = lookColour[lookRole]; base = mix(base * vec3(0.32, 0.5, 0.72), base * 1.12, smoothstep(0.3, 0.75, lookNoise(vec3(q * 0.6, 2.0))));
-        base += (0.55 * smoothstep(0.35, 0.7, net) + 0.10 * a) * vec3(0.75, 0.95, 1.0);
-        lookBump = 0.05 * lookNoise(vec3(q * 2.2, lookTime * 0.6));
+        // running water, after the RTS look lab's: drawn out along its way, quick in the middle, a pale band of sky here and
+        // there; clear at the bank, where the stones of its bed show; a net of light, foam where it meets the wall
+        float s = vWorld.x, a = vWorld.z, t = lookTime, bank = abs(a) < 1.6 ? 0.75 : a - 1.5;
+        #define N2(q) lookNoise(vec3(q, 5.0))
+        float bend = 0.9 * N2(vec2(s * 0.30 + t * 0.35, a * 0.7)), l1 = N2(vec2(s * 0.42 + t * 0.95, a * 1.9 + bend)), l2 = N2(vec2(s * 0.95 + t * 1.7, a * 4.6 + bend * 1.6)), line = 0.6 * l1 + 0.4 * l2;
+        float deep = smoothstep(0.25, 1.9, bank + 0.7 * (N2(vWorld.xz * 0.8) - 0.5)), band = smoothstep(0.50, 0.68, N2(vec2(s * 0.13 + t * 0.10, a * 0.55 + 4.0)));
+        vec3 own = lookColour[lookRole], pale = own * vec3(0.95, 1.12, 1.05), dark = own * vec3(0.16, 0.36, 0.52);
+        base = mix(mix(pale, dark, 0.45), dark, deep) * (0.78 + 0.46 * smoothstep(0.34, 0.66, line));
+        base = mix(base, pale * 1.15, 0.38 * band * smoothstep(0.42, 0.60, line));
+        // (not where all is flat colour)
+        if (lookToon.x < 0.5) {
+            vec2 g = vWorld.xz * 2.7 + 0.10 * vec2(l2, l1), i = floor(g), f = fract(g), who = vec2(0.0); float near = 9.0;
+            for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 o = vec2(float(x), float(y)), h = o + 0.15 + 0.7 * vec2(lookHash(vec3(i + o, 1.0)), lookHash(vec3(i + o, 57.0))) - f; float d = dot(h, h) * (0.8 + 0.7 * lookHash(vec3(i + o, 11.0))); if (d < near) { near = d; who = i + o; } }
+            vec3 stone = lookColour[${ROLES.indexOf('stone')}] * (0.35 + 0.65 * lookHash(vec3(who, 5.0))) * mix(vec3(0.7, 1.0, 1.0), vec3(1.0), 0.4);
+            base = mix(base, mix(pale * 0.6, stone, 1.0 - smoothstep(0.10, 0.17, near)), 0.55 * (1.0 - smoothstep(0.1, 1.0, bank + 0.4 * (l1 - 0.5))));
+            vec2 q = vWorld.xz + 0.35 * vec2(N2(vWorld.xz * 0.9 + t * 0.23), N2(vWorld.xz * 0.9 + 9.0 - t * 0.19));
+            float n1 = 1.0 - abs(2.0 * N2(q * 1.25 + vec2(t * 0.21, t * 0.13)) - 1.0), n2 = 1.0 - abs(2.0 * N2(q * 1.7 + vec2(-t * 0.17, t * 0.24) + 17.0) - 1.0);
+            base += vec3(0.62, 0.88, 0.90) * (pow(max(0.0, min(n1, n2)), 5.0) * 1.1 + 0.25 * pow(n1 * n2, 4.0)) * (1.0 - 0.6 * deep);
+        }
+        base += vec3(0.50, 0.58, 0.58) * smoothstep(0.70, 0.77, l2 * 0.75 + l1 * 0.25);
+        base = mix(base, vec3(0.82, 0.92, 0.94), 0.85 * (1.0 - smoothstep(0.03, 0.07 + 0.22 * N2(vec2(s * 2.3 + t * 0.5, t * 0.3)), abs(a - 1.5))));
+        lookBump = 0.055 * (0.6 * l1 + 0.3 * l2 + 0.1 * N2(vWorld.xz * vec2(5.1, 6.7) + vec2(t * 1.9, t * 0.5)));
     }
 #endif
     base = mix(base, lookPaper, lookB.w);
@@ -247,13 +278,13 @@ normal *= faceDirection; nonPerturbedNormal *= faceDirection; roughnessFactor = 
 const LIGHT = /* glsl */`
 float lookOpen = lookThrough(vWorld);
 // (who plays, who is met and what is hit catch the light wherever they are)
-if (lookLeaves.x > 0.0 && (vThing.x < 0.5 || vWorld.z > -1.0 && (lookRole == ${ROLES.indexOf('block')} || lookRole == ${ROLES.indexOf('blockB')} || lookRole == ${ROLES.indexOf('pickup')}))) lookOpen = max(lookOpen, lookLeaves.y > 30.0 ? 0.9 : 0.4);
+if (lookLeaves.x > 0.0 && (vThing.x < 0.5 || vWorld.z > -1.0 && (lookRole == ${ROLES.indexOf('block')} || lookRole == ${ROLES.indexOf('blockB')} || lookRole == ${ROLES.indexOf('pickup')} || lookRole == ${ROLES.indexOf('white')}))) lookOpen = max(lookOpen, lookLeaves.y > 30.0 ? 0.9 : 0.4);
 reflectedLight.directDiffuse *= lookOpen; reflectedLight.directSpecular *= lookOpen;
 float lookReach = clamp(dot(reflectedLight.directDiffuse, LOOK_LUMA) / max(1e-5, dot(material.diffuseColor, LOOK_LUMA) * lookSun * RECIPROCAL_PI), 0.0, 1.0);
 {
     float shaded = 1.0 - smoothstep(0.02, 0.35, lookReach), l = dot(lookShade.rgb, LOOK_LUMA);
     // the same brightness, another hue; and a floor of it, so no dark goes brown or black
-    reflectedLight.indirectDiffuse *= mix(vec3(1.0), lookShade.rgb / max(l, 0.05), shaded * lookShade.a * (vThing.x < 0.5 ? 0.38 : 0.75));
+    reflectedLight.indirectDiffuse *= mix(vec3(1.0), min(vec3(2.1), lookShade.rgb / max(l, 0.05)), shaded * lookShade.a * (vThing.x < 0.5 ? 0.38 : 0.75));
     reflectedLight.indirectDiffuse += shaded * lookShade.a * lookShade.rgb * 0.018;
     // (who plays and what matters to them is never lost in the shade)
     if (vThing.x < 0.5) reflectedLight.indirectDiffuse *= 1.0 + 0.9 * shaded * step(0.01, lookLeaves.x);
@@ -280,6 +311,10 @@ if (lookToon.x > 0.0) {
     float edge = 1.0 - abs(dot(normalize(vViewPosition), normal));
     toon += lookAlbedo * lookC.w * smoothstep(0.68, 0.74, edge) * lit * 0.6;
     outgoingLight = mix(outgoingLight, toon, lookToon.x);
+} else if (lookB.w < 0.5 && vThing.x < 0.5 && lookC.z < 0.6) {
+    // (a thin light round who plays and whom they meet, as from a lamp behind: they part from what is behind them)
+    float away = 1.0 - abs(dot(normalize(vViewPosition), normal)), above = 0.5 + 0.5 * normalize((vec4(normal, 0.0) * viewMatrix).xyz).y;
+    outgoingLight += (lookAlbedo * 0.7 + 0.3) * lookLit * (0.55 * pow(away, 3.0) * above + lookC.w * 0.5 * pow(away, 4.0));
 } else if (lookC.w > 0.0) outgoingLight += lookLit * lookC.w * pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 4.0) * 0.5;
 {
     vec3 own = lookColour[lookRole];

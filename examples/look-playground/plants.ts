@@ -130,9 +130,9 @@ export function turf(seed: number, s: GrassStyle): BufferGeometry {
 /** The rim of grass that hangs over an edge a tile long: along z, blades leaning out to +z */
 export function lip(seed: number, s: GrassStyle): BufferGeometry {
     const out = new Leaves(), rand = random(seed * 733 + 1), who = role('ground')
-    for (let i = 0; i < s.blades * 0.24; i++) {
-        const u = rand(), x = rand() - 0.5, z = -0.34 + 0.36 * Math.sqrt(u), l = s.tall * (0.5 + rand() * 0.6), t = 0.84 + rand() * 0.34, over = z > -0.08 && rand() < 0.6, w = s.wide * (0.8 + rand() * 0.6), a = rand() * tau
-        const tip: V3 = over ? [x + (rand() - 0.5) * 0.12, l * (0.25 - rand() * 0.7), z + l * (0.5 + rand() * 0.3)] : [x + Math.cos(a) * l * 0.35, l, z + Math.sin(a) * l * 0.35], c = Math.cos(a) * w, d = over ? 0 : Math.sin(a) * w
+    for (let i = 0; i < s.blades * 0.5; i++) {
+        const u = rand(), x = rand() - 0.5, z = -0.85 + 0.88 * Math.sqrt(u), l = s.tall * (0.5 + rand() * 0.6), t = 0.84 + rand() * 0.34, over = z > -0.12 && rand() < 0.8, w = s.wide * (0.8 + rand() * 0.6), a = rand() * tau
+        const tip: V3 = over ? [x + (rand() - 0.5) * 0.12, l * (0.3 - rand() * 1.5), z + l * (0.35 + rand() * 0.35)] : [x + Math.cos(a) * l * 0.35, l, z + Math.sin(a) * l * 0.35], c = Math.cos(a) * w, d = over ? 0 : Math.sin(a) * w
         out.tri([x - (over ? w : c), 0, z - d], [x + (over ? w : c), 0, z + d], tip, who, [0, 0.85, 0.5], [0.42 * t, 0.42 * t, 1.36 * t], [-1, -1, 1], [0, 0, 0.6])
     }
     return out.geometry()

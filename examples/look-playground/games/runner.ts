@@ -119,7 +119,9 @@ export function scenery(out: Thing[], x: number) {
         if (close < 0.5) out.push({m: '@near', x: i, y: 0.1 - hash(i, 44) * 0.5, z: 8 + hash(i, 42) * 2, yaw: hash(i, 43) * 6.28, s: 1 + hash(i, 45) * 0.7, seed: i, still: true})
         const near = hash(i, 21), back = hash(i, 24), turn = (hash(i, 23) - 0.5) * 1.3
         // (tall things keep their distance from each other, and houses look this way)
-        if (near < 0.34) out.push({m: near < 0.14 && i % 4 === 0 ? '@tall' : near < 0.22 ? '@low' : '@tiny', x: i, y: 0, z: -3.2 - hash(i, 22) * 3, yaw: turn, s: 0.8 + hash(i, 25) * 0.4, seed: i, still: true})
+        // (small ones right behind the way; what is as high as the one who plays stands further off, or they are lost in it)
+        const m = near < 0.14 && i % 4 === 0 ? '@tall' : near < 0.22 ? '@low' : '@tiny'
+        if (near < 0.34) out.push({m, x: i, y: 0, z: (m === '@tiny' ? -2.4 : m === '@low' ? -5.4 : -7) - hash(i, 22) * 2.6, yaw: turn, s: 0.8 + hash(i, 25) * 0.4, seed: i, still: true})
         if (back < 0.7 && i % 2 === 0) out.push({m: back < 0.48 ? '@back' : '@low', x: i, y: 0, z: -9 - hash(i, 26) * 17, yaw: turn, s: 1 + hash(i, 28) * 0.6, seed: i + 7, still: true})
     }
     for (let i = Math.floor(x / 13) - 6; i < x / 13 + 8; i++) {

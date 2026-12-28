@@ -51,7 +51,7 @@ function build(name: string, model: Model, style: ShapeStyle) {
             for (const p of parts) { const k = (p.j ?? '') + '/' + p.c; skins.set(k, [...skins.get(k) ?? [], p]) }
             let n = 0
             for (const list of skins.values()) one(list, n++, model, style, at(list[0].j))
-        } else parts.forEach((p, i) => cut(p, i, style, !!model.tile, at(p.j)))
+        } else parts.forEach((p, i) => cut(p, i, style, !!model.tile, at(p.j), !model.joints && !model.tile ? 1 + (style.puff ?? 0) : 1))
         if (inLeaves) {
             if (!parts.length) return new Map([[LEAVES, crown(model.parts, name.length * 7, style.leaves!)]])
             const made = new Map([...joints].map(([j, p]) => [j, p.geometry(!!style.facet)]))
@@ -97,7 +97,7 @@ const wobble = (v: Vector3, k: number) => {
     v.set(v.x + h(127.1, 311.7, 74.7) * k, v.y + h(269.5, 183.3, 246.1) * k, v.z + h(113.5, 271.9, 124.6) * k)
 }
 
-function cut(part: Part, index: number, style: ShapeStyle, tile: boolean, out: Points) {
+function cut(part: Part, index: number, style: ShapeStyle, tile: boolean, out: Points, spread = 1) {
     let [w, h, d] = part.s
     if (style.puff && !tile) {
         // thin parts gain the most: a stalk becomes a stick
@@ -122,7 +122,8 @@ function cut(part: Part, index: number, style: ShapeStyle, tile: boolean, out: P
         g = new LatheGeometry(line, round).scale(half.x, half.y, half.z)
     }
     if (g.index) g = g.toNonIndexed()
-    const m = matrixOf(part), pos = g.getAttribute('position'), nor = g.getAttribute('normal'), p = new Vector3(), n = new Vector3(), inside = new Vector3()
+    // (what grew thicker moves apart as much, or doors and windows drown in their walls)
+    const m = matrixOf(spread === 1 ? part : {...part, p: part.p.map(n => n * spread) as [number, number, number]}), pos = g.getAttribute('position'), nor = g.getAttribute('normal'), p = new Vector3(), n = new Vector3(), inside = new Vector3()
     // a ball has no edges
     const edges = kind === 'ball' || flush ? new Vector3() : half
     // a lathe with a sharp rim has its normals halfway round it: a flat end gets its own
