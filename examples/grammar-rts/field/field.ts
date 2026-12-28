@@ -690,6 +690,7 @@ export class Field {
         }
         const m = this._v.viewer.renderManager
         const cam = this._v.viewer.scene.mainCamera, /* (as many blades as a plain screen shows: on a sharp one they would be thinner than one sees) */ plain = m.renderSize.y * Math.min(m.renderScale, 1), blades = this.grass.update(cam, plain)
+        if (this.ground.far(cam.position, plain / (2 * Math.tan((cam as unknown as PerspectiveCamera).fov * Math.PI / 360)))) { this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
         if (this.land.big && this.crags?.update(cam as any)) { this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
         if (this.undergrowth?.update(cam as any, Math.min(1, plain / 800))) { this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
         if (this.crops?.update(cam, plain, this.ground.lowest, this.ground.range)) this._v.viewer.setDirty()

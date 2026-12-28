@@ -13,6 +13,9 @@ import type {Table} from './table.js'
 const SQUARE = 40
 /** metres off, up to which each of the three is drawn */
 const FAR = [30, 95, 330, Infinity]
+/** the two farther ones are drawn in larger groups, so many squares a side: each square by itself was cheap to paint, but hundreds
+ * of them took the processor three quarters of a frame */
+const WIDE: Record<number, number> = {2: 3, 3: 6}
 /** drawn as a sketch: after the four */
 const PAPER = 4
 
@@ -21,7 +24,9 @@ interface Part {geometry: BufferGeometry, material: Material}
 export interface Look {levels: Part[][], paper?: Part[]}
 export interface Still {id: number, look: string, x: number, y: number, z: number, size: number, turn: number}
 interface Falls {o: Object3D, along: Vector3, turn: Quaternion, lean: number, speed: number, rests: number, size: number, y: number, high: number}
-interface Square {/** its look and where it lies */ key: string, look: string, /** the look it was made with */ of?: Look, x: number, z: number, all: Still[], meshes: InstancedMesh[][], shown: number, /** in the picture, or near it; how high it lies */ seen: boolean, y: number}
+/** the far trees of one look over some squares, as one */
+interface Group {look: string, of: Look, level: number, meshes: InstancedMesh[], squares: Set<Square>}
+interface Square {/** its look and where it lies */ key: string, /** where its trees stand */ at: Float32Array, /** the group it is drawn in now */ in?: Group, look: string, /** the look it was made with */ of?: Look, x: number, z: number, all: Still[], meshes: InstancedMesh[][], shown: number, /** in the picture, or near it; how high it lies */ seen: boolean, y: number}
 
 const keep = (g: BufferGeometry) => { g.userData.disposeOnIdle = false; return g }
 
@@ -107,7 +112,7 @@ export class Woods {
         for (const s of all) {
             const i = Math.floor(s.x / SQUARE), j = Math.floor(s.z / SQUARE), key = `${s.look} ${i} ${j}`
             let c = by.get(key)
-            if (!c) { by.set(key, c = {key, look: s.look, x: (i + 0.5) * SQUARE, z: (j + 0.5) * SQUARE, all: [], meshes: [], shown: -1, seen: true, y: s.y}); this._squares.push(c) }
+            if (!c) { by.set(key, c = {key, at: new Float32Array(0), look: s.look, x: (i + 0.5) * SQUARE, z: (j + 0.5) * SQUARE, all: [], meshes: [], shown: -1, seen: true, y: s.y}); this._squares.push(c) }
             c.all.push(s)
         }
         for (const [k, c] of this._squares.entries()) {
@@ -118,16 +123,18 @@ export class Woods {
         for (const c of this._squares) for (const s of c.all) this._of.set(s.id, c)
         for (const c of make) this._build(c)
     }
-    private _away(c: Square) { for (const m of c.meshes.flat()) { m.removeFromParent(); m.dispose() } }
+    private _away(c: Square) { this._join(c); for (const m of c.meshes.flat()) { m.removeFromParent(); m.dispose() } }
     private _build(c: Square) {
         const l = this._looks.get(c.look)!
         for (const m of c.meshes.flat()) { m.removeFromParent(); m.dispose() }
         const seen = c.shown
         c.of = l
-        c.meshes = [...l.levels, l.paper ?? []].map((parts, k) => parts.map(p => {
+        c.at = new Float32Array(c.all.length * 16)
+        c.all.forEach((s, i) => m4.compose(at.set(s.x, s.y, s.z), q.setFromAxisAngle(up, s.turn), one.setScalar(s.size)).toArray(c.at, i * 16))
+        c.meshes = [...l.levels, l.paper ?? []].map((parts, k) => (WIDE[k] ? [] : parts).map(p => {
             const m = new InstancedMesh(p.geometry, p.material, c.all.length)
             m.name = 'Woods ' + c.look
-            c.all.forEach((s, i) => m.setMatrixAt(i, m4.compose(at.set(s.x, s.y, s.z), q.setFromAxisAngle(up, s.turn), one.setScalar(s.size))))
+            m.instanceMatrix.array.set(c.at)
             m.castShadow = m.receiveShadow = true
             m.userData.__keepShadowDef = true
             m.userData.userSelectable = false
@@ -135,6 +142,7 @@ export class Woods {
             shownIn(this.root, m, k === seen && c.seen)
             return m
         }))
+        if (c.in || WIDE[seen]) this._join(c, c.seen || seen > 2 ? seen : -1)
     }
     private _falls: Falls[] = []
     /** one lies: where its crown came down, how long it is */
@@ -185,10 +193,55 @@ export class Woods {
         this._of.delete(id)
         c.all = c.all.filter(s => s.id !== id)
         if (c.all.length) this._build(c)
-        else { for (const m of c.meshes.flat()) { m.removeFromParent(); m.dispose() } this._squares = this._squares.filter(o => o !== c) }
+        else { this._away(c); this._squares = this._squares.filter(o => o !== c) }
     }
     /** which are sketches now (each look's own is made: `draw`) */
     drawn(paper: (look: string) => boolean) { this._paper = paper; for (const c of this._squares) { if (c.meshes[PAPER].length === 0 && paper(c.look)) this._build(c); c.shown = -1 } }
+    private _groups = new Map<string, Group>()
+    private _stale = new Set<Group>()
+    /** a square is drawn at this level now: in the group it belongs to (none: by itself, or no more) */
+    private _join(c: Square, level = -1) {
+        if (c.in) { c.in.squares.delete(c); this._stale.add(c.in); c.in = undefined }
+        const n = WIDE[level], of = this._looks.get(c.look)
+        if (!n || !of) return
+        const key = `${c.look} ${level} ${Math.floor(c.x / SQUARE / n)} ${Math.floor(c.z / SQUARE / n)}`
+        let g = this._groups.get(key)
+        if (g && g.of !== of) { this._drop(g); for (const o of g.squares) o.in = undefined; g = undefined }
+        if (!g) this._groups.set(key, g = {look: c.look, of, level, meshes: [], squares: new Set()})
+        g.squares.add(c)
+        c.in = g
+        this._stale.add(g)
+    }
+    private _drop(g: Group) { for (const m of g.meshes) { m.removeFromParent(); m.dispose() } g.meshes = []; this._stale.delete(g) }
+    /** the groups in which something changed, put together again */
+    private _regroup(): boolean {
+        if (!this._stale.size) return false
+        for (const g of this._stale) {
+            let n = 0
+            for (const c of g.squares) n += c.all.length
+            if (!g.meshes.length || g.meshes[0].instanceMatrix.count < n) {
+                this._drop(g)
+                if (n) g.meshes = g.of.levels[g.level].map(p => {
+                    const m = new InstancedMesh(p.geometry, p.material, Math.ceil(n * 1.4) + 8)
+                    m.name = 'Far woods ' + g.look
+                    m.castShadow = m.receiveShadow = true
+                    m.userData.__keepShadowDef = true
+                    m.userData.userSelectable = false
+                    return m
+                })
+            }
+            for (const m of g.meshes) {
+                let k = 0
+                for (const c of g.squares) { m.instanceMatrix.array.set(c.at, k); k += c.at.length }
+                m.count = n
+                m.instanceMatrix.needsUpdate = true
+                if (n) m.computeBoundingSphere()
+                shownIn(this.root, m, n > 0)
+            }
+        }
+        this._stale.clear()
+        return true
+    }
     /** Each frame: how each square is drawn, by how far off it is. Whether anything changed */
     update(camera: Camera): boolean {
         eye.setFromMatrixPosition(camera.matrixWorld)
@@ -201,15 +254,18 @@ export class Woods {
             // (it does not go to and fro at the border)
             if (k !== was && was >= 0 && was < PAPER && k < PAPER && Math.abs(far - FAR[Math.min(k, was)]) < 3) k = was
             if (k === was && now === c.seen) continue
+            // (the nearer of the two still has many leaves: only squares in the picture are in its groups)
+            const joins = WIDE[k] && (now || k > 2) ? k : -1
+            if (joins !== (c.in?.level ?? -1)) this._join(c, joins)
             c.shown = k
             c.seen = now
             c.meshes.forEach((l, n) => { for (const m of l) shownIn(this.root, m, now && n === k) })
             changed = true
         }
-        return changed
+        return this._regroup() || changed
     }
-    clear() { for (const f of this._falls) f.o.removeFromParent(); this._falls = []; for (const c of this._squares) for (const m of c.meshes.flat()) { m.removeFromParent(); m.dispose() } this._squares = []; this._of.clear() }
-    get triangles() { let n = 0; for (const c of this._squares) if (c.seen && c.shown >= 0) for (const m of c.meshes[c.shown]) n += (m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3 * m.count; return n }
+    clear() { for (const g of this._groups.values()) this._drop(g); this._groups.clear(); for (const f of this._falls) f.o.removeFromParent(); this._falls = []; for (const c of this._squares) for (const m of c.meshes.flat()) { m.removeFromParent(); m.dispose() } this._squares = []; this._of.clear() }
+    get triangles() { let n = 0; for (const c of this._squares) if (c.seen && c.shown >= 0) for (const m of c.meshes[c.shown]) n += (m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3 * m.count; for (const g of this._groups.values()) for (const m of g.meshes) if (m.parent) n += (m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3 * m.count; return n }
 }
 
 /** The deer: a few parts each, posed anew each frame (view/units.ts has the animal) */

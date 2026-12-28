@@ -60,10 +60,18 @@ export class GroundMesh {
         return g
     }
 
-    private _add(key: string, g: BufferGeometry) {
+    /** a piece of it: where it lies, and drawn from near to far with ever fewer squares, each made when it is first needed */
+    private _levels = new Map<Mesh, {a: number, b: number, steps: number[], shapes: (BufferGeometry | null)[], off: number[] | null, now: number, x: number, y: number, z: number}>()
+    private _add(key: string, g: BufferGeometry, at?: [a: number, b: number]) {
         const old = this._pieces.get(key), m = new Mesh(g, this._material)
+        g.userData.disposeOnIdle = false
         old?.removeFromParent()
-        old?.geometry.dispose()
+        for (const o of old && this._levels.get(old)?.shapes || [old?.geometry]) o?.dispose()
+        if (old) this._levels.delete(old)
+        if (at) {
+            const own = this._step(...at), F = Land.FINE, half = this.land.like.size / 2, x = (at[0] + 0.5) * PIECE - half, z = (at[1] + 0.5) * PIECE - half
+            this._levels.set(m, {a: at[0], b: at[1], steps: [1, 2, 4, 8, 16].filter(v => v >= own && v <= PIECE * F), shapes: [g], off: null, now: 0, x, y: this.land.height(x, z), z})
+        }
         m.name = 'Ground ' + key
         m.castShadow = m.receiveShadow = true
         this._pieces.set(key, m)
@@ -100,7 +108,38 @@ export class GroundMesh {
         this.lowest = this._range.reduce((a, v, i) => i % 2 ? a : Math.min(a, v), 0)
         const pieces = Math.ceil(land.like.size / PIECE), q = PIECE * F
         // (one more all round: an edge goes with its neighbour's)
-        for (let b = Math.max(0, Math.floor((c(j0) - 1) / q) - 1); b <= Math.min(pieces - 1, Math.floor((c(j1) + 1) / q) + 1); b++) for (let a = Math.max(0, Math.floor((c(i0) - 1) / q) - 1); a <= Math.min(pieces - 1, Math.floor((c(i1) + 1) / q) + 1); a++) this._add(a + ',' + b, this._piece(a, b))
+        for (let b = Math.max(0, Math.floor((c(j0) - 1) / q) - 1); b <= Math.min(pieces - 1, Math.floor((c(j1) + 1) / q) + 1); b++) for (let a = Math.max(0, Math.floor((c(i0) - 1) / q) - 1); a <= Math.min(pieces - 1, Math.floor((c(i1) + 1) / q) + 1); a++) this._add(a + ',' + b, this._piece(a, b), [a, b])
+    }
+
+    /** how far each coarser drawing of a piece is off the land at most (metres) */
+    private _offs(a: number, b: number, steps: number[]): number[] {
+        const {land} = this, q = PIECE * Land.FINE, n = land.side, s = land.samples, at = (i: number, j: number) => s[(Math.min(n - 1, j) * n + Math.min(n - 1, i)) * 2], by = Math.max(steps[0], 2)
+        let most = 0
+        return steps.map((step, k) => {
+            if (!k) return 0
+            for (let j = b * q; j <= (b + 1) * q; j += by) for (let i = a * q; i <= (a + 1) * q; i += by) {
+                const x = Math.floor(i / step) * step, z = Math.floor(j / step) * step, u = (i - x) / step, w = (j - z) / step
+                most = Math.max(most, Math.abs(at(i, j) - (at(x, z) * (1 - u) + at(x + step, z) * u) * (1 - w) - (at(x, z + step) * (1 - u) + at(x + step, z + step) * u) * w))
+            }
+            return most
+        })
+    }
+    /** Each piece as coarse as one cannot see from here (`dots`: how many a metre has, a metre off). Whether any changed */
+    far(eye: {x: number, y: number, z: number}, dots: number): boolean {
+        let changed = false
+        for (const [m, l] of this._levels) {
+            // (as near as its nearest corner)
+            const away = Math.max(1, Math.hypot(Math.max(0, Math.abs(eye.x - l.x) - PIECE / 2), eye.y - l.y, Math.max(0, Math.abs(eye.z - l.z) - PIECE / 2))), px = dots / away
+            let k = 0
+            if (away > 45) { l.off ??= this._offs(l.a, l.b, l.steps); for (let o = 1; o < l.steps.length; o++) if (l.off[o] * px < (o > l.now ? 0.45 : 0.6) && l.steps[o] / Land.FINE * px < 34) k = o }
+            if (k === l.now) continue
+            l.now = k
+            const g = l.shapes[k] ??= this._piece(l.a, l.b, l.steps[k])
+            g.userData.disposeOnIdle = false
+            m.geometry = g
+            changed = true
+        }
+        return changed
     }
 
     private _stood: number[] = []
@@ -130,26 +169,35 @@ export class GroundMesh {
         return 4
     }
 
-    private _piece(a: number, b: number): BufferGeometry {
-        const {land} = this, F = Land.FINE, q = PIECE * F, n = land.side, s = land.samples, own = this._step(a, b), half = land.like.size / 2
-        const w = Math.min(q, n - 1 - a * q) / own, h = Math.min(q, n - 1 - b * q) / own, count = (w + 1) * (h + 1), p = new Float32Array(count * 3), nn = new Float32Array(count * 3), uv = new Float32Array(count * 2)
+    private _piece(a: number, b: number, step = this._step(a, b)): BufferGeometry {
+        const {land} = this, F = Land.FINE, q = PIECE * F, n = land.side, s = land.samples, own = step, half = land.like.size / 2
+        const w = Math.ceil(Math.min(q, n - 1 - a * q) / own), h = Math.ceil(Math.min(q, n - 1 - b * q) / own), rim = 2 * (w + h), count = (w + 1) * (h + 1) + rim, p = new Float32Array(count * 3), nn = new Float32Array(count * 3), uv = new Float32Array(count * 2)
         const at = (i: number, j: number) => s[(Math.min(n - 1, Math.max(0, j)) * n + Math.min(n - 1, Math.max(0, i))) * 2]
         // a fine piece beside a coarse one: its edge's points on the coarse one's lines, so that no light comes through
         const by = own === 1 ? {w: this._step(a - 1, b), e: this._step(a + 1, b), n: this._step(a, b - 1), s: this._step(a, b + 1)} : null
-        const on = (i: number, j: number, along: 'x' | 'z', step: number) => {
-            const v = along === 'x' ? i : j, v0 = Math.floor(v / step) * step, t = (v - v0) / step
-            return along === 'x' ? at(v0, j) * (1 - t) + at(v0 + step, j) * t : at(i, v0) * (1 - t) + at(i, v0 + step) * t
+        const on = (i: number, j: number, along: 'x' | 'z', span: number) => {
+            const v = along === 'x' ? i : j, v0 = Math.floor(v / span) * span, t = (v - v0) / span
+            return along === 'x' ? at(v0, j) * (1 - t) + at(v0 + span, j) * t : at(i, v0) * (1 - t) + at(i, v0 + span) * t
         }
         for (let y = 0; y <= h; y++) for (let x = 0; x <= w; x++) {
-            const i = a * q + x * own, j = b * q + y * own, k = y * (w + 1) + x
+            const i = Math.min(n - 1, a * q + x * own), j = Math.min(n - 1, b * q + y * own), k = y * (w + 1) + x
             const e = by && (x === 0 && by.w > 1 ? on(i, j, 'z', by.w) : x === w && by.e > 1 ? on(i, j, 'z', by.e) : y === 0 && by.n > 1 ? on(i, j, 'x', by.n) : y === h && by.s > 1 ? on(i, j, 'x', by.s) : null)
             p.set([i / F - half, e ?? at(i, j), j / F - half], k * 3)
             uv.set([i / F - half, j / F - half], k * 2)
             const dx = (at(i + 1, j) - at(i - 1, j)) * F / 2, dz = (at(i, j + 1) - at(i, j - 1)) * F / 2, l = 1 / Math.hypot(dx, 1, dz)
             nn.set([-dx * l, l, -dz * l], k * 3)
         }
-        const idx = new Uint32Array(w * h * 6)
+        const idx = new Uint32Array((w * h + rim) * 6)
         for (let y = 0, k = 0; y < h; y++) for (let x = 0; x < w; x++, k += 6) { const o = y * (w + 1) + x; idx.set([o, o + w + 1, o + 1, o + 1, o + w + 1, o + w + 2], k) }
+        // (a hem hangs from its edge: beside a piece with other squares no light comes through)
+        const edge = [...Array.from({length: w}, (_, x) => x), ...Array.from({length: h}, (_, y) => y * (w + 1) + w), ...Array.from({length: w}, (_, x) => h * (w + 1) + w - x), ...Array.from({length: h}, (_, y) => (h - y) * (w + 1))], from = (w + 1) * (h + 1), deep = 0.35 + own / F * 0.35
+        edge.forEach((o, k) => {
+            const e = from + k, next = edge[(k + 1) % rim], down = from + (k + 1) % rim
+            p.set([p[o * 3], p[o * 3 + 1] - deep, p[o * 3 + 2]], e * 3)
+            uv.set([uv[o * 2], uv[o * 2 + 1]], e * 2)
+            nn.set([nn[o * 3], nn[o * 3 + 1], nn[o * 3 + 2]], e * 3)
+            idx.set([o, next, e, e, next, down], (w * h + k) * 6)
+        })
         const g = new BufferGeometry()
         g.setAttribute('position', new BufferAttribute(p, 3))
         g.setAttribute('normal', new BufferAttribute(nn, 3))
@@ -159,7 +207,8 @@ export class GroundMesh {
     }
 
     dispose() {
-        for (const m of this._pieces.values()) { m.removeFromParent(); m.geometry.dispose() }
+        for (const m of this._pieces.values()) { m.removeFromParent(); for (const g of this._levels.get(m)?.shapes ?? [m.geometry]) g?.dispose() }
+        this._levels.clear()
         this.map.dispose()
         this.sand.dispose()
         this.root.removeFromParent()
