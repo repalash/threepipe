@@ -15,23 +15,24 @@ try {
     page.on('pageerror', e => console.log('error', e.message.slice(0, 200)))
     await page.goto((process.env.BASE ?? 'http://9231.threepipe.aibox.localhost/') + 'examples/grammar-rts/items/index.html?clean=1&view=item&item=field')
     await page.waitForFunction(() => window.__items?.shown, null, {timeout: 60000, polling: 100})
-    // the ways stone, ore and berries lie (items/formations.ts), and three of each kind together:  pictures.mjs forms
-    if (process.argv[2] === 'forms') {
+    // what is painted (items/rocks.ts), each a short stroke of it:  pictures.mjs painted
+    if (process.argv[2] === 'painted') {
         const all = await page.evaluate(async() => {
-            const {FORMS, formation} = await import(new URL('./formations.js', location.href).href), taken = {}, {alone} = window.__items
+            const at = f => import(new URL(f, location.href).href), [{ROCKS, rockOf}, {Painted, THICKETS}, {formation}] = await Promise.all(['./painted.js', './rocks.js', './formations.js'].map(at)), taken = {}, {alone} = window.__items
             const take = (id, o) => { if (!alone.show({id, name: id, kind: 'model', settings: {}}, o)) throw new Error('nothing to see of ' + id); taken[id] = alone.picture() }
-            for (const kind in FORMS) {
-                for (const form of FORMS[kind]) take(`${kind}-${form}`, formation(kind, form, 0).o)
-                const three = FORMS[kind].slice(0, 3).map((form, k) => { const {o} = formation(kind, form, 1); o.position.set((k - 1) * 3.4, 0, k === 1 ? -2 : 0.6); return o })
-                three[0].add(...three.slice(1).map(o => { o.position.sub(three[0].position); return o }))
-                three[0].position.set(0, 0, 0)
-                take(kind + '-all', three[0])
+            for (const k in ROCKS) take('painted-' + k, rockOf([[-2, 0.4, 2.2], [0, 0, 2.6], [2, -0.5, 2.1]], ROCKS[k]))
+            for (const k in THICKETS) {
+                const p = new Painted(() => 0)
+                p.set([{tool: 'rock', like: k, wide: 4.4, at: [-1.4, 0.2, 1.4, -0.2]}], [])
+                let root = null
+                for (const s of p.plants()) { const [, tuft, n] = s.look.split('.'), {o} = formation('berry', tuft, Number(n)); o.position.set(s.x, 0, s.z); o.rotation.y = s.turn; o.scale.setScalar(s.size); if (root) root.add(o); else { root = o.clone(false); root.position.set(0, 0, 0); root.rotation.set(0, 0, 0); root.scale.setScalar(1); root.add(o) } }
+                root.updateMatrixWorld(true)
+                take('painted-' + k, root)
             }
             return taken
         })
         for (const id in all) writeFileSync(new URL(id + '.jpg', out), Buffer.from(all[id].split(',')[1], 'base64'))
-        console.log(Object.keys(all).length + ' pictures of the ways things lie')
-        process.exitCode = 0
+        console.log(Object.keys(all).length + ' pictures of what is painted')
         await browser.close()
         process.exit()
     }

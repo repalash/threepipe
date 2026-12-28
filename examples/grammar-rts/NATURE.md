@@ -40,22 +40,25 @@ how they lie, and the rule is what nature did there. `items/formations.ts`; each
 | Hares | singly in the meadow, quick, little food |
 | Ducks, fish | on ponds, in shoals; need water and a boat or a net |
 
-## Painted from the ground, not placed (trial, 2026-12-28)
-Palash: painted from the base, different parts combined with parameters, not single elements put at places. `items/painted.ts`; seen in
-pictures only, not in the game. The ways in the tables above become settings of one brush.
+## Painted from the ground, not placed (in the sandbox since 0.3.54)
+Painted from the base, different parts combined with numbers, not single things put at places. `items/painted.ts` (the rock),
+`items/rocks.ts` (all that is painted). The ways in the tables above are settings of one brush. (The single pieces of 0.3.53,
+`items/formations.ts`, are no longer offered; games kept with them still open.)
 
 - **The brush says where and how much, the kind of rock says the rest:** height, layers, block size, lean, rough, broken, worn, moss.
-- **One body:** high and large blocks inside, broken at its edge, loose stones beyond. Two strokes that touch grow together.
-- **Joints, layers and veins run one way through all of it.** Ore is a share of a rock, not a thing of its own.
-- **Each block belongs to its place:** painting more never changes what stands; digging takes blocks away and shows what is inside.
-- **Thickets the same way:** elder in the middle, bramble round it, strawberries at the edge.
-- Costs: 5,000 to 20,000 triangles a body. A thicket takes about half a second to make: too slow to paint with, to be made in parts.
-- Open: how villagers walk round it and how much is in it (count of blocks), its simple far version, grass and earth in its cracks,
-  the ore's orange is too loud, saving (the strokes only).
+- **One body:** high and large inside, broken at its edge, loose stones beyond. Strokes of one kind that touch grow together.
+- **Joints, layers and veins run one way through all of it.** How much ore is in it is a slider.
+- **Each block belongs to its place:** painting more changes nothing that stands. Made in squares of 12 m, only where something changed.
+- **Thickets:** elder in the middle, bramble round it, strawberries at the edge; many small plants, drawn with the woods.
+- **It is dug:** every 3 m in it is a place that gives stone, ore or berries. One used up is a hole in the rock, with earth for a floor.
+  A large rock (43 places) was dug from outside in to the last few without anybody getting stuck.
+- It is kept as strokes, as sand is: undo and saved games come with that.
+- Open: how much is in a place should follow from its blocks (now each gives what a pile gave); a simpler version for far off;
+  the maps paint their own (still piles, lumps and round bushes there); a thicket's berries that go and come again.
 
 ## Next, in this order
-1. **The map puts them where they belong**, by slope, height, water and wood (the tables above). So far they are in the sandbox only.
-2. **They are used up in sight:** a crag becomes a quarry face with cut blocks, a vein an open cut, a bush loses its berries and gets them again.
+1. **The map paints them where they belong**, by slope, height, water and wood (the tables above).
+2. **Used up in sight:** rock is (above); berries go and come again.
 3. **Size is how much is in it:** a great crag feeds a town for long, fieldstones are a day's work.
 4. Animals. The catalog has sheep, cow, pig, goat, ducks and a roe deer (MIT); to be seen in our look, and walking, first.
 

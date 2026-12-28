@@ -28,3 +28,11 @@
 | T5 | Boats, a dock and the like, to place | in the catalog, not in the game: `NATURE.md`, *Water things*; next |
 | T6 | The bar changes its width with every tab: a better interface | done: one size in every tab, the settings always at the right; nature in five kinds |
 | T7 | Stone, ore, animals and berries as varied as trees: how do they occur in nature, and what would one see | design in `NATURE.md`; 8 ways for stone, 4 for ore, 4 for berries to try in the sandbox; the map and animals open |
+
+## Third round (2026-12-28, on 0.3.53)
+
+| | What | State |
+|---|---|---|
+| U1 | Another map without leaving the sandbox | done: Maps in the bar above; ten maps, other shapes; each is kept as one left it |
+| U2 | Rock, ore and thickets painted from the ground (`NATURE.md`), in place of the single pieces | done: 6 kinds of rock, 4 thickets, *Ore in it*; Clear takes away; villagers dig it |
+| U3 | Ore less loud; earth and grass at a rock's foot; layered rock as beds; thickets fast enough to paint | done: ore golden and quiet; earth and green tufts at the foot; beds of slabs; a thicket is many small plants (2 ms a step) |

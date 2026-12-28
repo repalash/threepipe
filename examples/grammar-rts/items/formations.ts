@@ -1,4 +1,4 @@
-import {type BufferGeometry, Color, CylinderGeometry, Euler, Float32BufferAttribute, IcosahedronGeometry, Matrix4, Mesh, Object3D, OctahedronGeometry, Quaternion, Vector3} from 'threepipe'
+import {BufferGeometry, Color, CylinderGeometry, Euler, Float32BufferAttribute, IcosahedronGeometry, Matrix4, Mesh, Object3D, OctahedronGeometry, Quaternion, Vector3} from 'threepipe'
 import {block} from '../field/block.js'
 import {bush, leafy, random, Tris} from '../looklab/plants.js'
 import {KIND} from '../looklab/style.js'
@@ -10,7 +10,7 @@ import {berry, group, joined, leaves, paint} from './general.js'
 
 export type Form = keyof typeof STONE | keyof typeof ORE | keyof typeof BERRY
 type R = () => number
-const HOST = '#aaa3a8', DARK = '#6d6a78', PALE = '#cbbfae', VEIN = '#d9822f', RUST = '#9c5236', SHINE = '#ffd055', MOSS = new Color('#6f9a3a')
+const HOST = '#aaa3a8', DARK = '#6d6a78', PALE = '#cbbfae', VEIN = '#d2a05a', RUST = '#b57a52', SHINE = '#ffd055', MOSS = new Color('#6f9a3a')
 
 /** pieces put together: all of one material, each with a colour of its own */
 export class Rocks {
@@ -30,6 +30,17 @@ export class Rocks {
     }
     /** a broken block: its middle, its width, height and depth, turned */
     block(at: number[], size: number[], turn: number[] = [], colour = HOST, moss = 0) { this._put(block(this.next ?? 701 + this._seed * 31 + this._all.length * 13), colour, at, size, turn, moss) }
+    /** a slab of a bed: flat above, its sides broken off straight, its upper edge worn */
+    slab(at: number[], size: number[], turn: number[] = [], colour = HOST, moss = 0) {
+        const r = random((this.next ?? this._all.length) * 7 + 5), n = 9, p: number[] = [], nn: number[] = [], c: number[] = [], V = (x: number, y: number, z: number) => new Vector3(x, y, z), out = Array.from({length: n}, (_, k) => { const a = (k + 0.25 + r() * 0.5) / n * TAU, x = Math.cos(a), z = Math.sin(a), m = Math.max(Math.abs(x), Math.abs(z)) ** 0.8, q = 0.5 * (0.9 + r() * 0.14); return [x / m * q, z / m * q] })
+        const face = (tone: number, ...v: Vector3[]) => { const f = v[1].clone().sub(v[0]).cross(v[2].clone().sub(v[0])).normalize(); for (let k = 1; k + 1 < v.length; k++) for (const w of [v[0], v[k], v[k + 1]]) { p.push(w.x, w.y, w.z); nn.push(f.x, f.y, f.z); c.push(tone, tone, tone) } }
+        const inner = out.map(([x, z]) => { const q = 1 - 0.07 - r() * 0.06; return V(x * q, 0.5 - r() * 0.05, z * q) })
+        face(1.04, ...[...inner].reverse())
+        out.forEach(([x, z], k) => { const [x2, z2] = out[(k + 1) % n], e = 0.3 + 0.06 * Math.sin(k * 2.1), e2 = 0.3 + 0.06 * Math.sin((k + 1) % n * 2.1), t = 0.86 + r() * 0.2; face(1.2, V(x, e, z), inner[k], inner[(k + 1) % n], V(x2, e2, z2)); face(t, V(x * 1.02, -0.5, z * 1.02), V(x, e, z), V(x2, e2, z2), V(x2 * 1.02, -0.5, z2 * 1.02)) })
+        const g = new BufferGeometry()
+        for (const [k, a] of [['position', p], ['normal', nn], ['color', c]] as const) g.setAttribute(k, new Float32BufferAttribute(a, 3))
+        this._put(g, colour, at, size, turn, moss)
+    }
     /** a stone that water or ice has rounded; `square`: a block whose corners the weather took (1: a ball) */
     round(at: number[], size: number[], turn: number[] = [], colour = HOST, moss = 0, square = 1) {
         const g = new IcosahedronGeometry(0.5, 3), p = g.attributes.position, a = this.r() * 6, b = this.r() * 6
@@ -56,6 +67,7 @@ export class Rocks {
         this._put(g, colour, at, [1, 1, 1], turn)
     }
     crystal(at: number[], size: number, turn: number[] = [], colour = SHINE) { const g = new OctahedronGeometry(0.5, 0); g.deleteAttribute('uv'); this._put(g, colour, at, [size * 0.62, size * 1.25, size * 0.62], turn) }
+    get any() { return this._all.length > 0 }
     done(): Object3D { return group(joined(this._all)) }
 }
 const stuff = () => { const m = paint('Formation', {kind: KIND.rock}, true); m.color.set('#ffffff'); return m }
@@ -127,20 +139,23 @@ const BERRY = {
     strawberry: {colour: '#ef2f3c', size: 0.07, many: 6, tufts: r => Array.from({length: 13}, (_, k) => { const a = k * 2.4 + r(), d = 0.2 + Math.sqrt(k) * 0.45; return [Math.cos(a) * d, Math.sin(a) * d, 0.17 + r() * 0.08] })},
 } satisfies Record<string, Berries>
 
+/** one tuft of a painted thicket (rocks.ts): how large it is drawn, of which berries */
+const TUFT: Record<string, [size: number, tall: boolean, of: keyof typeof BERRY | null, many: number]> = {elder: [0.75, true, 'elder', 26], bramble: [0.6, false, 'bramble', 14], strawberry: [0.24, false, 'strawberry', 5], bilberry: [0.34, false, 'bilberry', 9], green: [0.2, false, null, 0]}
+
 /** the ways each kind occurs, for the sandbox and the made land */
 export const FORMS: Record<'stone' | 'ore' | 'berry', string[]> = {stone: Object.keys(STONE), ore: Object.keys(ORE), berry: Object.keys(BERRY)}
 /** one of them: a thing to look at; a plant's crowns too (woods.ts draws those simpler from far) */
 export function formation(kind: string, form: string, shape: number): {o: Object3D, crowns?: number[][]} | null {
     const seed = shape * 7 + 11, r = random(seed)
     if (kind === 'berry') {
-        const b = (BERRY as Record<string, Berries>)[form]
+        const t = form.startsWith('tuft-') ? TUFT[form.slice(5)] : null, b: Berries | undefined = t ? {...BERRY[t[2] ?? 'bramble'], many: t[3], tufts: () => [[0, 0, t[0], t[1]]]} : (BERRY as Record<string, Berries>)[form]
         if (!b) return null
         const leaf = new Tris(), rest = new Tris(), tufts = b.tufts(r), on: Mesh[] = []
         for (const [x, z, s, tall] of tufts) {
             bush(leaf, rest, r, tall ? 'tall' : 'round', x, 0, z, s)
-            for (let k = 0; k < b.many; k++) { const a = r() * TAU, u = 0.1 + r() * 0.85, d = Math.sqrt(Math.max(0, 1 - (u - 0.25) ** 2)) * 1.05 * s * (tall ? 0.6 : 1), m = berry(b.size * (0.95 + r() * 0.5), 0); m.material = paint('Berries ' + form, {kind: KIND.painted, accent: b.colour}); m.position.set(x + Math.cos(a) * d, (0.14 + u * 1.12) * s * (tall ? 2 : 1), z + Math.sin(a) * d); on.push(m) }
+            for (let k = 0; k < b.many; k++) { const a = r() * TAU, u = 0.1 + r() * 0.85, d = Math.sqrt(Math.max(0, 1 - (u - 0.25) ** 2)) * 1.05 * s * (tall ? 0.6 : 1), m = berry(b.size * (0.95 + r() * 0.5), 0); m.material = paint('Berries ' + (t ? t[2] : form), {kind: KIND.painted, accent: b.colour}); m.position.set(x + Math.cos(a) * d, (0.14 + u * 1.12) * s * (tall ? 2 : 1), z + Math.sin(a) * d); on.push(m) }
         }
-        return {o: group(leafy(leaf, 'Leaves', leaves()), joined(on)), crowns: tufts.map(([x, z, s, tall]) => [x, s * (tall ? 0.95 : 0.62), z, s * (tall ? 0.5 : 0.9)])}
+        return {o: group(leafy(leaf, 'Leaves', leaves()), ...on.length ? [joined(on)] : []), crowns: tufts.map(([x, z, s, tall]) => [x, s * (tall ? 0.95 : 0.62), z, s * (tall ? 0.5 : 0.9)])}
     }
     const made = ({stone: STONE, ore: ORE} as Record<string, Record<string, (o: Rocks) => void>>)[kind]?.[form]
     if (!made) return null

@@ -499,6 +499,10 @@
         .s-list { display: flex; gap: 6px; overflow-x: auto; align-items: center; scrollbar-width: none; height: 76px; padding: 0 3px; } .s-list > * { flex: none; }
         .s-list { --l: 0px; --r: 0px; mask-image: linear-gradient(90deg, transparent, #000 var(--l), #000 calc(100% - var(--r)), transparent); } .s-list.before:not(:has(.s-kinds)) { --l: 34px; } .s-list.after { --r: 34px; }
         .s-kinds { display: grid; grid-template-columns: repeat(3, 36px); gap: 3px; position: sticky; left: -3px; z-index: 1; background: var(--p-paper); padding-right: 6px; } .s-kinds .s-button { min-width: 0; width: 36px; min-height: 0; height: 36px; padding: 0; } .s-kinds svg { width: 24px; height: 24px; } .s-kinds .s-button[aria-pressed=true] { background: #dcebd0; border-color: var(--p-pine); box-shadow: 0 0 0 1px var(--p-pine); color: inherit; }
+        .s-maps { position: absolute; left: 50%; top: calc(76px + env(safe-area-inset-top)); transform: translateX(-50%); pointer-events: auto; background: var(--p-paper); border-radius: 16px; box-shadow: var(--shadow); padding: 12px; max-width: calc(100% - 24px); box-sizing: border-box; max-height: calc(100% - 210px); overflow-y: auto; }
+        .s-lands { display: grid; grid-template-columns: repeat(5, 116px); gap: 8px; } .s-lands .s-tile { width: auto; height: auto; padding: 0 0 5px; font-size: 12px; display: block; } .s-lands .s-tile img { aspect-ratio: 1; height: auto; transform: none; margin-bottom: 4px; } .s-lands .s-tile:hover img { transform: none; opacity: .9; }
+        .s-maps .s-row { margin-top: 10px; align-items: center; justify-content: flex-end; } .s-maps .s-row span { margin-right: auto; color: var(--p-muted); font-size: 13px; }
+        .s-box.wait .s-maps { opacity: .55; pointer-events: none; }
         .s-gap { width: 1px; height: 40px; background: var(--p-line); margin: 0 3px; }
         .s-brush { width: 62px; height: 70px; padding: 4px 0 3px; display: grid; justify-items: center; align-content: center; gap: 2px; border-radius: 12px; border: 2px solid transparent; background: #f4f1e2; box-shadow: inset 0 0 0 1px var(--p-line); font-size: 12px; cursor: pointer; }
         .s-brush svg { width: 40px; height: 40px; border-radius: 8px; } .s-brush .l { stroke: #1d382e; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; fill: none; } .s-brush .w { stroke: #fff; stroke-width: 1.5; stroke-linecap: round; fill: none; opacity: .85; }
@@ -512,6 +516,7 @@
             .s-tabs { border: 0; padding: 0; } .s-tabs .s-button { flex: 1; } .s-list { height: 74px; }
             .s-set { flex-direction: row; align-items: center; height: 36px; border: 0; padding: 0 4px; gap: 12px; } .s-set > .s-slide, .s-set > .s-choose { flex: 1; min-width: 0; } .s-set .s-choose { display: flex; align-items: center; gap: 8px; }
             .s-stores b { display: none; }
+            .s-maps { max-height: calc(100% - 280px); width: calc(100% - 16px); padding: 8px; } .s-lands { grid-template-columns: repeat(4, 1fr); gap: 6px; } .s-lands .s-tile { font-size: 11px; line-height: 1.15; }
             .s-card { left: 8px; right: 8px; width: auto; top: auto; bottom: 196px; max-height: 30dvh; }
         }
         /* a phone, or a tablet held upright: the picture above, the cards below it */

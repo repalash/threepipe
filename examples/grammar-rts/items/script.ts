@@ -25,6 +25,7 @@ import {GLYPHS, HEADS, type Scale, scale, type Stop, svg, SWATCHES, TOOLS} from 
 import {LOOK, NOWHERE, ONE, type Place, PLACES, WALKERS} from './places.js'
 import {seenBox} from './names.js'
 import {Sandbox} from './sandbox.js'
+import {MAPS} from '../play/maps/index.js'
 import {type Level, Strength} from './strength.js'
 import {Weather} from './weather.js'
 import {gardenSoon} from '../board/garden.js'
@@ -882,7 +883,20 @@ async function init() {
     if (q.get('clean') === '1') document.body.classList.add('clean')
     if (!store.key) status('Open your own link to keep notes and settings for the agents.')
     // ── the sandbox: time stands, everything can be taken in hand
-    sandbox = new Sandbox({viewer, canvas, camera: cam, controls, game, field, table, over: el('stage'), time: {get: () => weather.now, set: (h, y) => { weather.now = [h, y] }}, turned: on => { document.body.classList.toggle('sandbox', on); face.draw() }})
+    // (each map as one left it: in this visit all of them, on the device the last shape of each)
+    const left = new Map<string, Kept>(), lands = {
+        all: MAPS,
+        now: () => { const c = game.chosen; return {land: c?.land ?? table.choice('made-map', 'land'), seed: c?.seed ?? table.number('made-map', 'seed')} },
+        go: async(land: string, seed?: number) => {
+            const at_ = lands.now(), w = writtenDown(), aside = (id: string) => ({id: 'land-' + id, far: false})
+            left.set(at_.land + ':' + at_.seed, w.game)
+            if (keeper.here && game.changed) await keeper.put(aside(at_.land), w.name, w.game).catch(e => console.warn(e))
+            const was = seed === undefined ? [...left].reverse().find(([k]) => k.startsWith(land + ':'))?.[1] ?? (keeper.here ? await keeper.get(aside(land)).catch(() => undefined) : undefined) : left.get(land + ':' + seed)
+            sandbox!.leave()
+            try { await newGame(was?.chosen ?? {...w.game.chosen, land: land as NewGame['land'], seed: seed ?? w.game.chosen.seed}, was) } finally { sandbox!.enter() }
+        },
+    }
+    sandbox = new Sandbox({lands, viewer, canvas, camera: cam, controls, game, field, table, over: el('stage'), time: {get: () => weather.now, set: (h, y) => { weather.now = [h, y] }}, turned: on => { document.body.classList.toggle('sandbox', on); face.draw() }})
     begun = true
     ;(window as any).__items = {face, sandbox, viewer, strength, table, field, alone, game, handles, hands, pace, go: (id: string) => go(table.get(id)), ids: items.map(i => i.id), tried, shown: '', orbit, controls, /** (tools/pictures.mjs) */ alonePicture: () => alone.show(at, shown) ? alone.picture() : null}
     go(at, false)

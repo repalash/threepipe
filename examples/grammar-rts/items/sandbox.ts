@@ -8,7 +8,6 @@ import {BUILT, ITEM_OF, type Kind} from '../play/match.js'
 import type {BuildingType} from '../sim/defs.js'
 import {icon} from '../ui/icons.js'
 import {BrushMark} from './brush.js'
-import {FORMS} from './formations.js'
 import type {Game} from './game.js'
 import {capture} from './hands.js'
 import type {Table} from './table.js'
@@ -21,9 +20,9 @@ type Tab = 'build' | 'nature' | 'people' | 'ground' | 'sky'
 const TABS: [Tab, string, string][] = [['build', 'Buildings', 'house'], ['nature', 'Nature', 'wood'], ['people', 'People', 'pop'], ['ground', 'Ground', 'compass'], ['sky', 'Time', 'clock']]
 const PEOPLE: Kind[] = ['villager', 'scout', 'axe-fighter', 'spear-fighter', 'archer', 'rider', 'battering-ram', 'stone-thrower']
 /** the ground's brushes, and the colour of what each brings */
-const GROUND: [Tool, string][][] = [[['raise', 'Raise'], ['dig', 'Dig'], ['terrace', 'Terrace']], [['pond', 'Pond'], ['stream', 'Stream']], [['grass', 'Grass'], ['sand', 'Sand'], ['path', 'Path'], ['road', 'Road']], [['sow', 'Wheat'], ['cut', 'Reap']]]
+const GROUND: [Exclude<Tool, 'rock'>, string][][] = [[['raise', 'Raise'], ['dig', 'Dig'], ['terrace', 'Terrace']], [['pond', 'Pond'], ['stream', 'Stream']], [['grass', 'Grass'], ['sand', 'Sand'], ['path', 'Path'], ['road', 'Road']], [['sow', 'Wheat'], ['cut', 'Reap']]]
 /** each brush drawn: what the ground is like after it */
-const DRAWING: Record<Tool, string> = {
+const DRAWING: Record<Exclude<Tool, 'rock'>, string> = {
     raise: '<path d="M2 25c6 0 8-13 14-13s8 13 14 13v5H2z" fill="#6fae3f"/><path d="M16 9V2m-3.5 3.5L16 2l3.5 3.5" class="l"/>',
     dig: '<path d="M2 15h6c3 0 4 10 8 10s5-10 8-10h6v15H2z" fill="#a9713f"/><path d="M2 15h6l1.500 2.500H2zM30 15h-6l-1.500 2.500H30z" fill="#6fae3f"/><path d="M16 3v12m-3.500-3.500L16 15l3.500-3.500" class="l"/>',
     terrace: '<path d="M2 30V22h9v-7h9V8h10v22z" fill="#a9713f"/><path d="M2 20h9v3H2zM11 13h9v3h-9zM20 6h10v3H20z" fill="#6fae3f"/>',
@@ -39,9 +38,10 @@ const DRAWING: Record<Tool, string> = {
 const title = (id: string) => id.replace(/-/g, ' ').replace(/^./, c => c.toUpperCase())
 const make = (tag: string, cls = '', ...inner: (Node | string)[]) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...inner); return e }
 const sign = (k: string) => { const s = make('i', 's-sign'); s.innerHTML = icon(k); return s }
-const COLOURS: Record<Tool, string> = {raise: '#ffd94a', dig: '#c98a4a', terrace: '#ffe08a', pond: '#38b6e8', stream: '#38b6e8', road: '#c9c4b8', path: '#b98a55', sand: '#f3d88a', grass: '#7ed957', sow: '#f2c230', cut: '#e8d9a0'}
+const COLOURS: Record<Tool, string> = {rock: '#d9d4dc', raise: '#ffd94a', dig: '#c98a4a', terrace: '#ffe08a', pond: '#38b6e8', stream: '#38b6e8', road: '#c9c4b8', path: '#b98a55', sand: '#f3d88a', grass: '#7ed957', sow: '#f2c230', cut: '#e8d9a0'}
 /** drawn as a line, and made when it is finished */
 const DRAWN: Tool[] = ['stream', 'pond', 'terrace']
+const LANDS = '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M3 6l6-2.500 6 2.500 6-2.500v14.500L15 20.500 9 18l-6 2.500z"/><path d="M9 3.500V18M15 6v14.500"/></svg>'
 const picture = (id: string) => new URL(`pictures/${id}.jpg`, import.meta.url).href
 /** `looks`: kinds of trees, or ways a stone lies (formations.ts); more than one are mixed */
 type Adds = {type: BuildingType} | {kind: Kind} | {grows: Gives, looks: string[]}
@@ -50,15 +50,19 @@ interface Next {look: string, shape: number, size: number, turn: number}
 /** what grows and lies there, and a small drawing of each */
 const NATURE: [Gives, string, string][] = [
     ['tree', 'Trees', '<path d="M14.500 20h3v9h-3z" fill="#8a5a33"/><circle cx="16" cy="13" r="9.500" fill="#5da03a"/><circle cx="12.500" cy="10.500" r="4" fill="#7fc04f"/>'],
-    ['stone', 'Stone', '<path d="M3 26l4-11 7-6 8 2 6 8 1 7z" fill="#aaa3a8"/><path d="M7 15l7-6 8 2-6 5z" fill="#d3ced2"/>'],
-    ['ore', 'Ore', '<path d="M3 26l4-11 7-6 8 2 6 8 1 7z" fill="#8a8490"/><path d="M12 26l3-9-2-7 6 0-1 8 2 8z" fill="#e08a2c"/><path d="M23 17l2 3-2 3-2-3z" fill="#ffc94d"/>'],
+    ['stone', 'Rock and ore', '<path d="M3 26l4-11 7-6 8 2 6 8 1 7z" fill="#aaa3a8"/><path d="M7 15l7-6 8 2-6 5z" fill="#d3ced2"/>'],
     ['berry', 'Berries', '<path d="M4 24c0-10 5-14 12-14s12 4 12 14z" fill="#5da03a"/><g fill="#e0364f"><circle cx="11" cy="17" r="2.600"/><circle cx="18" cy="14" r="2.600"/><circle cx="21" cy="20" r="2.600"/><circle cx="14.500" cy="21.500" r="2.600"/></g>'],
     ['deer', 'Deer', '<path d="M7 27V17l3-3h9l3-5 5 2-2 4-3 2v10h-2.500v-7h-9v7z" fill="#a8713f"/><path d="M22 9c-3-1-4-3-4-6M23 9c1-2 3-3 3-6" stroke="#8a6a45" stroke-width="1.600" fill="none"/>'],
 ]
+/** what is painted as one body (items/rocks.ts) */
+const PAINTED: Partial<Record<Gives, [string, string][]>> = {
+    stone: [['layered', 'Layered rock'], ['crag', 'Crag'], ['granite', 'Granite'], ['basalt', 'Basalt columns'], ['pavement', 'Flat limestone'], ['rubble', 'Scree']],
+    berry: [['thicket', 'Thicket'], ['bramble', 'Bramble'], ['heath', 'Bilberries'], ['strawberries', 'Strawberries']],
+}
 /** so near to each other they are painted (metres), at the thickest */
 const APART: Record<Gives, number> = {tree: 2.6, berry: 2.4, stone: 4, ore: 4, deer: 4}
 
-export interface Desk {viewer: ThreeViewer, canvas: HTMLCanvasElement, camera: ICamera, controls: MapControls, game: Game, field: Field, table: Table, /** the hour and the season, to look at and to set */ time: {get(): [number, number], set(hour: number, season: number): void}, /** its panels go here */ over: HTMLElement, /** opened or left */ turned(on: boolean): void}
+export interface Desk {viewer: ThreeViewer, canvas: HTMLCanvasElement, camera: ICamera, controls: MapControls, game: Game, field: Field, table: Table, /** the hour and the season, to look at and to set */ time: {get(): [number, number], set(hour: number, season: number): void}, /** its panels go here */ over: HTMLElement, /** opened or left */ turned(on: boolean): void, /** the maps, which one this is, and another one (what is on this one is kept) */ lands: {all: readonly {id: string, name: string}[], now(): {land: string, seed: number}, go(land: string, seed?: number): Promise<void>}}
 
 export class Sandbox {
     on = false
@@ -68,10 +72,14 @@ export class Sandbox {
     private _adds: Adds | null = null
     private _tool: Tool | null = null
     private _wide = 4
-    /** how wide trees are painted (under 2: one by one), how thick, and whether they are taken away */
+    /** how wide trees are painted (under 2: one by one), how thick */
     private _spread = 8
     private _thick = 0.6
-    private _clears = false
+    /** what kind of rock or thicket (`none`: all that the brush goes over is taken away), how wide, how much ore is in it */
+    private _like = 'layered'
+    private _broad = 6
+    private _ore = 0
+    private _drew = 0
     private _next: Next | null = null
     /** which of nature's things are shown */
     private _kind: Gives = 'tree'
@@ -109,7 +117,7 @@ export class Sandbox {
         c.addEventListener('pointerup', e => this._up(e))
         c.addEventListener('pointercancel', () => this._drop())
         c.addEventListener('pointerleave', () => { if (!this._press) { this._on = null; this._brush.hide() } })
-        addEventListener('keydown', e => { if (!this.on || (e.target as HTMLElement).matches('input, textarea, select')) return; const k = e.key.toLowerCase(); if (k === 'escape') { if (this._adds || this._tool) { this._adds = this._tool = null; this._hand(null) } else if (this._picked !== null) this._pick(null); else this.leave() } else if (k === 'z' && (e.metaKey || e.ctrlKey)) this._undo(); else if ((k === 'delete' || k === 'backspace') && this._picked !== null) this._remove(); else if (k === 'd' && this._picked !== null) this._copy(); else if (k === 'r') this._quarter(); else return; e.preventDefault(); e.stopImmediatePropagation(); this._draw() }, true)
+        addEventListener('keydown', e => { if (!this.on || (e.target as HTMLElement).matches('input, textarea, select')) return; const k = e.key.toLowerCase(); if (k === 'escape') { if (this._mapping) { this._mapping = false; this._draw() } else if (this._adds || this._tool) { this._adds = this._tool = null; this._hand(null) } else if (this._picked !== null) this._pick(null); else this.leave() } else if (k === 'z' && (e.metaKey || e.ctrlKey)) this._undo(); else if ((k === 'delete' || k === 'backspace') && this._picked !== null) this._remove(); else if (k === 'd' && this._picked !== null) this._copy(); else if (k === 'r') this._quarter(); else return; e.preventDefault(); e.stopImmediatePropagation(); this._draw() }, true)
     }
 
     enter() {
@@ -152,7 +160,7 @@ export class Sandbox {
     private _at(e: {clientX: number, clientY: number}): number | null {
         const ray = this._ray(e), s = this._d.game.play.state, hit = this._d.game.hit(ray), away = (x: number, up: number, z: number) => ray.origin.distanceTo(new Vector3(x, this._high(x, z) + up, z))
         const off = (x: number, z: number, up: number) => { const [ax, ay] = this._dot(x, this._high(x, z), z), [bx, by] = this._dot(x, this._high(x, z) + up, z), dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((e.clientX - ax) * dx + (e.clientY - ay) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(e.clientX - ax - dx * t, e.clientY - ay - dy * t) }
-        const near = [...[...s.people, ...s.foes].map(p => ({id: p.id, off: off(p.x, p.z, 1.7), far: away(p.x, 1, p.z), reach: 20})), ...s.sources.filter(o => o.left > 0).map(o => ({id: o.id, off: off(o.x, o.z, o.kind === 'tree' ? 6 : 1), far: away(o.x, 1, o.z), reach: o.kind === 'tree' ? 26 : 30}))]
+        const near = [...[...s.people, ...s.foes].map(p => ({id: p.id, off: off(p.x, p.z, 1.7), far: away(p.x, 1, p.z), reach: 20})), ...s.sources.filter(o => o.left > 0 && !(o.index < 0 && this._d.game.isPainted(o.part))).map(o => ({id: o.id, off: off(o.x, o.z, o.kind === 'tree' ? 6 : 1), far: away(o.x, 1, o.z), reach: o.kind === 'tree' ? 26 : 30}))]
             .filter(o => o.off < o.reach && o.far < (hit?.far ?? Infinity) + 0.5).sort((a, b) => a.off - b.off)[0]
         return near && (!hit || near.off < 10) ? near.id : hit?.house.id ?? near?.id ?? null
     }
@@ -170,7 +178,7 @@ export class Sandbox {
     private _down(e: PointerEvent) {
         if (!this.on || !e.isPrimary || e.button || e.ctrlKey) return
         const take = (what: 'thing' | 'turn' | 'ground' | 'add' | 'plant') => { this._press = {id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, what}; this._d.controls.on = false; capture(this._d.canvas, e.pointerId); e.stopImmediatePropagation() }
-        if (this._tool) { const p = this._under(e); if (p) { take('ground'); this._line = [p.x, p.z]; this._paint(p.x, p.z); this._shows(p.x, p.z) } return }
+        if (this._tool) { const p = this._under(e); if (p) { take('ground'); this._line = [p.x, p.z]; if (this._tool === 'rock') this._edit.begin(); this._paint(p.x, p.z); this._shows(p.x, p.z) } return }
         if (this._adds) {
             const p = this._under(e)
             if (!p) return
@@ -254,7 +262,8 @@ export class Sandbox {
         this._drop()
     }
     private _drop() {
-        if (this._press?.what === 'plant') this._edit.end()
+        if (this._press?.what === 'plant' || this._press?.what === 'ground' && this._tool === 'rock') this._edit.end()
+        this._drew = 0
         this._press = this._was = null
         this._goes = null
         this._line = []
@@ -294,7 +303,7 @@ export class Sandbox {
         game.site(type, this._edit.fit(type, x, z, this._turn, this._owner), this._turn)
     }
     /** trees and the like are painted, not put down one by one */
-    private get _paints() { return !!this._adds && 'grows' in this._adds && (this._clears || this._spread >= 2) }
+    private get _paints() { return !!this._adds && 'grows' in this._adds && this._spread >= 2 }
     /** the next one: its kind, its shape, how large, turned any way */
     private _roll(): Next | null {
         const a = this._adds
@@ -309,7 +318,7 @@ export class Sandbox {
         if (!a) return
         if ('type' in a) { this._hand(a.type, x, z); return }
         if ('kind' in a) { game.hanging.hold({kind: a.kind, owner: this._owner}, a.kind + this._owner + this._put, x, z, this._angle0, !this._edit.room(x, z)); return }
-        if (this._paints) { game.hanging.hold(null); this._brush.ring(x, z, Math.max(1.5, this._spread / 2), this._clears ? '#f0483a' : '#7ed957', this._clears ? '#f0483a' : null); return }
+        if (this._paints) { game.hanging.hold(null); this._brush.ring(x, z, Math.max(1.5, this._spread / 2), '#7ed957', null); return }
         const n = this._next ??= this._roll()!, key = this._looked(n), what = a.grows === 'deer' ? null : game.plant(key, n.size)
         if (what) game.hanging.hold(what, key + n.size, x, z, n.turn, !this._edit.room(x, z, 1.2)); else game.hanging.hold(null)
         this._brush.ring(x, z, 1.1, this._edit.room(x, z, 1.2) ? '#f0483a' : '#7ed957', null)
@@ -359,12 +368,6 @@ export class Sandbox {
         const a = this._adds, on = this._on, {game} = this._d
         if (!a || !('grows' in a) || !on) return
         const r = Math.max(1.5, this._spread / 2)
-        if (this._clears) {
-            let some = false
-            for (const s of [...game.play.state.sources]) if (s.left > 0 && Math.hypot(s.x - on.x, s.z - on.z) < r) { game.fells(s.part, s.index); this._edit.remove(s.id); some = true }
-            if (some) { this._edit.refresh(); this._stirred() }
-            return
-        }
         const apart = APART[a.grows] / (0.35 + 0.65 * this._thick)
         let n = 0
         for (let k = 0; k < 24 && n < 2; k++) {
@@ -378,11 +381,37 @@ export class Sandbox {
         }
         if (n) this._stirred()
     }
-    private _paint(x: number, z: number) { const t = this._tool!; if (!DRAWN.includes(t)) this._d.field.paint(t as Brush, this._wide, x, z); this._d.viewer.setDirty() }
+    private _paint(x: number, z: number) {
+        const t = this._tool!, {game, field} = this._d
+        if (t === 'rock') {
+            const r = Math.max(0.8, this._broad / 2)
+            if (this._like === 'none') { let some = false; for (const o of [...game.play.state.sources]) if (o.left > 0 && !game.isPainted(o.part) && Math.hypot(o.x - x, o.z - z) < r) { game.fells(o.part, o.index); this._edit.remove(o.id); some = true } if (some) this._edit.refresh() }
+            // (no rock through a house)
+            if (this._like === 'none' || [...game.play.state.houses, ...game.play.state.theirs].every(h => Math.max(Math.abs(x - h.x) - h.wide / 2, Math.abs(z - h.z) - h.deep / 2) > r * 0.6)) field.paint('rock', this._broad, x, z, false, this._like + (this._ore && this._kind === 'stone' && this._like !== 'none' ? ':' + this._ore : ''))
+        } else if (!DRAWN.includes(t)) field.paint(t as Brush, this._wide, x, z)
+        this._d.viewer.setDirty()
+    }
+    /** rock was painted, or taken away: the places to gather at that are in it now; what stood there before is gone */
+    private _settled() {
+        const {game, field} = this._d, s = game.play.state, going = field.going
+        const by = (x: number, z: number) => { if (!going) return false; for (let k = 0; k < going.at.length; k += 2) if (Math.hypot(going.at[k] - x, going.at[k + 1] - z) < going.wide / 2 + 1) return true; return false }
+        field.lift()
+        game.painting()
+        const all = game.painted, want = all?.places() ?? [], near = (o: {x: number, z: number}, p: {x: number, z: number}) => Math.abs(o.x - p.x) < 1 && Math.abs(o.z - p.z) < 1
+        for (const o of [...s.sources]) if (o.left > 0) {
+            if (o.index < 0 && game.isPainted(o.part) ? !want.some(p => p.kind === o.kind && near(o, p)) : o.kind !== 'deer' && all?.under(o.x, o.z)) this._edit.remove(o.id)
+        }
+        // (what villagers have dug away stays so, unless one paints over it)
+        for (const p of want) if (!s.sources.some(o => o.index < 0 && game.isPainted(o.part) && near(o, p) && (o.left > 0 || !by(o.x, o.z)))) this._edit.grow(p.kind, p.x, p.z, 0, 'painted.0', 1, 0)
+        const both = this._edit.end()
+        if (going) this._order.push({ground: true, both}); else if (both) this._order.push({ground: false})
+        this._edit.refresh()
+        game.ground()
+    }
     /** what the ground's brush will do there, and what the line drawn so far will be */
     private _shows(x: number, z: number) {
-        const t = this._tool!, b = this._brush, r = Math.max(0.5, this._wide / 2)
-        if (t === 'terrace') b.ring(x, z, 0.6, COLOURS[t]); else b.ring(x, z, r, COLOURS[t], COLOURS[t], t === 'raise' ? 0.4 + r * 0.22 : 0)
+        const t = this._tool!, b = this._brush, r = Math.max(0.5, (t === 'rock' ? this._broad : this._wide) / 2), away = t === 'rock' && this._like === 'none'
+        if (t === 'terrace') b.ring(x, z, 0.6, COLOURS[t]); else b.ring(x, z, r, away ? '#f0483a' : COLOURS[t], t === 'rock' && !away ? null : away ? '#f0483a' : COLOURS[t], t === 'raise' ? 0.4 + r * 0.22 : 0)
         const at = this._press ? this._stroke() : t === 'pond' ? {tool: t, wide: this._wide, at: [x, z]} : null, f = at && DRAWN.includes(t) ? this._d.field.future(at) : null
         if (!f) b.none(); else if ('stream' in f) b.stream(f.stream); else if ('pond' in f) b.pond(f.pond); else b.terrace(f.terrace)
         this._d.viewer.setDirty()
@@ -390,6 +419,7 @@ export class Sandbox {
     private _stroke(): Stroke { const l = this._line, t = this._tool!; return {tool: t, wide: this._wide, at: t === 'terrace' ? [l[0], l[1], l[l.length - 2], l[l.length - 1]] : l} }
     private _painted() {
         const t = this._tool!
+        if (t === 'rock') { this._settled(); return }
         if (DRAWN.includes(t)) { if (!this._d.field.stroke(this._stroke())) { this._say(t === 'terrace' ? 'Draw a longer line for a terrace.' : 'Draw a longer line.'); return } } else this._d.field.lift()
         // (what stood where there is water now is gone)
         this._edit.begin()
@@ -424,6 +454,8 @@ export class Sandbox {
         // (held still the brush goes on: more trees, higher ground)
         if (p?.what === 'plant' && now - this._then > 45) { this._then = now; this._plant() }
         if (p?.what === 'ground' && this._on && (this._tool === 'raise' || this._tool === 'dig') && now - this._then > 90) { this._then = now; this._d.field.paint(this._tool, this._wide, this._on.x + (Math.random() - 0.5) * 0.01, this._on.z, true); this._shows(this._on.x, this._on.z) }
+        // (the rock grows under the brush)
+        if (p?.what === 'ground' && this._tool === 'rock' && this._line.length !== this._drew && now - this._then > 80) { this._then = now; this._drew = this._line.length; this._d.game.painting() }
         if (this._brush.step(dt)) this._d.viewer.setDirty()
         const at = this._picked === null || this._adds || this._tool ? null : this._place(this._picked)
         if (!this._goes && !this._adds) { if (at) this._ring(at.x, at.z, at.wide, at.turn); else this._marks.visible = false }
@@ -450,6 +482,20 @@ export class Sandbox {
     }
     private _choose<T extends string | number>(label: string, now: T, all: [T, string][], f: (v: T) => void) { return make('div', 's-choose', make('span', '', label), make('div', '', ...all.map(([v, n]) => { const b = make('button', '', n) as HTMLButtonElement; b.type = 'button'; b.setAttribute('aria-pressed', String(v === now)); b.onclick = () => { f(v); this._stirred(); this._draw() }; return b }))) }
     private _back: HTMLButtonElement | null = null
+    private _mapping = false
+    private _going = false
+    /** all the maps, each its picture; and this one in another shape */
+    private _maps(): HTMLElement {
+        const {all, now} = this._d.lands, at = now(), go = async(land: string, seed?: number) => {
+            if (this._going) return
+            this._going = true
+            this._root.classList.add('wait')
+            try { await this._d.lands.go(land, seed) } catch (e) { console.error(e); this._say('That map could not be opened.') } finally { this._going = false; this._root.classList.remove('wait'); this._draw() }
+        }
+        const shape = (text: string, seed: number, tip: string) => { const b = this._button('', text, () => { void go(at.land, seed) }, false, tip) as HTMLButtonElement; b.disabled = seed < 1; return b }
+        return make('div', 's-maps', make('div', 's-lands', ...all.map(m => { const b = this._tile('land-' + m.id, m.name, () => { if (m.id === at.land) this._mapping = false; else { void go(m.id).then(() => { this._mapping = false; this._draw() }) } }, m.id === at.land); b.append(make('span', '', m.name)); return b })),
+            make('div', 's-row', make('span', '', 'Shape ' + at.seed), shape('◀', at.seed - 1, 'The shape before'), shape('Another shape ▶', at.seed + 1, 'The same map, made another way')))
+    }
     private _undoable() { if (this._back) this._back.disabled = !this._order.length }
     /** a picture of the thing itself; its name over it when one points at it */
     private _tile(id: string, text: string, f: (e: MouseEvent) => void, on = false) {
@@ -465,7 +511,7 @@ export class Sandbox {
         return b
     }
     /** a brush: its drawing, its name under it */
-    private _tool_(t: Tool, name: string, on: boolean, f: () => void) {
+    private _tool_(t: Exclude<Tool, 'rock'>, name: string, on: boolean, f: () => void) {
         const b = make('button', 's-brush') as HTMLButtonElement
         b.type = 'button'
         b.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true">${DRAWING[t]}</svg>`
@@ -483,7 +529,9 @@ export class Sandbox {
         const d = this._d, play = d.game.play, sides: [number, string][] = [[0, 'Yours'], ...play.state.rivals.map(r => [r.id, r.name] as [number, string])]
         const undo = this._back = this._button('back', 'Take back', () => this._undo()) as HTMLButtonElement
         this._undoable()
-        const top = make('div', 's-top', make('b', '', 'Sandbox'), undo, this._button('play', 'Play on', () => this.leave()))
+        const lands = this._button('', 'Maps', () => { this._mapping = !this._mapping }, this._mapping, 'Another map')
+        lands.innerHTML = LANDS
+        const top = make('div', 's-top', make('b', '', 'Sandbox'), lands, undo, this._button('play', 'Play on', () => this.leave()))
         // over the thing: what to do with it
         const at = this._picked === null ? null : this._place(this._picked), side = make('div', 's-side')
         this._tips.replaceChildren()
@@ -507,8 +555,9 @@ export class Sandbox {
         const take = (a: Adds | null) => { this._tool = null; this._picked = null; this._next = null; this._adds = a; this._hand(null); this._brush.hide() }
         const add = (a: Adds, id: string, text: string) => { const same = JSON.stringify(a) === JSON.stringify(this._adds); return this._tile(id, text, () => take(same ? null : a), same) }
         // (kinds of trees: with Shift or Ctrl held, or once the mix is on, more than one)
-        const kind = this._kind, kinds = kind === 'tree' ? d.game.nature.species() : kind === 'deer' ? [] : FORMS[kind], now = this._adds && 'grows' in this._adds && this._adds.grows === kind ? this._adds.looks : []
-        const one = (id: string) => this._tile(kind === 'tree' ? id : `${kind}-${id}`, title(id.replace(/-tree$/, '')), e => {
+        const kind = this._kind, kinds = kind === 'tree' ? d.game.nature.species() : [], paints = PAINTED[kind], now = this._adds && 'grows' in this._adds && this._adds.grows === kind ? this._adds.looks : []
+        const rock = (id: string, name: string) => { const on = this._tool === 'rock' && this._like === id; return this._tile('painted-' + id, name, () => { take(null); if (!on) { this._tool = 'rock'; this._like = id } }, on) }, clears = this._tool === 'rock' && this._like === 'none'
+        const one = (id: string) => this._tile(id, title(id.replace(/-tree$/, '')), e => {
             const more = e.shiftKey || e.ctrlKey || e.metaKey || now.length > 1, looks = more ? now.includes(id) ? now.filter(l => l !== id) : [...now, id] : now.includes(id) ? [] : [id]
             void d.game.nature.ready(looks, kind)
             take(looks.length ? {grows: kind, looks} : null)
@@ -517,19 +566,21 @@ export class Sandbox {
         const body: Record<Tab, () => Node[]> = {
             build: () => [...whose, ...BUILT.map(t => add({type: t}, ITEM_OF[t], title(ITEM_OF[t])))],
             nature: () => [
-                this._slide('Brush', this._spread, 0, 30, 1, v => { this._spread = v; this._next = null; this._hand(null); this._brush.hide() }, n => n < 2 ? 'one' : n + ' m', () => { this._draw() }),
-                ...this._spread >= 2 ? [this._slide('Thick', this._thick, 0, 1, 0.05, v => { this._thick = v }, n => Math.round(n * 100) + '%')] : [],
-                make('div', 's-kinds', ...NATURE.map(([k, n, svg]) => this._kindTile(n, svg, () => { this._kind = k; take(null) }, k === kind)), this._button('delete', 'Clear', () => { this._clears = !this._clears; if (this._clears && !(this._adds && 'grows' in this._adds)) take({grows: kind, looks: kinds.slice(0, 1)}); this._hand(null) }, this._clears, 'Take away what the brush goes over')), make('i', 's-gap'),
-                ...kinds.length ? [this._tile(kind === 'tree' ? 'tree-grove' : kind + '-all', 'All kinds mixed', () => { void d.game.nature.ready(kinds, kind); take(now.length === kinds.length ? null : {grows: kind, looks: [...kinds]}) }, now.length > 0 && now.length === kinds.length)] : [],
-                ...kinds.map(one), ...kind === 'berry' ? [add({grows: 'berry', looks: []}, 'berry-bush', 'Round bush')] : kind === 'stone' ? [add({grows: 'stone', looks: []}, 'stone-outcrop', 'Pile')] : kind === 'deer' ? [add({grows: 'deer', looks: []}, 'deer', 'Deer')] : []],
+                ...paints || clears ? [this._slide('Brush', this._broad, 2, 20, 0.5, v => { this._broad = v }, n => n + ' m')] : [this._slide('Brush', this._spread, 0, 30, 1, v => { this._spread = v; this._next = null; this._hand(null); this._brush.hide() }, n => n < 2 ? 'one' : n + ' m', () => { this._draw() }),
+                    ...this._spread >= 2 ? [this._slide('Thick', this._thick, 0, 1, 0.05, v => { this._thick = v }, n => Math.round(n * 100) + '%')] : []],
+                ...kind === 'stone' && !clears ? [this._slide(make('span', 's-of', sign('ore'), 'Ore in it'), this._ore, 0, 0.6, 0.05, v => { this._ore = v }, n => Math.round(n * 100) + '%')] : [],
+                make('div', 's-kinds', ...NATURE.map(([k, n, svg]) => this._kindTile(n, svg, () => { this._kind = k; take(null) }, k === kind && !clears)), this._button('delete', 'Clear', () => { take(null); if (!clears) { this._tool = 'rock'; this._like = 'none' } }, clears, 'Take away what the brush goes over')), make('i', 's-gap'),
+                ...kinds.length ? [this._tile('tree-grove', 'All kinds mixed', () => { void d.game.nature.ready(kinds, kind); take(now.length === kinds.length ? null : {grows: kind, looks: [...kinds]}) }, now.length > 0 && now.length === kinds.length)] : [],
+                ...kinds.map(one), ...paints?.map(([id, n]) => rock(id, n)) ?? [], ...kind === 'deer' ? [add({grows: 'deer', looks: []}, 'deer', 'Deer')] : []],
             people: () => [...whose, ...PEOPLE.map(k => add({kind: k}, k, title(k)))],
             ground: () => [...GROUND.flatMap((g, k) => [...k ? [make('i', 's-gap')] : [], ...g.map(([t, n]) => this._tool_(t, n, this._tool === t, () => { const same = this._tool === t; take(null); this._tool = same ? null : t }))]), this._slide('Width', this._wide, 1, 24, 0.5, v => { this._wide = v }, n => n + ' m')],
             sky: () => [this._slide('Hour', hour, 0, 24, 0.25, v => d.time.set(v, d.time.get()[1]), n => `${Math.floor(n)}:${String(Math.round(n % 1 * 60)).padStart(2, '0')}`), this._slide('Season', season, 0, 4, 0.05, v => d.time.set(d.time.get()[0], v), n => ['Spring', 'Summer', 'Autumn', 'Winter'][Math.floor(n) % 4]),
                 make('div', 's-stores', make('b', '', 'Your stores'), ...(['food', 'wood', 'stone', 'ore'] as const).map(k => this._slide(make('span', 's-of', sign(k), title(k)), s[k], 0, 5000, 50, v => this._step(() => this._edit.stock(k, v)))))],
         }
         // (what is in the hand can be turned: drawn while it is put down, or by this)
-        const turn = this._tab === 'build' || this._tab === 'people' || this._tab === 'nature' && this._spread < 2 ? [this._button('turn', 'Turn', () => this._quarter(), false, 'Turn it (R), or draw as you put it down') as HTMLButtonElement] : []
+        const turn = this._tab === 'build' || this._tab === 'people' || this._tab === 'nature' && !paints && !clears && this._spread < 2 ? [this._button('turn', 'Turn', () => this._quarter(), false, 'Turn it (R), or draw as you put it down') as HTMLButtonElement] : []
         for (const b of turn) { b.append(' Turn'); b.disabled = !this._adds }
+        if (this._mapping) side.replaceChildren(this._maps())
         const scrolled = this._root.querySelector('.s-list')?.scrollLeft ?? 0
         const tabs = make('div', 's-tabs', ...TABS.map(([k, n, i]) => this._button(i, n, () => { this._tab = k; take(null) }, this._tab === k)))
         // (sliders and choices apart from the things themselves: on a phone they have a row of their own)

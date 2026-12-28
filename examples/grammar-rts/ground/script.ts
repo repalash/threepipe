@@ -86,7 +86,7 @@ async function init() {
     button('tools', 'move', 'Move', () => { tool = 'move' })
     button('tools', 'touch', 'Touch', () => { tool = 'touch' })
     button('tools', 'place', 'Build', () => { tool = 'place' })
-    Object.entries(TOOLS).reverse().forEach(([k, name]) => button('tools', k, name, () => { tool = k as Tool }))
+    Object.entries(TOOLS).filter(([k]) => k !== 'rock').reverse().forEach(([k, name]) => button('tools', k, name, () => { tool = k as Tool }))
     const audio = new Audio()
     audio.listener = () => ({x: controls.goal.x, z: controls.goal.z, d: controls.goal.dist})
     let loud = true

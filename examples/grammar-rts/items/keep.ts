@@ -23,6 +23,8 @@ export class Keeper {
     /** `_mine`: Palash's own link has a key already; else the player gets one of their own, kept on the device */
     constructor(private _mine: Pick<Store, 'key' | 'call'>, /** this page may keep things on the device */ private _here = persistent) {}
 
+    /** whether games can be kept on this device */
+    get here() { return this._here }
     /** the one kept by itself, where that is on the server */
     private _auto: Slot | null = null
     /** what the server has of it is known (at once where the device keeps it, or there is no key yet) */

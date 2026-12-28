@@ -28,6 +28,7 @@ import {sketches, sketchesNow, sketchOf, team} from './sketch.js'
 import {meets} from './pick.js'
 import type {Item, Table} from './table.js'
 import {GROVE} from './town.js'
+import {LOOKS, Painted} from './rocks.js'
 import {draw, Herd, type Look, lookOf, type Still, Woods} from './woods.js'
 
 // The game so far: the field, and on it all that has left scratch, each at its place. Nothing here says what is in: the
@@ -235,6 +236,7 @@ export class Game {
         this._lots.clear()
         this._drawnAt = 0
         this._own()
+        if (this._painted) this._rocks(true)
         this._replant()
     }
     /** where water was let in by hand: deep, nobody walks there; shallow, they wade */
@@ -253,7 +255,7 @@ export class Game {
     private _inside: string[] = []
     private _open() {
         const inside = this._inside
-        this._clears = [...this._land ? this._given.flatMap(k => { const {kind, x, z} = this._land!.given[k], r = LAND[kind].clear; return r ? [{of: circle(x, z, r), about: [x, z, r + 0.2] as [number, number, number]}] : [] }) : [], ...inside.flatMap(id => { const c = this._clearing(id); return c ? this._all(id).map(p => ({of: put(c[0], p), about: [p[0], p[1], c[1]] as [number, number, number]})) : [] })]
+        this._clears = [...this._land ? this._given.flatMap(k => { const {kind, x, z} = this._land!.given[k], r = LAND[kind].clear; return r && !this.isPainted(k) ? [{of: circle(x, z, r), about: [x, z, r + 0.2] as [number, number, number]}] : [] }) : [], ...inside.flatMap(id => { const c = this._clearing(id); return c ? this._all(id).map(p => ({of: put(c[0], p), about: [p[0], p[1], c[1]] as [number, number, number]})) : [] })]
     }
     /** all of the land is seen for now (the sandbox); then what was known of it before */
     reveal(on: boolean) { this._bared = on; this.play.reveal(on) }
@@ -261,6 +263,28 @@ export class Game {
     private _village: Village | null = null
     private _later = 0
     private _replant() { cancelAnimationFrame(this._later); this._later = requestAnimationFrame(() => { this._plant(); this._open(); this._clear(); this._viewer.renderManager.resetShadows(); this._viewer.setDirty() }) }
+    private _painted: Painted | null = null
+    private _loading = false
+    /** what is painted on the land, made as it is now; its plants, to stand with the woods. `again`: the ground under it moved */
+    private _rocks(again = false): Still[] {
+        const f = this._field, strokes = f.going ? [...f.strokes, f.going] : f.strokes
+        if (!this._painted && !strokes.some(s => s.tool === 'rock')) return []
+        if (!this._painted) { this._painted = new Painted((x, z) => this._field.land.height(x, z)); this.root.add(this._painted.root) }
+        const all = this.play.state.sources.filter(o => o.index < 0 && this.isPainted(o.part)), stand = all.filter(o => o.left > 0)
+        if (this._painted.set(strokes, all.filter(o => o.left <= 0 && !stand.some(p => Math.hypot(p.x - o.x, p.z - o.z) < 1)).map(o => [o.x, o.z]), again)) { this._viewer.renderManager.resetShadows(); this._viewer.setDirty() }
+        const plants = this._painted.plants()
+        if (plants.length && LOOKS.some(k => !this._looks.has(k))) {
+            if (!this._loading) { this._loading = true; void Promise.all(LOOKS.map(async k => { this._looks.set(k, await this._lookFor(k)) })).finally(() => { this._loading = false; this._replant() }) }
+            return []
+        }
+        return plants
+    }
+    /** (while one paints) */
+    painting() { this._plant() }
+    /** a place in painted rock or in a thicket, not a thing of its own */
+    isPainted(part: number) { return !!this._wild.get(part)?.look.includes('.painted') }
+    /** where one can gather in all that is painted; what is under it */
+    get painted() { return this._painted }
     private async _lookFor(k: string) { const [kind, id, n] = k.split('.'); return kind === 'tree' && WILD.includes(id) ? speciesLook(pageViewer(), speciesOf(this._table, id, Number(n ?? 0))) : lookOf(this._table, k) }
     /** the land's things for the sandbox: one more, one less */
     readonly nature: Nature & {/** the looks of these kinds of trees are loaded, whatever their shape: then what is planted is there at once */ ready(ids: string[], kind?: Gives): Promise<void>, again(): void, sized(part: number, size: number): void, species(): string[]} = {
@@ -385,7 +409,7 @@ export class Game {
         const gone = s.sources.filter(o => o.left <= 0 && !this._gone.has(o.id))
         for (const o of gone) {
             this._gone.add(o.id)
-            if (o.index < 0) { this._woods?.remove(o.part, gone.length < 4); continue }
+            if (o.index < 0) { this._woods?.remove(o.part, gone.length < 4); if (this.isPainted(o.part)) this._replant(); continue }
             const thing = this._things.get(o.item)?.children[o.index], part = GIVES[o.item].parts ? thing?.children[o.part] : thing
             if (part) part.visible = false
         }
@@ -635,7 +659,7 @@ export class Game {
         const m = this._land
         if (!m || !this._woods) return
         const air = this.hanging.parts, land = this._field.land, all: Still[] = this._given.filter(k => !air.has(k) && (m.given[k].kind === 'deer' || this._looks.has(this._wild.get(k)?.look ?? m.given[k].kind + '.' + m.given[k].shape))).flatMap(k => { const g = m.given[k]; return g.kind === 'deer' ? [] : [{id: k, look: this._wild.get(k)?.look ?? g.kind + '.' + g.shape, x: g.x, z: g.z, y: land.height(g.x, g.z), size: this._wild.get(k)?.size ?? g.size, turn: g.turn}] })
-        this._woods.fill(all)
+        this._woods.fill([...all, ...this._rocks()])
         this._woods.update(this._viewer.scene.mainCamera as any)
         this.hanging.swept()
         this._field.wooded(all.filter(a => a.look.startsWith('tree')).map(a => [a.x, a.z, ((this._looks.get(a.look) as {wide?: number}).wide ?? 3) * 0.5 * a.size] as [number, number, number]))

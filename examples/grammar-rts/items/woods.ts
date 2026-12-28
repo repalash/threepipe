@@ -77,6 +77,8 @@ function grown(o: Object3D, crowns: number[][]): Look {
 /** what a thing of the made land looks like: `tree.0` … `ore.2`, or in a way of its own: `stone.ledge.1` (formations.ts) */
 export async function lookOf(t: Table, look: string): Promise<Look> {
     const [kind, which, more] = look.split('.'), own = more === undefined ? null : formation(kind, which, Number(more)), shape = Number(more ?? which) || 0
+    // (a place in painted rock: the rock is drawn by itself, rocks.ts)
+    if (which === 'painted') return {levels: [[], [], [], []], paper: []}
     if (own?.crowns) return grown(own.o, own.crowns)
     const s = other(t, shape * 7)
     if (kind === 'tree') return grown(treeOf(s, 'small-tree'), crownsOf(s, 'small-tree'))

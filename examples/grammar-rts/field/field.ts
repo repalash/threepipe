@@ -22,7 +22,7 @@ import {fill, type Pond, pond} from './pond.js'
 import {levelled, Road, terrace, type Terrace, wallOf} from './roads.js'
 import {type Dots, edged, Flowers, MEADOW, type Meadow, meadowMap, meadowTexture} from './meadow.js'
 import {type Box, growing, Undergrowth} from './undergrowth.js'
-import {type Brush, GroundState, type Stroke, TICK} from './state.js'
+import {footing, type Brush, GroundState, type Stroke, TICK} from './state.js'
 import {carve, type Course, course, riverCourse, rocks, Streams} from './stream.js'
 import {type Coast, inland, sandLike, sea} from './sands.js'
 import {pondLike, waterMaterial, waterUniforms} from './water.js'
@@ -404,6 +404,7 @@ export class Field {
     /** a stroke done to the land's samples; the stream it makes, if it is one (`fresh`: its water only comes) */
     private _do(s: Stroke, fresh: boolean): boolean {
         if (s.tool === 'terrace') return this._terrace(s.at, fresh)
+        if (s.tool === 'rock') { for (const [x, z] of GroundState.dabs(s)) this._foot(x, z, s.wide, s.like); return true }
         if (s.tool !== 'stream' && s.tool !== 'pond') { const {tool} = s; for (const [x, z] of GroundState.dabs(s)) { this._mark(this.state.dab(tool, x, z, s.wide)); if (tool === 'road') this._pave(x, z, s.wide, -9) } return true }
         if (s.tool === 'pond' || this._zigzag(s)) {
             const p = pond(s.at, s.wide, this.land, (x, z) => this.state.waterAt(x, z))
@@ -426,6 +427,14 @@ export class Field {
         this._mark({rect, heights: true})
         return true
     }
+    /** the ground where rock is painted, or taken away (only where there was some) */
+    private _foot(x: number, z: number, wide: number, like?: string) {
+        const as = footing(like)
+        if (!as || as === 'grass' && !this.strokes.some(s => s.tool === 'rock' && footing(s.like) === 'path' && GroundState.dabs(s).some(([a, b]) => Math.hypot(a - x, b - z) < (s.wide + wide) / 2))) return
+        this._mark(this.state.dab(as, x, z, wide))
+    }
+    /** the stroke that is being painted */
+    get going() { return this._going }
     private get _now() { return performance.now() / 1000 % 3600 }
     private _pave(x: number, z: number, wide: number, now: number) {
         if (!this._stones) this._v.viewer.scene.addObject((this._stones = new Laid('Road stones', slabs(), 0)).mesh, {addToRoot: true})
@@ -467,8 +476,15 @@ export class Field {
     /** what stands on it: no grass grows there */
     stand(all: {x: number, z: number, wide: number, deep: number, of?: (x: number, z: number) => number}[]) { this.clear(all.map(b => ({of: b.of ?? box(b.x, b.z, b.wide - 0.6, b.deep - 0.6), about: [b.x, b.z, Math.hypot(b.wide, b.deep) / 2] as [number, number, number]}))) }
     /** One stroke of a brush goes on: from its last place to here. A stream is made when it is finished (`stroke`) */
-    paint(tool: Brush, wide: number, x: number, z: number, /** it is held still there: once more */ again = false) {
+    paint(tool: Brush, wide: number, x: number, z: number, /** it is held still there: once more */ again = false, /** of a rock: what kind */ like?: string) {
         const s = this._going
+        if (tool === 'rock') {
+            const to: [number, number][] = s ? GroundState.dabs({tool, wide, at: [...this._last, x, z]}).slice(1) : [[x, z]]
+            if (!s) this._going = {tool, wide, at: [], like}
+            for (const [a, b] of to) { this._foot(a, b, wide, like); this._going!.at.push(+a.toFixed(2), +b.toFixed(2)); this._last = [a, b] }
+            this._v.viewer.setDirty()
+            return
+        }
         const tick = this._tick
         if (!s) { this._going = {tool, wide, at: [x, z]}; this._last = [x, z]; this._mark(this.state.dab(tool, x, z, wide, tick)); if (tool === 'road') this._pave(x, z, wide, this._now) } else {
             const dabs: [number, number][] = again ? [[x, z]] : GroundState.dabs({tool, wide, at: [...this._last, x, z]}).slice(1)
