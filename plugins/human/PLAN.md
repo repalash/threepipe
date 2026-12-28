@@ -143,7 +143,7 @@ One recipe, four outputs. The numbers for the last three are **targets to confir
 | Light | area lights, 52 shadow views | one soft light | shadow map | shadow map |
 | File | 36 MB now for a first face | under 15 MB | under 5 MB | under 1 MB |
 
-Measured now, on an Apple M1 Pro at 1100 x 773: 46 to 48 ms while a light or the face moves, 63 ms while the camera does. The most goes to soft shadows and to the light on the skin; in a still picture, to the strands.
+Measured now, GPU time of a frame on an Apple M1 Pro at 1100 x 773: 15 to 19 ms while the camera moves, about 34 ms while the face does. What the time goes to, and what did not help, is in `plans/speed.md`.
 
 ## The creator's tools
 

@@ -275,7 +275,7 @@ What did it, each a setting that works for any head:
 - **Lamps with a bright middle** (`SoftboxPlugin`). A second look-up of the lamp cost 22 ms on the skin of a portrait; following the mirrored ray to its place on the lamp costs about 5 and fades more softly.
 - **Bounce light** from skin to skin, collected in the UV space together with the shadows.
 
-Together they cost about 6 ms for each moving frame of `human-face` (28 to 34 ms, 1100 x 773, M1 Pro in a virtual machine). The skin shader is where step 4 has the most to win: it slows down by much more than the arithmetic that is added to it.
+Together they cost about 6 ms for each moving frame of `human-face` (28 to 34 ms, 1100 x 773, M1 Pro in a virtual machine). `speed.md` has what was done about it.
 
 Still different, in the order in which it is seen:
 

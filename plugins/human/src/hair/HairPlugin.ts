@@ -315,7 +315,7 @@ export class HairPlugin extends AViewerPluginSync {
 
             let f = shader.fragmentShader
             for (const name of ['lights_physical_pars_fragment', 'lights_fragment_begin', 'normal_fragment_begin'] as const) f = f.replace(`#include <${name}>`, chunk[name])
-            f = shaderReplaceString(f, 'struct PhysicalMaterial {', '#define AREA_SHADOW_ALL_SIDES\n' + hash + fragPars + brdf + '\n', {prepend: true})
+            f = shaderReplaceString(f, 'struct PhysicalMaterial {', '#define AREA_SHADOW_ALL_SIDES\n' + (material.userData.__hairSolid ? '#define HAIR_SOLID\n' : '') + hash + fragPars + brdf + '\n', {prepend: true})
             f = shaderReplaceString(f, 'vec3 geometryClearcoatNormal = vec3( 0.0 );', '\nhairStrand( geometryViewDir );\n', {append: true})
             // hair faces the eye: the normal of the middle of the strand
             f = shaderReplaceString(f, 'vec3 normal = normalize( vNormal );', 'vec3 hairV = normalize( vViewPosition ); vec3 normal = normalize( hairV - dot( hairV, vHairTangent ) * vHairTangent );')
@@ -330,16 +330,26 @@ export class HairPlugin extends AViewerPluginSync {
             f = shaderReplaceString(f, 'float dotNL = saturate( dot( geometryNormal, directLight.direction ) );',
                 direct('reflectedLight.directSpecular += directLight.color * hairScatter( directLight.direction, geometryViewDir, 0.02 );') + 'float dotNL = 0.;')
             f = shaderReplaceString(f, 'vec3 normal = geometryNormal;\n\t\tvec3 viewDir = geometryViewDir;', direct(`
-                // the area light as four lights
+                // the area light as four lights, or while something moves as two, along its longer side
                 vec3 lightN = cross( rectAreaLight.halfWidth, rectAreaLight.halfHeight );
                 float area = 4. * length( lightN );
                 lightN = normalize( lightN );
                 float d0 = length( rectAreaLight.position - geometryPosition );
                 float size = 0.5 * sqrt( 0.5 * area / 3.1416 ) / d0;
-                for ( int k = 0; k < 4; k ++ ) {
+                #ifdef HAIR_SOLID
+                #define HAIR_LIGHTS 2
+                vec3 lightSide = dot( rectAreaLight.halfWidth, rectAreaLight.halfWidth ) > dot( rectAreaLight.halfHeight, rectAreaLight.halfHeight ) ? rectAreaLight.halfWidth : rectAreaLight.halfHeight;
+                #else
+                #define HAIR_LIGHTS 4
+                #endif
+                for ( int k = 0; k < HAIR_LIGHTS; k ++ ) {
+                    #ifdef HAIR_SOLID
+                    vec3 q = rectAreaLight.position + ( float( k ) - 0.5 ) * lightSide - geometryPosition;
+                    #else
                     vec3 q = rectAreaLight.position + ( float( k & 1 ) - 0.5 ) * rectAreaLight.halfWidth + ( float( k >> 1 ) - 0.5 ) * rectAreaLight.halfHeight - geometryPosition;
+                    #endif
                     float d2 = dot( q, q ); vec3 l = q / sqrt( d2 );
-                    float e = 0.25 * area * max( dot( lightN, l ), 0. ) / d2;
+                    float e = area / float( HAIR_LIGHTS ) * max( dot( lightN, l ), 0. ) / d2;
                     if ( e > 0. ) reflectedLight.directSpecular += rectAreaLight.color * e * hairScatter( l, geometryViewDir, size );
                 }
             `) + 'vec3 normal = geometryNormal;\n\t\tvec3 viewDir = geometryViewDir;')
