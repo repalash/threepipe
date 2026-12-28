@@ -45,6 +45,8 @@ export interface Desk {
     open(id: SheetId): void
     items?(): void
     sandbox(): (() => void) | undefined
+    /** the window to play with an AI (together/) */
+    friend(): void
 }
 
 const kbd = (k: string) => `<kbd>${k}</kbd>`
@@ -106,6 +108,7 @@ export class Sheets {
             desk.begin(n, steps).catch(e => { this._said = (e as Error).message; again() })
         }
         const does: Record<string, () => void> = {
+            friend: () => { desk.close(); desk.friend() },
             title: go('title'), new: go('new'), help: go('help'), back, close: () => desk.close(), playOn: () => { this._play.playOn(); desk.close() }, save: other('saves-panel', true), load: other('saves-panel'), settings: other('settings-panel'), goOn: () => void this._do(async() => desk.goOn(near), again),
             tutorial: () => begin({...this._new, battle: desk.canFight(), rivals: 1, level: 'easy', land: 'valley'}, true), steps: () => desk.steps(), begin: () => { begin({...this._new, battle: this._new.battle && desk.canFight()}, this._wants ?? desk.guide); this._new.seed = 1 + Math.floor(Math.random() * 99999) },
             // (pressed twice: a page in a frame may not ask)
@@ -132,6 +135,7 @@ export class Sheets {
                 ${d.shown('saves-panel') ? '<button data-go="load">Load</button>' : ''}
                 ${d.shown('settings-panel') ? '<button data-go="settings">Settings</button>' : ''}
                 <button data-go="help">Controls</button>
+                <button data-go="friend">Play with an AI</button>
             </div>${this._status()}`
     }
 
@@ -169,7 +173,7 @@ export class Sheets {
     private _menu(alone: boolean): string {
         const d = this._desk, s = this._play.state, b = (go: string, text: string, on = true, cls = '') => alone || on ? `<button class="${cls}" data-go="${go}">${text}</button>` : ''
         return `<h2>Paused</h2><div class="col">${b('close', 'Resume', true, 'primary')}${b('save', 'Save', d.shown('saves-panel') && d.has('saving-rule'))}${b('load', 'Load', d.shown('saves-panel'))}${b('settings', 'Settings', d.shown('settings-panel'))}
-            ${b('help', 'Controls')}${b('steps', 'First steps', d.shown('start-panel') && d.has('guide-panel'))}${!alone && d.sandbox() ? '<button data-go="sandbox">Sandbox</button>' : ''}${b('resign', 'Give up', !!s.rivals.length && !s.over)}${b('start', 'Title', d.shown('start-panel'))}${!alone && d.items ? '<button data-go="items">Its items</button>' : ''}</div>`
+            ${b('help', 'Controls')}${b('friend', 'Play with an AI')}${b('steps', 'First steps', d.shown('start-panel') && d.has('guide-panel'))}${!alone && d.sandbox() ? '<button data-go="sandbox">Sandbox</button>' : ''}${b('resign', 'Give up', !!s.rivals.length && !s.over)}${b('start', 'Title', d.shown('start-panel'))}${!alone && d.items ? '<button data-go="items">Its items</button>' : ''}</div>`
     }
 
     // ── the games kept

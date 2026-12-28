@@ -31,6 +31,8 @@ export interface Desk {
     /** a new picture, its shadows too */
     again(): void
 }
+/** the canvas hears of this pointer until it is let go (one that is played by a program, together/, cannot be held) */
+export const capture = (c: HTMLElement, id: number) => { try { c.setPointerCapture(id) } catch (e) { if ((e as Error).name !== 'NotFoundError') throw e } }
 export interface Site {type: BuildingType, x: number, z: number, rot: number, turned: boolean, fit: Fit, /** (a finger) it was put somewhere, and waits for a yes */ put: boolean}
 type Met = {person: Person} | {source: Source} | {house: House} | null
 /** how long a finger is held still for an order (ms) */
@@ -246,7 +248,7 @@ export class Hands {
         const {canvas} = this._d
         if (e.pointerType !== 'touch') {
             if (e.button === 0 && (e.altKey || this._d.controls.holds(' ')) || e.button === 1) return
-            canvas.setPointerCapture(e.pointerId)
+            capture(canvas, e.pointerId)
             this._down = {x: e.clientX, y: e.clientY, button: e.button}
             if (e.button === 0 && this.site?.type === 'wall') { if (this._drawing?.open) { this._line(e.clientX, e.clientY); return } this._points = []; this._drawing = {id: e.pointerId, x: e.clientX, y: e.clientY}; this._wallTo(e.clientX, e.clientY) }
             return
@@ -264,7 +266,7 @@ export class Hands {
         const order = !this.site && !this.boxing && this._onPicked(e.clientX, e.clientY)
         const at = this._onSite(e.clientX, e.clientY) ? this.ground(e.clientX, e.clientY) : null
         this._finger = {id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), moved: false, order, ...at && this.site ? {drags: [this.site.fit.x - at.x, this.site.fit.z - at.z]} : {}}
-        if (this.site?.type === 'wall') { canvas.setPointerCapture(e.pointerId); if (this._drawing?.open) { this._drawing.id = e.pointerId; this._line(e.clientX, e.clientY); return } this._points = []; this._drawing = {id: e.pointerId, x: e.clientX, y: e.clientY}; canvas.setPointerCapture(e.pointerId); return }
+        if (this.site?.type === 'wall') { capture(canvas, e.pointerId); if (this._drawing?.open) { this._drawing.id = e.pointerId; this._line(e.clientX, e.clientY); return } this._points = []; this._drawing = {id: e.pointerId, x: e.clientX, y: e.clientY}; canvas.setPointerCapture(e.pointerId); return }
         this._held = window.setTimeout(() => {
             const f = this._finger
             if (!f || f.moved || this._count !== 1 || this.boxing) return

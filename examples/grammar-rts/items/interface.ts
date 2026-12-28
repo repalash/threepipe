@@ -72,6 +72,8 @@ export interface Around {
     items?(): void
     /** everything can be changed, time stands (items/sandbox.ts) */
     sandbox?(): void
+    /** the window to play with an AI is opened (friend.ts) */
+    friend(): void
 }
 export interface Moves {edge: boolean, wheel: 'auto' | 'zoom' | 'pan'}
 /** something one can press: its key and icon, its name, what it costs, why not */
@@ -137,6 +139,8 @@ export class Interface {
     readonly guide: Guide
     /** the sheet that lies over the game */
     sheet: SheetId | null = null
+    /** what a button of the orders is for: told once by somebody who plays along (friend.ts) */
+    about(el?: Element): {kind: string, title: string, text: string} | undefined { const b = el?.closest<HTMLElement>('.act[data-i]'), a = b && this._of.get('order-panel')?.contains(b) ? this._actions[Number(b.dataset.i)] : undefined; return a && {kind: a.label, title: a.label, text: first(a.says ?? a.label)} }
     private _ended: unknown = null
     private _age = -1
     private _whom = ''
@@ -168,7 +172,7 @@ export class Interface {
         this._sheets = new Sheets(_play, _table, {
             begin: async(n, steps) => { this.guide.end(); await _around.begin(n); this.open(null); if (steps && _around.has('guide-panel')) this.guide.begin() }, keeper: _around.keeper, sounds: _around.sounds, keep: async s => _around.keep(s),
             goOn: async s => { await _around.goOn(s); this.guide.end(); this.open(null) }, written: () => _around.written(), goOnWith: async k => { await _around.goOnWith(k); this.guide.end(); this.open(null) }, moves: v => _around.moves(v), picture: v => _around.picture(v), get guide() { return !guideSeen() }, steps: () => { this.open(null); this.guide.begin() }, resign: () => { this.open(null); this._play.resign() },
-            canFight: () => _around.canFight(), has: i => _around.has(i), shown: id => this._shown.includes(id), playerColour: () => _around.playerColour(), close: () => this.open(null), open: id => this.open(id), items: _around.items, sandbox: () => _around.sandbox,
+            canFight: () => _around.canFight(), has: i => _around.has(i), shown: id => this._shown.includes(id), playerColour: () => _around.playerColour(), close: () => this.open(null), open: id => this.open(id), friend: () => _around.friend(), items: _around.items, sandbox: () => _around.sandbox,
         })
         this.guide = new Guide(_play, _around, this.root)
         this.root.addEventListener('click', e => { if ((e.target as HTMLElement).closest('button')) _around.sounds.play('button-sound') }, true)

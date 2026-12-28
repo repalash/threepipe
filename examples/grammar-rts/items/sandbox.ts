@@ -9,6 +9,7 @@ import type {BuildingType} from '../sim/defs.js'
 import {icon} from '../ui/icons.js'
 import {BrushMark} from './brush.js'
 import type {Game} from './game.js'
+import {capture} from './hands.js'
 import type {Table} from './table.js'
 
 // The sandbox: time stands, and all there is can be taken in hand. What one points at is picked up and set down elsewhere; a ring
@@ -143,7 +144,7 @@ export class Sandbox {
     // ── the pointer
     private _down(e: PointerEvent) {
         if (!this.on || !e.isPrimary || e.button || e.ctrlKey) return
-        const take = (what: 'thing' | 'turn' | 'ground' | 'add' | 'plant') => { this._press = {id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, what}; this._d.controls.on = false; this._d.canvas.setPointerCapture(e.pointerId); e.stopImmediatePropagation() }
+        const take = (what: 'thing' | 'turn' | 'ground' | 'add' | 'plant') => { this._press = {id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, what}; this._d.controls.on = false; capture(this._d.canvas, e.pointerId); e.stopImmediatePropagation() }
         if (this._tool) { const p = this._under(e); if (p) { take('ground'); this._line = [p.x, p.z]; this._paint(p.x, p.z); this._shows(p.x, p.z) } return }
         if (this._adds) {
             const p = this._under(e)
@@ -492,7 +493,9 @@ export class Sandbox {
         const turn = this._adds && !this._paints ? [this._button('turn', 'Turn', () => this._quarter(), false, 'Turn it (R), or draw as you put it down')] : []
         const scrolled = this._root.querySelector('.s-list')?.scrollLeft ?? 0
         const tabs = make('div', 's-tabs', ...TABS.map(([k, n, i]) => this._button(i, n, () => { this._tab = k; take(null) }, this._tab === k)))
-        this._root.replaceChildren(top, side, this._tips, this._said, make('div', 's-foot', tabs, ...turn, make('div', 's-list', ...body[this._tab]())), this._tip)
+        // (sliders and choices apart from the things themselves: on a phone they have a row of their own)
+        const all = body[this._tab](), sets = (e: Node) => /\bs-(slide|choose)\b/.test((e as HTMLElement).className)
+        this._root.replaceChildren(top, side, this._tips, this._said, make('div', 's-foot', tabs, ...turn, make('div', 's-set', ...all.filter(sets)), make('div', 's-list', ...all.filter(e => !sets(e)))), this._tip)
         this._tip.hidden = true
         this._root.querySelector('.s-list')!.scrollLeft = scrolled
     }

@@ -34,7 +34,7 @@
         // (?page=play: the game by itself)
         const page = asked === 'ground' ? 'ground' : 'items'
         f.title = asked === 'play' ? 'Everytown' : 'Everytown ' + page
-        f.allow = 'fullscreen; autoplay'
+        f.allow = 'fullscreen; autoplay; clipboard-write; web-share'
         if (asked === 'play') document.title = 'Everytown'
         f.src = new URL(`../v/${version}/examples/grammar-rts/${page}/index.html${asked === 'play' ? '?play=1' : location.search}${location.hash}`, location.href).href
         frame?.remove()

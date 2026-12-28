@@ -677,6 +677,8 @@ export class Match {
     private _mineIs(id: number) { return this.world.units.get(id)?.owner === 0 }
     private _yielded = false
     /** the colour of a player (null: one's own, by the table) */
+    /** whether the player has seen this place ever */
+    seenAt(x: number, z: number): boolean { const w = this.world, h = this._half; return !!w.players[0].explored[Math.floor((z + h) / TILE) * w.map.w + Math.floor((x + h) / TILE)] }
     /** what a building put there now would look like, all of it standing */
     looksOf(type: BuildingType, owner = 0): Record<string, number> { return this.world.grammarParams({type, owner, hp: 1, maxHp: 1, done: true, builtAt: this.world.time, level: 0, stone: 0, food: type === 'farm' ? 1e9 : 0, ripen: 0.6, links: [0, 0, 0, 0]} as unknown as Building) }
     /** somebody who is not in the game yet, as they would be */

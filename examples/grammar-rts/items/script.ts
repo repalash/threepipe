@@ -147,6 +147,21 @@ async function init() {
     const onPaper = (i: Item) => ['rule', 'panel', 'technology', 'sound'].includes(i.kind) || ['panel-colour', 'panel-shape', 'icon-shape', 'game-rules', 'game-interface'].includes(i.id)
     /** the player has stopped the time; how the camera is moved, as set */
     let stopped = false
+    /** somebody who plays along: loaded when one asks for it, or when the page had one before it was loaded again */
+    let friend: Promise<(on?: boolean) => void> | null = null
+    const play = async(open: boolean) => {
+        friend ??= Promise.all([import('../together/together.js'), import('../together/panel.js'), import('./friend.js')]).then(([{Together}, {panel: opens}, {seen}]) => {
+            const ai = new Together(seen({viewer, canvas, camera: cam, controls, game, ground: field, face, touch: matchMedia('(pointer: coarse)').matches, playing: () => inGame, hold: on => { game.paused = on || stopped || !!sandbox?.on || !!face.sheet }}), document.body), shows = opens(ai, document.body)
+            let last = performance.now()
+            viewer.addEventListener('preFrame', () => { const now = performance.now(); ai.draw(Math.min(0.5, (now - last) / 1000)); last = now })
+            Object.assign((window as any).__items, {friend: ai})
+            void ai.connect(true).catch(() => { /* it is no more: a new link */ })
+            return shows
+        })
+        const shows = await friend
+        if (open) shows(true)
+    }
+    try { if (sessionStorage.getItem('everytown together')) setTimeout(() => void play(false), 3000) } catch { /* a page that may keep nothing */ }
     const PICTURE = 'gablecrown-picture', asked = q.get('picture') ?? readJson<Level | null>(PICTURE, null)
     if (asked !== null && [0, 1, 2].includes(Number(asked))) strength.choose(Number(asked) as Level)
     const MOVES = 'gablecrown-moves', moves: Moves = {edge: true, wheel: 'auto', ...readJson<Partial<Moves>>(MOVES, {})}, YAW = 34.4 * Math.PI / 180
@@ -172,6 +187,7 @@ async function init() {
         canFight: () => game.canFight, has: id => game.has(id), covered: on => { game.paused = on || stopped || !!sandbox?.on; if (on && innerWidth < 1000) document.body.classList.add('bare') },
         place: type => hands.choose(type), placing: () => hands.site, here: () => hands.here(), attacking: v => { if (v !== undefined) hands.attacking = v; return hands.attacking }, boxing: v => { if (v !== undefined) hands.boxing = v; return hands.boxing }, back: () => { hands.back() },
         sandbox: () => { if (!inGame || !game.play.state.houses.length) return; face.open(null); sandbox?.enter() },
+        friend: () => void play(true),
         // (the game played by itself has no table behind it)
         items: played ? undefined : () => { document.body.classList.remove('bare'); itself() },
         on: rule => game.has(rule), seen: (x, z) => game.play.seen(x, z), playerColour: () => table.colour('coat-fabric', 'player'),
@@ -212,7 +228,7 @@ async function init() {
     document.addEventListener('visibilitychange', () => { if (document.hidden && worth()) byItself() })
     addEventListener('pagehide', () => { if (worth()) byItself() })
     /** the camera to one's own town */
-    const toTown = () => { const c = game.play.state.town; if (!c) return; settled = String(game.home); controls.flyTo({x: c.x + (phone ? 0 : 1.5), z: c.z - (phone ? 7 : 11), dist: phone ? 95 : 78, yaw: YAW, pitch: 38 * Math.PI / 180}, true) }
+    const toTown = () => { const c = game.play.state.town; if (!c) return; settled = String(game.home); controls.flyTo({x: c.x + (phone ? 0 : 1.5), z: c.z - (phone ? 7 : 11), dist: phone ? canvas.clientHeight > canvas.clientWidth ? 128 : 88 : 78, yaw: YAW, pitch: 38 * Math.PI / 180}, true) }
     // ── a number changed, by a scale or by a grip: kept, its scales moved, and the picture after it. 50 steps to go back
     const scales = new Map<string, Scale[]>()
     const put = (key: string, v: number | string) => {
