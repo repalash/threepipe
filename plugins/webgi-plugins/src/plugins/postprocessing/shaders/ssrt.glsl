@@ -3,6 +3,13 @@
 
 #define pow2(a) a*a
 
+// The packed depth of the texel at uv. A filtered read at the edge of an object mixes its depth with the one behind it,
+// a surface that is not there: rays that pass beside the object hit it
+float ssrtDepthTexel(const in sampler2D t, const in vec2 uv) {
+    ivec2 size = textureSize(t, 0);
+    return unpackDepth(texelFetch(t, clamp(ivec2(uv * vec2(size)), ivec2(0), size - 1), 0).xy);
+}
+
 float getDepth2(const in vec2 uv, const in float lod) {
     float viewDepth = getDepth(uv);
     return depthToViewZ(viewDepth);
@@ -133,7 +140,7 @@ void _ssrtIteration(inout SsrtMarch m, const in vec4 ray_origin, const in vec4 r
     float tt = m.search > 0 ? 0.5 * (m.lo + m.hi) : m.t;
     vec4 s = ray_origin + ray_dir * tt;
     float rayZ = s.z / s.w;
-    float sceneZ = getDepth2(s.xy, 0.);
+    float sceneZ = depthToViewZ(ssrtDepthTexel(tNormalDepth, s.xy));
     float d = rayZ - sceneZ;
     if (m.search > 0) {
         if (d <= 0.) {
@@ -168,7 +175,7 @@ void _ssrtValidate(inout SsrtMarch m, const in vec4 ray_origin, const in vec4 ra
     m.validate = false;
     float maxBehind = thickness * abs(m.hiSceneZ);
     #if defined(SSR_BACKFACE_THICKNESS) && SSR_BACKFACE_THICKNESS > 0
-    float backDepth = unpackDepth(texture2D(tSSRBackface, (ray_origin + ray_dir * m.hi).xy).xy);
+    float backDepth = ssrtDepthTexel(tSSRBackface, (ray_origin + ray_dir * m.hi).xy);
     if (backDepth < 0.999) maxBehind = m.hiSceneZ - depthToViewZ(backDepth) + SSRT_BACKFACE_EPSILON * abs(m.hiSceneZ);
     #endif
     if (m.hiSceneZ - m.hiRayZ <= maxBehind) {
