@@ -47,8 +47,8 @@ By default (`quality = 'auto'`) it measures the time of the frames and moves bet
 | Pixels for each CSS pixel, at most | 1.25 | 1 | 1.5 | 2 |
 | Smooth edges, still and moving ([TAA](./TemporalAAPlugin), [SSAA](./SSAAPlugin)) | | yes | yes | yes |
 | Sun shadows that fit the scene ([cascades](./CascadedShadowsPlugin)) | 1 of 1024 | 2 of 2048 | 3 of 2048 | 3 of 4096 |
-| Light from around | environment | [SSAO](./SSAOPlugin) | [bounced light](./SSGIPlugin), half size | bounced light, full size |
-| [Contact shadows](./SSContactShadowsPlugin) | | | yes | yes |
+| Light from around | environment | [SSAO](./SSAOPlugin) | [bounced light](./SSGIPlugin) | bounced light |
+| [Contact shadows](./SSContactShadowsPlugin) | | yes | yes | yes |
 | [Reflections of the scene](./SSReflectionPlugin) | | | | yes |
 
 ```typescript
@@ -62,7 +62,7 @@ quality.maxQuality = 'high'  // auto does not go above it
 quality.addEventListener('qualityChange', ({level, resolution}) => console.log(level, resolution))
 
 // a level of your own making
-quality.levels.medium.contactShadows = true
+quality.levels.medium.cascades = 3
 quality.refresh()
 ```
 

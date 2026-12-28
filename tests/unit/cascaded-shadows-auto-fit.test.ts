@@ -84,6 +84,18 @@ describe('CascadedShadowsPlugin.autoFit', () => {
     })
 })
 
+test('the margin of the fade follows the reach of the shadows, not the limits of the camera and the plugin', () => {
+    const widths = [200, 100000].map(far => {
+        const {plugin, camera, refresh} = setup(40)
+        plugin.fade = true
+        camera.far = plugin.maxFar = far
+        camera.updateProjectionMatrix()
+        refresh()
+        return plugin.lights.map((l: any) => l.shadow.camera.right - l.shadow.camera.left)
+    })
+    expect(widths[0]).toEqual(widths[1])
+})
+
 test('a cascade whose depth range changed asks for new maps, and only then', () => {
     const {plugin, refresh, place} = setup(40, 60), ranges = () => plugin.lights.map((l: any) => l.shadow.camera.far).join()
     let redraws = 0, frames = 0

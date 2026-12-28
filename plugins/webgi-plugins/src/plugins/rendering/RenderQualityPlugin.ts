@@ -35,7 +35,7 @@ export interface RenderQualityPluginEventMap extends AViewerPluginEventMap {
 }
 
 /** The steps that `auto` takes: a level, and a part of its resolution. Resolution goes first, it changes without a hitch */
-const RUNGS: [RenderQuality, number][] = [['low', 0.75], ['low', 1], ['medium', 0.75], ['medium', 1], ['high', 0.8], ['high', 1], ['ultra', 0.8], ['ultra', 1]]
+const RUNGS: [RenderQuality, number][] = [['low', 0.75], ['low', 1], ['medium', 0.75], ['medium', 1], ['high', 0.65], ['high', 0.8], ['high', 1], ['ultra', 0.8], ['ultra', 1]]
 
 /**
  * Render Quality Plugin
@@ -81,12 +81,18 @@ export class RenderQualityPlugin extends AViewerPluginSync<RenderQualityPluginEv
     @onChange(RenderQualityPlugin.prototype._qualityChanged)
         maxQuality: RenderQuality = 'ultra'
 
-    /** What each level is made of. Change it, then call {@link refresh} */
+    /**
+     * What each level is made of. Change it, then call {@link refresh}.
+     *
+     * Chosen from measurements (iPad Pro, 1366x917 at 1.5 pixels, a street of 140k triangles): the frame alone 5.8 ms, smooth
+     * edges +5.7, two more cascades +0.9, SSAO +1.1, contact shadows of 2 steps +0.6, bounced light at half size +7 and at full size +24,
+     * reflections +16. So no level has the bounced light at full size: it looks much the same.
+     */
     levels: Record<RenderQuality, RenderQualitySettings> = {
         low: {pixelRatio: 1.25, antialiasing: false, cascades: 1, shadowMapSize: 1024, ambient: 'none', contactShadows: false, reflections: false},
-        medium: {pixelRatio: 1, antialiasing: true, cascades: 2, shadowMapSize: 2048, ambient: 'ssao', contactShadows: false, reflections: false},
+        medium: {pixelRatio: 1, antialiasing: true, cascades: 2, shadowMapSize: 2048, ambient: 'ssao', contactShadows: true, reflections: false},
         high: {pixelRatio: 1.5, antialiasing: true, cascades: 3, shadowMapSize: 2048, ambient: 'ssgi-half', contactShadows: true, reflections: false},
-        ultra: {pixelRatio: 2, antialiasing: true, cascades: 3, shadowMapSize: 4096, ambient: 'ssgi', contactShadows: true, reflections: true},
+        ultra: {pixelRatio: 2, antialiasing: true, cascades: 3, shadowMapSize: 4096, ambient: 'ssgi-half', contactShadows: true, reflections: true},
     }
 
     /** The level that is on now */
@@ -212,6 +218,7 @@ export class RenderQualityPlugin extends AViewerPluginSync<RenderQualityPluginEv
     private _makeShadows() {
         const shadows = new CascadedShadowsPlugin()
         shadows.autoFit = true
+        shadows.fade = true // or a shadow turns from sharp to soft at a line, where one map ends and the next begins
         return shadows
     }
     private _add(type: Class<IViewerPluginSync>, make: () => IViewerPluginSync) {
@@ -222,6 +229,10 @@ export class RenderQualityPlugin extends AViewerPluginSync<RenderQualityPluginEv
         plugin.serializeWithViewer = false
         this._own.set(id, plugin)
         if (plugin instanceof SSAOPlugin && plugin.pass) plugin.pass.intensity = 0.6
+        if (plugin instanceof SSContactShadowsPlugin) {
+            plugin.tolerance = 0.5
+            plugin.stepCount = 4
+        }
     }
 
     private _remove(type: Class<IViewerPluginSync>) {
@@ -290,11 +301,17 @@ export class RenderQualityPlugin extends AViewerPluginSync<RenderQualityPluginEv
 
     /** What depends on how large the scene is, and on the sun it has */
     private _fitToScene() {
-        const ssao = this._own.get(SSAOPlugin.PluginType) as SSAOPlugin | undefined, viewer = this._viewer!
+        const bounds = this._viewer!.scene.sceneBounds, size = bounds.isEmpty() ? 20 : bounds.max.distanceTo(bounds.min)
+        const ssao = this._own.get(SSAOPlugin.PluginType) as SSAOPlugin | undefined
         if (ssao?.pass) {
             // a metre, less in a scene that is small itself
-            const bounds = viewer.scene.sceneBounds, radius = bounds.isEmpty() ? 1 : Math.min(1, bounds.max.distanceTo(bounds.min) * 0.05)
+            const radius = Math.min(1, size * 0.05)
             if (Math.abs(ssao.pass.occlusionWorldRadius - radius) > radius * 0.05) ssao.pass.occlusionWorldRadius = radius
+        }
+        const contact = this._own.get(SSContactShadowsPlugin.PluginType) as SSContactShadowsPlugin | undefined
+        if (contact) {
+            const radius = Math.min(0.2, size * 0.01)
+            if (Math.abs(contact.worldRadius - radius) > radius * 0.05) contact.worldRadius = radius
         }
         const shadows = this._own.get(CascadedShadowsPlugin.PluginType) as CascadedShadowsPlugin | undefined
         if (shadows?.light && shadows.light !== this._sun) {

@@ -443,7 +443,7 @@ export class CascadedShadowsPlugin extends AViewerPluginSync {
 
                 // expand the shadow extents by the fade margin if fade is enabled.
                 const camera = this.camera
-                const far = Math.max(camera.far, this.maxFar)
+                const far = this.autoFit ? this._far : Math.max(camera.far, this.maxFar)
                 const linearDepth = frustum.vertices.far[0].z / (far - camera.near)
                 const margin = 0.25 * Math.pow(linearDepth, 2.0) * (far - camera.near)
 

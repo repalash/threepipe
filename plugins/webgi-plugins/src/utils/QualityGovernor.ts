@@ -10,7 +10,7 @@ export class QualityGovernor {
     /** windows without a late frame before a step up, where the graphics card's own time is not known */
     static readonly Calm = 5
     /** how long a rung that was too much is left alone (ms), twice as long each time */
-    static readonly Rest = 30000
+    static readonly Rest = 60000
 
     /** The frames are late, but not for the graphics card: less quality would not help */
     limitedElsewhere = false

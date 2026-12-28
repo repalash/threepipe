@@ -2,7 +2,7 @@ import {_testFinish, _testStart, DirectionalLight2, IObject3D, LoadingScreenPlug
 import {RenderQualityPlugin} from '@threepipe/webgi-plugins'
 import {SCENES} from './scenes.js'
 
-// One plugin and nothing to set. In the address: ?scene=town&quality=high&off (the engine's defaults)&still (no camera ride)
+// One plugin and nothing to set. In the address: ?scene=town&quality=high&off (the engine's defaults)&still (no camera ride)&count=400 (in the crowd and the stress test)
 
 type Quality = 'auto' | 'low' | 'medium' | 'high' | 'ultra'
 
@@ -21,6 +21,7 @@ async function init() {
     sun.position.set(30, 42, 18)
     sun.lookAt(0, 0, 0)
     sun.castShadow = true
+    sun.name = 'sun'
     viewer.scene.addObject(sun, {addToRoot: true}) // (not among the models, which the scenes replace)
 
     const camera = viewer.scene.mainCamera
@@ -66,7 +67,7 @@ async function init() {
         toggle.textContent = quality.enabled ? 'Plugin on' : 'Plugin off'
         toggle.setAttribute('aria-pressed', String(quality.enabled))
         levels.disabled = !quality.enabled
-        state.textContent = (quality.enabled ? `${quality.level}, ${Math.round(viewer.renderManager.renderScale * 100)}% pixels` : 'engine defaults') + (fps ? `, ${fps} fps` : '')
+        state.textContent = (quality.enabled ? `${quality.level}, ${Math.round(viewer.renderManager.renderScale * 100)}% pixels` : 'engine defaults') + (fps ? `, ${fps} fps` : ', at rest')
     }
     viewer.addEventListener('postRender', () => { frames++ })
     setInterval(() => {
