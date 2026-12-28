@@ -798,9 +798,14 @@ async function* landmarks() {
         const file = path.join(dir, model.detail ?? model.file)
         const root = (await io.read(file)).getRoot(), {min, max} = getBounds(root.getDefaultScene() ?? root.listScenes()[0])
         const size = sizeFacet(max.map((v, k) => v - min[k]))
-        const people = model.credits.filter(c => c.role === 'creator' || c.role === 'source campus model')
-        const made = [...people.filter(c => c.role === 'creator').map((c, i) => ({name: c.name, role: i ? 'co-author' : 'author', kind: 'person', url: c.url ?? (c.github && `https://github.com/${c.github}`)})),
-            ...people.filter(c => c.role !== 'creator').map(c => ({name: c.name, role: 'original', kind: 'person', url: c.url ?? (c.github && `https://github.com/${c.github}`), credit: c.role})),
+        // who worked on the model: its creators, the maker of a model it is from, and who reworked it (free-form roles:
+        // `rework`, `rebuild`, `improvements`), all with a GitHub name; the architects and makers of the real thing have none
+        const people = model.credits.filter(c => c.kind !== 'ai' && (c.role === 'creator' || c.role === 'source campus model' || c.github))
+        const creators = people.filter(c => c.role === 'creator')
+        const made = [...creators.map((c, i) => ({name: c.name, role: i ? 'co-author' : 'author', kind: 'person', url: c.url ?? (c.github && `https://github.com/${c.github}`)})),
+            ...people.filter(c => c.role !== 'creator' && c.role !== 'source campus model' && !creators.some(a => a.name === c.name))
+                .map(c => ({name: c.name, role: 'co-author', kind: 'person', url: `https://github.com/${c.github}`, credit: c.role})),
+            ...people.filter(c => c.role === 'source campus model').map(c => ({name: c.name, role: 'original', kind: 'person', url: c.url ?? (c.github && `https://github.com/${c.github}`), credit: c.role})),
             ...[...new Map(model.credits.filter(c => c.kind === 'ai').map(c => [c.model ?? c.name, c])).values()].map(c => ({name: c.model ?? c.name, role: 'tool', kind: 'ai', credit: c.role}))]
         const depicts = model.credits.filter(c => c.kind !== 'ai' && !people.includes(c)).map(({name, role, url}) => ({name, role, ...url ? {url} : {}}))
         const wikidata = at.wikidata ?? model.wikidata
