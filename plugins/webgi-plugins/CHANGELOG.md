@@ -6,6 +6,10 @@ All notable changes to this plugin will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- `ShadowMapBaker` (the shadow bake of `AdvancedGroundPlugin`) keeps the shader of its bake material between frames, instead of compiling it again for each one. `FSShadowMaterial.dispose(false)` follows `userData.disposeOnIdle`. With threepipe after 0.8.1, `userData.disposeOnIdle = false` on the ground's material keeps that one too (#213)
+
 ## [0.9.0] - 2026-12-27
 
 ### Added

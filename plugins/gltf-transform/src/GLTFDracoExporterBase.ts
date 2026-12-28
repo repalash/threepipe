@@ -17,6 +17,7 @@ import {ALL_EXTENSIONS, KHRDracoMeshCompression} from '@gltf-transform/extension
 // From the public API: @gltf-transform/extensions does not export its encoder module path.
 export type EncoderOptions = Parameters<KHRDracoMeshCompression['setEncoderOptions']>[0]
 import {DRACOLoader2, GLTFExporter2, GLTFExporter2Options, GLTFViewerConfigExtension, IExportWriter} from 'threepipe'
+import type {BlobExt} from 'threepipe'
 
 /**
  * GLTF Draco Exporter Base
@@ -82,8 +83,9 @@ export class GLTFDracoExporterBase extends GLTFExporter2 implements IExportWrite
 
         const uncompressed = await new Promise((resolve, reject) => this.parse(obj, resolve, reject, ops)) as any
 
-        const uncompressedBlob = await super.parseAsync(uncompressed, ops)
-        if (!compress) return uncompressedBlob
+        // The processors (like the encryption, ops.encrypt) run on the file that is returned: the compressed one, or the
+        // uncompressed one when the compression fails.
+        if (!compress) return super.parseAsync(uncompressed, ops)
 
         try {
             if (!uncompressed) throw new Error('GLTFDracoExporter: gltf is null')
@@ -120,13 +122,17 @@ export class GLTFDracoExporterBase extends GLTFExporter2 implements IExportWrite
             const blob = await super.parseAsync(gltf, ops) as any // this will just convert it to blob because __isGLTFOutput is set (checked in GLTFExporter2)
             if (!blob) throw new Error('GLTFDracoExporter: blob is null')
             blob.ext = 'glb'
-            ;(blob as any).__uncompressed = uncompressedBlob
             return blob
-        } catch (e) {
+        } catch (e: any) {
+            // an encoder that aborted (e.g. out of memory for a very large mesh) cannot encode again: load a new one next time
+            this.loader?.resetEncoder()
+            this._loadedLibs = false
             if (throwOnError) throw e
             console.error('Unable to compress glb with DRACO extension, fallback to uncompressed')
             console.error(e)
-            return uncompressedBlob
+            const blob = await super.parseAsync(uncompressed, ops) as BlobExt
+            blob.compressionError = e?.message || String(e)
+            return blob
         }
     }
 

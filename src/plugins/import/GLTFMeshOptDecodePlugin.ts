@@ -36,7 +36,8 @@ export class GLTFMeshOptDecodePlugin extends SimpleEventDispatcher<'initialized'
     /**
      * Loads the decoder, once. GLTFLoader2 calls it when it loads a file with EXT_meshopt_compression, and waits for it.
      * Rejects when the decoder could not be loaded (the module from {@link DECODER_URL} failed, or the page's
-     * Content-Security-Policy blocks the inline module script or WebAssembly), and the next call tries again.
+     * Content-Security-Policy blocks the inline module script or WebAssembly, or the browser has no WebAssembly), and the
+     * next call tries again.
      */
     async initialize() {
         if (this.initialized) return
@@ -47,7 +48,8 @@ export class GLTFMeshOptDecodePlugin extends SimpleEventDispatcher<'initialized'
         s.innerHTML = `
 import { MeshoptDecoder } from ${JSON.stringify(GLTFMeshOptDecodePlugin.DECODER_URL)};
 window.MeshoptDecoder = MeshoptDecoder; // setting it before ready as GLTFLoader supports it.
-MeshoptDecoder.ready.then(() => {
+// no WebAssembly at all: the decoder is {supported: false}, without ready
+(MeshoptDecoder.supported === false ? Promise.reject() : MeshoptDecoder.ready).then(() => {
 window.dispatchEvent(new CustomEvent('${ev}'))
 }, () => {
 window.dispatchEvent(new CustomEvent('${ev}', {detail: 'error'}))

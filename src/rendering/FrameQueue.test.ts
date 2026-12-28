@@ -69,6 +69,20 @@ describe('FrameQueue', () => {
         expect(queue.length).toBe(0)
     })
 
+    test('after a lost and restored context nothing waits for the fences of the old one', () => {
+        // both between two frames, as in a hidden tab: nobody asked while it was lost
+        queue.push()
+        queue.push()
+        gl.lost = true
+        queue.clear()
+        gl.lost = false
+        expect(queue.isFull(1, 0)).toBe(false)
+        queue.push()
+        expect(queue.length).toBe(1)
+        gl.finish(3)
+        expect(queue.length).toBe(0)
+    })
+
     test('without fences nothing waits (WebGL 1, some contexts in Node.js)', () => {
         for (const none of [undefined, null, {}]) {
             const q = new FrameQueue(none)

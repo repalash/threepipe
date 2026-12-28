@@ -438,9 +438,11 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
         // renderer.useLegacyLights = false
         renderer.setAnimationLoop(this.animationLoop)
         renderer.onContextLost = (event: WebGLContextEvent) => {
+            this._frameQueue.clear()
             this.dispatchEvent({type: 'contextLost', event})
         }
         renderer.onContextRestore = () => {
+            this._frameQueue.clear() // the fences of the lost context are never signaled
             // console.log('restored')
             this.dispatchEvent({type: 'contextRestored'})
         }
