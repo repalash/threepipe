@@ -81,10 +81,11 @@ export function lookOfSpecies(o: Object3D, s: Species): Look & {high: number, wi
     let mx = 0, mz = 0, mn = 0
     for (const q of parts) if (!q.leaf) for (let k = 0; k < q.p.length; k += 3) if (q.p[k + 1] < foot + (hi.y - foot) * 0.08) { mx += q.p[k]; mz += q.p[k + 2]; mn++ }
     if (mn) { mx /= mn; mz /= mn }
-    const levels: Look['levels'] = [[], [], []], triangles = [0, 0, 0], seen = [0, 0, 0]
+    const levels: Look['levels'] = [[], [], [], []], triangles = [0, 0, 0, 0], seen = [0, 0, 0, 0]
     // the crown's middle: a leaf is lit as the outside of the whole, half by its own turn
     const crown = new Vector3(), at = new Vector3(), away = new Vector3()
     let leaves = 0
+    const leafy = parts.reduce((n, q) => n + (q.leaf ? q.index.length / 3 : 0), 0)
     for (const q of parts) if (q.leaf) for (let k = 0; k < q.p.length; k += 3) { crown.add(at.set(q.p[k], q.p[k + 1], q.p[k + 2])); leaves++ }
     if (leaves) crown.multiplyScalar(1 / leaves)
     for (const q of parts) {
@@ -104,7 +105,7 @@ export function lookOfSpecies(o: Object3D, s: Species): Look & {high: number, wi
             bark.userData.disposeOnIdle = false
             dressMaterial(bark as unknown as IMaterial, {kind: KIND.painted, clean: s.bark})
             const twigs = cards(q.p, q.index).map(t => { let big = 0; for (const k of t) { const [a, b, c] = [0, 1, 2].map(e => q.index[k * 3 + e] * 3); big += Math.hypot(q.p[a] - q.p[b], q.p[a + 1] - q.p[b + 1], q.p[a + 2] - q.p[b + 2]) * Math.hypot(q.p[a] - q.p[c], q.p[a + 1] - q.p[c + 1], q.p[a + 2] - q.p[c + 2]) } return {t, big} }).sort((a, b) => b.big - a.big), whole = twigs.reduce((a, b) => a + b.big, 0)
-            levels.forEach((l, k) => { const out = soup(); let have = 0; for (const {t, big} of twigs) { if (k && have > whole * [1, 0.86, 0.62][k]) break; have += big; for (const f of t) for (let e = 0; e < 3; e++) { const i = q.index[f * 3 + e]; put(out, i, q.p[i * 3], q.p[i * 3 + 1], q.p[i * 3 + 2], 1) } } triangles[k] += out.p.length / 9; l.push({geometry: geometry(out), material: bark}) })
+            levels.forEach((l, k) => { if (k === 3) return; const out = soup(); let have = 0; for (const {t, big} of twigs) { if (k && have > whole * [1, 0.86, 0.62][k]) break; have += big; for (const f of t) for (let e = 0; e < 3; e++) { const i = q.index[f * 3 + e]; put(out, i, q.p[i * 3], q.p[i * 3 + 1], q.p[i * 3 + 2], 1) } } triangles[k] += out.p.length / 9; l.push({geometry: geometry(out), material: bark}) })
             continue
         }
         lighten(from as unknown as Material, 256)
@@ -118,8 +119,9 @@ export function lookOfSpecies(o: Object3D, s: Species): Look & {high: number, wi
         leaf.userData.renderToGBuffer = false
         dressMaterial(leaf as unknown as IMaterial, {kind: KIND.leaf, ref: tone.light, greens: [hex(own.clone().multiply(new Color(0.46, 0.70, 0.85))), hex(own.clone().multiplyScalar(1.12)), hex(own.clone().multiply(new Color(0.22, 0.72, 1.2)).lerp(new Color(0.016, 0.200, 0.125), 0.6))]})
         const all = cards(q.p, q.index)
+        // (so many triangles of leaves at each distance; what stays grows by as much as went. From far off only the crown's shape is seen)
         levels.forEach((l, k) => {
-            const out = soup(), every = [1, 2.4, 5.5][k], grow = [1.12, 1.55, 2.15][k]
+            const out = soup(), every = Math.max([1, 2.4, 5.5, 14][k], leafy / [Infinity, 2600, 900, 230][k]), grow = 1.12 * (1 + (Math.sqrt(every) - 1) * 0.86)
             for (const t of all) {
                 // (one of so many, over all the meshes its leaves come in)
                 const n = seen[k]++, mid = new Vector3()
