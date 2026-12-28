@@ -300,7 +300,7 @@ export class HairPlugin extends AViewerPluginSync {
         priority: 20, // in front of the shadows of area lights, which work on the light loop
         extraUniforms: {...this._uniforms},
         isCompatible: material => (material as PhysicalMaterial).isPhysicalMaterial,
-        computeCacheKey: material => this._isHair(material) ? 'hair' : '0',
+        computeCacheKey: material => this._isHair(material) ? 'hair' + (material.userData.__hairSolid ? 'Solid' : '') : '0',
         parsVertexSnippet: (_, material) => this._isHair(material) ? vertPars : '',
         shaderExtender: (shader, material) => {
             if (!this._isHair(material)) return
@@ -316,17 +316,19 @@ export class HairPlugin extends AViewerPluginSync {
             let f = shader.fragmentShader
             for (const name of ['lights_physical_pars_fragment', 'lights_fragment_begin', 'normal_fragment_begin'] as const) f = f.replace(`#include <${name}>`, chunk[name])
             f = shaderReplaceString(f, 'struct PhysicalMaterial {', '#define AREA_SHADOW_ALL_SIDES\n' + hash + fragPars + brdf + '\n', {prepend: true})
+            f = shaderReplaceString(f, 'vec3 geometryClearcoatNormal = vec3( 0.0 );', '\nhairStrand( geometryViewDir );\n', {append: true})
             // hair faces the eye: the normal of the middle of the strand
             f = shaderReplaceString(f, 'vec3 normal = normalize( vNormal );', 'vec3 hairV = normalize( vViewPosition ); vec3 normal = normalize( hairV - dot( hairV, vHairTangent ) * vHairTangent );')
-            f = shaderReplaceString(f, '#include <clipping_planes_fragment>', `
-                if (hairView.w < 1.5) { float c = hairCoverage(); if (c <= hairHash(vec3(gl_FragCoord.xy, hairFrame + vHair.w))) discard; }
+            // a shader that can discard makes the GPU light all strands, also those behind others: only when it is needed
+            if (!material.userData.__hairSolid) f = shaderReplaceString(f, '#include <clipping_planes_fragment>', `
+                if (hairCoverage() <= hairHash(vec3(gl_FragCoord.xy, hairFrame + vHair.w))) discard;
             `, {append: true})
             const direct = (s: string) => `
                 {${s}}
                 return;
             `
             f = shaderReplaceString(f, 'float dotNL = saturate( dot( geometryNormal, directLight.direction ) );',
-                direct('reflectedLight.directSpecular += directLight.color * hairScatter( directLight.direction, geometryViewDir, 0.02, 1. );') + 'float dotNL = 0.;')
+                direct('reflectedLight.directSpecular += directLight.color * hairScatter( directLight.direction, geometryViewDir, 0.02 );') + 'float dotNL = 0.;')
             f = shaderReplaceString(f, 'vec3 normal = geometryNormal;\n\t\tvec3 viewDir = geometryViewDir;', direct(`
                 // the area light as four lights
                 vec3 lightN = cross( rectAreaLight.halfWidth, rectAreaLight.halfHeight );
@@ -338,7 +340,7 @@ export class HairPlugin extends AViewerPluginSync {
                     vec3 q = rectAreaLight.position + ( float( k & 1 ) - 0.5 ) * rectAreaLight.halfWidth + ( float( k >> 1 ) - 0.5 ) * rectAreaLight.halfHeight - geometryPosition;
                     float d2 = dot( q, q ); vec3 l = q / sqrt( d2 );
                     float e = 0.25 * area * max( dot( lightN, l ), 0. ) / d2;
-                    if ( e > 0. ) reflectedLight.directSpecular += rectAreaLight.color * e * hairScatter( l, geometryViewDir, size, 1. );
+                    if ( e > 0. ) reflectedLight.directSpecular += rectAreaLight.color * e * hairScatter( l, geometryViewDir, size );
                 }
             `) + 'vec3 normal = geometryNormal;\n\t\tvec3 viewDir = geometryViewDir;')
             f = shaderReplaceString(f, 'reflectedLight.indirectDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );', 'reflectedLight.indirectDiffuse += hairAmbient( irradiance );')
@@ -350,8 +352,7 @@ export class HairPlugin extends AViewerPluginSync {
             const hair = (object as any).geometry.userData.__hair, s = material.userData._hair as HairSettings, u = this._uniforms
             const camera = this._viewer?.scene.renderCamera
             if (hair && camera) setStrands(u, object as any, s, camera as any, renderer as any)
-            // one frame alone: strands as wide as they are, smoothed by MSAA, in place of random holes that average out
-            if (now.moving && this._viewer!.renderManager.msaa) u.hairView.value.w = 2
+            if (material.userData.__hairSolid) u.hairView.value.w = 2
             u.hairLook.value.set(s.roughness ?? HAIR_DEFAULTS.roughness, s.scatter ?? HAIR_DEFAULTS.scatter, s.specular ?? HAIR_DEFAULTS.specular)
             u.hairDepth.value = s.depth ?? HAIR_DEFAULTS.depth
             u.hairTufts.value = s.tufts ?? HAIR_DEFAULTS.tufts
@@ -392,8 +393,15 @@ export class HairPlugin extends AViewerPluginSync {
         const manager = this._viewer?.renderManager
         now.frame = (manager?.totalFrameCount ?? 0) % 1024
         now.moving = (manager?.frameCount ?? 0) < 2
+        // one frame alone: strands as wide as they are, smoothed by MSAA, in place of random holes that average out
+        now.solid = now.moving && !!manager?.msaa
         if (!manager || !this.enabled) return
         this._viewer!.scene.traverseVisible((o: any) => {
+            // only the hair compiles again (both shaders are kept): others would tell the shadows that they changed
+            if (o.isMesh && o.material?.userData?._hair && o.material.userData.__hairSolid !== now.solid) {
+                o.material.userData.__hairSolid = now.solid
+                o.material.needsUpdate = true
+            }
             const follow = o.geometry?.userData.__hair?.follow as HairFollow | undefined
             // the shadows of area lights are drawn again when this changes
             if (follow) {
@@ -412,8 +420,8 @@ export class HairPlugin extends AViewerPluginSync {
     }
 }
 
-/** Of the render that runs now: a number for the frame, and whether something moves (not a still image yet) */
-const now = {frame: 0, moving: true}
+/** Of the render that runs now: a number for the frame, whether something moves (not a still image yet), and whether strands are drawn without holes */
+const now = {frame: 0, moving: true, solid: false}
 
 /** Sets which strands are drawn, and how, for a view of a camera */
 function setStrands(u: Pick<HairUniforms, 'hairPoints' | 'hairStrands' | 'hairView'>, mesh: Mesh, s: HairSettings, camera: PerspectiveCamera, renderer: WebGLRenderer) {

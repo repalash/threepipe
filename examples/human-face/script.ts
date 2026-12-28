@@ -118,6 +118,32 @@ const common = (async() => ({
     unique: new Uint32Array(await read('common/unique.bin')),
 }))()
 
+/** The shirt: rings of 160 points, one above the other. With UVs, that need a seam */
+function clothOf(points: Float32Array) {
+    const around = 160, rings = points.length / 3 / around, place = new Float32Array(3 * rings * (around + 1)), uv = new Float32Array(2 * rings * (around + 1)), faces: number[] = []
+    for (let i = 0; i < rings; i++) {
+        for (let j = 0; j <= around; j++) {
+            const at = i * (around + 1) + j, from = 3 * (i * around + j % around)
+            place.set(points.subarray(from, from + 3), 3 * at)
+            uv.set([j / around, i / (rings - 1)], 2 * at)
+            if (i < rings - 1 && j < around) faces.push(at, at + 1, at + around + 1, at + 1, at + around + 2, at + around + 1)
+        }
+    }
+    const g = new BufferGeometry()
+    g.setAttribute('position', new BufferAttribute(place, 3))
+    g.setAttribute('uv', new BufferAttribute(uv, 2))
+    g.setIndex(faces)
+    g.computeVertexNormals()
+    // the same on both sides of the seam
+    const n = g.attributes.normal, a = new Vector3(), b = new Vector3()
+    for (let i = 0; i < rings; i++) {
+        const one = i * (around + 1), other = one + around
+        a.fromBufferAttribute(n, one).add(b.fromBufferAttribute(n, other)).normalize()
+        for (const at of [one, other]) n.setXYZ(at, a.x, a.y, a.z)
+    }
+    return g
+}
+
 /** Everything of one person, in one object */
 async function loadPerson(id: keyof typeof PEOPLE) {
     const {file, rootShade} = PEOPLE[id], at = file + '/'
@@ -194,17 +220,9 @@ async function loadPerson(id: keyof typeof PEOPLE) {
     const hairs = [HairPlugin.CreateHair(own, settings)]
     HairPlugin.Follow(hairs[0], head as any)
 
-    const shirt = new Mesh(new BufferGeometry(), new PhysicalMaterial({name: 'shirt', color: '#101014', roughness: 0.9, sheen: 1, sheenRoughness: 0.6, sheenColor: '#1a1a20' as any, side: DoubleSide}))
-    const cloth = unpack(new Uint16Array(shirtPoints), info.shirt), around = 160, faces: number[] = []
-    for (let i = 0; i < cloth.length / 3 / around - 1; i++) {
-        for (let j = 0; j < around; j++) {
-            const a = i * around + j, b = i * around + (j + 1) % around
-            faces.push(a, a + around, b, b, a + around, b + around)
-        }
-    }
-    shirt.geometry.setAttribute('position', new BufferAttribute(cloth, 3))
-    shirt.geometry.setIndex(faces)
-    shirt.geometry.computeVertexNormals()
+    const shirt = new Mesh(clothOf(unpack(new Uint16Array(shirtPoints), info.shirt)), new PhysicalMaterial({name: 'shirt', color: '#101014', roughness: 0.9, sheen: 1, sheenRoughness: 0.6, sheenColor: '#1a1a20' as any, side: DoubleSide}))
+    // its shadows are collected in a texture, in place of looking them up for each pixel
+    shirt.userData.areaShadowMap = 512
     shirt.castShadow = shirt.receiveShadow = true
 
     return {id, head, neck, eyes, hairs, shirt, skin, natural, grown: rootShade > 0}

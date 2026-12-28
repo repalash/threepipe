@@ -65,8 +65,9 @@ export class SkinLightMaterial extends PhysicalMaterial {
         this.specularColor.copy(source.specularColor)
         this.envMapRotation.copy(source.envMapRotation)
         // the shadows of area lights that are collected on the mesh
-        if (this.userData.__areaShadowBaked !== source.userData.__areaShadowBaked) {
+        if (this.userData.__areaShadowBaked !== source.userData.__areaShadowBaked || this.userData.__areaShadowBakedOnly !== source.userData.__areaShadowBakedOnly) {
             this.userData.__areaShadowBaked = source.userData.__areaShadowBaked
+            this.userData.__areaShadowBakedOnly = source.userData.__areaShadowBakedOnly
             this.needsUpdate = true
         }
         const extensions = source.materialExtensions.filter(e => e.uuid && SkinLightMaterial.LightExtensions.has(e.uuid))

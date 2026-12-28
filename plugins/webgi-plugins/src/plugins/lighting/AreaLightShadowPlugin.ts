@@ -154,7 +154,9 @@ export function casterState(mesh: Mesh): unknown[] {
     // positions, normals for displacement, UVs of cutouts, weights of bones
     const state: unknown[] = [mesh, g, ...Object.values(g.attributes).map(a => (a as any).version), (g.index as any)?.version, g.drawRange.start, g.drawRange.count,
         mesh.userData.__areaShadowMaterial, mesh.userData.__areaShadowVersion, ...mesh.matrixWorld.elements, ...mesh.morphTargetInfluences ?? []]
-    for (const m of materialsOf(mesh)) state.push(m, m.version, m.visible, m.opacity, m.alphaTest, ...textureState(m.map), ...textureState(m.alphaMap), ...textureState(m.displacementMap), m.displacementScale, m.displacementBias)
+    // hair has a material of its own for the shadows: that its visible one compiles again changes nothing
+    const own = mesh.userData.__areaShadowMaterial as ShaderMaterial | undefined
+    for (const m of materialsOf(mesh)) state.push(m, (own ?? m).version, m.visible, m.opacity, m.alphaTest, ...textureState(m.map), ...textureState(m.alphaMap), ...textureState(m.displacementMap), m.displacementScale, m.displacementBias)
     if (Array.isArray(mesh.material)) for (const group of g.groups) state.push(group.start, group.count, group.materialIndex)
     const instanced = mesh as InstancedMesh, skeleton = (mesh as SkinnedMesh).skeleton
     if (instanced.isInstancedMesh) state.push(instanced.count, instanced.instanceMatrix.version)
@@ -385,10 +387,13 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
         const casters: Mesh[] = [], all = new Sphere(), s = new Sphere()
         all.makeEmpty()
         // meshes that keep their shadows at points (hair), also those that cast none themselves
-        const keepers: Mesh[] = [], surfaces: Mesh[] = []
+        const keepers: Mesh[] = [], surfaces: Mesh[] = [], others = new Set<unknown>()
         scene.traverseVisible((o: any) => {
             if (o.isMesh && o.geometry.userData.__areaShadowPoints && o.layers.test(camera.layers)) keepers.push(o)
-            if (o.isMesh && o.receiveShadow && o.layers.test(camera.layers) && this._layoutOf(o)) surfaces.push(o)
+            if (o.isMesh && o.receiveShadow && o.layers.test(camera.layers)) {
+                if (this._layoutOf(o)) surfaces.push(o)
+                else for (const m of materialsOf(o)) others.add(m)
+            }
             if (!o.isMesh || !o.castShadow || !o.layers.test(camera.layers)) return
             if (!materialsOf(o).some(m => m?.visible) || o.isBatchedMesh || o.userData.areaShadow === false) return
             casters.push(o)
@@ -397,8 +402,11 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
         })
         for (const mesh of surfaces) {
             const m = mesh.material as PhysicalMaterial, {uv} = this._layoutOf(mesh)!
-            if (m.userData.__areaShadowBaked === uv) continue
+            // without the look-ups in many views, which slow the shader down also when it does not come to them
+            const only = !others.has(m)
+            if (m.userData.__areaShadowBaked === uv && m.userData.__areaShadowBakedOnly === only) continue
             m.userData.__areaShadowBaked = uv
+            m.userData.__areaShadowBakedOnly = only
             m.needsUpdate = true
         }
         const lights = this._lights(scene, camera)
@@ -725,14 +733,15 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
         priority: -10, // after the extensions that change the light loop
         extraUniforms: {...this._uniforms},
         isCompatible: material => (material as PhysicalMaterial).isPhysicalMaterial,
-        computeCacheKey: (material) => this.isDisabled() ? '0' : 'area' + this._lightCount + (material.userData.__areaShadowPoint ?? '') + (material.userData.__areaShadowBaked ?? '') + (material.userData.areaShadowPerPixel === 0 ? 'all' : ''),
+        computeCacheKey: (material) => this.isDisabled() ? '0' : 'area' + this._lightCount + (material.userData.__areaShadowPoint ?? '') + (material.userData.__areaShadowBaked ?? '') + (material.userData.__areaShadowBakedOnly ? 'only' : '') + (material.userData.areaShadowPerPixel === 0 ? 'all' : ''),
         shaderExtender: (shader, material) => {
             if (this.isDisabled()) return
             const chunk = RenderManager.ShaderChunk
             let f = shader.fragmentShader
             for (const name of ['lights_fragment_begin', 'lights_fragment_end'] as const) f = f.replace(`#include <${name}>`, chunk[name])
             const baked = material.userData.__areaShadowBaked as string | undefined, all = material.userData.areaShadowPerPixel === 0 ? '#define AREA_SHADOW_ALL_VIEWS\n' : ''
-            f = shaderReplaceString(f, 'void main()', `#define AREA_SHADOW_LIGHTS ${this._lightCount}\n${all}${shadowPars}\n${baked ? bakedPars : ''}`, {prepend: true})
+            const only = baked && material.userData.__areaShadowBakedOnly ? '#define AREA_SHADOW_BAKED_ONLY\n' : ''
+            f = shaderReplaceString(f, 'void main()', `#define AREA_SHADOW_LIGHTS ${this._lightCount}\n${all}${only}${shadowPars}\n${baked ? bakedPars : ''}`, {prepend: true})
             if (baked) {
                 const own = baked === 'uv' ? '' : `#ifndef USE_${baked.toUpperCase()}\nattribute vec2 ${baked};\n#endif\n`
                 shader.vertexShader = shaderReplaceString(shader.vertexShader, 'void main()', own + 'uniform vec4 areaShadowBakedUv;\nvarying vec2 vAreaShadowUv;\n', {prepend: true})
@@ -807,17 +816,30 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
     }
 }
 
-/** For meshes that have their shadows collected in a texture. Another mesh with the same material may not: its transform is 0 */
+/**
+ * For meshes that have their shadows collected in a texture. Another mesh with the same material may not: its transform is 0.
+ * AREA_SHADOW_BAKED_ONLY says that there is none.
+ */
 const bakedPars = `
 uniform sampler2D areaShadowBaked;
 uniform vec4 areaShadowBakedUv;
 varying vec2 vAreaShadowUv;
 float areaShadowOf(const in int light, const in vec3 position, const in vec3 normal) {
-    if (areaShadowBakedUv.x == 0. || light > 2) return areaShadow(light, position, normal);
+    if (light > 2) return areaShadow(light, position, normal);
+#ifdef AREA_SHADOW_BAKED_ONLY
+    if (areaShadowBakedUv.x == 0.) return 1.; // nothing collected: nothing casts a shadow
+#else
+    if (areaShadowBakedUv.x == 0.) return areaShadow(light, position, normal);
+#endif
     return texture2D(areaShadowBaked, vAreaShadowUv)[light];
 }
 float areaShadowAmbientOf(const in vec3 position, const in vec3 normal) {
-    return areaShadowBakedUv.x == 0. ? areaShadowAmbient(position, normal) : texture2D(areaShadowBaked, vAreaShadowUv).a;
+#ifdef AREA_SHADOW_BAKED_ONLY
+    if (areaShadowBakedUv.x == 0.) return 1.;
+#else
+    if (areaShadowBakedUv.x == 0.) return areaShadowAmbient(position, normal);
+#endif
+    return texture2D(areaShadowBaked, vAreaShadowUv).a;
 }
 `
 

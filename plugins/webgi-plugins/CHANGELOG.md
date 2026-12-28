@@ -17,6 +17,7 @@ All notable changes to this plugin will be documented in this file.
 
 ### Changed
 
+- `AreaLightShadowPlugin`: a material whose shadows are all collected on its meshes has no look-ups in the views in its shader: about a third less time for skin
 - `peerDependencies.threepipe` is `>=0.8.2-0`: `AreaLightShadowPlugin` imports helpers that threepipe has from the release after 0.8.1
 
 ### Fixed

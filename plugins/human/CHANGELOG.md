@@ -22,6 +22,10 @@ All notable changes to this plugin will be documented in this file.
 - `EyePlugin`: `catchlight`, the strength of the lights that the wet eye mirrors
 - Textures in the settings of skin and eyes are images of the glTF file, not text in its JSON
 
+### Changed
+
+- `HairPlugin`: what is the same for all lights is worked out once for each pixel, and while something moves (with MSAA) the shader has no `discard`. The picture is the same
+
 ### Fixed
 
 - `HairPlugin`: stubble that is smaller than a pixel made lone white dots

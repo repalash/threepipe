@@ -23,36 +23,43 @@ float hairTuftLight() {
 }
 // Light from what the hair grows on, through the strand: the roots get most of it, tips see the hair below them
 vec3 hairFromUnder(const in vec3 sigma) { return (0.1 + 0.6 * hairDeep()) * hairUnder * exp(-2. * sigma); }
+// What is the same for all lights: hairStrand() sets it
+vec3 hairT, hairN, hairSigma, hairSoft;
+float hairSv, hairCv, hairAv, hairDown, hairTuftNow;
+void hairStrand(const in vec3 V) {
+    hairT = normalize(vHairTangent);
+    hairSigma = hairAbsorption();
+    hairSv = clamp(dot(hairT, V), -1., 1.);
+    hairCv = sqrt(1. - hairSv * hairSv);
+    hairAv = asin(hairSv);
+    hairN = normalize(V - hairSv * hairT + 1e-5);
+    hairDown = hairReach();
+    hairTuftNow = hairTuftLight();
+    // light that went through more strands before: soft, with the colour of the pigment
+    hairSoft = hairLook.y * 0.3183 * 0.5 * (hairTint(hairSigma) * sqrt(hairDown) + hairFromUnder(hairSigma));
+}
 // `area`: angular half size of the light, radians
-vec3 hairScatter(const in vec3 L, const in vec3 V, const in float area, const in float shadow) {
-    vec3 T = normalize(vHairTangent);
-    vec3 sigma = hairAbsorption();
-    float sl = clamp(dot(T, L), -1., 1.), sv = clamp(dot(T, V), -1., 1.);
-    float cd = cos(0.5 * abs(asin(sv) - asin(sl)));
-    vec3 lp = L - sl * T, vp = V - sv * T;
+vec3 hairScatter(const in vec3 L, const in vec3 V, const in float area) {
+    float sl = clamp(dot(hairT, L), -1., 1.);
+    float cd = cos(0.5 * abs(hairAv - asin(sl)));
+    vec3 lp = L - sl * hairT, vp = V - hairSv * hairT;
     float cp = dot(lp, vp) * inversesqrt(dot(lp, lp) * dot(vp, vp) + 1e-4);
     float ch = sqrt(saturate(0.5 + 0.5 * cp));
     float beta = hairLook.x * hairLook.x;
     vec3 b = vec3(beta, 0.5 * beta, 2. * beta) + 0.5 * area;
-    float sum = sl + sv;
+    float sum = sl + hairSv;
     vec3 S = vec3(0.);
-    { float sa = sin(-0.07), ca = cos(-0.07); float shift = 2. * sa * (ca * ch * sqrt(1. - sv * sv) + sa * sv);
+    { const float sa = -0.0699428, ca = 0.997551; float shift = 2. * sa * (ca * ch * hairCv + sa * hairSv); // scales, tilted by 0.07
       S += hairLook.z * hairGauss(b.x * 1.4142 * max(ch, 0.1), sum - shift) * 0.25 * ch * hairFresnel(sqrt(saturate(0.5 + 0.5 * dot(V, L)))); }
     { float a = 1. / (1.19 / cd + 0.36 * cd); float h = ch * (1. + a * (0.6 - 0.8 * cp)); float f = hairFresnel(cd * sqrt(saturate(1. - h * h)));
-      vec3 Tp = exp(-2. * sigma * sqrt(saturate(1. - h * h * a * a)) / cd);
+      vec3 Tp = exp(-2. * hairSigma * sqrt(saturate(1. - h * h * a * a)) / cd);
       S += hairGauss(b.y, sum - 0.035) * exp(-3.65 * cp - 3.98) * (1. - f) * (1. - f) * Tp; }
     { float f = hairFresnel(cd * 0.5);
-      S += hairLook.z * hairGauss(b.z, sum - 0.14) * exp(17. * cp - 16.78) * (1. - f) * (1. - f) * f * exp(-3.2 * sigma / cd); }
-    // light that went through more strands before: soft, with the colour of the pigment
-    vec3 N = normalize(V - sv * T + 1e-5);
-    vec3 c = hairTint(sigma);
-    float reach = hairReach(), tuft = hairTuftLight();
-    S *= reach;
-    c *= sqrt(reach);
-    S += hairLook.y * 0.3183 * saturate((dot(N, L) + 1.) * 0.25) * 2. * sqrt(1. - sl * sl) * (c + hairFromUnder(sigma));
-    return min(S * tuft, vec3(1.5)); // strands seen from their end shine without limit: single white pixels
+      S += hairLook.z * hairGauss(b.z, sum - 0.14) * exp(17. * cp - 16.78) * (1. - f) * (1. - f) * f * exp(-3.2 * hairSigma / cd); }
+    S *= hairDown;
+    S += max(dot(hairN, L) + 1., 0.) * sqrt(1. - sl * sl) * hairSoft;
+    return min(S * hairTuftNow, vec3(1.5)); // strands seen from their end shine without limit: single white pixels
 }
 vec3 hairAmbient(const in vec3 irradiance) {
-    vec3 sigma = hairAbsorption();
-    return irradiance * 0.3183 * hairTuftLight() * (hairLook.y * 0.6 + 0.12) * (hairTint(sigma) * sqrt(hairReach()) + hairFromUnder(sigma));
+    return irradiance * 0.3183 * hairTuftNow * (hairLook.y * 0.6 + 0.12) * (hairTint(hairSigma) * sqrt(hairDown) + hairFromUnder(hairSigma));
 }

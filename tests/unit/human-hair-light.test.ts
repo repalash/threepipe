@@ -203,6 +203,13 @@ describe('samples of the area light shadows', () => {
         expect(changed(() => mesh.geometry.attributes.position.needsUpdate = true)).toBe(true)
         expect(changed(() => mesh.instanceMatrix.needsUpdate = true)).toBe(true)
         expect(changed(() => mesh.material.alphaTest = 0.5)).toBe(true)
+        // hair compiles its visible material again when the camera starts and stops: its shadows come from another one
+        expect(changed(() => mesh.material.needsUpdate = true)).toBe(true)
+        mesh.userData.__areaShadowMaterial = new MeshBasicMaterial()
+        changed(() => { /* the new material */ })
+        expect(changed(() => mesh.material.needsUpdate = true)).toBe(false)
+        expect(changed(() => mesh.userData.__areaShadowMaterial.needsUpdate = true)).toBe(true)
+        delete mesh.userData.__areaShadowMaterial
         expect(changed(() => mesh.morphTargetInfluences = [0.5])).toBe(true)
         expect(changed(() => mesh.material.displacementScale = 0.1)).toBe(true)
         // a canvas or video that is a cutout
