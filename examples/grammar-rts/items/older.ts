@@ -1,6 +1,7 @@
 import {Color, type Material, Matrix4, Mesh, Object3D, PhysicalMaterial, type ThreeViewer} from 'threepipe'
 import {crowns} from '../board/crowns.js'
 import {dress} from '../board/dress.js'
+import {lighten} from '../board/lighten.js'
 import {type People, type Person, villager} from '../field/people.js'
 import {ARMS, HELMETS} from '../field/soldiers.js'
 import {meadowMaterials} from '../keyart/meadow.js'
@@ -33,8 +34,10 @@ export const olderIn = (v: ThreeViewer) => { viewer = v }
 export const pageViewer = () => viewer!
 let bushes: ReturnType<typeof crowns> | undefined
 const dressed = new WeakSet<object>()
+/** the largest side of a photo on a building of the town (its own are 2048): a stone or a tile is still a dozen dots */
+export const PHOTO = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches ? 512 : 1024
 /** in the look, each material once */
-const inLook = (o: Object3D) => { o.traverse(c => { const m = (c as Mesh).material as Material | undefined; if (m && !dressed.has(m)) { dressed.add(m); dress(m) } }); return o }
+const inLook = (o: Object3D) => { o.traverse(c => { const m = (c as Mesh).material as Material | undefined; if (m && !dressed.has(m)) { dressed.add(m); lighten(m, PHOTO, true); dress(m) } }); return o }
 
 async function grammar(type: string, params: Record<string, number>, seed: number, show = 'full') {
     const o = await viewer!.import(GENERATORS + 'model-grammar-rts-' + type + '.js', {fileExtension: 'tpgen', params: {...params, show}, seed} as any) as unknown as Object3D | undefined

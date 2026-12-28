@@ -1,4 +1,5 @@
 import {BufferGeometry, Color, DoubleSide, Float32BufferAttribute, type IMaterial, type InterleavedBufferAttribute, type BufferAttribute, type Material, Matrix4, type Mesh, type Object3D, PhysicalMaterial, type Texture, type ThreeViewer, Vector3} from 'threepipe'
+import {lighten} from '../board/lighten.js'
 import {dressMaterial, KIND} from '../looklab/style.js'
 import type {Kind} from './forest.js'
 import type {Table} from './table.js'
@@ -85,6 +86,7 @@ export function lookOfSpecies(o: Object3D, s: Species): Look & {high: number, wi
         }
         if (!q.leaf) {
             // (from far the trunk and the thick boughs: what is thin is lost in the leaves)
+            lighten(from as unknown as Material, 256)
             const bark = new PhysicalMaterial({color: '#ffffff', map: from.map, roughness: 1, vertexColors: true})
             bark.name = 'Bark'
             bark.userData.disposeOnIdle = false
@@ -93,6 +95,7 @@ export function lookOfSpecies(o: Object3D, s: Species): Look & {high: number, wi
             levels.forEach((l, k) => { const out = soup(); let have = 0; for (const {t, big} of twigs) { if (k && have > whole * [1, 0.86, 0.62][k]) break; have += big; for (const f of t) for (let e = 0; e < 3; e++) { const i = q.index[f * 3 + e]; put(out, i, q.p[i * 3], q.p[i * 3 + 1], q.p[i * 3 + 2], 1) } } triangles[k] += out.p.length / 9; l.push({geometry: geometry(out), material: bark}) })
             continue
         }
+        lighten(from as unknown as Material, 256)
         const tone = leafTone(from.map), own = s.green ? new Color(s.green) : tone.colour.clone()
         // its own hue, as light as our leaves are: half way to our green, so that a wood is one wood
         const ours = new Color('#6fa347'), light = (c: Color) => c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722
