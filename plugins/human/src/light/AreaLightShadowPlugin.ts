@@ -1,5 +1,5 @@
 import {
-    type BufferGeometry,
+    Color,
     DataTexture,
     DepthTexture,
     DoubleSide,
@@ -281,7 +281,10 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
         scene.updateMatrixWorld()
         const casters: Mesh[] = [], all = new Sphere(), s = new Sphere()
         all.makeEmpty()
+        // meshes that keep their shadows at points (hair), also those that cast none themselves
+        const keepers: Mesh[] = []
         scene.traverseVisible((o: any) => {
+            if (o.isMesh && o.geometry.userData.areaShadowPoints && o.layers.test(camera.layers)) keepers.push(o)
             if (!o.isMesh || !o.castShadow || !o.layers.test(camera.layers)) return
             const m = Array.isArray(o.material) ? o.material[0] : o.material
             if (!m?.visible || o.isBatchedMesh || o.userData.areaShadow === false) return
@@ -306,13 +309,16 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
         u.areaShadowBias.value.x = this.normalBias
         const by = (n: number) => this.perPixel > 0 ? Math.max(1, Math.round(n / this.perPixel)) : 1
         u.areaShadowSubset.value.set(by(this.views), by(ambient), manager.frameCount % 1024)
+        for (const [mesh, map] of this._points) if (!keepers.includes(mesh)) map.drop()
         if (!total) {
             this._state = []
+            for (const mesh of keepers) this._drawPoints(renderer, mesh, lights.length, 0)
             return
         }
         const state: unknown[] = [this.size, this.views, this.ambientViews, camera.layers.mask, ...bounds.center.toArray(), bounds.radius]
         for (const l of lights) state.push(l, l.width, l.height, l.userData.areaShadow, ...l.matrixWorld.elements)
         for (const mesh of casters) state.push(...casterState(mesh))
+        for (const mesh of keepers) state.push(mesh, mesh.geometry, ...mesh.matrixWorld.elements)
         const made = this._prepare(total)
         const whole = made || state.length !== this._state.length || state.some((v, i) => v !== this._state[i])
         this._state = state
@@ -399,35 +405,49 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
         this._views!.needsUpdate = true
         u.areaShadowMap.value = target.depthTexture
         u.areaShadowViews.value = this._views
-        for (const mesh of casters) if (mesh.geometry.userData.areaShadowPoints) this._drawPoints(renderer, mesh, lights.length, whole ? 1 : drawn.size / total)
+        for (const mesh of keepers) this._drawPoints(renderer, mesh, lights.length, whole ? 1 : drawn.size / total)
         renderer.autoClear = autoClear
         renderer.xr.enabled = xr
         renderer.setRenderTarget(last, face, mip)
     }
 
-    private _points = new Map<BufferGeometry, {target: WebGLRenderTarget, row: number, drop: () => void}>()
+    private _points = new Map<Mesh, {target: WebGLRenderTarget, row: number, drop: () => void}>()
     private _pointsQuad = new FullScreenQuad()
     private _pointsMaterial?: ShaderMaterial
 
     /**
      * The shadows at the points of a mesh that keeps them in a texture (`geometry.userData.areaShadowPoints`), like hair:
      * strands lie on top of each other many times in each pixel, so a look up for each of them in each pixel is slow.
-     * `share`: of the points to draw now, the others keep what they have.
+     * `share`: of the points to draw now, the others keep what they have. 0: there are no shadows, all points are lit.
      */
     private _drawPoints(renderer: IWebGLRenderer, mesh: Mesh, lights: number, share: number) {
         const g = mesh.geometry, points = g.userData.areaShadowPoints as DataTexture, {width, height} = points.image
-        let map = this._points.get(g)
+        let map = this._points.get(mesh)
+        if (map && (map.target.width !== width || map.target.height !== height)) {
+            map.drop()
+            map = undefined
+        }
         if (!map) {
             const target = new WebGLRenderTarget(width, height, {minFilter: NearestFilter, magFilter: NearestFilter, generateMipmaps: false, depthBuffer: false})
             target.texture.name = 'areaShadowPoints'
             const drop = () => {
                 target.dispose()
-                this._points.delete(g)
+                this._points.delete(mesh)
                 g.removeEventListener('dispose', drop)
             }
             g.addEventListener('dispose', drop)
-            this._points.set(g, map = {target, row: 0, drop})
-            share = 1
+            this._points.set(mesh, map = {target, row: 0, drop})
+            if (share > 0) share = 1
+        }
+        if (!(share > 0)) {
+            const last = renderer.getRenderTarget(), color = renderer.getClearColor(new Color()), alpha = renderer.getClearAlpha()
+            map.target.scissorTest = false
+            renderer.setClearColor(0xffffff, 1)
+            renderer.setRenderTarget(map.target)
+            renderer.clear(true, false, false)
+            renderer.setClearColor(color, alpha)
+            renderer.setRenderTarget(last)
+            return
         }
         if (this._pointsMaterial?.defines.AREA_SHADOW_LIGHTS !== lights) {
             this._pointsMaterial?.dispose()
@@ -518,7 +538,7 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
         onObjectRender: (object, material, renderer) => {
             this._uniforms.areaShadowMap.value = this._target?.depthTexture ?? null
             if (!material.userData.__areaShadowPoint) return
-            this._uniforms.areaShadowPoints.value = this._points.get((object as any).geometry)?.target.texture ?? null
+            this._uniforms.areaShadowPoints.value = this._points.get(object as any)?.target.texture ?? null
             ;(renderer as IWebGLRenderer & {resetCurrentMaterial?: () => void}).resetCurrentMaterial?.()
         },
     }
