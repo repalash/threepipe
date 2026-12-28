@@ -10,3 +10,4 @@ export {EyePlugin, eyeGLTFExtension, EYE_DEFAULTS, type EyeSettings} from './eye
 export {createEyeGeometry, EYE, eyeDistance} from './eye/eyeShape'
 export {createIrisMaps, IRIS_COLORS, type IrisOptions} from './eye/irisMaps'
 export {growHair, type GrowHairOptions} from './hair/growHair'
+export {HairFollow} from './hair/HairFollow'

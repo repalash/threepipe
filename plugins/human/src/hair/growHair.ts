@@ -43,7 +43,7 @@ export function growHair(geometry: BufferGeometry, options: GrowHairOptions = {}
         c.fromBufferAttribute(position, corner(t, 2)).sub(a)
         area[t + 1] = area[t] + b.cross(c).length() / 2
     }
-    const out: number[] = [], tint: number[] = [], taper: number[] = []
+    const out: number[] = [], tint: number[] = [], taper: number[] = [], roots: number[] = []
     const p = new Vector3(), n = new Vector3(), st = new Vector2(), dir = new Vector3(), side = new Vector3(), up = new Vector3(), q = new Vector3(), way = new Vector3(), v = new Vector3()
     // neighbours lean the same way, in tufts
     const size = geometry.boundingSphere?.radius || (geometry.computeBoundingSphere(), geometry.boundingSphere!.radius)
@@ -95,10 +95,11 @@ export function growHair(geometry: BufferGeometry, options: GrowHairOptions = {}
         }
         const white = random() < grey, k = Math.exp(0.35 * gaussian(random))
         tint.push(white ? 0.03 : pigment[0] * k, white ? 0 : pigment[1] * k)
+        roots.push(lo)
         strands++
     }
     return {
-        points: new Float32Array(out), counts: new Uint16Array(strands).fill(points), taper: new Float32Array(taper), pigment: new Float32Array(tint),
+        triangles: new Uint32Array(roots), points: new Float32Array(out), counts: new Uint16Array(strands).fill(points), taper: new Float32Array(taper), pigment: new Float32Array(tint),
         radius: Float32Array.from({length: strands}, () => radius * (0.8 + 0.4 * random())),
     }
 }

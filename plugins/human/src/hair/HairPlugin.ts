@@ -31,6 +31,7 @@ import {
     Vector4,
     type WebGLRenderer,
 } from 'threepipe'
+import {HairFollow} from './HairFollow'
 import {createHairGBufferMaterial, createHairShadowMaterial, type HairUniforms} from './hairDepth'
 import vertPars from './shaders/hair.vert.pars.glsl'
 import vertMain from './shaders/hair.vert.glsl'
@@ -53,6 +54,8 @@ export interface HairStrands {
      * is a pigment without colour, for hair that turns grey.
      */
     pigment?: ArrayLike<number>
+    /** The triangle of the mesh that each strand grows on, for {@link HairPlugin.Follow}. `growHair()` sets it */
+    triangles?: ArrayLike<number>
 }
 
 export interface HairSettings {
@@ -156,7 +159,7 @@ export function createHairGeometry(strands: HairStrands): InstancedBufferGeometr
     const center = min.clone().add(max).multiplyScalar(0.5)
     g.boundingSphere = new Sphere(center, center.distanceTo(max))
     g.userData.areaShadowPoints = P
-    g.userData.hair = {points: P, strands: S, count: n, upTo, maxRadius, shadowSegments: share, shadowWidth: segments / Math.max(1, share)}
+    g.userData.hair = {points: P, strands: S, count: n, counts, triangles: strands.triangles, upTo, maxRadius, shadowSegments: share, shadowWidth: segments / Math.max(1, share)}
     g.addEventListener('dispose', () => {
         P.dispose()
         S.dispose()
@@ -210,6 +213,37 @@ export class HairPlugin extends AViewerPluginSync {
         material.shadowSide = DoubleSide // three.js draws the back sides for shadows, a ribbon has none
         addDepthMaterials(mesh, material)
         return mesh
+    }
+
+    /**
+     * Makes hair move with the mesh it grows on, when that has a skeleton or morph targets. The hair gets a child of the
+     * mesh, and its strands need {@link HairStrands.triangles}.
+     */
+    static Follow(hair: Mesh2, surface: Mesh) {
+        const data = hair.geometry.userData.hair
+        if (hair.parent !== surface as any) surface.add(hair as any)
+        HairPlugin.Unfollow(hair)
+        const follow: HairFollow = data.follow = new HairFollow(surface, data.rest ??= data.points, data)
+        data.points = hair.geometry.userData.areaShadowPoints = follow.target.texture
+        hair.geometry.addEventListener('dispose', data.unfollow = () => HairPlugin.Unfollow(hair))
+        return follow
+    }
+
+    static Unfollow(hair: Mesh2) {
+        const data = hair.geometry.userData.hair
+        if (!data.follow) return
+        data.follow.dispose()
+        hair.geometry.removeEventListener('dispose', data.unfollow)
+        delete data.follow
+        delete data.unfollow
+        data.points = hair.geometry.userData.areaShadowPoints = data.rest
+    }
+
+    /** Gives strands another colour: eumelanin and pheomelanin (see {@link HairStrands.pigment}) for each strand */
+    static SetPigment(hair: Mesh2, pigment: (strand: number) => [number, number]) {
+        const {strands, count} = hair.geometry.userData.hair, data = strands.image.data as Float32Array
+        for (let i = 0; i < count; i++) data.set(pigment(i), 4 * i + 1)
+        strands.needsUpdate = true
     }
 
     private _isHair(material?: IMaterial | null) { return this.enabled && !!material?.userData._hair }
@@ -307,6 +341,15 @@ export class HairPlugin extends AViewerPluginSync {
         const manager = this._viewer?.renderManager
         now.frame = (manager?.totalFrameCount ?? 0) % 1024
         now.moving = (manager?.frameCount ?? 0) < 2
+        if (!manager || !this.enabled) return
+        this._viewer!.scene.traverseVisible((o: any) => {
+            const follow = o.geometry?.userData.hair?.follow as HairFollow | undefined
+            // the shadows of area lights are drawn again when this changes
+            if (follow) {
+                follow.update(manager.webglRenderer)
+                o.userData.__areaShadowVersion = follow.version
+            }
+        })
     }
 
     onRemove(viewer: ThreeViewer) {
@@ -403,6 +446,7 @@ void main() { if (min(abs(vHair.y) / 0.5, 1.) <= hairHash(vec3(gl_FragCoord.xy, 
     m.name = 'HairDepth'
     m.onBeforeRender = (renderer) => {
         const target = renderer.getRenderTarget()
+        m.uniforms.hairPoints.value = hair.points
         HairPlugin.SetView(view, target ? target.viewport.w : renderer.getDrawingBufferSize(SIZE).y, {minWidth: 0.25, width: (material.userData._hair?.width ?? 1) * hair.shadowWidth}, true)
         m.uniforms.hairSeed.value = (m.uniforms.hairSeed.value + 1) % 64
         m.uniformsNeedUpdate = true

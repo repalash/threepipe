@@ -88,7 +88,7 @@ export function casterState(mesh: Mesh): unknown[] {
     const g = (mesh.userData.areaShadowGeometry ?? mesh.geometry) as Mesh['geometry']
     const m = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as PhysicalMaterial
     const state: unknown[] = [mesh, g, (g.attributes.position as any)?.version, (g.index as any)?.version, g.drawRange.start, g.drawRange.count,
-        m, m.version, m.alphaTest, m.map, m.alphaMap, mesh.userData.__areaShadowMaterial, ...mesh.matrixWorld.elements, ...mesh.morphTargetInfluences ?? []]
+        m, m.version, m.alphaTest, m.map, m.alphaMap, mesh.userData.__areaShadowMaterial, mesh.userData.__areaShadowVersion, ...mesh.matrixWorld.elements, ...mesh.morphTargetInfluences ?? []]
     const instanced = mesh as InstancedMesh, skeleton = (mesh as SkinnedMesh).skeleton
     if (instanced.isInstancedMesh) state.push(instanced.count, instanced.instanceMatrix.version)
     if (skeleton) for (const bone of skeleton.bones) state.push(...bone.matrixWorld.elements)
@@ -318,7 +318,7 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
         const state: unknown[] = [this.size, this.views, this.ambientViews, camera.layers.mask, ...bounds.center.toArray(), bounds.radius]
         for (const l of lights) state.push(l, l.width, l.height, l.userData.areaShadow, ...l.matrixWorld.elements)
         for (const mesh of casters) state.push(...casterState(mesh))
-        for (const mesh of keepers) state.push(mesh, mesh.geometry, ...mesh.matrixWorld.elements)
+        for (const mesh of keepers) state.push(mesh, mesh.geometry, mesh.userData.__areaShadowVersion, ...mesh.matrixWorld.elements)
         const made = this._prepare(total)
         const whole = made || state.length !== this._state.length || state.some((v, i) => v !== this._state[i])
         this._state = state
