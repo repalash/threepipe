@@ -26,9 +26,12 @@ function keyFromAddress(): string | null {
     return m ? m[1] : null
 }
 
+/** the one the page was opened with (its address may change after) */
+const opened = keyFromAddress()
+
 /** The player's key, if there is one (stored, or in the address) */
 export function cloudKey(): string | null {
-    const k = store.getItem(KEY_STORE) ?? keyFromAddress()
+    const k = store.getItem(KEY_STORE) ?? keyFromAddress() ?? opened
     return k && KEY_RE.test(k) ? k : null
 }
 

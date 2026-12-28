@@ -329,6 +329,9 @@
         #note input { width: 100%; font: inherit; border: 0; border-radius: 6px; padding: 6px 8px; }
         #show { display: none; position: absolute; top: calc(14px + env(safe-area-inset-top)); left: 14px; z-index: 3; background: var(--p-paper); box-shadow: var(--shadow); border: 0; }
         .bare #show { display: block; }
+        /* the game by itself: nothing of the table round it */
+        body.played #show { display: none; }
+        body.bare.gaming.played .g-guide-panel { left: 14px; }
         .bare :is(#panels, #bar, #deck, #grips, #tags, #lines) { display: none; }
         .bare { --inset: 0px; }
         /* the game has its own panels at the foot: the words go under the bar */

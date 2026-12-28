@@ -20,20 +20,24 @@
     let frame = null, shown = ''
     const latest = async () => (await fetch(new URL('latest.json?' + Date.now(), location.href), {cache: 'no-store'})).json().then(j => j.version)
     // the page in the frame says what it shows: kept in this address, so that a refresh opens the same
-    addEventListener('message', e => { if (e.source === frame?.contentWindow && typeof e.data?.gablecrown === 'string') history.replaceState(null, '', location.pathname + '?' + e.data.gablecrown + location.hash) })
+    addEventListener('message', e => { if (e.source === frame?.contentWindow && /^[A-Za-z0-9_-]{32,64}$/.test(e.data?.gablecrownKey ?? '')) history.replaceState(null, '', location.pathname + location.search + '#savekey=' + e.data.gablecrownKey); if (e.source === frame?.contentWindow && asked !== 'play' && typeof e.data?.gablecrown === 'string') history.replaceState(null, '', location.pathname + '?' + e.data.gablecrown + location.hash) })
     const open = version => {
         shown = version
         newer.hidden = true
         const f = document.createElement('iframe')
         // (?page=ground: the ground, to be painted)
-        const page = new URLSearchParams(location.search).get('page') === 'ground' ? 'ground' : 'items'
-        f.title = 'Gablecrown ' + page
-        f.src = new URL(`../v/${version}/examples/grammar-rts/${page}/index.html${location.search}${location.hash}`, location.href).href
+        // (?page=play: the game by itself)
+        const page = asked === 'ground' ? 'ground' : 'items'
+        f.title = asked === 'play' ? 'Gablecrown' : 'Gablecrown ' + page
+        f.allow = 'fullscreen; autoplay'
+        if (asked === 'play') document.title = 'Gablecrown'
+        f.src = new URL(`../v/${version}/examples/grammar-rts/${page}/index.html${asked === 'play' ? '?play=1' : location.search}${location.hash}`, location.href).href
         frame?.remove()
         frame = f
         document.body.append(f)
     }
-    const look = async back => { const v = await latest().catch(() => shown); if (!v || v === shown) return; if (!shown || back) open(v); else newer.hidden = false }
+    const asked = new URLSearchParams(location.search).get('page')
+    const look = async back => { const v = await latest().catch(() => shown); if (!v || v === shown) return; if (!shown || back && asked !== 'play') open(v); else newer.hidden = false }
     newer.onclick = async () => open(await latest())
     // coming back to the tab: the newest at once; while looking: a button says so
     document.addEventListener('visibilitychange', () => { if (!document.hidden) void look(true) })

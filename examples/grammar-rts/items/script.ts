@@ -42,6 +42,9 @@ const make = (tag: string, cls = '', ...inner: (Node | string)[]) => { const e =
 async function init() {
     const q = new URLSearchParams(location.search), canvas = el<HTMLCanvasElement>('mcanvas'), phone = Math.min(innerWidth, innerHeight) < 640
     const store = new Store(), status = (s: string) => { el('status').textContent = s }, notes = new Notes(store, status)
+    // (?play=1: the game by itself, as made, with what was out of scratch when it was published: tools/play-list.mjs)
+    const played: Set<string> | null = q.has('play') ? new Set(await fetch(new URL('./play.json', import.meta.url).href).then(async r => r.json())) : null
+    if (played) { q.set('item', 'gablecrown'); q.set('view', 'game'); document.body.classList.add('bare', 'played') }
     const [made, table] = await Promise.all([makeViewer(canvas, phone, phone ? 12 : 24), loadTable(), notes.load().catch(() => notes)]), {viewer} = made
     const items = [...table.items.values()], order = Object.keys(KINDS)
     items.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || table.level(a.id) - table.level(b.id))
@@ -296,7 +299,7 @@ async function init() {
         field.only(!inGame && SANDS.has(at.id) ? at.id : null)
         paper()
         gameOnly()
-        if (inGame && at.id === 'gablecrown' && !greeted && !game.chosen && game.has('start-panel')) { greeted = true; face.open('start-panel') }
+        if (inGame && at.id === 'gablecrown' && !greeted && !game.chosen && game.has('start-panel')) { greeted = true; void Promise.race([keeper.known(), new Promise(r => setTimeout(r, 2500))]).then(() => face.open('start-panel')) }
         const o = alone.object
         field.ground.root.visible = !on
         game.root.visible = !on
@@ -730,7 +733,7 @@ async function init() {
 
     // ── the panel; a thing's colour is its stage, a dot before its name says that it is made of nothing else
     /** his marks: those under the id it had before too, until there are newer ones */
-    const marks = (i: Item) => ({...i.was ? notes.of('item:' + i.was) : {}, ...notes.of('item:' + i.id)})
+    const marks = (i: Item): Partial<ReturnType<Notes['of']>> => played ? {stage: played.has(i.id) ? 'final' : 'scratch'} : ({...i.was ? notes.of('item:' + i.was) : {}, ...notes.of('item:' + i.id)})
     /** as he marked it. (What he moved out stays out when it is taken apart later: its page says which parts he has not seen) */
     const marked = (i: Item): Stage => { const s = marks(i).stage as Stage; return STAGES[s] ? s : i.stage ?? 'scratch' }
     const stage = (i: Item): Stage => { return marked(i) }
@@ -866,7 +869,7 @@ async function init() {
     }
     const DRAWN = 'gablecrown-items-drawn'
     for (const b of el('drawn').children as Iterable<HTMLButtonElement>) b.onclick = () => drawn((b.dataset.drawn === 'yes') !== (b.getAttribute('aria-pressed') === 'true' && [...el('drawn').children].some(o => !(o as HTMLElement).offsetWidth)))
-    drawn(readJson(DRAWN, true), false)
+    drawn(!played && readJson(DRAWN, true), false)
     // ── the tools over the picture
     for (const [id, label, f] of [
         ['undo', 'Undo (Ctrl Z)', () => goBack(undone, redone)], ['redo', 'Redo (Shift Ctrl Z)', () => goBack(redone, undone)], ['fit', 'Fit it in the picture', () => { refit = true; if (orbit.on) itself(); else { fresh = true; itself() } }],
