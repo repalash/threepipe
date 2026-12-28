@@ -416,6 +416,57 @@ describe('GBufferPlugin.materialVariants', {timeout}, () => {
         expect(vert).toContain('#ifdefUSE_ALPHAHASHvaryingvec3vPosition;')
     })
 
+    test('the normal, bump and displacement maps of the source are compiled in (defines), with their uv sets', () => {
+        const {pass} = plugin()
+        const renderer = {materials: {refreshTransformUniform: () => undefined}, resetCurrentMaterial: () => undefined, getRenderTarget: () => null}
+        const drawSource = (o: any) => {
+            const v = pass.preprocessObject(o)
+            v.onBeforeRender(renderer, new tp.Scene(), new tp.PerspectiveCamera2(), o.geometry, o, null)
+            const defines = {...v.defines}
+            const normalScale = v.uniforms.normalScale.value.toArray()
+            const bumpScale = v.uniforms.bumpScale.value
+            v.onAfterRender(renderer, new tp.Scene(), new tp.PerspectiveCamera2(), o.geometry, o, null)
+            pass.postprocessObject(o)
+            return {v, defines, normalScale, bumpScale}
+        }
+        // a tangent space normal map on uv
+        const n = drawSource(mesh(opaque({normalMap: new tp.Texture(), normalScale: new tp.Vector2(0.5, 0.25)})))
+        expect(n.defines).toMatchObject({USE_NORMALMAP: 1, NORMALMAP_UV: 'uv', USE_NORMALMAP_TANGENTSPACE: 1})
+        expect(n.defines.USE_NORMALMAP_OBJECTSPACE).toBeUndefined()
+        expect(n.defines.USE_BUMPMAP).toBeUndefined()
+        expect(n.normalScale).toEqual([0.5, 0.25])
+        // an object space normal map on uv1
+        const uv1 = new tp.Texture()
+        uv1.channel = 1
+        const o = drawSource(mesh(opaque({normalMap: uv1, normalMapType: tp.ObjectSpaceNormalMap})))
+        expect(o.defines).toMatchObject({USE_NORMALMAP: 1, NORMALMAP_UV: 'uv1', USE_NORMALMAP_OBJECTSPACE: 1, USE_UV1: 1})
+        expect(o.defines.USE_NORMALMAP_TANGENTSPACE).toBeUndefined()
+        // another uv set: another variant (the uv define is in the program)
+        expect(o.v).not.toBe(n.v)
+        // a bump map, on a back side material: the scale negated, as three.js does
+        const b = drawSource(mesh(opaque({bumpMap: new tp.Texture(), bumpScale: 2, side: tp.BackSide, normalMap: new tp.Texture(), normalScale: new tp.Vector2(1, 1)})))
+        expect(b.defines).toMatchObject({USE_BUMPMAP: 1, BUMPMAP_UV: 'uv'})
+        expect(b.bumpScale).toBe(-2)
+        expect(b.normalScale).toEqual([-1, -1])
+        // a legacy bump scale (legacyBumpScale): the define of the patched bumpmap_pars_fragment, in its own variant
+        const legacy = opaque({bumpMap: new tp.Texture(), bumpScale: 2})
+        legacy.legacyBumpScale = true
+        expect(legacy.defines.BUMP_MAP_SCALE_LEGACY).toBe('1')
+        const l = drawSource(mesh(legacy))
+        const modern = drawSource(mesh(opaque({bumpMap: new tp.Texture(), bumpScale: 2})))
+        expect(l.defines.BUMP_MAP_SCALE_LEGACY).toBe('1')
+        expect(modern.defines.BUMP_MAP_SCALE_LEGACY).toBeUndefined()
+        expect(l.v).not.toBe(modern.v)
+        // a displacement map on uv2
+        const uv2 = new tp.Texture()
+        uv2.channel = 2
+        const d = drawSource(mesh(opaque({displacementMap: uv2})))
+        expect(d.defines).toMatchObject({USE_DISPLACEMENTMAP: 1, DISPLACEMENTMAP_UV: 'uv2', USE_UV2: 1})
+        // none: no defines
+        const plain = drawSource(mesh(opaque()))
+        for (const k of ['USE_NORMALMAP', 'NORMALMAP_UV', 'USE_BUMPMAP', 'USE_DISPLACEMENTMAP', 'USE_UV1', 'USE_UV2']) expect(plain.defines[k]).toBeUndefined()
+    })
+
     test('a new extension on the shared material drops the variants; removing the plugin disposes them', () => {
         const {p, pass} = plugin()
         const o = mesh(opaque())
@@ -525,6 +576,26 @@ describe('GBufferPlugin.requestBackfaces', {timeout}, () => {
         expect(sideOf(tp.FrontSide, true)).toBe(tp.BackSide)
         expect(sideOf(tp.DoubleSide, true)).toBe(tp.BackSide)
         expect(sideOf(tp.BackSide, true)).toBe(tp.FrontSide)
+    })
+
+    test('a back-face draw negates the normal and bump scales, as three.js does for the side it draws', () => {
+        const {pass} = plugin()
+        const scales = (side: number, backfaces: boolean) => {
+            const o = mesh(opaque({side, normalMap: new tp.Texture(), normalScale: new tp.Vector2(1, 2), bumpMap: new tp.Texture(), bumpScale: 3}))
+            const v = pass.preprocessObject(o)
+            v.backfaces = backfaces
+            const renderer = {materials: {refreshTransformUniform: () => undefined}, resetCurrentMaterial: () => undefined, getRenderTarget: () => null}
+            v.onBeforeRender(renderer, new tp.Scene(), new tp.PerspectiveCamera2(), o.geometry, o, null)
+            const r = [v.uniforms.normalScale.value.x, v.uniforms.normalScale.value.y, v.uniforms.bumpScale.value]
+            v.onAfterRender(renderer, new tp.Scene(), new tp.PerspectiveCamera2(), o.geometry, o, null)
+            v.backfaces = false
+            return r
+        }
+        expect(scales(tp.FrontSide, false)).toEqual([1, 2, 3])
+        expect(scales(tp.FrontSide, true)).toEqual([-1, -2, -3])
+        expect(scales(tp.DoubleSide, true)).toEqual([-1, -2, -3])
+        expect(scales(tp.BackSide, false)).toEqual([-1, -2, -3])
+        expect(scales(tp.BackSide, true)).toEqual([1, 2, 3])
     })
 
     test('a GBufferMaterial of several objects draws the other side of each, in every back-face draw', () => {
