@@ -25,6 +25,7 @@ for (let j = 0; j < side; j++) for (let i = 0; i < side; i++) {
     else if (big?.cover(x, z) === 1) tint = colours.alpine
     for (let c = 0; c < 3; c++) data[(j * side + i) * 3 + c] = Math.min(255, (tint >> (2 - c) * 8 & 255) * light)
 }
+const path = big?.trail ? `<polyline fill="none" stroke="#ffdf99" stroke-width="${big.trail.wide * 2}" points="${big.trail.at.map(v => size + v * 2).join(' ')}"/>` : ''
 const rings = starts.map(([x, z]) => `<circle cx="${size + x * 2}" cy="${size + z * 2}" r="12" fill="#254956" stroke="#ffdf72" stroke-width="5"/>`).join('')
 await sharp(data, {raw: {width: side, height: side, channels: 3}})
-    .composite([{input: Buffer.from(`<svg width="${side}" height="${side}">${rings}</svg>`)}]).png().toFile(file)
+    .composite([{input: Buffer.from(`<svg width="${side}" height="${side}">${path}${rings}</svg>`)}]).png().toFile(file)

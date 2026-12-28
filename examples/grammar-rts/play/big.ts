@@ -29,6 +29,8 @@ export interface River {at: number[], /** how wide it is at its head and at its 
 /** what the drawing needs to know of such a land */
 export interface Big {
     rivers: River[]
+    /** A path worn into the ground, in metres. */
+    trail?: {at: number[], wide: number}
     kind(x: number, z: number): LandKind
     /** what covers a place: 0 grass, 1 bare rock and stones, 2 sand */
     cover(x: number, z: number): 0 | 1 | 2
@@ -123,6 +125,7 @@ interface Plan {
     starts: Made['starts']
     height(x: number, z: number): number
     rivers?: River[]
+    trail?: Big['trail']
     wind?: number
     climate?(x: number, z: number, warm: number, wet: number): [number, number]
 }
@@ -316,5 +319,8 @@ function settleLand({seed, size, towns}: MadeLike, m: Nature, plan?: Plan): Made
         if (r() > much || !stands(x, z) || cover(x, z) !== (k === 'desert' ? 2 : 0) || !free(x, z, like[0] * (0.62 + 0.38 * r()))) continue
         put('tree', x, z)
     }
-    return {starts, given, height, steep: (x, z) => lies[tile(x, z)] === Ground.Rock, big: {rivers, kind, cover, wet, warm, ground: (x, z) => lies[tile(x, z)]}}
+    // Leave the whole width of the path clear of trees and heaps.
+    const trail = plan?.trail, line = trail && river(trail.at, [trail.wide, trail.wide])
+    const stock = line ? given.filter(g => !along(line, g.x, g.z, line.wide[0] / 2 + 2)) : given
+    return {starts, given: stock, height, steep: (x, z) => lies[tile(x, z)] === Ground.Rock, big: {rivers, trail, kind, cover, wet, warm, ground: (x, z) => lies[tile(x, z)]}}
 }
