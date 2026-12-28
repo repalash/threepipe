@@ -16,6 +16,7 @@
 // @param E 0..1 step 1 "Linked east (+X)"
 // @param S 0..1 step 1 "Linked south (+Z)"
 // @param W 0..1 step 1 "Linked west (−X)"
+// @param Runs 0..1 step 1 "One wall where it runs straight (no pier)"
 attr Age = 0
 attr Level = 0
 attr Wear = 0.2
@@ -27,6 +28,7 @@ attr N = 0
 attr E = 1
 attr S = 0
 attr W = 1
+attr Runs = 0
 style Lowland { Culture = 0 }
 style Northern { Culture = 1 }
 style Southern { Culture = 2 }
@@ -40,10 +42,14 @@ const MerlonH = 0.6
 
 // ── The tile: a ground slab, the centre (a post or a pier) and the arms in a cross; rubble with wear
 Lot        --> Extrude(30) Split(Y) { Slab: Ground | ~1: Above }
-Ground     --> when(Age >= 1): Mat("Earth") I("Ground")
+Ground     --> when(Age >= 1 && Runs > 0.5): NIL
+             | when(Age >= 1): Mat("Earth") I("Ground")
              | else: Mat("Yard") I("Ground")
 Above      --> Size(scope.x, 0, scope.z) Extrude(9) Split(Y) { 0.002: Debris | ~1: Flat }
-Flat       --> Size(scope.x, 0, scope.z) Cross(0.56 + 0.44 * (Age >= 1))
+// (Runs: a stone wall that goes straight on is one wall; piers only at its corners, ends and crossings)
+Flat       --> when(Runs > 0.5 && Age >= 1 && E + W > 1.5 && N + S < 0.5): Size(scope.x, 0, scope.z) Split(X) { ~1: StoneArm(1) | ~1: StoneArm(1) }
+             | when(Runs > 0.5 && Age >= 1 && N + S > 1.5 && E + W < 0.5): Size(scope.x, 0, scope.z) Split(Z) { ~1: StoneArm(0) | ~1: StoneArm(0) }
+             | else: Size(scope.x, 0, scope.z) Cross(0.56 + 0.44 * (Age >= 1))
 // p: the centre's side (a palisade post's 0.56 m, a pier's 1 m)
 Cross(p)   --> Split(Z) { ~1: RowN(p) | p: RowMid(p) | ~1: RowS(p) }
 RowN(p)    --> Split(X) { ~1: NIL | p: Arm(N, 0) | ~1: NIL }

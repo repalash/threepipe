@@ -554,6 +554,8 @@ export class Field {
         Object.assign(dof.pass!, {nearBlurScale: 0.45 * blur, farBlurScale: 0.3 * blur})
         // (more blur is also less that is sharp)
         if (blur > 0) band.value /= blur * blur
+        // (from where one plays, all one builds on is sharp: the blur is for looking at something close)
+        band.value *= 1 + 3.5 * Math.min(1, Math.max(0, (this._far - 45) / 45))
         viewer.renderManager.resetShadows()
     }
 

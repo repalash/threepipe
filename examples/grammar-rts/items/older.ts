@@ -56,7 +56,7 @@ const numbers = (t: Table, id: string) => ({Age: AGES.indexOf(t.choice(id, 'age'
 export async function townBuilding(t: Table, id: string, show = 'full'): Promise<Object3D> {
     const type = GRAMMAR_OF[t.choice(id, 'plan')], p = numbers(t, id), seed = t.number(id, 'seed')
     if (type === 'wall') {
-        const o = new Object3D(), run = await Promise.all(RUN.map(async([,, links], k) => grammar(type, {...p, N: 0, E: 0, S: 0, W: 0, ...links}, seed + k, show)))
+        const o = new Object3D(), run = await Promise.all(RUN.map(async([,, links], k) => grammar(type, {...p, Runs: 1, N: 0, E: 0, S: 0, W: 0, ...links}, seed + k, show)))
         run.forEach((c, k) => { c.position.x += RUN[k][0]; c.position.z += RUN[k][1]; o.add(c) })
         return o
     }
@@ -70,7 +70,7 @@ export function buildingNow(t: Table, item: string, looks: Record<string, number
     // (a town centre built again: the older hall)
     const hall = item === 'town-centre', id = hall ? 'town-building' : item, own = numbers(t, id), p: Record<string, number> = {...own, Level: Math.max(own.Level, looks.Level ?? 0), Age: Math.max(own.Age, looks.Age ?? 0), Culture: looks.Culture ?? own.Culture, Wear: Math.max(own.Wear, health > 0.95 ? 0 : health > 0.5 ? 0.35 : 0.7)}, type = hall ? 'hall' : GRAMMAR_OF[t.choice(id, 'plan')], which = t.number(id, 'seed') + (type === 'wall' ? 0 : seed % 3)
     if (type === 'farm') p.Growth = Math.round((looks.Growth ?? 1) * 4) / 4
-    if (type === 'wall') for (const k of ['N', 'E', 'S', 'W']) p[k] = looks[k] ?? 0
+    if (type === 'wall') { p.Runs = 1; for (const k of ['N', 'E', 'S', 'W']) p[k] = looks[k] ?? 0 }
     return {key: [type, which, colour, ...Object.values(p)].join(), make: async() => { const o = await grammar(type, p, which); return colour ? inColour(o, colour) : o }}
 }
 export const siegeEngine = async(t: Table, id: string, show = 'full', age = 0) => grammar(t.choice(id, 'plan') === 'battering-ram' ? 'ram' : 'caster', {Age: Math.max(age, AGES.indexOf(t.choice(id, 'age'))), Wear: t.number(id, 'wear')}, 3, show)
