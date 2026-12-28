@@ -30,6 +30,9 @@ describe('gablecrown: a wood', () => {
         expect(Math.max(...p)).toBeGreaterThan(9)
         expect(l.triangles[0]).toBeGreaterThan(l.triangles[1])
         expect(l.triangles[1]).toBeGreaterThan(l.triangles[2])
+        // (from very far only its crown, no trunk)
+        expect(l.triangles[2]).toBeGreaterThan(l.triangles[3])
+        expect(l.levels[3]).toHaveLength(60)
         const t = l.levels[0][0].geometry.attributes.position.array
         expect(Math.abs(t[0])).toBeLessThan(0.6)
     })
