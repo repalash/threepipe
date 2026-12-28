@@ -122,7 +122,7 @@ export class GBufferPlugin
             if (probe) probe.sourceMaterial = prevSource
         }
         const key = [channel(m.map), channel(m.alphaMap), m.userData.inverseAlphaMap ? 1 : 0, m.side,
-            m.bumpMap ? 1 : 0, m.normalMap ? 1 : 0, (m as any).normalMapType ?? '', m.flatShading ? 1 : 0, m.displacementMap ? 1 : 0,
+            channel(m.bumpMap), m.bumpMap && m.defines?.BUMP_MAP_SCALE_LEGACY !== undefined ? 1 : 0, channel(m.normalMap), (m as any).normalMapType ?? '', m.flatShading ? 1 : 0, channel(m.displacementMap),
             m.wireframe ? 1 : 0, (m.alphaTest ?? 0) > 0 ? 1 : 0, m.alphaHash ? 1 : 0,
             m.userData.ALPHA_I_RGBA_PACKING ? 1 : 0, m.userData.forcedLinearDepth ?? '', extKeys].join('|')
         this._keys.set(m, {version: m.version, gen: this._variantsGen, exts: [...exts], key})

@@ -47,6 +47,12 @@ gl_FragColor = packDepthToRGBA(mix(last, shadow, opacity));
         return super.customProgramCacheKey()
     }
 
+    // not upgraded as the other materials (iMaterialCommons.upgradeMaterial), so it has the check here
+    dispose(force = true): void {
+        if (!force && this.userData.disposeOnIdle === false) return
+        super.dispose()
+    }
+
     toJSON(): any {
         throw new Error('Method not supported for this material.')
     }
