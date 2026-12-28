@@ -1,4 +1,4 @@
-import {type BufferGeometry, type Sphere, Vector2, Vector3} from 'threepipe'
+import {Box3, type BufferAttribute, type BufferGeometry, type Sphere, Vector2, Vector3} from 'threepipe'
 import {gaussian, periodicNoise, seededRandom} from '../utils/random'
 import type {HairStrands} from './HairPlugin'
 
@@ -154,34 +154,52 @@ export function growHair(geometry: BufferGeometry, options: GrowHairOptions = {}
 }
 
 /** Finds the skin near a point: the mean place and normal of the vertices in the nearest cell */
-function skinGrid(geometry: BufferGeometry, cell: number) {
-    const {position, normal} = geometry.attributes, cells = new Map<number, {position: Vector3, normal: Vector3, n: number}>(), at = (x: number) => Math.floor(x / cell) + 512, v = new Vector3()
+function skinGrid(geometry: BufferGeometry, size: number) {
+    const {position, normal} = geometry.attributes, box = new Box3().setFromBufferAttribute(position as BufferAttribute), span = box.getSize(new Vector3()), {min} = box
+    // not more cells than fit well into memory
+    const cell = Math.max(size, Math.cbrt(span.x * span.y * span.z / 4e6)), nx = Math.floor(span.x / cell) + 1, ny = Math.floor(span.y / cell) + 1, nz = Math.floor(span.z / cell) + 1
+    const slot = new Int32Array(nx * ny * nz), sums: number[] = [], v = new Vector3()
+    const at = (x: number, y: number, z: number) => (Math.floor((x - min.x) / cell) * ny + Math.floor((y - min.y) / cell)) * nz + Math.floor((z - min.z) / cell)
     for (let i = 0; i < position.count; i++) {
         v.fromBufferAttribute(position, i)
-        const key = (at(v.x) * 1024 + at(v.y)) * 1024 + at(v.z)
-        let c = cells.get(key)
-        if (!c) cells.set(key, c = {position: new Vector3(), normal: new Vector3(), n: 0})
-        c.position.add(v)
-        c.normal.add(v.fromBufferAttribute(normal, i))
-        c.n++
+        const k = at(v.x, v.y, v.z)
+        if (!slot[k]) {
+            slot[k] = sums.length / 7 + 1
+            sums.push(0, 0, 0, 0, 0, 0, 0)
+        }
+        const o = 7 * (slot[k] - 1)
+        sums[o] += v.x
+        sums[o + 1] += v.y
+        sums[o + 2] += v.z
+        v.fromBufferAttribute(normal, i)
+        sums[o + 3] += v.x
+        sums[o + 4] += v.y
+        sums[o + 5] += v.z
+        sums[o + 6]++
     }
-    for (const c of cells.values()) {
-        c.position.divideScalar(c.n)
-        c.normal.normalize()
-    }
+    const mean = new Float32Array(sums), found = {position: new Vector3(), normal: new Vector3()}
+    for (let o = 0; o < mean.length; o += 7) for (let k = 0; k < 3; k++) mean[o + k] /= mean[o + 6]
     return (p: Vector3) => {
-        const x = at(p.x), y = at(p.y), z = at(p.z)
-        let best, near = Infinity
-        for (let reach = 1; reach < 5 && !best; reach++) {
-            for (let a = x - reach; a <= x + reach; a++) for (let b = y - reach; b <= y + reach; b++) for (let d = z - reach; d <= z + reach; d++) {
-                const c = cells.get((a * 1024 + b) * 1024 + d), l = c ? c.position.distanceToSquared(p) : Infinity
-                if (l < near) {
-                    near = l
-                    best = c
+        const x = Math.floor((p.x - min.x) / cell), y = Math.floor((p.y - min.y) / cell), z = Math.floor((p.z - min.z) / cell)
+        let best = -1, near = Infinity
+        for (let reach = 1; reach < 5 && best < 0; reach++) {
+            for (let a = Math.max(0, x - reach); a <= Math.min(nx - 1, x + reach); a++) {
+                for (let b = Math.max(0, y - reach); b <= Math.min(ny - 1, y + reach); b++) {
+                    for (let c = Math.max(0, z - reach), k = (a * ny + b) * nz + c; c <= Math.min(nz - 1, z + reach); c++, k++) {
+                        if (!slot[k]) continue
+                        const o = 7 * (slot[k] - 1), l = (mean[o] - p.x) ** 2 + (mean[o + 1] - p.y) ** 2 + (mean[o + 2] - p.z) ** 2
+                        if (l < near) {
+                            near = l
+                            best = o
+                        }
+                    }
                 }
             }
         }
-        return best
+        if (best < 0) return undefined
+        found.position.fromArray(mean, best)
+        found.normal.fromArray(mean, best + 3).normalize()
+        return found
     }
 }
 

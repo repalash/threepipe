@@ -99,6 +99,18 @@ describe('FaceModel', () => {
         await expect(model.lids('blink', 24)).resolves.toHaveLength(3 * model.count)
     })
 
+    it('works out several faces at the same time without a mix-up', async() => {
+        const {model} = await ball(), people = [[2, -1], [-2, 1], [0, 2]], ages = [24, 41, 58]
+        const one = async(i: number) => {
+            const shape = await model.shape(people[i], ages[i])
+            return [shape.position, await model.lids('blink', 24, shape)]
+        }
+        const alone = []
+        for (const i of [0, 1, 2]) alone.push(await one(i))
+        const together = await Promise.all([0, 1, 2].map(one))
+        together.forEach((t, i) => t.forEach((a, k) => expect([...a]).toEqual([...alone[i][k]])))
+    })
+
     it('blends people, and says how unusual one is', () => {
         expect([...FaceModel.Blend([[0, 2], [4, 0]])]).toEqual([2, 1])
         expect([...FaceModel.Blend([[0, 2], [4, 0]], [3, 1])]).toEqual([1, 1.5])

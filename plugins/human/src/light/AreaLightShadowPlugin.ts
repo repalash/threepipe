@@ -370,6 +370,8 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
         u.areaShadowBias.value.x = this.normalBias
         for (const [mesh, map] of this._points) if (!keepers.includes(mesh)) map.drop()
         if (!total) {
+            // the last shadows are gone: that is a change too, for what is made with them
+            if (this._state.length) this.version++
             this._state = []
             setRanges([...count, 0].map(() => 0))
             return {camera, casters, keepers, lights, bounds, count, ambient, total, whole: false, drawn: new Set<number>(), full: false}

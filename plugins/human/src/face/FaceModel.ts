@@ -46,6 +46,8 @@ export interface FaceShape {
     normal: Float32Array
     /** Centers of the left and the right eyeball */
     eyes: [number[], number[]]
+    /** What {@link FaceModel.lids} needs of this face */
+    moves: {low: Float32Array, eyes: number[][], moved: Float32Array}
 }
 interface Weights {index: Uint16Array, weight: Uint8Array}
 
@@ -299,7 +301,6 @@ export class FaceModel {
 
     /** The head at the last age */
     private _head?: {age: number, position: Float32Array}
-    private _last?: {low: Float32Array, eyes: number[][], moved: Float32Array}
 
     /**
      * The mesh of a person
@@ -346,8 +347,10 @@ export class FaceModel {
             d[o + 1] *= f
             d[o + 2] *= f
         }
-        if (this._head?.age !== age) this._head = {age, position: await this._aged('age', age, base)}
-        const position = this._head.position.slice()
+        // several faces can be worked out at the same time: `this` may change while this one waits
+        const head = this._head?.age === age ? this._head : {age, position: await this._aged('age', age, base)}
+        this._head = head
+        const position = head.position.slice()
         if (surface) for (let i = 0; i < position.length; i++) position[i] += surface[i]
         for (let i = 0; i < unique.length; i++) {
             const u = 3 * unique[i], o = 3 * i
@@ -355,17 +358,16 @@ export class FaceModel {
             position[o + 1] += d[u + 1]
             position[o + 2] += d[u + 2]
         }
-        this._last = {low, eyes, moved: d}
         const [a, b, t] = this._ages(age), {info} = this
         return {
-            position, normal: smoothNormals(position, this.index, unique),
+            position, normal: smoothNormals(position, this.index, unique), moves: {low, eyes, moved: d},
             eyes: [0, 1].map(e => [0, 1, 2].map(k => MathUtils.lerp(info.eyes[a][e][k], info.eyes[b][e][k], t) + eyes[e][k])) as any,
         }
     }
 
-    /** The movement of each vertex for closed eyes, of the face of the last {@link shape}: the lids of every face meet */
-    async lids(name: 'blink' | 'blinkHalf', age = this.info.ages[0]): Promise<Float32Array> {
-        const out = await this._aged('morph_' + name, age, null), last = this._last
+    /** The movement of each vertex for closed eyes. `shape`: the face, from {@link shape}. The lids of every face meet */
+    async lids(name: 'blink' | 'blinkHalf', age = this.info.ages[0], shape?: Pick<FaceShape, 'moves'>): Promise<Float32Array> {
+        const out = await this._aged('morph_' + name, age, null), last = shape?.moves
         if (!last) return out
         const young = await this.movement(`morph_${name}${this.info.ages[0]}`), {_base: base, unique} = this, d = new Float32Array(3)
         const add = new Float32Array(3 * this.count)

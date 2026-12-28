@@ -283,7 +283,7 @@ export class Face {
     }
 
     private async _shape(r: FaceRecipe, age: number, quick: boolean) {
-        const {model} = this, g = this.head.geometry, {position, normal, eyes} = await model.shape(model.identity(r), age, {neck: r.neck ?? 1 - 0.75 * (r.feminine ?? 0.5), rounds: quick ? 2 : 8, surface: this.surface})
+        const {model} = this, g = this.head.geometry, shape = await model.shape(model.identity(r), age, {neck: r.neck ?? 1 - 0.75 * (r.feminine ?? 0.5), rounds: quick ? 2 : 8, surface: this.surface}), {position, normal, eyes} = shape
         for (const [name, values] of [['position', position], ['normal', normal]] as const) {
             const a = g.attributes[name] as BufferAttribute
             a.array.set(values)
@@ -295,7 +295,7 @@ export class Face {
         })
         if (!quick) {
             const half = MORPHS.indexOf('blinkHalf')
-            const lids = await Promise.all([model.lids('blinkHalf', age), model.lids('blink', age)])
+            const lids = await Promise.all([model.lids('blinkHalf', age, shape), model.lids('blink', age, shape)])
             lids.forEach((d, i) => (g.morphAttributes.position[half + i].array as Float32Array).set(d))
             const moved = new Float32Array(position.length)
             MORPHS.forEach((_, m) => {
