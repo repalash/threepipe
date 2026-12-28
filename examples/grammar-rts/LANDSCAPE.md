@@ -45,14 +45,10 @@ What makes it look alike from far is that it is one thing everywhere. What the p
 
 Good when: one cannot tell from any height where a pattern repeats; each land is known by its outline alone; and it runs as fast as now.
 
-## Fuller trees (next; decided 2026-12-28)
+## Fuller trees (in, 2026-12-28)
 
-Our 15 species stand in one shape each, the young one. The catalog (treegen, MIT) has three more of every one of them: `<name>`,
-`<name>-seed-2`, `<name>-old`, 54,000 to 216,000 triangles and 3 to 10 MB a file (their lod2 16,000 to 25,000). As they are they are too
-heavy, above all for a tablet, so they are prepared once, as the buildings' photos were (tools/photos.mjs):
-
-1. A tool makes our own near, middle and far shapes of each (`lookOfSpecies` in items/species.ts), near at most about 7,000 triangles, and
-   writes them small (whole numbers for places, one byte for directions), with one small picture of leaves and of bark a species.
-2. The game loads those in place of the catalog's files: the young ones too, so that a page opens with less than now.
-3. Each tree of a wood gets one of its species' four shapes by its place; old ones stand alone or in the middle of a wood.
-4. Measured before and after at his screen's size and on the iPad: frames, memory, time to open.
+Each of our 15 species has four shapes: young, two grown ones and an old one, made light once from the catalog's (treegen, MIT) by
+`tools/trees.mjs`: 48 MB and up to 25,000 triangles each became 9.8 MB and at most about 10,000 (`trees/`). Thin twigs went, fewer leaves are
+a little larger. The young ones load first, so that a wood stands at once; the grown ones take their place as they come. A patch of wood has one
+grown shape, each tree turned its own way, an old one here and there, young ones beside them. Costs about 1.5 ms a frame at his screen's size,
+the shadows over the whole picture included. To do: measure on the iPad; more species.

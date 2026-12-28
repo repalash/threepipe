@@ -1,4 +1,4 @@
-import {BufferGeometry, Color, DoubleSide, Float32BufferAttribute, type IMaterial, type InterleavedBufferAttribute, type BufferAttribute, type Material, Matrix4, type Mesh, type Object3D, PhysicalMaterial, type Texture, type ThreeViewer, Vector3} from 'threepipe'
+import {BufferAttribute, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, GLTFMeshOptDecodePlugin, type IMaterial, type InterleavedBufferAttribute, type Material, Matrix4, type Mesh, type Object3D, PhysicalMaterial, type Texture, type ThreeViewer, Vector3} from 'threepipe'
 import {lighten} from '../board/lighten.js'
 import {dressMaterial, KIND} from '../looklab/style.js'
 import type {Kind} from './forest.js'
@@ -38,7 +38,19 @@ export function leafTone(t: Texture | null): {light: number, colour: Color} {
 
 type Soup = Record<'p' | 'n' | 'uv' | 'c', number[]>
 const soup = (): Soup => ({p: [], n: [], uv: [], c: []})
-const geometry = (s: Soup) => { const g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute(s.p, 3)); g.setAttribute('normal', new Float32BufferAttribute(s.n, 3)); g.setAttribute('uv', new Float32BufferAttribute(s.uv, 2)); g.setAttribute('color', new Float32BufferAttribute(s.c, 3)); g.userData.disposeOnIdle = false; return g }
+/** (short numbers: some 60 shapes, each three times, would be 180 MB of long ones) */
+const geometry = (s: Soup) => {
+    const g = new BufferGeometry(), n = s.p.length / 3, turn = new Int8Array(n * 4), light = new Uint8Array(n * 4).fill(255), c = (v: number, most: number) => Math.round(Math.max(-1, Math.min(1, v)) * most)
+    // (how light a leaf is goes up to 1.14: as a share of 1.25, which the material gives back)
+    for (let k = 0; k < n; k++) for (let e = 0; e < 3; e++) { turn[k * 4 + e] = c(s.n[k * 3 + e], 127); light[k * 4 + e] = c(s.c[k * 3 + e] / LIGHT, 255) }
+    g.setAttribute('position', new Float32BufferAttribute(s.p, 3))
+    g.setAttribute('normal', new BufferAttribute(turn, 4, true))
+    g.setAttribute('uv', new Float32BufferAttribute(s.uv, 2))
+    g.setAttribute('color', new BufferAttribute(light, 4, true))
+    g.userData.disposeOnIdle = false
+    return g
+}
+const LIGHT = 1.25
 
 /** One species as our woods draw it, from near to far */
 export function lookOfSpecies(o: Object3D, s: Species): Look & {high: number, wide: number, triangles: number[]} {
@@ -87,7 +99,7 @@ export function lookOfSpecies(o: Object3D, s: Species): Look & {high: number, wi
         if (!q.leaf) {
             // (from far the trunk and the thick boughs: what is thin is lost in the leaves)
             lighten(from as unknown as Material, 256)
-            const bark = new PhysicalMaterial({color: '#ffffff', map: from.map, roughness: 1, vertexColors: true})
+            const bark = new PhysicalMaterial({color: new Color(LIGHT, LIGHT, LIGHT), map: from.map, roughness: 1, vertexColors: true})
             bark.name = 'Bark'
             bark.userData.disposeOnIdle = false
             dressMaterial(bark as unknown as IMaterial, {kind: KIND.painted, clean: s.bark})
@@ -100,7 +112,7 @@ export function lookOfSpecies(o: Object3D, s: Species): Look & {high: number, wi
         // its own hue, as light as our leaves are: half way to our green, so that a wood is one wood
         const ours = new Color('#6fa347'), light = (c: Color) => c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722
         own.multiplyScalar(light(ours) / Math.max(0.005, light(own))).lerp(ours, s.green ? 0.15 : 0.6)
-        const hex = (c: Color) => '#' + c.getHexString(), leaf = new PhysicalMaterial({color: '#ffffff', map: from.map, alphaTest: 0.42, side: DoubleSide, roughness: 1, vertexColors: true})
+        const hex = (c: Color) => '#' + c.getHexString(), leaf = new PhysicalMaterial({color: new Color(LIGHT, LIGHT, LIGHT), map: from.map, alphaTest: 0.42, side: DoubleSide, roughness: 1, vertexColors: true})
         leaf.name = 'Leaves'
         leaf.userData.disposeOnIdle = false
         leaf.userData.renderToGBuffer = false
@@ -127,27 +139,29 @@ export function lookOfSpecies(o: Object3D, s: Species): Look & {high: number, wi
 
 const made = new Map<string, Promise<ReturnType<typeof lookOfSpecies>>>()
 /** loaded once, however many of it stand */
-export const speciesLook = (viewer: ThreeViewer, s: Species) => { const key = [s.url, s.height, s.bark, s.green].join(); let l = made.get(key); if (!l) made.set(key, l = viewer.import(s.url, {autoCenter: false, autoScale: false} as any).then(o => { if (!o) throw new Error('species: no ' + s.url); return lookOfSpecies(o as unknown as Object3D, s) })); return l }
+export const speciesLook = (viewer: ThreeViewer, s: Species) => { const key = [s.url, s.height, s.bark, s.green].join(); let l = made.get(key); if (!l) made.set(key, l = viewer.getOrAddPluginSync(GLTFMeshOptDecodePlugin).initialize().then(async() => viewer.import(s.url, {autoCenter: false, autoScale: false} as any)).then(o => { if (!o) throw new Error('species: no ' + s.url); return lookOfSpecies(o as unknown as Object3D, s) })); return l }
 
 /** the species there are: their models in the catalog (treegen, MIT) */
 export const SPECIES: Record<string, string> = {
-    'english-oak': '84152352f6437d33/english-oak-young-lod2.glb',
-    'european-beech': '89fdac3443ecbea9/european-beech-young-lod2.glb',
-    'silver-birch': 'acdc16f611649d6e/silver-birch-young-lod2.glb',
-    'field-maple': '46295b5d28e0354f/field-maple-young-lod2.glb',
-    'small-leaved-lime': '356f8af7ad282b48/small-leaved-lime-young-lod2.glb',
-    'european-aspen': 'ac3fdd634b4e5498/european-aspen-young-lod2.glb',
-    'crack-willow': '306690c6f7b91145/crack-willow-young-lod2.glb',
-    'scots-pine': '6087efa2db4c1722/scots-pine-young-lod2.glb',
-    'norway-spruce': '504190a539e3b39d/norway-spruce-young-lod2.glb',
-    'silver-fir': '15cdb914b18b0a63/european-silver-fir-young-lod2.glb',
-    'european-larch': '7f2fb56bc604ccf8/european-larch-young-lod2.glb',
-    'rowan': 'a7cf6dd5419b066c/european-rowan-young-lod2.glb',
-    'hawthorn': '55abaf154edf8e95/common-hawthorn-young-lod2.glb',
-    'crab-apple': '1942c7bf121dea05/european-crab-apple-young-lod2.glb',
-    'juniper': 'e747534322caecb9/common-juniper-young-lod2.glb',
+    'english-oak': 'english-oak',
+    'european-beech': 'european-beech',
+    'silver-birch': 'silver-birch',
+    'field-maple': 'field-maple',
+    'small-leaved-lime': 'small-leaved-lime',
+    'european-aspen': 'european-aspen',
+    'crack-willow': 'crack-willow',
+    'scots-pine': 'scots-pine',
+    'norway-spruce': 'norway-spruce',
+    'silver-fir': 'european-silver-fir',
+    'european-larch': 'european-larch',
+    'rowan': 'european-rowan',
+    'hawthorn': 'common-hawthorn',
+    'crab-apple': 'european-crab-apple',
+    'juniper': 'common-juniper',
 }
 /** a wild tree as the table has it */
-export const speciesOf = (t: Table, id: string): Species => ({url: 'https://files.threepipe.org/a/' + SPECIES[t.choice(id, 'species')], height: t.number(id, 'height'), bark: t.colour(id, 'bark'), green: t.colour(id, 'leaves')})
+export const speciesOf = (t: Table, id: string, shape = 0): Species => ({url: new URL(`../trees/${SPECIES[t.choice(id, 'species')]}${SHAPES[shape] ?? SHAPES[0]}.glb`, import.meta.url).href, height: t.number(id, 'height') * TALL[shape], bark: t.colour(id, 'bark'), green: t.colour(id, 'leaves')})
+/** its shapes (tools/trees.mjs), and how high each stands beside the height the table gives */
+const SHAPES = ['-young', '', '-seed-2', '-old'], TALL = [1, 1.12, 1.12, 1.2]
 /** the kinds that are out of scratch, for a wood (forest.ts) */
 export const kindsOf = (t: Table, has: (id: string) => boolean): Kind[] => t.variants('wild-tree').filter(i => has(i.id)).map(i => ({id: i.id, wet: t.number(i.id, 'wet'), high: t.number(i.id, 'high'), small: t.number(i.id, 'height') < 6}))

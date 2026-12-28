@@ -266,7 +266,7 @@ export class Game {
                 if (!g.look) for (const [n, w] of this._wild) { const o = own.given[n], d = Math.hypot(o.x - g.x, o.z - g.z); if (d < near) { near = d; like = w.look } }
                 const w = {look: g.look ? 'tree.' + g.look : like, size: g.size}
                 this._wild.set(k, w)
-                if (!this._looks.has(w.look)) { void speciesLook(pageViewer(), speciesOf(this._table, w.look.slice(5))).then(l => { this._looks.set(w.look, l); this._replant() }); return k }
+                if (!this._looks.has(w.look)) { void speciesLook(pageViewer(), speciesOf(this._table, w.look.split('.')[1], Number(w.look.split('.')[2] ?? 0))).then(l => { this._looks.set(w.look, l); this._replant() }); return k }
             }
             this._replant()
             return k
@@ -588,9 +588,9 @@ export class Game {
         const all = this._given.filter(k => m.given[k].kind === 'tree'), hs = all.map(k => m.height(m.given[k].x, m.given[k].z)), lo = Math.min(...hs), span = Math.max(4, Math.max(...hs) - lo)
         // (wet: lower than the land about it, or where the meadow is lush)
         const {big} = m
-        if (big) { forest(all.map(k => m.given[k]), kinds, (x, z) => big.kind(x, z) === 'desert' ? {wet: 0.02, high: 0.62} : {wet: Math.min(1, Math.max(0, big.wet(x, z) * 1.15 - 0.08)), high: Math.min(1, Math.max(0, 1.12 - 1.25 * big.warm(x, z)))}).forEach((s, n) => this._wild.set(all[n], {look: 'tree.' + s.kind, size: s.size})); return }
+        if (big) { forest(all.map(k => m.given[k]), kinds, (x, z) => big.kind(x, z) === 'desert' ? {wet: 0.02, high: 0.62} : {wet: Math.min(1, Math.max(0, big.wet(x, z) * 1.15 - 0.08)), high: Math.min(1, Math.max(0, 1.12 - 1.25 * big.warm(x, z)))}).forEach((s, n) => this._wild.set(all[n], {look: 'tree.' + s.kind + (s.shape ? '.' + s.shape : ''), size: s.size})); return }
         const wet = (x: number, z: number) => { const h = m.height(x, z); let about = 0; for (let a = 0; a < 8; a++) about += m.height(x + 22 * Math.cos(a * Math.PI / 4), z + 22 * Math.sin(a * Math.PI / 4)) / 8; return Math.min(1, Math.max(0, 0.45 + (about - h) * 0.22 - 0.25 * ((h - lo) / span - 0.4))) }
-        forest(all.map(k => m.given[k]), kinds, (x, z) => ({wet: wet(x, z), high: (m.height(x, z) - lo) / span})).forEach((s, n) => this._wild.set(all[n], {look: 'tree.' + s.kind, size: s.size}))
+        forest(all.map(k => m.given[k]), kinds, (x, z) => ({wet: wet(x, z), high: (m.height(x, z) - lo) / span})).forEach((s, n) => this._wild.set(all[n], {look: 'tree.' + s.kind + (s.shape ? '.' + s.shape : ''), size: s.size}))
     }
     /** the woods and stones drawn, all that stand */
     private _plant() {
@@ -653,7 +653,11 @@ export class Game {
             } else this._first.stands = [...this._given]
             const need = new Set(this._given.flatMap(k => { const g = this._land!.given[k]; return g.kind === 'deer' ? [] : [this._wild.get(k)?.look ?? g.kind + '.' + g.shape] }))
             // (what is to stand comes meanwhile; the woods as soon as all their kinds are there)
-            woods = Promise.all([...need].filter(k => !this._looks.has(k)).map(async k => { const [kind, which] = k.split('.'); this._looks.set(k, WILD.includes(which) ? await speciesLook(pageViewer(), speciesOf(t_, which)) : await lookOf(t_, kind, Number(which))) })).then(() => { if (me === this._turn) this._plant() })
+            // (of the wild ones first the young shape, for all of its kind: a wood stands at once; the grown ones take their place as they come)
+            const wild = [...need].filter(k => !this._looks.has(k) && WILD.includes(k.split('.')[1])), load = async(k: string, shape: number) => speciesLook(pageViewer(), speciesOf(t_, k.split('.')[1], shape)), planted = () => { if (me === this._turn) this._plant() }
+            woods = Promise.all([...need].filter(k => !this._looks.has(k)).map(async k => { const [kind, which] = k.split('.'); this._looks.set(k, wild.includes(k) ? await load(k, 0) : await lookOf(t_, kind, Number(which))) })).then(planted)
+            const grown = wild.filter(k => k.split('.')[2])
+            if (grown.length) void woods.then(async() => Promise.all(grown.map(async k => { const l = await load(k, Number(k.split('.')[2])); this._looks.set(k, l) }))).then(planted).catch(e => console.error(e))
             if (!this._woods) { this._woods = new Woods(this._looks); this._woods.fell = (x, y, z, long) => this.town.dust.ring(x, y, z, long * 0.5, long * 0.5, 0, 0.7, '#dcd9ae'); this._herd = new Herd(); this.root.add(this._woods.root, this._herd.root) }
         }
         if (this._woods) this._woods.root.visible = this._herd!.root.visible = !!this._land
