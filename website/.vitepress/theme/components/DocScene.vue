@@ -1,6 +1,6 @@
 <script setup>
 import {computed, ref, watch, watchEffect} from 'vue'
-import {posterUrl} from '../home/assets.js'
+import {modelPosterUrl} from '../home/assets.js'
 import {useStage} from '../home/useStage.js'
 
 const props = defineProps({asset: {type: String, required: true}})
@@ -61,7 +61,7 @@ function reset() {
     <div class="scene">
       <canvas ref="canvas" :class="{ready: status === 'ready'}" :aria-label="'Rotate the ' + asset" />
       <template v-if="status !== 'ready'">
-        <img :src="posterUrl(asset)" :alt="asset">
+        <img :src="modelPosterUrl(asset)" :alt="asset">
         <span class="notice" role="status">{{ status === 'loading' ? 'Loading 3D…' : '3D unavailable · static preview' }}</span>
       </template>
       <template v-else-if="compare">

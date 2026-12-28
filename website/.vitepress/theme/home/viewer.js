@@ -1,20 +1,8 @@
 import {captureLayers} from './layers.js'
-import {studioMotion, studios} from './studios.js'
+import {stages, studioMotion, studios} from './studios.js'
 import {courtyardMotion} from './courtyard.js'
-import {environmentUrl, sets} from './assets.js'
+import {environmentUrl, setUrl} from './assets.js'
 import {loadThreepipeWebgi} from '../load-scripts.js'
-
-const viewpoints = {
-    courtyard: [-0.82, 0.06, 1],
-    lamp: [0.12, -0.07, 1],
-    copper: [0.1, 0.055, 1],
-    olive: [0.14, 0.045, 1],
-    pagoda: [0.49, 0.035, 1],
-    coupe: [0.8, 0.061, 1],
-}
-
-// A set is seen from a corner, a little from above, as the courtyard is.
-const setViewpoint = [-0.55, 0.3, 1]
 
 // The same threepipe + WebGI build used by the live examples in the plugin docs.
 export async function createViewer(canvas) {
@@ -82,23 +70,34 @@ export async function createViewer(canvas) {
         return texture
     }
 
+    // The pagoda's pond: the ground, with its reflection and ripples, takes the place of the set's water.
+    let pond
+    function setPond() {
+        const {PlaneGeometry} = window.threepipe
+        const surface = pond
+        pond = undefined
+        if (!courtyard) model.traverse(part => { if (part.material?.name === 'Indigo water') pond = part })
+        if (!pond && !surface) return
+        const box = pond && new Box3().expandByObject(pond), size = box?.getSize(new Vector3())
+        ground.setGeometry(new PlaneGeometry(1, pond ? size.z / size.x : 1))
+        ground.autoAdjustTransform = !pond
+        ground.edgeFade = !pond
+        if (!pond) return
+        pond.visible = false
+        ground.size = size.x
+        box.getCenter(ground.mesh.position)
+    }
+
     function setGround(size, room) {
         const span = Math.max(size.x, size.y, size.z)
         // Under a set it is only a soft pool of shadow and reflection, which fades out inside the canvas.
-        const pool = framed && !room
-        ground.size = span * (pool ? 1.9 : 3)
+        const pool = !room && !pond
+        if (!pond) ground.size = span * (pool ? 1.6 : 3)
         // Positive offsets lower the reflector. Keep it clear of coplanar faces.
         ground.yOffset = span * 0.0005
         ground.physicalReflections = true
-        ground.bakedShadows = !framed && (exhibit === 'coupe' || exhibit === 'olive')
-        if (ground.bakedShadows) {
-            ground.shadowBaker.maxFrameNumber = 32
-            ground.shadowBaker.smoothShadow = true
-            // The shadow only darkens the floor. Its reflection stays, and edgeFade does the vignette.
-            ground.shadowBaker.shadowCatcher = false
-            ground.shadowBaker.alphaVignette = false
-        }
-        ground.reflectionDistortion = exhibit === 'pagoda' && !framed ? 1 : 0
+        ground.bakedShadows = false
+        ground.reflectionDistortion = exhibit === 'pagoda' ? 1 : 0
         const floor = ground.material
         // Reuse the courtyard limestone. Its normal and color textures share
         // the paving mesh's UV scale, so give the larger floor its own repeat.
@@ -109,15 +108,17 @@ export async function createViewer(canvas) {
             floor[key]?.repeat.setScalar(7)
         }
         floor.normalScale.setScalar(0.28)
-        if (exhibit === 'pagoda' && !framed) {
+        if (exhibit === 'pagoda') {
             floor.normalMap = lake ??= lakeNormals()
             water.value = 0
         }
-        floor.transparent = true
-        floor.opacity = room ? 0.9 : pool ? 0.5 : exhibit === 'pagoda' ? 0.96 : exhibit === 'coupe' ? 0.93 : 0.66
-        floor.color.set(pool ? studios[exhibit].backdrop : studios[exhibit].floor)
+        floor.transparent = !pond // the water covers the pool's stone floor
+        floor.opacity = room ? 0.9 : pond ? 1 : 0.4
+        floor.color.set(room ? studios.courtyard.floor : pond ? 0x0b1830 : studios[exhibit].backdrop)
+        if (pool) floor.color.multiplyScalar(0.4) // darker than the page, as a shadow is
         floor.metalness = room ? 0 : 0.07
-        floor.roughness = room ? 0.34 : pool ? 0.4 : exhibit === 'olive' ? 0.56 : exhibit === 'coupe' ? 0.185 : 0.115
+        floor.roughness = room ? 0.34 : pond ? 0.05 : 0.4
+        floor.envMapIntensity = pond ? 0.3 : 1
         floor.setDirty()
     }
 
@@ -247,7 +248,7 @@ export async function createViewer(canvas) {
     }
 
     const eye = new Vector3()
-    let exhibit, framed = false, time = studios.courtyard.value, courtyard = false, revision = 0, disposed = false
+    let exhibit, time = studios.courtyard.value, courtyard = false, revision = 0, disposed = false
     let model, bounds, studio, onFrame, previous, frame
     let overscan = 0, lastAspect, listener, lastFrame, frameId = 0, savedPosition
     let settings = {bounce: true, reflections: true, occlusion: true, split: 0}
@@ -345,13 +346,9 @@ export async function createViewer(canvas) {
         const width = Math.hypot(size.x, size.z)
         const height = size.y + width * Math.abs(eye.y)
         const distance = Math.max(width / aspect, height) / (2 * Math.tan(camera.fov * Math.PI / 360))
-        // The coupe's long axis already contributes to the projected width.
-        camera.controls.minPolarAngle = exhibit === 'coupe' && !framed ? Math.PI * 70 / 180 : 0
-        if (framed) eye.setLength(distance * (courtyard ? 1.02 : 1.06) + size.z / 2) // the whole set, with air around it
-        else if (exhibit === 'coupe') eye.setLength(Math.max(5.78, 8.54 / aspect))
-        else if (exhibit === 'olive') eye.setLength(Math.max(2.28, 2.66 / aspect))
-        else if (exhibit === 'pagoda') eye.setLength(Math.max(26.7, 25 / aspect))
-        else eye.setLength(distance * 0.96 + size.z / 2)
+        eye.setLength(distance * (courtyard ? 1.02 : 1.06 * stages[exhibit].zoom) + size.z / 2)
+        // Not from straight above, where a set is only its roof or its floor
+        camera.controls.minPolarAngle = courtyard ? 0 : Math.PI * (exhibit === 'coupe' ? 0.36 : 0.25)
         // Allow low views of the lamp shade without orbiting under the floor.
         const clearance = camera.target.y - bounds.min.y
         camera.controls.maxPolarAngle = Math.acos(-0.9 * clearance / eye.length())
@@ -392,7 +389,7 @@ export async function createViewer(canvas) {
         // decoder the plugin started loading with the viewer.
         await viewer.getPlugin(GLTFMeshOptDecodePlugin).initialize()
         const [next, environment, set] = await Promise.all([viewer.import(url), room ? null : studio,
-            sets[name] && viewer.import(sets[name])])
+            room ? null : viewer.import(setUrl(name))])
         if (disposed || id !== revision) {
             next?.dispose()
             set?.dispose()
@@ -400,8 +397,10 @@ export async function createViewer(canvas) {
         }
         if (!next?.isObject3D) throw new Error('Cannot load ' + url)
         // A part of the subject, so it turns, scales, casts shadows and is disposed with it.
-        if (set?.isObject3D) next.add(set)
-        framed = room || !!set?.isObject3D
+        if (!room) {
+            if (!set?.isObject3D) throw new Error('Cannot load ' + setUrl(name))
+            next.add(set)
+        }
         exhibit = name
         courtyard = room
         camera.fov = room ? 40 : 28
@@ -418,14 +417,9 @@ export async function createViewer(canvas) {
             if (part.isMesh && !['Braided_flex', 'Flex'].includes(part.name)) bounds.expandByObject(part)
         })
         bounds.getCenter(camera.target)
+        setPond()
         setGround(bounds.getSize(new Vector3()), room)
         if (room) camera.target.set(0, 1.82, 0)
-        if (!framed) {
-            if (name === 'pagoda') camera.target.set(0, 4.22, 0)
-            if (name === 'coupe') camera.target.set(-0.17, 0.61, 0.17)
-            if (name === 'olive') camera.target.set(0.073, 0.438, 0)
-            if (name === 'copper' || name === 'lamp') camera.target.y *= 0.93
-        }
         prepareLights()
         if (!room) subject = studioMotion(name, canvas, model, viewer, sky, sun, water)
         subject?.pause(!motion.matches || !viewer.enabled || !!onFrame || !!inspecting)
@@ -434,7 +428,7 @@ export async function createViewer(canvas) {
         previous = undefined
         viewer.getPlugin(BloomPlugin).pass.intensity = room ? 0.12 : exhibit === 'coupe' ? 0.13 : 0.05
         applyEffects(settings)
-        eye.fromArray(framed && !room ? setViewpoint : viewpoints[name])
+        eye.fromArray(room ? [-0.82, 0.06, 1] : stages[name].view)
         setTime(studios[name].value)
         fit()
         viewer.renderEnabled = true

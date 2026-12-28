@@ -7,7 +7,9 @@ const files = 'https://files.threepipe.org/a/'
 /** The studio HDR (the logo in this folder is the old mark: the site's is website/public/logo.svg) */
 export const studio = files + 'db7d18dc4fac0e5a/'
 /** WebGI captures shown while a model loads (and the wide courtyard behind the copy) */
-export const renderPosters = files + '938e90205b60a7c4/'
+export const renderPosters = files + 'ec9b1f78ef03ab07/'
+/** WebGI captures of the models on their own, without their sets: the guides, and the source of the thumbnails */
+export const modelPosters = files + '938e90205b60a7c4/'
 /** The hero's model buttons: each loading preview trimmed to a 128 px square (`npm run home:thumbnails`) */
 export const thumbnails = files + '7bd2491cc5671267/'
 /** Screenshots of the Tweakpane Editor, the Catalog and docs pages */
@@ -17,20 +19,12 @@ export const editorShot = files + 'f9f398a3386c8910/editor.webp'
 /** The six homepage models, compressed with EXT_meshopt_compression (`npm run assets -- meshopt`) */
 export const models = files + '18e9c5361d2bc3ea/'
 export const environmentUrl = studio + 'studio.hdr'
-/** The AI-generated backdrops behind the studio subjects (home.css reads them as --backdrop) */
-export const backdrops = {
-    lamp: files + '463c7eb105e0bb4f/set2.webp',
-    coupe: files + '463c7eb105e0bb4f/set0.webp',
-    copper: files + '463c7eb105e0bb4f/set1.webp',
-    olive: files + '3049714fc40af2f0/olive.webp',
-    pagoda: files + '3049714fc40af2f0/pagoda.webp',
-}
+/** The 3D sets around the five subjects, each in its subject's coordinates and without it, compressed as the models */
+export const sets = files + '722a6aae7aa487c6/'
 
-/**
- * The 3D set around a subject: scene name -> GLB, in the subject's own coordinates and without the subject. A scene
- * with a set has a plain gradient behind it; one without still shows its flat backdrop above.
- */
-export const sets = {}
+export function setUrl(name) {
+    return sets + name + '.glb'
+}
 
 export function modelUrl(name) {
     return models + name + '.glb'
@@ -43,6 +37,10 @@ export function sourceModelUrl(name) {
 
 export function posterUrl(name) {
     return renderPosters + name + '.webp'
+}
+
+export function modelPosterUrl(name) {
+    return modelPosters + name + '.webp'
 }
 
 /** The Tweakpane Editor example with a homepage model in the studio lighting */

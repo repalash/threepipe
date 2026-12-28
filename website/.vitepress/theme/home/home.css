@@ -36,24 +36,25 @@
 .homepage .stage:fullscreen {background:var(--studio,#0c0c0e)}
 .homepage .stage:fullscreen .viewport {flex:1}
 .homepage .viewport {position:relative;aspect-ratio:1.4;min-height:0;isolation:isolate}
-/* Continuous surface behind the header and viewer. Only the selected set
-   fetches its backdrop. The foreground and its reflections stay in WebGL. */
+/* Continuous surface behind the header and viewer. The set and its reflections stay in WebGL. */
 .homepage .hero {position:relative}
 .homepage .atmosphere {
     position:absolute;pointer-events:none;left:50%;width:100vw;translate:-50% 0;
     top:-74px;bottom:-44px;mask-image:linear-gradient(#000 calc(100% - 34px),transparent)
 }
 .homepage .atmosphere.courtyard {background:radial-gradient(ellipse 54% 75% at 68% 55%,#301e16,transparent 83%)}
-.homepage .atmosphere.lamp {background:radial-gradient(ellipse 42% 40% at 67% 71%,rgb(185 72 27 / var(--level)),transparent 85%),#280906 var(--backdrop) center/cover}
-.homepage .atmosphere.coupe {background:linear-gradient(90deg,#cddbea70,transparent 60%),#afc0d2 var(--backdrop) center/cover}
-.homepage .atmosphere.copper {background:radial-gradient(ellipse at 23% 44%,#ffad79b8,transparent 48%),linear-gradient(220deg,#4a0e00bf,transparent 76%),#e28350 var(--backdrop) center/cover}
-.homepage .atmosphere.olive {background:#d5d6b8 var(--backdrop) 68% center/cover}
-.homepage .atmosphere.pagoda {background:#10182a var(--backdrop) 68% center/cover}
+/* Behind each set a plain gradient, with nothing in it that should turn with the scene. */
+.homepage .atmosphere:is(.lamp,.coupe,.copper,.olive) {background:radial-gradient(ellipse 62% 78% at 68% 50%,var(--near),var(--far) 88%)}
+.homepage .atmosphere.lamp {--near:#7c1712;--far:#2a0508}
+.homepage .atmosphere.coupe {--near:#a9b7c5;--far:#76879a}
+.homepage .atmosphere.pagoda {background:linear-gradient(#151d42,#3f3d68 58%,#76506f)}
+.homepage .atmosphere.copper {--near:#c25a27;--far:#6d2610}
+.homepage .atmosphere.olive {--near:#dcdcc0;--far:#aab393}
 .homepage [data-scene=pagoda] {--secondary:#ffb192;--gold:#ffad76;--accent:#ffc197;--studio:#111c30}
 .homepage [data-scene=courtyard] {--secondary:#cdb7a3}
 .homepage [data-scene=coupe] {--accent:#a7d5ff;--studio:#afc0d2;--ink:#132433;--gold:#144977}
 .homepage [data-scene=olive] {--accent:#cdd788;--studio:#ced2aa;--ink:#16251a;--gold:#355424}
-.homepage [data-scene=copper] {--accent:#ff9963;--studio:#f58c4b;--ink:#301104;--gold:#541c07}
+.homepage [data-scene=copper] {--accent:#ff9963;--studio:#6d2610;--ink:#fff1e6;--gold:#ffd3a6}
 .homepage [data-scene=lamp] {--accent:#ff8562;--studio:#30100c}
 .homepage [data-scene] :is(.tools,.start,.products,footer) {--gold:var(--accent,#ffb642)}
 .homepage .wrap :is(header,.hero) {color:var(--ink,inherit)}
@@ -75,7 +76,7 @@
     .homepage .stage:not(:fullscreen) .viewport.courtyard :is(canvas,.wide-poster) {left:-30%;width:130%}
 }
 @media(max-width:760px) {
-    .homepage .atmosphere {top:-60px;background-position:65% bottom}
+    .homepage .atmosphere {top:-60px}
     .homepage .wrap nav.open {--gold:#ffb642;color:#eee}
 }
 @media (prefers-reduced-motion:no-preference) {
@@ -87,7 +88,6 @@
    one-finger orbit and pinch zoom. */
 .homepage canvas:not(.ready) {touch-action:pan-y}
 .homepage canvas.ready {opacity:1}
-.homepage .viewport:not(.courtyard) :is(canvas,img) {mask-image:radial-gradient(ellipse 50% 65% at 50% 52%,#000 65%,transparent 100%),linear-gradient(#000 44%,transparent 70%)}
 .homepage canvas:active {cursor:grabbing}
 .homepage .viewport picture {position:absolute;inset:0;pointer-events:none}
 .homepage .viewport img {position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;max-width:130%}
@@ -284,12 +284,6 @@
 
 .homepage .atmosphere.pagoda {filter:brightness(calc(1.64 - var(--level)*.77)) saturate(calc(.64 + var(--level)*.48))}
 .homepage .atmosphere.lamp {filter:brightness(calc(.58 + var(--level)*.6))}
-.homepage .stage .viewport.coupe :is(canvas,img) {
-    mask-image:radial-gradient(ellipse 50% 53% at 50% 53%,#000 78%,transparent)
-}
-.homepage .stage .viewport.lamp :is(canvas,img) {
-    mask-image:radial-gradient(ellipse 50% 62% at 50% 50%,#000 67%,transparent),linear-gradient(#000 48%,transparent 66%)
-}
 .homepage .start {padding-block:4%;display:grid;grid-template-columns:15% 33% minmax(0,1fr);align-items:center;position:relative}
 .homepage .stamp svg {width:74%;stroke:none;overflow:visible;filter:drop-shadow(0 12px 26px #ff5c1929)}
 @media (prefers-reduced-motion:no-preference) {
@@ -302,8 +296,6 @@
 @media(max-width:760px) {
     .homepage .start {grid-template-columns:22% 1fr;row-gap:20px}
     .homepage .start button {grid-column:1/-1}
-    .homepage .atmosphere:is(.lamp,.coupe,.copper,.olive,.pagoda) {background-size:100% 76%;background-position:center bottom;background-repeat:no-repeat}
-    .homepage .atmosphere::before {content:'';position:absolute;inset:0;background:linear-gradient(var(--studio) 25%,transparent 62%)}
 }
 .homepage .wrap .light output {white-space:nowrap}
 .homepage .light > svg {color:var(--gold);width:1.55em}
@@ -312,13 +304,8 @@
 }
 .homepage .tuning,.homepage .controls {position:relative}
 .homepage [data-scene=copper] .stage :is(.tuning,.controls) {--gold:#ffdb96;--studio:#471806;color:#fff4e5;text-shadow:0 1px 3px #571500}
-.homepage .atmosphere.copper::after {content:'';position:absolute;inset:65% 0 0;background:linear-gradient(transparent,#521b0ad9)}
-.homepage .stage .viewport.olive :is(canvas,img) {mask-image:radial-gradient(ellipse 50% 60% at 50% 48%,black 74%,transparent),linear-gradient(black 39%,transparent 63%)}
 .homepage .controls .light output {font-size:1em}
 @media (max-width:760px) {
-    .homepage .atmosphere.copper::after {inset:79% 0 0}
-    .homepage .atmosphere.coupe {background-size:100% 98%}
-    .homepage .atmosphere.coupe::before {background:linear-gradient(var(--studio) 35%,transparent 60%)}
 }
 @media(min-width:961px) {
     /* the stage and its controls fit the screen together (a laptop's 1366x680 too): choose and see the result at once */
@@ -328,22 +315,6 @@
     .homepage .stage:fullscreen .subjects {top:0;height:100%;right:16px}
     .homepage .subjects button {backdrop-filter:blur(8px)}
     .homepage .subjects button:hover span {max-width:10em;opacity:1;padding:0 6px 0 16px}
-    .homepage .stage:not(:fullscreen) .viewport.coupe {margin-inline:-14% -11%;width:125%}
-    /* Keep the whole silhouette opaque. Taper the bottom corners where
-       the live reflector meets the photographic floor. */
-    .homepage .stage .viewport.coupe :is(canvas,img) {
-        mask-image:linear-gradient(90deg,transparent,#000 6% 94%,transparent),
-            radial-gradient(ellipse 50% 42% at 50% 54%,#000 68%,transparent),
-            radial-gradient(ellipse 26% 23% at 22% 58%,#000 82%,transparent),
-            linear-gradient(#000 61%,transparent 74%);
-        mask-composite:intersect,add
-    }
-    .homepage .stage .viewport.olive :is(canvas,img) {
-        mask-image:linear-gradient(90deg,transparent,#000 8% 92%,transparent),
-            radial-gradient(ellipse 42% 29% at 47% 74%,#000 56%,transparent 89%),
-            linear-gradient(#000 61%,transparent 78%);
-        mask-composite:intersect,add
-    }
     .homepage .wrap .hero .intro {margin-bottom:min(9vw,137px)}
     .homepage .wrap .hero .stage:not(:fullscreen) {padding-bottom:min(3.2vw,48px)}
     .homepage .hero h1 {font-weight:640;font-size:clamp(32px,4.25vw,65px)}
@@ -367,18 +338,5 @@
     .homepage :is(.atmosphere.coupe,.atmosphere.olive,.atmosphere.copper)::before {
         content:'';position:absolute;inset:0;background:linear-gradient(#1515109c,transparent 22%,transparent 68%,#171610b3 92%)
     }
-    .homepage .atmosphere.coupe {background-position:50% 80%}
-    .homepage .stage .viewport.pagoda :is(canvas,img) {mask-image:linear-gradient(90deg,transparent,#000 15% 85%,transparent),linear-gradient(#000 89%,transparent);mask-composite:intersect}
-    .homepage .atmosphere.olive {background-position:62% center}
 }
 
-/* A subject in its own 3D set (assets.js, sets): a plain gradient, with nothing in it that should turn with the scene,
-   and the canvas unmasked, as the set has its own edges. */
-.homepage .atmosphere.set {background:radial-gradient(ellipse 62% 78% at 68% 50%,var(--near),var(--far) 88%)}
-.homepage .atmosphere.set.lamp {--near:#7c1712;--far:#2a0508}
-.homepage .atmosphere.set.coupe {--near:#a9b7c5;--far:#76879a}
-.homepage .atmosphere.set.pagoda {background:linear-gradient(#151d42,#3f3d68 58%,#76506f)}
-.homepage .atmosphere.set.copper {--near:#c25a27;--far:#6d2610}
-.homepage .atmosphere.set.olive {--near:#dcdcc0;--far:#aab393}
-.homepage [data-scene=copper][data-set] {--ink:#fff1e6;--secondary:#ffc9a3;--gold:#ffd3a6} /* light text on its darker wall */
-.homepage .stage .viewport.set :is(canvas,img) {mask-image:none}

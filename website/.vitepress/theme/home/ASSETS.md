@@ -1,6 +1,6 @@
 # Homepage assets
 
-The homepage models and backdrops are Palash's own work, made with OpenAI Codex for PR #436, under the
+The homepage models and their sets are Palash's own work, made with OpenAI Codex for PR #436, under the
 **MIT licence** (his rule for his works, AI-made ones included). Each is a row of the
 [threepipe cloud catalog](https://cloud.threepipe.org/catalog?source=threepipe&q=home), listed in
 `scripts/sample-assets/lists/threepipe-homepage.json`:
@@ -13,14 +13,29 @@ The homepage models and backdrops are Palash's own work, made with OpenAI Codex 
 | Pagoda | [threepipe/home-pagoda](https://cloud.threepipe.org/catalog?a=threepipe%2Fhome-pagoda) | [pagoda.glb](https://files.threepipe.org/a/18e9c5361d2bc3ea/pagoda.glb) |
 | Copper | [threepipe/home-copper](https://cloud.threepipe.org/catalog?a=threepipe%2Fhome-copper) | [copper.glb](https://files.threepipe.org/a/18e9c5361d2bc3ea/copper.glb) |
 | Olive tree | [threepipe/home-olive](https://cloud.threepipe.org/catalog?a=threepipe%2Fhome-olive) | [olive.glb](https://files.threepipe.org/a/18e9c5361d2bc3ea/olive.glb) |
-| Pagoda lake backdrop | [threepipe/home-backdrop-pagoda](https://cloud.threepipe.org/catalog?a=threepipe%2Fhome-backdrop-pagoda) | [pagoda.webp](https://files.threepipe.org/a/3049714fc40af2f0/pagoda.webp) |
-| Olive studio backdrop | [threepipe/home-backdrop-olive](https://cloud.threepipe.org/catalog?a=threepipe%2Fhome-backdrop-olive) | [olive.webp](https://files.threepipe.org/a/3049714fc40af2f0/olive.webp) |
-| Coupe studio backdrop | [threepipe/home-backdrop-coupe](https://cloud.threepipe.org/catalog?a=threepipe%2Fhome-backdrop-coupe) | [set0.webp](https://files.threepipe.org/a/463c7eb105e0bb4f/set0.webp) |
-| Copper studio backdrop | [threepipe/home-backdrop-copper](https://cloud.threepipe.org/catalog?a=threepipe%2Fhome-backdrop-copper) | [set1.webp](https://files.threepipe.org/a/463c7eb105e0bb4f/set1.webp) |
-| Lamp studio backdrop | [threepipe/home-backdrop-lamp](https://cloud.threepipe.org/catalog?a=threepipe%2Fhome-backdrop-lamp) | [set2.webp](https://files.threepipe.org/a/463c7eb105e0bb4f/set2.webp) |
 
-The courtyard also holds a CC0 texture and the studio light is a CC0 HDR (both below). The backdrops are
-AI-generated images, made by OpenAI Codex for this PR; the image model it used is not recorded (to confirm).
+The five sets are in the same list as `home-set-*` rows, not yet inserted in the catalog.
+
+The courtyard also holds a CC0 texture and the studio light is a CC0 HDR (both below).
+
+## The five sets
+
+Each subject stands in its own 3D set, one GLB in its subject's coordinates and without the subject
+([a/722a6aae7aa487c6](https://files.threepipe.org/a/722a6aae7aa487c6/lamp.glb), 2.3 MB for the five). The viewer adds
+the set to the subject, so both turn, scale (the pagoda is 1.18 times as wide on the page) and cast shadows together.
+`stages` in `studios.js` has each set's camera, sun and lights. ChatGPT designed the sets and built them in Blender for
+this PR; the [concepts](https://files.threepipe.org/b/threepipe/pr-436/scene-sets/art/index.html) and the
+[Blender files with their sources](https://files.threepipe.org/b/threepipe/pr-436/scene-sets/build/index.html) are on
+threepipe cloud, and the [uncompressed exports](https://files.threepipe.org/a/e432144896384157/lamp.glb) with the colours used here.
+
+- Lamp: a lacquer desk, a walnut tambour screen and a book. Coupe: a pit bay with a canopy. Pagoda: a pond, a bridge and
+  a maple. Copper: a sun gallery. Olive tree: a terrace with a pergola and a basin.
+- Their textures: generated for this PR (walnut, book, tiles, bronze, paint, moss, leaves), and ambientCG's
+  [Travertine001](https://ambientcg.com/view?id=Travertine001), [Concrete003](https://ambientcg.com/view?id=Concrete003),
+  [Concrete012](https://ambientcg.com/view?id=Concrete012), [Wood049](https://ambientcg.com/view?id=Wood049),
+  [Rock003](https://ambientcg.com/view?id=Rock003) and [Bark012](https://ambientcg.com/view?id=Bark012), all CC0.
+- The pagoda's `Indigo water` marks the pond: the viewer hides it and puts AdvancedGroundPlugin's ground there, for its
+  planar reflection and ripples. Keep that material name, and those in `stages` (`gloss`), when re-exporting.
 
 All URLs come from `assets.js`; the studio examples keep copies, which `tests/unit/site-assets.test.ts` checks. Upload a changed set with `npm run cloud:upload -- <folder> a/ --folder`, set
 the new folder ID in `assets.js` and update the catalog list.
@@ -55,14 +70,12 @@ next release the loader moves to the released packages on jsdelivr.
 
 GLBs use metres, Y up, with the default views defined in `viewer.js`.
 
-- The [loading previews](https://files.threepipe.org/a/938e90205b60a7c4/courtyard.webp)
+- The [loading previews](https://files.threepipe.org/a/ec9b1f78ef03ab07/courtyard.webp)
   are transparent WebGI frames captured on an Apple M4 Pro. The desktop
-  [wide view](https://files.threepipe.org/a/938e90205b60a7c4/courtyard-wide.webp)
+  [wide view](https://files.threepipe.org/a/ec9b1f78ef03ab07/courtyard-wide.webp)
   adds 30% to the left of the frame. Capture both with the initial sun and camera
-  after the viewer settles. The [five new frames](https://files.threepipe.org/a/938e90205b60a7c4/lamp.webp)
-  use the default control values in studios.js.
-- The five backdrops (above) are static AI-generated images. The foreground meshes, material highlights and ground
-  reflections are rendered by threepipe.
+  after the viewer settles. The five subjects' frames show their sets, with the default control values in studios.js.
+  The [models on their own](https://files.threepipe.org/a/938e90205b60a7c4/lamp.webp) stay for the guides and thumbnails.
 - `courtyard.glb` is a cutaway with a winding stone stair, an olive tree, recessed
   lights and a skylight. The plaster texture is a reduced copy of [White Plaster 02](https://polyhaven.com/a/white_plaster_02)
   by Rob Tuytel, [CC0](https://polyhaven.com/license). The GLB contains four `KHR_lights_punctual` spots, two wall washers, a tree uplight
@@ -85,7 +98,7 @@ GLBs use metres, Y up, with the default views defined in `viewer.js`.
   shutter reads the canvas after eight frames and composites it over solid paper
   in the scene color. The last three JPEGs stay in component memory until
   navigation. They are never sent to a server.
-- The [model buttons' thumbnails](https://files.threepipe.org/a/7bd2491cc5671267/coupe.webp) are the loading previews
+- The [model buttons' thumbnails](https://files.threepipe.org/a/7bd2491cc5671267/coupe.webp) are the captures of the models on their own,
   trimmed to the subject in a 128 px square (`npm run home:thumbnails`, 24 KB for the six), so the hero's buttons
   don't load the full previews.
 - The [Tweakpane Editor](https://files.threepipe.org/a/0a1a6ff82d6c2a98/tweakpane.webp)

@@ -1,5 +1,5 @@
 {
- "about": "The homepage's models and backdrops (website/.vitepress/theme/home/ASSETS.md), as the page loads them: each linked where it is (an a/ folder). Replaces the rows of page-assets-threepipe-homepage.json (PR #445), which point at the files of an older PR head. MIT: Palash's own work, AI-made ones included. Written by hand.",
+ "about": "The homepage's models and their 3D sets (website/.vitepress/theme/home/ASSETS.md), as the page loads them: each linked where it is (an a/ folder). Replaces the rows of page-assets-threepipe-homepage.json (PR #445), which point at the files of an older PR head. MIT: Palash's own work, AI-made ones included. Written by hand.",
  "assets": [
   {
    "source": "threepipe",
@@ -362,10 +362,10 @@
   },
   {
    "source": "threepipe",
-   "name": "home-backdrop-pagoda",
-   "label": "Pagoda lake backdrop",
-   "kind": "image",
-   "license": "MIT",
+   "name": "home-set-lamp",
+   "label": "Reading desk set",
+   "kind": "model",
+   "license": "MIT AND CC0-1.0",
    "authors": [
     {
      "name": "repalash",
@@ -374,246 +374,301 @@
      "url": "https://github.com/repalash"
     },
     {
-     "name": "OpenAI Codex",
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    },
+    {
+     "name": "ChatGPT",
      "role": "tool",
      "kind": "ai",
-     "url": "https://openai.com/codex/"
-    }
-   ],
-   "url": "https://files.threepipe.org/a/3049714fc40af2f0/pagoda.webp",
-   "link": true,
-   "source_url": "https://threepipe.org/?model=pagoda",
-   "tags": [
-    "backdrop",
-    "background",
-    "ai-generated",
-    "lake",
-    "mountains",
-    "dusk",
-    "japanese"
-   ],
-   "metadata": {
-    "license_check": {
-     "state": "checked",
-     "candidates": [
-      "MIT"
-     ],
-     "evidence": [
-      {
-       "url": "https://github.com/repalash/threepipe/blob/codex/threepipe-interactive-home/website/.vitepress/theme/home/ASSETS.md",
-       "says": "AI-generated background image of the homepage, MIT (the owner's rule for AI-made assets in his projects)"
-      }
-     ],
-     "note": "Generated for PR #436 by OpenAI Codex; the image model it used is not recorded in the PR (to confirm)."
+     "url": "https://chatgpt.com"
     },
-    "project": "threepipe homepage (PR #436)",
-    "inventory": {
-     "verdict": "link",
-     "notes": "PR #436: the homepage backdrop behind the pagoda (website/.vitepress/theme/home/home.css)"
-    }
-   }
-  },
-  {
-   "source": "threepipe",
-   "name": "home-backdrop-olive",
-   "label": "Olive studio backdrop",
-   "kind": "image",
-   "license": "MIT",
-   "authors": [
     {
-     "name": "repalash",
+     "name": "ambientCG",
      "role": "author",
-     "kind": "person",
-     "url": "https://github.com/repalash"
-    },
-    {
-     "name": "OpenAI Codex",
-     "role": "tool",
-     "kind": "ai",
-     "url": "https://openai.com/codex/"
+     "kind": "organisation",
+     "url": "https://ambientcg.com"
     }
    ],
-   "url": "https://files.threepipe.org/a/3049714fc40af2f0/olive.webp",
-   "link": true,
-   "source_url": "https://threepipe.org/?model=olive",
-   "tags": [
-    "backdrop",
-    "background",
-    "ai-generated",
-    "studio",
-    "mediterranean"
-   ],
-   "metadata": {
-    "license_check": {
-     "state": "checked",
-     "candidates": [
-      "MIT"
-     ],
-     "evidence": [
-      {
-       "url": "https://github.com/repalash/threepipe/blob/codex/threepipe-interactive-home/website/.vitepress/theme/home/ASSETS.md",
-       "says": "AI-generated background image of the homepage, MIT (the owner's rule for AI-made assets in his projects)"
-      }
-     ],
-     "note": "Generated for PR #436 by OpenAI Codex; the image model it used is not recorded in the PR (to confirm)."
-    },
-    "project": "threepipe homepage (PR #436)",
-    "inventory": {
-     "verdict": "link",
-     "notes": "PR #436: the homepage backdrop behind the olive (website/.vitepress/theme/home/home.css)"
-    }
-   }
-  },
-  {
-   "source": "threepipe",
-   "name": "home-backdrop-coupe",
-   "label": "Coupe studio backdrop",
-   "kind": "image",
-   "license": "MIT",
-   "authors": [
-    {
-     "name": "repalash",
-     "role": "author",
-     "kind": "person",
-     "url": "https://github.com/repalash"
-    },
-    {
-     "name": "OpenAI Codex",
-     "role": "tool",
-     "kind": "ai",
-     "url": "https://openai.com/codex/"
-    }
-   ],
-   "url": "https://files.threepipe.org/a/463c7eb105e0bb4f/set0.webp",
-   "link": true,
-   "source_url": "https://threepipe.org/?model=coupe",
-   "tags": [
-    "backdrop",
-    "background",
-    "ai-generated",
-    "studio",
-    "cyclorama"
-   ],
-   "metadata": {
-    "license_check": {
-     "state": "checked",
-     "candidates": [
-      "MIT"
-     ],
-     "evidence": [
-      {
-       "url": "https://github.com/repalash/threepipe/blob/codex/threepipe-interactive-home/website/.vitepress/theme/home/ASSETS.md",
-       "says": "AI-generated background image of the homepage, MIT (the owner's rule for AI-made assets in his projects)"
-      }
-     ],
-     "note": "Generated for PR #436 by OpenAI Codex; the image model it used is not recorded in the PR (to confirm)."
-    },
-    "project": "threepipe homepage (PR #436)",
-    "inventory": {
-     "verdict": "link",
-     "notes": "PR #436: the homepage backdrop behind the coupe (website/.vitepress/theme/home/home.css)"
-    }
-   }
-  },
-  {
-   "source": "threepipe",
-   "name": "home-backdrop-copper",
-   "label": "Copper studio backdrop",
-   "kind": "image",
-   "license": "MIT",
-   "authors": [
-    {
-     "name": "repalash",
-     "role": "author",
-     "kind": "person",
-     "url": "https://github.com/repalash"
-    },
-    {
-     "name": "OpenAI Codex",
-     "role": "tool",
-     "kind": "ai",
-     "url": "https://openai.com/codex/"
-    }
-   ],
-   "url": "https://files.threepipe.org/a/463c7eb105e0bb4f/set1.webp",
-   "link": true,
-   "source_url": "https://threepipe.org/?model=copper",
-   "tags": [
-    "backdrop",
-    "background",
-    "ai-generated",
-    "studio"
-   ],
-   "metadata": {
-    "license_check": {
-     "state": "checked",
-     "candidates": [
-      "MIT"
-     ],
-     "evidence": [
-      {
-       "url": "https://github.com/repalash/threepipe/blob/codex/threepipe-interactive-home/website/.vitepress/theme/home/ASSETS.md",
-       "says": "AI-generated background image of the homepage, MIT (the owner's rule for AI-made assets in his projects)"
-      }
-     ],
-     "note": "Generated for PR #436 by OpenAI Codex; the image model it used is not recorded in the PR (to confirm)."
-    },
-    "project": "threepipe homepage (PR #436)",
-    "inventory": {
-     "verdict": "link",
-     "notes": "PR #436: the homepage backdrop behind the copper (website/.vitepress/theme/home/home.css)"
-    }
-   }
-  },
-  {
-   "source": "threepipe",
-   "name": "home-backdrop-lamp",
-   "label": "Lamp studio backdrop",
-   "kind": "image",
-   "license": "MIT",
-   "authors": [
-    {
-     "name": "repalash",
-     "role": "author",
-     "kind": "person",
-     "url": "https://github.com/repalash"
-    },
-    {
-     "name": "OpenAI Codex",
-     "role": "tool",
-     "kind": "ai",
-     "url": "https://openai.com/codex/"
-    }
-   ],
-   "url": "https://files.threepipe.org/a/463c7eb105e0bb4f/set2.webp",
-   "link": true,
    "source_url": "https://threepipe.org/?model=lamp",
    "tags": [
-    "backdrop",
-    "background",
-    "ai-generated",
-    "studio"
+     "diorama"
    ],
    "metadata": {
     "license_check": {
      "state": "checked",
      "candidates": [
-      "MIT"
+      "MIT",
+      "CC0-1.0"
      ],
      "evidence": [
       {
        "url": "https://github.com/repalash/threepipe/blob/codex/threepipe-interactive-home/website/.vitepress/theme/home/ASSETS.md",
-       "says": "AI-generated background image of the homepage, MIT (the owner's rule for AI-made assets in his projects)"
+       "says": "Set made for the homepage, MIT; ambientCG textures, CC0"
       }
      ],
-     "note": "Generated for PR #436 by OpenAI Codex; the image model it used is not recorded in the PR (to confirm)."
+     "note": "Designed and built with ChatGPT in Blender for PR #436."
     },
     "project": "threepipe homepage (PR #436)",
     "inventory": {
      "verdict": "link",
-     "notes": "PR #436: the homepage backdrop behind the lamp (website/.vitepress/theme/home/home.css)"
+     "notes": "PR #436: the file the homepage loads (website/.vitepress/theme/home/assets.js, sets)",
+     "size": 393424
     }
-   }
+   },
+   "url": "https://files.threepipe.org/a/722a6aae7aa487c6/lamp.glb",
+   "link": true,
+   "changes": "Colours matched to the page's light, then meshopt-compressed (npm run assets -- meshopt) from https://files.threepipe.org/a/e432144896384157/lamp.glb"
+  },
+  {
+   "source": "threepipe",
+   "name": "home-set-coupe",
+   "label": "Pit bay set",
+   "kind": "model",
+   "license": "MIT AND CC0-1.0",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    },
+    {
+     "name": "ChatGPT",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    },
+    {
+     "name": "ambientCG",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://ambientcg.com"
+    }
+   ],
+   "source_url": "https://threepipe.org/?model=coupe",
+   "tags": [
+     "diorama"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "checked",
+     "candidates": [
+      "MIT",
+      "CC0-1.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/repalash/threepipe/blob/codex/threepipe-interactive-home/website/.vitepress/theme/home/ASSETS.md",
+       "says": "Set made for the homepage, MIT; ambientCG textures, CC0"
+      }
+     ],
+     "note": "Designed and built with ChatGPT in Blender for PR #436."
+    },
+    "project": "threepipe homepage (PR #436)",
+    "inventory": {
+     "verdict": "link",
+     "notes": "PR #436: the file the homepage loads (website/.vitepress/theme/home/assets.js, sets)",
+     "size": 476892
+    }
+   },
+   "url": "https://files.threepipe.org/a/722a6aae7aa487c6/coupe.glb",
+   "link": true,
+   "changes": "Colours matched to the page's light, then meshopt-compressed (npm run assets -- meshopt) from https://files.threepipe.org/a/e432144896384157/coupe.glb"
+  },
+  {
+   "source": "threepipe",
+   "name": "home-set-pagoda",
+   "label": "Lake garden set",
+   "kind": "model",
+   "license": "MIT AND CC0-1.0",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    },
+    {
+     "name": "ChatGPT",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    },
+    {
+     "name": "ambientCG",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://ambientcg.com"
+    }
+   ],
+   "source_url": "https://threepipe.org/?model=pagoda",
+   "tags": [
+     "diorama"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "checked",
+     "candidates": [
+      "MIT",
+      "CC0-1.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/repalash/threepipe/blob/codex/threepipe-interactive-home/website/.vitepress/theme/home/ASSETS.md",
+       "says": "Set made for the homepage, MIT; ambientCG textures, CC0"
+      }
+     ],
+     "note": "Designed and built with ChatGPT in Blender for PR #436."
+    },
+    "project": "threepipe homepage (PR #436)",
+    "inventory": {
+     "verdict": "link",
+     "notes": "PR #436: the file the homepage loads (website/.vitepress/theme/home/assets.js, sets)",
+     "size": 552036
+    }
+   },
+   "url": "https://files.threepipe.org/a/722a6aae7aa487c6/pagoda.glb",
+   "link": true,
+   "changes": "Colours matched to the page's light, then meshopt-compressed (npm run assets -- meshopt) from https://files.threepipe.org/a/e432144896384157/pagoda.glb"
+  },
+  {
+   "source": "threepipe",
+   "name": "home-set-copper",
+   "label": "Sun gallery set",
+   "kind": "model",
+   "license": "MIT AND CC0-1.0",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    },
+    {
+     "name": "ChatGPT",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    },
+    {
+     "name": "ambientCG",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://ambientcg.com"
+    }
+   ],
+   "source_url": "https://threepipe.org/?model=copper",
+   "tags": [
+     "diorama"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "checked",
+     "candidates": [
+      "MIT",
+      "CC0-1.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/repalash/threepipe/blob/codex/threepipe-interactive-home/website/.vitepress/theme/home/ASSETS.md",
+       "says": "Set made for the homepage, MIT; ambientCG textures, CC0"
+      }
+     ],
+     "note": "Designed and built with ChatGPT in Blender for PR #436."
+    },
+    "project": "threepipe homepage (PR #436)",
+    "inventory": {
+     "verdict": "link",
+     "notes": "PR #436: the file the homepage loads (website/.vitepress/theme/home/assets.js, sets)",
+     "size": 345724
+    }
+   },
+   "url": "https://files.threepipe.org/a/722a6aae7aa487c6/copper.glb",
+   "link": true,
+   "changes": "Colours matched to the page's light, then meshopt-compressed (npm run assets -- meshopt) from https://files.threepipe.org/a/e432144896384157/copper.glb"
+  },
+  {
+   "source": "threepipe",
+   "name": "home-set-olive",
+   "label": "Garden terrace set",
+   "kind": "model",
+   "license": "MIT AND CC0-1.0",
+   "authors": [
+    {
+     "name": "repalash",
+     "role": "author",
+     "kind": "person",
+     "url": "https://github.com/repalash"
+    },
+    {
+     "name": "Blender",
+     "role": "tool",
+     "kind": "organisation",
+     "url": "https://www.blender.org"
+    },
+    {
+     "name": "ChatGPT",
+     "role": "tool",
+     "kind": "ai",
+     "url": "https://chatgpt.com"
+    },
+    {
+     "name": "ambientCG",
+     "role": "author",
+     "kind": "organisation",
+     "url": "https://ambientcg.com"
+    }
+   ],
+   "source_url": "https://threepipe.org/?model=olive",
+   "tags": [
+     "diorama"
+   ],
+   "metadata": {
+    "license_check": {
+     "state": "checked",
+     "candidates": [
+      "MIT",
+      "CC0-1.0"
+     ],
+     "evidence": [
+      {
+       "url": "https://github.com/repalash/threepipe/blob/codex/threepipe-interactive-home/website/.vitepress/theme/home/ASSETS.md",
+       "says": "Set made for the homepage, MIT; ambientCG textures, CC0"
+      }
+     ],
+     "note": "Designed and built with ChatGPT in Blender for PR #436."
+    },
+    "project": "threepipe homepage (PR #436)",
+    "inventory": {
+     "verdict": "link",
+     "notes": "PR #436: the file the homepage loads (website/.vitepress/theme/home/assets.js, sets)",
+     "size": 578300
+    }
+   },
+   "url": "https://files.threepipe.org/a/722a6aae7aa487c6/olive.glb",
+   "link": true,
+   "changes": "Colours matched to the page's light, then meshopt-compressed (npm run assets -- meshopt) from https://files.threepipe.org/a/e432144896384157/olive.glb"
   }
  ]
 }

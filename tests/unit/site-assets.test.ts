@@ -7,6 +7,7 @@ import {describe, expect, it} from 'vitest'
 import {readFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import * as assets from '../../website/.vitepress/theme/home/assets.js'
+import {stages, studios} from '../../website/.vitepress/theme/home/studios.js'
 
 const root = resolve(import.meta.dirname, '../..')
 const read = (file: string) => readFileSync(resolve(root, file), 'utf8')
@@ -14,19 +15,24 @@ const folderOf = (url: string) => /files\.threepipe\.org\/a\/([0-9a-f]{16})\//.e
 
 const names = ['courtyard', 'lamp', 'coupe', 'pagoda', 'olive', 'copper']
 const known = new Set([
-    assets.studio, assets.renderPosters, assets.thumbnails, assets.shots, assets.editorShot, assets.models,
-    ...names.map(assets.sourceModelUrl), ...Object.values(assets.backdrops),
+    assets.studio, assets.renderPosters, assets.modelPosters, assets.thumbnails, assets.shots, assets.editorShot, assets.models, assets.sets,
+    ...names.map(assets.sourceModelUrl),
 ].map(folderOf))
 
 describe('site asset URLs', () => {
     it('assets.js names whole folders', () => {
         expect(known.has(undefined)).toBe(false)
         for (const name of names) expect(assets.modelUrl(name)).toBe(assets.models + name + '.glb')
+        for (const name of names.slice(1)) expect(assets.setUrl(name)).toBe(assets.sets + name + '.glb')
     })
 
-    it('home.css takes the backdrops from assets.js (--backdrop), not URLs of its own', () => {
+    it('home.css has no cloud URLs of its own', () => {
         expect(read('website/.vitepress/theme/home/home.css')).not.toMatch(/files\.threepipe\.org/)
-        expect(Object.keys(assets.backdrops).sort()).toEqual(['copper', 'coupe', 'lamp', 'olive', 'pagoda'])
+    })
+
+    it('every scene but the courtyard, a room of its own, has a set with its light and camera', () => {
+        expect(Object.keys(studios).sort()).toEqual([...names].sort())
+        expect(Object.keys(stages).sort()).toEqual(names.slice(1).sort())
     })
 
     it('the examples gallery has no cloud files of its own: its pictures are the catalog\'s example rows', () => {

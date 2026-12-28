@@ -1,16 +1,49 @@
-// Keep the lighting and the photographer's backdrop together for each set.
+// backdrop: the paper behind the photo booth's prints, and the pool of light under a set
 export const studios = {
     courtyard: {name: 'Courtyard', control: 'Time of day', value: 0.66, floor: 0x614b34, backdrop: '#231a16'},
-    lamp: {name: 'Mushroom lamp', control: 'Brightness', value: 0.82, floor: 0x812314, backdrop: '#511609', hint: 'Tap to switch the lamp · Drag to orbit'},
-    coupe: {name: 'Silver coupe', control: 'Steering', value: 0.27, floor: 0x383739, backdrop: '#aebed0', hint: 'Move to steer · Tap for headlights'},
-    pagoda: {name: 'Pagoda', control: 'Dusk', value: 0.8, floor: 0x142642, backdrop: '#142846', hint: 'Play the sunset · Tap for ripples'},
-    copper: {name: 'Copper', control: 'Roughness', value: 0.2, floor: 0x5f2816, backdrop: '#c35628', hint: 'Move the softbox · Drag to orbit'},
-    olive: {name: 'Olive tree', control: 'Gust', value: 0.46, floor: 0x605744, backdrop: '#b2b18a', hint: 'Brush the leaves · Tap for a gust'},
+    lamp: {name: 'Mushroom lamp', control: 'Brightness', value: 0.82, backdrop: '#511609', hint: 'Tap to switch the lamp · Drag to orbit'},
+    coupe: {name: 'Silver coupe', control: 'Steering', value: 0.27, backdrop: '#aebed0', hint: 'Move to steer · Tap for headlights'},
+    pagoda: {name: 'Pagoda', control: 'Dusk', value: 0.8, backdrop: '#142846', hint: 'Play the sunset · Tap for ripples'},
+    copper: {name: 'Copper', control: 'Roughness', value: 0.2, backdrop: '#c35628', hint: 'Move the softbox · Drag to orbit'},
+    olive: {name: 'Olive tree', control: 'Gust', value: 0.46, backdrop: '#b2b18a', hint: 'Brush the leaves · Tap for a gust'},
+}
+
+// How each subject's 3D set (assets.js, sets) is seen and lit.
+//   view: the camera's direction from the centre; zoom: its distance, 1 for the whole set with some air
+//   sun: its position, outside the set; frustum: the width of its shadow map, over the whole set
+//   spots: lights of the set without shadows, [from, to, color, intensity, distance, angle]
+//   gloss: how much of the studio's reflection a material shows, where all of it would wash out its colour
+export const stages = {
+    lamp: {
+        view: [0.16, 0.15, 1], zoom: 0.9, sun: [-2.1, 3.2, 2.7], frustum: 1.3, sunColor: 0xfff6ec, sunIntensity: 0.35, sky: 0.08, environment: 0.2,
+        spots: [[[-0.15, 0.21, 0.12], [-0.42, 0.1, -0.12], 0xff9a4a, 0.9, 1.2, 0.75]], // the shade's spill on the walnut
+        gloss: {'Oxblood lacquer': 0.6},
+    },
+    coupe: {
+        view: [1, 0.115, 0.66], zoom: 0.68, sun: [8, 12, 4], frustum: 9, sunColor: 0xffedd7, sunIntensity: 3, sky: 0.4, environment: 0.8,
+        spots: [1.2, -1.2].map(z => [[-0.4, 2.38, z], [-0.2, 0, z * 0.8], 0xffebce, 16, 5, 1.1]), // the canopy's two panels
+        gloss: {'Honed concrete': 0.7},
+    },
+    // its sun, sky and environment follow the Dusk slider
+    pagoda: {
+        view: [0.2, 0.2, 1], zoom: 0.9, sun: [-8, 16, -4], frustum: 24, sunColor: 0xa1bdff,
+        spots: [[[-1.5, 5, 12], [-7, 3.5, 3.5], 0xffa078, 260, 16, 0.5]], // the last sunlight on the maple
+        gloss: {'Acer palmatum': 0.4},
+    },
+    copper: {
+        view: [0.17, 0.3, 1], zoom: 1, sun: [-4, 1.44, -2.08], frustum: 1.1, sunColor: 0xffc78a, sunIntensity: 17, sky: 0.05, environment: 0.3,
+        gloss: {'Honey travertine': 0.3},
+    },
+    olive: {
+        view: [0.24, 0.22, 1], zoom: 0.98, sun: [2.5, 4.8, -4], frustum: 2.8, sunColor: 0xffd9a6, sunIntensity: 9, sky: 0.2, environment: 0.32,
+        gloss: {'Shell limestone': 0.3},
+    },
 }
 
 export function studioMotion(name, canvas, model, viewer, sky, sun, water) {
     const {SpotLight2, Vector3, Quaternion} = window.threepipe
     const {scene} = viewer
+    const stage = stages[name]
     const lamp = name === 'lamp', coupe = name === 'coupe', pagoda = name === 'pagoda'
     const olive = name === 'olive', copper = name === 'copper'
     const listeners = new AbortController()
@@ -29,6 +62,7 @@ export function studioMotion(name, canvas, model, viewer, sky, sun, water) {
         if (!part.isMesh) return
         part.castShadow = !part.material.transparent
         part.receiveShadow = true
+        if (stage.gloss[part.material.name]) part.material.envMapIntensity = stage.gloss[part.material.name]
         if (part.morphTargetInfluences) branches.push(part)
         if (/^(Port|Starboard)/.test(part.name)) {
             // The axle is in model coordinates. Rotate around the kingpin, not the scene origin.
@@ -60,18 +94,25 @@ export function studioMotion(name, canvas, model, viewer, sky, sun, water) {
             lights.push(light)
         }
     }
-    sun.shadowFrustum = pagoda ? 14 : coupe ? 5 : olive ? 1.7 : 0.85
-    sun.shadow.normalBias = sun.shadowFrustum * 0.0008
-    sun.position.set(-4, 6, 3)
-    if (olive) sun.position.set(-4, 5, -2)
-    if (coupe) sun.position.set(2, 6, 2)
-    sun.lookAt(0, pagoda ? 4 : 0, 0)
-    sun.color.set(pagoda ? 0xbacbff : olive || copper ? 0xffedca : 0xfff6ec)
+    const spill = (stage.spots || []).map(([from, to, color, intensity, distance, angle]) => {
+        const light = new SpotLight2(color, intensity, distance, angle, 0.95)
+        light.position.fromArray(from)
+        light.target.position.fromArray(to).sub(light.position)
+        model.add(light)
+        return {light, intensity}
+    })
+    sun.shadowFrustum = stage.frustum
+    sun.shadow.normalBias = stage.frustum * 0.0008
+    sun.position.fromArray(stage.sun)
+    sun.lookAt(0, 0, 0)
+    sun.color.set(stage.sunColor)
     sky.color.set(pagoda ? 0x91aeff : 0xfff8ec)
     scene.environmentRotation.y = copper ? -0.45 : coupe ? -0.34 : 0
-    scene.environmentIntensity = lamp ? 0.32 : olive ? 0.56 : coupe ? 0.83 : 0.8
-    sky.intensity = lamp ? 0.14 : 0.32
-    sun.intensity = olive ? 4.8 : lamp ? 0.32 : copper ? 3.2 : 2.4
+    if (!pagoda) {
+        scene.environmentIntensity = stage.environment
+        sky.intensity = stage.sky
+        sun.intensity = stage.sunIntensity
+    }
 
     function headlights() {
         if (glass) {
@@ -87,9 +128,10 @@ export function studioMotion(name, canvas, model, viewer, sky, sun, water) {
         if (lamp) {
             shade.emissiveIntensity = value * 6
             for (const light of lights) light.intensity = value * 0.79
+            for (const {light, intensity} of spill) light.intensity = value / 0.82 * intensity
         } else if (pagoda) {
-            scene.environmentIntensity = 0.85 - value * 0.74
-            sky.intensity = 0.85 - value * 0.78
+            scene.environmentIntensity = 0.6 - value * 0.6
+            sky.intensity = 0.8 - value * 0.8
             sun.intensity = 3.5 - value * 3.3
             lanterns.forEach((material, i) => {
                 material.emissiveIntensity = Math.min(1, Math.max(0, value * 5 - i * 0.55 - 1.4)) * 1.55

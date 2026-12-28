@@ -1,4 +1,4 @@
-// The homepage model buttons' thumbnails: each loading preview (assets.js renderPosters, transparent WebGI frames)
+// The homepage model buttons' thumbnails: each loading preview (assets.js modelPosters, transparent WebGI frames of the models on their own)
 // trimmed to the subject and fitted in a 128 px square, so the hero's buttons don't load six full-size previews.
 //
 //   npm run home:thumbnails                  writes tmp/home-thumbnails/<model>.webp
@@ -8,7 +8,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import sharp from 'sharp'
-import {posterUrl} from '../website/.vitepress/theme/home/assets.js'
+import {modelPosterUrl} from '../website/.vitepress/theme/home/assets.js'
 import {studios} from '../website/.vitepress/theme/home/studios.js'
 
 const size = 128, pad = 6
@@ -16,8 +16,8 @@ const out = path.resolve(import.meta.dirname, '../tmp/home-thumbnails')
 fs.mkdirSync(out, {recursive: true})
 
 for (const name of Object.keys(studios)) {
-    const response = await fetch(posterUrl(name))
-    if (!response.ok) throw new Error(`${posterUrl(name)}: ${response.status}`)
+    const response = await fetch(modelPosterUrl(name))
+    if (!response.ok) throw new Error(`${modelPosterUrl(name)}: ${response.status}`)
     const poster = Buffer.from(await response.arrayBuffer())
     // The courtyard preview is a whole room (opaque): a centred square of it. The studio subjects are cut out: trimmed
     // to their pixels, with a little room around them.
