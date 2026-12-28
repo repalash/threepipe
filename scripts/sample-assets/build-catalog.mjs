@@ -1345,7 +1345,7 @@ const BROWSER_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/
  * the speed depends on where it runs (30 KB/s from India, 27 MB/s from a US cloud machine).
  */
 async function* texturecan() {
-    const MAPS = {color: 'color', normal_opengl: 'normal', roughness: 'roughness', metallic: 'metalness', metalness: 'metalness', ao: 'ao',
+    const MAPS = {color: 'color', basecolor: 'color', base_color: 'color', normal_opengl: 'normal', roughness: 'roughness', metallic: 'metalness', metalness: 'metalness', ao: 'ao', ambient_occlusion: 'ao',
         height: 'height', opacity: 'opacity', emissive: 'emissive'}
     const last = Number(args.limit) > 0 ? Number(args.limit) : 2000
     let missing = 0
@@ -1353,43 +1353,55 @@ async function* texturecan() {
         const page = `${TEXTURECAN}/details/${n}/`
         const res = await fetch(page, {headers: {'User-Agent': BROWSER_UA, Accept: 'text/html'}}).catch(() => undefined)
         if (!res?.ok) { missing++; continue }
-        missing = 0
         const html = await res.text()
         const meta = k => html.match(new RegExp(`name="tex1:${k}" content="([^"]*)"`))?.[1]
         if ((meta('license') ?? '').toLowerCase() !== 'cc0') continue
         const zipPath = html.match(/href="(\/downloads\/[^"]+_1k_[^"]+\.zip)"/)?.[1]
         const fullName = meta('name') ?? `TextureCan ${n}`
         const id = zipPath?.split('/')[2]
-        if (!zipPath || !id) { failed.push({source: 'texturecan', name: String(n), error: 'no 1k zip on its page'}); continue }
+        // a number with no texture answers a page too, without a zip (so does a 3D model: lists/texturecan-models.json)
+        if (!zipPath || !id) { missing++; continue }
+        missing = 0
+        if (onlyNames && ![...onlyNames].some(o => o.startsWith(id.replace(/_/g, '-')))) continue
         const dir = path.join(args.src, 'texturecan', id)
-        let byMap
+        // the maps by folder of the zip: most have them at the top; a few have a folder for each part (an edge and a face) or
+        // for the parts and all of them together (`combined`: that one)
+        const byFolder = {}
         try {
             const zip = await download(TEXTURECAN + zipPath, path.join(dir, path.basename(zipPath)), {'User-Agent': BROWSER_UA})
             const unpacked = path.join(dir, 'unzipped')
             if (!fs.existsSync(unpacked)) unpack(zip, unpacked)
-            // <id>_<map>_1k.<ext>
-            byMap = Object.fromEntries(fs.readdirSync(unpacked).filter(f => /_1k\.(png|jpe?g)$/i.test(f))
-                .map(f => [f.slice(id.length + 1).replace(/_1k\.[a-z]+$/i, '').toLowerCase(), path.join(unpacked, f)]))
+            // <id>_<map>_1k.<ext>, a few without the _1k
+            for (const f of fs.readdirSync(unpacked, {recursive: true}).map(String)) {
+                const base = path.basename(f)
+                if (f.includes('__MACOSX') || !/\.(png|jpe?g)$/i.test(base) || !base.toLowerCase().startsWith(id.toLowerCase() + '_')) continue
+                const map = MAPS[base.slice(id.length + 1).replace(/(_1k)?\.[a-z]+$/i, '').toLowerCase()]
+                if (map) (byFolder[path.basename(path.dirname(f))] ??= {})[map] ??= path.join(unpacked, f)
+            }
         } catch (e) {
             failed.push({source: 'texturecan', name: id, error: String(e.message ?? e).slice(0, 140)})
             continue
         }
-        const used = Object.entries(MAPS).filter(([k]) => byMap[k])
-        if (!byMap.color) { failed.push({source: 'texturecan', name: id, error: 'no colour map'}); continue }
-        const mapsFolder = stageFolder(args.out, used.map(([k]) => ({path: path.basename(byMap[k]), from: byMap[k]})))
-        const urls = Object.fromEntries(used.map(([k, key]) => [key, mapsFolder.url(path.basename(byMap[k]))]))
+        const withColor = Object.entries(byFolder).filter(([, m]) => m.color)
+        const sets = byFolder.combined?.color ? [['', byFolder.combined]] : withColor.length > 1 ? withColor : withColor.map(([, m]) => ['', m])
+        if (!sets.length) { failed.push({source: 'texturecan', name: id, error: 'no colour map'}); continue }
         const label = fullName.replace(/\s*\([^)]*\)\s*$/, '')
-        const pmat = path.join(dir, `${id}.pmat`)
-        fs.writeFileSync(pmat, JSON.stringify(mapsMaterial(label, urls)))
         // its own preview is the thumbnail until our render
         const image = meta('preview-image')
         const preview = image && await download(image, path.join(dir, path.basename(new URL(image).pathname)), {'User-Agent': BROWSER_UA}).catch(() => undefined)
         const tags = (meta('tags') ?? '').split(',').map(t => t.trim().toLowerCase()).filter(Boolean)
-        yield {source: 'texturecan', kind: 'material', name: id.replace(/_/g, '-'), label, tags: [...new Set([...tags, meta('type')].filter(Boolean))],
-            license: 'CC0-1.0', authors: [{name: 'TextureCan', role: 'author', kind: 'organisation', url: TEXTURECAN}], source_url: page, links: [],
-            images: preview ? [{file: preview, label: 'TextureCan\'s preview'}] : [], sourceThumb: true,
-            file: pmat, changes: "the 1k maps of TextureCan's zip (its OpenGL normal map), as they are, and a threepipe material of them",
-            files: [{format: 'png', variant: 'maps', resolution: '1k', map_urls: urls, label: 'the maps (single files)'}]}
+        for (const [part, maps] of sets) {
+            const mapsFolder = stageFolder(args.out, Object.values(maps).map(from => ({path: path.basename(from), from})))
+            const urls = Object.fromEntries(Object.entries(maps).map(([key, from]) => [key, mapsFolder.url(path.basename(from))]))
+            const partLabel = part ? `${label} (${part})` : label, name = [id, part].filter(Boolean).join('_')
+            const pmat = path.join(dir, `${name}.pmat`)
+            fs.writeFileSync(pmat, JSON.stringify(mapsMaterial(partLabel, urls)))
+            yield {source: 'texturecan', kind: 'material', name: name.replace(/_/g, '-'), label: partLabel, tags: [...new Set([...tags, meta('type')].filter(Boolean))],
+                license: 'CC0-1.0', authors: [{name: 'TextureCan', role: 'author', kind: 'organisation', url: TEXTURECAN}], source_url: page, links: [],
+                images: preview ? [{file: preview, label: 'TextureCan\'s preview'}] : [], sourceThumb: true,
+                file: pmat, changes: "the 1k maps of TextureCan's zip (its OpenGL normal map), as they are, and a threepipe material of them",
+                files: [{format: 'png', variant: 'maps', resolution: '1k', map_urls: urls, label: 'the maps (single files)'}]}
+        }
         if (args['drop-sources']) fs.rmSync(dir, {recursive: true, force: true})
     }
 }
