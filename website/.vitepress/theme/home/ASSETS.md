@@ -107,4 +107,7 @@ Back restores the live viewer with the previous effect settings.
 
 The homepage uses three GI rays on the first frame after an update and six
 during progressive refinement and layer inspection. The tutorial keeps its
-own sample count. This never resizes the full-resolution GI buffers.
+own sample count. The GI buffers have the canvas's resolution. On a GPU that
+draws moving frames slower than 48 fps, the viewer lowers that resolution to the
+pixels it can keep up with and shows it on the Resolution slider, until a visitor
+moves the slider.

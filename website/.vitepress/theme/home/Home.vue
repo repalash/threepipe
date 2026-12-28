@@ -128,7 +128,10 @@ onBeforeUnmount(() => {
     clearTimeout(feedbackTimer)
 })
 
-watch(app, () => {canExpand.value = document.fullscreenEnabled})
+watch(app, viewer => {
+    canExpand.value = document.fullscreenEnabled
+    viewer?.autoResolution(value => { resolution.value = value })
+})
 watch([time, ready], ([value, loaded]) => { if (loaded) app.value.setTime(value) })
 watch([app, settings], ([viewer, value]) => viewer?.setEffects(value))
 watch(resolution, value => app.value?.setResolution(value))

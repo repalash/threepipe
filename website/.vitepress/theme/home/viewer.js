@@ -128,10 +128,59 @@ export async function createViewer(canvas) {
     gi.pass.denoiser.phiDepth = 0.6
     gi.pass.denoiser.phiNormal = 128
     const nativeScale = viewer.renderManager.renderScale
+
+    // The frame time grows with the pixels (GI and reflections run at full resolution), and a full window has over twice
+    // those of a small one. So the page finds the pixels this GPU can draw at a steady rate and keeps to them. The
+    // Resolution slider shows it (autoResolution's callback); a visitor who moves the slider turns this off.
+    const SLOW = 21 // ms per moving frame (under 48 fps)
+    // at least one pixel per CSS pixel, in the slider's steps of 5
+    const lowest = nativeScale > 1 ? Math.max(50, Math.ceil(20 / nativeScale) * 5) : 75
+    let percent = 100, onResolution, budget = Infinity, before, exposing = false, refit = false, done = false
+    let samples = [], judgeFrom = 0
+    /** Judge from new frames, after the ones that also allocate buffers, compile shaders or bake the ground's shadow */
+    function newSamples(wait = 0) {
+        samples = []
+        judgeFrom = Math.max(judgeFrom, performance.now() + wait)
+    }
+    function setPercent(value) {
+        percent = value
+        newSamples(200)
+        previous = undefined
+        viewer.renderManager.renderScale = nativeScale * value / 100
+        viewer.setDirty()
+    }
+    const canvasPixels = () => canvas.clientWidth * canvas.clientHeight * nativeScale ** 2 // at 100%
+    /** Sets the highest step of the slider within the budget: a smaller canvas gets a higher percentage */
+    function applyBudget() {
+        const value = Math.max(lowest, Math.min(100, Math.floor(20 * Math.sqrt(budget / canvasPixels())) * 5))
+        if (value === percent) return
+        setPercent(value)
+        onResolution(value)
+    }
+    function judge(ms) {
+        if (performance.now() - ms < judgeFrom) return
+        samples.push(ms)
+        if (samples.length < 12 || samples.reduce((sum, x) => sum + x, 0) < 400) return
+        // The mean, without the slowest few: a display shows a 20 ms frame after 17 or 33 ms, so the median says neither.
+        const steady = samples.sort((a, b) => a - b).slice(0, -2)
+        const mean = steady.reduce((sum, x) => sum + x, 0) / steady.length
+        newSamples()
+        if (before && Math.abs(mean / before.mean - 1) < 0.08) {
+            // The same rate with fewer pixels: a low-power mode or the display sets it. Go back, and leave this scene.
+            budget = before.budget
+            refit = done = true
+            return
+        }
+        before = undefined
+        if (mean <= SLOW || percent <= lowest) return
+        before = {mean, budget}
+        budget = canvasPixels() * (percent / 100) ** 2 * Math.max(0.5, 17 / mean)
+        refit = true
+    }
     function sizeReflection() {
         const source = ground.mesh.getRenderTarget()
         const target = typeof source === 'function' ? source() : source
-        const pixels = canvas.clientWidth * viewer.renderManager.renderScale
+        const pixels = canvas.clientWidth * nativeScale // not the resolution in use: a step of it keeps this target
         const size = pixels > 600 ? 1024 : 512
         target?.setSize(size, size)
     }
@@ -232,13 +281,14 @@ export async function createViewer(canvas) {
     // An opening camera move, never an idle loop. Stop as soon as the
     // visitor takes control, starts a measurement or leaves the viewport.
     const motion = window.matchMedia('(prefers-reduced-motion: no-preference)')
-    let revealFrame, inspecting, customRays
+    let revealFrame, inspecting, customRays, changing = false
     // Moving frames have no accumulated samples. Keep the full-resolution
     // buffers and spend more rays as soon as progressive refinement begins.
     // Write the uniform, as the pass does for its per-frame values: setting gi.pass.rayCount marks the viewer dirty,
     // which restarts the refinement at frame 0 and flips the count again, so a still scene never stopped rendering.
     viewer.addEventListener('preRender', () => {
-        gi.pass.uniforms.rayCount.value = customRays ?? (viewer.renderManager.frameCount === 0 && !inspecting ? 3 : 6)
+        changing = viewer.renderManager.frameCount === 0
+        gi.pass.uniforms.rayCount.value = customRays ?? (changing && !inspecting ? 3 : 6)
     })
     function stopReveal() {
         cancelAnimationFrame(revealFrame)
@@ -263,8 +313,14 @@ export async function createViewer(canvas) {
     }
     motion.addEventListener('change', syncMotion)
 
+    let shown = 0 // the canvas's CSS pixels when fit last ran
     function fit() {
         if (!model || !canvas.clientHeight || !canvas.clientWidth) return
+        if (shown !== (shown = canvasPixels())) {
+            // the window, fullscreen or the photo booth: the same pixels, not the same percentage
+            before = undefined
+            refit = true
+        }
         sizeReflection()
         // The desktop courtyard extends under the copy to catch the sun.
         // Keep the model and the comparison divider in the original viewport.
@@ -370,6 +426,12 @@ export async function createViewer(canvas) {
         setTime(studios[name].value)
         fit()
         viewer.renderEnabled = true
+        // Each scene has its own cost, so find its resolution again.
+        budget = Infinity
+        before = undefined
+        refit = true
+        done = false
+        newSamples(800)
         reveal()
         await viewer.nextFrame()
         if (!disposed && !viewer.renderEnabled) throw new Error('Could not render ' + url)
@@ -380,6 +442,11 @@ export async function createViewer(canvas) {
     const up = new Vector3(0, 1, 0)
     viewer.addEventListener('preFrame', ({deltaTime}) => {
         frameId++
+        // Here, before the frame is drawn: resizing clears the canvas, so after it the page would show a blank frame.
+        if (refit && onResolution && !onFrame && !inspecting && !exposing && canvasPixels()) {
+            refit = false
+            applyBudget()
+        }
         weather?.step(deltaTime, time)
         subject?.step(deltaTime)
         if (!onFrame) return
@@ -388,14 +455,18 @@ export async function createViewer(canvas) {
         camera.setDirty()
     })
     viewer.addEventListener('postRender', () => {
-        if (inspecting || !onFrame && !listener) return
+        if (inspecting) return
         const now = performance.now()
         const start = previous
         previous = now
         // Exclude pauses when progressive rendering settles or the tab hides.
         const consecutive = lastFrame === frameId - 1
         lastFrame = frameId
-        if (start !== undefined && consecutive && now > start) (onFrame || listener)(now - start)
+        if (start === undefined || !consecutive || now <= start) return
+        const report = onFrame || listener
+        report?.(now - start)
+        // the frames of a changing scene: a still one refines with twice the rays, and may take its time
+        if (onResolution && !done && !onFrame && !exposing && changing) judge(now - start)
     })
 
     return {
@@ -411,10 +482,15 @@ export async function createViewer(canvas) {
             settings = options
             if (!onFrame && !inspecting) applyEffects(settings)
         },
-        setResolution(percent) {
-            viewer.renderManager.renderScale = nativeScale * percent / 100
-            previous = undefined
-            viewer.setDirty()
+        /** The slider's value. One that this viewer reported itself is set already. */
+        setResolution(value) {
+            if (value === percent) return
+            onResolution = undefined
+            setPercent(value)
+        },
+        /** Lowers the resolution on a GPU that can't keep up, and reports it as the slider's percentage */
+        autoResolution(callback) {
+            onResolution = callback
         },
         setGI(intensity, rays) {
             gi.pass.intensity = intensity
@@ -429,11 +505,16 @@ export async function createViewer(canvas) {
         async photograph() {
             // Read within the render frame. The WebGL drawing buffer is not preserved.
             const id = revision
-            viewer.setDirty()
-            for (let i = 0; i < 8; i++) {
-                if (!await viewer.nextFrame() || disposed || revision !== id || !viewer.enabled) {
-                    throw new Error('Exposure interrupted')
+            exposing = true
+            try {
+                viewer.setDirty()
+                for (let i = 0; i < 8; i++) {
+                    if (!await viewer.nextFrame() || disposed || revision !== id || !viewer.enabled) {
+                        throw new Error('Exposure interrupted')
+                    }
                 }
+            } finally {
+                exposing = false
             }
             const print = document.createElement('canvas')
             print.width = canvas.width
@@ -505,7 +586,7 @@ export async function createViewer(canvas) {
             weather?.dispose()
             subject?.dispose()
             viewer.renderManager.removeEventListener('resize', fit)
-            listener = onFrame = undefined
+            listener = onFrame = onResolution = undefined
             spots.clear()
             emitters.clear()
             ground.material.map?.dispose()
