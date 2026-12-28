@@ -10,7 +10,7 @@ export function islands(like: MadeLike): Made {
     const rim = (a: number) => 183 + 13 * Math.sin(2 * a + turn) + 8 * Math.cos(3 * a - turn)
     const isles = Array.from({length: 4}, (_, i) => {
         const a = turn + i * Math.PI / 2 + r.range(-0.09, 0.09)
-        return {a, radius: r.range(82, 96), tail: r.range(16, 64), peak: r.range(13, 26), bend: r.range(-0.38, 0.38), fingers: Array.from({length: 5}, (unused, k) => [k * 31 - 81 + r.range(-9, 9), r.range(59, 97), r.range(16, 32)])}
+        return {a, radius: r.range(82, 96), tail: r.range(16, 64), peak: r.range(13, 26), bend: r.range(-0.38, 0.38), fingers: Array.from({length: 5}, (_finger, k) => [k * 31 - 81 + r.range(-9, 9), r.range(59, 97), r.range(16, 32)])}
     })
     const starts = [0, 2, 1, 3].map(i => {
         const {a} = isles[i]
