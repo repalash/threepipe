@@ -5019,8 +5019,8 @@
    "name": "Menu panel",
    "kind": "panel",
    "from": "table",
-   "says": "Begin again.",
-   "see": "The button that begins the game again.",
+   "says": "What one does with the game itself: a new one, the games kept, the settings, the guide.",
+   "see": "The button, with all it opens.",
    "made": [
     {
      "item": "panel-colour"
@@ -5034,7 +5034,7 @@
    ],
    "code": {
     "type": "Panel",
-    "is": "A button",
+    "is": "Buttons",
     "file": "items/interface.ts"
    }
   },
@@ -5115,6 +5115,9 @@
     },
     {
      "item": "winning-rule"
+    },
+    {
+     "item": "saving-rule"
     }
    ],
    "code": {
@@ -5165,6 +5168,15 @@
     },
     {
      "item": "ending-panel"
+    },
+    {
+     "item": "saves-panel"
+    },
+    {
+     "item": "settings-panel"
+    },
+    {
+     "item": "guide-panel"
     }
    ],
    "code": {
@@ -11733,17 +11745,28 @@
    "id": "saving-rule",
    "name": "Saving rule",
    "kind": "rule",
-   "from": "later",
+   "from": "table",
    "says": "How a game is kept.",
    "steps": [
-    "Everything is written down: the land, who is where and does what, the stores.",
-    "Read again, it goes on exactly as it would have."
+    "Everything is written down: the land, who is where and does what, the stores, the hour and the season.",
+    "Read again, it goes on exactly as it would have.",
+    "Every {every} minutes the game is kept by itself, and when one leaves the page."
    ],
    "code": {
     "type": "Rule",
     "is": "The state as text",
     "object": "saveWorld",
     "file": "sim/save.ts"
+   },
+   "settings": {
+    "every": {
+     "value": 3,
+     "min": 1,
+     "max": 30,
+     "step": 1,
+     "label": "Kept by itself every",
+     "unit": "min"
+    }
    }
   },
   {
@@ -11850,9 +11873,9 @@
    "id": "saves-panel",
    "name": "Saves panel",
    "kind": "panel",
-   "from": "later",
+   "from": "table",
    "says": "The games kept, here and on the server.",
-   "see": "It is still in the older game only. It comes with its rules.",
+   "see": "The places a game can be kept in, here and on the server.",
    "made": [
     {
      "item": "panel-colour"
@@ -11867,17 +11890,42 @@
    "code": {
     "type": "Panel",
     "is": "A part of the page",
-    "object": "CLOUD_SLOTS",
-    "file": "ui/menus.ts"
+    "object": "_saves",
+    "file": "items/sheets.ts"
+   }
+  },
+  {
+   "id": "settings-panel",
+   "name": "Settings panel",
+   "kind": "panel",
+   "from": "table",
+   "says": "How loud the game is, how much moves, how fast time goes.",
+   "see": "The settings a player has.",
+   "made": [
+    {
+     "item": "panel-colour"
+    },
+    {
+     "item": "panel-shape"
+    },
+    {
+     "item": "icon-shape"
+    }
+   ],
+   "code": {
+    "type": "Panel",
+    "is": "A part of the page",
+    "object": "_settings",
+    "file": "items/sheets.ts"
    }
   },
   {
    "id": "guide-panel",
    "name": "Guide panel",
    "kind": "panel",
-   "from": "later",
+   "from": "table",
    "says": "The first steps, one after another, each shown where it is.",
-   "see": "It is still in the older game only. It comes with its rules.",
+   "see": "One of the steps of the guide.",
    "made": [
     {
      "item": "panel-colour"
@@ -11892,8 +11940,8 @@
    "code": {
     "type": "Panel",
     "is": "A part of the page",
-    "object": "steps",
-    "file": "ui/tutorial.ts"
+    "object": "Guide",
+    "file": "items/guide.ts"
    }
   },
   {
@@ -11925,7 +11973,7 @@
    "id": "chopping-sound",
    "name": "Chopping sound",
    "kind": "sound",
-   "from": "later",
+   "from": "table",
    "says": "An axe in a tree.",
    "code": {
     "type": "Sound",
@@ -11938,7 +11986,7 @@
    "id": "mining-sound",
    "name": "Mining sound",
    "kind": "sound",
-   "from": "later",
+   "from": "table",
    "says": "A pick on rock.",
    "code": {
     "type": "Sound",
@@ -11951,7 +11999,7 @@
    "id": "hammer-sound",
    "name": "Hammer sound",
    "kind": "sound",
-   "from": "later",
+   "from": "table",
    "says": "Someone building.",
    "code": {
     "type": "Sound",
@@ -11964,7 +12012,7 @@
    "id": "rustling-sound",
    "name": "Rustling sound",
    "kind": "sound",
-   "from": "later",
+   "from": "table",
    "says": "Berries picked, grain cut.",
    "code": {
     "type": "Sound",
@@ -11977,7 +12025,7 @@
    "id": "falling-tree-sound",
    "name": "Falling tree sound",
    "kind": "sound",
-   "from": "later",
+   "from": "table",
    "says": "A tree coming down.",
    "code": {
     "type": "Sound",
@@ -11990,7 +12038,7 @@
    "id": "blade-sound",
    "name": "Blade sound",
    "kind": "sound",
-   "from": "later",
+   "from": "table",
    "says": "Metal on metal.",
    "code": {
     "type": "Sound",
@@ -12003,7 +12051,7 @@
    "id": "ram-sound",
    "name": "Ram sound",
    "kind": "sound",
-   "from": "later",
+   "from": "table",
    "says": "The ram against a wall.",
    "code": {
     "type": "Sound",
@@ -12016,7 +12064,7 @@
    "id": "bow-sound",
    "name": "Bow sound",
    "kind": "sound",
-   "from": "later",
+   "from": "table",
    "says": "An arrow let go.",
    "code": {
     "type": "Sound",
@@ -12029,7 +12077,7 @@
    "id": "throwing-sound",
    "name": "Throwing sound",
    "kind": "sound",
-   "from": "later",
+   "from": "table",
    "says": "A stone let go.",
    "code": {
     "type": "Sound",
@@ -12042,7 +12090,7 @@
    "id": "wall-hit-sound",
    "name": "Wall hit sound",
    "kind": "sound",
-   "from": "later",
+   "from": "table",
    "says": "A blow on a building.",
    "code": {
     "type": "Sound",
@@ -12055,7 +12103,7 @@
    "id": "fallen-sound",
    "name": "Fallen sound",
    "kind": "sound",
-   "from": "later",
+   "from": "table",
    "says": "Someone falls.",
    "code": {
     "type": "Sound",
@@ -12068,7 +12116,7 @@
    "id": "collapse-sound",
    "name": "Collapse sound",
    "kind": "sound",
-   "from": "later",
+   "from": "table",
    "says": "A building comes down.",
    "code": {
     "type": "Sound",
@@ -12081,7 +12129,7 @@
    "id": "placing-sound",
    "name": "Placing sound",
    "kind": "sound",
-   "from": "later",
+   "from": "table",
    "says": "A building put down on the land.",
    "code": {
     "type": "Sound",
@@ -12094,7 +12142,7 @@
    "id": "finished-sound",
    "name": "Finished sound",
    "kind": "sound",
-   "from": "later",
+   "from": "table",
    "says": "A building is finished.",
    "code": {
     "type": "Sound",
@@ -12107,7 +12155,7 @@
    "id": "newcomer-sound",
    "name": "Newcomer sound",
    "kind": "sound",
-   "from": "later",
+   "from": "table",
    "says": "Someone new comes out.",
    "code": {
     "type": "Sound",
@@ -12120,7 +12168,7 @@
    "id": "learned-sound",
    "name": "Learned sound",
    "kind": "sound",
-   "from": "later",
+   "from": "table",
    "says": "Something new is learned.",
    "code": {
     "type": "Sound",
@@ -12133,7 +12181,7 @@
    "id": "new-age-sound",
    "name": "New age sound",
    "kind": "sound",
-   "from": "later",
+   "from": "table",
    "says": "The town has reached a new age.",
    "code": {
     "type": "Sound",
@@ -12146,7 +12194,7 @@
    "id": "horn-sound",
    "name": "Horn sound",
    "kind": "sound",
-   "from": "later",
+   "from": "table",
    "says": "You are under attack.",
    "code": {
     "type": "Sound",
@@ -12159,7 +12207,7 @@
    "id": "picking-sound",
    "name": "Picking sound",
    "kind": "sound",
-   "from": "later",
+   "from": "table",
    "says": "Someone is picked.",
    "code": {
     "type": "Sound",
@@ -12172,7 +12220,7 @@
    "id": "sending-sound",
    "name": "Sending sound",
    "kind": "sound",
-   "from": "later",
+   "from": "table",
    "says": "They are sent somewhere.",
    "code": {
     "type": "Sound",
@@ -12185,7 +12233,7 @@
    "id": "attack-sound",
    "name": "Attack sound",
    "kind": "sound",
-   "from": "later",
+   "from": "table",
    "says": "They are sent to fight.",
    "code": {
     "type": "Sound",
@@ -12198,7 +12246,7 @@
    "id": "refusal-sound",
    "name": "Refusal sound",
    "kind": "sound",
-   "from": "later",
+   "from": "table",
    "says": "That cannot be done.",
    "code": {
     "type": "Sound",
@@ -12211,7 +12259,7 @@
    "id": "button-sound",
    "name": "Button sound",
    "kind": "sound",
-   "from": "later",
+   "from": "table",
    "says": "A button is pressed.",
    "code": {
     "type": "Sound",
@@ -12221,10 +12269,49 @@
    }
   },
   {
+   "id": "laying-sound",
+   "name": "Laying sound",
+   "kind": "sound",
+   "from": "table",
+   "says": "A stone or a beam laid on another, as a building goes up.",
+   "code": {
+    "type": "Sound",
+    "is": "Made as it is played: tones and bursts of noise",
+    "object": "case 'stone'",
+    "file": "audio.ts"
+   }
+  },
+  {
+   "id": "landing-sound",
+   "name": "Landing sound",
+   "kind": "sound",
+   "from": "table",
+   "says": "A building let go of, coming down on its ground.",
+   "code": {
+    "type": "Sound",
+    "is": "Made as it is played: tones and bursts of noise",
+    "object": "case 'land'",
+    "file": "audio.ts"
+   }
+  },
+  {
+   "id": "lifting-sound",
+   "name": "Lifting sound",
+   "kind": "sound",
+   "from": "table",
+   "says": "A building taken up in the hand.",
+   "code": {
+    "type": "Sound",
+    "is": "Made as it is played: tones and bursts of noise",
+    "object": "case 'lift'",
+    "file": "audio.ts"
+   }
+  },
+  {
    "id": "voice-sound",
    "name": "Voice sound",
    "kind": "sound",
-   "from": "later",
+   "from": "table",
    "says": "They answer: a murmur when picked, an “aye” when sent, a shout for a fight. No words.",
    "settings": {
     "shown": {
@@ -12248,7 +12335,7 @@
    "id": "outdoor-sound",
    "name": "Outdoor sound",
    "kind": "sound",
-   "from": "later",
+   "from": "table",
    "says": "Wind and birds by day, crickets by night, all the time.",
    "settings": {
     "shown": {

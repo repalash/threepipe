@@ -135,6 +135,8 @@ export class Buildings {
     private _ghostOf = ''
     private _plate = new Mesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new UnlitMaterial({color: '#4ade80', transparent: true, opacity: 0.4, depthWrite: false}) as any)
     private _busy = false
+    /** something is heard there: a stone laid, a building that lands, one taken up (sounds.ts) */
+    heard: (id: 'laying-sound' | 'landing-sound' | 'lifting-sound', x: number, z: number) => void = () => { /* the page's */ }
     private _was = new Map<number, [string, Model]>()
     /** something is there to be drawn that was not */
     changed: () => void = () => { /* the page's */ }
@@ -189,7 +191,9 @@ export class Buildings {
             s.it.at(s.k)
             moves = true
             const c = Math.cos(s.holder.rotation.y), q = Math.sin(s.holder.rotation.y), {x, y, z} = s.holder.position
-            for (const l of s.it.between(was, s.k)) if (l.wide > 0.25 && Math.random() < 0.3) this.dust.add(x + c * l.x + q * l.z, y + l.y + 0.05, z - q * l.x + c * l.z, 0.08 + Math.min(0.22, l.wide * 0.1), (Math.random() - 0.5) * 0.9, (Math.random() - 0.5) * 0.9, '#f3e6cd', {life: 0.42, vy: 0.3})
+            const laid = s.it.between(was, s.k)
+            if (laid.length) this.heard('laying-sound', x, z)
+            for (const l of laid) if (l.wide > 0.25 && Math.random() < 0.3) this.dust.add(x + c * l.x + q * l.z, y + l.y + 0.05, z - q * l.x + c * l.z, 0.08 + Math.min(0.22, l.wide * 0.1), (Math.random() - 0.5) * 0.9, (Math.random() - 0.5) * 0.9, '#f3e6cd', {life: 0.42, vy: 0.3})
             // (it stands: from now on it is drawn with the others)
             if (s.k >= 1) { this._end(id); this.changed() }
         }
@@ -267,7 +271,7 @@ export class Buildings {
         const held = new Held(this._height)
         for (const c of g.root.children) held.root.add(c.clone())
         held.take(x, z)
-        held.down(h.x, h.z, () => this.dust.ring(h.x, this._height(h.x, h.z), h.z, h.wide, h.deep, 0, 0.8))
+        held.down(h.x, h.z, () => { this.heard('landing-sound', h.x, h.z); this.dust.ring(h.x, this._height(h.x, h.z), h.z, h.wide, h.deep, 0, 0.8) })
         this.root.add(held.root)
         this._drops.push({held, age: 0})
         return true
@@ -284,7 +288,7 @@ export class Buildings {
             g.root.clear()
             if (model) for (const p of stage(model, STEPS, how)) { const m = new Mesh(p.geometry, p.material as PhysicalMaterial); m.castShadow = true; m.userData.__keepShadowDef = true; m.name = 'Ghost'; g.root.add(m) }
         }
-        if (g.state === 'held') g.to(fit.x, fit.z); else g.take(fit.x, fit.z)
+        if (g.state === 'held') g.to(fit.x, fit.z); else { g.take(fit.x, fit.z); this.heard('lifting-sound', fit.x, fit.z) }
         for (const c of g.root.children) c.rotation.y = -rot * Math.PI / 2
     }
     /** where the light of those that stand falls in the evening */

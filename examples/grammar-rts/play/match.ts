@@ -322,7 +322,10 @@ export class Match {
         if (kind === 'scout') u.turn = k * 2 % r.length
     }
     seen(x: number, z: number): boolean { const n = this.world.map.w, c = (v: number) => Math.max(0, Math.min(n - 1, Math.floor((v + this._half) / TILE))); return !!this.world.players[0].explored[c(z) * n + c(x)] }
-    say(what: string) { this.state.said = what; this.state.saidAt = this.state.time }
+    /** something worth knowing; and something that cannot be done */
+    tell(what: string) { this.state.said = what; this.state.saidAt = this.state.time }
+    say(what: string) { this.tell(what); this.refused() }
+    refused: () => void = () => { /* the page's */ }
 
     // ── what the player does
     /** picking-rule: these are the ones spoken to; none: nobody is */
@@ -521,24 +524,24 @@ export class Match {
         this._show(dt)
     }
     private _heard(e: GameEvent) {
-        if (e.e === 'trained' && e.owner === 0) this.say(`A new ${KIND_OF(e.type).replace(/-/g, ' ')} has come out${isSoldier(KIND_OF(e.type)) ? '' : ' of the town centre'}.`)
+        if (e.e === 'trained' && e.owner === 0) this.tell(`A new ${KIND_OF(e.type).replace(/-/g, ' ')} has come out${isSoldier(KIND_OF(e.type)) ? '' : ' of the town centre'}.`)
         else if (e.e === 'death') {
             const w = this.world, h = this._half, x = e.x - h, z = e.z - h, was = this._people.get(e.id) ?? {angle: e.angle, gone: 0}
             if (e.owner === 0 || w.players[0].visible[Math.floor(e.z / TILE) * w.map.w + Math.floor(e.x / TILE)]) this.state.fallen.push({id: e.id, kind: KIND_OF(e.type), job: null, at: null, idle: false, carrying: null, work: null, why: '', since: 0, health: 0, foe: e.owner !== 0, owner: e.owner, colour: this.colourOf(e.owner), age: w.players[e.owner].age, doing: 'stand', ...was, x, z, hitAt: w.time})
-        } else if (e.e === 'attacked' && e.owner === 0) { this.state.alarm = {x: e.x - this._half, z: e.z - this._half, at: this.world.time}; this.say('We are under attack!') } else if (e.e === 'outlaws') this.say(e.n ? 'Outlaws have come out of the wilds.' : this._defended() ? 'Outlaws have been seen in the wilds.' : 'Outlaws have been seen in the wilds. Build a training yard and train soldiers: they come in two minutes.')
+        } else if (e.e === 'attacked' && e.owner === 0) { this.state.alarm = {x: e.x - this._half, z: e.z - this._half, at: this.world.time}; this.tell('We are under attack!') } else if (e.e === 'outlaws') this.tell(e.n ? 'Outlaws have come out of the wilds.' : this._defended() ? 'Outlaws have been seen in the wilds.' : 'Outlaws have been seen in the wilds. Build a training yard and train soldiers: they come in two minutes.')
         else if (e.e === 'destroyed' && e.owner === 0 && this.world.players[0].alive) {
-            if (!this._mine) this.say(`The ${this.nameOf(e.type)} has fallen.`)
+            if (!this._mine) this.tell(`The ${this.nameOf(e.type)} has fallen.`)
             this._mine = false
-        } else if (e.e === 'none' && this._mineIs(e.id)) this.say(`There is no more ${e.res} near.`)
-        else if (e.e === 'built' && !e.owner) this.say(`The ${this.nameOf(e.type)} is finished.`)
-        else if (e.e === 'victory' || e.e === 'defeated' && e.owner === 0) { if (!this.state.over) { const won = e.e === 'victory' && e.owner === 0; this.state.over = {won, how: this._yielded ? 'resigned' : e.e === 'victory' ? e.how : 'conquest', at: this.world.time}; this.say(won ? 'You have won.' : 'Your town has fallen.') } } else if (e.e === 'defeated') this.say(`${this.world.players[e.owner].name} has fallen.`)
-        else if (e.e === 'resigned' && e.owner) this.say(`${this.world.players[e.owner].name} gives up.`)
-        else if (e.e === 'lit' && !this.world.options.peace) this.say(e.owner ? `The lantern spire of ${this.world.players[e.owner].name} is lit. Bring it down before it is too late.` : 'Your lantern spire is lit. Keep it standing.')
-        else if (e.e === 'age' && e.owner) this.say(`${this.world.players[e.owner].name} has reached the ${AGES[e.age]} age.`)
-        else if (e.e === 'age') { this._agedAt = this.world.time; this.say(`The ${AGES[e.age]} age has begun.`) } else if (e.e === 'researched' && !e.owner) this.say(`Learned: ${TECH_OF[e.tech].replace(/-technology$/, '').replace(/-/g, ' ')}.`)
-        else if (e.e === 'fallow' && !e.owner) this.say('A field lies empty: there is not enough wood to sow it.')
-        else if (e.e === 'blocked' && this._mineIs(e.id)) this.say('There is no way there.')
-        else if (e.e === 'full' && this._mineIs(e.id)) this.say(this._hall ? 'Their hands are full, and they do not know where to bring it: the Delivery rule is in scratch.' : 'Their hands are full, and there is no town centre to bring it to.')
+        } else if (e.e === 'none' && this._mineIs(e.id)) this.tell(`There is no more ${e.res} near.`)
+        else if (e.e === 'built' && !e.owner) this.tell(`The ${this.nameOf(e.type)} is finished.`)
+        else if (e.e === 'victory' || e.e === 'defeated' && e.owner === 0) { if (!this.state.over) { const won = e.e === 'victory' && e.owner === 0; this.state.over = {won, how: this._yielded ? 'resigned' : e.e === 'victory' ? e.how : 'conquest', at: this.world.time}; this.tell(won ? 'You have won.' : 'Your town has fallen.') } } else if (e.e === 'defeated') this.tell(`${this.world.players[e.owner].name} has fallen.`)
+        else if (e.e === 'resigned' && e.owner) this.tell(`${this.world.players[e.owner].name} gives up.`)
+        else if (e.e === 'lit' && !this.world.options.peace) this.tell(e.owner ? `The lantern spire of ${this.world.players[e.owner].name} is lit. Bring it down before it is too late.` : 'Your lantern spire is lit. Keep it standing.')
+        else if (e.e === 'age' && e.owner) this.tell(`${this.world.players[e.owner].name} has reached the ${AGES[e.age]} age.`)
+        else if (e.e === 'age') { this._agedAt = this.world.time; this.tell(`The ${AGES[e.age]} age has begun.`) } else if (e.e === 'researched' && !e.owner) this.tell(`Learned: ${TECH_OF[e.tech].replace(/-technology$/, '').replace(/-/g, ' ')}.`)
+        else if (e.e === 'fallow' && !e.owner) this.tell('A field lies empty: there is not enough wood to sow it.')
+        else if (e.e === 'blocked' && this._mineIs(e.id)) this.tell('There is no way there.')
+        else if (e.e === 'full' && this._mineIs(e.id)) this.tell(this._hall ? 'Their hands are full, and they do not know where to bring it: the Delivery rule is in scratch.' : 'Their hands are full, and there is no town centre to bring it to.')
     }
     private _defended() { return this.state.people.some(p => isSoldier(p.kind)) }
     private _mineIs(id: number) { return this.world.units.get(id)?.owner === 0 }

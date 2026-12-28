@@ -1,5 +1,4 @@
 import {Color, type Material, Matrix4, Mesh, Object3D, PhysicalMaterial, type ThreeViewer} from 'threepipe'
-import {Audio, type Sound} from '../audio.js'
 import {crowns} from '../board/crowns.js'
 import {dress} from '../board/dress.js'
 import {type People, type Person, villager} from '../field/people.js'
@@ -159,21 +158,3 @@ export function olderIdle(t: Table, id: string, key: string): string | null {
     if (key === 'people' && (plan === 'market' && age < 2 || plan === 'town-wall' && age === 0 || plan === 'farm-field' && age > 1)) return `A ${name} of this age is the same for all peoples`
     return null
 }
-
-// ── sounds, made as they are played (audio.ts)
-const SOUNDS: Record<string, Sound> = {
-    'chopping-sound': 'chop', 'mining-sound': 'mine', 'hammer-sound': 'hammer', 'rustling-sound': 'rustle', 'falling-tree-sound': 'fell', 'blade-sound': 'clash', 'ram-sound': 'ram', 'bow-sound': 'bow', 'throwing-sound': 'throw', 'wall-hit-sound': 'hit-building', 'fallen-sound': 'death',
-    'collapse-sound': 'collapse', 'placing-sound': 'place', 'finished-sound': 'build-done', 'newcomer-sound': 'trained', 'learned-sound': 'tech', 'new-age-sound': 'age', 'horn-sound': 'alert', 'picking-sound': 'select', 'sending-sound': 'order', 'attack-sound': 'order-attack', 'refusal-sound': 'error', 'button-sound': 'click',
-}
-let audio: Audio | undefined, quiet = 0
-/** Plays the sound of an item (on a press: browsers let nothing be heard before) */
-export async function playSound(t: Table, id: string) {
-    const a = audio ??= new Audio(), outdoors = id === 'outdoor-sound'
-    a.unlock()
-    if (a.ctx?.state === 'suspended') await a.ctx.resume()
-    a.setVolumes(0.8, 0.9, outdoors ? 1 : 0)
-    clearTimeout(quiet)
-    if (outdoors) { a.setNight(t.choice(id, 'shown') === 'night' ? 1 : 0); quiet = window.setTimeout(() => a.setVolumes(0.8, 0.9, 0), 12000) } else if (id === 'voice-sound') a.voice(t.choice(id, 'shown') as 'select')
-    else a.play(SOUNDS[id])
-}
-export const SOUND_IDS = [...Object.keys(SOUNDS), 'voice-sound', 'outdoor-sound']

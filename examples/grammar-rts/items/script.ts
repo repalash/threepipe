@@ -11,7 +11,9 @@ import {Blend} from './blend.js'
 import {HALL_GRAMMAR} from './hall.js'
 import {Handles} from './handles.js'
 import {AS_MADE, idleNow, release, rulesOf} from './homes.js'
-import {olderIdle, olderIn, playSound, SOUND_IDS} from './older.js'
+import {type Kept, Keeper, type Slot} from './keep.js'
+import {olderIdle, olderIn} from './older.js'
+import {SOUND_IDS, Sounds} from './sounds.js'
 import {Interface, type PanelId, PANELS} from './interface.js'
 import {Pace} from './pace.js'
 import {layoutNow, PLOT_GRAMMAR} from './plot.js'
@@ -23,7 +25,7 @@ import {seenBox} from './names.js'
 import {Weather} from './weather.js'
 import {Orbit} from './orbit.js'
 import {hold, plotLike, preview, type Shown, spot} from './preview.js'
-import {BUILT, type Fit, isSoldier, ITEM_OF} from '../play/match.js'
+import {AGE_ITEMS, BUILT, type Fit, isSoldier, ITEM_OF} from '../play/match.js'
 import type {BuildingType} from '../sim/defs.js'
 import {faceRot} from '../sim/world.js'
 import {readJson, writeJson} from '../storage.js'
@@ -89,7 +91,10 @@ async function init() {
         }
         // (what moves: a new picture each time, its shadows too)
         if (tick || !orbit.on && !paperOn && game.further(now)) { viewer.renderManager.resetShadows(); viewer.setDirty(); pace.moved(now) }
-        if (inGame && now - drawnAt > 180) { drawnAt = now; face.draw() }
+        if (inGame && now - drawnAt > 180) { drawnAt = now; face.draw(); keepBy(now) }
+        if (!begun) return
+        sounds.outdoors(inGame && !game.paused && !document.hidden, field.time.hour)
+        face.guide.show(inGame && !face.sheet)
     })
     // while a slider moves the item alone follows; the field, which can take a while, when it is let go. The light and the
     // lens cost nothing: at once
@@ -111,6 +116,10 @@ async function init() {
     // ── the big view: just the item, or the game with all that is out of scratch
     const game = new Game(viewer, field, table, i => stage(i))
     let drawnAt = 0, paperOn = false, inGame = false
+    const sounds = new Sounds(table, id => game.has(id), () => ({x: controls.goal.x, z: controls.goal.z, d: controls.goal.dist})), keeper = new Keeper(store)
+    game.play.heard = (e, metres) => { if (inGame) sounds.heard(e, metres, game.play) }
+    game.play.refused = () => sounds.play('refusal-sound')
+    game.town.heard = (id, x, z) => { if (inGame) sounds.play(id, x, z, id === 'laying-sound' ? 0.4 : 0.8) }
     /** those with no shape to see: a rule is read, a panel is a piece of the page */
     const onPaper = (i: Item) => ['rule', 'panel', 'technology', 'sound'].includes(i.kind) || ['panel-colour', 'panel-shape', 'icon-shape', 'game-rules', 'game-interface'].includes(i.id)
     const face = new Interface(game.play, table, {
@@ -125,25 +134,42 @@ async function init() {
         },
         view: () => ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).flatMap(([a, b]) => { const p = field.under(a, b) ?? field.under(a, b * 0.4); return p ? [[p.x, p.z] as [number, number]] : [] }),
         look: (x, z) => { controls.touched = true; controls.flyTo({x, z}) },
-        begin: n => void newGame(n), canFight: () => game.canFight, has: id => game.has(id), covered: on => { game.paused = on; if (on && innerWidth < 1000) document.body.classList.add('bare') },
+        begin: async n => newGame(n), keeper, sounds, keep: async s => keepGame(s), goOn: async s => { const k = await keeper.get(s); await newGame(k.chosen, k) },
+        speed: v => { if (v) game.speed = v; return game.speed }, camera: () => ({x: controls.goal.x, z: controls.goal.z, dist: controls.goal.dist}), minute: () => table.number('raiding-rule', 'first'), shop: () => false,
+        dot: (x, up, z) => { const v = new Vector3(x, field.land.height(x, z) + up, z).project(cam as any); return v.z > 1 ? null : [(v.x + 1) / 2 * canvas.clientWidth, (1 - v.y) / 2 * canvas.clientHeight] },
+        canFight: () => game.canFight, has: id => game.has(id), covered: on => { game.paused = on; if (on && innerWidth < 1000) document.body.classList.add('bare') },
         place: type => chooseSite(type), placing: () => site && {type: site.type, fit: site.fit}, turn: () => turnSite(), here: () => buildHere(), soldiers: () => { const p = game.play; p.pick(p.state.people.filter(u => isSoldier(u.kind)).map(u => u.id)) },
         on: rule => game.has(rule), seen: (x, z) => game.play.seen(x, z), playerColour: () => table.colour('coat-fabric', 'player'),
     })
     el('stage').append(face.root)
     /** a game with what was chosen: the cards out of the way, the camera at the new town */
-    const newGame = async(n: NewGame) => {
+    const newGame = async(n: NewGame, old?: Kept) => {
         chooseSite(null)
         controls.touched = false
         if (at.id !== 'gablecrown') go(table.get('gablecrown'))
         look(false)
         document.body.classList.add('bare')
-        await inIt(true, () => game.start(n))
+        // (the page may be putting the game together still: one after the other)
+        await inIt(true, async() => game.start(n, old?.game))
         face.forget()
-        toTown()
+        if (old) { weather.now = [old.hour, old.season]; settled = String(game.home); controls.flyTo(old.look, true) } else { weather.now = [game.has('day-movement') ? table.number('day-movement', 'hour') : 11, game.has('year-movement') ? table.number('year-movement', 'season') : 1.6]; toTown() }
+        keptAt = game.play.state.time
         looked = ''
         viewer.renderManager.resetShadows()
         viewer.setDirty()
     }
+    /** the game written down in a place; what it is called there says how far it is */
+    const keepGame = async(s: Pick<Slot, 'id' | 'far'>) => {
+        const p = game.play, {state} = p, c = game.chosen ?? {battle: false, people: 'lowland', rivals: 1, level: 'normal', land: table.choice('made-map', 'land'), seed: table.number('made-map', 'seed'), known: false}, [hour, season] = weather.now, {x, z, dist} = controls.goal
+        await keeper.put(s, `${Math.max(1, Math.round(state.time / 60))} min, ${table.get(AGE_ITEMS[state.age]).name}, ${state.rivals.length ? 'against ' + state.rivals.map(r => r.name).join(', ') : 'a peaceful town'}`, {v: 1, chosen: c, game: p.save(), hour, season, look: {x, z, dist}})
+    }
+    /** kept by itself: only a game one has begun, every few minutes and when the page is left */
+    let keptAt = 0
+    const worth = () => !!game.chosen && game.has('saving-rule') && !game.play.state.over && game.play.state.time - keptAt > 5
+    const byItself = () => { keptAt = game.play.state.time; keepGame({id: 'auto', far: false}).catch(e => game.play.tell((e as Error).message)) }
+    const keepBy = (_now: number) => { if (worth() && game.play.state.time - keptAt > table.number('saving-rule', 'every') * 60) byItself() }
+    document.addEventListener('visibilitychange', () => { if (document.hidden && worth()) byItself() })
+    addEventListener('pagehide', () => { if (worth()) byItself() })
     /** the camera to one's own town */
     const toTown = () => { const c = game.play.state.town; if (!c) return; settled = String(game.home); controls.flyTo({x: c.x, z: c.z - 6, dist: phone ? 95 : 74, yaw: 34.4 * Math.PI / 180, pitch: 38 * Math.PI / 180}, true) }
     // ── a number changed, by a scale or by a grip: kept, its scales moved, and the picture after it. 50 steps to go back
@@ -219,7 +245,7 @@ async function init() {
         const only: PanelId[] = !paperOn ? [] : at.kind === 'panel' ? PANELS.filter(p => p === at.id) : at.id === 'game-interface' ? [...PANELS] : at.id === 'panel-colour' || at.id === 'panel-shape' ? ['stock-panel', 'picked-panel', 'order-panel'] : []
         face.show(only, true)
         if (at.kind === 'rule' || at.kind === 'technology') box.replaceChildren(make('div', 'steps card-steps', make('h2', '', at.name), steps(at)))
-        else if (at.kind === 'sound') { const b = make('button', 'show', 'Play it') as HTMLButtonElement; b.disabled = !SOUND_IDS.includes(at.id); b.onclick = () => void playSound(table, at.id); box.replaceChildren(make('div', 'steps card-steps', make('h2', '', at.name), make('p', '', at.says), b)) } else if (at.kind === 'panel' && at.from === 'later') box.replaceChildren(make('div', 'steps card-steps', make('h2', '', at.name), make('p', '', at.says), make('p', '', at.see!)))
+        else if (at.kind === 'sound') { const b = make('button', 'show', 'Play it') as HTMLButtonElement; b.disabled = !SOUND_IDS.includes(at.id); b.onclick = () => void sounds.alone(at.id); box.replaceChildren(make('div', 'steps card-steps', make('h2', '', at.name), make('p', '', at.says), b)) } else if (at.kind === 'panel' && at.from === 'later') box.replaceChildren(make('div', 'steps card-steps', make('h2', '', at.name), make('p', '', at.says), make('p', '', at.see!)))
         else if (at.id === 'game-rules') box.replaceChildren(make('div', 'steps card-steps', make('h2', '', 'The rules'), make('ol', '', ...at.made!.map(m => { const i = table.get(m.item), b = make('button', `chip ${stage(i)}`, i.name); b.onclick = () => go(i); return make('li', '', b, ' ' + i.says) }))))
         else if (at.id === 'icon-shape') { const b = make('div', 'big-icon'); b.innerHTML = icon(table.choice('icon-shape', 'shown')); (b.firstElementChild as SVGElement).style.strokeWidth = String(table.number('icon-shape', 'line')); b.style.color = table.colour('panel-colour', 'ink'); b.style.background = table.colour('panel-colour', 'paper'); box.replaceChildren(b, make('p', '', `In the game: ${table.number('icon-shape', 'size')} px`)) } else box.replaceChildren()
     }
@@ -271,7 +297,7 @@ async function init() {
         field.ground.root.visible = !on
         game.root.visible = !on
         if (on) field.grass.root.visible = field.grains.root.visible = marker.visible = false
-        else void inIt(all).then(() => { if (settled !== String(game.home) && !controls.touched && !orbit.on) place(); if (settled !== String(game.home)) face.forget(); settled = String(game.home); field.ground.root.visible = !orbit.on; looked = ''; viewer.renderManager.resetShadows(); viewer.setDirty() })
+        else void inIt(all).then(() => { if (settled !== String(game.home) && !controls.touched && !orbit.on) place(); if (settled !== String(game.home)) face.forget(); settled = String(game.home); if (inGame && at.id === 'gablecrown' && !greeted && !game.chosen && game.has('start-panel')) { greeted = true; face.open('start-panel') } field.ground.root.visible = !orbit.on; looked = ''; viewer.renderManager.resetShadows(); viewer.setDirty() })
         if (shown) { shown.visible = on && o === shown; if (shown.visible) hold(shown) }
         viewer.scene.setBackgroundColor(on ? '#ebeadd' : '#abb9c5')
         // what one sees: a made one's own words, else what the picture has to say
@@ -318,6 +344,8 @@ async function init() {
     let everything = false
     /** where the town was when the camera was last put: the land it is on is known only once the game is together */
     let settled = '0,0'
+    /** the game was opened: what to play is asked once */
+    let greeted = false
     const inIt = async(all: boolean, how = async() => game.sync(all, !inGame && at.id === 'world', !inGame && at.id === 'made-map')) => {
         everything = all
         const n = el('note'), was = n.textContent, wait = setTimeout(() => { n.textContent = 'Putting the game together…'; n.hidden = false }, 300)
@@ -382,7 +410,7 @@ async function init() {
         const ground = field.under((cx - c.left) / c.width * 2 - 1, 1 - (cy - c.top) / c.height * 2)
         // (a foe, with soldiers picked, before anyone else)
         const foe = s.foes.map(p => ({p, d: near(p.x, p.z, tall(p.kind))})).filter(u => u.d < reach).sort((a, b) => a.d - b.d)[0]?.p
-        if (foe && play.chosen.some(p => isSoldier(p.kind))) { play.attack(foe.id); done(); return }
+        if (foe && play.chosen.some(p => isSoldier(p.kind))) { play.attack(foe.id); sounds.voice('attack', play.chosen.find(p => isSoldier(p.kind))?.kind); done(); return }
         // (something to gather, with villagers picked, before the one who stands beside it)
         const give = s.sources.filter(o => o.left > 0).map(o => ({o, d: Math.min(near(o.x, o.z, o.what === 'wood' ? 4 : 1), ground && Math.hypot(ground.x - o.x, ground.z - o.z) < o.wide / 2 + 0.5 ? 0 : Infinity)})).filter(u => u.d < Math.max(20, reach * 0.8)).sort((a, b) => a.d - b.d)[0]
         if (who && !(play.chosen.length && give && give.d < near(who.x, who.z, 1.7))) {
@@ -390,17 +418,28 @@ async function init() {
             last = {id: who.id, t: performance.now()}
             if (again && who.kind !== 'scout') play.pick(s.people.filter(p => { const [x, y] = dots(p.x, h(p.x, p.z) + 1, p.z); return p.kind === who.kind && x > c.left && x < c.right && y > c.top && y < c.bottom }).map(p => p.id))
             else play.pick([who.id])
+            sounds.voice('select', who.kind)
             done()
             return
         }
-        if (give && play.chosen.length) { play.gather(give.o.id); done(); return }
+        if (give && play.chosen.length) { play.gather(give.o.id); sounds.voice('order', play.chosen[0].kind); done(); return }
         // (walls stand before the ground behind them: the ray against each building's box, the nearest first)
         const from = cam.getWorldPosition(new Vector3()), to = new Vector3((cx - c.left) / c.width * 2 - 1, 1 - (cy - c.top) / c.height * 2, 0.5).unproject(cam as any).sub(from).normalize(), hit = new Vector3()
         const house = [...s.houses, ...s.theirs].map(o => { const t = o.type === 'hall' && s.town && !o.owner ? s.town : o, y = h(t.x, t.z), up = o.type === 'hall' ? 11 : o.type === 'farm' ? 1 : 1 + 4.5 * o.progress; return {o, d: new Ray(from, to).intersectBox(new Box3(new Vector3(t.x - t.wide / 2, y, t.z - t.deep / 2), new Vector3(t.x + t.wide / 2, y + up, t.z + t.deep / 2)), hit) ? hit.distanceTo(from) : Infinity} }).filter(u => u.d < Infinity).sort((a, b) => a.d - b.d)[0]?.o
-        if (house?.owner) { if (!play.attack(house.id)) play.say(`${house.done ? '' : 'Being built: '}the ${play.nameOf(house.type)} of ${s.rivals.find(r => r.id === house.owner)?.name}`.replace(/^./, a => a.toUpperCase())); done(); return }
-        if (house) { if (!play.help(house.id)) play.pickHouse(house.id); done(); return }
-        if (ground && play.chosen.length) play.send(ground.x, ground.z)
-        else play.pick([])
+        if (house?.owner) {
+            if (play.attack(house.id)) sounds.voice('attack', play.chosen[0]?.kind)
+            else play.tell(`${house.done ? '' : 'Being built: '}the ${play.nameOf(house.type)} of ${s.rivals.find(r => r.id === house.owner)?.name}`.replace(/^./, a => a.toUpperCase()))
+            done()
+            return
+        }
+        if (house) {
+            if (play.help(house.id)) sounds.voice('order', play.chosen[0]?.kind)
+            else { play.pickHouse(house.id); sounds.play('picking-sound') }
+            done()
+            return
+        }
+        if (!ground || !play.chosen.length) play.pick([])
+        else { sounds.voice('order', play.chosen[0].kind); play.send(ground.x, ground.z) }
         done()
     }
     // ── a building chosen: where it goes. With a mouse it goes along and a click builds it; a finger puts it somewhere, a button builds
@@ -414,8 +453,8 @@ async function init() {
         viewer.setDirty()
     }
     const chooseSite = (type: BuildingType | null) => {
-        controls.on = type !== 'wall' && !orbit.on
         points = []
+        painter = null
         game.line(null)
         if (type === 'wall') { game.site(null); site = {type, x: 0, z: 0, rot: 0, turned: false, fit: {x: 0, z: 0, wide: 2, deep: 2, no: game.play.cannotBuild('wall')}}; return }
         site = type && {type, x: 0, z: 0, rot: 0, turned: false, fit: {x: 0, z: 0, wide: 0, deep: 0, no: null}}
@@ -436,17 +475,56 @@ async function init() {
         viewer.setDirty()
         face.draw()
     }
-    canvas.addEventListener('pointerdown', e => { if (site?.type !== 'wall' || !e.isPrimary) return; points = []; canvas.setPointerCapture(e.pointerId); drawTo(e) })
-    canvas.addEventListener('pointermove', e => { if (site?.type === 'wall' && points.length && e.isPrimary) drawTo(e) })
-    canvas.addEventListener('pointerup', e => { if (site?.type !== 'wall' || !points.length || !e.isPrimary) return; const ok = game.play.buildWall(points); points = []; game.line(null); if (ok) chooseSite(null); else site.fit.no = null; face.draw() })
-    canvas.addEventListener('pointercancel', () => { if (site?.type !== 'wall') return; points = []; site.fit.no = null; game.line(null); viewer.setDirty(); face.draw() })
+    // (the first finger or the left button draws; a second finger, the wheel and the right button move the land)
+    let painter: {id: number, x: number, y: number} | null = null
+    const noWall = () => { points = []; painter = null; if (site) site.fit.no = null; game.line(null); viewer.setDirty(); face.draw() }
+    controls.yields = e => {
+        if (e.pointerType === 'mouse' && e.shiftKey && e.button === 0 && inGame && !site) return true
+        if (site?.type !== 'wall' || e.pointerType === 'mouse' && (e.button !== 0 || e.ctrlKey)) return false
+        if (!painter && e.isPrimary) return true
+        if (painter) { const {id, x, y} = painter; noWall(); controls.take(id, x, y) }
+        return false
+    }
+    canvas.addEventListener('pointerdown', e => { if (site?.type !== 'wall' || !e.isPrimary || e.button || e.ctrlKey) return; points = []; painter = {id: e.pointerId, x: e.clientX, y: e.clientY}; canvas.setPointerCapture(e.pointerId); drawTo(e) })
+    canvas.addEventListener('pointermove', e => { if (site?.type === 'wall' && painter?.id === e.pointerId) { painter.x = e.clientX; painter.y = e.clientY; drawTo(e) } })
+    canvas.addEventListener('pointerup', e => { if (site?.type !== 'wall' || !points.length || painter?.id !== e.pointerId) return; painter = null; const ok = game.play.buildWall(points); points = []; game.line(null); if (ok) chooseSite(null); else site.fit.no = null; face.draw() })
+    canvas.addEventListener('pointercancel', () => { if (site?.type === 'wall') noWall(); if (lasso) endBox(null) })
+    // ── several at once: a box round them, with Shift held, or drawn with a finger that was held still
+    let lasso: {x: number, y: number, el: HTMLElement} | null = null, holding = 0, boxed = false
+    const beginBox = (x: number, y: number) => { controls.drop(); lasso = {x, y, el: make('div', 'g-box')}; face.root.append(lasso.el); boxed = true }
+    const drawBox = (e: {clientX: number, clientY: number}) => { if (!lasso) return; const o = face.root.getBoundingClientRect(); Object.assign(lasso.el.style, {left: Math.min(lasso.x, e.clientX) - o.left + 'px', top: Math.min(lasso.y, e.clientY) - o.top + 'px', width: Math.abs(e.clientX - lasso.x) + 'px', height: Math.abs(e.clientY - lasso.y) + 'px'}) }
+    const endBox = (e: PointerEvent | null) => {
+        if (!lasso) return
+        const {x, y} = lasso, c = canvas.getBoundingClientRect()
+        lasso.el.remove()
+        lasso = null
+        if (!e || Math.hypot(e.clientX - x, e.clientY - y) < 12) return
+        const v = new Vector3(), all = game.play.state.people.filter(p => { v.set(p.x, field.land.height(p.x, p.z) + 1, p.z).project(cam as any); const a = (v.x + 1) / 2 * c.width + c.left, b = (1 - v.y) / 2 * c.height + c.top; return p.why !== 'sheltering-rule.2' && a > Math.min(x, e.clientX) && a < Math.max(x, e.clientX) && b > Math.min(y, e.clientY) && b < Math.max(y, e.clientY) })
+        // (soldiers before villagers: one draws round a fight)
+        const war = all.filter(p => isSoldier(p.kind)), who = war.length ? war : all
+        game.play.pick(who.map(p => p.id))
+        if (who.length) sounds.voice('select', who[0].kind)
+        face.draw()
+        viewer.setDirty()
+    }
+    canvas.addEventListener('pointerdown', e => {
+        clearTimeout(holding)
+        boxed = false
+        if (!inGame || site || placing !== null || face.sheet || !game.has('picking-rule')) return
+        if (!e.isPrimary) { endBox(null); return }
+        if (e.pointerType === 'mouse') { if (e.shiftKey && !e.button) { canvas.setPointerCapture(e.pointerId); beginBox(e.clientX, e.clientY) } return }
+        const {clientX, clientY, pointerId} = e
+        holding = window.setTimeout(() => { canvas.setPointerCapture(pointerId); beginBox(clientX, clientY); navigator.vibrate?.(12) }, 380)
+    })
+    canvas.addEventListener('pointermove', e => { if (lasso) drawBox(e); else if (holding && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) { clearTimeout(holding); holding = 0 } })
+    canvas.addEventListener('pointerup', e => { clearTimeout(holding); holding = 0; if (lasso && e.isPrimary) endBox(e) })
     const groundAt = (e: PointerEvent) => { const c = canvas.getBoundingClientRect(); return field.under((e.clientX - c.left) / c.width * 2 - 1, 1 - (e.clientY - c.top) / c.height * 2) }
     canvas.addEventListener('pointermove', e => { if (!site || site.type === 'wall' || e.pointerType !== 'mouse' || e.buttons) return; const p = groundAt(e); if (p) { siteAt(p.x, p.z); face.draw() } })
-    addEventListener('keydown', e => { if (!site || (e.target as HTMLElement).matches('textarea, input, select')) return; if (e.key === 'Escape') chooseSite(null); else if (e.key.toLowerCase() === 'r') turnSite(); else return; face.draw() })
+    addEventListener('keydown', e => { if ((e.target as HTMLElement).matches('textarea, input, select')) return; if (!site) { if (e.key === 'Escape' && inGame) { if (face.sheet) face.open(null); else { game.play.pick([]); face.draw() } } return } if (e.key === 'Escape') chooseSite(null); else if (e.key.toLowerCase() === 'r') turnSite(); else return; face.draw() })
     let press = {x: 0, y: 0}
     canvas.addEventListener('pointerdown', e => { press = {x: e.clientX, y: e.clientY} })
     canvas.addEventListener('pointerup', e => {
-        if (!inGame || site?.type === 'wall' || Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) return
+        if (!inGame || boxed || face.sheet || site?.type === 'wall' || Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) return
         if (site) { const p = groundAt(e); if (p) { siteAt(p.x, p.z); if (e.pointerType === 'mouse') buildHere(e.shiftKey); else face.draw() } return }
         if (placing === null) { tapped(e.clientX, e.clientY); return }
         const c = canvas.getBoundingClientRect(), p = field.under((e.clientX - c.left) / c.width * 2 - 1, 1 - (e.clientY - c.top) / c.height * 2), half = field.land.like.size / 2 - 2

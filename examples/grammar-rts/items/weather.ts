@@ -11,6 +11,9 @@ import type {Table} from './table.js'
 
 /** who asked the system for less movement gets the same without swinging and dropping, and no wind */
 const CALM = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
+/** the player's own word on it, over the system's (null: as the system has it) */
+export const MOTION: {less: boolean | null} = {less: null}
+const calm = () => MOTION.less ?? CALM
 /** nights go by quicker than days */
 const NIGHT = 2.5
 
@@ -25,18 +28,21 @@ export class Weather {
     private _season = 1.6
 
     constructor(private _field: Field, private _table: Table, scene: {addObject: (o: any, opt: any) => unknown}) { scene.addObject(this._falling.mesh, {addToRoot: true}) }
+    /** the hour and the season as they are now, to be kept with a game; and as they were when it was kept */
+    get now(): [hour: number, season: number] { return [this._hour, this._season] }
+    set now([hour, season]) { this._hour = hour; this._season = season; this._last = '' }
     get mesh(): Object3D { return this._falling.mesh }
 
     /** how pieces come and a thing hangs, as the table says */
     hands() {
         const t = this._table
-        Object.assign(COMING, {span: t.number('piece-movement', 'span') / 100, high: CALM ? 0.2 : t.number('piece-movement', 'high'), spring: CALM ? 0 : t.number('piece-movement', 'spring')})
-        Object.assign(HAND, {lift: t.number('holding-movement', 'lift'), pull: t.number('holding-movement', 'pull'), calm: 1.6 * Math.sqrt(t.number('holding-movement', 'pull')), swing: CALM ? 0 : t.number('holding-movement', 'swing') / 100})
+        Object.assign(COMING, {span: t.number('piece-movement', 'span') / 100, high: calm() ? 0.2 : t.number('piece-movement', 'high'), spring: calm() ? 0 : t.number('piece-movement', 'spring')})
+        Object.assign(HAND, {lift: t.number('holding-movement', 'lift'), pull: t.number('holding-movement', 'pull'), calm: 1.6 * Math.sqrt(t.number('holding-movement', 'pull')), swing: calm() ? 0 : t.number('holding-movement', 'swing') / 100})
     }
 
     /** A moment on (`on`: which of the movements there are; `goes`: time passes). Whether anything of it is to be seen moving */
     step(dt: number, on: (id: string) => boolean, goes: boolean, goal: {x: number, z: number, dist: number}, lamps: () => [number, number, number, number][]): boolean {
-        const t = this._table, f = this._field, day = on('day-movement'), year = on('year-movement'), wind = on('wind-movement') && !CALM
+        const t = this._table, f = this._field, day = on('day-movement'), year = on('year-movement'), wind = on('wind-movement') && !calm()
         this.hands()
         const begins = [day ? t.number('day-movement', 'hour') : 11, year ? t.number('year-movement', 'season') : 1.6], by = begins.join()
         let hour = this._hour, season = this._season

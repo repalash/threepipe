@@ -65,6 +65,8 @@ export class Game {
     private _kept: Saved | null = null
     /** a sheet lies over it: nothing goes on */
     paused = false
+    /** how fast time goes */
+    speed = 1
     /** where the others' town centres stand */
     private _others: Place[] = []
     private _fog?: Fog
@@ -152,7 +154,8 @@ export class Game {
         this.chosen = chosen
         this._kept = kept
         this._start = ''
-        await this.sync(true)
+        // (the page may ask for it to be put together anew meanwhile: until it has begun)
+        while (!this._start) await this.sync(true)
     }
     /** the land to be made, if it is out of scratch */
     private _madeLike(): MadeLike {
@@ -229,7 +232,8 @@ export class Game {
         if (stirs) this._viewer.setDirty()
         if (this._still) { this._deer(now / 1000); return this.root.visible && !!this._herd }
         if (!this.root.visible || !s.people.length && !s.town?.queue.length) { this._mark(); return stirs }
-        play.step(this.paused ? 0 : dt)
+        for (let k = 0; k < (this.paused ? 0 : this.speed); k++) play.step(dt)
+        if (this.paused) play.step(0)
         const t = this._table, look = ['skin-colour', 'hair-colour', 'coat-fabric', 'trouser-fabric'].map(id => JSON.stringify(t.get(id).settings)).join() + t.number('villager', 'women')
         this._folk?.draw(play, (x, z) => f.land.height(x, z), look, kind => this._paper(kind === 'villager' || kind === 'scout' ? kind : 'soldier', kind))
         this._mark()

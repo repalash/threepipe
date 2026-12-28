@@ -2,13 +2,16 @@ import {AGE_ITEMS, BUILT, type Fit, isSoldier, ITEM_OF, type Kind, type Lesson, 
 import type {BuildingType, Cost} from '../sim/defs.js'
 import {icon} from '../ui/icons.js'
 import type {NewGame} from './game.js'
+import {Guide, guideSeen} from './guide.js'
+import type {Keeper, Slot} from './keep.js'
+import type {Sounds} from './sounds.js'
 import {type SheetId, SHEETS, Sheets} from './sheets.js'
 import type {Table} from './table.js'
 
 // The interface of the game: panels over its picture, each an item. Each shows a part of the state (play/match.ts) and asks the
 // rules for something; none knows more than that. In the game a panel is there once it is out of scratch.
 
-export const PANELS = ['stock-panel', 'map-panel', 'picked-panel', 'order-panel', 'building-panel', 'research-panel', 'trading-panel', 'message-panel', 'menu-panel', ...SHEETS] as const
+export const PANELS = ['stock-panel', 'map-panel', 'picked-panel', 'order-panel', 'building-panel', 'research-panel', 'trading-panel', 'message-panel', 'menu-panel', 'guide-panel', ...SHEETS] as const
 export type PanelId = typeof PANELS[number]
 /** what a panel needs beside the state */
 export interface Around {
@@ -19,7 +22,19 @@ export interface Around {
     /** somewhere else to look */
     look(x: number, z: number): void
     /** another game, with what was chosen */
-    begin(n: NewGame): void
+    begin(n: NewGame): Promise<void>
+    keeper: Keeper
+    sounds: Sounds
+    keep(s: Slot): Promise<void>
+    goOn(s: Slot): Promise<void>
+    speed(v?: number): number
+    /** where one looks, and from how far; a place of the land on the page (so high over the ground) */
+    camera(): {x: number, z: number, dist: number}
+    dot(x: number, up: number, z: number): [number, number] | null
+    /** the minute the first outlaws come in */
+    minute(): number
+    /** the list of buildings is open (the interface's own) */
+    shop(): boolean
     canFight(): boolean
     has(item: string): boolean
     /** a sheet over the game was opened or put away: the game stands still for as long */
@@ -75,6 +90,7 @@ export class Interface {
     private _shown: PanelId[] = []
     private _alone = false
     private _sheets: Sheets
+    readonly guide: Guide
     /** the sheet that lies over the game; the menu is open; the end of this game was shown */
     sheet: SheetId | null = null
     private _menu = false
@@ -83,7 +99,10 @@ export class Interface {
 
     constructor(private _play: Match, private _table: Table, private _around: Around) {
         for (const id of PANELS) { const e = make('div', 'g-panel g-' + id); e.hidden = true; this._of.set(id, e); this.root.append(e) }
-        this._sheets = new Sheets(_play, _table, {begin: n => { this.open(null); _around.begin(n) }, canFight: () => _around.canFight(), has: i => _around.has(i), playerColour: () => _around.playerColour(), close: () => this.open(null), open: id => this.open(id)})
+        this._sheets = new Sheets(_play, _table, {begin: (n, first) => { this.open(null); this.guide.end(); void _around.begin(n).then(() => { if (first && _around.has('guide-panel')) this.guide.begin() }) }, keeper: _around.keeper, sounds: _around.sounds, keep: async s => _around.keep(s), goOn: async s => { await _around.goOn(s); this.guide.end(); this.open(null) }, get speed() { return _around.speed() }, set speed(v) { _around.speed(v) }, get guide() { return !guideSeen() }, canFight: () => _around.canFight(), has: i => _around.has(i), playerColour: () => _around.playerColour(), close: () => this.open(null), open: id => this.open(id)})
+        _around.shop = () => this._shop
+        this.guide = new Guide(_play, _around, this.root)
+        this.root.addEventListener('click', e => { const b = (e.target as HTMLElement).closest('button'); if (b) _around.sounds.play('button-sound') }, true)
         const map = make('canvas') as HTMLCanvasElement
         map.width = map.height = 260
         map.setAttribute('aria-label', 'The map: tap to look there')
@@ -114,6 +133,7 @@ export class Interface {
         this._menu = false
         this._yield = false
         for (const s of SHEETS) this._of.get(s)!.hidden = s !== this.sheet
+        this._sheets.opened()
         if (this.sheet) this._sheets.draw(this.sheet, this._of.get(this.sheet)!, false)
         this.root.classList.toggle('covered', !!this.sheet)
         this._around.covered(!!this.sheet)
@@ -138,13 +158,13 @@ export class Interface {
         const table = this._table, s = this._play.state, picked = this._play.chosen, room = s.room, q = s.town?.queue ?? [], placing = this._around.placing(), house = s.houses.find(h => h.id === s.pickedHouse), idle = this._play.idle, kinds = this._play.kinds
         this._map()
         // (only when what they say has changed: a button must not be swapped under a finger)
-        const now = JSON.stringify([s.stock, s.people.length, room, picked.map(p => [p.id, doing(p, this._play), p.carrying, Math.round(p.health * 20)]), s.queue.map(o => [o.kind, Math.ceil(o.left)]), house && this._play.recruits(house.id).map(r => r.no), house?.inside, s.horn, s.people.filter(p => isSoldier(p.kind)).length, s.townPicked, q.map(o => [o.kind, Math.ceil(o.left)]), s.time - s.saidAt < 6 && s.said, this._play.cannot('villager'), this._play.cannot('scout'), this._shop, placing && [placing.type, placing.fit.no], house && [house.id, house.type, Math.round(house.progress * 100), Math.round(house.health * 100), house.food, house.workers], house && this._play.lessons(house.id).map(l => [l.id, l.no, l.going && Math.round(l.going * 50)]), this._menu, this._yield, !!s.over, s.rivals.map(r => [r.alive, r.age]), s.homeless && Math.ceil(s.homeless), s.lit && [s.lit.owner, Math.ceil(s.lit.left)], s.age, idle.length, this._sure, kinds.map(k => this._play.cannotBuild(k)), s.prices])
+        const now = JSON.stringify([s.stock, s.people.length, room, picked.map(p => [p.id, doing(p, this._play), p.carrying, Math.round(p.health * 20)]), s.queue.map(o => [o.kind, Math.ceil(o.left)]), house && this._play.recruits(house.id).map(r => r.no), house?.inside, s.horn, s.people.filter(p => isSoldier(p.kind)).length, s.townPicked, q.map(o => [o.kind, Math.ceil(o.left)]), s.time - s.saidAt < 6 && s.said, this._play.cannot('villager'), this._play.cannot('scout'), this._shop, placing && [placing.type, placing.fit.no], house && [house.id, house.type, Math.round(house.progress * 100), Math.round(house.health * 100), house.food, house.workers], house && this._play.lessons(house.id).map(l => [l.id, l.no, l.going && Math.round(l.going * 50)]), this._menu, this._yield, this._around.sounds.loud.on, this.guide.now(), !!this.guide.away, !!s.over, s.rivals.map(r => [r.alive, r.age]), s.homeless && Math.ceil(s.homeless), s.lit && [s.lit.owner, Math.ceil(s.lit.left)], s.age, idle.length, this._sure, kinds.map(k => this._play.cannotBuild(k)), s.prices])
         if (now === this._drawn) return
         this._drawn = now
         const put = (id: PanelId, ...of: (Node | string)[]) => this._of.get(id)!.replaceChildren(...of)
         put('stock-panel', ...(['food', 'wood', 'stone', 'ore'] as What[]).map(w => { const e = make('span', 'g-stock', sign(w), make('b', '', String(s.stock[w]))); e.title = NAMES[w]; return e }), make('span', 'g-stock', sign('pop'), make('b', '', room === null ? String(s.people.length) : `${s.people.length} / ${room}`)), ...this._around.on('advancing-rule') ? [make('span', 'g-stock g-age', sign('age'), make('b', '', table.get(AGE_ITEMS[s.age]).name))] : [])
         const what: (Node | string)[] = []
-        if (placing) what.push(make('div', 'g-who', sign(placing.type), make('div', '', make('b', '', high(this._play.nameOf(placing.type))), make('small', '', placing.fit.no ?? (placing.type === 'wall' ? `${price(this._play.costOf('wall'))} for each step. Draw it on the ground.` : `${price(this._play.costOf(placing.type))}. Say where it should stand.`)))))
+        if (placing) what.push(make('div', 'g-who', sign(placing.type), make('div', '', make('b', '', high(this._play.nameOf(placing.type))), make('small', '', placing.fit.no ?? (placing.type === 'wall' ? `${price(this._play.costOf('wall'))} for each step. Draw it on the ground; ${matchMedia('(pointer: coarse)').matches ? 'two fingers move' : 'the wheel, the keys and the right button move'} the land.` : `${price(this._play.costOf(placing.type))}. Say where it should stand.`)))))
         else if (s.townPicked) what.push(make('div', 'g-who', sign('hall'), make('div', '', make('b', '', 'Town centre'), make('small', '', q.length ? `Training: ${q[0].kind}, ${Math.ceil(q[0].left)} s${q.length > 1 ? `, ${q.length - 1} more waiting` : ''}` : 'Nobody in training'))))
         else if (house) {
             const says = !house.done ? `Being built: ${Math.round(house.progress * 100)}%` : house.type === 'farm' ? house.food > 0 ? `${house.food} food in it, ${house.workers} at work` : 'Empty' : s.queue.length ? `Training: ${s.queue[0].kind.replace(/-/g, ' ')}, ${Math.ceil(s.queue[0].left)} s${s.queue.length > 1 ? `, ${s.queue.length - 1} more waiting` : ''}` : house.inside ? `${house.inside} of ${house.holds} in shelter` : house.type === 'house' ? `Room for ${this._table.number(house.item === 'cottage-plot' ? 'family-house' : house.item, 'room')}` : table.get(house.item).says
@@ -155,7 +175,7 @@ export class Interface {
             what.push(make('div', 'g-who', sign('army'), make('div', '', make('b', '', [...by].map(([k, n]) => PLURAL(k, n)).join(', ')), make('small', '', [...new Set(picked.map(p => doing(p, this._play)))].slice(0, 2).join(', ')))))
         } else what.push(make('small', '', 'Tap a villager, the scout or a building.'))
         put('picked-panel', ...what)
-        const button = (name: string, text: string, no: string | null, f: () => void) => { const b = make('button', 'g-button', sign(name), make('span', '', text)) as HTMLButtonElement; b.disabled = !!no; b.title = no ?? text; if (no) b.append(make('small', '', no)); b.onclick = f; return b }
+        const button = (name: string, text: string, no: string | null, f: () => void) => { const b = make('button', 'g-button', sign(name), make('span', '', text)) as HTMLButtonElement; b.disabled = !!no; b.title = no ?? text; b.dataset.sign = name; if (no) b.append(make('small', '', no)); b.onclick = f; return b }
         const n = (k: string) => this._table.number('training-rule', k), after = (f: () => void) => () => { f(); this.draw() }
         const shop = this._shown.includes('building-panel') && this._around.on('building-rule') && kinds.length ? [button('build', this._shop ? 'Close' : 'Build', null, after(() => { this._shop = !this._shop }))] : []
         const list = this._alone ? kinds.length ? kinds : BUILT : kinds
@@ -187,11 +207,19 @@ export class Interface {
         put('message-panel', said || (this.root.classList.contains('alone') ? 'What the game has to say stands here for six seconds.' : ''))
         this._of.get('message-panel')!.classList.toggle('empty', !said && !this.root.classList.contains('alone'))
         const can = (id: SheetId) => this._shown.includes(id) && !this._alone
+        this.root.classList.toggle('menued', this._menu)
         put('menu-panel', button('menu', this._menu ? 'Close' : 'Menu', null, after(() => { this._menu = !this._menu; this._yield = false })), ...this._menu || this._alone ? [
             button('play', 'A new game', can('start-panel') || this._alone ? null : 'The Start panel is in scratch', () => { if (!this._alone) this.open('start-panel') }),
             ...s.over && can('ending-panel') ? [button('age', 'How it went', null, () => this.open('ending-panel'))] : [],
+            ...can('saves-panel') && this._around.on('saving-rule') || this._alone ? [button('sites', 'Games kept', null, () => { if (!this._alone) this.open('saves-panel') })] : [],
+            ...can('settings-panel') || this._alone ? [button('speed', 'Settings', null, () => { if (!this._alone) this.open('settings-panel') })] : [],
+            button('alert', this._around.sounds.loud.on ? 'Sound off' : 'Sound on', null, after(() => this._around.sounds.set({on: !this._around.sounds.loud.on}))),
+            ...this._shown.includes('guide-panel') && !this.guide.on ? [button('help', 'First steps', null, after(() => { this._menu = false; this.guide.begin() }))] : [],
             ...s.rivals.length && !s.over ? [button('dismiss', this._yield ? 'Sure? Give up' : 'Give up', null, after(() => { if (this._yield) this._play.resign(); this._yield = !this._yield }))] : [],
         ] : [])
+        const g = this._alone ? {title: 'Wood', says: 'Now tap a tree. They cut it and bring the wood home, again and again.', k: 3, of: 12, waits: true} : this.guide.now()
+        put('guide-panel', ...g ? [make('div', 'g-head', make('b', '', g.title), make('small', '', `${g.k} of ${g.of}`)), make('p', '', g.says), make('div', 'g-row', ...!this._alone && this.guide.away ? [button('eye', 'Show me', null, after(() => { const w = this.guide.away; if (w) this._around.look(w.x, w.z) }))] : [], button(g.waits ? 'back' : 'confirm', g.waits ? 'Skip' : 'Go on', null, after(() => this.guide.next())), ...g.k < g.of ? [button('cancel', 'End', null, after(() => this.guide.end()))] : [])] : [])
+        this._of.get('guide-panel')!.classList.toggle('empty', !g)
         if (s.over && this._ended !== s.over && can('ending-panel')) { this._ended = s.over; setTimeout(() => this.open('ending-panel'), 1800) }
     }
 

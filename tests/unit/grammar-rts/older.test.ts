@@ -8,7 +8,8 @@ import {NUMBERS} from '../../../examples/grammar-rts/sim/defs.js'
 import {type Item, Table} from '../../../examples/grammar-rts/items/table.js'
 
 vi.stubGlobal('window', globalThis)
-const {AGES, GRAMMAR_OF, olderIdle, PEOPLES, SOUND_IDS, WEALTH_SHOWS} = await import('../../../examples/grammar-rts/items/older.js')
+const {AGES, GRAMMAR_OF, olderIdle, PEOPLES, WEALTH_SHOWS} = await import('../../../examples/grammar-rts/items/older.js')
+const {SOUND_IDS} = await import('../../../examples/grammar-rts/items/sounds.js')
 const fresh = () => new Table(JSON.parse(readFileSync(new URL('../../../examples/grammar-rts/items/items.json', import.meta.url), 'utf8')) as {items: Item[]})
 const t = fresh(), plans = Object.keys(GRAMMAR_OF).filter(p => p !== 'town-hall')
 
@@ -20,7 +21,7 @@ describe('the older game in the table', () => {
         expect([of('age'), of('people'), of('technology')]).toEqual([NUMBERS.AGES.length, Object.keys(NUMBERS.FOLK).length, Object.keys(NUMBERS.TECHS).filter(k => !k.startsWith('age')).length])
         // the villager and the scout were there before
         expect(t.variants('soldier').length + t.variants('siege-engine').length).toBe(Object.keys(NUMBERS.UNITS).length - 2)
-        expect(older.filter(i => i.kind === 'sound').map(i => i.id).sort()).toEqual([...SOUND_IDS].sort())
+        expect([...t.items.values()].filter(i => i.kind === 'sound').map(i => i.id).sort()).toEqual([...SOUND_IDS].sort())
         for (const i of older) expect(i.stage, i.id).toBeUndefined()
     })
     test('its numbers are those the older game is played by', () => {

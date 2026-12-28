@@ -28,6 +28,8 @@ export class MapControls {
     private _ease = 16
     /** someone has moved the camera: it should not be taken elsewhere on its own */
     touched = false
+    /** a press that is someone else's (a wall is drawn, a box): the camera leaves it alone */
+    yields?: (e: PointerEvent) => boolean
     /** off: the camera is someone else's for now */
     on = true
     private _time = 0
@@ -105,7 +107,7 @@ export class MapControls {
     }
 
     private _down = (e: PointerEvent) => {
-        if (!this.on) return
+        if (!this.on || this.yields?.(e)) return
         this.touched = true
         ;(document.activeElement as HTMLElement | null)?.blur?.()
         this._press = {x: e.clientX, y: e.clientY, moved: this._fingers.size > 0}
@@ -178,6 +180,10 @@ export class MapControls {
             else this._speed = {x: 0, z: 0}
         }
     }
+
+    /** a finger that was someone else's is the camera's now; and none is any more */
+    take(id: number, x: number, y: number) { this._fingers.set(id, {x, y}); this._start() }
+    drop() { this._fingers.clear(); this._speed = {x: 0, z: 0}; this._start() }
 
     /** nearer or farther by a factor, the ground at a point of the screen staying there */
     private _zoom(px: number, py: number, k: number) {
