@@ -19,6 +19,16 @@ const DEEP = 12 // metres one "depth of the scene" is, for haze and blur
 const luminance = (c: Color) => c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722
 const rad = Math.PI / 180
 
+const drawn = new Map<string, ReturnType<typeof option<'shape'>>>()
+/** A look's shape. One with outlines has solid crowns and bare land: a line round every blade would be all line */
+function shapeOf(look: Look) {
+    const shape = option('shape', look.shape)
+    if (!option('effects', look.effects).fx.line || !shape.leaves && !shape.grass) return shape
+    let plain = drawn.get(shape.id)
+    if (!plain) drawn.set(shape.id, plain = {...shape, id: shape.id + '-drawn', leaves: undefined, grass: undefined})
+    return plain
+}
+
 /** One kind of model's one joint: all of them in one draw */
 interface Row {mesh: InstancedMesh2, thing: InstancedBufferAttribute, n: number}
 
@@ -64,11 +74,11 @@ export class Stage {
 
     /** Lays a look on: all nine layers, each through its own few lines */
     async setLook(look: Look, tune: Tune = this.tune) {
-        const shapeChanged = look.shape !== this.look.shape
+        const shapeChanged = shapeOf(look).id !== shapeOf(this.look).id
         this.look = {...look}
         this.tune = {...tune}
         const {viewer} = this, set = option('set', look.set), palette = option('palette', look.palette), {surface} = option('surface', look.surface), light = option('light', look.light)
-        const transport = option('transport', look.transport), {fx} = option('effects', look.effects), shape = option('shape', look.shape)
+        const transport = option('transport', look.transport), {fx} = option('effects', look.effects), shape = shapeOf(look)
         if (shapeChanged) this._clear()
         if (surface.scan) await loadPhotos(viewer.renderManager.webglRenderer.capabilities.getMaxAnisotropy())
 
@@ -184,7 +194,7 @@ export class Stage {
 
     /** Puts the things of this moment on the stage; `picture` counts the pictures drawn so far */
     show(things: Thing[], frame: Frame, picture: number) {
-        const {look} = this, shape = option('shape', look.shape), motion = option('motion', look.motion), set = option('set', look.set), fills = FILLS[set.fills]
+        const {look} = this, shape = shapeOf(look), motion = option('motion', look.motion), set = option('set', look.set), fills = FILLS[set.fills]
         this._picNo = picture
         U.lookTime.value = this.time
         for (const r of this._rows.values()) r.n = 0
@@ -230,7 +240,7 @@ export class Stage {
     }
     /** One thing, where `_place` put it */
     private _lay(name: string, t: Thing, swing = 1) {
-        const model = MODELS[name], shape = option('shape', this.look.shape)
+        const model = MODELS[name], shape = shapeOf(this.look)
         if (!model) throw new Error('No model ' + name)
         if (name === 'water') this._place(t, 0, 0)
         for (const [joint, g] of buildModel(name, model, shape.id, shape)) {
