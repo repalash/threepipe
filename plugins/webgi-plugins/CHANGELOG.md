@@ -32,7 +32,7 @@ All notable changes to this plugin will be documented in this file.
 
 ### Changed
 
-- `peerDependencies.threepipe` is `>=0.7.1-0` (was `>=0.5.1`): the plugins import `SpatioTemporalDenoiser` and `renderableHdrType` from threepipe, which threepipe has from 0.8.0. With an older threepipe the package threw when it loaded
+- `peerDependencies.threepipe` is `>=0.8.0` (was `>=0.5.1`): the plugins import `SpatioTemporalDenoiser` and `renderableHdrType` from threepipe, which threepipe has from 0.8.0. With an older threepipe the package threw when it loaded
 - License: Apache 2.0, like threepipe, replacing the webgi Free Forever License of 0.8.0. Releases up to 0.8.0 keep the license they shipped with
 - `SSGIPlugin`: new ray estimator. Rays are cosine-weighted and averaged (the old one took the maximum of the rays) and the noise changes on every frame (with `renderManager.stableNoise`, counted from the last history reset, so a still image converges to the same result). The look of existing scenes changes: bounce light is physically scaled, so `intensity` defaults to 1 (was 2), and `falloff` defaults to 0, no distance falloff (was 0.7). `falloff` is now an exponent on the hit distance (it was a multiplier)
 - `SSGIPlugin`: scenes saved before this change (they carry `bilateralPass`) map the old defaults to the new ones on load: `intensity` is halved, `falloff` 0.7 becomes 0, and `objectRadius` is halved with `autoRadius` on, which keeps the old ray length (`objectRadius * scene bounding radius`, which the old shader used with `autoRadius` on or off)

@@ -2,7 +2,7 @@
  * Unit tests for the Stage 1 mapping of @threepipe/plugin-materialx (Node): MaterialX graphs lifted to expressions,
  * surface shaders mapped to material targets, and the targets planned as material properties and maps.
  */
-import {beforeAll, describe, expect, it} from 'vitest'
+import {beforeAll, describe, expect, it, vi} from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
 import {MxDocument} from '../../plugins/materialx/src/MxDocument'
@@ -10,6 +10,7 @@ import {MxGraph, type MxNode} from '../../plugins/materialx/src/MxGraph'
 import {mxConst, MxLifter, mxExprToString, mxOp} from '../../plugins/materialx/src/MxExpr'
 import {mapSurface} from '../../plugins/materialx/src/surfaces'
 import {evalLin, planMaterial} from '../../plugins/materialx/src/MxBinder'
+import {mxCompileNode} from '../../plugins/materialx/src/glsl/mxCompile'
 
 const fixtures = path.resolve(import.meta.dirname, 'fixtures/materialx')
 const read = (name: string) => fs.readFileSync(path.join(fixtures, name), 'utf8')
@@ -311,6 +312,72 @@ describe('surface mappings and material plans', () => {
     })
 })
 
+describe('a surface that matches no nodedef', () => {
+    const surface = (category: string, attrs: string, inputs: string) => `<?xml version="1.0"?>
+<materialx version="1.39">
+  <${category} name="ss" type="surfaceshader" ${attrs}>${inputs}</${category}>
+  <surfacematerial name="m" type="material"><input name="surfaceshader" type="surfaceshader" nodename="ss" /></surfacematerial>
+</materialx>`
+    const red = (name: string) => `<input name="${name}" type="color3" value="1, 0, 0" />`
+
+    it('is read with the default nodedef of its category, without the inputs it does not have', () => {
+        const {plan, mapping, doc} = load(surface('standard_surface', '', red('base_color') + '<input name="my_custom" type="float" value="1" />'))
+        const plain = load(surface('standard_surface', '', red('base_color')))
+        expect(plan.params).toEqual(plain.plan.params)
+        expect(mapping.ignored).toEqual([])
+        expect(plain.doc.messages).toEqual([])
+        expect(doc.messages).toHaveLength(1)
+        expect(doc.messages[0].message).toContain('my_custom')
+    })
+
+    it('leaves an input of another type at its default', () => {
+        const {plan, doc} = load(surface('standard_surface', '', '<input name="base_color" type="color4" value="1, 0, 0, 1" /><input name="specular_roughness" type="float" value="0.7" />'))
+        expect(plan.params.roughness).toBe(0.7)
+        expect(round(plan.params.color as number[])).toEqual([0.8, 0.8, 0.8])
+        expect(doc.messages[0].message).toContain('base_color')
+    })
+
+    it('is not used for other nodes of a category that also has surface shaders', () => {
+        for (const type of ['type="color3"', '']) {
+            const {mapping, doc} = load(surfaceDoc(`<dot name="n" ${type}><input name="in" type="color3" value="1, 0, 0" /><input name="unknown" type="float" value="1" /></dot>`))
+            expect(round((mapping.targets.color as {v: number[]}).v), type).toEqual([1, 0, 0])
+            expect(doc.messages.map(m => m.message).join(' '), type).not.toContain('surface')
+        }
+    })
+
+    it('reads a value node with an input it does not have with the nodedef of its type, without that input (warned)', () => {
+        const cases: [string, string][] = [
+            ['ND_dot_color3', '<dot name="n" type="color3"><input name="in" type="color3" value="1, 0, 0" /><input name="unknown" type="float" value="1" /></dot>'],
+            ['ND_mix_color3', '<mix name="n" type="color3"><input name="fg" type="color3" value="1, 0, 0" /><input name="bg" type="color3" value="0, 0, 1" /><input name="mix" type="float" value="1" /><input name="unknown" type="float" value="1" /></mix>'],
+            ['ND_convert_vector3_color3', '<convert name="n" type="color3"><input name="in" type="vector3" value="1, 0, 0" /><input name="unknown" type="float" value="1" /></convert>'],
+        ]
+        for (const [nodedef, nodes] of cases) {
+            const {mapping, doc, graph} = load(surfaceDoc(nodes))
+            expect(round((mapping.targets.color as {v: number[]}).v), nodedef).toEqual([1, 0, 0])
+            const ss = (graph.getMaterialNodes()[0].input('surfaceshader') as {node: MxNode}).node
+            const n = (ss.input('base_color') as {node: MxNode}).node
+            expect(n.nodedef?.name).toBe(nodedef)
+            expect([...n.leftOutInputs]).toEqual(['unknown'])
+            expect(doc.messages.map(m => m.message)).toEqual([`node "n" (${n.category}) matches no definition, read as ${nodedef}, without the inputs it does not have or has with another type: unknown`])
+        }
+        // a procedural convert: generated with its nodedef (it was zero, "no nodedef")
+        const text = surfaceDoc('<position name="p" type="vector3" /><convert name="n" type="color3"><input name="in" type="vector3" nodename="p" /><input name="unknown" type="float" value="1" /></convert>')
+        const {doc, lifter, graph} = load(text)
+        const c = mxCompileNode(lifter, graph.getMaterialNodes()[0])!
+        expect(c.program?.targets.color).toBeTruthy()
+        expect(c.program!.fragmentMain).not.toMatch(/mx_out_color = vec3\(0\.0, 0\.0, 0\.0\)/)
+        expect(doc.messages.map(m => m.message).join(' ')).not.toContain('can not be generated')
+    })
+
+    it('reads a version that is not in the library', () => {
+        for (const [category, color] of [['open_pbr_surface', 'base_color'], ['UsdPreviewSurface', 'diffuseColor'], ['gltf_pbr', 'base_color']]) {
+            const {plan, doc} = load(surface(category, 'version="9.9"', red(color)))
+            expect(round(plan.params.color as number[]), category).toEqual([1, 0, 0])
+            expect(doc.messages[0].message, category).toContain('9.9')
+        }
+    })
+})
+
 describe('evalLin', () => {
     it('reads affine functions of one texture', () => {
         const tex = loadFixture('PavingStones151_1K-JPG.mtlx').mapping.targets.roughness!
@@ -505,6 +572,26 @@ describe('MaterialXLoader', () => {
         expect(m.premultipliedAlpha).toBe(false)
         const [o] = await loader.parseMaterials(doc(''), 'x.mtlx') as any[]
         expect(o.blending).toBe(tp.NormalBlending)
+    })
+
+    it('loads the other materials of a document when one can not be read', async() => {
+        const {loader} = makeLoader()
+        const text = `<?xml version="1.0"?>
+<materialx version="1.39">
+  <nodegraph name="loop"><output name="out" type="color3" nodegraph="loop" /></nodegraph>
+  <standard_surface name="bad" type="surfaceshader"><input name="base_color" type="color3" nodegraph="loop" /></standard_surface>
+  <standard_surface name="good" type="surfaceshader"><input name="metalness" type="float" value="1" /></standard_surface>
+  <surfacematerial name="Bad" type="material"><input name="surfaceshader" type="surfaceshader" nodename="bad" /></surfacematerial>
+  <surfacematerial name="Good" type="material"><input name="surfaceshader" type="surfaceshader" nodename="good" /></surfacematerial>
+</materialx>`
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+        try {
+            const res = await loader.parseMaterials(text, 'x.mtlx')
+            expect(res.map(m => m.name)).toEqual(['Good'])
+            expect(error.mock.calls.flat().join(' ')).toContain('material "Bad" can not be read')
+        } finally {
+            error.mockRestore()
+        }
     })
 
     it('picks a material by name', async() => {
