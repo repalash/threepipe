@@ -1,0 +1,52 @@
+# Variety without making every asset: the two videos and our grammars (2026-12-28)
+
+Two things Palash showed. Both are watched only, nothing of them is copied: names, art and code stay theirs.
+
+## 1. Ruins from six pieces
+https://x.com/neilsonks/status/2134851654788985096
+
+**What it does.** Twelve ruins, walls, stairs, circles with water, arches, colonnades, all of the same six counted pieces: three
+stones, pebbles, a jar, a tree. The variety is in the plans, not in the models. They are put up in stages, stone by stone.
+
+**Do we have it?** Most of it. `generators/grammars/ruins.cga` makes broken rooms, colonnades, a well, an apse, rubble, from about ten
+pieces, by one number for its decay. Pieces come one by one already (`motion/pieces.ts`). What is missing, in order of worth:
+
+| | Missing | How | Then all grammars can |
+|---|---|---|---|
+| 1 | **What falls lies there.** Today a lost stone is just gone | a `Ruin` step after the grammar: each piece may stay, lean, or lie at the wall's foot; what misses above lies below | any building of any age has its ruin: no ruin is made by hand |
+| 2 | **Round plans.** The language splits boxes; a circle is one finished model | a new operation: repeat along an arc or a line drawn (`Along`) | circles, apses, amphitheatres, curved streets, viaducts |
+| 3 | **Arches of stones** | a piece of `pieces-stone.ts`: wedge stones from a span and a rise | bridges, aqueducts, gates, vaults |
+| 4 | **Time grows over it.** | years as one number: moss, grass in joints, ivy, a tree in the court (we have trees, undergrowth and moss) | old quarters look old |
+| 5 | **More plans.** Ruins has one | the plan picked by the seed: shrine, stair, ring, arcade, tower stump, bath, bridge pier | a hundred different ones on a map |
+| 6 | **A count of pieces** | what a building is made of, as a list | costs and carrying that are true: a wall is 40 stones |
+
+**The rule for the pass over all ages:** a new age is *a kit of 20 to 40 pieces in full detail, and rules*. Hands make pieces, joints
+and one landmark. Rules make houses, streets, wear, ruins, building stages and the far version. An asset nobody can take apart into
+pieces is a landmark or a mistake. The city library is to hand its buildings over that way: pieces and plans, not only finished models.
+
+## 2. Land that is drawn, with towns that follow
+https://x.com/pierscowburn/status/2135685265083801912
+
+**What it does.** A block of sea with land in layers. A brush raises and cuts it. Towns stand on its terraces, with walls, bridges and
+docks, and are built anew at once as the land or the sea's level changes.
+
+**Is it like our grammar?** Related, but the other half. Ours says how *one* building is made on a lot. His decides *where* lots,
+walls, stairs and docks are from the shape of the land, and does so again at each touch. From outside one cannot tell how he does
+it. Ours would be: land → levels → streets and lots → our grammars on the lots.
+
+**Can we make it, apart from the game?** Yes, as an example of its own on the same parts. It would be good for the game too: a town
+that finds its own lots is what the later ages need.
+
+| Part | Have | To write |
+|---|---|---|
+| Brush for land, live | yes (`field/state.ts`, the sandbox) | land in steps (contours), a cut block with sides |
+| Water | shore, foam, depth, streams, ponds | its side seen through the cut; a level one drags; a fall over the edge |
+| Houses | grammars of 16 kinds, four ages, three peoples | small quick ones for hundreds at once, as squares of instances like the woods |
+| Where they stand | nothing: lots are placed by hand | the heart of it: level ground → streets along the contours → lots; only what is near a change is made again |
+| Walls, stairs, bridges, docks | walls, terraces | stairs between levels, bridges over water, docks where land meets sea |
+| Life | people, deer, wind, seasons, day | boats, birds, smoke, clouds |
+
+**Assets it needs: few.** Two or three boats, a dock's pieces, a lamp. All else is made by rules from what is there.
+
+**What we took already:** everything shows before it is done (the brush's ring, a stream's way, a pond's sheet), trees by brush, a hollow
+that fills. **Next to take:** dragging the water's level, and houses that settle anew when the ground under them changes.
