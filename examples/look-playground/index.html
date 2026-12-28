@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Look Playground</title>
+    <link rel="help" type="text/plain" href="../llms.txt" title="For agents: about threepipe, the source of this example and how to use it">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <!-- Import maps polyfill -->
+    <!-- Remove this when import maps will be widely supported -->
+    <script async src="https://unpkg.com/es-module-shims@1.6.3/dist/es-module-shims.js"></script>
+
+    <script type="importmap">
+    {
+        "imports": {
+          "three": "./../../dist/index.mjs",
+          "threepipe": "./../../dist/index.mjs",
+          "@threepipe/webgi-plugins": "./../../plugins/webgi-plugins/dist/index.mjs"
+        }
+    }
+    </script>
+    <style id="example-style">
+        html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
+        body { --side: 340px; font: 14px/1.4 system-ui, sans-serif; color: #e9e9ec; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+        #canvas-container { position: fixed; inset: 0 var(--side) 0 0; }
+        #mcanvas { width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+        #hud { position: fixed; left: 0; right: var(--side); top: 0; padding: 12px 16px; display: flex; justify-content: space-between; align-items: start; gap: 12px; pointer-events: none; z-index: 100; }
+        #score, #message { background: rgba(20, 20, 24, 0.82); border-radius: 6px; padding: 5px 10px; }
+        #score { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+        #message { max-width: 46ch; transition: opacity 0.4s 3s; }
+        #message.faint { opacity: 0; }
+        #panel { position: fixed; right: 0; top: 0; bottom: 0; width: var(--side); box-sizing: border-box; overflow: auto; padding: 14px 16px 24px; background: #1b1b1f; z-index: 200; }
+        #panel section { margin-top: 18px; }
+        #panel h2 { font-size: 18px; line-height: 1.25; margin: 0; }
+        #panel h3 { font-size: 14px; margin: 0 0 8px; font-weight: 600; }
+        #panel p { margin: 4px 0 0; }
+        #panel button { font: inherit; color: inherit; background: #2c2c32; border: 0; border-radius: 6px; min-height: 36px; padding: 6px 10px; cursor: pointer; }
+        #panel button:hover { background: #3a3a42; }
+        #panel button[aria-pressed=true] { background: #e9e9ec; color: #1b1b1f; }
+        #panel button:focus-visible, #panel input:focus-visible, #fold:focus-visible, #pads button:focus-visible { outline: 2px solid #8fb8ff; outline-offset: 2px; }
+        #panel input[type=range] { width: 100%; min-width: 0; margin: 0; accent-color: #e9e9ec; height: 28px; }
+        .tabs { display: grid; grid-template-columns: repeat(4, auto); gap: 6px; }
+        #panel .tabs button { padding: 6px 4px; }
+        .presets { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+        #panel .presets button { display: grid; gap: 5px; text-align: left; padding: 7px 9px 8px; }
+        .stripes { display: block; height: 8px; border-radius: 2px; }
+        .signature { color: #e9e9ec; }
+        .after, .options p, .options small, .code, .value { color: #a9a9b3; }
+        .build, .tunes { display: grid; grid-template-columns: 104px 1fr 46px; align-items: center; column-gap: 10px; }
+        .build { margin-bottom: 8px; }
+        .value { font-variant-numeric: tabular-nums; text-align: right; font-size: 13px; }
+        .layer { border-top: 1px solid #313138; }
+        .layer.off .now, .layer.off .code { opacity: 0.35; }
+        .line { display: flex; align-items: center; gap: 4px; padding: 3px 0; }
+        #panel .line button { background: none; padding: 6px 7px; }
+        #panel .line button:hover { background: #2c2c32; }
+        #panel .head { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr auto; text-align: left; padding-left: 0; column-gap: 6px; }
+        .head .name { grid-column: 1 / 3; font-size: 12px; color: #a9a9b3; }
+        .head .now { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .code { font-size: 12px; align-self: center; }
+        #panel .step { font-size: 20px; line-height: 1; min-width: 32px; }
+        #panel .lock { font-size: 12px; min-width: 44px; color: #a9a9b3; }
+        #panel .lock[aria-pressed=true] { background: #e9e9ec; color: #1b1b1f; }
+        .options { padding: 0 0 10px; display: grid; gap: 4px; }
+        .options[hidden] { display: none; }
+        #panel .options button { display: grid; text-align: left; gap: 2px; }
+        #panel .options button[aria-pressed=true] small { color: #55555e; }
+        .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; }
+        .said { display: block; min-height: 20px; margin-top: 6px; color: #a9a9b3; }
+        #fold { display: none; }
+        #pads { display: none; }
+        body.clean #panel, body.clean #hud, body.clean #pads, body.clean #fold { display: none; }
+        body.clean { --side: 0px; }
+        @media (max-width: 760px), (pointer: coarse) {
+            body { --side: 0px; --sheet: 46vh; }
+            #canvas-container { bottom: var(--sheet); }
+            #panel { left: 0; width: auto; top: auto; height: var(--sheet); padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+            #hud { padding-top: calc(10px + env(safe-area-inset-top)); }
+            #fold { display: block; position: fixed; right: 12px; bottom: calc(var(--sheet) + 10px); z-index: 210; font: inherit; color: #e9e9ec; background: rgba(20, 20, 24, 0.82); border: 0; border-radius: 6px; min-height: 44px; padding: 6px 12px; }
+            body.folded { --sheet: 0px; }
+            body.folded #panel { display: none; }
+            body.folded #fold { bottom: auto; top: calc(52px + env(safe-area-inset-top)); }
+            body.clean { --sheet: 0px; }
+            #pads { display: block; }
+            #pads button { display: none; position: fixed; bottom: calc(var(--sheet) + 14px + env(safe-area-inset-bottom) * 0.5); width: 60px; height: 60px; border: 0; border-radius: 50%; background: rgba(20, 20, 24, 0.6); color: #fff; font: 600 20px/1 system-ui, sans-serif; z-index: 110; touch-action: none; }
+            #pads[data-game=platformer] [data-key=left], #pads[data-game=platformer] [data-key=right], #pads[data-game=platformer] [data-key=jump], #pads[data-game=paddle] [data-key=up], #pads[data-game=paddle] [data-key=down] { display: block; }
+            #pads [data-key=left], #pads [data-key=up] { left: 30px; }
+            #pads [data-key=right], #pads [data-key=down] { left: 102px; }
+            #pads button[data-key=jump] { right: 14px; font-size: 14px; }
+            body:not(.folded) #pads button[data-key=jump] { right: 14px; bottom: calc(var(--sheet) + 66px); }
+        }
+    </style>
+    <script type="module" src="../examples-utils/global-loading.mjs"></script>
+    <script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./looks.ts;./stage.ts;./shade.ts;./picture.ts;./shapes.ts;./models.ts;./panel.ts;./games/types.ts;./games/platformer.ts;./games/runner.ts;./games/snake.ts;./games/paddle.ts"></script>
+</head>
+<body>
+<noscript>This threepipe example needs JavaScript. Its source and instructions for agents: <a href="../llms.txt">llms.txt</a></noscript>
+<div id="canvas-container">
+    <canvas id="mcanvas"></canvas>
+</div>
+<div id="hud"><div id="message" role="status">Loading</div><div id="score"></div></div>
+<div id="pads">
+    <button type="button" data-key="left" aria-label="Left">◀</button>
+    <button type="button" data-key="right" aria-label="Right">▶</button>
+    <button type="button" data-key="up" aria-label="Up">▲</button>
+    <button type="button" data-key="down" aria-label="Down">▼</button>
+    <button type="button" data-key="jump">Jump</button>
+</div>
+<button type="button" id="fold" aria-expanded="true">Hide controls</button>
+<aside id="panel" aria-label="Look"></aside>
+</body>
+</html>
