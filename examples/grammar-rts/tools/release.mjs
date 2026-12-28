@@ -19,8 +19,8 @@ if (git('status', '--porcelain', '--', 'examples/grammar-rts', 'generators')) th
 
 if (opt.submit) {
     if (!existsSync(join(tmpdir(), 'gablecrown', version, '.checked'))) throw new Error('play it first: node examples/grammar-rts/tools/live.mjs ' + version)
-    console.log(store('submit', url, '--app', 'gablecrown', '--name', 'Gablecrown', '--version', version, '--notes', opt.submit, '--source', git('rev-parse', 'HEAD')))
-    store('app', 'gablecrown', '--link', `Asset browser=${url}board/`)
+    console.log(store('submit', url + 'examples/grammar-rts/items/index.html?play=1', '--app', 'gablecrown', '--name', 'Everytown', '--version', version, '--notes', opt.submit, '--source', git('rev-parse', 'HEAD')))
+    store('app', 'gablecrown', '--link', 'Asset browser=https://files.threepipe.org/p/gablecrown/items/')
     process.exit()
 }
 
