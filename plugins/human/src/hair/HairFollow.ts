@@ -145,6 +145,10 @@ export class HairFollow {
         this._state = state
         this.version++
         if (skeleton && bounds) posedSphere(mesh as SkinnedMesh, bounds).radius += this._reach
+        // the mesh may have others by now
+        const from = mesh.geometry, to = this._proxy.geometry
+        for (const name in from.attributes) if (to.attributes[name] !== from.attributes[name]) to.setAttribute(name, from.attributes[name])
+        to.morphAttributes = from.morphAttributes
         this._proxy.morphTargetInfluences = mesh.morphTargetInfluences
         this._proxy.morphTargetDictionary = mesh.morphTargetDictionary
         const last = renderer.getRenderTarget(), face = renderer.getActiveCubeFace(), mip = renderer.getActiveMipmapLevel()

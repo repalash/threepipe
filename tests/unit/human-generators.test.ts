@@ -119,6 +119,21 @@ describe('hair that follows', () => {
         expect(() => HairPlugin.Follow(HairPlugin.CreateHair(strands), mesh)).toThrow('triangles')
     })
 
+    it('reads other vertices when the mesh gets them, and is gone with all that belongs to it', () => {
+        const mesh = face(), hair = HairPlugin.CreateHair(growHair(mesh.geometry, {count: 50, points: 4})), r = renderer(), follow = HairPlugin.Follow(hair, mesh)
+        follow.update(r)
+        const other = mesh.geometry.attributes.position.clone()
+        mesh.geometry.setAttribute('position', other)
+        expect(follow.update(r)).toBe(true)
+        expect((follow as any)._proxy.geometry.attributes.position).toBe(other)
+        const gone: string[] = []
+        ;(hair.userData.areaShadowGeometry as any).addEventListener('dispose', () => gone.push('geometry'))
+        ;(hair.userData.__areaShadowMaterial as any).addEventListener('dispose', () => gone.push('material'))
+        hair.geometry.dispose()
+        ;(hair.material as any).dispose()
+        expect(gone.sort()).toEqual(['geometry', 'material'])
+    })
+
     it('can get another colour', () => {
         const hair = HairPlugin.CreateHair(growHair(new SphereGeometry(1), {count: 5, points: 4})), {strands, count} = hair.geometry.userData.hair
         const radius = strands.image.data[0], version = strands.version

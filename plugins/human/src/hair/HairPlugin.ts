@@ -201,6 +201,7 @@ export class HairPlugin extends AViewerPluginSync {
         material.userData._hair = {...HAIR_DEFAULTS, ...settings}
         // where a vertex of the strands reads its shadow of area lights
         material.userData.__areaShadowPoint = 'ivec2( ( hairP + hairEnd ) % textureSize( hairPoints, 0 ).x, ( hairP + hairEnd ) / textureSize( hairPoints, 0 ).x )'
+        material.userData.__areaShadowPointNeeds = 'vec4 hairPoint('
         const mesh = new Mesh2(createHairGeometry(strands) as any, material as any) as any as Mesh2
         mesh.name = 'hair'
         mesh.castShadow = mesh.receiveShadow = true
@@ -212,6 +213,8 @@ export class HairPlugin extends AViewerPluginSync {
         shadow.boundingSphere = all.boundingSphere
         shadow.instanceCount = all.userData.hair.shadowSegments
         mesh.userData.areaShadowGeometry = shadow
+        all.addEventListener('dispose', () => shadow.dispose())
+        material.addEventListener('dispose', () => mesh.userData.__areaShadowMaterial.dispose())
         material.shadowSide = DoubleSide // three.js draws the back sides for shadows, a ribbon has none
         addDepthMaterials(mesh, material)
         return mesh

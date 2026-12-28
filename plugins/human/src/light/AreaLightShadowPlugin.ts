@@ -17,6 +17,7 @@ import {
     Matrix4,
     type Mesh,
     MeshBasicMaterial,
+    MeshDepthMaterial,
     NearestFilter,
     NoBlending,
     onChange,
@@ -129,7 +130,7 @@ export function casterState(mesh: Mesh): unknown[] {
     const g = (mesh.userData.areaShadowGeometry ?? mesh.geometry) as Mesh['geometry']
     const state: unknown[] = [mesh, g, (g.attributes.position as any)?.version, (g.index as any)?.version, g.drawRange.start, g.drawRange.count,
         mesh.userData.__areaShadowMaterial, mesh.userData.__areaShadowVersion, ...mesh.matrixWorld.elements, ...mesh.morphTargetInfluences ?? []]
-    for (const m of materialsOf(mesh)) state.push(m, m.version, m.visible, m.alphaTest, m.map, m.alphaMap)
+    for (const m of materialsOf(mesh)) state.push(m, m.version, m.visible, m.alphaTest, m.map, m.alphaMap, m.displacementMap, m.displacementMap?.version, m.displacementScale, m.displacementBias)
     if (Array.isArray(mesh.material)) for (const group of g.groups) state.push(group.start, group.count, group.materialIndex)
     const instanced = mesh as InstancedMesh, skeleton = (mesh as SkinnedMesh).skeleton
     if (instanced.isInstancedMesh) state.push(instanced.count, instanced.instanceMatrix.version)
@@ -257,22 +258,24 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
     private _proxies = new WeakMap<Mesh, Mesh>()
     private _depth = new MeshBasicMaterial({colorWrite: false, side: DoubleSide})
     private _hidden = new MeshBasicMaterial({visible: false})
-    private _cutouts = new WeakMap<PhysicalMaterial, MeshBasicMaterial>()
+    private _cutouts = new WeakMap<PhysicalMaterial, MeshDepthMaterial>()
 
-    /** The material that draws the depth of a caster: with its holes, when it has some (leaves, hair cards) */
+    /** The material that draws the depth of a caster: with its holes, when it has some (leaves, hair cards), and its displacement */
     private _depthOf(m: PhysicalMaterial) {
         if (!m.visible) return this._hidden
-        if (!(m.alphaTest > 0) || !m.map && !m.alphaMap) return this._depth
+        const holes = m.alphaTest > 0 && !!(m.map || m.alphaMap)
+        if (!holes && !m.displacementMap) return this._depth
         let depth = this._cutouts.get(m)
         if (!depth) {
-            this._cutouts.set(m, depth = new MeshBasicMaterial({name: 'AreaShadowCutout', colorWrite: false, side: DoubleSide}))
+            this._cutouts.set(m, depth = new MeshDepthMaterial({name: 'AreaShadowCutout', colorWrite: false, side: DoubleSide}))
             const made = depth
             m.addEventListener('dispose', () => made.dispose())
         }
-        if (depth.map !== m.map || depth.alphaMap !== m.alphaMap) depth.needsUpdate = true
-        depth.map = m.map
-        depth.alphaMap = m.alphaMap
-        depth.alphaTest = m.alphaTest
+        const next = {map: holes ? m.map : null, alphaMap: holes ? m.alphaMap : null, alphaTest: holes ? m.alphaTest : 0, displacementMap: m.displacementMap}
+        if (depth.map !== next.map || depth.alphaMap !== next.alphaMap || depth.displacementMap !== next.displacementMap || depth.alphaTest > 0 !== holes) depth.needsUpdate = true
+        Object.assign(depth, next)
+        depth.displacementScale = m.displacementScale
+        depth.displacementBias = m.displacementBias
         depth.opacity = m.opacity
         return depth
     }
@@ -589,7 +592,9 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
             for (const name of ['lights_fragment_begin', 'lights_fragment_end'] as const) f = f.replace(`#include <${name}>`, chunk[name])
             f = shaderReplaceString(f, 'void main()', `#define AREA_SHADOW_LIGHTS ${this._lightCount}\n${shadowPars}\n`, {prepend: true})
             // hair: the shadows are in a texture, read for each vertex
-            const point = material.userData.__areaShadowPoint as string | undefined
+            // only when the shader has what it reads: not when HairPlugin is disabled
+            const needs = material.userData.__areaShadowPointNeeds as string | undefined
+            const point = needs && !shader.vertexShader.includes(needs) ? undefined : material.userData.__areaShadowPoint as string | undefined
             if (point) {
                 shader.vertexShader = shaderReplaceString(shader.vertexShader, 'void main()', 'uniform highp sampler2D areaShadowPoints;\nvarying vec4 vAreaShadow;\n', {prepend: true})
                 shader.vertexShader = shaderReplaceString(shader.vertexShader, '#include <fog_vertex>', `\nvAreaShadow = texelFetch( areaShadowPoints, ${point}, 0 );\n`, {append: true})

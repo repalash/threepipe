@@ -186,6 +186,7 @@ describe('samples of the area light shadows', () => {
         expect(changed(() => mesh.instanceMatrix.needsUpdate = true)).toBe(true)
         expect(changed(() => mesh.material.alphaTest = 0.5)).toBe(true)
         expect(changed(() => mesh.morphTargetInfluences = [0.5])).toBe(true)
+        expect(changed(() => mesh.material.displacementScale = 0.1)).toBe(true)
         expect(changed(() => mesh.material.visible = false)).toBe(true)
         mesh.material = [new MeshBasicMaterial(), new MeshBasicMaterial()]
         expect(changed(() => mesh.material[1].visible = false)).toBe(true)
