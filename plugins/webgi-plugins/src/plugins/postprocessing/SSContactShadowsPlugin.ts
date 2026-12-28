@@ -190,8 +190,11 @@ export class SSContactShadowsPlugin extends AViewerPluginSync {
             // this._uniforms.ccTintColor.value.set(tfUd.tintColor) // could be number or string also, apart from Color
             // this._uniforms.ccThickness.value = tfUd.thickness
             // this._uniforms.ccIor.value = tfUd.ior
+            const camera = this._viewer?.scene.renderCamera
             updateMaterialDefines({
                 ...this._defines,
+                // (as the camera's own updateShaderProperties sets it)
+                ...camera ? {['PERSPECTIVE_CAMERA']: camera.type === 'PerspectiveCamera' ? '1' : '0'} : {},
                 ['SSCS_ENABLED']: enabled,
             }, material)
         },
