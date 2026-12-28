@@ -25,5 +25,3 @@ FILES_HOST=
 ANALYTICS_TOKEN=e2e-analytics
 # a stand-in for its SQL API, which `teeny dev` doesn't have (scripts/e2e.sh runs one)
 ANALYTICS_SQL_URL=http://127.0.0.1:8799/
-# the new catalog features for everyone, not only staff (wrangler.jsonc): uncomment to try them signed out
-# CATALOG_NEW=open

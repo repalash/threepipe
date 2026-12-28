@@ -1,7 +1,7 @@
 import type {Context, Hono} from 'hono'
 import type {CloudEnv} from './env'
 import {apiOrigin, filesOrigin} from './env'
-import {assertScope, catalogNew, requireUser} from './auth'
+import {assertScope, requireUser} from './auth'
 import {driveUsage} from './drive'
 import {driveQuota} from './limits'
 import UI_CSS from './page/ui.css'
@@ -98,7 +98,7 @@ export function pageRoutes(app: Hono<CloudEnv>) {
             driveUsage(c, user.id),
         ])
         return c.json({username: user.username, handle_pending: user.handlePending, name: row?.name || user.username, role: user.role,
-            drive: {used, quota: driveQuota(user)}, feedback: feedback ? FEEDBACK_PROJECT : null, catalog_new: await catalogNew(c)})
+            drive: {used, quota: driveQuota(user)}, feedback: feedback ? FEEDBACK_PROJECT : null})
     })
 }
 

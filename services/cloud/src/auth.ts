@@ -96,23 +96,6 @@ export function assertScope(user: CloudUser) {
     if (user.scope) throw new HTTPException(403, {message: 'an app key can only use the drive'})
 }
 
-/**
- * Whether the request has the new catalog features (votes, likes, order=best): everyone with CATALOG_NEW `open`, else staff
- * (wrangler.jsonc). Never throws: for anyone else a public request goes on as if they were not there.
- */
-export async function catalogNew(c: Context<CloudEnv>): Promise<boolean> {
-    if ((c.env.CATALOG_NEW as string) === 'open') return true // typed as the literal in wrangler.jsonc
-    if (!hasSession(c)) return false
-    try {
-        const user = await requireUser(c)
-        return isStaff(user) && !user.scope
-    } catch (e) { if (e instanceof HTTPException) return false; throw e }
-}
-/** The routes of the new catalog features: a 404 for whoever doesn't have them */
-export async function assertCatalogNew(c: Context<CloudEnv>) {
-    if (!await catalogNew(c)) throw new HTTPException(404, {message: 'this is not open yet'})
-}
-
 /** A key that acts as the user while the access link `linkId` exists (src/access.ts, src/connect.ts). */
 export async function mintKey(c: Context<CloudEnv>, user: {id: string, email: string}, linkId: string, seconds: number): Promise<string> {
     const db = c.get('$db')

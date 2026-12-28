@@ -1,6 +1,6 @@
 import type {Context, Hono} from 'hono'
 import {HTTPException} from 'hono/http-exception'
-import {assertCatalogNew, assertScope, requireUser} from './auth'
+import {assertScope, requireUser} from './auth'
 import {NAME, SOURCE} from './catalogRules'
 import {CloudEnv, jsonBody, randomCode} from './env'
 import {LIKES_MAX} from './limits'
@@ -17,7 +17,7 @@ import {LIKES_MAX} from './limits'
  */
 export const LIKED_SQL = 'key IN (SELECT asset FROM threepipe_asset_likes WHERE owner_id = ?)'
 
-const me = async(c: Context<CloudEnv>) => { await assertCatalogNew(c); const user = await requireUser(c); assertScope(user); return user.id }
+const me = async(c: Context<CloudEnv>) => { const user = await requireUser(c); assertScope(user); return user.id }
 const keyOf = (c: Context<CloudEnv>) => {
     const source = c.req.param('source')!, name = c.req.param('name')!
     if (!SOURCE.test(source) || !NAME.test(name)) throw new HTTPException(404, {message: 'no such asset'})

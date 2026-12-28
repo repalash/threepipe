@@ -28,7 +28,6 @@ async function pictureOf(x) {
 async function getPair(k, tries = 5) {
     const r = await fetch('/api/v1/catalog/pair?kind=' + k, {credentials: 'same-origin'})
     const j = await r.json().catch(() => ({}))
-    if (r.status === 404 && /not open yet/.test(j.message)) throw new Error('Voting is not open to everyone yet: the threepipe team is trying it out.')
     if (!r.ok) throw new Error(j.message || 'HTTP ' + r.status)
     const pictures = await Promise.all(j.pair.map(pictureOf))
     if (pictures.includes(undefined)) {

@@ -120,14 +120,14 @@ const UI = (() => {
         } catch (e) {
             me = null; projects = null
             if (!/HTTP 5/.test(e.message)) signedIn(false)
-            if (open) el('side').innerHTML = brand() + '<div class="nav">' + a('/catalog', 'shapes', 'Catalog', page === 'catalog') + a('/drive', 'cloud', 'Drive', page === 'drive') + '</div>'
+            if (open) el('side').innerHTML = brand() + '<div class="nav">' + a('/catalog', 'shapes', 'Catalog', page === 'catalog') + a('/catalog/vote', 'vote', 'Vote', page === 'vote') + a('/drive', 'cloud', 'Drive', page === 'drive') + '</div>'
                 + '<div class="side-foot"><div class="me"><a class="btn primary grow" href="/drive" data-sign-in>Sign in</a>' + themeButton() + '</div></div>'
             placeSection()
             return
         }
         const d = me.drive || {}, pct = d.quota ? Math.min(100, Math.round(d.used / d.quota * 1000) / 10) : 0
         el('side').innerHTML = brand()
-            + '<div class="nav">' + a('/catalog', 'shapes', 'Catalog', page === 'catalog') + (me.catalog_new ? a('/catalog/vote', 'vote', 'Vote', page === 'vote') : '') + a('/drive', 'cloud', 'Drive', page === 'drive') + a('/reports', 'inbox', 'Reports', page === 'reports' && !project)
+            + '<div class="nav">' + a('/catalog', 'shapes', 'Catalog', page === 'catalog') + a('/catalog/vote', 'vote', 'Vote', page === 'vote') + a('/drive', 'cloud', 'Drive', page === 'drive') + a('/reports', 'inbox', 'Reports', page === 'reports' && !project)
                 + (me.role === 'staff' || me.role === 'admin' ? a('/files', 'image', 'Files', page === 'files') + a('/findings', 'search', 'Findings', page === 'findings') : '') + a('/account', 'grid', 'Apps & keys', page === 'account') + '</div>'
             + (projects.length ? '<div class="nav"><div class="nav-h">Projects</div>' + projects.map(p => a('/reports#' + p.slug, 'hash', p.name || p.slug, page === 'reports' && project === p.slug, 'sub')).join('') + '</div>' : '')
             + '<div class="side-foot">'

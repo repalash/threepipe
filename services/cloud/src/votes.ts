@@ -2,7 +2,7 @@ import type {Context, Hono} from 'hono'
 import {HTTPException} from 'hono/http-exception'
 import {base64url, CloudEnv, hex, hmacSha256, jsonBody, logError, randomCode, requestSender} from './env'
 import {CATALOG_TAG} from './cache'
-import {assertCatalogNew, assertScope, requireUser} from './auth'
+import {assertScope, requireUser} from './auth'
 import {VOTES_DAILY} from './limits'
 import {AssetFacts, crowdOf, featuresOf, fitLooks, heldOutAccuracy, liking, rankOf, round, Use, usefulness, Vote, Winner, WINNERS} from './ranking'
 
@@ -100,7 +100,6 @@ async function pickPair(db: D1Database, kind: string): Promise<[Card, Card] | un
 export function voteRoutes(app: Hono<CloudEnv>) {
     const noStore = {'cache-control': 'no-store'}
     app.get('/api/v1/catalog/pair', async c => {
-        await assertCatalogNew(c)
         const kind = c.req.query('kind') || 'model'
         if (!VOTE_KINDS.includes(kind)) throw new HTTPException(400, {message: `kind: one of ${VOTE_KINDS.join(', ')}`})
         const db = c.env.PRIMARY_DB, {voter} = await voterOf(c)
@@ -112,7 +111,6 @@ export function voteRoutes(app: Hono<CloudEnv>) {
         return c.json({pair: cards, ticket: `${body}.${await sign(c.env, body)}`, voted: voted?.n ?? 0}, 200, noStore)
     })
     app.post('/api/v1/catalog/votes', async c => {
-        await assertCatalogNew(c)
         if (c.req.header('origin') !== new URL(c.req.url).origin) throw new HTTPException(403, {message: 'votes come from /catalog/vote'})
         const {ticket, winner, guess} = await jsonBody<{ticket: string, winner: string, guess: boolean}>(c)
         const [body, signature] = String(ticket ?? '').split('.')
@@ -140,7 +138,6 @@ export function voteRoutes(app: Hono<CloudEnv>) {
      * `uses` links): it has no ticket, as the game chose what to show.
      */
     app.post('/api/v1/catalog/choices', async c => {
-        await assertCatalogNew(c)
         if (c.req.header('origin') !== new URL(c.req.url).origin) throw new HTTPException(403, {message: 'only the /catalog page sends these'})
         const {game, shown, picked} = await jsonBody<{game: string, shown: string[], picked: string}>(c)
         const keys = Array.isArray(shown) ? [...new Set(shown.map(String))] : []
