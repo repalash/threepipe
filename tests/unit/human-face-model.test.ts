@@ -1,6 +1,7 @@
 import {describe, expect, it} from 'vitest'
 import {DataUtils, SphereGeometry} from 'three'
-import {FaceModel, HAIR_COLORS, IRIS_COLORS, randomFace, smoothNormals} from '../../plugins/human/src'
+import {FaceModel, HAIR_COLORS, randomFace, smoothNormals} from '../../plugins/character-creator/src'
+import {IRIS_COLORS} from '../../plugins/human/src'
 
 /** A ball as a head, with two modes: 0 makes it wider, 1 taller. With `body` its lower half does not move, and all of it is neck */
 async function ball(body = false) {

@@ -16,14 +16,12 @@ import {
     type WebGLRenderer,
     type WebGLRenderTarget,
 } from 'threepipe'
-import {createIrisMapsSteps, IRIS_COLORS, type IrisMaps, type IrisOptions} from '../eye/irisMaps'
-import {EyePlugin} from '../eye/EyePlugin'
-import {growHairSteps} from '../hair/growHair'
-import {createHairGeometrySteps, HairPlugin, type HairSettings, type HairStrands} from '../hair/HairPlugin'
-import {SkinPlugin} from '../skin/SkinPlugin'
+import {
+    createHairGeometrySteps, createIrisMapsSteps, EyePlugin, growHairSteps, HairPlugin, type HairSettings, type HairStrands,
+    IRIS_COLORS, type IrisMaps, type IrisOptions, Pace, SkinPlugin, type Steps,
+} from '@threepipe/plugin-human'
 import {type FaceIdentity, FaceModel, smoothNormals} from './FaceModel'
 import {FaceSkin, type FaceSkinSettings} from './FaceSkin'
-import {Pace, type Steps} from '../utils/steps'
 
 /** Eumelanin (0.2 blond, 1.3 brown, 6 black) and pheomelanin (red) */
 export type HairPigment = [number, number]

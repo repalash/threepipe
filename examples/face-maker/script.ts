@@ -1,17 +1,7 @@
 import {_testFinish, _testStart, LoadingScreenPlugin, MathUtils, ProgressivePlugin, SSAAPlugin, ThreeViewer, Vector3} from 'threepipe'
-import {
-    AreaLightShadowPlugin,
-    EyePlugin,
-    Face,
-    FaceModel,
-    type FaceRecipe,
-    HAIR_COLORS,
-    HairPlugin,
-    IRIS_COLORS,
-    PortraitCameraPlugin,
-    randomFace,
-    SkinPlugin,
-} from '@threepipe/plugin-human'
+import {EyePlugin, HairPlugin, IRIS_COLORS, SkinPlugin} from '@threepipe/plugin-human'
+import {Face, FaceModel, type FaceRecipe, HAIR_COLORS, randomFace} from '@threepipe/plugin-character-creator'
+import {AreaLightShadowPlugin, PortraitCameraPlugin} from '@threepipe/webgi-plugins'
 import {TweakpaneUiPlugin} from '@threepipe/plugin-tweakpane'
 import {portraitStudio} from '../examples-utils/portrait-studio.js'
 

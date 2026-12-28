@@ -22,6 +22,11 @@ Adapted in `src/utils/Reflector2.ts` (from `examples/jsm/objects/Reflector.js`) 
 `src/utils/shaders/seperableBlurShaderMasked.glsl` (separable Gaussian blur of
 `examples/jsm/postprocessing/UnrealBloomPass.js`).
 
+## nobody (MIT License)
+
+Copyright (c) 2026 Ediz Ege Mercan. https://github.com/EddizEge/nobody
+Adapted in `src/plugins/camera/shaders/portraitCamera.pars.glsl` (the curve of the camera).
+
 ## Playdead temporal reprojection (MIT License)
 
 Copyright (c) 2015 Playdead. https://github.com/playdeadgames/temporal

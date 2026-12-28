@@ -6,6 +6,15 @@ All notable changes to this plugin will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- `AreaLightShadowPlugin`: soft shadows for `RectAreaLight` and for ambient light, from many small depth maps per light. They are drawn again only when a light or a caster changes, a few of them in each frame of a still image; hair reads its shadows from a texture with a value for each point of a strand. While something moves it draws fewer of them (`movingViews`)
+- `PortraitCameraPlugin`: exposure, contrast curve, sharpening, grain and the depth of field of a real lens (averaged with `ProgressivePlugin`), in place of `TonemapPlugin`
+
+### Changed
+
+- `peerDependencies.threepipe` is `>=0.8.2-0`: `AreaLightShadowPlugin` imports helpers that threepipe has from the release after 0.8.1
+
 ### Fixed
 
 - `ShadowMapBaker` (the shadow bake of `AdvancedGroundPlugin`) keeps the shader of its bake material between frames, instead of compiling it again for each one. `FSShadowMaterial.dispose(false)` follows `userData.disposeOnIdle`. With threepipe after 0.8.1, `userData.disposeOnIdle = false` on the ground's material keeps that one too (#213)

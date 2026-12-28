@@ -6,10 +6,12 @@ import {
     FloatType,
     FullScreenQuad,
     type IWebGLRenderer,
+    makeMeshProxy,
     type Mesh,
     NearestFilter,
     NoBlending,
     OrthographicCamera,
+    posedSphere,
     RGBAFormat,
     Scene,
     ShaderMaterial,
@@ -19,8 +21,6 @@ import {
     type WebGLRenderer,
     WebGLRenderTarget,
 } from 'threepipe'
-import {makeMeshProxy} from '../utils/meshProxy'
-import {posedSphere} from '../utils/posedSphere'
 import type {HairStrands} from './HairPlugin'
 import verticesVert from './shaders/hairFollowVertices.vert.glsl'
 import pointsFrag from './shaders/hairFollowPoints.frag.glsl'

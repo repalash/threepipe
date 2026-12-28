@@ -606,7 +606,8 @@ Many features will be added but the core API will not change significantly in fu
   - [@threepipe/plugin-troika-text](https://threepipe.org/package/plugin-troika-text.html) - [troika-three-text](https://protectwise.github.io/troika/troika-three-text/) integration plugin that provides high performance SDF Text
   - [@threepipe/plugin-annotations](https://threepipe.org/package/plugin-annotations.html) - 3D annotations (hotspots): numbered markers on objects with a title, a text and a camera view, saved in the scene
   - [@threepipe/plugin-materialx](https://threepipe.org/package/plugin-materialx.html) - [MaterialX](https://materialx.org) (.mtlx) materials: texture materials (ambientCG, Poly Haven, GPUOpen) as PhysicalMaterial maps, procedural node graphs as generated GLSL
-  - [@threepipe/plugin-human](https://threepipe.org/package/plugin-human.html) - Human faces: skin with subsurface scattering and two highlight lobes, for any head or body model
+  - [@threepipe/plugin-human](https://threepipe.org/package/plugin-human.html) - Realistic people on any model: skin with subsurface scattering, strands of hair, eyes
+  - [@threepipe/plugin-character-creator](https://threepipe.org/package/plugin-character-creator.html) - Make realistic people: faces from sliders, at random or from a scan
   - [@threepipe/rapier](https://threepipe.org/package/rapier.html) - [Rapier](https://rapier.rs) physics for three.js scenes and a threepipe plugin with body and collider components
 
 ## Documentation

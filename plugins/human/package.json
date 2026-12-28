@@ -1,13 +1,13 @@
 {
     "name": "@threepipe/plugin-human",
-    "description": "Skin for realistic human faces in ThreePipe: subsurface scattering in UV space and two highlight lobes, for PhysicalMaterial",
+    "description": "Realistic people in ThreePipe: skin with subsurface scattering, eyes and strands of hair, for any model",
     "version": "0.1.0",
     "private": true,
     "dependencies": {
         "threepipe": "file:./../../src/"
     },
     "peerDependencies": {
-        "threepipe": ">=0.8.0"
+        "threepipe": ">=0.8.2-0"
     },
     "exports": {
         ".": {
@@ -50,7 +50,9 @@
         "face",
         "head",
         "skin",
-        "subsurface-scattering"
+        "subsurface-scattering",
+        "hair",
+        "eyes"
     ],
     "bugs": {
         "url": "https://github.com/repalash/threepipe/issues"

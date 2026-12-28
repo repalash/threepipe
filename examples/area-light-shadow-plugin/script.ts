@@ -14,7 +14,8 @@ import {
     ThreeViewer,
     Vector3,
 } from 'threepipe'
-import {AreaLightShadowPlugin, PortraitCameraPlugin, SkinPlugin} from '@threepipe/plugin-human'
+import {SkinPlugin} from '@threepipe/plugin-human'
+import {AreaLightShadowPlugin, PortraitCameraPlugin} from '@threepipe/webgi-plugins'
 import {createExampleCard} from '../examples-utils/example-card.js'
 
 // Infinite, 3D Head Scan by Lee Perry-Smith (CC BY 3.0, http://www.ir-ltd.net), based on a work at triplegangers.com

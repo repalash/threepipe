@@ -13,8 +13,8 @@ import {
     uiToggle,
     Vector4,
 } from 'threepipe'
-import pars from './portraitCamera.pars.glsl'
-import patch from './portraitCamera.glsl'
+import pars from './shaders/portraitCamera.pars.glsl'
+import patch from './shaders/portraitCamera.glsl'
 
 /**
  * Portrait Camera Plugin

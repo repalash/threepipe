@@ -29,14 +29,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ------------------------------------------------------------------------
 
-The hash of the noise on the skin (src/face/shaders/faceSkin.frag.glsl) is "Hash without Sine" by David Hoskins, copyright (c) 2014,
-under the MIT licence (https://www.shadertoy.com/view/4djSRW).
-
-The data that src/face loads is made from "nobody" (see below) and from GNM Head by Google (https://github.com/google/gnm, Apache
-License 2.0). It is not part of this package.
-
-The shape of the eye and the way its iris is found through the cornea and the maps of the iris (src/eye), the fit of the light
-through ears (src/skin/shaders/skinThrough.pars.glsl) and the curve of the camera (src/camera) are adapted from "nobody"
+The shape of the eye and the way its iris is found through the cornea and the maps of the iris (src/eye) and the fit of the light
+through ears (src/skin/shaders/skinThrough.pars.glsl) are adapted from "nobody"
 (https://github.com/EddizEge/nobody), under this licence:
 
 ------------------------------------------------------------------------

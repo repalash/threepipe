@@ -1,5 +1,7 @@
 import {_testFinish, _testStart, AmbientLight2, LoadingScreenPlugin, ProgressivePlugin, RectAreaLight2, SSAAPlugin, ThreeViewer, Vector3} from 'threepipe'
-import {AreaLightShadowPlugin, EyePlugin, Face, FaceModel, type FaceRecipe, HairPlugin, PortraitCameraPlugin, SkinPlugin} from '@threepipe/plugin-human'
+import {EyePlugin, HairPlugin, SkinPlugin} from '@threepipe/plugin-human'
+import {Face, FaceModel, type FaceRecipe} from '@threepipe/plugin-character-creator'
+import {AreaLightShadowPlugin, PortraitCameraPlugin} from '@threepipe/webgi-plugins'
 import {TweakpaneUiPlugin} from '@threepipe/plugin-tweakpane'
 
 // Abraham Lincoln, rebuilt from the two casts that were made of his face, beside a photo of him. The colours, the hair and

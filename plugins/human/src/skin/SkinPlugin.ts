@@ -361,6 +361,11 @@ export class SkinPlugin extends PipelinePassPlugin<SkinLightPass, 'skinLight'> {
 
     onAdded(viewer: ThreeViewer) {
         super.onAdded(viewer)
+        // the light on the skin has the soft shadows of area lights too, when AreaLightShadowPlugin (@threepipe/webgi-plugins) is there
+        this.pass?.state.push(() => {
+            const shadows = viewer.getPlugin<any>('AreaLightShadowPlugin')
+            return shadows && !shadows.isDisabled() ? shadows.version : 0
+        })
         viewer.assetManager.materials.registerMaterialExtension(this.materialExtension)
         viewer.assetManager.registerGltfExtension(skinGLTFExtension)
     }

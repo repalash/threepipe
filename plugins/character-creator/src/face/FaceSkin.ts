@@ -19,7 +19,7 @@ import {
     type WebGLRenderer,
     WebGLRenderTarget,
 } from 'threepipe'
-import {seededRandom} from '../utils/random'
+import {seededRandom} from '@threepipe/plugin-human'
 import type {FaceModel} from './FaceModel'
 import vert from './shaders/faceSkin.vert.glsl'
 import frag from './shaders/faceSkin.frag.glsl'

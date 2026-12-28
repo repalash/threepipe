@@ -12,6 +12,7 @@ import {
     type InstancedMesh,
     LessEqualCompare,
     LinearFilter,
+    makeMeshProxy,
     type MaterialExtension,
     MathUtils,
     Matrix4,
@@ -25,6 +26,7 @@ import {
     PerspectiveCamera,
     type PhysicalMaterial,
     PipelinePassPlugin,
+    posedSphere,
     type ProgressivePlugin,
     type RectAreaLight,
     RenderManager,
@@ -35,6 +37,8 @@ import {
     type SkinnedMesh,
     shaderReplaceString,
     Sphere,
+    syncMeshProxy,
+    textureState,
     ThreeViewer,
     uiFolderContainer,
     uiSlider,
@@ -44,10 +48,6 @@ import {
     Vector3,
     WebGLRenderTarget,
 } from 'threepipe'
-import {SkinLightMaterial} from '../skin/SkinLightMaterial'
-import {textureState} from '../utils/textureState'
-import {posedSphere} from '../utils/posedSphere'
-import {makeMeshProxy, syncMeshProxy} from '../utils/meshProxy'
 import shadowPars from './shaders/areaShadow.pars.glsl'
 import pointsFrag from './shaders/areaShadowPoints.frag.glsl'
 
@@ -175,7 +175,7 @@ export function ambientDirections(count: number, frame: number): Vector3[] {
 
 class AreaShadowPass implements IPipelinePass<'areaShadow'> {
     readonly passId = 'areaShadow'
-    before = ['skinLight', 'render']
+    before = ['render']
     after = []
     required = ['render']
     enabled = true
@@ -629,8 +629,6 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
         },
     }
 
-    private _skinState = () => this.isDisabled() ? 0 : this.version
-
     setDirty() {
         this._state = []
         this.materialExtension?.setDirty?.()
@@ -639,13 +637,7 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
 
     onAdded(viewer: ThreeViewer) {
         super.onAdded(viewer)
-        SkinLightMaterial.LightExtensions.add(AreaLightShadowPlugin.PluginType)
         viewer.assetManager.materials.registerMaterialExtension(this.materialExtension)
-        viewer.forPlugin<any>('SkinPlugin', (p) => p.pass?.state.push(this._skinState), (p) => {
-            const list = p?.pass?.state as (() => unknown)[] | undefined
-            const i = list?.indexOf(this._skinState) ?? -1
-            if (i >= 0) list!.splice(i, 1)
-        })
     }
 
     onRemove(viewer: ThreeViewer) {

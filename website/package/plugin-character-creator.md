@@ -1,0 +1,81 @@
+---
+prev:
+  text: '@threepipe/plugin-human'
+  link: './plugin-human'
+
+next:
+  text: '@threepipe/rapier'
+  link: './rapier'
+
+aside: false
+---
+
+# @threepipe/plugin-character-creator
+
+Makes people who do not exist, or who do, from a scan. [Face Maker](https://threepipe.org/examples/#face-maker/) is built with it.
+
+[Example](https://threepipe.org/examples/#face-maker/) &mdash;
+[Source Code](https://github.com/repalash/threepipe/blob/master/plugins/character-creator/src/face/Face.ts) &mdash;
+[API Reference](https://threepipe.org/plugins/character-creator/docs/classes/Face.html)
+
+[![NPM Package](https://img.shields.io/npm/v/@threepipe/plugin-character-creator.svg)](https://www.npmjs.com/package/@threepipe/plugin-character-creator)
+
+```bash
+npm install @threepipe/plugin-character-creator @threepipe/plugin-human
+```
+
+[@threepipe/plugin-human](./plugin-human) draws the people. A page that only shows one does not need this package.
+
+## Face
+
+Makes people who do not exist. Everything about them is one plain object, the recipe.
+
+```typescript
+import {ProgressivePlugin, ThreeViewer} from 'threepipe'
+import {EyePlugin, HairPlugin, SkinPlugin} from '@threepipe/plugin-human'
+import {Face, FaceModel, randomFace} from '@threepipe/plugin-character-creator'
+import {AreaLightShadowPlugin} from '@threepipe/webgi-plugins'
+
+const viewer = new ThreeViewer({canvas, msaa: true, rgbm: false, plugins: [new ProgressivePlugin(64), AreaLightShadowPlugin, HairPlugin, EyePlugin, SkinPlugin]})
+
+const model = await FaceModel.Load('https://files.threepipe.org/a/658327264a497faf/')
+const face = await Face.Create(model, viewer.renderManager.webglRenderer, randomFace(7))
+viewer.scene.addObject(face.object)
+
+face.setExpression({smile: 0.6})
+face.turn(20)
+await face.set({...face.recipe, age: 60}) // only what differs is made again
+```
+
+What goes into a recipe. All of it is optional:
+
+| | |
+|---|---|
+| `seed`, `feminine`, `ancestry`, `variety` | Which person: a random one of a group, and how far from its average |
+| `age` | 24 to 90 |
+| `shape` | Named sliders, like `{noseWidth: 1.5, jawWidth: -1}`. 1 is how much people differ in it. `model.sliders` lists them |
+| `modes` | The numbers of a person, in place of a seed: from `face.modes`, `FaceModel.Blend([a, b])` or a fit |
+| `neck` | Width, 0 slim to 1 |
+| `skin` | `melanin`, `blood`, `unevenness`, `freckles`, `moles`, `spots`, `blemishes`, `clear`, `lips`, `shaved`, `shine`, `pores`, `scatter`, and a `seed` for the places |
+| `eyes` | `color`, `pupil`, `open` |
+| `hair`, `brows`, `beard` | `amount`, `length` and `sides` (mm), `curls`, `color`, `grey`, `comb`, `volume`, `shine`, `style` (`full`, `goatee`, `curtain`) |
+
+- **Random people:** `randomFace(seed, {age: 40})` chooses skin, hair and eyes that go together, and keeps what you give it.
+- **How real is it:** `FaceModel.Unusual(face.modes)` is about 0.7 to 1.3 for most people. Sliders far out make it grow.
+- **While a slider moves:** `face.set(recipe, true)` changes the shape at once and leaves out what takes longer. Call it without `true` at the end.
+- **The next person:** `face.prepare(recipe)` works a person out ahead, a few ms at a time while the page goes on. `face.set()` with the same recipe then only has to show them. The [Face Maker](https://threepipe.org/examples/#face-maker/) does it for its button "New person".
+- **Save:** the recipe is JSON. `face.baked(o => viewer.export(o, {exportExt: 'glb'}))` gives a GLB of the head with its maps and expressions, without the strands of hair.
+- **Without graphics:** `FaceModel` works in Node.js too: `model.shape(model.identity({seed: 7}), 40)` gives the vertices.
+
+### From a scan
+
+[Face from a Scan](https://threepipe.org/examples/#face-from-scan/) rebuilds Abraham Lincoln from casts of his face, next to a photo of him. A scan gives two things: the numbers of the person (`modes`), and what the numbers can't say, how much further each vertex goes to reach the real surface.
+
+```typescript
+face.surface = offsets // a Float32Array with x, y and z for each vertex of the model
+await face.set({...recipe, modes, age: 24, skin: {age: 55}}) // the folds are in the surface, the age of the skin is its own
+```
+
+The fit runs offline: [scripts/face-model/lincoln](https://github.com/repalash/threepipe/tree/master/plugins/character-creator/scripts/face-model/lincoln). There is no fit from photos alone yet.
+
+Limits: ages below 24, teeth, and hair tied back are not there yet. All faces share the pores and folds of one head, mirrored in places and mixed over three ages. The groups of sex and ancestry are those of [GNM](https://github.com/google/gnm), which has two and four: they are averages and do not describe a person.

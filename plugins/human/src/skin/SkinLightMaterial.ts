@@ -32,7 +32,7 @@ export class SkinLightMaterial extends PhysicalMaterial {
      * Material extensions (by uuid) that the light on the skin is drawn with too, when the skin material has them. For the
      * ones that change the light by the place on the surface, not by the place on the screen.
      */
-    static readonly LightExtensions = new Set<string>()
+    static readonly LightExtensions = new Set<string>(['AreaLightShadowPlugin'])
 
     readonly uvTransform = {value: new Vector4(1, 1, 0, 0)}
     /** mm for a unit of the geometry, strength of the light that comes through thin parts (0 without `skinThickness` on the geometry) */

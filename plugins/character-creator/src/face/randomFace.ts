@@ -1,6 +1,5 @@
 import {MathUtils} from 'threepipe'
-import type {IRIS_COLORS} from '../eye/irisMaps'
-import {gaussian, seededRandom} from '../utils/random'
+import {gaussian, type IRIS_COLORS, seededRandom} from '@threepipe/plugin-human'
 import type {FaceRecipe, HAIR_COLORS} from './Face'
 import type {FaceIdentity} from './FaceModel'
 

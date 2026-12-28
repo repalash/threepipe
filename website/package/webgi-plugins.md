@@ -288,6 +288,27 @@ dof.enableEdit = true
 
 </div>
 
+## Portrait studio
+
+Soft light and the camera of a portrait, for people, products and rooms. [Example](https://threepipe.org/examples/#area-light-shadow-plugin/). Neither is part of `webgiPlugins`, add them by hand.
+
+### AreaLightShadowPlugin
+
+three.js draws `RectAreaLight` without shadows. This plugin draws the depth of the scene from many points on each light, so the shadow is as soft as the light is large. The ambient light and the environment get occlusion the same way.
+
+```typescript
+import {ProgressivePlugin, RectAreaLight2, ThreeViewer} from 'threepipe'
+import {AreaLightShadowPlugin} from '@threepipe/webgi-plugins'
+
+const viewer = new ThreeViewer({canvas, plugins: [new ProgressivePlugin(64), AreaLightShadowPlugin]})
+```
+
+Meshes cast with `castShadow` and receive with `receiveShadow`. `views` (12) and `ambientViews` (16) are the points on each light and the directions of the ambient light, `perPixel` (4) how many of them a pixel looks up in a frame, `size` (4096) the width of the depth texture, and `bounds` the part of the scene that needs shadows. All views are drawn again when a light or a caster moves, a few per frame in a still image, and none when only the camera moves. With `ProgressivePlugin` only `movingViews` (2) of each light are drawn at once when something moves, and the others in the frames after it.
+
+### PortraitCameraPlugin
+
+Exposure, a contrast curve that keeps the colour of skin, sharpness and grain, in place of `TonemapPlugin` (`tonemap: false` in the viewer options). With an `aperture` (the radius of the opening of the lens, in the unit of the scene) it has the depth of field of a real lens, averaged with `ProgressivePlugin` while the picture is still. `focus` is the sharp distance, by default the target of the camera.
+
 ## Play around
 
 <div id="play-around-section" class="r-section">

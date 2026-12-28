@@ -10,7 +10,7 @@ import {
     type ThreeViewer,
     Vector3,
 } from 'threepipe'
-import type {PortraitCameraPlugin} from '@threepipe/plugin-human'
+import type {PortraitCameraPlugin} from '@threepipe/webgi-plugins'
 
 export function portraitStudio(viewer: ThreeViewer, lens: PortraitCameraPlugin, onView?: () => void) {
     const state = {lightAngle: -30, lightHeight: 38, lightSize: 1, key: 1, fill: 1, rim: 1, room: 1}

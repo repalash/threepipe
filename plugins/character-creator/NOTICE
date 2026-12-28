@@ -1,0 +1,10 @@
+@threepipe/plugin-character-creator
+Copyright 2026 repalash
+Licensed under the Apache License, Version 2.0 (LICENSE).
+
+The hash of the noise on the skin (src/face/shaders/faceSkin.frag.glsl) is "Hash without Sine" by David Hoskins, copyright (c) 2014,
+under the MIT licence (https://www.shadertoy.com/view/4djSRW).
+
+The data that src/face loads is made from "nobody" (https://github.com/EddizEge/nobody, MIT License, Copyright (c) 2026 Ediz Ege Mercan) and from GNM Head by Google (https://github.com/google/gnm, Apache
+License 2.0). It is not part of this package.
+

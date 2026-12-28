@@ -20,15 +20,14 @@ import {
     Vector3,
 } from 'threepipe'
 import {
-    AreaLightShadowPlugin,
     createIrisMaps,
     EyePlugin,
     growHair,
     HairPlugin,
     IRIS_COLORS,
-    PortraitCameraPlugin,
     SkinPlugin,
 } from '@threepipe/plugin-human'
+import {AreaLightShadowPlugin, PortraitCameraPlugin} from '@threepipe/webgi-plugins'
 import {TweakpaneUiPlugin} from '@threepipe/plugin-tweakpane'
 import {portraitStudio} from '../examples-utils/portrait-studio.js'
 

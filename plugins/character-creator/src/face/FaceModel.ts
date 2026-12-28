@@ -1,5 +1,5 @@
 import {DataUtils, MathUtils} from 'threepipe'
-import {gaussian, seededRandom} from '../utils/random'
+import {gaussian, seededRandom} from '@threepipe/plugin-human'
 
 interface Quantized {min: number[], size: number[]}
 /** `model.json`: the ranges of the packed numbers */

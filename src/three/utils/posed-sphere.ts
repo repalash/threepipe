@@ -1,4 +1,4 @@
-import {Box3, type BufferGeometry, Matrix4, type SkinnedMesh, Sphere, Vector3} from 'threepipe'
+import {Box3, type BufferGeometry, Matrix4, type SkinnedMesh, Sphere, Vector3} from 'three'
 
 interface Rest {
     positions: unknown

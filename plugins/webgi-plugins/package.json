@@ -9,7 +9,7 @@
         "threepipe": "file:./../../src/"
     },
     "peerDependencies": {
-        "threepipe": ">=0.8.0"
+        "threepipe": ">=0.8.2-0"
     },
     "exports": {
         ".": {

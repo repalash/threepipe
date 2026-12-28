@@ -1,6 +1,7 @@
 import {describe, expect, it} from 'vitest'
 import {Bone, BoxGeometry, CylinderGeometry, Float32BufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene, Skeleton, SkinnedMesh, Texture, Uint16BufferAttribute, Vector3} from 'three'
-import {ambientDirections, areaSamples, casterSphere, casterState, createHairGeometry, hairShare, ViewTurns} from '../../plugins/human/src'
+import {createHairGeometry, hairShare} from '../../plugins/human/src'
+import {ambientDirections, areaSamples, casterSphere, casterState, ViewTurns} from '../../plugins/webgi-plugins/src'
 
 describe('createHairGeometry', () => {
     // two strands: 3 points and 2 points

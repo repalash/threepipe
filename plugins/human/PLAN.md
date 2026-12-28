@@ -38,9 +38,9 @@ flowchart LR
 | Package | Has in it | State |
 |---|---|---|
 | `@threepipe/plugin-human` | **Rendering.** `SkinPlugin`, `EyePlugin`, `HairPlugin`, later `MouthPlugin`. For any mesh | Works, not real time with strands |
-| `@threepipe/webgi-plugins` | **Studio.** `AreaLightShadowPlugin`, `PortraitCameraPlugin`. They have nothing to do with people: products and rooms need them too | Works, to be moved here |
+| `@threepipe/webgi-plugins` | **Studio.** `AreaLightShadowPlugin`, `PortraitCameraPlugin`. They have nothing to do with people: products and rooms need them too | Works |
 | `@threepipe/plugin-character` | **The character in a scene.** Reads and writes the character file, expressions, gaze, blinking, level of detail, animation from other skeletons | New |
-| `@threepipe/plugin-character-creator` | **Making one.** Sources, recipe, and the tools | `Face`, `FaceModel`, `FaceSkin` and `growHair` move here |
+| `@threepipe/plugin-character-creator` | **Making one.** Sources, recipe, and the tools | `Face`, `FaceModel`, `FaceSkin` are here. `growHair` and `createIrisMaps` stay with the renderer: they work on any mesh |
 | `@threepipe/plugin-metahuman` | **MetaHuman as a source,** under its own licence | New |
 
 Dependencies go one way: creator → character → rendering. A game installs the first two, or only the renderer for its own characters.
@@ -168,9 +168,8 @@ Each step ends with something to use, and a check that decides if it is done. Th
 
 | | Step | Done when |
 |---|---|---|
-| **0** | **Merge what is there** (PR 468). The package is private, nothing is published, so the split below can be small pull requests | Merged |
 | **1** | **Compare the bases.** A MetaHuman, GNM and our head through our renderer: same light, same camera, still and in motion. Look and time | A page with all three, and a decision on the default |
-| **2** | **Split the packages.** Studio plugins to `webgi-plugins`, `Face` to the creator, no import from rendering to the rest | The demos look the same, checked with pictures |
+| **2** | **Split the packages.** Done. Studio plugins to `webgi-plugins`, `Face` to the creator, no import from rendering to the rest | The demos look the same, checked with pictures |
 | **3** | **Character file and `CharacterPlugin`.** Export with hair, load without the creator | A person saved in Face Maker opens in an empty page in 5 lines, and looks the same |
 | **4** | **Real time.** Levels of detail, hair cards, cheaper skin and shadows. Phones too | The Hero column is measured, not a target |
 | **5** | **Mouth and expressions.** Teeth, gums, tongue, `MouthPlugin` for wet surfaces; the common 52 expressions; better ears and nostrils | A person says a sentence, close up |
@@ -196,11 +195,10 @@ Terms stay outside the engine. `plugin-svg-renderer` (GPL) is already a package 
 
 ## Changes in the core
 
-None is needed to start. Three may come up. Each is proposed on its own first:
+Four small helpers moved there with the split (`makeMeshProxy`, `syncMeshProxy`, `posedSphere`, `textureState`), as two packages need them. Two larger changes may come up. Each is proposed on its own first:
 
-1. **A flag on `MaterialExtension`** for extensions that change light. It replaces the list in `SkinLightMaterial`, which `AreaLightShadowPlugin` imports today and which stops it from moving.
-2. **Levels of detail.** threepipe has no general support for them. `CharacterPlugin` can start with its own. If models need it too, it belongs in the core.
-3. **Animation from one skeleton to another** in `GLTFAnimationPlugin`.
+1. **Levels of detail.** threepipe has no general support for them. `CharacterPlugin` can start with its own. If models need it too, it belongs in the core.
+2. **Animation from one skeleton to another** in `GLTFAnimationPlugin`.
 
 ## Open
 

@@ -1,4 +1,4 @@
-import {type BufferGeometry, InstancedMesh, type Material, Matrix4, Mesh, SkinnedMesh} from 'threepipe'
+import {type BufferGeometry, InstancedMesh, type Material, Matrix4, Mesh, SkinnedMesh} from 'three'
 
 /**
  * A stand-in for a mesh with another material, to draw it in a scene of its own without a change to the mesh. It shares the

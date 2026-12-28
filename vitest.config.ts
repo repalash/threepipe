@@ -10,6 +10,7 @@ export default defineConfig({
     resolve: {
         alias: {
             'threepipe': path.resolve(import.meta.dirname, './src/index.ts'),
+            '@threepipe/plugin-human': path.resolve(import.meta.dirname, './plugins/human/src/index.ts'),
             'three': path.resolve(import.meta.dirname, './node_modules/three/'),
         },
     },

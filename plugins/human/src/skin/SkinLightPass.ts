@@ -8,6 +8,7 @@ import {
     type IScene,
     type IWebGLRenderer,
     LinearFilter,
+    makeMeshProxy,
     Mesh,
     NearestFilter,
     NoBlending,
@@ -16,6 +17,8 @@ import {
     Scene,
     ShaderMaterial,
     SkinnedMesh,
+    syncMeshProxy,
+    textureState,
     DoubleSide,
     Vector2,
     Vector4,
@@ -24,8 +27,6 @@ import {
 import {SKIN_BLUR_SIGMAS} from './diffusion'
 import {SKIN_LIGHT_PROPERTIES, SkinLightMaterial, skinUvAttribute} from './SkinLightMaterial'
 import type {UvLayout} from './uvLayout'
-import {textureState} from '../utils/textureState'
-import {makeMeshProxy, syncMeshProxy} from '../utils/meshProxy'
 import blurFrag from './shaders/skinBlur.frag.glsl'
 import blurVert from './shaders/skinBlur.vert.glsl'
 
@@ -73,7 +74,7 @@ export interface SkinMapRequest {
 export class SkinLightPass implements IPipelinePass<'skinLight'> {
     readonly passId = 'skinLight'
     before = ['render']
-    after = []
+    after = ['areaShadow']
     required = ['render']
     enabled = true
     needsSwap = false

@@ -1,6 +1,7 @@
 import {describe, expect, it} from 'vitest'
 import {PerspectiveCamera, Vector3} from 'three'
-import {createEyeGeometry, createEyeTissueGeometry, EYE, eyeDistance, lensPoint, PortraitCameraPlugin, shiftLens} from '../../plugins/human/src'
+import {createEyeGeometry, createEyeTissueGeometry, EYE, eyeDistance} from '../../plugins/human/src'
+import {lensPoint, PortraitCameraPlugin, shiftLens} from '../../plugins/webgi-plugins/src'
 
 describe('eye shape', () => {
     it('has the tip of the cornea in front and the sclera behind', () => {
