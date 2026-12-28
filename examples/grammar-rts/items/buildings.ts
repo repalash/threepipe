@@ -142,6 +142,8 @@ export class Buildings {
     }
     /** what the hand waits for: made before all others */
     private _first = ''
+    /** what already stands there and has no model yet: before those that nobody waits for (seen anew each time they are drawn) */
+    private _next = ''
     /** when those just put down were let go of */
     private _fell = new Map<number, number>()
     private _smokes: {x: number, y: number, z: number, wait: number}[] = []
@@ -166,7 +168,7 @@ export class Buildings {
     private _model(key: string, make: () => Promise<Object3D>): Model | null {
         const m = this._models.get(key)
         if (m && !(m instanceof Promise)) return m
-        if (m === undefined && !this._busy && (!this._first || this._first === key)) {
+        if (m === undefined && !this._busy && (this._first || this._next || key) === key) {
             this._first = ''
             this._busy = true
             this._models.set(key, Promise.all([make(), sketches()]).then(([o]) => pieces(o)).catch(e => { console.warn('buildings:', key, e); return null }).then(r => { this._models.set(key, r); this._busy = false; if (this._held.state === 'held') this._again?.(); this.changed(); return r }))
@@ -223,6 +225,7 @@ export class Buildings {
     draw(houses: House[], camera: Camera) {
         const eye = v.setFromMatrixPosition(camera.matrixWorld).clone(), want = new Map<string, {parts: Part[], at: Matrix4[], ids: number[]}>()
         // (those there when one comes to it stand; one that is new was just put down)
+        this._next = ''
         const known = this._known ?? new Set(houses.map(h => h.id)), smokes: Buildings['_smokes'] = []
         for (const id of [...this._sites.keys()]) if (!houses.some(h => h.id === id)) this._end(id)
         for (const [id, m] of this._ropes) if (!houses.some(h => h.id === id && (!h.done || !this._was.has(id)))) { m.removeFromParent(); this._ropes.delete(id) }
@@ -236,7 +239,7 @@ export class Buildings {
             if (model) this._was.set(h.id, [key, model])
             // (posts and a rope where something is being built, or is still being made; that before all others)
             if (!h.done || !model) this._rope(h)
-            if (!model && !this._first) this._first = look.key
+            if (!model && !this._next && this._models.get(look.key) === undefined) this._next = look.key
             if (model && (!h.done || this._sites.has(h.id))) {
                 const drawnAs = key + (how === 'paper' ? 'paper' : ''), was = this._sites.get(h.id)
                 if (was?.key !== drawnAs) {
