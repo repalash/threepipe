@@ -63,6 +63,38 @@ describe('a camera moved by code with orbit controls in use', () => {
         expect(off(cam)).toBeLessThan(1e-6)
     })
 
+    test('a rotation that the app sets with the position is the one that is drawn, in every frame', () => {
+        const cam = orbit(), player = new Vector3(4, 0, 0), look = (to: Vector3) => cam.getWorldDirection(new Vector3()).angleTo(to.clone().sub(cam.position).normalize())
+        for (let i = 0; i < 5; i++) {
+            cam.position.set(-3 + i, 4, -10)
+            cam.lookAt(player) // the target stays where it is
+            cam.setDirty()
+            expect(look(player), 'frame ' + i).toBeLessThan(1e-6)
+            cam.controls.update() // after the frame: back to the target, as always
+            expect(off(cam)).toBeLessThan(1e-6)
+        }
+        // a pose, without a target
+        const turned = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), 1.2)
+        for (let i = 0; i < 3; i++) {
+            cam.position.set(i, 2, 5)
+            cam.quaternion.copy(turned)
+            cam.setDirty()
+            expect(cam.quaternion.angleTo(turned)).toBeLessThan(1e-6)
+            cam.controls.update()
+        }
+    })
+
+    test('a camera moved in every frame faces its target in each of them', () => {
+        const cam = orbit()
+        for (let i = 0; i < 300; i++) {
+            cam.position.set(Math.cos(i * 0.013) * 7.3, 2 + Math.sin(i * 0.07), Math.sin(i * 0.013) * 7.3)
+            if (i % 3 === 0) cam.target.set(Math.sin(i * 0.05), 0.4, 0.1)
+            cam.setDirty()
+            expect(off(cam), 'frame ' + i).toBeLessThan(1e-6)
+            cam.controls.update()
+        }
+    })
+
     test('what did not move the camera does not turn it', () => {
         const cam = orbit(), turned = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), 0.4)
         cam.quaternion.copy(turned) // (as controls that look beside their target do)
