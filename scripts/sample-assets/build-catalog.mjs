@@ -836,6 +836,16 @@ const SIMREADY_CATEGORY = {
     structure: ['scaffold', 'structure', 'barrier'],
     decoration: ['decor'],
 }
+/**
+ * Its categories that are a group, not what the thing is: left out of the label (handTool_pry_bar: Pry bar), while
+ * `crate_plywood`, `IV_pole` and `trashCan_office` keep theirs. Food has a second one: food_produce_eggplant.
+ */
+const SIMREADY_GROUPS = new Set(['accessory', 'appliance', 'bodyPart', 'brakeSystem', 'airSystem', 'cleaning', 'consumable', 'coolingSystem', 'decor', 'device', 'dishware', 'drivetrain',
+    'electrical', 'electricalSystem', 'engineAssembly', 'engineComponent', 'environment', 'equipment', 'exhaustSystem', 'facilityEquipment', 'facilityFurniture', 'facilitySystem', 'factory',
+    'fireProtection', 'fixture', 'food', 'fuelSystem', 'furniture', 'handTool', 'hardware', 'instrument', 'interiorPart', 'kitchenware', 'lighting', 'medical', 'misc', 'powerTool', 'ppe', 'prop',
+    'safety', 'sanitary', 'serviceTool', 'stationary', 'stationery', 'steeringSystem', 'storage', 'storageSystem', 'structure', 'supply', 'suspension', 'testingTool', 'tireTool', 'tool', 'tools',
+    'toy', 'utensil', 'utensils', 'vehicle', 'vehicleSupport', 'warehouse', 'wasteManagement', 'wheelAssembly', 'workshopSystem'])
+const SIMREADY_FOOD = new Set(['beverage', 'prepared', 'processed', 'produce'])
 /** `engineAssembly_v8_engine` in words: engine assembly v8 engine (a word of capitals stays: IV, TV) */
 const wordsOf = id => id.replace(/([a-z\d])([A-Z])/g, '$1 $2').replace(/([A-Z]{2,})([A-Z][a-z])/g, '$1 $2').split(/[_\s]+/).filter(Boolean).map(w => /^[A-Z\d]{2,}$/.test(w) ? w : w.toLowerCase())
 /**
@@ -852,7 +862,8 @@ async function* simready() {
     const facts = new Map((await jsonl('manifest.jsonl')).map(m => [m.asset, m]))
     const models = (await jsonl('metadata.jsonl')).map(m => {
         const [, id, version] = /^(.*?)(?:_([a-z]\d\d))?$/.exec(m.asset), all = wordsOf(id), category = wordsOf(m.category)
-        const own = all.slice(category.length).length ? all.slice(category.length) : all
+        let own = SIMREADY_GROUPS.has(m.category) && all.length > category.length ? all.slice(category.length) : all
+        if (m.category === 'food' && own.length > 1 && SIMREADY_FOOD.has(own[0])) own = own.slice(1)
         const label = words => `${words.join(' ').replace(/^./, c => c.toUpperCase())}${version ? ` ${version.toUpperCase()}` : ''}`
         return {...m, words: all, categoryWords: category, short: label(own), long: label(all)}
     })
