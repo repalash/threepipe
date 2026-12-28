@@ -3,7 +3,7 @@ import {
     BoxGeometry, BufferAttribute, BufferGeometry, CapsuleGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, Euler, Matrix4, Quaternion, SphereGeometry,
     TorusGeometry, Vector3,
 } from 'threepipe'
-import {BuildingId, BUILDINGS, DISKS, DOOR, GARAGE, Garden, GARDENS, HOMES, IN, isA, OFFICE, OUT, PIECES, Point, ResourceId, ROW, STAND, TABLE, TradeId, Wire} from './sim.js'
+import {BuildingId, BUILDINGS, DOOR, GARAGE, Garden, GARDENS, HOMES, IN, OFFICE, OUT, PIECES, Point, ResourceId, ROW, STAND, TABLE, TradeId, Wire} from './sim.js'
 
 type V3 = [number, number, number]
 interface Part {geometry: BufferGeometry, color: string}
@@ -164,7 +164,7 @@ export function wireGeometry(wire: Wire, side = 0): BufferGeometry {
 export const FLOOR = 0.06
 /** The floor, two low walls, and what things lie on: from its corner at the back, on the left */
 export function officeGeometry(side = 0): BufferGeometry {
-    const w = OFFICE.w / 1000, d = OFFICE.h / 1000, at = (p: Point) => [(p.x - OFFICE.x) / 1000, (p.y - OFFICE.y) / 1000], wall = '#f3ead6', [cap, dark] = COLORS[side], [sx, sz] = at({x: DISKS.x + DISKS.w / 2, y: DISKS.y + DISKS.h / 2}), sw = DISKS.w / 1000, sd = DISKS.h / 1000
+    const w = OFFICE.w / 1000, d = OFFICE.h / 1000, at = (p: Point) => [(p.x - OFFICE.x) / 1000, (p.y - OFFICE.y) / 1000], wall = '#f3ead6', [cap, dark] = COLORS[side]
     const tiles: Part[] = []
     for (let x = 0; x < w; x++) for (let z = 0; z < Math.ceil(d); z++) {
         const long = Math.min(1, d - z)
@@ -178,8 +178,6 @@ export function officeGeometry(side = 0): BufferGeometry {
         box(w + 0.3, FLOOR - 0.02, d + 0.3, '#b5ad9b', w / 2, 0, d / 2), ...tiles,
         box(w, 1.15, 0.2, wall, w / 2, 0, 0.1), box(0.2, 1.15, 7.5, wall, 0.1, 0, 3.75), box(w + 0.1, 0.1, 0.32, cap, w / 2, 1.15, 0.1), box(0.32, 0.1, 7.6, cap, 0.1, 1.15, 3.75),
         ...IN.slice(0, ROW.parts).flatMap(p => pallet(p, '#a9713c')), ...OUT.slice(0, ROW.done).flatMap(p => pallet(p, dark)),
-        // a shelf for disks
-        box(sw, 0.08, sd, '#c98f52', sx, 0.8, sz), box(sw, 0.06, sd, '#c98f52', sx, 0.35, sz), ...[-1, 1].map(i => box(0.08, 0.9, sd, '#8a5a33', sx + i * (sw / 2 - 0.04), 0, sz)),
         // its sign on the wall at the back
         ...[-1, 1].map(i => box(0.14, 2.3, 0.14, '#8a5a33', w / 2 + i * 1.9, 0, 0.1)), box(4.5, 1, 0.12, '#fffdf5', w / 2, 2.0, 0.1), ...words('OFFICE', 0.135, cap, 2.17, 0.18).map(p => ({...p, geometry: p.geometry.translate(w / 2, 0, 0)})),
     ])
@@ -319,7 +317,6 @@ export const standGeometries = (side = 0): BufferGeometry[] => {
 /** On its sign while nobody is there */
 export const closedGeometry = () => merge(words('CLOSED', 0.14, '#56665f', 2.68, -STAND.h / 2000 + 0.27))
 /** Planks against the side of the garage */
-export const woodGeometry = () => merge([0, 1, 2, 3, 4, 5].map(i => part(new BoxGeometry(0.1, 2.2 + i % 3 * 0.15, 0.3), i % 2 ? PLANK : '#c99250', [0.1 - i % 2 * 0.1, 1.02, -0.95 + i * 0.36], [0, 0, 0.32])))
 export const planksGeometry = () => merge([0, 1, 2, 3, 4].map(i => box(2.3 - i % 2 * 0.2, 0.09, 0.28, i % 2 ? '#c99250' : PLANK, i % 2 * 0.06, (i >> 1) * 0.1, (i % 2 - 0.5) * 0.3)))
 /** The ground of the scrap heap, and what nobody can use */
 export const heapGeometry = () => merge([
@@ -330,7 +327,6 @@ export const heapGeometry = () => merge([
 /** One of a thing, as it lies about or is carried. What has no model of its own is a box in its colour */
 export const thingGeometry = (what: ResourceId, color = '#a9b1b3'): BufferGeometry => {
     if (what === 'tv') return tvGeometry()
-    if (what === 'wood') return planksGeometry()
     if (what === 'cash') return coinsGeometry()
     if (what === 'apples') return bagGeometry()
     if (what === 'book') return merge([box(0.36, 0.11, 0.46, '#fffdf5', 0.01, 0.015), box(0.4, 0.03, 0.5, '#c43a2c'), box(0.4, 0.03, 0.5, '#c43a2c', 0, 0.115), box(0.03, 0.14, 0.5, '#a02c20', -0.19), box(0.22, 0.01, 0.1, '#ffcf1a', 0.02, 0.146, -0.08)])
@@ -348,9 +344,7 @@ export const thingGeometry = (what: ResourceId, color = '#a9b1b3'): BufferGeomet
     if (what === 'ticket') return merge([box(0.34, 0.02, 0.17, '#d8567a'), box(0.2, 0.022, 0.1, '#fffdf5', 0.02, 0.002)])
     if (what === 'cake') return merge([tube(0.17, 0.14, 0.02, '#fffdf5', 0, 0.01, 0), box(0.2, 0.11, 0.13, '#e9c98a', 0, 0.02), box(0.21, 0.04, 0.14, '#d8567a', 0, 0.11), ball(0.03, '#c4372a', 0, 0.17, 0)])
     // a sheet on a stick
-    if (what === 'post') return merge([box(0.09, 1.7, 0.09, POST), box(0.95, 0.72, 0.05, '#fffdf5', 0, 0.98, 0.07), box(0.95, 0.12, 0.055, '#e08a2c', 0, 1.6, 0.07), ...words('JOB', 0.062, '#33434d', 1.2, 0.11)])
     // a disk in its paper sleeve, leaning back
-    if (isA(what, 'programs')) return merge([box(0.36, 0.36, 0.02, '#22292c', 0, 0.07, 0, [-0.16, 0, 0]), box(0.38, 0.26, 0.035, color, 0, 0, 0.012, [-0.16, 0, 0]), box(0.24, 0.1, 0.01, '#fffdf5', 0, 0.09, 0.022, [-0.16, 0, 0])])
     return merge([box(0.5, 0.4, 0.45, color), box(0.52, 0.06, 0.12, '#fffdf5', 0, 0.36)])
 }
 /** The box beside a table where finished pieces lie */

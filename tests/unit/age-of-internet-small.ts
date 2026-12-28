@@ -1,4 +1,4 @@
-/** The tables with a small field and nine people in three houses, for tests: the rules are the same on the big one. You start with less, and nobody works for you yet */
+/** The tables with a small field and nine people in three houses, for tests: the rules are the same on the big one. You start with no cash, and nobody works for you yet */
 export function small(all: any) {
     const PLAN = ['HPT', 'YOC', 'HFH'], plots = (what: string) => all.plots(what, PLAN), {TRADES, LIVES} = all, trades = ['writer', 'puzzler', 'mapper', 'grower', 'none', 'grower', 'none', 'cafe', 'none']
     const NPCS = all.peopleOf(PLAN).map(({name, house, building, floor, family}: any, i: number) => {
@@ -7,12 +7,9 @@ export function small(all: any) {
     })
     Object.assign(all.PLACES.parts, {room: 3, start: {tv: 3}})
     Object.assign(all.PLACES.done, {room: 3, start: {}})
-    // here a computer needs no program: that is tested on the big field
-    Object.assign(all.PLACES.disks, {room: 3, start: {}})
-    all.FLOWS.build.takes = {computerParts: 1, energy: 3}
     Object.assign(all.WORKERS, {most: 6, start: []})
     // all of it is seen from the start
     all.VIEW.on = false
-    all.PEOPLE.main.owns = {apples: 4, fed: 50, energy: 90}
+    all.PEOPLE.main.owns = {fed: 100, energy: 100}
     return {...all, PLAN, plots, NPCS}
 }

@@ -35,15 +35,9 @@ export interface Base {
     walls: Rect[]
     /** The middle of each table: the first belongs to who runs the company */
     tables: Point[]
-    /** Where things lie on its floor: old televisions along the back wall, finished computers at the front, and a shelf with disks */
+    /** Where things lie on its floor: old televisions along the back wall, and finished computers at the front */
     parts: Point[]
     done: Point[]
-    disks: Rect
-    atDisks: Point
-    /** Planks beside the garage */
-    wood: Point
-    /** Where job posts stand, beside the path */
-    posts: Point[]
     /** The plot of the garage */
     home: {col: number, row: number}
 }
@@ -52,20 +46,19 @@ export const ROW = {parts: 8, done: 6}
 export const BASES: Base[] = HOMES_.map((home, side) => {
     const o = cornerOf(home), lots = ['L', 'Y', 'O', 'W'].flatMap(k => plots(k)).filter(p => p.side === side), cols = lots.map(p => p.col), rows = lots.map(p => p.row)
     const corner = cornerOf({col: Math.min(...cols), row: Math.min(...rows)}), garage = {x: o.x + 6 * MM, y: o.y + 5.5 * MM, w: 9000, h: 7000}, floor = cornerOf(plots('O').find(p => p.side === side)!), office = {x: floor.x + 2 * MM, y: floor.y + 2 * MM, w: 17 * MM, h: 13.5 * MM}
-    const door = {x: garage.x + 5400, w: 2800}, disks = {x: office.x + office.w - 2900, y: office.y + 500, w: 2300, h: 700}
+    const door = {x: garage.x + 5400, w: 2800}
     return {
-        home, garage, door, office, disks, lot: {...corner, w: (Math.max(...cols) - Math.min(...cols) + 1) * PLOT.w * MM, h: (Math.max(...rows) - Math.min(...rows) + 1) * PLOT.h * MM},
-        mid: {x: garage.x + garage.w / 2, y: garage.y + garage.h / 2}, bed: {x: door.x + door.w / 2, y: garage.y + garage.h + 500}, atDisks: {x: disks.x + disks.w / 2, y: disks.y + 1500},
+        home, garage, door, office, lot: {...corner, w: (Math.max(...cols) - Math.min(...cols) + 1) * PLOT.w * MM, h: (Math.max(...rows) - Math.min(...rows) + 1) * PLOT.h * MM},
+        mid: {x: garage.x + garage.w / 2, y: garage.y + garage.h / 2}, bed: {x: door.x + door.w / 2, y: garage.y + garage.h + 500},
         walls: [{x: office.x, y: office.y, w: office.w, h: 200}, {x: office.x, y: office.y, w: 200, h: 7500}],
         tables: Array.from({length: WORKERS.most + 1}, (_, i) => ({x: office.x + 2700 + i % 4 * 3900, y: office.y + 5000 + (i >> 2) * 3900})),
         parts: Array.from({length: PLACES.parts.room}, (_, i) => ({x: office.x + 1700 + i % ROW.parts * 1500, y: office.y + 1100})),
         done: Array.from({length: PLACES.done.room}, (_, i) => ({x: office.x + 3000 + i % ROW.done * 2100, y: office.y + office.h - 2100})),
-        wood: {x: garage.x + 9800, y: garage.y + 4000}, posts: [2800, 1700, 600, -500].map(x => ({x: garage.x + x, y: garage.y + 11400})),
     }
 })
 export const baseOf = (g: {side?: number}) => BASES[g.side ?? 0]
 /** Yours */
-export const [{garage: GARAGE, lot: LOT, door: DOOR, mid: MID, bed: AT_BED, office: OFFICE, tables: TABLES, parts: IN, done: OUT, disks: DISKS, atDisks: AT_DISKS, wood: WOOD, posts: POSTS}] = BASES
+export const [{garage: GARAGE, lot: LOT, door: DOOR, mid: MID, bed: AT_BED, office: OFFICE, tables: TABLES, parts: IN, done: OUT}] = BASES
 /** Where one stands behind a table */
 export const atTable = (i: number, side = 0): Point => ({x: BASES[side].tables[i].x, y: BASES[side].tables[i].y - 1000})
 /** On the land of a company: whose, or -1 */
@@ -203,22 +196,13 @@ export const SIGHT = 11000
 
 /** Where each spot of a place is */
 export function spotOf(g: Game, place: PlaceId, i: number): Point {
-    const {parts, done, office, disks, posts, wood} = baseOf(g)
-    if (place === 'parts') return parts[i]
-    if (place === 'done') return done[i]
-    if (place === 'cables') return {x: office.x + 1000, y: office.y + 8700 + i * 1050}
-    if (place === 'stand') return {x: g.stand!.x + SHELF[i], y: g.stand!.y}
-    if (place === 'disks') return {x: disks.x + 150 + i * 180, y: disks.y + disks.h / 2}
-    if (place === 'posts') return posts[i]
-    const o = HEAPS[Math.floor(i / EACH)]
-    return place === 'heap' ? {x: o.x, y: o.y + o.h / 2} : wood
+    const {parts, done, office} = baseOf(g), o = HEAPS[Math.floor(i / EACH)]
+    return place === 'parts' ? parts[i] : place === 'done' ? done[i] : place === 'cables' ? {x: office.x + 1000, y: office.y + 8700 + i * 1050} : {x: o.x, y: o.y + o.h / 2}
 }
 /** Where one stands to put something there, or to take it */
 export function beside(g: Game, place: PlaceId, i: number): Point {
     const s = spotOf(g, place, i)
-    if (place === 'disks') return baseOf(g).atDisks
-    if (place === 'cables') return {x: s.x - 1500, y: s.y}
-    return place === 'heap' ? {x: s.x - 700, y: s.y} : place === 'woodpile' ? {x: s.x + 1000, y: s.y} : {x: s.x, y: s.y + 1150}
+    return place === 'cables' ? {x: s.x - 1500, y: s.y} : place === 'heap' ? {x: s.x - 700, y: s.y} : {x: s.x, y: s.y + 1150}
 }
 
 /** In an office, or on the way in */
@@ -226,12 +210,12 @@ export const inOffice = (p: Point) => BASES.some(b => within(p, b.office, 1000))
 
 // ── the way ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-const SOLID = [...BASES.flatMap(({garage, walls, disks, tables, wood}) => [garage, ...walls, disks, ...tables.map(t => ({x: t.x - TABLE.w / 2, y: t.y - TABLE.h / 2, w: TABLE.w, h: TABLE.h})), {x: wood.x - 350, y: wood.y - 1300, w: 700, h: 2600}]), ...TREES.map(t => ({x: t.x - 300, y: t.y - 300, w: 600, h: 600})), ...HEAPS, ...GARDENS.flatMap(o => [o.middle, ...o.benches.map(benchRect)]), ...HOMES.flatMap((h, i) => HAS_TABLE[i] ? [h.house, h.table] : [h.house])]
+const SOLID = [...BASES.flatMap(({garage, walls, tables}) => [garage, ...walls, ...tables.map(t => ({x: t.x - TABLE.w / 2, y: t.y - TABLE.h / 2, w: TABLE.w, h: TABLE.h}))]), ...TREES.map(t => ({x: t.x - 300, y: t.y - 300, w: 600, h: 600})), ...HEAPS, ...GARDENS.flatMap(o => [o.middle, ...o.benches.map(benchRect)]), ...HOMES.flatMap((h, i) => HAS_TABLE[i] ? [h.house, h.table] : [h.house])]
 const standRect = (s: Point): Rect => ({x: s.x - STAND.w / 2, y: s.y - STAND.h / 2, w: STAND.w, h: STAND.h})
-/** The stand fits there: not on or right before anything, with room for people in front of it, and not on the land of others */
-export function canPlace(x: number, y: number, side = 0): boolean {
-    const o = standRect({x, y}), room = {x: o.x - 900, y: o.y - 900, w: o.w + 1800, h: o.h + 4200}
-    const others = [...BASES.flatMap(({garage: b, office, lot}, i) => i === side ? [{x: b.x - 1100, y: b.y + 10800, w: 4500, h: 2000}, office, {x: b.x, y: b.y + b.h, w: b.w, h: 2900}] : [lot]), ...GARDENS, ...SOLID, ...HOMES.map(h => ({x: h.table.x - 600, y: h.house.y + h.house.h, w: 2900, h: 3600}))]
+/** A stand fits there: not on or right before anything, with room for people in front of it, and not on the land of others */
+export function canPlace(g: Game, x: number, y: number): boolean {
+    const {side} = g, o = standRect({x, y}), room = {x: o.x - 900, y: o.y - 900, w: o.w + 1800, h: o.h + 4200}
+    const others = [...BASES.flatMap(({garage: b, office, lot}, i) => i === side ? [office, {x: b.x, y: b.y + b.h, w: b.w, h: 2900}] : [lot]), ...sides(g).flatMap(c => c.stands.map(standRect)), ...GARDENS, ...SOLID, ...HOMES.map(h => ({x: h.table.x - 600, y: h.house.y + h.house.h, w: 2900, h: 3600}))]
     if (room.x < FIELD.x + 3 * MM || room.y < FIELD.y + 3 * MM || room.x + room.w > FIELD.x + FIELD.w - 3 * MM || room.y + room.h > FIELD.y + FIELD.h - 3 * MM) return false
     return !others.some(b => room.x < b.x + b.w && b.x < room.x + room.w && room.y < b.y + b.h && b.y < room.y + room.h)
 }
@@ -269,7 +253,7 @@ function movable(g: Game): {spots: Point[], stands: Rect[]} {
         const {parts, done} = baseOf(c)
         // so wide that there is no way between them and the wall behind them
         spots.push(...parts.filter((_, i) => c.places.parts[i]), ...done.filter((_, i) => c.places.done[i]))
-        if (c.stand?.work || c.stand?.open) stands.push(standRect(c.stand))
+        stands.push(...c.stands.filter(o => o.work || o.done).map(standRect))
     }
     return {spots, stands}
 }
@@ -375,8 +359,14 @@ export function findPath(g: Game, from: Point, to: Point): Point[] {
 /** The field in squares of two metres: which of them you have seen */
 export const SQUARE = 2000, SEEN = {cols: Math.ceil(FIELD.w / SQUARE), rows: Math.ceil(FIELD.h / SQUARE)}
 const squareOf = (p: Point) => Math.floor((p.y - FIELD.y) / SQUARE) * SEEN.cols + Math.floor((p.x - FIELD.x) / SQUARE)
-/** At the start: their lot, and a little around it */
-export const firstSeen = (side = 0): boolean[] => Array.from({length: SEEN.cols * SEEN.rows}, (_, i) => !VIEW.on || within({x: FIELD.x + (i % SEEN.cols + 0.5) * SQUARE, y: FIELD.y + (Math.floor(i / SEEN.cols) + 0.5) * SQUARE}, BASES[side].lot, 5000))
+/** At the start: their lot with a little around it, and their first neighbours */
+export function firstSeen(side = 0): boolean[] {
+    const {lot, mid} = BASES[side], far = (p: Point, o: Point) => Math.hypot(p.x - o.x, p.y - o.y), house = HOMES.filter((_, i) => NPCS[i].building !== 'quarters').map(h => ({x: h.house.x + h.house.w / 2, y: h.house.y + h.house.h / 2})).sort((a, b) => far(a, mid) - far(b, mid))[0]
+    return Array.from({length: SEEN.cols * SEEN.rows}, (_, i) => {
+        const p = {x: FIELD.x + (i % SEEN.cols + 0.5) * SQUARE, y: FIELD.y + (Math.floor(i / SEEN.cols) + 0.5) * SQUARE}
+        return !VIEW.on || within(p, lot, 5000) || far(p, house) < VIEW.far * MM
+    })
+}
 /** Somebody of yours is there, and looks around */
 export function lookAround(g: Game, p: Point) {
     const far = VIEW.far * MM
