@@ -51,6 +51,17 @@ By default (`quality = 'auto'`) it measures the time of the frames and moves bet
 | [Contact shadows](./SSContactShadowsPlugin) | | yes | yes | yes |
 | [Reflections of the scene](./SSReflectionPlugin) | | | | yes |
 
+Time of a frame on an iPad Pro (1366x917), in ms, on the scenes of the example. 60 frames a second need less than 16.7:
+
+| Scene | Off | `low` | `medium` | `high` | `ultra` |
+| --- | --- | --- | --- | --- | --- |
+| Street | 4 | 5 | 9 | 19 | 61 |
+| Stress test, 600 boxes | 4 | 5 | 10 | 22 | 72 |
+| Stress test, 3000 boxes | 5 | | 11 | 25 | |
+| Harbour town, 2.2 million triangles | 4 | 7 | 12 | 37 | |
+
+There `auto` settles on `medium`. `ultra` is for a desktop with a strong graphics card.
+
 ```typescript
 const quality = viewer.getPlugin(RenderQualityPlugin)!
 
