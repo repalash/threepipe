@@ -29,6 +29,8 @@ export interface River {at: number[], /** how wide it is at its head and at its 
 /** what the drawing needs to know of such a land */
 export interface Big {
     rivers: River[]
+    /** Omit small bank and sand details when the whole landscape is in view. */
+    nearDetails?: boolean
     kind(x: number, z: number): LandKind
     /** what covers a place: 0 grass, 1 bare rock and stones, 2 sand */
     cover(x: number, z: number): 0 | 1 | 2
@@ -123,6 +125,9 @@ interface Plan {
     starts: Made['starts']
     height(x: number, z: number): number
     rivers?: River[]
+    habitat?(x: number, z: number, kind: LandKind, height: number): LandKind
+    /** Fraction of natural trees retained outside the towns. */
+    trees?(x: number, z: number): number
     wind?: number
     climate?(x: number, z: number, warm: number, wet: number): [number, number]
 }
@@ -131,6 +136,10 @@ export function landscape(like: MadeLike, plan: Plan): Made {
     const h = Float32Array.from({length: n * n}, (_, k) => plan.height(k % n * STEP - size / 2, Math.floor(k / n) * STEP - size / 2))
     const edge = (k: number) => k < n || k >= n * (n - 1) || k % n === 0 || k % n === n - 1
     const m = weather({seed, size, step: STEP, high: HIGH}, h, edge, Math.cos(wind), Math.sin(wind), plan.climate)
+    if (plan.habitat) for (let k = 0; k < h.length; k++) {
+        const x = k % n * STEP - size / 2, z = Math.floor(k / n) * STEP - size / 2
+        if (h[k] > 0) m.kind[k] = LANDS.indexOf(plan.habitat(x, z, LANDS[m.kind[k]], h[k]))
+    }
     const land = settleLand(like, m, plan)
     if (!land) throw new Error(like.kind + ': unreachable start for ' + seed)
     return land
@@ -313,8 +322,8 @@ function settleLand({seed, size, towns}: MadeLike, m: Nature, plan?: Plan): Made
         const k = kind(x, z), like = THICK[k]
         if (!like) continue
         const clump = noise(x / 23, z / 23, 23) * 0.65 + noise(x / 9, z / 9, 24) * 0.35, much = like[1] > 0.3 ? like[1] * smooth(0.24, 0.42, clump) : like[1] * 3.4 * smooth(0.55, 0.70, clump)
-        if (r() > much || !stands(x, z) || cover(x, z) !== (k === 'desert' ? 2 : 0) || !free(x, z, like[0] * (0.62 + 0.38 * r()))) continue
+        if (r() > much * (plan?.trees?.(x, z) ?? 1) || !stands(x, z) || cover(x, z) !== (k === 'desert' ? 2 : 0) || !free(x, z, like[0] * (0.62 + 0.38 * r()))) continue
         put('tree', x, z)
     }
-    return {starts, given, height, steep: (x, z) => lies[tile(x, z)] === Ground.Rock, big: {rivers, kind, cover, wet, warm, ground: (x, z) => lies[tile(x, z)]}}
+    return {starts, given, height, steep: (x, z) => lies[tile(x, z)] === Ground.Rock, big: {rivers, nearDetails: !!plan?.rivers, kind, cover, wet, warm, ground: (x, z) => lies[tile(x, z)]}}
 }
