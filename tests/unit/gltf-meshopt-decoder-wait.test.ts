@@ -151,6 +151,22 @@ describe('GLTFMeshOptDecodePlugin.initialize', {timeout}, () => {
         await expect(a).rejects.toThrow(/could not load the meshopt decoder/)
     })
 
+    test('rejects when the WebAssembly of the decoder cannot start, and the next call tries again', async() => {
+        const {win, head, scripts, run} = page()
+        const plugin = new tp.GLTFMeshOptDecodePlugin(false, head)
+        const a = plugin.initialize()
+        // the module script itself, with a decoder whose `ready` rejects (a Content-Security-Policy without wasm-unsafe-eval)
+        const body = scripts[0].innerHTML.replace(/^\s*import .*$/m, '')
+        new Function('window', 'CustomEvent', 'MeshoptDecoder', body)(win, CustomEvent, {ready: Promise.reject(new Error('wasm blocked'))})
+        await expect(a).rejects.toThrow(/could not load the meshopt decoder/)
+        expect(plugin.initialized).toBe(false)
+
+        const b = plugin.initialize()
+        run(scripts[1])
+        await b
+        expect(plugin.initialized).toBe(true)
+    })
+
     test('a report-only Content-Security-Policy runs the script: it waits for the decoder', async() => {
         const {head, scripts, run} = page()
         const plugin = new tp.GLTFMeshOptDecodePlugin(false, head)

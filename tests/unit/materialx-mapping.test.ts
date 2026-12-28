@@ -2,7 +2,7 @@
  * Unit tests for the Stage 1 mapping of @threepipe/plugin-materialx (Node): MaterialX graphs lifted to expressions,
  * surface shaders mapped to material targets, and the targets planned as material properties and maps.
  */
-import {beforeAll, describe, expect, it} from 'vitest'
+import {beforeAll, describe, expect, it, vi} from 'vitest'
 import fs from 'node:fs'
 import path from 'node:path'
 import {MxDocument} from '../../plugins/materialx/src/MxDocument'
@@ -311,6 +311,40 @@ describe('surface mappings and material plans', () => {
     })
 })
 
+describe('a surface that matches no nodedef', () => {
+    const surface = (category: string, attrs: string, inputs: string) => `<?xml version="1.0"?>
+<materialx version="1.39">
+  <${category} name="ss" type="surfaceshader" ${attrs}>${inputs}</${category}>
+  <surfacematerial name="m" type="material"><input name="surfaceshader" type="surfaceshader" nodename="ss" /></surfacematerial>
+</materialx>`
+    const red = (name: string) => `<input name="${name}" type="color3" value="1, 0, 0" />`
+
+    it('is read with the default nodedef of its category, without the inputs it does not have', () => {
+        const {plan, mapping, doc} = load(surface('standard_surface', '', red('base_color') + '<input name="my_custom" type="float" value="1" />'))
+        const plain = load(surface('standard_surface', '', red('base_color')))
+        expect(plan.params).toEqual(plain.plan.params)
+        expect(mapping.ignored).toEqual([])
+        expect(plain.doc.messages).toEqual([])
+        expect(doc.messages).toHaveLength(1)
+        expect(doc.messages[0].message).toContain('my_custom')
+    })
+
+    it('leaves an input of another type at its default', () => {
+        const {plan, doc} = load(surface('standard_surface', '', '<input name="base_color" type="color4" value="1, 0, 0, 1" /><input name="specular_roughness" type="float" value="0.7" />'))
+        expect(plan.params.roughness).toBe(0.7)
+        expect(round(plan.params.color as number[])).toEqual([0.8, 0.8, 0.8])
+        expect(doc.messages[0].message).toContain('base_color')
+    })
+
+    it('reads a version that is not in the library', () => {
+        for (const [category, color] of [['open_pbr_surface', 'base_color'], ['UsdPreviewSurface', 'diffuseColor'], ['gltf_pbr', 'base_color']]) {
+            const {plan, doc} = load(surface(category, 'version="9.9"', red(color)))
+            expect(round(plan.params.color as number[]), category).toEqual([1, 0, 0])
+            expect(doc.messages[0].message, category).toContain('9.9')
+        }
+    })
+})
+
 describe('evalLin', () => {
     it('reads affine functions of one texture', () => {
         const tex = loadFixture('PavingStones151_1K-JPG.mtlx').mapping.targets.roughness!
@@ -505,6 +539,26 @@ describe('MaterialXLoader', () => {
         expect(m.premultipliedAlpha).toBe(false)
         const [o] = await loader.parseMaterials(doc(''), 'x.mtlx') as any[]
         expect(o.blending).toBe(tp.NormalBlending)
+    })
+
+    it('loads the other materials of a document when one can not be read', async() => {
+        const {loader} = makeLoader()
+        const text = `<?xml version="1.0"?>
+<materialx version="1.39">
+  <nodegraph name="loop"><output name="out" type="color3" nodegraph="loop" /></nodegraph>
+  <standard_surface name="bad" type="surfaceshader"><input name="base_color" type="color3" nodegraph="loop" /></standard_surface>
+  <standard_surface name="good" type="surfaceshader"><input name="metalness" type="float" value="1" /></standard_surface>
+  <surfacematerial name="Bad" type="material"><input name="surfaceshader" type="surfaceshader" nodename="bad" /></surfacematerial>
+  <surfacematerial name="Good" type="material"><input name="surfaceshader" type="surfaceshader" nodename="good" /></surfacematerial>
+</materialx>`
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+        try {
+            const res = await loader.parseMaterials(text, 'x.mtlx')
+            expect(res.map(m => m.name)).toEqual(['Good'])
+            expect(error.mock.calls.flat().join(' ')).toContain('material "Bad" can not be read')
+        } finally {
+            error.mockRestore()
+        }
     })
 
     it('picks a material by name', async() => {

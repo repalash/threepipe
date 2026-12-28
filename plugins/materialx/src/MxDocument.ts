@@ -175,6 +175,16 @@ export class MxDocument {
     }
 
     /**
+     * The nodedef to read a surface shader with when {@link getNodedefFor} finds none (an input that no version declares,
+     * an input of another type, a version not in the library): the default version of its category, else the first one.
+     * @returns undefined for a node that is not a surface shader
+     */
+    getSurfaceFallbackNodedef(node: MxElement): MxElement | undefined {
+        const candidates = this.getNodedefsByCategory(node.tag).filter(nd => this.getNodedefOutputs(nd)[0].type === 'surfaceshader')
+        return candidates.find(nd => nd.attrs.isdefaultversion === 'true') ?? candidates[0]
+    }
+
+    /**
      * Upgrades a 1.38 document to 1.39, ported from MaterialX `Document::upgradeVersion` (`source/MaterialXCore/Version.cpp`):
      * `channels` attributes become `swizzle` nodes, then `swizzle` nodes become `constant`, `extract`, `convert`,
      * `combineN` or `separateN` + `combineN`; `atan2` inputs are renamed, object space `normalmap` becomes a graph and
