@@ -32,12 +32,14 @@ const dressed = new WeakSet<object>()
 /** A house by the building kit's grammar, dressed as the cottage scene is (looklab/scene.ts); its door to -z, about 0, 0 */
 export async function house(like: HouseLike): Promise<Object3D> {
     const {seed, ...params} = like, kit = await import(/* @vite-ignore */ KIT + 'building.js')
-    const {object} = await kit.generateBatch({provided: {threepipe: T}, mobile: false, buildings: [{params: {...params, lod: 3, era: 1500, owner: '#3f74d6'}, seed, matrix: new Matrix4()}]})
+    // (`mobile`: its photos at 1024, 6 MB of them in place of 22; the same look, there much sooner)
+    const {object} = await kit.generateBatch({provided: {threepipe: T}, mobile: true, buildings: [{params: {...params, lod: 3, era: 1500, owner: '#3f74d6'}, seed, matrix: new Matrix4()}]})
     object.traverse((c: any) => {
         if (!c.isMesh) return
         c.castShadow = c.receiveShadow = true
         if (dressed.has(c.material)) return
         dressed.add(c.material)
+        for (const map of [c.material.map, c.material.normalMap, c.material.roughnessMap]) if (map) map.anisotropy = 6
         if (c.material.name === 'iron') c.material.metalness = 0.1
         dressMaterial(c.material, SURFACES[c.material.name] ?? {kind: KIND.plain})
     })
