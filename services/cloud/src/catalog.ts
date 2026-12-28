@@ -256,7 +256,8 @@ export function listQuery(q: (k: string) => string | undefined, all: (k: string)
         where.push(`(${order.expr}, key) ${order.desc ? '<' : '>'} (?, ?)`); params.push(value, key)
     }
     const dir = order.desc ? 'DESC' : 'ASC'
-    const sql = `SELECT ${CARD.join(', ')}, ${order.expr} AS _o FROM ${table}${where.length ? ' WHERE ' + where.join(' AND ') : ''}`
+    // the page mixes what is ranked and what is not yet
+    const sql = `SELECT ${CARD.join(', ')}${orderName === 'best' ? ', rank' : ''}, ${order.expr} AS _o FROM ${table}${where.length ? ' WHERE ' + where.join(' AND ') : ''}`
         + ` ORDER BY ${order.expr} ${dir}, key ${dir} LIMIT ?`
     return {sql, params: [...params, limit + 1], limit, countSql, countParams}
 }

@@ -211,7 +211,7 @@ starts the nightly run with `curl http://localhost:8787/cdn-cgi/handler/schedule
 
 ## Not in the public API yet
 
-`order=best`, `liked=1`, the votes and likes routes, and the asset links that end with a file name
+`order=best` (whose list has each asset's `rank`), `liked=1`, the votes, sets and likes routes, and the asset links that end with a file name
 (`/api/v1/assets/<source>/<name>/<name>.<format>`) answer everyone, for our own pages, and may still change. They are not in
 the [guide](../../website/guide/asset-catalog.md), the agents.md (`src/access.ts`) or the `order` error's list (`PUBLIC_ORDERS`),
 and the page hands out no such link. Once documented, they stay.
@@ -221,7 +221,7 @@ and the page hands out no such link. Once documented, they stay.
 `order=best` sorts by `threepipe_assets.rank`, against the other assets of a kind: 0 is an average one. A nightly run
 (`src/votes.ts` `scoreCatalog`, after the counts above; the model: `src/ranking.ts`) makes it of three scores:
 
-- **Looks**, from the votes on `/catalog/vote`: two assets that are alike, which one is better. A Bradley-Terry model, so the
+- **Looks**, from the votes on `/catalog/vote`: two sets, or two assets, which one is better. A Bradley-Terry model, so the
   order of the votes doesn't matter. An asset's score is what the votes say of its source, tags, triangles and size, plus
   its own part, which grows with the votes on it: one nobody voted on is placed by the ones like it.
 - **Liked**, from three months of likes: how often those who saw it liked it, against the average.
@@ -230,6 +230,14 @@ and the page hands out no such link. Once documented, they stay.
   and how many say they would play again.
 
 `rank` is looks plus half of each of the other two. With no votes and no use every rank is 0.
+
+**Sets.** A set is a kit (its `kit:` tag) or what a source has outside its kits, of six assets or more (`setsOf`). `/catalog/vote`
+starts with them: six pictures of each, and a vote is one between the average asset of each set, so it moves all of both. Then
+One by one orders the assets: half of its pairs are from one set. What comes up is a source first (many kits don't make it more), the more
+often the better its assets look. `threepipe_set_votes` has the votes, `threepipe_set_scores` the sets' scores (Set ranking on the page).
+
+The run is nightly, and every three hours when someone voted (`VOTES_CRON`); staff start it with Rank now on the page. The front
+page's rows show the best of their list, two of a set at most, once something in it is ranked.
 
 A vote needs the signed ticket of a pair we gave, so nobody chooses what to vote on. A voter's second vote on a pair
 replaces the first. Staff count twice, signed-in users once, anonymous visitors a quarter; the limits of a day are

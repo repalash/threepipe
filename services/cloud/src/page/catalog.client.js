@@ -569,7 +569,7 @@ new MutationObserver(records => {
 }).observe(el('content'), {childList: true, subtree: true})
 
 /* ---------- the front page ---------- */
-// each row: its list's query, and the view of See all
+// each row: its list's query, and the view of See all. The best first (src/votes.ts); as `query` says while nothing of it is ranked
 const ROWS = [
     {title: 'Procedural worlds', text: 'Dioramas and places built in code with threepipe, as GLB', query: {kind: 'model', tag: 'world'}, see: {kind: 'model', tag: ['world']}, wide: true},
     {title: 'Models', text: 'glTF showcase models, with turntables', query: {kind: 'model', tag: 'showcase'}, see: {kind: 'model', tag: ['showcase']}},
@@ -580,6 +580,20 @@ const ROWS = [
 ]
 const HERO = ' free 3D models, procedural models and worlds, environments, materials and textures, each with its licence and credit. Open one to see it live, then load it in threepipe or three.js with one line.'
 let homeToken = 0
+const ROW_CARDS = 16, ROW_POOL = 100, PER_SET = 2
+/** A row's assets: the best of its list, a few of each set (a kit, else a source) at most, as the assets of a set rank close together */
+async function rowAssets(row) {
+    const best = await api('assets', {...row.query, order: 'best', limit: ROW_POOL, count: 1})
+    row.ranked = best.items.some(r => r.rank)
+    if (!row.ranked) return api('assets', {...row.query, limit: ROW_CARDS, count: 1})
+    const taken = new Map(), first = [], rest = []
+    for (const r of best.items) {
+        const set = (r.tags || []).find(t => t.startsWith('kit:')) || r.source, n = taken.get(set) || 0
+        taken.set(set, n + 1);
+        (n < PER_SET ? first : rest).push(r)
+    }
+    return {items: first.concat(rest).slice(0, ROW_CARDS), total: best.total}
+}
 async function drawHome() {
     const token = ++homeToken
     const total = S.summary ? S.summary.total.toLocaleString() : 'Thousands of'
@@ -594,7 +608,7 @@ async function drawHome() {
         .then(({items}) => FEATURED.map(id => items.find(r => assetId(r) === id)).filter(Boolean))
     featured.then(rows => { if (token === homeToken && el('featured')) el('featured').innerHTML = rows.map((r, i) => card(r, i === 0)).join('') })
         .catch(() => { if (el('featured')) el('featured').remove() })
-    ROWS.forEach((r, i) => api('assets', {...r.query, limit: 16, count: 1}).then(({items, total: n}) => {
+    ROWS.forEach((r, i) => rowAssets(r).then(({items, total: n}) => {
         if (token !== homeToken || !el('row' + i)) return
         el('row' + i).innerHTML = items.map(x => card(x)).join('')
         el('row' + i).closest('.row').querySelector('[data-see]').textContent = 'See all ' + n.toLocaleString()
@@ -1802,7 +1816,7 @@ document.addEventListener('click', e => {
     else if (t.dataset.copy) navigator.clipboard.writeText(t.dataset.copy).then(() => toast('Copied'), () => toast('Could not copy', true))
     // a tag adds to the chosen ones (all of them apply: style:cycladic and size:large)
     else if (t.dataset.tag) go({tag: S.tag.includes(t.dataset.tag) ? S.tag : [...S.tag, t.dataset.tag].slice(-8), kind: '', a: phone.matches ? '' : S.a}, true)
-    else if (t.dataset.see !== undefined) go({kind: '', q: '', source: '', license: '', order: '', tag: [], likes: '', ...ROWS[+t.dataset.see].see}, true)
+    else if (t.dataset.see !== undefined) go({kind: '', q: '', source: '', license: '', order: '', tag: [], likes: '', ...ROWS[+t.dataset.see].see, ...ROWS[+t.dataset.see].ranked ? {order: 'best'} : {}}, true)
     else if (t.hasAttribute('data-clear')) go({kind: '', q: '', source: '', license: '', order: '', tag: [], likes: ''}, true)
     else if (t.hasAttribute('data-retry')) drawResults()
     else if (t.hasAttribute('data-live')) startStage()

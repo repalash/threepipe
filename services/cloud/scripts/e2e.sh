@@ -921,6 +921,31 @@ P=$(pair); PA=$(echo "$P" | j "['pair'][0]['key']"); PB=$(echo "$P" | j "['pair'
 [ "$(vote "$TK" b)" = "200" ] && ! grep -q crowd "$TMP/vote.json" && for i in 1 2 3; do admin threepipe_asset_votes/insert "{\"values\":{\"voter\":\"u:crowd$i\",\"who\":\"user\",\"asset_a\":\"$PA\",\"asset_b\":\"$PB\",\"winner\":\"a\",\"origin\":\"vote\"}}" > /dev/null; done; stats '{}' > /dev/null
 [ "$(vote "$TK" b)" = "200" ] && python3 -c "import json,sys;sys.exit(0 if 0.5 < json.load(open(sys.argv[1])).get('crowd', 0) < 1 else 1)" "$TMP/vote.json" && ok "votes: how the crowd picks, told after the vote, once both have three" || bad "crowd: $(cat "$TMP/vote.json")"
 [ "$(code "$A/catalog/vote")" = "200" ] && curl -s -D - -o /dev/null "$A/catalog/vote" | grep -qi "script-src 'self' https://static.cloudflareinsights.com;" && [ "$(code "$A/catalog/vote.js")" = "200" ] && ok "the voting page: scripts from this origin only" || bad "voting page"
+# sets: two kits, six pictures of each; one vote per voter and pair; the run ranks the sets and every asset in them
+KITS=$(python3 -c "
+import json,sys
+s=sys.argv[1]
+print(json.dumps({'assets':[{'kind':'environment','source':s,'name':f'{k}-{i}','label':f'{k} {i}','url':f'https://example.com/{k}{i}.hdr','thumb_url':'https://example.com/t.webp','attribution':0,'tags':[f'kit:{s}-{k}'],
+  'files':[{'format':'hdr','url':f'https://example.com/{k}{i}.hdr','is_default':True}]} for k in ('ka','kb') for i in range(6)]}))" "kits-$S")
+curl -s -o /dev/null -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H 'content-type: application/json' -d "$KITS" "$A/api/v1/catalog/assets"
+admin threepipe_set_votes/delete "{\"where\":\"voter != ''\"}" > /dev/null
+[ "$(code -X POST "$A/api/v1/catalog/score")" = "401" ] && [ "$(code -X POST -H "$H0" "$A/api/v1/catalog/score")" = "403" ] && [ "$(code -X POST -H "Authorization: Bearer $TS" "$A/api/v1/catalog/score")" = "200" ] && ok "ranking now: staff only" || bad "score: $(curl -s -X POST -H "Authorization: Bearer $TS" "$A/api/v1/catalog/score" | head -c 300)"
+P=$(curl -s "$A/api/v1/catalog/pair?kind=environment&of=sets"); TK=$(echo "$P" | j "['ticket']"); SA=$(echo "$P" | j "['sets'][0]['name']"); SB=$(echo "$P" | j "['sets'][1]['name']")
+[ "$(echo "$P" | python3 -c "import json,sys;d=json.load(sys.stdin);print(sorted(x['name'] for x in d['sets'])==['kit:kits-$S-ka','kit:kits-$S-kb'] and all(x['assets']==6 and len({c['key'] for c in x['cards']})==6 and 'rank' not in x['cards'][0] and 'score' not in x for x in d['sets']))")" = "True" ] \
+  && [ "$(code "$A/api/v1/catalog/pair?kind=page&of=sets")" = "400" ] && ok "sets: two kits, six different pictures of each, without their score" || bad "sets: ${P:0:400}"
+[ "$(vote "$TK" b)" = "200" ] && [ "$(vote "$TK" a)" = "200" ] && [ "$(rows threepipe_set_votes | python3 -c 'import json,sys;d=json.load(sys.stdin);print(len(d),d[0]["winner"],d[0]["kind"])')" = "1 a environment" ] && [ "$(vote "$TK" a https://example.com)" = "403" ] \
+  && ok "sets: a second vote on a pair replaces the first (undo)" || bad "sets: vote: $(cat "$TMP/vote.json") $(rows threepipe_set_votes | head -c 300)"
+[ "$(code -X POST -H "Authorization: Bearer $TS" "$A/api/v1/catalog/score")" = "200" ]
+[ "$(curl -s "$A/api/v1/catalog/sets?kind=environment" | python3 -c "import json,sys;d=json.load(sys.stdin)['sets'];print([x['name'] for x in d if x['votes']], d[0]['score']>0>d[-1]['score'])")" = "['$SA', '$SB'] True" ] \
+  && [ "$(curl -s "$A/api/v1/catalog/assets?source=kits-$S&kind=environment&tag=$SA&order=best" | python3 -c "import json,sys;d=json.load(sys.stdin)['items'];print(len(d), all(x['rank']>0 for x in d))")" = "6 True" ] \
+  && [ "$(curl -s "$A/api/v1/catalog/assets?source=kits-$S&limit=1" | python3 -c "import json,sys;print('rank' in json.load(sys.stdin)['items'][0])")" = "False" ] \
+  && ok "sets: one vote ranks both and every asset in them; the documented list has no rank" || bad "sets: scores: $(curl -s "$A/api/v1/catalog/sets?kind=environment" | head -c 300)"
+# in the day it runs only when someone voted
+curl -s -o /dev/null "$A/cdn-cgi/handler/scheduled?cron=53+*%2F3+*+*+*"; sleep 1; RUNS=$(grep -c '"catalog_scores"' "$TMP/dev.log")
+admin threepipe_set_votes/delete "{\"where\":\"voter != ''\"}" > /dev/null; admin threepipe_asset_votes/delete "{\"where\":\"voter != ''\"}" > /dev/null
+curl -s -o /dev/null "$A/cdn-cgi/handler/scheduled?cron=53+*%2F3+*+*+*"; sleep 1; RUNS2=$(grep -c '"catalog_scores"' "$TMP/dev.log"); stats '{}' > /dev/null; sleep 1
+[ "$RUNS" -gt 0 ] && [ "$RUNS" = "$RUNS2" ] && [ "$(grep -c '"catalog_scores"' "$TMP/dev.log")" = "$((RUNS2 + 1))" ] && ok "the run in the day: only when someone voted; at night always" || bad "day run: $RUNS $RUNS2 $(grep -c '"catalog_scores"' "$TMP/dev.log")"
+for t in tags files; do admin threepipe_asset_$t/delete "{\"where\":\"asset ~ 'kits-$S/%'\"}" > /dev/null; done; admin threepipe_assets/delete "{\"where\":\"source == 'kits-$S'\"}" > /dev/null
 # likes: the signed-in user's own list
 lk() { curl -s -o "$TMP/like.json" -w '%{http_code}' -X "$1" -H "Authorization: Bearer $TOK" ${3:+-H 'content-type: application/json' -d "$3"} "$A/api/v1/catalog/likes$2"; }
 mine() { curl -s -H "Authorization: Bearer $TOK" "$A/api/v1/catalog/likes" | j "['items']"; }
