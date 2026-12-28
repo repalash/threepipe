@@ -6,5 +6,7 @@ export {AreaLightShadowPlugin, ambientDirections, areaSamples, casterSphere, cas
 export {SkinLightMaterial} from './skin/SkinLightMaterial'
 export {createHairDepthMaterial, createHairGeometry, HAIR_DEFAULTS, HairPlugin, hairShare, type HairSettings, type HairStrands} from './hair/HairPlugin'
 export {lensPoint, PortraitCameraPlugin, shiftLens} from './camera/PortraitCameraPlugin'
-export {EyePlugin, EYE_DEFAULTS, type EyeSettings} from './eye/EyePlugin'
+export {EyePlugin, eyeGLTFExtension, EYE_DEFAULTS, type EyeSettings} from './eye/EyePlugin'
 export {createEyeGeometry, EYE, eyeDistance} from './eye/eyeShape'
+export {createIrisMaps, IRIS_COLORS, type IrisOptions} from './eye/irisMaps'
+export {growHair, type GrowHairOptions} from './hair/growHair'

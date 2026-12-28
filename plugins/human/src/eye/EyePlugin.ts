@@ -16,6 +16,7 @@ import {
     uiToggle,
     Vector4,
 } from 'threepipe'
+import {createUserDataGLTFExtension} from '../utils/userDataGLTFExtension'
 import {createEyeGeometry, EYE} from './eyeShape'
 import vertPars from './shaders/eye.vert.pars.glsl'
 import vertMain from './shaders/eye.vert.glsl'
@@ -152,13 +153,20 @@ export class EyePlugin extends AViewerPluginSync {
     onAdded(viewer: ThreeViewer) {
         super.onAdded(viewer)
         viewer.assetManager.materials.registerMaterialExtension(this.materialExtension)
+        viewer.assetManager.registerGltfExtension(eyeGLTFExtension)
     }
 
     onRemove(viewer: ThreeViewer) {
         viewer.assetManager.materials?.unregisterMaterialExtension(this.materialExtension)
+        viewer.assetManager.unregisterGltfExtension(eyeGLTFExtension.name)
         super.onRemove(viewer)
     }
 }
+
+/** Saves the eyes of {@link EyePlugin} in glTF. The eyeball itself is saved as a mesh, its radius in `userData`. */
+export const eyeGLTFExtension = createUserDataGLTFExtension('WEBGI_materials_eye', '_eye', m => {
+    m.userData._eye = {...EYE_DEFAULTS}
+})
 
 declare module 'threepipe' {
     interface IMaterialUserData {

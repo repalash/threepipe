@@ -8,11 +8,12 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
-- [`@threepipe/plugin-human`](https://threepipe.org/package/plugin-human.html): a new package for human faces. First plugin: `SkinPlugin`, subsurface scattering and two highlight lobes for `PhysicalMaterial`. Example: [Skin Plugin](https://threepipe.org/examples/skin-plugin/)
+- [`@threepipe/plugin-human`](https://threepipe.org/package/plugin-human.html): a new package for human faces. `SkinPlugin` (subsurface scattering, two highlight lobes), `HairPlugin` (strands), `EyePlugin`, `AreaLightShadowPlugin` (soft shadows of rect area lights) and `PortraitCameraPlugin`. Examples: [Skin](https://threepipe.org/examples/skin-plugin/), [Hair](https://threepipe.org/examples/hair-plugin/), [Eyes](https://threepipe.org/examples/eye-plugin/), [Area Light Shadows](https://threepipe.org/examples/area-light-shadow-plugin/)
 
 ### Fixed
 
 - `RectAreaLight` (and `RectAreaLight2`, also from glTF files) has highlights: three.js needs lookup tables for them that threepipe never loaded, so area lights gave only diffuse light, with no warning. They are loaded when the first area light is made (`loadAreaLightTables()`, 34 KB gzipped, a file next to `dist/index.mjs`); scenes without one do not download them. Scenes with area lights look brighter on smooth surfaces now
+- The `import` of a glTF extension (`AssetManager.registerGltfExtension`) gets the viewer as its second argument, as its type says. Without it, `CustomBumpMapPlugin` lost a bump map that was loaded from a URL when the file was saved and loaded again
 
 ## [0.8.0] - 2026-12-27
 

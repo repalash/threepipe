@@ -6,6 +6,7 @@ import {
     DoubleSide,
     FloatType,
     type IMaterial,
+    type IObject3D,
     InstancedBufferAttribute,
     InstancedBufferGeometry,
     type IWebGLRenderer,
@@ -28,7 +29,9 @@ import {
     Vector2,
     Vector3,
     Vector4,
+    type WebGLRenderer,
 } from 'threepipe'
+import {createHairGBufferMaterial, createHairShadowMaterial, type HairUniforms} from './hairDepth'
 import vertPars from './shaders/hair.vert.pars.glsl'
 import vertMain from './shaders/hair.vert.glsl'
 import fragPars from './shaders/hair.frag.pars.glsl'
@@ -204,6 +207,8 @@ export class HairPlugin extends AViewerPluginSync {
         shadow.boundingSphere = all.boundingSphere
         shadow.instanceCount = all.userData.hair.shadowSegments
         mesh.userData.areaShadowGeometry = shadow
+        material.shadowSide = DoubleSide // three.js draws the back sides for shadows, a ribbon has none
+        addDepthMaterials(mesh, material)
         return mesh
     }
 
@@ -267,20 +272,11 @@ export class HairPlugin extends AViewerPluginSync {
         onObjectRender: (object, material, renderer) => {
             if (!this._isHair(material)) return
             const hair = (object as any).geometry.userData.hair, s = material.userData._hair as HairSettings, u = this._uniforms
-            u.hairPoints.value = hair?.points
-            u.hairStrands.value = hair?.strands
-            const target = renderer.getRenderTarget()
-            const height = target ? target.viewport.w || target.height : renderer.getDrawingBufferSize(SIZE).y
-            const moving = (this._viewer?.renderManager.frameCount ?? 0) < 2
-            const minWidth = Math.max(s.minWidth ?? HAIR_DEFAULTS.minWidth, moving ? s.movingMinWidth ?? HAIR_DEFAULTS.movingMinWidth : 0)
-            HairPlugin.SetView(u.hairView.value, height, {...s, minWidth})
-            // the strands that the vertex shader leaves out are the last ones: they need not be drawn at all
-            const geometry = (object as any).geometry as InstancedBufferGeometry
             const camera = this._viewer?.scene.renderCamera
-            if (hair && camera) geometry.instanceCount = hair.upTo[Math.ceil(LOD_STEPS * hairShare(object as any, camera as any, height, hair.maxRadius * (s.width ?? HAIR_DEFAULTS.width), minWidth))]
+            if (hair && camera) setStrands(u, object as any, s, camera as any, renderer as any)
             u.hairLook.value.set(s.roughness ?? HAIR_DEFAULTS.roughness, s.scatter ?? HAIR_DEFAULTS.scatter, s.specular ?? HAIR_DEFAULTS.specular)
             u.hairDepth.value = s.depth ?? HAIR_DEFAULTS.depth
-            u.hairFrame.value = (this._viewer?.renderManager.totalFrameCount ?? 0) % 1024
+            u.hairFrame.value = now.frame
             ;(renderer as IWebGLRenderer & {resetCurrentMaterial?: () => void}).resetCurrentMaterial?.()
         },
         getUiConfig: material => this._materialUi(material),
@@ -304,12 +300,78 @@ export class HairPlugin extends AViewerPluginSync {
     onAdded(viewer: ThreeViewer) {
         super.onAdded(viewer)
         viewer.assetManager.materials.registerMaterialExtension(this.materialExtension)
+        viewer.addEventListener('preRender', this._preRender)
+    }
+
+    private _preRender = () => {
+        const manager = this._viewer?.renderManager
+        now.frame = (manager?.totalFrameCount ?? 0) % 1024
+        now.moving = (manager?.frameCount ?? 0) < 2
     }
 
     onRemove(viewer: ThreeViewer) {
+        viewer.removeEventListener('preRender', this._preRender)
         viewer.assetManager.materials?.unregisterMaterialExtension(this.materialExtension)
         super.onRemove(viewer)
     }
+}
+
+/** Of the render that runs now: a number for the frame, and whether something moves (not a still image yet) */
+const now = {frame: 0, moving: true}
+
+/** Sets which strands are drawn, and how, for a view of a camera */
+function setStrands(u: Pick<HairUniforms, 'hairPoints' | 'hairStrands' | 'hairView'>, mesh: Mesh, s: HairSettings, camera: PerspectiveCamera, renderer: WebGLRenderer) {
+    const geometry = mesh.geometry as any as InstancedBufferGeometry, hair = geometry.userData.hair
+    const height = targetHeight(renderer)
+    const minWidth = Math.max(s.minWidth ?? HAIR_DEFAULTS.minWidth, now.moving ? s.movingMinWidth ?? HAIR_DEFAULTS.movingMinWidth : 0)
+    u.hairPoints.value = hair.points
+    u.hairStrands.value = hair.strands
+    HairPlugin.SetView(u.hairView.value, height, {...s, minWidth})
+    // the strands that the vertex shader leaves out are the last ones: they need not be drawn at all
+    geometry.instanceCount = hair.upTo[Math.ceil(LOD_STEPS * hairShare(mesh, camera, height, hair.maxRadius * (s.width ?? HAIR_DEFAULTS.width), minWidth))]
+}
+
+function targetHeight(renderer: WebGLRenderer) {
+    const target = renderer.getRenderTarget()
+    return target ? target.viewport.w || target.height : renderer.getDrawingBufferSize(SIZE).y
+}
+
+const makeUniforms = (): HairUniforms => ({hairPoints: {value: null}, hairStrands: {value: null}, hairView: {value: new Vector4()}, hairSeed: {value: 0}})
+
+/** The shadows of directional, spot and point lights, and the G-buffer */
+function addDepthMaterials(mesh: Mesh2, material: PhysicalMaterial) {
+    const hair = mesh.geometry.userData.hair, geometry = mesh.geometry as any as InstancedBufferGeometry
+    const settings = () => material.userData._hair ?? HAIR_DEFAULTS
+    const shadow = makeUniforms()
+    mesh.customDepthMaterial = createHairShadowMaterial(shadow)
+    mesh.customDistanceMaterial = createHairShadowMaterial(shadow, true)
+    let count = 0
+    mesh.onBeforeShadow = (renderer) => {
+        shadow.hairPoints.value = hair.points
+        shadow.hairStrands.value = hair.strands
+        shadow.hairSeed.value = (shadow.hairSeed.value + 1) % 64
+        HairPlugin.SetView(shadow.hairView.value, targetHeight(renderer), {minWidth: 0.25, width: (settings().width ?? 1) * hair.shadowWidth}, true)
+        count = geometry.instanceCount
+        geometry.instanceCount = hair.shadowSegments
+    }
+    mesh.onAfterShadow = () => {
+        geometry.instanceCount = count
+    }
+
+    const view = makeUniforms(), gbuffer = createHairGBufferMaterial(view)
+    const before = gbuffer.onBeforeRender
+    gbuffer.onBeforeRender = (renderer, scene, camera, ...rest) => {
+        setStrands(view, mesh as any, settings(), camera as any, renderer)
+        view.hairSeed.value = now.frame
+        gbuffer.uniformsNeedUpdate = true
+        before.call(gbuffer, renderer, scene, camera, ...rest)
+    }
+    ;(mesh as IObject3D).customGBufferMaterial = gbuffer
+    material.addEventListener('dispose', () => {
+        mesh.customDepthMaterial?.dispose()
+        mesh.customDistanceMaterial?.dispose()
+        gbuffer.dispose()
+    })
 }
 
 const SIZE = new Vector2()

@@ -29,7 +29,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ------------------------------------------------------------------------
 
-The shape of the eye and the way its iris is found through the cornea (src/eye), the fit of the light
+The shape of the eye and the way its iris is found through the cornea and the maps of the iris (src/eye), the fit of the light
 through ears (src/skin/shaders/skinThrough.pars.glsl) and the curve of the camera (src/camera) are adapted from "nobody"
 (https://github.com/EddizEge/nobody), under this licence:
 

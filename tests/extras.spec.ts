@@ -52,6 +52,12 @@ test('animation-clip-data', async({page}) => expect(page).toHaveTitle('Animation
 test('animation-object-plugin', async({page}) => expect(page).toHaveTitle('Animation Object Plugin'))
 test('canvas-recorder-plugin', async({page}) => expect(page).toHaveTitle('Canvas Recorder Plugin'))
 test('skin-plugin', async({page}) => expect(page).toHaveTitle('Skin Plugin'))
+
+test('eye-plugin', async({page}) => expect(page).toHaveTitle('Eye Plugin'))
+
+test('hair-plugin', async({page}) => expect(page).toHaveTitle('Hair Plugin'))
+
+test('area-light-shadow-plugin', async({page}) => expect(page).toHaveTitle('Area Light Shadow Plugin'))
 test('anisotropy-plugin', async({page}) => expect(page).toHaveTitle('Anisotropy Plugin'))
 test('triplanar-uv-mapping-plugin', async({page}) => expect(page).toHaveTitle('Triplanar UV Mapping Plugin'))
 test('thin-film-layer-plugin', async({page}) => expect(page).toHaveTitle('Thin Film Layer Plugin'))

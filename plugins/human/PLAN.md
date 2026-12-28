@@ -122,7 +122,7 @@ What changed from the plan above while building it:
 
 Checked on two models that share no settings: the head scan, and a Rocketbox avatar with a skeleton, morph targets and darker skin.
 
-Known gaps: seams between UV islands get no light from the other side (none seen on these two models; the head of "nobody" has one at the back); normals and lights changed by other extensions (`CustomBumpMapPlugin`, `CascadedShadowsPlugin`) are not in the light map; one material per mesh.
+Known gaps: seams between UV islands get no light from the other side (none seen on these two models); normals and lights changed by other extensions (`CustomBumpMapPlugin`, `CascadedShadowsPlugin`) are not in the light map; one material per mesh.
 
 ### Compared with the original
 
@@ -133,10 +133,10 @@ Mean colour at 12 places on the face and hair, of 255: 8 are within 6 in every c
 What is missing, most visible first:
 
 1. **Speed.** On an M1 Pro (virtual machine, 1100 x 773), with the GPU waited for in each frame: 53 ms while the camera turns, 114 ms for each averaged frame of a still picture. The first version took 0.5 to 0.9 s and 0.9 to 2 s. The original runs in real time. Most of what is left is the lookup of the area light shadows on the head (25 ms while turning) and, in a still, drawing every strand (50 ms). When a light or the head moves, all 52 shadow views are drawn again: not measured yet.
-2. **A seam** down the back of the head and neck, where the UVs of the skin meet: the light on its two sides differs a little.
+2. **A seam** down the back of a head without hair: the skin colour of the original's bake differs on the two sides of its UV cut. Its hair hides it.
 3. **Ears**: the light that bounces inside the ear. Light that comes through from behind works.
 4. **Eyes**: the reflection of the window, the wet edge of the lids, the corner of the eye.
-5. **Hair**: a few white pixels in the beard, and it is too dark under the jaw. No shadows from directional, spot and point lights.
+5. **Hair**: a few white pixels in the beard, and it is too dark under the jaw.
 6. The streak on the temple of the original is a lobe placed by hand for this face. It stays out; `detailMap` can paint one.
 
 The head, its maps and its hair are the original's. Making those for any face is phases 2 and 3.

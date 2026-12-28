@@ -386,4 +386,4 @@ declare module 'threepipe' {
     }
 }
 
-export const skinGLTFExtension = createUserDataGLTFExtension('WEBGI_materials_skin', '_skin', 'enable', m => SkinPlugin.EnableSkin(m))
+export const skinGLTFExtension = createUserDataGLTFExtension('WEBGI_materials_skin', '_skin', m => SkinPlugin.EnableSkin(m), 'enable')
