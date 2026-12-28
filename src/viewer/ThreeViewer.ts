@@ -15,6 +15,7 @@ import {
 import {Class, createCanvasElement, downloadBlob, onChange, serialize, ValOrArr} from 'ts-browser-helpers'
 import {TViewerScreenShader} from '../postprocessing'
 import {
+    cameraControlsActive,
     AddObjectOptions,
     IAnimationLoopEvent,
     ICamera,
@@ -532,18 +533,7 @@ export class ThreeViewer extends EventDispatcher<Record<IViewerEventTypes, IView
             }
         }
 
-        // Update camera controls postFrame if allowed to interact
-        this.addEventListener('postFrame', () => { // todo: move inside RootScene.
-            const cam = this._scene.mainCamera
-            if (cam && cam.canUserInteract) {
-                const d = this.getPlugin<ProgressivePlugin>('ProgressivePlugin')?.postFrameConvergedRecordingDelta()
-                // if (d && d > 0) delta = d
-                if (d !== undefined && d === 0) return // not converged yet.
-                // if d < 0 or undefined: not recording, do nothing
-
-                if (typeof cam.controls?.update === 'function') cam.controls?.update()
-            }
-        })
+        this.addEventListener('postFrame', () => this._updateCameraControls()) // todo: move inside RootScene.
 
         // if camera position or target changed in last frame, call setDirty on camera
         this.addEventListener('preFrame', () => { // todo: move inside RootScene. and maybe check the world matrix and target vector change
@@ -1337,6 +1327,23 @@ export class ThreeViewer extends EventDispatcher<Record<IViewerEventTypes, IView
     }
 
     /**
+     * Updates the controls of the main camera after a frame, if the user can interact with it.
+     * Disabled controls are skipped: their target is not synced with the camera target (see setDirty), so update() would
+     * turn the camera toward a stale target every frame and progressive rendering would never converge.
+     * Not with autoRotate: a turntable that the user cannot move keeps turning, see {@link cameraControlsActive}.
+     */
+    protected _updateCameraControls() {
+        const cam = this._scene.mainCamera
+        if (!cam?.canUserInteract || !cameraControlsActive(cam)) return
+        const d = this.getPlugin<ProgressivePlugin>('ProgressivePlugin')?.postFrameConvergedRecordingDelta()
+        // if (d && d > 0) delta = d
+        if (d !== undefined && d === 0) return // not converged yet.
+        // if d < 0 or undefined: not recording, do nothing
+
+        if (typeof cam.controls?.update === 'function') cam.controls.update()
+    }
+
+    /**
      * Deserialize all the plugins and their settings from a preset. Used in {@link fromJSON}.
      * @param plugins - The output of {@link serializePlugins}.
      * @param meta - The meta object.
@@ -1536,6 +1543,12 @@ export class ThreeViewer extends EventDispatcher<Record<IViewerEventTypes, IView
             }
             delete data2.background
         }
+        // files saved before config version 3 (or, with only the viewer version, before there was a config version): the
+        // environment did not turn the background. A config without any version was not saved by a viewer.
+        const configVersion = data2.metadata?.version ?? (data2.version ? 0 : undefined)
+        if (configVersion !== undefined && configVersion < 3 && data2.scene?.background === 'environment' && data2.scene.backgroundFollowsEnvironment === undefined) {
+            data2.scene = {...data2.scene, backgroundFollowsEnvironment: false}
+        }
 
         // endregion
 
@@ -1703,7 +1716,7 @@ export class ThreeViewer extends EventDispatcher<Record<IViewerEventTypes, IView
         version: ThreeViewer.VERSION,
         metadata: {
             generator: 'ThreePipe',
-            version: 2,
+            version: 3, // 3: RootScene.backgroundFollowsEnvironment
         },
         plugins: [],
     }
