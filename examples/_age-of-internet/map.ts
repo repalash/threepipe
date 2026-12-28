@@ -239,6 +239,8 @@ export function canPlace(x: number, y: number, side = 0): boolean {
     return !others.some(b => room.x < b.x + b.w && b.x < room.x + room.w && room.y < b.y + b.h && b.y < room.y + room.h)
 }
 const APART = 250
+/** So many cells ahead a way is made straight */
+const AHEAD = 60
 /** What never moves is in the way: walls, houses, tables, the edge of the field */
 function fixed(p: Point): boolean {
     if (!within(p, FIELD, -MM)) return true
@@ -257,8 +259,14 @@ function cellsIn(all: Rect[], by: number, has: (p: Point) => boolean): boolean[]
 }
 /** The same for the middle of every cell, worked out once */
 const FIXED = cellsIn([...SOLID, ...[[0, 0, 1, 0], [0, 1, 1, 0], [0, 0, 0, 1], [1, 0, 0, 1]].map(([x, y, w, h]) => ({x: FIELD.x + x * FIELD.w - MM, y: FIELD.y + y * FIELD.h - MM, w: w * FIELD.w + 2 * MM, h: h * FIELD.h + 2 * MM}))], APART, fixed)
+/** Cells with something that never moves in them or right beside: only there one has to look closely */
+const CLOSE = cellsIn([...SOLID, ...[[0, 0, 1, 0], [0, 1, 1, 0], [0, 0, 0, 1], [1, 0, 0, 1]].map(([x, y, w, h]) => ({x: FIELD.x + x * FIELD.w - MM, y: FIELD.y + y * FIELD.h - MM, w: w * FIELD.w + 2 * MM, h: h * FIELD.h + 2 * MM}))], APART + 2 * CELL, () => true)
 /** What comes and goes is in the way: televisions, computers, the stand */
 function inTheWay(g: Game): (p: Point) => boolean {
+    const {spots, stands} = movable(g)
+    return p => stands.some(o => within(p, o, APART)) || spots.some(s => Math.abs(s.x - p.x) < 700 && Math.abs(s.y - p.y) < 800)
+}
+function movable(g: Game): {spots: Point[], stands: Rect[]} {
     const spots: Point[] = [], stands: Rect[] = []
     for (const c of sides(g)) {
         const {parts, done} = baseOf(c)
@@ -266,7 +274,7 @@ function inTheWay(g: Game): (p: Point) => boolean {
         spots.push(...parts.filter((_, i) => c.places.parts[i]), ...done.filter((_, i) => c.places.done[i]))
         if (c.stand?.work || c.stand?.open) stands.push(standRect(c.stand))
     }
-    return p => stands.some(o => within(p, o, APART)) || spots.some(s => Math.abs(s.x - p.x) < 700 && Math.abs(s.y - p.y) < 800)
+    return {spots, stands}
 }
 export const blocked = (g: Game, p: Point) => fixed(p) || inTheWay(g)(p)
 
@@ -283,7 +291,12 @@ const COST = new Float64Array(COLS * ROWS), BEFORE = new Int32Array(COLS * ROWS)
 let search = 0
 /** The best way over free cells, where a path counts as shorter than grass; then with the corners cut that one can walk past. To the nearest free point if `to` is not free */
 export function findPath(g: Game, from: Point, to: Point): Point[] {
-    const things = inTheWay(g), mid = middleOf, stops = (p: Point) => fixed(p) || things(p)
+    const things = inTheWay(g), mid = middleOf, stops = (p: Point) => (!within(p, FIELD, -MM) || CLOSE[cellOf(p)]) && fixed(p) || things(p), {spots, stands} = movable(g), busy = new Set<number>()
+    // the cells that they are in
+    for (const o of [...stands, ...spots.map(p => ({x: p.x - 500, y: p.y - 500, w: 1000, h: 1000}))]) for (let y = o.y - 2 * CELL; y <= o.y + o.h + 2 * CELL; y += CELL) for (let x = o.x - 2 * CELL; x <= o.x + o.w + 2 * CELL; x += CELL) {
+        const i = cellOf({x, y})
+        if (things(mid(i))) busy.add(i)
+    }
     const clear = (a: Point, b: Point, paved = false) => {
         const n = Math.ceil(Math.sqrt((b.x - a.x) ** 2 + (b.y - a.y) ** 2) / 100)
         for (let i = 1; i <= n; i++) {
@@ -294,17 +307,21 @@ export function findPath(g: Game, from: Point, to: Point): Point[] {
     }
     // a few steps: straight
     if ((from.x - to.x) ** 2 + (from.y - to.y) ** 2 < 4000 ** 2 && !stops(to) && clear(from, to)) return [{...to}]
-    const isFree = (i: number) => !FIXED[i] && !things(mid(i))
+    const isFree = (i: number) => !FIXED[i] && !busy.has(i)
     const nearest = (p: Point) => {
         const own = cellOf(p)
         if (within(p, FIELD) && isFree(own)) return own
-        let best = 0, d = Infinity
-        for (let i = 0; i < FIXED.length; i++) {
-            if (FIXED[i]) continue
+        // ring after ring around it, and one more once there is one: a corner is further away than a side
+        const col = Math.max(0, Math.min(COLS - 1, Math.floor((p.x - FIELD.x) / CELL))), row = Math.max(0, Math.min(ROWS - 1, Math.floor((p.y - FIELD.y) / CELL)))
+        let best = row * COLS + col, d = Infinity
+        for (let ring = 0, last = Infinity; ring <= Math.min(last, COLS + ROWS); ring++) for (let y = row - ring; y <= row + ring; y++) for (let x = col - ring; x <= col + ring; x += !ring || y === row - ring || y === row + ring ? 1 : 2 * ring) {
+            const i = y * COLS + x
+            if (x < 0 || y < 0 || x >= COLS || y >= ROWS || FIXED[i]) continue
             const m = mid(i), e = (m.x - p.x) ** 2 + (m.y - p.y) ** 2
             if (e < d && !things(m)) {
                 d = e
                 best = i
+                last = Math.min(last, Math.ceil(ring * 1.5) + 1)
             }
         }
         return best
@@ -344,7 +361,8 @@ export function findPath(g: Game, from: Point, to: Point): Point[] {
     const out: Point[] = []
     let at = from
     for (let i = 0; i < way.length;) {
-        let k = way.length - 1
+        // not further than one looks ahead: the corners are not further apart than that
+        let k = Math.min(way.length - 1, i + AHEAD)
         // never off a path that the way takes
         while (k > i && !clear(at, way[k], paved.slice(i, k).includes(true))) k--
         out.push(at = way[k])

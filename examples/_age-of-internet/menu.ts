@@ -2,7 +2,7 @@
 import {LevelId, LEVELS} from './sim.js'
 
 export interface Settings {sound: boolean, music: boolean, /** all that makes it look good, or a fast picture on a slow machine */ picture: 'best' | 'fast', /** the last choices, and the fewest days it took against each */ level: LevelId, name: string, best: Partial<Record<LevelId, number>>}
-export type Screen = 'start' | 'new' | 'pause' | 'settings' | 'controls' | 'end'
+export type Screen = 'start' | 'new' | 'pause' | 'settings' | 'controls' | 'code' | 'end'
 /** How it ended, or how it stands */
 export interface Result {
     won: boolean
@@ -31,11 +31,17 @@ export class Menu {
     private _result?: Result
     /** There is a game to go on with */
     saved?: string
+    /** The code of the present game, for another device */
+    code?: string
+    /** What went wrong with a code */
+    private _note = ''
 
     constructor(private _el: HTMLElement, readonly settings: Settings, private _on: {
         start(level: LevelId, name: string): void
         goOn(): void
         leave(): void
+        /** Goes on with the game that has this code: or says why not */
+        open(code: string): Promise<string | undefined>
         changed(): void
         click(): void
         controls(): string
@@ -45,12 +51,13 @@ export class Menu {
             if (b) this._tap(b)
         })
         _el.addEventListener('keydown', e => {
-            if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') this._tap(_el.querySelector<HTMLElement>('[data-do=play]')!)
+            if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') this._tap(_el.querySelector<HTMLElement>('[data-do=play], [data-do=open]')!)
         })
     }
 
     show(screen?: Screen, result?: Result) {
-        if (screen && screen !== 'settings' && screen !== 'controls') this._back = screen
+        this._note = ''
+        if (screen && screen !== 'code' && screen !== 'settings' && screen !== 'controls') this._back = screen
         this.screen = screen
         if (result) this._result = result
         this._draw()
@@ -59,7 +66,7 @@ export class Menu {
     /** One step back: false if there is nothing to go back to */
     back(): boolean {
         if (this.screen === 'settings' || this.screen === 'controls') this.show(this._back)
-        else if (this.screen === 'new') this.show('start')
+        else if (this.screen === 'new' || this.screen === 'code') this.show('start')
         else if (this.screen === 'pause') this._on.goOn()
         else return false
         return true
@@ -75,6 +82,19 @@ export class Menu {
             s.name = (this._el.querySelector('input')?.value ?? '').trim().slice(0, 18)
             this._save()
             return this._on.start(s.level, s.name || 'Your company')
+        } else if (what === 'open') {
+            const text = this._el.querySelector('input')!.value
+            b.textContent = 'One moment…'
+            void this._on.open(text).then(note => {
+                if (!note || this.screen !== 'code') return
+                this._note = note
+                this._draw()
+                this._el.querySelector('input')!.value = text
+            })
+            return
+        } else if (what === 'copy') {
+            void navigator.clipboard?.writeText(b.dataset.text ?? '').then(() => b.textContent = 'Copied').catch(() => undefined)
+            return
         } else if (what === 'go') return this._on.goOn()
         else if (what === 'leave') return this._on.leave()
         else if (what === 'back') return void this.back()
@@ -114,9 +134,10 @@ export class Menu {
         const back = button('back', 'Back', 'quiet'), title = '<h1><small>Age of</small>Internet</h1>'
         const onOff = (what: 'sound' | 'music', text: string) => `<button type="button" role="switch" aria-checked="${s[what]}" data-do="${what}" class="row"><b>${text}</b><i>${s[what] ? 'On' : 'Off'}</i></button>`
         el.innerHTML = {
-            start: () => `${title}<p>Build computers in your garage. Get everybody online before the others do.</p><nav>${this.saved ? button('go', `Go on<small>${this.saved}</small>`, 'main') : ''}${button('new', 'New game', this.saved ? '' : 'main')}${button('controls', 'Controls')}${button('settings', 'Settings')}</nav>`,
+            start: () => `${title}<p>Build computers in your garage. Get everybody online before the others do.</p><nav>${this.saved ? button('go', `Go on<small>${this.saved}</small>`, 'main') : ''}${button('new', 'New game', this.saved ? '' : 'main')}${button('code', 'Go on with a code')}${button('controls', 'Controls')}${button('settings', 'Settings')}</nav>`,
             new: () => `<h2>New game</h2><label>Your company<input type="text" maxlength="18" placeholder="Your company" autocomplete="off" spellcheck="false" value="${safe(s.name)}"></label><h3>Who do you play against?</h3><div class="levels" role="group">${(Object.keys(LEVELS) as LevelId[]).map(k => `<button type="button" data-do="level" data-value="${k}" aria-pressed="${s.level === k}"><b>${LEVELS[k].name}</b><span>${LEVELS[k].says}</span>${s.best[k] ? `<em>Won in ${s.best[k]} days</em>` : ''}</button>`).join('')}</div><nav>${button('play', 'Start', 'main')}${back}</nav>`,
-            pause: () => `<h2>Break</h2><p>Your game is saved.</p><nav>${button('go', 'Go on', 'main')}${button('controls', 'Controls')}${button('settings', 'Settings')}${button('leave', 'Back to the start')}</nav>`,
+            code: () => `<h2>Go on with a code</h2><label>The code of your game<input type="text" maxlength="20" placeholder="ABCD-EFGH-JKLM" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><p>${this._note || 'You find it in the menu of the game, on the other device.'}</p><nav>${button('open', 'Go on', 'main')}${back}</nav>`,
+            pause: () => `<h2>Break</h2><p>${this.code ? 'Your game is saved. With this code you can go on with it on any device:' : 'Your game is saved in this browser.'}</p>${this.code ? `<div class="code"><b>${this.code}</b><button type="button" data-do="copy" data-text="${this.code}">Copy</button></div>` : ''}<nav>${button('go', 'Go on', 'main')}${button('controls', 'Controls')}${button('settings', 'Settings')}${button('leave', 'Back to the start')}</nav>`,
             settings: () => `<h2>Settings</h2><div class="rows">${onOff('music', 'Music')}${onOff('sound', 'Sounds')}<div class="row"><b>Picture</b><span>${button('picture', 'Best', s.picture === 'best' ? 'on' : '', 'best')}${button('picture', 'Fast', s.picture === 'fast' ? 'on' : '', 'fast')}</span></div></div><nav>${back}</nav>`,
             controls: () => `<h2>Controls</h2>${this._on.controls()}<nav>${back}</nav>`,
             end: () => this._end(button),

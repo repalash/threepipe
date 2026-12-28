@@ -256,8 +256,8 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
         f.angle += turn * Math.min(1, dt * 12)
         // a step is as long as the legs are: whoever is faster takes more of them
         const speed = Math.hypot(dx, dy) * mm * 20
-        f.stride += dt * Math.min(14, 3 + speed * 1.7) * (moves ? 1 : 0)
-        const pose: Pose = moves ? holds || u.holds ? 'carry' : 'walk' : busy ?? (u.holds || u.lift ? 'carry' : 'stand'), swing = moves ? Math.sin(f.stride) * 0.62 : 0, sits = pose === 'sit'
+        f.stride += dt * Math.min(16, 4 + speed * 1.9) * (moves ? 1 : 0)
+        const pose: Pose = moves ? holds || u.holds ? 'carry' : 'walk' : busy ?? (u.holds || u.lift ? 'carry' : 'stand'), swing = moves ? Math.sin(f.stride) * Math.min(0.85, 0.45 + speed * 0.07) : 0, sits = pose === 'sit'
         f.legs.forEach((m, i) => {
             m.visible = !sits
             m.rotation.x += ((i ? -swing : swing) - m.rotation.x) * Math.min(1, dt * 18)

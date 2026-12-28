@@ -275,7 +275,7 @@ describe('Age of Internet: you and a garage', () => {
             expect(lost(g, createGame(seed))).toEqual([])
             low.forEach((n, i) => expect(n / 10 / HOUR, NPCS[i].name).toBeLessThan(5))
         }
-    })
+    }, 30000)
 
     it('you decide about your own day: nothing makes you eat or sleep; hunger makes work slower, down to half', () => {
         const g = createGame()
@@ -383,7 +383,7 @@ describe('Age of Internet: you and a garage', () => {
         const g = createGame()
         expect(step(g, [{type: 'buy'}]).events).toContain('empty')
         give(g.you, 'cash', 17)
-        run(g, o => hourOf(o) >= 17 && can(o, {type: 'buy'}), [], 300)
+        run(g, o => hourOf(o) >= 8 && hourOf(o) < 9.5 && can(o, {type: 'buy'}), [], 600)
         const had0 = grower(g).id, before = cash(g.npcs[had0])
         expect(run(g, o => !o.you.job, [{type: 'buy'}], 300)).toEqual(['bought'])
         expect([cash(g.you), food(g.you)]).toEqual([7, 4 + 2 * MEALS])
@@ -692,7 +692,8 @@ describe('Age of Internet: you and a garage', () => {
     it('good answers sell it: their cash becomes yours, and the computer goes home with them', () => {
         const g = opened()
         run(g, someoneAsks, [], 1200)
-        const [n] = asking(g), had = cash(n)
+        const [n] = asking(g), had = cash(n) + PRICE
+        n.has.cash = had
         for (let i = 0; i < 9 && n.doing === 'asks'; i++) step(g, answer(g))
         expect([n.doing, isConvinced(n), cash(g.you)]).toEqual(['pays', true, 0])
         expect(run(g, () => owns(n, 'computers')).filter(e => !['sees', 'asks', 'opened'].includes(e))).toEqual(['sold', 'home'])

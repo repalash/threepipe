@@ -7,6 +7,7 @@ import {
 } from './sim.js'
 import {GameView, Mine, YAW} from './view.js'
 import {AGAIN, icon} from './icons.js'
+import {codeFrom, fetchGame, newCode, spelled, store} from './cloud.js'
 import {COLORS} from './models.js'
 import {Menu, readSettings, Result} from './menu.js'
 import {Music} from './music.js'
@@ -554,11 +555,21 @@ async function init() {
     // ── you and those who work for you: a button each, to select them ────────────────────────────────────────────────
     const ALSO: Partial<Record<Job, string>> = {come: 'Comes to the office', lunch: 'Eats lunch', shop: 'Is out shopping', leave: 'Goes home'}
     const doingOf = (w: Worker) => w.away ? `At home, back at ${WORKDAY[0].when.at}:00` : w.job && ALSO[w.job] || (w.task ? w.job === w.task.job ? skillOf(w.job) : 'Waits' : 'Waits for a task')
+    /** Job posts that are there, or that you are about to put up */
+    const notices = () => count(game.places.posts) + game.you.todo.filter(w => w.job === 'post').length
+    const whyNoHire = () => game.over ? 'The game is over.' : !amount(game.you.has, 'canHire') && !game.you.open.includes('canHire') ? `You can hire once you have ${(trait('canHire', 'opens')![0] as {to: number}).to} cash. Then a worker costs ${FLOWS.shop.gives.cash} a day.` : postsLeft(game) > 0 ? '' : 'Enough job posts are up. Wait until somebody comes.'
     const crew = $('team')
     crew.onclick = e => {
         const id = (e.target as HTMLElement).closest('button')?.dataset.id, k = id === 'you' ? 'you' : Number(id), u = id && id !== 'all' ? doer(k) : undefined
         if (!id) return
         sound.play('select')
+        if (id === 'hire') {
+            const why = whyNoHire()
+            if (why) return say(why)
+            tapped = true
+            queue.push({type: 'post'})
+            return say(`You put up a job post beside your path. Somebody without work will see it and start here, for ${FLOWS.shop.gives.cash} cash a day.`)
+        }
         if (id === 'all') return select(hired(game).map(w => w.id))
         // already selected: look at them
         if (u && view.selected.has(k) && view.selected.size === 1) lookAt(u)
@@ -570,7 +581,7 @@ async function init() {
         // who does not work for you any more is not selected any more
         if (chosen().some(k => !doer(k))) select(chosen().filter(k => doer(k)))
         const all = hired(game), {you} = game, on = (k: Mine) => view.selected.has(k) ? 'on' : ''
-        write(crew, `<button type="button" data-id="you" class="${on('you')}" aria-pressed="${view.selected.has('you')}">${icon('worker')}<span>You</span>${you.asleep ? icon('canSleep') : signOf(you)}</button>${all.map(w => `<button type="button" data-id="${w.id}" class="${on(w.id)} ${w.task ? '' : 'free'} ${w.away ? 'gone' : ''}" aria-pressed="${view.selected.has(w.id)}">${icon('worker')}<span>${w.name}</span>${signOf(w) || '<em>?</em>'}</button>`).join('')}${all.length > 1 ? '<button type="button" data-id="all"><span>All workers</span></button>' : ''}`)
+        write(crew, `<button type="button" data-id="you" class="${on('you')}" aria-pressed="${view.selected.has('you')}">${icon('worker')}<span>You</span>${you.asleep ? icon('canSleep') : signOf(you)}</button>${all.map(w => `<button type="button" data-id="${w.id}" class="${on(w.id)} ${w.task ? '' : 'free'} ${w.away ? 'gone' : ''}" aria-pressed="${view.selected.has(w.id)}">${icon('worker')}<span>${w.name}</span>${signOf(w) || '<em>?</em>'}</button>`).join('')}${all.length > 1 ? '<button type="button" data-id="all"><span>All workers</span></button>' : ''}${isBuilt(game) && all.length < WORKERS.most ? `<button type="button" data-id="hire" class="${whyNoHire() ? 'later' : ''}"><span>+ Hire</span>${notices() ? `<small>${notices()} ${notices() > 1 ? 'posts' : 'post'} up</small>` : ''}</button>` : ''}`)
     }
     /** Who is selected: their levels, or who they are when there are several */
     const showWho = () => {
@@ -1059,6 +1070,8 @@ async function init() {
     }
     // ── saving: by itself. In this browser, and where that is not allowed in the address of the page: close it or load it again, and go on ──
     const SAVED = 'age-of-internet', VERSION = 5
+    /** The code of this game in the database, and when it was last put there */
+    let code_ = newCode(), stored = 0
     const pack = async(text: string) => {
         const bytes = new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer())
         let out = ''
@@ -1083,28 +1096,52 @@ async function init() {
     }
     const bits = (c: {seen: boolean[]}) => c.seen.map(Number).join('')
     let saving = false, once_more = false
-    const save = async() => {
+    const save = async(now = false) => {
         if (showing) return
         // what happens in the meantime is saved right after it
         if (saving) return void (once_more = true)
         saving = true
-        const of = game
+        const of = game, at = Date.now()
         try {
             // not before something has been done, and not once it is over
-            const text = game.over || !hired(game).some(w => w.task) && !game.stand ? '' : await pack(JSON.stringify({version: VERSION, people: NPCS.length, wires: game.wires.length, goalAt, routines, game: {...game, seen: bits(game), others: game.others.map(c => ({...c, seen: bits(c), places: {...c.places, heap: []}}))}}))
+            const text = game.over || !hired(game).some(w => w.task) && !game.stand ? '' : await pack(JSON.stringify({version: VERSION, code: code_, at, people: NPCS.length, wires: game.wires.length, goalAt, routines, game: {...game, seen: bits(game), others: game.others.map(c => ({...c, seen: bits(c), places: {...c.places, heap: []}}))}}))
             // another game has begun in the meantime
-            if (of === game) keep(text)
+            if (of === game) {
+                keep(text)
+                // not every few seconds: once in a while, and when somebody stops
+                if (text && (now || performance.now() - stored > 20000)) {
+                    stored = performance.now()
+                    const there = await store(code_, {label: labelOf(game), at, data: text})
+                    if (of === game) menu.code = there ? spelled(code_) : undefined
+                    if (menu.screen === 'pause') menu.show('pause')
+                }
+            }
         } catch {
             // then it is only not saved
         }
         saving = false
         if (!once_more) return
         once_more = false
-        await save()
+        await save(now)
     }
-    const load = async(): Promise<boolean> => {
+    const labelOf = (g: Game) => `${AGES[g.age].name}, day ${Math.floor(clock(g) / DAY) + 1}`
+    const read = async(text: string) => {
         try {
-            const o = JSON.parse(await unpack(kept()))
+            return JSON.parse(await unpack(text))
+        } catch {
+            return undefined
+        }
+    }
+    /** The game in this browser, or the same one from the database, if somebody went on with it elsewhere */
+    const load = async(): Promise<boolean> => {
+        const here = kept(), o = here ? await read(here) : undefined
+        if (!o) return false
+        const there = o.code ? await fetchGame(o.code) : undefined
+        return !!there && there.at > (o.at ?? 0) && await open(there.data, o.code) || open(here, o.code)
+    }
+    const open = async(text: string, itsCode?: string): Promise<boolean> => {
+        try {
+            const o = await read(text)
             if (o?.version !== VERSION || o.people !== NPCS.length || o.wires !== WIRES.length || o.game.seen.length !== SEEN.cols * SEEN.rows) return false
             const g = o.game as Game
             for (const c of [g, ...g.others]) {
@@ -1116,6 +1153,8 @@ async function init() {
                 for (const w of c.workers) g.npcs[w.id].has = w.has
             }
             fresh(g)
+            code_ = itsCode ?? newCode()
+            menu.code = itsCode && spelled(itsCode)
             goalAt = o.goalAt
             routines = o.routines
             tapped = moved = true
@@ -1126,7 +1165,7 @@ async function init() {
     }
     setInterval(() => void save(), 5000)
     document.addEventListener('visibilitychange', () => {
-        void save()
+        void save(document.visibilityState === 'hidden')
         // the screen stays on while you play
         if (document.visibilityState === 'visible') void navigator.wakeLock?.request('screen').catch(() => undefined)
     })
@@ -1269,6 +1308,7 @@ async function init() {
         ['Move the field', 'Two fingers on a trackpad. Or drag with the right mouse button, the arrow keys, or the map', 'Drag with a finger, or tap the map'],
         ['Zoom', 'Pinch on a trackpad, turn the mouse wheel, or + and −', 'Pinch'],
         ['Back to your land', 'Press H, or the house on the right', 'The house on the right'],
+        ['Hire somebody', 'Click + Hire on the left', 'Tap + Hire on the left'],
         ['Take a break', 'Press Esc, or Menu at the top right', 'Menu at the top right'],
         ['Who has no task', 'A red ? shows it. Press . for the next one', 'A red ? shows it'],
     ]
@@ -1328,6 +1368,9 @@ async function init() {
         start(level, name) {
             keep('')
             fresh(undefined, level, name)
+            code_ = newCode()
+            stored = 0
+            menu.code = undefined
             speed = 1
             slider.value = '1'
             setSpeed()
@@ -1339,11 +1382,22 @@ async function init() {
             awake()
         },
         leave() {
-            void save().then(async() => {
+            void save(true).then(async() => {
                 menu.saved = await isSaved()
                 demo()
                 menu.show('start')
             })
+        },
+        async open(text) {
+            const typed = codeFrom(text)
+            if (!typed) return 'A code has twelve letters and digits, like ABCD-EFGH-JKLM.'
+            const there = await fetchGame(typed)
+            if (!there) return there === null ? 'There is no connection now. Try again in a moment.' : 'There is no game with this code. Is every letter right?'
+            if (!await open(there.data, typed)) return 'This game is from another version, and cannot go on here.'
+            keep(there.data)
+            menu.show()
+            awake()
+            return undefined
         },
         changed: fits_,
         click() {
@@ -1356,7 +1410,7 @@ async function init() {
     /** A few words about the saved game, if there is one */
     const isSaved = async(): Promise<string | undefined> => {
         try {
-            const o = JSON.parse(await unpack(kept()))
+            const o = await read(kept())
             return o?.version === VERSION && o.people === NPCS.length ? `${AGES[o.game.age].name}, day ${Math.floor((o.game.tick + START * HOUR) / DAY) + 1}` : undefined
         } catch {
             return undefined
@@ -1364,7 +1418,7 @@ async function init() {
     }
     const pause = () => {
         if (menu.screen || showing) return
-        void save()
+        void save(true)
         menu.show('pause')
     }
     $('menuButton').onclick = () => {

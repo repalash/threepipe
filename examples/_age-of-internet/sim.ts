@@ -224,7 +224,8 @@ export function createGame(seed = 1, level: LevelId = 'normal', name = 'Your com
 
 // ── moving ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-const SPEED = {walk: 160, comes: 125, strolls: 95}
+/** Millimetres in a tick: in an hour of the game one gets about 56 metres far */
+const SPEED = {walk: 280, comes: 220, strolls: 150}
 
 function face(u: Person, x: number, y: number) {
     const dx = x - u.x, dy = y - u.y, d = Math.sqrt(dx * dx + dy * dy)
@@ -1087,6 +1088,15 @@ function forFun(n: Npc): number {
 
 /** Straight there leads over the land of a company */
 const crosses = (a: Point, b: Point) => Array.from({length: 40}, (_, i) => i / 39).some(k => landOf({x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k}, -2 * MM) >= 0)
+/** The way from somebody's home to a garden leads over the land of a company. Neither of them moves: worked out once */
+const OVER = new Map<string, boolean>()
+function leadsOver(g: Game, n: Npc, garden: number): boolean {
+    const key = `${n.id} ${garden}`, known = OVER.get(key)
+    if (known !== undefined) return known
+    const from = doorOf(HOMES[n.id]), way = findPath(g, from, GARDENS[garden].benches[0]), over = way.some((p, i) => crosses(i ? way[i - 1] : from, p))
+    OVER.set(key, over)
+    return over
+}
 /** They know of this company from now on */
 const knows = (g: Game, n: Npc) => tieOf(g, n).visits = Math.max(1, tieOf(g, n).visits)
 /** The nearest company where that is so */
@@ -1103,8 +1113,7 @@ const ERRANDS: Record<ErrandId, (g: Game, n: Npc) => Goal | undefined> = {
         return c && {what: 'stand', x: c.stand!.x, y: c.stand!.y + 2600, stay: HOUR, looks: {x: 0, y: -1000}, shop: c.side}
     },
     garden(g, n) {
-        const open = GARDENS.filter(o => o.host === undefined && far(o, HOMES[n.id].house) < FAR), round = open.filter(o => !crosses(n, o.benches[0]))
-        return seatIn(g, nearby(g, n, round.length ? round : open, 3))
+        return seatIn(g, nearby(g, n, GARDENS.filter((o, i) => o.host === undefined && far(o, HOMES[n.id].house) < FAR && !leadsOver(g, n, i)), 3))
     },
     // where one pays: first to who runs it, and with what one has bought to a seat
     treat(g, n) {
