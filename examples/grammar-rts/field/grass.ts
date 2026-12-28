@@ -49,6 +49,7 @@ uniform vec4 landPick; // the cells picked: their middle, half a side, 1
 uniform float landCell;
 uniform vec3 landEarth;
 uniform vec4 landRock;
+uniform vec4 landBeach; // the Big land: the colour of the sand by the sea, and up to which height
 uniform vec4 landHold; // what is held over the land: its middle, half its width and depth
 uniform vec2 landHeld; // how much it is there (0..1), and whether it can stand there (1: yes)
 uniform vec3 cropRipe, cropGreen;
@@ -61,8 +62,8 @@ float landGrown(vec2 p, vec2 rise, float cover) { cover *= 1.0 - smoothstep(0.25
 float landGrown(vec2 p, vec2 rise) { return landGrown(p, rise, landAt(p).y); }
 /* and what the ground's state takes away: a trodden path, a stream's bed (state.ts) */
 float landWorn(vec2 p, vec4 s) { return smoothstep(0.32, 0.62, s.b + 0.30 * (borderNoise(p * 1.9) - 0.5) + 0.22 * (borderNoise(p * 5.3) - 0.5)); }
-/* on a relief: rock and loose stone where it is steep, and near the sea (landRock: their colour; 0: no relief) */
-float landRocky(vec2 p, vec2 rise, float y) { return landRock.w <= 0.0 ? 0.0 : max(smoothstep(0.34, 0.56, length(rise) + 0.34 * (borderNoise(p * 0.55) - 0.5) + 0.16 * (borderNoise(p * 2.1) - 0.5)), 1.0 - smoothstep(1.2, 2.6, y + 1.2 * (borderNoise(p * 0.4) - 0.5))); }
+/* on a relief: rock and loose stone where it is steep, and near the sea (landRock: their colour; 0: no relief; 2: the Big land, whose shore is a beach) */
+float landRocky(vec2 p, vec2 rise, float y) { return landRock.w <= 0.0 ? 0.0 : max(smoothstep(0.34, 0.56, length(rise) * (landRock.w > 1.5 ? 0.72 : 1.0) + 0.34 * (borderNoise(p * 0.55) - 0.5) + 0.16 * (borderNoise(p * 2.1) - 0.5)), landRock.w > 1.5 ? 0.0 : 1.0 - smoothstep(1.2, 2.6, y + 1.2 * (borderNoise(p * 0.4) - 0.5))); }
 float landBed(vec4 s) { return smoothstep(0.975, 0.992, s.r); }
 /* sand by a stream turns green, from the bank outwards, some way and no further: metres of sand left of it */
 float landGreens(vec2 p, vec4 s, float metres) {
@@ -114,7 +115,8 @@ labBroad = 1.0 - smoothstep(16.0, 80.0, grassPixels / max(1.0, length(vViewPosit
 const EARTH = /* glsl */`
 {
     vec2 p = (cameraPosition - vViewPosition * mat3(viewMatrix)).xz, rise = landRise(p);
-    bool off = max(abs(p.x), abs(p.y)) > landSize.x * 0.5;
+    // (the Big land goes on past its edge as it is there)
+    bool off = landRock.w < 1.5 && max(abs(p.x), abs(p.y)) > landSize.x * 0.5;
     vec4 state = off ? vec4(0.0) : stateAt(p);
     float worn = landWorn(p, state), bed = landBed(state), wet = step(0.0, streamSince(state)) * step(0.02, state.r);
     float rocky = off ? 0.0 : landRocky(p, rise, landAt(p).x);
@@ -153,8 +155,10 @@ const EARTH = /* glsl */`
         labStony *= 1.0 - bed;
     }
     // (loose stone, pale; bare earth where it meets the grass)
+    // (high up in the Big land's mountains all of it is stone)
+    if (landRock.w > 1.5) rocky = max(rocky, smoothstep(6.0, 12.0, landAt(p).x + 4.0 * (borderNoise(p * 0.06) - 0.5)));
     if (landRock.w > 0.0) labBare = mix(landEarth * 1.1, landRock.rgb * (0.80 + 0.24 * borderNoise(p * 1.3) + 0.12 * borderNoise(p * 6.0)), smoothstep(0.25, 0.75, rocky + 0.5 * (borderNoise(p * 0.8 + 5.0) - 0.5)));
-    labSandy = borderSand;
+    labSandy = landBeach.w > 0.0 ? mix(landBeach.rgb, borderSand, smoothstep(landBeach.w * 0.5, landBeach.w, landAt(p).x + 1.5 * (borderNoise(p * 0.11) - 0.5))) : borderSand;
     if (sown > 0.0) {
         float up = cropGrown(crop, 0.5), cut = step(0.5, crop.b), row = 0.5 + 0.5 * cos(p.x / 0.21052632 * 6.2831853), fine = 1.0 - smoothstep(0.05, 0.12, fwidth(p.x));
         vec3 field = landEarth * mix(vec3(0.86), vec3(0.62 + 0.50 * row), fine) * mix(vec3(1.0), vec3(0.26, 0.40, 0.30), smoothstep(0.10, 0.60, up) * (1.0 - cut));
@@ -323,7 +327,7 @@ export class Grass {
     readonly root = new Object3D()
     readonly material: PhysicalMaterial
     readonly uniforms = {grassPixels: {value: 1000}, grassDense: {value: 1}, grassDeep: {value: new Vector4(0.72, 0.62, 0.8, 1.1)}, grassLike: {value: new Vector4(0.12, 0.9, -1, 0)}, grassClear: {value: new Vector2()},
-        ...meadowUniforms(), landMap: {value: null as Texture | null}, landSize: {value: new Vector3(256, 1025, 0)}, landPick: {value: new Vector4()}, landCell: {value: 2}, landEarth: {value: new Color()}, landRock: {value: new Vector4()}, landHold: {value: new Vector4()}, landHeld: {value: new Vector2()}, stateMap: {value: null as Texture | null}, ...streamUniforms(), ...cropUniforms(), ...borderUniforms()}
+        ...meadowUniforms(), landMap: {value: null as Texture | null}, landSize: {value: new Vector3(256, 1025, 0)}, landPick: {value: new Vector4()}, landCell: {value: 2}, landEarth: {value: new Color()}, landRock: {value: new Vector4()}, landBeach: {value: new Vector4()}, landHold: {value: new Vector4()}, landHeld: {value: new Vector2()}, stateMap: {value: null as Texture | null}, ...streamUniforms(), ...cropUniforms(), ...borderUniforms()}
     /** by kind of tile, then by share */
     private _meshes: InstancedMesh[][] = []
     private _key = ''
@@ -339,7 +343,7 @@ export class Grass {
         // (a blade is only a place there, drawn as nothing: once is enough)
         m.userData.renderToGBuffer = false
         ;(m as unknown as IMaterial).registerMaterialExtensions([{
-            extraUniforms: this.uniforms, parsVertexSnippet: PARS, computeCacheKey: 'field-grass-35', isCompatible: () => true,
+            extraUniforms: this.uniforms, parsVertexSnippet: PARS, computeCacheKey: 'field-grass-36', isCompatible: () => true,
             parsFragmentSnippet: SHARE + 'varying float vGrassUp; varying float vGrassGust; varying vec4 vGrassMead;\nvarying vec3 vGrassAt;',
             shaderExtender: (s: {vertexShader: string, fragmentShader: string}) => {
                 s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', RISE).replace('#include <begin_vertex>', PLACE)
@@ -404,7 +408,7 @@ export class Grass {
     /** The ground under the grass: shaded by it (its material, dressed already) */
     cover(m: PhysicalMaterial) {
         ;(m as unknown as IMaterial).registerMaterialExtensions([{
-            extraUniforms: this.uniforms, parsFragmentSnippet: SHARE, computeCacheKey: 'field-under-31', isCompatible: () => true,
+            extraUniforms: this.uniforms, parsFragmentSnippet: SHARE, computeCacheKey: 'field-under-32', isCompatible: () => true,
             shaderExtender: (s: {fragmentShader: string}) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', RIPPLES).replace('#include <roughnessmap_fragment>', UNDER).replace('#include <color_fragment>', BROAD + EARTH) },
         } as MaterialExtension])
     }

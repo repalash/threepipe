@@ -2,11 +2,12 @@ import {Box3, BoxGeometry, ConeGeometry, Mesh, Object3D, Ray, type ThreeViewer, 
 import {both, box, circle, type Outline} from '../field/border.js'
 import type {Field} from '../field/field.js'
 import {Folk, People} from '../field/people.js'
-import {type Given, type Gives, made, type Made, type MadeLike} from '../play/made.js'
+import {type Given, type Gives, made, type Made, type MadeLike, sizeOf} from '../play/made.js'
 import {type Fit, type House, ITEM_OF, Match, PEOPLES, type People as APeople, type Saved, type Source, type Start, type Standing, type What} from '../play/match.js'
 import type {Edit, Nature} from '../play/edit.js'
 import type {Stroke} from '../field/state.js'
 import type {BuildingType} from '../sim/defs.js'
+import {Ground} from '../sim/map.js'
 import {type AiLevel, type Box, faceRot} from '../sim/world.js'
 import {Buildings} from './buildings.js'
 import {Fight} from './fight.js'
@@ -261,7 +262,8 @@ export class Game {
     private _madeLike(): MadeLike {
         const t = this._table
         const c = this.chosen
-        return {kind: (c?.land ?? t.choice('made-map', 'land')) === 'hills' ? 'highlands' : 'vale', seed: c?.seed ?? t.number('made-map', 'seed'), size: t.number('map-shape', 'size'), towns: 1 + (this._battle ? c!.rivals : 0)}
+        const lies = c?.land ?? t.choice('made-map', 'land'), kind = lies === 'big' ? 'big' : lies === 'hills' ? 'highlands' : 'vale'
+        return {kind, seed: c?.seed ?? t.number('made-map', 'seed'), size: sizeOf(kind, t.number('map-shape', 'size')), towns: 1 + (this._battle ? c!.rivals : 0)}
     }
 
     /** out of scratch */
@@ -525,16 +527,17 @@ export class Game {
             for (const [part, [a, b]] of (g.parts ?? [[0, 0, 1, 0]] as typeof GROVE).entries()) sources.push({item, index, part, what: g.what, kind: g.kind, wide: g.wide, left: t.number('gathering-rule', g.amount), x: x + Math.cos(turn) * a + Math.sin(turn) * b, z: z - Math.sin(turn) * a + Math.cos(turn) * b})
         })
         if (this._land) for (const k of this._given) { const g = this._land.given[k], l = LAND[g.kind]; sources.push({item: l.item, index: -1, part: k, what: l.what, kind: g.kind, wide: l.wide, left: t.number(...l.amount), x: g.x, z: g.z}) }
-        const [hx, hz] = this.home, steep = this._land?.steep
+        const [hx, hz] = this.home, steep = this._land?.steep, big = this._land?.big
         const c = this.chosen, others = PEOPLES.filter(p => p !== (c?.people ?? 'lowland')), start: Start = {
             people: c?.people, known: c?.known, rivals: this._battle ? this._others.map((_, k) => ({name: TOWNS[k], people: others[k % others.length], level: c!.level, colour: t.colour('opponent-rule', COLOURS[k])})) : [],
             yard: {x: YARD.x + hx, z: YARD.z + hz}, round: ROUND.map(([x, z]) => [x + hx, z + hz]),
             villagers: this.has('villager') ? Math.round(t.number('villager', 'count')) : 0, scouts: this.has('scout') ? Math.round(t.number('scout', 'count')) : 0, sources, buildings: this._standing(),
-            height: (x, z) => land.height(x, z), shut: w ? (x, z) => Math.abs(x - w.at[0]) < w.side / 2 && Math.abs(z - w.at[1]) < w.side / 2 && land.height(x, z) < w.level + 0.05 : steep,
+            height: (x, z) => land.height(x, z), ...big ? {size: land.like.size, ground: big.ground, starts: this._land!.starts} : {}, shut: big ? (x, z) => { const g = big.ground(x, z); return g === Ground.Water || g === Ground.Rock } : w ? (x, z) => Math.abs(x - w.at[0]) < w.side / 2 && Math.abs(z - w.at[1]) < w.side / 2 && land.height(x, z) < w.level + 0.05 : steep,
         }
         if (this._kept) this.play.load(start, this._kept); else this.play.restart(start)
         this._kept = null
         if (c && !c.known && this.has('sight-rule')) {
+            if (this._fog && this._fog.size !== land.like.size) { this._fog.mesh.removeFromParent(); this._fog.mesh.geometry.dispose(); this._fog = undefined }
             if (!this._fog) { this._fog = new Fog(land.like.size); this.root.add(this._fog.mesh) }
             this._fog.begin((x, z) => land.height(x, z))
         }
@@ -564,6 +567,8 @@ export class Game {
         if (!kinds.some(k => !k.small)) return
         const all = this._given.filter(k => m.given[k].kind === 'tree'), hs = all.map(k => m.height(m.given[k].x, m.given[k].z)), lo = Math.min(...hs), span = Math.max(4, Math.max(...hs) - lo)
         // (wet: lower than the land about it, or where the meadow is lush)
+        const {big} = m
+        if (big) { forest(all.map(k => m.given[k]), kinds, (x, z) => big.kind(x, z) === 'desert' ? {wet: 0.02, high: 0.62} : {wet: Math.min(1, Math.max(0, big.wet(x, z) * 1.15 - 0.08)), high: Math.min(1, Math.max(0, 1.12 - 1.25 * big.warm(x, z)))}).forEach((s, n) => this._wild.set(all[n], {look: 'tree.' + s.kind, size: s.size})); return }
         const wet = (x: number, z: number) => { const h = m.height(x, z); let about = 0; for (let a = 0; a < 8; a++) about += m.height(x + 22 * Math.cos(a * Math.PI / 4), z + 22 * Math.sin(a * Math.PI / 4)) / 8; return Math.min(1, Math.max(0, 0.45 + (about - h) * 0.22 - 0.25 * ((h - lo) / span - 0.4))) }
         forest(all.map(k => m.given[k]), kinds, (x, z) => ({wet: wet(x, z), high: (m.height(x, z) - lo) / span})).forEach((s, n) => this._wild.set(all[n], {look: 'tree.' + s.kind, size: s.size}))
     }

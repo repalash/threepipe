@@ -19,6 +19,9 @@ export interface Course {
     wide: number
     deep: number
     long: number
+    /** a river: how wide it is at its head, as a share; how shallow it is at each of its points (0 … 1: a ford) */
+    head?: number
+    shallow?: Float32Array
 }
 const STEP = 0.5
 
@@ -51,7 +54,7 @@ export function course(at: number[], wide: number, height: (x: number, z: number
 }
 
 /** how wide it is so far along: not everywhere the same, narrow at its head */
-const width = (c: Course, k: number) => c.wide * (0.84 + 0.12 * Math.sin(k * 0.11 + 1) + 0.09 * Math.sin(k * 0.27)) * Math.min(1, 0.35 + k * 0.05)
+const width = (c: Course, k: number) => c.wide * (0.84 + 0.12 * Math.sin(k * 0.11 + 1) + 0.09 * Math.sin(k * 0.27)) * Math.min(1, 0.35 + k * 0.05) * (c.head === undefined ? 1 : c.head + (1 - c.head) * k / c.points.length)
 
 export interface Rock {x: number, z: number, size: number, high: number, turn: number, tone: number, y: number}
 /** its stones: a few places with some together */
@@ -88,7 +91,9 @@ export function carve(c: Course, state: GroundState, stones: Rock[]): [number, n
         const o = j * w + i, k = which[o], d = far[o]
         if (k < 0 || d > REACH) continue
         const q = c.points[k], at = (j + rect[1]) * n + i + rect[0], was = land.samples[at * 2], wide = width(c, k) / 2
-        if (d < 0) land.samples[at * 2] = Math.min(was, q.level - c.deep * Math.min(1, (-d / Math.max(0.6, wide * 0.8))) ** 0.7)
+        // (a river's mouth: the sea has it)
+        if (c.head !== undefined && was < 0.05) continue
+        if (d < 0) land.samples[at * 2] = Math.min(was, q.level - c.deep * (1 - 0.82 * (c.shallow?.[k] ?? 0)) * Math.min(1, (-d / Math.max(0.6, wide * 0.8))) ** 0.7)
         else if (d < bank) { const t = d / bank, s = t * t * (3 - 2 * t); land.samples[at * 2] = Math.max(q.level + 0.05 * Math.min(1, d * 4), (q.level + 0.05) * (1 - s) + was * s) }
         if (d < 1) state.level(at, q.level)
         const near = Math.round(255 * (1 - Math.max(0, d) / REACH))
@@ -214,7 +219,10 @@ export class Streams {
         water.userData.__keepShadowDef = true
         this.root.add(water)
         const m = new Matrix4(), q = new Quaternion(), UP = new Vector3(0, 1, 0), tint = new Color(), other = new Color('#848d80')
-        const put = <T>(all: T[], shapes: BufferGeometry[], material: PhysicalMaterial, each: (o: T) => {x: number, y: number, z: number, turn: number, size: number, high: number, colour: Color, born: number}, shadow: boolean) => shapes.forEach((shape, k) => {
+        type Put = <T extends {x: number, z: number}>(all: T[], shapes: BufferGeometry[], material: PhysicalMaterial, each: (o: T) => {x: number, y: number, z: number, turn: number, size: number, high: number, colour: Color, born: number}, shadow: boolean) => void
+        // (a long river: by squares, so that only what is in the picture is drawn)
+        const put: Put = (all, shapes, ...more) => { if (c.long < 200) { some(all, shapes, ...more); return } const by = new Map<string, typeof all>(); for (const o of all) { const key = Math.floor(o.x / 44) + ',' + Math.floor(o.z / 44), l = by.get(key); if (l) l.push(o); else by.set(key, [o]) } for (const l of by.values()) some(l, shapes.slice(0, 2), ...more) }
+        const some: Put = (all, shapes, material, each, shadow) => shapes.forEach((shape, k) => {
             const mine = all.filter((_, i) => i % shapes.length === k)
             if (!mine.length) return
             const g = shape.clone(), mesh = new InstancedMesh(g, material, mine.length), born = new Float32Array(mine.length)

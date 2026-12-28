@@ -1,6 +1,7 @@
 import type {Table} from '../items/table.js'
 import {circle, type Outline, Shares} from './border.js'
 import {made, type MadeLike} from '../play/made.js'
+import type {Big} from '../play/big.js'
 import {type Coast, dunes, inland, sea, shore} from './sands.js'
 import {type CliffLike, Relief} from './cliffs.js'
 import {pond, type PondLike} from './water.js'
@@ -73,6 +74,8 @@ export class Land {
     static readonly FINE = 4
     readonly side: number
     readonly samples: Float32Array
+    /** its heights before anything was dug or raised (field.ts), to tell where that was */
+    raw?: Float32Array
     /** how far inside sand each sample is, in metres (under 0: outside): by the cells, or by an exact shape over them */
     readonly sand: Float32Array
     /** the exact shapes: what they are, and the square each reaches */
@@ -88,10 +91,15 @@ export class Land {
     relief: Relief | null = null
     water: {at: [x: number, z: number], side: number, level: number} | null = null
     private _hand = new Map<number, Change>()
+    /** the Big land (play/big.ts): its sea at 0, its edge as high as it is */
+    readonly big: Big | null
+    /** some cells have an edge of their own: a bank, a step */
+    private _edged = false
 
     /** `sampled` false: to ask for `surface` here and there only (a picture of a few cells), not to draw and grow on */
     constructor(readonly like: LandLike, sampled = true) {
         const n = this.n = Math.round(like.size / like.cell)
+        this.big = like.made?.kind === 'big' ? made(like.made).big! : null
         this.level = new Float32Array(n * n)
         this.edge = new Uint8Array(n * n)
         this.cover = new Uint8Array(n * n)
@@ -109,6 +117,7 @@ export class Land {
             this._pond = (a, b) => p.bed(a - x, b - z)
             if (like.pond.sand > 0) this._shapes.push({of: (a, b) => p.sandy(a - x, b - z), about: [x, z, like.pond.across * 0.7 + like.pond.sand]})
         }
+        if (this.big) this.water = {at: [0, 0], side: like.size, level: 0}
         if (like.coast) {
             const c = like.coast, far = inland(c)
             this._shore = shore(c)
@@ -133,7 +142,7 @@ export class Land {
         const {n, like: l} = this, q = l.step
         if (l.made) {
             const m = made(l.made)
-            for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const [x, z] = this.middle(i, j), k = j * n + i; this.level[k] = m.height(x, z); this.cover[k] = m.steep(x, z) ? 1 : 0 }
+            for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const [x, z] = this.middle(i, j), k = j * n + i; this.level[k] = m.height(x, z); this.cover[k] = m.big ? m.big.cover(x, z) : m.steep(x, z) ? 1 : 0 }
             return
         }
         for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
@@ -178,7 +187,7 @@ export class Land {
         const w = Math.sin(x * 0.045 + 1.3) * Math.cos(z * 0.038 + 0.4) * 0.6 + Math.sin(x * 0.09 - z * 0.07 + 2) * 0.4
         return rolling * w * smooth(24, 50, Math.hypot(x - 26, z - 22)) * this._rim(x, z, size)
     }
-    private _rim(x: number, z: number, size: number) { return smooth(size / 2, size / 2 - 22, Math.max(Math.abs(x), Math.abs(z))) }
+    private _rim(x: number, z: number, size: number) { return this.big ? 1 : smooth(size / 2, size / 2 - 22, Math.max(Math.abs(x), Math.abs(z))) }
 
     /** The height and the cover (0 bare … 1 grown) at a place, from the cells about it */
     surface(x: number, z: number): [height: number, cover: number] {
@@ -212,12 +221,24 @@ export class Land {
 
     private _sample(i0: number, j0: number, i1: number, j1: number) {
         const {side, samples, like: {size}} = this
-        for (let j = Math.max(0, j0); j <= Math.min(side - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(side - 1, i1); i++) {
+        if (this.big && !this._edged) this._curved(Math.max(0, i0), Math.max(0, j0), Math.min(side - 1, i1), Math.min(side - 1, j1))
+        else for (let j = Math.max(0, j0); j <= Math.min(side - 1, j1); j++) for (let i = Math.max(0, i0); i <= Math.min(side - 1, i1); i++) {
             const [h, c] = this.surface(i / Land.FINE - size / 2, j / Land.FINE - size / 2), k = (j * side + i) * 2
             samples[k] = h
             samples[k + 1] = c
         }
         this._sandy(i0, j0, i1, j1)
+    }
+
+    /** the same as `surface` for a land with nothing but its curve: row by row, there are millions */
+    private _curved(i0: number, j0: number, i1: number, j1: number) {
+        const {side, samples: s, n, level, cover, like: {cell}} = this, per = cell * Land.FINE, c = (v: number) => Math.min(n - 1, Math.max(0, v)), of = (u: number) => [0.5 * (0.5 - u) ** 2, 0.75 - u * u, 0.5 * (0.5 + u) ** 2], h = new Float64Array(n), g = new Float64Array(n)
+        const across = Array.from({length: i1 - i0 + 1}, (_, q) => { const f = (q + i0) / per - 0.5, i = Math.round(f), w = of(f - i); return {a: c(i - 1), b: c(i), d: c(i + 1), w} })
+        for (let j = j0; j <= j1; j++) {
+            const f = j / per - 0.5, r = Math.round(f), [u, v, w] = of(f - r), a = c(r - 1) * n, b = c(r) * n, d = c(r + 1) * n
+            for (let i = 0; i < n; i++) { h[i] = u * level[a + i] + v * level[b + i] + w * level[d + i]; g[i] = (cover[a + i] === 1 ? 0 : u) + (cover[b + i] === 1 ? 0 : v) + (cover[d + i] === 1 ? 0 : w) }
+            for (let i = i0, k = (j * side + i0) * 2; i <= i1; i++, k += 2) { const o = across[i - i0]; s[k] = o.w[0] * h[o.a] + o.w[1] * h[o.b] + o.w[2] * h[o.d]; s[k + 1] = o.w[0] * g[o.a] + o.w[1] * g[o.b] + o.w[2] * g[o.d] }
+        }
     }
 
     private _sandy(i0: number, j0: number, i1: number, j1: number) {
@@ -253,8 +274,8 @@ export class Land {
         for (const c of cells) {
             if (c.x < 0 || c.z < 0 || c.x >= n || c.z >= n) continue
             const k = c.z * n + c.x
-            if (c.height !== undefined) this.level[k] = Math.min(30, Math.max(-10, c.height))
-            if (c.edge) this.edge[k] = EDGES.indexOf(c.edge)
+            if (c.height !== undefined) this.level[k] = Math.min(this.big ? 60 : 30, Math.max(-10, c.height))
+            if (c.edge) { this.edge[k] = EDGES.indexOf(c.edge); this._edged ||= this.edge[k] > 0 }
             if (c.cover) this.cover[k] = COVERS.indexOf(c.cover)
             this._hand.set(k, [c.x, c.z, this.level[k], this.edge[k], this.cover[k]])
             i0 = Math.min(i0, c.x); j0 = Math.min(j0, c.z); i1 = Math.max(i1, c.x); j1 = Math.max(j1, c.z)

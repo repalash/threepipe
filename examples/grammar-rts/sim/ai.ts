@@ -698,12 +698,18 @@ function knownHall(w: World, p: number, from: [number, number]): [number, number
 function scoutPoint(w: World, p: number, s: AiState, home: [number, number]): [number, number] {
     const me = w.players[p]
     const W = w.map.w * TILE, H = w.map.h * TILE
+    // (on a land without such a ring: where towns can have begun, the nearest first)
+    const places = (w.large ? w.map.starts : []).map(o => [o.tx * TILE, o.tz * TILE] as [number, number]).filter(([x, z]) => Math.hypot(x - home[0], z - home[1]) > 40 && !me.explored[Math.floor(z / TILE) * w.map.w + Math.floor(x / TILE)]).sort((a, b) => Math.hypot(a[0] - home[0], a[1] - home[1]) - Math.hypot(b[0] - home[0], b[1] - home[1]))
+    if (places.length) return places[s.scoutI++ % Math.min(2, places.length)]
     for (let k = 0; k < 16; k++) {
         s.scoutI++
         const a = Math.atan2(home[1] - H / 2, home[0] - W / 2) + Math.PI + (s.scoutI % 8 - 3.5) * 0.45
         const r = (0.18 + (s.scoutI % 3) * 0.12) * W
         const x = Math.min(W - 8, Math.max(8, W / 2 + Math.cos(a) * r)), z = Math.min(H - 8, Math.max(8, H / 2 + Math.sin(a) * r))
-        if (!me.explored[Math.floor(z / TILE) * w.map.w + Math.floor(x / TILE)]) return [x, z]
+        // (out at sea, behind rock: there is nothing to be found)
+        const [gx, gz] = w.reachable(home[0], home[1], x, z)
+        if (Math.hypot(gx - x, gz - z) > 12) continue
+        if (!me.explored[Math.floor(gz / TILE) * w.map.w + Math.floor(gx / TILE)]) return [gx, gz]
     }
-    return [W / 2, H / 2]
+    return w.reachable(home[0], home[1], W / 2, H / 2)
 }

@@ -114,11 +114,14 @@ export class Dry {
     }
 
     /** put anew on a land */
-    set(like: DryLike, land: Land, at: [number, number], reach: number, sand: (x: number, z: number) => number, shells?: (x: number, z: number) => boolean, stands?: (x: number, z: number) => boolean) {
+    set(like: DryLike, land: Land, at: [number, number], reach: number, sand: (x: number, z: number) => number, shells?: (x: number, z: number) => boolean, stands?: (x: number, z: number) => boolean, /** in squares of so many metres, each drawn by itself (0: all at once) */ square = 0) {
         for (const o of [...this.root.children] as InstancedMesh[]) { o.removeFromParent(); o.dispose() }
         const spots = place(like, at, reach, sand).filter(s => (s.kind === 'shell' ? shells : stands)?.(s.x, s.z) ?? true), m = new Matrix4(), q = new Quaternion(), tilt = new Quaternion(), UP = new Vector3(0, 1, 0), X = new Vector3(1, 0, 0), tint = new Color(), other = new Color()
-        for (const kind of ['stone', 'tuft', 'shell'] as const) for (let k = 0; k < KINDS; k++) {
-            const mine = spots.filter((s, i) => s.kind === kind && i % KINDS === k)
+        const groups = new Map<string, Spot[]>()
+        for (const s of spots) { const key = square ? Math.floor(s.x / square) + ',' + Math.floor(s.z / square) : '', l = groups.get(key); if (l) l.push(s); else groups.set(key, [s]) }
+        const kinds = square ? 2 : KINDS
+        for (const all of groups.values()) for (const kind of ['stone', 'tuft', 'shell'] as const) for (let k = 0; k < kinds; k++) {
+            const mine = all.filter((s, i) => s.kind === kind && i % kinds === k)
             if (!mine.length) continue
             const mesh = new InstancedMesh(this._shapes[kind][k], {stone: this._stone, tuft: this._grass, shell: this._shell}[kind], mine.length), two = {stone: like.stones, tuft: like.grass, shell: ['#fff1e2', '#e7a99b']}[kind]
             mesh.name = `Dry ${kind} ${k}`
