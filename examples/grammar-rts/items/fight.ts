@@ -97,7 +97,9 @@ export class Fight {
         // over who waits for something to do
         let waits = 0
         for (const p of people) if (p.idle && p.kind === 'villager' && p.doing === 'stand' && waits < MOST) {
-            const at = new Vector3(p.x, height(p.x, p.z) + 2.75 + Math.sin(time * 2 + p.id) * 0.08, p.z), k = Math.max(1, at.distanceTo(far) / 45) * 0.8
+            const at = new Vector3(p.x, height(p.x, p.z) + 2.75 + Math.sin(time * 2 + p.id) * 0.08, p.z), away = at.distanceTo(far), k = Math.max(1, away / 45) * 0.8
+            // (from so far one looks at the land, not at people)
+            if (away > 260) continue
             this._idle.setMatrixAt(waits++, m4.compose(at, turn, new Vector3(k, k, 1)))
         }
         this._idle.count = waits
