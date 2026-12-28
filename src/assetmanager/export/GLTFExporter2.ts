@@ -235,6 +235,16 @@ export class GLTFExporter2 extends GLTFExporter implements IExportWriter {
                 },
             }
         },
+        ()=>({ // the uv origin of a geometry with uvs that does not have it (bottom-left), see IGeometryUserData.uvOrigin
+            name: '_UvOriginWriter',
+            writeMesh: (mesh: any, meshDef: any)=>{
+                if (mesh.geometry?.userData?.uvOrigin !== undefined) return // in the extras with the userData
+                for (const primitive of meshDef.primitives ?? []) {
+                    if (!Object.keys(primitive.attributes ?? {}).some(a => a.startsWith('TEXCOORD_'))) continue
+                    primitive.extras = {...primitive.extras, uvOrigin: 'bottom-left'}
+                }
+            },
+        }),
         // (w)=>new GLTFMeshGpuInstancingExporter(w), // added to threejs
     ]
 

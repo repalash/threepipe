@@ -416,6 +416,57 @@ describe('GBufferPlugin.materialVariants', {timeout}, () => {
         expect(vert).toContain('#ifdefUSE_ALPHAHASHvaryingvec3vPosition;')
     })
 
+    test('the normal, bump and displacement maps of the source are compiled in (defines), with their uv sets', () => {
+        const {pass} = plugin()
+        const renderer = {materials: {refreshTransformUniform: () => undefined}, resetCurrentMaterial: () => undefined, getRenderTarget: () => null}
+        const drawSource = (o: any) => {
+            const v = pass.preprocessObject(o)
+            v.onBeforeRender(renderer, new tp.Scene(), new tp.PerspectiveCamera2(), o.geometry, o, null)
+            const defines = {...v.defines}
+            const normalScale = v.uniforms.normalScale.value.toArray()
+            const bumpScale = v.uniforms.bumpScale.value
+            v.onAfterRender(renderer, new tp.Scene(), new tp.PerspectiveCamera2(), o.geometry, o, null)
+            pass.postprocessObject(o)
+            return {v, defines, normalScale, bumpScale}
+        }
+        // a tangent space normal map on uv
+        const n = drawSource(mesh(opaque({normalMap: new tp.Texture(), normalScale: new tp.Vector2(0.5, 0.25)})))
+        expect(n.defines).toMatchObject({USE_NORMALMAP: 1, NORMALMAP_UV: 'uv', USE_NORMALMAP_TANGENTSPACE: 1})
+        expect(n.defines.USE_NORMALMAP_OBJECTSPACE).toBeUndefined()
+        expect(n.defines.USE_BUMPMAP).toBeUndefined()
+        expect(n.normalScale).toEqual([0.5, 0.25])
+        // an object space normal map on uv1
+        const uv1 = new tp.Texture()
+        uv1.channel = 1
+        const o = drawSource(mesh(opaque({normalMap: uv1, normalMapType: tp.ObjectSpaceNormalMap})))
+        expect(o.defines).toMatchObject({USE_NORMALMAP: 1, NORMALMAP_UV: 'uv1', USE_NORMALMAP_OBJECTSPACE: 1, USE_UV1: 1})
+        expect(o.defines.USE_NORMALMAP_TANGENTSPACE).toBeUndefined()
+        // another uv set: another variant (the uv define is in the program)
+        expect(o.v).not.toBe(n.v)
+        // a bump map, on a back side material: the scale negated, as three.js does
+        const b = drawSource(mesh(opaque({bumpMap: new tp.Texture(), bumpScale: 2, side: tp.BackSide, normalMap: new tp.Texture(), normalScale: new tp.Vector2(1, 1)})))
+        expect(b.defines).toMatchObject({USE_BUMPMAP: 1, BUMPMAP_UV: 'uv'})
+        expect(b.bumpScale).toBe(-2)
+        expect(b.normalScale).toEqual([-1, -1])
+        // a legacy bump scale (legacyBumpScale): the define of the patched bumpmap_pars_fragment, in its own variant
+        const legacy = opaque({bumpMap: new tp.Texture(), bumpScale: 2})
+        legacy.legacyBumpScale = true
+        expect(legacy.defines.BUMP_MAP_SCALE_LEGACY).toBe('1')
+        const l = drawSource(mesh(legacy))
+        const modern = drawSource(mesh(opaque({bumpMap: new tp.Texture(), bumpScale: 2})))
+        expect(l.defines.BUMP_MAP_SCALE_LEGACY).toBe('1')
+        expect(modern.defines.BUMP_MAP_SCALE_LEGACY).toBeUndefined()
+        expect(l.v).not.toBe(modern.v)
+        // a displacement map on uv2
+        const uv2 = new tp.Texture()
+        uv2.channel = 2
+        const d = drawSource(mesh(opaque({displacementMap: uv2})))
+        expect(d.defines).toMatchObject({USE_DISPLACEMENTMAP: 1, DISPLACEMENTMAP_UV: 'uv2', USE_UV2: 1})
+        // none: no defines
+        const plain = drawSource(mesh(opaque()))
+        for (const k of ['USE_NORMALMAP', 'NORMALMAP_UV', 'USE_BUMPMAP', 'USE_DISPLACEMENTMAP', 'USE_UV1', 'USE_UV2']) expect(plain.defines[k]).toBeUndefined()
+    })
+
     test('a new extension on the shared material drops the variants; removing the plugin disposes them', () => {
         const {p, pass} = plugin()
         const o = mesh(opaque())
@@ -464,5 +515,45 @@ describe('GBufferMaterial of fat lines', {timeout}, () => {
         // the G-buffer shader of meshes, which does not include common, still declares it
         expect(m.vertexShader).toMatch(/varying\s+vec3\s+vPosition\s*;/)
         expect(m.fragmentShader).toMatch(/varying\s+vec3\s+vPosition\s*;/)
+    })
+})
+
+describe('HAS_GBUFFER', {timeout}, () => {
+    // the screen pass clears the alpha where the G-buffer has depth 0: read from a target that nothing draws (the plugin
+    // off, after a resize), it made the whole canvas transparent
+    test('GBufferPlugin defines it only while the plugin is on', () => {
+        const {p} = plugin()
+        const has = p.unpackExtension.extraDefines.HAS_GBUFFER
+        expect(has()).toBe(1)
+        p.enabled = false
+        expect(has()).toBe(undefined)
+        p.enabled = true
+        expect(has()).toBe(1)
+        p.disable('test')
+        expect(has()).toBe(undefined)
+        p.enable('test')
+        expect(has()).toBe(1)
+    })
+    test('DepthBufferPlugin defines it only while the plugin is on', () => {
+        const p = new tp.DepthBufferPlugin(tp.UnsignedByteType, true)
+        p.target = {texture: new tp.Texture()}
+        const has = p.unpackExtension.extraDefines.HAS_GBUFFER
+        expect(has()).toBe(1)
+        p.enabled = false
+        expect(has()).toBe(undefined)
+    })
+    test('a material that has the extension drops the define when the plugin goes off, and gets it back', () => {
+        const {p} = plugin()
+        const m = new tp.ExtendedShaderMaterial({uniforms: {}, fragmentShader: '', vertexShader: ''}, [])
+        tp.updateMaterialDefines(p.unpackExtension.extraDefines, m)
+        expect(m.defines.HAS_GBUFFER).toBe(1)
+        p.enabled = false
+        const version = m.version
+        tp.updateMaterialDefines(p.unpackExtension.extraDefines, m)
+        expect('HAS_GBUFFER' in m.defines).toBe(false)
+        expect(m.version).toBeGreaterThan(version)
+        p.enabled = true
+        tp.updateMaterialDefines(p.unpackExtension.extraDefines, m)
+        expect(m.defines.HAS_GBUFFER).toBe(1)
     })
 })

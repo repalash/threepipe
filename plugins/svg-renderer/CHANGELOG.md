@@ -6,6 +6,16 @@ All notable changes to this plugin will be documented in this file.
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-27
+
+### Changed
+
+- `peerDependencies.threepipe` is `>=0.8.0` (was `>=0.1.0`), for `RootScene.flushSceneBounds`
+
+### Fixed
+
+- `BasicSVGRendererPlugin.render()` called right after a change of the scene uses the camera's new automatic near and far: threepipe 0.8.0 updates them once per frame
+
 ## [0.3.0] - 2026-12-01
 
 ### Changed
