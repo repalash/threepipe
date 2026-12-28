@@ -16,7 +16,7 @@ const folderOf = (url: string) => /files\.threepipe\.org\/a\/([0-9a-f]{16})\//.e
 const names = ['courtyard', 'lamp', 'coupe', 'pagoda', 'olive', 'copper', 'shapes', 'watch']
 const known = new Set([
     assets.studio, assets.renderPosters, assets.modelPosters, assets.thumbnails, assets.shots, assets.editorShot, assets.models, assets.sets,
-    ...names.map(assets.sourceModelUrl), assets.shapesEnvironmentUrl,
+    ...names.map(assets.sourceModelUrl), ...Object.values(assets.environments),
 ].map(folderOf))
 
 describe('site asset URLs', () => {

@@ -6,7 +6,7 @@ export const studios = {
     pagoda: {name: 'Pagoda', control: 'Dusk', value: 0.8, backdrop: '#142846', hint: 'Play the sunset · Tap for ripples'},
     copper: {name: 'Copper', control: 'Roughness', value: 0.2, backdrop: '#c35628', hint: 'Move the softbox · Drag to orbit'},
     shapes: {name: 'Chrome shapes', control: 'Roughness', value: 0.08, backdrop: '#a593d3', hint: 'Hover or tap a shape to light it'},
-    watch: {name: 'Watch', control: 'Time', value: 0.848, backdrop: '#0d3f32', hint: 'Set the time · Tap for the time now'},
+    watch: {name: 'Watch', control: 'Time', value: 0.848, backdrop: '#c3d0e0', hint: 'Move the light · Tap for the time now'},
     olive: {name: 'Olive tree', control: 'Gust', value: 0.46, backdrop: '#b2b18a', hint: 'Brush the leaves · Tap for a gust'},
 }
 
@@ -18,6 +18,7 @@ export const studios = {
 //   and reflections, and fades out from [from, to] metres
 //   sun: its position, outside the set; frustum: the width of its shadow map, over the whole set
 //   spots: lights of the set without shadows, [from, to, color, intensity, distance, angle]
+//   bare: a subject without a set; sunDepth: how far the sun's shadow reaches, less for the parts of a small subject
 //   gloss: how much of the studio's reflection a material shows, where all of it would wash out its colour
 export const stages = {
     lamp: {
@@ -45,7 +46,9 @@ export const stages = {
         gloss: {},
     },
     watch: {
-        view: [0.2, 0.15, 1], look: [0, 0.2, 0], frame: [1, 0.7], floor: {color: 0x0b3a2e, opacity: 0.7, roughness: 0.25, fade: [0.9, 3.8]}, sun: [-1.7, 3, 2.6], frustum: 2.3, sunColor: 0xfff2dd, sunIntensity: 2.6, sky: 0.15, environment: 0.6,
+        // A studio shot without a set: the floor's soft shadow is baked, and the sun's sharp one falls on the dial too
+        bare: true,
+        view: [-0.42, 0.2, 1], look: [0, 0.205, 0], frame: [0.76, 0.64], floor: {color: 0x8195b2, opacity: 1, roughness: 0.05, metalness: 0.25, gloss: 0.42, baked: true, fade: [0.35, 1.3]}, sun: [-1.35, 1.9, 1], frustum: 0.8, sunDepth: 5, sunColor: 0xfff6ea, sunIntensity: 7, sky: 0, environment: 0.6,
         gloss: {},
     },
     olive: {
@@ -80,13 +83,18 @@ export function studioMotion(name, canvas, model, viewer, sky, sun, water) {
     }) : []
     let hovered
     // Turns clockwise from 12, and those of each hand in the file: its hands are at 10:07:36
-    const hands = watch ? [['Hour', 0.8458], ['Minute', 0.1221], ['Second', 0.5987]].map(([id, rest]) => ({part: model.getObjectByName(id), rest})) : []
+    const hands = watch ? [['Hour', 0.8458], ['Minute', 0.1221], ['Second', 0.5987]].map(([id, rest]) => {
+        const part = model.getObjectByName(id)
+        return {part, rest, upright: part.quaternion.clone()}
+    }) : []
     let clock = last, seconds = last * 720 % 1
     /** The shorter way round from one turn to another, -0.5 to 0.5 */
     const around = (from, to) => ((to - from) % 1 + 1.5) % 1 - 0.5
     function setHands() {
         [clock, clock * 12, seconds].forEach((turns, i) => {
-            hands[i].part.rotation.set(0, (hands[i].rest - turns) * 2 * Math.PI, 0)
+            // Around the pivot's own y axis, which points out of the dial
+            const {part, rest, upright} = hands[i]
+            part.quaternion.setFromAxisAngle(up, (rest - turns) * 2 * Math.PI).premultiply(upright)
         })
         viewer.renderManager.resetShadows()
     }
@@ -143,8 +151,13 @@ export function studioMotion(name, canvas, model, viewer, sky, sun, water) {
     })
     sun.shadowFrustum = stage.frustum
     sun.shadow.normalBias = stage.frustum * 0.0008
+    if (stage.sunDepth) {
+        sun.shadowFar = stage.sunDepth
+        sun.shadow.bias = -0.00003
+        sun.shadow.normalBias = 0.0003
+    }
     sun.position.fromArray(stage.sun)
-    sun.lookAt(0, 0, 0)
+    sun.lookAt(0, watch ? 0.2 : 0, 0)
     sun.color.set(stage.sunColor)
     sky.color.set(pagoda ? 0x91aeff : 0xfff8ec)
     scene.environmentRotation.y = copper ? -0.45 : coupe ? -0.34 : 0
@@ -222,7 +235,7 @@ export function studioMotion(name, canvas, model, viewer, sky, sun, water) {
     canvas.addEventListener('pointermove', e => {
         if (paused || e.buttons || e.pointerType === 'touch') return
         if (olive) velocity = Math.max(-5, Math.min(5, velocity + e.movementX * 0.09 * last))
-        if (copper) {
+        if (copper || watch) {
             const box = canvas.getBoundingClientRect()
             aim = 2 * (e.clientX - box.left) / box.width - 1
         }
@@ -244,7 +257,7 @@ export function studioMotion(name, canvas, model, viewer, sky, sun, water) {
             viewer.setDirty()
         }
         if (watch && !paused && clock !== last) {
-            const left = around(clock, last), move = 1 - Math.exp(-7 * dt), to = last * 720 % 1
+            const left = around(clock, last), move = 1 - Math.exp(-0.007 * ms), to = last * 720 % 1
             clock = Math.abs(left) < 0.0002 ? last : clock + left * move
             seconds = clock === last ? to : seconds + around(seconds, to) * move
             setHands()
@@ -257,10 +270,16 @@ export function studioMotion(name, canvas, model, viewer, sky, sun, water) {
             if (Math.abs(velocity) + Math.abs(gust) < 0.01) gust = velocity = 0
             for (const part of branches) part.morphTargetInfluences[0] = gust
             viewer.renderManager.resetShadows()
-        } else if (copper) {
+        } else if (copper || watch) {
             sweep += (aim - sweep) * (1 - Math.exp(-9 * dt))
             if (Math.abs(sweep - aim) < 0.002) sweep = aim
-            scene.environmentRotation.y = -0.45 + sweep
+            if (copper) scene.environmentRotation.y = -0.45 + sweep
+            else {
+                // The light goes with the pointer, and its shadows over the dial
+                sun.position.fromArray(stage.sun).applyAxisAngle(up, sweep * 0.9)
+                sun.lookAt(0, 0.2, 0)
+                viewer.renderManager.resetShadows()
+            }
         } else if (pagoda) {
             ripple = Math.max(0, ripple - dt)
             water.value = ripple

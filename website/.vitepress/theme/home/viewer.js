@@ -1,14 +1,14 @@
 import {captureLayers} from './layers.js'
 import {stages, studioMotion, studios} from './studios.js'
 import {courtyardMotion} from './courtyard.js'
-import {environmentUrl, setUrl, shapesEnvironmentUrl} from './assets.js'
+import {environmentUrl, environments, setUrl} from './assets.js'
 import {loadThreepipeWebgi} from '../load-scripts.js'
 
 // The same threepipe + WebGI build used by the live examples in the plugin docs.
 export async function createViewer(canvas) {
     await loadThreepipeWebgi()
     const {ThreeViewer, DirectionalLight2, HemisphereLight2, GBufferPlugin, GLTFMeshOptDecodePlugin, ProgressivePlugin, SSAAPlugin, Vector3, Box3} = window.threepipe
-    const {BloomPlugin, VelocityBufferPlugin, SSGIPlugin, SSReflectionPlugin, AdvancedGroundPlugin} = window['@threepipe/webgi-plugins']
+    const {AnisotropyPlugin, BloomPlugin, VelocityBufferPlugin, SSGIPlugin, SSReflectionPlugin, AdvancedGroundPlugin} = window['@threepipe/webgi-plugins']
     const gi = new SSGIPlugin()
     const ssr = new SSReflectionPlugin()
     const viewer = new ThreeViewer({
@@ -20,8 +20,9 @@ export async function createViewer(canvas) {
         // Edges stay smooth while the scene moves (the studios animate, so the SSAA samples of a still frame don't
         // build up). The GBuffer and the effects keep rendering without it.
         msaa: true,
+        maxQueuedFrames: 2, // a drag shows at once on a slow GPU too
         cacheImportedAssets: false,
-        plugins: [GLTFMeshOptDecodePlugin, new ProgressivePlugin(16), SSAAPlugin, GBufferPlugin, BloomPlugin, VelocityBufferPlugin, ssr, gi],
+        plugins: [GLTFMeshOptDecodePlugin, new ProgressivePlugin(16), SSAAPlugin, GBufferPlugin, BloomPlugin, VelocityBufferPlugin, AnisotropyPlugin, ssr, gi],
     })
     const {scene} = viewer
     const ground = viewer.addPluginSync(AdvancedGroundPlugin)
@@ -70,8 +71,24 @@ export async function createViewer(canvas) {
         return texture
     }
 
+    /** The ground's soft shadow of the whole studio's light, under the sun's sharp one */
+    async function bakeShadow(id) {
+        const baker = ground.shadowBaker
+        baker.reset()
+        // A few passes per frame: a browser ends the context of a page whose frame keeps the GPU busy for too long.
+        for (let i = 0; i < baker.maxFrameNumber; i += 4) {
+            for (let k = 0; k < 4; k++) baker.updateShadow()
+            viewer.setDirty()
+            if (!await viewer.nextFrame() || id !== revision) return
+        }
+    }
+
     function setGround(size, room) {
         const stage = stages[exhibit]
+        if (ground.bakedShadows) {
+            ground.bakedShadows = false
+            ground.refresh() // takes the bake's map off the material
+        }
         // The pagoda's lake is the ground itself, for its reflection and ripples: it goes on over the page where the
         // set has its pool.
         let pond
@@ -89,7 +106,7 @@ export async function createViewer(canvas) {
         ground.autoAdjustTransform = !pond
         if (pond) ground.mesh.position.set(0, new Box3().expandByObject(pond).max.y, 0)
         ground.physicalReflections = true
-        ground.bakedShadows = false
+        ground.reflectionEnvironment = !!stage?.bare
         ground.reflectionDistortion = exhibit === 'pagoda' ? 1 : 0
         const floor = ground.material
         // Reuse the courtyard limestone. Its normal and color textures share
@@ -108,9 +125,20 @@ export async function createViewer(canvas) {
         floor.transparent = true
         floor.opacity = room ? 0.9 : stage.floor.opacity
         floor.color.set(room ? studios.courtyard.floor : stage.floor.color)
-        floor.metalness = room ? 0 : 0.07
+        floor.metalness = room ? 0 : stage.floor.metalness ?? 0.07
         floor.roughness = room ? 0.34 : stage.floor.roughness
         floor.envMapIntensity = room ? 1 : stage.floor.gloss ?? 0.2
+        if (stage?.floor.baked) {
+            ground.bakedShadows = true
+            ground.refresh()
+            // The shadow darkens the floor and leaves the rest of it as it is.
+            const baker = ground.shadowBaker
+            baker.shadowAutoUpdate = baker.shadowCatcher = baker.alphaVignette = false
+            baker.smoothShadow = true
+            baker.maxFrameNumber = 64
+            baker.groundMapMode = 'map'
+            floor.transparent = true
+        }
         floor.setDirty()
     }
 
@@ -128,21 +156,17 @@ export async function createViewer(canvas) {
     const nativeScale = viewer.renderManager.renderScale
 
     // The frame time grows with the pixels (GI and reflections run at full resolution), and a full window has over twice
-    // those of a small one. So the page finds the pixels this GPU can draw at a steady rate and keeps to them. The
-    // Resolution slider shows it (autoResolution's callback); a visitor who moves the slider turns this off.
+    // those of a small one. So the page finds the pixels this GPU can draw at a steady rate and keeps to them. It does so
+    // for each scene behind its preview (findBudget): a new resolution drops the history of the reflections and the
+    // indirect light, which flickers in a scene that shows. The Resolution slider shows the result (autoResolution's
+    // callback); a visitor who moves the slider turns this off.
     const SLOW = 21 // ms per moving frame (under 48 fps)
     // at least one pixel per CSS pixel, in the slider's steps of 5
     const lowest = nativeScale > 1 ? Math.max(50, Math.ceil(20 / nativeScale) * 5) : 75
-    let percent = 100, onResolution, budget = Infinity, before, exposing = false, refit = false, done = false
-    let samples = [], judgeFrom = 0
-    /** Judge from new frames, after the ones that also allocate buffers, compile shaders or bake the ground's shadow */
-    function newSamples(wait = 0) {
-        samples = []
-        judgeFrom = Math.max(judgeFrom, performance.now() + wait)
-    }
+    const budgets = {} // the pixels found for each scene
+    let percent = 100, onResolution, budget = Infinity, found = Infinity, refit = false, exposing = false
     function setPercent(value) {
         percent = value
-        newSamples(200)
         previous = undefined
         viewer.renderManager.renderScale = nativeScale * value / 100
         viewer.setDirty()
@@ -155,25 +179,46 @@ export async function createViewer(canvas) {
         setPercent(value)
         onResolution(value)
     }
-    function judge(ms) {
-        if (performance.now() - ms < judgeFrom) return
-        samples.push(ms)
-        if (samples.length < 12 || samples.reduce((sum, x) => sum + x, 0) < 400) return
-        // The mean, without the slowest few: a display shows a 20 ms frame after 17 or 33 ms, so the median says neither.
-        const steady = samples.sort((a, b) => a - b).slice(0, -2)
-        const mean = steady.reduce((sum, x) => sum + x, 0) / steady.length
-        newSamples()
-        if (before && Math.abs(mean / before.mean - 1) < 0.08) {
-            // The same rate with fewer pixels: a low-power mode or the display sets it. Go back, and leave this scene.
-            budget = before.budget
-            refit = done = true
-            return
+    /** The time of a frame of the changing scene, ms; undefined when the viewer stops meanwhile */
+    async function frameTime() {
+        const times = []
+        let last, sum = 0
+        // The first frames also allocate buffers and compile shaders.
+        for (let i = 0; i < 3 || times.length < 6 || sum < 200; i++) {
+            viewer.setDirty()
+            if (!await viewer.nextFrame()) return
+            const now = performance.now()
+            if (i >= 3) sum += times[times.push(now - last) - 1]
+            last = now
         }
-        before = undefined
-        if (mean <= SLOW || percent <= lowest) return
-        before = {mean, budget}
-        budget = canvasPixels() * (percent / 100) ** 2 * Math.max(0.5, 17 / mean)
-        refit = true
+        // The mean, without the slowest few: a display shows a 20 ms frame after 17 or 33 ms, so the median says neither.
+        const steady = times.sort((a, b) => a - b).slice(0, -2)
+        return steady.reduce((total, x) => total + x, 0) / steady.length
+    }
+    async function findBudget(name) {
+        // A new scene starts from what the last one could do, or a little more.
+        budget = budgets[name] ?? 1.6 * found
+        if (!onResolution || !canvasPixels()) return
+        applyBudget()
+        if (budgets[name]) return
+        const id = revision
+        let before
+        for (let round = 0; round < 3; round++) {
+            const mean = await frameTime()
+            if (!mean || id !== revision || !onResolution) return
+            if (before && mean / before.mean > 0.92) {
+                // The same rate with fewer pixels: a low-power mode or the display sets it.
+                budget = before.budget
+                break
+            }
+            if (mean <= SLOW || percent <= lowest) break
+            before = {mean, budget}
+            budget = canvasPixels() * (percent / 100) ** 2 * Math.max(0.35, 17 / mean)
+            applyBudget()
+        }
+        applyBudget()
+        budgets[name] = budget
+        found = Math.min(budget, canvasPixels())
     }
     function sizeReflection() {
         const source = ground.mesh.getRenderTarget()
@@ -216,6 +261,8 @@ export async function createViewer(canvas) {
         sun.castShadow = true
         sun.shadowFrustum = 13
         sun.shadow.normalBias = 0.008
+        sun.shadowFar = 24
+        sun.shadow.bias = -0.00012
         if (!courtyard) {
             // studioMotion aims the sun of each studio.
             sun.color.set(0xffedd2)
@@ -316,7 +363,6 @@ export async function createViewer(canvas) {
         if (!model || !canvas.clientHeight || !canvas.clientWidth) return
         if (shown !== (shown = canvasPixels())) {
             // the window, fullscreen or the photo booth: the same pixels, not the same percentage
-            before = undefined
             refit = true
         }
         sizeReflection()
@@ -383,7 +429,7 @@ export async function createViewer(canvas) {
         const name = url.split('/').pop().replace('.glb', '')
         const room = name === 'courtyard'
         // A reflection map for the metallic catalog assets. Keep it out of the initial courtyard download.
-        const lighting = name === 'shapes' ? shapesEnvironmentUrl : environmentUrl
+        const lighting = environments[name] ?? environmentUrl
         if (!room && studio?.url !== lighting) {
             studio = {url: lighting, map: viewer.import(lighting)
                 .catch(error => console.warn('Could not load studio lighting', error))}
@@ -392,7 +438,7 @@ export async function createViewer(canvas) {
         // decoder the plugin started loading with the viewer.
         await viewer.getPlugin(GLTFMeshOptDecodePlugin).initialize()
         const [next, environment, set] = await Promise.all([viewer.import(url), room ? null : studio.map,
-            room ? null : viewer.import(setUrl(name))])
+            room || stages[name].bare ? null : viewer.import(setUrl(name))])
         if (disposed || id !== revision) {
             next?.dispose()
             set?.dispose()
@@ -400,7 +446,7 @@ export async function createViewer(canvas) {
         }
         if (!next?.isObject3D) throw new Error('Cannot load ' + url)
         // A part of the subject, so it turns, scales, casts shadows and is disposed with it.
-        if (!room) {
+        if (!room && !stages[name].bare) {
             if (!set?.isObject3D) throw new Error('Cannot load ' + setUrl(name))
             next.add(set)
         }
@@ -432,12 +478,10 @@ export async function createViewer(canvas) {
         setTime(studios[name].value)
         fit()
         viewer.renderEnabled = true
-        // Each scene has its own cost, so find its resolution again.
-        budget = Infinity
-        before = undefined
-        refit = true
-        done = false
-        newSamples(800)
+        // Behind the preview: the ground's soft shadow, and the resolution for the cost of this scene.
+        if (ground.bakedShadows) await bakeShadow(id)
+        if (id === revision) await findBudget(name)
+        if (disposed || id !== revision) return
         reveal()
         await viewer.nextFrame()
         if (!disposed && !viewer.renderEnabled) throw new Error('Could not render ' + url)
@@ -471,8 +515,6 @@ export async function createViewer(canvas) {
         if (start === undefined || !consecutive || now <= start) return
         const report = onFrame || listener
         report?.(now - start)
-        // the frames of a changing scene: a still one refines with twice the rays, and may take its time
-        if (onResolution && !done && !onFrame && !exposing && changing) judge(now - start)
     })
 
     return {

@@ -51,7 +51,7 @@
 .homepage .atmosphere.copper {--near:#c25a27;--far:#6d2610}
 .homepage .atmosphere.olive {--near:#dcdcc0;--far:#aab393}
 .homepage .atmosphere.shapes {--near:#cdbfec;--far:#8b77c0}
-.homepage .atmosphere.watch {--near:#14604b;--far:#051c16}
+.homepage .atmosphere.watch {--near:#f4f7fb;--far:#a7b7cb}
 .homepage [data-scene=pagoda] {--secondary:#ffb192;--gold:#ffad76;--accent:#ffc197;--studio:#111c30}
 .homepage [data-scene=courtyard] {--secondary:#cdb7a3}
 .homepage [data-scene=coupe] {--accent:#a7d5ff;--studio:#afc0d2;--ink:#132433;--gold:#144977}
@@ -59,16 +59,16 @@
 .homepage [data-scene=copper] {--accent:#ff9963;--studio:#6d2610;--ink:#fff1e6;--gold:#ffd3a6}
 .homepage [data-scene=lamp] {--accent:#ff8562;--studio:#30100c}
 .homepage [data-scene=shapes] {--accent:#ffab94;--studio:#cfc2ec;--ink:#1f1638;--gold:#7d2437}
-.homepage [data-scene=watch] {--secondary:#a5d6c1;--accent:#f4c67c;--gold:#f4c67c;--studio:#08271f}
+.homepage [data-scene=watch] {--accent:#8fbdf0;--studio:#dfe7f1;--ink:#0f2036;--gold:#1c5796}
 .homepage [data-scene] :is(.tools,.start,.products,footer) {--gold:var(--accent,#ffb642)}
 .homepage .wrap :is(header,.hero) {color:var(--ink,inherit)}
-.homepage .wrap:is([data-scene=coupe],[data-scene=copper],[data-scene=olive],[data-scene=shapes]) :is(header,.hero) {
+.homepage .wrap:is([data-scene=coupe],[data-scene=copper],[data-scene=olive],[data-scene=shapes],[data-scene=watch]) :is(header,.hero) {
     --secondary:color-mix(in srgb,var(--ink) 74%,transparent);
     --body:var(--ink);--quiet:var(--ink);color-scheme:light
 }
 .homepage .wrap .tuning {color:var(--body,#d2cfcb)}
 .homepage [data-scene] .primary {background:var(--ink,#fff4e6);color:var(--studio,#16110c)}
-.homepage :is([data-scene=lamp],[data-scene=pagoda],[data-scene=watch]) .primary {color:#16110c}
+.homepage :is([data-scene=lamp],[data-scene=pagoda]) .primary {color:#16110c}
 .homepage [data-scene] .primary:hover {background:var(--gold);color:var(--studio,#16110c)}
 .homepage .controls .light {gap:.65em;font-size:.9em}
 .homepage .light span {white-space:nowrap}
@@ -359,6 +359,8 @@
     }
     .homepage [data-scene] :is(header,.hero) .primary {background:#fff4e6;color:#191612;text-shadow:none}
     .homepage [data-scene] :is(header,.hero) .primary:hover {background:#ffbc4f}
+    .homepage [data-scene=watch] :is(header,.hero) .primary {background:var(--ink);color:#fff}
+    .homepage [data-scene=watch] :is(header,.hero) .primary:hover {background:var(--gold)}
     .homepage :is(.atmosphere.coupe,.atmosphere.olive,.atmosphere.copper,.atmosphere.shapes)::before {
         content:'';position:absolute;inset:0;background:linear-gradient(#1515109c,transparent 22%,transparent 68%,#171610b3 92%)
     }

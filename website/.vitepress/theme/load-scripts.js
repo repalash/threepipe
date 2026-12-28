@@ -6,7 +6,7 @@
 // the SSGI denoiser and AdvancedGroundPlugin's edgeFade / reflectionDistortion, which the homepage uses.
 // TODO: after the next release, load the released packages from jsdelivr instead, pinned to that version
 // (issues/open/website-runtime-to-release-2026-12-26.md).
-const runtime = 'https://files.threepipe.org/a/3e6e7624a3d5ac7b/'
+const runtime = 'https://files.threepipe.org/a/a8936cb42d8306f2/'
 const THREEPIPE_URL = runtime + 'core/index.js'
 const WEBGI_PLUGINS_URL = runtime + 'webgi/index.js'
 

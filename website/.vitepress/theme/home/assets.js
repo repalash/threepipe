@@ -7,22 +7,22 @@ const files = 'https://files.threepipe.org/a/'
 /** The studio HDR (the logo in this folder is the old mark: the site's is website/public/logo.svg) */
 export const studio = files + 'db7d18dc4fac0e5a/'
 /** WebGI captures shown while a model loads (and the wide courtyard behind the copy) */
-export const renderPosters = files + '7acff204822be711/'
+export const renderPosters = files + '6efb1e9104737202/'
 /** WebGI captures of the models on their own, without their sets: the guides, and the source of the thumbnails */
-export const modelPosters = files + '729d5aba090d521a/'
+export const modelPosters = files + '0c8b481b0dbda33b/'
 /** The hero's model buttons: each loading preview trimmed to a 128 px square (`npm run home:thumbnails`) */
-export const thumbnails = files + 'dcf6000e8f20f3e2/'
+export const thumbnails = files + 'cd390af08b49d7a2/'
 /** Screenshots of the Tweakpane Editor, the Catalog and docs pages */
 export const shots = files + '0a1a6ff82d6c2a98/'
 /** The standalone Editor with the studio lamp */
 export const editorShot = files + 'f9f398a3386c8910/editor.webp'
 /** The homepage models, compressed with EXT_meshopt_compression (`npm run assets -- meshopt`) */
-export const models = files + 'f2ac7d9fa94b2b52/'
+export const models = files + 'c41b67339abe0349/'
 export const environmentUrl = studio + 'studio.hdr'
-/** The same softboxes in a lilac room, which the chrome shapes mirror */
-export const shapesEnvironmentUrl = files + 'ec81244e5c2109a4/shapes.hdr'
+/** Scenes with their own: the same softboxes in the lilac room which the chrome shapes mirror, and the watch's strip lights */
+export const environments = {shapes: files + 'ec81244e5c2109a4/shapes.hdr', watch: files + 'de96391f5543260b/watch.hdr'}
 /** The 3D sets around the subjects, each in its subject's coordinates and without it, compressed as the models */
-export const sets = files + 'cdea472ab6e0cc2d/'
+export const sets = files + '2a5f28127a4eb69f/'
 
 export function setUrl(name) {
     return sets + name + '.glb'
@@ -34,7 +34,7 @@ export function modelUrl(name) {
 
 /** The uncompressed exports, for snippets with a plain ThreeViewer (no GLTFMeshOptDecodePlugin) */
 export function sourceModelUrl(name) {
-    const folder = {courtyard: 'f513896ff66bb167/', shapes: 'ec81244e5c2109a4/', watch: 'ec81244e5c2109a4/'}[name]
+    const folder = {courtyard: 'f513896ff66bb167/', shapes: 'ec81244e5c2109a4/'}[name]
     return files + (folder ?? '91c98bcdd5ad51e0/') + name + '.glb'
 }
 

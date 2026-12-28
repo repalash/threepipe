@@ -411,7 +411,7 @@
      "size": 86764
     }
    },
-   "url": "https://files.threepipe.org/a/f2ac7d9fa94b2b52/shapes.glb",
+   "url": "https://files.threepipe.org/a/c41b67339abe0349/shapes.glb",
    "link": true,
    "changes": "The sphere and the cylinder of the earlier homepage, meshopt-compressed (npm run assets -- meshopt) from https://files.threepipe.org/a/ec81244e5c2109a4/shapes.glb"
   },
@@ -783,71 +783,9 @@
      "size": 186328
     }
    },
-   "url": "https://files.threepipe.org/a/cdea472ab6e0cc2d/shapes.glb",
+   "url": "https://files.threepipe.org/a/2a5f28127a4eb69f/shapes.glb",
    "link": true,
    "changes": "Meshopt-compressed (npm run assets -- meshopt) from https://files.threepipe.org/a/ec81244e5c2109a4/shapes-set.glb"
-  },
-  {
-   "source": "threepipe",
-   "name": "home-set-watch",
-   "label": "Emerald display set",
-   "kind": "model",
-   "license": "MIT AND CC0-1.0",
-   "authors": [
-    {
-     "name": "repalash",
-     "role": "author",
-     "kind": "person",
-     "url": "https://github.com/repalash"
-    },
-    {
-     "name": "Blender",
-     "role": "tool",
-     "kind": "organisation",
-     "url": "https://www.blender.org"
-    },
-    {
-     "name": "ambientCG",
-     "role": "author",
-     "kind": "organisation",
-     "url": "https://ambientcg.com"
-    },
-    {
-     "name": "Claude",
-     "role": "tool",
-     "kind": "ai",
-     "url": "https://claude.ai"
-    }
-   ],
-   "source_url": "https://threepipe.org/?model=watch",
-   "tags": [
-    "diorama"
-   ],
-   "metadata": {
-    "license_check": {
-     "state": "checked",
-     "candidates": [
-      "MIT",
-      "CC0-1.0"
-     ],
-     "evidence": [
-      {
-       "url": "https://github.com/repalash/threepipe/blob/codex/threepipe-interactive-home/website/.vitepress/theme/home/ASSETS.md",
-       "says": "Set made for the homepage, MIT; ambientCG textures, CC0"
-      }
-     ],
-     "note": "Built with Claude in Blender for PR #436."
-    },
-    "project": "threepipe homepage (PR #436)",
-    "inventory": {
-     "verdict": "link",
-     "notes": "PR #436: the file the homepage loads (website/.vitepress/theme/home/assets.js, sets)",
-     "size": 393700
-    }
-   },
-   "url": "https://files.threepipe.org/a/cdea472ab6e0cc2d/watch.glb",
-   "link": true,
-   "changes": "Meshopt-compressed (npm run assets -- meshopt) from https://files.threepipe.org/a/ec81244e5c2109a4/watch-set.glb"
   }
  ]
 }
