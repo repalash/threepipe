@@ -209,7 +209,7 @@ const PLACE = /* glsl */`
     vec2 turned = blade.w > 0.5 ? blade.xy * tall * grassLike.y : blade.xy * wide;
     // the wind: gusts run over it, between them it trembles
     vGrassGust = labAir.y > 0.0 ? yearGust(at.xz, labAir.x) : 0.0;
-    if (labAir.y > 0.0 && blade.w > 0.5) { vec2 go = labAir.y * tall * (vec2(0.8, 0.6) * (0.10 + 0.75 * vGrassGust) + 0.09 * vec2(sin(labAir.x * 3.1 + at.x * 2.3 + rank * 20.0), cos(labAir.x * 2.7 + at.z * 2.9 + rank * 31.0))); turned += (vec3(go.x, 0.0, go.y) * mat3(instanceMatrix)).xz; }
+    if (labAir.y > 0.0 && blade.w > 0.5) { vec2 go = labAir.y * tall * (vec2(0.8, 0.6) * (0.04 + 0.42 * vGrassGust) + 0.09 * vec2(sin(labAir.x * 3.1 + at.x * 2.3 + rank * 20.0), cos(labAir.x * 2.7 + at.z * 2.9 + rank * 31.0))); turned += (vec3(go.x, 0.0, go.y) * mat3(instanceMatrix)).xz; }
     vGrassUp = blade.w * mix(0.75, 1.0, smoothstep(0.06, 0.16, tall));
     transformed = position + vec3(turned.x, ground + blade.w * tall, turned.y);
 }
@@ -221,7 +221,7 @@ const DEEP = /* glsl */`
     vec3 deep = mix(grassDark(grassDeep.x), vec3(1.0), smoothstep(0.0, 0.7, vGrassUp));
     deep = mix(deep, vec3(1.0), 0.8 * labSnow);
     // (where a gust lays it over it is paler)
-    diffuseColor.rgb *= 1.0 + 0.20 * labAir.y * vGrassGust * vGrassUp;
+    diffuseColor.rgb *= 1.0 + 0.05 * labAir.y * vGrassGust * vGrassUp;
     diffuseColor.rgb *= deep;
     labShadeAlbedo *= deep;
     diffuseColor.rgb = landLines(diffuseColor.rgb, vGrassAt.xz, grassPixels / max(1.0, length(vViewPosition)));
@@ -314,7 +314,7 @@ export class Grass {
         // (a blade is only a place there, drawn as nothing: once is enough)
         m.userData.renderToGBuffer = false
         ;(m as unknown as IMaterial).registerMaterialExtensions([{
-            extraUniforms: this.uniforms, parsVertexSnippet: PARS, computeCacheKey: 'field-grass-31', isCompatible: () => true,
+            extraUniforms: this.uniforms, parsVertexSnippet: PARS, computeCacheKey: 'field-grass-32', isCompatible: () => true,
             parsFragmentSnippet: SHARE + 'varying float vGrassUp; varying float vGrassGust;\nvarying vec3 vGrassAt;',
             shaderExtender: (s: {vertexShader: string, fragmentShader: string}) => {
                 s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', RISE).replace('#include <begin_vertex>', PLACE)
@@ -379,7 +379,7 @@ export class Grass {
     /** The ground under the grass: shaded by it (its material, dressed already) */
     cover(m: PhysicalMaterial) {
         ;(m as unknown as IMaterial).registerMaterialExtensions([{
-            extraUniforms: this.uniforms, parsFragmentSnippet: SHARE, computeCacheKey: 'field-under-27', isCompatible: () => true,
+            extraUniforms: this.uniforms, parsFragmentSnippet: SHARE, computeCacheKey: 'field-under-28', isCompatible: () => true,
             shaderExtender: (s: {fragmentShader: string}) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', RIPPLES).replace('#include <roughnessmap_fragment>', UNDER).replace('#include <color_fragment>', BROAD + EARTH) },
         } as MaterialExtension])
     }

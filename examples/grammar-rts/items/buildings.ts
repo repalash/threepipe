@@ -1,4 +1,4 @@
-import {Box3, BoxGeometry, BufferAttribute, BufferGeometry, type Camera, InstancedMesh, type Material, Matrix4, Mesh, Object3D, type PhysicalMaterial, PlaneGeometry, Quaternion, UnlitMaterial, Vector3} from 'threepipe'
+import {Box3, BoxGeometry, BufferAttribute, BufferGeometry, type Camera, InstancedMesh, type Material, Matrix4, Mesh, Object3D, type PhysicalMaterial, PlaneGeometry, Quaternion, type Ray, UnlitMaterial, Vector3} from 'threepipe'
 import type {BuildingType} from '../sim/defs.js'
 import {Held} from '../motion/hand.js'
 import {Marks} from '../motion/marks.js'
@@ -8,6 +8,7 @@ import {type Fit, type House, ITEM_OF} from '../play/match.js'
 import {KIND} from '../looklab/style.js'
 import {paint} from './general.js'
 import {buildingNow} from './older.js'
+import {meets, meetsBox} from './pick.js'
 import {sketches, sketchOf} from './sketch.js'
 import type {Table} from './table.js'
 
@@ -119,7 +120,7 @@ function rows(all: Piece[]): Piece[] {
     return Array.from({length: n}, (_, k) => { const x = whole.min.x + (k + 0.5) * s.x / n, matrix = new Matrix4().compose(new Vector3(x, c.y, c.z), new Quaternion(), new Vector3(s.x / n * 0.62, s.y, s.z)); return {id: 'Row', geometry: BOX, material, matrix, box: whole, when: 1} })
 }
 
-interface Group {meshes: InstancedMesh[], by: string}
+interface Group {meshes: InstancedMesh[], by: string, /** whose they are, in the order they are drawn */ ids: number[]}
 
 export class Buildings {
     readonly root = new Object3D()
@@ -220,7 +221,7 @@ export class Buildings {
 
     /** All that stand, as they are now; what is alike in one go */
     draw(houses: House[], camera: Camera) {
-        const eye = v.setFromMatrixPosition(camera.matrixWorld).clone(), want = new Map<string, {parts: Part[], at: Matrix4[]}>()
+        const eye = v.setFromMatrixPosition(camera.matrixWorld).clone(), want = new Map<string, {parts: Part[], at: Matrix4[], ids: number[]}>()
         // (those there when one comes to it stand; one that is new was just put down)
         const known = this._known ?? new Set(houses.map(h => h.id)), smokes: Buildings['_smokes'] = []
         for (const id of [...this._sites.keys()]) if (!houses.some(h => h.id === id)) this._end(id)
@@ -258,7 +259,8 @@ export class Buildings {
             // (its look is not made yet: its posts and rope say that it will be there)
             if (!model && !h.done) continue
             let w = want.get(k)
-            if (!w) want.set(k, w = {parts: model ? stage(model, step, how) : [{geometry: BOX, material: this._plate.material as unknown as Material}], at: []})
+            if (!w) want.set(k, w = {parts: model ? stage(model, step, how) : [{geometry: BOX, material: this._plate.material as unknown as Material}], at: [], ids: []})
+            w.ids.push(h.id)
             w.at.push(model ? place : new Matrix4().makeScale(h.wide, 0.1, h.deep).setPosition(h.x, y + 0.05, h.z))
         }
         this._smokes = smokes
@@ -266,9 +268,9 @@ export class Buildings {
         for (const [k, g] of this._groups) if (!want.has(k)) { for (const m of g.meshes) { m.removeFromParent(); m.dispose() } this._groups.delete(k) }
         for (const [k, w] of want) {
             const by = w.at.map(m => [12, 13, 14, 0, 2].map(i => m.elements[i].toFixed(2)).join()).join('|'), was = this._groups.get(k)
-            if (was?.by === by) continue
+            if (was?.by === by) { was.ids = w.ids; continue }
             for (const m of was?.meshes ?? []) { m.removeFromParent(); m.dispose() }
-            this._groups.set(k, {by, meshes: w.parts.map(p => {
+            this._groups.set(k, {by, ids: w.ids, meshes: w.parts.map(p => {
                 const m = new InstancedMesh(p.geometry, p.material, w.at.length)
                 m.name = 'Building ' + k
                 w.at.forEach((a, i) => m.setMatrixAt(i, a))
@@ -311,6 +313,13 @@ export class Buildings {
         }
         if (g.state === 'held') g.to(fit.x, fit.z); else { g.take(fit.x, fit.z); this.heard('lifting-sound', fit.x, fit.z) }
         for (const c of g.root.children) c.rotation.y = -rot * Math.PI / 2
+    }
+    /** which building a ray meets first, as it is drawn (one going up: its lot, as high as it is) */
+    hit(ray: Ray, houses: House[]): {id: number, far: number} | null {
+        const {far, object, instance} = meets(ray, this.root), group = [...this._groups.values()].find(g => g.meshes.includes(object as InstancedMesh))
+        let best = group ? {id: group.ids[instance], far} : null
+        for (const h of houses) if (h.looks && !h.done) { const d = meetsBox(ray, h.x, this._height(h.x, h.z), h.z, h.wide, 0.6 + 5 * h.progress, h.deep); if (d < (best?.far ?? Infinity)) best = {id: h.id, far: d} }
+        return best
     }
     /** where the light of those that stand falls in the evening */
     lamps(houses: House[]): [number, number, number, number][] {

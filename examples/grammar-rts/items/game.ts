@@ -1,9 +1,9 @@
-import {Box3, BoxGeometry, Mesh, Object3D, type ThreeViewer, TorusGeometry, UnlitMaterial, Vector3} from 'threepipe'
+import {Box3, BoxGeometry, ConeGeometry, Mesh, Object3D, Ray, type ThreeViewer, TorusGeometry, UnlitMaterial, Vector3} from 'threepipe'
 import {both, box, circle, type Outline} from '../field/border.js'
 import type {Field} from '../field/field.js'
 import {Folk, People} from '../field/people.js'
 import {type Gives, made, type Made, type MadeLike} from '../play/made.js'
-import {type Fit, ITEM_OF, Match, PEOPLES, type People as APeople, type Saved, type Source, type Start, type Standing, type What} from '../play/match.js'
+import {type Fit, type House, ITEM_OF, Match, PEOPLES, type People as APeople, type Saved, type Source, type Start, type Standing, type What} from '../play/match.js'
 import type {BuildingType} from '../sim/defs.js'
 import {type AiLevel, type Box, faceRot} from '../sim/world.js'
 import {Buildings} from './buildings.js'
@@ -17,6 +17,7 @@ import {inColour} from './older.js'
 import type {Piece} from './plot.js'
 import {hold, plotPieces, preview, whole} from './preview.js'
 import {sketches, sketchesNow, sketchOf, team} from './sketch.js'
+import {meets} from './pick.js'
 import type {Item, Table} from './table.js'
 import {GROVE} from './town.js'
 import {draw, Herd, type Look, lookOf, type Still, Woods} from './woods.js'
@@ -328,6 +329,43 @@ export class Game {
         l.forEach((m, k) => { const s = steps?.[k]; m.visible = !!s; if (s) { m.position.set(s.x, this._field.land.height(s.x, s.z), s.z); (m.material as unknown as UnlitMaterial).color.set(s.ok ? '#3ddc70' : '#f43f3f') } })
     }
 
+    /** which building a ray meets first: those that were built, and the town centres (the hall itself, not its yard) */
+    hit(ray: Ray): {house: House, far: number} | null {
+        const s = this.play.state, all = [...s.houses, ...s.theirs], b = this.town.hit(ray, all)
+        let best = b && all.some(h => h.id === b.id) ? {house: all.find(h => h.id === b.id)!, far: b.far} : null
+        const near = (o: Object3D, h: House | undefined) => { if (!h) return; const {far} = meets(ray, o); if (far < (best?.far ?? Infinity)) best = {house: h, far} }
+        const at = [...this.places('town-centre'), ...this._others]
+        this._things.get('town-centre')?.children.forEach((c, k) => {
+            const p = at[k]
+            if (!p || !c.visible) return
+            const hall = c.getObjectByProperty('name', 'town-hall') ?? c.children.find(o => o.userData.item === 'town-hall') ?? c
+            near(hall, all.find(h => h.type === 'hall' && !h.looks && Math.hypot(h.x - p[0], h.z - p[1]) < 6))
+        })
+        // (the cottage that stands there from the start)
+        for (const id of ['cottage-plot', 'cottage']) this._things.get(id)?.children.forEach((c, k) => { const p = this.places(id)[k]; if (p && c.visible) near(c, all.find(h => h.type === 'house' && !h.looks && Math.hypot(h.x - p[0], h.z - p[1]) < 6)) })
+        return best
+    }
+    /** the same from a place, one way (tests of the page) */
+    hitAt(from: Vector3, way: Vector3) { return this.hit(new Ray(from, way)) }
+    /** what the guide points at: a ring that lies on the ground about it, and over it an arrow that comes and goes (null: nothing) */
+    point(at: {x: number, z: number, up: number, wide?: number} | null) {
+        if (!at) { if (this._points) this._points.visible = false; return }
+        if (!this._points) {
+            const yellow = new UnlitMaterial({color: '#ffd94a'}) as any
+            this._points = new Object3D()
+            this._points.add(new Mesh(new TorusGeometry(1, 0.05, 6, 48).rotateX(Math.PI / 2), yellow), new Mesh(new ConeGeometry(0.42, 0.75, 4).rotateX(Math.PI).translate(0, 0.38, 0), yellow))
+            for (const c of this._points.children) { c.castShadow = false; c.userData.__keepShadowDef = true; c.userData.userSelectable = false }
+            this.root.add(this._points)
+        }
+        const t = performance.now() / 1000, y = this._field.land.height(at.x, at.z), [ring, arrow] = this._points.children, w = at.wide ?? 0.9
+        this._points.visible = true
+        this._points.position.set(at.x, y, at.z)
+        ring.position.y = 0.14
+        ring.scale.set(w, 1, w)
+        arrow.position.y = at.up + 0.5 + 0.28 * Math.abs(Math.sin(t * 2.6))
+        arrow.rotation.y = t * 0.9
+    }
+    private _points?: Object3D
     /** a ring under each of those picked; a frame round the town centre */
     private _mark() {
         const chosen = this.play.chosen, s = this.play.state, yellow = () => new UnlitMaterial({color: '#ffd94a'}) as any

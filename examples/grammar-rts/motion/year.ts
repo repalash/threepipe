@@ -46,10 +46,12 @@ float yearSnow(vec2 p) {
 /* gusts: long fronts that go over the land */
 float yearGust(vec2 p, float t) {
     float a = dot(p, vec2(0.8, 0.6)), b = dot(p, vec2(-0.6, 0.8));
-    return smoothstep(0.42, 0.80, texture2D(labAirMap, vec2(a * 0.11 - t * 0.55 + 0.35 * sin(b * 0.09), b * 0.045) / 16.0).g);
+    // (two winds, each its own way and pace: only where both blow it is felt, so no front comes twice the same)
+    float one = texture2D(labAirMap, vec2(a * 0.061 - t * 0.19, b * 0.047 + 0.3) / 16.0).g, two = texture2D(labAirMap, vec2(b * 0.083 + t * 0.07, a * 0.071 - t * 0.27) / 16.0).r;
+    return smoothstep(0.16, 0.46, one * two);
 }
 /* the clouds' shadow at a place (0 … 1): large, soft, going with the wind */
-float yearCloud(vec2 p) { return smoothstep(0.50, 0.68, texture2D(labAirMap, (p - vec2(0.8, 0.6) * labAir.x * 1.6) * 0.017 / 16.0).r); }
+float yearCloud(vec2 p) { return smoothstep(0.50, 0.68, texture2D(labAirMap, (p - vec2(0.8, 0.6) * labAir.x * 0.8) * 0.011 / 16.0).r); }
 #endif
 `
 const smooth = (a: number, b: number, v: number) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k) }

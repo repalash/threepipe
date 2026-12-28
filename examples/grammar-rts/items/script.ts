@@ -1,4 +1,4 @@
-import {_testFinish, _testStart, Box3, Mesh, type Object3D, type PhysicalMaterial, Ray, SSAOPlugin, Vector3, TorusGeometry, UnlitMaterial} from 'threepipe'
+import {_testFinish, _testStart, Mesh, type Object3D, type PhysicalMaterial, Ray, SSAOPlugin, Vector3, TorusGeometry, UnlitMaterial} from 'threepipe'
 import {MapControls} from '../board/map-controls.js'
 import {Store} from '../board/store.js'
 import {Field} from '../field/field.js'
@@ -23,6 +23,7 @@ import {represent} from './represent.js'
 import {GLYPHS, HEADS, type Scale, scale, type Stop, svg, SWATCHES, TOOLS} from './scales.js'
 import {LOOK, NOWHERE, ONE, type Place, PLACES, WALKERS} from './places.js'
 import {seenBox} from './names.js'
+import {meant} from './pick.js'
 import {Weather} from './weather.js'
 import {Orbit} from './orbit.js'
 import {hold, plotLike, preview, type Shown, spot} from './preview.js'
@@ -96,6 +97,7 @@ async function init() {
         if (!begun) return
         sounds.outdoors(inGame && !game.paused && !document.hidden, field.time.hour)
         face.guide.show(inGame && !face.sheet)
+        game.point(inGame && !face.sheet ? face.guide.at : null)
     })
     // while a slider moves the item alone follows; the field, which can take a while, when it is let go. The light and the
     // lens cost nothing: at once
@@ -415,7 +417,11 @@ async function init() {
         if (foe && play.chosen.some(p => isSoldier(p.kind))) { play.attack(foe.id); sounds.voice('attack', play.chosen.find(p => isSoldier(p.kind))?.kind); done(); return }
         // (something to gather, with villagers picked, before the one who stands beside it)
         const give = s.sources.filter(o => o.left > 0).map(o => ({o, d: Math.min(near(o.x, o.z, o.what === 'wood' ? 4 : 1), ground && Math.hypot(ground.x - o.x, ground.z - o.z) < o.wide / 2 + 0.5 ? 0 : Infinity)})).filter(u => u.d < Math.max(20, reach * 0.8)).sort((a, b) => a.d - b.d)[0]
-        if (who && !(play.chosen.length && give && give.d < near(who.x, who.z, 1.7))) {
+        // what the ray itself meets, before what is only near it
+        const from = cam.getWorldPosition(new Vector3()), way = new Ray(from, new Vector3((cx - c.left) / c.width * 2 - 1, 1 - (cy - c.top) / c.height * 2, 0.5).unproject(cam as any).sub(from).normalize())
+        const met = game.hit(way), away = (o: {x: number, z: number}, up: number) => from.distanceTo(v.set(o.x, h(o.x, o.z) + up, o.z))
+        const means = meant({person: who && {of: who, off: near(who.x, who.z, tall(who.kind)), far: away(who, 1)}, source: give && {of: give.o, off: give.d, far: away(give.o, 1)}, house: met ? {of: met.house, far: met.far} : undefined}, play.chosen.length > 0, reach)
+        if (who && means === 'person') {
             const again = last.id === who.id && performance.now() - last.t < 450
             last = {id: who.id, t: performance.now()}
             if (again && who.kind !== 'scout') play.pick(s.people.filter(p => { const [x, y] = dots(p.x, h(p.x, p.z) + 1, p.z); return p.kind === who.kind && x > c.left && x < c.right && y > c.top && y < c.bottom }).map(p => p.id))
@@ -424,10 +430,8 @@ async function init() {
             done()
             return
         }
-        if (give && play.chosen.length) { play.gather(give.o.id); sounds.voice('order', play.chosen[0].kind); done(); return }
-        // (walls stand before the ground behind them: the ray against each building's box, the nearest first)
-        const from = cam.getWorldPosition(new Vector3()), to = new Vector3((cx - c.left) / c.width * 2 - 1, 1 - (cy - c.top) / c.height * 2, 0.5).unproject(cam as any).sub(from).normalize(), hit = new Vector3()
-        const house = [...s.houses, ...s.theirs].map(o => { const t = o.type === 'hall' && s.town && !o.owner ? s.town : o, y = h(t.x, t.z), up = o.type === 'hall' ? 11 : o.type === 'farm' ? 1 : 1 + 4.5 * o.progress; return {o, d: new Ray(from, to).intersectBox(new Box3(new Vector3(t.x - t.wide / 2, y, t.z - t.deep / 2), new Vector3(t.x + t.wide / 2, y + up, t.z + t.deep / 2)), hit) ? hit.distanceTo(from) : Infinity} }).filter(u => u.d < Infinity).sort((a, b) => a.d - b.d)[0]?.o
+        if (give && means === 'source') { play.gather(give.o.id); sounds.voice('order', play.chosen[0].kind); done(); return }
+        const house = means === 'house' ? met?.house : undefined
         if (house?.owner) {
             if (play.attack(house.id)) sounds.voice('attack', play.chosen[0]?.kind)
             else play.tell(`${house.done ? '' : 'Being built: '}the ${play.nameOf(house.type)} of ${s.rivals.find(r => r.id === house.owner)?.name}`.replace(/^./, a => a.toUpperCase()))

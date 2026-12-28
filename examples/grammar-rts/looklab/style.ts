@@ -548,7 +548,7 @@ export function dressMaterial(m: IMaterial, s: Surface) {
                 .replace('vec3 totalDiffuse =', LIGHT + '\nvec3 totalDiffuse =')
                 .replace('#include <opaque_fragment>', OUT + '\n#include <opaque_fragment>')
         },
-        computeCacheKey: 'look-lab-41-' + s.kind,
+        computeCacheKey: 'look-lab-42-' + s.kind,
         isCompatible: () => true,
     } as MaterialExtension])
 }
