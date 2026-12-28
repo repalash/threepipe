@@ -486,6 +486,8 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
      */
     renderTransmission(renderer: IWebGLRenderer, draw: () => void, sceneSoFar: (rect: Box2) => WebGLRenderTarget): void {
         const sorted = this._sortedFrame
+        // the app's own sort, put back after the draw; null: three's own (reversePainterSortStable)
+        const lastSort = (renderer as {getTransparentSort?: () => unknown}).getTransparentSort?.() ?? null
         if (sorted) {
             this._sceneSoFar = sceneSoFar
             renderer.setTransparentSort(this._sorter.sort as any)
@@ -494,7 +496,7 @@ export class TransmissionPlugin extends AViewerPluginSync implements Transmissio
             draw()
         } finally {
             if (sorted) {
-                renderer.setTransparentSort(null as any) // three's own (reversePainterSortStable)
+                renderer.setTransparentSort(lastSort as any)
                 this._sceneSoFar = undefined
             }
             // the denoised light is of this frame's glass only
