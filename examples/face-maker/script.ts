@@ -17,7 +17,7 @@ import {portraitStudio} from '../examples-utils/portrait-studio.js'
 
 // People who do not exist, from numbers. The head mesh and its skin: "nobody" by Ediz Ege Mercan (MIT,
 // https://github.com/EddizEge/nobody). How heads and expressions differ: GNM by Google (Apache 2.0, https://github.com/google/gnm)
-const MODEL = 'https://files.threepipe.org/a/461268b51370e7c5/'
+const MODEL = 'https://files.threepipe.org/a/a886ceb4c2844fe7/'
 
 const viewer = new ThreeViewer({
     canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
@@ -65,7 +65,15 @@ async function init() {
     const someone = () => seed ? randomFace(seed) : randomFace(21, {age: 24, feminine: 1, ancestry: [1, 0, 0, 0]})
     const recipe = someone() as Full, view = {ancestry: ['Middle Eastern', 'Asian', 'European', 'African'], parent: 0.5, turn: 0, nod: 0, smile: 0, pucker: 0, frown: 0, blink: 0}
     const zero = Object.fromEntries(model.sliders.map(s => [s, 0])) as Full['shape']
-    const take = (r: FaceRecipe) => {
+    // what a recipe does not say
+    const plain: FaceRecipe = {
+        seed: 0, feminine: 0.5, ancestry: [1, 1, 1, 1], variety: 1, neck: 0.6, age: 30, shape: {}, eyes: {color: 'brown', pupil: 1.7, open: 1},
+        skin: {melanin: 0, blood: 0.2, unevenness: 0.5, freckles: 0, moles: 4, spots: 0, blemishes: 0, clear: 0.3, lips: 0.2, shaved: 0, seed: 0, shine: 1, pores: 1.3, scatter: 1},
+        hair: {amount: 1, length: 12, sides: 12, curls: 0.1, color: 'brown', grey: 0, comb: 'none', volume: 0.5}, brows: {amount: 1}, beard: {amount: 0, length: 3, style: 'full'},
+    }
+    const take = (given: FaceRecipe) => {
+        const r: any = {...plain, ...given}
+        for (const [key, value] of Object.entries(plain)) if (value && typeof value === 'object' && !Array.isArray(value)) r[key] = {...value, ...(given as any)[key]}
         for (const key of Object.keys(recipe) as (keyof Full)[]) if (!(key in r)) delete (recipe as any)[key]
         for (const [key, value] of Object.entries(r)) {
             const now = (recipe as any)[key]

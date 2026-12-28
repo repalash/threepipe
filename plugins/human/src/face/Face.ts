@@ -123,7 +123,7 @@ function besideFace(p: Vector3, root: Vector3) {
     if (p.x * side < half) p.x = side * half
 }
 const pigmentOf = (color: HairColor = 'brown'): HairPigment => typeof color === 'string' ? HAIR_COLORS[color] : color
-type Part = 'shape' | 'skin' | 'eyes' | 'hair' | 'brows' | 'beard'
+type Part = 'shape' | 'skin' | 'iris' | 'eyes' | 'hair' | 'brows' | 'beard'
 
 /**
  * A person, from a {@link FaceModel} and a recipe. {@link object} goes into the scene. It needs {@link SkinPlugin},
@@ -148,6 +148,11 @@ export class Face {
     private _done: Partial<Record<Part, string>> = {}
     private _surface: Float32Array | null = null
     private _hair: Partial<Record<'hair' | 'brows' | 'beard', Mesh2>> = {}
+    private _iris?: ReturnType<typeof createIrisMaps>
+    private static _disposeIris(maps?: ReturnType<typeof createIrisMaps>) {
+        maps?.irisMap.dispose()
+        maps?.irisHeightMap.dispose()
+    }
     /** The head at rest with its masks, where hair grows */
     private _rest = new BufferGeometry2()
     private _queue: Promise<unknown> = Promise.resolve()
@@ -268,13 +273,15 @@ export class Face {
             await this.skin.draw(this._renderer, skinAge, skin)
             this.material.setDirty()
         }
+        const color = r.eyes?.color ?? 'brown', old = this._iris
+        if (changed('iris', color)) this._iris = createIrisMaps(typeof color === 'string' ? IRIS_COLORS[color] : color)
         if (changed('eyes', r.eyes)) {
-            const c = r.eyes?.color ?? 'brown', maps = createIrisMaps(typeof c === 'string' ? IRIS_COLORS[c] : c)
             for (const e of this.eyes) {
-                Object.assign((e.material as any).userData._eye, maps, {pupil: r.eyes?.pupil ?? 1.7, irisColor: '#cdc6c0'})
+                Object.assign((e.material as any).userData._eye, this._iris, {pupil: r.eyes?.pupil ?? 1.7, irisColor: '#cdc6c0'})
                 ;(e.material as any).setDirty()
             }
         }
+        if (old !== this._iris) Face._disposeIris(old)
         this.setExpression({})
         if (quick) return
         if (changed('hair', r.hair, r.seed)) this._growHair(r)
@@ -391,8 +398,9 @@ export class Face {
         })
         const pigment = keep.flatMap(i => {
             const k = Math.exp(0.8 * (Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1 - 0.5)), brow = s.kind[i] === 2
-            // brows are darker than fair hair, lashes darker still
-            return brow && Math.abs(Math.sin(i * 39.425) * 43758.5453) % 1 < grey ? [0.05, 0] : [Math.max(eu * 1.2, brow ? 0.5 : 2.5) * k, pheo * k]
+            if (brow && Math.abs(Math.sin(i * 39.425) * 43758.5453) % 1 < grey) return [0.05, 0]
+            // with fair hair brows are light brown, lashes darker still. Paler ones look green in cool light: the pigment is yellow
+            return [Math.max(eu * 1.2, brow ? 0.8 : 2.5) * k, Math.max(pheo, brow && eu < 0.7 ? 0.25 : 0) * k]
         })
         this._setHair('brows', HairPlugin.CreateHair({
             points: new Float32Array(points), counts: keep.map(i => s.counts[i]), triangles: keep.map(i => s.triangles[i]), taper, pigment,
@@ -471,6 +479,7 @@ export class Face {
     dispose(disposeTarget: (t: WebGLRenderTarget) => void) {
         this.object.removeFromParent()
         for (const part of ['hair', 'brows', 'beard'] as const) this._setHair(part)
+        Face._disposeIris(this._iris)
         this.skin.dispose(disposeTarget)
         this.head.geometry.dispose()
         this.shirt.geometry.dispose()

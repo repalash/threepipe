@@ -18,8 +18,8 @@ def move(Q,d,low,strength=.7):
     for k,(ring,de) in eyes_of(low).items():
         e=EYES[k]; rel=Q-e; r=np.linalg.norm(rel,axis=1); w=1-smooth(r,.0145,.026); tan=strength*(d-de); a=rel+tan; l=np.linalg.norm(a,axis=1); a=a/np.maximum(l,1e-9)[:,None]*r[:,None]; q=np.where(w[:,None]>0,e+de+a*w[:,None]+(rel+d-de)*(1-w[:,None]),q)
     return q
-from expr import like_other_eye
-EVEN=like_other_eye(P24,F,UN,list(EYES.values()))-P24
+from expr import repair
+EVEN=repair(P24,F,UN,list(EYES.values()))-P24
 def shape(idv,k=1.): 
     low=np.tensordot(k*(idv-X0),B,1); d=field(low)*fade[:,None]; return move(P24,d,low)+EVEN,{k_:(EYES[k_]+v[1]).tolist() for k_,v in eyes_of(low).items()},low
 fd,lat,cond=mlp('identity'); Hn=n

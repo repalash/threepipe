@@ -28,6 +28,12 @@ BAKE_URL=http://localhost:8130/index.html node bake-skin.mjs 24 $FACE_WORK/bake2
 for map in color normal rest; do python3 skinmaps.py bake24 model/skin24 $map; done
 ```
 
+The base has flaws that belong to one portrait, and all faces would get them. They are repaired here, not in the plugin:
+
+- `repair()` in `expr.py`, for the mesh: a hump over the left eye, folds on one side of the neck, a ridge along the right jaw.
+- `evenskin.py <model> <out>`, for the skin maps of all three ages: patches of colour on one side (a brown one on the left
+  temple), a seam down the back of the head, relief on the forehead that is stronger than on the cheeks and glitters.
+
 ## How a face is made
 
 1. `fit.py` finds the numbers of the man that the mesh shows. What is left after that (0.7 mm: folds, lids, lips) is detail

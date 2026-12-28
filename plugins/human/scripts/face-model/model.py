@@ -1,6 +1,6 @@
 # 5: packs the model for the browser into FACE_WORK/model
 from shape import *
-from expr import expression,closed,lids,corners,even,lining,hairline,like_other_eye
+from expr import expression,closed,lids,corners,even,lining,hairline,repair
 import os
 z_=np.load(S+'sliders.npz'); O=S+'model/'; os.makedirs(O,exist_ok=True); info={}
 MODES=100
@@ -29,7 +29,7 @@ def under(P):
     d,_=cKDTree(sh58).query(P,k=1); u=smooth(-P[:,1],.135,.165)*(1-smooth(d,.02,.04)); inner=P-np.array([0,-.2,-.02]); inner[:,1]*=.6; inner/=np.linalg.norm(inner,axis=1,keepdims=True); return P-inner*(u*.012)[:,None]
 bases={}
 for a in (24,58,90):
-    P=load(f'data{a}','position').reshape(-1,3).astype(float); P=under(P*(1-wS)+P58*wS); e=[np.array(v['merkez']) for v in meta(f'data{a}')['eyes'].values()]; P=corners(P,F,UN,e) if a==24 else P; before=P; P=like_other_eye(P,F,UN,e) if a==24 else P; shift=P-before if a==24 else shift; bases[a]=(P,e)
+    P=load(f'data{a}','position').reshape(-1,3).astype(float); P=under(P*(1-wS)+P58*wS); e=[np.array(v['merkez']) for v in meta(f'data{a}')['eyes'].values()]; P=corners(P,F,UN,e) if a==24 else P; before=P; P=repair(P,F,UN,e) if a==24 else P; shift=P-before if a==24 else shift; bases[a]=(P,e)
 q16(bases[24][0],'position'); info['eyeRadius']=.0116; info['ages']=[24,58,90]; info['eyes']={str(a):[x.tolist() for x in bases[a][1]] for a in bases}
 for a in (58,90): i16(bases[a][0]-bases[24][0],f'age{a}'); print('age',a,'moves mm mean',np.linalg.norm(bases[a][0]-bases[24][0],axis=1).mean()*1e3)
 P=bases[24][0]; e=bases[24][1]

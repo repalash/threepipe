@@ -6,7 +6,7 @@ import {TweakpaneUiPlugin} from '@threepipe/plugin-tweakpane'
 // the beard are made up to go with the photo. Casts: Leonard Volk, 1860, and Clark Mills, 1865, scanned by the Smithsonian
 // (CC0, https://3d.si.edu). Photo: Alexander Gardner, 8 November 1863, Library of Congress (public domain). Head mesh and
 // skin: "nobody" by Ediz Ege Mercan (MIT). How heads differ: GNM by Google (Apache 2.0).
-const MODEL = 'https://files.threepipe.org/a/461268b51370e7c5/', PERSON = 'https://files.threepipe.org/a/b29da6453bafc975/'
+const MODEL = 'https://files.threepipe.org/a/a886ceb4c2844fe7/', PERSON = 'https://files.threepipe.org/a/2820ea66730385da/'
 
 const viewer = new ThreeViewer({
     canvas: document.getElementById('mcanvas') as HTMLCanvasElement,

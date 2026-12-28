@@ -84,3 +84,22 @@ def like_other_eye(P,F,un,eyes):
         d,i=tr.query(cur[sel],k=60,workers=-1); off=Q[i]-cur[sel][:,None]; al=(off*Nc[sel][:,None]).sum(2); side=np.linalg.norm(off-al[...,None]*Nc[sel][:,None],axis=2); g_=np.exp(-.5*(side/.0010)**2)*((QN[i]*Nc[sel][:,None]).sum(2)>.5)*(np.abs(al)<reach); m=g_.sum(1); h=np.zeros(n); cf=np.zeros(n); h[sel]=(g_*al).sum(1)/np.maximum(m,1e-9); cf[sel]=smooth(m,.3,3.)
         M=(sp.diags(cf[zone]*3.)+Lp[zone][:,zone]*4.+sp.eye(len(zone))*1e-4).tocsc(); x=np.zeros(n); x[zone]=splu(M).solve(cf[zone]*3.*h[zone]); cur=cur+Nc*(x*w)[:,None]
     D=even(cur-P[un],f,un,25); print('left eye like the right one: moved mm, most',(np.linalg.norm(D[own],axis=1).max()*1e3).round(2)); return P+D[un]
+def calm_neck(P,F,un,eyes):
+    """The neck has cords and folds on one side, and a ridge runs along the right side of the jaw. All faces would get them.
+    The neck gets smooth, the jaw loses the ridge and keeps its edge"""
+    from scipy.sparse import csr_matrix
+    y=P[:,1]-(eyes[0][1]+eyes[1][1])/2; z=P[:,2]; f=un[F]; region=load('data24','region',np.uint8); names=meta('data24')['regions']; is_=lambda *k:np.isin(region,[names.index(i) for i in k])
+    one=lambda w,k:even(np.repeat(w[:,None],3,1),F,un,k)[:,0]*smooth(w,0,.3); own=np.arange(len(P))==un; rng=np.random.default_rng(0)
+    a=one(is_('boyun').astype(float)*smooth(-y,.085,.115),150); b=one(is_('cenealti','boyun').astype(float)*smooth(-y,.060,.078),60); out=P.copy()
+    skin=is_('boyun','cenealti','cene','yanak','govde','kafaderisi')[f].all(1)&(y[f].max(1)<-.045)
+    # each point goes to a curved patch through evenly spread samples around it: the mesh is much denser at some places
+    for w,sigma,most in ((b,.0075,.004),(b,.005,.003),(a,.013,.012),(a,.009,.006)):
+        A,B,C=out[f[skin,0]],out[f[skin,1]],out[f[skin,2]]; c=np.cross(B-A,C-A); ar=np.linalg.norm(c,axis=1); t=rng.choice(len(ar),70000,p=ar/ar.sum()); q,r=np.sqrt(rng.random(len(t))),rng.random(len(t)); Q=A[t]*(1-q)[:,None]+B[t]*(q*(1-r))[:,None]+C[t]*(q*r)[:,None]; QN=c[t]/ar[t][:,None]; tr=cKDTree(Q); sel=np.flatnonzero(own&(w>.002))
+        for part in np.array_split(sel,max(1,len(sel)//1500)):
+            d,i=tr.query(out[part],k=260,distance_upper_bound=2.6*sigma,workers=-1); ok=np.isfinite(d); i=np.where(ok,i,0); g_=np.where(ok,np.exp(-.5*(d/sigma)**2),0)
+            n=(g_[...,None]*QN[i]).sum(1); n/=np.linalg.norm(n,axis=1,keepdims=True); g_=g_*np.clip((QN[i]*n[:,None]).sum(2),0,1); u=np.cross(n,[.1,.9,.3]); u/=np.linalg.norm(u,axis=1,keepdims=True); v=np.cross(n,u); o=(Q[i]-out[part][:,None])/sigma; x,yy,zz=[(o*k[:,None]).sum(2) for k in (u,v,n)]
+            M=np.stack([np.ones_like(x),x,yy,x*x,x*yy,yy*yy],-1); G=M*g_[...,None]; h=np.linalg.solve(np.einsum('kni,knj->kij',G,M)+1e-4*np.eye(6),np.einsum('kni,kn->ki',G,zz)[...,None])[:,0,0]*sigma
+            out[part]+=n*(most*np.tanh(h/most)*w[part])[:,None]
+        out=out[un]
+    d=np.linalg.norm(out-P,axis=1); print('neck: moved mm mean',(d[a>.5].mean()*1e3).round(2),'most',(d.max()*1e3).round(2)); return out
+def repair(P,F,un,eyes): return calm_neck(like_other_eye(P,F,un,eyes),F,un,[np.array(e) for e in eyes])
