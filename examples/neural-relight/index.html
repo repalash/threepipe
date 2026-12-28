@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Neural relighting</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <link rel="icon" href="data:,">
+    <link rel="help" type="text/plain" href="../llms.txt">
+    <script type="importmap">{"imports":{"threepipe":"../../dist/index.mjs"}}</script>
+    <script type="module" src="../examples-utils/global-loading.mjs"></script>
+    <script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./script.js"></script>
+    <style>
+        * { box-sizing: border-box }
+        body, #canvas-container, canvas { width: 100%; height: 100%; margin: 0; overflow: hidden }
+        #canvas-container { height: calc(100% - 105px) }
+        body { background: #eeeae3; color: #282724; font: 14px/1.4 system-ui, sans-serif }
+        header, section { position: fixed; background: #fffdf8f5; border: 1px solid #ffffff80;
+            box-shadow: 0 4px 22px #24170514; border-radius: 18px }
+        header { top: 18px; left: 18px; padding: 12px 18px; pointer-events: none }
+        h1 { margin: 0 0 2px; font-size: 19px; font-weight: 620; letter-spacing: -.6px }
+        small, output { font-size: 12px; color: #615e57; font-variant-numeric: tabular-nums }
+        section { bottom: max(env(safe-area-inset-bottom), 18px); left: 50%; transform: translateX(-50%);
+            width: min(450px, calc(100% - 24px)); padding: 12px }
+        nav, label { display: flex; gap: 5px; align-items: center }
+        button { flex: 1; font: inherit; font-weight: 550; border: 0; border-radius: 10px;
+            padding: 9px 0; background: #edeae4; color: inherit; cursor: pointer }
+        button:hover { background: #e3ddd4 }
+        button[aria-pressed=true] { background: #253e39; color: white }
+        label { padding: 10px 4px 4px; justify-content: space-between }
+        input { min-width: 0; flex: 1; margin: 0 8px; accent-color: #c35025; cursor: pointer }
+        output { display: block; text-align: center }
+        @media (max-height: 520px) { header { display: none } section { bottom: 6px; padding: 6px } }
+    </style>
+</head>
+<body>
+    <noscript>This example needs JavaScript. See the <a href="../llms.txt">ThreePipe instructions</a>.</noscript>
+    <div id="canvas-container"><canvas id="mcanvas"></canvas></div>
+    <header><h1>Neural relighting</h1><small>33 training lights · 3 unseen lights</small></header>
+    <section>
+        <nav aria-label="Lighting view">
+            <button aria-pressed="true">Neural</button>
+            <button aria-pressed="false">Reference</button>
+            <button aria-pressed="false">Error ×10</button>
+        </nav>
+        <label>Sun <input type="range" id="sun" min="-1" max="1" step="0.00025"><span id="angle"></span></label>
+        <output id="info">Loading the studio…</output>
+    </section>
+</body>
+</html>

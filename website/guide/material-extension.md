@@ -732,3 +732,50 @@ Many plugins create their own material extensions either for the scene materials
 While simple material extensions provide powerful shader modification capabilities, creating complete plugins that handle UI configuration, serialization, and glTF export/import provides a professional, reusable solution.
 
 Check out the [Material Extension Plugin Guide](../notes/material-extension-plugin) to learn how to create full-featured material extension plugins with an example.
+
+## Neural shaders
+
+Use `NeuralShader` to embed a small, fixed dense network in a vertex or fragment shader.
+You can put the generated function in a material extension's `parsFragmentSnippet` or
+`parsVertexSnippet`, or include it directly in an `ObjectShaderMaterial`.
+
+```ts
+import {NeuralShader} from 'threepipe'
+
+const net = new NeuralShader({
+    inputs: 2,
+    layers: [
+        {weights: [2, 0, 0, -1], biases: [0, 1], activation: 'relu'},
+        {weights: [0.5, 1], biases: [0]},
+    ],
+})
+const glsl = net.compile({name: 'predictLight'})
+const result = net.evaluate([0.25, 0.5]) // [0.75]
+```
+
+Place `glsl` before `main`, then call the function in the shader.
+
+```glsl
+vec4 x[1], y[1];
+x[0] = vec4(0.25, 0.5, 0.0, 0.0);
+predictLight(x, y);
+float light = y[0].x;
+```
+
+- Each layer holds one bias per output and a flattened **output × input** weight matrix.
+  For a PyTorch linear layer use `layer.weight.detach().cpu().flatten().tolist()` and
+  `layer.bias.detach().cpu().tolist()`. Activation is `linear` by default. Other choices
+  are `relu`, `softsign`, `sigmoid` and `tanh`.
+- Use `net.inputVectors` and `net.outputVectors` for the GLSL array sizes. Channels
+  are packed in xyzw order, four per vector. Fill unused inputs with zero. Unused
+  output channels read as zero. CPU evaluation uses ordinary unpadded arrays.
+- Pick a unique, non-reserved GLSL identifier for each function. The default is `tpNeural`.
+  Parameters are constants in the compiled shader. Changing a model requires compiling a new
+  program. Vary its inputs with attributes, uniforms and textures.
+- Keep networks small. Source length and arithmetic grow with the number of weights.
+  Test precision and compilation time on target devices.
+
+The [neural relighting example](https://threepipe.org/examples/#neural-relight/) uses a shared decoder and
+eight learned features per surface sample to vary the sun on a fixed path. See
+[the training instructions](https://github.com/repalash/threepipe/tree/master/examples/neural-relight)
+to retrain the scene or substitute your own lighting bake.
