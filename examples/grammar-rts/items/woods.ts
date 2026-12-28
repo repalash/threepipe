@@ -12,7 +12,9 @@ import type {Table} from './table.js'
 
 const SQUARE = 40
 /** metres off, up to which each of the three is drawn */
-const FAR = [30, 95, Infinity]
+const FAR = [30, 95, 330, Infinity]
+/** drawn as a sketch: after the four */
+const PAPER = 4
 
 interface Part {geometry: BufferGeometry, material: Material}
 /** how one shape is drawn: from near to far, and as a sketch */
@@ -64,7 +66,7 @@ function grown(o: Object3D, crowns: number[][]): Look {
     const light = (lod!.levels[1].object as Mesh).geometry, material = leaves() as Material
     const near = keep(light), mid = thin(light, 3, 1.55), far = thin(light, 18, 2.8)
     for (const c of crowns) { heart(mid, c, 0.82, 2); heart(far, c, 0.95, 1, 1.35) }
-    return {levels: [[{geometry: near, material}, ...rest], [{geometry: mesh(mid), material}, ...rest], [{geometry: mesh(far), material}, ...rest]]}
+    return {levels: [[{geometry: near, material}, ...rest], [{geometry: mesh(mid), material}, ...rest], [{geometry: mesh(far), material}, ...rest], [{geometry: mesh(far), material}]]}
 }
 /** what a thing of the made land looks like: `tree.0` … `ore.2` */
 export async function lookOf(t: Table, kind: string, shape: number): Promise<Look> {
@@ -74,7 +76,7 @@ export async function lookOf(t: Table, kind: string, shape: number): Promise<Loo
     const o = kind === 'stone' ? rocksOf(s, 'stone-outcrop') : await oreRock(shape), parts: Part[] = []
     o.updateMatrixWorld(true)
     o.traverse(c => { const m = c as Mesh; if (m.isMesh) parts.push({geometry: moved(m.geometry, m.matrixWorld), material: m.material as Material}) })
-    return {levels: [parts, parts, parts]}
+    return {levels: [parts, parts, parts, parts]}
 }
 /** its sketch, from the look itself (the sketches' style is loaded: sketch.ts) */
 export function draw(l: Look, green: boolean): Part[] {
@@ -132,7 +134,7 @@ export class Woods {
     /** a tree as it is seen now, by itself, to fall */
     private _fall(c: Square, s: Still) {
         const l = this._looks.get(c.look)!, o = new Object3D(), way = s.id * 2.399, box = new Box3()
-        for (const p of (c.shown === 3 ? l.paper : l.levels[c.shown]) ?? []) {
+        for (const p of (c.shown === PAPER ? l.paper : l.levels[c.shown]) ?? []) {
             const m = new Mesh(p.geometry, p.material as PhysicalMaterial)
             m.castShadow = m.receiveShadow = true
             m.userData.__keepShadowDef = true
@@ -178,7 +180,7 @@ export class Woods {
         else { for (const m of c.meshes.flat()) { m.removeFromParent(); m.dispose() } this._squares = this._squares.filter(o => o !== c) }
     }
     /** which are sketches now (each look's own is made: `draw`) */
-    drawn(paper: (look: string) => boolean) { this._paper = paper; for (const c of this._squares) { if (c.meshes[3].length === 0 && paper(c.look)) this._build(c); c.shown = -1 } }
+    drawn(paper: (look: string) => boolean) { this._paper = paper; for (const c of this._squares) { if (c.meshes[PAPER].length === 0 && paper(c.look)) this._build(c); c.shown = -1 } }
     /** Each frame: how each square is drawn, by how far off it is. Whether anything changed */
     update(camera: Camera): boolean {
         eye.setFromMatrixPosition(camera.matrixWorld)
@@ -187,9 +189,9 @@ export class Woods {
         for (const c of this._squares) {
             const now = seen(c.x, c.y + 5, c.z, SQUARE * 0.71 + 8)
             const far = Math.max(0, Math.hypot(eye.x - c.x, eye.y, eye.z - c.z) - SQUARE * 0.7), was = c.shown
-            let k = this._paper(c.look) ? 3 : FAR.findIndex(f => far < f)
+            let k = this._paper(c.look) ? PAPER : FAR.findIndex(f => far < f)
             // (it does not go to and fro at the border)
-            if (k !== was && was >= 0 && was < 3 && k < 3 && Math.abs(far - FAR[Math.min(k, was)]) < 3) k = was
+            if (k !== was && was >= 0 && was < PAPER && k < PAPER && Math.abs(far - FAR[Math.min(k, was)]) < 3) k = was
             if (k === was && now === c.seen) continue
             c.shown = k
             c.seen = now
