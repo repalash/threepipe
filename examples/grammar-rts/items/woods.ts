@@ -1,5 +1,6 @@
 import {Box3, BufferGeometry, type Camera, Color, Float32BufferAttribute, IcosahedronGeometry, InstancedMesh, type LOD, type Material, Matrix4, Mesh, Object3D, type PhysicalMaterial, Quaternion, Vector3} from 'threepipe'
 import {deerShapes, poseDeer} from '../view/units.js'
+import {shownIn, sight} from '../field/squares.js'
 import {bushOf, crownsOf, leaves, rocksOf, treeOf} from './general.js'
 import {deerSkins, oreRock} from './older.js'
 import {sketchOf} from './sketch.js'
@@ -18,7 +19,7 @@ interface Part {geometry: BufferGeometry, material: Material}
 export interface Look {levels: Part[][], paper?: Part[]}
 export interface Still {id: number, look: string, x: number, y: number, z: number, size: number, turn: number}
 interface Falls {o: Object3D, along: Vector3, turn: Quaternion, lean: number, speed: number, rests: number, size: number, y: number, high: number}
-interface Square {look: string, x: number, z: number, all: Still[], meshes: InstancedMesh[][], shown: number}
+interface Square {look: string, x: number, z: number, all: Still[], meshes: InstancedMesh[][], shown: number, /** in the picture, or near it; how high it lies */ seen: boolean, y: number}
 
 const keep = (g: BufferGeometry) => { g.userData.disposeOnIdle = false; return g }
 
@@ -103,7 +104,7 @@ export class Woods {
         for (const s of all) {
             const i = Math.floor(s.x / SQUARE), j = Math.floor(s.z / SQUARE), key = `${s.look} ${i} ${j}`
             let c = by.get(key)
-            if (!c) { by.set(key, c = {look: s.look, x: (i + 0.5) * SQUARE, z: (j + 0.5) * SQUARE, all: [], meshes: [], shown: -1}); this._squares.push(c) }
+            if (!c) { by.set(key, c = {look: s.look, x: (i + 0.5) * SQUARE, z: (j + 0.5) * SQUARE, all: [], meshes: [], shown: -1, seen: true, y: s.y}); this._squares.push(c) }
             c.all.push(s)
             this._of.set(s.id, c)
         }
@@ -120,9 +121,8 @@ export class Woods {
             m.castShadow = m.receiveShadow = true
             m.userData.__keepShadowDef = true
             m.userData.userSelectable = false
-            m.visible = k === seen
             m.computeBoundingSphere()
-            this.root.add(m)
+            shownIn(this.root, m, k === seen && c.seen)
             return m
         }))
     }
@@ -182,21 +182,24 @@ export class Woods {
     /** Each frame: how each square is drawn, by how far off it is. Whether anything changed */
     update(camera: Camera): boolean {
         eye.setFromMatrixPosition(camera.matrixWorld)
+        const seen = sight(camera)
         let changed = false
         for (const c of this._squares) {
+            const now = seen(c.x, c.y + 5, c.z, SQUARE * 0.71 + 8)
             const far = Math.max(0, Math.hypot(eye.x - c.x, eye.y, eye.z - c.z) - SQUARE * 0.7), was = c.shown
             let k = this._paper(c.look) ? 3 : FAR.findIndex(f => far < f)
             // (it does not go to and fro at the border)
             if (k !== was && was >= 0 && was < 3 && k < 3 && Math.abs(far - FAR[Math.min(k, was)]) < 3) k = was
-            if (k === was) continue
+            if (k === was && now === c.seen) continue
             c.shown = k
-            c.meshes.forEach((l, n) => { for (const m of l) m.visible = n === k })
+            c.seen = now
+            c.meshes.forEach((l, n) => { for (const m of l) shownIn(this.root, m, now && n === k) })
             changed = true
         }
         return changed
     }
     clear() { for (const f of this._falls) f.o.removeFromParent(); this._falls = []; for (const c of this._squares) for (const m of c.meshes.flat()) { m.removeFromParent(); m.dispose() } this._squares = []; this._of.clear() }
-    get triangles() { let n = 0; for (const c of this._squares) if (c.shown >= 0) for (const m of c.meshes[c.shown]) n += (m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3 * m.count; return n }
+    get triangles() { let n = 0; for (const c of this._squares) if (c.seen && c.shown >= 0) for (const m of c.meshes[c.shown]) n += (m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3 * m.count; return n }
 }
 
 /** The deer: a few parts each, posed anew each frame (view/units.ts has the animal) */

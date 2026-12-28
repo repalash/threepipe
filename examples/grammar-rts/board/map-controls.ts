@@ -42,6 +42,8 @@ export class MapControls {
     /** the ground's height where it looks (the plane's when not given): the camera goes up and down with it */
     ground?: (x: number, z: number) => number
     private _y = 0
+    /** where mountains stand between it and what it looks at: how high it has to be there at least */
+    over?: (x: number, z: number) => number
 
     constructor(private _viewer: ThreeViewer, private _camera: ICamera, private _canvas: HTMLCanvasElement,
         public bounds = {x0: -100, x1: 100, z0: -20, z1: 200}, public minDist = 7, public maxDist = 420) {
@@ -238,6 +240,7 @@ export class MapControls {
         const v = this._at, c = this._camera, cp = cos(v.pitch)
         c.target.set(v.x, this._y, v.z)
         c.position.set(v.x + sin(v.yaw) * cp * v.dist, this._y + sin(v.pitch) * v.dist, v.z - cos(v.yaw) * cp * v.dist)
+        if (this.over) c.position.y = max(c.position.y, this.over(c.position.x, c.position.z))
         c.setDirty()
     }
 

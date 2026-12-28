@@ -1,4 +1,4 @@
-import {random} from '../looklab/plants.js'
+import {random} from '../looklab/random.js'
 
 // Water at work on a land: drops fall, run down, take earth along where they are quick and leave it where they are slow.
 // What comes of it is what one knows of mountains: gullies that join, ribs between them, fans of rubble at their feet.
@@ -36,12 +36,13 @@ export interface ErosionLike {drops: number, radius: number, inertia: number, ca
 export const EROSION: ErosionLike = {drops: 60000, radius: 3, inertia: 0.05, capacity: 4, least: 0.01, erode: 0.3, deposit: 0.3, evaporate: 0.01, gravity: 4, life: 40}
 
 /** `map`: n × n heights, about 0..1 high; changed in place. What was left (over 0) and taken (under 0) at each place */
-export function erode(map: Float32Array, n: number, like: Partial<ErosionLike> = {}, seed = 1, hard?: (k: number) => number): Float32Array {
+export function erode(map: Float32Array, n: number, like: Partial<ErosionLike> = {}, seed = 1, hard?: (k: number) => number, /** only drops that fall there */ falls?: (k: number) => boolean): Float32Array {
     const e = {...EROSION, ...like}, r = random(seed), moved = new Float32Array(n * n), at: [dx: number, dy: number, w: number][] = []
     for (let y = -e.radius; y <= e.radius; y++) for (let x = -e.radius; x <= e.radius; x++) if (x * x + y * y < e.radius * e.radius) at.push([x, y, 1 - Math.sqrt(x * x + y * y) / e.radius])
     const put = (k: number, by: number) => { map[k] += by; moved[k] += by }
     for (let drop = 0; drop < e.drops; drop++) {
         let px = r() * (n - 1.001), py = r() * (n - 1.001), dx = 0, dy = 0, speed = 1, water = 1, load = 0
+        if (falls && !falls(Math.floor(py) * n + Math.floor(px))) continue
         for (let life = 0; life < e.life; life++) {
             const i = Math.floor(px), j = Math.floor(py), k = j * n + i, u = px - i, v = py - j
             const a = map[k], b = map[k + 1], c = map[k + n], d = map[k + n + 1], height = (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v

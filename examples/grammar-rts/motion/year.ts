@@ -26,23 +26,26 @@ function airMap(): DataTexture {
 }
 /** autumn, snow, blossom, lamps (each 0 … 1); the air: time (seconds), wind, the clouds' shadows; the lamps: where, how strong */
 export const YEAR = {
-    labYear: {value: new Vector4()}, labAir: {value: new Vector4()}, labAirMap: {value: airMap()},
+    labYear: {value: new Vector4()}, /** snow lies all year from about this height on (metres; 0: nowhere) */ labPeaks: {value: 0}, labAir: {value: new Vector4()}, labAirMap: {value: airMap()},
     labLamps: {value: Array.from({length: 12}, () => new Vector4(0, -999, 0, 0))},
 }
 /** in GLSL, for vertices and for dots alike: how much snow lies at a place, how strong the wind is there */
 export const YEAR_GLSL = /* glsl */`
 #ifndef LAB_YEAR
 #define LAB_YEAR
-uniform vec4 labYear; uniform vec4 labAir; uniform sampler2D labAirMap;
+uniform vec4 labYear; uniform float labPeaks; uniform vec4 labAir; uniform sampler2D labAirMap;
 float yearHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 /* (soft noise, one patch a unit: looked up, not reckoned, as a dot of the screen asks for it many times) */
 float yearNoise(vec2 p) { return texture2D(labAirMap, p / 16.0).g; }
 /* snow comes in patches, large ones that small ones run into, and goes the same way */
-float yearSnow(vec2 p) {
-    if (labYear.y <= 0.0) return 0.0;
+float yearLies(vec2 p, float much) {
+    if (much <= 0.0) return 0.0;
     float n = yearNoise(p * 0.14) * 0.56 + yearNoise(p * 0.55 + 7.0) * 0.29 + yearNoise(p * 2.3 + 3.0) * 0.15;
-    return smoothstep(n - 0.03, n + 0.05, labYear.y);
+    return smoothstep(n - 0.03, n + 0.05, much);
 }
+float yearSnow(vec2 p) { return yearLies(p, labYear.y); }
+/* and on high mountains, whatever the season */
+float yearSnowAt(vec3 w) { return yearLies(w.xz, labPeaks > 0.0 ? max(labYear.y, 0.85 * smoothstep(labPeaks - 5.0, labPeaks + 7.0, w.y)) : labYear.y); }
 /* gusts: long fronts that go over the land */
 float yearGust(vec2 p, float t) {
     float a = dot(p, vec2(0.8, 0.6)), b = dot(p, vec2(-0.6, 0.8));

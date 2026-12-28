@@ -44,7 +44,20 @@ export class GroundMesh {
         g.setAttribute('normal', new BufferAttribute(new Float32Array(nn), 3))
         g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2))
         g.setIndex(idx)
-        this._add('beyond', g)
+        this._add('beyond', land.big ? this._around() : g)
+    }
+    /** beyond the Big land: it goes on as it is at its edge, sinking slowly (its first row lies under the land's own) */
+    private _around(): BufferGeometry {
+        const {land} = this, s = land.like.size / 2, out = [16, 48, 110, 210, 380], inner = Array.from({length: Math.round(s * 2 / 4) - 1}, (_, k) => -s + 4 * (k + 1)), at = [...out.map(d => -s - d).reverse(), -s + 0.6, ...inner, s - 0.6, ...out.map(d => s + d)], n = at.length, p = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2), idx: number[] = []
+        for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) { const x = at[i], z = at[j], d = Math.max(0, Math.abs(x) - s, Math.abs(z) - s), h = land.height(x, z); p.set([x, (h > 0 ? h * (1 - 0.6 * Math.min(1, d / 260)) : h) - (d ? 0 : 0.3), z], k * 3); uv.set([x, z], k * 2) }
+        const q = out.length
+        for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) if (i < q || j < q || i >= n - 1 - q || j >= n - 1 - q) { const o = j * n + i; idx.push(o, o + n, o + 1, o + 1, o + n, o + n + 1) }
+        const g = new BufferGeometry()
+        g.setAttribute('position', new BufferAttribute(p, 3))
+        g.setAttribute('uv', new BufferAttribute(uv, 2))
+        g.setIndex(idx)
+        g.computeVertexNormals()
+        return g
     }
 
     private _add(key: string, g: BufferGeometry) {
@@ -104,6 +117,12 @@ export class GroundMesh {
     private _step(a: number, b: number): number {
         const {land} = this, q = PIECE * Land.FINE, n = land.side, s = land.samples
         if (a < 0 || b < 0 || a * q >= n - 1 || b * q >= n - 1) return 4
+        // (the Big land is steep but even: fine only where something was cut into it, a river's bank, a terrace)
+        if (land.big) {
+            const r = land.raw
+            if (r) for (let j = b * q; j < Math.min(n, (b + 1) * q + 1); j += 2) for (let i = a * q; i < Math.min(n, (a + 1) * q + 1); i += 2) if (Math.abs(s[(j * n + i) * 2] - r[j * n + i]) > 0.06) return 1
+            return 4
+        }
         for (let j = b * q; j < Math.min(n - 1, (b + 1) * q); j++) for (let i = a * q; i < Math.min(n - 1, (a + 1) * q); i++) {
             const k = (j * n + i) * 2
             if (Math.abs(s[k + 2] - s[k]) > 0.13 || Math.abs(s[k + n * 2] - s[k]) > 0.13) return 1

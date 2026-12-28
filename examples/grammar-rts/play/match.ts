@@ -154,6 +154,11 @@ export interface Start {
     /** the land's height, and what of it nobody walks on */
     height?(x: number, z: number): number
     shut?(x: number, z: number): boolean
+    /** metres a side, where the land has a size of its own; and what the rules see at a place of it: water, a ford, rock (`Ground`) */
+    size?: number
+    /** where towns can have begun: the others know as much */
+    starts?: [number, number][]
+    ground?(x: number, z: number): number
 }
 
 const TOOL_OF: Partial<Record<string, string>> = {tree: 'chop', berry: 'pick', stone: 'mine', ore: 'mine', deer: 'cut', farm: 'hoe'}
@@ -228,6 +233,8 @@ export class Match {
     state!: State
     world!: World
     private _half: number
+    /** metres a side, of a land that does not say */
+    private _usual: number
     private _people = new Map<number, Person>()
     private _begun = EMPTY
     /** when the last age began */
@@ -251,6 +258,7 @@ export class Match {
     /** `built`: whether an item is out of scratch: one can build only those */
     constructor(private _num: Num, private _choice: Num2, on: (rule: RuleId) => boolean, private _size: number, has: (item: string) => boolean = () => true) {
         this._half = _size / 2
+        this._usual = _size
         // (a page makes this before it knows what is out of scratch)
         this.restart(EMPTY)
         this._on = on
@@ -259,8 +267,11 @@ export class Match {
 
     // ── the start
     private _own(with_: Start): Own {
+        this._size = with_.size ?? this._usual
+        this._half = this._size / 2
         const h = this._half, tiles = Math.round(this._size / TILE), off = (b: Box): Box => ({x0: b.x0 + h, z0: b.z0 + h, x1: b.x1 + h, z1: b.z1 + h})
-        const map: GameMap = {w: tiles, h: tiles, seed: 77, kind: 'vale', heights: new Float32Array((tiles + 1) ** 2), ground: new Uint8Array(tiles * tiles).fill(Ground.Meadow), waterLevel: -99, starts: [], nodes: []}
+        const map: GameMap = {w: tiles, h: tiles, seed: 77, kind: 'vale', heights: new Float32Array((tiles + 1) ** 2), ground: new Uint8Array(tiles * tiles).fill(Ground.Meadow), waterLevel: -99, starts: (with_.starts ?? []).map(([x, z]) => ({tx: Math.floor((x + h) / TILE), tz: Math.floor((z + h) / TILE)})), nodes: []}
+        if (with_.ground) for (let k = 0; k < map.ground.length; k++) map.ground[k] = with_.ground((k % tiles + 0.5) * TILE - h, (Math.floor(k / tiles) + 0.5) * TILE - h)
         if (with_.height) for (let z = 0, k = 0; z <= tiles; z++) for (let x = 0; x <= tiles; x++, k++) map.heights[k] = with_.height(x * TILE - h, z * TILE - h)
         this._stands.clear()
         this._theirs.clear()
@@ -283,7 +294,7 @@ export class Match {
         this.state = {rivals: [], theirs: [], over: null, homeless: null, lit: null, foes: [], fallen: [], flying: [], alarm: null, horn: false, queue: [], time: 0, stock: {food: 0, wood: 0, stone: 0, ore: 0}, people: [], sources: [], houses: [], town: null, picked: [], townPicked: false, pickedHouse: null, pickedHouses: [], looked: null, room: null, age: 0, next: null, prices: {food: {buy: 0, sell: 0}, wood: {buy: 0, sell: 0}, stone: {buy: 0, sell: 0}}, said: '', saidAt: -99}
     }
     restart(with_: Start) {
-        const h = this._half, tiles = Math.round(this._size / TILE), own = this._own(with_), rivals = with_.rivals ?? []
+        const own = this._own(with_), h = this._half, tiles = Math.round(this._size / TILE), rivals = with_.rivals ?? []
         const w = this.world = new World({seed: 77, size: tiles, walk: 2, peace: !rivals.length, victory: 'lantern', outlaws: this._on('raiding-rule'), players: [{name: 'You', folk: FOLK_OF[with_.people ?? 'lowland']}, ...rivals.map((r, k) => ({name: r.name, folk: FOLK_OF[r.people], ai: r.level, colour: k + 1}))]}, true, own)
         this._blank()
         // (the people first: they are number one, two, three)
@@ -661,11 +672,13 @@ export class Match {
         s.room = this._on('housing-rule') ? w.players[0].popCap : null
         s.prices = {food: q('food'), wood: q('wood'), stone: q('stone')}
     }
+    private _byId = new Map<number, Source>()
     /** what the page reads, as it is `_left` seconds after the last step of the rules */
     private _show(dt: number) {
         const w = this.world, h = this._half, s = this.state, a = this._left / DT, whole = (v: number) => Math.floor(v + 1e-6), res = w.players[0].res
         s.time = w.time + this._left
         s.stock = {food: whole(res.food), wood: whole(res.wood), stone: whole(res.stone), ore: whole(res.ore)}
+        if (this._byId.size !== s.sources.length || s.sources.length && [s.sources[0], s.sources[s.sources.length - 1]].some(o => this._byId.get(o.id) !== o)) this._byId = new Map(s.sources.map(o => [o.id, o]))
         for (const o of s.sources) {
             const n = w.nodes.get(o.id)
             o.left = n ? Math.ceil(n.amount - 1e-6) : 0
@@ -684,7 +697,7 @@ export class Match {
             // (they turn round, not at once)
             const by = Math.atan2(Math.sin(u.angle - p.angle), Math.cos(u.angle - p.angle))
             p.angle += Math.max(-dt * 7, Math.min(dt * 7, by))
-            const o = u.order, to = o?.kind === 'gather' ? o : o?.kind === 'drop' && u.queue[0]?.kind === 'gather' ? u.queue[0] : null, source = to && s.sources.find(q => q.id === to.target)
+            const o = u.order, to = o?.kind === 'gather' ? o : o?.kind === 'drop' && u.queue[0]?.kind === 'gather' ? u.queue[0] : null, source = to && this._byId.get(to.target!)
             p.doing = u.anim === 'walk' || u.anim === 'carry' ? 'walk' : u.anim === 'gather' ? 'gather' : u.anim === 'build' ? 'build' : u.anim === 'attack' ? u.type === 'folk' ? 'hunt' : 'fight' : u.mime ? 'mime' : 'stand'
             p.why = w.whyOf(u)
             p.job = source ? {source: source.id, what: source.what} : p.why.startsWith('sending-rule') ? 'stay' : null

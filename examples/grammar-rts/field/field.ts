@@ -1,4 +1,4 @@
-import {BoxGeometry, Color, type IMaterial, Mesh, type PerspectiveCamera, PhysicalMaterial, RepeatWrapping, SRGBColorSpace, type Texture, TextureLoader, Vector3} from 'threepipe'
+import {BoxGeometry, BufferGeometry, Color, Float32BufferAttribute, type IMaterial, Mesh, type PerspectiveCamera, PhysicalMaterial, RepeatWrapping, SRGBColorSpace, type Texture, TextureLoader, Vector3} from 'threepipe'
 import type {Table} from '../items/table.js'
 import {dressMaterial, KIND, SUN, UNDER} from '../looklab/style.js'
 import type {makeViewer} from '../review/look.js'
@@ -12,7 +12,10 @@ import {cliffLike, Cliffs} from './cliffs.js'
 import {Crops, FEET} from './crop.js'
 import {Dry, DRY} from './dry.js'
 import {type Change, Land, landLike, SAND_AT} from './land.js'
-import type {MadeLike} from '../play/made.js'
+import {fording, type River} from '../play/big.js'
+import {Ground} from '../sim/map.js'
+import {type MadeLike, sizeOf} from '../play/made.js'
+import {Crags, crags} from './crags.js'
 import {grainLike, SandGrains} from './sand.js'
 import {levelled, Road, terrace, wallOf} from './roads.js'
 import {edged, Flowers, MEADOW, type Meadow, meadowMap, meadowTexture} from './meadow.js'
@@ -35,6 +38,10 @@ const grassLike = (t: Table): GrassLike => ({
 
 /** how high a wave runs up a beach, metres */
 const RUN = 0.1
+/** the Big land: its desert's sand, and that of its beach, up to so many metres over the sea */
+const DESERT = 'dune-sand', BEACH = 'beach-sand', SHORE = 3.4
+/** snow lies on its mountains from about this height on */
+const PEAKS = 31
 /** how many metres of its edge the grass thins out over, into sand */
 const THIN = 1.3
 
@@ -109,7 +116,9 @@ export class Field {
     /** the lawn's photo */
     get soilMap() { return this._map }
 
-    private _like() { const t = this.table, l = landLike(t); return {...l, sand: this._in.sand && !this._in.made ? l.sand : 0, made: this._in.made ?? null, pond: this._in.pond ? {...pondLike(t), at: this._in.pond} : null, dune: [t.number(this.sandKind, 'dune'), t.number(this.sandKind, 'duneApart')] as [number, number], coast: this._in.sand ? this.coast : null, relief: this.rocky ? {...cliffLike(t), z: -40} : null, ...this._only ? {hill: 0, terrace: 0, hollow: 0, rolling: 0, sand: this.coast || this.rocky ? 0 : 70} : {}} }
+    private _like() { const t = this.table, l = landLike(t); const all = !this._only && this._in.made?.kind === 'big'; return {...l, size: this._in.made ? sizeOf(this._in.made.kind, l.size) : l.size, sand: this._in.sand && !this._in.made ? l.sand : 0, made: this._in.made ?? null, pond: this._in.pond ? {...pondLike(t), at: this._in.pond} : null, dune: all ? [0, 1] as [number, number] : [t.number(this.sandKind, 'dune'), t.number(this.sandKind, 'duneApart')] as [number, number], coast: this._in.sand ? this.coast : null, relief: this.rocky ? {...cliffLike(t), z: -40} : null, ...this._only ? {hill: 0, terrace: 0, hollow: 0, rolling: 0, sand: this.coast || this.rocky ? 0 : 70} : {}} }
+    /** which sand it has now: the Big land's is its desert's */
+    private get _sand() { return this._in.made?.kind === 'big' && !this._only ? DESERT : this.sandKind }
     /** what of the land is in: its round of sand, a pond and where */
     compose(what: Field['_in']) {
         if (what.sand === this._in.sand && String(what.pond) === String(this._in.pond) && JSON.stringify([what.made ?? null, what.village ?? null]) === JSON.stringify([this._in.made ?? null, this._in.village ?? null])) return
@@ -122,7 +131,7 @@ export class Field {
     /** The field as the table says now */
     apply() {
         if (this._only && !this.rocky) this.coast = this.table.choice(this._only, 'coast') === 'sea' ? {z: -44, wide: 26, slope: 0.038, deep: 10} : null
-        const t = this.table, scene = this._v.viewer.scene, like = grassLike(t), lie = this._like(), made = [lie.size, ...like.greens, t.colour('grass-soil', 'colour')].join(), lies = JSON.stringify([this._in.village ?? null, lie, sandLike(t, this.sandKind)])
+        const t = this.table, scene = this._v.viewer.scene, like = grassLike(t), lie = this._like(), made = [lie.size, ...like.greens, t.colour('grass-soil', 'colour')].join(), lies = JSON.stringify([this._in.village ?? null, lie, sandLike(t, this._sand)])
         this._map.repeat.setScalar(1 / t.number('grass-soil', 'repeat'))
         const soilNew = made !== this._made, landNew = soilNew || lies !== this._lies
         if (soilNew) {
@@ -152,7 +161,7 @@ export class Field {
             if (hand.length) this.land.restore(hand)
             this._ground()
         }
-        const s = sandLike(t, this.sandKind), g = grainLike(t), u = this.grass.uniforms
+        const s = sandLike(t, this._sand), g = grainLike(t), whole = !!this.land.big, u = this.grass.uniforms
         this.grains.set({...g, perMetre: g.perMetre * s.pebbles})
         u.landEarth.value.set(t.colour('bare-soil', 'colour'))
         u.borderSand.value.set(s.colour)
@@ -160,13 +169,17 @@ export class Field {
         u.sandApart.value = s.apart
         u.sandRippled.value = s.rippled
         u.sandLike.value.set(s.hues, s.streaks, s.crust)
-        u.sandWet.value.set(lie.coast ? sea(lie.coast) : 0, RUN, 0.09, lie.coast ? 1 : 0)
+        u.sandWet.value.set(lie.coast ? sea(lie.coast) : 0, RUN, 0.09, lie.coast || whole ? 1 : 0)
+        const b = new Color(t.colour(BEACH, 'colour'))
+        u.landBeach.value.set(b.r, b.g, b.b, whole ? SHORE : 0)
         const w = this._wet
         w.waterDeep.value.set(t.colour('water', 'deep'))
         w.waterPale.value.set(t.colour('water', 'pale'))
         w.waterSand.value.set(s.colour)
-        w.waterRun.value = lie.coast || lie.relief ? RUN : 0
-        if (lie.relief) { const c = new Color(lie.relief.colours[0]); u.landRock.value.set(c.r, c.g, c.b, 1) } else u.landRock.value.set(0, 0, 0, 0)
+        if (whole) w.waterSand.value.set(t.colour(BEACH, 'colour'))
+        w.waterRun.value = lie.coast || lie.relief || whole ? RUN : 0
+        if (lie.relief || whole) { const c = new Color(cliffLike(t).colours[0]); u.landRock.value.set(c.r, c.g, c.b, whole ? 2 : 1) } else u.landRock.value.set(0, 0, 0, 0)
+        YEAR.labPeaks.value = whole ? PEAKS : 0
         w.waterClear.value = t.number('water', 'clear')
         UNDER.labUnderPale.value.set(t.colour('water', 'pale'))
         UNDER.labUnderDeep.value.set(t.colour('water', 'deep'))
@@ -196,7 +209,10 @@ export class Field {
         this._walls?.clear()
         this._rises = []
         this._coming = []
-        this._raw = Float32Array.from({length: this.land.samples.length / 2}, (_, k) => this.land.samples[k * 2])
+        this._raw = new Float32Array(this.land.samples.length / 2)
+        for (let k = 0; k < this._raw.length; k++) this._raw[k] = this.land.samples[k * 2]
+        this.land.raw = this._raw
+        this._rivers(this.land.big?.rivers ?? [])
         for (const s of [...this._in.village?.strokes ?? [], ...this.strokes]) this._do(s, false)
         this._changed = null
         this.grass.uniforms.stateMap.value = this.state.map
@@ -227,9 +243,9 @@ export class Field {
         if (this.land.water) {
             const {at: [x, z], side, level} = this.land.water, w = this._wet
             w.waterLevel.value = level
-            this.water = new Mesh(new BoxGeometry(side, 0.001, side), this._waterMat ??= waterMaterial(w))
+            this.water = new Mesh(this.land.big ? this._sea() : new BoxGeometry(side, 0.001, side), this._waterMat ??= waterMaterial(w))
             // (as high as a wave runs up: what is dry of it is left out, water.ts)
-            this.water.position.set(x, level + (this.land.like.coast || this.land.relief ? RUN : 0), z)
+            this.water.position.set(x, level + (this.land.like.coast || this.land.relief || this.land.big ? RUN : 0), z)
             this.water.receiveShadow = true
             this.water.castShadow = false
             this.water.userData.__keepShadowDef = true
@@ -244,12 +260,47 @@ export class Field {
             // (the water knows of those that stand in it)
             for (const b of c.blocks) if (b.y + b.high * 0.45 > -0.15 && b.y - b.high * 0.6 < 0.2) this.state.rock(b.x, b.z, Math.max(b.wide, b.deep) * 0.44)
         }
+        this.crags?.root.removeFromParent()
+        if (this.land.big) {
+            const c = this.crags ??= new Crags(), {big} = this.land, l = this.land.like.made!
+            c.set(crags(this.land.like.size, (x, z) => this.land.height(x, z), (x, z) => big.cover(x, z) === 1 && big.ground(x, z) === Ground.Rock, l.seed), cliffLike(this.table).colours)
+            this.ground.root.add(c.root)
+        }
         this._stands()
         this._sow()
         this.grass.ground = this.ground.range
         this.grass.lowest = this.ground.lowest
         this.grass.refresh()
         this.grains.refresh()
+    }
+
+    crags?: Crags
+    /** the Big land's rivers: dug as streams are, wider the further they have come, shallow at their fords */
+    private _rivers(all: River[]) {
+        // (each by the land as it lies: then where one runs into another both stand as high)
+        const runs = all.flatMap(r => { const c = course(r.at, r.wide[1], (x, z) => this.land.height(x, z)); return c ? [{c, r}] : [] })
+        for (const {c, r} of runs) {
+            c.head = r.wide[0] / r.wide[1]
+            const from = Math.hypot(c.points[0].x - r.at[0], c.points[0].z - r.at[1]) < 3
+            c.shallow = Float32Array.from(c.points, (_, k) => fording(r, (from ? k : c.points.length - k) / c.points.length * r.long))
+            for (const p of c.points) p.level = Math.max(p.level, 0.02)
+            const stones = rocks(c)
+            carve(c, this.state, stones)
+            this.state.settle()
+            this.streams.add(c, stones, this.state, false)
+        }
+    }
+    /** its sea: a sheet wherever the land lies lower, and on past the edge there */
+    private _sea(): BufferGeometry {
+        const {size} = this.land.like, half = size / 2, EACH = 30, FAR = 380, p: number[] = [], nn: number[] = [], uv: number[] = [], low = (x: number, z: number) => { for (let b = 0; b <= EACH; b += 5) for (let a = 0; a <= EACH; a += 5) if (this.land.height(x + a, z + b) < 0.6) return true; return false }
+        const quad = (x0: number, z0: number, x1: number, z1: number) => { for (const [x, z] of [[x0, z0], [x0, z1], [x1, z0], [x1, z0], [x0, z1], [x1, z1]]) { p.push(x, 0, z); nn.push(0, 1, 0); uv.push(x, z) } }
+        for (let z = -half; z < half; z += EACH) for (let x = -half; x < half; x += EACH) if (low(x, z)) {
+            const x0 = x === -half ? x - FAR : x, z0 = z === -half ? z - FAR : z, x1 = x + EACH >= half ? half + FAR : x + EACH, z1 = z + EACH >= half ? half + FAR : z + EACH
+            quad(x0, z0, x1, z1)
+        }
+        const g = new BufferGeometry()
+        for (const [k, a, n] of [['position', p, 3], ['normal', nn, 3], ['uv', uv, 2]] as const) g.setAttribute(k, new Float32BufferAttribute(a, n))
+        return g
     }
 
     flowers?: Flowers
@@ -259,8 +310,8 @@ export class Field {
     wooded(trees: [x: number, z: number, r: number][]) { this._trees = trees; if (this.land) { this._sow(); this.grass.refresh() } }
     /** what kind of meadow it is at each place, from the land as it lies (meadow.ts) */
     private _sow() {
-        const size = this.land.like.size, t = this.table, own = (k: keyof typeof MEADOW) => t.items.get('field')?.settings?.[k] ? t.number('field', k) : MEADOW[k]
-        this._meadow = meadowMap(size, (x, z) => this.land.height(x, z), {tones: 1, flowers: own('flowers'), bare: own('bare'), long: own('long')}, this._trees, this._in.village?.gardens, this._in.village?.calm)
+        const {big} = this.land, size = this.land.like.size, t = this.table, own = (k: keyof typeof MEADOW) => t.items.get('field')?.settings?.[k] ? t.number('field', k) : MEADOW[k]
+        this._meadow = meadowMap(size, (x, z) => this.land.height(x, z), {tones: 1, flowers: own('flowers'), bare: own('bare'), long: own('long')}, this._trees, this._in.village?.gardens, this._in.village?.calm, big ? {grass: (x, z) => big.cover(x, z) === 0, wet: big.wet} : undefined)
         edged(this._meadow, this._stood)
         const u = this.grass.uniforms
         u.meadowMap.value.dispose()
@@ -283,11 +334,16 @@ export class Field {
     /** what stands on its sand, where there is sand now, and dry */
     private _stands() {
         this.dry.root.removeFromParent()
-        const {sand, coast, size} = this.land.like, own = sandLike(this.table, this.sandKind), like = {...DRY, rocky: own.stones, tufts: own.tufts, shells: own.shells, grass: [own.grass, own.grass === DRY.grass[0] ? DRY.grass[1] : own.grass] as [string, string]}
+        const {sand, coast, size} = this.land.like, own = sandLike(this.table, this._sand), like = {...DRY, rocky: own.stones, tufts: own.tufts, shells: own.shells, grass: [own.grass, own.grass === DRY.grass[0] ? DRY.grass[1] : own.grass] as [string, string]}
         if (coast) {
             // (nothing stands where the tide comes, but shells: those lie along its lines)
             const far = inland(coast), at: [number, number] = [0, coast.z + coast.wide / 2]
             this.dry.set(like, this.land, at, Math.min(70, size / 2), (x, z) => { const d = far(x, z); return d > 1 ? coast.wide - d : -1 }, (x, z) => { const up = this.land.height(x, z) - sea(coast) - RUN; return up > -0.03 && up < 0.3 }, (x, z) => far(x, z) > coast.wide * 0.5 && this._dryAt(x, z))
+            this.ground.root.add(this.dry.root)
+        } else if (this.land.big) {
+            // (more on the dry ground than on dunes; shells along the tide's line)
+            const {sand: within, side} = this.land, far = (x: number, z: number) => within[Math.min(side - 1, Math.max(0, Math.round((z + size / 2) * Land.FINE))) * side + Math.min(side - 1, Math.max(0, Math.round((x + size / 2) * Land.FINE)))]
+            this.dry.set({...like, rocky: 0.5, tufts: 0.7, shells: 1.6}, this.land, [0, 0], size / 2 - 1, far, (x, z) => { const up = this.land.height(x, z) - RUN; return up > -0.03 && up < 0.5 }, (x, z) => this.land.height(x, z) > 0.9 && this._dryAt(x, z), 60)
             this.ground.root.add(this.dry.root)
         } else if (sand > 0) {
             this.dry.set(like, this.land, SAND_AT, sand, (x, z) => sand - Math.hypot(x - SAND_AT[0], z - SAND_AT[1]), undefined, (x, z) => this._dryAt(x, z))
@@ -525,6 +581,7 @@ export class Field {
         }
         const m = this._v.viewer.renderManager
         const cam = this._v.viewer.scene.mainCamera, /* (as many blades as a plain screen shows: on a sharp one they would be thinner than one sees) */ plain = m.renderSize.y * Math.min(m.renderScale, 1), blades = this.grass.update(cam, plain)
+        if (this.land.big && this.crags?.update(cam as any)) { this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
         if (this.undergrowth?.update(cam as any, Math.min(1, plain / 800))) { this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
         if (this.crops?.update(cam, plain, this.ground.lowest, this.ground.range)) this._v.viewer.setDirty()
         if (this.grains.update(cam, plain, this.ground.lowest, this.ground.range) || blades) this._v.viewer.setDirty()

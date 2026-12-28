@@ -31,6 +31,7 @@ import {kitSoon} from '../looklab/hall.js'
 import {Orbit} from './orbit.js'
 import {hold, plotLike, preview, type Shown, spot} from './preview.js'
 import {AGE_ITEMS, BUILT, ITEM_OF} from '../play/match.js'
+import {Ground} from '../sim/map.js'
 import {readJson, writeJson} from '../storage.js'
 import {FROM, type Item, KINDS, loadTable, type Setting, type Stage, STAGES, type Surface, SURFACES} from './table.js'
 
@@ -74,7 +75,14 @@ async function init() {
     let weathered = performance.now(), begun = false, sandbox: Sandbox | null = null
     const still = q.has('still')
     const orbit = new Orbit(cam, canvas, () => { orbit.apply(); viewer.setDirty() })
+    /** the land's size, and whether it has mountains one could be in */
+    let sized = size
+    const fits = () => {
+        const big = field.land.big ? 1 : 0, side = field.land.like.size
+        if (sized !== side + big) { sized = side + big; controls.bounds = {x0: -side / 2, x1: side / 2, z0: -side / 2, z1: side / 2}; controls.over = big ? (x, z) => field.land.height(x, z) + 3 : undefined }
+    }
     viewer.addEventListener('preFrame', () => {
+        fits()
         const d = cam.position.distanceTo(target.copy(cam.target)), key = [target.x, target.z, d].map(v => v.toFixed(2)).join()
         if (key !== looked) {
             looked = key
@@ -139,8 +147,8 @@ async function init() {
             // the land from above: grass, sand, bare, water, lighter where it is higher (as the camera sees it: right is less x)
             const L = field.land, n = 256, picture = document.createElement('canvas'), g = picture.getContext('2d')!, img = g.createImageData(n, n), S = L.like.size, w = L.water
             picture.width = picture.height = n
-            const base = (x: number, z: number): number[] => { const h = L.height(x, z), i = Math.min(L.side - 1, Math.max(0, Math.round((x + S / 2) * 4))), j = Math.min(L.side - 1, Math.max(0, Math.round((z + S / 2) * 4))); if (w && h < w.level && Math.hypot(x - w.at[0], z - w.at[1]) < w.side) return [72, 138, 172]; if (L.sand[j * L.side + i] > 0) return [238, 208, 150]; if (L.samples[(j * L.side + i) * 2 + 1] < 0.5) return [150, 112, 80]; return [104, 158, 78] }
-            for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) { const x = (0.5 - (a + 0.5) / n) * S, z = (0.5 - (b + 0.5) / n) * S, c = base(x, z), k = Math.max(0.6, Math.min(1.35, 1 + (L.height(x, z) - L.height(x - 1.6, z - 1.6)) * 0.35 + L.height(x, z) * 0.02)); img.data.set([c[0] * k, c[1] * k, c[2] * k, 255], (b * n + a) * 4) }
+            const {big} = L, base = (x: number, z: number): number[] => { const h = L.height(x, z), i = Math.min(L.side - 1, Math.max(0, Math.round((x + S / 2) * 4))), j = Math.min(L.side - 1, Math.max(0, Math.round((z + S / 2) * 4))); if (w && h < w.level && (big || Math.hypot(x - w.at[0], z - w.at[1]) < w.side)) return [72, 138, 172]; if (big && [Ground.Water, Ground.Ford].includes(big.ground(x, z) as 4) && h > 0.5) return [84, 150, 190]; if (big?.cover(x, z) === 1) return [158, 150, 146]; if (L.sand[j * L.side + i] > 0) return [238, 208, 150]; if (L.samples[(j * L.side + i) * 2 + 1] < 0.5) return [150, 112, 80]; return [104, 158, 78] }
+            for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) { const x = (0.5 - (a + 0.5) / n) * S, z = (0.5 - (b + 0.5) / n) * S, c = base(x, z), k = Math.max(0.6, Math.min(1.35, 1 + (L.height(x, z) - L.height(x - 1.6, z - 1.6)) * 0.35 + L.height(x, z) * (big ? 0.004 : 0.02))); img.data.set([c[0] * k, c[1] * k, c[2] * k, 255], (b * n + a) * 4) }
             g.putImageData(img, 0, 0)
             return {picture, size: S}
         },
@@ -171,6 +179,7 @@ async function init() {
         document.body.classList.add('bare')
         // (the page may be putting the game together still: one after the other)
         await inIt(true, async() => game.start(n, old?.game, old?.land))
+        fits()
         face.forget()
         if (old) { weather.now = [old.hour, old.season]; settled = String(game.home); controls.flyTo(old.look, true) } else { weather.now = [game.has('day-movement') ? table.number('day-movement', 'hour') : 11, game.has('year-movement') ? table.number('year-movement', 'season') : 1.6]; toTown() }
         keptAt = game.play.state.time

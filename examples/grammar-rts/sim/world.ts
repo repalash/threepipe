@@ -442,6 +442,12 @@ export class World {
     /** walking squares to a tile's side, and a square's own side (metres) */
     private _fine: number
     private _cell: number
+    /** times as long as usual one looks for a way */
+    private _far: number
+    /** a land far larger than the others, with a sea and mountains */
+    get large() { return this._far > 1 }
+    /** squares looked at in this step */
+    private _sought = 0
 
     constructor(options: GameOptions, skipSetup = false, own: Own = {}) {
         this.options = options
@@ -451,6 +457,8 @@ export class World {
         this.tuning = own.tuning
         this._fine = Math.max(1, Math.round(options.walk ?? 1))
         this._cell = TILE / this._fine
+        // (a land far larger than the others: a way may be as much longer)
+        this._far = options.size > 200 ? 3 : 1
         this.rng = new Rng(options.seed * 31 + 7)
         this.map = own.map ?? generateMap({size: options.size, players: options.players.length, seed: options.seed, kind: options.kind})
         this.grid = new PathGrid(this.map.w * this._fine, this.map.h * this._fine, this._cell)
@@ -460,6 +468,7 @@ export class World {
             const g = this.map.ground[i]
             if (g === Ground.Water || g === Ground.Rock) this._block(i, BLOCK_TERRAIN)
         }
+        if (this._far > 1) this._parts()
         if (this.shapes.shut) for (let z = 0, k = 0; z < this.grid.h; z++) for (let x = 0; x < this.grid.w; x++, k++) if (this.shapes.shut((x + 0.5) * this._cell, (z + 0.5) * this._cell)) this.grid.block[k] |= BLOCK_TERRAIN
         options.players.forEach((p, i) => this.players.push(this._newPlayer(i, p)))
         if (options.outlaws !== false && (options.players.length > 1 || own.life)) {
@@ -468,6 +477,34 @@ export class World {
             this.players.push(o)
         }
         if (!skipSetup) this._setup()
+    }
+
+    /** a land with a sea and mountains: which tiles hang together on foot (0: nobody walks there) */
+    private _part: Int32Array | null = null
+    private _parts() {
+        const {w, h, ground} = this.map, part = this._part = new Int32Array(w * h), open = (i: number) => ground[i] !== Ground.Water && ground[i] !== Ground.Rock
+        let n = 0
+        for (let from = 0; from < part.length; from++) if (!part[from] && open(from)) {
+            const l = [from]
+            part[from] = ++n
+            while (l.length) { const k = l.pop()!, x = k % w; for (const q of [x ? k - 1 : -1, x < w - 1 ? k + 1 : -1, k - w, k + w]) if (q >= 0 && q < part.length && !part[q] && open(q)) { part[q] = n; l.push(q) } }
+        }
+    }
+    /** where someone at a place gets to who is sent to another: there, or, over water or behind rock, the nearest place to it that can be walked to (metres) */
+    reachable(fromX: number, fromZ: number, x: number, z: number): [number, number] {
+        const part = this._part, {w, h} = this.map
+        if (!part) return [x, z]
+        const c = (v: number, n: number) => Math.min(n - 1, Math.max(0, Math.floor(v / TILE))), mine = part[c(fromZ, h) * w + c(fromX, w)], tx = c(x, w), tz = c(z, h)
+        if (!mine || part[tz * w + tx] === mine) return [x, z]
+        for (let r = 1, best: [number, number] | null = null, near = Infinity; r < w; r++) {
+            for (let k = -r; k <= r; k++) for (const [a, b] of [[tx + k, tz - r], [tx + k, tz + r], [tx - r, tz + k], [tx + r, tz + k]]) {
+                if (a < 0 || b < 0 || a >= w || b >= h || part[b * w + a] !== mine) continue
+                const d = Math.hypot((a + 0.5) * TILE - x, (b + 0.5) * TILE - z)
+                if (d < near) { near = d; best = [(a + 0.5) * TILE, (b + 0.5) * TILE] }
+            }
+            if (best) return best
+        }
+        return [x, z]
     }
 
     private _newPlayer(i: number, p: PlayerOptions): Player {
@@ -1175,6 +1212,7 @@ export class World {
         if (!units.length) return
         // a formation: ranks across the direction of the move, the slowest and the shooters behind
         const cx = units.reduce((s, u) => s + u.x, 0) / units.length, cz = units.reduce((s, u) => s + u.z, 0) / units.length
+        ;[x, z] = this.reachable(units[0].x, units[0].z, x, z)
         let dx = x - cx, dz = z - cz
         const len = Math.hypot(dx, dz) || 1
         dx /= len; dz /= len
@@ -1188,7 +1226,8 @@ export class World {
             const row = Math.floor(i / cols), col = i % cols
             const across = (col - (Math.min(cols, sorted.length - row * cols) - 1) / 2) * space, back = -row * space
             const ox = units.length === 1 ? 0 : -dz * across + dx * back, oz = units.length === 1 ? 0 : dx * across + dz * back
-            this._give(u, {kind: 'move', x: x + ox, z: z + oz, attackMove, ...pace ? {pace} : {}, ...this.life ? {stay: this.life.num('sending-rule', 'stay')} : {}}, queue)
+            const [gx, gz] = this.reachable(u.x, u.z, x + ox, z + oz)
+            this._give(u, {kind: 'move', x: gx, z: gz, attackMove, ...pace ? {pace} : {}, ...this.life ? {stay: this.life.num('sending-rule', 'stay')} : {}}, queue)
         })
     }
 
@@ -1276,6 +1315,7 @@ export class World {
     /** Steps the world by one tick */
     step() {
         this.tick++
+        this._sought = 0
         this.time = this.tick / TICK_RATE
         for (const c of this._pending.splice(0)) this._apply(c)
         if (this.winner !== null) return
@@ -1580,6 +1620,8 @@ export class World {
      */
     private _walk(u: Unit, gx: number, gz: number, rect?: [number, number, number, number], reach = 0): boolean {
         if (u.wantPath || !u.path) {
+            // (on a very large land a long way takes long to find: not many of them in one step, the others a step later)
+            if (this._far > 1 && this._sought > 40000) { u.wantPath = true; return false }
             u.wantPath = false
             if (this.life && !this.life.on('path-rule')) {
                 // straight ahead, through whatever there is: to a place, or to the near side of a box
@@ -1591,7 +1633,8 @@ export class World {
             }
             const c = this._cell, w = this.grid.w, sx = Math.floor(u.x / c), sz = Math.floor(u.z / c)
             const [x0, z0, x1, z1] = rect ?? [Math.floor(gx / c), Math.floor(gz / c), Math.floor(gx / c), Math.floor(gz / c)]
-            const r = this.grid.find(sx, sz, x0, z0, x1, z1, u.owner, rect ? reach : 0, (u.type === 'folk' ? 6000 : 9000) * this._fine * this._fine)
+            const r = this.grid.find(sx, sz, x0, z0, x1, z1, u.owner, rect ? reach : 0, (u.type === 'folk' ? 6000 : 9000) * this._fine * this._fine * this._far)
+            this._sought += this.grid.expanded
             // (in a thicket whose trees close every square about it: out of there first)
             if (!r && this.life && !this._free(u.x, u.z, u.owner)) { this._unstick(u); u.wantPath = true; return false }
             // (or in a small clearing with trees all round it: between two of them, to where there is a way)
@@ -2439,7 +2482,7 @@ export class World {
         for (let k = 0; k < 24; k++) {
             const a = k / 24 * Math.PI * 2
             const x = W / 2 + Math.cos(a) * W * 0.46, z = H / 2 + Math.sin(a) * H * 0.46
-            const at = this._nearestFree(x, z, -1, 8)
+            const free = this._nearestFree(x, z, -1, 8), at = free && this.reachable(halls[0].x, halls[0].z, ...free)
             if (!at) continue
             const d = Math.min(...halls.map(h => Math.hypot(h.x - x, h.z - z)))
             if (d > sd) { sd = d; spot = at }

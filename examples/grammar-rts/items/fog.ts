@@ -3,10 +3,10 @@ import {BufferAttribute, BufferGeometry, type Material, Mesh, PhysicalMaterial} 
 // A mist over the land nobody has seen (the Sight rule), in a game begun on unknown land: one sheet over the map, high where nothing
 // is known and down on the ground at the edge of what is, so that it hides what stands there without anything being taken away.
 
-/** a corner of the sheet every so many metres; how high it lies over the land */
-const EVERY = 4, HIGH = 10
-/** it goes on past the map's edge, so many corners */
-const PAST = 18
+/** how high it lies over the land */
+const HIGH = 10
+/** it goes on past the map's edge, so many metres */
+const PAST = 72
 
 export class Fog {
     readonly mesh: Mesh
@@ -17,8 +17,12 @@ export class Fog {
     private _for: Uint8Array | null = null
     private _moves = true
 
-    constructor(private _size: number) {
-        const n = this._n = Math.round(_size / EVERY) + 1 + 2 * PAST, g = new BufferGeometry(), index = new Uint32Array((n - 1) * (n - 1) * 6)
+    /** metres between two corners (more on a large land); how many of them lie past its edge */
+    private _every: number
+    private _past: number
+
+    constructor(readonly size: number) {
+        const every = this._every = size > 400 ? 6 : 4, past = this._past = PAST / every, n = this._n = Math.round(size / every) + 1 + 2 * past, g = new BufferGeometry(), index = new Uint32Array((n - 1) * (n - 1) * 6)
         for (let z = 0, k = 0; z < n - 1; z++) for (let x = 0; x < n - 1; x++) { const a = z * n + x; for (const i of [a, a + n, a + 1, a + 1, a + n, a + n + 1]) index[k++] = i }
         g.setAttribute('position', new BufferAttribute(new Float32Array(n * n * 3), 3))
         g.setAttribute('normal', new BufferAttribute(new Float32Array(n * n * 3).map((_, k) => k % 3 === 1 ? 1 : 0), 3))
@@ -41,14 +45,14 @@ export class Fog {
 
     /** a new game on this land */
     begin(height: (x: number, z: number) => number) {
-        const n = this._n, half = this._size / 2, on = (k: number) => Math.max(0.1 - half, Math.min(half - 0.1, (k - PAST) * EVERY - half))
+        const n = this._n, half = this.size / 2, on = (k: number) => Math.max(0.1 - half, Math.min(half - 0.1, (k - this._past) * this._every - half))
         for (let z = 0, k = 0; z < n; z++) for (let x = 0; x < n; x++, k++) this._y[k] = height(on(x), on(z))
         this._now.fill(1)
         this._for = null
     }
     /** a moment on; `explored`: what is known, on squares of two metres, `w` to a side; whether it moves */
     step(dt: number, explored: Uint8Array, w: number): boolean {
-        const n = this._n, per = EVERY / 2
+        const n = this._n, per = this._every / 2, past = this._past
         let changed = !this._for
         if (!changed) for (let k = 0; k < explored.length; k++) if (explored[k] !== this._for![k]) { changed = true; break }
         if (changed) {
@@ -56,21 +60,21 @@ export class Fog {
             // (how much of what is round a corner nobody has seen; soft at the edge)
             for (let z = 0, k = 0; z < n; z++) for (let x = 0; x < n; x++, k++) {
                 let no = 0, all = 0
-                for (let b = -3; b < 3; b++) for (let a = -3; a < 3; a++) { const i = (x - PAST) * per + a, j = (z - PAST) * per + b; all++; if (i < 0 || j < 0 || i >= w || j >= w || !explored[j * w + i]) no++ }
+                for (let b = -3; b < 3; b++) for (let a = -3; a < 3; a++) { const i = (x - past) * per + a, j = (z - past) * per + b; all++; if (i < 0 || j < 0 || i >= w || j >= w || !explored[j * w + i]) no++ }
                 const s = Math.max(0, Math.min(1, (no / Math.max(1, all) - 0.25) / 0.7))
                 this._want[k] = s * s * (3 - 2 * s)
             }
             this._moves = true
         }
         if (!this._moves) return false
-        const p = this.mesh.geometry.attributes.position as BufferAttribute, c = this.mesh.geometry.attributes.color as BufferAttribute, half = this._size / 2 + PAST * EVERY, by = 1 - Math.exp(-dt * 2.4)
+        const p = this.mesh.geometry.attributes.position as BufferAttribute, c = this.mesh.geometry.attributes.color as BufferAttribute, half = this.size / 2 + PAST, every = this._every, by = 1 - Math.exp(-dt * 2.4)
         let most = 0
         for (let z = 0, k = 0; z < n; z++) for (let x = 0; x < n; x++, k++) {
             const d = this._want[k] - this._now[k]
             this._now[k] += Math.abs(d) < 0.004 ? d : d * by
             most = Math.max(most, Math.abs(d))
             const a = this._now[k], roll = Math.sin(x * 0.9 + z * 0.35) + Math.sin(z * 0.8 - x * 0.4) * 0.8
-            p.setXYZ(k, x * EVERY - half, this._y[k] + 0.1 + a * (HIGH + roll), z * EVERY - half)
+            p.setXYZ(k, x * every - half, this._y[k] + 0.1 + a * (HIGH + roll), z * every - half)
             c.setW(k, Math.min(1, a * 1.25))
         }
         p.needsUpdate = c.needsUpdate = true

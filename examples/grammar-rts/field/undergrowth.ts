@@ -4,6 +4,7 @@ import {dressMaterial, KIND} from '../looklab/style.js'
 import {block} from './block.js'
 import type {Outline} from './border.js'
 import type {Meadow} from './meadow.js'
+import {shownIn, sight} from './squares.js'
 
 // What grows between grass and trees, each where it would: ferns in a wood's shade, tall flower spikes and leafy weeds at its edge
 // and against walls, tufts gone to seed where nobody mows, a few stones on the dry places. The meadow's own picture says where
@@ -113,7 +114,7 @@ export function growing(m: Meadow, wood: (x: number, z: number) => number, free:
     return out
 }
 
-interface Square {x: number, z: number, meshes: {mesh: InstancedMesh, far: number}[]}
+interface Square {x: number, z: number, y: number, meshes: {mesh: InstancedMesh, far: number}[]}
 export class Undergrowth {
     readonly root = new Object3D()
     private _shapes?: Record<Sort, [BufferGeometry[], Material]>
@@ -137,16 +138,14 @@ export class Undergrowth {
         for (const [key, l] of by) {
             const [i, j, sort, shape] = key.split(','), k = i + ',' + j, [gs, m] = shapes[sort as Sort], mesh = new InstancedMesh(gs[+shape], m as PhysicalMaterial, l.length)
             let s = squares.get(k)
-            if (!s) squares.set(k, s = {x: (+i + 0.5) * SQUARE, z: (+j + 0.5) * SQUARE, meshes: []})
+            if (!s) squares.set(k, s = {x: (+i + 0.5) * SQUARE, z: (+j + 0.5) * SQUARE, y: height((+i + 0.5) * SQUARE, (+j + 0.5) * SQUARE), meshes: []})
             l.forEach((g, n) => mesh.setMatrixAt(n, at.compose(p.set(g.x, height(g.x, g.z) - (sort === 'stone' ? 0.06 * g.size : 0.01), g.z), q.setFromAxisAngle(up, g.turn), one.setScalar(g.size))))
             mesh.name = 'Undergrowth ' + sort
             mesh.castShadow = sort !== 'tuft'
             mesh.receiveShadow = true
             mesh.userData.__keepShadowDef = true
             mesh.userData.userSelectable = false
-            mesh.visible = false
             mesh.computeBoundingSphere()
-            this.root.add(mesh)
             s.meshes.push({mesh, far: SEEN[sort as Sort]})
         }
         this._squares = [...squares.values()]
@@ -154,12 +153,14 @@ export class Undergrowth {
     /** which squares are near enough to be seen; whether that changed. `sharp`: 1 on a screen as the game is made for, less when a metre has fewer dots */
     update(camera: Camera, sharp = 1): boolean {
         const eye = new Vector3().setFromMatrixPosition(camera.matrixWorld)
+        const seen = sight(camera)
         let changed = false
         for (const s of this._squares) {
+            const now = seen(s.x, s.y, s.z, SQUARE * 0.71 + 6)
             const far = Math.max(0, Math.hypot(eye.x - s.x, eye.y, eye.z - s.z) - SQUARE * 0.7)
-            for (const o of s.meshes) { const on = far < o.far * sharp; if (on !== o.mesh.visible) { o.mesh.visible = on; changed = true } }
+            for (const o of s.meshes) { const on = now && far < o.far * sharp; if (on !== !!o.mesh.parent) { shownIn(this.root, o.mesh, on); changed = true } }
         }
         return changed
     }
-    get triangles() { let n = 0; for (const s of this._squares) for (const {mesh} of s.meshes) if (mesh.visible) n += mesh.count * mesh.geometry.attributes.position.count / 3; return n }
+    get triangles() { let n = 0; for (const s of this._squares) for (const {mesh} of s.meshes) if (mesh.parent) n += mesh.count * mesh.geometry.attributes.position.count / 3; return n }
 }

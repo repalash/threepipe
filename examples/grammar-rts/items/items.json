@@ -4729,7 +4729,7 @@
    "name": "Made map",
    "kind": "place",
    "from": "table",
-   "says": "A land made from a seed: its hills, its woods, and berries, stone, ore and deer round the town. Out of scratch, the game is played on it.",
+   "says": "A land made from a seed: its hills, its woods, and berries, stone, ore and deer round the town. Out of scratch, the game is played on it. The Big land has all lands on it: sea, beach, meadow, woods, mountains and desert, 600 m a side.",
    "see": "A land made from the numbers beside it, all of it, without a town.",
    "made": [
     {
@@ -4811,7 +4811,8 @@
      "value": "valley",
      "options": [
       "valley",
-      "hills"
+      "hills",
+      "big"
      ],
      "label": "How it lies"
     },

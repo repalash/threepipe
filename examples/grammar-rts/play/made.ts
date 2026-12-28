@@ -1,13 +1,14 @@
 import {type NodeType, TILE} from '../sim/defs.js'
 import {generateMap, heightAt, type MapKind, tileSpan} from '../sim/map.js'
 import {Rng} from '../sim/rng.js'
+import {big, type Big, BIG_SIZE} from './big.js'
 
 // A land made from a seed: the older game's maps (sim/map.ts), without their water, for the new land and its game. Its hills, and
 // what can be gathered on it: woods, berries, stone, ore, deer, the same round every start. Places are metres from the middle
 // of the map. Plain data: field/land.ts makes the ground of it, items/game.ts what stands there.
 
 export interface MadeLike {
-    kind: Exclude<MapKind, 'fens'>
+    kind: Exclude<MapKind, 'fens'> | 'big'
     seed: number
     /** metres a side */
     size: number
@@ -24,7 +25,11 @@ export interface Made {
     height(x: number, z: number): number
     /** too steep to walk or to grow grass on */
     steep(x: number, z: number): boolean
+    /** of the Big land: its rivers, what covers it (play/big.ts) */
+    big?: Big
 }
+/** how large it is: the Big land has a size of its own */
+export const sizeOf = (kind: MadeLike['kind'], size: number) => kind === 'big' ? BIG_SIZE : size
 
 /** level ground round a start, and how far on it eases into the land (metres) */
 const LEVEL = 33, EASE = 18
@@ -38,13 +43,13 @@ export function made(like: MadeLike): Made {
     const key = JSON.stringify([like.kind, like.seed, like.size, like.towns])
     let m = kept.get(key)
     if (!m) {
-        kept.set(key, m = make(like))
+        kept.set(key, m = like.kind === 'big' ? big(like) : make(like as MadeLike & {kind: MapKind}))
         if (kept.size > 3) kept.delete(kept.keys().next().value!)
     }
     return m
 }
 
-function make({kind, seed, size, towns}: MadeLike): Made {
+function make({kind, seed, size, towns}: MadeLike & {kind: MapKind}): Made {
     const tiles = Math.round(size / TILE), map = generateMap({size: tiles, players: towns, seed, kind, dry: true}), half = size / 2, W = tiles + 1
     // (one town's share of the land is worked out; the others have just that, turned round the middle)
     const turned = (x: number, z: number, k: number): [number, number] => { const a = k / towns * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); return [x * c - z * s, x * s + z * c] }

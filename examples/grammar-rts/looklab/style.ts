@@ -384,16 +384,16 @@ float labSnow = 0.0;
         base = mix(base, one, leaf);
         labShadeAlbedo = mix(labShadeAlbedo, one * 0.6, leaf);
     }
-    if (labYear.y > 0.0 && labKind != 7 && labKind != 8 && labKind != 11) {
+    if ((labYear.y > 0.0 || labPeaks > 0.0 && labWorld.y > labPeaks - 5.0) && labKind != 7 && labKind != 8 && labKind != 11) {
 #ifdef FLAT_SHADED
         float up = abs(normalize(cross(dFdx(labWorld), dFdy(labWorld))).y);
 #else
         float up = normalize((vec4(normalize(vNormal), 0.0) * viewMatrix).xyz).y;
 #endif
-        float lies = yearSnow(labWorld.xz), hold = labKind == 2 ? smoothstep(-0.15, 0.55, up + 0.5 * (yearNoise(labWorld.xz * 3.0 + labWorld.y * 2.0) - 0.5)) * 0.9 : labTurf ? smoothstep(0.55, 0.80, up) : smoothstep(0.42, 0.62, up + 0.22 * (yearNoise(labWorld.xz * 4.0) - 0.5));
+        float lies = yearSnowAt(labWorld), hold = labKind == 2 ? smoothstep(-0.15, 0.55, up + 0.5 * (yearNoise(labWorld.xz * 3.0 + labWorld.y * 2.0) - 0.5)) * 0.9 : labTurf ? smoothstep(0.55, 0.80, up) : smoothstep(0.42, 0.62, up + 0.22 * (yearNoise(labWorld.xz * 4.0) - 0.5));
         // (paving is swept, bare earth trodden: ways stay to be seen)
         if (labKind == 4) hold *= 0.55 * smoothstep(0.35, 0.65, yearNoise(labWorld.xz * 1.7 + 13.0));
-        else if (labTurf && labKind != 12 && labBare.r >= 0.0) hold *= mix(0.45, 1.0, labGrass);
+        else if (labTurf && labKind != 12 && labBare.r >= 0.0) hold *= mix(labPeaks > 0.0 ? 0.95 : 0.45, 1.0, labGrass);
         labSnow = lies * hold;
         float drift = yearNoise(labWorld.xz * 0.33 + 3.0) * 0.6 + yearNoise(labWorld.xz * vec2(1.1, 2.3)) * 0.4;
         // (thick at its edge: a line of shade under it)
@@ -548,7 +548,7 @@ export function dressMaterial(m: IMaterial, s: Surface) {
                 .replace('vec3 totalDiffuse =', LIGHT + '\nvec3 totalDiffuse =')
                 .replace('#include <opaque_fragment>', OUT + '\n#include <opaque_fragment>')
         },
-        computeCacheKey: 'look-lab-42-' + s.kind,
+        computeCacheKey: 'look-lab-43-' + s.kind,
         isCompatible: () => true,
     } as MaterialExtension])
 }

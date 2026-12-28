@@ -52,22 +52,27 @@ function spots(cell: number, k: number, some: number, large: [number, number]) {
 
 export interface Meadow {data: Uint8Array, n: number, /** how high the grass is without what stands on it */ grown: Uint8Array, /** how much it is under trees (0 … 1) */ wood: Float32Array, size: number}
 /** The picture of it: `height` of the land, where the trees are (their places and how far their crowns reach) */
-export function meadowMap(size: number, height: Outline, like: MeadowLike, trees: [x: number, z: number, r: number][], /** where all is in flower, and where no earth lies bare */ gardens: [x: number, z: number, r: number][] = [], calm: [x: number, z: number, r: number][] = []): Meadow {
+export function meadowMap(size: number, height: Outline, like: MeadowLike, trees: [x: number, z: number, r: number][], /** where all is in flower, and where no earth lies bare */ gardens: [x: number, z: number, r: number][] = [], calm: [x: number, z: number, r: number][] = [], /** the Big land: whether grass grows there at all, and how wet it is (0 … 1) */ climate?: {grass: (x: number, z: number) => boolean, wet: Outline}): Meadow {
     const n = Math.round(size) + 1, half = size / 2, h = new Float32Array(n * n), data = new Uint8Array(n * n * 4), wood = new Float32Array(n * n), edge = new Float32Array(n * n)
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) h[j * n + i] = height(i - half, j - half)
     const about = mean(h, n, 7), wide = mean(h, n, 24)
     const near = ([x, z, r]: [number, number, number], more: number, f: (k: number, x: number, z: number) => void) => { for (let j = Math.max(0, Math.floor(z - r - more + half)); j <= Math.min(n - 1, Math.ceil(z + r + more + half)); j++) for (let i = Math.max(0, Math.floor(x - r - more + half)); i <= Math.min(n - 1, Math.ceil(x + r + more + half)); i++) f(j * n + i, i - half, j - half) }
     for (const t of trees) near(t, 4, (k, x, z) => { const d = Math.hypot(x - t[0], z - t[1]); wood[k] = Math.max(wood[k], 1 - smooth(t[2] * 0.6, t[2] + 4, d)); edge[k] = Math.max(edge[k], 0.8 * (1 - smooth(0.5, 1.7, d))) })
+    // (each garden and each quiet place on the dots about it: the same as asking every dot for all of them)
+    const loves = new Float32Array(n * n), quiets = new Uint8Array(n * n)
+    for (const [gx, gz, r] of gardens) near([gx, gz, r], 1, (k, x, z) => { loves[k] = Math.max(loves[k], 1 - Math.hypot(x - gx, z - gz) / r) })
+    for (const [gx, gz, r] of calm) near([gx, gz, r], 1, (k, x, z) => { if (Math.hypot(x - gx, z - gz) < r) quiets[k] = 1 })
     const drift = spots(19, 40, 0.30 + 0.75 * like.flowers, [3.5, 13]), bald = spots(17, 60, 0.12 + 0.75 * like.bare, [1.6, 5.5]), high = spots(11, 80, 0.15 + 0.8 * like.long, [2, 7])
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
         const k = j * n + i, x = i - half, z = j - half
+        if (climate && !climate.grass(x, z)) { data[k * 4] = 110; data[k * 4 + 3] = 255 * USUAL; continue }
         // wet: where water would gather; and large slow changes, bent, that no slope explains
         const hollow = (about[k] - h[k]) * 0.9 + (wide[k] - h[k]) * 0.16, bx = x + 26 * noise(x / 47, z / 47, 1), bz = z + 26 * noise(x / 47, z / 47, 2)
-        let lush = 0.5 + hollow * 0.9 + 0.75 * (noise(bx / 58, bz / 58, 3) - 0.5) + 0.5 * (noise(bx / 21, bz / 21, 4) - 0.5) + 0.16 * (noise(x / 6, z / 6, 5) - 0.5) + 0.35 * wood[k]
+        let lush = 0.5 + hollow * 0.9 + 0.75 * (noise(bx / 58, bz / 58, 3) - 0.5) + 0.5 * (noise(bx / 21, bz / 21, 4) - 0.5) + 0.16 * (noise(x / 6, z / 6, 5) - 0.5) + 0.35 * wood[k] + (climate ? 1.1 * (climate.wet(x, z) - 0.5) : 0)
         lush = 0.5 + (Math.min(1, Math.max(0, lush)) - 0.5) * like.tones
         const [f, which] = drift(x, z), [b] = bald(x, z), [t] = high(x, z), open = 1 - wood[k]
         const flowers = Math.max(smooth(0.02, 0.6, f) * (0.35 + 0.65 * noise(x / 2.7, z / 2.7, 11)), 0.11 * like.flowers * smooth(0.5, 0.75, noise(x / 17, z / 17, 13))) * open, bare = smooth(0.05, 0.4, b) * (1 - smooth(0.55, 0.8, lush)) * (1 - edge[k])
-        const loved = gardens.reduce((m, [gx, gz, r]) => Math.max(m, 1 - Math.hypot(x - gx, z - gz) / r), 0), quiet = calm.some(([gx, gz, r]) => Math.hypot(x - gx, z - gz) < r)
+        const loved = loves[k], quiet = quiets[k] > 0
         const tall = Math.max(edge[k] * (0.45 + 0.75 * noise(x / 3, z / 3, 12)), smooth(0.05, 0.6, t) * (0.55 + 0.5 * lush) * open)
         data[k * 4] = lush * 255
         // (a garden's are of many kinds, side by side)

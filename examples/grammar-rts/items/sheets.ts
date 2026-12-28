@@ -151,7 +151,7 @@ export class Sheets {
         return `<h2>New game</h2><div class="folks">${people}</div><div class="grid">
                 ${opt('rivals', 'Rivals', [[0, 'None: peaceful'], [1, 'One rival'], [2, 'Two rivals'], [3, 'Three rivals']], battle ? n.rivals : 0, why)}
                 ${opt('level', 'Strength', [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']], n.level, battle ? '' : 'Nobody to fight')}
-                ${opt('land', 'Land', [['valley', 'Valley'], ['hills', 'Hills']], n.land)}
+                ${opt('land', 'Land', [['valley', 'Valley'], ['hills', 'Hills'], ['big', 'Big land']], n.land)}
                 ${opt('known', 'Map', [['near', 'Unknown'], ['all', 'Known']], n.known ? 'all' : 'near')}
                 <label>Land number <input data-k="seed" type="number" min="1" value="${n.seed}"></label>
                 ${alone || d.has('guide-panel') ? `<label class="check"><input data-k="guide" type="checkbox" ${this._wants ?? d.guide ? 'checked' : ''}> First steps</label>` : ''}
