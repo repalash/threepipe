@@ -22,7 +22,7 @@ export * from './map.js'
 /** Something a company can buy: a worker, a stand, the next age, or an improvement */
 export type Good = GoodId | 'age' | ResourceId
 /** `who` is a worker, or else you */
-export type Order = {type: 'role', role?: RoleId, who?: number} | {type: 'go', x: number, y: number, who?: number} | {type: 'buy', what: Good, /** where a stand shall be */ x?: number, y?: number}
+export type Order = {type: 'role', role?: RoleId, who?: number, /** where to work first: which scrap heap, building or stand */ at?: number} | {type: 'go', x: number, y: number, who?: number} | {type: 'buy', what: Good, /** where a stand shall be */ x?: number, y?: number}
 
 // ── what one can ask about the game ──────────────────────────────────────────────────────────────────────────────────
 
@@ -72,7 +72,9 @@ export const online = (g: Game) => g.npcs.filter(n => isOnline(g, n)).length
 function nextWire(g: Game, u: Doer): number {
     const free = (i: number) => !g.wires[i] && !team(g).some(o => o !== u && o.wire === i && o.job === 'connect')
     if (u.wire !== undefined && u.wire >= 0 && free(u.wire)) return u.wire
-    const open = netOf(g).routes.map(({house, wires}, i) => ({known: isFound(g, house) && wantsLine(g, i), left: wires.filter(k => !g.wires[k])})).filter(o => o.known && o.left.length).sort((a, b) => a.left.length - b.left.length)
+    // where they were sent comes first
+    const rank = (i: number) => u.role === 'layer' && i === u.first ? 0 : 1
+    const open = netOf(g).routes.map(({house, wires}, i) => ({i, known: isFound(g, house) && wantsLine(g, i), left: wires.filter(k => !g.wires[k])})).filter(o => o.known && o.left.length).sort((a, b) => rank(a.i) - rank(b.i) || a.left.length - b.left.length)
     for (const {left} of open) {
         const i = left.find(free)
         if (i !== undefined) return i
@@ -244,9 +246,9 @@ function put(g: Game, u: Person, place: PlaceId, i = room(g, place)): boolean {
 
 // ── what can be done in a company ────────────────────────────────────────────────────────────────────────────────────
 
-/** The top one of the nearest heap that has some: only where they have been */
-function inHeaps(g: Game, what: What): number {
-    for (const k of HEAPS_OF[g.side]) {
+/** The top one of the nearest heap that has some, or of the `first` one: only where they have been */
+function inHeaps(g: Game, what: What, first?: number): number {
+    for (const k of first === undefined ? HEAPS_OF[g.side] : [first, ...HEAPS_OF[g.side]]) {
         if (!isFound(g, HEAPS[k])) continue
         for (let i = (k + 1) * EACH - 1; i >= k * EACH; i--) if (g.places.heap[i] && isA(g.places.heap[i]!, what)) return i
     }
@@ -342,7 +344,7 @@ const JOBS: Record<Job, {can(g: Game, u: Doer): boolean, run(g: Game, u: Doer): 
                 if (!unload(g, u)) return
                 if (isNew) g.today.got += n
                 u.job = undefined
-            } else if (knowsHeap(g)) take(g, u, 'heap', 'computerParts')
+            } else if (knowsHeap(g)) take(g, u, 'heap', 'computerParts', inHeaps(g, 'computerParts', u.first))
             else u.job = undefined
         },
     },
@@ -521,9 +523,20 @@ function obey(g: Game, o: Order) {
     if (o.type === 'buy') return buys(g, o)
     const u = o.who === undefined ? g.you : g.workers.find(w => w.id === o.who)
     if (!u) return
-    if (o.type === 'role') u.role = o.role && (ROLES[o.role].age ?? 0) <= g.age ? o.role : undefined
+    if (o.type === 'role') {
+        u.role = o.role && (ROLES[o.role].age ?? 0) <= g.age ? o.role : undefined
+        u.first = o.at
+        u.wire = undefined
+        // who sold at that stand looks for another one
+        if (u.role !== 'seller' || o.at === undefined || !g.stands[o.at] || u.at === o.at) return
+        for (const p of team(g)) if (p.at === o.at) {
+            p.at = undefined
+            begins(p)
+        }
+        u.at = o.at
+        begins(u)
     // then they go on with what they are
-    else if (!u.away) {
+    } else if (!u.away) {
         begins(u)
         u.path = findPath(g, u, {x: Math.round(o.x), y: Math.round(o.y)})
     }

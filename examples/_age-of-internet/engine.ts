@@ -29,6 +29,8 @@ export interface Doer extends Person {
     job?: Job
     /** The stand that they sell at, a place in `stands` */
     at?: number
+    /** The place that they were told to work at first: a scrap heap in HEAPS, or a building in ROUTES */
+    first?: number
     /** Stands there, and it is open */
     opened: boolean
     /** At work now */

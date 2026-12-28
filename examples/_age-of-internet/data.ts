@@ -365,7 +365,7 @@ export interface Age {name: string, /** to get there. The cash goes to the peopl
 export const AGES: Age[] = [
     {name: 'Garage Age', costs: {}, news: ''},
     {name: 'Desktop Age', costs: {cash: 400}, news: 'Your builders make desktops now, each from two old TVs. Everybody will want one, also those who have an old computer. And all work in your office goes twice as fast.', speeds: 2},
-    {name: 'Network Age', costs: {cash: 1000}, news: 'Now you can have cable layers, who connect homes. Who has a desktop there is online, and pays you every morning. And work goes faster again.', speeds: 3},
+    {name: 'Network Age', costs: {cash: 1000}, news: 'Now you can have cable layers, who connect homes. Select one and tap a home, and they go there first. Who has a desktop there is online, and pays you every morning. And work goes faster again.', speeds: 3},
 ]
 /** Somebody is online with a desktop in a home that is connected. For that they pay so much cash each day at this hour. With so many online you have won */
 export const ONLINE = {pays: 4, at: 8, wins: 24, /** pieces of the way with one roll of cable */ roll: 3}

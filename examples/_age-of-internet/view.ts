@@ -638,19 +638,23 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
                 return this._npcs[i].figure.all.visible ? Math.hypot(p.x - clientX, p.y - clientY) : Infinity
             }), near = far.indexOf(Math.min(...far))
         if (far[near] < Math.max(30, 1.2 * this.viewer.canvas.clientHeight / this.zoom)) return near
-        // of two houses under it, the one in front
+        return this.onHome(clientX, clientY)
+    }
+
+    /** Whose house or table is under a point of the page: a place in `npcs`, or -1. Of two houses the one in front */
+    onHome(clientX: number, clientY: number): number {
         const all = HOMES.map((h, i) => ({i, front: h.house.x * Math.sin(YAW) + h.house.y * Math.cos(YAW), on: this._on(h.house, NPCS[i].building === 'block' ? 11 : 4, clientX, clientY) || HAS_TABLE[i] && this._on(h.table, 1.4, clientX, clientY)}))
         return all.filter(o => o.on && isFound(this._game!, HOMES[o.i].house)).sort((a, b) => b.front - a.front)[0]?.i ?? -1
     }
 
-    /** A scrap heap is under a point of the page */
-    onHeap(clientX: number, clientY: number): boolean {
-        return HEAPS.some(o => isFound(this._game!, o) && this._on(o, 1.8, clientX, clientY))
+    /** The scrap heap under a point of the page: a place in HEAPS, or -1 */
+    onHeap(clientX: number, clientY: number): number {
+        return HEAPS.findIndex(o => isFound(this._game!, o) && this._on(o, 1.8, clientX, clientY))
     }
 
-    /** One of these stands is under a point of the page */
-    onStand(all: Point[], clientX: number, clientY: number): boolean {
-        return all.some(s => this._on({x: s.x - STAND.w / 2, y: s.y - STAND.h / 2, w: STAND.w, h: STAND.h}, 3.5, clientX, clientY))
+    /** Which of these stands is under a point of the page, or -1 */
+    onStand(all: Point[], clientX: number, clientY: number): number {
+        return all.findIndex(s => this._on({x: s.x - STAND.w / 2, y: s.y - STAND.h / 2, w: STAND.w, h: STAND.h}, 3.5, clientX, clientY))
     }
 
     /** Shows the stand where it might be, red where it does not fit */

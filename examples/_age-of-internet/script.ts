@@ -2,7 +2,7 @@ import {_testFinish, _testStart} from 'threepipe'
 import {Sound} from '../_age-of-internet-fight/sound.js'
 import {
     AGES, amount, BASES, BETTER, canPlace, clock, costOf, count, craftOf, createGame, DAY, Doer, EACH, energyOf, FIELD, fedOf, FLOWS, Game, GameEvent, GARDENS, Good, GOODS, goodsOf, HEAPS, HOMES, HOUR, hourOf, inStock, isFound, isSeen, isA, isConnected, isOut, isResting, Job, LevelId, lifeOf, lineOf,
-    NETS, nextAge, Npc, NPCS, online, ONLINE, onStands, Order, owns, packs, PATHS, Person, phaseAt, PHASES, planned, Point, priceOf, progress, Rect, ResourceId, RESOURCES, RoleId, ROLES, ROUTES, SEEN, SHELVES, sides, SQUARE, STAND, START, step, team, things, thoseWho, TICKS, tieOf, TradeId, VIEW, waitsFor, waresOf, WIRES, wishOf, Worker, WORKERS, whyNot, workSpeed,
+    NETS, nextAge, Npc, NPCS, online, ONLINE, onStands, Order, owns, packs, PATHS, Person, phaseAt, PHASES, planned, Point, priceOf, progress, Rect, ResourceId, RESOURCES, RoleId, ROLES, ROUTE_OF, ROUTES, SEEN, SHELVES, sides, SQUARE, STAND, START, step, team, things, thoseWho, TICKS, tieOf, TradeId, VIEW, waitsFor, waresOf, WIRES, wishOf, Worker, WORKERS, whyNot, workSpeed,
 } from './sim.js'
 import {GameView, Mine, YAW} from './view.js'
 import {icon} from './icons.js'
@@ -207,19 +207,32 @@ async function init() {
         noteUntil = 0
     }
     const toggle = (k: Mine) => select(view.selected.has(k) ? chosen().filter(o => o !== k) : [...chosen(), k])
-    /** Everybody who is selected is this from now on */
-    const give = (role: RoleId) => {
-        for (const k of chosen()) queue.push({type: 'role', role, ...k === 'you' ? {} : {who: k}})
+    /** Everybody who is selected is this from now on, and works at this place first */
+    const give = (role: RoleId, at?: number) => {
+        // a stand has one seller: the others find another one
+        chosen().forEach((k, i) => queue.push({type: 'role', role, at: role === 'seller' && i ? undefined : at, ...k === 'you' ? {} : {who: k}}))
         sound.play('order')
     }
-    /** Where there is work for a role, at this point of the page */
-    const roleAt = (p: Point): RoleId | undefined => view.onStand(game.stands, p.x, p.y) ? 'seller' : view.onHeap(p.x, p.y) ? 'collector' : view.onOffice(p.x, p.y) ? 'builder' : undefined
+    /** The work at this point of the page: for which role, at which place, and in words. A home is work only for cable layers */
+    const workAt = (p: Point): {role: RoleId, at?: number, says: string} | undefined => {
+        const stand = view.onStand(game.stands, p.x, p.y), heap = stand < 0 ? view.onHeap(p.x, p.y) : -1
+        if (stand >= 0) return {role: 'seller', at: stand, says: 'Sell at this stand'}
+        if (heap >= 0) return {role: 'collector', at: heap, says: 'Bring old TVs from this scrap heap'}
+        if (view.onOffice(p.x, p.y)) return {role: 'builder', says: 'Make computers in the office'}
+        const home_ = chosen().every(k => doer(k)?.role === 'layer') ? view.onHome(p.x, p.y) : -1, at = home_ < 0 ? -1 : ROUTE_OF[home_]
+        return at < 0 ? undefined : {role: 'layer', at, says: 'Connect this home first'}
+    }
+    /** Why there is nothing to do at that home */
+    const whyNoCable = (route: number) => isConnected(game, route) ? 'Your cable is there already.' : lineOf(game, route) > 0 && !owns(game.you, 'fastCable') ? `${names(1)} has connected this home. With faster cable you can win them over.` : ''
     /** An order for those who are selected, at a point of the page: a role, a talk, or go there */
     const command = (p: Point) => {
-        const role = isNobody() ? undefined : roleAt(p)
+        const work = isNobody() ? undefined : workAt(p)
         noteUntil = 0
-        if (role) {
-            give(role)
+        if (work) {
+            const {role, at, says} = work, why = role === 'layer' ? whyNoCable(at!) : ''
+            if (why) return say(why)
+            give(role, at)
+            say(`${chosen().length > 1 ? `${chosen().length} of you` : nameOf(chosen()[0])}: ${says}.`)
             view.mark(view.ground(p.x, p.y))
             return
         }
@@ -247,7 +260,7 @@ async function init() {
         const mine = view.onMine(game, p.x, p.y)
         if (mine === undefined) {
             // like in every strategy game: a click on nothing selects nobody, and the right button sends them there. A finger has only one button
-            if (isTouch() || !isNobody() && roleAt(p) || view.onNeighbour(p.x, p.y) >= 0) command(p)
+            if (isTouch() || !isNobody() && workAt(p) || view.onNeighbour(p.x, p.y) >= 0) command(p)
             else {
                 select([])
                 askedUntil = 0
@@ -703,7 +716,7 @@ async function init() {
         [() => `Get to the ${AGES[1]?.name}: ${saves()}`, () => game.age > 0],
         [() => `Get to the ${AGES[2]?.name}: ${saves()}`, () => game.age > 1],
         [() => 'Make somebody a cable layer', () => team(game).some(u => u.role === 'layer') || !!game.won],
-        [() => 'Wait until the first home is connected', () => ROUTES.some((_, i) => isConnected(game, i))],
+        [() => 'Wait until the first home is connected. To choose which one: tap your cable layer, then a home', () => ROUTES.some((_, i) => isConnected(game, i))],
         [() => `Get people online: ${online(game)} of ${ONLINE.wins}. They need a desktop, and cable to their home`, () => !!game.won],
     ]
     let goalAt = 0
@@ -912,8 +925,8 @@ async function init() {
     const showHint = (time: number) => {
         if (time - hinted < 0.08) return
         hinted = time
-        const p = over, mine = p && !placing ? view.onMine(game, p.x, p.y) : undefined, role = p && mine === undefined && !placing && !isNobody() ? roleAt(p) : undefined, who = p && mine === undefined && !role && !placing ? view.onNeighbour(p.x, p.y) : -1
-        const text = mine !== undefined ? view.selected.has(mine) ? '' : `Click: select ${mine === 'you' ? 'yourself' : nameOf(mine)}` : role ? `Click: be a ${small(ROLES[role].name)}` : who >= 0 ? `Click: talk to ${NPCS[who].name}` : ''
+        const p = over, mine = p && !placing ? view.onMine(game, p.x, p.y) : undefined, work = p && mine === undefined && !placing && !isNobody() ? workAt(p) : undefined, who = p && mine === undefined && !work && !placing ? view.onNeighbour(p.x, p.y) : -1
+        const text = mine !== undefined ? view.selected.has(mine) ? '' : `Click: select ${mine === 'you' ? 'yourself' : nameOf(mine)}` : work ? `Click: ${small(work.says)}` : who >= 0 ? `Click: talk to ${NPCS[who].name}` : ''
         hint.hidden = !text
         canvas.style.cursor = placing ? 'crosshair' : text ? 'pointer' : 'default'
         if (!p || !text) return
@@ -964,6 +977,7 @@ async function init() {
         ['Select several', 'Drag a box around them, or click with shift', 'Press long, then drag a box'],
         ['Select nobody', 'Click on empty ground, or press Esc', 'Tap the same person again, or ✕ beside their name'],
         ['Give them a role', 'Click a picture at the bottom left. Or click the scrap heap, the office or a stand', 'Tap a picture at the bottom. Or tap the scrap heap, the office or a stand'],
+        ['Say where they work', 'Click a scrap heap or a stand. With a cable layer, click a home', 'Tap a scrap heap or a stand. With a cable layer, tap a home'],
         ['Send them somewhere', 'Right-click. On a trackpad tap with two fingers', 'Tap the ground'],
         ['Move the field', 'Two fingers on a trackpad. Or drag with the right mouse button, the arrow keys, or the map', 'Drag with a finger, or tap the map'],
         ['Zoom', 'Pinch on a trackpad, turn the mouse wheel, or + and −', 'Pinch'],

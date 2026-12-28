@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 import {
-    amount, AT_BED, atTable, blocked, BUILDINGS, count, counter, craftOf, createGame, DAY, doorOf, EACH, eyes, FIELD, findPath, GARAGE, GARDENS, HAS_TABLE, HEAPS, HOMES, HOUR, isA, isFound, isLow, knowsHeap, knowsPeople, LOT, MID, NPCS, OFFICE, PLACES, RESOURCES, ResourceId, sees, step, TABLES, total, waresOf, WORKERS,
+    amount, AT_BED, atTable, blocked, BUILDINGS, count, counter, craftOf, createGame, DAY, doorOf, EACH, eyes, FIELD, findPath, GARAGE, GARDENS, HAS_TABLE, HEAPS, HOMES, HOUR, isA, isFound, isLow, knowsHeap, knowsPeople, LOT, MID, NETS, newStand, NPCS, OFFICE, PLACES, RESOURCES, ResourceId, sees, step, TABLES, total, waresOf, WORKERS,
 } from '../../examples/_age-of-internet/sim'
 
 describe('Age of Internet: the field with everybody', () => {
@@ -58,6 +58,36 @@ describe('Age of Internet: the field with everybody', () => {
         step(g, [{type: 'buy', what: 'stand', x: 74120, y: 27776}])
         for (let i = 0; i < 5 * HOUR; i++) step(g)
         expect([g.stands[0].done, g.today.got > 4, (g.today.made.computer ?? 0) > 4, g.today.deals > 1]).toEqual([true, true, true, true])
+    })
+
+    it('you say where they work: at which scrap heap, at which home first, and at which stand', () => {
+        const g = createGame(1, 'alone'), [, w, , seller] = g.workers, n = (k: number) => count(g.places.heap.slice(k * EACH, (k + 1) * EACH)), home = HEAPS.length - 1, other = 0
+        g.seen.fill(true)
+        g.places.parts.fill(undefined)
+        g.workers.forEach(o => o.role = undefined)
+        // not the nearest one
+        step(g, [{type: 'role', role: 'collector', who: w.id, at: other}])
+        while (count(g.places.parts) < 1 && g.tick < DAY) step(g)
+        expect([n(other) < EACH, n(home)]).toEqual([true, EACH])
+        // when it is empty they go on at the nearest
+        g.places.heap.fill(undefined, other * EACH, (other + 1) * EACH)
+        for (let i = 0; i < 2 * HOUR; i++) step(g)
+        expect(n(home)).toBeLessThan(EACH)
+        // the longest way of all, and not the shortest
+        const {routes} = NETS[0], far_ = routes.reduce((a, o, i) => o.wires.length > routes[a].wires.length ? i : a, 0)
+        g.age = 2
+        g.places.cables.fill('cable')
+        step(g, [{type: 'role', role: 'layer', who: w.id, at: far_}])
+        for (let i = 0; i < DAY && g.wires.filter(Boolean).length < 6; i++) step(g)
+        expect(g.wires.flatMap((is, i) => is ? [i] : []).every(i => routes[far_].wires.includes(i))).toBe(true)
+        // a stand has one seller: who had it before looks for another one
+        g.stands = [{...newStand(74120, 27776), done: true}, {...newStand(115000, 63000), done: true}]
+        step(g, [{type: 'role', role: 'seller', who: seller.id}])
+        expect(seller.at).toBe(0)
+        step(g, [{type: 'role', role: 'seller', who: w.id, at: 0}])
+        expect([w.at, seller.at]).toEqual([0, 1])
+        step(g, [{type: 'role', role: 'seller', who: w.id, at: 1}])
+        expect([w.at, seller.at]).toEqual([1, 0])
     })
 
     it('a family shares its food: who has nothing takes from the others at home', () => {
