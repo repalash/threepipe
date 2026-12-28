@@ -12,7 +12,7 @@ import {type AiLevel, type Box, type Building, type GameEvent, type Life, lineTi
 
 export type What = 'wood' | 'food' | 'stone' | 'ore'
 export const WHATS: What[] = ['food', 'wood', 'stone', 'ore']
-export type Doing = 'stand' | 'walk' | 'gather' | 'mime' | 'build' | 'hunt' | 'fight'
+export type Doing = 'stand' | 'walk' | 'gather' | 'build' | 'hunt' | 'fight'
 /** who there is, by their items */
 export type Kind = 'villager' | 'scout' | Soldier
 export type Soldier = 'axe-fighter' | 'spear-fighter' | 'archer' | 'rider' | 'battering-ram' | 'stone-thrower'
@@ -371,7 +371,9 @@ export class Match {
     pickHouse(id: number, all: number[] = [id]) { const h = this.state.houses.find(o => o.id === id); if (!this._on('picking-rule') || !h) return; Object.assign(this.state, {picked: [], pickedHouse: id, pickedHouses: all, townPicked: h.type === 'hall', looked: null}) }
     /** only looked at: nobody to tell anything */
     look(at: State['looked']) { if (!this._on('picking-rule')) return; this.pick([]); this.state.looked = at }
-    /** all with nothing to do, or the next one of them */
+    /** where one is being attacked right now, or null */
+    get attacked(): {x: number, z: number} | null { const w = this.world, p = w.players[0], at = p.lastAttackAt; return at && w.time - p.lastAttacked < 6 && !this.state.over ? {x: at[0] - this._half, z: at[1] - this._half} : null }
+    /** all with nothing to do */
     get idle() { return this.state.people.filter(p => p.idle && p.kind === 'villager') }
     get chosen() { return this.state.people.filter(p => this.state.picked.includes(p.id)) }
     /** sending-rule 1: to a place, each to a spot of their own beside the others; `attack`: soldiers fight what they meet on the way; `queue`: after what they do now */
@@ -615,6 +617,7 @@ export class Match {
             for (const e of w.events.splice(0)) { this._heard(e); this.heard(e, v => v - this._half) }
             this.state.fallen = this.state.fallen.filter(f => w.time - f.hitAt < 5)
         }
+        this._lacks()
         this._show(dt)
     }
     private _placeOf(id: number): [number, number] | [] { const b = this.world.buildings.get(id); return b ? [b.x - this._half, b.z - this._half] : [] }
@@ -627,7 +630,8 @@ export class Match {
         else if (e.e === 'destroyed' && e.owner === 0 && this.world.players[0].alive) {
             if (!this._mine) this.tell(`The ${this.nameOf(e.type)} has fallen.`, 'alert', e.x - this._half, e.z - this._half)
             this._mine = false
-        } else if (e.e === 'none' && this._mineIs(e.id)) this.tell(`There is no more ${e.res} near.`)
+        // (who finds work by himself is not reported: it was a message every few seconds)
+        } else if (e.e === 'none' && this._mineIs(e.id) && !this._on('wandering-rule')) this.tell(`There is no more ${e.res} near.`)
         else if (e.e === 'built' && !e.owner) this.tell(`The ${this.nameOf(e.type)} is finished.`, 'good', ...this._placeOf(e.id))
         else if (e.e === 'victory' || e.e === 'defeated' && e.owner === 0) { if (!this.state.over) { const won = e.e === 'victory' && e.owner === 0; this.state.over = {won, how: this._yielded ? 'resigned' : e.e === 'victory' ? e.how : 'conquest', at: this.world.time}; this.tell(won ? 'You have won.' : 'Your town has fallen.') } } else if (e.e === 'defeated') this.tell(`${this.world.players[e.owner].name} has fallen.`)
         else if (e.e === 'resigned' && e.owner) this.tell(`${this.world.players[e.owner].name} gives up.`)
@@ -637,9 +641,22 @@ export class Match {
             this.tell(e.owner ? `${this.world.players[e.owner].name} has lit a spire!` : peace ? 'The lantern spire burns: the town celebrates!' : 'Your spire is lit.', e.owner ? 'alert' : 'good', ...this._placeOf(e.id))
         } else if (e.e === 'age' && e.owner) this.tell(`${this.world.players[e.owner].name} has reached the ${AGES[e.age]} age.`)
         else if (e.e === 'age') { this._agedAt = this.world.time; this.tell(`The ${AGES[e.age]} age has begun.`, 'good') } else if (e.e === 'researched' && !e.owner) this.tell(`Learned: ${TECH_OF[e.tech].replace(/-technology$/, '').replace(/-/g, ' ')}.`, 'good')
-        else if (e.e === 'fallow' && !e.owner) this.tell('A field is empty: not enough wood to sow.')
+        else if (e.e === 'fallow' && !e.owner && this.world.time - this._fallow > 90 && (this._fallow = this.world.time)) this.tell('A field is empty: not enough wood to sow.')
         else if (e.e === 'blocked' && this._mineIs(e.id)) this.tell('There is no way there.')
         else if (e.e === 'full' && this._mineIs(e.id)) this.tell(this._hall ? 'Their hands are full, and they do not know where to bring it: the Delivery rule is in scratch.' : 'Hands full: no town centre.')
+    }
+    private _fallow = -999
+    private _lack = 60
+    /** stone or ore runs out and none is known: said, with what helps, every few minutes */
+    private _lacks() {
+        const s = this.state, w = this.world
+        if (w.time < this._lack || s.over || !this._hall) return
+        this._lack = w.time + 20
+        for (const r of ['stone', 'ore'] as const) if (s.stock[r] < 60 && !s.sources.some(o => o.what === r && o.left > 0 && this.seen(o.x, o.z))) {
+            this.tell(`No ${r} is known: explore${s.houses.some(h => h.type === 'market' && h.done) ? ', or trade at the market' : ', or build a market'}.`)
+            this._lack = w.time + 240
+            return
+        }
     }
     private _mineIs(id: number) { return this.world.units.get(id)?.owner === 0 }
     private _yielded = false
@@ -714,18 +731,19 @@ export class Match {
             const by = Math.atan2(Math.sin(u.angle - p.angle), Math.cos(u.angle - p.angle))
             p.angle += Math.max(-dt * 7, Math.min(dt * 7, by))
             const o = u.order, to = o?.kind === 'gather' ? o : o?.kind === 'drop' && u.queue[0]?.kind === 'gather' ? u.queue[0] : null, source = to && this._byId.get(to.target!)
-            p.doing = u.anim === 'walk' || u.anim === 'carry' ? 'walk' : u.anim === 'gather' ? 'gather' : u.anim === 'build' ? 'build' : u.anim === 'attack' ? u.type === 'folk' ? 'hunt' : 'fight' : u.mime ? 'mime' : 'stand'
+            p.doing = u.anim === 'walk' || u.anim === 'carry' ? 'walk' : u.anim === 'gather' ? 'gather' : u.anim === 'build' ? 'build' : u.anim === 'attack' ? u.type === 'folk' ? 'hunt' : 'fight' : 'stand'
             p.why = w.whyOf(u)
             p.job = source ? {source: source.id, what: source.what} : p.why.startsWith('sending-rule') ? 'stay' : null
             p.carrying = u.carry && whole(u.carryN) > 0 ? {what: u.carry, amount: whole(u.carryN)} : null
-            p.idle = !o && u.why !== 'sending-rule.2' || !!o?.why?.startsWith('wandering')
+            // (looking round for work is not idle yet)
+            p.idle = !o && u.why !== 'sending-rule.2' && u.why !== 'wandering-rule.1' || !!o?.why?.startsWith('wandering')
             p.at = this._houseOf(u)
             p.health = u.hp / w.maxHp(u)
             p.hitAt = u.hitAt
             p.since = s.time - u.animAt
             p.age = w.players[u.owner].age
             if (u.inside !== undefined) { p.idle = false; p.why = 'sheltering-rule.2'; p.doing = 'stand' }
-            p.work = p.doing === 'build' ? 'build' : p.doing === 'hunt' ? 'hunt' : p.doing === 'gather' && u.gatherType ? TOOL_OF[u.gatherType] ?? null : u.mime ?? null
+            p.work = p.doing === 'build' ? 'build' : p.doing === 'hunt' ? 'hunt' : p.doing === 'gather' && u.gatherType ? TOOL_OF[u.gatherType] ?? null : null
             if (foe) foes.push(p); else people.push(p)
         }
         if (people.length + foes.length < this._people.size) for (const id of [...this._people.keys()]) if (!w.units.has(id)) this._people.delete(id)

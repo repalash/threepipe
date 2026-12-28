@@ -78,7 +78,7 @@ describe('the opponent plays (opponent-rule)', () => {
     /** played on against one who does nothing, and whose town centre cannot fall: when it reached its second age, when its waves went, how many they were */
     const watch = (kind: 'vale' | 'highlands', seed: number, level: AiLevel, minutes: number) => {
         const {p} = war(kind, seed, level, null), w = p.world, hall = [...w.buildings.values()].find(b => b.owner === 0)!, waves: [number, number][] = [], state = (w.ais[0] as {state: AiState}).state, many = () => [...w.units.values()].filter(u => u.owner === 1).length
-        let age = 99, was = false, half = 0
+        let age = 99, was = false, half = 0, peak = 0
         for (let k = 1; k <= minutes * 60; k++) {
             w.run(0.9)
             p.step(0.1)
@@ -87,16 +87,23 @@ describe('the opponent plays (opponent-rule)', () => {
             if (state.attacking && !was) waves.push([w.time / 60, state.waveIds.length])
             was = state.attacking
             if (k === minutes * 30) half = many()
+            peak = Math.max(peak, many())
         }
-        return {age, waves, half, end: many()}
+        return {age, waves, half, peak, end: many()}
     }
+    // (on one land the outlaws can take most of it: how it stands in the end counts over several)
+    test('eight lands: after twenty minutes it has more than 25 people, on the average', () => {
+        const ends = (['vale', 'highlands'] as const).flatMap(k => [1, 2, 3, 4].map(n => watch(k, n, 'normal', 20).end))
+        expect(ends.reduce((a, b) => a + b, 0) / ends.length, ends.join(' ')).toBeGreaterThan(25)
+    }, 90_000)
     test.each([['vale', 3], ['vale', 7], ['highlands', 3], ['highlands', 11]] as const)('%s %i: it grows, comes when its level says, the hard one first and with the most', (kind, seed) => {
         const easy = watch(kind, seed, 'easy', 20), normal = watch(kind, seed, 'normal', 20), hard = watch(kind, seed, 'hard', 20)
-        for (const o of [easy, normal, hard]) { expect(o.age).toBeLessThan(20); expect(o.end).toBeGreaterThan(14) }
+        for (const o of [easy, normal, hard]) { expect(o.age).toBeLessThan(20); expect(o.peak).toBeGreaterThan(17) }
         expect(normal.waves[0][0]).toBeGreaterThan(8)
         expect(normal.waves[0][0]).toBeLessThan(14)
-        expect(easy.waves[0][0]).toBeGreaterThan(normal.waves[0][0] + 2)
-        expect(easy.waves[0][1]).toBeLessThan(normal.waves[0][1] + 1)
+        // (the easy one may be too poor to come at all: PLAYTEST.md, 2.10)
+        expect(easy.waves[0]?.[0] ?? 99).toBeGreaterThan(normal.waves[0][0] + 2)
+        expect(easy.waves[0]?.[1] ?? 0).toBeLessThan(normal.waves[0][1] + 1)
         expect(hard.waves[0][0]).toBeLessThan(normal.waves[0][0])
         expect(hard.waves[0][1]).toBeGreaterThan(normal.waves[0][1])
     }, 60_000)

@@ -183,7 +183,12 @@ export class Game {
         this._kept = kept
         this._start = ''
         // (the page may ask for it to be put together anew meanwhile: until it has begun)
-        while (!this._start) await this.sync(true)
+        const all = (async() => { while (!this._start) await this.sync(true) })()
+        // (one can play once the land and one's own town centre stand; the rest comes meanwhile)
+        let over = false
+        const stands = async() => { while (!over && !(this._start && (!this.has('town-centre') || this._things.get('town-centre')?.children[0]?.children.length))) await new Promise(r => setTimeout(r, 50)) }
+        try { await Promise.race([all, stands()]) } finally { over = true }
+        all.catch(e => console.error(e))
     }
     /** the land's things once the player changed some of them (the sandbox): all of them, and which stand; what an opened game says of it */
     private _mine: {given: Given[], stands: number[]} | null = null

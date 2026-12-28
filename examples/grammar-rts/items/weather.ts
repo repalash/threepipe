@@ -41,15 +41,15 @@ export class Weather {
     }
 
     /** A moment on (`on`: which of the movements there are; `goes`: time passes). Whether anything of it is to be seen moving */
-    step(dt: number, on: (id: string) => boolean, goes: boolean, goal: {x: number, z: number, dist: number}, lamps: () => [number, number, number, number][]): boolean {
+    step(dt: number, on: (id: string) => boolean, goes: number, goal: {x: number, z: number, dist: number}, lamps: () => [number, number, number, number][]): boolean {
         const t = this._table, f = this._field, day = on('day-movement'), year = on('year-movement'), wind = on('wind-movement') && !calm()
         this.hands()
         const begins = [day ? t.number('day-movement', 'hour') : 11, year ? t.number('year-movement', 'season') : 1.6], by = begins.join()
         let hour = this._hour, season = this._season
         if (by !== this._begun) { this._begun = by; [hour, season] = begins; this._lampsAt = 0 } else if (goes) {
             const long = day ? t.number('day-movement', 'length') : 0, whole = year ? t.number('year-movement', 'length') : 0
-            if (long) hour += dt * 24 / 60 / long * (hour > 20 || hour < 4.5 ? NIGHT : 1)
-            if (whole) season += dt * 4 / 60 / whole
+            if (long) hour += goes * 24 / 60 / long * (hour > 20 || hour < 4.5 ? NIGHT : 1)
+            if (whole) season += goes * 4 / 60 / whole
         }
         const now = by !== this._last, near = Math.abs(hour - f.time.hour) < 0.012 && Math.abs(season - f.time.season) < 0.0005
         this._last = by

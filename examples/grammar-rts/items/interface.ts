@@ -79,14 +79,14 @@ export interface Action {key: string, icon: string, label: string, cost?: Cost, 
 
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', html = ''): HTMLElementTagNameMap[K] => { const e = document.createElement(tag); if (cls) e.className = cls; e.innerHTML = html; return e }
 const SIGN: Record<Kind, string> = {'villager': 'folk', 'scout': 'pathfinder', 'axe-fighter': 'hewer', 'spear-fighter': 'pikeward', 'archer': 'yewbow', 'rider': 'outrider', 'battering-ram': 'gatebreaker', 'stone-thrower': 'stonecaster'}
-const DOES: Record<string, string> = {stand: 'Standing', walk: 'Walking', mime: 'Busy with nothing much', gather: 'Gathering', build: 'Building', hunt: 'Hunting', fight: 'Fighting'}
+const DOES: Record<string, string> = {stand: 'Standing', walk: 'Walking', gather: 'Gathering', build: 'Building', hunt: 'Hunting', fight: 'Fighting'}
 const GIVES: Record<Source['kind'], [name: string, sign: string]> = {tree: ['Tree', 'wood'], berry: ['Berry bush', 'food'], stone: ['Stone outcrop', 'stone'], ore: ['Ore outcrop', 'ore'], deer: ['Deer', 'food']}
 type Source = Match['state']['sources'][number]
 const high = (s: string) => s.charAt(0).toUpperCase() + s.slice(1), first = (t: string) => (/^.*?[.!?](\s|$)/.exec(t)?.[0] ?? t).trim()
 const clock = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`
 const priced = (c: Cost, stock?: Record<What, number>) => WHATS.filter(r => c[r]).map(r => `<span class="cost${stock && stock[r] < c[r]! ? ' short' : ''}">${icon(r)}${Math.ceil(c[r]!)}</span>`).join(' ')
 /** what one can build, on two pages: for the town, and for war */
-const TOWN: BuildingType[] = ['house', 'farm', 'granary', 'lumber', 'quarry', 'market', 'hall', 'wall', 'gate'], WAR: BuildingType[] = ['barracks', 'range', 'stable', 'workshop', 'smithy', 'tower', 'monument']
+const TOWN: BuildingType[] = ['house', 'farm', 'granary', 'lumber', 'quarry', 'market', 'hall', 'wall', 'gate', 'monument'], WAR: BuildingType[] = ['barracks', 'range', 'stable', 'workshop', 'smithy', 'tower']
 const SPEEDS = [0.5, 1, 1.5, 2, 3, 4, 8]
 
 /** what someone does, in words */
@@ -151,7 +151,7 @@ export class Interface {
         }
         this._float = {
             keys: button('g-hint', '', 'The controls (?)', '<kbd>?</kbd>', () => this.controls()),
-            idle: button('g-idle', 'idle', 'Villagers with nothing to do (.)', '<b>0</b>', () => this._nextIdle()),
+            idle: button('g-idle', 'idle', 'All villagers with nothing to do (one by one: .)', '<b>0</b>', () => this._allIdle()),
             box: button('g-boxbtn', 'box', 'Draw a box to pick several', '', () => _around.boxing(!_around.boxing())),
             view: button('g-resetview', 'compass', 'The first turn and distance again', '', () => _around.straighten()),
             confirm: button('g-confirm', 'confirm', 'Build it here', '', () => _around.here()),
@@ -300,6 +300,14 @@ export class Interface {
     private _toAge() { const t = this._play.state.town; if (!t) return; this._play.pickTown(); this._around.look(t.x, t.z); this.draw() }
     /** the next age begins now, if it can */
     private _advance() { const w = this._play.way, h = this._play.state.houses.find(o => o.type === 'hall'); if (w?.ready && h) this._play.learn(h.id, w.tech); else this._toAge() }
+    /** all of them at once; the camera only moves when none of them is in the picture */
+    private _allIdle() {
+        const l = this._play.idle
+        if (!l.length) return
+        this._play.pick(l.map(p => p.id))
+        const seen = l.some(p => { const d = this._around.dot(p.x, 1, p.z); return d && d[0] > 0 && d[1] > 0 && d[0] < innerWidth && d[1] < innerHeight })
+        if (!seen) this._around.look(l[0].x, l[0].z)
+    }
     private _nextIdle() { const l = this._play.idle; if (!l.length) return; const now = l.findIndex(p => this._play.state.picked.includes(p.id)), p = l[now >= 0 ? (now + 1) % l.length : this._idle++ % l.length]; this._play.pick([p.id]); this._around.look(p.x, p.z) }
 
     // ── what is picked
@@ -312,7 +320,12 @@ export class Interface {
     }
     private _goal(): string {
         const w = this._play.way, s = this._play.state
-        if (!w) return ''
+        // (the last age: what is left to do is the spire)
+        if (!w) {
+            if (s.age < 3 || !this._play.kinds.includes('monument') || s.houses.some(h => h.type === 'monument')) return ''
+            const no = this._play.cannotBuild('monument'), name = high(this._play.nameOf('monument'))
+            return `<button class="goal${no ? '' : ' ready'}" data-goal="spire" title="${no ?? `Build the ${name.toLowerCase()}`}">${icon('monument')}<b>${name}</b>${priced(this._play.costOf('monument'), s.stock)}</button>`
+        }
         const name = this._table.get(AGE_ITEMS[w.next]).name, title = w.ready ? `On to the ${name.toLowerCase()} (U)` : w.queued ? `On the way to the ${name.toLowerCase()}` : `The ${name.toLowerCase()} needs ${this._missing().join('; ')}`
         return `<button class="goal${w.ready ? ' ready' : ''}" data-goal="${w.ready ? 'advance' : 'open'}" title="${title}">${icon('age')}${w.queued ? `<i class="bar"><i style="width:${Math.round(w.progress * 100)}%"></i></i>` : `<b>${name}</b>${priced(w.cost, s.stock)}<span class="cost${w.have < w.need ? ' short' : ''}">${icon('build')}${w.have}/${w.need}</span>`}</button>`
     }
@@ -349,7 +362,7 @@ export class Interface {
         else html = this._alone && !s.people.length ? one('folk', `<h3>Villager ${owner(0, null)}</h3>${health(0.8)}<small>20</small><p class="stats"><span>${icon('swords')}3</span><span>${icon('shield')}0/0</span><span>${icon('wood')}10</span></p>`) : this._goal()
         e.classList.toggle('empty', !html)
         if (!this._put(e, html)) return
-        for (const b of e.querySelectorAll<HTMLElement>('[data-goal]')) b.onclick = () => { if (b.dataset.goal === 'advance') this._advance(); else this._toAge(); this.draw() }
+        for (const b of e.querySelectorAll<HTMLElement>('[data-goal]')) b.onclick = () => { if (b.dataset.goal === 'spire') { if (!this._play.cannotBuild('monument')) this._around.place('monument') } else if (b.dataset.goal === 'advance') this._advance(); else this._toAge(); this.draw() }
         for (const b of e.querySelectorAll<HTMLElement>('.grp')) b.onclick = () => { if (b.dataset.k) { play.pick(play.chosen.filter(p => p.kind === b.dataset.k).map(p => p.id)); this.draw() } }
         for (const b of e.querySelectorAll<HTMLElement>('[data-q]')) b.onclick = () => { if (s.pickedHouse !== null) play.takeBack(s.pickedHouse, Number(b.dataset.q)); this.draw() }
     }
@@ -397,7 +410,7 @@ export class Interface {
         }
         // nothing picked: the town at a glance
         const idle = play.idle, army = s.people.filter(p => isSoldier(p.kind)), sites = s.houses.filter(o => !o.done), t = s.town
-        out.push({key: '', icon: 'idle', label: `With nothing to do: ${idle.length}`, count: idle.length || undefined, enabled: idle.length > 0, reason: idle.length ? null : 'Everybody is at work', run: () => this._nextIdle()},
+        out.push({key: '', icon: 'idle', label: `With nothing to do: ${idle.length}`, count: idle.length || undefined, enabled: idle.length > 0, reason: idle.length ? null : 'Everybody is at work', run: () => this._allIdle()},
             {key: '', icon: 'army', label: `Your soldiers: ${army.length}`, says: 'All of them are picked.', count: army.length || undefined, enabled: army.length > 0, reason: army.length ? null : 'There are none yet: a training yard trains them', run: () => { play.pick(army.map(p => p.id)); a.look(army.reduce((k, p) => k + p.x, 0) / army.length, army.reduce((k, p) => k + p.z, 0) / army.length) }},
             {key: 'h', icon: 'hall', label: 'The town centre', enabled: !!t, reason: t ? null : 'There is none', run: () => this._toAge()},
             {key: '', icon: 'sites', label: sites.length ? `Being built: ${sites.slice(0, 4).map(o => `${play.nameOf(o.type)} ${Math.round(o.progress * 100)}%`).join(', ')}` : 'Nothing is being built', count: sites.length || undefined, enabled: sites.length > 0, run: () => { const o = sites[this._idle++ % sites.length]; play.pickHouse(o.id); a.look(o.x, o.z) }}, ...this._horn(''))
@@ -488,7 +501,14 @@ export class Interface {
     /** what stays as long as it is so: no town centre, a spire that burns */
     private _says() {
         const s = this._play.state, box = this._of.get('message-panel')!, text = s.over ? '' : s.homeless !== null ? `No town centre: ${clock(s.homeless)}` : s.lit ? `${s.lit.owner ? `Spire of ${s.rivals.find(r => r.id === s.lit!.owner)?.name}` : 'Your spire'}: ${clock(s.lit.left)}` : ''
-        let e = box.querySelector<HTMLElement>('.stays')
+        let e = box.querySelector<HTMLElement>('.stays:not(.attack)')
+        // (an attack, for as long as it goes on: a press looks there)
+        const hit = this._play.attacked
+        let f = box.querySelector<HTMLElement>('.attack')
+        if (!hit) f?.remove(); else {
+            if (!f) { box.append(f = make('div', 'notice alert stays go attack')); f.textContent = 'Under attack ›' }
+            f.onclick = () => this._around.look(hit.x, hit.z)
+        }
         if (!text) { e?.remove(); return }
         if (!e) box.append(e = make('div', 'notice alert stays'))
         if (e.textContent !== text) e.textContent = text

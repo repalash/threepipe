@@ -1,4 +1,4 @@
-import {BoxGeometry, BufferGeometry, type Camera, IcosahedronGeometry, InstancedMesh, type Material, Matrix4, Mesh, Object3D, type PhysicalMaterial, PlaneGeometry, Quaternion, UnlitMaterial, Vector3} from 'threepipe'
+import {BoxGeometry, BufferGeometry, type Camera, CanvasTexture, IcosahedronGeometry, InstancedMesh, type Material, Matrix4, Mesh, Object3D, type PhysicalMaterial, PlaneGeometry, Quaternion, SRGBColorSpace, UnlitMaterial, Vector3} from 'threepipe'
 import type {House, Match, Person} from '../play/match.js'
 import {joined, type Piece, pieces} from './buildings.js'
 import {paint} from './general.js'
@@ -19,6 +19,20 @@ const X = new Vector3(1, 0, 0), m4 = new Matrix4(), q = new Quaternion(), v = ne
 const ease = (t: number) => t * t * (3 - 2 * t)
 const MOST = 160
 
+/** the mark of who has nothing to do */
+function sleeps() {
+    const c = document.createElement('canvas'), g = c.getContext('2d', {willReadFrequently: true})!
+    c.width = c.height = 64
+    g.lineJoin = 'round'
+    g.lineWidth = 9
+    g.strokeStyle = '#1c2038'
+    g.fillStyle = '#ffd34d'
+    for (const [size, x, y] of [[44, 4, 58], [30, 34, 30]]) { g.font = `900 ${size}px sans-serif`; g.strokeText('z', x, y); g.fillText('z', x, y) }
+    const t = new CanvasTexture(c)
+    t.colorSpace = SRGBColorSpace
+    return t
+}
+
 export class Fight {
     readonly root = new Object3D()
     private _arrows: InstancedMesh
@@ -26,6 +40,7 @@ export class Fight {
     private _back: InstancedMesh
     private _bar: InstancedMesh
     private _low: InstancedMesh
+    private _idle: InstancedMesh
     private _engines = new Map<string, Engine | Promise<Engine>>()
     private _shown = new Map<number, {key: string, root: Object3D, parts: Object3D[]}>()
 
@@ -46,6 +61,10 @@ export class Fight {
         this._stones = many(new IcosahedronGeometry(0.34, 1), paint('Boulders', {kind: KIND.painted, clean: '#aaa4b8'}), true)
         const bars = [flat('#1c2038', 900), flat('#55d66b', 901), flat('#ff5a4a', 901)].map(([g, m, order]) => { const o = many(g, m, false); o.renderOrder = order; return o })
         ;[this._back, this._bar, this._low] = bars
+        const m = new UnlitMaterial({map: sleeps(), depthTest: false, transparent: true}) as unknown as Material
+        m.userData.disposeOnIdle = false
+        this._idle = many(new PlaneGeometry(1, 1), m, false)
+        this._idle.renderOrder = 902
     }
 
     /** Everything as it is now; whether there was anything */
@@ -75,6 +94,15 @@ export class Fight {
         }
         for (const p of [...people, ...foes]) if (p.why !== 'sheltering-rule.2' && (picked.includes(p.id) || p.health < 0.999 && (time - p.hitAt < 7 || p.foe))) put(p.x, height(p.x, p.z) + (p.kind === 'rider' || p.kind === 'scout' ? 3.1 : 2.3), p.z, 0.9, p.health)
         for (const h of houses) if (h.done && (h.id === house || h.health < 0.995 && time - h.hitAt < 7)) put(h.x, height(h.x, h.z) + (h.type === 'hall' ? 13 : h.type === 'wall' ? 3.2 : 7), h.z, h.type === 'wall' ? 1.4 : 3.4, h.health)
+        // over who waits for something to do
+        let waits = 0
+        for (const p of people) if (p.idle && p.kind === 'villager' && p.doing === 'stand' && waits < MOST) {
+            const at = new Vector3(p.x, height(p.x, p.z) + 2.75 + Math.sin(time * 2 + p.id) * 0.08, p.z), k = Math.max(1, at.distanceTo(far) / 45) * 0.8
+            this._idle.setMatrixAt(waits++, m4.compose(at, turn, new Vector3(k, k, 1)))
+        }
+        this._idle.count = waits
+        this._idle.visible = waits > 0
+        this._idle.instanceMatrix.needsUpdate = true
         for (const [k, m] of [this._back, this._bar, this._low].entries()) { m.count = n[k]; m.visible = n[k] > 0; m.instanceMatrix.needsUpdate = true }
     }
 

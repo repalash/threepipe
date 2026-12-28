@@ -6,7 +6,7 @@ import {describe, expect, test} from 'vitest'
 import {AGE_ITEMS, BUILT, ITEM_OF, type Kind, Match, type Soldier, TECH_OF, type RuleId, type Source, type Standing} from '../../../examples/grammar-rts/play/match.js'
 
 const NUM: Record<string, number> = {
-    'villager.speed': 2, 'scout.speed': 3.4, 'villager.sight': 14, 'scout.sight': 24, 'sight-rule.town': 26, 'wandering-rule.stands': 2, 'wandering-rule.strolls': 0.5, 'wandering-rule.wide': 8, 'patrol-rule.rests': 0.3, 'sending-rule.apart': 1, 'sending-rule.stay': 20,
+    'villager.speed': 2, 'scout.speed': 3.4, 'villager.sight': 14, 'scout.sight': 24, 'sight-rule.town': 26, 'wandering-rule.stands': 2, 'wandering-rule.reach': 30, 'wandering-rule.wide': 8, 'patrol-rule.rests': 0.3, 'sending-rule.apart': 1, 'sending-rule.stay': 20,
     'gathering-rule.carry': 5, 'gathering-rule.wood': 0.5, 'gathering-rule.food': 0.5, 'gathering-rule.stone': 1, 'gathering-rule.looks': 20, 'training-rule.villager': 50, 'training-rule.scout': 80, 'training-rule.villagerTime': 3, 'training-rule.scoutTime': 4, 'training-rule.queue': 2,
     'housing-rule.room': 6, 'starting-stock-rule.food': 200, 'starting-stock-rule.wood': 100, 'starting-stock-rule.stone': 0, 'starting-stock-rule.ore': 0, 'ore-outcrop.seconds': 0.8, 'deer.seconds': 0.5, 'farming-rule.seconds': 0.6, 'farming-rule.food': 30, 'farming-rule.seed': 40,
 }
@@ -27,10 +27,14 @@ const men = (p: Match) => p.state.people.filter(q => q.kind === 'villager')
 const one = (p: Match, id: number) => p.state.people.find(q => q.id === id)!
 
 describe('the rules of the new game', () => {
-    test('wandering: they stand, stroll and act out work, and say which step it is; without the rule they stand', () => {
+    test('wandering: with nothing to do they look round, find work, and wait with a mark where there is none; without the rule they stand', () => {
         const p = game(), seen = new Set<string>()
-        run(p, 60, () => p.state.people.forEach(q => { seen.add(q.why); expect(q.doing === 'mime').toBe(q.why === 'wandering-rule.3') }))
-        for (const w of ['wandering-rule.1', 'wandering-rule.2', 'wandering-rule.3', 'patrol-rule.1', 'patrol-rule.2']) expect([...seen]).toContain(w)
+        run(p, 60, () => p.state.people.forEach(q => { seen.add(q.why) }))
+        for (const w of ['wandering-rule.1', 'gathering-rule.2', 'delivery-rule.1', 'patrol-rule.1', 'patrol-rule.2']) expect([...seen]).toContain(w)
+        expect(p.world.players[0].stats.gathered.wood).toBeGreaterThan(0)
+        const none = game([], 2, [])
+        run(none, 30)
+        for (const q of men(none)) { expect(q.why).toBe('wandering-rule.3'); expect(q.idle).toBe(true); expect(Math.hypot(q.x, q.z)).toBeLessThan(20) }
         const still = game(['wandering-rule', 'patrol-rule']), at = still.state.people.map(q => [q.x, q.z])
         run(still, 20)
         expect(still.state.people.map(q => [q.x, q.z])).toEqual(at)
@@ -47,7 +51,7 @@ describe('the rules of the new game', () => {
         expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(0.6)
         expect(a.why).toBe('sending-rule.2')
         run(p, 25)
-        expect(one(p, 1).why).toMatch(/^wandering-rule/)
+        expect(one(p, 1).why).not.toMatch(/^sending-rule/)
     })
     test('told to stop, they stand where they are', () => {
         const p = game()
@@ -67,7 +71,14 @@ describe('the rules of the new game', () => {
         expect(p.state.sources.map(s => s.left)).toEqual([0, 0])
         expect(p.state.stock.wood).toBe(124)
         for (const w of ['gathering-rule.1', 'gathering-rule.2', 'gathering-rule.4', 'delivery-rule.1', 'delivery-rule.3']) expect([...whys]).toContain(w)
-        expect(p.state.said).toMatch(/no more wood/)
+        // (who finds work by himself does not report it; without that rule he does)
+        expect(p.state.said).not.toMatch(/no more wood/)
+        const q = game(['wandering-rule']), told: string[] = []
+        q.told = n => { told.push(n.text) }
+        q.pick([1])
+        q.gather(q.state.sources[0].id)
+        run(q, 120)
+        expect(told.join()).toMatch(/no more wood/)
     })
     test('bushes side by side on one square: each gives its own, and opens its ground when it is gone', () => {
         const p = game([], 3, [{...tree(8, -4, 4), what: 'food', kind: 'berry', wide: 1.7}, {...tree(8.9, -4.6, 4), what: 'food', kind: 'berry', wide: 1.7}])
@@ -326,7 +337,7 @@ describe('the rules of the new game', () => {
         expect(new Set(at.map(([x, z]) => Math.round(x / 2) + ',' + Math.round(z / 2))).size).toBeGreaterThan(5)
     })
     test('who has nothing to do is known', () => {
-        const p = game()
+        const p = game(['wandering-rule'])
         run(p, 10)
         expect(p.idle.length).toBe(2)
         p.pick([1])
@@ -392,7 +403,7 @@ describe('fighting', () => {
         expect(still.world.units.get(foe)!.hp).toBe(NUM['battering-ram.health'])
     })
     test('idle soldiers come when something of theirs is attacked near them, though they do not see it; not from too far', () => {
-        const comes = (help: number) => {
+        const helps = NUM['fighting-rule.help'], comes = (help: number) => {
             NUM['fighting-rule.help'] = help
             const p = game(['wandering-rule', 'patrol-rule', 'advancing-rule'], 0, [], [town([], {x0: -5, z0: 6, x1: 5, z1: 14})])
             put(p, 0, 'axe-fighter', -28, -18)
@@ -403,7 +414,7 @@ describe('fighting', () => {
             return Math.hypot(u.x - 64 - me.x, u.z - 64 - me.z) < 4 ? 'comes' : 'stays'
         }
         expect([comes(60), comes(10)]).toEqual(['comes', 'stays'])
-        NUM['fighting-rule.help'] = 45
+        NUM['fighting-rule.help'] = helps
     })
     test('foes are seen only where one looks', () => {
         const p = field()
@@ -616,5 +627,29 @@ describe('after the play test', () => {
         run(p, 2)
         expect(p.state.over).toBeNull()
         expect(p.state.time).toBeGreaterThan(t + 1.5)
+    })
+    test('who has nothing to do goes to a site left alone first, then to what there is least of; an order of the player comes first', () => {
+        const p = game(['advancing-rule'], 3, [tree(9, -6, 900), {...tree(-9, -6, 900), kind: 'stone', what: 'stone', item: 'stone-outcrop'}]), w = p.world
+        Object.assign(w.players[0].res, {food: 5000, wood: 5000, stone: 0, ore: 5000})
+        const b = w.placeBuilding(0, 'house', 19, 19, 0, false)!
+        run(p, 12)
+        const order = (id: number) => w.units.get(id)!.order
+        expect(men(p).filter(q => order(q.id)?.kind === 'build' && order(q.id)!.target === b.id)).toHaveLength(2)
+        expect(men(p).filter(q => q.job && q.job !== 'stay' && q.job.what === 'stone')).toHaveLength(1)
+        p.pick([1])
+        p.send(-20, -20)
+        run(p, 12)
+        expect(one(p, 1).why).toMatch(/^sending-rule/)
+    })
+    test('soldiers at the hall go where the town is attacked, far away too', () => {
+        const p = game(['wandering-rule', 'patrol-rule'], 1), w = p.world, h = w.placeBuilding(0, 'house', 50, 50, 0, true)!, u = w.spawnUnit(0, 'pikeward', 64, 60)
+        w.players[0].lastAttackAt = [h.x, h.z]
+        w.players[0].lastAttacked = w.time
+        const d = () => Math.hypot(u.x - h.x, u.z - h.z), was = d()
+        run(p, 1)
+        expect(p.attacked).toMatchObject({x: h.x - 64, z: h.z - 64})
+        run(p, 8)
+        expect(was).toBeGreaterThan(40)
+        expect(d()).toBeLessThan(was - 8)
     })
 })

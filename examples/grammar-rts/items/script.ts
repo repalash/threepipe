@@ -100,7 +100,7 @@ async function init() {
             // (in the game time goes; on a movement's own page only what one sets)
             const dt = Math.min(0.1, (now - weathered) / 1000), was = field.time.hour
             weathered = now
-            if (begun && !paperOn && weather.step(dt, id => game.has(id) && (inGame || ['world', 'gablecrown'].includes(at.id)) || at.id === id, inGame && !still && !game.paused, controls.goal, () => game.lamps())) { viewer.setDirty(); if (tick === undefined) pace.moved(now) }
+            if (begun && !paperOn && weather.step(dt, id => game.has(id) && (inGame || ['world', 'gablecrown'].includes(at.id)) || at.id === id, inGame && !still && !game.paused ? dt * game.speed : 0, controls.goal, () => game.lamps())) { viewer.setDirty(); if (tick === undefined) pace.moved(now) }
             if (was !== field.time.hour) looked = ''
             field.update()
         }

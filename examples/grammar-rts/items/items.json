@@ -5443,9 +5443,9 @@
    "from": "table",
    "says": "What villagers do when nobody has told them anything.",
    "steps": [
-    "They stand for about {stands} seconds.",
-    "Then, {strolls} of the times, they pick a spot before the town centre, within {wide} m, and stroll there.",
-    "The other times they act out some work for a few seconds. It is only for show: nothing is gathered."
+    "They look round for about {stands} seconds.",
+    "Then they find work within {reach} m: a site with fewer than two builders first, then what the town is shortest of, a field, bushes, trees, stone or ore. Never where an enemy stands.",
+    "With none to be found they wait before the town centre, within {wide} m, with a mark over them, and look again now and then."
    ],
    "settings": {
     "stands": {
@@ -5453,28 +5453,29 @@
      "min": 0.5,
      "max": 15,
      "step": 0.5,
-     "label": "How long they stand, about",
+     "label": "How long they look round, about",
      "unit": "s"
     },
-    "strolls": {
-     "value": 0.6,
-     "min": 0,
-     "max": 1,
-     "step": 0.05,
-     "label": "How often they stroll: a share"
+    "reach": {
+     "value": 45,
+     "min": 5,
+     "max": 150,
+     "step": 5,
+     "label": "How far they look for work",
+     "unit": "m"
     },
     "wide": {
      "value": 9,
      "min": 2,
      "max": 25,
      "step": 1,
-     "label": "How far they stray",
+     "label": "How far apart they wait",
      "unit": "m"
     }
    },
    "code": {
     "type": "Rule",
-    "is": "A toss each time they have nothing to do",
+    "is": "What is needed most of what is near, each time they have nothing to do",
     "file": "sim/world.ts"
    }
   },
@@ -12192,7 +12193,7 @@
     "Send soldiers to an enemy, or to one of their buildings: they go for it. With Attack (A) and a click they go somewhere and fight what they meet on the way.",
     "Each hits as often as its weapon allows, once in reach. A hit takes its strength less the armour, and at least one.",
     "Some are much stronger against some: spears against riders, riders against archers, archers against those on foot, axes against spears and buildings, engines against buildings only.",
-    "Soldiers with nothing to do go for enemies they see, and come when something of theirs is attacked within {help} m. Hit, they hit back. With no health left one falls."
+    "Soldiers with nothing to do go for enemies they see, and come when their town is attacked within {help} m, or one of theirs within 45 m. Hit, they hit back. With no health left one falls."
    ],
    "code": {
     "type": "Rule",
@@ -12202,9 +12203,9 @@
    },
    "settings": {
     "help": {
-     "value": 45,
+     "value": 120,
      "min": 0,
-     "max": 120,
+     "max": 300,
      "step": 5,
      "label": "They come to help from so far",
      "unit": "m"

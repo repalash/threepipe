@@ -95,7 +95,8 @@ describe('a town by itself', () => {
         expect(longest).toBeLessThan(20)
         // the outlaws came and were beaten
         if (raids) expect([p.world.players[0].stats.killed > 8, s.foes.length]).toEqual([true, 0])
-        expect(waited).toBeLessThan(60)
+        // (with outlaws about, nobody goes to one beside them)
+        expect(waited).toBeLessThan(raids ? 90 : 60)
     }, 60_000)
     test.each([['vale', 3], ['highlands', 12]] as const)('%s %i: who never trains a soldier is raided, not stuck: the outlaws go home, and the town grows on', (kind, seed) => {
         const p = town(kind, seed, true), hard = new Set<number>(), at: number[] = []

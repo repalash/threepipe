@@ -7,7 +7,7 @@ a mouse (1600 x 850). Largest town: 157 people, 83 buildings. Everything here wa
 
 | | What | Seen | Cause |
 |---|---|---|---|
-| 1.1 | The iPad drops the game's graphics and brings them back; since then trees have no leaves in any season, the stream is milky | caught once live, twice by its traces | memory: 276 pictures, up to 3.9 GB if all are on the card, 455 MB of shapes; pictures from GLB files (ImageBitmap) are lost for good then |
+| 1.1 | The iPad drops the game's graphics and brings them back; since then trees have no leaves in any season, the stream is milky | caught once live, twice by its traces | memory: 276 pictures, 1.19 GB on the card (first counted as 3.9 GB, the same ones several times; 0.24 GB after pass 1), 455 MB of shapes; pictures from GLB files (ImageBitmap) are lost for good then |
 | 1.2 | 9 frames a second on the iPad, at half sharpness | 105 to 110 ms a frame, 60 at scale .6 | everything a bit: grass 25 ms, ground 26, start things 18, town 11; not blur, not SSAO, not scripts (1.2 ms) |
 | 1.3 | Open meadow by the town: "Nobody has seen this place yet" | 14 to 21 of 482 places in view | unseen squares of 2 m inside known land; the mist smooths over them, the rule does not |
 | 1.4 | The Menu button lies over "slower", "stop" or "faster", by the width of the numbers: pressing faster opens the menu | Safari and Chrome | sticky in the bar |
@@ -27,6 +27,7 @@ a mouse (1600 x 850). Largest town: 157 people, 83 buildings. Everything here wa
 | 2.6 | Food without end (42,000), stone and ore stand still: none left in known land, only the market helps and nothing says so | 18 fields give 700 a minute |
 | 2.7 | After the last age no aim is shown; the spire is hidden on the "war" page | |
 | 2.8 | A site whose builder is called away stays unbuilt for good | two fields, over 30 min |
+| 2.10 | An easy opponent is often ruined by outlaws (it trains hardly any soldiers): then it never attacks | on 3 of 16 lands it has under 12 people after 20 min; the same before and after pass 3 |
 | 2.9 | Day and year do not follow the speed (4x) | 27 game minutes: 0.66 of a season in place of 2.25 |
 
 ## 3. Touch
@@ -73,3 +74,10 @@ iPad: page to hall 11 s, Continue 6 s, Load 8.4 s; the server's list of saves 2.
 Idle villagers find work by themselves, the nearest and most needed first; the player's orders come first; who is idle all the same stands still
 with a mark. The spire does not end a peaceful game: a celebration, then the town goes on. Order of the passes: memory and speed on the iPad;
 what blocks one; villagers and soldiers acting by themselves; touch; the look.
+
+## Done (2026-12-28, not all measured on the iPad yet)
+
+- Pass 1: 1.1 (pictures 1,008 to 237 MB, the page's own memory 976 to about 600 MB, lost graphics come back whole), 1.2 (three strengths of picture; to be measured on the iPad).
+- Pass 2: 1.3, 1.4, 1.5, 1.6 (a new game shows as soon as one's town centre stands), 1.7 (kept every minute and when the page is left).
+- Pass 3: 2.1, 2.2, 2.3 (all idle ones at once), 2.4, 2.5, 2.6 (said when no stone or ore is known; the food still grows without end), 2.7, 2.8, 2.9.
+- Open from these: 2.10, and food without end.

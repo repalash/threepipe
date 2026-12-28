@@ -169,7 +169,6 @@ export interface Unit {
     // with `Life`, while nobody has told it anything: the step it is at, until when, the work it acts out, the point of its round
     why?: string
     until?: number
-    mime?: string
     turn?: number
     /** an outlaw's: where it goes home to, and when */
     leaves?: [x: number, z: number, at: number]
@@ -1277,7 +1276,7 @@ export class World {
         u.stuckN = 0
         u.stuckT = 0
         u.slot = undefined
-        if (this.life) { u.why = undefined; u.mime = undefined; u.until = undefined }
+        if (this.life) { u.why = undefined; u.until = undefined }
         if (!o) { this._setAnim(u, 'idle'); u.idleSince = this.time }
         if (o?.kind === 'gather') {
             const t = this.entities.get(o.target!)
@@ -1295,6 +1294,8 @@ export class World {
         const o = u.queue.shift(), was = u.order
         this._setOrder(u, o ?? null)
         if (this.life && !o && was?.stay) this._stay(u, was.stay)
+        // (who came to wait goes on waiting there)
+        if (this.life && !o && was?.why === 'wandering-rule.3') { u.why = was.why; u.until = this.time + 6 }
     }
 
     /** it stays where it was told to go (sending-rule 2), then other rules may tell it something */
@@ -1576,26 +1577,61 @@ export class World {
         else if (this.life && !d.siegeOnly) {
             // (they do not see it from here, but something of theirs near is being attacked: they go there)
             const p = this.players[u.owner], at = p.lastAttackAt
-            if (at && this.time - p.lastAttacked < 3 && Math.hypot(at[0] - u.x, at[1] - u.z) < this.life.num('fighting-rule', 'help')) this._setOrder(u, {kind: 'move', x: at[0], z: at[1], attackMove: true})
+            if (at && this.time - p.lastAttacked < 3 && Math.hypot(at[0] - u.x, at[1] - u.z) < (this._atHome(u.owner, at[0], at[1]) ? this.life.num('fighting-rule', 'help') : 45)) this._setOrder(u, {kind: 'move', x: at[0], z: at[1], attackMove: true})
         }
     }
 
-    /** A villager nobody has told anything: stands, strolls, acts out some work (the Wandering rule) */
+    /** a place in or beside a player's town (a fight far out does not call the guards away from it) */
+    private _atHome(p: number, x: number, z: number): boolean {
+        for (const b of this.buildings.values()) if (b.owner === p && Math.hypot(b.x - x, b.z - z) < 18 + Math.max(b.w, b.h)) return true
+        return false
+    }
+    /** A villager nobody has told anything: looks round, finds work, or waits on the square (the Wandering rule) */
     private _wander(u: Unit) {
         const l = this.life!, r = () => this.rng.next(), at = u.why, until = u.until ?? 0
         if (at === 'sending-rule.2' && this.time < until) return
-        if (!l.on('wandering-rule')) { u.why = undefined; u.mime = undefined; return }
-        const stand = () => { u.why = 'wandering-rule.1'; u.mime = undefined; u.until = this.time + l.num('wandering-rule', 'stands') * (0.5 + r()) }
-        if (at !== 'wandering-rule.1' && at !== 'wandering-rule.3') return stand()
+        if (!l.on('wandering-rule')) { u.why = undefined; return }
+        if (at !== 'wandering-rule.1' && at !== 'wandering-rule.3') { u.why = 'wandering-rule.1'; u.until = this.time + l.num('wandering-rule', 'stands') * (0.5 + r()); return }
         if (this.time < until) return
-        if (at === 'wandering-rule.3') return stand()
-        if (r() < l.num('wandering-rule', 'strolls')) {
-            const wide = l.num('wandering-rule', 'wide'), x = l.yard.x + (r() - 0.5) * 2 * wide, z = l.yard.z + (r() - 0.5) * wide
-            return this._setOrder(u, {kind: 'move', x, z, why: 'wandering-rule.2'})
-        }
+        const o = this._task(u)
+        if (o) return this._setOrder(u, o)
+        const wide = l.num('wandering-rule', 'wide'), {x, z} = l.yard
+        if (at === 'wandering-rule.1' && Math.hypot(u.x - x, u.z - z) > wide * 1.5) return this._setOrder(u, {kind: 'move', x: x + (r() - 0.5) * 2 * wide, z: z + (r() - 0.5) * wide, why: 'wandering-rule.3'})
         u.why = 'wandering-rule.3'
-        u.mime = MIMES[Math.floor(r() * MIMES.length)]
-        u.until = this.time + 4 + r() * 5
+        u.until = this.time + 6 + r() * 4
+    }
+    /** What the town needs most of what is near: a site with too few builders, else what there is least of for how much is wanted */
+    private _task(u: Unit): Order | null {
+        const l = this.life!, p = this.players[u.owner], reach = l.num('wandering-rule', 'reach'), safe = (x: number, z: number) => !this.nearestEnemyUnit(u.owner, x, z, 16)
+        if (l.on('building-rule')) {
+            let site: Building | undefined, near = reach * 2
+            for (const b of this.buildings.values()) if (b.owner === u.owner && !b.done) {
+                let n = 0
+                for (const o of this.units.values()) if (o !== u && o.order?.kind === 'build' && o.order.target === b.id) n++
+                const d = Math.hypot(b.x - u.x, b.z - u.z) + n * 12
+                if (n < 2 && d < near && safe(b.x, b.z)) { near = d; site = b }
+            }
+            if (site) return {kind: 'build', target: site.id}
+        }
+        const at: Record<Res, number> = {food: 0, wood: 0, stone: 0, ore: 0}
+        for (const o of this.units.values()) if (o !== u && o.owner === u.owner && o.type === 'folk' && (o.order?.kind === 'gather' || o.order?.kind === 'drop') && o.gatherType) at[o.gatherType === 'farm' ? 'food' : NODE_RES[o.gatherType]]++
+        // (what the next age costs is wanted more)
+        const next = this.numbers.TECHS['age' + (p.age + 1) as TechId]?.cost ?? {}, WANT: Record<Res, number> = {food: 1, wood: 1, stone: 0.45, ore: 0.45}
+        const short = (k: Res) => (p.res[k] + at[k] * 60) / (WANT[k] * (p.res[k] < (next[k] ?? 0) ? 1.6 : 1))
+        for (const k of (Object.keys(WANT) as Res[]).sort((a, b) => short(a) - short(b))) {
+            let best: {id: number, d: number} | null = null
+            const maybe = (id: number, x: number, z: number, d: number) => { if (d < reach && d < (best?.d ?? Infinity) && safe(x, z)) best = {id, d} }
+            if (k === 'food' && l.on('farming-rule')) for (const b of this.buildings.values()) {
+                if (b.owner === u.owner && b.type === 'farm' && b.done && this.farmers(b, u) < this.farmWorkers(b) && (b.food > 0 || p.autoReseed && p.res.wood >= l.num('farming-rule', 'seed'))) maybe(b.id, b.x, b.z, Math.hypot(b.x - u.x, b.z - u.z))
+            }
+            if (l.on('gathering-rule')) for (const n of this.nodes.values()) {
+                if (NODE_RES[n.type] !== k || n.type === 'deer' || (n.noWay ?? 0) > this.time || !p.explored[n.tz * this.map.w + n.tx]) continue
+                const d = Math.hypot(n.x - u.x, n.z - u.z) + this.crowd(n, u) * 3
+                if (d < reach) maybe(n.id, n.x, n.z, d)
+            }
+            if (best) return {kind: 'gather', target: (best as {id: number}).id}
+        }
+        return null
     }
     /** A scout nobody has told anything: from point to point of its round, a rest at some (the Patrol rule) */
     private _patrol(u: Unit) {
@@ -2581,9 +2617,6 @@ export function faceRot(bx: number, bz: number, tx: number, tz: number): number 
     if (Math.abs(dx) > Math.abs(dz)) return dx > 0 ? 1 : 3
     return dz < 0 ? 0 : 2
 }
-
-/** the works a villager acts out with nothing to do (`Life`): field/people.ts has their movements */
-const MIMES = ['chop', 'mine', 'build', 'hoe', 'pick']
 
 const cellKey = (x: number, z: number) => Math.floor(z / SPATIAL) * 4096 + Math.floor(x / SPATIAL)
 
