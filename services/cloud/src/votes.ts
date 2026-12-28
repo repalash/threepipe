@@ -4,7 +4,7 @@ import {base64url, CloudEnv, hex, hmacSha256, jsonBody, logError, randomCode, re
 import {CATALOG_TAG, purgeCache} from './cache'
 import {assertScope, isStaff, requireUser} from './auth'
 import {VOTES_DAILY} from './limits'
-import {AssetFacts, crowdOf, featuresOf, fitLooks, heldOutAccuracy, liking, rankOf, round, SET_MIN, setsOf, SetVote, Use, usefulness, Vote, Winner, WINNERS} from './ranking'
+import {AssetFacts, crowdOf, featuresOf, fitLooks, heldOutAccuracy, liking, rankOf, round, SET_MIN, setsOf, SetVote, spread, Use, usefulness, Vote, Winner, WINNERS} from './ranking'
 
 /**
  * Votes on the catalog's assets, two at a time, and the ranking made of them and of the assets' use (the model:
@@ -254,7 +254,7 @@ export function voteRoutes(app: Hono<CloudEnv>) {
             db.prepare(votedSql).bind(voter),
         ])
         if (known.results[0].n !== keys.length) throw new HTTPException(400, {message: 'game: not a game of threepipe that uses these assets'})
-        if (count.results[0].n + keys.length > VOTES_DAILY[who]) return c.json({counted: false}, 200, noStore)
+        if (count.results[0].n + keys.length - 1 > VOTES_DAILY[who]) return c.json({counted: false}, 200, noStore)
         await db.batch(keys.filter(k => k !== picked).flatMap(k => [
             db.prepare('DELETE FROM threepipe_asset_votes WHERE voter = ?1 AND ((asset_a = ?2 AND asset_b = ?3) OR (asset_a = ?3 AND asset_b = ?2))').bind(voter, picked, k),
             db.prepare('INSERT INTO threepipe_asset_votes (id, voter, who, asset_a, asset_b, winner, origin) VALUES (?, ?, ?, ?, ?, \'a\', ?)').bind(randomCode(16), voter, who, picked, k, `game:${game}`),
@@ -285,7 +285,7 @@ export async function scoreCatalog(env: CloudflareBindings): Promise<{votes: num
     }
     const use = new Map((await db.prepare(`SELECT d.asset, SUM(seen) AS seen, SUM(live) AS live, SUM(downloads) AS downloads, SUM(copies) AS copies, SUM(shares) AS shares, SUM(likes) AS likes, SUM(plays) AS plays, SUM(quits) AS quits,
             SUM(play_seconds) AS play_seconds, SUM(again) AS again, SUM(not_again) AS not_again,
-            SUM(link_hits) AS link_hits, SUM(script_hits) AS script_hits, (SELECT COUNT(*) FROM threepipe_asset_domains o WHERE o.asset = d.asset) AS sites
+            SUM(link_hits) AS link_hits, SUM(script_hits) AS script_hits, (SELECT COUNT(*) FROM threepipe_asset_domains o WHERE o.asset = d.asset AND o.last_day > o.first_day AND o.last_day >= date('now', '-90 days')) AS sites
         FROM threepipe_asset_daily d WHERE day >= date('now', '-90 days') GROUP BY d.asset`).all<Use & {asset: string}>()).results.map(r => [r.asset, r]))
     const setVotes = (await db.prepare('SELECT kind, set_a AS a, set_b AS b, winner, who FROM threepipe_set_votes ORDER BY rowid DESC LIMIT ?').bind(VOTES_USED).all<SetVote & {kind: string}>()).results
     const kinds = (await db.prepare('SELECT DISTINCT kind FROM threepipe_assets').all<{kind: string}>()).results
@@ -298,10 +298,10 @@ export async function scoreCatalog(env: CloudflareBindings): Promise<{votes: num
     }
     const result = {votes: votes.length, assets: 0, ranked: 0, accuracy: {} as Record<string, number>}
     for (const {kind} of kinds) {
-        const facts: (AssetFacts & {rank: number})[] = []
+        const facts: (AssetFacts & {rank: number, created: string})[] = []
         for (let after = '';;) {
-            const page = (await db.prepare(`SELECT key, source, tags, triangles, size, video_url IS NOT NULL AS video, rank FROM threepipe_assets
-                WHERE kind = ? AND status = 'ok' AND key > ? ORDER BY key LIMIT ?`).bind(kind, after, READ_ROWS).all<{key: string, source: string, tags: string, triangles: number | null, size: number | null, video: number, rank: number}>()).results
+            const page = (await db.prepare(`SELECT key, source, tags, triangles, size, video_url IS NOT NULL AS video, rank, created FROM threepipe_assets
+                WHERE kind = ? AND status = 'ok' AND key > ? ORDER BY key LIMIT ?`).bind(kind, after, READ_ROWS).all<{key: string, source: string, tags: string, triangles: number | null, size: number | null, video: number, rank: number, created: string}>()).results
             for (const r of page) facts.push({...r, tags: tagsOf(r as unknown as Card), video: !!r.video})
             if (page.length < READ_ROWS) break
             after = page[page.length - 1].key
@@ -311,8 +311,10 @@ export async function scoreCatalog(env: CloudflareBindings): Promise<{votes: num
         const accuracy = heldOutAccuracy(features, votes, undefined, sets, ofKind)
         if (accuracy !== undefined) result.accuracy[kind] = Math.round(accuracy * 100) / 100
         const ranks: {asset: string, rank: number}[] = [], scores: Record<string, unknown>[] = []
+        const setOf = new Map([...sets].flatMap(([name, keys]) => keys.map(k => [k, name] as const)))
+        const rankIn = spread(facts.map(f => ({...f, set: setOf.get(f.key), worth: rankOf(looks.get(f.key)!.score, liked.get(f.key) ?? 0, useful.get(f.key) ?? 0)})))
         for (const f of facts) {
-            const l = looks.get(f.key)!, u = useful.get(f.key) ?? 0, likes = liked.get(f.key) ?? 0, rank = rankOf(l.score, likes, u)
+            const l = looks.get(f.key)!, u = useful.get(f.key) ?? 0, likes = liked.get(f.key) ?? 0, rank = rankIn.get(f.key)!
             // a change too small to see is not worth a write: each vote moves every asset a little
             if (Math.abs(rank - f.rank) >= RANK_STEP) ranks.push({asset: f.key, rank})
             if (l.votes || useful.has(f.key)) scores.push({asset: f.key, looks: round(l.score), unsure: round(l.unsure), votes: l.votes, liked: round(likes), useful: round(u)})

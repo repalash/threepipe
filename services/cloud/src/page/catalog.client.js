@@ -338,6 +338,7 @@ function readUrl() {
     const p = new URLSearchParams(location.search)
     for (const k of FILTERS) S[k] = k === 'tag' ? [...new Set(p.getAll('tag').map(t => t.slice(0, 100)).filter(Boolean))].slice(0, 8) : (p.get(k) || '').slice(0, 100)
     if (!LICENCES[S.license]) S.license = ''
+    if (S.order === 'best') S.order = '' // the default now: links from before
     if (!KINDS.some(([k]) => k === S.kind)) S.kind = ''
     S.a = validId(p.get('a'))
 }
@@ -352,7 +353,7 @@ const browsing = () => !!(S.kind || S.q || S.source || S.license || S.tag.length
 const LICENCES = {free: {label: 'No conditions', params: {commercial: 1, attribution: 0}}, commercial: {label: 'Commercial use', params: {commercial: 1}}}
 /** The list's parameters for the view (status ok: the catalog's default) */
 function query() {
-    return {kind: S.kind, source: S.source, tag: S.tag, q: S.q, order: S.order || 'name', ...LICENCES[S.license]?.params, ...S.likes ? likedQuery() : {}}
+    return {kind: S.kind, source: S.source, tag: S.tag, q: S.q, order: S.order || 'best', ...LICENCES[S.license]?.params, ...S.likes ? likedQuery() : {}}
 }
 
 /* ---------- likes: with an account in it (src/likes.ts), else in this browser until the next sign-in ---------- */
@@ -443,7 +444,7 @@ filtersNode.className = 'side-filters'
 filtersNode.setAttribute('role', 'group')
 filtersNode.setAttribute('aria-label', 'Filters')
 UI.sideSection(filtersNode)
-const ORDERS = [['', 'Name'], ['best', 'Best'], ['-created', 'Newest'], ['size', 'Smallest file'], ['-triangles', 'Most triangles']]
+const ORDERS = [['', 'Best'], ['name', 'Name'], ['-created', 'Newest'], ['size', 'Smallest file'], ['-triangles', 'Most triangles']]
 /** the facets shown (scripts/sample-assets/facets.mjs), in this order; the open ones (rig:, kit:) are too many to list */
 const FACET_ORDER = ['category', 'style', 'setting', 'era', 'size', 'material', 'palette']
 const SHOWN = 8
@@ -569,31 +570,17 @@ new MutationObserver(records => {
 }).observe(el('content'), {childList: true, subtree: true})
 
 /* ---------- the front page ---------- */
-// each row: its list's query, and the view of See all. The best first (src/votes.ts); as `query` says while nothing of it is ranked
+// each row: its list's query, and the view of See all. The best first (src/votes.ts)
 const ROWS = [
     {title: 'Procedural worlds', text: 'Dioramas and places built in code with threepipe, as GLB', query: {kind: 'model', tag: 'world'}, see: {kind: 'model', tag: ['world']}, wide: true},
-    {title: 'Models', text: 'glTF showcase models, with turntables', query: {kind: 'model', tag: 'showcase'}, see: {kind: 'model', tag: ['showcase']}},
-    {title: 'Environments', text: 'HDRIs from Poly Haven and ambientCG, to light a scene', query: {kind: 'environment', order: '-created'}, see: {kind: 'environment', order: '-created'}, wide: true},
-    {title: 'Materials', text: 'PBR materials from Poly Haven and ambientCG', query: {kind: 'material', order: '-created'}, see: {kind: 'material', order: '-created'}},
+    {title: 'Models', text: 'The best of all, by votes', query: {kind: 'model'}, see: {kind: 'model'}},
+    {title: 'Environments', text: 'HDRIs from Poly Haven and ambientCG, to light a scene', query: {kind: 'environment'}, see: {kind: 'environment'}, wide: true},
+    {title: 'Materials', text: 'PBR materials from Poly Haven and ambientCG', query: {kind: 'material'}, see: {kind: 'material'}},
     {title: 'Animations', text: 'Skeletal clips, each played on the model it is made for', query: {kind: 'animation'}, see: {kind: 'animation'}},
     {title: 'Procedural models', text: 'Trees, houses, bridges and more, built live with their parameters', query: {source: 'threepipe', tag: 'generator'}, see: {source: 'threepipe', tag: ['generator']}},
 ]
 const HERO = ' free 3D models, procedural models and worlds, environments, materials and textures, each with its licence and credit. Open one to see it live, then load it in threepipe or three.js with one line.'
 let homeToken = 0
-const ROW_CARDS = 16, ROW_POOL = 100, PER_SET = 2
-/** A row's assets: the best of its list, a few of each set (a kit, else a source) at most, as the assets of a set rank close together */
-async function rowAssets(row) {
-    const best = await api('assets', {...row.query, order: 'best', limit: ROW_POOL, count: 1})
-    row.ranked = best.items.some(r => r.rank)
-    if (!row.ranked) return api('assets', {...row.query, limit: ROW_CARDS, count: 1})
-    const taken = new Map(), first = [], rest = []
-    for (const r of best.items) {
-        const set = (r.tags || []).find(t => t.startsWith('kit:')) || r.source, n = taken.get(set) || 0
-        taken.set(set, n + 1);
-        (n < PER_SET ? first : rest).push(r)
-    }
-    return {items: first.concat(rest).slice(0, ROW_CARDS), total: best.total}
-}
 async function drawHome() {
     const token = ++homeToken
     const total = S.summary ? S.summary.total.toLocaleString() : 'Thousands of'
@@ -608,7 +595,7 @@ async function drawHome() {
         .then(({items}) => FEATURED.map(id => items.find(r => assetId(r) === id)).filter(Boolean))
     featured.then(rows => { if (token === homeToken && el('featured')) el('featured').innerHTML = rows.map((r, i) => card(r, i === 0)).join('') })
         .catch(() => { if (el('featured')) el('featured').remove() })
-    ROWS.forEach((r, i) => rowAssets(r).then(({items, total: n}) => {
+    ROWS.forEach((r, i) => api('assets', {...r.query, order: 'best', limit: 16, count: 1}).then(({items, total: n}) => {
         if (token !== homeToken || !el('row' + i)) return
         el('row' + i).innerHTML = items.map(x => card(x)).join('')
         el('row' + i).closest('.row').querySelector('[data-see]').textContent = 'See all ' + n.toLocaleString()
@@ -1816,7 +1803,7 @@ document.addEventListener('click', e => {
     else if (t.dataset.copy) navigator.clipboard.writeText(t.dataset.copy).then(() => toast('Copied'), () => toast('Could not copy', true))
     // a tag adds to the chosen ones (all of them apply: style:cycladic and size:large)
     else if (t.dataset.tag) go({tag: S.tag.includes(t.dataset.tag) ? S.tag : [...S.tag, t.dataset.tag].slice(-8), kind: '', a: phone.matches ? '' : S.a}, true)
-    else if (t.dataset.see !== undefined) go({kind: '', q: '', source: '', license: '', order: '', tag: [], likes: '', ...ROWS[+t.dataset.see].see, ...ROWS[+t.dataset.see].ranked ? {order: 'best'} : {}}, true)
+    else if (t.dataset.see !== undefined) go({kind: '', q: '', source: '', license: '', order: '', tag: [], likes: '', ...ROWS[+t.dataset.see].see}, true)
     else if (t.hasAttribute('data-clear')) go({kind: '', q: '', source: '', license: '', order: '', tag: [], likes: ''}, true)
     else if (t.hasAttribute('data-retry')) drawResults()
     else if (t.hasAttribute('data-live')) startStage()

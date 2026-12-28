@@ -12,8 +12,8 @@ import {isStaffUser} from './rateLimit'
  *   rollCatalogStats, every night (wrangler.jsonc `triggers`): the days since the last one, from ASSET_EVENTS and ASSET_HITS
  *        (the asset links, src/catalog.ts), into threepipe_asset_daily and threepipe_asset_domains (D1, kept)
  *
- * No cookie and no IP is stored: a visitor is a keyed hash of the day, the IP and the browser, so it tells two people apart
- * within a day and is another one the next. A browser that sends Global Privacy Control is not counted, nor is a bot.
+ * No cookie and no IP is stored: a visitor is a keyed hash of the day and the IP, and is another one the next day.
+ * Not of the browser: a script that changes its name would be a new visitor each time. Two people behind one IP count as one. A browser that sends Global Privacy Control is not counted, nor is a bot.
  */
 const EVENTS_BODY_MAX = 32 * 1024
 
@@ -21,7 +21,7 @@ const EVENTS_BODY_MAX = 32 * 1024
 async function visitorOf(c: Context<CloudEnv>): Promise<string> {
     if (!c.env.REPORTS_RATE_SECRET) throw new Error('REPORTS_RATE_SECRET is not set')
     const day = new Date().toISOString().slice(0, 10)
-    return hex(await hmacSha256(c.env.REPORTS_RATE_SECRET, ['catalog-visitor', day, requestSender(c.req.raw), c.req.header('user-agent') ?? ''].join('\n'))).slice(0, 16)
+    return hex(await hmacSha256(c.env.REPORTS_RATE_SECRET, ['catalog-visitor', day, requestSender(c.req.raw)].join('\n'))).slice(0, 16)
 }
 
 export function catalogEventRoutes(app: Hono<CloudEnv>) {

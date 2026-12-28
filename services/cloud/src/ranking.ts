@@ -167,15 +167,17 @@ const PLAYS_PRIOR = 10
 /** Visitors who saw a card before its own rate counts as much as the average one */
 const SEEN_PRIOR = 50
 
+const SITES_MAX = 15
 /**
  * How useful each asset is, 0 for an average one: how often who saw it then took it (opened it live, copied, shared or
  * downloaded it) against the average, so an old or well-placed asset has no head start, and on how many sites it is used
- * (each doubling counts the same; the hits of one busy site count little).
+ * (each doubling counts the same; the hits of one busy site count little). A request says which site it is from, so it can be made up:
+ * SITES_MAX of them is the most that counts.
  */
 export function usefulness(use: Map<string, Use>): Map<string, number> {
     const taken = rates(use, x => x.downloads + x.copies + 0.5 * x.shares + 0.25 * x.live)
     const fun = enjoyment(use)
-    return new Map([...use].map(([k, x]) => [k, taken.get(k)! + (fun.get(k) ?? 0) + 0.5 * Math.log2(1 + x.sites) + 0.1 * Math.log2(1 + x.link_hits + x.script_hits)]))
+    return new Map([...use].map(([k, x]) => [k, taken.get(k)! + (fun.get(k) ?? 0) + 0.5 * Math.log2(1 + Math.min(x.sites, SITES_MAX)) + 0.1 * Math.log2(1 + x.link_hits + x.script_hits)]))
 }
 /**
  * How much the games are enjoyed, 0 for an average one: how long a player plays in a day (all of their plays: who
@@ -208,3 +210,22 @@ function rates(use: Map<string, Use>, did: (x: Use) => number): Map<string, numb
 /** What the list sorts by (order=best): looks (the votes, and half as much the likes) first, then use; to three places, so a night that changes nothing writes nothing */
 export const rankOf = (looks: number, liked: number, useful: number) => round(looks + 0.5 * liked + 0.5 * useful)
 export const round = (x: number) => Math.round(x * 1000) / 1000
+
+/** What each doubling of the better ones of its set takes off an asset's rank, and of its source again */
+const SPREAD = 0.2
+/**
+ * The ranks a list sorts by, from what each asset is worth (rankOf). The assets of a set are worth about the same, so a list by worth alone
+ * would show hundreds of one kit in a row: the second best of a set gives way a little, the hundredth a lot, and the same in its
+ * source. The order within a set stays. Of two worth the same, the newer comes first.
+ */
+export function spread(assets: {key: string, source: string, set?: string, created: string, worth: number}[]): Map<string, number> {
+    const rank = new Map(assets.map(a => [a.key, a.worth]))
+    for (const group of [(a: typeof assets[0]) => a.set ?? 'source:' + a.source, (a: typeof assets[0]) => a.source]) {
+        const lists = Map.groupBy(assets, group)
+        for (const list of lists.values()) {
+            list.sort((a, b) => rank.get(b.key)! - rank.get(a.key)! || (a.created < b.created ? 1 : a.created > b.created ? -1 : a.key < b.key ? -1 : 1))
+                .forEach((a, i) => rank.set(a.key, rank.get(a.key)! - SPREAD * Math.log2(1 + i)))
+        }
+    }
+    return new Map([...rank].map(([k, r]) => [k, round(r)]))
+}

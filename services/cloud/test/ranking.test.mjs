@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {crowdOf, enjoyment, featuresOf, fitLooks, heldOutAccuracy, liking, rankOf, setsOf, usefulness} from '../src/ranking.ts'
+import {crowdOf, enjoyment, featuresOf, fitLooks, heldOutAccuracy, liking, rankOf, setsOf, spread, usefulness} from '../src/ranking.ts'
 
 // the same numbers on every run
 const random = seed => () => { seed = seed * 1664525 + 1013904223 >>> 0; return seed / 2 ** 32 }
@@ -115,4 +115,16 @@ test('fitLooks: a few votes between sets order the sets, and their assets with t
     assert.ok(bad.get('s0/kit:k0-3').score < -0.1 && bad.get('s0/kit:k0-3').score < bad.get('s2/kit:k5-3').score)
     // a vote on a set that is not there any more, and a skip, change nothing
     assert.equal(fitLooks(features, [], sets, [{a: 'kit:gone', b: 'kit:k1', winner: 'a', who: 'staff'}, {a: 'kit:k0', b: 'kit:k1', winner: 'skip', who: 'staff'}]).get('s0/kit:k0-3').score, 0)
+})
+
+test('spread: a list by rank mixes the sets, a better set still shows more, and the order in a set stays', () => {
+    const of = (set, source, n, worth) => Array.from({length: n}, (_, i) => ({key: `${source}/${set}-${i}`, source, set, created: `2026-01-${10 + i % 20}`, worth: worth - i / 1000}))
+    const best = [...spread([...of('kit:good', 'a', 300, 1), ...of('kit:fine', 'b', 300, 0.3), ...of('kit:weak', 'c', 300, -1)])].sort((x, y) => y[1] - x[1]).map(([k]) => k)
+    const top = best.slice(0, 48), n = set => top.filter(k => k.includes(set)).length
+    assert.ok(best[0] === 'a/kit:good-0' && n('good') > n('fine') && n('fine') > 3 && n('good') < 45, `${n('good')} ${n('fine')} ${n('weak')}`)
+    for (const set of ['good', 'fine', 'weak']) assert.deepEqual(best.filter(k => k.includes(set)).map(k => +k.split('-').pop()), Array.from({length: 300}, (_, i) => i))
+    // nothing voted on: each set's newest first, no kit twice before every source came up
+    const none = [...spread([...of('kit:x', 'a', 20, 0), ...of('kit:y', 'a', 20, 0), ...of('kit:z', 'b', 20, 0)].map(a => ({...a, worth: 0})))].sort((x, y) => y[1] - x[1]).map(([k]) => k)
+    assert.deepEqual(none.slice(0, 2).map(k => k[0]).sort(), ['a', 'b'])
+    assert.ok(none[0].endsWith('-19'))
 })

@@ -838,9 +838,12 @@ loc() { curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$A/api/v1/assets
 [ "$(loc "$S/small/small.glb")" = "302 https://example.com/small.glb" ] && [ "$(loc "$S/small/small.glb?variant=draco")" = "302 https://example.com/small-draco.glb" ] \
   && [ "$(loc "$S/external/external.exr")" = "302 https://example.com/sky_1k.exr" ] && [ "$(loc "$S/external/external.hdr?res=4k")" = "302 https://example.com/sky_4k.hdr" ] \
   && ok "asset links: <name>.<format>, with the parameters" || bad "asset links by name: $(loc "$S/small/small.glb") / $(loc "$S/external/external.exr") / $(loc "$S/external/external.hdr?res=4k")"
-[ "$(loc "$S/small/Textures/colour%20map.png")" = "302 https://example.com/Textures/colour%20map.png" ] && [ "$(loc "$S/small/%2e%2e%2f%2e%2e%2fx.png" | cut -d' ' -f1)" = "404" ] \
+N="next-$S"
+curl -s -o /dev/null -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H 'content-type: application/json' -d "{\"assets\":[{\"kind\":\"model\",\"source\":\"$N\",\"name\":\"m\",\"label\":\"M\",\"url\":\"https://example.com/m/m.glb\",\"attribution\":0,\"tags\":[],\"files\":[{\"format\":\"glb\",\"url\":\"https://example.com/m/m.glb\",\"is_default\":true}]}]}" "$A/api/v1/catalog/assets"
+[ "$(loc "$N/m/Textures/colour%20map.png")" = "302 https://example.com/m/Textures/colour%20map.png" ] && [ "$(loc "$N/m/%2e%2e%2f%2e%2e%2fx.png" | cut -d' ' -f1)" = "404" ] && [ "$(loc "$S/small/Textures/x.png" | cut -d' ' -f1)" = "404" ] \
   && [ "$(loc "$S/external/Textures/x.png" | cut -d' ' -f1)" = "404" ] && [ "$(loc "$S/nothing/x.png" | cut -d' ' -f1)" = "404" ] \
-  && ok "asset links: a model's files next to it, never out of its folder; an environment has none" || bad "asset link siblings: $(loc "$S/small/Textures/colour%20map.png") / $(loc "$S/small/%2e%2e%2f%2e%2e%2fx.png") / $(loc "$S/external/Textures/x.png")"
+  && ok "asset links: a model's files next to it, never out of its folder, none for a file at a host's root; an environment has none" || bad "asset link siblings: $(loc "$N/m/Textures/colour%20map.png") / $(loc "$N/m/%2e%2e%2f%2e%2e%2fx.png") / $(loc "$S/small/Textures/x.png") / $(loc "$S/external/Textures/x.png")"
+admin threepipe_asset_files/delete "{\"where\":\"asset == '$N/m'\"}" > /dev/null; admin threepipe_assets/delete "{\"where\":\"source == '$N'\"}" > /dev/null
 R=$(curl -s "$A/api/v1/assets/$S/external?format=exr&res=4k"); [ "$(loc "$S/external?format=exr&res=4k" | cut -d' ' -f1)" = "404" ] && echo "$R" | j "['code'], d['message'], d['data']['files'][0]" | grep -q "'format': 'hdr'" && [ "$(loc "$S/nothing" | cut -d' ' -f1)" = "404" ] && [ "$(loc "$S/external?lod=x" | cut -d' ' -f1)" = "400" ] \
   && ok "asset links: no such file lists the files (data.files); no such asset 404; a bad lod 400" || bad "asset links 404: $R"
 HM=$(curl -s -o /dev/null -D - "$A/api/v1/assets/$S/nothing" | tr -d '\r'); HM2=$(curl -s -o /dev/null -D - "$A/api/v1/assets/$S/external?res=9k" | tr -d '\r')
@@ -943,9 +946,8 @@ P=$(curl -s "$A/api/v1/catalog/pair?kind=environment&of=sets"); TK=$(echo "$P" |
   && ok "sets: a second vote on a pair replaces the first (undo)" || bad "sets: vote: $(cat "$TMP/vote.json") $(rows threepipe_set_votes | head -c 300)"
 [ "$(code -X POST -H "Authorization: Bearer $TS" "$A/api/v1/catalog/score")" = "200" ]
 [ "$(curl -s "$A/api/v1/catalog/sets?kind=environment" | python3 -c "import json,sys;d=json.load(sys.stdin)['sets'];print([x['name'] for x in d if x['votes']], d[0]['score']>0>d[-1]['score'])")" = "['$SA', '$SB'] True" ] \
-  && [ "$(curl -s "$A/api/v1/catalog/assets?source=kits-$S&kind=environment&tag=$SA&order=best" | python3 -c "import json,sys;d=json.load(sys.stdin)['items'];print(len(d)>5, all(x['rank']>0 for x in d if x['name']!='both'))")" = "True True" ] \
-  && [ "$(curl -s "$A/api/v1/catalog/assets?source=kits-$S&limit=1" | python3 -c "import json,sys;print('rank' in json.load(sys.stdin)['items'][0])")" = "False" ] \
-  && ok "sets: one vote ranks both and every asset in them; the documented list has no rank" || bad "sets: scores: $(curl -s "$A/api/v1/catalog/sets?kind=environment" | head -c 300)"
+  && [ "$(curl -s "$A/api/v1/catalog/assets?source=kits-$S&kind=environment&order=best" | python3 -c "import json,sys;d=['$SA' in x['tags'] for x in json.load(sys.stdin)['items']];print(d[0], sum(d[:6])>3, not all(d[:7]))")" = "True True True" ] \
+  && ok "sets: one vote ranks both, and the list by rank starts with the better one and mixes them" || bad "sets: scores: $(curl -s "$A/api/v1/catalog/sets?kind=environment" | head -c 300)"
 # in the day it runs only when someone voted
 curl -s -o /dev/null "$A/cdn-cgi/handler/scheduled?cron=53+*%2F3+*+*+*"; sleep 1; RUNS=$(grep -c '"catalog_scores"' "$TMP/dev.log")
 admin threepipe_set_votes/delete "{\"where\":\"voter != ''\"}" > /dev/null; admin threepipe_asset_votes/delete "{\"where\":\"voter != ''\"}" > /dev/null
