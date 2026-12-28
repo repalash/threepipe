@@ -16,6 +16,12 @@ All notable changes to this project will be documented in this file.
 - `DRACOLoader2`: Draco export uses the WebAssembly encoder (`draco_encoder_wrapper.js` and `draco_encoder.wasm` from `DRACO_LIBRARY_PATH`, which the default path has), about twice as fast as the JS one, and it compresses larger meshes (a 5-million-vertex mesh: 19 MB, where the JS encoder aborted and the file was saved uncompressed, 278 MB). The JS encoder is the fallback when the WebAssembly files cannot be loaded, or with `encoderConfig = {type: 'js'}`. The WebAssembly path loaded the decoder's wrapper (`draco_wasm_wrapper.js`), and an encoder that could not be created never settled. New `resetEncoder()`
 - `AssetExporterPlugin.toJSON()` leaves out `exportOptions.encryptKey`: the plugin's settings go into presets and the viewer config of every exported file, so a password set for encryption was saved in plain text, also in files exported without encryption
 
+## [0.8.1] - 2026-12-28
+
+### Fixed
+
+- `GLTFMeshOptDecodePlugin`: in a browser without WebAssembly (iOS Lockdown Mode), loading a glTF file with `EXT_meshopt_compression` fails with an error. In 0.8.0 the load never ended
+
 ## [0.8.0] - 2026-12-27
 
 ### Added

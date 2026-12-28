@@ -167,6 +167,17 @@ describe('GLTFMeshOptDecodePlugin.initialize', {timeout}, () => {
         expect(plugin.initialized).toBe(true)
     })
 
+    test('rejects in a browser without WebAssembly', async() => {
+        const {win, head, scripts} = page()
+        const plugin = new tp.GLTFMeshOptDecodePlugin(false, head)
+        const a = plugin.initialize()
+        // the module script itself, with what meshopt_decoder.module.js exports then: no `ready`
+        const body = scripts[0].innerHTML.replace(/^\s*import .*$/m, '')
+        new Function('window', 'CustomEvent', 'MeshoptDecoder', body)(win, CustomEvent, {supported: false})
+        await expect(a).rejects.toThrow(/could not load the meshopt decoder/)
+        expect(plugin.initialized).toBe(false)
+    })
+
     test('a report-only Content-Security-Policy runs the script: it waits for the decoder', async() => {
         const {head, scripts, run} = page()
         const plugin = new tp.GLTFMeshOptDecodePlugin(false, head)
