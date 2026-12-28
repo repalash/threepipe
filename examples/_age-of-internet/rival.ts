@@ -3,7 +3,7 @@
  * They get nothing for free. Nothing is remembered in here: what to do next follows from what is there, so that a saved game goes on the same way
  */
 import {
-    Act, amount, baseOf, can, canCode, canPlace, count, FLOWS, forSale, Game, hired, HOMES, hourOf, isFound, isOutdated, isSeen, Job, clock, DAY, agePrice, BETTER, betterNow, knowsHeap, knowsPeople, LEVELS, Make, MM, nextAge, NPCS, onPath, Order, PATHS, Point, postsLeft, priceOf, sides, step, TICKS,
+    Act, amount, baseOf, can, canCode, canPlace, count, FLOWS, forSale, Game, hired, HOMES, hourOf, isFound, isOutdated, isSeen, Job, clock, DAY, agePrice, BETTER, betterNow, canGet, knowsHeap, knowsPeople, LEVELS, Make, MM, nextAge, NPCS, onPath, Order, PATHS, Point, postsLeft, priceOf, sides, step, TICKS, wagesOf,
 } from './sim.js'
 
 /** Points along all paths: whoever looks for something follows them */
@@ -41,7 +41,7 @@ export function think(g: Game): Order[] {
     })
     // who runs it does what nobody else can do: hires, goes to the next age, does everything for the first time, and sells
     if (u.todo.some(w => !w.routine)) return out
-    const later = nextAge(g), day = clock(g) / DAY, wages = 2 * (FLOWS.shop as Act).gives.cash! * crew.length, enough = BETTER.filter(k => amount(u.has, k)).length >= 2 * (g.age + 1), better = g.earned > 100 && !(later && enough) ? betterNow(g).find(k => cash >= priceOf(k) * 1.4 + wages + spare) : undefined
+    const later = nextAge(g), day = clock(g) / DAY, wages = 2 * wagesOf(g), enough = BETTER.filter(k => amount(u.has, k)).length >= 2 * (g.age + 1), better = g.earned > 100 && !(later && enough) ? betterNow(g).find(k => cash >= priceOf(k) * 1.4 + wages + spare) : undefined
     if (u.open.includes('canHire') && crew.length + count(g.places.posts) < Math.min(workers, 4 + 2 * g.age) && postsLeft(g) > 0 && cash >= 60 + spare + 3 * (FLOWS.shop as Act).gives.cash! * (crew.length + 1)) out.push({type: 'post'})
     // something better, as long as it does not cost too much of what there is
     else if (better && u.job !== 'improve') out.push({type: 'improve', what: better})
@@ -54,7 +54,7 @@ export function think(g: Game): Order[] {
         if (at) out.push({type: 'stand', ...at})
     } else if (!g.stand.open) out.push({type: 'stand'})
     else {
-        const firsts = (['desktop', 'wire', 'connect'] as const).find(id => !knows(id) && can(g, {type: id})), empty = !g.places.stand.some(k => k && !isOutdated(g, k))
+        const firsts = (['desktop', 'wire', 'connect'] as const).find(id => !knows(id) && canGet(g, id)), empty = !g.places.stand.some(k => k && !isOutdated(g, k))
         if (firsts) out.push({type: firsts, once: true})
         else if (!knows('code') && g.earned > 60 && canCode(g)) out.push({type: 'code', once: true})
         else {

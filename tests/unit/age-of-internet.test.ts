@@ -1468,9 +1468,16 @@ describe('Age of Internet: those who work for you', () => {
         expect(hired(g)).toEqual([b])
         g.net.cash = amount(g.net, 'cash') - cash(g.you)
         delete g.you.has.cash
-        const events: GameEvent[] = []
-        while (hourOf(g) !== 20) events.push(...live(g).events)
-        expect(events).toContain('quit')
+        const events: GameEvent[] = [], day = () => {
+            events.length = 0
+            while (hourOf(g) !== 20) events.push(...live(g).events)
+            return events
+        }
+        // they come once more, and then not again
+        expect(day()).toContain('owes')
+        expect(g.workers.map(w => [w.id, w.quits])).toEqual([[b.id, false]])
+        while (hourOf(g) !== 9) live(g)
+        expect(day()).toContain('quit')
         expect(g.workers).toEqual([])
         // they live on as before
         for (const n of [a, b]) expect(g.npcs[n.id].doing).not.toBe('works')

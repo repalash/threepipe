@@ -134,8 +134,10 @@ export function canMake(g: Game, u: Doer = g.you, flow: Making = 'build'): boole
     if (isOutdated(g, gives) && g.places.done.filter(o => o === gives).length >= OLD && !t.work && !t.ready && !holds) return false
     return !!t.work || !!t.ready || holds || Object.entries(missing(t.lies, flow)).every(([k, n]) => FROM.reduce((m, place) => m + (g.places[place] ? count(g.places[place], k as What) : 0), 0) >= n)
 }
+/** What all who work there get each day */
+export const wagesOf = (g: Game) => hired(g).length * FLOWS.shop.gives.cash!
 /** So much cash it takes to begin with it: its price, and what your workers get in two days, so that nobody leaves because of it */
-export const agePrice = (g: Game) => (nextAge(g)?.costs.cash ?? 0) + 2 * hired(g).length * FLOWS.shop.gives.cash!
+export const agePrice = (g: Game) => (nextAge(g)?.costs.cash ?? 0) + 2 * wagesOf(g)
 /** Who a building is online with, or -1. With two cables it is the better one, and of two that are as good the first */
 export function lineOf(g: Game, route: number): number {
     const all = route < 0 ? [] : sides(g).filter(c => c.since[route] !== undefined && !c.over)
@@ -693,7 +695,7 @@ function ask(g: Game, n: Npc) {
 }
 
 function obey(g: Game, u: You, o: Order) {
-    if (!can(g, o) || o.type === 'post' && postsLeft(g) <= 0) return void g.events.push('empty')
+    if (!can(g, o) && !(o.type in FLOWS && canGet(g, o.type as Job)) || o.type === 'post' && postsLeft(g) <= 0) return void g.events.push('empty')
     if (o.type === 'task' || o.type === 'dismiss') {
         const w = g.workers.find(p => p.id === o.who)!
         const had = w.task
@@ -777,6 +779,8 @@ function helps(g: Game, u: Doer, job: Job, deep = 0): Job | undefined {
     }
     return
 }
+/** It can be done, or what is missing for it can be had: whoever does it gets that first */
+export const canGet = (g: Game, job: Job, u: Doer = g.you) => can(g, {type: job} as Order, u) || !isTooHard(g, job, u) && (FLOWS[job] as Make).age !== undefined && (FLOWS[job] as Make).age! <= g.age && !!helps(g, u, job)
 /** Up to which age people have heard of what is new: they hear of a thing once you have made the first. Until then they buy what they know */
 function heard(g: Game): number {
     const unmade = WISHES.filter(w => w.age && !things(w.what).some(k => MAKER[k] && amount(g.you.has, (FLOWS[MAKER[k]!] as Make).teaches!))).map(w => w.age! - 1)
@@ -792,9 +796,11 @@ function choose(g: Game, u: Doer) {
     const all = [...u.todo].reverse()
     if (u.task) all.push(u.task)
     let first = all.find(w => w.job === u.job || isReady(g, u, w))
-    if (!first && u.task && !u.worn) {
-        const job = helps(g, u, u.task.job)
-        if (job) u.todo.push(first = {job})
+    if (!first && !u.worn) for (const w of all) {
+        const job = helps(g, u, w.job)
+        if (!job) continue
+        u.todo.push(first = {job})
+        break
     }
     // rests before the next piece of work, not after each bit of it
     if (!first && all.some(w => isTooHard(g, w.job, u))) u.worn = true
@@ -949,12 +955,15 @@ const DAYS: Record<DayJob, {can(g: Game, o: Order, u: Doer): boolean, run(g: Gam
                 w.been = []
                 w.to = -1
                 if (amount(g.you.has, 'money') < wage) {
-                    w.quits = true
-                    g.events.push('quit')
+                    // once they can wait for it, but not a second time
+                    w.quits = !!w.waits
+                    w.waits = true
+                    g.events.push(w.quits ? 'quit' : 'owes')
                     w.job = undefined
                     return
                 }
                 pay(g.you, w, wage)
+                w.waits = false
                 g.events.push('paid')
             }
             if (w.to < 0) {
@@ -1012,7 +1021,7 @@ function acts(g: Game, u: Doer) {
     }
 }
 /** What you hear of what a worker does. The small sounds of their work are not for you */
-const HEARD: GameEvent[] = ['quit', 'paid', 'good', 'poor', 'sold', 'trade']
+const HEARD: GameEvent[] = ['owes', 'quit', 'paid', 'good', 'poor', 'sold', 'trade']
 /** A tick of somebody who works for you */
 function toils(g: Game, w: Worker) {
     const hour = hourOf(g)

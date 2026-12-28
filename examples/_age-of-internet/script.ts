@@ -1,9 +1,9 @@
 import {_testFinish, _testStart} from 'threepipe'
 import {Sound} from '../_age-of-internet-fight/sound.js'
 import {
-    agePrice, AGES, amount, asking, BASES, betterNow, BETTER, can, canCode, canMake, canMove, canPlace, clock, count, craftOf, createGame, DAY, Doer, EACH, energyOf, FIELD, fedOf, Flow, FLOWS, forSale, Game, GameEvent, GARDENS, grower, HEAPS, hired, HOMES, HOUR, hourOf, isFound, isSeen, isA, isBuilt, isConnected, isConvinced, isLow, isMine, LevelId, lineOf, NETS, sides, step,
+    agePrice, AGES, amount, asking, BASES, betterNow, BETTER, can, canGet, canCode, canMake, canMove, canPlace, clock, count, craftOf, createGame, DAY, Doer, EACH, energyOf, FIELD, fedOf, Flow, FLOWS, forSale, Game, GameEvent, GARDENS, grower, HEAPS, hired, HOMES, HOUR, hourOf, isFound, isSeen, isA, isBuilt, isConnected, isConvinced, isLow, isMine, LevelId, lineOf, NETS, sides, step,
     isOn, isOpen, isOut, isResting, isTired, isTooHard, Job, keeper, knowsFood, knowsHeap, knowsPeople, lasts, lifeOf, Make, nextAge, Npc, NPCS, online, ONLINE, onGrass, Order, owns, packs, PATHS, Person, PIECES, PLACES, planned, PLANS, Point, postsLeft, priceOf, progress, questionOf, Rect, ResourceId, RESOURCES, SEEN, SQUARE,
-    RoutineId, ROUTES, ROUTINES, STAND, START, stepOf, stuck, TABLES, team, things, TICKS, timeLeft, TradeId, trait, TypeId, TYPES, VIEW, walkSpeed, wantsMeal, waresOf, What, whenOf, WIRES, wishOf, Worker, WORKDAY, WORKERS, workSpeed, yours,
+    RoutineId, ROUTES, ROUTINES, STAND, START, stepOf, stuck, TABLES, team, things, TICKS, timeLeft, TradeId, trait, TypeId, TYPES, VIEW, walkSpeed, wantsMeal, waresOf, What, whenOf, WIRES, wishOf, Worker, WORKDAY, WORKERS, wagesOf, workSpeed, yours,
 } from './sim.js'
 import {GameView, Mine, YAW} from './view.js'
 import {AGAIN, icon} from './icons.js'
@@ -29,12 +29,14 @@ const PIECE_SAYS: Record<typeof PIECES[number], string> = {
 }
 
 /** Somebody with a computer, who would buy a program for it */
-const wantsProgram = (g: Game) => g.npcs.find(n => wishOf(n)?.what === 'programs')
+/** So many people know of your stand */
+const knownBy = (g: Game) => g.npcs.filter(n => n.ties[0].visits).length
+const wantsProgram = (g: Game) => g.npcs.find(n => wishOf(n, 0)?.what === 'programs')
 
 const MORE_HEAPS = 'There are no old TVs left on the scrap heaps that you know. There are others out there: go and find them.'
 /** What you do now, in a sentence */
 function says(g: Game): string {
-    const u = g.you, held = u.holds?.what, b = g.tables[u.table], s = g.stand, done = onGrass(g), who = (...doing: Npc['doing'][]) => g.npcs.find(n => doing.includes(n.doing)), idle = hired(g).filter(w => !w.task && !w.away)
+    const u = g.you, held = u.holds?.what, b = g.tables[u.table], s = g.stand, done = onGrass(g), who = (...doing: Npc['doing'][]) => g.npcs.find(n => n.shop === 0 && doing.includes(n.doing)), idle = hired(g).filter(w => !w.task && !w.away)
     if (u.job === 'stand' || held === 'wood') {
         if (!s!.work) return held ? 'You carry the wood to its place.' : 'You get wood from beside the garage.'
         if (!u.busy) return 'You go to the stand.'
@@ -82,6 +84,7 @@ function says(g: Game): string {
     if (takes && g.sold) return `Sold for ${g.sold.cash} cash! ${takes.name} takes ${RESOURCES[g.sold.what].one.replace(/^an? /, 'the ')} home.`
     if (comes) return `${comes.name} was out for a walk, and has seen your stand.`
     if (u.job === 'tend' && isOpen(g) && canMove(g, 'stock') && !g.workers.some(w => w.job === 'stock')) return 'There is more in the office that people would buy. Give somebody the task to put it on the stand.'
+    if (u.job === 'tend' && isOpen(g) && knownBy(g) < g.npcs.length / 2) return `Your stand is open. ${knownBy(g)} of ${g.npcs.length} people know of it. Send somebody along the paths: they tell everybody they meet.`
     if (u.job === 'tend') return isOpen(g) ? 'Your stand is open while you stand here. Who walks past will see it, and ask you things.' : 'You go to your stand, to open it.'
     if (held) return `You are holding ${RESOURCES[held].one}. Tap the office to go on.`
     if (isTired(u)) return 'You are very tired. Rest a while, or go to sleep.'
@@ -92,7 +95,7 @@ function says(g: Game): string {
     if (forSale(g)) return keeper(g) ? 'Your stand is open.' : 'Your stand is closed. People can only buy while somebody stands there.'
     if (done) return `Your stand is empty. Put ${done > 1 ? 'the computers' : 'the computer'} on it, so that people can buy ${done > 1 ? 'them' : 'it'}.`
     if (count(g.places.disks ?? [])) return 'A disk lies on the shelf. Put it on your stand, so that people can buy it.'
-    if (g.npcs.every(n => !wishOf(n))) return nextAge(g) ? `Everybody here has all that they want from you. It is time for the ${nextAge(g)!.name}.` : `Everybody here has all that they want from you. You have ${cashOf(u)} cash.`
+    if (g.npcs.every(n => !wishOf(n, 0))) return nextAge(g) ? `Everybody here has all that they want from you. It is time for the ${nextAge(g)!.name}.` : `Everybody here has all that they want from you. You have ${cashOf(u)} cash.`
     const eager = wantsProgram(g), without = g.npcs.filter(n => !owns(n, 'computers')).length
     if (eager && !amount(u.has, 'canCode') && canCode(g)) return `${eager.name} has a computer now. People with a computer would buy programs for it, too.`
     if (!tvsOf(g)) return knowsHeap(g) ? 'You have no old TVs left. There are more on the scrap heap.' : scrapOf(g) ? MORE_HEAPS : 'There are no old TVs left, not even on the scrap heaps.'
@@ -287,7 +290,7 @@ async function init() {
             if (k !== 'you') queue.push({type: 'task', who: k, job: stop ? undefined : job, ...at})
             else if (stop) queue.push({type: 'stop', job} as Order)
             else {
-                const why = whyNot(job)
+                const why = canGet(game, job) ? '' : whyNot(job)
                 if (why && !at && all.length < 2) say(why)
                 else queue.push({type: job, ...at} as Order)
             }
@@ -538,6 +541,11 @@ async function init() {
         if (foodOf(game.you) || left > 6) return ''
         return `You have no food left. In ${left === 1 ? 'an hour' : `${left} hours`} the game is over! ${whyNot('buy') || 'Buy some now.'}`
     }
+    /** Not enough for what the workers get at the end of the day */
+    const wagesDue = () => {
+        const due = game.workers.filter(w => !w.quits && !w.paid).length * FLOWS.shop.gives.cash!, hour = hourOf(game)
+        return due && hour > 10 && hour < 17 && cashOf(game.you) < due ? `Your workers get ${due} cash today at 17:00, and you have ${cashOf(game.you)}. Who gets nothing two days in a row leaves.` : ''
+    }
     /** How it ended */
     const ending = () => {
         const today = Math.floor(clock(game) / DAY) + 1, sold = game.npcs.reduce((n, o) => n + amount(o.has, 'computers') + amount(o.has, 'programs'), 0)
@@ -571,7 +579,7 @@ async function init() {
         $('none').hidden = isNobody()
         if (isNobody()) return write(card, '<b>Nobody is selected</b>')
         if (!one) return write(card, `<b>${all.length} selected</b>${all.map(k => `<i>${icon('worker')}${nameOf(k)}${signOf(doer(k))}</i>`).join('')}`)
-        write(card, `<b>${nameOf(all[0])}</b>${isMe() ? '' : purse(one)}`)
+        write(card, `<b>${nameOf(all[0])}</b>${isMe() ? hired(game).length ? `<i>${icon('cash')}${wagesOf(game)} a day for your workers</i>` : '' : purse(one)}`)
         for (const [id, value, half, slow] of [['fed', fedOf(one), wantsMeal(one), `work ${speedOf(one)}`], ['energy', energyOf(one), energyOf(one) < 50, `walk ${Math.round(walkSpeed(one) * 100)}%`]] as const) {
             const scale = $(id), low = isLow(one, id)
             scale.className = low ? 'low' : half ? 'half' : ''
@@ -716,7 +724,10 @@ async function init() {
         sound.play('select')
         tapped = true
         if (isNobody()) select(['you'])
-        give(job)
+        // the first time is once: then you go on with what you did before
+        const why = canGet(game, job) ? '' : whyNot(job)
+        if (why) say(why)
+        else queue.push({type: job, once: job !== 'tend'} as Order)
     })
     /** What you can say to who asks, one button each */
     const answers = $('answers')
@@ -725,7 +736,7 @@ async function init() {
         const n = placing || isOn(game, 'answer') || !isMine(game) ? undefined : asking(game)[0], q = n && questionOf(n), key = q ? n.name + q.answers.join() : ''
         answers.hidden = !q
         document.body.classList.toggle('asked', !!q)
-        document.body.classList.toggle('talks', game.npcs.some(o => AT_STAND.includes(o.doing)))
+        document.body.classList.toggle('talks', game.npcs.some(o => o.shop === 0 && AT_STAND.includes(o.doing)))
         if (key === shown) return
         shown = key
         answers.replaceChildren(...(q?.answers ?? []).map((textContent, choice) => {
@@ -805,7 +816,7 @@ async function init() {
         const w = worker(), nobody = isNobody(), me = isMe() || nobody, {you} = game, news = time * 1000 < noteUntil, fits = !!placing && canPlace(placing.x, placing.y)
         const text = game.over ? ending() : placing ? 'Where should your stand be? Tap a place. People see it when they walk past, so near a path is good.' : !speed ? 'Paused. Move the slider to go on.' : news ? note :
             !tapped ? 'This is your land: your garage, your office, and a house for your three workers. Tap a worker.' : w ? forWorker(w) : !me ? 'Tap what they shall do: the scrap heap, the office, your stand, or a picture.' :
-                danger() || (you.task && !you.job && !you.path.length ? waitsFor(you) : '') || says(game)
+                danger() || wagesDue() || (you.task && !you.job && !you.path.length ? waitsFor(you) : '') || says(game)
         if (line.textContent !== fit(text)) line.textContent = fit(text)
         showHave()
         // or how long somebody still waits for what you say
@@ -819,9 +830,9 @@ async function init() {
         // a button until you have done it once: from then on there is the picture
         const first = (k: ResourceId, job: Job) => !game.over && me && !amount(you.has, k) && !isWanted(job) && !placing
         code.hidden = !first('canCode', 'code') || !wantsProgram(game) || !can(game, {type: 'code'})
-        wire.hidden = !first('canWire', 'wire') || !can(game, {type: 'wire'})
-        connect.hidden = !first('canConnect', 'connect') || !can(game, {type: 'connect'})
-        better.hidden = !first('canDesktop', 'desktop') || !can(game, {type: 'desktop'})
+        wire.hidden = !first('canWire', 'wire') || !canGet(game, 'wire')
+        connect.hidden = !first('canConnect', 'connect') || !canGet(game, 'connect')
+        better.hidden = !first('canDesktop', 'desktop') || !canGet(game, 'desktop')
         fill.hidden = !first('canStock', 'stock') || !can(game, {type: 'stock'})
         offer.hidden = !first('canTend', 'tend') || !can(game, {type: 'tend'})
         plan.hidden = !!game.over || !!game.stand || !onGrass(game) || !knowsPeople(game)
@@ -852,7 +863,7 @@ async function init() {
         goal.hidden = !next
         if (next) write(goal, `<b>Next</b> ${next}`)
         // everybody's name and cash; and one of them speaks: who you tapped, else who is in the yard for a computer
-        const heard = time * 1000 < askedUntil ? asked : -1, speaks = heard >= 0 && talk(game.npcs[heard], true) ? heard : placing ? -1 : AT_STAND.map(d => game.npcs.findIndex(n => n.doing === d)).sort((a, b) => b - a)[0]
+        const heard = time * 1000 < askedUntil ? asked : -1, speaks = heard >= 0 && talk(game.npcs[heard], true) ? heard : placing ? -1 : AT_STAND.map(d => game.npcs.findIndex(n => n.shop === 0 && n.doing === d)).sort((a, b) => b - a)[0]
         game.npcs.forEach((n, i) => {
             const p = view.over(i, n.doing === 'home' && NPCS[n.id].seat === 'sits' ? 2.3 : 2.7)
             // only who is at your stand has a name over them. Tap the others
@@ -905,7 +916,7 @@ async function init() {
         const all = sides(game).filter(c => !c.over || c.side === 0)
         race.hidden = all.length < 2 || !all.some(c => c.age) && !isFound(game, BASES[1].garage)
         if (race.hidden) return
-        write(race, all.map(c => `<div style="--c:${COLORS[c.side][0]}"><b>${names(c.side).replace(/</g, '&lt;')}</b><span>${AGES[c.age].name}</span><i><u style="width:${Math.min(100, online(c) / ONLINE.wins * 100)}%"></u></i><em>${online(c)} of ${ONLINE.wins} online</em></div>`).join(''))
+        write(race, all.map(c => `<div style="--c:${COLORS[c.side][0]}"><b>${names(c.side).replace(/</g, '&lt;')}</b><span>${AGES[c.age].name}</span><i><u style="width:${Math.min(100, online(c) / ONLINE.wins * 100)}%"></u></i><em>${c.won ? `${online(c)} online, won` : `${online(c)} of ${ONLINE.wins} online`}</em></div>`).join(''))
     }
     /** What one hears of another company */
     const hears = (c: Game, e: GameEvent) => {
@@ -932,8 +943,8 @@ async function init() {
         const result: Result = {
             won, goesOn: !game.over, rows: ['People online', 'Buildings connected', 'Things sold', 'Cash earned'],
             title: won ? 'You built the internet!' : game.over ? 'Nothing left to eat' : `${names(1)} was faster`,
-            text: won ? `${online(game)} people are online, ${days === 1 ? 'on the first day' : `after ${days} days`}. It began with one garage and three workers.${first ? ' That is your best game so far.' : ''}` : game.over ? `You had no food left, and nothing left in you. You made it to day ${days}. Buy apples in time, or leave it to your routine.` : `${online(sides(game)[1])} people are online with them, after ${days} days. Next time get your desktops out earlier, and connect the blocks of flats first.`,
-            companies: all.map(c => ({name: names(c.side), color: COLORS[c.side][0], values: [online(c), homes(c), c.deals, c.earned], line: [...game.log.map(o => o[c.side]?.[0] ?? 0), c.earned]})),
+            text: won ? `${online(game)} people are online, ${days === 1 ? 'on the first day' : `after ${days} days`}. It began with one garage and three workers.${first ? ' That is your best game so far.' : ''}` : game.over ? `You had no food left, and nothing left in you. You made it to day ${days}. Buy apples in time, or leave it to your routine.` : `${online(sides(game)[1])} people are online with them, ${days === 1 ? 'on the first day' : `after ${days} days`}. Next time get your desktops out earlier, and connect the blocks of flats first.`,
+            companies: all.map(c => ({name: names(c.side), color: ['#3fd0cf', '#ff8a5a'][c.side], values: [online(c), homes(c), c.deals, c.earned], line: [...game.log.map(o => o[c.side]?.[0] ?? 0), c.earned]})),
         }
         setTimeout(() => menu.show('end', result), won ? 1600 : 600)
     }
@@ -981,11 +992,14 @@ async function init() {
             }[game.you.open[game.you.open.length - 1] as string] ?? '')
         } else if (e === 'hired') {
             sound.play('won')
-            say(`${hired(game)[hired(game).length - 1].name} works for you now, for ${FLOWS.shop.gives.cash} cash a day. Tap them, and give them a task.`)
+            say(`${hired(game)[hired(game).length - 1].name} works for you now, for ${FLOWS.shop.gives.cash} cash a day. Together that is ${wagesOf(game)} a day. Tap them, and give them a task.`)
         } else if (e === 'paid') rise('you', `−${FLOWS.shop.gives.cash}`)
-        else if (e === 'quit') {
+        else if (e === 'owes') {
             sound.play('lost')
-            say('You had no cash to pay a worker. They do not come back.')
+            say('You have no cash for your workers today. They come once more. If they get nothing tomorrow either, they leave.')
+        } else if (e === 'quit') {
+            sound.play('lost')
+            say('A worker got nothing for two days, and does not come back.')
         } else if (e === 'added') {
             const k = game.you.known[game.you.known.length - 1], {when, does} = routineOf(k)
             say(`New routine: ${small(when)}, ${small(does)}. You can pause or remove it.`)
@@ -1012,10 +1026,11 @@ async function init() {
         [() => 'Put a computer on the stand', () => forSale(game) > 0],
         [() => 'Open the stand, and sell something', () => !!game.sold],
         ...'code' in FLOWS ? [[() => 'Write a program: people with a computer want one', () => !!amount(game.you.has, 'canCode')]] as [() => string, () => boolean][] : [],
+        [() => `Send a worker along the paths, past other houses. They tell people about your stand: ${knownBy(game)} of 20 know it`, () => knownBy(game) >= 20 || game.age > 0],
         [() => isMe() ? 'Order something better: tap one of the pictures with a price' : 'Select yourself: you can order something better now', () => BETTER.some(k => amount(game.you.has, k)) || game.age > 0 || cashOf(game.you) < 60],
         [() => `Get to the ${AGES[1]?.name}: you have ${Math.min(cashOf(game.you), agePrice(game))} of ${agePrice(game)} cash${can(game, {type: 'advance'}) ? '. Select yourself, and tap Next age' : ''}`, () => game.age > 0 || AGES.length < 2],
         [() => 'Build a desktop, from a computer and a program', () => !!amount(game.you.has, 'canDesktop')],
-        [() => 'Sell your first desktop', () => game.npcs.some(n => owns(n, 'desktops'))],
+        [() => 'Sell your first desktop', () => game.sold?.what === 'desktop' || game.age > 1],
         [() => `Get to the ${AGES[2]?.name}: you have ${Math.min(cashOf(game.you), agePrice(game))} of ${agePrice(game)} cash`, () => game.age > 1 || AGES.length < 3],
         [() => 'Make cable from an old TV', () => !!amount(game.you.has, 'canWire')],
         [() => 'Put up poles and cable to a home', () => ROUTES.some((_, i) => isConnected(game, i))],
@@ -1067,14 +1082,15 @@ async function init() {
         }
     }
     const bits = (c: {seen: boolean[]}) => c.seen.map(Number).join('')
-    let saving = false
+    let saving = false, once_more = false
     const save = async() => {
-        if (saving) return
+        if (showing) return
+        // what happens in the meantime is saved right after it
+        if (saving) return void (once_more = true)
         saving = true
         const of = game
         try {
             // not before something has been done, and not once it is over
-            if (showing) return void (saving = false)
             const text = game.over || !hired(game).some(w => w.task) && !game.stand ? '' : await pack(JSON.stringify({version: VERSION, people: NPCS.length, wires: game.wires.length, goalAt, routines, game: {...game, seen: bits(game), others: game.others.map(c => ({...c, seen: bits(c), places: {...c.places, heap: []}}))}}))
             // another game has begun in the meantime
             if (of === game) keep(text)
@@ -1082,6 +1098,9 @@ async function init() {
             // then it is only not saved
         }
         saving = false
+        if (!once_more) return
+        once_more = false
+        await save()
     }
     const load = async(): Promise<boolean> => {
         try {
