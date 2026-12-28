@@ -99,6 +99,20 @@ describe('Reflector2 distortion', () => {
         expect(pars).not.toContain('vRefUv.xy/vRefUv.w') // no sample left without the offset
     })
 
+    it('reflects the environment around the objects only with the option, in physical mode', () => {
+        const ground = new webgi.AdvancedGroundPlugin()
+        ;(ground as any)._viewer = stub()
+        const mesh = (ground as any)._mesh
+        expect(mesh.environment).toBe(false)
+        const pars = flat((mesh.materialExtension.parsFragmentSnippet as any)())
+        expect(pars).toContain(flat('mix(1.0, saturate((weightSum - 0.001) / 17.0), refEnvironment)').replace(/1\.0/g, '1.0'))
+        ground.physicalReflections = true
+        ground.reflectionEnvironment = true
+        expect(mesh.environment).toBe(true)
+        expect(mesh.materialExtension.extraUniforms.refEnvironment.value).toBe(1)
+        ground.physicalReflections = false
+        expect(mesh.environment).toBe(false)
+    })
     it('takes AdvancedGroundPlugin.reflectionDistortion on refresh', () => {
         const ground = new webgi.AdvancedGroundPlugin()
         const mesh = (ground as any)._mesh

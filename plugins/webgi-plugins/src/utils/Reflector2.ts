@@ -61,6 +61,18 @@ export class Reflector2<TG extends BufferGeometry2 = BufferGeometry2> extends Me
         this.materialExtension.extraUniforms.refDistortion.value = value // a uniform: no recompile, animate it freely
     }
 
+    /**
+     * Reflects the scene's environment map where the mirror image has no object (with the material's `envMapIntensity`),
+     * so a dark object on a light glossy floor has a dark reflection. For {@link reflectorModePhysical}. Off (default),
+     * the rest of the mirror image is black, and the reflections only add light.
+     */
+    get environment() {
+        return this.materialExtension.extraUniforms.refEnvironment.value > 0
+    }
+    set environment(value: boolean) {
+        this.materialExtension.extraUniforms.refEnvironment.value = value ? 1 : 0
+    }
+
     public reflectionTargetNeedsUpdate = true
     public transparentReflectionBackground = true // todo change to reflectBackground or something
 
@@ -266,6 +278,7 @@ export class Reflector2<TG extends BufferGeometry2 = BufferGeometry2> extends Me
             frameCount: {value: 0},
             sceneBoundingRadius: {value: 0},
             refDistortion: {value: 0},
+            refEnvironment: {value: 0},
         },
         extraDefines: {
             // eslint-disable-next-line @typescript-eslint/naming-convention

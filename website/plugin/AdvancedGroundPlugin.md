@@ -34,6 +34,7 @@ The AdvancedGroundPlugin builds upon the basic ground plane functionality by add
 - **Edge Fade**: Fade a transparent ground out at its rim, with or without baked shadows
 - **Shadow Catcher toggle**: Keep a transparent ground's opacity outside the baked shadow
 - **Reflection Distortion**: Bend the planar reflection with the ground's normal map, like water
+- **Reflect Environment**: The environment map in the parts of the reflection without an object
 - **Shadow Smoothing**: Optional blur filter for even softer shadows
 - **Render Target Preview**: Debug shadow maps and baked shadow textures
 - **Inherited Features**: All BaseGroundPlugin features (size, position, material, etc.)
@@ -284,6 +285,17 @@ ground.groundReflection = true
 ground.material.normalMap = waterNormals // any tangent-space normal map
 ground.material.normalScale.setScalar(0.1)
 ground.reflectionDistortion = 1 // 0 (default): a mirror image
+```
+
+### Reflect Environment
+
+By default the planar reflection has only the objects of the scene, and it adds their light to the ground. On a light, glossy ground a dark object then has a pale reflection. With `reflectionEnvironment` the ground reflects the environment map around the objects, so the reflection of a dark object is dark. It works with `physicalReflections`, and `envMapIntensity` sets how bright the environment is:
+
+```typescript
+ground.groundReflection = true
+ground.physicalReflections = true
+ground.reflectionEnvironment = true // false (default)
+ground.material.envMapIntensity = 1
 ```
 
 ### Shadow Map Mode

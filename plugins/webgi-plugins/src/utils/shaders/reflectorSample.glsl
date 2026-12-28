@@ -16,6 +16,7 @@ varying vec4 vRefUv;
 uniform sampler2D tRefDiffuse;
 uniform vec2 tRefDiffuseSize;
 uniform float refDistortion;
+uniform float refEnvironment;
 //uniform sampler2D tRefDepth;
 float getSpecularMIPLevel(const in float roughness, const in float maxMIPLevel) {
     float sigma = PI * roughness * roughness / (1.0 + roughness);
@@ -24,6 +25,7 @@ float getSpecularMIPLevel(const in float roughness, const in float maxMIPLevel) 
     return clamp(desiredMIPLevel, 0.0, maxMIPLevel);
 }
 
+// a: how much of the reflection is of objects, with refEnvironment; else 1
 // offset: in reflection texture coordinates, for the central sample and the blur taps (Reflector2.distortion)
 vec4 getReflectionColor(const in float roughness, const in float depthModifier, const in vec2 offset){
     float mip = getSpecularMIPLevel(roughness + depthModifier, 4.0);
@@ -53,5 +55,5 @@ vec4 getReflectionColor(const in float roughness, const in float depthModifier, 
     }
     #pragma unroll_loop_end
 
-    return vec4(colorSum / weightSum, 1.0);
+    return vec4(colorSum / weightSum, mix(1.0, saturate((weightSum - 0.001) / 17.0), refEnvironment));
 }

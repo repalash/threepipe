@@ -81,6 +81,14 @@ export class AdvancedGroundPlugin extends BaseGroundPlugin {
     @uiSlider('Reflection Distortion', [0, 4], 0.01) @serialize() reflectionDistortion = 0
 
     /**
+     * Reflects the environment map where the planar reflection has no object ({@link Reflector2.environment}), so a dark
+     * object on a light glossy ground has a dark reflection. For {@link physicalReflections}. Off (default), the
+     * reflections only add light to the ground.
+     */
+    @onChange(AdvancedGroundPlugin.prototype._refresh3)
+    @uiToggle('Reflect Environment') @serialize() reflectionEnvironment = false
+
+    /**
      * Fades a transparent ground out towards its edges, from {@link edgeFadeStart} to {@link edgeFadeEnd}, with or without
      * baked shadows. For a ground that keeps its reflections everywhere, turn off the baker's
      * {@link ShadowMapBaker.shadowCatcher} and {@link ShadowMapBaker.alphaVignette} too.
@@ -254,6 +262,7 @@ export class AdvancedGroundPlugin extends BaseGroundPlugin {
                 ref.enabled = this.groundReflection
                 ref.reflectorModePhysical = this.physicalReflections
                 ref.distortion = this.reflectionDistortion
+                ref.environment = this.reflectionEnvironment && this.physicalReflections
             }
         }
         super.refresh()
