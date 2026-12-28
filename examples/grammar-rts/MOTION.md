@@ -43,7 +43,7 @@ All five are in, on the ground page (`?page=ground`) and in the game. In the gam
 | | Code | Still to do |
 |---|---|---|
 | Pieces | `motion/pieces.ts` (`Coming`), `items/buildings.ts` (`step`, `_sites`) | taken down or on fire: the same way back; trees that fall |
-| Holding | `motion/hand.ts` (`Held`, `Ducks`), `motion/puffs.ts` (dust, smoke), `motion/marks.ts` | in the game bushes do not draw in yet |
+| Holding | `motion/hand.ts` (`Held`, `Ducks`), `motion/puffs.ts` (dust, smoke), `motion/marks.ts` | trees do not draw in (they block a building) |
 | Ground | `field/roads.ts`, `motion/laid.ts` | roads and terraces in the rules of the game (they are only on the ground page) |
 | Day, year | `motion/year.ts`, `looklab/style.ts` (the year), `items/weather.ts` | bare trees in winter, ice |
 | Small life, sound | `motion/falling.ts`, `audio.ts` | sounds in the game (step 10 of BUILD-PLAN.md) |

@@ -34,7 +34,9 @@ const keep = (g: BufferGeometry) => { g.userData.disposeOnIdle = false; return g
 /** a building taken into its pieces */
 function pieces(o: Object3D): Model {
     const out: Piece[] = [], whole = new Box3()
-    o.updateMatrixWorld(true)
+    o.updateWorldMatrix(true, true)
+    // (from its own middle: the page may have put the same object somewhere to be looked at)
+    const back = o.matrixWorld.clone().invert()
     o.traverse(c => {
         const m = c as InstancedMesh
         if (!m.isMesh || !m.visible) return
@@ -42,7 +44,7 @@ function pieces(o: Object3D): Model {
         for (let i = 0; i < (m.isInstancedMesh ? m.count : 1); i++) {
             const matrix = new Matrix4()
             if (m.isInstancedMesh) m.getMatrixAt(i, matrix)
-            matrix.premultiply(m.matrixWorld)
+            matrix.premultiply(m.matrixWorld).premultiply(back)
             const box = m.geometry.boundingBox!.clone().applyMatrix4(matrix)
             out.push({geometry: m.geometry, material: m.material as Material, matrix, box, when: 0})
             whole.union(box)

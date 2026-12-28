@@ -1,4 +1,4 @@
-import {BoxGeometry, Mesh, Object3D, type ThreeViewer, TorusGeometry, UnlitMaterial, Vector3} from 'threepipe'
+import {Box3, BoxGeometry, Mesh, Object3D, type ThreeViewer, TorusGeometry, UnlitMaterial, Vector3} from 'threepipe'
 import {both, box, circle, type Outline} from '../field/border.js'
 import type {Field} from '../field/field.js'
 import {Folk, People} from '../field/people.js'
@@ -8,6 +8,7 @@ import type {BuildingType} from '../sim/defs.js'
 import type {Box} from '../sim/world.js'
 import {Buildings} from './buildings.js'
 import {OF_GAME, ON_LAND, type Place, PLACES, ROUND, THERE, WALKERS, YARD} from './places.js'
+import {Ducks} from '../motion/hand.js'
 import {lightsIn} from '../motion/pieces.js'
 import {hallFloor} from './hall.js'
 import type {Piece} from './plot.js'
@@ -190,7 +191,8 @@ export class Game {
         this._last = now
         const turned = this.root.visible && !!this._woods?.root.visible && this._woods.update(this._viewer.scene.mainCamera as any)
         if (turned) this._viewer.setDirty()
-        const stirs = this.root.visible && this.town.step(Math.min(0.05, dt))
+        const ducks = this._ducks.step(Math.min(0.05, dt)), stirs = this.root.visible && this.town.step(Math.min(0.05, dt)) || ducks
+        if (ducks) this._viewer.renderManager.resetShadows()
         if (stirs) this._viewer.setDirty()
         if (this._still) { this._deer(now / 1000); return this.root.visible && !!this._herd }
         if (!this.root.visible || !s.people.length && !s.town?.queue.length) { this._mark(); return stirs }
@@ -233,7 +235,7 @@ export class Game {
     private _clear() {
         const built = this.play.state.houses.filter(h => h.looks), inside = (x: number, z: number) => built.some(h => Math.abs(x - h.x) < h.wide / 2 && Math.abs(z - h.z) < h.deep / 2)
         this._field.clear([...this._clears, ...built.map(h => ({of: box(h.x, h.z, h.wide, h.deep), about: [h.x, h.z, Math.hypot(h.wide, h.deep) / 2] as [number, number, number]}))])
-        for (const [id, all] of this._things) if (!GIVES[id] && this._table.get(id).of !== 'plot') all.children.forEach((c, k) => { const p = this.places(id)[k]; c.visible = !p || !inside(p[0], p[1]) })
+        for (const [id, all] of this._things) if (this._yields(id)) all.children.forEach((c, k) => { const p = this.places(id)[k]; c.visible = !p || !inside(p[0], p[1]) })
     }
     /** where light falls out of windows in the evening: of what was built, and of the first things */
     lamps(): [number, number, number, number][] {
@@ -242,7 +244,26 @@ export class Game {
         return out
     }
     /** where the player is about to build (null: nowhere) */
-    site(type: BuildingType | null, fit?: Fit, rot = 0) { this.town.ghost(type, fit, rot); this._field.hold(type && fit ? fit : null, !fit?.no) }
+    site(type: BuildingType | null, fit?: Fit, rot = 0) {
+        this.town.ghost(type, fit, rot)
+        this._field.hold(type && fit ? fit : null, !fit?.no)
+        // bushes, pots and small things in its way draw in, and come out again when it has passed
+        if (type && fit) {
+            if (!this._held) { this._ducks.clear(); for (const [id, all] of this._things) if (this._yields(id)) for (const c of all.children) { const size = new Box3().setFromObject(c).getSize(new Vector3()); if (c.visible && Math.max(size.x, size.z) < 3.4) this._ducks.add(c, Math.max(size.x, size.z)) } }
+            this._held = fit
+            this._ducks.under(fit)
+        } else if (this._held) {
+            const {x, z} = this._held, half = this._field.land.like.size / 2
+            // (they stay in where it was set down)
+            if ([...this.play.world.buildings.values()].some(b => Math.hypot(b.x - half - x, b.z - half - z) < 1)) this._ducks.stay(this._held)
+            this._ducks.under(null)
+            this._held = null
+        }
+    }
+    private _ducks = new Ducks()
+    private _held: Fit | null = null
+    /** it is no hindrance to who builds: it goes where a building comes */
+    private _yields(id: string) { return !GIVES[id] && this._table.get(id).of !== 'plot' }
 
     /** a ring under each of those picked; a frame round the town centre */
     private _mark() {
