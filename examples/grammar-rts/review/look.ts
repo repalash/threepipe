@@ -16,11 +16,19 @@ export async function makeViewer(canvas: HTMLCanvasElement, phone: boolean, fram
     viewer.renderManager.stableNoise = true
     viewer.renderManager.renderer.shadowMap.type = PCFSoftShadowMap
     // a phone or a tablet: images over 1024 px scaled down on upload (../script.ts: the 2k maps ran phones out of memory)
-    const caps = viewer.renderManager.webglRenderer.capabilities
-    if (matchMedia('(pointer: coarse)').matches) caps.maxTextureSize = Math.min(1024, caps.maxTextureSize)
+    const small = () => { const caps = viewer.renderManager.webglRenderer.capabilities; if (matchMedia('(pointer: coarse)').matches) caps.maxTextureSize = Math.min(1024, caps.maxTextureSize) }
+    small()
     viewer.scene.setBackgroundColor('#abb9c5')
     viewer.addPluginSync(RuntimeGeneratorPlugin).trustedUrls.push(new URL('../../../generators/dist/', import.meta.url).href)
-    void viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr').catch(e => console.warn('environment', e))
+    const VENICE = 'https://samples.threepipe.org/minimal/venice_sunset_1k.hdr'
+    void viewer.setEnvironmentMap(VENICE).catch(e => console.warn('environment', e))
+    // (a tablet short of memory takes the graphics away and gives them back: three.js draws all pictures from their sources again, but the
+    // sky's light was worked out on the card, and the size a picture may have is as large as the card's again)
+    canvas.addEventListener('webglcontextrestored', () => {
+        small()
+        const was = viewer.scene.environment
+        void viewer.assetManager.importer.importSingle(VENICE, {forceImport: true}).then(t => { if (t) { viewer.scene.environment = t as any; was?.dispose() } viewer.renderManager.resetShadows(); viewer.setDirty() }).catch((e: unknown) => console.warn('environment', e))
+    })
     const ssao = viewer.getPlugin(SSAOPlugin)!, bloom = viewer.getPlugin(BloomPlugin)!, dof = viewer.getPlugin(DepthOfFieldPlugin)!, tonemap = viewer.getPlugin(TonemapPlugin)!
     viewer.getPlugin(ProgressivePlugin)!.maxFrameCount = frames
     tonemap.toneMapping = ACESFilmicToneMapping
