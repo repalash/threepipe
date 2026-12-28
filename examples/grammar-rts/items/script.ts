@@ -84,7 +84,7 @@ async function init() {
     }
     // (where everything is, once for each picture: each of its passes reckoned it anew, for two thousand things that stand still)
     viewer.scene.matrixWorldAutoUpdate = false
-    viewer.addEventListener('preRender', () => { viewer.scene.updateMatrixWorld() })
+    viewer.renderManager.addEventListener('preRender', () => { viewer.scene.updateMatrixWorld() })
     viewer.addEventListener('preFrame', () => {
         fits()
         const d = cam.position.distanceTo(target.copy(cam.target)), key = [target.x, target.z, d, cam.position.x, cam.position.z, cam.aspect].map(v => v.toFixed(2)).join()

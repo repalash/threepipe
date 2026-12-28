@@ -28,6 +28,17 @@ people share it; the whole Earth, where one keeps going and finds other landscap
 
 The rules took about 0.1 ms for a tenth of a second in a town just begun (600 m). Not measured: a big town, an iPad.
 
+**Positions of things that stand still** (three.js-modded #43, `matrixWorldStatic`, tried 2026-12-28 in a copy of the game: ground, grass, woods and the first
+things marked; taking turns; processor time of a render; nothing ended up in a wrong place):
+
+| | as three.js does it | once a frame (what we do) | marked static |
+|---|---|---|---|
+| the game at the town, 600 m, 1,800 objects | 8.3 ms | 8.0 | 8.1 |
+| the game at the town, 1200 m, 4,300 objects | 12.8 ms | 11.0 | 10.3 |
+| a plain scene, 20,000 objects, most out of view | 70 ms | 54 | 49 |
+
+Worth it from the larger lands on. It needs a call (`invalidateMatrixWorld`) wherever a marked thing is moved: trees that fall, bushes that draw in, things moved in the sandbox.
+
 ## In what order
 1. ~~What the view of the whole land costs without trees~~: it was the ground in full detail, and trees drawn in 554 small groups (done, 0.3.49).
 2. Fine ground only near the camera and where something was changed; the land made in pieces, no freeze at the start.
