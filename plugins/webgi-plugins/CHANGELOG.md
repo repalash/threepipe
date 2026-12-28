@@ -14,6 +14,7 @@ All notable changes to this plugin will be documented in this file.
 
 ### Fixed
 
+- `AdvancedGroundPlugin`: the baked shadow of a small model (a ground of up to about 1.5 units) was empty. The near plane of the bake's light (`RandomizedDirectionalLight`) was one unit too far, so it cut the model away
 - `ShadowMapBaker` (the shadow bake of `AdvancedGroundPlugin`) keeps the shader of its bake material between frames, instead of compiling it again for each one. `FSShadowMaterial.dispose(false)` follows `userData.disposeOnIdle`. With threepipe after 0.8.1, `userData.disposeOnIdle = false` on the ground's material keeps that one too (#213)
 
 ## [0.9.0] - 2026-12-27
