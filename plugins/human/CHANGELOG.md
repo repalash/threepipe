@@ -16,4 +16,5 @@ All notable changes to this plugin will be documented in this file.
 
 ### Fixed
 
+- Highlights of a `RectAreaLight`: the plugins load the tables that three.js needs for them, without which the light has no highlight on any material
 - `SkinPlugin`: the light map is drawn again when the UVs or the index of a mesh change, and when `envMapRotation` changes

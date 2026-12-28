@@ -27,6 +27,7 @@ import {type DiffusionWeights, fitDiffusion, MEASURED_SKIN, scatterDistance} fro
 import {skinUvAttribute} from './SkinLightMaterial'
 import {SkinLightPass, type SkinMapRequest} from './SkinLightPass'
 import {analyzeUvs, type UvLayout} from './uvLayout'
+import {loadAreaLightTables} from '../light/areaLightTables'
 import diffusePars from './shaders/skinDiffuse.pars.glsl'
 import diffusePatch from './shaders/skinDiffuse.patch.glsl'
 import specularPars from './shaders/skinSpecular.pars.glsl'
@@ -354,6 +355,7 @@ export class SkinPlugin extends PipelinePassPlugin<SkinLightPass, 'skinLight'> {
 
     onAdded(viewer: ThreeViewer) {
         super.onAdded(viewer)
+        loadAreaLightTables()
         viewer.assetManager.materials.registerMaterialExtension(this.materialExtension)
         viewer.assetManager.registerGltfExtension(skinGLTFExtension)
     }
