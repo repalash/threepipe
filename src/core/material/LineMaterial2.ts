@@ -26,6 +26,12 @@ import {UiTags} from '../../ui/uiconfig'
 import {LineMaterial, type LineMaterialParameters} from 'three/examples/jsm/lines/LineMaterial.js'
 import {threeMaterialInterpolateProps, threeMaterialPropList} from './threeMaterialPropList'
 
+// iMaterialCommons.upgradeMaterial sets dispose(force) on each material. Declared as a method, so that subclasses can override it.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- the type parameters have to be the same as of the class
+export interface LineMaterial2<TE extends IMaterialEventMap = IMaterialEventMap> {
+    dispose(force?: boolean): void
+}
+
 /**
  * And extension of three.js LineMaterial that can be assigned to lines, and support threepipe features, uiconfig, and serialization.
  *
@@ -48,7 +54,6 @@ export class LineMaterial2<TE extends IMaterialEventMap = IMaterialEventMap> ext
 
     readonly appliedMeshes: Set<IObject3D> = new Set()
     readonly setDirty = iMaterialCommons.setDirty
-    dispose(): this {return iMaterialCommons.dispose(super.dispose).call(this)}
     clone(track = false): this {return iMaterialCommons.clone(super.clone).call(this, track)}
 
     constructor({customMaterialExtensions, ...parameters}: LineMaterialParameters & IMaterialParameters = {}) {
