@@ -8,7 +8,14 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- `BlobExt.compressionError`: set on the blob of a compressed export (`compress: true`, `@threepipe/plugin-gltf-transform`) that could not be compressed, e.g. a mesh too large for the Draco encoder; the blob is then the uncompressed file
+- A check before a large export on an iPhone or an iPad, where Safari reloads the page (losing unsaved work) when it runs out of memory, without an error to catch: `AssetExporter` estimates the memory the export of a model needs (`estimateExportMemory`: geometry and textures, about 3 times for a GLB, 5 with Draco, once more with encryption) and, over `memoryBudget` (1 GB on iOS, no limit elsewhere), asks `confirmLargeExport` (the viewer's `dialog.confirm`, set by the asset manager) whether to go on; no exports nothing. `memoryCheck: false` in the export options skips it. `isIOSBrowser()`
 - `GBufferPlugin.requestBackfaces(user, need)`: a second draw of the GBuffer objects with the other side of their materials, into `backfaceTarget` / `backfaceTexture`, the nearest back face behind the surface seen at each pixel (normal and depth, packed as `normalDepthTexture`; depth 1 where there is none), for the thickness of the objects in screen-space effects. Drawn while a user asks, freed when none does. Back-face variants of the GBuffer materials draw it (and an object's own `customGBufferMaterial`), so the alpha cut, displacement and skinning match the front; a back face in front of the visible surface (the outside of a one-sided wall) is left out (`GBufferMaterial.backfaces` and `frontDepth`). A shader reads it with its own sampler and `unpackDepth` (it is not in `unpackExtension`, so the other users of the G-buffer do not change). Example `gbuffer-plugin`: the back faces in a preview and on the canvas
+
+### Fixed
+
+- `DRACOLoader2`: Draco export uses the WebAssembly encoder (`draco_encoder_wrapper.js` and `draco_encoder.wasm` from `DRACO_LIBRARY_PATH`, which the default path has), about twice as fast as the JS one, and it compresses larger meshes (a 5-million-vertex mesh: 19 MB, where the JS encoder aborted and the file was saved uncompressed, 278 MB). The JS encoder is the fallback when the WebAssembly files cannot be loaded, or with `encoderConfig = {type: 'js'}`. The WebAssembly path loaded the decoder's wrapper (`draco_wasm_wrapper.js`), and an encoder that could not be created never settled. New `resetEncoder()`
+- `AssetExporterPlugin.toJSON()` leaves out `exportOptions.encryptKey`: the plugin's settings go into presets and the viewer config of every exported file, so a password set for encryption was saved in plain text, also in files exported without encryption
 
 ## [0.8.1] - 2026-12-28
 
