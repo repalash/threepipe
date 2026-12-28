@@ -112,7 +112,7 @@ curl -s 'https://cloud.threepipe.org/api/v1/catalog/assets?kind=model&order=-tri
 | Assets that share a look (facets, below) | `tag=style:cycladic&tag=size:large` |
 | One source, newest first | `source=poly-haven&order=-created` |
 | By name | `q=helmet` |
-| Made with AI | `tag=ai-generated` (only AI authors), `tag=ai-assisted` (with people) |
+| Made with AI | `tag=ai-generated` (only AI authors, or its source says so), `tag=ai-assisted` (with people) |
 | A few assets you know | `key=khronos/DamagedHelmet&key=poly-haven/courtyard` |
 
 Every page of a source or a list, one after the other:
@@ -239,7 +239,7 @@ the files threepipe will host), so prefer the file's own `url` in a loop that lo
 
 - `role`: `author`, `co-author`, `original` (the asset is a port or a derivative of their work) or `tool` (what
   generated it).
-- `kind`: `person`, `organisation` or `ai`. A row with an AI author has the tag `ai-generated` (only AI authors) or
+- `kind`: `person`, `organisation` or `ai`. A row with an AI author has the tag `ai-generated` (only AI authors, or its source says so) or
   `ai-assisted` (with people).
 - `credit`: the source's own words for the contribution, when it has them (Poly Haven's `All`, `Photography`; the
   year of a copyright line).
