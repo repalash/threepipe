@@ -69,10 +69,13 @@ function play(p: Match, hard: Set<number>, soldiers = true) {
 describe('a town by itself', () => {
     test.each([['vale', 7, false], ['vale', 3, false], ['highlands', 12, false], ['vale', 7, true], ['vale', 3, true], ['highlands', 12, true]] as const)('%s %i, raids: %s: half an hour: it feeds itself, grows, builds and has something of all in store', (kind, seed, raids) => {
         const p = town(kind, seed, raids), still = new Map<number, {x: number, z: number, since: number}>(), hard = new Set<number>()
-        let longest = 0
+        let longest = 0, waited = 0
+        const bare = new Map<number, number>()
         for (let k = 0; k < 18000; k++) {
             p.step(0.1)
             if (k % 30 === 0) play(p, hard)
+            // (a site nobody has laid a hand on yet: for how long)
+            for (const h of p.state.houses) if (h.done || h.progress > 0) bare.delete(h.id); else { if (!bare.has(h.id)) bare.set(h.id, p.state.time); waited = Math.max(waited, p.state.time - bare.get(h.id)!) }
             if (k % 50 === 0) for (const q of p.state.people) {
                 // (someone on the way who does not get anywhere)
                 const w = still.get(q.id)
@@ -92,7 +95,7 @@ describe('a town by itself', () => {
         expect(longest).toBeLessThan(20)
         // the outlaws came and were beaten
         if (raids) expect([p.world.players[0].stats.killed > 8, s.foes.length]).toEqual([true, 0])
-        expect(s.houses.every(h => h.done || h.progress > 0 || s.time < 1800)).toBe(true)
+        expect(waited).toBeLessThan(60)
     }, 60_000)
     test.each([['vale', 3], ['highlands', 12]] as const)('%s %i: who never trains a soldier is raided, not stuck: the outlaws go home, and the town grows on', (kind, seed) => {
         const p = town(kind, seed, true), hard = new Set<number>(), at: number[] = []
