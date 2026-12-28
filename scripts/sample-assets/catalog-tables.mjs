@@ -73,6 +73,8 @@ const TERMS = [
     // credit, but no redistribution of the files without its written permission, so not CC0-1.0
     [/^LicenseRef-ShareTextures$/, {commercial: 1, attribution: 0}],
     // limited to testing (the guide: the CRYENGINE and 3DRT models)
+    // OpenGame's Game Character Database: free in one's own games, also sold ones, without credit; no redistribution (a link only)
+    [/^LicenseRef-OpenGame-GCD$/, {commercial: 1, attribution: 0}],
     [/^LicenseRef-(3DRT-Testing|CRYENGINE-Agreement)$/, {commercial: 0, attribution: 1}],
     [/^LicenseRef-LegalMark-/, 'neutral'],
 ]

@@ -909,6 +909,7 @@ async function* scenario() {
             license: 'CC-BY-4.0', authors: [{name: 'Scenario', role: 'author', kind: 'organisation', url: 'https://www.scenario.com'}, {name: m.made_with, role: 'tool', kind: 'ai'}],
             source_url: `${SCENARIO}/tree/${SCENARIO_REF}/${path.posix.dirname(m.glb)}`, links: [], file: await get(m, m.glb),
             others: m.blend ? [{file: await get(m, m.blend), label: 'the Blender file'}] : [], sourceThumb: await get(m, m.preview),
+            ...m.wip ? {markers: {wip: m.wip}} : {},
             changes: 'the files of the collection, as they are', extra: m.prompt ? {prompt: m.prompt} : {},
         }
     }
