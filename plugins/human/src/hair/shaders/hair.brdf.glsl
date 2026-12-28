@@ -6,6 +6,10 @@ vec3 hairAbsorption() {
 }
 float hairGauss(const in float b, const in float x) { return exp(-0.5 * x * x / (b * b)) / (2.5066283 * b); }
 float hairFresnel(const in float c) { float q = 1. - saturate(c); float q2 = q * q; return 0.0465 + 0.9535 * q2 * q2 * q; }
+// Light that has gone from strand to strand: tinted by a few strands
+vec3 hairTint(const in vec3 sigma) { return exp(-3. * sigma); }
+// Share of the light that comes down through the coat of hair to this place on the strand: all at the tip, less at the root
+float hairReach() { return exp(-hairDepth * (1. - vHair.z)); }
 // `area`: angular half size of the light, radians
 vec3 hairScatter(const in vec3 L, const in vec3 V, const in float area, const in float shadow) {
     vec3 T = normalize(vHairTangent);
@@ -28,8 +32,11 @@ vec3 hairScatter(const in vec3 L, const in vec3 V, const in float area, const in
       S += hairLook.z * hairGauss(b.z, sum - 0.14) * exp(17. * cp - 16.78) * (1. - f) * (1. - f) * f * exp(-3.2 * sigma / cd); }
     // light that went through more strands before: soft, with the colour of the pigment
     vec3 N = normalize(V - sv * T + 1e-5);
-    vec3 c = exp(-0.9 * sigma);
+    vec3 c = hairTint(sigma);
+    float reach = hairReach();
+    S *= reach;
+    c *= sqrt(reach);
     S += hairLook.y * 0.3183 * saturate((dot(N, L) + 1.) * 0.25) * 2. * sqrt(1. - sl * sl) * c;
     return S;
 }
-vec3 hairAmbient(const in vec3 irradiance) { return irradiance * 0.3183 * (hairLook.y * 0.6 + 0.12) * exp(-0.9 * hairAbsorption()); }
+vec3 hairAmbient(const in vec3 irradiance) { return irradiance * 0.3183 * (hairLook.y * 0.6 + 0.12) * hairTint(hairAbsorption()) * sqrt(hairReach()); }

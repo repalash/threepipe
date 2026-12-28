@@ -5,4 +5,6 @@ export {diffusionCdf, fitDiffusion, gaussianCdf, MEASURED_SKIN, scatterDistance,
 export {AreaLightShadowPlugin, ambientDirections, areaSamples} from './light/AreaLightShadowPlugin'
 export {SkinLightMaterial} from './skin/SkinLightMaterial'
 export {createHairDepthMaterial, createHairGeometry, HAIR_DEFAULTS, HairPlugin, type HairSettings, type HairStrands} from './hair/HairPlugin'
-export {PortraitCameraPlugin} from './camera/PortraitCameraPlugin'
+export {lensPoint, PortraitCameraPlugin, shiftLens} from './camera/PortraitCameraPlugin'
+export {EyePlugin, EYE_DEFAULTS, type EyeSettings} from './eye/EyePlugin'
+export {createEyeGeometry, EYE, eyeDistance} from './eye/eyeShape'

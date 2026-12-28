@@ -61,9 +61,11 @@ export interface HairSettings {
     minWidth?: number
     /** Multiplies the radius */
     width?: number
+    /** How much of the light the coat of hair keeps from the roots: 0 for single hairs, 1 for short hair, 3 for thick hair */
+    depth?: number
 }
 
-export const HAIR_DEFAULTS: Required<HairSettings> = {roughness: 0.35, scatter: 0.6, specular: 1, minWidth: 0.5, width: 1}
+export const HAIR_DEFAULTS: Required<HairSettings> = {roughness: 0.35, scatter: 0.6, specular: 1, minWidth: 0.3, width: 1, depth: 1}
 
 const HAIR_WIDTH = 2048
 
@@ -158,6 +160,7 @@ export class HairPlugin extends AViewerPluginSync {
         hairView: {value: new Vector4(1080, 0.5, 1, 0)},
         hairLook: {value: new Vector3()},
         hairFrame: {value: 0},
+        hairDepth: {value: 1},
     }
 
     /** A mesh of hair strands. Add it to the head that it grows on, with the points in the space of the head. */
@@ -236,6 +239,7 @@ export class HairPlugin extends AViewerPluginSync {
             const target = renderer.getRenderTarget()
             HairPlugin.SetView(u.hairView.value, target ? target.viewport.w || target.height : renderer.getDrawingBufferSize(SIZE).y, s)
             u.hairLook.value.set(s.roughness ?? HAIR_DEFAULTS.roughness, s.scatter ?? HAIR_DEFAULTS.scatter, s.specular ?? HAIR_DEFAULTS.specular)
+            u.hairDepth.value = s.depth ?? HAIR_DEFAULTS.depth
             u.hairFrame.value = (this._viewer?.renderManager.totalFrameCount ?? 0) % 1024
             ;(renderer as IWebGLRenderer & {resetCurrentMaterial?: () => void}).resetCurrentMaterial?.()
         },
@@ -247,7 +251,7 @@ export class HairPlugin extends AViewerPluginSync {
         return {
             type: 'folder', label: 'Hair', hidden: () => !state(),
             onChange: (ev) => ev.config && material.setDirty?.(),
-            children: ([['Roughness', 'roughness', 0.1, 1], ['Scatter', 'scatter', 0, 2], ['Highlights', 'specular', 0, 3], ['Width', 'width', 0.2, 3], ['Min width (px)', 'minWidth', 0, 2]] as const)
+            children: ([['Roughness', 'roughness', 0.1, 1], ['Scatter', 'scatter', 0, 2], ['Highlights', 'specular', 0, 3], ['Depth', 'depth', 0, 4], ['Width', 'width', 0.2, 3], ['Min width (px)', 'minWidth', 0, 2]] as const)
                 .map(([label, key, a, b]) => ({type: 'slider', label, bounds: [a, b], property: () => [state(), key]})),
         }
     }

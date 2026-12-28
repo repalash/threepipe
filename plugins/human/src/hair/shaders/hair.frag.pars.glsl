@@ -1,6 +1,7 @@
 uniform vec4 hairView;
 uniform vec3 hairLook; // roughness along the strand, scattering between strands, strength of the highlights
 uniform float hairFrame;
+uniform float hairDepth; // optical depth of the coat of hair at the roots
 varying vec4 vHair;
 varying vec2 vHairPigment;
 varying vec3 vHairTangent;

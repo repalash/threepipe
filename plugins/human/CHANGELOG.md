@@ -12,7 +12,8 @@ All notable changes to this plugin will be documented in this file.
 - `SkinPlugin`: `detailMap` (cavity, roughness and share of the wide lobe, strength of the highlight) and `poreHighlight` (steeper relief in the highlight than in the diffuse light); the highlight takes its share from the light that enters the skin
 - `AreaLightShadowPlugin`: soft shadows for `RectAreaLight` and for ambient light, from many small depth maps per light
 - `HairPlugin`: hair drawn strand by strand, coloured by melanin, lit by all lights, with shadows on itself and on the skin. Not saved in glTF yet
-- `PortraitCameraPlugin`: exposure, contrast curve, sharpening and grain of a portrait camera, in place of `TonemapPlugin`
+- `EyePlugin`: eyeballs with a cornea that bends the view to an iris with depth and relief, a pupil, veins, and a wet highlight. Not saved in glTF yet
+- `PortraitCameraPlugin`: exposure, contrast curve, sharpening, grain and the depth of field of a real lens (averaged with `ProgressivePlugin`), in place of `TonemapPlugin`
 
 ### Fixed
 
