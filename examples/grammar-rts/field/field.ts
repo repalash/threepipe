@@ -19,8 +19,8 @@ import {type MadeLike, sizeOf} from '../play/made.js'
 import {Crags, crags} from './crags.js'
 import {grainLike, SandGrains} from './sand.js'
 import {levelled, Road, terrace, wallOf} from './roads.js'
-import {edged, Flowers, MEADOW, type Meadow, meadowMap, meadowTexture} from './meadow.js'
-import {growing, Undergrowth} from './undergrowth.js'
+import {type Dots, edged, Flowers, MEADOW, type Meadow, meadowMap, meadowTexture} from './meadow.js'
+import {type Box, growing, Undergrowth} from './undergrowth.js'
 import {GroundState, type Stroke, TICK, type Tool} from './state.js'
 import {carve, course, riverCourse, rocks, Streams} from './stream.js'
 import {type Coast, inland, sandLike, sea} from './sands.js'
@@ -45,6 +45,9 @@ const DESERT = 'dune-sand', BEACH = 'beach-sand', SHORE = 3.4
 const PEAKS = 31
 /** how many metres of its edge the grass thins out over, into sand */
 const THIN = 1.3
+
+/** the smallest part that holds both */
+const spread = (a: Box | null, b: Box): Box => a ? [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])] : b
 
 export class Field {
     land!: Land
@@ -127,7 +130,16 @@ export class Field {
         this.apply()
     }
     /** where things stand on it, that no grass grows through */
-    clear(places: Parameters<GroundMesh['clear']>[0]) { if (!places.length && !this._stood.length) return; this._stood = places; this.ground.clear(places); this._edges(); this._v.viewer.setDirty() }
+    clear(places: Parameters<GroundMesh['clear']>[0]) {
+        const key = ({of, about: [x, z, r]}: typeof places[0]) => [x, z, r, of(x, z), of(x + r * 0.7, z), of(x, z + r * 0.7), of(x + r * 0.5, z + r * 0.5)].map(v => v.toFixed(2)).join(), was = new Map(this._stood.map(p => [key(p), p])), is = new Map(places.map(p => [key(p), p]))
+        this._stood = places
+        const other = [...[...was].filter(([k]) => !is.has(k)), ...[...is].filter(([k]) => !was.has(k))]
+        if (!other.length) return
+        for (const [, {about: [x, z, r]}] of other) this._dirty = spread(this._dirty, [x - r - 3, z - r - 3, x + r + 3, z + r + 3])
+        this.ground.clear(places)
+        this._regrow()
+        this._v.viewer.setDirty()
+    }
 
     /** The field as the table says now */
     apply() {
@@ -308,7 +320,7 @@ export class Field {
     private _meadow?: Meadow
     private _trees: [x: number, z: number, r: number][] = []
     /** where trees stand on it, and how far their crowns reach: another meadow under them */
-    wooded(trees: [x: number, z: number, r: number][]) { this._trees = trees; if (this.land) { this._sow(); this.grass.refresh() } }
+    wooded(trees: [x: number, z: number, r: number][]) { this._trees = trees; if (this._meadow) this._regrow(); else if (this.land) { this._sow(); this.grass.refresh() } }
     /** what kind of meadow it is at each place, from the land as it lies (meadow.ts) */
     private _sow() {
         const {big} = this.land, size = this.land.like.size, t = this.table, own = (k: keyof typeof MEADOW) => t.items.get('field')?.settings?.[k] ? t.number('field', k) : MEADOW[k]
@@ -320,17 +332,39 @@ export class Field {
         u.meadowSize.value.set(size, this._meadow.n, own('tones'))
         this.flowers!.set(this._meadow, size)
         this._undergrow()
+        this._dirty = this._lifted = null
+    }
+    /** the parts (metres) where something came to stand or was worn, and where the land lies higher or lower: what grows there is of before */
+    private _dirty: Box | null = null
+    private _lifted: Box | null = null
+    private _touched = 0
+    private _grew = 0
+    /** what grows, made again where anything is other than it was: a few thousandths of a second, where all of it takes a fifth */
+    private _regrow() {
+        const m = this._meadow
+        if (!m) return
+        const half = m.size / 2, dots = ([a, b, c, d]: Box): Dots => { const k = (v: number) => Math.min(m.n - 1, Math.max(0, v)); return [k(Math.floor(a + half)), k(Math.floor(b + half)), k(Math.ceil(c + half)), k(Math.ceil(d + half))] }
+        const part = m.again(this._trees, this._lifted && dots(this._lifted))
+        if (part) this._dirty = spread(this._dirty, [part[0] - half, part[1] - half, part[2] - half, part[3] - half])
+        const of = this._dirty
+        if (!of) return
+        edged(m, this._stood, dots(of))
+        this.grass.uniforms.meadowMap.value.needsUpdate = true
+        if (part) this.flowers!.set(m, m.size, part)
+        this._undergrow(of)
+        this.grass.refresh()
+        this._dirty = this._lifted = null
+        this._grew = performance.now()
     }
     undergrowth?: Undergrowth
     /** weeds, ferns, tufts and stones where they would grow, and nothing stands */
-    private _undergrow() {
+    private _undergrow(part?: Box) {
         const m = this._meadow!, half = m.size / 2, {sand, coast} = this.land.like, u = this.undergrowth ??= new Undergrowth(() => rock(this.table))
         const free = (x: number, z: number) => this.land.surface(x, z)[1] > 0.75 && !(sand > 0 && Math.hypot(x - SAND_AT[0], z - SAND_AT[1]) < sand + 1.5) && this._turfAt(x, z) && this._stood.every(({of, about: [a, b, far]}) => Math.abs(x - a) > far + 1 || Math.abs(z - b) > far + 1 || of(x, z) < -0.3)
-        u.set(coast || this.land.relief ? [] : growing(m, (x, z) => m.wood[Math.round(z + half) * m.n + Math.round(x + half)], free), (x, z) => this.land.height(x, z))
+        const now = coast || this.land.relief ? [] : growing(m, (x, z) => m.wood[Math.round(z + half) * m.n + Math.round(x + half)], free, part), height = (x: number, z: number) => this.land.height(x, z)
+        if (part) u.patch(part, now, height); else u.set(now, height)
         this.grass.root.add(u.root)
     }
-    /** long grass against what stands there now */
-    private _edges() { if (!this._meadow) return; edged(this._meadow, this._stood); this.grass.uniforms.meadowMap.value.needsUpdate = true; this._undergrow() }
 
     /** what stands on its sand, where there is sand now, and dry */
     private _stands() {
@@ -393,6 +427,10 @@ export class Field {
         this._mark({rect, heights: true})
     }
     private _mark({rect: [a, b, c, d], heights}: {rect: [number, number, number, number], heights: boolean}) {
+        const F = Land.FINE, s = this.land.like.size / 2, part: Box = [a / F - s, b / F - s, c / F - s, d / F - s]
+        this._dirty = spread(this._dirty, part)
+        if (heights) this._lifted = spread(this._lifted, part)
+        this._touched = performance.now()
         const o = this._changed
         this._changed = o ? {rect: [Math.min(a, o.rect[0]), Math.min(b, o.rect[1]), Math.max(c, o.rect[2]), Math.max(d, o.rect[3])], heights: heights || o.heights} : {rect: [a, b, c, d], heights}
     }
@@ -608,6 +646,8 @@ export class Field {
             this._v.viewer.setDirty()
         }
         // (what the brush did since the last frame, at once)
+        // (what grows goes by it a moment later, and now and then while the brush goes on)
+        if ((this._dirty || this._lifted) && (performance.now() - this._touched > 150 || performance.now() - this._grew > 300)) this._regrow()
         if (this._changed) {
             this.ground.update(this._changed.rect, this._changed.heights)
             if (this._changed.heights) { this.grass.lowest = this.ground.lowest; this._v.viewer.renderManager.resetShadows() }

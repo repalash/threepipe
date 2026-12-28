@@ -52,4 +52,24 @@ describe('gablecrown: a meadow', () => {
         expect(near).toBeGreaterThan(0)
         expect(f.triangles).toBeLessThan(near * 0.6)
     })
+
+    it('a tree more, a tree less, a hill dug: the part made again is as if all of it had been', () => {
+        let dug = 0
+        const land = (x: number, z: number) => hills(x, z) - dug * Math.max(0, 1 - Math.hypot(x + 22, z - 9) / 6), trees: [number, number, number][] = [[20, 20, 2], [-40, 12, 3], [50, -50, 2.5]], mine = meadowMap(128, land, MEADOW, trees)
+        const same = (now: typeof trees) => { const all = meadowMap(128, land, MEADOW, now); let most = 0; for (let k = 0; k < all.data.length; k++) most = Math.max(most, Math.abs(all.data[k] - mine.data[k])); return most + (all.wood.some((v, k) => v !== mine.wood[k]) ? 1000 : 0) }
+        expect(mine.again(trees)).toBe(null)
+        const more: typeof trees = [...trees, [-12, 30, 3]], part = mine.again(more)!
+        expect(part[2] - part[0]).toBeLessThan(20)
+        expect(same(more)).toBe(0)
+        mine.again(trees.slice(1))
+        expect(same(trees.slice(1))).toBe(0)
+        dug = 2
+        mine.again(trees, [35, 66, 49, 80])
+        // (a mean summed from another end may differ by its last digit)
+        expect(same(trees)).toBeLessThanOrEqual(1)
+    })
+    it('what grows in a part is what grows there in all of it', () => {
+        const mine = meadowMap(128, hills, MEADOW, [[20, 20, 2], [23, 21, 2]]), wood = (x: number, z: number) => mine.wood[Math.round(z + 64) * mine.n + Math.round(x + 64)], all = growing(mine, wood, () => true), [a, b, c, d] = [5, 8, 33, 40]
+        expect(growing(mine, wood, () => true, [a, b, c, d])).toEqual(all.filter(g => g.x >= a && g.x <= c && g.z >= b && g.z <= d))
+    })
 })

@@ -20,15 +20,15 @@ const smooth = (a: number, b: number, v: number) => { const k = Math.min(1, Math
 const hash = (x: number, z: number, k: number) => { const v = Math.sin(x * 127.1 + z * 311.7 + k * 74.7) * 43758.5453; return v - Math.floor(v) }
 const noise = (x: number, z: number, k: number) => { const i = Math.floor(x), j = Math.floor(z), f = x - i, g = z - j, u = f * f * (3 - 2 * f), w = g * g * (3 - 2 * g); return (hash(i, j, k) * (1 - u) + hash(i + 1, j, k) * u) * (1 - w) + (hash(i, j + 1, k) * (1 - u) + hash(i + 1, j + 1, k) * u) * w }
 /** the mean about each dot, `r` dots each way (twice over: soft) */
-function mean(from: Float32Array, n: number, r: number): Float32Array {
-    const dot = (of: Float32Array, across: boolean, i: number, j: number) => { const c = Math.min(n - 1, Math.max(0, i)); return across ? of[j * n + c] : of[c * n + j] }
+function mean(from: Float32Array, w: number, d: number, r: number): Float32Array {
+    const dot = (of: Float32Array, across: boolean, i: number, j: number) => { const c = Math.min((across ? w : d) - 1, Math.max(0, i)); return across ? of[j * w + c] : of[c * w + j] }
     let a = from
     for (let turn = 0; turn < 4; turn++) {
-        const out = new Float32Array(n * n), across = turn % 2 === 0
-        for (let j = 0; j < n; j++) {
+        const out = new Float32Array(w * d), across = turn % 2 === 0
+        for (let j = 0; j < (across ? d : w); j++) {
             let sum = 0
             for (let i = -r; i <= r; i++) sum += dot(a, across, i, j)
-            for (let i = 0; i < n; i++) { out[across ? j * n + i : i * n + j] = sum / (2 * r + 1); sum += dot(a, across, i + r + 1, j) - dot(a, across, i - r, j) }
+            for (let i = 0; i < (across ? w : d); i++) { out[across ? j * w + i : i * w + j] = sum / (2 * r + 1); sum += dot(a, across, i + r + 1, j) - dot(a, across, i - r, j) }
         }
         a = out
     }
@@ -50,47 +50,80 @@ function spots(cell: number, k: number, some: number, large: [number, number]) {
     }
 }
 
-export interface Meadow {data: Uint8Array, n: number, /** how high the grass is without what stands on it */ grown: Uint8Array, /** how much it is under trees (0 … 1) */ wood: Float32Array, size: number}
+/** a part of the picture: its dots, from and to */
+export type Dots = [i0: number, j0: number, i1: number, j1: number]
+type Tree = [x: number, z: number, r: number]
+export interface Meadow {data: Uint8Array, n: number, /** how high the grass is without what stands on it */ grown: Uint8Array, /** how much it is under trees (0 … 1) */ wood: Float32Array, size: number, /** other trees stand on it, or a part of the land lies higher or lower: only what is about those is made again, and that part is returned (null: all is as it was) */ again(trees: Tree[], lifted?: Dots | null): Dots | null}
 /** The picture of it: `height` of the land, where the trees are (their places and how far their crowns reach) */
 export function meadowMap(size: number, height: Outline, like: MeadowLike, trees: [x: number, z: number, r: number][], /** where all is in flower, and where no earth lies bare */ gardens: [x: number, z: number, r: number][] = [], calm: [x: number, z: number, r: number][] = [], /** the Big land: whether grass grows there at all, and how wet it is (0 … 1) */ climate?: {grass: (x: number, z: number) => boolean, wet: Outline}): Meadow {
-    const n = Math.round(size) + 1, half = size / 2, h = new Float32Array(n * n), data = new Uint8Array(n * n * 4), wood = new Float32Array(n * n), edge = new Float32Array(n * n)
+    const n = Math.round(size) + 1, half = size / 2, h = new Float32Array(n * n), raw = new Uint8Array(n * n * 4), data = new Uint8Array(n * n * 4), grown = new Uint8Array(n * n), wood = new Float32Array(n * n), edge = new Float32Array(n * n)
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) h[j * n + i] = height(i - half, j - half)
-    const about = mean(h, n, 7), wide = mean(h, n, 24)
-    const near = ([x, z, r]: [number, number, number], more: number, f: (k: number, x: number, z: number) => void) => { for (let j = Math.max(0, Math.floor(z - r - more + half)); j <= Math.min(n - 1, Math.ceil(z + r + more + half)); j++) for (let i = Math.max(0, Math.floor(x - r - more + half)); i <= Math.min(n - 1, Math.ceil(x + r + more + half)); i++) f(j * n + i, i - half, j - half) }
-    for (const t of trees) near(t, 4, (k, x, z) => { const d = Math.hypot(x - t[0], z - t[1]); wood[k] = Math.max(wood[k], 1 - smooth(t[2] * 0.6, t[2] + 4, d)); edge[k] = Math.max(edge[k], 0.8 * (1 - smooth(0.5, 1.7, d))) })
+    const NEAR = 7, WIDE = 24, about = mean(h, n, n, NEAR), wide = mean(h, n, n, WIDE)
+    const all: Dots = [0, 0, n - 1, n - 1]
+    const near = ([x, z, r]: Tree, more: number, [i0, j0, i1, j1]: Dots, f: (k: number, x: number, z: number) => void) => { for (let j = Math.max(j0, Math.floor(z - r - more + half)); j <= Math.min(j1, Math.ceil(z + r + more + half)); j++) for (let i = Math.max(i0, Math.floor(x - r - more + half)); i <= Math.min(i1, Math.ceil(x + r + more + half)); i++) f(j * n + i, i - half, j - half) }
     // (each garden and each quiet place on the dots about it: the same as asking every dot for all of them)
     const loves = new Float32Array(n * n), quiets = new Uint8Array(n * n)
-    for (const [gx, gz, r] of gardens) near([gx, gz, r], 1, (k, x, z) => { loves[k] = Math.max(loves[k], 1 - Math.hypot(x - gx, z - gz) / r) })
-    for (const [gx, gz, r] of calm) near([gx, gz, r], 1, (k, x, z) => { if (Math.hypot(x - gx, z - gz) < r) quiets[k] = 1 })
+    for (const [gx, gz, r] of gardens) near([gx, gz, r], 1, all, (k, x, z) => { loves[k] = Math.max(loves[k], 1 - Math.hypot(x - gx, z - gz) / r) })
+    for (const [gx, gz, r] of calm) near([gx, gz, r], 1, all, (k, x, z) => { if (Math.hypot(x - gx, z - gz) < r) quiets[k] = 1 })
     const drift = spots(19, 40, 0.30 + 0.75 * like.flowers, [3.5, 13]), bald = spots(17, 60, 0.12 + 0.75 * like.bare, [1.6, 5.5]), high = spots(11, 80, 0.15 + 0.8 * like.long, [2, 7])
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-        const k = j * n + i, x = i - half, z = j - half
-        if (climate && !climate.grass(x, z)) { data[k * 4] = 110; data[k * 4 + 3] = 255 * USUAL; continue }
-        // wet: where water would gather; and large slow changes, bent, that no slope explains
-        const hollow = (about[k] - h[k]) * 0.9 + (wide[k] - h[k]) * 0.16, bx = x + 26 * noise(x / 47, z / 47, 1), bz = z + 26 * noise(x / 47, z / 47, 2)
-        let lush = 0.5 + hollow * 0.9 + 0.75 * (noise(bx / 58, bz / 58, 3) - 0.5) + 0.5 * (noise(bx / 21, bz / 21, 4) - 0.5) + 0.16 * (noise(x / 6, z / 6, 5) - 0.5) + 0.35 * wood[k] + (climate ? 1.1 * (climate.wet(x, z) - 0.5) : 0)
-        lush = 0.5 + (Math.min(1, Math.max(0, lush)) - 0.5) * like.tones
-        const [f, which] = drift(x, z), [b] = bald(x, z), [t] = high(x, z), open = 1 - wood[k]
-        const flowers = Math.max(smooth(0.02, 0.6, f) * (0.35 + 0.65 * noise(x / 2.7, z / 2.7, 11)), 0.11 * like.flowers * smooth(0.5, 0.75, noise(x / 17, z / 17, 13))) * open, bare = smooth(0.05, 0.4, b) * (1 - smooth(0.55, 0.8, lush)) * (1 - edge[k])
-        const loved = loves[k], quiet = quiets[k] > 0
-        const tall = Math.max(edge[k] * (0.45 + 0.75 * noise(x / 3, z / 3, 12)), smooth(0.05, 0.6, t) * (0.55 + 0.5 * lush) * open)
-        data[k * 4] = lush * 255
-        // (a garden's are of many kinds, side by side)
-        const many = loved > 0 ? smooth(0, 0.45, loved) * (0.45 + 0.55 * noise(x / 1.6, z / 1.6, 21)) * open : 0, kind = many > flowers ? hash(Math.floor(x / 2), Math.floor(z / 2), 22) : which
-        data[k * 4 + 1] = Math.max(flowers, many) * 255
-        data[k * 4 + 2] = (Math.floor(kind * FLOWERS.length) + 0.5) / FLOWERS.length * 255
-        data[k * 4 + 3] = 255 * (bare > 0.02 && !quiet ? USUAL * (1 - bare) : USUAL + (1 - USUAL) * Math.min(1, tall))
+    const make = (part: Dots, stand: Tree[]) => {
+        const [i0, j0, i1, j1] = part
+        for (let j = j0; j <= j1; j++) { wood.fill(0, j * n + i0, j * n + i1 + 1); edge.fill(0, j * n + i0, j * n + i1 + 1) }
+        for (const t of stand) near(t, 4, part, (k, x, z) => { const d = Math.hypot(x - t[0], z - t[1]); wood[k] = Math.max(wood[k], 1 - smooth(t[2] * 0.6, t[2] + 4, d)); edge[k] = Math.max(edge[k], 0.8 * (1 - smooth(0.5, 1.7, d))) })
+        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+            const k = j * n + i, x = i - half, z = j - half
+            if (climate && !climate.grass(x, z)) { raw[k * 4] = 110; raw[k * 4 + 3] = 255 * USUAL; continue }
+            // wet: where water would gather; and large slow changes, bent, that no slope explains
+            const hollow = (about[k] - h[k]) * 0.9 + (wide[k] - h[k]) * 0.16, bx = x + 26 * noise(x / 47, z / 47, 1), bz = z + 26 * noise(x / 47, z / 47, 2)
+            let lush = 0.5 + hollow * 0.9 + 0.75 * (noise(bx / 58, bz / 58, 3) - 0.5) + 0.5 * (noise(bx / 21, bz / 21, 4) - 0.5) + 0.16 * (noise(x / 6, z / 6, 5) - 0.5) + 0.35 * wood[k] + (climate ? 1.1 * (climate.wet(x, z) - 0.5) : 0)
+            lush = 0.5 + (Math.min(1, Math.max(0, lush)) - 0.5) * like.tones
+            const [f, which] = drift(x, z), [b] = bald(x, z), [t] = high(x, z), open = 1 - wood[k]
+            const flowers = Math.max(smooth(0.02, 0.6, f) * (0.35 + 0.65 * noise(x / 2.7, z / 2.7, 11)), 0.11 * like.flowers * smooth(0.5, 0.75, noise(x / 17, z / 17, 13))) * open, bare = smooth(0.05, 0.4, b) * (1 - smooth(0.55, 0.8, lush)) * (1 - edge[k])
+            const loved = loves[k], quiet = quiets[k] > 0
+            const tall = Math.max(edge[k] * (0.45 + 0.75 * noise(x / 3, z / 3, 12)), smooth(0.05, 0.6, t) * (0.55 + 0.5 * lush) * open)
+            raw[k * 4] = lush * 255
+            // (a garden's are of many kinds, side by side)
+            const many = loved > 0 ? smooth(0, 0.45, loved) * (0.45 + 0.55 * noise(x / 1.6, z / 1.6, 21)) * open : 0, kind = many > flowers ? hash(Math.floor(x / 2), Math.floor(z / 2), 22) : which
+            raw[k * 4 + 1] = Math.max(flowers, many) * 255
+            raw[k * 4 + 2] = (Math.floor(kind * FLOWERS.length) + 0.5) / FLOWERS.length * 255
+            raw[k * 4 + 3] = 255 * (bare > 0.02 && !quiet ? USUAL * (1 - bare) : USUAL + (1 - USUAL) * Math.min(1, tall))
+        }
+        // (a drift's kind reaches past its edge: so no other kind shows between two; that of the dots just outside too)
+        for (let j = Math.max(0, j0 - 1); j <= Math.min(n - 1, j1 + 1); j++) for (let i = Math.max(0, i0 - 1); i <= Math.min(n - 1, i1 + 1); i++) {
+            const k = j * n + i
+            data.set(raw.subarray(k * 4, k * 4 + 4), k * 4)
+            grown[k] = raw[k * 4 + 3]
+            if (raw[k * 4 + 1] > 6 || !i || !j || i === n - 1 || j === n - 1) continue
+            let best = 0
+            for (const o of [k - 1, k + 1, k - n, k + n, k - n - 1, k - n + 1, k + n - 1, k + n + 1]) if (raw[o * 4 + 1] > best) { best = raw[o * 4 + 1]; data[k * 4 + 2] = raw[o * 4 + 2] }
+        }
     }
-    // (a drift's kind reaches past its edge: so no other kind shows between two)
-    const kinds = data.slice()
-    for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) { const k = j * n + i; if (kinds[k * 4 + 1] > 6) continue; let best = 0; for (const o of [k - 1, k + 1, k - n, k + n, k - n - 1, k - n + 1, k + n - 1, k + n + 1]) if (kinds[o * 4 + 1] > best) { best = kinds[o * 4 + 1]; data[k * 4 + 2] = kinds[o * 4 + 2] } }
-    return {data, n, size, wood, grown: Uint8Array.from({length: n * n}, (_, k) => data[k * 4 + 3])}
+    let stand = trees
+    make(all, stand)
+    return {data, n, size, wood, grown, again: (now, lifted) => {
+        const key = (t: Tree) => t.join(), was = new Set(stand.map(key)), is = new Set(now.map(key)), other = [...stand.filter(t => !is.has(key(t))), ...now.filter(t => !was.has(key(t)))]
+        stand = now
+        if (!other.length && !lifted) return null
+        const c = (v: number) => Math.min(n - 1, Math.max(0, v)), more = ([a, b, d, e]: Dots, by: number): Dots => [c(a - by), c(b - by), c(d + by), c(e + by)]
+        let part: Dots = [n, n, 0, 0]
+        if (lifted) {
+            // (a mean reaches twice its dots; it is right in a window where it has as much again to go by)
+            part = more(lifted, WIDE * 2)
+            const [i0, j0, i1, j1] = more(part, WIDE * 2), w = i1 - i0 + 1, d = j1 - j0 + 1, of = new Float32Array(w * d)
+            for (let j = lifted[1]; j <= lifted[3]; j++) for (let i = lifted[0]; i <= lifted[2]; i++) h[j * n + i] = height(i - half, j - half)
+            for (let j = 0; j < d; j++) of.set(h.subarray((j + j0) * n + i0, (j + j0) * n + i1 + 1), j * w)
+            for (const [to, r] of [[about, NEAR], [wide, WIDE]] as const) { const m = mean(of, w, d, r); for (let j = part[1]; j <= part[3]; j++) for (let i = part[0]; i <= part[2]; i++) to[j * n + i] = m[(j - j0) * w + i - i0] }
+        }
+        for (const [x, z, r] of other) { part[0] = Math.min(part[0], c(Math.floor(x - r - 4 + half))); part[1] = Math.min(part[1], c(Math.floor(z - r - 4 + half))); part[2] = Math.max(part[2], c(Math.ceil(x + r + 4 + half))); part[3] = Math.max(part[3], c(Math.ceil(z + r + 4 + half))) }
+        make(part, now)
+        return more(part, 1)
+    }}
 }
-/** What stands on it now: long grass against it, where nobody mows */
-export function edged(m: Meadow, stood: {of: Outline, about: [number, number, number]}[]) {
+/** What stands on it now: long grass against it, where nobody mows (`part`: only there is anything other than before) */
+export function edged(m: Meadow, stood: {of: Outline, about: [number, number, number]}[], [a0, b0, a1, b1]: Dots = [0, 0, m.n - 1, m.n - 1]) {
     const {data, n, grown} = m, half = m.size / 2
-    for (let k = 0; k < grown.length; k++) data[k * 4 + 3] = grown[k]
-    for (const {of, about: [x0, z0, r]} of stood) for (let j = Math.max(0, Math.floor(z0 - r - 2 + half)); j <= Math.min(n - 1, Math.ceil(z0 + r + 2 + half)); j++) for (let i = Math.max(0, Math.floor(x0 - r - 2 + half)); i <= Math.min(n - 1, Math.ceil(x0 + r + 2 + half)); i++) {
+    for (let j = b0; j <= b1; j++) for (let i = a0; i <= a1; i++) data[(j * n + i) * 4 + 3] = grown[j * n + i]
+    for (const {of, about: [x0, z0, r]} of stood) for (let j = Math.max(b0, Math.floor(z0 - r - 2 + half)); j <= Math.min(b1, Math.ceil(z0 + r + 2 + half)); j++) for (let i = Math.max(a0, Math.floor(x0 - r - 2 + half)); i <= Math.min(a1, Math.ceil(x0 + r + 2 + half)); i++) {
         const x = i - half, z = j - half, d = -of(x, z), k = (j * n + i) * 4 + 3, much = d > -0.6 ? (1 - smooth(0.5, 1.9, d)) * (0.35 + 0.85 * noise(x / 2.6, z / 2.6, 12)) : 0
         if (much > 0) data[k] = Math.max(data[k], 255 * (USUAL + (1 - USUAL) * Math.min(1, much)))
     }
@@ -154,6 +187,7 @@ export class Flowers {
     /** the most flowers a tile has at any place of it (0 … 255), by its corner */
     private _most: (x: number, z: number) => number = () => 0
     private _counts: number[][] = []
+    private _tiles = new Uint8Array(0)
 
     constructor(uniforms: Record<string, {value: any}>, /** the field's own GLSL: the land, its borders, what is worn */ share: string) {
         this.root.name = 'Flowers'
@@ -207,8 +241,16 @@ export class Flowers {
         })
     }
     /** another meadow: where any stand */
-    set(map: {data: Uint8Array, n: number}, size: number) {
-        const {data, n} = map, half = size / 2, side = Math.ceil(size / TILE), most = new Uint8Array(side * side)
+    set(map: {data: Uint8Array, n: number}, size: number, /** only there it is other */ [i0, j0, i1, j1]: Dots = [0, 0, map.n - 1, map.n - 1]) {
+        const {data, n} = map, half = size / 2, side = Math.ceil(size / TILE), whole = this._tiles.length !== side * side || i1 - i0 === n - 1 && j1 - j0 === n - 1, most = whole ? this._tiles = new Uint8Array(side * side) : this._tiles, on = (v: number) => Math.min(side - 1, Math.max(0, v))
+        if (!whole) {
+            for (let b = on(Math.floor(j0 / TILE) - 1); b <= on(Math.floor(j1 / TILE)); b++) for (let a = on(Math.floor(i0 / TILE) - 1); a <= on(Math.floor(i1 / TILE)); a++) {
+                let m = 0
+                for (let j = b * TILE; j <= Math.min(n - 1, (b + 1) * TILE); j++) for (let i = a * TILE; i <= Math.min(n - 1, (a + 1) * TILE); i++) m = Math.max(m, data[(j * n + i) * 4 + 1])
+                most[b * side + a] = m
+            }
+            return
+        }
         for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) for (const [a, b] of [[i, j], [i - 1, j], [i, j - 1], [i - 1, j - 1]]) { const c = Math.floor(b / TILE) * side + Math.floor(a / TILE); if (a >= 0 && b >= 0 && c < most.length) most[c] = Math.max(most[c], data[(j * n + i) * 4 + 1]) }
         this._most = (x, z) => most[Math.floor((z + half) / TILE + 0.001) * side + Math.floor((x + half) / TILE + 0.001)] ?? 0
     }

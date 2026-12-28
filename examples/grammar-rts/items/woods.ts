@@ -21,7 +21,7 @@ interface Part {geometry: BufferGeometry, material: Material}
 export interface Look {levels: Part[][], paper?: Part[]}
 export interface Still {id: number, look: string, x: number, y: number, z: number, size: number, turn: number}
 interface Falls {o: Object3D, along: Vector3, turn: Quaternion, lean: number, speed: number, rests: number, size: number, y: number, high: number}
-interface Square {look: string, x: number, z: number, all: Still[], meshes: InstancedMesh[][], shown: number, /** in the picture, or near it; how high it lies */ seen: boolean, y: number}
+interface Square {/** its look and where it lies */ key: string, look: string, /** the look it was made with */ of?: Look, x: number, z: number, all: Still[], meshes: InstancedMesh[][], shown: number, /** in the picture, or near it; how high it lies */ seen: boolean, y: number}
 
 const keep = (g: BufferGeometry) => { g.userData.disposeOnIdle = false; return g }
 
@@ -99,23 +99,31 @@ export class Woods {
 
     constructor(private _looks: Map<string, Look>) { this.root.name = 'Woods' }
 
-    /** All of them anew */
+    /** All of them; a square in which nothing is other stays as it is */
     fill(all: Still[]) {
-        this.clear()
-        const by = new Map<string, Square>()
+        const by = new Map<string, Square>(), was = new Map(this._squares.map(c => [c.key, c])), make: Square[] = []
+        this._squares = []
+        this._of.clear()
         for (const s of all) {
             const i = Math.floor(s.x / SQUARE), j = Math.floor(s.z / SQUARE), key = `${s.look} ${i} ${j}`
             let c = by.get(key)
-            if (!c) { by.set(key, c = {look: s.look, x: (i + 0.5) * SQUARE, z: (j + 0.5) * SQUARE, all: [], meshes: [], shown: -1, seen: true, y: s.y}); this._squares.push(c) }
+            if (!c) { by.set(key, c = {key, look: s.look, x: (i + 0.5) * SQUARE, z: (j + 0.5) * SQUARE, all: [], meshes: [], shown: -1, seen: true, y: s.y}); this._squares.push(c) }
             c.all.push(s)
-            this._of.set(s.id, c)
         }
-        for (const c of this._squares) this._build(c)
+        for (const [k, c] of this._squares.entries()) {
+            const o = was.get(c.key)
+            if (o && o.of === this._looks.get(c.look) && o.all.length === c.all.length && o.all.every((s, i) => { const t = c.all[i]; return s.x === t.x && s.y === t.y && s.z === t.z && s.size === t.size && s.turn === t.turn })) { o.all = c.all; this._squares[k] = o; was.delete(c.key) } else { if (o) { c.shown = o.shown; c.seen = o.seen } make.push(c) }
+        }
+        for (const c of was.values()) this._away(c)
+        for (const c of this._squares) for (const s of c.all) this._of.set(s.id, c)
+        for (const c of make) this._build(c)
     }
+    private _away(c: Square) { for (const m of c.meshes.flat()) { m.removeFromParent(); m.dispose() } }
     private _build(c: Square) {
         const l = this._looks.get(c.look)!
         for (const m of c.meshes.flat()) { m.removeFromParent(); m.dispose() }
         const seen = c.shown
+        c.of = l
         c.meshes = [...l.levels, l.paper ?? []].map((parts, k) => parts.map(p => {
             const m = new InstancedMesh(p.geometry, p.material, c.all.length)
             m.name = 'Woods ' + c.look

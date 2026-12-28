@@ -345,7 +345,7 @@ export class Game {
         this._last = now
         const turned = this.root.visible && !!this._woods?.root.visible && this._woods.update(this._viewer.scene.mainCamera as any)
         if (turned) this._viewer.setDirty()
-        const ducks = this._ducks.step(Math.min(0.05, dt)), stirs = this.root.visible && this.town.step(Math.min(0.05, dt)) || ducks
+        const ducks = this._ducks.step(Math.min(0.05, dt)), stirs = this.root.visible && this.town.step(Math.min(0.05, dt), this._viewer.scene.mainCamera.target) || ducks
         if (this._woods?.step(Math.min(0.05, dt)) || ducks) { this._viewer.renderManager.resetShadows(); this._viewer.setDirty() }
         if (stirs) this._viewer.setDirty()
         if (this._still) { this._deer(now / 1000); return this.root.visible && !!this._herd }

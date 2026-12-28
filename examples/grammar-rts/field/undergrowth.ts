@@ -101,11 +101,16 @@ function sortAt({lush, shade, long, bare, edge, patch, roll, one, two}: {lush: n
     if (lush > 0.55 && patch > 0.62 && roll < 0.26) return 'weed'
     return patch > 0.5 && roll < 0.035 ? 'tuft' : roll > 0.9965 ? 'stone' : null
 }
+/** a part of the land, metres */
+export type Box = [x0: number, z0: number, x1: number, z1: number]
+const ALL: Box = [-Infinity, -Infinity, Infinity, Infinity]
 /** What grows where: a place in each cell of a metre and a half, and what the meadow is there. `free`: grass grows at it (nothing stands, no sand, no way) */
-export function growing(m: Meadow, wood: (x: number, z: number) => number, free: (x: number, z: number) => boolean): Grows[] {
-    const out: Grows[] = [], half = m.size / 2, C = 1.55, n = Math.floor(m.size / C)
-    for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) {
-        const x = (i + 0.15 + 0.7 * hash(i, j, 1)) * C - half, z = (j + 0.15 + 0.7 * hash(i, j, 2)) * C - half, k = (Math.round(z + half) * m.n + Math.round(x + half)) * 4, [lush, , , grass] = [m.data[k] / 255, 0, 0, m.data[k + 3] / 255], shade = wood(x, z), roll = hash(i, j, 3), patch = hash(Math.floor(x / 7), Math.floor(z / 7), 9)
+export function growing(m: Meadow, wood: (x: number, z: number) => number, free: (x: number, z: number) => boolean, /** only in the cells whose place may lie there (metres) */ [x0, z0, x1, z1]: Box = ALL): Grows[] {
+    const out: Grows[] = [], half = m.size / 2, C = 1.55, n = Math.floor(m.size / C), c = (v: number) => Math.min(n - 2, Math.max(1, v))
+    for (let j = c(Math.floor((z0 + half) / C) - 1); j <= c(Math.ceil((z1 + half) / C)); j++) for (let i = c(Math.floor((x0 + half) / C) - 1); i <= c(Math.ceil((x1 + half) / C)); i++) {
+        const x = (i + 0.15 + 0.7 * hash(i, j, 1)) * C - half, z = (j + 0.15 + 0.7 * hash(i, j, 2)) * C - half
+        if (x < x0 || x > x1 || z < z0 || z > z1) continue
+        const k = (Math.round(z + half) * m.n + Math.round(x + half)) * 4, [lush, , , grass] = [m.data[k] / 255, 0, 0, m.data[k + 3] / 255], shade = wood(x, z), roll = hash(i, j, 3), patch = hash(Math.floor(x / 7), Math.floor(z / 7), 9)
         const long = Math.max(0, (grass - 0.4) / 0.6), bare = grass < 0.2, edge = shade > 0.05 && shade < 0.75 ? 1 : 0
         const sort = sortAt({lush, shade, long, bare, edge: edge > 0, patch, roll, one: hash(i, j, 4), two: hash(i, j, 8)})
         if (!sort || !free(x, z)) continue
@@ -114,7 +119,7 @@ export function growing(m: Meadow, wood: (x: number, z: number) => number, free:
     return out
 }
 
-interface Square {x: number, z: number, y: number, meshes: {mesh: InstancedMesh, far: number}[]}
+interface Square {x: number, z: number, y: number, meshes: {mesh: InstancedMesh, far: number, /** what it was made of */ by: string}[]}
 export class Undergrowth {
     readonly root = new Object3D()
     private _shapes?: Record<Sort, [BufferGeometry[], Material]>
@@ -129,16 +134,21 @@ export class Undergrowth {
         const spikes = ['#9a6fe0', '#f07fb4', '#ffffff', '#6f8cf0']
         return {weed: [four(weed), m], fern: [four(fern), m], tuft: [four(tuft), m], spike: [spikes.map((c, k) => spike(61 + k, c)), flowers], stone: [four(stone), this._rock()]} as Record<Sort, [BufferGeometry[], Material]>
     }
-    /** All of it anew */
+    private _all: Grows[] = []
+    /** what grows in one part of it is other now */
+    patch([x0, z0, x1, z1]: Box, now: Grows[], height: Outline) { this.set([...this._all.filter(g => g.x < x0 || g.x > x1 || g.z < z0 || g.z > z1), ...now], height) }
+    /** All that grows; what is drawn already stays as it is */
     set(all: Grows[], height: Outline) {
-        const shapes = this._shapes ??= this._make(), by = new Map<string, Grows[]>(), squares = new Map<string, Square>()
-        for (const s of this._squares) for (const {mesh} of s.meshes) { mesh.removeFromParent(); mesh.dispose() }
+        this._all = all
+        const shapes = this._shapes ??= this._make(), by = new Map<string, Grows[]>(), squares = new Map<string, Square>(), was = new Map(this._squares.flatMap(s => s.meshes.map(m => [m.by, m])))
         for (const g of all) { const key = [Math.floor(g.x / SQUARE), Math.floor(g.z / SQUARE), g.sort, g.shape].join(), l = by.get(key); if (l) l.push(g); else by.set(key, [g]) }
         const at = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), p = new Vector3(), one = new Vector3()
         for (const [key, l] of by) {
-            const [i, j, sort, shape] = key.split(','), k = i + ',' + j, [gs, m] = shapes[sort as Sort], mesh = new InstancedMesh(gs[+shape], m as PhysicalMaterial, l.length)
+            const [i, j, sort, shape] = key.split(','), k = i + ',' + j, [gs, m] = shapes[sort as Sort], places = l.map(g => [g.x, height(g.x, g.z), g.z].map(v => v.toFixed(3)).join()).sort(), made = key + ' ' + places.join(' '), old = was.get(made)
             let s = squares.get(k)
             if (!s) squares.set(k, s = {x: (+i + 0.5) * SQUARE, z: (+j + 0.5) * SQUARE, y: height((+i + 0.5) * SQUARE, (+j + 0.5) * SQUARE), meshes: []})
+            if (old) { s.meshes.push(old); was.delete(made); continue }
+            const mesh = new InstancedMesh(gs[+shape], m as PhysicalMaterial, l.length)
             l.forEach((g, n) => mesh.setMatrixAt(n, at.compose(p.set(g.x, height(g.x, g.z) - (sort === 'stone' ? 0.06 * g.size : 0.01), g.z), q.setFromAxisAngle(up, g.turn), one.setScalar(g.size))))
             mesh.name = 'Undergrowth ' + sort
             mesh.castShadow = sort !== 'tuft'
@@ -146,8 +156,9 @@ export class Undergrowth {
             mesh.userData.__keepShadowDef = true
             mesh.userData.userSelectable = false
             mesh.computeBoundingSphere()
-            s.meshes.push({mesh, far: SEEN[sort as Sort]})
+            s.meshes.push({mesh, far: SEEN[sort as Sort], by: made})
         }
+        for (const {mesh} of was.values()) { mesh.removeFromParent(); mesh.dispose() }
         this._squares = [...squares.values()]
     }
     /** which squares are near enough to be seen; whether that changed. `sharp`: 1 on a screen as the game is made for, less when a metre has fewer dots */

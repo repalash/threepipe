@@ -188,7 +188,33 @@ export class Buildings {
         for (const type of types) {
             const {key, make} = this._look({item: ITEM_OF[type], looks: type === 'farm' ? {Growth: 0} : {}, health: 1, seed: 0})
             while (this._models.get(key) === undefined || this._models.get(key) instanceof Promise) { this._model(key, make, true); await new Promise(r => setTimeout(r, 120)) }
+            const m = this._models.get(key)
+            if (m && !(m instanceof Promise)) this._warm(stage(m, STEPS, 'near'))
         }
+    }
+    /** Materials not drawn yet: each is drawn once, too small to be seen, some frames apart. The first of a kind held the game up
+     * for a fifth of a second: that is when its shader is made and its pictures go to the graphics card */
+    private _cold: Part[] = []
+    private _drawn = new Set<Material>()
+    private _tiny: InstancedMesh | null = null
+    private _pause = 0
+    private _warm(parts: Part[]) { for (const p of parts) if (!this._drawn.has(p.material)) { this._drawn.add(p.material); this._cold.push(p) } }
+    private _warming(eye: Vector3): boolean {
+        if (this._pause-- > 0) return !!this._cold.length
+        if (this._tiny) { this._tiny.removeFromParent(); this._tiny.dispose(); this._tiny = null }
+        const p = this._cold.shift()
+        if (!p) return false
+        const m = this._tiny = new InstancedMesh(p.geometry, p.material as PhysicalMaterial, 1)
+        m.setMatrixAt(0, new Matrix4().makeScale(1e-4, 1e-4, 1e-4).setPosition(eye.x, this._height(eye.x, eye.z) - 1, eye.z))
+        m.name = 'Drawn once'
+        m.frustumCulled = false
+        m.castShadow = m.receiveShadow = true
+        m.userData.__keepShadowDef = true
+        m.userData.userSelectable = false
+        this.root.add(m)
+        this._pause = 5
+        this.stirred()
+        return true
     }
 
     /** one like it that can go up piece by piece */
@@ -208,7 +234,8 @@ export class Buildings {
         if (m && !(m instanceof Promise) && ![...this._sites.values()].some(o => o.key.replace(/paper$/, '') === key)) { for (const c of m.coming.values()) c.dispose(); m.coming.clear() }
     }
     /** A moment on: what goes up, falls, smokes, hangs from the hand; whether any of it moves */
-    step(dt: number): boolean {
+    step(dt: number, /** where one looks */ at = v.set(0, 0, 0)): boolean {
+        const warm = this._warming(at)
         let moves = this._held.step(dt)
         for (const d of [...this._drops]) {
             d.held.step(dt)
@@ -232,7 +259,7 @@ export class Buildings {
         }
         for (const s of this._smokes) if ((s.wait -= dt) < 0) { s.wait = 0.4 + Math.random() * 0.12; this.dust.add(s.x, s.y, s.z, 0.18 + Math.random() * 0.12, 0.35, 0.22, '#eceaf2', {life: 3, vy: 0.75, still: true}) }
         if (moves) this.stirred()
-        return this.dust.step(dt) || moves
+        return this.dust.step(dt) || moves || warm
     }
     /** what casts a shadow moved */
     stirred: () => void = () => { /* the page's */ }
