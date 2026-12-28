@@ -188,6 +188,34 @@ export class MxDocument {
     }
 
     /**
+     * The nodedef to read a node with when {@link getNodedefFor} and {@link getSurfaceFallbackNodedef} find none (an
+     * input that no version of its type declares, or declares with another type, a version not in the library): of its
+     * category and output type, the one that declares the most of its inputs with their types, then the default version.
+     * Its other inputs are left out (`MxNode.leftOutInputs`, with a warning).
+     * @returns undefined when no nodedef of the category has the node's type
+     */
+    getInputFallbackNodedef(node: MxElement): MxElement | undefined {
+        const nodeType = node.type
+        const inputs = node.getChildren('input')
+        let best: MxElement | undefined
+        let bestScore = -1
+        for (const nd of this.getNodedefsByCategory(node.tag)) {
+            const outs = this.getNodedefOutputs(nd)
+            const ndType = outs.length > 1 ? 'multioutput' : outs[0].type
+            if (nodeType && nodeType !== ndType && !(nodeType === 'multioutput' && outs.length > 1)) continue
+            let matched = 0
+            for (const i of inputs) {
+                const d = this.getNodedefInput(nd, i.name)
+                if (d && (!i.type || d.type === i.type)) matched++
+            }
+            // the inputs first, then as getNodedefFor: the default version, a document's own nodedef
+            const score = matched * 4 + (nd.attrs.isdefaultversion === 'true' || !nd.attrs.version ? 2 : 0) + (nd.isLibrary ? 0 : 1)
+            if (score > bestScore) { best = nd; bestScore = score }
+        }
+        return best
+    }
+
+    /**
      * Upgrades a 1.38 document to 1.39, ported from MaterialX `Document::upgradeVersion` (`source/MaterialXCore/Version.cpp`):
      * `channels` attributes become `swizzle` nodes, then `swizzle` nodes become `constant`, `extract`, `convert`,
      * `combineN` or `separateN` + `combineN`; `atan2` inputs are renamed, object space `normalmap` becomes a graph and

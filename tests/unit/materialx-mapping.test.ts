@@ -10,6 +10,7 @@ import {MxGraph, type MxNode} from '../../plugins/materialx/src/MxGraph'
 import {mxConst, MxLifter, mxExprToString, mxOp} from '../../plugins/materialx/src/MxExpr'
 import {mapSurface} from '../../plugins/materialx/src/surfaces'
 import {evalLin, planMaterial} from '../../plugins/materialx/src/MxBinder'
+import {mxCompileNode} from '../../plugins/materialx/src/glsl/mxCompile'
 
 const fixtures = path.resolve(import.meta.dirname, 'fixtures/materialx')
 const read = (name: string) => fs.readFileSync(path.join(fixtures, name), 'utf8')
@@ -342,6 +343,30 @@ describe('a surface that matches no nodedef', () => {
             expect(round((mapping.targets.color as {v: number[]}).v), type).toEqual([1, 0, 0])
             expect(doc.messages.map(m => m.message).join(' '), type).not.toContain('surface')
         }
+    })
+
+    it('reads a value node with an input it does not have with the nodedef of its type, without that input (warned)', () => {
+        const cases: [string, string][] = [
+            ['ND_dot_color3', '<dot name="n" type="color3"><input name="in" type="color3" value="1, 0, 0" /><input name="unknown" type="float" value="1" /></dot>'],
+            ['ND_mix_color3', '<mix name="n" type="color3"><input name="fg" type="color3" value="1, 0, 0" /><input name="bg" type="color3" value="0, 0, 1" /><input name="mix" type="float" value="1" /><input name="unknown" type="float" value="1" /></mix>'],
+            ['ND_convert_vector3_color3', '<convert name="n" type="color3"><input name="in" type="vector3" value="1, 0, 0" /><input name="unknown" type="float" value="1" /></convert>'],
+        ]
+        for (const [nodedef, nodes] of cases) {
+            const {mapping, doc, graph} = load(surfaceDoc(nodes))
+            expect(round((mapping.targets.color as {v: number[]}).v), nodedef).toEqual([1, 0, 0])
+            const ss = (graph.getMaterialNodes()[0].input('surfaceshader') as {node: MxNode}).node
+            const n = (ss.input('base_color') as {node: MxNode}).node
+            expect(n.nodedef?.name).toBe(nodedef)
+            expect([...n.leftOutInputs]).toEqual(['unknown'])
+            expect(doc.messages.map(m => m.message)).toEqual([`node "n" (${n.category}) matches no definition, read as ${nodedef}, without the inputs it does not have or has with another type: unknown`])
+        }
+        // a procedural convert: generated with its nodedef (it was zero, "no nodedef")
+        const text = surfaceDoc('<position name="p" type="vector3" /><convert name="n" type="color3"><input name="in" type="vector3" nodename="p" /><input name="unknown" type="float" value="1" /></convert>')
+        const {doc, lifter, graph} = load(text)
+        const c = mxCompileNode(lifter, graph.getMaterialNodes()[0])!
+        expect(c.program?.targets.color).toBeTruthy()
+        expect(c.program!.fragmentMain).not.toMatch(/mx_out_color = vec3\(0\.0, 0\.0, 0\.0\)/)
+        expect(doc.messages.map(m => m.message).join(' ')).not.toContain('can not be generated')
     })
 
     it('reads a version that is not in the library', () => {
