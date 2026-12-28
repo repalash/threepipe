@@ -1,5 +1,4 @@
 import * as T from 'threepipe'
-import {RectAreaLightUniformsLib} from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js'
 
 const rad = Math.PI / 180
 export const preset = () => [
@@ -152,7 +151,6 @@ export function createEffects(
     stage: T.Mesh<T.PlaneGeometry, T.ShaderMaterial>,
     floor: T.Mesh<T.PlaneGeometry, T.ShaderMaterial>,
 ) {
-    RectAreaLightUniformsLib.init()
     const lights = rig.lamps.map(() => new T.RectAreaLight2())
     scene.add(...lights)
     const maps = lights.map(() => target(1024, 1024, true))

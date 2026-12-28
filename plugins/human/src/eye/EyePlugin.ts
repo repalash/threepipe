@@ -16,7 +16,6 @@ import {
     uiToggle,
     Vector4,
 } from 'threepipe'
-import {loadAreaLightTables} from '../light/areaLightTables'
 import {createEyeGeometry, EYE} from './eyeShape'
 import vertPars from './shaders/eye.vert.pars.glsl'
 import vertMain from './shaders/eye.vert.glsl'
@@ -152,7 +151,6 @@ export class EyePlugin extends AViewerPluginSync {
 
     onAdded(viewer: ThreeViewer) {
         super.onAdded(viewer)
-        loadAreaLightTables()
         viewer.assetManager.materials.registerMaterialExtension(this.materialExtension)
     }
 

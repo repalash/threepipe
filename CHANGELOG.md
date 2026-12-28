@@ -10,6 +10,10 @@ All notable changes to this project will be documented in this file.
 
 - [`@threepipe/plugin-human`](https://threepipe.org/package/plugin-human.html): a new package for human faces. First plugin: `SkinPlugin`, subsurface scattering and two highlight lobes for `PhysicalMaterial`. Example: [Skin Plugin](https://threepipe.org/examples/skin-plugin/)
 
+### Fixed
+
+- `RectAreaLight` (and `RectAreaLight2`, also from glTF files) has highlights: three.js needs lookup tables for them that threepipe never loaded, so area lights gave only diffuse light, with no warning. They are loaded when the first area light is made (`loadAreaLightTables()`, 34 KB gzipped, a file next to `dist/index.mjs`); scenes without one do not download them. Scenes with area lights look brighter on smooth surfaces now
+
 ## [0.8.0] - 2026-12-27
 
 ### Added

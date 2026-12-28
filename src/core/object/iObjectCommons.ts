@@ -10,6 +10,7 @@ import {incrementObjectCloneName, makeIObject3DUiConfig} from './IObjectUi'
 import {iGeometryCommons} from '../geometry/iGeometryCommons'
 import {iMaterialCommons} from '../material/iMaterialCommons'
 import {ILight} from '../light/ILight'
+import {loadAreaLightTables} from '../light/areaLightTables'
 import {ITexture} from '../ITexture'
 import {createLineDepthMaterial, createLineGBufferMaterial} from '../../utils/line-material'
 import {ThreeViewer} from '../../viewer'
@@ -836,6 +837,9 @@ function upgradeObject3D(this: IObject3D, parent?: IObject3D|undefined/* , objec
         })
 
     }
+
+    // the first area light loads the tables for its highlights, then the scene is drawn again
+    if (this.isRectAreaLight) loadAreaLightTables()?.then(() => this.setDirty?.({change: 'areaLightTables', refreshUi: false}))
 
     if (!this.uiConfig && (this.assetType === 'model' || this.assetType === 'camera')) {
         // todo: lights/other types?

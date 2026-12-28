@@ -37,7 +37,6 @@ import {
     Vector3,
     WebGLRenderTarget,
 } from 'threepipe'
-import {loadAreaLightTables} from './areaLightTables'
 import {SkinLightMaterial} from '../skin/SkinLightMaterial'
 import {makeMeshProxy, syncMeshProxy} from '../utils/meshProxy'
 import shadowPars from './shaders/areaShadow.pars.glsl'
@@ -382,7 +381,6 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
 
     onAdded(viewer: ThreeViewer) {
         super.onAdded(viewer)
-        loadAreaLightTables()
         SkinLightMaterial.LightExtensions.add(AreaLightShadowPlugin.PluginType)
         viewer.assetManager.materials.registerMaterialExtension(this.materialExtension)
         viewer.forPlugin<any>('SkinPlugin', (p) => p.pass?.state.push(this._skinState), (p) => {
