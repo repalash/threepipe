@@ -667,8 +667,9 @@ export function waitsFor(g: Game, u: Doer): string {
     }
     if (u.role === 'builder') {
         const flow = g.age ? 'desktop' : 'build', what = g.age ? 'desktop' : 'computer', short = STUFF.filter(k => (FLOWS[flow].takes[k] ?? 0) + isKept(g, k) > stockOf(g, k)), kept = short.filter(k => isKept(g, k))
-        if (!g.offices.some((_, k) => hasSpotFor(g, k, u, flow))) return 'The offices are full of computers. Another stand would sell more of them, or a bigger one.'
-        return kept.length ? `The ${lists(kept)} in the offices are set aside for what you want to buy.` : `There ${short.length === 1 && short[0] === 'metal' ? 'is' : 'are'} not enough ${lists(short.length ? short : ['metal', 'wires', 'chips'])} for another ${what}. A collector brings more.`
+        // what it takes is there, and no spot for what they would make
+        if (g.offices.some((_, k) => hasFor(g, k, u, flow)) || !g.offices.some((_, k) => hasSpotFor(g, k, u, flow))) return `${g.offices.length > 1 ? 'The offices with metal, wires and chips are' : 'The office is'} full of computers. Another stand would sell more of them, or a bigger one.`
+        return kept.length ? `The ${lists(kept)} in the offices are set aside for what you want to buy.` : !short.length ? 'Others need what is there. A collector brings more.' : `There ${short.length === 1 && short[0] === 'metal' ? 'is' : 'are'} not enough ${lists(short)} for another ${what}. A collector brings more.`
     }
     if (u.role === 'seller') return !g.stands.length ? 'A seller needs a stand. Buy one.' : !standOf(g, u) ? 'Each stand has a seller already. Buy another stand.' : 'There are no computers to sell. A builder makes some.'
     if (u.role === 'layer') return nextWire(g, u) < 0 ? 'All homes that you know are connected. Send somebody to find more.' : hasRoom(g, 'cables', 'cable', u) ? 'There are not enough wires for more cable. A collector brings some.' : ''

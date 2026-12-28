@@ -124,7 +124,7 @@ describe('Age of Internet: the field with everybody', () => {
         }
         // three more fit, and nobody holds a fourth one
         expect([there(g, 'done', 0), g.today.made.desktop, team(g).filter(u => u.holds).length]).toEqual([spots.length, 3, 0])
-        expect(waitsFor(g, g.workers[0])).toContain('not enough')
+        expect(waitsFor(g, g.workers[0])).toContain('full of computers')
     }, 20000)
 
     it('each office gets some of each: collectors bring what there is little of, to where it is missing', () => {

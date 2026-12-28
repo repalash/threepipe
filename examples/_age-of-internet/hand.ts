@@ -1,0 +1,208 @@
+/**
+ * The hand of somebody else who plays along: a cursor that moves like a person moves one, with a few words beside it, and the view that goes along. It
+ * knows nothing of the rules. Whoever sits at the screen comes first: when they move the view, it stays where they put it
+ */
+import type {Point} from './map.js'
+import type {GameView} from './view.js'
+
+/** Slow at both ends, like a hand */
+const ease = (t: number) => t * t * t * (10 + t * (6 * t - 15))
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
+/** Nobody looks: then nothing has to be shown, and things take no time */
+export const isHidden = () => document.hidden
+
+export class Hand {
+    private _el: HTMLElement
+    private _arrow: HTMLElement
+    private _words: HTMLElement
+    private _choices: HTMLElement
+    private _at: Point = {x: innerWidth + 60, y: innerHeight * 0.4}
+    /** What it points at, as a point of the page. It goes along when that moves */
+    private _target?: () => Point
+    private _way?: {from: Point, t: number, lasts: number, bend: number, done: () => void}
+    private _view?: {from: {x: number, y: number, zoom: number}, to: () => {x: number, y: number, zoom: number}, t: number, lasts: number, since: number, done: (went: boolean) => void}
+    private _follows?: {at: () => Point, since: number}
+    private _tilt = 0
+    private _time = 0
+    private _said = {at: -99, text: '', lasts: 0}
+    /** When it was last busy (s of its own clock) */
+    private _busy = 0
+    /** A call is running */
+    acting = false
+    name = 'AI'
+
+    /** `touched` says when the person last moved the view, and `room` how much of the page is covered at the top and at the bottom */
+    constructor(private _page: HTMLElement, private _game: GameView, private _touched: () => number, private _room: () => {top: number, bottom: number}) {
+        this._el = _page.appendChild(document.createElement('div'))
+        this._el.id = 'hand'
+        this._el.hidden = true
+        this._el.innerHTML = '<svg viewBox="0 0 28 32" aria-hidden="true"><path d="M3 2l21 15.500-9.200 1.300 5.300 9.600-4.300 2.200-5.200-9.700L3 27z" fill="#6b4fd8" stroke="#fff" stroke-width="2.200" stroke-linejoin="round"/></svg><div class="words" role="status"><b></b><span></span><div class="choices"></div></div>'
+        this._arrow = this._el.querySelector('svg') as unknown as HTMLElement
+        this._words = this._el.querySelector('.words')!
+        this._choices = this._el.querySelector('.choices')!
+    }
+
+    show(on: boolean) {
+        this._el.hidden = !on
+        if (on) this._busy = this._time
+        this._follows = undefined
+        if (!on) this._at = {x: innerWidth + 60, y: innerHeight * 0.4}
+    }
+    get isShown() {
+        return !this._el.hidden
+    }
+
+    /** A few words beside the cursor. They stay as long as one needs to read them */
+    say(text: string) {
+        this._said = {at: this._time, text: text.slice(0, 140), lasts: clamp(1.8 + text.length * 0.065, 3, 9)}
+        this._busy = this._time
+    }
+    /** A question with answers to click */
+    ask(text: string, options: string[], seconds: number): Promise<string | undefined> {
+        this.say(text)
+        this._said.lasts = seconds
+        return new Promise(resolve => {
+            const end = (answer?: string) => {
+                this._choices.replaceChildren()
+                this._said.lasts = 0
+                resolve(answer)
+            }
+            const timer = setTimeout(() => end(), seconds * 1000)
+            this._choices.replaceChildren(...options.slice(0, 4).map(o => {
+                const b = Object.assign(document.createElement('button'), {type: 'button', textContent: o.slice(0, 40)})
+                b.onclick = () => {
+                    clearTimeout(timer)
+                    end(o)
+                }
+                return b
+            }))
+        })
+    }
+
+    /** Goes there, and stays with it. Done when it is there */
+    to(target: () => Point): Promise<void> {
+        this._way?.done()
+        this._busy = this._time
+        this._target = target
+        const from = {...this._at}, p = this._shown(target()), far = Math.hypot(p.x - from.x, p.y - from.y)
+        if (isHidden() || far < 3) {
+            this._at = p
+            return Promise.resolve()
+        }
+        return new Promise(resolve => this._way = {
+            from, t: 0, lasts: clamp(0.32 + far * 0.0008, 0.4, 1.15), bend: clamp(far * 0.13, 6, 90) * (p.x > from.x === p.y > from.y ? 1 : -1), done: () => {
+                this._way = undefined
+                resolve()
+            },
+        })
+    }
+    /** Presses the button: a ring spreads from it */
+    async click() {
+        if (isHidden()) return
+        this._arrow.animate([{transform: 'scale(1)'}, {transform: 'scale(.78)'}, {transform: 'scale(1)'}], {duration: 220, easing: 'ease-out'})
+        const ring = this._page.appendChild(Object.assign(document.createElement('i'), {className: 'press'}))
+        ring.style.transform = `translate(${this._at.x}px, ${this._at.y}px)`
+        setTimeout(() => ring.remove(), 600)
+        await new Promise(resolve => setTimeout(resolve, 240))
+    }
+
+    /** One sees this point of the page, and nothing covers it */
+    private _isFree(p: Point) {
+        const {top, bottom} = this._room()
+        return p.x > 50 && p.x < innerWidth - 70 && p.y > top + 20 && p.y < innerHeight - bottom - 20
+    }
+    /** On the page, also when what it points at is not */
+    private _shown(p: Point): Point {
+        const {top, bottom} = this._room()
+        return {x: clamp(p.x, 14, innerWidth - 30), y: clamp(p.y, Math.min(top, p.y < top ? 14 : top), innerHeight - Math.min(bottom, 24))}
+    }
+    /** The person moved the view a moment ago: it is theirs */
+    get isTheirs() {
+        return performance.now() - this._touched() < 5000
+    }
+    /**
+     * Brings a place of the field (mm) into sight, and says whether it did. If one sees it already nothing moves, unless a `zoom` (m) is asked for.
+     * On a long way it goes up first and comes down again
+     */
+    bring(at: () => Point, zoom?: number): Promise<boolean> {
+        const v = this._game
+        this._follows = undefined
+        if (zoom === undefined && v.zoom < 130 && this._isFree(v.page(at().x, at().y))) return Promise.resolve(true)
+        if (this.isTheirs && !isHidden()) return Promise.resolve(false)
+        this._view?.done(false)
+        const near = clamp(zoom ?? (v.zoom > 90 ? 55 : v.zoom), 12, 220), to = () => ({x: at().x / 1000, y: at().y / 1000 + near * 0.08, zoom: near}), goal = to()
+        if (isHidden()) {
+            Object.assign(v, goal)
+            v.aim()
+            return Promise.resolve(true)
+        }
+        const far = Math.hypot(goal.x - v.x, goal.y - v.y) / Math.max(v.zoom, near) + Math.abs(Math.log(near / v.zoom))
+        return new Promise(resolve => this._view = {
+            from: {x: v.x, y: v.y, zoom: v.zoom}, to, t: 0, lasts: clamp(0.55 + far * 0.55, 0.6, 1.9), since: performance.now(), done: went => {
+                this._view = undefined
+                resolve(went)
+            },
+        })
+    }
+    /** The view stays with somebody who walks, until something else is brought or the person moves it */
+    follow(at?: () => Point) {
+        this._follows = at && !this.isTheirs ? {at, since: performance.now()} : undefined
+    }
+
+    /** Once in every frame */
+    draw(dt: number) {
+        this._time += dt
+        const v = this._game
+        if (this._view) {
+            const k = this._view, to = k.to()
+            if (this._touched() > k.since) k.done(false)
+            else {
+                k.t = Math.min(1, k.t + dt / k.lasts)
+                const e = ease(k.t), far = Math.hypot(to.x - k.from.x, to.y - k.from.y) / Math.max(k.from.zoom, to.zoom)
+                v.x = k.from.x + (to.x - k.from.x) * e
+                v.y = k.from.y + (to.y - k.from.y) * e
+                v.zoom = Math.min(220, k.from.zoom * (to.zoom / k.from.zoom) ** e * (1 + clamp(far - 0.8, 0, 1.4) * 0.6 * Math.sin(Math.PI * e)))
+                if (k.t >= 1) k.done(true)
+            }
+        } else if (this._follows) {
+            if (this._touched() > this._follows.since) this._follows = undefined
+            else {
+                const p = this._follows.at(), k = 1 - Math.exp(-dt * 2.2)
+                v.x += (p.x / 1000 - v.x) * k
+                v.y += (p.y / 1000 + v.zoom * 0.08 - v.y) * k
+            }
+        }
+        if (this._el.hidden) return
+        const was = this._at
+        if (this._way && this._target) {
+            const w = this._way, p = this._shown(this._target())
+            w.t = Math.min(1, w.t + dt / w.lasts)
+            const e = ease(w.t), dx = p.x - w.from.x, dy = p.y - w.from.y, far = Math.hypot(dx, dy) || 1, side = Math.sin(Math.PI * e) * w.bend
+            this._at = {x: w.from.x + dx * e - dy / far * side, y: w.from.y + dy * e + dx / far * side}
+            if (w.t >= 1) w.done()
+        } else if (this._target) this._at = this._shown(this._target())
+        else this._at = {x: Math.min(was.x, innerWidth - 40), y: was.y}
+        if (this.acting) this._busy = this._time
+        // it leans a little into the way, and breathes while it waits
+        const speed = (this._at.x - was.x) / Math.max(dt, 0.001), rests = this._time - this._busy
+        this._tilt += (clamp(speed * 0.012, -14, 14) - this._tilt) * Math.min(1, dt * 9)
+        const bob = this._way ? 0 : Math.sin(this._time * 2.1) * 2.5
+        this._el.style.transform = `translate(${this._at.x.toFixed(1)}px, ${(this._at.y + bob).toFixed(1)}px)`
+        this._arrow.style.rotate = `${this._tilt.toFixed(1)}deg`
+        this._el.style.opacity = rests > 45 ? '.4' : '1'
+        this._write(rests)
+    }
+    private _write(rests: number) {
+        const {at, text, lasts} = this._said, age = this._time - at, talks = age < lasts, dots = !talks && rests > 0.8 && rests < 45
+        const [name, line] = [this._words.children[0], this._words.children[1]] as HTMLElement[]
+        // letter by letter, faster than one reads
+        const now = talks ? text.slice(0, Math.ceil(age * 55)) : dots ? '•'.repeat(1 + Math.floor(this._time * 2.5) % 3) : ''
+        if (name.textContent !== this.name) name.textContent = this.name
+        if (line.textContent !== now) line.textContent = now
+        this._words.classList.toggle('dots', dots)
+        // on the side where there is room, by how long it will be and not by how much of it is there
+        const wide = Math.min(260, 60 + text.length * 7.5)
+        this._words.classList.toggle('left', this._at.x + wide + 40 > innerWidth)
+        this._words.classList.toggle('up', this._at.y + 130 > innerHeight - this._room().bottom)
+    }
+}

@@ -665,6 +665,14 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
         return {x: Math.round((a.x + (b.x - a.x) * t) / mm), y: Math.round((a.z + (b.z - a.z) * t) / mm)}
     }
 
+    /** What it shows now, as a picture. Nobody draws a page that is hidden: then it asks for one more frame itself */
+    async shot(): Promise<string> {
+        const frame = this.viewer.nextFrame()
+        if (document.hidden) this.viewer.renderManager.dispatchEvent({type: 'animationLoop', deltaTime: 16, time: performance.now()} as any)
+        await frame
+        return this.viewer.canvas.toDataURL('image/jpeg', 0.92)
+    }
+
     /** The point of the page over a point of the field (mm), some metres up */
     page(x: number, y: number, height = 0): Point {
         const r = this.viewer.canvas.getBoundingClientRect(), v = new Vector3(x * mm, height, y * mm).project(this._camera as any)

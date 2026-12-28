@@ -1,11 +1,13 @@
 import {_testFinish, _testStart} from 'threepipe'
 import {Sound} from './sound.js'
 import {
-    AGES, amount, BASES, BETTER, BRIDGES, canPlace, CITY, clock, costOf, count, craftOf, createGame, DAY, Doer, EACH, FIELD, FIRMS, FLOWS, Game, GameEvent, GARDENS, Good, GOODS, goodsOf, HEAPS, HOMES, hourOf, inStock, isFound, isSeen, isA, isConnected, isOut, isResting, Job, SIGHTS_THERE, LevelId, lifeOf, lineOf, MEADOWS,
+    AGES, amount, BASES, BETTER, BRIDGES, canPlace, CITY, clock, costOf, count, craftOf, createGame, DAY, Doer, EACH, FIELD, FIRMS, FLOWS, Game, GameEvent, GARDENS, Good, GOODS, goodsOf, HEAPS, HOMES, hourOf, inStock, isFound, isSeen, isA, isConnected, isOut, isResting, SIGHTS_THERE, LevelId, lifeOf, lineOf, MEADOWS,
     NETS, nextAge, Npc, NPCS, officesOf, online, onStands, Order, owns, packs, PATHS, Person, phaseAt, PHASES, planned, Point, priceOf, progress, Rect, ResourceId, RESOURCES, RIVERS, RoleId, ROLES, ROUTE_OF, ROUTES, seats, SEEN, sides, SIZES, biggerThan, LIST, rankOf, sizeOf, sizeOfFirm, yearOf, InOffice, PLACES, placesOf, tablesOf, STUFF, StuffId, Stuff, stockOf, takesOf, lacksFor, renewed, SIGHTS, SQUARE, START, step, team, things, thoseWho, TICKS, tieOf, TradeId, VIEW, waitsFor, waresOf, WIRES, wishOf, Worker, WORKERS, whyNot, YEARS,
 } from './sim.js'
 import {GameView, Mine, YAW} from './view.js'
 import {icon} from './icons.js'
+import {DOING, HOUSES, stateOf} from './report.js'
+import {Ai} from './ai.js'
 import {codeFrom, fetchGame, newCode, spelled, store} from './cloud.js'
 import {COLORS} from './models.js'
 import {Menu, readSettings, Result} from './menu.js'
@@ -22,11 +24,6 @@ const PRICE = priceOf('computers')
 const cashOf = (p: Person) => amount(p.has, 'money')
 /** So many people know of your stands */
 const knownBy = (g: Game) => g.npcs.filter(n => tieOf(g, n).knows).length
-/** What somebody in a company does now, in a sentence */
-const DOING: Record<Job, string> = {
-    fetch: 'Brings something from a scrap heap to an office.', build: 'Makes a computer from metal, wires and a chip.', desktop: 'Makes a desktop from metal, wires and two chips.', wire: 'Makes cable from wires.', connect: 'Puts up poles and cable to a home.',
-    raise: 'Puts up the stand.', stock: 'Brings computers to the stand.', tend: 'Sells at the stand.', come: 'Comes to the office.', home: 'Goes home for the night.',
-}
 /** How it goes, in a sentence */
 function status(g: Game): string {
     const at = thoseWho(g, 'pays', 'thinks', 'looks')[0]
@@ -163,7 +160,12 @@ async function init() {
         view.ghost(at, !!at && fits(at), placed)
     }
     const names = (i: number) => game.names[i]
+    /** Somebody else who plays along, through a link */
+    let ai = undefined as Ai | undefined
+    /** When you last moved the view or gave an order */
+    let touchedAt = -1e9
     const say = (text: string) => {
+        ai?.hears(text)
         note = text
         noteUntil = performance.now() + 5000
     }
@@ -185,6 +187,7 @@ async function init() {
     const lookAt = (p: Point) => Object.assign(view, {x: p.x / 1000, y: p.y / 1000 + view.zoom * 0.08})
     /** By so many points of the page */
     const pan = (dx: number, dy: number) => {
+        touchedAt = performance.now()
         const a = view.ground(0, 0), b = view.ground(dx, dy)
         view.x -= (b.x - a.x) / 1000
         view.y -= (b.y - a.y) / 1000
@@ -192,6 +195,7 @@ async function init() {
     }
     /** Nearer or further, and what is under the pointer stays there */
     const zoomBy = (k: number, at?: Point) => {
+        touchedAt = performance.now()
         const p = at && view.ground(at.x, at.y)
         view.zoom = Math.max(9, Math.min(230, view.zoom * k))
         if (!at || !p) return
@@ -313,6 +317,7 @@ async function init() {
     }
     canvas.addEventListener('contextmenu', e => e.preventDefault())
     canvas.addEventListener('pointerdown', e => {
+        touchedAt = performance.now()
         sound.unlock()
         if (e.pointerType !== 'mouse') plays = 'touch'
         else if (isTouch()) plays = 'mouse'
@@ -457,21 +462,12 @@ async function init() {
         none: {color: '#8d8272', says: 'Have no computer now'},
         theirs: {color: COLORS[1][0], says: ''},
     }
-    /** Each building once, with all who live there */
-    const HOUSES = HOMES.flatMap(({house}, i) => {
-        const people = HOMES.flatMap((o, k) => o.house.x === house.x && o.house.y === house.y ? [k] : [])
-        return people[0] === i && NPCS[i].building !== 'quarters' ? [{house, people}] : []
-    })
-    const stateOf = (people: number[]): keyof typeof STATES => {
-        const line_ = lineOf(game, ROUTE_OF[people[0]]), has = (what: 'desktops' | 'computers') => people.some(i => owns(game.npcs[i], what))
-        return line_ === 0 ? has('desktops') ? 'online' : 'cable' : line_ > 0 ? 'theirs' : has('computers') || has('desktops') ? 'owns' : 'none'
-    }
     const legend = $('legend'), coloursEl = $('colours')
     let coloured = false
     const colours = (on = !view.colours) => {
         sound.play('select')
         coloured ||= on
-        view.colours = on ? people => NPCS[people[0]].building === 'quarters' ? COLORS[NPCS[people[0]].house.side!][0] : STATES[stateOf(people)].color : undefined
+        view.colours = on ? people => NPCS[people[0]].building === 'quarters' ? COLORS[NPCS[people[0]].house.side!][0] : STATES[stateOf(game, people)].color : undefined
         legend.hidden = !on
         coloursEl.setAttribute('aria-pressed', String(on))
         list.hidden = true
@@ -480,7 +476,7 @@ async function init() {
     legend.onclick = () => colours(false)
     const showLegend = () => {
         if (legend.hidden) return
-        const found = HOUSES.filter(o => isFound(game, o.house)), states = found.map(o => stateOf(o.people)), rival = known()[1]
+        const found = HOUSES.filter(o => isFound(game, o.house)), states = found.map(o => stateOf(game, o.people)), rival = known()[1]
         write(legend, Object.entries(STATES).filter(([k]) => k === 'theirs' ? rival : k !== 'cable' || game.age > 1).map(([k, {color, says}]) => `<div><i style="background:${color}"></i><b>${states.filter(o => o === k).length}</b>${k === 'theirs' ? `${safe(names(1))}, and online with them` : k === 'online' && game.age < 2 ? 'Yours' : k === 'owns' && game.age < 2 ? 'Have a computer' : says}</div>`).join('') + `<p>So many buildings of the ${found.length} that you have found.</p>`)
     }
 
@@ -896,10 +892,13 @@ async function init() {
             // what shall they be? That is the next question
             const w = game.workers[game.workers.length - 1]
             sound.play('won')
+            // whom somebody else hired they give a role: what you have selected stays
+            if (ai?.isActing) return say(`${w.name} works for you now.`)
             select([w.id])
             say(`${w.name} works for you now. What shall they be? Tap a picture.`)
         } else if (e === 'sold') {
             sound.play('sale')
+            ai?.sold(game.sold!.cash)
             rise(game.sold!.at, `+${game.sold!.cash}`)
             $('have').classList.add('got')
             setTimeout(() => $('have').classList.remove('got'), 900)
@@ -948,7 +947,8 @@ async function init() {
         unknown = unknown.filter(o => !found.includes(o))
         sound.play('hire')
         const all = [...new Set(found.map(([name]) => name))], more = all.length - 3
-        say(`You have found ${[...all.slice(0, more > 0 ? 3 : 2), ...more > 0 ? [`${more} more`] : all.slice(2)].join(', ').replace(/, ([^,]*)$/, ' and $1')}.`)
+        const parts = [...all.slice(0, 3), ...more > 0 ? [`${more} more`] : []]
+        say(`You have found ${parts.slice(0, -1).join(', ')}${parts.length > 1 ? ' and ' : ''}${parts[parts.length - 1]}.`)
     }
     // ── saving: by itself. In this browser, and where that is not allowed in the address of the page: close it or load it again, and go on ──
     const SAVED = 'age-of-internet 10', VERSION = 10
@@ -1161,7 +1161,7 @@ async function init() {
         cover()
         game.npcs.forEach((n, i) => view.shows(i) && dot(n, 1.3, '#3c4a35'))
         for (const {house, people} of HOUSES) {
-            const state = isFound(game, house) ? stateOf(people) : 'none'
+            const state = isFound(game, house) ? stateOf(game, people) : 'none'
             if (state !== 'none') rect({x: house.x - 1500, y: house.y - 1500, w: house.w + 3000, h: house.h + 3000}, STATES[state].color)
         }
         // the others first, so that yours lies on top
@@ -1187,6 +1187,7 @@ async function init() {
     const goThere = (e: PointerEvent) => {
         const o = map.getBoundingClientRect(), a = (e.clientX - o.left) / o.width * map.width / scale + left, b = ((e.clientY - o.top) / o.height * map.height / scale + top) / SQUASH
         moved = true
+        touchedAt = performance.now()
         view.x = (a * cos + b * sin) / 1000
         view.y = (b * cos - a * sin) / 1000
     }
@@ -1209,6 +1210,7 @@ async function init() {
         ['Send them somewhere', 'Right-click. On a trackpad tap with two fingers', 'Tap the ground'],
         ['Move the field', 'Two fingers on a trackpad. Or drag with the right mouse button, the arrow keys, or the map', 'Drag with a finger, or tap the map'],
         ['Zoom', 'Pinch on a trackpad, turn the mouse wheel, or + and −', 'Pinch'],
+        ['Play with an AI', 'The arrow on the right: it gives you a link for your AI chat', 'The arrow on the right: it gives you a link for your AI chat'],
         ['See whose is what', 'Press C, or the three colours on the right', 'The three colours on the right'],
         ['Back to your land', 'Press H, or the house on the right', 'The house on the right'],
         ['Buy something', 'Select nobody: then it is at the bottom left', 'Select nobody: then it is at the bottom'],
@@ -1367,18 +1369,22 @@ async function init() {
         // the small sound of tools
         if (game.you.busy && game.tick % 9 === 0) sound.play('click', 0.12)
     }
-    // something went wrong in one frame: try again a little later, not never
-    view.viewer.addEventListener('renderError' as any, () => setTimeout(() => view.viewer.renderEnabled = true, 500))
-    view.viewer.addEventListener('preFrame', () => {
-        const now = performance.now(), dt = Math.min(0.1, (now - before) / 1000)
-        before = now
-        // more ticks for each second of yours: the rules stay the same at any speed. When the work is over the time passes by
+    /** So many seconds of yours go by. There are more ticks in each of them at another speed: the rules stay the same. When the work is over the time passes by */
+    const passes = (dt: number) => {
         const {times} = PHASES[phaseAt(hourOf(game))], fast = game.over ? 0 : menu.screen ? showing ? times : 0 : speed && Math.max(speed, Math.min(40, speed * times))
         owed += dt * fast
         while (owed >= 1 / TICKS) {
             owed -= 1 / TICKS
             ticks()
         }
+        return fast
+    }
+    // something went wrong in one frame: try again a little later, not never
+    view.viewer.addEventListener('renderError' as any, () => setTimeout(() => view.viewer.renderEnabled = true, 500))
+    view.viewer.addEventListener('preFrame', () => {
+        const now = performance.now(), dt = Math.min(0.1, (now - before) / 1000)
+        before = now
+        const fast = passes(dt)
         if (!menu.screen) glide(dt)
         // behind the menu the picture wanders slowly from one company to the other
         if (showing) {
@@ -1392,7 +1398,65 @@ async function init() {
         // legs and hands would only flicker at ten times the speed
         view.draw(game, owed * TICKS, dt * Math.min(3, fast))
         if (!showing) show(now / 1000)
+        ai?.draw(dt)
     })
+    // ── an AI that plays along ───────────────────────────────────────────────────────────────────────────────────────
+    const friend = $('friend'), aiButton = $('aiButton')
+    ai = new Ai({
+        game: () => game, view, order: o => void queue.push(o), pass: seconds => void passes(seconds), touched: () => touchedAt,
+        room: () => ({top: $('top').getBoundingClientRect().bottom, bottom: innerHeight - $('deck').getBoundingClientRect().top}),
+        screen: () => ({
+            ...menu.screen ? {menu: menu.screen} : {}, open: [...list.hidden ? [] : ['the 500 biggest companies'], ...legend.hidden ? [] : ['the colours: whose is what'], ...placing ? [`a place for ${placed === 'stand' ? 'a stand' : 'an office'}, which is not chosen yet`] : []],
+            selected: chosen().map(k => k === 'you' ? k : nameOf(k)), ...looks ? {looksAt: `${looks.what} ${looks.at + 1}`} : {}, buttons: [...panel.querySelectorAll('button span')].map(o => o.textContent ?? ''),
+            ...$('goal').hidden ? {} : {goal: $('goal').textContent?.replace(/^Next\s*/, '') ?? ''}, line: line.textContent ?? '', speed, colours: !!view.colours,
+        }),
+        button: what => {
+            const el = what === 'colours' ? coloursEl : what === 'place' ? placeEl : what === 'worker' ? crew.querySelector('[data-id=worker]') : isNobody() && !looks ? panel.querySelector(`[data-id="${what}"]`) : null
+            return el && (el as HTMLElement).offsetParent !== null ? el : null
+        },
+        ghost: (at, what = 'stand') => {
+            if (!placing) view.ghost(at, true, what)
+        },
+        colours: on => on !== !!view.colours && colours(on), list: on => {
+            if (on && view.colours) colours(false)
+            list.hidden = !on
+        },
+        speed: n => {
+            slider.value = String(n)
+            setSpeed()
+        }, home, mouse: () => over,
+    }, document.body)
+    const showFriend = () => {
+        const {isOn, calls, name, said, words} = ai!
+        aiButton.classList.toggle('on', isOn)
+        friend.innerHTML = '<button type="button" data-do="close" aria-label="Close">✕</button>' + (isOn ? `<h2>${calls ? `${safe(name)} plays with you` : 'Give this to your AI chat'}</h2>${calls ? `<ol>${said.slice(0, 6).map(o => `<li>${safe(o)}</li>`).join('') || '<li>It looks around.</li>'}</ol>` : '<p>Paste it into Claude or another AI chat that can use the web. Then tell it there what you want.</p>'}
+            <textarea readonly rows="3" aria-label="What to paste into the chat">${safe(words)}</textarea><div><button type="button" class="big" data-do="copy">Copy</button><button type="button" class="big soft" data-do="stop">Stop</button></div><small>Whoever has this link can play too, until you stop.</small>` :
+            '<h2>Play with an AI</h2><p>It sees your game and plays with you. You see its cursor, and what it does and why. You tell it in the chat what you want.</p><div><button type="button" class="big" data-do="connect">Make a link</button></div><small>This connects the game to agentsocket.dev, which passes on what the AI asks and does.</small>')
+    }
+    ai.changed = showFriend
+    showFriend()
+    aiButton.onclick = () => {
+        sound.play('select')
+        friend.hidden = !friend.hidden
+    }
+    friend.onclick = async e => {
+        const b = (e.target as HTMLElement).closest('button'), what = b?.dataset.do
+        if (!b || !what) return
+        sound.play('select')
+        if (what === 'close') return void (friend.hidden = true)
+        if (what === 'stop') return ai!.stop()
+        if (what === 'connect') {
+            b.textContent = 'One moment…'
+            return ai!.connect().catch(() => b.textContent = 'It did not work. Try again')
+        }
+        const text = friend.querySelector('textarea')!
+        const done = await navigator.clipboard?.writeText(text.value).then(() => true).catch(() => false)
+        text.select()
+        // eslint-disable-next-line @typescript-eslint/no-deprecated
+        b.textContent = done || document.execCommand('copy') ? 'Copied' : 'Copy it by hand'
+    }
+    // the page was loaded again: the same link goes on
+    ai.connect(true).catch(() => undefined)
     $('wait').hidden = true
     if (new URLSearchParams(location.search).has('debug')) Object.assign(window, {start: {view, get game() {
         return game

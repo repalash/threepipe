@@ -14,7 +14,7 @@ const WAY: Point[] = PATHS.flatMap(line => line.slice(1).flatMap(([x, y], i) => 
 const far = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 /** The nearest piece of a path that nobody of them has seen yet, with what lies beside it */
 const BESIDE = [[0, 0], [0, -7], [0, 7], [-7, 0], [7, 0]]
-const unknown = (g: Game, from: Point) => WAY.filter(p => BESIDE.some(([x, y]) => {
+export const unknown = (g: Game, from: Point) => WAY.filter(p => BESIDE.some(([x, y]) => {
     const o = {x: p.x + x * MM, y: p.y + y * MM}
     return within(o, FIELD) && !isSeen(g, o)
 })).sort((a, b) => far(a, from) - far(b, from))[0]
