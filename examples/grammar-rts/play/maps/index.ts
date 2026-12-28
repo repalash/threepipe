@@ -4,6 +4,7 @@ import {delta} from './delta.js'
 import {canyon} from './canyon.js'
 import {lakes} from './lakes.js'
 import {cliffs} from './cliffs.js'
+import {pass} from './pass.js'
 
 // Save IDs are independent of the terrain names. Keep the two older, variable-size lands first.
 export const MAPS = [
@@ -15,6 +16,7 @@ export const MAPS = [
     {id: 'canyon', name: 'Canyon', kind: 'canyon', build: canyon},
     {id: 'lakes', name: 'Lakes', kind: 'lakes', build: lakes},
     {id: 'cliffs', name: 'Coast of cliffs', kind: 'cliffs', build: cliffs},
+    {id: 'pass', name: 'Mountain pass', kind: 'pass', build: pass},
 ] as const
 export type MapName = typeof MAPS[number]['kind']
 export const mapKind = (id: string) => MAPS.find(m => m.id === id)?.kind ?? 'vale'

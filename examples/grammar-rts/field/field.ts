@@ -214,6 +214,7 @@ export class Field {
         for (let k = 0; k < this._raw.length; k++) this._raw[k] = this.land.samples[k * 2]
         this.land.raw = this._raw
         this._rivers(this.land.big?.rivers ?? [])
+        if (this.land.big?.trail) this._do({tool: 'path', ...this.land.big.trail}, false)
         for (const s of [...this._in.village?.strokes ?? [], ...this.strokes]) this._do(s, false)
         this._changed = null
         this.grass.uniforms.stateMap.value = this.state.map
