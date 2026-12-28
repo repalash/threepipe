@@ -11,7 +11,7 @@ export function small(all: any) {
     for (const o of [...all.SIZES.stand, ...all.SIZES.office]) o.takes = {}
     for (const o of all.AGES) delete o.costs.chips
     Object.assign(all.PLACES.done, {room: 3, start: {}})
-    Object.assign(all.WORKERS, {start: []})
+    for (const o of Object.values(all.STAGES) as any[]) o.workers = []
     // all of it is seen from the start
     all.VIEW.on = false
     all.PEOPLE.main.owns = {fed: 100, energy: 100}

@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest'
-import {amount, BASES, canPlace, count, createGame, DAY, Game, HOMES, isFound, isOnline, lineOf, NETS, NPCS, online, LIST, rankOf, sizeOf, sizeOfFirm, yearOf, YEARS, ResourceId, RESOURCES, ROUTE_OF, sides, step, TICKS, total, within, WORKERS} from '../../examples/_age-of-internet/sim'
+import {amount, BASES, canPlace, count, createGame, DAY, Game, HOMES, isFound, isOnline, lineOf, NETS, NPCS, online, LIST, rankOf, sizeOf, sizeOfFirm, yearOf, YEARS, ResourceId, RESOURCES, ROUTE_OF, sides, step, TICKS, total, within, STAGES} from '../../examples/_age-of-internet/sim'
 import {play, think} from '../../examples/_age-of-internet/rival'
 
 describe('Age of Internet: companies', () => {
@@ -13,8 +13,8 @@ describe('Age of Internet: companies', () => {
         expect(sides(g).length).toBe(2)
         for (const k of ['garage', 'office', 'lot'] as const) expect([BASES[1][k].w, BASES[1][k].h]).toEqual([BASES[0][k].w, BASES[0][k].h])
         expect(b.you.has).toEqual(a.you.has)
-        expect([a.workers.length, b.workers.length]).toEqual([WORKERS.start.length, WORKERS.start.length])
-        expect(new Set([...a.workers, ...b.workers].map(w => w.id)).size).toBe(2 * WORKERS.start.length)
+        expect([a.workers.length, b.workers.length]).toEqual([STAGES.team.workers.length, STAGES.team.workers.length])
+        expect(new Set([...a.workers, ...b.workers].map(w => w.id)).size).toBe(2 * STAGES.team.workers.length)
         // nobody else lives on their land, and they do not see each other
         HOMES.forEach((h, i) => NPCS[i].building !== 'quarters' && BASES.forEach(o => expect(within(h.house, o.lot)).toBe(false)))
         expect([isFound(a, BASES[1].garage), isFound(b, BASES[0].garage)]).toEqual([false, false])
@@ -60,7 +60,7 @@ describe('Age of Internet: companies', () => {
         for (let i = 0; i < TICKS; i++) play(g)
         const [, b] = sides(g)
         expect([b.over, b.workers.length, think(b)]).toEqual([true, 0, []])
-        expect(g.npcs.filter(n => n.doing === 'works').length).toBe(WORKERS.start.length)
+        expect(g.npcs.filter(n => n.doing === 'works').length).toBe(STAGES.team.workers.length)
     })
 
     it('with two cables in a house people take who was first, or whose cable is better', () => {

@@ -291,10 +291,11 @@ export class Ai {
                 }
                 if (step.say) {
                     const text = String(step.say).slice(0, 140)
+                    // what was said before one has read by now
+                    await this._isRead()
                     this._hand.say(text)
                     this._notes(text)
-                    // first the words, then what they are about: as long as one needs to read them
-                    await this._sleep(Math.min(5, 1.2 + text.length * 0.045))
+                    this._readAt = performance.now() + Math.min(3500, 600 + text.length * 35)
                 }
                 try {
                     did.push(await this._step(step, reads))
@@ -311,6 +312,11 @@ export class Ai {
             this._table.hold(false)
         }
         return {did, screen: {...this._glance(), buttons: controls().map(o => o.id)}, ...this._since()}
+    }
+    /** When one has read what it said last (ms). Its cursor goes there meanwhile, but it does not press before */
+    private _readAt = 0
+    private async _isRead() {
+        await this._sleep((this._readAt - performance.now()) / 1000)
     }
     private _isField(el: Element | null) {
         return el === this._table.view.viewer.canvas
@@ -403,7 +409,8 @@ export class Ai {
             // what the game itself shows there, before one clicks
             const leave = pointer === 'mouse' ? hover(to.page()) : () => undefined
             try {
-                await this._sleep(0.35)
+                await this._isRead()
+                await this._sleep(0.15)
                 if (about) reads(await this._explains(about, o.why, to.control?.el))
                 // the person had time to do something else
                 await this._goes(to)
@@ -417,8 +424,8 @@ export class Ai {
             } finally {
                 leave()
             }
-            // time to see what came of it
-            await this._sleep(1)
+            // so long until the page shows what came of it
+            await this._sleep(0.45)
             return `Tapped "${to.id}"${o.right ? ' with the right button' : ''}${o.write === undefined ? '' : ` and wrote "${String(o.write).slice(0, 60)}"`}.`
         }
         if (o.look !== undefined || o.zoom !== undefined || o.follow !== undefined) {
@@ -431,17 +438,17 @@ export class Ai {
             if (to) void hand.to(() => view.page(there().x, there().y, to.thing?.high ?? 0))
             if (o.follow !== undefined) {
                 hand.follow(there)
-                await this._sleep(Math.max(2, Math.min(45, o.wait ?? 8)))
+                const came = await this._waits({wait: o.wait ?? 8, until: o.until})
                 hand.follow()
-                return `Went along with ${to!.id}.`
+                return `Went along with ${to!.id}. ${came}`
             }
-            await this._sleep(0.8)
+            await this._sleep(0.3)
             return went ? `The view shows ${to?.id ?? 'it'}.` : 'The view stayed: the person moves it just now.'
         }
         if (o.point !== undefined) {
             const to = await this._awaits(o.point)
             await this._goes(to)
-            await this._sleep(1.2)
+            await this._sleep(0.4)
             return `Your cursor is at "${to.id}".`
         }
         if (o.wait !== undefined || o.until !== undefined) return this._waits(o)

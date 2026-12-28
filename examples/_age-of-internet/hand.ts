@@ -105,7 +105,7 @@ export class Hand {
             return Promise.resolve()
         }
         return new Promise(resolve => this._way = {
-            from, t: 0, lasts: clamp(0.5 + far * 0.0012, 0.6, 1.6), bend: clamp(far * 0.13, 6, 90) * (p.x > from.x === p.y > from.y ? 1 : -1), done: () => {
+            from, t: 0, lasts: clamp(0.4 + far * 0.0009, 0.45, 1.2), bend: clamp(far * 0.13, 6, 90) * (p.x > from.x === p.y > from.y ? 1 : -1), done: () => {
                 this._way = undefined
                 resolve()
             },

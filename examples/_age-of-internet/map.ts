@@ -38,10 +38,12 @@ export interface Office {
 export const ROW = {metal: 3, wires: 3, chips: 3, done: 6, cables: 4}
 /** How big each office is */
 export const FLOORED = {w: 17 * MM, h: 13.5 * MM}
+/** A small one has only the first row of tables */
+const SMALL = 9.5 * MM
 const OFFICES = new Map<string, Office>()
 /** All that is in an office whose corner is there */
-export function officeAt({x, y}: Point): Office {
-    const key = x + ' ' + y, office = {x, y, ...FLOORED}
+export function officeAt({x, y, level = 1}: Point & {level?: number}): Office {
+    const key = x + ' ' + y + (level ? '' : ' small'), office = {x, y, ...FLOORED, ...level ? {} : {h: SMALL}}
     let o = OFFICES.get(key)
     if (!o) OFFICES.set(key, o = {
         office, walls: [{x, y, w: office.w, h: 200}, {x, y, w: 200, h: 7500}],
@@ -49,7 +51,7 @@ export function officeAt({x, y}: Point): Office {
         tables: Array.from({length: MOST.tables}, (_, i) => ({x: x + 2700 + i % 4 * 3900, y: y + [5000, 8900, 6950, 3050][i >> 2]})),
         ...Object.fromEntries(STUFF.map((k, n) => [k, Array.from({length: MOST[k]}, (_, i) => ({x: x + 1500 + (n * 3 + i % ROW[k]) * 1700 + n * 150, y: y + 1100}))])) as Pick<Office, StuffId>,
         done: Array.from({length: MOST.done}, (_, i) => ({x: x + 3000 + i % ROW.done * 2100, y: y + office.h - 2100})),
-        cables: Array.from({length: MOST.cables}, (_, i) => ({x: x + 1000, y: y + 8700 + i % ROW.cables * 1050})),
+        cables: Array.from({length: MOST.cables}, (_, i) => ({x: x + 1000, y: y + (level ? 8700 : 3000) + i % ROW.cables * 1050})),
     })
     return o
 }
@@ -79,7 +81,7 @@ export const baseOf = (g: {side?: number}) => BASES[g.side ?? 0]
 /** Yours */
 export const [{garage: GARAGE, lot: LOT, door: DOOR, mid: MID, bed: AT_BED, office: OFFICE, tables: TABLES, done: OUT}] = BASES
 /** All offices of a company, and where each table is */
-export const officesOf = (g: Pick<Game, 'offices'>) => g.offices.map(officeAt)
+export const officesOf = (g: Pick<Game, 'offices'>) => g.offices.map(o => officeAt(o))
 const tableOf = (g: Pick<Game, 'offices'>, i: number): Point => officeAt(g.offices[officeOf(i)]).tables[i % MOST.tables]
 /** Where one stands behind a table */
 export const atTable = (g: Pick<Game, 'offices'>, i: number): Point => ({x: tableOf(g, i).x, y: tableOf(g, i).y - 1000})
@@ -276,7 +278,8 @@ const SOLID = [...BASES.flatMap(({garage, walls, tables}) => [garage, ...walls, 
 const standRect = (s: Point): Rect => ({x: s.x - STAND.w / 2, y: s.y - STAND.h / 2, w: STAND.w, h: STAND.h})
 /** This is free: nothing is on it, it is on the field and not on the land of others */
 function isOpenGround(g: Game, room: Rect): boolean {
-    const {side} = g, others = [...BASES.flatMap(({garage: b, lot}, i) => i === side ? [{x: b.x, y: b.y + b.h, w: b.w, h: 2900}] : [lot]), ...sides(g).flatMap(c => [...c.stands.map(standRect), ...officesOf(c).map(o => o.office)]), ...GARDENS, ...SOLID, ...HOMES.map(h => ({x: h.table.x - 600, y: h.house.y + h.house.h, w: 2900, h: 3600}))]
+    const {side} = g, others = [...BASES.flatMap(({garage: b, lot}, i) => i === side ? [{x: b.x, y: b.y + b.h, w: b.w, h: 2900}] : [lot]), ...sides(g).flatMap(c => [...c.stands.map(standRect), // there is room to grow
+        ...officesOf(c).map(o => ({...o.office, ...FLOORED}))]), ...GARDENS, ...SOLID, ...HOMES.map(h => ({x: h.table.x - 600, y: h.house.y + h.house.h, w: 2900, h: 3600}))]
     if (room.x < FIELD.x + 3 * MM || room.y < FIELD.y + 3 * MM || room.x + room.w > FIELD.x + FIELD.w - 3 * MM || room.y + room.h > FIELD.y + FIELD.h - 3 * MM) return false
     return !others.some(b => touch(room, b))
 }

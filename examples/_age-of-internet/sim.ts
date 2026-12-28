@@ -6,7 +6,7 @@
  * No 3D in here. What there is, is in the tables of `data.ts`; `engine.ts` runs them; `map.ts` is where it all stands. The
  * same orders give the same game on every machine: time is ticks (20 a second), places are whole millimetres.
  */
-import {AGES, COMPANIES, DAY, ErrandId, FIRMS, FlowId, FLOWS, GOODS, GoodId, HOUR, Job, LevelId, Life, LIST, LOAD, NEWCOMERS, NPCS, ONLINE, phaseAt, PlaceId, ResourceId, RoleId, ROLES, SIZES, START, State, Stuff, STUFF, StuffId, THROWN, TICKS, TIME, UP, VIEW, WAGE, What, Wish, WISHES, WORKERS, YEARS} from './data.js'
+import {AGES, COMPANIES, DAY, ErrandId, FIRMS, FlowId, FLOWS, GOODS, GoodId, HOUR, Job, LevelId, Life, LIST, LOAD, NEWCOMERS, NPCS, ONLINE, phaseAt, PlaceId, ResourceId, RoleId, ROLES, SIZES, STAGES, StageId, START, State, Stuff, STUFF, StuffId, THROWN, TICKS, TIME, UP, VIEW, WAGE, What, Wish, WISHES, YEARS} from './data.js'
 import {
     add, age, amount, begin, clock, Company, count, Desk, Doer, Doing, freeIn, Game, Goal, InOffice, hourOf, isSpent, lay, made, missing, newPerson, newStand, newToday, morePlaces, MOST, newPlaces, Npc, OfficeAt, officeOf, packs, pay, Person, pocket, roomAt, isA, isLow, placesOf, priceOf, rowFor, seats, sides, Stand, tablesOf, Tie, trade, things, trait, use, walkSpeed,
     Work, work, Worker,
@@ -21,6 +21,11 @@ export * from './map.js'
 
 /** A saved game from before there were metal, wires and chips: its scrap is some of each now */
 export function renewed(g: any): Game {
+    // before there were stages there was no small office either
+    if (!g.stage) {
+        g.stage = 'team'
+        for (const c of [g, ...g.others]) for (const o of c.offices) o.level++
+    }
     if (!g.places.parts) return g
     for (const c of [g, ...g.others] as any[]) {
         const {parts} = c.places, size = parts.length / c.offices.length
@@ -196,7 +201,7 @@ function buys(g: Game, o: Order & {type: 'buy'}) {
     else if (what === 'worker') hire(g, jobless(g) ?? newcomer(g))
     else if (what === 'stand') g.stands.push(newStand(x, y))
     else if (what === 'office') {
-        g.offices.push({x: Math.round(x - FLOORED.w / 2), y: Math.round(y - FLOORED.h / 2), level: 0})
+        g.offices.push({x: Math.round(x - FLOORED.w / 2), y: Math.round(y - FLOORED.h / 2), level: 1})
         morePlaces(g)
         waysAround(g)
         g.events.push('stand')
@@ -222,17 +227,19 @@ const PECKISH = FULL - MEAL / 2
 const newDoer = (g: Pick<Game, 'offices'>, table: number): Omit<Doer, keyof Person> & Point => ({...atTable(g, table), table, opened: false, busy: false, away: false})
 
 /** A company at its start */
-function newCompany(side: number): Company {
-    const {x, y} = BASES[side].office, offices: OfficeAt[] = [{x, y, level: 0}]
+function newCompany(side: number, stage: StageId): Company {
+    const {x, y} = BASES[side].office, {office: level} = STAGES[stage], offices: OfficeAt[] = [{x, y, level}], places = newPlaces()
+    // a small office has less room, and nobody has made a computer in it yet
+    if (!level) for (const k of [...STUFF, 'done'] as const) places[k].fill(undefined, k === 'done' ? 0 : roomAt(k, level))
     return {
-        side, offices, places: newPlaces(), tables: BASES[side].tables.map(() => ({lies: {}})), events: [], workers: [], stands: [], age: 0, wires: NETS[side].wires.map(() => false), since: NETS[side].routes.map(() => undefined), seen: firstSeen(side), earned: 0, deals: 0, today: newToday(),
+        side, offices, places, tables: BASES[side].tables.map(() => ({lies: {}})), events: [], workers: [], stands: [], age: 0, wires: NETS[side].wires.map(() => false), since: NETS[side].routes.map(() => undefined), seen: firstSeen(side), earned: 0, deals: 0, today: newToday(),
         you: {...newPerson('main', atTable({offices}, 0)), ...newDoer({offices}, 0)},
     }
 }
 /** One company for each garage on the plan */
-export function createGame(seed = 1, level: LevelId = 'normal', name = 'Your company'): Game {
+export function createGame(seed = 1, level: LevelId = 'normal', name = 'Your company', stage: StageId = 'team'): Game {
     const g: Game = {
-        ...newCompany(0), others: BASES.slice(1).map((_, i) => newCompany(i + 1)), seed, level, names: [name, ...BASES.slice(1).map((_, i) => COMPANIES[(seed + i) % COMPANIES.length])], tick: 0, net: {}, sales: [], log: [],
+        ...newCompany(0, stage), others: BASES.slice(1).map((_, i) => newCompany(i + 1, stage)), seed, level, stage, names: [name, ...BASES.slice(1).map((_, i) => COMPANIES[(seed + i) % COMPANIES.length])], tick: 0, net: {}, sales: [], log: [],
         npcs: NPCS.map((o, id) => {
             // some sleep still, and some are up and have eaten
             const {life} = o, h = HOMES[id], up = isUp(life, START), p = newPerson(o.kind, up ? h.seat : doorOf(h), o.owns)
@@ -242,11 +249,12 @@ export function createGame(seed = 1, level: LevelId = 'normal', name = 'Your com
     }
     g.places.heap = g.places.heap.map((_, i) => kindAt(i))
     // some work there already, and are there
+    const {workers} = STAGES[stage]
     for (const c of sides(g)) {
         const {mid} = baseOf(c), who = g.npcs.filter(o => NPCS[o.id].kind === 'npc2' && o.doing !== 'works' && (NPCS[o.id].building !== 'quarters' || NPCS[o.id].house.side === c.side))
-        who.sort((a, b) => far(HOMES[a.id].house, mid) - far(HOMES[b.id].house, mid)).slice(0, WORKERS.start.length).forEach((n, i) => {
+        who.sort((a, b) => far(HOMES[a.id].house, mid) - far(HOMES[b.id].house, mid)).slice(0, workers.length).forEach((n, i) => {
             const w = hire(c, n)
-            Object.assign(w, atTable(c, w.table), {job: undefined, role: WORKERS.start[i], faceX: 0, faceY: 1000})
+            Object.assign(w, atTable(c, w.table), {job: undefined, role: workers[i], faceX: 0, faceY: 1000})
         })
         c.events = []
     }

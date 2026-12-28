@@ -1,5 +1,5 @@
 /** Runs the tables of `data.ts`: types, who has what, work, meals, trade. It knows no flow by its name, and of the resources only that one pays with money and has a body */
-import {Amounts, FlowId, FLOWS, HOUR, Job, KindId, PEOPLE, Needs, PlaceId, PLACES, ResourceId, RESOURCES, RoleId, SIZES, START, State, DAY, ErrandId, Traits, TypeId, TYPES, What} from './data.js'
+import {Amounts, FlowId, FLOWS, HOUR, Job, KindId, PEOPLE, Needs, PlaceId, PLACES, ResourceId, RESOURCES, RoleId, SIZES, StageId, START, State, DAY, ErrandId, Traits, TypeId, TYPES, What} from './data.js'
 import type {LevelId, StuffId} from './data.js'
 import type {Point} from './map.js'
 
@@ -162,6 +162,8 @@ export interface Game extends Company {
     seed: number
     /** How good the other companies are */
     level: LevelId
+    /** Where it began */
+    stage: StageId
     /** What each company is called */
     names: string[]
     /** At the end of each day, for each company: cash earned, and people online */

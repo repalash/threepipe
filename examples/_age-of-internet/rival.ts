@@ -29,9 +29,13 @@ export function siteFor(g: Game): Point | undefined {
 }
 /** Open ground for another office, the nearest to where they live: the middle of a plot with nothing on it */
 const officeFor = (g: Game): Point | undefined => MEADOWS.filter(p => isSeen(g, p) && canPlace(g, p.x, p.y, 'office')).sort((a, b) => far(a, baseOf(g).mid) - far(b, baseOf(g).mid))[0]
+/** They began with nobody, and have hardly anybody yet */
+const isAlone = (g: Game) => !g.offices[0].level && g.workers.length < 3
 /** What so many workers are, one after the other: each stand has a seller, and there are more builders than collectors */
 function crew(g: Game): RoleId[] {
     const sells = g.stands.map((): RoleId => 'seller'), lays = g.age > 1 ? ['layer', 'layer'] as RoleId[] : []
+    // the first ones: somebody sells and somebody collects, while the boss builds
+    if (isAlone(g)) return ['seller', 'collector']
     const first: RoleId[] = ['collector', 'builder', ...sells.slice(0, 1), ...lays.slice(0, 1), 'builder', ...sells.slice(1, 2), ...lays.slice(1), 'collector', ...sells.slice(2), 'builder']
     return [...first, ...g.workers.map((_, i): RoleId => i % 3 ? 'builder' : 'collector')]
 }
@@ -42,7 +46,7 @@ export function think(g: Game): Order[] {
     if (!every || g.over || hour < 8 || hour >= 18) return out
     // who runs it looks for what is out there, until all of it is found
     if (!u.path.length && !((g.tick + g.side * 7) % Math.ceil(every * TICKS / 9))) {
-        const to = unknown(g, u)
+        const to = isAlone(g) && knowsPeople(g) ? undefined : unknown(g, u)
         if (to) out.push({type: 'go', ...to})
         else if (!u.role) out.push({type: 'role', role: 'builder'})
     }
@@ -58,9 +62,9 @@ export function think(g: Game): Order[] {
     const cash = amount(u.has, 'money'), all = goodsOf(g), better = all.filter(k => !['worker', 'stand', 'office', 'age'].includes(k)), can = (k: Good, more = spare, at?: number) => all.includes(k) && !whyNot(g, k, at) && cash >= costOf(g, k, at) + more
     const early = clock(g) / DAY < from * (g.age + 1), site = g.stands.length < Math.min(stands, 1 + g.age) && can('stand', g.stands.length ? spare : 0) ? siteFor(g) : undefined
     // when there is no table left a bigger office, or another one. And bigger stands when there is nothing else to buy
-    const full = !site && g.stands.length > 1 && !all.includes('worker') && g.workers.length < workers
+    const full = !site && (g.stands.length > 1 || g.stands.length && !g.offices[0].level) && !all.includes('worker') && g.workers.length < workers
     const floor = full && g.offices.length < offices && can('office') ? officeFor(g) : undefined, grown = full && !floor ? g.offices.findIndex((_, k) => can('office', spare, k)) : -1
-    const what: Good | undefined = site ? 'stand' : floor || grown >= 0 ? 'office' : !g.stands.length ? undefined : g.workers.length < Math.min(workers, 5 + 2 * g.age + 4 * (g.offices.length - 1) + 3 * g.offices.reduce((n, o) => n + o.level, 0)) && can('worker') ? 'worker' : !early && can('age') ? 'age' : better.find(k => can(k, spare + (early || !all.includes('age') ? 0 : 60)))
+    const what: Good | undefined = site ? 'stand' : floor || grown >= 0 ? 'office' : !g.stands.length ? undefined : g.workers.length < Math.min(workers, 5 + 2 * g.age + 4 * (g.offices.length - 1) + 3 * g.offices.reduce((n, o) => n + Math.max(0, o.level - 1), 0)) && can('worker', isAlone(g) ? 0 : spare) ? 'worker' : !early && can('age') ? 'age' : better.find(k => can(k, spare + (early || !all.includes('age') ? 0 : 60)))
     const stand = what || all.includes('age') ? -1 : g.stands.findIndex((_, k) => can('stand', spare + 60, k))
     if (stand >= 0) out.push({type: 'buy', what: 'stand', at: stand})
     else if (what) out.push({type: 'buy', what, ...site ?? floor ?? (grown >= 0 ? {at: grown} : {})})

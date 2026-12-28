@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest'
 import {
     amount, AT_BED, atTable, blocked, BRIDGES, BUILDINGS, canPlace, count, counter, craftOf, createGame, DAY, doorOf, EACH, eyes, FIELD, findPath,
     FIRMS, GARAGE, GARDENS, HAS_TABLE, HEAPS, HOMES, HOUR, isA, isFound, isLow, knowsHeap, knowsPeople, LOT, MEADOWS, MID, NETS, newStand, NPCS, OFFICE,
-    officesOf, online, PLACES, RESOURCES, ResourceId, RIVERS, ROUTE_OF, sees, SIGHTS, step, TABLES, total, waresOf, wishOf, within, WORKERS, baseOf,
+    officesOf, online, PLACES, RESOURCES, ResourceId, RIVERS, ROUTE_OF, sees, SIGHTS, step, TABLES, total, waresOf, wishOf, within, STAGES, baseOf,
     beside, freeIn, Game, officeOf, placesOf, seats, SIZES, tablesOf, team, waitsFor, whyNot, GOODS, PATHS, STUFF, StuffId, TICKS, kindAt, lacksFor,
     stockOf, renewed,
 } from '../../examples/_age-of-internet/sim'
@@ -57,7 +57,7 @@ describe('Age of Internet: the field with everybody', () => {
 
     it('you start with four workers who have a role each and are at it, and with some things to go on with', () => {
         const g = createGame(1, 'alone')
-        expect(g.workers.map(w => [w.table, w.x, w.y, w.role])).toEqual(WORKERS.start.map((k, i) => [i + 1, atTable(g, i + 1).x, atTable(g, i + 1).y, k]))
+        expect(g.workers.map(w => [w.table, w.x, w.y, w.role])).toEqual(STAGES.team.workers.map((k, i) => [i + 1, atTable(g, i + 1).x, atTable(g, i + 1).y, k]))
         expect([STUFF.map(k => stockOf(g, k)), count(g.places.done, 'computer'), amount(g.you.has, 'cash')]).toEqual([[9, 6, 6], 4, 200])
         // with one stand it runs by itself: in the first morning something is brought, made and sold
         step(g, [{type: 'buy', what: 'stand', x: 74120, y: 27776}])
@@ -85,7 +85,7 @@ describe('Age of Internet: the field with everybody', () => {
         const g = createGame(1, 'alone'), at = MEADOWS.find(p => canPlace(g, p.x, p.y, 'office'))!
         expect([canPlace(g, OFFICE.x + 5000, OFFICE.y + 5000, 'office'), canPlace(g, HOMES[0].house.x, HOMES[0].house.y, 'office')]).toEqual([false, false])
         g.you.has.cash = 1000
-        const all = total(g, 'cash'), {tables} = SIZES.office[0], room = freeIn(g, 'wires').length
+        const all = total(g, 'cash'), {tables} = SIZES.office[1], room = freeIn(g, 'wires').length
         step(g, [{type: 'buy', what: 'office', ...at}])
         expect([g.offices.length, seats(g), freeIn(g, 'wires').length, canPlace(g, at.x, at.y, 'office'), total(g, 'cash')]).toEqual([2, 2 * tables, room + PLACES.wires.room, false, all])
         for (let i = 0; i < 4; i++) step(g, [{type: 'buy', what: 'worker'}])
@@ -204,7 +204,7 @@ describe('Age of Internet: the field with everybody', () => {
         const g = twoOffices(), was = team(g).map(u => u.table)
         g.stands.push({...newStand(74120, 27776), done: true})
         g.stands[0].shelf[1] = 'desktop'
-        for (const [what, steps] of [['stand', SIZES.stand], ['office', SIZES.office]] as const) for (const {price, takes} of steps.slice(1)) {
+        for (const [what, steps] of [['stand', SIZES.stand.slice(1)], ['office', SIZES.office.slice(2)]] as const) for (const {price, takes} of steps) {
             const before = g.you.has.cash!
             lie(g, 0, takes.metal!, 0, 0)
             expect(whyNot(g, what, 0)).toBe('')
@@ -212,7 +212,7 @@ describe('Age of Internet: the field with everybody', () => {
             expect([before - g.you.has.cash!, stockOf(g, 'metal')]).toEqual([price, 0])
         }
         expect([g.stands.length, g.stands[0].shelf.length, g.stands[0].shelf[1], g.offices.length]).toEqual([1, SIZES.stand[2].shelves, 'desktop', 2])
-        expect([seats(g), freeIn(g, 'metal').length, team(g).map(u => u.table)]).toEqual([SIZES.office[2].tables + SIZES.office[0].tables, PLACES.metal.room * 3, was])
+        expect([seats(g), freeIn(g, 'metal').length, team(g).map(u => u.table)]).toEqual([SIZES.office[3].tables + SIZES.office[1].tables, PLACES.metal.room * 3, was])
         for (const what of ['stand', 'office'] as const) expect(whyNot(g, what, 0)).toContain('not get any bigger')
         // with everything full one still gets to each table, and to each thing
         for (const k of [...STUFF, 'done'] as const) placesOf(g, k, 0).forEach(i => g.places[k][i] = k === 'done' ? 'desktop' : k)

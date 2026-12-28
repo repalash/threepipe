@@ -45,7 +45,7 @@ const HASTE: Partial<Record<TradeId, number>> = {writer: 13, puzzler: 1.1, mappe
 const piecesIn = (t: Desk) => t.ready === 'computer' ? PIECES.length : t.work?.flow === 'build' ? Math.max(0, t.work.step - 1) : 0
 
 /** An office, and what lies and stands in it */
-interface OfficeShown {root: Object3D, rect: Rect, benches: Bench[], cables: Spot[], stuff: Record<StuffId, Spot[]>, yard: Spot[]}
+interface OfficeShown {/** a small one is built anew when it grows */ isSmall: boolean, root: Object3D, rect: Rect, benches: Bench[], cables: Spot[], stuff: Record<StuffId, Spot[]>, yard: Spot[]}
 /** A stand, piece by piece. The last piece is what the sign says */
 interface StandShown {all: Object3D, level: number, parts: Mesh[], closed: Mesh, planks: Mesh, shelf: Spot[]}
 /** All that is drawn of a company */
@@ -593,11 +593,11 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
         return {root, light, ages, wires, pulses, offices: [], stands: [], workers: new Map(), boss: this._figure(bossOf(side))}
     }
     /** An office: a floor, and a table for everybody */
-    private _office(side: number, corner: Point): OfficeShown {
+    private _office(side: number, corner: Point & {level: number}): OfficeShown {
         const {office, tables, done, cables, ...lie} = officeAt(corner), root = new Object3D(), at = (o: Object3D, p: Point, y = 0) => o.position.set(p.x * mm, y, p.y * mm)
         const spots = (all: Point[], y: number, size = 1) => all.map(p => this._spot(root, p.x * mm, y, p.y * mm, size))
         this._root.add(root)
-        at(this._mesh(this._shape('office' + side, () => officeGeometry(side)), root), office)
+        at(this._mesh(this._shape(`office ${side} ${Math.min(1, corner.level)}`, () => officeGeometry(side, Math.min(1, corner.level))), root), office)
         const benches = tables.map((t): Bench => {
             const bench = new Object3D(), top = new Object3D(), lamp = new Object3D()
             at(bench, t)
@@ -622,7 +622,7 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
                 }),
             }
         })
-        return {root, rect: office, benches, cables: spots(cables, FLOOR, 1.1), stuff: {metal: spots(lie.metal, FLOOR + 0.13), wires: spots(lie.wires, FLOOR + 0.13), chips: spots(lie.chips, FLOOR + 0.13)}, yard: spots(done, FLOOR + 0.13)}
+        return {isSmall: !corner.level, root, rect: office, benches, cables: spots(cables, FLOOR, 1.1), stuff: {metal: spots(lie.metal, FLOOR + 0.13), wires: spots(lie.wires, FLOOR + 0.13), chips: spots(lie.chips, FLOOR + 0.13)}, yard: spots(done, FLOOR + 0.13)}
     }
     private _stand(side: number, level: number): StandShown {
         const all = new Object3D(), planks = this._mesh(this._shape('planks', planksGeometry), all)
@@ -785,7 +785,11 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
     stepped(g: Game) {
         sides(g).forEach((c, i) => {
             const {workers, offices} = this._sides[i]
-            while (offices.length < c.offices.length) offices.push(this._office(i, c.offices[offices.length]))
+            c.offices.forEach((o, k) => {
+                if (offices[k]?.isSmall === !o.level) return
+                offices[k]?.root.removeFromParent()
+                offices[k] = this._office(i, o)
+            })
             // who takes a job gets a shirt in the colour of the company
             for (const w of c.workers) {
                 let f = workers.get(w.id)

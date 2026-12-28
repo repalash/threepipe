@@ -2,7 +2,7 @@ import {_testFinish, _testStart} from 'threepipe'
 import {Sound} from './sound.js'
 import {
     AGES, amount, BASES, BETTER, BRIDGES, canPlace, CITY, clock, costOf, count, craftOf, createGame, DAY, Doer, EACH, FIELD, FIRMS, FLOWS, Game, GameEvent, GARDENS, Good, GOODS, goodsOf, HEAPS, HOMES, hourOf, inStock, isFound, isSeen, isA, isConnected, isOut, isResting, SIGHTS_THERE, LevelId, lifeOf, lineOf, MEADOWS,
-    NETS, nextAge, Npc, NPCS, officesOf, online, onStands, Order, owns, packs, PATHS, Person, phaseAt, PHASES, planned, Point, priceOf, progress, Rect, ResourceId, RESOURCES, RIVERS, RoleId, ROLES, ROUTE_OF, ROUTES, seats, SEEN, sides, SIZES, biggerThan, LIST, rankOf, sizeOf, sizeOfFirm, yearOf, InOffice, PLACES, placesOf, tablesOf, STUFF, StuffId, Stuff, stockOf, takesOf, lacksFor, renewed, SIGHTS, SQUARE, START, step, team, things, thoseWho, TICKS, tieOf, TradeId, VIEW, waitsFor, waresOf, WIRES, wishOf, Worker, WORKERS, whyNot, YEARS,
+    NETS, nextAge, Npc, NPCS, officesOf, online, onStands, Order, owns, packs, PATHS, Person, phaseAt, PHASES, planned, Point, priceOf, progress, Rect, ResourceId, RESOURCES, RIVERS, RoleId, ROLES, ROUTE_OF, ROUTES, seats, SEEN, sides, SIZES, StageId, STAGES, biggerThan, LIST, rankOf, sizeOf, sizeOfFirm, yearOf, InOffice, PLACES, placesOf, tablesOf, STUFF, StuffId, Stuff, stockOf, takesOf, lacksFor, renewed, SIGHTS, SQUARE, START, step, team, things, thoseWho, TICKS, tieOf, TradeId, VIEW, waitsFor, waresOf, WIRES, wishOf, Worker, whyNot, YEARS,
 } from './sim.js'
 import {GameView, Mine, YAW} from './view.js'
 import {icon} from './icons.js'
@@ -27,7 +27,7 @@ const knownBy = (g: Game) => g.npcs.filter(n => tieOf(g, n).knows).length
 /** How it goes, in a sentence */
 function status(g: Game): string {
     const at = thoseWho(g, 'pays', 'thinks', 'looks')[0]
-    if (!g.stands.length) return 'Your people make computers from metal, wires and chips. To sell them you need a stand, near other people.'
+    if (!g.stands.length) return `${g.workers.length ? 'Your people make' : 'You make'} computers from metal, wires and chips. To sell them you need a stand, near other people.`
     if (at) return at.doing === 'pays' ? `${at.name} buys one.` : at.doing === 'thinks' ? `${at.name} would like one, but has too little cash now.` : `${at.name} looks at what you sell.`
     if (g.npcs.every(n => !wishOf(g, n))) return nextAge(g) ? `Everybody has what you sell. It is time for the ${nextAge(g)!.name}.` : 'Everybody has a desktop now. Connect their homes.'
     return `${knownBy(g)} of ${g.npcs.length} people know your ${g.stands.length > 1 ? 'stands' : 'stand'}. Who walks past sees it, and your people tell everybody they meet.`
@@ -644,7 +644,7 @@ async function init() {
     }
     const showLine = (news: boolean) => {
         const all = chosen(), one = all.length === 1 ? doer(all[0]) : undefined
-        const text = placing ? fits(placing) ? placed === 'office' ? 'Where shall your office be? Near a scrap heap or many homes your people walk less.' : 'Where shall your stand be? Tap a place beside a path, near houses: people see it when they walk past.' : 'It does not fit here. Tap another place.' : !speed ? 'Paused. Move the slider to go on.' : news ? note : one ? saysOf(one) : all.length ? 'What shall they be? Tap a picture. Or tap a name, to give only that one another role.' : looks ? saysAbout(looks) : status(game)
+        const text = placing ? fits(placing) ? placed === 'office' ? 'Your office can be here. Or tap another place: near a scrap heap or many homes your people walk less.' : 'Your stand can be here. Or tap another place beside a path, near houses: people see it when they walk past.' : 'It does not fit here. Tap another place.' : !speed ? 'Paused. Move the slider to go on.' : news ? note : one ? saysOf(one) : all.length ? 'What shall they be? Tap a picture. Or tap a name, to give only that one another role.' : looks ? saysAbout(looks) : status(game)
         if (line.textContent !== fit(text)) line.textContent = fit(text)
         buyHere.hidden = $('later').hidden = !placing
         if (!placing) return
@@ -848,12 +848,12 @@ async function init() {
     const finish = (won: boolean) => {
         sound.play(won ? 'won' : 'lost')
         place()
-        const all = sides(game).filter(c => c.side === 0 || game.level !== 'alone'), days = daysNow(), first = won && !!game.won && menu.record(game.level, days)
+        const all = sides(game).filter(c => c.side === 0 || game.level !== 'alone'), days = daysNow(), first = won && !!game.won && menu.record(`${game.stage} ${game.level}`, days)
         const homes = (c: Game) => NETS[c.side].routes.filter((_, i) => lineOf(game, i) === c.side).length
         const result: Result = {
             won, goesOn: !game.over, rows: ['Place on the list', 'Desktops online', 'Buildings connected', 'Things sold', 'Cash earned'],
             title: won ? `You are No. ${rankOf(sizeOf(game))}!` : `${names(1)} was faster`,
-            text: won ? `Of the ${LIST.long} biggest companies, in ${yearOf(game)}. It began in ${YEARS.first} with one garage and four workers.${first ? ' That is your best game so far.' : ''}` : `They are No. ${rankOf(sizeOf(sides(game)[1]))} of the biggest companies in ${yearOf(game)}, and you are ${rankOf(sizeOf(game)) ? `No. ${rankOf(sizeOf(game))}` : 'not on the list yet'}. Next time get your desktops out earlier, and connect the companies and the blocks of flats first.`,
+            text: won ? `Of the ${LIST.long} biggest companies, in ${yearOf(game)}. It began in ${YEARS.first} in a garage.${first ? ' That is your best game so far.' : ''}` : `They are No. ${rankOf(sizeOf(sides(game)[1]))} of the biggest companies in ${yearOf(game)}, and you are ${rankOf(sizeOf(game)) ? `No. ${rankOf(sizeOf(game))}` : 'not on the list yet'}. Next time get your desktops out earlier, and connect the companies and the blocks of flats first.`,
             companies: all.map(c => ({name: names(c.side), color: ['#3fd0cf', '#ff8a5a'][c.side], values: [placed_(sizeOf(c)), online(c), homes(c), c.deals, c.earned], line: [...game.log.map(o => o[c.side]?.[0] ?? 0), c.earned]})),
         }
         setTimeout(() => menu.show('end', result), won ? 1600 : 600)
@@ -906,12 +906,12 @@ async function init() {
         [() => `Look around: ${isTouch() ? 'drag with a finger' : 'move two fingers on the trackpad, or drag with the right mouse button'}`, () => moved],
         [() => isNobody() ? 'Buy a stand: tap Stand at the bottom left' : `Buy a stand. Tap ${NOBODY()}, and you see what you can buy`, () => game.stands.length > 0],
         [() => 'Your seller puts up the stand, and brings computers. Then wait for the first buyer', () => !!game.sold],
-        [() => 'Buy a worker: tap + Worker on the left', () => game.workers.length > WORKERS.start.length || game.age > 0],
+        [() => 'Buy a worker: tap + Worker on the left', () => game.workers.length > STAGES[game.stage].workers.length || game.age > 0],
         [() => 'Give them a role: tap them, then a picture', () => game.workers.every(w => w.role) || game.age > 0],
         [() => `Buy something better${isNobody() ? '' : `: tap ${NOBODY()} to see what there is`}`, () => BETTER.some(k => owns(game.you, k)) || game.age > 0],
         [() => `Find more people: tap yourself, then ${isTouch() ? 'tap' : RIGHT()} far away on a path`, () => homesFound() > 2 || game.age > 0],
         [() => 'Buy a second stand where other people live, and make somebody a seller', () => game.stands.length > 1 || game.age > 1],
-        [() => `Make a stand or your office bigger: tap ${isNobody() ? 'it' : NOBODY() + ', then the stand'}`, () => [...game.stands, ...game.offices].some(o => o.level) || game.age > 0],
+        [() => `Make a stand or your office bigger: tap ${isNobody() ? 'it' : NOBODY() + ', then the stand'}`, () => game.stands.some(o => o.level) || game.offices.some(o => o.level > STAGES[game.stage].office) || game.age > 0],
         [() => `Get to the ${AGES[1]?.name}: ${saves()}`, () => game.age > 0],
         [() => `Get on the list of the ${LIST.long} biggest companies: you have earned ${game.earned} of ${LIST.from} cash`, () => sizeOf(game) >= LIST.from],
         [() => 'Cross a bridge to the city: companies there buy several computers each, and there are heaps with chips', () => FIRMS.some((_, i) => isFound(game, HOMES[NPCS.findIndex(n => n.firm === i)].house)) || game.age > 1],
@@ -921,13 +921,19 @@ async function init() {
         [() => 'See who is online with you: tap the three colours on the right', () => coloured || online(game) > 20],
         [() => `Get to No. ${LIST.top} of the biggest companies${rankOf(sizeOf(game)) ? `. You are No. ${rankOf(sizeOf(game))}` : ''}: connect more homes, and sell more desktops`, () => !!game.won],
     ]
+    /** Who begins alone does all of it with their own hands first */
+    const ALONE: typeof GOALS = [
+        GOALS[0], [() => 'Make computers: tap yourself, then the picture of the builder', () => inStock(game) > 1 || game.stands.length > 0], GOALS[1],
+        [() => 'Sell them yourself: tap yourself, then the stand', () => !!game.sold], ...GOALS.slice(3),
+    ]
+    const goals = () => game.stage === 'garage' ? ALONE : GOALS
     let goalAt = 0
     const goalNow = () => {
-        while (GOALS[goalAt]?.[1]()) {
+        while (goals()[goalAt]?.[1]()) {
             goalAt++
             sound.play('won')
         }
-        return GOALS[goalAt] && fit(GOALS[goalAt][0]())
+        return goals()[goalAt] && fit(goals()[goalAt][0]())
     }
     /** Everything out there, and whether you have found it. In one building live several */
     const PLACES_THERE: [string, Rect][] = [
@@ -1040,6 +1046,7 @@ async function init() {
             menu.code = itsCode && spelled(itsCode)
             goalAt = o.goalAt
             moved = true
+            landed = 0
             return true
         } catch {
             return false
@@ -1051,11 +1058,11 @@ async function init() {
         // the screen stays on while you play
         if (document.visibilityState === 'visible') void navigator.wakeLock?.request('screen').catch(() => undefined)
     })
-    const fresh = (from?: Game, level: LevelId = 'normal', name = 'Your company') => {
+    const fresh = (from?: Game, level: LevelId = 'normal', name = 'Your company', stage: StageId = 'team') => {
         showing = false
         VIEW.on = true
         // another day, other walks
-        game = from ?? createGame(1 + Math.floor(Math.random() * 1e6), level, name)
+        game = from ?? createGame(1 + Math.floor(Math.random() * 1e6), level, name, stage)
         place()
         $('banner').hidden = true
         queue = []
@@ -1261,9 +1268,18 @@ async function init() {
         Object.assign(view, {x: 62, y: 36, zoom: 62})
     }
     const menu: Menu = new Menu($('menu'), settings, {
-        start(level, name) {
+        async start(level, name, stage) {
             keep('')
-            fresh(undefined, level, name)
+            if (STAGES[stage].age) {
+                // it is stored like a saved game, and loaded only when somebody wants it
+                const {STARTS} = await import('./starts.js')
+                if (!await open(STARTS[`${stage} ${level}`])) throw new Error('This start does not fit to this version')
+                game.names[0] = name
+                // another day, other walks
+                game.seed = 1 + Math.floor(Math.random() * 1e6)
+                goalAt = 0
+                moved = false
+            } else fresh(undefined, level, name, stage)
             code_ = newCode()
             stored = 0
             menu.code = undefined
@@ -1377,7 +1393,7 @@ async function init() {
     // something went wrong in one frame: try again a little later, not never
     view.viewer.addEventListener('renderError' as any, () => setTimeout(() => view.viewer.renderEnabled = true, 500))
     view.viewer.addEventListener('preFrame', () => {
-        const now = performance.now(), dt = Math.min(0.1, (now - before) / 1000)
+        const now = performance.now(), passed = (now - before) / 1000, dt = Math.min(0.1, passed)
         before = now
         const fast = passes(dt)
         if (!menu.screen) glide(dt)
@@ -1393,7 +1409,8 @@ async function init() {
         // legs and hands would only flicker at ten times the speed
         view.draw(game, owed * TICKS, dt * Math.min(3, fast))
         if (!showing) show(now / 1000)
-        ai?.draw(dt)
+        // a cursor takes its time, however many pictures there are
+        ai?.draw(Math.min(0.5, passed))
     })
     // ── an AI that plays along ───────────────────────────────────────────────────────────────────────────────────────
     const friend = $('friend'), aiButton = $('aiButton')

@@ -167,7 +167,7 @@ describe('Age of Internet: from a piece of scrap to cash', () => {
     })
 
     it('nobody walks through a wall, and one can be sent anywhere: into a wall, or off the field, means the nearest place there is', () => {
-        const g = createGame(), solid = [GARAGE, ...TABLES.slice(0, SIZES.office[0].tables).map(t => ({x: t.x - TABLE.w / 2, y: t.y - TABLE.h / 2, w: TABLE.w, h: TABLE.h}))]
+        const g = createGame(), solid = [GARAGE, ...TABLES.slice(0, SIZES.office[1].tables).map(t => ({x: t.x - TABLE.w / 2, y: t.y - TABLE.h / 2, w: TABLE.w, h: TABLE.h}))]
         step(g, [be('builder')])
         for (let i = 0; i < 6 * HOUR; i++) {
             const {x, y} = step(g).you
@@ -201,7 +201,7 @@ describe('Age of Internet: what you can buy', () => {
     })
 
     it('there are as many workers as tables: neighbours without work first, then people who move there for it', () => {
-        const g = createGame(), jobless = NPCS.filter(n => !n.craft).length, {tables} = SIZES.office[0]
+        const g = createGame(), jobless = NPCS.filter(n => !n.craft).length, {tables} = SIZES.office[1]
         earn(g, 2000)
         for (let i = 0; i < 9; i++) step(g, [{type: 'buy', what: 'worker'}])
         expect([g.workers.length, g.workers.filter(w => w.id < NPCS.length).length]).toEqual([tables - 1, jobless])
@@ -210,7 +210,7 @@ describe('Age of Internet: what you can buy', () => {
         // a bigger office has more of them
         step(g, [{type: 'buy', what: 'office', at: 0}])
         for (let i = 0; i < 9; i++) step(g, [{type: 'buy', what: 'worker'}])
-        expect(g.workers.length).toBe(SIZES.office[1].tables - 1)
+        expect(g.workers.length).toBe(SIZES.office[2].tables - 1)
         expect(lost(g, createGame())).toEqual([])
         expect(new Set(g.workers.map(w => w.table)).size).toBe(g.workers.length)
     })

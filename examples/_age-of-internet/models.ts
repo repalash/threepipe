@@ -3,7 +3,7 @@ import {
     BoxGeometry, BufferAttribute, BufferGeometry, CapsuleGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, Euler, Matrix4, Quaternion, SphereGeometry,
     TorusGeometry, Vector3,
 } from 'threepipe'
-import {BRIDGES, BuildingId, BUILDINGS, DOOR, FIRMS, GARAGE, Garden, GARDENS, HOMES, SightId, SIGHTS_THERE, OFFICE, OUT, PIECES, Point, ResourceId, RIVERS, ROW, STAND, TABLE, TradeId, Wire, STUFF, StuffId, BASES} from './sim.js'
+import {BRIDGES, BuildingId, BUILDINGS, DOOR, FIRMS, GARAGE, Garden, GARDENS, HOMES, SightId, SIGHTS_THERE, OFFICE, officeAt, PIECES, Point, ResourceId, RIVERS, ROW, STAND, TABLE, TradeId, Wire, STUFF, StuffId, BASES} from './sim.js'
 
 type V3 = [number, number, number]
 interface Part {geometry: BufferGeometry, color: string}
@@ -163,8 +163,8 @@ export function wireGeometry(wire: Wire, side = 0): BufferGeometry {
 /** How high its floor is */
 export const FLOOR = 0.06
 /** The floor, two low walls, and what things lie on: from its corner at the back, on the left */
-export function officeGeometry(side = 0): BufferGeometry {
-    const w = OFFICE.w / 1000, d = OFFICE.h / 1000, at = (p: Point) => [(p.x - OFFICE.x) / 1000, (p.y - OFFICE.y) / 1000], wall = '#f3ead6', [cap, dark] = COLORS[side]
+export function officeGeometry(side = 0, level = 1): BufferGeometry {
+    const {office, done} = officeAt({x: OFFICE.x, y: OFFICE.y, level}), w = office.w / 1000, d = office.h / 1000, at = (p: Point) => [(p.x - OFFICE.x) / 1000, (p.y - OFFICE.y) / 1000], wall = '#f3ead6', [cap, dark] = COLORS[side]
     const tiles: Part[] = []
     for (let x = 0; x < w; x++) for (let z = 0; z < Math.ceil(d); z++) {
         const long = Math.min(1, d - z)
@@ -177,7 +177,7 @@ export function officeGeometry(side = 0): BufferGeometry {
     return merge([
         box(w + 0.3, FLOOR - 0.02, d + 0.3, '#b5ad9b', w / 2, 0, d / 2), ...tiles,
         box(w, 1.15, 0.2, wall, w / 2, 0, 0.1), box(0.2, 1.15, 7.5, wall, 0.1, 0, 3.75), box(w + 0.1, 0.1, 0.32, cap, w / 2, 1.15, 0.1), box(0.32, 0.1, 7.6, cap, 0.1, 1.15, 3.75),
-        ...STUFF.flatMap(k => BASES[0][k].slice(0, ROW[k]).flatMap(p => pallet(p, '#a9713c'))), ...OUT.slice(0, ROW.done).flatMap(p => pallet(p, dark)),
+        ...STUFF.flatMap(k => BASES[0][k].slice(0, ROW[k]).flatMap(p => pallet(p, '#a9713c'))), ...done.slice(0, ROW.done).flatMap(p => pallet(p, dark)),
         // its sign on the wall at the back
         ...[-1, 1].map(i => box(0.14, 2.3, 0.14, '#8a5a33', w / 2 + i * 1.9, 0, 0.1)), box(4.5, 1, 0.12, '#fffdf5', w / 2, 2.0, 0.1), ...words('OFFICE', 0.135, cap, 2.17, 0.18).map(p => ({...p, geometry: p.geometry.translate(w / 2, 0, 0)})),
     ])
