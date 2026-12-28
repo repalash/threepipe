@@ -22,10 +22,14 @@ people share it; the whole Earth, where one keeps going and finds other landscap
 | Frozen at the start | 3 s | 7 | 12 |
 | Page memory | 1.3 GB | 1.7 | 2.5 |
 
+**Since then (0.3.49):** ground coarser with distance, far trees in large groups, positions reckoned once a frame. All of the land in view: 37 ms at 900 m, 59 at
+1200 (the Mac was less busy too: the town read 20 and 23). Against 0.3.48 in turns, at Palash's size and the same sharpness, 600 m: all of it 39 to 30 ms, half way out 39 to
+37, the town 28 as before. **What limits the size now is the start (6 s frozen at 900 m, 12 at 1200) and memory**, not the view.
+
 The rules took about 0.1 ms for a tenth of a second in a town just begun (600 m). Not measured: a big town, an iPad.
 
 ## In what order
-1. What the view of the whole land costs without trees (helps today's maps too).
+1. ~~What the view of the whole land costs without trees~~: it was the ground in full detail, and trees drawn in 554 small groups (done, 0.3.49).
 2. Fine ground only near the camera and where something was changed; the land made in pieces, no freeze at the start.
 3. Impostors for far forests and towns (draft PRs #461, #462, #463).
 4. One town on a server: speed dial, report, time-lapse. Then a second person, first to watch, then to play. The sandbox's changes have to become orders for that.
