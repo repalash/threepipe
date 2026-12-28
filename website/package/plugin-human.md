@@ -113,11 +113,20 @@ const strands = growHair(head.geometry, {
 head.add(HairPlugin.CreateHair(strands))
 ```
 
-Strands from another program work too: `CreateHair({points, counts, radius, taper, pigment})`. `pigment` has two numbers for each strand: eumelanin (0.2 blond, 1.3 brown, 6 black) and pheomelanin (red).
+On a mesh with a skeleton or morph targets, let the hair follow it. The hair becomes a child of the mesh, and each strand moves and turns with the triangle it grows on, with all its shadows:
+
+```typescript
+const hair = HairPlugin.CreateHair(strands)
+HairPlugin.Follow(hair, head) // instead of head.add(hair)
+```
+
+`mask` in `growHair()` names a vertex attribute (0 to 1) that says where hair grows, like a painted hairline. `HairPlugin.SetPigment(hair, strand => [1.3, 0.1])` gives the strands another colour.
+
+Strands from another program work too: `CreateHair({points, counts, radius, taper, pigment, triangles})`. `triangles`, the triangle under each strand, is only needed to follow a mesh. `pigment` has two numbers for each strand: eumelanin (0.2 blond, 1.3 brown, 6 black) and pheomelanin (red).
 
 Settings, in `material.userData._hair` and in the UI of the material: `roughness`, `scatter` (light that goes from strand to strand), `specular`, `depth` (how dark the roots are), `width`, `minWidth` and `movingMinWidth` (pixels: strands thinner than this are drawn fewer and wider).
 
-Strands are thinner than a pixel, so a single frame has noise. `ProgressivePlugin` averages it in a still image, `TemporalAAPlugin` in motion. Hair does not follow a skeleton or morph targets yet, and it is not saved in glTF.
+Strands are thinner than a pixel, so a single frame has noise, which `ProgressivePlugin` averages in a still image. Use `msaa: true` in the viewer: it smooths the strands while something moves. Hair is not saved in glTF yet.
 
 ## EyePlugin
 
@@ -142,7 +151,7 @@ import {AreaLightShadowPlugin} from '@threepipe/plugin-human'
 const viewer = new ThreeViewer({canvas, plugins: [new ProgressivePlugin(64), AreaLightShadowPlugin]})
 ```
 
-Meshes cast with `castShadow` and receive with `receiveShadow`. `views` (12) and `ambientViews` (16) are the points on each light and the directions of the ambient light, `perPixel` (4) how many of them a pixel looks up in a frame, `size` (4096) the width of the depth texture, and `bounds` the part of the scene that needs shadows. All views are drawn again when a light or a caster moves, a few per frame in a still image, and none when only the camera moves.
+Meshes cast with `castShadow` and receive with `receiveShadow`. `views` (12) and `ambientViews` (16) are the points on each light and the directions of the ambient light, `perPixel` (4) how many of them a pixel looks up in a frame, `size` (4096) the width of the depth texture, and `bounds` the part of the scene that needs shadows. All views are drawn again when a light or a caster moves, a few per frame in a still image, and none when only the camera moves. With `ProgressivePlugin` only `movingViews` (2) of each light are drawn at once when something moves, and the others in the frames after it.
 
 ## PortraitCameraPlugin
 

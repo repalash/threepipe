@@ -83,6 +83,8 @@ const MIN_SHARE = 0.12
 const LOD_STEPS = 64
 /** Share of the strands that cast shadows, each as much wider */
 const SHADOW_SHARE = 1 / 6
+/** The part of those that shadows of area lights draw while something moves, as much wider: the frames after it average */
+const MOVING_SHADOW_SHARE = 1 / 4
 
 /** One instance for each piece between two points; the points and the strands are in textures. */
 export function createHairGeometry(strands: HairStrands): InstancedBufferGeometry {
@@ -277,7 +279,7 @@ export class HairPlugin extends AViewerPluginSync {
             // hair faces the eye: the normal of the middle of the strand
             f = shaderReplaceString(f, 'vec3 normal = normalize( vNormal );', 'vec3 hairV = normalize( vViewPosition ); vec3 normal = normalize( hairV - dot( hairV, vHairTangent ) * vHairTangent );')
             f = shaderReplaceString(f, '#include <clipping_planes_fragment>', `
-                { float c = hairCoverage(); if (c <= hairHash(vec3(gl_FragCoord.xy, hairFrame + vHair.w))) discard; }
+                if (hairView.w < 1.5) { float c = hairCoverage(); if (c <= hairHash(vec3(gl_FragCoord.xy, hairFrame + vHair.w))) discard; }
             `, {append: true})
             const direct = (s: string) => `
                 {${s}}
@@ -308,6 +310,8 @@ export class HairPlugin extends AViewerPluginSync {
             const hair = (object as any).geometry.userData.hair, s = material.userData._hair as HairSettings, u = this._uniforms
             const camera = this._viewer?.scene.renderCamera
             if (hair && camera) setStrands(u, object as any, s, camera as any, renderer as any)
+            // one frame alone: strands as wide as they are, smoothed by MSAA, in place of random holes that average out
+            if (now.moving && this._viewer!.renderManager.msaa) u.hairView.value.w = 2
             u.hairLook.value.set(s.roughness ?? HAIR_DEFAULTS.roughness, s.scatter ?? HAIR_DEFAULTS.scatter, s.specular ?? HAIR_DEFAULTS.specular)
             u.hairDepth.value = s.depth ?? HAIR_DEFAULTS.depth
             u.hairFrame.value = now.frame
@@ -444,10 +448,12 @@ void main() { if (min(abs(vHair.y) / 0.5, 1.) <= hairHash(vec3(gl_FragCoord.xy, 
         colorWrite: false, side: DoubleSide,
     })
     m.name = 'HairDepth'
-    m.onBeforeRender = (renderer) => {
+    m.onBeforeRender = (renderer, _scene, _camera, drawn) => {
+        const segments = now.moving ? Math.ceil(hair.shadowSegments * MOVING_SHADOW_SHARE) : hair.shadowSegments
+        ;(drawn as InstancedBufferGeometry).instanceCount = segments
         const target = renderer.getRenderTarget()
         m.uniforms.hairPoints.value = hair.points
-        HairPlugin.SetView(view, target ? target.viewport.w : renderer.getDrawingBufferSize(SIZE).y, {minWidth: 0.25, width: (material.userData._hair?.width ?? 1) * hair.shadowWidth}, true)
+        HairPlugin.SetView(view, target ? target.viewport.w : renderer.getDrawingBufferSize(SIZE).y, {minWidth: 0.25, width: (material.userData._hair?.width ?? 1) * hair.shadowWidth * hair.shadowSegments / Math.max(1, segments)}, true)
         m.uniforms.hairSeed.value = (m.uniforms.hairSeed.value + 1) % 64
         m.uniformsNeedUpdate = true
     }

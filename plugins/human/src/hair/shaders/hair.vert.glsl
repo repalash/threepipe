@@ -24,7 +24,7 @@ vec3 hairToEye = hairPerspective ? normalize(-mvPosition.xyz) : vec3(0., 0., 1.)
 vec3 hairSide = cross(hairT, hairToEye);
 hairSide /= max(length(hairSide), 0.05);
 float hairEdge = hairR + (hairView.w > 0.5 ? 0. : 0.75);
-if (hairView.w > 0.5) { hairEdge = max(hairR, 0.5); }
+if (hairView.w > 0.5 && hairView.w < 1.5) { hairEdge = max(hairR, 0.5); }
 // one of the strands that are left out: no width (both ends decide on their own, so the place must stay)
 if (hairStrand.w > hairKeep) hairEdge = 0.;
 mvPosition.xyz += hairSide * position.y * hairEdge / hairPixels;

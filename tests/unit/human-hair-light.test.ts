@@ -93,18 +93,36 @@ describe('samples of the area light shadows', () => {
         expect(casterSphere(mesh as any).radius).toBeGreaterThan(10)
     })
 
-    it('are drawn all after a change, then a few in each frame, each view with new points when its turn comes', () => {
+    it('are drawn all or some after a change, then a few in each frame, each view with new points when its turn comes', () => {
         const t = new ViewTurns()
-        expect([...t.next(5, 2)]).toEqual([0, 1, 2, 3, 4])
-        expect([0, 1, 2, 3, 4].map(i => t.of(i))).toEqual([1, 1, 1, 1, 1])
-        expect([...t.next(5, 2)]).toEqual([0, 1])
-        expect([...t.next(5, 2)]).toEqual([2, 3])
-        expect([...t.next(5, 2)]).toEqual([4, 0])
+        expect([...t.start([3, 2])]).toEqual([0, 1, 2, 3, 4])
+        expect(t.complete).toBe(true)
+        expect([...t.next(2)]).toEqual([0, 1])
+        expect([...t.next(2)]).toEqual([2, 3])
+        expect([...t.next(2)]).toEqual([4, 0])
         expect([0, 1, 2, 3, 4].map(i => t.of(i))).toEqual([3, 2, 2, 2, 2])
-        expect(t.next(5, 2, true).size).toBe(5)
-        expect(t.of(0)).toBe(1)
-        expect(t.next(5, 99).size).toBe(5)
-        expect(t.next(3, 1).size).toBe(3)
+        expect(t.next(99).size).toBe(5)
+        // some at first: the groups fill up evenly before any view is drawn again
+        expect([...t.start([6, 0, 4], [2, 2, 1])]).toEqual([0, 1, 6])
+        expect(t.have).toEqual([2, 0, 1])
+        expect([...t.next(3)]).toEqual([7, 2, 3])
+        expect(t.have).toEqual([4, 0, 2])
+        t.next(3)
+        expect([...t.next(3)]).toHaveLength(1)
+        expect(t.complete).toBe(true)
+        expect(Array.from({length: 10}, (_, i) => t.of(i))).toEqual(new Array(10).fill(1))
+        expect([...t.next(1)]).toEqual([0])
+    })
+
+    it('are spread over the light also when there are only the first few of them', () => {
+        for (const n of [1, 2, 7, 12, 16, 32]) expect(new Set(Array.from({length: n}, (_, i) => ViewTurns.Spread(i, n))).size).toBe(n)
+        for (const aspect of [0.4, 1]) {
+            const all = areaSamples(12, aspect, 3), few = [0, 1, 2, 3].map(i => all[ViewTurns.Spread(i, 12)])
+            for (const k of [0, 1]) {
+                expect(Math.abs(few.reduce((a, v) => a + v[k], 0) / 4)).toBeLessThan(0.4)
+                expect(Math.max(...few.map(v => v[k])) - Math.min(...few.map(v => v[k]))).toBeGreaterThan(0.8)
+            }
+        }
     })
 
     it('are drawn again when a caster moves, bends or gets another shape, not when it stands still', () => {

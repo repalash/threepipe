@@ -24,6 +24,7 @@ import {
     PerspectiveCamera,
     type PhysicalMaterial,
     PipelinePassPlugin,
+    type ProgressivePlugin,
     type RectAreaLight,
     RenderManager,
     RGBAFormat,
@@ -58,29 +59,65 @@ function halton(i: number, b: number) {
     return r
 }
 
-/** Which views are drawn in a frame: some after the others, each with the next set of points on its light. */
+/**
+ * Which views are drawn in a frame. The views are in groups, one for each light: after a change some or all of each group are
+ * drawn, then in each frame a few more until all are there, then a few again, each with the next set of points on its light.
+ */
 export class ViewTurns {
+    private _counts: number[] = []
     private _turns: number[] = []
     private _cursor = 0
+    /** Views of each group that are drawn, the first ones of it */
+    have: number[] = []
 
-    /** The views to draw now. `restart`: all of them, with their first points */
-    next(total: number, amount: number, restart = false): Set<number> {
-        if (restart || this._turns.length !== total) {
-            this._turns = new Array(total).fill(1)
-            this._cursor = 0
-            return new Set(this._turns.keys())
-        }
+    get complete() { return this.have.every((n, i) => n >= this._counts[i]) }
+
+    /** Starts again. `few`: views to draw at once for each group. @returns the views to draw now */
+    start(counts: number[], few: number[] = counts): Set<number> {
+        this._counts = [...counts]
+        this.have = counts.map((n, i) => Math.min(n, Math.max(1, few[i])))
+        this._turns = new Array(counts.reduce((a, b) => a + b, 0)).fill(1)
+        this._cursor = 0
         const views = new Set<number>()
-        for (let i = 0; i < Math.min(total, Math.max(1, amount)); i++) {
-            views.add(this._cursor)
-            this._turns[this._cursor]++
-            this._cursor = (this._cursor + 1) % total
+        let first = 0
+        this.have.forEach((n, i) => {
+            for (let j = 0; j < n; j++) views.add(first + j)
+            first += counts[i]
+        })
+        return views
+    }
+
+    /** The views to draw in the next frame */
+    next(amount: number): Set<number> {
+        const views = new Set<number>(), total = this._turns.length
+        amount = Math.min(total, Math.max(1, amount))
+        while (views.size < amount && !this.complete) {
+            // the group with the smallest share of its views
+            let group = 0, first = 0
+            for (let i = 1; i < this.have.length; i++) if (this.have[i] * this._counts[group] < this.have[group] * this._counts[i]) group = i
+            for (let i = 0; i < group; i++) first += this._counts[i]
+            views.add(first + this.have[group]++)
+        }
+        if (!views.size) {
+            for (let i = 0; i < amount; i++) {
+                views.add(this._cursor)
+                this._turns[this._cursor]++
+                this._cursor = (this._cursor + 1) % total
+            }
         }
         return views
     }
 
     /** How many times the view was drawn, from 1 */
     of(view: number) { return this._turns[view] }
+
+    /** The order of the points in a group: any first few of them are spread over all */
+    static Spread(i: number, count: number) {
+        const gcd = (a: number, b: number): number => b ? gcd(b, a % b) : a
+        let step = Math.max(1, Math.round(count * 0.381966))
+        while (gcd(step, count) > 1) step++
+        return i * step % count
+    }
 }
 
 /** All that the depth of a caster depends on, to know when to draw it again */
@@ -183,6 +220,13 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
     /** Move the points on the lights in each frame of a still image */
     @uiToggle('Accumulate') @onChange(AreaLightShadowPlugin.prototype.setDirty)
     @serialize() accumulate = true
+
+    /**
+     * Views of each light that are drawn at once when a light or a caster moves (and twice as many of the ambient light),
+     * for speed: the others come in the next frames. Only with ProgressivePlugin, which averages them. 0: all at once.
+     */
+    @uiSlider('Views, moving', [0, 32], 1) @onChange(AreaLightShadowPlugin.prototype.setDirty)
+    @serialize() movingViews = 2
 
     /** Views that are drawn again in each frame of a still image, with new points on the lights */
     @uiSlider('Refresh per frame', [1, 32], 1) @onChange(AreaLightShadowPlugin.prototype.setDirty)
@@ -300,18 +344,21 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
         const count = casters.length && bounds.radius > 0 ? lights.map(l => l.userData.areaShadow === false ? 0 : this.views) : lights.map(() => 0)
         const ambient = casters.length && bounds.radius > 0 ? this.ambientViews : 0
         const total = count.reduce((a, b) => a + b, 0) + ambient
-        let first = 0
-        count.forEach((n, i) => {
-            u.areaShadowRange.value[i].set(first, n)
-            first += n
-        })
-        u.areaShadowRange.value[lights.length].set(first, ambient)
+        // which views of each light there are
+        const setRanges = (have: number[]) => {
+            let first = 0
+            ;[...count, ambient].forEach((n, i) => {
+                u.areaShadowRange.value[i].set(first, have[i] ?? 0)
+                first += n
+            })
+            const by = (n: number) => this.perPixel > 0 && isFinite(n) ? Math.max(1, Math.round(n / this.perPixel)) : 1
+            u.areaShadowSubset.value.set(by(Math.min(...have.slice(0, -1).filter(n => n > 0))), by(have[lights.length]), manager.frameCount % 1024)
+        }
         u.areaShadowBias.value.x = this.normalBias
-        const by = (n: number) => this.perPixel > 0 ? Math.max(1, Math.round(n / this.perPixel)) : 1
-        u.areaShadowSubset.value.set(by(this.views), by(ambient), manager.frameCount % 1024)
         for (const [mesh, map] of this._points) if (!keepers.includes(mesh)) map.drop()
         if (!total) {
             this._state = []
+            setRanges([...count, 0].map(() => 0))
             for (const mesh of keepers) this._drawPoints(renderer, mesh, lights.length, 0)
             return
         }
@@ -323,8 +370,16 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
         const whole = made || state.length !== this._state.length || state.some((v, i) => v !== this._state[i])
         this._state = state
         // the first frame after a change of anything, like the camera, is not one of a still image yet
-        if (!whole && !(this.accumulate && manager.frameCount > 0)) return
-        const drawn = this._turns.next(total, whole ? total : this.refresh, whole)
+        const settles = this.accumulate && !!this._viewer?.getPlugin<ProgressivePlugin>('ProgressivePlugin')
+        if (!whole && !(this.accumulate && manager.frameCount > 0)) {
+            setRanges(this._turns.have)
+            return
+        }
+        // while things change a few views do: more come in the frames after it, which average with this one
+        const few = (n: number, share: number) => settles && this.movingViews > 0 ? Math.min(n, share) : n
+        const drawn = whole ? this._turns.start([...count, ambient], [...count.map(n => few(n, this.movingViews)), few(ambient, 2 * this.movingViews)]) : this._turns.next(this.refresh)
+        setRanges(this._turns.have)
+        const full = drawn.size < total && this._turns.complete
         this.version++
 
         const target = this._target!, data = this._views!.image.data as unknown as Float32Array
@@ -377,7 +432,7 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
                 if (!count[i]) return
                 for (let j = 0; j < count[i]; j++, k++) {
                     if (!drawn.has(k)) continue
-                    const [x, y] = areaSamples(count[i], light.width / light.height, this._turns.of(k) + 7 * i)[j]
+                    const [x, y] = areaSamples(count[i], light.width / light.height, this._turns.of(k) + 7 * i)[ViewTurns.Spread(j, count[i])]
                     p.set(x * light.width / 2, y * light.height / 2, 0).applyMatrix4(light.matrixWorld)
                     const d = Math.max(p.distanceTo(c), r * 1.02), v = this._perspective
                     const half = Math.asin(Math.min(0.999, r / d))
@@ -391,7 +446,7 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
             })
             for (let j = 0; j < ambient; j++, k++) {
                 if (!drawn.has(k)) continue
-                const d = ambientDirections(ambient, this._turns.of(k))[j]
+                const d = ambientDirections(ambient, this._turns.of(k))[ViewTurns.Spread(j, ambient)]
                 const v = this._parallel
                 v.left = v.bottom = -r
                 v.right = v.top = r
@@ -405,7 +460,7 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
         this._views!.needsUpdate = true
         u.areaShadowMap.value = target.depthTexture
         u.areaShadowViews.value = this._views
-        for (const mesh of keepers) this._drawPoints(renderer, mesh, lights.length, whole ? 1 : drawn.size / total)
+        for (const mesh of keepers) this._drawPoints(renderer, mesh, lights.length, whole || !full ? 1 : drawn.size / total)
         renderer.autoClear = autoClear
         renderer.xr.enabled = xr
         renderer.setRenderTarget(last, face, mip)

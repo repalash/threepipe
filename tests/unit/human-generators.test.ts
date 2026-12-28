@@ -1,7 +1,7 @@
 import {describe, expect, it, vi} from 'vitest'
-import {DataUtils, SphereGeometry, Vector3} from 'three'
+import {BufferAttribute, DataUtils, Float32BufferAttribute, Mesh, SphereGeometry, Triangle, Vector3} from 'three'
 import {AssetManager} from '../../src'
-import {createIrisMaps, eyeGLTFExtension, growHair, IRIS_COLORS} from '../../plugins/human/src'
+import {createIrisMaps, eyeGLTFExtension, growHair, HairPlugin, IRIS_COLORS} from '../../plugins/human/src'
 
 describe('growHair', () => {
     const sphere = new SphereGeometry(1, 48, 32) as any
@@ -37,11 +37,76 @@ describe('growHair', () => {
         expect(growHair(sphere, {...options, seed: 2} as any).points).not.toEqual(s.points)
     })
 
+    it('grows by a painted mask, and remembers the triangle of each strand', () => {
+        const g = new SphereGeometry(1, 48, 32) as any, p = g.attributes.position
+        g.setAttribute('hairline', new BufferAttribute(Float32Array.from({length: p.count}, (_, i) => p.getY(i) > 0 ? 1 : 0), 1))
+        const s = growHair(g, {count: 3000, points: 4, mask: 'hairline'}), a = new Vector3(), root = new Vector3(), t = new Triangle()
+        expect(Math.abs(s.counts.length / 3000 - 0.5)).toBeLessThan(0.05)
+        for (let i = 0; i < s.counts.length; i++) {
+            root.fromArray(s.points, 12 * i)
+            expect(root.y).toBeGreaterThan(-0.15)
+            const corners = [0, 1, 2].map(k => g.index.getX(3 * (s.triangles as any)[i] + k))
+            t.setFromAttributeAndIndices(p, corners[0], corners[1], corners[2])
+            expect(t.closestPointToPoint(root, a).distanceTo(root)).toBeLessThan(1e-6)
+        }
+        expect(() => growHair(g, {mask: 'nothing'})).toThrow('nothing')
+    })
+
     it('makes the share of white strands', () => {
         const s = growHair(sphere, {count: 5000, grey: 0.3, pigment: [2, 0.5]}), p = s.pigment as Float32Array
         let white = 0
         for (let i = 0; i < 5000; i++) if (p[2 * i] < 0.05) white++
         expect(Math.abs(white / 5000 - 0.3)).toBeLessThan(0.03)
+    })
+})
+
+describe('hair that follows', () => {
+    const renderer = () => ({
+        render: vi.fn(), setRenderTarget: vi.fn(), getRenderTarget: () => null, getActiveCubeFace: () => 0, getActiveMipmapLevel: () => 0,
+        xr: {enabled: false}, shadowMap: {autoUpdate: true}, autoClear: true,
+    }) as any
+    const face = () => {
+        const g = new SphereGeometry(1, 16, 12)
+        g.morphAttributes.position = [new Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3), 3)]
+        return new Mesh(g)
+    }
+
+    it('is worked out again only when the pose changes', () => {
+        const mesh = face(), hair = HairPlugin.CreateHair(growHair(mesh.geometry, {count: 50, points: 4})), r = renderer()
+        const follow = HairPlugin.Follow(hair, mesh)
+        expect(hair.parent).toBe(mesh)
+        expect(follow.update(r)).toBe(true)
+        const drawn = r.render.mock.calls.length
+        expect(drawn).toBeGreaterThan(0)
+        mesh.position.x = 2 // the whole head: the hair is its child
+        expect(follow.update(r)).toBe(false)
+        expect(r.render.mock.calls.length).toBe(drawn)
+        mesh.morphTargetInfluences![0] = 0.5
+        expect(follow.update(r)).toBe(true)
+        expect(follow.version).toBe(2)
+        expect(r.autoClear && r.shadowMap.autoUpdate).toBe(true)
+    })
+
+    it('reads the moved points, and those at rest again when it ends', () => {
+        const mesh = face(), hair = HairPlugin.CreateHair(growHair(mesh.geometry, {count: 50, points: 4})), data = hair.geometry.userData
+        const rest = data.hair.points
+        const follow = HairPlugin.Follow(hair, mesh)
+        expect(data.hair.points).toBe(follow.target.texture)
+        expect(data.areaShadowPoints).toBe(follow.target.texture)
+        HairPlugin.Unfollow(hair)
+        expect(data.hair.points).toBe(rest)
+        expect(data.areaShadowPoints).toBe(rest)
+        const strands = {...growHair(mesh.geometry, {count: 5, points: 4}), triangles: undefined}
+        expect(() => HairPlugin.Follow(HairPlugin.CreateHair(strands), mesh)).toThrow('triangles')
+    })
+
+    it('can get another colour', () => {
+        const hair = HairPlugin.CreateHair(growHair(new SphereGeometry(1), {count: 5, points: 4})), {strands, count} = hair.geometry.userData.hair
+        const radius = strands.image.data[0], version = strands.version
+        HairPlugin.SetPigment(hair, i => [i, 0.5])
+        for (let i = 0; i < count; i++) expect([...strands.image.data.slice(4 * i + 1, 4 * i + 3)]).toEqual([i, 0.5])
+        expect(strands.image.data[0]).toBe(radius)
+        expect(strands.version).toBeGreaterThan(version)
     })
 })
 

@@ -7,6 +7,8 @@ export interface GrowHairOptions {
     count?: number
     /** Share of the strands that grow at a place, 0 to 1. The place and the normal are in the space of the geometry */
     where?: (position: Vector3, normal: Vector3, uv: Vector2) => number
+    /** Name of an attribute of the geometry with that share for each vertex, like a painted hairline. Together with {@link where} */
+    mask?: string
     /** Length of a strand, in the unit of the geometry; or a function of the place */
     length?: number | ((position: Vector3, normal: Vector3) => number)
     /** Share of the length that differs from strand to strand */
@@ -32,8 +34,9 @@ export interface GrowHairOptions {
 
 /** Grows strands of hair on a mesh, for {@link HairPlugin.CreateHair}: evenly by area, in the space of the geometry. */
 export function growHair(geometry: BufferGeometry, options: GrowHairOptions = {}): HairStrands {
-    const {count = 50000, where, length = 0.1, lengthVariation = 0.25, radius = 0.0002, points = 8, comb, gravity = 0.4, curl = 0, curls = 3, pigment = [1.3, 0.1], grey = 0, seed = 1} = options
-    const random = seededRandom(seed), position = geometry.attributes.position, normal = geometry.attributes.normal, uv = geometry.attributes.uv, index = geometry.index
+    const {count = 50000, where, mask, length = 0.1, lengthVariation = 0.25, radius = 0.0002, points = 8, comb, gravity = 0.4, curl = 0, curls = 3, pigment = [1.3, 0.1], grey = 0, seed = 1} = options
+    const random = seededRandom(seed), position = geometry.attributes.position, normal = geometry.attributes.normal, uv = geometry.attributes.uv, share = mask ? geometry.attributes[mask] : undefined, index = geometry.index
+    if (mask && !share) throw new Error(`growHair: the geometry has no attribute ${mask}`)
     const triangles = (index ? index.count : position.count) / 3, corner = (t: number, k: number) => index ? index.getX(3 * t + k) : 3 * t + k
     const a = new Vector3(), b = new Vector3(), c = new Vector3()
     const area = new Float64Array(triangles + 1)
@@ -62,14 +65,17 @@ export function growHair(geometry: BufferGeometry, options: GrowHairOptions = {}
         p.setScalar(0)
         n.setScalar(0)
         st.set(0, 0)
+        let grows = share ? 0 : 1
         for (let k = 0; k < 3; k++) {
             const j = corner(lo, k)
+            if (share) grows += share.getX(j) * w[k]
             p.addScaledVector(v.fromBufferAttribute(position, j), w[k])
             if (normal) n.addScaledVector(v.fromBufferAttribute(normal, j), w[k])
             if (uv) st.set(st.x + uv.getX(j) * w[k], st.y + uv.getY(j) * w[k])
         }
         n.normalize()
-        if (where && random() >= where(p, n, st)) continue
+        if (where) grows *= where(p, n, st)
+        if ((share || where) && random() >= grows) continue
         const L = (typeof length === 'function' ? length(p, n) : length) * (1 - lengthVariation * random())
         if (!(L > 0)) continue
         way.copy(typeof comb === 'function' ? comb(p, n) : comb ?? v.setScalar(0))
