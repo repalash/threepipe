@@ -16,6 +16,8 @@ export default defineConfig({
       { text: 'Home', link: '/' },
       { text: 'Examples', link: 'https://threepipe.org/examples' },
       { text: '3D Editor', link: 'https://editor.threepipe.org/' },
+      { text: 'Asset Catalog', link: 'https://cloud.threepipe.org/catalog' },
+      { text: 'Cloud', link: 'https://cloud.threepipe.org' },
       { text: 'API Reference', link: 'https://threepipe.org/docs' }
     ],
 
