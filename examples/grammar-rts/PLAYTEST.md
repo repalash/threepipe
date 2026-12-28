@@ -97,3 +97,14 @@ what blocks one; villagers and soldiers acting by themselves; touch; the look.
 - Fixed: the first view cut the town hall, the map lay under the orders, the sandbox's sliders pushed the pictures away, a lifted finger still held somebody.
 - Played through *Play with an AI* (together/): a house built, a villager followed, a pond dug.
 - **Next: the start (7.6 s), then the grass:** the phone draws at its lowest sharpness.
+
+## The start (2026-12-28, 0.3.56, on the Mac, from one map to another; one run each)
+| | before | now |
+|---|---|---|
+| Big land, first time | 3.1 s | 2.5 s |
+| Islands | 1.4 s | 1.25 s |
+| Big land again | 1.8 s | 1.5 s |
+
+- **The meadow was worked out twice:** once without trees, again as they came. Now it waits for them (`field.ts`: `_awaits`).
+- Tried and left out: remembering the meadow's random numbers. The same meadow to the byte, and no faster in the browser.
+- **Next:** the meadow (0.5 s) and the Big land's rivers and erosion (0.9 s) beside the page, in a worker: the picture does not stand still.

@@ -127,6 +127,8 @@ export class Field {
     /** what of the land is in: its round of sand, a pond and where */
     compose(what: Field['_in']) {
         if (what.sand === this._in.sand && String(what.pond) === String(this._in.pond) && JSON.stringify([what.made ?? null, what.village ?? null]) === JSON.stringify([this._in.made ?? null, this._in.village ?? null])) return
+        // (another land with woods on it: its meadow is worked out once they are known, not twice)
+        if (what.made && JSON.stringify(what.made) !== JSON.stringify(this._in.made ?? null)) this._awaits = performance.now()
         this._in = {...what}
         this.apply()
     }
@@ -292,7 +294,7 @@ export class Field {
             this.ground.root.add(c.root)
         }
         this._stands()
-        this._sow()
+        if (this._awaits) this._bare(); else this._sow()
         this.grass.ground = this.ground.range
         this.grass.lowest = this.ground.lowest
         this.grass.refresh()
@@ -331,9 +333,15 @@ export class Field {
     private _meadow?: Meadow
     private _trees: [x: number, z: number, r: number][] = []
     /** where trees stand on it, and how far their crowns reach: another meadow under them */
-    wooded(trees: [x: number, z: number, r: number][]) { this._trees = trees; if (this._meadow) this._regrow(); else if (this.land) { this._sow(); this.grass.refresh() } }
+    /** since when the land waits to be told of its trees (0: it does not) */
+    private _awaits = 0
+    /** nothing grows yet: what grew on the land before is gone */
+    private _bare() { this._meadow = undefined; for (const o of [this.flowers?.root, this.undergrowth?.root]) if (o) o.visible = false }
+    wooded(trees: [x: number, z: number, r: number][]) { this._trees = trees; this._awaits = 0; if (this._meadow) this._regrow(); else if (this.land) { this._sow(); this.grass.refresh() } }
     /** what kind of meadow it is at each place, from the land as it lies (meadow.ts) */
     private _sow() {
+        this._awaits = 0
+        for (const o of [this.flowers?.root, this.undergrowth?.root]) if (o) o.visible = true
         const {big} = this.land, size = this.land.like.size, t = this.table, own = (k: keyof typeof MEADOW) => t.items.get('field')?.settings?.[k] ? t.number('field', k) : MEADOW[k]
         this._meadow = meadowMap(size, (x, z) => this.land.height(x, z), {tones: 1, flowers: own('flowers'), bare: own('bare'), long: own('long')}, this._trees, this._in.village?.gardens, this._in.village?.calm, big ? {grass: (x, z) => big.cover(x, z) === 0, wet: big.wet} : undefined)
         edged(this._meadow, this._stood)
@@ -708,6 +716,7 @@ export class Field {
         }
         // (what the brush did since the last frame, at once)
         // (what grows goes by it a moment later, and now and then while the brush goes on)
+        if (this._awaits && performance.now() - this._awaits > 3000) { this._sow(); this.grass.refresh() }
         if ((this._dirty || this._lifted) && (performance.now() - this._touched > 150 || performance.now() - this._grew > 300)) this._regrow()
         if (this._changed) {
             this.ground.update(this._changed.rect, this._changed.heights)
