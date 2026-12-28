@@ -67,6 +67,8 @@ export const CONTROLS = () => (TOUCH ? [
     ['Time', `${kbd('P')} stop · ${kbd('[')}${kbd(']')} speed`],
 ]).map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')
 
+/** what players know it by (not decided: also in tools/now/index.html and the title of items/index.html). Its id, its address and its saves stay gablecrown */
+const GAME = 'Everytown'
 const LAST = 'gablecrown-new-game', LESS = 'gablecrown-less-movement'
 MOTION.less = readJson<boolean | null>(LESS, null)
 const ago = (t: number) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 48 * 60 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago` }
@@ -100,7 +102,7 @@ export class Sheets {
         // (the land takes a moment: only the name until it stands)
         const begin = (n: NewGame, steps: boolean) => {
             box.dataset.look = 'card'
-            box.innerHTML = '<h1 class="logo">Gablecrown</h1><p class="status">…</p>'
+            box.innerHTML = `<h1 class="logo">${GAME}</h1><p class="status">…</p>`
             desk.begin(n, steps).catch(e => { this._said = (e as Error).message; again() })
         }
         const does: Record<string, () => void> = {
@@ -123,7 +125,7 @@ export class Sheets {
     // ── the title
     private _title(): string {
         const d = this._desk, first = d.guide && d.has('guide-panel'), last = d.has('saving-rule') && d.keeper.near().some(s => s.name)
-        return `<div class="crest">${icon('hall')}</div><h1 class="logo">Gablecrown</h1><div class="rule"></div>
+        return `<div class="crest">${icon('hall')}</div><h1 class="logo">${GAME}</h1><div class="rule"></div>
             <div class="col">${d.has('guide-panel') ? `<button class="${first ? 'primary' : ''}" data-go="tutorial" title="A small game with an easy rival, step by step">First steps</button>` : ''}
                 <button class="${first ? '' : 'primary'}" data-go="new">New game</button>
                 ${last ? '<button data-go="goOn">Continue</button>' : ''}
