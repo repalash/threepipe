@@ -1341,8 +1341,8 @@ const BROWSER_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/
  * TextureCan's textures (https://www.texturecan.com, CC0, each page's tex1:license): each a material, the maps of its 1k
  * zip (the OpenGL normal map of the two it has) in an a/ folder and a threepipe material file of them (mapsMaterial) in
  * another, its name and tags from its page. The pages are /details/<n>/, numbered from 1 (--limit: the first N); a number
- * with no page is skipped. Its site answers 406 to a client without a browser's User-Agent. Not run yet: its downloads
- * come at about 30 KB/s (a 1k zip is ~14 MB: 650 of them would take days).
+ * with no page is skipped. Its site answers 406 to a client without a browser's User-Agent. Its 1k zips are up to 14 MB;
+ * the speed depends on where it runs (30 KB/s from India, 27 MB/s from a US cloud machine).
  */
 async function* texturecan() {
     const MAPS = {color: 'color', normal_opengl: 'normal', roughness: 'roughness', metallic: 'metalness', metalness: 'metalness', ao: 'ao',
@@ -1381,11 +1381,16 @@ async function* texturecan() {
         const label = fullName.replace(/\s*\([^)]*\)\s*$/, '')
         const pmat = path.join(dir, `${id}.pmat`)
         fs.writeFileSync(pmat, JSON.stringify(mapsMaterial(label, urls)))
+        // its own preview is the thumbnail until our render
+        const image = meta('preview-image')
+        const preview = image && await download(image, path.join(dir, path.basename(new URL(image).pathname)), {'User-Agent': BROWSER_UA}).catch(() => undefined)
         const tags = (meta('tags') ?? '').split(',').map(t => t.trim().toLowerCase()).filter(Boolean)
         yield {source: 'texturecan', kind: 'material', name: id.replace(/_/g, '-'), label, tags: [...new Set([...tags, meta('type')].filter(Boolean))],
             license: 'CC0-1.0', authors: [{name: 'TextureCan', role: 'author', kind: 'organisation', url: TEXTURECAN}], source_url: page, links: [],
+            images: preview ? [{file: preview, label: 'TextureCan\'s preview'}] : [], sourceThumb: true,
             file: pmat, changes: "the 1k maps of TextureCan's zip (its OpenGL normal map), as they are, and a threepipe material of them",
             files: [{format: 'png', variant: 'maps', resolution: '1k', map_urls: urls, label: 'the maps (single files)'}]}
+        if (args['drop-sources']) fs.rmSync(dir, {recursive: true, force: true})
     }
 }
 
@@ -1557,6 +1562,8 @@ async function* lists() {
                 // sequence's from its first frame)
                 ...(a.kind === 'texture' || a.kind === 'image' ? {images: [{file, label: a.kind === 'image' ? 'the image' : 'the texture'}], sourceThumb: true} : {}),
                 // a file has no render: its card shows its format, or the picture `preview` gives (a zip's cover)
+                // the source's picture of a model in its zip: the thumbnail until our render
+                ...(a.preview_entry ? {images: [{file: inside(path.join(path.dirname(sourceZip), 'unzipped'), a.preview_entry), label: 'its preview'}], sourceThumb: true} : {}),
                 ...(a.kind === 'file' && a.preview ? {images: [{file: await download(a.preview, path.join(dir, 'preview', path.basename(new URL(a.preview).pathname))), label: 'its preview'}], sourceThumb: true} : {}),
                 frames,
                 // `link`: the row points at the source's own url, nothing is copied (fetched only to measure it)
