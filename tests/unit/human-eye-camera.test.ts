@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 import {PerspectiveCamera, Vector3} from 'three'
-import {createEyeGeometry, EYE, eyeDistance, lensPoint, shiftLens} from '../../plugins/human/src'
+import {createEyeGeometry, EYE, eyeDistance, lensPoint, PortraitCameraPlugin, shiftLens} from '../../plugins/human/src'
 
 describe('eye shape', () => {
     it('has the tip of the cornea in front and the sclera behind', () => {
@@ -52,5 +52,21 @@ describe('lens of the portrait camera', () => {
         expect(Math.hypot(p.reduce((t, v) => t + v[0], 0) / 64, p.reduce((t, v) => t + v[1], 0) / 64)).toBeLessThan(0.05)
         const inner = p.filter(([x, y]) => Math.hypot(x, y) < Math.SQRT1_2).length
         expect(Math.abs(inner - 32)).toBeLessThanOrEqual(3)
+    })
+
+    it('leaves the camera as it was after a render, also when SSAAPlugin takes its jitter out first', () => {
+        const c = new PerspectiveCamera(20, 1.5, 0.1, 100) as any
+        c.target = new Vector3(0, 0, -1.5)
+        c.updateProjectionMatrix()
+        const before = c.projectionMatrix.toArray()
+        const plugin = new PortraitCameraPlugin() as any
+        plugin.aperture = 0.01
+        plugin._viewer = {renderManager: {frameCount: 3, screenPass: {setDirty: () => {}}}, scene: {mainCamera: c}, setDirty: () => {}}
+        c.setViewOffset(300, 200, 0.4, -0.3, 300, 200)
+        plugin._openLens()
+        expect(c.projectionMatrix.toArray()).not.toEqual(before)
+        c.clearViewOffset()
+        plugin._closeLens()
+        expect(c.projectionMatrix.toArray()).toEqual(before)
     })
 })

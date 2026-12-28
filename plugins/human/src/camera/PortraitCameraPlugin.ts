@@ -1,7 +1,7 @@
 import {
     AScreenPassExtensionPlugin,
     type ICamera,
-    Matrix4,
+    type Matrix4,
     onChange,
     ProgressivePlugin,
     serialize,
@@ -55,7 +55,7 @@ export class PortraitCameraPlugin extends AScreenPassExtensionPlugin {
     @serialize() focus = 0
 
     dependencies = [ProgressivePlugin]
-    private _lens: {camera: ICamera, projection: Matrix4, inverse: Matrix4} | null = null
+    private _lens: ICamera | null = null
 
     private _tone = {value: new Vector4()}
     private _detail = {value: new Vector4()}
@@ -109,16 +109,15 @@ export class PortraitCameraPlugin extends AScreenPassExtensionPlugin {
         const camera = viewer.scene.mainCamera
         if (!(camera as any).isPerspectiveCamera) return
         const focus = this.focus || camera.position.distanceTo(camera.target)
-        this._lens = {camera, projection: camera.projectionMatrix.clone(), inverse: camera.projectionMatrixInverse.clone()}
+        this._lens = camera
         shiftLens(camera.projectionMatrix, ...lensPoint(frame), this.aperture, focus)
         camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
     }
 
     private _closeLens = () => {
         if (!this._lens) return
-        const {camera, projection, inverse} = this._lens
-        camera.projectionMatrix.copy(projection)
-        camera.projectionMatrixInverse.copy(inverse)
+        // made again, not put back from a copy: SSAAPlugin takes its jitter out before this or after it
+        this._lens.updateProjectionMatrix()
         this._lens = null
     }
 
