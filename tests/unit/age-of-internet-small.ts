@@ -11,5 +11,6 @@ export function small(all: any) {
     // all of it is seen from the start
     all.VIEW.on = false
     all.PEOPLE.main.owns = {fed: 100, energy: 100}
-    return {...all, PLAN, plots, NPCS}
+    // nobody throws anything away at night: what is there is counted
+    return {...all, PLAN, plots, NPCS, THROWN: 0}
 }

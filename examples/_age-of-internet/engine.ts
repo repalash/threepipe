@@ -1,5 +1,5 @@
 /** Runs the tables of `data.ts`: types, who has what, work, meals, trade. It knows no flow by its name, and of the resources only that one pays with money and has a body */
-import {Amounts, FlowId, FLOWS, HOUR, Job, KindId, PEOPLE, Needs, PlaceId, PLACES, ResourceId, RESOURCES, RoleId, SHELVES, START, State, DAY, ErrandId, Traits, TypeId, TYPES, What} from './data.js'
+import {Amounts, FlowId, FLOWS, HOUR, Job, KindId, PEOPLE, Needs, PlaceId, PLACES, ResourceId, RESOURCES, RoleId, SIZES, START, State, DAY, ErrandId, Traits, TypeId, TYPES, What} from './data.js'
 import type {LevelId} from './data.js'
 import type {Point} from './map.js'
 
@@ -97,8 +97,12 @@ export interface Stand extends Point {
     done: boolean
     /** What is for sale there */
     shelf: Spots
+    /** How big it is, a place in SIZES */
+    level: number
 }
-export const newStand = (x: number, y: number): Stand => ({x: Math.round(x), y: Math.round(y), done: false, shelf: Array.from({length: SHELVES}, () => undefined)})
+/** The corner of an office, and how big it is: a place in SIZES */
+export interface OfficeAt extends Point {level: number}
+export const newStand = (x: number, y: number): Stand => ({x: Math.round(x), y: Math.round(y), done: false, level: 0, shelf: Array.from({length: SIZES.stand[0].shelves}, () => undefined)})
 /** What a company has done since the morning: for the report in the evening */
 export interface Today {deals: number, earned: number, /** old televisions that were brought in */ got: number, /** so many of each thing were made */ made: Amounts}
 export const newToday = (): Today => ({deals: 0, earned: 0, got: 0, made: {}})
@@ -111,7 +115,7 @@ export interface Company {
     /** Those who work for it */
     workers: Worker[]
     places: Record<PlaceId, Spots>
-    /** The tables in the office: each belongs to one of those who work there */
+    /** The tables in all offices, `MOST.tables` for each of them, also those that it is too small for. Everybody has one, and moves to another office when there is more to do */
     tables: Desk[]
     /** Nobody runs it */
     over?: boolean
@@ -124,8 +128,8 @@ export interface Company {
     /** What was done since the morning */
     today: Today
     stands: Stand[]
-    /** The corner of each office: the first is beside the garage */
-    offices: Point[]
+    /** Each office: the first is beside the garage */
+    offices: OfficeAt[]
     /** Which age it is, a place in AGES */
     age: number
     /** Which pieces of the cable are there */
@@ -175,7 +179,7 @@ export function sides(g: Game): Game[] {
     for (const o of all) SIDES.set(o, all)
     return all
 }
-export type GameEvent = 'told' | 'better' | 'age' | 'online' | 'bill' | 'won' | 'made' | 'empty' | 'sees' | 'hired' | 'over' | 'sold' | 'home' | 'trade' | 'stand' | 'put' | 'ate'
+export type GameEvent = 'told' | 'better' | 'age' | 'online' | 'bill' | 'won' | 'made' | 'empty' | 'sees' | 'hired' | 'sold' | 'stand'
 
 // ── the time ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -250,7 +254,26 @@ export function spend(from: Amounts, needs: Needs): Amounts {
     return out
 }
 export const count = (spots: Spots, what?: What) => spots.filter(o => o && (!what || isA(o, what))).length
-export const room = (g: Game, place: PlaceId) => g.places[place].indexOf(undefined)
+/** So many of each thing an office of this size has room for */
+export const roomAt = (place: PlaceId, level: number) => Math.round(PLACES[place].room * SIZES.office[level].room)
+const BIGGEST = SIZES.office.length - 1
+/** Every office has places in `places` and `tables` for as many as in the biggest one, so that nothing moves when it grows */
+export const MOST = {tables: SIZES.office[BIGGEST].tables, parts: roomAt('parts', BIGGEST), done: roomAt('done', BIGGEST), cables: roomAt('cables', BIGGEST)}
+export type InOffice = Exclude<PlaceId, 'heap'>
+/** The places in `places` that an office has now */
+const spotsOf = remembered((key: string) => {
+    const [place, k, level] = key.split(' ')
+    return Array.from({length: roomAt(place as InOffice, +level)}, (_, i) => +k * MOST[place as InOffice] + i)
+})
+export const placesOf = (g: Pick<Game, 'offices'>, place: InOffice, k: number) => spotsOf(`${place} ${k} ${g.offices[k].level}`)
+/** And its tables */
+export const tablesOf = (g: Pick<Game, 'offices'>, k: number) => Array.from({length: SIZES.office[g.offices[k].level].tables}, (_, i) => k * MOST.tables + i)
+/** In which office a table is */
+export const officeOf = (table: number) => Math.floor(table / MOST.tables)
+/** So many can work for them, with you */
+export const seats = (g: Pick<Game, 'offices'>) => g.offices.reduce((n, o) => n + SIZES.office[o.level].tables, 0)
+/** The free ones of all offices */
+export const freeIn = (g: Pick<Game, 'offices' | 'places'>, place: InOffice) => g.offices.flatMap((_, k) => placesOf(g, place, k)).filter(i => !g.places[place][i])
 /** The spot of the last one: from a heap one takes what lies on top */
 export const find = (g: Game, place: PlaceId, what: What) => g.places[place].findLastIndex(o => o && isA(o, what))
 /** What there is of it in the whole game: with people, in their hands, in every place, and on the tables */
@@ -278,8 +301,6 @@ export function gain(g: Game, p: Person, what: ResourceId, n: number) {
     else delete p.has[what]
     addOne(g.net, what, then - now)
 }
-/** What somebody has a level of */
-export const levels = remembered((what: What) => things(what).filter(k => groups(k).includes(what as TypeId)))
 /** The things that say something about `key`, with what they say */
 const saying = remembered((key: keyof Traits) => (Object.keys(RESOURCES) as ResourceId[]).flatMap(k => trait(k, key) === undefined ? [] : [[k, trait(k, key)] as [ResourceId, any]]))
 /** What a tick does to somebody's body, by what they are doing */
@@ -380,14 +401,13 @@ export function trade(g: Game, seller: Npc, buyer: Person, what: ResourceId) {
     pocket(buyer)
     buyer.holds = {what, n: packOf(what)}
     g.sales.push({by: seller.id, cash: priceOf(what)})
-    g.events.push('trade')
 }
 /** Room for more: what a new office brings */
-export const morePlaces = (g: Pick<Game, 'places' | 'tables'>, tables: number) => {
-    for (const k of Object.keys(PLACES) as PlaceId[]) if (k !== 'heap') g.places[k].push(...Array.from({length: PLACES[k].room}, () => undefined))
-    g.tables.push(...Array.from({length: tables}, () => ({lies: {}})))
+export const morePlaces = (g: Pick<Game, 'places' | 'tables'>) => {
+    for (const k of Object.keys(PLACES) as PlaceId[]) if (k !== 'heap') g.places[k].push(...Array.from({length: MOST[k]}, () => undefined))
+    g.tables.push(...Array.from({length: MOST.tables}, () => ({lies: {}})))
 }
 export const newPlaces = (): Game['places'] => Object.fromEntries(Object.entries(PLACES).map(([k, {room: n, start = {}}]) => {
     const lie = each(start).flatMap(([what, m]) => Array.from({length: m}, () => what))
-    return [k, Array.from({length: n}, (_, i) => lie[i])]
+    return [k, Array.from({length: k === 'heap' ? n : MOST[k as InOffice]}, (_, i) => lie[i])]
 })) as Game['places']

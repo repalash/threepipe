@@ -2,7 +2,7 @@ import {beforeEach, describe, expect, it, vi} from 'vitest'
 
 vi.mock('../../examples/_age-of-internet/data', async(load) => (await import('./age-of-internet-small')).small(await load()))
 import {FLOWS, NPCS, PEOPLE, PLACES, ResourceId, RESOURCES, TypeId, TYPES} from '../../examples/_age-of-internet/data'
-import {isA, kinds, levels, things, trait} from '../../examples/_age-of-internet/engine'
+import {isA, kinds, things, trait} from '../../examples/_age-of-internet/engine'
 
 describe('Age of Internet: the tables', () => {
     it('resources are in a tree of types, and a thing is one of every type above it', () => {
@@ -16,9 +16,9 @@ describe('Age of Internet: the tables', () => {
     })
 
     it('every person has a level of money, food and energy, and cash is an item as well', () => {
-        expect(levels('person')).toEqual(['cash', 'fed', 'energy'])
+        expect(things('person')).toEqual(['cash', 'fed', 'energy'])
         expect([isA('cash', 'money'), isA('cash', 'person')]).toEqual([true, true])
-        for (const k of levels('person')) expect(trait(k, 'level'), k).toBeTruthy()
+        for (const k of things('person')) expect(trait(k, 'level'), k).toBeTruthy()
         // whoever comes into the game has all of them, or none of a thing: nobody lacks a body
         for (const p of Object.values(PEOPLE)) for (const k of ['fed', 'energy'] as const) expect(p.owns[k], `${p.name}: ${k}`).toBeGreaterThan(0)
     })

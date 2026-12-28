@@ -3,7 +3,7 @@
  * They get nothing for free. Nothing is remembered in here: what to do next follows from what is there, so that a saved game goes on the same way
  */
 import {
-    amount, baseOf, canPlace, clock, costOf, DAY, Game, Good, goodsOf, HOMES, hourOf, isFound, isSeen, knowsPeople, LEVELS, MEADOWS, MM, NPCS, onPath, Order, PATHS, Point, RoleId, sides, step, TICKS, whyNot,
+    amount, baseOf, canPlace, clock, costOf, DAY, Game, Good, goodsOf, HOMES, hourOf, isFound, isSeen, knowsPeople, LEVELS, MEADOWS, MM, NPCS, onPath, Order, PATHS, Point, RoleId, sides, SIGHTS, step, TICKS, whyNot,
 } from './sim.js'
 
 /** Points along all paths: whoever looks for something follows them */
@@ -14,10 +14,11 @@ const WAY: Point[] = PATHS.flatMap(line => line.slice(1).flatMap(([x, y], i) => 
 const far = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
 /** The nearest piece of a path that nobody of them has seen yet */
 const unknown = (g: Game, from: Point) => WAY.filter(p => !isSeen(g, p)).sort((a, b) => far(a, from) - far(b, from))[0]
-/** Beside a path, near a home that they have found and that is far from their other stands: people walk past there */
+/** Beside a path, where many people live or go for a walk, not too far away, and far from their other stands */
 export function siteFor(g: Game): Point | undefined {
-    const {mid} = baseOf(g), lonely = (p: Point) => g.stands.every(s => far(s, p) > 45 * MM)
-    const home = HOMES.filter((h, i) => NPCS[i].building !== 'quarters' && isFound(g, h.house) && lonely(h.house)).sort((a, b) => far(a.house, mid) - far(b.house, mid))[0]
+    const {mid} = baseOf(g), REACH = 40 * MM, lives = HOMES.map(h => h.house), all = [...new Map(HOMES.flatMap((h, i) => NPCS[i].building !== 'quarters' && isFound(g, h.house) ? [[h.house.x + ' ' + h.house.y, h.house] as const] : [])).values()]
+    const worth = (p: Point) => lives.filter(o => far(o, p) < REACH).length + 3 * SIGHTS.filter(o => far(o, p) < REACH).length - far(p, mid) / (8 * MM)
+    const house = all.filter(p => g.stands.every(s => far(s, p) > 45 * MM)).sort((a, b) => worth(b) - worth(a))[0], home = house && {house}
     if (!home) return
     const spots = Array.from({length: 40 * 40}, (_, i) => ({x: home.house.x + (i % 40 - 20) * MM, y: home.house.y + (Math.floor(i / 40) - 20) * MM})).sort((a, b) => far(a, home.house) - far(b, home.house))
     return spots.find(p => isSeen(g, p) && onPath({x: p.x, y: p.y + 3500}) && !onPath(p) && canPlace(g, p.x, p.y))
@@ -27,7 +28,8 @@ const officeFor = (g: Game): Point | undefined => MEADOWS.filter(p => isSeen(g, 
 /** What so many workers are, one after the other: each stand has a seller, and there are more builders than collectors */
 function crew(g: Game): RoleId[] {
     const sells = g.stands.map((): RoleId => 'seller'), lays = g.age > 1 ? ['layer', 'layer'] as RoleId[] : []
-    return ['collector', 'builder', ...sells.slice(0, 1), ...lays.slice(0, 1), 'builder', ...sells.slice(1, 2), ...lays.slice(1), 'collector', ...sells.slice(2), 'builder', 'collector', 'builder', 'builder', 'collector', 'builder', 'builder']
+    const first: RoleId[] = ['collector', 'builder', ...sells.slice(0, 1), ...lays.slice(0, 1), 'builder', ...sells.slice(1, 2), ...lays.slice(1), 'collector', ...sells.slice(2), 'builder']
+    return [...first, ...g.workers.map((_, i): RoleId => i % 3 ? 'builder' : 'collector')]
 }
 
 /** What they want done now */
@@ -46,12 +48,15 @@ export function think(g: Game): Order[] {
     })
     if (!knowsPeople(g)) return out
     // one thing at a time: a stand first, then people and better things in turn, and the next age as soon as it can be paid
-    const cash = amount(u.has, 'money'), all = goodsOf(g), better = all.filter(k => !['worker', 'stand', 'office', 'age'].includes(k)), can = (k: Good, more = spare) => all.includes(k) && !whyNot(g, k) && cash >= costOf(g, k) + more
+    const cash = amount(u.has, 'money'), all = goodsOf(g), better = all.filter(k => !['worker', 'stand', 'office', 'age'].includes(k)), can = (k: Good, more = spare, at?: number) => all.includes(k) && !whyNot(g, k, at) && cash >= costOf(g, k, at) + more
     const early = clock(g) / DAY < from * (g.age + 1), site = g.stands.length < Math.min(stands, 1 + g.age) && can('stand', g.stands.length ? spare : 0) ? siteFor(g) : undefined
-    // another office when there is no table left
-    const floor = !site && g.stands.length > 1 && g.offices.length < offices && !all.includes('worker') && g.workers.length < workers && can('office') ? officeFor(g) : undefined
-    const what: Good | undefined = site ? 'stand' : floor ? 'office' : !g.stands.length ? undefined : g.workers.length < Math.min(workers, 5 + 2 * g.age + 4 * (g.offices.length - 1)) && can('worker') ? 'worker' : !early && can('age') ? 'age' : better.find(k => can(k, spare + (early || !all.includes('age') ? 0 : 60)))
-    if (what) out.push({type: 'buy', what, ...site ?? floor})
+    // when there is no table left a bigger office, or another one. And bigger stands when there is nothing else to buy
+    const full = !site && g.stands.length > 1 && !all.includes('worker') && g.workers.length < workers
+    const floor = full && g.offices.length < offices && can('office') ? officeFor(g) : undefined, grown = full && !floor ? g.offices.findIndex((_, k) => can('office', spare, k)) : -1
+    const what: Good | undefined = site ? 'stand' : floor || grown >= 0 ? 'office' : !g.stands.length ? undefined : g.workers.length < Math.min(workers, 5 + 2 * g.age + 4 * (g.offices.length - 1) + 3 * g.offices.reduce((n, o) => n + o.level, 0)) && can('worker') ? 'worker' : !early && can('age') ? 'age' : better.find(k => can(k, spare + (early || !all.includes('age') ? 0 : 60)))
+    const stand = what || all.includes('age') ? -1 : g.stands.findIndex((_, k) => can('stand', spare + 60, k))
+    if (stand >= 0) out.push({type: 'buy', what: 'stand', at: stand})
+    else if (what) out.push({type: 'buy', what, ...site ?? floor ?? (grown >= 0 ? {at: grown} : {})})
     return out
 }
 /** A tick with everybody in it: your orders, and what the others want */

@@ -3,7 +3,7 @@ import {
     BoxGeometry, BufferAttribute, BufferGeometry, CapsuleGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, Euler, Matrix4, Quaternion, SphereGeometry,
     TorusGeometry, Vector3,
 } from 'threepipe'
-import {BRIDGES, BuildingId, BUILDINGS, DOOR, FIRMS, GARAGE, Garden, GARDENS, HOMES, IN, LandmarkId, LANDMARKS, OFFICE, OUT, PIECES, Point, ResourceId, RIVERS, ROW, STAND, TABLE, TradeId, Wire} from './sim.js'
+import {BRIDGES, BuildingId, BUILDINGS, DOOR, FIRMS, GARAGE, Garden, GARDENS, HOMES, IN, SightId, SIGHTS_THERE, OFFICE, OUT, PIECES, Point, ResourceId, RIVERS, ROW, STAND, TABLE, TradeId, Wire} from './sim.js'
 
 type V3 = [number, number, number]
 interface Part {geometry: BufferGeometry, color: string}
@@ -281,9 +281,27 @@ const ON_ROOF: ((h: number) => Part[])[] = [
     h => [tube(2.2, 2.2, 1, '#7d5299', 0, h + 2.9, 0, [Math.PI / 2, 0, 0], 28), tube(1.85, 1.85, 1.06, '#fffdf5', 0, h + 2.9, 0, [Math.PI / 2, 0, 0], 28), ...Array.from({length: 12}, (_, i) => box(0.12, i % 3 ? 0.22 : 0.42, 0.06, '#22292c', Math.sin(i / 6 * Math.PI) * 1.5, h + 2.75 + Math.cos(i / 6 * Math.PI) * 1.5, 0.55)), limb([0, h + 2.9, 0.62], [0.55, h + 3.9, 0.62], 0.09, '#22292c'), limb([0, h + 2.9, 0.62], [-0.9, h + 3.2, 0.62], 0.11, '#c4372a'),
         ...[-1, 1].flatMap(k => [part(new SphereGeometry(0.8, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), '#ffcf1a', [k * 1.45, h + 4.75, 0], [0, 0, -k * 0.6]), limb([k * 1.2, h + 1.2, 0], [k * 1.7, h, 0], 0.2, '#5f3c20')])],
 ]
+/** Those that are a building of their own */
+function ownGeometry(what: NonNullable<typeof FIRMS[number]['model']>, w: number, d: number): BufferGeometry {
+    const glass = '#8fb6c4', face = d / 2
+    if (what === 'fuel') return merge([
+        box(w, 0.08, d, '#b5b1a5'), box(4.4, 3, 3.4, '#fffdf5', -3, 0, -face + 1.8), box(4.6, 0.35, 3.6, '#c4372a', -3, 3, -face + 1.8), box(2.4, 1.5, 0.1, glass, -2.6, 0.8, -face + 3.52), ...[-1, 1].flatMap(x => [box(0.3, 4.1, 0.3, '#8a939c', 1.4 + x * 2.6, 0, 1)]), box(8, 0.5, 5, '#fffdf5', 1.4, 4.1, 0.8), box(8.1, 0.2, 5.1, '#c4372a', 1.4, 4.25, 0.8),
+        ...[0, 2.6].flatMap(x => [box(0.8, 1.7, 0.6, '#c4372a', x, 0.1, 1), box(0.55, 0.45, 0.64, '#fffdf5', x, 1.1, 1), limb([x + 0.42, 1.4, 1], [x + 0.6, 0.6, 1.2], 0.05, '#22292c')]), box(0.2, 5.4, 0.2, '#8a939c', w / 2 - 0.5, 0, face - 0.5), tube(0.85, 0.85, 0.2, '#ffcf1a', w / 2 - 0.5, 5.6, face - 0.5, [Math.PI / 2, 0, 0], 20),
+    ])
+    if (what === 'school') return merge([
+        box(w + 1, FLOOR, d + 2, '#cfc9ba', 0, 0, 0.6), box(w, 5.2, d - 1.4, '#b0583f', 0, 0, -0.7), box(w + 0.4, 0.35, d - 1, '#fffdf5', 0, 5.2, -0.7), ...[0, 1].flatMap(f => [-5.6, -4, -2.4, 2.4, 4, 5.6].flatMap(x => [box(1.15, 1.4, 0.1, '#fffdf5', x, 0.8 + f * 2.4, face - 1.38), box(0.95, 1.2, 0.12, '#3d5f68', x, 0.9 + f * 2.4, face - 1.37)])),
+        box(3, 6.4, 0.5, '#c97a5c', 0, 0, face - 1.3), box(1.7, 2.2, 0.1, '#33586b', 0, 0, face - 1), box(2.2, 2.4, 2.2, '#fffdf5', 0, 6.4, -0.7), part(new ConeGeometry(1.9, 1.8, 4), '#33586b', [0, 9.7, -0.7], [0, Math.PI / 4, 0]), tube(0.75, 0.75, 0.1, '#fffdf5', 0, 5.3, face - 1.02, [Math.PI / 2, 0, 0], 20), limb([0, 5.3, face - 0.95], [0.3, 5.7, face - 0.95], 0.05, '#22292c'), limb([0, 5.3, face - 0.95], [-0.3, 5.1, face - 0.95], 0.05, '#22292c'),
+        limb([w / 2 + 0.1, 0, face + 0.3], [w / 2 + 0.1, 5, face + 0.3], 0.07, '#8a939c'), box(1.3, 0.8, 0.05, '#ffcf1a', w / 2 - 0.55, 4.1, face + 0.3),
+    ])
+    return merge([
+        box(w + 0.6, 0.1, d + 0.6, '#a9a498'), box(w, 4, d - 1, '#c9bfa8', 0, 0, -0.5), ...[0, 1, 2, 3].flatMap(i => [part(new CylinderGeometry(1.75, 1.75, d - 1, 3), i % 2 ? '#8a939c' : '#a9b1b3', [-w / 2 + 1.75 + i * w / 4, 4.4, -0.5], [Math.PI / 2, 0, 0], [1, 1, 0.8])]), ...[-4.6, -1.6, 1.4].map(x => box(2, 1.3, 0.1, '#3d5f68', x, 1.7, face - 0.96)), box(2.4, 2.8, 0.1, '#5a6fc0', 5, 0, face - 0.96),
+        ...[-1, 1].flatMap(k => [tube(0.55, 0.75, 9, '#b0583f', k * 2.4 + 2, 6.5, -face + 1.6), tube(0.6, 0.6, 0.5, '#fffdf5', k * 2.4 + 2, 9.6, -face + 1.6)]), ...[0, 1, 2].map(i => tube(0.45, 0.45, 1.1, ['#c4372a', '#5a6fc0', '#ffcf1a'][i], -5.6 + i * 1.05, 0.55, face - 0.3)),
+    ])
+}
 /** A company from its middle: glass between its floors, its name over the door, and something big on the roof */
 export function firmGeometry(i: number): BufferGeometry {
-    const {w, h: d} = BUILDINGS.firm, {floors, colors: [wall, dark], name} = FIRMS[i], each = 2.9, high = 0.4 + floors * each, face = d / 2
+    const {floors, colors: [wall, dark], name, model} = FIRMS[i], {w, h: d} = {...BUILDINGS.firm, ...FIRMS[i].w && {w: FIRMS[i].w!, h: FIRMS[i].h!}}, each = 2.9, high = 0.4 + floors * each, face = d / 2
+    if (model) return ownGeometry(model, w, d)
     return merge([
         box(w + 2, FLOOR, 3.4, '#cfc9ba', 0.5, 0, face + 1.6), box(w, high, d, wall), box(w + 0.2, 0.4, d + 0.2, dark),
         ...Array.from({length: floors}, (_, f) => f).flatMap(f => [
@@ -298,8 +316,8 @@ export function firmGeometry(i: number): BufferGeometry {
 }
 const RAIL = '#e8e3d4'
 /** Something to look at, from the middle of its ground */
-export const landmarkGeometry = (what: LandmarkId): BufferGeometry => {
-    const {w, h: d} = LANDMARKS[what]
+export const sightGeometry = (what: SightId): BufferGeometry => {
+    const {w, h: d} = SIGHTS_THERE[what], glass = '#8fb6c4', face = d / 2
     if (what === 'wheel') return merge([
         box(w, 0.2, d, '#b5ad9b'), ...[-1, 1].flatMap(k => [limb([-3.4, 0, k * 1.6], [0, 9.5, k * 0.9], 0.24, '#fffdf5'), limb([3.4, 0, k * 1.6], [0, 9.5, k * 0.9], 0.24, '#fffdf5')]), tube(0.5, 0.5, 2.6, '#c4372a', 0, 9.5, 0, [Math.PI / 2, 0, 0]),
         ...[-0.7, 0.7].map(z => part(new TorusGeometry(8, 0.17, 8, 44), '#c4372a', [0, 9.5, z])), part(new TorusGeometry(5, 0.1, 6, 36), '#ffcf1a', [0, 9.5, 0]),
@@ -327,30 +345,12 @@ export const landmarkGeometry = (what: LandmarkId): BufferGeometry => {
         ...[-0.45, 0.45].map(x => limb([x, 2.9, 0], [x, 5, 0], 0.36, '#6f9a86')), part(new CapsuleGeometry(0.95, 1.6, 6, 16), '#7dab95', [0, 6.4, 0], undefined, [1, 1, 0.75]), limb([0.95, 7.2, 0], [1.6, 9.2, 0.2], 0.27, '#7dab95'), ball(0.34, '#7dab95', 1.65, 9.4, 0.2), limb([-0.95, 7.2, 0], [-1.2, 5.6, 0.5], 0.27, '#7dab95'), box(1.1, 0.9, 0.8, '#6f9a86', -1.1, 5, 0.75),
         ball(0.85, '#8ab8a2', 0, 8.6, 0.1), ball(0.9, '#6f9a86', 0, 8.85, -0.12, [1, 0.8, 1]), ...[-1, 1].map(k => part(new TorusGeometry(0.27, 0.07, 6, 16), '#4b7455', [k * 0.33, 8.65, 0.88])), box(0.14, 0.06, 0.06, '#4b7455', 0, 8.62, 0.95), box(0.26, 0.85, 0.1, '#4b7455', 0, 6.7, 0.72),
     ])
-    if (what === 'tank') return merge([
-        ...[-1, 1].flatMap(x => [-1, 1].map(z => limb([x * 1.9, 0, z * 1.9], [x * 1.5, 8, z * 1.5], 0.16, '#8a939c'))), ...[2.6, 5.2].flatMap(y => [[-1, -1, 1, 1], [1, -1, -1, 1]].map(([a, b, c, e]) => limb([a * 1.8, y, b * 1.8], [c * 1.7, y + 1.8, e * 1.7], 0.06, '#8a939c'))),
-        tube(2.6, 2.3, 3.6, '#dfe6e8', 0, 9.8, 0, undefined, 22), part(new ConeGeometry(2.8, 1.5, 22), '#c4372a', [0, 12.3, 0]), tube(2.66, 2.66, 0.5, '#5a9ec0', 0, 9.6, 0, undefined, 22), tube(0.2, 0.2, 8, '#8a939c', 0, 4, 0),
-    ])
-    const glass = '#8fb6c4', face = d / 2
     // each a little higher or lower, with an awning of its own
     if (what === 'shops') return merge([box(w + 1, FLOOR, d + 2.4, '#cfc9ba', 0, 0, 0.6), ...[['#e9b7a0', '#c4372a', 4.2], ['#cfe0d6', '#3f7f6d', 5.6], ['#f1e3a6', '#5a6fc0', 4.8]].flatMap(([wall, paint, high], i) => {
         const x = (i - 1) * w / 3, wide = w / 3 - 0.1, h = Number(high), a = String(wall), b = String(paint)
         return [box(wide, h, d - 1, a, x, 0, -0.5), box(wide + 0.1, 0.3, d - 0.8, b, x, h, -0.5), box(wide - 1.8, 1.7, 0.1, glass, x + 0.5, 0.6, face - 0.95), box(0.95, 2.1, 0.1, b, x - wide / 2 + 0.75, 0, face - 0.95),
             ...[0, 1, 2, 3, 4, 5].map(k => box(wide / 6, 0.09, 1.3, k % 2 ? '#fffdf5' : b, x + (k - 2.5) * wide / 6, 2.7, face - 0.4, [0.35, 0, 0])), ...h > 4.5 ? [-1, 1].map(k => box(1.1, 1.1, 0.1, '#3d5f68', x + k * 1.05, 3.5, face - 0.96)) : []]
     })])
-    if (what === 'fuel') return merge([
-        box(w, 0.08, d, '#b5b1a5'), box(4.4, 3, 3.4, '#fffdf5', -3, 0, -face + 1.8), box(4.6, 0.35, 3.6, '#c4372a', -3, 3, -face + 1.8), box(2.4, 1.5, 0.1, glass, -2.6, 0.8, -face + 3.52), ...[-1, 1].flatMap(x => [box(0.3, 4.1, 0.3, '#8a939c', 1.4 + x * 2.6, 0, 1)]), box(8, 0.5, 5, '#fffdf5', 1.4, 4.1, 0.8), box(8.1, 0.2, 5.1, '#c4372a', 1.4, 4.25, 0.8),
-        ...[0, 2.6].flatMap(x => [box(0.8, 1.7, 0.6, '#c4372a', x, 0.1, 1), box(0.55, 0.45, 0.64, '#fffdf5', x, 1.1, 1), limb([x + 0.42, 1.4, 1], [x + 0.6, 0.6, 1.2], 0.05, '#22292c')]), box(0.2, 5.4, 0.2, '#8a939c', w / 2 - 0.5, 0, face - 0.5), tube(0.85, 0.85, 0.2, '#ffcf1a', w / 2 - 0.5, 5.6, face - 0.5, [Math.PI / 2, 0, 0], 20),
-    ])
-    if (what === 'school') return merge([
-        box(w + 1, FLOOR, d + 2, '#cfc9ba', 0, 0, 0.6), box(w, 5.2, d - 1.4, '#b0583f', 0, 0, -0.7), box(w + 0.4, 0.35, d - 1, '#fffdf5', 0, 5.2, -0.7), ...[0, 1].flatMap(f => [-5.6, -4, -2.4, 2.4, 4, 5.6].flatMap(x => [box(1.15, 1.4, 0.1, '#fffdf5', x, 0.8 + f * 2.4, face - 1.38), box(0.95, 1.2, 0.12, '#3d5f68', x, 0.9 + f * 2.4, face - 1.37)])),
-        box(3, 6.4, 0.5, '#c97a5c', 0, 0, face - 1.3), box(1.7, 2.2, 0.1, '#33586b', 0, 0, face - 1), box(2.2, 2.4, 2.2, '#fffdf5', 0, 6.4, -0.7), part(new ConeGeometry(1.9, 1.8, 4), '#33586b', [0, 9.7, -0.7], [0, Math.PI / 4, 0]), tube(0.75, 0.75, 0.1, '#fffdf5', 0, 5.3, face - 1.02, [Math.PI / 2, 0, 0], 20), limb([0, 5.3, face - 0.95], [0.3, 5.7, face - 0.95], 0.05, '#22292c'), limb([0, 5.3, face - 0.95], [-0.3, 5.1, face - 0.95], 0.05, '#22292c'),
-        limb([w / 2 + 0.1, 0, face + 0.3], [w / 2 + 0.1, 5, face + 0.3], 0.07, '#8a939c'), box(1.3, 0.8, 0.05, '#ffcf1a', w / 2 - 0.55, 4.1, face + 0.3),
-    ])
-    if (what === 'works') return merge([
-        box(w + 0.6, 0.1, d + 0.6, '#a9a498'), box(w, 4, d - 1, '#c9bfa8', 0, 0, -0.5), ...[0, 1, 2, 3].flatMap(i => [part(new CylinderGeometry(1.75, 1.75, d - 1, 3), i % 2 ? '#8a939c' : '#a9b1b3', [-w / 2 + 1.75 + i * w / 4, 4.4, -0.5], [Math.PI / 2, 0, 0], [1, 1, 0.8])]), ...[-4.6, -1.6, 1.4].map(x => box(2, 1.3, 0.1, '#3d5f68', x, 1.7, face - 0.96)), box(2.4, 2.8, 0.1, '#5a6fc0', 5, 0, face - 0.96),
-        ...[-1, 1].flatMap(k => [tube(0.55, 0.75, 9, '#b0583f', k * 2.4 + 2, 6.5, -face + 1.6), tube(0.6, 0.6, 0.5, '#fffdf5', k * 2.4 + 2, 9.6, -face + 1.6)]), ...[0, 1, 2].map(i => tube(0.45, 0.45, 1.1, ['#c4372a', '#5a6fc0', '#ffcf1a'][i], -5.6 + i * 1.05, 0.55, face - 0.3)),
-    ])
     return merge([
         tube(4.3, 4.5, 3, '#ece6d6', 0, 1.5, 0, undefined, 26), tube(4.55, 4.55, 0.35, '#5a6fc0', 0, 3.1, 0, undefined, 26), part(new SphereGeometry(4.3, 26, 12, 0, Math.PI * 2, 0, Math.PI / 2), '#dfe6e8', [0, 3.2, 0]), box(1.3, 4, 3.6, '#22292c', 0, 3.6, 2.3, [-0.5, 0, 0]),
         limb([0, 5, 1.2], [0, 8.8, 4], 0.75, '#fffdf5'), limb([0, 8.6, 3.85], [0, 9.3, 4.4], 0.95, '#5a6fc0'), box(1.4, 2.2, 0.3, '#5a6fc0', 0, 0, 4.4), ...[-1, 1].map(k => ball(0.5, '#5f8c3e', k * 1.5, 0.5, 4.5)),
@@ -414,7 +414,7 @@ export function tableGeometry(trade: TradeId): BufferGeometry {
     ])
     // a chair for somebody to play with, and nobody in it
     // a stand with a cloth, for who runs a place
-    if (trade === 'cinema' || trade === 'cafe' || trade === 'firm') return merge([...table, box(w + 0.06, 0.7, d + 0.06, {cafe: '#fffdf5', cinema: '#7d2f4a', firm: '#33586b'}[trade], 0, 0.2, 0), box(w + 0.12, 0.05, d + 0.12, '#c98f52', 0, 0.9, 0), ...[-1, 1].map(z => box(0.07, 2.2, 0.07, '#8a5a33', -w / 2 + 0.1, 0, z * d / 2)), ...[-2, -1, 0, 1, 2].map(k => box(1.5, 0.05, 0.36, k % 2 ? '#fffdf5' : trade === 'cafe' ? '#4f8f6b' : '#d8567a', 0.1, 2.2, k * 0.36, [0, 0, -0.12]))])
+    if (trade === 'cinema' || trade === 'cafe') return merge([...table, box(w + 0.06, 0.7, d + 0.06, trade === 'cafe' ? '#fffdf5' : '#7d2f4a', 0, 0.2, 0), box(w + 0.12, 0.05, d + 0.12, '#c98f52', 0, 0.9, 0), ...[-1, 1].map(z => box(0.07, 2.2, 0.07, '#8a5a33', -w / 2 + 0.1, 0, z * d / 2)), ...[-2, -1, 0, 1, 2].map(k => box(1.5, 0.05, 0.36, k % 2 ? '#fffdf5' : trade === 'cafe' ? '#4f8f6b' : '#d8567a', 0.1, 2.2, k * 0.36, [0, 0, -0.12]))])
     if (trade === 'puzzler') return merge([...table, ...chair(1.15, 1), ...chair(-1.15, -1)])
     if (trade !== 'mapper') return merge([...table, ...chair(1.15, 1)])
     return merge([
@@ -433,8 +433,6 @@ export function workGeometry(trade: TradeId): BufferGeometry {
     // scraps of paper
     // rolls of tickets, or a plate
     if (trade === 'cinema') return merge([tube(0.13, 0.13, 0.12, '#d8567a', -0.15, 0.06, 0), tube(0.13, 0.13, 0.12, '#ffcf1a', 0.18, 0.06, 0.05), box(0.3, 0.02, 0.1, '#fffdf5', 0.05, 0, 0.25)])
-    // where the money goes
-    if (trade === 'firm') return merge([box(0.62, 0.22, 0.5, '#8a939c'), box(0.62, 0.3, 0.26, '#a9b1b3', 0, 0.2, -0.1, [-0.35, 0, 0]), box(0.4, 0.14, 0.05, '#0d3a22', 0, 0.5, -0.08), ...[0, 1, 2, 3, 4, 5].map(i => box(0.07, 0.04, 0.06, i % 2 ? '#fffdf5' : '#c4372a', (i % 3 - 1) * 0.12, 0.23 + (i > 2 ? 0.05 : 0), 0.14 - (i > 2 ? 0.1 : 0)))])
     if (trade === 'cafe') return merge([tube(0.24, 0.2, 0.03, '#fffdf5', 0, 0.015, 0), tube(0.1, 0.08, 0.16, '#fffdf5', 0.34, 0.08, 0.1)])
     if (trade === 'grower' || trade === 'none') return merge([[-0.3, 0.05, 0.4], [0, -0.2, -0.3], [0.25, 0.1, 0.8], [-0.05, 0.2, 1.4]].map(([x, z, a], i) => box(0.2, 0.012, 0.16, i % 2 ? '#fffdf5' : '#efe4c8', x, 0.02 + i * 0.004, z, [0, a, 0])))
     return typewriterGeometry()
@@ -446,18 +444,21 @@ const words = (text: string, k: number, color: string, y: number, z: number): Pa
 const PLANK = '#d3a062', POST = '#8a5a33'
 /** The stand, in the order you build it */
 export const STAND_TOP = 0.95
-export const standGeometries = (side = 0): BufferGeometry[] => {
-    const [paint] = COLORS[side], w = STAND.w / 1000, d = STAND.h / 1000
+/** So far one board of a stand is above the other */
+export const BOARD = 0.78
+export const standGeometries = (side = 0, level = 0): BufferGeometry[] => {
+    // a bigger one has more boards above each other, and its sign is higher
+    const [paint] = COLORS[side], w = STAND.w / 1000, d = STAND.h / 1000, up = level * BOARD
     return [
         [-1, 0, 1].flatMap(x => [-1, 1].map(z => box(0.14, STAND_TOP - 0.1, 0.14, POST, x * (w / 2 - 0.12), 0, z * (d / 2 - 0.12)))),
         [-1, 0, 1].map(i => box(w, 0.1, d / 3 - 0.02, i ? PLANK : '#c99250', 0, STAND_TOP - 0.1, i * d / 3)),
-        [-1, 1].map(x => box(0.13, 2.45, 0.13, POST, x * (w / 2 - 0.35), STAND_TOP, -d / 2 + 0.1)),
-        [box(w + 0.5, 1.05, 0.1, '#fffdf5', 0, 2.5, -d / 2 + 0.2), box(w + 0.6, 0.14, 0.12, paint, 0, 3.52, -d / 2 + 0.2), box(w + 0.6, 0.14, 0.12, paint, 0, 2.38, -d / 2 + 0.2), box(w - 0.1, 0.34, 0.05, paint, 0, STAND_TOP - 0.42, d / 2 - 0.02)],
-        words('FOR SALE', 0.14, '#c43a2c', 2.68, -d / 2 + 0.27),
+        [...[-1, 1].map(x => box(0.13, 2.45 + up, 0.13, POST, x * (w / 2 - 0.35), STAND_TOP, -d / 2 + 0.1)), ...Array.from({length: level}, (_, k) => box(w - 0.1, 0.07, 0.62, PLANK, 0, STAND_TOP + (k + 1) * BOARD - 0.07, -0.18))],
+        [box(w + 0.5, 1.05, 0.1, '#fffdf5', 0, 2.5 + up, -d / 2 + 0.2), box(w + 0.6, 0.14, 0.12, paint, 0, 3.52 + up, -d / 2 + 0.2), box(w + 0.6, 0.14, 0.12, paint, 0, 2.38 + up, -d / 2 + 0.2), box(w - 0.1, 0.34, 0.05, paint, 0, STAND_TOP - 0.42, d / 2 - 0.02)],
+        words('FOR SALE', 0.14, '#c43a2c', 2.68 + up, -d / 2 + 0.27),
     ].map(merge)
 }
 /** On its sign while nobody is there */
-export const closedGeometry = () => merge(words('CLOSED', 0.14, '#56665f', 2.68, -STAND.h / 2000 + 0.27))
+export const closedGeometry = (level = 0) => merge(words('CLOSED', 0.14, '#56665f', 2.68 + level * BOARD, -STAND.h / 2000 + 0.27))
 /** Planks against the side of the garage */
 export const planksGeometry = () => merge([0, 1, 2, 3, 4].map(i => box(2.3 - i % 2 * 0.2, 0.09, 0.28, i % 2 ? '#c99250' : PLANK, i % 2 * 0.06, (i >> 1) * 0.1, (i % 2 - 0.5) * 0.3)))
 /** The ground of the scrap heap, and what nobody can use */

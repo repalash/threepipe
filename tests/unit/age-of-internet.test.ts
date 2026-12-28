@@ -4,7 +4,7 @@ import {describe, expect, it, vi} from 'vitest'
 vi.mock('../../examples/_age-of-internet/data', async(load) => (await import('./age-of-internet-small')).small(await load()))
 import {
     AGES, amount, BETTER, canPlace, costOf, count, craftOf, createGame, DAY, Doer, energyOf, fedOf, FIELD, findPath, FLOWS, Game, GameEvent, GARAGE, GARDENS, goodsOf, GOODS, HOMES, HOUR, hourOf, inStock, isLow, isOpen, isOutdated, NPCS, OFFICE, online, ONLINE, onPath, onStands, Order, OUT, owns, packs, Person, PLACES,
-    priceOf, ResourceId, RESOURCES, RoleId, ROUTE_OF, ROUTES, SHELVES, step, TABLE, TABLES, team, TICKS, tieOf, total, UP, waitsFor, waresOf, whyNot, WIRES, wishOf, within, Worker, WORKERS, workSpeed,
+    priceOf, ResourceId, RESOURCES, RoleId, ROUTE_OF, ROUTES, step, TABLE, TABLES, team, TICKS, tieOf, total, UP, waitsFor, waresOf, whyNot, WIRES, wishOf, within, Worker, SIZES, workSpeed,
 } from '../../examples/_age-of-internet/sim'
 
 const PRICE = priceOf('computers'), HERE = {x: 28000, y: 29500}, THERE = {x: 48000, y: 50000}
@@ -80,13 +80,13 @@ describe('Age of Internet: from an old television to cash', () => {
         expect(lost(g, createGame())).toEqual([])
         g.places.parts[0] = 'tv'
         g.places.done.fill(undefined)
-        expect(waitsFor(g, g.you)).toContain('no old TVs')
+        expect(waitsFor(g, g.you)).toContain('not enough old TVs')
         run(g, o => inStock(o) === 1)
     })
 
     it('a seller puts up the stand, brings all that fits on it at once, and sells there until all is gone', () => {
         const g = createGame()
-        g.places.done.fill('computer')
+        g.places.done.fill('computer', 0, 3)
         g.net.computer = 3
         earn(g, GOODS.stand.price)
         expect(cash(step(g, [be('seller'), {type: 'buy', what: 'stand', ...HERE}]).you)).toBe(0)
@@ -120,7 +120,7 @@ describe('Age of Internet: from an old television to cash', () => {
             const g = createGame()
             g.places.parts[0] = undefined
             g.net.tv = -1
-            g.stands = [{...HERE, done: true, shelf: Array.from({length: SHELVES}, () => undefined)}]
+            g.stands = [{...HERE, done: true, level: 0, shelf: Array.from({length: SIZES.stand[0].shelves}, () => undefined)}]
             g.places.done[0] = 'computer'
             g.net.computer = 1
             step(g, [be(a as RoleId)])
@@ -162,7 +162,7 @@ describe('Age of Internet: from an old television to cash', () => {
     })
 
     it('nobody walks through a wall, and one can be sent anywhere: into a wall, or off the field, means the nearest place there is', () => {
-        const g = createGame(), solid = [GARAGE, ...TABLES.map(t => ({x: t.x - TABLE.w / 2, y: t.y - TABLE.h / 2, w: TABLE.w, h: TABLE.h}))]
+        const g = createGame(), solid = [GARAGE, ...TABLES.slice(0, SIZES.office[0].tables).map(t => ({x: t.x - TABLE.w / 2, y: t.y - TABLE.h / 2, w: TABLE.w, h: TABLE.h}))]
         step(g, [be('builder')])
         for (let i = 0; i < 6 * HOUR; i++) {
             const {x, y} = step(g).you
@@ -195,12 +195,18 @@ describe('Age of Internet: what you can buy', () => {
         expect(g.workers[1].table).not.toBe(w.table)
     })
 
-    it('there are only so many without work, and so many tables', () => {
-        const g = createGame(), jobless = NPCS.filter(n => !n.craft).length
-        earn(g, 1000)
+    it('there are as many workers as tables: neighbours without work first, then people who move there for it', () => {
+        const g = createGame(), jobless = NPCS.filter(n => !n.craft).length, {tables} = SIZES.office[0]
+        earn(g, 2000)
         for (let i = 0; i < 9; i++) step(g, [{type: 'buy', what: 'worker'}])
-        expect(g.workers.length).toBe(Math.min(WORKERS.tables - 1, jobless))
-        expect(whyNot(g, 'worker')).not.toBe('')
+        expect([g.workers.length, g.workers.filter(w => w.id < NPCS.length).length]).toEqual([tables - 1, jobless])
+        expect(new Set(g.workers.map(w => w.name)).size).toBe(tables - 1)
+        expect(whyNot(g, 'worker')).toContain('no table')
+        // a bigger office has more of them
+        step(g, [{type: 'buy', what: 'office', at: 0}])
+        for (let i = 0; i < 9; i++) step(g, [{type: 'buy', what: 'worker'}])
+        expect(g.workers.length).toBe(SIZES.office[1].tables - 1)
+        expect(lost(g, createGame())).toEqual([])
         expect(new Set(g.workers.map(w => w.table)).size).toBe(g.workers.length)
     })
 
@@ -425,7 +431,7 @@ describe('Age of Internet: the neighbours', () => {
         expect(same.every(o => tieOf(g, o).knows)).toBe(true)
         // you walk past somebody
         const o = createGame(), who = o.npcs.find(p => p.doing === 'home')!
-        o.stands = [{...THERE, done: true, shelf: []}]
+        o.stands = [{...THERE, done: true, level: 0, shelf: []}]
         expect(tieOf(o, who).knows).toBe(false)
         step(o, [{type: 'go', x: HOMES[who.id].house.x, y: HOMES[who.id].house.y + HOMES[who.id].house.h + 3000}])
         run(o, () => tieOf(o, who).knows, [], 1)

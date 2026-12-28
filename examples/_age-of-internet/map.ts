@@ -1,6 +1,6 @@
 /** Where things are, and finding the way. Places are whole millimetres */
-import {BUILDINGS, LandmarkId, LANDMARKS, NPCS, PLACES, PlaceId, PLAN, PLOT, plots, VIEW, WORKERS} from './data.js'
-import {Game, sides} from './engine.js'
+import {BUILDINGS, FIRMS, NPCS, PLACES, PlaceId, PLAN, PLOT, plots, SightId, SIGHTS_THERE, SIZES, VIEW} from './data.js'
+import {Game, MOST, officeOf, sides} from './engine.js'
 
 export const MM = 1000
 /** Cells of half a metre, for finding the way */
@@ -33,7 +33,7 @@ export interface Office {
     cables: Point[]
 }
 /** So many stand side by side in the office; the others are on top of them */
-export const ROW = {parts: 8, done: 6}
+export const ROW = {parts: 8, done: 6, cables: 4}
 /** How big each office is */
 export const FLOORED = {w: 17 * MM, h: 13.5 * MM}
 const OFFICES = new Map<string, Office>()
@@ -43,10 +43,11 @@ export function officeAt({x, y}: Point): Office {
     let o = OFFICES.get(key)
     if (!o) OFFICES.set(key, o = {
         office, walls: [{x, y, w: office.w, h: 200}, {x, y, w: 200, h: 7500}],
-        tables: Array.from({length: WORKERS.tables}, (_, i) => ({x: x + 2700 + i % 4 * 3900, y: y + 5000 + (i >> 2) * 3900})),
-        parts: Array.from({length: PLACES.parts.room}, (_, i) => ({x: x + 1700 + i % ROW.parts * 1500, y: y + 1100})),
-        done: Array.from({length: PLACES.done.room}, (_, i) => ({x: x + 3000 + i % ROW.done * 2100, y: y + office.h - 2100})),
-        cables: Array.from({length: PLACES.cables.room}, (_, i) => ({x: x + 1000, y: y + 8700 + i * 1050})),
+        // four in a row. The first two rows are far apart, so that there is room for two more when the office grows
+        tables: Array.from({length: MOST.tables}, (_, i) => ({x: x + 2700 + i % 4 * 3900, y: y + [5000, 8900, 6950, 3050][i >> 2]})),
+        parts: Array.from({length: MOST.parts}, (_, i) => ({x: x + 1700 + i % ROW.parts * 1500, y: y + 1100})),
+        done: Array.from({length: MOST.done}, (_, i) => ({x: x + 3000 + i % ROW.done * 2100, y: y + office.h - 2100})),
+        cables: Array.from({length: MOST.cables}, (_, i) => ({x: x + 1000, y: y + 8700 + i % ROW.cables * 1050})),
     })
     return o
 }
@@ -77,7 +78,7 @@ export const baseOf = (g: {side?: number}) => BASES[g.side ?? 0]
 export const [{garage: GARAGE, lot: LOT, door: DOOR, mid: MID, bed: AT_BED, office: OFFICE, tables: TABLES, parts: IN, done: OUT}] = BASES
 /** All offices of a company, and where each table is */
 export const officesOf = (g: Pick<Game, 'offices'>) => g.offices.map(officeAt)
-const tableOf = (g: Pick<Game, 'offices'>, i: number): Point => officeAt(g.offices[Math.floor(i / WORKERS.tables)]).tables[i % WORKERS.tables]
+const tableOf = (g: Pick<Game, 'offices'>, i: number): Point => officeAt(g.offices[officeOf(i)]).tables[i % MOST.tables]
 /** Where one stands behind a table */
 export const atTable = (g: Pick<Game, 'offices'>, i: number): Point => ({x: tableOf(g, i).x, y: tableOf(g, i).y - 1000})
 /** On the land of a company: whose, or -1 */
@@ -88,8 +89,8 @@ export interface Home {house: Rect, table: Rect, seat: Point, looks: Point}
 /** Not in rows like soldiers: each building a little to the side, always the same */
 const aside = (i: number, most: number) => ((i * 7919 + 13) % 101 / 100 - 0.5) * 2 * most * MM
 const hasTable = (i: number) => !!NPCS[i].craft && !NPCS[i].place
-export const HOMES: Home[] = NPCS.map(({house: plot, building, place, seat}, i) => {
-    const o = cornerOf(plot), {w, h} = BUILDINGS[building], k = plot.row * PLAN[0].length + plot.col, x = Math.round(o.x + 2.5 * MM + aside(k, 1)), y = Math.round(o.y + 3 * MM + aside(k + 50, 0.8)), behind = seat === 'stands', at = place && cornerOf(place)
+export const HOMES: Home[] = NPCS.map(({house: plot, building, place, seat, firm}, i) => {
+    const o = cornerOf(plot), {w, h} = {...BUILDINGS[building], ...firm !== undefined && FIRMS[firm].w && {w: FIRMS[firm].w!, h: FIRMS[firm].h!}}, k = plot.row * PLAN[0].length + plot.col, x = Math.round(o.x + 2.5 * MM + aside(k, 1)), y = Math.round(o.y + 3 * MM + aside(k + 50, 0.8)), behind = seat === 'stands', at = place && cornerOf(place)
     // who has no table of their own stands before the house
     const row = NPCS.slice(0, i).filter((n, j) => n.house.col === plot.col && n.house.row === plot.row && hasTable(j)).length
     const table = at ? {x: at.x + 3300, y: at.y + 10600, w: 900, h: 1400} : {x: x + 3450 + row * 3700, y: y + h * MM + 900, w: 900, h: 1400}
@@ -138,9 +139,9 @@ const WATER: Rect[] = RIVERS.flatMap(r => {
 })
 /** The city lies between the two rivers */
 export const CITY: Rect | undefined = RIVERS.length > 1 ? {x: RIVERS[0].x + RIVERS[0].w + 1200, y: FIELD.y, w: RIVERS[1].x - RIVERS[0].x - RIVERS[0].w - 2400, h: FIELD.h} : undefined
-/** What is there to look at, with its front to the path */
-export const SIGHTS: (Rect & {what: LandmarkId})[] = (Object.keys(LANDMARKS) as LandmarkId[]).flatMap(what => {
-    const {letter, w, h} = LANDMARKS[what]
+/** Where people go for a walk, with its front to the path */
+export const SIGHTS: (Rect & {what: SightId})[] = (Object.keys(SIGHTS_THERE) as SightId[]).flatMap(what => {
+    const {letter, w, h} = SIGHTS_THERE[what]
     return plots(letter).map(p => ({what, x: cornerOf(p).x + (PLOT.w - w) / 2 * MM, y: cornerOf(p).y + (15.5 - h) * MM, w: w * MM, h: h * MM}))
 })
 /** Paths, as lines: one from your door past your office and off your lot, and on from there to every place, the nearest first, each the shortest way along the plots to where there is a path already. One can walk anywhere, but on a path it goes better */
@@ -203,7 +204,7 @@ export const PATHS: [number, number][][] = (() => {
         if (way.length) add(way)
     })
     // every place: where the way to it begins, and its plot
-    const places = [...new Map(NPCS.map(({house}, i) => [house.col + ',' + house.row, {x: doorOf(HOMES[i]).x, y: doorOf(HOMES[i]).y + 300, ...house}])).values(), ...plots('PFMCT' + Object.values(LANDMARKS).map(({letter}) => letter).join('')).map(p => {
+    const places = [...new Map(NPCS.map(({house}, i) => [house.col + ',' + house.row, {x: doorOf(HOMES[i]).x, y: doorOf(HOMES[i]).y + 300, ...house}])).values(), ...plots('PFMCT' + Object.values(SIGHTS_THERE).map(({letter}) => letter).join('')).map(p => {
         const c = cornerOf(p)
         return {...p, x: c.x + PLOT.w / 2 * MM, y: c.y + (p.what === 'T' ? 11 : p.what === 'C' ? 14.5 : 'PFM'.includes(p.what) ? 12.5 : 16) * MM}
     })].sort((a, b) => Math.abs(a.col - first.col) + Math.abs(a.row - first.row) - Math.abs(b.col - first.col) - Math.abs(b.row - first.row))
@@ -251,7 +252,7 @@ export const SIGHT = 11000
 
 /** Where each spot of a place is: those of the first office come first, then those of the next */
 export function spotOf(g: Game, place: PlaceId, i: number): Point {
-    if (place !== 'heap') return officeAt(g.offices[Math.floor(i / PLACES[place].room)])[place][i % PLACES[place].room]
+    if (place !== 'heap') return officeAt(g.offices[Math.floor(i / MOST[place])])[place][i % MOST[place]]
     const o = HEAPS[Math.floor(i / EACH)]
     return {x: o.x, y: o.y + o.h / 2}
 }
@@ -267,7 +268,7 @@ export const inOffice = (g: Game, p: Point) => officesOf(g).some(o => within(p, 
 // ── the way ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 const tableRect = (t: Point): Rect => ({x: t.x - TABLE.w / 2, y: t.y - TABLE.h / 2, w: TABLE.w, h: TABLE.h})
-const SOLID = [...BASES.flatMap(({garage, walls, tables}) => [garage, ...walls, ...tables.map(tableRect)]), ...TREES.map(t => ({x: t.x - 300, y: t.y - 300, w: 600, h: 600})), ...HEAPS, ...WATER, ...SIGHTS, ...GARDENS.flatMap(o => [o.middle, ...o.benches.map(benchRect)]), ...HOMES.flatMap((h, i) => HAS_TABLE[i] ? [h.house, h.table] : [h.house])]
+const SOLID = [...BASES.flatMap(({garage, walls, tables}) => [garage, ...walls, ...tables.slice(0, SIZES.office[0].tables).map(tableRect)]), ...TREES.map(t => ({x: t.x - 300, y: t.y - 300, w: 600, h: 600})), ...HEAPS, ...WATER, ...SIGHTS, ...GARDENS.flatMap(o => [o.middle, ...o.benches.map(benchRect)]), ...HOMES.flatMap((h, i) => HAS_TABLE[i] ? [h.house, h.table] : [h.house])]
 const standRect = (s: Point): Rect => ({x: s.x - STAND.w / 2, y: s.y - STAND.h / 2, w: STAND.w, h: STAND.h})
 /** This is free: nothing is on it, it is on the field and not on the land of others */
 function isOpenGround(g: Game, room: Rect): boolean {
@@ -318,14 +319,14 @@ interface Moved {key: string, near: Uint8Array, busy: Uint8Array, stops: (p: Poi
 const MOVED: Partial<Record<'all' | 'big', Moved>> = {}
 /** Kept for as long as nothing of it changes */
 function movedIn(g: Game, all = true): Moved {
-    const name = all ? 'all' : 'big', key = sides(g).map(c => c.offices.map(o => o.x + ' ' + o.y) + c.stands.map(o => o.work || o.done ? o.x + ' ' + o.y : '').join() + (all ? [c.places.parts, c.places.done].map(k => k.map(o => o ? 1 : 0).join('')).join() : '')).join('|'), last = MOVED[name]
+    const name = all ? 'all' : 'big', key = sides(g).map(c => c.offices.map(o => o.x + ' ' + o.y + ' ' + o.level) + c.stands.map(o => o.work || o.done ? o.x + ' ' + o.y : '').join() + (all ? [c.places.parts, c.places.done].map(k => k.map(o => o ? 1 : 0).join('')).join() : '')).join('|'), last = MOVED[name]
     if (last?.key === key) return last
     const spots: Point[] = [], rects: Rect[] = []
     for (const c of sides(g)) {
         // so wide that there is no way between them and the wall behind them
         if (all) for (const k of ['parts', 'done'] as const) c.places[k].forEach((o, i) => o && spots.push(spotOf(c, k, i)))
-        // the first office is part of the field
-        rects.push(...c.stands.filter(o => o.work || o.done).map(standRect), ...officesOf(c).slice(1).flatMap(o => [...o.walls, ...o.tables.map(tableRect)]))
+        // the first office, as it is at the start, is part of the field
+        rects.push(...c.stands.filter(o => o.work || o.done).map(standRect), ...officesOf(c).flatMap((o, k) => [...k ? o.walls : [], ...o.tables.slice(k ? 0 : SIZES.office[0].tables, SIZES.office[c.offices[k].level].tables).map(tableRect)]))
     }
     const wide = [...rects.map(o => ({x: o.x - APART, y: o.y - APART, w: o.w + 2 * APART, h: o.h + 2 * APART})), ...spots.map(p => ({x: p.x - 700, y: p.y - 800, w: 1400, h: 1600}))]
     const near = last?.near.fill(0) ?? new Uint8Array(COLS * ROWS), busy = last?.busy.fill(0) ?? new Uint8Array(COLS * ROWS), hit = (p: Point) => wide.some(o => within(p, o))

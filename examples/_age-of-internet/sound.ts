@@ -1,5 +1,5 @@
 /** Every sound is made here, from oscillators and noise: no files to load, and each kind has its own voice */
-type Voice = 'sale' | 'charge' | 'shoot' | 'click' | 'free' | 'brace' | 'quit' | 'hire' | 'won' | 'lost' | 'crowd' | 'order' | 'select'
+type Voice = 'sale' | 'click' | 'free' | 'hire' | 'won' | 'lost' | 'order' | 'select'
 
 export class Sound {
     muted = false
@@ -48,28 +48,15 @@ export class Sound {
             this._tone('square', 1250 * v, 1250 * v, 0.07, 0.03)
             this._tone('square', 1660 * v, 1660 * v, 0.16, 0.03, 0.06)
             break
-        case 'charge':
-            this._noise(0.22, 0.5, 420)
-            this._tone('sawtooth', 180, 60, 0.22, 0.14)
-            break
-        case 'shoot': this._tone('triangle', 620 * v, 880 * v, 0.06, 0.05); break
         case 'click': this._tone('square', 2100 * v, 1500 * v, 0.03, 0.03); break
         case 'free':
             this._tone('triangle', 210 * v, 95, 0.12, 0.16)
             this._noise(0.05, 0.16, 900)
             break
-        case 'brace':
-            this._tone('square', 340, 300, 0.22, 0.06)
-            this._tone('triangle', 1020, 900, 0.3, 0.08)
-            break
-        case 'quit':
-            this._tone('triangle', 420 * v, 190 * v, 0.28, 0.08)
-            break
         case 'hire':
             this._tone('sine', 520, 520, 0.08, 0.08)
             this._tone('sine', 780, 780, 0.12, 0.08, 0.08)
             break
-        case 'crowd': [523, 659, 784].forEach((n, i) => this._tone('sine', n, n, 0.16, 0.09, i * 0.07)); break
         case 'won': [523, 659, 784, 1046].forEach((n, i) => this._tone('triangle', n, n, 0.3, 0.12, i * 0.12)); break
         case 'lost': [392, 349, 294].forEach((n, i) => this._tone('triangle', n, n, 0.34, 0.12, i * 0.16)); break
         case 'order': this._tone('sine', 440, 560, 0.05, 0.06); break

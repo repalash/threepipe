@@ -5,11 +5,11 @@ import {
 } from 'threepipe'
 import {
     ageGeometry, alongWire, appleGeometry, benchGeometry, bossOf, buildingGeometry, closedGeometry, coinsGeometry, crateGeometry, FLOOR, flowerGeometry, garageGeometry, garageLightGeometry, gardenGeometry, glowGeometry, heapGeometry, inYours, lampGeometry, lookOf, officeGeometry,
-    ARM, birdGeometry, bridgeGeometry, firmGeometry, HIP, landmarkGeometry, personParts, pieceGeometry, planksGeometry, Pose, puffGeometry, riverGeometry, SHOULDER, STAND_TOP, wingGeometry, standGeometries, tableGeometry, thingGeometry, treeGeometry, tuftGeometry, tvGeometry, windowsGeometry, wireGeometry, workGeometry, YOU,
+    ARM, birdGeometry, bridgeGeometry, firmGeometry, HIP, sightGeometry, personParts, pieceGeometry, planksGeometry, Pose, puffGeometry, riverGeometry, SHOULDER, STAND_TOP, BOARD, wingGeometry, standGeometries, tableGeometry, thingGeometry, treeGeometry, tuftGeometry, tvGeometry, windowsGeometry, wireGeometry, workGeometry, YOU,
 } from './models.js'
 import {
-    AGES, BASES, BRIDGES, CITY, craftOf, Desk, EACH, eyes, FIELD, FIRMS, FLOORED, FlowId, FLOWS, Game, GARDENS, HAS_TABLE, HEAPS, HOMES, hourOf, isConnected, isFound, isOpen, isResting, isSeen, lifeOf, lineOf, NETS, NPCS, officeAt, onPath, owns, packs, PATHS, Person, PIECES, PLACES, Point, Rect,
-    ResourceId, RIVERS, ROW, SEEN, sees, SHELF, sides, SIGHTS, SQUARE, Stand, STAND, team, things, TradeId, trait, TREES, VIEW, waresOf, within, WORKERS,
+    AGES, BASES, BRIDGES, CITY, craftOf, Desk, EACH, eyes, FIELD, FIRMS, FLOORED, FlowId, FLOWS, Game, GARDENS, HAS_TABLE, HEAPS, HOMES, hourOf, isConnected, isFound, isOpen, isResting, isSeen, lifeOf, lineOf, NETS, NPCS, officeAt, onPath, owns, packs, PATHS, Person, PIECES, MOST, officeOf, SIZES, Point, Rect,
+    ResourceId, RIVERS, ROW, SEEN, sees, SHELF, sides, SIGHTS, SQUARE, Stand, STAND, team, things, TradeId, trait, TREES, VIEW, waresOf, within,
 } from './sim.js'
 
 const mm = 0.001, GRASS = '#a7bd68'
@@ -33,7 +33,7 @@ interface Figure {all: Object3D, /** all of them but the shadow on the ground be
 /** Somebody of the houses, what they do it with, and the computer that takes its place */
 interface Shown {figure: Figure, table?: {thing: Mesh, computer: Computer, /** the better computer */ better: Spot, /** finished pieces beside the table */ goods: Mesh[], lamp: Object3D}}
 /** A table in the office: what is made there, and the computer that somebody keeps on it */
-interface Bench {tv: Mesh, lies: Spot[], loose: Mesh[], making: Computer, lamp: Object3D, /** when the newest piece went in: it drops into its place */ dropped: number, pieces: number}
+interface Bench {all: Object3D, tv: Mesh, lies: Spot[], loose: Mesh[], making: Computer, lamp: Object3D, /** when the newest piece went in: it drops into its place */ dropped: number, pieces: number}
 /** You, or somebody who works for you: their place in `npcs` */
 export type Mine = 'you' | number
 /** How fast hands move at the table: typing, thinking about a move, sums */
@@ -45,7 +45,7 @@ const piecesIn = (t: Desk) => t.ready === 'computer' ? PIECES.length : t.work?.f
 /** An office, and what lies and stands in it */
 interface OfficeShown {root: Object3D, rect: Rect, benches: Bench[], cables: Spot[], tvs: Spot[], yard: Spot[]}
 /** A stand, piece by piece. The last piece is what the sign says */
-interface StandShown {all: Object3D, parts: Mesh[], closed: Mesh, planks: Mesh, shelf: Spot[]}
+interface StandShown {all: Object3D, level: number, parts: Mesh[], closed: Mesh, planks: Mesh, shelf: Spot[]}
 /** All that is drawn of a company */
 interface Side {
     /** The garage and the office, and what is in them */
@@ -101,6 +101,7 @@ export class GameView {
     /** Shapes that are used more than once */
     private _shapes = new Map<string, BufferGeometry>()
     private _rings: Mesh[] = []
+    private _yellow = new UnlitMaterial({color: '#ffcf1a'})
     /** What stands somewhere for good: it is there from the time that you have seen the place */
     private _places: {o: Object3D, rect: Rect}[] = []
     private _tiles: {o: InstancedMesh2, all: Matrix4[]}[] = []
@@ -414,7 +415,7 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
             m.position.set((o.x + o.w / 2) * mm, 0.018 + k * 0.008, (o.y + o.h / 2) * mm)
         }))
         BRIDGES.forEach((o, i) => this._at(this._mesh(bridgeGeometry(i)), o).position.set((o.x + o.w / 2) * mm, 0, (o.y + o.h / 2) * mm))
-        for (const o of SIGHTS) this._at(this._mesh(this._shape(o.what, () => landmarkGeometry(o.what))), o).position.set((o.x + o.w / 2) * mm, 0, (o.y + o.h / 2) * mm)
+        for (const o of SIGHTS) this._at(this._mesh(this._shape(o.what, () => sightGeometry(o.what))), o).position.set((o.x + o.w / 2) * mm, 0, (o.y + o.h / 2) * mm)
         spread(disc(), flat('#b1c671'), 700, round(2, 4), 0.004)
         spread(disc(), flat('#9fb561'), 700, round(1.5, 3), 0.008)
         const even = (): [number, number, number] => {
@@ -462,12 +463,6 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
             m.renderOrder = 10
         }
         this._sides = BASES.map((_, side) => this._company(side))
-        const yellow = new UnlitMaterial({color: '#ffcf1a'})
-        this._rings = Array.from({length: 4 * WORKERS.tables}, () => {
-            const m = this._mesh(this._shape('under', () => new RingGeometry(0.62, 0.8, 36).rotateX(-Math.PI / 2) as any), this._root, yellow)
-            m.castShadow = m.receiveShadow = m.visible = false
-            return m
-        })
         // every building once, and light on each floor for the family there
         const built = new Map<string, number>()
         HOMES.forEach(({house}, id) => {
@@ -594,7 +589,7 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
             over.position.y = 0.1
             bulb.position.set(-1.08, BENCH_TOP, -0.32)
             return {
-                tv: this._mesh(this._shape('tv', tvGeometry), top), lies: [-0.4, 0.4].map(x => this._spot(top, x, 0, 0, 0.7)), making: this._computer(top), lamp, dropped: -9, pieces: 0,
+                all: bench, tv: this._mesh(this._shape('tv', tvGeometry), top), lies: [-0.4, 0.4].map(x => this._spot(top, x, 0, 0, 0.7)), making: this._computer(top), lamp, dropped: -9, pieces: 0,
                 // the pieces wait at both ends until they go in
                 loose: PIECES.map((p, i) => {
                     const m = this._mesh(this._shape(p, () => pieceGeometry(p)), top)
@@ -606,11 +601,11 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
         })
         return {root, rect: office, benches, cables: spots(cables, FLOOR, 1.1), tvs: spots(parts, FLOOR + 0.13), yard: spots(done, FLOOR + 0.13)}
     }
-    private _stand(side: number): StandShown {
+    private _stand(side: number, level: number): StandShown {
         const all = new Object3D(), planks = this._mesh(this._shape('planks', planksGeometry), all)
         this._root.add(all)
         planks.position.set(0, 0, 0.1)
-        return {all, planks, parts: standGeometries(side).map(p => this._mesh(p, all)), closed: this._mesh(this._shape('closed', closedGeometry), all), shelf: SHELF.map(x => this._spot(all, x * mm, STAND_TOP, 0.02, 0.78))}
+        return {all, level, planks, parts: standGeometries(side, level).map(p => this._mesh(p, all)), closed: this._mesh(this._shape('closed' + level, () => closedGeometry(level)), all), shelf: Array.from({length: SIZES.stand[level].shelves}, (_, i) => this._spot(all, SHELF[i % SHELF.length] * mm, STAND_TOP + Math.floor(i / SHELF.length) * BOARD, i < SHELF.length ? 0.02 : -0.16, 0.78))}
     }
 
     private get _camera() {
@@ -653,9 +648,9 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
         return {x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height}
     }
 
-    /** An office of yours is under a point of the page */
-    onOffice(clientX: number, clientY: number): boolean {
-        return this._sides[0].offices.some(o => this._on(o.rect, 1.2, clientX, clientY))
+    /** Which office of yours is under a point of the page, or -1 */
+    onOffice(clientX: number, clientY: number): number {
+        return this._sides[0].offices.findIndex(o => this._on(o.rect, 1.2, clientX, clientY))
     }
 
     /** Who, or whose house or table, is under a point of the page: a place in `npcs`, or -1 */
@@ -799,6 +794,11 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
         this._paperMaterial.color.copy(PAPER_NIGHT).lerp(PAPER, sunny)
         all.forEach((c, i) => this._drawCompany(g, c, this._sides[i], look, part, dt, dark))
         const under = [...this.selected].map(k => k === 'you' ? this._you : this._workers.get(k)).filter(f => f?.all.visible)
+        while (this._rings.length < under.length) {
+            const m = this._mesh(this._shape('under', () => new RingGeometry(0.62, 0.8, 36).rotateX(-Math.PI / 2) as any), this._root, this._yellow)
+            m.castShadow = m.receiveShadow = false
+            this._rings.push(m)
+        }
         this._rings.forEach((m, i) => {
             const at = under[i]?.all.position
             m.visible = !!at
@@ -874,7 +874,11 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
             if (!w || w.away) continue
             this._move(figure, w, part, dt, w.busy ? 'work' : undefined, w.holds?.what)
         }
-        while (o.stands.length < c.stands.length) o.stands.push(this._stand(c.side))
+        c.stands.forEach(({level}, k) => {
+            if (o.stands[k]?.level === level) return
+            o.stands[k]?.all.removeFromParent()
+            o.stands[k] = this._stand(c.side, level)
+        })
         o.stands.forEach(({all, parts, closed, planks, shelf}, k) => {
             const s = c.stands[k] as Stand | undefined
             all.visible = !!s && (mine || isSeen(g, s))
@@ -909,14 +913,15 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
         o.offices.forEach(({root, rect, tvs, yard, cables}, n) => {
             root.visible = n < c.offices.length && (!n ? found : mine || isFound(g, rect))
             if (!root.visible) return
-            const part_ = (k: 'parts' | 'done' | 'cables') => c.places[k].slice(n * PLACES[k].room, (n + 1) * PLACES[k].room)
+            const part_ = (k: 'parts' | 'done' | 'cables') => c.places[k].slice(n * MOST[k], (n + 1) * MOST[k])
             this._stack(tvs, part_('parts'), ROW.parts)
             this._stack(yard, part_('done'), ROW.done)
-            part_('cables').forEach((k, i) => this._put(cables[i], k))
+            this._stack(cables, part_('cables'), ROW.cables)
         })
         // on each table: a television that is taken apart, its pieces, and the computer they become
-        o.offices.flatMap(p => p.benches).slice(0, c.tables.length).forEach(({tv, lies, loose, making, lamp, dropped}, k) => {
+        o.offices.flatMap(p => p.benches).slice(0, c.tables.length).forEach(({all, tv, lies, loose, making, lamp, dropped}, k) => {
             const t = c.tables[k], {work: w, ready} = t, old = w?.flow === 'build', apart = old && w!.step === 0, pieces = piecesIn(t), who = crew.find(p => p.table === k), rests = (Object.entries(t.lies) as [ResourceId, number][]).flatMap(([what, n]) => Array.from({length: n}, () => what))
+            all.visible = k % MOST.tables < SIZES.office[c.offices[officeOf(k)].level].tables
             tv.visible = apart
             // goods that wait there for the others
             const joins = w?.flow === 'desktop' ? w.step < 2 ? ['tv', 'tv'].slice(w.step) : ['desktop'] : ready && ready !== 'computer' ? [ready] : rests

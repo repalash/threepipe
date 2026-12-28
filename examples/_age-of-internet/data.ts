@@ -33,12 +33,10 @@ type Table<K extends string, T> = Record<K, T>
 /** What somebody is doing, as far as their body is concerned */
 export type State = 'awake' | 'carrying' | 'resting' | 'asleep'
 /** What something does for everybody in a company */
-export interface Team {/** they work so many times as fast */ works?: number, /** they walk so many times as fast */ walks?: number, /** their stand is seen from so many times as far */ sees?: number, /** how good their cable is: with two cables in a house, people take the better one */ line?: number, /** everybody hears of them, once */ tells?: boolean}
+export interface Team {/** so many old televisions they carry at a time */ carries?: number, /** they walk so many times as fast */ walks?: number, /** their stand is seen from so many times as far */ sees?: number, /** how good their cable is: with two cables in a house, people take the better one */ line?: number, /** everybody hears of them, once */ tells?: boolean}
 /** What can be said of a resource, or of a whole type of them */
 export interface Traits {
     color?: string
-    /** What it is counted in, when that is not the name */
-    unit?: string
     /** Cash for a `pack` of it. Without a price nobody sells it */
     price?: number
     /** How many one gets for the price (1) */
@@ -82,7 +80,7 @@ export type TypeId = 'money' | 'food' | 'goods' | 'computers' | 'desktops' | 'cr
 export type Groups = TypeId | TypeId[]
 export const TYPES: Table<TypeId, Traits & {name: string, in?: Groups}> = {
     money: {name: 'Money', color: '#ffcf1a'},
-    food: {name: 'Food', color: '#c4372a', unit: 'meals', pack: 3, keeps: 3},
+    food: {name: 'Food', color: '#c4372a', pack: 3, keeps: 3},
     // everything one can make, use to make something else, or sell when it has a price
     goods: {name: 'Goods', color: '#6a4fa3'},
     computers: {name: 'Computers', in: 'goods', color: '#0b6b6e', price: 40, speeds: 2.5},
@@ -98,7 +96,7 @@ export const TYPES: Table<TypeId, Traits & {name: string, in?: Groups}> = {
     person: {name: 'Person', color: '#4f9a4a', personal: true},
 }
 /** The things themselves: these are what people own, hold and put down */
-export type ResourceId = 'cash' | 'apples' | 'computer' | 'desktop' | 'book' | 'ticket' | 'cake' | 'puzzles' | 'map' | 'piggy' | 'burger' | 'toycar' | 'socks' | 'fish' | 'paper' | 'plane' | 'clock' | 'tv' | 'cable' | 'shoes' | 'tools' | 'sign' | 'bikes' | 'posters' | 'fastCable' | 'fed' | 'energy'
+export type ResourceId = 'cash' | 'apples' | 'computer' | 'desktop' | 'book' | 'ticket' | 'cake' | 'puzzles' | 'map' | 'tv' | 'cable' | 'shoes' | 'cart' | 'sign' | 'bikes' | 'posters' | 'fastCable' | 'fed' | 'energy'
 export const RESOURCES: Table<ResourceId, Traits & {name: string, in: Groups, /** one of it, in a sentence */ one: string}> = {
     // the item, and the level of money that somebody has
     cash: {name: 'Cash', in: ['money', 'person'], one: 'cash', level: 'Money level'},
@@ -110,20 +108,11 @@ export const RESOURCES: Table<ResourceId, Traits & {name: string, in: Groups, /*
     book: {name: 'Book', in: 'crafts', one: 'a book'},
     puzzles: {name: 'Chess puzzles', in: 'crafts', one: 'chess puzzles', price: 8},
     map: {name: 'Star map', in: 'crafts', one: 'a star map', price: 14},
-    // what the companies in the city sell
-    piggy: {name: 'Piggy bank', in: 'crafts', one: 'a piggy bank', color: '#e79bb0'},
-    burger: {name: 'Burger', in: 'treats', one: 'a burger', color: '#c98a3a', price: 6},
-    toycar: {name: 'Toy car', in: 'crafts', one: 'a toy car', color: '#c4372a'},
-    socks: {name: 'Socks', in: 'crafts', one: 'a pair of socks', color: '#5a9e8f', price: 8},
-    fish: {name: 'Fish', in: 'crafts', one: 'a fish', color: '#7fa6b8', price: 9},
-    paper: {name: 'Newspaper', in: 'treats', one: 'a newspaper', color: '#efeadb', price: 4},
-    plane: {name: 'Paper plane', in: 'crafts', one: 'a paper plane', color: '#9ec3e6', price: 7},
-    clock: {name: 'Alarm clock', in: 'crafts', one: 'an alarm clock', color: '#e0a02e', price: 14},
     tv: {name: 'Old TV', in: 'computerParts', one: 'an old TV'},
     cable: {name: 'Cable', in: 'goods', one: 'a roll of cable', color: '#33434d'},
     shoes: {name: 'Good shoes', in: 'improvements', one: 'good shoes', price: 60, team: {walks: 1.25}, says: 'All of you walk faster.'},
-    tools: {name: 'Better tools', in: 'improvements', one: 'better tools', price: 80, team: {works: 1.3}, says: 'All of you work faster.'},
-    sign: {name: 'Bigger sign', in: 'improvements', one: 'a bigger sign', price: 50, team: {sees: 1.8}, says: 'People see your stand from much further away.'},
+    cart: {name: 'Handcart', in: 'improvements', one: 'a handcart', price: 80, team: {carries: 2}, says: 'Collectors bring two old TVs at a time.'},
+    sign: {name: 'Bigger sign', in: 'improvements', one: 'a bigger sign', price: 50, team: {sees: 2.2}, says: 'People see your stand from much further away.'},
     bikes: {name: 'Bicycles', in: 'improvements', one: 'bicycles', price: 140, from: 1, team: {walks: 1.4}, says: 'All of you get everywhere much faster.'},
     posters: {name: 'Posters', in: 'improvements', one: 'posters', price: 120, from: 1, team: {tells: true}, says: 'Everybody hears of your stand, wherever they live.'},
     fastCable: {name: 'Faster cable', in: 'improvements', one: 'faster cable', price: 250, from: 2, team: {line: 1}, says: 'Where two cables come into a house, people choose yours.'},
@@ -145,7 +134,7 @@ export type PlaceId = 'heap' | 'parts' | 'done' | 'cables'
 /** Somewhere that things lie, one in each of its spots */
 export interface Place {name: string, room: number, start?: Amounts}
 export const PLACES: Table<PlaceId, Place> = {
-    heap: {name: 'Scrap heaps', room: 200, start: {tv: 200}},
+    heap: {name: 'Scrap heaps', room: 400, start: {tv: 400}},
     // both on the floor of the office: what comes in at the back, and what is ready to go out at the front
     parts: {name: 'Office, at the back', room: 16, start: {tv: 8}},
     done: {name: 'Office, at the front', room: 12, start: {computer: 4}},
@@ -175,14 +164,6 @@ export const FLOWS = {
     film: craft('Shows films', {ticket: 2}, 14, 1, 8),
     bake: craft('Bakes cake', {cake: 2}, 14, 2, 8),
     grow: craft('Picks apples', {apples: 3}, 24, 2, 12),
-    save: craft('Paints a piggy bank', {piggy: 1}, 40, 4),
-    fry: craft('Fries burgers', {burger: 2}, 14, 2, 8),
-    toy: craft('Builds a toy car', {toycar: 1}, 44, 4),
-    knit: craft('Knits socks', {socks: 1}, 32, 3),
-    catch: craft('Smokes a fish', {fish: 1}, 34, 3),
-    print: craft('Prints newspapers', {paper: 2}, 12, 1, 8),
-    fold: craft('Folds a paper plane', {plane: 1}, 26, 2),
-    wind: craft('Winds up a clock', {clock: 1}, 60, 5),
     eat: {does: 'Eats', takes: {food: 1}, gives: {fed: 50}, steps: [step('eat', 2.5)], even: true} as Flow,
 }
 export type FlowId = keyof typeof FLOWS
@@ -205,17 +186,25 @@ export const ROLES: Table<RoleId, Role> = {
     seller: {name: 'Seller', does: ['raise', 'stock', 'tend'], says: 'Brings computers to a stand, and sells them there.'},
     layer: {name: 'Cable layer', does: ['connect', 'wire'], says: 'Makes cable from old TVs, and connects homes with it.', age: 2},
 }
-/** So many tables are in an office: the first one is yours. And so many work there from the start */
-export const WORKERS = {tables: 8, start: ['collector', 'builder', 'builder', 'seller'] as RoleId[]}
+/** Who works there from the start. How many there can be is up to the tables, and one of those is yours */
+export const WORKERS = {start: ['collector', 'builder', 'builder', 'seller'] as RoleId[]}
+/**
+ * How big a stand or an office is: at first, and after each time that you make it bigger. Only what holds more changes, nothing that is there moves.
+ * An office has `room` times what PLACES says, and a stand has so many `shelves`, and with a higher sign it is `seen` from so many times as far
+ */
+export const SIZES = {
+    stand: [{name: 'Stand', price: 0, shelves: 4, seen: 1}, {name: 'Big stand', price: 80, shelves: 8, seen: 1.5}, {name: 'Shop', price: 160, shelves: 12, seen: 2}],
+    office: [{name: 'Office', price: 0, tables: 8, room: 1}, {name: 'Big office', price: 200, tables: 12, room: 1.5}, {name: 'Headquarters', price: 300, tables: 16, room: 2}],
+}
 /** What a company can buy, beside improvements and the next age. The cash goes to the people around */
 export type GoodId = 'worker' | 'stand' | 'office'
 export const GOODS: Table<GoodId, {name: string, price: number, says: string}> = {
-    worker: {name: 'Worker', price: 50, says: 'Somebody without work starts here. You say what they shall be.'},
+    worker: {name: 'Worker', price: 50, says: 'A neighbour without work starts here, or somebody new moves to the area for it. You say what they shall be.'},
     stand: {name: 'Stand', price: 100, says: 'You choose the place. Each stand needs a seller.'},
     office: {name: 'Office', price: 300, says: 'You choose the place. It has tables for more workers, and room for more old TVs and computers.'},
 }
-/** So many computers fit on a stand, and in the arms of who brings them there */
-export const SHELVES = 4
+/** So many old televisions people throw on each scrap heap every night */
+export const THROWN = 16
 
 // ── people ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -226,8 +215,8 @@ export const PEOPLE: Table<KindId, {name: string, control: 'you' | 'plan', owns:
     npc1: {name: 'NPC1', control: 'plan', owns: {cash: 60, apples: 3, fed: 50, energy: 90}},
     npc2: {name: 'NPC2', control: 'plan', owns: {cash: 60, apples: 3, fed: 50, energy: 90}},
 }
-/** To sit in a garden, to see a neighbour, to look at your stand once more, or without a goal */
-export type ErrandId = 'garden' | 'treat' | 'visit' | 'stand' | 'roam' | 'seek'
+/** To sit in a garden, to see a neighbour, to look at something big, to look at your stand once more, or without a goal */
+export type ErrandId = 'garden' | 'treat' | 'visit' | 'sight' | 'stand' | 'roam' | 'seek'
 /** The plan of a day, in hours: everybody has the same one, with other hours in it. After midnight it goes on: 26 is two at night */
 export interface Life {wakes: number, /** from when until when they are out */ out: [number, number][], dinner: number, /** after dinner: works on, or not */ evening: 'works' | 'rests', sleeps: number, /** why they go out when there is nothing to buy, one after the other */ goes: ErrandId[]}
 /** What everybody wants to buy from a company: the first that they do not have yet */
@@ -264,28 +253,31 @@ export const TRADES: Table<TradeId, Trade> = {
     mapper: {kind: 'npc1', many: 10, craft: 'draw', seat: 'sits', owns: {map: 1}},
     cinema: {kind: 'npc1', many: 0, craft: 'film', runs: 'cinema', seat: 'stands', out: [[10, 13]], owns: {ticket: 6}},
     cafe: {kind: 'npc1', many: 0, craft: 'bake', runs: 'cafe', seat: 'stands', out: [[14, 17]], owns: {cake: 6}},
-    // who buys and sells for a company in the city. What they make is in FIRMS
-    firm: {kind: 'npc1', many: 0, seat: 'stands', out: [[9.5, 11.5], [13, 15], [16, 17.5]], owns: {cash: 420}},
+    // who does the shopping for a company in the city
+    firm: {kind: 'npc1', many: 0, seat: 'sits', out: [[8.5, 17.5]]},
     none: {kind: 'npc2', many: 8, seat: 'sits', out: [[9, 12.5], [13, 17.5]], goes: ['seek', 'seek', 'garden', 'seek', 'treat']},
 }
-/** The companies in the city: one on each plot with its number. They want several computers, and each of them has something big on its roof */
-export interface Firm {name: string, craft: FlowId, floors: number, /** so many computers they want */ wants: number, colors: [wall: string, roof: string], says: string}
+/** The companies: one on each plot with its letter. They are customers like everybody else, but want several computers. Most have something big on the roof, and some are a building of their own */
+export interface Firm {letter: string, name: string, /** so many computers they want */ wants: number, says: string, floors: number, colors: [wall: string, roof: string], model?: 'school' | 'fuel' | 'works', /** how big it is (m) */ w?: number, h?: number}
 export const FIRMS: Firm[] = [
-    {name: 'Banana Bank', craft: 'save', floors: 5, wants: 6, colors: ['#f1e3a6', '#d9a62b'], says: 'Your money ripens with us. But we count it by hand.'},
-    {name: 'Burger Bling', craft: 'fry', floors: 2, wants: 4, colors: ['#e9b7a0', '#b5452c'], says: 'Gold on every burger! Only the bills are a mess.'},
-    {name: 'Moose Motors', craft: 'toy', floors: 3, wants: 5, colors: ['#c9d2d8', '#4f5f6b'], says: 'Big cars for big noses. We draw every one on paper.'},
-    {name: 'The Sock Exchange', craft: 'knit', floors: 7, wants: 6, colors: ['#cfe0d6', '#3f7f6d'], says: 'We trade left ones for right ones. Who has which? Nobody knows.'},
-    {name: 'Fish & Ships', craft: 'catch', floors: 3, wants: 4, colors: ['#bcd6e2', '#2f6f93'], says: 'We ship fish, and fish for ships. We keep losing the list.'},
-    {name: 'The Daily Gossip', craft: 'print', floors: 4, wants: 5, colors: ['#ece6d6', '#5d5446'], says: 'All the news that is none of your business. Typed twice, with mistakes.'},
-    {name: 'Cloud Nine Airlines', craft: 'fold', floors: 6, wants: 6, colors: ['#dbe7f4', '#5a6fc0'], says: 'We never land late. We do not know when we take off either.'},
-    {name: 'Rock Around the Clock', craft: 'wind', floors: 4, wants: 4, colors: ['#e3cfe0', '#7d5299'], says: 'We open at one, two, three o’clock. Somebody should write that down.'},
+    {letter: '1', name: 'Banana Bank', floors: 5, wants: 6, colors: ['#f1e3a6', '#d9a62b'], says: 'Your money ripens with us. But we count it by hand.'},
+    {letter: '2', name: 'Burger Bling', floors: 2, wants: 4, colors: ['#e9b7a0', '#b5452c'], says: 'Gold on every burger! Only the bills are a mess.'},
+    {letter: '3', name: 'Moose Motors', floors: 3, wants: 5, colors: ['#c9d2d8', '#4f5f6b'], says: 'Big cars for big noses. We draw every one on paper.'},
+    {letter: '4', name: 'The Sock Exchange', floors: 7, wants: 6, colors: ['#cfe0d6', '#3f7f6d'], says: 'We trade left ones for right ones. Who has which? Nobody knows.'},
+    {letter: '5', name: 'Fish & Ships', floors: 3, wants: 4, colors: ['#bcd6e2', '#2f6f93'], says: 'We ship fish, and fish for ships. We keep losing the list.'},
+    {letter: '6', name: 'The Daily Gossip', floors: 4, wants: 5, colors: ['#ece6d6', '#5d5446'], says: 'All the news that is none of your business. Typed twice, with mistakes.'},
+    {letter: '7', name: 'Cloud Nine Airlines', floors: 6, wants: 6, colors: ['#dbe7f4', '#5a6fc0'], says: 'We never land late. We do not know when we take off either.'},
+    {letter: '8', name: 'Rock Around the Clock', floors: 4, wants: 4, colors: ['#e3cfe0', '#7d5299'], says: 'We open at one, two, three o’clock. Somebody should write that down.'},
+    {letter: 'A', name: 'School of Hard Clocks', floors: 2, wants: 6, colors: ['#b0583f', '#fffdf5'], model: 'school', w: 14, h: 7, says: 'Two hundred children, and one typewriter.'},
+    {letter: 'E', name: 'Fill Harmonic', floors: 1, wants: 2, colors: ['#fffdf5', '#c4372a'], model: 'fuel', says: 'Petrol and violin music. We never know how much is left of either.'},
+    {letter: 'X', name: 'Widget Works', floors: 2, wants: 5, colors: ['#c9bfa8', '#5a6fc0'], model: 'works', w: 14, h: 9, says: 'We make widgets. Please do not ask how many.'},
 ]
 /** The hours that people keep. Everybody has one of these, a little earlier or later */
 export const LIVES: Life[] = [
-    {wakes: 7, out: [[9.5, 13], [14.5, 17.5]], dinner: 18, evening: 'works', sleeps: 22.5, goes: ['treat', 'garden', 'treat', 'visit']},
-    {wakes: 5.5, out: [[9, 12], [13.5, 17]], dinner: 17.5, evening: 'rests', sleeps: 21.5, goes: ['garden', 'treat', 'visit', 'treat', 'roam']},
-    {wakes: 8, out: [[10, 13.5], [15, 18]], dinner: 18.5, evening: 'rests', sleeps: 23, goes: ['treat', 'visit', 'garden']},
-    {wakes: 9, out: [[11, 14.5], [15.5, 18.5]], dinner: 19, evening: 'works', sleeps: 24, goes: ['garden', 'treat', 'roam', 'treat', 'visit']},
+    {wakes: 7, out: [[9.5, 13], [14.5, 17.5]], dinner: 18, evening: 'works', sleeps: 22.5, goes: ['treat', 'sight', 'garden', 'treat', 'visit']},
+    {wakes: 5.5, out: [[9, 12], [13.5, 17]], dinner: 17.5, evening: 'rests', sleeps: 21.5, goes: ['garden', 'treat', 'sight', 'visit', 'treat']},
+    {wakes: 8, out: [[10, 13.5], [15, 18]], dinner: 18.5, evening: 'rests', sleeps: 23, goes: ['treat', 'sight', 'visit', 'garden']},
+    {wakes: 9, out: [[11, 14.5], [15.5, 18.5]], dinner: 19, evening: 'works', sleeps: 24, goes: ['garden', 'sight', 'treat', 'visit', 'treat']},
 ]
 /** How good the other company is. It has the same rules as you, and gets nothing for free: it looks after things more or less often, and hires more or fewer people */
 export type LevelId = 'alone' | 'easy' | 'normal' | 'hard'
@@ -293,52 +285,56 @@ export interface Level {name: string, says: string, /** so many seconds between 
 export const LEVELS: Table<LevelId, Level> = {
     alone: {name: 'Nobody', says: 'You have the field for yourself. Take all the time you want.', every: 0, workers: 0, stands: 0, offices: 1, spare: 0, from: 0},
     easy: {name: 'Easy', says: 'They take their time. Good for your first game.', every: 90, workers: 4, stands: 1, offices: 1, spare: 150, from: 4},
-    normal: {name: 'Normal', says: 'They work about as well as you do. It will be close.', every: 45, workers: 9, stands: 3, offices: 2, spare: 60, from: 2},
-    hard: {name: 'Hard', says: 'They waste no time, and hire everybody they can get.', every: 20, workers: 13, stands: 4, offices: 2, spare: 0, from: 0},
+    normal: {name: 'Normal', says: 'They work about as well as you do. It will be close.', every: 45, workers: 11, stands: 3, offices: 2, spare: 60, from: 2},
+    hard: {name: 'Hard', says: 'They waste no time, and hire everybody they can get.', every: 20, workers: 20, stands: 4, offices: 2, spare: 0, from: 0},
 }
 /** What the other company is called, one of these */
 export const COMPANIES = ['Pear', 'Zerocks', 'Yahey', 'Macrosoft']
+/** Who moves to the area for work, one after the other. After the last one the first name comes again */
+export const NEWCOMERS = ('Ajay Birgit Chidi Dolores Enzo Freya Gustavo Hedwig Ibrahim Joanna Kofi Lucia Marek Noor Ophelia Pavel Queenie Ricardo Saskia Tomoko Ulrike Vidya Winona Ximena Yannick Zora ' +
+    'Achim Bettina Cosimo Dagny Edwin Farida Georg Haruka Isidro Judith Konrad Lorna Mateo Nellie Olaf Priya Rufus Sunita Tobias Ursel Valentin Wilfred Yvette Zoltan').split(' ')
 export const NAMES = ('Rosa Omar Kenji Ada Bela Carlo Dina Emil Fatma Goran Hana Ivan Jana Karim Lena Milo Nadia Oskar Paula Quinn Rahel Sami Tara Udo Vera Wanda Xaver Yara Zeno Alma Bruno Clara Dario Elif Felix Greta Hugo Ines Jonas Kira ' +
     'Luca Mona Nils Olga Petra Ravi Sofia Timo Ulla Viktor Agnes Boris Cleo Dora Edgar Frida Gino Holly Igor Judy Kasper Lola Manu Nora Otto Pippa Quentin Rita Silas Thea Ugo Vito Wilma Xenia Yusuf Zola Anton Beryl Cyril Daisy Ezra Flora Gus Hilda Ike Jolanda Kurt Leni Moritz Nell').split(' ')
 
 // ── the field ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /**
- * The whole field from above, a letter for each plot. Your suburb is on the left bank, the one of the other company on the right, and between the two
- * rivers lies the city. Yours is the lot at the top left: L is open ground, Y your garage, O your office beside it, and W the house of those who work
- * for you from the start. The same letters in small are the lot of the other company.
+ * The whole field from above, a letter for each plot. Each building is yours, a home, a customer, or somewhere that people go to in their free time:
+ * where many of them walk past a stand sells more. Change it as you like, paths and everything else follow.
  *
- * H a house, B a block of flats, D a high one. A number is a company, a place in FIRMS. P a garden with a pond, F one with flowers, M a cinema, C a
- * café. T is a scrap heap. R is a river, and Q a river with a bridge. The letters of LANDMARKS are something to look at. A dot is trees, and _ is open:
- * there is room for an office. Change it as you like: paths and everything else follow
+ * - The left bank is your suburb, the right one that of the other company. Homes, a café and a cinema on the way to the bridges, shops beside them, and
+ *   the observatory in the corner that is the furthest from the light of the city
+ * - Between the two rivers lies the city. Two streets go through it from bridge to bridge. In the north are the companies, in the middle a square with the
+ *   statue, the stadium and a park, and in the south the factory, the radio tower and what others throw away
+ *
+ * L is open ground of your own, Y your garage, O your office beside it, and W the house of those who work for you from the start: small letters are the lot
+ * of the other company. H a house, B a block of flats, D a high one. The companies have the letters in FIRMS. P a garden with a pond, F one with flowers, M a
+ * cinema, C a café, and what is in SIGHTS_THERE. T is a scrap heap. R is a river, and Q a river with a bridge. A dot is trees, and _ is open: there is room
+ * for an office
  */
 export const PLAN = [
-    '_...P_RKB1.URH..._',
-    'LWL__.R2_FE3RA_P_.',
-    'LYO.H.R__DK.R._.H_',
-    'LTL._.Q.C_M_Q._.T_',
-    '..F.CAR4K5_AR.C.E.',
-    '._.B..R_Z_6_RK_._B',
-    'H..__TR7_SK8R_...V',
-    '.VEH..RE_P__R.lwl.',
-    '_..._.Q_DC_.Q_lyo.',
-    '.M._.GRK._N_RHltl_',
-    '..__H.R_A.K_R..F.M',
-    '..X...R_T__XR._H.G',
+    '__.P._RB1.3UR._..H',
+    'LWL_._R2.F._R_._P_',
+    'LYO.H.R._D.4R._.H_',
+    'LTL._KQ5C_M6QK_.T_',
+    '..F.C.R._Z._R.C.._',
+    '._.B._R7_S_8R__._B',
+    'H.__.TR._P_.R_....',
+    '.__H._RD_C_AR_lwl.',
+    '_..M._QE_._KQ_lyo.',
+    '.H._._R_._._RHltl_',
+    '._..__RX.N.TR..F.M',
+    'G.._._R_._._R._H._',
 ]
-/** Something to look at, and to find one's way by. Nobody lives there */
-export type LandmarkId = 'wheel' | 'stadium' | 'mast' | 'statue' | 'tank' | 'dome' | 'shops' | 'fuel' | 'school' | 'works'
-export const LANDMARKS: Table<LandmarkId, {letter: string, name: string, /** how big it is (m) */ w: number, h: number}> = {
+/** Where people go for a walk, beside the gardens. One can see them from far away */
+export type SightId = 'wheel' | 'stadium' | 'mast' | 'statue' | 'dome' | 'shops'
+export const SIGHTS_THERE: Table<SightId, {letter: string, name: string, /** how big it is (m) */ w: number, h: number}> = {
     wheel: {letter: 'U', name: 'the Big Wheel', w: 12, h: 5},
     stadium: {letter: 'S', name: 'the stadium of the Flying Floppies', w: 16, h: 12},
-    mast: {letter: 'N', name: 'Radio Tower, 100 metres of noise', w: 6, h: 6},
+    mast: {letter: 'N', name: 'the radio tower', w: 6, h: 6},
     statue: {letter: 'Z', name: 'the Statue of the Unknown Nerd', w: 5, h: 5},
-    tank: {letter: 'V', name: 'the water tower', w: 5, h: 5},
     dome: {letter: 'G', name: 'the observatory', w: 10, h: 9},
-    shops: {letter: 'K', name: 'a row of shops that are about to open', w: 14, h: 6},
-    fuel: {letter: 'E', name: 'the petrol station Fill Harmonic', w: 11, h: 8},
-    school: {letter: 'A', name: 'the School of Hard Clocks', w: 14, h: 7},
-    works: {letter: 'X', name: 'a factory. Nobody knows what it makes', w: 14, h: 9},
+    shops: {letter: 'K', name: 'a row of shops', w: 14, h: 6},
 }
 /** You see only what is near you and your people: so far (m). What you have seen stays on the field; without `on` all of it is there from the start */
 export const VIEW = {on: true, far: 16}
@@ -349,8 +345,8 @@ export const BUILDINGS: Table<BuildingId, Building> = {
     house: {name: 'House', letter: 'H', floors: 1, family: 3, w: 7, h: 5},
     block: {name: 'Block of flats', letter: 'B', floors: 4, family: 2, w: 9, h: 6},
     tower: {name: 'High-rise', letter: 'D', floors: 6, family: 1, w: 9, h: 7},
-    // the letters are the numbers of FIRMS. One of them does the shopping
-    firm: {name: 'Company', letter: '12345678', floors: 1, family: 1, w: 11, h: 8},
+    // one of them does the shopping. How big it is is in FIRMS
+    firm: {name: 'Company', letter: FIRMS.map(o => o.letter).join(''), floors: 1, family: 1, w: 11, h: 8},
     quarters: {name: 'House of your workers', letter: 'W', floors: 1, family: 3, w: 7, h: 5},
 }
 /** So many can work before one building */
@@ -414,8 +410,8 @@ export function peopleOf(plan: string[]): NpcData[] {
     })
     return homes.map((home, i) => {
         const trade = of[i]!, late = (i * 7 % 5 - 2) / 4, l = LIVES[i * 3 % LIVES.length], life = {...l, wakes: l.wakes + late, dinner: l.dinner + late, sleeps: l.sleeps + late, goes: TRADES[trade].goes ?? l.goes, out: (TRADES[trade].turns ? [TRADES[trade].out![of.slice(0, i).filter(t => t === trade).length % TRADES[trade].out!.length]] : TRADES[trade].out ?? l.out).map(([a, b]) => [a + late, b + late] as [number, number])}
-        const firm = trade === 'firm' ? Number(home.house.what) - 1 : undefined, {craft: makes, wants, name} = FIRMS[firm ?? 0]
-        if (firm !== undefined) return {...TRADES.firm, ...home, name, trade, firm, craft: makes, wants, life: {...life, out: TRADES.firm.out!}}
+        const firm = trade === 'firm' ? FIRMS.findIndex(o => o.letter === home.house.what) : undefined, {wants, name} = FIRMS[firm ?? 0]
+        if (firm !== undefined) return {...TRADES.firm, ...home, name, trade, firm, wants, life: {...life, out: TRADES.firm.out!}, owns: {cash: wants * TYPES.desktops.price!}}
         return {...TRADES[trade], ...home, name: NAMES[i % NAMES.length], trade, life, place: places[i], owns: {cash: 90 + i * 23 % 80, ...TRADES[trade].owns}}
     })
 }
@@ -431,4 +427,4 @@ export const AGES: Age[] = [
     {name: 'Network Age', costs: {cash: 1400}, news: 'Now you can have cable layers, who connect homes. Select one and tap a home, and they go there first. Who has a desktop there is online, and pays you every morning. And work goes faster again.', speeds: 3, year: 1995},
 ]
 /** Somebody is online with a desktop in a home that is connected. For that they pay so much cash each day at this hour. With so many online you have won */
-export const ONLINE = {pays: 4, at: 8, wins: 30, /** pieces of the way with one roll of cable */ roll: 3}
+export const ONLINE = {pays: 4, at: 8, wins: 50, /** pieces of the way with one roll of cable */ roll: 3}
