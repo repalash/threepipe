@@ -1,7 +1,7 @@
 import {captureLayers} from './layers.js'
 import {stages, studioMotion, studios} from './studios.js'
 import {courtyardMotion} from './courtyard.js'
-import {environmentUrl, setUrl} from './assets.js'
+import {environmentUrl, setUrl, shapesEnvironmentUrl} from './assets.js'
 import {loadThreepipeWebgi} from '../load-scripts.js'
 
 // The same threepipe + WebGI build used by the live examples in the plugin docs.
@@ -383,14 +383,15 @@ export async function createViewer(canvas) {
         const name = url.split('/').pop().replace('.glb', '')
         const room = name === 'courtyard'
         // A reflection map for the metallic catalog assets. Keep it out of the initial courtyard download.
-        if (!room && !studio) {
-            studio = viewer.import(environmentUrl)
-                .catch(error => console.warn('Could not load studio lighting', error))
+        const lighting = name === 'shapes' ? shapesEnvironmentUrl : environmentUrl
+        if (!room && studio?.url !== lighting) {
+            studio = {url: lighting, map: viewer.import(lighting)
+                .catch(error => console.warn('Could not load studio lighting', error))}
         }
         // The models are meshopt-compressed. GLTFLoader2 reads window.MeshoptDecoder when it parses, so wait for the
         // decoder the plugin started loading with the viewer.
         await viewer.getPlugin(GLTFMeshOptDecodePlugin).initialize()
-        const [next, environment, set] = await Promise.all([viewer.import(url), room ? null : studio,
+        const [next, environment, set] = await Promise.all([viewer.import(url), room ? null : studio.map,
             room ? null : viewer.import(setUrl(name))])
         if (disposed || id !== revision) {
             next?.dispose()

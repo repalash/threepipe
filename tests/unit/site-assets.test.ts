@@ -13,10 +13,10 @@ const root = resolve(import.meta.dirname, '../..')
 const read = (file: string) => readFileSync(resolve(root, file), 'utf8')
 const folderOf = (url: string) => /files\.threepipe\.org\/a\/([0-9a-f]{16})\//.exec(url)?.[1]
 
-const names = ['courtyard', 'lamp', 'coupe', 'pagoda', 'olive', 'copper']
+const names = ['courtyard', 'lamp', 'coupe', 'pagoda', 'olive', 'copper', 'shapes', 'watch']
 const known = new Set([
     assets.studio, assets.renderPosters, assets.modelPosters, assets.thumbnails, assets.shots, assets.editorShot, assets.models, assets.sets,
-    ...names.map(assets.sourceModelUrl),
+    ...names.map(assets.sourceModelUrl), assets.shapesEnvironmentUrl,
 ].map(folderOf))
 
 describe('site asset URLs', () => {

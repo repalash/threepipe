@@ -13,10 +13,28 @@ import {features} from './features.js'
 const assets = Object.fromEntries(Object.entries(studios).map(([key, studio]) => [key, studio.name]))
 const values = ref(Object.fromEntries(Object.entries(studios).map(([key, studio]) => [key, studio.value])))
 const selected = ref('courtyard')
+const wanted = ref('courtyard') // the pressed button: selected follows once its preview can be shown
 onMounted(() => {
     const name = new URLSearchParams(location.search).get('model')
-    if (Object.hasOwn(studios, name)) selected.value = name
+    if (Object.hasOwn(studios, name)) selected.value = wanted.value = name
 })
+// The previews of the other scenes, downloaded once each: a model takes seconds to load, and without its preview the
+// stage would be empty meanwhile.
+const previews = new Map()
+function loadPreview(name) {
+    if (!previews.has(name)) {
+        const image = new Image()
+        image.src = posterUrl(name, matchMedia('(min-width:761px)').matches)
+        previews.set(name, image.decode().catch(() => previews.delete(name)))
+    }
+    return previews.get(name)
+}
+async function choose(name) {
+    wanted.value = name
+    // The scene on the page stays until then, but not for ever on a bad connection.
+    await Promise.race([loadPreview(name), new Promise(resolve => setTimeout(resolve, 5000))])
+    if (wanted.value === name) selected.value = name
+}
 const stage = ref(null)
 const dock = ref(null)
 const shooting = ref(false)
@@ -55,6 +73,14 @@ function closeLayers() {
     })
 }
 const ready = computed(() => status.value === 'ready')
+// The last frame of the previous scene stays on the canvas until the new scene's preview covers it.
+const covered = ref(true)
+watch(selected, () => { covered.value = false })
+const stopPreviews = watch(ready, async loaded => {
+    if (!loaded || navigator.connection?.saveData) return
+    nextTick(() => stopPreviews())
+    for (const name of Object.keys(studios)) await loadPreview(name) // one by one, after the first scene
+})
 const time = computed({
     get: () => values.value[selected.value],
     set: value => { values.value[selected.value] = value },
@@ -66,7 +92,11 @@ const reading = computed(() => {
         return Math.floor(minutes / 60) + ':' + String(minutes % 60).padStart(2, '0')
     }
     if (selected.value === 'coupe') return Math.round((time.value - 0.5) * 40) + '°'
-    if (selected.value === 'copper') return time.value.toFixed(2)
+    if (control.value === 'Roughness') return time.value.toFixed(2)
+    if (selected.value === 'watch') {
+        const minutes = Math.floor(time.value * 720) % 720
+        return (Math.floor(minutes / 60) || 12) + ':' + String(minutes % 60).padStart(2, '0')
+    }
     return Math.round(time.value * 100) + '%'
 })
 const compare = ref(false)
@@ -118,8 +148,13 @@ function steer(event) {
     time.value = Math.max(0, Math.min(1, Math.round((event.clientX - box.left) / box.width * 100) / 100))
 }
 function tap(event) {
-    if (selected.value !== 'lamp' || running.value || !ready.value || !press ||
+    if (!['lamp', 'watch'].includes(selected.value) || running.value || !ready.value || !press ||
         event.pointerId !== press.pointerId || Math.hypot(press.clientX - event.clientX, press.clientY - event.clientY) > 6) return
+    if (selected.value === 'watch') {
+        const now = new Date()
+        time.value = (now.getHours() % 12 * 3600 + now.getMinutes() * 60 + now.getSeconds()) / 43200
+        return
+    }
     if (time.value) brightness = time.value
     time.value = time.value ? 0 : brightness
 }
@@ -211,16 +246,16 @@ async function copy(event) {
             <div v-if="shooting" class="viewport" :class="selected">
               <picture>
                 <source media="(min-width:761px)" :srcset="posterUrl(selected, true)">
-                <img :src="preview" :alt="assets[selected]" fetchpriority="high">
+                <img :src="preview" :alt="assets[selected]" fetchpriority="high" decoding="sync">
               </picture>
             </div>
             <Teleport :to="dock || 'body'" :disabled="!shooting">
             <div class="viewport" :class="selected" @pointermove="steer" @pointerdown="press = $event" @pointerup="tap" @pointercancel="press = null">
-              <canvas ref="canvas" :class="{ready}" :aria-label="selected === 'courtyard' ? 'Move to steer sunlight, tap for wind or drag to orbit' : 'Drag to rotate ' + assets[selected]"></canvas>
+              <canvas ref="canvas" :class="{ready, kept: !covered}" :aria-label="selected === 'courtyard' ? 'Move to steer sunlight, tap for wind or drag to orbit' : 'Drag to rotate ' + assets[selected]"></canvas>
               <Transition name="poster">
                 <picture v-if="!ready" :key="selected">
                   <source media="(min-width:761px)" :srcset="posterUrl(selected, true)">
-                  <img :src="preview" :alt="assets[selected]" fetchpriority="high">
+                  <img @load="covered = true" :src="preview" :alt="assets[selected]" fetchpriority="high" decoding="sync">
                 </picture>
               </Transition>
               <div v-if="comparing" class="compare" :style="{'--position': split + '%'}">
@@ -234,7 +269,7 @@ async function copy(event) {
             </div>
             </Teleport>
             <div class="subjects" role="group" aria-label="3D model">
-              <button v-for="(name, id) in assets" :key="id" :class="id" :aria-pressed="selected === id" :disabled="running" :title="name" @click="selected = id">
+              <button v-for="(name, id) in assets" :key="id" :class="id" :aria-pressed="wanted === id" :disabled="running" :title="name" @pointerenter="loadPreview(id)" @click="choose(id)">
                 <img :src="thumbnails + id + '.webp'" alt="" width="64" height="64" decoding="async">
                 <span>{{ name }}</span>
               </button>
@@ -255,7 +290,7 @@ async function copy(event) {
                     <circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="2"/><path d="M2 11Q12 8 22 11M12 14v8M12 2v3"/>
                   </svg>
                   <span v-else>{{ control }}</span>
-                  <input v-model.number="time" :aria-label="control" :aria-valuetext="reading" @input="stopCycle" @pointerdown="stopCycle" :disabled="running || !ready" type="range" :min="selected === 'copper' ? .04 : 0" max="1" step=".01">
+                  <input v-model.number="time" :aria-label="control" :aria-valuetext="reading" @input="stopCycle" @pointerdown="stopCycle" :disabled="running || !ready" type="range" :min="control === 'Roughness' ? .04 : 0" :max="selected === 'watch' ? .999 : 1" :step="selected === 'watch' ? 'any' : .01">
                   <output>{{ reading }}</output>
                 </div>
                 <button ref="layerButton" class="layers" :disabled="running || !ready" title="Inspect rendering layers" aria-label="Inspect rendering layers" @click="inspecting = true">

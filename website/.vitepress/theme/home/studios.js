@@ -5,6 +5,8 @@ export const studios = {
     coupe: {name: 'Silver coupe', control: 'Steering', value: 0.27, backdrop: '#aebed0', hint: 'Move to steer · Tap for headlights'},
     pagoda: {name: 'Pagoda', control: 'Dusk', value: 0.8, backdrop: '#142846', hint: 'Play the sunset · Tap for ripples'},
     copper: {name: 'Copper', control: 'Roughness', value: 0.2, backdrop: '#c35628', hint: 'Move the softbox · Drag to orbit'},
+    shapes: {name: 'Chrome shapes', control: 'Roughness', value: 0.08, backdrop: '#a593d3', hint: 'Hover or tap a shape to light it'},
+    watch: {name: 'Watch', control: 'Time', value: 0.848, backdrop: '#0d3f32', hint: 'Set the time · Tap for the time now'},
     olive: {name: 'Olive tree', control: 'Gust', value: 0.46, backdrop: '#b2b18a', hint: 'Brush the leaves · Tap for a gust'},
 }
 
@@ -38,6 +40,14 @@ export const stages = {
         view: [0.17, 0.26, 1], look: [0, 0.14, 0], frame: [0.62, 0.5], floor: {color: 0x8a3c18, opacity: 0.6, roughness: 0.4, fade: [0.4, 1.7]}, sun: [-4, 1.44, -2.08], frustum: 1.1, sunColor: 0xffc78a, sunIntensity: 17, sky: 0.05, environment: 0.3,
         gloss: {'Honey travertine': 0.3},
     },
+    shapes: {
+        view: [0.12, 0.2, 1], look: [0.05, 0.86, 0], frame: [3.2, 2.5], floor: {color: 0x8a76c2, opacity: 0.55, roughness: 0.3, fade: [2.6, 9]}, sun: [3.6, 6, 4.4], frustum: 5.4, sunColor: 0xfff0e0, sunIntensity: 2.6, sky: 0.2, environment: 0.7,
+        gloss: {},
+    },
+    watch: {
+        view: [0.2, 0.15, 1], look: [0, 0.2, 0], frame: [1, 0.7], floor: {color: 0x0b3a2e, opacity: 0.7, roughness: 0.25, fade: [0.9, 3.8]}, sun: [-1.7, 3, 2.6], frustum: 2.3, sunColor: 0xfff2dd, sunIntensity: 2.6, sky: 0.15, environment: 0.6,
+        gloss: {},
+    },
     olive: {
         view: [0.24, 0.17, 1], look: [-0.06, 0.52, 0], frame: [1.5, 1.32], floor: {color: 0x9aa382, opacity: 0.5, roughness: 0.5, fade: [1, 4.4]}, sun: [2.5, 4.8, -4], frustum: 2.8, sunColor: 0xffd9a6, sunIntensity: 9, sky: 0.2, environment: 0.32,
         gloss: {'Shell limestone': 0.3},
@@ -45,11 +55,11 @@ export const stages = {
 }
 
 export function studioMotion(name, canvas, model, viewer, sky, sun, water) {
-    const {SpotLight2, Vector3, Quaternion} = window.threepipe
+    const {SpotLight2, Vector2, Vector3, Quaternion, Raycaster} = window.threepipe
     const {scene} = viewer
     const stage = stages[name]
     const lamp = name === 'lamp', coupe = name === 'coupe', pagoda = name === 'pagoda'
-    const olive = name === 'olive', copper = name === 'copper'
+    const olive = name === 'olive', copper = name === 'copper', shapes = name === 'shapes', watch = name === 'watch'
     const listeners = new AbortController()
     const options = {signal: listeners.signal, passive: true}
     const wheels = [], branches = [], lights = []
@@ -61,6 +71,32 @@ export function studioMotion(name, canvas, model, viewer, sky, sun, water) {
     const lanterns = pagoda ? ['Paper', 'Shoji1', 'Shoji2', 'Silk'].map(id => model.getObjectByName(id).material) : []
     let paused = !viewer.enabled, pressed, lit = true, gust = 0, velocity = 0, sweep = 0, aim = 0, ripple = 0
     let last = studios[name].value
+    // The colours that the shapes glow in, on their set and in each other
+    const glows = shapes ? [['Sphere', 0x4444ff], ['Cylinder', 0xff4444]].map(([id, color]) => {
+        const part = model.getObjectByName(id)
+        part.material.emissive.set(color)
+        part.material.emissiveIntensity = 0
+        return {part, level: 0, lit: false}
+    }) : []
+    let hovered
+    // Turns clockwise from 12, and those of each hand in the file: its hands are at 10:07:36
+    const hands = watch ? [['Hour', 0.8458], ['Minute', 0.1221], ['Second', 0.5987]].map(([id, rest]) => ({part: model.getObjectByName(id), rest})) : []
+    let clock = last, seconds = last * 720 % 1
+    /** The shorter way round from one turn to another, -0.5 to 0.5 */
+    const around = (from, to) => ((to - from) % 1 + 1.5) % 1 - 0.5
+    function setHands() {
+        [clock, clock * 12, seconds].forEach((turns, i) => {
+            hands[i].part.rotation.set(0, (hands[i].rest - turns) * 2 * Math.PI, 0)
+        })
+        viewer.renderManager.resetShadows()
+    }
+    const raycaster = new Raycaster(), pointer = new Vector2()
+    function shapeAt(e) {
+        const box = canvas.getBoundingClientRect()
+        pointer.set(2 * (e.clientX - box.left) / box.width - 1, 1 - 2 * (e.clientY - box.top) / box.height)
+        raycaster.setFromCamera(pointer, scene.mainCamera)
+        return glows.find(({part}) => raycaster.intersectObject(part, false).length)
+    }
 
     model.traverse(part => {
         if (!part.isMesh) return
@@ -154,6 +190,12 @@ export function studioMotion(name, canvas, model, viewer, sky, sun, water) {
             model.traverse(({material}) => {
                 if (material?.name === 'Hammered rose copper') material.roughness = value
             })
+        } else if (shapes) {
+            for (const {part} of glows) part.material.roughness = value
+        } else if (watch && (paused || clock === last && last === value)) {
+            clock = value
+            seconds = value * 720 % 1
+            setHands()
         } else if (olive && last !== value && !paused) velocity = 4 * value
         last = value
     }
@@ -167,6 +209,12 @@ export function studioMotion(name, canvas, model, viewer, sky, sun, water) {
             lit = !lit
             headlights()
         }
+        if (shapes) {
+            const shape = shapeAt(e)
+            if (shape) shape.lit = !shape.lit
+            if (e.pointerType === 'touch') hovered = undefined
+            viewer.setDirty()
+        }
         if (paused) return
         if (olive) velocity = 10 * last
         if (pagoda) ripple = 1.8
@@ -178,11 +226,31 @@ export function studioMotion(name, canvas, model, viewer, sky, sun, water) {
             const box = canvas.getBoundingClientRect()
             aim = 2 * (e.clientX - box.left) / box.width - 1
         }
+        if (shapes && hovered !== (hovered = shapeAt(e))) viewer.setDirty()
     }, options)
-    canvas.addEventListener('pointerleave', () => { aim = 0 }, options)
+    canvas.addEventListener('pointerleave', () => {
+        aim = 0
+        if (hovered) viewer.setDirty()
+        hovered = undefined
+    }, options)
     function step(ms) {
-        if (paused || !(gust || velocity || sweep !== aim || ripple)) return
         const dt = Math.min(0.05, ms / 1000)
+        for (const glow of glows) {
+            // A shape under the pointer glows; one that was tapped keeps its light
+            const level = glow === hovered || glow.lit ? 1 : 0
+            if (glow.level === level) continue
+            glow.level = paused || Math.abs(level - glow.level) < 0.01 ? level : glow.level + (level - glow.level) * (1 - Math.exp(-9 * dt))
+            glow.part.material.emissiveIntensity = glow.level
+            viewer.setDirty()
+        }
+        if (watch && !paused && clock !== last) {
+            const left = around(clock, last), move = 1 - Math.exp(-7 * dt), to = last * 720 % 1
+            clock = Math.abs(left) < 0.0002 ? last : clock + left * move
+            seconds = clock === last ? to : seconds + around(seconds, to) * move
+            setHands()
+            viewer.setDirty()
+        }
+        if (paused || !(gust || velocity || sweep !== aim || ripple)) return
         if (olive) {
             velocity -= (44 * gust + 4.6 * velocity) * dt
             gust += dt * velocity

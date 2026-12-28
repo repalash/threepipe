@@ -44,27 +44,31 @@
 }
 .homepage .atmosphere.courtyard {background:radial-gradient(ellipse 54% 75% at 68% 55%,#301e16,transparent 83%)}
 /* Behind each set a plain gradient, with nothing in it that should turn with the scene. */
-.homepage .atmosphere:is(.lamp,.coupe,.copper,.olive) {background:radial-gradient(ellipse 62% 78% at 68% 50%,var(--near),var(--far) 88%)}
+.homepage .atmosphere:is(.lamp,.coupe,.copper,.olive,.shapes,.watch) {background:radial-gradient(ellipse 62% 78% at 68% 50%,var(--near),var(--far) 88%)}
 .homepage .atmosphere.lamp {--near:#7c1712;--far:#2a0508}
 .homepage .atmosphere.coupe {--near:#a9b7c5;--far:#76879a}
 .homepage .atmosphere.pagoda {background:linear-gradient(#151d42,#3f3d68 58%,#76506f)}
 .homepage .atmosphere.copper {--near:#c25a27;--far:#6d2610}
 .homepage .atmosphere.olive {--near:#dcdcc0;--far:#aab393}
+.homepage .atmosphere.shapes {--near:#cdbfec;--far:#8b77c0}
+.homepage .atmosphere.watch {--near:#14604b;--far:#051c16}
 .homepage [data-scene=pagoda] {--secondary:#ffb192;--gold:#ffad76;--accent:#ffc197;--studio:#111c30}
 .homepage [data-scene=courtyard] {--secondary:#cdb7a3}
 .homepage [data-scene=coupe] {--accent:#a7d5ff;--studio:#afc0d2;--ink:#132433;--gold:#144977}
 .homepage [data-scene=olive] {--accent:#cdd788;--studio:#ced2aa;--ink:#16251a;--gold:#355424}
 .homepage [data-scene=copper] {--accent:#ff9963;--studio:#6d2610;--ink:#fff1e6;--gold:#ffd3a6}
 .homepage [data-scene=lamp] {--accent:#ff8562;--studio:#30100c}
+.homepage [data-scene=shapes] {--accent:#ffab94;--studio:#cfc2ec;--ink:#1f1638;--gold:#7d2437}
+.homepage [data-scene=watch] {--secondary:#a5d6c1;--accent:#f4c67c;--gold:#f4c67c;--studio:#08271f}
 .homepage [data-scene] :is(.tools,.start,.products,footer) {--gold:var(--accent,#ffb642)}
 .homepage .wrap :is(header,.hero) {color:var(--ink,inherit)}
-.homepage .wrap:is([data-scene=coupe],[data-scene=copper],[data-scene=olive]) :is(header,.hero) {
+.homepage .wrap:is([data-scene=coupe],[data-scene=copper],[data-scene=olive],[data-scene=shapes]) :is(header,.hero) {
     --secondary:color-mix(in srgb,var(--ink) 74%,transparent);
     --body:var(--ink);--quiet:var(--ink);color-scheme:light
 }
 .homepage .wrap .tuning {color:var(--body,#d2cfcb)}
 .homepage [data-scene] .primary {background:var(--ink,#fff4e6);color:var(--studio,#16110c)}
-.homepage [data-scene=lamp] .primary,.homepage [data-scene=pagoda] .primary {color:#16110c}
+.homepage :is([data-scene=lamp],[data-scene=pagoda],[data-scene=watch]) .primary {color:#16110c}
 .homepage [data-scene] .primary:hover {background:var(--gold);color:var(--studio,#16110c)}
 .homepage .controls .light {gap:.65em;font-size:.9em}
 .homepage .light span {white-space:nowrap}
@@ -77,7 +81,7 @@
     .homepage .stage:not(:fullscreen) .viewport :is(canvas,picture) {
         --wrap:min(89vw,1360px);
         left:calc((var(--wrap) - 100vw)/2 - .35*var(--wrap));right:auto;width:100vw;height:calc(100% + 170px);
-        mask-image:linear-gradient(90deg,transparent 1%,#0006 20%,#000 40%),linear-gradient(#000 66%,#0005 82%,transparent);mask-composite:intersect
+        mask-image:linear-gradient(90deg,transparent 1%,#0006 20%,#000 40%),linear-gradient(transparent,#000 6%,#000 66%,#0005 82%,transparent);mask-composite:intersect
     }
 }
 @media(min-width:761px) and (max-width:960px) {
@@ -91,7 +95,7 @@
     /* phones: from edge to edge, right under the buttons; the frame rate goes under the scene */
     .homepage .stage:not(:fullscreen) .viewport {margin-inline:calc(50% - 50vw);aspect-ratio:1}
     .homepage .stage:not(:fullscreen) .viewport :is(canvas,picture) {height:calc(100% + 70px);mask-image:linear-gradient(#000 80%,transparent)}
-    .homepage .stage {order:2}
+    .homepage .stage {order:2;min-width:0}
 }
 @media(max-width:760px) {
     .homepage .atmosphere {top:-60px}
@@ -105,7 +109,7 @@
 /* Before the viewer starts the page scrolls over the stage; then OrbitControls sets touch-action: none (inline) for
    one-finger orbit and pinch zoom. */
 .homepage canvas:not(.ready) {touch-action:pan-y}
-.homepage canvas.ready {opacity:1}
+.homepage canvas:is(.ready,.kept) {opacity:1}
 .homepage canvas:active {cursor:grabbing}
 .homepage .viewport picture {position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .homepage .viewport img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;max-width:none}
@@ -127,9 +131,9 @@
     .homepage .subjects span {transition:max-width .35s var(--ease),opacity .25s,padding .35s var(--ease)}
 }
 @media (max-width:560px) {
-    .homepage .subjects {gap:6px;flex-wrap:nowrap}
-    .homepage .subjects button {height:46px;flex:0 1 46px;min-width:0}
-    .homepage .subjects img {width:42px;height:42px}
+    .homepage .subjects {gap:4px;flex-wrap:nowrap}
+    .homepage .subjects button {height:auto;aspect-ratio:1;flex:0 1 46px;min-width:0}
+    .homepage .subjects img {width:100%;height:auto;aspect-ratio:1}
     .homepage .subjects [aria-pressed=true] span {max-width:0;opacity:0;padding:0}
 }
 .homepage .controls button {display:flex;align-items:center;gap:.7em;min-height:42px;background:none;color:inherit;cursor:pointer}
@@ -197,8 +201,10 @@
     .homepage header,.homepage .intro {animation:arrive .65s var(--ease) both}
     .homepage .intro {animation-delay:.09s}
     .homepage .compare {animation:fade-in .3s ease}
-    .homepage .poster-enter-active,.homepage .poster-leave-active,.homepage canvas {transition:opacity .28s}
-    .homepage .poster-enter-from,.homepage .poster-leave-to {opacity:0}
+    /* Only what goes away fades, behind or over what is there already. Two fades that cross leave the stage empty on a
+       page that is busy with loading: one of them starts late. */
+    .homepage .poster-leave-active,.homepage canvas:not(.ready) {transition:opacity .28s}
+    .homepage .poster-leave-to {opacity:0}
     .homepage .capture img {
         --pan:var(--travel,0);
         object-position:50% calc(var(--pan)*100%);
@@ -347,13 +353,13 @@
     .homepage .hero .controls .light {max-width:46%}
     .homepage .hero .tuning svg {width:1.12em;height:1.12em}
     .homepage .hero .intro {justify-self:start}
-    .homepage .wrap:is([data-scene=coupe],[data-scene=olive],[data-scene=copper]) header,
-    .homepage :is([data-scene=coupe],[data-scene=olive]) .stage:not(:fullscreen) :is(.tuning,.controls) {
+    .homepage .wrap:is([data-scene=coupe],[data-scene=olive],[data-scene=copper],[data-scene=shapes]) header,
+    .homepage :is([data-scene=coupe],[data-scene=olive],[data-scene=shapes]) .stage:not(:fullscreen) :is(.tuning,.controls) {
         color:#fff;--gold:#ffba36;--studio:#261808;text-shadow:0 1px 4px #0007
     }
     .homepage [data-scene] :is(header,.hero) .primary {background:#fff4e6;color:#191612;text-shadow:none}
     .homepage [data-scene] :is(header,.hero) .primary:hover {background:#ffbc4f}
-    .homepage :is(.atmosphere.coupe,.atmosphere.olive,.atmosphere.copper)::before {
+    .homepage :is(.atmosphere.coupe,.atmosphere.olive,.atmosphere.copper,.atmosphere.shapes)::before {
         content:'';position:absolute;inset:0;background:linear-gradient(#1515109c,transparent 22%,transparent 68%,#171610b3 92%)
     }
 }

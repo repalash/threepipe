@@ -7,32 +7,42 @@ The homepage models and their sets are Palash's own work, made with OpenAI Codex
 
 | Asset | Catalog row | File the page loads |
 |---|---|---|
-| Courtyard at dusk | [threepipe/home-courtyard](https://cloud.threepipe.org/catalog?a=threepipe%2Fhome-courtyard) | [courtyard.glb](https://files.threepipe.org/a/18e9c5361d2bc3ea/courtyard.glb) |
-| Mushroom lamp | [threepipe/home-lamp](https://cloud.threepipe.org/catalog?a=threepipe%2Fhome-lamp) | [lamp.glb](https://files.threepipe.org/a/18e9c5361d2bc3ea/lamp.glb) |
-| Silver coupe | [threepipe/home-coupe](https://cloud.threepipe.org/catalog?a=threepipe%2Fhome-coupe) | [coupe.glb](https://files.threepipe.org/a/18e9c5361d2bc3ea/coupe.glb) |
-| Pagoda | [threepipe/home-pagoda](https://cloud.threepipe.org/catalog?a=threepipe%2Fhome-pagoda) | [pagoda.glb](https://files.threepipe.org/a/18e9c5361d2bc3ea/pagoda.glb) |
-| Copper | [threepipe/home-copper](https://cloud.threepipe.org/catalog?a=threepipe%2Fhome-copper) | [copper.glb](https://files.threepipe.org/a/18e9c5361d2bc3ea/copper.glb) |
-| Olive tree | [threepipe/home-olive](https://cloud.threepipe.org/catalog?a=threepipe%2Fhome-olive) | [olive.glb](https://files.threepipe.org/a/18e9c5361d2bc3ea/olive.glb) |
+| Courtyard at dusk | [threepipe/home-courtyard](https://cloud.threepipe.org/catalog?a=threepipe%2Fhome-courtyard) | [courtyard.glb](https://files.threepipe.org/a/f2ac7d9fa94b2b52/courtyard.glb) |
+| Mushroom lamp | [threepipe/home-lamp](https://cloud.threepipe.org/catalog?a=threepipe%2Fhome-lamp) | [lamp.glb](https://files.threepipe.org/a/f2ac7d9fa94b2b52/lamp.glb) |
+| Silver coupe | [threepipe/home-coupe](https://cloud.threepipe.org/catalog?a=threepipe%2Fhome-coupe) | [coupe.glb](https://files.threepipe.org/a/f2ac7d9fa94b2b52/coupe.glb) |
+| Pagoda | [threepipe/home-pagoda](https://cloud.threepipe.org/catalog?a=threepipe%2Fhome-pagoda) | [pagoda.glb](https://files.threepipe.org/a/f2ac7d9fa94b2b52/pagoda.glb) |
+| Copper | [threepipe/home-copper](https://cloud.threepipe.org/catalog?a=threepipe%2Fhome-copper) | [copper.glb](https://files.threepipe.org/a/f2ac7d9fa94b2b52/copper.glb) |
+| Olive tree | [threepipe/home-olive](https://cloud.threepipe.org/catalog?a=threepipe%2Fhome-olive) | [olive.glb](https://files.threepipe.org/a/f2ac7d9fa94b2b52/olive.glb) |
+| Chrome shapes | `threepipe/home-shapes`, not yet inserted | [shapes.glb](https://files.threepipe.org/a/f2ac7d9fa94b2b52/shapes.glb) |
+| Watch | [threepipe/webgi-classic-watch](https://cloud.threepipe.org/catalog?a=threepipe%2Fwebgi-classic-watch) | [watch.glb](https://files.threepipe.org/a/f2ac7d9fa94b2b52/watch.glb) |
 
-The five sets are in the same list as `home-set-*` rows, not yet inserted in the catalog.
+The sphere, the cylinder and the watch are those of the earlier homepage. The watch is
+[classic-watch.glb](https://samples.threepipe.org/demos/webgi/classic-watch.glb) without its cameras, lights and
+animations, with 1K textures, clear glass, and its hands on the pivots `Hour`, `Minute` and `Second`. Its catalog row has
+no licence yet, so the MIT licence above does not cover it.
+
+The seven sets are in the same list as `home-set-*` rows, not yet inserted in the catalog.
 
 The courtyard also holds a CC0 texture and the studio light is a CC0 HDR (both below).
 
-## The five sets
+## The seven sets
 
 Each subject stands in its own 3D set, one GLB in its subject's coordinates and without the subject
-([a/722a6aae7aa487c6](https://files.threepipe.org/a/722a6aae7aa487c6/lamp.glb), 2.3 MB for the five). The viewer adds
+([a/cdea472ab6e0cc2d](https://files.threepipe.org/a/cdea472ab6e0cc2d/lamp.glb), 2.9 MB for the seven). The viewer adds
 the set to the subject, so both turn, scale (the pagoda is 1.18 times as wide on the page) and cast shadows together.
-`stages` in `studios.js` has each set's camera, sun and lights. ChatGPT designed the sets and built them in Blender for
+`stages` in `studios.js` has each set's camera, sun and lights. ChatGPT designed five of the sets and built them in Blender for
 this PR; the [concepts](https://files.threepipe.org/b/threepipe/pr-436/scene-sets/art/index.html) and the
 [Blender files with their sources](https://files.threepipe.org/b/threepipe/pr-436/scene-sets/build/index.html) are on
 threepipe cloud, and the [uncompressed exports](https://files.threepipe.org/a/e432144896384157/lamp.glb) with the colours used here.
 
 - Lamp: a lacquer desk, a walnut tambour screen and a book. Coupe: a pit bay with a canopy. Pagoda: a pond, a bridge and
   a maple. Copper: a sun gallery. Olive tree: a terrace with a pergola and a basin.
+- Chrome shapes: an arch, steps and a plinth in pastel plaster. Watch: a marble pedestal and a reeded screen. Both built
+  with Claude in Blender; their [uncompressed exports](https://files.threepipe.org/a/ec81244e5c2109a4/watch-set.glb) are
+  with those of the shapes and the watch.
 - Their textures: generated for this PR (walnut, book, tiles, bronze, paint, moss, leaves), and ambientCG's
   [Travertine001](https://ambientcg.com/view?id=Travertine001), [Concrete003](https://ambientcg.com/view?id=Concrete003),
-  [Concrete012](https://ambientcg.com/view?id=Concrete012), [Wood049](https://ambientcg.com/view?id=Wood049),
+  [Concrete012](https://ambientcg.com/view?id=Concrete012), [Marble021](https://ambientcg.com/view?id=Marble021), [Wood049](https://ambientcg.com/view?id=Wood049),
   [Rock003](https://ambientcg.com/view?id=Rock003) and [Bark012](https://ambientcg.com/view?id=Bark012), all CC0.
 - The pagoda's lake is AdvancedGroundPlugin's ground at the height of the set's `Indigo water`, for its planar reflection
   and ripples: the viewer hides that mesh and the pool around it (`Pool …`), so the lake goes on over the page. Keep that material name, and those in `stages` (`gloss`), when re-exporting.
@@ -40,16 +50,17 @@ threepipe cloud, and the [uncompressed exports](https://files.threepipe.org/a/e4
 All URLs come from `assets.js`; the studio examples keep copies, which `tests/unit/site-assets.test.ts` checks. Upload a changed set with `npm run cloud:upload -- <folder> a/ --folder`, set
 the new folder ID in `assets.js` and update the catalog list.
 
-The models folder (`a/18e9c5361d2bc3ea`) holds the six GLBs compressed with EXT_meshopt_compression
-(`npm run assets -- meshopt <glb...> --out <folder>`): 3.0 MB for the six instead of 11.6 MB. The viewer adds
+The models folder (`a/f2ac7d9fa94b2b52`) holds the eight GLBs compressed with EXT_meshopt_compression
+(`npm run assets -- meshopt <glb...> --out <folder>`): 4.4 MB for the eight instead of 15.9 MB. The viewer adds
 `GLTFMeshOptDecodePlugin`. Quantized positions move each mesh's bounds into its node matrix, so code that moves a mesh
 node composes with the node's own transform. The uncompressed exports stay in
 [a/91c98bcdd5ad51e0](https://files.threepipe.org/a/91c98bcdd5ad51e0/coupe.glb) (the five subjects) and
 [a/f513896ff66bb167](https://files.threepipe.org/a/f513896ff66bb167/courtyard.glb) (the courtyard): the getting-started
 snippet and the studio examples load them with a plain viewer. The [studio folder](https://files.threepipe.org/a/db7d18dc4fac0e5a/)
-supplies the HDR. The logo and the icons are website/public/logo.svg and its favicons, made from threepipe's
+supplies the HDR; the chrome shapes mirror [the same softboxes in a lilac room](https://files.threepipe.org/a/ec81244e5c2109a4/shapes.hdr). The logo and the icons are website/public/logo.svg and its favicons, made from threepipe's
 drawing (src/plugins/interaction/loaders/logo.ts) by `npm run brand:icons`. Retain these bindings when re-exporting:
 
+- Watch hands turn about the local y axis of their pivots; at rest they show 10:07:36 (studioMotion's `hands`).
 - Coupe steering rotates the Port and Starboard groups about front kingpins
   at (±0.722, 0.332, 1.223) m, with a wheelbase of 2.44 m. The two beams and
   fluted glass change together.
@@ -70,11 +81,11 @@ next release the loader moves to the released packages on jsdelivr.
 
 GLBs use metres, Y up, with the default views defined in `viewer.js`.
 
-- The [loading previews](https://files.threepipe.org/a/ad4bb57a77909813/courtyard-wide.webp) are transparent WebGI frames of
+- The [loading previews](https://files.threepipe.org/a/7acff204822be711/courtyard-wide.webp) are transparent WebGI frames of
   each scene, with the default control values in studios.js: `<name>-wide.webp` of a 1920 × 950 page, its canvas as wide
   as the page, and `<name>.webp` of a 390 × 844 phone. home.css places the wide one by its subject, 62.4% across.
   Capture them again after a change of `view`, `look`, `frame` or `floor` in `stages`.
-  The [models on their own](https://files.threepipe.org/a/938e90205b60a7c4/lamp.webp) stay for the guides and thumbnails.
+  The [models on their own](https://files.threepipe.org/a/729d5aba090d521a/lamp.webp) stay for the guides and thumbnails.
 - `courtyard.glb` is a cutaway with a winding stone stair, an olive tree, recessed
   lights and a skylight. The plaster texture is a reduced copy of [White Plaster 02](https://polyhaven.com/a/white_plaster_02)
   by Rob Tuytel, [CC0](https://polyhaven.com/license). The GLB contains four `KHR_lights_punctual` spots, two wall washers, a tree uplight
@@ -97,7 +108,7 @@ GLBs use metres, Y up, with the default views defined in `viewer.js`.
   shutter reads the canvas after eight frames and composites it over solid paper
   in the scene color. The last three JPEGs stay in component memory until
   navigation. They are never sent to a server.
-- The [model buttons' thumbnails](https://files.threepipe.org/a/7bd2491cc5671267/coupe.webp) are the captures of the models on their own,
+- The [model buttons' thumbnails](https://files.threepipe.org/a/dcf6000e8f20f3e2/coupe.webp) are the captures of the models on their own,
   trimmed to the subject in a 128 px square (`npm run home:thumbnails`, 24 KB for the six), so the hero's buttons
   don't load the full previews.
 - The [Tweakpane Editor](https://files.threepipe.org/a/0a1a6ff82d6c2a98/tweakpane.webp)
