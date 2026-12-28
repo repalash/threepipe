@@ -264,6 +264,14 @@ export interface ThreeViewerOptions {
     maxQueuedFrames?: number
 
     /**
+     * Update the world matrices of the scene once in each render, not in every pass. `false` for an app that moves
+     * objects between two passes of a render.
+     * See {@link RenderManager.updateMatricesOnce}
+     * @default true
+     */
+    updateMatricesOnce?: boolean
+
+    /**
      * Options for the asset manager.
      */
     assetManager?: AssetManagerOptions
@@ -601,6 +609,7 @@ export class ThreeViewer extends EventDispatcher<Record<IViewerEventTypes, IView
             maxHDRIntensity: options.maxHDRIntensity,
             powerPreference: options.powerPreference,
             maxQueuedFrames: options.maxQueuedFrames,
+            updateMatricesOnce: options.updateMatricesOnce,
         })
         this.renderManager.addEventListener('animationLoop', this._animationLoop as any)
         this.renderManager.addEventListener('resize', ()=> this._scene.mainCamera.refreshAspect())

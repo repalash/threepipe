@@ -69,6 +69,8 @@ const viewer = new ThreeViewer({
   zPrepass: false,
   // Only for heavy scenes, see Frame queue
   // maxQueuedFrames: 2,
+  // Only for apps that move objects between two passes of a render, see World matrices
+  // updateMatricesOnce: false,
 
   // Options for AssetManager
   assetManager: {
@@ -665,6 +667,8 @@ const buffer = renderManager.renderTargetToBuffer(renderTarget)
 
 [`renderManager.maxQueuedFrames`](https://threepipe.org/docs/classes/RenderManager.html#maxqueuedframes) - The most frames that wait for the GPU. See [Frame queue](#frame-queue).
 
+[`renderManager.updateMatricesOnce`](https://threepipe.org/docs/classes/RenderManager.html#updatematricesonce) - Update the world matrices once in each render. See [World matrices](#world-matrices).
+
 ### Frame queue
 
 In a heavy scene, frames pile up on the GPU, and a change shows only after all of them. `maxQueuedFrames` limits how many. Off by default (`Infinity`).
@@ -711,6 +715,18 @@ viewer.renderManager.maxQueuedFrames = ms > 40 ? 2 : ms > 16 ? 3 : Infinity
 ```
 
 With frames of 60 ms, a change shows after 0.15 s with `2` and 0.4 s without a limit (Chrome on a Mac; Firefox, Windows and phones are not tested yet). [Example](https://threepipe.org/examples/#frame-queue/)
+
+### World matrices
+
+A frame draws the scene in several passes (G-buffer, main render, and those of plugins). three.js updates the world matrices of all objects in each of them. The viewer does it once, before the first pass, which saves CPU time in scenes with many objects.
+
+Move objects in `preFrame` or `preRender`, or anywhere outside a render, as usual. Only an object that moves **between two passes** of the same render (in the `onBeforeRender` of a mesh, or in a custom pass) needs one of these:
+
+```typescript
+object.updateMatrixWorld() // after the move
+
+const viewer = new ThreeViewer({canvas, updateMatricesOnce: false}) // or viewer.renderManager.updateMatricesOnce = false
+```
 
 ### Rendering Pipeline
 

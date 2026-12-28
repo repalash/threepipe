@@ -329,6 +329,20 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
     public maxQueuedFrames = Infinity
     private _frameQueue: FrameQueue
 
+    /**
+     * Update the world matrices of the scene once in each {@link render}, after the `preRender` event and before the first
+     * pass. With `false`, three.js updates them again in every pass that draws the scene (G-buffer, main render, ...).
+     *
+     * Turn it off for an app that moves an object between two passes of a render (in `onBeforeRender` of a mesh, or in
+     * its own pass). Or call `object.updateMatrixWorld()` after the move. Moving things in `preFrame`, `preRender` or
+     * `beforeRender` of a pass works either way.
+     *
+     * Only for {@link render}: `renderer.render(scene, camera)` outside it updates them as in three.js. A scene with
+     * `matrixWorldAutoUpdate = false` is never updated, also as in three.js.
+     * @default true
+     */
+    public updateMatricesOnce = true
+
     protected _dirty = true
 
     /**
@@ -397,7 +411,7 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
         this._hiddenClock.release(key)
     }
 
-    constructor({canvas, alpha = true, renderScale = 1, powerPreference, targetOptions, maxQueuedFrames = Infinity}:IRenderManagerOptions) {
+    constructor({canvas, alpha = true, renderScale = 1, powerPreference, targetOptions, maxQueuedFrames = Infinity, updateMatricesOnce = true}:IRenderManagerOptions) {
         super()
         this.animationLoop = this.animationLoop.bind(this)
         this._hiddenClock = new HiddenPageClock(time => {
@@ -409,6 +423,7 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
         this._renderer = this._initWebGLRenderer(canvas, alpha, targetOptions?.stencilBuffer ?? false, powerPreference)
         this._context = this._renderer.getContext()
         this.maxQueuedFrames = maxQueuedFrames
+        this.updateMatricesOnce = updateMatricesOnce
         this._frameQueue = new FrameQueue(this._context as WebGL2RenderingContext)
         this._isWebGL2 = this._renderer.capabilities.isWebGL2
         if (!this._isWebGL2) console.error('RenderManager: WebGL 1 is not officially supported anymore. Some features may not work.')
@@ -516,14 +531,23 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
         const hidden = this._renderDepth === 0 ? this._shadowBudgetHidden : []
         for (const l of shadowOff) setQuietly(l, 'castShadow', false) // only while rendering, see maxShadowMaps
         for (const l of hidden) setQuietly(l, 'visible', false)
+        // false in a render inside a pass of another one: that one updated them
+        let updateOnce = false
         this._renderDepth++
         try {
             this.dispatchEvent({type: 'preRender', scene, renderToScreen: this._composer.renderToScreen})
             shadowsPending = outer && this._renderer.shadowMap.needsUpdate
             shadowEpoch = this._shadowEpoch
+            updateOnce = this.updateMatricesOnce && scene.matrixWorldAutoUpdate
+            if (updateOnce) {
+                scene.updateMatrixWorld()
+                scene.matrixWorldAutoUpdate = false // for the passes, see updateMatricesOnce
+            }
             this._composer.render()
+            if (updateOnce) scene.matrixWorldAutoUpdate = true
             this.dispatchEvent({type: 'postRender', scene, renderToScreen: this._composer.renderToScreen})
         } finally {
+            if (updateOnce) scene.matrixWorldAutoUpdate = true // a pass threw
             this._renderDepth--
             for (const l of shadowOff) setQuietly(l, 'castShadow', true)
             for (const l of hidden) setQuietly(l, 'visible', true)

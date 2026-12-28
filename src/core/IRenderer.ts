@@ -110,6 +110,7 @@ export interface IRenderManagerOptions {
     renderScale?: number,
     powerPreference?: WebGLPowerPreference,
     maxQueuedFrames?: number,
+    updateMatricesOnce?: boolean,
 }
 
 export interface IWebGLRenderer<TManager extends IRenderManager=IRenderManager> extends WebGLRenderer {
