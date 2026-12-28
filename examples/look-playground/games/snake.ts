@@ -131,6 +131,6 @@ export class Snake implements Game {
     }
     frame(): Frame {
         const [x, z] = this._at(0)
-        return {focus: [0, 0, 0], half: [W / 2 + 1.2, 0.8, H / 2 + 1.2], hero: [x, 0.3, z], heading: -this._dir * Math.PI / 2}
+        return {focus: [0, 0, 0], half: [W / 2 + 1.2, 0.8, H / 2 + 1.2], hero: [x, 0.3, z], heading: -this._dir * Math.PI / 2, clear: [W / 2 + 1, H / 2 + 1]}
     }
 }

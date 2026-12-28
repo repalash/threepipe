@@ -4,7 +4,7 @@
 //
 // Axes: +y up. A side-on game runs along +x with the camera on +z; a board lies on x and z. A model faces +x at yaw 0.
 
-export type Slot = 'tall' | 'low' | 'tiny' | 'far' | 'sky' | 'hurdle'
+export type Slot = 'tall' | 'low' | 'tiny' | 'far' | 'sky' | 'hurdle' | 'near' | 'back'
 
 export interface Thing {
     /** a model, or `@slot` */
@@ -41,6 +41,10 @@ export interface Frame {
     /** for the views from the player's place */
     hero: [number, number, number]
     heading: number
+    /** just where the one who plays is */
+    who?: [number, number, number]
+    /** a board: half its width and depth, where nothing grows */
+    clear?: [number, number]
 }
 
 export interface Game {
@@ -83,7 +87,7 @@ export function surroundings(out: Thing[], w: number, h: number, seed = 1) {
         const x = Math.cos(a) * (w / 2 + far), z = Math.sin(a) * (h / 2 + far)
         if (Math.abs(x) < w / 2 + 1.4 && Math.abs(z) < h / 2 + 1.4) continue
         // (tall things only behind and to the sides, so the board stays in view)
-        const front = z > 0, k = hash(i, seed + 2), m = k < 0.32 && !front ? '@tall' : k < 0.55 && (!front || far > 3) ? '@low' : '@tiny'
+        const front = z > 0, k = hash(i, seed + 2), m = k < 0.32 && !front ? far > 6 ? '@back' : '@tall' : k < 0.55 && (!front || far > 3) ? '@low' : '@tiny'
         out.push({m, x, y: -0.5, z, yaw: hash(i, seed + 3) * 6.28, s: 0.8 + 0.5 * hash(i, seed + 4), seed: i, still: true})
     }
     for (let i = 0; i < 9; i++) out.push({m: '@far', x: (i - 4) * 17 + hash(i, 5) * 8, y: -0.5, z: -48 - hash(i, 6) * 24, s: 0.9 + 0.7 * hash(i, 7), seed: i, still: true})

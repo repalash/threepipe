@@ -7,9 +7,10 @@ import type {Frame, Slot, Thing} from './games/index.js'
 import {hash} from './games/types.js'
 import {BASE, EVEN, type LightOption, type Look, option, type Tune, type ViewOption} from './looks.js'
 import {FILLS, MODELS, type Role, ROLES} from './models.js'
+import {lip, TILE, turf} from './plants.js'
 import {PicturePlugin} from './picture.js'
 import {loadPhotos, lookMaterial, setSurface, U} from './shade.js'
-import {buildModel} from './shapes.js'
+import {buildModel, LEAVES} from './shapes.js'
 
 // The stage puts a game's list of things on the screen in a look. It is the only part that knows both; the game never
 // hears of the look, nor the look of the game.
@@ -28,6 +29,8 @@ export class Stage {
     readonly sun = new DirectionalLight2(0xffffff, 3)
     readonly fill = new HemisphereLight2(0xffffff, 0x888888, 1)
     private _material = lookMaterial()
+    private _plants = lookMaterial(true)
+    private _turf: {id: string, near: BufferGeometry[], far: BufferGeometry[], lip: BufferGeometry[]} = {id: '', near: [], far: [], lip: []}
     private _rows = new Map<string, Row>()
     private _picture: PicturePlugin
     private _ssgi?: InstanceType<typeof SSGIPlugin>
@@ -86,6 +89,13 @@ export class Stage {
         const unlit = transport.id === 'none'
         setSurface(unlit ? {...surface, toon: 1, flat: Math.max(surface.flat, 0.9)} : surface, tune.texture, light.lamps)
         U.lookSnap.value.x = shape.snap ?? 0
+        const inkOn = surface.ink * Math.min(1, tune.line), ink = new Color(option('effects', look.effects).fx.turned ? '#ffffff' : palette.ink)
+        U.lookInk.value.set(ink.r, ink.g, ink.b, inkOn)
+        U.lookGrass.value = shape.grass ? set.grass ?? 0 : 0
+        if (shape.grass && this._turf.id !== shape.id) {
+            const {grass} = shape, thin = {...grass, blades: Math.round(grass.blades * 0.36), wide: grass.wide * 1.9, flowers: Math.round(grass.flowers * 0.7)}
+            this._turf = {id: shape.id, near: [1, 2, 3].map(i => turf(i, grass)), far: [4, 5].map(i => turf(i, thin)), lip: [6, 7, 8].map(i => lip(i, grass))}
+        }
 
         // light
         const {sun, fill} = this, s = light.sun, a = s.az * rad, e = s.up * rad, dir = new Vector3(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e))
@@ -106,6 +116,8 @@ export class Stage {
         const mono = surface.mono > 0.5
         this._sky(light, set.bare || mono ? undefined : light.day ? palette.sky : undefined, set.bare || mono ? palette.paper : undefined)
         viewer.scene.environmentIntensity = light.fill.around
+        const leaves = light.leaves
+        U.lookLeaves.value.set(leaves && !set.bare ? leaves.k : 0, leaves?.size ?? 1, leaves?.pool ?? 5, 0)
         const hazeColour = new Color(set.bare || mono ? palette.paper : light.day && palette.sky ? palette.sky[1] : light.haze.colour)
         U.lookHaze.value.set(hazeColour.r, hazeColour.g, hazeColour.b, set.bare ? 1 : Math.min(1, light.haze.most * Math.min(1, tune.haze)))
 
@@ -125,7 +137,7 @@ export class Stage {
         // (blur belongs to a long lens; the view's own share: a wide lens has little of it)
         const blur = fx.blur * tune.blur * (look.view === 'diorama' ? 1 : 0.45)
         dof.enabled = blur > 0.02
-        if (dof.enabled) Object.assign(dof.pass!, {nearBlurScale: Math.min(1, 0.4 * blur), farBlurScale: Math.min(1, 0.13 * blur)})
+        if (dof.enabled) Object.assign(dof.pass!, {nearBlurScale: Math.min(1, 0.4 * blur), farBlurScale: Math.min(1, 0.17 * blur)})
         viewer.setDirty()
     }
 
@@ -134,7 +146,7 @@ export class Stage {
         for (const {mesh} of this._rows.values()) { mesh.removeFromParent(); mesh.geometry.dispose(); mesh.dispose() }
         this._rows.clear()
     }
-    private _row(name: string, joint: string, shared: BufferGeometry): Row {
+    private _row(name: string, joint: string, shared: BufferGeometry, plant = false): Row {
         const key = name + '/' + joint, old = this._rows.get(key)
         if (old && old.n < old.mesh.instanceMatrix.count) return old
         const room = old ? old.mesh.instanceMatrix.count * 2 : 16
@@ -143,10 +155,10 @@ export class Stage {
         for (const [k, v] of Object.entries(shared.attributes)) g.setAttribute(k, v)
         const thing = new InstancedBufferAttribute(new Float32Array(room * 4), 4)
         g.setAttribute('aThing', thing)
-        const mesh = new InstancedMesh2(g as any, this._material as any, room)
+        const mesh = new InstancedMesh2(g as any, (plant ? this._plants : this._material) as any, room)
         mesh.name = key
         mesh.frustumCulled = false
-        mesh.castShadow = name !== 'field'
+        mesh.castShadow = name !== 'field' && name !== 'turf' && name !== 'water'
         mesh.receiveShadow = true
         const row: Row = {mesh, thing, n: 0}
         if (old) {
@@ -174,21 +186,37 @@ export class Stage {
     show(things: Thing[], frame: Frame, picture: number) {
         const {look} = this, shape = option('shape', look.shape), motion = option('motion', look.motion), set = option('set', look.set), fills = FILLS[set.fills]
         this._picNo = picture
+        U.lookTime.value = this.time
         for (const r of this._rows.values()) r.n = 0
-        for (const t of things) {
+        const front = !this._board && (look.view === 'front' || look.view === 'diorama'), lands: Thing[] = []
+        for (let t of [...things, ...this._air(frame)]) {
             let name = t.m
-            if (set.bare && (name === '@far' || name === '@sky' || name[0] === '@' && t.z < -9)) continue
-            if (name[0] === '@') { const list = fills[name.slice(1) as Slot]; name = list[Math.floor(hash(t.seed ?? 0, 91) * list.length)] }
-            const model = MODELS[name]
-            if (!model) throw new Error('No model ' + name)
-            this._place(t, motion.squash, motion.boil * (t.still ? 0 : 1))
-            for (const [joint, g] of buildModel(name, model, shape.id, shape)) {
-                const row = this._row(name, joint, g), i = row.n++
-                const m = joint && model.joints ? this._limb(joint, model.joints[joint], t, motion.swing) : this._m
-                m.toArray(row.mesh.instanceMatrix.array, i * 16)
-                row.thing.setXYZW(i, t.seed ?? 0, t.still ? 1 : 0, t.flash ?? 0, 0)
+            if (set.deep && t.still) {
+                // on a roof: the land and its towers lie below, and nothing else stands behind
+                const off = this._board ? !!frame.clear && (Math.abs(t.x) > frame.clear[0] || Math.abs(t.z) > frame.clear[1]) : Math.abs(t.z) > 1.6
+                if (name === 'field' || name === '@back' || name === '@far') t = {...t, y: t.y - set.deep + (name === '@back' ? hash(t.seed ?? 0, 51) * 7 : 0), s: name === '@back' ? 1.5 : t.s}
+                else if (off && name !== '@sky') continue
             }
+            if (set.tall && (name === '@tall' || name === '@back') && typeof t.s === 'number') t = {...t, s: t.s * set.tall}
+            if (name.startsWith('ground') && shape.grass && set.grass) for (const side of [1, -1]) {
+                const n = Math.floor(hash(t.seed ?? 0, 13 + side) * 3), row = this._row('turf', 'lip' + n, this._turf.lip[n], true), i = row.n++
+                this._m.compose(this._w.set(t.x, t.y, 1.5 * side), this._q.setFromEuler(this._e.set(0, side > 0 ? 0 : Math.PI, 0)), this._v.set(1, 1, 1)).toArray(row.mesh.instanceMatrix.array, i * 16)
+                row.thing.setXYZW(i, 0, 1, 0, 0)
+            }
+            if (name === 'field') {
+                // a stream runs before a side-on game, the other bank beyond it
+                if (set.water && t.z > 0 && !this._board) { this._lay('water', {...t, m: 'water', y: -2.15, z: 30}); continue }
+                lands.push(t)
+            }
+            if (name === '@near' && !front) continue
+            // (what is well out of the picture to either side)
+            if (front && t.still && name !== 'field' && Math.abs(t.x - frame.focus[0]) > 13 + Math.max(0, -t.z) * 0.75) continue
+            if (set.bare && (name === '@far' || name === '@sky' || name[0] === '@' && t.z < -9)) continue
+            if (name[0] === '@') { const list = fills[name.slice(1) as Slot]; if (!list.length) continue; name = list[Math.floor(hash(t.seed ?? 0, 91) * list.length)] }
+            this._place(t, motion.squash, motion.boil * (t.still ? 0 : 1))
+            this._lay(name, t, motion.swing)
         }
+        if (shape.grass && set.grass) for (const land of lands) this._grow(land, frame, set.grass)
         for (const r of this._rows.values()) {
             r.mesh.count = r.n
             r.mesh.visible = r.n > 0
@@ -200,6 +228,45 @@ export class Stage {
         this.viewer.renderManager.resetShadows()
         this.viewer.setDirty()
     }
+    /** One thing, where `_place` put it */
+    private _lay(name: string, t: Thing, swing = 1) {
+        const model = MODELS[name], shape = option('shape', this.look.shape)
+        if (!model) throw new Error('No model ' + name)
+        if (name === 'water') this._place(t, 0, 0)
+        for (const [joint, g] of buildModel(name, model, shape.id, shape)) {
+            const plant = joint === LEAVES, row = this._row(name, joint, g, plant), i = row.n++
+            const m = joint && !plant && model.joints ? this._limb(joint, model.joints[joint], t, swing) : this._m
+            m.toArray(row.mesh.instanceMatrix.array, i * 16)
+            row.thing.setXYZW(i, t.seed ?? 0, t.still ? 1 : 0, t.flash ?? 0, 0)
+        }
+    }
+    /** Turf on a piece of land, tile by tile, where the camera looks */
+    private _grow(land: Thing, f: Frame, share: number) {
+        const [w, h, d] = land.s as [number, number, number], y = land.y + h / 2, [fx,, fz] = f.focus, wide = Math.max(...f.half) * 2.1 + 6, {near, far} = this._turf
+        const x0 = Math.floor((fx - wide) / TILE), x1 = Math.ceil((fx + wide) / TILE), z0 = Math.max(land.z - d / 2, fz - 34), z1 = Math.min(land.z + d / 2, fz + (this._board ? 16 : 11))
+        for (let i = x0; i <= x1; i++) for (let z = z0 + TILE / 2; z < z1; z += TILE) {
+            const x = i * TILE, k = Math.round(z / TILE), seed = i * 31 + k * 17
+            if (Math.abs(x - land.x) > w / 2 || f.clear && Math.abs(x) < f.clear[0] + TILE / 2 - 0.9 && Math.abs(z) < f.clear[1] + TILE / 2 - 0.9) continue
+            if (hash(seed, 3) > share) continue
+            const away = Math.hypot(x - fx, z - fz) > 15, list = away ? far : near, n = Math.floor(hash(seed, 5) * list.length), row = this._row('turf', (away ? 'far' : 'near') + n, list[n], true), at = row.n++
+            this._m.compose(this._w.set(x, y, z), this._q.setFromEuler(this._e.set(0, Math.floor(hash(seed, 7) * 4) * Math.PI / 2, 0)), this._v.set(1, 0.85 + hash(seed, 9) * 0.4, 1))
+            this._m.toArray(row.mesh.instanceMatrix.array, at * 16)
+            row.thing.setXYZW(at, 0, 1, 0, 0)
+        }
+    }
+    /** What drifts or falls through the picture: each its own way, round and round */
+    private _air(f: Frame): Thing[] {
+        const {air} = option('light', this.look.light), out: Thing[] = [], [fx, fy, fz] = f.focus, t = this.time
+        if (!air) return out
+        for (let i = 0; i < (air === 'rain' ? 150 : 34); i++) {
+            const wide = 22, high = 11, speed = air === 'rain' ? 17 + hash(i, 3) * 6 : 0.35 + hash(i, 3) * 0.4, wrap = (v: number, n: number) => (v % n + n) % n
+            const x = fx + wrap(hash(i, 1) * wide + t * (air === 'rain' ? 1.2 : -0.5 - hash(i, 5) * 0.4) - fx, wide) - wide / 2, y = fy + 5.5 - wrap(hash(i, 2) * high + t * speed, high), z = fz - 5 + hash(i, 4) * 10
+            out.push({m: air === 'rain' ? 'drop' : air === 'petals' ? 'petal' : 'mote', x: x + (air === 'rain' ? 0 : Math.sin(t * 0.9 + i) * 0.5), y, z, yaw: t * hash(i, 6) * 2, s: 0.7 + hash(i, 7) * 0.6, seed: i})
+        }
+        return out
+    }
+    /** seconds of play shown */
+    time = 0
     private _board = true
     /** a board is seen from other sides than a side-on game */
     setPlane(plane: 'board' | 'side') { this._board = plane === 'board'; this._behind.set = false }
@@ -273,13 +340,35 @@ export class Stage {
         const dof = this.viewer.getPlugin(DepthOfFieldPlugin)!
         if (dof.enabled) {
             dof.setFocalPoint(focus, false)
-            const half = this._board ? f.half[2] : 3
+            const half = this._board ? f.half[2] : 2.6
             this._band.value = half * 0.9
             dof.pass!.depthRange = half * 0.8 + 6
         }
+        U.lookPoolAt.value.set(this._board ? focus.x : f.hero[0] + (light.beam ? 0 : 1.4), 0, focus.z)
+        this._shine(f, light, d - cam.near)
         const size = this.viewer.renderManager.renderSize, scale = this.viewer.renderManager.renderScale
         const palette = option('palette', look.palette)
+        U.lookDrawn.value.z = Math.max(0.6, size.y * scale / 1080)
+        U.lookInk.value.w = option('surface', look.surface).surface.ink * tune.line * (fx.dots ? 1 : Math.max(0.6, size.y * scale / 1080))
         this._picture.set(fx, palette.ink, tune.line, size.x * scale, size.y * scale, [cam.far - cam.near, d - cam.near + 30, d - cam.near + 85])
+    }
+
+    /** The beam and the shafts, from the scene to the screen */
+    private _shine(f: Frame, light: LightOption, off: number) {
+        const u = this._picture.extraUniforms, cam = this.viewer.scene.mainCamera, k = f.half[1]
+        cam.updateMatrixWorld()
+        const on = (x: number, y: number, z: number) => this._v.set(x, y, z).project(cam as any)
+        if (light.beam) {
+            const [x, y, z] = f.who ?? f.hero, top = on(x - 1.5, y + 6.5, z - 1.5), a = [top.x * 0.5 + 0.5, top.y * 0.5 + 0.5], foot = on(x + 0.25, y - 1.15, z - 0.4)
+            u.picBeam.value.set(a[0], a[1], foot.x * 0.5 + 0.5, foot.y * 0.5 + 0.5)
+            u.picBeamAt.value.set(0.42 / k, 0.95 / k, light.beam.k, off + 0.7)
+            u.picGlow.value.set(light.beam.colour)
+        } else u.picBeamAt.value.z = 0
+        if (light.rays) {
+            const s = this._v.copy(U.lookSunDir.value).transformDirection(cam.matrixWorldInverse), l = Math.hypot(s.x, s.y) || 1
+            u.picRays.value.set(s.x / l, s.y / l, light.rays.k, off + 1.5)
+            u.picGlow.value.set(light.rays.colour)
+        } else u.picRays.value.z = 0
     }
 
     /** A depth either side of the focus that stays fully sharp (metres): the plugin's blur starts at the focus itself */

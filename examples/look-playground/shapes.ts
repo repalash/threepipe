@@ -1,5 +1,7 @@
 import {BoxGeometry, BufferAttribute, BufferGeometry, Euler, LatheGeometry, Matrix4, Quaternion, SphereGeometry, Vector2, Vector3} from 'threepipe'
 import {type Model, type Part, type Role, ROLES} from './models.js'
+import {crown, type GrassStyle, isLeafy} from './plants.js'
+import {skin} from './soft.js'
 
 // The shape layer: the same parts cut in different ways. A model comes out as one geometry a joint. Besides its place and
 // normal each point says what shade.ts needs: the part's role (its colour), a number of its own, and where it is within
@@ -20,22 +22,44 @@ export interface ShapeStyle {
     blocky?: boolean
     /** parts become cubes of this size (tiles) */
     voxel?: number
+    /** how finely soft models are laid: cells along the longest side (0: their parts apart, as they are) */
+    fine: number
+    /** crowns in leaves of this size (tiles), and the land in blades */
+    leaves?: number
+    grass?: GrassStyle
 }
+/** What a build gives beside its joints: the leaves, which another material draws */
+export const LEAVES = '#leaves'
 
 const cache = new Map<string, Map<string, BufferGeometry>>()
 export function buildModel(name: string, model: Model, id: string, style: ShapeStyle) {
     const key = id + '/' + name
     let made = cache.get(key)
-    if (!made) cache.set(key, made = build(model, style))
+    if (!made) cache.set(key, made = build(name, model, style))
     return made
 }
 
-function build(model: Model, style: ShapeStyle) {
+function build(name: string, model: Model, style: ShapeStyle) {
     const joints = new Map<string, Points>()
     const at = (j = '') => { let p = joints.get(j); if (!p) joints.set(j, p = new Points()); return p }
     if (style.voxel && !model.tile) for (const j of new Set(model.parts.map(p => p.j ?? ''))) voxels(model.parts, j, style.voxel, at(j))
-    else model.parts.forEach((p, i) => cut(p, i, style, !!model.tile, at(p.j)))
-    return new Map([...joints].map(([j, p]) => [j, p.geometry(!!style.facet || !!style.voxel && !model.tile)]))
+    else {
+        const inLeaves = !!style.leaves && isLeafy(model), parts = inLeaves ? model.parts.filter(p => p.c === 'trunk') : model.parts
+        if (model.soft && style.fine) {
+            // one skin for each colour of each joint
+            const skins = new Map<string, Part[]>()
+            for (const p of parts) { const k = (p.j ?? '') + '/' + p.c; skins.set(k, [...skins.get(k) ?? [], p]) }
+            let n = 0
+            for (const list of skins.values()) one(list, n++, model, style, at(list[0].j))
+        } else parts.forEach((p, i) => cut(p, i, style, !!model.tile, at(p.j)))
+        if (inLeaves) {
+            if (!parts.length) return new Map([[LEAVES, crown(model.parts, name.length * 7, style.leaves!)]])
+            const made = new Map([...joints].map(([j, p]) => [j, p.geometry(!!style.facet)]))
+            return made.set(LEAVES, crown(model.parts, name.length * 7 + model.parts.length, style.leaves!))
+        }
+    }
+    const flat = !!style.facet || !!style.voxel && !model.tile || !!model.chipped && !style.puff
+    return new Map([...joints].map(([j, p]) => [j, p.geometry(flat)]))
 }
 
 /** Points of triangles, three by three */
@@ -80,11 +104,12 @@ function cut(part: Part, index: number, style: ShapeStyle, tile: boolean, out: P
         const more = (n: number) => n * (1 + style.puff!) + Math.min(0.09, style.puff! * 0.35)
         w = more(w); h = more(h); d = more(d)
     }
+    const flush = part.flush && !!style.grass
     const kind = style.blocky && part.k !== 'cone' ? 'box' : part.k, half = new Vector3(w / 2, h / 2, d / 2), small = Math.min(w, h, d) / 2
     const round = Math.max(style.round, 4)
     let g: BufferGeometry
     if (kind === 'ball') g = new SphereGeometry(1, round, Math.max(3, Math.round(round * 0.6))).scale(half.x, half.y, half.z)
-    else if (kind === 'box') g = style.bevel && !(tile && w > 9) ? rounded(w, h, d, Math.min(small * 0.98, tile ? Math.min(style.bevel, 0.09) : style.bevel), style.steps) : new BoxGeometry(w, h, d)
+    else if (kind === 'box') g = style.bevel && !flush && small > 0.036 && !(tile && w > 9) ? rounded(w, h, d, Math.min(small * 0.98, tile ? Math.min(style.bevel, 0.09) : style.bevel), style.steps) : new BoxGeometry(w, h, d)
     else {
         const b = Math.min(small * 0.6, style.bevel) / Math.max(half.x, 0.001), v = Math.min(small * 0.6, style.bevel) / half.y, line: Vector2[] = [new Vector2(0, -1)]
         if (kind === 'tube') {
@@ -99,7 +124,7 @@ function cut(part: Part, index: number, style: ShapeStyle, tile: boolean, out: P
     if (g.index) g = g.toNonIndexed()
     const m = matrixOf(part), pos = g.getAttribute('position'), nor = g.getAttribute('normal'), p = new Vector3(), n = new Vector3(), inside = new Vector3()
     // a ball has no edges
-    const edges = kind === 'ball' ? new Vector3() : half
+    const edges = kind === 'ball' || flush ? new Vector3() : half
     // a lathe with a sharp rim has its normals halfway round it: a flat end gets its own
     const sharp = kind === 'tube' || kind === 'cone'
     const tri = [new Vector3(), new Vector3(), new Vector3()], face = new Vector3(), e = new Vector3()
@@ -122,6 +147,24 @@ function cut(part: Part, index: number, style: ShapeStyle, tile: boolean, out: P
     g.dispose()
 }
 
+/** Parts of one colour as one soft skin */
+function one(parts: Part[], index: number, model: Model, style: ShapeStyle, out: Points) {
+    const lo = new Vector3(Infinity, Infinity, Infinity), hi = lo.clone().negate(), inside = new Vector3(), none = new Vector3(), tris: [Vector3[], Vector3[]][] = []
+    const small = Math.min(...parts.map(p => Math.min(...p.s))), cells = model.chipped ? Math.min(style.fine, 6) : style.fine
+    skin(parts, matrixOf, model.soft!, Math.min(46, Math.max(cells, Math.round(cells * 0.5 * (1 + 0.35 * (parts.length - 1))))), (style.puff ?? 0) * Math.min(0.2, small * 0.4), (p, n) => {
+        tris.push([p, n])
+        for (const q of p) { lo.min(q); hi.max(q) }
+    })
+    const seen = new Set<Vector3>()
+    for (const [p] of tris) for (const q of p) {
+        if (seen.has(q)) continue
+        seen.add(q)
+        if (style.jitter || model.chipped) wobble(q, Math.max(style.jitter ?? 0, model.chipped ? 0.05 : 0) * Math.min(1, small * 1.6))
+    }
+    hi.sub(lo)
+    for (const [p, n] of tris) for (let k = 0; k < 3; k++) out.add(p[k], n[k], parts[0].c, index, inside.copy(p[k]).sub(lo).divide(hi).multiplyScalar(2).subScalar(1), none)
+}
+
 /** A box with rounded edges, as three.js' RoundedBoxGeometry (MIT) lays it: a grid whose odd middle spans the flat faces */
 function rounded(w: number, h: number, d: number, radius: number, steps: number) {
     const n = steps * 2 + 1, g = new BoxGeometry(1, 1, 1, n, n, n).toNonIndexed(), pos = g.getAttribute('position'), nor = g.getAttribute('normal')
@@ -138,7 +181,7 @@ function rounded(w: number, h: number, d: number, radius: number, steps: number)
 /** The parts of a joint as cubes: a cube is there where its middle is in a part, and takes the last such part's colour */
 function voxels(parts: Part[], joint: string, size: number, out: Points) {
     const mine = parts.map((p, i) => ({p, i})).filter(({p}) => (p.j ?? '') === joint)
-    const big = Math.max(...mine.map(({p}) => Math.max(...p.s))), v = big > 7 ? size * 6 : big > 2.4 ? size * 1.6 : size
+    const big = Math.max(...mine.map(({p}) => Math.max(...p.s))), v = big > 12 ? size * 8 : big > 7 ? size * 6 : big > 4.5 ? size * 3.4 : big > 2.4 ? size * 1.6 : size
     const found = new Map<string, {role: Role, part: number}>(), q = new Vector3(), key = (x: number, y: number, z: number) => x + ',' + y + ',' + z
     for (const {p, i} of mine) {
         const m = matrixOf(p), back = m.clone().invert(), half = new Vector3(...p.s).multiplyScalar(0.5), r = half.length() + v, c = new Vector3(...p.p)

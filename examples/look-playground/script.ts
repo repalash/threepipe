@@ -126,6 +126,7 @@ async function init() {
         due = false
         things.length = 0
         game.things(things)
+        stage.time = fps ? now / fps : time
         stage.show(things, game.frame(), now)
     }
 

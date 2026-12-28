@@ -88,6 +88,6 @@ export class Paddle implements Game {
         if (Math.abs(b.x) < 11) out.push({m: 'ball', x: b.x, y: 0, z: b.z, yaw: Math.atan2(-b.vz, b.vx), pose: 'run', t: this._spin, squash: clamp((v - 9) / 14, 0, 0.6), seed: 1})
     }
     frame(): Frame {
-        return {focus: [0, 0, 0], half: [X + 1.6, 0.8, 7], hero: [-X - 0.6, 0.6, this.bats[0] * 0.5], heading: 0}
+        return {focus: [0, 0, 0], half: [X + 1.6, 0.8, 7], hero: [-X - 0.6, 0.6, this.bats[0] * 0.5], heading: 0, clear: [9.5, 6.5]}
     }
 }

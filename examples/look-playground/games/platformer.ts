@@ -1,4 +1,4 @@
-import {clamp, type Frame, type Game, type Input, type Thing} from './types.js'
+import {clamp, type Frame, type Game, hash, type Input, type Thing} from './types.js'
 import {scenery} from './runner.js'
 
 // Platformer: run right, jump, hold for a higher jump, land on heads, hit blocks from below, reach the flag.
@@ -68,6 +68,7 @@ export class Platformer implements Game {
     private _bumps = new Map<string, number>()
     private _pops: Coin[] = []
     private _camera = 2
+    private _rise = 0
 
     get flag() { return this._level.flag }
     reset() {
@@ -79,6 +80,7 @@ export class Platformer implements Game {
         this._plan = {right: true, hold: 0, wait: 0}
         this._pops = []
         this.x = this._camera = 2
+        this._rise = 0
         this.y = this.coins = this._vx = this._vy = this._late = this._early = this._land = this._steps = this._time = this._dead = this._end = 0
         this._face = 1
         this._ground = true
@@ -162,6 +164,8 @@ export class Platformer implements Game {
         if (!this._end && this.x > this._level.flag) { this._end = 0.001; this.won = true }
         if (this._end) { this._end += dt; if (this._end > 2.4) this.over = true }
         this._camera += (this.x - this._camera) * Math.min(1, dt * 6)
+        // (it goes up with the one who is high, not with every jump)
+        this._rise += (Math.max(0, this.y - 2.4) * 0.75 - this._rise) * Math.min(1, dt * 5)
     }
     private _die() {
         if (this._dead) return
@@ -204,7 +208,7 @@ export class Platformer implements Game {
         for (let i = from; i < to; i++) {
             const h = ground[i] ?? 0
             if (h < -9) continue
-            out.push({m: 'ground', x: i, y: h, z: 0, s: [1, 1, 3], seed: i, still: true})
+            out.push({m: ['ground', 'groundB', 'groundC'][Math.floor(hash(i, 3) * 3)], x: i, y: h, z: 0, s: [1, 1, 3], seed: i, still: true})
             if (i % 7 === 3 && !this._tiles.has(`${i},${h}`)) out.push({m: '@tiny', x: i, y: h, z: -1.1, seed: i, s: 0.7, still: true})
         }
         for (const [k, t] of this._tiles) {
@@ -223,6 +227,6 @@ export class Platformer implements Game {
             squash: air ? clamp(this._vy / 34, -0.25, 0.4) : -this._land * 0.5, flash: this._dead ? Math.max(0, 1 - this._dead * 2) : 0})
     }
     frame(): Frame {
-        return {focus: [this._camera + 2.2, 3, 0], half: [5.6, 3.7, 1], hero: [this._camera, this.y * 0.5 + 0.9, 0], heading: 0}
+        return {focus: [this._camera + 2.2, 2.1 + this._rise, 0], half: [5.4, 4.3, 1], hero: [this._camera, this.y * 0.5 + 0.9, 0], heading: 0, who: [this.x, this.y + 0.8, 0]}
     }
 }

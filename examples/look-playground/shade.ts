@@ -1,4 +1,4 @@
-import {Color, IMaterial, LinearMipmapLinearFilter, MaterialExtension, PhysicalMaterial, RepeatWrapping, SRGBColorSpace, Texture, TextureLoader, Vector3, Vector4} from 'threepipe'
+import {Color, DoubleSide, IMaterial, LinearMipmapLinearFilter, MaterialExtension, PhysicalMaterial, RepeatWrapping, SRGBColorSpace, Texture, TextureLoader, Vector3, Vector4} from 'threepipe'
 import {type Role, ROLES} from './models.js'
 import type {Surface} from './looks.js'
 
@@ -12,7 +12,7 @@ const MAPS = ['grass', 'soil', 'brick', 'stone', 'wood', 'cloth'] as const
 const MAP_URL = 'https://files.threepipe.org/a/7325873732870d46/'
 const MAP_OF: Record<Role, typeof MAPS[number]> = {
     ground: 'grass', soil: 'soil', path: 'stone', pathB: 'stone', rim: 'stone', block: 'brick', blockB: 'brick', stone: 'stone', leaf: 'grass', leafB: 'grass', trunk: 'wood', hero: 'cloth',
-    heroB: 'cloth', skin: 'cloth', enemy: 'cloth', enemyB: 'cloth', hazard: 'cloth', pickup: 'cloth', accent: 'cloth', white: 'stone', dark: 'wood', far: 'grass', cloud: 'cloth', lamp: 'cloth',
+    heroB: 'cloth', skin: 'cloth', enemy: 'cloth', enemyB: 'cloth', hazard: 'cloth', pickup: 'cloth', accent: 'cloth', white: 'stone', dark: 'wood', far: 'grass', cloud: 'cloth', lamp: 'cloth', snake: 'cloth', snakeB: 'cloth', dino: 'cloth', dinoB: 'cloth', water: 'cloth', glass: 'cloth',
 }
 /** What burns when lamps are lit: windows and signs fully, what one gathers a little */
 const BURNS: Partial<Record<Role, number>> = {lamp: 1, pickup: 0.22, hazard: 0.12, accent: 0.1}
@@ -43,6 +43,16 @@ export const U = {
     /** haze: its colour and the most of it; the depth it starts at and how far it takes */
     lookHaze: {value: new Vector4()},
     lookHazeAt: {value: new Vector4(0, 1, 0, 0)},
+    /** seconds; how grown over the land is (0..1); half the width of a dot (metres a metre off) */
+    lookTime: {value: 0},
+    lookGrass: {value: 0},
+    /** leaves over the scene: how much they take, the size of their gaps, the clear pool's radius; how far a line's edge is soft */
+    lookLeaves: {value: new Vector4(0, 1, 5, 0)},
+    lookPoolAt: {value: new Vector3()},
+    /** ink on edges: its colour, its width (pixels) */
+    lookInk: {value: new Vector4()},
+    /** a toon's dots, its highlight */
+    lookDrawn: {value: new Vector4()},
     /** steps down the screen that points snap to (0: none), the screen's width by height; a number for each redrawn picture */
     lookSnap: {value: new Vector3(0, 1, 0)},
 }
@@ -53,7 +63,7 @@ attribute vec2 aRole; attribute vec3 aIn, aHalf;
 attribute vec4 aThing;
 #endif
 flat varying vec3 vRole; varying vec3 vIn, vHalf, vLocal, vWorld; varying vec2 vThing;
-uniform vec3 lookSnap;
+uniform vec3 lookSnap; uniform float lookTime;
 `
 const VERTEX = /* glsl */`
 {
@@ -61,6 +71,17 @@ const VERTEX = /* glsl */`
 #ifdef USE_INSTANCING
     w = instanceMatrix * w; big = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
     seed = aThing.x; still = aThing.y; flash = aThing.z;
+#endif
+#ifdef LOOK_PLANT
+    // the wind: long gusts over the land, a quick tremble in each leaf
+    {
+        vec3 at = (modelMatrix * w).xyz; float gust = sin(at.x * 0.35 + at.z * 0.2 - lookTime * 1.3) * 0.5 + 0.5, k = aIn.z * (0.35 + 0.9 * gust);
+        vec3 d = vec3(sin(lookTime * 2.1 + at.x * 1.7 + at.z * 1.1), 0.0, cos(lookTime * 1.7 + at.x * 1.3 - at.z * 1.9)) * 0.035 * k + vec3(0.05 * k * gust, 0.0, 0.0) + 0.012 * k * sin(lookTime * 7.0 + position.yzx * 23.0);
+#ifdef USE_INSTANCING
+        d = transpose(mat3(instanceMatrix)) * d / dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz);
+#endif
+        transformed += d;
+    }
 #endif
     vWorld = (modelMatrix * w).xyz;
     vRole = vec3(aRole, seed); vIn = aIn; vHalf = aHalf * big; vLocal = position * big; vThing = vec2(still, flash);
@@ -73,13 +94,22 @@ const PARS = /* glsl */`
 flat varying vec3 vRole; varying vec3 vIn, vHalf, vLocal, vWorld; varying vec2 vThing;
 uniform vec3 lookColour[${N}]; uniform int lookMap[${N}]; uniform float lookBurn[${N}];
 ${MAPS.map(m => `uniform sampler2D lookPhoto_${m};`).join(' ')}
-uniform vec3 lookPaper, lookLit, lookSunDir, lookSnap; uniform vec4 lookToon, lookA, lookB, lookC, lookD, lookShade, lookHaze, lookHazeAt; uniform float lookSun;
+uniform vec3 lookPaper, lookLit, lookSunDir, lookSnap; uniform vec4 lookToon, lookA, lookB, lookC, lookD, lookShade, lookHaze, lookHazeAt, lookLeaves, lookInk, lookDrawn; uniform vec3 lookPoolAt; uniform float lookSun, lookTime, lookGrass;
 const vec3 LOOK_LUMA = vec3(0.2126, 0.7152, 0.0722);
 float lookHash(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
 float lookNoise(vec3 p) {
     vec3 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
     return mix(mix(mix(lookHash(i), lookHash(i + vec3(1, 0, 0)), u.x), mix(lookHash(i + vec3(0, 1, 0)), lookHash(i + vec3(1, 1, 0)), u.x), u.y),
         mix(mix(lookHash(i + vec3(0, 0, 1)), lookHash(i + vec3(1, 0, 1)), u.x), mix(lookHash(i + vec3(0, 1, 1)), lookHash(i + vec3(1, 1, 1)), u.x), u.y), u.z);
+}
+/* the sun that comes through the leaves over a place: 0..1. Gaps of three sizes, more of them round the one who plays */
+float lookThrough(vec3 w) {
+    if (lookLeaves.x <= 0.0) return 1.0;
+    vec2 q = (w.xz + lookSunDir.xz / max(0.25, lookSunDir.y) * (6.0 - w.y)) / lookLeaves.y;
+    float n = 0.46 * lookNoise(vec3(q * 0.42, 3.0)) + 0.32 * lookNoise(vec3(q * 1.25, 9.0 + lookTime * 0.05)) + 0.22 * lookNoise(vec3(q * 3.6, 17.0 + lookTime * 0.12));
+    vec2 away = (w.xz - lookPoolAt.xz) * vec2(0.62, 0.9); float near = 1.0 - smoothstep(lookLeaves.z * 0.45, lookLeaves.z * 1.25, length(away));
+    if (lookLeaves.y > 30.0) return mix(1.0, near, lookLeaves.x);
+    return mix(1.0, smoothstep(0.47, 0.545, n + mix(-0.055, 0.13, near)), lookLeaves.x);
 }
 vec4 lookPhotoAt(int i, vec2 uv) {
 ${MAPS.map((m, i) => `    if (i == ${i}) return texture2D(lookPhoto_${m}, uv);`).join('\n')}
@@ -97,7 +127,7 @@ const ALBEDO = /* glsl */`
 int lookRole = int(vRole.x + 0.5);
 vec3 lookP = mix(vLocal + vRole.z * vec3(1.73, 3.1, 2.37), vWorld, vThing.x);
 vec3 lookFace = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
-vec3 lookAlbedo; float lookBump = 0.0, lookEdge = 0.0;
+vec3 lookAlbedo; float lookBump = 0.0, lookEdge = 0.0, lookLine = 0.0;
 {
     vec3 base = lookColour[lookRole]; vec3 p = lookP;
     float own = lookHash(vec3(vRole.z * 1.3 + 3.0, vRole.y * 7.0 + 1.0, vRole.x + 5.0)) - 0.5, fromEye = length(vViewPosition), pixel = length(fwidth(vWorld));
@@ -110,14 +140,35 @@ vec3 lookAlbedo; float lookBump = 0.0, lookEdge = 0.0;
         vec3 d = max(vec3(0.0), 1.0 - abs(vIn)) * vHalf;
         float edge = d.x + d.y + d.z - min(d.x, min(d.y, d.z)) - max(d.x, max(d.y, d.z));
         lookEdge = 1.0 - smoothstep(0.02, 0.055 + pixel, edge - 0.03 * lookNoise(p * 7.0) * step(0.01, lookA.z + lookB.y));
+        lookLine = 1.0 - smoothstep(lookInk.w * 0.35, lookInk.w * 0.35 + 0.8, edge / max(1e-5, pixel * 0.62));
+        lookLine *= 1.0 - smoothstep(0.03, 0.09, pixel);
         if (lookC.z > 0.5) lookEdge = 1.0 - smoothstep(0.018, 0.03 + pixel, edge);
     }
+#ifdef LOOK_PLANT
+    // a leaf, a blade: its own tone; the lightest ones yellower, the dark inside bluer
+    if (lookRole == ${ROLES.indexOf('leaf')} || lookRole == ${ROLES.indexOf('leafB')} || lookRole == ${ROLES.indexOf('ground')}) {
+        float tone = vIn.x; if (lookRole == ${ROLES.indexOf('ground')}) tone *= 0.72 + 0.62 * smoothstep(0.25, 0.75, lookNoise(vWorld * vec3(0.5, 0.0, 0.5)) * 0.65 + lookNoise(vWorld * vec3(1.7, 0.0, 1.7) + 4.0) * 0.35);
+        base *= tone * mix(vec3(0.80, 1.0, 1.12), vec3(1.0), smoothstep(0.35, 0.8, tone));
+        base = mix(base, base * vec3(1.42, 1.14, 0.62), smoothstep(0.85, 1.55, tone) * 0.75);
+    } else base *= vIn.x;
+#else
     // painted: patches at three sizes, warm above, cool at the foot
     float brush = lookNoise(p * 0.55) * 0.5 + lookNoise(p * 1.7 + 9.0) * 0.32 + lookNoise(p * vec3(5.0, 2.2, 5.0) + 21.0) * 0.18;
     float up = wide ? 0.5 : vIn.y * 0.5 + 0.5;
     vec3 painted = base * (0.72 + 0.56 * smoothstep(0.25, 0.75, brush)) * mix(vec3(0.86, 0.88, 1.02), vec3(1.10, 1.06, 0.94), up);
     painted *= 0.94 + 0.12 * step(0.5, fract(brush * 5.0));
     base = mix(base, painted, lookA.z);
+    // the land's sides are earth and rock, and green creeps over stone from above
+    if (wide && lookRole == ${ROLES.indexOf('ground')} && abs(lookFace.y) < 0.5) {
+        float lay = lookNoise(vec3(vWorld.x * 0.7, vWorld.y * 2.6, 3.0)) * 0.6 + lookNoise(vec3(vWorld.x * 2.1, vWorld.y * 5.0, 8.0)) * 0.4;
+        base = mix(lookColour[${ROLES.indexOf('soil')}], lookColour[${ROLES.indexOf('stone')}], smoothstep(0.45, 0.6, lay)) * (0.30 + 0.22 * lay);
+    }
+    if (lookGrass > 0.0 && lookB.w < 0.5 && (lookRole == ${ROLES.indexOf('stone')} || lookRole == ${ROLES.indexOf('soil')} || lookRole == ${ROLES.indexOf('block')} && vThing.x > 0.5)) {
+        float creep = lookNoise(p * 1.5) * 0.55 + lookNoise(p * 5.0) * 0.3 + 0.15 * lookNoise(p * 17.0), top = vHalf.x > 0.0 ? smoothstep(-0.2, 1.0, vIn.y) : smoothstep(0.1, 0.9, lookFace.y);
+        base = mix(base, lookColour[${ROLES.indexOf('ground')}] * (0.75 + 0.6 * lookNoise(p * 9.0)), lookGrass * smoothstep(0.66, 0.74, creep + 0.26 * top * top - (lookRole == ${ROLES.indexOf('block')} ? 0.13 : 0.0)) * 0.8);
+    }
+    // the land under its grass
+    if (wide) base *= mix(1.0, 0.52, lookGrass);
     // a tiny texture stretched wide: soft stains four to a tile
     float stain = lookNoise(p * 4.0) * 0.6 + lookNoise(p * 1.1 + 5.0) * 0.4;
     base *= mix(1.0, 0.55 + 0.9 * stain, lookA.w);
@@ -145,6 +196,15 @@ vec3 lookAlbedo; float lookBump = 0.0, lookEdge = 0.0;
     if (lookD.x > 0.0) lookBump += lookD.x * (0.030 * lookNoise(p * 4.5) + 0.010 * sin(lookNoise(p * 2.2) * 44.0) * smoothstep(0.45, 0.7, lookNoise(p * 3.1 + 40.0)));
     if (lookC.x > 0.0) base = mix(base, base * 1.45 + 0.035, lookEdge * lookC.x);
     else base *= 1.0 + lookEdge * lookC.x;
+    if (lookRole == ${ROLES.indexOf('water')}) {
+        // water: deep and pale bands lying along the stream, a net of light on it, foam that breaks
+        vec2 q = vWorld.xz * vec2(0.55, 1.0) + vec2(-lookTime * 0.35, 0.0); q += 0.5 * vec2(lookNoise(vec3(q * 0.9, lookTime * 0.2)), lookNoise(vec3(q * 0.9 + 9.0, lookTime * 0.2)));
+        float a = 1.0 - abs(2.0 * lookNoise(vec3(q * 1.5, lookTime * 0.25)) - 1.0), b2 = 1.0 - abs(2.0 * lookNoise(vec3(q * 2.3 + 7.0, lookTime * 0.3)) - 1.0), net = pow(min(a, b2), 6.0);
+        base = lookColour[lookRole]; base = mix(base * vec3(0.32, 0.5, 0.72), base * 1.12, smoothstep(0.3, 0.75, lookNoise(vec3(q * 0.6, 2.0))));
+        base += (0.55 * smoothstep(0.35, 0.7, net) + 0.10 * a) * vec3(0.75, 0.95, 1.0);
+        lookBump = 0.05 * lookNoise(vec3(q * 2.2, lookTime * 0.6));
+    }
+#endif
     base = mix(base, lookPaper, lookB.w);
     if (lookC.z > 0.5) base *= 0.10;
     base = mix(base, vec3(1.0), vThing.y * 0.8);
@@ -152,6 +212,10 @@ vec3 lookAlbedo; float lookBump = 0.0, lookEdge = 0.0;
 }
 `
 const SURFACE = /* glsl */`
+#ifdef LOOK_PLANT
+// a leaf is lit as the crown it belongs to, whichever side of it shows
+normal *= faceDirection; nonPerturbedNormal *= faceDirection; roughnessFactor = max(0.55, lookD.y); metalnessFactor = 0.0;
+#else
 {
     vec3 flat_ = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
     if (dot(flat_, normal) < 0.0) flat_ = -flat_;
@@ -165,16 +229,22 @@ const SURFACE = /* glsl */`
     roughnessFactor = lookD.y; metalnessFactor = lookD.z;
     if (lookRole == ${ROLES.indexOf('ground')} || lookRole == ${ROLES.indexOf('soil')} || lookRole == ${ROLES.indexOf('leaf')} || lookRole == ${ROLES.indexOf('far')}) { roughnessFactor = max(roughnessFactor, 0.5); metalnessFactor *= 0.3; }
     if (lookRole == ${ROLES.indexOf('cloud')}) { roughnessFactor = 1.0; metalnessFactor = 0.0; }
+    if (lookRole == ${ROLES.indexOf('water')}) { roughnessFactor = 0.12; metalnessFactor = 0.0; }
 }
+#endif
 `
 /** The light's sum: how much of the sun is here, and the shade's own colour where it is not */
 const LIGHT = /* glsl */`
+float lookOpen = lookThrough(vWorld);
+reflectedLight.directDiffuse *= lookOpen; reflectedLight.directSpecular *= lookOpen;
 float lookReach = clamp(dot(reflectedLight.directDiffuse, LOOK_LUMA) / max(1e-5, dot(material.diffuseColor, LOOK_LUMA) * lookSun * RECIPROCAL_PI), 0.0, 1.0);
 {
     float shaded = 1.0 - smoothstep(0.02, 0.35, lookReach), l = dot(lookShade.rgb, LOOK_LUMA);
     // the same brightness, another hue; and a floor of it, so no dark goes brown or black
-    reflectedLight.indirectDiffuse *= mix(vec3(1.0), lookShade.rgb / max(l, 0.05), shaded * lookShade.a * 0.75);
+    reflectedLight.indirectDiffuse *= mix(vec3(1.0), lookShade.rgb / max(l, 0.05), shaded * lookShade.a * (vThing.x < 0.5 ? 0.38 : 0.75));
     reflectedLight.indirectDiffuse += shaded * lookShade.a * lookShade.rgb * 0.018;
+    // (who plays and what matters to them is never lost in the shade)
+    if (vThing.x < 0.5) reflectedLight.indirectDiffuse *= 1.0 + 0.9 * shaded * step(0.01, lookLeaves.x);
 }
 `
 const OUT = /* glsl */`
@@ -183,9 +253,18 @@ if (lookToon.x > 0.0) {
     lit = b < 1.5 ? smoothstep(0.32 - lookToon.z, 0.32 + lookToon.z, lookReach) : lit;
     lit = mix(lit, 1.0, lookToon.w);
     vec3 shade = lookAlbedo * mix(vec3(0.62), lookShade.rgb * 0.78 + 0.16, min(1.0, 0.25 + lookShade.a * 0.75));
+    // where the light ends it ends in dots, as printed
+    if (lookDrawn.x > 0.0) {
+        vec2 g = mat2(0.866, -0.5, 0.5, 0.866) * gl_FragCoord.xy / (6.5 * lookDrawn.z); float r = length(fract(g) - 0.5), k = smoothstep(0.02, 0.32, lookReach);
+        shade *= 1.0 - 0.16 * lookDrawn.x * (1.0 - smoothstep(0.40 - 0.44 * k, 0.47 - 0.44 * k, r));
+    }
     vec3 toon = mix(shade, lookAlbedo * lookLit, lit);
     vec3 wn = normalize((vec4(normal, 0.0) * viewMatrix).xyz);
     toon *= 1.0 - lookA.x * (1.0 - max(0.0, wn.y)) * (0.6 + 0.4 * abs(wn.x));
+    if (lookDrawn.y > 0.0) {
+        vec3 eye = normalize(cameraPosition - vWorld), h = normalize(eye + lookSunDir);
+        toon = mix(toon, min(vec3(1.0), lookAlbedo * 1.25 + 0.30), smoothstep(0.955, 0.962, dot(wn, h)) * lit * lookDrawn.y * step(0.5, 1.0 - step(60.0, vHalf.x)) * 0.8);
+    }
     float edge = 1.0 - abs(dot(normalize(vViewPosition), normal));
     toon += lookAlbedo * lookC.w * smoothstep(0.68, 0.74, edge) * lit * 0.6;
     outgoingLight = mix(outgoingLight, toon, lookToon.x);
@@ -205,18 +284,20 @@ if (lookToon.x > 0.0) {
         outgoingLight += pure * glow * (lookC.z > 0.5 ? 2.2 : 0.25 * lookC.z);
     }
     outgoingLight = mix(outgoingLight, vec3(1.6), vThing.y * 0.5);
+    outgoingLight = mix(outgoingLight, lookInk.rgb, lookLine * step(0.01, lookInk.w));
     float haze = smoothstep(0.0, 1.0, (length(vViewPosition) - lookHazeAt.x) / lookHazeAt.y) * lookHaze.a;
     if (lookRole == ${ROLES.indexOf('cloud')}) haze *= 0.45;
     outgoingLight = mix(outgoingLight, lookHaze.rgb, haze);
 }
 `
 
-/** The one material of the playground */
-export function lookMaterial() {
-    const m = new PhysicalMaterial({color: 0xffffff})
-    m.name = 'look'
+/** The one material of the playground; `plant`: the same for leaves and blades, seen from both sides, moved by the wind */
+export function lookMaterial(plant = false) {
+    const m = new PhysicalMaterial({color: 0xffffff, ...plant ? {side: DoubleSide, shadowSide: DoubleSide} : {}})
+    m.name = plant ? 'look-plant' : 'look'
     m.registerMaterialExtensions([{
         extraUniforms: U,
+        extraDefines: plant ? {['LOOK_PLANT']: 1} : {},
         parsFragmentSnippet: PARS,
         shaderExtender: (shader: {fragmentShader: string, vertexShader: string}) => {
             const put = (s: string, at: string, by: string) => {
@@ -231,7 +312,7 @@ export function lookMaterial() {
             f = put(f, '#include <opaque_fragment>', OUT + '\n#include <opaque_fragment>')
             shader.fragmentShader = f
         },
-        computeCacheKey: 'look-playground',
+        computeCacheKey: 'look-playground' + (plant ? '-plant' : ''),
         isCompatible: (mat: IMaterial) => mat === m,
     } as MaterialExtension])
     return m
@@ -253,6 +334,7 @@ export async function loadPhotos(anisotropy: number) {
 
 /** Lays a surface on the material's uniforms; `k` is how much of its detail */
 export function setSurface(s: Surface, k: number, lamps: number) {
+    U.lookDrawn.value.set(s.dots * Math.min(1, k), s.shine, U.lookDrawn.value.z || 1, 0)
     U.lookToon.value.set(s.toon, s.bands, Math.max(0.005, s.soft), s.flat)
     U.lookA.value.set(s.face, s.facet, s.paint * k, s.blotch * k)
     U.lookB.value.set(s.texels, s.scan * Math.min(1, k), s.paper * k, s.mono)

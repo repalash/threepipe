@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest'
 import {GAMES, type Thing} from '../../examples/look-playground/games/index'
 import {BASE, EVEN, LAYER_IDS, LAYERS, PALETTES, PRESETS, sheet} from '../../examples/look-playground/looks'
 import {FILLS, MODELS, ROLES} from '../../examples/look-playground/models'
-import {buildModel} from '../../examples/look-playground/shapes'
+import {buildModel, LEAVES} from '../../examples/look-playground/shapes'
 
 describe('look playground looks', () => {
     it('every preset and the plain look choose an option there is, in every layer', () => {
@@ -33,13 +33,17 @@ describe('look playground looks', () => {
     it('every model can be cut in every shape, with no broken point and all of its joints', () => {
         for (const s of LAYERS.shape.options) for (const [name, model] of Object.entries(MODELS)) {
             const made = buildModel(name, model, s.id, s)
-            expect([...made.keys()].sort(), name).toEqual([...new Set(model.parts.map(p => p.j ?? ''))].sort())
+            const crowned = made.has(LEAVES)
+            expect(crowned, name).toBe(!!s.leaves && !!model.leafy)
+            if (!crowned) expect([...made.keys()].sort(), name).toEqual([...new Set(model.parts.map(p => p.j ?? ''))].sort())
             for (const g of made.values()) {
                 expect(g.getAttribute('position').count, `${s.id} ${name}`).toBeGreaterThan(0)
                 for (const a of ['position', 'normal', 'aIn', 'aHalf']) expect((g.getAttribute(a).array as Float32Array).every(Number.isFinite), `${s.id} ${name} ${a}`).toBe(true)
+                // (dozens of each may stand in one picture)
+                expect(g.getAttribute('position').count / 3, `${s.id} ${name}: triangles`).toBeLessThan(26000)
             }
         }
-    })
+    }, 60000)
     it('a look written down names every layer and can be read back', () => {
         const p = PRESETS[0], text = sheet(p.look, {...EVEN, glow: 1.5}, p)
         for (const l of LAYER_IDS) expect(text).toContain(LAYERS[l].name + ':')

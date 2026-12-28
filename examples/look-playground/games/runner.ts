@@ -93,7 +93,7 @@ export class Runner implements Game {
         const from = Math.floor(this.x) - 12, to = from + 44
         scenery(out, this.x)
         for (let i = from; i < to; i++) {
-            out.push({m: 'ground', x: i, y: 0, z: 0, s: [1, 1, 3], seed: i, still: true})
+            out.push({m: ['ground', 'groundB', 'groundC'][Math.floor(hash(i, 3) * 3)], x: i, y: 0, z: 0, s: [1, 1, 3], seed: i, still: true})
             if (hash(i, 2) < 0.12) out.push({m: '@tiny', x: i, y: 0, z: -1.1, seed: i, s: 0.7, still: true})
         }
         for (const o of this.obstacles) {
@@ -105,7 +105,7 @@ export class Runner implements Game {
             squash: air ? clamp(this._vy / 40, -0.2, 0.45) : -this._land * 0.6, flash: this._dead ? Math.max(0, 1 - this._dead * 2) : 0})
     }
     frame(): Frame {
-        return {focus: [this.x + 4.2, 1.9, 0], half: [6.6, 2.7, 1], hero: [this.x, this.y * 0.5 + 0.8, 0], heading: 0}
+        return {focus: [this.x + 4.2, 1.4, 0], half: [6.4, 3.4, 1], hero: [this.x, this.y * 0.5 + 0.8, 0], heading: 0, who: [this.x, this.y + 0.8, 0]}
     }
 }
 
@@ -114,10 +114,13 @@ export function scenery(out: Thing[], x: number) {
     const at = Math.round(x / 8) * 8
     out.push({m: 'field', x: at, y: -3.02, z: -61.5, s: [400, 6, 120], still: true}, {m: 'field', x: at, y: -3.5, z: 61.5, s: [400, 1, 120], still: true})
     for (let i = Math.floor(x) - 34; i < x + 44; i++) {
+        // (what stands between the lens and the game: low, blurred, only at the picture's foot)
+        const close = hash(i, 41)
+        if (close < 0.5) out.push({m: '@near', x: i, y: 0.1 - hash(i, 44) * 0.5, z: 8 + hash(i, 42) * 2, yaw: hash(i, 43) * 6.28, s: 1 + hash(i, 45) * 0.7, seed: i, still: true})
         const near = hash(i, 21), back = hash(i, 24), turn = (hash(i, 23) - 0.5) * 1.3
         // (tall things keep their distance from each other, and houses look this way)
         if (near < 0.34) out.push({m: near < 0.14 && i % 4 === 0 ? '@tall' : near < 0.22 ? '@low' : '@tiny', x: i, y: 0, z: -3.2 - hash(i, 22) * 3, yaw: turn, s: 0.8 + hash(i, 25) * 0.4, seed: i, still: true})
-        if (back < 0.7 && i % 2 === 0) out.push({m: back < 0.48 ? '@tall' : '@low', x: i, y: 0, z: -9 - hash(i, 26) * 17, yaw: turn, s: 1 + hash(i, 28) * 0.6, seed: i + 7, still: true})
+        if (back < 0.7 && i % 2 === 0) out.push({m: back < 0.48 ? '@back' : '@low', x: i, y: 0, z: -9 - hash(i, 26) * 17, yaw: turn, s: 1 + hash(i, 28) * 0.6, seed: i + 7, still: true})
     }
     for (let i = Math.floor(x / 13) - 6; i < x / 13 + 8; i++) {
         out.push({m: '@far', x: i * 13 + hash(i, 31) * 7, y: 0, z: -42 - hash(i, 32) * 26, s: 0.9 + hash(i, 33) * 0.9, seed: i, still: true})
