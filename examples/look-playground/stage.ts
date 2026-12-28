@@ -199,7 +199,7 @@ export class Stage {
         this._picNo = picture
         U.lookTime.value = this.time
         for (const r of this._rows.values()) r.n = 0
-        const front = !this._board && (look.view === 'front' || look.view === 'diorama'), blurred = option('effects', look.effects).fx.blur > 0, lands: Thing[] = []
+        const front = !this._board && (look.view === 'front' || look.view === 'diorama'), blurred = option('effects', look.effects).fx.blur * (look.view === 'diorama' ? 1 : 0.45) > 0.5, lands: Thing[] = []
         for (let t of [...things, ...set.water && !this._board ? this._bank(frame) : [], ...this._air(frame)]) {
             let name = t.m
             if (set.deep && t.still) {
