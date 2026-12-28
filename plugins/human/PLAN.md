@@ -132,7 +132,7 @@ Mean colour at 12 places on the face and hair, of 255: 8 are within 6 in every c
 
 What is missing, most visible first:
 
-1. **Speed.** On an M1 Pro (virtual machine, 1100 x 773), with the GPU waited for in each frame, in the Human Face example: 46 to 59 ms while the camera, a light, the head or the face moves, 91 ms for each averaged frame of a still picture (first person; the second one has more hair: 58 to 89 and 171 ms). The original runs in real time. While something moves, 10 of the 52 shadow views are drawn at once, about 3.5 ms each, and the others in the next frames; the light on the skin and its shadow lookups take about 15 ms, and in a still picture drawing every strand takes the most.
+1. **Speed.** On an M1 Pro (virtual machine, 1100 x 773), with the GPU waited for in each frame, in the Human Face example: 46 to 48 ms while a light, the head or the face moves, 63 ms while the camera moves, 96 ms for each averaged frame of a still picture (first person; the second one has more hair: 60, 83 and 178 ms). The original runs in real time. While something moves, 10 of the 52 shadow views are drawn at once, about 3.5 ms each, and the others in the next frames; the light on the skin and its shadow lookups take about 15 ms, and in a still picture drawing every strand takes the most.
 2. **A seam** down the back of a head without hair: the skin colour of the original's bake differs on the two sides of its UV cut. Its hair hides it.
 3. **Ears**: the light that bounces inside the ear. Light that comes through from behind works.
 4. **Eyes**: the reflection of the window and the wet edge of the lids.

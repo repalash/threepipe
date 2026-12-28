@@ -145,6 +145,7 @@ describe('when the light on the skin is drawn again', () => {
     it.each<[string, (s: ReturnType<typeof setup>) => void]>([
         ['the light moves', s => s.light.position.setX(5)],
         ['the light changes colour', s => s.light.color.set(0xff0000)],
+        ['the light goes to another layer', s => s.light.layers.set(2)],
         ['the light is hidden', s => {s.light.visible = false}],
         ['the environment is dimmed', s => {s.scene.environmentIntensity = 0.5}],
         ['the head moves', s => s.mesh.position.setY(1)],

@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest'
-import {BoxGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera} from 'three'
+import {Bone, BoxGeometry, CylinderGeometry, Float32BufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene, Skeleton, SkinnedMesh, Uint16BufferAttribute, Vector3} from 'three'
 import {ambientDirections, areaSamples, casterSphere, casterState, createHairGeometry, hairShare, ViewTurns} from '../../plugins/human/src'
 
 describe('createHairGeometry', () => {
@@ -93,6 +93,44 @@ describe('samples of the area light shadows', () => {
         expect(casterSphere(mesh as any).radius).toBeGreaterThan(10)
     })
 
+    it('fit around a skinned caster in its pose, with its morph targets', () => {
+        const g = new CylinderGeometry(0.2, 0.2, 4, 12, 16), p = g.attributes.position, index: number[] = [], weight: number[] = []
+        for (let i = 0; i < p.count; i++) {
+            const w = Math.min(1, Math.max(0, p.getY(i) + 0.5))
+            index.push(0, 1, 0, 0)
+            weight.push(1 - w, w, 0, 0)
+        }
+        g.setAttribute('skinIndex', new Uint16BufferAttribute(index, 4))
+        g.setAttribute('skinWeight', new Float32BufferAttribute(weight, 4))
+        g.morphAttributes.position = [new Float32BufferAttribute(Array.from({length: p.count}, () => [0, 0, 0.7]).flat(), 3)]
+        g.morphTargetsRelative = true
+        const mesh = new SkinnedMesh(g, new MeshBasicMaterial()), a = new Bone(), b = new Bone(), scene = new Scene()
+        a.position.y = -2
+        b.position.y = 2
+        a.add(b)
+        mesh.add(a)
+        mesh.position.set(3, 0, 0)
+        scene.add(mesh)
+        mesh.bind(new Skeleton([a, b]))
+        const v = new Vector3()
+        const outside = () => {
+            scene.updateMatrixWorld()
+            const sphere = casterSphere(mesh as any)
+            let worst = -Infinity
+            for (let i = 0; i < p.count; i++) worst = Math.max(worst, mesh.getVertexPosition(i, v).distanceTo(sphere.center) - sphere.radius)
+            return worst
+        }
+        expect(outside()).toBeLessThan(1e-6)
+        b.rotation.z = 2
+        b.scale.setScalar(3) // far out of the sphere at rest
+        expect(outside()).toBeLessThan(1e-6)
+        mesh.morphTargetInfluences![0] = 1
+        expect(outside()).toBeLessThan(1e-6)
+        mesh.position.y = 5
+        expect(outside()).toBeLessThan(1e-6)
+        expect(casterSphere(mesh as any).radius).toBeLessThan(12)
+    })
+
     it('are drawn all or some after a change, then a few in each frame, each view with new points when its turn comes', () => {
         const t = new ViewTurns()
         expect([...t.start([3, 2])]).toEqual([0, 1, 2, 3, 4])
@@ -142,5 +180,9 @@ describe('samples of the area light shadows', () => {
         expect(changed(() => mesh.instanceMatrix.needsUpdate = true)).toBe(true)
         expect(changed(() => mesh.material.alphaTest = 0.5)).toBe(true)
         expect(changed(() => mesh.morphTargetInfluences = [0.5])).toBe(true)
+        expect(changed(() => mesh.material.visible = false)).toBe(true)
+        mesh.material = [new MeshBasicMaterial(), new MeshBasicMaterial()]
+        expect(changed(() => mesh.material[1].visible = false)).toBe(true)
+        expect(changed(() => mesh.geometry.groups[0].materialIndex = 1)).toBe(true)
     })
 })

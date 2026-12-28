@@ -141,7 +141,7 @@ export class SkinLightPass implements IPipelinePass<'skinLight'> {
         }
         if (!this._requests.length) return
         scene.updateMatrixWorld() // three.js does it in the render, after this comparison
-        const lights = [...lightState(scene), ...this.state.map(f => f())]
+        const lights = [camera.layers.mask, ...lightState(scene), ...this.state.map(f => f())]
         // The light does not depend on the camera: a camera that moves around a still head needs no new light map. Shadow
         // maps that are out of date mean that something in the scene moved, which can shade the skin.
         const shadows = this._shadowsStale(scene)
@@ -367,7 +367,7 @@ export function lightState(scene: Pick<IScene, 'traverseVisible' | 'environment'
         scene.environmentRotation?.x, scene.environmentRotation?.y, scene.environmentRotation?.z]
     scene.traverseVisible((l: any) => {
         if (!l.isLight) return
-        state.push(l, l.color.r, l.color.g, l.color.b, l.groundColor?.r, l.groundColor?.g, l.groundColor?.b, ...l.matrixWorld.elements)
+        state.push(l, l.layers?.mask, l.color.r, l.color.g, l.color.b, l.groundColor?.r, l.groundColor?.g, l.groundColor?.b, ...l.matrixWorld.elements)
         for (const k of LIGHT_NUMBERS) state.push(l[k])
         if (l.target) state.push(...l.target.matrixWorld.elements)
         if (l.map) state.push(l.map, l.map.version)

@@ -44,6 +44,7 @@ import {
     WebGLRenderTarget,
 } from 'threepipe'
 import {SkinLightMaterial} from '../skin/SkinLightMaterial'
+import {posedSphere} from '../utils/posedSphere'
 import {makeMeshProxy, syncMeshProxy} from '../utils/meshProxy'
 import shadowPars from './shaders/areaShadow.pars.glsl'
 import pointsFrag from './shaders/areaShadowPoints.frag.glsl'
@@ -120,25 +121,29 @@ export class ViewTurns {
     }
 }
 
+const materialsOf = (mesh: Mesh) => (Array.isArray(mesh.material) ? mesh.material : [mesh.material]) as PhysicalMaterial[]
+
 /** All that the depth of a caster depends on, to know when to draw it again */
 export function casterState(mesh: Mesh): unknown[] {
     const g = (mesh.userData.areaShadowGeometry ?? mesh.geometry) as Mesh['geometry']
-    const m = (Array.isArray(mesh.material) ? mesh.material[0] : mesh.material) as PhysicalMaterial
     const state: unknown[] = [mesh, g, (g.attributes.position as any)?.version, (g.index as any)?.version, g.drawRange.start, g.drawRange.count,
-        m, m.version, m.alphaTest, m.map, m.alphaMap, mesh.userData.__areaShadowMaterial, mesh.userData.__areaShadowVersion, ...mesh.matrixWorld.elements, ...mesh.morphTargetInfluences ?? []]
+        mesh.userData.__areaShadowMaterial, mesh.userData.__areaShadowVersion, ...mesh.matrixWorld.elements, ...mesh.morphTargetInfluences ?? []]
+    for (const m of materialsOf(mesh)) state.push(m, m.version, m.visible, m.alphaTest, m.map, m.alphaMap)
+    if (Array.isArray(mesh.material)) for (const group of g.groups) state.push(group.start, group.count, group.materialIndex)
     const instanced = mesh as InstancedMesh, skeleton = (mesh as SkinnedMesh).skeleton
     if (instanced.isInstancedMesh) state.push(instanced.count, instanced.instanceMatrix.version)
     if (skeleton) for (const bone of skeleton.bones) state.push(...bone.matrixWorld.elements)
     return state
 }
 
-/** The sphere around a caster in its own space, with all its instances */
+/** The sphere around a caster in its own space, with all its instances, or in the pose of its skeleton */
 export function casterSphere(mesh: Mesh): Sphere {
     const instanced = mesh as InstancedMesh
     if (instanced.isInstancedMesh) {
         if (!instanced.boundingSphere) instanced.computeBoundingSphere()
         return instanced.boundingSphere!
     }
+    if ((mesh as SkinnedMesh).isSkinnedMesh && (mesh as SkinnedMesh).skeleton) return posedSphere(mesh as SkinnedMesh)
     if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere()
     return mesh.geometry.boundingSphere!
 }
@@ -250,11 +255,12 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
     private _scene = new Scene()
     private _proxies = new WeakMap<Mesh, Mesh>()
     private _depth = new MeshBasicMaterial({colorWrite: false, side: DoubleSide})
+    private _hidden = new MeshBasicMaterial({visible: false})
     private _cutouts = new WeakMap<PhysicalMaterial, MeshBasicMaterial>()
 
     /** The material that draws the depth of a caster: with its holes, when it has some (leaves, hair cards) */
-    private _depthOf(source: PhysicalMaterial | PhysicalMaterial[]) {
-        const m = Array.isArray(source) ? source[0] : source
+    private _depthOf(m: PhysicalMaterial) {
+        if (!m.visible) return this._hidden
         if (!(m.alphaTest > 0) || !m.map && !m.alphaMap) return this._depth
         let depth = this._cutouts.get(m)
         if (!depth) {
@@ -307,6 +313,7 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
                 this._lightCount = lights.length
                 this.materialExtension.setDirty?.()
             }
+            this._job = this._plan()
         }, (renderer) => this._render(renderer))
     }
 
@@ -319,9 +326,15 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
         return lights
     }
 
-    private _render(renderer: IWebGLRenderer) {
+    private _job?: ReturnType<AreaLightShadowPlugin['_plan']>
+
+    /**
+     * What to draw in this frame. It is worked out before any pass is drawn: what depends on the shadows, like the light on
+     * skin, sees by {@link version} that they change in this frame.
+     */
+    private _plan() {
         const scene = this._renderScene, camera = this._renderCamera, manager = this._viewer?.renderManager
-        if (!scene || !camera || !manager) return
+        if (!scene || !camera || !manager) return undefined
         scene.updateMatrixWorld()
         const casters: Mesh[] = [], all = new Sphere(), s = new Sphere()
         all.makeEmpty()
@@ -330,8 +343,7 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
         scene.traverseVisible((o: any) => {
             if (o.isMesh && o.geometry.userData.areaShadowPoints && o.layers.test(camera.layers)) keepers.push(o)
             if (!o.isMesh || !o.castShadow || !o.layers.test(camera.layers)) return
-            const m = Array.isArray(o.material) ? o.material[0] : o.material
-            if (!m?.visible || o.isBatchedMesh || o.userData.areaShadow === false) return
+            if (!materialsOf(o).some(m => m?.visible) || o.isBatchedMesh || o.userData.areaShadow === false) return
             casters.push(o)
             const sphere = casterSphere(o)
             all.union(s.copy(sphere).applyMatrix4(o.matrixWorld))
@@ -359,8 +371,7 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
         if (!total) {
             this._state = []
             setRanges([...count, 0].map(() => 0))
-            for (const mesh of keepers) this._drawPoints(renderer, mesh, lights.length, 0)
-            return
+            return {camera, casters, keepers, lights, bounds, count, ambient, total, whole: false, drawn: new Set<number>(), full: false}
         }
         const state: unknown[] = [this.size, this.views, this.ambientViews, camera.layers.mask, ...bounds.center.toArray(), bounds.radius]
         for (const l of lights) state.push(l, l.width, l.height, l.userData.areaShadow, ...l.matrixWorld.elements)
@@ -373,7 +384,7 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
         const settles = this.accumulate && !!this._viewer?.getPlugin<ProgressivePlugin>('ProgressivePlugin')
         if (!whole && !(this.accumulate && manager.frameCount > 0)) {
             setRanges(this._turns.have)
-            return
+            return undefined
         }
         // while things change a few views do: more come in the frames after it, which average with this one
         const few = (n: number, share: number) => settles && this.movingViews > 0 ? Math.min(n, share) : n
@@ -381,7 +392,17 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
         setRanges(this._turns.have)
         const full = drawn.size < total && this._turns.complete
         this.version++
+        return {camera, casters, keepers, lights, bounds, count, ambient, total, whole, drawn, full}
+    }
 
+    private _render(renderer: IWebGLRenderer) {
+        if (!this._job) return
+        const {camera, casters, keepers, lights, bounds, count, ambient, total, whole, drawn, full} = this._job, u = this._uniforms
+        this._job = undefined
+        if (!total) {
+            for (const mesh of keepers) this._drawPoints(renderer, mesh, lights.length, 0)
+            return
+        }
         const target = this._target!, data = this._views!.image.data as unknown as Float32Array
         const grid = Math.ceil(Math.sqrt(total)), tile = Math.floor(this.size / grid)
         this._scene.children.length = 0
@@ -393,7 +414,7 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
                 proxy.geometry = geometry
                 this._proxies.set(mesh, proxy)
             }
-            proxy.material = mesh.userData.__areaShadowMaterial ?? this._depthOf(mesh.material as any)
+            proxy.material = mesh.userData.__areaShadowMaterial ?? (Array.isArray(mesh.material) ? mesh.material.map(m => this._depthOf(m as any)) : this._depthOf(mesh.material as any))
             syncMeshProxy(proxy, mesh, camera.layers.mask)
             this._scene.children.push(proxy)
         }

@@ -227,6 +227,7 @@ export class HairPlugin extends AViewerPluginSync {
         HairPlugin.Unfollow(hair)
         const follow: HairFollow = data.follow = new HairFollow(surface, data.rest ??= data.points, data)
         data.points = hair.geometry.userData.areaShadowPoints = follow.target.texture
+        data.restSphere = hair.geometry.boundingSphere?.clone()
         hair.geometry.addEventListener('dispose', data.unfollow = () => HairPlugin.Unfollow(hair))
         return follow
     }
@@ -239,6 +240,7 @@ export class HairPlugin extends AViewerPluginSync {
         delete data.follow
         delete data.unfollow
         data.points = hair.geometry.userData.areaShadowPoints = data.rest
+        if (data.restSphere) hair.geometry.boundingSphere?.copy(data.restSphere)
     }
 
     /** Gives strands another colour: eumelanin and pheomelanin (see {@link HairStrands.pigment}) for each strand */
@@ -350,7 +352,7 @@ export class HairPlugin extends AViewerPluginSync {
             const follow = o.geometry?.userData.hair?.follow as HairFollow | undefined
             // the shadows of area lights are drawn again when this changes
             if (follow) {
-                follow.update(manager.webglRenderer)
+                follow.update(manager.webglRenderer, o.geometry.boundingSphere)
                 o.userData.__areaShadowVersion = follow.version
             }
         })

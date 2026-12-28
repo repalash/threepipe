@@ -11,3 +11,4 @@ export {createEyeGeometry, createEyeTissueGeometry, EYE, eyeDistance} from './ey
 export {createIrisMaps, IRIS_COLORS, type IrisOptions} from './eye/irisMaps'
 export {growHair, type GrowHairOptions} from './hair/growHair'
 export {HairFollow} from './hair/HairFollow'
+export {posedSphere} from './utils/posedSphere'

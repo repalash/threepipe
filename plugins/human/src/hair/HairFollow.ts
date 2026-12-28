@@ -1,4 +1,5 @@
 import {
+    AttachedBindMode,
     BufferGeometry,
     DataTexture,
     DoubleSide,
@@ -13,11 +14,14 @@ import {
     Scene,
     ShaderMaterial,
     type SkinnedMesh,
+    type Sphere,
     Vector2,
+    Vector3,
     type WebGLRenderer,
     WebGLRenderTarget,
 } from 'threepipe'
 import {makeMeshProxy} from '../utils/meshProxy'
+import {posedSphere} from '../utils/posedSphere'
 import type {HairStrands} from './HairPlugin'
 import verticesVert from './shaders/hairFollowVertices.vert.glsl'
 import pointsFrag from './shaders/hairFollowPoints.frag.glsl'
@@ -47,6 +51,8 @@ export class HairFollow {
     private _quad: FullScreenQuad
     private _textures: DataTexture[]
     private _state: unknown[] = []
+    /** The longest way from the root of a strand to one of its points */
+    private _reach = 0
     /** The points of the strands as they are now */
     readonly target: WebGLRenderTarget
     /** Counts the changes of the pose */
@@ -63,12 +69,17 @@ export class HairFollow {
         const roots = dataTexture(counts.length, d => {
             for (let i = 0; i < counts.length; i++) for (let k = 0; k < 3; k++) d[4 * i + k] = index ? index.getX(3 * triangles[i] + k) : 3 * triangles[i] + k
         })
+        const p = points.image.data as unknown as Float32Array, root = new Vector3(), at = new Vector3()
         let total = 0
         // eslint-disable-next-line typescript/prefer-for-of -- an array-like
         for (let i = 0; i < counts.length; i++) total += counts[i]
         const owner = dataTexture(total, d => {
             for (let i = 0, first = 0; i < counts.length; first += counts[i++]) {
-                for (let j = 0; j < counts[i]; j++) d.set([i, first], 4 * (first + j))
+                root.fromArray(p, 4 * first)
+                for (let j = 0; j < counts[i]; j++) {
+                    d.set([i, first], 4 * (first + j))
+                    this._reach = Math.max(this._reach, at.fromArray(p, 4 * (first + j)).distanceTo(root))
+                }
             }
         })
         this._textures = [rest, roots, owner]
@@ -104,13 +115,18 @@ export class HairFollow {
 
     private readonly _proxy: Mesh
 
-    /** @returns whether the hair moved */
-    update(renderer: IWebGLRenderer | WebGLRenderer): boolean {
+    /**
+     * @param bounds is set to a sphere around the hair in its pose, for a mesh with a skeleton
+     * @returns whether the hair moved
+     */
+    update(renderer: IWebGLRenderer | WebGLRenderer, bounds?: Sphere | null): boolean {
         const mesh = this.surface, skeleton = (mesh as SkinnedMesh).skeleton
         const state: unknown[] = [mesh.geometry.attributes.position, ...mesh.morphTargetInfluences ?? []]
         // the pose is relative to the mesh: a head that turns as a whole changes nothing here
         if (skeleton) {
             mesh.updateWorldMatrix(true, false)
+            // three.js does this in the update of the scene, which comes later in the frame
+            if ((mesh as SkinnedMesh).bindMode === AttachedBindMode) (mesh as SkinnedMesh).bindMatrixInverse.copy(mesh.matrixWorld).invert()
             for (const bone of skeleton.bones) {
                 bone.updateWorldMatrix(true, false)
                 state.push(...bone.matrixWorld.elements)
@@ -120,6 +136,7 @@ export class HairFollow {
         if (state.length === this._state.length && state.every((v, i) => v === this._state[i])) return false
         this._state = state
         this.version++
+        if (skeleton && bounds) posedSphere(mesh as SkinnedMesh, bounds).radius += this._reach
         this._proxy.morphTargetInfluences = mesh.morphTargetInfluences
         this._proxy.morphTargetDictionary = mesh.morphTargetDictionary
         const last = renderer.getRenderTarget(), face = renderer.getActiveCubeFace(), mip = renderer.getActiveMipmapLevel()
