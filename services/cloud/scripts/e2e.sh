@@ -344,7 +344,7 @@ R=$(curl -s -H "$H0" "$A/api/v1/me"); [ "$(echo "$R" | j "['username']")" = "$U"
 GU=g$RANDOM; GT=$(curl -s -X POST $A/api/v1/table/users/auth/sign-up -H 'content-type: application/json' -d "{\"username\":\"$GU\",\"email\":\"$GU@x.test\",\"password\":\"pass12345\",\"passwordConfirm\":\"pass12345\",\"name\":\"$GU\"}" | j "['token']")
 npx wrangler d1 execute threepipe-cloud --local --persist-to .local-persist --command "UPDATE users SET handle_set = NULL WHERE username = '$GU'" > /dev/null 2>&1 || bad "fixture: a Google sign-up"
 HG="Authorization: Bearer $GT"
-[ "$(curl -s -H "$HG" "$A/api/v1/me" | j "['handle_pending']")" = "True" ] && [ "$(curl -s -H "$HG" "$A/api/v1/drive" | j "['handle']")" = "True" ] && ok "a Google sign-up picks its handle first: the drive answers 403 {handle}" || bad "handle pending"
+[ "$(curl -s -H "$HG" "$A/api/v1/me" | j "['handle_pending']")" = "True" ] && [ "$(code -H "$HG" "$A/api/v1/catalog/pair")" != "403" ] && [ "$(code -H "$HG" "$A/api/v1/catalog/likes")" = "200" ] && [ "$(code -H "$HG" "$A/api/v1/catalog/assets?liked=1")" = "200" ] && [ "$(code -H "$HG" "$A/api/v1/catalog/assets?status=pending")" = "403" ] && [ "$(curl -s -H "$HG" "$A/api/v1/drive" | j "['handle']")" = "True" ] && ok "a Google sign-up picks its handle first: the drive answers 403 {handle}" || bad "handle pending"
 hset() { code -X POST -H "$HG" -H 'content-type: application/json' -d "{\"handle\":\"$1\"}" "$A/api/v1/handle"; }
 [ "$(hset 'Bad name')" = "400" ] && [ "$(hset threepipe-me)" = "400" ] && [ "$(hset "$U")" = "409" ] && ok "handle: checked, reserved names, taken" || bad "handle checks"
 [ "$(code -H "Cookie: tp_cloud_auth=$GT" "$A/api/v1/connect?return=$(enc "http://localhost:5173/app/")")" = "302" ] && ok "connect: a pending handle goes to the handle card first" || bad "connect pending handle"
@@ -867,7 +867,7 @@ OWN=$(for i in $(seq 10 29); do printf '"%s":{"links":[{"asset":"%s/small","site
 D1=$(date -u -d '-3 days' +%F); D2=$(date -u -d yesterday +%F); D3=$(date -u +%F)
 stats() { echo "$1" > "$TMP/analytics.json"; curl -s -o /dev/null -w '%{http_code}' "$A/cdn-cgi/handler/scheduled"; }
 rows() { curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/table/$1/select?limit=100" ; }
-DAY1="\"$D1\":{\"events\":[{\"asset\":\"$S/small\",\"type\":\"seen\",\"n\":\"9\"},{\"asset\":\"$S/small\",\"type\":\"download\",\"n\":\"2\"},{\"asset\":\"$S/made-up\",\"type\":\"seen\",\"n\":\"1\"}],\"links\":[{\"asset\":\"$S/small\",\"site\":\"shop.example.com\",\"caller\":\"browser\",\"n\":\"5\"},{\"asset\":\"$S/small\",\"site\":\"threepipe.org\",\"caller\":\"browser\",\"n\":\"70\"},{\"asset\":\"$S/small\",\"site\":\"\",\"caller\":\"script\",\"n\":\"6\"}]}"
+DAY1="\"$D1\":{\"events\":[{\"asset\":\"$S/small\",\"type\":\"seen\",\"n\":\"9\"},{\"asset\":\"$S/small\",\"type\":\"download\",\"n\":\"2\"},{\"asset\":\"$S/small\",\"type\":\"like\",\"n\":\"3\"},{\"asset\":\"$S/small\",\"type\":\"play\",\"n\":\"2\",\"seconds\":\"340\"},{\"asset\":\"$S/made-up\",\"type\":\"seen\",\"n\":\"1\"}],\"links\":[{\"asset\":\"$S/small\",\"site\":\"shop.example.com\",\"caller\":\"browser\",\"n\":\"5\"},{\"asset\":\"$S/small\",\"site\":\"threepipe.org\",\"caller\":\"browser\",\"n\":\"70\"},{\"asset\":\"$S/small\",\"site\":\"\",\"caller\":\"script\",\"n\":\"6\"}]}"
 DAY2="\"$D2\":{\"links\":[{\"asset\":\"$S/small\",\"site\":\"shop.example.com\",\"caller\":\"browser\",\"n\":\"2\"},{\"asset\":\"$S/small\",\"site\":\"\",\"caller\":\"browser\",\"n\":\"1\"}]}"
 node test/analyticsServer.mjs 8799 "$TMP/analytics.json" e2e-analytics & AE=$!
 sleep 1
@@ -878,11 +878,58 @@ python3 - "$TMP/daily.json" "$TMP/domains.json" "$S" "$D1" "$D2" <<'PY' && ok "t
 import json, sys
 daily, domains = [(lambda d: d if isinstance(d, list) else d['items'])(json.load(open(f))) for f in sys.argv[1:3]]
 s, d1, d2 = sys.argv[3:]
-got = sorted((r['asset'], r['day'], r['seen'], r['downloads'], r['link_hits'], r['script_hits']) for r in daily if r['asset'].startswith(s + '/'))
-assert got == [(s + '/small', d1, 9, 2, 5, 6), (s + '/small', d2, 0, 0, 3, 0)], got
+got = sorted((r['asset'], r['day'], r['seen'], r['downloads'], r['link_hits'], r['script_hits'], r['likes'], r['plays'], r['play_seconds']) for r in daily if r['asset'].startswith(s + '/'))
+assert got == [(s + '/small', d1, 9, 2, 5, 6, 3, 2, 340), (s + '/small', d2, 0, 0, 3, 0, 0, 0, 0)], got
 got = [(r['asset'], r['domain'], r['first_day'], r['last_day'], r['hits']) for r in domains if r['asset'].startswith(s + '/')]
 assert got == [(s + '/small', 'shop.example.com', d1, d2, 7)], got
 PY
+# votes: a pair of a kind with a signed ticket, one vote per voter and pair, and the nightly run ranks by them
+pair() { curl -s -A 'Mozilla/5.0' "$A/api/v1/catalog/pair?kind=model"; }
+vote() { curl -s -o "$TMP/vote.json" -w '%{http_code}' -X POST -H "Origin: ${3:-$A}" -H 'content-type: application/json' ${4:+-H "$4"} -d "{\"ticket\":\"$1\",\"winner\":\"$2\"}" "$A/api/v1/catalog/votes"; }
+admin threepipe_asset_votes/delete "{\"where\":\"voter != ''\"}" > /dev/null
+admin threepipe_assets/update "{\"where\":\"source == '$S' & kind == 'model'\",\"setValues\":{\"thumb_url\":\"https://example.com/thumb-512.webp\"}}" > /dev/null
+P=$(pair); TK=$(echo "$P" | j "['ticket']")
+[ "$(echo "$P" | python3 -c "import json,sys;d=json.load(sys.stdin);p=d['pair'];print(len(p)==2 and p[0]['key']!=p[1]['key'] and 'rank' not in p[0] and 'votes' not in p[0] and d['voted']==0)")" = "True" ] \
+  && [ "$(code "$A/api/v1/catalog/pair?kind=page")" = "400" ] && ok "votes: a pair of two assets, without their rank" || bad "votes: pair: ${P:0:300}"
+[ "$(vote "$TK" a)" = "200" ] && [ "$(j "['voted']" < "$TMP/vote.json")" = "1" ] && [ "$(vote "$TK" b)" = "200" ] && [ "$(rows threepipe_asset_votes | j "[0]['winner']")" = "b" ] && [ "$(rows threepipe_asset_votes | python3 -c 'import json,sys;print(len(json.load(sys.stdin)))')" = "1" ] \
+  && ok "votes: a second vote on a pair replaces the first" || bad "votes: $(cat "$TMP/vote.json") $(rows threepipe_asset_votes | head -c 400)"
+[ "$(vote "$TK" a https://example.com)" = "403" ] && [ "$(vote "x$TK" a)" = "400" ] && [ "$(vote "nope" a)" = "400" ] && [ "$(vote "$TK" c)" = "400" ] && ok "votes: another origin 403; a made-up ticket or winner 400" || bad "votes: refusals"
+[ "$(vote "$(pair | j "['ticket']")" bad "$A" "Authorization: Bearer $ADMIN_TOKEN")" = "200" ] && ! rows threepipe_asset_votes | grep -qE '"voter":"(127|::1)' && ok "votes: no IP in a vote" || bad "votes: voter: $(rows threepipe_asset_votes | head -c 300)"
+# a choice in a game of ours: the picked asset beats the others, only among the assets the game says it uses
+curl -s -o /dev/null -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H 'content-type: application/json' -d "{\"assets\":[{\"kind\":\"page\",\"source\":\"threepipe\",\"name\":\"$S-game\",\"label\":\"G\",\"url\":\"https://example.com/g.html\",\"attribution\":0,\"tags\":[\"game\"],\"files\":[{\"format\":\"html\",\"url\":\"https://example.com/g.html\",\"is_default\":true}],\"links\":[{\"relation\":\"uses\",\"asset\":\"$S/small\"},{\"relation\":\"uses\",\"asset\":\"$S/big\"}]}]}" "$A/api/v1/catalog/assets"
+choice() { curl -s -o "$TMP/choice.json" -w '%{http_code}' -X POST -H "Origin: ${3:-$A}" -H 'content-type: application/json' -d "{\"game\":\"threepipe/$S-game\",\"shown\":$1,\"picked\":\"$2\"}" "$A/api/v1/catalog/choices"; }
+admin threepipe_asset_votes/delete "{\"where\":\"voter != ''\"}" > /dev/null
+[ "$(choice "[\"$S/small\",\"$S/big\"]" "$S/big")" = "200" ] && [ "$(rows threepipe_asset_votes | j "[0]['asset_a'], d[0]['winner'], d[0]['origin']")" = "$S/big a game:threepipe/$S-game" ] \
+  && [ "$(choice "[\"$S/small\",\"$S/external\"]" "$S/small")" = "400" ] && [ "$(choice "[\"$S/small\"]" "$S/small")" = "400" ] && [ "$(choice "[\"$S/small\",\"$S/big\"]" "$S/x")" = "400" ] && [ "$(choice "[\"$S/small\",\"$S/big\"]" "$S/big" https://example.com)" = "403" ] \
+  && ok "choices: a pick in a game is a vote, only between the assets it uses" || bad "choices: $(cat "$TMP/choice.json") $(rows threepipe_asset_votes | head -c 300)"
+UPD=$(curl -s "$A/api/v1/catalog/assets/$S/small" | j "['updated']")
+admin threepipe_asset_votes/delete "{\"where\":\"voter != ''\"}" > /dev/null
+for i in 1 2 3 4 5 6; do admin threepipe_asset_votes/insert "{\"values\":{\"voter\":\"u:e2e$i\",\"who\":\"user\",\"asset_a\":\"$S/big\",\"asset_b\":\"$S/small\",\"winner\":\"a\",\"origin\":\"vote\"}}" > /dev/null; done
+sleep 1; stats '{}' > /dev/null
+BEST=$(curl -s "$A/api/v1/catalog/assets?source=$S&kind=model&order=best&limit=100" | python3 -c "import json,sys;print([i['name'] for i in json.load(sys.stdin)['items']])")
+echo "$BEST" | python3 -c "import ast,sys;l=ast.literal_eval(sys.stdin.read());sys.exit(0 if l[0]=='big' and l[-1]=='small' else 1)" && ok "order=best: what won its votes first, what lost them last, the rest between" || bad "order=best: $BEST $(grep -i 'catalog.scores' "$TMP/dev.log" | tail -2)"
+[ "$(curl -s "$A/api/v1/catalog/assets?order=nope" | j "['message']")" = "order: one of name, -name, created, -created, size, -size, triangles, -triangles" ] && ok "order=best is not in the documented orders" || bad "order message: $(curl -s "$A/api/v1/catalog/assets?order=nope")"
+[ "$(curl -s "$A/api/v1/catalog/assets/$S/small" | j "['updated']")" = "$UPD" ] && [ "$(rows threepipe_asset_scores | python3 -c "import json,sys;print({r['asset'].split('/')[1]:r['votes'] for r in json.load(sys.stdin) if r['asset'].startswith('$S/')}.get('big'))")" = "6" ] \
+  && ok "the nightly rank: the votes counted, an asset's updated date left alone" || bad "nightly rank: updated $UPD -> $(curl -s "$A/api/v1/catalog/assets/$S/small" | j "['updated']") $(rows threepipe_asset_scores | head -c 300)"
+admin threepipe_asset_votes/delete "{\"where\":\"voter != ''\"}" > /dev/null; admin threepipe_asset_daily/delete "{\"where\":\"asset != ''\"}" > /dev/null; stats '{}' > /dev/null
+[ "$(rows threepipe_asset_scores)" = "[]" ] && ok "the nightly run: an asset without votes or use any more keeps no score" || bad "stale scores: $(rows threepipe_asset_scores | head -c 300)"
+ROLE1=$(curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/table/users/select?where=$(enc "id == '$UID1'")&select=role" | j "[0]['role'] or 'member'")
+[ "$(admin users/update "{\"where\":\"id == '$UID1'\",\"setValues\":{\"role\":\"blocked\"}}")" = "200" ] && [ "$(vote "$TK" a "$A" "Authorization: Bearer $TOK")" = "403" ] && admin users/update "{\"where\":\"id == '$UID1'\",\"setValues\":{\"role\":\"$ROLE1\"}}" > /dev/null \
+  && [ "$(vote "$TK" a "$A" "Authorization: Bearer $TOK")" = "200" ] && [ "$(rows threepipe_asset_votes | j "[0]['who']")" != "anon" ] && ok "votes: a blocked account can't vote" || bad "votes: blocked: $(cat "$TMP/vote.json") $(rows threepipe_asset_votes | head -c 300)"
+# the crowd's share, told after the vote: of the pair that comes, the first has won three votes
+P=$(pair); PA=$(echo "$P" | j "['pair'][0]['key']"); PB=$(echo "$P" | j "['pair'][1]['key']"); TK=$(echo "$P" | j "['ticket']")
+[ "$(vote "$TK" b)" = "200" ] && ! grep -q crowd "$TMP/vote.json" && for i in 1 2 3; do admin threepipe_asset_votes/insert "{\"values\":{\"voter\":\"u:crowd$i\",\"who\":\"user\",\"asset_a\":\"$PA\",\"asset_b\":\"$PB\",\"winner\":\"a\",\"origin\":\"vote\"}}" > /dev/null; done; stats '{}' > /dev/null
+[ "$(vote "$TK" b)" = "200" ] && python3 -c "import json,sys;sys.exit(0 if 0.5 < json.load(open(sys.argv[1])).get('crowd', 0) < 1 else 1)" "$TMP/vote.json" && ok "votes: how the crowd picks, told after the vote, once both have three" || bad "crowd: $(cat "$TMP/vote.json")"
+[ "$(code "$A/catalog/vote")" = "200" ] && curl -s -D - -o /dev/null "$A/catalog/vote" | grep -qi "script-src 'self' https://static.cloudflareinsights.com;" && [ "$(code "$A/catalog/vote.js")" = "200" ] && ok "the voting page: scripts from this origin only" || bad "voting page"
+# likes: the signed-in user's own list
+lk() { curl -s -o "$TMP/like.json" -w '%{http_code}' -X "$1" -H "Authorization: Bearer $TOK" ${3:+-H 'content-type: application/json' -d "$3"} "$A/api/v1/catalog/likes$2"; }
+mine() { curl -s -H "Authorization: Bearer $TOK" "$A/api/v1/catalog/likes" | j "['items']"; }
+[ "$(lk PUT "/$S/small")" = "200" ] && [ "$(lk PUT "/$S/small")" = "200" ] && [ "$(lk PUT "/$S/big")" = "200" ] && [ "$(mine)" = "['$S/big', '$S/small']" ] && [ "$(lk PUT "/$S/nothing")" = "404" ] && [ "$(lk PUT "/$S/pend")" = "404" ] \
+  && [ "$(code "$A/api/v1/catalog/likes")" = "401" ] && [ "$(code "$A/api/v1/catalog/assets?liked=1")" = "401" ] && ok "likes: once each, newest first; no such or a pending asset 404; signed out 401" || bad "likes: $(mine) $(cat "$TMP/like.json")"
+LL=$(curl -s -D "$TMP/like.h" -H "Authorization: Bearer $TOK" "$A/api/v1/catalog/assets?liked=1&order=name&count=1")
+[ "$(echo "$LL" | j "['total'], [i['name'] for i in d['items']]")" = "2 ['big', 'small']" ] && grep -qi '^cache-control: private' "$TMP/like.h" && ok "likes: the list of them, with filters and order, never cached for others" || bad "likes list: ${LL:0:300} $(cat "$TMP/like.h")"
+[ "$(lk DELETE "/$S/small")" = "200" ] && [ "$(lk POST "" "{\"assets\":[\"$S/small\",\"$S/big\",\"$S/nothing\",\"x\"]}")" = "200" ] && [ "$(j "['added'], d['full']" < "$TMP/like.json")" = "1 False" ] && [ "$(mine)" = "['$S/small', '$S/big']" ] && [ "$(lk POST "" '{"assets":3}')" = "400" ] \
+  && ok "likes: taken back, and several at once (a browser's, at sign-in)" || bad "likes: $(mine) $(cat "$TMP/like.json")"
 # a renamed source keeps how much its assets were used
 curl -s -o /dev/null -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H 'content-type: application/json' -d "{\"assets\":[{\"kind\":\"model\",\"source\":\"old-$S\",\"name\":\"a\",\"label\":\"A\",\"url\":\"https://example.com/a.glb\",\"attribution\":1,\"tags\":[],\"files\":[{\"format\":\"glb\",\"url\":\"https://example.com/a.glb\",\"is_default\":true}]}]}" "$A/api/v1/catalog/assets"
 admin threepipe_asset_daily/insert "{\"values\":{\"asset\":\"old-$S/a\",\"day\":\"$D1\",\"seen\":4}}" > /dev/null; admin threepipe_asset_domains/insert "{\"values\":{\"asset\":\"old-$S/a\",\"domain\":\"x.com\",\"first_day\":\"$D1\",\"last_day\":\"$D1\",\"hits\":2}}" > /dev/null

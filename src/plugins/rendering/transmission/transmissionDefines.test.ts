@@ -226,6 +226,25 @@ test('in a sorted frame the medium around glass is the sorter\'s, also before th
     expect(plugin.outerIorOf(water)).toBe(1)
 })
 
+test('the sorted transmission render puts back the transparent sort of the app, also when the draw throws', () => {
+    const plugin = new tp.TransmissionPlugin() as any
+    const appSort = () => 0
+    let sort: any = appSort
+    const renderer = {getTransparentSort: () => sort, setTransparentSort: (f: any) => sort = f}
+    let inside: any
+    plugin._sortedFrame = true
+    plugin.renderTransmission(renderer, () => inside = sort, () => undefined)
+    expect(inside).toBe(plugin._sorter.sort)
+    expect(sort).toBe(appSort)
+    expect(() => plugin.renderTransmission(renderer, () => { throw new Error('draw') }, () => undefined)).toThrow('draw')
+    expect(sort).toBe(appSort)
+    // no sort of the app: three's own again
+    sort = null
+    plugin.renderTransmission(renderer, () => inside = sort, () => undefined)
+    expect(inside).toBe(plugin._sorter.sort)
+    expect(sort).toBe(null)
+})
+
 test('the raw render of the denoiser in a sorted frame renders the back faces of the layer of each glass, without a refresh', () => {
     const plugin = new tp.TransmissionPlugin() as any
     const glass = new tp.Mesh(new tp.SphereGeometry(1), new tp.PhysicalMaterial({transmission: 1, roughness: 0.5}))
