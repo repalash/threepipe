@@ -85,6 +85,7 @@ uniform sampler2D tLastFrameBlur;
 uniform float ssrBlurStepVariance;
 uniform float ssrBlurMaxLod;
 uniform float ssrBlurScale;
+uniform float ssrPrefilterJitter;
 #define SSR_TRACED_RAYS 1
 // same as transmissionBlurLod in TransmissionBlurPass
 float ssrBlurLod(const in float variance) {
@@ -113,7 +114,10 @@ vec4 calculateSSR(in float seed, in vec3 screenPos, in vec3 normal, in float rad
     // here and not with viewDirectionToCamera (cameraHelpers) so the plugin works with the threepipe of its peer range
     vec3 V = projection[2][3] == 0. ? vec3(0., 0., 1.) : -normalize(viewPos);
     #if defined(SSR_PREFILTERED) && SSR_PREFILTERED > 0
-    vec3 L = reflect(-V, normal);
+    // part of the lobe (ssrPrefilterJitter of its variance) is sampled, so its edges average to the lobe's coverage over
+    // frames; the blur below covers the rest. The angle of a sample scales with rough^2, its variance with rough^4
+    vec2 E = GetRandomE(seed);
+    vec3 L = ssrPrefilterJitter > 0. ? ComputeReflectionL(normal, E, V, roughness * ssrRoughnessFactor * pow(ssrPrefilterJitter, 0.25)) : reflect(-V, normal);
     #else
     vec2 E = GetRandomE(seed);
     vec3 L = ComputeReflectionL(normal, E, V, roughness * ssrRoughnessFactor);
@@ -171,7 +175,7 @@ vec4 calculateSSR(in float seed, in vec3 screenPos, in vec3 normal, in float rad
         float ssrRough = roughness * ssrRoughnessFactor;
         float ssrImageDepth = abs(viewPos.z) + ssrHitDistance;
         float ssrPixel = 2. * (projection[3][3] > 0.5 ? 1. : ssrImageDepth) / (projection[1][1] * float(textureSize(tLastFrameBlur, 0).y));
-        float ssrSigma = ssrBlurScale * ssrRough * ssrRough * ssrHitDistance / ssrPixel;
+        float ssrSigma = ssrBlurScale * sqrt(1. - ssrPrefilterJitter) * ssrRough * ssrRough * ssrHitDistance / ssrPixel;
         vec3 hitColor = ssrBlurMaxLod < 0. ? tLastFrameTexelToLinear(texture2D(tLastFrame, screenHitP.xy)).rgb :
             textureLod(tLastFrameBlur, screenHitP.xy, ssrBlurLod(ssrSigma * ssrSigma)).rgb;
         #else

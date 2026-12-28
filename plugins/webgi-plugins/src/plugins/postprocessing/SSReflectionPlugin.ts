@@ -462,8 +462,9 @@ export class SSReflectionPluginPass extends ExtendedShaderPass implements IPipel
         maskFrontRays = true
 
     /**
-     * Trace one mirror ray and read the hit from a blurred mip chain of the last frame, based on roughness.
-     * No noise, so the trace pass only runs the temporal denoiser.
+     * Trace one ray near the mirror direction and read the hit from a blurred mip chain of the last frame, based on
+     * roughness. The ray is jittered in part of the reflection lobe ({@link prefilteredJitter}), so the edges of the
+     * reflection soften over frames. The trace pass only runs the temporal denoiser.
      */
     @uiToggle('Prefiltered roughness')
     @serialize()
@@ -475,6 +476,14 @@ export class SSReflectionPluginPass extends ExtendedShaderPass implements IPipel
      */
     @uiSlider('Prefiltered blur scale', [0, 2], 0.01)
     @serialize() @uniform({propKey: 'ssrBlurScale'}) prefilteredBlurScale = 0.5
+
+    /**
+     * Part of the reflection lobe (of its variance, 0 to 1) that {@link prefilteredRoughness} samples with a jittered
+     * ray; the blur covers the rest. 0 traces the mirror ray only: no noise, but the edge of a reflection stays sharp
+     * (each pixel hits or misses).
+     */
+    @uiSlider('Prefiltered jitter', [0, 1], 0.01)
+    @serialize() @uniform({propKey: 'ssrPrefilterJitter'}) prefilteredJitter = 0.75
 
     readonly blurPass?: TransmissionBlurPass
     lastFrameTarget?: ValOrFunc<WebGLRenderTarget|undefined>
@@ -531,6 +540,7 @@ export class SSReflectionPluginPass extends ExtendedShaderPass implements IPipel
                 ssrBlurStepVariance: {value: 1},
                 ssrBlurMaxLod: {value: 0},
                 ssrBlurScale: {value: 0.5},
+                ssrPrefilterJitter: {value: 0.75},
                 // TODO required?
                 screenSize: {value: new Vector2(0, 0)}, // set in ExtendedRenderMaterial
                 currentFrameCount: {value: 0}, // set in RenderManager
@@ -633,6 +643,7 @@ ${ssrUpsample}`,
                 ssrBlurStepVariance: this.material.uniforms.ssrBlurStepVariance,
                 ssrBlurMaxLod: this.material.uniforms.ssrBlurMaxLod,
                 ssrBlurScale: this.material.uniforms.ssrBlurScale,
+                ssrPrefilterJitter: this.material.uniforms.ssrPrefilterJitter,
                 projection: this.material.uniforms.projection,
                 cameraPositionWorld: this.material.uniforms.cameraPositionWorld,
                 cameraNearFar: this.material.uniforms.cameraNearFar,

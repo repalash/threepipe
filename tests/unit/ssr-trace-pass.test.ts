@@ -163,10 +163,13 @@ test('prefiltered roughness: a define for the pass and the materials, the blur c
     pass.prefilteredRoughness = true
     expect(pass.material.defines.SSR_PREFILTERED).toBe('1')
     expect(pass.materialExtension.extraDefines.SSR_PREFILTERED()).toBe('1')
-    for (const k of ['tLastFrameBlur', 'ssrBlurStepVariance', 'ssrBlurMaxLod', 'ssrBlurScale'])
+    for (const k of ['tLastFrameBlur', 'ssrBlurStepVariance', 'ssrBlurMaxLod', 'ssrBlurScale', 'ssrPrefilterJitter'])
         expect(pass.materialExtension.extraUniforms[k]).toBe(pass.material.uniforms[k])
     pass.prefilteredBlurScale = 0.75
     expect(pass.material.uniforms.ssrBlurScale.value).toBe(0.75)
+    expect(pass.material.uniforms.ssrPrefilterJitter.value).toBe(0.75)
+    pass.prefilteredJitter = 0
+    expect(pass.material.uniforms.ssrPrefilterJitter.value).toBe(0)
 
     // blur chain is rendered for inline too
     const chain = {texture: {mipmaps: new Array(11)}}
