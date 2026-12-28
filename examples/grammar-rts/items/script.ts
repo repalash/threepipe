@@ -1,4 +1,4 @@
-import {_testFinish, _testStart, Mesh, type Object3D, type PhysicalMaterial, SSAOPlugin, Vector3, TorusGeometry, UnlitMaterial} from 'threepipe'
+import {_testFinish, _testStart, Mesh, type Object3D, type PerspectiveCamera, type PhysicalMaterial, SSAOPlugin, Vector3, TorusGeometry, UnlitMaterial} from 'threepipe'
 import {MapControls} from '../board/map-controls.js'
 import {Store} from '../board/store.js'
 import {Field} from '../field/field.js'
@@ -77,20 +77,20 @@ async function init() {
     const still = q.has('still')
     const orbit = new Orbit(cam, canvas, () => { orbit.apply(); viewer.setDirty() })
     /** the land's size, and whether it has mountains one could be in */
-    let sized = size
+    let sized = 0
     const fits = () => {
         const big = field.land.big ? 1 : 0, side = field.land.like.size
-        if (sized !== side + big) { sized = side + big; controls.bounds = {x0: -side / 2, x1: side / 2, z0: -side / 2, z1: side / 2}; controls.over = big ? (x, z) => field.land.height(x, z) + 3 : undefined }
+        if (sized !== side + big) { sized = side + big; controls.bounds = {x0: -side / 2, x1: side / 2, z0: -side / 2, z1: side / 2}; /* (from so far all of the land is in the picture) */ controls.maxDist = side * 1.65; controls.over = big ? (x, z) => field.land.height(x, z) + 3 : undefined }
     }
     viewer.addEventListener('preFrame', () => {
         fits()
-        const d = cam.position.distanceTo(target.copy(cam.target)), key = [target.x, target.z, d].map(v => v.toFixed(2)).join()
+        const d = cam.position.distanceTo(target.copy(cam.target)), key = [target.x, target.z, d, cam.position.x, cam.position.z, cam.aspect].map(v => v.toFixed(2)).join()
         if (key !== looked) {
             looked = key
             cam.near = Math.max(0.1, d * 0.12)
             cam.far = d * 4 + 60
             cam.updateProjectionMatrix()
-            field.look(target, d)
+            field.look(target, d, orbit.on ? null : cam as unknown as PerspectiveCamera)
             if (orbit.on) itemLight()
             if (!orbit.on && inGame) { if (!game.has('sun-light')) made.sun.intensity = 0; if (!game.has('sky-light')) made.sky.intensity = 0 }
         }

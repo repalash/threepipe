@@ -1,4 +1,4 @@
-import {BufferGeometry, ClampToEdgeWrapping, Color, DataTexture, Float32BufferAttribute, type IMaterial, InstancedMesh, LinearFilter, type MaterialExtension, Matrix4, Object3D, PhysicalMaterial, Quaternion, RGBAFormat, UnsignedByteType, Vector3} from 'threepipe'
+import {BufferGeometry, Color, DataTexture, Float32BufferAttribute, type IMaterial, InstancedMesh, LinearFilter, type MaterialExtension, Matrix4, MirroredRepeatWrapping, Object3D, PhysicalMaterial, Quaternion, RGBAFormat, UnsignedByteType, Vector3} from 'threepipe'
 import {random} from '../looklab/plants.js'
 import {dressMaterial, KIND} from '../looklab/style.js'
 import type {Outline} from './border.js'
@@ -98,7 +98,8 @@ export function edged(m: Meadow, stood: {of: Outline, about: [number, number, nu
 export function meadowTexture({data, n}: {data: Uint8Array, n: number}): DataTexture {
     const t = new DataTexture(data as Uint8Array<ArrayBuffer>, n, n, RGBAFormat, UnsignedByteType)
     t.minFilter = t.magFilter = LinearFilter
-    t.wrapS = t.wrapT = ClampToEdgeWrapping
+    // (past the map's edge the meadow goes on, turned back: its last row was drawn out into streaks)
+    t.wrapS = t.wrapT = MirroredRepeatWrapping
     t.needsUpdate = true
     return t
 }
