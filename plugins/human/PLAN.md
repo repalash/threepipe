@@ -13,7 +13,7 @@ parametric head to make heads from, and a tool that turns portraits into a face 
 
 Each phase is its own pull requests, and is useful without the ones after it.
 
-**Status:** phase 1, steps 1 and 2 are done (`SkinPlugin` with scattering, two lobes and `map` colour). See [Status of phase 1](#status-of-phase-1).
+**Status:** a still picture of the head of "nobody", drawn with the plugins here from its geometry and maps, is close to the original. It is not real time yet. See [Compared with the original](#compared-with-the-original) and [Status of phase 1](#status-of-phase-1).
 
 **The rule that keeps it general: no code for one face.** A fix is made in a map, in the settings of a region (nose,
 cheek, lip, ...) or in the shading model, so that every face gets it. A shader branch for one head is not merged.
@@ -124,6 +124,23 @@ Checked on two models that share no settings: the head scan, and a Rocketbox ava
 
 Known gaps: seams between UV islands get no light from the other side (none seen on the two models); normals and lights changed by other extensions (`CustomBumpMapPlugin`, `CascadedShadowsPlugin`) are not in the light map; one material per mesh.
 
+### Compared with the original
+
+The lab page draws the geometry, maps, strands and lamps of "nobody" with `SkinPlugin`, `HairPlugin`, `EyePlugin`, `AreaLightShadowPlugin` and `PortraitCameraPlugin`, at the camera of a still of the original: [both pictures](https://files.threepipe.org/b/threepipe/pr-468/original-and-threepipe.png), [live](https://files.threepipe.org/b/threepipe/pr-468/lab/index.html).
+
+Mean colour at 12 places on the face and hair, of 255: 8 are within 11 in every channel. The others: the lit cheek (15 too dark), the chin (13 too light), the neck (38 too dark), the ear (12 too little red against green and blue). The ambient light of the scene was fitted to the still (a quarter of the original's number), and so were the wall and the turn of the eyes.
+
+What is missing, most visible first:
+
+1. **Speed.** 300 ms for a frame on an M1 Pro (virtual machine, 1100 x 773) while the picture averages, 165 ms of it without hair. The original runs in real time. To do: shadows and light map that are kept when nothing moved, fewer strands far away, less overdraw of hair.
+2. **Turned away from the lamp**, hair is noisy until enough frames are averaged.
+3. **Ears**: the light that bounces inside the ear. Light that comes through from behind works.
+4. **Eyes**: the reflection of the window, the wet edge of the lids, the corner of the eye.
+5. **Hair**: a few white pixels in the beard, and it is too dark under the jaw. No shadows from directional, spot and point lights.
+6. The streak on the temple of the original is a lobe placed by hand for this face. It stays out; `detailMap` can paint one.
+
+The head, its maps and its hair are the original's. Making those for any face is phases 2 and 3.
+
 ## Phase 2: the head model
 
 GNM Head v4, code and weights under Apache-2.0. Read from its data file:
@@ -181,7 +198,7 @@ faces or scans with a license that allows it.
 
 ## Phase 4: hair
 
-- **Now, in WebGL:** hair cards, brows, lashes and stubble with a hair highlight. Part of phase 1 if time allows.
+- **Done, in WebGL:** `HairPlugin` draws strands as ribbons (191,639 on the head of "nobody"), too slowly for real time.
 - **Strands:** drawn by a compute shader with exact pixel coverage. `feat/webgpu-renderer` does not run pipeline passes
   or material extensions yet, so this starts after it does. References:
   [frostbitten-hair-webgpu](https://github.com/Scthe/frostbitten-hair-webgpu) (MIT) and Nobody `src/kil/`.
