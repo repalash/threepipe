@@ -7,7 +7,16 @@ export class ZipLoader extends FileLoader {
         this.setResponseType('arraybuffer')
         return super.load(url, (buffer: any)=>{
             // const files = blob.arrayBuffer().then(buff => )
-            const files = unzipSync(new Uint8Array(buffer))
+            let files: ReturnType<typeof unzipSync>
+            try {
+                files = unzipSync(new Uint8Array(buffer))
+            } catch (e: any) {
+                // thrown in the callback of FileLoader it would be uncaught, and loadAsync would never settle
+                if (onError) onError(e)
+                else console.error('ZipLoader: unable to unzip', url, e)
+                this.manager.itemError(url)
+                return
+            }
             const map = new Map<string, File>(Object.entries(files).map(([path, fileBuffer]) => {
                 return [path, new File([fileBuffer as any], path)]
             }))
