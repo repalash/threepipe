@@ -16,18 +16,31 @@ let mode = new URLSearchParams(location.search).get('mode') === 'guess' ? 'guess
 // the pair shown, and the next one, asked for early so that it is there when the vote is given
 let shown = null, next = null, busy = false, token = 0
 
-async function getPair(k) {
+/** The picture of an asset that loads: at 1024 px, else at 512; undefined when there is none */
+async function pictureOf(x) {
+    for (const src of new Set([big(x.thumb_url), x.thumb_url])) {
+        const i = new Image()
+        i.src = src
+        if (await i.decode().then(() => true, () => false)) return src
+    }
+}
+/** A pair whose two pictures are there, so neither has the longer look; another one when a picture is missing */
+async function getPair(k, tries = 5) {
     const r = await fetch('/api/v1/catalog/pair?kind=' + k, {credentials: 'same-origin'})
     const j = await r.json().catch(() => ({}))
     if (r.status === 404 && /not open yet/.test(j.message)) throw new Error('Voting is not open to everyone yet: the threepipe team is trying it out.')
     if (!r.ok) throw new Error(j.message || 'HTTP ' + r.status)
-    // its pictures too: a pair is shown when both are there, so neither has the longer look
-    await Promise.all(j.pair.map(x => { const i = new Image(); i.src = big(x.thumb_url); return i.decode().catch(() => undefined) }))
+    const pictures = await Promise.all(j.pair.map(pictureOf))
+    if (pictures.includes(undefined)) {
+        if (tries > 1) return getPair(k, tries - 1)
+        throw new Error('The pictures did not load')
+    }
+    j.pair.forEach((x, n) => { x.picture = pictures[n] })
     return j
 }
 const big = u => u.replace('thumb-512.', 'thumb-1024.')
 const side = (x, id) => '<button type="button" class="pick" data-vote="' + id + '" aria-label="' + (id === 'a' ? 'The left one' : 'The right one') + '">'
-    + '<img src="' + esc(big(x.thumb_url)) + '" data-small="' + esc(x.thumb_url) + '" alt="">'
+    + '<img src="' + esc(x.picture) + '" alt="">'
     + (x.video_url && !matchMedia('(prefers-reduced-motion: reduce)').matches ? '<video muted loop playsinline autoplay src="' + esc(x.video_url) + '"></video>' : '')
     + '<span class="key">' + (id === 'a' ? '←' : '→') + '</span></button>'
 /** Shows a pair. Turntables only when both have one: a moving asset would win over a still one */
@@ -122,8 +135,7 @@ document.addEventListener('keydown', e => {
     if (e.key === ' ' && e.target.closest('button, a, input, select, textarea')) return
     e.preventDefault(); vote(KEYS[e.key])
 })
-// a still at 1024 px that isn't there: the 512 one; a turntable covers its still once it plays
-el('pair').addEventListener('error', e => { const i = e.target; if (i.tagName === 'IMG' && i.dataset.small && i.src !== i.dataset.small) i.src = i.dataset.small }, true)
+// a turntable covers its still once it plays
 el('pair').addEventListener('playing', e => e.target.closest('.pick')?.classList.add('playing'), true)
 
 drawMode(); drawKinds()
