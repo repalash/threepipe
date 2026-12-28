@@ -12,7 +12,6 @@ import {
     NearestFilter,
     NoBlending,
     type PhysicalMaterial,
-    type Texture,
     renderableHdrType,
     Scene,
     ShaderMaterial,
@@ -25,6 +24,7 @@ import {
 import {SKIN_BLUR_SIGMAS} from './diffusion'
 import {SKIN_LIGHT_PROPERTIES, SkinLightMaterial, skinUvAttribute} from './SkinLightMaterial'
 import type {UvLayout} from './uvLayout'
+import {textureState} from '../utils/textureState'
 import {makeMeshProxy, syncMeshProxy} from '../utils/meshProxy'
 import blurFrag from './shaders/skinBlur.frag.glsl'
 import blurVert from './shaders/skinBlur.vert.glsl'
@@ -388,12 +388,7 @@ export function meshState({mesh, material, size, uvName, mmPerUnit}: SkinMapRequ
         versionOf(g.attributes.skinThickness), material.userData._skin?.through, mesh.receiveShadow, ...mesh.matrixWorld.elements, ...mesh.morphTargetInfluences ?? [],
         material.version, ...material.color.toArray(), ...material.normalScale.toArray(), ...material.specularColor.toArray(),
         material.envMapRotation.x, material.envMapRotation.y, material.envMapRotation.z]
-    for (const k of SKIN_LIGHT_PROPERTIES) {
-        const t = m[k]?.isTexture ? m[k] as Texture : null
-        state.push(m[k], t?.version)
-        // how it lies on the mesh
-        if (t) state.push(...t.matrixAutoUpdate ? [t.offset.x, t.offset.y, t.repeat.x, t.repeat.y, t.rotation, t.center.x, t.center.y] : t.matrix.elements)
-    }
+    for (const k of SKIN_LIGHT_PROPERTIES) state.push(...textureState(m[k]))
     const skeleton = (mesh as SkinnedMesh).skeleton
     if (skeleton) for (const bone of skeleton.bones) state.push(...bone.matrixWorld.elements)
     return state

@@ -207,6 +207,18 @@ describe('samples of the area light shadows', () => {
         mesh.material.alphaMap = new Texture()
         changed(() => { /* the new map */ })
         expect(changed(() => mesh.material.alphaMap.needsUpdate = true)).toBe(true)
+        // the same picture at another place
+        expect(changed(() => mesh.material.alphaMap.offset.x = 0.5)).toBe(true)
+        expect(changed(() => mesh.material.alphaMap.repeat.set(2, 2))).toBe(true)
+        expect(changed(() => mesh.material.alphaMap.rotation = 1)).toBe(true)
+        expect(changed(() => mesh.material.alphaMap.channel = 1)).toBe(true)
+        expect(changed(() => mesh.geometry.attributes.uv.needsUpdate = true)).toBe(true)
+        mesh.material.displacementMap = new Texture()
+        mesh.material.displacementMap.matrixAutoUpdate = false
+        changed(() => { /* the new map */ })
+        expect(changed(() => mesh.material.displacementMap.matrix.elements[6] = 0.2)).toBe(true)
+        expect(changed(() => { /* nothing */ })).toBe(false)
+        expect(changed(() => mesh.material.opacity = 0.4)).toBe(true)
         expect(changed(() => mesh.material.visible = false)).toBe(true)
         mesh.material = [new MeshBasicMaterial(), new MeshBasicMaterial()]
         expect(changed(() => mesh.material[1].visible = false)).toBe(true)
