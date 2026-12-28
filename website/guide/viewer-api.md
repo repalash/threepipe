@@ -712,22 +712,6 @@ viewer.renderManager.maxQueuedFrames = ms > 40 ? 2 : ms > 16 ? 3 : Infinity
 
 With frames of 60 ms, a change shows after 0.15 s with `2` and 0.4 s without a limit (Chrome on a Mac; Firefox, Windows and phones are not tested yet). [Example](https://threepipe.org/examples/#frame-queue/)
 
-### Many objects
-
-A frame draws the scene in several passes (G-buffer, main render, and those of plugins), and three.js updates the world matrices of all objects in each of them. In a scene with thousands of objects, do it once before the first pass:
-
-```typescript
-viewer.scene.matrixWorldAutoUpdate = false
-viewer.renderManager.addEventListener('preRender', () => viewer.scene.updateMatrixWorld())
-```
-
-This saved 21% of the CPU time of a render with 20,000 meshes, most of them out of view, and 4% with 3,000 in view (GBufferPlugin and SSAOPlugin on, Chrome on a Mac). A small scene does not need it.
-
-Move objects as usual, before the render. The matrices are then not updated anywhere else: call `updateMatrixWorld()` yourself
-
-- on an object that you move **between two passes** of a render (in the `onBeforeRender` of a mesh, or in a custom pass),
-- on `viewer.scene` before you draw it with `renderer.render(scene, camera)`, outside the viewer's own render.
-
 ### Rendering Pipeline
 
 [`renderManager.registerPass`](https://threepipe.org/docs/classes/RenderManager.html#registerpass) - Registers a custom composer pass to the render pipeline. See [IPipelinePass](https://threepipe.org/docs/interfaces/IPipelinePass.html) interface.
