@@ -185,6 +185,9 @@ export class HairFollow {
         }))
     }
 
+    /** The positions of the vertices that the strands were made for */
+    get shape() { return this._pose.places }
+
     /**
      * @param bounds is set to a sphere around the hair in its pose, for a mesh with a skeleton
      * @returns whether the hair moved

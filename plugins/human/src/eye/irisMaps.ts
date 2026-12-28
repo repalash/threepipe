@@ -58,6 +58,15 @@ export interface IrisMaps {irisMap: DataTexture, irisHeightMap: DataTexture, iri
  */
 export function createIrisMaps(options: IrisOptions = {}) { return finish(createIrisMapsSteps(options)) }
 
+const made = new Map<string, WeakRef<IrisMaps>>()
+/** {@link createIrisMaps}, once for all eyes that are alike */
+export function irisMapsOf(options: IrisOptions): IrisMaps {
+    const key = JSON.stringify(Object.entries(options).sort((a, b) => a[0] < b[0] ? -1 : 1))
+    let maps = made.get(key)?.deref()
+    if (!maps) made.set(key, new WeakRef(maps = createIrisMaps(options)))
+    return maps
+}
+
 /** {@link createIrisMaps} in small pieces */
 export function *createIrisMapsSteps({color = IRIS_COLORS.green.color, ring = IRIS_COLORS.green.ring, ringAmount = 0.7, fibres = 0.8, seed = 1, size = 1024}: IrisOptions = {}): Steps<IrisMaps> {
     const W = size, H = size / 4, random = seededRandom(seed), texel = TAU / W

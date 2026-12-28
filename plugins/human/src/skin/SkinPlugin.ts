@@ -7,6 +7,7 @@ import {
     type IWebGLRenderer,
     type MaterialExtension,
     type Mesh,
+    type Object3D,
     onChange,
     type PhysicalMaterial,
     PipelinePassPlugin,
@@ -391,4 +392,22 @@ declare module 'threepipe' {
     }
 }
 
-export const skinGLTFExtension = createUserDataGLTFExtension('WEBGI_materials_skin', '_skin', m => SkinPlugin.EnableSkin(m), 'enable')
+const skinMaterialExtension = createUserDataGLTFExtension('WEBGI_materials_skin', '_skin', m => SkinPlugin.EnableSkin(m), {enabledKey: 'enable', textures: {detailMap: 'RGBA'}})
+export const skinGLTFExtension = {
+    ...skinMaterialExtension,
+    import: (parser: Parameters<typeof skinMaterialExtension.import>[0], viewer?: ThreeViewer) => ({
+        ...skinMaterialExtension.import(parser, viewer),
+        // `skinThickness` is _SKINTHICKNESS in a file, which three.js reads as _skinthickness
+        afterRoot: (gltf: {scenes: Object3D[]}) => {
+            for (const scene of gltf.scenes) {
+                scene.traverse((o: any) => {
+                    const thickness = o.geometry?.attributes?._skinthickness
+                    if (!thickness) return
+                    o.geometry.setAttribute('skinThickness', thickness)
+                    o.geometry.deleteAttribute('_skinthickness')
+                })
+            }
+            return null
+        },
+    }),
+}

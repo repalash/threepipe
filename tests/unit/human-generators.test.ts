@@ -108,13 +108,13 @@ describe('hair that follows', () => {
 
     it('reads the moved points, and those at rest again when it ends', () => {
         const mesh = face(), hair = HairPlugin.CreateHair(growHair(mesh.geometry, {count: 50, points: 4})), data = hair.geometry.userData
-        const rest = data.hair.points
+        const rest = data.__hair.points
         const follow = HairPlugin.Follow(hair, mesh)
-        expect(data.hair.points).toBe(follow.target.texture)
-        expect(data.areaShadowPoints).toBe(follow.target.texture)
+        expect(data.__hair.points).toBe(follow.target.texture)
+        expect(data.__areaShadowPoints).toBe(follow.target.texture)
         HairPlugin.Unfollow(hair)
-        expect(data.hair.points).toBe(rest)
-        expect(data.areaShadowPoints).toBe(rest)
+        expect(data.__hair.points).toBe(rest)
+        expect(data.__areaShadowPoints).toBe(rest)
         const strands = {...growHair(mesh.geometry, {count: 5, points: 4}), triangles: undefined}
         expect(() => HairPlugin.Follow(HairPlugin.CreateHair(strands), mesh)).toThrow('triangles')
     })
@@ -127,7 +127,7 @@ describe('hair that follows', () => {
         expect(follow.update(r)).toBe(true)
         expect((follow as any)._pose._proxy.geometry.attributes.position).toBe(other)
         const gone: string[] = []
-        ;(hair.userData.areaShadowGeometry as any).addEventListener('dispose', () => gone.push('geometry'))
+        ;(hair.userData.__areaShadowGeometry as any).addEventListener('dispose', () => gone.push('geometry'))
         ;(hair.userData.__areaShadowMaterial as any).addEventListener('dispose', () => gone.push('material'))
         hair.geometry.dispose()
         ;(hair.material as any).dispose()
@@ -151,7 +151,7 @@ describe('hair that follows', () => {
     })
 
     it('can get another colour', () => {
-        const hair = HairPlugin.CreateHair(growHair(new SphereGeometry(1), {count: 5, points: 4})), {strands, count, order} = hair.geometry.userData.hair
+        const hair = HairPlugin.CreateHair(growHair(new SphereGeometry(1), {count: 5, points: 4})), {strands, count, order} = hair.geometry.userData.__hair
         const radius = strands.image.data[0], version = strands.version
         HairPlugin.SetPigment(hair, i => [i, 0.5])
         for (let i = 0; i < count; i++) expect([...strands.image.data.slice(4 * i + 1, 4 * i + 3)]).toEqual([order[i], 0.5])

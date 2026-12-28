@@ -5,11 +5,13 @@
     "private": true,
     "dependencies": {
         "threepipe": "file:./../../src/",
-        "@threepipe/plugin-human": "*"
+        "@threepipe/plugin-human": "*",
+        "@threepipe/plugin-character": "*"
     },
     "peerDependencies": {
         "threepipe": ">=0.8.2-0",
-        "@threepipe/plugin-human": ">=0.1.0-0"
+        "@threepipe/plugin-human": ">=0.1.0-0",
+        "@threepipe/plugin-character": ">=0.1.0-0"
     },
     "exports": {
         ".": {

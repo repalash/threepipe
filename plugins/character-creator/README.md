@@ -12,7 +12,7 @@ Examples: [Face Maker](https://threepipe.org/examples/#face-maker/), [Face from 
 **Documentation and Guides**: [threepipe.org/package/plugin-character-creator](https://threepipe.org/package/plugin-character-creator.html)
 
 ```bash
-npm install @threepipe/plugin-character-creator @threepipe/plugin-human
+npm install @threepipe/plugin-character-creator @threepipe/plugin-character @threepipe/plugin-human
 ```
 
 ```typescript

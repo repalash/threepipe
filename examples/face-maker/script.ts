@@ -1,5 +1,6 @@
 import {_testFinish, _testStart, LoadingScreenPlugin, MathUtils, ProgressivePlugin, SSAAPlugin, ThreeViewer, Vector3} from 'threepipe'
-import {EyePlugin, HairPlugin, IRIS_COLORS, SkinPlugin} from '@threepipe/plugin-human'
+import {IRIS_COLORS} from '@threepipe/plugin-human'
+import {CharacterPlugin} from '@threepipe/plugin-character'
 import {Face, FaceModel, type FaceRecipe, HAIR_COLORS, randomFace} from '@threepipe/plugin-character-creator'
 import {AreaLightShadowPlugin, PortraitCameraPlugin} from '@threepipe/webgi-plugins'
 import {TweakpaneUiPlugin} from '@threepipe/plugin-tweakpane'
@@ -16,7 +17,7 @@ const viewer = new ThreeViewer({
     rgbm: false,
     tonemap: false, // the portrait camera has its own curve
     maxQueuedFrames: 2, // changes do not wait for many frames of the picture before
-    plugins: [LoadingScreenPlugin, new ProgressivePlugin(64), SSAAPlugin, AreaLightShadowPlugin, HairPlugin, EyePlugin, new SkinPlugin(1024), new PortraitCameraPlugin(1.85)],
+    plugins: [LoadingScreenPlugin, new ProgressivePlugin(64), SSAAPlugin, AreaLightShadowPlugin, CharacterPlugin, new PortraitCameraPlugin(1.85)],
 })
 
 type Full = Required<{[K in keyof FaceRecipe]: Required<NonNullable<FaceRecipe[K]>>}>

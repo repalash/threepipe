@@ -4,8 +4,8 @@ prev:
   link: './plugin-materialx'
 
 next:
-  text: '@threepipe/plugin-character-creator'
-  link: './plugin-character-creator'
+  text: '@threepipe/plugin-character'
+  link: './plugin-character'
 
 aside: false
 ---
@@ -22,6 +22,7 @@ Draws realistic people: skin, hair and eyes, on any head or body model.
 
 What goes well with it:
 
+- [@threepipe/plugin-character](./plugin-character) loads people from a GLB and moves their face and eyes.
 - [@threepipe/plugin-character-creator](./plugin-character-creator) makes the people: with sliders, at random or from a scan.
 - [@threepipe/webgi-plugins](./webgi-plugins#portrait-studio) has the soft shadows of area lights and the camera of the portraits. All three together: [Human Face](https://threepipe.org/examples/#human-face/).
 
@@ -131,18 +132,18 @@ Strands from another program work too: `CreateHair({points, counts, radius, tape
 
 Settings, in `material.userData._hair` and in the UI of the material: `roughness`, `scatter` (light that goes from strand to strand), `specular`, `depth` (how dark the roots are), `width`, `minWidth` and `movingMinWidth` (pixels: strands thinner than this are drawn fewer and wider).
 
-Strands are thinner than a pixel, so a single frame has noise, which `ProgressivePlugin` averages in a still image. Use `msaa: true` in the viewer: it smooths the strands while something moves. Hair is not saved in glTF yet.
+Strands are thinner than a pixel, so a single frame has noise, which `ProgressivePlugin` averages in a still image. Use `msaa: true` in the viewer: it smooths the strands while something moves. Hair is saved in glTF files, every strand, with the `WEBGI_hair_strands` extension. `HairPlugin.GetStrands(hair)` gives the strands back, to change them.
 
 ## EyePlugin
 
 ```typescript
-import {createIrisMaps, EyePlugin, IRIS_COLORS} from '@threepipe/plugin-human'
+import {EyePlugin, IRIS_COLORS} from '@threepipe/plugin-human'
 
-const eye = EyePlugin.CreateEye(0.0116, {...createIrisMaps({...IRIS_COLORS.blue, seed: 3}), pupil: 1.6})
+const eye = EyePlugin.CreateEye(0.0116, {iris: {...IRIS_COLORS.blue, seed: 3}, pupil: 1.6})
 head.add(eye)
 eye.lookAt(viewer.scene.mainCamera.position) // it looks along its +z
 ```
 
 Lids are wider than the eyeball. `EyePlugin.CreateTissue(0.0116, nose)` makes the pink skin that is seen in the corners: put it at the same place, but do not turn it with the eye. `nose` is the side of the nose along x, -1 or 1.
 
-The radius is that of the white, in the unit of the scene. Settings, in `material.userData._eye`: `pupil` (mm), `irisColor`, `scleraColor`, `limbus` (the dark ring), `limbusWidth`, `relief`, and the textures `irisMap`, `irisHeightMap` and `scleraMap`. They are saved in glTF files with the `WEBGI_materials_eye` extension.
+The radius is that of the white, in the unit of the scene. Settings, in `material.userData._eye`: `pupil` (mm), `irisColor`, `scleraColor`, `limbus` (the dark ring), `limbusWidth`, `relief`, `iris` (what the maps of the iris are made from: a file then has only these numbers), or the textures `irisMap` and `irisHeightMap` themselves, and `scleraMap`. They are saved in glTF files with the `WEBGI_materials_eye` extension.

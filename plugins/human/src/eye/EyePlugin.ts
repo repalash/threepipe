@@ -17,6 +17,7 @@ import {
     Vector4,
 } from 'threepipe'
 import {createUserDataGLTFExtension} from '../utils/userDataGLTFExtension'
+import {irisMapsOf, type IrisOptions} from './irisMaps'
 import {createEyeGeometry, createEyeTissueGeometry, EYE} from './eyeShape'
 import vertPars from './shaders/eye.vert.pars.glsl'
 import vertMain from './shaders/eye.vert.glsl'
@@ -35,6 +36,8 @@ export interface EyeSettings {
     limbusWidth?: number
     /** Depth of the relief in {@link irisHeightMap} */
     relief?: number
+    /** What {@link irisMap} and {@link irisHeightMap} are made from ({@link createIrisMaps}). A file then has only these few numbers of them */
+    iris?: IrisOptions
     /** Iris in polar coordinates: x goes around the pupil, y from the pupil to the edge. Alpha: how open to light it is */
     irisMap?: ITexture | null
     /** Height of the iris in mm, laid out like {@link irisMap}. A float texture */
@@ -74,7 +77,7 @@ export class EyePlugin extends AViewerPluginSync {
     /** An eyeball. `radius`: of the white, in the unit of the scene; 11.6 mm for a grown-up */
     static CreateEye(radius = 0.0116, settings: EyeSettings = {}, material = new PhysicalMaterial({name: 'eye', roughness: 0.08})): Mesh2 {
         material.ior = EYE.ior
-        material.userData._eye = {...EYE_DEFAULTS, ...settings}
+        material.userData._eye = {...EYE_DEFAULTS, ...settings.iris && !settings.irisMap ? irisMapsOf(settings.iris) : {}, ...settings}
         const mesh = new Mesh2(createEyeGeometry(radius) as any, material as any) as any as Mesh2
         mesh.name = 'eye'
         mesh.castShadow = mesh.receiveShadow = true
@@ -177,6 +180,14 @@ export class EyePlugin extends AViewerPluginSync {
 /** Saves the eyes of {@link EyePlugin} in glTF. The eyeball itself is saved as a mesh, its radius in `userData`. */
 export const eyeGLTFExtension = createUserDataGLTFExtension('WEBGI_materials_eye', '_eye', m => {
     m.userData._eye = {...EYE_DEFAULTS}
+}, {
+    textures: {irisMap: 'RGBA', scleraMap: 'RGB'},
+    skip: (s: EyeSettings) => s.iris ? ['irisMap', 'irisHeightMap'] : [],
+    restore: (s: EyeSettings) => {
+        if (!s.iris || s.irisMap) return
+        const {irisMap, irisHeightMap} = irisMapsOf(s.iris)
+        Object.assign(s, {irisMap, irisHeightMap})
+    },
 })
 
 declare module 'threepipe' {

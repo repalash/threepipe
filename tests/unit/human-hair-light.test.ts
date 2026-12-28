@@ -9,7 +9,7 @@ describe('createHairGeometry', () => {
         points: new Float32Array([0, 0, 0, 0, 1, 0, 0, 2, 0, 5, 0, 0, 5, 1, 0]),
         counts: [3, 2], radius: [0.1, 0.2], pigment: [1.3, 0, 0.3, 0.5],
     })
-    const {points, strands, order} = g.userData.hair, lone = order[0] === 1 ? 0 : 1 // where the strand of 2 points is
+    const {points, strands, order} = g.userData.__hair, lone = order[0] === 1 ? 0 : 1 // where the strand of 2 points is
 
     it('has one instance for each piece between two points, none between strands', () => {
         expect(g.instanceCount).toBe(3)
@@ -21,7 +21,7 @@ describe('createHairGeometry', () => {
 
     it('leaves the pieces to the shader when all strands have as many points, and keeps what belongs to a strand together', () => {
         const n = 500, row = 4, places = Float32Array.from({length: 3 * row * n}, (_, i) => i), radius = Float32Array.from({length: n}, (_, i) => i + 1)
-        const even = createHairGeometry({points: places, counts: new Array(n).fill(row), radius, triangles: Uint32Array.from({length: n}, (_, i) => 10 * i)}), hair = even.userData.hair
+        const even = createHairGeometry({points: places, counts: new Array(n).fill(row), radius, triangles: Uint32Array.from({length: n}, (_, i) => 10 * i)}), hair = even.userData.__hair
         expect(Array.from(even.getAttribute('hairSegment').array)).toEqual([-row, 0])
         expect(even.getAttribute('uv')).toBeUndefined()
         expect(even.instanceCount).toBe(n * (row - 1))
@@ -55,17 +55,17 @@ describe('createHairGeometry', () => {
         const n = 20000
         const many = createHairGeometry({points: new Float32Array(6 * n), counts: new Array(n).fill(2), radius: new Float32Array(n)})
         const bins = new Array(10).fill(0)
-        for (let i = 0; i < n; i++) bins[Math.floor(many.userData.hair.strands.image.data[4 * i + 3] * 10)]++
+        for (let i = 0; i < n; i++) bins[Math.floor(many.userData.__hair.strands.image.data[4 * i + 3] * 10)]++
         for (const b of bins) expect(Math.abs(b / n - 0.1)).toBeLessThan(0.01)
         // the first pieces are those of the strands with the lowest numbers, which the vertex shader keeps
-        const {upTo} = many.userData.hair, number = many.userData.hair.strands.image.data
+        const {upTo} = many.userData.__hair, number = many.userData.__hair.strands.image.data
         expect(upTo[64]).toBe(n)
         for (const step of [8, 20, 63]) {
             for (let i = 0; i < n; i += 97) expect(number[4 * i + 3] <= step / 64).toBe(i < upTo[step])
         }
         // a sixth of them casts shadows, six times as wide
-        expect(many.userData.hair.shadowSegments).toBe(Math.ceil(n / 6))
-        expect(many.userData.hair.shadowWidth).toBeCloseTo(6, 2)
+        expect(many.userData.__hair.shadowSegments).toBe(Math.ceil(n / 6))
+        expect(many.userData.__hair.shadowWidth).toBeCloseTo(6, 2)
     })
 })
 

@@ -1,7 +1,7 @@
 ---
 prev:
-  text: '@threepipe/plugin-human'
-  link: './plugin-human'
+  text: '@threepipe/plugin-character'
+  link: './plugin-character'
 
 next:
   text: '@threepipe/rapier'
@@ -21,7 +21,7 @@ Makes people who do not exist, or who do, from a scan. [Face Maker](https://thre
 [![NPM Package](https://img.shields.io/npm/v/@threepipe/plugin-character-creator.svg)](https://www.npmjs.com/package/@threepipe/plugin-character-creator)
 
 ```bash
-npm install @threepipe/plugin-character-creator @threepipe/plugin-human
+npm install @threepipe/plugin-character-creator @threepipe/plugin-character @threepipe/plugin-human
 ```
 
 [@threepipe/plugin-human](./plugin-human) draws the people. A page that only shows one does not need this package.
@@ -64,7 +64,7 @@ What goes into a recipe. All of it is optional:
 - **How real is it:** `FaceModel.Unusual(face.modes)` is about 0.7 to 1.3 for most people. Sliders far out make it grow.
 - **While a slider moves:** `face.set(recipe, true)` changes the shape at once and leaves out what takes longer. Call it without `true` at the end.
 - **The next person:** `face.prepare(recipe)` works a person out ahead, a few ms at a time while the page goes on. `face.set()` with the same recipe then only has to show them. The [Face Maker](https://threepipe.org/examples/#face-maker/) does it for its button "New person".
-- **Save:** the recipe is JSON. `face.baked(o => viewer.export(o, {exportExt: 'glb'}))` gives a GLB of the head with its maps and expressions, without the strands of hair.
+- **Save:** the recipe is JSON. `face.baked(o => viewer.export(o, {exportExt: 'glb'}))` gives a GLB with everything: maps, strands of hair, eyes and expressions. [@threepipe/plugin-character](./plugin-character) loads it.
 - **Without graphics:** `FaceModel` works in Node.js too: `model.shape(model.identity({seed: 7}), 40)` gives the vertices.
 
 ### From a scan

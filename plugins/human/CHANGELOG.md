@@ -10,10 +10,14 @@ All notable changes to this plugin will be documented in this file.
 
 - First version, with `SkinPlugin`: skin as a material extension of `PhysicalMaterial`. The diffuse light on a mesh is drawn into its UV space, blurred there by real distances on the surface (Burley's diffusion profile, for red, green and blue) and read by the material. Two highlight lobes. Works with all the lights, shadows and the environment, skinning and morph targets; the light is drawn again only when it changes, not when the camera moves. Saved in glTF with `WEBGI_materials_skin`
 - `SkinPlugin`: `detailMap` (cavity, roughness and share of the wide lobe, strength of the highlight) and `poreHighlight` (steeper relief in the highlight than in the diffuse light); the highlight takes its share from the light that enters the skin; `through`: light of area lights that shines through ears and other thin parts, from the vertex attribute `skinThickness`
-- `HairPlugin`: hair drawn strand by strand, coloured by melanin, lit by all lights, with shadows on itself and on the skin. While something moves it draws fewer and wider strands (`movingMinWidth`). Also in the shadows of directional, spot and point lights and in the G-buffer. Not saved in glTF yet. `growHair()` grows strands on any mesh, by area, with a hairline (a function, or a vertex attribute with `mask`), a way they are combed, waves and white hair
+- `HairPlugin`: hair drawn strand by strand, coloured by melanin, lit by all lights, with shadows on itself and on the skin. While something moves it draws fewer and wider strands (`movingMinWidth`). Also in the shadows of directional, spot and point lights and in the G-buffer. `growHair()` grows strands on any mesh, by area, with a hairline (a function, or a vertex attribute with `mask`), a way they are combed, waves and white hair
 - `HairPlugin.Follow()`: hair that moves with a mesh that has a skeleton or morph targets, with all its shadows. `HairPlugin.SetPigment()` gives strands another colour
 - `growHair()`: long hair that falls and lies on head and shoulders (`lieOn`, `steer`, `volume`), combed hair that follows the skin (`hug`), and wisps (`clump`)
 - `EyePlugin`: eyeballs with a cornea that bends the view to an iris with depth and relief, a pupil, veins, and a wet highlight. Saved in glTF with `WEBGI_materials_eye`. `EyePlugin.CreateTissue()` makes the wet skin in the corners of the eye. `createIrisMaps()` makes the maps of an iris of any colour
+
+- `HairPlugin`: strands are saved in glTF files with `WEBGI_hair_strands`, in about a fifth of the bytes of their numbers, and follow their mesh again after loading. `HairPlugin.GetStrands()` gives the strands of a hair object back; `packHair()` and `unpackHair()` for other files
+- `EyePlugin`: `iris` in the settings of an eye, what the maps of its iris are made from. A file has only these numbers
+- Textures in the settings of skin and eyes are images of the glTF file, not text in its JSON
 
 ### Fixed
 

@@ -149,6 +149,12 @@ export class FaceModel {
     /** The vertices of the head that the faces are made from, at the first age */
     get rest(): Float32Array { return this._base }
 
+    /** The terms of the data, which every head made from it keeps */
+    get license(): string {
+        return this.info.license ?? 'Head mesh and skin: "nobody", Copyright (c) 2026 Ediz Ege Mercan, MIT License, https://github.com/EddizEge/nobody. ' +
+            'Shapes and expressions: GNM by Google, Apache License 2.0, https://github.com/google/gnm'
+    }
+
     /** Movements of the vertices that are stored on their own: `age58`, `morph_smile`... Loaded once */
     async movement(name: string): Promise<Float32Array> {
         let d = this._signed.get(name)

@@ -20,6 +20,7 @@ import {
     createHairGeometrySteps, createIrisMapsSteps, EyePlugin, growHairSteps, HairPlugin, type HairSettings, type HairStrands,
     IRIS_COLORS, type IrisMaps, type IrisOptions, Pace, SkinPlugin, type Steps,
 } from '@threepipe/plugin-human'
+import {type CharacterExpression, type CharacterInfo, CharacterRig} from '@threepipe/plugin-character'
 import {type FaceIdentity, FaceModel, smoothNormals} from './FaceModel'
 import {FaceSkin, type FaceSkinSettings} from './FaceSkin'
 
@@ -87,6 +88,18 @@ const data = new WeakMap<FaceModel, Promise<Data>>()
 const MORPHS = ['smile', 'pucker', 'frown', 'blinkHalf', 'blink'] as const
 export interface FaceExpression {smile?: number, pucker?: number, frown?: number, blink?: number}
 
+/** Lids turn around the eye: by way of the half closed shape. These are its two weights */
+const halfShut = (shut: number) => shut < 0 ? 2 * shut : 1 - Math.abs(2 * shut - 1), fullShut = (shut: number) => Math.max(0, 2 * shut - 1)
+/** What the expressions move, for lids that are this far closed at rest */
+function expressions(lids: number): CharacterExpression[] {
+    const times = [0, ...lids < 0 ? [lids / (lids - 1)] : [], (0.5 - lids) / (1 - lids), 1], shut = times.map(t => lids + t * (1 - lids))
+    const name = (m: typeof MORPHS[number]) => `head.morphTargetInfluences[${m}]`
+    return [
+        ...(['smile', 'pucker', 'frown'] as const).map(m => ({name: m, tracks: [{name: name(m), times: [0, 1], values: [0, 1]}]})),
+        {name: 'blink', tracks: [{name: name('blinkHalf'), times, values: shut.map(halfShut)}, {name: name('blink'), times, values: shut.map(fullShut)}]},
+    ]
+}
+
 async function readData(model: FaceModel): Promise<Data> {
     const {read, info} = model, bytes = async(n: string) => new Uint8Array(await read(n + '.bin'))
     const image = async(name: string) => {
@@ -135,6 +148,7 @@ const inputs = {
     brows: (r: FaceRecipe) => [r.brows, r.hair?.color, r.hair?.grey, r.hair?.shine],
     beard: (r: FaceRecipe) => [r.beard, r.hair?.color, r.hair?.grey, r.hair?.shine, r.seed],
 }
+const irisOf = ({eyes}: FaceRecipe): IrisOptions => typeof eyes?.color === 'object' ? eyes.color : IRIS_COLORS[eyes?.color ?? 'brown']
 interface Made {shape: FaceForm, iris: IrisMaps, hair: Mesh2 | undefined, brows: Mesh2 | undefined, beard: Mesh2 | undefined}
 /** A head with all that its expressions need */
 interface FaceForm {position: Float32Array, normal: Float32Array, eyes: [number[], number[]], lids?: Float32Array[], normals?: Float32Array[]}
@@ -154,7 +168,8 @@ export class Face {
     readonly material: PhysicalMaterial
     readonly skin: FaceSkin
     readonly shirt: Mesh2
-    readonly expression: Required<FaceExpression> = {smile: 0, pucker: 0, frown: 0, blink: 0}
+    /** Moves its face and its eyes. In a viewer with `CharacterPlugin`, `CharacterPlugin.Get(face.object)` does it too */
+    readonly rig: CharacterRig
     /**
      * The surface of a scan of this person: how much further each vertex goes than the numbers say, x, y and z for each.
      * It is not part of the recipe. Set it before {@link set}
@@ -163,6 +178,8 @@ export class Face {
     private _tissues: Mesh2[]
     private _recipe: FaceRecipe = {}
     private _done: Partial<Record<Part, string>> = {}
+    /** How far the lids are closed at rest */
+    private _lids = 0
     private _surface: Float32Array | null = null
     private _hair: Partial<Record<'hair' | 'brows' | 'beard', Mesh2>> = {}
     private _iris?: IrisMaps
@@ -238,6 +255,14 @@ export class Face {
         this.shirt.castShadow = this.shirt.receiveShadow = true
         this.object.name = 'face'
         this.object.add(this.head as any, this.shirt as any)
+        this.neck.name = 'neck'
+        this.eyes.forEach((e, i) => {
+            e.name = i ? 'eyeRight' : 'eyeLeft'
+            // people see a little beside the axis of their eyes
+            e.rotation.set(0.026, (i ? -1 : 1) * 0.07, 0, 'YXZ')
+        })
+        this.object.userData.character = {eyes: this.eyes.map(e => e.name), head: 'neck', expressions: expressions(0), license: model.license} satisfies CharacterInfo
+        this.rig = CharacterRig.Of(this.object as any)
     }
 
     /** @param options `scale`: size of the maps of the skin, 0.5 for a quarter of the memory */
@@ -295,7 +320,7 @@ export class Face {
             }) as Promise<any>
             ahead.parts[part] = {key, value}
             before = value.then(async(made?: Mesh2) => {
-                const hair = made?.isObject3D ? made.geometry.userData.hair : undefined
+                const hair = made?.isObject3D ? made.geometry.userData.__hair : undefined
                 if (hair) await upload([hair.points, hair.strands])
             }).catch(() => { /* set() makes it again, and reports it */ })
         }
@@ -329,7 +354,7 @@ export class Face {
             shape: async() => this._form(r, pace),
             iris: async() => {
                 const color = r.eyes?.color ?? 'brown'
-                return typeof color === 'string' ? irises[color] ??= await pace.run(createIrisMapsSteps(IRIS_COLORS[color])) : pace.run(createIrisMapsSteps(color))
+                return typeof color === 'string' ? irises[color] ??= await pace.run(createIrisMapsSteps(irisOf(r))) : pace.run(createIrisMapsSteps(color))
             },
             hair: async() => pace.run(this._growHair(r)), brows: async() => pace.run(this._makeBrows(r)), beard: async() => pace.run(this._growBeard(r)),
         }
@@ -357,7 +382,16 @@ export class Face {
         if (changed('iris', key('iris'))) this._iris = await this._part('iris', key('iris'), r)
         const skinChanged = !quick && changed('skin', textOf([skin, skinAge]))
         if (skinChanged) await this.skin.load(skinAge)
-        if (form) this._setForm(form)
+        const lids = 0.3 * (1 - (r.eyes?.open ?? 1))
+        if (form || lids !== this._lids) {
+            this.rig.change(() => {
+                if (form) this._setForm(form)
+                this._lids = lids
+                // eyes that are more open than normal are a bit of the opposite of closing
+                this.head.morphTargetInfluences![MORPHS.indexOf('blinkHalf')] = halfShut(lids)
+                this.rig.info.expressions = expressions(lids)
+            })
+        }
         this.material.specularIntensity = shine ?? 1
         Object.assign(this.material.userData._skin!, {scatter: scatter ?? 1, poreHighlight: pores ?? 1.3})
         this.material.setDirty()
@@ -367,12 +401,11 @@ export class Face {
         }
         if (changed('eyes', textOf(r.eyes))) {
             for (const e of this.eyes) {
-                Object.assign((e.material as any).userData._eye, this._iris, {pupil: r.eyes?.pupil ?? 1.7, irisColor: '#cdc6c0'})
+                Object.assign((e.material as any).userData._eye, this._iris, {pupil: r.eyes?.pupil ?? 1.7, irisColor: '#cdc6c0', iris: irisOf(r)})
                 ;(e.material as any).setDirty()
             }
         }
         if (old !== this._iris) Face._disposeIris(old)
-        this.setExpression({})
         for (const {part, mesh} of hair) this._setHair(part, mesh)
     }
 
@@ -525,65 +558,50 @@ export class Face {
     }
 
     /** Smile, pucker, frown and blink, 0 to 1. What is left out stays */
-    setExpression(e: FaceExpression) {
-        const {smile, pucker, frown, blink: shut} = Object.assign(this.expression, e)
-        // eyes that are more open than normal are a bit of the opposite of closing
-        const blink = MathUtils.lerp(0.3 * (1 - (this._recipe.eyes?.open ?? 1)), 1, shut)
-        // lids turn around the eye: by way of the half closed shape
-        MORPHS.forEach((name, i) => {
-            this.head.morphTargetInfluences![i] = {smile, pucker, frown, blinkHalf: blink < 0 ? 2 * blink : 1 - Math.abs(2 * blink - 1), blink: Math.max(0, 2 * blink - 1)}[name]
-        })
-    }
+    setExpression(e: FaceExpression) { this.rig.setExpression(e as Record<string, number>) }
 
     /** Turns the head, in degrees: to its left, down and to its shoulder */
-    turn(yaw: number, pitch = 0, roll = 0) {
-        this.neck.rotation.set(pitch * MathUtils.DEG2RAD, yaw * MathUtils.DEG2RAD, roll * MathUtils.DEG2RAD, 'YXZ')
-        this.neck.updateMatrixWorld(true)
-    }
+    turn(yaw: number, pitch = 0, roll = 0) { this.rig.turn(yaw, pitch, roll) }
 
     /** Both eyes look at a place in the world, as far as eyes turn */
     lookAt(target: Vector3) {
-        const v = new Vector3()
-        this.neck.updateWorldMatrix(true, false)
-        this.eyes.forEach((eye, i) => {
-            this.neck.worldToLocal(v.copy(target)).sub(eye.position)
-            const yaw = MathUtils.clamp(Math.atan2(v.x, v.z), -0.5, 0.5), pitch = MathUtils.clamp(Math.atan2(v.y, Math.hypot(v.x, v.z)), -0.3, 0.3)
-            // people see a little beside the axis of their eyes
-            eye.rotation.set(0.026 - pitch, yaw + (i ? -1 : 1) * 0.07, 0, 'YXZ')
-            eye.setDirty?.()
-        })
+        this.rig.lookAt(target)
+        if (this.rig.update()) for (const eye of this.eyes) eye.setDirty?.()
     }
 
     /**
-     * For saving: gives {@link object} to `save` with the maps of the skin as pictures and without the strands, which glTF
-     * files can't have yet. Like `face.baked(o => viewer.export(o, {exportExt: 'glb'}))`
+     * For saving: gives {@link object} to `save` with the maps of the skin as pictures. Like
+     * `face.baked(o => viewer.export(o, {exportExt: 'glb'}))`
      */
     async baked<T>(save: (object: Object3D2) => Promise<T>): Promise<T> {
         const {color, normal, detail, narrow} = this.skin.targets, m = this.material as any, skin = m.userData._skin, made: Texture[] = []
-        const picture = (target: WebGLRenderTarget) => {
+        // detail keeps its alpha, which JPEG has not
+        const picture = async(target: WebGLRenderTarget, type: 'jpeg' | 'png' = 'jpeg') => {
             const {width, height} = target, pixels = new Uint8ClampedArray(4 * width * height), canvas = document.createElement('canvas')
             ;(this._renderer as WebGLRenderer).readRenderTargetPixels(target, 0, 0, width, height, pixels)
             canvas.width = width
             canvas.height = height
             canvas.getContext('2d')!.putImageData(new ImageData(pixels, width, height), 0, 0)
-            const t = new Texture(canvas)
+            const t = new Texture(canvas), blob = await new Promise<Blob | null>(done => canvas.toBlob(done, 'image/' + type, 0.95))
             t.name = target.texture.name
             t.colorSpace = target.texture.colorSpace
             t.flipY = false
-            t.needsUpdate = true
+            t.userData.mimeType = 'image/' + type
+            // the writer takes these bytes as they are
+            if (blob) (t.source as any)._sourceImgBuffer = await blob.arrayBuffer()
             made.push(t)
             return t
         }
-        const strands = this.strands, before = {map: m.map, normalMap: m.normalMap, roughnessMap: m.roughnessMap}, {detailMap} = skin
-        Object.assign(m, {map: picture(color), normalMap: picture(normal), roughnessMap: picture(narrow)})
-        skin.detailMap = picture(detail)
-        for (const h of strands) h.removeFromParent()
+        const maps = await Promise.all([picture(color), picture(normal), picture(narrow), picture(detail, 'png')])
+        const before = {map: m.map, normalMap: m.normalMap, roughnessMap: m.roughnessMap, metalnessMap: m.metalnessMap}, {detailMap} = skin
+        // glTF has roughness and metalness in one picture. The skin has no metalness, whatever is in it
+        Object.assign(m, {map: maps[0], normalMap: maps[1], roughnessMap: maps[2], metalnessMap: maps[2]})
+        skin.detailMap = maps[3]
         try {
             return await save(this.object)
         } finally {
             Object.assign(m, before)
             skin.detailMap = detailMap
-            for (const h of strands) this.head.add(h as any)
             for (const t of made) t.dispose()
             this.material.setDirty()
         }

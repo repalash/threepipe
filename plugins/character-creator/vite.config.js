@@ -10,6 +10,7 @@ const globals = {
     'three': 'threepipe', // just incase someone uses three
     'threepipe': 'threepipe',
     '@threepipe/plugin-human': '@threepipe/plugin-human',
+    '@threepipe/plugin-character': '@threepipe/plugin-character',
 }
 
 export default defineConfig({

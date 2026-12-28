@@ -33,6 +33,8 @@ import {
 } from 'threepipe'
 import {HairFollow} from './HairFollow'
 import {finish, type Steps} from '../utils/steps'
+import {hairMaterialGLTFExtension, hairStrandsGLTFExtension, restoreHair} from './hairGLTFExtension'
+import {strandsOf} from './strandsOf'
 import {createHairGBufferMaterial, createHairShadowMaterial, type HairUniforms} from './hairDepth'
 import vertPars from './shaders/hair.vert.pars.glsl'
 import vertMain from './shaders/hair.vert.glsl'
@@ -178,8 +180,8 @@ export function *createHairGeometrySteps(strands: HairStrands): Steps<InstancedB
     g.instanceCount = segments
     const max = new Vector3(bx, by, bz), center = new Vector3(ax, ay, az).add(max).multiplyScalar(0.5)
     g.boundingSphere = new Sphere(center, center.distanceTo(max))
-    g.userData.areaShadowPoints = P
-    g.userData.hair = {points: P, strands: S, count: n, counts, triangles, order, row, upTo, maxRadius, shadowSegments, shadowWidth: segments / Math.max(1, shadowSegments)}
+    g.userData.__areaShadowPoints = P
+    g.userData.__hair = {points: P, strands: S, count: n, counts, triangles, order, row, upTo, maxRadius, shadowSegments, shadowWidth: segments / Math.max(1, shadowSegments)}
     g.addEventListener('dispose', () => {
         P.dispose()
         S.dispose()
@@ -229,8 +231,8 @@ export class HairPlugin extends AViewerPluginSync {
         for (const name in all.attributes) shadow.setAttribute(name, all.attributes[name])
         shadow.setIndex(all.index)
         shadow.boundingSphere = all.boundingSphere
-        shadow.instanceCount = all.userData.hair.shadowSegments
-        mesh.userData.areaShadowGeometry = shadow
+        shadow.instanceCount = all.userData.__hair.shadowSegments
+        mesh.userData.__areaShadowGeometry = shadow
         all.addEventListener('dispose', () => shadow.dispose())
         material.addEventListener('dispose', () => mesh.userData.__areaShadowMaterial.dispose())
         material.shadowSide = DoubleSide // three.js draws the back sides for shadows, a ribbon has none
@@ -244,30 +246,33 @@ export class HairPlugin extends AViewerPluginSync {
      * made for, when the mesh has others now.
      */
     static Follow(hair: Mesh2, surface: Mesh, shape?: ConstructorParameters<typeof HairFollow>[3]) {
-        const data = hair.geometry.userData.hair
+        const data = hair.geometry.userData.__hair
         if (hair.parent !== surface as any) surface.add(hair as any)
         HairPlugin.Unfollow(hair)
         const follow: HairFollow = data.follow = new HairFollow(surface, data.rest ??= data.points, data, shape)
-        data.points = hair.geometry.userData.areaShadowPoints = follow.target.texture
+        data.points = hair.geometry.userData.__areaShadowPoints = follow.target.texture
         data.restSphere = hair.geometry.boundingSphere?.clone()
         hair.geometry.addEventListener('dispose', data.unfollow = () => HairPlugin.Unfollow(hair))
         return follow
     }
 
     static Unfollow(hair: Mesh2) {
-        const data = hair.geometry.userData.hair
+        const data = hair.geometry.userData.__hair
         if (!data.follow) return
         data.follow.dispose()
         hair.geometry.removeEventListener('dispose', data.unfollow)
         delete data.follow
         delete data.unfollow
-        data.points = hair.geometry.userData.areaShadowPoints = data.rest
+        data.points = hair.geometry.userData.__areaShadowPoints = data.rest
         if (data.restSphere) hair.geometry.boundingSphere?.copy(data.restSphere)
     }
 
+    /** The strands of a hair object, to save or change them. When it follows a mesh: at rest, on the shape that the mesh has now */
+    static GetStrands(hair: Mesh2): HairStrands { return strandsOf(hair) }
+
     /** Gives strands another colour: eumelanin and pheomelanin (see {@link HairStrands.pigment}) for each strand */
     static SetPigment(hair: Mesh2, pigment: (strand: number) => [number, number]) {
-        const {strands, count, order} = hair.geometry.userData.hair, data = strands.image.data as Float32Array
+        const {strands, count, order} = hair.geometry.userData.__hair, data = strands.image.data as Float32Array
         for (let i = 0; i < count; i++) data.set(pigment(order[i]), 4 * i + 1)
         strands.needsUpdate = true
     }
@@ -331,7 +336,7 @@ export class HairPlugin extends AViewerPluginSync {
         },
         onObjectRender: (object, material, renderer) => {
             if (!this._isHair(material)) return
-            const hair = (object as any).geometry.userData.hair, s = material.userData._hair as HairSettings, u = this._uniforms
+            const hair = (object as any).geometry.userData.__hair, s = material.userData._hair as HairSettings, u = this._uniforms
             const camera = this._viewer?.scene.renderCamera
             if (hair && camera) setStrands(u, object as any, s, camera as any, renderer as any)
             // one frame alone: strands as wide as they are, smoothed by MSAA, in place of random holes that average out
@@ -362,8 +367,12 @@ export class HairPlugin extends AViewerPluginSync {
     onAdded(viewer: ThreeViewer) {
         super.onAdded(viewer)
         viewer.assetManager.materials.registerMaterialExtension(this.materialExtension)
+        for (const e of [hairMaterialGLTFExtension, hairStrandsGLTFExtension]) viewer.assetManager.registerGltfExtension(e)
+        viewer.assetManager.exporter?.addEventListener('exportFile', this._exported)
         viewer.addEventListener('preRender', this._preRender)
     }
+
+    private _exported = ({state}: {state: string}) => { if (state === 'error') restoreHair() }
 
     private _preRender = () => {
         const manager = this._viewer?.renderManager
@@ -371,7 +380,7 @@ export class HairPlugin extends AViewerPluginSync {
         now.moving = (manager?.frameCount ?? 0) < 2
         if (!manager || !this.enabled) return
         this._viewer!.scene.traverseVisible((o: any) => {
-            const follow = o.geometry?.userData.hair?.follow as HairFollow | undefined
+            const follow = o.geometry?.userData.__hair?.follow as HairFollow | undefined
             // the shadows of area lights are drawn again when this changes
             if (follow) {
                 follow.update(manager.webglRenderer, o.geometry.boundingSphere)
@@ -382,6 +391,8 @@ export class HairPlugin extends AViewerPluginSync {
 
     onRemove(viewer: ThreeViewer) {
         viewer.removeEventListener('preRender', this._preRender)
+        viewer.assetManager.exporter?.removeEventListener('exportFile', this._exported)
+        for (const e of [hairMaterialGLTFExtension, hairStrandsGLTFExtension]) viewer.assetManager.unregisterGltfExtension(e.name)
         viewer.assetManager.materials?.unregisterMaterialExtension(this.materialExtension)
         super.onRemove(viewer)
     }
@@ -392,7 +403,7 @@ const now = {frame: 0, moving: true}
 
 /** Sets which strands are drawn, and how, for a view of a camera */
 function setStrands(u: Pick<HairUniforms, 'hairPoints' | 'hairStrands' | 'hairView'>, mesh: Mesh, s: HairSettings, camera: PerspectiveCamera, renderer: WebGLRenderer) {
-    const geometry = mesh.geometry as any as InstancedBufferGeometry, hair = geometry.userData.hair
+    const geometry = mesh.geometry as any as InstancedBufferGeometry, hair = geometry.userData.__hair
     const height = targetHeight(renderer)
     const minWidth = Math.max(s.minWidth ?? HAIR_DEFAULTS.minWidth, now.moving ? s.movingMinWidth ?? HAIR_DEFAULTS.movingMinWidth : 0)
     u.hairPoints.value = hair.points
@@ -411,7 +422,7 @@ const makeUniforms = (): HairUniforms => ({hairPoints: {value: null}, hairStrand
 
 /** The shadows of directional, spot and point lights, and the G-buffer */
 function addDepthMaterials(mesh: Mesh2, material: PhysicalMaterial) {
-    const hair = mesh.geometry.userData.hair, geometry = mesh.geometry as any as InstancedBufferGeometry
+    const hair = mesh.geometry.userData.__hair, geometry = mesh.geometry as any as InstancedBufferGeometry
     const settings = () => material.userData._hair ?? HAIR_DEFAULTS
     const shadow = makeUniforms()
     mesh.customDepthMaterial = createHairShadowMaterial(shadow)
@@ -463,7 +474,7 @@ const POINT = new Vector3()
  * for the share that it does not cover.
  */
 export function createHairDepthMaterial(geometry: BufferGeometry, material: IMaterial): ShaderMaterial {
-    const hair = geometry.userData.hair, view = new Vector4()
+    const hair = geometry.userData.__hair, view = new Vector4()
     const m = new ShaderMaterial({
         uniforms: {hairPoints: {value: hair.points}, hairStrands: {value: hair.strands}, hairView: {value: view}, hairSeed: {value: 0}},
         vertexShader: `${vertPars}\nvoid main() {\n${vertMain}\n}`,

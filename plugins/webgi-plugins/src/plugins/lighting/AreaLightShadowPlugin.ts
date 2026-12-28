@@ -128,7 +128,7 @@ const materialsOf = (mesh: Mesh) => (Array.isArray(mesh.material) ? mesh.materia
 
 /** All that the depth of a caster depends on, to know when to draw it again */
 export function casterState(mesh: Mesh): unknown[] {
-    const g = (mesh.userData.areaShadowGeometry ?? mesh.geometry) as Mesh['geometry']
+    const g = (mesh.userData.__areaShadowGeometry ?? mesh.geometry) as Mesh['geometry']
     // positions, normals for displacement, UVs of cutouts, weights of bones
     const state: unknown[] = [mesh, g, ...Object.values(g.attributes).map(a => (a as any).version), (g.index as any)?.version, g.drawRange.start, g.drawRange.count,
         mesh.userData.__areaShadowMaterial, mesh.userData.__areaShadowVersion, ...mesh.matrixWorld.elements, ...mesh.morphTargetInfluences ?? []]
@@ -347,7 +347,7 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
         // meshes that keep their shadows at points (hair), also those that cast none themselves
         const keepers: Mesh[] = []
         scene.traverseVisible((o: any) => {
-            if (o.isMesh && o.geometry.userData.areaShadowPoints && o.layers.test(camera.layers)) keepers.push(o)
+            if (o.isMesh && o.geometry.userData.__areaShadowPoints && o.layers.test(camera.layers)) keepers.push(o)
             if (!o.isMesh || !o.castShadow || !o.layers.test(camera.layers)) return
             if (!materialsOf(o).some(m => m?.visible) || o.isBatchedMesh || o.userData.areaShadow === false) return
             casters.push(o)
@@ -416,7 +416,7 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
         this._scene.children.length = 0
         for (const mesh of casters) {
             let proxy = this._proxies.get(mesh)
-            const geometry = (mesh.userData.areaShadowGeometry ?? mesh.geometry)
+            const geometry = (mesh.userData.__areaShadowGeometry ?? mesh.geometry)
             if (!proxy || proxy.geometry !== geometry) {
                 proxy = makeMeshProxy(mesh, this._depth)
                 proxy.geometry = geometry
@@ -500,12 +500,12 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
     private _pointsMaterial?: ShaderMaterial
 
     /**
-     * The shadows at the points of a mesh that keeps them in a texture (`geometry.userData.areaShadowPoints`), like hair:
+     * The shadows at the points of a mesh that keeps them in a texture (`geometry.userData.__areaShadowPoints`), like hair:
      * strands lie on top of each other many times in each pixel, so a look up for each of them in each pixel is slow.
      * `share`: of the points to draw now, the others keep what they have. 0: there are no shadows, all points are lit.
      */
     private _drawPoints(renderer: IWebGLRenderer, mesh: Mesh, lights: number, share: number) {
-        const g = mesh.geometry, points = g.userData.areaShadowPoints as DataTexture, {width, height} = points.image
+        const g = mesh.geometry, points = g.userData.__areaShadowPoints as DataTexture, {width, height} = points.image
         let map = this._points.get(mesh)
         if (map && (map.target.width !== width || map.target.height !== height)) {
             map.drop()
