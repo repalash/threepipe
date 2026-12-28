@@ -321,11 +321,17 @@ export class RenderManager<TE extends IRenderManagerEventMap = IRenderManagerEve
 
     /**
      * The most frames that the GPU has to do at a time: the one that it draws, and those that wait. When there are as
-     * many, the next frame waits, so changes in the scene show sooner in heavy scenes. The same frames are drawn: a
-     * skipped tick sends no events, and its time goes to the `deltaTime` of the next frame.
+     * many, the next frame waits, so a change in the scene shows sooner. It does not make frames faster.
      *
-     * `2` keeps the GPU busy and the queue short. `1` is the shortest, but the GPU can have nothing to do between frames.
-     * `Infinity` leaves it to the browser. No effect in WebXR, where the headset sets the pace.
+     * Use it when the GPU needs more than about 16 ms for a frame and someone changes the scene while it renders: `3` up to
+     * 40 ms, `2` above (often progressive rendering, path tracing, editors with heavy models). Signs: a slider or drag lags
+     * behind the pointer, a new model or material shows a second late, Safari stops for seconds.
+     *
+     * Leave it at `Infinity` for scenes that run at the refresh rate, and for recordings. Not for a low frame rate: lower
+     * {@link renderScale} or draw less. `1` lowers the frame rate. No effect in WebXR.
+     *
+     * A frame that waits sends no events, and its time goes to the `deltaTime` of the next one: move things by `deltaTime`.
+     * How to measure a scene: https://threepipe.org/guide/viewer-api.html#frame-queue
      * @default Infinity
      */
     public maxQueuedFrames = Infinity

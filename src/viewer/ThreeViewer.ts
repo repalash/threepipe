@@ -257,7 +257,9 @@ export interface ThreeViewerOptions {
     powerPreference?: WebGLPowerPreference
 
     /**
-     * The most frames that wait for the GPU, with the one that it draws. A low number shows changes sooner in heavy scenes.
+     * The most frames that wait for the GPU, with the one that it draws. Only for heavy scenes that someone changes while
+     * they render: `3` when the GPU needs 16 to 40 ms for a frame, `2` above. Changes then show sooner; the frame rate does
+     * not get higher. Leave it out for all other scenes.
      * See {@link RenderManager.maxQueuedFrames}
      * @default Infinity
      */
