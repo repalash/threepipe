@@ -1,7 +1,9 @@
-import {type BuildingDef, type BuildingType, type Cost, NUMBERS, type Numbers, RESOURCES, type TechId, TICK_RATE, TILE, type UnitDef, type UnitType} from '../sim/defs.js'
+import {type BuildingDef, type BuildingType, type Cost, type FolkId, NUMBERS, type Numbers, RESOURCES, type TechId, TICK_RATE, TILE, type UnitDef, type UnitType} from '../sim/defs.js'
+import {createAi} from '../sim/ai.js'
 import {type GameMap, Ground} from '../sim/map.js'
+import {loadWorld, type SaveData, saveWorld, unrle} from '../sim/save.js'
 import type {Gives} from './made.js'
-import {type Box, type Building, type GameEvent, type Life, lineTiles, type Shapes, type Unit, World} from '../sim/world.js'
+import {type AiLevel, type Box, type Building, type GameEvent, type Life, lineTiles, type Own, type Shapes, type Unit, World} from '../sim/world.js'
 
 // The new game as it runs: a match of the one set of rules (sim/world.ts), by the numbers of the table and the rules that are
 // out of scratch, on the land there is. The rules count in metres from a corner of the map, the page from its middle: here
@@ -29,8 +31,8 @@ export interface Person {
     at: number | null
     /** its health (1: whole), when it was last hit, how long it has been at what it does (seconds) */
     health: number, hitAt: number, since: number
-    /** no friend; the age of those it is from */
-    foe: boolean, age: number
+    /** no friend; whose (0: one's own), in which colour (null: the player's own); the age of those it is from */
+    foe: boolean, owner: number, colour: string | null, age: number
     /** has nothing to do but what it pleases */
     idle: boolean
     carrying: {what: What, amount: number} | null
@@ -50,6 +52,8 @@ export interface Flying {kind: 'arrow' | 'stone', x: number, y: number, z: numbe
 /** a building of the town: which item it is, its lot (its middle, metres), its quarter turn */
 export interface House {
     id: number, item: string, type: BuildingType, x: number, z: number, wide: number, deep: number, rot: number
+    /** whose, and in which colour (null: the player's own) */
+    owner: number, colour: string | null
     /** built up so far (1: done), its health (1: whole) */
     progress: number, health: number, done: boolean
     /** the older grammars' numbers for it as it is now (view: items/buildings.ts); null: a thing with a place of its own (items/places.ts) */
@@ -67,7 +71,19 @@ export interface Lesson {id: TechId, item: string, cost: Cost, no: string | null
 /** where a building would go, on the squares of the map, and why it cannot (null: it can) */
 export interface Fit {x: number, z: number, wide: number, deep: number, no: string | null}
 export interface Town {x: number, z: number, wide: number, deep: number, turn: number, queue: {kind: Kind, left: number, of: number}[]}
+/** another player: their name and people, whether they still stand */
+export interface Rival {id: number, name: string, people: People, colour: string, alive: boolean, age: number, score: number}
+/** a game that is over: won or lost, and how */
+export interface Over {won: boolean, how: 'conquest' | 'lantern' | 'resigned', at: number}
 export interface State {
+    /** the others; what one has seen of their buildings, as it was then */
+    rivals: Rival[]
+    theirs: House[]
+    over: Over | null
+    /** without a town centre: how many seconds are left to build another (null: there is one, or no rule of it) */
+    homeless: number | null
+    /** a lantern spire that is lit: whose, and how many seconds until they have won */
+    lit: {owner: number, left: number} | null
     /** those one is up against, as far as they are seen; who has just fallen; what is in the air */
     foes: Person[]
     fallen: Person[]
@@ -100,13 +116,21 @@ export interface State {
     said: string
     saidAt: number
 }
-export type RuleId = 'wandering-rule' | 'patrol-rule' | 'path-rule' | 'picking-rule' | 'sending-rule' | 'gathering-rule' | 'delivery-rule' | 'training-rule' | 'housing-rule' | 'starting-stock-rule' | 'sight-rule' | 'building-rule' | 'repairing-rule' | 'farming-rule' | 'hunting-rule' | 'trading-rule' | 'advancing-rule' | 'research-rule' | 'fighting-rule' | 'sheltering-rule' | 'raiding-rule'
+export type RuleId = 'wandering-rule' | 'patrol-rule' | 'path-rule' | 'picking-rule' | 'sending-rule' | 'gathering-rule' | 'delivery-rule' | 'training-rule' | 'housing-rule' | 'starting-stock-rule' | 'sight-rule' | 'building-rule' | 'repairing-rule' | 'farming-rule' | 'hunting-rule' | 'trading-rule' | 'advancing-rule' | 'research-rule' | 'fighting-rule' | 'sheltering-rule' | 'raiding-rule' | 'opponent-rule' | 'winning-rule' | 'saving-rule'
 /** a number of an item's settings, as the table has it now */
 export type Num = (item: string, key: string) => number
 type Num2 = (item: string, key: string) => string
 /** A building that stands at the start: its lot, its house and what else of it is solid, its door (metres from the middle of the map) */
-export interface Standing {type: 'hall' | 'house', turn: number, lot: Box, house: Box, solid: Box[], door: [x: number, z: number]}
+export interface Standing {/** whose: 0, or one of the others in their order (1, 2 …) */ owner?: number, type: 'hall' | 'house', turn: number, lot: Box, house: Box, solid: Box[], door: [x: number, z: number]}
+export const PEOPLES = ['lowland', 'northern', 'southern'] as const
+export type People = typeof PEOPLES[number]
+const FOLK_OF: Record<People, FolkId> = {lowland: 'meadow', northern: 'fell', southern: 'sun'}
 export interface Start {
+    /** whose town it is; the others, none: a peaceful town */
+    people?: People
+    rivals?: {name: string, people: People, level: AiLevel, colour: string}[]
+    /** all of the land is known from the start */
+    known?: boolean
     /** where villagers stroll, and the scout's round */
     yard: {x: number, z: number}
     round: [number, number][]
@@ -125,8 +149,8 @@ export const ITEM_OF: Record<BuildingType, string> = {
     hall: 'town-centre', house: 'family-house', farm: 'farm-field', granary: 'granary', lumber: 'sawmill', quarry: 'quarry', barracks: 'training-yard', tower: 'watchtower', wall: 'town-wall', gate: 'town-gate',
     range: 'archery-range', smithy: 'forge', market: 'market', stable: 'stable', workshop: 'siege-workshop', monument: 'lantern-spire',
 }
-/** those one can build so far: the lantern spire waits for a game one can win */
-export const BUILT: BuildingType[] = ['house', 'farm', 'granary', 'lumber', 'quarry', 'market', 'smithy', 'barracks', 'range', 'stable', 'workshop', 'tower', 'wall', 'gate']
+/** those one can build; a town centre only when there is none */
+export const BUILT: BuildingType[] = ['house', 'farm', 'granary', 'lumber', 'quarry', 'market', 'smithy', 'barracks', 'range', 'stable', 'workshop', 'tower', 'wall', 'gate', 'monument']
 /** each technology the rules know, and its item; the ages too */
 export const TECH_OF: Record<TechId, string> = {
     age1: 'tile-age', age2: 'glass-age', age3: 'tower-age', handcarts: 'hand-cart-technology', lanternwatch: 'night-watch-technology', heavyplough: 'heavy-plough-technology', croprotation: 'crop-rotation-technology', fellingaxes: 'felling-axe-technology', twomansaw: 'two-man-saw-technology',
@@ -137,12 +161,16 @@ export const AGE_ITEMS = ['timber-age', 'tile-age', 'glass-age', 'tower-age']
 const UNIT_OF: Record<Kind, UnitType> = {'villager': 'folk', 'scout': 'pathfinder', 'axe-fighter': 'hewer', 'spear-fighter': 'pikeward', 'archer': 'yewbow', 'rider': 'outrider', 'battering-ram': 'gatebreaker', 'stone-thrower': 'stonecaster'}
 const KIND_OF = (type: string): Kind => (Object.keys(UNIT_OF) as Kind[]).find(k => UNIT_OF[k] === type)!
 export const isSoldier = (k: Kind): k is Soldier => k !== 'villager' && k !== 'scout'
+/** the coats of those who come out of the wilds */
+const WILD = '#e0402e'
+/** a game written down (`Match.save`) */
+export interface Saved {v: 1, start: Pick<Start, 'people' | 'rivals' | 'known'>, given: [id: number, item: string, index: number, part: number][], agedAt: number, horn: boolean, world: SaveData}
 const EMPTY: Start = {yard: {x: 0, z: 0}, round: [], villagers: 0, scouts: 0, sources: [], buildings: []}
 const DT = 1 / TICK_RATE
 const AGES = ['timber', 'tile', 'glass', 'tower']
 
 /** The older game's numbers with the table's in their place: read each time, so that a slider counts at once */
-function numbersOf(n: Num, choice: Num2, on: (r: RuleId) => boolean, half: () => number): Numbers {
+function numbersOf(n: Num, choice: Num2, on: (r: RuleId) => boolean, half: () => number, has: (item: string) => boolean): Numbers {
     const priced = (id: string) => Object.fromEntries(RESOURCES.map(r => [r, n(id, r)] as const).filter(([, v]) => v)) as Cost
     const building = (type: BuildingType): BuildingDef => {
         const id = ITEM_OF[type]
@@ -165,8 +193,11 @@ function numbersOf(n: Num, choice: Num2, on: (r: RuleId) => boolean, half: () =>
         ...NUMBERS, MAX_POP: 9999,
         AGES: NUMBERS.AGES.map((a, k) => ({...a, get cost() { return priced(AGE_ITEMS[k]) }, get time() { return n(AGE_ITEMS[k], 'time') }, get needs() { return n(AGE_ITEMS[k], 'needs') }})),
         TECHS: Object.fromEntries(Object.values(NUMBERS.TECHS).map(t => [t.id, {...t, get cost() { return priced(TECH_OF[t.id]) }, get time() { return n(TECH_OF[t.id], 'time') }}])) as Numbers['TECHS'],
-        // (one people so far, and good at nothing more than another)
-        FOLK: {...NUMBERS.FOLK, meadow: {...NUMBERS.FOLK.meadow, farmBonus: 1, houseWood: 1}},
+        // (what a people is good at counts once it is out of scratch)
+        FOLK: Object.fromEntries(PEOPLES.map(p => {
+            const of = NUMBERS.FOLK[FOLK_OF[p]], id = p + '-people', k = (key: string, none = 1) => has(id) ? n(id, key) : none
+            return [of.id, {...of, name: id, short: id, get gather() { return {wood: k('wood'), stone: k('stone'), ore: k('stone')} }, get farmBonus() { return k('farming') }, get hunt() { return k('hunting') }, get houseWood() { return k('house') }, get hewerHp() { return k('axe') }, get towerRange() { return k('reach', 0) }, get marketFee() { return k('fee', 0) }}]
+        })) as Numbers['FOLK'],
         get FARM_FOOD() { return n('farming-rule', 'food') },
         get CARRY() { return n('gathering-rule', 'carry') },
         START_RESOURCES: {get food() { return stock('food') }, get wood() { return stock('wood') }, get stone() { return stock('stone') }, get ore() { return stock('ore') }},
@@ -175,7 +206,7 @@ function numbersOf(n: Num, choice: Num2, on: (r: RuleId) => boolean, half: () =>
         BUILDINGS: {
             ...Object.fromEntries((Object.keys(ITEM_OF) as BuildingType[]).filter(t => t !== 'hall').map(t => [t, building(t)])) as Omit<Numbers['BUILDINGS'], 'hall'>,
             // (the rules count sight from a lot's edge, the table from the middle)
-            hall: {...NUMBERS.BUILDINGS.hall, get pop() { return on('housing-rule') ? n('housing-rule', 'room') : 9999 }, get sight() { return n('sight-rule', 'town') - half() }},
+            hall: {...NUMBERS.BUILDINGS.hall, get cost() { return {wood: n('winning-rule', 'wood'), stone: n('winning-rule', 'stone')} }, get pop() { return on('housing-rule') ? n('housing-rule', 'room') : 9999 }, get sight() { return n('sight-rule', 'town') - half() }},
         },
     }
 }
@@ -193,55 +224,97 @@ export class Match {
     private _shut: Start['shut']
     /** seconds since the last step of the rules */
     private _left = 0
+    /** what one has seen of the others' buildings, by their ids */
+    private _theirs = new Map<number, House>()
+    /** all that happens, for whoever listens (sounds): places in metres from the middle of the map */
+    heard: (e: GameEvent, at: (v: number) => number) => void = () => { /* nobody */ }
     /** what stands where, by the first tile of its lot (so a saved game finds it again) */
     private _stands = new Map<string, Standing>()
 
     /** whether a rule counts */
     private _on: (rule: RuleId) => boolean = () => false
+    private _has: (item: string) => boolean = () => false
 
     /** `built`: whether an item is out of scratch: one can build only those */
-    constructor(private _num: Num, private _choice: Num2, on: (rule: RuleId) => boolean, private _size: number, private _has: (item: string) => boolean = () => true) {
+    constructor(private _num: Num, private _choice: Num2, on: (rule: RuleId) => boolean, private _size: number, has: (item: string) => boolean = () => true) {
         this._half = _size / 2
         // (a page makes this before it knows what is out of scratch)
         this.restart(EMPTY)
         this._on = on
+        this._has = has
     }
 
     // ── the start
-    restart(with_: Start) {
+    private _own(with_: Start): Own {
         const h = this._half, tiles = Math.round(this._size / TILE), off = (b: Box): Box => ({x0: b.x0 + h, z0: b.z0 + h, x1: b.x1 + h, z1: b.z1 + h})
         const map: GameMap = {w: tiles, h: tiles, seed: 77, kind: 'vale', heights: new Float32Array((tiles + 1) ** 2), ground: new Uint8Array(tiles * tiles).fill(Ground.Meadow), waterLevel: -99, starts: [], nodes: []}
         if (with_.height) for (let z = 0, k = 0; z <= tiles; z++) for (let x = 0; x <= tiles; x++, k++) map.heights[k] = with_.height(x * TILE - h, z * TILE - h)
         this._stands.clear()
+        this._theirs.clear()
         this._people.clear()
         this._begun = with_
+        for (const b of with_.buildings) { const [tx, tz] = this._tile(b.lot); this._stands.set(tx + ',' + tz, b) }
         this._agedAt = -999
         this._shut = with_.shut
-        const of = (b: Building) => this._stands.get(b.tx + ',' + b.tz), shapes: Shapes = {
+        const of = (b: Building) => b.builtAt > 0 ? undefined : this._stands.get(b.tx + ',' + b.tz), shapes: Shapes = {
             solid: b => { const s = of(b); return s ? [s.house, ...s.solid].map(off) : undefined }, house: b => { const s = of(b); return s ? off(s.house) : this._lotOf(b) },
             door: b => { const s = of(b); return s ? [s.door[0] + h, s.door[1] + h] : [b.x, b.tz * TILE - 1] }, shut: with_.shut && ((x, z) => with_.shut!(x - h, z - h)),
         }
         const life: Life = {on: r => this._on(r as RuleId), num: this._num, yard: {x: with_.yard.x + h, z: with_.yard.z + h}, round: with_.round.map(([x, z]) => [x + h, z + h])}
-        const w = this.world = new World({seed: 77, size: tiles, walk: 2, peace: true, outlaws: this._on('raiding-rule'), players: [{name: 'You', folk: 'meadow'}]}, true, {map, shapes, life, numbers: numbersOf(this._num, this._choice, this._on, () => { const b = this._hall; return b ? Math.max(b.w, b.h) * TILE / 2 : 0 })})
-        this.state = {foes: [], fallen: [], flying: [], alarm: null, horn: false, queue: [], time: 0, stock: {food: 0, wood: 0, stone: 0, ore: 0}, people: [], sources: [], houses: [], town: null, picked: [], townPicked: false, pickedHouse: null, room: null, age: 0, next: null, prices: {food: {buy: 0, sell: 0}, wood: {buy: 0, sell: 0}, stone: {buy: 0, sell: 0}}, said: '', saidAt: -99}
+        return {map, shapes, life, numbers: numbersOf(this._num, this._choice, this._on, () => { const b = this._hall; return b ? Math.max(b.w, b.h) * TILE / 2 : 0 }, i => this._has(i))}
+    }
+    private _tile(lot: Box): [number, number] { return [Math.max(0, Math.floor((lot.x0 + this._half) / TILE)), Math.max(0, Math.floor((lot.z0 + this._half) / TILE))] }
+    private _blank() {
+        this.state = {rivals: [], theirs: [], over: null, homeless: null, lit: null, foes: [], fallen: [], flying: [], alarm: null, horn: false, queue: [], time: 0, stock: {food: 0, wood: 0, stone: 0, ore: 0}, people: [], sources: [], houses: [], town: null, picked: [], townPicked: false, pickedHouse: null, room: null, age: 0, next: null, prices: {food: {buy: 0, sell: 0}, wood: {buy: 0, sell: 0}, stone: {buy: 0, sell: 0}}, said: '', saidAt: -99}
+    }
+    restart(with_: Start) {
+        const h = this._half, tiles = Math.round(this._size / TILE), own = this._own(with_), rivals = with_.rivals ?? []
+        const w = this.world = new World({seed: 77, size: tiles, walk: 2, peace: !rivals.length, victory: 'lantern', outlaws: this._on('raiding-rule'), players: [{name: 'You', folk: FOLK_OF[with_.people ?? 'lowland']}, ...rivals.map((r, k) => ({name: r.name, folk: FOLK_OF[r.people], ai: r.level, colour: k + 1}))]}, true, own)
+        this._blank()
         // (the people first: they are number one, two, three)
         for (let k = 0; k < with_.villagers; k++) this._add('villager')
         for (let k = 0; k < with_.scouts; k++) this._add('scout', k)
         with_.sources.forEach((s, k) => this.state.sources.push({...s, id: w.addNode(s.kind, s.x + h, s.z + h, s.left, k % 64, s.kind === 'deer' ? undefined : s.wide).id}))
         for (const b of with_.buildings) {
-            const l = off(b.lot), tx = Math.max(0, Math.floor(l.x0 / TILE)), tz = Math.max(0, Math.floor(l.z0 / TILE))
-            this._stands.set(tx + ',' + tz, b)
-            w.placeBuilding(0, b.type, tx, tz, 0, true, [Math.min(tiles, Math.ceil(l.x1 / TILE)) - tx, Math.min(tiles, Math.ceil(l.z1 / TILE)) - tz], undefined, undefined, true)
+            const [tx, tz] = this._tile(b.lot), owner = b.owner ?? 0
+            w.placeBuilding(owner, b.type, tx, tz, 0, true, [Math.min(tiles, Math.ceil((b.lot.x1 + h) / TILE)) - tx, Math.min(tiles, Math.ceil((b.lot.z1 + h) / TILE)) - tz], undefined, undefined, true)
+            // (the others begin with as many as oneself, before their door)
+            if (owner && b.type === 'hall') for (let k = 0; k < with_.villagers + Math.min(1, with_.scouts); k++) w.spawnUnit(owner, k < with_.villagers ? 'folk' : 'pathfinder', b.door[0] + h + (k - 1.5) * 1.3, b.door[1] + h)
         }
+        rivals.forEach((r, k) => createAi(w, k + 1, r.level))
+        this._ready()
+    }
+    private _ready() {
+        const w = this.world
         w.updatePop()
         w.options.revealMap = !this._on('sight-rule')
         w.updateVision()
+        if (this._begun.known) w.players[0].explored.fill(1)
         w.events.length = 0
         this._left = 0
         this._show(0)
     }
+    /** saving-rule 1: everything written down. What stands about is known by what it is (`Source`), the town by `Start` */
+    save(): Saved {
+        // (who sees what is worked out anew when it is read: here too, so that both go on alike)
+        this.world.updateVision()
+        return {v: 1, start: {people: this._begun.people, rivals: this._begun.rivals, known: this._begun.known}, given: this.state.sources.map(s => [s.id, s.item, s.index, s.part]), agedAt: this._agedAt, horn: this.state.horn, world: saveWorld(this.world)}
+    }
+    /** saving-rule 2: as it was; `with_`: the town and the land it was played on */
+    load(with_: Start, d: Saved) {
+        const own = this._own({...with_, ...d.start}), key = (s: {item: string, index: number, part: number}) => [s.item, s.index, s.part].join(), was = new Map(d.given.map(([id, item, index, part]) => [key({item, index, part}), id])), here = new Set<number>()
+        this._blank()
+        // (what no longer stands on the page's land is left out; what the game had used up stays gone)
+        with_.sources.forEach((s, k) => { const id = was.get(key(s)) ?? -1 - k; here.add(id); this.state.sources.push({...s, id}) })
+        this.world = loadWorld({...d.world, nodes: d.world.nodes.filter(n => here.has(n.id))}, own)
+        // (how far a town centre sees is known only with the town there)
+        d.world.players.forEach((o, k) => unrle(o.explored, this.world.players[k].explored))
+        this.state.horn = d.horn
+        this._agedAt = d.agedAt
+        this._ready()
+    }
     private _lotOf(b: Building): Box { return {x0: b.tx * TILE, z0: b.tz * TILE, x1: (b.tx + b.w) * TILE, z1: (b.tz + b.h) * TILE} }
-    private get _hall(): Building | undefined { if (this.world) for (const b of this.world.buildings.values()) if (b.type === 'hall') return b; return undefined }
+    private get _hall(): Building | undefined { if (this.world) for (const b of this.world.buildings.values()) if (b.type === 'hall' && b.owner === 0) return b; return undefined }
     private _add(kind: Kind, k = 0) {
         const r = this._begun.round, w = this.world, wide = this._num('wandering-rule', 'wide'), y = this._begun.yard, [x, z] = kind === 'scout' ? r[k * 2 % r.length] : [y.x + (w.rng.next() - 0.5) * 2 * wide, y.z + (w.rng.next() - 0.5) * wide]
         const u = w.spawnUnit(0, UNIT_OF[kind], x + this._half, z + this._half)
@@ -328,7 +401,7 @@ export class Match {
 
     // ── building
     /** what one could build, were there all it takes */
-    get kinds(): BuildingType[] { return BUILT.filter(t => this._has(ITEM_OF[t])) }
+    get kinds(): BuildingType[] { return [...this._has('town-centre') && this._on('winning-rule') && !this._hall ? ['hall' as const] : [], ...BUILT.filter(t => this._has(ITEM_OF[t]))] }
     costOf(type: BuildingType): Cost { return this.world.costOf(0, type) }
     /** A wall drawn from place to place: its steps on the map (two metres each), which of them can be, what it costs, and why it cannot */
     wall(points: [x: number, z: number][]): {steps: {x: number, z: number, ok: boolean}[], cost: Cost, no: string | null, path: [number, number][]} {
@@ -442,7 +515,7 @@ export class Match {
         while (this._left >= DT - 1e-9) {
             this._left = Math.max(0, this._left - DT)
             w.step()
-            for (const e of w.events.splice(0)) this._heard(e)
+            for (const e of w.events.splice(0)) { this._heard(e); this.heard(e, v => v - this._half) }
             this.state.fallen = this.state.fallen.filter(f => w.time - f.hitAt < 5)
         }
         this._show(dt)
@@ -451,31 +524,53 @@ export class Match {
         if (e.e === 'trained' && e.owner === 0) this.say(`A new ${KIND_OF(e.type).replace(/-/g, ' ')} has come out${isSoldier(KIND_OF(e.type)) ? '' : ' of the town centre'}.`)
         else if (e.e === 'death') {
             const w = this.world, h = this._half, x = e.x - h, z = e.z - h, was = this._people.get(e.id) ?? {angle: e.angle, gone: 0}
-            if (e.owner === 0 || w.players[0].visible[Math.floor(e.z / TILE) * w.map.w + Math.floor(e.x / TILE)]) this.state.fallen.push({id: e.id, kind: KIND_OF(e.type), job: null, at: null, idle: false, carrying: null, work: null, why: '', since: 0, health: 0, foe: e.owner !== 0, age: w.players[e.owner].age, doing: 'stand', ...was, x, z, hitAt: w.time})
-        } else if (e.e === 'attacked' && e.owner === 0) { this.state.alarm = {x: e.x - this._half, z: e.z - this._half, at: this.world.time}; this.say('We are under attack!') } else if (e.e === 'outlaws') this.say('Outlaws have come out of the wilds.')
-        else if (e.e === 'destroyed' && e.owner === 0) {
+            if (e.owner === 0 || w.players[0].visible[Math.floor(e.z / TILE) * w.map.w + Math.floor(e.x / TILE)]) this.state.fallen.push({id: e.id, kind: KIND_OF(e.type), job: null, at: null, idle: false, carrying: null, work: null, why: '', since: 0, health: 0, foe: e.owner !== 0, owner: e.owner, colour: this.colourOf(e.owner), age: w.players[e.owner].age, doing: 'stand', ...was, x, z, hitAt: w.time})
+        } else if (e.e === 'attacked' && e.owner === 0) { this.state.alarm = {x: e.x - this._half, z: e.z - this._half, at: this.world.time}; this.say('We are under attack!') } else if (e.e === 'outlaws') this.say(e.n ? 'Outlaws have come out of the wilds.' : this._defended() ? 'Outlaws have been seen in the wilds.' : 'Outlaws have been seen in the wilds. Build a training yard and train soldiers: they come in two minutes.')
+        else if (e.e === 'destroyed' && e.owner === 0 && this.world.players[0].alive) {
             if (!this._mine) this.say(`The ${this.nameOf(e.type)} has fallen.`)
             this._mine = false
-        } else if (e.e === 'none') this.say(`There is no more ${e.res} near.`)
-        else if (e.e === 'built') this.say(`The ${this.nameOf(e.type)} is finished.`)
-        else if (e.e === 'age') { this._agedAt = this.world.time; this.say(`The ${AGES[e.age]} age has begun.`) } else if (e.e === 'researched') this.say(`Learned: ${TECH_OF[e.tech].replace(/-technology$/, '').replace(/-/g, ' ')}.`)
-        else if (e.e === 'fallow') this.say('A field lies empty: there is not enough wood to sow it.')
-        else if (e.e === 'blocked') this.say('There is no way there.')
-        else if (e.e === 'full') this.say(this._hall ? 'Their hands are full, and they do not know where to bring it: the Delivery rule is in scratch.' : 'Their hands are full, and there is no town centre to bring it to.')
+        } else if (e.e === 'none' && this._mineIs(e.id)) this.say(`There is no more ${e.res} near.`)
+        else if (e.e === 'built' && !e.owner) this.say(`The ${this.nameOf(e.type)} is finished.`)
+        else if (e.e === 'victory' || e.e === 'defeated' && e.owner === 0) { if (!this.state.over) { const won = e.e === 'victory' && e.owner === 0; this.state.over = {won, how: this._yielded ? 'resigned' : e.e === 'victory' ? e.how : 'conquest', at: this.world.time}; this.say(won ? 'You have won.' : 'Your town has fallen.') } } else if (e.e === 'defeated') this.say(`${this.world.players[e.owner].name} has fallen.`)
+        else if (e.e === 'resigned' && e.owner) this.say(`${this.world.players[e.owner].name} gives up.`)
+        else if (e.e === 'lit' && !this.world.options.peace) this.say(e.owner ? `The lantern spire of ${this.world.players[e.owner].name} is lit. Bring it down before it is too late.` : 'Your lantern spire is lit. Keep it standing.')
+        else if (e.e === 'age' && e.owner) this.say(`${this.world.players[e.owner].name} has reached the ${AGES[e.age]} age.`)
+        else if (e.e === 'age') { this._agedAt = this.world.time; this.say(`The ${AGES[e.age]} age has begun.`) } else if (e.e === 'researched' && !e.owner) this.say(`Learned: ${TECH_OF[e.tech].replace(/-technology$/, '').replace(/-/g, ' ')}.`)
+        else if (e.e === 'fallow' && !e.owner) this.say('A field lies empty: there is not enough wood to sow it.')
+        else if (e.e === 'blocked' && this._mineIs(e.id)) this.say('There is no way there.')
+        else if (e.e === 'full' && this._mineIs(e.id)) this.say(this._hall ? 'Their hands are full, and they do not know where to bring it: the Delivery rule is in scratch.' : 'Their hands are full, and there is no town centre to bring it to.')
     }
+    private _defended() { return this.state.people.some(p => isSoldier(p.kind)) }
+    private _mineIs(id: number) { return this.world.units.get(id)?.owner === 0 }
+    private _yielded = false
+    /** the colour of a player (null: one's own, by the table) */
+    colourOf(owner: number): string | null { return owner === 0 ? null : this._begun.rivals?.[owner - 1]?.colour ?? WILD }
+    /** given up: the game is over */
+    resign() { if (this.state.over || !this.state.rivals.length) return; this._yielded = true; this.world.obey({c: 'resign', p: 0}); for (const e of this.world.events.splice(0)) this._heard(e); this._yielded = false; this._show(0) }
     private _houseOf(u: Unit) { const t = u.order?.target; return t !== undefined && this.world.buildings.has(t) ? t : null }
     private _houses() {
         const w = this.world, h = this._half, s = this.state, q = (r: 'food' | 'wood' | 'stone') => ({buy: w.tradeQuote(0, r, true), sell: w.tradeQuote(0, r, false)})
         const hall = this._hall, since = w.time - this._agedAt
-        s.houses = [...w.buildings.values()].filter(b => b.owner === 0).map(b => {
-            const stands = this._stands.has(b.tx + ',' + b.tz), looks = stands ? null : w.grammarParams(b)
+        const house = (b: Building): House => {
+            const stand = this._stands.get(b.tx + ',' + b.tz), stands = stand?.type === b.type && (stand.owner ?? 0) === b.owner && b.builtAt <= 0, looks = stands ? null : w.grammarParams(b)
             // (advancing-rule 3: a new age goes through the town from the town hall outwards)
-            if (looks && looks.Age > 0 && hall && since < Math.hypot(b.x - hall.x, b.z - hall.z) * 0.14) looks.Age--
+            if (looks && looks.Age > 0 && b.owner === 0 && hall && since < Math.hypot(b.x - hall.x, b.z - hall.z) * 0.14) looks.Age--
             return {
-                id: b.id, item: stands && b.type === 'house' ? 'cottage-plot' : ITEM_OF[b.type], type: b.type, x: b.x - h, z: b.z - h, wide: b.w * TILE, deep: b.h * TILE, rot: b.rot, progress: b.done ? 1 : b.progress, health: b.hp / b.maxHp, done: b.done,
+                owner: b.owner, colour: this.colourOf(b.owner), id: b.id, item: stands && b.type === 'house' ? 'cottage-plot' : ITEM_OF[b.type], type: b.type, x: b.x - h, z: b.z - h, wide: b.w * TILE, deep: b.h * TILE, rot: b.rot, progress: b.done ? 1 : b.progress, health: b.hp / b.maxHp, done: b.done,
                 looks, seed: b.seed, food: Math.ceil(b.food), workers: b.type === 'farm' ? w.farmers(b) : 0, hitAt: b.hitAt, inside: b.garrison.length, holds: w.capacity(b),
             }
-        })
+        }
+        s.houses = []
+        // (of the others what one has seen, as it was when one last saw it)
+        const sees = w.players[0].visible, seen = (x: number, z: number, wide: number, deep: number) => { for (let j = z; j < z + deep; j++) for (let i = x; i < x + wide; i++) if (sees[j * w.map.w + i]) return true; return false }
+        for (const b of w.buildings.values()) if (b.owner === 0) s.houses.push(house(b)); else if (seen(b.tx, b.tz, b.w, b.h)) this._theirs.set(b.id, house(b))
+        for (const [id, o] of this._theirs) if (!w.buildings.has(id) && (!w.players[o.owner].alive || seen(Math.round((o.x + h - o.wide / 2) / TILE), Math.round((o.z + h - o.deep / 2) / TILE), Math.round(o.wide / TILE), Math.round(o.deep / TILE)))) this._theirs.delete(id)
+        s.theirs = [...this._theirs.values()]
+        s.rivals = w.players.filter(p => p.id && !p.neutral).map(p => ({id: p.id, name: p.name, people: PEOPLES.find(q_ => FOLK_OF[q_] === p.folk)!, colour: this.colourOf(p.id)!, alive: p.alive, age: p.age, score: w.score(p.id)}))
+        const mine = w.players[0], spire = w.options.peace ? undefined : [...w.buildings.values()].find(b => b.type === 'monument' && b.litAt !== undefined)
+        s.homeless = !w.options.peace && this._on('winning-rule') && mine.hallLostAt !== undefined && mine.alive ? Math.max(0, w.hallGrace - (w.time - mine.hallLostAt)) : null
+        if (!w.options.peace) w.options.lanternTime = this._num('winning-rule', 'spire') * 60
+        s.lit = spire ? {owner: spire.owner, left: Math.max(0, w.options.lanternTime! - (w.time - spire.litAt!))} : null
         if (s.pickedHouse !== null && !w.buildings.has(s.pickedHouse)) { s.pickedHouse = null; s.townPicked = false }
         const on = this._on('advancing-rule') ? w.ageStatus(0) : null
         s.age = w.players[0].age
@@ -499,7 +594,7 @@ export class Match {
             if (foe && !sees[Math.floor(u.z / TILE) * w.map.w + Math.floor(u.x / TILE)]) { this._people.delete(u.id); continue }
             const x = u.px + (u.x - u.px) * a - h, z = u.pz + (u.z - u.pz) * a - h
             let p = this._people.get(u.id)
-            if (!p) this._people.set(u.id, p = {id: u.id, kind: KIND_OF(u.type), x, z, angle: u.angle, doing: 'stand', gone: 0, job: null, at: null, idle: true, health: 1, hitAt: -99, since: 0, foe, age: 0, carrying: null, work: null, why: ''})
+            if (!p) this._people.set(u.id, p = {id: u.id, kind: KIND_OF(u.type), x, z, angle: u.angle, doing: 'stand', gone: 0, job: null, at: null, idle: true, health: 1, hitAt: -99, since: 0, foe, owner: u.owner, colour: this.colourOf(u.owner), age: 0, carrying: null, work: null, why: ''})
             p.gone += Math.hypot(x - p.x, z - p.z)
             p.x = x
             p.z = z
@@ -528,8 +623,8 @@ export class Match {
         if (s.picked.some(id => !w.units.has(id))) s.picked = s.picked.filter(id => w.units.has(id))
         this._houses()
         const waiting = (o: Building) => o.queue.filter(j => j.kind === 'unit').map(j => ({kind: KIND_OF(j.id), left: Math.max(0, j.total - j.t), of: j.total}))
-        const b = this._hall, of = b && this._stands.get(b.tx + ',' + b.tz)
-        s.town = b && of ? {
+        const b = this._hall, of = b && b.builtAt <= 0 && this._stands.get(b.tx + ',' + b.tz)
+        s.town = b && !of ? {x: b.x - h, z: b.z - h, wide: b.w * TILE, deep: b.h * TILE, turn: 0, queue: waiting(b)} : b && of ? {
             x: (of.house.x0 + of.house.x1) / 2, z: (of.house.z0 + of.house.z1) / 2, wide: of.house.x1 - of.house.x0, deep: of.house.z1 - of.house.z0, turn: of.turn,
             queue: waiting(b),
         } : null

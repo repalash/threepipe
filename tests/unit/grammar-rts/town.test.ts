@@ -22,12 +22,13 @@ function town(kind: 'vale' | 'highlands', seed: number, raids: boolean) {
     return p
 }
 /** what a careful player does every few seconds; `hard`: what somebody could not get to */
-function play(p: Match, hard: Set<number>) {
+function play(p: Match, hard: Set<number>, soldiers = true) {
     if (/no way/.test(p.state.said)) { p.state.said = ''; for (const n of p.world.nodes.values()) if (n.noWay) hard.add(n.id) }
     const s = p.state, t = s.town!, folk = s.people.filter(q => q.kind === 'villager'), count = (k: BuildingType) => s.houses.filter(h => h.type === k).length, open = s.houses.filter(h => !h.done)
     const place = (k: BuildingType, x: number, z: number, from: number) => {
         // (the training yard first, from minute six on: the wood is kept for it)
-        if (open.length || p.cannotBuild(k) || k !== 'barracks' && s.time > 360 && !count('barracks')) return false
+        if (open.length || p.cannotBuild(k) || soldiers && k !== 'barracks' && s.time > 360 && !count('barracks')) return false
+        if (!soldiers && ['barracks', 'range', 'stable', 'workshop', 'tower'].includes(k)) return false
         for (let r = from; r < 60; r += 2) for (let a = 0; a < 6.28; a += 0.3) if (!p.fit(k, x + Math.cos(a) * r, z + Math.sin(a) * r).no) { p.pick([]); return p.build(k, x + Math.cos(a) * r, z + Math.sin(a) * r) }
         return false
     }
@@ -81,7 +82,8 @@ describe('a town by itself', () => {
         const s = p.state, g = p.world.players[0].stats.gathered
         expect(s.people.length).toBeGreaterThan(35)
         expect(s.age).toBeGreaterThan(0)
-        expect(Object.keys(p.world.players[0].techs).length).toBeGreaterThan(5)
+        // (with outlaws about, soldiers take a part of what would be learned)
+        expect(Object.keys(p.world.players[0].techs).length).toBeGreaterThan(raids ? 3 : 5)
         expect(s.houses.filter(h => h.type === 'farm' && h.done && h.workers > 0).length).toBeGreaterThan(5)
         for (const r of ['food', 'wood', 'stone', 'ore'] as const) expect(g[r], r).toBeGreaterThan(200)
         // fields and herds bring in more than all it needs
@@ -90,5 +92,16 @@ describe('a town by itself', () => {
         // the outlaws came and were beaten
         if (raids) expect([p.world.players[0].stats.killed > 8, s.foes.length]).toEqual([true, 0])
         expect(s.houses.every(h => h.done || h.progress > 0 || s.time < 1800)).toBe(true)
+    }, 60_000)
+    test.each([['vale', 3], ['highlands', 12]] as const)('%s %i: who never trains a soldier is raided, not stuck: the outlaws go home, and the town grows on', (kind, seed) => {
+        const p = town(kind, seed, true), hard = new Set<number>(), at: number[] = []
+        for (let k = 0; k < 18000; k++) {
+            p.step(0.1)
+            if (k % 30 === 0) play(p, hard, false)
+            if (k === 5900 || k === 17990) at.push(p.state.people.length, p.state.houses.length)
+        }
+        expect(p.state.town).not.toBe(null)
+        expect(at[2]).toBeGreaterThan(at[0])
+        expect(at[3]).toBeGreaterThan(at[1])
     }, 60_000)
 })

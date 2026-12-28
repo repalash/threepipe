@@ -15,8 +15,8 @@ import {HORSE} from '../view/units.js'
 
 /** a step pair of the walk is so many metres */
 const STRIDE = 1.264
-/** the coats of those who come out of the wilds */
-const FOE = '#e0402e'
+/** somebody else's: their coat in another colour */
+const inCoat = (t: Table, l: Person, colour: string | null): Person => colour ? {...l, coat: teamCoat(new Color(colour), new Color(t.colour('coat-fabric', 'wool')).getHex(), t.number('coat-fabric', 'share')), cloth: l.kind === 'pathfinder' ? new Color(colour) : l.cloth} : l
 export const HATS: Record<string, number> = {none: 0, cap: ITEM.cap, felt: ITEM.felt, bonnet: ITEM.bonnet}
 export const GEAR: Record<string, number> = {apron: ITEM.apron, satchel: ITEM.satchel, cloak: ITEM.cloak, beard: ITEM.beard}
 export const TOOLS: Record<string, number> = {axe: ITEM.axe, pickaxe: ITEM.pick, hammer: ITEM.hammer, hoe: ITEM.hoe, rod: ITEM.rod, knife: ITEM.knife, basket: ITEM.basket}
@@ -131,9 +131,9 @@ export class Folk {
             // (in shelter: not to be seen; engines are drawn by items/fight.ts)
             if (p.why === 'sheltering-rule.2' || p.kind === 'battering-ram' || p.kind === 'stone-thrower') continue
             if (isSoldier(p.kind)) { this._soldier(p, height(p.x, p.z), time, size, drawn(p.kind)); continue }
-            const key = p.kind + p.id
+            const key = p.kind + p.id + p.colour
             let l = this._looks.get(key)
-            if (!l) this._looks.set(key, l = p.kind === 'villager' ? villager(t, p.id) : scout(t, p.id))
+            if (!l) this._looks.set(key, l = inCoat(t, p.kind === 'villager' ? villager(t, p.id) : scout(t, p.id), p.colour))
             const paper = drawn(p.kind), y = height(p.x, p.z), going = p.doing === 'walk'
             if (p.kind === 'scout') {
                 this.people.paperHorse.value = paper ? 1 : 0
@@ -148,7 +148,7 @@ export class Folk {
         for (const p of play.state.fallen) {
             if (p.kind === 'battering-ram' || p.kind === 'stone-thrower') continue
             // (they lie a while, then are gone into the grass)
-            const past = time - p.hitAt, l = isSoldier(p.kind) ? this._armed(p) : this._looks.get(p.kind + p.id) ?? villager(t, p.id), paper = drawn(p.kind)
+            const past = time - p.hitAt, l = isSoldier(p.kind) ? this._armed(p) : this._looks.get(p.kind + p.id + p.colour) ?? inCoat(t, villager(t, p.id), p.colour), paper = drawn(p.kind)
             l.mask = l.gear
             this.people.person(paper ? {...l, skin: PAPER} : l, p.x, height(p.x, p.z) - Math.max(0, past - 3.5) * 0.3, p.z, p.angle, 'die', past, size)
         }
@@ -156,10 +156,10 @@ export class Folk {
     }
     /** a soldier's look: their arms, what the age puts on them, whose they are */
     private _armed(p: Now): Person {
-        const t = this._table, key = `${p.kind}${p.id} ${p.age}${p.foe}`, was = this._looks.get(key)
+        const t = this._table, key = `${p.kind}${p.id} ${p.age}${p.colour}`, was = this._looks.get(key)
         if (was) return was
         const {kind} = ARMS[t.choice(p.kind, 'arms')], v = villager(t, p.id, false), mask = p.foe ? HELMETS[p.age] | HELMETS[1] : HELMETS[p.age]
-        const l: Person = {...v, kind, gear: mask, mask, coat: teamCoat(new Color(p.foe ? FOE : t.colour('coat-fabric', 'player')), new Color(t.colour('coat-fabric', 'wool')).getHex(), 0.85), cloth: new Color(p.foe ? '#6b5a50' : '#c9ccd6')}
+        const l: Person = {...v, kind, gear: mask, mask, coat: teamCoat(new Color(p.colour ?? t.colour('coat-fabric', 'player')), new Color(t.colour('coat-fabric', 'wool')).getHex(), 0.85), cloth: new Color(p.foe ? '#6b5a50' : '#c9ccd6')}
         this._looks.set(key, l)
         return l
     }

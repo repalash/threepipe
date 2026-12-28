@@ -73,7 +73,9 @@ not yet in the new game; a setting that `waits` says for what), 3 (`items/sketch
 4 (`play/made.ts`: a land from a seed, item *Made map*; `items/woods.ts` draws what stands on it), 5 (`items/buildings.ts` draws what is built, `play/match.ts` has
 `fit`, `build`, `help`), 6 (fields, stores, ore, deer, the market, idle villagers; `tests/unit/grammar-rts/town.test.ts` plays half an hour),
 7 (ages and technologies, `research-panel`; the buildings change from the town hall outwards), 8 (`items/fight.ts` draws engines, arrows, stones and health,
-`field/people.ts` the soldiers; walls drawn by hand, gate, watchtower, the horn, outlaws who raid).
+`field/people.ts` the soldiers; walls drawn by hand, gate, watchtower, the horn, outlaws who raid),
+9 (`items/sheets.ts`: a new game, how it went; up to three others of `sim/ai.ts` on one land, `items/fog.ts` the mist over what nobody has seen;
+won and lost in `tests/unit/grammar-rts/war.test.ts`; the game's size stays that of the *Map shape*).
 
 Each step is published when it works, at the one link. After step 10 Palash plays it and marks.
 

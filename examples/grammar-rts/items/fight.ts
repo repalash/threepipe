@@ -3,7 +3,7 @@ import type {House, Match, Person} from '../play/match.js'
 import {joined, type Piece, pieces} from './buildings.js'
 import {paint} from './general.js'
 import {KIND} from '../looklab/style.js'
-import {siegeEngine} from './older.js'
+import {inColour, siegeEngine} from './older.js'
 import {sketches, sketchOf} from './sketch.js'
 import type {Table} from './table.js'
 
@@ -62,7 +62,7 @@ export class Fight {
         const all = [...s.people, ...s.foes].filter(p => p.kind === 'battering-ram' || p.kind === 'stone-thrower'), here = new Set(all.map(p => p.id))
         for (const [id, e] of this._shown) if (!here.has(id)) { e.root.removeFromParent(); this._shown.delete(id) }
         for (const p of all) this._engine(p, height(p.x, p.z), paper(p.kind))
-        this._bars(s.people, s.foes, s.houses, s.picked, s.pickedHouse, s.time, height, camera)
+        this._bars(s.people, s.foes, [...s.houses, ...s.theirs], s.picked, s.pickedHouse, s.time, height, camera)
     }
 
     private _bars(people: Person[], foes: Person[], houses: House[], picked: number[], house: number | null, time: number, height: (x: number, z: number) => number, camera: Camera) {
@@ -102,11 +102,11 @@ export class Fight {
         const age = Math.max(2, p.age), key = `${p.kind} ${age} ${JSON.stringify(this._table.get(p.kind).settings?.wear)}`, e = this._engines.get(key)
         if (!e) { this._engines.set(key, this._make(p.kind, age).then(r => { this._engines.set(key, r); return r })); return }
         if (e instanceof Promise) return
-        const look = key + paper
+        const look = key + paper + p.colour
         let s = this._shown.get(p.id)
         if (s?.key !== look) {
             s?.root.removeFromParent()
-            const root = new Object3D(), parts = e.parts.map(q_ => { if (paper && !q_.paper) q_.paper = sketchOf(q_.made, false); const o = (paper ? q_.paper! : q_.made).clone(); o.position.copy(q_.pivot); root.add(o); return o })
+            const root = new Object3D(), parts = e.parts.map(q_ => { if (paper && !q_.paper) q_.paper = sketchOf(q_.made, false); const o = (paper ? q_.paper! : q_.made).clone(); o.position.copy(q_.pivot); if (p.colour) inColour(o, p.colour); root.add(o); return o })
             this._shown.set(p.id, s = {key: look, root, parts})
             this.root.add(root)
         }

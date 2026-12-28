@@ -111,6 +111,26 @@
         .g-order-panel .g-button { max-width: none; flex: none; flex-wrap: nowrap; white-space: nowrap; }
         .g-message-panel { left: 50%; top: 68px; transform: translateX(-50%); max-width: 70%; text-align: center; }
         .g-menu-panel { right: 12px; top: 68px; padding: 6px; }
+        /* (what lies over the game: one at a time, in the middle) */
+        .g-menu-panel { display: flex; flex-direction: column; gap: 6px; z-index: 3; }
+        :is(.g-start-panel, .g-ending-panel) { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(520px, calc(100% - 20px)); max-height: calc(100% - 16px); overflow-y: auto; padding: 18px 20px; z-index: 5; overscroll-behavior: contain; background: var(--paper); }
+        :is(.g-start-panel, .g-ending-panel) h2 { margin: 0 0 10px; font: 400 25px/1.15 Georgia, serif; }
+        :is(.g-start-panel, .g-ending-panel) p { margin: 4px 0 10px; opacity: .8; font-size: .92em; }
+        .g-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 7px 0; }
+        .g-name { flex: 0 0 128px; font-weight: 600; }
+        .g-pick { display: flex; flex-wrap: wrap; gap: 6px; }
+        .g-pick button { min-height: 44px; padding: 0 14px; border: 1.5px solid color-mix(in srgb, var(--ink) 22%, transparent); border-radius: calc(var(--round) * .7); background: transparent; color: var(--ink); font: inherit; }
+        .g-pick button[aria-pressed=true] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+        .g-pick button:disabled { opacity: .4; }
+        .g-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+        .g-row .g-button { flex-wrap: nowrap; max-width: none; }
+        .g-button.g-second { background: color-mix(in srgb, var(--ink) 12%, var(--paper)); color: var(--ink); }
+        .g-axis { display: block; opacity: .7; }
+        .g-table { overflow-x: auto; }
+        .g-table table { border-collapse: collapse; width: 100%; margin-top: 10px; font-variant-numeric: tabular-nums; }
+        .g-table :is(th, td) { text-align: left; padding: 4px 8px 4px 0; border-top: 1px solid color-mix(in srgb, var(--ink) 14%, transparent); }
+        .g-table tr:first-child th { border: 0; }
+        .g-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
         .g-panels.alone { display: flex; flex-wrap: wrap; align-content: center; justify-content: center; align-items: center; gap: 16px; }
         .g-panels.alone .g-panel { position: static; transform: none; max-width: 90%; max-height: none; zoom: 1.25; }
         /* (all of them at once: smaller) */
@@ -304,6 +324,9 @@
         #prev, #next { flex: 0 0 38px; border: 0; background: none; }
         .chip { min-height: 34px; font-size: 13.5px; padding: 0 12px; }
         #all, #tray { background: var(--p-paper) !important; }
+        /* (played, the cards put away: the panels from the top on) */
+        body.bare.gaming .g-panels:not(.alone) { top: env(safe-area-inset-top); }
+        body.bare.gaming #note { display: none; }
         /* a phone, or a tablet held upright: the picture above, the cards below it */
         @media (max-width: 999px), (orientation: portrait) {
             body { display: flex; flex-direction: column; --inset: 0px; }
@@ -316,6 +339,12 @@
             #bar { top: calc(7px + env(safe-area-inset-top)); }
             #deck { bottom: 7px; padding: 8px 12px; border-radius: 14px; }
             .bare #stage, .clean #stage { height: 100%; }
+        }
+        @media (max-width: 700px) {
+            body.bare.gaming :is(.g-stock-panel) { top: 10px; }
+            body.bare.gaming #show { top: calc(8px + env(safe-area-inset-top)); left: 6px; min-height: 40px; padding: 0 9px; }
+            body.bare.gaming .g-menu-panel { top: 58px; }
+            body.bare.gaming .g-message-panel { top: 60px; }
         }
         @media (max-width: 640px) {
             #panels { display: block; }

@@ -10,6 +10,9 @@ import {teamCoat} from '../view/figure-rig.js'
 import {modelParts} from '../view/instances.js'
 import {NATURE_ASSETS} from '../view/nature.js'
 import {deerShapes, poseDeer} from '../view/units.js'
+import {KIND} from '../looklab/style.js'
+import {paint} from './general.js'
+import {sketchIn, team} from './sketch.js'
 import type {Item, Table} from './table.js'
 
 // What the older game brings (`from: older`): its buildings, engines, soldiers, deer, ore and sounds, each an item, built as its
@@ -55,13 +58,31 @@ export async function townBuilding(t: Table, id: string, show = 'full'): Promise
  * A building as it is in the game: how it is to be made, and a key that is the same for all that look alike. The game says how far
  * it is built up, its age and how ripe its field is (`looks`), its health how worn it is; the rest its item says.
  */
-export function buildingNow(t: Table, id: string, looks: Record<string, number>, health: number, seed: number): {key: string, make(): Promise<Object3D>} {
-    const own = numbers(t, id), p: Record<string, number> = {...own, Level: Math.max(own.Level, looks.Level ?? 0), Age: Math.max(own.Age, looks.Age ?? 0), Wear: Math.max(own.Wear, health > 0.95 ? 0 : health > 0.5 ? 0.35 : 0.7)}, type = GRAMMAR_OF[t.choice(id, 'plan')], which = t.number(id, 'seed') + (type === 'wall' ? 0 : seed % 3)
+export function buildingNow(t: Table, item: string, looks: Record<string, number>, health: number, seed: number, colour: string | null = null): {key: string, make(): Promise<Object3D>} {
+    // (a town centre built again: the older hall)
+    const hall = item === 'town-centre', id = hall ? 'town-building' : item, own = numbers(t, id), p: Record<string, number> = {...own, Level: Math.max(own.Level, looks.Level ?? 0), Age: Math.max(own.Age, looks.Age ?? 0), Culture: looks.Culture ?? own.Culture, Wear: Math.max(own.Wear, health > 0.95 ? 0 : health > 0.5 ? 0.35 : 0.7)}, type = hall ? 'hall' : GRAMMAR_OF[t.choice(id, 'plan')], which = t.number(id, 'seed') + (type === 'wall' ? 0 : seed % 3)
     if (type === 'farm') p.Growth = Math.round((looks.Growth ?? 1) * 4) / 4
     if (type === 'wall') for (const k of ['N', 'E', 'S', 'W']) p[k] = looks[k] ?? 0
-    return {key: [type, which, ...Object.values(p)].join(), make: async() => grammar(type, p, which)}
+    return {key: [type, which, colour, ...Object.values(p)].join(), make: async() => { const o = await grammar(type, p, which); return colour ? inColour(o, colour) : o }}
 }
 export const siegeEngine = async(t: Table, id: string, show = 'full', age = 0) => grammar(t.choice(id, 'plan') === 'battering-ram' ? 'ram' : 'caster', {Age: Math.max(age, AGES.indexOf(t.choice(id, 'age'))), Wear: t.number(id, 'wear')}, 3, show)
+const CLOTH = /^(banner|flag cloth|hall cloth|engine pennant)/i, dyed = new Map<string, Material>()
+/** the cloth of it in the colour of whom it belongs to: a sketch's too (its own copies of the materials, each once) */
+export function inColour(o: Object3D, colour: string): Object3D {
+    o.traverse(c => {
+        const m = (c as Mesh).material as PhysicalMaterial | undefined, paper = !!m && m.name === 'Sketch ' + team.colour
+        if (!m || !paper && !CLOTH.test(m.name) || m.userData.dyed) return
+        const key = m.uuid + colour
+        let n = dyed.get(key) as PhysicalMaterial | undefined
+        if (!n) {
+            // (its name says its colour to the look: board/dress.ts, items/hall.ts)
+            dyed.set(key, n = paper ? sketchIn(m, colour) as PhysicalMaterial : paint('Cloth ' + colour + (m.vertexColors ? ' v' : ''), {kind: KIND.painted, accent: colour}, m.vertexColors) as PhysicalMaterial)
+            n.userData.dyed = true
+        }
+        ;(c as Mesh).material = n
+    })
+    return o
+}
 /** a people or an age: a family house of theirs */
 const houseOf = async(more: Record<string, number>) => grammar('house', {Age: 0, Culture: 0, Level: 0, Wear: 0.05, Wealth: 0.4, Stone: 0.4, Grass: 0, ...more}, 5)
 

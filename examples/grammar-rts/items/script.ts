@@ -6,7 +6,7 @@ import {makeViewer} from '../review/look.js'
 import {Notes} from '../review/notes.js'
 import {Alone, GROUND_PIECE} from './alone.js'
 import {icon} from '../ui/icons.js'
-import {Game} from './game.js'
+import {Game, type NewGame} from './game.js'
 import {Blend} from './blend.js'
 import {HALL_GRAMMAR} from './hall.js'
 import {Handles} from './handles.js'
@@ -125,11 +125,27 @@ async function init() {
         },
         view: () => ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).flatMap(([a, b]) => { const p = field.under(a, b) ?? field.under(a, b * 0.4); return p ? [[p.x, p.z] as [number, number]] : [] }),
         look: (x, z) => { controls.touched = true; controls.flyTo({x, z}) },
-        restart: () => { chooseSite(null); game.begin() },
+        begin: n => void newGame(n), canFight: () => game.canFight, has: id => game.has(id), covered: on => { game.paused = on; if (on && innerWidth < 1000) document.body.classList.add('bare') },
         place: type => chooseSite(type), placing: () => site && {type: site.type, fit: site.fit}, turn: () => turnSite(), here: () => buildHere(), soldiers: () => { const p = game.play; p.pick(p.state.people.filter(u => isSoldier(u.kind)).map(u => u.id)) },
         on: rule => game.has(rule), seen: (x, z) => game.play.seen(x, z), playerColour: () => table.colour('coat-fabric', 'player'),
     })
     el('stage').append(face.root)
+    /** a game with what was chosen: the cards out of the way, the camera at the new town */
+    const newGame = async(n: NewGame) => {
+        chooseSite(null)
+        controls.touched = false
+        if (at.id !== 'gablecrown') go(table.get('gablecrown'))
+        look(false)
+        document.body.classList.add('bare')
+        await inIt(true, () => game.start(n))
+        face.forget()
+        toTown()
+        looked = ''
+        viewer.renderManager.resetShadows()
+        viewer.setDirty()
+    }
+    /** the camera to one's own town */
+    const toTown = () => { const c = game.play.state.town; if (!c) return; settled = String(game.home); controls.flyTo({x: c.x, z: c.z - 6, dist: phone ? 95 : 74, yaw: 34.4 * Math.PI / 180, pitch: 38 * Math.PI / 180}, true) }
     // ── a number changed, by a scale or by a grip: kept, its scales moved, and the picture after it. 50 steps to go back
     const scales = new Map<string, Scale[]>()
     const put = (key: string, v: number | string) => {
@@ -235,7 +251,8 @@ async function init() {
     function itself() {
         if (shown && (just || stage(at) === 'scratch')) hold(shown)
         ring()
-        const has = !onPaper(at) && alone.show(at, shown), scratch = stage(at) === 'scratch', wide = OUTDOORS.has(at.id), was = orbit.on
+        // (the game itself can be played as far as it is, wherever its own item stands)
+        const has = !onPaper(at) && alone.show(at, shown), scratch = stage(at) === 'scratch' && at.id !== 'gablecrown', wide = OUTDOORS.has(at.id), was = orbit.on
         inGame = !just && !scratch
         const on = has && !inGame, all = inGame || ['world', 'gablecrown', 'made-map', 'day-movement', 'year-movement', 'wind-movement'].includes(at.id)
         for (const b of el('views').children as Iterable<HTMLButtonElement>) {
@@ -301,10 +318,10 @@ async function init() {
     let everything = false
     /** where the town was when the camera was last put: the land it is on is known only once the game is together */
     let settled = '0,0'
-    const inIt = async(all: boolean) => {
+    const inIt = async(all: boolean, how = async() => game.sync(all, !inGame && at.id === 'world', !inGame && at.id === 'made-map')) => {
         everything = all
         const n = el('note'), was = n.textContent, wait = setTimeout(() => { n.textContent = 'Putting the game together…'; n.hidden = false }, 300)
-        await game.sync(all, !inGame && at.id === 'world', !inGame && at.id === 'made-map')
+        await how()
         grip()
         clearTimeout(wait)
         if (n.textContent === 'Putting the game together…' || inGame) n.textContent = inGame ? where() : was
@@ -379,7 +396,8 @@ async function init() {
         if (give && play.chosen.length) { play.gather(give.o.id); done(); return }
         // (walls stand before the ground behind them: the ray against each building's box, the nearest first)
         const from = cam.getWorldPosition(new Vector3()), to = new Vector3((cx - c.left) / c.width * 2 - 1, 1 - (cy - c.top) / c.height * 2, 0.5).unproject(cam as any).sub(from).normalize(), hit = new Vector3()
-        const house = s.houses.map(o => { const t = o.type === 'hall' && s.town ? s.town : o, y = h(t.x, t.z), up = o.type === 'hall' ? 11 : o.type === 'farm' ? 1 : 1 + 4.5 * o.progress; return {o, d: new Ray(from, to).intersectBox(new Box3(new Vector3(t.x - t.wide / 2, y, t.z - t.deep / 2), new Vector3(t.x + t.wide / 2, y + up, t.z + t.deep / 2)), hit) ? hit.distanceTo(from) : Infinity} }).filter(u => u.d < Infinity).sort((a, b) => a.d - b.d)[0]?.o
+        const house = [...s.houses, ...s.theirs].map(o => { const t = o.type === 'hall' && s.town && !o.owner ? s.town : o, y = h(t.x, t.z), up = o.type === 'hall' ? 11 : o.type === 'farm' ? 1 : 1 + 4.5 * o.progress; return {o, d: new Ray(from, to).intersectBox(new Box3(new Vector3(t.x - t.wide / 2, y, t.z - t.deep / 2), new Vector3(t.x + t.wide / 2, y + up, t.z + t.deep / 2)), hit) ? hit.distanceTo(from) : Infinity} }).filter(u => u.d < Infinity).sort((a, b) => a.d - b.d)[0]?.o
+        if (house?.owner) { if (!play.attack(house.id)) play.say(`${house.done ? '' : 'Being built: '}the ${play.nameOf(house.type)} of ${s.rivals.find(r => r.id === house.owner)?.name}`.replace(/^./, a => a.toUpperCase())); done(); return }
         if (house) { if (!play.help(house.id)) play.pickHouse(house.id); done(); return }
         if (ground && play.chosen.length) play.send(ground.x, ground.z)
         else play.pick([])
@@ -454,7 +472,7 @@ async function init() {
     /** in the game: what there is to say of the item there */
     const where = () => {
         const s = game.seenIn(at.id)
-        if (s === at.id) return ''
+        if (s === at.id || at.id === 'gablecrown') return ''
         if (s) return `In the game as a part of: ${table.get(s).name}`
         if (BUILT.some(t => ITEM_OF[t] === at.id)) return game.has('building-rule') ? 'None stands yet: press Build, and choose a place for one' : 'Out of scratch: it is built once the Building rule is out of scratch too'
         if (at.from === 'older') return NOWHERE.includes(at.id) ? 'Out of scratch: it comes into the game with the step that needs it' : 'Out of scratch: it comes with what is made of it'

@@ -168,6 +168,8 @@ export interface Unit {
     until?: number
     mime?: string
     turn?: number
+    /** an outlaw's: where it goes home to, and when */
+    leaves?: [x: number, z: number, at: number]
     /** on its way out of a place shut in by trees */
     squeezes?: boolean
 }
@@ -1286,7 +1288,7 @@ export class World {
         if (this.tick % TICK_RATE === 0) { this.updatePop(); this._checkDefeat() }
         if (this.tick % (TICK_RATE * 30) === 0) this._updateEconomy()
         if (this.tick % (TICK_RATE * 2) === 0) this._driftPrices()
-        for (const ai of this.ais) {
+        if (this.life?.on('opponent-rule') ?? true) for (const ai of this.ais) {
             // each AI thinks once a second, on its own tick
             if ((this.tick + ai.player * 3) % TICK_RATE === 0 && this.players[ai.player].alive) ai.think(this)
         }
@@ -1503,7 +1505,8 @@ export class World {
     /** An idle unit: soldiers answer enemies in sight; everyone stays clear of solid tiles */
     private _idle(u: Unit) {
         if (this.life?.on('path-rule') ?? true) this._unstick(u)
-        if (this.life) { if (u.type === 'folk') return this._wander(u); if (u.type === 'pathfinder') return this._patrol(u) }
+        // (those of a computer player are its own to tell)
+        if (this.life && !this.players[u.owner].ai) { if (u.type === 'folk') return this._wander(u); if (u.type === 'pathfinder') return this._patrol(u) }
         if (u.type === 'folk') return
         if ((this.tick + u.id) % 5 !== 0) return
         if (this.life && !this.life.on('fighting-rule')) return
@@ -2391,10 +2394,18 @@ export class World {
         const t = this.time
         // (when the first come, and how long until the next: `Life` may say)
         const first = (this.life?.num('raiding-rule', 'first') ?? 10) * 60, every = (this.life?.num('raiding-rule', 'every') ?? 6) * 60
+        if (this.life && this.tick === Math.round((first - 120) * TICK_RATE)) this.events.push({e: 'outlaws', x: 0, z: 0, n: 0})
         if (t < first || this.tick % (TICK_RATE * 5) !== 0) return
         // their bands at work: those idle go for the nearest settlement building they can see or know
         for (const u of this.units.values()) {
-            if (u.owner !== o.id || u.order) continue
+            if (u.owner !== o.id) continue
+            // (with `Life` they go home again after a while, and are gone at the edge they came from)
+            if (u.leaves && t > u.leaves[2]) {
+                if (Math.hypot(u.x - u.leaves[0], u.z - u.leaves[1]) < 9) { this.units.delete(u.id); this.entities.delete(u.id); continue }
+                if (u.order?.kind !== 'move' || u.order.attackMove) this._give(u, {kind: 'move', x: u.leaves[0], z: u.leaves[1]}, false)
+                continue
+            }
+            if (u.order) continue
             let best: Building | undefined, bd = Infinity
             for (const b of this.buildings.values()) {
                 if (this.players[b.owner].neutral || b.type === 'wall') continue
@@ -2420,12 +2431,18 @@ export class World {
         if (!spot) return
         const n = Math.min(8, 2 + Math.floor((t - first) / 480))
         const types: UnitType[] = t > first + 900 ? ['hewer', 'yewbow', 'outrider'] : t > first + 300 ? ['hewer', 'yewbow'] : ['hewer']
-        for (let i = 0; i < n; i++) this.spawnUnit(o.id, types[i % types.length], spot[0] + (i % 3) * 1.5, spot[1] + Math.floor(i / 3) * 1.5)
+        for (let i = 0; i < n; i++) {
+            const u = this.spawnUnit(o.id, types[i % types.length], spot[0] + (i % 3) * 1.5, spot[1] + Math.floor(i / 3) * 1.5)
+            if (this.life) u.leaves = [spot[0], spot[1], t + this.life.num('raiding-rule', 'stay') * 60]
+        }
         this.events.push({e: 'outlaws', x: spot[0], z: spot[1], n})
     }
 
+    /** how long one may be without a town hall (seconds) */
+    get hallGrace() { return this.life ? this.life.num('winning-rule', 'minutes') * 60 : HALL_GRACE }
+
     private _checkDefeat() {
-        if (this.options.peace) return
+        if (this.options.peace || this.life && !this.life.on('winning-rule')) return
         for (const p of this.players) {
             if (!p.alive || p.neutral) continue
             let halls = 0, any = 0
@@ -2434,7 +2451,7 @@ export class World {
             for (const u of this.units.values()) if (u.owner === p.id) units++
             if (halls) p.hallLostAt = undefined
             else if (p.hallLostAt === undefined) p.hallLostAt = this.time
-            const lost = (!halls && this.time - p.hallLostAt! > HALL_GRACE) || (!any && !units)
+            const lost = (!halls && this.time - p.hallLostAt! > this.hallGrace) || (!any && !units)
             if (lost) this._defeat(p)
         }
         const teams = new Set(this.players.filter(p => p.alive && !p.neutral).map(p => p.team))

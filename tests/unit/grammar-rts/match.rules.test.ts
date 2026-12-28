@@ -12,13 +12,13 @@ const NUM: Record<string, number> = {
 }
 // (the buildings as the table has them)
 const ITEMS = new Table(JSON.parse(readFileSync(new URL('../../../examples/grammar-rts/items/items.json', import.meta.url), 'utf8')) as {items: Item[]})
-for (const id of new Set([...Object.values(ITEM_OF), ...Object.values(TECH_OF), ...AGE_ITEMS, ...ITEMS.variants('soldier').map(i => i.id), ...ITEMS.variants('siege-engine').map(i => i.id), 'raiding-rule'])) for (const [k, v] of Object.entries(ITEMS.get(id).settings ?? {})) if (typeof v.value === 'number') NUM[id + '.' + k] ??= v.value
+for (const id of new Set([...Object.values(ITEM_OF), ...Object.values(TECH_OF), ...AGE_ITEMS, ...ITEMS.variants('soldier').map(i => i.id), ...ITEMS.variants('siege-engine').map(i => i.id), 'raiding-rule', 'winning-rule'])) for (const [k, v] of Object.entries(ITEMS.get(id).settings ?? {})) if (typeof v.value === 'number') NUM[id + '.' + k] ??= v.value
 const num = (a: string, b: string) => { const v = NUM[a + '.' + b]; if (v === undefined) throw new Error(`no number ${a}.${b}`); return v }
 const tree = (x: number, z: number, left = 12): Omit<Source, 'id'> => ({item: 'small-tree', index: 0, part: 0, x, z, what: 'wood', kind: 'tree', left, wide: 1})
 const HOUSE = {x0: -5, z0: 6, x1: 5, z1: 14}
 const town = (solid: Standing['solid'] = [], lot = HOUSE): Standing => ({type: 'hall', turn: 0, lot, house: HOUSE, solid, door: [0, 5.1]})
 const game = (off: RuleId[] = [], villagers = 2, sources = [tree(8, -4), tree(11, -4)], stands = [town()]) => {
-    const p = new Match(num, (a, b) => ITEMS.choice(a, b), r => !off.includes(r), 128)
+    const p = new Match(num, (a, b) => ITEMS.choice(a, b), r => !off.includes(r), 128, id => !id.endsWith('-people'))
     p.restart({yard: {x: 0, z: 0}, round: [[-20, -20], [20, -20], [20, 30]], villagers, scouts: 1, sources, buildings: stands})
     return p
 }
@@ -183,7 +183,7 @@ describe('the rules of the new game', () => {
         expect(p.state.people.filter(q => q.at === id).length).toBe(1)
         p.giveUp(id)
         expect([p.state.stock.wood, p.state.houses.length]).toEqual([100, 1])
-        const q = new Match(num, (a, b) => ITEMS.choice(a, b), () => true, 128, i => i !== 'family-house')
+        const q = new Match(num, (a, b) => ITEMS.choice(a, b), () => true, 128, i => i !== 'family-house' && !i.endsWith('-people'))
         expect(q.kinds).not.toContain('house')
     })
     test('repairing: mended by those sent, for a part of its cost', () => {
@@ -498,6 +498,11 @@ describe('fighting', () => {
         expect(foes(p)).toBeGreaterThan(0)
         q.world.run(70)
         expect(foes(q)).toBe(0)
+        // they go home again
+        NUM['raiding-rule.stay'] = 1
+        p.world.run(140)
+        expect(foes(p)).toBe(0)
+        NUM['raiding-rule.stay'] = 4
         NUM['raiding-rule.first'] = 10
     })
     test('each who is in the game is an item', () => { for (const k of ['villager', 'scout', ...Object.keys(UNIT)] as Kind[]) expect(ITEMS.items.has(k), k).toBe(true) })

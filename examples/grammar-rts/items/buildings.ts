@@ -145,7 +145,7 @@ export class Buildings {
         this.root.add(this._held.root, this.dust.mesh)
     }
 
-    private _look(h: Pick<House, 'item' | 'looks' | 'health' | 'seed'>) { return buildingNow(this._table, h.item, h.looks ?? {}, h.health, h.seed) }
+    private _look(h: Pick<House, 'item' | 'looks' | 'health' | 'seed'> & {colour?: string | null}) { return buildingNow(this._table, h.item, h.looks ?? {}, h.health, h.seed, h.colour) }
     /** the model of a look: at once if it is there, else it is made, one after another */
     private _model(key: string, make: () => Promise<Object3D>): Model | null {
         const m = this._models.get(key)

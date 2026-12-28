@@ -22,6 +22,8 @@ const v = new Vector3(), m4 = new Matrix4(), at = new Matrix4()
 const COLOURED: [RegExp, string | null][] = [[/^(banner|flag cloth|hall cloth|engine pennant)/i, null], [/^berries/i, '#e0364f'], [/^ore/i, '#d98a6c'], [/^cropgreen|^crop$/i, '#a6cf6a'], [/^(crop|ears|grain)/i, '#f0cd6c']]
 /** the player's colour, for what is in it (game.ts) */
 export const team = {colour: '#4f8cf0'}
+/** (a banner that is somebody else's: `Cloth #…`, items/older.ts) */
+const CLOTH = /^cloth (#[0-9a-f]{6})/i
 const papers = new Map<string, T.Material>()
 
 /** The triangles of an object, by what they are of: solid, growing (each mesh of that by itself), or of a colour that stays */
@@ -33,7 +35,7 @@ function triangles(o: Object3D) {
     o.traverse(c => {
         const mesh = c as Mesh & {isBatchedMesh?: boolean, _drawInfo?: {active: boolean, geometryIndex: number}[], getMatrixAt(i: number, m: Matrix4): Matrix4, getGeometryRangeAt?(i: number): {start: number, count: number}}
         if (!mesh.isMesh || c.userData.sketch) return
-        const g = mesh.geometry, all = g.index?.count ?? g.attributes.position.count, grows = GROWS.test((mesh.material as T.Material).name), box = new Box3(), keeps = COLOURED.find(([r]) => r.test((mesh.material as T.Material).name)), into = keeps ? coloured.get(keeps[1] ?? team.colour) ?? [] : solid
+        const g = mesh.geometry, all = g.index?.count ?? g.attributes.position.count, grows = GROWS.test((mesh.material as T.Material).name), box = new Box3(), dyed = CLOTH.exec((mesh.material as T.Material).name)?.[1], keeps = dyed ? [CLOTH, dyed] as const : COLOURED.find(([r]) => r.test((mesh.material as T.Material).name)), into = keeps ? coloured.get(keeps[1] ?? team.colour) ?? [] : solid
         if (keeps) coloured.set(keeps[1] ?? team.colour, into)
         const put = grows ? (x: Vector3) => { box.expandByPoint(x) } : (x: Vector3) => { into.push(x.x, x.y, x.z) }, from = into.length
         m4.multiplyMatrices(back, mesh.matrixWorld)
@@ -93,6 +95,7 @@ export function sketchOf(o: Object3D, green: boolean): Object3D {
     return out
 }
 /** the paper in a colour: the same ink on it */
+export const sketchIn = (paper: T.PhysicalMaterial, colour: string) => tinted(paper, colour)
 function tinted(paper: T.PhysicalMaterial, colour: string): T.Material {
     let m = papers.get(colour) as T.PhysicalMaterial | undefined
     if (!m) {

@@ -12,7 +12,7 @@ describe('each kind of building', () => {
         expect(new Set(Object.values(ITEM_OF)).size).toBe(Object.keys(ITEM_OF).length)
     })
     test('those one can build are good for something, and each technology is an item of its own', () => {
-        for (const t of BUILT) { const d = NUMBERS.BUILDINGS[t]; expect(!!d.drop || !!d.pop || !!d.techs || !!d.trains || !!d.attack || ['farm', 'market', 'wall', 'gate'].includes(t), t).toBe(true) }
+        for (const t of BUILT) { const d = NUMBERS.BUILDINGS[t]; expect(!!d.drop || !!d.pop || !!d.techs || !!d.trains || !!d.attack || ['farm', 'market', 'wall', 'gate', /* (it wins) */ 'monument'].includes(t), t).toBe(true) }
         expect(Object.keys(TECH_OF).sort()).toEqual(Object.keys(NUMBERS.TECHS).sort())
         expect(new Set(Object.values(TECH_OF)).size).toBe(Object.keys(TECH_OF).length)
     })

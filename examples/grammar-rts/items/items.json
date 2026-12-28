@@ -4813,7 +4813,8 @@
    "says": "What you know of the map.",
    "steps": [
     "Everyone sees as far as their own page says; the town centre sees {town} m.",
-    "What nobody has seen yet is dark on the map."
+    "What nobody has seen yet is dark on the map.",
+    "In a game begun on unknown land a mist lies over what nobody has seen."
    ],
    "settings": {
     "town": {
@@ -5108,6 +5109,12 @@
     },
     {
      "item": "raiding-rule"
+    },
+    {
+     "item": "opponent-rule"
+    },
+    {
+     "item": "winning-rule"
     }
    ],
    "code": {
@@ -5152,6 +5159,12 @@
     },
     {
      "item": "research-panel"
+    },
+    {
+     "item": "start-panel"
+    },
+    {
+     "item": "ending-panel"
     }
    ],
    "code": {
@@ -8045,7 +8058,7 @@
      "step": 0.01,
      "label": "Wood is cut so many times as fast",
      "group": "What they are good at",
-     "waits": "Counts once one can choose a people"
+     "in": "game"
     },
     "stone": {
      "value": 1,
@@ -8054,7 +8067,7 @@
      "step": 0.01,
      "label": "Stone and ore are dug so many times as fast",
      "group": "What they are good at",
-     "waits": "Counts once one can choose a people"
+     "in": "game"
     },
     "farming": {
      "value": 1.1,
@@ -8063,7 +8076,7 @@
      "step": 0.01,
      "label": "Fields give so many times as fast",
      "group": "What they are good at",
-     "waits": "Counts once one can choose a people"
+     "in": "game"
     },
     "hunting": {
      "value": 1,
@@ -8072,7 +8085,7 @@
      "step": 0.01,
      "label": "Hunting goes so many times as fast",
      "group": "What they are good at",
-     "waits": "Counts once one can choose a people"
+     "in": "game"
     },
     "house": {
      "value": 0.8,
@@ -8081,7 +8094,7 @@
      "step": 0.01,
      "label": "A family house takes so many times the wood",
      "group": "What they are good at",
-     "waits": "Counts once one can choose a people"
+     "in": "game"
     },
     "axe": {
      "value": 1,
@@ -8090,7 +8103,7 @@
      "step": 0.01,
      "label": "An axe fighter has so many times the health",
      "group": "What they are good at",
-     "waits": "Counts once one can choose a people"
+     "in": "game"
     },
     "reach": {
      "value": 0,
@@ -8101,7 +8114,7 @@
      "unit": "m",
      "none": "no further",
      "group": "What they are good at",
-     "waits": "Counts once one can choose a people"
+     "in": "game"
     },
     "fee": {
      "value": 0,
@@ -8110,7 +8123,7 @@
      "step": 0.01,
      "label": "The market’s fee changes by",
      "group": "What they are good at",
-     "waits": "Counts once one can choose a people"
+     "in": "game"
     }
    },
    "code": {
@@ -8135,7 +8148,7 @@
      "step": 0.01,
      "label": "Wood is cut so many times as fast",
      "group": "What they are good at",
-     "waits": "Counts once one can choose a people"
+     "in": "game"
     },
     "stone": {
      "value": 1,
@@ -8144,7 +8157,7 @@
      "step": 0.01,
      "label": "Stone and ore are dug so many times as fast",
      "group": "What they are good at",
-     "waits": "Counts once one can choose a people"
+     "in": "game"
     },
     "farming": {
      "value": 1,
@@ -8153,7 +8166,7 @@
      "step": 0.01,
      "label": "Fields give so many times as fast",
      "group": "What they are good at",
-     "waits": "Counts once one can choose a people"
+     "in": "game"
     },
     "hunting": {
      "value": 1.3,
@@ -8162,7 +8175,7 @@
      "step": 0.01,
      "label": "Hunting goes so many times as fast",
      "group": "What they are good at",
-     "waits": "Counts once one can choose a people"
+     "in": "game"
     },
     "house": {
      "value": 1,
@@ -8171,7 +8184,7 @@
      "step": 0.01,
      "label": "A family house takes so many times the wood",
      "group": "What they are good at",
-     "waits": "Counts once one can choose a people"
+     "in": "game"
     },
     "axe": {
      "value": 1.15,
@@ -8180,7 +8193,7 @@
      "step": 0.01,
      "label": "An axe fighter has so many times the health",
      "group": "What they are good at",
-     "waits": "Counts once one can choose a people"
+     "in": "game"
     },
     "reach": {
      "value": 0,
@@ -8191,7 +8204,7 @@
      "unit": "m",
      "none": "no further",
      "group": "What they are good at",
-     "waits": "Counts once one can choose a people"
+     "in": "game"
     },
     "fee": {
      "value": 0,
@@ -8200,7 +8213,7 @@
      "step": 0.01,
      "label": "The market’s fee changes by",
      "group": "What they are good at",
-     "waits": "Counts once one can choose a people"
+     "in": "game"
     }
    },
    "code": {
@@ -8225,7 +8238,7 @@
      "step": 0.01,
      "label": "Wood is cut so many times as fast",
      "group": "What they are good at",
-     "waits": "Counts once one can choose a people"
+     "in": "game"
     },
     "stone": {
      "value": 1.15,
@@ -8234,7 +8247,7 @@
      "step": 0.01,
      "label": "Stone and ore are dug so many times as fast",
      "group": "What they are good at",
-     "waits": "Counts once one can choose a people"
+     "in": "game"
     },
     "farming": {
      "value": 1,
@@ -8243,7 +8256,7 @@
      "step": 0.01,
      "label": "Fields give so many times as fast",
      "group": "What they are good at",
-     "waits": "Counts once one can choose a people"
+     "in": "game"
     },
     "hunting": {
      "value": 1,
@@ -8252,7 +8265,7 @@
      "step": 0.01,
      "label": "Hunting goes so many times as fast",
      "group": "What they are good at",
-     "waits": "Counts once one can choose a people"
+     "in": "game"
     },
     "house": {
      "value": 1,
@@ -8261,7 +8274,7 @@
      "step": 0.01,
      "label": "A family house takes so many times the wood",
      "group": "What they are good at",
-     "waits": "Counts once one can choose a people"
+     "in": "game"
     },
     "axe": {
      "value": 1,
@@ -8270,7 +8283,7 @@
      "step": 0.01,
      "label": "An axe fighter has so many times the health",
      "group": "What they are good at",
-     "waits": "Counts once one can choose a people"
+     "in": "game"
     },
     "reach": {
      "value": 2,
@@ -8281,7 +8294,7 @@
      "unit": "m",
      "none": "no further",
      "group": "What they are good at",
-     "waits": "Counts once one can choose a people"
+     "in": "game"
     },
     "fee": {
      "value": -0.08,
@@ -8290,7 +8303,7 @@
      "step": 0.01,
      "label": "The market’s fee changes by",
      "group": "What they are good at",
-     "waits": "Counts once one can choose a people"
+     "in": "game"
     }
    },
    "code": {
@@ -11597,8 +11610,8 @@
    "from": "table",
    "says": "Who comes out of the wilds.",
    "steps": [
-    "From minute {first} on a band of outlaws comes from the edge of the map every {every} minutes, larger each time.",
-    "They go for the town. They cannot win the game themselves."
+    "From minute {first} on a band of outlaws comes from the edge of the map every {every} minutes, larger each time. Two minutes before the first one it is said.",
+    "They go for the town. After {stay} minutes those left go home again. They cannot win the game themselves."
    ],
    "code": {
     "type": "Rule",
@@ -11621,6 +11634,14 @@
      "step": 1,
      "label": "Then every",
      "unit": "min"
+    },
+    "stay": {
+     "value": 4,
+     "min": 1,
+     "max": 20,
+     "step": 1,
+     "label": "They stay for",
+     "unit": "min"
     }
    }
   },
@@ -11628,12 +11649,12 @@
    "id": "opponent-rule",
    "name": "Opponent rule",
    "kind": "rule",
-   "from": "later",
-   "says": "What the other player does.",
+   "from": "table",
+   "says": "What another player does.",
    "steps": [
-    "It sees only what its people see, but for the hard one.",
+    "It sees only what its people see, but for the hard one: that one knows all of the land.",
     "It keeps its villagers at work, builds houses before it needs them, and goes on to the next age when it can.",
-    "It sends its soldiers in waves, larger each time, and calls them home when it is attacked.",
+    "It sends its soldiers in waves, larger each time, and calls them home when it is attacked. Far behind, it gives up.",
     "Easy, it gathers a fifth slower; hard, a seventh faster."
    ],
    "code": {
@@ -11641,18 +11662,32 @@
     "is": "A player that thinks once a second",
     "object": "function think",
     "file": "sim/ai.ts"
+   },
+   "settings": {
+    "first": {
+     "value": "#e6b422",
+     "label": "The first one's colour"
+    },
+    "second": {
+     "value": "#3fa55f",
+     "label": "The second one's colour"
+    },
+    "third": {
+     "value": "#a05ad0",
+     "label": "The third one's colour"
+    }
    }
   },
   {
    "id": "winning-rule",
    "name": "Winning rule",
    "kind": "rule",
-   "from": "later",
+   "from": "table",
    "says": "How a game ends.",
    "steps": [
-    "Without a town hall for two minutes, or with nothing left at all, one is beaten.",
+    "Without a town centre for {minutes} minutes, or with nothing left at all, one is beaten. Another one can be built in that time, for {wood} wood and {stone} stone.",
     "The last one standing has won.",
-    "Or: whoever keeps a lit lantern spire standing for eight minutes.",
+    "Or: whoever keeps a lit lantern spire standing for {spire} minutes.",
     "A peaceful town has no end."
    ],
    "code": {
@@ -11660,6 +11695,38 @@
     "is": "A look at every player once a second",
     "object": "_checkDefeat",
     "file": "sim/world.ts"
+   },
+   "settings": {
+    "minutes": {
+     "value": 2,
+     "min": 1,
+     "max": 10,
+     "step": 1,
+     "label": "Without a town centre one has",
+     "unit": "min"
+    },
+    "wood": {
+     "value": 300,
+     "min": 0,
+     "max": 1000,
+     "step": 10,
+     "label": "Another town centre costs: wood"
+    },
+    "stone": {
+     "value": 200,
+     "min": 0,
+     "max": 1000,
+     "step": 10,
+     "label": "Another town centre costs: stone"
+    },
+    "spire": {
+     "value": 8,
+     "min": 1,
+     "max": 30,
+     "step": 1,
+     "label": "A spire has to stand lit for",
+     "unit": "min"
+    }
    }
   },
   {
@@ -11758,9 +11825,9 @@
    "id": "start-panel",
    "name": "Start panel",
    "kind": "panel",
-   "from": "later",
-   "says": "A new game: which people, how large a map, how strong an opponent, or none.",
-   "see": "It is still in the older game only. It comes with its rules.",
+   "from": "table",
+   "says": "A new game: a peaceful town or battles, which people, which land, and how strong the others are.",
+   "see": "What one chooses before a game begins.",
    "made": [
     {
      "item": "panel-colour"
@@ -11774,9 +11841,9 @@
    ],
    "code": {
     "type": "Panel",
-    "is": "A part of the page",
-    "object": "NewGame",
-    "file": "ui/menus.ts"
+    "is": "Choices, and a button that begins",
+    "object": "_start",
+    "file": "items/sheets.ts"
    }
   },
   {
@@ -11833,9 +11900,9 @@
    "id": "ending-panel",
    "name": "Ending panel",
    "kind": "panel",
-   "from": "later",
+   "from": "table",
    "says": "How the game went, with a line for each player over time.",
-   "see": "It is still in the older game only. It comes with its rules.",
+   "see": "How a game went: an example.",
    "made": [
     {
      "item": "panel-colour"
@@ -11849,9 +11916,9 @@
    ],
    "code": {
     "type": "Panel",
-    "is": "A part of the page",
-    "object": "history",
-    "file": "ui/menus.ts"
+    "is": "A line for each player, and what each did",
+    "object": "_ending",
+    "file": "items/sheets.ts"
    }
   },
   {
