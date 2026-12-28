@@ -39,7 +39,7 @@ function play(p: Match, hard: Set<number>, soldiers = true) {
     if (!guard && !p.cannot('villager') && t.queue.length < 2 && folk.length < 60 && !saving) p.train('villager')
     if (s.room !== null && s.room - s.people.length < 5) place('house', t.x, t.z, 18)
     const fields = s.houses.filter(h => h.type === 'farm'), berries = nearest('food')
-    if (fields.length < folk.length / 3.6 && folk.length > 7) place('farm', t.x, t.z, 18)
+    if (fields.length < folk.length / 3.6 && folk.length > 7 && s.stock.food < 1500) place('farm', t.x, t.z, 18)
     for (const [k, what, from] of [['lumber', 'wood', 10], ['granary', 'food', 8], ['quarry', 'stone', 12]] as const) { const o = nearest(what); if (!count(k) && folk.length > from && o) place(k, o.x, o.z, 6) }
     if (!count('market') && folk.length > 24) place('market', t.x, t.z, 18)
     if (!count('smithy') && folk.length > 20) place('smithy', t.x, t.z, 18)
@@ -59,7 +59,8 @@ function play(p: Match, hard: Set<number>, soldiers = true) {
         p.pick([q.id])
         const f = fields.find(h => h.done && h.workers < 2 && s.people.filter(o => o.at === h.id).length < 2), at = (w: What) => s.people.filter(o => o.job && o.job !== 'stay' && o.job.what === w).length
         if (open[0] && s.people.filter(o => o.at === open[0].id).length < 2) p.help(open[0].id)
-        else if (f) p.help(f.id)
+        // (the stores full of food: wood instead)
+        else if (f && s.stock.food < 1500) p.help(f.id)
         else { const w: What = berries && at('food') < 3 + folk.length * 0.12 ? 'food' : at('stone') < folk.length * 0.1 ? 'stone' : at('ore') < folk.length * 0.1 ? 'ore' : 'wood', o = nearest(w) ?? nearest('wood'); if (o) p.gather(o.id) }
     }
     p.pick([])

@@ -38,5 +38,10 @@ export const NOWHERE = [
     'timber-cottage', 'reed-roundhouse', 'octagonal-watch-lodge', 'clay-hall', 'victorian-villa', 'copper-conservatory', 'mansard-residence', 'queen-anne-turret', 'suburban-house', 'zinc-barrel-house', 'terrace-bungalow', 'terracotta-pavilion', 'solar-house', 'glass-rotunda', 'wave-house', 'sky-garden']
 /** the scout's round */
 export const ROUND: [x: number, z: number][] = [[11, 8], [6, 21], [17, 38], [29, 40], [46, 29], [44, 15], [31, 9]]
+/** what stands round one's own town centre, as it stands round those of the others: turned as their town is */
+export const roundEach = (own: Place[], [cx, cz]: Place, others: Place[]): Place[] => others.flatMap(([x, z, turn = 0]) => {
+    const c = Math.cos(turn), s = Math.sin(turn)
+    return own.map(([a, b, t = 0]) => [x + c * (a - cx) + s * (b - cz), z - s * (a - cx) + c * (b - cz), t + turn] as Place)
+})
 /** where villagers stroll: before the town centre */
 export const YARD = {x: 26, z: 11.5}
