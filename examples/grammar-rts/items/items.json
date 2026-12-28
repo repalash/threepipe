@@ -4728,10 +4728,10 @@
    "name": "Training rule",
    "kind": "rule",
    "from": "table",
-   "says": "How new people come.",
+   "says": "How new people come, soldiers too.",
    "steps": [
-    "Press the button at the town centre: a villager costs {villager} food, a scout {scout}. It is paid at once.",
-    "A villager takes {villagerTime} s, a scout {scoutTime} s. No more than {queue} can wait.",
+    "Press the button at the town centre: a villager costs {villager} food, a scout {scout}. Soldiers are trained at the training yard, the archery range, the stable and the siege workshop; what each costs its own page says. It is paid at once.",
+    "A villager takes {villagerTime} s, a scout {scoutTime} s. No more than {queue} can wait at a building.",
     "Then they come out at the door."
    ],
    "settings": {
@@ -5093,6 +5093,21 @@
     },
     {
      "item": "trading-rule"
+    },
+    {
+     "item": "advancing-rule"
+    },
+    {
+     "item": "research-rule"
+    },
+    {
+     "item": "fighting-rule"
+    },
+    {
+     "item": "sheltering-rule"
+    },
+    {
+     "item": "raiding-rule"
     }
    ],
    "code": {
@@ -5134,6 +5149,9 @@
     },
     {
      "item": "trading-panel"
+    },
+    {
+     "item": "research-panel"
     }
    ],
    "code": {
@@ -8297,7 +8315,7 @@
      "step": 5,
      "label": "Food",
      "group": "What it takes to get there",
-     "waits": "Counts once a town can grow from age to age"
+     "waits": "One begins in it: there is nothing to pay"
     },
     "wood": {
      "value": 0,
@@ -8306,7 +8324,7 @@
      "step": 5,
      "label": "Wood",
      "group": "What it takes to get there",
-     "waits": "Counts once a town can grow from age to age"
+     "waits": "One begins in it: there is nothing to pay"
     },
     "stone": {
      "value": 0,
@@ -8315,7 +8333,7 @@
      "step": 5,
      "label": "Stone",
      "group": "What it takes to get there",
-     "waits": "Counts once a town can grow from age to age"
+     "waits": "One begins in it: there is nothing to pay"
     },
     "ore": {
      "value": 0,
@@ -8324,7 +8342,7 @@
      "step": 5,
      "label": "Ore",
      "group": "What it takes to get there",
-     "waits": "Counts once a town can grow from age to age"
+     "waits": "One begins in it: there is nothing to pay"
     },
     "time": {
      "value": 0,
@@ -8334,7 +8352,7 @@
      "label": "It takes",
      "unit": "s",
      "group": "What it takes to get there",
-     "waits": "Counts once a town can grow from age to age"
+     "waits": "One begins in it: there is nothing to pay"
     },
     "needs": {
      "value": 0,
@@ -8343,7 +8361,7 @@
      "step": 1,
      "label": "So many kinds of buildings of the age before",
      "group": "What it takes to get there",
-     "waits": "Counts once a town can grow from age to age"
+     "waits": "One begins in it: there is nothing to pay"
     }
    },
    "code": {
@@ -8368,7 +8386,7 @@
      "step": 5,
      "label": "Food",
      "group": "What it takes to get there",
-     "waits": "Counts once a town can grow from age to age"
+     "in": "game"
     },
     "wood": {
      "value": 50,
@@ -8377,7 +8395,7 @@
      "step": 5,
      "label": "Wood",
      "group": "What it takes to get there",
-     "waits": "Counts once a town can grow from age to age"
+     "in": "game"
     },
     "stone": {
      "value": 0,
@@ -8386,7 +8404,7 @@
      "step": 5,
      "label": "Stone",
      "group": "What it takes to get there",
-     "waits": "Counts once a town can grow from age to age"
+     "in": "game"
     },
     "ore": {
      "value": 0,
@@ -8395,7 +8413,7 @@
      "step": 5,
      "label": "Ore",
      "group": "What it takes to get there",
-     "waits": "Counts once a town can grow from age to age"
+     "in": "game"
     },
     "time": {
      "value": 50,
@@ -8405,7 +8423,7 @@
      "label": "It takes",
      "unit": "s",
      "group": "What it takes to get there",
-     "waits": "Counts once a town can grow from age to age"
+     "in": "game"
     },
     "needs": {
      "value": 2,
@@ -8414,7 +8432,7 @@
      "step": 1,
      "label": "So many kinds of buildings of the age before",
      "group": "What it takes to get there",
-     "waits": "Counts once a town can grow from age to age"
+     "in": "game"
     }
    },
    "code": {
@@ -8439,7 +8457,7 @@
      "step": 5,
      "label": "Food",
      "group": "What it takes to get there",
-     "waits": "Counts once a town can grow from age to age"
+     "in": "game"
     },
     "wood": {
      "value": 0,
@@ -8448,7 +8466,7 @@
      "step": 5,
      "label": "Wood",
      "group": "What it takes to get there",
-     "waits": "Counts once a town can grow from age to age"
+     "in": "game"
     },
     "stone": {
      "value": 0,
@@ -8457,7 +8475,7 @@
      "step": 5,
      "label": "Stone",
      "group": "What it takes to get there",
-     "waits": "Counts once a town can grow from age to age"
+     "in": "game"
     },
     "ore": {
      "value": 200,
@@ -8466,7 +8484,7 @@
      "step": 5,
      "label": "Ore",
      "group": "What it takes to get there",
-     "waits": "Counts once a town can grow from age to age"
+     "in": "game"
     },
     "time": {
      "value": 80,
@@ -8476,7 +8494,7 @@
      "label": "It takes",
      "unit": "s",
      "group": "What it takes to get there",
-     "waits": "Counts once a town can grow from age to age"
+     "in": "game"
     },
     "needs": {
      "value": 2,
@@ -8485,7 +8503,7 @@
      "step": 1,
      "label": "So many kinds of buildings of the age before",
      "group": "What it takes to get there",
-     "waits": "Counts once a town can grow from age to age"
+     "in": "game"
     }
    },
    "code": {
@@ -8510,7 +8528,7 @@
      "step": 5,
      "label": "Food",
      "group": "What it takes to get there",
-     "waits": "Counts once a town can grow from age to age"
+     "in": "game"
     },
     "wood": {
      "value": 0,
@@ -8519,7 +8537,7 @@
      "step": 5,
      "label": "Wood",
      "group": "What it takes to get there",
-     "waits": "Counts once a town can grow from age to age"
+     "in": "game"
     },
     "stone": {
      "value": 150,
@@ -8528,7 +8546,7 @@
      "step": 5,
      "label": "Stone",
      "group": "What it takes to get there",
-     "waits": "Counts once a town can grow from age to age"
+     "in": "game"
     },
     "ore": {
      "value": 400,
@@ -8537,7 +8555,7 @@
      "step": 5,
      "label": "Ore",
      "group": "What it takes to get there",
-     "waits": "Counts once a town can grow from age to age"
+     "in": "game"
     },
     "time": {
      "value": 100,
@@ -8547,7 +8565,7 @@
      "label": "It takes",
      "unit": "s",
      "group": "What it takes to get there",
-     "waits": "Counts once a town can grow from age to age"
+     "in": "game"
     },
     "needs": {
      "value": 2,
@@ -8556,7 +8574,7 @@
      "step": 1,
      "label": "So many kinds of buildings of the age before",
      "group": "What it takes to get there",
-     "waits": "Counts once a town can grow from age to age"
+     "in": "game"
     }
    },
    "code": {
@@ -8700,7 +8718,7 @@
      ],
      "label": "From which age",
      "group": "In the game",
-     "waits": "Counts once villagers can build"
+     "in": "game"
     },
     "room": {
      "value": 5,
@@ -8719,7 +8737,7 @@
      "step": 50,
      "label": "Health",
      "group": "In the game",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "sight": {
      "value": 8,
@@ -8971,6 +8989,37 @@
     "is": "A variant: the town building with numbers of its own",
     "object": "Lot",
     "file": "../../generators/grammars/rts-tower.cga"
+   },
+   "settings": {
+    "attack": {
+     "value": 5,
+     "min": 0,
+     "max": 40,
+     "step": 1,
+     "label": "An arrow takes",
+     "group": "In a fight",
+     "in": "game"
+    },
+    "reach": {
+     "value": 14,
+     "min": 3,
+     "max": 40,
+     "step": 0.5,
+     "label": "It reaches",
+     "unit": "m",
+     "group": "In a fight",
+     "in": "game"
+    },
+    "every": {
+     "value": 2,
+     "min": 0.3,
+     "max": 8,
+     "step": 0.1,
+     "label": "One every",
+     "unit": "s",
+     "group": "In a fight",
+     "in": "game"
+    }
    }
   },
   {
@@ -8978,7 +9027,7 @@
    "name": "Town wall",
    "kind": "thing",
    "from": "older",
-   "says": "A fence of stakes in the first age, stone after that. Drawn along a line by hand.",
+   "says": "A fence of stakes in the first age, stone after that: then each step of it costs six stone instead. Drawn along a line by hand.",
    "see": "The town wall: a variant of the town building.",
    "made": [
     {
@@ -9010,7 +9059,7 @@
    "name": "Town gate",
    "kind": "thing",
    "from": "older",
-   "says": "A gate in the wall: its own people pass, others do not.",
+   "says": "A gate in the wall: its own people pass, others do not. Put into a wall it takes the place of that piece.",
    "see": "The town gate: a variant of the town building.",
    "made": [
     {
@@ -9285,7 +9334,7 @@
      "step": 5,
      "label": "Food",
      "group": "What it costs",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "wood": {
      "value": 0,
@@ -9294,7 +9343,7 @@
      "step": 5,
      "label": "Wood",
      "group": "What it costs",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "stone": {
      "value": 0,
@@ -9303,7 +9352,7 @@
      "step": 5,
      "label": "Stone",
      "group": "What it costs",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "ore": {
      "value": 20,
@@ -9312,7 +9361,7 @@
      "step": 5,
      "label": "Ore",
      "group": "What it costs",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "time": {
      "value": 21,
@@ -9322,7 +9371,7 @@
      "label": "It takes",
      "unit": "s",
      "group": "What it costs",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "from-age": {
      "value": "timber",
@@ -9334,7 +9383,7 @@
      ],
      "label": "From which age",
      "group": "In a fight",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "health": {
      "value": 55,
@@ -9343,7 +9392,7 @@
      "step": 1,
      "label": "Health",
      "group": "In a fight",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "attack": {
      "value": 7,
@@ -9352,7 +9401,7 @@
      "step": 1,
      "label": "A blow or a shot takes",
      "group": "In a fight",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "every": {
      "value": 2,
@@ -9362,7 +9411,7 @@
      "label": "One every",
      "unit": "s",
      "group": "In a fight",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "reach": {
      "value": 0.5,
@@ -9372,7 +9421,7 @@
      "label": "It reaches",
      "unit": "m",
      "group": "In a fight",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "armour": {
      "value": 1,
@@ -9382,7 +9431,7 @@
      "label": "Armour against blows",
      "none": "none",
      "group": "In a fight",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "shield": {
      "value": 0,
@@ -9392,7 +9441,7 @@
      "label": "Armour against arrows",
      "none": "none",
      "group": "In a fight",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "speed": {
      "value": 1.9,
@@ -9402,7 +9451,7 @@
      "label": "How fast",
      "unit": "m/s",
      "group": "In a fight",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "sight": {
      "value": 16,
@@ -9412,7 +9461,7 @@
      "label": "How far they see",
      "unit": "m",
      "group": "In a fight",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     }
    },
    "code": {
@@ -9620,7 +9669,7 @@
      "step": 5,
      "label": "Food",
      "group": "What it costs",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "wood": {
      "value": 160,
@@ -9629,7 +9678,7 @@
      "step": 5,
      "label": "Wood",
      "group": "What it costs",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "stone": {
      "value": 0,
@@ -9638,7 +9687,7 @@
      "step": 5,
      "label": "Stone",
      "group": "What it costs",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "ore": {
      "value": 75,
@@ -9647,7 +9696,7 @@
      "step": 5,
      "label": "Ore",
      "group": "What it costs",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "time": {
      "value": 36,
@@ -9657,7 +9706,7 @@
      "label": "It takes",
      "unit": "s",
      "group": "What it costs",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "from-age": {
      "value": "glass",
@@ -9669,7 +9718,7 @@
      ],
      "label": "From which age",
      "group": "In a fight",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "health": {
      "value": 260,
@@ -9678,7 +9727,7 @@
      "step": 1,
      "label": "Health",
      "group": "In a fight",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "attack": {
      "value": 40,
@@ -9687,7 +9736,7 @@
      "step": 1,
      "label": "A blow or a shot takes",
      "group": "In a fight",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "every": {
      "value": 4,
@@ -9697,7 +9746,7 @@
      "label": "One every",
      "unit": "s",
      "group": "In a fight",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "reach": {
      "value": 0.5,
@@ -9707,7 +9756,7 @@
      "label": "It reaches",
      "unit": "m",
      "group": "In a fight",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "armour": {
      "value": 3,
@@ -9717,7 +9766,7 @@
      "label": "Armour against blows",
      "none": "none",
      "group": "In a fight",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "shield": {
      "value": 60,
@@ -9727,7 +9776,7 @@
      "label": "Armour against arrows",
      "none": "none",
      "group": "In a fight",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "speed": {
      "value": 1.1,
@@ -9737,7 +9786,7 @@
      "label": "How fast",
      "unit": "m/s",
      "group": "In a fight",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     },
     "sight": {
      "value": 10,
@@ -9747,7 +9796,7 @@
      "label": "How far they see",
      "unit": "m",
      "group": "In a fight",
-     "waits": "Counts once there is fighting"
+     "in": "game"
     }
    },
    "code": {
@@ -9928,7 +9977,7 @@
    "id": "hand-cart-technology",
    "name": "Hand cart technology",
    "kind": "technology",
-   "from": "later",
+   "from": "table",
    "says": "Villagers carry five more and gather a tenth faster.",
    "steps": [
     "Research it at the town hall, from the tile age on: it is paid at once and takes {time} s.",
@@ -9942,7 +9991,7 @@
      "step": 5,
      "label": "Food",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "wood": {
      "value": 100,
@@ -9951,7 +10000,7 @@
      "step": 5,
      "label": "Wood",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "stone": {
      "value": 0,
@@ -9960,7 +10009,7 @@
      "step": 5,
      "label": "Stone",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "ore": {
      "value": 0,
@@ -9969,7 +10018,7 @@
      "step": 5,
      "label": "Ore",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "time": {
      "value": 30,
@@ -9979,7 +10028,7 @@
      "label": "It takes",
      "unit": "s",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     }
    },
    "code": {
@@ -9993,7 +10042,7 @@
    "id": "night-watch-technology",
    "name": "Night watch technology",
    "kind": "technology",
-   "from": "later",
+   "from": "table",
    "says": "Everyone sees 4 m further; the town hall shoots a second arrow.",
    "steps": [
     "Research it at the town hall, from the glass age on: it is paid at once and takes {time} s.",
@@ -10007,7 +10056,7 @@
      "step": 5,
      "label": "Food",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "wood": {
      "value": 0,
@@ -10016,7 +10065,7 @@
      "step": 5,
      "label": "Wood",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "stone": {
      "value": 0,
@@ -10025,7 +10074,7 @@
      "step": 5,
      "label": "Stone",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "ore": {
      "value": 50,
@@ -10034,7 +10083,7 @@
      "step": 5,
      "label": "Ore",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "time": {
      "value": 25,
@@ -10044,7 +10093,7 @@
      "label": "It takes",
      "unit": "s",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     }
    },
    "code": {
@@ -10058,7 +10107,7 @@
    "id": "heavy-plough-technology",
    "name": "Heavy plough technology",
    "kind": "technology",
-   "from": "later",
+   "from": "table",
    "says": "Farmers work 15% faster; a field gives 75 more.",
    "steps": [
     "Research it at the granary, from the tile age on: it is paid at once and takes {time} s.",
@@ -10072,7 +10121,7 @@
      "step": 5,
      "label": "Food",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "wood": {
      "value": 75,
@@ -10081,7 +10130,7 @@
      "step": 5,
      "label": "Wood",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "stone": {
      "value": 0,
@@ -10090,7 +10139,7 @@
      "step": 5,
      "label": "Stone",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "ore": {
      "value": 0,
@@ -10099,7 +10148,7 @@
      "step": 5,
      "label": "Ore",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "time": {
      "value": 30,
@@ -10109,7 +10158,7 @@
      "label": "It takes",
      "unit": "s",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     }
    },
    "code": {
@@ -10123,7 +10172,7 @@
    "id": "crop-rotation-technology",
    "name": "Crop rotation technology",
    "kind": "technology",
-   "from": "later",
+   "from": "table",
    "says": "Farmers work another 15% faster; a field gives 125 more.",
    "steps": [
     "Research it at the granary, from the glass age on, after the heavy plough technology: it is paid at once and takes {time} s.",
@@ -10137,7 +10186,7 @@
      "step": 5,
      "label": "Food",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "wood": {
      "value": 150,
@@ -10146,7 +10195,7 @@
      "step": 5,
      "label": "Wood",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "stone": {
      "value": 0,
@@ -10155,7 +10204,7 @@
      "step": 5,
      "label": "Stone",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "ore": {
      "value": 0,
@@ -10164,7 +10213,7 @@
      "step": 5,
      "label": "Ore",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "time": {
      "value": 45,
@@ -10174,7 +10223,7 @@
      "label": "It takes",
      "unit": "s",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     }
    },
    "code": {
@@ -10188,7 +10237,7 @@
    "id": "felling-axe-technology",
    "name": "Felling axe technology",
    "kind": "technology",
-   "from": "later",
+   "from": "table",
    "says": "Wood is cut 15% faster.",
    "steps": [
     "Research it at the sawmill, from the timber age on: it is paid at once and takes {time} s.",
@@ -10202,7 +10251,7 @@
      "step": 5,
      "label": "Food",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "wood": {
      "value": 50,
@@ -10211,7 +10260,7 @@
      "step": 5,
      "label": "Wood",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "stone": {
      "value": 0,
@@ -10220,7 +10269,7 @@
      "step": 5,
      "label": "Stone",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "ore": {
      "value": 0,
@@ -10229,7 +10278,7 @@
      "step": 5,
      "label": "Ore",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "time": {
      "value": 25,
@@ -10239,7 +10288,7 @@
      "label": "It takes",
      "unit": "s",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     }
    },
    "code": {
@@ -10253,7 +10302,7 @@
    "id": "two-man-saw-technology",
    "name": "Two man saw technology",
    "kind": "technology",
-   "from": "later",
+   "from": "table",
    "says": "Wood is cut another 15% faster.",
    "steps": [
     "Research it at the sawmill, from the glass age on, after the felling axe technology: it is paid at once and takes {time} s.",
@@ -10267,7 +10316,7 @@
      "step": 5,
      "label": "Food",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "wood": {
      "value": 125,
@@ -10276,7 +10325,7 @@
      "step": 5,
      "label": "Wood",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "stone": {
      "value": 0,
@@ -10285,7 +10334,7 @@
      "step": 5,
      "label": "Stone",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "ore": {
      "value": 0,
@@ -10294,7 +10343,7 @@
      "step": 5,
      "label": "Ore",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "time": {
      "value": 40,
@@ -10304,7 +10353,7 @@
      "label": "It takes",
      "unit": "s",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     }
    },
    "code": {
@@ -10318,7 +10367,7 @@
    "id": "iron-pick-technology",
    "name": "Iron pick technology",
    "kind": "technology",
-   "from": "later",
+   "from": "table",
    "says": "Stone and ore are dug 15% faster.",
    "steps": [
     "Research it at the quarry, from the tile age on: it is paid at once and takes {time} s.",
@@ -10332,7 +10381,7 @@
      "step": 5,
      "label": "Food",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "wood": {
      "value": 75,
@@ -10341,7 +10390,7 @@
      "step": 5,
      "label": "Wood",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "stone": {
      "value": 0,
@@ -10350,7 +10399,7 @@
      "step": 5,
      "label": "Stone",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "ore": {
      "value": 0,
@@ -10359,7 +10408,7 @@
      "step": 5,
      "label": "Ore",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "time": {
      "value": 30,
@@ -10369,7 +10418,7 @@
      "label": "It takes",
      "unit": "s",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     }
    },
    "code": {
@@ -10383,7 +10432,7 @@
    "id": "ore-washing-technology",
    "name": "Ore washing technology",
    "kind": "technology",
-   "from": "later",
+   "from": "table",
    "says": "Ore is dug 20% faster, stone 10%.",
    "steps": [
     "Research it at the quarry, from the glass age on, after the iron pick technology: it is paid at once and takes {time} s.",
@@ -10397,7 +10446,7 @@
      "step": 5,
      "label": "Food",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "wood": {
      "value": 150,
@@ -10406,7 +10455,7 @@
      "step": 5,
      "label": "Wood",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "stone": {
      "value": 0,
@@ -10415,7 +10464,7 @@
      "step": 5,
      "label": "Stone",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "ore": {
      "value": 0,
@@ -10424,7 +10473,7 @@
      "step": 5,
      "label": "Ore",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "time": {
      "value": 40,
@@ -10434,7 +10483,7 @@
      "label": "It takes",
      "unit": "s",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     }
    },
    "code": {
@@ -10448,7 +10497,7 @@
    "id": "hard-blade-technology",
    "name": "Hard blade technology",
    "kind": "technology",
-   "from": "later",
+   "from": "table",
    "says": "Fighters on foot and riders hit one harder.",
    "steps": [
     "Research it at the forge, from the tile age on: it is paid at once and takes {time} s.",
@@ -10462,7 +10511,7 @@
      "step": 5,
      "label": "Food",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "wood": {
      "value": 0,
@@ -10471,7 +10520,7 @@
      "step": 5,
      "label": "Wood",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "stone": {
      "value": 0,
@@ -10480,7 +10529,7 @@
      "step": 5,
      "label": "Stone",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "ore": {
      "value": 50,
@@ -10489,7 +10538,7 @@
      "step": 5,
      "label": "Ore",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "time": {
      "value": 30,
@@ -10499,7 +10548,7 @@
      "label": "It takes",
      "unit": "s",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     }
    },
    "code": {
@@ -10513,7 +10562,7 @@
    "id": "folded-steel-technology",
    "name": "Folded steel technology",
    "kind": "technology",
-   "from": "later",
+   "from": "table",
    "says": "Fighters on foot and riders hit another one harder.",
    "steps": [
     "Research it at the forge, from the glass age on, after the hard blade technology: it is paid at once and takes {time} s.",
@@ -10527,7 +10576,7 @@
      "step": 5,
      "label": "Food",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "wood": {
      "value": 0,
@@ -10536,7 +10585,7 @@
      "step": 5,
      "label": "Wood",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "stone": {
      "value": 0,
@@ -10545,7 +10594,7 @@
      "step": 5,
      "label": "Stone",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "ore": {
      "value": 150,
@@ -10554,7 +10603,7 @@
      "step": 5,
      "label": "Ore",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "time": {
      "value": 45,
@@ -10564,7 +10613,7 @@
      "label": "It takes",
      "unit": "s",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     }
    },
    "code": {
@@ -10578,7 +10627,7 @@
    "id": "sharp-arrow-technology",
    "name": "Sharp arrow technology",
    "kind": "technology",
-   "from": "later",
+   "from": "table",
    "says": "Archers, watchtowers and the town hall hit one harder.",
    "steps": [
     "Research it at the forge, from the tile age on: it is paid at once and takes {time} s.",
@@ -10592,7 +10641,7 @@
      "step": 5,
      "label": "Food",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "wood": {
      "value": 0,
@@ -10601,7 +10650,7 @@
      "step": 5,
      "label": "Wood",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "stone": {
      "value": 0,
@@ -10610,7 +10659,7 @@
      "step": 5,
      "label": "Stone",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "ore": {
      "value": 60,
@@ -10619,7 +10668,7 @@
      "step": 5,
      "label": "Ore",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "time": {
      "value": 30,
@@ -10629,7 +10678,7 @@
      "label": "It takes",
      "unit": "s",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     }
    },
    "code": {
@@ -10643,7 +10692,7 @@
    "id": "barbed-arrow-technology",
    "name": "Barbed arrow technology",
    "kind": "technology",
-   "from": "later",
+   "from": "table",
    "says": "Archers and watchtowers hit another one harder and reach 1 m further.",
    "steps": [
     "Research it at the forge, from the glass age on, after the sharp arrow technology: it is paid at once and takes {time} s.",
@@ -10657,7 +10706,7 @@
      "step": 5,
      "label": "Food",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "wood": {
      "value": 0,
@@ -10666,7 +10715,7 @@
      "step": 5,
      "label": "Wood",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "stone": {
      "value": 0,
@@ -10675,7 +10724,7 @@
      "step": 5,
      "label": "Stone",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "ore": {
      "value": 150,
@@ -10684,7 +10733,7 @@
      "step": 5,
      "label": "Ore",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "time": {
      "value": 45,
@@ -10694,7 +10743,7 @@
      "label": "It takes",
      "unit": "s",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     }
    },
    "code": {
@@ -10708,7 +10757,7 @@
    "id": "quilted-coat-technology",
    "name": "Quilted coat technology",
    "kind": "technology",
-   "from": "later",
+   "from": "table",
    "says": "Fighters on foot and archers have one more armour.",
    "steps": [
     "Research it at the forge, from the tile age on: it is paid at once and takes {time} s.",
@@ -10722,7 +10771,7 @@
      "step": 5,
      "label": "Food",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "wood": {
      "value": 50,
@@ -10731,7 +10780,7 @@
      "step": 5,
      "label": "Wood",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "stone": {
      "value": 0,
@@ -10740,7 +10789,7 @@
      "step": 5,
      "label": "Stone",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "ore": {
      "value": 0,
@@ -10749,7 +10798,7 @@
      "step": 5,
      "label": "Ore",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "time": {
      "value": 30,
@@ -10759,7 +10808,7 @@
      "label": "It takes",
      "unit": "s",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     }
    },
    "code": {
@@ -10773,7 +10822,7 @@
    "id": "plate-armour-technology",
    "name": "Plate armour technology",
    "kind": "technology",
-   "from": "later",
+   "from": "table",
    "says": "Fighters on foot and riders have one more armour against blows, two against arrows.",
    "steps": [
     "Research it at the forge, from the glass age on, after the quilted coat technology: it is paid at once and takes {time} s.",
@@ -10787,7 +10836,7 @@
      "step": 5,
      "label": "Food",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "wood": {
      "value": 0,
@@ -10796,7 +10845,7 @@
      "step": 5,
      "label": "Wood",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "stone": {
      "value": 0,
@@ -10805,7 +10854,7 @@
      "step": 5,
      "label": "Stone",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "ore": {
      "value": 150,
@@ -10814,7 +10863,7 @@
      "step": 5,
      "label": "Ore",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "time": {
      "value": 45,
@@ -10824,7 +10873,7 @@
      "label": "It takes",
      "unit": "s",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     }
    },
    "code": {
@@ -10838,7 +10887,7 @@
    "id": "drill-technology",
    "name": "Drill technology",
    "kind": "technology",
-   "from": "later",
+   "from": "table",
    "says": "The training yard trains in three quarters of the time.",
    "steps": [
     "Research it at the training yard, from the tile age on: it is paid at once and takes {time} s.",
@@ -10852,7 +10901,7 @@
      "step": 5,
      "label": "Food",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "wood": {
      "value": 100,
@@ -10861,7 +10910,7 @@
      "step": 5,
      "label": "Wood",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "stone": {
      "value": 0,
@@ -10870,7 +10919,7 @@
      "step": 5,
      "label": "Stone",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "ore": {
      "value": 0,
@@ -10879,7 +10928,7 @@
      "step": 5,
      "label": "Ore",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "time": {
      "value": 30,
@@ -10889,7 +10938,7 @@
      "label": "It takes",
      "unit": "s",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     }
    },
    "code": {
@@ -10903,7 +10952,7 @@
    "id": "veteran-technology",
    "name": "Veteran technology",
    "kind": "technology",
-   "from": "later",
+   "from": "table",
    "says": "Axe and spear fighters have 15% more health.",
    "steps": [
     "Research it at the training yard, from the glass age on: it is paid at once and takes {time} s.",
@@ -10917,7 +10966,7 @@
      "step": 5,
      "label": "Food",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "wood": {
      "value": 0,
@@ -10926,7 +10975,7 @@
      "step": 5,
      "label": "Wood",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "stone": {
      "value": 0,
@@ -10935,7 +10984,7 @@
      "step": 5,
      "label": "Stone",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "ore": {
      "value": 100,
@@ -10944,7 +10993,7 @@
      "step": 5,
      "label": "Ore",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "time": {
      "value": 40,
@@ -10954,7 +11003,7 @@
      "label": "It takes",
      "unit": "s",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     }
    },
    "code": {
@@ -10968,7 +11017,7 @@
    "id": "wooden-gallery-technology",
    "name": "Wooden gallery technology",
    "kind": "technology",
-   "from": "later",
+   "from": "table",
    "says": "Watchtowers have 40% more health and shoot a second arrow.",
    "steps": [
     "Research it at the watchtower, from the glass age on: it is paid at once and takes {time} s.",
@@ -10982,7 +11031,7 @@
      "step": 5,
      "label": "Food",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "wood": {
      "value": 200,
@@ -10991,7 +11040,7 @@
      "step": 5,
      "label": "Wood",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "stone": {
      "value": 100,
@@ -11000,7 +11049,7 @@
      "step": 5,
      "label": "Stone",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "ore": {
      "value": 0,
@@ -11009,7 +11058,7 @@
      "step": 5,
      "label": "Ore",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "time": {
      "value": 40,
@@ -11019,7 +11068,7 @@
      "label": "It takes",
      "unit": "s",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     }
    },
    "code": {
@@ -11033,7 +11082,7 @@
    "id": "arrow-slit-technology",
    "name": "Arrow slit technology",
    "kind": "technology",
-   "from": "later",
+   "from": "table",
    "says": "Watchtowers hit two harder.",
    "steps": [
     "Research it at the watchtower, from the tile age on: it is paid at once and takes {time} s.",
@@ -11047,7 +11096,7 @@
      "step": 5,
      "label": "Food",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "wood": {
      "value": 100,
@@ -11056,7 +11105,7 @@
      "step": 5,
      "label": "Wood",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "stone": {
      "value": 0,
@@ -11065,7 +11114,7 @@
      "step": 5,
      "label": "Stone",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "ore": {
      "value": 0,
@@ -11074,7 +11123,7 @@
      "step": 5,
      "label": "Ore",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "time": {
      "value": 30,
@@ -11084,7 +11133,7 @@
      "label": "It takes",
      "unit": "s",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     }
    },
    "code": {
@@ -11098,7 +11147,7 @@
    "id": "horse-breeding-technology",
    "name": "Horse breeding technology",
    "kind": "technology",
-   "from": "later",
+   "from": "table",
    "says": "Riders have 20 more health.",
    "steps": [
     "Research it at the stable, from the glass age on: it is paid at once and takes {time} s.",
@@ -11112,7 +11161,7 @@
      "step": 5,
      "label": "Food",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "wood": {
      "value": 0,
@@ -11121,7 +11170,7 @@
      "step": 5,
      "label": "Wood",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "stone": {
      "value": 0,
@@ -11130,7 +11179,7 @@
      "step": 5,
      "label": "Stone",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "ore": {
      "value": 100,
@@ -11139,7 +11188,7 @@
      "step": 5,
      "label": "Ore",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "time": {
      "value": 40,
@@ -11149,7 +11198,7 @@
      "label": "It takes",
      "unit": "s",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     }
    },
    "code": {
@@ -11163,7 +11212,7 @@
    "id": "counterweight-technology",
    "name": "Counterweight technology",
    "kind": "technology",
-   "from": "later",
+   "from": "table",
    "says": "Siege engines hit a quarter harder.",
    "steps": [
     "Research it at the siege workshop, from the tower age on: it is paid at once and takes {time} s.",
@@ -11177,7 +11226,7 @@
      "step": 5,
      "label": "Food",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "wood": {
      "value": 0,
@@ -11186,7 +11235,7 @@
      "step": 5,
      "label": "Wood",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "stone": {
      "value": 0,
@@ -11195,7 +11244,7 @@
      "step": 5,
      "label": "Stone",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "ore": {
      "value": 200,
@@ -11204,7 +11253,7 @@
      "step": 5,
      "label": "Ore",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "time": {
      "value": 45,
@@ -11214,7 +11263,7 @@
      "label": "It takes",
      "unit": "s",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     }
    },
    "code": {
@@ -11228,7 +11277,7 @@
    "id": "trade-charter-technology",
    "name": "Trade charter technology",
    "kind": "technology",
-   "from": "later",
+   "from": "table",
    "says": "The market takes a smaller fee.",
    "steps": [
     "Research it at the market, from the glass age on: it is paid at once and takes {time} s.",
@@ -11242,7 +11291,7 @@
      "step": 5,
      "label": "Food",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "wood": {
      "value": 0,
@@ -11251,7 +11300,7 @@
      "step": 5,
      "label": "Wood",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "stone": {
      "value": 0,
@@ -11260,7 +11309,7 @@
      "step": 5,
      "label": "Stone",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "ore": {
      "value": 100,
@@ -11269,7 +11318,7 @@
      "step": 5,
      "label": "Ore",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "time": {
      "value": 40,
@@ -11279,7 +11328,7 @@
      "label": "It takes",
      "unit": "s",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     }
    },
    "code": {
@@ -11293,7 +11342,7 @@
    "id": "waxed-string-technology",
    "name": "Waxed string technology",
    "kind": "technology",
-   "from": "later",
+   "from": "table",
    "says": "Archers reach 2 m further and shoot a tenth faster.",
    "steps": [
     "Research it at the archery range, from the glass age on: it is paid at once and takes {time} s.",
@@ -11307,7 +11356,7 @@
      "step": 5,
      "label": "Food",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "wood": {
      "value": 100,
@@ -11316,7 +11365,7 @@
      "step": 5,
      "label": "Wood",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "stone": {
      "value": 0,
@@ -11325,7 +11374,7 @@
      "step": 5,
      "label": "Stone",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "ore": {
      "value": 0,
@@ -11334,7 +11383,7 @@
      "step": 5,
      "label": "Ore",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     },
     "time": {
      "value": 35,
@@ -11344,7 +11393,7 @@
      "label": "It takes",
      "unit": "s",
      "group": "What it costs",
-     "waits": "Counts once it can be researched"
+     "in": "game"
     }
    },
    "code": {
@@ -11361,7 +11410,7 @@
    "from": "table",
    "says": "How a building comes to stand.",
    "steps": [
-    "Choose a building and where it goes: on open, fairly level ground that has been seen, with nothing in the way. It is paid at once.",
+    "Choose a building and where it goes: on open, fairly level ground that has been seen, with nothing in the way. A wall is drawn along a line. It is paid at once.",
     "Villagers go there and build. It rises in stages: the base, the frame, the walls, the roof.",
     "More of them are faster, though not twice as fast for twice as many.",
     "Finished, they look for the next one near, or for work beside it.",
@@ -11410,7 +11459,7 @@
    },
    "settings": {
     "seconds": {
-     "value": 1.7,
+     "value": 2.4,
      "min": 0.3,
      "max": 6,
      "step": 0.1,
@@ -11472,12 +11521,12 @@
    "id": "advancing-rule",
    "name": "Advancing rule",
    "kind": "rule",
-   "from": "later",
+   "from": "table",
    "says": "How a town gets to the next age.",
    "steps": [
-    "Two kinds of buildings of this age have to stand; houses, fields and walls do not count.",
-    "It is started at the town hall, paid at once, and takes its time.",
-    "Then every building changes, the nearest to the town hall first."
+    "Some kinds of buildings of this age have to stand: how many, the next age’s own page says. Houses, fields and walls do not count.",
+    "It is started at the town centre, paid at once, and takes its time.",
+    "Then every building changes, the nearest to the town centre first. New buildings and things to learn come with it."
    ],
    "code": {
     "type": "Rule",
@@ -11490,10 +11539,10 @@
    "id": "research-rule",
    "name": "Research rule",
    "kind": "rule",
-   "from": "later",
+   "from": "table",
    "says": "How something new is learned.",
    "steps": [
-    "Each building has a few things to learn, one at a time, up to five waiting.",
+    "Each building has a few things to learn: pick it. It learns them one at a time, up to five waiting.",
     "It is paid at once. Taken back, it is paid back.",
     "Learned, it counts everywhere at once."
    ],
@@ -11508,13 +11557,13 @@
    "id": "fighting-rule",
    "name": "Fighting rule",
    "kind": "rule",
-   "from": "later",
+   "from": "table",
    "says": "What happens when two meet.",
    "steps": [
-    "Each hits as often as its weapon allows, once in reach.",
-    "A hit takes its strength less the armour, and at least one. Some are much stronger against some.",
-    "Soldiers with nothing to do go for enemies they see. Hit, they hit back.",
-    "With no health left one falls."
+    "Send soldiers to an enemy, or to one of their buildings: they go for it. Sent anywhere else, they fight what they meet on the way.",
+    "Each hits as often as its weapon allows, once in reach. A hit takes its strength less the armour, and at least one.",
+    "Some are much stronger against some: spears against riders, riders against archers, archers against those on foot, axes against spears and buildings, engines against buildings only.",
+    "Soldiers with nothing to do go for enemies they see. Hit, they hit back. With no health left one falls."
    ],
    "code": {
     "type": "Rule",
@@ -11527,10 +11576,10 @@
    "id": "sheltering-rule",
    "name": "Sheltering rule",
    "kind": "rule",
-   "from": "later",
+   "from": "table",
    "says": "How villagers get out of danger.",
    "steps": [
-    "Sound the horn: villagers near a shelter go in. The town hall takes 15, a watchtower 6, a house 3.",
+    "Sound the horn at the town centre: villagers near a shelter go in. The town centre takes 15, a watchtower 6, a house 3.",
     "Inside they heal, and more arrows are shot from there.",
     "At the second horn they go back to what they did."
    ],
@@ -11545,17 +11594,34 @@
    "id": "raiding-rule",
    "name": "Raiding rule",
    "kind": "rule",
-   "from": "later",
+   "from": "table",
    "says": "Who comes out of the wilds.",
    "steps": [
-    "From the tenth minute on a band of outlaws comes from the edge of the map every six minutes, larger each time.",
-    "They go for the towns. Nobody can win with them."
+    "From minute {first} on a band of outlaws comes from the edge of the map every {every} minutes, larger each time.",
+    "They go for the town. They cannot win the game themselves."
    ],
    "code": {
     "type": "Rule",
     "is": "A player of its own that cannot win",
     "object": "_outlawBands",
     "file": "sim/world.ts"
+   },
+   "settings": {
+    "first": {
+     "value": 10,
+     "min": 1,
+     "max": 60,
+     "step": 1,
+     "label": "The first band comes in minute"
+    },
+    "every": {
+     "value": 6,
+     "min": 1,
+     "max": 30,
+     "step": 1,
+     "label": "Then every",
+     "unit": "min"
+    }
    }
   },
   {
@@ -11642,9 +11708,9 @@
    "id": "research-panel",
    "name": "Research panel",
    "kind": "panel",
-   "from": "later",
+   "from": "table",
    "says": "What a building can teach, and the way to the next age.",
-   "see": "It is still in the older game only. It comes with its rules.",
+   "see": "A few of the things one can learn, and what each costs.",
    "made": [
     {
      "item": "panel-colour"
@@ -11658,9 +11724,9 @@
    ],
    "code": {
     "type": "Panel",
-    "is": "A part of the page",
-    "object": "research",
-    "file": "ui/hud.ts"
+    "is": "Buttons that ask the Research rule and the Advancing rule",
+    "object": "research-panel",
+    "file": "items/interface.ts"
    }
   },
   {

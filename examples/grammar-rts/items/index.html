@@ -97,13 +97,18 @@
         .g-picked-panel { left: 12px; bottom: 82px; min-width: 210px; }
         .g-who { display: flex; align-items: center; gap: 12px; }
         .g-who small, .g-picked-panel small { display: block; opacity: .75; font-size: .86em; }
-        .g-order-panel { left: 12px; bottom: 12px; display: flex; gap: 8px; padding: 8px; }
+        .g-order-panel { left: 12px; bottom: 12px; display: flex; gap: 8px; padding: 8px; max-width: calc(100% - 242px); overflow-x: auto; }
         .g-button { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 44px; border: 0; border-radius: calc(var(--round) * .7); background: var(--accent); color: #fff; font: inherit; font-weight: 600; padding: 4px 14px; max-width: 230px; text-align: left; }
         .g-button small { flex-basis: 100%; font-weight: 400; font-size: .78em; }
         .g-button:disabled { background: color-mix(in srgb, var(--ink) 18%, var(--paper)); color: var(--ink); opacity: .8; }
-        .g-building-panel, .g-trading-panel { left: 12px; bottom: 82px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 8px; max-width: min(620px, calc(100% - 240px)); max-height: 60%; overflow-y: auto; z-index: 1; }
-        .g-trading-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); bottom: 150px; }
-        :is(.g-building-panel, .g-trading-panel) .g-button { max-width: none; }
+        .g-building-panel, .g-trading-panel, .g-research-panel { left: 12px; bottom: 82px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 8px; max-width: min(620px, calc(100% - 240px)); max-height: 60%; overflow-y: auto; z-index: 1; }
+        .g-trading-panel, .g-research-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); bottom: 150px; }
+        .g-research-panel { max-width: min(480px, calc(100% - 240px)); }
+        /* (the market has something to teach too: beside what it sells) */
+        .g-trading-panel:not(.empty):not([hidden]) { max-width: min(400px, 60%); }
+        .g-research-panel:not(.empty):has(~ .g-trading-panel:not(.empty):not([hidden])) { bottom: 332px; }
+        :is(.g-building-panel, .g-trading-panel, .g-research-panel) .g-button { max-width: none; }
+        .g-order-panel .g-button { max-width: none; flex: none; flex-wrap: nowrap; white-space: nowrap; }
         .g-message-panel { left: 50%; top: 68px; transform: translateX(-50%); max-width: 70%; text-align: center; }
         .g-menu-panel { right: 12px; top: 68px; padding: 6px; }
         .g-panels.alone { display: flex; flex-wrap: wrap; align-content: center; justify-content: center; align-items: center; gap: 16px; }
@@ -116,7 +121,7 @@
         body.clean .card-steps { zoom: .8; padding: 14px 18px; }
         body.clean .g-panels.alone { zoom: .8; }
         body.clean .g-panels.alone .g-message-panel { font-size: .9em; }
-        @media (max-width: 700px) { .g-map-panel canvas { width: 110px; height: 110px; } .g-stock-panel { top: 62px; right: 8px; gap: 9px; padding: 6px 9px; font-size: .84em; } .g-stock { gap: 3px; } .g-stock-panel .g-icon svg { width: 17px; height: 17px; } .g-message-panel { top: 108px; left: 8px; transform: none; max-width: 52%; padding: 6px 10px; font-size: .9em; text-align: left; } .g-menu-panel { top: 108px; right: 8px; } .g-picked-panel { min-width: 0; max-width: 58%; } .g-button { max-width: 150px; } .g-order-panel { max-width: calc(100% - 150px); overflow-x: auto; } .g-building-panel, .g-trading-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: calc(100% - 24px); bottom: 74px; max-height: 200px; } .g-order-panel .g-button { flex: 0 0 auto; padding: 4px 10px; font-size: .92em; gap: 4px 6px; } .g-order-panel .g-button small { display: none; } }
+        @media (max-width: 700px) { .g-map-panel canvas { width: 110px; height: 110px; } .g-stock-panel, .g-picked-panel { pointer-events: none; } .g-picked-panel button { pointer-events: auto; } .g-stock-panel { top: 62px; right: 8px; gap: 9px; padding: 6px 9px; font-size: .84em; } .g-stock { gap: 3px; } .g-stock-panel .g-icon svg { width: 17px; height: 17px; } .g-message-panel { top: 108px; left: 8px; transform: none; max-width: 52%; padding: 6px 10px; font-size: .9em; text-align: left; } .g-menu-panel { top: 108px; right: 8px; } .g-picked-panel { min-width: 0; max-width: 58%; } .g-button { max-width: 150px; } .g-order-panel { max-width: calc(100% - 150px); overflow-x: auto; } :is(.g-building-panel, .g-trading-panel, .g-research-panel):not(.empty):not([hidden]) { display: flex; left: 8px; width: max-content; max-width: calc(100% - 16px); bottom: 142px; max-height: none; overflow: auto hidden; padding: 6px; gap: 6px; } :is(.g-building-panel, .g-trading-panel, .g-research-panel) .g-button { flex: 0 0 132px; padding: 4px 9px; font-size: .9em; } .g-research-panel:not(.empty):has(~ .g-trading-panel:not(.empty):not([hidden])) { bottom: 226px; } .g-age b { display: none; } .g-order-panel .g-button { flex: 0 0 auto; padding: 4px 10px; font-size: .92em; gap: 4px 6px; } .g-order-panel .g-button small { display: none; } }
         .place { display: flex; align-items: center; gap: 5px; padding: 5px 4px; border-radius: 10px; }
         .place.on { background: #fff3c9; }
         .place span:nth-child(1) { width: 18px; font-weight: 700; }

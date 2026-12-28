@@ -3,9 +3,10 @@ import {Audio, type Sound} from '../audio.js'
 import {crowns} from '../board/crowns.js'
 import {dress} from '../board/dress.js'
 import {type People, type Person, villager} from '../field/people.js'
+import {ARMS, HELMETS} from '../field/soldiers.js'
 import {meadowMaterials} from '../keyart/meadow.js'
 import {GENERATORS} from '../view/buildings.js'
-import {bit, ITEM, teamCoat} from '../view/figure-rig.js'
+import {teamCoat} from '../view/figure-rig.js'
 import {modelParts} from '../view/instances.js'
 import {NATURE_ASSETS} from '../view/nature.js'
 import {deerShapes, poseDeer} from '../view/units.js'
@@ -55,11 +56,12 @@ export async function townBuilding(t: Table, id: string, show = 'full'): Promise
  * it is built up, its age and how ripe its field is (`looks`), its health how worn it is; the rest its item says.
  */
 export function buildingNow(t: Table, id: string, looks: Record<string, number>, health: number, seed: number): {key: string, make(): Promise<Object3D>} {
-    const own = numbers(t, id), p: Record<string, number> = {...own, Level: Math.max(own.Level, looks.Level ?? 0), Age: Math.max(own.Age, looks.Age ?? 0), Wear: Math.max(own.Wear, health > 0.95 ? 0 : health > 0.5 ? 0.35 : 0.7)}, type = GRAMMAR_OF[t.choice(id, 'plan')], which = t.number(id, 'seed') + seed % 3
+    const own = numbers(t, id), p: Record<string, number> = {...own, Level: Math.max(own.Level, looks.Level ?? 0), Age: Math.max(own.Age, looks.Age ?? 0), Wear: Math.max(own.Wear, health > 0.95 ? 0 : health > 0.5 ? 0.35 : 0.7)}, type = GRAMMAR_OF[t.choice(id, 'plan')], which = t.number(id, 'seed') + (type === 'wall' ? 0 : seed % 3)
     if (type === 'farm') p.Growth = Math.round((looks.Growth ?? 1) * 4) / 4
+    if (type === 'wall') for (const k of ['N', 'E', 'S', 'W']) p[k] = looks[k] ?? 0
     return {key: [type, which, ...Object.values(p)].join(), make: async() => grammar(type, p, which)}
 }
-export const siegeEngine = async(t: Table, id: string, show = 'full') => grammar(t.choice(id, 'plan') === 'battering-ram' ? 'ram' : 'caster', {Age: AGES.indexOf(t.choice(id, 'age')), Wear: t.number(id, 'wear')}, 3, show)
+export const siegeEngine = async(t: Table, id: string, show = 'full', age = 0) => grammar(t.choice(id, 'plan') === 'battering-ram' ? 'ram' : 'caster', {Age: Math.max(age, AGES.indexOf(t.choice(id, 'age'))), Wear: t.number(id, 'wear')}, 3, show)
 /** a people or an age: a family house of theirs */
 const houseOf = async(more: Record<string, number>) => grammar('house', {Age: 0, Culture: 0, Level: 0, Wear: 0.05, Wealth: 0.4, Stone: 0.4, Grass: 0, ...more}, 5)
 
@@ -102,10 +104,6 @@ function deer(t: Table, id: string): Object3D {
 }
 
 // ── soldiers: the figures of the crowd, their helmets and coats by the age
-const HELMETS = [bit(ITEM.coif), bit(ITEM.kettle) | bit(ITEM.tabard), bit(ITEM.nasal) | bit(ITEM.tabard), bit(ITEM.greathelm) | bit(ITEM.tabard) | bit(ITEM.plate)]
-const ARMS: Record<string, {kind: Person['kind'], clips: [guard: string, march: string, fight: string]}> = {
-    'axe': {kind: 'hewer', clips: ['guard', 'march', 'strike']}, 'spear': {kind: 'pikeward', clips: ['guard-spear', 'march-spear', 'thrust']}, 'bow': {kind: 'yewbow', clips: ['guard-bow', 'march-bow', 'shoot']}, 'sword-on-a-horse': {kind: 'outrider', clips: ['ride', 'ride', 'ride-strike']},
-}
 export interface Soldier {look: Person, mounted: boolean, /** puts them there at a moment */ draw(p: People, now: number): void}
 export function soldier(t: Table, id: string): Soldier {
     const {kind, clips} = ARMS[t.choice(id, 'arms')], v = villager(t, 1, false), mask = HELMETS[AGES.indexOf(t.choice(id, 'age'))], mounted = kind === 'outrider', does = ['on-guard', 'marching', 'fighting'].indexOf(t.choice(id, 'shown'))

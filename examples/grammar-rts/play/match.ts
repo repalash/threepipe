@@ -1,7 +1,7 @@
-import {type BuildingDef, type BuildingType, type Cost, NUMBERS, type Numbers, RESOURCES, TICK_RATE, TILE, type UnitDef} from '../sim/defs.js'
+import {type BuildingDef, type BuildingType, type Cost, NUMBERS, type Numbers, RESOURCES, type TechId, TICK_RATE, TILE, type UnitDef, type UnitType} from '../sim/defs.js'
 import {type GameMap, Ground} from '../sim/map.js'
 import type {Gives} from './made.js'
-import {type Box, type Building, type GameEvent, type Life, type Shapes, type Unit, World} from '../sim/world.js'
+import {type Box, type Building, type GameEvent, type Life, lineTiles, type Shapes, type Unit, World} from '../sim/world.js'
 
 // The new game as it runs: a match of the one set of rules (sim/world.ts), by the numbers of the table and the rules that are
 // out of scratch, on the land there is. The rules count in metres from a corner of the map, the page from its middle: here
@@ -10,8 +10,10 @@ import {type Box, type Building, type GameEvent, type Life, type Shapes, type Un
 
 export type What = 'wood' | 'food' | 'stone' | 'ore'
 export const WHATS: What[] = ['food', 'wood', 'stone', 'ore']
-export type Doing = 'stand' | 'walk' | 'gather' | 'mime' | 'build' | 'hunt'
-export type Kind = 'villager' | 'scout'
+export type Doing = 'stand' | 'walk' | 'gather' | 'mime' | 'build' | 'hunt' | 'fight'
+/** who there is, by their items */
+export type Kind = 'villager' | 'scout' | Soldier
+export type Soldier = 'axe-fighter' | 'spear-fighter' | 'archer' | 'rider' | 'battering-ram' | 'stone-thrower'
 export interface Person {
     id: number
     kind: Kind
@@ -25,6 +27,10 @@ export interface Person {
     job: {source: number, what: What} | 'stay' | null
     /** the building it is at, or on its way to */
     at: number | null
+    /** its health (1: whole), when it was last hit, how long it has been at what it does (seconds) */
+    health: number, hitAt: number, since: number
+    /** no friend; the age of those it is from */
+    foe: boolean, age: number
     /** has nothing to do but what it pleases */
     idle: boolean
     carrying: {what: What, amount: number} | null
@@ -39,6 +45,8 @@ export interface Source {
     /** a deer: where it looks, whether it walks, whether it lives */
     angle?: number, moves?: boolean, alive?: boolean
 }
+/** something in the air, and which way it flies */
+export interface Flying {kind: 'arrow' | 'stone', x: number, y: number, z: number, dx: number, dy: number, dz: number}
 /** a building of the town: which item it is, its lot (its middle, metres), its quarter turn */
 export interface House {
     id: number, item: string, type: BuildingType, x: number, z: number, wide: number, deep: number, rot: number
@@ -49,11 +57,27 @@ export interface House {
     seed: number
     /** a field: its food, how many work on it */
     food: number, workers: number
+    /** when it was last hit; how many are in it for shelter, and how many it takes */
+    hitAt: number, inside: number, holds: number
 }
+/** someone or something a building could send out: what is in the way of it (null: nothing) */
+export interface Recruit {kind: Kind, cost: Cost, no: string | null}
+/** something a building can teach: what is in the way of it (null: nothing), how far it is (null: not begun) */
+export interface Lesson {id: TechId, item: string, cost: Cost, no: string | null, going: number | null}
 /** where a building would go, on the squares of the map, and why it cannot (null: it can) */
 export interface Fit {x: number, z: number, wide: number, deep: number, no: string | null}
 export interface Town {x: number, z: number, wide: number, deep: number, turn: number, queue: {kind: Kind, left: number, of: number}[]}
 export interface State {
+    /** those one is up against, as far as they are seen; who has just fallen; what is in the air */
+    foes: Person[]
+    fallen: Person[]
+    flying: Flying[]
+    /** where one was last attacked, and when */
+    alarm: {x: number, z: number, at: number} | null
+    /** the horn has been sounded: villagers are in shelter */
+    horn: boolean
+    /** in training at the building picked */
+    queue: Town['queue']
     time: number
     stock: Record<What, number>
     people: Person[]
@@ -67,13 +91,16 @@ export interface State {
     houses: House[]
     /** room for so many people (null: no rule of it) */
     room: number | null
+    /** which age it is, and what it takes to get on (null: the last one, or no rule of it) */
+    age: number
+    next: {id: TechId, item: string, needs: number, have: number, missing: string[]} | null
     /** the market's prices, in ore for a hundred */
     prices: Record<'food' | 'wood' | 'stone', {buy: number, sell: number}>
     /** the last thing worth saying */
     said: string
     saidAt: number
 }
-export type RuleId = 'wandering-rule' | 'patrol-rule' | 'path-rule' | 'picking-rule' | 'sending-rule' | 'gathering-rule' | 'delivery-rule' | 'training-rule' | 'housing-rule' | 'starting-stock-rule' | 'sight-rule' | 'building-rule' | 'repairing-rule' | 'farming-rule' | 'hunting-rule' | 'trading-rule' | 'advancing-rule'
+export type RuleId = 'wandering-rule' | 'patrol-rule' | 'path-rule' | 'picking-rule' | 'sending-rule' | 'gathering-rule' | 'delivery-rule' | 'training-rule' | 'housing-rule' | 'starting-stock-rule' | 'sight-rule' | 'building-rule' | 'repairing-rule' | 'farming-rule' | 'hunting-rule' | 'trading-rule' | 'advancing-rule' | 'research-rule' | 'fighting-rule' | 'sheltering-rule' | 'raiding-rule'
 /** a number of an item's settings, as the table has it now */
 export type Num = (item: string, key: string) => number
 type Num2 = (item: string, key: string) => string
@@ -98,34 +125,53 @@ export const ITEM_OF: Record<BuildingType, string> = {
     hall: 'town-centre', house: 'family-house', farm: 'farm-field', granary: 'granary', lumber: 'sawmill', quarry: 'quarry', barracks: 'training-yard', tower: 'watchtower', wall: 'town-wall', gate: 'town-gate',
     range: 'archery-range', smithy: 'forge', market: 'market', stable: 'stable', workshop: 'siege-workshop', monument: 'lantern-spire',
 }
-/** those one can build so far: the others wait for the steps they are for (walls, soldiers, the last age) */
-export const BUILT: BuildingType[] = ['house', 'farm', 'granary', 'lumber', 'quarry', 'market']
-const UNIT_OF = {villager: 'folk', scout: 'pathfinder'} as const
-const KIND_OF = (type: string): Kind => type === 'folk' ? 'villager' : 'scout'
+/** those one can build so far: the lantern spire waits for a game one can win */
+export const BUILT: BuildingType[] = ['house', 'farm', 'granary', 'lumber', 'quarry', 'market', 'smithy', 'barracks', 'range', 'stable', 'workshop', 'tower', 'wall', 'gate']
+/** each technology the rules know, and its item; the ages too */
+export const TECH_OF: Record<TechId, string> = {
+    age1: 'tile-age', age2: 'glass-age', age3: 'tower-age', handcarts: 'hand-cart-technology', lanternwatch: 'night-watch-technology', heavyplough: 'heavy-plough-technology', croprotation: 'crop-rotation-technology', fellingaxes: 'felling-axe-technology', twomansaw: 'two-man-saw-technology',
+    ironpicks: 'iron-pick-technology', oresluices: 'ore-washing-technology', blades1: 'hard-blade-technology', blades2: 'folded-steel-technology', bodkin1: 'sharp-arrow-technology', bodkin2: 'barbed-arrow-technology', mail1: 'quilted-coat-technology', plate2: 'plate-armour-technology', drill: 'drill-technology', veterans: 'veteran-technology',
+    hoardings: 'wooden-gallery-technology', arrowslits: 'arrow-slit-technology', bloodlines: 'horse-breeding-technology', counterweights: 'counterweight-technology', guildcharter: 'trade-charter-technology', waxedstrings: 'waxed-string-technology',
+}
+export const AGE_ITEMS = ['timber-age', 'tile-age', 'glass-age', 'tower-age']
+const UNIT_OF: Record<Kind, UnitType> = {'villager': 'folk', 'scout': 'pathfinder', 'axe-fighter': 'hewer', 'spear-fighter': 'pikeward', 'archer': 'yewbow', 'rider': 'outrider', 'battering-ram': 'gatebreaker', 'stone-thrower': 'stonecaster'}
+const KIND_OF = (type: string): Kind => (Object.keys(UNIT_OF) as Kind[]).find(k => UNIT_OF[k] === type)!
+export const isSoldier = (k: Kind): k is Soldier => k !== 'villager' && k !== 'scout'
 const EMPTY: Start = {yard: {x: 0, z: 0}, round: [], villagers: 0, scouts: 0, sources: [], buildings: []}
 const DT = 1 / TICK_RATE
 const AGES = ['timber', 'tile', 'glass', 'tower']
 
 /** The older game's numbers with the table's in their place: read each time, so that a slider counts at once */
 function numbersOf(n: Num, choice: Num2, on: (r: RuleId) => boolean, half: () => number): Numbers {
+    const priced = (id: string) => Object.fromEntries(RESOURCES.map(r => [r, n(id, r)] as const).filter(([, v]) => v)) as Cost
     const building = (type: BuildingType): BuildingDef => {
         const id = ITEM_OF[type]
         return {
-            ...NUMBERS.BUILDINGS[type], get cost() { return Object.fromEntries(RESOURCES.map(r => [r, n(id, r)] as const).filter(([, v]) => v)) as Cost }, get build() { return n(id, 'time') }, get hp() { return n(id, 'health') }, get sight() { return n(id, 'sight') },
-            get pop() { return n(id, 'room') }, get age() { return on('advancing-rule') ? AGES.indexOf(choice(id, 'from-age')) : 0 },
+            ...NUMBERS.BUILDINGS[type], get cost() { return priced(id) }, get build() { return n(id, 'time') }, get hp() { return n(id, 'health') }, get sight() { return n(id, 'sight') },
+            get pop() { return n(id, 'room') }, get age() { return on('advancing-rule') ? AGES.indexOf(choice(id, 'from-age')) : 0 }, ...type === 'tower' ? {attack: shots} : {},
         }
     }
     const unit = (of: UnitDef, id: Kind, name: string): UnitDef => ({...of, name, plural: name + 's', get cost() { return {food: n('training-rule', id)} }, get time() { return n('training-rule', id + 'Time') }, get speed() { return n(id, 'speed') }, get sight() { return n(id, 'sight') }})
+    const fighter = (id: Soldier): UnitDef => {
+        const of = NUMBERS.UNITS[UNIT_OF[id]], name = id.replace(/-/g, ' ')
+        return {
+            ...of, name, plural: name + 's', get cost() { return priced(id) }, get time() { return n(id, 'time') }, get hp() { return n(id, 'health') }, get attack() { return n(id, 'attack') }, get rate() { return n(id, 'every') }, get range() { return n(id, 'reach') },
+            get armour(): [number, number] { return [n(id, 'armour'), n(id, 'shield')] }, get speed() { return n(id, 'speed') }, get sight() { return n(id, 'sight') }, get age() { return on('advancing-rule') ? AGES.indexOf(choice(id, 'from-age')) : 0 },
+        }
+    }
+    const tower = NUMBERS.BUILDINGS.tower.attack!, shots = {...tower, get attack() { return n('watchtower', 'attack') }, get range() { return n('watchtower', 'reach') }, get rate() { return n('watchtower', 'every') }}
     const stock = (k: What) => on('starting-stock-rule') ? n('starting-stock-rule', k) : 0
     return {
         ...NUMBERS, MAX_POP: 9999,
+        AGES: NUMBERS.AGES.map((a, k) => ({...a, get cost() { return priced(AGE_ITEMS[k]) }, get time() { return n(AGE_ITEMS[k], 'time') }, get needs() { return n(AGE_ITEMS[k], 'needs') }})),
+        TECHS: Object.fromEntries(Object.values(NUMBERS.TECHS).map(t => [t.id, {...t, get cost() { return priced(TECH_OF[t.id]) }, get time() { return n(TECH_OF[t.id], 'time') }}])) as Numbers['TECHS'],
         // (one people so far, and good at nothing more than another)
         FOLK: {...NUMBERS.FOLK, meadow: {...NUMBERS.FOLK.meadow, farmBonus: 1, houseWood: 1}},
         get FARM_FOOD() { return n('farming-rule', 'food') },
         get CARRY() { return n('gathering-rule', 'carry') },
         START_RESOURCES: {get food() { return stock('food') }, get wood() { return stock('wood') }, get stone() { return stock('stone') }, get ore() { return stock('ore') }},
         GATHER_RATE: {...NUMBERS.GATHER_RATE, get tree() { return 1 / n('gathering-rule', 'wood') }, get berry() { return 1 / n('gathering-rule', 'food') }, get stone() { return 1 / n('gathering-rule', 'stone') }, get ore() { return 1 / n('ore-outcrop', 'seconds') }, get deer() { return 1 / n('deer', 'seconds') }, get farm() { return 1 / n('farming-rule', 'seconds') }},
-        UNITS: {...NUMBERS.UNITS, folk: unit(NUMBERS.UNITS.folk, 'villager', 'Villager'), pathfinder: unit(NUMBERS.UNITS.pathfinder, 'scout', 'Scout')},
+        UNITS: {...NUMBERS.UNITS, folk: unit(NUMBERS.UNITS.folk, 'villager', 'Villager'), pathfinder: unit(NUMBERS.UNITS.pathfinder, 'scout', 'Scout'), hewer: fighter('axe-fighter'), pikeward: fighter('spear-fighter'), yewbow: fighter('archer'), outrider: fighter('rider'), gatebreaker: fighter('battering-ram'), stonecaster: fighter('stone-thrower')},
         BUILDINGS: {
             ...Object.fromEntries((Object.keys(ITEM_OF) as BuildingType[]).filter(t => t !== 'hall').map(t => [t, building(t)])) as Omit<Numbers['BUILDINGS'], 'hall'>,
             // (the rules count sight from a lot's edge, the table from the middle)
@@ -140,6 +186,10 @@ export class Match {
     private _half: number
     private _people = new Map<number, Person>()
     private _begun = EMPTY
+    /** when the last age began */
+    private _agedAt = -999
+    /** what goes now, the player has taken down */
+    private _mine = false
     private _shut: Start['shut']
     /** seconds since the last step of the rules */
     private _left = 0
@@ -165,14 +215,15 @@ export class Match {
         this._stands.clear()
         this._people.clear()
         this._begun = with_
+        this._agedAt = -999
         this._shut = with_.shut
         const of = (b: Building) => this._stands.get(b.tx + ',' + b.tz), shapes: Shapes = {
-            solid: b => { const s = of(b); return s ? [s.house, ...s.solid].map(off) : [this._lotOf(b)] }, house: b => { const s = of(b); return s ? off(s.house) : this._lotOf(b) },
+            solid: b => { const s = of(b); return s ? [s.house, ...s.solid].map(off) : undefined }, house: b => { const s = of(b); return s ? off(s.house) : this._lotOf(b) },
             door: b => { const s = of(b); return s ? [s.door[0] + h, s.door[1] + h] : [b.x, b.tz * TILE - 1] }, shut: with_.shut && ((x, z) => with_.shut!(x - h, z - h)),
         }
         const life: Life = {on: r => this._on(r as RuleId), num: this._num, yard: {x: with_.yard.x + h, z: with_.yard.z + h}, round: with_.round.map(([x, z]) => [x + h, z + h])}
-        const w = this.world = new World({seed: 77, size: tiles, walk: 2, peace: true, outlaws: false, players: [{name: 'You', folk: 'meadow'}]}, true, {map, shapes, life, numbers: numbersOf(this._num, this._choice, this._on, () => { const b = this._hall; return b ? Math.max(b.w, b.h) * TILE / 2 : 0 })})
-        this.state = {time: 0, stock: {food: 0, wood: 0, stone: 0, ore: 0}, people: [], sources: [], houses: [], town: null, picked: [], townPicked: false, pickedHouse: null, room: null, prices: {food: {buy: 0, sell: 0}, wood: {buy: 0, sell: 0}, stone: {buy: 0, sell: 0}}, said: '', saidAt: -99}
+        const w = this.world = new World({seed: 77, size: tiles, walk: 2, peace: true, outlaws: this._on('raiding-rule'), players: [{name: 'You', folk: 'meadow'}]}, true, {map, shapes, life, numbers: numbersOf(this._num, this._choice, this._on, () => { const b = this._hall; return b ? Math.max(b.w, b.h) * TILE / 2 : 0 })})
+        this.state = {foes: [], fallen: [], flying: [], alarm: null, horn: false, queue: [], time: 0, stock: {food: 0, wood: 0, stone: 0, ore: 0}, people: [], sources: [], houses: [], town: null, picked: [], townPicked: false, pickedHouse: null, room: null, age: 0, next: null, prices: {food: {buy: 0, sell: 0}, wood: {buy: 0, sell: 0}, stone: {buy: 0, sell: 0}}, said: '', saidAt: -99}
         // (the people first: they are number one, two, three)
         for (let k = 0; k < with_.villagers; k++) this._add('villager')
         for (let k = 0; k < with_.scouts; k++) this._add('scout', k)
@@ -213,7 +264,26 @@ export class Match {
         const ids = this.chosen.map(p => p.id)
         if (!ids.length) return
         if (!this._on('sending-rule')) { this.say('They do not know how to go where they are told: the Sending rule is in scratch.'); return }
-        this.world.obey({c: 'move', p: 0, ids, x: x + this._half, z: z + this._half})
+        // (soldiers fight what they meet on their way)
+        const war = this._on('fighting-rule') ? this.chosen.filter(p => isSoldier(p.kind)).map(p => p.id) : [], rest = ids.filter(id => !war.includes(id))
+        if (war.length) this.world.obey({c: 'move', p: 0, ids: war, x: x + this._half, z: z + this._half, attack: true})
+        if (rest.length) this.world.obey({c: 'move', p: 0, ids: rest, x: x + this._half, z: z + this._half})
+        this._show(0)
+    }
+    /** fighting-rule 1: those of the picked who can go for it (someone, or a building) */
+    attack(id: number): boolean {
+        const go = this.chosen.filter(p => isSoldier(p.kind)).map(p => p.id)
+        if (!go.length) { if (this.chosen.length) this.say('They are no fighters.'); return false }
+        if (!this._on('fighting-rule')) { this.say('They do not know how to fight: the Fighting rule is in scratch.'); return true }
+        this.world.obey({c: 'attack', p: 0, ids: go, target: id})
+        this._show(0)
+        return true
+    }
+    /** sheltering-rule 1 and 3: villagers near a shelter go in; at the second horn they come out again */
+    sound() {
+        if (!this._on('sheltering-rule')) { this.say('Nobody knows what the horn means: the Sheltering rule is in scratch.'); return }
+        this.state.horn = !this.state.horn
+        this.world.obey({c: 'horn', p: 0, on: this.state.horn})
         this._show(0)
     }
     /** gathering-rule 1: to something that gives */
@@ -239,17 +309,55 @@ export class Match {
         if (s.room !== null && s.people.length + s.town.queue.length >= s.room) return `No room for more than ${s.room} people${this._on('building-rule') && this._has('family-house') ? ': build a house' : ''}`
         return null
     }
-    train(kind: Kind) {
-        const no = this.cannot(kind), hall = this._hall
-        if (no || !hall) { this.say(no ?? ''); return }
-        this.world.obey({c: 'train', p: 0, building: hall.id, unit: UNIT_OF[kind]})
+    train(kind: Kind, at = this._hall?.id) {
+        const no = isSoldier(kind) ? this.recruits(at ?? -1).find(r => r.kind === kind)?.no ?? null : this.cannot(kind)
+        if (no || at === undefined) { this.say(no ?? ''); return }
+        this.world.obey({c: 'train', p: 0, building: at, unit: UNIT_OF[kind]})
         this._show(0)
+    }
+    /** who a building can train */
+    recruits(id: number): Recruit[] {
+        const w = this.world, b = w.buildings.get(id), s = this.state
+        if (!b?.done) return []
+        return (w.numbers.BUILDINGS[b.type].trains ?? []).map(KIND_OF).filter(k => this._has(k)).map(kind => {
+            if (!isSoldier(kind)) return {kind, cost: w.numbers.UNITS[UNIT_OF[kind]].cost, no: this.cannot(kind)}
+            const d = w.numbers.UNITS[UNIT_OF[kind]], short = RESOURCES.filter(r => (d.cost[r] ?? 0) > w.players[0].res[r] + 1e-6)
+            return {kind, cost: d.cost, no: !this._on('training-rule') ? 'The Training rule is in scratch' : d.age > w.players[0].age ? `It comes with the ${AGES[d.age]} age` : short.length ? `Not enough ${short.join(' and ')}` : b.queue.length >= this._num('training-rule', 'queue') ? 'Enough are waiting already' : s.room !== null && s.people.length + b.queue.length >= s.room ? 'No room: build a house' : null}
+        })
     }
 
     // ── building
     /** what one could build, were there all it takes */
     get kinds(): BuildingType[] { return BUILT.filter(t => this._has(ITEM_OF[t])) }
     costOf(type: BuildingType): Cost { return this.world.costOf(0, type) }
+    /** A wall drawn from place to place: its steps on the map (two metres each), which of them can be, what it costs, and why it cannot */
+    wall(points: [x: number, z: number][]): {steps: {x: number, z: number, ok: boolean}[], cost: Cost, no: string | null, path: [number, number][]} {
+        const w = this.world, h = this._half, path: [number, number][] = [], c = (v: number) => Math.min(w.map.w - 2, Math.max(1, Math.floor((v + h) / TILE)))
+        for (const [k, [x, z]] of points.entries()) { const at: [number, number] = [c(x), c(z)], from = path.at(-1); if (!k) path.push(at); else if (from) path.push(...lineTiles(...from, ...at).slice(1)) }
+        const no = this.cannotBuild('wall'), check = w.checkWall(0, path), take = new Set(check.take.map(([x, z]) => x + ',' + z))
+        return {
+            path, cost: check.cost, steps: path.map(([x, z]) => ({x: (x + 0.5) * TILE - h, z: (z + 0.5) * TILE - h, ok: take.has(x + ',' + z)})),
+            no: no ?? (check.ok ? null : check.reason === 'Outside your territory' ? 'Too far from the town' : check.reason === 'Not enough resources' ? `Not enough ${Object.keys(check.cost).join(' and ')}` : check.reason ?? 'Not here'),
+        }
+    }
+    /** which way a gate looks at a place, by the wall it goes into: along x (0) or z (1); null: there is none */
+    gateAlong(x: number, z: number): 0 | 1 | null {
+        const w = this.world, h = this._half, tx = Math.floor((x + h) / TILE), tz = Math.floor((z + h) / TILE), on = (dx: number, dz: number) => w.wallsOn(0, [-2, -1, 0, 1, 2].map(k => (tz + dz * k) * w.map.w + tx + dx * k)).length, a = on(1, 0), b = on(0, 1)
+        return a || b ? a >= b ? 0 : 1 : null
+    }
+    /** building-rule 1, for a wall: paid step by step, and built one after another */
+    buildWall(points: [x: number, z: number][]): boolean {
+        const {path, no} = this.wall(points)
+        if (no) { this.say(no); return false }
+        this.world.obey({c: 'wall', p: 0, ids: this._builders(points[0][0], points[0][1], 2), from: path[0], to: path[0], path})
+        this._show(0)
+        return true
+    }
+    /** those picked, or else the nearest few, who have nothing to do before the others */
+    private _builders(x: number, z: number, many: number): number[] {
+        const ids = this.chosen.filter(p => p.kind === 'villager').map(p => p.id), far = (p: Person) => Math.hypot(p.x - x, p.z - z) + (p.idle ? 0 : 1000)
+        return ids.length ? ids : this.state.people.filter(p => p.kind === 'villager').sort((a, b) => far(a) - far(b)).slice(0, many).map(p => p.id)
+    }
     /** what keeps one from building this now, wherever; or null */
     cannotBuild(type: BuildingType): string | null {
         if (!this._on('building-rule')) return 'The Building rule is in scratch'
@@ -262,7 +370,7 @@ export class Match {
     /** Where a building would go about a place, turned by quarters, and whether it can */
     fit(type: BuildingType, x: number, z: number, rot = 0): Fit {
         const w = this.world, h = this._half, [a, b] = w.footprint(type, rot), clamp = (v: number, n: number) => Math.min(w.map.w - 1 - n, Math.max(1, Math.round((v + h) / TILE - n / 2))), tx = clamp(x, a), tz = clamp(z, b)
-        const out = {x: (tx + a / 2) * TILE - h, z: (tz + b / 2) * TILE - h, wide: a * TILE, deep: b * TILE}, can = w.canPlace(0, type, tx, tz, rot)
+        const out = {x: (tx + a / 2) * TILE - h, z: (tz + b / 2) * TILE - h, wide: a * TILE, deep: b * TILE}, tiles = Array.from({length: a * b}, (_, k) => (tz + Math.floor(k / a)) * w.map.w + tx + k % a), can = type === 'gate' ? w.without(0, tiles, () => w.canPlace(0, type, tx, tz, rot)) : w.canPlace(0, type, tx, tz, rot)
         if (can.ok) for (let j = tz; j < tz + b; j++) for (let i = tx; i < tx + a; i++) if (this._shut?.((i + 0.5) * TILE - h, (j + 0.5) * TILE - h)) return {...out, no: 'It is too steep or wet here'}
         if (can.ok) return {...out, no: this.cannotBuild(type)}
         // (what it is that stands there, by name)
@@ -279,12 +387,10 @@ export class Match {
     build(type: BuildingType, x: number, z: number, rot = 0): boolean {
         const f = this.fit(type, x, z, rot)
         if (f.no) { this.say(f.no); return false }
-        let ids = this.chosen.filter(p => p.kind === 'villager').map(p => p.id)
-        if (!ids.length) {
-            const far = (p: Person) => Math.hypot(p.x - f.x, p.z - f.z) + (p.idle ? 0 : 1000)
-            ids = this.state.people.filter(p => p.kind === 'villager').sort((a, b) => far(a) - far(b)).slice(0, 1).map(p => p.id)
-        }
-        this.world.obey({c: 'build', p: 0, ids, type, tx: Math.round((f.x + this._half - f.wide / 2) / TILE), tz: Math.round((f.z + this._half - f.deep / 2) / TILE), rot})
+        const ids = this._builders(f.x, f.z, 1), tx = Math.round((f.x + this._half - f.wide / 2) / TILE), tz = Math.round((f.z + this._half - f.deep / 2) / TILE), a = Math.round(f.wide / TILE)
+        // (a gate takes the place of the wall it goes into)
+        if (type === 'gate') { this._mine = true; this.world.obey({c: 'delete', p: 0, ids: this.world.wallsOn(0, Array.from({length: a * Math.round(f.deep / TILE)}, (_, k) => (tz + Math.floor(k / a)) * this.world.map.w + tx + k % a))}) }
+        this.world.obey({c: 'build', p: 0, ids, type, tx, tz, rot})
         this._show(0)
         return true
     }
@@ -305,7 +411,25 @@ export class Match {
         return true
     }
     /** a building given up: not finished, what it cost comes back (building-rule 5) */
-    giveUp(id: number) { const b = this.world.buildings.get(id); if (!b || b.type === 'hall') return; this.world.obey(b.done ? {c: 'delete', p: 0, ids: [id]} : {c: 'cancel', p: 0, building: id, index: -1}); this.state.pickedHouse = null; this._show(0) }
+    giveUp(id: number) { const b = this.world.buildings.get(id); if (!b || b.type === 'hall') return; this._mine = true; this.world.obey(b.done ? {c: 'delete', p: 0, ids: [id]} : {c: 'cancel', p: 0, building: id, index: -1}); this.state.pickedHouse = null; this._show(0) }
+    /** what a building can teach now, those already learned left out; the way to the next age first */
+    lessons(id: number): Lesson[] {
+        const w = this.world, b = w.buildings.get(id), p = w.players[0]
+        if (!b?.done) return []
+        return (w.numbers.BUILDINGS[b.type].techs ?? []).flatMap(t => {
+            const d = w.numbers.TECHS[t], item = TECH_OF[t], age = t.startsWith('age')
+            if (p.techs[t] || !this._has(item) || !this._on(age ? 'advancing-rule' : 'research-rule') || age && Number(t.slice(3)) !== p.age + 1) return []
+            const at = [...w.buildings.values()].flatMap(o => o.queue).find(j => j.id === t), short = RESOURCES.filter(r => (d.cost[r] ?? 0) > p.res[r] + 1e-6), first = d.needs && !p.techs[d.needs] ? TECH_OF[d.needs].replace(/-/g, ' ') : null
+            const no = at ? 'It is under way' : age && this.state.next && this.state.next.have < this.state.next.needs ? `Needs ${this.state.next.needs} of: ${this.state.next.missing.join(', ') || 'what is still in scratch'}` : !age && this._on('advancing-rule') && d.age > p.age ? `It comes with the ${AGES[d.age]} age` : first ? `After the ${first}`
+                : short.length ? `Not enough ${short.join(' and ')}` : b.queue.length >= 5 ? 'Enough is waiting already' : null
+            return [{id: t, item, cost: d.cost, no, going: at ? at.t / at.total : null}]
+        }).sort((x, y) => Number(y.id.startsWith('age')) - Number(x.id.startsWith('age')))
+    }
+    /** research-rule 1, advancing-rule 2: paid at once, then it takes its time */
+    learn(id: number, tech: TechId) { const l = this.lessons(id).find(o => o.id === tech); if (!l || l.no) { if (l?.no) this.say(l.no); return } this.world.obey({c: 'research', p: 0, building: id, tech}); this._show(0) }
+    /** taken back: it is paid back */
+    forget(tech: TechId) { for (const b of this.world.buildings.values()) { const k = b.queue.findIndex(j => j.id === tech); if (k >= 0) this.world.obey({c: 'cancel', p: 0, building: b.id, index: k}) } this._show(0) }
+
     /** trading-rule 1: a hundred of it for ore, or ore for a hundred of it */
     trade(what: 'food' | 'wood' | 'stone', buy: boolean) { if (!this._on('trading-rule')) { this.say('The Trading rule is in scratch.'); return } this.world.obey({c: 'trade', p: 0, res: what, buy}); this._show(0) }
 
@@ -319,13 +443,22 @@ export class Match {
             this._left = Math.max(0, this._left - DT)
             w.step()
             for (const e of w.events.splice(0)) this._heard(e)
+            this.state.fallen = this.state.fallen.filter(f => w.time - f.hitAt < 5)
         }
         this._show(dt)
     }
     private _heard(e: GameEvent) {
-        if (e.e === 'trained') this.say(`A new ${KIND_OF(e.type)} has come out of the town centre.`)
-        else if (e.e === 'none') this.say(`There is no more ${e.res} near.`)
+        if (e.e === 'trained' && e.owner === 0) this.say(`A new ${KIND_OF(e.type).replace(/-/g, ' ')} has come out${isSoldier(KIND_OF(e.type)) ? '' : ' of the town centre'}.`)
+        else if (e.e === 'death') {
+            const w = this.world, h = this._half, x = e.x - h, z = e.z - h, was = this._people.get(e.id) ?? {angle: e.angle, gone: 0}
+            if (e.owner === 0 || w.players[0].visible[Math.floor(e.z / TILE) * w.map.w + Math.floor(e.x / TILE)]) this.state.fallen.push({id: e.id, kind: KIND_OF(e.type), job: null, at: null, idle: false, carrying: null, work: null, why: '', since: 0, health: 0, foe: e.owner !== 0, age: w.players[e.owner].age, doing: 'stand', ...was, x, z, hitAt: w.time})
+        } else if (e.e === 'attacked' && e.owner === 0) { this.state.alarm = {x: e.x - this._half, z: e.z - this._half, at: this.world.time}; this.say('We are under attack!') } else if (e.e === 'outlaws') this.say('Outlaws have come out of the wilds.')
+        else if (e.e === 'destroyed' && e.owner === 0) {
+            if (!this._mine) this.say(`The ${this.nameOf(e.type)} has fallen.`)
+            this._mine = false
+        } else if (e.e === 'none') this.say(`There is no more ${e.res} near.`)
         else if (e.e === 'built') this.say(`The ${this.nameOf(e.type)} is finished.`)
+        else if (e.e === 'age') { this._agedAt = this.world.time; this.say(`The ${AGES[e.age]} age has begun.`) } else if (e.e === 'researched') this.say(`Learned: ${TECH_OF[e.tech].replace(/-technology$/, '').replace(/-/g, ' ')}.`)
         else if (e.e === 'fallow') this.say('A field lies empty: there is not enough wood to sow it.')
         else if (e.e === 'blocked') this.say('There is no way there.')
         else if (e.e === 'full') this.say(this._hall ? 'Their hands are full, and they do not know where to bring it: the Delivery rule is in scratch.' : 'Their hands are full, and there is no town centre to bring it to.')
@@ -333,14 +466,20 @@ export class Match {
     private _houseOf(u: Unit) { const t = u.order?.target; return t !== undefined && this.world.buildings.has(t) ? t : null }
     private _houses() {
         const w = this.world, h = this._half, s = this.state, q = (r: 'food' | 'wood' | 'stone') => ({buy: w.tradeQuote(0, r, true), sell: w.tradeQuote(0, r, false)})
-        s.houses = [...w.buildings.values()].map(b => {
-            const stands = this._stands.has(b.tx + ',' + b.tz)
+        const hall = this._hall, since = w.time - this._agedAt
+        s.houses = [...w.buildings.values()].filter(b => b.owner === 0).map(b => {
+            const stands = this._stands.has(b.tx + ',' + b.tz), looks = stands ? null : w.grammarParams(b)
+            // (advancing-rule 3: a new age goes through the town from the town hall outwards)
+            if (looks && looks.Age > 0 && hall && since < Math.hypot(b.x - hall.x, b.z - hall.z) * 0.14) looks.Age--
             return {
                 id: b.id, item: stands && b.type === 'house' ? 'cottage-plot' : ITEM_OF[b.type], type: b.type, x: b.x - h, z: b.z - h, wide: b.w * TILE, deep: b.h * TILE, rot: b.rot, progress: b.done ? 1 : b.progress, health: b.hp / b.maxHp, done: b.done,
-                looks: stands ? null : w.grammarParams(b), seed: b.seed, food: Math.ceil(b.food), workers: b.type === 'farm' ? w.farmers(b) : 0,
+                looks, seed: b.seed, food: Math.ceil(b.food), workers: b.type === 'farm' ? w.farmers(b) : 0, hitAt: b.hitAt, inside: b.garrison.length, holds: w.capacity(b),
             }
         })
         if (s.pickedHouse !== null && !w.buildings.has(s.pickedHouse)) { s.pickedHouse = null; s.townPicked = false }
+        const on = this._on('advancing-rule') ? w.ageStatus(0) : null
+        s.age = w.players[0].age
+        s.next = on && this._has(TECH_OF[on.tech]) ? {id: on.tech, item: TECH_OF[on.tech], needs: on.need, have: on.have, missing: on.missing.filter(t => BUILT.includes(t) && this._has(ITEM_OF[t])).map(t => this.nameOf(t))} : null
         s.room = this._on('housing-rule') ? w.players[0].popCap : null
         s.prices = {food: q('food'), wood: q('wood'), stone: q('stone')}
     }
@@ -354,11 +493,13 @@ export class Match {
             o.left = n ? Math.ceil(n.amount - 1e-6) : 0
             if (n?.type === 'deer') { o.moves = Math.hypot(n.x - n.px, n.z - n.pz) > 1e-4; o.x = n.px + (n.x - n.px) * a - h; o.z = n.pz + (n.z - n.pz) * a - h; o.angle = n.angle; o.alive = n.alive }
         }
-        const people: Person[] = []
+        const people: Person[] = [], foes: Person[] = [], sees = w.players[0].visible
         for (const u of w.units.values()) {
+            const foe = u.owner !== 0
+            if (foe && !sees[Math.floor(u.z / TILE) * w.map.w + Math.floor(u.x / TILE)]) { this._people.delete(u.id); continue }
             const x = u.px + (u.x - u.px) * a - h, z = u.pz + (u.z - u.pz) * a - h
             let p = this._people.get(u.id)
-            if (!p) this._people.set(u.id, p = {id: u.id, kind: KIND_OF(u.type), x, z, angle: u.angle, doing: 'stand', gone: 0, job: null, at: null, idle: true, carrying: null, work: null, why: ''})
+            if (!p) this._people.set(u.id, p = {id: u.id, kind: KIND_OF(u.type), x, z, angle: u.angle, doing: 'stand', gone: 0, job: null, at: null, idle: true, health: 1, hitAt: -99, since: 0, foe, age: 0, carrying: null, work: null, why: ''})
             p.gone += Math.hypot(x - p.x, z - p.z)
             p.x = x
             p.z = z
@@ -366,23 +507,33 @@ export class Match {
             const by = Math.atan2(Math.sin(u.angle - p.angle), Math.cos(u.angle - p.angle))
             p.angle += Math.max(-dt * 7, Math.min(dt * 7, by))
             const o = u.order, to = o?.kind === 'gather' ? o : o?.kind === 'drop' && u.queue[0]?.kind === 'gather' ? u.queue[0] : null, source = to && s.sources.find(q => q.id === to.target)
-            p.doing = u.anim === 'walk' || u.anim === 'carry' ? 'walk' : u.anim === 'gather' ? 'gather' : u.anim === 'build' ? 'build' : u.anim === 'attack' ? 'hunt' : u.mime ? 'mime' : 'stand'
+            p.doing = u.anim === 'walk' || u.anim === 'carry' ? 'walk' : u.anim === 'gather' ? 'gather' : u.anim === 'build' ? 'build' : u.anim === 'attack' ? u.type === 'folk' ? 'hunt' : 'fight' : u.mime ? 'mime' : 'stand'
             p.why = w.whyOf(u)
             p.job = source ? {source: source.id, what: source.what} : p.why.startsWith('sending-rule') ? 'stay' : null
             p.carrying = u.carry && whole(u.carryN) > 0 ? {what: u.carry, amount: whole(u.carryN)} : null
             p.idle = !o && u.why !== 'sending-rule.2' || !!o?.why?.startsWith('wandering')
             p.at = this._houseOf(u)
+            p.health = u.hp / w.maxHp(u)
+            p.hitAt = u.hitAt
+            p.since = s.time - u.animAt
+            p.age = w.players[u.owner].age
+            if (u.inside !== undefined) { p.idle = false; p.why = 'sheltering-rule.2'; p.doing = 'stand' }
             p.work = p.doing === 'build' ? 'build' : p.doing === 'hunt' ? 'hunt' : p.doing === 'gather' && u.gatherType ? TOOL_OF[u.gatherType] ?? null : u.mime ?? null
-            people.push(p)
+            if (foe) foes.push(p); else people.push(p)
         }
-        if (people.length < this._people.size) for (const id of [...this._people.keys()]) if (!w.units.has(id)) this._people.delete(id)
+        if (people.length + foes.length < this._people.size) for (const id of [...this._people.keys()]) if (!w.units.has(id)) this._people.delete(id)
         s.people = people
+        s.foes = foes
+        s.flying = w.projectiles.map(q => { const k = this._left / Math.max(DT, q.flight), dx = (q.tx - q.sx) / q.flight, dz = (q.tz - q.sz) / q.flight, high = q.kind === 'stone' ? 6 : 2.2; return {kind: q.kind, x: q.x - h + dx * this._left, y: q.y, z: q.z - h + dz * this._left, dx, dz, dy: (q.ty - q.sy) / q.flight + Math.cos((q.t / q.flight + k) * Math.PI) * Math.PI * high} })
         if (s.picked.some(id => !w.units.has(id))) s.picked = s.picked.filter(id => w.units.has(id))
         this._houses()
+        const waiting = (o: Building) => o.queue.filter(j => j.kind === 'unit').map(j => ({kind: KIND_OF(j.id), left: Math.max(0, j.total - j.t), of: j.total}))
         const b = this._hall, of = b && this._stands.get(b.tx + ',' + b.tz)
         s.town = b && of ? {
             x: (of.house.x0 + of.house.x1) / 2, z: (of.house.z0 + of.house.z1) / 2, wide: of.house.x1 - of.house.x0, deep: of.house.z1 - of.house.z0, turn: of.turn,
-            queue: b.queue.filter(j => j.kind === 'unit').map(j => ({kind: KIND_OF(j.id), left: Math.max(0, j.total - j.t), of: j.total})),
+            queue: waiting(b),
         } : null
+        const picked = s.pickedHouse === null ? undefined : w.buildings.get(s.pickedHouse)
+        s.queue = picked ? waiting(picked) : []
     }
 }

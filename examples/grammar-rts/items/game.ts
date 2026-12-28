@@ -7,6 +7,7 @@ import {type Fit, ITEM_OF, Match, type Source, type Standing, type What} from '.
 import type {BuildingType} from '../sim/defs.js'
 import type {Box} from '../sim/world.js'
 import {Buildings} from './buildings.js'
+import {Fight} from './fight.js'
 import {OF_GAME, ON_LAND, type Place, PLACES, ROUND, THERE, WALKERS, YARD} from './places.js'
 import {Ducks} from '../motion/hand.js'
 import {lightsIn} from '../motion/pieces.js'
@@ -90,7 +91,10 @@ export class Game {
     private _gone = new Set<number>()
     /** what is built while one plays */
     readonly town: Buildings
+    private _fight: Fight
     private _drawnAt = 0
+    /** a wall being drawn: a plate on each step of it */
+    private _line = new Object3D()
     /** their lots: the ground levelled for them, no grass on them, nothing of the first things left there */
     private _lots = new Set<number>()
     private _clears: Parameters<Field['clear']>[0] = []
@@ -103,7 +107,8 @@ export class Game {
         this.town.changed = () => { this._drawnAt = 0; _viewer.renderManager.resetShadows(); _viewer.setDirty() }
         this.town.stirred = () => _viewer.renderManager.resetShadows()
         this.town.drawn(item => this._paper(item))
-        this.root.add(this.town.root)
+        this._fight = new Fight(_table)
+        this.root.add(this.town.root, this._fight.root, this._line)
     }
 
     /** where all of a kind stand now */
@@ -198,7 +203,7 @@ export class Game {
         if (!this.root.visible || !s.people.length && !s.town?.queue.length) { this._mark(); return stirs }
         play.step(dt)
         const t = this._table, look = ['skin-colour', 'hair-colour', 'coat-fabric', 'trouser-fabric'].map(id => JSON.stringify(t.get(id).settings)).join() + t.number('villager', 'women')
-        this._folk?.draw(play, (x, z) => f.land.height(x, z), look, kind => this._paper(kind))
+        this._folk?.draw(play, (x, z) => f.land.height(x, z), look, kind => this._paper(kind === 'villager' || kind === 'scout' ? kind : 'soldier', kind))
         this._mark()
         // what is gathered up is gone
         for (const o of s.sources) if (o.left <= 0 && !this._gone.has(o.id)) {
@@ -208,6 +213,7 @@ export class Game {
             if (part) part.visible = false
         }
         this._deer(s.time)
+        this._fight.draw(play, (x, z) => f.land.height(x, z), this._viewer.scene.mainCamera as any, item => sketchesNow() && this._paper(item))
         if (now - this._drawnAt > 130) { this._drawnAt = now; this._settle(); this.town.draw(s.houses, this._viewer.scene.mainCamera as any) }
         return true
     }
@@ -265,6 +271,14 @@ export class Game {
     /** it is no hindrance to who builds: it goes where a building comes */
     private _yields(id: string) { return !GIVES[id] && this._table.get(id).of !== 'plot' }
 
+    /** a wall as it would be: each step green, or red where it cannot (null: none) */
+    line(steps: {x: number, z: number, ok: boolean}[] | null) {
+        this._line.visible = !!steps?.length
+        const l = this._line.children as Mesh[]
+        while (l.length < (steps?.length ?? 0)) { const m = new Mesh(new BoxGeometry(1.86, 1.5, 1.86).translate(0, 0.75, 0), new UnlitMaterial({transparent: true, opacity: 0.5}) as any); m.castShadow = false; m.userData.__keepShadowDef = true; this._line.add(m) }
+        l.forEach((m, k) => { const s = steps?.[k]; m.visible = !!s; if (s) { m.position.set(s.x, this._field.land.height(s.x, s.z), s.z); (m.material as unknown as UnlitMaterial).color.set(s.ok ? '#3ddc70' : '#f43f3f') } })
+    }
+
     /** a ring under each of those picked; a frame round the town centre */
     private _mark() {
         const chosen = this.play.chosen, s = this.play.state, yellow = () => new UnlitMaterial({color: '#ffd94a'}) as any
@@ -272,7 +286,7 @@ export class Game {
         this._rings.forEach((m, k) => {
             const p = chosen[k]
             m.visible = !!p
-            if (p) { m.position.set(p.x, this._field.land.height(p.x, p.z) + 0.1, p.z); m.scale.setScalar(p.kind === 'scout' ? 2.2 : 1) }
+            if (p) { m.position.set(p.x, this._field.land.height(p.x, p.z) + 0.1, p.z); m.scale.setScalar(p.kind === 'scout' || p.kind === 'rider' ? 2.2 : p.kind === 'battering-ram' || p.kind === 'stone-thrower' ? 3.6 : 1) }
         })
         const h = s.houses.find(o => o.id === s.pickedHouse), t = s.townPicked ? s.town : h ?? null
         if (t && !this._frame) { this._frame = new Object3D(); for (let k = 0; k < 4; k++) this._frame.add(new Mesh(new BoxGeometry(1, 0.05, 1), yellow())); this.root.add(this._frame) }
@@ -377,7 +391,8 @@ export class Game {
         // (numbers of a building's item: those that stand are made anew)
         const looks = JSON.stringify(Object.values(this.play.kinds).map(k => t_.get(ITEM_OF[k]).settings))
         if (looks !== this._townBy) { this._townBy = looks; this.town.forget(); if (all && !world && !bare) void this.town.prepare(this.play.kinds) }
-        this.town.root.visible = all && !world && !bare
+        this.town.root.visible = this._fight.root.visible = all && !world && !bare
+        if (!this.town.root.visible) this.line(null)
         const land = JSON.stringify([like, this._given, this._lookBy])
         if (this._land && land !== this._landBy) { this._landBy = land; this._plant() }
         this._clears = [...this._land ? this._given.flatMap(k => { const {kind, x, z} = this._land!.given[k], r = LAND[kind].clear; return r ? [{of: circle(x, z, r), about: [x, z, r + 0.2] as [number, number, number]}] : [] }) : [], ...inside.flatMap(id => { const c = this._clearing(id); return c ? this.places(id).map(p => ({of: put(c[0], p), about: [p[0], p[1], c[1]] as [number, number, number]})) : [] })]
@@ -389,7 +404,7 @@ export class Game {
                 this.root.add(p.root)
             }
             // what the game starts with has changed: it begins again
-            const t = this._table, start = JSON.stringify([...Object.keys(GIVES), 'town-centre', 'cottage-plot', 'cottage'].map(id => this.has(id) && this.places(id)).concat([this.has('sight-rule'), this.has('villager') && t.number('villager', 'count'), this.has('scout') && t.number('scout', 'count'), this.has('starting-stock-rule') && JSON.stringify(t.get('starting-stock-rule').settings), ...['tree', 'bush', 'outcrop'].map(k => t.number('gathering-rule', k)), String(this.has('pond') && this.places('pond')), ...String(this.has('cottage') && JSON.stringify(this._floor('cottage'))), JSON.stringify([...this._plots]), land] as any))
+            const t = this._table, start = JSON.stringify([...Object.keys(GIVES), 'town-centre', 'cottage-plot', 'cottage'].map(id => this.has(id) && this.places(id)).concat([this.has('sight-rule'), this.has('raiding-rule'), this.has('villager') && t.number('villager', 'count'), this.has('scout') && t.number('scout', 'count'), this.has('starting-stock-rule') && JSON.stringify(t.get('starting-stock-rule').settings), ...['tree', 'bush', 'outcrop'].map(k => t.number('gathering-rule', k)), String(this.has('pond') && this.places('pond')), ...String(this.has('cottage') && JSON.stringify(this._floor('cottage'))), JSON.stringify([...this._plots]), land] as any))
             if (start !== this._start) { this._start = start; this.begin() }
         }
         if (this._folk) this._folk.people.root.visible = all && !world && !bare

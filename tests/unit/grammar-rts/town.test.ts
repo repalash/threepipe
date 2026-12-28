@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs'
 import {describe, expect, test} from 'vitest'
 import {type Item, Table} from '../../../examples/grammar-rts/items/table.js'
 import {type Gives, made} from '../../../examples/grammar-rts/play/made.js'
-import {Match, type Source, type What} from '../../../examples/grammar-rts/play/match.js'
+import {isSoldier, Match, type Source, type What} from '../../../examples/grammar-rts/play/match.js'
 import type {BuildingType} from '../../../examples/grammar-rts/sim/defs.js'
 
 const table = new Table(JSON.parse(readFileSync(new URL('../../../examples/grammar-rts/items/items.json', import.meta.url), 'utf8')) as {items: Item[]})
@@ -11,8 +11,8 @@ const LAND: Record<Gives, [item: string, what: What, wide: number, amount: numbe
     tree: ['small-tree', 'wood', 0.9, table.number('gathering-rule', 'tree')], berry: ['berry-bush', 'food', 1.7, table.number('gathering-rule', 'bush')], stone: ['stone-outcrop', 'stone', 3.2, table.number('gathering-rule', 'outcrop')],
     ore: ['ore-outcrop', 'ore', 2.6, table.number('ore-outcrop', 'ore')], deer: ['deer', 'food', 1, table.number('deer', 'food')],
 }
-function town(kind: 'vale' | 'highlands', seed: number) {
-    const land = made({kind, seed, size: 256, towns: 1}), [x, z] = land.starts[0], p = new Match((a, b) => table.number(a, b), (a, b) => table.choice(a, b), r => r !== 'advancing-rule', 256)
+function town(kind: 'vale' | 'highlands', seed: number, raids: boolean) {
+    const land = made({kind, seed, size: 256, towns: 1}), [x, z] = land.starts[0], p = new Match((a, b) => table.number(a, b), (a, b) => table.choice(a, b), r => raids || r !== 'raiding-rule', 256)
     const sources: Omit<Source, 'id'>[] = land.given.filter(g => Math.hypot(g.x - x, g.z - z) > 18).map((g, part) => ({item: LAND[g.kind][0], what: LAND[g.kind][1], wide: LAND[g.kind][2], left: LAND[g.kind][3], index: -1, part, kind: g.kind, x: g.x, z: g.z}))
     const house = {x0: x - 7.3, z0: z - 5.7, x1: x + 7.3, z1: z + 8.4}
     p.restart({
@@ -26,17 +26,34 @@ function play(p: Match, hard: Set<number>) {
     if (/no way/.test(p.state.said)) { p.state.said = ''; for (const n of p.world.nodes.values()) if (n.noWay) hard.add(n.id) }
     const s = p.state, t = s.town!, folk = s.people.filter(q => q.kind === 'villager'), count = (k: BuildingType) => s.houses.filter(h => h.type === k).length, open = s.houses.filter(h => !h.done)
     const place = (k: BuildingType, x: number, z: number, from: number) => {
-        if (open.length || p.cannotBuild(k)) return false
+        // (the training yard first, from minute six on: the wood is kept for it)
+        if (open.length || p.cannotBuild(k) || k !== 'barracks' && s.time > 360 && !count('barracks')) return false
         for (let r = from; r < 60; r += 2) for (let a = 0; a < 6.28; a += 0.3) if (!p.fit(k, x + Math.cos(a) * r, z + Math.sin(a) * r).no) { p.pick([]); return p.build(k, x + Math.cos(a) * r, z + Math.sin(a) * r) }
         return false
     }
     const nearest = (what: What) => s.sources.filter(o => o.what === what && o.left > 0 && p.seen(o.x, o.z) && !hard.has(o.id)).sort((a, b) => Math.hypot(a.x - t.x, a.z - t.z) - Math.hypot(b.x - t.x, b.z - t.z))[0]
-    if (!p.cannot('villager') && t.queue.length < 2 && folk.length < 60) p.train('villager')
+    const saving = s.next && s.next.have >= s.next.needs && folk.length > 18 + s.age * 14
+    // soldiers: a few for each ten people, before more villagers once the first outlaws are near
+    const army = s.people.filter(q => isSoldier(q.kind)).length, foes = s.foes.length, need = 5 + folk.length / 5, guard = army < need && count('barracks') > 0 && s.time > 420
+    if (!guard && !p.cannot('villager') && t.queue.length < 2 && folk.length < 60 && !saving) p.train('villager')
     if (s.room !== null && s.room - s.people.length < 5) place('house', t.x, t.z, 18)
     const fields = s.houses.filter(h => h.type === 'farm'), berries = nearest('food')
     if (fields.length < folk.length / 3.6 && folk.length > 7) place('farm', t.x, t.z, 18)
     for (const [k, what, from] of [['lumber', 'wood', 10], ['granary', 'food', 8], ['quarry', 'stone', 12]] as const) { const o = nearest(what); if (!count(k) && folk.length > from && o) place(k, o.x, o.z, 6) }
     if (!count('market') && folk.length > 24) place('market', t.x, t.z, 18)
+    if (!count('smithy') && folk.length > 20) place('smithy', t.x, t.z, 18)
+    // where they are trained; a watchtower; and the horn when it comes to it
+    if (!count('barracks') && folk.length > 14) place('barracks', t.x, t.z, 18)
+    for (const [k, from] of [['range', 24], ['stable', 30], ['workshop', 40]] as const) if (count('barracks') && !count(k) && folk.length > from) place(k, t.x, t.z, 18)
+    if (count('tower') < 1 + s.age && folk.length > 20) place('tower', t.x, t.z, 16)
+    if (army < need && (!saving || army < 5)) for (const h of s.houses) for (const r of p.recruits(h.id)) if (isSoldier(r.kind) && !r.no && r.kind !== 'battering-ram' && s.stock.food > 200) { p.train(r.kind, h.id); break }
+    // (in for the worst of it, not for as long as one of them stands somewhere)
+    const near = s.foes.some(f => Math.hypot(f.x - t.x, f.z - t.z) < 45)
+    if (s.horn ? !near || army >= foes || s.time % 60 > 40 : near && army < foes && s.time % 60 < 10) p.sound()
+    // (together, or not at all: else they stay by the tower and the town hall)
+    if (foes > 0 && s.time % 6 < 3.1) { const f = s.foes[0], go = army >= foes; p.pick(s.people.filter(q => isSoldier(q.kind) && q.doing !== 'fight').map(q => q.id)); p.send(go ? f.x : t.x, go ? f.z : t.z - 11) }
+    // on to the next age first; what is left over goes into learning
+    for (const h of s.houses) for (const l of p.lessons(h.id)) if (!l.no && (l.id.startsWith('age') || s.stock.food > 500 && s.stock.wood > 250)) p.learn(h.id, l.id)
     for (const q of p.idle) {
         p.pick([q.id])
         const f = fields.find(h => h.done && h.workers < 2 && s.people.filter(o => o.at === h.id).length < 2), at = (w: What) => s.people.filter(o => o.job && o.job !== 'stay' && o.job.what === w).length
@@ -48,8 +65,8 @@ function play(p: Match, hard: Set<number>) {
 }
 
 describe('a town by itself', () => {
-    test.each([['vale', 7], ['vale', 3], ['highlands', 12]] as const)('%s %i: half an hour: it feeds itself, grows, builds and has something of all in store', (kind, seed) => {
-        const p = town(kind, seed), still = new Map<number, {x: number, z: number, since: number}>(), hard = new Set<number>()
+    test.each([['vale', 7, false], ['vale', 3, false], ['highlands', 12, false], ['vale', 7, true], ['vale', 3, true], ['highlands', 12, true]] as const)('%s %i, raids: %s: half an hour: it feeds itself, grows, builds and has something of all in store', (kind, seed, raids) => {
+        const p = town(kind, seed, raids), still = new Map<number, {x: number, z: number, since: number}>(), hard = new Set<number>()
         let longest = 0
         for (let k = 0; k < 18000; k++) {
             p.step(0.1)
@@ -63,11 +80,15 @@ describe('a town by itself', () => {
         }
         const s = p.state, g = p.world.players[0].stats.gathered
         expect(s.people.length).toBeGreaterThan(35)
+        expect(s.age).toBeGreaterThan(0)
+        expect(Object.keys(p.world.players[0].techs).length).toBeGreaterThan(5)
         expect(s.houses.filter(h => h.type === 'farm' && h.done && h.workers > 0).length).toBeGreaterThan(5)
         for (const r of ['food', 'wood', 'stone', 'ore'] as const) expect(g[r], r).toBeGreaterThan(200)
         // fields and herds bring in more than all it needs
         expect(s.stock.food).toBeGreaterThan(300)
         expect(longest).toBeLessThan(20)
+        // the outlaws came and were beaten
+        if (raids) expect([p.world.players[0].stats.killed > 8, s.foes.length]).toEqual([true, 0])
         expect(s.houses.every(h => h.done || h.progress > 0 || s.time < 1800)).toBe(true)
     }, 60_000)
 })

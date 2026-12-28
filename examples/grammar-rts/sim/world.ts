@@ -38,7 +38,7 @@ export interface Box {x0: number, z0: number, x1: number, z1: number}
 /** How a page's own buildings stand on their ground */
 export interface Shapes {
     /** what of a building's lot one cannot walk through (its house, its fence); without it: all of the lot */
-    solid?(b: Building): Box[]
+    solid?(b: Building): Box[] | undefined
     /** its house: what one builds at, and delivers to; without it: all of the lot */
     house?(b: Building): Box
     /** where those it trains come out; without it: beside the lot */
@@ -168,6 +168,8 @@ export interface Unit {
     until?: number
     mime?: string
     turn?: number
+    /** on its way out of a place shut in by trees */
+    squeezes?: boolean
 }
 
 export interface Job {kind: 'unit' | 'tech', id: string, t: number, total: number}
@@ -451,7 +453,7 @@ export class World {
         }
         if (this.shapes.shut) for (let z = 0, k = 0; z < this.grid.h; z++) for (let x = 0; x < this.grid.w; x++, k++) if (this.shapes.shut((x + 0.5) * this._cell, (z + 0.5) * this._cell)) this.grid.block[k] |= BLOCK_TERRAIN
         options.players.forEach((p, i) => this.players.push(this._newPlayer(i, p)))
-        if (options.outlaws !== false && options.players.length > 1) {
+        if (options.outlaws !== false && (options.players.length > 1 || own.life)) {
             const o = this._newPlayer(options.players.length, {name: 'Outlaws of the Fen', folk: 'fell', colour: 7, team: -1})
             o.neutral = true
             this.players.push(o)
@@ -1244,9 +1246,11 @@ export class World {
         if (!o) return u.why ?? ''
         if (o.kind === 'drop' && !this.life?.on('delivery-rule')) return ''
         const t = o.target !== undefined ? this.entities.get(o.target) : undefined
+        if (o.kind === 'garrison') return 'sheltering-rule.1'
+        if (o.kind === 'attack' && t?.kind !== 'node') return 'fighting-rule.1'
         if (o.kind === 'build') return t?.kind === 'building' && t.done ? 'repairing-rule.1' : 'building-rule.2'
         if (t?.kind === 'node' && t.type === 'deer') return o.kind === 'attack' ? 'hunting-rule.1' : 'hunting-rule.2'
-        if (t?.kind === 'building' && t.type === 'farm') return u.anim === 'gather' ? 'farming-rule.2' : 'farming-rule.1'
+        if (t?.kind === 'building' && t.type === 'farm') return u.anim === 'gather' || this._onLot(u, t) ? 'farming-rule.2' : 'farming-rule.1'
         if (o.kind === 'gather' && u.anim === 'gather') return 'gathering-rule.2'
         return o.why ?? (o.kind === 'gather' ? 'gathering-rule.1' : o.kind === 'drop' ? 'delivery-rule.1' : o.kind === 'move' ? 'sending-rule.1' : '')
     }
@@ -1352,7 +1356,7 @@ export class World {
         if (b.type === 'farm') {
             if (b.ripen < 1) b.ripen = Math.min(1, b.ripen + DT / 25)
         }
-        const atk = this.numbers.BUILDINGS[b.type].attack
+        const atk = this.life && !this.life.on('fighting-rule') ? undefined : this.numbers.BUILDINGS[b.type].attack
         if (atk) {
             b.cooldown -= DT
             if (b.cooldown <= 0) {
@@ -1502,6 +1506,7 @@ export class World {
         if (this.life) { if (u.type === 'folk') return this._wander(u); if (u.type === 'pathfinder') return this._patrol(u) }
         if (u.type === 'folk') return
         if ((this.tick + u.id) % 5 !== 0) return
+        if (this.life && !this.life.on('fighting-rule')) return
         const d = this.numbers.UNITS[u.type]
         const t = d.siegeOnly ? this.nearestEnemyBuilding(u.owner, u.x, u.z, this.sightOf(u)) : this.nearestEnemy(u.owner, u.x, u.z, this.sightOf(u), false)
         if (t) this._setOrder(u, {kind: 'attack', target: t.id})
@@ -1570,6 +1575,11 @@ export class World {
             const r = this.grid.find(sx, sz, x0, z0, x1, z1, u.owner, rect ? reach : 0, (u.type === 'folk' ? 6000 : 9000) * this._fine * this._fine)
             // (in a thicket whose trees close every square about it: out of there first)
             if (!r && this.life && !this._free(u.x, u.z, u.owner)) { this._unstick(u); u.wantPath = true; return false }
+            // (or in a small clearing with trees all round it: between two of them, to where there is a way)
+            if (this.life && (!r || r.partial && this.grid.expanded < 90)) {
+                const out = this._wayOut(u, x0, z0, x1, z1, rect ? reach : 0)
+                if (out) { u.path = out; u.pathI = 0; u.stuckT = 0; u.stuckX = u.x; u.stuckZ = u.z; u.squeezes = true; return false }
+            }
             if (!r) { u.path = []; u.pathI = 0; return true }
             let end: [number, number] | undefined = rect ? undefined : [gx, gz]
             if (rect && !r.partial) {
@@ -1585,14 +1595,14 @@ export class World {
             u.stuckX = u.x; u.stuckZ = u.z
         }
         const path = u.path
-        if (u.pathI * 2 >= path.length) return true
+        if (u.pathI * 2 >= path.length) { if (u.squeezes) { u.squeezes = false; u.wantPath = true; return false } return true }
         const tx = path[u.pathI * 2], tz = path[u.pathI * 2 + 1]
         const dx = tx - u.x, dz = tz - u.z, d = Math.hypot(dx, dz)
         const step = this.speedOf(u) * DT
         if (d <= step) {
             u.x = tx; u.z = tz
             u.pathI++
-            if (u.pathI * 2 >= path.length) return true
+            if (u.pathI * 2 >= path.length && !u.squeezes) return true
         } else {
             u.x += dx / d * step
             u.z += dz / d * step
@@ -1615,6 +1625,19 @@ export class World {
         return false
     }
 
+    /** the nearest square from which one can get to a place, for someone shut in (metres; null: there is none near) */
+    private _wayOut(u: Unit, x0: number, z0: number, x1: number, z1: number, reach: number): [number, number] | null {
+        const c = this._cell, sx = Math.floor(u.x / c), sz = Math.floor(u.z / c)
+        let tries = 0
+        for (let r = 2; r <= 9 && tries < 14; r++) for (let k = 0; k < 16 && tries < 14; k++) {
+            const a = k / 16 * Math.PI * 2, x = sx + Math.round(Math.cos(a) * r), z = sz + Math.round(Math.sin(a) * r)
+            if (!this.grid.passable(x, z, u.owner)) continue
+            tries++
+            const f = this.grid.find(x, z, x0, z0, x1, z1, u.owner, reach, 24000)
+            if (f && (!f.partial || this.grid.expanded > 2000)) return [(x + 0.5) * c, (z + 0.5) * c]
+        }
+        return null
+    }
     /** Units push apart a little (not into solid tiles) */
     /** How many a building shelters */
     capacity(b: Building) {
@@ -1939,6 +1962,20 @@ export class World {
                     return this._next(u)
                 }
             }
+            // (with `Life`: among the grain, and from place to place in their half of it)
+            if (this.life) {
+                const k = u.slot && u.slot[0] < t.x ? 0 : u.slot ? 1 : workers
+                if (!u.slot || this.tick >= (u.until ?? 0) && u.anim === 'gather') {
+                    u.slot = [t.x + (k % 2 ? 1 : -1) * (1 + this.rng.next() * Math.max(0, t.w * TILE / 2 - 2.4)), t.z + (this.rng.next() - 0.5) * Math.max(0, t.h * TILE - 3)]
+                    u.wantPath = true
+                    u.until = this.tick + 70 + this.rng.int(50)
+                }
+                if (Math.hypot(u.x - u.slot[0], u.z - u.slot[1]) > 0.35 && !this._walk(u, u.slot[0], u.slot[1])) return
+                u.path = null
+                if (this._onLot(u, t)) this._work(u, t, 'farm', res, Math.min(t.food, this.gatherRate(u.owner, 'farm') * DT))
+                else { u.slot = undefined; if (++u.stuckN > 4) return this._next(u) }
+                return
+            }
             const inside = u.x > t.tx * TILE + 0.6 && u.x < (t.tx + t.w) * TILE - 0.6 && u.z > t.tz * TILE + 0.6 && u.z < (t.tz + t.h) * TILE - 0.6
             if (!inside) {
                 if (!u.slot) {
@@ -1982,6 +2019,9 @@ export class World {
         if (t.type === 'tree' && t.alive) { t.alive = false; this.events.push({e: 'fell', id: t.id}) }
         this._work(u, t, t.type, res, Math.min(t.amount, this.gatherRate(u.owner, t.type) * DT))
     }
+
+    /** it stands on a building's lot */
+    private _onLot(u: Unit, b: Building) { return u.x > b.tx * TILE && u.x < (b.tx + b.w) * TILE && u.z > b.tz * TILE && u.z < (b.tz + b.h) * TILE }
 
     private _work(u: Unit, t: ResourceNode | Building, what: NodeType | 'farm', res: Res, amount: number) {
         // (no more than fits in the hands; the older game takes a little too much)
@@ -2332,11 +2372,26 @@ export class World {
     }
 
     /** Every six minutes from the tenth a band of outlaws comes out of the wilds at the edge farthest from every town, for the nearest outlying work (bigger as the game goes on) */
+    /** the wall or gate of a player on a tile */
+    private _wallAt(p: number, i: number): Building | undefined { const b = this.buildings.get(this.occupied[i]); return b && b.owner === p && b.type === 'wall' ? b : undefined }
+    /** `f` as if a player's own walls on these tiles were not there: a gate goes into a wall */
+    without<T>(p: number, tiles: number[], f: () => T): T {
+        const was = tiles.filter(i => this._wallAt(p, i)).map(i => [i, this.occupied[i]] as const)
+        for (const [i] of was) this.occupied[i] = 0
+        const r = f()
+        for (const [i, id] of was) this.occupied[i] = id
+        return r
+    }
+    /** the walls on these tiles, by their ids */
+    wallsOn(p: number, tiles: number[]): number[] { return tiles.flatMap(i => this._wallAt(p, i)?.id ?? []) }
+
     private _outlawBands() {
         const o = this.outlaws
         if (!o) return
         const t = this.time
-        if (t < 600 || this.tick % (TICK_RATE * 5) !== 0) return
+        // (when the first come, and how long until the next: `Life` may say)
+        const first = (this.life?.num('raiding-rule', 'first') ?? 10) * 60, every = (this.life?.num('raiding-rule', 'every') ?? 6) * 60
+        if (t < first || this.tick % (TICK_RATE * 5) !== 0) return
         // their bands at work: those idle go for the nearest settlement building they can see or know
         for (const u of this.units.values()) {
             if (u.owner !== o.id || u.order) continue
@@ -2348,8 +2403,7 @@ export class World {
             }
             if (best) this._give(u, {kind: 'move', x: best.x, z: best.z, attackMove: true}, false)
         }
-        const every = 360
-        if (Math.floor((t - 600) / every) === Math.floor((t - 605) / every) && t > 605) return
+        if (Math.floor((t - first) / every) === Math.floor((t - first - 5) / every) && t > first + 5) return
         // the edge point farthest from every hall
         const halls = [...this.buildings.values()].filter(b => b.type === 'hall')
         if (!halls.length) return
@@ -2364,8 +2418,8 @@ export class World {
             if (d > sd) { sd = d; spot = at }
         }
         if (!spot) return
-        const n = Math.min(8, 2 + Math.floor((t - 600) / 480))
-        const types: UnitType[] = t > 1500 ? ['hewer', 'yewbow', 'outrider'] : t > 900 ? ['hewer', 'yewbow'] : ['hewer']
+        const n = Math.min(8, 2 + Math.floor((t - first) / 480))
+        const types: UnitType[] = t > first + 900 ? ['hewer', 'yewbow', 'outrider'] : t > first + 300 ? ['hewer', 'yewbow'] : ['hewer']
         for (let i = 0; i < n; i++) this.spawnUnit(o.id, types[i % types.length], spot[0] + (i % 3) * 1.5, spot[1] + Math.floor(i / 3) * 1.5)
         this.events.push({e: 'outlaws', x: spot[0], z: spot[1], n})
     }

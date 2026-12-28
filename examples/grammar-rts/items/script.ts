@@ -23,7 +23,7 @@ import {seenBox} from './names.js'
 import {Weather} from './weather.js'
 import {Orbit} from './orbit.js'
 import {hold, plotLike, preview, type Shown, spot} from './preview.js'
-import {BUILT, type Fit, ITEM_OF} from '../play/match.js'
+import {BUILT, type Fit, isSoldier, ITEM_OF} from '../play/match.js'
 import type {BuildingType} from '../sim/defs.js'
 import {faceRot} from '../sim/world.js'
 import {readJson, writeJson} from '../storage.js'
@@ -126,7 +126,7 @@ async function init() {
         view: () => ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).flatMap(([a, b]) => { const p = field.under(a, b) ?? field.under(a, b * 0.4); return p ? [[p.x, p.z] as [number, number]] : [] }),
         look: (x, z) => { controls.touched = true; controls.flyTo({x, z}) },
         restart: () => { chooseSite(null); game.begin() },
-        place: type => chooseSite(type), placing: () => site && {type: site.type, fit: site.fit}, turn: () => turnSite(), here: () => buildHere(),
+        place: type => chooseSite(type), placing: () => site && {type: site.type, fit: site.fit}, turn: () => turnSite(), here: () => buildHere(), soldiers: () => { const p = game.play; p.pick(p.state.people.filter(u => isSoldier(u.kind)).map(u => u.id)) },
         on: rule => game.has(rule), seen: (x, z) => game.play.seen(x, z), playerColour: () => table.colour('coat-fabric', 'player'),
     })
     el('stage').append(face.root)
@@ -361,14 +361,17 @@ async function init() {
         const h = (x: number, z: number) => field.land.height(x, z), near = (x: number, z: number, up: number) => { const [ax, ay] = dots(x, h(x, z), z), [bx, by] = dots(x, h(x, z) + up, z), dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((cx - ax) * dx + (cy - ay) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(cx - ax - dx * t, cy - ay - dy * t) }
         const done = () => { face.draw(); viewer.setDirty() }
         if (!game.has('picking-rule')) { play.say('A tap does nothing yet: the Picking rule is in scratch.'); done(); return }
-        const reach = table.number('picking-rule', 'reach'), who = s.people.map(p => ({p, d: near(p.x, p.z, p.kind === 'scout' ? 2.5 : 1.7)})).filter(u => u.d < reach).sort((a, b) => a.d - b.d)[0]?.p
+        const reach = table.number('picking-rule', 'reach'), tall = (k: string) => k === 'scout' || k === 'rider' || k === 'stone-thrower' ? 2.5 : 1.7, who = s.people.filter(p => p.why !== 'sheltering-rule.2').map(p => ({p, d: near(p.x, p.z, tall(p.kind))})).filter(u => u.d < reach).sort((a, b) => a.d - b.d)[0]?.p
         const ground = field.under((cx - c.left) / c.width * 2 - 1, 1 - (cy - c.top) / c.height * 2)
+        // (a foe, with soldiers picked, before anyone else)
+        const foe = s.foes.map(p => ({p, d: near(p.x, p.z, tall(p.kind))})).filter(u => u.d < reach).sort((a, b) => a.d - b.d)[0]?.p
+        if (foe && play.chosen.some(p => isSoldier(p.kind))) { play.attack(foe.id); done(); return }
         // (something to gather, with villagers picked, before the one who stands beside it)
         const give = s.sources.filter(o => o.left > 0).map(o => ({o, d: Math.min(near(o.x, o.z, o.what === 'wood' ? 4 : 1), ground && Math.hypot(ground.x - o.x, ground.z - o.z) < o.wide / 2 + 0.5 ? 0 : Infinity)})).filter(u => u.d < Math.max(20, reach * 0.8)).sort((a, b) => a.d - b.d)[0]
         if (who && !(play.chosen.length && give && give.d < near(who.x, who.z, 1.7))) {
             const again = last.id === who.id && performance.now() - last.t < 450
             last = {id: who.id, t: performance.now()}
-            if (again && who.kind === 'villager') play.pick(s.people.filter(p => { const [x, y] = dots(p.x, h(p.x, p.z) + 1, p.z); return p.kind === 'villager' && x > c.left && x < c.right && y > c.top && y < c.bottom }).map(p => p.id))
+            if (again && who.kind !== 'scout') play.pick(s.people.filter(p => { const [x, y] = dots(p.x, h(p.x, p.z) + 1, p.z); return p.kind === who.kind && x > c.left && x < c.right && y > c.top && y < c.bottom }).map(p => p.id))
             else play.pick([who.id])
             done()
             return
@@ -385,27 +388,47 @@ async function init() {
     // ── a building chosen: where it goes. With a mouse it goes along and a click builds it; a finger puts it somewhere, a button builds
     let site: {type: BuildingType, x: number, z: number, rot: number, turned: boolean, fit: Fit} | null = null
     const siteAt = (x: number, z: number) => {
-        if (!site) return
-        const t = game.play.state.town, rot = site.turned || !t ? site.rot : faceRot(x, z, t.x, t.z)
+        if (!site || site.type === 'wall') return
+        const t = game.play.state.town, along = site.type === 'gate' ? game.play.gateAlong(x, z) : null, rot = site.turned || !t ? site.rot : along ?? faceRot(x, z, t.x, t.z)
         Object.assign(site, {x, z, rot, fit: game.play.fit(site.type, x, z, rot)})
         game.site(site.type, site.fit, rot)
         viewer.renderManager.resetShadows()
         viewer.setDirty()
     }
     const chooseSite = (type: BuildingType | null) => {
+        controls.on = type !== 'wall' && !orbit.on
+        points = []
+        game.line(null)
+        if (type === 'wall') { game.site(null); site = {type, x: 0, z: 0, rot: 0, turned: false, fit: {x: 0, z: 0, wide: 2, deep: 2, no: game.play.cannotBuild('wall')}}; return }
         site = type && {type, x: 0, z: 0, rot: 0, turned: false, fit: {x: 0, z: 0, wide: 0, deep: 0, no: null}}
         if (site) siteAt(controls.goal.x, controls.goal.z)
         else { game.site(null); viewer.renderManager.resetShadows(); viewer.setDirty() }
     }
     const turnSite = () => { if (site) { site.turned = true; site.rot = (site.rot + 1) % 4; siteAt(site.x, site.z) } }
     const buildHere = (more = false) => { if (site && game.play.build(site.type, site.x, site.z, site.rot)) { if (more) siteAt(site.x, site.z); else chooseSite(null) } face.draw() }
+    // (a wall: drawn with the finger or the mouse held down; let go, it is begun)
+    let points: [x: number, z: number][] = []
+    const drawTo = (e: PointerEvent) => {
+        const p = groundAt(e), end = points.at(-1)
+        if (!site || !p || end && Math.hypot(p.x - end[0], p.z - end[1]) < 1.2) return
+        points.push([p.x, p.z])
+        const w = game.play.wall(points)
+        site.fit = {...site.fit, no: w.no}
+        game.line(w.steps)
+        viewer.setDirty()
+        face.draw()
+    }
+    canvas.addEventListener('pointerdown', e => { if (site?.type !== 'wall' || !e.isPrimary) return; points = []; canvas.setPointerCapture(e.pointerId); drawTo(e) })
+    canvas.addEventListener('pointermove', e => { if (site?.type === 'wall' && points.length && e.isPrimary) drawTo(e) })
+    canvas.addEventListener('pointerup', e => { if (site?.type !== 'wall' || !points.length || !e.isPrimary) return; const ok = game.play.buildWall(points); points = []; game.line(null); if (ok) chooseSite(null); else site.fit.no = null; face.draw() })
+    canvas.addEventListener('pointercancel', () => { if (site?.type !== 'wall') return; points = []; site.fit.no = null; game.line(null); viewer.setDirty(); face.draw() })
     const groundAt = (e: PointerEvent) => { const c = canvas.getBoundingClientRect(); return field.under((e.clientX - c.left) / c.width * 2 - 1, 1 - (e.clientY - c.top) / c.height * 2) }
-    canvas.addEventListener('pointermove', e => { if (!site || e.pointerType !== 'mouse' || e.buttons) return; const p = groundAt(e); if (p) { siteAt(p.x, p.z); face.draw() } })
+    canvas.addEventListener('pointermove', e => { if (!site || site.type === 'wall' || e.pointerType !== 'mouse' || e.buttons) return; const p = groundAt(e); if (p) { siteAt(p.x, p.z); face.draw() } })
     addEventListener('keydown', e => { if (!site || (e.target as HTMLElement).matches('textarea, input, select')) return; if (e.key === 'Escape') chooseSite(null); else if (e.key.toLowerCase() === 'r') turnSite(); else return; face.draw() })
     let press = {x: 0, y: 0}
     canvas.addEventListener('pointerdown', e => { press = {x: e.clientX, y: e.clientY} })
     canvas.addEventListener('pointerup', e => {
-        if (!inGame || Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) return
+        if (!inGame || site?.type === 'wall' || Math.hypot(e.clientX - press.x, e.clientY - press.y) > 8) return
         if (site) { const p = groundAt(e); if (p) { siteAt(p.x, p.z); if (e.pointerType === 'mouse') buildHere(e.shiftKey); else face.draw() } return }
         if (placing === null) { tapped(e.clientX, e.clientY); return }
         const c = canvas.getBoundingClientRect(), p = field.under((e.clientX - c.left) / c.width * 2 - 1, 1 - (e.clientY - c.top) / c.height * 2), half = field.land.like.size / 2 - 2
