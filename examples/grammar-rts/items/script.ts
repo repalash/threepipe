@@ -26,6 +26,8 @@ import {seenBox} from './names.js'
 import {meant} from './pick.js'
 import {Sandbox} from './sandbox.js'
 import {Weather} from './weather.js'
+import {gardenSoon} from '../board/garden.js'
+import {kitSoon} from '../looklab/hall.js'
 import {Orbit} from './orbit.js'
 import {hold, plotLike, preview, type Shown, spot} from './preview.js'
 import {AGE_ITEMS, BUILT, type Fit, isSoldier, ITEM_OF} from '../play/match.js'
@@ -45,7 +47,7 @@ async function init() {
     const store = new Store(), status = (s: string) => { el('status').textContent = s }, notes = new Notes(store, status)
     // (?play=1: the game by itself, as made, with what was out of scratch when it was published: tools/play-list.mjs)
     const played: Set<string> | null = q.has('play') ? new Set(await fetch(new URL('./play.json', import.meta.url).href).then(async r => r.json())) : null
-    if (played) { q.set('item', 'gablecrown'); q.set('view', 'game'); document.body.classList.add('bare', 'played') }
+    if (played) { q.set('item', 'gablecrown'); q.set('view', 'game'); document.body.classList.add('bare', 'played'); kitSoon(); gardenSoon() }
     const [made, table] = await Promise.all([makeViewer(canvas, phone, phone ? 12 : 24), loadTable(), notes.load().catch(() => notes)]), {viewer} = made
     const items = [...table.items.values()], order = Object.keys(KINDS)
     items.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || table.level(a.id) - table.level(b.id))

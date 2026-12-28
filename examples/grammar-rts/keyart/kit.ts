@@ -41,10 +41,10 @@ export function placeMatrix(b: Building, lx = 0, lz = 0): Matrix4 {
 
 export interface KitResult {object: Object3D, yards: Object3D, obstacles: Obstacle[], replaced: Set<number>, extras: any}
 
-export async function buildKit(world: World, buildings: Building[], farms: Building[] = []): Promise<KitResult> {
-    const mod = await import(/* @vite-ignore */ KIT + 'building.js')
+/** `bare`: only its yards and what is in the way, no house (nothing of the kit is loaded) */
+export async function buildKit(world: World, buildings: Building[], farms: Building[] = [], bare = false): Promise<KitResult> {
     const placements = buildings.map((b, i) => kitParams(world, b, i)).filter((p): p is KitPlacement => !!p)
-    const {object, extras} = await mod.generateBatch({
+    const {object, extras} = bare ? {object: new Object3D(), extras: null} : await (await import(/* @vite-ignore */ KIT + 'building.js')).generateBatch({
         provided: {threepipe: T}, mobile: false,
         buildings: placements.map(p => ({params: p.params, seed: p.seed, matrix: placeMatrix(p.b, 0, p.back)})),
     })

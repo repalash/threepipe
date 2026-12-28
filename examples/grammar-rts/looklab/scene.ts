@@ -80,7 +80,8 @@ export interface Lab {
     triangles: number
 }
 
-export async function buildScene(phone: boolean): Promise<Lab> {
+/** `house`: its cottage too (22 MB of photos); without it all else is the same */
+export async function buildScene(phone: boolean, house = true): Promise<Lab> {
     const root = new Object3D(), world = patch(), m = world.map, rand = random(11)
     root.name = 'Look lab'
     const image = async(url: string, repeat: number) => {
@@ -142,7 +143,7 @@ export async function buildScene(phone: boolean): Promise<Lab> {
 
     // ── the cottage: the kit, as the key art loads it (the lab has its own fence and path, made to be seen close)
     const home = {id: 6, kind: 'building', type: 'house', owner: 0, tx: 9, tz: 9, w: 7, h: 7, rot: 0, x: HOME.x, z: HOME.z, y: 0, done: true} as unknown as Building
-    const kit = await buildKit(world, [home])
+    const kit = await buildKit(world, [home], [], !house)
     root.add(kit.object)
     const surfaces: Record<string, Surface> = {
         lime: {kind: KIND.plaster, clean: '#f3e6cc'}, thatch: {kind: KIND.thatch}, oak: {kind: KIND.painted, clean: '#ae8062'},

@@ -547,7 +547,7 @@ export class Game {
     private _plant() {
         const m = this._land
         if (!m || !this._woods) return
-        const land = this._field.land, all: Still[] = this._given.filter(k => this._wild.get(k) === undefined || this._looks.has(this._wild.get(k)!.look)).flatMap(k => { const g = m.given[k]; return g.kind === 'deer' ? [] : [{id: k, look: this._wild.get(k)?.look ?? g.kind + '.' + g.shape, x: g.x, z: g.z, y: land.height(g.x, g.z), size: this._wild.get(k)?.size ?? g.size, turn: g.turn}] })
+        const land = this._field.land, all: Still[] = this._given.filter(k => m.given[k].kind === 'deer' || this._looks.has(this._wild.get(k)?.look ?? m.given[k].kind + '.' + m.given[k].shape)).flatMap(k => { const g = m.given[k]; return g.kind === 'deer' ? [] : [{id: k, look: this._wild.get(k)?.look ?? g.kind + '.' + g.shape, x: g.x, z: g.z, y: land.height(g.x, g.z), size: this._wild.get(k)?.size ?? g.size, turn: g.turn}] })
         this._woods.fill(all)
         this._field.wooded(all.filter(a => a.look.startsWith('tree')).map(a => [a.x, a.z, ((this._looks.get(a.look) as {wide?: number}).wide ?? 3) * 0.5 * a.size] as [number, number, number]))
     }
@@ -562,6 +562,7 @@ export class Game {
 
     /** The field and its things by the stages, as they are now; `all` false: the field by itself, whatever its parts' stages; `world`: without what is the game's own */
     async sync(all: boolean, world = false, bare = false) {
+        let woods: Promise<void> | null = null
         const me = ++this._turn, f = this._field, t_ = this._table, like = all && (bare || this.has('made-map')) ? this._madeLike() : null
         this._bare = bare
         this._still = bare || world
@@ -597,8 +598,8 @@ export class Game {
                 this._given = this._mine.stands
             } else this._first.stands = [...this._given]
             const need = new Set(this._given.flatMap(k => { const g = this._land!.given[k]; return g.kind === 'deer' ? [] : [this._wild.get(k)?.look ?? g.kind + '.' + g.shape] }))
-            await Promise.all([...need].filter(k => !this._looks.has(k)).map(async k => { const [kind, which] = k.split('.'); this._looks.set(k, WILD.includes(which) ? await speciesLook(pageViewer(), speciesOf(t_, which)) : await lookOf(t_, kind, Number(which))) }))
-            if (me !== this._turn) return
+            // (what is to stand comes meanwhile; the woods as soon as all their kinds are there)
+            woods = Promise.all([...need].filter(k => !this._looks.has(k)).map(async k => { const [kind, which] = k.split('.'); this._looks.set(k, WILD.includes(which) ? await speciesLook(pageViewer(), speciesOf(t_, which)) : await lookOf(t_, kind, Number(which))) })).then(() => { if (me === this._turn) this._plant() })
             if (!this._woods) { this._woods = new Woods(this._looks); this._woods.fell = (x, y, z, long) => this.town.dust.ring(x, y, z, long * 0.5, long * 0.5, 0, 0.7, '#dcd9ae'); this._herd = new Herd(); this.root.add(this._woods.root, this._herd.root) }
         }
         if (this._woods) this._woods.root.visible = this._herd!.root.visible = !!this._land
@@ -624,7 +625,7 @@ export class Game {
         }
         if (this._folk) this._folk.people.root.visible = all && !world && !bare
         // each as soon as it is there, all of them at once; the kinds of buildings only then
-        await Promise.all(inside.map(async id => this._stand(id, me)))
+        await Promise.all([woods, ...inside.map(async id => this._stand(id, me))])
         if (me !== this._turn) return
         await this.show()
         this.root.updateMatrixWorld(true)

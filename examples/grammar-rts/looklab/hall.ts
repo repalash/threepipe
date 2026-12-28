@@ -29,6 +29,9 @@ const SURFACES: Record<string, Surface> = {
 /** the kit's materials are one set for all that it builds: dressed once */
 const dressed = new WeakSet<object>()
 
+/** The kit and its photos, asked for before the first house is: they come while the page does other things */
+export const kitSoon = () => { void import(/* @vite-ignore */ KIT + 'building.js').then(async kit => kit.generateBatch({provided: {threepipe: T}, mobile: true, buildings: []})).catch(() => { /* (nothing was to be built; what fails is said when a house is) */ }) }
+
 /** A house by the building kit's grammar, dressed as the cottage scene is (looklab/scene.ts); its door to -z, about 0, 0 */
 export async function house(like: HouseLike): Promise<Object3D> {
     const {seed, ...params} = like, kit = await import(/* @vite-ignore */ KIT + 'building.js')

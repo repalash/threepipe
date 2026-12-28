@@ -15,13 +15,18 @@ export const GARDEN: [name: string, cut: Cut, w: number, d: number, h: number][]
 /** the cottage's lot, to its fence */
 export const LOT = 13.8
 
-let lab: ReturnType<typeof buildScene> | undefined
-const made = () => lab ??= buildScene(matchMedia('(pointer: coarse)').matches).then(l => {
+// (the garden's things and materials are there without waiting for the house: the game asks for no more)
+const labs: {whole?: ReturnType<typeof buildScene>, garden?: ReturnType<typeof buildScene>} = {}
+const made = (house = false) => labs.whole ?? (house ? labs.whole = lab(true) : labs.garden ??= lab(false))
+const lab = async(house: boolean) => buildScene(matchMedia('(pointer: coarse)').matches, house).then(l => {
     l.density(1)
     l.clothes(1)
     l.root.updateMatrixWorld(true)
     return l
 })
+
+/** the garden, asked for before anything of it is */
+export const gardenSoon = () => { void made().catch(() => { /* (said when something of it is needed) */ }) }
 
 /** the triangles of a mesh whose middle is within the cut, about (cx, cz) */
 function cutOut(mesh: Mesh, [x0, x1, z0, z1, y0 = -9]: Cut, cx: number, cz: number): Mesh | null {
@@ -50,13 +55,14 @@ export async function sceneMaterial(name: string): Promise<Material | undefined>
     let found: Material | undefined
     const look = (c: Object3D) => { const m = (c as Mesh).material as Material | undefined; if (m && (m.name === name || !found && c.name.toLowerCase() === name.toLowerCase())) found = m }
     ;(await made()).root.traverse(look)
+    if (!found) (await made(true)).root.traverse(look)
     moved.forEach(look)
     return found
 }
 
 /** The cottage with all of its garden (its house, the batched meshes, is moved out of the scene: once a page) */
 export async function cottage(): Promise<Object3D> {
-    const {root} = await made(), out = new Object3D(), h = LOT / 2 - 0.1
+    const {root} = await made(true), out = new Object3D(), h = LOT / 2 - 0.1
     const house: Mesh[] = []
     root.traverseVisible(c => {
         const m = c as Mesh
