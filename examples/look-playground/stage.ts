@@ -170,7 +170,7 @@ export class Stage {
     private _row(name: string, joint: string, shared: BufferGeometry, plant = false): Row {
         const key = name + '/' + joint, old = this._rows.get(key)
         if (old && old.n < old.mesh.instanceMatrix.count) return old
-        const room = old ? old.mesh.instanceMatrix.count * 2 : 16
+        const room = old ? old.mesh.instanceMatrix.count * 2 : 64
         // the points are shared by all; what differs a thing is this mesh's own
         const g = new BufferGeometry()
         for (const [k, v] of Object.entries(shared.attributes)) g.setAttribute(k, v)

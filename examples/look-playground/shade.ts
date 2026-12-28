@@ -342,6 +342,8 @@ if (lookToon.x > 0.0) {
 export function lookMaterial(plant = false) {
     const m = new PhysicalMaterial({color: 0xffffff, ...plant ? {side: DoubleSide, shadowSide: DoubleSide} : {}})
     m.name = plant ? 'look-plant' : 'look'
+    // (all things share it: without this, one mesh that goes takes the compiled shader with it, and the next picture waits)
+    m.userData.disposeOnIdle = false
     m.registerMaterialExtensions([{
         extraUniforms: U,
         extraDefines: plant ? {['LOOK_PLANT']: 1} : {},
