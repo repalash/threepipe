@@ -13,7 +13,7 @@ import {cliffLike, Cliffs} from './cliffs.js'
 import {Crops, FEET} from './crop.js'
 import {Dry, DRY} from './dry.js'
 import {type Change, Land, landLike, SAND_AT} from './land.js'
-import {fording, type River} from '../play/big.js'
+import type {River} from '../play/big.js'
 import {Ground} from '../sim/map.js'
 import {type MadeLike, sizeOf} from '../play/made.js'
 import {Crags, crags} from './crags.js'
@@ -22,7 +22,7 @@ import {levelled, Road, terrace, wallOf} from './roads.js'
 import {edged, Flowers, MEADOW, type Meadow, meadowMap, meadowTexture} from './meadow.js'
 import {growing, Undergrowth} from './undergrowth.js'
 import {GroundState, type Stroke, TICK, type Tool} from './state.js'
-import {carve, course, rocks, Streams} from './stream.js'
+import {carve, course, riverCourse, rocks, Streams} from './stream.js'
 import {type Coast, inland, sandLike, sea} from './sands.js'
 import {pondLike, waterMaterial, waterUniforms} from './water.js'
 
@@ -279,17 +279,16 @@ export class Field {
     /** the Big land's rivers: dug as streams are, wider the further they have come, shallow at their fords */
     private _rivers(all: River[]) {
         // (each by the land as it lies: then where one runs into another both stand as high)
-        const runs = all.flatMap(r => { const c = course(r.at, r.wide[1], (x, z) => this.land.height(x, z)); return c ? [{c, r}] : [] })
+        const runs = all.flatMap(r => { const c = riverCourse(r, (x, z) => this.land.height(x, z)); return c ? [{c, r}] : [] })
+        const beds = []
         for (const {c, r} of runs) {
-            c.head = r.wide[0] / r.wide[1]
-            const from = Math.hypot(c.points[0].x - r.at[0], c.points[0].z - r.at[1]) < 3
-            c.shallow = Float32Array.from(c.points, (_, k) => fording(r, (from ? k : c.points.length - k) / c.points.length * r.long))
-            for (const p of c.points) p.level = Math.max(p.level, 0.02)
             const stones = rocks(c)
             carve(c, this.state, stones)
             this.state.settle()
-            this.streams.add(c, stones, this.state, false)
+            if (r.tidal) beds.push({c, stones})
+            else this.streams.add(c, stones, this.state, false)
         }
+        for (const {c, stones} of beds) this.streams.add(c, stones, this.state, false)
     }
     /** its sea: a sheet wherever the land lies lower, and on past the edge there */
     private _sea(): BufferGeometry {
