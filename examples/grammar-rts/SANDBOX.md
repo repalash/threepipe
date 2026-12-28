@@ -16,3 +16,15 @@
 | V1 | Interactions like https://x.com/pierscowburn/status/2135685265083801912 (its water, its drawn land with houses): is it like our grammar, can we make it apart from the game, what does it need | open |
 | V2 | Ruins and variety like https://x.com/neilsonks/status/2134851654788985096: note for the pass over all ages; check that our grammar system can do it, not by making every asset by hand | open |
 | D1 | The plan from huts to robots and all research so far, documented, with an index | open |
+
+## Second round (2026-12-29, on 0.3.52)
+
+| | What | State |
+|---|---|---|
+| T1 | Sand cannot be painted where a building's lot is | done: a lot is the land's own ground now, its yard is painted on it |
+| T2 | Painted trees flicker about a second later, all at once | done: a fallen tree stays until the wood draws it |
+| T3 | What do the food, wood and stone sliders do? | open |
+| T4 | Icons for the ground's brushes | open |
+| T5 | Boats, a dock and the like, to place | open |
+| T6 | The bar changes its width with every tab: a better interface | open |
+| T7 | Stone, ore, animals and berries as varied as trees: how do they occur in nature, and what would one see | open |

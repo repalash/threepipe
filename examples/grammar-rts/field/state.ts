@@ -85,8 +85,11 @@ export class GroundState {
                 const in_ = 255 * Math.min(1, Math.max(0, 0.5 + (r - d)))
                 if (in_ > 127 && (this.sown[k * 4] <= 127 || this.sown[k * 4 + 2] > 127)) { this.sown[k * 4 + 1] = tick === undefined ? 255 : Math.floor(tick) % 128; this.sown[k * 4 + 2] = 0 }
                 this.sown[k * 4] = Math.max(this.sown[k * 4], in_)
-            } else if (tool === 'cut') { if (d < r) this.sown[k * 4 + 2] = 255 } else if (tool === 'sand') land.sand[k] = Math.max(land.sand[k], r - d)
-            else if (tool === 'grass') {
+            } else if (tool === 'cut') { if (d < r) this.sown[k * 4 + 2] = 255 } else if (tool === 'sand') {
+                // (over trodden earth too)
+                land.sand[k] = Math.max(land.sand[k], r - d)
+                this.data[k * 4 + 2] = Math.min(this.data[k * 4 + 2], 255 * smooth(r * 0.75, r * 1.15, d))
+            } else if (tool === 'grass') {
                 land.sand[k] = Math.min(land.sand[k], d - r)
                 this.data[k * 4 + 2] = Math.min(this.data[k * 4 + 2], 255 * smooth(r * 0.7, r * 1.2, d))
                 this.sown[k * 4] = Math.min(this.sown[k * 4], 255 * Math.min(1, Math.max(0, 0.5 + (d - r))))
@@ -97,13 +100,29 @@ export class GroundState {
                 land.samples[k * 2] += now - was
             }
         }
-        if (tool === 'grass' || tool === 'path' || tool === 'road') this.map.needsUpdate = true
+        if (tool === 'grass' || tool === 'sand' || tool === 'path' || tool === 'road') this.map.needsUpdate = true
         if (tool === 'grass' || tool === 'sow' || tool === 'cut') this.crops.needsUpdate = true
         return {rect, heights: tool === 'dig' || tool === 'raise'}
     }
 
     /** water stands so high at a sample */
     level(k: number, high: number) { this._levels[k] = DataUtils.toHalfFloat(high); this.wet = true }
+    /** A yard: trodden earth over a lot, a little worn at its edge. What was there, to be put back by `unyard` */
+    yard(x: number, z: number, wide: number, deep: number): {rect: Rect, was: Uint8Array} {
+        const rect = this.rect(x - wide / 2 - 0.6, z - deep / 2 - 0.6, x + wide / 2 + 0.6, z + deep / 2 + 0.6), {n} = this, w = rect[2] - rect[0] + 1, was = new Uint8Array(w * (rect[3] - rect[1] + 1)), half = this.land.like.size / 2
+        for (let j = rect[1]; j <= rect[3]; j++) for (let i = rect[0]; i <= rect[2]; i++) {
+            const k = (j * n + i) * 4 + 2, px = i / Land.FINE - half, pz = j / Land.FINE - half, out = Math.max(Math.abs(px - x) - wide / 2, Math.abs(pz - z) - deep / 2) + 0.35 * Math.sin(px * 1.9 + pz * 0.7) * Math.sin(pz * 2.3 - px * 0.6)
+            was[(j - rect[1]) * w + i - rect[0]] = this.data[k]
+            this.data[k] = Math.max(this.data[k], 235 * (1 - smooth(-0.7, 0.25, out)))
+        }
+        this.map.needsUpdate = true
+        return {rect, was}
+    }
+    unyard({rect, was}: {rect: Rect, was: Uint8Array}) {
+        const w = rect[2] - rect[0] + 1
+        for (let j = rect[1]; j <= rect[3]; j++) for (let i = rect[0]; i <= rect[2]; i++) this.data[(j * this.n + i) * 4 + 2] = was[(j - rect[1]) * w + i - rect[0]]
+        this.map.needsUpdate = true
+    }
     /** how high the water stands at a place (null: it is dry) */
     waterAt(x: number, z: number): number | null {
         if (!this.wet) return null

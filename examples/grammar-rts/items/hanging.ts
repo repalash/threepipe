@@ -66,6 +66,9 @@ export class Hanging {
         o.held.down(x, z, () => this.landed(what, x, z))
         this._falls.push({...o, done})
     }
+    private _left: Object3D[] = []
+    /** the wood draws those that have landed */
+    swept() { for (const o of this._left) o.removeFromParent(); this._left = [] }
     landed: (what: Hung, x: number, z: number) => void = () => { /* the page's */ }
     get any() { return !!this._hand || !!this._falls.length }
     /** a moment on; whether anything moves */
@@ -73,7 +76,8 @@ export class Hanging {
         let moves = !!this._hand && this._hand.held.step(dt)
         for (const o of [...this._falls]) {
             moves = true
-            if (!o.held.step(dt)) { this._falls = this._falls.filter(q => q !== o); o.held.root.removeFromParent(); o.done() }
+            // (a plant is seen here until the wood draws it: else there is nothing for a moment)
+            if (!o.held.step(dt)) { this._falls = this._falls.filter(q => q !== o); if ('kind' in o.what) o.held.root.removeFromParent(); else this._left.push(o.held.root); o.done() }
         }
         return moves
     }

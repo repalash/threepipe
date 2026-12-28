@@ -22,7 +22,7 @@ export interface Piece extends Part {/** what its grammar calls it */ id: string
 /** what is held where it cannot stand */
 export const NOT_HERE = new UnlitMaterial({color: '#f0483a', transparent: true, opacity: 0.8, depthWrite: true})
 NOT_HERE.userData.disposeOnIdle = false
-interface Model {pieces: Piece[], high: number, stages: Map<string, Part[]>, /** as it was made; what puts it up piece by piece, as made and as a sketch */ from: Object3D, coming: Map<string, Coming>, chimney: Vector3 | null, lights: Vector3[]}
+interface Model {/** its lot was trodden earth, not a lawn; what of the lot it stands on itself (from its middle) */ yard: boolean, foot: [x: number, z: number, wide: number, deep: number], pieces: Piece[], high: number, stages: Map<string, Part[]>, /** as it was made; what puts it up piece by piece, as made and as a sketch */ from: Object3D, coming: Map<string, Coming>, chimney: Vector3 | null, lights: Vector3[]}
 /** one that is going up: how far it is seen to be, and how far it is */
 interface Site {it: Coming, key: string, k: number, to: number, holder: Object3D}
 /** what is drawn of one once it is let go of, until its first stone lies */
@@ -35,6 +35,17 @@ const FAR = 105
 const v = new Vector3()
 const keep = (g: BufferGeometry) => { g.userData.disposeOnIdle = false; return g }
 
+/** Without the slab that its grammar lays over the whole lot: the ground there is the land's own, and can be painted like any. Whether that slab was a work yard */
+function bare(o: Object3D): boolean {
+    let yard = false, lawn = false
+    const is = (m: Material) => { if (/grass/i.test(m.name)) lawn = true; else yard = true }
+    o.traverse(c => {
+        const m = c as InstancedMesh, ids = m.userData.meshIds as string[] | undefined
+        if (!m.isInstancedMesh) { if ((c as Mesh).isMesh && c.name === 'Ground') { c.visible = false; is((c as Mesh).material as Material) } return }
+        for (let i = 0; i < m.count; i++) if (ids?.[i] === 'Ground') { m.setMatrixAt(i, new Matrix4().makeScale(0, 0, 0)); is(m.material as Material) }
+    })
+    return yard && !lawn
+}
 /** a building taken into its pieces */
 export function pieces(o: Object3D): Model {
     const out: Piece[] = [], whole = new Box3()
@@ -50,6 +61,7 @@ export function pieces(o: Object3D): Model {
         for (let i = 0; i < (m.isInstancedMesh ? m.count : 1); i++) {
             const matrix = new Matrix4()
             if (m.isInstancedMesh) m.getMatrixAt(i, matrix)
+            if (matrix.elements[0] === 0 && matrix.elements[5] === 0 && matrix.elements[10] === 0) continue
             matrix.premultiply(m.matrixWorld).premultiply(back)
             const box = m.geometry.boundingBox!.clone().applyMatrix4(matrix)
             out.push({id: (m.userData.meshIds as string[] | undefined)?.[i] ?? m.name, geometry: m.geometry, material: m.material as Material, matrix, box, when: 0})
@@ -64,7 +76,12 @@ export function pieces(o: Object3D): Model {
     }
     let chimney: Vector3 | null = null
     for (const p of out) if (/brick|chimney|smoke/i.test(p.material.name) && p.box.max.y > (chimney?.y ?? high * 0.6)) { chimney = p.box.getCenter(new Vector3()); chimney.y = p.box.max.y }
-    return {pieces: out, high, stages: new Map(), from: o, coming: new Map(), chimney, lights: lightsIn(o)}
+    // (what is as high as a person and no bush: the house itself, not its fence or its garden)
+    const stands = new Box3()
+    for (const p of out) if (p.box.max.y > 1.9 && !/leaves|leaf|grass|bush|flower|flag|banner|cloth/i.test(p.material.name)) stands.union(p.box)
+    if (stands.isEmpty()) stands.copy(whole)
+    const mid = stands.getCenter(new Vector3()), size = stands.getSize(new Vector3())
+    return {yard: false, foot: [mid.x, mid.z, size.x, size.z], pieces: out, high, stages: new Map(), from: o, coming: new Map(), chimney, lights: lightsIn(o)}
 }
 
 /** pieces of one material as one geometry */
@@ -184,11 +201,20 @@ export class Buildings {
         if (m === undefined && (key === this._first || (spare ? !this._busy && !this._waits : this._busy < 6))) {
             if (key === this._first) this._first = ''
             this._busy++
-            this._models.set(key, Promise.all([make(), sketches()]).then(([o]) => pieces(o)).catch(e => { console.warn('buildings:', key, e); return null }).then(r => { this._models.set(key, r); this._busy--; if (this._held.state === 'held') this._again?.(); this.changed(); return r }))
+            this._models.set(key, Promise.all([make(), sketches()]).then(([o]) => { const yard = bare(o), of = pieces(o); of.yard = yard; return of }).catch(e => { console.warn('buildings:', key, e); return null }).then(r => { this._models.set(key, r); this._busy--; if (this._held.state === 'held') this._again?.(); this.changed(); return r }))
         }
         return null
     }
     drawn(paper: (item: string) => boolean) { this._paper = paper }
+    /** what a building stands on itself, in the land; `yard`: about it the earth is trodden. Null: it is not made yet */
+    foot(h: House): {x: number, z: number, wide: number, deep: number, yard: boolean} | null {
+        const m = this._was.get(h.id)?.[1]
+        if (!m) return null
+        const [x, z, wide, deep] = m.foot, turn = h.rot % 2 === 1, a = -h.rot * Math.PI / 2, c = Math.round(Math.cos(a)), s = Math.round(Math.sin(a))
+        return {x: h.x + c * x + s * z, z: h.z - s * x + c * z, wide: turn ? deep : wide, deep: turn ? wide : deep, yard: m.yard}
+    }
+    /** one of them has its shape now: the ground about it can be laid */
+    shaped: () => void = () => { /* the page's */ }
     /** made before they are asked for, one after another, so that a site is no empty square */
     async prepare(types: BuildingType[]) {
         for (const type of types) {
@@ -305,7 +331,7 @@ export class Buildings {
             const falls = this._drops.get(h.id)
             const look = this._look(h.done ? h : {...h, health: 1}), y = this._height(h.x, h.z), now = this._model(look.key, look.make), /* (until its new look is made it keeps the one it had) */ [key, model] = now ? [look.key, now] : this._was.get(h.id) ?? [look.key, null], step = h.done ? STEPS : Math.min(STEPS - 1, Math.floor(h.progress * STEPS)), place = new Matrix4().makeRotationY(-h.rot * Math.PI / 2).setPosition(h.x, y + 0.02, h.z)
             const how = this._paper(h.item) ? 'paper' : Math.hypot(eye.x - h.x, eye.y - y, eye.z - h.z) > FAR ? 'far' : 'near', k = model ? `${key} ${step} ${how}` : 'lot'
-            if (model) this._was.set(h.id, [key, model])
+            if (model && this._was.get(h.id)?.[1] !== model) { this._was.set(h.id, [key, model]); this.shaped() }
             // (posts and a rope where something is being built, or is still being made; that before all others)
             if (falls && model) falls.ready = true
             if ((!h.done || !model) && !falls) this._rope(h)

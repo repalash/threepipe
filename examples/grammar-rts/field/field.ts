@@ -130,6 +130,14 @@ export class Field {
         this._in = {...what}
         this.apply()
     }
+    private _yards = new Map<string, {was: ReturnType<GroundState['yard']>}>()
+    /** where work is done the earth is trodden: so many lots, by their middles and sizes */
+    yards(all: [x: number, z: number, wide: number, deep: number][]) {
+        const want = new Map(all.map(y => [y.join(), y])), about = ([x, z, w, d]: number[]): Box => [x - w / 2 - 1, z - d / 2 - 1, x + w / 2 + 1, z + d / 2 + 1]
+        for (const [k, y] of this._yards) if (!want.has(k)) { this.state.unyard(y.was); this._yards.delete(k); this._dirty = spread(this._dirty, about(k.split(',').map(Number))) }
+        for (const [k, y] of want) if (!this._yards.has(k)) { this._yards.set(k, {was: this.state.yard(...y)}); this._dirty = spread(this._dirty, about(y)) }
+        if (this._dirty) { this._touched = performance.now(); this._v.viewer.setDirty() }
+    }
     /** where things stand on it, that no grass grows through */
     clear(places: Parameters<GroundMesh['clear']>[0]) {
         const key = ({of, about: [x, z, r]}: typeof places[0]) => [x, z, r, of(x, z), of(x + r * 0.7, z), of(x, z + r * 0.7), of(x + r * 0.5, z + r * 0.5)].map(v => v.toFixed(2)).join(), was = new Map(this._stood.map(p => [key(p), p])), is = new Map(places.map(p => [key(p), p]))
@@ -228,6 +236,8 @@ export class Field {
         this.land.raw = this._raw
         this._rivers(this.land.big?.rivers ?? [])
         if (this.land.big?.trail) this._do({tool: 'path', ...this.land.big.trail}, false)
+        // (yards first: what is painted lies on them)
+        for (const [k, y] of this._yards) y.was = this.state.yard(...k.split(',').map(Number) as [number, number, number, number])
         for (const s of [...this._in.village?.strokes ?? [], ...this.strokes]) this._do(s, false)
         this._changed = null
         this.grass.uniforms.stateMap.value = this.state.map
@@ -527,7 +537,10 @@ export class Field {
     /** Cells changed by hand */
     change(cells: Parameters<Land['change']>[0]) {
         // (the land makes that part of itself anew: what was dug, raised and carved in it stays as deep and as high as it was)
+        // (and what was painted with sand stays sand, unless it is the sand that is changed)
+        const sand = cells.some(o => o.cover !== undefined) ? null : this.land.sand.slice()
         const s = this.land.samples, was = s.slice(), rect = this.land.change(cells), n = this.land.side, raw = this._raw
+        if (sand) for (let j = Math.max(0, rect[1]); j <= Math.min(n - 1, rect[3]); j++) for (let i = Math.max(0, rect[0]); i <= Math.min(n - 1, rect[2]); i++) this.land.sand[j * n + i] = sand[j * n + i]
         for (let j = Math.max(0, rect[1]); j <= Math.min(n - 1, rect[3]); j++) for (let i = Math.max(0, rect[0]); i <= Math.min(n - 1, rect[2]); i++) { const k = j * n + i, by = was[k * 2] - raw[k]; raw[k] = s[k * 2]; if (by) s[k * 2] += by }
         this.ground.update(rect)
         this.grass.lowest = this.ground.lowest

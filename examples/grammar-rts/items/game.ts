@@ -147,6 +147,7 @@ export class Game {
         _viewer.scene.addObject(this.root as any, {addToRoot: true})
         this.play = new Match((item, key) => _table.number(item, key), (item, key) => _table.choice(item, key), rule => this.has(rule), _table.number('map-shape', 'size'), item => this.has(item))
         this.town = new Buildings(_table, (x, z) => _field.land.height(x, z))
+        this.town.shaped = () => { cancelAnimationFrame(this._shaping); this._shaping = requestAnimationFrame(() => { this._clear() }) }
         this.town.now = type => this.play.looksOf(type)
         this.root.add(this.hanging.root)
         this.hanging.landed = (what, x, z) => {
@@ -428,7 +429,8 @@ export class Game {
     /** no grass where something stands; and the first things of the place are gone where one has built */
     private _clear() {
         const built = [...this.play.state.houses, ...this.play.state.theirs].filter(h => h.looks), inside = (x: number, z: number) => built.some(h => Math.abs(x - h.x) < h.wide / 2 && Math.abs(z - h.z) < h.deep / 2)
-        this._field.clear([...this._clears, ...built.map(h => ({of: box(h.x, h.z, h.wide, h.deep), about: [h.x, h.z, Math.hypot(h.wide, h.deep) / 2] as [number, number, number]}))])
+        this._field.clear([...this._clears, ...built.map(h => { const f = this.town.foot(h) ?? h; return {of: box(f.x, f.z, f.wide, f.deep), about: [f.x, f.z, Math.hypot(f.wide, f.deep) / 2] as [number, number, number]} })])
+        this._field.yards(built.filter(h => h.type !== 'wall' && this.town.foot(h)?.yard).map(h => [h.x, h.z, h.wide - 0.3, h.deep - 0.3]))
         for (const [id, all] of this._things) if (this._yields(id)) all.children.forEach((c, k) => { const p = this.places(id)[k]; c.visible = !p || !inside(p[0], p[1]) })
     }
     /** where light falls out of windows in the evening: of what was built, and of the first things */
@@ -437,10 +439,11 @@ export class Game {
         for (const id of ['town-centre', 'cottage-plot', 'cottage', 'town-hall']) for (const c of this._things.get(id)?.children ?? []) if (c.visible) for (const l of c.userData.lights as Vector3[] ?? (c.userData.lights = lightsIn(c))) { v.copy(l).applyMatrix4(c.matrixWorld); out.push([v.x, v.y, v.z, 1]) }
         return out
     }
+    private _shaping = 0
     /** what hangs from the pointer in the sandbox, and what falls out of it (items/hanging.ts) */
     readonly hanging = new Hanging((x, z) => this._field.land.height(x, z), NOT_HERE as unknown as Material)
     /** a plant or a stone as it would stand there: what it is made of (null: it is not loaded yet) */
-    plant(look: string, size: number, part?: number): Hung | null { const l = this._looks.get(look); return l ? {parts: this._paper(LAND[look.split('.')[0] as Gives]?.item ?? 'wild-tree', look.split('.')[1]) && l.paper || l.levels[0], size, part} : null }
+    plant(look: string, size: number, part?: number): Hung | null { const l = this._looks.get(look); return l ? {parts: this._paper(LAND[look.split('.')[0] as Gives]?.item ?? 'wild-tree', look.split('.')[1]) && l.paper || l.levels[this._viewer.scene.mainCamera.position.distanceTo(this._viewer.scene.mainCamera.target) < 38 ? 0 : 1], size, part} : null }
     /** how a part of the land looks (tree.oak-tree.1) */
     lookOf(part: number): string { return this._wild.get(part)?.look ?? this._land!.given[part].kind + '.' + this._land!.given[part].shape }
     /** one is taken away by hand: a tree falls over first */
@@ -632,6 +635,8 @@ export class Game {
         if (!m || !this._woods) return
         const air = this.hanging.parts, land = this._field.land, all: Still[] = this._given.filter(k => !air.has(k) && (m.given[k].kind === 'deer' || this._looks.has(this._wild.get(k)?.look ?? m.given[k].kind + '.' + m.given[k].shape))).flatMap(k => { const g = m.given[k]; return g.kind === 'deer' ? [] : [{id: k, look: this._wild.get(k)?.look ?? g.kind + '.' + g.shape, x: g.x, z: g.z, y: land.height(g.x, g.z), size: this._wild.get(k)?.size ?? g.size, turn: g.turn}] })
         this._woods.fill(all)
+        this._woods.update(this._viewer.scene.mainCamera as any)
+        this.hanging.swept()
         this._field.wooded(all.filter(a => a.look.startsWith('tree')).map(a => [a.x, a.z, ((this._looks.get(a.look) as {wide?: number}).wide ?? 3) * 0.5 * a.size] as [number, number, number]))
     }
     /** the deer, as they are at a moment */

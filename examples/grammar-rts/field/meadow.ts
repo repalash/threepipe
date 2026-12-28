@@ -208,7 +208,9 @@ export class Flowers {
     // fewer and larger from far off: a drift stays a drift
     float few = clamp(px / 40.0, 0.12, 1.0), stands = smoothstep(0.0, 0.06, mead.g * few - rank.x) * smoothstep(5.0, 9.0, px);
     stands *= landGrown(at.xz, land.ba, land.y) * (1.0 - landWorn(at.xz, state)) * (1.0 - landBed(state)) * (1.0 - yearSnow(at.xz)) * (1.0 - step(0.47, cropAt(at.xz).r)) * (1.0 - labYear.x);
-    stands *= 1.0 - smoothstep(0.3, 0.7, texture2D(borderMap, (at.xz - borderFrom) / borderSize).g);
+    vec2 beside = texture2D(borderMap, (at.xz - borderFrom) / borderSize).rg;
+    // (none on sand, nor where something stands)
+    stands *= (1.0 - smoothstep(0.3, 0.7, beside.g)) * (1.0 - smoothstep(-0.5, 0.2, beside.r));
     if (landHeld.x > 0.0) { vec2 h = abs(at.xz - landHold.xy) - landHold.zw; stands *= 1.0 - landHeld.x * (1.0 - smoothstep(-0.6, 0.3, max(h.x, h.y))); }
     float big = min(2.6, 1.0 / sqrt(few)) * stands;
     vec2 go = labAir.y * 0.3 * petal.y * vec2(0.8, 0.6) * yearGust(at.xz, labAir.x);
