@@ -8,13 +8,13 @@ export class DRACOLoader2 extends DRACOLoader implements ILoader<BufferGeometry,
     public encoderPending: Promise<any>|null = null
     public decoderModulePending: Promise<any>|null = null
     /**
-     * Encoder config — defaults to JS-only build because the default CDN path
-     * ({@link DRACOLoader2.DRACO_LIBRARY_PATH}, i.e. google/draco's javascript folder) ships
-     * only `draco_encoder.js`, not `draco_encoder.wasm`. Override to `{}` (auto-detect) or
-     * `{type: 'wasm'}` only if your decoder path hosts `draco_encoder.wasm`
-     * (e.g. draco3dgltf npm package).
+     * Encoder config (used for export). `type: 'wasm'` (default) uses the WebAssembly encoder
+     * (`draco_encoder_wrapper.js` and `draco_encoder.wasm` from {@link DRACOLoader2.DRACO_LIBRARY_PATH}, which google/draco's
+     * javascript folder has): about twice as fast as the JS encoder, and it compresses larger meshes. When it cannot be
+     * loaded (no WebAssembly, or a library path without these files), the JS encoder (`draco_encoder.js`) is used.
+     * `type: 'js'` uses only the JS encoder.
      */
-    public encoderConfig: any = {type: 'js'}
+    public encoderConfig: any = {type: 'wasm'}
     readonly isDRACOLoader2 = true
 
     /**
@@ -44,36 +44,51 @@ export class DRACOLoader2 extends DRACOLoader implements ILoader<BufferGeometry,
         return this
     }
 
+    /**
+     * Loads the encoder module (used for export), see {@link encoderConfig}.
+     * Call {@link resetEncoder} after the encoder failed: a module that aborted (e.g. out of memory for a very large
+     * mesh) cannot encode again.
+     */
     public async initEncoder() {
 
         if (this.encoderPending) return this.encoderPending
 
-        const useJS = typeof WebAssembly !== 'object' || this.encoderConfig.type === 'js'
-        const librariesPending = []
+        const useWasm = typeof WebAssembly === 'object' && this.encoderConfig.type !== 'js'
 
-        if (useJS) {
-            librariesPending.push(this._loadLibrary('draco_encoder.js', 'text'))
-        } else {
-            librariesPending.push(this._loadLibrary('draco_wasm_wrapper.js', 'text'))
-            librariesPending.push(this._loadLibrary('draco_encoder.wasm', 'arraybuffer'))
-        }
-
-        this.encoderPending = Promise.all(librariesPending)
-            .then(async(libraries) => {
-                const jsContent = libraries[ 0 ]
-                if (!useJS) {
-                    this.encoderConfig.wasmBinary = libraries[ 1 ]
-                }
-                const eval2 = eval
-                const factory = eval2(jsContent + '\nDracoEncoderModule;')
-                if (typeof factory !== 'function') throw new Error('DRACOLoader2: unable to find DracoEncoderModule')
-                return new Promise((resolve) => {
-                    factory({...this.encoderConfig, onModuleLoaded: resolve})
-                })
-            })
+        this.encoderPending = useWasm ?
+            this._initEncoderModule(true).catch(async(e) => {
+                console.warn('DRACOLoader2: unable to load the WebAssembly encoder, using the JS encoder', e)
+                return this._initEncoderModule(false)
+            }) :
+            this._initEncoderModule(false)
 
         return this.encoderPending
 
+    }
+
+    /**
+     * Drops the loaded encoder module, so the next {@link initEncoder} creates a new one.
+     */
+    public resetEncoder() {
+        this.encoderPending = null
+    }
+
+    private async _initEncoderModule(wasm: boolean) {
+        // the encoder has its own wrapper: draco_wasm_wrapper.js is the decoder's
+        const libraries = await Promise.all(wasm ? [
+            this._loadLibrary('draco_encoder_wrapper.js', 'text'),
+            this._loadLibrary('draco_encoder.wasm', 'arraybuffer'),
+        ] : [this._loadLibrary('draco_encoder.js', 'text')])
+        const eval2 = eval
+        const factory = eval2(libraries[0] + '\nDracoEncoderModule;')
+        if (typeof factory !== 'function') throw new Error('DRACOLoader2: unable to find DracoEncoderModule')
+        const config = {...this.encoderConfig}
+        if (wasm) config.wasmBinary = libraries[1]
+        return new Promise((resolve, reject) => {
+            // the factory returns a promise, which rejects when the module cannot be created (onModuleLoaded is not called then)
+            const ret = factory({...config, onModuleLoaded: resolve})
+            if (ret && typeof ret.catch === 'function') ret.catch(reject)
+        })
     }
 
     public async initDecoder() {

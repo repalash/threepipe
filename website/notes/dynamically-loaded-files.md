@@ -31,6 +31,7 @@ By default, these files are loaded from one of the reliable CDNs, or from [three
     - `https://threejs.org/examples/jsm/libs/draco/`
     - `https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/`
   - Release Files can be downloaded from - https://github.com/google/draco/releases/tag/1.5.6
+  - Export with Draco compression (`compress: true`, `@threepipe/plugin-gltf-transform`) also loads the encoder from this path: `draco_encoder_wrapper.js` and `draco_encoder.wasm` (WebAssembly, `dracoLoader.encoderConfig = {type: 'wasm'}`, the default), else `draco_encoder.js` (`{type: 'js'}`, used too when the WebAssembly files cannot be loaded). The default path has all three; the decoder-only alternatives (gstatic) have none, so a compressed export there needs the files hosted next to the decoder.
   - Offline/Mobile Apps - Embedded File - Put the draco_decoder.js file in your src folder, then import it in js/ts as a string
 ```typescript
 import draco_decoder from './libs/draco_decoder.1.5.6.js?raw' // vite will load this as a string
