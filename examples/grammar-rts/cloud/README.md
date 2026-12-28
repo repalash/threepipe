@@ -1,12 +1,14 @@
 # Gablecrown's cloud saves: the backend's source
 
 A copy of the teenyapp.com project "gablecrown" (a teenybase app on Cloudflare: https://gablecrown.app.teenyapp.com),
-as published on 2026-12-26.
+as published on 2026-12-28.
 
 - `teenybase.ts.txt` is the config. The `saves` table: owner (the SHA-256 of the player's key), slot, name, data (the
   game's save code), version and size. One row per owner and slot, at most 1.5 MB. It has no rules, so the CRUD API
   refuses everyone but admins.
-- `worker.ts.txt` is the template's worker plus the `/saves/list|get|put|delete` routes: POST JSON with the key,
+- `play.ts.txt` is the page at `/`: the game, for anybody. The newest version in a frame; the player's key to their saved
+  games is kept in the browser, never in the address.
+- `worker.ts.txt` is the template's worker plus that page and the `/saves/list|get|put|delete` routes: POST JSON with the key,
   CORS for any origin, 12 slots per key.
 
 (Kept as .txt: they import the teenybase runtime, which this repo neither builds nor lints.)

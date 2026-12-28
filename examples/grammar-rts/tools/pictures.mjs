@@ -18,17 +18,8 @@ try {
     // what is painted (items/rocks.ts), each a short stroke of it:  pictures.mjs painted
     if (process.argv[2] === 'painted') {
         const all = await page.evaluate(async() => {
-            const at = f => import(new URL(f, location.href).href), [{ROCKS, rockOf}, {Painted, THICKETS}, {formation}] = await Promise.all(['./painted.js', './rocks.js', './formations.js'].map(at)), taken = {}, {alone} = window.__items
-            const take = (id, o) => { if (!alone.show({id, name: id, kind: 'model', settings: {}}, o)) throw new Error('nothing to see of ' + id); taken[id] = alone.picture() }
-            for (const k in ROCKS) take('painted-' + k, rockOf([[-2, 0.4, 2.2], [0, 0, 2.6], [2, -0.5, 2.1]], ROCKS[k]))
-            for (const k in THICKETS) {
-                const p = new Painted(() => 0)
-                p.set([{tool: 'rock', like: k, wide: 4.4, at: [-1.4, 0.2, 1.4, -0.2]}], [])
-                let root = null
-                for (const s of p.plants()) { const [, tuft, n] = s.look.split('.'), {o} = formation('berry', tuft, Number(n)); o.position.set(s.x, 0, s.z); o.rotation.y = s.turn; o.scale.setScalar(s.size); if (root) root.add(o); else { root = o.clone(false); root.position.set(0, 0, 0); root.rotation.set(0, 0, 0); root.scale.setScalar(1); root.add(o) } }
-                root.updateMatrixWorld(true)
-                take('painted-' + k, root)
-            }
+            const at = f => import(new URL(f, location.href).href), [{ROCKS}, {THICKETS, strokeOf}] = await Promise.all(['./painted.js', './rocks.js'].map(at)), taken = {}, {alone} = window.__items
+            for (const k of [...Object.keys(ROCKS), ...Object.keys(THICKETS)]) { if (!alone.show({id: 'painted-' + k, name: k, kind: 'model', settings: {}}, strokeOf(k))) throw new Error('nothing to see of ' + k); taken['painted-' + k] = alone.picture() }
             return taken
         })
         for (const id in all) writeFileSync(new URL(id + '.jpg', out), Buffer.from(all[id].split(',')[1], 'base64'))

@@ -2,6 +2,7 @@ import {type Mesh, Object3D} from 'threepipe'
 import {GroundState, type Stroke} from '../field/state.js'
 import type {Gives} from '../play/made.js'
 import {type Area, type Dab, gives, inside, REACH, type Rock, ROCKS, rockOf} from './painted.js'
+import {formation} from './formations.js'
 import type {Still} from './woods.js'
 
 // What is painted on the land and gives something: rock with its ore, and thickets. It is kept as the strokes of the brush, in order,
@@ -19,6 +20,18 @@ export const LOOKS = ['elder', 'bramble', 'strawberry', 'bilberry', 'green'].fla
 
 const SQUARE = 12, /** a place one can dig: so far from the next (metres) */ PLACE = 3, /** so much is gone round one that is used up */ PIT = 2
 const hash = (a: number, b: number, c: number) => { const v = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return v - Math.floor(v) }
+
+/** a short stroke of one of them, to be looked at by itself */
+export function strokeOf(like: string, ore = 0): Object3D {
+    const o = new Object3D()
+    if (ROCKS[like]) { const r = rockOf([[-2, 0.4, 2.2, ore], [0, 0, 2.6, ore], [2, -0.5, 2.1, ore]], ROCKS[like]); if (r) o.add(r) } else {
+        const p = new Painted(() => 0)
+        p.set([{tool: 'rock', like, wide: 4.4, at: [-1.4, 0.2, 1.4, -0.2]}], [])
+        for (const s of p.plants()) { const [kind, tuft, n] = s.look.split('.'), one = formation(kind, tuft, Number(n))!.o; one.position.set(s.x, 0, s.z); one.rotation.y = s.turn; one.scale.setScalar(s.size); o.add(one) }
+    }
+    o.updateMatrixWorld(true)
+    return o
+}
 
 export class Painted {
     readonly root = new Object3D()

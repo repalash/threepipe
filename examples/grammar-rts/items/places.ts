@@ -35,6 +35,8 @@ export const WALKERS = ['villager', 'scout']
 export const ONE = ['town-centre', 'cottage', 'pond', 'town-hall']
 /** nowhere yet by itself, though it is a thing or a place: a stream has to cross the map, and to lower it; the flag and the town hall are parts of the town centre; and the sixteen homes of the library */
 export const NOWHERE = [
+    // (painted in the sandbox)
+    'painted-rock', 'painted-thicket',
     // the older game's: they come with building, and with a map that has them
     'family-house', 'farm-field', 'granary', 'sawmill', 'quarry', 'training-yard', 'watchtower', 'town-wall', 'town-gate', 'archery-range', 'forge', 'market', 'stable', 'siege-workshop', 'lantern-spire', 'axe-fighter', 'spear-fighter', 'archer', 'rider', 'battering-ram', 'stone-thrower',
     'stream', 'dune-sand', 'beach-sand', 'rocky-coast', 'ground-cell', 'player-flag', 'town-hall',

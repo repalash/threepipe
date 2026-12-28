@@ -1,6 +1,7 @@
 # Everytown (Gablecrown): where everything is written down
 
-Working name *Everytown*; the id, the address and the saves are still `gablecrown`. Play: https://files.threepipe.org/p/gablecrown/items/?page=play
+Working name *Everytown*; the id, the address and the saves are still `gablecrown`. To send to others: https://gablecrown.app.teenyapp.com (`cloud/play.ts.txt`).
+Play: https://files.threepipe.org/p/gablecrown/items/?page=play
 
 ## Start here
 | | |

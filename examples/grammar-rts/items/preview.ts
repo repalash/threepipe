@@ -1,3 +1,4 @@
+import {strokeOf} from './rocks.js'
 import {Box3, CylinderGeometry, DoubleSide, type IMaterial, IcosahedronGeometry, Mesh, Object3D, PhysicalMaterial, PlaneGeometry, Vector3} from 'threepipe'
 import {GARDEN, gardenPiece, sceneMaterial} from '../board/garden.js'
 import {swatch} from '../board/parts.js'
@@ -94,6 +95,7 @@ async function wildTree(t: Table, id: string): Promise<Object3D> {
 /** the general things (general.ts), by their own numbers or those of a variant */
 const GENERAL: Record<string, (t: Table, id: string) => Object3D | Promise<Object3D>> = {
     'timber-building': async(t, id) => shared(await timberBuilding(t, id as House)), 'bush': bushOf, 'tree': treeOf, 'rock-pile': rocksOf, 'paving': pavingOf, 'flag': flagOf, 'plot': plotOf, 'home': homeOf, 'wild-tree': wildTree,
+    'painted-rock': (t, id) => strokeOf(t.choice(id, 'shown'), t.number(id, 'ore')), 'painted-thicket': (t, id) => strokeOf(t.choice(id, 'shown')),
     'rail-fence': async(t, id) => fenceOf(t, id, (await sceneMaterial('Fence wood') ?? WOOD()) as PhysicalMaterial),
 }
 /** the table, but for a few numbers */

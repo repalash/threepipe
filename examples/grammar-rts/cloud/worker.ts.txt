@@ -21,6 +21,7 @@
 //   setCookie, deleteCookie               — cookie helpers (for SSR auth flows)
 
 import { $Database, teenyHono, OpenApiExtension, PocketUIExtension, Hono, html, raw } from 'teenybase'
+import { play } from './play'
 import config from 'virtual:teenybase'  // parsed config from teenybase.ts (resolved at runtime)
 
 const userApp = new Hono()
@@ -145,14 +146,8 @@ async function serveAsset(c, urlPath) {
   return new Response(object.body, { headers })
 }
 
-// Landing page — serves an uploaded index.html if there is one; otherwise replace
-// this with your app's UI.
-userApp.get('/', async (c) => (await serveAsset(c, '')) ?? c.html(layout(c, config.appName || 'My App', description, html`
-  <div>
-    <h1>Your teenyapp will appear here</h1>
-    <p>Paste your teenyapp link into any AI chat and tell it what to build</p>
-  </div>
-`)))
+// The game itself (play.ts)
+userApp.get('/', (c) => c.html(play('https://files.threepipe.org/p/gablecrown/v/0.3.55/examples/grammar-rts/items/pictures/share.jpg', 'Build a small town, look after its people, and shape the land around it. Plays in the browser, on a phone too.'), 200, { 'cache-control': 'no-cache' }))
 
 // SEO/AEO sidecar routes — crawlers expect /robots.txt + /sitemap.xml;
 // AI engines (ChatGPT, Claude, Perplexity) prefer /llms.txt as their entry point.

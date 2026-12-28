@@ -3739,6 +3739,80 @@
    }
   },
   {
+   "id": "painted-rock",
+   "name": "Painted rock",
+   "kind": "thing",
+   "from": "table",
+   "says": "Rock that grows where it is painted, with ore in it. Villagers dig it away.",
+   "see": "A short stroke of it: one body of blocks, its layers and its veins all one way. In the sandbox it is painted; what is dug away stays open.",
+   "made": [
+    {
+     "item": "boulder-shape"
+    },
+    {
+     "item": "boulder-stone"
+    }
+   ],
+   "settings": {
+    "shown": {
+     "value": "layered",
+     "options": [
+      "layered",
+      "crag",
+      "granite",
+      "basalt",
+      "pavement",
+      "rubble"
+     ],
+     "label": "Shown here"
+    },
+    "ore": {
+     "value": 0,
+     "min": 0,
+     "max": 0.6,
+     "step": 0.05,
+     "label": "Ore in it (shown here)"
+    }
+   },
+   "code": {
+    "type": "Mesh",
+    "is": "Blocks put together by a rule, a square of the land at a time",
+    "object": "rockOf",
+    "file": "items/painted.ts"
+   }
+  },
+  {
+   "id": "painted-thicket",
+   "name": "Painted thicket",
+   "kind": "thing",
+   "from": "table",
+   "says": "Berries that grow where they are painted: high in the middle, low at the edge.",
+   "see": "A short stroke of it: many small bushes. In the sandbox it is painted, and food is picked from it.",
+   "made": [
+    {
+     "item": "bush"
+    }
+   ],
+   "settings": {
+    "shown": {
+     "value": "thicket",
+     "options": [
+      "thicket",
+      "bramble",
+      "heath",
+      "strawberries"
+     ],
+     "label": "Shown here"
+    }
+   },
+   "code": {
+    "type": "Mesh",
+    "is": "Small bushes, drawn with the woods",
+    "object": "Painted",
+    "file": "items/rocks.ts"
+   }
+  },
+  {
    "id": "garden-fence",
    "name": "Garden fence",
    "was": "fence",
@@ -4791,6 +4865,12 @@
     },
     {
      "item": "stone-outcrop"
+    },
+    {
+     "item": "painted-rock"
+    },
+    {
+     "item": "painted-thicket"
     },
     {
      "item": "ore-outcrop"
