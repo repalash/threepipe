@@ -435,6 +435,9 @@ export default {
             // JSON array, every resolution of the default file's format (the same format, load_as, maps and lod), smallest first:
             // [{resolution, size, url, format, load_as?}]; the default file alone when it has no resolution; empty when it has no files
             {name: 'files_main', type: 'json', sqlType: 'json'},
+            // how good and how used it is, against the other assets of its kind: 0 an average one (order=best). Written every night
+            // where it changed (src/votes.ts scoreCatalog), never by the catalog's writers
+            {name: 'rank', type: 'number', sqlType: 'real', notNull: true, default: sqlValue(0)},
         ],
         // one per query of src/catalog.ts; `key` last, so a page of a list continues after (value, key) in index order
         indexes: [
@@ -444,8 +447,13 @@ export default {
             {fields: ['kind', 'status', 'created', 'key']},
             {fields: ['status', 'name', 'key']},
             {fields: ['source', 'status', 'name', 'key']},
+            {fields: ['kind', 'status', 'rank', 'key']},
+            {fields: ['status', 'rank', 'key']},
+            {fields: ['source', 'status', 'rank', 'key']},
         ],
-        triggers: [createdTrigger, updatedTrigger],
+        // `updated` is when the asset changed: a new rank alone doesn't touch it
+        triggers: [createdTrigger, {...updatedTrigger, updateOf: ['kind', 'source', 'name', 'label', 'tags', 'license', 'authors', 'source_url', 'url', 'thumb_url', 'video_url', 'size',
+            'triangles', 'poly', 'metadata', 'key', 'status', 'owner', 'commercial', 'attribution', 'files_main']}],
         extensions: [{
             name: 'rules',
             listRule: null,
@@ -590,7 +598,9 @@ export default {
         // How much an asset was used on a day (UTC), one row per asset with any use, for the catalog's ranking. Written every
         // night from Analytics Engine, which keeps three months (src/catalogEvents.ts). From the /catalog page, the number of
         // visitors (without staff and bots) who: saw its card (seen), opened its panel (opened), its live view or page
-        // (live), downloaded it, copied its link or code, copied its page's link (shares), came from such a link (arrivals).
+        // (live), downloaded it, copied its link or code, copied its page's link (shares), came from such a link (arrivals),
+        // liked it (likes). Of a game (a page): played it a minute or a whole round (plays: players, not rounds) and for how long, all of them together (play_seconds),
+        // left it before that (quits), said after it that they would play again or not (again, not_again).
         // link_hits: the requests to its asset link (/api/v1/assets/<source>/<name>) from browsers, without our own sites;
         // script_hits: those from apps, scripts and agents. Bots are in neither.
         // Admin-only: read in the admin panel or with the admin token.
@@ -600,7 +610,7 @@ export default {
             baseFields[0],
             {name: 'asset', type: 'text', sqlType: 'text', notNull: true}, // threepipe_assets.key
             {name: 'day', type: 'text', sqlType: 'text', notNull: true}, // 2026-12-26
-            ...(['seen', 'opened', 'live', 'downloads', 'copies', 'shares', 'arrivals', 'link_hits', 'script_hits'] as const)
+            ...(['seen', 'opened', 'live', 'downloads', 'copies', 'shares', 'arrivals', 'likes', 'plays', 'quits', 'again', 'not_again', 'play_seconds', 'link_hits', 'script_hits'] as const)
                 .map(name => ({name, type: 'integer' as const, sqlType: 'integer' as const, notNull: true, default: sqlValue(0)})),
         ],
         indexes: [
@@ -630,6 +640,77 @@ export default {
             {name: 'hits', type: 'integer', sqlType: 'integer', notNull: true, default: sqlValue(0)},
         ],
         indexes: [{fields: ['asset', 'domain'], unique: true}],
+        extensions: [{
+            name: 'rules',
+            listRule: null,
+            viewRule: null,
+            createRule: null,
+            updateRule: null,
+            deleteRule: null,
+        } as TableRulesExtensionData],
+    }, {
+        // A vote between two assets of a kind, from /catalog/vote (src/votes.ts): which one is better. One row per voter and pair
+        // (a second vote replaces the first). Read every night for the ranking (src/ranking.ts). Admin-only.
+        name: 'threepipe_asset_votes',
+        autoSetUid: true,
+        fields: [
+            ...baseFields,
+            {name: 'voter', type: 'text', sqlType: 'text', notNull: true}, // u:<user id>, or d:<keyed hash of the day and the IP>
+            {name: 'who', type: 'text', sqlType: 'text', notNull: true}, // staff | user | anon, when they voted: what it counts (src/ranking.ts VOTE_WEIGHT)
+            {name: 'asset_a', type: 'text', sqlType: 'text', notNull: true}, // threepipe_assets.key: the one shown on the left
+            {name: 'asset_b', type: 'text', sqlType: 'text', notNull: true}, // on the right
+            {name: 'winner', type: 'text', sqlType: 'text', notNull: true, check: 'winner IN (\'a\', \'b\', \'bad\', \'skip\')'}, // bad: both; skip: can't be compared
+            {name: 'origin', type: 'text', sqlType: 'text', notNull: true}, // where it was given: vote or guess (the page's two modes), or game:<the page's key>
+        ],
+        indexes: [
+            {fields: ['voter', 'asset_a', 'asset_b'], unique: true},
+            {fields: ['voter', 'created']}, // a voter's votes of the day
+            {fields: ['asset_a']}, {fields: ['asset_b']},
+        ],
+        triggers: [createdTrigger, updatedTrigger],
+        extensions: [{
+            name: 'rules',
+            listRule: null,
+            viewRule: null,
+            createRule: null,
+            updateRule: null,
+            deleteRule: null,
+        } as TableRulesExtensionData],
+    }, {
+        // What an asset's rank (threepipe_assets.rank) is made of, one row per asset with votes or use, written every night
+        // (src/votes.ts scoreCatalog; the model: src/ranking.ts). Admin-only.
+        name: 'threepipe_asset_scores',
+        autoSetUid: true,
+        fields: [
+            baseFields[0],
+            {name: 'asset', type: 'text', sqlType: 'text', notNull: true}, // threepipe_assets.key
+            {name: 'looks', type: 'number', sqlType: 'real', notNull: true, default: sqlValue(0)}, // from the votes, 0 an average asset
+            {name: 'unsure', type: 'number', sqlType: 'real', notNull: true, default: sqlValue(1)}, // of looks: 1 without votes, towards 0
+            {name: 'votes', type: 'integer', sqlType: 'integer', notNull: true, default: sqlValue(0)},
+            {name: 'liked', type: 'number', sqlType: 'real', notNull: true, default: sqlValue(0)}, // likes by who saw it, 0 an average asset
+            {name: 'useful', type: 'number', sqlType: 'real', notNull: true, default: sqlValue(0)}, // from its use, 0 an average asset
+        ],
+        indexes: [{fields: ['asset'], unique: true}],
+        extensions: [{
+            name: 'rules',
+            listRule: null,
+            viewRule: null,
+            createRule: null,
+            updateRule: null,
+            deleteRule: null,
+        } as TableRulesExtensionData],
+    }, {
+        // The assets a user likes (their list on /catalog, My likes): one row per user and asset (src/likes.ts). What a like says of
+        // the asset is counted with the rest of its use (threepipe_asset_daily.likes), anonymous ones too. Admin-only.
+        name: 'threepipe_asset_likes',
+        autoSetUid: true,
+        fields: [
+            ...baseFields,
+            {name: 'owner_id', type: 'relation', sqlType: 'text', notNull: true, foreignKey: {table: 'users', column: 'id'}},
+            {name: 'asset', type: 'text', sqlType: 'text', notNull: true}, // threepipe_assets.key
+        ],
+        indexes: [{fields: ['owner_id', 'asset'], unique: true}, {fields: ['asset']}],
+        triggers: [createdTrigger, updatedTrigger],
         extensions: [{
             name: 'rules',
             listRule: null,

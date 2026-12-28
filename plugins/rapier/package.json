@@ -15,6 +15,9 @@
         "threepipe": ">=0.8.0"
     },
     "peerDependenciesMeta": {
+        "three": {
+            "optional": true
+        },
         "@dimforge/rapier3d-compat": {
             "optional": true
         },
@@ -47,6 +50,7 @@
         "src",
         "README.md",
         "CHANGELOG.md",
+        "LICENSE",
         "docs",
         "tsconfig.json"
     ],
