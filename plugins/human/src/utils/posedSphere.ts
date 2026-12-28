@@ -14,7 +14,9 @@ const m = new Matrix4(), v = new Vector3(), d = new Vector3(), s = new Sphere()
 function restOf(g: BufferGeometry, bind: Matrix4): Rest {
     const position = g.attributes.position as any, {skinIndex, skinWeight} = g.attributes
     let rest = cache.get(g)
-    if (rest && rest.positions === position && rest.version === position.version) return rest
+    // a mesh that changes all the time can say when its bounds do
+    const version = g.userData.boundsVersion ?? position.version
+    if (rest && rest.positions === position && rest.version === version) return rest
     const boxes: (Box3 | undefined)[] = []
     for (let i = 0; i < position.count; i++) {
         v.fromBufferAttribute(position, i).applyMatrix4(bind)
@@ -29,7 +31,7 @@ function restOf(g: BufferGeometry, bind: Matrix4): Rest {
         }
         return Math.sqrt(most)
     })
-    cache.set(g, rest = {positions: position, version: position.version, bones: Array.from(boxes, b => b?.getBoundingSphere(new Sphere())), morphs})
+    cache.set(g, rest = {positions: position, version, bones: Array.from(boxes, b => b?.getBoundingSphere(new Sphere())), morphs})
     return rest
 }
 

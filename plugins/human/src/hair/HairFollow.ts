@@ -1,5 +1,6 @@
 import {
     AttachedBindMode,
+    type BufferAttribute,
     BufferGeometry,
     DataTexture,
     DoubleSide,
@@ -58,10 +59,11 @@ export class HairFollow {
     /** Counts the changes of the pose */
     version = 0
 
-    constructor(readonly surface: Mesh, points: DataTexture, strands: Pick<HairStrands, 'counts' | 'triangles'>) {
+    /** @param shape the positions of the vertices that the strands were made for, when the mesh has others by now */
+    constructor(readonly surface: Mesh, points: DataTexture, strands: Pick<HairStrands, 'counts' | 'triangles'>, shape?: {count: number, getX(i: number): number, getY(i: number): number, getZ(i: number): number}) {
         const {counts, triangles} = strands
         if (!triangles) throw new Error('HairFollow: the strands need `triangles`, the triangle of the mesh that each one grows on')
-        const g = surface.geometry, position = g.attributes.position, index = g.index
+        const g = surface.geometry, position = shape ?? g.attributes.position, index = g.index
         const rest = dataTexture(position.count, d => {
             for (let i = 0; i < position.count; i++) d.set([position.getX(i), position.getY(i), position.getZ(i), 1], 4 * i)
         })
@@ -101,6 +103,8 @@ export class HairFollow {
         vertices.morphAttributes = g.morphAttributes
         vertices.morphTargetsRelative = g.morphTargetsRelative
         proxy.geometry = vertices
+        // the morph targets of a mesh are in a texture that three.js makes again only after this
+        surface.geometry.addEventListener('dispose', this._refresh)
         ;(proxy as any).isMesh = false
         ;(proxy as any).isPoints = true
         proxy.matrixWorld.identity()
@@ -114,6 +118,10 @@ export class HairFollow {
     }
 
     private readonly _proxy: Mesh
+    private _refresh = () => {
+        this._proxy.geometry.dispose()
+        this._state = []
+    }
 
     /**
      * @param bounds is set to a sphere around the hair in its pose, for a mesh with a skeleton
@@ -121,7 +129,7 @@ export class HairFollow {
      */
     update(renderer: IWebGLRenderer | WebGLRenderer, bounds?: Sphere | null): boolean {
         const mesh = this.surface, skeleton = (mesh as SkinnedMesh).skeleton
-        const state: unknown[] = [mesh.geometry.attributes.position, ...mesh.morphTargetInfluences ?? []]
+        const state: unknown[] = [mesh.geometry.attributes.position, (mesh.geometry.attributes.position as BufferAttribute).version, ...mesh.morphTargetInfluences ?? []]
         // the pose is relative to the mesh: a head that turns as a whole changes nothing here
         if (skeleton) {
             mesh.updateWorldMatrix(true, false)
@@ -161,6 +169,7 @@ export class HairFollow {
         this._verticesMaterial.dispose()
         ;(this._quad.material as ShaderMaterial).dispose()
         this._quad.dispose()
+        this.surface.geometry.removeEventListener('dispose', this._refresh)
         this._proxy.geometry.dispose()
         for (const t of this._textures) t.dispose()
     }

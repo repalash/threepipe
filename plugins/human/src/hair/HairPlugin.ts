@@ -219,13 +219,14 @@ export class HairPlugin extends AViewerPluginSync {
 
     /**
      * Makes hair move with the mesh it grows on, when that has a skeleton or morph targets. The hair gets a child of the
-     * mesh, and its strands need {@link HairStrands.triangles}.
+     * mesh, and its strands need {@link HairStrands.triangles}. `shape`: the positions of the vertices that the strands were
+     * made for, when the mesh has others now.
      */
-    static Follow(hair: Mesh2, surface: Mesh) {
+    static Follow(hair: Mesh2, surface: Mesh, shape?: ConstructorParameters<typeof HairFollow>[3]) {
         const data = hair.geometry.userData.hair
         if (hair.parent !== surface as any) surface.add(hair as any)
         HairPlugin.Unfollow(hair)
-        const follow: HairFollow = data.follow = new HairFollow(surface, data.rest ??= data.points, data)
+        const follow: HairFollow = data.follow = new HairFollow(surface, data.rest ??= data.points, data, shape)
         data.points = hair.geometry.userData.areaShadowPoints = follow.target.texture
         data.restSphere = hair.geometry.boundingSphere?.clone()
         hair.geometry.addEventListener('dispose', data.unfollow = () => HairPlugin.Unfollow(hair))

@@ -55,6 +55,7 @@ test('skin-plugin', async({page}) => expect(page).toHaveTitle('Skin Plugin'))
 
 test('eye-plugin', async({page}) => expect(page).toHaveTitle('Eye Plugin'))
 
+test('face-maker', async({page}) => expect(page).toHaveTitle('Face Maker'))
 test('human-face', async({page}) => expect(page).toHaveTitle('Human Face'))
 test('hair-plugin', async({page}) => expect(page).toHaveTitle('Hair Plugin'))
 

@@ -1,4 +1,4 @@
-import {type BufferGeometry, Vector2, Vector3} from 'threepipe'
+import {type BufferGeometry, type Sphere, Vector2, Vector3} from 'threepipe'
 import {gaussian, periodicNoise, seededRandom} from '../utils/random'
 import type {HairStrands} from './HairPlugin'
 
@@ -21,6 +21,16 @@ export interface GrowHairOptions {
     comb?: Vector3 | ((position: Vector3, normal: Vector3) => Vector3)
     /** How much strands bend down along their length (the pull of -y), 0 to 2 */
     gravity?: number
+    /** Long hair: it falls, and lies on these spheres, in the space of the geometry: first the skull, then others like neck and shoulders */
+    lieOn?: Sphere[]
+    /** Moves the points of long hair to where they may be, like beside a face. It gets the point to change and the root of the strand */
+    steer?: (point: Vector3, root: Vector3) => void
+    /** How thick long hair lies on {@link lieOn}, in the unit of the geometry */
+    volume?: number
+    /** How much strands come together in wisps towards their tips, 0 to 1 */
+    clump?: number
+    /** Number of wisps */
+    clumps?: number
     /** Width of the waves, as a share of the length */
     curl?: number
     /** Waves along a strand */
@@ -34,7 +44,7 @@ export interface GrowHairOptions {
 
 /** Grows strands of hair on a mesh, for {@link HairPlugin.CreateHair}: evenly by area, in the space of the geometry. */
 export function growHair(geometry: BufferGeometry, options: GrowHairOptions = {}): HairStrands {
-    const {count = 50000, where, mask, length = 0.1, lengthVariation = 0.25, radius = 0.0002, points = 8, comb, gravity = 0.4, curl = 0, curls = 3, pigment = [1.3, 0.1], grey = 0, seed = 1} = options
+    const {count = 50000, where, mask, length = 0.1, lengthVariation = 0.25, radius = 0.0002, points = 8, comb, gravity = 0.4, lieOn, steer, volume = 0, clump = 0, clumps = 1500, curl = 0, curls = 3, pigment = [1.3, 0.1], grey = 0, seed = 1} = options
     const random = seededRandom(seed), position = geometry.attributes.position, normal = geometry.attributes.normal, uv = geometry.attributes.uv, share = mask ? geometry.attributes[mask] : undefined, index = geometry.index
     if (mask && !share) throw new Error(`growHair: the geometry has no attribute ${mask}`)
     const triangles = (index ? index.count : position.count) / 3, corner = (t: number, k: number) => index ? index.getX(3 * t + k) : 3 * t + k
@@ -86,26 +96,92 @@ export function growHair(geometry: BufferGeometry, options: GrowHairOptions = {}
         dir.copy(n).add(way).addScaledVector(side, 0.25 * lean[0](x, y) + 0.08 * gaussian(random)).addScaledVector(up, 0.25 * lean[1](x, y) + 0.08 * gaussian(random)).normalize()
         const phase = 6 * lean[0](x * 0.5, y * 0.5) + 0.6 * random(), step = L / (points - 1)
         q.copy(p)
+        const layer = lieOn ? volume * random() : 0
         for (let j = 0; j < points; j++) {
             const t = j / (points - 1), wave = curl * L * t * 0.5, angle = phase + t * curls * 2 * Math.PI
             out.push(q.x + wave * (Math.cos(angle) - Math.cos(phase)) * side.x + wave * (Math.sin(angle) - Math.sin(phase)) * up.x,
                 q.y + wave * (Math.cos(angle) - Math.cos(phase)) * side.y + wave * (Math.sin(angle) - Math.sin(phase)) * up.y,
                 q.z + wave * (Math.cos(angle) - Math.cos(phase)) * side.z + wave * (Math.sin(angle) - Math.sin(phase)) * up.z)
             taper.push(1 - 0.7 * t * t * t)
-            dir.y -= gravity * 1.5 / points
+            dir.y -= gravity * (lieOn ? 5 * step / size : 1.5 / points)
             // it does not grow back into the skin
             const inward = dir.dot(n)
-            if (inward < 0.02) dir.addScaledVector(n, 0.02 - inward)
+            if (inward < 0.02 && (!lieOn || j < 2)) dir.addScaledVector(n, 0.02 - inward)
             dir.normalize()
+            v.copy(q)
             q.addScaledVector(dir, step)
+            if (!lieOn || j < 1) continue
+            for (const body of lieOn) {
+                const {center} = body, d = q.distanceTo(center), far = body.radius + layer * Math.min(1, 3 * t)
+                if (d < far) q.sub(center).multiplyScalar(far / d).add(center)
+            }
+            // on top of the head it lies down, and makes no loops
+            const top = lieOn[0], high = q.distanceTo(top.center), most = top.radius + layer + 0.04 * top.radius
+            if (q.y > top.center.y && high > most) q.sub(top.center).multiplyScalar(most / high).add(top.center)
+            // and none stands off to the side
+            const wide = Math.hypot(q.x - top.center.x, q.z - top.center.z), widest = 2 * top.radius
+            if (wide > widest) q.set(top.center.x + (q.x - top.center.x) * widest / wide, q.y, top.center.z + (q.z - top.center.z) * widest / wide)
+            steer?.(q, p)
+            // on along the way it was pushed
+            dir.copy(q).sub(v).normalize()
         }
         const white = random() < grey, k = Math.exp(0.35 * gaussian(random))
         tint.push(white ? 0.03 : pigment[0] * k, white ? 0 : pigment[1] * k)
         roots.push(lo)
         strands++
     }
+    const all = new Float32Array(out)
+    if (clump > 0) gather(all, points, clump, clumps, random)
     return {
-        triangles: new Uint32Array(roots), points: new Float32Array(out), counts: new Uint16Array(strands).fill(points), taper: new Float32Array(taper), pigment: new Float32Array(tint),
+        triangles: new Uint32Array(roots), points: all, counts: new Uint16Array(strands).fill(points), taper: new Float32Array(taper), pigment: new Float32Array(tint),
         radius: Float32Array.from({length: strands}, () => radius * (0.8 + 0.4 * random())),
+    }
+}
+
+/** Draws strands to the nearest one of some of them, more towards the tips */
+function gather(p: Float32Array, points: number, amount: number, count: number, random: () => number) {
+    const row = 3 * points, strands = p.length / row
+    if (strands < 2) return
+    const guides = Array.from({length: Math.min(count, strands)}, () => row * Math.floor(random() * strands))
+    // a grid of the roots of the guides, with about one in each cell of the surface
+    let low = Infinity, high = -Infinity
+    for (const g of guides) {
+        for (let k = 0; k < 3; k++) {
+            low = Math.min(low, p[g + k])
+            high = Math.max(high, p[g + k])
+        }
+    }
+    const n = Math.max(1, Math.floor(Math.sqrt(guides.length / 4))), cell = (v: number) => Math.min(n - 1, Math.max(0, Math.floor((v - low) / (high - low || 1) * n)))
+    const grid = new Map<number, number[]>()
+    for (const g of guides) {
+        const key = (cell(p[g]) * n + cell(p[g + 1])) * n + cell(p[g + 2]), list = grid.get(key)
+        if (list) list.push(g)
+        else grid.set(key, [g])
+    }
+    const from = Float32Array.from(p)
+    for (let s = 0; s < p.length; s += row) {
+        const x = cell(p[s]), y = cell(p[s + 1]), z = cell(p[s + 2])
+        let best = -1, near = Infinity
+        for (let k = 0; k < 27; k++) {
+            const a = x + k % 3 - 1, b = y + Math.floor(k / 3) % 3 - 1, c = z + Math.floor(k / 9) - 1
+            if (Math.min(a, b, c) < 0 || Math.max(a, b, c) >= n) continue
+            for (const g of grid.get((a * n + b) * n + c) ?? []) {
+                const d = (from[g] - from[s]) ** 2 + (from[g + 1] - from[s + 1]) ** 2 + (from[g + 2] - from[s + 2]) ** 2
+                if (d < near) {
+                    near = d
+                    best = g
+                }
+            }
+        }
+        if (best < 0 || best === s) continue
+        // not to one that goes another way, like across a parting
+        const end = row - 3, apart = Math.hypot(from[best + end] - from[s + end], from[best + end + 1] - from[s + end + 1], from[best + end + 2] - from[s + end + 2])
+        const long = Math.hypot(from[s + end] - from[s], from[s + end + 1] - from[s + 1], from[s + end + 2] - from[s + 2])
+        if (apart > 0.35 * long) continue
+        const own = amount * (0.55 + 0.45 * random())
+        for (let j = 1; j < points; j++) {
+            const w = own * (j / (points - 1)) ** 1.3
+            for (let k = 3 * j; k < 3 * j + 3; k++) p[s + k] += w * (from[best + k] - from[s + k])
+        }
     }
 }

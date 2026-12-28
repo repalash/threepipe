@@ -1,0 +1,42 @@
+# Making the face model
+
+These scripts make the data that `FaceModel` and `Face` load. They run offline, only when the model changes. The result is
+in one folder of about 64 MB; a page loads about 45 MB of it for a first face, and more ages when they are needed.
+
+It needs Python with numpy, scipy and Pillow (with AVIF), Node.js 22, and:
+
+- a clone of [nobody](https://github.com/EddizEge/nobody) (MIT): the detailed mesh, its skin, strands and shirt
+- a clone of [GNM](https://github.com/google/gnm) (Apache 2.0) and its head model v4 as `gnm_head.npz`: how heads and expressions differ
+
+```bash
+export NOBODY=../nobody GNM=../gnm FACE_WORK=../face-work
+
+# the head at three ages: mesh, places, strands
+for age in 24 58 90; do node --js-float16array --experimental-strip-types export-head.ts $FACE_WORK/data$age $age; done
+
+python3 register.py   # lays GNM's average head on this one, for expressions
+python3 basis.py      # what GNM's identity numbers do here, and how real faces vary
+python3 fit.py        # the person of this mesh as GNM numbers: 0.73 mm from his face
+python3 sliders.py    # named sliders: the most likely change of a face for a measure like the width of the nose
+python3 model.py      # writes $FACE_WORK/model
+```
+
+The skin is baked on a GPU, once for each age: apply `nobody-bake.patch` to the clone of nobody, build and serve it, then
+
+```bash
+BAKE_URL=http://localhost:8130/index.html node bake-skin.mjs 24 $FACE_WORK/bake24
+for map in color normal rest; do python3 skinmaps.py bake24 model/skin24 $map; done
+```
+
+## How a face is made
+
+1. `fit.py` finds the numbers of the man that the mesh shows. What is left after that (0.7 mm: folds, lids, lips) is detail
+   that all faces keep.
+2. A person is that mesh, moved by the difference between their numbers and his, smoothed along the mesh.
+3. Near the eyes the skin only slides along the eyeball, so lids fit every face and close.
+4. The numbers are changed to independent ones that each vary by 1 between people (`modes`), so the size of a set of them
+   says how unusual a face is.
+5. A slider is not a bone: it asks for one measure to change by one standard deviation and takes the most likely face that
+   has it, with the other measures held softly.
+
+`fit()` in `fit.py` is also where a scan of a real person would start: it finds the numbers of a head from its surface.

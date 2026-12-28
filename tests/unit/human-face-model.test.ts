@@ -1,0 +1,124 @@
+import {describe, expect, it} from 'vitest'
+import {DataUtils, SphereGeometry} from 'three'
+import {FaceModel, HAIR_COLORS, IRIS_COLORS, randomFace, smoothNormals} from '../../plugins/human/src'
+
+/** A ball as a head, with two modes: 0 makes it wider, 1 taller. Half of the ball moves */
+async function ball() {
+    const g = new SphereGeometry(0.1, 64, 48), p = g.attributes.position, n = p.count, at = new Map<string, number>()
+    const unique = Uint32Array.from({length: n}, (_, i) => {
+        const key = [p.getX(i), p.getY(i), p.getZ(i)].map(v => Math.round(v * 1e5)).join()
+        if (!at.has(key)) at.set(key, i)
+        return at.get(key)!
+    })
+    const own = [...unique.keys()].filter(i => unique[i] === i), u16 = (a: ArrayLike<number>) => Uint16Array.from(a, v => Math.round((v + 0.1) / 0.2 * 65535))
+    // the vertices of the low mesh are those of the ball
+    const modes = new Int8Array(2 * 3 * n)
+    for (let i = 0; i < n; i++) {
+        modes[3 * i] = Math.round(1270 * p.getX(i))
+        modes[3 * (n + i) + 1] = Math.round(1270 * p.getY(i))
+    }
+    const index = (list: number[]) => Uint16Array.from(list.flatMap(i => [i, i])), weight = (list: number[]) => Uint8Array.from(list.flatMap(() => [128, 127]))
+    const half = (a: number[]) => Uint16Array.from(a, v => DataUtils.toHalfFloat(v)), eyes = [[0.03, 0, 0.093], [-0.03, 0, 0.093]], lids = own.slice(0, 5)
+    const files: Record<string, ArrayBufferView | object> = {
+        'model.json': {
+            modes: {count: 2, vertices: n, scale: [0.01, 0.01]}, decoder: {layers: [[8, 2]], latent: 2}, sliders: ['faceWidth', 'faceLength'], start: [0, 0], neighbours: 2, ages: [24, 58, 90],
+            eyes: {24: eyes, 58: eyes, 90: eyes}, eyeRadius: 0.0116, places: {}, position: {min: [-0.1, -0.1, -0.1], size: [0.2, 0.2, 0.2]}, age58: {scale: 0.01}, age90: {scale: 0.02}, ['morph_blink24']: {scale: 0.001},
+        },
+        index: Uint32Array.from(g.index!.array), unique, modes, sliders: new Float32Array([1, 0, 0, 1]), position: u16(p.array), fade: new Uint8Array(n).fill(255), throat: new Uint8Array(n),
+        ['move_index']: index(own), ['move_weight']: weight(own), lids: Uint32Array.from(lids), ['blink_index']: index(lids), ['blink_weight']: weight(lids), ['blinkHalf_index']: index(lids), ['blinkHalf_weight']: weight(lids),
+        // latent 0 and 1, woman, man, four groups: to the two modes
+        decoder: half([1, 0, 0, 1, 0.5, 0, -0.5, 0, 0, 1, 0, 0, 0, 0, 0, -1, 0, 0]),
+        age58: new Int16Array(3 * n).fill(32767), age90: new Int16Array(3 * n).fill(32767), ['morph_blink24']: new Int16Array(3 * n),
+    }
+    const asked: string[] = []
+    const model = await FaceModel.Load(async name => {
+        asked.push(name)
+        const f = files[name.replace('.bin', '')]
+        if (!f) throw new Error('no file ' + name)
+        return name.endsWith('.json') ? new TextEncoder().encode(JSON.stringify(f)).buffer as ArrayBuffer : (f as Uint8Array).slice().buffer as ArrayBuffer
+    })
+    return {model, asked, count: n, rest: p.array}
+}
+const widest = (p: ArrayLike<number>, k: number) => Math.max(...Array.from({length: p.length / 3}, (_, i) => p[3 * i + k]))
+
+describe('FaceModel', () => {
+    it('gives the same person for the same seed, and others for others', async() => {
+        const {model} = await ball()
+        const a = model.identity({seed: 3}), b = model.identity({seed: 3}), c = model.identity({seed: 4})
+        expect([...a]).toEqual([...b])
+        expect([...a]).not.toEqual([...c])
+        // without variety all of a group are its average
+        expect([...model.identity({seed: 3, variety: 0})]).toEqual([...model.identity({seed: 4, variety: 0})])
+        expect(model.identity({variety: 0, feminine: 1})[0]).toBeGreaterThan(model.identity({variety: 0, feminine: 0})[0])
+        expect(model.identity({variety: 0, ancestry: [1, 0, 0, 0]})[1]).toBeGreaterThan(model.identity({variety: 0, ancestry: [0, 0, 0, 1]})[1])
+    })
+
+    it('moves the head with its sliders, by name', async() => {
+        const {model, rest} = await ball()
+        expect(model.sliders).toEqual(['faceWidth', 'faceLength'])
+        const none = await model.shape([0, 0]), wide = await model.shape(model.identity({modes: [0, 0], shape: {faceWidth: 1}}))
+        expect(widest(none.position, 0)).toBeCloseTo(widest(rest, 0), 4)
+        expect(widest(wide.position, 0) - widest(none.position, 0)).toBeGreaterThan(0.004)
+        expect(widest(wide.position, 1)).toBeCloseTo(widest(none.position, 1), 3)
+        expect(() => model.identity({shape: {nose: 1} as any})).toThrow('faceWidth')
+    })
+
+    it('keeps doubled vertices together and the skin on the eyeballs', async() => {
+        const {model, rest} = await ball(), {position, eyes} = await model.shape([2, 1])
+        model.unique.forEach((u, i) => {
+            for (let k = 0; k < 3; k++) expect(position[3 * i + k]).toBeCloseTo(position[3 * u + k], 5)
+        })
+        model.info.eyes[24].forEach((c, e) => {
+            for (let i = 0; i < position.length; i += 3) {
+                const before = Math.hypot(rest[i] - c[0], rest[i + 1] - c[1], rest[i + 2] - c[2])
+                if (before < 0.0145) expect(Math.hypot(position[i] - eyes[e][0], position[i + 1] - eyes[e][1], position[i + 2] - eyes[e][2])).toBeCloseTo(before, 4)
+            }
+        })
+    })
+
+    it('mixes ages, and loads only those it needs', async() => {
+        const {model, asked} = await ball(), x = async(age: number) => widest((await model.shape([0, 0], age)).position, 0)
+        const young = await x(24)
+        expect(asked.some(n => n.startsWith('age'))).toBe(false)
+        expect(await x(41) - young).toBeCloseTo(0.005, 4)
+        expect(asked.filter(n => n.startsWith('age'))).toEqual(['age58.bin'])
+        expect(await x(74) - young).toBeCloseTo(0.015, 4)
+        expect(await x(150)).toBeCloseTo(await x(90), 6)
+        await expect(model.lids('blink', 24)).resolves.toHaveLength(3 * model.count)
+    })
+
+    it('blends people, and says how unusual one is', () => {
+        expect([...FaceModel.Blend([[0, 2], [4, 0]])]).toEqual([2, 1])
+        expect([...FaceModel.Blend([[0, 2], [4, 0]], [3, 1])]).toEqual([1, 1.5])
+        expect(FaceModel.Unusual([1, -1, 1, -1])).toBe(1)
+        expect(FaceModel.Unusual([0, 0])).toBe(0)
+    })
+
+    it('has normals that point out, without a seam', () => {
+        const g = new SphereGeometry(1, 16, 12), p = Float32Array.from(g.attributes.position.array), n = smoothNormals(p, Uint32Array.from(g.index!.array), Uint32Array.from({length: p.length / 3}, (_, i) => i))
+        for (let i = 0; i < p.length; i += 3) if (Math.abs(p[i + 1]) < 0.9) expect(p[i] * n[i] + p[i + 1] * n[i + 1] + p[i + 2] * n[i + 2]).toBeGreaterThan(0.95)
+    })
+})
+
+describe('randomFace', () => {
+    it('gives the same person for the same seed and keeps what is known', () => {
+        expect(randomFace(5)).toEqual(randomFace(5))
+        expect(randomFace(5)).not.toEqual(randomFace(6))
+        expect(randomFace(5, {age: 61, feminine: 1, ancestry: [0, 0, 1, 0]})).toMatchObject({age: 61, feminine: 1, ancestry: [0, 0, 1, 0], beard: {amount: 0}})
+    })
+
+    it('chooses what goes together', () => {
+        const people = (known: Parameters<typeof randomFace>[1]) => Array.from({length: 200}, (_, i) => randomFace(i, known)), mean = (a: number[]) => a.reduce((s, v) => s + v, 0) / a.length
+        expect(mean(people({ancestry: [0, 0, 0, 1]}).map(p => p.skin!.melanin!))).toBeGreaterThan(mean(people({ancestry: [0, 0, 1, 0]}).map(p => p.skin!.melanin!)) + 0.8)
+        expect(mean(people({age: 80}).map(p => p.hair!.grey!))).toBeGreaterThan(0.5)
+        expect(mean(people({age: 25}).map(p => p.hair!.grey!))).toBe(0)
+        for (const p of people({})) {
+            expect(p.age).toBeGreaterThanOrEqual(24)
+            expect(p.age).toBeLessThanOrEqual(80)
+            expect(HAIR_COLORS).toHaveProperty(p.hair!.color as string)
+            expect(IRIS_COLORS).toHaveProperty(p.eyes!.color as string)
+            if (p.feminine! > 0.5) expect(p.beard!.amount).toBe(0)
+            expect(JSON.parse(JSON.stringify(p))).toEqual(p)
+        }
+    })
+})

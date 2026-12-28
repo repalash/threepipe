@@ -148,7 +148,16 @@ What is missing, most visible first:
 - **Expressions** of both are from GNM, carried over the same way: smile, kiss, frown. The lips are kept closed, because there are no teeth yet. Closing the eyes comes from the original.
 - They are morph targets, and the neck is a skeleton of two bones. Hair follows both with `HairPlugin.Follow()`.
 
-The maps and strands are still the original's. Making those for any face is phases 2 and 3.
+### Any number of people
+
+`Face` makes a person from a recipe, and `examples/face-maker` has sliders for it. This is the first part of phase 2, on the mesh of "nobody" in place of GNM's own: its lids, lips and folds are finer.
+
+- **Shape:** the man of the mesh was fitted with GNM's identity numbers (0.73 mm from his face). A person is his mesh, moved by the difference of the numbers. How it is done: `scripts/face-model/README.md`.
+- **Sliders:** the most likely change of a face for a measure, from how 2,400 sampled faces vary.
+- **Skin:** drawn on the GPU into the maps of three ages (24, 58, 90).
+- **Still the same in all faces:** pores and folds of one head, the shape of the ears' inside, the shirt. No teeth, so no open mouth.
+
+What is left for a real person's face is phase 3: photos in, `modes` and maps out.
 
 ## Phase 2: the head model
 

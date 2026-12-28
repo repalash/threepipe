@@ -12,15 +12,56 @@ aside: false
 
 # @threepipe/plugin-human
 
-Realistic human faces and hair, on any head or body model. [Human Face](https://threepipe.org/examples/#human-face/) shows all of it on two people, with controls:
+Realistic human faces and hair, on any head or body model. [Face Maker](https://threepipe.org/examples/#face-maker/) makes new people with sliders, and [Human Face](https://threepipe.org/examples/#human-face/) shows two:
 
 | Plugin | | Example |
 |---|---|---|
+| [Face](#face) | A whole person from numbers: shape, skin, eyes, hair, expressions | [Face Maker](https://threepipe.org/examples/#face-maker/) |
 | [SkinPlugin](#skinplugin) | Light that spreads in the skin, two highlight lobes | [Skin](https://threepipe.org/examples/#skin-plugin/) |
 | [HairPlugin](#hairplugin) | Hair, strand by strand, and `growHair()` to grow it on a mesh | [Hair](https://threepipe.org/examples/#hair-plugin/) |
 | [EyePlugin](#eyeplugin) | Eyes with a cornea and an iris behind it, and `createIrisMaps()` | [Eyes](https://threepipe.org/examples/#eye-plugin/) |
 | [AreaLightShadowPlugin](#arealightshadowplugin) | Soft shadows of `RectAreaLight` and ambient occlusion | [Area light shadows](https://threepipe.org/examples/#area-light-shadow-plugin/) |
 | [PortraitCameraPlugin](#portraitcameraplugin) | Curve, sharpness, grain and depth of field of a camera | the same |
+
+## Face
+
+Makes people who do not exist. Everything about them is one plain object, the recipe.
+
+```typescript
+import {ProgressivePlugin, ThreeViewer} from 'threepipe'
+import {AreaLightShadowPlugin, EyePlugin, Face, FaceModel, HairPlugin, randomFace, SkinPlugin} from '@threepipe/plugin-human'
+
+const viewer = new ThreeViewer({canvas, msaa: true, rgbm: false, plugins: [new ProgressivePlugin(64), AreaLightShadowPlugin, HairPlugin, EyePlugin, SkinPlugin]})
+
+const model = await FaceModel.Load('https://files.threepipe.org/a/29e64c5fa293d4a1/')
+const face = await Face.Create(model, viewer.renderManager.webglRenderer, randomFace(7))
+viewer.scene.addObject(face.object)
+
+face.setExpression({smile: 0.6})
+face.turn(20)
+await face.set({...face.recipe, age: 60}) // only what differs is made again
+```
+
+What goes into a recipe. All of it is optional:
+
+| | |
+|---|---|
+| `seed`, `feminine`, `ancestry`, `variety` | Which person: a random one of a group, and how far from its average |
+| `age` | 24 to 90 |
+| `shape` | Named sliders, like `{noseWidth: 1.5, jawWidth: -1}`. 1 is how much people differ in it. `model.sliders` lists them |
+| `modes` | The numbers of a person, in place of a seed: from `face.modes`, `FaceModel.Blend([a, b])` or a fit |
+| `neck` | Width, 0 slim to 1 |
+| `skin` | `melanin`, `blood`, `unevenness`, `freckles`, `moles`, `spots`, `blemishes`, `clear`, `lips`, `shaved`, `shine`, `pores`, `scatter`, and a `seed` for the places |
+| `eyes` | `color`, `pupil`, `open` |
+| `hair`, `brows`, `beard` | `amount`, `length` (mm), `curls`, `color`, `grey`, `comb`, `volume`, `style` |
+
+- **Random people:** `randomFace(seed, {age: 40})` chooses skin, hair and eyes that go together, and keeps what you give it.
+- **How real is it:** `FaceModel.Unusual(face.modes)` is about 0.7 to 1.3 for most people. Sliders far out make it grow.
+- **While a slider moves:** `face.set(recipe, true)` changes the shape at once and leaves out what takes longer. Call it without `true` at the end.
+- **Save:** the recipe is JSON. `face.baked(o => viewer.export(o, {exportExt: 'glb'}))` gives a GLB of the head with its maps and expressions, without the strands of hair.
+- **Without graphics:** `FaceModel` works in Node.js too: `model.shape(model.identity({seed: 7}), 40)` gives the vertices.
+
+Limits: ages below 24, teeth, and hair tied back are not there yet. All faces share the pores and folds of one head, mirrored in places and mixed over three ages. The groups of sex and ancestry are those of [GNM](https://github.com/google/gnm), which has two and four: they are averages and do not describe a person.
 
 ## SkinPlugin
 
@@ -121,6 +162,8 @@ HairPlugin.Follow(hair, head) // instead of head.add(hair)
 ```
 
 `mask` in `growHair()` names a vertex attribute (0 to 1) that says where hair grows, like a painted hairline. `HairPlugin.SetPigment(hair, strand => [1.3, 0.1])` gives the strands another colour.
+
+For long hair, give the spheres it lies on: `lieOn: [skull, neck, shoulder]`. It falls, `volume` is how thick it lies, `steer` can move its points out of the face, and `clump` draws strands together in wisps.
 
 Strands from another program work too: `CreateHair({points, counts, radius, taper, pigment, triangles})`. `triangles`, the triangle under each strand, is only needed to follow a mesh. `pigment` has two numbers for each strand: eumelanin (0.2 blond, 1.3 brown, 6 black) and pheomelanin (red).
 
