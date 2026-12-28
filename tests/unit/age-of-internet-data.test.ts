@@ -7,8 +7,8 @@ import {isA, kinds, things, trait} from '../../examples/_age-of-internet/engine'
 describe('Age of Internet: the tables', () => {
     it('resources are in a tree of types, and a thing is one of every type above it', () => {
         expect(kinds('book')).toEqual(['book', 'crafts', 'goods'])
-        expect(kinds('tv')).toEqual(['tv', 'computerParts', 'goods'])
-        expect([isA('computer', 'goods'), isA('book', 'goods'), isA('tv', 'goods'), isA('apples', 'goods')]).toEqual([true, true, true, false])
+        expect(kinds('scrap')).toEqual(['scrap', 'computerParts', 'goods'])
+        expect([isA('computer', 'goods'), isA('book', 'goods'), isA('scrap', 'goods'), isA('apples', 'goods')]).toEqual([true, true, true, false])
         expect(things('crafts').slice(0, 3)).toEqual(['book', 'puzzles', 'map'])
         // no two of the same name, no type that is in itself
         expect(Object.keys(TYPES).filter(k => k in RESOURCES)).toEqual([])
@@ -27,7 +27,7 @@ describe('Age of Internet: the tables', () => {
         expect(trait('book', 'price')).toBe(TYPES.crafts.price)
         expect(trait('map', 'price')).toBe(RESOURCES.map.price)
         expect(trait('computer', 'speeds')).toBe(TYPES.computers.speeds)
-        expect(trait('tv', 'price')).toBeUndefined()
+        expect(trait('scrap', 'price')).toBeUndefined()
         for (const k of Object.keys(RESOURCES) as ResourceId[]) expect(trait(k, 'color'), k).toMatch(/^#/)
     })
 
@@ -124,14 +124,14 @@ describe('Age of Internet: adding to the tables', () => {
     it('a builder too: they wait until all is there, and then the work begins', async() => {
         const sim: any = await load(d => {
             d.RESOURCES.keys = {name: 'Keyboard', in: 'computerParts', one: 'a keyboard'}
-            d.FLOWS.build.takes = {tv: 1, keys: 1}
-            d.PLACES.parts.start = {tv: 1, keys: 1}
+            d.FLOWS.build.takes = {scrap: 1, keys: 1}
+            d.PLACES.parts.start = {scrap: 1, keys: 1}
         }), g = sim.createGame(1)
         sim.step(g, [{type: 'role', role: 'builder'}])
         for (let i = 0; i < 3 * sim.HOUR && !sim.inStock(g); i++) sim.step(g)
-        expect([sim.inStock(g), g.places.parts.filter(Boolean).length, g.net.tv, g.net.keys, g.net.computer]).toEqual([1, 0, -1, -1, 1])
+        expect([sim.inStock(g), g.places.parts.filter(Boolean).length, g.net.scrap, g.net.keys, g.net.computer]).toEqual([1, 0, -1, -1, 1])
         // no keyboard, no computer
-        g.places.parts[0] = 'tv'
+        g.places.parts[0] = 'scrap'
         minutes(sim, g, 0.5)
         expect([g.you.job, sim.inStock(g)]).toEqual([undefined, 1])
     })
@@ -178,7 +178,7 @@ describe('Age of Internet: adding to the tables', () => {
         sim.step(g, [{type: 'role', role: 'scrapper'}, {type: 'buy', what: 'radio'}])
         expect([sim.teamHas(g, 'works'), g.you.has.cash]).toEqual([2, undefined])
         g.places.parts.fill(undefined)
-        g.places.parts[0] = 'tv'
+        g.places.parts[0] = 'scrap'
         // one is made, and then another one is brought and made
         for (let i = 0; i < 6 * sim.HOUR && sim.inStock(g) < 2; i++) sim.step(g)
         expect(sim.inStock(g)).toBe(2)

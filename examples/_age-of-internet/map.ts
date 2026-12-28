@@ -27,7 +27,7 @@ export interface Office {
     walls: Rect[]
     /** The middle of each table */
     tables: Point[]
-    /** Where things lie on its floor: old televisions along the back wall, finished computers at the front, and cable at the left */
+    /** Where things lie on its floor: scrap along the back wall, finished computers at the front, and cable at the left */
     parts: Point[]
     done: Point[]
     cables: Point[]
@@ -233,14 +233,14 @@ export const TREES: (Point & {size: number})[] = plots('.').flatMap(p => {
     const o = cornerOf(p), k = p.row * PLAN[0].length + p.col
     return Array.from({length: 3 + k % 4}, (_, i) => ({x: Math.round(o.x + (3 + (i * 37 + k * 13) % 15) * MM), y: Math.round(o.y + (3 + (i * 23 + k * 7) % 12) * MM), size: 0.85 + (i * 5 + k) % 7 / 12}))
 })
-/** The scrap heaps: people throw their old televisions there. The nearest is the last one, and is used up first */
+/** The scrap heaps: people throw away there what they do not need. The nearest is the last one, and is used up first */
 export const HEAPS: Rect[] = plots('T').map(p => {
     const o = cornerOf(p)
     return {x: o.x + 8800, y: o.y + 6500, w: 3400, h: 2600}
 }).sort((a, b) => Math.hypot(b.x - MID.x, b.y - MID.y) - Math.hypot(a.x - MID.x, a.y - MID.y))
 /** The same for each company, the nearest first: places in HEAPS */
 export const HEAPS_OF = BASES.map(({mid}) => HEAPS.map((_, i) => i).sort((a, b) => Math.hypot(HEAPS[a].x - mid.x, HEAPS[a].y - mid.y) - Math.hypot(HEAPS[b].x - mid.x, HEAPS[b].y - mid.y)))
-/** So many old televisions fit on each */
+/** So many pieces fit on each */
 export const EACH = PLACES.heap.room / HEAPS.length
 /** The stand where things are for sale: a table with a sign over it. Its middle is where you want it */
 export const STAND = {w: 4300, h: 1000}
@@ -314,7 +314,7 @@ function fixed(p: Point): boolean {
 }
 /** The same for the middle of every cell, worked out once */
 const FIXED = cellsIn([...SOLID, ...[[0, 0, 1, 0], [0, 1, 1, 0], [0, 0, 0, 1], [1, 0, 0, 1]].map(([x, y, w, h]) => ({x: FIELD.x + x * FIELD.w - MM, y: FIELD.y + y * FIELD.h - MM, w: w * FIELD.w + 2 * MM, h: h * FIELD.h + 2 * MM}))], APART, fixed)
-/** What comes and goes is in the way: televisions, computers, stands and offices. For who does not work there only what is bigger */
+/** What comes and goes is in the way: scrap, computers, stands and offices. For who does not work there only what is bigger */
 interface Moved {key: string, near: Uint8Array, busy: Uint8Array, stops: (p: Point) => boolean}
 const MOVED: Partial<Record<'all' | 'big', Moved>> = {}
 /** Kept for as long as nothing of it changes */

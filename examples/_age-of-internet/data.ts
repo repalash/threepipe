@@ -33,7 +33,7 @@ type Table<K extends string, T> = Record<K, T>
 /** What somebody is doing, as far as their body is concerned */
 export type State = 'awake' | 'carrying' | 'resting' | 'asleep'
 /** What something does for everybody in a company */
-export interface Team {/** so many old televisions they carry at a time */ carries?: number, /** they walk so many times as fast */ walks?: number, /** their stand is seen from so many times as far */ sees?: number, /** how good their cable is: with two cables in a house, people take the better one */ line?: number, /** everybody hears of them, once */ tells?: boolean}
+export interface Team {/** so many pieces of scrap they carry at a time */ carries?: number, /** they walk so many times as fast */ walks?: number, /** their stand is seen from so many times as far */ sees?: number, /** how good their cable is: with two cables in a house, people take the better one */ line?: number, /** everybody hears of them, once */ tells?: boolean}
 /** What can be said of a resource, or of a whole type of them */
 export interface Traits {
     color?: string
@@ -45,7 +45,7 @@ export interface Traits {
     keeps?: number
     /** Who owns one works so many times as fast */
     speeds?: number
-    /** After so many days at somebody's home it is broken: it goes to a scrap heap, and they want a new one */
+    /** So many days it lasts at somebody's home. Then it goes to a scrap heap, and they want a new one. With several of them one breaks after the other */
     days?: number
     /** Is part of somebody: nobody can sell it or put it down */
     personal?: boolean
@@ -96,22 +96,23 @@ export const TYPES: Table<TypeId, Traits & {name: string, in?: Groups}> = {
     person: {name: 'Person', color: '#4f9a4a', personal: true},
 }
 /** The things themselves: these are what people own, hold and put down */
-export type ResourceId = 'cash' | 'apples' | 'computer' | 'desktop' | 'book' | 'ticket' | 'cake' | 'puzzles' | 'map' | 'tv' | 'cable' | 'shoes' | 'cart' | 'sign' | 'bikes' | 'posters' | 'fastCable' | 'fed' | 'energy'
+export type ResourceId = 'cash' | 'apples' | 'computer' | 'desktop' | 'book' | 'ticket' | 'cake' | 'puzzles' | 'map' | 'scrap' | 'cable' | 'shoes' | 'cart' | 'sign' | 'bikes' | 'posters' | 'fastCable' | 'fed' | 'energy'
 export const RESOURCES: Table<ResourceId, Traits & {name: string, in: Groups, /** one of it, in a sentence */ one: string}> = {
     // the item, and the level of money that somebody has
     cash: {name: 'Cash', in: ['money', 'person'], one: 'cash', level: 'Money level'},
     apples: {name: 'Apples', in: 'food', one: 'apples', price: 5},
     computer: {name: 'Computer', in: 'computers', one: 'a computer', days: 4},
-    desktop: {name: 'Desktop', in: 'desktops', one: 'a desktop computer'},
+    desktop: {name: 'Desktop', in: 'desktops', one: 'a desktop computer', days: 5},
     ticket: {name: 'Film ticket', in: 'treats', one: 'a film ticket', price: 6},
     cake: {name: 'Cake', in: 'treats', one: 'a piece of cake', price: 4},
     book: {name: 'Book', in: 'crafts', one: 'a book'},
     puzzles: {name: 'Chess puzzles', in: 'crafts', one: 'chess puzzles', price: 8},
     map: {name: 'Star map', in: 'crafts', one: 'a star map', price: 14},
-    tv: {name: 'Old TV', in: 'computerParts', one: 'an old TV'},
+    // old radios, washing machines, telephones: anything that somebody threw away. It looks different, and is worth the same
+    scrap: {name: 'Scrap', in: 'computerParts', one: 'a piece of scrap'},
     cable: {name: 'Cable', in: 'goods', one: 'a roll of cable', color: '#33434d'},
     shoes: {name: 'Good shoes', in: 'improvements', one: 'good shoes', price: 60, team: {walks: 1.25}, says: 'All of you walk faster.'},
-    cart: {name: 'Handcart', in: 'improvements', one: 'a handcart', price: 80, team: {carries: 2}, says: 'Collectors bring two old TVs at a time.'},
+    cart: {name: 'Handcart', in: 'improvements', one: 'a handcart', price: 80, team: {carries: 2}, says: 'Collectors bring two pieces of scrap at a time.'},
     sign: {name: 'Bigger sign', in: 'improvements', one: 'a bigger sign', price: 50, team: {sees: 2.2}, says: 'People see your stand from much further away.'},
     bikes: {name: 'Bicycles', in: 'improvements', one: 'bicycles', price: 140, from: 1, team: {walks: 1.4}, says: 'All of you get everywhere much faster.'},
     posters: {name: 'Posters', in: 'improvements', one: 'posters', price: 120, from: 1, team: {tells: true}, says: 'Everybody hears of your stand, wherever they live.'},
@@ -134,9 +135,9 @@ export type PlaceId = 'heap' | 'parts' | 'done' | 'cables'
 /** Somewhere that things lie, one in each of its spots */
 export interface Place {name: string, room: number, start?: Amounts}
 export const PLACES: Table<PlaceId, Place> = {
-    heap: {name: 'Scrap heaps', room: 400, start: {tv: 400}},
+    heap: {name: 'Scrap heaps', room: 400, start: {scrap: 400}},
     // both on the floor of the office: what comes in at the back, and what is ready to go out at the front
-    parts: {name: 'Office, at the back', room: 16, start: {tv: 8}},
+    parts: {name: 'Office, at the back', room: 16, start: {scrap: 8}},
     done: {name: 'Office, at the front', room: 12, start: {computer: 4}},
     cables: {name: 'Office, at the left', room: 4},
 }
@@ -149,7 +150,7 @@ const step = (name: string, seconds: number) => ({name, ticks: Math.round(second
 /** What people do at their table: how long one takes, and how much energy */
 const craft = (does: string, gives: Amounts, seconds: number, energy: number, most = 4): Flow => ({does, takes: {energy}, gives, steps: [step(does, seconds)], most})
 export const FLOWS = {
-    // one old television is one computer
+    // one piece of scrap is one computer
     build: {does: 'Builds a computer', takes: {computerParts: 1}, gives: {computer: 1}, steps: [step('apart', 3), step('board', 2.2), step('power', 2.2), step('screen', 2.2), step('case', 2.2), step('on', 1.6)]} as Flow,
     // from its age on they make these, and no more of the old ones
     desktop: {does: 'Builds a desktop', takes: {computerParts: 2}, gives: {desktop: 1}, steps: [step('open', 3.5), step('put in', 3.5), step('mouse', 3.5), step('try', 2.5)], age: 1, instead: 'build'} as Flow,
@@ -167,7 +168,7 @@ export const FLOWS = {
     eat: {does: 'Eats', takes: {food: 1}, gives: {fed: 50}, steps: [step('eat', 2.5)], even: true} as Flow,
 }
 export type FlowId = keyof typeof FLOWS
-/** What a computer is made of, in the order it goes in. All of it was in the television */
+/** What a computer is made of, in the order it goes in. All of it was in the scrap */
 export const PIECES = ['board', 'power', 'screen', 'case'] as const
 
 /** How long other things take (ticks) */
@@ -181,10 +182,10 @@ export type Job = 'fetch' | 'build' | 'desktop' | 'wire' | 'connect' | 'raise' |
 export interface Role {name: string, does: Job[], says: string, /** from which age on */ age?: number}
 export type RoleId = 'collector' | 'builder' | 'seller' | 'layer'
 export const ROLES: Table<RoleId, Role> = {
-    collector: {name: 'Collector', does: ['fetch'], says: 'Brings old TVs from a scrap heap to the office.'},
-    builder: {name: 'Builder', does: ['desktop', 'build'], says: 'Makes computers from old TVs.'},
+    collector: {name: 'Collector', does: ['fetch'], says: 'Brings scrap from a heap to an office.'},
+    builder: {name: 'Builder', does: ['desktop', 'build'], says: 'Makes computers from scrap.'},
     seller: {name: 'Seller', does: ['raise', 'stock', 'tend'], says: 'Brings computers to a stand, and sells them there.'},
-    layer: {name: 'Cable layer', does: ['connect', 'wire'], says: 'Makes cable from old TVs, and connects homes with it.', age: 2},
+    layer: {name: 'Cable layer', does: ['connect', 'wire'], says: 'Makes cable from scrap, and connects homes with it.', age: 2},
 }
 /** Who works there from the start. How many there can be is up to the tables, and one of those is yours */
 export const WORKERS = {start: ['collector', 'builder', 'builder', 'seller'] as RoleId[]}
@@ -201,9 +202,11 @@ export type GoodId = 'worker' | 'stand' | 'office'
 export const GOODS: Table<GoodId, {name: string, price: number, says: string}> = {
     worker: {name: 'Worker', price: 50, says: 'A neighbour without work starts here, or somebody new moves to the area for it. You say what they shall be.'},
     stand: {name: 'Stand', price: 100, says: 'You choose the place. Each stand needs a seller.'},
-    office: {name: 'Office', price: 300, says: 'You choose the place. It has tables for more workers, and room for more old TVs and computers.'},
+    office: {name: 'Office', price: 300, says: 'You choose the place. It has tables for more workers, and room for more scrap and computers.'},
 }
-/** So many old televisions people throw on each scrap heap every night */
+/** So much cash people get each morning from elsewhere, for each computer that they want. Without it the companies end up with all of the cash, and nobody can buy anything */
+export const WAGE = 20
+/** So many pieces of scrap people throw on each scrap heap every night */
 export const THROWN = 16
 
 // ── people ───────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -423,7 +426,7 @@ export const NPCS: NpcData[] = peopleOf(PLAN)
 export interface Age {name: string, /** to get there. The cash goes to the people around you */ costs: Amounts, /** what is new, in a sentence */ news: string, /** so much faster is all work in your office */ speeds?: number}
 export const AGES: Age[] = [
     {name: 'Garage Age', costs: {}, news: ''},
-    {name: 'Desktop Age', costs: {cash: 500}, news: 'Your builders make desktops now, each from two old TVs. Everybody will want one, also those who have an old computer. And all work in your office goes twice as fast.', speeds: 2},
+    {name: 'Desktop Age', costs: {cash: 500}, news: 'Your builders make desktops now, each from two pieces of scrap. Everybody will want one, also those who have an old computer. And all work in your office goes twice as fast.', speeds: 2},
     {name: 'Network Age', costs: {cash: 1400}, news: 'Now you can have cable layers, who connect homes. Select one and tap a home, and they go there first. Who has a desktop there is online, and pays you every morning. And work goes faster again.', speeds: 3},
 ]
 /** The first day is in this year, and each one after it so many years later: that way the ages come about when they really were */

@@ -41,7 +41,7 @@ describe('Age of Internet: companies', () => {
         const start = createGame(3, 'hard'), g = live(createGame(3, 'hard'), 3), [, b] = sides(g)
         expect([b.stands[0]?.done, b.deals > 1, b.earned > 60]).toEqual([true, true, true])
         for (const k of Object.keys(RESOURCES) as ResourceId[]) expect(Math.abs(total(g, k) - total(start, k) - amount(g.net, k)), k).toBeLessThan(1e-6)
-        expect(total(g, 'cash')).toBe(total(start, 'cash'))
+        expect(total(g, 'cash') - g.net.cash!).toBe(total(start, 'cash'))
     }, 40000)
 
     it('a saved game goes on in the same way: it remembers nothing outside of the game', () => {

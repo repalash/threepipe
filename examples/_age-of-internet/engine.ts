@@ -29,6 +29,8 @@ export interface Doer extends Person {
     job?: Job
     /** The stand that they sell at, a place in `stands` */
     at?: number
+    /** The office that a collector brings scrap to */
+    office?: number
     /** The place that they were told to work at first: a scrap heap in HEAPS, or a building in ROUTES */
     first?: number
     /** Stands there, and it is open */
@@ -104,7 +106,7 @@ export interface Stand extends Point {
 export interface OfficeAt extends Point {level: number}
 export const newStand = (x: number, y: number): Stand => ({x: Math.round(x), y: Math.round(y), done: false, level: 0, shelf: Array.from({length: SIZES.stand[0].shelves}, () => undefined)})
 /** What a company has done since the morning: for the report in the evening */
-export interface Today {deals: number, earned: number, /** old televisions that were brought in */ got: number, /** so many of each thing were made */ made: Amounts}
+export interface Today {deals: number, earned: number, /** pieces of scrap that were brought in */ got: number, /** so many of each thing were made */ made: Amounts, /** so many computers broke in the whole area */ broke?: number}
 export const newToday = (): Today => ({deals: 0, earned: 0, got: 0, made: {}})
 /** What a company has: all of it is theirs alone */
 export interface Company {
@@ -208,7 +210,7 @@ export const kinds = remembered((what: What): What[] => {
     for (const k of all) all.push(...groups(k).filter(o => !all.includes(o)))
     return all
 })
-/** An old television is one of the computer parts, and one of the parts */
+/** Scrap is one of the computer parts, and one of the goods */
 export const isA = (thing: ResourceId, what: What) => kinds(thing).includes(what)
 /** All things of a type */
 export const things = remembered((what: What) => (Object.keys(RESOURCES) as ResourceId[]).filter(o => isA(o, what)))

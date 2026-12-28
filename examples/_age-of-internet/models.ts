@@ -188,14 +188,34 @@ export function benchGeometry(): BufferGeometry {
     return merge([box(w, 0.12, d, '#c98f52', 0, 0.9, 0), ...[-1, 1].flatMap(x => [-1, 1].map(z => box(0.14, 0.9, 0.14, '#8a5a33', x * (w / 2 - 0.12), 0, z * (d / 2 - 0.12)))), box(w - 0.2, 0.08, d - 0.2, '#a9713c', 0, 0.3, 0)])
 }
 
-// ── a television, and the computer it becomes ────────────────────────────────────────────────────────────────────────
+// ── scrap, and the computer it becomes ────────────────────────────────────────────────────────────────────────
 
 /** Things are looked at from +z */
-export const tvGeometry = () => merge([
+const tvGeometry = () => merge([
     box(1.15, 0.85, 0.75, '#8a5a33', 0, 0.1), box(0.76, 0.62, 0.05, '#d8c8a4', -0.13, 0.22, 0.37), box(0.64, 0.5, 0.05, '#5b6f6c', -0.13, 0.28, 0.39),
     tube(0.08, 0.08, 0.06, '#efe4c8', 0.42, 0.72, 0.4, [Math.PI / 2, 0, 0]), tube(0.08, 0.08, 0.06, '#efe4c8', 0.42, 0.5, 0.4, [Math.PI / 2, 0, 0]), box(0.18, 0.16, 0.03, '#5f3c20', 0.42, 0.2, 0.38),
     limb([0, 0.95, 0], [-0.4, 1.55, -0.05], 0.025, '#5a6468'), limb([0, 0.95, 0], [0.4, 1.55, -0.05], 0.025, '#5a6468'), ...[-1, 1].map(x => box(0.1, 0.1, 0.5, '#5f3c20', x * 0.4)),
 ])
+/** What people throw away. All of it is scrap, and about as big */
+export const SCRAP: (() => BufferGeometry)[] = [
+    tvGeometry,
+    // a radio
+    () => merge([box(1, 0.6, 0.42, '#c4472f'), tube(0.2, 0.2, 0.05, '#ffe9a3', -0.25, 0.3, 0.22, [Math.PI / 2, 0, 0]), box(0.36, 0.14, 0.03, '#fffdf5', 0.24, 0.36, 0.22), ...[0.12, 0.36].map(x => tube(0.05, 0.05, 0.05, '#33434d', x, 0.18, 0.23, [Math.PI / 2, 0, 0])), limb([0.4, 0.6, -0.1], [0.75, 1.25, -0.1], 0.02, '#5a6468')]),
+    // a washing machine
+    () => merge([box(0.85, 1, 0.75, '#dfe4e2'), box(0.85, 0.16, 0.02, '#a9b1b3', 0, 0.82, 0.38), tube(0.28, 0.28, 0.05, '#7d8f8c', 0, 0.44, 0.39, [Math.PI / 2, 0, 0]), tube(0.2, 0.2, 0.06, '#33434d', 0, 0.44, 0.4, [Math.PI / 2, 0, 0]), tube(0.05, 0.05, 0.05, '#c4472f', 0.3, 0.9, 0.4, [Math.PI / 2, 0, 0])]),
+    // a telephone
+    () => merge([box(0.62, 0.22, 0.56, '#2f6b5c'), box(0.44, 0.2, 0.4, '#2f6b5c', 0, 0.2, -0.04), tube(0.17, 0.17, 0.05, '#fffdf5', 0, 0.28, 0.2, [Math.PI / 3, 0, 0]), box(0.86, 0.12, 0.16, '#24544a', 0, 0.44, -0.04), ...[-1, 1].map(x => box(0.18, 0.12, 0.2, '#24544a', x * 0.36, 0.36, -0.04))]),
+    // a toaster
+    () => merge([box(0.8, 0.52, 0.46, '#c3c9c8', 0, 0.06), box(0.84, 0.08, 0.5, '#33434d'), ...[-1, 1].map(z => box(0.56, 0.02, 0.09, '#33434d', 0, 0.575, z * 0.1)), box(0.46, 0.34, 0.07, '#c98f52', 0, 0.44, 0.1), box(0.08, 0.06, 0.14, '#33434d', 0.43, 0.38)]),
+    // a record player
+    () => merge([box(1.05, 0.24, 0.82, '#8a5a33'), tube(0.33, 0.33, 0.04, '#22292c', -0.12, 0.27, 0), tube(0.1, 0.1, 0.05, '#ffcf1a', -0.12, 0.28, 0), limb([0.4, 0.32, -0.26], [0.16, 0.32, 0.16], 0.025, '#dfe4e2'), box(1.05, 0.72, 0.06, '#a9744a', 0, 0.24, -0.41, [-0.18, 0, 0])]),
+    // a typewriter
+    () => merge([box(0.95, 0.2, 0.8, '#4f67b8'), box(0.8, 0.24, 0.34, '#3f5297', 0, 0.2, -0.18), tube(0.09, 0.09, 1, '#22292c', 0, 0.5, -0.22, [0, 0, Math.PI / 2]), ...[0, 1, 2].flatMap(r => [-3, -2, -1, 0, 1, 2, 3].map(x => box(0.07, 0.04, 0.07, '#fffdf5', x * 0.115, 0.2, 0.08 + r * 0.12))), box(0.6, 0.42, 0.02, '#fffdf5', 0, 0.52, -0.26, [-0.2, 0, 0])]),
+    // a fan
+    () => merge([tube(0.3, 0.34, 0.08, '#dfe4e2', 0, 0.04, 0), limb([0, 0.06, 0], [0, 0.6, 0], 0.045, '#a9b1b3'), part(new TorusGeometry(0.38, 0.03, 6, 20), '#a9b1b3', [0, 0.66, 0.1]), tube(0.09, 0.09, 0.24, '#5a6fc0', 0, 0.66, 0.02, [Math.PI / 2, 0, 0]), ...[0, 1, 2].map(i => box(0.14, 0.3, 0.03, '#5a6fc0', Math.sin(i * 2.094) * 0.18, 0.51 + Math.cos(i * 2.094) * 0.18, 0.1, [0, 0, -i * 2.094]))]),
+    // a computer that does not work any more
+    () => merge([box(0.95, 0.24, 0.8, '#cbbf9d'), box(0.76, 0.6, 0.62, '#d8cdae', 0, 0.24, -0.04), box(0.58, 0.42, 0.03, '#22292c', 0, 0.34, 0.27), limb([-0.2, 0.7, 0.29], [0.02, 0.5, 0.29], 0.012, '#dfe4e2'), limb([0.02, 0.5, 0.29], [0.2, 0.42, 0.29], 0.012, '#dfe4e2')]),
+]
 /** Each piece where it sits in the finished computer */
 const PIECE: Record<typeof PIECES[number], () => Part[]> = {
     board: () => [box(1, 0.06, 0.72, '#1f7a4e', 0, 0.02), box(0.24, 0.07, 0.24, '#22292c', -0.2, 0.08, 0.12), box(0.3, 0.06, 0.12, '#22292c', 0.25, 0.08, 0.2), box(0.12, 0.05, 0.3, '#ffcf1a', 0.38, 0.08, -0.1)],
@@ -469,7 +489,6 @@ export const heapGeometry = () => merge([
 ])
 /** One of a thing, as it lies about or is carried. What has no model of its own is a box in its colour */
 export const thingGeometry = (what: ResourceId, color = '#a9b1b3'): BufferGeometry => {
-    if (what === 'tv') return tvGeometry()
     if (what === 'cash') return coinsGeometry()
     if (what === 'apples') return bagGeometry()
     if (what === 'book') return merge([box(0.36, 0.11, 0.46, '#fffdf5', 0.01, 0.015), box(0.4, 0.03, 0.5, '#c43a2c'), box(0.4, 0.03, 0.5, '#c43a2c', 0, 0.115), box(0.03, 0.14, 0.5, '#a02c20', -0.19), box(0.22, 0.01, 0.1, '#ffcf1a', 0.02, 0.146, -0.08)])

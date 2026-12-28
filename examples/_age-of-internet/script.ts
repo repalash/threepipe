@@ -2,7 +2,7 @@ import {_testFinish, _testStart} from 'threepipe'
 import {Sound} from './sound.js'
 import {
     AGES, amount, BASES, BETTER, BRIDGES, canPlace, CITY, clock, costOf, count, craftOf, createGame, DAY, Doer, EACH, FIELD, FIRMS, FLOWS, Game, GameEvent, GARDENS, Good, GOODS, goodsOf, HEAPS, HOMES, hourOf, inStock, isFound, isSeen, isA, isConnected, isOut, isResting, Job, SIGHTS_THERE, LevelId, lifeOf, lineOf, MEADOWS,
-    NETS, nextAge, Npc, NPCS, officesOf, online, onStands, Order, owns, packs, PATHS, Person, phaseAt, PHASES, planned, Point, priceOf, progress, Rect, ResourceId, RESOURCES, RIVERS, RoleId, ROLES, ROUTE_OF, ROUTES, seats, SEEN, sides, SIZES, biggerThan, LIST, rankOf, sizeOf, sizeOfFirm, yearOf, InOffice, PLACES, placesOf, Stand, tablesOf, SIGHTS, SQUARE, STAND, START, step, team, things, thoseWho, TICKS, tieOf, TradeId, VIEW, waitsFor, waresOf, WIRES, wishOf, Worker, WORKERS, whyNot, YEARS,
+    NETS, nextAge, Npc, NPCS, officesOf, online, onStands, Order, owns, packs, PATHS, Person, phaseAt, PHASES, planned, Point, priceOf, progress, Rect, ResourceId, RESOURCES, RIVERS, RoleId, ROLES, ROUTE_OF, ROUTES, seats, SEEN, sides, SIZES, biggerThan, LIST, rankOf, sizeOf, sizeOfFirm, yearOf, InOffice, PLACES, placesOf, tablesOf, SIGHTS, SQUARE, START, step, team, things, thoseWho, TICKS, tieOf, TradeId, VIEW, waitsFor, waresOf, WIRES, wishOf, Worker, WORKERS, whyNot, YEARS,
 } from './sim.js'
 import {GameView, Mine, YAW} from './view.js'
 import {icon} from './icons.js'
@@ -13,7 +13,7 @@ import {Music} from './music.js'
 import {play, siteFor, think} from './rival.js'
 
 /**
- * Age of Internet: your people bring old televisions, make computers from them, and sell them at your stands. With somebody selected you say what they
+ * Age of Internet: your people bring scrap, make computers from them, and sell them at your stands. With somebody selected you say what they
  * are and where they go; with nobody selected you buy things. Nothing here changes the game: it draws what is, and sends orders.
  */
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
@@ -24,13 +24,13 @@ const cashOf = (p: Person) => amount(p.has, 'money')
 const knownBy = (g: Game) => g.npcs.filter(n => tieOf(g, n).knows).length
 /** What somebody in a company does now, in a sentence */
 const DOING: Record<Job, string> = {
-    fetch: 'Brings an old TV from the scrap heap to the office.', build: 'Makes a computer from an old TV.', desktop: 'Makes a desktop from two old TVs.', wire: 'Makes cable from an old TV.', connect: 'Puts up poles and cable to a home.',
+    fetch: 'Brings scrap from a heap to an office.', build: 'Makes a computer from a piece of scrap.', desktop: 'Makes a desktop from two pieces of scrap.', wire: 'Makes cable from a piece of scrap.', connect: 'Puts up poles and cable to a home.',
     raise: 'Puts up the stand.', stock: 'Brings computers to the stand.', tend: 'Sells at the stand.', come: 'Comes to the office.', home: 'Goes home for the night.',
 }
 /** How it goes, in a sentence */
 function status(g: Game): string {
     const at = thoseWho(g, 'pays', 'thinks', 'looks')[0]
-    if (!g.stands.length) return 'Your people turn old TVs into computers. To sell them you need a stand, near other people.'
+    if (!g.stands.length) return 'Your people turn scrap into computers. To sell them you need a stand, near other people.'
     if (at) return at.doing === 'pays' ? `${at.name} buys one.` : at.doing === 'thinks' ? `${at.name} would like one, but has too little cash now.` : `${at.name} looks at what you sell.`
     if (g.npcs.every(n => !wishOf(g, n))) return nextAge(g) ? `Everybody has what you sell. It is time for the ${nextAge(g)!.name}.` : 'Everybody has a desktop now. Connect their homes.'
     return `${knownBy(g)} of ${g.npcs.length} people know your ${g.stands.length > 1 ? 'stands' : 'stand'}. Who walks past sees it, and your people tell everybody they meet.`
@@ -227,7 +227,7 @@ async function init() {
     const workAt = (p: Point): {role: RoleId, at?: number, says: string} | undefined => {
         const stand = view.onStand(game.stands, p.x, p.y), heap = stand < 0 ? view.onHeap(p.x, p.y) : -1
         if (stand >= 0) return {role: 'seller', at: stand, says: 'Sell at this stand'}
-        if (heap >= 0) return {role: 'collector', at: heap, says: 'Bring old TVs from this scrap heap'}
+        if (heap >= 0) return {role: 'collector', at: heap, says: 'Bring scrap from this heap'}
         if (view.onOffice(p.x, p.y) >= 0) return {role: 'builder', says: 'Make computers in the office'}
         const home_ = chosen().every(k => doer(k)?.role === 'layer') ? view.onHome(p.x, p.y) : -1, at = home_ < 0 ? -1 : ROUTE_OF[home_]
         return at < 0 ? undefined : {role: 'layer', at, says: 'Connect this home first'}
@@ -411,6 +411,7 @@ async function init() {
         else if (k === '+' || k === '=') zoomBy(0.85)
         else if (k === '-') zoomBy(1 / 0.85)
         else if (k === 'h') home()
+        else if (k === 'c') colours()
         else if (k === '.') nextIdle()
     })
     addEventListener('keyup', e => {
@@ -425,7 +426,7 @@ async function init() {
     // ── the page over the picture ────────────────────────────────────────────────────────────────────────────────────
     const line = $('line'), bar = $('bar'), bubble = $('bubble'), buyHere = $('buyHere')
     const newTag = () => $('tags').appendChild(Object.assign(document.createElement('div'), {className: 'tag'}))
-    const tags = HOMES.map(newTag), crewTags: HTMLElement[] = [], heapTags = HEAPS.map(newTag), standTags: HTMLElement[] = []
+    const tags = HOMES.map(newTag), crewTags: HTMLElement[] = [], heapTags = HEAPS.map(newTag), pinTags: HTMLElement[] = []
     /** From further away than this (m) names would only be in the way */
     const NEAR = 62
     const write = (el: Element, html: string) => {
@@ -448,9 +449,44 @@ async function init() {
     const button = (id: string, look: string, html: string) => `<button type="button" data-id="${id}" class="${look}">${html}</button>`
     const idOf = (e: Event) => (e.target as HTMLElement).closest('button')?.dataset.id
 
+    // ── whose is what: the same colours on the small map, and on the field when you want to see it ────────────────────
+    const STATES = {
+        online: {color: COLORS[0][0], says: 'Yours, and online with you'},
+        cable: {color: '#8fd6cf', says: 'Your cable is there, but nobody has a desktop'},
+        owns: {color: '#f4c430', says: 'Have a computer, but no cable'},
+        none: {color: '#8d8272', says: 'Have no computer now'},
+        theirs: {color: COLORS[1][0], says: ''},
+    }
+    /** Each building once, with all who live there */
+    const HOUSES = HOMES.flatMap(({house}, i) => {
+        const people = HOMES.flatMap((o, k) => o.house.x === house.x && o.house.y === house.y ? [k] : [])
+        return people[0] === i && NPCS[i].building !== 'quarters' ? [{house, people}] : []
+    })
+    const stateOf = (people: number[]): keyof typeof STATES => {
+        const line_ = lineOf(game, ROUTE_OF[people[0]]), has = (what: 'desktops' | 'computers') => people.some(i => owns(game.npcs[i], what))
+        return line_ === 0 ? has('desktops') ? 'online' : 'cable' : line_ > 0 ? 'theirs' : has('computers') || has('desktops') ? 'owns' : 'none'
+    }
+    const legend = $('legend'), coloursEl = $('colours')
+    let coloured = false
+    const colours = (on = !view.colours) => {
+        sound.play('select')
+        coloured ||= on
+        view.colours = on ? people => NPCS[people[0]].building === 'quarters' ? COLORS[NPCS[people[0]].house.side!][0] : STATES[stateOf(people)].color : undefined
+        legend.hidden = !on
+        coloursEl.setAttribute('aria-pressed', String(on))
+        list.hidden = true
+    }
+    coloursEl.onclick = () => colours()
+    legend.onclick = () => colours(false)
+    const showLegend = () => {
+        if (legend.hidden) return
+        const found = HOUSES.filter(o => isFound(game, o.house)), states = found.map(o => stateOf(o.people)), rival = known()[1]
+        write(legend, Object.entries(STATES).filter(([k]) => k === 'theirs' ? rival : k !== 'cable' || game.age > 1).map(([k, {color, says}]) => `<div><i style="background:${color}"></i><b>${states.filter(o => o === k).length}</b>${k === 'theirs' ? `${safe(names(1))}, and online with them` : k === 'online' && game.age < 2 ? 'Yours' : k === 'owns' && game.age < 2 ? 'Have a computer' : says}</div>`).join('') + `<p>So many buildings of the ${found.length} that you have found.</p>`)
+    }
+
     // ── at the top: what you have. One thing becomes the next ────────────────────────────────────────────────────────
     const showHave = () => {
-        const all: [ResourceId, string, number][] = [['tv', 'Old TVs', count(game.places.parts, 'tv')], [game.age ? 'desktop' : 'computer', game.age ? 'Desktops' : 'Computers', inStock(game) + onStands(game)], ['cash', 'Cash', cashOf(game.you)]]
+        const all: [ResourceId, string, number][] = [['scrap', 'Scrap', count(game.places.parts, 'scrap')], [game.age ? 'desktop' : 'computer', game.age ? 'Desktops' : 'Computers', inStock(game) + onStands(game)], ['cash', 'Cash', cashOf(game.you)]]
         write($('have'), all.map(([k, name, n]) => `<div class="${k}">${icon(k)}<b>${n}</b><small>${name}</small></div>`).join('<i>→</i>'))
     }
     // ── on the left: you and those who work for you ──────────────────────────────────────────────────────────────────
@@ -578,7 +614,7 @@ async function init() {
                 write($('who'), `<b>${SIZES.stand[s.level].name}</b>${i(game.age ? 'desktop' : 'computer', count(s.shelf), s.shelf.length)}<i>${icon('seller')}${who ? nameOf(who === game.you ? 'you' : (who as Worker).id) : 'nobody'}</i>`)
             } else {
                 const has = (k: InOffice) => placesOf(game, k, at).filter(o => game.places[k][o]).length, tables = tablesOf(game, at)
-                write($('who'), `<b>${SIZES.office[game.offices[at].level].name}</b>${i('tv', has('parts'), placesOf(game, 'parts', at).length)}${i(game.age ? 'desktop' : 'computer', has('done'), placesOf(game, 'done', at).length)}${i('worker', team(game).filter(u => tables.includes(u.table)).length, tables.length)}`)
+                write($('who'), `<b>${SIZES.office[game.offices[at].level].name}</b>${i('scrap', has('parts'), placesOf(game, 'parts', at).length)}${i(game.age ? 'desktop' : 'computer', has('done'), placesOf(game, 'done', at).length)}${i('worker', team(game).filter(u => tables.includes(u.table)).length, tables.length)}`)
             }
             bar.hidden = true
             return
@@ -595,7 +631,7 @@ async function init() {
         if (what === 'stand') return (!team(game).some(u => u.at === at) ? 'Nobody sells here. Select somebody, then tap this stand. ' : '') + (next ? `Made bigger it has room for ${(next as typeof SIZES.stand[number]).shelves} computers, and people see its sign from further away.` : 'It does not get any bigger.')
         if (!next) return 'It does not get any bigger. For more people buy another office.'
         const {tables, room} = next as typeof SIZES.office[number]
-        return `Made bigger it has tables for ${tables} people, and room for ${PLACES.parts.room * room} old TVs and ${PLACES.done.room * room} computers.`
+        return `Made bigger it has tables for ${tables} people, and room for ${PLACES.parts.room * room} pieces of scrap and ${PLACES.done.room * room} computers.`
     }
     const showLine = (news: boolean) => {
         const all = chosen(), one = all.length === 1 ? doer(all[0]) : undefined
@@ -641,6 +677,7 @@ async function init() {
         write($('clock'), `<em>${AGES[game.age].name} · </em>${yearOf(game)}, ${hours(hour)}`)
         showPhase(hour)
         showPlace()
+        showLegend()
         map.hidden = seenNow() < landed + 60
         showMap(time)
         showHint(time)
@@ -673,19 +710,33 @@ async function init() {
             const p = view.over(k === 'you' ? k : u as Worker, 2.7)
             el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`
         })
-        // a stand sells nothing without somebody there
-        while (standTags.length < game.stands.length) standTags.push(newTag())
-        standTags.forEach((el, k) => {
-            const s = game.stands[k] as Stand | undefined
-            el.hidden = !s || team(game).some(u => u.at === k)
-            if (!s || el.hidden) return
-            const p = view.page(s.x, s.y, 3.8 + s.level * 0.8)
-            write(el, `Needs a ${icon('seller')} seller`)
+        // over each stand and office: whose it is, and from near what is in it
+        const thing = icon(game.age ? 'desktop' : 'computer'), far = view.zoom > NEAR, pins = known().flatMap(c => {
+            const mine = !c.side, name = `<span>${safe(names(c.side))}</span>`
+            return [
+                ...c.offices.map((_, k) => {
+                    const {office} = officesOf(c)[k], n = (place_: InOffice) => placesOf(c, place_, k).filter(p => c.places[place_][p]).length
+                    return {side: c.side, x: office.x + office.w / 2, y: office.y, high: 3.6, seen: mine || isFound(game, office), html: far ? icon('office') : mine ? `${icon('scrap')}${n('parts')}${thing}${n('done')}` : icon('office') + name}
+                }),
+                ...c.stands.map((o, k) => {
+                    const alone = mine && !team(game).some(u => u.at === k)
+                    return {side: c.side, x: o.x, y: o.y, high: 3.8 + o.level * 0.8, seen: mine || isSeen(game, o), html: alone ? `${icon('stand')}${far ? '!' : 'Needs a seller'}` : far ? icon('stand') : mine ? `${thing}${count(o.shelf)} of ${o.shelf.length}` : icon('stand') + name}
+                }),
+            ].filter(o => o.seen)
+        })
+        while (pinTags.length < pins.length) pinTags.push(newTag())
+        pinTags.forEach((el, k) => {
+            const o = pins[k]
+            el.hidden = !o
+            if (!o) return
+            write(el, o.html)
+            el.className = `tag pin ${far ? 'far' : ''} ${o.side ? 'theirs' : ''}`
+            const p = view.page(o.x, o.y, o.high)
             el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`
         })
         heapTags.forEach((el, k) => {
             const o = HEAPS[k], h = view.page(o.x + o.w / 2, o.y + o.h / 2, 2.6), n = count(game.places.heap.slice(k * EACH, (k + 1) * EACH))
-            write(el, `Scrap heap${icon('tv')}${n}`)
+            write(el, `Scrap heap${icon('scrap')}${n}`)
             el.style.transform = `translate(${h.x}px, ${h.y}px) translate(-50%, -100%)`
             el.hidden = view.zoom > NEAR || !isFound(game, o)
         })
@@ -725,7 +776,7 @@ async function init() {
         if (at === 1) {
             const {deals, earned, got, made} = game.today, what = things('goods').filter(k => made[k]).map(k => `<li>${icon(k)}<b>${made[k]}</b> ${RESOURCES[k].name.toLowerCase()}${made[k] === 1 || k === 'cable' ? '' : 's'} made</li>`).join('')
             sound.play('hire')
-            report.innerHTML = `<h2>${yearOf(game)} is over</h2><ul>${rankOf(sizeOf(game)) ? `<li>${icon('age')}<b>No. ${rankOf(sizeOf(game))}</b> of the biggest companies</li>` : ''}<li>${icon('cash')}<b>+${earned}</b> cash, from ${deals} sold</li>${what}${got ? `<li>${icon('tv')}<b>${got}</b> old TVs brought in</li>` : ''}</ul>`
+            report.innerHTML = `<h2>${yearOf(game)} is over</h2><ul>${rankOf(sizeOf(game)) ? `<li>${icon('age')}<b>No. ${rankOf(sizeOf(game))}</b> of the biggest companies</li>` : ''}<li>${icon('cash')}<b>+${earned}</b> cash, from ${deals} sold</li>${what}${got ? `<li>${icon('scrap')}<b>${got}</b> pieces of scrap brought in</li>` : ''}${game.today.broke ? `<li>${icon(game.age ? 'desktop' : 'computer')}<b>${game.today.broke}</b> wore out in the area. ${game.today.broke > 1 ? 'They are' : 'It is'} on the scrap heaps, and people want new ones</li>` : ''}</ul>`
             report.hidden = false
         } else report.hidden = true
         if (!at) {
@@ -738,6 +789,7 @@ async function init() {
     placeEl.onclick = () => {
         sound.play('select')
         list.hidden = !list.hidden
+        if (!list.hidden && view.colours) colours(false)
     }
     list.onclick = () => list.hidden = true
     /** The other one, once you know of them */
@@ -848,6 +900,7 @@ async function init() {
         [() => `Get to the ${AGES[2]?.name}: ${saves()}`, () => game.age > 1],
         [() => 'Make somebody a cable layer', () => team(game).some(u => u.role === 'layer') || !!game.won],
         [() => 'Wait until the first home is connected. To choose which one: tap your cable layer, then a home', () => ROUTES.some((_, i) => isConnected(game, i))],
+        [() => 'See who is online with you: tap the three colours on the right', () => coloured || online(game) > 20],
         [() => `Get to No. ${LIST.top} of the biggest companies${rankOf(sizeOf(game)) ? `. You are No. ${rankOf(sizeOf(game))}` : ''}: connect more homes, and sell more desktops`, () => !!game.won],
     ]
     let goalAt = 0
@@ -861,7 +914,7 @@ async function init() {
     /** Everything out there, and whether you have found it. In one building live several */
     const PLACES_THERE: [string, Rect][] = [
         ...[...new Set(HOMES.map(h => h.house))].flatMap((house, _, all): [string, Rect][] => all.findIndex(o => o.x === house.x && o.y === house.y) !== all.indexOf(house) ? [] : [[({house: 'a house with a family', block: 'a block of flats, where eight people live', tower: 'a high-rise, where six people live', firm: FIRMS[NPCS[HOMES.findIndex(h => h.house === house)].firm ?? 0].name, quarters: ''})[NPCS[HOMES.findIndex(h => h.house === house)].building], house]]).filter(([name]) => name),
-        ...GARDENS.map((o): [string, Rect] => [({pond: 'a garden with a pond', flowers: 'a garden with flowers', cinema: 'a cinema', cafe: 'a café'})[o.what], o]), ...HEAPS.map((o): [string, Rect] => ['a scrap heap with old TVs', o]), ...BASES.slice(1).map((b): [string, Rect] => ['the garage of the other company', b.garage]), ...SIGHTS.map((o): [string, Rect] => [SIGHTS_THERE[o.what].name, o]), ...RIVERS.slice(0, 1).map((o): [string, Rect] => ['a river. Look for a bridge', o]), ...CITY ? [['the city', CITY] as [string, Rect]] : [],
+        ...GARDENS.map((o): [string, Rect] => [({pond: 'a garden with a pond', flowers: 'a garden with flowers', cinema: 'a cinema', cafe: 'a café'})[o.what], o]), ...HEAPS.map((o): [string, Rect] => ['a scrap heap', o]), ...BASES.slice(1).map((b): [string, Rect] => ['the garage of the other company', b.garage]), ...SIGHTS.map((o): [string, Rect] => [SIGHTS_THERE[o.what].name, o]), ...RIVERS.slice(0, 1).map((o): [string, Rect] => ['a river. Look for a bridge', o]), ...CITY ? [['the city', CITY] as [string, Rect]] : [],
     ]
     let unknown: typeof PLACES_THERE = []
     const findsPlaces = () => {
@@ -934,7 +987,8 @@ async function init() {
     const labelOf = (g: Game) => `${AGES[g.age].name}, ${yearOf(g)}`
     const read = async(text: string) => {
         try {
-            return JSON.parse(await unpack(text))
+            // scrap had another name in games from before
+            return JSON.parse((await unpack(text)).replace(/"tv"/g, '"scrap"'))
         } catch {
             return undefined
         }
@@ -1079,13 +1133,20 @@ async function init() {
         pen.drawImage(land, 0, 0)
         cover()
         game.npcs.forEach((n, i) => view.shows(i) && dot(n, 1.3, '#3c4a35'))
+        for (const {house, people} of HOUSES) {
+            const state = isFound(game, house) ? stateOf(people) : 'none'
+            if (state !== 'none') rect({x: house.x - 1500, y: house.y - 1500, w: house.w + 3000, h: house.h + 3000}, STATES[state].color)
+        }
         // the others first, so that yours lies on top
         ;[...sides(game)].reverse().forEach(c => {
-            const mine = !c.side, {wires, routes} = NETS[c.side], color = COLORS[c.side][0]
+            const mine = !c.side, {wires} = NETS[c.side], color = COLORS[c.side][0]
             wires.forEach(({line: way}, i) => c.wires[i] && (mine || way.some(p => isSeen(game, p))) && shape(way.map(p => onMap(p.x, p.y)), undefined, color, 3))
-            routes.forEach(({house}, i) => lineOf(game, i) === c.side && (mine || isFound(game, house)) && dot({x: house.x + house.w / 2, y: house.y + house.h / 2}, 3.5, color))
-            for (const {office: o} of officesOf(c).slice(1)) if (mine || isFound(game, o)) rect(o, '#fffdf5')
-            for (const o of c.stands) if (mine || isSeen(game, o)) rect({x: o.x - STAND.w / 2, y: o.y - STAND.h, w: STAND.w, h: STAND.h * 2}, color)
+            // an office is a square, and a stand a dot. Both have a white edge
+            for (const {office: o} of officesOf(c)) if (mine || isFound(game, o)) shape([[0, 0], [1, 0], [1, 1], [0, 1], [0, 0]].map(([a, b]) => onMap(o.x + a * o.w, o.y + b * o.h)), color, '#fff', 3)
+            for (const o of c.stands) if (mine || isSeen(game, o)) {
+                dot(o, 5.2, '#fff')
+                dot(o, 3.8, color)
+            }
         })
         for (const w of game.workers) if (!w.away) dot(w, view.selected.has(w.id) ? 3 : 2.3, view.selected.has(w.id) ? '#ffcf1a' : '#0f8a8d')
         if (!game.you.away) dot(game.you, 3, view.selected.has('you') ? '#ffcf1a' : '#0f8a8d')
@@ -1121,6 +1182,7 @@ async function init() {
         ['Send them somewhere', 'Right-click. On a trackpad tap with two fingers', 'Tap the ground'],
         ['Move the field', 'Two fingers on a trackpad. Or drag with the right mouse button, the arrow keys, or the map', 'Drag with a finger, or tap the map'],
         ['Zoom', 'Pinch on a trackpad, turn the mouse wheel, or + and −', 'Pinch'],
+        ['See whose is what', 'Press C, or the three colours on the right', 'The three colours on the right'],
         ['Back to your land', 'Press H, or the house on the right', 'The house on the right'],
         ['Buy something', 'Select nobody: then it is at the bottom left', 'Select nobody: then it is at the bottom'],
         ['Take a break', 'Press Esc, or Menu at the top right', 'Menu at the top right'],
