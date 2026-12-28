@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <title>Everytown: what it is made of</title>
     <link rel="help" type="text/plain" href="../../llms.txt" title="For agents: about threepipe, the source of this example and how to use it">
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
     <script async src="https://unpkg.com/es-module-shims@1.6.3/dist/es-module-shims.js"></script>
     <script type="importmap">
     {
@@ -466,6 +466,9 @@
         body.bare.gaming #note { display: none; }
         /* the sandbox (sandbox.ts): its own bar, card and tray; the game's panels wait */
         body.sandbox :is(#show, .g-panels) { display: none !important; }
+        /* (Safari on a phone zooms the page into a field whose letters are under 16 px, and a game that takes every pinch for itself has no way back out) */
+        html { touch-action: pan-x pan-y; }
+        @media (pointer: coarse) { input, select, textarea, .g-card select, .g-card input[type=number], .g-card input[type=text], #note input { font-size: 16px !important; } }
         .s-box { position: absolute; inset: 0; z-index: 4; pointer-events: none; color: var(--p-ink); font-size: 14px; }
         .s-box [hidden], .s-box[hidden] { display: none; }
         .s-top, .s-card, .s-foot, .s-tips { position: absolute; pointer-events: auto; background: var(--p-paper); border-radius: 16px; box-shadow: var(--shadow); }

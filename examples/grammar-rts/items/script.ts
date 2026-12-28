@@ -82,6 +82,8 @@ async function init() {
         const big = field.land.big ? 1 : 0, side = field.land.like.size
         if (sized !== side + big) { sized = side + big; controls.bounds = {x0: -side / 2, x1: side / 2, z0: -side / 2, z1: side / 2}; /* (from so far all of the land is in the picture) */ controls.maxDist = side * 1.65; controls.over = big ? (x, z) => field.land.height(x, z) + 3 : undefined }
     }
+    // (Safari's own pinch: it would zoom the page, not the land)
+    if (q.has('play')) for (const type of ['gesturestart', 'gesturechange']) addEventListener(type, e => e.preventDefault(), {passive: false})
     // (where everything is, once for each picture: each of its passes reckoned it anew, for two thousand things that stand still)
     viewer.renderManager.addEventListener('preRender', () => { viewer.scene.updateMatrixWorld(); viewer.scene.matrixWorldAutoUpdate = false })
     viewer.renderManager.addEventListener('postRender', () => { viewer.scene.matrixWorldAutoUpdate = true })

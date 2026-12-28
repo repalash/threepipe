@@ -2,13 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Everytown: what it is made of</title>
 <!-- One address for the newest version's item page (tools/release.mjs puts it at p/gablecrown/items/, with latest.json). The page
      itself is in the frame; this address keeps its item, and goes over to a newer version when one is out. -->
 <style>
     /* (a long press on Safari marked the whole frame blue) */
     html, body, iframe { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+    /* (two fingers belong to the game: they never zoom the page around it) */
+    html, body, iframe { touch-action: pan-x pan-y; }
     html, body { margin: 0; height: 100%; background: #ebeadd; overflow: hidden; }
     iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }
     #newer { position: fixed; left: 50%; top: calc(12px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 2; min-height: 44px; padding: 0 18px; border: 0; border-radius: 22px; background: #215943; color: #fff; font: 600 15px system-ui, sans-serif; box-shadow: 0 4px 18px #0004; }
@@ -18,6 +20,7 @@
 <body>
 <button id="newer" hidden>A newer version is out: show it</button>
 <script type="module">
+    for (const type of ['gesturestart', 'gesturechange']) addEventListener(type, e => e.preventDefault(), {passive: false})
     const newer = document.getElementById('newer')
     let frame = null, shown = ''
     const latest = async () => (await fetch(new URL('latest.json?' + Date.now(), location.href), {cache: 'no-store'})).json().then(j => j.version)
