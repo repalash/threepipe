@@ -1,4 +1,4 @@
-import {BufferAttribute, BufferGeometry2, Vector3} from 'threepipe'
+import {BufferAttribute, BufferGeometry2, Float32BufferAttribute, MathUtils, Vector3} from 'threepipe'
 
 /**
  * Measures of a grown-up human eye, in mm. The sclera is a sphere, the cornea an ellipsoid in front of it, joined softly
@@ -64,5 +64,44 @@ export function createEyeGeometry(radius: number, segments = 96) {
     g.setAttribute('normal', new BufferAttribute(new Float32Array(normals), 3))
     g.setAttribute('uv', new BufferAttribute(new Float32Array(uvs), 2))
     g.setIndex(index)
+    return g
+}
+
+/**
+ * What is seen between the lids beside the eyeball: the wet skin behind them, and the small pink bump at the nose. The front
+ * of a flat ellipsoid that is wider than the ball. It does not turn with the eye.
+ * @param nose where the nose is: -1 or 1, along x
+ */
+export function createEyeTissueGeometry(radius: number, nose: 1 | -1, segments = 48) {
+    const unit = radius / 11.6, position: number[] = [], color: number[] = [], index: number[] = []
+    const cap = (center: number[], size: number[], rough: number) => {
+        const first = position.length / 3
+        const add = (a: number, b: number) => {
+            const r = 1 + rough * Math.sin(3 * b + 5 * a) * Math.sin(4 * a)
+            const p = [Math.sin(a) * Math.cos(b), Math.sin(a) * Math.sin(b), Math.cos(a)]
+            const at = p.map((v, k) => center[k] + v * r * size[k])
+            position.push(...at.map(v => v * unit))
+            // pink at the nose, like the white of the eye on the other side, dark where it goes under the lids
+            const white = center[0] ? 0 : MathUtils.smoothstep(-at[0] * nose, -9, 6), light = 1 - 0.75 * MathUtils.smoothstep(Math.sin(a), 0.75, 1)
+            color.push(...[0.26, 0.085, 0.07].map((v, k) => light * MathUtils.lerp(v, [0.2, 0.135, 0.115][k], white)))
+        }
+        add(0, 0)
+        for (let i = 1; i <= segments; i++) for (let j = 0; j < segments; j++) add(0.5 * Math.PI * i / segments, 2 * Math.PI * j / segments)
+        for (let j = 0; j < segments; j++) {
+            const next = (j + 1) % segments
+            index.push(first, first + 1 + j, first + 1 + next)
+            for (let i = 1; i < segments; i++) {
+                const a = first + 1 + (i - 1) * segments, b = a + segments
+                index.push(a + j, b + j, a + next, b + j, b + next, a + next)
+            }
+        }
+    }
+    cap([0, 0, 0], [14.8, 7.5, 8.2], 0)
+    cap([13 * nose, -1.3, 5.2], [2.9, 1.5, 2.2], 0.06)
+    const g = new BufferGeometry2()
+    g.setAttribute('position', new Float32BufferAttribute(position, 3))
+    g.setAttribute('color', new Float32BufferAttribute(color, 3))
+    g.setIndex(index)
+    g.computeVertexNormals()
     return g
 }

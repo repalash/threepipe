@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 import {PerspectiveCamera, Vector3} from 'three'
-import {createEyeGeometry, EYE, eyeDistance, lensPoint, PortraitCameraPlugin, shiftLens} from '../../plugins/human/src'
+import {createEyeGeometry, createEyeTissueGeometry, EYE, eyeDistance, lensPoint, PortraitCameraPlugin, shiftLens} from '../../plugins/human/src'
 
 describe('eye shape', () => {
     it('has the tip of the cornea in front and the sclera behind', () => {
@@ -25,6 +25,25 @@ describe('eye shape', () => {
             [a, b, c].forEach((q, m) => q.set(p.getX(i.getX(j + m)), p.getY(i.getX(j + m)), p.getZ(i.getX(j + m))).multiplyScalar(k))
             const area = b.clone().sub(a).cross(c.clone().sub(a))
             if (area.length() > 1e-6) expect(area.dot(a.clone().add(b).add(c))).toBeGreaterThan(0)
+        }
+    })
+})
+
+describe('tissue beside the eye', () => {
+    it('lies behind the ball in the middle and reaches past it at the sides, with the bump at the nose', () => {
+        for (const nose of [1, -1] as const) {
+            const g = createEyeTissueGeometry(11.6, nose), p = g.getAttribute('position'), n = g.getAttribute('normal')
+            let side = 0, wide = 0
+            for (let i = 0; i < p.count; i++) {
+                const x = p.getX(i), y = p.getY(i), z = p.getZ(i)
+                if (Math.abs(x) < 9) expect(Math.hypot(x, y, z)).toBeLessThan(11.6) // the radius of the ball
+                if (Math.abs(x) > wide) { wide = Math.abs(x); side = Math.sign(x) }
+                // it faces away from the middle of its part
+                const c = i < p.count / 2 ? [0, 0, 0] : [13 * nose, -1.3, 5.2]
+                expect((x - c[0]) * n.getX(i) + (y - c[1]) * n.getY(i) + (z - c[2]) * n.getZ(i)).toBeGreaterThan(0)
+            }
+            expect(wide).toBeGreaterThan(14)
+            expect(side).toBe(nose)
         }
     })
 })

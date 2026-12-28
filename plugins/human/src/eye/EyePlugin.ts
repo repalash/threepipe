@@ -17,7 +17,7 @@ import {
     Vector4,
 } from 'threepipe'
 import {createUserDataGLTFExtension} from '../utils/userDataGLTFExtension'
-import {createEyeGeometry, EYE} from './eyeShape'
+import {createEyeGeometry, createEyeTissueGeometry, EYE} from './eyeShape'
 import vertPars from './shaders/eye.vert.pars.glsl'
 import vertMain from './shaders/eye.vert.glsl'
 import fragPars from './shaders/eye.frag.pars.glsl'
@@ -79,6 +79,17 @@ export class EyePlugin extends AViewerPluginSync {
         mesh.name = 'eye'
         mesh.castShadow = mesh.receiveShadow = true
         mesh.userData.eyeRadius = radius
+        return mesh
+    }
+
+    /**
+     * The pink skin in the corners of an eye, where the lids are wider than the ball. Put it at the place of the eye, without
+     * its rotation. `nose`: where the nose is along x, -1 or 1
+     */
+    static CreateTissue(radius = 0.0116, nose: 1 | -1 = 1, material = new PhysicalMaterial({name: 'eyeTissue', vertexColors: true, roughness: 0.3})): Mesh2 {
+        const mesh = new Mesh2(createEyeTissueGeometry(radius, nose) as any, material as any) as any as Mesh2
+        mesh.name = 'eyeTissue'
+        mesh.receiveShadow = true
         return mesh
     }
 

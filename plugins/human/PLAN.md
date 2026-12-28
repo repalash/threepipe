@@ -13,7 +13,7 @@ parametric head to make heads from, and a tool that turns portraits into a face 
 
 Each phase is its own pull requests, and is useful without the ones after it.
 
-**Status:** a still picture of the head of "nobody", drawn with the plugins here from its geometry and maps, is close to the original. It is not real time yet. See [Compared with the original](#compared-with-the-original) and [Status of phase 1](#status-of-phase-1).
+**Status:** a still picture of the head of "nobody", drawn with the plugins here from its geometry and maps, is close to the original. The same plugins draw a second person, with expressions and controls, in `examples/human-face`. It is not real time yet. See [Compared with the original](#compared-with-the-original) and [Status of phase 1](#status-of-phase-1).
 
 **The rule that keeps it general: no code for one face.** A fix is made in a map, in the settings of a region (nose,
 cheek, lip, ...) or in the shading model, so that every face gets it. A shader branch for one head is not merged.
@@ -132,14 +132,23 @@ Mean colour at 12 places on the face and hair, of 255: 8 are within 6 in every c
 
 What is missing, most visible first:
 
-1. **Speed.** On an M1 Pro (virtual machine, 1100 x 773), with the GPU waited for in each frame: 53 ms while the camera turns, 114 ms for each averaged frame of a still picture. The first version took 0.5 to 0.9 s and 0.9 to 2 s. The original runs in real time. Most of what is left is the lookup of the area light shadows on the head (25 ms while turning) and, in a still, drawing every strand (50 ms). When a light or the head moves, all 52 shadow views are drawn again: not measured yet.
+1. **Speed.** On an M1 Pro (virtual machine, 1100 x 773), with the GPU waited for in each frame, in the Human Face example: 46 to 59 ms while the camera, a light, the head or the face moves, 91 ms for each averaged frame of a still picture (first person; the second one has more hair: 58 to 89 and 171 ms). The original runs in real time. While something moves, 10 of the 52 shadow views are drawn at once, about 3.5 ms each, and the others in the next frames; the light on the skin and its shadow lookups take about 15 ms, and in a still picture drawing every strand takes the most.
 2. **A seam** down the back of a head without hair: the skin colour of the original's bake differs on the two sides of its UV cut. Its hair hides it.
 3. **Ears**: the light that bounces inside the ear. Light that comes through from behind works.
-4. **Eyes**: the reflection of the window, the wet edge of the lids, the corner of the eye.
+4. **Eyes**: the reflection of the window and the wet edge of the lids.
 5. **Hair**: a few white pixels in the beard, and it is too dark under the jaw.
 6. The streak on the temple of the original is a lobe placed by hand for this face. It stays out; `detailMap` can paint one.
 
-The head, its maps and its hair are the original's. Making those for any face is phases 2 and 3.
+### Two people
+
+`examples/human-face` shows two heads with the same code. What differs is data: positions, maps, strands, and settings for melanin, eyes and hair.
+
+- **First:** the head of "nobody".
+- **Second:** the shape is a sample of GNM (phase 2), carried over to the mesh of the original: GNM was fitted to that mesh (0.84 mm), and its difference between two people was added. The skin maps are the original's bake for age 24. The skin tone is a melanin filter on its colour; the hair on the head is from `growHair()`.
+- **Expressions** of both are from GNM, carried over the same way: smile, kiss, frown. The lips are kept closed, because there are no teeth yet. Closing the eyes comes from the original.
+- They are morph targets, and the neck is a skeleton of two bones. Hair follows both with `HairPlugin.Follow()`.
+
+The maps and strands are still the original's. Making those for any face is phases 2 and 3.
 
 ## Phase 2: the head model
 

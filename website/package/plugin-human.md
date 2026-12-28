@@ -12,7 +12,7 @@ aside: false
 
 # @threepipe/plugin-human
 
-Realistic human faces and hair, on any head or body model:
+Realistic human faces and hair, on any head or body model. [Human Face](https://threepipe.org/examples/#human-face/) shows all of it on two people, with controls:
 
 | Plugin | | Example |
 |---|---|---|
@@ -137,6 +137,8 @@ const eye = EyePlugin.CreateEye(0.0116, {...createIrisMaps({...IRIS_COLORS.blue,
 head.add(eye)
 eye.lookAt(viewer.scene.mainCamera.position) // it looks along its +z
 ```
+
+Lids are wider than the eyeball. `EyePlugin.CreateTissue(0.0116, nose)` makes the pink skin that is seen in the corners: put it at the same place, but do not turn it with the eye. `nose` is the side of the nose along x, -1 or 1.
 
 The radius is that of the white, in the unit of the scene. Settings, in `material.userData._eye`: `pupil` (mm), `irisColor`, `scleraColor`, `limbus` (the dark ring), `limbusWidth`, `relief`, and the textures `irisMap`, `irisHeightMap` and `scleraMap`. They are saved in glTF files with the `WEBGI_materials_eye` extension.
 

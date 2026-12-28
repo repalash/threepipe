@@ -42,7 +42,7 @@ import {TweakpaneUiPlugin} from '@threepipe/plugin-tweakpane'
 // Two people who do not exist. Head mesh, skin maps, strands and shirt of both: "nobody" by Ediz Ege Mercan (MIT,
 // https://github.com/EddizEge/nobody). Shape of the second one and the expressions: GNM by Google (Apache 2.0,
 // https://github.com/google/gnm), carried over to that mesh.
-const DATA = 'https://files.threepipe.org/a/4e54e2e99378c030/'
+const DATA = 'https://files.threepipe.org/a/5ecd2497ed0ed8c4/'
 
 interface Quantized {min: number[], size: number[]}
 interface FaceInfo {
@@ -190,7 +190,9 @@ async function loadPerson(id: keyof typeof PEOPLE) {
         const eye = EyePlugin.CreateEye(info.eyeRadius, {...createIrisMaps(IRIS_COLORS[PEOPLE[id].iris]), scleraMap: scleras[i] as any, scleraColor: '#a08c80', pupil: state.pupil})
         eye.position.fromArray(info.eyes[side]).sub(neck.position)
         eye.castShadow = false // it lies behind the lids: then a glance does not draw all shadows again
-        neck.add(eye as any)
+        const tissue = EyePlugin.CreateTissue(info.eyeRadius, eye.position.x > 0 ? -1 : 1)
+        tissue.position.copy(eye.position)
+        neck.add(eye as any, tissue as any)
         return eye
     })
 
@@ -239,7 +241,7 @@ function grow(p: Person) {
     if (!p.grown) return
     const old = p.hairs[1]
     const hair = HairPlugin.CreateHair(growHair(p.head.geometry as any, {
-        count: 320000, mask: 'scalp', length: state.hairLength / 1000, lengthVariation: 0.4, radius: 4e-5, points: 14, gravity: 0,
+        count: 240000, mask: 'scalp', length: state.hairLength / 1000, lengthVariation: 0.4, radius: 4.6e-5, points: 10, gravity: 0,
         curl: state.curls, curls: 1 + state.hairLength / 9, pigment: [6, 0],
     }), {scatter: 0.8, specular: 1.2, minWidth: 0.15, depth: 0.9})
     HairPlugin.Follow(hair, p.head as any)
