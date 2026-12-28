@@ -230,3 +230,5 @@
 
 /* after a game: whether to play it again */
 #again { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 20; display: flex; align-items: center; gap: 8px; max-width: calc(100vw - 32px); padding: 10px 12px 10px 16px; border-radius: 10px; background: var(--bg); box-shadow: var(--shadow-pop); font-size: 12px }
+/* only for who has the new features (catalog.client.js isNew) */
+:root:not(.new) :is(.heart, .heart-btn, .mylikes) { display: none }

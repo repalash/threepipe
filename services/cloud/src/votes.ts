@@ -2,7 +2,7 @@ import type {Context, Hono} from 'hono'
 import {HTTPException} from 'hono/http-exception'
 import {base64url, CloudEnv, hex, hmacSha256, jsonBody, logError, randomCode, requestSender} from './env'
 import {CATALOG_TAG} from './cache'
-import {assertScope, requireUser} from './auth'
+import {assertCatalogNew, assertScope, requireUser} from './auth'
 import {VOTES_DAILY} from './limits'
 import {AssetFacts, crowdOf, featuresOf, fitLooks, heldOutAccuracy, liking, rankOf, round, Use, usefulness, Vote, Winner, WINNERS} from './ranking'
 
@@ -100,6 +100,7 @@ async function pickPair(db: D1Database, kind: string): Promise<[Card, Card] | un
 export function voteRoutes(app: Hono<CloudEnv>) {
     const noStore = {'cache-control': 'no-store'}
     app.get('/api/v1/catalog/pair', async c => {
+        await assertCatalogNew(c)
         const kind = c.req.query('kind') || 'model'
         if (!VOTE_KINDS.includes(kind)) throw new HTTPException(400, {message: `kind: one of ${VOTE_KINDS.join(', ')}`})
         const db = c.env.PRIMARY_DB, {voter} = await voterOf(c)
@@ -111,6 +112,7 @@ export function voteRoutes(app: Hono<CloudEnv>) {
         return c.json({pair: cards, ticket: `${body}.${await sign(c.env, body)}`, voted: voted?.n ?? 0}, 200, noStore)
     })
     app.post('/api/v1/catalog/votes', async c => {
+        await assertCatalogNew(c)
         if (c.req.header('origin') !== new URL(c.req.url).origin) throw new HTTPException(403, {message: 'votes come from /catalog/vote'})
         const {ticket, winner, guess} = await jsonBody<{ticket: string, winner: string, guess: boolean}>(c)
         const [body, signature] = String(ticket ?? '').split('.')
@@ -138,6 +140,7 @@ export function voteRoutes(app: Hono<CloudEnv>) {
      * `uses` links): it has no ticket, as the game chose what to show.
      */
     app.post('/api/v1/catalog/choices', async c => {
+        await assertCatalogNew(c)
         if (c.req.header('origin') !== new URL(c.req.url).origin) throw new HTTPException(403, {message: 'only the /catalog page sends these'})
         const {game, shown, picked} = await jsonBody<{game: string, shown: string[], picked: string}>(c)
         const keys = Array.isArray(shown) ? [...new Set(shown.map(String))] : []
@@ -158,6 +161,8 @@ export function voteRoutes(app: Hono<CloudEnv>) {
     })
 }
 
+/** The least change of a rank that is written */
+const RANK_STEP = 0.02
 /** Rows of a big read or write in one statement; the newest votes a run uses (about 4 s of the Worker's time) */
 const READ_ROWS = 5000, WRITE_ROWS = 500, VOTES_USED = 100_000
 const chunks = <T>(rows: T[]) => Array.from({length: Math.ceil(rows.length / WRITE_ROWS)}, (_, i) => rows.slice(i * WRITE_ROWS, (i + 1) * WRITE_ROWS))
@@ -205,7 +210,8 @@ export async function scoreCatalog(env: CloudflareBindings): Promise<{votes: num
         const ranks: {asset: string, rank: number}[] = [], scores: Record<string, unknown>[] = []
         for (const f of facts) {
             const l = looks.get(f.key)!, u = useful.get(f.key) ?? 0, likes = liked.get(f.key) ?? 0, rank = rankOf(l.score, likes, u)
-            if (rank !== f.rank) ranks.push({asset: f.key, rank})
+            // a change too small to see is not worth a write: each vote moves every asset a little
+            if (Math.abs(rank - f.rank) >= RANK_STEP) ranks.push({asset: f.key, rank})
             if (l.votes || useful.has(f.key)) scores.push({asset: f.key, looks: round(l.score), unsure: round(l.unsure), votes: l.votes, liked: round(likes), useful: round(u)})
         }
         for (const s of scores) old.delete(s.asset as string)

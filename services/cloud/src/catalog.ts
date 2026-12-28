@@ -1,7 +1,7 @@
 import type {Context, Hono} from 'hono'
 import {HTTPException} from 'hono/http-exception'
 import {base64url, CloudEnv, jsonBody} from './env'
-import {assertScope, isStaff, requireUser} from './auth'
+import {assertScope, catalogNew, isStaff, requireUser} from './auth'
 import {CATALOG_TAG, purgeCache, sentCredentials} from './cache'
 import {CATALOG_BROWSER_CACHE, CATALOG_EDGE_CACHE} from './limits'
 import {callerOf, linkSite} from './catalogStats'
@@ -75,6 +75,9 @@ const ORDERS: Record<string, {expr: string, desc: boolean}> = {
     'best': {expr: 'rank', desc: true},
     'triangles': {expr: 'IFNULL(triangles, 9007199254740991)', desc: false}, '-triangles': {expr: 'IFNULL(triangles, -1)', desc: true},
 }
+
+/** The orders everyone has: `best` is not one yet (catalogNew) */
+const PUBLIC_ORDERS = Object.keys(ORDERS).filter(o => o !== 'best')
 
 type Row = Record<string, unknown>
 const parseRow = (r: Row) => {
@@ -236,7 +239,7 @@ function listFilter(q: (k: string) => string | undefined, all: (k: string) => st
 export function listQuery(q: (k: string) => string | undefined, all: (k: string) => string[], status = q('status') ?? 'ok', likedBy?: string) {
     const orderName = q('order') ?? 'name'
     const order = ORDERS[orderName]
-    if (!order) throw bad(`order: one of ${Object.keys(ORDERS).join(', ')}`)
+    if (!order) throw bad(`order: one of ${PUBLIC_ORDERS.join(', ')}`)
     const limitText = q('limit')
     const limit = limitText === undefined ? LIST_DEFAULT : Number(limitText)
     if (!Number.isInteger(limit) || limit < 1 || limit > LIST_MAX) throw bad(`limit: 1 to ${LIST_MAX}`)
@@ -451,7 +454,11 @@ export function catalogRoutes(app: Hono<CloudEnv>) {
         const status = await statusFilter(c)
         // the signed-in user's own likes (src/likes.ts): a 401 for anyone else
         let likedBy: string | undefined
-        if (c.req.query('liked') === '1') { const user = await requireUser(c); assertScope(user); likedBy = user.id }
+        const best = c.req.query('order') === 'best', liked = c.req.query('liked') === '1'
+        // who doesn't have them yet gets what this API always answered: no such order, and an unknown parameter left out
+        const allowed = (best || liked) && await catalogNew(c)
+        if (best && !allowed) throw bad(`order: one of ${PUBLIC_ORDERS.join(', ')}`)
+        if (liked && allowed) { const user = await requireUser(c); assertScope(user); likedBy = user.id }
         const {sql, params, limit, countSql, countParams} = listQuery(k => c.req.query(k), k => c.req.queries(k) ?? [], status, likedBy)
         const db = c.env.PRIMARY_DB
         const count = c.req.query('count') === '1'

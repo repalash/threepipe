@@ -47,6 +47,9 @@
         // the ratelimits below: `log` writes a `rate_limit` line for each request over a limit and lets it through;
         // `enforce` answers it with 429 (src/rateLimit.ts)
         "RATE_LIMITS": "log",
+        // who has the new catalog features (votes, likes, order=best, the links that end with a file name): `staff` while they are
+        // tried out, or `open` (src/auth.ts catalogNew). For anyone else the API and the page are as before
+        "CATALOG_NEW": "staff",
         // Analytics Engine's SQL API, on this account: the nightly run reads it with the secret ANALYTICS_TOKEN (src/catalogEvents.ts)
         "ANALYTICS_SQL_URL": "https://api.cloudflare.com/client/v4/accounts/3c4cf55a12810e878be2349f1411ca08/analytics_engine/sql"
     },

@@ -20,10 +20,23 @@ if curl -s -o /dev/null "$A/api/v1/health"; then echo "port 8787 is in use: stop
 [ -f .dev.vars ] || cp .dev.vars.example .dev.vars
 ADMIN_TOKEN=$(grep '^ADMIN_SERVICE_TOKEN=' .dev.vars | cut -d= -f2-)
 npx teenybase deploy --local --yes > "$TMP/migrate.log" 2>&1 || { cat "$TMP/migrate.log"; exit 1; }
+E2E_CONFIG=.tmp.wrangler-e2e.json
+# the configuration of the next server: wrangler.jsonc with a change to it, JavaScript on `config`
+e2e_config() { node --input-type=module -e "
+import fs from 'node:fs'
+import {experimental_readRawConfig as read} from 'wrangler'
+const {rawConfig: config} = read({config: 'wrangler.jsonc'})
+$1
+fs.writeFileSync('$E2E_CONFIG', JSON.stringify(config, null, 2))
+"; }
+# wrangler takes a few seconds to stop (and restarts its runtime meanwhile): waits until its whole process group is gone
+stop_dev() { kill -- -$DEV 2>/dev/null; for i in $(seq 1 60); do kill -0 -- -$DEV 2>/dev/null || break; sleep 0.5; done; kill -9 -- -$DEV 2>/dev/null; }
+# the new catalog features open to everyone; as deployed (staff only) further down
+e2e_config "config.vars.CATALOG_NEW = 'open'"
 # its own process group, so the cleanup stops teenybase, wrangler and workerd together
-setsid npx teenybase dev > "$TMP/dev.log" 2>&1 &
+setsid npx teenybase dev -w "$E2E_CONFIG" > "$TMP/dev.log" 2>&1 &
 DEV=$!
-trap 'kill -- -$DEV 2>/dev/null; rm -rf "$TMP"' EXIT
+trap 'kill -- -$DEV 2>/dev/null; rm -rf "$TMP" "$E2E_CONFIG"' EXIT
 for i in $(seq 1 60); do curl -s -o /dev/null "$A/api/v1/health" && break; sleep 1; done
 curl -s -o /dev/null "$A/api/v1/health" || { echo "dev server did not start"; cat "$TMP/dev.log"; exit 1; }
 
@@ -1249,23 +1262,31 @@ R=$(code -X DELETE -H "Authorization: Bearer $T2" "$A/api/v1/uploads/s/$U-big/f.
 curl -s -o /dev/null -X PUT -H "$H0" --data-binary @$TMP/a.txt "$A/api/v1/uploads/s/$U-big/stray.txt"
 [ "$(code -X DELETE -H "$H0" "$A/api/v1/uploads/s/$U-big/stray.txt?upload=x")" = "400" ] && [ "$(code "$A/_files/s/$U-big/stray.txt")" = "200" ] && ok "parts: a DELETE with ?upload= that is no upload id -> 400, the file stays (never a delete by a mistyped id)" || bad "parts: a mistyped upload id on a DELETE"
 rm -f $TMP/big.* $TMP/z91.bin $TMP/z51.bin
+# --- the new catalog features as deployed, for staff only: for anyone else the API is as it was without them ---
+stop_dev
+e2e_config ""
+setsid npx teenybase dev -w "$E2E_CONFIG" > "$TMP/dev-staff.log" 2>&1 &
+DEV=$!
+for i in $(seq 1 60); do curl -s -o /dev/null "$A/api/v1/health" && break; sleep 1; done
+grep -q 'CATALOG_NEW ("staff")' "$TMP/dev-staff.log" || bad "the staff server: $(tail -5 "$TMP/dev-staff.log")"
+AL="$A/api/v1/catalog/assets"; HM="Authorization: Bearer $TOK"; HS="Authorization: Bearer $TS"
+MROLE=$(curl -s -H "$HM" "$A/api/v1/me" | j "['role'], d['catalog_new']")
+SAME=1
+for who in "x-none: 1" "$HM"; do
+  [ "$(code -H "$who" "$A/api/v1/catalog/pair")" = "404" ] && [ "$(code -H "$who" "$A/api/v1/catalog/likes")" = "404" ] && [ "$(code -X PUT -H "$who" "$A/api/v1/catalog/likes/$S/small")" = "404" ] \
+    && [ "$(code -X POST -H "$who" -H "Origin: $A" -H 'content-type: application/json' -d '{}' "$A/api/v1/catalog/votes")" = "404" ] && [ "$(code -X POST -H "$who" -H "Origin: $A" -H 'content-type: application/json' -d '{}' "$A/api/v1/catalog/choices")" = "404" ] \
+    && [ "$(curl -s -H "$who" "$AL?order=best" | j "['code'], d['message']")" = "400 order: one of name, -name, created, -created, size, -size, triangles, -triangles" ] \
+    && [ "$(curl -s -H "$who" "$AL?liked=1&source=$S" | md5sum)" = "$(curl -s -H "$who" "$AL?source=$S" | md5sum)" ] || SAME=0
+done
+[ "$MROLE" = "member False" ] && [ "$SAME" = "1" ] && ok "staff first: signed out or a member, no votes, likes or order=best, and liked=1 changes nothing" || bad "staff first: $MROLE same=$SAME $(curl -s "$AL?order=best")"
+[ "$(curl -s -H "$HS" "$A/api/v1/me" | j "['catalog_new']")" = "True" ] && [ "$(code -H "$HS" "$A/api/v1/catalog/pair")" = "200" ] && [ "$(code -X PUT -H "$HS" "$A/api/v1/catalog/likes/$S/small")" = "200" ] && [ "$(code -H "$HS" "$AL?order=best")" = "200" ] \
+  && [ "$(curl -s -H "$HS" "$AL?liked=1" | j "['items'][0]['name']")" = "small" ] && ok "staff first: staff have all of it" || bad "staff first: staff: $(curl -s -H "$HS" "$A/api/v1/catalog/pair" | head -c 200)"
 # --- rate limits in enforce mode: the worker again with RATE_LIMITS=enforce and a limit of 5 a minute for every binding ---
-# wrangler takes a few seconds to stop (and restarts its runtime meanwhile): wait until its whole process group is gone
-kill -- -$DEV 2>/dev/null
-for i in $(seq 1 60); do kill -0 -- -$DEV 2>/dev/null || break; sleep 0.5; done
-kill -9 -- -$DEV 2>/dev/null
-E2E_CONFIG=.tmp.wrangler-e2e.json
-node --input-type=module -e "
-import fs from 'node:fs'
-import {experimental_readRawConfig as read} from 'wrangler'
-const {rawConfig: config} = read({config: 'wrangler.jsonc'})
-config.vars.RATE_LIMITS = 'enforce'
-for (const r of config.ratelimits) r.simple.limit = 5
-fs.writeFileSync(process.argv[1], JSON.stringify(config, null, 2))
-" "$E2E_CONFIG"
+stop_dev
+e2e_config "config.vars.RATE_LIMITS = 'enforce'
+for (const r of config.ratelimits) r.simple.limit = 5"
 setsid npx teenybase dev -w "$E2E_CONFIG" > "$TMP/dev2.log" 2>&1 &
 DEV=$!
-trap 'kill -- -$DEV 2>/dev/null; rm -rf "$TMP" "$E2E_CONFIG"' EXIT
 # waits with the admin token: it has no limit
 AH="Authorization: Bearer $ADMIN_TOKEN"
 for i in $(seq 1 60); do curl -s -o /dev/null -H "$AH" "$A/api/v1/health" && break; sleep 1; done

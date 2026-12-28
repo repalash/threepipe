@@ -19,6 +19,7 @@ let shown = null, next = null, busy = false, token = 0
 async function getPair(k) {
     const r = await fetch('/api/v1/catalog/pair?kind=' + k, {credentials: 'same-origin'})
     const j = await r.json().catch(() => ({}))
+    if (r.status === 404 && /not open yet/.test(j.message)) throw new Error('Voting is not open to everyone yet: the threepipe team is trying it out.')
     if (!r.ok) throw new Error(j.message || 'HTTP ' + r.status)
     // its pictures too: a pair is shown when both are there, so neither has the longer look
     await Promise.all(j.pair.map(x => { const i = new Image(); i.src = big(x.thumb_url); return i.decode().catch(() => undefined) }))

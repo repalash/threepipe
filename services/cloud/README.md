@@ -209,6 +209,15 @@ Analytics: Read. Without it the events are still written and nothing is added up
 event, nothing is lost. Locally there is no Analytics Engine: `npm test` runs a stand-in (`test/analyticsServer.mjs`) and
 starts the nightly run with `curl http://localhost:8787/cdn-cgi/handler/scheduled`.
 
+## New catalog features: staff first
+
+Votes, likes, `order=best`, `liked=1` and the asset links that end with a file name are only for staff while they are tried
+out (`CATALOG_NEW: staff` in `wrangler.jsonc`; `catalogNew` in `src/auth.ts`, `isNew` in `catalog.client.js`). For anyone else
+their routes are a 404, `order=best` is no order, and the page looks and copies links as before; the path links answer
+everyone but are not handed out or documented. What is counted (above) is counted for everyone. To open them: `open`, the
+page's checks taken out, and the public guide and agents.md (src/access.ts) written. Locally the same: `CATALOG_NEW=open` in `.dev.vars` opens them;
+`npm test` checks both.
+
 ## How the catalog is ranked
 
 `order=best` sorts by `threepipe_assets.rank`, against the other assets of a kind: 0 is an average one. A nightly run
