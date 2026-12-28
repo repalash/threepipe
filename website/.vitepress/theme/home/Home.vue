@@ -299,7 +299,7 @@ async function copy(event) {
                 </button>
                 <button role="switch" :aria-checked="compare && enabled" :disabled="running || !ready || !enabled" @click="compare = !compare">Compare <span/></button>
               </template>
-              <span v-else role="status">3D unavailable · <a :href="modelUrl(selected)" download>Download GLB</a></span>
+              <span v-else role="status">3D unavailable<template v-if="!studios[selected].bought"> · <a :href="modelUrl(selected)" download>Download GLB</a></template></span>
               <button v-if="canExpand" :disabled="running" aria-label="Toggle fullscreen" @click="expand">
                 <svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg>
               </button>

@@ -1,13 +1,14 @@
+// In the order of the buttons. bought: a model under a store's licence, for this site only: no download, no editor link
 // backdrop: the paper behind the photo booth's prints, and the pool of light under a set
 export const studios = {
     courtyard: {name: 'Courtyard', control: 'Time of day', value: 0.66, floor: 0x614b34, backdrop: '#231a16'},
     lamp: {name: 'Mushroom lamp', control: 'Brightness', value: 0.82, backdrop: '#511609', hint: 'Tap to switch the lamp · Drag to orbit'},
-    coupe: {name: 'Silver coupe', control: 'Steering', value: 0.27, backdrop: '#aebed0', hint: 'Move to steer · Tap for headlights'},
-    pagoda: {name: 'Pagoda', control: 'Dusk', value: 0.8, backdrop: '#142846', hint: 'Play the sunset · Tap for ripples'},
     copper: {name: 'Copper', control: 'Roughness', value: 0.2, backdrop: '#c35628', hint: 'Move the softbox · Drag to orbit'},
     shapes: {name: 'Chrome shapes', control: 'Roughness', value: 0.08, backdrop: '#a593d3', hint: 'Hover or tap a shape to light it'},
-    watch: {name: 'Watch', control: 'Time', value: 0.848, backdrop: '#c3d0e0', hint: 'Move the light · Tap for the time now'},
+    watch: {name: 'Watch', control: 'Time', value: 0.848, backdrop: '#c3d0e0', hint: 'Move the light · Tap for the time now', bought: true},
     olive: {name: 'Olive tree', control: 'Gust', value: 0.46, backdrop: '#b2b18a', hint: 'Brush the leaves · Tap for a gust'},
+    coupe: {name: 'Silver coupe', control: 'Steering', value: 0.27, backdrop: '#aebed0', hint: 'Move to steer · Tap for headlights'},
+    pagoda: {name: 'Pagoda', control: 'Dusk', value: 0.8, backdrop: '#142846', hint: 'Play the sunset · Tap for ripples'},
 }
 
 // How each subject's 3D set (assets.js, sets) is seen and lit.

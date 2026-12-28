@@ -48,10 +48,12 @@ async function expose() {
   <section ref="desk" class="tools" aria-label="Photo booth">
     <div class="notes">
       <h2>Take the shot.</h2>
-      <p v-if="failed">Open the model in the editor to compose your shot.</p>
+      <p v-if="failed && !studios[selected].bought">Open the model in the editor to compose your shot.</p>
       <p v-else>Drag to orbit {{ name === 'Copper' ? 'the copper sphere' : 'the ' + name.toLowerCase() }}. Zoom into a detail and press the red shutter.</p>
-      <a :href="editor" target="_blank" rel="noopener">Open in 3D Editor<i class="out" aria-hidden="true"/></a>
-      <a :href="model" download>Download GLB ↓</a>
+      <template v-if="!studios[selected].bought">
+        <a :href="editor" target="_blank" rel="noopener">Open in 3D Editor<i class="out" aria-hidden="true"/></a>
+        <a :href="model" download>Download GLB ↓</a>
+      </template>
       <a href="https://cloud.threepipe.org/drive" target="_blank" rel="noopener">Host on Cloud<i class="out" aria-hidden="true"/></a>
     </div>
     <div class="equipment">

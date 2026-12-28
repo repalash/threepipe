@@ -21,7 +21,8 @@ The sphere, the cylinder and the watch are those of the earlier homepage. The wa
 It keeps the brushed metal of the dial and the case back (`WEBGI_materials_anisotropy`, read by AnisotropyPlugin) and has the
 strap's [leather](https://samples.threepipe.org/demos/webgi/textures/map-normal-leather.jpg), which the original only links, in
 the file. Normals have 12 bits: 8 show in polished steel. Its hands, with their inserts, turn on the pivots `Hour`, `Minute`
-and `Second`. Its catalog row has no licence yet, so the MIT licence above does not cover it.
+and `Second`. It is a bought model (a store's licence, probably CGTrader's),
+for threepipe's own site only: **do not use it elsewhere or offer it as a download**. `bought` in `studios` leaves out its links.
 
 The six sets are in the same list as `home-set-*` rows, not yet inserted in the catalog.
 
