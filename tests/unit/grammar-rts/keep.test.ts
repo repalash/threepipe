@@ -17,7 +17,7 @@ const server = () => {
 
 describe('games kept', () => {
     test('on the device: as it was, the hour, the season and where one looked too; removed, it is gone', async() => {
-        const k = new Keeper(server())
+        const k = new Keeper(server(), true)
         expect(k.near().map(s => [s.id, s.name])).toEqual(NEAR.map(id => [id, null]))
         await k.put({id: '2', far: false}, '12 min', kept)
         expect(k.near()[2]).toMatchObject({name: '12 min', far: false})
@@ -26,8 +26,22 @@ describe('games kept', () => {
         expect(k.near()[2].name).toBe(null)
         await expect(k.get({id: '2', far: false})).rejects.toThrow('There is no game there.')
     })
+    test('where the device keeps nothing, the one kept by itself is on the server, and known when the page opens again', async() => {
+        const s = server(), k = new Keeper(s, false)
+        await k.known()
+        expect(k.near()).toEqual([{id: 'auto', far: false, name: null, when: 0}])
+        await k.put({id: 'auto', far: false}, '5 min', kept)
+        expect([...s.slots.keys()]).toEqual(['game-auto'])
+        const again = new Keeper(s, false)
+        await again.known()
+        expect(again.near()[0]).toMatchObject({id: 'auto', name: '5 min'})
+        expect(await again.get(again.near()[0])).toEqual(kept)
+        expect((await again.far()).map(o => o.name)).toEqual([null, null, null])
+        await again.drop({id: 'auto', far: false})
+        expect(s.slots.size).toBe(0)
+    })
     test('on the server, beside what else is kept there; a game of another version says so', async() => {
-        const s = server(), k = new Keeper(s)
+        const s = server(), k = new Keeper(s, true)
         s.slots.set('board-notes', {slot: 'board-notes', name: 'Notes', data: '{}', updated: '2026-12-28 10:00:00'})
         await k.put({id: 'game-1', far: true}, '3 min', kept)
         expect((await k.far()).map(o => [o.id, o.name])).toEqual(FAR.map((id, i) => [id, i ? null : '3 min']))

@@ -21,28 +21,28 @@ const key = (id: string) => 'gablecrown-kept-' + id
 
 export class Keeper {
     /** `_mine`: Palash's own link has a key already; else the player gets one of their own, kept on the device */
-    constructor(private _mine: Pick<Store, 'key' | 'call'>) {}
+    constructor(private _mine: Pick<Store, 'key' | 'call'>, /** this page may keep things on the device */ private _here = persistent) {}
 
     /** the one kept by itself, where that is on the server */
     private _auto: Slot | null = null
     /** what the server has of it is known (at once where the device keeps it, or there is no key yet) */
-    async known(): Promise<void> { if (persistent || !this._mine.key && !cloudKey()) return; await this._list().catch(() => []) }
+    async known(): Promise<void> { if (this._here || !this._mine.key && !cloudKey()) return; await this._list().catch(() => []) }
     /** those on this device */
-    near(): Slot[] { return persistent ? this._near() : [this._auto ?? {id: 'auto', far: false, name: null, when: 0}] }
+    near(): Slot[] { return this._here ? this._near() : [this._auto ?? {id: 'auto', far: false, name: null, when: 0}] }
     private _near(): Slot[] { return NEAR.map(id => { const s = this._read(id); return {id, far: false, name: s?.name ?? null, when: s?.when ?? 0} }) }
     private _read(id: string): {name: string, when: number, code: string} | null { try { return JSON.parse(here.getItem(key(id)) ?? 'null') } catch { return null } }
     async far(): Promise<Slot[]> { return this._list() }
     private async _list(): Promise<Slot[]> {
         const all = this._mine.key ? (await this._mine.call('list', {})).saves as {slot: string, name: string, updated: string}[] : await cloudList(ensureKey())
         const slot = (id: string, far: boolean, name_: string): Slot => { const s = all.find(o => o.slot === name_); return {id, far, name: s?.name ?? null, when: s ? Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(s.updated) ? s.updated : s.updated.replace(' ', 'T') + 'Z') : 0} }
-        if (!persistent) this._auto = slot('auto', false, AUTO)
+        if (!this._here) this._auto = slot('auto', false, AUTO)
         return FAR.map(id => slot(id, true, id))
     }
 
     /** where a slot really is: with nothing kept on the device, the server has it */
-    private _at(slot: Pick<Slot, 'id' | 'far'>): Pick<Slot, 'id' | 'far'> { return persistent || slot.far ? slot : {id: slot.id === 'auto' ? AUTO : 'game-' + slot.id, far: true} }
+    private _at(slot: Pick<Slot, 'id' | 'far'>): Pick<Slot, 'id' | 'far'> { return this._here || slot.far ? slot : {id: slot.id === 'auto' ? AUTO : 'game-' + slot.id, far: true} }
     /** the player's own key is in the address now (the page round this one is told) */
-    private _keyed() { if (persistent || this._mine.key) return; keepKeyInAddress(); if (parent !== window) parent.postMessage({gablecrownKey: cloudKey()}, '*') }
+    private _keyed() { if (this._here || this._mine.key) return; keepKeyInAddress(); if (parent !== window) parent.postMessage({gablecrownKey: cloudKey()}, '*') }
 
     async put(to: Pick<Slot, 'id' | 'far'>, name: string, k: Kept) {
         const slot = this._at(to)
@@ -51,7 +51,7 @@ export class Keeper {
             try { here.setItem(key(slot.id), JSON.stringify({name, when: Date.now(), code})) } catch { throw new Error('There is no more room on this device: remove a game that is kept.') }
         } else if (this._mine.key) await this._mine.call('put', {slot: slot.id, data: code, name, version: '1'})
         else { await cloudPut(ensureKey(), slot.id, name, code, '1'); this._keyed() }
-        if (!persistent && to.id === 'auto') this._auto = {id: 'auto', far: false, name, when: Date.now()}
+        if (!this._here && to.id === 'auto') this._auto = {id: 'auto', far: false, name, when: Date.now()}
     }
     async get(from: Pick<Slot, 'id' | 'far'>): Promise<Kept> {
         const slot = this._at(from)
@@ -63,7 +63,7 @@ export class Keeper {
     }
     async drop(what: Pick<Slot, 'id' | 'far'>) {
         const slot = this._at(what)
-        if (!persistent && what.id === 'auto') this._auto = null
+        if (!this._here && what.id === 'auto') this._auto = null
         if (!slot.far) here.removeItem(key(slot.id))
         else if (this._mine.key) await this._mine.call('delete', {slot: slot.id})
         else await cloudDelete(ensureKey(), slot.id)
