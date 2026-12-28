@@ -83,8 +83,8 @@ async function init() {
         if (sized !== side + big) { sized = side + big; controls.bounds = {x0: -side / 2, x1: side / 2, z0: -side / 2, z1: side / 2}; /* (from so far all of the land is in the picture) */ controls.maxDist = side * 1.65; controls.over = big ? (x, z) => field.land.height(x, z) + 3 : undefined }
     }
     // (where everything is, once for each picture: each of its passes reckoned it anew, for two thousand things that stand still)
-    viewer.scene.matrixWorldAutoUpdate = false
-    viewer.renderManager.addEventListener('preRender', () => { viewer.scene.updateMatrixWorld() })
+    viewer.renderManager.addEventListener('preRender', () => { viewer.scene.updateMatrixWorld(); viewer.scene.matrixWorldAutoUpdate = false })
+    viewer.renderManager.addEventListener('postRender', () => { viewer.scene.matrixWorldAutoUpdate = true })
     viewer.addEventListener('preFrame', () => {
         fits()
         const d = cam.position.distanceTo(target.copy(cam.target)), key = [target.x, target.z, d, cam.position.x, cam.position.z, cam.aspect].map(v => v.toFixed(2)).join()
