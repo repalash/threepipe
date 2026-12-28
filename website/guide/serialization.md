@@ -287,11 +287,12 @@ await viewer.importConfig(json)
 
 A viewer config saves two versions:
 - `version`: the threepipe version that saved it, `ThreeViewer.VERSION`.
-- `metadata.version`: the config format version, currently `2`.
+- `metadata.version`: the config format version, currently `3`.
 
 There is no general migration system that upgrades files between versions. Files from older versions are handled with targeted fixes where the format changed, for example:
 - `ThreeViewer.fromJSON` moves the old top-level `background` and `backgroundIntensity` to the scene, and drops `useLegacyLights`.
 - `RootScene.fromJSON` moves the environment rotation saved in the texture to `environmentRotation` for `ViewerApp` configs with `metadata.version` below 2.
+- `ThreeViewer.fromJSON` sets `backgroundFollowsEnvironment` to `false` for files with `metadata.version` below 3 and the environment as the background, since it did not turn the background then.
 - `iMaterialCommons` (material `setValues`) handles old color management and bump map scale using the `metadata.version` of the material JSON.
 
 When changing what a custom class or plugin saves, keep reading the old properties in its `fromJSON`, as these do.

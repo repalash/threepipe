@@ -128,6 +128,6 @@ Your own files, private unless you share them (quota). Each upload is an **item*
 ## Sample assets
 
 Free 3D models, environments, materials, images, files and more, each with its licence and credit (no key needed; browse them at ${api}/catalog).
-Find them with \`GET ${api}/api/v1/catalog/assets?kind=model&tag=style:gothic&q=chair\` (the tags and facets in use: \`GET ${api}/api/v1/catalog/tags\`), one with \`GET ${api}/api/v1/catalog/assets/<source>/<name>\`, and load a file by its stable link \`${api}/api/v1/assets/<source>/<name>\` (\`?format=&variant=&res=&lod=\`). Check \`license\` before using one in public work. Guide: https://threepipe.org/guide/asset-catalog.html
+Find them with \`GET ${api}/api/v1/catalog/assets?kind=model&tag=style:gothic&q=chair\` (the tags and facets in use: \`GET ${api}/api/v1/catalog/tags\`), one with \`GET ${api}/api/v1/catalog/assets/<source>/<name>\`, and load a file by its stable link \`${api}/api/v1/assets/<source>/<name>/<name>.<format>\` (\`?variant=&res=&lod=\`; without the last part, the default file, for one with no files next to it). Check \`license\` before using one in public work. Guide: https://threepipe.org/guide/asset-catalog.html
 `
 }
