@@ -128,7 +128,7 @@ Known gaps: seams between UV islands get no light from the other side (none seen
 
 The lab page draws the geometry, maps, strands and lamps of "nobody" with `SkinPlugin`, `HairPlugin`, `EyePlugin`, `AreaLightShadowPlugin` and `PortraitCameraPlugin`, at the camera of a still of the original: [both pictures](https://files.threepipe.org/b/threepipe/pr-468/original-and-threepipe.png), [live](https://files.threepipe.org/b/threepipe/pr-468/lab/index.html).
 
-Mean colour at 12 places on the face and hair, of 255: 8 are within 11 in every channel. The others: the lit cheek (15 too dark), the chin (13 too light), the neck (38 too dark), the ear (12 too little red against green and blue). The ambient light of the scene was fitted to the still (a quarter of the original's number), and so were the wall and the turn of the eyes.
+Mean colour at 12 places on the face and hair, of 255: 8 are within 6 in every channel. The others: the lit cheek (15 too dark), the chin (13 too light), the neck (38 too dark), the ear (12 too little red against green and blue). The ambient light of the scene was fitted to the still (a quarter of the original's number), and so were the wall and the turn of the eyes.
 
 What is missing, most visible first:
 
