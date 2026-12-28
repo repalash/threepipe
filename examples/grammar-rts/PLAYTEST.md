@@ -56,6 +56,7 @@ a mouse (1600 x 850). Largest town: 157 people, 83 buildings. Everything here wa
 | 4.6 | Town wall: separate pillars of different height |
 | 4.7 | The spire's lamps hover beside their posts; the mill's stone base floats over a slope |
 | 4.8 | The blur covers the upper part, where one builds |
+| 4.10 | Snow looks flat, like a white picture laid over the ground (Palash) |
 | 4.9 | The stream shows a fine grid pattern on the iPad; single bushes turn orange among green ones |
 
 ## Good as it is
@@ -66,3 +67,9 @@ touch, saving and loading, 60 frames a second on the Mac with 157 people, and th
 ## Waiting times
 
 iPad: page to hall 11 s, Continue 6 s, Load 8.4 s; the server's list of saves 2.3 to 4.9 s.
+
+## Decided (Palash, 2026-12-28)
+
+Idle villagers find work by themselves, the nearest and most needed first; the player's orders come first; who is idle all the same stands still
+with a mark. The spire does not end a peaceful game: a celebration, then the town goes on. Order of the passes: memory and speed on the iPad;
+what blocks one; villagers and soldiers acting by themselves; touch; the look.
