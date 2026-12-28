@@ -1,5 +1,6 @@
 import type {ICamera, IMaterial, IMaterialParameters, IObject3D, PhysicalMaterial} from '../../core'
 import {
+    BackSide,
     Blending,
     BufferGeometry,
     Camera,
@@ -9,6 +10,7 @@ import {
     GLSL3, Group,
     NoBlending,
     NormalMapTypes,
+    ObjectSpaceNormalMap,
     Object3D,
     Scene,
     ShaderMaterialParameters,
@@ -162,7 +164,6 @@ export class GBufferMaterial extends ShaderMaterial2 {
         const alphaMap = this.uniforms.alphaMap.value as Texture | null
         const channel = (t: Texture | null) => t ? t.channel || 0 : -1
         const uvName = (c: number) => c > 0 ? 'uv' + c : 'uv'
-        const uses = (c: number) => channel(map) === c || channel(alphaMap) === c ? 1 : undefined
         updateMaterialDefines({
             ['USE_MAP']: map ? 1 : undefined,
             ['MAP_UV']: map ? uvName(channel(map)) : undefined,
@@ -170,9 +171,6 @@ export class GBufferMaterial extends ShaderMaterial2 {
             ['ALPHAMAP_UV']: alphaMap ? uvName(channel(alphaMap)) : undefined,
             // an inverted alpha map (`userData.inverseAlphaMap`, as PhysicalMaterial reads it) cuts the same pixels
             ['INVERSE_ALPHAMAP']: alphaMap && material.userData.inverseAlphaMap ? 1 : undefined,
-            ['USE_UV1']: uses(1),
-            ['USE_UV2']: uses(2),
-            ['USE_UV3']: uses(3),
         }, this)
 
         if (isOverridden) {
@@ -183,11 +181,15 @@ export class GBufferMaterial extends ShaderMaterial2 {
         } else {
             if (material.side !== undefined) this.side = material.side ?? DoubleSide
 
+            // the scales negated for back side materials, as three.js does for its own (WebGLMaterials)
             setMap('bumpMap')
-            if (material.bumpScale !== undefined) this.uniforms.bumpScale.value = material.bumpScale
+            if (material.bumpScale !== undefined) this.uniforms.bumpScale.value = material.side === BackSide ? -material.bumpScale : material.bumpScale
 
             setMap('normalMap')
-            if (material.normalScale !== undefined) this.uniforms.normalScale.value.copy(material.normalScale)
+            if (material.normalScale !== undefined) {
+                this.uniforms.normalScale.value.copy(material.normalScale)
+                if (material.side === BackSide) this.uniforms.normalScale.value.negate()
+            }
             if (material.normalMapType !== undefined) this.normalMapType = material.normalMapType
             if (material.flatShading !== undefined) this.flatShading = material.flatShading
 
@@ -199,12 +201,33 @@ export class GBufferMaterial extends ShaderMaterial2 {
             if (material.wireframeLinewidth !== undefined) this.wireframeLinewidth = material.wireframeLinewidth
 
             updateMaterialDefines({
-                ['USE_DISPLACEMENTMAP']: this.uniforms.displacementMap.value ? 1 : undefined,
-                ['DISPLACEMENTMAP_UV']: this.uniforms.displacementMap.value ? 'uv' : undefined, // todo use getChannel, see WebGLPrograms.js
                 ['ALPHA_I_RGBA_PACKING']: material.userData.ALPHA_I_RGBA_PACKING ? 1 : undefined,
                 ['FORCED_LINEAR_DEPTH']: material.userData.forcedLinearDepth ?? undefined, // todo add to DepthBufferPlugin as well.
             }, this)
         }
+
+        // the normal, bump and displacement maps (set above, none for a GBuffer material set on the object): three.js
+        // compiles their chunks only for a material with its own maps, as `map` above. With a tangent attribute, the
+        // render uses it for the normal map (USE_TANGENT), the G-buffer the derivative frame of normal_fragment_begin
+        const normalMap = this.uniforms.normalMap.value as Texture | null
+        const bumpMap = this.uniforms.bumpMap.value as Texture | null
+        const displacementMap = this.uniforms.displacementMap.value as Texture | null
+        const uses = (c: number) => [map, alphaMap, normalMap, bumpMap, displacementMap].some(t => channel(t) === c) ? 1 : undefined
+        updateMaterialDefines({
+            ['USE_NORMALMAP']: normalMap ? 1 : undefined,
+            ['NORMALMAP_UV']: normalMap ? uvName(channel(normalMap)) : undefined,
+            ['USE_NORMALMAP_TANGENTSPACE']: normalMap && this.normalMapType === TangentSpaceNormalMap ? 1 : undefined,
+            ['USE_NORMALMAP_OBJECTSPACE']: normalMap && this.normalMapType === ObjectSpaceNormalMap ? 1 : undefined,
+            ['USE_BUMPMAP']: bumpMap ? 1 : undefined,
+            ['BUMPMAP_UV']: bumpMap ? uvName(channel(bumpMap)) : undefined,
+            // the legacy bump scale of the source (`legacyBumpScale`): bumpmap_pars_fragment is patched for it (MaterialManager)
+            ['BUMP_MAP_SCALE_LEGACY']: bumpMap && material.defines?.BUMP_MAP_SCALE_LEGACY !== undefined ? '1' : undefined,
+            ['USE_DISPLACEMENTMAP']: displacementMap ? 1 : undefined,
+            ['DISPLACEMENTMAP_UV']: displacementMap ? uvName(channel(displacementMap)) : undefined,
+            ['USE_UV1']: uses(1),
+            ['USE_UV2']: uses(2),
+            ['USE_UV3']: uses(3),
+        }, this)
 
         const flags = this.uniforms.flags.value
         this._updateFlagsUniform(flags, material, renderer, scene, camera, geometry, object)

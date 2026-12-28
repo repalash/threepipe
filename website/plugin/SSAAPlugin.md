@@ -26,6 +26,8 @@ It jitters the camera view offset over multiple frames, which are then blended b
 
 By default, the pipeline only renders once per request animation frame. So we don't get any antialiasing while moving. For that, either use the TAA(Temporal Anti-aliasing) plugin or for the case of simple scenes - render multiple times per frame which can be done by setting `plugin.rendersPerFrame` or `viewer.rendersPerFrame`. Check out the [example](https://threepipe.org/examples/#ssaa-plugin/) to see the effect on frame rate.
 
+In heavy scenes, changes can show late: see [Frame queue](../guide/viewer-api#frame-queue).
+
 ```typescript
 
 const ssaa = viewer.addPluginSync(new SSAAPlugin())

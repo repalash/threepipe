@@ -77,11 +77,15 @@ export const iMaterialCommons = {
             this.setDirty && this.setDirty()
             return this
         },
-    /** @ignore */
-    dispose: (superDispose: Material['dispose']): IMaterial['dispose'] =>
+    /**
+     * Wraps the `dispose` of a material, set on each one by {@link upgradeMaterial}: `dispose(false)` keeps a material with
+     * `userData.disposeOnIdle = false`. A class only overrides `dispose` to free more: the check runs before it.
+     * @ignore
+     */
+    dispose: (superDispose: IMaterial['dispose']): IMaterial['dispose'] =>
         function(this: IMaterial, force = true): void {
             if (!force && this.userData.disposeOnIdle === false) return
-            superDispose.call(this)
+            superDispose.call(this, force)
         },
     /** @ignore */
     clone: (superClone: Material['clone']): IMaterial['clone'] =>
@@ -293,6 +297,7 @@ export function upgradeMaterial(this: IMaterial): IMaterial {
 
     if (!(this as any).__upgradeSetup) {
         this.dispatchEvent = iMaterialCommons.dispatchEvent(this.dispatchEvent)
+        this.dispose = iMaterialCommons.dispose(this.dispose) // the class's own dispose, also of a subclass that overrides it
         ;(this as any).__upgradeSetup = true
     }
     // legacy
@@ -304,7 +309,6 @@ export function upgradeMaterial(this: IMaterial): IMaterial {
     if (this.assetType === 'material') return this // already upgraded
     this.assetType = 'material'
     this.setValues = iMaterialCommons.setValues(this.setValues)
-    this.dispose = iMaterialCommons.dispose(this.dispose)
     this.clone = iMaterialCommons.clone(this.clone)
 
     // material extensions
