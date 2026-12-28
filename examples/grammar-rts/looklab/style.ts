@@ -181,6 +181,8 @@ const ALBEDO = /* glsl */`
 vec3 labWorld = cameraPosition - vViewPosition * mat3(viewMatrix);
 vec3 labShadeAlbedo;
 float labSnow = 0.0;
+/* how high the snow stands there (metres) */
+float labSnowHigh = 0.0;
 {
     vec3 base = diffuseColor.rgb;
     // soft patches, as if brushed: three sizes, no fine grain
@@ -390,16 +392,22 @@ float labSnow = 0.0;
 #else
         float up = normalize((vec4(normalize(vNormal), 0.0) * viewMatrix).xyz).y;
 #endif
-        float lies = yearSnowAt(labWorld), hold = labKind == 2 ? smoothstep(-0.15, 0.55, up + 0.5 * (yearNoise(labWorld.xz * 3.0 + labWorld.y * 2.0) - 0.5)) * 0.9 : labTurf ? smoothstep(0.55, 0.80, up) : smoothstep(0.42, 0.62, up + 0.22 * (yearNoise(labWorld.xz * 4.0) - 0.5));
+        float deep = yearDeepAt(labWorld), lies = smoothstep(0.0, 0.14, deep), hold = labKind == 2 ? smoothstep(-0.15, 0.55, up + 0.5 * (yearNoise(labWorld.xz * 3.0 + labWorld.y * 2.0) - 0.5)) * 0.9 : labTurf ? smoothstep(0.55, 0.80, up) : smoothstep(0.42, 0.62, up + 0.22 * (yearNoise(labWorld.xz * 4.0) - 0.5));
         // (paving is swept, bare earth trodden: ways stay to be seen)
         if (labKind == 4) hold *= 0.55 * smoothstep(0.35, 0.65, yearNoise(labWorld.xz * 1.7 + 13.0));
         else if (labTurf && labKind != 12 && labBare.r >= 0.0) hold *= mix(labPeaks > 0.0 ? 0.95 : 0.45, 1.0, labGrass);
         labSnow = lies * hold;
-        float drift = yearNoise(labWorld.xz * 0.33 + 3.0) * 0.6 + yearNoise(labWorld.xz * vec2(1.1, 2.3)) * 0.4;
+        // drifts: long low backs across the wind, small ones on them
+        vec2 along = vec2(dot(labWorld.xz, vec2(0.8, 0.6)), dot(labWorld.xz, vec2(-0.6, 0.8)));
+        // (blown together here, smooth there; no two backs alike)
+        float where = yearNoise(labWorld.xz * 0.055 + 31.0), blown = smoothstep(0.30, 0.68, where);
+        along += 5.0 * vec2(labNoise(labWorld.xz * 0.07), labNoise(labWorld.xz * 0.05 + 40.0));
+        float back = mix(labNoise(along * vec2(0.13, 0.07) + 17.0), labNoise(along * vec2(0.34, 0.13) + 3.0), blown), small = labNoise(along * vec2(1.5, 0.6) + 0.8 * back), open = labTurf ? 0.45 + 0.65 * blown : 0.35;
+        labSnowHigh = labSnow * (0.10 + 0.16 * smoothstep(0.0, 0.8, deep) + open * deep * (0.95 * back + 0.16 * small * clamp(28.0 / length(vViewPosition), 0.0, 1.0)));
         // (thick at its edge: a line of shade under it)
-        base *= 1.0 - 0.35 * lies * hold * (1.0 - lies * hold) * 2.0;
-        base = mix(base, mix(vec3(0.60, 0.70, 0.85), vec3(0.80, 0.84, 0.90), smoothstep(0.25, 0.65, drift)), labSnow);
-        labShadeAlbedo = mix(labShadeAlbedo, vec3(0.66, 0.78, 0.86), labSnow);
+        base *= 1.0 - 0.5 * labSnow * (1.0 - labSnow) * 2.0;
+        base = mix(base, mix(vec3(0.50, 0.60, 0.76), vec3(0.68, 0.72, 0.78), smoothstep(0.25, 0.70, 0.7 * back + 0.3 * small)), labSnow);
+        labShadeAlbedo = mix(labShadeAlbedo, mix(vec3(0.48, 0.64, 0.86), vec3(0.70, 0.80, 0.88), back), labSnow);
     }
     diffuseColor.rgb = base;
 }
@@ -429,6 +437,18 @@ if (labKind == 13) {
 if (labKind != 7) {
     roughnessFactor = mix(roughnessFactor, 0.82, labSimple);
     normal = normalize(mix(normal, nonPerturbedNormal, labSimple * 0.3));
+}
+{
+    // snow has a shape of its own: it covers what is small, and is lit by its drifts and its edges
+    vec3 sx = dFdx(vViewPosition), sy = dFdy(vViewPosition), n = nonPerturbedNormal, r1 = cross(sy, n), r2 = cross(n, sx);
+    float d = dot(sx, r1), hx = dFdx(labSnowHigh), hy = dFdy(labSnowHigh);
+    if (labSnow > 0.0) {
+        vec3 g = sign(d) * (hx * r1 + hy * r2);
+        // (no steeper than snow stands)
+        g *= min(1.0, 1.6 * abs(d) / max(1e-9, length(g)));
+        normal = normalize(mix(normal, normalize(abs(d) * n + g), labSnow));
+        roughnessFactor = mix(roughnessFactor, 0.70, labSnow);
+    }
 }
 `
 /** Last of all: what lies under water, and the water over it */

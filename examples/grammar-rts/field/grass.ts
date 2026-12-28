@@ -91,7 +91,8 @@ vec3 landLines(vec3 c, vec2 p, float px) {
 uniform vec4 grassDeep; // how much light there is: at a blade's foot, on the ground under thick grass, and where none stands; how blue the dark is
 /* what a meadow is there, in its colour; its flowers once they are too small to be drawn one by one */
 void meadowOn(inout vec3 c, inout vec3 shade, vec2 p, vec4 m, float px, float grass, float snow) {
-    vec3 tone = mix(vec3(1.0), meadowTone(m.r, meadowLong(m)), grass);
+    // (snow lies over its tones too: they were stains in it)
+    vec3 tone = mix(vec3(1.0), meadowTone(m.r, meadowLong(m)), grass * (1.0 - snow));
     c *= tone;
     shade *= mix(vec3(1.0), tone, 0.6);
     float far = (1.0 - smoothstep(8.0, 26.0, px)) * m.g * grass * (1.0 - labYear.x) * (1.0 - snow);

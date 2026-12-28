@@ -37,15 +37,16 @@ uniform vec4 labYear; uniform float labPeaks; uniform vec4 labAir; uniform sampl
 float yearHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 /* (soft noise, one patch a unit: looked up, not reckoned, as a dot of the screen asks for it many times) */
 float yearNoise(vec2 p) { return texture2D(labAirMap, p / 16.0).g; }
-/* snow comes in patches, large ones that small ones run into, and goes the same way */
-float yearLies(vec2 p, float much) {
+/* how deep snow lies (0 none, 1 all of it). It comes in patches, large ones that small ones run into, grows deeper there while it
+   spreads, and goes the same way: the last of it lies where the first fell */
+float yearDeep(vec2 p, float much) {
     if (much <= 0.0) return 0.0;
     float n = yearNoise(p * 0.14) * 0.56 + yearNoise(p * 0.55 + 7.0) * 0.29 + yearNoise(p * 2.3 + 3.0) * 0.15;
-    return smoothstep(n - 0.03, n + 0.05, much);
+    return clamp((much * 1.4 - smoothstep(0.24, 0.76, n)) / 0.4, 0.0, 1.0);
 }
-float yearSnow(vec2 p) { return yearLies(p, labYear.y); }
+float yearSnow(vec2 p) { return smoothstep(0.0, 0.14, yearDeep(p, labYear.y)); }
 /* and on high mountains, whatever the season */
-float yearSnowAt(vec3 w) { return yearLies(w.xz, labPeaks > 0.0 ? max(labYear.y, 0.85 * smoothstep(labPeaks - 5.0, labPeaks + 7.0, w.y)) : labYear.y); }
+float yearDeepAt(vec3 w) { return yearDeep(w.xz, labPeaks > 0.0 ? max(labYear.y, 0.85 * smoothstep(labPeaks - 5.0, labPeaks + 7.0, w.y)) : labYear.y); }
 /* gusts: long fronts that go over the land */
 float yearGust(vec2 p, float t) {
     float a = dot(p, vec2(0.8, 0.6)), b = dot(p, vec2(-0.6, 0.8));
@@ -60,11 +61,11 @@ float yearCloud(vec2 p) { return smoothstep(0.50, 0.68, texture2D(labAirMap, (p 
 const smooth = (a: number, b: number, v: number) => { const k = Math.min(1, Math.max(0, (v - a) / (b - a))); return k * k * (3 - 2 * k) }
 /** what of the year is there at a time of it */
 export function yearAt(season: number) {
-    const s = (season % 4 + 4) % 4
+    const s = (season % 4 + 4) % 4, after = s < 2 ? s + 4 : s
     return {
         autumn: s < 1 ? 0 : smooth(1.95, 2.85, s) * (1 - smooth(3.45, 3.8, s)),
-        // (it lies until the year has turned)
-        snow: s < 1 ? 1 - smooth(0, 0.3, s + 0.1) : smooth(2.95, 3.4, s) * (1 - smooth(3.7, 4.2, s) * 0.98),
+        // (it lies until the year has turned, and goes slowly)
+        snow: smooth(2.9, 3.45, after) * (1 - smooth(3.6, 4.45, after)),
         bloom: smooth(0.2, 0.6, s) * (1 - smooth(1, 1.45, s)),
     }
 }
@@ -76,18 +77,19 @@ export function fallsAt(season: number) {
 export interface Lights {/** degrees */ height: number, side: number}
 /** the light at an hour: at eleven it is what the table says */
 export function dayAt(hour: number, base: Lights) {
-    const h = (hour % 24 + 24) % 24, up = Math.sin(Math.PI * (h - 5) / 14) / Math.sin(Math.PI * 6 / 14), day = h > 5 && h < 19, height = day ? Math.max(19, base.height * up) : 52
+    const h = (hour % 24 + 24) % 24, up = Math.sin(Math.PI * (h - 5) / 14) / Math.sin(Math.PI * 6 / 14), day = h > 5 && h < 19, height = day ? Math.max(15, base.height * up) : 52
     const low = day ? 1 - smooth(0.12, 0.75, up) : 0, sun = day ? smooth(0.02, 0.24, up) : 0, night = day ? 0 : Math.min(smooth(19, 20.2, h < 12 ? h + 24 : h), 1 - smooth(27.8, 29, h < 12 ? h + 24 : h))
     // (between the two there is only the sky)
     const dusk = Math.max(low, day ? 0 : 1 - night)
-    return {day, height, side: day ? base.side + (h - 11) * 9 : base.side + 32, strength: day ? sun : night, low, dusk, night: day ? 0 : night, lamps: h > 12 ? smooth(17.8, 19.4, h) : 1 - smooth(5, 6.3, h)}
+    return {day, height, side: day ? base.side + (h - 11) * 12 : base.side + 32, strength: day ? sun : night, low, dusk, night: day ? 0 : night, lamps: h > 12 ? smooth(17.8, 19.4, h) : 1 - smooth(5, 6.3, h)}
 }
 const mix = (a: string, b: string, k: number) => new Color(a).lerp(new Color(b), k)
 /** its colours: of the sun or the moon, of the sky above and what comes back from below */
 export function coloursAt(d: ReturnType<typeof dayAt>, sun: string, above: string, below: string) {
     return {
-        sun: d.day ? mix(sun, '#ffd29a', d.low * 0.7) : new Color('#a9c0ff'), power: d.day ? d.strength * (1 + 0.45 * d.low) : 0.44 * d.strength,
+        sun: d.day ? mix(sun, '#ffd29a', d.low * 0.7) : new Color('#bccdff'), power: d.day ? d.strength * (1 + 0.45 * d.low) : 1.05 * d.strength,
         above: mix(above, '#c08fd8', d.dusk * 0.6).lerp(new Color('#4f6fe0'), d.night), below: mix(below, '#e08a86', d.dusk * 0.6).lerp(new Color('#3a3f8a'), d.night),
-        sky: 1 + 0.25 * d.dusk + 0.05 * d.night, around: 1 - 0.65 * Math.max(d.night, d.dusk * 0.5),
+        // (a night one can play in: deep blue, not dark)
+        sky: 1 + 1.1 * d.dusk * (1 - d.night) + 1.25 * d.night, around: 1 - 0.4 * Math.max(d.night, d.dusk * 0.5),
     }
 }

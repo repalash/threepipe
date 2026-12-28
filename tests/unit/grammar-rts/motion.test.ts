@@ -103,6 +103,8 @@ describe('gablecrown: motion', () => {
         expect(eleven).toMatchObject({height: 42, side: 221, strength: 1, low: 0, night: 0, lamps: 0})
         expect(yearAt(1.6)).toEqual({autumn: 0, snow: 0, bloom: 0})
         expect([yearAt(2.9).autumn, yearAt(3.5).snow, yearAt(0.8).bloom, dayAt(23, base).lamps]).toEqual([1, 1, 1, 1])
+        // (nor where the year begins again: the ground turned white and green from one moment to the next there)
+        expect(Math.abs(yearAt(3.999).snow - yearAt(0).snow)).toBeLessThan(0.02)
         let was = {...yearAt(0), ...fallsAt(0)} as Record<string, number>
         for (let s = 0.01; s <= 4.001; s += 0.01) { const now = {...yearAt(s), ...fallsAt(s)} as Record<string, number>; for (const k of Object.keys(now)) expect(Math.abs(now[k] - was[k]), k + ' ' + s).toBeLessThan(0.1); was = now }
         let last = dayAt(0, base)

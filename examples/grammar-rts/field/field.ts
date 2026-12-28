@@ -538,7 +538,9 @@ export class Field {
         const c = coloursAt(day, t.colour('sun-light', 'colour'), t.colour('sky-light', 'above'), t.colour('sky-light', 'below'))
         setLook(true, this._at, this._far * 0.17)
         sun.color.copy(c.sun)
-        sun.intensity = t.number('sun-light', 'strength') * c.power
+        // (snow gives back most of a night's light: less of it is enough)
+        const lit = 1 - 0.42 * YEAR.labYear.value.y * day.night
+        sun.intensity = t.number('sun-light', 'strength') * c.power * lit
         viewer.scene.environmentIntensity *= c.around
         SUN.value = Math.max(1e-3, (sun.color.r * 0.2126 + sun.color.g * 0.7152 + sun.color.b * 0.0722) * sun.intensity)
         sun.position.copy(this._at).addScaledVector(new Vector3(Math.cos(s) * Math.cos(a), Math.sin(a), Math.sin(s) * Math.cos(a)), 80)
@@ -546,7 +548,7 @@ export class Field {
         UNDER.labSunDir.value.copy(sun.position).sub(this._at).normalize()
         sky.color.copy(c.above)
         sky.groundColor.copy(c.below)
-        sky.intensity = t.number('sky-light', 'strength') * c.sky
+        sky.intensity = t.number('sky-light', 'strength') * c.sky * lit
         const blur = t.number('camera-view', 'blur')
         dof.enabled = blur > 0 && !this._v.light
         Object.assign(dof.pass!, {nearBlurScale: 0.45 * blur, farBlurScale: 0.3 * blur})
