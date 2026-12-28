@@ -333,21 +333,24 @@ export class Alone {
 
     /** what movements are shown on: a cottage, taken into its pieces once (it takes the kit a moment) */
     private _home?: Promise<Coming>
-    private _homely = false
+    private _homeNow?: Coming
     private _cottage(id: string): Object3D {
         const o = new Object3D(), t = this._table, dust = new Puffs(), held = new Held(() => 0), ground = new Mesh(new CircleGeometry(6.5, 64).rotateX(-Math.PI / 2), this._mat('ground', {color: '#cfd8b4'}, {kind: KIND.plain}))
         ground.position.y = -0.02
         o.add(ground, dust.mesh, held.root)
         o.userData.seen = new Box3(new Vector3(-4.6, 0, -4.2), new Vector3(4.6, 6.4, 4.2))
         let from = 0, was = 0, late = 0, it: Coming | null = null
-        this._home ??= preview(t.get('cottage'), t).then(p => { const c = new Coming(p.object!); this._homely = true; return c })
-        void this._home.then(first => { it = new Coming(first); it.at(id === 'piece-movement' ? 0.45 : 1.01); if (id === 'piece-movement') o.add(it.root); else { held.root.add(it.root); held.take(-1, 0) } o.traverse(c => { (c as Mesh).castShadow = (c as Mesh).isMesh && c !== ground; c.receiveShadow = true }); from = 0 })
+        this._home ??= preview(t.get('cottage'), t).then(p => { return this._homeNow = new Coming(p.object!) })
+        const begin = (first: Coming) => { it = new Coming(first); it.at(id === 'piece-movement' ? 0.45 : 1.01); if (id === 'piece-movement') o.add(it.root); else { held.root.add(it.root); held.take(-1, 0) } o.traverse(c => { (c as Mesh).castShadow = (c as Mesh).isMesh && c !== ground; c.receiveShadow = true }); from = 0 }
+        // (one after the first is there at once)
+        if (this._homeNow) begin(this._homeNow); else void this._home.then(begin)
         o.userData.tick = (now: number) => {
             const dt = Math.min(0.05, Math.max(0, now - late))
             late = now
             dust.step(dt)
             if (!it) return
-            if (!from) { from = now; was = 0 }
+            // (it begins half built: there is something to see at once)
+            if (!from) { was = id === 'piece-movement' ? 0.42 : 0; from = now - was * t.number('piece-movement', 'time') }
             if (id === 'piece-movement') {
                 // up in so many seconds, a rest, and again
                 const long = t.number(id, 'time'), k = ((now - from) % (long + 1.8)) / long
@@ -370,7 +373,7 @@ export class Alone {
 
     private _people?: People
     /** the horse is there to be drawn (tools/pictures.mjs waits for it) */
-    get ready() { return this._home && !this._homely ? false : this._people?.ready }
+    get ready() { return this._home ?? this._people?.ready }
     /** people that move: `each` puts them there at a moment; so wide to each side, so tall */
     private _moving(wide: number, tall: number, each: (p: People, now: number) => void): Object3D {
         const p = this._people ??= new People(this._viewer), o = p.root
