@@ -1,0 +1,68 @@
+# Play test of 0.3.41, 2026-12-28
+
+Palash's town (49 min, Glass age) played on: 40 minutes on his iPad (Safari, 1366 x 917, touch), then to minute 164 in a fast browser with
+a mouse (1600 x 850). Largest town: 157 people, 83 buildings. Everything here was seen, not guessed; numbers are measured.
+
+## 1. It breaks
+
+| | What | Seen | Cause |
+|---|---|---|---|
+| 1.1 | The iPad drops the game's graphics and brings them back; since then trees have no leaves in any season, the stream is milky | caught once live, twice by its traces | memory: 276 pictures, up to 3.9 GB if all are on the card, 455 MB of shapes; pictures from GLB files (ImageBitmap) are lost for good then |
+| 1.2 | 9 frames a second on the iPad, at half sharpness | 105 to 110 ms a frame, 60 at scale .6 | everything a bit: grass 25 ms, ground 26, start things 18, town 11; not blur, not SSAO, not scripts (1.2 ms) |
+| 1.3 | Open meadow by the town: "Nobody has seen this place yet" | 14 to 21 of 482 places in view | unseen squares of 2 m inside known land; the mist smooths over them, the rule does not |
+| 1.4 | The Menu button lies over "slower", "stop" or "faster", by the width of the numbers: pressing faster opens the menu | Safari and Chrome | sticky in the bar |
+| 1.5 | The Lantern spire ends a peaceful game without a warning; after it the town is frozen (0 of 47 move), but the clock runs and buildings are still sold | minute 87 | winning rule |
+| 1.6 | After opening a big town its houses and fields are empty lots for half a minute and more | 62 buildings | models made one after another |
+| 1.7 | Leaving the page did not save | 32 s lost, iPad in the frame | |
+
+## 2. A big town cannot be played
+
+| | What | Seen |
+|---|---|---|
+| 2.1 | People stand idle: builders after every building, farmers when a field is empty, gatherers when a wood is used up, new ones at the hall | 63 of 133 idle although an order was given every second (505 in 8 min); 85 of 152 after two minutes alone |
+| 2.2 | One cannot see who is idle: they act out work in the air | Palash |
+| 2.3 | The idle button takes one at a time and moves the camera away; no "all idle"; a double tap takes the working ones too; a box always prefers soldiers | |
+| 2.4 | Soldiers stand by the hall while the town is attacked | 8 outlaws tore down 6 buildings in 3 minutes, 10 soldiers never moved; 20 people lost before |
+| 2.5 | Attacks are told in small words at the top left, drowned by "There is no more wood near" every few seconds; nothing points there | |
+| 2.6 | Food without end (42,000), stone and ore stand still: none left in known land, only the market helps and nothing says so | 18 fields give 700 a minute |
+| 2.7 | After the last age no aim is shown; the spire is hidden on the "war" page | |
+| 2.8 | A site whose builder is called away stays unbuilt for good | two fields, over 30 min |
+| 2.9 | Day and year do not follow the speed (4x) | 27 game minutes: 0.66 of a season in place of 2.25 |
+
+## 3. Touch
+
+| | What |
+|---|---|
+| 3.1 | With people picked, a tap on the ground lets them go; only a long press sends them, and nothing says so |
+| 3.2 | After choosing a building nothing shows that one is placing; the outline cannot be dragged (the land moves) |
+| 3.3 | Where it cannot stand it looks like a finished one; the reason comes only after pressing the pale tick, far away at the top left |
+| 3.4 | Buttons have no names, prices are tiny and lie over the icons where there are two or three |
+| 3.5 | Speed buttons 26 x 24, menu 32 x 29 (a finger needs 44) |
+| 3.6 | Fields and people behind tall houses cannot be tapped: the house is picked |
+| 3.7 | "Take it down" destroys at once, without asking; "take it back" lies right beside "train" |
+| 3.8 | With nobody picked one cannot build; in the last age the action buttons jump from the right to the left |
+| 3.9 | Settings show mouse wheel and edge scrolling, nothing for picture quality; "Its items" is in the player's menu |
+| 3.10 | The compass button also zooms in close |
+
+## 4. Look
+
+| | What |
+|---|---|
+| 4.1 | Nights are too dark to play (Palash) |
+| 4.2 | Snow comes (3.10 to 3.25) and goes (3.90 to 0.15) nearly at once (Palash: "the ground just flips") |
+| 4.3 | The sun hardly moves: 60 degrees round, .33 to .68 high; always from the left front (Palash) |
+| 4.4 | Snow has orange and turquoise stains |
+| 4.5 | Houses and fields can stand in the stream and on the lane; the spire covers both |
+| 4.6 | Town wall: separate pillars of different height |
+| 4.7 | The spire's lamps hover beside their posts; the mill's stone base floats over a slope |
+| 4.8 | The blur covers the upper part, where one builds |
+| 4.9 | The stream shows a fine grid pattern on the iPad; single bushes turn orange among green ones |
+
+## Good as it is
+
+Camera by touch (the land stays under the finger), pinch and turn, walls by finger, the box, long press for a button's words, the sandbox by
+touch, saving and loading, 60 frames a second on the Mac with 157 people, and the look of the town in autumn and winter.
+
+## Waiting times
+
+iPad: page to hall 11 s, Continue 6 s, Load 8.4 s; the server's list of saves 2.3 to 4.9 s.
