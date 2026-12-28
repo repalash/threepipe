@@ -923,8 +923,8 @@ async function init() {
     ]
     /** Who begins alone does all of it with their own hands first */
     const ALONE: typeof GOALS = [
-        GOALS[0], [() => 'Make computers: tap yourself, then the picture of the builder', () => inStock(game) > 1 || game.stands.length > 0], GOALS[1],
-        [() => 'Sell them yourself: tap yourself, then the stand', () => !!game.sold], ...GOALS.slice(3),
+        GOALS[0], [() => game.you.role === 'builder' ? 'You make a computer now. Wait until the first one is ready' : 'Make a computer: tap yourself, then the picture of the builder', () => inStock(game) > 0 || game.stands.length > 0], GOALS[1],
+        [() => game.you.role === 'seller' ? 'You put up the stand, and bring computers. Then wait for the first buyer' : 'Sell them yourself: tap yourself, then the stand', () => !!game.sold], ...GOALS.slice(3),
     ]
     const goals = () => game.stage === 'garage' ? ALONE : GOALS
     let goalAt = 0

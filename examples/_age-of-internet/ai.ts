@@ -299,6 +299,8 @@ export class Ai {
                 }
                 try {
                     did.push(await this._step(step, reads))
+                    // a step may do something and then wait for what comes of it
+                    if ((step.wait !== undefined || step.until !== undefined) && (step.tap ?? step.point ?? step.look) !== undefined) did.push(await this._waits(step))
                 } catch (e: any) {
                     did.push(`Not done: ${e?.message ?? e}`)
                     // what comes after it counted on it
