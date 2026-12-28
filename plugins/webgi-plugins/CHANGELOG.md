@@ -6,6 +6,10 @@ All notable changes to this plugin will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- `SSReflectionPlugin`: thin objects and holes. The ray march (`traceRayThick` in `ssrt.glsl`, the trace pass and the materials that trace inline) takes a hit only where the ray crosses from in front of the depth buffer to behind it, refines the crossing by binary search, and goes on when the ray there is farther behind the surface than the object is thick: a ray passes behind a rod or a chain, and through a ring. The thickness comes from the back faces of the objects (`backfaceThickness`, on by default: `GBufferPlugin.requestBackfaces`, 0.2-0.3 ms at 1080p in the SSR examples), else `pass.thickness` (0.02 of the view depth). Where an object in front hides the point a ray crosses on a surface that the steps before and after the crossing both see, the step after the crossing is the hit (the closest visible point of that surface), not a miss: dark arcs inside rings on a mirror floor. It reads both depths by texel, not filtered: at the edge of an object a filtered read mixes its depth with the one behind it, so rays that passed beside an object hit it (dark streaks beside a ring with back faces on). Before, any point up to `tolerance` behind a surface was a hit, so thin objects reflected as streaks and holes filled. Contact shadows keep `traceRay`
+
 ### Fixed
 
 - `ShadowMapBaker` (the shadow bake of `AdvancedGroundPlugin`) keeps the shader of its bake material between frames, instead of compiling it again for each one. `FSShadowMaterial.dispose(false)` follows `userData.disposeOnIdle`. With threepipe after 0.8.1, `userData.disposeOnIdle = false` on the ground's material keeps that one too (#213)

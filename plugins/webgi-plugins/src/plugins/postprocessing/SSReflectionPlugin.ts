@@ -112,6 +112,14 @@ export class SSReflectionPlugin
     @onChange(SSReflectionPlugin.prototype._halfResolutionTraceChanged)
     @serialize() halfResolutionTrace = true
 
+    /**
+     * Use the back faces from {@link GBufferPlugin.requestBackfaces} for the thickness of objects.
+     * {@link SSReflectionPluginPass.thickness} is used when this is off and where there are no back faces.
+     */
+    @uiToggle('Back-face thickness')
+    @onChange(SSReflectionPlugin.prototype.setDirty)
+    @serialize() backfaceThickness = true
+
     @uiConfig(undefined, {unwrapContents: true}) declare protected _pass?: SSReflectionPluginPass
 
     // @onChange2(SSReflectionPlugin.prototype._createTarget)
@@ -295,6 +303,7 @@ varying vec2 vSsrRoughnessUv;
         if (viewer.getPlugin('Ground') || viewer.getPlugin('BaseGroundPlugin')) console.warn('GroundPlugin must be added after SSReflectionPlugin')
         this._gbufferUnpackExtensionChanged()
         viewer.renderManager.addEventListener('gbufferUnpackExtensionChanged', this._gbufferUnpackExtensionChanged)
+        viewer.addEventListener('preRender', this._requestBackfaces)
         viewer.forPlugin(VelocityBufferPlugin, (vbp) => {
             this._pass?.material.registerMaterialExtensions([vbp.unpackExtension])
             this._pass?.denoiser.setVelocityUnpackExtension(vbp.unpackExtension)
@@ -314,6 +323,8 @@ varying vec2 vSsrRoughnessUv;
     }
 
     onRemove(viewer: ThreeViewer): void {
+        viewer.removeEventListener('preRender', this._requestBackfaces)
+        viewer.getPlugin(GBufferPlugin)?.requestBackfaces?.(this, false)
         this._pass?.denoiser.dispose(viewer.renderManager)
         this._pass?.upsamplePass?.dispose()
         this._disposeTarget()
@@ -321,9 +332,19 @@ varying vec2 vSsrRoughnessUv;
         return super.onRemove(viewer)
     }
 
+    // in preRender, since beforeRender is not called when the pass is disabled
+    private _requestBackfaces = () => {
+        this._viewer?.getPlugin(GBufferPlugin)?.requestBackfaces?.(this, !this.isDisabled() && this.backfaceThickness)
+    }
+
     protected _beforeRender(_?: IScene, _1?: ICamera, _2?: IRenderManager): boolean {
         if (!this._viewer) return false
         const e = super._beforeRender(_, _1, _2)
+        const gbuffer = this._viewer.getPlugin(GBufferPlugin)
+        // only set on change, the setter calls setDirty
+        const backfaces = e && this.backfaceThickness && !!gbuffer?.backfaceTexture
+        if (this._pass && this._pass.backfaces !== backfaces) this._pass.backfaces = backfaces
+        if (this._pass) this._pass.material.uniforms.tSSRBackface.value = backfaces ? gbuffer!.backfaceTexture : null
         if(!e) return e
         const progressive = this._viewer.getPlugin(ProgressivePlugin)
         this._pass?.updateShaderProperties([progressive])
@@ -425,6 +446,12 @@ export class SSReflectionPluginPass extends ExtendedShaderPass implements IPipel
     @uiSlider('Tolerance', [0.1, 5])
     @serialize() @uniform() tolerance = 0.5
 
+    /**
+     * Thickness of the surfaces as a fraction of the view depth. Rays farther behind a surface continue.
+     */
+    @uiSlider('Thickness', [0, 0.2], 0.001)
+    @serialize() @uniform({propKey: 'ssrThickness'}) thickness = 0.02
+
     @uiSlider('Roughness Factor', [0.1, 1.25])
     @serialize() @uniform({propKey: 'ssrRoughnessFactor'}) roughnessFactor = 1
 
@@ -458,6 +485,12 @@ export class SSReflectionPluginPass extends ExtendedShaderPass implements IPipel
     @matDefineBool('SSR_MASK_FRONT_RAYS', undefined, undefined, SSReflectionPluginPass.prototype.setDirty)
         maskFrontRays = true
 
+    /**
+     * Set by {@link SSReflectionPlugin.backfaceThickness}
+     */
+    @matDefineBool('SSR_BACKFACE_THICKNESS', undefined, undefined, SSReflectionPluginPass.prototype.setDirty)
+        backfaces = false
+
     @uiSlider('Mask front rays factor', [-1, 1], 0.01, (that: SSReflectionPluginPass)=>({hidden: () => !that.maskFrontRays}))
     @serialize() @uniform() maskFrontFactor = -0.2
     public readonly passId: IPassID
@@ -489,6 +522,7 @@ export class SSReflectionPluginPass extends ExtendedShaderPass implements IPipel
                 ['SSR_INLINE']: inlineShaderRayTrace ? '1' : '0',
                 // ['SSR_NON_PHYSICAL']: '0', only in inline, so it should not be here
                 ['SSR_MASK_FRONT_RAYS']: true,
+                ['SSR_BACKFACE_THICKNESS']: false,
                 ['PERSPECTIVE_CAMERA']: 1, // set in PerspectiveCamera2
                 // ['SSREFL_PACKING']: 1, // 1 is (r: ssrefl, gba: depth), 2 is (rgb: ssrefl, a: 1), 3 is (rgba: packed_ssrefl), 4 is (rgb: packed_ssrefl, a: 1)
             },
@@ -512,6 +546,8 @@ export class SSReflectionPluginPass extends ExtendedShaderPass implements IPipel
                 power: {value: 0},
                 maskFrontFactor: {value: -0.1},
                 tolerance: {value: 0},
+                ssrThickness: {value: 0.02},
+                tSSRBackface: {value: null},
                 ssrRoughnessFactor: {value: 1},
                 sceneBoundingRadius: {value: 0}, // todo do same in SSAO
 
@@ -588,6 +624,8 @@ ${ssrUpsample}`,
                 objectRadius: this.material.uniforms.objectRadius,
                 autoRadius: this.material.uniforms.autoRadius,
                 tolerance: this.material.uniforms.tolerance,
+                ssrThickness: this.material.uniforms.ssrThickness,
+                tSSRBackface: this.material.uniforms.tSSRBackface,
                 ssrRoughnessFactor: this.material.uniforms.ssrRoughnessFactor,
                 frameCount: this.material.uniforms.frameCount,
                 currentFrameCount: this.material.uniforms.currentFrameCount,
@@ -700,6 +738,7 @@ ${ssrUpsample}`,
             ['SSR_LOW_QUALITY_FRAMES']: ()=>this.material.defines.SSR_LOW_QUALITY_FRAMES,
             // SSR_INLINE is set per material in onObjectRender
             ['SSR_MASK_FRONT_RAYS']: ()=>this.material.defines.SSR_MASK_FRONT_RAYS,
+            ['SSR_BACKFACE_THICKNESS']: ()=>this.material.defines.SSR_BACKFACE_THICKNESS,
             ['PERSPECTIVE_CAMERA']: ()=>this.material.defines.PERSPECTIVE_CAMERA,
             // todo gbuffer stuff
         },
