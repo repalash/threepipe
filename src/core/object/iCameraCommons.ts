@@ -42,13 +42,16 @@ export const iCameraCommons = {
 
         if (isStr) options = undefined
 
-        this.getWorldPosition(this._positionWorld)
+        cameraPosition.copy(this._positionWorld)
+        const moved = !this.getWorldPosition(this._positionWorld).equals(cameraPosition) && changeKey !== 'controls'
         // console.log('target', target, this._controls, this._camera)
         // noinspection PointlessBooleanExpressionJS
         const targetSet = targetWasSet(this, changeKey === 'controls')
         if (this.controls?.target && cameraControlsActive(this) && this.target !== this.controls.target) {
             this.controls.target.copy(this.target)
-            // this.controls.update() // this should be done automatically postFrame
+            // the viewer updates the controls after the frame, which turns the camera to the target. Moved from outside it has to
+            // face the target already, or this frame is drawn with the new position and the old direction.
+            if ((moved || targetSet) && this.canUserInteract) this.lookAt(this.target)
         }
         // controls without a target (first person, pointer lock, device orientation) turn the camera themselves: while the
         // user can use them, looking at the target would undo each turn
