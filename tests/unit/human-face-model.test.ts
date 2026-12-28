@@ -76,6 +76,18 @@ describe('FaceModel', () => {
         })
     })
 
+    it('adds the surface of a scan to the shape', async() => {
+        const {model} = await ball(), surface = new Float32Array(3 * model.count)
+        for (let i = 0; i < model.count; i++) surface[3 * i + 1] = 0.004
+        const a = await model.shape([1, 0]), b = await model.shape([1, 0], 24, {surface}), c = await model.shape([1, 0])
+        for (let i = 0; i < model.count; i++) {
+            expect(b.position[3 * i]).toBeCloseTo(a.position[3 * i], 6)
+            expect(b.position[3 * i + 1] - a.position[3 * i + 1]).toBeCloseTo(0.004, 5)
+        }
+        // and it does not stay
+        expect([...c.position]).toEqual([...a.position])
+    })
+
     it('mixes ages, and loads only those it needs', async() => {
         const {model, asked} = await ball(), x = async(age: number) => widest((await model.shape([0, 0], age)).position, 0)
         const young = await x(24)

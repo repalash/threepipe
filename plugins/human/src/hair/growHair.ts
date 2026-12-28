@@ -23,6 +23,8 @@ export interface GrowHairOptions {
     gravity?: number
     /** Long hair: it falls, and lies on these spheres, in the space of the geometry: first the skull, then others like neck and shoulders */
     lieOn?: Sphere[]
+    /** Combed hair: it goes along the skin, up to this far from it, in the unit of the geometry. Not together with {@link lieOn} */
+    hug?: number
     /** Moves the points of long hair to where they may be, like beside a face. It gets the point to change and the root of the strand */
     steer?: (point: Vector3, root: Vector3) => void
     /** How thick long hair lies on {@link lieOn}, in the unit of the geometry */
@@ -44,7 +46,7 @@ export interface GrowHairOptions {
 
 /** Grows strands of hair on a mesh, for {@link HairPlugin.CreateHair}: evenly by area, in the space of the geometry. */
 export function growHair(geometry: BufferGeometry, options: GrowHairOptions = {}): HairStrands {
-    const {count = 50000, where, mask, length = 0.1, lengthVariation = 0.25, radius = 0.0002, points = 8, comb, gravity = 0.4, lieOn, steer, volume = 0, clump = 0, clumps = 1500, curl = 0, curls = 3, pigment = [1.3, 0.1], grey = 0, seed = 1} = options
+    const {count = 50000, where, mask, length = 0.1, lengthVariation = 0.25, radius = 0.0002, points = 8, comb, gravity = 0.4, lieOn, steer, hug = 0, volume = 0, clump = 0, clumps = 1500, curl = 0, curls = 3, pigment = [1.3, 0.1], grey = 0, seed = 1} = options
     const random = seededRandom(seed), position = geometry.attributes.position, normal = geometry.attributes.normal, uv = geometry.attributes.uv, share = mask ? geometry.attributes[mask] : undefined, index = geometry.index
     if (mask && !share) throw new Error(`growHair: the geometry has no attribute ${mask}`)
     const triangles = (index ? index.count : position.count) / 3, corner = (t: number, k: number) => index ? index.getX(3 * t + k) : 3 * t + k
@@ -60,6 +62,7 @@ export function growHair(geometry: BufferGeometry, options: GrowHairOptions = {}
     const p = new Vector3(), n = new Vector3(), st = new Vector2(), dir = new Vector3(), side = new Vector3(), up = new Vector3(), q = new Vector3(), way = new Vector3(), v = new Vector3()
     // neighbours lean the same way, in tufts
     const size = geometry.boundingSphere?.radius || (geometry.computeBoundingSphere(), geometry.boundingSphere!.radius)
+    const skin = hug > 0 && normal ? skinGrid(geometry, Math.max(size / 60, 1.6 * Math.sqrt(area[triangles] / position.count))) : undefined
     const lean = [periodicNoise(random, 64, 64), periodicNoise(random, 64, 64)]
     let strands = 0
     for (let i = 0; i < count; i++) {
@@ -96,7 +99,7 @@ export function growHair(geometry: BufferGeometry, options: GrowHairOptions = {}
         dir.copy(n).add(way).addScaledVector(side, 0.25 * lean[0](x, y) + 0.08 * gaussian(random)).addScaledVector(up, 0.25 * lean[1](x, y) + 0.08 * gaussian(random)).normalize()
         const phase = 6 * lean[0](x * 0.5, y * 0.5) + 0.6 * random(), step = L / (points - 1)
         q.copy(p)
-        const layer = lieOn ? volume * random() : 0
+        const layer = lieOn ? volume * random() : hug * (0.15 + 0.85 * random())
         for (let j = 0; j < points; j++) {
             const t = j / (points - 1), wave = curl * L * t * 0.5, angle = phase + t * curls * 2 * Math.PI
             out.push(q.x + wave * (Math.cos(angle) - Math.cos(phase)) * side.x + wave * (Math.sin(angle) - Math.sin(phase)) * up.x,
@@ -106,10 +109,22 @@ export function growHair(geometry: BufferGeometry, options: GrowHairOptions = {}
             dir.y -= gravity * (lieOn ? 5 * step / size : 1.5 / points)
             // it does not grow back into the skin
             const inward = dir.dot(n)
-            if (inward < 0.02 && (!lieOn || j < 2)) dir.addScaledVector(n, 0.02 - inward)
+            if (inward < 0.02 && (!lieOn && !skin || j < 2)) dir.addScaledVector(n, 0.02 - inward)
             dir.normalize()
             v.copy(q)
             q.addScaledVector(dir, step)
+            if (skin) {
+                const near = skin(q)
+                if (!near) continue
+                // as high as its layer, and on along the skin
+                const high = v.copy(q).sub(near.position).dot(near.normal), want = layer * Math.min(1, 3.5 * (t + 1 / points))
+                q.addScaledVector(near.normal, (want - high) * (high < want ? 1 : 0.6))
+                dir.addScaledVector(near.normal, -dir.dot(near.normal)).normalize()
+                const comb1 = typeof comb === 'function' ? comb(q, near.normal) : comb
+                if (comb1) dir.addScaledVector(comb1, 0.12)
+                dir.addScaledVector(near.normal, -dir.dot(near.normal)).normalize()
+                continue
+            }
             if (!lieOn || j < 1) continue
             for (const body of lieOn) {
                 const {center} = body, d = q.distanceTo(center), far = body.radius + layer * Math.min(1, 3 * t)
@@ -135,6 +150,38 @@ export function growHair(geometry: BufferGeometry, options: GrowHairOptions = {}
     return {
         triangles: new Uint32Array(roots), points: all, counts: new Uint16Array(strands).fill(points), taper: new Float32Array(taper), pigment: new Float32Array(tint),
         radius: Float32Array.from({length: strands}, () => radius * (0.8 + 0.4 * random())),
+    }
+}
+
+/** Finds the skin near a point: the mean place and normal of the vertices in the nearest cell */
+function skinGrid(geometry: BufferGeometry, cell: number) {
+    const {position, normal} = geometry.attributes, cells = new Map<number, {position: Vector3, normal: Vector3, n: number}>(), at = (x: number) => Math.floor(x / cell) + 512, v = new Vector3()
+    for (let i = 0; i < position.count; i++) {
+        v.fromBufferAttribute(position, i)
+        const key = (at(v.x) * 1024 + at(v.y)) * 1024 + at(v.z)
+        let c = cells.get(key)
+        if (!c) cells.set(key, c = {position: new Vector3(), normal: new Vector3(), n: 0})
+        c.position.add(v)
+        c.normal.add(v.fromBufferAttribute(normal, i))
+        c.n++
+    }
+    for (const c of cells.values()) {
+        c.position.divideScalar(c.n)
+        c.normal.normalize()
+    }
+    return (p: Vector3) => {
+        const x = at(p.x), y = at(p.y), z = at(p.z)
+        let best, near = Infinity
+        for (let reach = 1; reach < 5 && !best; reach++) {
+            for (let a = x - reach; a <= x + reach; a++) for (let b = y - reach; b <= y + reach; b++) for (let d = z - reach; d <= z + reach; d++) {
+                const c = cells.get((a * 1024 + b) * 1024 + d), l = c ? c.position.distanceToSquared(p) : Infinity
+                if (l < near) {
+                    near = l
+                    best = c
+                }
+            }
+        }
+        return best
     }
 }
 

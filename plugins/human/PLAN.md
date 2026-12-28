@@ -157,7 +157,11 @@ What is missing, most visible first:
 - **Skin:** drawn on the GPU into the maps of three ages (24, 58, 90).
 - **Still the same in all faces:** pores and folds of one head, the shape of the ears' inside, the shirt. No teeth, so no open mouth.
 
-What is left for a real person's face is phase 3: photos in, `modes` and maps out.
+### A real person, beside a photo
+
+`examples/face-from-scan` is Abraham Lincoln, from two casts of his face (CC0), seen from where the camera of his photo of 1863 stood. For a face recognition network (dlib: the same person under 0.6) the page is 0.50 from the photo, the 100 numbers alone 0.58, the average head with his hair 0.68, and other prints of the same sitting 0.26 to 0.28. So it is taken for him, and is not as near as a photo. What it still misses: his own skin (spots, pores, the mole), the fold of his lids, and his hair, which is not combed by hand.
+
+What is left for a real person's face is phase 3: photos in, `modes`, a surface and maps out.
 
 ## Phase 2: the head model
 

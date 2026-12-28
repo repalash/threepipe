@@ -1,5 +1,5 @@
 import {describe, expect, it, vi} from 'vitest'
-import {BufferAttribute, DataUtils, Float32BufferAttribute, Mesh, SphereGeometry, Triangle, Vector3} from 'three'
+import {BufferAttribute, DataUtils, Float32BufferAttribute, Mesh, Sphere, SphereGeometry, Triangle, Vector3} from 'three'
 import {AssetManager} from '../../src'
 import {createIrisMaps, eyeGLTFExtension, growHair, HairPlugin, IRIS_COLORS} from '../../plugins/human/src'
 
@@ -50,6 +50,25 @@ describe('growHair', () => {
             expect(t.closestPointToPoint(root, a).distanceTo(root)).toBeLessThan(1e-6)
         }
         expect(() => growHair(g, {mask: 'nothing'})).toThrow('nothing')
+    })
+
+    it('lays combed hair on the skin, and long hair on spheres, not through them', () => {
+        const g = new SphereGeometry(1, 64, 48) as any, v = new Vector3(), points = 14, comb = new Vector3(1, 0, 0)
+        const far = (s: ReturnType<typeof growHair>) => Array.from({length: s.points.length / 3}, (_, i) => v.fromArray(s.points, 3 * i).length())
+        const combed = far(growHair(g, {count: 400, points, length: 0.8, gravity: 0, comb, hug: 0.1}))
+        expect(Math.min(...combed)).toBeGreaterThan(0.97)
+        expect(Math.max(...combed)).toBeLessThan(1.16)
+        const long = growHair(g, {count: 400, points: 30, length: 3, gravity: 3, lieOn: [new Sphere(new Vector3(), 1)], volume: 0.05})
+        expect(Math.min(...far(long))).toBeGreaterThan(0.97)
+        // it falls: the tips are lower than the roots
+        const drop = Array.from({length: long.counts.length}, (_, i) => long.points[90 * i + 88] - long.points[90 * i + 1])
+        expect(drop.filter(d => d < 0).length / drop.length).toBeGreaterThan(0.95)
+        // wisps: tips are nearer to each other than without
+        const spread = (clump: number) => {
+            const s = growHair(g, {count: 2000, points: 6, length: 0.5, clump, clumps: 500}), tip = (i: number) => new Vector3().fromArray(s.points, 18 * i + 15), n = s.counts.length
+            return Array.from({length: 200}, (_, i) => Math.min(...Array.from({length: n}, (__, j) => j === i ? 9 : tip(i).distanceTo(tip(j))))).reduce((a, b) => a + b, 0)
+        }
+        expect(spread(0.9)).toBeLessThan(0.85 * spread(0))
     })
 
     it('makes the share of white strands', () => {

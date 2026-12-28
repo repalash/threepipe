@@ -43,7 +43,7 @@ export function randomFace(seed = Math.floor(Math.random() * 1e6), known: Pick<F
         },
         eyes: {color: pick(group.eyes), pupil: round(1.7 + 0.2 * gaussian(random)), open: round((female ? 1.55 : 1) + 0.25 * gaussian(random))},
         hair: {
-            amount: round(female ? 1 : 1 - 0.75 * old * random()), length, curls, color: pick(group.hair), grey: round(MathUtils.clamp(old * between(0.3, 1.4), 0, 1)),
+            amount: round(female ? 1 : 1 - 0.75 * old * random()), length, sides: long || curls > 0.55 ? length : Math.round(length * between(female ? 0.6 : 0.25, 1)), curls, color: pick(group.hair), grey: round(MathUtils.clamp(old * between(0.3, 1.4), 0, 1)),
             comb: long ? pick([['parted', 3], ['left', 2], ['right', 2], ['back', 1]]) : curls > 0.55 ? 'none' : pick([['left', 2], ['right', 2], ['forward', 2], ['back', 2], ['none', 1]]), volume: round(between(0.25, 0.8)),
         },
         brows: {amount: round(female ? between(0.5, 0.9) : between(0.7, 1))},

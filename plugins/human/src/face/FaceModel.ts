@@ -303,9 +303,9 @@ export class FaceModel {
 
     /**
      * The mesh of a person
-     * @param options `neck`: see {@link FaceIdentity.neck}. `rounds`: smoothing, 2 is enough while a slider moves
+     * @param options `neck`: see {@link FaceIdentity.neck}. `surface`: how much further each vertex goes, like to the surface of a scan. `rounds`: smoothing, 2 is enough while a slider moves
      */
-    async shape(modes: ArrayLike<number>, age = this.info.ages[0], {neck = 1, rounds = 8} = {}): Promise<FaceShape> {
+    async shape(modes: ArrayLike<number>, age = this.info.ages[0], {neck = 1, rounds = 8, surface = null as ArrayLike<number> | null} = {}): Promise<FaceShape> {
         const low = this._field(modes), {_own: own, _fade: fade, _base: base, unique} = this, d = new Float32Array(3 * this.count), {first, to} = this._near
         own.forEach((v, i) => {
             if (fade[v]) this._at(low, this._move, i, d, 3 * v)
@@ -348,6 +348,7 @@ export class FaceModel {
         }
         if (this._head?.age !== age) this._head = {age, position: await this._aged('age', age, base)}
         const position = this._head.position.slice()
+        if (surface) for (let i = 0; i < position.length; i++) position[i] += surface[i]
         for (let i = 0; i < unique.length; i++) {
             const u = 3 * unique[i], o = 3 * i
             position[o] += d[u]

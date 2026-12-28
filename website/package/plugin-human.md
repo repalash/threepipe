@@ -53,13 +53,24 @@ What goes into a recipe. All of it is optional:
 | `neck` | Width, 0 slim to 1 |
 | `skin` | `melanin`, `blood`, `unevenness`, `freckles`, `moles`, `spots`, `blemishes`, `clear`, `lips`, `shaved`, `shine`, `pores`, `scatter`, and a `seed` for the places |
 | `eyes` | `color`, `pupil`, `open` |
-| `hair`, `brows`, `beard` | `amount`, `length` (mm), `curls`, `color`, `grey`, `comb`, `volume`, `style` |
+| `hair`, `brows`, `beard` | `amount`, `length` and `sides` (mm), `curls`, `color`, `grey`, `comb`, `volume`, `shine`, `style` (`full`, `goatee`, `curtain`) |
 
 - **Random people:** `randomFace(seed, {age: 40})` chooses skin, hair and eyes that go together, and keeps what you give it.
 - **How real is it:** `FaceModel.Unusual(face.modes)` is about 0.7 to 1.3 for most people. Sliders far out make it grow.
 - **While a slider moves:** `face.set(recipe, true)` changes the shape at once and leaves out what takes longer. Call it without `true` at the end.
 - **Save:** the recipe is JSON. `face.baked(o => viewer.export(o, {exportExt: 'glb'}))` gives a GLB of the head with its maps and expressions, without the strands of hair.
 - **Without graphics:** `FaceModel` works in Node.js too: `model.shape(model.identity({seed: 7}), 40)` gives the vertices.
+
+### From a scan
+
+[Face from a Scan](https://threepipe.org/examples/#face-from-scan/) rebuilds Abraham Lincoln from casts of his face, next to a photo of him. A scan gives two things: the numbers of the person (`modes`), and what the numbers can't say, how much further each vertex goes to reach the real surface.
+
+```typescript
+face.surface = offsets // a Float32Array with x, y and z for each vertex of the model
+await face.set({...recipe, modes, age: 24, skin: {age: 55}}) // the folds are in the surface, the age of the skin is its own
+```
+
+The fit runs offline: [scripts/face-model/lincoln](https://github.com/repalash/threepipe/tree/master/plugins/human/scripts/face-model/lincoln). There is no fit from photos alone yet.
 
 Limits: ages below 24, teeth, and hair tied back are not there yet. All faces share the pores and folds of one head, mirrored in places and mixed over three ages. The groups of sex and ancestry are those of [GNM](https://github.com/google/gnm), which has two and four: they are averages and do not describe a person.
 
@@ -163,7 +174,7 @@ HairPlugin.Follow(hair, head) // instead of head.add(hair)
 
 `mask` in `growHair()` names a vertex attribute (0 to 1) that says where hair grows, like a painted hairline. `HairPlugin.SetPigment(hair, strand => [1.3, 0.1])` gives the strands another colour.
 
-For long hair, give the spheres it lies on: `lieOn: [skull, neck, shoulder]`. It falls, `volume` is how thick it lies, `steer` can move its points out of the face, and `clump` draws strands together in wisps.
+For combed hair, `hug` is how far it stands off the skin that it follows. For long hair, give the spheres it lies on: `lieOn: [skull, neck, shoulder]`. It falls, `volume` is how thick it lies, `steer` can move its points out of the face, and `clump` draws strands together in wisps.
 
 Strands from another program work too: `CreateHair({points, counts, radius, taper, pigment, triangles})`. `triangles`, the triangle under each strand, is only needed to follow a mesh. `pigment` has two numbers for each strand: eumelanin (0.2 blond, 1.3 brown, 6 black) and pheomelanin (red).
 

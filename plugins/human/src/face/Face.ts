@@ -40,6 +40,8 @@ export interface FaceRecipe extends FaceIdentity {
         pores?: number
         /** How far light spreads in the skin, 1 is normal */
         scatter?: number
+        /** Age of the skin, when it is not that of the shape */
+        age?: number
     }
     eyes?: {
         color?: keyof typeof IRIS_COLORS | IrisOptions
@@ -51,8 +53,10 @@ export interface FaceRecipe extends FaceIdentity {
     hair?: {
         /** 0: bald, 1: normal */
         amount?: number
-        /** mm. Above 80 it falls and lies on the head and the shoulders */
+        /** mm. Above 30 it lies on the head, above 80 it falls on the shoulders */
         length?: number
+        /** mm, at the sides and the back of the neck, when it is cut shorter there */
+        sides?: number
         /** 0: straight, 1: coils */
         curls?: number
         color?: HairColor
@@ -61,9 +65,12 @@ export interface FaceRecipe extends FaceIdentity {
         comb?: 'none' | 'back' | 'forward' | 'left' | 'right' | 'parted'
         /** How much the hair stands off the head */
         volume?: number
+        /** Strength of the highlights, also of brows and beard. 1 is normal */
+        shine?: number
     }
+    /** `amount`: 1 is normal, up to 4 for thick ones */
     brows?: {amount?: number, color?: HairColor}
-    beard?: {amount?: number, length?: number, style?: 'full' | 'goatee', color?: HairColor}
+    beard?: {amount?: number, length?: number, style?: 'full' | 'goatee' | 'curtain', color?: HairColor}
 }
 
 interface Data {
@@ -131,9 +138,15 @@ export class Face {
     readonly skin: FaceSkin
     readonly shirt: Mesh2
     readonly expression: Required<FaceExpression> = {smile: 0, pucker: 0, frown: 0, blink: 0}
+    /**
+     * The surface of a scan of this person: how much further each vertex goes than the numbers say, x, y and z for each.
+     * It is not part of the recipe. Set it before {@link set}
+     */
+    surface: Float32Array | null = null
     private _tissues: Mesh2[]
     private _recipe: FaceRecipe = {}
     private _done: Partial<Record<Part, string>> = {}
+    private _surface: Float32Array | null = null
     private _hair: Partial<Record<'hair' | 'brows' | 'beard', Mesh2>> = {}
     /** The head at rest with its masks, where hair grows */
     private _rest = new BufferGeometry2()
@@ -235,20 +248,24 @@ export class Face {
     }
 
     private async _apply(r: FaceRecipe, quick: boolean) {
-        const age = r.age ?? 30, {shine, pores, scatter, ...skin} = r.skin ?? {}
+        const age = r.age ?? 30, {shine, pores, scatter, age: skinAge = age, ...skin} = r.skin ?? {}
+        if (this.surface !== this._surface) {
+            this._surface = this.surface
+            delete this._done.shape
+        }
         const changed = (part: Part, ...by: unknown[]) => {
             const key = JSON.stringify(by)
             if (this._done[part] === key) return false
             this._done[part] = key
             return true
         }
-        if (!quick) this.skin.load(age).catch(() => { /* draw() below reports it */ })
+        if (!quick) this.skin.load(skinAge).catch(() => { /* draw() below reports it */ })
         if (changed('shape', r.neck, r.seed, r.feminine, r.ancestry, r.variety, r.shape, r.modes && Array.from(r.modes), age, quick)) await this._shape(r, age, quick)
         this.material.specularIntensity = shine ?? 1
         Object.assign(this.material.userData._skin!, {scatter: scatter ?? 1, poreHighlight: pores ?? 1.3})
         this.material.setDirty()
-        if (!quick && changed('skin', skin, age)) {
-            await this.skin.draw(this._renderer, age, skin)
+        if (!quick && changed('skin', skin, skinAge)) {
+            await this.skin.draw(this._renderer, skinAge, skin)
             this.material.setDirty()
         }
         if (changed('eyes', r.eyes)) {
@@ -261,12 +278,12 @@ export class Face {
         this.setExpression({})
         if (quick) return
         if (changed('hair', r.hair, r.seed)) this._growHair(r)
-        if (changed('brows', r.brows, r.hair?.color, r.hair?.grey)) this._setBrows(r)
-        if (changed('beard', r.beard, r.hair?.color, r.hair?.grey, r.seed)) this._growBeard(r)
+        if (changed('brows', r.brows, r.hair?.color, r.hair?.grey, r.hair?.shine)) this._setBrows(r)
+        if (changed('beard', r.beard, r.hair?.color, r.hair?.grey, r.hair?.shine, r.seed)) this._growBeard(r)
     }
 
     private async _shape(r: FaceRecipe, age: number, quick: boolean) {
-        const {model} = this, g = this.head.geometry, {position, normal, eyes} = await model.shape(model.identity(r), age, {neck: r.neck ?? 1 - 0.75 * (r.feminine ?? 0.5), rounds: quick ? 2 : 8})
+        const {model} = this, g = this.head.geometry, {position, normal, eyes} = await model.shape(model.identity(r), age, {neck: r.neck ?? 1 - 0.75 * (r.feminine ?? 0.5), rounds: quick ? 2 : 8, surface: this.surface})
         for (const [name, values] of [['position', position], ['normal', normal]] as const) {
             const a = g.attributes[name] as BufferAttribute
             a.array.set(values)
@@ -311,21 +328,23 @@ export class Face {
     }
 
     private _growHair({hair: h = {}, seed = 0}: FaceRecipe) {
-        const {amount = 1, length = 12, curls = 0.1, color, grey = 0, comb = 'none', volume = 0.5} = h
+        const {amount = 1, length = 12, sides = length, curls = 0.1, color, grey = 0, comb = 'none', volume = 0.5, shine = 1} = h
         if (amount <= 0) return this._setHair('hair')
-        const long = length > 80, mm = 1e-3, way = new Vector3(), lay = MathUtils.clamp(length / 14, 0, 2.6)
+        const long = length > 80, lies = length > 30, mm = 1e-3, way = new Vector3(), lay = MathUtils.clamp(length / 14, 0, 2.6)
         // the way it is combed: from a parting to the sides, or all to one side
         const part = comb === 'left' ? 0.032 : comb === 'right' ? -0.032 : 0, down = new Vector3(0, -1, 0)
         const strands = growHair(this._rest as any, {
             count: Math.round((long ? 480000 : MathUtils.lerp(460000, 340000, Math.min(1, length / 40))) * amount), mask: 'scalp', seed: seed + 1,
-            length: length * mm, lengthVariation: long ? 0.16 : 0.3, radius: long ? 3.8e-5 : 4.2e-5, points: long ? 26 : length > 25 ? 12 : 7,
-            gravity: long ? 4.5 : 0.15 * lay * (1 - curls), lieOn: long ? BODY : undefined, steer: long && comb !== 'forward' ? besideFace : undefined, volume: (2 + 16 * volume) * mm,
+            // shorter from the height of the brows down
+            length: sides < length ? (p: Vector3) => mm * MathUtils.lerp(sides, length, MathUtils.smoothstep(p.y, 0.03, 0.085)) : length * mm,
+            lengthVariation: long ? 0.16 : 0.3, radius: long ? 3.8e-5 : 4.2e-5, points: long ? 26 : lies ? 16 : length > 25 ? 12 : 7,
+            gravity: long ? 4.5 : lies ? 0.5 : 0.15 * lay * (1 - curls), lieOn: long ? BODY : undefined, hug: lies && !long ? (3 + 16 * volume) * mm : 0, steer: long && comb !== 'forward' ? besideFace : undefined, volume: (2 + (long ? 16 : 11) * volume) * mm,
             clump: MathUtils.clamp(length / 40, 0, 1) * (long ? 0.55 : 0.5) * (1 - 0.3 * curls), clumps: long ? 2600 : 3800,
             curl: curls * (long ? 0.1 : 0.6), curls: (long ? 3 : 1) + length / (long ? 40 : 9), pigment: pigmentOf(color), grey,
-            comb: comb === 'none' && !long ? undefined : (p, n) => {
-                if (long) {
+            comb: comb === 'none' && !lies ? undefined : (p, n) => {
+                if (lies && comb !== 'forward') {
                     if (comb === 'back') way.set(0.5 * Math.sign(p.x), 0.05, -1)
-                    else way.set(p.x > part ? 1 : -1, -0.2, -0.5)
+                    else way.set(p.x > part ? 1 : -1, long ? -0.2 : 0.1, -0.5)
                 } else if (comb === 'forward') way.set(0, -0.1, 1)
                 else if (comb === 'back') way.set(0.15 * Math.sign(p.x), 0.05, -1)
                 else way.set(comb === 'left' ? -1 : 1, 0, -0.25)
@@ -334,16 +353,21 @@ export class Face {
                 return way.lerp(down, MathUtils.smoothstep(Math.abs(way.dot(n)), 0.35, 0.8)).multiplyScalar(long ? 1.5 : lay)
             },
         })
-        this._setHair('hair', HairPlugin.CreateHair(strands, {scatter: 0.8, specular: 1.1, minWidth: 0.15, depth: long ? 0.7 : 0.9}))
+        this._setHair('hair', HairPlugin.CreateHair(strands, {scatter: 0.8, specular: 1.1 * shine, minWidth: 0.15, depth: long ? 0.7 : 0.9}))
     }
 
     private _growBeard({beard: b = {}, hair, seed = 0}: FaceRecipe) {
         const {amount = 0, length = 3, style = 'full', color = hair?.color} = b
         if (amount <= 0) return this._setHair('beard')
+        // a curtain leaves out the lips, what is under them and the cheeks: it goes from the ears along the jaw
+        const [mx, my] = this.model.info.places.mouth, curtain = (p: Vector3) => {
+            const side = Math.abs(p.x - mx), edge = my - 0.018 + 1.6 * Math.max(0, side - 0.034)
+            return MathUtils.smoothstep(edge - p.y, -0.005, 0.007) * MathUtils.smoothstep(p.y, -0.13, -0.108)
+        }
         this._setHair('beard', HairPlugin.CreateHair(growHair(this._rest as any, {
-            count: Math.round(420000 * amount), mask: style === 'full' ? 'beard' : 'goatee', seed: seed + 2, length: length * 1e-3, lengthVariation: 0.5, radius: 4.8e-5,
+            count: Math.round(420000 * amount), mask: style === 'goatee' ? 'goatee' : 'beard', where: style === 'curtain' ? curtain : undefined, seed: seed + 2, length: length * 1e-3, lengthVariation: 0.5, radius: 4.8e-5,
             points: length > 8 ? 9 : 6, gravity: 0.9, curl: 0.35, curls: 1 + length / 9, pigment: pigmentOf(color), grey: hair?.grey ?? 0, comb: () => new Vector3(0, -0.9, 0.15),
-        }), {scatter: 0.7, specular: 0.8, minWidth: 0.12, depth: 0.8}))
+        }), {scatter: 0.7, specular: 0.8 * (hair?.shine ?? 1), minWidth: 0.12, depth: 0.8}))
     }
 
     /** Brows and lashes: strands of the head that the model was made from */
@@ -352,11 +376,14 @@ export class Face {
         const keep: number[] = [], points: number[] = [], taper: number[] = []
         let first = 0
         s.counts.forEach((n, i) => {
-            const brow = s.kind[i] === 2
-            if (!brow || Math.abs(Math.sin(i * 78.233) * 43758.5453) % 1 < amount) {
+            const brow = s.kind[i] === 2, chance = (k: number) => Math.abs(Math.sin(i * 78.233 + k * 37.719) * 43758.5453) % 1
+            // thick brows have the same strands again, a little beside
+            for (let copy = 0; copy < (brow ? amount : 1); copy++) {
+                if (brow && chance(copy) >= amount - copy) continue
                 keep.push(i)
+                const x = copy ? 0.0032 * (chance(copy + 10) - 0.5) : 0, y = copy ? 0.0026 * (chance(copy + 20) - 0.5) : 0
                 for (let j = first; j < first + n; j++) {
-                    points.push(s.points[3 * j], s.points[3 * j + 1], s.points[3 * j + 2])
+                    points.push(s.points[3 * j] + x, s.points[3 * j + 1] + y, s.points[3 * j + 2])
                     taper.push(s.taper[j])
                 }
             }
@@ -369,8 +396,8 @@ export class Face {
         })
         this._setHair('brows', HairPlugin.CreateHair({
             points: new Float32Array(points), counts: keep.map(i => s.counts[i]), triangles: keep.map(i => s.triangles[i]), taper, pigment,
-            radius: keep.map(i => s.radius[i] * (s.kind[i] === 2 ? 0.75 + 0.3 * amount : 1)),
-        }, {scatter: 0.6, specular: 0.6, minWidth: 0.1}))
+            radius: keep.map(i => s.radius[i] * (s.kind[i] === 2 ? 0.75 + 0.3 * Math.min(1.5, amount) : 1)),
+        }, {scatter: 0.6, specular: 0.6 * (hair?.shine ?? 1), minWidth: 0.1}))
     }
 
     /** Smile, pucker, frown and blink, 0 to 1. What is left out stays */
