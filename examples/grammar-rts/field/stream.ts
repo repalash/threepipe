@@ -1,3 +1,4 @@
+import {fording, type River} from '../play/big.js'
 import {BufferGeometry, Color, Float32BufferAttribute, type IMaterial, InstancedBufferAttribute, InstancedMesh, type MaterialExtension, Matrix4, Mesh, Object3D, PhysicalMaterial, Quaternion, Vector3} from 'threepipe'
 import {random} from '../looklab/plants.js'
 import {dressMaterial, KIND} from '../looklab/style.js'
@@ -22,6 +23,7 @@ export interface Course {
     /** a river: how wide it is at its head, as a share; how shallow it is at each of its points (0 … 1: a ford) */
     head?: number
     shallow?: Float32Array
+    tidal?: boolean
 }
 const STEP = 0.5
 
@@ -53,8 +55,21 @@ export function course(at: number[], wide: number, height: (x: number, z: number
     return {points, wide, deep, long: (points.length - 1) * STEP}
 }
 
-/** how wide it is so far along: not everywhere the same, narrow at its head */
-const width = (c: Course, k: number) => c.wide * (0.84 + 0.12 * Math.sin(k * 0.11 + 1) + 0.09 * Math.sin(k * 0.27)) * Math.min(1, 0.35 + k * 0.05) * (c.head === undefined ? 1 : c.head + (1 - c.head) * k / c.points.length)
+/** One level over a whole tidal bed. The sea covers its forks without overlapping ribbons. */
+export function riverCourse(r: River, height: (x: number, z: number) => number) {
+    const c = course(r.at, r.wide[1], height)
+    if (!c) return null
+    c.head = r.wide[0] / r.wide[1]
+    const from = Math.hypot(c.points[0].x - r.at[0], c.points[0].z - r.at[1]) < 3
+    c.shallow = Float32Array.from(c.points, (_, k) => fording(r, (from ? k : c.points.length - k) / c.points.length * r.long))
+    c.tidal = r.tidal
+    for (const p of c.points) p.level = r.tidal ? 0 : Math.max(p.level, 0.02)
+    return c
+}
+
+const width = (c: Course, k: number) => c.tidal ?
+    c.wide :
+    c.wide * (0.84 + 0.12 * Math.sin(k * 0.11 + 1) + 0.09 * Math.sin(k * 0.27)) * Math.min(1, 0.35 + k * 0.05) * (c.head === undefined ? 1 : c.head + (1 - c.head) * k / c.points.length)
 
 export interface Rock {x: number, z: number, size: number, high: number, turn: number, tone: number, y: number}
 /** its stones: a few places with some together */
@@ -217,12 +232,15 @@ export class Streams {
     add(c: Course, stones: Rock[], state: GroundState, fresh: boolean) {
         this.courses.push(c)
         for (const o of this.root.children as Mesh[]) if (o.name === 'Stream') o.material = this._old ??= this._material(false)
-        const water = new Mesh(ribbon(c), fresh ? this._water ??= this._material(true) : this._old ??= this._material(false))
-        water.name = 'Stream'
-        water.receiveShadow = true
-        water.castShadow = false
-        water.userData.__keepShadowDef = true
-        this.root.add(water)
+        // A tidal bed is already under the sea mesh, including the whole fork.
+        if (!c.tidal) {
+            const water = new Mesh(ribbon(c), fresh ? this._water ??= this._material(true) : this._old ??= this._material(false))
+            water.name = 'Stream'
+            water.receiveShadow = true
+            water.castShadow = false
+            water.userData.__keepShadowDef = true
+            this.root.add(water)
+        }
         const m = new Matrix4(), q = new Quaternion(), UP = new Vector3(0, 1, 0), tint = new Color(), other = new Color('#848d80')
         type Put = <T extends {x: number, z: number}>(all: T[], shapes: BufferGeometry[], material: PhysicalMaterial, each: (o: T) => {x: number, y: number, z: number, turn: number, size: number, high: number, colour: Color, born: number}, shadow: boolean) => void
         // (a long river: by squares, so that only what is in the picture is drawn)
@@ -246,9 +264,11 @@ export class Streams {
         const r = random(17 + Math.round(c.long)), land = state.land, run = c.long / RUNS, reeds: Plant[] = [], herbs: Plant[] = []
         c.points.forEach((p, k) => {
             const here = 0.5 + 0.5 * Math.sin(k * 0.13 + 2) * Math.sin(k * 0.047 + 1), at = fresh ? k / c.points.length * run : -99, w = width(c, k) / 2
+            if (c.tidal && p.level > land.height(p.x, p.z) + c.deep + 0.2) return
             for (const side of [-1, 1]) {
                 const thick = Math.max(0, here * 1.5 - 0.45 + 0.35 * side * Math.sin(k * 0.09))
-                if (r() < thick * 0.8) { const d = w + (r() * 0.9 - 0.25); reeds.push({x: p.x - p.dz * d * side, z: p.z + p.dx * d * side, size: 0.8 + r() * 0.5, high: 0.55 + r() * 0.75, turn: r() * 6.28, tone: r(), born: at + 2.2 + r() * 2}) }
+                if (c.tidal && land.height(p.x - p.dz * (w + 0.6) * side, p.z + p.dx * (w + 0.6) * side) < -0.05) continue
+                if (r() < thick * (c.tidal ? 1.3 : 0.8)) { const d = w + (r() * 0.9 - 0.25); reeds.push({x: p.x - p.dz * d * side, z: p.z + p.dx * d * side, size: 0.8 + r() * 0.5, high: 0.55 + r() * 0.75, turn: r() * 6.28, tone: r(), born: at + 2.2 + r() * 2}) }
                 if (r() < 0.5) { const d = w + 0.35 + r() ** 1.6 * 2.6; herbs.push({x: p.x - p.dz * d * side, z: p.z + p.dx * d * side, size: 0.3 + r() * 0.45, high: 0.2 + r() * 0.35, turn: r() * 6.28, tone: r(), born: at + 1.4 + (d - w) * 0.9 + r()}) }
             }
         })

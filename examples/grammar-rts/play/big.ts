@@ -25,7 +25,7 @@ const FORD = [46, 8] as const
 /** a tile that rises more is rock nobody climbs (metres) */
 const STEEP = 1.7
 
-export interface River {at: number[], /** how wide it is at its head and at its end (metres) */ wide: [number, number], /** places where one can wade through: along it, metres from its head */ fords: number[], long: number}
+export interface River {/** Shares the sea surface with its other arms. */ tidal?: boolean, at: number[], /** how wide it is at its head and at its end (metres) */ wide: [number, number], /** places where one can wade through: along it, metres from its head */ fords: number[], long: number}
 /** what the drawing needs to know of such a land */
 export interface Big {
     rivers: River[]
