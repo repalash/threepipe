@@ -33,10 +33,11 @@ export function islands(like: MadeLike): Made {
                 const ridge = Math.hypot(along - u - bend * (across - v), (across - v) * 0.72)
                 head += peak * smooth(w + 9, 0, ridge) * w / 32
             }
-            const rock = head * smooth(69, 88, d) * smooth(118, 86, Math.abs(along))
-            const edge = Math.min(shore, 117 - Math.abs(along))
+            const shelf = 286 + 7 * Math.sin(8 * angle + turn) - distance
+            const rock = head * smooth(0, 23, shelf) * smooth(69, 88, d) * smooth(118, 86, Math.abs(along))
+            const edge = Math.min(shore, 117 - Math.abs(along), 2 * shelf)
             y = Math.max(y, Math.min(4, edge * 0.105) + rock)
         }
-        return Math.min(y, (290 - distance) * 0.42)
+        return y
     }})
 }
