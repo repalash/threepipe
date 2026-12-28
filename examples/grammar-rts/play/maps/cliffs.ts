@@ -26,7 +26,7 @@ export function cliffs(like: MadeLike): Made {
         }))
     })
     const starts: Made['starts'] = [[-178, -207], [183, -51], [180, -214], [-179, -39]]
-    return landscape(like, {starts, wind: -Math.PI / 2,
+    return landscape(like, {starts, snowLine: 0, wind: -Math.PI / 2,
         climate: (_x, z, warm, wet) => [0.43 + 0.22 * warm, 0.37 + wet * 0.29 + 0.13 * smooth(0, -175, z)],
         height(x, z) {
             let inland = rim(x) - z
