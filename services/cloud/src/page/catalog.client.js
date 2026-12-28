@@ -1207,13 +1207,13 @@ function animationBar() {
         + ORBIT + '<button data-animplay>' + icon(playing ? 'pause' : 'play') + (playing ? 'Pause' : 'Play') + '</button>' + RESET()
 }
 /**
- * The code that plays it: the clip, the model its preview uses (by its stable asset link: any model with the clip's rig
- * tag plays it), the plugin that plays the clips of what is added
+ * The code that plays it: the clip, the model its preview uses (any model with the clip's rig tag
+ * plays it), the plugin that plays the clips of what is added
  */
 function animationCode(r, main, row) {
     const on = row ? assetId(row) : (r.links?.uses || []).find(l => l.relation === 'preview_on')?.asset
-    // its link has its format, known once its row is read
-    const model = row ? {...cardFile(row), url: stableLink(on)} : {url: on ? stableLink(on) : 'model.glb'}
+    // its file's own URL, so the files next to it load too; its stable link until its row is read
+    const model = row ? cardFile(row) : {url: on ? stableLink(on) : 'model.glb'}
     const importCall = f => 'await viewer.import(' + lit(f.url) + (extOption(f) ? ', {fileExtension: ' + lit(extOption(f)) + '}' : '') + ')'
     // the meshopt decoder when the clip or the model needs it (the model: by its row's tags; until its row is read, kept)
     const meshopt = (r.tags || []).includes('meshopt') || !row || (row.tags || []).includes('meshopt')
