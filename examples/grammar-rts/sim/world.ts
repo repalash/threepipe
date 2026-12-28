@@ -2,6 +2,7 @@
 // TICK_RATE. Plain TypeScript (no three.js, no DOM): the page, the AI and the tests drive it through `command` and
 // `step`, and read its state and its `events`. Deterministic for its options (a seeded RNG, entities in id order).
 
+import type {Tuning} from './ai.js'
 import {
     type BuildingType, type Cost, DT, type FolkId, NODE_RES, type NodeType, NUMBERS, type Numbers, type Res, RESOURCES, type Target, type TechId, TEAM_COLOURS,
     TICK_RATE, TILE, type UnitType,
@@ -67,6 +68,8 @@ export interface Own {
     /** its map (it is changed: a building levels its ground), instead of one made from the seed */
     map?: GameMap
     life?: Life
+    /** how its computer players play, over their own ways (sim/ai.ts) */
+    tuning?: Partial<Record<AiLevel, Partial<Tuning>>>
 }
 
 export interface Stats {
@@ -431,6 +434,7 @@ export class World {
     readonly numbers: Numbers
     readonly shapes: Shapes
     readonly life: Life | undefined
+    readonly tuning: Own['tuning']
     /** what can be gathered stands anywhere, not a tile each */
     private _loose = false
     /** walking squares to a tile's side, and a square's own side (metres) */
@@ -442,6 +446,7 @@ export class World {
         this.numbers = own.numbers ?? NUMBERS
         this.shapes = own.shapes ?? {}
         this.life = own.life
+        this.tuning = own.tuning
         this._fine = Math.max(1, Math.round(options.walk ?? 1))
         this._cell = TILE / this._fine
         this.rng = new Rng(options.seed * 31 + 7)
@@ -1505,7 +1510,8 @@ export class World {
     /** An idle unit: soldiers answer enemies in sight; everyone stays clear of solid tiles */
     private _idle(u: Unit) {
         if (this.life?.on('path-rule') ?? true) this._unstick(u)
-        // (those of a computer player are its own to tell)
+        // (those of a computer player are its own to tell; its scout only looks)
+        if (this.life && u.type === 'pathfinder' && this.players[u.owner].ai) return
         if (this.life && !this.players[u.owner].ai) { if (u.type === 'folk') return this._wander(u); if (u.type === 'pathfinder') return this._patrol(u) }
         if (u.type === 'folk') return
         if ((this.tick + u.id) % 5 !== 0) return
@@ -1513,6 +1519,11 @@ export class World {
         const d = this.numbers.UNITS[u.type]
         const t = d.siegeOnly ? this.nearestEnemyBuilding(u.owner, u.x, u.z, this.sightOf(u)) : this.nearestEnemy(u.owner, u.x, u.z, this.sightOf(u), false)
         if (t) this._setOrder(u, {kind: 'attack', target: t.id})
+        else if (this.life && !d.siegeOnly) {
+            // (they do not see it from here, but something of theirs near is being attacked: they go there)
+            const p = this.players[u.owner], at = p.lastAttackAt
+            if (at && this.time - p.lastAttacked < 3 && Math.hypot(at[0] - u.x, at[1] - u.z) < this.life.num('fighting-rule', 'help')) this._setOrder(u, {kind: 'move', x: at[0], z: at[1], attackMove: true})
+        }
     }
 
     /** A villager nobody has told anything: stands, strolls, acts out some work (the Wandering rule) */
@@ -1971,7 +1982,7 @@ export class World {
                 if (!u.slot || this.tick >= (u.until ?? 0) && u.anim === 'gather') {
                     u.slot = [t.x + (k % 2 ? 1 : -1) * (1 + this.rng.next() * Math.max(0, t.w * TILE / 2 - 2.4)), t.z + (this.rng.next() - 0.5) * Math.max(0, t.h * TILE - 3)]
                     u.wantPath = true
-                    u.until = this.tick + 70 + this.rng.int(50)
+                    u.until = this.tick + 140 + this.rng.int(80)
                 }
                 if (Math.hypot(u.x - u.slot[0], u.z - u.slot[1]) > 0.35 && !this._walk(u, u.slot[0], u.slot[1])) return
                 u.path = null

@@ -261,7 +261,9 @@ export class Match {
             door: b => { const s = of(b); return s ? [s.door[0] + h, s.door[1] + h] : [b.x, b.tz * TILE - 1] }, shut: with_.shut && ((x, z) => with_.shut!(x - h, z - h)),
         }
         const life: Life = {on: r => this._on(r as RuleId), num: this._num, yard: {x: with_.yard.x + h, z: with_.yard.z + h}, round: with_.round.map(([x, z]) => [x + h, z + h])}
-        return {map, shapes, life, numbers: numbersOf(this._num, this._choice, this._on, () => { const b = this._hall; return b ? Math.max(b.w, b.h) * TILE / 2 : 0 }, i => this._has(i))}
+        // (opponent-rule 3: when each comes first, and with how many)
+        const plan: BuildingType[][] = [['lumber', 'granary', 'barracks', 'quarry'], ['smithy', 'range', 'market'], ['stable', 'workshop'], []], comes = (l: AiLevel) => ({plan, firstWave: this._num('opponent-rule', l + 'First') * 60, waveSize: this._num('opponent-rule', l + 'Many'), arm: l === 'hard' ? 300 : 240, least: 3, horn: 2, turns: true, makesDo: true, ...l === 'easy' ? {most: 1.25, growth: 1} : {}})
+        return {map, shapes, life, tuning: with_.rivals?.length ? {easy: comes('easy'), normal: comes('normal'), hard: comes('hard')} : undefined, numbers: numbersOf(this._num, this._choice, this._on, () => { const b = this._hall; return b ? Math.max(b.w, b.h) * TILE / 2 : 0 }, i => this._has(i))}
     }
     private _tile(lot: Box): [number, number] { return [Math.max(0, Math.floor((lot.x0 + this._half) / TILE)), Math.max(0, Math.floor((lot.z0 + this._half) / TILE))] }
     private _blank() {

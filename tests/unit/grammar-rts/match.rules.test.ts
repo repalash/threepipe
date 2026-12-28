@@ -12,7 +12,7 @@ const NUM: Record<string, number> = {
 }
 // (the buildings as the table has them)
 const ITEMS = new Table(JSON.parse(readFileSync(new URL('../../../examples/grammar-rts/items/items.json', import.meta.url), 'utf8')) as {items: Item[]})
-for (const id of new Set([...Object.values(ITEM_OF), ...Object.values(TECH_OF), ...AGE_ITEMS, ...ITEMS.variants('soldier').map(i => i.id), ...ITEMS.variants('siege-engine').map(i => i.id), 'raiding-rule', 'winning-rule'])) for (const [k, v] of Object.entries(ITEMS.get(id).settings ?? {})) if (typeof v.value === 'number') NUM[id + '.' + k] ??= v.value
+for (const id of new Set([...Object.values(ITEM_OF), ...Object.values(TECH_OF), ...AGE_ITEMS, ...ITEMS.variants('soldier').map(i => i.id), ...ITEMS.variants('siege-engine').map(i => i.id), 'raiding-rule', 'winning-rule', 'fighting-rule'])) for (const [k, v] of Object.entries(ITEMS.get(id).settings ?? {})) if (typeof v.value === 'number') NUM[id + '.' + k] ??= v.value
 const num = (a: string, b: string) => { const v = NUM[a + '.' + b]; if (v === undefined) throw new Error(`no number ${a}.${b}`); return v }
 const tree = (x: number, z: number, left = 12): Omit<Source, 'id'> => ({item: 'small-tree', index: 0, part: 0, x, z, what: 'wood', kind: 'tree', left, wide: 1})
 const HOUSE = {x0: -5, z0: 6, x1: 5, z1: 14}
@@ -390,6 +390,20 @@ describe('fighting', () => {
         expect(still.state.said).toMatch(/Fighting rule is in scratch/)
         run(still, 5)
         expect(still.world.units.get(foe)!.hp).toBe(NUM['battering-ram.health'])
+    })
+    test('idle soldiers come when something of theirs is attacked near them, though they do not see it; not from too far', () => {
+        const comes = (help: number) => {
+            NUM['fighting-rule.help'] = help
+            const p = game(['wandering-rule', 'patrol-rule', 'advancing-rule'], 0, [], [town([], {x0: -5, z0: 6, x1: 5, z1: 14})])
+            put(p, 0, 'axe-fighter', -28, -18)
+            const ram = put(p, 1, 'battering-ram', 3, 17)
+            p.world.obey({c: 'attack', p: 1, ids: [ram], target: p.state.houses[0].id})
+            run(p, 45)
+            const u = p.world.units.get(ram)!, me = p.state.people.find(q => q.kind === 'axe-fighter')!
+            return Math.hypot(u.x - 64 - me.x, u.z - 64 - me.z) < 4 ? 'comes' : 'stays'
+        }
+        expect([comes(60), comes(10)]).toEqual(['comes', 'stays'])
+        NUM['fighting-rule.help'] = 45
     })
     test('foes are seen only where one looks', () => {
         const p = field()

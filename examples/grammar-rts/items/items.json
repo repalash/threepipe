@@ -11588,13 +11588,23 @@
     "Send soldiers to an enemy, or to one of their buildings: they go for it. Sent anywhere else, they fight what they meet on the way.",
     "Each hits as often as its weapon allows, once in reach. A hit takes its strength less the armour, and at least one.",
     "Some are much stronger against some: spears against riders, riders against archers, archers against those on foot, axes against spears and buildings, engines against buildings only.",
-    "Soldiers with nothing to do go for enemies they see. Hit, they hit back. With no health left one falls."
+    "Soldiers with nothing to do go for enemies they see, and come when something of theirs is attacked within {help} m. Hit, they hit back. With no health left one falls."
    ],
    "code": {
     "type": "Rule",
     "is": "A target, a reach and a moment to wait",
     "object": "_doAttack",
     "file": "sim/world.ts"
+   },
+   "settings": {
+    "help": {
+     "value": 45,
+     "min": 0,
+     "max": 120,
+     "step": 5,
+     "label": "They come to help from so far",
+     "unit": "m"
+    }
    }
   },
   {
@@ -11666,7 +11676,7 @@
    "steps": [
     "It sees only what its people see, but for the hard one: that one knows all of the land.",
     "It keeps its villagers at work, builds houses before it needs them, and goes on to the next age when it can.",
-    "It sends its soldiers in waves, larger each time, and calls them home when it is attacked. Far behind, it gives up.",
+    "It sends its soldiers in waves, larger each time: the first after about {easyFirst}, {normalFirst} or {hardFirst} minutes (easy, normal, hard), with {easyMany}, {normalMany} or {hardMany}. It calls them home when it is attacked. Far behind, it gives up.",
     "Easy, it gathers a fifth slower; hard, a seventh faster."
    ],
    "code": {
@@ -11687,6 +11697,57 @@
     "third": {
      "value": "#a05ad0",
      "label": "The third one's colour"
+    },
+    "easyFirst": {
+     "value": 15,
+     "min": 3,
+     "max": 40,
+     "step": 1,
+     "label": "Easy: it comes after",
+     "group": "Its first wave",
+     "unit": "min"
+    },
+    "easyMany": {
+     "value": 4,
+     "min": 1,
+     "max": 20,
+     "step": 1,
+     "label": "Easy: with so many",
+     "group": "Its first wave"
+    },
+    "normalFirst": {
+     "value": 10,
+     "min": 3,
+     "max": 40,
+     "step": 1,
+     "label": "Normal: it comes after",
+     "group": "Its first wave",
+     "unit": "min"
+    },
+    "normalMany": {
+     "value": 6,
+     "min": 1,
+     "max": 20,
+     "step": 1,
+     "label": "Normal: with so many",
+     "group": "Its first wave"
+    },
+    "hardFirst": {
+     "value": 8,
+     "min": 3,
+     "max": 40,
+     "step": 1,
+     "label": "Hard: it comes after",
+     "group": "Its first wave",
+     "unit": "min"
+    },
+    "hardMany": {
+     "value": 9,
+     "min": 1,
+     "max": 20,
+     "step": 1,
+     "label": "Hard: with so many",
+     "group": "Its first wave"
     }
    }
   },
