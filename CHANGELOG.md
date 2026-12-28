@@ -15,6 +15,7 @@ All notable changes to this project will be documented in this file.
 ### Changed
 
 - **Breaking:** the world matrices of the scene are updated once in each render, after `preRender` and before the first pass, instead of in every pass that draws the scene. In scenes with many objects this saves CPU time in each frame. An object that moves between two passes of the same render (in the `onBeforeRender` of a mesh, or in a custom pass) is drawn at its old place until the next render: call `object.updateMatrixWorld()` after the move, or turn it off with the new option `updateMatricesOnce: false` of `ThreeViewer` (`renderManager.updateMatricesOnce`). `renderer.render(scene, camera)` outside the render manager works as before
+- Upgraded objects take less memory (T137): an `Object3D` 1.5 KB instead of 5.9 KB, a `Mesh` 3.1 KB instead of 6.4 KB (Chrome heap). `upgradeObject3D` builds an object's `uiConfig` when something first reads it (a UI showing the object), and `refreshUi` does nothing before that; the wrappers of `dispatchEvent`, `clone`, `copy`, `toJSON`, `add` and `dispose` are shared by the objects that wrap the same method; the material and geometry accessors are shared per prototype accessor. **Breaking:** `autoScale`, `autoCenter`, `pivotToBoundsCenter`, `pivotToPoint` and `traverseModels` of an object are shared functions called on it (`obj.autoScale()`), no longer bound to it: a reference taken off the object (`const f = obj.autoScale`) needs `f.call(obj)`. `IObject3D.pivotToPoint` is typed as returning its undo function, as it does
 
 ### Fixed
 
