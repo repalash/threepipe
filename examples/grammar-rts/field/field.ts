@@ -528,6 +528,11 @@ export class Field {
         this._light()
     }
 
+    /** the light, the glow and the blur as they should be now */
+    relight() { if (this._far) this._light() }
+    /** how thick the grass grows (0 … 1: a small device draws fewer blades) */
+    get dense() { return this.grass.uniforms.grassDense.value }
+    set dense(v) { this.grass.uniforms.grassDense.value = v; this.grass.refresh() }
     private _light() {
         const t = this.table, {sun, sky, setLook, dof, band, viewer} = this._v, day = dayAt(this.time.hour, {height: t.number('sun-light', 'height'), side: t.number('sun-light', 'side')}), a = day.height * Math.PI / 180, s = day.side * Math.PI / 180
         const c = coloursAt(day, t.colour('sun-light', 'colour'), t.colour('sky-light', 'above'), t.colour('sky-light', 'below'))
@@ -543,7 +548,7 @@ export class Field {
         sky.groundColor.copy(c.below)
         sky.intensity = t.number('sky-light', 'strength') * c.sky
         const blur = t.number('camera-view', 'blur')
-        dof.enabled = blur > 0
+        dof.enabled = blur > 0 && !this._v.light
         Object.assign(dof.pass!, {nearBlurScale: 0.45 * blur, farBlurScale: 0.3 * blur})
         // (more blur is also less that is sharp)
         if (blur > 0) band.value /= blur * blur

@@ -7,6 +7,7 @@ import {Guide, guideSeen} from './guide.js'
 import type {Kept, Keeper, Slot} from './keep.js'
 import {CONTROLS, type SheetId, SHEETS, Sheets} from './sheets.js'
 import type {Sounds} from './sounds.js'
+import type {Level} from './strength.js'
 import type {Table} from './table.js'
 
 // The interface of the game: panels over its picture, each an item, in the places and the look of the older game's (ui/hud.ts). A bar at
@@ -42,6 +43,8 @@ export interface Around {
     stopped(v?: boolean): boolean
     /** the picture's edge moves the land; what the wheel does */
     moves(v?: Partial<Moves>): Moves
+    /** how much a picture is made of, if the player says so (null: by itself; items/strength.ts) */
+    picture(v?: Level | null): Level | null
     /** where one looks, and from how far; a place of the land on the page (so high over the ground) */
     camera(): {x: number, z: number, dist: number, yaw: number}
     dot(x: number, up: number, z: number): [number, number] | null
@@ -162,7 +165,7 @@ export class Interface {
         this.root.append(this._top, ...Object.values(this._float), this._bottom, this._tip, this._hint, this._dawn, this._controls, this._cover)
         this._sheets = new Sheets(_play, _table, {
             begin: async(n, steps) => { this.guide.end(); await _around.begin(n); this.open(null); if (steps && _around.has('guide-panel')) this.guide.begin() }, keeper: _around.keeper, sounds: _around.sounds, keep: async s => _around.keep(s),
-            goOn: async s => { await _around.goOn(s); this.guide.end(); this.open(null) }, written: () => _around.written(), goOnWith: async k => { await _around.goOnWith(k); this.guide.end(); this.open(null) }, moves: v => _around.moves(v), get guide() { return !guideSeen() }, steps: () => { this.open(null); this.guide.begin() }, resign: () => { this.open(null); this._play.resign() },
+            goOn: async s => { await _around.goOn(s); this.guide.end(); this.open(null) }, written: () => _around.written(), goOnWith: async k => { await _around.goOnWith(k); this.guide.end(); this.open(null) }, moves: v => _around.moves(v), picture: v => _around.picture(v), get guide() { return !guideSeen() }, steps: () => { this.open(null); this.guide.begin() }, resign: () => { this.open(null); this._play.resign() },
             canFight: () => _around.canFight(), has: i => _around.has(i), shown: id => this._shown.includes(id), playerColour: () => _around.playerColour(), close: () => this.open(null), open: id => this.open(id), items: _around.items, sandbox: () => _around.sandbox,
         })
         this.guide = new Guide(_play, _around, this.root)

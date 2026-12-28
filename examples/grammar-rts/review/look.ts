@@ -8,6 +8,7 @@ import {STRENGTH, SUN} from '../looklab/style.js'
 
 // The look lab's light, tone curve, glow and blur (looklab/script.ts), all of the look or none of it.
 
+export type Made = Awaited<ReturnType<typeof makeViewer>>
 export async function makeViewer(canvas: HTMLCanvasElement, phone: boolean, frames: number) {
     const viewer = new ThreeViewer({
         canvas, msaa: true, renderScale: Math.min(phone ? 1.5 : 2, devicePixelRatio),
@@ -58,7 +59,7 @@ export async function makeViewer(canvas: HTMLCanvasElement, phone: boolean, fram
         Object.assign(tonemap, {exposure: pick(1.05, 1.08), saturation: 0.95, contrast: 1.04})
         Object.assign(bloom.pass, {intensity: pick(0.1, 0.22), threshold: pick(1.6, 0.92)})
         Object.assign(ssao.pass!, {intensity: pick(0.45, 0.3), occlusionWorldRadius: 1.1, falloff: 1.3, numSamples: 11})
-        dof.enabled = on
+        dof.enabled = on && !made.light
         band.value = size * 1.25 + 0.8
         Object.assign(dof.pass, {depthRange: size * 0.7 + 0.8, nearBlurScale: 0.45, farBlurScale: 0.3})
         dof.setFocalPoint(centre, false)
@@ -68,5 +69,6 @@ export async function makeViewer(canvas: HTMLCanvasElement, phone: boolean, fram
         viewer.renderManager.resetShadows()
         viewer.setDirty()
     }
-    return {viewer, setLook, sun, sky, dof, /** how far each side of the focus stays sharp (metres); setLook sets it */ band}
+    const made = {viewer, setLook, sun, sky, dof, /** how far each side of the focus stays sharp (metres); setLook sets it */ band, /** the largest shadow map for this device */ shadows: phone ? 2048 : 4096, /** a lighter picture: no blur (items/strength.ts) */ light: false}
+    return made
 }

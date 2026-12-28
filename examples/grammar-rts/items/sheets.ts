@@ -6,6 +6,7 @@ import type {NewGame} from './game.js'
 import type {Moves} from './interface.js'
 import {FAR, type Kept, type Keeper, NEAR, type Slot} from './keep.js'
 import type {Sounds} from './sounds.js'
+import {type Level, TOUCHED} from './strength.js'
 import type {Table} from './table.js'
 import {MOTION} from './weather.js'
 
@@ -28,6 +29,7 @@ export interface Desk {
     written(): {name: string, game: Kept}
     goOnWith(k: Kept): Promise<void>
     moves(v?: Partial<Moves>): Moves
+    picture(v?: Level | null): Level | null
     /** first steps wanted: not after they were seen once */
     guide: boolean
     steps(): void
@@ -215,8 +217,9 @@ export class Sheets {
     private _settings(): string {
         const {loud} = this._desk.sounds, m = this._desk.moves(), chk = (k: string, l: string, on: boolean) => `<label class="chk"><input type="checkbox" data-s="${k}" ${on ? 'checked' : ''}> ${l}</label>`, rng = (k: string, l: string, v: number) => `<label>${l}<input type="range" data-s="${k}" min="0" max="1" step="0.05" value="${v}"></label>`
         const sel = (k: string, l: string, title: string, of: [string, string][], now: string) => `<label title="${title}">${l}<select data-s="${k}">${of.map(([v, t]) => `<option value="${v}" ${v === now ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`
-        return `<h2>Settings</h2><div class="grid">${chk('on', 'Sound', loud.on)}${chk('edge', 'Edge scrolling', m.edge)}${rng('all', 'Volume', loud.all)}${rng('outdoors', 'Wind and birds', loud.outdoors)}
-            ${sel('wheel', 'Scroll wheel', 'Auto: a trackpad moves the land, a mouse wheel zooms', [['auto', 'Auto'], ['zoom', 'Zoom'], ['pan', 'Move']], m.wheel)}
+        return `<h2>Settings</h2><div class="grid">${chk('on', 'Sound', loud.on)}${TOUCHED ? '' : chk('edge', 'Edge scrolling', m.edge)}${rng('all', 'Volume', loud.all)}${rng('outdoors', 'Wind and birds', loud.outdoors)}
+            ${TOUCHED ? '' : sel('wheel', 'Scroll wheel', 'Auto: a trackpad moves the land, a mouse wheel zooms', [['auto', 'Auto'], ['zoom', 'Zoom'], ['pan', 'Move']], m.wheel)}
+            ${sel('picture', 'Picture', 'Auto: as fine as it stays smooth', [['null', 'Auto'], ['0', 'Fine'], ['1', 'Light'], ['2', 'Fast']], String(this._desk.picture()))}
             ${sel('less', 'Movement', 'Less: no wind, and nothing swings or drops', [['null', 'As my device'], ['false', 'All'], ['true', 'Less']], String(MOTION.less))}
             </div><div class="row"><button data-go="back">Back</button></div>`
     }
@@ -228,6 +231,7 @@ export class Sheets {
         case 'outdoors': sounds.set({outdoors: Number(v)}); break
         case 'edge': moves({edge: on}); break
         case 'wheel': moves({wheel: v as Moves['wheel']}); break
+        case 'picture': this._desk.picture(v === 'null' ? null : Number(v) as Level); break
         case 'less': MOTION.less = v === 'null' ? null : v === 'true'; writeJson(LESS, MOTION.less); break
         default:
         }

@@ -1,4 +1,5 @@
 import type {ThreeViewer} from 'threepipe'
+import {type Strength, TOUCHED} from './strength.js'
 
 // Keeps the picture flowing: as sharp as the screen, but no more dots than a good laptop can fill, and a step less sharp
 // whenever the frames come too slowly for a while; when they have come in time for long enough, a step sharper again. It
@@ -6,8 +7,10 @@ import type {ThreeViewer} from 'threepipe'
 
 /** the most dots drawn at once: a little under a 2560 × 1440 screen's */
 const MOST = 3.4e6
-/** a frame later than this many milliseconds is a slow one (60 a second would be 16.7) */
-const SLOW = 18.3
+/** a frame later than this many milliseconds is a slow one (60 a second would be 16.7); a tablet is asked for 30 a second, and sharper */
+const SLOW = TOUCHED ? 34.5 : 18.3
+/** the least sharp it gets, once all else is as light as can be */
+const LEAST = 0.8
 /** a step of sharpness */
 const STEP = 0.86
 
@@ -19,7 +22,7 @@ export class Pace {
     private _good = 0
     private _tried = -1e9
     private _wait = 8
-    constructor(private _viewer: ThreeViewer, private _best = Math.min(2, devicePixelRatio), private _sharp = _best) {
+    constructor(private _viewer: ThreeViewer, private _strength: Strength, private _best = Math.min(2, devicePixelRatio), private _sharp = _best) {
         this.fit()
         addEventListener('resize', () => this.fit())
     }
@@ -53,7 +56,10 @@ export class Pace {
             this._good = 0
             // (it was sharper than this machine can: longer until the next try)
             if (now - this._tried < 6000) this._wait = Math.min(120, this._wait * 3)
-            if (m.renderScale > 1.01) { this._sharp = Math.max(1, m.renderScale * (half > SLOW * 1.6 ? STEP * STEP : STEP)); this._set(this._sharp) }
+            // (as sharp as a dot of the page: then a lighter picture, and only then less sharp than that)
+            const least = this._strength.level === 2 ? LEAST : 1
+            if (m.renderScale <= 1.01 && this._strength.less()) { this._rest = now + 1500; return }
+            if (m.renderScale > least + 0.01) { this._sharp = Math.max(least, m.renderScale * (half > SLOW * 1.6 ? STEP * STEP : STEP)); this._set(this._sharp) }
         } else if (half < SLOW * 0.945 && ++this._good >= this._wait && m.renderScale < this._most() - 0.02) {
             this._good = 0
             this._tried = now

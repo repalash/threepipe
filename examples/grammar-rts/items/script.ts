@@ -25,6 +25,7 @@ import {GLYPHS, HEADS, type Scale, scale, type Stop, svg, SWATCHES, TOOLS} from 
 import {LOOK, NOWHERE, ONE, type Place, PLACES, WALKERS} from './places.js'
 import {seenBox} from './names.js'
 import {Sandbox} from './sandbox.js'
+import {type Level, Strength} from './strength.js'
 import {Weather} from './weather.js'
 import {gardenSoon} from '../board/garden.js'
 import {kitSoon} from '../looklab/hall.js'
@@ -104,7 +105,7 @@ async function init() {
             field.update()
         }
         // (what moves: a new picture each time, its shadows too)
-        if (tick || !orbit.on && !paperOn && game.further(now)) { viewer.renderManager.resetShadows(); viewer.setDirty(); pace.moved(now) }
+        if (tick || !orbit.on && !paperOn && game.further(now)) { if (tick || strength.shadow) viewer.renderManager.resetShadows(); viewer.setDirty(); pace.moved(now) }
         if (inGame && now - drawnAt > 180) { drawnAt = now; face.draw(); keepBy(now) }
         if (!begun) return
         sounds.outdoors(inGame && !game.paused && !document.hidden, field.time.hour)
@@ -129,7 +130,7 @@ async function init() {
     const apply = () => { if (due) return; due = true; requestAnimationFrame(() => { due = false; field.apply(); face.forget(); face.look(); lens(); if (orbit.on) itself(); else void game.sync(everything, !inGame && at.id === 'world').then(() => { grip(); viewer.renderManager.resetShadows(); viewer.setDirty() }) }) }
     const lens = () => { cam.fov = table.number('camera-view', 'lens'); cam.updateProjectionMatrix(); cam.setDirty() }
 
-    const alone = new Alone(viewer, field, table), blend = new Blend(viewer), pace = new Pace(viewer)
+    const alone = new Alone(viewer, field, table), blend = new Blend(viewer), strength = new Strength(made, field), pace = new Pace(viewer, strength)
     // ── the big view: just the item, or the game with all that is out of scratch
     const game = new Game(viewer, field, table, i => stage(i))
     let drawnAt = 0, paperOn = false, inGame = false
@@ -141,6 +142,8 @@ async function init() {
     const onPaper = (i: Item) => ['rule', 'panel', 'technology', 'sound'].includes(i.kind) || ['panel-colour', 'panel-shape', 'icon-shape', 'game-rules', 'game-interface'].includes(i.id)
     /** the player has stopped the time; how the camera is moved, as set */
     let stopped = false
+    const PICTURE = 'gablecrown-picture', asked = q.get('picture') ?? readJson<Level | null>(PICTURE, null)
+    if (asked !== null && [0, 1, 2].includes(Number(asked))) strength.choose(Number(asked) as Level)
     const MOVES = 'gablecrown-moves', moves: Moves = {edge: true, wheel: 'auto', ...readJson<Partial<Moves>>(MOVES, {})}, YAW = 34.4 * Math.PI / 180
     const face = new Interface(game.play, table, {
         land: () => {
@@ -157,6 +160,7 @@ async function init() {
         begin: async n => newGame(n), keeper, sounds, keep: async s => keepGame(s), goOn: async s => goOnWith(await keeper.get(s)), goOnWith: async k => goOnWith(k),
         written: () => { const w = writtenDown(); return {...w, name: 'gablecrown-' + w.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')} },
         speed: v => { if (v) game.speed = v; return game.speed }, stopped: v => { if (v !== undefined) { stopped = v; game.paused = v } return stopped },
+        picture: v => { if (v !== undefined) { strength.choose(v); writeJson(PICTURE, v) } return strength.chosen },
         moves: v => { if (v) { Object.assign(moves, v); writeJson(MOVES, moves) } controls.edge = moves.edge; controls.wheels = moves.wheel; return moves },
         camera: () => ({x: controls.goal.x, z: controls.goal.z, dist: controls.goal.dist, yaw: controls.goal.yaw}), minute: () => table.number('raiding-rule', 'first'),
         dot: (x, up, z) => { const v = new Vector3(x, field.land.height(x, z) + up, z).project(cam as any); return v.z > 1 ? null : [(v.x + 1) / 2 * canvas.clientWidth, (1 - v.y) / 2 * canvas.clientHeight] },
@@ -858,7 +862,7 @@ async function init() {
     // ── the sandbox: time stands, everything can be taken in hand
     sandbox = new Sandbox({viewer, canvas, camera: cam, controls, game, field, table, over: el('stage'), time: {get: () => weather.now, set: (h, y) => { weather.now = [h, y] }}, turned: on => { document.body.classList.toggle('sandbox', on); face.draw() }})
     begun = true
-    ;(window as any).__items = {sandbox, viewer, table, field, alone, game, handles, hands, pace, go: (id: string) => go(table.get(id)), ids: items.map(i => i.id), tried, shown: '', orbit, controls, /** (tools/pictures.mjs) */ alonePicture: () => alone.show(at, shown) ? alone.picture() : null}
+    ;(window as any).__items = {sandbox, viewer, strength, table, field, alone, game, handles, hands, pace, go: (id: string) => go(table.get(id)), ids: items.map(i => i.id), tried, shown: '', orbit, controls, /** (tools/pictures.mjs) */ alonePicture: () => alone.show(at, shown) ? alone.picture() : null}
     go(at, false)
     // (the table first, unless the address names an item)
     if (!q.has('item')) { sheet(); el('all').hidden = false }
