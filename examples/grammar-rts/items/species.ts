@@ -121,7 +121,7 @@ export function lookOfSpecies(o: Object3D, s: Species): Look & {high: number, wi
         const all = cards(q.p, q.index)
         // (so many triangles of leaves at each distance; what stays grows by as much as went. From far off only the crown's shape is seen)
         levels.forEach((l, k) => {
-            const out = soup(), every = Math.max(1, leafy / [Infinity, 2600, 900, 230][k]), grow = 1.12 * (1 + (Math.sqrt(every) - 1) * 0.86)
+            const out = soup(), every = Math.max([1, 2.4, 5.5, 14][k], leafy / [Infinity, 2600, 900, 230][k]), grow = 1.12 * (1 + (Math.sqrt(every) - 1) * 0.86)
             for (const t of all) {
                 // (one of so many, over all the meshes its leaves come in)
                 const n = seen[k]++, mid = new Vector3()
