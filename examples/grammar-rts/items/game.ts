@@ -448,6 +448,7 @@ export class Game {
         if (!m || !this._woods) return
         const land = this._field.land, all: Still[] = this._given.flatMap(k => { const g = m.given[k]; return g.kind === 'deer' ? [] : [{id: k, look: g.kind + '.' + g.shape, x: g.x, z: g.z, y: land.height(g.x, g.z), size: g.size, turn: g.turn}] })
         this._woods.fill(all)
+        this._field.wooded(all.filter(a => a.look.startsWith('tree')).map(a => [a.x, a.z, 1.5 * a.size] as [number, number, number]))
     }
     /** the deer, as they are at a moment */
     private _deer(time: number) {

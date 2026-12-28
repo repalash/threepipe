@@ -2,7 +2,7 @@ import {BoxGeometry, Color, type IMaterial, Mesh, type PerspectiveCamera, Physic
 import type {Table} from '../items/table.js'
 import {dressMaterial, KIND, SUN, UNDER} from '../looklab/style.js'
 import type {makeViewer} from '../review/look.js'
-import {Grass, type GrassLike} from './grass.js'
+import {SHARE, Grass, type GrassLike} from './grass.js'
 import {GroundMesh} from './ground.js'
 import {box} from './border.js'
 import {rock, slabs} from '../items/general.js'
@@ -15,6 +15,8 @@ import {type Change, Land, landLike, SAND_AT} from './land.js'
 import type {MadeLike} from '../play/made.js'
 import {grainLike, SandGrains} from './sand.js'
 import {levelled, Road, terrace, wallOf} from './roads.js'
+import {edged, Flowers, MEADOW, type Meadow, meadowMap, meadowTexture} from './meadow.js'
+import {growing, Undergrowth} from './undergrowth.js'
 import {GroundState, type Stroke, TICK, type Tool} from './state.js'
 import {carve, course, rocks, Streams} from './stream.js'
 import {type Coast, inland, sandLike, sea} from './sands.js'
@@ -115,7 +117,7 @@ export class Field {
         this.apply()
     }
     /** where things stand on it, that no grass grows through */
-    clear(places: Parameters<GroundMesh['clear']>[0]) { if (!places.length && !this._stood.length) return; this._stood = places; this.ground.clear(places); this._v.viewer.setDirty() }
+    clear(places: Parameters<GroundMesh['clear']>[0]) { if (!places.length && !this._stood.length) return; this._stood = places; this.ground.clear(places); this._edges(); this._v.viewer.setDirty() }
 
     /** The field as the table says now */
     apply() {
@@ -133,6 +135,9 @@ export class Field {
             this.grass = new Grass(lie.size, like, this._dense)
             this.grass.root.visible = seen
             this.grass.cover(this._soil)
+            this.flowers?.root.removeFromParent()
+            this.flowers = this.grass.flowers = new Flowers(this.grass.uniforms, SHARE)
+            this.grass.root.add(this.flowers.root)
             scene.addObject(this.grass.root, {addToRoot: true})
             this.grains?.root.removeFromParent()
             this.grains = new SandGrains(lie.size, this.grass.uniforms, this._dense, (x, z, side) => this.land.anySand(x, z, side))
@@ -237,11 +242,40 @@ export class Field {
             for (const b of c.blocks) if (b.y + b.high * 0.45 > -0.15 && b.y - b.high * 0.6 < 0.2) this.state.rock(b.x, b.z, Math.max(b.wide, b.deep) * 0.44)
         }
         this._stands()
+        this._sow()
         this.grass.ground = this.ground.range
         this.grass.lowest = this.ground.lowest
         this.grass.refresh()
         this.grains.refresh()
     }
+
+    flowers?: Flowers
+    private _meadow?: Meadow
+    private _trees: [x: number, z: number, r: number][] = []
+    /** where trees stand on it, and how far their crowns reach: another meadow under them */
+    wooded(trees: [x: number, z: number, r: number][]) { this._trees = trees; if (this.land) { this._sow(); this.grass.refresh() } }
+    /** what kind of meadow it is at each place, from the land as it lies (meadow.ts) */
+    private _sow() {
+        const size = this.land.like.size, t = this.table, own = (k: keyof typeof MEADOW) => t.items.get('field')?.settings?.[k] ? t.number('field', k) : MEADOW[k]
+        this._meadow = meadowMap(size, (x, z) => this.land.height(x, z), {tones: 1, flowers: own('flowers'), bare: own('bare'), long: own('long')}, this._trees)
+        edged(this._meadow, this._stood)
+        const u = this.grass.uniforms
+        u.meadowMap.value.dispose()
+        u.meadowMap.value = meadowTexture(this._meadow)
+        u.meadowSize.value.set(size, this._meadow.n, own('tones'))
+        this.flowers!.set(this._meadow, size)
+        this._undergrow()
+    }
+    undergrowth?: Undergrowth
+    /** weeds, ferns, tufts and stones where they would grow, and nothing stands */
+    private _undergrow() {
+        const m = this._meadow!, half = m.size / 2, {sand, coast} = this.land.like, u = this.undergrowth ??= new Undergrowth(() => rock(this.table))
+        const free = (x: number, z: number) => this.land.surface(x, z)[1] > 0.75 && !(sand > 0 && Math.hypot(x - SAND_AT[0], z - SAND_AT[1]) < sand + 1.5) && this._turfAt(x, z) && this._stood.every(({of, about: [a, b, far]}) => Math.abs(x - a) > far + 1 || Math.abs(z - b) > far + 1 || of(x, z) < -0.3)
+        u.set(coast || this.land.relief ? [] : growing(m, (x, z) => m.wood[Math.round(z + half) * m.n + Math.round(x + half)], free), (x, z) => this.land.height(x, z))
+        this.grass.root.add(u.root)
+    }
+    /** long grass against what stands there now */
+    private _edges() { if (!this._meadow) return; edged(this._meadow, this._stood); this.grass.uniforms.meadowMap.value.needsUpdate = true; this._undergrow() }
 
     /** what stands on its sand, where there is sand now, and dry */
     private _stands() {
@@ -354,6 +388,9 @@ export class Field {
 
     /** sand is there, no path, and no water near */
     private _dryAt(x: number, z: number) { const [i, j] = this.state.rect(x, z, x, z), k = j * this.state.n + i, d = this.state.data; return this.land.sand[k] > 0.3 && d[k * 4 + 2] < 60 && d[k * 4] < 190 }
+
+    /** grass, no sand, no way, not at the water */
+    private _turfAt(x: number, z: number) { const [i, j] = this.state.rect(x, z, x, z), k = j * this.state.n + i, d = this.state.data; return !(this.land.sand[k] > 0.2) && d[k * 4 + 2] < 60 && d[k * 4] < 235 }
 
     /** Cells changed by hand */
     change(cells: Parameters<Land['change']>[0]) {
@@ -480,6 +517,7 @@ export class Field {
         }
         const m = this._v.viewer.renderManager
         const cam = this._v.viewer.scene.mainCamera, /* (as many blades as a plain screen shows: on a sharp one they would be thinner than one sees) */ plain = m.renderSize.y * Math.min(m.renderScale, 1), blades = this.grass.update(cam, plain)
+        if (this.undergrowth?.update(cam as any, Math.min(1, plain / 800))) { this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
         if (this.crops?.update(cam, plain, this.ground.lowest, this.ground.range)) this._v.viewer.setDirty()
         if (this.grains.update(cam, plain, this.ground.lowest, this.ground.range) || blades) this._v.viewer.setDirty()
     }

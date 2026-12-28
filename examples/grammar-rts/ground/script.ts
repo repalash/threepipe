@@ -211,7 +211,9 @@ async function init() {
             ducks.add(o, big ? 2 : 1.4)
         }
     }
-    const cleared = () => { letGo(); for (const s of sites) s.it.dispose(); sites.length = 0; stand.clear(); field.stand([]); plant() }
+    /** the meadow knows of its trees */
+    const known = () => field.wooded(wood.children.map(o => [o.position.x, o.position.z, 1.4] as [number, number, number]))
+    const cleared = () => { letGo(); for (const s of sites) s.it.dispose(); sites.length = 0; stand.clear(); field.stand([]); plant(); known() }
 
     // a terrace while it is drawn: four posts and the ropes between them, as high as it will be
     const marks = new Marks(paint('Marking wood', {kind: KIND.painted, clean: '#e8c894'}), paint('Marking rope', {kind: KIND.painted, clean: '#fff6e0'})), posts = marks.root
@@ -291,6 +293,7 @@ async function init() {
     addEventListener('pointercancel', end)
     say('')
     plant()
+    known()
     show()
     viewer.setDirty()
     ;(window as any).__ground = {viewer, controls, field, table, held, sites, ducks, puffs}

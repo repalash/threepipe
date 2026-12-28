@@ -4,6 +4,9 @@ What Palash asked for after playing 0.3.35 (2026-12-28): the grass looks good fr
 and plants, built up from the library we have; and one landscape with desert in one place, forest in another, sea in another, as true to
 nature as the cliffs are, which water has shaped.
 
+**Decided by Palash (2026-12-28):** true shapes and species in our own bright, painted light, no photo surfaces; one map of about 600 m a side with
+all lands on it; first the meadow, then the trees, then the land as a whole. The wind stays quiet.
+
 ## What we have
 | | |
 |---|---|
@@ -34,7 +37,7 @@ What makes it look alike from far is that it is one thing everywhere. What the p
 | far | large fields of another tone: dry ridges, lush hollows, meadow by the wood. They follow the ground (wet, steep, shade), not a noise |
 
 ## Order
-1. **The meadow**: the three distances above. It is what one sees most, and what looks weakest.
+1. **The meadow**: the three distances above. It is what one sees most, and what looks weakest. (In: `field/meadow.ts`, `field/undergrowth.ts`; its sliders are on *Field*. It costs under 1 ms a frame.)
 2. **The plants**: about 30 species for the start, their greens matched, light ones for far away; woods that grow as woods do.
 3. **The land comes about**: steps 1 to 4 for the whole map, still one number. The towns' starts stay fair.
 4. **Land after land**: forest and mountains, then coast and sea, then desert, each finished before the next.
