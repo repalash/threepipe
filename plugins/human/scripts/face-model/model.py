@@ -1,6 +1,6 @@
 # 5: packs the model for the browser into FACE_WORK/model
 from shape import *
-from expr import expression,closed,lids,corners,even,lining,hairline
+from expr import expression,closed,lids,corners,even,lining,hairline,like_other_eye
 import os
 z_=np.load(S+'sliders.npz'); O=S+'model/'; os.makedirs(O,exist_ok=True); info={}
 MODES=100
@@ -29,7 +29,7 @@ def under(P):
     d,_=cKDTree(sh58).query(P,k=1); u=smooth(-P[:,1],.135,.165)*(1-smooth(d,.02,.04)); inner=P-np.array([0,-.2,-.02]); inner[:,1]*=.6; inner/=np.linalg.norm(inner,axis=1,keepdims=True); return P-inner*(u*.012)[:,None]
 bases={}
 for a in (24,58,90):
-    P=load(f'data{a}','position').reshape(-1,3).astype(float); P=under(P*(1-wS)+P58*wS); e=[np.array(v['merkez']) for v in meta(f'data{a}')['eyes'].values()]; P=corners(P,F,UN,e) if a==24 else P; bases[a]=(P,e)
+    P=load(f'data{a}','position').reshape(-1,3).astype(float); P=under(P*(1-wS)+P58*wS); e=[np.array(v['merkez']) for v in meta(f'data{a}')['eyes'].values()]; P=corners(P,F,UN,e) if a==24 else P; before=P; P=like_other_eye(P,F,UN,e) if a==24 else P; shift=P-before if a==24 else shift; bases[a]=(P,e)
 q16(bases[24][0],'position'); info['eyeRadius']=.0116; info['ages']=[24,58,90]; info['eyes']={str(a):[x.tolist() for x in bases[a][1]] for a in bases}
 for a in (58,90): i16(bases[a][0]-bases[24][0],f'age{a}'); print('age',a,'moves mm mean',np.linalg.norm(bases[a][0]-bases[24][0],axis=1).mean()*1e3)
 P=bases[24][0]; e=bases[24][1]
@@ -50,7 +50,8 @@ u8=lambda a,nme: np.round(np.clip(a,0,1)*255).astype(np.uint8).tofile(O+nme+'.bi
 ms=lambda m: np.clip(load('data24','mask_'+m),0,1); u8(nk,'neck'); u8(hairline(ms('sac'),P),'scalp'); u8(np.max([ms('biyik'),ms('cenesakal')],0),'goatee'); u8(np.max([ms('biyik'),ms('cenesakal'),ms('yanaksakal'),ms('boyunsakal')*.8,ms('favori')],0),'beard')
 np.clip(np.round(load('data24','thickness')*1e6),0,65535).astype(np.uint16).tofile(O+'thickness.bin'); F.astype(np.uint32).tofile(O+'index.bin'); UN.astype(np.uint32).tofile(O+'unique.bin'); np.round(uv*65535).astype(np.uint16).tofile(O+'uv.bin'); q16(sh58,'shirt')
 # brows and lashes
-kind=load('data24','hair_kind',np.uint8); cnt=load('data24','hair_count',np.uint8); kp=np.isin(kind,[2,3,4]); ow=np.repeat(np.arange(len(cnt)),cnt); pts=load('data24','hair_points').reshape(-1,3).astype(float); q16(pts[kp[ow]],'hair_points'); np.round(load('data24','hair_taper')[kp[ow]]*255).astype(np.uint8).tofile(O+'hair_taper.bin'); cnt[kp].tofile(O+'hair_count.bin'); kind[kp].tofile(O+'hair_kind.bin'); load('data24','hair_triangle',np.uint32)[kp].tofile(O+'hair_triangle.bin'); rad=load('data24','hair_radius')*np.where(kind==2,.8,1); np.round(rad[kp]*1e8).astype(np.uint16).tofile(O+'hair_radius.bin')
+kind=load('data24','hair_kind',np.uint8); cnt=load('data24','hair_count',np.uint8); kp=np.isin(kind,[2,3,4]); ow=np.repeat(np.arange(len(cnt)),cnt); pts=load('data24','hair_points').reshape(-1,3).astype(float); pts=pts+shift[F[load('data24','hair_triangle',np.uint32)]].mean(1)[ow]; # brows go with the skin
+q16(pts[kp[ow]],'hair_points'); np.round(load('data24','hair_taper')[kp[ow]]*255).astype(np.uint8).tofile(O+'hair_taper.bin'); cnt[kp].tofile(O+'hair_count.bin'); kind[kp].tofile(O+'hair_kind.bin'); load('data24','hair_triangle',np.uint32)[kp].tofile(O+'hair_triangle.bin'); rad=load('data24','hair_radius')*np.where(kind==2,.8,1); np.round(rad[kp]*1e8).astype(np.uint16).tofile(O+'hair_radius.bin')
 R=load('data24','region',np.uint8); reg=M24['regions']; at=lambda n: R==reg.index(n)
 places={'nose':P24[at('burunucu')].mean(0),'chin':P24[at('cene')].mean(0),'forehead':P24[at('alin')].mean(0),'mouth':P24[at('dudak')&(P24[:,2]>.07)].mean(0)}
 for n_,r_ in (('cheek','elmacik'),('ear','kulak')):

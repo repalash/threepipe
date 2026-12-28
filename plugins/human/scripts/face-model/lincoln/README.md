@@ -28,7 +28,7 @@ one of 1860 for cheeks and jaw.
 | | Distance |
 |---|---|
 | Two other prints of real photos from the same sitting | 0.26, 0.28 |
-| The page, from the same camera | 0.50 |
+| The page, from the same camera | 0.49 |
 | Without the surface of the casts, only the 100 numbers | 0.58 |
 | The average head, with his hair, beard and skin | 0.68 |
 | Other people of the face maker and the demo | 0.63 to 0.83 |

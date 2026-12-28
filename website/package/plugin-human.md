@@ -33,7 +33,7 @@ import {AreaLightShadowPlugin, EyePlugin, Face, FaceModel, HairPlugin, randomFac
 
 const viewer = new ThreeViewer({canvas, msaa: true, rgbm: false, plugins: [new ProgressivePlugin(64), AreaLightShadowPlugin, HairPlugin, EyePlugin, SkinPlugin]})
 
-const model = await FaceModel.Load('https://files.threepipe.org/a/29e64c5fa293d4a1/')
+const model = await FaceModel.Load('https://files.threepipe.org/a/461268b51370e7c5/')
 const face = await Face.Create(model, viewer.renderManager.webglRenderer, randomFace(7))
 viewer.scene.addObject(face.object)
 

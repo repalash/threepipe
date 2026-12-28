@@ -68,3 +68,19 @@ def corners(P,F,un,eyes,times=14):
         c=np.array(c); x=(Q[:,0]-c[0])*np.sign(c[0]); w=(smooth(x,.0055,.0085)*smooth(-x,-.0165,-.0135)*smooth(-np.abs(Q[:,1]-c[1]),-.0075,-.005)*(Q[:,2]>c[2]-.004)*own)[:,None]
         for _ in range(times): Q=Q+w*.6*(W@Q-Q)
     return Q[un]
+
+def like_other_eye(P,F,un,eyes):
+    """The young head has a hump between the lid and the brow of the left eye that the right one does not have, and all faces
+    would get it. That place takes the shape of the other side, mirrored. eyes: left, right"""
+    import scipy.sparse as sp; from scipy.sparse.linalg import splu
+    L_,R_=[np.array(e) for e in eyes]; flip=np.array([-1.,1,1]); rng=np.random.default_rng(0); f=un[F]; n=len(P); own=np.arange(n)==un
+    A=sp.csr_matrix((np.ones(6*len(f)),(np.r_[f[:,0],f[:,1],f[:,2],f[:,1],f[:,2],f[:,0]],np.r_[f[:,1],f[:,2],f[:,0],f[:,0],f[:,1],f[:,2]])),(n,n)); A.data[:]=1; Lp=sp.diags(np.asarray(A.sum(1)).ravel())-A
+    # dense points of the skin around the right eye, mirrored
+    N=normals(P,f); a,b,c=P[f[:,0]],P[f[:,1]],P[f[:,2]]; k=np.flatnonzero(np.linalg.norm((a+b+c)/3-R_,axis=1)<.062); ar=np.linalg.norm(np.cross(b-a,c-a),axis=1)[k]; t=k[rng.choice(len(k),900000,p=ar/ar.sum())]; q,s_=np.sqrt(rng.random(len(t))),rng.random(len(t)); bc=np.stack([1-q,q*(1-s_),q*s_],1)
+    Q=((P[f[t]]*bc[...,None]).sum(1)-R_)*flip+L_; QN=(N[f[t]]*bc[...,None]).sum(1)*flip; QN/=np.linalg.norm(QN,axis=1,keepdims=True); tr=cKDTree(Q)
+    v=P-L_; r=np.linalg.norm(v,axis=1); w=smooth(r,.0142,.0180)*(1-smooth(r,.034,.047))*smooth(v[:,1],.002,.010)*smooth(v[:,2],-.010,.0)*smooth(v[:,0],-.016,-.004); zone=np.flatnonzero(own&(r<.055)); sel=zone[w[zone]>.001]; cur=P[un].copy()
+    for reach in (.007,.004,.002):
+        Nc=normals(cur,f); Nc[own]=even(Nc,f,un,15)[own]; Nc/=np.maximum(np.linalg.norm(Nc,axis=1,keepdims=True),1e-12)
+        d,i=tr.query(cur[sel],k=60,workers=-1); off=Q[i]-cur[sel][:,None]; al=(off*Nc[sel][:,None]).sum(2); side=np.linalg.norm(off-al[...,None]*Nc[sel][:,None],axis=2); g_=np.exp(-.5*(side/.0010)**2)*((QN[i]*Nc[sel][:,None]).sum(2)>.5)*(np.abs(al)<reach); m=g_.sum(1); h=np.zeros(n); cf=np.zeros(n); h[sel]=(g_*al).sum(1)/np.maximum(m,1e-9); cf[sel]=smooth(m,.3,3.)
+        M=(sp.diags(cf[zone]*3.)+Lp[zone][:,zone]*4.+sp.eye(len(zone))*1e-4).tocsc(); x=np.zeros(n); x[zone]=splu(M).solve(cf[zone]*3.*h[zone]); cur=cur+Nc*(x*w)[:,None]
+    D=even(cur-P[un],f,un,25); print('left eye like the right one: moved mm, most',(np.linalg.norm(D[own],axis=1).max()*1e3).round(2)); return P+D[un]
