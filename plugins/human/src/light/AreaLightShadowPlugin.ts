@@ -93,9 +93,10 @@ export class ViewTurns {
         const views = new Set<number>(), total = this._turns.length
         amount = Math.min(total, Math.max(1, amount))
         while (views.size < amount && !this.complete) {
-            // the group with the smallest share of its views
-            let group = 0, first = 0
-            for (let i = 1; i < this.have.length; i++) if (this.have[i] * this._counts[group] < this.have[group] * this._counts[i]) group = i
+            // of the groups that miss some, the one with the smallest share of its views. A light without shadows has no views
+            const missing = [...this._counts.keys()].filter(i => this.have[i] < this._counts[i])
+            const group = missing.reduce((a, b) => this.have[b] * this._counts[a] < this.have[a] * this._counts[b] ? b : a)
+            let first = 0
             for (let i = 0; i < group; i++) first += this._counts[i]
             views.add(first + this.have[group]++)
         }

@@ -150,6 +150,12 @@ describe('samples of the area light shadows', () => {
         expect(t.complete).toBe(true)
         expect(Array.from({length: 10}, (_, i) => t.of(i))).toEqual(new Array(10).fill(1))
         expect([...t.next(1)]).toEqual([0])
+        // a light without shadows stays without views, also as the first one
+        t.start([0, 3, 4], [0, 1, 1])
+        expect([...t.next(3)].sort()).toEqual([1, 4, 5])
+        t.next(9)
+        expect(t.have).toEqual([0, 3, 4])
+        expect(t.complete).toBe(true)
     })
 
     it('are spread over the light also when there are only the first few of them', () => {

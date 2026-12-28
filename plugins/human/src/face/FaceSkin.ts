@@ -180,6 +180,8 @@ export class FaceSkin {
             this._chart.material = this._material(kind, true)
             renderer.render(this._scene, this._camera)
         }
+        // for what keeps something made from them, like the light in the skin
+        for (const job of jobs) this.targets[job.name].texture.version++
         renderer.setRenderTarget(last, face, mip)
         renderer.autoClear = autoClear
         renderer.xr.enabled = xr

@@ -123,7 +123,7 @@ describe('SkinPlugin settings', () => {
 
 describe('when the light on the skin is drawn again', () => {
     const setup = () => {
-        const scene = new Scene(), light = new DirectionalLight(0xffffff, 2), material = new MeshPhysicalMaterial()
+        const scene = new Scene(), light = new DirectionalLight(0xffffff, 2), material = new MeshPhysicalMaterial({normalMap: new Texture()})
         const mesh = new Mesh(new PlaneGeometry(1, 1), material)
         light.position.set(1, 2, 3)
         scene.add(light, mesh)
@@ -155,6 +155,10 @@ describe('when the light on the skin is drawn again', () => {
         ['an expression changes', s => {s.mesh.morphTargetInfluences = [0.5]}],
         ['the colour of the skin changes', s => s.material.color.set(0x884422)],
         ['the normal map changes', s => {s.material.normalMap = new Texture()}],
+        ['the normal map is moved', s => s.material.normalMap!.offset.setX(0.2)],
+        ['the normal map is repeated', s => s.material.normalMap!.repeat.set(2, 2)],
+        ['the normal map is turned', s => {s.material.normalMap!.rotation = 1}],
+        ['the normal map is drawn again', s => {s.material.normalMap!.version++}],
     ])('is when %s', (_, change) => {
         const s = setup(), a = s.state()
         change(s)
