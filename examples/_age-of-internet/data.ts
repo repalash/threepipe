@@ -33,7 +33,7 @@ type Table<K extends string, T> = Record<K, T>
 /** What somebody is doing, as far as their body is concerned */
 export type State = 'awake' | 'carrying' | 'resting' | 'asleep'
 /** What something does for everybody in a company */
-export interface Team {/** so many pieces of scrap they carry at a time */ carries?: number, /** they walk so many times as fast */ walks?: number, /** their stand is seen from so many times as far */ sees?: number, /** how good their cable is: with two cables in a house, people take the better one */ line?: number, /** everybody hears of them, once */ tells?: boolean}
+export interface Team {/** so many times as much they carry at a time */ carries?: number, /** they walk so many times as fast */ walks?: number, /** their stand is seen from so many times as far */ sees?: number, /** how good their cable is: with two cables in a house, people take the better one */ line?: number, /** everybody hears of them, once */ tells?: boolean}
 /** What can be said of a resource, or of a whole type of them */
 export interface Traits {
     color?: string
@@ -69,6 +69,8 @@ export interface Traits {
     from?: number
     /** What it is good for, in a sentence */
     says?: string
+    /** What it takes beside cash */
+    takes?: Stuff
 }
 /**
  * Types of resources: groups, `in` other groups, or at the top. A thing or a type can be in several: `in: ['food', 'goods']`.
@@ -76,7 +78,7 @@ export interface Traits {
  * something nearer says otherwise, and of two that are as near the first one counts. A flow or a rule may ask for a type
  * (any food) as well as for a thing (apples)
  */
-export type TypeId = 'money' | 'food' | 'goods' | 'computers' | 'desktops' | 'crafts' | 'treats' | 'computerParts' | 'improvements' | 'person'
+export type TypeId = 'money' | 'food' | 'goods' | 'computers' | 'desktops' | 'crafts' | 'treats' | 'scrap' | 'improvements' | 'person'
 export type Groups = TypeId | TypeId[]
 export const TYPES: Table<TypeId, Traits & {name: string, in?: Groups}> = {
     money: {name: 'Money', color: '#ffcf1a'},
@@ -89,14 +91,19 @@ export const TYPES: Table<TypeId, Traits & {name: string, in?: Groups}> = {
     crafts: {name: 'Crafts', in: 'goods', price: 12},
     // bought and enjoyed on the spot
     treats: {name: 'Treats', in: 'goods', color: '#d8567a', price: 5},
-    computerParts: {name: 'Computer parts', in: 'goods', color: '#8a5a33'},
+    // what people throw away, and everything is built from
+    scrap: {name: 'Scrap', in: 'goods', color: '#8a5a33'},
     // bought once by who runs a company, and good for all who work there
     improvements: {name: 'Improvements', color: '#8a5aa8', personal: true},
     // what every person has a level of: it is part of them
     person: {name: 'Person', color: '#4f9a4a', personal: true},
 }
+/** What can be gathered, in the order in which it is shown */
+export const STUFF = ['metal', 'wires', 'chips'] as const
+export type StuffId = typeof STUFF[number]
+export type Stuff = Partial<Record<StuffId, number>>
 /** The things themselves: these are what people own, hold and put down */
-export type ResourceId = 'cash' | 'apples' | 'computer' | 'desktop' | 'book' | 'ticket' | 'cake' | 'puzzles' | 'map' | 'scrap' | 'cable' | 'shoes' | 'cart' | 'sign' | 'bikes' | 'posters' | 'fastCable' | 'fed' | 'energy'
+export type ResourceId = 'cash' | 'apples' | 'computer' | 'desktop' | 'book' | 'ticket' | 'cake' | 'puzzles' | 'map' | StuffId | 'cable' | 'shoes' | 'cart' | 'sign' | 'bikes' | 'posters' | 'fastCable' | 'fed' | 'energy'
 export const RESOURCES: Table<ResourceId, Traits & {name: string, in: Groups, /** one of it, in a sentence */ one: string}> = {
     // the item, and the level of money that somebody has
     cash: {name: 'Cash', in: ['money', 'person'], one: 'cash', level: 'Money level'},
@@ -108,15 +115,19 @@ export const RESOURCES: Table<ResourceId, Traits & {name: string, in: Groups, /*
     book: {name: 'Book', in: 'crafts', one: 'a book'},
     puzzles: {name: 'Chess puzzles', in: 'crafts', one: 'chess puzzles', price: 8},
     map: {name: 'Star map', in: 'crafts', one: 'a star map', price: 14},
-    // old radios, washing machines, telephones: anything that somebody threw away. It looks different, and is worth the same
-    scrap: {name: 'Scrap', in: 'computerParts', one: 'a piece of scrap'},
+    // from washing machines, fans and typewriters
+    metal: {name: 'Metal', in: 'scrap', one: 'a piece of metal', color: '#8fa3ad'},
+    // from radios, telephones and record players
+    wires: {name: 'Wires', in: 'scrap', one: 'a coil of wire', color: '#d9793a'},
+    // from old computers, televisions and games. What is broken gives them back
+    chips: {name: 'Chips', in: 'scrap', one: 'a chip', color: '#1f7a4e'},
     cable: {name: 'Cable', in: 'goods', one: 'a roll of cable', color: '#33434d'},
     shoes: {name: 'Good shoes', in: 'improvements', one: 'good shoes', price: 60, team: {walks: 1.25}, says: 'All of you walk faster.'},
-    cart: {name: 'Handcart', in: 'improvements', one: 'a handcart', price: 80, team: {carries: 2}, says: 'Collectors bring two pieces of scrap at a time.'},
-    sign: {name: 'Bigger sign', in: 'improvements', one: 'a bigger sign', price: 50, team: {sees: 2.2}, says: 'People see your stand from much further away.'},
-    bikes: {name: 'Bicycles', in: 'improvements', one: 'bicycles', price: 140, from: 1, team: {walks: 1.4}, says: 'All of you get everywhere much faster.'},
+    cart: {name: 'Handcart', in: 'improvements', one: 'a handcart', price: 80, takes: {metal: 3}, team: {carries: 2}, says: 'Collectors bring twice as much at a time.'},
+    sign: {name: 'Bigger sign', in: 'improvements', one: 'a bigger sign', price: 50, takes: {metal: 2}, team: {sees: 2.2}, says: 'People see your stand from much further away.'},
+    bikes: {name: 'Bicycles', in: 'improvements', one: 'bicycles', price: 140, takes: {metal: 6}, from: 1, team: {walks: 1.4}, says: 'All of you get everywhere much faster.'},
     posters: {name: 'Posters', in: 'improvements', one: 'posters', price: 120, from: 1, team: {tells: true}, says: 'Everybody hears of your stand, wherever they live.'},
-    fastCable: {name: 'Faster cable', in: 'improvements', one: 'faster cable', price: 250, from: 2, team: {line: 1}, says: 'Where two cables come into a house, people choose yours.'},
+    fastCable: {name: 'Faster cable', in: 'improvements', one: 'faster cable', price: 250, takes: {wires: 9}, from: 2, team: {line: 1}, says: 'Where two cables come into a house, people choose yours.'},
     // two meals a day keep it up. Who is hungry works slowly
     fed: {name: 'Food level', in: 'person', one: 'food level', level: 'Food level', most: 100, color: '#c9772b', perHour: -2.5, speedAt: [[0, 0.5], [40, 1]], low: 40},
     // work takes it too. Two days without sleep use up all of it, and who is tired walks slowly
@@ -131,13 +142,16 @@ export type Needs = Partial<Record<What, number>>
 
 // ── places ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-export type PlaceId = 'heap' | 'parts' | 'done' | 'cables'
+export type PlaceId = 'heap' | StuffId | 'done' | 'cables'
 /** Somewhere that things lie, one in each of its spots */
 export interface Place {name: string, room: number, start?: Amounts}
 export const PLACES: Table<PlaceId, Place> = {
-    heap: {name: 'Scrap heaps', room: 400, start: {scrap: 400}},
-    // both on the floor of the office: what comes in at the back, and what is ready to go out at the front
-    parts: {name: 'Office, at the back', room: 16, start: {scrap: 8}},
+    // each of them has mostly one kind: see PLAN
+    heap: {name: 'Scrap heaps', room: 1200},
+    // in the office: what comes in at the back, each kind beside the other, and what is ready to go out at the front
+    metal: {name: 'Office, at the back on the left', room: 12, start: {metal: 9}},
+    wires: {name: 'Office, at the back in the middle', room: 12, start: {wires: 6}},
+    chips: {name: 'Office, at the back on the right', room: 12, start: {chips: 6}},
     done: {name: 'Office, at the front', room: 12, start: {computer: 4}},
     cables: {name: 'Office, at the left', room: 4},
 }
@@ -150,12 +164,12 @@ const step = (name: string, seconds: number) => ({name, ticks: Math.round(second
 /** What people do at their table: how long one takes, and how much energy */
 const craft = (does: string, gives: Amounts, seconds: number, energy: number, most = 4): Flow => ({does, takes: {energy}, gives, steps: [step(does, seconds)], most})
 export const FLOWS = {
-    // one piece of scrap is one computer
-    build: {does: 'Builds a computer', takes: {computerParts: 1}, gives: {computer: 1}, steps: [step('apart', 3), step('board', 2.2), step('power', 2.2), step('screen', 2.2), step('case', 2.2), step('on', 1.6)]} as Flow,
+    // some of each
+    build: {does: 'Builds a computer', takes: {metal: 1, wires: 1, chips: 1}, gives: {computer: 1}, steps: [step('sort', 1.5), step('board', 2.2), step('power', 2.2), step('screen', 2.2), step('case', 2.2), step('on', 1.6)]} as Flow,
     // from its age on they make these, and no more of the old ones
-    desktop: {does: 'Builds a desktop', takes: {computerParts: 2}, gives: {desktop: 1}, steps: [step('open', 3.5), step('put in', 3.5), step('mouse', 3.5), step('try', 2.5)], age: 1, instead: 'build'} as Flow,
+    desktop: {does: 'Builds a desktop', takes: {metal: 1, wires: 1, chips: 2}, gives: {desktop: 1}, steps: [step('open', 3.5), step('put in', 3.5), step('mouse', 3.5), step('try', 2.5)], age: 1, instead: 'build'} as Flow,
     // out of the copper in it
-    wire: {does: 'Makes cable', takes: {computerParts: 1}, gives: {cable: 1}, steps: [step('open', 3), step('pull', 3), step('roll', 3)], age: 2} as Flow,
+    wire: {does: 'Makes cable', takes: {wires: 2}, gives: {cable: 1}, steps: [step('open', 3), step('pull', 3), step('roll', 3)], age: 2} as Flow,
     // so many pieces of the way with one roll: from pole to pole along the paths, from your office to where people live
     connect: {does: 'Puts up poles and cable', takes: {}, gives: {}, steps: [step('pole', 1.5), step('cable', 1.5)], age: 2} as Flow,
     raise: {does: 'Puts up a stand', takes: {}, gives: {}, steps: ['legs', 'top', 'posts', 'board', 'letters'].map(o => step(o, 1.2))} as Flow,
@@ -168,7 +182,7 @@ export const FLOWS = {
     eat: {does: 'Eats', takes: {food: 1}, gives: {fed: 50}, steps: [step('eat', 2.5)], even: true} as Flow,
 }
 export type FlowId = keyof typeof FLOWS
-/** What a computer is made of, in the order it goes in. All of it was in the scrap */
+/** What a computer is made of, in the order it goes in. All of it is made from the scrap */
 export const PIECES = ['board', 'power', 'screen', 'case'] as const
 
 /** How long other things take (ticks) */
@@ -182,10 +196,10 @@ export type Job = 'fetch' | 'build' | 'desktop' | 'wire' | 'connect' | 'raise' |
 export interface Role {name: string, does: Job[], says: string, /** from which age on */ age?: number}
 export type RoleId = 'collector' | 'builder' | 'seller' | 'layer'
 export const ROLES: Table<RoleId, Role> = {
-    collector: {name: 'Collector', does: ['fetch'], says: 'Brings scrap from a heap to an office.'},
-    builder: {name: 'Builder', does: ['desktop', 'build'], says: 'Makes computers from scrap.'},
+    collector: {name: 'Collector', does: ['fetch'], says: 'Brings metal, wires and chips from the scrap heaps to an office.'},
+    builder: {name: 'Builder', does: ['desktop', 'build'], says: 'Makes computers from metal, wires and chips.'},
     seller: {name: 'Seller', does: ['raise', 'stock', 'tend'], says: 'Brings computers to a stand, and sells them there.'},
-    layer: {name: 'Cable layer', does: ['connect', 'wire'], says: 'Makes cable from scrap, and connects homes with it.', age: 2},
+    layer: {name: 'Cable layer', does: ['connect', 'wire'], says: 'Makes cable from wires, and connects homes with it.', age: 2},
 }
 /** Who works there from the start. How many there can be is up to the tables, and one of those is yours */
 export const WORKERS = {start: ['collector', 'builder', 'builder', 'seller'] as RoleId[]}
@@ -194,20 +208,24 @@ export const WORKERS = {start: ['collector', 'builder', 'builder', 'seller'] as 
  * An office has `room` times what PLACES says, and a stand has so many `shelves`, and with a higher sign it is `seen` from so many times as far
  */
 export const SIZES = {
-    stand: [{name: 'Stand', price: 0, shelves: 4, seen: 1}, {name: 'Big stand', price: 80, shelves: 8, seen: 1.5}, {name: 'Shop', price: 160, shelves: 12, seen: 2}],
-    office: [{name: 'Office', price: 0, tables: 8, room: 1}, {name: 'Big office', price: 200, tables: 12, room: 1.5}, {name: 'Headquarters', price: 300, tables: 16, room: 2}],
+    stand: [{name: 'Stand', price: 0, takes: {} as Stuff, shelves: 4, seen: 1}, {name: 'Big stand', price: 80, takes: {metal: 3} as Stuff, shelves: 8, seen: 1.5}, {name: 'Shop', price: 160, takes: {metal: 6} as Stuff, shelves: 12, seen: 2}],
+    office: [{name: 'Office', price: 0, takes: {} as Stuff, tables: 8, room: 1}, {name: 'Big office', price: 200, takes: {metal: 9} as Stuff, tables: 12, room: 1.5}, {name: 'Headquarters', price: 300, takes: {metal: 12} as Stuff, tables: 16, room: 2}],
 }
 /** What a company can buy, beside improvements and the next age. The cash goes to the people around */
 export type GoodId = 'worker' | 'stand' | 'office'
-export const GOODS: Table<GoodId, {name: string, price: number, says: string}> = {
+export const GOODS: Table<GoodId, {name: string, price: number, /** what it takes beside cash */ takes?: Stuff, says: string}> = {
     worker: {name: 'Worker', price: 50, says: 'A neighbour without work starts here, or somebody new moves to the area for it. You say what they shall be.'},
-    stand: {name: 'Stand', price: 100, says: 'You choose the place. Each stand needs a seller.'},
-    office: {name: 'Office', price: 300, says: 'You choose the place. It has tables for more workers, and room for more scrap and computers.'},
+    stand: {name: 'Stand', price: 100, takes: {metal: 3}, says: 'You choose the place. Each stand needs a seller.'},
+    office: {name: 'Office', price: 300, takes: {metal: 9}, says: 'You choose the place. It has tables for more workers, and room for more metal, wires, chips and computers.'},
 }
 /** So much cash people get each morning from elsewhere, for each computer that they want. Without it the companies end up with all of the cash, and nobody can buy anything */
 export const WAGE = 20
-/** So many pieces of scrap people throw on each scrap heap every night */
-export const THROWN = 16
+/** What is on a heap with some of everything, three pieces at a time: chips are rare there */
+export const MIXED: StuffId[] = ['metal', 'wires', 'metal', 'wires', 'metal', 'chips']
+/** So many pieces people throw on each scrap heap every night */
+export const THROWN = 30
+/** So many pieces of one kind a collector carries at a time */
+export const LOAD = 3
 
 // ── people ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -312,21 +330,22 @@ export const NAMES = ('Rosa Omar Kenji Ada Bela Carlo Dina Emil Fatma Goran Hana
  *
  * L is open ground of your own, Y your garage, O your office beside it, and W the house of those who work for you from the start: small letters are the lot
  * of the other company. H a house, B a block of flats, D a high one. The companies have the letters in FIRMS. P a garden with a pond, F one with flowers, M a
- * cinema, C a café, and what is in SIGHTS_THERE. T is a scrap heap. R is a river, and Q a river with a bridge. A dot is trees, and _ is open: there is room
+ * cinema, C a café, and what is in SIGHTS_THERE. T is a scrap heap with some of everything, I one with metal, V one with wires and J
+ * one with chips: they are where the companies are. R is a river, and Q a river with a bridge. A dot is trees, and _ is open: there is room
  * for an office
  */
 export const PLAN = [
     '__.P._RB1.3UR._..H',
     'LWL_._R2.F._R_._P_',
     'LYO.H.R._D.4R._.H_',
-    'LTL._KQ5C_M6QK_.T_',
+    'LTL._KQ5C_M6QK_.I_',
     '..F.C.R._Z._R.C.._',
-    '._.B._R7_S_8R__._B',
-    'H.__.TR._P_.R_....',
+    '._VB._R7_S_8R__._B',
+    'H.__.IRJ_P_.R_.V..',
     '.__H._RD_C_AR_lwl.',
     '_..M._QE_._KQ_lyo.',
     '.H._._R_._._RHltl_',
-    '._..__RX.N.TR..F.M',
+    '._..__RX.N.JR..F.M',
     'G.._._R_._._R._H._',
 ]
 /** Where people go for a walk, beside the gardens. One can see them from far away */
@@ -426,8 +445,8 @@ export const NPCS: NpcData[] = peopleOf(PLAN)
 export interface Age {name: string, /** to get there. The cash goes to the people around you */ costs: Amounts, /** what is new, in a sentence */ news: string, /** so much faster is all work in your office */ speeds?: number}
 export const AGES: Age[] = [
     {name: 'Garage Age', costs: {}, news: ''},
-    {name: 'Desktop Age', costs: {cash: 500}, news: 'Your builders make desktops now, each from two pieces of scrap. Everybody will want one, also those who have an old computer. And all work in your office goes twice as fast.', speeds: 2},
-    {name: 'Network Age', costs: {cash: 1400}, news: 'Now you can have cable layers, who connect homes. Select one and tap a home, and they go there first. Who has a desktop there is online, and pays you every morning. And work goes faster again.', speeds: 3},
+    {name: 'Desktop Age', costs: {cash: 500, chips: 6}, news: 'Your builders make desktops now, each with two chips. Everybody will want one, also those who have an old computer. And all work in your office goes twice as fast.', speeds: 2},
+    {name: 'Network Age', costs: {cash: 1400, chips: 12}, news: 'Now you can have cable layers, who connect homes. Select one and tap a home, and they go there first. Who has a desktop there is online, and pays you every morning. And work goes faster again.', speeds: 3},
 ]
 /** The first day is in this year, and each one after it so many years later: that way the ages come about when they really were */
 export const YEARS = {first: 1975, each: 4}

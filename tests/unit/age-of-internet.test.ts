@@ -3,12 +3,13 @@ import {describe, expect, it, vi} from 'vitest'
 // a small field: the big one is in age-of-internet-field.test.ts
 vi.mock('../../examples/_age-of-internet/data', async(load) => (await import('./age-of-internet-small')).small(await load()))
 import {
-    AGES, amount, BETTER, LIST, canPlace, costOf, count, craftOf, createGame, DAY, Doer, energyOf, fedOf, FIELD, findPath, FLOWS, Game, GameEvent, GARAGE, GARDENS, goodsOf, GOODS, HOMES, HOUR, hourOf, inStock, isLow, isOpen, isOutdated, NPCS, OFFICE, online, ONLINE, onPath, onStands, Order, OUT, owns, packs, Person, PLACES,
+    AGES, amount, STUFF, BETTER, LIST, canPlace, costOf, count, craftOf, createGame, DAY, Doer, energyOf, fedOf, FIELD, findPath, FLOWS, Game, GameEvent, GARAGE, GARDENS, goodsOf, GOODS, HOMES, HOUR, hourOf, inStock, isLow, isOpen, isOutdated, NPCS, OFFICE, online, ONLINE, onPath, onStands, Order, OUT, owns, packs, Person, PLACES,
     priceOf, ResourceId, RESOURCES, RoleId, ROUTE_OF, ROUTES, step, TABLE, TABLES, team, TICKS, tieOf, total, UP, waitsFor, waresOf, whyNot, WIRES, wishOf, within, Worker, SIZES, workSpeed,
 } from '../../examples/_age-of-internet/sim'
 
 const PRICE = priceOf('computers'), HERE = {x: 28000, y: 29500}, THERE = {x: 48000, y: 50000}
-const tvs = (g: Game) => count(g.places.parts, 'scrap')
+/** So much of each kind is in the office */
+const stock = (g: Game) => STUFF.map(k => count(g.places[k], k))
 const cash = (p: Person) => amount(p.has, 'money'), food = (p: Person) => amount(p.has, 'food'), give = (p: Person, what: ResourceId, n: number) => p.has[what] = n
 /** Cash from nowhere, that is counted */
 const earn = (g: Game, n: number) => {
@@ -55,32 +56,36 @@ function opened(n = 1): Game {
 }
 
 describe('Age of Internet: from a piece of scrap to cash', () => {
-    it('a collector brings scrap from the scrap heap, one by one, until the office is full', () => {
-        const g = createGame(), room = PLACES.parts.room
-        g.places.parts.fill(undefined)
-        g.net.scrap = -3
-        run(g, o => tvs(o) === room, [be('collector')])
+    it('a collector brings scrap from the scrap heap, a few at a time, until there is enough of each kind', () => {
+        const g = createGame(), {room} = PLACES.metal
+        for (const k of STUFF) {
+            g.places[k].fill(undefined)
+            g.net[k] = -3
+        }
+        run(g, o => stock(o).every(n => n === room), [be('collector')])
         live(g, 1)
-        expect([tvs(g), g.you.job, g.today.got, count(g.places.heap)]).toEqual([room, undefined, room, PLACES.heap.room - room])
-        expect(waitsFor(g, g.you)).toContain('full of scrap')
+        expect([stock(g), g.you.job, g.today.got, count(g.places.heap)]).toEqual([[room, room, room], undefined, 3 * room, PLACES.heap.room - 3 * room])
+        expect(waitsFor(g, g.you)).toContain('full of metal, wires and chips')
         expect(lost(g, createGame())).toEqual([])
     })
 
-    it('a builder makes one computer from each of them, step by step, and puts them with the others', () => {
+    it('a builder makes a computer from one of each, step by step, and puts them with the others', () => {
         const g = createGame()
         run(g, o => !!o.tables[0].work, [be('builder')])
-        expect([tvs(g), g.tables[0].work!.flow]).toEqual([2, 'build'])
+        expect([stock(g), g.tables[0].work!.flow]).toEqual([[2, 2, 2], 'build'])
         expect(run(g, o => inStock(o) === 1)).toContain('made')
         run(g, o => inStock(o) === 3)
         // on the same day: nobody keeps the last one in their hands
         expect(g.tick).toBeLessThan(5 * HOUR)
         live(g, 1)
         // no more scrap: then they wait, and one can read why
-        expect([tvs(g), inStock(g), g.you.job, g.today.made]).toEqual([0, 3, undefined, {computer: 3}])
+        expect([stock(g), inStock(g), g.you.job, g.today.made]).toEqual([[0, 0, 0], 3, undefined, {computer: 3}])
         expect(lost(g, createGame())).toEqual([])
-        g.places.parts[0] = 'scrap'
         g.places.done.fill(undefined)
-        expect(waitsFor(g, g.you)).toContain('not enough scrap')
+        g.places.metal[0] = 'metal'
+        expect(waitsFor(g, g.you)).toContain('not enough wires and chips')
+        g.places.wires[0] = 'wires'
+        g.places.chips[0] = 'chips'
         run(g, o => inStock(o) === 1)
     })
 
@@ -118,8 +123,8 @@ describe('Age of Internet: from a piece of scrap to cash', () => {
         const start = createGame()
         for (let after = 5; after < 14 * TICKS; after += 23) for (const [a, b] of [['collector', 'builder'], ['builder', 'collector'], ['seller', 'builder']] as RoleId[][]) {
             const g = createGame()
-            g.places.parts[0] = undefined
-            g.net.scrap = -1
+            g.places.metal[0] = undefined
+            g.net.metal = -1
             g.stands = [{...HERE, done: true, level: 0, shelf: Array.from({length: SIZES.stand[0].shelves}, () => undefined)}]
             g.places.done[0] = 'computer'
             g.net.computer = 1
@@ -274,18 +279,18 @@ describe('Age of Internet: what you can buy', () => {
         expect(total(g, 'cash')).toBe(all)
     })
 
-    it('in the next age builders make desktops, each from two scrap, and what nobody wants any more is taken apart', () => {
+    it('in the next age builders make desktops with two chips, and what nobody wants any more is taken apart: its chips are used again', () => {
         const g = createGame(), [n] = g.npcs
         expect(wishOf(g, n)!.what).toBe('computers')
         g.places.done[0] = 'computer'
         g.net.computer = 1
         earn(g, AGES[1].costs.cash!)
-        g.places.parts = ['scrap', undefined, undefined]
-        g.net.scrap = -2
+        g.places.chips.fill(undefined, 1)
+        g.net.chips = -2
         expect(step(g, [{type: 'buy', what: 'age'}, be('builder')]).events).toContain('age')
         expect([g.age, cash(g.you), costOf(g, 'age'), wishOf(g, n)!.what, isOutdated(g, 'computer')]).toEqual([1, 0, AGES[2].costs.cash, 'desktops', true])
         run(g, o => count(o.places.done, 'desktop') === 1)
-        expect([count(g.places.done, 'computer'), tvs(g), g.today.made]).toEqual([0, 0, {desktop: 1}])
+        expect([count(g.places.done, 'computer'), stock(g), g.today.made]).toEqual([0, [2, 2, 0], {desktop: 1}])
         expect(lost(g, createGame())).toEqual([])
         // whoever has an old one wants the new one, and is faster with it
         give(n, 'computer', 1)
@@ -486,7 +491,7 @@ describe('Age of Internet: the network', () => {
         }
     })
 
-    it('a cable layer makes cable from scrap and connects one home after the other, the nearest first', () => {
+    it('a cable layer makes cable from wires and connects one home after the other, the nearest first', () => {
         const g = network(), all = () => ROUTES.flatMap((_, i) => g.since[i] === undefined ? [] : [i])
         // not before that age
         g.age = 1
@@ -496,10 +501,10 @@ describe('Age of Internet: the network', () => {
         step(g, [be('layer')])
         for (let i = 0; i < 12 * DAY && !all().length; i++) {
             step(g)
-            const free = g.places.parts.indexOf(undefined)
+            const free = g.places.wires.slice(0, PLACES.wires.room).indexOf(undefined)
             if (free < 0) continue
-            g.places.parts[free] = 'scrap'
-            g.net.scrap = amount(g.net, 'scrap') + 1
+            g.places.wires[free] = 'wires'
+            g.net.wires = amount(g.net, 'wires') + 1
         }
         const [first] = all(), used = g.wires.filter(Boolean).length
         expect(ROUTES[first].wires.length).toBe(Math.min(...ROUTES.map(o => o.wires.length)))

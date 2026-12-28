@@ -5,7 +5,11 @@ export function small(all: any) {
         const trade = trades[i], t = TRADES[trade], l = LIVES[i * 3 % LIVES.length], turn = trades.slice(0, i).filter(k => k === trade).length
         return {...t, trade, name, house, building, floor, family, life: {...l, goes: t.goes ?? l.goes, out: t.turns ? [t.out[turn * 2]] : t.out ?? l.out}, place: t.runs ? plots('C')[0] : undefined, owns: {cash: 45 + i * 11 % 40, ...t.owns}}
     })
-    Object.assign(all.PLACES.parts, {room: 3, start: {scrap: 3}})
+    for (const k of all.STUFF) Object.assign(all.PLACES[k], {room: 3, start: {[k]: 3}})
+    // to buy something takes only cash here
+    for (const o of [...Object.values(all.GOODS), ...Object.values(all.RESOURCES)] as any[]) delete o.takes
+    for (const o of [...all.SIZES.stand, ...all.SIZES.office]) o.takes = {}
+    for (const o of all.AGES) delete o.costs.chips
     Object.assign(all.PLACES.done, {room: 3, start: {}})
     Object.assign(all.WORKERS, {start: []})
     // all of it is seen from the start

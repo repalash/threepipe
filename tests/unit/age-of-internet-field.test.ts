@@ -1,7 +1,10 @@
 import {describe, expect, it} from 'vitest'
 import {
-    amount, AT_BED, atTable, blocked, BRIDGES, BUILDINGS, canPlace, count, counter, craftOf, createGame, DAY, doorOf, EACH, eyes, FIELD, findPath, FIRMS, GARAGE, GARDENS, HAS_TABLE, HEAPS, HOMES, HOUR, isA, isFound, isLow,
-    knowsHeap, knowsPeople, LOT, MEADOWS, MID, NETS, newStand, NPCS, OFFICE, officesOf, online, PLACES, RESOURCES, ResourceId, RIVERS, ROUTE_OF, sees, SIGHTS, step, TABLES, total, waresOf, wishOf, within, WORKERS, baseOf, beside, freeIn, Game, officeOf, placesOf, seats, SIZES, tablesOf, team, waitsFor, whyNot,
+    amount, AT_BED, atTable, blocked, BRIDGES, BUILDINGS, canPlace, count, counter, craftOf, createGame, DAY, doorOf, EACH, eyes, FIELD, findPath,
+    FIRMS, GARAGE, GARDENS, HAS_TABLE, HEAPS, HOMES, HOUR, isA, isFound, isLow, knowsHeap, knowsPeople, LOT, MEADOWS, MID, NETS, newStand, NPCS, OFFICE,
+    officesOf, online, PLACES, RESOURCES, ResourceId, RIVERS, ROUTE_OF, sees, SIGHTS, step, TABLES, total, waresOf, wishOf, within, WORKERS, baseOf,
+    beside, freeIn, Game, officeOf, placesOf, seats, SIZES, tablesOf, team, waitsFor, whyNot, GOODS, PATHS, STUFF, StuffId, TICKS, kindAt, lacksFor,
+    stockOf, renewed,
 } from '../../examples/_age-of-internet/sim'
 
 describe('Age of Internet: the field with everybody', () => {
@@ -55,7 +58,7 @@ describe('Age of Internet: the field with everybody', () => {
     it('you start with four workers who have a role each and are at it, and with some things to go on with', () => {
         const g = createGame(1, 'alone')
         expect(g.workers.map(w => [w.table, w.x, w.y, w.role])).toEqual(WORKERS.start.map((k, i) => [i + 1, atTable(g, i + 1).x, atTable(g, i + 1).y, k]))
-        expect([count(g.places.parts, 'scrap'), count(g.places.done, 'computer'), amount(g.you.has, 'cash')]).toEqual([8, 4, 200])
+        expect([STUFF.map(k => stockOf(g, k)), count(g.places.done, 'computer'), amount(g.you.has, 'cash')]).toEqual([[9, 6, 6], 4, 200])
         // with one stand it runs by itself: in the first morning something is brought, made and sold
         step(g, [{type: 'buy', what: 'stand', x: 74120, y: 27776}])
         for (let i = 0; i < 5 * HOUR; i++) step(g)
@@ -69,20 +72,22 @@ describe('Age of Internet: the field with everybody', () => {
         g.age = 1
         g.you.has.cash = 9000
         step(g, [{type: 'buy', what: 'office', ...MEADOWS.find(p => canPlace(g, p.x, p.y, 'office'))!}])
-        g.places.parts.fill(undefined)
-        g.places.done.fill(undefined)
-        g.places.heap.fill(undefined)
+        for (const k of [...STUFF, 'done', 'heap'] as const) g.places[k].fill(undefined)
         return g
     }
-    const there = (g: Game, place: 'parts' | 'done', k: number) => placesOf(g, place, k).filter(i => g.places[place][i]).length
+    const there = (g: Game, place: StuffId | 'done', k: number) => placesOf(g, place, k).filter(i => g.places[place][i]).length
+
+    /** So many of each kind lie in this office */
+    const lie = (g: Game, k: number, metal: number, wires: number, chips: number) => Object.entries({metal, wires, chips}).forEach(([what, n]) => placesOf(g, what as StuffId, k).slice(0, n).forEach(i => g.places[what as StuffId][i] = what as StuffId))
+    const stuff = (g: Game, k: number) => STUFF.map(o => there(g, o, k))
 
     it('another office is on open ground: it has tables for more people and room for more things', () => {
         const g = createGame(1, 'alone'), at = MEADOWS.find(p => canPlace(g, p.x, p.y, 'office'))!
         expect([canPlace(g, OFFICE.x + 5000, OFFICE.y + 5000, 'office'), canPlace(g, HOMES[0].house.x, HOMES[0].house.y, 'office')]).toEqual([false, false])
         g.you.has.cash = 1000
-        const all = total(g, 'cash'), {tables} = SIZES.office[0], room = freeIn(g, 'parts').length
+        const all = total(g, 'cash'), {tables} = SIZES.office[0], room = freeIn(g, 'wires').length
         step(g, [{type: 'buy', what: 'office', ...at}])
-        expect([g.offices.length, seats(g), freeIn(g, 'parts').length, canPlace(g, at.x, at.y, 'office'), total(g, 'cash')]).toEqual([2, 2 * tables, room + PLACES.parts.room, false, all])
+        expect([g.offices.length, seats(g), freeIn(g, 'wires').length, canPlace(g, at.x, at.y, 'office'), total(g, 'cash')]).toEqual([2, 2 * tables, room + PLACES.wires.room, false, all])
         for (let i = 0; i < 4; i++) step(g, [{type: 'buy', what: 'worker'}])
         expect(officeOf(g.workers[7].table)).toBe(1)
     })
@@ -90,17 +95,17 @@ describe('Age of Internet: the field with everybody', () => {
     it('builders go to the office with enough scrap, and carry none from one to the other', () => {
         const g = twoOffices(), {walls} = officesOf(g)[1]
         for (const w of g.workers) w.role = 'builder'
-        // one here is not enough for a desktop, and four there are enough for two
-        g.places.parts[placesOf(g, 'parts', 0)[0]] = 'scrap'
-        placesOf(g, 'parts', 1).slice(0, 4).forEach(i => g.places.parts[i] = 'scrap')
+        // a chip is missing here, and there is enough for two
+        lie(g, 0, 5, 5, 1)
+        lie(g, 1, 2, 2, 4)
         for (let i = 0; i < DAY / 3; i++) {
             step(g)
             for (const w of g.workers) {
                 expect(walls.some(o => within(w, o))).toBe(false)
-                if (w.holds?.what === 'scrap') expect(within(w, officesOf(g)[1].office, 500)).toBe(true)
+                if (w.holds && isA(w.holds.what, 'scrap')) expect(within(w, officesOf(g)[1].office, 500)).toBe(true)
             }
         }
-        expect([there(g, 'parts', 0), there(g, 'parts', 1), there(g, 'done', 1), g.today.made.desktop]).toEqual([1, 0, 2, 2])
+        expect([stuff(g, 0), stuff(g, 1), there(g, 'done', 1), g.today.made.desktop]).toEqual([[5, 5, 1], [0, 0, 0], 2, 2])
         // nobody stands there with half of what it takes, and each has a table of their own
         expect(team(g).filter(u => u.holds).length).toBe(0)
         expect(new Set(team(g).map(u => u.table)).size).toBe(team(g).length)
@@ -110,7 +115,7 @@ describe('Age of Internet: the field with everybody', () => {
         const g = twoOffices()
         while (g.workers.length < 6) step(g, [{type: 'buy', what: 'worker'}])
         for (const w of g.workers) w.role = 'builder'
-        placesOf(g, 'parts', 0).forEach(i => g.places.parts[i] = 'scrap')
+        lie(g, 0, 12, 12, 12)
         const spots = placesOf(g, 'done', 0)
         spots.slice(3).forEach(i => g.places.done[i] = 'desktop')
         for (let i = 0; i < DAY / 3; i++) {
@@ -119,45 +124,99 @@ describe('Age of Internet: the field with everybody', () => {
         }
         // three more fit, and nobody holds a fourth one
         expect([there(g, 'done', 0), g.today.made.desktop, team(g).filter(u => u.holds).length]).toEqual([spots.length, 3, 0])
-        expect(waitsFor(g, g.workers[0])).toContain('scrap')
+        expect(waitsFor(g, g.workers[0])).toContain('not enough')
     }, 20000)
 
-    it('each office gets scrap: collectors bring it where there is little, from the heap beside it', () => {
+    it('each office gets some of each: collectors bring what there is little of, to where it is missing', () => {
         const g = twoOffices()
-        g.places.heap.fill('scrap')
+        g.places.heap.forEach((_, i) => g.places.heap[i] = kindAt(i))
         while (g.workers.length < 4) step(g, [{type: 'buy', what: 'worker'}])
         for (const w of g.workers) w.role = 'collector'
         for (let i = 0; i < DAY / 3; i++) step(g)
-        const [a, b] = [there(g, 'parts', 0), there(g, 'parts', 1)]
-        expect([a > 3, b > 3], `${a} and ${b}`).toEqual([true, true])
+        const all = [...stuff(g, 0), ...stuff(g, 1)]
+        expect(Math.min(...all), all.join()).toBeGreaterThan(2)
     }, 20000)
 
-    it('more builders than scrap: as many as can work do, the others say what is missing', () => {
+    it('more builders than metal, wires and chips: as many as can work do, the others say what is missing', () => {
         const g = twoOffices()
         while (g.workers.length < 9) step(g, [{type: 'buy', what: 'worker'}])
         for (const w of g.workers) w.role = 'builder'
-        placesOf(g, 'parts', 0).slice(0, 7).forEach(i => g.places.parts[i] = 'scrap')
+        lie(g, 0, 9, 9, 7)
         for (let i = 0; i < DAY / 3; i++) step(g)
-        expect([g.today.made.desktop, there(g, 'parts', 0) + there(g, 'parts', 1), team(g).filter(u => u.holds).length]).toEqual([3, 1, 0])
-        expect(waitsFor(g, g.workers[0])).toContain('not enough scrap')
+        expect([g.today.made.desktop, stuff(g, 0), team(g).filter(u => u.holds).length]).toEqual([3, [6, 6, 1], 0])
+        expect(waitsFor(g, g.workers[0])).toContain('not enough chips')
+    }, 20000)
+
+    it('what is missing for something that you buy is set aside, and it is there as soon as there is enough', () => {
+        const g = twoOffices(), cash = g.you.has.cash!, {price, takes} = GOODS.stand
+        for (const w of g.workers) w.role = 'builder'
+        lie(g, 0, 2, 9, 9)
+        // not enough for the stand: nothing is paid yet, and builders leave the metal
+        step(g, [{type: 'buy', what: 'stand', x: 74120, y: 27776}])
+        expect([g.saving?.what, lacksFor(g, 'stand'), g.stands.length, g.you.has.cash]).toEqual(['stand', {metal: takes!.metal! - 2}, 0, cash])
+        for (let i = 0; i < 2 * HOUR; i++) step(g)
+        expect([stockOf(g, 'metal'), g.today.made.desktop]).toEqual([2, undefined])
+        expect(waitsFor(g, g.workers[0])).toContain('set aside')
+        lie(g, 1, 3, 0, 0)
+        for (let i = 0; i < 2 * TICKS; i++) step(g)
+        expect([g.saving, g.stands.length, g.you.has.cash]).toEqual([undefined, 1, cash - price])
+        // what is left they use again
+        for (let i = 0; i < 3 * HOUR; i++) step(g)
+        expect(g.today.made.desktop).toBeGreaterThan(0)
+        // and one can change one's mind
+        g.places.metal.fill(undefined)
+        step(g, [{type: 'buy', what: 'office', at: 0}])
+        expect(g.saving?.what).toBe('office')
+        step(g, [{type: 'drop'}])
+        expect(g.saving).toBeUndefined()
+    }, 20000)
+
+    it('a saved game from before there were three kinds goes on: some of each for its scrap, and whoever was online still is', () => {
+        const g: any = createGame(1, 'alone'), {routes} = NETS[0], [a, b] = routes[3].wires
+        // as it was then: one place for all scrap, and other pieces of cable
+        g.places.parts = Array.from({length: 32}, (_, i) => i < 7 ? 'scrap' : undefined)
+        for (const k of STUFF) delete g.places[k]
+        for (const c of g.others) c.places.parts = Array.from({length: 32}, () => undefined)
+        g.places.heap.fill('scrap')
+        g.wires = [true, false]
+        g.since[3] = 100
+        g.workers[0].holds = {what: 'scrap', n: 1, from: 'heap'}
+        renewed(g)
+        expect([STUFF.map(k => stockOf(g, k)), g.places.parts, g.wires.length, g.wires[a], g.wires[b], g.workers[0].holds]).toEqual([[7, 7, 7], undefined, NETS[0].wires.length, true, true, undefined])
+        expect(count(g.places.heap, 'metal')).toBeGreaterThan(0)
+        for (let i = 0; i < 4 * HOUR; i++) step(g)
+        expect(g.today.made.computer).toBeGreaterThan(0)
+    }, 20000)
+
+    it('each heap has a path, and what is on it says its kind. A collector who is sent to one brings that', () => {
+        const g = createGame(1, 'alone'), w = g.workers[0], chips = HEAPS.findIndex(o => o.what === 'chips')
+        for (const o of HEAPS) expect(Math.min(...PATHS.flatMap(l => l.map(([x, y]) => Math.hypot(x - o.x - o.w / 2, y - o.y - o.h / 2)))), o.what).toBeLessThan(12000)
+        for (const k of STUFF) expect(HEAPS.filter(o => o.what === k).length, k).toBe(2)
+        g.seen.fill(true)
+        g.workers.forEach(o => o.role = undefined)
+        step(g, [{type: 'role', role: 'collector', who: w.id, at: chips}])
+        const had = stockOf(g, 'chips')
+        for (let i = 0; i < DAY / 3 && stockOf(g, 'chips') === had; i++) step(g)
+        expect([w.gets, stockOf(g, 'chips') > had]).toEqual(['chips', true])
     }, 20000)
 
     it('a stand and an office get bigger: they hold more, nothing in them moves, and at last it goes no further', () => {
         const g = twoOffices(), was = team(g).map(u => u.table)
         g.stands.push({...newStand(74120, 27776), done: true})
         g.stands[0].shelf[1] = 'desktop'
-        for (const [what, steps] of [['stand', SIZES.stand], ['office', SIZES.office]] as const) for (const {price} of steps.slice(1)) {
+        for (const [what, steps] of [['stand', SIZES.stand], ['office', SIZES.office]] as const) for (const {price, takes} of steps.slice(1)) {
             const before = g.you.has.cash!
+            lie(g, 0, takes.metal!, 0, 0)
             expect(whyNot(g, what, 0)).toBe('')
             step(g, [{type: 'buy', what, at: 0}])
-            expect(before - g.you.has.cash!).toBe(price)
+            expect([before - g.you.has.cash!, stockOf(g, 'metal')]).toEqual([price, 0])
         }
         expect([g.stands.length, g.stands[0].shelf.length, g.stands[0].shelf[1], g.offices.length]).toEqual([1, SIZES.stand[2].shelves, 'desktop', 2])
-        expect([seats(g), freeIn(g, 'parts').length, team(g).map(u => u.table)]).toEqual([SIZES.office[2].tables + SIZES.office[0].tables, PLACES.parts.room * 3, was])
+        expect([seats(g), freeIn(g, 'metal').length, team(g).map(u => u.table)]).toEqual([SIZES.office[2].tables + SIZES.office[0].tables, PLACES.metal.room * 3, was])
         for (const what of ['stand', 'office'] as const) expect(whyNot(g, what, 0)).toContain('not get any bigger')
         // with everything full one still gets to each table, and to each thing
-        for (const k of ['parts', 'done'] as const) placesOf(g, k, 0).forEach(i => g.places[k][i] = k === 'parts' ? 'scrap' : 'desktop')
-        for (const p of [...tablesOf(g, 0).map(i => atTable(g, i)), ...(['parts', 'done', 'cables'] as const).flatMap(k => placesOf(g, k, 0).map(i => beside(g, k, i)))]) {
+        for (const k of [...STUFF, 'done'] as const) placesOf(g, k, 0).forEach(i => g.places[k][i] = k === 'done' ? 'desktop' : k)
+        for (const p of [...tablesOf(g, 0).map(i => atTable(g, i)), ...([...STUFF, 'done', 'cables'] as const).flatMap(k => placesOf(g, k, 0).map(i => beside(g, k, i)))]) {
             const way = findPath(g, baseOf(g).bed, p), end = way[way.length - 1]
             expect(Math.hypot(end.x - p.x, end.y - p.y), `${p.x}, ${p.y}`).toBeLessThan(700)
         }
@@ -192,11 +251,11 @@ describe('Age of Internet: the field with everybody', () => {
     it('you say where they work: at which scrap heap, at which home first, and at which stand', () => {
         const g = createGame(1, 'alone'), [, w, , seller] = g.workers, n = (k: number) => count(g.places.heap.slice(k * EACH, (k + 1) * EACH)), home = HEAPS.length - 1, other = 0
         g.seen.fill(true)
-        g.places.parts.fill(undefined)
+        for (const k of STUFF) g.places[k].fill(undefined)
         g.workers.forEach(o => o.role = undefined)
         // not the nearest one
         step(g, [{type: 'role', role: 'collector', who: w.id, at: other}])
-        while (count(g.places.parts) < 1 && g.tick < DAY) step(g)
+        while (stockOf(g, 'scrap') < 1 && g.tick < DAY) step(g)
         expect([n(other) < EACH, n(home)]).toEqual([true, EACH])
         // when it is empty they go on at the nearest
         g.places.heap.fill(undefined, other * EACH, (other + 1) * EACH)

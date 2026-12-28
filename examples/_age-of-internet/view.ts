@@ -5,11 +5,11 @@ import {
 } from 'threepipe'
 import {
     ageGeometry, alongWire, appleGeometry, benchGeometry, bossOf, buildingGeometry, closedGeometry, coinsGeometry, crateGeometry, FLOOR, flowerGeometry, garageGeometry, garageLightGeometry, gardenGeometry, glowGeometry, heapGeometry, inYours, lampGeometry, lookOf, officeGeometry,
-    ARM, birdGeometry, bridgeGeometry, firmGeometry, HIP, sightGeometry, personParts, pieceGeometry, planksGeometry, Pose, puffGeometry, riverGeometry, SHOULDER, STAND_TOP, BOARD, wingGeometry, standGeometries, tableGeometry, thingGeometry, treeGeometry, tuftGeometry, COLORS, SCRAP, windowsGeometry, wireGeometry, workGeometry, YOU,
+    ARM, birdGeometry, bridgeGeometry, firmGeometry, HIP, sightGeometry, personParts, pieceGeometry, planksGeometry, Pose, puffGeometry, riverGeometry, SHOULDER, STAND_TOP, BOARD, wingGeometry, standGeometries, tableGeometry, thingGeometry, treeGeometry, tuftGeometry, COLORS, JUNK, windowsGeometry, wireGeometry, workGeometry, YOU,
 } from './models.js'
 import {
-    AGES, BASES, BRIDGES, CITY, craftOf, Desk, EACH, eyes, FIELD, FIRMS, FLOORED, FlowId, FLOWS, Game, GARDENS, HAS_TABLE, HEAPS, HOMES, hourOf, isConnected, isFound, isOpen, isResting, isSeen, lifeOf, lineOf, NETS, NPCS, officeAt, onPath, owns, packs, PATHS, Person, PIECES, MOST, officeOf, SIZES, Point, Rect,
-    ResourceId, RIVERS, ROW, SEEN, sees, SHELF, sides, SIGHTS, SQUARE, Stand, STAND, team, things, TradeId, trait, TREES, VIEW, waresOf, within,
+    AGES, BASES, BRIDGES, CITY, craftOf, Desk, EACH, eyes, FIELD, FIRMS, FLOORED, FlowId, FLOWS, Game, GARDENS, HAS_TABLE, HEAPS, HOMES, hourOf, isConnected, isFound, isOpen, isResting, isSeen, lifeOf, lineOf, NETS, NPCS, officeAt, onPath, owns, packs, PATHS, Person, PIECES, MOST, officeOf, SIZES, Point, Rect, ResourceId, RIVERS,
+    ROW, SEEN, sees, SHELF, sides, SIGHTS, SQUARE, Stand, STAND, team, things, TradeId, trait, TREES, VIEW, waresOf, within, STUFF, StuffId, LOAD, kindAt, InOffice,
 } from './sim.js'
 
 const mm = 0.001, GRASS = '#a7bd68'
@@ -29,13 +29,13 @@ interface Computer {all: Object3D, pieces: Mesh[], glow: Mesh}
 const PALE = '#ece8da'
 /** Somebody, with what they hold */
 /** A place for a thing: shows any resource */
-interface Spot {at: Object3D, things: Map<string, Object3D>, size: number, /** which piece of scrap that is, when there is one */ kind: number}
+interface Spot {at: Object3D, things: Map<string, Object3D>, size: number, /** something from a scrap heap: which of the things it can be */ kind?: number}
 interface Figure {all: Object3D, /** all of them but the shadow on the ground bends a little */ body: Object3D, arms: Mesh[], legs: Mesh[], bent: Mesh[], /** where their hands are now */ reach: Vector3[], /** how far into a step */ stride: number, hands: Spot, coins: Mesh, angle: number, from: Point, to: Point}
 
 /** Somebody of the houses, what they do it with, and the computer that takes its place */
 interface Shown {figure: Figure, table?: {thing: Mesh, computer: Computer, /** the better computer */ better: Spot, /** finished pieces beside the table */ goods: Mesh[], lamp: Object3D}}
 /** A table in the office: what is made there, and the computer that somebody keeps on it */
-interface Bench {all: Object3D, /** what is taken apart */ whole: Spot, lies: Spot[], loose: Mesh[], making: Computer, lamp: Object3D, /** when the newest piece went in: it drops into its place */ dropped: number, pieces: number}
+interface Bench {all: Object3D, lies: Spot[], loose: Mesh[], making: Computer, lamp: Object3D, /** when the newest piece went in: it drops into its place */ dropped: number, pieces: number}
 /** You, or somebody who works for you: their place in `npcs` */
 export type Mine = 'you' | number
 /** How fast hands move at the table: typing, thinking about a move, sums */
@@ -45,7 +45,7 @@ const HASTE: Partial<Record<TradeId, number>> = {writer: 13, puzzler: 1.1, mappe
 const piecesIn = (t: Desk) => t.ready === 'computer' ? PIECES.length : t.work?.flow === 'build' ? Math.max(0, t.work.step - 1) : 0
 
 /** An office, and what lies and stands in it */
-interface OfficeShown {root: Object3D, rect: Rect, benches: Bench[], cables: Spot[], heaped: Spot[], yard: Spot[]}
+interface OfficeShown {root: Object3D, rect: Rect, benches: Bench[], cables: Spot[], stuff: Record<StuffId, Spot[]>, yard: Spot[]}
 /** A stand, piece by piece. The last piece is what the sign says */
 interface StandShown {all: Object3D, level: number, parts: Mesh[], closed: Mesh, planks: Mesh, shelf: Spot[]}
 /** All that is drawn of a company */
@@ -225,18 +225,18 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
         const at = new Object3D()
         at.position.set(x, y, z)
         to.add(at)
-        return {at, things: new Map(), size, kind: this._kinds++ * 5 % SCRAP.length}
+        return {at, things: new Map(), size}
     }
 
-    private _kinds = 0
-    private _junk(kind: number) {
-        return this._shape('scrap' + kind, SCRAP[kind])
+    private _junk(what: StuffId, kind: number) {
+        const k = kind % JUNK[what].length
+        return this._shape('junk' + what + k, JUNK[what][k])
     }
     /** What lies in a spot, or is held: made when it is there for the first time */
     private _put(spot: Spot, what?: ResourceId) {
-        const key = what === 'scrap' ? what + spot.kind : what
+        const junk = spot.kind !== undefined && STUFF.includes(what as StuffId), key = junk ? what + ' ' + spot.kind : what
         if (what && key && !spot.things.has(key)) {
-            const o = what === 'computer' ? this._computer(spot.at).all : this._mesh(what === 'scrap' ? this._junk(spot.kind) : this._shape(what, () => thingGeometry(what, trait(what, 'color'))), spot.at)
+            const o = what === 'computer' ? this._computer(spot.at).all : this._mesh(junk ? this._junk(what as StuffId, spot.kind!) : this._shape(what, () => thingGeometry(what, trait(what, 'color'))), spot.at)
             o.scale.setScalar(spot.size)
             spot.things.set(key, o)
         }
@@ -247,7 +247,7 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
     private _stack(spots: Spot[], things_: (ResourceId | undefined)[], row: number) {
         spots.forEach((k, i) => {
             this._put(k, things_[i])
-            const below = things_[i] && i >= row ? things_[i - row] : undefined, under = below === 'scrap' ? below + spots[i - row].kind : below, o = under && spots[i - row].things.get(under)
+            const under = things_[i] && i >= row ? things_[i - row] : undefined, o = under && spots[i - row].things.get(under)
             if (i >= row) k.at.position.y = FLOOR + 0.13 + (o ? this._height(under!, o) : 0)
         })
     }
@@ -273,7 +273,7 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
         })
         const f: Figure = {
             all, body, arms: two('arm', SHOULDER, body), legs: two('leg', HIP, all), bent: two('bent', [HIP[0], 0.55, 0], all), reach: [new Vector3(-0.58, 1.12, 0.12), new Vector3(0.58, 1.12, 0.12)], stride: 0,
-            hands: {at: hands, things: new Map(), size: 1 / TALL, kind: 0}, coins: this._mesh(this._shape('coins', coinsGeometry), hands), angle: 0, from: {x: 0, y: 0}, to: {x: 0, y: 0},
+            hands: {at: hands, things: new Map(), size: 1 / TALL}, coins: this._mesh(this._shape('coins', coinsGeometry), hands), angle: 0, from: {x: 0, y: 0}, to: {x: 0, y: 0},
         }
         f.coins.position.y = 0.2
         return f
@@ -313,8 +313,9 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
         f.body.rotation.z = moves ? Math.sin(f.stride) * 0.035 : 0
         f.all.position.set(x * mm, this._sides.some(o => o.offices.some(({rect}) => within({x, y}, rect))) ? FLOOR : BRIDGES.some(o => within({x, y}, o)) ? 0.07 : 0, y * mm)
         f.all.rotation.set(0, f.angle, 0)
-        // each time something else
-        if (holds !== 'scrap') f.hands.kind = Math.floor(Math.random() * SCRAP.length)
+        // from a scrap heap each time something else
+        if (u.holds?.from !== 'heap') f.hands.kind = undefined
+        else f.hands.kind ??= Math.floor(Math.random() * 12)
         this._put(f.hands, holds)
     }
     private _way = new Vector3()
@@ -467,8 +468,8 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
             heap.position.set((o.x + o.w / 2) * mm, 0, (o.y + o.h / 2) * mm)
             this._root.add(this._at(heap, o))
             this._mesh(this._shape('heap', heapGeometry), heap)
-            return Array.from({length: EACH}, (_, i) => {
-                const [x, z, y] = lies[i % lies.length], m = this._mesh(this._junk((i * 5 + k * 3) % SCRAP.length), heap), turn = (i * 2.4 + k) % 6.28, lean = y ? Math.sin(i * 3 + k) * 0.2 : 0
+            return Array.from({length: EACH / LOAD}, (_, i) => {
+                const [x, z, y] = lies[i % lies.length], m = this._mesh(this._junk(kindAt(k * EACH + i * LOAD), i * 5 + k), heap), turn = (i * 2.4 + k) % 6.28, lean = y ? Math.sin(i * 3 + k) * 0.2 : 0
                 m.position.set(x, y + 0.06, z)
                 m.rotation.set(lean, turn, lean)
                 return m
@@ -593,7 +594,7 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
     }
     /** An office: a floor, and a table for everybody */
     private _office(side: number, corner: Point): OfficeShown {
-        const {office, tables, parts, done, cables} = officeAt(corner), root = new Object3D(), at = (o: Object3D, p: Point, y = 0) => o.position.set(p.x * mm, y, p.y * mm)
+        const {office, tables, done, cables, ...lie} = officeAt(corner), root = new Object3D(), at = (o: Object3D, p: Point, y = 0) => o.position.set(p.x * mm, y, p.y * mm)
         const spots = (all: Point[], y: number, size = 1) => all.map(p => this._spot(root, p.x * mm, y, p.y * mm, size))
         this._root.add(root)
         at(this._mesh(this._shape('office' + side, () => officeGeometry(side)), root), office)
@@ -611,7 +612,7 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
             over.position.y = 0.1
             bulb.position.set(-1.08, BENCH_TOP, -0.32)
             return {
-                all: bench, whole: this._spot(top, 0, 0, 0), lies: [-0.4, 0.4].map(x => this._spot(top, x, 0, 0, 0.7)), making: this._computer(top), lamp, dropped: -9, pieces: 0,
+                all: bench, lies: [-0.7, 0, 0.7].map(x => this._spot(top, x, 0, 0, 0.6)), making: this._computer(top), lamp, dropped: -9, pieces: 0,
                 // the pieces wait at both ends until they go in
                 loose: PIECES.map((p, i) => {
                     const m = this._mesh(this._shape(p, () => pieceGeometry(p)), top)
@@ -621,7 +622,7 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
                 }),
             }
         })
-        return {root, rect: office, benches, cables: spots(cables, FLOOR, 1.1), heaped: spots(parts, FLOOR + 0.13), yard: spots(done, FLOOR + 0.13)}
+        return {root, rect: office, benches, cables: spots(cables, FLOOR, 1.1), stuff: {metal: spots(lie.metal, FLOOR + 0.13), wires: spots(lie.wires, FLOOR + 0.13), chips: spots(lie.chips, FLOOR + 0.13)}, yard: spots(done, FLOOR + 0.13)}
     }
     private _stand(side: number, level: number): StandShown {
         const all = new Object3D(), planks = this._mesh(this._shape('planks', planksGeometry), all)
@@ -878,7 +879,7 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
             this._put(better, best)
         })
 
-        this._scrap.forEach((m, i) => m.visible = !!g.places.heap[i])
+        this._scrap.forEach((m, i) => m.visible = !!g.places.heap[i * LOAD])
         this._ringAge = Math.min(1, this._ringAge + dt * 2)
         this._ring.visible = this._ringAge < 1
         this._ring.scale.setScalar(0.35 + this._ringAge * 0.5)
@@ -960,25 +961,21 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
         o.light.visible = dark && !c.over
         o.ages.forEach((m, i) => m.visible = i > 0 && i <= c.age)
         const crew = team(c)
-        o.offices.forEach(({root, rect, heaped, yard, cables}, n) => {
+        o.offices.forEach(({root, rect, stuff, yard, cables}, n) => {
             root.visible = n < c.offices.length && (!n ? found : mine || isFound(g, rect))
             if (!root.visible) return
-            const part_ = (k: 'parts' | 'done' | 'cables') => c.places[k].slice(n * MOST[k], (n + 1) * MOST[k])
-            this._stack(heaped, part_('parts'), ROW.parts)
+            const part_ = (k: InOffice) => c.places[k].slice(n * MOST[k], (n + 1) * MOST[k])
+            for (const k of STUFF) this._stack(stuff[k], part_(k), ROW[k])
             this._stack(yard, part_('done'), ROW.done)
             this._stack(cables, part_('cables'), ROW.cables)
         })
-        // on each table: something that is taken apart, its pieces, and the computer they become
-        o.offices.flatMap(p => p.benches).slice(0, c.tables.length).forEach(({all, whole, lies, loose, making, lamp, dropped}, k) => {
+        // on each table: what it is made from, its pieces, and the computer they become
+        o.offices.flatMap(p => p.benches).slice(0, c.tables.length).forEach(({all, lies, loose, making, lamp, dropped}, k) => {
             const t = c.tables[k], {work: w, ready} = t, old = w?.flow === 'build', apart = old && w!.step === 0, pieces = piecesIn(t), who = crew.find(p => p.table === k), rests = (Object.entries(t.lies) as [ResourceId, number][]).flatMap(([what, n]) => Array.from({length: n}, () => what))
             all.visible = k % MOST.tables < SIZES.office[c.offices[officeOf(k)].level].tables
-            if (!apart) whole.kind = Math.floor(Math.random() * SCRAP.length)
-            this._put(whole, apart ? 'scrap' : undefined)
             // goods that wait there for the others
-            const joins = w?.flow === 'desktop' ? w.step < 2 ? ['scrap', 'scrap'].slice(w.step) : ['desktop'] : ready && ready !== 'computer' ? [ready] : rests
+            const joins = apart ? [...STUFF] : w?.flow === 'desktop' ? w.step < 2 ? [...STUFF].slice(w.step) : ['desktop'] : ready && ready !== 'computer' ? [ready] : rests
             lies.forEach((p, i) => this._put(p, joins[i] as ResourceId | undefined))
-            // it shakes a little as somebody takes it apart
-            whole.at.rotation.z = who?.busy && apart ? Math.sin(now * 26) * 0.03 * Math.min(1, w!.done / 28) : 0
             loose.forEach((m, i) => m.visible = old && !apart && i >= pieces)
             making.pieces.forEach((m, i) => {
                 m.visible = i < pieces

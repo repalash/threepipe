@@ -1,6 +1,6 @@
 /** Runs the tables of `data.ts`: types, who has what, work, meals, trade. It knows no flow by its name, and of the resources only that one pays with money and has a body */
 import {Amounts, FlowId, FLOWS, HOUR, Job, KindId, PEOPLE, Needs, PlaceId, PLACES, ResourceId, RESOURCES, RoleId, SIZES, START, State, DAY, ErrandId, Traits, TypeId, TYPES, What} from './data.js'
-import type {LevelId} from './data.js'
+import type {LevelId, StuffId} from './data.js'
 import type {Point} from './map.js'
 
 /** Work that somebody has begun: which step, and how far in it (ticks at normal speed). It stays when they walk away */
@@ -29,8 +29,9 @@ export interface Doer extends Person {
     job?: Job
     /** The stand that they sell at, a place in `stands` */
     at?: number
-    /** The office that a collector brings scrap to */
+    /** The office that a collector brings something to, and what */
     office?: number
+    gets?: StuffId
     /** The place that they were told to work at first: a scrap heap in HEAPS, or a building in ROUTES */
     first?: number
     /** Stands there, and it is open */
@@ -132,6 +133,8 @@ export interface Company {
     stands: Stand[]
     /** Each office: the first is beside the garage */
     offices: OfficeAt[]
+    /** What they want to buy as soon as all that it takes is there: nobody uses that up */
+    saving?: {what: string, at?: number, x?: number, y?: number}
     /** Which age it is, a place in AGES */
     age: number
     /** Which pieces of the cable are there */
@@ -176,12 +179,12 @@ export function sides(g: Game): Game[] {
         // the scrap heaps are for all
         o.places.heap = g.places.heap
         const look = (from: object, keys: readonly string[]) => Object.fromEntries(keys.map(k => [k, {enumerable: true, get: () => (from as any)[k], set: (v: unknown) => (from as any)[k] = v}]))
-        return Object.defineProperties({}, {...look(o, ['side', 'you', 'workers', 'places', 'tables', 'over', 'sold', 'earned', 'deals', 'today', 'stands', 'offices', 'age', 'wires', 'since', 'won', 'bill', 'seen', 'events']), ...look(g, SHARED)}) as Game
+        return Object.defineProperties({}, {...look(o, ['side', 'you', 'workers', 'places', 'tables', 'over', 'sold', 'earned', 'deals', 'today', 'stands', 'offices', 'age', 'wires', 'since', 'won', 'bill', 'seen', 'events', 'saving']), ...look(g, SHARED)}) as Game
     })
     for (const o of all) SIDES.set(o, all)
     return all
 }
-export type GameEvent = 'told' | 'better' | 'age' | 'online' | 'bill' | 'won' | 'made' | 'empty' | 'sees' | 'hired' | 'sold' | 'stand'
+export type GameEvent = 'told' | 'better' | 'age' | 'online' | 'bill' | 'won' | 'made' | 'empty' | 'sees' | 'hired' | 'sold' | 'stand' | 'saves' | 'drops'
 
 // ── the time ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -260,7 +263,7 @@ export const count = (spots: Spots, what?: What) => spots.filter(o => o && (!wha
 export const roomAt = (place: PlaceId, level: number) => Math.round(PLACES[place].room * SIZES.office[level].room)
 const BIGGEST = SIZES.office.length - 1
 /** Every office has places in `places` and `tables` for as many as in the biggest one, so that nothing moves when it grows */
-export const MOST = {tables: SIZES.office[BIGGEST].tables, parts: roomAt('parts', BIGGEST), done: roomAt('done', BIGGEST), cables: roomAt('cables', BIGGEST)}
+export const MOST = {tables: SIZES.office[BIGGEST].tables, metal: roomAt('metal', BIGGEST), wires: roomAt('wires', BIGGEST), chips: roomAt('chips', BIGGEST), done: roomAt('done', BIGGEST), cables: roomAt('cables', BIGGEST)}
 export type InOffice = Exclude<PlaceId, 'heap'>
 /** The places in `places` that an office has now */
 const spotsOf = remembered((key: string) => {

@@ -1,5 +1,5 @@
 /** Where things are, and finding the way. Places are whole millimetres */
-import {BUILDINGS, FIRMS, NPCS, PLACES, PlaceId, PLAN, PLOT, plots, SightId, SIGHTS_THERE, SIZES, VIEW} from './data.js'
+import {BUILDINGS, FIRMS, MIXED, NPCS, PLACES, PlaceId, PLAN, PLOT, plots, SightId, SIGHTS_THERE, SIZES, STUFF, StuffId, VIEW} from './data.js'
 import {Game, MOST, officeOf, sides} from './engine.js'
 
 export const MM = 1000
@@ -27,13 +27,15 @@ export interface Office {
     walls: Rect[]
     /** The middle of each table */
     tables: Point[]
-    /** Where things lie on its floor: scrap along the back wall, finished computers at the front, and cable at the left */
-    parts: Point[]
+    /** Where things lie on its floor: metal, wires and chips along the back wall, finished computers at the front, and cable at the left */
+    metal: Point[]
+    wires: Point[]
+    chips: Point[]
     done: Point[]
     cables: Point[]
 }
 /** So many stand side by side in the office; the others are on top of them */
-export const ROW = {parts: 8, done: 6, cables: 4}
+export const ROW = {metal: 3, wires: 3, chips: 3, done: 6, cables: 4}
 /** How big each office is */
 export const FLOORED = {w: 17 * MM, h: 13.5 * MM}
 const OFFICES = new Map<string, Office>()
@@ -45,7 +47,7 @@ export function officeAt({x, y}: Point): Office {
         office, walls: [{x, y, w: office.w, h: 200}, {x, y, w: 200, h: 7500}],
         // four in a row. The first two rows are far apart, so that there is room for two more when the office grows
         tables: Array.from({length: MOST.tables}, (_, i) => ({x: x + 2700 + i % 4 * 3900, y: y + [5000, 8900, 6950, 3050][i >> 2]})),
-        parts: Array.from({length: MOST.parts}, (_, i) => ({x: x + 1700 + i % ROW.parts * 1500, y: y + 1100})),
+        ...Object.fromEntries(STUFF.map((k, n) => [k, Array.from({length: MOST[k]}, (_, i) => ({x: x + 1500 + (n * 3 + i % ROW[k]) * 1700 + n * 150, y: y + 1100}))])) as Pick<Office, StuffId>,
         done: Array.from({length: MOST.done}, (_, i) => ({x: x + 3000 + i % ROW.done * 2100, y: y + office.h - 2100})),
         cables: Array.from({length: MOST.cables}, (_, i) => ({x: x + 1000, y: y + 8700 + i % ROW.cables * 1050})),
     })
@@ -75,7 +77,7 @@ export const BASES: Base[] = HOMES_.map((home, side) => {
 })
 export const baseOf = (g: {side?: number}) => BASES[g.side ?? 0]
 /** Yours */
-export const [{garage: GARAGE, lot: LOT, door: DOOR, mid: MID, bed: AT_BED, office: OFFICE, tables: TABLES, parts: IN, done: OUT}] = BASES
+export const [{garage: GARAGE, lot: LOT, door: DOOR, mid: MID, bed: AT_BED, office: OFFICE, tables: TABLES, done: OUT}] = BASES
 /** All offices of a company, and where each table is */
 export const officesOf = (g: Pick<Game, 'offices'>) => g.offices.map(officeAt)
 const tableOf = (g: Pick<Game, 'offices'>, i: number): Point => officeAt(g.offices[officeOf(i)]).tables[i % MOST.tables]
@@ -204,7 +206,7 @@ export const PATHS: [number, number][][] = (() => {
         if (way.length) add(way)
     })
     // every place: where the way to it begins, and its plot
-    const places = [...new Map(NPCS.map(({house}, i) => [house.col + ',' + house.row, {x: doorOf(HOMES[i]).x, y: doorOf(HOMES[i]).y + 300, ...house}])).values(), ...plots('PFMCT' + Object.values(SIGHTS_THERE).map(({letter}) => letter).join('')).map(p => {
+    const places = [...new Map(NPCS.map(({house}, i) => [house.col + ',' + house.row, {x: doorOf(HOMES[i]).x, y: doorOf(HOMES[i]).y + 300, ...house}])).values(), ...plots('PFMCTIVJ' + Object.values(SIGHTS_THERE).map(({letter}) => letter).join('')).map(p => {
         const c = cornerOf(p)
         return {...p, x: c.x + PLOT.w / 2 * MM, y: c.y + (p.what === 'T' ? 11 : p.what === 'C' ? 14.5 : 'PFM'.includes(p.what) ? 12.5 : 16) * MM}
     })].sort((a, b) => Math.abs(a.col - first.col) + Math.abs(a.row - first.row) - Math.abs(b.col - first.col) - Math.abs(b.row - first.row))
@@ -233,15 +235,17 @@ export const TREES: (Point & {size: number})[] = plots('.').flatMap(p => {
     const o = cornerOf(p), k = p.row * PLAN[0].length + p.col
     return Array.from({length: 3 + k % 4}, (_, i) => ({x: Math.round(o.x + (3 + (i * 37 + k * 13) % 15) * MM), y: Math.round(o.y + (3 + (i * 23 + k * 7) % 12) * MM), size: 0.85 + (i * 5 + k) % 7 / 12}))
 })
-/** The scrap heaps: people throw away there what they do not need. The nearest is the last one, and is used up first */
-export const HEAPS: Rect[] = plots('T').map(p => {
+/** The scrap heaps: people throw away there what they do not need. What it is mostly, or some of everything. The nearest is the last one */
+export const HEAPS: (Rect & {what?: StuffId})[] = plots('TIVJ').map(p => {
     const o = cornerOf(p)
-    return {x: o.x + 8800, y: o.y + 6500, w: 3400, h: 2600}
+    return {x: o.x + 8800, y: o.y + 6500, w: 3400, h: 2600, what: ({I: 'metal', V: 'wires', J: 'chips'} as Record<string, StuffId>)[p.what]}
 }).sort((a, b) => Math.hypot(b.x - MID.x, b.y - MID.y) - Math.hypot(a.x - MID.x, a.y - MID.y))
 /** The same for each company, the nearest first: places in HEAPS */
 export const HEAPS_OF = BASES.map(({mid}) => HEAPS.map((_, i) => i).sort((a, b) => Math.hypot(HEAPS[a].x - mid.x, HEAPS[a].y - mid.y) - Math.hypot(HEAPS[b].x - mid.x, HEAPS[b].y - mid.y)))
 /** So many pieces fit on each */
 export const EACH = PLACES.heap.room / HEAPS.length
+/** What people throw onto this spot of the heaps */
+export const kindAt = (i: number): StuffId => HEAPS[Math.floor(i / EACH)].what ?? MIXED[Math.floor(i % EACH / 3) % MIXED.length]
 /** The stand where things are for sale: a table with a sign over it. Its middle is where you want it */
 export const STAND = {w: 4300, h: 1000}
 /** Its places for what is for sale, from its middle */
@@ -317,14 +321,26 @@ const FIXED = cellsIn([...SOLID, ...[[0, 0, 1, 0], [0, 1, 1, 0], [0, 0, 0, 1], [
 /** What comes and goes is in the way: scrap, computers, stands and offices. For who does not work there only what is bigger */
 interface Moved {key: string, near: Uint8Array, busy: Uint8Array, stops: (p: Point) => boolean}
 const MOVED: Partial<Record<'all' | 'big', Moved>> = {}
+/** The pallets that something lies on: a number for each in all offices of a company. How much of it is there does not matter for who walks around it */
+function pallets(c: Pick<Game, 'places'>): Record<StuffId | 'done', number[]> {
+    const out = {} as Record<StuffId | 'done', number[]>
+    for (const k of [...STUFF, 'done'] as const) {
+        const all = c.places[k], full: number[] = out[k] = []
+        for (let office = 0; office < all.length; office += MOST[k]) for (let col = 0; col < ROW[k]; col++) for (let i = office + col; i < office + MOST[k]; i += ROW[k]) if (all[i]) {
+            full.push(office + col)
+            break
+        }
+    }
+    return out
+}
 /** Kept for as long as nothing of it changes */
 function movedIn(g: Game, all = true): Moved {
-    const name = all ? 'all' : 'big', key = sides(g).map(c => c.offices.map(o => o.x + ' ' + o.y + ' ' + o.level) + c.stands.map(o => o.work || o.done ? o.x + ' ' + o.y : '').join() + (all ? [c.places.parts, c.places.done].map(k => k.map(o => o ? 1 : 0).join('')).join() : '')).join('|'), last = MOVED[name]
+    const name = all ? 'all' : 'big', key = sides(g).map(c => c.offices.map(o => o.x + ' ' + o.y + ' ' + o.level) + c.stands.map(o => o.work || o.done ? o.x + ' ' + o.y : '').join() + (all ? Object.values(pallets(c)).join('/') : '')).join('|'), last = MOVED[name]
     if (last?.key === key) return last
     const spots: Point[] = [], rects: Rect[] = []
     for (const c of sides(g)) {
         // so wide that there is no way between them and the wall behind them
-        if (all) for (const k of ['parts', 'done'] as const) c.places[k].forEach((o, i) => o && spots.push(spotOf(c, k, i)))
+        if (all) for (const [k, full] of Object.entries(pallets(c))) for (const i of full) spots.push(spotOf(c, k as StuffId, i))
         // the first office, as it is at the start, is part of the field
         rects.push(...c.stands.filter(o => o.work || o.done).map(standRect), ...officesOf(c).flatMap((o, k) => [...k ? o.walls : [], ...o.tables.slice(k ? 0 : SIZES.office[0].tables, SIZES.office[c.offices[k].level].tables).map(tableRect)]))
     }

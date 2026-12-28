@@ -1,28 +1,53 @@
 /**
- * What people do. The whole game is one chain: somebody brings scrap from a heap to an office, somebody makes it into a
+ * What people do. The whole game is one chain: somebody brings metal, wires and chips from the scrap heaps to an office, somebody makes them into a
  * computer, and somebody sells it at a stand. The cash buys more people, more stands and better things. A company is given three kinds of orders:
  * what somebody is, where somebody goes, and what to buy. Everybody else lives by a plan of their day, and buys a computer when they see one.
  *
  * No 3D in here. What there is, is in the tables of `data.ts`; `engine.ts` runs them; `map.ts` is where it all stands. The
  * same orders give the same game on every machine: time is ticks (20 a second), places are whole millimetres.
  */
-import {AGES, COMPANIES, DAY, ErrandId, FIRMS, FlowId, FLOWS, GOODS, GoodId, HOUR, Job, LevelId, Life, LIST, NEWCOMERS, NPCS, ONLINE, phaseAt, PlaceId, ResourceId, RoleId, ROLES, SIZES, START, State, THROWN, TICKS, TIME, UP, VIEW, WAGE, What, Wish, WISHES, WORKERS, YEARS} from './data.js'
+import {AGES, COMPANIES, DAY, ErrandId, FIRMS, FlowId, FLOWS, GOODS, GoodId, HOUR, Job, LevelId, Life, LIST, LOAD, NEWCOMERS, NPCS, ONLINE, phaseAt, PlaceId, ResourceId, RoleId, ROLES, SIZES, START, State, Stuff, STUFF, StuffId, THROWN, TICKS, TIME, UP, VIEW, WAGE, What, Wish, WISHES, WORKERS, YEARS} from './data.js'
 import {
-    add, age, amount, begin, clock, Company, count, Desk, Doer, Doing, freeIn, Game, Goal, InOffice, hourOf, isSpent, lay, made, missing, newPerson, newStand, newToday, morePlaces, newPlaces, Npc, OfficeAt, officeOf, packs, pay, Person, pocket, isA, isLow, placesOf, priceOf, rowFor, seats, sides, Stand, tablesOf, Tie, trade, things, trait, use, walkSpeed,
+    add, age, amount, begin, clock, Company, count, Desk, Doer, Doing, freeIn, Game, Goal, InOffice, hourOf, isSpent, lay, made, missing, newPerson, newStand, newToday, morePlaces, MOST, newPlaces, Npc, OfficeAt, officeOf, packs, pay, Person, pocket, roomAt, isA, isLow, placesOf, priceOf, rowFor, seats, sides, Stand, tablesOf, Tie, trade, things, trait, use, walkSpeed,
     Work, work, Worker,
 } from './engine.js'
 import {
-    atTable, BASES, baseOf, beside, blocked, canPlace, counter, doorOf, EACH, FIELD, findPath, firstSeen, inOffice, isConnected, isFound, landOf, lookAround, within, Garden, GARDENS, HEAPS, HEAPS_OF, HOMES, MM, netOf, NETS, Point, officesOf, ROUTE_OF, SHELF, SIGHT, SIGHTS, spotOf, STAND, FLOORED,
+    atTable, BASES, baseOf, beside, blocked, canPlace, counter, doorOf, EACH, FIELD, findPath, firstSeen, inOffice, isConnected, kindAt, isFound, landOf, lookAround, within, Garden, GARDENS, HEAPS, HEAPS_OF, HOMES, MM, netOf, NETS, Point, officesOf, ROUTE_OF, SHELF, SIGHT, SIGHTS, spotOf, STAND, FLOORED,
 } from './map.js'
 
 export * from './data.js'
 export * from './engine.js'
 export * from './map.js'
 
+/** A saved game from before there were metal, wires and chips: its scrap is some of each now */
+export function renewed(g: any): Game {
+    if (!g.places.parts) return g
+    for (const c of [g, ...g.others] as any[]) {
+        const {parts} = c.places, size = parts.length / c.offices.length
+        for (const k of STUFF) c.places[k] = c.offices.flatMap((_: any, o: number) => {
+            const n = Math.min(roomAt(k, c.offices[o].level), parts.slice(o * size, (o + 1) * size).filter(Boolean).length)
+            return Array.from({length: MOST[k]}, (_v, i) => i < n ? k : undefined)
+        })
+        delete c.places.parts
+        for (const u of [c.you, ...c.workers]) {
+            if (u.holds?.what === 'scrap') delete u.holds
+            if (u.role === 'collector') delete u.first
+        }
+        for (const t of c.tables) if (t.lies.scrap) t.lies = {}
+        // there are more paths since then, and so other pieces of cable: whoever was connected still is
+        const {wires, routes} = NETS[c.side]
+        c.wires = wires.map(() => false)
+        c.since.forEach((then: number | null | undefined, i: number) => (then ?? undefined) !== undefined && routes[i].wires.forEach(k => c.wires[k] = true))
+        for (const u of [c.you, ...c.workers]) delete u.wire
+    }
+    g.places.heap = Array.from({length: HEAPS.length * EACH}, (_, i) => kindAt(i))
+    return g
+}
+
 /** Something a company can buy: a worker, a stand, the next age, or an improvement */
 export type Good = GoodId | 'age' | ResourceId
 /** `who` is a worker, or else you */
-export type Order = {type: 'role', role?: RoleId, who?: number, /** where to work first: which scrap heap, building or stand */ at?: number} | {type: 'go', x: number, y: number, who?: number} | {type: 'buy', what: Good, /** which stand or office of yours shall be bigger, instead of another one */ at?: number, /** where a stand shall be */ x?: number, y?: number}
+export type Order = {type: 'role', role?: RoleId, who?: number, /** where to work first: which scrap heap, building or stand */ at?: number} | {type: 'go', x: number, y: number, who?: number} | {type: 'drop'} | {type: 'buy', what: Good, /** which stand or office of yours shall be bigger, instead of another one */ at?: number, /** where a stand shall be */ x?: number, y?: number}
 
 // ── what one can ask about the game ──────────────────────────────────────────────────────────────────────────────────
 
@@ -107,6 +132,18 @@ export const nextAge = (g: Game) => AGES[g.age + 1] as (typeof AGES)[number] | u
 export const biggerThan = (g: Game, what: Good, at: number) => what === 'stand' || what === 'office' ? SIZES[what][(g[`${what}s`][at]?.level ?? Infinity) + 1] as (typeof SIZES)['stand' | 'office'][number] | undefined : undefined
 const isGood = (what: Good): what is GoodId => what in GOODS
 export const costOf = (g: Game, what: Good, at?: number) => at !== undefined ? biggerThan(g, what, at)?.price ?? Infinity : what === 'age' ? nextAge(g)?.costs.cash ?? Infinity : isGood(what) ? GOODS[what].price : priceOf(what)
+/** What it takes beside cash */
+export function takesOf(g: Game, what: Good, at?: number): Stuff {
+    if (at !== undefined) return biggerThan(g, what, at)?.takes ?? {}
+    if (what === 'age') return Object.fromEntries(Object.entries(nextAge(g)?.costs ?? {}).filter(([k]) => STUFF.includes(k as StuffId)))
+    return (isGood(what) ? GOODS[what].takes : trait(what, 'takes')) ?? {}
+}
+/** So much of it is in all offices */
+export const stockOf = (g: Game, what: What) => STUFF.reduce((n, k) => n + count(g.places[k], what), 0)
+/** What of it is not there yet */
+export const lacksFor = (g: Game, what: Good, at?: number): Stuff => Object.fromEntries(Object.entries(takesOf(g, what, at)).map(([k, n]) => [k, n - stockOf(g, k as StuffId)] as const).filter(([, n]) => n > 0))
+/** So much of this kind is set aside for what they want to buy */
+const isKept = (g: Game, k: What) => g.saving ? takesOf(g, g.saving.what as Good, g.saving.at)[k as StuffId] ?? 0 : 0
 /** What they can buy in this age */
 export const goodsOf = (g: Game): Good[] => [...g.workers.length < seats(g) - 1 ? ['worker' as const] : [], 'stand', 'office', ...BETTER.filter(k => (trait(k, 'from') ?? 0) <= g.age && !owns(g.you, k)), ...nextAge(g) ? ['age' as const] : []]
 /** Somebody who has no work, the nearest first */
@@ -141,6 +178,19 @@ function grows(g: Game, what: 'stand' | 'office', at: number) {
 function buys(g: Game, o: Order & {type: 'buy'}) {
     const {what, at, x = 0, y = 0} = o
     if (whyNot(g, what, at) || at === undefined && (what === 'stand' || what === 'office') && !canPlace(g, x, y, what)) return void g.events.push('empty')
+    // something is missing: it is set aside until all is there
+    if (Object.keys(lacksFor(g, what, at)).length) {
+        g.saving = {what, at, x, y}
+        return void g.events.push('saves')
+    }
+    if (g.saving?.what === what && g.saving.at === at) g.saving = undefined
+    for (const [k, n] of Object.entries(takesOf(g, what, at)) as [StuffId, number][]) {
+        for (let left = n, i = g.places[k].length - 1; left && i >= 0; i--) if (g.places[k][i]) {
+            g.places[k][i] = undefined
+            left--
+        }
+        made(g, {[k]: n}, -1)
+    }
     paysAll(g, costOf(g, what, at))
     if (at !== undefined) grows(g, what as 'stand' | 'office', at)
     else if (what === 'worker') hire(g, jobless(g) ?? newcomer(g))
@@ -190,6 +240,7 @@ export function createGame(seed = 1, level: LevelId = 'normal', name = 'Your com
             return {...p, id, name: o.name, faceX: h.looks.x, faceY: h.looks.y, doing: up ? 'home' : 'sleeps', wait: 0, outings: 0, at: -1, spot: -1, shop: 0, ties: BASES.map(() => ({seen: false, knows: false})), to: -1, shopped: false, tired: false}
         }),
     }
+    g.places.heap = g.places.heap.map((_, i) => kindAt(i))
     // some work there already, and are there
     for (const c of sides(g)) {
         const {mid} = baseOf(c), who = g.npcs.filter(o => NPCS[o.id].kind === 'npc2' && o.doing !== 'works' && (NPCS[o.id].building !== 'quarters' || NPCS[o.id].house.side === c.side))
@@ -312,27 +363,28 @@ function freeAt(g: Game, p: Point, place: InOffice, first?: number): number {
     return -1
 }
 /** There is a place for one more, also when the others have put down what they carry: nobody picks up what they cannot put down again */
-const hasRoom = (g: Game, place: InOffice, what: What, u: Doer) => freeIn(g, place).length > team(g).reduce((n, o) => n + (o !== u && o.holds && isA(o.holds.what, what) ? o.holds.n : 0), 0)
-/** There is scrap where they have been */
-export const knowsHeap = (g: Game) => findAt(g, 'heap', 'computerParts') >= 0
-/** So many pieces of scrap in an office are as good as this much less to walk (mm) */
-const PLENTY = 6 * MM
-/** What a collector carries from where to where: the nearest heap to an office with room, and rather to one that has little. With more offices each gets its share. A heap that they were told to use comes first */
-function tripOf(g: Game, u: Doer): {office: number, heap: number} | undefined {
-    const told = u.first !== undefined && inHeaps(g, 'computerParts', [u.first]) >= 0 ? [u.first] : undefined
-    const all = HEAPS_OF[g.side].filter(k => inHeaps(g, 'computerParts', [k]) >= 0), here = told ? undefined : all.find(k => far(u, beside(g, 'heap', k * EACH)) < 2 * MM)
+const hasRoom = (g: Game, place: InOffice, what: What, u: Doer) => freeIn(g, place).length > (u.holds && isA(u.holds.what, what) ? u.holds.n : 0) + team(g).reduce((n, o) => n + (o !== u && o.holds && isA(o.holds.what, what) ? o.holds.n : 0), 0)
+/** There is some of this where they have been */
+export const knowsHeap = (g: Game, what: What = 'scrap') => inHeaps(g, what) >= 0
+/** One piece more in an office is as good as this much further to walk (mm) */
+const PLENTY = 10 * MM
+/** What a collector gets, where, and for which office: rather what there is little of, and rather from near. With more offices each gets its share. A heap that they were told to use comes first */
+function tripOf(g: Game, u: Doer): {office: number, heap: number, what: StuffId} | undefined {
+    const known = HEAPS_OF[g.side].filter(k => isFound(g, HEAPS[k])), told = u.first !== undefined && inHeaps(g, 'scrap', [u.first]) >= 0 ? [u.first] : undefined
     // who stands at one already takes something from it
-    const heaps = told ?? (here === undefined ? all : [here])
-    let best: {office: number, heap: number} | undefined, least = Infinity
-    g.offices.forEach(({x, y}, office) => {
-        const comes = team(g).reduce((n, o) => n + (o !== u && o.job === 'fetch' && o.office === office ? Math.max(1, o.holds?.n ?? 0) : 0), 0), spots = placesOf(g, 'parts', office), there = spots.filter(i => g.places.parts[i]).length + comes
-        if (there >= spots.length) return
-        for (const heap of heaps) {
-            const d = far({x, y}, HEAPS[heap]) + there * PLENTY
-            if (d >= least) continue
-            least = d
-            best = {office, heap}
-        }
+    const here = told ? undefined : known.find(k => far(u, beside(g, 'heap', k * EACH)) < 2 * MM && inHeaps(g, 'scrap', [k]) >= 0), heaps = told ?? (here === undefined ? known : [here]), others = team(g).filter(o => o !== u && o.job === 'fetch')
+    let best: {office: number, heap: number, what: StuffId} | undefined, least = Infinity
+    STUFF.forEach(what => {
+        const has = heaps.filter(k => inHeaps(g, what, [k]) >= 0), missing_ = Math.max(0, isKept(g, what) - stockOf(g, what))
+        g.offices.forEach(({x, y}, office) => {
+            const spots = placesOf(g, what, office), there = spots.filter(i => g.places[what][i]).length + others.reduce((n, o) => n + (o.office === office && o.gets === what ? Math.max(LOAD, o.holds?.n ?? 0) : 0), 0)
+            if (there < spots.length) for (const heap of has) {
+                const d = far({x, y}, HEAPS[heap]) + (there - missing_) * PLENTY
+                if (d >= least) continue
+                least = d
+                best = {office, heap, what}
+            }
+        })
     })
     return best
 }
@@ -346,20 +398,22 @@ export const sees = (all: Point[], p: Point, side = 0) => !VIEW.on || within(p, 
 const GOES = {build: ['done', 'computers'], desktop: ['done', 'computers'], wire: ['cables', 'cable']} as const
 type Making = keyof typeof GOES
 /** Where each type of thing belongs */
-const BELONGS: Partial<Record<What, InOffice>> = {computers: 'done', cable: 'cables', goods: 'parts'}
+const BELONGS: Partial<Record<What, InOffice>> = {computers: 'done', cable: 'cables', metal: 'metal', wires: 'wires', chips: 'chips', scrap: 'metal'}
 /** Something else takes the place of this work since this age */
 const isReplaced = (g: Game, flow: FlowId) => Object.values(FLOWS).some(o => o.instead === flow && (o.age ?? 0) <= g.age)
 /** Nothing is on it, and nobody is in the middle of something */
 const isClear = (t: Desk) => !t.work && !t.ready && !t.poles && !Object.keys(t.lies).length
 const isMaking = (u: Doer) => u.job !== undefined && u.job in GOES
 /** What it takes is in this office, and nobody else who works there is going to need it */
-const hasFor = (g: Game, k: number, u: Doer, flow: Making) => Object.entries(missing({}, flow)).every(([id, n]) => {
+const hasFor = (g: Game, k: number, u: Doer, flow: Making) => Object.entries(missing(officeOf(u.table) === k ? g.tables[u.table].lies : {}, flow)).every(([id, n]) => {
     const what = id as What, inHands = (o: Doer) => o.holds && isA(o.holds.what, what) ? o.holds.n : 0
-    const others = team(g).filter(o => o !== u && isMaking(o) && officeOf(o.table) === k).reduce((sum, o) => {
+    const need = (o: Doer) => {
         const t = g.tables[o.table]
-        return sum + (t.work || t.ready ? 0 : Math.max(0, (missing(t.lies, o.job as Making)[what] ?? 0) - inHands(o)))
-    }, 0)
-    return placesOf(g, 'parts', k).filter(i => g.places.parts[i] && isA(g.places.parts[i]!, what)).length + inHands(u) >= n! + others
+        return t.work || t.ready ? 0 : Math.max(0, (missing(t.lies, o.job as Making)[what] ?? 0) - inHands(o))
+    }
+    const others = team(g).filter(o => o !== u && isMaking(o)), all = (of: Doer[]) => of.reduce((sum, o) => sum + need(o), 0), place = rowFor(BELONGS, what)!
+    // and what is set aside stays there
+    return count(placesOf(g, place, k).map(i => g.places[place][i]), what) + inHands(u) >= n! + all(others.filter(o => officeOf(o.table) === k)) && (!isKept(g, what) || count(g.places[place], what) + inHands(u) >= n! + all(others) + isKept(g, what))
 })
 /** What is made there can stay there: there is a spot for it, also when the others there are done with what they make */
 const hasSpotFor = (g: Game, k: number, u: Doer, flow: Making) => {
@@ -371,7 +425,8 @@ const tableAt = (g: Game, k: number, u: Doer) => officeOf(u.table) === k ? u.tab
 /** Goods are not carried from office to office: people go where they are. The office for this work: their own, or the nearest other one with all that it takes, a table, and a spot for what they make */
 const worksAt = (g: Game, u: Doer, flow: Making) => {
     const own = officeOf(u.table)
-    return [own, ...byWay(g, u).filter(k => k !== own)].find(k => hasFor(g, k, u, flow) && hasSpotFor(g, k, u, flow) && tableAt(g, k, u) >= 0) ?? -1
+    // something lies on their table already: there
+    return (Object.keys(g.tables[u.table].lies).length ? [own] : [own, ...byWay(g, u).filter(k => k !== own)]).find(k => hasFor(g, k, u, flow) && hasSpotFor(g, k, u, flow) && tableAt(g, k, u) >= 0) ?? -1
 }
 /** Their table is in this office from now on */
 function sitsIn(g: Game, u: Doer, k: number) {
@@ -381,7 +436,7 @@ function sitsIn(g: Game, u: Doer, k: number) {
 }
 /** It is there, or something that was begun can go on */
 function canMake(g: Game, u: Doer, flow: Making): boolean {
-    const begun = !isClear(g.tables[u.table]) || u.job === flow && !!u.holds && isA(u.holds.what, GOES[flow][1])
+    const {work: is, ready, poles} = g.tables[u.table], begun = !!is || !!ready || !!poles || u.job === flow && !!u.holds && isA(u.holds.what, GOES[flow][1])
     if ((FLOWS[flow].age ?? 0) > g.age || isReplaced(g, flow) && !begun) return false
     return begun || worksAt(g, u, flow) >= 0
 }
@@ -403,7 +458,7 @@ function works(g: Game, u: Doer, w: Work): boolean {
 /** Gets what it takes, makes it at their table, and puts it with the finished ones. What was begun there before is finished first */
 const makes = (flow: Making) => (g: Game, u: Doer) => {
     // something new: where is all that it takes?
-    if (isClear(g.tables[u.table]) && (!u.holds || rowFor(BELONGS, u.holds.what) === 'parts')) {
+    if (isClear(g.tables[u.table]) && (!u.holds || isA(u.holds.what, 'scrap'))) {
         const k = worksAt(g, u, flow)
         if (k >= 0) sitsIn(g, u, k)
         else if (!u.holds) return void (u.job = undefined)
@@ -411,8 +466,8 @@ const makes = (flow: Making) => (g: Game, u: Doer) => {
     const t = g.tables[u.table], lacks = missing(t.lies, flow), needs = Object.keys(lacks) as What[], here = officeOf(u.table)
     if (u.holds) {
         // all of it in one go
-        const what = !t.work && !t.ready ? needs.find(k => isA(u.holds!.what, k)) : undefined, more = what && u.holds.n < lacks[what]! ? lastIn(g, here, 'parts', u.holds.what) : -1
-        if (more >= 0) return void take(g, u, 'parts', u.holds.what, more)
+        const what = !t.work && !t.ready ? needs.find(k => isA(u.holds!.what, k)) : undefined, more = what && u.holds.n < lacks[what]! ? lastIn(g, here, rowFor(BELONGS, what)!, what) : -1
+        if (more >= 0) return void take(g, u, rowFor(BELONGS, what!)!, what!, more)
         // on the table, if the work needs it
         if (t.work || t.ready || !needs.some(k => isA(u.holds!.what, k))) {
             const own = isA(u.holds.what, GOES[flow][1])
@@ -424,8 +479,8 @@ const makes = (flow: Making) => (g: Game, u: Doer) => {
     } else if (!t.work && !t.ready) {
         t.work = begin(g, t.lies, flow)
         if (t.work) return
-        const next_ = needs.find(k => lastIn(g, here, 'parts', k) >= 0)
-        if (next_) take(g, u, 'parts', next_, lastIn(g, here, 'parts', next_))
+        const next_ = needs.find(k => lastIn(g, here, rowFor(BELONGS, k)!, k) >= 0)
+        if (next_) take(g, u, rowFor(BELONGS, next_)!, next_, lastIn(g, here, rowFor(BELONGS, next_)!, next_))
         else u.job = undefined
     } else if (isAt(g, u, atTable(g, u.table))) {
         face(u, u.x, u.y + 1)
@@ -460,24 +515,26 @@ const forSale = (g: Game, s: Stand) => s.shelf.some(o => o && !isOutdated(g, o))
 /** Each job: when it can be done, and a tick of it. At its end there is none, and the next one is chosen */
 const JOBS: Record<Job, {can(g: Game, u: Doer): boolean, run(g: Game, u: Doer): void}> = {
     fetch: {
-        can: (g, u) => !!u.holds && freeIn(g, 'parts').length > 0 || !u.holds && !!tripOf(g, u),
+        can: (g, u) => u.holds ? canUnload(g, u) : !!tripOf(g, u),
         run(g, u) {
-            // each time from the start: where is it needed now?
+            // each time from the start: what is needed now, and where?
             const trip = u.holds ? undefined : tripOf(g, u)
-            if (trip) u.office = trip.office
-            const more = inHeaps(g, 'computerParts', trip ? [trip.heap] : undefined), at = more >= 0 && beside(g, 'heap', more)
-            // with a handcart one more, while they stand there
-            if (more >= 0 && (trip || u.holds?.from === 'heap' && u.holds.n < teamHas(g, 'carries') && at && far(u, at) < MM && hasRoom(g, 'parts', 'computerParts', u))) take(g, u, 'heap', 'computerParts', more)
-            else if (u.holds) {
-                const {n, from} = u.holds, isEmpty = unload(g, u)
-                if (from === 'heap') g.today.got += n - (u.holds?.n ?? 0)
-                if (isEmpty) u.job = undefined
-            } else u.job = undefined
+            if (trip) {
+                u.office = trip.office
+                u.gets = trip.what
+                return void take(g, u, 'heap', trip.what, inHeaps(g, trip.what, [trip.heap]))
+            }
+            if (!u.holds) return void (u.job = undefined)
+            // as much of it as they can carry, while they stand there
+            const {what, n, from} = u.holds, place = rowFor(BELONGS, what)!, at = from === 'heap' && n < LOAD * teamHas(g, 'carries') ? HEAPS_OF[g.side].find(k => far(u, beside(g, 'heap', k * EACH)) < MM) : undefined, more = at === undefined ? -1 : inHeaps(g, what, [at])
+            if (more >= 0 && hasRoom(g, place, what, u)) return void take(g, u, 'heap', what, more)
+            const isEmpty = unload(g, u)
+            if (from === 'heap') g.today.got += n - (u.holds?.n ?? 0)
+            if (isEmpty) u.job = undefined
         },
     },
     build: {can: (g, u) => canMake(g, u, 'build'), run: makes('build')},
     desktop: {can: (g, u) => canMake(g, u, 'desktop'), run: makes('desktop')},
-    // from the copper in the scrap
     wire: {can: (g, u) => canMake(g, u, 'wire'), run: makes('wire')},
     // with a roll of cable to where the next piece belongs
     connect: {
@@ -603,10 +660,18 @@ const JOBS: Record<Job, {can(g: Game, u: Doer): boolean, run(g: Game, u: Doer): 
 }
 /** What is missing, when somebody has a role and nothing to do: one sentence */
 export function waitsFor(g: Game, u: Doer): string {
-    if (u.role === 'collector') return knowsHeap(g) ? 'The offices are full of scrap. More builders would use them up, and a bigger office has more room.' : 'There is nothing left on the scrap heaps that you know. Send somebody to find another one.'
-    if (u.role === 'builder') return g.offices.some((_, k) => hasSpotFor(g, k, u, g.age ? 'desktop' : 'build')) ? `There is not enough scrap for another ${g.age ? 'desktop' : 'computer'} in any office. More collectors would bring some.` : 'The offices are full of computers. Another stand would sell more of them, or a bigger one.'
+    const lists = (all: string[]) => all.join(all.length > 2 ? ', ' : ' and '), WHERE: Record<StuffId, string> = {metal: 'washing machines', wires: 'radios and telephones', chips: 'old computers, in the city'}
+    if (u.role === 'collector') {
+        const none = STUFF.filter(k => !knowsHeap(g, k) && freeIn(g, k).length)
+        return none.length ? `There ${none.includes('metal') && none.length === 1 ? 'is' : 'are'} no ${lists(none)} on the scrap heaps that you know. Look for ${lists(none.map(k => WHERE[k]))}.` : 'The offices are full of metal, wires and chips. More builders would use them up, and a bigger office has more room.'
+    }
+    if (u.role === 'builder') {
+        const flow = g.age ? 'desktop' : 'build', what = g.age ? 'desktop' : 'computer', short = STUFF.filter(k => (FLOWS[flow].takes[k] ?? 0) + isKept(g, k) > stockOf(g, k)), kept = short.filter(k => isKept(g, k))
+        if (!g.offices.some((_, k) => hasSpotFor(g, k, u, flow))) return 'The offices are full of computers. Another stand would sell more of them, or a bigger one.'
+        return kept.length ? `The ${lists(kept)} in the offices are set aside for what you want to buy.` : `There ${short.length === 1 && short[0] === 'metal' ? 'is' : 'are'} not enough ${lists(short.length ? short : ['metal', 'wires', 'chips'])} for another ${what}. A collector brings more.`
+    }
     if (u.role === 'seller') return !g.stands.length ? 'A seller needs a stand. Buy one.' : !standOf(g, u) ? 'Each stand has a seller already. Buy another stand.' : 'There are no computers to sell. A builder makes some.'
-    if (u.role === 'layer') return nextWire(g, u) < 0 ? 'All homes that you know are connected. Send somebody to find more.' : hasRoom(g, 'cables', 'cable', u) ? 'There is no scrap for cable in the office. A collector brings some.' : ''
+    if (u.role === 'layer') return nextWire(g, u) < 0 ? 'All homes that you know are connected. Send somebody to find more.' : hasRoom(g, 'cables', 'cable', u) ? 'There are not enough wires for more cable. A collector brings some.' : ''
     return ''
 }
 /** Something new, from the beginning */
@@ -647,6 +712,7 @@ function toils(g: Game, u: Doer) {
     choose(g, u)
 }
 function obey(g: Game, o: Order) {
+    if (o.type === 'drop') return void (g.saving = undefined)
     if (o.type === 'buy') return buys(g, o)
     const u = o.who === undefined ? g.you : g.workers.find(w => w.id === o.who)
     if (!u) return
@@ -1053,15 +1119,20 @@ function usesUp(g: Game, n: Npc) {
     made(g, {[n.holds.what]: n.holds.n}, -1)
     n.holds = undefined
 }
-/** To a scrap heap with it. What is in it is as good as any other scrap */
+/** To the nearest scrap heap with it: the chips in it are as good as new */
 function scraps(g: Game, n: Npc, k: ResourceId) {
-    const free = g.places.heap.lastIndexOf(undefined)
+    const home = HOMES[n.id].house, chips = chipsIn(k), all = HEAPS.map((_, i) => i).sort((a, b) => far(home, HEAPS[a]) - far(home, HEAPS[b]))
     made(g, {[k]: 1}, -1)
     add(n.has, {[k]: -1})
-    if (free < 0) return
-    g.places.heap[free] = 'scrap'
-    made(g, {scrap: 1})
+    for (let c = 0; c < chips; c++) {
+        const free = all.map(h => g.places.heap.indexOf(undefined, h * EACH)).find((i, a) => i >= 0 && i < (all[a] + 1) * EACH)
+        if (free === undefined) return
+        g.places.heap[free] = 'chips'
+        made(g, {chips: 1})
+    }
 }
+/** So many chips went into it */
+const chipsIn = (k: ResourceId) => Object.values(FLOWS).find(f => k in f.gives)?.takes.chips ?? 0
 function goesHome(g: Game, n: Npc) {
     const h = HOMES[n.id]
     if (!isAt(g, n, h.seat)) return
@@ -1116,12 +1187,14 @@ function tells(g: Game) {
 function recycles(g: Game) {
     const back = (all: (ResourceId | undefined)[], isTaken = (_i: number) => false) => all.forEach((k, i) => {
         if (!k || !isOutdated(g, k) || isTaken(i)) return
-        const at = freeIn(g, 'parts')[0], to = at === undefined ? g.places.heap : g.places.parts, free = at ?? to.indexOf(undefined)
         all[i] = undefined
         made(g, {[k]: 1}, -1)
-        if (free < 0) return
-        to[free] = 'scrap'
-        made(g, {scrap: 1})
+        for (let c = 0; c < chipsIn(k); c++) {
+            const at = freeIn(g, 'chips')[0], to = at === undefined ? g.places.heap : g.places.chips, free = at ?? to.indexOf(undefined)
+            if (free < 0) return
+            to[free] = 'chips'
+            made(g, {chips: 1})
+        }
     })
     back(g.places.done)
     g.stands.forEach((s, at) => back(s.shelf, i => g.npcs.some(n => n.shop === g.side && n.at === at && n.spot === i)))
@@ -1132,6 +1205,14 @@ function runs(g: Game, orders: Order[]) {
     for (const o of orders) obey(g, o)
     for (const u of team(g)) toils(g, u)
     if (g.age && g.tick % TICKS === 0) recycles(g)
+    if (g.saving && g.tick % TICKS === 0) {
+        const {what, at, x, y} = g.saving as {what: Good, at?: number, x?: number, y?: number}
+        // the cash is gone, or something else stands there now
+        if (whyNot(g, what, at) || at === undefined && (what === 'stand' || what === 'office') && !canPlace(g, x!, y!, what)) {
+            g.saving = undefined
+            g.events.push('drops')
+        } else if (!Object.keys(lacksFor(g, what, at)).length) buys(g, {type: 'buy', what, at, x, y})
+    }
     if (hour === START) g.today = newToday()
     // who is online pays for it every morning
     if (hour === ONLINE.at) {
@@ -1179,8 +1260,8 @@ export function step(g: Game, ...orders: Order[][]): Game {
     }
     // in the night people throw things away
     if (hourOf(g) === UP) for (let k = 0; k < HEAPS.length; k++) for (let i = k * EACH, n = 0; i < (k + 1) * EACH && n < THROWN; i++) if (!g.places.heap[i]) {
-        g.places.heap[i] = 'scrap'
-        made(g, {scrap: 1})
+        g.places.heap[i] = kindAt(i)
+        made(g, {[kindAt(i)]: 1})
         n++
     }
     if (clock(g) % DAY === 0) g.log.push(all.map(c => [c.earned, online(c)]))
