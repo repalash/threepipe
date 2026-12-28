@@ -101,8 +101,8 @@ export async function buildScene(phone: boolean, house = true): Promise<Lab> {
     const add = (o: Mesh | InstancedMesh, cast = true, to = root) => { o.castShadow = cast; o.receiveShadow = true; to.add(o); return o }
     const [turfMap, soilMap, rockMap, woodMap] = await Promise.all([
         image(new URL('../textures/meadow.jpg', import.meta.url).href, 1 / 3.2), image(new URL('../textures/soil.jpg', import.meta.url).href, 1 / 3.2),
-        image('https://files.threepipe.org/a/97e6f932f45220c1/rock_boulder_dry_diff_2k.jpg', 1),
-        image('https://files.threepipe.org/a/9e545d3dff81db6b/rough_wood_diff_2k.jpg', 1),
+        image(new URL('../photos/rock-boulder-dry-colour.webp', import.meta.url).href, 1),
+        image(new URL('../photos/rough-wood-colour.webp', import.meta.url).href, 1),
     ])
 
     // ── the ground (its bank sloping under the stream), the lane's bed, the stream

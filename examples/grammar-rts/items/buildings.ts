@@ -142,15 +142,16 @@ export class Buildings {
     }
     /** what the hand waits for: made before all others */
     private _first = ''
-    /** what already stands there and has no model yet: before those that nobody waits for (seen anew each time they are drawn) */
-    private _next = ''
+    /** something that stands there has no model yet (seen anew each time they are drawn) */
+    private _waits = false
     /** when those just put down were let go of */
     private _fell = new Map<number, number>()
     private _smokes: {x: number, y: number, z: number, wait: number}[] = []
     readonly dust = new Puffs()
     private _ghostOf = ''
     private _plate = new Mesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new UnlitMaterial({color: '#8a6f45', transparent: true, opacity: 0.35, depthWrite: false}) as any)
-    private _busy = false
+    /** how many are being made: most of the time each waits for its pictures, so several go side by side */
+    private _busy = 0
     /** something is heard there: a stone laid, a building that lands, one taken up (sounds.ts) */
     heard: (id: 'laying-sound' | 'landing-sound' | 'lifting-sound', x: number, z: number) => void = () => { /* the page's */ }
     private _was = new Map<number, [string, Model]>()
@@ -165,13 +166,14 @@ export class Buildings {
 
     private _look(h: Pick<House, 'item' | 'looks' | 'health' | 'seed'> & {colour?: string | null}) { return buildingNow(this._table, h.item, h.looks ?? {}, h.health, h.seed, h.colour) }
     /** the model of a look: at once if it is there, else it is made, one after another */
-    private _model(key: string, make: () => Promise<Object3D>): Model | null {
+    private _model(key: string, make: () => Promise<Object3D>, spare = false): Model | null {
         const m = this._models.get(key)
         if (m && !(m instanceof Promise)) return m
-        if (m === undefined && !this._busy && (key === this._first || key === this._next || !this._first && !this._next)) {
+        // (what hangs from the hand at once; what stands there already, six at a time; what is only made ready, when nobody waits)
+        if (m === undefined && (key === this._first || (spare ? !this._busy && !this._waits : this._busy < 6))) {
             if (key === this._first) this._first = ''
-            this._busy = true
-            this._models.set(key, Promise.all([make(), sketches()]).then(([o]) => pieces(o)).catch(e => { console.warn('buildings:', key, e); return null }).then(r => { this._models.set(key, r); this._busy = false; if (this._held.state === 'held') this._again?.(); this.changed(); return r }))
+            this._busy++
+            this._models.set(key, Promise.all([make(), sketches()]).then(([o]) => pieces(o)).catch(e => { console.warn('buildings:', key, e); return null }).then(r => { this._models.set(key, r); this._busy--; if (this._held.state === 'held') this._again?.(); this.changed(); return r }))
         }
         return null
     }
@@ -180,7 +182,7 @@ export class Buildings {
     async prepare(types: BuildingType[]) {
         for (const type of types) {
             const {key, make} = this._look({item: ITEM_OF[type], looks: type === 'farm' ? {Growth: 0} : {}, health: 1, seed: 0})
-            while (this._models.get(key) === undefined || this._models.get(key) instanceof Promise) { this._model(key, make); await new Promise(r => setTimeout(r, 120)) }
+            while (this._models.get(key) === undefined || this._models.get(key) instanceof Promise) { this._model(key, make, true); await new Promise(r => setTimeout(r, 120)) }
         }
     }
 
@@ -225,7 +227,7 @@ export class Buildings {
     draw(houses: House[], camera: Camera) {
         const eye = v.setFromMatrixPosition(camera.matrixWorld).clone(), want = new Map<string, {parts: Part[], at: Matrix4[], ids: number[]}>()
         // (those there when one comes to it stand; one that is new was just put down)
-        this._next = ''
+        this._waits = false
         const known = this._known ?? new Set(houses.map(h => h.id)), smokes: Buildings['_smokes'] = []
         for (const id of [...this._sites.keys()]) if (!houses.some(h => h.id === id)) this._end(id)
         for (const [id, m] of this._ropes) if (!houses.some(h => h.id === id && (!h.done || !this._was.has(id)))) { m.removeFromParent(); this._ropes.delete(id) }
@@ -239,7 +241,7 @@ export class Buildings {
             if (model) this._was.set(h.id, [key, model])
             // (posts and a rope where something is being built, or is still being made; that before all others)
             if (!h.done || !model) this._rope(h)
-            if (!model && !this._next && this._models.get(look.key) === undefined) this._next = look.key
+            if (!model && this._models.get(look.key) !== null) this._waits = true
             if (model && (!h.done || this._sites.has(h.id))) {
                 const drawnAs = key + (how === 'paper' ? 'paper' : ''), was = this._sites.get(h.id)
                 if (was?.key !== drawnAs) {

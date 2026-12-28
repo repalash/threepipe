@@ -12,6 +12,7 @@ import {NATURE_ASSETS} from '../view/nature.js'
 import {deerShapes, poseDeer} from '../view/units.js'
 import {KIND} from '../looklab/style.js'
 import {paint} from './general.js'
+import {photos} from './photos.js'
 import {sketchIn, team} from './sketch.js'
 import type {Item, Table} from './table.js'
 
@@ -29,7 +30,9 @@ const RUN: [x: number, z: number, links: Record<string, number>][] = [[-3, 0, {E
 
 let viewer: ThreeViewer | undefined
 /** the page's viewer: it loads the grammars and the models */
-export const olderIn = (v: ThreeViewer) => { viewer = v }
+export const olderIn = (v: ThreeViewer) => { viewer = v; ready = photos(v) }
+/** the small photos are known: before the first building */
+let ready: Promise<void> | undefined
 /** the page's viewer, for whoever loads a model */
 export const pageViewer = () => viewer!
 let bushes: ReturnType<typeof crowns> | undefined
@@ -40,6 +43,7 @@ export const PHOTO = typeof matchMedia !== 'undefined' && matchMedia('(pointer: 
 const inLook = (o: Object3D) => { o.traverse(c => { const m = (c as Mesh).material as Material | undefined; if (m && !dressed.has(m)) { dressed.add(m); lighten(m, PHOTO, true); dress(m) } }); return o }
 
 async function grammar(type: string, params: Record<string, number>, seed: number, show = 'full') {
+    await ready
     const o = await viewer!.import(GENERATORS + 'model-grammar-rts-' + type + '.js', {fileExtension: 'tpgen', params: {...params, show}, seed} as any) as unknown as Object3D | undefined
     if (!o) throw new Error('older: no ' + type)
     if (show !== 'full') return o
