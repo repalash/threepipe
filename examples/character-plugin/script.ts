@@ -25,7 +25,9 @@ async function init() {
     const panel: UiObjectConfig = {
         type: 'folder', label: 'Character', expanded: true, children: [
             // each character has its own expressions
-            () => person?.expressions.map(name => slider(name, 0, 1, () => person.expression[name] ?? 0, v => person.setExpression({[name]: v}))),
+            {type: 'folder', label: 'Expression', expanded: true, children: [
+                () => person?.expressions.map(name => slider(name, 0, 1, () => person.expression[name] ?? 0, v => person.setExpression({[name]: v}))),
+            ]},
             {type: 'checkbox', label: 'Blinks', getValue: () => person?.blinking ?? false, setValue: (v: boolean) => { person.blinking = v }},
             {type: 'dropdown', label: 'Looks', getValue: () => person?.gaze ?? 'camera', setValue: (v: any) => { person.gaze = v }, children: [{label: 'at you', value: 'camera'}, {label: 'ahead', value: 'ahead'}]},
             slider('Head turns too', 0, 1, () => person?.headShare ?? 0, v => { person.headShare = v }),
