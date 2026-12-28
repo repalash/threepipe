@@ -118,13 +118,14 @@ uniform sampler2D tSSRBackface;
 
 struct SsrtMarch {
     float t;
-    float lastD, lastZ, lastT;          // ray - scene z, ray z and t at the last step (the origin at first)
+    float lastD, lastZ, lastT, lastS;   // ray - scene z, ray z, t and scene z at the last step (the origin at first)
     float lo, hi, hiSceneZ, hiRayZ;     // binary search
-    float crossD, crossZ, crossT;       // step of the crossing, to continue from if rejected
+    float crossD, crossZ, crossT, crossS, crossStep; // step of the crossing, to continue from if rejected
     float hitT;                         // > 1: no hit
     int search;                         // binary search steps left
     bool validate;
     bool done;
+    bool crossSame;                     // the steps before and at the crossing see the same surface
 };
 
 void _ssrtIteration(inout SsrtMarch m, const in vec4 ray_origin, const in vec4 ray_dir, const in float tolerance, const in float iStepCount) {
@@ -161,12 +162,16 @@ void _ssrtIteration(inout SsrtMarch m, const in vec4 ray_origin, const in vec4 r
         m.crossD = d;
         m.crossZ = rayZ;
         m.crossT = m.t;
+        m.crossS = sceneZ;
+        m.crossStep = abs(rayZ - m.lastZ) + tolerance;
+        m.crossSame = abs(sceneZ - m.lastS) <= m.crossStep;
         m.search = SSRT_REFINE_STEPS;
         return;
     }
     m.lastD = d;
     m.lastZ = rayZ;
     m.lastT = m.t;
+    m.lastS = sceneZ;
     m.t += iStepCount;
 }
 
@@ -183,10 +188,18 @@ void _ssrtValidate(inout SsrtMarch m, const in vec4 ray_origin, const in vec4 ra
         m.done = true;
         return;
     }
+    // the search found a nearer object between the steps, which hides where the ray crossed the surface both steps see:
+    // the step after the crossing is the hit, the closest visible point of that surface
+    if (m.crossSame && m.hiSceneZ - m.crossS > m.crossStep) {
+        m.hitT = m.crossT;
+        m.done = true;
+        return;
+    }
     // behind the object, continue
     m.lastD = m.crossD;
     m.lastZ = m.crossZ;
     m.lastT = m.crossT;
+    m.lastS = m.crossS;
     m.t = m.crossT + iStepCount;
 }
 
@@ -220,7 +233,7 @@ vec3 traceRayThick(in vec3 ray_origin_view, in vec3 ray_dir_view, in float toler
     tolerance *= 0.125;
 
     // half a step later than the jitter (state.y in [0.5, 1.5) steps): steps - 1 samples before the ray end, then the end
-    SsrtMarch m = SsrtMarch(state.y + 0.5 * iStepCount, 1., ray_origin.z / ray_origin.w, 0., 0., 0., 0., 0., 0., 0., 0., 2., 0, false, false);
+    SsrtMarch m = SsrtMarch(state.y + 0.5 * iStepCount, 1., ray_origin.z / ray_origin.w, 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 2., 0, false, false, false);
     if (!m.done) _ssrtChunk(m, ray_origin, ray_dir, tolerance, thickness, iStepCount);
     if (!m.done) _ssrtChunk(m, ray_origin, ray_dir, tolerance, thickness, iStepCount);
     if (!m.done) _ssrtChunk(m, ray_origin, ray_dir, tolerance, thickness, iStepCount);
