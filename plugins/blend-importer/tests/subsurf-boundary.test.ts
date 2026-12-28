@@ -31,11 +31,11 @@ describe.skipIf(!FILE)('Subdivision Boundary Smooth, as Blender 5.3', () => {
 
 describe('Catmull-Clark triangle budget', () => {
     it('subdivides nothing when one level is already over it', async() => {
-        const {subdivideCage} = await import('../src/loader/catmull')
+        const {subdivideMesh} = await import('../src/loader/catmull')
+        const {MeshData} = await import('@threepipe/mesh-kernel')
         // 3 quads: one level is 12 quads, 24 triangles
-        const cage = {positions: [[0, 0, 0], [1, 0, 0], [2, 0, 0], [3, 0, 0], [0, 1, 0], [1, 1, 0], [2, 1, 0], [3, 1, 0]], faces: [[0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6]], uvs: null}
-        const ctx = createCtx(THREE)
-        expect(subdivideCage(cage as any, ctx, 2, 24).index.count / 3).toBe(24) // capped at one level
-        expect(subdivideCage(cage as any, ctx, 2, 23)).toBeNull()
+        const mesh = () => MeshData.fromFaces({positions: [0, 0, 0, 1, 0, 0, 2, 0, 0, 3, 0, 0, 0, 1, 0, 1, 1, 0, 2, 1, 0, 3, 1, 0], faces: [[0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6]]})
+        expect(subdivideMesh(mesh(), 2, {maxTriangles: 24})!.facesNum).toBe(12) // capped at one level
+        expect(subdivideMesh(mesh(), 2, {maxTriangles: 23})).toBeNull()
     })
 })

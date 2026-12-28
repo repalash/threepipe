@@ -13,6 +13,7 @@
         "plugins/gaussian-splatting/src/three-gaussian-splat/cpp-sorter/sort.js",
         // vendored code, kept as close to upstream as possible
         "plugins/svg-renderer/src/three-svg-renderer/**",
+        "plugins/blend-importer/src/loader/utif.js",
         "plugins/svg-renderer/src/three-mesh-halfedge/**",
         "plugins/blend-importer/src/js-blend/**",
         "src/assetmanager/import/OBJLoader2.ts",

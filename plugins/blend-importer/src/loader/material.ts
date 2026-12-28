@@ -1,5 +1,7 @@
 import type {Texture} from 'three'
 import {decodeTGA} from './tga.js'
+import {decodeTIFF, isTIFF} from './tiff'
+import {flattenNodeTree} from './nodeTree'
 import {Ctx} from './ctx'
 
 // Material.blend_flag bit for the "Backface Culling" toggle (DNA_material_types.h: MA_BL_CULL_BACKFACE).
@@ -85,6 +87,63 @@ function nodeFeeding(links: any[], socket: any): any {
         link = links.find(l => l.tosock === re)
     }
     return link ? link.fromnode : null
+}
+
+// The link into `socket`, through Reroute nodes (as nodeFeeding, keeping the socket it comes from).
+function linkFeeding(links: any[], socket: any): any {
+    let link = socket ? links.find(l => l.tosock === socket) : undefined
+    for (let guard = 0; link && idnameOf(link.fromnode).includes('Reroute') && guard < 32; guard++) {
+        const re = inputsOf(link.fromnode)[0]
+        link = links.find(l => l.tosock === re)
+    }
+    return link
+}
+
+// MA_RAMP_* (DNA_material_types.h), the Mix node's blend types this evaluates
+const MA_RAMP_BLEND = 0, MA_RAMP_MULT = 2
+/**
+ * The constant a socket carries: its own value when unlinked, an RGB or Value node's, or a Mix node's (Mix or
+ * Multiply, `ramp_blend` in `BLI_math_color_blend`) on constant inputs. Blender's exporter reads a material with its
+ * constant nodes folded this way (`InlineShaderNodes`), so a colour mixed from constants, or one passed into a node
+ * group and mixed there, gives its value. Undefined for anything else (a texture, another node).
+ */
+export function constantOf(links: any[], socket: any, depth = 0): any {
+    const link = linkFeeding(links, socket)
+    if (!link) return socketConst(socket)
+    if (depth > 16) return undefined
+    const node = link.fromnode, id = idnameOf(node)
+    if (id === 'ShaderNodeRGB' || id === 'ShaderNodeValue') return socketConst(link.fromsock)
+    let fac: any, a: any, b: any, blend: number, clampFac: boolean
+    const ins = inputsOf(node)
+    const byId = (identifier: string) => ins.find(x => x.identifier === identifier)
+    if (id === 'ShaderNodeMix') {
+        const st = node.storage ?? {}
+        // Result_Float / Result_Vector / Result_Color: the inputs of that type
+        const kind = String(link.fromsock?.identifier ?? '').replace('Result_', '')
+        if (!['Float', 'Vector', 'Color'].includes(kind)) return undefined
+        fac = constantOf(links, byId('Factor_Float'), depth + 1)
+        a = constantOf(links, byId('A_' + kind), depth + 1)
+        b = constantOf(links, byId('B_' + kind), depth + 1)
+        blend = kind === 'Color' ? st.blend_type ?? MA_RAMP_BLEND : MA_RAMP_BLEND
+        clampFac = !!st.clamp_factor
+    } else if (id === 'ShaderNodeMixRGB') {
+        fac = constantOf(links, byId('Fac') ?? ins[0], depth + 1)
+        a = constantOf(links, byId('Color1') ?? ins[1], depth + 1)
+        b = constantOf(links, byId('Color2') ?? ins[2], depth + 1)
+        blend = node.custom1 ?? MA_RAMP_BLEND
+        clampFac = true
+    } else return undefined
+    // colours and vectors read as typed arrays
+    const list = (v: any) => v && typeof v === 'object' && typeof v.length === 'number' ? Array.from(v as ArrayLike<number>) : v
+    a = list(a)
+    b = list(b)
+    if (typeof fac !== 'number' || a === undefined || b === undefined) return undefined
+    const f = clampFac ? clamp01(fac) : fac
+    const one = (x: number, y: number) => blend === MA_RAMP_MULT ? x * (1 - f + f * y) : x * (1 - f) + y * f
+    if (blend !== MA_RAMP_BLEND && blend !== MA_RAMP_MULT) return undefined
+    if (typeof a === 'number' && typeof b === 'number') return one(a, b)
+    if (Array.isArray(a) && Array.isArray(b)) return a.map((x: number, i: number) => i < 3 ? one(x, b[i]) : x)
+    return undefined
 }
 
 // ── Packed image -> three.js Texture ────────────────────────────────
@@ -180,6 +239,37 @@ function tgaTexture(bytes: Uint8Array, img: any, srgb: boolean, ctx: Ctx): Textu
     return texture
 }
 
+// A packed TIFF (Blender reads them; browsers don't): decoded by UTIF.js, loaded on demand, then drawn to a canvas so
+// the textures take it as they take an <img> (Ctx.maxTextureSize, mipmaps, flipped on upload). Like the <img> path,
+// the users get the image when it is decoded; null where there is no canvas (Node).
+function tiffTexture(bytes: Uint8Array, img: any, srgb: boolean, ctx: Ctx, entry: PackedImage): Texture | null {
+    if (!makeCanvas(1, 1)?.getContext?.('2d') || typeof ImageData === 'undefined') return null // no 2D canvas: not decodable here
+    const texture = new ctx.Texture()
+    if (srgb) ctx.setSRGB(texture)
+    texture.name = imageName(img)
+    const decode = async() => {
+        try {
+            const tiff = await decodeTIFF(bytes.buffer as ArrayBuffer)
+            const full = makeCanvas(tiff.width, tiff.height)
+            full.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(tiff.data.buffer, tiff.data.byteOffset, tiff.width * tiff.height * 4), tiff.width, tiff.height), 0, 0)
+            const small = downsized(full, ctx.maxTextureSize)
+            for (const t of entry.users) {
+                t.image = small ?? full
+                if (small) setDownsized(t, ctx)
+                t.needsUpdate = true
+            }
+            entry.loaded = true
+        } catch (e) {
+            if (ctx.onTextureIssue) ctx.onTextureIssue('packed-unsupported', imageName(img))
+        }
+    }
+    const decoded = ctx.maxTextureSize && ctx.maxTextureSize > 0
+        ? ctx.decodeQueue = (ctx.decodeQueue || Promise.resolve()).then(decode)
+        : decode()
+    if (ctx.onPending) ctx.onPending(decoded)
+    return texture
+}
+
 // Load the packed image of an Image Texture node. `srgb` for color maps (base/emissive); false for data maps.
 // Returns undefined when the image isn't packed, null when it is but can't be decoded here.
 //
@@ -223,6 +313,7 @@ function decodePacked(img: any, srgb: boolean, ctx: Ctx, entry: PackedImage): Te
     // A CMYK JPEG decodes in an <img>, but WebKit refuses to upload one to WebGL ("texSubImage2D: bad image
     // data"): it goes through a canvas, which holds RGBA.
     const viaCanvas = mime === 'image/jpeg' && jpegComponents(bytes) === 4
+    if (!mime && isTIFF(bytes)) return tiffTexture(bytes, img, srgb, ctx, entry)
     if (!mime) {
         const tga = /\.tga$/i.test(String(img.name ?? '')) || /\.tga$/i.test(imageName(img)) ? tgaTexture(bytes, img, srgb, ctx) : null
         if (!tga && ctx.onTextureIssue) ctx.onTextureIssue('packed-unsupported', imageName(img))
@@ -456,8 +547,9 @@ export function createMaterial(mat: any, ctx: Ctx) {
     // behind. Only the explicit "Backface Culling" toggle (MA_BL_CULL_BACKFACE) forces single-sided.
     material.side = (typeof mat.blend_flag === 'number' && (mat.blend_flag & MA_BL_CULL_BACKFACE)) ? ctx.FrontSide : ctx.DoubleSide
 
-    const nodes = mat.nodetree ? listBaseToArray(mat.nodetree.nodes) : []
-    const links = mat.nodetree ? listBaseToArray(mat.nodetree.links) : []
+    // node groups opened, as the glTF exporter reads a material (InlineShaderNodes): a Principled BSDF inside a group,
+    // and a texture reaching it through the group's inputs, are found as in a flat tree
+    const {nodes, links} = mat.nodetree ? flattenNodeTree(mat.nodetree) : {nodes: [] as any[], links: [] as any[]}
     const {principled, emission, surface} = resolveShaders(nodes, links)
     const surfaceType = idnameOf(surface)
     if (!principled && (surfaceType === 'ShaderNodeEmission' || surfaceType === 'ShaderNodeBackground')) {
@@ -478,7 +570,7 @@ export function createMaterial(mat: any, ctx: Ctx) {
             material.map = baseTex
             material.color.setRGB(1, 1, 1)
         } else {
-            const base = socketConst(baseSock)
+            const base = constantOf(links, baseSock) ?? socketConst(baseSock)
             if (base && base.length >= 3) material.color.setRGB(clamp01(base[0]), clamp01(base[1]), clamp01(base[2]))
         }
 
@@ -486,12 +578,12 @@ export function createMaterial(mat: any, ctx: Ctx) {
         const roughSock = socketByName(inp, 'Roughness')
         const roughTex = textureFromSocket(links, roughSock, false, ctx)
         if (roughTex) material.roughnessMap = roughTex
-        else { const r = num(socketConst(roughSock)); if (r !== undefined) material.roughness = r }
+        else { const r = num(constantOf(links, roughSock) ?? socketConst(roughSock)); if (r !== undefined) material.roughness = r }
         const metalSock = socketByName(inp, 'Metallic')
         const metalTex = textureFromSocket(links, metalSock, false, ctx)
         // three.js multiplies the map by the factor (default 0), so use 1 like the white base color above.
         if (metalTex) { material.metalnessMap = metalTex; material.metalness = 1 }
-        else { const m = num(socketConst(metalSock)); if (m !== undefined) material.metalness = m }
+        else { const m = num(constantOf(links, metalSock) ?? socketConst(metalSock)); if (m !== undefined) material.metalness = m }
 
         // Normal map + strength (materials.py:376; Normal Map node "Strength").
         const normSrc = nodeFeeding(links, socketByName(inp, 'Normal'))

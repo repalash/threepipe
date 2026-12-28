@@ -1,10 +1,10 @@
-import {cageOf, createBufferGeometry, GeometryOptions} from './geometry'
+import {createBufferGeometry, GeometryOptions} from './geometry'
 import {createMaterial} from './material'
-import {subdivideGeometry} from './subdivide'
-import {subdivideCage} from './catmull'
-import {mirrorGeometry} from './mirror'
-import {arrayGeometry} from './array'
-import {solidifyGeometry} from './solidify'
+import {subdivideMesh} from './catmull'
+import {arrayMesh, mirrorMesh, solidifyMesh} from './modifiers'
+import {meshDataFromSource, sourceFromMeshData} from './meshStack'
+import {buildGeometry, MeshSource} from './meshBuilder'
+import type {MeshData} from '@threepipe/mesh-kernel'
 import {Ctx} from './ctx'
 import type {Material, Object3D, Texture} from 'three'
 
@@ -139,6 +139,64 @@ function smoothByAngleOptions(object: any, requiredMode: number): GeometryOption
 // Geometry for objects whose Smooth by Angle settings differ from the mesh's own, per mesh datablock.
 const smoothVariants = new WeakMap<any, Map<string, any>>()
 
+// The results of modifier stacks, per base geometry (one per mesh datablock and Smooth by Angle variant, made in this
+// import) and stack signature.
+const stackResults = new WeakMap<object, Map<string, {geometry: any, notes: string[], failed: string[]}>>()
+
+// What a modifier's result depends on: the settings `modifiers.ts` / `catmull.ts` read (keep them in step), and
+// whether an object it would use is set (those only warn). Typed arrays as plain ones; no pointers followed.
+function stepSignature(m: any, render: boolean): string {
+    const t = m.modifier.type
+    const pick = (fields: string[]) => fields.map(f => {
+        const v = m[f]
+        return v && typeof v === 'object' ? (typeof v.length === 'number' ? Array.from(v as ArrayLike<number>) : 'set') : v
+    })
+    if (t === eModifierType_Subsurf) return JSON.stringify([t, render ? (m.renderLevels ?? m.levels) : (m.levels ?? m.renderLevels), m.subdivType, m.boundary_smooth, (globalThis as any).__NO_SUBSURF === true])
+    if (t === eModifierType_Mirror) return JSON.stringify([t, ...pick(['flag', 'tolerance', 'uv_offset', 'uv_offset_copy', 'use_correct_order_on_merge', 'mirror_ob'])])
+    if (t === eModifierType_Array) return JSON.stringify([t, ...pick(['offset_type', 'flags', 'count', 'length', 'fit_type', 'offset', 'scale', 'merge_dist', 'uv_offset', 'offset_ob', 'start_cap', 'end_cap'])])
+    return JSON.stringify([t, ...pick(['offset', 'offset_fac', 'offset_clamp', 'flag', 'mode', 'mat_ofs', 'mat_ofs_rim', 'defgrp_name'])])
+}
+
+// Evaluate a stack on the mesh's source: each modifier on the polygon mesh (`meshStack.ts`), the result built into
+// geometry once at the end (normals computed on the final faces). One modifier failing must not fail the whole file:
+// Blender evaluates the rest of the stack on the input to a modifier that errors and shows the error in its panel;
+// here the mesh from before the failing step is kept and the failure is reported.
+function evaluateStack(steps: any[], source: MeshSource, base: any, render: boolean, ctx: Ctx) {
+    const notes = new Set<string>()
+    const failed: string[] = []
+    const warn = (message: string) => notes.add(message)
+    let stack: MeshData | null = null
+    for (const m of steps) {
+        const type = m.modifier.type
+        try {
+            const input: MeshData = stack ?? meshDataFromSource(source)
+            let result: MeshData = input
+            if (type === eModifierType_Subsurf) {
+                // `MOD_subsurf.cc:86`: `levels = use_render_params ? renderLevels : levels`.
+                const requested = render ? (m.renderLevels ?? m.levels) : (m.levels ?? m.renderLevels)
+                const levels = Math.max(0, Math.min(5, (requested ?? 0) as number))
+                if (levels > 0 && (globalThis as any).__NO_SUBSURF !== true) {
+                    // subdivType 1 is Simple. Boundary Smooth (boundary_smooth): 0 All (the default, also for files
+                    // saved before it existed), 1 Keep Corners; subdiv.cc: All → edge only, Keep Corners → edge and corner.
+                    // null: over the triangle budget even at one level, the mesh stays as it is
+                    result = subdivideMesh(input, levels, {simple: m.subdivType === 1, boundary: m.boundary_smooth === 1 ? 'corner' : 'edge'}) ?? input
+                }
+            } else if (type === eModifierType_Mirror) {
+                result = mirrorMesh(input, m, warn)
+            } else if (type === eModifierType_Array) {
+                result = arrayMesh(input, m, warn)
+            } else {
+                result = solidifyMesh(input, m, warn)
+            }
+            stack = result
+        } catch (e) {
+            failed.push(`${MODIFIER_NAMES[type] ?? `type ${type}`}: ${(e as Error)?.message ?? e}`)
+        }
+    }
+    const geometry = stack ? buildGeometry(sourceFromMeshData(stack, source), base.name, ctx) : base
+    return {geometry, notes: [...notes], failed}
+}
+
 export function createMesh(object: any, loaded: WeakMap<any, any>, ctx: Ctx) {
     if (!object.data) {
         return undefined
@@ -167,65 +225,36 @@ export function createMesh(object: any, loaded: WeakMap<any, any>, ctx: Ctx) {
         if (!geometry) variants.set(key, geometry = createBufferGeometry(object.data, ctx, opts))
     }
 
-    // Evaluate the modifier stack in order. Each step returns a NEW geometry (the cached base is never
-    // mutated). Which modifiers run depends on the evaluation mode, as in Blender's
-    // `BKE_modifier_is_enabled`: the viewport runs those with eModifierMode_Realtime, the renderer
-    // those with eModifierMode_Render - see `BlendEvaluationMode`. Unsupported ones are flagged loudly. Subsurf smooths + tessellates (so a
-    // displacement map has geometry to move); Mirror duplicates/reflects across the object's axes.
+    // Evaluate the modifier stack in order, as Blender does: on the polygon mesh (`meshStack.ts`), each modifier making
+    // a new one, and the result built into geometry once at the end, where its normals are computed on the final faces.
+    // Which modifiers run depends on the evaluation mode, as in Blender's `BKE_modifier_is_enabled`: the viewport runs
+    // those with eModifierMode_Realtime, the renderer those with eModifierMode_Render (see `BlendEvaluationMode`).
     const unsupported: string[] = []
     const failed: string[] = []
+    const source: MeshSource | undefined = ctx.meshSources?.get(geometry)
+    const steps: any[] = []
     for (const m of listToArray(object.modifiers)) {
         const hdr = m.modifier
         if (!hdr) continue
         if (typeof hdr.mode === 'number' && !(hdr.mode & requiredMode)) continue
-        if (isSmoothByAngle(m)) continue // already applied by createBufferGeometry
-        // One modifier failing must not fail the whole file. Blender evaluates the rest of the stack on
-        // the input to a modifier that errors, and shows the error in that modifier's panel; here the
-        // geometry from before the failing step is kept and the failure is reported. Without this, a
-        // single bad mesh made `AssetImporter` reject the entire `.blend`, and because the importer
-        // reports that as a resolved-but-empty load, it looked like a hang rather than an error.
-        const before = geometry
-        try {
-            if (hdr.type === eModifierType_Subsurf) {
-                // `MOD_subsurf.cc:86`: `levels = use_render_params ? renderLevels : levels`.
-                const requested = render ? (m.renderLevels ?? m.levels) : (m.levels ?? m.renderLevels)
-                const levels = Math.max(0, Math.min(5, (requested ?? 0) as number))
-                // subdivType: 0 = Catmull-Clark (smooth), 1 = Simple (linear, no smoothing).
-                if (levels > 0 && (globalThis as any).__NO_SUBSURF !== true) {
-                    const cage = cageOf(geometry, ctx)
-                    if (m.subdivType !== 1 && cage) {
-                        // Faithful Catmull-Clark on the n-gon cage (Blender's OSD_SCHEME_CATMARK) with face-varying
-                        // UVs (seams stay sharp) + smooth normals + material groups. Falls back to the Loop
-                        // approximation if the cage subdivider throws.
-                        try {
-                            // Boundary Smooth (DNA SubsurfModifierData.boundary_smooth): 0 All (the default, also for files
-                            // saved before it existed), 1 Keep Corners. subdiv.cc: All → edge only, Keep Corners → edge and corner.
-                            const sub = subdivideCage(cage, ctx, levels, undefined, m.boundary_smooth === 1 ? 'corner' : 'edge')
-                            if (sub) { // null: over the triangle budget even at one level, the mesh stays as it is
-                                sub.name = geometry.name
-                                geometry = sub
-                            }
-                        } catch (e) {
-                            console.warn(`BlendLoader - "${object.aname}": Catmull-Clark failed, falling back to Loop subdivision:`, e)
-                            geometry = subdivideGeometry(geometry, ctx, levels, undefined, false)
-                        }
-                    } else {
-                        geometry = subdivideGeometry(geometry, ctx, levels, undefined, m.subdivType === 1)
-                    }
-                }
-            } else if (hdr.type === eModifierType_Mirror) {
-                geometry = mirrorGeometry(geometry, m, ctx)
-            } else if (hdr.type === eModifierType_Array) {
-                geometry = arrayGeometry(geometry, m, ctx)
-            } else if (hdr.type === eModifierType_Solidify) {
-                geometry = solidifyGeometry(geometry, m, ctx)
-            } else {
-                unsupported.push(MODIFIER_NAMES[hdr.type] ?? `type ${hdr.type}`)
-            }
-        } catch (e) {
-            geometry = before
-            failed.push(`${MODIFIER_NAMES[hdr.type] ?? `type ${hdr.type}`}: ${(e as Error)?.message ?? e}`)
-        }
+        if (isSmoothByAngle(m)) continue // applied by the geometry builder (the normal rules of the mesh's source)
+        const known = hdr.type === eModifierType_Subsurf || hdr.type === eModifierType_Mirror
+            || hdr.type === eModifierType_Array || hdr.type === eModifierType_Solidify
+        if (!known) unsupported.push(MODIFIER_NAMES[hdr.type] ?? `type ${hdr.type}`)
+        else if (source) steps.push(m) // a mesh without faces: nothing to modify
+    }
+    if (steps.length) {
+        // The stack is a function of the mesh and the settings its modifiers read, so objects sharing a mesh and an
+        // identical stack share its result, as they share the mesh's own geometry (and Blender's linked duplicates
+        // look the same): computed once, one geometry in memory.
+        const signature = steps.map(m => stepSignature(m, render)).join('|')
+        let results = stackResults.get(geometry)
+        if (!results) stackResults.set(geometry, results = new Map())
+        let r = results.get(signature)
+        if (!r) results.set(signature, r = evaluateStack(steps, source!, geometry, render, ctx))
+        geometry = r.geometry
+        failed.push(...r.failed)
+        if (r.notes.length) console.warn(`BlendLoader - "${object.aname}": ${r.notes.join('; ')}`)
     }
     if (failed.length)
         console.error(`BlendLoader - "${object.aname}": modifier(s) failed and were skipped:`, failed.join('; '))

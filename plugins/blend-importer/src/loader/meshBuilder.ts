@@ -1,6 +1,5 @@
 import type {Vector2} from 'three'
 import {Ctx} from './ctx'
-import {setMeshVertices} from './meshVertices'
 
 /**
  * Format-independent polygon mesh, in Blender's own (Z-up) space, read out of a `.blend` by
@@ -278,7 +277,7 @@ export function buildGeometry(src: MeshSource, name: string, ctx: Ctx) {
     // corner stays apart from a smooth one even where their normals agree, so modifiers can tell them apart).
     const cornerOut = new Int32Array(loopCount).fill(-1)
     const perVert: number[][] = new Array(vertCount)
-    const outPos: number[] = [], outNor: number[] = [], outUv: number[] = [], outVert: number[] = [], outFlat: number[] = []
+    const outPos: number[] = [], outNor: number[] = [], outUv: number[] = [], outFlat: number[] = []
     const faceFlat = src.faceFlat
     const EPS = 1e-5
     for (let f = 0; f < faceCount; f++) {
@@ -301,7 +300,6 @@ export function buildGeometry(src: MeshSource, name: string, ctx: Ctx) {
                 list.push(found)
                 outPos.push(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2])
                 outNor.push(nx, ny, nz)
-                outVert.push(v)
                 outFlat.push(flat)
                 if (uv) outUv.push(Number.isFinite(u) ? u : 0, Number.isFinite(w) ? w : 0)
             }
@@ -345,6 +343,5 @@ export function buildGeometry(src: MeshSource, name: string, ctx: Ctx) {
     // Blender and three.js share the same UV origin (bottom-left), so no V flip.
     if (uv) geometry.setAttribute('uv', new ctx.BufferAttribute(new Float32Array(outUv), 2))
     geometry.setIndex(new ctx.BufferAttribute(index, 1))
-    setMeshVertices(geometry, {of: Int32Array.from(outVert), count: vertCount, flat: faceFlat ? Uint8Array.from(outFlat) : new Uint8Array(vCount)}, ctx)
     return geometry
 }
