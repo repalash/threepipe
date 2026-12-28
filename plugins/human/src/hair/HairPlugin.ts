@@ -10,8 +10,10 @@ import {
     InstancedBufferGeometry,
     type IWebGLRenderer,
     type MaterialExtension,
+    type Mesh,
     Mesh2,
     NearestFilter,
+    type PerspectiveCamera,
     PhysicalMaterial,
     RenderManager,
     RGBAFormat,
@@ -59,15 +61,20 @@ export interface HairSettings {
     specular?: number
     /** Strands thinner than this many pixels are drawn fewer and wider */
     minWidth?: number
+    /** The same while something moves, for speed: a still image goes back to {@link minWidth} */
+    movingMinWidth?: number
     /** Multiplies the radius */
     width?: number
     /** How much of the light the coat of hair keeps from the roots: 0 for single hairs, 1 for short hair, 3 for thick hair */
     depth?: number
 }
 
-export const HAIR_DEFAULTS: Required<HairSettings> = {roughness: 0.35, scatter: 0.6, specular: 1, minWidth: 0.3, width: 1, depth: 1}
+export const HAIR_DEFAULTS: Required<HairSettings> = {roughness: 0.35, scatter: 0.6, specular: 1, minWidth: 0.3, movingMinWidth: 0.6, width: 1, depth: 1}
 
 const HAIR_WIDTH = 2048
+/** Smallest share of the strands that is drawn, as in hair.vert.glsl */
+const MIN_SHARE = 0.12
+const LOD_STEPS = 64
 /** Share of the strands that cast shadows, each as much wider */
 const SHADOW_SHARE = 1 / 6
 
@@ -113,6 +120,8 @@ export function createHairGeometry(strands: HairStrands): InstancedBufferGeometr
     }
     // drawn in a random order, so the first strands can stand for all of them (the shadows draw only those)
     const order = Uint32Array.from({length: n}, (_, i) => i).sort((a, b) => s[4 * a + 3] - s[4 * b + 3])
+    // pieces of the strands with a random number up to 0/64, 1/64, … 64/64
+    const upTo = new Uint32Array(LOD_STEPS + 1)
     let k = 0, share = segments
     order.forEach((i, at) => {
         const c = counts[i]
@@ -123,7 +132,11 @@ export function createHairGeometry(strands: HairStrands): InstancedBufferGeometr
             along[2 * k + 1] = (j + 1) / (c - 1)
         }
         if (at + 1 === Math.ceil(n * SHADOW_SHARE)) share = k
+        upTo[Math.min(LOD_STEPS, Math.ceil(s[4 * i + 3] * LOD_STEPS))] = k
     })
+    for (let i = 1; i <= LOD_STEPS; i++) upTo[i] = Math.max(upTo[i], upTo[i - 1])
+    let maxRadius = 0
+    for (let i = 0; i < n; i++) maxRadius = Math.max(maxRadius, radius[i])
     const g = new InstancedBufferGeometry()
     g.setAttribute('position', new BufferAttribute(new Float32Array([0, -1, 0, 0, 1, 0, 1, -1, 0, 1, 1, 0]), 3))
     g.setAttribute('normal', new BufferAttribute(new Float32Array(12).fill(0).map((_, i) => i % 3 === 2 ? 1 : 0), 3))
@@ -139,7 +152,8 @@ export function createHairGeometry(strands: HairStrands): InstancedBufferGeometr
     }
     const center = min.clone().add(max).multiplyScalar(0.5)
     g.boundingSphere = new Sphere(center, center.distanceTo(max))
-    g.userData.hair = {points: P, strands: S, count: n, shadowSegments: share, shadowWidth: segments / Math.max(1, share)}
+    g.userData.areaShadowPoints = P
+    g.userData.hair = {points: P, strands: S, count: n, upTo, maxRadius, shadowSegments: share, shadowWidth: segments / Math.max(1, share)}
     g.addEventListener('dispose', () => {
         P.dispose()
         S.dispose()
@@ -177,6 +191,8 @@ export class HairPlugin extends AViewerPluginSync {
     /** A mesh of hair strands. Add it to the head that it grows on, with the points in the space of the head. */
     static CreateHair(strands: HairStrands, settings: HairSettings = {}, material = new PhysicalMaterial({name: 'hair', roughness: 0.5})): Mesh2 {
         material.userData._hair = {...HAIR_DEFAULTS, ...settings}
+        // where a vertex of the strands reads its shadow of area lights
+        material.userData.__areaShadowPoint = 'ivec2( ( hairP + hairEnd ) % textureSize( hairPoints, 0 ).x, ( hairP + hairEnd ) / textureSize( hairPoints, 0 ).x )'
         const mesh = new Mesh2(createHairGeometry(strands) as any, material as any) as any as Mesh2
         mesh.name = 'hair'
         mesh.castShadow = mesh.receiveShadow = true
@@ -218,7 +234,7 @@ export class HairPlugin extends AViewerPluginSync {
 
             let f = shader.fragmentShader
             for (const name of ['lights_physical_pars_fragment', 'lights_fragment_begin', 'normal_fragment_begin'] as const) f = f.replace(`#include <${name}>`, chunk[name])
-            f = shaderReplaceString(f, 'struct PhysicalMaterial {', hash + fragPars + brdf + '\n', {prepend: true})
+            f = shaderReplaceString(f, 'struct PhysicalMaterial {', '#define AREA_SHADOW_ALL_SIDES\n' + hash + fragPars + brdf + '\n', {prepend: true})
             // hair faces the eye: the normal of the middle of the strand
             f = shaderReplaceString(f, 'vec3 normal = normalize( vNormal );', 'vec3 hairV = normalize( vViewPosition ); vec3 normal = normalize( hairV - dot( hairV, vHairTangent ) * vHairTangent );')
             f = shaderReplaceString(f, '#include <clipping_planes_fragment>', `
@@ -254,7 +270,14 @@ export class HairPlugin extends AViewerPluginSync {
             u.hairPoints.value = hair?.points
             u.hairStrands.value = hair?.strands
             const target = renderer.getRenderTarget()
-            HairPlugin.SetView(u.hairView.value, target ? target.viewport.w || target.height : renderer.getDrawingBufferSize(SIZE).y, s)
+            const height = target ? target.viewport.w || target.height : renderer.getDrawingBufferSize(SIZE).y
+            const moving = (this._viewer?.renderManager.frameCount ?? 0) < 2
+            const minWidth = Math.max(s.minWidth ?? HAIR_DEFAULTS.minWidth, moving ? s.movingMinWidth ?? HAIR_DEFAULTS.movingMinWidth : 0)
+            HairPlugin.SetView(u.hairView.value, height, {...s, minWidth})
+            // the strands that the vertex shader leaves out are the last ones: they need not be drawn at all
+            const geometry = (object as any).geometry as InstancedBufferGeometry
+            const camera = this._viewer?.scene.renderCamera
+            if (hair && camera) geometry.instanceCount = hair.upTo[Math.ceil(LOD_STEPS * hairShare(object as any, camera as any, height, hair.maxRadius * (s.width ?? HAIR_DEFAULTS.width), minWidth))]
             u.hairLook.value.set(s.roughness ?? HAIR_DEFAULTS.roughness, s.scatter ?? HAIR_DEFAULTS.scatter, s.specular ?? HAIR_DEFAULTS.specular)
             u.hairDepth.value = s.depth ?? HAIR_DEFAULTS.depth
             u.hairFrame.value = (this._viewer?.renderManager.totalFrameCount ?? 0) % 1024
@@ -268,7 +291,7 @@ export class HairPlugin extends AViewerPluginSync {
         return {
             type: 'folder', label: 'Hair', hidden: () => !state(),
             onChange: (ev) => ev.config && material.setDirty?.(),
-            children: ([['Roughness', 'roughness', 0.1, 1], ['Scatter', 'scatter', 0, 2], ['Highlights', 'specular', 0, 3], ['Depth', 'depth', 0, 4], ['Width', 'width', 0.2, 3], ['Min width (px)', 'minWidth', 0, 2]] as const)
+            children: ([['Roughness', 'roughness', 0.1, 1], ['Scatter', 'scatter', 0, 2], ['Highlights', 'specular', 0, 3], ['Depth', 'depth', 0, 4], ['Width', 'width', 0.2, 3], ['Min width (px)', 'minWidth', 0, 2], ['Min width, moving', 'movingMinWidth', 0, 2]] as const)
                 .map(([label, key, a, b]) => ({type: 'slider', label, bounds: [a, b], property: () => [state(), key]})),
         }
     }
@@ -290,6 +313,17 @@ export class HairPlugin extends AViewerPluginSync {
 }
 
 const SIZE = new Vector2()
+const SPHERE = new Sphere()
+
+/** The largest share of the strands that the vertex shader keeps for any of them, from the size of the nearest one in pixels */
+export function hairShare(mesh: Mesh, camera: PerspectiveCamera, height: number, radius: number, minWidth: number) {
+    if (!(minWidth > 0) || !mesh.geometry.boundingSphere) return 1
+    SPHERE.copy(mesh.geometry.boundingSphere).applyMatrix4(mesh.matrixWorld)
+    const distance = camera.isPerspectiveCamera ? Math.max(1e-4, SPHERE.center.distanceTo(POINT.setFromMatrixPosition(camera.matrixWorld)) - SPHERE.radius) : 1
+    const pixels = 0.5 * height * camera.projectionMatrix.elements[5] / distance
+    return Math.min(1, Math.max(MIN_SHARE, 2 * radius * mesh.matrixWorld.getMaxScaleOnAxis() * pixels / minWidth))
+}
+const POINT = new Vector3()
 
 /**
  * Draws the strands into a depth map, for shadows. A strand is thinner than a texel: it is drawn a texel wide, with holes

@@ -82,7 +82,7 @@ export class SkinLightMaterial extends PhysicalMaterial {
             isCompatible: () => true,
             extraUniforms: {skinUvTransform: this.uvTransform, skinThrough: this.through},
             parsVertexSnippet: skinUvAttribute(this.uvName) + 'uniform vec4 skinUvTransform;\nattribute float skinThickness;\nvarying vec2 vSkinThickness;\n',
-            parsFragmentSnippet: throughPars,
+            parsFragmentSnippet: '#define AREA_SHADOW_ALL_VIEWS\n' + throughPars,
             shaderExtender: (shader) => {
                 shader.vertexShader = shaderReplaceString(shader.vertexShader, '#include <fog_vertex>',
                     `\nvSkinThickness = skinThickness * vec2(1., length(modelMatrix[0].xyz)); // of the geometry, of the scene\ngl_Position = vec4((${this.uvName} * skinUvTransform.xy + skinUvTransform.zw) * 2. - 1., 0., 1.);\n`, {append: true})

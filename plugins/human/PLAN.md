@@ -132,7 +132,7 @@ Mean colour at 12 places on the face and hair, of 255: 8 are within 6 in every c
 
 What is missing, most visible first:
 
-1. **Speed.** 300 ms for a frame on an M1 Pro (virtual machine, 1100 x 773) while the picture averages, 165 ms of it without hair. The original runs in real time. To do: shadows and light map that are kept when nothing moved, fewer strands far away, less overdraw of hair.
+1. **Speed.** On an M1 Pro (virtual machine, 1100 x 773), with the GPU waited for in each frame: 53 ms while the camera turns, 114 ms for each averaged frame of a still picture. The first version took 0.5 to 0.9 s and 0.9 to 2 s. The original runs in real time. Most of what is left is the lookup of the area light shadows on the head (25 ms while turning) and, in a still, drawing every strand (50 ms). When a light or the head moves, all 52 shadow views are drawn again: not measured yet.
 2. **Turned away from the lamp**, hair is noisy until enough frames are averaged.
 3. **Ears**: the light that bounces inside the ear. Light that comes through from behind works.
 4. **Eyes**: the reflection of the window, the wet edge of the lids, the corner of the eye.

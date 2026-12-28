@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
-import {BoxGeometry, InstancedMesh, Matrix4, MeshBasicMaterial} from 'three'
-import {ambientDirections, areaSamples, casterSphere, createHairGeometry} from '../../plugins/human/src'
+import {BoxGeometry, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera} from 'three'
+import {ambientDirections, areaSamples, casterSphere, casterState, createHairGeometry, hairShare, ViewTurns} from '../../plugins/human/src'
 
 describe('createHairGeometry', () => {
     // two strands: 3 points and 2 points
@@ -40,10 +40,30 @@ describe('createHairGeometry', () => {
         const bins = new Array(10).fill(0)
         for (let i = 0; i < n; i++) bins[Math.floor(many.userData.hair.strands.image.data[4 * i + 3] * 10)]++
         for (const b of bins) expect(Math.abs(b / n - 0.1)).toBeLessThan(0.01)
+        // the first pieces are those of the strands with the lowest numbers, which the vertex shader keeps
+        const {upTo} = many.userData.hair, strand = many.getAttribute('hairSegment').array, number = many.userData.hair.strands.image.data
+        expect(upTo[64]).toBe(n)
+        for (const step of [8, 20, 63]) {
+            for (let i = 0; i < n; i += 97) expect(number[4 * strand[2 * i + 1] + 3] <= step / 64).toBe(i < upTo[step])
+        }
         // a sixth of them casts shadows, six times as wide
         expect(many.userData.hair.shadowSegments).toBe(Math.ceil(n / 6))
         expect(many.userData.hair.shadowWidth).toBeCloseTo(6, 2)
     })
+})
+
+it('draws all strands from near, and fewer from far away', () => {
+    const mesh = new Mesh(new BoxGeometry(0.2, 0.2, 0.2)) as any, camera = new PerspectiveCamera(20) as any
+    mesh.geometry.computeBoundingSphere()
+    const at = (z: number) => {
+        camera.position.z = z
+        camera.updateMatrixWorld()
+        return hairShare(mesh, camera, 1000, 4e-5, 0.5)
+    }
+    expect(at(0.3)).toBe(1)
+    expect(at(1.5)).toBeGreaterThan(at(3))
+    expect(at(100)).toBe(0.12)
+    expect(hairShare(mesh, camera, 1000, 4e-5, 0)).toBe(1)
 })
 
 describe('samples of the area light shadows', () => {
@@ -71,5 +91,38 @@ describe('samples of the area light shadows', () => {
         mesh.setMatrixAt(0, new Matrix4().makeTranslation(-10, 0, 0))
         mesh.setMatrixAt(1, new Matrix4().makeTranslation(10, 0, 0))
         expect(casterSphere(mesh as any).radius).toBeGreaterThan(10)
+    })
+
+    it('are drawn all after a change, then a few in each frame, each view with new points when its turn comes', () => {
+        const t = new ViewTurns()
+        expect([...t.next(5, 2)]).toEqual([0, 1, 2, 3, 4])
+        expect([0, 1, 2, 3, 4].map(i => t.of(i))).toEqual([1, 1, 1, 1, 1])
+        expect([...t.next(5, 2)]).toEqual([0, 1])
+        expect([...t.next(5, 2)]).toEqual([2, 3])
+        expect([...t.next(5, 2)]).toEqual([4, 0])
+        expect([0, 1, 2, 3, 4].map(i => t.of(i))).toEqual([3, 2, 2, 2, 2])
+        expect(t.next(5, 2, true).size).toBe(5)
+        expect(t.of(0)).toBe(1)
+        expect(t.next(5, 99).size).toBe(5)
+        expect(t.next(3, 1).size).toBe(3)
+    })
+
+    it('are drawn again when a caster moves, bends or gets another shape, not when it stands still', () => {
+        const same = (a: unknown[], b: unknown[]) => a.length === b.length && a.every((v, i) => v === b[i])
+        const mesh = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial(), 2) as any
+        const changed = (change: () => void) => {
+            const before = casterState(mesh)
+            change()
+            return !same(before, casterState(mesh))
+        }
+        expect(changed(() => mesh.updateMatrixWorld())).toBe(false)
+        expect(changed(() => {
+            mesh.position.x = 1
+            mesh.updateMatrixWorld()
+        })).toBe(true)
+        expect(changed(() => mesh.geometry.attributes.position.needsUpdate = true)).toBe(true)
+        expect(changed(() => mesh.instanceMatrix.needsUpdate = true)).toBe(true)
+        expect(changed(() => mesh.material.alphaTest = 0.5)).toBe(true)
+        expect(changed(() => mesh.morphTargetInfluences = [0.5])).toBe(true)
     })
 })
