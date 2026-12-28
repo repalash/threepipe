@@ -68,6 +68,8 @@ export interface HairSettings {
 export const HAIR_DEFAULTS: Required<HairSettings> = {roughness: 0.35, scatter: 0.6, specular: 1, minWidth: 0.3, width: 1, depth: 1}
 
 const HAIR_WIDTH = 2048
+/** Share of the strands that cast shadows, each as much wider */
+const SHADOW_SHARE = 1 / 6
 
 /** One instance for each piece between two points; the points and the strands are in textures. */
 export function createHairGeometry(strands: HairStrands): InstancedBufferGeometry {
@@ -84,8 +86,8 @@ export function createHairGeometry(strands: HairStrands): InstancedBufferGeometr
     let segments = 0
     for (let i = 0; i < n; i++) segments += counts[i] - 1
     const segment = new Float32Array(2 * segments), along = new Float32Array(2 * segments)
-    let k = 0, first = 0
-    // strands in a random order, so the first ones can stand for all of them
+    let first = 0
+    const start = new Uint32Array(n)
     let seed = 1
     const random = () => {
         seed = Math.imul(seed ^ seed >>> 15, 1 | seed) + 0x6d2b79f5 | 0
@@ -101,18 +103,27 @@ export function createHairGeometry(strands: HairStrands): InstancedBufferGeometr
             p[4 * o + 1] = points[3 * o + 1]
             p[4 * o + 2] = points[3 * o + 2]
             p[4 * o + 3] = j === 0 || j === c - 1 ? -w : w
-            if (j < c - 1) {
-                segment.set([o, i], 2 * k)
-                along.set([t, (j + 1) / (c - 1)], 2 * k)
-                k++
-            }
         }
         s[4 * i] = radius[i]
         s[4 * i + 1] = pigment ? pigment[2 * i] : 1.3
         s[4 * i + 2] = pigment ? pigment[2 * i + 1] : 0
         s[4 * i + 3] = random()
+        start[i] = first
         first += c
     }
+    // drawn in a random order, so the first strands can stand for all of them (the shadows draw only those)
+    const order = Uint32Array.from({length: n}, (_, i) => i).sort((a, b) => s[4 * a + 3] - s[4 * b + 3])
+    let k = 0, share = segments
+    order.forEach((i, at) => {
+        const c = counts[i]
+        for (let j = 0; j < c - 1; j++, k++) {
+            segment[2 * k] = start[i] + j
+            segment[2 * k + 1] = i
+            along[2 * k] = j / (c - 1)
+            along[2 * k + 1] = (j + 1) / (c - 1)
+        }
+        if (at + 1 === Math.ceil(n * SHADOW_SHARE)) share = k
+    })
     const g = new InstancedBufferGeometry()
     g.setAttribute('position', new BufferAttribute(new Float32Array([0, -1, 0, 0, 1, 0, 1, -1, 0, 1, 1, 0]), 3))
     g.setAttribute('normal', new BufferAttribute(new Float32Array(12).fill(0).map((_, i) => i % 3 === 2 ? 1 : 0), 3))
@@ -128,7 +139,7 @@ export function createHairGeometry(strands: HairStrands): InstancedBufferGeometr
     }
     const center = min.clone().add(max).multiplyScalar(0.5)
     g.boundingSphere = new Sphere(center, center.distanceTo(max))
-    g.userData.hair = {points: P, strands: S, count: n}
+    g.userData.hair = {points: P, strands: S, count: n, shadowSegments: share, shadowWidth: segments / Math.max(1, share)}
     g.addEventListener('dispose', () => {
         P.dispose()
         S.dispose()
@@ -171,10 +182,16 @@ export class HairPlugin extends AViewerPluginSync {
         mesh.castShadow = mesh.receiveShadow = true
         mesh.frustumCulled = false
         mesh.userData.__areaShadowMaterial = createHairDepthMaterial(mesh.geometry as any, material)
+        const shadow = new InstancedBufferGeometry(), all = mesh.geometry as any as InstancedBufferGeometry
+        for (const name in all.attributes) shadow.setAttribute(name, all.attributes[name])
+        shadow.setIndex(all.index)
+        shadow.boundingSphere = all.boundingSphere
+        shadow.instanceCount = all.userData.hair.shadowSegments
+        mesh.userData.areaShadowGeometry = shadow
         return mesh
     }
 
-    private _isHair(material?: IMaterial | null) { return !!material?.userData._hair }
+    private _isHair(material?: IMaterial | null) { return this.enabled && !!material?.userData._hair }
 
     /** The size of the picture in pixels; `shadow` for a depth map */
     static SetView(uniform: Vector4, height: number, settings: HairSettings, shadow = false) {
@@ -290,7 +307,7 @@ void main() { if (min(abs(vHair.y) / 0.5, 1.) <= hairHash(vec3(gl_FragCoord.xy, 
     m.name = 'HairDepth'
     m.onBeforeRender = (renderer) => {
         const target = renderer.getRenderTarget()
-        HairPlugin.SetView(view, target ? target.viewport.w : renderer.getDrawingBufferSize(SIZE).y, {...material.userData._hair, minWidth: 0.25}, true)
+        HairPlugin.SetView(view, target ? target.viewport.w : renderer.getDrawingBufferSize(SIZE).y, {minWidth: 0.25, width: (material.userData._hair?.width ?? 1) * hair.shadowWidth}, true)
         m.uniforms.hairSeed.value = (m.uniforms.hairSeed.value + 1) % 64
         m.uniformsNeedUpdate = true
     }

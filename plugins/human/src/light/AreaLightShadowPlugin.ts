@@ -7,6 +7,7 @@ import {
     type IPipelinePass,
     type IScene,
     type IWebGLRenderer,
+    type InstancedMesh,
     LessEqualCompare,
     LinearFilter,
     type MaterialExtension,
@@ -50,6 +51,17 @@ function halton(i: number, b: number) {
         i = Math.floor(i / b)
     }
     return r
+}
+
+/** The sphere around a caster in its own space, with all its instances */
+export function casterSphere(mesh: Mesh): Sphere {
+    const instanced = mesh as InstancedMesh
+    if (instanced.isInstancedMesh) {
+        if (!instanced.boundingSphere) instanced.computeBoundingSphere()
+        return instanced.boundingSphere!
+    }
+    if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere()
+    return mesh.geometry.boundingSphere!
 }
 
 /** Points on a square (-1 to 1), a jittered grid as close to square cells as `aspect` (width / height) allows. */
@@ -140,6 +152,26 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
     private _scene = new Scene()
     private _proxies = new WeakMap<Mesh, Mesh>()
     private _depth = new MeshBasicMaterial({colorWrite: false, side: DoubleSide})
+    private _cutouts = new WeakMap<PhysicalMaterial, MeshBasicMaterial>()
+
+    /** The material that draws the depth of a caster: with its holes, when it has some (leaves, hair cards) */
+    private _depthOf(source: PhysicalMaterial | PhysicalMaterial[]) {
+        const m = Array.isArray(source) ? source[0] : source
+        if (!(m.alphaTest > 0) || !m.map && !m.alphaMap) return this._depth
+        let depth = this._cutouts.get(m)
+        if (!depth) {
+            this._cutouts.set(m, depth = new MeshBasicMaterial({name: 'AreaShadowCutout', colorWrite: false, side: DoubleSide}))
+            const made = depth
+            m.addEventListener('dispose', () => made.dispose())
+        }
+        if (depth.map !== m.map || depth.alphaMap !== m.alphaMap) depth.needsUpdate = true
+        depth.map = m.map
+        depth.alphaMap = m.alphaMap
+        depth.alphaTest = m.alphaTest
+        depth.opacity = m.opacity
+        return depth
+    }
+
     private _perspective = new PerspectiveCamera()
     private _parallel = new OrthographicCamera()
     private _renderScene?: IScene
@@ -195,8 +227,8 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
             const m = Array.isArray(o.material) ? o.material[0] : o.material
             if (!m?.visible || o.isBatchedMesh || o.userData.areaShadow === false) return
             casters.push(o)
-            if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere()
-            all.union(s.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld))
+            const sphere = casterSphere(o)
+            all.union(s.copy(sphere).applyMatrix4(o.matrixWorld))
         })
         const lights = this._lights(scene, camera)
         const bounds = this.bounds ?? all
@@ -225,10 +257,11 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
             let proxy = this._proxies.get(mesh)
             const geometry = (mesh.userData.areaShadowGeometry ?? mesh.geometry)
             if (!proxy || proxy.geometry !== geometry) {
-                proxy = makeMeshProxy(mesh, mesh.userData.__areaShadowMaterial ?? this._depth)
+                proxy = makeMeshProxy(mesh, this._depth)
                 proxy.geometry = geometry
                 this._proxies.set(mesh, proxy)
             }
+            proxy.material = mesh.userData.__areaShadowMaterial ?? this._depthOf(mesh.material as any)
             syncMeshProxy(proxy, mesh, camera.layers.mask)
             this._scene.children.push(proxy)
         }
@@ -324,7 +357,7 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
             let f = shader.fragmentShader
             for (const name of ['lights_fragment_begin', 'lights_fragment_end'] as const) f = f.replace(`#include <${name}>`, chunk[name])
             f = shaderReplaceString(f, 'void main()', `#define AREA_SHADOW_LIGHTS ${this._lightCount}\n${shadowPars}\n`, {prepend: true})
-            if (this._lightCount) f = shaderReplaceString(f, 'rectAreaLight = rectAreaLights[ i ];', '\nrectAreaLight.color *= areaShadow( UNROLLED_LOOP_INDEX, geometryPosition, nonPerturbedNormal );\n', {append: true})
+            if (this._lightCount) f = shaderReplaceString(f, 'rectAreaLight = rectAreaLights[ i ];', '\nif ( receiveShadow ) rectAreaLight.color *= areaShadow( UNROLLED_LOOP_INDEX, geometryPosition, nonPerturbedNormal );\n', {append: true})
             f = shaderReplaceString(f, 'RE_IndirectDiffuse( irradiance,', `
                 float areaAmbient = areaShadowAmbient( geometryPosition, nonPerturbedNormal );
                 irradiance *= areaAmbient;
