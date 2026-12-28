@@ -86,6 +86,14 @@ export class Game {
     /** where the others' town centres stand */
     private _others: Place[] = []
     private _fog?: Fog
+    private _whole = new Uint8Array(0)
+    /** what the mist does not cover: what one has seen; all of it in the sandbox, on known land, and without the Sight rule */
+    private _knows(): Uint8Array {
+        const {explored} = this.play.world.players[0]
+        if (!this._bared && !this.chosen?.known && this.has('sight-rule')) return explored
+        if (this._whole.length !== explored.length) this._whole = new Uint8Array(explored.length).fill(1)
+        return this._whole
+    }
     readonly root = new Object3D()
     /** those moved by hand, over the first ones: as `PLACES` has them, about a town in the middle of the land */
     moved: Record<string, Place[]> = {}
@@ -226,7 +234,7 @@ export class Game {
         this._clears = [...this._land ? this._given.flatMap(k => { const {kind, x, z} = this._land!.given[k], r = LAND[kind].clear; return r ? [{of: circle(x, z, r), about: [x, z, r + 0.2] as [number, number, number]}] : [] }) : [], ...inside.flatMap(id => { const c = this._clearing(id); return c ? this._all(id).map(p => ({of: put(c[0], p), about: [p[0], p[1], c[1]] as [number, number, number]})) : [] })]
     }
     /** all of the land is seen for now (the sandbox); then what was known of it before */
-    reveal(on: boolean) { this._bared = on; this.play.reveal(on); if (this._fog) this._fog.mesh.visible = !on && !!this.chosen && !this.chosen.known && this.has('sight-rule') }
+    reveal(on: boolean) { this._bared = on; this.play.reveal(on) }
     private _bared = false
     private _village: Village | null = null
     private _later = 0
@@ -363,7 +371,7 @@ export class Game {
         // (the spire is lit: lights and petals over the town for a while)
         const feast = s.feast && s.time - s.feast.at
         if (s.feast && feast !== null && feast < 45 && !this.paused) for (let k = 0; k < 3; k++) { const a = Math.random() * 6.283, r = Math.random() ** 0.5 * 26, up = 8 + Math.random() * 22; this.town.dust.add(s.feast.x + Math.cos(a) * r, f.land.height(s.feast.x, s.feast.z) + up, s.feast.z + Math.sin(a) * r, 0.16 + Math.random() * 0.2, (Math.random() - 0.5) * 1.6, (Math.random() - 0.5) * 1.6, FEAST[k + Math.floor(Math.random() * 3)], {life: 2.6 + Math.random(), vy: -0.6, still: true}) }
-        if (this._fog?.mesh.visible && this._fog.step(Math.min(0.1, dt), play.world.players[0].explored, play.world.map.w)) this._viewer.setDirty()
+        if (this._fog?.mesh.visible && this._fog.step(Math.min(0.1, dt), this._knows(), play.world.map.w)) this._viewer.setDirty()
         this._fight.draw(play, (x, z) => f.land.height(x, z), this._viewer.scene.mainCamera as any, item => sketchesNow() && this._paper(item))
         if (now - this._drawnAt > 130) { this._drawnAt = now; this._settle(); this._centres(); this.town.draw([...s.houses, ...s.theirs], this._viewer.scene.mainCamera as any) }
         return true
@@ -547,12 +555,13 @@ export class Game {
         }
         if (this._kept) this.play.load(start, this._kept); else this.play.restart(start)
         this._kept = null
-        if (c && !c.known && this.has('sight-rule')) {
+        if (c) {
             if (this._fog && this._fog.size !== land.like.size) { this._fog.mesh.removeFromParent(); this._fog.mesh.geometry.dispose(); this._fog = undefined }
             if (!this._fog) { this._fog = new Fog(land.like.size); this.root.add(this._fog.mesh) }
             this._fog.begin((x, z) => land.height(x, z))
         }
-        if (this._fog) this._fog.mesh.visible = !!c && !c.known && this.has('sight-rule') && !this._bared
+        // (where all is known it lies about the land only)
+        if (this._fog) this._fog.mesh.visible = !!c
         // (all there again)
         for (const o of this.play.state.sources) if (o.index >= 0 && this._gone.size) { const thing = this._things.get(o.item)?.children[o.index], part = GIVES[o.item].parts ? thing?.children[o.part] : thing; if (part) part.visible = true }
         if (this._gone.size) this._plant()

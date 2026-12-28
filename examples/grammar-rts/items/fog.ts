@@ -7,6 +7,8 @@ import {BufferAttribute, BufferGeometry, type Material, Mesh, PhysicalMaterial} 
 const HIGH = 10
 /** it goes on past the map's edge, so many metres */
 const PAST = 72
+/** and its last row is drawn out to where nobody looks: the land has no edge one could see, however far off one is */
+const OUT = 2400
 
 export class Fog {
     readonly mesh: Mesh
@@ -74,7 +76,7 @@ export class Fog {
             this._now[k] += Math.abs(d) < 0.004 ? d : d * by
             most = Math.max(most, Math.abs(d))
             const a = this._now[k], roll = Math.sin(x * 0.9 + z * 0.35) + Math.sin(z * 0.8 - x * 0.4) * 0.8
-            p.setXYZ(k, x * every - half, this._y[k] + 0.1 + a * (HIGH + roll), z * every - half)
+            p.setXYZ(k, x * every - half + (x === 0 ? -OUT : x === n - 1 ? OUT : 0), this._y[k] + 0.1 + a * (HIGH + roll), z * every - half + (z === 0 ? -OUT : z === n - 1 ? OUT : 0))
             c.setW(k, Math.min(1, a * 1.25))
         }
         p.needsUpdate = c.needsUpdate = true

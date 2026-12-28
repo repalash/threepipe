@@ -523,10 +523,36 @@ export class Field {
     }
 
     /** the light and the lens about a place, from `far` metres off */
-    look(at: Vector3, far: number) {
+    look(at: Vector3, far: number, through: PerspectiveCamera | null = null) {
         this._at.copy(at)
         this._far = far
+        this._through = through
         this._light()
+    }
+    /** the camera whose whole picture has to have its shadows (none: what is about the place looked at) */
+    private _through: PerspectiveCamera | null = null
+    /** The box shadows are drawn in, over all the ground in the picture: its edge showed when one looked from far */
+    private _shade(c: PerspectiveCamera, to: Vector3) {
+        const {sun} = this._v, half = this.land.like.size / 2 + 50, right = new Vector3(0, 1, 0).cross(to).normalize(), up = to.clone().cross(right), lo = new Vector3(Infinity, Infinity, Infinity), hi = lo.clone().negate(), v = new Vector3()
+        // (the picture's corners, down to a little under the ground and to over the roofs; not to the horizon)
+        for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) for (const level of [this._at.y - 4, this._at.y + 14]) {
+            v.set(x, y, 0.5).unproject(c).sub(c.position).normalize()
+            const t = v.y < -0.02 ? Math.min((level - c.position.y) / v.y, this._far * 2.6) : this._far * 2.6
+            v.multiplyScalar(t).add(c.position)
+            v.set(Math.min(half, Math.max(-half, v.x)), v.y, Math.min(half, Math.max(-half, v.z)))
+            v.set(v.dot(right), v.dot(up), v.dot(to))
+            lo.min(v)
+            hi.max(v)
+        }
+        // (its size in steps, its middle on whole dots of the map: else every shadow's edge crawls as one moves)
+        const side = 1.09 ** Math.ceil(Math.log(Math.max(hi.x - lo.x, hi.y - lo.y, 12) + 2) / Math.log(1.09)), dot = side / sun.shadow.mapSize.x, on = (n: number) => Math.round(n / dot) * dot
+        // (what stands between the sun and the picture, a tower outside it, throws its shadow in)
+        const far = hi.z + 130
+        sun.position.set(0, 0, 0).addScaledVector(right, on((lo.x + hi.x) / 2)).addScaledVector(up, on((lo.y + hi.y) / 2)).addScaledVector(to, far)
+        sun.lookAt(v.copy(sun.position).sub(to))
+        sun.shadowFrustum = side
+        sun.shadowFar = far - lo.z + 20
+        sun.shadow.normalBias = 0.02 + dot * 0.5
     }
 
     /** the light, the glow and the blur as they should be now */
@@ -547,6 +573,7 @@ export class Field {
         sun.position.copy(this._at).addScaledVector(new Vector3(Math.cos(s) * Math.cos(a), Math.sin(a), Math.sin(s) * Math.cos(a)), 80)
         sun.lookAt(this._at)
         UNDER.labSunDir.value.copy(sun.position).sub(this._at).normalize()
+        if (this._through) this._shade(this._through, UNDER.labSunDir.value); else { sun.shadowFar = 160; sun.shadow.normalBias = 0.02 }
         sky.color.copy(c.above)
         sky.groundColor.copy(c.below)
         sky.intensity = t.number('sky-light', 'strength') * c.sky * lit
