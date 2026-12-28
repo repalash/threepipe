@@ -155,14 +155,16 @@ export function updateMaterialDefines(defines: MaterialExtension['extraDefines']
     // for...in, not Object.entries: this runs before every draw of an extended material (no array per call)
     for (const key in defines) {
         if (!Object.prototype.hasOwnProperty.call(defines, key)) continue
-        const val = getOrCall(defines[key])
+        const value = getOrCall(defines[key]), val = typeof value === 'boolean' ? +value : value
         if (val === undefined) {
             if (material.defines[key] !== undefined) {
                 delete material.defines[key]
                 flag = true
             }
-        } else if (material.defines[key] !== val) {
-            material.defines[key] = typeof val === 'boolean' ? +val : val
+        // (as the shader has it: 1 and '1' are the same. Two writers of one define, such as PERSPECTIVE_CAMERA, else change the
+        // material back and forth at every draw, and three.js works out its shader anew each time)
+        } else if (material.defines[key] !== val && String(material.defines[key]) !== String(val)) {
+            material.defines[key] = val
             flag = true
         }
     }

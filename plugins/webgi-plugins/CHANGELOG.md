@@ -17,6 +17,7 @@ All notable changes to this plugin will be documented in this file.
 - `TemporalAAPlugin`: sharper in motion. The last frame is read with a Catmull-Rom filter (bilinear blurred it a little more in every frame), and the clamp of the history works in luma and chroma, without the over-sharpened limits that hid the blur. Measured against 16 samples a pixel, on a town scene: error 37% lower with a still camera and a moving object, 11% and 15% lower with a slow and a fast camera
 - `TemporalAAPlugin`: the sky is smoothed too and moves with the camera (it was left out without MSAA, and had no motion with `VelocityBufferPlugin`); the edges of moving objects take the motion of what is in front with `VelocityBufferPlugin` too; a pixel that was outside of the last frame starts over
 - `SSContactShadowsPlugin`, `SSReflectionPlugin`: no dark specks beside objects that float or move in front of something. The filtered depth at an edge is between the object and what is behind it, and rays hit that; a hit now counts only when the depth of the texel itself agrees
+- `ShadowMapBaker` (the shadow bake of `AdvancedGroundPlugin`) keeps the shader of its bake material between frames, instead of compiling it again for each one. `FSShadowMaterial.dispose(false)` follows `userData.disposeOnIdle`. With threepipe after 0.8.1, `userData.disposeOnIdle = false` on the ground's material keeps that one too (#213)
 
 ### Removed
 
