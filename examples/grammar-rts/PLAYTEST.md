@@ -1,6 +1,6 @@
 # Play test of 0.3.41, 2026-12-28
 
-Palash's town (49 min, Glass age) played on: 40 minutes on his iPad (Safari, 1366 x 917, touch), then to minute 164 in a fast browser with
+Palash's town (49 min, Glass age) played on: to minute 91 on his iPad (Safari, 1366 x 917, about 25 real minutes; touches made by script, so what only a real finger does is not in here), then to minute 164 in a fast browser with
 a mouse (1600 x 850). Largest town: 157 people, 83 buildings. Everything here was seen, not guessed; numbers are measured.
 
 ## 1. It breaks
