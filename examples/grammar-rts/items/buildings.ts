@@ -168,8 +168,8 @@ export class Buildings {
     private _model(key: string, make: () => Promise<Object3D>): Model | null {
         const m = this._models.get(key)
         if (m && !(m instanceof Promise)) return m
-        if (m === undefined && !this._busy && (this._first || this._next || key) === key) {
-            this._first = ''
+        if (m === undefined && !this._busy && (key === this._first || key === this._next || !this._first && !this._next)) {
+            if (key === this._first) this._first = ''
             this._busy = true
             this._models.set(key, Promise.all([make(), sketches()]).then(([o]) => pieces(o)).catch(e => { console.warn('buildings:', key, e); return null }).then(r => { this._models.set(key, r); this._busy = false; if (this._held.state === 'held') this._again?.(); this.changed(); return r }))
         }
