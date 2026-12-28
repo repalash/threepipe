@@ -215,6 +215,8 @@ export class Sandbox {
         else if (p.what === 'add') {
             this._press = null
             if (this._walls) this._walled(); else this._add(p.at!.x, p.at!.z)
+            // (a finger that is lifted holds nothing any more)
+            if (e.pointerType === 'touch') { this._hand(null); this._brush.hide() }
         } else if (p.what === 'plant') {
             if (this._edit.end()) this._order.push({ground: false})
             this._edit.refresh()
@@ -240,7 +242,7 @@ export class Sandbox {
     get takes() { return this.on }
 
     // ── doing
-    private _did(r: number | string) { if (typeof r === 'string') this._say(r.replace(/^./, c => c.toUpperCase())); else { this._order.push({ground: false}); this._pick(r) } this._stirred() }
+    private _did(r: number | string) { if (typeof r === 'string') this._say(r.replace(/^./, c => c.toUpperCase())); else { this._said.hidden = true; this._order.push({ground: false}); this._pick(r) } this._stirred() }
     private _stirred() { this._d.viewer.renderManager.resetShadows(); this._d.viewer.setDirty() }
     private _undo() { const o = this._order.pop(); if (!o) return; if (o.ground) { this._d.field.back(); this._d.game.ground(); if (o.both) this._edit.undo() } else this._edit.undo(); if (this._picked !== null && !this._edit.thing(this._picked)) this._picked = null; this._stirred(); this._draw() }
     private _remove() { if (this._picked === null) return; this._edit.remove(this._picked); this._order.push({ground: false}); this._pick(null); this._stirred() }
@@ -495,7 +497,7 @@ export class Sandbox {
         const tabs = make('div', 's-tabs', ...TABS.map(([k, n, i]) => this._button(i, n, () => { this._tab = k; take(null) }, this._tab === k)))
         // (sliders and choices apart from the things themselves: on a phone they have a row of their own)
         const all = body[this._tab](), sets = (e: Node) => /\bs-(slide|choose)\b/.test((e as HTMLElement).className)
-        this._root.replaceChildren(top, side, this._tips, this._said, make('div', 's-foot', tabs, ...turn, make('div', 's-set', ...all.filter(sets)), make('div', 's-list', ...all.filter(e => !sets(e)))), this._tip)
+        this._root.replaceChildren(top, side, this._tips, this._said, make('div', 's-foot', tabs, make('div', 's-set', ...turn, ...all.filter(sets)), make('div', 's-list', ...all.filter(e => !sets(e)))), this._tip)
         this._tip.hidden = true
         this._root.querySelector('.s-list')!.scrollLeft = scrolled
     }

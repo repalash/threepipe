@@ -40,7 +40,7 @@ export function seen({viewer, canvas, camera, controls, game, ground, face, touc
         room: () => ({top: face.root.querySelector('.g-top')?.getBoundingClientRect().bottom ?? 0, bottom: innerHeight - (face.root.querySelector('.g-bottom')?.getBoundingClientRect().top ?? innerHeight)}),
         screen: () => {
             const s = play.state, name = (id: number) => { const p = s.people.find(o => o.id === id), h = s.houses.find(o => o.id === id); return p ? `${p.kind.replace(/-/g, ' ')} ${id}` : h ? `${play.nameOf(h.type).toLowerCase()} ${id}` : String(id) }, guide = face.root.querySelector<HTMLElement>('.g-guide-panel')
-            return {...face.sheet || !playing() ? {menu: face.sheet ?? 'title'} : {}, selected: [...s.picked, ...s.pickedHouses].map(name), ...guide && !guide.hidden && text(guide) ? {next: text(guide)} : {}, says: text(face.root.querySelector('.g-message-panel')), pointer: touch ? 'touch' : 'mouse'}
+            return {...face.sheet || !playing() ? {menu: face.sheet ?? 'title'} : {}, selected: [...s.picked, ...s.pickedHouses].map(name), ...guide && !guide.hidden && text(guide) ? {next: text(guide)} : {}, says: [face.root.querySelector<HTMLElement>('.g-message-panel'), document.querySelector<HTMLElement>('.s-said:not([hidden])')].map(text).filter(Boolean).join(' '), pointer: touch ? 'touch' : 'mouse'}
         },
         top: () => { const s = play.state, {food, wood, stone, ore} = s.stock; return {time: clock(s.time), food: Math.floor(food), wood: Math.floor(wood), stone: Math.floor(stone), ore: Math.floor(ore), people: `${s.people.length}${s.room === null ? '' : ` of ${s.room}`}`, age: s.age + 1, speed: game.paused ? 'stands still' : game.speed + 'x'} },
         state: () => {

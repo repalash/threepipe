@@ -499,9 +499,9 @@
         .s-list { overflow-x: auto; align-items: center; scrollbar-width: none; min-height: 62px; padding: 0 3px; } .s-list > * { flex: none; }
         .s-list .s-slide { width: 132px; margin: 0 8px 0 0; } .s-list .s-choose { margin: 0 12px 0 0; } .s-list .s-choose > div { flex-wrap: nowrap; } .s-list .s-choose > span { margin-bottom: 1px; }
         @media (max-width: 760px) {
-            .s-foot { display: block; width: calc(100% - 16px); max-width: none; }
-            .s-tabs { border: 0; padding: 0 0 4px; } .s-tabs .s-button { flex: 1; }
-            .s-set { padding: 2px 4px 6px; } .s-set .s-slide { flex: 1; width: auto; margin: 0; } .s-set .s-choose { flex: 1; overflow-x: auto; }
+            .s-foot { flex-wrap: wrap; gap: 4px 6px; width: calc(100% - 16px); max-width: none; }
+            .s-tabs { flex: 1 0 100%; border: 0; padding: 0; } .s-tabs .s-button { flex: 1; }
+            .s-set { flex: 1 0 100%; box-sizing: border-box; padding: 2px 4px 4px; } .s-set:has(> .s-button:only-child) { flex: none; padding: 0; } .s-list { flex: 1 1 0; min-width: 0; } .s-set .s-slide { flex: 1; width: auto; margin: 0; } .s-set .s-choose { flex: 1; overflow-x: auto; }
             .s-card { left: 8px; right: 8px; width: auto; top: auto; bottom: 118px; max-height: 30dvh; }
         }
         /* a phone, or a tablet held upright: the picture above, the cards below it */
