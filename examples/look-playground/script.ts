@@ -8,15 +8,17 @@ import {Stage} from './stage.js'
 // taken apart into nine layers (looks.ts), each of which can be swapped while one plays.
 //
 // Address: #game=runner&look=clay&light=night&line=1.5 (a preset, then single layers and strengths over it).
-// ?still=6 plays six seconds by itself and stops there (pictures), ?clean hides the controls.
+// ?still=6 plays six seconds by itself and stops there (pictures), ?clean hides the controls. ?engine=auto (or low, medium,
+// high, ultra) leaves the picture's quality to the engine's RenderQualityPlugin instead of the stage's own set-up.
 
 const STEP = 1 / 60
+const ENGINE = ['auto', 'low', 'medium', 'high', 'ultra'] as const
 const pick = <T>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)]
 
 async function init() {
     const query = new URLSearchParams(location.search), phone = matchMedia('(max-width: 760px), (pointer: coarse)').matches
     if (query.has('clean')) document.body.classList.add('clean')
-    const stage = new Stage(document.getElementById('mcanvas') as HTMLCanvasElement, phone), {viewer} = stage
+    const stage = new Stage(document.getElementById('mcanvas') as HTMLCanvasElement, phone, ENGINE.find(e => e === query.get('engine'))), {viewer} = stage
     const games = GAMES.map(G => new G())
     let game: Game = games[0]
     const state: PanelState = {game: game.id, look: {...PRESETS[0].look}, tune: {...EVEN}, preset: PRESETS[0], layers: LAYER_IDS.length, locked: new Set()}
@@ -221,14 +223,16 @@ async function init() {
         const now = performance.now(), took = (now - last) / 1000, dt = Math.min(0.1, took)
         last = now
         // (a tab that was hidden comes back with one long frame)
-        if (!paused && took < 3) keepUp(took)
+        if (!paused && took < 3 && !stage.engine) keepUp(took)
         if (!paused) advance(dt)
         if (!paused || due) draw()
     })
     // (the next picture is asked for after each one)
     const go = () => { if (!paused) viewer.setDirty(); requestAnimationFrame(go) }
     go()
-    ;(window as any).__looks = {stage, viewer, state, PRESETS, LAYERS, LAYER_IDS, games, lay, still, start: (id: string) => start(games.find(g => g.id === id)!), get game() { return game }, resume: () => { paused = false },
+    /** one frame of play, drawn (pictures in motion) */
+    const step = () => { paused = true; advance(STEP + 1e-6); due = true; draw() }
+    ;(window as any).__looks = {step, stage, viewer, state, PRESETS, LAYERS, LAYER_IDS, games, lay, still, start: (id: string) => start(games.find(g => g.id === id)!), get game() { return game }, resume: () => { paused = false },
         async set(id: string, over_: Partial<Record<Layer, string>> = {}) { const p = PRESETS.find(q => q.id === id)!; state.preset = p; state.look = {...p.look, ...over_}; state.layers = LAYER_IDS.length; await lay(); due = true; draw() }}
 }
 

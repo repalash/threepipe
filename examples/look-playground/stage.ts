@@ -2,7 +2,7 @@ import {
     ACESFilmicToneMapping, AgXToneMapping, BufferGeometry, Color, DataTexture, DirectionalLight2, EquirectangularReflectionMapping, Euler, FloatType, GBufferPlugin, HalfFloatType, HemisphereLight2,
     InstancedBufferAttribute, InstancedMesh2, LinearFilter, LinearToneMapping, MaterialExtension, Matrix4, NeutralToneMapping, PCFShadowMap, Quaternion, RGBAFormat, SSAOPlugin, ThreeViewer, TonemapPlugin, Vector3,
 } from 'threepipe'
-import {BloomPlugin, DepthOfFieldPlugin, SSGIPlugin} from '@threepipe/webgi-plugins'
+import {BloomPlugin, DepthOfFieldPlugin, RenderQualityPlugin, SSGIPlugin} from '@threepipe/webgi-plugins'
 import type {Frame, Slot, Thing} from './games/index.js'
 import {hash} from './games/types.js'
 import {BASE, EVEN, type LightOption, type Look, option, type Tune, type ViewOption} from './looks.js'
@@ -31,8 +31,11 @@ function shapeOf(look: Look) {
     return plain
 }
 
-/** One kind of model's one joint: all of them in one draw */
-interface Row {mesh: InstancedMesh2, thing: InstancedBufferAttribute, n: number}
+/**
+ * One kind of model's one joint: all of them in one draw. A thing keeps its place in the list for as long as it is shown: the
+ * engine takes the motion of each instance from where that place in the list was a frame ago.
+ */
+interface Row {mesh: InstancedMesh2, thing: InstancedBufferAttribute, at: Map<string, number>, was: Map<string, number>, free: number[], n: number}
 
 export class Stage {
     readonly viewer: ThreeViewer
@@ -52,12 +55,16 @@ export class Stage {
     private _picNo = 0
     private _focus = new Vector3()
 
-    constructor(canvas: HTMLCanvasElement, phone: boolean) {
+    /** the picture's quality left to the engine (RenderQualityPlugin), or undefined: the stage's own set-up */
+    readonly engine?: InstanceType<typeof RenderQualityPlugin>
+
+    constructor(canvas: HTMLCanvasElement, phone: boolean, engine?: 'auto' | 'low' | 'medium' | 'high' | 'ultra') {
         this._picture = new PicturePlugin()
         const viewer = this.viewer = new ThreeViewer({
             canvas, msaa: true, renderScale: Math.min(phone ? 1.25 : 1.5, devicePixelRatio), tonemap: true,
-            plugins: [GBufferPlugin, SSAOPlugin, BloomPlugin, DepthOfFieldPlugin, this._picture],
+            plugins: [...engine ? [new RenderQualityPlugin(engine)] : [GBufferPlugin, SSAOPlugin], BloomPlugin, DepthOfFieldPlugin, this._picture],
         })
+        this.engine = viewer.getPlugin(RenderQualityPlugin)
         viewer.renderManager.renderer.shadowMap.type = PCFShadowMap
         const {sun, fill} = this
         sun.castShadow = true
@@ -134,11 +141,13 @@ export class Stage {
         U.lookHaze.value.set(hazeColour.r, hazeColour.g, hazeColour.b, set.bare ? 1 : Math.min(1, light.haze.most * Math.min(1, tune.haze)))
 
         // transport
-        const ao = viewer.getPlugin(SSAOPlugin)!
-        ao.enabled = transport.corners > 0 && tune.corners > 0
-        if (ao.enabled) Object.assign(ao.pass!, {intensity: transport.corners * tune.corners, occlusionWorldRadius: 0.9, falloff: 1.3, numSamples: 8})
-        if (transport.bounce && !this._ssgi) this._ssgi = viewer.addPluginSync(new SSGIPlugin(HalfFloatType, 0.5))
-        if (this._ssgi) this._ssgi.enabled = transport.bounce
+        if (!this.engine) {
+            const ao = viewer.getPlugin(SSAOPlugin)!
+            ao.enabled = transport.corners > 0 && tune.corners > 0
+            if (ao.enabled) Object.assign(ao.pass!, {intensity: transport.corners * tune.corners, occlusionWorldRadius: 0.9, falloff: 1.3, numSamples: 8})
+            if (transport.bounce && !this._ssgi) this._ssgi = viewer.addPluginSync(new SSGIPlugin(HalfFloatType, 0.5))
+            if (this._ssgi) this._ssgi.enabled = transport.bounce
+        }
 
         // effects
         const tone = viewer.getPlugin(TonemapPlugin)!, bloom = viewer.getPlugin(BloomPlugin)!, dof = viewer.getPlugin(DepthOfFieldPlugin)!
@@ -172,7 +181,7 @@ export class Stage {
         mesh.frustumCulled = false
         mesh.castShadow = name !== 'field' && name !== 'turf' && name !== 'water'
         mesh.receiveShadow = true
-        const row: Row = {mesh, thing, n: 0}
+        const row: Row = {mesh, thing, at: old?.at ?? new Map(), was: old?.was ?? new Map(), free: old?.free ?? [], n: 0}
         if (old) {
             mesh.instanceMatrix.array.set(old.mesh.instanceMatrix.array)
             thing.array.set(old.thing.array)
@@ -184,6 +193,26 @@ export class Stage {
         this._rows.set(key, row)
         this.viewer.scene.addObject(mesh as any, {addToRoot: true})
         return row
+    }
+
+    /** The place of a thing in a row's list: the one it had, or one that is free */
+    private _at(row: Row, key: string): number {
+        const {at, was, free} = row
+        while (at.has(key)) key += '+'
+        const i = was.get(key) ?? free.pop() ?? row.n++
+        was.delete(key)
+        at.set(key, i)
+        return i
+    }
+    /** After the last thing: places that nobody took are empty, and free from the next picture on */
+    private _settle(row: Row) {
+        for (const i of row.was.values()) {
+            // (no size, at a place where there is something: at 0, 0, 0 it would count in the size of the scene)
+            row.mesh.instanceMatrix.array.fill(0, i * 16, i * 16 + 12)
+            row.free.push(i)
+        }
+        row.was.clear()
+        ;[row.at, row.was] = [row.was, row.at]
     }
 
     private _m = new Matrix4()
@@ -198,7 +227,6 @@ export class Stage {
         const {look} = this, shape = shapeOf(look), motion = option('motion', look.motion), set = option('set', look.set), fills = FILLS[set.fills]
         this._picNo = picture
         U.lookTime.value = this.time
-        for (const r of this._rows.values()) r.n = 0
         const front = !this._board && (look.view === 'front' || look.view === 'diorama'), blurred = option('effects', look.effects).fx.blur * (look.view === 'diorama' ? 1 : 0.45) > 0.5, lands: Thing[] = []
         for (let t of [...things, ...set.water && !this._board ? this._bank(frame) : [], ...this._air(frame)]) {
             let name = t.m
@@ -211,7 +239,7 @@ export class Stage {
             if (set.deep && name.startsWith('ground')) name = name.replace('ground', 'deck')
             if (set.tall && (name === '@tall' || name === '@back') && typeof t.s === 'number') t = {...t, s: t.s * set.tall}
             if (name.startsWith('ground') && shape.grass && set.grass) for (const side of [1, -1]) {
-                const n = Math.floor(hash(t.seed ?? 0, 13 + side) * 3), row = this._row('turf', 'lip' + n, this._turf.lip[n], true), i = row.n++
+                const n = Math.floor(hash(t.seed ?? 0, 13 + side) * 3), row = this._row('turf', 'lip' + n, this._turf.lip[n], true), i = this._at(row, `${t.x},${side}`)
                 this._m.compose(this._w.set(t.x, t.y, 1.5 * side), this._q.setFromEuler(this._e.set(0, side > 0 ? 0 : Math.PI, 0)), this._v.set(1, 1, 1)).toArray(row.mesh.instanceMatrix.array, i * 16)
                 row.thing.setXYZW(i, 0, 1, 0, 0)
             }
@@ -232,8 +260,9 @@ export class Stage {
         }
         if (shape.grass && set.grass) for (const land of lands) this._grow(land, frame, set.grass)
         for (const r of this._rows.values()) {
+            this._settle(r)
             r.mesh.count = r.n
-            r.mesh.visible = r.n > 0
+            r.mesh.visible = r.was.size > 0
             r.mesh.instanceMatrix.needsUpdate = true
             r.thing.needsUpdate = true
         }
@@ -247,8 +276,9 @@ export class Stage {
         const model = MODELS[name], shape = shapeOf(this.look)
         if (!model) throw new Error('No model ' + name)
         if (name === 'water') this._place(t, 0, 0)
+        const key = t.still ? `${t.x.toFixed(2)},${t.z.toFixed(2)},${t.seed}` : String(t.seed)
         for (const [joint, g] of buildModel(name, model, shape.id, shape)) {
-            const plant = joint === LEAVES, row = this._row(name, joint, g, plant), i = row.n++
+            const plant = joint === LEAVES, row = this._row(name, joint, g, plant), i = this._at(row, key)
             const m = joint && !plant && model.joints ? this._limb(joint, model, t, swing) : this._m
             m.toArray(row.mesh.instanceMatrix.array, i * 16)
             row.thing.setXYZW(i, t.seed ?? 0, t.still ? 1 : 0, t.flash ?? 0, 0)
@@ -262,7 +292,7 @@ export class Stage {
             const x = i * TILE, k = Math.round(z / TILE), seed = i * 31 + k * 17
             if (Math.abs(x - land.x) > w / 2 || f.clear && Math.abs(x) < f.clear[0] + TILE / 2 - 0.9 && Math.abs(z) < f.clear[1] + TILE / 2 - 0.9) continue
             if (hash(seed, 3) > share) continue
-            const away = Math.hypot(x - fx, z - fz) > 15, list = away ? far : near, n = Math.floor(hash(seed, 5) * list.length), row = this._row('turf', (away ? 'far' : 'near') + n, list[n], true), at = row.n++
+            const away = Math.hypot(x - fx, z - fz) > 15, list = away ? far : near, n = Math.floor(hash(seed, 5) * list.length), row = this._row('turf', (away ? 'far' : 'near') + n, list[n], true), at = this._at(row, `${i},${z}`)
             this._m.compose(this._w.set(x, y, z), this._q.setFromEuler(this._e.set(0, Math.floor(hash(seed, 7) * 4) * Math.PI / 2, 0)), this._v.set(1, 0.85 + hash(seed, 9) * 0.4, 1))
             this._m.toArray(row.mesh.instanceMatrix.array, at * 16)
             row.thing.setXYZW(at, 0, 1, 0, 0)
