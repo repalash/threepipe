@@ -1,4 +1,12 @@
 # The film of the sandbox (2026-12-29)
+**The one to show: 26 seconds** (`tools/film/short.js`, `--script short`; its music: `tools/film-sound.mjs … 26.5 short`). The first one, 78 seconds, was too slow: its first nine
+seconds were a meadow and an empty sea, and one closes it there. What the short one goes by:
+- The first frame is already the thing itself: land coming up. No fade, no name, no view to begin with.
+- Something new every second or two; the world runs up to four times as fast as the film where one only waits, and at its own speed where something lands.
+- Close and far by turns, a cut on the beat (120 a minute), a house on every beat.
+- The end undoes all of it, and its last picture is its first: it loops.
+
+## The first one
 Asked for: like the Shadeland post, but better: our assets and light, weather, very deep into detail and out to the far view; thought given
 to light, camera and motion.
 
