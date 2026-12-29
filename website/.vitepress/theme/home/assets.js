@@ -16,6 +16,8 @@ export const thumbnails = files + 'cd390af08b49d7a2/'
 export const shots = files + '0a1a6ff82d6c2a98/'
 /** The Tweakpane Editor example with the mushroom lamp, on the homepage's Editor card */
 export const tweakpaneShot = files + 'a2515867859f30df/tweakpane.webp'
+/** The catalog's front page in the dark, on the homepage's Asset catalog card: 1240 x 670 at 1.5x, the card's shape */
+export const catalogShot = files + 'e7eb72fdb4e25d26/catalog.webp'
 /** The standalone Editor with the studio lamp */
 export const editorShot = files + 'f9f398a3386c8910/editor.webp'
 /** The homepage models, compressed with EXT_meshopt_compression (`npm run assets -- meshopt`) */

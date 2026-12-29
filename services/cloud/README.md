@@ -241,6 +241,11 @@ often the better its assets look. `threepipe_set_votes` has the votes, `threepip
 The run is nightly, and every three hours when someone voted (`VOTES_CRON`); staff start it with Rank now on the page. The front
 page's rows and the page's lists open with the best (the API's default stays `name`).
 
+**The front page's large picks** (`GET /api/v1/catalog/featured`, `src/featured.ts`, `picksOf`): five models, others each day (UTC), no two of a
+source. They come from the 40 best looking by votes on the asset itself (about two staff votes or eleven anonymous ones, and
+above average): what a source and tags alone say puts a blank asset first as easily. While fewer have such votes, a list of good ones
+fills up (`START`); one the votes put below average drops out.
+
 **What it reads and writes** (D1 bills rows; measured with 40,000 assets). A pair reads about 40 rows, a vote 30 to 70 and writes 4. The assets
 to draw from are one scan of a kind (160,000 rows), kept an hour in the data centre's cache (`poolOf`). A run reads 300,000 rows. It
 writes only what changed, the largest changes first: 2,000 ranks at most in the day, 10,000 at night, all with Rank now (4 rows
