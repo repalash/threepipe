@@ -218,7 +218,7 @@ for i in range(0, len(big), 400):
     post(f'/api/v1/uploads/{folder}/', parts + b'--X--\r\n', **{'content-type': 'multipart/form-data; boundary=X'})
 summaries = {}
 ids, entries, after, pages = [], [], '', 0
-while after is not None and pages < 100:
+while after is not None and pages < 2000:
     r = urllib.request.Request(f'{api}/api/v1/folders?prefix=a&after={after}', headers={'Authorization': 'Bearer ' + token})
     d = json.load(urllib.request.urlopen(r)); pages += 1
     ids += [f['path'] for f in d['folders']]; entries += [n for f in d['folders'] for n in f.get('names') or [f['summary']['entry']]]; after = d['next']
@@ -899,6 +899,13 @@ P=$(pair); TK=$(echo "$P" | j "['ticket']")
   && [ "$(code "$A/api/v1/catalog/pair?kind=page")" = "400" ] && ok "votes: a pair of two assets, without their rank" || bad "votes: pair: ${P:0:300}"
 [ "$(vote "$TK" a)" = "200" ] && [ "$(j "['voted']" < "$TMP/vote.json")" = "1" ] && [ "$(vote "$TK" b)" = "200" ] && [ "$(rows threepipe_asset_votes | j "[0]['winner']")" = "b" ] && [ "$(rows threepipe_asset_votes | python3 -c 'import json,sys;print(len(json.load(sys.stdin)))')" = "1" ] \
   && ok "votes: a second vote on a pair replaces the first" || bad "votes: $(cat "$TMP/vote.json") $(rows threepipe_asset_votes | head -c 400)"
+# at the day's limit: the last vote can still be changed, a new pair can't
+VOTER=$(rows threepipe_asset_votes | j "[0]['voter']")
+for i in 0 50 100 150 200 250; do admin threepipe_asset_votes/insert "$(python3 -c "
+import json,sys
+i=int(sys.argv[2]); print(json.dumps({'values':[{'voter':sys.argv[1],'who':'anon','asset_a':f'limit/{k}','asset_b':'limit/x','winner':'a','origin':'vote'} for k in range(i,i+50)]}))" "$VOTER" $i)" > /dev/null; done
+[ "$(vote "$TK" a)" = "200" ] && admin threepipe_asset_votes/delete "{\"where\":\"asset_a !~ 'limit/%'\"}" > /dev/null && [ "$(vote "$TK" b)" = "429" ] && ok "votes: at the day's limit a vote can be changed, not added" || bad "votes: limit: $(cat "$TMP/vote.json") $(rows threepipe_asset_votes | python3 -c 'import json,sys;print(len(json.load(sys.stdin)))')"
+admin threepipe_asset_votes/delete "{\"where\":\"asset_a ~ 'limit/%'\"}" > /dev/null
 [ "$(vote "$TK" a https://example.com)" = "403" ] && [ "$(vote "x$TK" a)" = "400" ] && [ "$(vote "nope" a)" = "400" ] && [ "$(vote "$TK" c)" = "400" ] && ok "votes: another origin 403; a made-up ticket or winner 400" || bad "votes: refusals"
 [ "$(vote "$(pair | j "['ticket']")" bad "$A" "Authorization: Bearer $ADMIN_TOKEN")" = "200" ] && ! rows threepipe_asset_votes | grep -qE '"voter":"(127|::1)' && ok "votes: no IP in a vote" || bad "votes: voter: $(rows threepipe_asset_votes | head -c 300)"
 # a choice in a game of ours: the picked asset beats the others, only among the assets the game says it uses
@@ -914,6 +921,8 @@ for i in 1 2 3 4 5 6; do admin threepipe_asset_votes/insert "{\"values\":{\"vote
 sleep 1; stats '{}' > /dev/null
 BEST=$(curl -s "$A/api/v1/catalog/assets?source=$S&kind=model&order=best&limit=100" | python3 -c "import json,sys;print([i['name'] for i in json.load(sys.stdin)['items']])")
 echo "$BEST" | python3 -c "import ast,sys;l=ast.literal_eval(sys.stdin.read());sys.exit(0 if l[0]=='big' and l[-1]=='small' else 1)" && ok "order=best: what won its votes first, what lost them last, the rest between" || bad "order=best: $BEST $(grep -i 'catalog.scores' "$TMP/dev.log" | tail -2)"
+tagof() { curl -s -D - -o /dev/null "$A/api/v1/catalog/assets?$1limit=1" | tr -d '\r' | sed -n 's/^cache-tag: //Ip'; }
+[ "$(tagof "order=best&")" = "catalog,catalog-rank" ] && [ "$(tagof "")" = "catalog" ] && ok "order=best: its lists have their own cache tag, all that a ranking run purges" || bad "order=best: cache tag: $(tagof "order=best&") / $(tagof "")"
 [ "$(curl -s "$A/api/v1/catalog/assets?order=nope" | j "['message']")" = "order: one of name, -name, created, -created, size, -size, triangles, -triangles" ] && ok "order=best is not in the documented orders" || bad "order message: $(curl -s "$A/api/v1/catalog/assets?order=nope")"
 [ "$(curl -s "$A/api/v1/catalog/assets/$S/small" | j "['updated']")" = "$UPD" ] && [ "$(rows threepipe_asset_scores | python3 -c "import json,sys;print({r['asset'].split('/')[1]:r['votes'] for r in json.load(sys.stdin) if r['asset'].startswith('$S/')}.get('big'))")" = "6" ] \
   && ok "the nightly rank: the votes counted, an asset's updated date left alone" || bad "nightly rank: updated $UPD -> $(curl -s "$A/api/v1/catalog/assets/$S/small" | j "['updated']") $(rows threepipe_asset_scores | head -c 300)"

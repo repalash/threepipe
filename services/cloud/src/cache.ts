@@ -32,6 +32,8 @@ export const sentCredentials = (req: Request) => !!(req.headers.get('authorizati
 
 /** The tag of the catalog responses: purged on every catalog write but those with the admin token (POST /api/v1/catalog/purge). */
 export const CATALOG_TAG = 'catalog'
+/** And of the lists sorted by rank alone: a ranking run (src/votes.ts) purges these, not the tags and totals, which cost the most to read */
+export const RANK_TAG = 'catalog-rank'
 /** The catalog tables (teenybase.ts): admin-only through the table API; a write there purges the catalog responses. */
 export const CATALOG_TABLE = /^\/api\/v1\/table\/threepipe_asset(s|_links|_files|_tags|_parts)(\/|$)/
 /**
