@@ -1,5 +1,9 @@
 # The film of the sandbox (2026-12-29)
-**The one to show: one home, 29 seconds** (`tools/film/story.mjs`, `--script story`; what is heard under its music: `tools/film-sound.mjs … story`). A single room on an island
+**The one to show: the player's own story, 30 seconds** (`tools/film/hands.mjs`, `--script hands`). They look through the maps, stop at the sea, raise an island, set down one little
+house, make it a farm, need more room, raise a mountain by mistake and take it back, shape the land, give it neighbours, see it in snow, and turn the day to evening. Nothing
+changes in it that the pointer does not do, with the tools one sees below. The words are the player's. A calm piano (Bluebonnet by kistol, CC0) and few, soft sounds.
+
+**Before it: one home, 29 seconds** (`tools/film/story.mjs`, `--script story`; what is heard under its music: `tools/film-sound.mjs … story`). A single room on an island
 just out of the sea; pulled by its handles it becomes a farm, and the land grows to hold it; the same farm in the same picture on seven maps, one a second; and it folds back
 into the one room, its window lit. The film before it was fast but had no direction: shots of many things, none of them the subject. So: one subject from the first picture to
 the last; when the place changes, the framing does not (the home is turned with the camera on each map, and stands where the land behind it has the most to show); four short
