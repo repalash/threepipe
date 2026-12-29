@@ -29,7 +29,7 @@ const TOOLS: {brush: SculptBrush, label: string, hint: string}[] = [
     {brush: 'lines', label: 'Lines of age', hint: 'Paint age on: wrinkles come only where they belong. With Alt they go'},
     {brush: 'erase', label: 'Erase', hint: 'Takes away what you sculpted and painted'},
 ]
-const state = {tool: 'smart' as SculptBrush, radius: 14, strength: 0.6, symmetric: true, age: 24, seed: 0, look: 'Clay'}
+const state = {tool: 'smart' as SculptBrush, radius: 14, strength: 0.6, symmetric: true, age: 24, seed: 0, look: 'Clay', open: 0.55}
 
 async function init() {
     const model = await HeadCage.Load(MODEL), head = new SculptHead(model)
@@ -50,7 +50,8 @@ async function init() {
     const camera = viewer.scene.mainCamera, look = new Vector3()
     const placeEyes = () => model.eyes(head.modes).forEach(({center, radius}, i) => {
         eyes[i].position.fromArray(center)
-        eyes[i].position.z += 0.13 * radius
+        eyes[i].position.y -= 0.07 * radius
+        eyes[i].position.z += 0.12 * radius
         eyes[i].lookAt(look.copy(camera.position).multiplyScalar(2))
     })
     const update = () => {
@@ -235,6 +236,9 @@ async function init() {
         changing = undefined
     }
     const lines = Object.fromEntries(FACE_LINES.map(k => [k, 0])) as Record<typeof FACE_LINES[number], number>, muscles = Object.fromEntries(model.info.expressions.map(k => [k, 0]))
+    // at rest the lids of this head hang a little: less than no squint opens them
+    const setMuscles = () => { head.expressions = {...muscles, squint: muscles.squint - state.open} }
+    setMuscles()
     const setLook = () => {
         const skin = state.look === 'Skin'
         material.wireframe = state.look === 'Mesh'
@@ -270,9 +274,9 @@ async function init() {
                 })},
                 ...FACE_LINES.map(k => ({type: 'slider', label: words(k), bounds: [0, 1.5], property: [lines, k], onChange: change(() => head.lines = {...lines})})),
             ]},
-            {type: 'folder', label: 'Expression', expanded: true, children: model.info.expressions.filter(k => !['smile', 'pucker'].includes(k)).map(k => ({
-                type: 'slider', label: words(k), bounds: [0, 1], property: [muscles, k], onChange: change(() => head.expressions = {...muscles}),
-            }))},
+            {type: 'folder', label: 'Expression', expanded: true, children: [{type: 'slider', label: 'Eyes open', bounds: [0, 1.2], property: [state, 'open'], onChange: change(setMuscles)}, ...model.info.expressions.filter(k => !['smile', 'pucker'].includes(k)).map(k => ({
+                type: 'slider', label: words(k), bounds: [0, 1], property: [muscles, k], onChange: change(setMuscles),
+            }))]},
             {type: 'folder', label: 'Shape', expanded: false, children: model.info.sliders.map(k => ({
                 type: 'slider', label: words(k), bounds: [-3, 3], property: [steps, k], onChange: change(() => head.modes = model.slide(base, steps)),
             }))},
