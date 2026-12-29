@@ -109,12 +109,18 @@ export async function direct(api, kind) {
     if (!api.project && api.saved)
         try {
             api.project = readProject({...api.saved, subject: api.id, model: api.title}, api)
-            await loadRooms(api.project.clips)
         } catch (e) {
             unread = e
             api.project = null
             console.error(e)
         }
+    // the film stays as it is when an environment does not load: it is lit by the studio's own until it does
+    const noRoom =
+        api.project &&
+        (await loadRooms(api.project.clips).then(
+            () => false,
+            () => true
+        ))
     let p = api.project || build(api, kind),
         time = 0,
         idx = 0,
@@ -800,6 +806,7 @@ export async function direct(api, kind) {
         icons()
         box.showModal()
         if (unread) note('The saved film could not be read, so this is a new one.')
+        if (noRoom) note('Could not load an environment of this film. Open it again to retry.')
         $('Back').blur()
         history()
         refresh()

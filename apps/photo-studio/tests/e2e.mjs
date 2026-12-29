@@ -229,6 +229,24 @@ const scenarios = {
         await click(page, '#motionStudio')
         await page.waitForSelector('#motionEditor[open] #moStrip button', {timeout: 40000})
         equal(await clips(), before + 1, 'the film after a reload')
+
+        // a clip lit by an environment that does not load any more: the film is kept, not replaced by a new one
+        await page.waitForTimeout(3000)
+        await page.evaluate(() => new Promise((resolve, reject) => {
+            const request = indexedDB.open('photo-studio')
+            request.onsuccess = () => {
+                const tx = request.result.transaction('drafts', 'readwrite'), store = tx.objectStore('drafts'), all = store.getAll()
+                all.onsuccess = () => { for (const d of all.result) { d.project.motion.clips[0].take.lighting.room = 'sunset'; store.put(d) } }
+                tx.oncomplete = () => { request.result.close(); resolve() }
+                tx.onerror = reject
+            }
+        }))
+        await ctx.route('**/sunset.exr', r => r.abort())
+        await page.goto(BASE)
+        await ready(page)
+        await click(page, '#motionStudio')
+        await page.waitForSelector('#motionEditor[open] #moStrip button', {timeout: 40000})
+        equal(await clips(), before + 1, 'the film without its environment')
         return [page]
     },
     // every output of the Render dialog, and the search that opens it
