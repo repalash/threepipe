@@ -13,6 +13,7 @@ import {
     type IWebGLRenderer,
     type MaterialExtension,
     type Mesh,
+    MathUtils,
     Mesh2,
     NearestFilter,
     type PerspectiveCamera,
@@ -74,6 +75,8 @@ export interface HairSettings {
     minWidth?: number
     /** The same while something moves, for speed: a still image goes back to {@link minWidth} */
     movingMinWidth?: number
+    /** Fine hair of the face: strands thinner than this many pixels fade out, and cost nothing from further away. 0: they never do */
+    fade?: number
     /** Multiplies the radius */
     width?: number
     /** How much of the light the coat of hair keeps from the roots: 0 for single hairs, 1 for short hair, 3 for thick hair */
@@ -84,7 +87,7 @@ export interface HairSettings {
     underColor?: string | number
 }
 
-export const HAIR_DEFAULTS: Required<HairSettings> = {roughness: 0.35, scatter: 0.6, specular: 1, minWidth: 0.3, movingMinWidth: 0.6, width: 1, depth: 1, tufts: 0.7, underColor: '#c98f78'}
+export const HAIR_DEFAULTS: Required<HairSettings> = {roughness: 0.35, scatter: 0.6, specular: 1, minWidth: 0.3, movingMinWidth: 0.6, fade: 0, width: 1, depth: 1, tufts: 0.7, underColor: '#c98f78'}
 
 const HAIR_WIDTH = 2048
 /** Smallest share of the strands that is drawn, as in hair.vert.glsl */
@@ -440,9 +443,15 @@ function setStrands(u: Pick<HairUniforms, 'hairPoints' | 'hairStrands' | 'hairVi
     const minWidth = Math.max(s.minWidth ?? HAIR_DEFAULTS.minWidth, now.moving ? s.movingMinWidth ?? HAIR_DEFAULTS.movingMinWidth : 0)
     u.hairPoints.value = hair.points
     u.hairStrands.value = hair.strands
-    HairPlugin.SetView(u.hairView.value, height, {...s, minWidth})
+    let width = s.width ?? HAIR_DEFAULTS.width
+    if (s.fade) width *= MathUtils.smoothstep(hairPixels(mesh, camera, height, 2 * hair.maxRadius * width), 0.35 * s.fade, s.fade)
+    HairPlugin.SetView(u.hairView.value, height, {...s, width, minWidth})
+    if (s.fade && width < 0.02) {
+        geometry.instanceCount = 0
+        return
+    }
     // the strands that the vertex shader leaves out are the last ones: they need not be drawn at all
-    geometry.instanceCount = hair.upTo[Math.ceil(LOD_STEPS * hairShare(mesh, camera, height, hair.maxRadius * (s.width ?? HAIR_DEFAULTS.width), minWidth))]
+    geometry.instanceCount = hair.upTo[Math.ceil(LOD_STEPS * hairShare(mesh, camera, height, hair.maxRadius * width, minWidth))]
 }
 
 function targetHeight(renderer: WebGLRenderer) {
@@ -509,10 +518,15 @@ const SPHERE = new Sphere()
 /** The largest share of the strands that the vertex shader keeps for any of them, from the size of the nearest one in pixels */
 export function hairShare(mesh: Mesh, camera: PerspectiveCamera, height: number, radius: number, minWidth: number) {
     if (!(minWidth > 0) || !mesh.geometry.boundingSphere) return 1
+    return Math.min(1, Math.max(MIN_SHARE, hairPixels(mesh, camera, height, 2 * radius) / minWidth))
+}
+/** How many pixels a length is, at the place of the hair that is nearest to the camera */
+function hairPixels(mesh: Mesh, camera: PerspectiveCamera, height: number, length: number) {
+    if (!mesh.geometry.boundingSphere) return Infinity
     SPHERE.copy(mesh.geometry.boundingSphere).applyMatrix4(mesh.matrixWorld)
     const distance = camera.isPerspectiveCamera ? Math.max(1e-4, SPHERE.center.distanceTo(POINT.setFromMatrixPosition(camera.matrixWorld)) - SPHERE.radius) : 1
     const pixels = 0.5 * height * camera.projectionMatrix.elements[5] / distance
-    return Math.min(1, Math.max(MIN_SHARE, 2 * radius * mesh.matrixWorld.getMaxScaleOnAxis() * pixels / minWidth))
+    return length * mesh.matrixWorld.getMaxScaleOnAxis() * pixels
 }
 const POINT = new Vector3()
 

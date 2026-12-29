@@ -21,10 +21,13 @@ All notable changes to this plugin will be documented in this file.
 - `HairPlugin`: `tufts` and `underColor`. Strands that grow together catch the light together, with dark gaps between them, and light from the skin warms the roots. `growHair({tufts})` and `gatherTufts()` let short hair lean together
 - `EyePlugin`: `catchlight`, the strength of the lights that the wet eye mirrors
 - `growHair({edge})`: hair begins with short and fine strands where only few grow, like at a hairline
+- `EyePlugin`: `lids` in the settings of an eye, from `eyeLids()`: where the lids of a head touch it. They throw a soft shadow, the white is pink beside them, the lower one has a wet line, and lashes cut into what the eye mirrors
+- `HairPlugin`: `fade`, for hair so fine that one sees it only from near
 - Textures in the settings of skin and eyes are images of the glTF file, not text in its JSON
 
 ### Changed
 
+- `EyePlugin.CreateTissue()`: the corners of an eye go on from the white, with a smooth small bump
 - `HairPlugin`: light between strands has the colour of real hair. Brown and black hair looked orange
 - `growHair({grey})`: white strands are a little darker and warmer
 - `HairPlugin`: what is the same for all lights is worked out once for each pixel, and while something moves (with MSAA) the shader has no `discard`. The picture is the same

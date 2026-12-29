@@ -7,6 +7,7 @@ uniform float age; // share of B
 uniform vec3 seed;
 uniform vec4 tone; // melanin, blood, unevenness of melanin, unevenness of blood
 uniform vec4 marks; // freckles, spots of age, blemishes, evenness: how much of the marks of the maps is taken away
+uniform float oil;
 uniform vec3 more; // lips, shadow of a shaved beard, share of mirrored detail
 uniform vec4 moles[24]; // place, radius
 uniform vec3 places[7]; // nose, chin, forehead, cheeks, ears
@@ -127,5 +128,15 @@ void main() {
     gl_FragColor = vec4(normalize(n) * 0.5 + 0.5, 1.);
 #else
     gl_FragColor = maps(vFaceUv);
+    #ifdef FACE_CHART
+    // oil: a stronger and sharper highlight on the nose, less on the forehead and the chin
+    float greasy = oil * clamp(near(places[0], 12.) + 0.35 * near(places[2], 26.) + 0.3 * near(places[1], 10.), 0., 1.) * (1. + 0.35 * clouds(vPlace / 5. + seed * 7.)) * (1. - vPlaces.x);
+    #ifdef FACE_DETAIL
+    gl_FragColor.a = min(1., gl_FragColor.a * (1. + 1.1 * greasy));
+    gl_FragColor.b *= 1. - 0.45 * greasy;
+    #else
+    gl_FragColor.rgb *= 1. - 0.3 * greasy;
+    #endif
+    #endif
 #endif
 }

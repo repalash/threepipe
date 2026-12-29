@@ -135,7 +135,7 @@ For short hair and beards, `tufts: 0.7` lets strands lean together in small tuft
 
 Strands from another program work too: `CreateHair({points, counts, radius, taper, pigment, triangles})`. `triangles`, the triangle under each strand, is only needed to follow a mesh. `pigment` has two numbers for each strand: eumelanin (0.2 blond, 1.3 brown, 6 black) and pheomelanin (red).
 
-Settings, in `material.userData._hair` and in the UI of the material: `roughness`, `scatter` (light that goes from strand to strand), `specular`, `depth` (how dark the roots are), `tufts` (0 to 1: how much strands that grow together shine as one, with dark gaps between them), `underColor` (what the hair grows on, by default skin: its light warms the roots), `width`, `minWidth` and `movingMinWidth` (pixels: strands thinner than this are drawn fewer and wider).
+Settings, in `material.userData._hair` and in the UI of the material: `roughness`, `scatter` (light that goes from strand to strand), `specular`, `depth` (how dark the roots are), `tufts` (0 to 1: how much strands that grow together shine as one, with dark gaps between them), `underColor` (what the hair grows on, by default skin: its light warms the roots), `width`, `minWidth` and `movingMinWidth` (pixels: strands thinner than this are drawn fewer and wider). `fade` (px) is for the fine hair of a face: thinner strands are not drawn at all, so it costs nothing from further away.
 
 Strands are thinner than a pixel, so a single frame has noise, which `ProgressivePlugin` averages in a still image. While something moves, use `msaa: true` in the viewer and `TemporalAAPlugin` with `pass.sharpHistory = true` (`@threepipe/webgi-plugins`): white hair flickers half as much with it. Hair is saved in glTF files, every strand, with the `WEBGI_hair_strands` extension. `HairPlugin.GetStrands(hair)` gives the strands back, to change them.
 
@@ -152,3 +152,9 @@ eye.lookAt(viewer.scene.mainCamera.position) // it looks along its +z
 Lids are wider than the eyeball. `EyePlugin.CreateTissue(0.0116, nose)` makes the pink skin that is seen in the corners: put it at the same place, but do not turn it with the eye. `nose` is the side of the nose along x, -1 or 1.
 
 The radius is that of the white, in the unit of the scene. Settings, in `material.userData._eye`: `pupil` (mm), `irisColor`, `scleraColor`, `limbus` (the dark ring), `limbusWidth`, `relief`, `catchlight` (strength of the mirrored lights: 1 as in nature, 3 by default, like with the small extra light of a photographer), `iris` (what the maps of the iris are made from: a file then has only these numbers), or the textures `irisMap` and `irisHeightMap` themselves, and `scleraMap`. They are saved in glTF files with the `WEBGI_materials_eye` extension.
+
+Tell an eye where the lids of its head are, and it sits in the face: a soft shadow under the upper lid, pink skin at the edges, a wet line on the lower lid, and lashes in what it mirrors.
+
+```typescript
+eye.material.userData._eye.lids = eyeLids(position, index, [x, y, z], 0.0116) // vertices of the head, and the middle of the eyeball there
+```

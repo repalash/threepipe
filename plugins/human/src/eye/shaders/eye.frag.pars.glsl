@@ -18,6 +18,12 @@ uniform sampler2D eyeIrisHeight; // mm
 #ifdef EYE_SCLERA_MAP
 uniform sampler2D eyeScleraMap; // 36 mm wide around the tip, by the length of the way along the surface
 #endif
+#ifdef EYE_LIDS
+uniform vec2 eyeLids[EYE_LIDS]; // height of the upper and the lower lid where they touch the eye, mm, from -13 to 13
+uniform mat3 eyeTurn; // from the eye, that turns, to the head
+uniform float eyeLidShadow;
+#endif
+float eyeGlint = 1.; // share of the mirrored light that the lids and lashes let through
 varying vec3 vEyePosition;
 varying vec3 vEyeCamera;
 varying mat3 vEyeAxes;
@@ -65,6 +71,38 @@ vec3 eyeIris(const in vec3 p, const in vec3 n, const in vec3 dir, const in float
     c *= mix(1., open, 0.45) * (1. - eyeLook.y * smoothstep(4.2, 5.45, uv.z));
     return mix(vec3(0.0015), c, smoothstep(-0.5 * pixel - 0.03, 0.5 * pixel + 0.03, uv.z - eyeLook.x));
 }
+#ifdef EYE_LIDS
+float eyeHash(const in float x) { return fract(sin(x * 91.7) * 43758.5453); }
+// both lids at x, and between them: a smooth curve through the columns
+vec2 eyeLidsAt(const in float x) {
+    float t = clamp((x / 13. * 0.5 + 0.5) * float(EYE_LIDS - 1), 1., float(EYE_LIDS) - 2.001), f = fract(t);
+    int i = int(t);
+    vec2 a = eyeLids[i - 1], b = eyeLids[i], c = eyeLids[i + 1], d = eyeLids[min(i + 2, EYE_LIDS - 1)];
+    return b + 0.5 * f * (c - a + f * (2. * a - 5. * b + 4. * c - d + f * (3. * (b - c) + d - a)));
+}
+// p: on the surface of the eye, in the axes of the head, mm
+void eyeUnderLids(const in vec3 p, const in float pixel, const in float iris, inout vec3 color, inout vec3 surface, inout vec3 below) {
+    vec2 l = eyeLidsAt(p.x);
+    float up = max(l.x - p.y, 0.), low = max(p.y - l.y, 0.), high = smoothstep(0.3, 5.5, l.x - l.y);
+    // the lid and the lashes stand in front of the ball: dark at the edge, and a wide soft shadow. Skin lets red light through
+    float shade = (1. - 0.72 * exp(-up / 1.1)) * (1. - 0.5 * exp(-up / 4.2)) * (1. - 0.45 * exp(-low / 0.45)) * mix(0.42, 1., high);
+    vec3 s = pow(vec3(shade), vec3(0.82, 1.06, 1.1));
+    // the white is pink where the skin of the lids goes on on it
+    float skin = (1. - iris) * max(max(exp(-up / 1.3), exp(-low / 1.1)), 1. - high);
+    color *= mix(vec3(1.), s, eyeLidShadow);
+    color = mix(color, color * vec3(1.05, 0.66, 0.58), 0.75 * skin * eyeLidShadow);
+    // beside the iris the skin on the white goes on flat into the corners, and does not turn away with the ball
+    below = normalize(mix(below, vec3(0., 0., 1.) * eyeTurn, 0.75 * smoothstep(5.5, 10.5, abs(p.x))));
+    // what is above is mirrored only below the lid: lashes cut stripes into it
+    float x = p.x * 2.3, k = floor(x), lash = mix(eyeHash(k), eyeHash(k + 1.), smoothstep(0., 1., fract(x)));
+    eyeGlint = smoothstep(0.3, 0.8, (up - 1.7 * lash * lash) / 1.2) * mix(0.3, 1., iris);
+    // the tears on the lower lid: a line that is bent up to the light
+    float wide = max(0.13, 0.5 * pixel), line = exp(-pow((low - 0.12) / wide, 2.)) * min(1., 0.2 / wide) * high;
+    vec3 bent = normalize(vec3(0.25 * surface.x, 0.62, 0.78));
+    surface = normalize(mix(surface, bent * eyeTurn, 0.85 * line));
+    eyeGlint = mix(eyeGlint, 0.9, line);
+}
+#endif
 vec3 eyeColor(out vec3 surface, out vec3 below) {
     vec3 p = vEyePosition, dir = normalize(p - vEyeCamera);
     float pixel = max(length(dFdx(p)), length(dFdy(p)));
@@ -80,9 +118,14 @@ vec3 eyeColor(out vec3 surface, out vec3 below) {
     // thin and grey where the white starts
     white *= mix(vec3(0.52, 0.52, 0.53), vec3(1.), smoothstep(5.5, 7.6, way));
     below = normalize(p);
-    if (iris <= 0.) return white;
-    vec3 irisNormal;
-    vec3 c = eyeIris(p, surface, dir, pixel, irisNormal);
-    below = normalize(mix(below, irisNormal, iris));
-    return mix(white, c, iris);
+    vec3 c = white;
+    if (iris > 0.) {
+        vec3 irisNormal;
+        c = mix(white, eyeIris(p, surface, dir, pixel, irisNormal), iris);
+        below = normalize(mix(below, irisNormal, iris));
+    }
+#ifdef EYE_LIDS
+    eyeUnderLids(eyeTurn * p, pixel, iris, c, surface, below);
+#endif
+    return c;
 }

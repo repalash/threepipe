@@ -60,8 +60,8 @@ async function init() {
     // what a recipe does not say
     const plain: FaceRecipe = {
         seed: 0, feminine: 0.5, ancestry: [1, 1, 1, 1], variety: 1, neck: 0.6, age: 30, shape: {}, eyes: {color: 'brown', pupil: 1.7, open: 1},
-        skin: {melanin: 0, blood: 0.2, unevenness: 0.5, freckles: 0, moles: 4, spots: 0, blemishes: 0, clear: 0.3, lips: 0.2, shaved: 0, seed: 0, shine: 1, pores: 1.9, scatter: 1},
-        hair: {amount: 1, length: 12, sides: 12, curls: 0.1, color: 'brown', grey: 0, comb: 'none', volume: 0.5}, brows: {amount: 1, width: 1, length: 8}, beard: {amount: 0, length: 3, style: 'full'},
+        skin: {melanin: 0, blood: 0.2, unevenness: 0.5, freckles: 0, moles: 4, spots: 0, blemishes: 0, clear: 0.3, lips: 0.2, shaved: 0, oil: 0.5, seed: 0, shine: 1, pores: 1.9, scatter: 1},
+        hair: {amount: 1, length: 12, sides: 12, curls: 0.1, color: 'brown', grey: 0, comb: 'none', volume: 0.5}, brows: {amount: 1, width: 1, length: 8}, beard: {amount: 0, length: 3, style: 'full'}, fuzz: 1,
     }
     const whole = (given: FaceRecipe): FaceRecipe => {
         const r: any = {...plain, ...given}
@@ -185,7 +185,7 @@ async function init() {
             {type: 'folder', label: 'Skin', children: [
                 slider(recipe.skin, 'melanin', 'Melanin', -0.4, 2.2, later), slider(recipe.skin, 'blood', 'Redness', 0, 1.2, later), slider(recipe.skin, 'unevenness', 'Unevenness', 0, 2, later), slider(recipe.skin, 'freckles', 'Freckles', 0, 1.5, later),
                 slider(recipe.skin, 'moles', 'Moles', 0, 24, later, 1), slider(recipe.skin, 'spots', 'Age spots', 0, 1.5, later), slider(recipe.skin, 'blemishes', 'Blemishes', 0, 1.5, later), slider(recipe.skin, 'clear', 'Clear skin', 0, 1, later),
-                slider(recipe.skin, 'lips', 'Lips', 0, 1.5, later), slider(recipe.skin, 'shaved', 'Shaved beard', 0, 1, later), slider(recipe.skin, 'shine', 'Shine', 0, 2, later), slider(recipe.skin, 'pores', 'Pores', 0, 3, later),
+                slider(recipe.skin, 'lips', 'Lips', 0, 1.5, later), slider(recipe.skin, 'shaved', 'Shaved beard', 0, 1, later), slider(recipe.skin, 'oil', 'Oil', 0, 1.5, later), slider(recipe, 'fuzz', 'Fine hair of the face', 0, 3, later), slider(recipe.skin, 'shine', 'Shine', 0, 2, later), slider(recipe.skin, 'pores', 'Pores', 0, 3, later),
                 button('Other marks', async() => become({...recipe, skin: {...recipe.skin, seed: MathUtils.randInt(1, 1e6)}})),
             ]},
             {type: 'folder', label: 'Hair', children: [

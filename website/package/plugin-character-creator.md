@@ -56,9 +56,10 @@ What goes into a recipe. All of it is optional:
 | `shape` | Named sliders, like `{noseWidth: 1.5, jawWidth: -1}`. 1 is how much people differ in it. `model.sliders` lists them |
 | `modes` | The numbers of a person, in place of a seed: from `face.modes`, `FaceModel.Blend([a, b])` or a fit |
 | `neck` | Width, 0 slim to 1 |
-| `skin` | `melanin`, `blood`, `unevenness`, `freckles`, `moles`, `spots`, `blemishes`, `clear`, `lips`, `shaved`, `shine`, `pores`, `scatter`, and a `seed` for the places |
+| `skin` | `melanin`, `blood`, `unevenness`, `freckles`, `moles`, `spots`, `blemishes`, `clear`, `lips`, `shaved`, `oil` (nose, forehead, chin), `shine`, `pores`, `scatter`, and a `seed` for the places |
 | `eyes` | `color`, `pupil`, `open` |
 | `hair`, `beard` | `amount`, `length` and `sides` (mm), `curls`, `color`, `grey`, `comb`, `volume`, `shine`, `style` (`full`, `goatee`, `curtain`) |
+| `fuzz` | The fine fair hair all over a face, 1 is normal. It is drawn only from near |
 | `brows` | `amount`, `width` (0.6 narrow, 1.5 bushy), `length` (mm), `color` |
 
 - **Random people:** `randomFace(seed, {age: 40})` chooses skin, hair and eyes that go together, and keeps what you give it.

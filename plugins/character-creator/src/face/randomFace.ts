@@ -32,7 +32,7 @@ export function randomFace(seed = Math.floor(Math.random() * 1e6), known: Pick<F
     const fair = MathUtils.smoothstep(0.25 - melanin, 0, 0.45), long = female && random() < 0.72 * (1 - 0.8 * old) // older women mostly have it shorter
     const curls = round(between(group.curls[0], group.curls[1])), length = Math.round(long ? between(170, 300) : female ? between(18, 45) : between(3, 32) * (random() < 0.2 ? 1.6 : 1))
     const beard = !female && random() < 0.42
-    return {
+    const recipe: FaceRecipe = {
         variety: 1, neck: round(MathUtils.clamp((female ? 0.2 : 0.85) + 0.15 * gaussian(random), 0, 1.3)), ...known, seed, feminine, ancestry, age,
         // every face leans a little to one side of the average here and there
         shape: known.shape ?? {}, skin: {
@@ -48,4 +48,7 @@ export function randomFace(seed = Math.floor(Math.random() * 1e6), known: Pick<F
         brows: {amount: round(between(0.7, 1.2)), width: round(female ? between(0.6, 0.85) : between(0.85, 1.25)), length: round(female ? between(6, 7.5) : between(7.5, 9) + 2 * old)},
         beard: {amount: beard ? round(between(0.25, 0.9)) : 0, length: Math.round(random() < 0.3 ? between(6, 18) : between(1, 5)), style: random() < 0.75 ? 'full' : 'goatee'},
     }
+    // last, so that a seed goes on giving the same person
+    recipe.skin!.oil = round(between(0.2, 1) * (1 - 0.4 * old))
+    return recipe
 }

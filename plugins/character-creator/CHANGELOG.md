@@ -13,4 +13,5 @@ All notable changes to this plugin will be documented in this file.
 - A model for `FaceModel` on the mesh of GNM Head itself, subdivided twice, with clean lids, lips that stay closed when it smiles, and no lumps of one portrait. The Face Maker uses it
 - `FaceRecipe.brows`: `width` and `length`. Brows are grown by rules, no longer the strands of one man
 - `Face.Create({scale, strands})`: smaller maps of the skin and fewer, wider hairs, for phones. Models can have maps at half the size for it (`halfSkins`). Decoded maps are freed once they are on the GPU, and at a smaller scale those of other ages too
+- `FaceRecipe.fuzz`: the fine fair hair of a face, and `skin.oil`: a nose, a forehead and a chin that shine. The eyes know where the lids are
 - `FaceSkin`: draws the skin of one person into the maps: melanin, redness, freckles, moles, age spots, blemishes, a shaved beard, between the skins of three ages

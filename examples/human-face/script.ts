@@ -21,6 +21,7 @@ import {
 } from 'threepipe'
 import {
     createIrisMaps,
+    eyeLids,
     EyePlugin,
     gatherTufts,
     growHair,
@@ -36,6 +37,8 @@ import {onPhone, portraitStudio} from '../examples-utils/portrait-studio.js'
 // https://github.com/EddizEge/nobody). Shape of the second one and the expressions: GNM by Google (Apache 2.0,
 // https://github.com/google/gnm), carried over to that mesh.
 const DATA = 'https://files.threepipe.org/a/5ecd2497ed0ed8c4/'
+// with more oil on the nose and the forehead, and no light through the nostrils
+const BETTER = 'https://files.threepipe.org/a/4d3daf56b9a646a1/'
 // the same maps of the skin at half the size
 const SMALL = 'https://files.threepipe.org/a/bdeb9e69907a15bf/'
 
@@ -68,7 +71,7 @@ const state = {
     smile: 0, pucker: 0, frown: 0, blink: 0,
     turn: 0, nod: 0,
     follow: true, iris: 'green' as keyof typeof IRIS_COLORS, pupil: 1.6,
-    tone: 0, scatter: 1, shine: 1, pores: 2.4,
+    tone: 0, scatter: 1, shine: 1, pores: 1.9,
     hair: true, hairColor: 'natural', hairWidth: 1, curls: 0.55, hairLength: 26,
 }
 
@@ -164,9 +167,9 @@ async function loadPerson(id: keyof typeof PEOPLE) {
     const info = JSON.parse(new TextDecoder().decode(await read(at + 'face.json'))) as FaceInfo
     const names = Object.keys(info.morphs)
     const [{index, uv, unique}, positions, thickness, scalp, turns, morphs, map, normalMap, roughnessMap, detailMap, scleras, shirtPoints, strands] = await Promise.all([
-        common, read(at + 'position.bin'), read(at + 'thickness.bin'), read(at + 'scalp.bin'), read(at + 'neck.bin'),
+        common, read(at + 'position.bin'), read(at + 'thickness.bin', BETTER), read(at + 'scalp.bin'), read(at + 'neck.bin'),
         Promise.all(names.map(async n => read(at + `morph_${n}.bin`))),
-        image(at + 'color.avif', true, maps), image(at + 'normal.avif', false, maps), image(at + 'narrow.avif', false, maps), image(at + 'detail.avif', false, maps),
+        image(at + 'color.avif', true, maps), image(at + 'normal.avif', false, maps), image(at + 'narrow.avif', false, onPhone ? BETTER + 'half/' : BETTER), image(at + 'detail.avif', false, onPhone ? BETTER + 'half/' : BETTER),
         Promise.all([image(at + 'sclera_L.avif'), image(at + 'sclera_R.avif')]), read(at + 'shirt.bin'),
         Promise.all(['points', 'count', 'radius', 'taper', 'pigment', 'triangle'].map(async n => read(at + `hair_${n}.bin`))),
     ])
@@ -212,7 +215,7 @@ async function loadPerson(id: keyof typeof PEOPLE) {
     head.castShadow = head.receiveShadow = true
 
     const eyes = (['L', 'R'] as const).map((side, i) => {
-        const eye = EyePlugin.CreateEye(info.eyeRadius, {...createIrisMaps(IRIS_COLORS[PEOPLE[id].iris]), scleraMap: scleras[i] as any, scleraColor: '#a08c80', irisColor: '#b0aaa4', pupil: state.pupil})
+        const eye = EyePlugin.CreateEye(info.eyeRadius, {...createIrisMaps(IRIS_COLORS[PEOPLE[id].iris]), scleraMap: scleras[i] as any, scleraColor: '#c2aa9c', limbus: 0.7, limbusWidth: 1, relief: 0.75, irisColor: '#6b5f50', pupil: state.pupil, lids: eyeLids(position, index, info.eyes[side], info.eyeRadius)})
         eye.position.fromArray(info.eyes[side]).sub(neck.position)
         eye.castShadow = false // it lies behind the lids: then a glance does not draw all shadows again
         const tissue = EyePlugin.CreateTissue(info.eyeRadius, eye.position.x > 0 ? -1 : 1)
@@ -223,16 +226,29 @@ async function loadPerson(id: keyof typeof PEOPLE) {
 
     // the strands of the original: all of the first person, only brows and lashes of the second
     const [points, counts, radius, taper, pigment, triangles] = strands
-    const settings = {scatter: 0.6, specular: 0.8, minWidth: 0.25, tufts: 1}
+    const settings = {scatter: 0.42, specular: 0.5, minWidth: 0.18, tufts: 0.8, depth: 1.7}
     const all = {
         points: unpack(new Uint16Array(points), info.hair_points), counts: new Uint8Array(counts), triangles: new Uint32Array(triangles),
-        radius: Float32Array.from(new Uint16Array(radius), v => v * 1e-8), taper: Float32Array.from(new Uint8Array(taper), v => v / 255), pigment: Float32Array.from(new Int16Array(pigment), v => v / 4000),
+        // a beard is thinner in the data than what the original draws from near
+        radius: Float32Array.from(new Uint16Array(radius), v => (v < 1600 ? 2.2 : 1) * v * 1e-8), taper: Float32Array.from(new Uint8Array(taper), v => v / 255), pigment: Float32Array.from(new Int16Array(pigment), v => v / 4000),
     }
     const own = onPhone ? half(all, t => g.attributes.scalp.getX(index[3 * t]) > 0.1) : all, natural = own.pigment
     // on the scalp strands lean together in small tufts
-    gatherTufts(own, i => 0.7 * g.attributes.scalp.getX(index[3 * own.triangles[i]]))
+    gatherTufts(own, i => 0.4 * g.attributes.scalp.getX(index[3 * own.triangles[i]]))
     const hairs = [HairPlugin.CreateHair(own, settings)]
     HairPlugin.Follow(hairs[0], head as any)
+    // the fine fair hair all over a face: it is there only from near
+    const balls = [info.eyes.L, info.eyes.R], fuzz = HairPlugin.CreateHair(growHair(g as any, {
+        count: onPhone ? 65000 : 130000, seed: 5, points: 4, length: 0.0021, lengthVariation: 0.7, radius: 9e-6, curl: 0.2, curls: 0.6, gravity: 0, pigment: [0.08, 0],
+        where: p => {
+            const eye = Math.min(...balls.map(c => Math.hypot(p.x - c[0], 1.25 * (p.y - c[1]), p.z - c[2]))), mouth = Math.hypot(0.62 * p.x, 1.7 * (p.y + 0.053), p.z - 0.103)
+            return p.z < -0.02 || p.y > 0.085 || p.y < -0.115 ? 0 : MathUtils.smoothstep(eye, 0.0165, 0.024) * MathUtils.smoothstep(mouth, 0.013, 0.019) * MathUtils.lerp(0.12, 1, MathUtils.smoothstep(Math.abs(p.x), 0.025, 0.062)) * MathUtils.smoothstep(Math.hypot(p.x, p.y + 0.014, p.z - 0.12), 0.014, 0.034)
+        },
+        comb: p => new Vector3(0.6 * Math.sign(p.x) + 0.5 * Math.sin(9e3 * p.x + 7e3 * p.y), p.y > 0.035 ? -0.2 : -1, -0.25).multiplyScalar(1.7),
+    }), {scatter: 0.6, specular: 0.7, movingMinWidth: 0.45, fade: 0.3, depth: 0.15, tufts: 0})
+    fuzz.castShadow = false
+    hairs.push(fuzz)
+    HairPlugin.Follow(fuzz, head as any)
 
     const shirt = new Mesh(clothOf(unpack(new Uint16Array(shirtPoints), info.shirt)), new PhysicalMaterial({name: 'shirt', color: '#101014', roughness: 0.9, sheen: 1, sheenRoughness: 0.6, sheenColor: '#1a1a20' as any, side: DoubleSide}))
     // its shadows are collected in a texture, in place of looking them up for each pixel
@@ -259,13 +275,13 @@ function pigmentOf(natural?: Float32Array): (i: number) => Pigment {
 /** The hair that is grown here: on the scalp of the second person */
 function grow(p: Person) {
     if (!p.grown) return
-    const old = p.hairs[1]
+    const old = p.hairs[2]
     const hair = HairPlugin.CreateHair(growHair(p.head.geometry as any, {
         count: onPhone ? 120000 : 240000, mask: 'scalp', length: state.hairLength / 1000, lengthVariation: 0.4, radius: onPhone ? 8e-5 : 4.6e-5, points: 10, gravity: 0,
         curl: state.curls, curls: 1 + state.hairLength / 9, pigment: [6, 0], tufts: 0.6 * (1 - state.curls),
     }), {scatter: 0.8, specular: 1.2, minWidth: 0.25, depth: 0.9, tufts: 1})
     HairPlugin.Follow(hair, p.head as any)
-    p.hairs[1] = hair
+    p.hairs[2] = hair
     if (!old) return
     old.removeFromParent()
     old.geometry.dispose()
@@ -305,7 +321,7 @@ function apply(what: 'all' | 'pose' | 'look' = 'all') {
     viewer.setDirty()
 }
 function paintHair() {
-    person?.hairs.forEach((h, i) => HairPlugin.SetPigment(h, pigmentOf(i ? undefined : person!.natural)))
+    person?.hairs.forEach((h, i) => { if (i !== 1) HairPlugin.SetPigment(h, pigmentOf(i ? undefined : person!.natural)) })
     viewer.setDirty()
 }
 function paintEyes() {

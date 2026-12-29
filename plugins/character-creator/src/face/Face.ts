@@ -17,7 +17,7 @@ import {
     type WebGLRenderTarget,
 } from 'threepipe'
 import {
-    createHairGeometrySteps, createIrisMapsSteps, EyePlugin, growHairSteps, HairPlugin, type HairSettings, type HairStrands,
+    createHairGeometrySteps, createIrisMapsSteps, eyeLids, EyePlugin, growHairSteps, HairPlugin, type HairSettings, type HairStrands,
     IRIS_COLORS, type IrisMaps, type IrisOptions, Pace, SkinPlugin, type Steps,
 } from '@threepipe/plugin-human'
 import {type CharacterExpression, type CharacterInfo, CharacterRig} from '@threepipe/plugin-character'
@@ -70,6 +70,8 @@ export interface FaceRecipe extends FaceIdentity {
     }
     /** `amount`: how dense, 1 is normal, up to 3. `width`: how broad the brow is, 0.6 for a narrow one, 1.5 for a bushy one. `length` of the hairs in mm, 8 is normal */
     brows?: {amount?: number, width?: number, length?: number, color?: HairColor}
+    /** The fine fair hair all over the face, that one sees from near. 1 is normal, 0 for none */
+    fuzz?: number
     beard?: {amount?: number, length?: number, style?: 'full' | 'goatee' | 'curtain', color?: HairColor}
 }
 
@@ -165,6 +167,8 @@ const irises: Partial<Record<keyof typeof IRIS_COLORS, IrisMaps>> = {}
 /** Text of data that is the same for the same data, in whatever order it was put together */
 const textOf = (v: unknown): string => JSON.stringify(v, (_, o) => o && typeof o === 'object' && !Array.isArray(o) ? ArrayBuffer.isView(o) ? Array.from(o as any) :
     Object.fromEntries(Object.entries(o).filter(e => e[1] !== undefined).sort((a, b) => a[0] < b[0] ? -1 : 1)) : o)
+/** All that is drawn as strands. Fuzz: the fine hair of the face */
+const STRANDS = ['hair', 'brows', 'beard', 'fuzz'] as const
 /** What each part of a person is made from: it is made again only when this changes */
 const inputs = {
     shape: (r: FaceRecipe) => [r.neck, r.seed, r.feminine, r.ancestry, r.variety, r.shape, r.modes, r.age ?? 30],
@@ -172,14 +176,15 @@ const inputs = {
     hair: (r: FaceRecipe) => [r.hair, r.seed],
     brows: (r: FaceRecipe) => [r.brows, r.hair?.color, r.hair?.grey, r.hair?.shine, r.seed],
     beard: (r: FaceRecipe) => [r.beard, r.hair?.color, r.hair?.grey, r.hair?.shine, r.seed],
+    fuzz: (r: FaceRecipe) => [r.fuzz, r.hair?.color, r.seed],
 }
 const irisOf = ({eyes}: FaceRecipe): IrisOptions => typeof eyes?.color === 'object' ? eyes.color : IRIS_COLORS[eyes?.color ?? 'brown']
-interface Made {shape: FaceForm, iris: IrisMaps, hair: Mesh2 | undefined, brows: Mesh2 | undefined, beard: Mesh2 | undefined}
+interface Made extends Record<typeof STRANDS[number], Mesh2 | undefined> {shape: FaceForm, iris: IrisMaps}
 /** A head with all that its expressions need */
 interface FaceForm {position: Float32Array, normal: Float32Array, eyes: [number[], number[]], lids?: Float32Array[], normals?: Float32Array[]}
 /** The next person, worked out ahead */
 interface Ahead {pace: Pace, surface: Float32Array | null, parts: {[K in keyof Made]?: {key: string, value: Promise<Made[K]>}}, stopped?: boolean}
-type Part = 'shape' | 'skin' | 'iris' | 'eyes' | 'hair' | 'brows' | 'beard'
+type Part = 'shape' | 'skin' | 'iris' | 'eyes' | typeof STRANDS[number]
 
 /**
  * A person, from a {@link FaceModel} and a recipe. {@link object} goes into the scene. It needs {@link SkinPlugin},
@@ -206,7 +211,9 @@ export class Face {
     /** How far the lids are closed at rest */
     private _lids = 0
     private _surface: Float32Array | null = null
-    private _hair: Partial<Record<'hair' | 'brows' | 'beard', Mesh2>> = {}
+    /** How far the lids were closed when the eyes got to know where they are */
+    private _lidsAt?: number
+    private _hair: Partial<Record<typeof STRANDS[number], Mesh2>> = {}
     private _iris?: IrisMaps
     private static _disposeIris(maps?: IrisMaps) {
         maps?.irisMap.dispose()
@@ -258,7 +265,7 @@ export class Face {
         this.head.castShadow = this.head.receiveShadow = true
 
         this.eyes = d.scleras.map(scleraMap => {
-            const eye = EyePlugin.CreateEye(info.eyeRadius, {scleraMap: scleraMap as any, scleraColor: '#a08c80'})
+            const eye = EyePlugin.CreateEye(info.eyeRadius, {scleraMap: scleraMap as any, scleraColor: '#c2aa9c', limbus: 0.7, limbusWidth: 1, relief: 0.75})
             eye.castShadow = false // it lies behind the lids: then a glance does not draw all shadows again
             return eye
         })
@@ -353,7 +360,7 @@ export class Face {
         if (!ahead) return
         this._ahead = undefined
         ahead.stopped = true
-        for (const part of ['hair', 'brows', 'beard'] as const) ahead.parts[part]?.value.then(hair => hair && this._freeHair(hair)).catch(() => { /* there is none */ })
+        for (const part of STRANDS) ahead.parts[part]?.value.then(hair => hair && this._freeHair(hair)).catch(() => { /* there is none */ })
     }
 
     /** A part of a person: the one that was worked out ahead, when it is the same */
@@ -376,7 +383,7 @@ export class Face {
                 const color = r.eyes?.color ?? 'brown'
                 return typeof color === 'string' ? irises[color] ??= await pace.run(createIrisMapsSteps(irisOf(r))) : pace.run(createIrisMapsSteps(color))
             },
-            hair: async() => pace.run(this._growHair(r)), brows: async() => pace.run(this._makeBrows(r)), beard: async() => pace.run(this._growBeard(r)),
+            hair: async() => pace.run(this._growHair(r)), brows: async() => pace.run(this._makeBrows(r)), beard: async() => pace.run(this._growBeard(r)), fuzz: async() => pace.run(this._growFuzz(r)),
         }
         return make[part]()
     }
@@ -396,7 +403,7 @@ export class Face {
         if (!quick) this.skin.load(skinAge).catch(() => { /* draw() below reports it */ })
         // all that takes time first: then everything changes in the same frame
         const form = changed('shape', key('shape') + (quick ? ' quick' : '')) ? quick ? await this._form(r, new Pace(true), true) : await this._part('shape', key('shape'), r) : undefined
-        const strands = ['hair', 'brows', 'beard'] as const, hair: {part: typeof strands[number], mesh?: Mesh2}[] = []
+        const strands = STRANDS, hair: {part: typeof STRANDS[number], mesh?: Mesh2}[] = []
         if (!quick) for (const part of strands) if (changed(part, key(part))) hair.push({part, mesh: await this._part(part, key(part), r)})
         const old = this._iris
         if (changed('iris', key('iris'))) this._iris = await this._part('iris', key('iris'), r)
@@ -412,6 +419,15 @@ export class Face {
                 this.rig.info.expressions = expressions(lids)
             })
         }
+        if (!quick && (form || lids !== this._lidsAt)) {
+            this._lidsAt = lids
+            const g = this.head.geometry, half = MORPHS.indexOf('blinkHalf'), by = g.morphAttributes.position[half].array
+            for (const e of this.eyes) {
+                const at = eyeLids(g.attributes.position.array, g.index!.array, e.position.clone().add(this.neck.position).toArray(), this.model.info.eyeRadius, [{by, amount: halfShut(lids)}])
+                Object.assign((e.material as any).userData._eye, {lids: at})
+                ;(e.material as any).setDirty()
+            }
+        }
         this.material.specularIntensity = shine ?? 1
         Object.assign(this.material.userData._skin!, {scatter: scatter ?? 1, poreHighlight: pores ?? 1.9})
         this.material.setDirty()
@@ -421,7 +437,7 @@ export class Face {
         }
         if (changed('eyes', textOf(r.eyes))) {
             for (const e of this.eyes) {
-                Object.assign((e.material as any).userData._eye, this._iris, {pupil: r.eyes?.pupil ?? 1.7, irisColor: '#cdc6c0', iris: irisOf(r)})
+                Object.assign((e.material as any).userData._eye, this._iris, {pupil: r.eyes?.pupil ?? 1.7, irisColor: '#b9b1a7', iris: irisOf(r)})
                 ;(e.material as any).setDirty()
             }
         }
@@ -473,7 +489,7 @@ export class Face {
         g.userData.boundsVersion = (g.userData.boundsVersion ?? 0) + 1
     }
 
-    private _setHair(part: 'hair' | 'brows' | 'beard', hair?: Mesh2) {
+    private _setHair(part: typeof STRANDS[number], hair?: Mesh2) {
         const old = this._hair[part]
         old?.removeFromParent()
         this._hair[part] = hair
@@ -489,6 +505,7 @@ export class Face {
             }
         }
         hair.name = part
+        if (part === 'fuzz') hair.castShadow = false
         HairPlugin.Follow(hair, this.head as any, this._rest.attributes.position)
     }
 
@@ -544,6 +561,27 @@ export class Face {
             count: Math.round(420000 * amount * this._strandShare), mask: style === 'goatee' ? 'goatee' : 'beard', where: style === 'curtain' ? curtain : undefined, seed: seed + 2, length: length * 1e-3, lengthVariation: 0.5, radius: 4.8e-5 / this._strandShare ** 0.8,
             points: Math.ceil(6 * (1 + length / 12)) + 2, tufts: 0.35, gravity: 0.9, curl: 0.3, curls: 1 + length / 12, pigment: pigmentOf(color), grey: hair?.grey ?? 0, comb: () => new Vector3(0, -0.9, 0.15),
         }), {scatter: 0.7, specular: 0.8 * (hair?.shine ?? 1), minWidth: 0.2, depth: 0.8, tufts: 0.8})
+    }
+
+    /** The fine fair hair that is all over a face, but not on the lids and the lips. One sees it from near, and where light comes from the side */
+    private *_growFuzz({fuzz = 1, hair, seed = 0}: FaceRecipe): Steps<Mesh2 | undefined> {
+        if (fuzz <= 0) return undefined
+        const {places, eyes, ages} = this.model.info, [mx, my, mz] = places.mouth, [nx, ny, nz] = places.nose, balls = eyes[ages[0]], way = new Vector3(), [eu, pheo] = pigmentOf(hair?.color)
+        return yield *this._strands(growHairSteps(this._rest as any, {
+            count: Math.round(130000 * fuzz * this._strandShare), seed: seed + 4, points: 4, length: p => p.y > 0.045 ? 0.0014 : 0.0021, lengthVariation: 0.7, radius: 9e-6, curl: 0.2, curls: 0.6, gravity: 0,
+            where: p => {
+                if (p.z < -0.02 || p.y < -0.115 || p.y > 0.085) return 0
+                const eye = Math.min(...balls.map(c => Math.hypot(p.x - c[0], 1.25 * (p.y - c[1]), p.z - c[2]))), mouth = Math.hypot(0.62 * (p.x - mx), 1.7 * (p.y - my), p.z - mz), nose = Math.hypot(p.x - nx, p.y - ny, p.z - nz)
+                // most of it is on the cheeks and beside the ears, little on the nose
+                return MathUtils.smoothstep(eye, 0.0165, 0.024) * MathUtils.smoothstep(mouth, 0.013, 0.019) * MathUtils.smoothstep(nose, 0.014, 0.034) * MathUtils.lerp(0.12, 1, MathUtils.smoothstep(Math.abs(p.x), 0.025, 0.062)) *
+                    (1 - MathUtils.smoothstep(p.y, 0.05, 0.085)) * MathUtils.smoothstep(p.y, -0.115, -0.085)
+            },
+            // down and to the ears, on the forehead to the sides
+            // no two of them the same way
+            comb: p => way.set(0.5 * Math.sin(9e3 * p.x + 7e3 * p.y) + Math.sign(p.x) * MathUtils.lerp(0.45, 1, MathUtils.smoothstep(p.y, 0.02, 0.05)), MathUtils.lerp(-1, -0.15, MathUtils.smoothstep(p.y, 0.02, 0.05)), -0.25).multiplyScalar(1.7),
+            // fair, also for people with dark hair
+            pigment: [MathUtils.clamp(0.2 * eu, 0.06, 0.6), Math.min(0.1, 0.2 * pheo)],
+        }), {scatter: 0.6, specular: 0.7, minWidth: 0.3, movingMinWidth: 0.45, fade: 0.3, depth: 0.15, tufts: 0})
     }
 
     /** Brows and lashes: strands of the head that the model was made from */
@@ -672,7 +710,7 @@ export class Face {
     /** @param disposeTarget `renderManager.disposeTarget` of the viewer */
     dispose(disposeTarget: (t: WebGLRenderTarget) => void) {
         this.object.removeFromParent()
-        for (const part of ['hair', 'brows', 'beard'] as const) this._setHair(part)
+        for (const part of STRANDS) this._setHair(part)
         for (const hair of this._oldHair) this._freeHair(hair)
         this._forget()
         Face._disposeIris(this._iris)

@@ -5,6 +5,8 @@ import {
     type ITexture,
     type IWebGLRenderer,
     type MaterialExtension,
+    Matrix3,
+    Matrix4,
     Mesh2,
     PhysicalMaterial,
     RenderManager,
@@ -14,11 +16,13 @@ import {
     uiFolderContainer,
     type UiObjectConfig,
     uiToggle,
+    Vector2,
     Vector4,
 } from 'threepipe'
 import {createUserDataGLTFExtension} from '../utils/userDataGLTFExtension'
 import {irisMapsOf, type IrisOptions} from './irisMaps'
 import {createEyeGeometry, createEyeTissueGeometry, EYE} from './eyeShape'
+import {LID_COLUMNS} from './lids'
 import vertPars from './shaders/eye.vert.pars.glsl'
 import vertMain from './shaders/eye.vert.glsl'
 import fragPars from './shaders/eye.frag.pars.glsl'
@@ -49,9 +53,16 @@ export interface EyeSettings {
     irisHeightMap?: ITexture | null
     /** The white with its veins: 36 mm wide around the middle of the iris, where the distance from the middle is the way along the surface */
     scleraMap?: ITexture | null
+    /**
+     * Where the lids touch the eye ({@link eyeLids} finds it): then they throw a soft shadow on it, the white is pink beside them, the lower
+     * one has a wet line, and what the eye mirrors ends at the lashes
+     */
+    lids?: number[]
+    /** Strength of the shadow and the pink of the {@link lids}, 0 to 1 */
+    lidShadow?: number
 }
 
-export const EYE_DEFAULTS = {pupil: 1.6, irisColor: '#6b6a52', scleraColor: '#c4b1a6', limbus: 0.5, limbusWidth: 0.6, relief: 1, catchlight: 3} as const
+export const EYE_DEFAULTS = {pupil: 1.6, irisColor: '#6b6a52', scleraColor: '#c4b1a6', limbus: 0.5, limbusWidth: 0.6, relief: 1, catchlight: 3, lidShadow: 1} as const
 
 /**
  * Eye Plugin
@@ -78,6 +89,9 @@ export class EyePlugin extends AViewerPluginSync {
         eyeIrisMap: {value: null as any},
         eyeIrisHeight: {value: null as any},
         eyeScleraMap: {value: null as any},
+        eyeLids: {value: Array.from({length: LID_COLUMNS}, () => new Vector2())},
+        eyeTurn: {value: new Matrix3()},
+        eyeLidShadow: {value: 1},
     }
 
     /** An eyeball. `radius`: of the white, in the unit of the scene; 11.6 mm for a grown-up */
@@ -96,7 +110,7 @@ export class EyePlugin extends AViewerPluginSync {
      * The pink skin in the corners of an eye, where the lids are wider than the ball. Put it at the place of the eye, without
      * its rotation. `nose`: where the nose is along x, -1 or 1
      */
-    static CreateTissue(radius = 0.0116, nose: 1 | -1 = 1, material = new PhysicalMaterial({name: 'eyeTissue', vertexColors: true, roughness: 0.3})): Mesh2 {
+    static CreateTissue(radius = 0.0116, nose: 1 | -1 = 1, material = new PhysicalMaterial({name: 'eyeTissue', vertexColors: true, roughness: 0.13})): Mesh2 {
         material.userData.areaShadowPerPixel = 0
         const mesh = new Mesh2(createEyeTissueGeometry(radius, nose) as any, material as any) as any as Mesh2
         mesh.name = 'eyeTissue'
@@ -110,12 +124,12 @@ export class EyePlugin extends AViewerPluginSync {
         uuid: EyePlugin.PluginType,
         priority: 20,
         extraUniforms: {...this._uniforms},
-        ownedDefines: ['EYE_IRIS_MAP', 'EYE_IRIS_HEIGHT', 'EYE_SCLERA_MAP'],
+        ownedDefines: ['EYE_IRIS_MAP', 'EYE_IRIS_HEIGHT', 'EYE_SCLERA_MAP', 'EYE_LIDS'],
         isCompatible: material => (material as PhysicalMaterial).isPhysicalMaterial,
         computeCacheKey: material => {
             if (!this._isEye(material)) return '0'
             const s = material.userData._eye!
-            return 'eye' + [s.irisMap, s.irisHeightMap, s.scleraMap].map(t => t ? 1 : 0).join('')
+            return 'eye' + [s.irisMap, s.irisHeightMap, s.scleraMap, s.lids].map(t => t ? 1 : 0).join('')
         },
         parsVertexSnippet: (_, material) => this._isEye(material) ? vertPars : '',
         parsFragmentSnippet: (_, material) => this._isEye(material) ? fragPars : '',
@@ -126,6 +140,7 @@ export class EyePlugin extends AViewerPluginSync {
             if (s.irisMap) defines.EYE_IRIS_MAP = ''
             if (s.irisHeightMap) defines.EYE_IRIS_HEIGHT = ''
             if (s.scleraMap) defines.EYE_SCLERA_MAP = ''
+            if (s.lids) defines.EYE_LIDS = '' + LID_COLUMNS
             shader.defines = {...shader.defines, ...defines}
             shader.vertexShader = shaderReplaceString(shader.vertexShader, '#include <project_vertex>', '\n' + vertMain, {append: true})
             let f = shader.fragmentShader
@@ -140,7 +155,7 @@ export class EyePlugin extends AViewerPluginSync {
                 'reflectedLight.directDiffuse += saturate( dot( eyeNormal, directLight.direction ) ) * directLight.color * BRDF_Lambert( material.diffuseColor );')
             f = shaderReplaceString(f, 'reflectedLight.directDiffuse += lightColor * material.diffuseColor * LTC_Evaluate( normal,',
                 'reflectedLight.directDiffuse += lightColor * material.diffuseColor * LTC_Evaluate( eyeNormal,')
-            f = shaderReplaceString(f, '#include <lights_fragment_end>', '\nreflectedLight.directSpecular *= eyeCatchlight;\n', {append: true})
+            f = shaderReplaceString(f, '#include <lights_fragment_end>', '\nreflectedLight.directSpecular *= eyeCatchlight * eyeGlint;\nreflectedLight.indirectSpecular *= eyeGlint;\n', {append: true})
             shader.fragmentShader = f
         },
         onObjectRender: (object, material, renderer) => {
@@ -154,6 +169,11 @@ export class EyePlugin extends AViewerPluginSync {
             u.eyeIrisMap.value = s.irisMap ?? null
             u.eyeIrisHeight.value = s.irisHeightMap ?? null
             u.eyeScleraMap.value = s.scleraMap ?? null
+            if (s.lids) {
+                u.eyeLids.value.forEach((v, i) => v.fromArray(s.lids!, 2 * i))
+                u.eyeTurn.value.setFromMatrix4(new Matrix4().makeRotationFromQuaternion((object as any).quaternion))
+                u.eyeLidShadow.value = s.lidShadow ?? d.lidShadow
+            }
             ;(renderer as IWebGLRenderer & {resetCurrentMaterial?: () => void}).resetCurrentMaterial?.()
         },
         getUiConfig: material => this._materialUi(material),
@@ -164,7 +184,7 @@ export class EyePlugin extends AViewerPluginSync {
         return {
             type: 'folder', label: 'Eye', hidden: () => !state(),
             onChange: (ev) => ev.config && material.setDirty?.(),
-            children: ([['Pupil (mm)', 'pupil', 0.8, 4], ['Limbus', 'limbus', 0, 1], ['Limbus width (mm)', 'limbusWidth', 0.1, 2], ['Relief', 'relief', 0, 3], ['Catchlight', 'catchlight', 0, 5]] as const)
+            children: ([['Pupil (mm)', 'pupil', 0.8, 4], ['Limbus', 'limbus', 0, 1], ['Limbus width (mm)', 'limbusWidth', 0.1, 2], ['Relief', 'relief', 0, 3], ['Catchlight', 'catchlight', 0, 5], ['Shadow of the lids', 'lidShadow', 0, 1]] as const)
                 .map(([label, key, a, b]) => ({type: 'slider', label, bounds: [a, b], property: () => [state(), key]})),
         }
     }

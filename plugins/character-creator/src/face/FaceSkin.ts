@@ -45,10 +45,12 @@ export interface FaceSkinSettings {
     lips?: number
     /** Shadow of a shaved beard */
     shaved?: number
+    /** Oil on the nose, the forehead and the chin */
+    oil?: number
     /** Another number, other places for all of these */
     seed?: number
 }
-export const FACE_SKIN_DEFAULTS: Required<FaceSkinSettings> = {melanin: 0, blood: 0.2, unevenness: 0.5, freckles: 0, moles: 4, spots: 0, blemishes: 0, clear: 0.3, lips: 0.2, shaved: 0, seed: 0}
+export const FACE_SKIN_DEFAULTS: Required<FaceSkinSettings> = {melanin: 0, blood: 0.2, unevenness: 0.5, freckles: 0, moles: 4, spots: 0, blemishes: 0, clear: 0.3, lips: 0.2, shaved: 0, oil: 0.5, seed: 0}
 
 const MOLES = 24
 type MapName = 'color' | 'normal' | 'detail' | 'narrow'
@@ -70,7 +72,7 @@ export class FaceSkin {
     private _uniforms = {
         tA: {value: null as Texture | null}, tB: {value: null as Texture | null}, age: {value: 0}, seed: {value: new Vector3()},
         tone: {value: new Vector4()}, marks: {value: new Vector4()}, more: {value: new Vector3()},
-        moles: {value: Array.from({length: MOLES}, () => new Vector4())}, places: {value: [] as Vector3[]}, eyes: {value: [] as Vector3[]}, mouth: {value: new Vector3()},
+        moles: {value: Array.from({length: MOLES}, () => new Vector4())}, places: {value: [] as Vector3[]}, eyes: {value: [] as Vector3[]}, mouth: {value: new Vector3()}, oil: {value: 0},
     }
 
     /** @param read gives a map: `skin24/color.avif` */
@@ -175,6 +177,7 @@ export class FaceSkin {
         u.tone.value.set(s.melanin, s.blood, s.unevenness, s.unevenness)
         u.marks.value.set(s.freckles, s.spots, s.blemishes, s.clear)
         u.more.value.set(s.lips, s.shaved, 1)
+        u.oil.value = s.oil
         this._setMoles(s.moles, s.seed)
         const jobs = await Promise.all((only ?? Object.keys(SIZES) as MapName[]).map(async name => ({name, a: await this._map(t < 1 ? a : b, name), b: await this._map(t > 0 ? b : a, name)})))
         const last = renderer.getRenderTarget(), face = renderer.getActiveCubeFace(), mip = renderer.getActiveMipmapLevel()
@@ -182,7 +185,7 @@ export class FaceSkin {
         renderer.autoClear = false
         renderer.xr.enabled = false
         for (const job of jobs) {
-            const kind = job.name === 'color' ? 'FACE_COLOR' : job.name === 'normal' ? 'FACE_NORMAL' : ''
+            const kind = {color: 'FACE_COLOR', normal: 'FACE_NORMAL', detail: 'FACE_DETAIL', narrow: 'FACE_NARROW'}[job.name]
             u.tA.value = job.a
             u.tB.value = job.b
             u.age.value = t > 0 && t < 1 ? t : 0
@@ -190,7 +193,6 @@ export class FaceSkin {
             this._quad.material = this._material(kind, false)
             // the whole map first, so that the colour goes on past the edges of the charts
             this._quad.render(renderer as WebGLRenderer)
-            if (!kind) continue
             this._chart.material = this._material(kind, true)
             renderer.render(this._scene, this._camera)
         }

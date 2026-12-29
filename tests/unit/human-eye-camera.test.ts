@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 import {PerspectiveCamera, Vector3} from 'three'
-import {createEyeGeometry, createEyeTissueGeometry, EYE, eyeDistance} from '../../plugins/human/src'
+import {createEyeGeometry, createEyeTissueGeometry, EYE, eyeDistance, eyeLids} from '../../plugins/human/src'
 import {lensPoint, PortraitCameraPlugin, shiftLens} from '../../plugins/webgi-plugins/src'
 
 describe('eye shape', () => {
@@ -34,18 +34,43 @@ describe('tissue beside the eye', () => {
     it('lies behind the ball in the middle and reaches past it at the sides, with the bump at the nose', () => {
         for (const nose of [1, -1] as const) {
             const g = createEyeTissueGeometry(11.6, nose), p = g.getAttribute('position'), n = g.getAttribute('normal')
-            let side = 0, wide = 0
+            const out = {[1]: 0, [-1]: 0} as Record<number, number>
+            let wide = 0
             for (let i = 0; i < p.count; i++) {
                 const x = p.getX(i), y = p.getY(i), z = p.getZ(i)
                 if (Math.abs(x) < 9) expect(Math.hypot(x, y, z)).toBeLessThan(11.6) // the radius of the ball
-                if (Math.abs(x) > wide) { wide = Math.abs(x); side = Math.sign(x) }
+                wide = Math.max(wide, Math.abs(x))
+                if (Math.abs(x) > 12.5 && Math.abs(x) < 13.5) out[Math.sign(x)] = Math.max(out[Math.sign(x)], z)
                 // it faces away from the middle of its part
-                const c = i < p.count / 2 ? [0, 0, 0] : [13 * nose, -1.3, 5.2]
+                const c = i < p.count / 2 ? [0, 0, 0] : [12.7 * nose, -1.1, 4.3]
                 expect((x - c[0]) * n.getX(i) + (y - c[1]) * n.getY(i) + (z - c[2]) * n.getZ(i)).toBeGreaterThan(0)
             }
             expect(wide).toBeGreaterThan(14)
-            expect(side).toBe(nose)
+            expect(out[nose]).toBeGreaterThan(out[-nose] + 1)
         }
+    })
+
+    it('finds where the lids touch the ball, also when they are lower', () => {
+        // skin around the ball, that goes in where the eye is open: 21 mm wide, from 4 mm above to 3 below, and moved to the side
+        const n = 160, position: number[] = [], index: number[] = [], center = [0.03, 0.02, 0.07], down: number[] = []
+        for (let i = 0; i <= n; i++) {
+            for (let j = 0; j <= n; j++) {
+                const x = (i / n - 0.5) * 26, y = (j / n - 0.5) * 18, arch = Math.sqrt(Math.max(0, 1 - (x / 10.5) ** 2)), inside = y < 4 * arch && y > -3 * arch, r = inside ? 11 : 13
+                position.push(...[x, y, Math.sqrt(Math.max(1, r * r - x * x - y * y))].map((v, k) => center[k] + v / 1000))
+                down.push(0, y > 0 ? -0.001 : 0, 0)
+                if (i < n && j < n) index.push(i * (n + 1) + j, (i + 1) * (n + 1) + j, i * (n + 1) + j + 1, i * (n + 1) + j + 1, (i + 1) * (n + 1) + j, (i + 1) * (n + 1) + j + 1)
+            }
+        }
+        const lids = eyeLids(position, index, center)!, at = (x: number) => Math.round((x / 13 + 1) / 2 * 23)
+        expect(lids).toHaveLength(48)
+        expect(lids[2 * at(0)]).toBeCloseTo(4, 0)
+        expect(lids[2 * at(0) + 1]).toBeCloseTo(-3, 0)
+        expect(lids[2 * at(8)]).toBeLessThan(3.2)
+        for (let i = 0; i < 24; i++) expect(lids[2 * i]).toBeGreaterThanOrEqual(lids[2 * i + 1])
+        expect(lids[0] - lids[1]).toBeLessThan(0.7) // closed beyond the corners
+        const low = eyeLids(position, index, center, 0.0116, [{by: down, amount: 1}])!
+        expect(low[2 * at(0)]).toBeCloseTo(lids[2 * at(0)] - 1, 0)
+        expect(eyeLids(position, index, [1, 1, 1])).toBeUndefined()
     })
 })
 
