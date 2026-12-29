@@ -7,9 +7,9 @@ import * as T from 'threepipe'
 import {makeGear} from './gear.js'
 import {lightingGLSL, opticsFrame} from './profiles.js'
 import {pose, MAX} from './optics.js'
+import {$} from './page.js'
 const v = (...a) => new T.Vector3(...a),
     rad = Math.PI / 180
-const $ = id => document.getElementById(id)
 export function buildSet(onEdit, select, roomData) {
     let eye,
         detail = false,

@@ -75,8 +75,9 @@ const scenarios = {
         await ready(page)
         await page.waitForSelector('#account.signedIn', {state: 'attached'})
         equal(await power(page), '2.5', 'on the next visit')
+        const sent = page.waitForResponse(r => r.request().method() === 'PUT' && r.ok() && r.url().startsWith(CLOUD), {timeout: 40000})
         await setPower(page, 1.2) // a change after a save saves itself
-        await page.waitForSelector('#saveProject:not([data-state=saved])', {state: 'attached'})
+        await sent
         await saved(page)
 
         const other = await context(browser), there = await open(other, '?model=ring')
@@ -95,6 +96,43 @@ const scenarios = {
         await there.waitForSelector('.cloudTile button[title="Solitaire copy"]', {timeout: 20000})
         equal(await power(there), '3.0', 'the other device kept its own')
         return [page, there]
+    },
+    // two tabs, and two accounts, on one device: nobody's work replaces another's
+    async tabs(browser) {
+        const ctx = await context(browser), one = await open(ctx, '?model=ring')
+        const kept = page => page.waitForFunction(() => /On this device/.test(document.getElementById('saveProject').title), null, {timeout: 20000})
+        await setPower(one, 2.5)
+        await kept(one)
+        await one.waitForTimeout(3000)
+        const two = await open(ctx) // the same project
+        equal(await power(two), '2.5', 'the second tab opens it')
+        await setPower(two, 1.1)
+        await two.waitForTimeout(3500)
+        await setPower(one, 3)
+        await one.waitForTimeout(3500)
+        await click(two, '#projects')
+        await two.waitForFunction(() => document.querySelectorAll('.cloudTile').length === 2, null, {timeout: 10000})
+
+        // the first person's model and project are not the second one's
+        await one.setInputFiles('#files', files('box.glb'))
+        await one.waitForFunction(() => document.getElementById('project').textContent === 'box', null, {timeout: 30000})
+        await click(one, '#saveProject')
+        await signIn(one, newUser())
+        await saved(one)
+        await two.waitForSelector('#account.signedIn', {state: 'attached'}) // the other tab followed
+        await click(one, '#projects')
+        await one.click('.cloudFoot button')
+        await two.waitForSelector('#account:not(.signedIn)', {state: 'attached'})
+        const second = newUser()
+        await signIn(one, second)
+        await click(one, '#saveProject')
+        await saved(one)
+        const other = await context(browser), there = await open(other, '?model=ring')
+        await click(there, '#account')
+        await signIn(there, second)
+        await there.click('.cloudTile button[title=box]', {timeout: 20000})
+        await there.waitForFunction(() => document.getElementById('project').textContent === 'box', null, {timeout: 40000})
+        return [one, two, there]
     },
     // the person's own model: kept on the device over a reload, then in the drive once, opened from there
     async model(browser) {
@@ -219,7 +257,7 @@ const scenarios = {
         await page.click('#kinds button:nth-child(1)')
         await page.click('#engines button:nth-child(2)')
         await page.waitForFunction(() => /[1-9]\d* \/ 32 spp/.test(document.getElementById('traceState').textContent), null, {timeout: 60000})
-        await page.click('#cancel')
+        await click(page, '#cancel') // not a mouse click: tracing keeps a machine without a GPU busy
         return [page]
     },
     async imports(browser) {

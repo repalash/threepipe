@@ -1,7 +1,7 @@
 import {addCatalogModel} from './catalog-dialog'
 import {catalogModel} from '../catalog'
 import {pathOf, withPath} from '../files.js'
-import {type Draft, dropDraft, hasStorage, keepDraft, keepFiles, pruneDrafts, readFiles, type SavedAs} from './draft'
+import {type Draft, dropDraft, hasStorage, keepDraft, keepFiles, pruneDrafts, readDraft, readFiles, type SavedAs} from './draft'
 import {ChangedElsewhere, messageOf, type StudioDrive} from './drive'
 import {type ModelRef, type Project, readProject, type StudioState, writeProject} from './project'
 import {cleanName} from '../setup.js'
@@ -18,6 +18,11 @@ export interface Doc {
     kept: string
     sent: string | null
     saved: SavedAs | null
+    /** The account that `saved` and the model's drive item are of. */
+    account?: string
+    /** Its picture on this device, and when this page last wrote or read its draft. */
+    cover: Blob | null
+    keptAt?: number
     /** Nothing was changed since it opened. */
     pristine: boolean
     filesKept: boolean
@@ -58,6 +63,8 @@ export class Projects {
     storage = true
     private _docs = new Map<StudioModel, Doc>()
     private _uploads = new Map<StudioModel, Promise<string>>()
+    /** Models the person deleted from their account: not uploaded again until they save a project that needs one. */
+    private _unwanted = new WeakSet<StudioModel>()
     private _opening = false
     private _saving: Promise<boolean> | null = null
     private _failure = ''
@@ -103,11 +110,13 @@ export class Projects {
         if (!state || this._opening) return
         const model = this._studio.subject(), now = JSON.stringify(state)
         if (this.doc?.model !== model) {
-            if (this.doc) this._leave(this.doc)
+            const before = this.doc
             this.doc = this._docs.get(model) ?? this._newDoc(model, state, now)
             this._failure = ''
+            if (before) this._leave(before)
         }
         const d = this.doc
+        this._own(d)
         if (now !== d.now) {
             d.state = state
             d.now = now
@@ -120,11 +129,27 @@ export class Projects {
     private _newDoc(model: StudioModel, state: StudioState, now: string, more: Partial<Doc> = {}): Doc {
         const doc: Doc = {
             id: crypto.randomUUID(), name: model.title, model, state, now, kept: model.files ? '' : now, sent: null, saved: null,
-            pristine: true, filesKept: false, conflict: false, waitUntil: 0, coverAt: 0, ...more,
+            account: this._drive.auth.email, cover: null, pristine: true, filesKept: false, conflict: false, waitUntil: 0, coverAt: 0, ...more,
         }
         this._docs.set(model, doc)
         return doc
     }
+
+    /** Signed in with another account: what the project has in the first one's drive is not this person's. */
+    private _own(d: Doc) {
+        const account = this._drive.auth.email
+        if (!account || d.account === account) return
+        if (d.account && (d.saved || d.model.drive)) {
+            d.saved = d.sent = null
+            d.model.drive = undefined
+            d.kept = ''
+        }
+        d.account = account
+    }
+
+    /** The picture of the project, if it is the one on screen. */
+    private _pictureOf = (d: Doc, size?: number) => d === this.doc && d.model === this._studio.subject()
+        ? this._studio.picture(size).catch(() => null) : Promise.resolve(null)
 
     /** Another model comes on screen: this project is kept and saved as it last was. */
     private _leave(d: Doc) {
@@ -140,7 +165,7 @@ export class Projects {
         const d = this.doc
         if (d && !d.pristine && this.storage && d.now !== d.kept) await this.keep(d)
         if (d && Date.now() > d.waitUntil) {
-            if (d.model.files && !d.model.drive && !this._uploads.size && this._drive.auth.signedIn && this._hooks.keepAll()) void this._upload(d)
+            if (d.model.files && !d.model.drive && !this._unwanted.has(d.model) && !this._uploads.size && this._drive.auth.signedIn && this._hooks.keepAll()) void this._upload(d)
             if (this._canAutosave(d) && !this._saving && !this._studio.busy()) void this.save(d)
         }
         this._hooks.changed()
@@ -150,16 +175,35 @@ export class Projects {
         : m.files ? {type: 'file', title: m.title, ...m.drive ? {item: m.drive} : {}} : {type: 'sample', id: m.id}
 
     /** Keeps the project on this device. `then`: what to do after the page came back from signing in. */
-    async keep(d: Doc, then?: Draft['then']): Promise<boolean> {
+    keep(d: Doc, then?: Draft['then']): Promise<boolean> {
+        // one after the other: a write tells by the time of the last one whether another tab wrote meanwhile
+        const kept = this._keeping.then(() => this._keep(d, then))
+        this._keeping = kept.catch(() => undefined)
+        return kept
+    }
+    private _keeping: Promise<unknown> = Promise.resolve()
+
+    private async _keep(d: Doc, then?: Draft['then']): Promise<boolean> {
         const now = d.now
         if (d.model.files && !d.filesKept) d.filesKept = this.storage = await keepFiles(d.id, d.model.files.map(f => ({path: pathOf(f), blob: f})))
-        const cover = d === this.doc ? await this._studio.picture(320).catch(() => null) : null
-        this.storage = this.storage && await keepDraft({
-            id: d.id, project: writeProject(d.state, this._refOf(d.model), d.name), cover, saved: d.saved, unsaved: d.sent !== d.now,
-            updated: Date.now(), ...then ? {then} : {}, ...d.pristine ? {pristine: true} : {},
-        })
-        if (this.storage) d.kept = now
-        return this.storage
+        d.cover = await this._pictureOf(d, 320) ?? d.cover
+        const draft: Draft = {
+            id: d.id, project: writeProject(d.state, this._refOf(d.model), d.name), cover: d.cover, saved: d.saved, account: d.account,
+            unsaved: d.sent !== d.now, updated: Date.now(), ...then ? {then} : {}, ...d.pristine ? {pristine: true} : {},
+        }
+        const kept = this.storage && await keepDraft(draft, d.keptAt)
+        if (kept === 'taken') { // another tab works on it: this one goes on as a project of its own
+            d.id = crypto.randomUUID()
+            d.keptAt = undefined
+            d.filesKept = false
+            return this._keep(d, then)
+        }
+        this.storage = kept
+        if (kept) {
+            d.kept = now
+            d.keptAt = draft.updated
+        }
+        return kept
     }
 
     rename(d: Doc, name: string) {
@@ -176,6 +220,7 @@ export class Projects {
     /** The model's item in the drive, uploaded once however many ask for it. */
     private _modelItem(m: StudioModel): Promise<string> {
         if (m.drive) return Promise.resolve(m.drive)
+        this._unwanted.delete(m)
         let going = this._uploads.get(m)
         if (!going) this._uploads.set(m, going = this._drive.saveModel(m.title, m.files!).then(item => m.drive = item).finally(() => this._uploads.delete(m)))
         return going
@@ -205,11 +250,18 @@ export class Projects {
 
     private async _save(d: Doc, o: {copy?: boolean, told?: boolean}): Promise<boolean> {
         try {
+            this._own(d)
             if (d.model.files) await this._modelItem(d.model)
             const now = d.now, project = writeProject(d.state, this._refOf(d.model), d.name)
-            const pictured = d === this.doc && (o.told || o.copy || !d.saved || Date.now() - d.coverAt > COVER_MS)
-            const cover = pictured ? await this._studio.picture().catch(() => null) : null
-            d.saved = await this._drive.saveProject(project, cover, o.copy ? null : d.saved)
+            const pictured = o.told || o.copy || !d.saved || Date.now() - d.coverAt > COVER_MS
+            const cover = pictured ? await this._pictureOf(d) : null
+            const revision = crypto.randomUUID()
+            if (d.saved && !o.copy) {
+                // on this device before it is sent: a reload before the answer must not take it for someone else's
+                d.saved = {...d.saved, sending: revision}
+                await this.keep(d)
+            }
+            d.saved = await this._drive.saveProject(project, cover, o.copy ? null : d.saved, revision)
             d.sent = now
             d.conflict = false
             if (cover) d.coverAt = Date.now()
@@ -237,7 +289,10 @@ export class Projects {
     /** An item of the drive was deleted: nothing here names it any more. */
     forget(item: string) {
         for (const d of this._docs.values()) if (d.saved?.item === item) d.saved = d.sent = null
-        for (const m of this._docs.keys()) if (m.drive === item) m.drive = undefined
+        for (const m of this._docs.keys()) if (m.drive === item) {
+            m.drive = undefined
+            this._unwanted.add(m)
+        }
     }
 
     // ---- open ----
@@ -286,12 +341,26 @@ export class Projects {
         return opened
     }
 
-    async openDraft(draft: Draft): Promise<boolean> {
+    async openDraft(listed: Draft): Promise<boolean> {
+        this.look()
+        if (this.doc?.id === listed.id) return true // it is on screen, and newer there
+        await this._saving
+        const draft = await readDraft(listed.id) ?? listed
+        // of another account: its drive items are not this person's
+        const account = this._drive.auth.email
+        if (account && draft.account && draft.account !== account) {
+            draft.saved = null
+            draft.unsaved = true
+            if (draft.project.model.type === 'file') delete draft.project.model.item
+        }
         const files = (await readFiles(draft.id))?.map(f => withPath(f.blob, f.path))
-        const opened = await this._open(readProject(draft.project), {id: draft.id, saved: draft.saved}, files)
+        const opened = await this._open(readProject(draft.project), {
+            id: draft.id, saved: draft.saved, account: account ?? draft.account, cover: draft.cover, keptAt: draft.updated,
+        }, files)
         if (!opened) return false
         const d = this.doc!
         d.kept = d.now
+        d.filesKept = !!files
         if (!draft.unsaved) d.sent = d.now
         if (draft.pristine) await dropDraft(draft.id)
         return true

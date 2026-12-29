@@ -6,6 +6,8 @@ export const icons = () => window.lucide.createIcons()
 export const html = (id, content) => ($(id).innerHTML = content)
 export const button = (id, label, icon = '', css = '') =>
     `<button class="${css}" id="${id}">${icon ? `<i data-lucide="${icon}"></i>` : ''}${label}</button>`
+/** Whether the page is a phone's: it has a layout of its own (mobile.js, mobile.css). */
+export const phone = matchMedia('(max-width: 699px), (max-width: 980px) and (max-height: 530px)')
 export const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve))
 
 let hideToast

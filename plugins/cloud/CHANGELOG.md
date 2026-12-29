@@ -7,7 +7,8 @@
 - `auth.signInPopup({provider, returnUrl})`: sign in in a small window, so the app's page stays open; `CloudAuth.finishPopup()`
   is all the page at `returnUrl` calls. `auth.signIn({provider})` too goes straight to `github` or `google`, for an app with its
   own buttons.
-- `new CloudAuth(endpoint, {remember: true})` keeps people signed in for the next visit, for an app on its own origin; `auth.email`.
+- `new CloudAuth(endpoint, {remember: true})` keeps people signed in for the next visit, for an app on its own origin. Signing in or
+  out in one tab does so in the others (`auth.onChange`). `auth.email`.
 - `drive.write(id, path, blob)`: writes one file of an item, new or in place of the one there, so an app can save a document
   again under the same item.
 - `CloudDriveError`: the drive's errors have the HTTP `status` (404, 409, 413 when the drive is full).

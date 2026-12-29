@@ -57,7 +57,9 @@ export class AccountDialog {
             window.lucide.createIcons()
         } else this._open(parts)
         // not the name: a phone would open its keyboard
-        this._box!.querySelector<HTMLElement>('button.primary')?.focus({preventScroll: true})
+        const box = this._box!
+        box.tabIndex = -1
+        ;(box.querySelector<HTMLElement>('button.primary') ?? box).focus({preventScroll: true})
         void this._fill(tab, grid, note, view)
     }
 

@@ -1,7 +1,8 @@
-import {byGoal, gallery} from './goals.js'
+import {goalPicker} from './goal-picker.js'
+import {byGoal} from './goals.js'
+import {$} from './page.js'
 // Optional photo-first view. The full editor owns the scene, history and camera.
 export function quickEditor(api) {
-    const $ = id => document.getElementById(id)
     const icon = name => '<i data-lucide="' + name + '"></i>'
     const holder = document.createElement('section'),
         home = document.createComment('studio viewport')
@@ -330,7 +331,7 @@ export function quickEditor(api) {
         if (state.loading || state.recording) return
         api.setSpin(false)
         sync()
-        const {goal} = await gallery({selected: state.cam.goal, subject: state.models[state.subject].title})
+        const {goal} = await goalPicker({selected: state.cam.goal, subject: state.models[state.subject].title})
         if (!goal) return
         api.mark()
         api.applyGoal(goal)

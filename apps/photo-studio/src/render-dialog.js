@@ -1,10 +1,10 @@
 import {$, all, button, closeModal, html, icons, modal, nextFrame, save, toast} from './page.js'
+import {encoder, record, recordedType} from './video.js'
 
 const STILL = 0,
     TURNTABLE = 1,
     MAP = 2
-const VIDEO_TYPES = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/mp4', 'video/webm']
-const videoType = window.MediaRecorder && VIDEO_TYPES.find(type => MediaRecorder.isTypeSupported(type))
+const videoType = recordedType('webm')
 const isMP4 = !!videoType?.includes('mp4')
 
 // What the person chose last, for as long as the page is open: the output, the settings of each, and those of the last PNG.
@@ -290,7 +290,7 @@ export function renderDialog(photo, {repeat = false, first = '', live = false} =
         return photo.exportMap(rig, photo.d, photo.center, size)
     }
     async function tracedFilm(x, y) {
-        const [{film}, {trace}] = await Promise.all([import('./film.js'), import('./trace.js')])
+        const {trace} = await import('./trace.js')
         if (closed) return null
         const fps = +$('fps').value,
             seconds = +$('duration').value,
@@ -298,7 +298,7 @@ export function renderDialog(photo, {repeat = false, first = '', live = false} =
         $('job').hidden = false
         $('traceState').textContent = 'Building scene…'
         const input = sceneToTrace(x, y)
-        const movie = await film(canvas, x, y, fps)
+        const movie = await encoder(canvas, {format: 'webm', width: x, height: y, fps})
         Object.assign(proof, {width: x, height: y})
         try {
             await trace(
@@ -322,34 +322,23 @@ export function renderDialog(photo, {repeat = false, first = '', live = false} =
             movie.close()
         }
     }
-    async function recordedFilm(x, y) {
-        if (document.hidden) throw Error('Keep the tab visible to record')
-        const length = +$('duration').value * 1000,
-            chunks = []
+    function recordedFilm(x, y) {
+        const seconds = +$('duration').value
         $('job').hidden = false
-        draw(x, y, rig, cam, rot, false)
-        const stream = canvas.captureStream(30)
-        try {
-            const recorder = new MediaRecorder(stream, {mimeType: videoType, videoBitsPerSecond: 12500000})
-            const done = new Promise((resolve, reject) => {
-                recorder.ondataavailable = e => chunks.push(e.data)
-                recorder.onstop = () => resolve(new Blob(chunks, {type: videoType}))
-                recorder.onerror = e => reject(e.error)
-            })
-            recorder.start()
-            const start = performance.now()
-            for (let t = 0; !closed && t < 1; t = (performance.now() - start) / length) {
-                progress.value = t
-                draw(x, y, rig, ...poseAt(t), false)
+        return record({
+            canvas,
+            type: videoType,
+            fps: 30,
+            seconds,
+            bitrate: 12500000,
+            cancel: () => closed,
+            progress: done => (progress.value = done),
+            paint(t) {
+                draw(x, y, rig, ...poseAt(t / seconds), false)
                 copyToProof()
-                show(t)
-                await nextFrame()
-            }
-            recorder.stop()
-            return await done
-        } finally {
-            stream.getTracks().forEach(track => track.stop())
-        }
+                show(t / seconds)
+            },
+        })
     }
     async function render() {
         const size = +$('res').value,

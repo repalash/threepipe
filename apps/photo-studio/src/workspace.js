@@ -1,8 +1,9 @@
 // Full Studio uses the same controls and history as the small-screen editor.
 // Reparent the live controls only while the desktop layout owns the viewport.
-export function workspace({library, renderTiles, mark, phone}) {
-    const $ = id => document.getElementById(id),
-        one = q => document.querySelector(q)
+import {$, phone} from './page.js'
+
+export function workspace({library, renderTiles, mark}) {
+    const one = q => document.querySelector(q)
     const body = document.body,
         header = one('header'),
         bar = one('#shot .bar'),

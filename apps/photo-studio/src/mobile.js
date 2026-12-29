@@ -1,10 +1,10 @@
 // The phone dock moves the editor's actual controls. Their values and listeners
 // survive a rotation, and the desktop layout gets the same nodes back.
 import {ASSETS, DOCS} from './assets.js'
+import {$, phone} from './page.js'
+
 export function mobileStudio({library, showDevice, camera, photoNav, mini, renderTiles, MAX}) {
-    const $ = id => document.getElementById(id)
     const body = document.body
-    const screen = matchMedia('(max-width: 699px), (max-width: 980px) and (max-height: 530px)')
     const icon = name => '<i data-lucide="' + name + '"></i>'
     const btn = (id, glyph, label, caption = '') =>
         '<button id="' + id + '" title="' + label + '" aria-label="' + label + '">' + icon(glyph) + caption + '</button>'
@@ -136,7 +136,7 @@ export function mobileStudio({library, showDevice, camera, photoNav, mini, rende
         window.lucide.createIcons()
     }
     function sync() {
-        if (!screen.matches || !tray.isConnected) return
+        if (!phone.matches || !tray.isConnected) return
         $('touchTitle').textContent = $('project').textContent
         const active = selected()
         body.classList.toggle('hasPanel', active)
@@ -211,8 +211,8 @@ export function mobileStudio({library, showDevice, camera, photoNav, mini, rende
         more.showModal()
     }
     function start() {
-        body.classList.toggle('handset', screen.matches)
-        if (!screen.matches) {
+        body.classList.toggle('handset', phone.matches)
+        if (!phone.matches) {
             if (!tray.isConnected) return
             more.close()
             for (const [el, mark] of homes) mark.replaceWith(el)
@@ -289,7 +289,7 @@ export function mobileStudio({library, showDevice, camera, photoNav, mini, rende
         expand.onclick = () => body.classList.toggle('largePanel')
         let startY
         heading.addEventListener('pointerdown', e => {
-            if (!screen.matches || e.target.closest('button')) return
+            if (!phone.matches || e.target.closest('button')) return
             startY = e.clientY
             heading.setPointerCapture(e.pointerId)
         })
@@ -306,18 +306,18 @@ export function mobileStudio({library, showDevice, camera, photoNav, mini, rende
         heading.addEventListener('pointercancel', () => (startY = null))
     }
     new ResizeObserver(() => {
-        if (screen.matches && current === 'lights') renderTiles()
+        if (phone.matches && current === 'lights') renderTiles()
     }).observe(tray)
     const changes = new MutationObserver(sync)
     for (const el of [body, $('library'), $('gate'), $('orbit')])
         changes.observe(el, {attributes: true, attributeFilter: el === body ? ['class', 'data-mode'] : ['hidden', 'class']})
     changes.observe($('project'), {childList: true})
-    screen.addEventListener('change', start)
+    phone.addEventListener('change', start)
     start()
     return {
         sync,
         device(i) {
-            if (screen.matches) {
+            if (phone.matches) {
                 current = i === MAX ? 'camera' : 'lights'
                 collapsed = false
                 sync()

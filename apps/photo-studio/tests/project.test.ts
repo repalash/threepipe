@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest'
 import {readPreset, readProject, writePreset, writeProject} from '../src/cloud/project'
 import {resourceOf, withPath} from '../src/files.js'
-import {readProject as readFilm, writeProject as writeFilm} from '../src/motion/sequence.js'
+import {clip, library, readProject as readFilm, writeProject as writeFilm} from '../src/motion/sequence.js'
 import {addRig, BUILT_IN, listed, recipe, removeRig, rigs} from '../src/recipes.js'
 import {cleanName} from '../src/setup.js'
 
@@ -56,9 +56,9 @@ describe('presets', () => {
     })
     it('a film names its presets: their numbers change', () => {
         const api = {id: 'ring', title: 'Solitaire', choices: [], moves: [['push', 'Push in', 'Camera']]}
-        const clip = {take: take('Hero'), move: 'push', seconds: 3, rig: 7, finish: -1, easing: 0, join: 0, amount: 1, exposure: 0, light: 0, title: '', line: '',
+        const shot = {take: take('Hero'), move: 'push', seconds: 3, rig: 7, finish: -1, easing: 0, join: 0, amount: 1, exposure: 0, light: 0, title: '', line: '',
             position: 'Auto', ink: '#fff4df', keys: [0, 1].map(() => ({x: 0, y: 0, zoom: 1, yaw: 0, tilt: 0}))}
-        const film = JSON.parse(JSON.stringify(writeFilm({version: 1, subject: 'ring', model: 'Solitaire', format: '16:9', clips: [clip, {...clip, rig: -1}]})))
+        const film = JSON.parse(JSON.stringify(writeFilm({version: 1, subject: 'ring', model: 'Solitaire', format: '16:9', clips: [shot, {...shot, rig: -1}]})))
         expect(film.clips.map((c: any) => c.rig)).toEqual(['Blue hour', -1])
         expect(readFilm(film, api).clips.map((c: any) => c.rig)).toEqual([7, -1])
         film.clips[0].rig = 'A preset that is gone'
@@ -79,4 +79,16 @@ describe('files of a glTF', () => {
         expect(resourceOf(files, 'textures/wood%20grain.png', main)).toBe(files[1])
         expect(() => resourceOf(files, 'metal.png', main)).toThrow('Missing file: metal.png')
     })
+})
+
+it('a film brings the light of a preset that is not in the list any more', () => {
+    const api = {id: 'ring', title: 'Solitaire', choices: [], moves: library}
+    const i = addRig({...recipe(3), title: 'Of the catalog', bg: '#123456'}, {key: 'catalog:x', from: 'catalog'})
+    const file = JSON.parse(JSON.stringify(writeFilm({version: 1, format: '1:1', subject: 'ring', model: 'Solitaire', clips: [clip(take('Hero'), 'push', 3, i)]})))
+    // here it is in the list; on the next visit it is not, or another preset has its name
+    expect(readFilm(file, api).clips[0].rig).toBe(i)
+    file.clips[0].rig = 'Not here'
+    const at = readFilm(file, api).clips[0].rig
+    expect([recipe(at).bg, listed(at)]).toEqual(['#123456', false])
+    expect(readFilm(file, api).clips[0].rig).toBe(at)
 })

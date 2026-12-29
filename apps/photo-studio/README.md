@@ -25,14 +25,17 @@ threepipe and the cloud plugin are built from this checkout (`vite.config.js`), 
 
 | | |
 |---|---|
-| `src/app.js` | the studio: models, camera, shots, undo, renders. `studio` in it is all that `src/cloud` sees |
+| `src/main.js`, `page.js` | the start; what every part of the page uses |
+| `src/app.js` | the studio: the scene, the camera, shots, undo, the panels. `studio` in it is all that `src/cloud` sees |
+| `src/video.js` | films of a canvas, encoded or recorded, for all three exports |
+| `src/render-dialog.js`, `finder.js`, `model-file.js`, `equipment.js` | the Render dialog, the search, reading a glTF, modifiers and lights to add |
 | `src/optics.js`, `profiles.js`, `materials.js`, `crystal.js` | the photo: lights, soft shadows, beams, the sweep, reflections, caustics |
 | `src/set.js`, `gear.js`, `rooms.js`, `workshop.js`, `stages.js` | the 3D set with its equipment |
 | `src/recipes.js`, `setup.js` | the built-in lighting rigs; reading a rig or a setup from a file |
-| `src/workspace.js`, `mobile.js`, `quick.js`, `goals.js` | the desk, phone and Quick edit layouts of the same controls |
-| `src/motion/` | Motion Studio: the film (`sequence.js`), its renderer, editor and video export |
+| `src/workspace.js`, `mobile.js`, `quick.js`, `goal-picker.js` | the desk, phone and Quick edit layouts of the same controls |
+| `src/motion/` | Motion Studio: the film (`sequence.js`), its renderer and editor |
 | `src/trace.js`, `src/path-tracer.js` | path tracing: `plugins/path-tracing` with the studio's lights and a few changes to its shader |
-| `src/cloud/` | projects, the drive, drafts, the account and catalog dialogs |
+| `src/cloud/` | `projects.ts` keeps and saves, `drive.ts` and `draft.ts` store, `session.ts` signs in; the account and catalog dialogs; `connect.ts` ties them to the studio |
 | `src/catalog.ts` | reads the asset catalog |
 
 Models, textures and pictures are in a sealed folder on the files host (`src/assets.js`), not in git.
@@ -43,13 +46,20 @@ One project is one file, `project.json` (`src/cloud/project.ts`): the photo, the
 sample of the studio, a catalog asset, or the person's own file.
 
 - **On the device:** every change is kept in IndexedDB within seconds, signed in or not. The last project opens again on the next visit.
-- **In the drive:** after *Sign in with threepipe*, Save puts the project in `Apps/studio.threepipe.org/Projects/`, and changes after
+- **In the drive:** signed in, Save puts the project in `Apps/studio.threepipe.org/Projects/`, and changes after
   that save themselves. Models go to `Models/`, exports to `Renders/`, lighting presets to `Presets/`. Everything is private.
 - **Two tabs or devices:** each save has a new `revision`. A save checks the one in the drive first: when someone else saved, nothing
   is overwritten and the person chooses.
 - **Another model is another project**, so its shots never replace a saved one's.
 - **Checks:** every value of a file is checked when it is read (`setup.js`), whoever wrote it. Names cannot hold HTML. Add a field to
   the reader when you add it to the state, or it is lost on opening (`tests/project.test.ts`).
+
+## Sign in
+
+*Continue with Google* or *GitHub* opens the provider in a small window and the studio stays as it is (`src/cloud/session.ts`). The
+window comes back to `signed-in.html`, which hands the key over and closes. Where a browser blocks the window, the page itself goes
+and comes back to the project. threepipe cloud asks nothing more of a person here, because the studio's host is in its `OWN_APPS`
+(services/cloud/README.md); on another host (a preview, your own port) it shows its page to allow the app.
 
 ## Presets in the catalog
 
@@ -58,8 +68,6 @@ sample of the studio, a catalog asset, or the person's own file.
 
 ## Known limits
 
-- `src/*.js` is the studio as it was first written: one large function in `app.js`, layouts that move DOM nodes, five ways to record a
-  video. It is to be split into TypeScript modules; new code goes in modules of its own.
-- The path tracer's fixes (coated metal, smooth glass, beam patterns) belong in `plugins/path-tracing`.
-- A film names its lighting presets: one that uses a deleted preset of the person falls back to the photo's light.
+- `app.js` is still one large function: its panels and gestures share the scene's state. The next cut is that state in an object of its own.
+- The path tracer's fixes for coated metal and smooth glass (`path-tracer.js`) belong in `plugins/path-tracing`.
 - `mp4-muxer` and `webm-muxer` are superseded by Mediabunny.

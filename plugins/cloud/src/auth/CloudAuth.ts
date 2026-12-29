@@ -60,7 +60,20 @@ export class CloudAuth {
         }
     }
 
+    /** With `remember`: the person signed in or out in another tab, and this one followed. */
+    onChange?: () => void
+
     constructor(private _endpoint: () => string, private _options: CloudAuthOptions = {}) {
+        this._read()
+        if (_options.remember && typeof addEventListener === 'function') addEventListener('storage', e => {
+            if (e.key !== STORAGE_KEY && e.key !== null) return // null: all of it was cleared
+            this._read()
+            this.onChange?.()
+        })
+    }
+
+    private _read() {
+        this._s = null
         try {
             const s = JSON.parse(this._storage().getItem(STORAGE_KEY) || 'null') as Session | null
             if (s && s.exp * 1000 > Date.now() && s.api === this._endpoint().replace(/\/+$/, '')) this._s = s

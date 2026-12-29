@@ -1,7 +1,12 @@
 import type {Project} from './project'
 
 /** The drive item a project is saved as, and the revision last read or written there. */
-export interface SavedAs {item: string, revision: string}
+export interface SavedAs {
+    item: string
+    revision: string
+    /** The revision of a save that was sent, until its answer is here: the drive may have it, if the answer got lost. */
+    sending?: string
+}
 /**
  * A project kept on this device: a reload, a crash or the trip to the sign-in page loses nothing. The person's own model is
  * kept apart ({@link keepFiles}), written once and not with every change.
@@ -11,6 +16,8 @@ export interface Draft {
     project: Project
     cover: Blob | null
     saved: SavedAs | null
+    /** The account that `saved` and the model's drive item are of. */
+    account?: string
     /** Changes the drive does not have yet, or never saved there. */
     unsaved: boolean
     updated: number
@@ -21,8 +28,8 @@ export interface Draft {
 }
 export type ModelFiles = {path: string, blob: Blob}[]
 
-/** The most projects kept on a device; the oldest go first, those that are in the drive before the others. */
-const DRAFTS_MAX = 12
+/** Of the projects the drive has too, this many are kept on the device. One that is only here stays until the person deletes it. */
+const SAVED_MAX = 12
 
 const open = () => new Promise<IDBDatabase>((resolve, reject) => {
     const req = indexedDB.open('photo-studio', 1)
@@ -50,11 +57,23 @@ async function run<T>(stores: ('drafts' | 'files')[], mode: IDBTransactionMode, 
     }
 }
 
-/** False when this page has no storage (a sandboxed preview) or it is full. */
-export async function keepDraft(draft: Draft): Promise<boolean> {
+/**
+ * Keeps the draft. `last` is the `updated` it had when this page last read or wrote it: when the one here is another, another tab
+ * keeps its work under this id, and nothing is written (`taken`). False when this page has no storage (a sandboxed preview) or
+ * it is full.
+ */
+export async function keepDraft(draft: Draft, last?: number): Promise<boolean | 'taken'> {
     try {
-        await run(['drafts'], 'readwrite', tx => tx.objectStore('drafts').put(draft))
-        return true
+        let taken = false
+        await run(['drafts'], 'readwrite', tx => {
+            const store = tx.objectStore('drafts'), there = store.get(draft.id) as IDBRequest<Draft | undefined>
+            there.onsuccess = () => {
+                taken = !!there.result && there.result.updated !== last
+                if (!taken) store.put(draft)
+            }
+            return there
+        })
+        return taken ? 'taken' : true
     } catch (e) {
         console.warn('Photo Studio: the project is not kept on this device', e)
         return false
@@ -74,6 +93,9 @@ export async function keepFiles(id: string, files: ModelFiles): Promise<boolean>
 export const readFiles = (id: string): Promise<ModelFiles | null> =>
     run<ModelFiles | undefined>(['files'], 'readonly', tx => tx.objectStore('files').get(id)).then(f => f ?? null, () => null)
 
+export const readDraft = (id: string): Promise<Draft | null> =>
+    run<Draft | undefined>(['drafts'], 'readonly', tx => tx.objectStore('drafts').get(id)).then(d => d ?? null, () => null)
+
 /** Newest first. */
 export const listDrafts = (): Promise<Draft[]> =>
     run<Draft[]>(['drafts'], 'readonly', tx => tx.objectStore('drafts').getAll()).then(all => all.sort((a, b) => b.updated - a.updated), () => [])
@@ -83,10 +105,8 @@ export const dropDraft = (id: string): Promise<void> => run(['drafts', 'files'],
     return tx.objectStore('drafts').delete(id)
 }).then(() => undefined, () => undefined)
 
+/** Drops the oldest drafts that hold nothing the drive does not have. */
 export async function pruneDrafts(): Promise<void> {
-    const all = await listDrafts()
-    const over = all.length - DRAFTS_MAX
-    if (over <= 0) return
-    const oldest = all.reverse()
-    for (const {id} of [...oldest.filter(d => !d.unsaved), ...oldest.filter(d => d.unsaved)].slice(0, over)) await dropDraft(id)
+    const saved = (await listDrafts()).filter(d => d.saved && !d.unsaved)
+    for (const {id} of saved.slice(SAVED_MAX)) await dropDraft(id)
 }

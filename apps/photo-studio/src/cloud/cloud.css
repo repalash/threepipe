@@ -92,6 +92,9 @@
     display: flex;
     flex-direction: column;
 }
+.cloudDialog:focus {
+    outline: 0;
+}
 .cloudDialog::backdrop {
     background: #08080a90;
     backdrop-filter: blur(5px);

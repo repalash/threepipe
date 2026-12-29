@@ -16,8 +16,8 @@ import {
     writeProject,
 } from './sequence.js'
 import {renderEngine} from './renderer.js'
-import {exportFilm} from './encode.js'
-import {rigs} from '../recipes.js'
+import {exportFilm} from '../video.js'
+import {listed, rigs} from '../recipes.js'
 
 const glyph = id => '<i data-lucide="' + id + '"></i>'
 const btn = (id, icon, label, txt = '') =>
@@ -428,7 +428,7 @@ export async function direct(api, kind) {
                     api.takes.findIndex(t => t.title === c.take.title),
                     v => change(() => (c.take = structuredClone(api.takes[v])))
                 )
-            list('Lighting', [[-1, 'From photo'], ...rigs.map(([label], i) => [i, label])], c.rig, v => edit(c, 'rig', +v))
+            list('Lighting', [[-1, 'From photo'], ...rigs.map(([label], i) => [i, label]).filter(([i]) => listed(i) || i === c.rig)], c.rig, v => edit(c, 'rig', +v))
             if (api.choices.length > 1)
                 list(
                     'Finish',
@@ -620,7 +620,8 @@ export async function direct(api, kind) {
             try {
                 const blob = await exportFilm({
                     canvas,
-                    format,
+                    formats: format === 'auto' ? ['mp4', 'webm'] : [format],
+                    fallback: format === 'auto',
                     fps,
                     seconds: length(p),
                     cancel: () => cancelled,

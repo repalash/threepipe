@@ -23,6 +23,8 @@ export class StudioDrive {
     readonly drive = new CloudDrive(() => CLOUD, auth)
     usage?: {used: number, quota: number}
     private _folders?: Promise<Map<string, string>>
+    /** Whose they are. */
+    private _foldersOf?: string
 
     signOut() {
         this.auth.signOut()
@@ -39,6 +41,8 @@ export class StudioDrive {
     private async _folder(name: FolderName, make: true): Promise<string>
     private async _folder(name: FolderName, make?: boolean): Promise<string | undefined>
     private async _folder(name: FolderName, make = false) {
+        if (this._foldersOf !== this.auth.email) this._folders = undefined
+        this._foldersOf = this.auth.email
         this._folders ??= this._readFolders()
         let folders: Map<string, string>
         try {
@@ -71,16 +75,17 @@ export class StudioDrive {
     // ---- projects ----
 
     /**
-     * Saves the project: a new item, or the item it was read from, unless someone saved there since ({@link ChangedElsewhere}).
+     * Saves the project as `revision`: a new item, or the item it was read from, unless someone saved there since
+     * ({@link ChangedElsewhere}).
      */
-    async saveProject(project: Project, cover: Blob | null, saved: SavedAs | null): Promise<SavedAs> {
-        const revision = crypto.randomUUID(), file = json({...project, revision})
+    async saveProject(project: Project, cover: Blob | null, saved: SavedAs | null, revision: string): Promise<SavedAs> {
+        const file = json({...project, revision})
         if (!saved) {
             const files = [{path: PROJECT, blob: file}, ...cover ? [{path: COVER, blob: cover}] : []]
             return {item: (await this.drive.saveFolder(project.name, files, {folder: await this._folder('Projects', true), entry: PROJECT})).id, revision}
         }
         const there = JSON.parse(await (await this.drive.read(saved.item, PROJECT)).text()) as Partial<Project>
-        if (there.revision !== saved.revision) throw new ChangedElsewhere('This project was changed in another tab or on another device.')
+        if (there.revision !== saved.revision && (!there.revision || there.revision !== saved.sending)) throw new ChangedElsewhere('This project was changed in another tab or on another device.')
         await this.drive.write(saved.item, PROJECT, file)
         // the project is saved now; its picture and its name in the list may fail and come with the next save
         if (cover) await this.drive.write(saved.item, COVER, cover).catch(e => console.warn('Photo Studio: cover not saved', e))

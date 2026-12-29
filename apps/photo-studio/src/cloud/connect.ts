@@ -22,7 +22,11 @@ const keepAll = {
 export function connect(studio: Studio) {
     const drive = new StudioDrive(), signedIn = () => drive.auth.signedIn
     const projects = new Projects(studio, drive, {changed: paint, conflict: conflictDialog, keepAll: keepAll.get})
-    const dialog = new AccountDialog({studio, projects, drive, save, signIn: signInThen, signedOut: paint, keepAll})
+    const dialog = new AccountDialog({studio, projects, drive, save, signIn: signInThen, signedOut, keepAll})
+    drive.auth.onChange = () => { // in another tab
+        if (signedIn()) welcome()
+        else signedOut()
+    }
     let ready = false, resumed: Draft | null = null
 
     // ---- sign in ----
@@ -39,6 +43,11 @@ export function connect(studio: Studio) {
             return ''
         }
         return result === 'denied' ? 'You were not signed in.' : ''
+    }
+
+    function signedOut() {
+        for (const i of mine.splice(0)) studio.removePreset(i)
+        paint()
     }
 
     /** Signed in: the person's presets, and what they were about to do. */
@@ -87,15 +96,25 @@ export function connect(studio: Studio) {
 
     // ---- presets ----
 
+    /** The person's presets in the studio's list. */
+    const mine: number[] = []
+    function addMine(item: string, lighting: any) {
+        const i = studio.addPreset(lighting, {key: 'drive:' + item, from: 'mine', item})
+        mine.push(i)
+        return i
+    }
     async function loadPresets() {
-        for (const {item, preset} of await drive.presets()) studio.addPreset(preset.lighting, {key: 'drive:' + item, from: 'mine', item})
+        const account = drive.auth.email, presets = await drive.presets()
+        if (account !== drive.auth.email) return
+        for (const i of mine.splice(0)) studio.removePreset(i)
+        for (const {item, preset} of presets) addMine(item, preset.lighting)
     }
 
     function savePreset() {
         if (!signedIn()) return dialog.show('projects', 'preset')
         askName('Save lighting', cleanName(studio.lighting().title + ' edit'), async name => {
             const preset = writePreset(name, studio.lighting()), item = (await drive.savePreset(preset)).id
-            studio.usePreset(studio.addPreset(preset.lighting, {key: 'drive:' + item, from: 'mine', item}))
+            studio.usePreset(addMine(item, preset.lighting))
             studio.toast('Saved to My presets')
         })
     }
@@ -158,7 +177,8 @@ export function connect(studio: Studio) {
         /** Keeps the project on this device now, before something takes the page away. */
         keep() {
             projects.look()
-            if (projects.doc && !projects.doc.pristine) void projects.keep(projects.doc)
+            const doc = projects.doc
+            if (doc && !doc.pristine && doc.now !== doc.kept) void projects.keep(doc)
         },
         /** Opens the project of the last visit, or the one the person was on when they left to sign in. */
         async resume(draft: Draft): Promise<boolean> {
@@ -178,7 +198,7 @@ export function connect(studio: Studio) {
             paint()
             if (!signedIn()) return
             welcome(resumed?.then)
-            if (resumed?.then) this.keep() // it is done once, not on the next visit too
+            if (resumed?.then && projects.doc && !projects.doc.pristine) void projects.keep(projects.doc) // without `then`: it is done once
         },
     }
 }

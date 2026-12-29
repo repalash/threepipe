@@ -1,5 +1,5 @@
-import {recipe, rigs} from '../recipes.js'
-import {parseSetup} from '../setup.js'
+import {addRig, BUILT_IN, recipe, rigs} from '../recipes.js'
+import {parseSetup, readLighting} from '../setup.js'
 
 // Positions are fractions of the subject's longest dimension. Keyframe
 // offsets are fractions of the film gate, so they survive a format change.
@@ -357,8 +357,20 @@ export function evaluate(c, u, ar, api) {
     return {cam, light, rot, lift, variant}
 }
 
-// A file names the lighting presets: their numbers change with the person's own presets.
-export const writeProject = p => ({...p, clips: p.clips.map(c => ({...c, rig: rigs[c.rig]?.[0] ?? -1}))})
+// A file names the lighting presets: their numbers change with the person's own presets. One that is not built in comes with its
+// lights, because it may not be in the list, or not the same, when the film is opened.
+export const writeProject = p => ({
+    ...p,
+    clips: p.clips.map(c => ({...c, rig: rigs[c.rig]?.[0] ?? -1, ...(c.rig >= BUILT_IN ? {lighting: recipe(c.rig)} : {})})),
+})
+function rigOf({rig, lighting}) {
+    const named = rigs.findIndex(r => r[0] === rig)
+    if (!lighting || (named >= 0 && named < BUILT_IN)) return named
+    const kept = readLighting(lighting),
+        text = JSON.stringify(kept)
+    if (named >= 0 && JSON.stringify(readLighting(recipe(named))) === text) return named
+    return addRig(kept, {key: 'film:' + text, from: 'film', removed: true}) // only in this film's list
+}
 // Keep files declarative. Reuse the photo reader for all camera and lighting fields.
 export function readProject(data, api) {
     const ok = v => {
@@ -396,7 +408,7 @@ export function readProject(data, api) {
             take,
             move: c.move,
             seconds: number(c.seconds, 0.5, 12),
-            rig: typeof c.rig === 'string' ? rigs.findIndex(r => r[0] === c.rig) : index(c.rig, rigs.length - 1, -1),
+            rig: typeof c.rig === 'string' ? rigOf(c) : index(c.rig, rigs.length - 1, -1),
             finish: index(c.finish, last, -1),
             easing: index(c.easing, 3),
             join: index(c.join, 3),

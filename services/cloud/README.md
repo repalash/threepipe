@@ -367,6 +367,14 @@ is developed can save to the user's drive. There is nothing to register: the app
    `tp_cloud_folder` is its id; the user may rename or move it) and below, or the whole drive (`*`). The grant is an
    `access_links` row; deleting it revokes the app, and a new approval finds the same folder again.
 
+`&provider=github` or `&provider=google` in step 1 is for an app with sign-in buttons of its own: it goes straight to the provider,
+without our sign-in page (`GET /api/v1/sign-in-options` says which are set up). `CloudAuth.signInPopup()` of
+`@threepipe/plugin-cloud` does it in a small window, so the app's page stays open.
+
+**Our own apps** (the var `OWN_APPS` in `wrangler.jsonc`: hosts, never a page on the files host) are for people who came to use the
+app and need not know threepipe cloud. They skip the consent page and get their own folder only; the key lasts 30 days; an account
+without a handle gets a random one (`user-k3x9q2mf`) instead of the card. `&access=drive` and `&prompt=consent` ask as for any app.
+
 Pages on the files host run sandboxed (no cookies or storage), so the app gets the key again on each load:
 
 ```js

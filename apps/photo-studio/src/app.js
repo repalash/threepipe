@@ -23,7 +23,11 @@ const v = (...p) => new T.Vector3(...p),
     clamp = T.MathUtils.clamp,
     rad = Math.PI / 180
 const canvas = $('beauty')
-async function start() {
+/**
+ * Starts the studio. `resume`: the project to open (cloud/draft.ts); `choice`: what the person picked on the first page of Quick
+ * edit (goals.js), a goal and maybe files of their own.
+ */
+async function start({resume, choice}) {
     icons()
     const {renderer, camera, scene, root, setup, prepare, exportMap, loadRoom, rawRoom, roomData} = await createOptics(canvas)
     const mini = buildSet(editDevice, select, roomData)
@@ -1026,6 +1030,7 @@ async function start() {
         quick?.subjectChanged(prior ? null : previousGoal)
     }
     async function load(i, files) {
+        cloud?.keep() // the last edits, before another model comes
         requested = i
         if (models[i]?.files) files = models[i].files
         const request = ++version
@@ -2253,7 +2258,7 @@ async function start() {
             }
         })
     initWorkflow()
-    desk = workspace({library, renderTiles, mark, phone: matchMedia('(max-width: 699px), (max-width: 980px) and (max-height: 530px)')})
+    desk = workspace({library, renderTiles, mark})
     touch = mobileStudio({library, showDevice, camera: () => cam, photoNav, mini, renderTiles, MAX})
     const params = new URLSearchParams(location.search)
     const view = params.get('view'),
@@ -2265,8 +2270,6 @@ async function start() {
     if (rigId >= 20 && rigId <= 25) category = '20,21,22,23,24,25'
     mode(['set', 'split'].includes(view) ? view : 'shot')
     if (innerWidth <= 1050) library('')
-    const choice = window.studioChoice
-    delete window.studioChoice
     // What projects, the drive and the catalog (src/cloud) see of the studio
     function addModel(spec) {
         const known = models.findIndex(m => (spec.catalog ? m.catalog === spec.catalog : spec.drive && m.drive === spec.drive))
@@ -2371,8 +2374,6 @@ async function start() {
         },
         onExport,
     }
-    const resume = window.studioResume
-    delete window.studioResume
     const {connect} = await import('./cloud/connect')
     cloud = connect(studio)
     const resumed = !!resume && (await cloud.resume(resume))
@@ -2417,7 +2418,6 @@ async function start() {
     draw()
     mini.draw()
     requestAnimationFrame(frame)
-    // The preview and the studio run in separate sandboxed frames on Cloud.
     if (params.get('quick') === '1') {
         const quickStyle = i => {
             const style = recipe(i)
@@ -2470,14 +2470,18 @@ async function start() {
                 const width = 2 * Math.round(540 * Math.min(ratio, 1)),
                     height = 2 * Math.round(540 / Math.max(ratio, 1))
                 try {
-                    const {turntable} = await import('./quick-video.js')
-                    const blob = await turntable({
+                    const {exportFilm} = await import('./video.js')
+                    const blob = await exportFilm({
                         canvas,
                         width,
                         height,
+                        formats: ['webm'],
+                        fallback: true,
+                        fps: 24,
+                        seconds: 6,
                         progress,
-                        cancelled,
-                        render: t => draw(width, height, rig, cam, rot + Math.PI * 2 * t, false),
+                        cancel: cancelled,
+                        paint: t => draw(width, height, rig, cam, rot + (Math.PI * 2 * t) / 6, false),
                     })
                     if (cancelled()) return
                     if (!blob?.size) throw Error('The browser returned an empty video. Try again.')
@@ -2562,21 +2566,6 @@ async function start() {
         draw()
     }
     cloud.start()
-    if (parent !== window && params.get('preview') === 'mobile') {
-        parent.postMessage(
-            {
-                type: 'studio-ready',
-                goal: cam.goal,
-                width: innerWidth,
-                height: innerHeight,
-                handset: document.body.classList.contains('handset'),
-                pixels: [canvas.width, canvas.height],
-                quick: !!quick?.active(),
-                styles: document.querySelectorAll('#styleCards button').length,
-            },
-            '*'
-        )
-    }
     async function openMotion() {
         if (recording || loading || !group || quick?.active() || $('dialog').open) return
         const wasLive = live,
@@ -2672,9 +2661,10 @@ async function start() {
         )
     }
 }
-start().catch(e => {
-    document.documentElement.classList.remove('openingQuick')
-    console.error(e)
-    $('load').hidden = false
-    $('load').textContent = 'Studio unavailable. ' + e.message
-})
+export const startStudio = o =>
+    start(o).catch(e => {
+        document.documentElement.classList.remove('openingQuick')
+        console.error(e)
+        $('load').hidden = false
+        $('load').textContent = 'Studio unavailable. ' + e.message
+    })
