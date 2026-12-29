@@ -25,7 +25,9 @@ async function init() {
     viewer.scene.addObject(sun, {addToRoot: true}) // (not among the models, which the scenes replace)
 
     const camera = viewer.scene.mainCamera
-    let scene = SCENES[options.get('scene') ?? ''] ? options.get('scene')! : 'street', time = 0, ride = !options.has('still')
+    // (no ride for one who asks for less motion, nor in the picture tests, which wait for a still picture)
+    const testing = !!(window as any).TESTING, calm = options.has('still') || testing || matchMedia('(prefers-reduced-motion: reduce)').matches
+    let scene = SCENES[options.get('scene') ?? ''] ? options.get('scene')! : 'street', time = 0, ride = !calm
     const place = () => {
         const {round, high, at} = SCENES[scene], angle = 0.6 + time * 0.12
         camera.position.set(Math.cos(angle) * round, high, Math.sin(angle) * round)
@@ -57,8 +59,8 @@ async function init() {
     for (const [id, s] of Object.entries(SCENES)) scenes.add(new Option(s.name, id))
     for (const l of ['auto', 'low', 'medium', 'high', 'ultra']) levels.add(new Option(l[0].toUpperCase() + l.slice(1), l))
     scenes.value = scene
-    quality.quality = levels.value = [...levels.options].some(o => o.value === options.get('quality')) ? options.get('quality') as Quality : 'auto'
-    scenes.onchange = () => { ride = true; void open(scenes.value) }
+    quality.quality = levels.value = [...levels.options].some(o => o.value === options.get('quality')) ? options.get('quality') as Quality : testing ? 'medium' : 'auto'
+    scenes.onchange = () => { ride = !calm; void open(scenes.value) }
     levels.onchange = () => { quality.quality = levels.value as Quality; show() }
     toggle.onclick = () => { quality.enabled = !quality.enabled; show() }
 
