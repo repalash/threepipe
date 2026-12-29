@@ -5,7 +5,7 @@ import {soundstage, polishedFloor, prepRoom} from './workshop.js'
 import {stageHardware} from './stages.js'
 import * as T from 'threepipe'
 import {makeGear} from './gear.js'
-import {lightingGLSL, opticsFrame} from './profiles.js'
+import {isProjector, lightingGLSL, opticsFrame} from './profiles.js'
 import {pose, MAX} from './optics.js'
 import {$} from './page.js'
 const v = (...a) => new T.Vector3(...a),
@@ -493,7 +493,7 @@ export function buildSet(onEdit, select, roomData) {
             r.b.classList.toggle('on', i === selection)
             r.b.style.opacity = on ? 1 : 0.57
             const l = s.lamps[i]
-            const kind =
+            let kind =
                 l?.kind ||
                 (loft.visible && i === 0 && l?.elevation < 65
                     ? 'octa'
@@ -502,6 +502,7 @@ export function buildSet(onEdit, select, roomData) {
                       : hardware.visible
                         ? 'panel'
                         : 'softbox')
+            if (isProjector(l)) kind = 'projector'
             if (i !== MAX) {
                 if (!r.kit.has(kind)) {
                     const extra = makeGear(kind)
@@ -531,7 +532,7 @@ export function buildSet(onEdit, select, roomData) {
                 hardware.visible ? 1.19 * d : macro ? 2.36 * d : 0,
                 hardware.visible ? 2.33 : macro ? 1 : table ? 0.86 : 1,
                 table ? d : 0,
-                l?.pattern === 6
+                l?.pattern
             )
             if (l) {
                 const g = r.group.children[0]
@@ -642,7 +643,7 @@ export function buildSet(onEdit, select, roomData) {
             : macro
               ? [-0.12, 0.41, 9.26, 44, 0.36]
               : table
-                ? [-0.071, 0.277, 9.93, 43, -0.09]
+                ? [-0.071, 0.21, 8.2, 40, 0.2]
                 : [0.254, 0.123, 7.48, 47, 0.43]
         const [az, el, range, fov, cy] = overview
         const sight = s.camPos.clone().sub(s.target)
@@ -685,8 +686,10 @@ export function buildSet(onEdit, select, roomData) {
                     dir.set(Math.sin(arc) * Math.cos(tilt), Math.sin(tilt), -Math.cos(arc) * Math.cos(tilt)).applyQuaternion(
                         head.quaternion
                     )
-                    look.add(v(0, 0, span * 0.26).applyQuaternion(head.quaternion))
-                    dist = span * 3.28 * fit
+                    // a projector is longer, and its plate stands out at the top
+                    const long = isProjector(lamp)
+                    look.add((long ? v(0, span * 0.36, span * 0.7) : v(0, 0, span * 0.26)).applyQuaternion(head.quaternion))
+                    dist = span * (long ? 5 : 3.28) * fit
                 } else if (lamp) dist = Math.max(0.14, d * Math.max(lamp.w, lamp.h) * 1.98) * fit
                 else {
                     dist = 0.409 * head.scale.x * fit
