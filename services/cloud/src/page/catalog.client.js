@@ -438,6 +438,13 @@ el('show-filters').addEventListener('click', e => {
     const button = e.currentTarget
     button.setAttribute('aria-expanded', button.getAttribute('aria-expanded') === 'false' ? 'true' : 'false')
 })
+/** Which side of the tabs has more than fits */
+function fadeTabs() {
+    const t = el('kinds'), rest = t.scrollWidth - t.clientWidth - t.scrollLeft
+    t.classList.toggle('before', t.scrollLeft > 4); t.classList.toggle('after', rest > 4)
+}
+el('kinds').addEventListener('scroll', fadeTabs, {passive: true})
+new ResizeObserver(fadeTabs).observe(el('kinds'))
 function drawToolbar() {
     el('show-filters').classList.toggle('on', !!(S.license || S.source || S.order))
     const k = S.summary?.kinds || {}
@@ -445,9 +452,10 @@ function drawToolbar() {
     el('kinds').innerHTML = KINDS.filter(([key]) => !key || !S.summary || k[key] || key === 'texture').map(([key, label]) =>
         '<button type="button" role="tab" data-kind="' + key + '" aria-selected="' + (S.kind === key) + '" class="' + (S.kind === key ? 'on' : '') + '">'
         + esc(label) + (S.summary ? '<span class="n">' + esc(count(key ? k[key] : S.summary.total)) + '</span>' : '') + '</button>').join('')
-        + '<button type="button" class="mylikes' + (S.likes ? ' on' : '') + '" data-likes aria-pressed="' + !!S.likes + '">' + icon('heart') + 'My likes</button>'
+    el('likes').classList.toggle('on', !!S.likes); el('likes').setAttribute('aria-pressed', !!S.likes)
     const tabs = el('kinds'), selected = tabs.querySelector('.on')
     if (selected) tabs.scrollLeft = selected.offsetLeft - tabs.clientWidth / 2 + selected.offsetWidth / 2
+    fadeTabs()
     const sources = S.summary ? Object.entries(S.summary.sources).sort((a, b) => b[1] - a[1]) : []
     el('source').innerHTML = '<option value="">All sources</option>' + sources.map(([s, n]) =>
         '<option value="' + esc(s) + '"' + (S.source === s ? ' selected' : '') + '>' + esc(sourceLabel(s)) + ' (' + esc(count(n)) + ')</option>').join('')
@@ -493,7 +501,7 @@ function loadFacets() {
         })
 }
 function drawFilters() {
-    const opt = (attr, value, label, n, on) => '<button type="button" class="fopt' + (on ? ' on' : '') + '" ' + attr + '="' + esc(value) + '" aria-pressed="' + !!on + '"><span>' + label + '</span>'
+    const opt = (attr, value, label, n, on) => '<button type="button" class="fopt' + (on ? ' on' : '') + (value ? '' : ' any') + '" ' + attr + '="' + esc(value) + '" aria-pressed="' + !!on + '"><span>' + label + '</span>'
         + (n != null ? '<span class="n">' + esc(count(n)) + '</span>' : '') + '</button>'
     // a long list shows its first SHOWN (and the chosen one), then Show all
     const list = (key, opts) => {
@@ -533,18 +541,37 @@ filtersNode.addEventListener('toggle', e => {
 function alphaVideo(url) { // the turntable with alpha: it sits on the card in either theme
     return url && url.endsWith('-dark.mp4') ? url.replace('-dark.mp4', safari ? '-alpha.mov' : '-alpha.webm') : url
 }
+/** A licence on a card, short: a logo's own terms as a word (the title and the panel have it whole) */
+const licence = l => {
+    const all = (l || 'licence unknown').split(' AND '), own = all.filter(x => !x.startsWith('LicenseRef-LegalMark-'))
+    return esc((own.join(' AND ') || 'own terms').replaceAll('LicenseRef-', '') + (own.length && own.length < all.length ? ' + logo' : ''))
+}
+/** Our own files can be read by the page (CORS), so their size in the picture can be measured */
+const measured = r => (r.kind === 'model' || r.kind === 'animation') && r.thumb_url?.startsWith('https://files.threepipe.org/')
+const probe = Object.assign(document.createElement('canvas'), {width: 64, height: 64}).getContext('2d', {willReadFrequently: true})
+/** Shows a model on a transparent ground about as large as the card, whatever margin its picture has. One with a background stays */
+function fitPicture(img) {
+    probe.clearRect(0, 0, 64, 64); probe.drawImage(img, 0, 0, 64, 64)
+    const {data} = probe.getImageData(0, 0, 64, 64), solid = (x, y) => data[(y * 64 + x) * 4 + 3] > 20
+    if (solid(0, 0) || solid(63, 0) || solid(0, 63) || solid(63, 63)) return
+    // how far from the middle it reaches: it is scaled around the middle, as its turntable is
+    let reach = 0
+    for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) if (solid(x, y)) reach = Math.max(reach, Math.abs(x - 31.5) + 0.5, Math.abs(y - 31.5) + 0.5)
+    if (reach) img.parentElement.style.setProperty('--fit', Math.min(1.7, 0.43 * 64 / reach).toFixed(3))
+}
+el('content').addEventListener('load', e => { if (e.target.matches?.('img[crossorigin]')) fitPicture(e.target) }, true)
 function card(r, big) {
     const id = assetId(r), V = viewerOf(r.kind), sub = V.meta(r)
     const thumb = r.thumb_url
     return '<a class="sample k-' + esc(r.kind) + (S.a === id ? ' on' : '') + '" href="?a=' + esc(encodeURIComponent(id)) + '" data-a="' + esc(id) + '">'
-        + '<span class="img">' + (thumb ? '<img src="' + esc(thumb) + '"' + (/thumb-512\./.test(thumb) ? ' srcset="' + esc(thumb) + ' 512w, ' + esc(thumb.replace('thumb-512', 'thumb-1024')) + ' 1024w" sizes="' + (big ? '(max-width: 760px) 100vw, 50vw' : '(max-width: 760px) 50vw, 280px') + '"' : '') + ' alt="" loading="lazy" decoding="async">'
+        + '<span class="img">' + (thumb ? '<img src="' + esc(thumb) + '"' + (measured(r) ? ' crossorigin="anonymous"' : '') + (/thumb-512\./.test(thumb) ? ' srcset="' + esc(thumb) + ' 512w, ' + esc(thumb.replace('thumb-512', 'thumb-1024')) + ' 1024w" sizes="' + (big ? '(max-width: 760px) 100vw, 50vw' : '(max-width: 760px) 50vw, 280px') + '"' : '') + ' alt="" loading="lazy" decoding="async">'
             // no previews yet: an image is its own picture (an <img> runs no script, an SVG's neither), a file its format
             : r.kind === 'image' && IMAGE_FORMATS.has(fileExt({url: r.url, format: r.files_main?.[0]?.format})) && safeUrl(r.url) ? '<img src="' + esc(r.url) + '" alt="" loading="lazy" decoding="async">'
             : r.kind === 'file' ? formatTile(r) : '<span class="none">No preview</span>')
         + (r.video_url ? '<video muted loop playsinline preload="none" data-src="' + esc(alphaVideo(r.video_url)) + '"></video>' : '')
-        + (S.kind ? '' : '<span class="badge">' + esc(V.one) + '</span>') + heart(id, 'heart') + '</span>'
+        + (S.kind || !browsing() ? '' : '<span class="badge">' + esc(V.one) + '</span>') + heart(id, 'heart') + '</span>'
         + '<span class="t" title="' + esc(r.label) + '">' + esc(r.label) + '</span>'
-        + '<span class="s"><span class="meta">' + esc(sub.filter(Boolean).join(' · ')) + '</span><span class="lic">' + esc(r.license || 'licence unknown') + '</span></span></a>'
+        + '<span class="s"><span class="meta">' + esc(sub.filter(Boolean).join(' · ')) + '</span><span class="lic" title="' + esc(r.license || '') + '">' + licence(r.license) + '</span></span></a>'
 }
 const skeletons = n => '<div class="grid">' + '<div class="sample skeleton"><span class="img"></span><span class="t"></span><span class="s"></span></div>'.repeat(n) + '</div>'
 
@@ -595,8 +622,8 @@ new MutationObserver(records => {
 const ROWS = [
     {title: 'Procedural worlds', text: 'Dioramas and places built in code with threepipe, as GLB', query: {kind: 'model', tag: 'world'}, see: {kind: 'model', tag: ['world']}, wide: true},
     {title: 'Models', text: 'The best of all, by votes', query: {kind: 'model'}, see: {kind: 'model'}},
-    {title: 'Environments', text: 'HDRIs from Poly Haven and ambientCG, to light a scene', query: {kind: 'environment'}, see: {kind: 'environment'}, wide: true},
-    {title: 'Materials', text: 'PBR materials from Poly Haven and ambientCG', query: {kind: 'material'}, see: {kind: 'material'}},
+    {title: 'Environments', text: 'HDRIs and skies, to light a scene', query: {kind: 'environment'}, see: {kind: 'environment'}, wide: true},
+    {title: 'Materials', text: 'PBR materials, each on a shader ball', query: {kind: 'material'}, see: {kind: 'material'}},
     {title: 'Animations', text: 'Skeletal clips, each played on the model it is made for', query: {kind: 'animation'}, see: {kind: 'animation'}},
     {title: 'Procedural models', text: 'Trees, houses, bridges and more, built live with their parameters', query: {source: 'threepipe', tag: 'generator'}, see: {source: 'threepipe', tag: ['generator']}},
 ]
@@ -606,7 +633,7 @@ let rowObserver
 const shelfObservers = []
 function drawHome() {
     const token = homeToken
-    el('content').innerHTML = '<div class="home">'
+    el('content').innerHTML = '<div class="home"><div class="intro"><h1>Free 3D models, materials and environments.</h1> Each with its licence. Open one to see it live, then load it in threepipe or three.js with one line.</div>'
         + '<div class="featured" id="featured">' + '<div class="sample skeleton"><span class="img"></span></div>'.repeat(5) + '</div>'
         + ROWS.map((r, i) => '<section class="row"><div class="row-h"><h2>' + esc(r.title) + '</h2><p>' + esc(r.text) + '</p><button class="see" data-see="' + i + '">See all</button>'
             + '<span class="steps"><button disabled aria-label="Previous ' + esc(r.title) + '">‹</button><button disabled aria-label="Next ' + esc(r.title) + '">›</button></span></div>'

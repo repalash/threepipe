@@ -10,35 +10,36 @@
     --field-hover: light-dark(#ebebee, #303036);
     --hover: light-dark(#f1f1f3, #242428);
     --line: light-dark(#e8e8eb, #2a2a30);
-    --accent: light-dark(#9e4b00, #ffb74b);
-    --accent-hover: light-dark(#793900, #ffcc80);
-    --accent-fg: light-dark(#fff, #241605);
-    --selected: light-dark(#fff1e1, #362a1a);
+    --selected: light-dark(#ebebee, #2e2e34);
     --radius: 7px;
 }
 body { font-size: 13px; letter-spacing: -.01em }
 .frame { height: 100dvh }
 .sm-toolbar, #side, .side-filters, .side-foot { border: 0 }
-.sm-toolbar { padding-inline: 24px; flex-wrap: nowrap }
+.sm-toolbar { padding: 12px 24px 8px; flex-wrap: wrap; row-gap: 8px }
 .sm-toolbar input, .kinds button { font-size: 13px; height: 30px }
-.nav a.on { color: var(--accent) }
 .nav a { font-size: 13px; height: 30px }
 
 /* ---------- toolbar ---------- */
-.search { position: relative; display: flex; align-items: center; flex: 0 1 220px; min-width: 160px }
+.search { position: relative; display: flex; align-items: center; flex: 0 1 420px; min-width: 160px }
 .search .i { position: absolute; left: 8px; color: var(--muted); pointer-events: none }
 .search input { width: 100%; padding-left: 28px }
-.kinds { position: relative; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none }
+.kinds { position: relative; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; flex: 0 0 100%; order: 2 }
+/* more tabs than fit: they fade out on the side that has more */
+.kinds.after { mask-image: linear-gradient(to left, transparent, #000 48px) }
+.kinds.before { mask-image: linear-gradient(to right, transparent, #000 48px) }
+.kinds.before.after { mask-image: linear-gradient(to right, transparent, #000 48px, #000 calc(100% - 48px), transparent) }
 .kinds::-webkit-scrollbar { display: none }
-.catalog-api { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; font-size: 12px; min-height: 40px }
+.catalog-api { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 500; height: 30px; color: var(--muted) }
+.catalog-api:hover { color: var(--fg); text-decoration: none }
 .catalog-api .i { width: 14px; height: 14px }
-#show-filters.on, #show-filters[aria-expanded=true] { color: var(--accent); background: var(--selected) }
+#show-filters.on, #show-filters[aria-expanded=true] { background: var(--selected) }
 #show-filters[aria-expanded=false] ~ .filters { display: none }
 .filters { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap }
 .filters .sel select { max-width: 180px }
 .kinds button { border: 0; box-shadow: none; background: none; padding: 0 10px; border-radius: var(--radius); color: var(--muted); white-space: nowrap; font-weight: 500 }
 .kinds button:hover { background: var(--hover); color: var(--fg) }
-.kinds button.on { background: var(--selected); color: var(--accent) }
+.kinds button.on { background: var(--selected); color: var(--fg) }
 .kinds button .n { margin-left: 6px; font-weight: 400; color: var(--faint); font-variant-numeric: tabular-nums }
 .kinds button.on .n { color: var(--muted) }
 
@@ -54,7 +55,10 @@ body { font-size: 13px; letter-spacing: -.01em }
 .fopt { font-size: 13px; display: flex; align-items: center; gap: 8px; border: 0; box-shadow: none; background: none; height: 30px; padding: 0 8px; border-radius: var(--radius); color: var(--muted); text-align: left; font-weight: 400; min-width: 0 }
 .fopt span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: none }
 .fopt:hover { background: var(--hover); color: var(--fg) }
-.fopt.on { background: var(--selected); color: var(--accent); font-weight: 500 }
+.fopt.on { background: var(--selected); color: var(--fg); font-weight: 500 }
+/* nothing chosen in a list: its first line says so, without the look of a filter that is on */
+.fopt.on.any { background: none }
+.fopt.on.any:hover { background: var(--hover) }
 .fopt .n { color: var(--faint); font-variant-numeric: tabular-nums; font-size: 11px }
 .fmore { border: 0; box-shadow: none; background: none; height: 24px; padding: 0 8px; color: var(--accent); text-align: left; font-size: 11.5px }
 @media (min-width: 761px) { #show-filters, .sm-toolbar .filters { display: none } }
@@ -66,6 +70,8 @@ body { font-size: 13px; letter-spacing: -.01em }
 
 /* ---------- front page ---------- */
 .home { padding: 8px 0 48px }
+.intro { padding: 4px 24px 16px; font-size: 13px; color: var(--muted) }
+.intro h1 { display: inline; font-size: 13px; color: var(--fg) }
 
 .featured { display: grid; grid-template-columns: 2fr 1fr 1fr; grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 0 24px; height: min(56vh, 520px); min-height: 360px }
 .featured .sample { min-height: 0 }
@@ -94,16 +100,15 @@ body { font-size: 13px; letter-spacing: -.01em }
 .sample { display: flex; flex-direction: column; gap: 6px; color: var(--fg); text-decoration: none; border-radius: 10px; min-width: 0; cursor: pointer }
 .sample:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
 .sample .img { position: relative; aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: var(--canvas) }
-.sample .img img, .sample .img video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transition: transform .25s ease }
+.sample .img img, .sample .img video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transform: scale(var(--fit, 1)); transition: scale .25s ease }
 .sample.k-environment .img img, .sample.k-material .img img, .sample.k-page .img img, .sample.k-image .img img { object-fit: cover }
 .sample .img video { opacity: 0 }
 .sample .img video.on { opacity: 1 }
 /* the turntable has alpha: the still under it hides while it plays, or the model shows twice */
 .sample .img.playing img { opacity: 0 }
-.sample:hover .img img { transform: scale(1.03) }
+.sample:hover .img img { scale: 1.03 }
 /* a material's render is a sphere with a wide margin: shown larger, so the surface reads */
 .sample.k-material .img img { transform: scale(1.7) }
-.sample.k-material:hover .img img { transform: scale(1.76) }
 .stage.k-material > img, .stage.k-material > video.pv { transform: scale(1.5) }
 /* the selection ring inside the card: a ring outside it is cut off by the row around it */
 .sample.on .img::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 2px var(--accent); pointer-events: none }
@@ -253,16 +258,16 @@ body { font-size: 13px; letter-spacing: -.01em }
     .featured .sample .img { aspect-ratio: 3 / 2; flex: none }
 }
 @media (max-width: 760px) {
-    .sm-toolbar { flex-wrap: wrap; gap: 6px; padding: 8px 12px }
+    .sm-toolbar { gap: 6px; padding: 8px 12px }
+    .mylikes { margin: 0; padding: 0 8px }
+    .mylikes span { display: none }
     .search { flex: 1; min-width: 0 }
     #show-filters { height: 30px; font-size: 12px }
-    .catalog-api { order: 1; padding: 0 6px }
-    .kinds, .filters { order: 2 }
-    .kinds { flex: 0 0 100% }
-    .filters { flex: 0 0 100%; margin: 0; flex-wrap: nowrap; gap: 6px }
+    .catalog-api { padding: 0 4px }
+    .filters { order: 2; flex: 0 0 100%; margin: 0; flex-wrap: nowrap; gap: 6px }
     .filters .sel { flex: 1 1 0; min-width: 0 }
     .filters .sel select { width: 100%; max-width: none }
-    .row-h, .strip, .featured, .grid, .results-h { padding-left: 12px; padding-right: 12px }
+    .row-h, .strip, .featured, .grid, .results-h, .intro { padding-left: 12px; padding-right: 12px }
     .strip { scroll-padding: 0 12px }
     .featured { grid-template-columns: 1fr; gap: 12px }
     .featured .sample:first-child { grid-column: auto }
@@ -331,8 +336,10 @@ body { font-size: 13px; letter-spacing: -.01em }
 @media (hover: none) { .sample .heart { opacity: 1 } }
 .heart:hover, .heart.liked, .heart-btn.liked { color: var(--danger) }
 .heart.liked svg path, .heart-btn.liked svg path { fill: currentColor }
-.kinds .mylikes { gap: 5px }
-.kinds .mylikes .i { width: 13px; height: 13px }
+.mylikes { margin-left: auto; height: 30px; gap: 6px; font-size: 13px; box-shadow: none; color: var(--muted) }
+.mylikes:hover { color: var(--fg) }
+.mylikes.on { background: var(--selected); color: var(--fg) }
+.mylikes.on svg path { fill: var(--danger); stroke: var(--danger) }
 
 /* after a game: whether to play it again */
 #again { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 20; display: flex; align-items: center; gap: 8px; max-width: calc(100vw - 32px); padding: 10px 12px 10px 16px; border-radius: 10px; background: var(--bg); box-shadow: var(--shadow-pop); font-size: 12px }

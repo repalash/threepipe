@@ -114,6 +114,11 @@ export const CATALOG_SOURCES: Record<string, {label: string, url?: string}> = {
     'texture-ninja': {label: 'Texture Ninja', url: 'https://texture.ninja'},
     'cgbookcase': {label: 'cgbookcase', url: 'https://www.cgbookcase.com'},
     'sharetextures': {label: 'ShareTextures', url: 'https://www.sharetextures.com'},
+    'scenario': {label: 'Scenario'},
+    'openai': {label: 'OpenAI'},
+    'nvidia-simready': {label: 'NVIDIA SimReady'},
+    'treegen': {label: 'ProcThreeTree', url: 'https://github.com/SamG-Coder/ProcThreeTree'},
+    'alexwohlbruck-landmarks': {label: 'Landmarks (Alex Wohlbruck)', url: 'https://github.com/alexwohlbruck'},
     'texturecan': {label: 'TextureCan', url: 'https://www.texturecan.com'},
 }
 export const sourceInfo = (s: string) => CATALOG_SOURCES[s] ?? {label: s}
