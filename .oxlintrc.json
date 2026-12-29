@@ -161,7 +161,7 @@
         {"files": ["plugins/r3f/src/useViewerImporter.tsx"], "rules": {"no-duplicate-imports": "off"}},
         {"files": ["tests/precache-cdn.mjs", "tests/unit/tweakpane-editor-frame.test.ts"], "rules": {"no-loop-func": "off"}},
         {"files": ["examples/_index/editor/setup.mjs", "tests/interactive.spec.ts", "tests/unit/blend-importer-material.test.ts", "tests/unit/notes-plugin.test.ts", "tests/unit/render-preview.test.ts", "tests/unit/sticky-notes-ui-plugin.test.ts"], "rules": {"no-shadow": "off"}},
-        {"files": ["examples/_index/editor/loadTypes.mjs", "examples/_index/editor/setup.mjs", "tests/precache-cdn.mjs", "website/public/scripts/home-viewer.js"], "rules": {"prefer-const": "off"}},
+        {"files": ["examples/_index/editor/loadTypes.mjs", "examples/_index/editor/setup.mjs", "tests/precache-cdn.mjs"], "rules": {"prefer-const": "off"}},
         {"files": ["plugins/blend-importer/src/loader/geometry.ts"], "rules": {"typescript/consistent-type-definitions": "off"}},
         {"files": ["plugins/webgi-plugins/src/utils/FSShadowMaterial.ts"], "rules": {"typescript/no-inferrable-types": "off"}},
         {"files": ["plugins/webgi-plugins/src/plugins/extras/AdvancedGroundPlugin.ts"], "rules": {"typescript/no-non-null-asserted-optional-chain": "off"}},
@@ -170,6 +170,6 @@
         {"files": ["src/plugins/geometry/primitives/geometry-generators.test.ts"], "rules": {"typescript/prefer-for-of": "off"}},
         {"files": ["examples/_index/editor/loadTypes.mjs"], "rules": {"no-constant-condition": "off"}},
         // Unused variables, to fix or keep file by file in a follow-up
-        {"files": ["examples/_index/editor/loadTypes.mjs", "examples/_index/editor/monaco.mjs", "examples/_index/editor/setup.mjs", "plugins/*/vite.config.js", "scripts/vite-utils.mjs", "src/assetmanager/AssetImporter.ts", "tests/interactive.spec.ts", "vite.config.js", "vite.examples.config.js", "website/.worker/cf.js", "website/public/scripts/home-3d-abstract.js", "website/public/scripts/home-viewer.js", "website/public/scripts/viewer-controls.js"], "rules": {"no-unused-vars": "off"}}
+        {"files": ["examples/_index/editor/loadTypes.mjs", "examples/_index/editor/monaco.mjs", "examples/_index/editor/setup.mjs", "plugins/*/vite.config.js", "scripts/vite-utils.mjs", "src/assetmanager/AssetImporter.ts", "tests/interactive.spec.ts", "vite.config.js", "vite.examples.config.js", "website/.worker/cf.js", "website/public/scripts/viewer-controls.js"], "rules": {"no-unused-vars": "off"}}
     ]
 }
