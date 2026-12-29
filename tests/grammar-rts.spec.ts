@@ -61,7 +61,7 @@ test('grammar-rts: under a sandbox CSP it starts, and saves in memory', async({p
     await page.evaluate(() => (window as any).__game.pause(true))
     await page.keyboard.press('Escape')
     await page.locator('#gc-menu [data-go="saveMenu"]').click()
-    await expect(page.locator('#gc-menu')).toContainText('saves last until you close the page')
+    await expect(page.locator('#gc-menu')).toContainText('your games last until you close this page')
     expect(errors.filter(e => !/localStorage/.test(e))).toEqual([])
 })
 
