@@ -12,6 +12,7 @@
         "typecheck": "tsc -p tsconfig.json",
         "test": "vitest run",
         "test:e2e": "node tests/e2e.mjs",
+        "presets": "node scripts/presets.mjs",
         "deploy": "npm run build && wrangler deploy"
     },
     "dependencies": {

@@ -108,6 +108,66 @@ const scenarios = {
         equal(await there.$$eval('.cloudTile', t => t.length), 1, 'models in the drive')
         return [page, there]
     },
+    // lighting kept as a preset, and an exported photo, both in the drive and there on another device
+    async library(browser) {
+        const user = newUser(), ctx = await context(browser), page = await open(ctx, '?model=ring')
+        await setPower(page, 3.3)
+        await click(page, '#rail [data-panel=lights]')
+        await click(page, '#savePreset')
+        await signIn(page, user) // and then it asks for the name
+        await page.fill('.cloudSmall input', 'My <key> & rim')
+        await page.click('.cloudSmall button.primary')
+        await page.waitForFunction(() => [...document.getElementById('rigPick').options].some(o => o.text === 'My key rim'), null, {timeout: 30000})
+        await click(page, '#render')
+        await page.selectOption('#res', '1024')
+        const [file] = await Promise.all([page.waitForEvent('download'), page.click('#go')])
+        assert(/^Solitaire_.*1024x1024\.png$/.test(file.suggestedFilename()), file.suggestedFilename())
+        await page.waitForFunction(() => /renders/.test(document.getElementById('toast').textContent), null, {timeout: 30000})
+
+        const other = await context(browser), there = await open(other, '?model=ring')
+        await click(there, '#account')
+        await signIn(there, user)
+        await there.waitForFunction(() => [...document.getElementById('rigPick').options].some(o => o.text === 'My key rim'), null, {timeout: 30000})
+        await there.click('.cloudTabs button:nth-child(3)')
+        await there.waitForSelector(`.cloudTile button[title="${file.suggestedFilename()}"]`, {timeout: 20000})
+        await there.evaluate(() => {
+            document.getElementById('cloudDialog').close()
+            const pick = document.getElementById('rigPick')
+            pick.value = [...pick.options].find(o => o.text === 'My key rim').value
+            pick.dispatchEvent(new Event('change'))
+        })
+        equal(await power(there), '3.3', 'the preset lights as it was saved')
+        return [page, there]
+    },
+    // a film is part of the project; a preset opens from a link of the catalog
+    async film(browser) {
+        const ctx = await context(browser)
+        const preset = {format: 'threepipe-photo-studio-preset', version: 1, type: 'lighting', title: 'E2E light', lighting: {bg: '#112233', ambient: .3, lamps: [
+            {name: 'Only', angle: 20, elevation: 30, dist: 2, w: 1, h: 1, ev: -2.2, color: '#ffffff', on: true}]}}
+        const url = 'https://files.threepipe.org/a/e2e/light.json'
+        const res = await fetch(CLOUD + '/api/v1/catalog/assets', {method: 'POST', headers: {authorization: 'Bearer dev-admin-service-token', 'content-type': 'application/json'}, body: JSON.stringify({assets: [{
+            kind: 'preset', source: 'threepipe', name: 'e2e-light', label: 'E2E light', license: 'CC0-1.0', commercial: 1, attribution: 0, status: 'ok', url, tags: ['photo-studio'],
+            authors: [{name: 'threepipe', role: 'author', kind: 'organisation'}], metadata: {preset: {app: 'photo-studio', type: 'lighting'}}, files: [{format: 'json', url, is_default: true}]}]})})
+        equal(res.status, 200, 'the local catalog took the preset: ' + await res.text())
+        await ctx.route(url, r => r.fulfill({json: preset, headers: {'access-control-allow-origin': '*'}}))
+        const page = await open(ctx, '?model=ring&preset=threepipe/e2e-light')
+        equal([await power(page), await page.$eval('#rigPick', e => e.selectedOptions[0].text)], ['-2.2', 'E2E light'], 'the preset of the link')
+
+        await click(page, '#motionStudio')
+        await page.waitForSelector('#motionEditor[open] #moStrip button', {timeout: 40000})
+        const clips = () => page.$$eval('#moStrip button', b => b.length)
+        const before = await clips()
+        await click(page, '#moCopy')
+        equal(await clips(), before + 1, 'a shot more')
+        await page.waitForTimeout(4000)
+        await page.goto(BASE) // left with Motion Studio open
+        await ready(page)
+        equal(await power(page), '-2.2', 'the light after a reload')
+        await click(page, '#motionStudio')
+        await page.waitForSelector('#motionEditor[open] #moStrip button', {timeout: 40000})
+        equal(await clips(), before + 1, 'the film after a reload')
+        return [page]
+    },
     async imports(browser) {
         const page = await open(await context(browser), '?model=ring')
         for (const name of ['draco', 'meshopt']) {

@@ -18,7 +18,7 @@ import {unknownFacets} from './facets.mjs'
 import {fileView, FRAMES_MAX, kindFilesProblem} from './kind-files.mjs'
 
 /** The kinds (services/cloud/src/catalog.ts CATALOG_KINDS): one kind is one viewer of /samples and one renderer here */
-export const CATALOG_KINDS = ['model', 'material', 'environment', 'texture', 'page', 'animation', 'link', 'image', 'file']
+export const CATALOG_KINDS = ['model', 'material', 'environment', 'texture', 'page', 'animation', 'link', 'image', 'file', 'preset']
 /**
  * The statuses (validated in the Worker; no SQL CHECK): ok (listed), wip (shows, but not right yet), broken (doesn't load
  * or render), hidden (left out of lists: a duplicate, or replaced), pending (a submission waiting for review).

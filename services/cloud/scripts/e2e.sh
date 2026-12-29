@@ -734,6 +734,7 @@ assets = {
     'readme': asset('file', 'readme', 'README', [{'format': 'md', 'url': f'{F}/README.md', 'size': 865}], tags=['documentation']),
     'bundle': asset('file', 'bundle', 'Desert bundle', [{'format': 'zip', 'url': f'{F}/Desert_Highway_v3.zip', 'size': 75451415}], tags=['archive']),
     'clip': asset('file', 'clip', 'Crash clip', [{'format': 'mp4', 'url': f'{F}/crash.mp4', 'size': 5216248}], tags=['video']),
+    'rig': asset('preset', 'rig', 'Dark field', [{'format': 'json', 'url': f'{F}/dark-field.json', 'size': 900}], {'preset': {'app': 'photo-studio', 'type': 'lighting'}}, ['lighting']),
     'sound': asset('file', 'sound', 'Crash sound', [{'format': 'mp3', 'url': f'{F}/crash.mp3', 'size': 95204}], tags=['audio']),
 }
 out = list(assets.values())
@@ -746,6 +747,7 @@ if case != 'ok':
     if case == 'seq-none': del a['metadata']['frames']  # 112 files without frames: over the 100 of an asset
     if case == 'seq-order': a['files'][0]['is_default'] = False; a['files'][5]['is_default'] = True; a['url'] = a['files'][5]['url']
     if case == 'file-format': a['files'][0]['format'] = 'glb'
+    if case == 'preset-app': a = json.loads(json.dumps(assets['rig'])); del a['metadata']['preset']['app']
     if case == 'file-view': a['metadata']['view'] = 'text'  # a view stored before FILE_VIEWS changed: replaced, not refused
     if case == 'files-cap':  # five sequences of 1,000 frames: 5,000 files in one write, over its 4,000
         seq = lambda n: asset('image', f'long{n}', f'Long {n}', [{'format': 'png', 'url': f'{F}/long{n}/f{i:04d}.png'} for i in range(1000)], {'frames': {'count': 1000, 'fps': 24}})
@@ -756,8 +758,8 @@ print(json.dumps({'assets': out}))
 PY
 }
 imgfile_json ok
-[ "$(cat_post "$TMP/if.json")" = "200" ] && grep -q '"written":7' "$TMP/cat.out" && ok "images and files are written: a picture with another size, an SVG, a sequence of 112 frames, md, zip, mp4, mp3" || bad "images and files: write: $(cat "$TMP/cat.out")"
-for c in image-zip image-hdr seq-count seq-fps seq-none seq-order file-format files-cap; do
+[ "$(cat_post "$TMP/if.json")" = "200" ] && grep -q '"written":8' "$TMP/cat.out" && ok "images, files and a preset are written: a picture with another size, an SVG, a sequence of 112 frames, md, zip, mp4, mp3" || bad "images and files: write: $(cat "$TMP/cat.out")"
+for c in image-zip image-hdr seq-count seq-fps seq-none seq-order file-format preset-app files-cap; do
     imgfile_json $c; C=$(cat_post "$TMP/if.json")
     [ "$C" = "400" ] && grep -q '"code":400' "$TMP/cat.out" || bad "images and files: $c was written: $C $(cat "$TMP/cat.out")"
 done
@@ -775,6 +777,7 @@ check "/api/v1/catalog/assets/$SI/concept" "d['metadata']=={'width':1774,'height
 R=$(for n in readme bundle clip sound; do curl -s "$A/api/v1/catalog/assets/$SI/$n" | j "['metadata']['view']"; done | tr '\n' ' ')
 [ "$R" = "markdown download video audio " ] && ok "a file: metadata.view from its format (md markdown, zip download, mp4 video, mp3 audio)" || bad "file views: $R"
 # the filters: kind, search, licence, the card's format and size
+check "/api/v1/catalog/assets?source=$SI&kind=preset" "[i['name'] for i in d['items']]==['rig'] and d['items'][0]['url'].endswith('/dark-field.json')" "list: kind=preset"
 check "/api/v1/catalog/assets?source=$SI&kind=image" "[i['name'] for i in d['items']]==['concept','crash','hud']" "list: kind=image"
 check "/api/v1/catalog/assets?source=$SI&kind=file&order=-size" "[i['name'] for i in d['items']]==['bundle','clip','sound','readme'] and d['items'][0]['files_main'][0]['format']=='zip' and d['items'][0]['size']==75451415" "list: kind=file, by size, a card with its format and size"
 check "/api/v1/catalog/assets?source=$SI&q=crash" "sorted(i['name'] for i in d['items'])==['clip','crash','sound']" "list: q finds images and files by their label"
@@ -788,7 +791,7 @@ echo "$P1" | grep -q '<title>Desert concept · Image by e2e author · threepipe 
   && echo "$P1" | grep -q '<meta property="og:image" content="https://files.threepipe.org/a/e2e/concept.png">' && ! echo "$P1" | grep -q 'live 3D view' \
   && echo "$P2" | grep -q '"@type":"DataDownload"' && echo "$P2" | grep -q '"encodingFormat":"application/zip"' && echo "$P3" | grep -q '"@type":"VideoObject"' \
   && ok "catalog SEO: an image is an ImageObject (its own picture the link preview), a zip a DataDownload, an mp4 a VideoObject" || bad "catalog SEO of images and files: $(echo "$P1" | grep -oE '"@type":"[A-Za-z]*"' | head -2)"
-for n in concept hud crash readme bundle clip sound; do curl -s -o /dev/null -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/catalog/assets/$SI/$n"; done
+for n in concept hud crash readme bundle clip sound rig; do curl -s -o /dev/null -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/catalog/assets/$SI/$n"; done
 # each write and delete of the catalog is a line in the worker's log: who, what, which assets (review of 46bbeff)
 grep -q '"catalog_audit":{"action":"write","by":"admin-token","keys":\["'"$S"'/book"\]' "$TMP/dev.log" && grep -q '"catalog_audit":{"action":"delete","by":"admin-token","keys":\["'"$S"'/book"\]' "$TMP/dev.log" \
   && grep -q '"catalog_audit":{"action":"write","by":"user:' "$TMP/dev.log" \

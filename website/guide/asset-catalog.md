@@ -41,6 +41,7 @@ An asset is a **kind**, a **source**, **tags**, **files**, and a **licence** wit
   | `animation` | the clip, played on the model its `preview_on` link names | glb, gltf (a skeleton and its clip) |
   | `image` | the picture, large and zoomable; a sequence (render frames) plays and scrubs | png, jpg, webp, avif, gif, svg |
   | `file` | what a browser shows of it (text, markdown and code as text, a PDF, video and audio), its Download button and its stable link | any (its extension) |
+  | `preset` | settings an app applies to what is open in it, with a button to open it there (`metadata.preset`: `{app, type}`): a lighting rig of [Photo Studio](https://studio.threepipe.org), `photo-studio` and `lighting` | json |
   | `link` | something you read, watch or download elsewhere (a book, a paper, a tutorial, a course, an article, a video, a talk, a repo, docs, a tool, a dataset, an asset pack): its cover, what it is (`metadata.resource`: `{type, year?, publisher?, isbn?, doi?, cost?: 'free' \| 'paid', language?}`, `type` one of those) and a link to it | any (a URL) |
 
 - **Source:** who made it, or the collection its maker publishes it in under its licence: `threepipe` (our own),
@@ -87,7 +88,7 @@ curl -s 'https://cloud.threepipe.org/api/v1/catalog/assets?kind=model&order=-tri
 
 | Parameter | |
 |---|---|
-| `kind` | `model`, `material`, `environment`, `texture`, `page`, `animation`, `link`, `image` or `file` |
+| `kind` | `model`, `material`, `environment`, `texture`, `page`, `animation`, `link`, `image`, `file` or `preset` |
 | `source` | who made it: `threepipe`, `poly-haven`, `ambientcg`, `khronos`, ... |
 | `tag` | assets with this tag; repeat it for assets with all of them: `tag=style:cycladic&tag=size:large` |
 | `not_tag` | assets without this tag (repeat it: none of them) |

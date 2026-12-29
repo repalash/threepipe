@@ -190,6 +190,8 @@ const extraCall = (...files) => files.some(f => f && (fileExt(f) === 'zip' || EX
    and reset, its buttons and panel sections (acts, sections), and the code that uses the asset (code, codeTitle). */
 const ORBIT = '<span class="muted">Drag to orbit, scroll or pinch to zoom</span><span class="grow"></span>'
 const RESET = () => '<button data-reset>' + icon('refresh') + 'Reset view</button>'
+// the apps that open a preset, and the page that does (the asset's key follows)
+const PRESET_APPS = {'photo-studio': ['Photo Studio', 'https://studio.threepipe.org/?preset=']}
 const VIEWERS = {
     // a 3D view of anything with geometry: meshes, whole worlds, point clouds; a generator's parameters when it has one
     model: {
@@ -293,6 +295,16 @@ const VIEWERS = {
         codeTitle: 'Stable link',
         code: r => stableLink(assetId(r)),
     },
+    // settings an app applies (metadata.preset {app, type}): opened in the app when it has a page for it, else a download
+    preset: {
+        one: 'Preset', many: 'Presets', open: 'Open', auto: false,
+        meta: r => [size(r.size)],
+        live: () => false,
+        acts: (r, main) => (PRESET_APPS[r.metadata?.preset?.app] ? '<a class="btn primary" target="_blank" rel="noopener" data-report="live" href="'
+            + esc(PRESET_APPS[r.metadata.preset.app][1] + encodeURIComponent(assetId(r))) + '">' + icon('open') + 'Open in ' + esc(PRESET_APPS[r.metadata.preset.app][0]) + '</a>' : '') + downloadButton(main, r),
+        codeTitle: 'Stable link',
+        code: r => stableLink(assetId(r)),
+    },
     link: {
         one: 'Link', many: 'Links', open: 'Open', auto: false,
         meta: r => [hostOf(r.url)],
@@ -302,7 +314,7 @@ const VIEWERS = {
         code: (r, main) => '<a href=' + lit(main.url) + '>' + esc(r.label) + '</a>',
     },
 }
-const KIND_ORDER = ['model', 'material', 'environment', 'animation', 'texture', 'image', 'page', 'file', 'link']
+const KIND_ORDER = ['model', 'material', 'environment', 'preset', 'animation', 'texture', 'image', 'page', 'file', 'link']
 const KINDS = [['', 'All'], ...KIND_ORDER.map(k => [k, VIEWERS[k].many])]
 /** The viewer of a kind; a kind this page doesn't know yet shows as a model (its card and the 3D view) */
 const viewerOf = kind => VIEWERS[kind] || VIEWERS.model
@@ -767,6 +779,7 @@ async function drawPanel() {
         r.kind === 'animation' && m.speed && ['Speed', m.speed + ' m/s'],
         r.kind === 'animation' && m.turn_deg && ['Turns', m.turn_deg + '°'],
         // a link: what it is
+        r.kind === 'preset' && m.preset?.type && ['Sets', m.preset.type],
         r.kind === 'link' && m.resource?.type && ['Type', m.resource.type],
         r.kind === 'link' && m.resource?.year && ['Year', String(m.resource.year)],
         r.kind === 'link' && m.resource?.publisher && ['Publisher', m.resource.publisher],

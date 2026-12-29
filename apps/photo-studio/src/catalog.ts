@@ -41,6 +41,7 @@ export async function searchCatalog(kind: CatalogKind, q: string, cursor?: strin
     const query = new URLSearchParams({kind, commercial: '1', limit: '48', order: q ? 'name' : '-created', ...q ? {q} : {}, ...cursor ? {cursor} : {}})
     // an empty search of the environments starts with the studio ones
     if (kind === 'environment' && !q) query.set('tag', 'studio')
+    if (kind === 'preset') query.set('tag', 'photo-studio')
     const page = await get<{items: CatalogCard[], next: string | null}>('/assets?' + query)
     return {items: page.items.filter(usable[kind]), next: page.next}
 }
@@ -52,6 +53,14 @@ export function creditOf(card: CatalogCard): string {
 }
 
 export const pageOf = (key: string) => `${CLOUD}/catalog?a=${encodeURIComponent(key)}`
+
+/** Whether the catalog has lighting presets for the studio (a cloud older than the kind answers 400: none). */
+let presets: Promise<boolean> | undefined
+export const hasPresets = () => presets ??= get<{items: unknown[]}>('/assets?kind=preset&tag=photo-studio&limit=1').then(p => p.items.length > 0, () => false)
+
+export async function catalogPreset(key: string): Promise<CatalogCard | undefined> {
+    return (await get<{items: CatalogCard[]}>('/assets?key=' + encodeURIComponent(key))).items.find(c => c.kind === 'preset')
+}
 
 /** The map to light with: 1k is enough for reflections, and small enough for a phone. */
 function mapFile(card: CatalogCard): CatalogFile | undefined {

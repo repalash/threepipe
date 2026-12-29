@@ -8,7 +8,7 @@ export const auth = new CloudAuth(() => CLOUD)
 /** What to open: the project the person was on when they left to sign in, or the last one, when the link asks for nothing else. */
 export async function arrive(params: URLSearchParams): Promise<{draft: Draft | null, returned: boolean}> {
     const returned = auth.handleRedirect() !== null
-    const asks = ['goal', 'model', 'rig', 'surface', 'view', 'compare', 'start'].some(k => params.has(k))
+    const asks = ['goal', 'model', 'rig', 'surface', 'view', 'compare', 'start', 'preset'].some(k => params.has(k))
     const draft = returned || !asks ? (await listDrafts()).find(d => returned || !d.pristine) ?? null : null
     return {draft, returned}
 }

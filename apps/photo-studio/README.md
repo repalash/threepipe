@@ -1,0 +1,65 @@
+# Photo Studio
+
+Light a 3D model like a photographer, and make photos, turntables and films of it. For [studio.threepipe.org](https://studio.threepipe.org).
+
+- **Quick edit** (`?quick=1`): pick what you are making, change the style, save the photo.
+- **Full studio:** a rig of up to 8 lights in a 3D set, cameras and shots, real-time and path-traced renders, an EXR of the lighting.
+- **Motion Studio:** a storyboard of preset moves, exported as MP4 or WebM.
+
+## Run
+
+```bash
+npm ci                                 # at the repository's root, once
+cd apps/photo-studio && npm install
+npm run dev                            # with the live cloud: sign-in, drive, catalog
+VITE_CLOUD=http://localhost:8787 npm run dev   # with a local one (`npm run dev:cloud` at the root; any username signs in)
+npm test                               # unit tests: the project file, presets, glTF files
+npm run test:e2e [-- save film]        # in a browser, against the local cloud
+npm run typecheck
+npm run deploy                         # builds, and deploys to studio.threepipe.org (`npx wrangler login` once)
+```
+
+threepipe and the cloud plugin are built from this checkout (`vite.config.js`), not from npm.
+
+## Where things are
+
+| | |
+|---|---|
+| `src/app.js` | the studio: models, camera, shots, undo, renders. `studio` in it is all that `src/cloud` sees |
+| `src/optics.js`, `profiles.js`, `materials.js`, `crystal.js` | the photo: lights, soft shadows, beams, the sweep, reflections, caustics |
+| `src/set.js`, `gear.js`, `rooms.js`, `workshop.js`, `stages.js` | the 3D set with its equipment |
+| `src/recipes.js`, `setup.js` | the built-in lighting rigs; reading a rig or a setup from a file |
+| `src/workspace.js`, `mobile.js`, `quick.js`, `goals.js` | the desk, phone and Quick edit layouts of the same controls |
+| `src/motion/` | Motion Studio: the film (`sequence.js`), its renderer, editor and video export |
+| `src/trace.js`, `src/vendor/path-tracing/` | path tracing, with a patched copy of `@threepipe/plugin-path-tracing` 0.3.0 |
+| `src/cloud/` | projects, the drive, drafts, the account and catalog dialogs |
+| `src/catalog.ts` | reads the asset catalog |
+
+Models, textures and pictures are in a sealed folder on the files host (`src/assets.js`), not in git.
+
+## Projects
+
+One project is one file, `project.json` (`src/cloud/project.ts`): the photo, the shots, the film, and which model. The model is a
+sample of the studio, a catalog asset, or the person's own file.
+
+- **On the device:** every change is kept in IndexedDB within seconds, signed in or not. The last project opens again on the next visit.
+- **In the drive:** after *Sign in with threepipe*, Save puts the project in `Apps/studio.threepipe.org/Projects/`, and changes after
+  that save themselves. Models go to `Models/`, exports to `Renders/`, lighting presets to `Presets/`. Everything is private.
+- **Two tabs or devices:** each save has a new `revision`. A save checks the one in the drive first: when someone else saved, nothing
+  is overwritten and the person chooses.
+- **Another model is another project**, so its shots never replace a saved one's.
+- **Checks:** every value of a file is checked when it is read (`setup.js`), whoever wrote it. Names cannot hold HTML. Add a field to
+  the reader when you add it to the state, or it is lost on opening (`tests/project.test.ts`).
+
+## Presets in the catalog
+
+`npm run build && npm run presets` writes the 42 built-in rigs as assets of the catalog's kind `preset`, each with a still;
+`-- --publish` uploads and adds them. *More presets* shows in the Lighting panel once the catalog has some.
+
+## Known limits
+
+- `src/*.js` is the studio as it was first written: one large function in `app.js`, layouts that move DOM nodes, five ways to record a
+  video. It is to be split into TypeScript modules; new code goes in modules of its own.
+- The path tracer's fixes (coated metal, smooth glass, beam patterns) belong in `plugins/path-tracing`.
+- A film names its lighting presets: one that uses a deleted preset of the person falls back to the photo's light.
+- `mp4-muxer` and `webm-muxer` are superseded by Mediabunny.

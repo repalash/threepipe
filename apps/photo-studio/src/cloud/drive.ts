@@ -1,6 +1,6 @@
 import {CloudDrive, CloudDriveError, type DriveItem} from '@threepipe/plugin-cloud/drive/CloudDrive'
 import {CLOUD} from '../endpoint'
-import {mainFile, pathOf, withPath} from '../loaders.js'
+import {mainFile, pathOf, withPath} from '../files.js'
 import type {SavedAs} from './draft'
 import {auth} from './session'
 import {type LightingPreset, type Project, readPreset, readProject} from './project'

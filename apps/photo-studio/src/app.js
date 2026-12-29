@@ -11,7 +11,8 @@ import {makeRing} from './solitaire.js'
 import {makeFlacon} from './flacon.js'
 import {buildSet} from './set.js'
 import {addRig,BUILT_IN,listed,panel,removeRig,rigInfo,rigs,recipe,recommended} from './recipes.js'
-import {gltfLoader,mainFile,pathOf,resourceOf} from './loaders.js'
+import {gltfLoader} from './loaders.js'
+import {mainFile,resourceOf} from './files.js'
 import {cleanName} from './setup.js'
 import {writeProject} from './motion/sequence.js'
 const $=id=>document.getElementById(id), all=s=>[...document.querySelectorAll(s)], icons=()=>window.lucide.createIcons()
@@ -984,6 +985,7 @@ async function start(){
        $('savePreset').onclick=()=>cloud.savePreset()
        if($('deletePreset'))$('deletePreset').onclick=()=>cloud.deletePreset(current)
        $('morePresets').onclick=()=>cloud.browse('preset')
+       $('morePresets').hidden=true;cloud.hasPresets().then(any=>{if($('morePresets'))$('morePresets').hidden=!any})
        renderTiles()
     }else if(lightTab===1){
        html('browse',modifierTiles())
@@ -1294,6 +1296,7 @@ async function start(){
  const startModel=Math.max(0,models.findIndex(m=>m.id===(params.get('model')||goal?.sample)))
  if(choice?.files)await load(-1,choice.files)
  if(!group)await load(startModel)
+ if(group&&params.get('preset')&&!resumed)await cloud.applyPreset(params.get('preset'))
  const chosen=params.get('surface')
  if(chosen&&(Object.hasOwn(swatches,chosen)||chosen==='plain')){pickSurface(chosen);if(group){startShots();dimensions();draw()}}
  if(!group&&startModel)await load(0)

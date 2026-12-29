@@ -1,6 +1,6 @@
-import {mainFile, pathOf, withPath} from '../loaders.js'
+import {mainFile, pathOf, withPath} from '../files.js'
 import {cleanName, NAME} from '../setup.js'
-import {type CatalogCard, type CatalogKind, catalogModel, creditOf, pageOf, searchCatalog} from '../catalog'
+import {type CatalogCard, type CatalogKind, catalogModel, catalogPreset, creditOf, hasPresets, pageOf, searchCatalog} from '../catalog'
 import {CLOUD} from '../endpoint'
 import './cloud.css'
 import {type Draft, dropDraft, keepDraft, keepFiles, listDrafts, pruneDrafts, readFiles, type SavedAs} from './draft'
@@ -70,7 +70,8 @@ const iconButton = (name: string, title: string, onclick: () => void, text = '')
     b.setAttribute('aria-label', title)
     return b
 }
-const mb = (bytes: number) => bytes >= 1e9 ? (bytes / 1e9).toFixed(1) + ' GB' : Math.max(.1, bytes / 1e6).toFixed(bytes < 1e7 ? 1 : 0) + ' MB'
+/** As the cloud counts its quota: 1 GB is 1024 MB */
+const mb = (bytes: number) => bytes >= 2 ** 30 ? +(bytes / 2 ** 30).toFixed(1) + ' GB' : +Math.max(.1, bytes / 2 ** 20).toFixed(bytes < 1e7 ? 1 : 0) + ' MB'
 const day = (when: string | number) => new Date(typeof when === 'string' ? when.replace(' ', 'T') + (/Z|[+-]\d\d:?\d\d$/.test(when) ? '' : 'Z') : when).toLocaleDateString(undefined, {day: 'numeric', month: 'short', year: 'numeric'})
 
 export function connect(studio: Studio) {
@@ -631,7 +632,15 @@ export function connect(studio: Studio) {
     window.addEventListener('beforeunload', e => { if (doc && !doc.pristine && !storage && doc.sent !== doc.now) e.preventDefault() })
 
     return {
-        browse, savePreset, deletePreset, show, save: saveAsked,
+        browse, savePreset, deletePreset, show, save: saveAsked, hasPresets,
+        /** A preset of the catalog by its key: a link from the catalog's page (`?preset=`). */
+        async applyPreset(key: string) {
+            try {
+                const card = await catalogPreset(key)
+                if (!card) throw new Error('This preset is not in the catalog.')
+                await useCard(card)
+            } catch (e) { studio.toast(messageOf(e)) }
+        },
         /** Quick edit's own buttons. */
         quickButtons(before: Element) {
             const s = iconButton('cloud-upload', 'Save project', saveAsked)
