@@ -50,7 +50,7 @@ const open = v => {
 }
 const look = async () => { try { const v = await latest(); if (!shown) open(v); else if (v !== shown) el('newer').hidden = false } catch { if (!shown) el('say').textContent = 'The game could not be reached. Try again in a moment.' } }
 el('newer').onclick = async () => { open(await latest()) }
-if (moved) try { const k = localStorage.getItem('everytown-key'); if (k && KEY.test(k)) { const b = el('moved'); b.hidden = false; b.textContent = moved[0] + ' has an address of its own now: go there with your game'; b.onclick = () => { localStorage.removeItem('everytown-key'); location.href = moved[1] + '#savekey=' + k } } } catch { /* a private window */ }
+if (moved) try { const k = localStorage.getItem('everytown-key'); if (k && KEY.test(k)) { const b = el('moved'); b.hidden = false; b.textContent = moved[0] + ' has moved: go there'; b.onclick = () => { localStorage.removeItem('everytown-key'); location.href = moved[1] + '#savekey=' + k } } } catch { /* a private window */ }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) void look() })
 setInterval(() => { if (!document.hidden) void look() }, 60000)
 void look()

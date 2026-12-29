@@ -223,8 +223,14 @@ async function init() {
     const goOnWith = async(k: Kept) => newGame(k.chosen, k)
     /** kept by itself: only a game one has begun, every few minutes and when the page is left */
     let keptAt = 0
-    const worth = () => !!game.chosen && game.has('saving-rule') && !game.play.state.over && game.play.state.time - keptAt > 5
-    const byItself = () => { keptAt = game.play.state.time; keepGame({id: 'auto', far: false}).catch(e => game.play.tell((e as Error).message)) }
+    const worth = () => !!game.chosen && game.has('saving-rule') && !game.play.state.over && (game.play.state.time - keptAt > 5 || !!sandbox?.changed)
+    const byItself = () => {
+        keptAt = game.play.state.time
+        const say = (e: Error) => { game.play.tell(e.message) }
+        keepGame({id: 'auto', far: false}).catch(say)
+        // (a map shaped by hand has a place of its own too: the sandbox's Maps)
+        if (keeper.here && (sandbox?.changed || game.changed) && game.chosen) keepGame({id: 'land-' + game.chosen.land, far: false}).catch(say)
+    }
     const keepBy = (_now: number) => { if (worth() && game.play.state.time - keptAt > table.number('saving-rule', 'every') * 60) byItself() }
     document.addEventListener('visibilitychange', () => { if (document.hidden && worth()) byItself() })
     addEventListener('pagehide', () => { if (worth()) byItself() })
@@ -889,8 +895,10 @@ async function init() {
         now: () => { const c = game.chosen; return {land: c?.land ?? table.choice('made-map', 'land'), seed: c?.seed ?? table.number('made-map', 'seed')} },
         go: async(land: string, seed?: number) => {
             const at_ = lands.now(), w = writtenDown(), aside = (id: string) => ({id: 'land-' + id, far: false})
-            left.set(at_.land + ':' + at_.seed, w.game)
-            if (keeper.here && game.changed) await keeper.put(aside(at_.land), w.name, w.game).catch(e => console.warn(e))
+            // (time stands in the sandbox: what was done there counts; a map nobody touched does not take the place of one kept before)
+            const touched = sandbox!.changed || !!game.changed || game.play.state.time - keptAt > 5
+            if (touched) left.set(at_.land + ':' + at_.seed, w.game)
+            if (keeper.here && touched) await keeper.put(aside(at_.land), w.name, w.game).catch(e => console.warn(e))
             const was = seed === undefined ? [...left].reverse().find(([k]) => k.startsWith(land + ':'))?.[1] ?? (keeper.here ? await keeper.get(aside(land)).catch(() => undefined) : undefined) : left.get(land + ':' + seed)
             sandbox!.leave()
             try { await newGame(was?.chosen ?? {...w.game.chosen, land: land as NewGame['land'], seed: seed ?? w.game.chosen.seed}, was) } finally { sandbox!.enter() }

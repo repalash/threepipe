@@ -272,6 +272,8 @@ export class Sandbox {
         if (!this._tool && !this._paints) this._brush.hide(); else this._brush.none()
         this._draw()
     }
+    /** something was done in it since it was opened (and not taken back) */
+    get changed() { return this.on && this._order.length > 0 }
     /** whether a click here is the sandbox's (the game's own orders wait) */
     get takes() { return this.on }
 
