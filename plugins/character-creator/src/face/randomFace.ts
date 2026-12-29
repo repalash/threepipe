@@ -2,6 +2,7 @@ import {MathUtils} from 'threepipe'
 import {gaussian, type IRIS_COLORS, seededRandom} from '@threepipe/plugin-human'
 import type {FaceRecipe, HAIR_COLORS} from './Face'
 import type {FaceIdentity} from './FaceModel'
+import {FACE_LINES} from '../sculpt/wrinkles'
 
 type Hair = keyof typeof HAIR_COLORS
 type Iris = keyof typeof IRIS_COLORS
@@ -52,6 +53,9 @@ export function randomFace(seed = Math.floor(Math.random() * 1e6), known: Pick<F
     recipe.skin!.oil = round(between(0.2, 1) * (1 - 0.4 * old))
     Object.assign(recipe.skin!, {wrinkles: round(between(0.75, 1.25)), poreSize: round((female ? 0.85 : 1.05) + between(-0.2, 0.35))})
     Object.assign(recipe.eyes!, {veins: round(between(0.4, 1.3) + 0.5 * old), yellow: round(between(0.05, 0.2) + 0.35 * old), lashes: {amount: round(female ? between(1.2, 2) : between(0.8, 1.3)), length: round(female ? between(1, 1.25) : between(0.8, 1)), curl: round(female ? between(0.2, 0.7) : between(0, 0.3))}})
+    // everyone has some lines more than others, and more or less of all of them
+    const lined = between(0.75, 1.15), line = () => round(MathUtils.clamp(lined + 0.3 * gaussian(random), 0.15, 1.5))
+    recipe.lines = Object.fromEntries(FACE_LINES.map(k => [k, line()]))
     // the hair of men goes back with age, for some a lot
     const bald = female ? 0.15 * old * random() : random() ** 1.4 * MathUtils.smoothstep(age, 24, 62)
     Object.assign(recipe.hair!, {line: round(0.5 * bald * random()), temples: round(bald * between(0.4, 1)), crown: round(female || random() < 0.5 ? 0 : bald * random())})

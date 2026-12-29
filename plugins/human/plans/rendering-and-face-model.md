@@ -319,13 +319,22 @@ Older list, still different, in the order in which it is seen:
 | Fine wrinkles | `skin.wrinkles` | Strength of his |
 | Hairline | `hair.line`, `temples`, `crown` | A rule on top of his hairline. It only goes back, not lower |
 | Lashes | `eyes.lashes` | His roots, with amount, length and curl |
+| Folds | `lines`, eight regions and a seed | See below |
 | All of the skin | `Face.setPicture()` | A picture that someone brings. It is not part of the recipe or of a link, a GLB has it |
 
 Still his, in the order of what one sees most:
 
-1. **Folds of 24, 58 and 90.** `linesOfAge()` of `SculptHead` makes lines from rules on the same mesh. Next: draw them into the relief here, with a strength for each region.
-2. **Colour of the skin.** More pictures of skins, from image models: each one that fits the template is one more to mix. Not tried yet with a real one: only the templates and the guide were put on a face.
-3. **Lids:** the fold above the eye (none, low, high) as a shape.
-4. **Roughness, strength of the shine, thickness.** `oil` covers most of what one notices.
+1. **Colour of the skin.** More pictures of skins, from image models: each one that fits the template is one more to mix. Not tried yet with a real one: only the templates and the guide were put on a face.
+2. **Lids:** the fold above the eye (none, low, high) as a shape.
+3. **Roughness, strength of the shine, thickness.** `oil` covers most of what one notices.
 
 A pull at a face turns the seed and the sliders of its shape into plain `modes`: the sliders for feminine and ancestry are then hidden.
+
+**Folds of each person** (`face/folds.ts`). Lines from rules alone look drawn, so the measured ones are kept and made personal:
+
+- What the ages of the model do is taken apart. Sagging is what the coarse mesh can follow (the mean over the points that move each vertex). The rest is folds, with a depth of about 0.2 mm (rms).
+- The folds are drawn once into a map of 1024 texels in the layout of the skin. A person reads them up to a few mm beside each vertex, and on the other side of the face here and there. A seed gives the places. The maps of the skin move by the same amount, so colour, relief and shape stay together.
+- On the forehead and between the brows, 65 % is replaced by lines from rules: how many, how they bend, where they break. There people differ most.
+- Eight regions have a strength, for folds and sagging. At eyes, mouth, nose and ears nothing moves, so that lids and lips fit.
+
+Looking the folds up in space instead was slow (0.7 s for a person) and left seams where the mesh is coarse. From the map it takes about 0.02 s.

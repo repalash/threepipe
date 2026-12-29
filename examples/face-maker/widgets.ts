@@ -5,7 +5,7 @@ import {chips, colors, el, lightBall, pad, range, type Widget} from '../examples
 
 const CSS = `
 .fm{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;flex-direction:column;align-items:center;gap:8px;padding:0 10px max(12px,env(safe-area-inset-bottom));pointer-events:none}
-.fm>*{pointer-events:auto;background:var(--card);border-radius:18px;max-width:min(560px,100%)}
+.fm>*{pointer-events:auto;background:var(--card);border-radius:18px;max-width:min(640px,100%)}
 .fm-sheet{width:100%;padding:12px;display:flex;flex-direction:column;gap:12px}
 .fm-sheet:empty{display:none}
 @media(max-width:900px){.fm-sheet{gap:6px;max-height:44vh;overflow:auto}.fm-sheet .tpw-range{flex-basis:130px;min-width:130px;gap:6px}.fm-sheet .tpw-range span{min-width:54px;font-size:13px}.fm-sheet .tpw-pad{height:84px}.fm .tpw-colors{gap:6px}.fm .tpw-color{width:36px;height:36px;min-height:36px}}
@@ -20,6 +20,13 @@ const CSS = `
 .fm-handle::before{content:'';position:absolute;inset:12px;border-radius:50%;background:#ffffffd9;box-shadow:0 0 0 2px #0006;transition:inset .12s}
 .fm-handle:hover::before,.fm-handle:focus-visible::before{inset:9px;background:#fff}
 .fm-handle:active{cursor:grabbing}
+.fm-line{position:fixed;left:0;top:0;height:44px;margin:-22px;z-index:4;min-height:0!important;padding:0!important;touch-action:none;cursor:ns-resize;display:flex;align-items:center;gap:8px;border-radius:22px;text-shadow:0 1px 3px #000,0 0 8px #000a}
+.fm-line.left{flex-direction:row-reverse}
+.fm-line i{position:relative;flex:none;width:44px;height:44px}
+.fm-line i::before{content:'';position:absolute;inset:8px;border-radius:50%;background:conic-gradient(#fff calc(var(--v)*1%),#0009 0);box-shadow:0 0 0 1.5px #000a}
+.fm-line i::after{content:'';position:absolute;inset:13px;border-radius:50%;background:#1c1c20}
+.fm-line:hover{background:none!important}
+@media(max-width:900px){.fm-line span{font-size:12.5px}}
 .fm-handle:active::before{inset:7px;background:#a9c6ff}
 `
 
@@ -28,6 +35,11 @@ const HANDLES: [string, number, number, number][] = [
     ['Tip of the nose', 0, -0.016, 0.126], ['Bridge of the nose', 0, 0.014, 0.107], ['Side of the nose', 0.018, -0.02, 0.1], ['Forehead', 0, 0.066, 0.092], ['Brow', 0.036, 0.036, 0.092], ['Temple', 0.068, 0.04, 0.045],
     ['Cheekbone', 0.057, -0.006, 0.07], ['Cheek', 0.05, -0.045, 0.072], ['Corner of the mouth', 0.026, -0.054, 0.092], ['Upper lip', 0, -0.047, 0.108], ['Lower lip', 0, -0.06, 0.105], ['Chin', 0, -0.082, 0.105], ['Jaw', 0.055, -0.07, 0.045], ['Ear', 0.09, 0.01, 0],
 ]
+/** Where the lines of each kind are, and the side for its name */
+const LINES: [string, number, number, number, 'left' | 'right'][] = [
+    ['forehead', 0, 0.064, 0.092, 'right'], ['frown', 0, 0.036, 0.1, 'right'], ['crowsFeet', 0.058, 0.014, 0.056, 'right'], ['eyeBags', 0.034, -0.01, 0.086, 'right'],
+    ['smileFolds', -0.03, -0.038, 0.092, 'left'], ['mouthCorners', 0.032, -0.074, 0.088, 'right'], ['hollows', 0.058, -0.036, 0.055, 'right'], ['neck', 0, -0.118, 0.045, 'right'],
+]
 const HAIR: Record<string, string> = {black: '#17130f', darkBrown: '#35261a', brown: '#5a4028', lightBrown: '#85633f', auburn: '#6e3018', ginger: '#a7552a', blond: '#c8a566', platinum: '#e6d8b8'}
 const BEARDS: Record<string, any> = {'No beard': {amount: 0}, 'Stubble': {amount: 0.9, length: 1, style: 'full'}, 'Beard': {amount: 0.9, length: 10, style: 'full'}, 'Goatee': {amount: 0.9, length: 6, style: 'goatee'}}
 
@@ -35,6 +47,7 @@ const BEARDS: Record<string, any> = {'No beard': {amount: 0}, 'Stubble': {amount
 const PLAIN = {melanin: 0, blood: 0, unevenness: 0, freckles: 0, moles: 0, spots: 0, blemishes: 0, lips: 0, clear: 0}
 
 export interface FaceMakerParts {
+    lineNames: Record<string, string>
     viewer: ThreeViewer, face: Face, model: FaceModel, recipe: any, view: any, zero: Record<string, number>
     /** The shape, at once / everything, a moment later */
     change: () => void, later: () => void, pose: () => void
@@ -161,15 +174,62 @@ export function faceWidgets(p: FaceMakerParts) {
         return {...h, node}
     })
     document.body.append(layer)
+
+    // --- the lines of age: a point for each kind, up is deeper
+    const lineLayer = el('div', 'tpw'), knobs = LINES.map(([key, x, y, z, side]) => {
+        const node = el('button', 'fm-line', [el('i'), el('span', '', [p.lineNames[key]])], {'type': 'button', 'role': 'slider', 'aria-label': `${p.lineNames[key]}: lines`, 'aria-valuemin': '0', 'aria-valuemax': '160'})
+        const refresh = () => {
+            const much = Math.round(100 * (recipe.lines[key] ?? 1))
+            node.style.setProperty('--v', String(much / 1.6))
+            node.setAttribute('aria-valuenow', String(much))
+        }
+        const set = (much: number) => {
+            recipe.lines[key] = Math.round(100 * Math.min(1.6, Math.max(0, much))) / 100
+            refresh()
+            after(p.change)
+        }
+        let from = 0, value = 0
+        node.addEventListener('pointerdown', e => {
+            e.preventDefault()
+            node.setPointerCapture(e.pointerId)
+            begin()
+            from = e.clientY
+            value = recipe.lines[key] ?? 1
+        })
+        node.addEventListener('pointermove', e => node.hasPointerCapture(e.pointerId) && set(value + (from - e.clientY) / 90))
+        node.addEventListener('keydown', e => {
+            const step = ({ArrowUp: 0.1, ArrowRight: 0.1, ArrowDown: -0.1, ArrowLeft: -0.1} as Record<string, number>)[e.key]
+            if (!step) return
+            e.preventDefault()
+            if (!e.repeat) begin()
+            set((recipe.lines[key] ?? 1) + step)
+        })
+        node.addEventListener('wheel', e => {
+            e.preventDefault()
+            viewer.canvas.dispatchEvent(new WheelEvent('wheel', e))
+        }, {passive: false})
+        lineLayer.append(node)
+        return {node, refresh, side, vertex: snap(x, y, z)}
+    })
+    document.body.append(lineLayer)
     viewer.addEventListener('postFrame', () => {
-        if (layer.hidden) return
+        const points = state.tool === 'Shape' ? handles : state.tool === 'Lines' ? knobs : []
+        if (!points.length) return
         const r = viewer.canvas.getBoundingClientRect(), normals = face.head.geometry.attributes.normal
-        for (const h of handles) {
+        for (const h of points) {
             place(h.vertex, v)
             n.fromBufferAttribute(normals as any, h.vertex).transformDirection(face.neck.matrixWorld)
             const seen = n.dot(camera.position.clone().sub(v).normalize())
             v.project(camera as any)
-            h.node.style.transform = `translate(${r.left + (v.x * 0.5 + 0.5) * r.width}px,${r.top + (0.5 - v.y * 0.5) * r.height}px)`
+            const x = (v.x * 0.5 + 0.5) * r.width
+            let to = ''
+            if ('refresh' in h) {
+                // names go to where there is room, and one to the left of its point ends there
+                const left = x > r.width - 160 || h.side === 'left' && x > 150
+                h.node.classList.toggle('left', left)
+                if (left) to = ' translateX(calc(44px - 100%))'
+            }
+            h.node.style.transform = `translate(${r.left + x}px,${r.top + (0.5 - v.y * 0.5) * r.height}px)` + to
             h.node.style.opacity = String(Math.min(1, Math.max(0, 5 * (seen - 0.08))))
             h.node.style.visibility = seen > 0.12 ? '' : 'hidden'
         }
@@ -186,6 +246,19 @@ export function faceWidgets(p: FaceMakerParts) {
     const lerp = (a: number, b: number, t: number) => a + (b - a) * t, part = (a: number, b: number, x: number) => Math.min(1, Math.max(0, (x - a) / (b - a)))
     const tools: Record<string, () => Widget[]> = {
         'Shape': () => [note('Drag a white point on the face. The rest follows, so that it stays a real face.')],
+        'Lines': () => [note('Drag a point up for deeper lines, down for smoother skin. They show more with age.'), row(button('Other lines', () => {
+            begin()
+            recipe.lines.seed = Math.floor(1e6 * Math.random()) + 1
+            after(p.change)
+        }), button('None', () => {
+            begin()
+            for (const [key] of LINES) recipe.lines[key] = 0
+            after(p.change)
+        }), button('As usual', () => {
+            begin()
+            for (const [key] of LINES) recipe.lines[key] = 1
+            after(p.change)
+        })), {node: el('span', '', [], {hidden: ''}), refresh: () => knobs.forEach(k => k.refresh())}],
         'Skin': () => [
             row(pad({name: 'Tone and redness', labels: {left: 'Light', right: 'Dark', top: 'Red', bottom: 'Pale'}, background: 'linear-gradient(to top,#0000,#c0303055),linear-gradient(to right,#f0cdb4,#cf9a76,#8f5b3f,#5a3524,#2c1a13)', begin,
                 get: () => [part(-0.4, 2.2, recipe.skin.melanin), part(0, 1.2, recipe.skin.blood)], set: (x, y) => after(() => { Object.assign(recipe.skin, {melanin: lerp(-0.4, 2.2, x), blood: lerp(0, 1.2, y)}); p.later() })})),
@@ -236,8 +309,9 @@ export function faceWidgets(p: FaceMakerParts) {
     const rebuild = () => {
         shown = tools[state.tool]?.() ?? []
         sheet.replaceChildren(...shown.map(w => w.node))
-        layer.hidden = state.tool !== 'Shape'
-        layer.style.display = layer.hidden ? 'none' : ''
+        layer.style.display = state.tool === 'Shape' ? '' : 'none'
+        lineLayer.style.display = state.tool === 'Lines' ? '' : 'none'
+        shown.forEach(w => w.refresh())
         for (const b of bar.querySelectorAll<HTMLButtonElement>('[data-tool]')) b.setAttribute('aria-pressed', String(b.dataset.tool === state.tool))
         lift()
         viewer.setDirty()

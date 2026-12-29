@@ -1,7 +1,7 @@
 import {_testFinish, _testStart, LoadingScreenPlugin, MathUtils, ProgressivePlugin, SSAAPlugin, ThreeViewer, Vector3} from 'threepipe'
 import {IRIS_COLORS} from '@threepipe/plugin-human'
 import {CharacterPlugin} from '@threepipe/plugin-character'
-import {Face, FaceModel, type FaceRecipe, HAIR_COLORS, randomFace} from '@threepipe/plugin-character-creator'
+import {Face, FACE_LINES, FaceModel, type FaceRecipe, HAIR_COLORS, randomFace} from '@threepipe/plugin-character-creator'
 import {AreaLightShadowPlugin, PortraitCameraPlugin, SoftboxPlugin} from '@threepipe/webgi-plugins'
 import {TweakpaneUiPlugin} from '@threepipe/plugin-tweakpane'
 import {onPhone, portraitStudio} from '../examples-utils/portrait-studio.js'
@@ -27,6 +27,8 @@ const LABELS: Record<string, string> = {
     foreheadHeight: 'Forehead', browHeight: 'Brow height', browForward: 'Brow ridge', eyeSpacing: 'Eye distance', noseWidth: 'Nose width', noseLength: 'Nose length', noseForward: 'Nose forward', noseBridge: 'Nose bridge',
     noseTip: 'Nose tip', mouthWidth: 'Mouth width', lips: 'Lips', mouthForward: 'Mouth forward', earSize: 'Ear size', earsOut: 'Ears out',
 }
+
+const LINES: Record<typeof FACE_LINES[number], string> = {forehead: 'Forehead', frown: 'Between the brows', crowsFeet: 'Beside the eyes', eyeBags: 'Under the eyes', smileFolds: 'Nose to mouth', mouthCorners: 'Below the mouth', neck: 'Neck', hollows: 'Hollow cheeks'}
 
 async function init() {
     const lens = viewer.getPlugin(PortraitCameraPlugin)!, target = new Vector3()
@@ -63,6 +65,7 @@ async function init() {
         seed: 0, feminine: 0.5, ancestry: [1, 1, 1, 1], variety: 1, neck: 0.6, age: 30, shape: {}, eyes: {color: 'brown', pupil: 1.7, open: 1, veins: 1, yellow: 0.15, lashes: {amount: 1, length: 1, curl: 0.1}},
         skin: {melanin: 0, blood: 0.2, unevenness: 0.5, freckles: 0, moles: 4, spots: 0, blemishes: 0, clear: 0.3, lips: 0.2, shaved: 0, oil: 0.5, wrinkles: 1, poreSize: 1, seed: 0, shine: 1, pores: 1.9, scatter: 1},
         hair: {amount: 1, length: 12, sides: 12, curls: 0.1, color: 'brown', grey: 0, comb: 'none', volume: 0.5, line: 0, temples: 0, crown: 0}, brows: {amount: 1, width: 1, length: 8}, beard: {amount: 0, length: 3, style: 'full'}, fuzz: 1,
+        lines: Object.fromEntries(FACE_LINES.map(k => [k, 1])),
     }
     const plainObject = (v: any) => !!v && typeof v === 'object' && !Array.isArray(v)
     // into the objects that are there: the panel holds on to them
@@ -199,6 +202,10 @@ async function init() {
                 slider(recipe.skin, 'lips', 'Lips', 0, 1.5, later), slider(recipe.skin, 'shaved', 'Shaved beard', 0, 1, later), slider(recipe.skin, 'wrinkles', 'Fine wrinkles', 0, 2, later), slider(recipe.skin, 'poreSize', 'Pore size', 0.5, 2, later), slider(recipe.skin, 'oil', 'Oil', 0, 1.5, later), slider(recipe, 'fuzz', 'Fine hair of the face', 0, 3, later), slider(recipe.skin, 'shine', 'Shine', 0, 2, later), slider(recipe.skin, 'pores', 'Pores', 0, 3, later),
                 button('Other marks', async() => become({...recipe, skin: {...recipe.skin, seed: MathUtils.randInt(1, 1e6)}})),
             ]},
+            {type: 'folder', label: 'Lines', children: [
+                ...FACE_LINES.map(k => slider(recipe.lines!, k, LINES[k], 0, 1.6, change)),
+                button('Other lines', async() => become({...recipe, lines: {...recipe.lines, seed: MathUtils.randInt(1, 1e6)}})),
+            ]},
             {type: 'folder', label: 'Hair', children: [
                 slider(recipe.hair, 'amount', 'Amount', 0, 1, later), slider(recipe.hair, 'length', 'Length (mm)', 2, 320, later, 1), slider(recipe.hair, 'sides', 'Length at the sides', 2, 320, later, 1), slider(recipe.hair, 'curls', 'Curls', 0, 1, later), slider(recipe.hair, 'volume', 'Volume', 0, 1, later), slider(recipe.hair, 'line', 'Hairline', 0, 1, later), slider(recipe.hair, 'temples', 'Temples', 0, 1, later), slider(recipe.hair, 'crown', 'Bald spot', 0, 1, later),
                 choice(recipe.hair, 'color', 'Hair colour', Object.keys(HAIR_COLORS)), slider(recipe.hair, 'grey', 'White hair', 0, 1, later), choice(recipe.hair, 'comb', 'Combed', ['none', 'back', 'forward', 'left', 'right', 'parted']),
@@ -240,7 +247,7 @@ async function init() {
         ],
     }
     ui.appendChild(made.panel)
-    made.widgets = faceWidgets({viewer, face, model, recipe, view, zero, change, later, pose, remember, undo, another, onPhone, light: studio, changed: () => made.panel.uiRefresh?.(true, 'postFrame')})
+    made.widgets = faceWidgets({lineNames: LINES, viewer, face, model, recipe, view, zero, change, later, pose, remember, undo, another, onPhone, light: studio, changed: () => made.panel.uiRefresh?.(true, 'postFrame')})
     // so that the first change of age does not wait
     face.skin.load(41).then(async() => face.skin.load(74)).then(() => prepare(next))
     ;(window as any).faceMaker = {widgets: made.widgets, random: randomFace, face, recipe, become, model, prepare, next: () => next}

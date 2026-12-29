@@ -22,6 +22,7 @@ import {
 } from '@threepipe/plugin-human'
 import {type CharacterExpression, type CharacterInfo, CharacterRig} from '@threepipe/plugin-character'
 import {type FaceIdentity, FaceModel, smoothNormals} from './FaceModel'
+import type {FaceFolds} from './folds'
 import {FaceSkin, type FaceSkinSettings, type FacePicture} from './FaceSkin'
 
 /** Eumelanin (0.2 blond, 1.3 brown, 6 black) and pheomelanin (red) */
@@ -82,6 +83,8 @@ export interface FaceRecipe extends FaceIdentity {
     }
     /** `amount`: how dense, 1 is normal, up to 3. `width`: how broad the brow is, 0.6 for a narrow one, 1.5 for a bushy one. `length` of the hairs in mm, 8 is normal */
     brows?: {amount?: number, width?: number, length?: number, color?: HairColor}
+    /** Lines and folds, each with a strength: 1 is usual for the age, 0 none, 1.5 strong. Each person has their own. null: those of the head that the model was made from */
+    lines?: FaceFolds | null
     /** The fine fair hair all over the face, that one sees from near. 1 is normal, 0 for none */
     fuzz?: number
     beard?: {amount?: number, length?: number, style?: 'full' | 'goatee' | 'curtain', color?: HairColor}
@@ -189,7 +192,7 @@ function hairline(line: number, temples: number, crown: number) {
     }
 }
 const inputs = {
-    shape: (r: FaceRecipe) => [r.neck, r.seed, r.feminine, r.ancestry, r.variety, r.shape, r.modes, r.age ?? 30],
+    shape: (r: FaceRecipe) => [r.lines, r.neck, r.seed, r.feminine, r.ancestry, r.variety, r.shape, r.modes, r.age ?? 30],
     iris: (r: FaceRecipe) => [r.eyes?.color ?? 'brown'],
     sclera: (r: FaceRecipe) => [r.eyes?.veins, r.eyes?.yellow, r.seed],
     hair: (r: FaceRecipe) => [r.hair, r.seed],
@@ -444,7 +447,7 @@ export class Face {
         const old = this._iris
         if (changed('iris', key('iris'))) this._iris = await this._part('iris', key('iris'), r)
         const sclera = !quick && changed('sclera', key('sclera')) ? await this._part('sclera', key('sclera'), r) : undefined
-        const skinChanged = !quick && changed('skin', textOf([skin, skinAge]))
+        const skinChanged = !quick && changed('skin', textOf([skin, skinAge, r.lines, r.seed]))
         if (skinChanged) await this.skin.load(skinAge)
         const lids = 0.3 * (1 - (r.eyes?.open ?? 1))
         if (form || lids !== this._lids) {
@@ -469,6 +472,7 @@ export class Face {
         Object.assign(this.material.userData._skin!, {scatter: scatter ?? 1, poreHighlight: pores ?? 1.9})
         this.material.setDirty()
         if (skinChanged) {
+            this.skin.setFolds(r.lines === null ? null : (await this.model.folds()).skin(r.lines ?? {}, r.seed ?? 0))
             await this.skin.draw(this._renderer, skinAge, skin)
             this.material.setDirty()
         }
@@ -493,7 +497,7 @@ export class Face {
     /** The head of a person. `quick`: without what its expressions need */
     private async _form(r: FaceRecipe, pace: Pace, quick = false): Promise<FaceForm> {
         const {model} = this, age = r.age ?? 30, rest = pace.now ? undefined : async() => pace.rest()
-        const shape = await model.shape(model.identity(r), age, {neck: r.neck ?? 1 - 0.75 * (r.feminine ?? 0.5), surface: this.surface, rest}), {position, normal, eyes} = shape
+        const shape = await model.shape(model.identity(r), age, {neck: r.neck ?? 1 - 0.75 * (r.feminine ?? 0.5), surface: this.surface, folds: r.lines === null ? undefined : r.lines ?? {}, seed: r.seed, rest}), {position, normal, eyes} = shape
         if (quick) return {position, normal, eyes}
         const lids: Float32Array[] = [], normals: Float32Array[] = [], half = MORPHS.indexOf('blinkHalf')
         for (const name of ['blinkHalf', 'blink'] as const) {

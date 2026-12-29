@@ -1,6 +1,7 @@
 import {DataUtils, MathUtils} from 'threepipe'
 import {makePull, type Pull, type PullPlace} from '../pull'
 import {gaussian, seededRandom} from '@threepipe/plugin-human'
+import {type FaceFolds, FoldMaker} from './folds'
 
 interface Quantized {min: number[], size: number[]}
 /** `model.json`: the ranges of the packed numbers */
@@ -303,9 +304,17 @@ export class FaceModel {
     /** The two ages of the data around an age, and the share of the second */
     agesAround(age: number) { return this._ages(age) }
 
-    private async _aged(prefix: string, age: number, first: Float32Array | null): Promise<Float32Array> {
+    private _folds?: Promise<FoldMaker>
+    /** Lines and folds of each person, made when they are asked for first */
+    async folds(): Promise<FoldMaker> {
+        return this._folds ??= this.read('uv.bin').then(uv => new FoldMaker({
+            base: this._base, normal: smoothNormals(this._base, this.index, this.unique), uv: Float32Array.from(new Uint16Array(uv), v => v / 65535), index: this.index, unique: this.unique, own: this._own, move: this._move, info: this.info,
+        }))
+    }
+
+    private async _aged(prefix: string, age: number, first: Float32Array | null, change?: (age: number, moved: Float32Array) => Promise<Float32Array>): Promise<Float32Array> {
         const [a, b, t] = this._ages(age)
-        const [da, db] = await Promise.all([a, b].map(async(v, i) => i && t === 0 || v === this.info.ages[0] && first ? null : this.movement(prefix + v)))
+        const [da, db] = await Promise.all([a, b].map(async(v, i) => i && t === 0 || v === this.info.ages[0] && first ? null : this.movement(prefix + v).then(async d => change ? change(v, d) : d)))
         const out = first ? first.slice() : new Float32Array(3 * this.count)
         if (da) for (let i = 0; i < out.length; i++) out[i] += da[i] * (1 - t)
         if (db) for (let i = 0; i < out.length; i++) out[i] += db[i] * t
@@ -343,14 +352,15 @@ export class FaceModel {
         })
     }
 
-    /** The head at the last age */
-    private _head?: {age: number, position: Float32Array}
+    /** The head at the last age, with the folds of the last person */
+    private _head?: {key: string, position: Float32Array}
 
     /**
      * The mesh of a person
      * @param options `rest`: called between its parts, to wait there. `neck`: see {@link FaceIdentity.neck}. `surface`: how much further each vertex goes, like to the surface of a scan.
+     * `folds`: lines and folds of the person with this `seed`, else those of the head that the model was made from.
      */
-    async shape(modes: ArrayLike<number>, age = this.info.ages[0], {neck = 1, surface = null as ArrayLike<number> | null, rest = undefined as (() => Promise<void>) | undefined} = {}): Promise<FaceShape> {
+    async shape(modes: ArrayLike<number>, age = this.info.ages[0], {neck = 1, surface = null as ArrayLike<number> | null, folds = undefined as FaceFolds | undefined, seed = 0, rest = undefined as (() => Promise<void>) | undefined} = {}): Promise<FaceShape> {
         const low = this._field(modes), {_own: own, _fade: fade, _base: base, unique} = this, d = new Float32Array(3 * this.count)
         await rest?.()
         for (let i = 0; i < own.length; i++) {
@@ -378,7 +388,7 @@ export class FaceModel {
             d[o + 2] *= f
         }
         // several faces can be worked out at the same time: `this` may change while this one waits
-        const head = this._head?.age === age ? this._head : {age, position: await this._aged('age', age, base)}
+        const key = JSON.stringify([age, folds, folds && seed]), head = this._head?.key === key ? this._head : {key, position: await this._aged('age', age, base, folds && (async(a, moved) => (await this.folds()).move(a, moved, folds, seed, rest)))}
         this._head = head
         await rest?.()
         const position = head.position.slice()

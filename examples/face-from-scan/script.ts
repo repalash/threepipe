@@ -23,6 +23,7 @@ const viewer = new ThreeViewer({
 viewer.addPluginSync(new TemporalAAPlugin()).pass!.sharpHistory = true // hair does not flicker while the camera moves
 
 const recipe: FaceRecipe & {hair: object, beard: object, skin: object, eyes: object} = {
+    lines: null, // his own are in the casts
     age: 24, neck: 0.9, // the folds are in the surface of the casts
     skin: {age: 55, melanin: -0.05, blood: 0.28, unevenness: 0.9, moles: 0, spots: 0.25, clear: 0.4, lips: 0.05, shaved: 0.1, shine: 0.45, pores: 1, seed: 4},
     eyes: {color: 'grey', pupil: 1.9, open: 0.75},

@@ -59,6 +59,7 @@ What goes into a recipe. All of it is optional:
 | `skin` | `melanin`, `blood`, `unevenness`, `freckles`, `moles`, `spots`, `blemishes`, `clear`, `lips`, `shaved`, `poreSize`, `wrinkles`, `oil` (nose, forehead, chin), `shine`, `pores`, `scatter`, and a `seed` for the places |
 | `eyes` | `color`, `pupil`, `open`, `veins`, `yellow` (the white), `lashes` (`amount`, `length`, `curl`) |
 | `hair`, `beard` | `amount`, `length` and `sides` (mm), `curls`, `color`, `grey`, `comb`, `volume`, `line`, `temples`, `crown` (where it goes back), `shine`, `style` (`full`, `goatee`, `curtain`) |
+| `lines` | Folds of age: `forehead`, `frown`, `crowsFeet`, `eyeBags`, `smileFolds`, `mouthCorners`, `neck`, `hollows`. 1 is usual for the age, 0 none, 1.5 strong. A `seed` for other lines. `null`: those of the head that the model was made from |
 | `fuzz` | The fine fair hair all over a face, 1 is normal. It is drawn only from near |
 | `brows` | `amount`, `width` (0.6 narrow, 1.5 bushy), `length` (mm), `color` |
 

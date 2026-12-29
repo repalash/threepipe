@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 import {DataUtils, SphereGeometry} from 'three'
-import {FaceModel, HAIR_COLORS, randomFace, smoothNormals} from '../../plugins/character-creator/src'
+import {FACE_LINES, FaceModel, HAIR_COLORS, randomFace, smoothNormals} from '../../plugins/character-creator/src'
 import {IRIS_COLORS} from '../../plugins/human/src'
 
 /** A ball as a head, with two modes: 0 makes it wider, 1 taller. With `body` its lower half does not move, and all of it is neck */
@@ -23,9 +23,9 @@ async function ball(body = false) {
     const files: Record<string, ArrayBufferView | object> = {
         'model.json': {
             modes: {count: 2, vertices: n, scale: [0.01, 0.01]}, decoder: {layers: [[8, 2]], latent: 2}, sliders: ['faceWidth', 'faceLength'], start: [0, 0], neighbours: 2, ages: [24, 58, 90],
-            eyes: {24: eyes, 58: eyes, 90: eyes}, eyeRadius: 0.0116, places: {}, position: {min: [-0.1, -0.1, -0.1], size: [0.2, 0.2, 0.2]}, age58: {scale: 0.01}, age90: {scale: 0.02}, ['morph_blink24']: {scale: 0.001},
+            eyes: {24: eyes, 58: eyes, 90: eyes}, eyeRadius: 0.0116, places: {nose: [0, -0.02, 0.098], mouth: [0, -0.05, 0.086], earL: [0.1, 0, 0], earR: [-0.1, 0, 0]}, position: {min: [-0.1, -0.1, -0.1], size: [0.2, 0.2, 0.2]}, age58: {scale: 0.01}, age90: {scale: 0.02}, ['morph_blink24']: {scale: 0.001},
         },
-        index: Uint32Array.from(g.index!.array), unique, modes, sliders: new Float32Array([1, 0, 0, 1]), position: u16(p.array), fade: Uint8Array.from({length: n}, (_, i) => body && p.getY(i) < 0 ? 0 : 255), throat: new Uint8Array(n).fill(body ? 255 : 0),
+        index: Uint32Array.from(g.index!.array), unique, uv: Uint16Array.from(g.attributes.uv.array, v => 65535 * v), modes, sliders: new Float32Array([1, 0, 0, 1]), position: u16(p.array), fade: Uint8Array.from({length: n}, (_, i) => body && p.getY(i) < 0 ? 0 : 255), throat: new Uint8Array(n).fill(body ? 255 : 0),
         ['move_index']: index(own), ['move_weight']: weight(own), lids: Uint32Array.from(lids), ['blink_index']: index(lids), ['blink_weight']: weight(lids), ['blinkHalf_index']: index(lids), ['blinkHalf_weight']: weight(lids),
         // latent 0 and 1, woman, man, four groups: to the two modes
         decoder: half([1, 0, 0, 1, 0.5, 0, -0.5, 0, 0, 1, 0, 0, 0, 0, 0, -1, 0, 0]),
@@ -161,6 +161,27 @@ describe('FaceModel.pull', () => {
         const wide = [2.47, 0], to = model.pull(wide, top)(0, 0.008, 0)
         expect(FaceModel.Unusual(to)).toBeLessThan(1.76)
         expect(to[1]).toBeGreaterThan(0.5)
+    })
+})
+
+describe('FoldMaker', () => {
+    it('keeps what the coarse mesh can follow, and scales it by region', async() => {
+        const {model} = await ball(), by = async(folds?: object, seed = 1) => (await model.shape([0, 0], 58, {folds, seed})).position
+        const rest = (await model.shape([0, 0], 24)).position, plain = await by(), all = await by({}), none = await by(Object.fromEntries(FACE_LINES.map(k => [k, 0])))
+        const far = (a: Float32Array, b: Float32Array) => Math.max(...Array.from(a, (v, i) => Math.abs(v - b[i])))
+        expect(far(plain, rest)).toBeGreaterThan(0.005)
+        // the ages of the ball are smooth: a person of that age is the same but for thin lines
+        expect(far(all, plain)).toBeLessThan(0.002)
+        // without lines hardly anything of the age is left, but around the eyes, where the lids have to fit
+        const eyes = model.info.eyes[24], open = Array.from({length: model.count}, (_, i) => i).filter(i => eyes.every((e: number[]) => Math.hypot(rest[3 * i] - e[0], rest[3 * i + 1] - e[1], rest[3 * i + 2] - e[2]) > 0.021))
+        expect(Math.max(...open.map(i => Math.abs(none[3 * i] - rest[3 * i])))).toBeLessThan(0.0003)
+    })
+    it('gives each person other lines, and the same ones again', async() => {
+        const {model} = await ball(), folds = await model.folds(), a = folds.skin({}, 1), b = folds.skin({}, 2), c = folds.skin({}, 1), d = folds.skin({seed: 2}, 1)
+        expect(c).toEqual(a)
+        expect(b.shift).not.toEqual(a.shift)
+        expect(d).toEqual(b)
+        expect(folds.skin({forehead: 0, frown: 0, neck: 0}, 1).strength).not.toEqual(a.strength)
     })
 })
 

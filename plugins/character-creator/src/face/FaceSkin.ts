@@ -86,7 +86,7 @@ export class FaceSkin {
     private _uniforms = {
         tA: {value: null as Texture | null}, tB: {value: null as Texture | null}, age: {value: 0}, seed: {value: new Vector3()},
         tone: {value: new Vector4()}, marks: {value: new Vector4()}, more: {value: new Vector3()},
-        moles: {value: Array.from({length: MOLES}, () => new Vector4())}, places: {value: [] as Vector3[]}, eyes: {value: [] as Vector3[]}, mouth: {value: new Vector3()}, oil: {value: 0}, relief: {value: new Vector3(1, 1, 0.65)}, tOwn: {value: null as Texture | null}, own: {value: new Vector4()},
+        moles: {value: Array.from({length: MOLES}, () => new Vector4())}, places: {value: [] as Vector3[]}, eyes: {value: [] as Vector3[]}, mouth: {value: new Vector3()}, oil: {value: 0}, folds: {value: 0}, relief: {value: new Vector3(1, 1, 0.65)}, tOwn: {value: null as Texture | null}, own: {value: new Vector4()},
     }
 
     /** @param read gives a map: `skin24/color.avif` */
@@ -101,6 +101,8 @@ export class FaceSkin {
         g.setAttribute('position', new BufferAttribute(_model.rest, 3))
         g.setAttribute('uv', uv)
         g.setAttribute('places', new BufferAttribute(all, 4, true))
+        g.setAttribute('shift', new BufferAttribute(new Float32Array(2 * _model.count), 2))
+        g.setAttribute('strength', new BufferAttribute(new Uint8Array(2 * _model.count), 2, true))
         g.setIndex(new BufferAttribute(_model.index, 1))
         this._chart = new Mesh(g)
         this._chart.frustumCulled = false
@@ -149,6 +151,16 @@ export class FaceSkin {
             }))
         }
         return m
+    }
+
+    /** The maps go along with the folds of a person ({@link FoldMaker.skin}), or null for those of the model */
+    setFolds(folds: {shift: Float32Array, strength: Uint8Array} | null) {
+        const {shift, strength} = this._chart.geometry.attributes as Record<string, BufferAttribute>
+        this._uniforms.folds.value = folds ? 1 : 0
+        if (!folds) return
+        ;(shift.array as Float32Array).set(folds.shift)
+        ;(strength.array as Uint8Array).set(folds.strength)
+        shift.needsUpdate = strength.needsUpdate = true
     }
 
     /** Skin that someone brought, or null. {@link Face.setPicture} shows it */

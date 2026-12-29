@@ -20,6 +20,8 @@ uniform vec3 mouth;
 varying vec2 vFaceUv;
 varying vec3 vPlace;
 varying vec4 vPlaces;
+varying vec4 vFolds;
+uniform float folds; // 1: this person has folds of their own
 
 vec4 maps(const in vec2 p) { return mix(texture2D(tA, p), texture2D(tB, p), age); }
 vec4 mapsLod(const in vec2 p, const in float l) { return mix(textureLod(tA, p, l), textureLod(tB, p, l), age); }
@@ -98,6 +100,7 @@ float ownHeight(const in vec2 p) {
 float near(const in vec3 a, const in float r) { float d = length(vPlace - a) / r; return exp(-0.5 * d * d); }
 // where the detail of the other side of the face can stand in: not where there is a shape that must fit
 float swapped() {
+    if (folds > 0.5) return vFolds.w;
     float free = smoothstep(26., 36., min(length(vPlace - eyes[0]), length(vPlace - eyes[1]))) * smoothstep(30., 38., length(vPlace - mouth)) *
         smoothstep(20., 28., length(vPlace - places[0])) * smoothstep(26., 36., min(length(vPlace - places[5]), length(vPlace - places[6])));
     return more.z * free * smoothstep(-0.12, 0.12, noise(vPlace / 38. + seed));
@@ -119,11 +122,14 @@ float mole(out float height) {
 
 void main() {
 #ifdef FACE_COLOR
+    #ifndef FACE_CHART
     vec3 c = maps(vFaceUv).rgb;
-    #ifdef FACE_CHART
+    #else
+    vec2 at = vFaceUv + vFolds.xy;
+    vec3 c = maps(at).rgb;
     float lips = vPlaces.x, skin = 1. - lips, height;
-    vec3 low = mapsLod(vFaceUv, 5.).rgb;
-    vec2 other = vec2(1. - vFaceUv.x, vFaceUv.y);
+    vec3 low = mapsLod(at, 5.).rgb;
+    vec2 other = vec2(1. - at.x, at.y);
     float s = swapped();
     // the blotches and the pores apart from the colour around them
     vec3 detail = c / max(low, 1e-3);
@@ -154,25 +160,28 @@ void main() {
     #endif
     gl_FragColor = vec4(c, 1.);
 #elif defined(FACE_NORMAL)
+    #ifndef FACE_CHART
     vec3 n = maps(vFaceUv).xyz * 2. - 1.;
-    #ifdef FACE_CHART
+    #else
+    vec2 at = vFaceUv + vFolds.xy;
+    vec3 n = maps(at).xyz * 2. - 1.;
     float s = swapped(), height;
     if (s > 0.) {
         // only the fine relief changes sides
-        vec2 other = vec2(1. - vFaceUv.x, vFaceUv.y);
-        vec2 mine = mapsLod(vFaceUv, 4.).xy * 2. - 1., its = (maps(other).xy - mapsLod(other, 4.).xy) * 2. * vec2(-1., 1.);
+        vec2 other = vec2(1. - at.x, at.y);
+        vec2 mine = mapsLod(at, 4.).xy * 2. - 1., its = (maps(other).xy - mapsLod(other, 4.).xy) * 2. * vec2(-1., 1.);
         n.xy = mix(n.xy, mine + its, s);
     }
     // the pores of the maps are those of one man: here most of them are other ones
-    vec2 fold = mapsLod(vFaceUv, 3.2).xy * 2. - 1.;
+    vec2 fold = mapsLod(at, 3.2).xy * 2. - 1.;
     float mine = relief.z * (1. - vPlaces.x) * smoothstep(13., 24., min(length(vPlace - eyes[0]), length(vPlace - eyes[1])));
-    n.xy = relief.x * (fold + (n.xy - fold) * (1. - mine));
+    n.xy = relief.x * mix(1., 2. * vFolds.z, folds) * (fold + (n.xy - fold) * (1. - mine));
     float pores = poreHeight(vPlace + seed * 97.);
     if (own.x > 0.) {
         float e = own.w;
         vec2 slope = vec2(ownHeight(vFaceUv + vec2(e, 0.)) - ownHeight(vFaceUv - vec2(e, 0.)), ownHeight(vFaceUv + vec2(0., e)) - ownHeight(vFaceUv - vec2(0., e)));
         // folds stay, the pores of the maps make room
-        n.xy = mix(n.xy, mapsLod(vFaceUv, 3.5).xy * 2. - 1., 0.8 * own.x * min(own.y, 1.));
+        n.xy = mix(n.xy, mapsLod(at, 3.5).xy * 2. - 1., 0.8 * own.x * min(own.y, 1.));
         n.xy -= clamp(0.55 * own.y * own.x * slope, -0.5, 0.5);
     }
     mole(height);
