@@ -274,6 +274,7 @@ export class Field {
         if (this.land.water) {
             const {at: [x, z], side, level} = this.land.water, w = this._wet
             w.waterLevel.value = level
+            this._seas.clear()
             this.water = new Mesh(this.land.big ? this._sea() : new BoxGeometry(side, 0.001, side), this._waterMat ??= waterMaterial(w))
             // (as high as a wave runs up: what is dry of it is left out, water.ts)
             this.water.position.set(x, level + (this.land.like.coast || this.land.relief || this.land.big ? RUN : 0), z)
@@ -324,10 +325,23 @@ export class Field {
         for (const {c, stones} of beds) this.streams.add(c, stones, this.state, false)
     }
     /** its sea: a sheet wherever the land lies lower, and on past the edge there */
+    /** the parts of the land its surface is laid over, each by its corner */
+    private _seas = new Set<string>()
+    /** dug under the sea's level where it was not laid: it is laid there too */
+    private _seaTo(p: Rect) {
+        if (!this.land.big || !this.water) return
+        const EACH = 30, half = this.land.like.size / 2, F = Land.FINE, {side, samples} = this.land, {level} = this.land.water!, own = (v: number) => Math.floor(v / F / EACH) * EACH - half
+        let some = false
+        for (let j = p[1]; j <= p[3]; j += 4) for (let i = p[0]; i <= p[2]; i += 4) if (samples[(j * side + i) * 2] < level) { const key = own(i) + ',' + own(j); if (!this._seas.has(key)) { this._seas.add(key); some = true } }
+        if (some) { this.water.geometry.dispose(); this.water.geometry = this._sea() }
+    }
     private _sea(): BufferGeometry {
-        const {size} = this.land.like, half = size / 2, EACH = 30, FAR = 380, p: number[] = [], nn: number[] = [], uv: number[] = [], low = (x: number, z: number) => { for (let b = 0; b <= EACH; b += 5) for (let a = 0; a <= EACH; a += 5) if (this.land.height(x + a, z + b) < 0.6) return true; return false }
+        const {size} = this.land.like, half = size / 2, EACH = 30, FAR = 380, p: number[] = [], nn: number[] = [], uv: number[] = []
+        // (also where a hand has raised the ground over it: it may sink again)
+        const F = Land.FINE, side = this.land.side, low = (x: number, z: number) => { for (let b = 0; b <= EACH; b += 5) for (let a = 0; a <= EACH; a += 5) { const k = Math.min(side - 1, Math.round((z + b + half) * F)) * side + Math.min(side - 1, Math.round((x + a + half) * F)); if (this.land.samples[k * 2] < 0.6 || this._raw[k] < 0.6) return true } return false }
         const quad = (x0: number, z0: number, x1: number, z1: number) => { for (const [x, z] of [[x0, z0], [x0, z1], [x1, z0], [x1, z0], [x0, z1], [x1, z1]]) { p.push(x, 0, z); nn.push(0, 1, 0); uv.push(x, z) } }
-        for (let z = -half; z < half; z += EACH) for (let x = -half; x < half; x += EACH) if (low(x, z)) {
+        for (let z = -half; z < half; z += EACH) for (let x = -half; x < half; x += EACH) if (this._seas.has(x + ',' + z) || low(x, z)) {
+            this._seas.add(x + ',' + z)
             const x0 = x === -half ? x - FAR : x, z0 = z === -half ? z - FAR : z, x1 = x + EACH >= half ? half + FAR : x + EACH, z1 = z + EACH >= half ? half + FAR : z + EACH
             quad(x0, z0, x1, z1)
         }
@@ -512,6 +526,8 @@ export class Field {
         while (this._resting > 0) this._rest()
         for (const o of [...this._backs]) this._goBack(o, 1)
     }
+    /** when the land was last shaped: what lies on its sand (shells, tufts) is laid out anew once the hand rests */
+    private _strewn = 0
     private _rest() {
         const p = this._hand?.rest()
         if (p) this._live(p)
@@ -533,7 +549,7 @@ export class Field {
     private _live(p: Rect) { const l = this._livePart; this._livePart = l ? [Math.min(l[0], p[0]), Math.min(l[1], p[1]), Math.max(l[2], p[2]), Math.max(l[3], p[3])] : [...p]; this._v.viewer.setDirty() }
     private _box([a, b, c, d]: Rect): Box { const s = this.land.like.size / 2; return [a / Land.FINE - s, b / Land.FINE - s, c / Land.FINE - s, d / Land.FINE - s] }
     /** what grows goes by the new ground, once it lies */
-    private _grownBy(p: Rect) { const b = this._box(p); this._dirty = spread(this._dirty, b); this._lifted = spread(this._lifted, b); this._pool() }
+    private _grownBy(p: Rect) { this._strewn = performance.now(); const b = this._box(p); this._dirty = spread(this._dirty, b); this._lifted = spread(this._lifted, b); this._pool() }
     private _apply({part, by}: Shape, much: number, /** (the land is so already: only noted) */ is = false) {
         const n = this.land.side, s = this.land.samples, hands = this._hands ??= new Float32Array(n * n)
         for (let j = part[1], k = 0; j <= part[3]; j++) for (let i = part[0]; i <= part[2]; i++, k++) if (by[k]) { const o = j * n + i, d = by[k] / 256 * much; if (!is) s[o * 2] += d; hands[o] += d }
@@ -903,7 +919,7 @@ export class Field {
             this._livePart = null
             // (the land first, then the water that was dug: else they paint over each other by turns)
             const wet = this.land.water && this.pools.some ? (this.pools.drain(this.state), true) : false
-            if (this.land.water) this._tide(p)
+            if (this.land.water) { this._tide(p); this._seaTo(p) }
             const pools = wet ? this.pools.lay(this.state) : null
             this.ground.update(p, true, this._v.viewer.renderManager.webglRenderer)
             if (this.land.water && !resend(this._v.viewer.renderManager.webglRenderer, this.ground.sand, p)) this.ground.sand.needsUpdate = true
@@ -919,6 +935,7 @@ export class Field {
             this._v.viewer.renderManager.resetShadows()
             this._v.viewer.setDirty()
         } else if (!this.shaping && !this._about && this.ground.rest()) this._v.viewer.setDirty()
+        if (this._strewn && !this.shaping && !this._going && performance.now() - this._strewn > 450) { this._strewn = 0; this._stands(); this._v.viewer.setDirty() }
         if (!this.shaping && (this._dirty || this._lifted) && (performance.now() - this._touched > 150 || performance.now() - this._grew > 300)) this._regrow()
         if (this._changed) {
             this.ground.update(this._changed.rect, this._changed.heights)

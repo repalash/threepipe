@@ -155,7 +155,7 @@ export class Game {
     /** a wall being drawn: a plate on each step of it */
     private _line = new Object3D()
     /** their lots: the ground levelled for them, no grass on them, nothing of the first things left there */
-    private _lots = new Set<number>()
+    private _lots = new Map<number, {/** the cells laid level for it, and by how much each */ by: Map<string, number>, box: [number, number, number, number], /** the ground there was shaped since */ due: boolean}>()
     private _clears: Parameters<Field['clear']>[0] = []
 
     constructor(private _viewer: ThreeViewer, private _field: Field, private _table: Table, private _stage: (i: Item) => string) {
@@ -267,11 +267,15 @@ export class Game {
         const now = performance.now()
         if (this._painted && now - this._rocked > 90) { this._rocked = now; this._painted.lift(part) }
     }
+    /** the rules know how high the ground is there */
+    private _told([x0, z0, x1, z1]: [number, number, number, number]) {
+        const m = this.play.world.map, half = this._field.land.like.size / 2, W = m.w + 1, c = (v: number, most: number) => Math.min(most, Math.max(0, v))
+        for (let z = c(Math.floor((z0 + half) / 2), m.h); z <= c(Math.ceil((z1 + half) / 2), m.h); z++) for (let x = c(Math.floor((x0 + half) / 2), m.w); x <= c(Math.ceil((x1 + half) / 2), m.w); x++) m.heights[z * W + x] = this._field.land.height(Math.min(half - 0.01, x * 2 - half), Math.min(half - 0.01, z * 2 - half))
+    }
     /** it lies there now: the rules know of it, and the lots on it are level again */
     shaped([x0, z0, x1, z1]: [number, number, number, number]) {
-        const w = this.play.world, m = w.map, half = this._field.land.like.size / 2, W = m.w + 1, c = (v: number, most: number) => Math.min(most, Math.max(0, v))
-        for (let z = c(Math.floor((z0 + half) / 2), m.h); z <= c(Math.ceil((z1 + half) / 2), m.h); z++) for (let x = c(Math.floor((x0 + half) / 2), m.w); x <= c(Math.ceil((x1 + half) / 2), m.w); x++) m.heights[z * W + x] = this._field.land.height(Math.min(half - 0.01, x * 2 - half), Math.min(half - 0.01, z * 2 - half))
-        for (const h of [...this.play.state.houses, ...this.play.state.theirs]) if (h.x + h.wide > x0 && h.x - h.wide < x1 && h.z + h.deep > z0 && h.z - h.deep < z1) this._lots.delete(h.id)
+        this._told([x0, z0, x1, z1])
+        for (const h of [...this.play.state.houses, ...this.play.state.theirs]) if (h.x + h.wide > x0 && h.x - h.wide < x1 && h.z + h.deep > z0 && h.z - h.deep < z1) { const l = this._lots.get(h.id); if (l) l.due = true }
         this._waters()
         this._rocked = 0
         this.lift([x0, z0, x1, z1])
@@ -484,18 +488,27 @@ export class Game {
     /** the ground under what was built or taken down since */
     private _settle() {
         const s = this.play.state, built = [...s.houses, ...s.theirs].filter(h => h.looks), w = this.play.world, m = w.map, half = this._field.land.like.size / 2, land = this._field.land
-        if (built.length === this._lots.size && built.every(h => this._lots.has(h.id))) return
-        const cells: Parameters<Field['change']>[0] = []
-        for (const h of built) if (!this._lots.has(h.id)) {
+        if (built.length === this._lots.size && built.every(h => { const l = this._lots.get(h.id); return l && !l.due })) return
+        const cells: Parameters<Field['change']>[0] = [], stand = new Set(built.map(h => h.id)), bare: [number, number, number, number][] = []
+        // (where one stood that is gone the ground is as it was)
+        for (const [id, l] of [...this._lots]) if (!stand.has(id)) {
+            this._lots.delete(id)
+            bare.push(l.box)
+            for (const [k, by] of l.by) { const [x, z] = k.split(',').map(Number), c = land.at(...land.middle(x, z)); if (c) cells.push({x, z, height: c.height - by}) }
+        }
+        if (cells.length) { this._field.change(cells.splice(0)); for (const b of bare) this._told(b) }
+        for (const h of built) if (!this._lots.get(h.id) || this._lots.get(h.id)!.due) {
+            const lot = this._lots.get(h.id) ?? {by: new Map<string, number>(), box: [h.x - h.wide / 2 - 9, h.z - h.deep / 2 - 9, h.x + h.wide / 2 + 9, h.z + h.deep / 2 + 9] as [number, number, number, number], due: false}
+            lot.due = false
+            this._lots.set(h.id, lot)
             const cell = land.like.cell, reach = 7
             for (let z = h.z - h.deep / 2 - reach; z < h.z + h.deep / 2 + reach; z += cell) for (let x = h.x - h.wide / 2 - reach; x < h.x + h.wide / 2 + reach; x += cell) {
                 const c = land.at(x, z)
                 if (!c) continue
                 const [mx, mz] = land.middle(c.x, c.z), W = m.w + 1, at = Math.min(m.h - 1, Math.floor((mz + half) / 2)) * W + Math.min(m.w - 1, Math.floor((mx + half) / 2)), want = (m.heights[at] + m.heights[at + 1] + m.heights[at + W] + m.heights[at + W + 1]) / 4, by = want - land.height(mx, mz)
-                if (Math.abs(by) > 0.004) cells.push({x: c.x, z: c.z, height: c.height + by})
+                if (Math.abs(by) > 0.004) { cells.push({x: c.x, z: c.z, height: c.height + by}); const k = c.x + ',' + c.z; lot.by.set(k, (lot.by.get(k) ?? 0) + by) }
             }
         }
-        this._lots = new Set(built.map(h => h.id))
         if (cells.length) this._field.change(cells)
         this._clear()
         this._viewer.renderManager.resetShadows()
