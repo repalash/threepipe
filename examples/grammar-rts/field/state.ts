@@ -127,6 +127,23 @@ export class GroundState {
         for (let j = rect[1]; j <= rect[3]; j++) for (let i = rect[0]; i <= rect[2]; i++) this.data[(j * this.n + i) * 4 + 2] = was[(j - rect[1]) * w + i - rect[0]]
         this.map.needsUpdate = true
     }
+    /** An acre: ripe corn over so much of the land, on turned earth. What was there, to be put back by `fallow` */
+    acre(x: number, z: number, wide: number, deep: number): {rect: Rect, was: Uint8Array} {
+        const rect = this.rect(x - wide / 2 - 1, z - deep / 2 - 1, x + wide / 2 + 1, z + deep / 2 + 1), {n} = this, w = rect[2] - rect[0] + 1, was = new Uint8Array(w * (rect[3] - rect[1] + 1) * 4), half = this.land.like.size / 2
+        for (let j = rect[1]; j <= rect[3]; j++) for (let i = rect[0]; i <= rect[2]; i++) {
+            const k = (j * n + i) * 4, o = ((j - rect[1]) * w + i - rect[0]) * 4, out = Math.max(Math.abs(i / Land.FINE - half - x) - wide / 2, Math.abs(j / Land.FINE - half - z) - deep / 2), in_ = 255 * Math.min(1, Math.max(0, 0.5 - out))
+            for (let c = 0; c < 4; c++) was[o + c] = this.sown[k + c]
+            if (in_ <= this.sown[k]) continue
+            this.sown[k] = in_
+            this.sown[k + 1] = 255
+            this.sown[k + 2] = 0
+        }
+        return {rect, was}
+    }
+    fallow({rect, was}: {rect: Rect, was: Uint8Array}) {
+        const w = rect[2] - rect[0] + 1
+        for (let j = rect[1]; j <= rect[3]; j++) this.sown.set(was.subarray((j - rect[1]) * w * 4, (j - rect[1] + 1) * w * 4), (j * this.n + rect[0]) * 4)
+    }
     /** how high the water stands at a place (null: it is dry) */
     waterAt(x: number, z: number): number | null {
         if (!this.wet) return null

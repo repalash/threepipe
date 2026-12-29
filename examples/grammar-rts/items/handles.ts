@@ -158,15 +158,15 @@ function houseBlocks(t: Table, id: string): Object3D {
     return o
 }
 function plotBlocks(t: Table, id: string, pieces: Piece[]): Object3D {
-    const o = new Object3D(), flat: Record<string, [string, number]> = {'Path': ['#d9cdb8', 0.06], 'Bed': ['#7b5a44', 0.2], 'Bush': ['#5fae5b', 0.9], 'Wood pile': ['#c39462', 0.8], 'Barrels': ['#a9774f', 0.8], 'Bench': ['#4a78c8', 0.5], 'Flag': ['#4a78c8', 3.6]}
+    const o = new Object3D(), flat: Record<string, [string, number]> = {'Path': ['#d9cdb8', 0.06], 'Corn': ['#e2b34a', 0.9], 'Kitchen bed': ['#7b5a44', 0.2], 'Haystack': ['#ecc65c', 1.9], 'Barn': ['#e9d9b6', 4], 'Bed': ['#7b5a44', 0.2], 'Bush': ['#5fae5b', 0.9], 'Wood pile': ['#c39462', 0.8], 'Barrels': ['#a9774f', 0.8], 'Bench': ['#4a78c8', 0.5], 'Flag': ['#4a78c8', 3.6]}
     box(o, '#a9cf86', 0, 0.01, 0, t.number(id, 'wide'), 0.02, t.number(id, 'deep'))
     for (const p of pieces) {
         if (p.name === 'House') { const h = houseBlocks(t, t.choice(id, 'house')); h.position.set(p.x, 0, p.z); o.add(h) } else if (p.name === 'Fence') {
             const long = p.deep > p.wide, l = Math.max(p.wide, p.deep), k = Math.max(1, Math.round(l / 1.9))
             for (const y of [0.42, 0.86]) box(o, '#b98254', p.x, y, p.z, long ? 0.07 : l, 0.1, long ? l : 0.07)
             for (let j = 0; j <= k; j++) box(o, '#9b6a43', p.x + (long ? 0 : l * (j / k - 0.5)), 0.54, p.z + (long ? l * (j / k - 0.5) : 0), 0.13, 1.08, 0.13)
-        } else if (p.name === 'Tree') { box(o, '#8d6a4d', p.x, 0.8, p.z, 0.3, 1.6, 0.3); box(o, '#5fae5b', p.x, 2.5, p.z, 1.9, 1.9, 1.9) } else {
-            const [color, tall] = flat[p.name] ?? ['#cccccc', 0.5], small = p.name === 'Path' || p.name === 'Bed' ? 1 : p.name === 'Flag' ? 0 : 0.5
+        } else if (p.name === 'Tree' || p.name === 'Apple tree') { box(o, '#8d6a4d', p.x, 0.8, p.z, 0.3, 1.6, 0.3); box(o, '#5fae5b', p.x, 2.5, p.z, 1.9, 1.9, 1.9) } else {
+            const [color, tall] = flat[p.name] ?? ['#cccccc', 0.5], small = ['Path', 'Bed', 'Kitchen bed', 'Corn', 'Barn'].includes(p.name) ? 1 : p.name === 'Flag' ? 0 : 0.5
             box(o, color, p.x, tall / 2, p.z, small ? Math.min(p.wide * (small === 1 ? 1 : 0.7), small === 1 ? 99 : 1.6) : 0.12, tall, small ? Math.min(p.deep * (small === 1 ? 1 : 0.7), small === 1 ? 99 : 1.6) : 0.12)
         }
     }
@@ -174,7 +174,7 @@ function plotBlocks(t: Table, id: string, pieces: Piece[]): Object3D {
 }
 
 /** what the page gives: `put` sets a number (kept, and its slider moved), `done` when it is let go (`changed`: build it again) */
-export interface Hands {put(of: string, key: string, v: number | string): void, pieces(id: string): Piece[], /** a pull, or a key, begins: what undo goes back to */ begin(): void, done(changed: boolean): void, live(): void, frame(): {left: number, right: number, top: number, bottom: number}}
+export interface Hands {put(of: string, key: string, v: number | string): void, pieces(id: string): Piece[], /** what stands there while it is pulled (none: plain blocks) */ stand?(): Object3D | null, /** a pull, or a key, begins: what undo goes back to */ begin(): void, done(changed: boolean): void, live(): void, frame(): {left: number, right: number, top: number, bottom: number}}
 export class Handles {
     /** in the picture: the side that is lit, and the blocks */
     readonly root = new Object3D()
@@ -462,7 +462,8 @@ export class Handles {
             if (!live) return
             live.update(homeLike(t, i.id))
             this._blocks = live.mesh
-        } else this._blocks = sort(i) === 'plot' ? plotBlocks(t, i.id, this._hands.pieces(i.id)) : houseBlocks(t, i.id)
+        } else this._blocks = this._hands.stand?.() ?? null
+        this._blocks ??= sort(i) === 'plot' ? plotBlocks(t, i.id, this._hands.pieces(i.id)) : houseBlocks(t, i.id)
         this.root.add(this._blocks)
         if (this._target) this._target.visible = false
         this._viewer.renderManager.resetShadows()

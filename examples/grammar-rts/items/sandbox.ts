@@ -16,6 +16,7 @@ import {children} from './keep-dom.js'
 import type {Table} from './table.js'
 import {Handles} from './handles.js'
 import {homeSize, homeTable, HOUSE, isHome, lookOf, PLOT} from './own-home.js'
+import {LiveHome} from './live-home.js'
 import {layoutNow} from './plot.js'
 import {plotLike} from './preview.js'
 
@@ -129,6 +130,7 @@ export class Sandbox {
         this._marks.add(new Mesh(new TorusGeometry(1, 0.045, 6, 64).rotateX(Math.PI / 2), yellow), new Mesh(new SphereGeometry(0.42, 20, 14), new UnlitMaterial({color: '#e4632d'}) as any))
         for (const m of this._marks.children) { m.castShadow = false; m.userData.__keepShadowDef = true; m.userData.userSelectable = false }
         this._marks.visible = false
+        this._live = new LiveHome(_d.table)
         this._grips = this._held()
         this._rollHome()
         this._brush = new BrushMark(() => _d.field.land, (x, y, z) => 2 * _d.camera.getWorldPosition(new Vector3()).distanceTo(new Vector3(x, y, z)) * Math.tan((_d.camera as unknown as PerspectiveCamera).fov * Math.PI / 360) / Math.max(1, _d.canvas.clientHeight))
@@ -546,11 +548,14 @@ export class Sandbox {
 
     // ── a home's grips: those of its own page (handles.ts), on the home where it stands
     private _grips: Handles
+    private readonly _live: LiveHome
     private _gripped: {id: number, own: Table, at: Object3D, /** it has other numbers now and is still being made: blocks stand there */ waits: boolean} | null = null
     private _held() {
         const d = this._d
         return new Handles(d.viewer, d.camera, d.canvas, d.table, {
-            begin: () => { /* each pull is one step */ }, live: () => { /* blocks follow it */ },
+            // (the real one, changing; before all of it is made, plain blocks)
+            stand: () => this._live.ready ? this._live.root : null,
+            begin: () => { this._live.calm = false }, live: () => { /* blocks follow it */ },
             put: (of, key, v) => { this._gripped!.own.get(of).settings![key].value = v as never },
             pieces: id => layoutNow(plotLike(this._gripped?.own ?? d.table, id)),
             done: changed => { if (changed) this._pulled() },
@@ -577,7 +582,8 @@ export class Sandbox {
         if (typeof r === 'number') { this._ordered({ground: false}); this._picked = r; this._d.game.town.stays(r) }
     }
     /** each frame: they are on what is picked, if it is a home; and its blocks stay until it is built */
-    private _grip(at: ReturnType<Sandbox['_place']>) {
+    private _tends = false
+    private _grip(at: ReturnType<Sandbox['_place']>, dt = 0) {
         const {game, table} = this._d, b = at?.t.sort === 'building' && isHome(at.t.it.look) && !this._goes ? at.t.it : null, g = this._gripped
         if (!b) { if (!g) return; this._gripped = null; this._grips.show(null) } else if (!g || g.id !== b.id) {
             const o = new Object3D(), seen = new Object3D(), own = homeTable(table, b.look!), [w, d] = b.rot % 2 ? [b.h, b.w] : [b.w, b.h]
@@ -586,10 +592,13 @@ export class Sandbox {
             o.position.set(at!.x, this._high(at!.x, at!.z), at!.z)
             o.rotation.y = -b.rot * Math.PI / 2
             this._gripped = {id: b.id, own, at: o, waits: false}
+            void this._live.take(own)
             this._grips.use(own)
             this._grips.show(own.get(PLOT), o)
         } else if (g.waits) { const h = game.play.state.houses.find(q => q.id === b.id) ?? game.play.state.theirs.find(q => q.id === b.id); if (h && game.town.has(h)) { g.waits = false; this._grips.show(g.own.get(PLOT), g.at) } }
         const hide = this._gripped && this._grips.shown ? this._gripped.id : null
+        if (hide !== null && this._live.ready) { this._live.update(this._gripped!.own, dt); game.tend({x: at!.x, z: at!.z, rot: b!.rot, wide: this._gripped!.own.number(PLOT, 'wide'), deep: this._gripped!.own.number(PLOT, 'deep'), pieces: this._live.pieces}); this._stirred() } else if (this._tends) game.tend(null)
+        this._tends = hide !== null && this._live.ready
         if (game.town.without !== hide) { game.town.without = hide; game.town.changed(); this._stirred() }
     }
 
@@ -622,7 +631,7 @@ export class Sandbox {
         this._shaper.step(dt)
         if (this._brush.step(dt)) this._d.viewer.setDirty()
         const at = this._picked === null || this._adds || this._tool ? null : this._place(this._picked)
-        this._grip(at)
+        this._grip(at, dt)
         if (!this._goes && !this._adds) { if (at && !this._gripped) this._ring(at.x, at.z, at.wide, at.turn); else this._marks.visible = false }
         this._tips.hidden = !at || !!this._goes
         if (at) { const [x, y] = this._dot(at.x, this._high(at.x, at.z) + at.up, at.z), r = this._root.getBoundingClientRect(); this._tips.style.transform = `translate(${Math.round(Math.min(r.width - 110, Math.max(110, x - r.left)))}px, ${Math.round(Math.max(120, y - r.top))}px) translate(-50%, -100%)` }

@@ -665,7 +665,8 @@ export class World {
             const y = m.heights[z * W + x]
             lo = Math.min(lo, y); hi = Math.max(hi, y)
         }
-        if (hi - lo > (w * h > 9 ? 3.2 : 2.2)) return {ok: false, reason: 'The ground is too uneven'}
+        // (a farm shapes its own ground: the larger, the more)
+        if (hi - lo > (w * h > 9 ? 3.2 + (type === 'house' ? Math.max(0, w + h - 16) * 0.24 : 0) : 2.2)) return {ok: false, reason: 'The ground is too uneven'}
         // deer stand anywhere; units are pushed out of a new foundation
         return {ok: true, tiles: [tx, tz, w, h]}
     }

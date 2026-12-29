@@ -1,6 +1,6 @@
 // The sound of a film: each sound the game made while it was filmed, at its moment, made again by the game's own voice (audio.ts), over its
 // outdoors by day and by night, the sea, and a few plucked notes. node …/tools/film-sound.mjs <film.sounds.json> <out.wav> <seconds> [short]
-// `short`: with a beat (120 a minute); `over`: only what happens and the sea, to lie under a piece of music.
+// `short`: with a beat (120 a minute); `over`, `story`: only what happens and the sea, to lie under a piece of music.
 import {spawnSync} from 'node:child_process'
 import {readFileSync, writeFileSync} from 'node:fs'
 import {createRequire} from 'node:module'
@@ -15,7 +15,7 @@ await page.addInitScript({path: new URL('./film/clock.js', import.meta.url).path
 await page.route('**/film-sound.html', r => r.fulfill({contentType: 'text/html', body: '<!doctype html><title>sound</title>'}))
 await page.goto(base + 'film-sound.html')
 const data = await page.evaluate(async([list, seconds, at, kind_]) => {
-    const S_ = seconds
+    const S_ = seconds, over = kind_ === 'over' || kind_ === 'story'
     let seed = 11
     Math.random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296 }
     const R = 48000, off = new OfflineAudioContext(2, Math.ceil(S_ * R), R)
@@ -24,9 +24,9 @@ const data = await page.evaluate(async([list, seconds, at, kind_]) => {
     window.AudioContext = function() { return new Proxy(off, {get: (o, k) => { if (k === 'currentTime') return T; if (k === 'state') return 'running'; const v = o[k]; return typeof v === 'function' ? v.bind(o) : v }}) }
     const {Audio} = await import(at + 'audio.js'), {SOUNDS} = await import(at + 'items/sounds.js')
     window.film.hold()
-    const a = new Audio(), night = t => (kind_ ? t > 16.8 && t < 17.8 : t > 59 && t < 62.6) ? 1 : 0
+    const a = new Audio(), night = t => (kind_ === 'story' ? t > 22.4 : kind_ ? t > 16.8 && t < 17.8 : t > 59 && t < 62.6) ? 1 : 0
     a.unlock()
-    a.setVolumes(0.9, 0.9, kind_ === 'over' ? 0.15 : 0.55)
+    a.setVolumes(0.9, 0.9, over ? 0.15 : 0.55)
     const all = [...list]
     for (let k = 0; k < S_ * 50; k++) {
         T = k / 50
@@ -37,7 +37,7 @@ const data = await page.evaluate(async([list, seconds, at, kind_]) => {
     // the sea: two washes of noise that come and go, not together
     const n = R * 7, noise = off.createBuffer(2, n, R)
     for (let c = 0; c < 2; c++) { const d = noise.getChannelData(c); let b = 0; for (let i = 0; i < n; i++) { b = b * 0.97 + (Math.random() * 2 - 1) * 0.03; d[i] = b * 6 } for (let i = 0; i < R / 2; i++) { const q = i / (R / 2); d[i] = d[i] * q + d[n - R / 2 + i] * (1 - q) } }
-    const near = kind_ === 'over' ? [[0, 0.35], [2, 0.2], [4.4, 0.6], [4.9, 0.15], [6.7, 0.45], [6.9, 0.05], [24, 0.1], [S_, 0.2]] : kind_ ? [[0, 0.3], [2, 0.2], [4.6, 0.55], [5, 0.2], [7, 0.4], [7.4, 0.08], [21.7, 0.1], [24, 0.3], [S_, 0.3]] : [[0, 0.02], [6, 0.03], [9.5, 0.16], [22, 0.18], [26, 0.42], [29.4, 0.6], [30.5, 0.16], [36, 0.24], [39.6, 0.42], [41, 0.15], [66, 0.13], [77, 0.24], [S_, 0]]
+    const near = kind_ === 'story' ? [[0, 0.6], [1.8, 0.4], [3.5, 0.25], [12.5, 0.2], [12.7, 0.03], [20.4, 0.03], [20.6, 0.25], [24, 0.4], [S_, 0.4]] : kind_ === 'over' ? [[0, 0.35], [2, 0.2], [4.4, 0.6], [4.9, 0.15], [6.7, 0.45], [6.9, 0.05], [24, 0.1], [S_, 0.2]] : kind_ ? [[0, 0.3], [2, 0.2], [4.6, 0.55], [5, 0.2], [7, 0.4], [7.4, 0.08], [21.7, 0.1], [24, 0.3], [S_, 0.3]] : [[0, 0.02], [6, 0.03], [9.5, 0.16], [22, 0.18], [26, 0.42], [29.4, 0.6], [30.5, 0.16], [36, 0.24], [39.6, 0.42], [41, 0.15], [66, 0.13], [77, 0.24], [S_, 0]]
     for (const [every, high, pan] of [[7.3, 900, -0.35], [9.1, 520, 0.35]]) {
         const s = off.createBufferSource(), f = off.createBiquadFilter(), g = off.createGain(), p = off.createStereoPanner(), way = off.createGain()
         Object.assign(s, {buffer: noise, loop: true, loopEnd: 6.5})

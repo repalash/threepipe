@@ -2044,7 +2044,7 @@
     },
     "width": {
      "value": 10,
-     "min": 5,
+     "min": 3.6,
      "max": 24,
      "step": 0.1,
      "label": "How wide",
@@ -2053,7 +2053,7 @@
     },
     "depth": {
      "value": 7,
-     "min": 4,
+     "min": 3.2,
      "max": 16,
      "step": 0.1,
      "label": "How deep",
@@ -2070,7 +2070,7 @@
     },
     "height": {
      "value": 2.9,
-     "min": 2.4,
+     "min": 2.1,
      "max": 5,
      "step": 0.05,
      "label": "How high a floor is",
@@ -2189,8 +2189,8 @@
     },
     "wide": {
      "value": 20,
-     "min": 10,
-     "max": 50,
+     "min": 6,
+     "max": 80,
      "step": 0.5,
      "label": "How wide",
      "unit": "m",
@@ -2198,8 +2198,8 @@
     },
     "deep": {
      "value": 18,
-     "min": 10,
-     "max": 50,
+     "min": 6,
+     "max": 80,
      "step": 0.5,
      "label": "How deep",
      "unit": "m",
@@ -2277,6 +2277,15 @@
      "step": 0.05,
      "label": "Wood, barrels, a bench: a share",
      "group": "Living"
+    },
+    "farm": {
+     "value": "yes",
+     "options": [
+      "yes",
+      "no"
+     ],
+     "label": "What is over is farmed",
+     "group": "Lot"
     },
     "seed": {
      "value": 3,

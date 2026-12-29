@@ -13,7 +13,8 @@ import {homesBy, olderPiece, pageViewer} from './older.js'
 import {PLOT} from './own-home.js'
 import {speciesLook, speciesOf} from './species.js'
 import {homeOf, homePiece, ofHomes} from './homes.js'
-import {grammarEngine, layout, type PlotLike} from './plot.js'
+import {appleTree, BARN, haystack, kitchenBed} from './farm.js'
+import {grammarEngine, layout, type Piece, type PlotLike} from './plot.js'
 import {newHouse, GROVE, type House, timberBuilding, townPart} from './town.js'
 
 // An item to look at, standing in the field: what is built shows as the field itself, from as near as it needs; what is
@@ -104,34 +105,48 @@ const but = (t: Table, over: Record<string, number | string>) => ({number: (id: 
 /** what a plot is planned with */
 export function plotLike(t: Table, id: string): PlotLike {
     const house = t.choice(id, 'house'), yes = (k: string) => t.choice(id, k) === 'yes' ? 1 : 0
-    return {wide: t.number(id, 'wide'), deep: t.number(id, 'deep'), seed: t.number(id, 'seed'), attrs: {HouseW: t.number(house, 'width') + 1, HouseD: t.number(house, 'depth') + 1, Front: t.number(id, 'front'), PathW: t.number(id, 'path'), FenceOn: yes('fence'), Gates: t.choice(id, 'gates') === 'every-side' ? 4 : 1, FlagOn: yes('flag'), Beds: t.number(id, 'beds'), Work: t.number(id, 'work'), Green: t.number(id, 'green')}}
+    return {wide: t.number(id, 'wide'), deep: t.number(id, 'deep'), seed: t.number(id, 'seed'), attrs: {HouseW: t.number(house, 'width') + 1, HouseD: t.number(house, 'depth') + 1, Front: t.number(id, 'front'), PathW: t.number(id, 'path'), FenceOn: yes('fence'), Gates: t.choice(id, 'gates') === 'every-side' ? 4 : 1, FlagOn: yes('flag'), Beds: t.number(id, 'beds'), Work: t.number(id, 'work'), Green: t.number(id, 'green'), Farm: yes('farm')}}
 }
 export const plotPieces = async(t: Table, id: string) => { const l = plotLike(t, id); return layout(await grammarEngine(), l.wide, l.deep, l.seed, l.attrs) }
+/** What stands on a plot, one piece at a time (`k`: which one of them): all but its house, and the corn, which is the land's own. What each is made of is made once */
+export async function plotMaker(t: Table): Promise<(p: Piece, k: number) => Object3D | null> {
+    const ready = new Map<string, Object3D>(), wood = (await sceneMaterial('Fence wood') ?? WOOD()) as PhysicalMaterial, stacks = [1, 2, 3].map(haystack), kitchen = [0, 1, 2].map(kitchenBed)
+    await Promise.all(['cabbage-bed', 'wood-pile', 'water-barrel', 'garden-bench', 'small-tree', ...BUSHES].map(async i => { ready.set(i, (await preview(t.get(i), t)).object ?? new Object3D()) }))
+    const other = (item: string) => ready.get(item)!.clone(), of: Record<string, string> = {Fence: 'garden-fence', Path: 'garden-path', Flag: 'player-flag', Bed: 'cabbage-bed', 'Wood pile': 'wood-pile', Barrels: 'water-barrel', Bench: 'garden-bench', Tree: 'small-tree', 'Apple tree': 'small-tree', Haystack: 'farm-field', 'Kitchen bed': 'cabbage-bed'}
+    return (p, k) => {
+        if (p.name === 'House' || p.name === 'Corn' || p.name === 'Barn') return null
+        const long = p.deep > p.wide, item = p.name === 'Bush' ? BUSHES[k % 3] : of[p.name], o = new Object3D()
+        o.name = p.name
+        o.userData.item = item
+        o.add(p.name === 'Fence' ? fenceOf(but(t, {plan: 'line', long: Math.max(p.wide, p.deep), seed: k}), 'garden-fence', wood) : p.name === 'Path' ? pavingOf(but(t, {long: p.deep, wide: p.wide}), 'garden-path') : p.name === 'Flag' ? flagOf(t, 'player-flag')
+            : p.name === 'Haystack' ? stacks[k % 3].clone() : p.name === 'Kitchen bed' ? kitchen[Math.round(p.z / 2.9 + 40) % 3].clone() : p.name === 'Apple tree' ? appleTree(other(item), k) : other(item))
+        o.position.set(p.x, 0, p.z)
+        if (p.name === 'Fence' && long || (p.name === 'Bed' || p.name === 'Kitchen bed') && long) o.rotation.y = Math.PI / 2
+        if (p.name === 'Bush' || p.name === 'Tree' || p.name === 'Apple tree' || p.name === 'Haystack') { o.rotation.y = k * 1.3; const fit = Math.min(1, Math.min(p.wide, p.deep) / 2); o.scale.setScalar(p.name === 'Bush' ? 0.65 + 0.35 * fit : p.name === 'Apple tree' ? 0.92 + 0.16 * (k * 0.37 % 1) : 1) }
+        if (p.name === 'Wood pile' || p.name === 'Bench') o.rotation.y = p.x < 0 ? Math.PI / 2 : -Math.PI / 2
+        return o
+    }
+}
+const BUSHES = ['round-bush', 'flowering-bush', 'tall-bush']
+/** a farm's barn, for whoever asks */
+export const barnOf = (t: Table, seed = 9) => newHouse(but(t, {...BARN, seed}), 'timber-building')
 /** plot: its pieces, as its grammar lays them out, each an item of its own */
 async function plotOf(t: Table, id: string, /** its house is nobody else's: it is in it at once */ alone = false): Promise<Object3D> {
-    const o = new Object3D(), ready = new Map<string, Object3D>(), wood = (await sceneMaterial('Fence wood') ?? WOOD()) as PhysicalMaterial
-    const other = async(item: string) => { let one = ready.get(item); if (!one) ready.set(item, one = (await preview(t.get(item), t)).object ?? new Object3D()); return one.clone() }
-    const bushes = ['round-bush', 'flowering-bush', 'tall-bush']
-    let k = 0
-    const houses: Promise<unknown>[] = []
+    const o = new Object3D(), make = await plotMaker(t), houses: Promise<unknown>[] = []
     // (its house takes longest, for its photos: the plot is there before it, and says when it has come)
     const coming = () => { const h = new Object3D(); houses.push(alone ? newHouse(t, t.choice(id, 'house') as House).then(it => { h.add(it) }) : timberBuilding(t, t.choice(id, 'house') as House, id).then(it => { h.userData.shares = {it, whole: true}; hold(h) })); return h }
+    let k = 0
     for (const p of await plotPieces(t, id)) {
         k++
-        const long = p.deep > p.wide
-        const c = p.name === 'House' ? coming() : p.name === 'Fence' ? fenceOf(but(t, {plan: 'line', long: Math.max(p.wide, p.deep), seed: k}), 'garden-fence', wood)
-            : p.name === 'Path' ? pavingOf(but(t, {long: p.deep, wide: p.wide}), 'garden-path') : p.name === 'Flag' ? flagOf(t, 'player-flag') : p.name === 'Bed' ? await other('cabbage-bed') : p.name === 'Wood pile' ? await other('wood-pile')
-                : p.name === 'Barrels' ? await other('water-barrel') : p.name === 'Bench' ? await other('garden-bench') : p.name === 'Tree' ? await other('small-tree') : await other(bushes[k % 3])
-        const holder = new Object3D()
-        holder.name = p.name
-        holder.userData.item = p.name === 'House' ? t.choice(id, 'house') : p.name === 'Bush' ? bushes[k % 3] : {Fence: 'garden-fence', Path: 'garden-path', Flag: 'player-flag', Bed: 'cabbage-bed', 'Wood pile': 'wood-pile', Barrels: 'water-barrel', Bench: 'garden-bench', Tree: 'small-tree'}[p.name]
-        holder.add(c)
-        holder.position.set(p.x, 0, p.z)
-        if (p.name === 'Fence' && long) holder.rotation.y = Math.PI / 2
-        if (p.name === 'Bush' || p.name === 'Tree') { holder.rotation.y = k * 1.3; const fit = Math.min(1, Math.min(p.wide, p.deep) / (p.name === 'Tree' ? 3 : 2)); holder.scale.setScalar(p.name === 'Tree' ? 1 : 0.65 + 0.35 * fit) }
-        if (p.name === 'Bed' && long) holder.rotation.y = Math.PI / 2
-        if (p.name === 'Wood pile' || p.name === 'Bench') holder.rotation.y = p.x < 0 ? Math.PI / 2 : -Math.PI / 2
-        o.add(holder)
+        let one = make(p, k)
+        if (p.name === 'House' || p.name === 'Barn') {
+            one = new Object3D()
+            one.name = p.name
+            one.userData.item = p.name === 'House' ? t.choice(id, 'house') : 'timber-building'
+            one.position.set(p.x, 0, p.z)
+            if (p.name === 'House') one.add(coming()); else { const h = one; houses.push(barnOf(t).then(it => { h.add(it) })) }
+        }
+        if (one) o.add(one)
     }
     whole.set(o, Promise.all(houses))
     return o

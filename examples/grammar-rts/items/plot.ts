@@ -15,6 +15,7 @@ attr Beds = 0.5
 attr Work = 0.5
 attr Green = 0.5
 attr FlagOn = 0
+attr Farm = 1
 const Edge = 0.3
 const Gate = 1.8
 const SideGate = 3
@@ -33,7 +34,41 @@ SideEdge   --> when(FenceOn < 0.5): NIL
 Run        --> I("Fence")
 
 // the house in the middle, a yard before, behind and on each side of it
-Inside     --> Split(Z) { ~Front: FrontYard | HouseD: Middle | ~1: BackYard }
+// (a large plot is a farm: the homestead keeps its size, and what is over becomes land that is worked: corn and an orchard on
+// the one side, the barn and more corn on the other, a kitchen garden, corn and hay behind)
+Inside     --> when(Farm < 0.5): Homestead
+             | when(scope.x > max(HouseW + 7, 14) + 9): Split(X) { ~1: West | 0.7: NIL | max(HouseW + 7, 14): Long | 0.7: NIL | ~1: East }
+             | else: Long
+Long       --> when(Farm < 0.5): Homestead
+             | when(scope.z > max(HouseD + 9, 15) + 5): Split(Z) { max(HouseD + 9, 15): Homestead | 0.7: NIL | ~1: Behind }
+             | else: Homestead
+West       --> when(scope.z < 18): Corn
+             | else: Split(Z) { ~1.2: Corn | 0.7: NIL | ~1: Orchard }
+East       --> when(scope.z < 18): Yard2
+             | else: Split(Z) { ~1: Yard2 | 0.7: NIL | ~1.2: Corn }
+Behind     --> when(scope.x < 12): Kitchen
+             | else: Split(X) { ~1: Kitchen | 0.7: NIL | ~1: Hay }
+Corn       --> when(min(scope.x, scope.z) < 2.2): NIL
+             | else: I("Corn")
+Orchard    --> Repeat(X, scope.x / max(1, rint(scope.x / 4.4))) { OrchardRow }
+OrchardRow --> Repeat(Z, scope.z / max(1, rint(scope.z / 4.4))) { Fruit }
+Fruit      --> when(min(scope.x, scope.z) < 2.6): NIL
+             | else: I("Apple tree")
+Kitchen    --> Repeat(X, scope.x / max(1, rint(scope.x / 4.6))) { KitchenRow }
+KitchenRow --> Repeat(Z, scope.z / max(1, rint(scope.z / 2.9))) { KitchenBed }
+KitchenBed --> when(scope.x < 3.6): NIL
+             | when(scope.z < 2.1): NIL
+             | else: I("Kitchen bed")
+Yard2      --> when(scope.x < 8.5): Hay
+             | when(scope.z < 9): Hay
+             | else: Split(Z) { 8: BarnSpot | ~1: Hay }
+BarnSpot   --> I("Barn")
+Hay        --> Repeat(X, scope.x / max(1, rint(scope.x / 3.6))) { HayRow }
+HayRow     --> Repeat(Z, scope.z / max(1, rint(scope.z / 3.6))) { HaySpot }
+HaySpot    --> when(min(scope.x, scope.z) < 2.4): NIL
+             | else: I("Haystack")
+
+Homestead  --> Split(Z) { ~Front: FrontYard | HouseD: Middle | ~1: BackYard }
 Middle     --> Split(X) { ~1: LeftYard | HouseW: House | ~1: RightYard }
 House      --> I("House")
 

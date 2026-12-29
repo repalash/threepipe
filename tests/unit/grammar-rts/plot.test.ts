@@ -39,6 +39,23 @@ describe('a plot', () => {
         expect(names({Green: 1}).filter(n => n === 'Bush' || n === 'Tree').length).toBeGreaterThan(4)
         expect(plan(24, 22, {}, 9)).toEqual(plan(24, 22, {}, 9))
     })
+    test('a large one is a farm: corn, a barn, fruit trees, a kitchen garden and hay, none on another; a small one has none of it', () => {
+        const FARM = ['Corn', 'Barn', 'Apple tree', 'Kitchen bed', 'Haystack'], has = (p: {name: string}[]) => FARM.filter(n => p.some(q => q.name === n))
+        expect(has(plan(16, 16))).toEqual([])
+        expect(has(plan(46, 38))).toEqual(FARM)
+        expect(has(plan(46, 38, {Farm: 0}))).toEqual([])
+        for (let wide = 9; wide <= 80; wide += 3.7) for (const deep of [9, 17.3, 26, 41, 80]) {
+            const p = plan(wide, deep, {Beds: 1, Work: 1, Green: 1}), at = `${wide} x ${deep}`
+            expect(p.filter(q => q.name === 'House').length, at).toBe(1)
+            expect(p.filter(q => q.name === 'Barn').length, at).toBeLessThan(2)
+            const farm = p.filter(q => FARM.includes(q.name)), house = p.find(q => q.name === 'House')!
+            for (const q of farm) {
+                expect(Math.abs(q.x) + q.wide / 2, at).toBeLessThan(wide / 2 + 1e-3)
+                expect(Math.abs(q.z) + q.deep / 2, at).toBeLessThan(deep / 2 + 1e-3)
+                for (const o of [house, ...farm]) if (o !== q) expect(Math.abs(q.x - o.x) >= (q.wide + o.wide) / 2 - 1e-6 || Math.abs(q.z - o.z) >= (q.deep + o.deep) / 2 - 1e-6, `${q.name} on ${o.name}, ${at}`).toBe(true)
+            }
+        }
+    })
 })
 
 describe('a wall of the great hall', () => {

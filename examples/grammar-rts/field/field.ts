@@ -145,6 +145,20 @@ export class Field {
         for (const [k, y] of want) if (!this._yards.has(k)) { this._yards.set(k, {was: this.state.yard(...y)}); this._dirty = spread(this._dirty, about(y)) }
         if (this._dirty) { this._touched = performance.now(); this._v.viewer.setDirty() }
     }
+    /** Corn on plots: middle, width and depth of each acre, all there are. (They may change every frame, while a plot is pulled) */
+    private _acres = new Map<string, {rect: Rect, was: Uint8Array}>()
+    acres(all: [x: number, z: number, wide: number, deep: number][]) {
+        const keys = all.map(a => a.map(v => +v.toFixed(2)).join())
+        if (keys.length === this._acres.size && keys.every(k => this._acres.has(k))) return
+        let part: Rect | null = null
+        const add = (r: Rect) => { part = part ? [Math.min(part[0], r[0]), Math.min(part[1], r[1]), Math.max(part[2], r[2]), Math.max(part[3], r[3])] : [...r] }
+        for (const a of [...this._acres.values()].reverse()) { this.state.fallow(a); add(a.rect) }
+        this._acres.clear()
+        all.forEach((a, k) => { const one = this.state.acre(...a); this._acres.set(keys[k], one); add(one.rect) })
+        if (part && !resend(this._v.viewer.renderManager.webglRenderer, this.state.crops, part)) this.state.crops.needsUpdate = true
+        this._sown()
+        this._v.viewer.setDirty()
+    }
     /** where things stand on it, that no grass grows through */
     clear(places: Parameters<GroundMesh['clear']>[0]) {
         const key = ({of, about: [x, z, r]}: typeof places[0]) => [x, z, r, of(x, z), of(x + r * 0.7, z), of(x, z + r * 0.7), of(x + r * 0.5, z + r * 0.5)].map(v => v.toFixed(2)).join(), was = new Map(this._stood.map(p => [key(p), p])), is = new Map(places.map(p => [key(p), p]))
@@ -239,6 +253,7 @@ export class Field {
         this._rises = []
         this._coming = []
         this._was.clear()
+        this._acres.clear()
         this._hands = undefined
         this.rocks?.clear()
         this.rocks ??= new RockFaces(this.land.water?.level ?? -50)
@@ -680,7 +695,7 @@ export class Field {
     }
     /** the crops, once there are any */
     private _sown() {
-        if (!this.strokes.some(s => s.tool === 'sow') && this._going?.tool !== 'sow') return
+        if (!this.strokes.some(s => s.tool === 'sow') && this._going?.tool !== 'sow' && !this._acres.size && !this.crops) return
         if (!this.crops) {
             this.crops = new Crops(this.land.like.size, this.grass.uniforms, this._dense, (x, z, side) => this.state.anyCrop(x, z, side))
             this._v.viewer.scene.addObject(this.crops.root, {addToRoot: true})

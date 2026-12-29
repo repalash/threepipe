@@ -31,6 +31,16 @@ export const load = () => pictures ??= Promise.all([...(['face', 'relief', 'top'
     return {n, at: Float32Array.from({length: n * n}, (_, k) => d[k * 4] / 255)}
 })()]).then(l => l[3] as Carve)
 
+/** one that carves. (In a frame that has no address of its own, as the game's app shows it, a script of another place may not be one, nor
+ * may one of ours import it: it gets the whole of it, written out) */
+async function worker(): Promise<Worker> {
+    const at_ = (n: string) => new URL('./' + n, import.meta.url).href
+    try { return new Worker(at_('rockwork.js'), {type: 'module'}) } catch {
+        const [make, work] = await Promise.all(['rockmake.js', 'rockwork.js'].map(async n => (await fetch(at_(n))).text()))
+        return new Worker(URL.createObjectURL(new Blob([(make + work.replace(/^import .*$/m, '')).replace(/^export (?=const|function|class)/gm, '').replace(/^export \{.*$/gm, '')], {type: 'text/javascript'})))
+    }
+}
+
 export class RockFaces {
     readonly root = new Object3D()
     private _pieces = new Map<number, Mesh>()
@@ -79,13 +89,13 @@ vec3 rkSlope = vec3(0.0);
             },
         } as MaterialExtension])
         dressMaterial(m as unknown as IMaterial, {kind: KIND.rock, shore: sea, plain: true})
-        void load().then(carve => { this._carve = carve; this.hire(2) }, e => { console.warn('no pictures of the rock:', e) })
+        void load().then(carve => { this._carve = carve; void this.hire(2) }, e => { console.warn('no pictures of the rock:', e) })
     }
     /** so many more that carve (a film wants all of it for every picture) */
-    hire(n: number) {
+    async hire(n: number) {
         try {
             while (n-- > 0) {
-                const hand = {it: new Worker(new URL('./rockwork.js', import.meta.url), {type: 'module'}), at: null as number | null}
+                const hand = {it: await worker(), at: null as number | null}
                 hand.it.postMessage({stones: this._stones, carve: this._carve})
                 hand.it.onmessage = e => { hand.at = null; this._made.push(e.data as {key: number, face: Face | null}) }
                 hand.it.onerror = e => { console.warn('rock:', e.message); this._hands = this._hands.filter(o => o !== hand); if (hand.at !== null) this._due.add(hand.at) }

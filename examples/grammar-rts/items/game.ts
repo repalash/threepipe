@@ -14,7 +14,7 @@ import {Ground} from '../sim/map.js'
 import {type AiLevel, type Box, faceRot} from '../sim/world.js'
 import {Buildings, NOT_HERE} from './buildings.js'
 import {homeTable, isHome, PLOT} from './own-home.js'
-import {layoutNow} from './plot.js'
+import {type Piece, layoutNow} from './plot.js'
 import {Fight} from './fight.js'
 import {Fog} from './fog.js'
 import {Hanging, type Hung} from './hanging.js'
@@ -26,7 +26,6 @@ import {lightsIn} from '../motion/pieces.js'
 import {hallFloor} from './hall.js'
 import {village, type Village} from './village.js'
 import {inColour, pageViewer} from './older.js'
-import type {Piece} from './plot.js'
 import {plotLike, hold, plotPieces, preview, whole} from './preview.js'
 import {sketches, sketchesNow, sketchOf, team} from './sketch.js'
 import {meets} from './pick.js'
@@ -86,6 +85,8 @@ function joinedShapes(all: Stroke[]): Stroke[] {
     return out
 }
 /** what stands from the start as buildings */
+/** what of a plot nothing grows on */
+const FLOORS = ['House', 'Path', 'Bed', 'Kitchen bed', 'Wood pile', 'Barrels', 'Barn', 'Haystack']
 const STOOD = ['town-centre', 'cottage-plot', 'cottage']
 export interface NewGame {battle: boolean, people: APeople, rivals: number, level: AiLevel, land: string, seed: number, /** all of the land is known from the start */ known: boolean}
 /** a copy with a house of its own: not the one that goes from holder to holder (preview.ts: `hold`) */
@@ -254,6 +255,8 @@ export class Game {
         this._waters()
         for (const o of this._things.values()) for (const c of o.children) { c.position.y = this._field.land.height(c.position.x, c.position.z); hold(c) }
         this._lots.clear()
+        this._evened.clear()
+        this._evenFor = ''
         this._drawnAt = 0
         this._own()
         if (this._painted) this._rocks(true)
@@ -491,6 +494,8 @@ export class Game {
     private _settle() {
         const s = this.play.state, built = [...s.houses, ...s.theirs].filter(h => h.looks), w = this.play.world, m = w.map, half = this._field.land.like.size / 2, land = this._field.land
         if (built.length === this._lots.size && built.every(h => { const l = this._lots.get(h.id); return l && !l.due })) return
+        // (what followed a hand goes first: each is measured against the land itself)
+        this._even(null)
         const cells: Parameters<Field['change']>[0] = [], stand = new Set(built.map(h => h.id)), bare: [number, number, number, number][] = []
         // (where one stood that is gone the ground is as it was)
         for (const [id, l] of [...this._lots]) if (!stand.has(id)) {
@@ -524,14 +529,63 @@ export class Game {
     private _clear() {
         const built = [...this.play.state.houses, ...this.play.state.theirs].filter(h => h.looks), inside = (x: number, z: number) => built.some(h => Math.abs(x - h.x) < h.wide / 2 && Math.abs(z - h.z) < h.deep / 2)
         // (a home of its own is clear where its house, its path, its beds and its wood are; the rest is garden)
-        this._field.clear([...this._clears, ...built.flatMap(h => isHome(h.looks) ? this._floors(h) : [this.town.foot(h) ?? h]).map(f => ({of: box(f.x, f.z, f.wide, f.deep), about: [f.x, f.z, Math.hypot(f.wide, f.deep) / 2] as [number, number, number]}))])
+        this._field.clear([...this._clears, ...[...built.flatMap(h => !isHome(h.looks) ? [this.town.foot(h) ?? h] : h.id === this.town.without ? [] : this._floors(h)), ...this._tended ? this._laid_(this._tended.pieces, this._tended, FLOORS) : []].map(f => ({of: box(f.x, f.z, f.wide, f.deep), about: [f.x, f.z, Math.hypot(f.wide, f.deep) / 2] as [number, number, number]}))])
+        this._corn(built)
         this._field.yards(built.filter(h => h.type !== 'wall' && !isHome(h.looks) && this.town.foot(h)?.yard).map(h => [h.x, h.z, h.wide - 0.3, h.deep - 0.3]))
         for (const [id, all] of this._things) if (this._yields(id)) all.children.forEach((c, k) => { const p = this.places(id)[k]; c.visible = !p || !inside(p[0], p[1]) })
     }
     /** where nothing grows on a home's plot, on the land */
-    private _floors(h: House): {x: number, z: number, wide: number, deep: number}[] {
+    private _floors(h: House) { return this._on(h, FLOORS) }
+    private _corn(built: House[]) { this._field.acres([...built.filter(h => isHome(h.looks) && h.id !== this.town.without).flatMap(h => this._on(h, ['Corn'])), ...this._tended ? this._laid_(this._tended.pieces, this._tended, ['Corn']) : []].map(f => [f.x, f.z, f.wide - 0.6, f.deep - 0.6])) }
+    /** a home that is being pulled: the land about it goes with it, what grows and what does not */
+    private _tended: {x: number, z: number, rot: number, wide: number, deep: number, pieces: Piece[]} | null = null
+    /** the land under it, as level as it will be: by cell, how high it was, and in its middle */
+    private _evened = new Map<string, [x: number, z: number, height: number, middle: number, now: number]>()
+    private _evenFor = ''
+    private _even(home: Game['_tended']) {
+        const key = home ? [home.x, home.z, home.rot, home.wide.toFixed(1), home.deep.toFixed(1)].join() : '', land = this._field.land, cells: Parameters<Field['change']>[0] = []
+        if (key === this._evenFor) return
+        this._evenFor = key
+        const seen = new Set<string>()
+        if (home) {
+            const across = home.rot % 2 === 1, w = (across ? home.deep : home.wide) / 2 + 0.5, d = (across ? home.wide : home.deep) / 2 + 0.5, reach = 5, cell = land.like.cell, mid = land.at(home.x, home.z)
+            if (!mid) return
+            const level = this._evened.get(mid.x + ',' + mid.z)?.[3] ?? land.height(home.x, home.z)
+            for (let z = home.z - d - reach; z < home.z + d + reach; z += cell) for (let x = home.x - w - reach; x < home.x + w + reach; x += cell) {
+                const c = land.at(x, z)
+                if (!c) continue
+                const k = c.x + ',' + c.z, [mx, mz] = land.middle(c.x, c.z)
+                let was = this._evened.get(k)
+                if (!was) this._evened.set(k, was = [c.x, c.z, c.height, land.height(mx, mz), c.height])
+                seen.add(k)
+                const out = Math.min(1, Math.max(0, Math.hypot(Math.max(0, Math.abs(mx - home.x) - w), Math.max(0, Math.abs(mz - home.z) - d)) / reach)), height = was[2] + (level - was[3]) * (1 - out * out * (3 - 2 * out))
+                if (Math.abs(height - was[4]) > 0.004) cells.push({x: c.x, z: c.z, height: was[4] = height})
+            }
+        }
+        for (const [k, was] of this._evened) if (!seen.has(k)) { if (was[4] !== was[2]) cells.push({x: was[0], z: was[1], height: was[2]}); this._evened.delete(k) }
+        if (cells.length) this._field.change(cells)
+    }
+    private _tendedAt = 0
+    private _tendsGround = false
+    tend(home: Game['_tended']) {
+        const was = this._tended, now = performance.now()
+        this._tended = home
+        if (!home && !was) return
+        // (corn every time; the ground and the grass a few times a second, never both in one picture)
+        const turn = !!home && now - this._tendedAt >= 70
+        if (turn && (this._tendsGround = !this._tendsGround)) { this._tendedAt = now; this._even(home); return }
+        if (home && !turn) { this._corn([...this.play.state.houses, ...this.play.state.theirs].filter(h => h.looks)); return }
+        this._tendedAt = now
+        if (!home) this._even(null)
+        this._clear()
+    }
+    /** the pieces of a home's plot of these names, on the land */
+    private _on(h: House, names: string[]): {x: number, z: number, wide: number, deep: number}[] {
+        return this._laid_(layoutNow(plotLike(homeTable(this._table, h.looks!), PLOT)), h, names)
+    }
+    private _laid_(pieces: Piece[], h: {x: number, z: number, rot: number}, names: string[]) {
         const a = -h.rot * Math.PI / 2, c = Math.round(Math.cos(a)), n = Math.round(Math.sin(a)), across = h.rot % 2 === 1
-        return layoutNow(plotLike(homeTable(this._table, h.looks!), PLOT)).filter(p => ['House', 'Path', 'Bed', 'Wood pile', 'Barrels'].includes(p.name)).map(p => { const less = p.name === 'House' ? 1 : p.name === 'Path' ? -0.15 : 0.25; return {x: h.x + c * p.x + n * p.z, z: h.z - n * p.x + c * p.z, wide: (across ? p.deep : p.wide) - less, deep: (across ? p.wide : p.deep) - less} })
+        return pieces.filter(p => names.includes(p.name)).map(p => { const less = p.name === 'House' ? 1 : p.name === 'Path' ? -0.15 : p.name === 'Haystack' ? 1.4 : p.name === 'Corn' ? 0 : 0.25; return {x: h.x + c * p.x + n * p.z, z: h.z - n * p.x + c * p.z, wide: (across ? p.deep : p.wide) - less, deep: (across ? p.wide : p.deep) - less} })
     }
     /** where light falls out of windows in the evening: of what was built, and of the first things */
     lamps(): [number, number, number, number][] {
@@ -675,7 +729,7 @@ export class Game {
 
     /** The game from its start: as many as the table says, all there is to gather full */
     begin() {
-        if (this._lots.size) { this._lots.clear(); this._field.reset(); this._field.clear(this._clears) }
+        this._evened.clear(); this._evenFor = ''; if (this._lots.size) { this._lots.clear(); this._field.reset(); this._field.clear(this._clears) }
         const sources: Omit<Source, 'id'>[] = [], t = this._table, land = this._field.land, w = land.water
         for (const [item, g] of Object.entries(GIVES)) if (this.has(item)) this._all(item).forEach(([x, z, turn = 0], index) => {
             for (const [part, [a, b]] of (g.parts ?? [[0, 0, 1, 0]] as typeof GROVE).entries()) sources.push({item, index, part, what: g.what, kind: g.kind, wide: g.wide, left: t.number('gathering-rule', g.amount), x: x + Math.cos(turn) * a + Math.sin(turn) * b, z: z - Math.sin(turn) * a + Math.cos(turn) * b})

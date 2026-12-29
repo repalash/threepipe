@@ -1,4 +1,4 @@
-import {type BatchedMesh, Box3, BoxGeometry, BufferAttribute, BufferGeometry, type Camera, InstancedMesh, type Material, Matrix4, Mesh, Object3D, PhysicalMaterial, PlaneGeometry, Quaternion, type Ray, UnlitMaterial, Vector3} from 'threepipe'
+import {type BatchedMesh, Box3, BoxGeometry, BufferAttribute, BufferGeometry, type Camera, InstancedMesh, type LOD, type Material, Matrix4, Mesh, Object3D, PhysicalMaterial, PlaneGeometry, Quaternion, type Ray, UnlitMaterial, Vector3} from 'threepipe'
 import type {BuildingType} from '../sim/defs.js'
 import {Held} from '../motion/hand.js'
 import {Marks} from '../motion/marks.js'
@@ -77,6 +77,9 @@ export function pieces(o: Object3D): Model {
     o.traverse(c => {
         const m = c as InstancedMesh
         if (!m.isMesh || !m.visible) return
+        // (leaves for near and for far: the first only)
+        const levels = (m.parent as LOD | null)?.isLOD ? (m.parent as LOD).levels : null
+        if (levels && levels[0].object !== m) return
         if (!m.geometry.boundingBox) m.geometry.computeBoundingBox()
         // (a tenth of all its numbers, and our look does without)
         if (m.geometry.attributes.tangent) m.geometry.deleteAttribute('tangent')
