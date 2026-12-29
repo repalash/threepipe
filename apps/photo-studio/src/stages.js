@@ -24,11 +24,11 @@ export function stageHardware() {
             }
         }
     }
-    for (let z of [-2.35, 1.6]) {
+    for (const z of [-2.35, 1.6]) {
         truss(v(-3.76, 1.19, z), v(1, 0, 0), 7.52, 32)
-        for (let x of [-3.76, 3.76]) truss(v(x, 0, z), v(0, 1, 0), 1.19, 13)
+        for (const x of [-3.76, 3.76]) truss(v(x, 0, z), v(0, 1, 0), 1.19, 13)
     }
-    for (let x of [-3.76, -1.8, 1.8, 3.76]) truss(v(x, 1.19, -2.35), v(0, 0, 1), 3.95, 18)
+    for (const x of [-3.76, -1.8, 1.8, 3.76]) truss(v(x, 1.19, -2.35), v(0, 0, 1), 3.95, 18)
     const alloy = new T.MeshStandardMaterial({color: 0x98918c, metalness: 0.89, roughness: 0.32})
     finish(alloy, 'aluminium', 3.2)
     const tubes = new T.InstancedMesh(new T.CylinderGeometry(1, 1, 1, 8), alloy, struts.length)

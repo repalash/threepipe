@@ -255,7 +255,7 @@ export function evaluate(c, u, ar, api) {
         t = limit(0.5 + (f - 0.5) * c.amount),
         p = (f - 0.5) * c.amount
     const {take, move} = c
-    let light = c.rig < 0 ? structuredClone(take.lighting) : recipe(c.rig)
+    const light = c.rig < 0 ? structuredClone(take.lighting) : recipe(c.rig)
     let cam = {...take.c},
         rot = take.rot,
         variant = c.finish < 0 ? take.variant : c.finish,

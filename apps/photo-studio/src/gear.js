@@ -169,8 +169,8 @@ function cameraBody(head) {
         body.box(x < 0 ? -0.01 : 0.01, 0.062, 0.156, 0.003, 0.003, 0.022, alloy)
         body.box(x < 0 ? -0.0085 : 0.0085, 0.0635, 0.156, 0.005, 0.001, 0.022, nickel)
         body.box(x < 0 ? -0.017 : 0.017, 0.047, 0.193, 0.006, 0.024, 0.006, rubber)
-        for (let j of [-1, 1]) body.box(0, 0.047 + j * 0.01, 0.193, 0.033, 0.004, 0.006, rubber)
-        for (let j of [-1, 1]) {
+        for (const j of [-1, 1]) body.box(0, 0.047 + j * 0.01, 0.193, 0.033, 0.004, 0.006, rubber)
+        for (const j of [-1, 1]) {
             lathe.tube(vec(x * 1.3, j * 0.032, 0.176), vec(x * 1.3, j * 0.032, 0.18), 0.0018, trim)
             body.box(x * 1.3, j * 0.032, 0.1802, 0.0024, 0.00034, 0.00032, black)
         }
@@ -201,9 +201,9 @@ function cameraBody(head) {
         decal.rotation.x = -PI / 2
         decal.castShadow = false
     }
-    for (let j of [-1, 1]) body.box(0.011, -0.052, 0.15 + j * 0.023, 0.079, 0.005, 0.0026, trim)
+    for (const j of [-1, 1]) body.box(0.011, -0.052, 0.15 + j * 0.023, 0.079, 0.005, 0.0026, trim)
     body.box(0, -0.054, 0.15, 0.083, 0.006, 0.043, carbon)
-    for (let y of [-0.028, -0.014, 0.004]) {
+    for (const y of [-0.028, -0.014, 0.004]) {
         const r = y > 0 ? 0.008 : 0.0036
         lathe.tube(vec(-0.048, y, 0.183), vec(-0.048, y, 0.184), r, rubber)
         lathe.tube(vec(-0.048, y, 0.184), vec(-0.048, y, 0.185), r * 0.53, trim)
@@ -681,9 +681,9 @@ export function makeGear(type) {
             lift.start()
             if (!base.visible) {
                 const r = ceiling * (cameraScale === 1 ? 0.0018 : 0.003)
-                for (let i of [-1, 1]) {
+                for (const i of [-1, 1]) {
                     const ends = []
-                    for (let j of [-1, 1]) {
+                    for (const j of [-1, 1]) {
                         const lug = vec(i * w * 0.486, j * h * 0.486, 0.022).applyQuaternion(head.quaternion)
                         const anchor = vec(lug.x, ceiling - pos.y, lug.z)
                         ends.push(anchor)

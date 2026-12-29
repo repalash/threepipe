@@ -150,7 +150,7 @@ export function buildSet(onEdit, select, roomData) {
     profile.push([-1.1, 2.5])
     const points = [],
         indices = []
-    for (let [z, y] of profile) {
+    for (const [z, y] of profile) {
         const a = points.length / 3
         points.push(-1.53, y, z, 1.53, y, z)
         if (a) indices.push(a - 2, a - 1, a, a, a - 1, a + 1)
@@ -180,7 +180,7 @@ export function buildSet(onEdit, select, roomData) {
         legs.add(m)
     }
     block(0, -0.05, -0.29, 3.06, 0.09, 4.58)
-    for (let x of [-1.32, 1.32]) for (let z of [-2.33, 1.8]) block(x, -1.21, z, 0.065, 2.42, 0.065)
+    for (const x of [-1.32, 1.32]) for (const z of [-2.33, 1.8]) block(x, -1.21, z, 0.065, 2.42, 0.065)
     const hardware = stageHardware()
     room.add(hardware)
     soundstage(hardware)
@@ -223,19 +223,19 @@ export function buildSet(onEdit, select, roomData) {
         parent.add(obj)
         return obj
     }
-    for (let i of [-1, 1]) {
-        for (let j of [-1, 1]) {
+    for (const i of [-1, 1]) {
+        for (const j of [-1, 1]) {
             piece(box, i * 2.27, 1.18, j * 1.84, 0.052, 2.36, 0.052)
-            for (let h of [0.02, 2.36]) piece(box, i * 2.27, h, j * 1.84, 0.105, 0.13, 0.105)
+            for (const h of [0.02, 2.36]) piece(box, i * 2.27, h, j * 1.84, 0.105, 0.13, 0.105)
         }
-        for (let h of [0.01, 2.36]) piece(box, i * 2.27, h, 0, 0.068, 0.066, 3.73)
+        for (const h of [0.01, 2.36]) piece(box, i * 2.27, h, 0, 0.068, 0.066, 3.73)
         piece(box, i * 2.26, 1, 0, 0.01, 2.68, 3.65, fabric)
     }
     piece(box, 0, 2.36, -1.84, 4.55, 0.065, 0.055)
 
     piece(box, 0, 1, -1.84, 4.5, 2.68, 0.055, fabric)
     const backdropBar = piece(room, 0, 2.49, -2.59, 3.29, 0.052, 0.055)
-    for (let i of [-1, 1]) {
+    for (const i of [-1, 1]) {
         piece(legs, i * 1.49, 1.24, -2.62, 0.04, 2.48, 0.04)
         piece(legs, i * 1.49, 2.45, -2.6, 0.084, 0.14, 0.12)
     }
@@ -724,7 +724,7 @@ export function buildSet(onEdit, select, roomData) {
             const edge = b.offsetWidth / 2 + 4
             x = T.MathUtils.clamp(x, edge, w - edge)
             y = T.MathUtils.clamp(y, 15, h - 15)
-            for (let pt of labels) if (Math.abs(pt.x - x) < 62 && Math.abs(pt.y - y) < 22) y += y + 24 > h - 14 ? -23 : 23
+            for (const pt of labels) if (Math.abs(pt.x - x) < 62 && Math.abs(pt.y - y) < 22) y += y + 24 > h - 14 ? -23 : 23
             b.style.left = x + 'px'
             b.style.top = y + 'px'
             labels.push({x, y})
@@ -851,7 +851,7 @@ export function buildSet(onEdit, select, roomData) {
         top = btn.dataset.angle === 'Top'
         detail = false
         zoom = 1
-        for (let b of $('angles').children) b.classList.toggle('on', b === btn)
+        for (const b of $('angles').children) b.classList.toggle('on', b === btn)
         dirty = true
     }
     new ResizeObserver(() => (dirty = true)).observe(view)

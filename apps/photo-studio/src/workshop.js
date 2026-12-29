@@ -49,7 +49,7 @@ const black = 0x151517,
 export function soundstage(parent) {
     const {box, pipe, flush} = builder(parent)
     // Blackout curtains, pilasters and access doors on the walls of the bay.
-    for (let i of [-1, 1]) {
+    for (const i of [-1, 1]) {
         box(i * 4.35, 1.63, 0, 0.06, 3.27, 11, 0x19191d)
         box(0, 1.63, i * 5.2, 8.76, 3.27, 0.06, 0x17171b)
         for (let j = -4; j <= 4; j++) {
@@ -62,13 +62,13 @@ export function soundstage(parent) {
             for (let n = 0; n < 10; n++)
                 box(i * (4.29 - 0.014 * Math.sin(n * 2)), 1.58, z + 0.105 * n, 0.045, 3.16, 0.054, n % 2 ? 0x242227 : 0x19171a, 0.24)
             box(j * 0.945, 1.62, 5.1 * i, 0.082, 3.26, 0.11, 0x363335)
-            for (let y of [0.08, 1.78, 2.98]) box(i * 4.12, y, z, 0.09, 0.046, 1.1, steel)
+            for (const y of [0.08, 1.78, 2.98]) box(i * 4.12, y, z, 0.09, 0.046, 1.1, steel)
             if (j % 2 === 0) {
                 box(j * 0.945, 1.29, 5.015 * i, 0.46, 0.13, 0.07, black)
                 box(j * 0.945, 1.29, 4.973 * i, 0.41, 0.046, 0.01, 0xffd3a0, 0, true)
             }
         }
-        for (let z of [-2.6, -0.1, 2.4]) {
+        for (const z of [-2.6, -0.1, 2.4]) {
             for (let j = 0; j < 3; j++) pipe(v(i * (3.8 + j * 0.09), 2.65, z), v(i * (3.8 + j * 0.09), 2.65, z + 2.5), 0.028, steel)
             box(i * 3.55, 2.64, z, 0.54, 0.056, 0.16, black)
             box(i * 3.55, 2.609, z, 0.51, 0.012, 0.142, 0xffe5c7, 0, true)
@@ -85,19 +85,19 @@ export function soundstage(parent) {
                     z = -1.65 + Math.floor(j / 2) * 0.68,
                     h = 0.32 + 0.08 * (j % 2)
                 box(x, h * 0.5 + 0.046, z, 0.41, h, 0.54, 0x191a1e)
-                for (let a of [-1, 1])
-                    for (let b of [-1, 1]) {
+                for (const a of [-1, 1])
+                    for (const b of [-1, 1]) {
                         box(x + 0.203 * a, h * 0.5 + 0.046, z + 0.269 * b, 0.015, h, 0.016, chrome)
                         pipe(v(x + 0.16 * a - 0.012, 0.023, z + 0.22 * b), v(x + 0.16 * a + 0.012, 0.023, z + 0.22 * b), 0.023, black)
                         for (const y of [0.049, h * 0.78 + 0.046, h + 0.046])
                             box(x + 0.203 * a, y, z + 0.269 * b, 0.028, 0.028, 0.028, chrome)
                     }
-                for (let y of [0.049, h * 0.78 + 0.046, h + 0.046])
-                    for (let a of [-1, 1]) {
+                for (const y of [0.049, h * 0.78 + 0.046, h + 0.046])
+                    for (const a of [-1, 1]) {
                         box(x + 0.205 * a, y, z, 0.01, 0.01, 0.54, chrome)
                         box(x, y, z + 0.27 * a, 0.41, 0.01, 0.01, chrome)
                     }
-                for (let a of [-1, 1]) box(x + 0.117 * a, h * 0.78 + 0.04, z + 0.274, 0.033, 0.062, 0.008, steel)
+                for (const a of [-1, 1]) box(x + 0.117 * a, h * 0.78 + 0.04, z + 0.274, 0.033, 0.062, 0.008, steel)
                 box(x, h * 0.45 + 0.046, z + 0.274, 0.124, 0.065, 0.016, steel)
                 box(x, h * 0.45 + 0.046, z + 0.283, 0.09, 0.033, 0.01, black)
             }
@@ -262,7 +262,7 @@ export function prepRoom() {
         }
         box(x, 3.78, -5.8, 4.82, 0.21, 0.74, black)
         box(x, 3.686, -5.46, 4.42, 0.053, 0.065, 0xffd8aa, 0, true)
-        for (let ax of [-1, 1]) pipe(v(x + ax * 2, 3.84, -5.52), v(x + ax * 2, 5.62, -6.18), 0.023, steel)
+        for (const ax of [-1, 1]) pipe(v(x + ax * 2, 3.84, -5.52), v(x + ax * 2, 5.62, -6.18), 0.023, steel)
         for (let j = 0; j < 5; j++) {
             const h = 0.55 + (j % 3) * 0.16,
                 px = x + side * (0.62 + j * 0.33)

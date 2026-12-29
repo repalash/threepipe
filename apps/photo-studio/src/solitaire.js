@@ -1,6 +1,6 @@
 import * as T from 'threepipe'
 
-const {sin, cos, PI, abs, hypot, tan, max, min} = Math
+const {sin, cos, PI, abs, hypot, tan, max} = Math
 const rad = PI / 180
 const smooth = (t, a, b) => T.MathUtils.smoothstep(t, a, b)
 const v = (x, y, z) => new T.Vector3(x, y, z)
@@ -41,7 +41,7 @@ function shank() {
         // The seat opens slightly above the girdle, with a narrow equatorial groove.
         const theta = p * 1.39
         const seat = 3.03 + 0.418 * smooth(y, 9, 11.92) - 0.2 * smooth(y, 12.24, 12.72)
-        let x = ringR * sin(u) + Math.sign(u) * arc * seat * cos(theta)
+        const x = ringR * sin(u) + Math.sign(u) * arc * seat * cos(theta)
         z += (seat * sin(theta) - z) * arc + abs(ringR * sin(u)) * 0.3 * sin(theta) * arc
         // Keep the inner wall cylindrical at the seat.
         y -= arc * (1 - q) * 0.5 * (inner - Math.sqrt(max(0, inner * inner - (seat * cos(theta)) ** 2)))

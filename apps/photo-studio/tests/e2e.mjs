@@ -184,6 +184,44 @@ const scenarios = {
         equal(await clips(), before + 1, 'the film after a reload')
         return [page]
     },
+    // every output of the Render dialog, and the search that opens it
+    async render(browser) {
+        const page = await open(await context(browser), '?model=ring')
+        const download = async(act, name) => {
+            const [file] = await Promise.all([page.waitForEvent('download', {timeout: 50000}), act()])
+            assert(name.test(file.suggestedFilename()), file.suggestedFilename())
+            const head = fs.readFileSync(await file.path()).subarray(0, 4).toString('hex')
+            await page.waitForFunction(() => !document.getElementById('dialog').open)
+            return head
+        }
+        await page.keyboard.press('/')
+        await page.fill('#query', 'rend')
+        await page.keyboard.press('Enter')
+        await page.waitForSelector('#dialog.output[open]')
+        await page.selectOption('#res', '1024')
+        equal(await download(() => page.click('#go'), /1024x1024\.png$/), '89504e47', 'a PNG')
+        equal(await download(() => click(page, '#repeatPNG'), /1024x1024\.png$/), '89504e47', 'the same PNG again')
+        await click(page, '#render')
+        await page.click('#kinds button:nth-child(3)')
+        await page.selectOption('#res', '1024')
+        equal(await download(() => page.click('#go'), /\.exr$/), '762f3101', 'an EXR')
+        await click(page, '#render')
+        await page.click('#kinds button:nth-child(2)')
+        await page.waitForFunction(() => document.querySelectorAll('#frames canvas').length === 7)
+        await page.click('#motion button:nth-child(2)')
+        await page.selectOption('#duration', '4')
+        await page.selectOption('#res', '480')
+        equal(await download(() => page.click('#go'), /\.webm$/), '1a45dfa3', 'a WebM')
+        // it opens with what was chosen last
+        await click(page, '#render')
+        equal(await page.evaluate(() => [document.querySelector('#kinds .on').textContent, document.getElementById('duration').value, document.querySelector('#motion .on').textContent]),
+            ['Turntable', '4', 'Orbit camera'], 'the last settings')
+        await page.click('#kinds button:nth-child(1)')
+        await page.click('#engines button:nth-child(2)')
+        await page.waitForFunction(() => /[1-9]\d* \/ 32 spp/.test(document.getElementById('traceState').textContent), null, {timeout: 60000})
+        await page.click('#cancel')
+        return [page]
+    },
     async imports(browser) {
         const page = await open(await context(browser), '?model=ring')
         for (const name of ['draco', 'meshopt']) {

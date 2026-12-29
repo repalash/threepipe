@@ -342,7 +342,7 @@ export function workspace({library, renderTiles, mark, phone}) {
     ]) {
         const grip = $(id + 'Grip')
         let start, x
-        function resize(value) {
+        const resize = value => {
             const val = Math.max(min, Math.min(value, max, Math.round(innerWidth * 0.3)))
             body.style.setProperty(property, val + 'px')
             grip.setAttribute('aria-valuenow', String(val))

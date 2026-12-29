@@ -287,8 +287,7 @@ export function portraitLoft() {
     const root = new T.Group(),
         k = kit(root),
         {b, t} = k
-    const oak = 0xb0845b,
-        day = 0xfff4de
+    const oak = 0xb0845b
     b(0, -0.63, 0, 0.792, 1.26, 0.792, 0xb39d85)
     b(0, -0.014, 0, 0.81, 0.028, 0.81, 0xd6c6ac)
     b(0, -1.227, 0, 0.825, 0.044, 0.825, 0x705b4a)
@@ -379,7 +378,7 @@ export function portraitLoft() {
         for (const s of [-1, 1]) t([3.46, 0.67, z], [3.46 + s * 0.296, 0.54, z], 0.018, oak)
         const c = [0x594a43, 0x8a7f70, 0x383537, 0xc6b7a0][j % 4]
         b(3.46, -0.043, z, 0.486, 1.2 - 0.07 * (j % 3), 0.12, c, 0.056 * j)
-        for (let side of [-1, 1]) {
+        for (const side of [-1, 1]) {
             t([3.46 + side * 0.245, 0.492, z], [3.46 + side * 0.361, -0.276, z], 0.088, c, 'matte')
             t([3.46 + side * 0.218, 0.54, z], [3.46 + side * 0.047, 0.601, z], 0.078, c, 'matte')
         }

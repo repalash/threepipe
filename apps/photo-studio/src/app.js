@@ -2,55 +2,26 @@ import {workspace} from './workspace.js'
 import {mobileStudio} from './mobile.js'
 import {navigation} from './navigation.js'
 import {swatches} from './materials.js'
-import {profiles, defaults, mask} from './profiles.js'
+import {profiles, defaults} from './profiles.js'
 import {subjects, stageSample} from './catalogue.js'
 import * as T from 'threepipe'
 import {ASSETS, DOCS, FORMS as asset} from './assets.js'
-import {createOptics, pose, MAX} from './optics.js'
+import {createOptics, MAX} from './optics.js'
 import {makeRing} from './solitaire.js'
 import {makeFlacon} from './flacon.js'
 import {buildSet} from './set.js'
-import {addRig, BUILT_IN, listed, panel, removeRig, rigInfo, rigs, recipe, recommended} from './recipes.js'
-import {gltfLoader} from './loaders.js'
-import {mainFile, resourceOf} from './files.js'
+import {addRig, BUILT_IN, listed, removeRig, rigInfo, rigs, recipe, recommended} from './recipes.js'
+import {mainFile} from './files.js'
+import {disposeModel, readModel} from './model-file.js'
+import {colorOfKelvin, drawBeam, fixtures, modifiers, setModifier} from './equipment.js'
+import {finder} from './finder.js'
+import {renderDialog} from './render-dialog.js'
+import {$, all, button, closeModal, html, icons, modal, onExport, save, toast} from './page.js'
 import {cleanName} from './setup.js'
 import {writeProject} from './motion/sequence.js'
-const $ = id => document.getElementById(id),
-    all = s => [...document.querySelectorAll(s)],
-    icons = () => window.lucide.createIcons()
 const v = (...p) => new T.Vector3(...p),
     clamp = T.MathUtils.clamp,
     rad = Math.PI / 180
-const html = (id, str) => ($(id).innerHTML = str)
-const button = (id, label, glyph = '', css = '') =>
-    '<button class="' + css + '" id="' + id + '">' + (glyph ? '<i data-lucide="' + glyph + '"></i>' : '') + label + '</button>'
-let notification
-function toast(s) {
-    $('toast').textContent = s
-    $('toast').hidden = false
-    clearTimeout(notification)
-    notification = setTimeout(() => ($('toast').hidden = true), 3150)
-}
-function modal(name, content) {
-    $('dialogTitle').textContent = name
-    html('dialogBody', content)
-    icons()
-    $('dialog').showModal()
-}
-function close() {
-    $('dialog').close()
-}
-let exported = () => {} // told of each photo, film and map the person saves
-function save(blob, file) {
-    if (!blob) throw Error('Unable to make file')
-    exported(blob, file)
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(blob)
-    a.download = file
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(a.href), 30000)
-}
-const waitFrame = () => new Promise(resolve => requestAnimationFrame(resolve))
 const canvas = $('beauty')
 async function start() {
     icons()
@@ -72,10 +43,10 @@ async function start() {
         version = 0,
         d = 0.14,
         box,
-        center = v(),
         group,
         choices = [],
         variant = 0
+    const center = v()
     let rig = recipe(0),
         cam,
         shots = [],
@@ -97,7 +68,8 @@ async function start() {
         term = '',
         category = '',
         roomTicket = 0
-    let touch, quick, desk, cloud
+    // the parts that are made further down
+    let touch, quick, desk, cloud // eslint-disable-line prefer-const -- used before they are there
     const sessions = new Map()
     const past = [],
         future = []
@@ -526,7 +498,7 @@ async function start() {
             if (!mm.reportValidity()) return
             mark()
             resizeModel(+mm.value / 1000)
-            close()
+            closeModal()
             toast(units(1) + ' · ' + $('room').textContent)
         }
         for (const [name, size] of [
@@ -723,6 +695,12 @@ async function start() {
             mark()
             preset(i)
         }
+        function nextRig(step) {
+            let i = current
+            do i = (i + step + rigs.length) % rigs.length
+            while (!listed(i))
+            return i
+        }
         $('rigPick').onchange = e => {
             light(+e.target.value)
             e.target.blur()
@@ -740,18 +718,7 @@ async function start() {
             room(e.target.value)
             e.target.blur()
         }
-        const find = $('finderDialog'),
-            input = $('query'),
-            results = $('results')
-        let rows = [],
-            at = 0
-        function refresh() {
-            let matches = []
-            const query = input.value.trim().toLowerCase().split(/\s+/)
-            function add(type, name, go, img = '', alias = '') {
-                const key = (type + ' ' + name + ' ' + alias).toLowerCase()
-                if (query.every(word => key.includes(word))) matches.push({type, name, go, img})
-            }
+        const showSearch = finder(add => {
             models.forEach((m, i) =>
                 add(
                     'Model',
@@ -775,7 +742,7 @@ async function start() {
                                   : 'shader ball ' + m.family)
                 )
             )
-            rigs.forEach(([label], i) => add('Lighting', label, () => light(i)))
+            rigs.forEach(([label], i) => listed(i) && add('Lighting', label, () => light(i)))
             for (const o of $('pickStage').options) add('Studio', o.text, () => room(o.value))
             for (const [key, [name]] of Object.entries(swatches))
                 add(
@@ -833,57 +800,8 @@ async function start() {
                     mini.nav.action(name)
                 })
             for (const name of ['shot', 'split', 'set']) add('View', name, () => mode(name))
-            rows = matches
-            at = 0
-            results.replaceChildren()
-            if (!rows.length) results.textContent = 'No matches. Try a subject, light or surface.'
-            for (const [i, item] of rows.entries()) {
-                const b = document.createElement('button')
-                b.type = 'button'
-                if (item.img) {
-                    const img = new Image()
-                    img.src = item.img
-                    img.alt = ''
-                    b.append(img)
-                }
-                const type = document.createElement('small')
-                type.textContent = item.type
-                b.append(document.createTextNode(item.name), type)
-                b.onclick = () => {
-                    find.close()
-                    item.go()
-                }
-                results.append(b)
-            }
-            results.scrollTop = 0
-            results.firstElementChild?.classList.add('on')
-        }
-        function showSearch() {
-            input.value = ''
-            refresh()
-            find.showModal()
-            input.focus()
-        }
+        })
         $('find').onclick = showSearch
-        $('dismissSearch').onclick = () => find.close()
-        find.onclick = e => {
-            if (e.target === find) find.close()
-        }
-        input.oninput = refresh
-        input.onkeydown = e => {
-            if (!rows.length) return
-            if (e.key === 'Enter') {
-                e.preventDefault()
-                results.children[at].click()
-            }
-            if (['ArrowDown', 'ArrowUp'].includes(e.key)) {
-                e.preventDefault()
-                results.children[at].classList.remove('on')
-                at = (at + (e.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length
-                results.children[at].classList.add('on')
-                results.children[at].scrollIntoView({block: 'nearest'})
-            }
-        }
         let activeNav = photoNav
         $('orbit').addEventListener('pointerenter', () => (activeNav = mini.nav))
         $('gate').addEventListener('pointerenter', () => (activeNav = photoNav))
@@ -896,7 +814,13 @@ async function start() {
             if (e.code === 'Space') space(false)
         })
         document.addEventListener('keydown', e => {
-            if (recording || $('dialog').open || find.open || e.target.matches('input:not([type=range]),textarea,[contenteditable]')) return
+            if (
+                recording ||
+                $('dialog').open ||
+                $('finderDialog').open ||
+                e.target.matches('input:not([type=range]),textarea,[contenteditable]')
+            )
+                return
             if (quick?.active()) return
             if (e.key === '/' || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k')) {
                 e.preventDefault()
@@ -920,7 +844,7 @@ async function start() {
             const keyAction = {h: 'pan', o: 'orbit', f: 'reset', '=': 'in', '+': 'in', '-': 'out'}[k]
             if (keyAction) nav.action(keyAction)
             else if (k === '[' || k === ']') cycle(k === '[' ? -1 : 1)
-            else if (k === ',' || k === '.') light((current + (k === ',' ? -1 : 1) + rigs.length) % rigs.length)
+            else if (k === ',' || k === '.') light(nextRig(k === ',' ? -1 : 1))
             else if (['1', '2', '3'].includes(k)) mode(['shot', 'split', 'set'][+k - 1])
             else if (k === 't') toggleTrace(!live)
             else if (k === 'r' && e.shiftKey && !$('repeatPNG').hidden) $('repeatPNG').click()
@@ -948,24 +872,6 @@ async function start() {
         prepare(group)
         dirty = true
     }
-    function dispose(g) {
-        const list = new Set(),
-            tex = new Set()
-        g.traverse(m => {
-            if (!m.isMesh) return
-            m.geometry.dispose()
-            for (let mat of [].concat(
-                m.material,
-                Object.values(m.userData._variantMaterials || {}).map(it => it.material)
-            ))
-                if (mat) list.add(mat)
-        })
-        for (let mat of list) {
-            for (let val of Object.values(mat)) if (val?.isTexture) tex.add(val)
-            mat.dispose()
-        }
-        for (let t of tex) t.dispose()
-    }
     function updateRoom() {
         const active = stage === 'auto' ? (d < 0.07 ? 'Light box' : d < 0.85 ? 'Tabletop' : d < 3 ? 'Studio' : 'Soundstage') : stage
         $('room').textContent = {
@@ -985,7 +891,7 @@ async function start() {
     let forget = false // a new project: the shots on screen are not kept for the model
     let settledVersion = 0 // the last load that ended: a model that is still loading has no state to save
     let opening // the project being opened: its shots take the place of the model's own
-    function install(model, id, variants = [], name = '', files) {
+    function install(model, id, {variants = [], name = '', files} = {}) {
         const bounds = new T.Box3().setFromObject(model, true),
             size = bounds.getSize(v()),
             mid = bounds.getCenter(v())
@@ -1005,7 +911,7 @@ async function start() {
         if (group) {
             if (!forget) sessions.set(subject, {current: saveState('Current'), shots, selectedShot, stage, size: d})
             root.remove(group)
-            dispose(group)
+            disposeModel(group)
         }
         const previousGoal = cam?.goal
         if (subject !== id) {
@@ -1055,7 +961,7 @@ async function start() {
         $('byline').hidden = !(spec?.credit || spec?.byline)
         $('byline').textContent = spec?.credit || spec?.byline || ''
         $('byline').href = spec?.source || ASSETS + 'subjects/credits.txt'
-        for (let l of rig.lamps) delete l.aim
+        for (const l of rig.lamps) delete l.aim
         past.length = future.length = 0
         before = null
         historyButtons()
@@ -1126,78 +1032,31 @@ async function start() {
         loading = true
         $('load').hidden = false
         $('load').querySelector('strong').textContent = i < 0 ? 'Opening local model…' : 'Preparing ' + models[i].title + '…'
-        const urls = []
         try {
             if (i >= 0 && models[i].make) {
                 install(models[i].make(), i)
                 return true
             }
-            const manager = new T.LoadingManager(),
-                loader = gltfLoader(renderer, manager)
-            let contents,
-                name = '',
-                base = ''
-            if (i < 0 || files) {
-                const main = mainFile(files)
-                if (!main) throw Error('Choose a .glb or .gltf model together with its resources.')
-                name = cleanName(main.name.replace(/\.[^.]*$/, ''), 'Model')
-                manager.setURLModifier(path => {
-                    if (/^(data|blob):/.test(path)) return path
-                    const f = resourceOf(files, path, main)
-                    const u = URL.createObjectURL(f)
-                    urls.push(u)
-                    return u
-                })
-                contents = await main.arrayBuffer()
-            } else if (models[i].catalog) {
-                const res = await fetch(models[i].url)
-                if (!res.ok) throw Error('This model could not be downloaded from the catalog.')
-                contents = await res.arrayBuffer()
-                base = new URL('.', res.url || models[i].url).href
-            } else {
-                const res = await fetch(
-                    (models[i].credit ? ASSETS + 'subjects/' : asset + 'models/') + (models[i].file || models[i].id) + '.glb'
-                )
-                if (!res.ok) throw Error('Model unavailable')
-                contents = await res.arrayBuffer()
-            }
-            // Material variants are resolved per primitive, without losing the original hierarchy.
-            let variants = []
-            loader.register(parser => ({
-                name: 'KHR_materials_variants',
-                async afterRoot(gltf) {
-                    const defs = parser.json.extensions?.KHR_materials_variants?.variants || []
-                    variants = defs.map(v => v.name)
-                    const jobs = []
-                    gltf.scene.traverse(m => {
-                        if (!m.isMesh || !defs.length) return
-                        const ref = parser.associations.get(m)
-                        const maps =
-                            parser.json.meshes?.[ref?.meshes]?.primitives?.[ref?.primitives || 0]?.extensions?.KHR_materials_variants
-                                ?.mappings || []
-                        const table = (m.userData._variantMaterials = Object.create(null))
-                        for (let label of variants) table[label] = {material: m.material}
-                        for (const mapping of maps)
-                            jobs.push(
-                                parser.getDependency('material', mapping.material).then(material => {
-                                    for (let n of mapping.variants) table[variants[n]] = {material}
-                                })
-                            )
-                    })
-                    await Promise.all(jobs)
-                },
-            }))
-            const parsed = await loader.parseAsync(contents, base)
-            await stageSample(parsed.scene, models[i], variants)
+            const spec = models[i]
+            const {scene: model, variants} = await readModel(
+                renderer,
+                i < 0 || files
+                    ? {files}
+                    : spec.catalog
+                      ? {url: spec.url, failed: 'This model could not be downloaded from the catalog.'}
+                      : {url: (spec.credit ? ASSETS + 'subjects/' : asset + 'models/') + (spec.file || spec.id) + '.glb'}
+            )
+            const name = files ? cleanName(mainFile(files).name.replace(/\.[^.]*$/, ''), 'Model') : ''
+            await stageSample(model, spec, variants)
             if (request !== version) {
-                dispose(parsed.scene)
+                disposeModel(model)
                 return
             }
-            if (files || models[i]?.catalog)
-                parsed.scene.traverse(o => {
+            if (files || spec?.catalog)
+                model.traverse(o => {
                     if (o.isLight || o.isCamera) o.visible = false
                 })
-            install(parsed.scene, i, variants, name, files)
+            install(model, i, {variants, name, files})
             if (files && innerWidth <= 1050) {
                 library('')
                 document.body.classList.remove('edit')
@@ -1207,7 +1066,6 @@ async function start() {
             console.error(e)
             toast(String(e.message || e))
         } finally {
-            urls.forEach(url => URL.revokeObjectURL(url))
             if (version === request) {
                 loading = false
                 settledVersion = version
@@ -1403,7 +1261,7 @@ async function start() {
     function syncRanges(parent) {
         refreshStrip()
         all('[data-lens]').forEach(b => b.classList.toggle('on', +b.dataset.lens === cam?.lens))
-        for (let el of parent.querySelectorAll('[data-key]')) {
+        for (const el of parent.querySelectorAll('[data-key]')) {
             const {key, owner, unit} = el.dataset
             const obj = owner === 'rig' ? rig : owner === 'cam' ? cam : rig.lamps[sel]
             if (!obj) continue
@@ -1441,16 +1299,7 @@ async function start() {
                 else obj[key] = +el.value
                 if (owner === 'lamp' && ['dist', 'angle', 'elevation'].includes(key)) delete obj.aim
                 if (owner === 'lamp' && key === 'temp') {
-                    const t = obj.temp / 100,
-                        byte = x =>
-                            Math.round(clamp(x, 0, 255))
-                                .toString(16)
-                                .padStart(2, '0')
-                    obj.color =
-                        '#' +
-                        byte(t < 66 ? 255 : 329.698 * (t - 60) ** -0.1332) +
-                        byte(t < 66 ? 99.47 * Math.log(t) - 161.12 : 288.12 * (t - 60) ** -0.0755) +
-                        byte(t > 66 ? 255 : 138.52 * Math.log(t - 10) - 305.04)
+                    obj.color = colorOfKelvin(obj.temp)
                     $('lampColor').value = obj.color
                 }
                 dirty = true
@@ -1486,45 +1335,18 @@ async function start() {
         const color = parent.querySelector('input[type=color]')
         function apply(c) {
             cb(c)
-            for (let el of parent.querySelectorAll('[data-c]')) el.classList.toggle('on', el.dataset.c === c)
+            for (const el of parent.querySelectorAll('[data-c]')) el.classList.toggle('on', el.dataset.c === c)
             color.value = c
             dirty = true
         }
         color.oninput = () => apply(color.value)
-        for (let el of parent.querySelectorAll('[data-c]')) el.onclick = () => apply(el.dataset.c)
-    }
-    function plotBeam() {
-        const dest = $('beamScope'),
-            lamp = rig.lamps[sel]
-        if (!dest || !lamp) return
-        const {pattern, cone, roll, shift, feather, color} = lamp
-        const signature = [pattern, cone, roll, shift, feather, color].join()
-        if (dest.dataset.signature === signature) return
-        dest.dataset.signature = signature
-        const ctx = dest.getContext('2d'),
-            n = dest.width,
-            pixels = ctx.createImageData(n, n)
-        const tint = [1, 3, 5].map(j => parseInt(color.slice(j, j + 2), 16))
-        const p = {x: pattern, z: feather, w: shift}
-        const scale = (2.7 / n) * Math.sqrt(40 / cone),
-            c = Math.cos(roll * rad),
-            s = Math.sin(roll * rad)
-        for (let j = 0; j < n; j++)
-            for (let i = 0; i < n; i++) {
-                const x = (i + 0.5 - n / 2) * scale,
-                    y = (n / 2 - j - 0.5) * scale
-                const light = mask(x * c + y * s, y * c - x * s, p) ** 0.55,
-                    k = 4 * (n * j + i)
-                for (let t = 0; t < 3; t++) pixels.data[k + t] = 14 + (tint[t] - 14) * light
-                pixels.data[k + 3] = 255
-            }
-        ctx.putImageData(pixels, 0, 0)
+        for (const el of parent.querySelectorAll('[data-c]')) el.onclick = () => apply(el.dataset.c)
     }
     function fixtureInfo() {
         refreshStrip()
-        plotBeam()
+        if ($('beamScope') && rig.lamps[sel]) drawBeam($('beamScope'), rig.lamps[sel])
         activeShape()
-        for (let [j, l] of rig.lamps.entries()) {
+        for (const [j, l] of rig.lamps.entries()) {
             const row = $('lamp' + j)
             if (!row) continue
             const tile = row.querySelector('i.swatch')
@@ -1641,7 +1463,6 @@ async function start() {
                 if (l.pattern && l.cone === 68) l.cone = 38
                 select(i)
             }
-            plotBeam()
             connectModifiers($('quick'))
             $('lampColor').oninput = e => {
                 l.color = e.target.value
@@ -1744,14 +1565,6 @@ async function start() {
         all('[data-rig]').forEach(b => b.classList.toggle('on', +b.dataset.rig === i))
         if (innerWidth <= 1050 || document.body.classList.contains('handset')) library('')
     }
-    const equipment = [
-        ['Strip', 0.32, 2.1],
-        ['Softbox', 1.65, 1.32],
-        ['Silk', 2.6, 1.78],
-        ['Ribbon', 2.2, 0.24],
-        ['Fresnel', 0.16, 0.16],
-        ['Panel', 1, 1],
-    ]
     const rooms = [
         ['studio', 'Black studio', ASSETS + 'pictures/studio-scene.webp'],
         ['daylight', 'Daylight', ASSETS + 'pictures/daylight-scene.webp'],
@@ -1760,22 +1573,10 @@ async function start() {
     const addRoom = (id, name, thumb) => {
         if (!rooms.some(r => r[0] === id)) rooms.push([id, cleanName(name, 'Environment'), thumb])
     }
-    const stockFixtures = [
-        ['Softbox', panel('Softbox', -58, 35, 2.4, 1.3, 1, -1)],
-        ['Octa', {...panel('Octa', 27, 31, 2, 1.45, 1.45, -1.2, '#fff0df'), kind: 'octa'}],
-        ['Strip', panel('Strip', 107, 17, 1.52, 0.22, 1.45, 0.5)],
-        ['Silk', {...panel('Silk', 85, 78, 1.7, 2.14, 0.84, -1.3), kind: 'silk'}],
-        ['Spot', {...panel('Spot', -28, 39, 1.77, 0.25, 0.25, 2.9, '#ffe0bd'), kind: 'spot', pattern: 1, cone: 32, feather: 0.24}],
-        ['Ribbon', {...panel('Ribbon', 154, 14, 1.35, 1.41, 0.13, 0.4, '#e3ecff'), kind: 'panel'}],
-        ['Window', {...panel('Window', -55, 22, 1.72, 0.42, 0.42, 2, '#ccdeff'), kind: 'spot', pattern: 2, cone: 36, feather: 0.06}],
-        ['Amber rim', {...panel('Amber rim', -140, 22, 1.67, 0.31, 1.28, 0.62, '#ff9752'), kind: 'softbox'}],
-        ['Blue rim', {...panel('Blue rim', 127, 29, 1.59, 0.25, 1.32, 0.86, '#619dff'), kind: 'softbox'}],
-        ['Bounce', {...panel('Bounce', 13, 1, 1.7, 1.6, 0.63, -2.3, '#fff2e2'), kind: 'panel'}],
-    ]
     function modifierTiles() {
-        return equipment
+        return modifiers
             .map(
-                ([name, w, h], i) =>
+                ([name], i) =>
                     '<button data-equipment="' +
                     i +
                     '" title="Set ' +
@@ -1794,21 +1595,9 @@ async function start() {
         where.querySelectorAll('[data-equipment]').forEach(
             (b, i) =>
                 (b.onclick = () => {
-                    const [label, w, h] = equipment[i],
-                        j = sel === MAX ? 0 : sel,
+                    const j = sel === MAX ? 0 : sel,
                         l = rig.lamps[j]
-                    const wasSpot = l.kind === 'spot'
-                    if (i === 4 && !wasSpot) {
-                        l.pattern = 1
-                        l.cone = 35
-                        l.feather = 0.33
-                        l.ev = clamp(l.ev + Math.log2((l.w * l.h) / (w * h)), -4, 4)
-                    }
-                    if (i !== 4 && wasSpot) {
-                        l.ev = clamp(l.ev + Math.log2((l.w * l.h) / (w * h)), -4, 4)
-                        l.pattern = 0
-                    }
-                    Object.assign(l, {w, h, kind: ['softbox', 'softbox', 'silk', 'panel', 'spot', 'panel'][i], name: label + ' ' + (j + 1)})
+                    l.name = setModifier(l, i) + ' ' + (j + 1)
                     select(j)
                 })
         )
@@ -1817,7 +1606,7 @@ async function start() {
     function activeShape() {
         const lamp = rig.lamps[sel] || rig.lamps[0]
         all('[data-equipment]').forEach(b => {
-            const [, w, h] = equipment[+b.dataset.equipment]
+            const [, w, h] = modifiers[+b.dataset.equipment]
             b.classList.toggle('on', lamp?.w === w && lamp?.h === h)
         })
     }
@@ -1841,7 +1630,7 @@ async function start() {
             .map(([label, from]) => [label, [...rigs.keys()].filter(i => rigInfo(i)?.from === from && listed(i)).join(',')])
             .filter(([, list]) => list)
     function lighting() {
-        let tabs = ['Rigs', 'Lights', 'Rooms']
+        const tabs = ['Rigs', 'Lights', 'Rooms']
         const categories = [
             ['All lighting', ''],
             [
@@ -1951,7 +1740,7 @@ async function start() {
             $('browse').insertAdjacentHTML(
                 'beforebegin',
                 '<div class="kicker">Add a light</div><div id="fixtureShelf">' +
-                    stockFixtures
+                    fixtures
                         .map(
                             ([name, l], i) =>
                                 '<button data-insert="' +
@@ -2246,7 +2035,7 @@ async function start() {
             }
             const compact = (strip.clientWidth > 0 || strip.firstElementChild?.offsetWidth > 0) && (which !== 'lights' || lightTab)
             if (!compact && (which !== 'lights' || lightTab || !$('library').clientWidth)) return
-            for (let b of all(compact ? '#looks button' : '[data-rig]')) {
+            for (const b of all(compact ? '#looks button' : '[data-rig]')) {
                 const i = +(compact ? b.dataset.look : b.dataset.rig)
                 if (b.hidden) continue
                 if (compact) {
@@ -2320,7 +2109,7 @@ async function start() {
     $('reset').onclick = () => preset(current)
     function insertLight(index) {
         if (rig.lamps.length >= MAX) return toast('All eight lights are in use. Remove one to add another.')
-        const [name, l] = stockFixtures[index]
+        const [name, l] = fixtures[index]
         let angle = l.angle
         for (
             let i = 0;
@@ -2379,7 +2168,7 @@ async function start() {
             shots = state.shots
             selectedShot = 0
             html('shots', '')
-            for (let [i, s] of shots.entries()) {
+            for (const [i, s] of shots.entries()) {
                 if (!choices[s.variant]) s.variant = 0
                 applyVariant(s.variant)
                 shotTile(s, i)
@@ -2438,14 +2227,9 @@ async function start() {
                       DOCS +
                       'design/index.html">Design walkthrough ↗</a>'
               )
-    $('cancel').onclick = close
-    let lastKind = 0,
-        lastPNG
-    const preferences = []
-    $('render').onclick = () => renderDialog()
-    $('repeatPNG').onclick = () => {
-        if (lastPNG) renderDialog(true)
-    }
+    $('cancel').onclick = closeModal
+    $('render').onclick = () => openRender()
+    $('repeatPNG').onclick = () => openRender({repeat: true})
     window.onkeydown = e => {
         if (!$('finderDialog').open && e.key === 'Escape') {
             placing(false)
@@ -2585,9 +2369,7 @@ async function start() {
             dirty = true
             if (which === 'lights' && lightTab === 2) lighting()
         },
-        onExport(fn) {
-            exported = fn
-        },
+        onExport,
     }
     const resume = window.studioResume
     delete window.studioResume
@@ -2637,7 +2419,7 @@ async function start() {
     requestAnimationFrame(frame)
     // The preview and the studio run in separate sandboxed frames on Cloud.
     if (params.get('quick') === '1') {
-        function quickStyle(i) {
+        const quickStyle = i => {
             const style = recipe(i)
             style.shadow = rig.shadow
             if (rig.surface === 'plain') Object.assign(style, {bg: rig.bg, surface: 'plain', textureAmount: 0})
@@ -2851,409 +2633,43 @@ async function start() {
     $('motionStudio').onclick = openMotion
     if (view === 'motion' && !quick?.active()) openMotion()
     if (params.get('trace') === '1' && view !== 'motion') toggleTrace(true)
-    if (['render', 'trace', 'film'].includes(view)) renderDialog(false, true)
-    function renderDialog(repeat = false, initial = false) {
+    if (['render', 'trace', 'film'].includes(view)) openRender({first: view})
+    /** `first`: the output the link asks for (`view=render|film|trace`). */
+    function openRender(o) {
         if (!group || loading || recording || $('dialog').open) return
         interruptTrace()
         setSpin(false)
-        $('dialog').classList.add('output')
-        modal(
-            'Render',
-            '<div id="monitor"><div class="row"><b id="subjectCaption"></b><span>' +
-                cam.lens +
-                ' mm &nbsp; / &nbsp; ' +
-                cam.aspect +
-                '</span></div><div id="matte"><canvas id="proof"></canvas></div><div id="transport"><button id="play" title="Preview movement">▶</button><small id="clock"></small><input title="Scrub motion" type="range" id="scrub" min="0" max="1000" value="0"></div><div id="frames"></div></div><div id="delivery"><div class="switch" id="kinds"><button class="on">Still</button><button>Turntable</button><button>Environment</button></div><div id="options"></div><p id="info"></p><div id="job" hidden><progress style="width:100%" value="0" max="1"></progress></div>' +
-                button('go', 'Render PNG', 'download', 'primary') +
-                '</div>'
+        renderDialog(
+            {
+                renderer,
+                scene,
+                camera,
+                root,
+                rawRoom,
+                exportMap,
+                canvas,
+                draw,
+                capture,
+                placeCamera,
+                rig,
+                cam,
+                rot,
+                d,
+                center,
+                ratio,
+                title: subjectTitle(),
+                shot: shots[selectedShot].title,
+                lighting: rigs[current][0],
+                recording(on) {
+                    recording = on
+                },
+                closed() {
+                    changed = dirty = true
+                    draw()
+                },
+            },
+            {live, ...o}
         )
-        $('subjectCaption').textContent = subjectTitle() + '   /   ' + shots[selectedShot].title
-        let kind = -1,
-            stop = false,
-            playing = false,
-            orbit = false,
-            phase = 0,
-            token = 0
-        let lastTick = 0,
-            raf = 0,
-            path = false,
-            revision = 0
-        function settings() {
-            const values = {path, orbit}
-            for (const item of all('#options select')) values[item.id] = item.value
-            return values
-        }
-        const remember = () => {
-            if (kind >= 0 && !repeat) {
-                lastKind = kind
-                preferences[kind] = settings()
-            }
-        }
-        const traced = async (x, y, samples, ticket) => {
-            const stale = () => stop || revision !== ticket
-            $('traceState').textContent = 'Preparing scene…'
-            const {trace} = await import('./trace.js')
-            if (stale()) return
-            draw(320, Math.round(320 / ratio), rig, cam, rot, false)
-            placeCamera(cam, x / y)
-            $('traceState').textContent = 'Compiling on GPU…'
-            $('job').hidden = false
-            $('job').firstChild.value = 0
-            const bounces = +$('bounces').value
-            await trace(
-                {scene, camera, renderer, root, rawRoom, d, rig, denoise: +$('denoise').value},
-                x,
-                y,
-                samples,
-                bounces,
-                stale,
-                (n, frame, show) => {
-                    if (stale()) return
-                    if (proof.width !== x || proof.height !== y) {
-                        proof.width = x
-                        proof.height = y
-                    }
-                    if (show) proof.getContext('2d').drawImage(canvas, 0, 0)
-                    $('traceState').textContent = n + ' / ' + samples + ' spp  ·  ' + x + ' × ' + y
-                    $('job').firstChild.value = n / samples
-                }
-            )
-            if (!stale()) $('job').hidden = true
-        }
-        function engine(on) {
-            path = on
-            const ticket = ++revision
-            $('job').hidden = true
-            $('tracing').hidden = !on
-            if (kind === 1) {
-                const supported = on ? !!window.VideoEncoder : !!videoType
-                $('go').disabled = !supported
-                $('go').textContent = on ? 'Trace turntable' : 'Render turntable'
-                $('format').textContent = on ? 'WebM · VP9' : videoType?.includes('mp4') ? 'MP4' : 'WebM'
-                $('info').textContent = !supported
-                    ? 'Video encoder unavailable in this browser.'
-                    : on
-                      ? 'Playback uses the real-time preview. Export traces each frame at the chosen frame rate. Close to cancel.'
-                      : 'One real-time revolution. Keep this tab active.'
-                all('#engines button').forEach((b, i) => {
-                    b.classList.toggle('on', !!i === on)
-                    b.setAttribute('aria-pressed', !!i === on)
-                })
-                return
-            }
-            $('go').disabled = false
-            $('go').textContent = on ? 'Trace PNG' : 'Render PNG'
-            all('#engines button').forEach((b, i) => {
-                b.classList.toggle('on', !!i === on)
-                b.setAttribute('aria-pressed', !!i === on)
-            })
-            $('info').textContent = on
-                ? 'GPU preview · 32 samples. Still images use the sample count above. Beam patterns are traced. Custom glass uses a physical approximation.'
-                : 'Real-time WebGL with the current lens, light patterns and sweep.'
-            if (!on) {
-                show(0)
-                return
-            }
-            const x = 2 * Math.round((480 * Math.min(1, ratio)) / 2),
-                y = 2 * Math.round(480 / Math.max(1, ratio) / 2)
-            traced(x, y, 32, ticket).catch(err => {
-                if (stop || ticket !== revision) return
-                console.error(err)
-                $('job').hidden = true
-                $('go').disabled = true
-                $('traceState').textContent = 'Trace unavailable · ' + err.message
-                $('info').textContent = 'Switch to Real-time to use the WebGL renderer.'
-            })
-        }
-        const proof = $('proof')
-        const layout = t => (orbit ? [{...cam, angle: cam.angle + t * 360}, rot] : [cam, rot + t * Math.PI * 2])
-        function show(t) {
-            const limit = Math.min(1.9, window.devicePixelRatio || 1),
-                mx = Math.min(1600, Math.max(120, $('matte').clientWidth * limit)),
-                my = Math.min(1400, Math.max(120, $('matte').clientHeight * limit))
-            const y = Math.round(Math.min(my, mx / ratio)),
-                x = Math.round(y * ratio)
-            if (!recording) {
-                const k = playing ? 1 : Math.min(2, Math.sqrt(3000000 / (x * y)))
-                capture(proof, Math.round(x * k), Math.round(y * k), rig, ...layout(t))
-            }
-            if (kind !== 1) return
-            const sec = +$('duration').value
-            $('clock').textContent = (sec * t).toFixed(1) + ' / ' + sec + ' s'
-            $('scrub').value = Math.round(t * 1000)
-            for (let [j, b] of [...$('frames').children].entries()) b.classList.toggle('on', j === Math.min(6, Math.floor(t * 7)))
-        }
-        function run(p) {
-            playing = p
-            $('play').textContent = p ? 'Ⅱ' : '▶'
-            lastTick = performance.now()
-            cancelAnimationFrame(raf)
-            function advance(time) {
-                if (stop || !playing || recording) return
-                phase = (phase + (time - lastTick) / (1000 * +$('duration').value)) % 1
-                lastTick = time
-                show(phase)
-                raf = requestAnimationFrame(advance)
-            }
-            if (p) raf = requestAnimationFrame(advance)
-        }
-        function scrub(t) {
-            run(false)
-            phase = t
-            show(phase)
-        }
-        $('play').onclick = () => run(!playing)
-        $('scrub').oninput = e => scrub(+e.target.value / 1000)
-        async function strip() {
-            const ticket = ++token
-            $('frames').replaceChildren()
-            for (let j = 0; j < 7; j++) {
-                await waitFrame()
-                if (ticket !== token || stop || recording || kind !== 1) return
-                const b = document.createElement('button'),
-                    c = document.createElement('canvas')
-                b.append(c)
-                b.title = Math.round((j / 7) * 360) + '°'
-                b.onclick = () => scrub(j / 7)
-                b.classList.toggle('on', !j)
-                capture(c, Math.round(141 * ratio), 141, rig, ...layout(j / 7))
-                $('frames').append(b)
-            }
-        }
-        const observer = new ResizeObserver(() => {
-            if (!stop && !recording && !playing && !path) show(phase)
-        })
-        $('dialog').onclose = () => {
-            remember()
-            $('dialog').onclose = null
-            stop = true
-            token++
-            cancelAnimationFrame(raf)
-            observer.disconnect()
-            $('dialog').classList.remove('output')
-            if (!recording) {
-                changed = dirty = true
-                draw()
-            }
-        }
-        const videoTypes = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/mp4', 'video/webm']
-        const videoType = window.MediaRecorder && videoTypes.find(t => MediaRecorder.isTypeSupported(t))
-        function opts(i) {
-            if (i === kind) return
-            remember()
-            const next = repeat ? lastPNG : preferences[i]
-            $('delivery').scrollTop = 0
-            revision++
-            path = false
-            $('job').hidden = true
-            token++
-            kind = i
-            run(false)
-            phase = 0
-            orbit = false
-            $('transport').hidden = $('frames').hidden = i !== 1
-            all('#kinds button').forEach((b, j) => b.classList.toggle('on', j === kind))
-            $('go').disabled = kind === 1 && !videoType
-            const info = [
-                'The PNG uses the current lens, crop, lighting and backdrop.',
-                'One real-time revolution. Keep this tab active. Frame rate depends on the GPU.',
-                'Preview shows the lit subject. The 2:1 linear EXR includes the room and panels at the subject center. It excludes the backdrop, subject, local shadows and exposure.',
-            ]
-            $('info').textContent = kind === 1 && !videoType ? 'Video recording is unavailable in this browser.' : info[kind]
-            const format = ['PNG', videoType?.includes('mp4') ? 'MP4' : 'WebM', 'EXR'][i]
-            $('go').textContent = ['Render PNG', 'Render turntable', 'Export EXR'][kind]
-            const sizes = i === 1 ? [480, 720, 1080] : [1024, 2048, 4096]
-            const sizeRows = sizes
-                .map((size, j) => {
-                    const x = kind === 2 ? size : 2 * Math.round((size * Math.min(ratio, 1)) / 2),
-                        y = kind === 2 ? size / 2 : 2 * Math.round(size / Math.max(ratio, 1) / 2)
-                    return '<option value="' + size + '" ' + (j === 1 ? 'selected' : '') + '>' + x + ' × ' + y + '</option>'
-                })
-                .join('')
-            html(
-                'options',
-                (kind === 1
-                    ? '<h2>Motion</h2><div id="motion" class="switch"><button class="on"><i data-lucide="rotate-3d"></i>Spin subject</button><button><i data-lucide="orbit"></i>Orbit camera</button></div><label class="row">Duration<select id="duration"><option value="4">4 seconds</option><option value="8" selected>8 seconds</option><option value="12">12 seconds</option></select></label><div class="row">Rotation<span>360°</span></div><div class="line"></div>'
-                    : '') +
-                    '<h2>Output</h2><label class="row">Resolution<select id="res">' +
-                    sizeRows +
-                    '</select></label><div class="row">Format<span id="format">' +
-                    format +
-                    '</span></div><div class="row">' +
-                    (i === 2 ? 'Projection<span>Equirectangular' : 'Color<span>sRGB') +
-                    '</span></div>'
-            )
-            if (kind !== 2) {
-                $('options').insertAdjacentHTML(
-                    'afterbegin',
-                    '<h2>Renderer</h2><div id="engines" class="switch"><button class="on" aria-pressed="true">Real-time</button><button aria-pressed="false">Path tracer</button></div><div hidden id="tracing"><label class="row">Samples<select id="samples"><option>8</option><option>32</option><option selected>128</option><option>512</option></select></label><label class="row">Bounces<select id="bounces"><option>2</option><option selected>5</option><option>8</option><option>12</option></select></label><label class="row">Denoise<select id="denoise"><option value="0">Off</option><option value=".58">Light</option><option value=".9" selected>Balanced</option></select></label><small id="traceState" role="status"></small></div>'
-                )
-                all('#engines button').forEach((b, i) => (b.onclick = () => engine(i === 1)))
-                if (kind === 1) {
-                    $('samples').innerHTML =
-                        '<option>2</option><option>4</option><option selected>8</option><option>16</option><option>32</option><option>64</option>'
-                    $('tracing').insertAdjacentHTML(
-                        'afterbegin',
-                        '<label class="row">Frame rate<select id="fps"><option>12</option><option selected>24</option><option>30</option></select></label>'
-                    )
-                }
-                $('bounces').onchange = $('denoise').onchange = () => engine(true)
-            }
-            if (kind === 1) {
-                icons()
-                $('duration').onchange = () => scrub(0)
-                all('#motion button').forEach(
-                    (b, j) =>
-                        (b.onclick = () => {
-                            orbit = !!j
-                            all('#motion button').forEach(x => x.classList.toggle('on', x === b))
-                            scrub(0)
-                            strip()
-                        })
-                )
-                strip()
-            }
-            for (const item of all('#options select')) if (next?.[item.id] !== undefined) item.value = next[item.id]
-            if (kind === 1 && next?.orbit) all('#motion button')[1].click()
-            if (kind !== 2 && next?.path && !repeat) engine(true)
-            else {
-                show(0)
-                if (repeat) path = next.path
-            }
-        }
-        all('#kinds button').forEach((b, i) => (b.onclick = () => opts(i)))
-        opts(repeat ? 0 : initial && ['render', 'film'].includes(view) ? 1 : initial || live ? 0 : lastKind)
-        observer.observe($('matte'))
-        if (!repeat && !path && ((initial && (view === 'trace' || view === 'film')) || live)) engine(true)
-        $('go').onclick = async () => {
-            const size = +$('res').value,
-                x = 2 * Math.round((size * Math.min(ratio, 1)) / 2),
-                y = 2 * Math.round(size / Math.max(ratio, 1) / 2)
-            run(false)
-            token++
-            recording = true
-            all('#dialogBody button,#dialogBody select').forEach(el => (el.disabled = true))
-            $('go').textContent = 'Rendering…'
-            const file = [subjectTitle(), shots[selectedShot].title, rigs[current][0], x + 'x' + y]
-                .map(s => s.trim().replace(/[^\p{L}\p{N}.-]+/gu, '-'))
-                .join('_')
-                .slice(0, 170)
-            let stream
-            try {
-                if (!document.hidden) await waitFrame()
-                if (kind === 0) {
-                    if (path) {
-                        await traced(x, y, +$('samples').value, ++revision)
-                        if (stop) return
-                    } else draw(x, y, rig, cam, rot, false)
-                    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'))
-                    if (!stop) {
-                        save(blob, file + '.png')
-                        lastPNG = settings()
-                        $('repeatPNG').hidden = false
-                        $('repeatPNG').title = 'Repeat ' + (path ? 'traced' : 'real-time') + ' PNG · ' + size + ' px (Shift + R)'
-                    }
-                } else if (kind === 2) {
-                    draw(w, h, rig, cam, rot, false)
-                    const blob = exportMap(rig, d, center, size)
-                    if (!stop) save(blob, file + '.exr')
-                } else if (path) {
-                    const [{film}, {trace}] = await Promise.all([import('./film.js'), import('./trace.js')])
-                    const fps = +$('fps').value,
-                        frames = fps * +$('duration').value,
-                        samples = +$('samples').value
-                    if (stop) return
-                    $('job').hidden = false
-                    $('traceState').textContent = 'Building scene…'
-                    draw(320, Math.round(320 / ratio), rig, cam, rot, false)
-                    placeCamera(cam, x / y)
-                    const movie = await film(canvas, x, y, fps)
-                    proof.width = x
-                    proof.height = y
-                    try {
-                        const settings = {
-                            scene,
-                            camera,
-                            renderer,
-                            root,
-                            rawRoom,
-                            d,
-                            rig,
-                            frames,
-                            orbit,
-                            denoise: +$('denoise').value,
-                            onFrame: movie.add,
-                        }
-                        await trace(
-                            settings,
-                            x,
-                            y,
-                            samples,
-                            +$('bounces').value,
-                            () => stop,
-                            (n, frame, show) => {
-                                if (!show) return
-                                proof.getContext('2d').drawImage(canvas, 0, 0)
-                                $('traceState').textContent = 'Frame ' + (frame + 1) + ' / ' + frames + '  ·  ' + n + ' spp'
-                                $('job').firstChild.value = (frame + 1) / frames
-                                $('scrub').value = Math.round((frame * 1000) / frames)
-                                $('clock').textContent = (frame / fps).toFixed(2) + ' / ' + $('duration').value + ' s'
-                            }
-                        )
-                        if (!stop) {
-                            const blob = await movie.finish()
-                            if (!stop) save(blob, file + '.webm')
-                        }
-                    } finally {
-                        movie.close()
-                    }
-                } else {
-                    if (document.hidden) throw Error('Keep the tab visible to record')
-                    const ms = +$('duration').value * 1000
-                    $('job').hidden = false
-                    draw(x, y, rig, cam, rot, false)
-                    stream = canvas.captureStream(30)
-                    const rec = new MediaRecorder(stream, {mimeType: videoType, videoBitsPerSecond: 12500000}),
-                        chunks = []
-                    const done = new Promise((resolve, reject) => {
-                        rec.ondataavailable = e => chunks.push(e.data)
-                        rec.onstop = () => resolve(new Blob(chunks, {type: videoType}))
-                        rec.onerror = e => reject(e.error)
-                    })
-                    rec.start()
-                    const start = performance.now()
-                    while (!stop && performance.now() - start < ms) {
-                        const t = (performance.now() - start) / ms
-                        $('job').firstChild.value = t
-                        draw(x, y, rig, ...layout(t), false)
-                        proof.getContext('2d').drawImage(canvas, 0, 0, proof.width, proof.height)
-                        show(t)
-                        await waitFrame()
-                    }
-                    rec.stop()
-                    const result = await done
-                    if (!stop) save(result, file + (videoType.includes('mp4') ? '.mp4' : '.webm'))
-                }
-                if (!stop) {
-                    close()
-                    toast('Export ready')
-                }
-            } catch (error) {
-                close()
-                toast(error.message)
-                console.error(error)
-            } finally {
-                stream?.getTracks().forEach(t => t.stop())
-                changed = dirty = true
-                recording = false
-                draw()
-            }
-        }
-        if (repeat) {
-            $('options').hidden = $('kinds').hidden = true
-            $('info').textContent = 'Repeating the previous PNG settings. Close to cancel.'
-            $('go').click()
-        }
     }
 }
 start().catch(e => {

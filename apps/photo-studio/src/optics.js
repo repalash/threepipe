@@ -240,7 +240,7 @@ export async function createOptics(canvas) {
     atlas.depthTexture = new T.DepthTexture(4 * tile, 2 * tile, T.UnsignedIntType)
     atlas.scissorTest = true
     u.shadowAtlas = U(atlas.depthTexture)
-    const entries = Array.from({length: MAX}, (_, i) => {
+    const entries = Array.from({length: MAX}, () => {
         u.opticalFrame.value.push(new T.Matrix4())
         u.projector.value.push(new T.Vector4(0, 1, 0, 0))
         u.projectionLight.value.push(new T.Matrix4())
@@ -283,8 +283,8 @@ export async function createOptics(canvas) {
     // One request for a room, however many ask for it at once; a failed one can be asked for again
     const reading = {}
     const loadRoom = id => (environments[id] ? Promise.resolve() : (reading[id] ??= readEnvironment(id).finally(() => delete reading[id])))
-    let {env, raw, data} = environments.studio
-    scene.environment = env.texture
+    let {raw, data} = environments.studio
+    scene.environment = environments.studio.env.texture
     const lightChunk = T.ShaderChunk.lights_fragment_begin
         .replace(
             'rectAreaLight = rectAreaLights[ i ];',
