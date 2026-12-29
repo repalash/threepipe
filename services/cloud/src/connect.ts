@@ -29,7 +29,7 @@ import {appFolder, appLabel, AppOwner, grantFolder} from './appFolders'
  *
  * Our own apps (the var OWN_APPS: for each, the one page that takes its key) are connected without the consent page, to their
  * own folder only, and without the handle card: their users need not know threepipe cloud. With `access=drive` or
- * `prompt=consent` they ask as any app. No other page of such a host gets a key at all, asked or not.
+ * `prompt=consent` they ask as any app. No other page of such a host gets a key at all, asked or not, and `state` is required.
  */
 export function connectRoutes(app: Hono<CloudEnv>) {
     app.get('/api/v1/connect', async(c) => {
@@ -122,6 +122,8 @@ function appTarget(c: Context<CloudEnv>, ret: unknown, access: unknown, state?: 
     }
     const page = scope ? undefined : ownPages(c).find(p => p.host === u.host)
     if (page && returnUrl !== page.href) throw new HTTPException(400, {message: `return: ${u.host} takes its key at ${page.href} only`})
+    // nobody is asked there, so the answer has to be one the page can check it asked for
+    if (page && !state) throw new HTTPException(400, {message: `state: ${u.host} has to send one`})
     return {app, scope, returnUrl, access: acc, state: typeof state === 'string' && state ? state : undefined}
 }
 
