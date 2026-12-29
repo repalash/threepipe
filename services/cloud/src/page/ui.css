@@ -1,7 +1,7 @@
 /* The look of the threepipe cloud pages (/ui.css, src/page.ts): the clean colour mode of @threepipe/plugin-tweakpane
    (plugins/tweakpane/src/tpTheme.css, tpTheme-clean / tpTheme-clean-dark), like the panels of a design tool: Inter,
-   11-12px text, 24-28px fields on a grey fill, grey labels, sections split by thin lines, outlined buttons. What is chosen is grey; the one accent is the
-   orange of the threepipe logo (its gold in the dark), dark enough to read as text.
+   11-12px text, 24-28px fields on a grey fill, grey labels, sections split by thin lines, outlined buttons. The main button is black (white in the
+   dark), what is chosen is grey; the one accent, for small things, is the amber of the threepipe logo, dark enough to read as text.
    Light and dark follow the system unless <html data-theme="light|dark"> (the switch in the side bar, ui.client.js). */
 :root {
     color-scheme: light dark;
@@ -15,9 +15,9 @@
     --field-hover: light-dark(#ededed, #404040);
     --hover: light-dark(#f5f5f5, #383838);
     --active: light-dark(#ebebeb, #444444);
-    --accent: light-dark(#c94400, #ffb74b);
+    --accent: light-dark(#b25500, #ffb74b);
     --accent-fg: light-dark(#ffffff, #241605);
-    --accent-hover: light-dark(#a63800, #ffcc80);
+    --accent-hover: light-dark(#8f4400, #ffcc80);
     --selected: light-dark(#e9e9ec, #3d3d42);
     --danger: light-dark(#e03e1a, #ff7262);
     --success: light-dark(#14ae5c, #3dd68c);
@@ -60,10 +60,10 @@ button, .btn {
 }
 button:hover, .btn:hover { background: var(--hover); text-decoration: none }
 button:active, .btn:active { background: var(--active) }
-button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
+button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--fg); outline-offset: 1px }
 button[disabled] { opacity: .45; cursor: default; background: transparent }
-button.primary, .btn.primary { background: var(--accent); color: var(--accent-fg); box-shadow: none }
-button.primary:hover, .btn.primary:hover { background: var(--accent-hover) }
+button.primary, .btn.primary { background: var(--fg); color: var(--bg); box-shadow: none }
+button.primary:hover, .btn.primary:hover { background: color-mix(in srgb, var(--fg) 85%, var(--bg)) }
 button.dark, .btn.dark { background: var(--fg); color: var(--bg); box-shadow: none }
 button.dark:hover, .btn.dark:hover { opacity: .88; background: var(--fg) }
 button.danger { color: var(--danger) }

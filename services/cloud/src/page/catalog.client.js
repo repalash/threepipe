@@ -192,6 +192,7 @@ const extraCall = (...files) => files.some(f => f && (fileExt(f) === 'zip' || EX
    and reset, its buttons and panel sections (acts, sections), and the code that uses the asset (code, codeTitle). */
 const ORBIT = '<span class="muted orbit">Drag to orbit, scroll or pinch to zoom</span><span class="grow"></span>'
 const RESET = () => '<button data-reset>' + icon('refresh') + 'Reset view</button>'
+// For an environment: how bright its lamps and sun are shows only when the picture is darkened.
 // The slider shows the current exposure each time the bar is drawn (a light or a shape change draws it again). Reset
 // goes back to the exposure the asset opened with (a saved scene's own), taken at the first draw after it loaded:
 // a later draw must not make the visitor's setting the one Reset returns to.
@@ -210,7 +211,7 @@ const VIEWERS = {
         meta: r => [r.triangles ? count(r.triangles) + ' tris' : '', size(r.size)],
         live: (f, a) => MODEL_FORMATS.has(f) || !!a.gen,
         start: startModel,
-        bar: a => ORBIT + exposureControl(a) + RESET(),
+        bar: () => ORBIT + RESET(),
         reset: () => modelHome ? modelHome() : frameLikeStill(tp, 'model'),
         acts: (r, main) => ['glb', 'gltf'].includes(fileExt(main)) ? '<a class="btn primary" target="_blank" rel="noopener" data-report="live" href="' + esc(EDITOR + encodeURIComponent(main.url)) + '">' + icon('open') + 'Open in editor</a>' : '',
         // a generator's parameters, filled once its live view built it (drawGenParams); its code then replaces the GLB's
@@ -887,7 +888,7 @@ async function drawPanel() {
     const code = V.code(r, codeFile)
     const details = [
         main.format && ['Format', main.format.toUpperCase()], main.size && ['File size', size(main.size)],
-        r.triangles && [files.length > 1 ? 'Triangles (default file)' : 'Triangles', r.triangles.toLocaleString()], m.vertices && ['Vertices', m.vertices.toLocaleString()],
+        r.triangles && ['Triangles', r.triangles.toLocaleString()], m.vertices && ['Vertices', m.vertices.toLocaleString()],
         m.meshes && ['Meshes', m.meshes], m.materials && ['Materials', m.materials], m.textures && ['Textures', m.textures],
         m.width && m.height && ['Size', m.width + ' × ' + m.height + ' px'],
         r.kind !== 'animation' && m.animations && m.animations.length && ['Animations', m.animations.map(x => x.name || 'clip').join(', ')],
@@ -931,7 +932,7 @@ async function drawPanel() {
         + '</div>'
         + (document.fullscreenEnabled ? '<button class="enlarge" data-full aria-label="Toggle fullscreen" title="Toggle fullscreen"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6V2h4m4 0h4v4M2 10v4h4m4 0h4v-4"/></svg></button>' : '')
         + '<div class="stage-bar" id="stagebar" hidden></div></div>'
-        + '<div class="asset-info"><div class="ph"><h2>' + esc(r.label) + '<span class="sub">' + esc(V.one) + ' · ' + sourceSpan(r.source) + '</span></h2>'
+        + '<div class="asset-info"><div class="ph"><h2>' + esc(r.label) + '<span class="sub">' + esc(V.one) + ' · ' + sourceSpan(r.source) + esc((V.meta?.(r) || []).filter(Boolean).map(x => ' · ' + x).join('')) + '</span></h2>'
         + '<button class="ghost" data-dock title="Switch between the full inspector and the side panel"></button>'
         + '<button class="icon" data-close title="Close" aria-label="Close">' + icon('x') + '</button></div>'
         + '<div class="acts-bar">'
@@ -943,7 +944,6 @@ async function drawPanel() {
         + '<button data-copy="' + esc(pageLink) + '" data-report="share" title="A link to this page">' + icon('link') + 'Share</button>'
         + (safeUrl(r.source_url) ? '<a class="btn ghost" target="_blank" rel="noopener" href="' + esc(safeUrl(r.source_url)) + '">' + icon('globe') + 'Source</a>' : '')
         + '</div>'
-        + (details.length ? '<div class="sec"><div class="sh">Details</div><div class="sb">' + details.map(([k, v]) => '<div class="kv"><b>' + esc(k) + '</b><span>' + esc(v) + '</span></div>').join('') + '</div></div>' : '')
         + (V.sections?.(r, gen) || '')
         + (about ? '<div class="sec"><div class="sb pad about">' + esc(about) + '</div></div>' : '')
         + '<div class="sec"><div class="sh">Licence and credit</div><div class="sb credit">'
@@ -965,6 +965,7 @@ async function drawPanel() {
             // a map set has no file of its own: a row for each map (color, normal, ...)
             : f.map_urls ? Object.entries(f.map_urls).map(([map, u]) => fileRow(u, fileLabel(f, files.length > 1) + ' · ' + map, [f.normal_convention && map === 'normal' ? f.normal_convention : ''])).join('') : '').join('')
         + (files.length > 16 ? '<div class="muted">' + (files.length - 16) + ' more: <a href="' + esc(API + 'assets/' + assetPath(id) + '/files') + '" target="_blank" rel="noopener">all files</a></div>' : '') + '</div></div>'
+        + (details.length ? '<div class="sec"><div class="sh">Details</div><div class="sb">' + details.map(([k, v]) => '<div class="kv"><b>' + esc(k) + '</b><span>' + esc(v) + '</span></div>').join('') + '</div></div>' : '')
         + linksSection(r)
         + (tags.length ? '<div class="sec"><div class="sh">Tags</div><div class="sb tags">' + tags.slice(0, 40).map(t => '<a data-tag="' + esc(t) + '">' + esc(t) + '</a>').join('') + '</div></div>' : '')
         + '</div>'
@@ -990,7 +991,7 @@ async function relatedModels(a) {
         const links = items.filter(x => assetId(x) !== open && x.thumb_url).slice(0, 3).map(x =>
             '<a data-a="' + esc(assetId(x)) + '" href="?a=' + encodeURIComponent(assetId(x)) + '" title="' + esc(x.label) + '">'
             + '<img src="' + esc(x.thumb_url) + '" alt="' + esc(x.label) + '" loading="lazy"></a>')
-        if (links.length) el('usecode').closest('.sec').insertAdjacentHTML('afterend', '<div class="sec"><div class="sh">'
+        if (links.length) panel.querySelector('.asset-info').insertAdjacentHTML('beforeend', '<div class="sec"><div class="sh">'
             + (world ? 'More worlds' : 'More models') + '</div><div class="sb related">' + links.join('') + '</div></div>')
     } catch (e) { /* suggestions are optional */ }
 }
