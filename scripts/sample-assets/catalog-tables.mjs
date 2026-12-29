@@ -71,6 +71,8 @@ const TERMS = [
     [/^LicenseRef-NASA-Media$/, {commercial: 1, attribution: 1}],
     // limited to testing (the guide: the CRYENGINE and 3DRT models)
     [/^LicenseRef-(3DRT-Testing|CRYENGINE-Agreement)$/, {commercial: 0, attribution: 1}],
+    // a model bought from a store for threepipe's own pages: nobody else may use it
+    [/^LicenseRef-Bought-Threepipe-Only$/, {commercial: 0, attribution: 1}],
     [/^LicenseRef-LegalMark-/, 'neutral'],
 ]
 const termsOf = id => TERMS.find(([re]) => re.test(id))?.[1] ?? {commercial: null, attribution: 1}

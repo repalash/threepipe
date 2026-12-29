@@ -92,3 +92,13 @@ it('a film brings the light of a preset that is not in the list any more', () =>
     expect([recipe(at).bg, listed(at)]).toEqual(['#123456', false])
     expect(readFilm(file, api).clips[0].rig).toBe(at)
 })
+
+it('two presets with one long name are both readable from a file', () => {
+    const title = 'Soft morning light for bottles and jars on the marble table!'
+    expect(title).toHaveLength(60)
+    const [first, second] = ['a', 'b'].map(key => addRig({...recipe(3), title}, {key: 'drive:' + key, from: 'mine'}))
+    expect(rigs[first][0]).toBe(title)
+    expect(rigs[second][0]).not.toBe(title)
+    expect(readPreset(writePreset(rigs[second][0] as string, recipe(second))).title).toBe(rigs[second][0])
+    expect((rigs[second][0] as string).length).toBeLessThanOrEqual(60)
+})

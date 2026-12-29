@@ -1,0 +1,179 @@
+/* Keep TypeDoc's light, dark and OS selectors, syntax highlighting and filters. */
+:root {
+    --dim-toolbar-contents-height: 3.2rem;
+    --light-color-background: #fff;
+    --light-color-background-secondary: #f5f5f7;
+    --light-color-accent: #d9d9df;
+    --light-color-link: #964c00;
+    --light-color-active-menu-item: #fff1d9;
+    --light-color-focus-outline: #b75e00;
+    --dark-color-background: #0e0e10;
+    --dark-color-background-secondary: #19191d;
+    --dark-color-background-active: #323237;
+    --dark-color-accent: #38383e;
+    --dark-color-text-aside: #aaaab3;
+    --dark-color-link: #ffb642;
+    --dark-color-active-menu-item: #302517;
+    --dark-color-focus-outline: #ffb642;
+    --dark-color-ts-interface: #9dd8b1;
+    --dark-color-ts-method: #f7c478;
+    --dark-color-ts-keyword: #cfabff;
+    --dark-color-ts-variable: #92c7f7;
+}
+
+body {
+    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    letter-spacing: -.012em;
+}
+.container { padding-inline: clamp(1rem, 2vw, 2rem); }
+.tsd-page-toolbar { background: var(--color-background); }
+.tsd-toolbar-contents > .title {
+    background: url("/logo.svg") left center / 26px no-repeat;
+    padding-left: 34px;
+    font-size: 1.125rem;
+    letter-spacing: -.045em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+#tsd-toolbar-links {
+    margin-inline: clamp(1rem, 3vw, 3rem) auto;
+    height: 100%;
+    font-size: .875rem;
+}
+#tsd-toolbar-links a {
+    display: flex;
+    align-items: center;
+    height: 100%;
+    color: var(--color-text-aside);
+}
+#tsd-toolbar-links a[href="/docs/"] {
+    color: var(--color-link);
+    box-shadow: inset 0 -2px currentColor;
+}
+#tsd-toolbar-links a:hover { color: var(--color-text); text-decoration: none; }
+#tsd-search-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--color-text);
+    margin-left: .75rem;
+    border-radius: 7px;
+}
+#tsd-search-trigger:hover { background: var(--color-background-active); }
+#tsd-search { border-radius: 12px; }
+@media (min-width: 1000px) {
+    #tsd-search-trigger {
+        background: var(--color-background-secondary);
+        width: auto;
+        height: 2rem;
+        padding-inline: .75rem;
+        gap: .625rem;
+        font-size: .875rem;
+    }
+    #tsd-search-trigger::after { content: "Search API"; }
+    #tsd-search-trigger svg { width: 16px; }
+}
+
+/* Keep the built-in drawer and both sidebar breakpoints. */
+@media (min-width: 770px) {
+    .tsd-toolbar-contents > .title { margin-right: 0; }
+    .container-main {
+        --dim-container-main-margin-y: 1.5rem;
+        grid-template-columns: minmax(13rem, 24%) minmax(0, 1fr);
+    }
+}
+@media (min-width: 1200px) {
+    .container-main { grid-template-columns: 19% minmax(0, 1fr) 19%; }
+    .col-content { padding-inline: clamp(2rem, 3vw, 4rem); }
+}
+.col-sidebar, .tsd-accordion-summary h3 { font-size: .875rem; }
+.col-sidebar a, .col-sidebar summary { overflow-wrap: anywhere; }
+.col-sidebar a { border-radius: 6px; }
+.col-sidebar a:hover { background: var(--color-background-secondary); text-decoration: none; }
+.col-sidebar a:is(.current, [aria-current="location"]) {
+    color: var(--color-link);
+    background: var(--color-active-menu-item);
+}
+.col-sidebar a:is(.current, [aria-current="location"]) span { color: inherit; }
+.tsd-page-navigation ul { padding-left: .5rem; }
+.tsd-page-navigation-section > div { margin-left: .75rem; }
+.tsd-breadcrumb { font-size: .8125rem; }
+.tsd-breadcrumb li:last-child, .tsd-breadcrumb:has(li:only-child) { display: none; }
+.tsd-page-title h1 {
+    font-size: clamp(1.6rem, 2.5vw, 2.25rem);
+    letter-spacing: -.045em;
+    overflow-wrap: anywhere;
+    margin: .4rem 0 1.25rem;
+}
+.tsd-typography { line-height: 1.6; }
+.tsd-panel.tsd-member { margin-bottom: 2.25rem; }
+.tsd-panel > :is(h1, h2, h3) {
+    margin: 1.25rem 0 .75rem;
+    padding: 0;
+    overflow-wrap: anywhere;
+}
+.tsd-signature, pre {
+    background: var(--color-background-secondary);
+    border: none;
+    border-radius: 9px;
+    padding: 1rem;
+    line-height: 1.65;
+    letter-spacing: 0;
+}
+.tsd-signature-type { font-style: normal; }
+.tsd-signature a { text-underline-offset: .2em; }
+.tsd-description h4 { margin: 1rem 0 .5rem; }
+.tsd-sources { color: var(--color-text-aside); }
+.tsd-member > h3:target, .tsd-member:has(.tsd-signature:target) > h3 { color: var(--color-link); }
+@media (prefers-reduced-motion: no-preference) {
+    #tsd-toolbar-links a, .col-sidebar a { transition: background-color .14s, color .14s; }
+}
+
+/* Keep class context visible when entering directly at a method. */
+.tsd-description .tsd-parameter-list > li > .tsd-comment p {
+    color: var(--color-text-aside);
+    margin-block: .375rem .75rem;
+}
+
+@media (max-width: 769px) {
+    .container-main {grid-template-columns: minmax(0, 1fr)}
+    .col-content {min-width: 0; overflow-wrap: anywhere}
+    .tsd-signature, .tsd-description, .tsd-member {min-width: 0; overflow-wrap: anywhere}
+    .tsd-typography pre {max-width: 100%; overflow-x: auto}
+}
+
+.member-filter {
+    box-sizing: border-box;
+    width: 100%;
+    margin: .35rem 0;
+    padding: .4rem .65rem;
+    border: 1px solid var(--color-accent);
+    border-radius: .45rem;
+    background: var(--color-background-secondary);
+    color: inherit;
+    font: inherit;
+}
+.tsd-page-navigation [hidden] { display: none; }
+.tsd-member > h3[data-owner] {
+    font-size: clamp(1.25rem, 2.15vw, 2rem);
+    letter-spacing: -.04em;
+}
+.tsd-member > h3[data-owner]::before {
+    content: attr(data-owner) ".";
+    font-family: var(--code-font-family, monospace);
+    font-weight: 400;
+    color: var(--color-text-aside);
+}
+.tsd-description .tsd-parameter-list { list-style: none; padding-inline-start: 0; }
+.tsd-description .tsd-parameter-list > li {
+    padding: .65rem 0;
+    border-bottom: 1px solid var(--color-accent);
+}
+.tsd-description .tsd-parameter-list > li > h5 { margin: 0; }
+.tsd-page-navigation .member-filter {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    box-shadow: 0 -6px 0 var(--color-background);
+}

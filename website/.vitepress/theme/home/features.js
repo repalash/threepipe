@@ -1,0 +1,20 @@
+// "Under the hood" on the homepage: the 16 feature cards of the old homepage (website/index.md before the redesign),
+// shortened. Static: Home.vue renders them in the server HTML.
+export const features = [
+    {title: 'Start quickly', text: 'A simple API for 3D viewers, configurators and editors, with presets for common workflows.', link: '/guide/getting-started.html'},
+    {title: '3D and glTF editor', text: 'Create, edit and configure 3D scenes, configurators and animations in the browser, without code.', link: '/guide/editors.html'},
+    {title: 'Modular architecture', text: 'Extend the viewer, objects, materials, shaders, rendering, post-processing and serialization.', link: '/guide/features.html'},
+    {title: 'Free and open source', text: 'Apache License 2.0: free for personal and commercial projects, with attribution.', link: 'https://github.com/repalash/threepipe/blob/master/LICENSE'},
+    {title: 'Plugin system', text: 'Add post-processing, custom materials and more from a rich library of built-in plugins.', link: '/guide/plugin-system.html'},
+    {title: 'Rendering pipeline', text: 'A modular pipeline with deferred rendering, post-processing and RGBM HDR rendering.', link: '/guide/render-pipeline.html'},
+    {title: 'Material extension', text: 'Inject custom shader code into existing materials at runtime, from several plugins at once.', link: '/guide/material-extension.html'},
+    {title: 'Asset management', text: 'Import and export glTF, GLB, OBJ+MTL, FBX, PLY, 3DM, KTX2, materials, images, zips and more.', link: '/guide/features.html#file-formats'},
+    {title: 'Framework agnostic', text: 'Use it with React, Angular, Vue or Svelte, or with plain JavaScript and TypeScript.', link: '/guide/getting-started.html'},
+    {title: 'TypeScript, autocomplete', text: 'Written in TypeScript, with full type definitions and autocomplete in modern IDEs.', link: 'https://github.com/repalash/threepipe'},
+    {title: 'Serialization', text: 'Every viewer and plugin setting saved in GLB (with custom extensions) and JSON.', link: '/guide/serialization.html'},
+    {title: 'Helpers and optimizations', text: 'three.js helpers for managing objects, state and references, and for disposing them.', link: '/guide/features.html'},
+    {title: 'UI configuration', text: 'Settings UIs generated for the viewer, plugins and three.js objects, with uiconfig.js.', link: 'https://repalash.com/uiconfig.js/'},
+    {title: '3D model viewer', text: 'An offline app for macOS and Windows that previews 3D models and converts 25 formats to glTF.', link: 'https://3dviewer.xyz/'},
+    {title: 'Advanced rendering', text: 'SSAO, the WebGI plugins (SSR, bloom, GI) and path tracing for industry-specific apps.', link: '/package/webgi-plugins.html'},
+    {title: 'Jewellery and fashion', text: 'iJewel3D plugins for rendering and virtual try-on of jewellery, gems, metals and fabric.', link: 'https://ijewel3d.com/'},
+]
