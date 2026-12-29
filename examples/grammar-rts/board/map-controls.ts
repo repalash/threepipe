@@ -106,6 +106,8 @@ export class MapControls {
         g.pitch = clamp(g.pitch, 0.3, 1.45)
     }
 
+    /** a finger that was at something else belongs to the view now (another one has come down) */
+    adopt(id: number, x: number, y: number) { this.on = true; this._fingers.set(id, {x, y}); this._start() }
     private _start() {
         const f = [...this._fingers.values()]
         this._pinch = null

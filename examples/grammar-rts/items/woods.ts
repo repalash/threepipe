@@ -149,6 +149,17 @@ export class Woods {
         }))
         if (c.in || WIDE[seen]) this._join(c, c.seen || seen > 2 ? seen : -1)
     }
+    /** the ground moved there: what stands on it goes with it, at once */
+    lift([x0, z0, x1, z1]: [number, number, number, number], height: (x: number, z: number) => number) {
+        for (const c of this._squares) {
+            if (c.x + SQUARE < x0 || c.x - SQUARE > x1 || c.z + SQUARE < z0 || c.z - SQUARE > z1) continue
+            let some = false
+            c.all.forEach((s, i) => { if (s.x < x0 || s.x > x1 || s.z < z0 || s.z > z1) return; const y = s.y = height(s.x, s.z); c.at[i * 16 + 13] = y; for (const l of c.meshes) for (const m of l) m.instanceMatrix.array[i * 16 + 13] = y; some = true })
+            if (!some) continue
+            for (const l of c.meshes) for (const m of l) { m.instanceMatrix.needsUpdate = true; if (m.boundingSphere) m.boundingSphere.radius = Math.max(m.boundingSphere.radius, SQUARE + 40) }
+            if (c.in) this._stale.add(c.in)
+        }
+    }
     private _falls: Falls[] = []
     /** one lies: where its crown came down, how long it is */
     fell: (x: number, y: number, z: number, long: number) => void = () => { /* the page's */ }

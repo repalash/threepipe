@@ -503,6 +503,35 @@
         .s-lands { display: grid; grid-template-columns: repeat(5, 116px); gap: 8px; } .s-lands .s-tile { width: auto; height: auto; padding: 0 0 5px; font-size: 12px; display: block; } .s-lands .s-tile img { aspect-ratio: 1; height: auto; transform: none; margin-bottom: 4px; } .s-lands .s-tile:hover img { transform: none; opacity: .9; }
         .s-maps .s-row { margin-top: 10px; align-items: center; justify-content: flex-end; } .s-maps .s-row span { margin-right: auto; color: var(--p-muted); font-size: 13px; }
         .s-box.wait .s-maps { opacity: .55; pointer-events: none; }
+        /* what is picked goes from one to the other, what is new comes in, all gives a little under the finger */
+        .s-box { --spring: cubic-bezier(.3, 1.45, .5, 1); --soft: cubic-bezier(.2, .8, .2, 1); }
+        .s-tabs { position: relative; --w: calc((100% - 17px) / 5); } .s-tabs::before { content: ''; position: absolute; left: calc(var(--at, 0) * (var(--w) + 2px)); top: 0; bottom: 0; width: var(--w); border-radius: 12px; background: var(--p-pine); transition: left .34s var(--spring); }
+        .s-tabs .s-button { position: relative; background: none !important; transition: color .2s, transform .18s var(--spring); }
+        .s-button, .s-tile, .s-brush, .s-choose button { transition: transform .2s var(--spring), background-color .18s, border-color .18s, box-shadow .22s var(--soft), color .18s, opacity .18s; }
+        .s-button:active:not(:disabled), .s-tile:active, .s-brush:active, .s-choose button:active { transform: scale(.92); }
+        @media (hover: hover) { .s-tile:hover, .s-brush:hover { transform: translateY(-3px); } .s-tile:hover:active, .s-brush:hover:active { transform: scale(.94); } }
+        .s-tile[aria-pressed=true], .s-brush[aria-pressed=true] { transform: translateY(-3px); box-shadow: 0 0 0 2px var(--p-pine), 0 6px 14px #1d382e33; }
+        .s-brush svg { transition: transform .26s var(--spring); } .s-brush[aria-pressed=true] svg { transform: scale(1.1); }
+        .s-list { padding-top: 5px; box-sizing: border-box; } .s-list > * { animation: s-in .32s var(--soft) both; }
+        .s-list > :nth-child(2) { animation-delay: .02s; } .s-list > :nth-child(3) { animation-delay: .04s; } .s-list > :nth-child(4) { animation-delay: .06s; } .s-list > :nth-child(5) { animation-delay: .08s; } .s-list > :nth-child(6) { animation-delay: .1s; } .s-list > :nth-child(7) { animation-delay: .12s; } .s-list > :nth-child(n+8) { animation-delay: .14s; }
+        .s-slide, .s-set > .s-button, .s-set > .s-choose { animation: s-fade .22s var(--soft) both; }
+        .s-card, .s-maps { animation: s-pop .3s var(--spring) both; } .s-maps { transform-origin: 50% 0; } .s-card { transform-origin: 100% 0; }
+        .s-foot { animation: s-rise .42s var(--soft) both; } .s-top { animation: s-drop .42s var(--soft) both; } .s-row { animation: s-pop2 .24s var(--spring) both; }
+        @keyframes s-in { from { opacity: 0; translate: 0 14px; } } @keyframes s-fade { from { opacity: 0; } } @keyframes s-pop { from { opacity: 0; scale: .94; } } @keyframes s-pop2 { from { opacity: 0; scale: .8; } }
+        @keyframes s-rise { from { opacity: 0; translate: 0 40px; } } @keyframes s-drop { from { opacity: 0; translate: 0 -30px; } }
+        @media (prefers-reduced-motion: reduce) { .s-box *, .s-box *::before { animation: none !important; transition: none !important; } }
+        /* beside the pen: which way it works, and how far it has come */
+        .s-hand { position: absolute; left: 0; top: 0; z-index: 5; pointer-events: none; will-change: transform; } .s-hand[hidden] { display: none; }
+        .s-hand i { position: absolute; left: -9px; top: -34px; width: 18px; height: 22px; background: #24382e; -webkit-mask: var(--a) center / contain no-repeat; mask: var(--a) center / contain no-repeat; filter: drop-shadow(0 0 1.5px #fbf4e3) drop-shadow(0 0 1.5px #fbf4e3); opacity: .9; transition: opacity .15s; }
+        .s-hand { --a: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 22' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 20V3M3 9l6-6 6 6'/%3E%3C/svg%3E"); }
+        .s-hand[data-arrow=down] { --a: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 22' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 2v17M3 13l6 6 6-6'/%3E%3C/svg%3E"); }
+        .s-hand[data-arrow=along] { --a: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 22' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 11h14M11 6l5 5-5 5'/%3E%3C/svg%3E"); }
+        .s-hand[data-arrow=level] { --a: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 22' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 18h14M9 3v10M5 9l4 4 4-4'/%3E%3C/svg%3E"); }
+        .s-hand[data-arrow=wave] { --a: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 22' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 12c3-6 5-6 8 0s5 6 8 0'/%3E%3C/svg%3E"); }
+        .s-hand.works i { animation: s-bob .7s ease-in-out infinite; } @keyframes s-bob { 50% { transform: translateY(-5px); } }
+        .s-hand[data-arrow=down].works i { animation-direction: reverse; }
+        .s-hand b { position: absolute; left: 16px; top: -34px; padding: 2px 9px; border-radius: 99px; background: #fbf4e3; color: #24382e; font: 600 13px/1.5 system-ui, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; box-shadow: 0 1px 6px #0003; } .s-hand b:empty { display: none; }
+        @media (prefers-reduced-motion: reduce) { .s-hand.works i { animation: none; } }
         .s-gap { width: 1px; height: 40px; background: var(--p-line); margin: 0 3px; }
         .s-brush { width: 62px; height: 70px; padding: 4px 0 3px; display: grid; justify-items: center; align-content: center; gap: 2px; border-radius: 12px; border: 2px solid transparent; background: #f4f1e2; box-shadow: inset 0 0 0 1px var(--p-line); font-size: 12px; cursor: pointer; }
         .s-brush svg { width: 40px; height: 40px; border-radius: 8px; } .s-brush .l { stroke: #1d382e; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; fill: none; } .s-brush .w { stroke: #fff; stroke-width: 1.5; stroke-linecap: round; fill: none; opacity: .85; }

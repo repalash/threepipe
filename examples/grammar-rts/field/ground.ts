@@ -1,4 +1,4 @@
-import {BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, Mesh, Object3D, type PhysicalMaterial, RGBAFormat, RGFormat} from 'threepipe'
+import {BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, Mesh, Object3D, type PhysicalMaterial, RGBAFormat, RGFormat, type WebGLRenderer} from 'threepipe'
 import type {Outline} from './border.js'
 import {Land} from './land.js'
 
@@ -6,6 +6,17 @@ import {Land} from './land.js'
 // along the edge they share; and the same heights as a texture, for the grass to stand on. The country beyond is flat.
 
 const PIECE = 32
+/** A part of a picture that is on the graphics card already, sent again: a large land's is 46 MB, and a brush changes a corner of it. Whether it could be */
+export function resend(renderer: WebGLRenderer, t: DataTexture, [i0, j0, i1, j1]: [number, number, number, number]): boolean {
+    const on = renderer.properties.get(t) as {__webglTexture?: WebGLTexture, __version?: number}
+    if (!on.__webglTexture || on.__version !== t.version) return false
+    const gl = renderer.getContext() as WebGL2RenderingContext, half = t.type === HalfFloatType
+    renderer.state.bindTexture(gl.TEXTURE_2D, on.__webglTexture as any)
+    for (const [k, v] of [[gl.UNPACK_FLIP_Y_WEBGL, false], [gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false], [gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE], [gl.UNPACK_ALIGNMENT, half ? 2 : 1], [gl.UNPACK_ROW_LENGTH, t.image.width], [gl.UNPACK_SKIP_PIXELS, i0], [gl.UNPACK_SKIP_ROWS, j0]] as const) gl.pixelStorei(k, v)
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, i0, j0, i1 - i0 + 1, j1 - j0 + 1, t.format === RGFormat ? gl.RG : gl.RGBA, half ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, t.image.data as unknown as ArrayBufferView)
+    for (const k of [gl.UNPACK_ROW_LENGTH, gl.UNPACK_SKIP_PIXELS, gl.UNPACK_SKIP_ROWS]) gl.pixelStorei(k, 0)
+    return true
+}
 
 export class GroundMesh {
     readonly root = new Object3D()
@@ -85,7 +96,7 @@ export class GroundMesh {
     }
 
     /** the part of the samples that changed: [i0, j0, i1, j1] */
-    update([i0, j0, i1, j1]: [number, number, number, number], heights = true) {
+    update([i0, j0, i1, j1]: [number, number, number, number], heights = true, /** a hand is shaping it: all as quick as can be, its pieces changed where they are */ live?: WebGLRenderer) {
         const {land, _data: d} = this, n = land.side, s = land.samples, F = Land.FINE, c = (v: number) => Math.min(n - 1, Math.max(0, v))
         // (a sample's slope is of its neighbours too: one more all round)
         for (let j = c(j0 - 1); j <= c(j1 + 1); j++) for (let i = c(i0 - 1); i <= c(i1 + 1); i++) {
@@ -96,9 +107,10 @@ export class GroundMesh {
             d[k * 2 + 3] = half((at(i, j + 1) - at(i, j - 1)) * F / 2)
             this._sandy[(j * n + i) * 2] = DataUtils.toHalfFloat(land.sand[j * n + i])
         }
-        this.sand.needsUpdate = true
+        const part: [number, number, number, number] = [c(i0 - 1), c(j0 - 1), c(i1 + 1), c(j1 + 1)]
+        if (!live) this.sand.needsUpdate = true
         if (!heights) return
-        this.map.needsUpdate = true
+        if (!live || !resend(live, this.map, part)) this.map.needsUpdate = true
         const t = 4 * F
         for (let b = Math.floor(c(j0) / t); b <= Math.min(this._tiles - 1, Math.floor(c(j1) / t)); b++) for (let a = Math.floor(c(i0) / t); a <= Math.min(this._tiles - 1, Math.floor(c(i1) / t)); a++) {
             let lo = Infinity, hi = -Infinity
@@ -107,6 +119,7 @@ export class GroundMesh {
         }
         this.lowest = this._range.reduce((a, v, i) => i % 2 ? a : Math.min(a, v), 0)
         const pieces = Math.ceil(land.like.size / PIECE), q = PIECE * F
+        if (live) { for (let b = Math.floor(part[1] / q); b <= Math.min(pieces - 1, Math.floor(part[3] / q)); b++) for (let a = Math.floor(part[0] / q); a <= Math.min(pieces - 1, Math.floor(part[2] / q)); a++) this._lift(a, b, part); return }
         // (one more all round: an edge goes with its neighbour's)
         for (let b = Math.max(0, Math.floor((c(j0) - 1) / q) - 1); b <= Math.min(pieces - 1, Math.floor((c(j1) + 1) / q) + 1); b++) for (let a = Math.max(0, Math.floor((c(i0) - 1) / q) - 1); a <= Math.min(pieces - 1, Math.floor((c(i1) + 1) / q) + 1); a++) this._add(a + ',' + b, this._piece(a, b), [a, b])
     }
@@ -128,6 +141,8 @@ export class GroundMesh {
     far(eye: {x: number, y: number, z: number}, dots: number): boolean {
         let changed = false
         for (const [m, l] of this._levels) {
+            // (under a hand it is fine, and stays so until it is left alone)
+            if (this._fine.size && this._fine.has(l.a + ',' + l.b)) continue
             // (as near as its nearest corner)
             const away = Math.max(1, Math.hypot(Math.max(0, Math.abs(eye.x - l.x) - PIECE / 2), eye.y - l.y, Math.max(0, Math.abs(eye.z - l.z) - PIECE / 2))), px = dots / away
             let k = 0
@@ -140,6 +155,46 @@ export class GroundMesh {
             changed = true
         }
         return changed
+    }
+
+    /** pieces under a hand: drawn fine until they are left alone */
+    private _fine = new Set<string>()
+    private _lift(a: number, b: number, [i0, j0, i1, j1]: [number, number, number, number]) {
+        const key = a + ',' + b
+        if (!this._fine.has(key)) { this._fine.add(key); this._add(key, this._piece(a, b), [a, b]); return }
+        const m = this._pieces.get(key)!, l = this._levels.get(m)!, {land} = this, F = Land.FINE, q = PIECE * F, n = land.side, s = land.samples, g = l.shapes[0]!, p = g.attributes.position as BufferAttribute, nn = g.attributes.normal as BufferAttribute, P = p.array as Float32Array, N = nn.array as Float32Array
+        const w = Math.min(q, n - 1 - a * q), h = Math.min(q, n - 1 - b * q), at = (i: number, j: number) => s[(Math.min(n - 1, Math.max(0, j)) * n + Math.min(n - 1, Math.max(0, i))) * 2]
+        if (l.now) { l.now = 0; m.geometry = g }
+        for (let k = 1; k < l.shapes.length; k++) { l.shapes[k]?.dispose(); l.shapes[k] = null }
+        l.off = null
+        const y0 = Math.max(0, j0 - b * q), y1 = Math.min(h, j1 - b * q), x0 = Math.max(0, i0 - a * q), x1 = Math.min(w, i1 - a * q)
+        for (let y = y0; y <= y1; y++) for (let x = x0, k = (y * (w + 1) + x0) * 3; x <= x1; x++, k += 3) {
+            const i = a * q + x, j = b * q + y, dx = (at(i + 1, j) - at(i - 1, j)) * F / 2, dz = (at(i, j + 1) - at(i, j - 1)) * F / 2, r = 1 / Math.sqrt(dx * dx + 1 + dz * dz)
+            P[k + 1] = at(i, j)
+            N[k] = -dx * r; N[k + 1] = r; N[k + 2] = -dz * r
+        }
+        // (its hem hangs from its edge as before: left where it was it stood up out of whatever was dug)
+        const from = (w + 1) * (h + 1), rim = 2 * (w + h), deep = 0.35 + 0.35 / F, edge = (k: number) => k < w ? k : k < w + h ? (k - w) * (w + 1) + w : k < 2 * w + h ? h * (w + 1) + w - (k - w - h) : (h - (k - 2 * w - h)) * (w + 1)
+        const hem = x0 === 0 || y0 === 0 || x1 === w || y1 === h
+        if (hem) for (let k = 0; k < rim; k++) { const o = edge(k) * 3, e = (from + k) * 3; P[e + 1] = P[o + 1] - deep; N[e] = N[o]; N[e + 1] = N[o + 1]; N[e + 2] = N[o + 2] }
+        for (const o of [p, nn]) { o.clearUpdateRanges(); if (y1 >= y0) o.addUpdateRange(y0 * (w + 1) * 3, (y1 - y0 + 1) * (w + 1) * 3); if (hem) o.addUpdateRange(from * 3, rim * 3); o.needsUpdate = true }
+        // (a sphere about it that holds any hill: worked out again when it is left alone)
+        if (g.boundingSphere) g.boundingSphere.radius = Math.max(g.boundingSphere.radius, 60)
+    }
+    /** the next piece there that is not fine yet (metres); whether there was one */
+    ready([x0, z0, x1, z1]: [number, number, number, number]): boolean {
+        const half = this.land.like.size / 2, most = Math.ceil(this.land.like.size / PIECE) - 1, c = (v: number) => Math.min(most, Math.max(0, Math.floor((v + half) / PIECE)))
+        for (let b = c(z0); b <= c(z1); b++) for (let a = c(x0); a <= c(x1); a++) if (!this._fine.has(a + ',' + b)) { this._lift(a, b, [0, 0, 0, 0]); return true }
+        return false
+    }
+    /** what a hand has left is drawn as coarse as it can be again, a piece at a time; whether there is more */
+    rest(): boolean {
+        const [key] = this._fine
+        if (key === undefined) return false
+        this._fine.delete(key)
+        const [a, b] = key.split(',').map(Number)
+        this._add(key, this._piece(a, b), [a, b])
+        return this._fine.size > 0
     }
 
     private _stood: number[] = []
@@ -156,6 +211,7 @@ export class GroundMesh {
     private _step(a: number, b: number): number {
         const {land} = this, q = PIECE * Land.FINE, n = land.side, s = land.samples
         if (a < 0 || b < 0 || a * q >= n - 1 || b * q >= n - 1) return 4
+        if (this._fine.has(a + ',' + b)) return 1
         // (the Big land is steep but even: fine only where something was cut into it, a river's bank, a terrace)
         if (land.big) {
             const r = land.raw

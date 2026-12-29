@@ -161,6 +161,13 @@ export class Undergrowth {
         for (const {mesh} of was.values()) { mesh.removeFromParent(); mesh.dispose() }
         this._squares = [...squares.values()]
     }
+    /** the ground moved there: what grows goes with it */
+    lift([x0, z0, x1, z1]: Box, height: Outline) {
+        for (const s of this._squares) {
+            if (s.x + SQUARE < x0 || s.x - SQUARE > x1 || s.z + SQUARE < z0 || s.z - SQUARE > z1) continue
+            for (const {mesh} of s.meshes) { const a = mesh.instanceMatrix.array; for (let k = 12; k < a.length; k += 16) if (a[k] >= x0 && a[k] <= x1 && a[k + 2] >= z0 && a[k + 2] <= z1) a[k + 1] = height(a[k], a[k + 2]) - 0.02; mesh.instanceMatrix.needsUpdate = true }
+        }
+    }
     /** which squares are near enough to be seen; whether that changed. `sharp`: 1 on a screen as the game is made for, less when a metre has fewer dots */
     update(camera: Camera, sharp = 1): boolean {
         const eye = new Vector3().setFromMatrixPosition(camera.matrixWorld)

@@ -22,7 +22,8 @@ import {fill, type Pond, pond} from './pond.js'
 import {levelled, Road, terrace, type Terrace, wallOf} from './roads.js'
 import {type Dots, edged, Flowers, MEADOW, type Meadow, meadowMap, meadowTexture} from './meadow.js'
 import {type Box, growing, Undergrowth} from './undergrowth.js'
-import {footing, type Brush, GroundState, type Stroke, TICK} from './state.js'
+import {type Rect, footing, type Brush, GroundState, type Stroke, TICK} from './state.js'
+import {packed, Sculpt, type Shape, unpacked, type Work} from './sculpt.js'
 import {carve, type Course, course, riverCourse, rocks, Streams} from './stream.js'
 import {type Coast, inland, sandLike, sea} from './sands.js'
 import {pondLike, waterMaterial, waterUniforms} from './water.js'
@@ -412,6 +413,7 @@ export class Field {
     /** a stroke done to the land's samples; the stream it makes, if it is one (`fresh`: its water only comes) */
     private _do(s: Stroke, fresh: boolean): boolean {
         if (s.tool === 'terrace') return this._terrace(s.at, fresh)
+        if (s.tool === 'shape') { const o = s.like ? unpacked(s.like) : null; if (o) this._apply(o, 1); return true }
         if (s.tool === 'rock') { for (const [x, z] of GroundState.dabs(s)) this._foot(x, z, s.wide, s.like); return true }
         if (s.tool !== 'stream' && s.tool !== 'pond') { const {tool} = s; for (const [x, z] of GroundState.dabs(s)) { this._mark(this.state.dab(tool, x, z, s.wide)); if (tool === 'road') this._pave(x, z, s.wide, -9) } return true }
         if (s.tool === 'pond' || this._zigzag(s)) {
@@ -440,6 +442,70 @@ export class Field {
         const as = footing(like)
         if (!as || as === 'grass' && !this.strokes.some(s => s.tool === 'rock' && footing(s.like) === 'path' && GroundState.dabs(s).some(([a, b]) => Math.hypot(a - x, b - z) < (s.wide + wide) / 2))) return
         this._mark(this.state.dab(as, x, z, wide))
+    }
+    // ── shaped by hand (sculpt.ts): so much a second, each frame; what stands on it is told at once
+    private _hand: Sculpt | null = null
+    private _shaping = false
+    /** steps in which loose ground may still come to rest */
+    private _resting = 0
+    private _done: ((some: boolean) => void) | null = null
+    /** other changes since the hand last knew the ground */
+    private _other = true
+    private _shapes = new Map<Stroke, Shape>()
+    /** the ground moved there (metres); the hand's own changes come each frame */
+    lifted: (box: Box) => void = () => { /* the page's */ }
+    /** it lies there now, shaped or taken back */
+    lies: (box: Box) => void = () => { /* the page's */ }
+    /** the hand is on the ground, or it still settles */
+    get shaping() { return this._shaping || this._resting > 0 || this._backs.length > 0 }
+    /** (takes a moment on a large land: so before the first touch) */
+    ready() {
+        if (!this._hand?.of(this.land)) { this._hand = new Sculpt(this.land, this.land.like.made && this.land.big ? 0 : null); this._other = false } else if (this._other) { this._hand.moved(); this._other = false }
+        const height = (x: number, z: number) => this.land.height(x, z)
+        this._stones?.hold(height)
+        this._walls?.hold(height)
+        return this._hand
+    }
+    /** what stands on it and keeps its ground */
+    stands: () => [x: number, z: number, wide: number, deep: number][] = () => []
+    shapeBegin() { this.settle(); this.ready().begin(this.stands()); this._shaping = true }
+    shape(w: Work) { const p = this._shaping && this._hand!.brush(w); if (p) this._live(p) }
+    /** let go: the ground comes to rest by itself in the next frames, then `done` */
+    shapeEnd(done: (some: boolean) => void) { if (!this._shaping) return; this._shaping = false; this._resting = 48; this._done = done; this._v.viewer.setDirty() }
+    /** whatever still moves is where it goes to */
+    settle() {
+        while (this._resting > 0) this._rest()
+        for (const o of [...this._backs]) this._goBack(o, 1)
+    }
+    private _rest() {
+        const p = this._hand?.rest()
+        if (p) this._live(p)
+        if (p && --this._resting > 0) return
+        this._resting = 0
+        const o = this._hand?.end() ?? null, done = this._done
+        this._done = null
+        if (o) { const s: Stroke = {tool: 'shape', at: [], wide: 0, like: packed(o)}; this._shapes.set(s, o); this.strokes.push(s); this._touched = performance.now(); this._grownBy(o.part); this.lies(this._box(o.part)) }
+        done?.(!!o)
+    }
+    /** a hand is about to shape there: that ground is made fine, a piece at a time, so that the first touch does not wait */
+    private _about = false
+    warm(x: number, z: number, r: number) { this._about = true; if (this.ground.ready([x - r, z - r, x + r, z + r])) this._v.viewer.setDirty() }
+    cool() { this._about = false }
+    private _livePart: Rect | null = null
+    private _live(p: Rect) { const l = this._livePart; this._livePart = l ? [Math.min(l[0], p[0]), Math.min(l[1], p[1]), Math.max(l[2], p[2]), Math.max(l[3], p[3])] : [...p]; this._v.viewer.setDirty() }
+    private _box([a, b, c, d]: Rect): Box { const s = this.land.like.size / 2; return [a / Land.FINE - s, b / Land.FINE - s, c / Land.FINE - s, d / Land.FINE - s] }
+    /** what grows goes by the new ground, once it lies */
+    private _grownBy(p: Rect) { const b = this._box(p); this._dirty = spread(this._dirty, b); this._lifted = spread(this._lifted, b) }
+    private _apply({part, by}: Shape, much: number) { const n = this.land.side, s = this.land.samples; for (let j = part[1], k = 0; j <= part[3]; j++) for (let i = part[0]; i <= part[2]; i++, k++) if (by[k]) s[(j * n + i) * 2] += by[k] / 256 * much }
+    /** shapes that are being taken back: seen to go */
+    private _backs: {o: Shape, k: number}[] = []
+    private _since = new WeakMap<object, number>()
+    private _eased(b: object, dt: number) { const t = Math.min(1, (this._since.get(b) ?? 0) + dt / 0.38); this._since.set(b, t); return t >= 1 ? 1 : 1 - (1 - t) ** 3 }
+    private _goBack(b: {o: Shape, k: number}, to: number) {
+        this._apply(b.o, b.k - to)
+        b.k = to
+        this._live(b.o.part)
+        if (to >= 1) { this._backs = this._backs.filter(q => q !== b); this._other = true; this._touched = performance.now(); this._grownBy(b.o.part); this.lies(this._box(b.o.part)) }
     }
     /** the stroke that is being painted */
     get going() { return this._going }
@@ -470,6 +536,7 @@ export class Field {
         this._dirty = spread(this._dirty, part)
         if (heights) this._lifted = spread(this._lifted, part)
         this._touched = performance.now()
+        if (heights) this._other = true
         const o = this._changed
         this._changed = o ? {rect: [Math.min(a, o.rect[0]), Math.min(b, o.rect[1]), Math.max(c, o.rect[2]), Math.max(d, o.rect[3])], heights: heights || o.heights} : {rect: [a, b, c, d], heights}
     }
@@ -546,7 +613,16 @@ export class Field {
         return true
     }
     /** the last stroke (or all of them) taken back: the land made again without it */
-    back(all = false) { if (all) this.strokes.length = 0; else this.strokes.pop(); this.again() }
+    /** (whether it goes by itself, seen) */
+    back(all = false): boolean {
+        this.settle()
+        const s = all ? undefined : this.strokes[this.strokes.length - 1], o = s?.tool === 'shape' ? this._shapes.get(s) ?? (s.like ? unpacked(s.like) : null) : null
+        // (a shape goes back by itself, seen; anything else: the land made again without it)
+        if (s && o) { this.strokes.pop(); this._shapes.delete(s); this._backs.push({o, k: 0}); this._v.viewer.setDirty(); return true }
+        if (all) this.strokes.length = 0; else this.strokes.pop()
+        this.again()
+        return false
+    }
     /** the land made again, with the strokes there are */
     again() { this.land = new Land(this._like()); this._ground(); this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
 
@@ -717,7 +793,22 @@ export class Field {
         // (what the brush did since the last frame, at once)
         // (what grows goes by it a moment later, and now and then while the brush goes on)
         if (this._awaits && performance.now() - this._awaits > 3000) { this._sow(); this.grass.refresh() }
-        if ((this._dirty || this._lifted) && (performance.now() - this._touched > 150 || performance.now() - this._grew > 300)) this._regrow()
+        if (this._resting > 0) for (const until = performance.now() + 3; this._resting > 0 && performance.now() < until;) this._rest()
+        for (const b of [...this._backs]) { const t = Math.min(1, b.k < 1 ? this._eased(b, dt) : 1); this._goBack(b, t) }
+        if (this._livePart) {
+            const p = this._livePart
+            this._livePart = null
+            this.ground.update(p, true, this._v.viewer.renderManager.webglRenderer)
+            this.grass.lowest = this.ground.lowest
+            this.lifted(this._box(p))
+            const height = (x: number, z: number) => this.land.height(x, z)
+            this.undergrowth?.lift(this._box(p), height)
+            this._stones?.lift(this._box(p), height)
+            this._walls?.lift(this._box(p), height)
+            this._v.viewer.renderManager.resetShadows()
+            this._v.viewer.setDirty()
+        } else if (!this.shaping && !this._about && this.ground.rest()) this._v.viewer.setDirty()
+        if (!this.shaping && (this._dirty || this._lifted) && (performance.now() - this._touched > 150 || performance.now() - this._grew > 300)) this._regrow()
         if (this._changed) {
             this.ground.update(this._changed.rect, this._changed.heights)
             if (this._changed.heights) { this.grass.lowest = this.ground.lowest; this._v.viewer.renderManager.resetShadows() }

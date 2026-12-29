@@ -24,6 +24,7 @@ Play: https://files.threepipe.org/p/gablecrown/items/?page=play
 |---|---|
 | [VARIETY.md](VARIETY.md) | **many things from few pieces**: ruins, towns that follow the land, what our grammars still lack |
 | [together/README.md](together/README.md) | playing together with an AI through Agent Socket; knows nothing of the game |
+| [FLUID.md](FLUID.md) | a sandbox that flows: what was asked for, how the example does it, the steps |
 | [NATURE.md](NATURE.md) | how stone, ore, berries and animals occur; boats and docks |
 | [GRAMMARS.md](GRAMMARS.md), [ARCHITECTURE-PLAN.md](ARCHITECTURE-PLAN.md) | the contract between the game and its buildings; the shared architecture system |
 | [items/HOUSE-EDITOR.md](items/HOUSE-EDITOR.md) | the handles on a thing |

@@ -14,12 +14,12 @@ import {Land} from './land.js'
 
 /** metres from the water's edge as far as `near` tells */
 export const REACH = 9
-export const TOOLS = {dig: 'Dig', raise: 'Raise', sand: 'Sand', grass: 'Grass', path: 'Path', road: 'Road', terrace: 'Terrace', pond: 'Pond', cut: 'Cut', sow: 'Sow', stream: 'Stream', rock: 'Rock'} as const
+export const TOOLS = {dig: 'Dig', raise: 'Raise', sand: 'Sand', grass: 'Grass', path: 'Path', road: 'Road', terrace: 'Terrace', pond: 'Pond', cut: 'Cut', sow: 'Sow', stream: 'Stream', rock: 'Rock', shape: 'Shape'} as const
 export type Tool = keyof typeof TOOLS
 /** what a brush does as it goes; the others are made when the line is drawn */
 export type Brush = Exclude<Tool, 'stream' | 'terrace' | 'pond'>
 /** `at`: x, z, x, z …, metres; `wide`: across, metres */
-export interface Stroke {tool: Tool, at: number[], wide: number, /** what is painted, of a rock (items/rocks.ts) */ like?: string}
+export interface Stroke {tool: Tool, at: number[], wide: number, /** what is painted, of a rock (items/rocks.ts); of a shape: what it changed (sculpt.ts) */ like?: string}
 /** what a painted rock does to the ground itself: earth at its foot; grass again where it is taken away */
 export const footing = (like = ''): 'grass' | 'path' | null => like === 'none' ? 'grass' : /^(layered|crag|granite|basalt|rubble)/.test(like) ? 'path' : null
 /** growing crops keep the time they were sown in ticks of so many seconds, of which there are 128; they are ripe after `RIPE` seconds */

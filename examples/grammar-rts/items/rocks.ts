@@ -83,6 +83,11 @@ export class Painted {
         }
         return some
     }
+    /** the ground moved there: the rock on it is made again where it is now */
+    lift([x0, z0, x1, z1]: Area) {
+        for (const [k, o] of this._squares) { const [, i, j] = k.split(' ').map(Number); if ((i + 1) * SQUARE + 3 < x0 || i * SQUARE - 3 > x1 || (j + 1) * SQUARE + 3 < z0 || j * SQUARE - 3 > z1) continue; o.of = '' }
+        return this._make(false)
+    }
     private _away(o: Object3D | null) { o?.removeFromParent(); o?.traverse(c => { (c as Mesh).geometry?.dispose() }) }
 
     /** the plants of the thickets, to be drawn with the woods; and here and there a green tuft at a rock's foot */

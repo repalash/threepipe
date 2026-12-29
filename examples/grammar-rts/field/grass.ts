@@ -174,6 +174,29 @@ const EARTH = /* glsl */`
         labBare = mix(labBare, field, sown);
         labStony = 1.0 - 0.92 * sown;
     }
+    // a wall of the land: rock in layers, each its own colour, a little aslant; joints across them, dark under each ledge. (Only
+    // where it falls as far as a man is high: a bank's edge stays earth)
+    float steep = length(rise);
+    if (!off && steep > 0.45) {
+        vec2 down = rise / steep;
+        float falls = landAt(p + down * 0.9).x - landAt(p - down * 0.9).x, far_ = landAt(p + down * 2.4).x - landAt(p - down * 2.4).x, wall = max(smoothstep(0.85, 1.2, steep + 0.35 * (borderNoise(p * 1.1) - 0.5)) * smoothstep(1.1, 1.9, falls), smoothstep(0.45, 0.7, steep) * smoothstep(3.0, 4.4, far_));
+        if (wall > 0.0) {
+            float up = (cameraPosition - vViewPosition * mat3(viewMatrix)).y, along = dot(p, vec2(-down.y, down.x)), lie = (up + 0.11 * p.x + 0.06 * p.y + 0.5 * borderNoise(p * 0.23)) * 1.25;
+            // (thick beds and thin ones)
+            lie += 0.62 * sin(lie * 1.31) + 0.3 * sin(lie * 0.53 + 2.0);
+            float bed_ = floor(lie), in_ = fract(lie), who = borderHash(vec2(bed_, 3.0)), warm = step(0.62, borderHash(vec2(bed_, 9.0)));
+            vec3 stone = mix(mix(vec3(0.36, 0.33, 0.36), vec3(0.60, 0.53, 0.46), who), vec3(0.58, 0.41, 0.26), 0.62 * warm);
+            // (fine beds in each bed; blocks between the joints, each a little lighter or darker)
+            stone *= 0.86 + 0.26 * borderNoise(vec2(along * 0.35 + bed_ * 7.0, lie * 6.0));
+            float run = along * 0.42 + 0.7 * borderNoise(vec2(along * 0.21, bed_ * 0.9)) + bed_ * 0.37, block_ = floor(run), joint = abs(fract(run) - 0.5), near = clamp(24.0 / max(1.0, length(vViewPosition)), 0.0, 1.0);
+            stone *= 0.90 + 0.20 * borderHash(vec2(block_, bed_));
+            stone *= 1.0 - 0.42 * smoothstep(0.5 - 0.035, 0.5, joint) * mix(0.4, 1.0, near);
+            stone *= 1.0 - 0.34 * smoothstep(0.16, 0.0, in_);
+            stone = mix(stone, vec3(0.30, 0.36, 0.14), 0.45 * smoothstep(0.62, 0.80, borderNoise(p * 0.7 + up * 0.4)) * smoothstep(0.5, 1.0, in_));
+            labBare = mix(labBare, stone, wall);
+            labStony *= 1.0 - wall;
+        }
+    }
     labSandLike = sandLike;
     if (sandWet.w > 0.0) {
         // how far above the water (it creeps higher here, lower there), and the lines the last tides left

@@ -10,6 +10,9 @@ import {icon} from '../ui/icons.js'
 import {BrushMark} from './brush.js'
 import type {Game} from './game.js'
 import {capture} from './hands.js'
+import {Shaper, SHAPINGS} from './shaper.js'
+import type {Shaping} from '../field/sculpt.js'
+import {children} from './keep-dom.js'
 import type {Table} from './table.js'
 
 // The sandbox: time stands, and all there is can be taken in hand. What one points at is picked up and set down elsewhere; a ring
@@ -20,12 +23,19 @@ type Tab = 'build' | 'nature' | 'people' | 'ground' | 'sky'
 const TABS: [Tab, string, string][] = [['build', 'Buildings', 'house'], ['nature', 'Nature', 'wood'], ['people', 'People', 'pop'], ['ground', 'Ground', 'compass'], ['sky', 'Time', 'clock']]
 const PEOPLE: Kind[] = ['villager', 'scout', 'axe-fighter', 'spear-fighter', 'archer', 'rider', 'battering-ram', 'stone-thrower']
 /** the ground's brushes, and the colour of what each brings */
-const GROUND: [Exclude<Tool, 'rock'>, string][][] = [[['raise', 'Raise'], ['dig', 'Dig'], ['terrace', 'Terrace']], [['pond', 'Pond'], ['stream', 'Stream']], [['grass', 'Grass'], ['sand', 'Sand'], ['path', 'Path'], ['road', 'Road']], [['sow', 'Wheat'], ['cut', 'Reap']]]
+type BrushTool = Exclude<Tool, 'rock' | 'shape'>
+const GROUND: [BrushTool, string][][] = [[['terrace', 'Terrace']], [['pond', 'Pond'], ['stream', 'Stream']], [['grass', 'Grass'], ['sand', 'Sand'], ['path', 'Path'], ['road', 'Road']], [['sow', 'Wheat'], ['cut', 'Reap']]]
 /** each brush drawn: what the ground is like after it */
-const DRAWING: Record<Exclude<Tool, 'rock'>, string> = {
+const DRAWING: Record<BrushTool | Shaping, string> = {
     raise: '<path d="M2 25c6 0 8-13 14-13s8 13 14 13v5H2z" fill="#6fae3f"/><path d="M16 9V2m-3.5 3.5L16 2l3.5 3.5" class="l"/>',
     dig: '<path d="M2 15h6c3 0 4 10 8 10s5-10 8-10h6v15H2z" fill="#a9713f"/><path d="M2 15h6l1.500 2.500H2zM30 15h-6l-1.500 2.500H30z" fill="#6fae3f"/><path d="M16 3v12m-3.500-3.500L16 15l3.500-3.500" class="l"/>',
     terrace: '<path d="M2 30V22h9v-7h9V8h10v22z" fill="#a9713f"/><path d="M2 20h9v3H2zM11 13h9v3h-9zM20 6h10v3H20z" fill="#6fae3f"/>',
+    lower: '<path d="M2 15h6c3 0 4 10 8 10s5-10 8-10h6v15H2z" fill="#a9713f"/><path d="M2 15h6l1.500 2.500H2zM30 15h-6l-1.500 2.500H30z" fill="#6fae3f"/><path d="M16 3v12m-3.500-3.500L16 15l3.500-3.500" class="l"/>',
+    push: '<path d="M2 24c5 0 7-1 10-7s8-6 9 0 2 7 9 7v6H2z" fill="#6fae3f"/><path d="M5 9h16m-4.500-4L21 9l-4.500 4" class="l"/>',
+    smooth: '<path d="M2 22c6-7 9-7 14-3s9 3 14-1v12H2z" fill="#6fae3f"/><path d="M5 11c4-4 7-4 11-1s7 3 11-1" class="l"/>',
+    flatten: '<path d="M2 18h28v12H2z" fill="#6fae3f"/><path d="M6 13h20M16 2v7m-3-3l3 3 3-3" class="l"/>',
+    cliff: '<path d="M2 25h9V9h19v21H2z" fill="#b8a58c"/><path d="M11 14h19M11 20h19M18 9v5M24 14v6M16 20v10" stroke="#8d7b64" stroke-width="1.200" fill="none"/><path d="M10 7h20v4H10z" fill="#6fae3f"/>',
+    roughen: '<path d="M2 24l4-7 4 5 5-9 5 8 4-5 6 8v6H2z" fill="#6fae3f"/><path d="M5 8l3-3 4 4 4-5 4 5 4-4 3 3" class="l"/>',
     pond: '<path d="M2 12h28v18H2z" fill="#6fae3f"/><ellipse cx="16" cy="20.500" rx="11" ry="6.500" fill="#e9d3a0"/><ellipse cx="16" cy="20.500" rx="9" ry="5" fill="#38a9dc"/><path d="M11 20c1.500-1 3-1 4.500 0s3 1 4.500 0" class="w"/>',
     stream: '<path d="M2 4h28v26H2z" fill="#6fae3f"/><path d="M20 4c-9 6 7 9-1 15-4 3-9 5-9 11h9c0-4 5-5 8-9 5-8-9-9 1-17z" fill="#38a9dc"/><path d="M20 9c-1 3 4 5 3 9M17 23c-2 2-3 3-3 5" class="w"/>',
     road: '<path d="M2 4h28v26H2z" fill="#6fae3f"/><path d="M12 4h8l5 26H7z" fill="#8f8a80"/><path d="M12.500 5h3v5h-3.600zM17 5h2.600l.8 5H17zM11.200 11.500h5.600v6H10zM18.300 11.500h2.500l1.100 6h-3.600zM9.700 19h4l-.3 9H8zM15.200 19h7l1.700 9h-9z" fill="#dcd8ce"/>',
@@ -38,7 +48,7 @@ const DRAWING: Record<Exclude<Tool, 'rock'>, string> = {
 const title = (id: string) => id.replace(/-/g, ' ').replace(/^./, c => c.toUpperCase())
 const make = (tag: string, cls = '', ...inner: (Node | string)[]) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...inner); return e }
 const sign = (k: string) => { const s = make('i', 's-sign'); s.innerHTML = icon(k); return s }
-const COLOURS: Record<Tool, string> = {rock: '#d9d4dc', raise: '#ffd94a', dig: '#c98a4a', terrace: '#ffe08a', pond: '#38b6e8', stream: '#38b6e8', road: '#c9c4b8', path: '#b98a55', sand: '#f3d88a', grass: '#7ed957', sow: '#f2c230', cut: '#e8d9a0'}
+const COLOURS: Record<Tool, string> = {shape: '#fbf4e3', rock: '#d9d4dc', raise: '#ffd94a', dig: '#c98a4a', terrace: '#ffe08a', pond: '#38b6e8', stream: '#38b6e8', road: '#c9c4b8', path: '#b98a55', sand: '#f3d88a', grass: '#7ed957', sow: '#f2c230', cut: '#e8d9a0'}
 /** drawn as a line, and made when it is finished */
 const DRAWN: Tool[] = ['stream', 'pond', 'terrace']
 const LANDS = '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M3 6l6-2.500 6 2.500 6-2.500v14.500L15 20.500 9 18l-6 2.500z"/><path d="M9 3.500V18M15 6v14.500"/></svg>'
@@ -72,6 +82,7 @@ export class Sandbox {
     private _adds: Adds | null = null
     private _tool: Tool | null = null
     private _wide = 4
+    private _shaper: Shaper
     /** how wide trees are painted (under 2: one by one), how thick */
     private _spread = 8
     private _thick = 0.6
@@ -96,7 +107,7 @@ export class Sandbox {
     private _card = make('div', 's-card')
     private _said = make('div', 's-said')
     private _marks = new Object3D()
-    private _press: {id: number, x: number, y: number, moved: boolean, what: 'thing' | 'turn' | 'ground' | 'add' | 'plant' | 'none', /** (put down) where, and whether it was turned since */ at?: {x: number, z: number}, turned?: boolean} | null = null
+    private _press: {id: number, x: number, y: number, moved: boolean, what: 'thing' | 'turn' | 'ground' | 'add' | 'plant' | 'shape' | 'none', /** (put down) where, and whether it was turned since */ at?: {x: number, z: number}, turned?: boolean} | null = null
     private _line: number[] = []
     private _saidAt = 0
     /** what was done, to be taken back: the ground, a thing; `both`: what stood in the water went with it */
@@ -110,14 +121,17 @@ export class Sandbox {
         for (const m of this._marks.children) { m.castShadow = false; m.userData.__keepShadowDef = true; m.userData.userSelectable = false }
         this._marks.visible = false
         this._brush = new BrushMark(() => _d.field.land)
-        _d.game.root.add(this._marks, this._brush.root)
+        this._shaper = new Shaper({canvas: _d.canvas, camera: _d.camera, field: _d.field, far: () => _d.controls.distance, over: _d.over, stir: () => { _d.viewer.setDirty() }})
+        _d.game.root.add(this._marks, this._brush.root, this._shaper.pen.root)
         const c = _d.canvas
         c.addEventListener('pointerdown', e => this._down(e), true)
         c.addEventListener('pointermove', e => this._move(e))
         c.addEventListener('pointerup', e => this._up(e))
         c.addEventListener('pointercancel', () => this._drop())
-        c.addEventListener('pointerleave', () => { if (!this._press) { this._on = null; this._brush.hide() } })
-        addEventListener('keydown', e => { if (!this.on || (e.target as HTMLElement).matches('input, textarea, select')) return; const k = e.key.toLowerCase(); if (k === 'escape') { if (this._mapping) { this._mapping = false; this._draw() } else if (this._adds || this._tool) { this._adds = this._tool = null; this._hand(null) } else if (this._picked !== null) this._pick(null); else this.leave() } else if (k === 'z' && (e.metaKey || e.ctrlKey)) this._undo(); else if ((k === 'delete' || k === 'backspace') && this._picked !== null) this._remove(); else if (k === 'd' && this._picked !== null) this._copy(); else if (k === 'r') this._quarter(); else return; e.preventDefault(); e.stopImmediatePropagation(); this._draw() }, true)
+        c.addEventListener('wheel', e => { if (!this.on || !e.altKey || !this._shaper.how) return; e.preventDefault(); e.stopImmediatePropagation(); this._sized(-(e.deltaY || e.deltaX) * 0.0012) }, {passive: false, capture: true})
+        addEventListener('keyup', e => { if (e.key === 'Shift') this._shaper.shift(false) })
+        c.addEventListener('pointerleave', () => { this._shaper.leave(); if (!this._press) { this._on = null; this._brush.hide() } })
+        addEventListener('keydown', e => { if (!this.on || (e.target as HTMLElement).matches('input, textarea, select')) return; const k = e.key.toLowerCase(); if (k === 'escape') { if (this._mapping) { this._mapping = false; this._draw() } else if (this._adds || this._tool || this._shaper.how) { this._adds = this._tool = null; this._shaper.stop(); this._hand(null) } else if (this._picked !== null) this._pick(null); else this.leave() } else if (k === 'z' && (e.metaKey || e.ctrlKey)) this._undo(); else if ((k === 'delete' || k === 'backspace') && this._picked !== null) this._remove(); else if (k === 'd' && this._picked !== null) this._copy(); else if (k === 'r') this._quarter(); else if (k === 'shift') { this._shaper.shift(true); return } else if (this._shaper.how && (k === '[' || k === ']')) { this._sized(k === ']' ? 0.04 : -0.04); return } else if (this._tab === 'ground' && !e.metaKey && !e.ctrlKey && Object.values(SHAPINGS).some(o => o.key === k)) this._shapes((Object.keys(SHAPINGS) as Shaping[]).find(o => SHAPINGS[o].key === k)!); else return; e.preventDefault(); e.stopImmediatePropagation(); this._draw() }, true)
     }
 
     enter() {
@@ -145,6 +159,8 @@ export class Sandbox {
         this._d.turned(false)
         this._d.game.town.whole = false
         this._brush.hide()
+        this._shaper.stop()
+        this._d.field.settle()
     }
 
     // ── what the pointer is on
@@ -175,9 +191,20 @@ export class Sandbox {
     }
 
     // ── the pointer
+    private _finger = {x: 0, y: 0}
     private _down(e: PointerEvent) {
+        // (a second finger: the hand lets go, both move the view)
+        if (this.on && !e.isPrimary && e.pointerType === 'touch' && this._press && this._press.what !== 'none') {
+            const {id, what} = this._press
+            if (what === 'shape') this._shaper.up(some => { if (some) { this._order.push({ground: true}); this._undoable() } }, true); else if (what === 'ground') this._painted()
+            this._drop()
+            this._d.controls.adopt(id, this._finger.x, this._finger.y)
+            return
+        }
+        if (e.isPrimary) this._finger = {x: e.clientX, y: e.clientY}
         if (!this.on || !e.isPrimary || e.button || e.ctrlKey) return
-        const take = (what: 'thing' | 'turn' | 'ground' | 'add' | 'plant') => { this._press = {id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, what}; this._d.controls.on = false; capture(this._d.canvas, e.pointerId); e.stopImmediatePropagation() }
+        const take = (what: 'thing' | 'turn' | 'ground' | 'add' | 'plant' | 'shape') => { this._press = {id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, what}; this._d.controls.on = false; capture(this._d.canvas, e.pointerId); e.stopImmediatePropagation() }
+        if (this._shaper.how) { if (this._shaper.down(e)) take('shape'); return }
         if (this._tool) { const p = this._under(e); if (p) { take('ground'); this._line = [p.x, p.z]; if (this._tool === 'rock') this._edit.begin(); this._paint(p.x, p.z); this._shows(p.x, p.z) } return }
         if (this._adds) {
             const p = this._under(e)
@@ -199,7 +226,9 @@ export class Sandbox {
     }
     private _move(e: PointerEvent) {
         if (!this.on) return
+        if (e.isPrimary) this._finger = {x: e.clientX, y: e.clientY}
         const p = this._press
+        if (this._shaper.how && (p?.what === 'shape' ? p.id === e.pointerId : !p && e.pointerType === 'mouse')) { this._shaper.track(e); return }
         if (!p) { if ((this._adds || this._tool) && e.pointerType === 'mouse') { const g = this._under(e); if (g) { this._on = g; if (this._tool) this._shows(g.x, g.z); else this._hover(g) } } return }
         if (p.id !== e.pointerId) return
         if (Math.hypot(e.clientX - p.x, e.clientY - p.y) > 6) p.moved = true
@@ -244,6 +273,7 @@ export class Sandbox {
         if (!p || p.id !== e.pointerId) return
         const g = this._under(e)
         if (p.what === 'none') { this._press = null; if (!p.moved && g) this._pick(null); return }
+        if (p.what === 'shape') { this._shaper.up(some => { if (some) { this._order.push({ground: true}); this._undoable() } }); this._press = null; this._d.controls.on = true; return }
         if (p.what === 'ground') this._painted()
         else if (p.what === 'add') {
             this._press = null
@@ -277,10 +307,25 @@ export class Sandbox {
     /** whether a click here is the sandbox's (the game's own orders wait) */
     get takes() { return this.on }
 
+    // ── shaping the ground
+    private _shapes(how: Shaping) {
+        const same = this._shaper.how === how
+        this._shaper.stop()
+        this._adds = this._tool = null
+        this._picked = null
+        this._hand(null)
+        this._brush.hide()
+        if (same) return
+        this._shaper.how = how
+        this._d.field.ready()
+    }
+    private _sized(by: number) { const s = this._shaper; s.size = Math.min(1, Math.max(0, s.size + by)); const l = [...this._root.querySelectorAll<HTMLElement>('.s-slide')].find(o => o.dataset.of === 'size'); if (l) { l.querySelector('input')!.value = String(s.size); l.querySelector('output')!.textContent = this._across() } }
+    private _across() { const w = this._shaper.radius * 2; return `${w.toFixed(w < 10 ? 1 : 0)} m` }
+
     // ── doing
     private _did(r: number | string) { if (typeof r === 'string') this._say(r.replace(/^./, c => c.toUpperCase())); else { this._said.hidden = true; this._order.push({ground: false}); this._pick(r) } this._stirred() }
     private _stirred() { this._d.viewer.renderManager.resetShadows(); this._d.viewer.setDirty() }
-    private _undo() { const o = this._order.pop(); if (!o) return; if (o.ground) { this._d.field.back(); this._d.game.ground(); if (o.both) this._edit.undo() } else this._edit.undo(); if (this._picked !== null && !this._edit.thing(this._picked)) this._picked = null; this._stirred(); this._draw() }
+    private _undo() { this._d.field.settle(); const o = this._order.pop(); if (!o) return; if (o.ground) { if (!this._d.field.back()) this._d.game.ground(); if (o.both) this._edit.undo() } else this._edit.undo(); if (this._picked !== null && !this._edit.thing(this._picked)) this._picked = null; this._stirred(); this._draw() }
     private _remove() { if (this._picked === null) return; this._edit.remove(this._picked); this._order.push({ground: false}); this._pick(null); this._stirred() }
     private _copy() { if (this._picked !== null) this._did(this._edit.copy(this._picked)) }
     private _was: (() => void) | null = null
@@ -458,6 +503,7 @@ export class Sandbox {
         if (p?.what === 'ground' && this._on && (this._tool === 'raise' || this._tool === 'dig') && now - this._then > 90) { this._then = now; this._d.field.paint(this._tool, this._wide, this._on.x + (Math.random() - 0.5) * 0.01, this._on.z, true); this._shows(this._on.x, this._on.z) }
         // (the rock grows under the brush)
         if (p?.what === 'ground' && this._tool === 'rock' && this._line.length !== this._drew && now - this._then > 80) { this._then = now; this._drew = this._line.length; this._d.game.painting() }
+        this._shaper.step(dt)
         if (this._brush.step(dt)) this._d.viewer.setDirty()
         const at = this._picked === null || this._adds || this._tool ? null : this._place(this._picked)
         if (!this._goes && !this._adds) { if (at) this._ring(at.x, at.z, at.wide, at.turn); else this._marks.visible = false }
@@ -471,11 +517,14 @@ export class Sandbox {
         Object.assign(i, {type: 'range', min: String(lo), max: String(hi), step: String(by), value: String(v)})
         // (at once while it is moved, and all of it one step to take back)
         let mine = false
-        i.oninput = () => {
-            o.textContent = say(+i.value)
+        // (the slider that is seen may be an older one that took this one's place: keep-dom.ts)
+        i.oninput = e => {
+            const el = e.currentTarget as HTMLInputElement, to = +el.value
+            el.parentElement!.querySelector('output')!.textContent = say(to)
             if (mine) { this._order.pop(); this._edit.undo() }
             const n = this._order.length
-            f(+i.value)
+            f(to)
+            el.parentElement!.querySelector('output')!.textContent = say(to)
             mine = this._order.length > n
             this._stirred()
         }
@@ -508,12 +557,12 @@ export class Sandbox {
         b.setAttribute('aria-pressed', String(on))
         b.append(i)
         b.onclick = e => { f(e); this._tip.hidden = true; this._draw() }
-        b.onpointerenter = e => { if (e.pointerType !== 'mouse') return; const r = b.getBoundingClientRect(), o = this._root.getBoundingClientRect(); this._tip.textContent = text; this._tip.hidden = false; this._tip.style.transform = `translate(${Math.round(r.left - o.left + r.width / 2)}px, ${Math.round(r.top - o.top - 8)}px) translate(-50%, -100%)` }
+        b.onpointerenter = e => { if (e.pointerType !== 'mouse') return; const r = (e.currentTarget as HTMLElement).getBoundingClientRect(), o = this._root.getBoundingClientRect(); this._tip.textContent = text; this._tip.hidden = false; this._tip.style.transform = `translate(${Math.round(r.left - o.left + r.width / 2)}px, ${Math.round(r.top - o.top - 8)}px) translate(-50%, -100%)` }
         b.onpointerleave = () => { this._tip.hidden = true }
         return b
     }
     /** a brush: its drawing, its name under it */
-    private _tool_(t: Exclude<Tool, 'rock'>, name: string, on: boolean, f: () => void) {
+    private _tool_(t: BrushTool | Shaping, name: string, on: boolean, f: () => void) {
         const b = make('button', 's-brush') as HTMLButtonElement
         b.type = 'button'
         b.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true">${DRAWING[t]}</svg>`
@@ -554,7 +603,7 @@ export class Sandbox {
             side.append(this._card)
         }
         // below: what can be added
-        const take = (a: Adds | null) => { this._tool = null; this._picked = null; this._next = null; this._adds = a; this._hand(null); this._brush.hide() }
+        const take = (a: Adds | null) => { this._shaper.stop(); this._tool = null; this._picked = null; this._next = null; this._adds = a; this._hand(null); this._brush.hide() }
         const add = (a: Adds, id: string, text: string) => { const same = JSON.stringify(a) === JSON.stringify(this._adds); return this._tile(id, text, () => take(same ? null : a), same) }
         // (kinds of trees: with Shift or Ctrl held, or once the mix is on, more than one)
         const kind = this._kind, kinds = kind === 'tree' ? d.game.nature.species() : [], paints = PAINTED[kind], now = this._adds && 'grows' in this._adds && this._adds.grows === kind ? this._adds.looks : []
@@ -575,7 +624,13 @@ export class Sandbox {
                 ...kinds.length ? [this._tile('tree-grove', 'All kinds mixed', () => { void d.game.nature.ready(kinds, kind); take(now.length === kinds.length ? null : {grows: kind, looks: [...kinds]}) }, now.length > 0 && now.length === kinds.length)] : [],
                 ...kinds.map(one), ...paints?.map(([id, n]) => rock(id, n)) ?? [], ...kind === 'deer' ? [add({grows: 'deer', looks: []}, 'deer', 'Deer')] : []],
             people: () => [...whose, ...PEOPLE.map(k => add({kind: k}, k, title(k)))],
-            ground: () => [...GROUND.flatMap((g, k) => [...k ? [make('i', 's-gap')] : [], ...g.map(([t, n]) => this._tool_(t, n, this._tool === t, () => { const same = this._tool === t; take(null); this._tool = same ? null : t }))]), this._slide('Width', this._wide, 1, 24, 0.5, v => { this._wide = v }, n => n + ' m')],
+            ground: () => {
+                const h = this._shaper, sized = this._slide('Size', h.size, 0, 1, 0.01, v => { h.size = v }, () => this._across())
+                sized.dataset.of = 'size'
+                return [...(Object.keys(SHAPINGS) as Shaping[]).map(k => { const b = this._tool_(k, SHAPINGS[k].name, h.how === k, () => { this._shapes(k) }); b.title = `${SHAPINGS[k].does} (${SHAPINGS[k].key}; Shift: ${SHAPINGS[SHAPINGS[k].other].name.toLowerCase()})`; return b }), make('i', 's-gap'),
+                    ...GROUND.flatMap((g, k) => [...k ? [make('i', 's-gap')] : [], ...g.map(([t, n]) => this._tool_(t, n, this._tool === t, () => { const same = this._tool === t; take(null); this._tool = same ? null : t }))]),
+                    ...h.how ? [sized, h.how === 'cliff' ? this._slide('Height', h.high, 1, 20, 0.5, v => { h.high = v }, n => n + ' m') : this._slide('Strength', h.strength, 0.05, 1, 0.05, v => { h.strength = v }, n => Math.round(n * 100) + '%')] : [this._slide('Width', this._wide, 1, 24, 0.5, v => { this._wide = v }, n => n + ' m')]]
+            },
             sky: () => [this._slide('Hour', hour, 0, 24, 0.25, v => d.time.set(v, d.time.get()[1]), n => `${Math.floor(n)}:${String(Math.round(n % 1 * 60)).padStart(2, '0')}`), this._slide('Season', season, 0, 4, 0.05, v => d.time.set(d.time.get()[0], v), n => ['Spring', 'Summer', 'Autumn', 'Winter'][Math.floor(n) % 4]),
                 make('div', 's-stores', make('b', '', 'Your stores'), ...(['food', 'wood', 'stone', 'ore'] as const).map(k => this._slide(make('span', 's-of', sign(k), title(k)), s[k], 0, 5000, 50, v => this._step(() => this._edit.stock(k, v)))))],
         }
@@ -587,13 +642,19 @@ export class Sandbox {
         const tabs = make('div', 's-tabs', ...TABS.map(([k, n, i]) => this._button(i, n, () => { this._tab = k; take(null) }, this._tab === k)))
         // (sliders and choices apart from the things themselves: on a phone they have a row of their own)
         const all = body[this._tab](), sets = (e: Node) => /\bs-(slide|choose)\b/.test((e as HTMLElement).className)
-        this._root.replaceChildren(top, side, this._tips, this._said, make('div', 's-foot', tabs, make('div', 's-list', ...all.filter(e => !sets(e))), make('div', 's-set', ...all.filter(sets), ...turn)), this._tip)
+        tabs.style.setProperty('--at', String(TABS.findIndex(([k]) => k === this._tab)))
+        // (what is there stays and changes: so it can move)
+        const list_ = make('div', 's-list', ...all.filter(e => !sets(e)))
+        list_.dataset.k = 'list ' + this._tab
+        children(this._root, [top, side, this._tips, this._said, make('div', 's-foot', tabs, list_, make('div', 's-set', ...all.filter(sets), ...turn)), this._tip])
+        this._back = this._root.querySelector<HTMLButtonElement>('.s-top [aria-label="Take back"]')
+        this._undoable()
         this._tip.hidden = true
         // (a wheel goes along it; where it goes on it fades)
         const list = this._root.querySelector<HTMLElement>('.s-list')!, ends = () => { list.classList.toggle('before', list.scrollLeft > 4); list.classList.toggle('after', list.scrollLeft < list.scrollWidth - list.clientWidth - 4) }
         list.scrollLeft = scrolled
         list.onscroll = ends
-        list.addEventListener('wheel', e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { list.scrollLeft += e.deltaY; e.preventDefault() } }, {passive: false})
+        list.onwheel = e => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { list.scrollLeft += e.deltaY; e.preventDefault() } }
         ends()
     }
 }

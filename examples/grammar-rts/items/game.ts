@@ -1,3 +1,4 @@
+import {packed, together, unpacked} from '../field/sculpt.js'
 import {mapKind} from '../play/maps/index.js'
 import {Box3, BoxGeometry, ConeGeometry, type Material, Mesh, Object3D, Ray, type ThreeViewer, TorusGeometry, UnlitMaterial, Vector3} from 'threepipe'
 import {both, box, circle, type Outline} from '../field/border.js'
@@ -68,6 +69,19 @@ const STANDS: Record<string, number> = {'Tree': 0.9, 'Bench': 1.7, 'Barrels': 1.
 export interface Changed {placed?: Record<string, Place>, gone: number[], more: [part: number, as: Given][], wild: [part: number, look: string, size: number][], strokes: Stroke[]}
 /** the colours of a feast */
 const FEAST = ['#ffd34d', '#ff8f6b', '#fff6e2', '#6fb7ff', '#ff9fc4']
+/** strokes that shape the ground right after one another, kept as one */
+function joinedShapes(all: Stroke[]): Stroke[] {
+    const out: Stroke[] = []
+    for (let k = 0; k < all.length; k++) {
+        let e = k
+        while (e < all.length && all[e].tool === 'shape') e++
+        if (e - k < 2) { out.push(all[k]); continue }
+        const o = together(all.slice(k, e).flatMap(s => (s.like && unpacked(s.like)) || []))
+        if (o) out.push({...all[k], like: packed(o)})
+        k = e - 1
+    }
+    return out
+}
 /** what stands from the start as buildings */
 const STOOD = ['town-centre', 'cottage-plot', 'cottage']
 export interface NewGame {battle: boolean, people: APeople, rivals: number, level: AiLevel, land: string, seed: number, /** all of the land is known from the start */ known: boolean}
@@ -147,6 +161,9 @@ export class Game {
         this.root.name = 'Game'
         _viewer.scene.addObject(this.root as any, {addToRoot: true})
         this.play = new Match((item, key) => _table.number(item, key), (item, key) => _table.choice(item, key), rule => this.has(rule), _table.number('map-shape', 'size'), item => this.has(item))
+        _field.lifted = part => { this.lift(part) }
+        _field.stands = () => [...this.play.state.houses, ...this.play.state.theirs].filter(h => h.looks).map(h => [h.x, h.z, h.wide, h.deep])
+        _field.lies = part => { this.shaped(part) }
         this.town = new Buildings(_table, (x, z) => _field.land.height(x, z))
         this.town.shaped = () => { cancelAnimationFrame(this._shaping); this._shaping = requestAnimationFrame(() => { this._clear() }) }
         this.town.now = type => this.play.looksOf(type)
@@ -217,7 +234,7 @@ export class Game {
     private _first: {given: Given[], stands: number[]} = {given: [], stands: []}
     /** what is to be kept of it (null: nothing was changed) */
     get changed(): Changed | null {
-        const m = this._mine, strokes = [...this._field.strokes], f = this._first
+        const m = this._mine, strokes = joinedShapes(this._field.strokes), f = this._first
         if (!m && !(strokes.length && this._land)) return null
         const more = (m?.given ?? []).flatMap((g, k) => { const o = f.given[k]; return o && o.size === g.size && o.turn === g.turn ? [] : [[k, g] as [number, Given]] }), stands = new Set(m?.stands ?? f.stands)
         return {placed: this._placed, gone: [...f.stands, ...more.map(([k]) => k)].filter((k, n, l) => !stands.has(k) && l.indexOf(k) === n), more, wild: more.flatMap(([k]) => { const w = this._wild.get(k); return w ? [[k, w.look, w.size] as [number, string, number]] : [] }), strokes}
@@ -238,6 +255,25 @@ export class Game {
         this._own()
         if (this._painted) this._rocks(true)
         this._replant()
+    }
+    private _rocked = 0
+    /** the hand is shaping the land there: all that stands on it goes with it, in the same moment */
+    lift(part: [number, number, number, number]) {
+        const [x0, z0, x1, z1] = part, land = this._field.land, height = (x: number, z: number) => land.height(x, z), inside = (x: number, z: number, r = 0) => x > x0 - r && x < x1 + r && z > z0 - r && z < z1 + r
+        this._woods?.lift(part, height)
+        for (const o of this._things.values()) for (const c of o.children) if (inside(c.position.x, c.position.z, 4)) { c.position.y = height(c.position.x, c.position.z); hold(c) }
+        if ([...this.play.state.houses, ...this.play.state.theirs].some(h => inside(h.x, h.z, 4))) this._drawnAt = 0
+        const now = performance.now()
+        if (this._painted && now - this._rocked > 90) { this._rocked = now; this._painted.lift(part) }
+    }
+    /** it lies there now: the rules know of it, and the lots on it are level again */
+    shaped([x0, z0, x1, z1]: [number, number, number, number]) {
+        const w = this.play.world, m = w.map, half = this._field.land.like.size / 2, W = m.w + 1, c = (v: number, most: number) => Math.min(most, Math.max(0, v))
+        for (let z = c(Math.floor((z0 + half) / 2), m.h); z <= c(Math.ceil((z1 + half) / 2), m.h); z++) for (let x = c(Math.floor((x0 + half) / 2), m.w); x <= c(Math.ceil((x1 + half) / 2), m.w); x++) m.heights[z * W + x] = this._field.land.height(Math.min(half - 0.01, x * 2 - half), Math.min(half - 0.01, z * 2 - half))
+        for (const h of [...this.play.state.houses, ...this.play.state.theirs]) if (h.x + h.wide > x0 && h.x - h.wide < x1 && h.z + h.deep > z0 && h.z - h.deep < z1) this._lots.delete(h.id)
+        this._rocked = 0
+        this.lift([x0, z0, x1, z1])
+        this._drawnAt = 0
     }
     /** where water was let in by hand: deep, nobody walks there; shallow, they wade */
     private _waded = new Map<number, number>()

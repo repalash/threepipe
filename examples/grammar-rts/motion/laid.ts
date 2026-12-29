@@ -86,7 +86,33 @@ export class Laid {
         this.mesh.visible = true
         this._last = Math.max(this._last, when)
     }
-    clear() { this._count = 0; this._last = -99; this.mesh.geometry.setDrawRange(0, 0); this.mesh.visible = false }
+    /** how far each corner is over the ground, as the ground lies now: before it is moved */
+    private _over = new Float32Array(0)
+    private _known = -1
+    hold(height: (x: number, z: number) => number) {
+        if (this._known === this._count) return
+        const p = this.mesh.geometry.attributes.position.array
+        this._over = new Float32Array(this._count)
+        for (let k = 0; k < this._count; k++) this._over[k] = p[k * 3 + 1] - height(p[k * 3], p[k * 3 + 2])
+        this._known = this._count
+    }
+    /** the ground moved there: what lies on it goes with it */
+    lift([x0, z0, x1, z1]: [number, number, number, number], height: (x: number, z: number) => number) {
+        if (this._known !== this._count || !this._count) return
+        const {position, laid} = this.mesh.geometry.attributes as Record<string, BufferAttribute>, p = position.array as Float32Array, l = laid.array as Float32Array
+        let a = -1, b = -1
+        for (let k = 0; k < this._count; k++) {
+            const x = p[k * 3], z = p[k * 3 + 2]
+            if (x < x0 || x > x1 || z < z0 || z > z1) continue
+            const y = height(x, z) + this._over[k]
+            l[k * 4 + 1] += y - p[k * 3 + 1]
+            p[k * 3 + 1] = y
+            if (a < 0) a = k
+            b = k
+        }
+        if (a >= 0) for (const t of [position, laid]) { t.addUpdateRange(a * t.itemSize, (b - a + 1) * t.itemSize); t.needsUpdate = true }
+    }
+    clear() { this._known = -1; this._count = 0; this._last = -99; this.mesh.geometry.setDrawRange(0, 0); this.mesh.visible = false }
     /** whether any is still coming */
     step(now: number): boolean { this._u.laidNow.value = now; return this.mesh.visible && now < this._last + 0.5 }
 }
