@@ -11,7 +11,7 @@ const {chromium} = createRequire('/tmp/pw/node_modules/playwright/index.js')('/t
 const browser = await chromium.connect(readFileSync(process.env.HOME + '/.aibox/host/browser.url', 'utf8').split('\n')[0], {headers: {Host: '127.0.0.1:3145'}})
 const page = await browser.newPage()
 page.on('pageerror', e => console.log('ERROR', e.stack.slice(0, 300)))
-await page.addInitScript({path: new URL('./film/clock.js', import.meta.url).pathname})
+await page.addInitScript({path: new URL('./film/clock.mjs', import.meta.url).pathname})
 await page.route('**/film-sound.html', r => r.fulfill({contentType: 'text/html', body: '<!doctype html><title>sound</title>'}))
 await page.goto(base + 'film-sound.html')
 const data = await page.evaluate(async([list, seconds, at, kind_]) => {

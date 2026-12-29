@@ -1,4 +1,4 @@
-// A film of the sandbox, made frame by frame on the Mac's GPU browser (VIDEO.md): the page's clock is ours (film/clock.js), so each frame is
+// A film of the sandbox, made frame by frame on the Mac's GPU browser (VIDEO.md): the page's clock is ours (film/clock.mjs), so each frame is
 // finished and 1/60 s after the last. node examples/grammar-rts/tools/film.mjs <out.mp4> [--from 0] [--to 99] [--every 1] [--dots 2] [--keep dir]
 //   --every 30: a look at it, two pictures a second (what is between is worked out, not drawn sharp)
 import {spawn} from 'node:child_process'
@@ -15,7 +15,7 @@ page.on('pageerror', e => console.log('ERROR', e.stack.slice(0, 400)))
 page.on('console', m => { if (m.type() === 'log' || m.type() === 'error' && !/Failed to load/.test(m.text())) console.log('·', m.text().slice(0, 200)) })
 page.setDefaultTimeout(40000)
 await page.route('**/saves/put', r => r.abort())
-for (const f of ['clock.js']) await page.addInitScript({path: here(f).pathname})
+for (const f of ['clock.mjs']) await page.addInitScript({path: here(f).pathname})
 const t0 = Date.now()
 try {
     await page.goto(base + 'items/index.html?play=1')
@@ -23,7 +23,7 @@ try {
     await page.locator('[data-go=new]').click()
     await page.locator('[data-go=begin]').click()
     await page.waitForTimeout(3500)
-    for (const f of ['set.js', script + '.js']) await page.addScriptTag({path: here(f).pathname})
+    for (const f of ['set.mjs', script + '.mjs']) await page.addScriptTag({path: here(f).pathname})
     const long = Math.min(until, await page.evaluate(d => window.film.ready(d), dots))
     console.log(`ready after ${((Date.now() - t0) / 1000).toFixed(0)} s; ${long} s of film from ${from}`)
     const enc = keep ? null : spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS / every), '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '12', '-pix_fmt', 'yuv420p', '-vf', 'scale=in_range=pc:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-movflags', '+faststart', to_], {stdio: ['pipe', 'inherit', 'inherit']})
