@@ -78,7 +78,8 @@ export function waterMaterial(uniforms: ReturnType<typeof waterUniforms>): Physi
             s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
 {
     vec2 at = (cameraPosition - vViewPosition * mat3(viewMatrix)).xz;
-    float bed = texture2D(waterBed, (at - waterFrom) / waterSize).r, breaks = 0.0;
+    vec4 under = texture2D(waterBed, (at - waterFrom) / waterSize);
+    float bed = under.r, breaks = 0.0;
     if (waterRun > 0.0) {
         // each stretch of the shore has its own turn: the sheet runs up, slower than it came it draws back
         float turn = waterTime * 0.75 + 3.2 * labNoise(vec2(at.x * 0.055, 2.0)) + 1.1 * labNoise(at * 0.21), swash = sin(turn + 0.45 * sin(turn));
@@ -90,6 +91,8 @@ export function waterMaterial(uniforms: ReturnType<typeof waterUniforms>): Physi
         // (foam in torn strands, not in squares)
         vec2 torn = at + 0.55 * vec2(labNoise(at * 1.3 + 3.0), labNoise(at * 1.3 + 19.0)) + 0.18 * vec2(labNoise(at * 4.1), labNoise(at * 4.1 + 7.0));
         float where = smoothstep(0.10, 0.28, labDepth) * (1.0 - smoothstep(0.7, 1.3, labDepth)) * smoothstep(0.30, 0.52, labNoise(vec2(at.x * 0.07, floor(phase / 6.2832) * 3.7)));
+        // (a wave breaks where the ground comes up, not over a level bed: there one depth is all of it)
+        where *= smoothstep(0.025, 0.075, length(under.ba));
         labSea = 1.0;
         labSeaTime = waterTime;
         // (the back of a wave, darker, before its crest)
