@@ -1,6 +1,6 @@
 import {mainFile} from '../files.js'
 import {dayText, el, icon, iconButton, openDialog, sizeText, spacer} from './dom'
-import {type Draft, dropDraft, listDrafts} from './draft'
+import {type Draft, listDrafts} from './draft'
 import {messageOf, type StudioDrive} from './drive'
 import type {Projects} from './projects'
 import {type Provider, PROVIDER_NAMES, providers} from './session'
@@ -172,7 +172,7 @@ export class AccountDialog {
             const holder = el('span', {className: 'cloudBlank'}, icon('image')), name = d.project.name
             if (d.cover) this._picture(holder, d.cover)
             return this._tile(note, name, 'On this device · ' + dayText(d.updated), holder, () => this._o.projects.openDraft(d), {
-                ask: `Delete “${name}” from this device?`, remove: () => dropDraft(d.id), tab: 'projects',
+                ask: `Delete “${name}” from this device?`, remove: () => this._o.projects.dropDraft(d.id), tab: 'projects',
             })
         })
     }

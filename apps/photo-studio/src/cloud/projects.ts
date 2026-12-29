@@ -206,6 +206,16 @@ export class Projects {
         return kept
     }
 
+    /** Deletes a project from this device. One that is open is kept again, with its model's files, once it changes. */
+    async dropDraft(id: string) {
+        await this._keeping
+        await dropDraft(id)
+        for (const d of this._docs.values()) if (d.id === id) {
+            d.filesKept = false
+            d.keptAt = undefined
+        }
+    }
+
     rename(d: Doc, name: string) {
         d.name = cleanName(name, d.name)
         d.kept = ''
