@@ -546,7 +546,6 @@ export function driveRoutes(app: Hono<CloudEnv>) {
         const headers = new Headers()
         obj.writeHttpMetadata(headers)
         headers.set('etag', obj.httpEtag)
-        headers.set('access-control-expose-headers', 'etag') // for If-Match when an app writes the file again
         headers.set('content-length', String(obj.size))
         headers.set('cache-control', 'private, no-store')
         headers.set('x-content-type-options', 'nosniff')
