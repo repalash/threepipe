@@ -144,6 +144,7 @@
         if (o.dark) { g.save(); g.globalAlpha = clamp(o.dark); g.fillStyle = '#04141a'; g.fillRect(0, 0, W, H); g.restore() }
         for (const q of o.titles ?? []) title(q, t)
         grips()
+        o.under?.(g)
         word(t, hand.shown)
         pointer(t)
     }

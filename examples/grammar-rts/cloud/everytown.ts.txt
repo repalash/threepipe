@@ -148,7 +148,7 @@ async function serveAsset(c, urlPath) {
 
 // The game itself (play.ts)
 userApp.get('/', (c) => c.html(play({
-  name: 'Everytown', page: 'examples/grammar-rts/items/index.html?play=1', address: 'https://everytown.app.teenyapp.com/', colour: '#6f9a4f',
+  name: 'Everytown', newest: 'everytown.json', page: 'examples/grammar-rts/items/index.html?play=1', address: 'https://everytown.app.teenyapp.com/', colour: '#6f9a4f',
   picture: 'https://files.threepipe.org/p/gablecrown/v/0.3.57/examples/grammar-rts/items/pictures/share.jpg',
   about: 'Build a small town, look after its people, and shape the land around it. In the browser, on a phone too.',
 }), 200, { 'cache-control': 'no-cache' }))

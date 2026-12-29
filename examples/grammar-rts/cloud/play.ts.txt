@@ -2,7 +2,7 @@
 // the browser; this page may, so it keeps the game's settings and saves for it (storage.ts: HandedStore): all of them go in with the
 // frame's name, and each change comes back as a message. Nothing of the player ever stands in the address.
 const FILES = 'https://files.threepipe.org/p/gablecrown/'
-export interface Game {name: string, /** its page in a version */ page: string, address: string, picture: string, about: string, colour: string, /** a game that was here before: its name and where it is now */ moved?: [name: string, address: string]}
+export interface Game {name: string, /** the file that says its newest version */ newest?: string, /** its page in a version */ page: string, address: string, picture: string, about: string, colour: string, /** a game that was here before: its name and where it is now */ moved?: [name: string, address: string]}
 export const play = (g: Game) => `<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8">
@@ -35,7 +35,7 @@ addEventListener('message', e => {
     if (!frame || e.source !== frame.contentWindow || !Array.isArray(m) || typeof m[0] !== 'string') return
     try { if (typeof m[1] === 'string') localStorage.setItem(KEPT + m[0], m[1]); else localStorage.removeItem(KEPT + m[0]) } catch (x) { console.warn('there is no more room to keep', m[0], x) }
 })
-const latest = async () => (await (await fetch(FILES + 'items/latest.json?' + Date.now(), {cache: 'no-store'})).json()).version
+const latest = async () => (await (await fetch(FILES + 'items/${g.newest ?? 'latest.json'}?' + Date.now(), {cache: 'no-store'})).json()).version
 const open = v => {
     if (!/^[0-9]+([.][0-9]+){2}$/.test(v)) throw new Error('no version')
     const f = document.createElement('iframe')

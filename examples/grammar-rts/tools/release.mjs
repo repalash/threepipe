@@ -2,7 +2,7 @@
 // and that address to the Teeny App Store. Build and test first (npm run build:generators, build-examples, the tests).
 //   node examples/grammar-rts/tools/release.mjs 0.2.0 [--dry]              the copy, published
 //   (then play it at its address: live.mjs)
-//   node examples/grammar-rts/tools/release.mjs 0.2.0 --submit "What changed"   that address, to the store
+//   node examples/grammar-rts/tools/release.mjs 0.2.0 --submit "What changed"   that address, to the store's public stage (Everytown)
 // It needs the cloud key (npm run cloud:upload), the store's command line signed in (~/.teeny-app-store) and a commit.
 import {execFileSync} from 'node:child_process'
 import {cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs'
@@ -10,7 +10,7 @@ import {homedir, tmpdir} from 'node:os'
 import {dirname, join, relative, resolve} from 'node:path'
 import {parseArgs} from 'node:util'
 
-const {values: opt, positionals: [version]} = parseArgs({allowPositionals: true, options: {submit: {type: 'string'}, game: {type: 'string'}, dry: {type: 'boolean'}}})
+const {values: opt, positionals: [version]} = parseArgs({allowPositionals: true, options: {submit: {type: 'string'}, dry: {type: 'boolean'}}})
 if (!/^\d+\.\d+\.\d+$/.test(version ?? '') ) throw new Error('usage: release.mjs <x.y.z> [--dry | --submit "What changed"]')
 const root = resolve(import.meta.dirname, '../../..'), path = `p/gablecrown/v/${version}/`, url = 'https://files.threepipe.org/' + path
 const git = (...a) => execFileSync('git', ['-c', 'safe.directory=*', ...a], {cwd: root, encoding: 'utf8'}).trim()
@@ -19,9 +19,9 @@ if (git('status', '--porcelain', '--', 'examples/grammar-rts', 'generators')) th
 
 if (opt.submit) {
     if (!existsSync(join(tmpdir(), 'gablecrown', version, '.checked'))) throw new Error('play it first: node examples/grammar-rts/tools/live.mjs ' + version)
-    // (each game an app of its own: --game gablecrown is the original, else the new one)
-    const [app, name, page] = opt.game === 'gablecrown' ? ['gablecrown', 'Gablecrown', 'index.html'] : ['everytown', 'Everytown', 'items/index.html?play=1']
-    console.log(store('submit', url + 'examples/grammar-rts/' + page, '--app', app, '--name', name, '--version', version, '--notes', opt.submit, '--source', git('rev-parse', 'HEAD')))
+    console.log(store('submit', url + 'examples/grammar-rts/items/index.html?play=1', '--app', 'everytown', '--name', 'Everytown', '--version', version, '--notes', opt.submit, '--source', git('rev-parse', 'HEAD')))
+    // (always to everyone at once. Gablecrown is left as it is: no more releases of it from here)
+    console.log(store('move', 'everytown', '--to', 'public'))
     process.exit()
 }
 
@@ -100,6 +100,7 @@ for (const f of ['', 'board/', 'examples/grammar-rts/index.html', 'generators/di
 const now = join(tmpdir(), 'gablecrown', 'now')
 rmSync(now, {recursive: true, force: true})
 cpSync(join(game, 'tools/now'), now, {recursive: true})
-writeFileSync(join(now, 'latest.json'), JSON.stringify({version}))
+// (Everytown's own. latest.json is Gablecrown's: it stays at the version it is at, 0.3.63, whatever is released here)
+writeFileSync(join(now, 'everytown.json'), JSON.stringify({version}))
 execFileSync('npm', ['run', '-s', 'cloud:upload', '--', now + '/', 'p/gablecrown/items/'], {cwd: root, stdio: ['ignore', 'ignore', 'inherit']})
 console.log(`published. Play it: node examples/grammar-rts/tools/live.mjs ${version}`)

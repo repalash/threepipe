@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Everytown: what it is made of</title>
-<!-- One address for the newest version's item page (tools/release.mjs puts it at p/gablecrown/items/, with latest.json). The page
+<!-- One address for the newest version's item page (tools/release.mjs puts it at p/gablecrown/items/, with everytown.json). The page
      itself is in the frame; this address keeps its item, and goes over to a newer version when one is out. -->
 <style>
     /* (a long press on Safari marked the whole frame blue) */
@@ -23,7 +23,7 @@
     for (const type of ['gesturestart', 'gesturechange']) addEventListener(type, e => e.preventDefault(), {passive: false})
     const newer = document.getElementById('newer')
     let frame = null, shown = ''
-    const latest = async () => (await fetch(new URL('latest.json?' + Date.now(), location.href), {cache: 'no-store'})).json().then(j => j.version)
+    const latest = async () => (await fetch(new URL('everytown.json?' + Date.now(), location.href), {cache: 'no-store'})).json().then(j => j.version)
     // the page in the frame says what it shows: kept in this address, so that a refresh opens the same
     addEventListener('message', e => { if (e.source === frame?.contentWindow && /^[A-Za-z0-9_-]{32,64}$/.test(e.data?.gablecrownKey ?? '')) history.replaceState(null, '', location.pathname + location.search + '#savekey=' + e.data.gablecrownKey); if (e.source === frame?.contentWindow && asked !== 'play' && typeof e.data?.gablecrown === 'string') history.replaceState(null, '', location.pathname + '?' + e.data.gablecrown + location.hash) })
     const open = version => {
