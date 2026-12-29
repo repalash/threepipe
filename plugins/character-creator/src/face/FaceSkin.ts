@@ -45,12 +45,26 @@ export interface FaceSkinSettings {
     lips?: number
     /** Shadow of a shaved beard */
     shaved?: number
+    /** Depth of the fine wrinkles, 1 is normal. The large folds are part of the shape and go with the age */
+    wrinkles?: number
+    /** Size of the pores, 1 is normal. They are different ones for each `seed` */
+    poreSize?: number
     /** Oil on the nose, the forehead and the chin */
     oil?: number
     /** Another number, other places for all of these */
     seed?: number
 }
-export const FACE_SKIN_DEFAULTS: Required<FaceSkinSettings> = {melanin: 0, blood: 0.2, unevenness: 0.5, freckles: 0, moles: 4, spots: 0, blemishes: 0, clear: 0.3, lips: 0.2, shaved: 0, oil: 0.5, seed: 0}
+/** A picture of the skin of someone, laid out like the maps: from an image model, a photo that was unrolled, or painted */
+export interface FacePicture {
+    image: ImageBitmap | HTMLImageElement | HTMLCanvasElement
+    /** The face as one sees it, the forehead at the top (default), like the pictures of scripts/face-model/templates.py. false: like the maps of the model, upside down */
+    upright?: boolean
+    /** Share of it, 1 for only the picture */
+    amount?: number
+    /** Relief that is made from it: dark lines and points become deep. 0: keeps the pores of the maps */
+    relief?: number
+}
+export const FACE_SKIN_DEFAULTS: Required<FaceSkinSettings> = {melanin: 0, blood: 0.2, unevenness: 0.5, freckles: 0, moles: 4, spots: 0, blemishes: 0, clear: 0.3, lips: 0.2, shaved: 0, wrinkles: 1, poreSize: 1, oil: 0.5, seed: 0}
 
 const MOLES = 24
 type MapName = 'color' | 'normal' | 'detail' | 'narrow'
@@ -72,7 +86,7 @@ export class FaceSkin {
     private _uniforms = {
         tA: {value: null as Texture | null}, tB: {value: null as Texture | null}, age: {value: 0}, seed: {value: new Vector3()},
         tone: {value: new Vector4()}, marks: {value: new Vector4()}, more: {value: new Vector3()},
-        moles: {value: Array.from({length: MOLES}, () => new Vector4())}, places: {value: [] as Vector3[]}, eyes: {value: [] as Vector3[]}, mouth: {value: new Vector3()}, oil: {value: 0},
+        moles: {value: Array.from({length: MOLES}, () => new Vector4())}, places: {value: [] as Vector3[]}, eyes: {value: [] as Vector3[]}, mouth: {value: new Vector3()}, oil: {value: 0}, relief: {value: new Vector3(1, 1, 0.65)}, tOwn: {value: null as Texture | null}, own: {value: new Vector4()},
     }
 
     /** @param read gives a map: `skin24/color.avif` */
@@ -137,6 +151,30 @@ export class FaceSkin {
         return m
     }
 
+    /** Skin that someone brought, or null. {@link Face.setPicture} shows it */
+    setPicture(picture: FacePicture | null) {
+        const u = this._uniforms, old = u.tOwn.value
+        if (picture?.image !== old?.image) {
+            old?.dispose()
+            u.tOwn.value = null
+        }
+        if (!picture) {
+            u.own.value.set(0, 0, 0, 0)
+            return
+        }
+        if (!u.tOwn.value) {
+            const t = u.tOwn.value = new Texture(picture.image as any)
+            t.flipY = false
+            t.colorSpace = SRGBColorSpace
+            t.generateMipmaps = true
+            t.minFilter = LinearMipmapLinearFilter
+            t.magFilter = LinearFilter
+            t.anisotropy = 4
+            t.needsUpdate = true
+        }
+        u.own.value.set(picture.amount ?? 1, picture.relief ?? 1, picture.upright === false ? 0 : 1, 1 / Math.max(512, picture.image.width))
+    }
+
     /** Loads the maps for an age */
     async load(age: number): Promise<Texture[]> {
         const [a, b, t] = this._model.agesAround(age), names = Object.keys(SIZES) as MapName[]
@@ -178,6 +216,7 @@ export class FaceSkin {
         u.marks.value.set(s.freckles, s.spots, s.blemishes, s.clear)
         u.more.value.set(s.lips, s.shaved, 1)
         u.oil.value = s.oil
+        u.relief.value.set(s.wrinkles, s.poreSize, 0.65)
         this._setMoles(s.moles, s.seed)
         const jobs = await Promise.all((only ?? Object.keys(SIZES) as MapName[]).map(async name => ({name, a: await this._map(t < 1 ? a : b, name), b: await this._map(t > 0 ? b : a, name)})))
         const last = renderer.getRenderTarget(), face = renderer.getActiveCubeFace(), mip = renderer.getActiveMipmapLevel()
@@ -207,6 +246,7 @@ export class FaceSkin {
     dispose(disposeTarget: (t: WebGLRenderTarget) => void) {
         for (const m of this._maps.values()) m.then(t => t.dispose()).catch(() => { /* it was not loaded */ })
         for (const m of this._materials.values()) m.dispose()
+        this._uniforms.tOwn.value?.dispose()
         this._chart.geometry.dispose()
         this._quad.dispose()
         Object.values(this.targets).forEach(disposeTarget)

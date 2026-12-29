@@ -8,6 +8,9 @@ uniform vec3 seed;
 uniform vec4 tone; // melanin, blood, unevenness of melanin, unevenness of blood
 uniform vec4 marks; // freckles, spots of age, blemishes, evenness: how much of the marks of the maps is taken away
 uniform float oil;
+uniform vec3 relief; // depth of the wrinkles of the maps, size of the pores, share of pores that are made here
+uniform sampler2D tOwn; // a picture of the skin that someone brought
+uniform vec4 own; // how much of it, relief that is made from it, 1 for a picture with the face upright, size of a texel
 uniform vec3 more; // lips, shadow of a shaved beard, share of mirrored detail
 uniform vec4 moles[24]; // place, radius
 uniform vec3 places[7]; // nose, chin, forehead, cheeks, ears
@@ -54,6 +57,44 @@ float spots(const in vec3 p, const in float chance, const in float small, const 
     }
     return r;
 }
+// Cells in space that the skin cuts through: full in the middle, with narrow grooves between them. Where the map is stretched they are not.
+// This and `pits` are hucre3 and kulakGoz of src/doku/harita.wgsl in "nobody" by Ediz Ege Mercan (MIT, see NOTICE)
+float cells(const in vec3 p) {
+    vec3 i = floor(p), f = fract(p);
+    float d1 = 9., d2 = 9., id = 0.;
+    for (int k = 0; k < 27; k++) {
+        vec3 o = vec3(k % 3, k / 3 % 3, k / 9) - 1.;
+        vec4 g = hash43(i + o + 512.);
+        vec3 r = o + 0.08 + 0.84 * g.xyz - f;
+        float e = dot(r, r);
+        if (e < d1) { d2 = d1; d1 = e; id = g.w; } else d2 = min(d2, e);
+    }
+    return (0.35 + 0.65 * id) * (1. - exp(-4. * (sqrt(d2) - sqrt(d1)))) - 0.38;
+}
+// points in space, `apart` mm from each other: the farther from the skin one is, the smaller its pit
+float pits(const in vec3 place, const in float apart) {
+    vec3 p = place / apart, i = floor(p), f = fract(p);
+    float r = 0.;
+    for (int k = 0; k < 27; k++) {
+        vec3 o = vec3(k % 3, k / 3 % 3, k / 9) - 1.;
+        vec4 g = hash43(i + o + 512.);
+        r = max(r, 1. - smoothstep(0.1, 0.2 + 0.16 * g.w, length(o + g.xyz - f) * apart));
+    }
+    return r;
+}
+// height of the pores and of the fine net between them, mm. Larger on nose and cheeks, none on lips and lids
+float poreHeight(const in vec3 place) {
+    float nose = exp(-0.5 * pow(length(vPlace - places[0]) / 14., 2.)), cheeks = exp(-0.5 * pow(length(vPlace - places[3]) / 24., 2.)) + exp(-0.5 * pow(length(vPlace - places[4]) / 24., 2.));
+    float size = relief.y * (0.8 + 0.25 * cheeks + 0.1 * nose), here = (1. - vPlaces.x) * smoothstep(13., 24., min(length(vPlace - eyes[0]), length(vPlace - eyes[1])));
+    float much = 0.55 + 0.9 * smoothstep(-0.35, 0.4, noise(place / 7.));
+    return here * size * much * (0.055 * cells(place / (0.95 * size)) + 0.03 * cells(place / (0.55 * size) + 3.7) - 0.075 * (0.5 + 0.5 * cheeks + 0.6 * nose) * pits(place / size, 1.15));
+}
+vec3 ownColor(const in vec2 p, const in float l) { return textureLod(tOwn, own.z > 0.5 ? vec2(p.x, 1. - p.y) : p, l).rgb; }
+// dark places of the picture are deep: pores, creases. Only what is small, as the large ones are colour
+float ownHeight(const in vec2 p) {
+    const vec3 w = vec3(0.3, 0.5, 0.2); // moles and redness are in blue and red, relief is in all
+    return log(max(dot(ownColor(p, 0.), w), 0.02)) - log(max(dot(ownColor(p, 4.5), w), 0.02));
+}
 float near(const in vec3 a, const in float r) { float d = length(vPlace - a) / r; return exp(-0.5 * d * d); }
 // where the detail of the other side of the face can stand in: not where there is a shape that must fit
 float swapped() {
@@ -90,6 +131,7 @@ void main() {
     vec3 wide = mapsLod(vFaceUv, 7.5).rgb;
     c = mix(low, wide, 0.8 * marks.w * skin * smoothstep(16., 26., min(length(vPlace - eyes[0]), length(vPlace - eyes[1])))) * pow(detail, vec3(1. - 0.75 * marks.w * skin));
 
+    if (own.x > 0.) c = mix(c, ownColor(vFaceUv, 0.), own.x);
     vec3 p = vPlace + seed * 97.;
     float cheeks = near(places[3], 24.) + near(places[4], 24.), nose = near(places[0], 13.), ears = near(places[5], 30.) + near(places[6], 30.);
     // melanin: the tone, soft patches, more on the forehead and around the eyes and the mouth
@@ -121,7 +163,20 @@ void main() {
         vec2 mine = mapsLod(vFaceUv, 4.).xy * 2. - 1., its = (maps(other).xy - mapsLod(other, 4.).xy) * 2. * vec2(-1., 1.);
         n.xy = mix(n.xy, mine + its, s);
     }
+    // the pores of the maps are those of one man: here most of them are other ones
+    vec2 fold = mapsLod(vFaceUv, 3.2).xy * 2. - 1.;
+    float mine = relief.z * (1. - vPlaces.x) * smoothstep(13., 24., min(length(vPlace - eyes[0]), length(vPlace - eyes[1])));
+    n.xy = relief.x * (fold + (n.xy - fold) * (1. - mine));
+    float pores = poreHeight(vPlace + seed * 97.);
+    if (own.x > 0.) {
+        float e = own.w;
+        vec2 slope = vec2(ownHeight(vFaceUv + vec2(e, 0.)) - ownHeight(vFaceUv - vec2(e, 0.)), ownHeight(vFaceUv + vec2(0., e)) - ownHeight(vFaceUv - vec2(0., e)));
+        // folds stay, the pores of the maps make room
+        n.xy = mix(n.xy, mapsLod(vFaceUv, 3.5).xy * 2. - 1., 0.8 * own.x * min(own.y, 1.));
+        n.xy -= clamp(0.55 * own.y * own.x * slope, -0.5, 0.5);
+    }
     mole(height);
+    height += pores * relief.z * (1. - 0.8 * own.x * min(own.y, 1.));
     vec2 px = vec2(length(dFdx(vPlace)), length(dFdy(vPlace)));
     n.xy -= vec2(dFdx(height), dFdy(height)) / max(px, vec2(1e-3)) * 0.8;
     #endif

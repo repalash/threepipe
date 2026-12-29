@@ -1,4 +1,4 @@
-import {MathUtils} from 'threepipe'
+import {makePull, type Pull, type PullPlace} from '../pull'
 
 /** `head.json` */
 export interface HeadCageInfo {
@@ -13,16 +13,6 @@ export interface HeadCageInfo {
     expressions: string[]
     expressionScale: number[]
 }
-
-/** The numbers of a person when one place of the face is moved by x, y, z. See {@link HeadCage.pull} */
-export type Pull = (x: number, y: number, z: number) => Float32Array
-
-/** Lengths in mm that say what a pull is: how exactly it follows the hand, and how much the rest of the face may move */
-const FOLLOW = 0.25, REST = 1.1
-/** Around the place all may move, from here on it should stay (mm) */
-const NEAR = 16, FAR = 60
-/** People differ from the average by about 1. A pull does not go beyond this, where faces stop to look human */
-const MOST = 1.75
 
 /**
  * The head model that others are made from: a coarse mesh of quads, the numbers that turn it into different people (modes, which
@@ -124,77 +114,13 @@ export class HeadCage {
      * @param symmetric the other side of the face goes along
      */
     pull(modes: ArrayLike<number>, place: [number, number][], symmetric = true): Pull {
-        const n = this.modes, now = this.shape(modes), at = [0, 0, 0], start = Float32Array.from(modes)
-        for (const [p, w] of place) for (let c = 0; c < 3; c++) at[c] += 1000 * w * now[3 * p + c]
-        const other = place.map(([p, w]) => [this.mirror[p], w] as [number, number]), there = [0, 0, 0]
-        for (const [p, w] of other) for (let c = 0; c < 3; c++) there[c] += 1000 * w * now[3 * p + c]
-        // on the middle line both are the same place
-        const two = symmetric && Math.hypot(at[0] - there[0], at[1] - there[1], at[2] - there[2]) > 4
-        const middle = symmetric && !two
-        // least squares: numbers near those of now, and the rest of the face where it is
-        const A = new Float64Array(n * n), J = this._moves(place), step = 23
-        for (let k = 0; k < n; k++) A[k * n + k] = 1
-        const samples: Float64Array[] = []
-        for (let p = 0; p < this.info.points; p += step) {
-            const d = Math.min(...(two ? [at, there] : [at]).map(q => Math.hypot(1000 * now[3 * p] - q[0], 1000 * now[3 * p + 1] - q[1], 1000 * now[3 * p + 2] - q[2])))
-            const w = MathUtils.smoothstep(d, NEAR, FAR)
-            if (w > 0) samples.push(this._moves([[p, Math.sqrt(w)]]))
+        const now = this.shape(modes), spot = (list: [number, number][]) => {
+            const p = [0, 0, 0]
+            for (const [v, w] of list) for (let c = 0; c < 3; c++) p[c] += 1000 * w * now[3 * v + c]
+            return p
         }
-        const much = 3 * n / 4 / (REST * REST * Math.max(1, samples.length))
-        for (const s of samples) {
-            for (let c = 0; c < 3; c++) {
-                for (let i = 0; i < n; i++) {
-                    const v = much * s[c * n + i]
-                    if (v) for (let j = 0; j <= i; j++) A[i * n + j] += v * s[c * n + j]
-                }
-            }
-        }
-        const L = cholesky(A, n), rows: Float64Array[] = [0, 1, 2].map(c => J.slice(c * n, c * n + n))
-        if (two) {
-            const K = this._moves(other)
-            for (let c = 0; c < 3; c++) rows.push(K.slice(c * n, c * n + n))
-        }
-        // how the numbers follow the hand: the same for the whole pull
-        const r = rows.length, back = rows.map(j => solve(L, n, j)), S = new Float64Array(r * r)
-        for (let i = 0; i < r; i++) for (let j = 0; j < r; j++) S[i * r + j] = rows[i].reduce((s, v, k) => s + v * back[j][k], 0) + (i === j ? FOLLOW * FOLLOW : 0)
-        const LS = cholesky(S, r), most = Math.max(MOST, HeadCage.Unusual(modes))
-        return (x, y, z) => {
-            const d = two ? [x, y, z, -x, y, z] : [middle ? 0 : x, y, z], y0 = solve(LS, r, Float64Array.from(d, v => 1000 * v)), move = new Float32Array(n)
-            for (let i = 0; i < r; i++) for (let k = 0; k < n; k++) move[k] += y0[i] * back[i][k]
-            const to = (t: number) => start.map((v, k) => v + t * move[k])
-            if (HeadCage.Unusual(to(1)) <= most) return to(1)
-            let low = 0, high = 1
-            for (let i = 0; i < 12; i++) {
-                const t = (low + high) / 2
-                if (HeadCage.Unusual(to(t)) <= most) low = t
-                else high = t
-            }
-            return to(low)
-        }
+        const other = place.map(([p, w]) => [this.mirror[p], w] as [number, number]), rest: PullPlace[] = []
+        for (let p = 0; p < this.info.points; p += 23) rest.push({at: [1000 * now[3 * p], 1000 * now[3 * p + 1], 1000 * now[3 * p + 2]], moves: () => this._moves([[p, 1]])})
+        return makePull(modes, {at: spot(place), moves: () => this._moves(place)}, symmetric ? {at: spot(other), moves: () => this._moves(other)} : undefined, rest)
     }
-}
-
-/** The lower triangle L of A = L Lᵀ, from the lower triangle of A */
-function cholesky(A: Float64Array, n: number) {
-    const L = new Float64Array(n * n)
-    for (let i = 0; i < n; i++) {
-        for (let j = 0; j <= i; j++) {
-            let s = A[i * n + j]
-            for (let k = 0; k < j; k++) s -= L[i * n + k] * L[j * n + k]
-            L[i * n + j] = i === j ? Math.sqrt(Math.max(s, 1e-12)) : s / L[j * n + j]
-        }
-    }
-    return L
-}
-function solve(L: Float64Array, n: number, b: ArrayLike<number>) {
-    const x = Float64Array.from(b)
-    for (let i = 0; i < n; i++) {
-        for (let k = 0; k < i; k++) x[i] -= L[i * n + k] * x[k]
-        x[i] /= L[i * n + i]
-    }
-    for (let i = n - 1; i >= 0; i--) {
-        for (let k = i + 1; k < n; k++) x[i] -= L[k * n + i] * x[k]
-        x[i] /= L[i * n + i]
-    }
-    return x
 }

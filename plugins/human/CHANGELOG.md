@@ -21,6 +21,7 @@ All notable changes to this plugin will be documented in this file.
 - `HairPlugin`: `tufts` and `underColor`. Strands that grow together catch the light together, with dark gaps between them, and light from the skin warms the roots. `growHair({tufts})` and `gatherTufts()` let short hair lean together
 - `EyePlugin`: `catchlight`, the strength of the lights that the wet eye mirrors
 - `growHair({edge})`: hair begins with short and fine strands where only few grow, like at a hairline
+- `createScleraMap()`: the white of an eye with veins that grow from a seed, and `sclera` in the settings of an eye, so that a file has only its numbers
 - `EyePlugin`: `lids` in the settings of an eye, from `eyeLids()`: where the lids of a head touch it. They throw a soft shadow, the white is pink beside them, the lower one has a wet line, and lashes cut into what the eye mirrors
 - `HairPlugin`: `fade`, for hair so fine that one sees it only from near
 - Textures in the settings of skin and eyes are images of the glTF file, not text in its JSON

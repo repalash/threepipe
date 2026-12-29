@@ -146,6 +146,24 @@ describe('FaceModel', () => {
     })
 })
 
+describe('FaceModel.pull', () => {
+    it('moves a vertex to where the hand is, and both sides alike', async() => {
+        const {model, rest} = await ball(), side = Array.from({length: model.count}, (_, i) => i).reduce((a, b) => rest[3 * b] > rest[3 * a] ? b : a)
+        const pull = model.pull([0, 0], side), modes = pull(0.004, 0, 0), {position} = await model.shape(modes)
+        expect(position[3 * side] - rest[3 * side]).toBeCloseTo(0.004, 3)
+        // only the number that makes it wider
+        expect(Math.abs(modes[1])).toBeLessThan(0.05)
+        expect(widest(position, 0) - 0.1).toBeCloseTo(0.004, 3)
+    })
+    it('goes on along the limit, and does not get stuck there', async() => {
+        const {model, rest} = await ball(), top = Array.from({length: model.count}, (_, i) => i).reduce((a, b) => rest[3 * b + 1] > rest[3 * a + 1] ? b : a)
+        // as wide as a person may be: 1.75 on average over two numbers
+        const wide = [2.47, 0], to = model.pull(wide, top)(0, 0.008, 0)
+        expect(FaceModel.Unusual(to)).toBeLessThan(1.76)
+        expect(to[1]).toBeGreaterThan(0.5)
+    })
+})
+
 describe('randomFace', () => {
     it('gives the same person for the same seed and keeps what is known', () => {
         expect(randomFace(5)).toEqual(randomFace(5))

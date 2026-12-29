@@ -1,6 +1,7 @@
 import {BufferAttribute, BufferGeometry2, MathUtils, type Ray, Vector3} from 'threepipe'
 import {seededRandom, gaussian} from '@threepipe/plugin-human'
-import {HeadCage, type Pull} from './HeadCage'
+import {HeadCage} from './HeadCage'
+import type {Pull} from '../pull'
 import {applyStencils, type QuadMesh, type Stencils, subdivide} from './subdivide'
 import {FACE_LINES, type FaceLines, lineHeights} from './wrinkles'
 

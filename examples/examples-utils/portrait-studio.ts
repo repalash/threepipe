@@ -99,7 +99,7 @@ export function portraitStudio(viewer: ThreeViewer, lens: PortraitCameraPlugin, 
     const slider = (label: string, name: keyof typeof state, min: number, max: number) => ({type: 'slider', label, bounds: [min, max], property: [state, name], onChange: setLights})
     const lensSlider = (label: string, name: 'aperture' | 'exposure' | 'contrast' | 'grain', min: number, max: number) => ({type: 'slider', label, bounds: [min, max], property: [lens, name]})
     return {
-        view,
+        view, state, setLights,
         /** Sharp at the nearer one of these */
         focusOn(eyes: () => {getWorldPosition(v: Vector3): Vector3}[] | undefined) {
             const v = new Vector3(), way = new Vector3()

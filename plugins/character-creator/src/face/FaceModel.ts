@@ -1,4 +1,5 @@
 import {DataUtils, MathUtils} from 'threepipe'
+import {makePull, type Pull, type PullPlace} from '../pull'
 import {gaussian, seededRandom} from '@threepipe/plugin-human'
 
 interface Quantized {min: number[], size: number[]}
@@ -214,6 +215,58 @@ export class FaceModel {
     static Blend(people: ArrayLike<number>[], shares: number[] = people.map(() => 1)): Float32Array {
         const sum = shares.reduce((a, b) => a + b, 0)
         return Float32Array.from({length: people[0].length}, (_, i) => people.reduce((s, p, k) => s + p[i] * shares[k] / sum, 0))
+    }
+
+    /** The vertex at the other side of the face */
+    private _across(v: number): number {
+        const b = this._base, x = -b[3 * v], y = b[3 * v + 1], z = b[3 * v + 2]
+        let best = v, near = Infinity
+        for (const o of this._own) {
+            const d = (b[3 * o] - x) ** 2 + (b[3 * o + 1] - y) ** 2 + (b[3 * o + 2] - z) ** 2
+            if (d < near) {
+                near = d
+                best = o
+            }
+        }
+        return best
+    }
+
+    /** How a vertex moves with each number of a person, mm: three rows */
+    private _movesOf(own: number): Float64Array {
+        const {count: n, vertices, scale} = this.info.modes, K = this.info.neighbours, out = new Float64Array(3 * n), {index, weight} = this._move, f = 1000 * this._fade[this._own[own]] / 255 / 65535 / 127
+        for (let k = K * own; k < K * own + K; k++) {
+            const w = weight[k] * f, j = 3 * index[k]
+            if (w) for (let m = 0; m < n; m++) for (let c = 0; c < 3; c++) out[c * n + m] += w * scale[m] * this._modes[3 * vertices * m + j + c]
+        }
+        return out
+    }
+
+    /**
+     * Takes hold of a vertex of the face, and finds the most likely person that has it somewhere else: `modes` for a recipe.
+     * @param modes the person of now, from {@link identity}
+     * @param vertex number of a vertex, like from a raycast
+     * @param symmetric both sides of the face move
+     */
+    pull(modes: ArrayLike<number>, vertex: number, symmetric = true): Pull {
+        const low = this._field(modes), b = this._base, d = [0, 0, 0]
+        // unique vertices come in order
+        const find = (v: number) => {
+            let a = 0, z = this._own.length - 1
+            while (a < z) {
+                const m = a + z >> 1
+                if (this._own[m] < v) a = m + 1
+                else z = m
+            }
+            return a
+        }
+        const place = (own: number): PullPlace => {
+            const v = this._own[own], f = this._fade[v] / 255
+            this._at(low, this._move, own, d, 0)
+            return {at: d.map((m, k) => 1000 * (b[3 * v + k] + f * m)), moves: () => this._movesOf(own)}
+        }
+        const own = find(this.unique[vertex]), rest: PullPlace[] = []
+        for (let i = 0; i < this._own.length; i += 401) if (this._fade[this._own[i]] > 250) rest.push(place(i))
+        return makePull(modes, place(own), symmetric ? place(find(this._across(this._own[own]))) : undefined, rest)
     }
 
     /** What a person's numbers do to the vertices of the model */

@@ -56,9 +56,9 @@ What goes into a recipe. All of it is optional:
 | `shape` | Named sliders, like `{noseWidth: 1.5, jawWidth: -1}`. 1 is how much people differ in it. `model.sliders` lists them |
 | `modes` | The numbers of a person, in place of a seed: from `face.modes`, `FaceModel.Blend([a, b])` or a fit |
 | `neck` | Width, 0 slim to 1 |
-| `skin` | `melanin`, `blood`, `unevenness`, `freckles`, `moles`, `spots`, `blemishes`, `clear`, `lips`, `shaved`, `oil` (nose, forehead, chin), `shine`, `pores`, `scatter`, and a `seed` for the places |
-| `eyes` | `color`, `pupil`, `open` |
-| `hair`, `beard` | `amount`, `length` and `sides` (mm), `curls`, `color`, `grey`, `comb`, `volume`, `shine`, `style` (`full`, `goatee`, `curtain`) |
+| `skin` | `melanin`, `blood`, `unevenness`, `freckles`, `moles`, `spots`, `blemishes`, `clear`, `lips`, `shaved`, `poreSize`, `wrinkles`, `oil` (nose, forehead, chin), `shine`, `pores`, `scatter`, and a `seed` for the places |
+| `eyes` | `color`, `pupil`, `open`, `veins`, `yellow` (the white), `lashes` (`amount`, `length`, `curl`) |
+| `hair`, `beard` | `amount`, `length` and `sides` (mm), `curls`, `color`, `grey`, `comb`, `volume`, `line`, `temples`, `crown` (where it goes back), `shine`, `style` (`full`, `goatee`, `curtain`) |
 | `fuzz` | The fine fair hair all over a face, 1 is normal. It is drawn only from near |
 | `brows` | `amount`, `width` (0.6 narrow, 1.5 bushy), `length` (mm), `color` |
 
@@ -68,6 +68,8 @@ What goes into a recipe. All of it is optional:
 - **The next person:** `face.prepare(recipe)` works a person out ahead, a few ms at a time while the page goes on. `face.set()` with the same recipe then only has to show them. The [Face Maker](https://threepipe.org/examples/#face-maker/) does it for its button "New person".
 - **Save:** the recipe is JSON. `face.baked(o => viewer.export(o, {exportExt: 'glb'}))` gives a GLB with everything: maps, strands of hair, eyes and expressions. [@threepipe/plugin-character](./plugin-character) loads it.
 - **Phones:** `Face.Create(model, renderer, recipe, {scale: 0.5, strands: 0.5})` uses about a third of the memory: smaller maps of the skin, and half as many hairs that are wider. Safari on an iPhone reloads a page that needs more than about 1 GB, without an error. Make the shadows and the light in the skin smaller too (`AreaLightShadowPlugin.size = 2048`, `SkinPlugin.mapSize = 512`), and do not `prepare()` a second person. The examples do this in `portrait-studio.ts`; `?quality=phone` shows it on a computer.
+- **Your own skin:** `face.setPicture({image})` puts a picture on the face, and makes fine relief from it. It must be laid out like the templates that `scripts/face-model/templates.py` makes ([pictures and a guide](https://files.threepipe.org/p/face-assets/index.html)): give one to an image model and ask for another skin. `amount` mixes it with the skin of the recipe, `relief: 0` keeps the pores that were there.
+- **Pull at a face:** `model.pull(face.modes, vertex)` gives a function of x, y, z (m): the numbers of the most likely person that has this vertex moved so far. Set them as `modes` of the recipe.
 - **Without graphics:** `FaceModel` works in Node.js too: `model.shape(model.identity({seed: 7}), 40)` gives the vertices.
 
 ### From a scan

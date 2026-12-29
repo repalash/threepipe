@@ -17,12 +17,12 @@ import {
     type WebGLRenderTarget,
 } from 'threepipe'
 import {
-    createHairGeometrySteps, createIrisMapsSteps, eyeLids, EyePlugin, growHairSteps, HairPlugin, type HairSettings, type HairStrands,
-    IRIS_COLORS, type IrisMaps, type IrisOptions, Pace, SkinPlugin, type Steps,
+    createHairGeometrySteps, createIrisMapsSteps, createScleraMapSteps, eyeLids, EyePlugin, growHairSteps, HairPlugin, type HairSettings, type HairStrands,
+    IRIS_COLORS, type IrisMaps, type IrisOptions, Pace, type ScleraOptions, seededRandom, SkinPlugin, type Steps,
 } from '@threepipe/plugin-human'
 import {type CharacterExpression, type CharacterInfo, CharacterRig} from '@threepipe/plugin-character'
 import {type FaceIdentity, FaceModel, smoothNormals} from './FaceModel'
-import {FaceSkin, type FaceSkinSettings} from './FaceSkin'
+import {FaceSkin, type FaceSkinSettings, type FacePicture} from './FaceSkin'
 
 /** Eumelanin (0.2 blond, 1.3 brown, 6 black) and pheomelanin (red) */
 export type HairPigment = [number, number]
@@ -49,6 +49,12 @@ export interface FaceRecipe extends FaceIdentity {
         pupil?: number
         /** How far the lids are open, 1 is normal */
         open?: number
+        /** How red the veins in the white are: 0 none, 1 normal, 3 bloodshot */
+        veins?: number
+        /** How yellow the white is, 0 to 1 */
+        yellow?: number
+        /** `amount` 1 is normal, up to 3. `length` 1 is normal. `curl` 0 to 1 */
+        lashes?: {amount?: number, length?: number, curl?: number}
     }
     hair?: {
         /** 0: bald, 1: normal */
@@ -57,6 +63,12 @@ export interface FaceRecipe extends FaceIdentity {
         length?: number
         /** mm, at the sides and the back of the neck, when it is cut shorter there */
         sides?: number
+        /** How far the hairline has gone back in the middle, 0 to 1 */
+        line?: number
+        /** The same at the temples, 0 to 1 */
+        temples?: number
+        /** Size of the bald spot at the crown, 0 to 1 */
+        crown?: number
         /** 0: straight, 1: coils */
         curls?: number
         color?: HairColor
@@ -82,7 +94,6 @@ interface Data {
     masks: Record<'lips' | 'scalp' | 'beard' | 'goatee', Uint8Array>
     strands: {points: Float32Array, counts: Uint8Array, radius: Float32Array, taper: Float32Array, triangles: Uint32Array, kind: Uint8Array}
     shirt: Float32Array
-    scleras: Texture[]
     morphs: Float32Array[]
 }
 const data = new WeakMap<FaceModel, Promise<Data>>()
@@ -104,16 +115,10 @@ function expressions(lids: number): CharacterExpression[] {
 
 async function readData(model: FaceModel): Promise<Data> {
     const {read, info} = model, bytes = async(n: string) => new Uint8Array(await read(n + '.bin'))
-    const image = async(name: string) => {
-        const t = new Texture(await createImageBitmap(new Blob([await read(name)], {type: 'image/avif'}), {premultiplyAlpha: 'none', colorSpaceConversion: 'none'}) as any)
-        t.flipY = false
-        t.needsUpdate = true
-        return t
-    }
-    const [uv, neck, thickness, lips, scalp, beard, goatee, points, counts, radius, taper, triangles, kind, shirt, L, R, ...morphs] = await Promise.all([
+    const [uv, neck, thickness, lips, scalp, beard, goatee, points, counts, radius, taper, triangles, kind, shirt, ...morphs] = await Promise.all([
         read('uv.bin'), bytes('neck'), read('thickness.bin'), bytes('lips'), bytes('scalp'), bytes('beard'), bytes('goatee'),
         read('hair_points.bin'), bytes('hair_count'), read('hair_radius.bin'), bytes('hair_taper'), read('hair_triangle.bin'), bytes('hair_kind'), read('shirt.bin'),
-        image('sclera_L.avif'), image('sclera_R.avif'), ...MORPHS.slice(0, 3).map(async m => model.movement('morph_' + m)),
+        ...MORPHS.slice(0, 3).map(async m => model.movement('morph_' + m)),
     ] as const)
     return {
         uv: new BufferAttribute(new Uint16Array(uv), 2, true), neck, thickness: new Uint16Array(thickness), masks: {lips, scalp, beard, goatee},
@@ -121,7 +126,7 @@ async function readData(model: FaceModel): Promise<Data> {
             points: FaceModel.Unpack(points, info.hair_points), counts, radius: Float32Array.from(new Uint16Array(radius), v => v * 1e-8),
             taper: Float32Array.from(taper, v => v / 255), triangles: new Uint32Array(triangles), kind,
         },
-        shirt: FaceModel.Unpack(shirt, info.shirt), scleras: [L, R], morphs: morphs as Float32Array[],
+        shirt: FaceModel.Unpack(shirt, info.shirt), morphs: morphs as Float32Array[],
     }
 }
 
@@ -170,21 +175,37 @@ const textOf = (v: unknown): string => JSON.stringify(v, (_, o) => o && typeof o
 /** All that is drawn as strands. Fuzz: the fine hair of the face */
 const STRANDS = ['hair', 'brows', 'beard', 'fuzz'] as const
 /** What each part of a person is made from: it is made again only when this changes */
+/** How much hair is left where it goes back: from the front, at the temples, and around the crown */
+function hairline(line: number, temples: number, crown: number) {
+    const {smoothstep, lerp} = MathUtils
+    // thin at the edge: hair is so dense that a third of it still looks like all of it
+    return (p: Vector3) => {
+        // the way over the head from front to back, in degrees: the hair of the model begins at about 28, the top is at 85
+        const over = Math.atan2(p.y - 0.04, p.z + 0.01) * 180 / Math.PI, side = Math.abs(p.x), wave = 2.5 * Math.sin(170 * p.x + 1) + 1.5 * Math.sin(410 * p.x) + 2 * Math.sin(260 * p.z + 90 * p.x)
+        const from = 22 + 56 * line + 44 * temples * Math.exp(-0.5 * ((side - 0.045) / 0.019) ** 2) + wave
+        const front = p.z > -0.09 ? lerp(smoothstep(over, from - 9, from + 15) ** 2.6, 1, smoothstep(side, 0.059, 0.074)) : 1
+        const r = 0.062 * crown * (1 + 0.1 * Math.sin(5 * Math.atan2(p.x, p.z + 0.05))), d = Math.hypot(p.x, p.y - 0.112, p.z + 0.052)
+        return front * (crown ? lerp(1, smoothstep(d, 0.35 * r, 1.35 * r) ** 2.2, Math.min(1, 1.6 * crown)) : 1)
+    }
+}
 const inputs = {
     shape: (r: FaceRecipe) => [r.neck, r.seed, r.feminine, r.ancestry, r.variety, r.shape, r.modes, r.age ?? 30],
     iris: (r: FaceRecipe) => [r.eyes?.color ?? 'brown'],
+    sclera: (r: FaceRecipe) => [r.eyes?.veins, r.eyes?.yellow, r.seed],
     hair: (r: FaceRecipe) => [r.hair, r.seed],
-    brows: (r: FaceRecipe) => [r.brows, r.hair?.color, r.hair?.grey, r.hair?.shine, r.seed],
+    brows: (r: FaceRecipe) => [r.brows, r.eyes?.lashes, r.hair?.color, r.hair?.grey, r.hair?.shine, r.seed],
     beard: (r: FaceRecipe) => [r.beard, r.hair?.color, r.hair?.grey, r.hair?.shine, r.seed],
     fuzz: (r: FaceRecipe) => [r.fuzz, r.hair?.color, r.seed],
 }
 const irisOf = ({eyes}: FaceRecipe): IrisOptions => typeof eyes?.color === 'object' ? eyes.color : IRIS_COLORS[eyes?.color ?? 'brown']
-interface Made extends Record<typeof STRANDS[number], Mesh2 | undefined> {shape: FaceForm, iris: IrisMaps}
+/** For the eyes of {@link Face.eyes}, each with its own veins */
+const scleraOf = ({eyes, seed = 0}: FaceRecipe, size = 1024): ScleraOptions[] => [0, 1].map(i => ({size, veins: eyes?.veins ?? 1, yellow: eyes?.yellow ?? 0.15, seed: 2 * seed + i + 1, nose: i ? 1 : -1}))
+interface Made extends Record<typeof STRANDS[number], Mesh2 | undefined> {shape: FaceForm, iris: IrisMaps, sclera: Texture[]}
 /** A head with all that its expressions need */
 interface FaceForm {position: Float32Array, normal: Float32Array, eyes: [number[], number[]], lids?: Float32Array[], normals?: Float32Array[]}
 /** The next person, worked out ahead */
 interface Ahead {pace: Pace, surface: Float32Array | null, parts: {[K in keyof Made]?: {key: string, value: Promise<Made[K]>}}, stopped?: boolean}
-type Part = 'shape' | 'skin' | 'iris' | 'eyes' | typeof STRANDS[number]
+type Part = 'shape' | 'skin' | 'iris' | 'sclera' | 'eyes' | typeof STRANDS[number]
 
 /**
  * A person, from a {@link FaceModel} and a recipe. {@link object} goes into the scene. It needs {@link SkinPlugin},
@@ -222,8 +243,10 @@ export class Face {
     /** The head at rest with its masks, where hair grows */
     private _rest = new BufferGeometry2()
     private _queue: Promise<unknown> = Promise.resolve()
+    private _scleraSize: number
 
     private constructor(readonly model: FaceModel, private _data: Data, private _renderer: IWebGLRenderer | WebGLRenderer, scale: number, private _strandShare: number) {
+        this._scleraSize = scale < 1 ? 512 : 1024
         const {info, count, index, unique, rest} = model, d = _data, g = new BufferGeometry2(), normal = smoothNormals(rest, index, unique)
         g.setAttribute('position', new BufferAttribute(Float32Array.from(rest), 3))
         g.setAttribute('normal', new BufferAttribute(Float32Array.from(normal), 3))
@@ -264,8 +287,8 @@ export class Face {
         this.head.morphTargetDictionary = Object.fromEntries(MORPHS.map((n, i) => [n, i]))
         this.head.castShadow = this.head.receiveShadow = true
 
-        this.eyes = d.scleras.map(scleraMap => {
-            const eye = EyePlugin.CreateEye(info.eyeRadius, {scleraMap: scleraMap as any, scleraColor: '#c2aa9c', limbus: 0.7, limbusWidth: 1, relief: 0.75})
+        this.eyes = [0, 1].map(() => {
+            const eye = EyePlugin.CreateEye(info.eyeRadius, {scleraColor: '#c2aa9c', limbus: 0.7, limbusWidth: 1, relief: 0.75})
             eye.castShadow = false // it lies behind the lids: then a glance does not draw all shadows again
             return eye
         })
@@ -303,6 +326,14 @@ export class Face {
 
     /** The recipe as it is now */
     get recipe(): FaceRecipe { return structuredClone(this._recipe) }
+
+    /** Puts a picture of a skin on the face, or takes it off again (null). It is not part of the recipe, and a saved GLB has it */
+    async setPicture(picture: FacePicture | null) {
+        await this._queue
+        this.skin.setPicture(picture)
+        delete this._done.skin
+        return this.set(this._recipe)
+    }
 
     /** The numbers of this person, to blend it with others */
     get modes() { return this.model.identity(this._recipe) }
@@ -383,6 +414,11 @@ export class Face {
                 const color = r.eyes?.color ?? 'brown'
                 return typeof color === 'string' ? irises[color] ??= await pace.run(createIrisMapsSteps(irisOf(r))) : pace.run(createIrisMapsSteps(color))
             },
+            sclera: async() => {
+                const out: Texture[] = []
+                for (const o of scleraOf(r, this._scleraSize)) out.push(await pace.run(createScleraMapSteps(o)))
+                return out
+            },
             hair: async() => pace.run(this._growHair(r)), brows: async() => pace.run(this._makeBrows(r)), beard: async() => pace.run(this._growBeard(r)), fuzz: async() => pace.run(this._growFuzz(r)),
         }
         return make[part]()
@@ -407,6 +443,7 @@ export class Face {
         if (!quick) for (const part of strands) if (changed(part, key(part))) hair.push({part, mesh: await this._part(part, key(part), r)})
         const old = this._iris
         if (changed('iris', key('iris'))) this._iris = await this._part('iris', key('iris'), r)
+        const sclera = !quick && changed('sclera', key('sclera')) ? await this._part('sclera', key('sclera'), r) : undefined
         const skinChanged = !quick && changed('skin', textOf([skin, skinAge]))
         if (skinChanged) await this.skin.load(skinAge)
         const lids = 0.3 * (1 - (r.eyes?.open ?? 1))
@@ -442,6 +479,14 @@ export class Face {
             }
         }
         if (old !== this._iris) Face._disposeIris(old)
+        if (sclera) {
+            this.eyes.forEach((e, i) => {
+                const eye = (e.material as any).userData._eye
+                eye.scleraMap?.dispose()
+                Object.assign(eye, {scleraMap: sclera[i], sclera: scleraOf(r, this._scleraSize)[i]})
+                ;(e.material as any).setDirty()
+            })
+        }
         for (const {part, mesh} of hair) this._setHair(part, mesh)
     }
 
@@ -522,13 +567,13 @@ export class Face {
     }
 
     private *_growHair({hair: h = {}, seed = 0}: FaceRecipe): Steps<Mesh2 | undefined> {
-        const {amount = 1, length = 12, sides = length, curls = 0.1, color, grey = 0, comb = 'none', volume = 0.5, shine = 1} = h
+        const {amount = 1, length = 12, sides = length, curls = 0.1, color, grey = 0, comb = 'none', volume = 0.5, shine = 1, line = 0, temples = 0, crown = 0} = h
         if (amount <= 0) return undefined
         const long = length > 80, lies = length > 30, mm = 1e-3, way = new Vector3(), lay = MathUtils.clamp(length / 14, 0, 2.6), waves = long ? 3 + length / 40 : 1 + length / 13
         // the way it is combed: from a parting to the sides, or all to one side
         const part = comb === 'left' ? 0.032 : comb === 'right' ? -0.032 : 0, down = new Vector3(0, -1, 0)
         return yield *this._strands(growHairSteps(this._rest as any, {
-            count: Math.round((long ? 480000 : MathUtils.lerp(460000, 340000, Math.min(1, length / 40))) * amount * this._strandShare), mask: 'scalp', seed: seed + 1,
+            count: Math.round((long ? 480000 : MathUtils.lerp(460000, 340000, Math.min(1, length / 40))) * amount * this._strandShare), mask: 'scalp', where: line || temples || crown ? hairline(line, temples, crown) : undefined, seed: seed + 1,
             // shorter from the height of the brows down
             length: sides < length ? (p: Vector3) => mm * MathUtils.lerp(sides, length, MathUtils.smoothstep(p.y, 0.03, 0.085)) : length * mm,
             lengthVariation: long ? 0.16 : 0.3, radius: (long ? 3.8e-5 : 4.2e-5) / this._strandShare ** 0.8, points: long ? 26 : lies ? 16 : Math.max(length > 25 ? 12 : 7, Math.ceil(6 * waves * Math.min(1, 2 * curls)) + 1), edge: 0.35,
@@ -606,7 +651,8 @@ export class Face {
             return MathUtils.lerp(even[k], even[k + 1], v - k)
         }}
     }
-    private *_makeBrows({brows: b = {}, hair, seed = 0}: FaceRecipe): Steps<Mesh2 | undefined> {
+    private *_makeBrows(r: FaceRecipe): Steps<Mesh2 | undefined> {
+        const {brows: b = {}, hair, seed = 0} = r
         const {amount = 1, width = 1, length = 8, color = hair?.color} = b, s = this._data.strands, [eu, pheo] = pigmentOf(color), arch = this._arch()
         const along = (p: Vector3) => (Math.abs(p.x) - arch.from) / (arch.to - arch.from)
         // broad at the nose, narrow at the tail
@@ -632,15 +678,23 @@ export class Face {
             pigment: [Math.max(eu * 1.2, 0.8), Math.max(pheo, eu < 0.7 ? 0.25 : 0)], grey: 0.7 * (hair?.grey ?? 0),
         }) : undefined
         // the lashes are those of the model
-        const keep: number[] = [], points: number[] = [], taper: number[] = []
+        const keep: number[] = [], points: number[] = [], taper: number[] = [], {amount: many = 1, length: long = 1, curl: bent = 0} = r.eyes?.lashes ?? {}, random = seededRandom(seed * 7 + 5)
+        const p = s.points, {eyes, ages} = this.model.info, middle = eyes[ages[0]][0][1]
+        const lash = (o: number, n: number, scale: number, aside: number, turn: number) => {
+            const end = o + 3 * (n - 1), size = scale * Math.hypot(p[end] - p[o], p[end + 1] - p[o + 1], p[end + 2] - p[o + 2]), up = p[end + 1] > middle ? 1 : -1
+            for (let j = 0; j < n; j++) {
+                const at = o + 3 * j, bend = bent * size * (j / (n - 1)) ** 2, z = scale * (p[at + 2] - p[o + 2])
+                points.push(p[o] + scale * (p[at] - p[o]) + aside + turn * z, p[o + 1] + scale * (p[at + 1] - p[o + 1]) + 0.55 * up * bend, p[o + 2] + z - 0.12 * bend)
+                taper.push(s.taper[o / 3 + j])
+            }
+        }
         let first = 0
         s.counts.forEach((n, i) => {
-            if (s.kind[i] !== 2) {
+            // more than there are: again, a bit beside the first one, shorter and turned
+            const times = s.kind[i] === 2 ? 0 : Math.floor(many + random())
+            for (let k = 0; k < times; k++) {
+                lash(3 * first, n, long * (k ? 0.65 + 0.3 * random() : 1) * (0.9 + 0.2 * random()), k ? 0.0006 * (random() - 0.5) : 0, k ? 0.5 * (random() - 0.5) : 0)
                 keep.push(i)
-                for (let j = first; j < first + n; j++) {
-                    points.push(s.points[3 * j], s.points[3 * j + 1], s.points[3 * j + 2])
-                    taper.push(s.taper[j])
-                }
             }
             first += n
         })

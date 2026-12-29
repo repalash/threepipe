@@ -153,6 +153,8 @@ Lids are wider than the eyeball. `EyePlugin.CreateTissue(0.0116, nose)` makes th
 
 The radius is that of the white, in the unit of the scene. Settings, in `material.userData._eye`: `pupil` (mm), `irisColor`, `scleraColor`, `limbus` (the dark ring), `limbusWidth`, `relief`, `catchlight` (strength of the mirrored lights: 1 as in nature, 3 by default, like with the small extra light of a photographer), `iris` (what the maps of the iris are made from: a file then has only these numbers), or the textures `irisMap` and `irisHeightMap` themselves, and `scleraMap`. They are saved in glTF files with the `WEBGI_materials_eye` extension.
 
+`createIrisMaps()` and `createScleraMap({veins, yellow, seed})` make the iris and the white with its veins. With `iris` and `sclera` in the settings a saved file has only those numbers.
+
 Tell an eye where the lids of its head are, and it sits in the face: a soft shadow under the upper lid, pink skin at the edges, a wet line on the lower lid, and lashes in what it mirrors.
 
 ```typescript

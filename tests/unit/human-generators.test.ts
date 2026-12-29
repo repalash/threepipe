@@ -1,7 +1,7 @@
 import {describe, expect, it, vi} from 'vitest'
 import {BufferAttribute, DataUtils, Float32BufferAttribute, Mesh, Sphere, SphereGeometry, Triangle, Vector3} from 'three'
 import {AssetManager} from '../../src'
-import {createIrisMaps, eyeGLTFExtension, growHair, HairPlugin, IRIS_COLORS} from '../../plugins/human/src'
+import {createIrisMaps, createScleraMap, eyeGLTFExtension, growHair, HairPlugin, IRIS_COLORS} from '../../plugins/human/src'
 
 describe('growHair', () => {
     const sphere = new SphereGeometry(1, 48, 32) as any
@@ -202,6 +202,27 @@ describe('createIrisMaps', () => {
     })
 })
 
+describe('createScleraMap', () => {
+    const pixels = (o: any) => createScleraMap({size: 256, ...o}).image.data as Uint8Array
+    /** How much less green than red there is on average: red veins and yellow */
+    const red = (d: Uint8Array) => d.reduce((s, v, i) => s + (i % 4 === 0 ? v : i % 4 === 1 ? -v : 0), 0) / (d.length / 4)
+    it('is the same for a seed, and another eye for another one', () => {
+        expect(pixels({seed: 3})).toEqual(pixels({seed: 3}))
+        expect(pixels({seed: 3})).not.toEqual(pixels({seed: 4}))
+    })
+    it('has more red with more veins, and none under the iris', () => {
+        const none = red(pixels({veins: 0, yellow: 0})), some = red(pixels({veins: 1, yellow: 0})), many = red(pixels({veins: 3, yellow: 0}))
+        expect(some).toBeGreaterThan(none + 1)
+        expect(many).toBeGreaterThan(some + 1)
+        const d = pixels({veins: 3, yellow: 0}), middle = 4 * (128 * 256 + 128)
+        expect(d[middle] - d[middle + 1]).toBeLessThan(6)
+    })
+    it('is yellow beside the nose first', () => {
+        const d = pixels({veins: 0, yellow: 1, nose: 1}), blue = (mm: number) => d[4 * (124 * 256 + Math.round((mm + 18) / 36 * 256)) + 2]
+        expect(blue(9.6)).toBeLessThan(blue(-9.6) - 20)
+    })
+})
+
 describe('saving', () => {
     it('gives the viewer to the import of a glTF extension', () => {
         const register = vi.fn(), load = vi.fn(), viewer = {}
@@ -217,5 +238,15 @@ describe('saving', () => {
         const params: any = {}
         await eyeGLTFExtension.import({json: {materials: [JSON.parse(JSON.stringify(def))]}} as any).extendMaterialParams(0, params)
         expect(params.userData._eye).toMatchObject({pupil: 2.5, limbus: 0.2, irisColor: '#112233', relief: 1})
+    })
+
+    it('makes the iris and the white of an eye again from their numbers', async() => {
+        const def: any = {}, w: any = {extensionsUsed: {}}, sclera = {veins: 2, yellow: 0.4, seed: 5, size: 128}, iris = {seed: 3, size: 128}
+        eyeGLTFExtension.export(w).writeMaterial({userData: {_eye: {sclera, iris, scleraMap: createScleraMap(sclera), ...createIrisMaps(iris)}}}, def)
+        const saved = JSON.stringify(def), params: any = {}
+        expect(saved.length).toBeLessThan(600)
+        await eyeGLTFExtension.import({json: {materials: [JSON.parse(saved)]}} as any).extendMaterialParams(0, params)
+        expect(params.userData._eye.scleraMap.image.data).toEqual(createScleraMap(sclera).image.data)
+        expect(params.userData._eye.irisMap.image.width).toBe(128)
     })
 })

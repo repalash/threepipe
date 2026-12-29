@@ -71,4 +71,6 @@ The base has flaws that belong to one portrait, and all faces would get them. Th
 5. A slider is not a bone: it asks for one measure to change by one standard deviation and takes the most likely face that
    has it, with the other measures held softly.
 
+`templates.py` makes pictures of the skin, and a guide with the names of the parts, to paint on or to give to an image model. `Face.setPicture()` takes the results.
+
 `fit()` in `fit.py` is also where a scan of a real person would start: it finds the numbers of a head from its surface.

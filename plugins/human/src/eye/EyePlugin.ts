@@ -21,6 +21,7 @@ import {
 } from 'threepipe'
 import {createUserDataGLTFExtension} from '../utils/userDataGLTFExtension'
 import {irisMapsOf, type IrisOptions} from './irisMaps'
+import {createScleraMap, type ScleraOptions} from './scleraMap'
 import {createEyeGeometry, createEyeTissueGeometry, EYE} from './eyeShape'
 import {LID_COLUMNS} from './lids'
 import vertPars from './shaders/eye.vert.pars.glsl'
@@ -51,6 +52,8 @@ export interface EyeSettings {
     irisMap?: ITexture | null
     /** Height of the iris in mm, laid out like {@link irisMap}. A float texture */
     irisHeightMap?: ITexture | null
+    /** What {@link scleraMap} is made from ({@link createScleraMap}): a file has only these few numbers of it */
+    sclera?: ScleraOptions
     /** The white with its veins: 36 mm wide around the middle of the iris, where the distance from the middle is the way along the surface */
     scleraMap?: ITexture | null
     /**
@@ -212,8 +215,9 @@ export const eyeGLTFExtension = createUserDataGLTFExtension('WEBGI_materials_eye
     m.userData._eye = {...EYE_DEFAULTS}
 }, {
     textures: {irisMap: 'RGBA', scleraMap: 'RGB'},
-    skip: (s: EyeSettings) => s.iris ? ['irisMap', 'irisHeightMap'] : [],
+    skip: (s: EyeSettings) => [...s.iris ? ['irisMap', 'irisHeightMap'] : [], ...s.sclera ? ['scleraMap'] : []],
     restore: (s: EyeSettings) => {
+        if (s.sclera && !s.scleraMap) s.scleraMap = createScleraMap(s.sclera) as any
         if (!s.iris || s.irisMap) return
         const {irisMap, irisHeightMap} = irisMapsOf(s.iris)
         Object.assign(s, {irisMap, irisHeightMap})
