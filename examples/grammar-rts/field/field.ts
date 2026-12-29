@@ -504,6 +504,8 @@ export class Field {
     shapeEnd(done: (some: boolean) => void) { if (!this._shaping) return; this._shaping = false; this._resting = 48; this._done = done; this._v.viewer.setDirty() }
     /** whatever still moves is where it goes to */
     settle() {
+        for (const r of this._rises) this._rise(r, 1)
+        this._rises = []
         while (this._resting > 0) this._rest()
         for (const o of [...this._backs]) this._goBack(o, 1)
     }
@@ -531,7 +533,7 @@ export class Field {
     private _grownBy(p: Rect) { const b = this._box(p); this._dirty = spread(this._dirty, b); this._lifted = spread(this._lifted, b); this._pool() }
     private _apply({part, by}: Shape, much: number) { const n = this.land.side, s = this.land.samples; for (let j = part[1], k = 0; j <= part[3]; j++) for (let i = part[0]; i <= part[2]; i++, k++) if (by[k]) s[(j * n + i) * 2] += by[k] / 256 * much }
     /** shapes that are being taken back: seen to go */
-    private _backs: {o: Shape, k: number}[] = []
+    private _backs: {o: Shape, /** how much of it is gone, and shall be */ k: number, to: number}[] = []
     /** the sea's own level, where the land was moved: what lies lower is under it, what was raised is not */
     private _tide(p: Rect) {
         // (a river's own level stays)
@@ -565,11 +567,13 @@ export class Field {
     }
     private _since = new WeakMap<object, number>()
     private _eased(b: object, dt: number) { const t = Math.min(1, (this._since.get(b) ?? 0) + dt / 0.38); this._since.set(b, t); return t >= 1 ? 1 : 1 - (1 - t) ** 3 }
-    private _goBack(b: {o: Shape, k: number}, to: number) {
+    /** `t`: how far on its way, 0 to 1 */
+    private _goBack(b: Field['_backs'][0], t: number) {
+        const to = b.to ? t : 1 - t
         this._apply(b.o, b.k - to)
         b.k = to
         this._live(b.o.part)
-        if (to >= 1) { this._backs = this._backs.filter(q => q !== b); this._other = true; this._touched = performance.now(); this._grownBy(b.o.part); this.lies(this._box(b.o.part)) }
+        if (t >= 1) { this._backs = this._backs.filter(q => q !== b); this._other = true; this._touched = performance.now(); this._grownBy(b.o.part); this.lies(this._box(b.o.part)) }
     }
     /** the stroke that is being painted */
     get going() { return this._going }
@@ -686,10 +690,21 @@ export class Field {
         this.settle()
         const s = all ? undefined : this.strokes[this.strokes.length - 1], o = s?.tool === 'shape' ? this._shapes.get(s) ?? (s.like ? unpacked(s.like) : null) : null
         // (a shape goes back by itself, seen; anything else: the land made again without it)
-        if (s && o) { this.strokes.pop(); this._shapes.delete(s); this._backs.push({o, k: 0}); this._v.viewer.setDirty(); return true }
+        if (s && o) { this.strokes.pop(); this._shapes.delete(s); this._backs.push({o, k: 0, to: 1}); this._v.viewer.setDirty(); return true }
         if (all) this.strokes.length = 0; else this.strokes.pop()
         this.again()
         return false
+    }
+    /** one that was taken back is done again: a shape is seen to rise as it went */
+    redo(s: Stroke) {
+        this.settle()
+        const o = s.tool === 'shape' && s.like ? unpacked(s.like) : null
+        if (!o) { this.stroke(s); return }
+        this.ready()
+        this._shapes.set(s, o)
+        this.strokes.push(s)
+        this._backs.push({o, k: 1, to: 0})
+        this._v.viewer.setDirty()
     }
     /** the land made again, with the strokes there are */
     again() { this.land = new Land(this._like()); this._ground(); this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
@@ -863,7 +878,7 @@ export class Field {
         // (what grows goes by it a moment later, and now and then while the brush goes on)
         if (this._awaits && performance.now() - this._awaits > 3000) { this._sow(); this.grass.refresh() }
         if (this._resting > 0) for (const until = performance.now() + 3; this._resting > 0 && performance.now() < until;) this._rest()
-        for (const b of [...this._backs]) { const t = Math.min(1, b.k < 1 ? this._eased(b, dt) : 1); this._goBack(b, t) }
+        for (const b of [...this._backs]) { this._goBack(b, this._eased(b, dt)) }
         if (this._livePart) {
             const p = this._livePart
             this._livePart = null

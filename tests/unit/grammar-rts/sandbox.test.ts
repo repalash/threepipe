@@ -53,6 +53,31 @@ describe('the sandbox', () => {
         expect(e.undo()).toBe(false)
         expect(JSON.stringify(p.state.stock)).toBe(stock)
     })
+    test('what was taken back is done again, step for step, the very same things; something new ends that', () => {
+        const {p, e} = game(), steps = [all(p)], then = <T>(v: T) => { steps.push(all(p)); return v }
+        p.source({kind: 'tree', x: 36, z: -20, size: 1, turn: 0, shape: 0}, 5)
+        steps[0] = all(p)
+        const h = then(id(e.build('house', 36, -20))), m = then(id(e.move(h, 40, -24, 1)))
+        then(e.look(m, 'Age', 2))
+        then(e.another(m))
+        const u = then(id(e.person('archer', 20, -10)))
+        then(id(e.move(u, 24, -12)))
+        const t = then(e.grow('tree', -30, 20)), t2 = then(id(e.move(t, -34, 20)))
+        then(id(e.copy(t2)))
+        then(e.remove(t2))
+        then(e.remove(u))
+        then(id(e.move(p.state.houses[0].id, 30, 34, 1)))
+        e.begin(); e.grow('berry', -20, -30); e.grow('berry', -24, -30); e.end(); e.refresh(); steps.push(all(p))
+        const n = steps.length - 1
+        for (let round = 0; round < 2; round++) {
+            for (let k = n - 1; k >= 0; k--) { expect(e.undo()).toBe(true); expect(all(p)).toEqual(steps[k]) }
+            for (let k = 1; k <= n; k++) { expect(e.redo()).toBe(true); expect(all(p)).toEqual(steps[k]) }
+            expect(e.redo()).toBe(false)
+        }
+        e.undo()
+        e.stock('wood', 700)
+        expect(e.redo()).toBe(false)
+    })
     test('people and trees: added, moved, removed, and back', () => {
         const {p, e, stands} = game(), was = all(p)
         const u = e.person('rider', 20, -10), tree = e.grow('tree', -30, 20)

@@ -1,4 +1,4 @@
-import {type ICamera, Mesh, Object3D, Ray, SphereGeometry, type ThreeViewer, TorusGeometry, UnlitMaterial, Vector3} from 'threepipe'
+import {type ICamera, Mesh, Object3D, type PerspectiveCamera, Ray, SphereGeometry, type ThreeViewer, TorusGeometry, UnlitMaterial, Vector3} from 'threepipe'
 import type {MapControls} from '../board/map-controls.js'
 import type {Field} from '../field/field.js'
 import type {Brush, Stroke, Tool} from '../field/state.js'
@@ -74,6 +74,8 @@ const APART: Record<Gives, number> = {tree: 2.6, berry: 2.4, stone: 4, ore: 4, d
 
 export interface Desk {viewer: ThreeViewer, canvas: HTMLCanvasElement, camera: ICamera, controls: MapControls, game: Game, field: Field, table: Table, /** the hour and the season, to look at and to set */ time: {get(): [number, number], set(hour: number, season: number): void}, /** its panels go here */ over: HTMLElement, /** opened or left */ turned(on: boolean): void, /** the maps, which one this is, and another one (what is on this one is kept) */ lands: {all: readonly {id: string, name: string}[], now(): {land: string, seed: number}, go(land: string, seed?: number): Promise<void>}}
 
+interface Done {ground: boolean, both?: boolean, stroke?: Stroke}
+
 export class Sandbox {
     on = false
     private _edit!: Edit
@@ -111,7 +113,10 @@ export class Sandbox {
     private _line: number[] = []
     private _saidAt = 0
     /** what was done, to be taken back: the ground, a thing; `both`: what stood in the water went with it */
-    private _order: {ground: boolean, both?: boolean}[] = []
+    private _order: Done[] = []
+    /** what was taken back, to be done again */
+    private _again: Done[] = []
+    private _ordered(o: Done) { this._order.push(o); this._again = [] }
 
     constructor(private _d: Desk) {
         this._root.hidden = true
@@ -120,18 +125,19 @@ export class Sandbox {
         this._marks.add(new Mesh(new TorusGeometry(1, 0.045, 6, 64).rotateX(Math.PI / 2), yellow), new Mesh(new SphereGeometry(0.42, 20, 14), new UnlitMaterial({color: '#e4632d'}) as any))
         for (const m of this._marks.children) { m.castShadow = false; m.userData.__keepShadowDef = true; m.userData.userSelectable = false }
         this._marks.visible = false
-        this._brush = new BrushMark(() => _d.field.land)
+        this._brush = new BrushMark(() => _d.field.land, (x, y, z) => 2 * _d.camera.getWorldPosition(new Vector3()).distanceTo(new Vector3(x, y, z)) * Math.tan((_d.camera as unknown as PerspectiveCamera).fov * Math.PI / 360) / Math.max(1, _d.canvas.clientHeight))
         this._shaper = new Shaper({canvas: _d.canvas, camera: _d.camera, field: _d.field, far: () => _d.controls.distance, over: _d.over, stir: () => { _d.viewer.setDirty() }})
         _d.game.root.add(this._marks, this._brush.root, this._shaper.pen.root)
+        _d.controls.dives = e => { const p = this.on && !this._adds && !this._tool && !this._shaper.how ? this._under(e) : null; return p && [p.x, p.z] }
         const c = _d.canvas
         c.addEventListener('pointerdown', e => this._down(e), true)
         c.addEventListener('pointermove', e => this._move(e))
         c.addEventListener('pointerup', e => this._up(e))
         c.addEventListener('pointercancel', () => this._drop())
-        c.addEventListener('wheel', e => { if (!this.on || !e.altKey || !this._shaper.how) return; e.preventDefault(); e.stopImmediatePropagation(); this._sized(-(e.deltaY || e.deltaX) * 0.0012) }, {passive: false, capture: true})
+        c.addEventListener('wheel', e => { const by = e.deltaY || e.deltaX, held = !!this._goes || !!this._adds && e.altKey; if (!this.on || !held && !(e.altKey && this._shaper.how)) return; e.preventDefault(); e.stopImmediatePropagation(); if (held) this._wheeled(by); else this._sized(-by * 0.0012) }, {passive: false, capture: true})
         addEventListener('keyup', e => { if (e.key === 'Shift') this._shaper.shift(false) })
         c.addEventListener('pointerleave', () => { this._shaper.leave(); if (!this._press) { this._on = null; this._brush.hide() } })
-        addEventListener('keydown', e => { if (!this.on || (e.target as HTMLElement).matches('input, textarea, select')) return; const k = e.key.toLowerCase(); if (k === 'escape') { if (this._mapping) { this._mapping = false; this._draw() } else if (this._adds || this._tool || this._shaper.how) { this._adds = this._tool = null; this._shaper.stop(); this._hand(null) } else if (this._picked !== null) this._pick(null); else this.leave() } else if (k === 'z' && (e.metaKey || e.ctrlKey)) this._undo(); else if ((k === 'delete' || k === 'backspace') && this._picked !== null) this._remove(); else if (k === 'd' && this._picked !== null) this._copy(); else if (k === 'r') this._quarter(); else if (k === 'shift') { this._shaper.shift(true); return } else if (this._shaper.how && (k === '[' || k === ']')) { this._sized(k === ']' ? 0.04 : -0.04); return } else if (this._tab === 'ground' && !e.metaKey && !e.ctrlKey && Object.values(SHAPINGS).some(o => o.key === k)) this._shapes((Object.keys(SHAPINGS) as Shaping[]).find(o => SHAPINGS[o].key === k)!); else return; e.preventDefault(); e.stopImmediatePropagation(); this._draw() }, true)
+        addEventListener('keydown', e => { if (!this.on || (e.target as HTMLElement).matches('input, textarea, select')) return; const k = e.key.toLowerCase(); if (k === 'escape') { if (this._mapping) { this._mapping = false; this._draw() } else if (this._adds || this._tool || this._shaper.how) { this._adds = this._tool = null; this._shaper.stop(); this._hand(null) } else if (this._picked !== null) this._pick(null); else this.leave() } else if (k === 'z' && (e.metaKey || e.ctrlKey)) { if (e.shiftKey) this._redo(); else this._undo() } else if (k === 'y' && (e.metaKey || e.ctrlKey)) this._redo(); else if ((k === 'delete' || k === 'backspace') && this._picked !== null) this._remove(); else if (k === 'd' && this._picked !== null) this._copy(); else if (k === 'r') this._quarter(); else if (k === 'shift') { this._shaper.shift(true); return } else if (this._shaper.how && (k === '[' || k === ']')) { this._sized(k === ']' ? 0.04 : -0.04); return } else if (this._tab === 'ground' && !e.metaKey && !e.ctrlKey && Object.values(SHAPINGS).some(o => o.key === k)) this._shapes((Object.keys(SHAPINGS) as Shaping[]).find(o => SHAPINGS[o].key === k)!); else return; e.preventDefault(); e.stopImmediatePropagation(); this._draw() }, true)
     }
 
     enter() {
@@ -139,6 +145,7 @@ export class Sandbox {
         this.on = true
         this._edit = new Edit(this._d.game.play, this._d.game.nature)
         this._order = []
+        this._again = []
         this._d.game.play.pick([])
         this._d.game.paused = true
         this._d.game.reveal(true)
@@ -196,7 +203,7 @@ export class Sandbox {
         // (a second finger: the hand lets go, both move the view)
         if (this.on && !e.isPrimary && e.pointerType === 'touch' && this._press && this._press.what !== 'none') {
             const {id, what} = this._press
-            if (what === 'shape') this._shaper.up(some => { if (some) { this._order.push({ground: true}); this._undoable() } }, true); else if (what === 'ground') this._painted()
+            if (what === 'shape') this._shaper.up(some => { if (some) { this._ordered({ground: true}); this._undoable() } }, true); else if (what === 'ground') this._painted()
             this._drop()
             this._d.controls.adopt(id, this._finger.x, this._finger.y)
             return
@@ -254,26 +261,43 @@ export class Sandbox {
         const at = this._place(this._picked!)
         if (!at) return
         if (p.what === 'turn') { this._spin(at, Math.atan2(g.x - at.x, g.z - at.z)); return }
-        // in the hand: a building hangs over its squares, anything small goes along the ground
+        this._takes(g.x, g.z)
+    }
+    /** in the hand: a building hangs over its squares, anything small goes along the ground */
+    private _takes(x: number, z: number) {
+        const at = this._place(this._picked!)
+        if (!at) return
+        this._goes = [x, z]
         if (at.t.sort === 'building') {
-            const b = at.t.it, first = this._edit.first(b), f = first ? this._edit.firstFit(b, first.key, g.x, g.z, first.place[2] ?? 0) : this._edit.fit(b.type, g.x, g.z, b.rot, b.owner, b)
-            this._d.game.site(b.type, f, first ? Math.round((first.place[2] ?? 0) / (-Math.PI / 2)) : b.rot)
-            this._goes = [g.x, g.z]
+            const b = at.t.it, first = this._edit.first(b), rot = this._rot(at)!, f = first ? this._edit.firstFit(b, first.key, x, z, rot * -Math.PI / 2) : this._edit.fit(b.type, x, z, rot, b.owner, b)
+            this._d.game.site(b.type, f, rot)
             this._marks.visible = false
         } else {
-            this._goes = [g.x, g.z]
-            this._carry(at, g.x, g.z)
-            this._ring(g.x, g.z, at.wide, at.turn)
+            this._carry(at, x, z)
+            this._ring(x, z, at.wide, at.turn + this._spun)
         }
     }
+    /** how it will stand, turned as it is in the hand (none: as it did) */
+    private _rot({t}: NonNullable<ReturnType<Sandbox['_place']>>): number | undefined {
+        if (t.sort !== 'building') return this._spun ? (t.sort === 'person' ? t.it.angle : t.as.turn) + this._spun : undefined
+        const first = this._edit.first(t.it)
+        return ((first ? Math.round((first.place[2] ?? 0) / (-Math.PI / 2)) : t.it.rot) + this._quarters + 8) % 4
+    }
     private _goes: [number, number] | null = null
+    /** clicked twice: the view goes down to the thing, and back */
+    private _tap = {t: 0, x: 0, y: 0}
+    private _twice(e: PointerEvent) {
+        const now = performance.now(), t = this._tap, at = this._picked === null ? null : this._place(this._picked)
+        if (at && now - t.t < 360 && Math.hypot(e.clientX - t.x, e.clientY - t.y) < 24) { this._d.controls.dive(at.x, at.z, 4 + at.up * 1.7); t.t = 0 } else this._tap = {t: now, x: e.clientX, y: e.clientY}
+    }
     private _up(e: PointerEvent) {
         if (!this.on) return
         const p = this._press
         if (!p || p.id !== e.pointerId) return
         const g = this._under(e)
+        if (p.what === 'thing' && !p.moved) this._twice(e)
         if (p.what === 'none') { this._press = null; if (!p.moved && g) this._pick(null); return }
-        if (p.what === 'shape') { this._shaper.up(some => { if (some) { this._order.push({ground: true}); this._undoable() } }); this._press = null; this._d.controls.on = true; return }
+        if (p.what === 'shape') { this._shaper.up(some => { if (some) { this._ordered({ground: true}); this._undoable() } }); this._press = null; this._d.controls.on = true; return }
         if (p.what === 'ground') this._painted()
         else if (p.what === 'add') {
             this._press = null
@@ -281,11 +305,11 @@ export class Sandbox {
             // (a finger that is lifted holds nothing any more)
             if (e.pointerType === 'touch') { this._hand(null); this._brush.hide() }
         } else if (p.what === 'plant') {
-            if (this._edit.end()) this._order.push({ground: false})
+            if (this._edit.end()) this._ordered({ground: false})
             this._edit.refresh()
-        } else if (p.what === 'turn' && this._was) this._step(() => this._edit.changed(this._was!))
+        } else if (p.what === 'turn' && this._was) this._step(() => this._edit.changed(this._was!, this._angle(this._place(this._picked!)!)!))
         else if (p.what === 'thing' && p.moved && this._goes && this._picked !== null) {
-            const was = this._place(this._picked), r = was?.t.sort === 'person' && this._edit.room(...this._goes) || this._edit.move(this._picked, ...this._goes)
+            const was = this._place(this._picked), r = was?.t.sort === 'person' && this._edit.room(...this._goes) || this._edit.move(this._picked, ...this._goes, was && (this._spun || was.t.sort === 'building') ? this._rot(was) : undefined)
             this._did(r)
             if (was && was.t.sort !== 'building') { if (typeof r === 'number') this._letGo(r, ...this._goes); else { this._d.game.hanging.hold(null); this._d.game.landed() } }
         }
@@ -296,6 +320,7 @@ export class Sandbox {
         this._drew = 0
         this._press = this._was = null
         this._goes = null
+        this._spun = 0
         this._line = []
         this._d.controls.on = true
         if (!this._adds) this._hand(null)
@@ -323,10 +348,26 @@ export class Sandbox {
     private _across() { const w = this._shaper.radius * 2; return `${w.toFixed(w < 10 ? 1 : 0)} m` }
 
     // ── doing
-    private _did(r: number | string) { if (typeof r === 'string') this._say(r.replace(/^./, c => c.toUpperCase())); else { this._said.hidden = true; this._order.push({ground: false}); this._pick(r) } this._stirred() }
+    private _did(r: number | string) { if (typeof r === 'string') this._say(r.replace(/^./, c => c.toUpperCase())); else { this._said.hidden = true; this._ordered({ground: false}); this._pick(r) } this._stirred() }
     private _stirred() { this._d.viewer.renderManager.resetShadows(); this._d.viewer.setDirty() }
-    private _undo() { this._d.field.settle(); const o = this._order.pop(); if (!o) return; if (o.ground) { if (!this._d.field.back()) this._d.game.ground(); if (o.both) this._edit.undo() } else this._edit.undo(); if (this._picked !== null && !this._edit.thing(this._picked)) this._picked = null; this._stirred(); this._draw() }
-    private _remove() { if (this._picked === null) return; this._edit.remove(this._picked); this._order.push({ground: false}); this._pick(null); this._stirred() }
+    private _undo() {
+        this._d.field.settle()
+        const o = this._order.pop()
+        if (!o) return
+        if (o.ground) { o.stroke = this._d.field.strokes.at(-1); if (!this._d.field.back()) this._d.game.ground(); if (o.both) this._edit.undo() } else this._edit.undo()
+        this._again.push(o)
+        this._changed_()
+    }
+    private _redo() {
+        const o = this._again.pop()
+        if (!o) return
+        if (o.stroke) { this._d.field.redo(o.stroke); if (o.stroke.tool !== 'shape') this._d.game.ground() }
+        if (o.both || !o.ground) this._edit.redo()
+        this._order.push(o)
+        this._changed_()
+    }
+    private _changed_() { if (this._picked !== null && !this._edit.thing(this._picked)) this._picked = null; this._stirred(); this._draw() }
+    private _remove() { if (this._picked === null) return; this._edit.remove(this._picked); this._ordered({ground: false}); this._pick(null); this._stirred() }
     private _copy() { if (this._picked !== null) this._did(this._edit.copy(this._picked)) }
     private _was: (() => void) | null = null
     /** back to how it is turned now (a building's turns are steps of their own) */
@@ -342,7 +383,17 @@ export class Sandbox {
         if (at.t.sort === 'building') { const rot = (Math.round(-(a - Math.PI) / (Math.PI / 2)) % 4 + 4) % 4; if (Math.abs(Math.sin((rot * -Math.PI / 2 + Math.PI - at.turn) / 2)) > 0.1) this._did(this._edit.move(at.t.it.id, at.x, at.z, rot)) } else if (at.t.sort === 'person') { at.t.it.angle = a; this._d.game.play.step(0) } else if (at.t.part < 0) this._did(this._edit.move(at.t.it.id, at.x, at.z, a)); else { at.t.as.turn = a; this._d.game.nature.again() }
         this._stirred()
     }
-    private _quarter() { if (this._adds) { if ('type' in this._adds) this._turn = (this._turn + 1) % 4; else if (this._next) this._next.turn += Math.PI / 4; else this._angle0 += Math.PI / 4; if (this._on) this._hover(this._on); return } const at = this._picked === null ? null : this._place(this._picked); if (!at) return; const was = this._angle(at); this._spin(at, at.turn - Math.PI / 2); if (was) { this._edit.changed(was); this._order.push({ground: false}) } }
+    /** what is in the hand turns with the wheel: a building by quarters, anything else as far as one likes */
+    private _spun = 0
+    private _wheeled(by: number) {
+        this._spun += Math.max(-60, Math.min(60, by)) / 60 * 0.26
+        if (this._goes) { this._takes(...this._goes); return }
+        if (!this._adds || !this._on) return
+        if ('type' in this._adds) { const q = Math.trunc(this._spun / 0.8); this._turn = ((this._turn + q) % 4 + 4) % 4; this._spun -= q * 0.8 } else { if (this._next) this._next.turn += this._spun; else this._angle0 += this._spun; this._spun = 0 }
+        this._hover(this._on)
+    }
+    private get _quarters() { return Math.round(this._spun / 0.8) }
+    private _quarter() { if (this._adds) { if ('type' in this._adds) this._turn = (this._turn + 1) % 4; else if (this._next) this._next.turn += Math.PI / 4; else this._angle0 += Math.PI / 4; if (this._on) this._hover(this._on); return } const at = this._picked === null ? null : this._place(this._picked); if (!at) return; const was = this._angle(at); this._spin(at, at.turn - Math.PI / 2); if (was) { this._edit.changed(was, this._angle(this._place(this._picked!)!)!); this._ordered({ground: false}) } }
     private _hand(type: BuildingType | null, x = 0, z = 0) {
         const {game} = this._d
         if (!type) { game.site(null); game.hanging.hold(null); return }
@@ -365,18 +416,18 @@ export class Sandbox {
         if (!a) return
         if ('type' in a) { this._hand(a.type, x, z); return }
         if ('kind' in a) { game.hanging.hold({kind: a.kind, owner: this._owner}, a.kind + this._owner + this._put, x, z, this._angle0, !this._edit.room(x, z)); return }
-        if (this._paints) { game.hanging.hold(null); this._brush.ring(x, z, Math.max(1.5, this._spread / 2), '#7ed957', null); return }
+        if (this._paints) { game.hanging.hold(null); this._brush.ring(x, z, Math.max(1.5, this._spread / 2), '#7ed957'); return }
         const n = this._next ??= this._roll()!, key = this._looked(n), what = a.grows === 'deer' ? null : game.plant(key, n.size)
         if (what) game.hanging.hold(what, key + n.size, x, z, n.turn, !this._edit.room(x, z, 1.2)); else game.hanging.hold(null)
-        this._brush.ring(x, z, 1.1, this._edit.room(x, z, 1.2) ? '#f0483a' : '#7ed957', null)
+        this._brush.ring(x, z, 1.1, this._edit.room(x, z, 1.2) ? '#f0483a' : '#7ed957')
     }
     /** how many were put down: the next one is another person */
     private _put = 0
     /** one that stands there already, taken up */
     private _carry(at: NonNullable<ReturnType<Sandbox['_place']>>, x: number, z: number) {
         const {game} = this._d, t = at.t
-        if (t.sort === 'person') game.hanging.hold({kind: game.play.kindOf(t.it.type), owner: t.it.owner, id: t.it.id}, 'p' + t.it.id, x, z, t.it.angle, !this._edit.room(x, z))
-        else if (t.sort === 'nature' && t.part >= 0 && t.as.kind !== 'deer') { const what = game.plant(game.lookOf(t.part), t.as.size, t.part), first = !game.hanging.parts.has(t.part); if (what) game.hanging.hold(what, 'n' + t.part, x, z, t.as.turn); if (first) game.landed() }
+        if (t.sort === 'person') game.hanging.hold({kind: game.play.kindOf(t.it.type), owner: t.it.owner, id: t.it.id}, 'p' + t.it.id, x, z, t.it.angle + this._spun, !this._edit.room(x, z))
+        else if (t.sort === 'nature' && t.part >= 0 && t.as.kind !== 'deer') { const what = game.plant(game.lookOf(t.part), t.as.size, t.part), first = !game.hanging.parts.has(t.part); if (what) game.hanging.hold(what, 'n' + t.part, x, z, t.as.turn + this._spun); if (first) game.landed() }
     }
     /** let go: it is that one now */
     private _letGo(id: number, x: number, z: number) {
@@ -392,7 +443,7 @@ export class Sandbox {
         const {game} = this._d, made: number[] = []
         this._edit.begin()
         for (const s of this._steps()) if (s.ok) { const r = this._edit.build('wall', s.x, s.z, 0, this._owner); if (typeof r === 'number') made.push(r) }
-        if (this._edit.end()) this._order.push({ground: false})
+        if (this._edit.end()) this._ordered({ground: false})
         this._edit.refresh()
         game.town.rise(made)
         game.line(null)
@@ -451,14 +502,14 @@ export class Sandbox {
         // (what villagers have dug away stays so, unless one paints over it)
         for (const p of want) if (!s.sources.some(o => o.index < 0 && game.isPainted(o.part) && near(o, p) && (o.left > 0 || !by(o.x, o.z)))) this._edit.grow(p.kind, p.x, p.z, 0, 'painted.0', 1, 0)
         const both = this._edit.end()
-        if (going) this._order.push({ground: true, both}); else if (both) this._order.push({ground: false})
+        if (going) this._ordered({ground: true, both}); else if (both) this._ordered({ground: false})
         this._edit.refresh()
         game.ground()
     }
     /** what the ground's brush will do there, and what the line drawn so far will be */
     private _shows(x: number, z: number) {
         const t = this._tool!, b = this._brush, r = Math.max(0.5, (t === 'rock' ? this._broad : this._wide) / 2), away = t === 'rock' && this._like === 'none'
-        if (t === 'terrace') b.ring(x, z, 0.6, COLOURS[t]); else b.ring(x, z, r, away ? '#f0483a' : COLOURS[t], t === 'rock' && !away ? null : away ? '#f0483a' : COLOURS[t], t === 'raise' ? 0.4 + r * 0.22 : 0)
+        b.ring(x, z, t === 'terrace' ? 0.6 : r, away ? '#f0483a' : COLOURS[t])
         const at = this._press ? this._stroke() : t === 'pond' ? {tool: t, wide: this._wide, at: [x, z]} : null, f = at && DRAWN.includes(t) ? this._d.field.future(at) : null
         if (!f) b.none(); else if ('stream' in f) b.stream(f.stream); else if ('pond' in f) b.pond(f.pond); else b.terrace(f.terrace)
         this._d.viewer.setDirty()
@@ -472,7 +523,7 @@ export class Sandbox {
         this._edit.begin()
         if (t === 'stream' || t === 'pond') for (const o of [...this._d.game.play.state.sources]) if (o.left > 0 && this._d.field.state.waterAt(o.x, o.z) !== null) this._edit.remove(o.id)
         const both = this._edit.end()
-        this._order.push({ground: true, both})
+        this._ordered({ground: true, both})
         this._edit.refresh()
         this._d.game.ground()
     }
@@ -547,7 +598,7 @@ export class Sandbox {
         return make('div', 's-maps', make('div', 's-lands', ...all.map(m => { const b = this._tile('land-' + m.id, m.name, () => { if (m.id === at.land) this._mapping = false; else { void go(m.id).then(() => { this._mapping = false; this._draw() }) } }, m.id === at.land); b.append(make('span', '', m.name)); return b })),
             make('div', 's-row', make('span', '', 'Shape ' + at.seed), shape('◀', at.seed - 1, 'The shape before'), shape('Another shape ▶', at.seed + 1, 'The same map, made another way')))
     }
-    private _undoable() { if (this._back) this._back.disabled = !this._order.length }
+    private _undoable() { if (this._back) this._back.disabled = !this._order.length; const again = this._root.querySelector<HTMLButtonElement>('.s-redo'); if (again) again.disabled = !this._again.length }
     /** a picture of the thing itself; its name over it when one points at it */
     private _tile(id: string, text: string, f: (e: MouseEvent) => void, on = false) {
         const b = make('button', 's-tile') as HTMLButtonElement, i = make('img') as HTMLImageElement
@@ -573,16 +624,18 @@ export class Sandbox {
     }
     private _kindTile(text: string, svg: string, f: () => void, on: boolean) { const b = this._button('', text, f, on); b.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true">${svg}</svg>`; return b }
     private _tip = make('div', 's-tip')
-    private _step(f: () => void) { f(); this._order.push({ground: false}) }
+    private _step(f: () => void) { f(); this._ordered({ground: false}) }
 
     private _draw() {
         if (!this.on) return
         const d = this._d, play = d.game.play, sides: [number, string][] = [[0, 'Yours'], ...play.state.rivals.map(r => [r.id, r.name] as [number, string])]
         const undo = this._back = this._button('back', 'Take back', () => this._undo()) as HTMLButtonElement
+        const redo = this._button('back', 'Again', () => this._redo(), false, 'Do it again (Shift+Ctrl+Z)')
+        redo.classList.add('s-redo')
         this._undoable()
         const lands = this._button('', 'Maps', () => { this._mapping = !this._mapping }, this._mapping, 'Another map')
         lands.innerHTML = LANDS
-        const top = make('div', 's-top', make('b', '', 'Sandbox'), lands, undo, this._button('play', 'Play on', () => this.leave()))
+        const top = make('div', 's-top', make('b', '', 'Sandbox'), lands, undo, redo, this._button('play', 'Play on', () => this.leave()))
         // over the thing: what to do with it
         const at = this._picked === null ? null : this._place(this._picked), side = make('div', 's-side')
         this._tips.replaceChildren()
@@ -599,7 +652,7 @@ export class Sandbox {
                     ...'Level' in looks && !['wall', 'gate', 'farm'].includes(t.it.type) ? [this._slide('Built up', looks.Level, 0, 3, 1, v => this._step(() => this._edit.look(id, 'Level', v)))] : [],
                     this._slide('Wealth', looks.Riches ?? 0.4, 0, 1, 0.1, v => this._step(() => this._edit.look(id, 'Riches', v)), n => Math.round(n * 100) + '%')] : [],
                 ...own ? [this._slide('Health', own.hp / (own.kind === 'building' ? own.maxHp : play.world.maxHp(own)), 0.05, 1, 0.05, v => this._step(() => this._edit.health(id, v)), n => Math.round(n * 100) + '%')] : [],
-                ...t.sort === 'nature' && t.part >= 0 ? [this._slide('Size', t.as.size, 0.3, 2.2, 0.05, v => { const was = d.game.nature.of(t.part).size; d.game.nature.sized(t.part, v); this._step(() => this._edit.changed(() => d.game.nature.sized(t.part, was))) })] : [])
+                ...t.sort === 'nature' && t.part >= 0 ? [this._slide('Size', t.as.size, 0.3, 2.2, 0.05, v => { const was = d.game.nature.of(t.part).size; d.game.nature.sized(t.part, v); this._step(() => this._edit.changed(() => d.game.nature.sized(t.part, was), () => d.game.nature.sized(t.part, v))) })] : [])
             side.append(this._card)
         }
         // below: what can be added

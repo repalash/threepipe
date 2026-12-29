@@ -3,23 +3,23 @@ import type {Course} from '../field/stream.js'
 import {type Pond, sheet} from '../field/pond.js'
 import type {Terrace} from '../field/roads.js'
 import type {Land} from '../field/land.js'
+import {Pen} from './pen.js'
 
-// What a brush will do, shown on the ground before it does it: a ring as wide as it is, what comes in it in its own colour; the way
+// What a brush will do, shown on the ground before it does it: a pen line as wide as it is, in the colour of what comes; the way
 // a stream will run, with arrows that go along it; a pond's sheet as high as it will stand; a terrace as high as it will be.
 
-const ROUND = 72
-type Rgb = [number, number, number]
 export class BrushMark {
     readonly root = new Object3D()
-    private _ring = this._mesh(0.95, 3)
-    private _fill = this._mesh(0.42, 1)
-    private _future = this._mesh(0.55, 2)
+    private _future = this._mesh(0.36, 2)
     private _arrows = this._mesh(0.95, 4)
     private _way: {x: number, y: number, z: number, dx: number, dz: number}[] = []
     private _wide = 1
     private _t = 0
 
-    constructor(private _land: () => Land) { this.root.name = 'Brush'; this.hide() }
+    private _pen: Pen
+
+    /** `dot`: how many metres a dot of the screen covers there */
+    constructor(private _land: () => Land, private _dot: (x: number, y: number, z: number) => number) { this.root.name = 'Brush'; this._pen = new Pen((x, z) => this._land().height(x, z)); this.root.add(this._pen.root); this.hide() }
 
     private _mesh(opacity: number, order: number) {
         const m = new UnlitMaterial({transparent: true, opacity, depthTest: false, depthWrite: false, side: DoubleSide}), o = new Mesh(new BufferGeometry(), m as any)
@@ -43,21 +43,12 @@ export class BrushMark {
     }
     private _y(x: number, z: number) { return this._land().height(x, z) + 0.06 }
 
-    hide() { for (const o of this.root.children) o.visible = false; this._way = [] }
+    hide() { for (const o of this.root.children) o.visible = false; this._way = []; this._at = null }
     get shown() { return this.root.children.some(o => o.visible) }
 
-    /** the brush itself, `r` from its middle; `lift`: how much higher (or lower) the ground will be in its middle */
-    ring(x: number, z: number, r: number, colour: string, fill: string | null = colour, lift = 0) {
-        const p: number[] = [], f: number[] = [], w = Math.max(0.05, Math.min(0.16, r * 0.03)), at = (a: number, d: number): Rgb => { const px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d, k = Math.max(0, 1 - (d / (r * 1.2)) ** 2); return [px, this._y(px, pz) + lift * k * k, pz] }
-        for (let k = 0; k < ROUND; k++) {
-            const a = k / ROUND * Math.PI * 2, b = (k + 1) / ROUND * Math.PI * 2
-            for (const [i, d] of [[a, r - w], [b, r - w], [b, r + w], [a, r - w], [b, r + w], [a, r + w]]) { const q = at(i, d); p.push(q[0], this._y(q[0], q[2]), q[2]) }
-            if (fill) for (let s = 0; s < 5; s++) { const d0 = (r - w) * s / 5, d1 = (r - w) * (s + 1) / 5; f.push(...at(a, d0), ...at(b, d1), ...at(a, d1)); if (s) f.push(...at(a, d0), ...at(b, d0), ...at(b, d1)) }
-        }
-        this._set(this._ring, p, colour)
-        this._set(this._fill, f, fill ?? colour)
-    }
-    noRing() { this._ring.visible = this._fill.visible = false }
+    /** the brush itself, `r` from its middle: a pen line of its colour (it goes to another size softly) */
+    ring(x: number, z: number, r: number, colour: string) { const was = this._at; this._at = {x, z, r, now: was ? was.now : r * 0.7, colour} }
+    private _at: {x: number, z: number, r: number, now: number, colour: string} | null = null
 
     /** nothing is seen to come yet */
     none() { this._future.visible = this._arrows.visible = false; this._way = [] }
@@ -96,5 +87,10 @@ export class BrushMark {
         this._set(this._arrows, p, '#ffffff')
     }
     /** a moment on; whether anything moves */
-    step(dt: number): boolean { if (!this._way.length) return false; this._t += dt; this._run(); return true }
+    step(dt: number): boolean {
+        const a = this._at
+        if (a) { a.now += (a.r - a.now) * (1 - Math.exp(-dt * 18)); this._pen.draw(a.x, a.z, a.now, this._dot(a.x, this._y(a.x, a.z), a.z), a.colour) }
+        if (this._way.length) { this._t += dt; this._run() }
+        return !!a || !!this._way.length
+    }
 }

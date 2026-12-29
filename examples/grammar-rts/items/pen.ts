@@ -36,8 +36,9 @@ export class Pen {
     /** `dot`: metres a dot of the screen covers there; `tint`: what it brings, else ink */
     draw(x: number, z: number, r: number, dot: number, tint?: string) {
         this.root.visible = true
+        this._lines[2].mesh.visible = !tint
         this._lines.forEach((l, n) => {
-            const a = l.p.array as Float32Array, q = l.dash ? r * 0.5 : r, w = l.wide * dot * 0.5
+            const a = l.p.array as Float32Array, q = l.dash ? r * 0.5 : r, w = l.wide * dot * (tint && n === 0 ? 0.85 : 0.5)
             for (let k = 0; k <= N; k++) {
                 const t = k / N * TAU, u = t + l.seed * TAU, d = q * (1 + 0.012 * Math.sin(u * 2 + l.seed * 40) + 0.007 * Math.sin(u * 5 + l.seed * 17)), press = l.dash ? 1 : 0.75 + 0.35 * Math.sin(u * 3 + 1), c = Math.cos(u), s = Math.sin(u)
                 for (const m of [0, 1]) { const e = d + (m ? w : -w) * press, px = x + c * e, pz = z + s * e, o = (k * 2 + m) * 3; a[o] = px; a[o + 1] = this._height(px, pz) + 0.05; a[o + 2] = pz }

@@ -67,8 +67,31 @@ export class MapControls {
     holds(key: string) { return this._keys.has(key) }
     get distance() { return this._at.dist }
 
+    /** clicked twice there, the view goes down to it (and from there back), instead of only closer */
+    dives?: (e: PointerEvent) => [number, number] | null
+    /** where one was before going down to look at something */
+    private _above: View | null = null
+    private _flight: {from: View, to: View, t: number, long: number} | null = null
+    /** down to a place, close and low; and from there back to where one was (after `x, z` is left behind, down again) */
+    dive(x: number, z: number, dist = 13) {
+        const up = this._above, near = up && this._at.dist < dist * 2.2 && hypot(x - this._at.x, z - this._at.z) < dist * 1.6
+        if (near) { this._above = null; this.soar(up); return }
+        this._above = {...this._at}
+        this.soar({x, z, dist: max(this.minDist, dist), pitch: 0.36})
+    }
+    /** a flight: it leaves softly and arrives softly, near and far by a factor, not by metres */
+    soar(to: Partial<View>, long = 0) {
+        Object.assign(this.goal, this._at, to)
+        this._limit()
+        this._speed.x = this._speed.z = 0
+        const from = {...this._at}, t = {...this.goal}, near = min(from.dist, t.dist)
+        this._flight = {from, to: t, t: 0, long: long || clamp(0.55 + abs(Math.log(t.dist / from.dist)) * 0.3 + hypot(t.x - from.x, t.z - from.z) / near * 0.03, 0.6, 1.7)}
+        this._viewer.setDirty()
+    }
+
     /** goes there smoothly (or at once) */
     flyTo(to: Partial<View>, now = false, ease = 5.5) {
+        this._flight = null
         Object.assign(this.goal, to)
         this._speed.x = this._speed.z = 0
         this._limit()
@@ -109,6 +132,7 @@ export class MapControls {
     /** a finger that was at something else belongs to the view now (another one has come down) */
     adopt(id: number, x: number, y: number) { this.on = true; this._fingers.set(id, {x, y}); this._start() }
     private _start() {
+        this._flight = null
         const f = [...this._fingers.values()]
         this._pinch = null
         if (!f.length) { this._grab = null; return }
@@ -182,8 +206,8 @@ export class MapControls {
         if (!this._fingers.size && !this._press.moved && e.type === 'pointerup' && !this.game?.()) {
             // a second tap in the same place: closer
             if (now - this._tap.t < 320 && hypot(e.clientX - this._tap.x, e.clientY - this._tap.y) < 30) {
-                this._zoom(e.clientX, e.clientY, 0.5)
-                this._ease = 8
+                const to = this.dives?.(e)
+                if (to) this.dive(...to); else { this._zoom(e.clientX, e.clientY, 0.5); this._ease = 8 }
                 this._tap.t = 0
             } else this._tap = {t: now, x: e.clientX, y: e.clientY}
         }
@@ -218,6 +242,7 @@ export class MapControls {
         if (!this.on) return
         e.preventDefault()
         this.touched = true
+        this._flight = null
         const px = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1
         this._ease = 16
         if (e.ctrlKey) return this._zoom(e.clientX, e.clientY, exp(clamp(e.deltaY * px, -60, 60) * 0.012))
@@ -249,6 +274,19 @@ export class MapControls {
     private _frame = () => {
         const now = performance.now(), dt = min(0.05, (now - this._time) / 1000), g = this.goal, v = this._at
         this._time = now
+        const go = this._flight
+        if (go) {
+            go.t = min(1, go.t + dt / go.long)
+            // (the place under it moves as fast as it is seen to: far away much, close by little)
+            const s = go.t * go.t * go.t * (go.t * (go.t * 6 - 15) + 10), k = go.to.dist / go.from.dist, by = abs(k - 1) < 0.02 ? s : (k ** s - 1) / (k - 1)
+            v.dist = go.from.dist * k ** s
+            for (const n of ['x', 'z'] as const) v[n] = go.from[n] + (go.to[n] - go.from[n]) * by
+            for (const n of ['yaw', 'pitch'] as const) v[n] = go.from[n] + (go.to[n] - go.from[n]) * s
+            this._y += ((this.ground?.(v.x, v.z) ?? 0) - this._y) * (1 - exp(-dt * 9))
+            if (go.t >= 1) this._flight = null
+            this._apply()
+            return
+        }
         if (!this.on) return
         // (the picture's edge, only where nothing lies over it)
         const o = this._over, r = o.on && this.edge && this.game?.() && !this._fingers.size && !this._turn && document.elementFromPoint(o.x, o.y) === this._canvas ? this._canvas.getBoundingClientRect() : null
