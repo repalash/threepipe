@@ -24,6 +24,7 @@ import {type Dots, edged, Flowers, MEADOW, type Meadow, meadowMap, meadowTexture
 import {type Box, growing, Undergrowth} from './undergrowth.js'
 import {type Rect, footing, type Brush, GroundState, type Stroke, TICK} from './state.js'
 import {Pools, sendState} from './pools.js'
+import {load as loadRock, RockFaces} from './rockface.js'
 import {packed, Sculpt, type Shape, unpacked, type Work} from './sculpt.js'
 import {carve, type Course, course, riverCourse, rocks, Streams} from './stream.js'
 import {type Coast, inland, sandLike, sea} from './sands.js'
@@ -112,10 +113,12 @@ export class Field {
     constructor(private _v: Made, readonly table: Table, private _dense = 1) {}
 
     async load() {
+        const rock = loadRock().catch(e => { console.warn('no pictures of the rock:', e) })
         this._map = await new TextureLoader().loadAsync(new URL('../textures/meadow.jpg', import.meta.url).href)
         this._map.colorSpace = SRGBColorSpace
         this._map.wrapS = this._map.wrapT = RepeatWrapping
         this._map.anisotropy = 8
+        await rock
         this.apply()
         return this
     }
@@ -237,6 +240,8 @@ export class Field {
         this._coming = []
         this._was.clear()
         this._hands = undefined
+        this.rocks?.clear()
+        this.rocks ??= new RockFaces(this.land.water?.level ?? -50)
         this._raw = new Float32Array(this.land.samples.length / 2)
         for (let k = 0; k < this._raw.length; k++) this._raw[k] = this.land.samples[k * 2]
         this.land.raw = this._raw
@@ -285,6 +290,7 @@ export class Field {
         }
         this.ground.root.add(this.streams.root)
         this.ground.root.add(this.pools.root)
+        this.ground.root.add(this.rocks!.root)
         this.pools.clear()
         this._pool()
         this.cliffs?.root.removeFromParent()
@@ -552,8 +558,11 @@ export class Field {
     private _grownBy(p: Rect) { this._strewn = performance.now(); const b = this._box(p); this._dirty = spread(this._dirty, b); this._lifted = spread(this._lifted, b); this._pool() }
     private _apply({part, by}: Shape, much: number, /** (the land is so already: only noted) */ is = false) {
         const n = this.land.side, s = this.land.samples, hands = this._hands ??= new Float32Array(n * n)
+        this.rocks?.touch(part)
         for (let j = part[1], k = 0; j <= part[3]; j++) for (let i = part[0]; i <= part[2]; i++, k++) if (by[k]) { const o = j * n + i, d = by[k] / 256 * much; if (!is) s[o * 2] += d; hands[o] += d }
     }
+    /** the rock of the walls one makes (rockface.ts) */
+    rocks?: RockFaces
     /** how far hands have moved the ground at each sample: all strokes together, and the one that is going on */
     private _hands?: Float32Array
     moved(k: number) { return (this._hands?.[k] ?? 0) + (this._shaping || this._resting > 0 ? this._hand!.by(k) : 0) }
@@ -918,6 +927,7 @@ export class Field {
             const p = this._livePart
             this._livePart = null
             // (the land first, then the water that was dug: else they paint over each other by turns)
+            this.rocks?.touch(p)
             const wet = this.land.water && this.pools.some ? (this.pools.drain(this.state), true) : false
             if (this.land.water) { this._tide(p); this._seaTo(p) }
             const pools = wet ? this.pools.lay(this.state) : null
@@ -935,6 +945,7 @@ export class Field {
             this._v.viewer.renderManager.resetShadows()
             this._v.viewer.setDirty()
         } else if (!this.shaping && !this._about && this.ground.rest()) this._v.viewer.setDirty()
+        if (this.handled && this.rocks!.step(this.land, k => this.moved(k), this._at, this.land.water?.level ?? -1e9)) { this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
         if (this._strewn && !this.shaping && !this._going && performance.now() - this._strewn > 450) { this._strewn = 0; this._stands(); this._v.viewer.setDirty() }
         if (!this.shaping && (this._dirty || this._lifted) && (performance.now() - this._touched > 150 || performance.now() - this._grew > 300)) this._regrow()
         if (this._changed) {

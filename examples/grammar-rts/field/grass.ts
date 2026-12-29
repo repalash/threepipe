@@ -6,6 +6,7 @@ import {random} from '../looklab/plants.js'
 import {dressMaterial, KIND} from '../looklab/style.js'
 import {YEAR_GLSL} from '../motion/year.js'
 import {BORDER, borderUniforms, RIPPLES} from './border.js'
+import {PICTURES} from './rockface.js'
 import {CROP, cropUniforms} from './crop.js'
 import {type Flowers, MEADOW_GLSL, meadowUniforms} from './meadow.js'
 import {STATE, streamUniforms} from './stream.js'
@@ -48,7 +49,7 @@ uniform vec3 landSize; // metres a side, samples a side, the cells' lines drawn 
 uniform vec4 landPick; // the cells picked: their middle, half a side, 1
 uniform float landCell;
 uniform vec3 landEarth;
-uniform vec4 landRock;
+uniform vec4 landRock; uniform sampler2D rkTop, rkFace;
 uniform vec4 landBeach; // the Big land: the colour of the sand by the sea, and up to which height
 uniform vec4 landHold; // what is held over the land: its middle, half its width and depth
 uniform vec2 landHeld; // how much it is there (0..1), and whether it can stand there (1: yes)
@@ -160,7 +161,7 @@ const EARTH = /* glsl */`
     // (loose stone, pale; bare earth where it meets the grass)
     // (high up in the Big land's mountains all of it is stone)
     if (landRock.w > 1.5) rocky = max(rocky, smoothstep(6.0, 12.0, landAt(p).x + 4.0 * (borderNoise(p * 0.06) - 0.5)));
-    if (landRock.w > 0.0) labBare = mix(landEarth * 1.1, landRock.rgb * (0.80 + 0.24 * borderNoise(p * 1.3) + 0.12 * borderNoise(p * 6.0)), smoothstep(0.25, 0.75, rocky + 0.5 * (borderNoise(p * 0.8 + 5.0) - 0.5)));
+    if (landRock.w > 0.0) labBare = mix(landEarth * 1.1, texture2D(rkTop, p / 4.0).rgb * (0.86 + 0.16 * borderNoise(p * 0.4)), smoothstep(0.25, 0.75, rocky + 0.5 * (borderNoise(p * 0.8 + 5.0) - 0.5)));
     labSandy = landBeach.w > 0.0 ? mix(landBeach.rgb, borderSand, smoothstep(landBeach.w * 0.5, landBeach.w, landAt(p).x + 1.5 * (borderNoise(p * 0.11) - 0.5))) : borderSand;
     if (sown > 0.0) {
         float up = cropGrown(crop, 0.5), cut = step(0.5, crop.b), row = 0.5 + 0.5 * cos(p.x / 0.21052632 * 6.2831853), fine = 1.0 - smoothstep(0.05, 0.12, fwidth(p.x));
@@ -183,18 +184,9 @@ const EARTH = /* glsl */`
         vec2 down = rise / steep;
         float falls = landAt(p + down * 0.9).x - landAt(p - down * 0.9).x, far_ = landAt(p + down * 2.4).x - landAt(p - down * 2.4).x, wall = max(smoothstep(0.85, 1.2, steep + 0.35 * (borderNoise(p * 1.1) - 0.5)) * smoothstep(1.1, 1.9, falls), smoothstep(0.45, 0.7, steep) * smoothstep(3.0, 4.4, far_));
         if (wall > 0.0) {
-            float up = (cameraPosition - vViewPosition * mat3(viewMatrix)).y, along = dot(p, vec2(-down.y, down.x)), lie = (up + 0.11 * p.x + 0.06 * p.y + 0.5 * borderNoise(p * 0.23)) * 1.25;
-            // (thick beds and thin ones)
-            lie += 0.62 * sin(lie * 1.31) + 0.3 * sin(lie * 0.53 + 2.0);
-            float bed_ = floor(lie), in_ = fract(lie), who = borderHash(vec2(bed_, 3.0)), warm = step(0.62, borderHash(vec2(bed_, 9.0)));
-            vec3 stone = mix(mix(vec3(0.36, 0.33, 0.36), vec3(0.60, 0.53, 0.46), who), vec3(0.58, 0.41, 0.26), 0.62 * warm);
-            // (fine beds in each bed; blocks between the joints, each a little lighter or darker)
-            stone *= 0.86 + 0.26 * borderNoise(vec2(along * 0.35 + bed_ * 7.0, lie * 6.0));
-            float run = along * 0.42 + 0.7 * borderNoise(vec2(along * 0.21, bed_ * 0.9)) + bed_ * 0.37, block_ = floor(run), joint = abs(fract(run) - 0.5), near = clamp(24.0 / max(1.0, length(vViewPosition)), 0.0, 1.0);
-            stone *= 0.90 + 0.20 * borderHash(vec2(block_, bed_));
-            stone *= 1.0 - 0.42 * smoothstep(0.5 - 0.035, 0.5, joint) * mix(0.4, 1.0, near);
-            stone *= 1.0 - 0.34 * smoothstep(0.16, 0.0, in_);
-            stone = mix(stone, vec3(0.30, 0.36, 0.14), 0.45 * smoothstep(0.62, 0.80, borderNoise(p * 0.7 + up * 0.4)) * smoothstep(0.5, 1.0, in_));
+            // (the rock that is carved about it wears the same: rockface.ts)
+            float up = (cameraPosition - vViewPosition * mat3(viewMatrix)).y, v = (up + 0.10 * p.x + 0.055 * p.y) / 6.0 + 0.13;
+            vec3 stone = mix(texture2D(rkFace, vec2(p.x / 6.0, v)).rgb, texture2D(rkFace, vec2(p.y / 6.0, v)).rgb, smoothstep(0.32, 0.68, down.x * down.x)) * (0.84 + 0.2 * borderNoise(p * 0.3 + up * 0.2));
             labBare = mix(labBare, stone, wall);
             labStony *= 1.0 - wall;
         }
@@ -357,7 +349,7 @@ export class Grass {
     readonly root = new Object3D()
     readonly material: PhysicalMaterial
     readonly uniforms = {grassPixels: {value: 1000}, grassDense: {value: 1}, grassDeep: {value: new Vector4(0.72, 0.62, 0.8, 1.1)}, grassLike: {value: new Vector4(0.12, 0.9, -1, 0)}, grassClear: {value: new Vector2()},
-        ...meadowUniforms(), landMap: {value: null as Texture | null}, landSize: {value: new Vector3(256, 1025, 0)}, landPick: {value: new Vector4()}, landCell: {value: 2}, landEarth: {value: new Color()}, landRock: {value: new Vector4()}, landBeach: {value: new Vector4()}, landHold: {value: new Vector4()}, landHeld: {value: new Vector2()}, stateMap: {value: null as Texture | null}, ...streamUniforms(), ...cropUniforms(), ...borderUniforms()}
+        ...meadowUniforms(), landMap: {value: null as Texture | null}, landSize: {value: new Vector3(256, 1025, 0)}, landPick: {value: new Vector4()}, landCell: {value: 2}, landEarth: {value: new Color()}, landRock: {value: new Vector4()}, rkTop: PICTURES.rkTop, rkFace: PICTURES.rkFace, landBeach: {value: new Vector4()}, landHold: {value: new Vector4()}, landHeld: {value: new Vector2()}, stateMap: {value: null as Texture | null}, ...streamUniforms(), ...cropUniforms(), ...borderUniforms()}
     /** by kind of tile, then by share */
     private _meshes: InstancedMesh[][] = []
     private _key = ''

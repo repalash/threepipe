@@ -26,6 +26,8 @@ export interface Surface {
     up?: [number, number]
     /** the bank's line on the world's z, for water: the pale water is along it (none: open water) */
     shore?: number
+    /** rock that brings its own beds and cracks: only broken and grown over, not drawn on */
+    plain?: boolean
 }
 
 /** The ingredients' strengths, shared by every material */
@@ -67,7 +69,7 @@ uniform float labSun;
 uniform float labRef;
 uniform float labSpan;
 uniform vec3 labUp;
-uniform float labShore;
+uniform float labShore, labPlain;
 uniform vec3 labClean;
 uniform vec3 labAccent;
 uniform vec3 labDeep;
@@ -231,6 +233,8 @@ float labSnowHigh = 0.0;
         float line = f.x * 0.62 + f.y * 0.21 + 0.42 * labNoise(f * 0.7 + 3.0) + 0.10 * labNoise(f * 3.1);
         float crack = 1.0 - smoothstep(0.004, 0.020, abs(fract(line) - 0.5));
         tone *= 1.0 - 0.30 * crack * smoothstep(0.45, 0.65, labNoise(f * 0.6 + 40.0));
+        tone = mix(tone, 1.0, labPlain);
+        broad = mix(broad, 0.6, labPlain);
         // (at the sea: dark and green as high as the waves wash it)
         float wash = labShore > -1e5 ? 1.0 - smoothstep(0.35, 1.7, at.y - labShore + 0.9 * (labNoise(at.xz * 0.9 + at.y) - 0.5)) : 0.0;
         tone *= mix(1.0, 0.94 + 0.12 * labTones(labNoise(at.xz * 1.1 + at.y * 1.7)), 0.8);
@@ -241,6 +245,7 @@ float labSnowHigh = 0.0;
         labShadeAlbedo *= mix(vec3(1.0), vec3(0.40, 0.48, 0.44), wash);
         // its ledges grown over: turf where earth could gather
         float turf = labShore > -1e5 ? smoothstep(0.88, 0.90, up + 0.10 * (labNoise(at.xz * 2.7) - 0.5)) * smoothstep(0.560, 0.580, labNoise(at.xz * 0.42 + 7.0) * 0.72 + 0.20 * labNoise(at.xz * 1.9) + 0.08 * labNoise(at.xz * 8.0)) * smoothstep(labShore + 2.2, labShore + 3.6, at.y) : 0.0;
+        turf *= 1.0 - 0.35 * labPlain;
         if (turf > 0.0) {
             vec3 green = mix(vec3(0.088, 0.262, 0.068), vec3(0.205, 0.345, 0.082), smoothstep(0.30, 0.86, brush)) * (0.80 + 0.40 * labNoise(at.xz * 9.0));
             base = mix(base, green, turf);
@@ -430,7 +435,7 @@ if (labKind == 13) {
         }
         // (much broken here, nearly whole there)
         float broken = smoothstep(0.30, 0.72, labNoise(labWorld.xz * 0.31 + labWorld.y * 0.23 + float(s) * 9.0));
-        normal = normalize(normal + (viewMatrix * vec4(who - 0.5, 0.0)).xyz * (s == 0 ? 0.16 + 0.34 * broken : 0.05 + 0.32 * broken));
+        normal = normalize(normal + (1.0 - 0.8 * labPlain) * (viewMatrix * vec4(who - 0.5, 0.0)).xyz * (s == 0 ? 0.16 + 0.34 * broken : 0.05 + 0.32 * broken));
     }
     nonPerturbedNormal = normal;
 }
@@ -554,7 +559,7 @@ export function dressMaterial(m: IMaterial, s: Surface) {
     m.registerMaterialExtensions?.([{
         extraUniforms: {
             labShade: STRENGTH.shade, labWhites: STRENGTH.whites, labGreens: STRENGTH.greens, labSimple: STRENGTH.simple, labAccents: STRENGTH.accents, labSun: SUN,
-            ...UNDER, ...YEAR, labRef: {value: s.ref ?? 0.2}, labSpan: {value: s.span ?? 1.76}, labUp: {value: new Vector3(...s.up ?? [0, 1], s.up ? 29.6 : 0)}, labShore: {value: s.shore ?? -1e6}, labClean: {value: linear(s.clean)}, labAccent: {value: linear(s.accent)},
+            ...UNDER, ...YEAR, labRef: {value: s.ref ?? 0.2}, labSpan: {value: s.span ?? 1.76}, labUp: {value: new Vector3(...s.up ?? [0, 1], s.up ? 29.6 : 0)}, labShore: {value: s.shore ?? -1e6}, labPlain: {value: s.plain ? 1 : 0}, labClean: {value: linear(s.clean)}, labAccent: {value: linear(s.accent)},
             ...greensOf(s),
         },
         // (what kind of surface it is, is known when it is compiled: the code for all other kinds falls away)
