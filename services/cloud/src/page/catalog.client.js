@@ -16,8 +16,6 @@ const PAGE = 48
 // lands, then every [data-source] label is drawn again
 const sourceLabel = s => S.summary?.source_info?.[s]?.label || S.labels[s] || s
 const sourceSpan = s => '<span data-source="' + esc(s) + '">' + esc(sourceLabel(s)) + '</span>'
-// the front page's first picks (`<source>/<name>`); the rows below it come from the catalog
-const FEATURED = ['threepipe/tile_harbour', 'khronos/DamagedHelmet', 'threepipe/tile_volcano', 'khronos/SheenChair', 'threepipe/riad']
 // the formats each viewer opens here (the file's extension or load_as), with the bundle and its plugins
 /**
  * The model formats the loaders of @threepipe/plugins-extra-importers register (extraImportPlugins; LDraw: .mpd only),
@@ -196,6 +194,7 @@ const ORBIT = '<span class="muted orbit">Drag to orbit, scroll or pinch to zoom<
 const RESET = () => '<button data-reset>' + icon('refresh') + 'Reset view</button>'
 // the apps that open a preset, and the page that does (the asset's key follows)
 const PRESET_APPS = {'photo-studio': ['Light Studio', 'https://studio.threepipe.org/?preset=']}
+// For an environment: how bright its lamps and sun are shows only when the picture is darkened.
 // The slider shows the current exposure each time the bar is drawn (a light or a shape change draws it again). Reset
 // goes back to the exposure the asset opened with (a saved scene's own), taken at the first draw after it loaded:
 // a later draw must not make the visitor's setting the one Reset returns to.
@@ -214,7 +213,7 @@ const VIEWERS = {
         meta: r => [r.triangles ? count(r.triangles) + ' tris' : '', size(r.size)],
         live: (f, a) => MODEL_FORMATS.has(f) || !!a.gen,
         start: startModel,
-        bar: a => ORBIT + exposureControl(a) + RESET(),
+        bar: () => ORBIT + RESET(),
         reset: () => modelHome ? modelHome() : frameLikeStill(tp, 'model'),
         acts: (r, main) => ['glb', 'gltf'].includes(fileExt(main)) ? '<a class="btn primary" target="_blank" rel="noopener" data-report="live" href="' + esc(EDITOR + encodeURIComponent(main.url)) + '">' + icon('open') + 'Open in editor</a>' : '',
         // a generator's parameters, filled once its live view built it (drawGenParams); its code then replaces the GLB's
@@ -452,6 +451,13 @@ el('show-filters').addEventListener('click', e => {
     const button = e.currentTarget
     button.setAttribute('aria-expanded', button.getAttribute('aria-expanded') === 'false' ? 'true' : 'false')
 })
+/** Which side of the tabs has more than fits */
+function fadeTabs() {
+    const t = el('kinds'), rest = t.scrollWidth - t.clientWidth - t.scrollLeft
+    t.classList.toggle('before', t.scrollLeft > 4); t.classList.toggle('after', rest > 4)
+}
+el('kinds').addEventListener('scroll', fadeTabs, {passive: true})
+new ResizeObserver(fadeTabs).observe(el('kinds'))
 function drawToolbar() {
     el('show-filters').classList.toggle('on', !!(S.license || S.source || S.order))
     const k = S.summary?.kinds || {}
@@ -459,9 +465,10 @@ function drawToolbar() {
     el('kinds').innerHTML = KINDS.filter(([key]) => !key || !S.summary || k[key] || key === 'texture').map(([key, label]) =>
         '<button type="button" role="tab" data-kind="' + key + '" aria-selected="' + (S.kind === key) + '" class="' + (S.kind === key ? 'on' : '') + '">'
         + esc(label) + (S.summary ? '<span class="n">' + esc(count(key ? k[key] : S.summary.total)) + '</span>' : '') + '</button>').join('')
-        + '<button type="button" class="mylikes' + (S.likes ? ' on' : '') + '" data-likes aria-pressed="' + !!S.likes + '">' + icon('heart') + 'My likes</button>'
+    el('likes').classList.toggle('on', !!S.likes); el('likes').setAttribute('aria-pressed', !!S.likes)
     const tabs = el('kinds'), selected = tabs.querySelector('.on')
     if (selected) tabs.scrollLeft = selected.offsetLeft - tabs.clientWidth / 2 + selected.offsetWidth / 2
+    fadeTabs()
     const sources = S.summary ? Object.entries(S.summary.sources).sort((a, b) => b[1] - a[1]) : []
     el('source').innerHTML = '<option value="">All sources</option>' + sources.map(([s, n]) =>
         '<option value="' + esc(s) + '"' + (S.source === s ? ' selected' : '') + '>' + esc(sourceLabel(s)) + ' (' + esc(count(n)) + ')</option>').join('')
@@ -507,7 +514,7 @@ function loadFacets() {
         })
 }
 function drawFilters() {
-    const opt = (attr, value, label, n, on) => '<button type="button" class="fopt' + (on ? ' on' : '') + '" ' + attr + '="' + esc(value) + '" aria-pressed="' + !!on + '"><span>' + label + '</span>'
+    const opt = (attr, value, label, n, on) => '<button type="button" class="fopt' + (on ? ' on' : '') + (value ? '' : ' any') + '" ' + attr + '="' + esc(value) + '" aria-pressed="' + !!on + '"><span>' + label + '</span>'
         + (n != null ? '<span class="n">' + esc(count(n)) + '</span>' : '') + '</button>'
     // a long list shows its first SHOWN (and the chosen one), then Show all
     const list = (key, opts) => {
@@ -547,18 +554,37 @@ filtersNode.addEventListener('toggle', e => {
 function alphaVideo(url) { // the turntable with alpha: it sits on the card in either theme
     return url && url.endsWith('-dark.mp4') ? url.replace('-dark.mp4', safari ? '-alpha.mov' : '-alpha.webm') : url
 }
+/** A licence on a card, short: a logo's own terms as a word (the title and the panel have it whole) */
+const licence = l => {
+    const all = (l || 'licence unknown').split(' AND '), own = all.filter(x => !x.startsWith('LicenseRef-LegalMark-'))
+    return esc((own.join(' AND ') || 'own terms').replaceAll('LicenseRef-', '') + (own.length && own.length < all.length ? ' + logo' : ''))
+}
+/** Our own files can be read by the page (CORS), so their size in the picture can be measured */
+const measured = r => (r.kind === 'model' || r.kind === 'animation') && r.thumb_url?.startsWith('https://files.threepipe.org/')
+const probe = Object.assign(document.createElement('canvas'), {width: 64, height: 64}).getContext('2d', {willReadFrequently: true})
+/** Shows a model on a transparent ground about as large as the card, whatever margin its picture has. One with a background stays */
+function fitPicture(img) {
+    probe.clearRect(0, 0, 64, 64); probe.drawImage(img, 0, 0, 64, 64)
+    const {data} = probe.getImageData(0, 0, 64, 64), solid = (x, y) => data[(y * 64 + x) * 4 + 3] > 20
+    if (solid(0, 0) || solid(63, 0) || solid(0, 63) || solid(63, 63)) return
+    // how far from the middle it reaches: it is scaled around the middle, as its turntable is
+    let reach = 0
+    for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) if (solid(x, y)) reach = Math.max(reach, Math.abs(x - 31.5) + 0.5, Math.abs(y - 31.5) + 0.5)
+    if (reach) img.parentElement.style.setProperty('--fit', Math.min(1.7, 0.43 * 64 / reach).toFixed(3))
+}
+el('content').addEventListener('load', e => { if (e.target.matches?.('img[crossorigin]')) fitPicture(e.target) }, true)
 function card(r, big) {
     const id = assetId(r), V = viewerOf(r.kind), sub = V.meta(r)
     const thumb = r.thumb_url
     return '<a class="sample k-' + esc(r.kind) + (S.a === id ? ' on' : '') + '" href="?a=' + esc(encodeURIComponent(id)) + '" data-a="' + esc(id) + '">'
-        + '<span class="img">' + (thumb ? '<img src="' + esc(thumb) + '"' + (/thumb-512\./.test(thumb) ? ' srcset="' + esc(thumb) + ' 512w, ' + esc(thumb.replace('thumb-512', 'thumb-1024')) + ' 1024w" sizes="' + (big ? '(max-width: 760px) 100vw, 50vw' : '(max-width: 760px) 50vw, 280px') + '"' : '') + ' alt="" loading="lazy" decoding="async">'
+        + '<span class="img">' + (thumb ? '<img src="' + esc(thumb) + '"' + (measured(r) ? ' crossorigin="anonymous"' : '') + (/thumb-512\./.test(thumb) ? ' srcset="' + esc(thumb) + ' 512w, ' + esc(thumb.replace('thumb-512', 'thumb-1024')) + ' 1024w" sizes="' + (big ? '(max-width: 760px) 100vw, 50vw' : '(max-width: 760px) 50vw, 280px') + '"' : '') + ' alt="" loading="lazy" decoding="async">'
             // no previews yet: an image is its own picture (an <img> runs no script, an SVG's neither), a file its format
             : r.kind === 'image' && IMAGE_FORMATS.has(fileExt({url: r.url, format: r.files_main?.[0]?.format})) && safeUrl(r.url) ? '<img src="' + esc(r.url) + '" alt="" loading="lazy" decoding="async">'
             : r.kind === 'file' ? formatTile(r) : '<span class="none">No preview</span>')
         + (r.video_url ? '<video muted loop playsinline preload="none" data-src="' + esc(alphaVideo(r.video_url)) + '"></video>' : '')
-        + (S.kind ? '' : '<span class="badge">' + esc(V.one) + '</span>') + heart(id, 'heart') + '</span>'
+        + (S.kind || !browsing() ? '' : '<span class="badge">' + esc(V.one) + '</span>') + heart(id, 'heart') + '</span>'
         + '<span class="t" title="' + esc(r.label) + '">' + esc(r.label) + '</span>'
-        + '<span class="s"><span class="meta">' + esc(sub.filter(Boolean).join(' · ')) + '</span><span class="lic">' + esc(r.license || 'licence unknown') + '</span></span></a>'
+        + '<span class="s"><span class="meta">' + esc(sub.filter(Boolean).join(' · ')) + '</span><span class="lic" title="' + esc(r.license || '') + '">' + licence(r.license) + '</span></span></a>'
 }
 const skeletons = n => '<div class="grid">' + '<div class="sample skeleton"><span class="img"></span><span class="t"></span><span class="s"></span></div>'.repeat(n) + '</div>'
 
@@ -609,8 +635,8 @@ new MutationObserver(records => {
 const ROWS = [
     {title: 'Procedural worlds', text: 'Dioramas and places built in code with threepipe, as GLB', query: {kind: 'model', tag: 'world'}, see: {kind: 'model', tag: ['world']}, wide: true},
     {title: 'Models', text: 'The best of all, by votes', query: {kind: 'model'}, see: {kind: 'model'}},
-    {title: 'Environments', text: 'HDRIs from Poly Haven and ambientCG, to light a scene', query: {kind: 'environment'}, see: {kind: 'environment'}, wide: true},
-    {title: 'Materials', text: 'PBR materials from Poly Haven and ambientCG', query: {kind: 'material'}, see: {kind: 'material'}},
+    {title: 'Environments', text: 'HDRIs and skies, to light a scene', query: {kind: 'environment'}, see: {kind: 'environment'}, wide: true},
+    {title: 'Materials', text: 'PBR materials, each on a shader ball', query: {kind: 'material'}, see: {kind: 'material'}},
     {title: 'Animations', text: 'Skeletal clips, each played on the model it is made for', query: {kind: 'animation'}, see: {kind: 'animation'}},
     {title: 'Procedural models', text: 'Trees, houses, bridges and more, built live with their parameters', query: {source: 'threepipe', tag: 'generator'}, see: {source: 'threepipe', tag: ['generator']}},
 ]
@@ -620,16 +646,18 @@ let rowObserver
 const shelfObservers = []
 function drawHome() {
     const token = homeToken
-    el('content').innerHTML = '<div class="home">'
+    el('content').innerHTML = '<div class="home"><div class="intro"><h1>Free 3D models, materials and environments.</h1> Each with its licence. Open one to see it live, then load it in threepipe or three.js with one line.</div>'
         + '<div class="featured" id="featured">' + '<div class="sample skeleton"><span class="img"></span></div>'.repeat(5) + '</div>'
         + ROWS.map((r, i) => '<section class="row"><div class="row-h"><h2>' + esc(r.title) + '</h2><p>' + esc(r.text) + '</p><button class="see" data-see="' + i + '">See all</button>'
             + '<span class="steps"><button disabled aria-label="Previous ' + esc(r.title) + '">‹</button><button disabled aria-label="Next ' + esc(r.title) + '">›</button></span></div>'
             + '<div class="strip" id="row' + i + '">' + '<div class="sample skeleton"><span class="img"></span><span class="t"></span><span class="s"></span></div>'.repeat(8) + '</div></section>').join('')
         + '</div>'
-    const featured = api('assets', {key: FEATURED, limit: FEATURED.length})
-        .then(({items}) => FEATURED.map(id => items.find(r => assetId(r) === id)).filter(Boolean))
-    featured.then(rows => { if (token === homeToken && el('featured')) el('featured').innerHTML = rows.map((r, i) => card(r, i === 0)).join('') })
-        .catch(() => { if (token === homeToken) el('featured')?.remove() })
+    // five of the best looking by votes, others each day (src/featured.ts)
+    api('featured').then(({items}) => {
+        if (token !== homeToken || !el('featured')) return
+        if (items.length) el('featured').innerHTML = items.map((r, i) => card(r, i === 0)).join('')
+        else el('featured').remove()
+    }).catch(() => { if (token === homeToken) el('featured')?.remove() })
 
     // Keep the initial requests for the featured assets and the first visible shelves.
     const loadRow = async strip => {
@@ -872,7 +900,7 @@ async function drawPanel() {
     const code = V.code(r, codeFile)
     const details = [
         main.format && ['Format', main.format.toUpperCase()], main.size && ['File size', size(main.size)],
-        r.triangles && [files.length > 1 ? 'Triangles (default file)' : 'Triangles', r.triangles.toLocaleString()], m.vertices && ['Vertices', m.vertices.toLocaleString()],
+        r.triangles && ['Triangles', r.triangles.toLocaleString()], m.vertices && ['Vertices', m.vertices.toLocaleString()],
         m.meshes && ['Meshes', m.meshes], m.materials && ['Materials', m.materials], m.textures && ['Textures', m.textures],
         m.width && m.height && ['Size', m.width + ' × ' + m.height + ' px'],
         r.kind !== 'animation' && m.animations && m.animations.length && ['Animations', m.animations.map(x => x.name || 'clip').join(', ')],
@@ -917,7 +945,7 @@ async function drawPanel() {
         + '</div>'
         + (document.fullscreenEnabled ? '<button class="enlarge" data-full aria-label="Toggle fullscreen" title="Toggle fullscreen"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6V2h4m4 0h4v4M2 10v4h4m4 0h4v-4"/></svg></button>' : '')
         + '<div class="stage-bar" id="stagebar" hidden></div></div>'
-        + '<div class="asset-info"><div class="ph"><h2>' + esc(r.label) + '<span class="sub">' + esc(V.one) + ' · ' + sourceSpan(r.source) + '</span></h2>'
+        + '<div class="asset-info"><div class="ph"><h2>' + esc(r.label) + '<span class="sub">' + esc(V.one) + ' · ' + sourceSpan(r.source) + esc((V.meta?.(r) || []).filter(Boolean).map(x => ' · ' + x).join('')) + '</span></h2>'
         + '<button class="ghost" data-dock title="Switch between the full inspector and the side panel"></button>'
         + '<button class="icon" data-close title="Close" aria-label="Close">' + icon('x') + '</button></div>'
         + '<div class="acts-bar">'
@@ -929,7 +957,6 @@ async function drawPanel() {
         + '<button data-copy="' + esc(pageLink) + '" data-report="share" title="A link to this page">' + icon('link') + 'Share</button>'
         + (safeUrl(r.source_url) ? '<a class="btn ghost" target="_blank" rel="noopener" href="' + esc(safeUrl(r.source_url)) + '">' + icon('globe') + 'Source</a>' : '')
         + '</div>'
-        + (details.length ? '<div class="sec"><div class="sh">Details</div><div class="sb">' + details.map(([k, v]) => '<div class="kv"><b>' + esc(k) + '</b><span>' + esc(v) + '</span></div>').join('') + '</div></div>' : '')
         + (V.sections?.(r, gen) || '')
         + (about ? '<div class="sec"><div class="sb pad about">' + esc(about) + '</div></div>' : '')
         + '<div class="sec"><div class="sh">Licence and credit</div><div class="sb credit">'
@@ -951,6 +978,7 @@ async function drawPanel() {
             // a map set has no file of its own: a row for each map (color, normal, ...)
             : f.map_urls ? Object.entries(f.map_urls).map(([map, u]) => fileRow(u, fileLabel(f, files.length > 1) + ' · ' + map, [f.normal_convention && map === 'normal' ? f.normal_convention : ''])).join('') : '').join('')
         + (files.length > 16 ? '<div class="muted">' + (files.length - 16) + ' more: <a href="' + esc(API + 'assets/' + assetPath(id) + '/files') + '" target="_blank" rel="noopener">all files</a></div>' : '') + '</div></div>'
+        + (details.length ? '<div class="sec"><div class="sh">Details</div><div class="sb">' + details.map(([k, v]) => '<div class="kv"><b>' + esc(k) + '</b><span>' + esc(v) + '</span></div>').join('') + '</div></div>' : '')
         + linksSection(r)
         + (tags.length ? '<div class="sec"><div class="sh">Tags</div><div class="sb tags">' + tags.slice(0, 40).map(t => '<a data-tag="' + esc(t) + '">' + esc(t) + '</a>').join('') + '</div></div>' : '')
         + '</div>'
@@ -976,7 +1004,7 @@ async function relatedModels(a) {
         const links = items.filter(x => assetId(x) !== open && x.thumb_url).slice(0, 3).map(x =>
             '<a data-a="' + esc(assetId(x)) + '" href="?a=' + encodeURIComponent(assetId(x)) + '" title="' + esc(x.label) + '">'
             + '<img src="' + esc(x.thumb_url) + '" alt="' + esc(x.label) + '" loading="lazy"></a>')
-        if (links.length) el('usecode').closest('.sec').insertAdjacentHTML('afterend', '<div class="sec"><div class="sh">'
+        if (links.length) panel.querySelector('.asset-info').insertAdjacentHTML('beforeend', '<div class="sec"><div class="sh">'
             + (world ? 'More worlds' : 'More models') + '</div><div class="sb related">' + links.join('') + '</div></div>')
     } catch (e) { /* suggestions are optional */ }
 }

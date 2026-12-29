@@ -1,7 +1,7 @@
 <script setup>
 import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
 import {withBase} from 'vitepress'
-import {modelUrl, posterUrl, shots, thumbnails, tweakpaneEditorUrl, tweakpaneShot} from './assets.js'
+import {catalogShot, modelUrl, posterUrl, thumbnails, tweakpaneEditorUrl, tweakpaneShot} from './assets.js'
 import {useStage} from './useStage.js'
 import {studios} from './studios.js'
 import Benchmark from './Benchmark.vue'
@@ -328,25 +328,12 @@ async function copy(event) {
             <p>Set up lighting, materials and cameras in the browser.</p>
           </a>
           <a href="https://cloud.threepipe.org/catalog">
-            <div ref="catalogPreview" class="capture" @pointermove="inspect" @pointerleave="$event.currentTarget.classList.remove('inspecting')"><img loading="lazy" :src="shots + 'catalog.webp'" alt="The threepipe cloud asset catalog"></div>
-            <h2>Cloud catalog<i class="out" aria-hidden="true"></i></h2>
-            <p>Find models, environments and materials with licenses and credits.</p>
+            <div ref="catalogPreview" class="capture" @pointermove="inspect" @pointerleave="$event.currentTarget.classList.remove('inspecting')"><img loading="lazy" :src="catalogShot" alt="The threepipe cloud asset catalog"></div>
+            <h2>Asset catalog</h2>
+            <p>41,000 free models, materials, environments and more, each with its license.</p>
           </a>
         </section>
         <section ref="start" class="start">
-          <a class="stamp" href="#top" aria-label="Back to the scene">
-            <svg viewBox="0 0 48 48" aria-hidden="true">
-              <defs>
-                <path id="sheet" d="M2 12 21 2Q24 .5 27 2L42 10Q45 11 47 11C39 16 39 22 33 24Q31 25 28 23L2 14Q.5 13 2 12"/>
-                <linearGradient id="amber" x2=".8" y2="1"><stop stop-color="#ff7630"/><stop offset="1" stop-color="#ffca00"/></linearGradient>
-                <linearGradient id="coral" x2=".65" y2="1"><stop stop-color="#ff9273"/><stop offset="1" stop-color="#ff3906"/></linearGradient>
-                <linearGradient id="rose" x2="1" y2=".6"><stop stop-color="#ff6974"/><stop offset=".6" stop-color="#ff8979"/><stop offset="1" stop-color="#ff494f"/></linearGradient>
-              </defs>
-              <use href="#sheet" y="20" fill="url(#amber)"/>
-              <use href="#sheet" y="10" fill="url(#coral)" opacity=".91"/>
-              <use href="#sheet" fill="url(#rose)" opacity=".92"/>
-            </svg>
-          </a>
           <div><h2>Start building</h2><a :href="withBase('/guide/getting-started.html')">Quickstart guide<i class="out" aria-hidden="true"></i></a></div>
           <button aria-label="Copy project command" @click="copy">
             <code><span aria-hidden="true" class="prompt"></span>{{ command }}</code>
@@ -358,12 +345,13 @@ async function copy(event) {
           <h2 id="under-hood">Under the hood</h2>
           <ul>
             <li v-for="f in features" :key="f.title">
-              <a :href="f.link.startsWith('/') ? withBase(f.link) : f.link" v-bind="f.link.startsWith('http') ? {target: '_blank', rel: 'noopener'} : {}">
-                <h3>{{ f.title }}<i v-if="f.link.startsWith('http')" class="out" aria-hidden="true"></i></h3>
+              <a :href="withBase(f.link)">
+                <h3>{{ f.title }}</h3>
                 <p>{{ f.text }}</p>
               </a>
             </li>
           </ul>
+          <p class="also">Also from us: <a href="https://3dviewer.xyz/">3D Viewer</a>, an offline app for macOS and Windows, and <a href="https://ijewel3d.com/">iJewel3D</a>, for jewellery. <a :href="withBase('/guide/features.html')">All features</a></p>
         </section>
       </main>
       <footer>

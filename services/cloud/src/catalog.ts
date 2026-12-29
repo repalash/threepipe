@@ -4,6 +4,7 @@ import {base64url, CloudEnv, jsonBody} from './env'
 import {assertScope, isStaff, requireUser} from './auth'
 import {CATALOG_TAG, purgeCache, RANK_TAG, sentCredentials} from './cache'
 import {CATALOG_BROWSER_CACHE, CATALOG_EDGE_CACHE} from './limits'
+import {featuredKeys} from './featured'
 import {callerOf, linkSite} from './catalogStats'
 import {LIKED_SQL} from './likes'
 import {
@@ -23,6 +24,7 @@ export {CATALOG_KINDS, CATALOG_RELATIONS, CATALOG_SOURCES, CATALOG_STATUSES, PAR
  *   GET    /api/v1/catalog/assets?kind&source&status&commercial&attribution&tag&not_tag&key&q&order&cursor&limit&count
  *                                                     → {items: [card], next, total?}. tag, not_tag and key repeat (tag: all
  *                                                     of them, not_tag: none of them); count=1 adds the number of matches
+ *   GET    /api/v1/catalog/featured                   → {items: [card]}: what the front page shows large, five a day (src/featured.ts)
  *   GET    /api/v1/catalog/assets/<source>/<name>     → the card with source_url, metadata, files, tags, parts and links
  *   GET    /api/v1/catalog/assets/<source>/<name>/files → {files}
  *   GET    /api/v1/catalog/parts?kind&role&asset&q&source&commercial&attribution&tag&status&cursor&limit&count → {items: [part], next, total?}: what is inside
@@ -99,6 +101,7 @@ const fileRow = (r: Row) => {
 }
 const bad = (message: string) => new HTTPException(400, {message})
 
+const DAY_MS = 24 * 60 * 60 * 1000
 /** Every public catalog response. The edge cache and the read rate limit attach here. */
 export function catalogJson(c: Context<CloudEnv>, body: unknown, status: 200 | 404 = 200, tag = CATALOG_TAG) {
     const headers: Record<string, string> = {'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*'}
@@ -467,6 +470,17 @@ export function catalogRoutes(app: Hono<CloudEnv>) {
         const next = last ? encodeCursor(last._o, last.key as string) : null
         for (const r of items) { delete r._o; parseRow(r) }
         return catalogJson(c, {items, next, ...total ? {total: (total.results[0] as {n: number}).n} : {}}, 200, c.req.query('order') === 'best' ? `${CATALOG_TAG},${RANK_TAG}` : undefined)
+    })
+
+    // the front page's large picks: new ones each day (UTC), so the edge keeps them until midnight at most
+    app.get('/api/v1/catalog/featured', async c => {
+        const now = Date.now(), db = c.env.PRIMARY_DB, keys = await featuredKeys(db, new Date(now).toISOString().slice(0, 10))
+        const {sql, params} = listQuery(() => undefined, k => k === 'key' ? keys : [], 'ok')
+        const rows = keys.length ? (await db.prepare(sql).bind(...params).all()).results as Row[] : []
+        for (const r of rows) { delete r._o; parseRow(r) }
+        const response = catalogJson(c, {items: keys.flatMap(k => rows.find(r => r.key === k) ?? [])}, 200, `${CATALOG_TAG},${RANK_TAG}`)
+        if (response.headers.has('cloudflare-cdn-cache-control')) response.headers.set('cloudflare-cdn-cache-control', `max-age=${Math.max(1, Math.ceil((DAY_MS - now % DAY_MS) / 1000))}`)
+        return response
     })
 
     app.get('/api/v1/catalog/assets/:source/:name', async c => {

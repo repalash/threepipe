@@ -80,7 +80,7 @@ function start() {
     <div class="headings">
       <div :inert="!!phase">
       <h1>3D for the web.<br><span>In real time.</span></h1>
-      <p>threepipe is an open-source toolkit for three.js. Explore real-time lighting with <a :href="withBase('/package/webgi-plugins.html')">WebGI</a>.</p>
+      <p>Build 3D viewers, configurators and editors with an open-source framework on three.js.</p>
       <div class="cta">
         <a class="primary" :href="withBase('/guide/getting-started.html')">Get started</a>
         <a class="secondary" :href="withBase('/examples/')" target="_self">Examples</a>
