@@ -185,10 +185,13 @@ export class RandomizedDirectionalLight extends DirectionalLight2 implements IDi
 
     }
 
+    /**
+     * The light stands in the middle of what it lights (`randomizePosition` only turns it), so its shadow camera looks
+     * both ways: `near` half frustums behind it, and `far` in front.
+     */
     refreshShadowCamNearFar() {
-        const dist = new Vector3().subVectors(this.target.position, this.shadow.camera.position).length()
-        this.shadow.camera.near = dist - this._shadowParams.near * this._shadowParams.frustumSize / 2
-        this.shadow.camera.far = dist + this._shadowParams.far * this._shadowParams.frustumSize / 2
+        this.shadow.camera.near = -this._shadowParams.near * this._shadowParams.frustumSize / 2
+        this.shadow.camera.far = this._shadowParams.far * this._shadowParams.frustumSize / 2
     }
 
     dispose(): void {

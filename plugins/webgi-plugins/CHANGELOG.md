@@ -6,8 +6,16 @@ All notable changes to this plugin will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- `AdvancedGroundPlugin`: `edgeFade`, `edgeFadeStart` and `edgeFadeEnd`, a radial alpha fade of a transparent ground, with or without baked shadows (`edgeFadeExtension`)
+- `AdvancedGroundPlugin`: `reflectionDistortion` (`Reflector2.distortion`), the planar reflection bent by the ground's normal or bump map as in three.js `Water`, for its central sample and its blur taps. A uniform: animating it does not recompile
+- `AdvancedGroundPlugin`: `reflectionEnvironment` (`Reflector2.environment`), the environment map where the planar reflection has no object, so a dark object on a light glossy ground has a dark reflection. Off by default: the reflections only add light, as before
+- `ShadowMapBaker`: `shadowCatcher` (default on, as before). Off, a transparent ground keeps its opacity outside the baked shadow, so its reflections stay visible there
+
 ### Fixed
 
+- `AdvancedGroundPlugin`: the baked shadow of a small model (a ground of up to about 1.5 units) was empty. The near plane of the bake's light (`RandomizedDirectionalLight`) was one unit too far, so it cut the model away
 - `ShadowMapBaker` (the shadow bake of `AdvancedGroundPlugin`) keeps the shader of its bake material between frames, instead of compiling it again for each one. `FSShadowMaterial.dispose(false)` follows `userData.disposeOnIdle`. With threepipe after 0.8.1, `userData.disposeOnIdle = false` on the ground's material keeps that one too (#213)
 
 ## [0.9.0] - 2026-12-27

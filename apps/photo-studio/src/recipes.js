@@ -504,7 +504,7 @@ export function addRig(lighting, info) {
     const i = known ?? rigs.length
     let title = lighting.title,
         n = 2
-    while (rigs.some((r, j) => j !== i && r[0] === title)) title = lighting.title + ' (' + n++ + ')'
+    while (rigs.some((r, j) => j !== i && r[0] === title)) title = lighting.title.slice(0, 54).trim() + ' (' + n++ + ')' // a title has up to 60 characters (setup.js)
     rigs[i] = [title, lighting.bg, lighting.ambient, lighting.lamps]
     added.set(i, {lighting: {...structuredClone(lighting), title}, info})
     return i
