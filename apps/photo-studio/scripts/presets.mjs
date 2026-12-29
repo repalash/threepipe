@@ -33,12 +33,20 @@ try {
         const page = await browser.newPage({viewport: {width: 1000, height: 640}})
         await page.goto(`http://localhost:${PORT}/?model=${model}`)
         await page.waitForFunction(() => document.getElementById('load').hidden && document.querySelector('#shots button'), null, {timeout: 120000})
+        // square, with the whole subject in it
+        await page.evaluate(() => {
+            const aspect = document.getElementById('aspect')
+            aspect.value = '1:1'
+            aspect.dispatchEvent(new Event('change'))
+            document.getElementById('compose').click()
+        })
         for (const {i, name} of all.filter(p => p.model === model)) {
             const still = await page.evaluate(async rig => {
                 const pick = document.getElementById('rigPick')
                 pick.value = rig
                 pick.dispatchEvent(new Event('change'))
-                await new Promise(r => setTimeout(r, 900)) // drawn, then once more at full quality
+                // the studio draws in its own animation frame: after a few of them this light is on the canvas, however slow it is
+                for (let n = 0; n < 4; n++) await new Promise(r => requestAnimationFrame(r))
                 const from = document.getElementById('beauty'), to = Object.assign(document.createElement('canvas'), {width: 512, height: 512})
                 const side = Math.min(from.width, from.height)
                 to.getContext('2d').drawImage(from, (from.width - side) / 2, (from.height - side) / 2, side, side, 0, 0, 512, 512)
@@ -53,6 +61,14 @@ try {
 } finally {
     await browser.close()
     process.kill(-server.pid)
+}
+
+// two rigs never give the same picture: one that does was taken before its light was drawn
+const pictures = new Map()
+for (const {name} of all) {
+    const bytes = fs.readFileSync(path.join(out, name + '.webp')).toString('base64')
+    if (pictures.has(bytes)) throw new Error(`${name} has the picture of ${pictures.get(bytes)}`)
+    pictures.set(bytes, name)
 }
 
 const assets = base => all.map(({i, title, name, model}) => ({
