@@ -9,6 +9,16 @@
     overflow:clip;
 }
 .homepage .wrap {width:min(89%,1360px);margin:auto}
+/* what is new, over the header on every scene: its own dark ground, above the scene's */
+.homepage .news {
+    display:flex;align-items:center;justify-content:center;gap:.8em;min-height:42px;padding:6px 16px;
+    position:relative;z-index:3;background:#0c0c0e;border-bottom:1px solid #ffffff14;font-size:.92em;color:#d8d3ce
+}
+.homepage .news strong {font-weight:600;color:#fff}
+.homepage .news b {font-size:.82em;font-weight:600;color:#2a1602;background:#ffb642;border-radius:99px;padding:.1em .7em}
+.homepage .news .go {white-space:nowrap;color:#ffb642;font-weight:550}
+.homepage .news:hover {color:#fff}
+@media(max-width:760px) {.homepage .news .more {display:none}}
 .homepage :is(header,nav,footer,.row,.controls,.light,.brand) {display:flex;align-items:center;gap:clamp(16px,2.8vw,44px)}
 .homepage header {height:74px;position:relative;z-index:2}
 .homepage .brand {font-size:1.42em;font-weight:700;letter-spacing:-.045em;gap:.4em}
