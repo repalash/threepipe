@@ -665,7 +665,6 @@ export default {
         indexes: [
             {fields: ['voter', 'asset_a', 'asset_b'], unique: true},
             {fields: ['voter', 'created']}, // a voter's votes of the day
-            {fields: ['asset_a']}, {fields: ['asset_b']},
         ],
         triggers: [createdTrigger, updatedTrigger],
         extensions: [{

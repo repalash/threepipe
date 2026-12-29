@@ -241,6 +241,13 @@ often the better its assets look. `threepipe_set_votes` has the votes, `threepip
 The run is nightly, and every three hours when someone voted (`VOTES_CRON`); staff start it with Rank now on the page. The front
 page's rows and the page's lists open with the best (the API's default stays `name`).
 
+**What it reads and writes** (D1 bills rows; measured with 40,000 assets). A pair reads about 40 rows, a vote 30 to 70 and writes 4. The assets
+to draw from are one scan of a kind (160,000 rows), kept an hour in the data centre's cache (`poolOf`). A run reads 300,000 rows. It
+writes only what changed, the largest changes first: 2,000 ranks at most in the day, 10,000 at night, all with Rank now (4 rows
+each), as one vote on a set moves thousands of assets. It purges the lists sorted by rank (`RANK_TAG`), not the whole
+catalog: the front page's tags and totals read 780,000 rows. The /catalog page asks without the session, so a signed-in visitor's lists come
+from the edge cache too.
+
 A vote needs the signed ticket of a pair we gave, so nobody chooses what to vote on. A voter's second vote on a pair
 replaces the first. Staff count twice, signed-in users once, anonymous visitors a quarter; the limits of a day are
 `VOTES_DAILY` (`src/limits.ts`). `threepipe_asset_votes` keeps no IP: an anonymous voter is a keyed hash of the day and the IP.

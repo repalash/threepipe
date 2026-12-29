@@ -146,7 +146,11 @@ const validId = s => /^[\w.-]{1,80}\/[\w.()-]{1,160}$/.test(String(s || '')) ? S
 async function api(path, params) {
     const q = new URLSearchParams()
     for (const [k, v] of Object.entries(params || {})) for (const x of [v].flat()) if (x !== '' && x !== undefined && x !== null) q.append(k, x)
-    const r = await fetch(API + path + (q.toString() ? '?' + q : ''))
+    // without the session: an answer for everyone comes from the edge cache, one for a signed-in visitor is read from the database
+    // each time. With it only their likes, and what is not there for everyone (staff open an asset that waits for approval)
+    const get = credentials => fetch(API + path + (q.toString() ? '?' + q : ''), {credentials})
+    let r = await get(params?.liked ? 'same-origin' : 'omit')
+    if (r.status === 404 && UI.user()) r = await get('same-origin')
     if (!r.ok) throw new Error('HTTP ' + r.status)
     return r.json()
 }
