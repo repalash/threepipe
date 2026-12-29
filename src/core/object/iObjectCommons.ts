@@ -15,6 +15,18 @@ import {createLineDepthMaterial, createLineGBufferMaterial} from '../../utils/li
 import {ThreeViewer} from '../../viewer'
 
 /**
+ * Meshes that were disposed and not added to a scene since (`Object3DManager.registerObject` takes them out). They can still
+ * be in the scene (`dispose(false)`), and so among the meshes of a material, but do not keep it.
+ */
+export const disposedMeshes = new WeakSet<IObject3D>()
+
+/** Whether a mesh in the scene other than this one, and not disposed itself, uses a material or a geometry */
+function isUsedByOther(resource: IMaterial | IGeometry, mesh: IObject3D): boolean {
+    for (const other of resource.appliedMeshes ?? []) if (other !== mesh && !disposedMeshes.has(other)) return true
+    return false
+}
+
+/**
  * The wrappers of {@link iObjectCommons.dispatchEvent} and its siblings use only `this` and the method they wrap, so
  * one wrapper per wrapped method serves every object (most wrap the same prototype method): an upgraded object holds
  * no closures of its own for them.
@@ -352,8 +364,9 @@ export const iObjectCommons = {
         },
         /** The mesh's materials and geometry are disposed with it (if no other mesh uses them) */
         onMeshDispose: function(this: IObject3D): void {
-            (this.materials || [<IMaterial> this.material]).forEach(m => m?.dispose(false))
-            this.geometry?.dispose(false)
+            disposedMeshes.add(this)
+            for (const m of this.materials || [<IMaterial> this.material]) if (m && !isUsedByOther(m, this)) m.dispose(false)
+            if (this.geometry && !isUsedByOther(this.geometry, this)) this.geometry.dispose(false)
         },
         onGeometryUpdate: function(this: IObject3D, e: IGeometryEventMap['geometryUpdate']&Event<'geometryUpdate'>): void {
             if (!e.bubbleToObject) return
