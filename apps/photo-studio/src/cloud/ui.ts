@@ -3,7 +3,7 @@ import {cleanName, NAME} from '../setup.js'
 import {type CatalogCard, type CatalogKind, catalogModel, catalogPreset, creditOf, hasPresets, pageOf, searchCatalog} from '../catalog'
 import {CLOUD} from '../endpoint'
 import './cloud.css'
-import {type Draft, dropDraft, keepDraft, keepFiles, listDrafts, pruneDrafts, readFiles, type SavedAs} from './draft'
+import {type Draft, dropDraft, hasStorage, keepDraft, keepFiles, listDrafts, pruneDrafts, readFiles, type SavedAs} from './draft'
 import {ChangedElsewhere, messageOf, StudioDrive} from './drive'
 import {type ModelRef, readPreset, type StudioState, writePreset, writeProject} from './project'
 
@@ -78,6 +78,7 @@ export function connect(studio: Studio) {
     const drive = new StudioDrive(), docs = new Map<StudioModel, Doc>()
     let doc: Doc | null = null, ready = false, opening = false, saving: Promise<boolean> | null = null, failure = ''
     let storage = true, uploading = false
+    void hasStorage().then(can => { storage = can })
     const signedIn = () => drive.auth.signedIn
     const keepAll = () => localStorageGet('photo-studio-autokeep') !== 'off'
 

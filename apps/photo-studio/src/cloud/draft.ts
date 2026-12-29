@@ -34,6 +34,9 @@ const open = () => new Promise<IDBDatabase>((resolve, reject) => {
     req.onerror = () => reject(req.error)
 })
 
+/** Whether this page can keep anything: a sandboxed preview cannot. */
+export const hasStorage = () => open().then(db => { db.close(); return true }, () => false)
+
 async function run<T>(stores: ('drafts' | 'files')[], mode: IDBTransactionMode, act: (tx: IDBTransaction) => IDBRequest<T>): Promise<T> {
     const db = await open()
     try {

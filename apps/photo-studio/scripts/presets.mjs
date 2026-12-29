@@ -28,7 +28,8 @@ const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--stric
 const browser = await chromium.launch({executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']})
 try {
     for (let i = 0; i < 50; i++) if (await fetch(`http://localhost:${PORT}/`).then(r => r.ok, () => false)) break; else await new Promise(r => setTimeout(r, 200))
-    await Promise.all([...new Set(all.map(p => p.model))].map(async model => {
+    const models = [...new Set(all.map(p => p.model))]
+    const shoot = async model => {
         const page = await browser.newPage({viewport: {width: 1000, height: 640}})
         await page.goto(`http://localhost:${PORT}/?model=${model}`)
         await page.waitForFunction(() => document.getElementById('load').hidden && document.querySelector('#shots button'), null, {timeout: 120000})
@@ -46,7 +47,9 @@ try {
             fs.writeFileSync(path.join(out, name + '.webp'), Buffer.from(still.split(',')[1], 'base64'))
         }
         await page.close()
-    }))
+    }
+    // two at a time: each page renders on this machine's CPU
+    await Promise.all([0, 1].map(async() => { while (models.length) await shoot(models.shift()) }))
 } finally {
     await browser.close()
     process.kill(-server.pid)
