@@ -8,6 +8,7 @@ All notable changes to this plugin will be documented in this file.
 
 ### Fixed
 
+- `VelocityBufferPlugin`: the previous matrices of an instanced mesh are uploaded only when its instances have moved, and before the draws of the pass. They were uploaded in every frame between the draws, which Apple GPUs and phones pay dearly for: 2.3 ms of a 10.7 ms frame in a harbour of still instances
 - `ShadowMapBaker` (the shadow bake of `AdvancedGroundPlugin`) keeps the shader of its bake material between frames, instead of compiling it again for each one. `FSShadowMaterial.dispose(false)` follows `userData.disposeOnIdle`. With threepipe after 0.8.1, `userData.disposeOnIdle = false` on the ground's material keeps that one too (#213)
 
 ## [0.9.0] - 2026-12-27

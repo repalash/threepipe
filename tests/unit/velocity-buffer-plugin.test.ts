@@ -77,3 +77,54 @@ test('the TAA clamp is compiled out only while it is off (the history kept as re
     pass.clamp = true
     expect(pass.material.defines.TAA_NO_CLAMP).toBeUndefined()
 })
+
+/** Draws a mesh as the pass does; gives what the shader reads as the previous matrix of an instance (its x), and the uploads */
+function drawer() {
+    const material = new VelocityBufferPlugin().material as any, mesh = new tp.InstancedMesh(new tp.BoxGeometry(1, 1, 1), new tp.MeshBasicMaterial(), 3), parent = new tp.Group()
+    parent.add(mesh)
+    const uploads: any[] = [], versions = new Map<any, number>()
+    // (as three.js: a texture is uploaded when its version is another one than at the last upload)
+    const upload = (t: any) => { if (versions.get(t) !== t.version) { versions.set(t, t.version); uploads.push(t) } }
+    let frame = 0
+    const move = (x: number) => { for (let i = 0; i < 3; i++) mesh.setMatrixAt(i, new tp.Matrix4().makeTranslation(x + i, 0, 0)); mesh.instanceMatrix.needsUpdate = true }
+    const draw = (groups = 1) => {
+        frame++
+        material.prepareFrame({initTexture: upload})
+        const before = uploads.length
+        let previous = 0
+        for (let i = 0; i < groups; i++) {
+            material._instancePrevious(mesh, frame)
+            const u = material.extraUniformsToUpload, t = u.instanceMatrixPrevious.value
+            if (t) upload(t)
+            previous = u.hasInstanceMatrixPrevious.value ? t.image.data[16 + 12] : mesh.instanceMatrix.array[16 + 12]
+        }
+        return {previous: previous - 1, amongDraws: uploads.length - before}
+    }
+    return {move, draw, uploads}
+}
+
+test('instances that do not move upload nothing, and have no motion', () => {
+    const {move, draw, uploads} = drawer()
+    move(5)
+    for (let i = 0; i < 5; i++) expect(draw()).toEqual({previous: 5, amongDraws: 0})
+    expect(uploads.length).toBe(0)
+})
+
+test('instances that move have the matrices of the last frame, uploaded once and before the draws', () => {
+    const {move, draw, uploads} = drawer()
+    move(1)
+    draw()
+    for (let x = 2; x < 6; x++) {
+        move(x)
+        expect(draw(2)).toEqual({previous: x - 1, amongDraws: 0}) // (two material groups: the same for both)
+    }
+    expect(uploads.length).toBe(4)
+    // they stop: one frame later there is no motion left, and nothing more to upload
+    expect(draw().previous).toBe(5)
+    expect(draw().previous).toBe(5)
+    expect(uploads.length).toBe(4)
+    // and go on from where they stood
+    move(9)
+    expect(draw()).toEqual({previous: 5, amongDraws: 0})
+    expect(draw().previous).toBe(9)
+})
