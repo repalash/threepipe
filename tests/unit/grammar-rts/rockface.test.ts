@@ -22,7 +22,9 @@ describe('the rock of a wall', () => {
         let low = 9, high = 0, out = 9, n = 0
         for (let k = 0; k < f.p.length / 3; k++) {
             const [x, y] = at(f, k)
-            low = Math.min(low, y); high = Math.max(high, y); out = Math.min(out, x)
+            low = Math.min(low, y); high = Math.max(high, y)
+            // (under the ground it goes back in)
+            if (y > 0.5) out = Math.min(out, x)
             if (y > 1.5 && y < 7.5 && x < 1.1) { n += f.n[k * 3] < 0.3 ? 1 : 0 }
             if (x > 3.2) expect(y).toBeLessThan(9.01)
         }

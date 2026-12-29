@@ -131,6 +131,8 @@ export function rockFace({h, by: hands, i0, j0, half, sea}: Ask, stones: Stone[]
     const dark = Array.from({length: P.length / 3}, (_, v) => stone(carve, P[v * 3], P[v * 3 + 1], P[v * 3 + 2], to[v])[1])
     const quads: number[] = []
     for (let k = 1; k < M - 1; k++) for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) {
+        // (where no wall is near the solid only lies deep in the ground: that is not drawn)
+        if (soft[j * N + i] <= 0) continue
         const o = (k * N + j) * N + i, s = f[o] < 0
         for (let ax = 0; ax < 3; ax++) {
             const step = ax === 0 ? 1 : ax === 1 ? N : NN, u = ax === 0 ? N : ax === 1 ? NN : 1, v = ax === 0 ? NN : ax === 1 ? 1 : N
@@ -166,7 +168,7 @@ export function rockFace({h, by: hands, i0, j0, half, sea}: Ask, stones: Stone[]
     // ── what fell off it, at its foot
     for (let j = PAD; j < PAD + PIECE; j += 2) for (let i = PAD; i < PAD + PIECE; i += 2) {
         const o = j * N + i, gi = i0 - PAD + i, gj = j0 - PAD + j, r = hash(gi, gj, 77)
-        if (r > 0.42 || wall[o] > 0.5) continue
+        if (r > 0.42 || wall[o] > 0.5 || !stones.length) continue
         const gx = G[o * 2], gz = G[o * 2 + 1], g = Math.hypot(gx, gz) || 1
         // (a wall within a few steps above it)
         let above = 0
