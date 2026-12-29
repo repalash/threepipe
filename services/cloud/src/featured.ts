@@ -1,4 +1,4 @@
-import {PICK_UNSURE, Pick, picksOf} from './ranking'
+import {PICK_SOURCE, PICK_UNSURE, Pick, picksOf} from './ranking'
 
 /**
  * What the front page of /catalog shows large (GET /api/v1/catalog/featured): five models a day (UTC), picked by votes
@@ -21,8 +21,10 @@ const LISTED = 'a.kind = \'model\' AND a.status = \'ok\' AND a.thumb_url IS NOT 
 /** The keys of a day's picks, the large one first */
 export async function featuredKeys(db: D1Database, day: string): Promise<string[]> {
     const [voted, start] = await db.batch<Pick>([
-        db.prepare(`SELECT a.key, a.source, s.looks, s.unsure FROM threepipe_asset_scores s JOIN threepipe_assets a ON a.key = s.asset
-            WHERE s.unsure <= ? AND s.looks > 0 AND ${LISTED} ORDER BY s.looks DESC, a.key LIMIT 200`).bind(PICK_UNSURE),
+        // the best of each source, before any limit: one with hundreds of good ones would leave the others out
+        db.prepare(`SELECT key, source, looks, unsure FROM (SELECT a.key, a.source, s.looks, s.unsure, ROW_NUMBER() OVER (PARTITION BY a.source ORDER BY s.looks DESC, a.key) AS n
+            FROM threepipe_asset_scores s JOIN threepipe_assets a ON a.key = s.asset WHERE s.unsure <= ? AND s.looks > 0 AND ${LISTED})
+            WHERE n <= ? ORDER BY looks DESC, key LIMIT 200`).bind(PICK_UNSURE, PICK_SOURCE),
         // by key: the planner can't size a json_each list and would scan the table
         db.prepare(`SELECT a.key, a.source, s.looks, s.unsure FROM threepipe_assets a INDEXED BY idx_threepipe_assets_key LEFT JOIN threepipe_asset_scores s ON s.asset = a.key
             WHERE a.key IN (SELECT value FROM json_each(?)) AND ${LISTED} ORDER BY a.key`).bind(JSON.stringify(START)),

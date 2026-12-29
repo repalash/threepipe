@@ -234,8 +234,10 @@ export function spread(assets: {key: string, source: string, set?: string, creat
 export interface Pick {key: string, source: string, looks?: number | null, unsure?: number | null}
 /** Unsure at most this: about two staff votes, three of signed-in users or eleven anonymous ones, so nobody puts an asset there alone */
 export const PICK_UNSURE = 0.8
-/** The assets the picks rotate through, and those of one source among them */
-const PICK_POOL = 40, PICK_SOURCE = 8
+/** The assets the picks rotate through */
+const PICK_POOL = 40
+/** And those of one source among them */
+export const PICK_SOURCE = 8
 /** FNV-1a with a last mix, 0 to 1: keys that differ in one letter are far apart */
 function hash(s: string) {
     let h = 0x811c9dc5

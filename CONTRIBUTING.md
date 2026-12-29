@@ -142,6 +142,19 @@ link, and follow it. See `services/cloud/README.md`.
 - The milestone is the release it is for. Labels: `lane` (three.js upgrade), `stacked`, `blocked` (waits on something
   outside the repository), `later` (not planned yet).
 
+### Assets
+
+No images, videos, models, HDRIs, fonts or other binary files in git, also not for tests: every clone downloads them for
+good, whatever is deleted later. Put them on threepipe cloud and use the URL:
+
+- What an app, an example or a test loads: a sealed folder, `npm run cloud:upload -- <folder> a/ --folder`. It never changes;
+  a new version is a new folder.
+- A sample other people can use too: the [asset catalog](website/guide/asset-catalog.md), if it isn't there already.
+- A picture or a video for a pull request: `npm run cloud:upload -- demo.mp4 b/threepipe/pr-<number>/demo.mp4`.
+
+The website's own icons and pictures in `website/public` are the exception. Check with
+`git diff --numstat origin/master...HEAD | grep '^-'`: it lists the binary files a branch adds, and should be empty.
+
 ## Building
 
 Builds run through [Turborepo](https://turborepo.com): packages build in parallel in dependency order, and a package whose inputs did not change is restored from the cache in `.turbo/` instead of being built again.

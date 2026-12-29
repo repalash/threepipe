@@ -1,0 +1,23 @@
+{
+    "name": "@threepipe/photo-studio",
+    "description": "Photo Studio: light a 3D model like a photographer, and make photos and films of it",
+    "version": "0.0.0",
+    "private": true,
+    "type": "module",
+    "license": "Apache-2.0",
+    "scripts": {
+        "dev": "vite",
+        "build": "NODE_ENV=production vite build",
+        "preview": "vite preview",
+        "typecheck": "tsc -p tsconfig.json",
+        "test": "vitest run",
+        "test:e2e": "node tests/e2e.mjs",
+        "presets": "node scripts/presets.mjs",
+        "deploy": "npm run build && wrangler deploy"
+    },
+    "dependencies": {
+        "lucide": "0.468.0",
+        "mp4-muxer": "5.2.2",
+        "webm-muxer": "5.1.4"
+    }
+}

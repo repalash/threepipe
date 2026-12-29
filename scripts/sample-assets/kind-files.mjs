@@ -1,4 +1,4 @@
-// The files of the catalog's `image` and `file` kinds: which formats each takes, how a browser shows a file, and what is
+// The files of the catalog's `image`, `file` and `preset` kinds: which formats each takes, how a browser shows a file, and what is
 // wrong with an asset's files. One list, shared by the Worker's rules (services/cloud/src/catalogRules.ts, which checks
 // every write with kindFilesProblem) and the catalog scripts (catalog-tables.mjs, which checks a set before writing it).
 // The /catalog page (services/cloud/src/page/catalog.client.js) keeps its own copy of IMAGE_FORMATS and FILE_VIEWS: it is
@@ -8,6 +8,7 @@
 //          files are other sizes of the picture, or, with metadata.frames {count, fps}, the frames of a sequence in order
 //   file   anything else: code, docs, data, zips, video, audio. A download, its format the extension of its url; a browser
 //          shows text, markdown, pdf, video and audio (metadata.view, set by the Worker from the default file's format)
+//   preset settings an app applies: a json file, metadata.preset {app, type} which app reads it and what it sets
 
 /** The formats of an image: what a browser shows in an <img>, which runs no script (an SVG's neither) */
 export const IMAGE_FORMATS = ['png', 'jpg', 'jpeg', 'webp', 'avif', 'gif', 'svg']
@@ -48,10 +49,11 @@ export function urlExtension(url) {
 const SAME = {jpeg: 'jpg', htm: 'html', tif: 'tiff', yml: 'yaml'}
 const sameFormat = (a, b) => a === b || (SAME[a] ?? a) === (SAME[b] ?? b)
 
+const SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/
 const isObject = v => !!v && typeof v === 'object' && !Array.isArray(v)
 
 /**
- * What is wrong with the files of an asset of the kind `image` or `file`, or '' (any other kind: ''). `files` in the order
+ * What is wrong with the files of an asset of the kind `image`, `file` or `preset`, or '' (any other kind: ''). `files` in the order
  * sent ({format, url, map_urls?, is_default, ...}), `metadata` the asset's. An image: each file a url in an
  * image format; metadata.frames {count, fps} makes them a sequence, count its number of files. A file: each one a url,
  * its format the url's extension (when it has one). A file's metadata.view is not checked: a write replaces it with the one
@@ -82,6 +84,15 @@ export function kindFilesProblem(kind, files, metadata) {
             const ext = urlExtension(f.url)
             if (ext && !sameFormat(f.format, ext)) return `files[${i}]: format ${f.format}: a file's format is the extension of its url (${ext})`
         }
+        return ''
+    }
+    if (kind === 'preset') {
+        for (const [i, f] of files.entries())
+            if (!f.url || f.format !== 'json') return `files[${i}]: a preset is a json file with its url`
+        const p = m.preset
+        if (!isObject(p) || !SLUG.test(p.app ?? '') || !SLUG.test(p.type ?? '')) return 'metadata.preset: {app, type}, the app that reads it and what it sets (photo-studio, lighting)'
+        const other = Object.keys(p).find(k => k !== 'app' && k !== 'type')
+        if (other) return `metadata.preset.${other}: not a field (app, type)`
         return ''
     }
     return ''
