@@ -9,7 +9,7 @@
     const ROOM = {wide: 9, deep: 9, 'h.width': 4.4, 'h.depth': 4.3, 'h.height': 2.2, 'h.rise': 2.6, 'h.floors': 1}, SEEDS = {Home: 1, seed: 8, 'h.seed': 13}
     const F = () => I().field, live = () => S()._live, m = v => Math.round(v) + ' m'
     const dock = {}, lands = {}
-    let now = {...ROOM}, spot = {x: 0, z: 0, rot: 0}, ISLE = spot, home = null, SIDE = 0, acts = [], clicks = [], season = 1.35, hour = 8.4, only = null, slide = null, trees = []
+    let now = {...ROOM}, spot = {x: 0, z: 0, rot: 0}, ISLE = spot, home = null, SIDE = 0, acts = [], clicks = [], season = 1.35, hour = 10, only = null, slide = null, trees = []
 
     // ── what is pulled: from when to when, by which grip, and to what
     const PULLS = [
@@ -42,7 +42,7 @@
     }
     const carved = async() => { const f = F(), K = f.rocks; K.rests = false; for (let n = 0; n < 6000 && K.waits; n++) { K.step(f.land, k => f.moved(k), {x: spot.x, z: spot.z}, f.land.water?.level ?? -1e9); if (K.waits) await film.rest(0) } K.rests = true; I().viewer.renderManager.resetShadows(); I().viewer.setDirty(); film.tick(0.01) }
     /** a home in the hand, its plot and all, with these numbers */
-    const holds = async(look, rot, where = spot) => { nothing(); const s = S(); s._home = looksOf(look); s._adds = {type: 'house', home: true}; s._turn = rot; s._angle0 = rot; s._spread = 0; I().game.site('house', s._edit.fit('house', where.x, where.z, rot, 0, undefined, false, s._ownNow.size), 0, s._ownNow); for (let n = 0; n < 500 && !(I().game.town._held.root.children.length > 3); n++) { await step(); await film.rest(8) } }
+    const holds = async(look, rot, where = spot) => { nothing(); const s = S(); s._home = looksOf(look); s._adds = {type: 'house', home: true}; s._turn = rot; s._angle0 = rot; s._spread = 0; for (let n = 0; n < 500 && (n < 2 || !I().game.town._ghostOf.endsWith('true')); n++) { s._hand('house', where.x, where.z); await step(); await film.rest(8) } }
     const takes = {
         trees: wide => () => { nothing(); const s = S(); s._adds = {grows: 'tree', looks: trees}; s._spread = wide; s._thick = 0.8 },
         ground: (tool, wide) => () => { nothing(); const s = S(); s._tool = tool; s._wide = wide },
@@ -92,7 +92,7 @@
     /** the sliders the hand draws: the season, there and back; the hour */
     const SLIDES = [
         {from: 25.35, to: 27, name: 'Season', of: 4, by: u => curve([[0, 1.35], [0.42, 3.5], [0.58, 3.5], [1, 1.35]], u), set: v => { season = v }, says: v => SEASONS[Math.floor(v) % 4]},
-        {from: 27.25, to: 28.5, name: 'Hour', of: 24, by: u => mix(14, 19.2, soft(u) * 0.6 + u * 0.4), set: v => { hour = v }, says: v => `${Math.floor(v)}:${String(Math.floor(v % 1 * 60)).padStart(2, '0')}`},
+        {from: 27.25, to: 28.5, name: 'Hour', of: 24, by: u => mix(10, 19.2, soft(u) * 0.6 + u * 0.4), set: v => { hour = v }, says: v => `${Math.floor(v)}:${String(Math.floor(v % 1 * 60)).padStart(2, '0')}`},
     ]
 
     // ── from where one looks, about the home
@@ -105,7 +105,7 @@
     const look = t => {
         const turn = keys => keys.map(([s, k]) => [s, {...k, x: spot.x + k.x, z: spot.z + k.z, yaw: k.yaw + spot.rot * Q}]), l = LANDS.find(q => t >= q.from && t < (q.to ?? q.from + 0.55))
         if (l) { const k = {...V(0, 2, spot.y + 3, 146 - 14 * (t - l.from), 0.46 + 0.1 * (t - l.from), 0.36)}; camera(turn([[0, k], [1, k]]), 0) } else camera(turn(isle), t)
-        S()._d.time.set((l ? l.hour : t < 25.3 ? 8.4 + 0.1 * t : hour) % 24, l ? l.year ?? 1.35 : season)
+        S()._d.time.set((l ? l.hour : hour) % 24, l ? l.year ?? 1.35 : season)
         I().table.find('sun-light').settings.side.value = SIDE + (l ? spot.rot * 90 : 0)
         I().viewer.scene.mainCamera.updateMatrixWorld(true)
     }
@@ -168,8 +168,12 @@
         look(t)
         let busy = false
         only = null
+        // (what it is at is finished first: nothing is left pressed)
+        const open = acts.find(o => o.down && !o.done)
+        if (open) { work(open, t); if (!open.done) { busy = true; pressed = t } }
+        const pulls = PULLS.some(p => p.had && !p.done)
         // it takes a tool, a map, the home
-        for (const c of clicks) if (!c.done) {
+        if (!busy && !pulls) for (const c of clicks) if (!c.done) {
             const lead = 0.2
             if (c.quiet) { if (t < c.at) break; c.done = true; await c.does(); look(t); continue }
             if (t < c.at - lead) break

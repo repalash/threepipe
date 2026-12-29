@@ -529,14 +529,14 @@ export class Game {
     private _clear() {
         const built = [...this.play.state.houses, ...this.play.state.theirs].filter(h => h.looks), inside = (x: number, z: number) => built.some(h => Math.abs(x - h.x) < h.wide / 2 && Math.abs(z - h.z) < h.deep / 2)
         // (a home of its own is clear where its house, its path, its beds and its wood are; the rest is garden)
-        this._field.clear([...this._clears, ...[...built.flatMap(h => !isHome(h.looks) ? [this.town.foot(h) ?? h] : h.id === this.town.without ? [] : this._floors(h)), ...this._tended ? this._laid_(this._tended.pieces, this._tended, FLOORS) : []].map(f => ({of: box(f.x, f.z, f.wide, f.deep), about: [f.x, f.z, Math.hypot(f.wide, f.deep) / 2] as [number, number, number]}))])
+        this._field.clear([...this._clears, ...[...built.flatMap(h => !isHome(h.looks) ? [this.town.foot(h) ?? h] : this._tended && h.id === this.town.without ? [] : this._floors(h)), ...this._tended ? this._laid_(this._tended.pieces, this._tended, FLOORS) : []].map(f => ({of: box(f.x, f.z, f.wide, f.deep), about: [f.x, f.z, Math.hypot(f.wide, f.deep) / 2] as [number, number, number]}))])
         this._corn(built)
         this._field.yards(built.filter(h => h.type !== 'wall' && !isHome(h.looks) && this.town.foot(h)?.yard).map(h => [h.x, h.z, h.wide - 0.3, h.deep - 0.3]))
         for (const [id, all] of this._things) if (this._yields(id)) all.children.forEach((c, k) => { const p = this.places(id)[k]; c.visible = !p || !inside(p[0], p[1]) })
     }
     /** where nothing grows on a home's plot, on the land */
     private _floors(h: House) { return this._on(h, FLOORS) }
-    private _corn(built: House[]) { this._field.acres([...built.filter(h => isHome(h.looks) && h.id !== this.town.without).flatMap(h => this._on(h, ['Corn'])), ...this._tended ? this._laid_(this._tended.pieces, this._tended, ['Corn']) : []].map(f => [f.x, f.z, f.wide - 0.6, f.deep - 0.6])) }
+    private _corn(built: House[]) { this._field.acres([...built.filter(h => isHome(h.looks) && !(this._tended && h.id === this.town.without)).flatMap(h => this._on(h, ['Corn'])), ...this._tended ? this._laid_(this._tended.pieces, this._tended, ['Corn']) : []].map(f => [f.x, f.z, f.wide - 0.6, f.deep - 0.6])) }
     /** a home that is being pulled: the land about it goes with it, what grows and what does not */
     private _tended: {x: number, z: number, rot: number, wide: number, deep: number, pieces: Piece[]} | null = null
     /** the land under it, as level as it will be: by cell, how high it was, and in its middle */
