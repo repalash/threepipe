@@ -69,4 +69,24 @@ describe('the material and the geometry of a mesh that is disposed', () => {
         expect(freedOwn).toHaveBeenCalled()
         expect(freed()).toEqual([false, false])
     })
+
+    test('many meshes disposed in place take a time that grows with their number, not its square', () => {
+        const count = (n: number) => {
+            const shared = new PhysicalMaterial() as any, root = new Group2() as unknown as IObject3D, freedShared = vi.fn()
+            shared.addEventListener('dispose', freedShared)
+            for (let i = 0; i < n; i++) {
+                const m = new Mesh2(new BoxGeometry() as any, shared) as unknown as IObject3D
+                manager.registerObject(m)
+                root.add(m as any)
+            }
+            // the meshes looked at
+            let steps = 0
+            const users = shared.appliedMeshes, iterate = users[Symbol.iterator].bind(users)
+            users[Symbol.iterator] = function* () { for (const m of iterate()) { steps++; yield m } }
+            root.dispose!(false)
+            expect(freedShared).toHaveBeenCalled()
+            return steps
+        }
+        expect(count(400)).toBeLessThan(1300)
+    })
 })

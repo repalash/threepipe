@@ -22,7 +22,11 @@ export const disposedMeshes = new WeakSet<IObject3D>()
 
 /** Whether a mesh in the scene other than this one, and not disposed itself, uses a material or a geometry */
 function isUsedByOther(resource: IMaterial | IGeometry, mesh: IObject3D): boolean {
-    for (const other of resource.appliedMeshes ?? []) if (other !== mesh && !disposedMeshes.has(other)) return true
+    const meshes = resource.appliedMeshes
+    if (!meshes) return false
+    // the disposed ones go to the end: the first of the others is found at once, also when a large model is disposed in place
+    if (meshes.delete(mesh)) meshes.add(mesh)
+    for (const other of meshes) if (other !== mesh && !disposedMeshes.has(other)) return true
     return false
 }
 
