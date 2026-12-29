@@ -2,7 +2,7 @@ import type {Context, Hono} from 'hono'
 import {HTTPException} from 'hono/http-exception'
 import {base64url, CloudEnv, jsonBody} from './env'
 import {assertScope, isStaff, requireUser} from './auth'
-import {CATALOG_TAG, purgeCache, sentCredentials} from './cache'
+import {CATALOG_TAG, purgeCache, RANK_TAG, sentCredentials} from './cache'
 import {CATALOG_BROWSER_CACHE, CATALOG_EDGE_CACHE} from './limits'
 import {callerOf, linkSite} from './catalogStats'
 import {LIKED_SQL} from './likes'
@@ -76,7 +76,7 @@ const ORDERS: Record<string, {expr: string, desc: boolean}> = {
     'triangles': {expr: 'IFNULL(triangles, 9007199254740991)', desc: false}, '-triangles': {expr: 'IFNULL(triangles, -1)', desc: true},
 }
 
-/** The documented orders: `best` is the page's own until the API guide has it */
+/** The documented orders: `best`, which the page's lists open with, is the page's own until the API guide has it */
 const PUBLIC_ORDERS = Object.keys(ORDERS).filter(o => o !== 'best')
 
 type Row = Record<string, unknown>
@@ -100,12 +100,12 @@ const fileRow = (r: Row) => {
 const bad = (message: string) => new HTTPException(400, {message})
 
 /** Every public catalog response. The edge cache and the read rate limit attach here. */
-export function catalogJson(c: Context<CloudEnv>, body: unknown, status: 200 | 404 = 200) {
+export function catalogJson(c: Context<CloudEnv>, body: unknown, status: 200 | 404 = 200, tag = CATALOG_TAG) {
     const headers: Record<string, string> = {'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*'}
     // a request with a key or a cookie is not stored for others; an anonymous one is cached at the edge (tag `catalog`,
     // purged on write, src/cache.ts) and briefly in browsers
     if (sentCredentials(c.req.raw)) headers['cache-control'] = 'private'
-    else if (status === 200) Object.assign(headers, {'cache-control': CATALOG_BROWSER_CACHE, 'cloudflare-cdn-cache-control': CATALOG_EDGE_CACHE, 'cache-tag': CATALOG_TAG})
+    else if (status === 200) Object.assign(headers, {'cache-control': CATALOG_BROWSER_CACHE, 'cloudflare-cdn-cache-control': CATALOG_EDGE_CACHE, 'cache-tag': tag})
     else Object.assign(headers, {'cache-control': 'public, max-age=30', 'cloudflare-cdn-cache-control': 'max-age=60', 'cache-tag': CATALOG_TAG})
     return c.body(JSON.stringify(body), status, headers)
 }
@@ -466,7 +466,7 @@ export function catalogRoutes(app: Hono<CloudEnv>) {
         const last = rows.length > limit ? items[items.length - 1] : undefined
         const next = last ? encodeCursor(last._o, last.key as string) : null
         for (const r of items) { delete r._o; parseRow(r) }
-        return catalogJson(c, {items, next, ...total ? {total: (total.results[0] as {n: number}).n} : {}})
+        return catalogJson(c, {items, next, ...total ? {total: (total.results[0] as {n: number}).n} : {}}, 200, c.req.query('order') === 'best' ? `${CATALOG_TAG},${RANK_TAG}` : undefined)
     })
 
     app.get('/api/v1/catalog/assets/:source/:name', async c => {
