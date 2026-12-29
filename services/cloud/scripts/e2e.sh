@@ -218,7 +218,7 @@ for i in range(0, len(big), 400):
     post(f'/api/v1/uploads/{folder}/', parts + b'--X--\r\n', **{'content-type': 'multipart/form-data; boundary=X'})
 summaries = {}
 ids, entries, after, pages = [], [], '', 0
-while after is not None and pages < 100:
+while after is not None and pages < 2000:
     r = urllib.request.Request(f'{api}/api/v1/folders?prefix=a&after={after}', headers={'Authorization': 'Bearer ' + token})
     d = json.load(urllib.request.urlopen(r)); pages += 1
     ids += [f['path'] for f in d['folders']]; entries += [n for f in d['folders'] for n in f.get('names') or [f['summary']['entry']]]; after = d['next']
@@ -918,7 +918,8 @@ for i in 1 2 3 4 5 6; do admin threepipe_asset_votes/insert "{\"values\":{\"vote
 sleep 1; stats '{}' > /dev/null
 BEST=$(curl -s "$A/api/v1/catalog/assets?source=$S&kind=model&order=best&limit=100" | python3 -c "import json,sys;print([i['name'] for i in json.load(sys.stdin)['items']])")
 echo "$BEST" | python3 -c "import ast,sys;l=ast.literal_eval(sys.stdin.read());sys.exit(0 if l[0]=='big' and l[-1]=='small' else 1)" && ok "order=best: what won its votes first, what lost them last, the rest between" || bad "order=best: $BEST $(grep -i 'catalog.scores' "$TMP/dev.log" | tail -2)"
-[ "$(hdr "$A/api/v1/catalog/assets?order=best&limit=1" | hv cache-tag)" = "catalog,catalog-rank" ] && [ "$(hdr "$A/api/v1/catalog/assets?limit=1" | hv cache-tag)" = "catalog" ] && ok "order=best: its lists have their own cache tag, all that a ranking run purges" || bad "order=best: cache tag: $(hdr "$A/api/v1/catalog/assets?order=best&limit=1" | hv cache-tag)"
+tagof() { curl -s -D - -o /dev/null "$A/api/v1/catalog/assets?$1limit=1" | tr -d '\r' | sed -n 's/^cache-tag: //Ip'; }
+[ "$(tagof "order=best&")" = "catalog,catalog-rank" ] && [ "$(tagof "")" = "catalog" ] && ok "order=best: its lists have their own cache tag, all that a ranking run purges" || bad "order=best: cache tag: $(tagof "order=best&") / $(tagof "")"
 [ "$(curl -s "$A/api/v1/catalog/assets?order=nope" | j "['message']")" = "order: one of name, -name, created, -created, size, -size, triangles, -triangles" ] && ok "order=best is not in the documented orders" || bad "order message: $(curl -s "$A/api/v1/catalog/assets?order=nope")"
 [ "$(curl -s "$A/api/v1/catalog/assets/$S/small" | j "['updated']")" = "$UPD" ] && [ "$(rows threepipe_asset_scores | python3 -c "import json,sys;print({r['asset'].split('/')[1]:r['votes'] for r in json.load(sys.stdin) if r['asset'].startswith('$S/')}.get('big'))")" = "6" ] \
   && ok "the nightly rank: the votes counted, an asset's updated date left alone" || bad "nightly rank: updated $UPD -> $(curl -s "$A/api/v1/catalog/assets/$S/small" | j "['updated']") $(rows threepipe_asset_scores | head -c 300)"

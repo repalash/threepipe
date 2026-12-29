@@ -383,9 +383,9 @@ export async function scoreCatalog(env: CloudflareBindings, most = Infinity): Pr
     return result
 }
 
-/** Whether anyone voted since the last run in the day (VOTES_CRON, wrangler.jsonc), a little over its interval ago */
+/** Whether anyone voted since the last run in the day (VOTES_CRON, wrangler.jsonc), a little over its interval ago. A skip too: it may have replaced a vote, and a run with nothing new writes nothing */
 const newVotes = async(db: D1Database) => (await db.batch<{new: number}>(['threepipe_asset_votes', 'threepipe_set_votes'].map(t =>
-    db.prepare(`SELECT created >= datetime('now', '-190 minutes') AS new FROM ${t} WHERE winner != 'skip' ORDER BY rowid DESC LIMIT 1`)))).some(r => r.results[0]?.new)
+    db.prepare(`SELECT created >= datetime('now', '-190 minutes') AS new FROM ${t} ORDER BY rowid DESC LIMIT 1`)))).some(r => r.results[0]?.new)
 
 /** The run, nightly after the use of the day before is added up; in the day (`ifVoted`) only when someone voted. Lists sorted by rank are read again when it changed */
 export async function catalogScoresCron(env: CloudflareBindings, ctx: ExecutionContext, ifVoted = false): Promise<void> {
