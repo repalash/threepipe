@@ -5,6 +5,7 @@ import {Box3, DirectionalLight, Group, MathUtils, Matrix4, Object3D, ShaderChunk
 import {onChange, serialize} from 'ts-browser-helpers'
 import {DirectionalLight2, ICamera, IObject3D, IObject3DEventMap, ISceneEventMap} from '../../core'
 import {shaderReplaceString} from '../../utils'
+import {SAVED_AS, SavedAs} from '../../assetmanager/gltf/GLTFObject3DExtrasExtension'
 
 /**
  * Configuration data for CSM (Cascaded Shadow Maps) light parameters
@@ -24,6 +25,8 @@ export interface CSMLightData {
     /** Margin around the frustum bounds for shadow calculation. Default: 200 */
     lightMargin?: number;
 }
+
+type HiddenLight = DirectionalLight & IObject3D & SavedAs
 
 const defaultData = {
     cascades: 3,
@@ -118,7 +121,7 @@ export class CascadedShadowsPlugin extends AViewerPluginSync {
      * follow from the size of its shadow texels, so lit floors have no stripes. With it the biases, near and far of the
      * light and `lightMargin`, `shadowBias`, `lightNear`, `lightFar` of its parameters are not used.
      */
-    @onChange('cameraNeedsUpdate')
+    @onChange('_autoFitChanged')
     @serialize()
     @uiToggle('Auto Fit')
         autoFit = false
@@ -138,6 +141,12 @@ export class CascadedShadowsPlugin extends AViewerPluginSync {
     /** The main directional light that CSM will be applied to */
     @onChange('refreshLights')
         light?: DirectionalLight&IObject3D
+
+    /**
+     * Parameters that go before those of the light ({@link setLightParams}), for a plugin that sets the quality: they are not
+     * written to the light, so they are not saved with it. Call {@link refreshLights} after a change.
+     */
+    lightParams?: CSMLightData
 
     /** Custom callback for defining cascade splits when mode is 'custom' */
     @onChange('cameraNeedsUpdate')
@@ -192,6 +201,32 @@ export class CascadedShadowsPlugin extends AViewerPluginSync {
             this.refreshLights()
     }
 
+    /** The light that is hidden while its cascades are drawn in its place */
+    private _hiddenLight?: HiddenLight
+    private _hideLight(light: HiddenLight) {
+        if (this._hiddenLight !== light) {
+            this._showLight()
+            light[SAVED_AS] = {castShadow: light.castShadow, visible: light.visible}
+            this._hiddenLight = light
+        }
+        light.castShadow = false
+        light.visible = false
+    }
+    /** The light is as it was before */
+    private _showLight() {
+        const light = this._hiddenLight, before = light?.[SAVED_AS]
+        this._hiddenLight = undefined
+        if (!light || !before) return
+        delete light[SAVED_AS]
+        light.castShadow = before.castShadow
+        light.visible = before.visible
+    }
+
+    protected _autoFitChanged() {
+        this.refreshLights?.() // the depth range and the biases of the light, or those that fit
+        this.cameraNeedsUpdate?.()
+    }
+
     private _refreshingLights = false
     refreshLights = (e?: any) => {
         if (this._refreshingLights) return
@@ -204,6 +239,7 @@ export class CascadedShadowsPlugin extends AViewerPluginSync {
             if (this._lightAutoAttached) this._lightAutoAttached = false
             this._lightRef = undefined
         }
+        if (this._hiddenLight !== this.light) this._showLight()
 
         if (!this.light) {
             this.parent.visible = false // the light is gone (removed from the scene): its cascades shine no more
@@ -217,8 +253,7 @@ export class CascadedShadowsPlugin extends AViewerPluginSync {
 
         if (this.isDisabled()) return
 
-        this.light.castShadow = false // todo this will be set as false in gltf then
-        this.light.visible = false // todo this will be set as false in gltf then
+        this._hideLight(this.light)
         this.parent.visible = true
 
 
@@ -230,6 +265,7 @@ export class CascadedShadowsPlugin extends AViewerPluginSync {
         const data = {
             ...defaultData,
             ...userData,
+            ...this.lightParams,
         }
 
         for (let i = 0; i < data.cascades; i++) {
@@ -255,10 +291,13 @@ export class CascadedShadowsPlugin extends AViewerPluginSync {
                 this._disposeShadowMap(light) // three.js makes a map of the new size only when there is none
             }
 
-            light.shadow.camera.near = data.lightNear ?? this.light.shadow.camera.near
-            light.shadow.camera.far = data.lightFar ?? this.light.shadow.camera.far
-            light.shadow.bias = data.shadowBias ?? this.light.shadow.bias
-            light.shadow.normalBias = this.light.shadow.normalBias
+            // (with autoFit they follow from the scene, in _fitCascade)
+            if (!this.autoFit) {
+                light.shadow.camera.near = data.lightNear ?? this.light.shadow.camera.near
+                light.shadow.camera.far = data.lightFar ?? this.light.shadow.camera.far
+                light.shadow.bias = data.shadowBias ?? this.light.shadow.bias
+                light.shadow.normalBias = this.light.shadow.normalBias
+            }
             light.shadow.radius = this.light.shadow.radius
             // todo blurSamples? anything else?
 
@@ -311,8 +350,7 @@ export class CascadedShadowsPlugin extends AViewerPluginSync {
             this.refreshLights()
             if (!enabled) {
                 if (this.light) {
-                    this.light.castShadow = true
-                    this.light.visible = true
+                    this._showLight()
                     this.parent.visible = false
                     this.light.setDirty && this.light.setDirty()
                 }
@@ -330,7 +368,9 @@ export class CascadedShadowsPlugin extends AViewerPluginSync {
 
     protected _viewerListeners = {
         preRender: () => {
-            if (this.isDisabled() || !this.light) return
+            if (this.isDisabled()) return
+            if (!this.light && this.attachToFirstLight) this.refreshAttachedLight() // one that was hidden can shine now
+            if (!this.light) return
             let updated = false
             // what the camera sees of the scene can end nearer or further with every move of either
             if (this.autoFit && !this._cameraUpdated && this._autoFar() !== this._far) this._cameraUpdated = true
@@ -345,6 +385,12 @@ export class CascadedShadowsPlugin extends AViewerPluginSync {
                 // if (params.autoUpdateHelper) {
                 //     csmHelper.update()
                 // }
+            }
+            // something came into the scene, or left it: above the depth range of a cascade it would cast no shadow
+            const bounds = this._viewer!.scene.sceneBounds
+            if (this.autoFit && !this._fittedBounds.equals(bounds)) {
+                this._fittedBounds.copy(bounds)
+                this._needsUpdate = true
             }
             if (this._needsUpdate && !this.update()) updated = true
             if (updated) this._viewer?.renderManager.resetShadows()
@@ -377,18 +423,14 @@ export class CascadedShadowsPlugin extends AViewerPluginSync {
         viewer.object3dManager.removeEventListener('lightAdd', this.refreshAttachedLight)
         viewer.object3dManager.removeEventListener('lightRemove', this.refreshAttachedLight)
         this.refreshAttachedLight()
-        const sun = this.light
-        if (sun && this._lightAutoAttached) {
+        if (this.light && this._lightAutoAttached) {
             this.light = undefined
             this._lightAutoAttached = false
         }
         if (this._lightRef) this._lightRef.removeEventListener('objectUpdate', this._lightUpdate)
         this._lightRef = undefined
         // the cascades were drawn in the light's place: it shines again (after the listener is gone, which would hide it)
-        if (sun && !this.isDisabled()) {
-            sun.castShadow = true
-            sun.visible = true
-        }
+        this._showLight()
 
         for (const light of this.lights) {
             this.parent.remove(light.target)
@@ -571,7 +613,7 @@ export class CascadedShadowsPlugin extends AViewerPluginSync {
         const {
             shadowMapSize = defaultData.shadowMapSize,
             lightMargin = defaultData.lightMargin,
-        } = this.light.userData[CascadedShadowsPlugin.PluginType] as CSMLightData|undefined || {}
+        } = {...this.light.userData[CascadedShadowsPlugin.PluginType] as CSMLightData|undefined, ...this.lightParams}
 
         {
             this.light.updateMatrixWorld()
@@ -642,6 +684,7 @@ export class CascadedShadowsPlugin extends AViewerPluginSync {
     }
 
     private _sceneBox = new Box3()
+    private _fittedBounds = new Box3()
     private _sceneInLightSpace(): Box3 | undefined {
         const bounds = this._viewer?.scene.sceneBounds
         if (!bounds || bounds.isEmpty()) return undefined
@@ -690,7 +733,7 @@ export class CascadedShadowsPlugin extends AViewerPluginSync {
         if (!this.attachToFirstLight) return
         const objects = this._viewer?.object3dManager.getLights() || []
         for (const obj of objects) {
-            if (obj.isDirectionalLight && obj.castShadow) {
+            if (obj.isDirectionalLight && obj.castShadow && obj.visible) {
                 if (obj as any === this.light) return
                 // Set _lightAutoAttached BEFORE assigning light, because the
                 // @onChange('refreshLights') on this.light fires synchronously
@@ -709,9 +752,7 @@ export class CascadedShadowsPlugin extends AViewerPluginSync {
     protected _updateFrustums = () => {
         if (!this.light) return
 
-        const {
-            cascades = defaultData.cascades,
-        } = this.light.userData[CascadedShadowsPlugin.PluginType] as CSMLightData|undefined || {}
+        const cascades = this.lightParams?.cascades ?? (this.light.userData[CascadedShadowsPlugin.PluginType] as CSMLightData|undefined)?.cascades ?? defaultData.cascades
 
         this._far = this.autoFit ? this._autoFar() : Math.min(this.camera?.far ?? Infinity, this.maxFar)
         const breaks = this._getBreaks(cascades)

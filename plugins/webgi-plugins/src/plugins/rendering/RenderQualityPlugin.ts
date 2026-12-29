@@ -123,8 +123,14 @@ export class RenderQualityPlugin extends AViewerPluginSync<RenderQualityPluginEv
         viewer.addEventListener('postRender', this._postRender)
         viewer.addEventListener('postFrame', this._postFrame)
         viewer.renderManager.addEventListener('resize', this._resized)
-        this._qualityChanged()
+        // after the plugins that the app adds right with this one or after it: those are the app's own, and stay as they are
+        queueMicrotask(() => {
+            if (this._viewer !== viewer) return
+            this._ready = true
+            this._qualityChanged()
+        })
     }
+    private _ready = false
 
     onRemove(viewer: ThreeViewer) {
         viewer.removeEventListener('preRender', this._preRender)
@@ -135,14 +141,18 @@ export class RenderQualityPlugin extends AViewerPluginSync<RenderQualityPluginEv
         this._timer = undefined
         this._governor = undefined
         this._takeDown()
+        this._ready = false
         super.onRemove(viewer)
     }
 
     /** Lay the current level on again, after a change of {@link levels} */
     refresh() { this._refresh() }
 
+    /** on {@link enable} and {@link disable} */
+    setDirty() { this._refresh() }
+
     private _qualityChanged() {
-        if (!this._viewer) return
+        if (!this._viewer || !this._ready) return
         if (this.quality === 'auto') {
             const phone = isPhone(), order: RenderQuality[] = ['low', 'medium', 'high', 'ultra']
             const most = order[Math.min(order.indexOf(this.maxQuality), phone ? 1 : 3)]
@@ -168,7 +178,7 @@ export class RenderQualityPlugin extends AViewerPluginSync<RenderQualityPluginEv
 
     protected _refresh() {
         const viewer = this._viewer
-        if (!viewer) return
+        if (!viewer || !this._ready) return
         if (this.isDisabled()) {
             this._takeDown()
             return
@@ -180,7 +190,7 @@ export class RenderQualityPlugin extends AViewerPluginSync<RenderQualityPluginEv
         const screen = s.antialiasing || s.ambient !== 'none' || s.contactShadows || s.reflections, history = s.antialiasing || s.ambient.startsWith('ssgi') || s.reflections
         const half = s.ambient === 'ssgi-half' ? 0.5 : 1
         // (another size of the bounced light is another plugin: its targets are made once)
-        const gi = this._own.get(SSGIPlugin.PluginType) as SSGIPlugin | undefined
+        const gi = this._mine(SSGIPlugin)
         if (gi && gi.sizeMultiplier !== half) this._remove(SSGIPlugin)
 
         const wanted: [Class<IViewerPluginSync>, boolean, () => IViewerPluginSync][] = [
@@ -199,10 +209,10 @@ export class RenderQualityPlugin extends AViewerPluginSync<RenderQualityPluginEv
         for (const [type, on] of [...wanted].reverse()) if (!on) this._remove(type)
         for (const [type, on, make] of wanted) if (on) this._add(type, make)
 
-        const shadows = this._own.get(CascadedShadowsPlugin.PluginType) as CascadedShadowsPlugin | undefined
+        const shadows = this._mine(CascadedShadowsPlugin)
         if (shadows) {
-            this._shadowParams = {cascades: s.cascades, shadowMapSize: s.shadowMapSize}
-            this._setShadowParams()
+            shadows.lightParams = {cascades: s.cascades, shadowMapSize: s.shadowMapSize}
+            shadows.refreshLights()
         }
         manager.stableNoise = true
         this._applyResolution()
@@ -210,10 +220,24 @@ export class RenderQualityPlugin extends AViewerPluginSync<RenderQualityPluginEv
         viewer.setDirty()
     }
 
-    private _shadowParams = {cascades: 3, shadowMapSize: 2048}
-    private _setShadowParams = () => {
-        const shadows = this._own.get(CascadedShadowsPlugin.PluginType) as CascadedShadowsPlugin | undefined
-        if (shadows?.light) shadows.setLightParams(this._shadowParams, shadows.light)
+    /** A plugin that this one added, unless the app has put its own in its place, or removed it */
+    private _mine<T extends IViewerPluginSync>(type: Class<T>): T | undefined {
+        const plugin = this._own.get(pluginType(type)) as T | undefined
+        return plugin && this._viewer?.getPlugin(type as any) === plugin as any ? plugin : undefined
+    }
+    /** Whether a plugin of the app needs one of this type, itself or through another plugin */
+    private _isNeeded(type: Class<IViewerPluginSync>): boolean {
+        const viewer = this._viewer!, own = new Set<unknown>(this._own.values()), seen = new Set<unknown>(), next = Object.values(viewer.plugins).filter(p => !own.has(p))
+        for (let p = next.pop(); p; p = next.pop()) {
+            if (seen.has(p)) continue
+            seen.add(p)
+            for (const d of p.dependencies ?? []) {
+                if (pluginType(d as any) === pluginType(type)) return true
+                const needed = viewer.getPlugin(d as any)
+                if (needed) next.push(needed as any)
+            }
+        }
+        return false
     }
     private _makeShadows() {
         const shadows = new CascadedShadowsPlugin()
@@ -236,13 +260,15 @@ export class RenderQualityPlugin extends AViewerPluginSync<RenderQualityPluginEv
     }
 
     private _remove(type: Class<IViewerPluginSync>) {
-        const viewer = this._viewer!, id = pluginType(type), plugin = this._own.get(id)
-        if (!plugin) return
+        const id = pluginType(type), plugin = this._mine(type)
+        if (!plugin) {
+            this._own.delete(id) // the app's own took its place
+            return
+        }
         // a plugin that the app added since can stand on it: then it stays
-        const own = new Set<unknown>(this._own.values())
-        if (Object.values(viewer.plugins).some(p => !own.has(p) && p.dependencies?.includes(type as any))) return
+        if (this._isNeeded(type)) return
         this._own.delete(id)
-        viewer.removePluginSync(plugin)
+        this._viewer!.removePluginSync(plugin)
     }
 
     private _takeDown() {
@@ -251,16 +277,23 @@ export class RenderQualityPlugin extends AViewerPluginSync<RenderQualityPluginEv
         for (const plugin of [...this._own.values()].reverse()) this._remove(plugin.constructor as unknown as Class<IViewerPluginSync>)
         if (this._before) {
             viewer.renderManager.stableNoise = this._before.stableNoise
-            viewer.renderManager.renderScale = this._before.renderScale
+            if (this._scaleIsMine()) viewer.renderManager.renderScale = this._before.renderScale
             this._before = undefined
         }
         viewer.setDirty()
     }
 
     private _applyResolution() {
-        const manager = this._viewer!.renderManager, scale = Math.min(this.levels[this._level].pixelRatio, typeof devicePixelRatio === 'number' ? devicePixelRatio : 1) * this._resolution
+        const manager = this._viewer!.renderManager, scale = Math.min(this.levels[this._level].pixelRatio, screenPixels()) * this._resolution
+        this._scale = scale
+        this._pixels = screenPixels()
         if (Math.abs(manager.renderScale - scale) > 1e-3) manager.renderScale = scale
     }
+    /** the scale this plugin set last, and the pixels of the screen then */
+    private _scale = 0
+    private _pixels = 0
+    /** Not while something else has set another one (a snapshot in a higher resolution, `viewer.setRenderSize`) */
+    private _scaleIsMine() { return Math.abs(this._viewer!.renderManager.renderScale - this._scale) < 1e-3 }
 
     // ── the time of the frames ──
 
@@ -270,7 +303,7 @@ export class RenderQualityPlugin extends AViewerPluginSync<RenderQualityPluginEv
 
     private _resized = () => {
         if (this.isDisabled() || !this._before) return
-        this._applyResolution() // the window can have moved to a screen with other pixels
+        if (this._pixels !== screenPixels() && this._scaleIsMine()) this._applyResolution() // the window has moved to another screen
         this._governor?.settle()
     }
     private _preRender = () => {
@@ -288,7 +321,7 @@ export class RenderQualityPlugin extends AViewerPluginSync<RenderQualityPluginEv
         this._lastDrawn = this._drawn
         this._drawn = false
         const gpu = this._timer?.poll()
-        if (!this._governor || this.isDisabled()) return
+        if (!this._governor || this.isDisabled() || !this._scaleIsMine()) return
         // (only frames right after each other say how long one takes; a long pause is a load or a hidden tab)
         if (!both) return
         if (interval > 1000) {
@@ -302,27 +335,23 @@ export class RenderQualityPlugin extends AViewerPluginSync<RenderQualityPluginEv
     /** What depends on how large the scene is, and on the sun it has */
     private _fitToScene() {
         const bounds = this._viewer!.scene.sceneBounds, size = bounds.isEmpty() ? 20 : bounds.max.distanceTo(bounds.min)
-        const ssao = this._own.get(SSAOPlugin.PluginType) as SSAOPlugin | undefined
+        const ssao = this._mine(SSAOPlugin)
         if (ssao?.pass) {
             // a metre, less in a scene that is small itself
             const radius = Math.min(1, size * 0.05)
             if (Math.abs(ssao.pass.occlusionWorldRadius - radius) > radius * 0.05) ssao.pass.occlusionWorldRadius = radius
         }
-        const contact = this._own.get(SSContactShadowsPlugin.PluginType) as SSContactShadowsPlugin | undefined
+        const contact = this._mine(SSContactShadowsPlugin)
         if (contact) {
             const radius = Math.min(0.2, size * 0.01)
             if (Math.abs(contact.worldRadius - radius) > radius * 0.05) contact.worldRadius = radius
         }
-        const shadows = this._own.get(CascadedShadowsPlugin.PluginType) as CascadedShadowsPlugin | undefined
-        if (shadows?.light && shadows.light !== this._sun) {
-            this._sun = shadows.light
-            this._setShadowParams()
-        }
     }
-    private _sun?: CascadedShadowsPlugin['light']
 }
 
 const pluginType = (type: Class<IViewerPluginSync>) => (type as unknown as {PluginType: string}).PluginType
+
+const screenPixels = () => typeof devicePixelRatio === 'number' ? devicePixelRatio : 1
 
 function isPhone(): boolean {
     if (typeof matchMedia !== 'function' || typeof screen === 'undefined') return false

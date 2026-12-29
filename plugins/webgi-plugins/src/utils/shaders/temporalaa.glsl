@@ -200,7 +200,7 @@ void main() {
         #endif
         if (!background || !backgroundFixed) {
             float sampleViewZ = mix(-cameraNearFar.x, -cameraNearFar.y, c_frag.z);
-            screenSpaceVelocity = computeScreenSpaceVelocity(getWorldPositionFromViewZ(c_frag.xy, sampleViewZ));
+            screenSpaceVelocity = computeScreenSpaceMotion(getWorldPositionFromViewZ(c_frag.xy, sampleViewZ));
         }
         gl_FragColor = computeTAA(vUv, screenSpaceVelocity);
 

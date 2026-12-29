@@ -2,6 +2,13 @@ import type {GLTF, GLTFLoaderPlugin, GLTFParser} from 'three/examples/jsm/loader
 import type {Object3D} from 'three'
 import type {GLTFExporterPlugin, GLTFWriter} from 'three/examples/jsm/exporters/GLTFExporter.js'
 
+/**
+ * How an object is saved, when something draws it another way for a time (CascadedShadowsPlugin hides the light that its
+ * cascades are drawn for): its own `castShadow` and `visible`.
+ */
+export const SAVED_AS = '__savedAs'
+export interface SavedAs {[SAVED_AS]?: {castShadow: boolean, visible: boolean}}
+
 export class GLTFObject3DExtrasExtension {
     static readonly WebGiObject3DExtrasExtension = 'WEBGI_object3d_extras'
 
@@ -56,9 +63,10 @@ export class GLTFObject3DExtrasExtension {
 
             // non-default stuff from ObjectLoader.js
 
-            if (object.castShadow !== undefined && object.castShadow) dat.castShadow = object.castShadow
+            const own = (object as Object3D & SavedAs)[SAVED_AS] ?? object
+            if (own.castShadow !== undefined && own.castShadow) dat.castShadow = own.castShadow
             if (object.receiveShadow !== undefined && object.receiveShadow) dat.receiveShadow = object.receiveShadow
-            if (object.visible === false) dat.visible = false
+            if (own.visible === false) dat.visible = false
             if (object.frustumCulled === false) dat.frustumCulled = false
             if (object.renderOrder !== 0) dat.renderOrder = object.renderOrder
             if (object.layers.mask !== 1) dat.layers = object.layers.mask
