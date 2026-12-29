@@ -281,7 +281,7 @@ export class Game {
     private _laid = new Map<number, number>()
     private _natural = new Uint8Array(0)
     private _waters() {
-        const w = this.play.world, n = w.map.w, half = this._field.land.like.size / 2, f = this._field, l = f.land, hand = f.pools.some || f.strokes.some(s => s.tool === 'stream' || s.tool === 'pond'), shaped = f.strokes.some(s => s.tool === 'shape') && !!l.raw
+        const w = this.play.world, n = w.map.w, half = this._field.land.like.size / 2, f = this._field, l = f.land, hand = f.pools.some || f.strokes.some(s => s.tool === 'stream' || s.tool === 'pond'), shaped = f.handled
         if (!hand && !shaped && !this._laid.size) return
         const F = Fine.FINE, side = l.side
         w.relay((k, now) => {
@@ -289,7 +289,7 @@ export class Game {
             let is = was
             if (shaped) {
                 const o = Math.round((z + half) * F) * side + Math.round((x + half) * F), h = l.samples[o * 2]
-                if (Math.abs(h - l.raw![o]) > 0.2) {
+                if (Math.abs(f.moved(o)) > 0.2) {
                     const e = F, at = (d: number) => l.samples[(o + d) * 2] ?? h, sea = l.water ? l.water.level : -Infinity, steep = Math.max(Math.abs(at(e) - at(-e)), Math.abs(at(e * side) - at(-e * side))) / 2
                     is = h < sea - 0.45 ? Ground.Water : h < sea + 0.02 ? Ground.Ford : steep > 1.05 ? Ground.Rock : was === Ground.Water || was === Ground.Ford || was === Ground.Rock ? Ground.Meadow : was
                 }

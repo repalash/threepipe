@@ -140,6 +140,8 @@ export class Sculpt {
         this._all.merge(this._now)
         return this._now.part
     }
+    /** how far this stroke has moved a sample */
+    by(o: number) { return this._S[o * 2] - this._B[o] }
     /** ground that still slides comes to rest a little more; null: it lies */
     rest(): Part | null {
         const f = this._flow

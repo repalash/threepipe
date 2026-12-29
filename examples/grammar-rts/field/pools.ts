@@ -38,19 +38,33 @@ export class Pools {
             if (!p) continue
             // (it is the same one as before if it lies about the same place: then it goes on rising from where it stood)
             const old = was.find(o => !now.includes(o) && Math.hypot(o.p.from[0] - p.from[0], o.p.from[1] - p.from[1]) < 9), deepest = state.land.height(...p.from)
-            const level = old?.level ?? {value: p.level}, mesh = old?.mesh ?? this._mesh(level), [a, b, c, d] = p.rect, n = state.n, w = c - a + 1, h = d - b + 1, kept = {data: new Uint8Array(w * h * 4), levels: new Uint16Array(w * h), sand: new Float32Array(w * h)}
-            for (let j = 0; j < h; j++) { const o = (b + j) * n + a; kept.data.set(state.data.subarray(o * 4, (o + w) * 4), j * w * 4); kept.levels.set(state.highs.subarray(o, o + w), j * w); kept.sand.set(state.land.sand.subarray(o, o + w), j * w) }
-            fill(p, state, true)
-            p.off.forEach((off, k) => { if (off < SAND + 6) { const o = (b + Math.floor(k / w)) * n + a + k % w; state.land.sand[o] = Math.max(state.land.sand[o], SAND - off) } })
+            const level = old?.level ?? {value: p.level}, mesh = old?.mesh ?? this._mesh(level), [a, b, c, d] = p.rect
+            const was_ = this._lay(p, state)
             mesh.geometry.dispose()
             mesh.geometry = sheet(p, state.land, 1.2)
             this.root.add(mesh)
-            now.push({seed, p, mesh, level, was: kept, now: old ? Math.min(old.now, p.level) : Math.max(deepest, p.level - 1.6)})
+            now.push({seed, p, mesh, level, was: was_, now: old ? Math.min(old.now, p.level) : Math.max(deepest, p.level - 1.6)})
             part = part ? [Math.min(part[0], a), Math.min(part[1], b), Math.max(part[2], c), Math.max(part[3], d)] : [...p.rect]
         }
         for (const o of was) if (!now.some(q => q.mesh === o.mesh)) { o.mesh.removeFromParent(); o.mesh.geometry.dispose() }
         this._all = now
         this._rise(0)
+        return part
+    }
+    /** its marks on the ground: the bed, the water over it, the sand about it; and what was there */
+    private _lay(p: Pond, state: GroundState): Pool['was'] {
+        const [a, b, c, d] = p.rect, n = state.n, w = c - a + 1, h = d - b + 1, {sand} = state.land, was = {data: new Uint8Array(w * h * 4), levels: new Uint16Array(w * h), sand: new Float32Array(w * h)}
+        for (let j = 0; j < h; j++) { const o = (b + j) * n + a; was.data.set(state.data.subarray(o * 4, (o + w) * 4), j * w * 4); was.levels.set(state.highs.subarray(o, o + w), j * w); was.sand.set(sand.subarray(o, o + w), j * w) }
+        fill(p, state, true)
+        p.off.forEach((off, k) => { if (off < SAND + 6) { const o = (b + Math.floor(k / w)) * n + a + k % w; sand[o] = Math.max(sand[o], SAND - off) } })
+        return was
+    }
+    /** those that were drained lie there again just as they were (the ground under them may be another by now) */
+    lay(state: GroundState): Rect | null {
+        let part: Rect | null = null
+        for (const o of this._off) { o.was = this._lay(o.p, state); part = part ? [Math.min(part[0], o.p.rect[0]), Math.min(part[1], o.p.rect[1]), Math.max(part[2], o.p.rect[2]), Math.max(part[3], o.p.rect[3])] : [...o.p.rect] }
+        this._all.push(...this._off)
+        this._off = []
         return part
     }
     private _mesh(level: {value: number}): Mesh {

@@ -436,7 +436,7 @@ export class Buildings {
     }
     /** since when it is over a place where it cannot stand: there it is red all over, but not while it only passes */
     private _no = 0
-    private _reds() { const no = !!this._no && performance.now() - this._no > 170; for (const c of this._held.root.children as Mesh[]) if (c.userData.own) c.material = no ? NOT_HERE : c.userData.own }
+    private _reds() { const no = !!this._no && performance.now() - this._no > 300; for (const c of this._held.root.children as Mesh[]) if (c.userData.own) c.material = no ? NOT_HERE : c.userData.own }
     /** which building a ray meets first, as it is drawn (one going up: its lot, as high as it is) */
     hit(ray: Ray, houses: House[]): {id: number, far: number} | null {
         const {far, object, instance} = meets(ray, this.root), group = [...this._groups.values()].find(g => g.meshes.includes(object as InstancedMesh))

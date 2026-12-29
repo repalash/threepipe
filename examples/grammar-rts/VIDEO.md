@@ -13,12 +13,19 @@ and close with a shallow focus; high and far all sharp. While a hand works the c
 sea and the shaping (the light nets in the water need it), gets low and golden for the building, goes down for lit windows, and comes back
 over snow. Long shadows wherever the ground is shown: they are what makes a slope seen.
 
-| | s | What | Light | Camera |
-|---|---|---|---|---|
-| 1 | 0–8 | A daisy, dew-near, wind in the grass; someone walks by behind it. Out and up in one move until the whole valley lies there. Name | sunrise, from behind | 0.6 m → 260 m in one breath |
-| 2 | 8–19 | The coast. A hand pulls land out of the sea; a ridge runs after it; a cliff goes up in blocks; surf finds the new shore | late morning, high and clear | drifting round it, a third of a turn |
-| 3 | 19–26 | Down the cliff's face, bed by bed, to the foam at its foot | same, raking | close, falling |
-| 4 | 26–34 | A hollow is dug; water comes up in it, sand about it; down to its edge | noon | over the shoulder, then down to a hand's height |
-| 5 | 34–46 | Trees rain from a brush, rocks and a thicket grow, a lane lays its stones, houses come down with weight, a villager lands on their feet | afternoon turning gold | slow crane, one move |
-| 6 | 46–58 | The same town, the same frame: dusk, windows, smoke; snow; blossom; full summer | a day and a year in twelve seconds | almost still, creeping in |
-| 7 | 58–70 | Out over all that was made, the undo rolls one hill back and redo brings it again. Name and address | golden | rising, turning, away |
+**One story:** the Islands map has an empty bay with land all round. A place is pulled out of that sea, gets water, a wood, a town, a year.
+
+| s | What | Light | Camera |
+|---|---|---|---|
+| 0–9 | Daisies, the sun comes over them. Out and up in one move until the whole bay lies there. Name | 7 to 9 in the morning | 1.5 m → 330 m in one breath |
+| 9–23 | A hand pulls an island out of the sea; a ridge on it; a cliff at its end | late morning, high and clear | round it, a fifth of a turn, closer |
+| 23–30 | Down the cliff's face to the foam | the same | falling |
+| 30–40 | A hollow is dug, water comes up in it; down to its edge | noon | over it, then close |
+| 40–56 | Level ground, trees rain, rock grows, a road lays its stones, houses come down with weight, people land | morning again, from the front | one slow crane |
+| 56–68 | Gold evening, lit windows, autumn, snow, blossom, summer | a day and a year in twelve seconds; the sun sinks where it stands, so the fronts stay lit | almost still, creeping in |
+| 68–78 | Out over all of it. Name and address | morning to noon | rising, turning, away |
+
+**Made with** `tools/film.mjs` (the page frame by frame; `--every 60` for a look, one picture a second), `tools/film/clock.js` (our clock), `set.js` (camera, hand, picture),
+`sandbox.js` (this film: its hand, camera, light, year as lists of times), `tools/film-sound.mjs` (each sound at its moment by the game's own voices, the sea, a few notes).
+What the film found and what was mended: no blades on high ground near the lens, nothing could be built or grown on land that was sea, water went dull while one painted
+beside it, flowers were bare wedges close by, a house flashed red in passing.

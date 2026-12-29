@@ -20,9 +20,9 @@ interaction and quality in our sandbox. Ours is not fluid, nothing moves properl
 |---|---|---|
 | F1 | **Shaping flows:** raise, lower, push, smooth, flatten, cliff, roughen; ground that slides; the pen ring; all that stands follows in the same frame | **done** (0.3.59): `field/sculpt.ts` (the ground, ported with its notice), `items/shaper.ts` (the hand), `items/pen.ts` (its line). 17 ms a frame, 95 of 100 under 25; one of 50 to 78 as one lets go. A house keeps its ground |
 | F2 | **The panel stays and moves:** kept elements, springs, one tool strip, its few settings beside it | **done**: `items/keep-dom.ts`; the marker, tiles, buttons, cards move |
-| F3 | **Things in the hand:** they lift, lean and swing as they are carried, set down with weight; rings show who stands in the way; wheel for size and turn | open |
-| F4 | **The land knows what it is:** earth, grass, sand, rock and strata from height and slope; dug deep enough, water stands in it | **begun**: rock in layers wherever it falls off (`grass.ts`); water not yet |
-| F5 | **Water and shore:** clear shallows, light on the bed, foam that runs up and back | open |
-| F6 | Undo that is seen: the land goes back, not jumps | **done** for shaping; painting still makes the land anew |
-| F7 | The stream, pond, terrace, sand, grass and road brushes with the same pen and the same flow; the lid goes for good | open |
-| F8 | Redo; double click flies close and back; the wheel for turning what is held | open |
+| F3 | **Things in the hand:** they lift, lean and swing as they are carried, set down with weight; the wheel turns what is held (a building by quarters); red only where it stays over a place where it cannot stand, not in passing | **done** (`motion/hand.ts`, `sandbox.ts`). Open: what stands in the way shows a ring |
+| F4 | **The land knows what it is:** rock in layers where it falls off (`grass.ts`); by the sea raised land gets its beach and above it grass (`field.ts` `_become`); dug deep enough, water stands in it as high as its lowest rim (`pools.ts`, `pond.ts` `hollow`): it rises, joins, runs off, dries; only where one dug is kept. The rules follow: what was sea can be built and grown on, what is steep not (`game.ts` `_waters`) | **done** |
+| F5 | **Water and shore:** clear shallows with light on the bed, deep blue farther out, foam that runs up and back, also in what one digs | **done** (`water` in the table: pale, deep, clear) |
+| F6 | Undo that is seen: the land goes back, not jumps; and redo, the same way | **done** for shaping; painting still makes the land anew |
+| F7 | Every brush with the same pen line in its colour; the lid is gone; what a stream or pond will be lies there as a faint sheet | **done** |
+| F8 | Redo (button, Shift+Ctrl+Z); a double click flies down to a place and back; the wheel turns what is held | **done** |

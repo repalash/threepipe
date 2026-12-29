@@ -235,6 +235,8 @@ export class Field {
         this._walls?.clear()
         this._rises = []
         this._coming = []
+        this._was.clear()
+        this._hands = undefined
         this._raw = new Float32Array(this.land.samples.length / 2)
         for (let k = 0; k < this._raw.length; k++) this._raw[k] = this.land.samples[k * 2]
         this.land.raw = this._raw
@@ -283,7 +285,6 @@ export class Field {
         this.ground.root.add(this.streams.root)
         this.ground.root.add(this.pools.root)
         this.pools.clear()
-        this._was.clear()
         this._pool()
         this.cliffs?.root.removeFromParent()
         if (this.land.relief) {
@@ -418,7 +419,8 @@ export class Field {
     /** a stroke done to the land's samples; the stream it makes, if it is one (`fresh`: its water only comes) */
     private _do(s: Stroke, fresh: boolean): boolean {
         if (s.tool === 'terrace') return this._terrace(s.at, fresh)
-        if (s.tool === 'shape') { const o = s.like ? unpacked(s.like) : null; if (o) this._apply(o, 1); return true }
+        if (s.tool === 'shape') { const o = s.like ? unpacked(s.like) : null; if (o) { this._note(o.part); this._apply(o, 1); if (this.land.water) this._tide(o.part) } return true }
+        this._was.clear()
         if (s.tool === 'rock') { for (const [x, z] of GroundState.dabs(s)) this._foot(x, z, s.wide, s.like); return true }
         if (s.tool !== 'stream' && s.tool !== 'pond') { const {tool} = s; for (const [x, z] of GroundState.dabs(s)) { this._mark(this.state.dab(tool, x, z, s.wide)); if (tool === 'road') this._pave(x, z, s.wide, -9) } return true }
         if (s.tool === 'pond' || this._zigzag(s)) {
@@ -520,7 +522,7 @@ export class Field {
         if (this._dug.length) this._pool()
         const dug = this._dug.filter(([x, z]) => this.pools.at([x - 1, z - 1, x + 1, z + 1], this.land.like.size / 2)).flatMap(q => q.map(v => +v.toFixed(1)))
         this._dug = []
-        if (o) { const s: Stroke = {tool: 'shape', at: dug, wide: 0, like: packed(o)}; this._shapes.set(s, o); this.strokes.push(s); this._touched = performance.now(); this._grownBy(o.part); this.lies(this._box(o.part)) }
+        if (o) { this._apply(o, 1, true); const s: Stroke = {tool: 'shape', at: dug, wide: 0, like: packed(o)}; this._shapes.set(s, o); this.strokes.push(s); this._touched = performance.now(); this._grownBy(o.part); this.lies(this._box(o.part)) }
         done?.(!!o)
     }
     /** a hand is about to shape there: that ground is made fine, a piece at a time, so that the first touch does not wait */
@@ -532,7 +534,14 @@ export class Field {
     private _box([a, b, c, d]: Rect): Box { const s = this.land.like.size / 2; return [a / Land.FINE - s, b / Land.FINE - s, c / Land.FINE - s, d / Land.FINE - s] }
     /** what grows goes by the new ground, once it lies */
     private _grownBy(p: Rect) { const b = this._box(p); this._dirty = spread(this._dirty, b); this._lifted = spread(this._lifted, b); this._pool() }
-    private _apply({part, by}: Shape, much: number) { const n = this.land.side, s = this.land.samples; for (let j = part[1], k = 0; j <= part[3]; j++) for (let i = part[0]; i <= part[2]; i++, k++) if (by[k]) s[(j * n + i) * 2] += by[k] / 256 * much }
+    private _apply({part, by}: Shape, much: number, /** (the land is so already: only noted) */ is = false) {
+        const n = this.land.side, s = this.land.samples, hands = this._hands ??= new Float32Array(n * n)
+        for (let j = part[1], k = 0; j <= part[3]; j++) for (let i = part[0]; i <= part[2]; i++, k++) if (by[k]) { const o = j * n + i, d = by[k] / 256 * much; if (!is) s[o * 2] += d; hands[o] += d }
+    }
+    /** how far hands have moved the ground at each sample: all strokes together, and the one that is going on */
+    private _hands?: Float32Array
+    moved(k: number) { return (this._hands?.[k] ?? 0) + (this._shaping || this._resting > 0 ? this._hand!.by(k) : 0) }
+    get handled() { return !!this._hands }
     /** shapes that are being taken back: seen to go */
     private _backs: {o: Shape, /** how much of it is gone, and shall be */ k: number, to: number}[] = []
     /** the sea's own level, where the land was moved: what lies lower is under it, what was raised is not */
@@ -543,28 +552,29 @@ export class Field {
         if (!resend(this._v.viewer.renderManager.webglRenderer, this.state.levels, p)) this.state.levels.needsUpdate = true
         this._become(p, level)
     }
-    /** what the ground was before it was moved, by tiles of 32 samples: what lies on it, how much is grown over */
-    private _was = new Map<number, {sand: Float32Array, cover: Float32Array}>()
-    /** by the sea the ground is what its height makes it: under and at the water sand, higher up grass. Where it lies as it did it is what it was */
-    private _become(p: Rect, level: number) {
+    /** what the ground was before it was moved, by tiles of 32 samples: what lies on it, how much is grown over, how far it had been moved */
+    private _was = new Map<number, {sand: Float32Array, cover: Float32Array, by: Float32Array}>()
+    private _note(p: Rect) {
         const n = this.state.n, {samples: h, sand} = this.land, T = 32, W = Math.ceil(n / T)
         for (let b = Math.floor(p[1] / T); b <= Math.floor(p[3] / T); b++) for (let a = Math.floor(p[0] / T); a <= Math.floor(p[2] / T); a++) {
-            const key = b * W + a
-            let t = this._was.get(key)
-            if (!t) {
-                this._was.set(key, t = {sand: new Float32Array(T * T), cover: new Float32Array(T * T)})
-                for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) { const k = Math.min(n - 1, b * T + j) * n + Math.min(n - 1, a * T + i); t.sand[j * T + i] = sand[k]; t.cover[j * T + i] = h[k * 2 + 1] }
-            }
-            for (let j = Math.max(p[1], b * T); j <= Math.min(p[3], b * T + T - 1); j++) for (let i = Math.max(p[0], a * T); i <= Math.min(p[2], a * T + T - 1); i++) {
-                const k = j * n + i, o = (j - b * T) * T + i - a * T, up = h[k * 2] - level, moved = Math.min(1, Math.abs(h[k * 2] - this._raw[k]) / 0.5)
-                if (moved < 0.02) { sand[k] = t.sand[o]; h[k * 2 + 1] = t.cover[o]; continue }
-                // (the line wanders, as no beach ends in one)
-                const line = 1.5 + 0.55 * Math.sin(i * 0.071 + 1.7 * Math.sin(j * 0.043)) + 0.3 * Math.sin(j * 0.19 + i * 0.05), want = (line - up) * 1.7
-                sand[k] = t.sand[o] + (Math.max(-9, Math.min(9, want)) - t.sand[o]) * moved
-                h[k * 2 + 1] = up > 0.4 ? t.cover[o] + (1 - t.cover[o]) * moved : t.cover[o]
-            }
+            if (this._was.has(b * W + a)) continue
+            const t = {sand: new Float32Array(T * T), cover: new Float32Array(T * T), by: new Float32Array(T * T)}
+            this._was.set(b * W + a, t)
+            for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) { const k = Math.min(n - 1, b * T + j) * n + Math.min(n - 1, a * T + i), o = j * T + i; t.sand[o] = sand[k]; t.cover[o] = h[k * 2 + 1]; t.by[o] = this._hands?.[k] ?? 0 }
         }
-        if (!resend(this._v.viewer.renderManager.webglRenderer, this.ground.sand, p)) this.ground.sand.needsUpdate = true
+    }
+    /** by the sea the ground is what its height makes it: under and at the water sand, higher up grass. Where it lies as it did it is what it was */
+    private _become(p: Rect, level: number) {
+        this._note(p)
+        const n = this.state.n, {samples: h, sand} = this.land, T = 32, W = Math.ceil(n / T)
+        for (let j = p[1]; j <= p[3]; j++) for (let i = p[0]; i <= p[2]; i++) {
+            const t = this._was.get(Math.floor(j / T) * W + Math.floor(i / T))!, k = j * n + i, o = j % T * T + i % T, up = h[k * 2] - level, much = Math.min(1, Math.abs(this.moved(k) - t.by[o]) / 0.5)
+            if (much < 0.02) { sand[k] = t.sand[o]; h[k * 2 + 1] = t.cover[o]; continue }
+            // (the line wanders, as no beach ends in one)
+            const line = 1.5 + 0.55 * Math.sin(i * 0.071 + 1.7 * Math.sin(j * 0.043)) + 0.3 * Math.sin(j * 0.19 + i * 0.05), want = (line - up) * 1.7
+            sand[k] = t.sand[o] + (Math.max(-9, Math.min(9, want)) - t.sand[o]) * much
+            h[k * 2 + 1] = up > 0.4 ? t.cover[o] + (1 - t.cover[o]) * much : t.cover[o]
+        }
     }
     private _since = new WeakMap<object, number>()
     private _eased(b: object, dt: number) { const t = Math.min(1, (this._since.get(b) ?? 0) + dt / 0.38); this._since.set(b, t); return t >= 1 ? 1 : 1 - (1 - t) ** 3 }
@@ -697,7 +707,7 @@ export class Field {
         this.settle()
         const s = all ? undefined : this.strokes[this.strokes.length - 1], o = s?.tool === 'shape' ? this._shapes.get(s) ?? (s.like ? unpacked(s.like) : null) : null
         // (a shape goes back by itself, seen; anything else: the land made again without it)
-        if (s && o) { this.strokes.pop(); this._shapes.delete(s); this._backs.push({o, k: 0, to: 1}); this._v.viewer.setDirty(); return true }
+        if (s && o) { this.strokes.pop(); this._shapes.delete(s); this._note(o.part); this._backs.push({o, k: 0, to: 1}); this._v.viewer.setDirty(); return true }
         if (all) this.strokes.length = 0; else this.strokes.pop()
         this.again()
         return false
@@ -708,6 +718,7 @@ export class Field {
         const o = s.tool === 'shape' && s.like ? unpacked(s.like) : null
         if (!o) { this.stroke(s); return }
         this.ready()
+        this._note(o.part)
         this._shapes.set(s, o)
         this.strokes.push(s)
         this._backs.push({o, k: 1, to: 0})
@@ -884,13 +895,19 @@ export class Field {
         // (what the brush did since the last frame, at once)
         // (what grows goes by it a moment later, and now and then while the brush goes on)
         if (this._awaits && performance.now() - this._awaits > 3000) { this._sow(); this.grass.refresh() }
-        if (this._resting > 0) for (const until = performance.now() + 3; this._resting > 0 && performance.now() < until;) this._rest()
+        // (a few steps of it a frame, so that one sees it come to rest)
+        if (this._resting > 0) for (let n = 0, until = performance.now() + 3; n < 3 && this._resting > 0 && performance.now() < until; n++) this._rest()
         for (const b of [...this._backs]) { this._goBack(b, this._eased(b, dt)) }
         if (this._livePart) {
             const p = this._livePart
             this._livePart = null
+            // (the land first, then the water that was dug: else they paint over each other by turns)
+            const wet = this.land.water && this.pools.some ? (this.pools.drain(this.state), true) : false
             if (this.land.water) this._tide(p)
+            const pools = wet ? this.pools.lay(this.state) : null
             this.ground.update(p, true, this._v.viewer.renderManager.webglRenderer)
+            if (this.land.water && !resend(this._v.viewer.renderManager.webglRenderer, this.ground.sand, p)) this.ground.sand.needsUpdate = true
+            if (pools) sendState(this._v.viewer.renderManager.webglRenderer, this.state, this.ground, pools)
             this.grass.span = this.ground.span
             this.lifted(this._box(p))
             const height = (x: number, z: number) => this.land.height(x, z)
