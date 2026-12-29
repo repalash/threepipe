@@ -34,9 +34,11 @@ import * as kindFiles from '../../../scripts/sample-assets/kind-files.mjs'
  *   file         anything else, to download (code, docs, data, a zip, a video, audio): its format the extension of its url,
  *                metadata.view how a browser shows it (text, markdown, pdf, video, audio, or download: set here from the
  *                format, FILE_VIEWS)
- * The image's and file's rules are in scripts/sample-assets/kind-files.mjs (kindFilesProblem), shared with the scripts.
+ *   preset       settings an app applies to what is open in it (a lighting rig, a film template of Photo Studio): a json file
+ *                the app reads, metadata.preset {app, type} which app and what of it
+ * The image's, file's and preset's rules are in scripts/sample-assets/kind-files.mjs (kindFilesProblem), shared with the scripts.
  */
-export const CATALOG_KINDS = ['model', 'material', 'environment', 'texture', 'page', 'animation', 'link', 'image', 'file'] as const
+export const CATALOG_KINDS = ['model', 'material', 'environment', 'texture', 'page', 'animation', 'link', 'image', 'file', 'preset'] as const
 /** The kinds of part (what is inside an asset's file, threepipe_asset_parts): textures, for now */
 export const PART_KINDS = ['texture'] as const
 /**

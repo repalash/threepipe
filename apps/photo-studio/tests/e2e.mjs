@@ -1,0 +1,353 @@
+// The studio in a browser against a local threepipe cloud: sign in, save, open again, drafts, imports, undo.
+//   npm run dev:cloud                    (at the repository's root, another terminal)
+//   npm run test:e2e [-- <name> ...]     builds with VITE_CLOUD=http://localhost:8787, serves it, runs the scenarios at once
+import {execFileSync, spawn} from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import {chromium} from '@playwright/test'
+import {ASSETS} from '../src/assets.js'
+
+const app = path.resolve(import.meta.dirname, '..'), PORT = 8141, BASE = `http://localhost:${PORT}/`, CLOUD = process.env.VITE_CLOUD || 'http://localhost:8787'
+const only = process.argv.slice(2)
+
+const assert = (ok, what) => { if (!ok) throw new Error(what) }
+const equal = (a, b, what) => assert(JSON.stringify(a) === JSON.stringify(b), `${what}: ${JSON.stringify(a)}, expected ${JSON.stringify(b)}`)
+
+async function open(ctx, query = '') {
+    const page = await ctx.newPage()
+    page.errors = []
+    page.on('pageerror', e => page.errors.push(e.message))
+    if (process.env.LOG) page.on('console', m => m.text().includes('GL Driver') || console.log('    ', m.type(), m.text().slice(0, 400)))
+    await page.goto(BASE + query)
+    await ready(page)
+    return page
+}
+async function ready(page) {
+    await page.waitForFunction(() => document.getElementById('load').hidden && document.querySelector('#shots button') && document.getElementById('account')?.title
+        || /unavailable/.test(document.getElementById('load').textContent), null, {timeout: 60000})
+    const failed = await page.$eval('#load', e => e.hidden ? '' : e.textContent)
+    assert(!failed, failed)
+}
+const power = page => page.$eval('#evNow', e => e.value)
+const setPower = (page, v) => page.evaluate(n => { const e = document.getElementById('evNow'); e.value = n; e.dispatchEvent(new Event('change')) }, v)
+const click = (page, sel) => page.$eval(sel, e => e.click())
+const saved = page => page.waitForSelector('#saveProject[data-state=saved]', {state: 'attached', timeout: 40000})
+const title = page => page.$eval('#project', e => e.textContent)
+
+/** Signs in from the studio's dialog, in the small window. The studio stays as it is, and nothing else is asked. */
+async function signIn(page, user) {
+    const [popup] = await Promise.all([page.waitForEvent('popup'), page.click('.cloudProvider:has-text("local account")')])
+    const closed = popup.waitForEvent('close', {timeout: 30000})
+    await login(popup, user)
+    await closed
+    await page.waitForSelector('#account.signedIn', {state: 'attached'})
+}
+/** The same where the browser allows no window: the page itself goes, and comes back to the project. */
+async function signInSamePage(page, user) {
+    await page.evaluate(() => { window.open = () => null })
+    await page.click('.cloudProvider:has-text("local account")')
+    await page.waitForURL(CLOUD + '/**')
+    const back = page.waitForURL(BASE + '**', {timeout: 60000})
+    await login(page, user)
+    await back
+    await ready(page)
+}
+async function login(page, user) {
+    await page.fill('[name=username]', user)
+    await page.fill('[name=password]', 'password-for-tests')
+    await page.click('button[type=submit]')
+}
+// small, with the library closed: software GL draws the 42 lighting previews otherwise
+const context = browser => browser.newContext({viewport: {width: 1000, height: 420}})
+const newUser = () => 'ps' + Math.random().toString(36).slice(2, 10)
+
+const scenarios = {
+    // the shot on screen is saved once the person signed in, who stays signed in, and opens on another device
+    async save(browser) {
+        const user = newUser(), ctx = await context(browser), page = await open(ctx, '?model=ring')
+        await setPower(page, 2.5)
+        await click(page, '#saveProject')
+        await signIn(page, user)
+        equal([await title(page), await power(page)], ['Solitaire', '2.5'], 'after signing in')
+        await saved(page)
+        await page.goto(BASE)
+        await ready(page)
+        await page.waitForSelector('#account.signedIn', {state: 'attached'})
+        equal(await power(page), '2.5', 'on the next visit')
+        const sent = page.waitForResponse(r => r.request().method() === 'PUT' && r.ok() && r.url().startsWith(CLOUD), {timeout: 40000})
+        await setPower(page, 1.2) // a change after a save saves itself
+        await sent
+        await saved(page)
+
+        const other = await context(browser), there = await open(other, '?model=ring')
+        await click(there, '#account')
+        await signIn(there, user)
+        await there.click('.cloudTile button[title=Solitaire]', {timeout: 20000})
+        await there.waitForFunction(() => document.getElementById('evNow').value === '1.2', null, {timeout: 40000})
+        // both have it open now: the first to save wins, the other is told
+        await setPower(there, 3)
+        await saved(there)
+        await setPower(page, -1)
+        await page.waitForSelector('.cloudConflict', {timeout: 40000})
+        await page.click('text=Save mine as a copy')
+        await saved(page)
+        await click(there, '#projects')
+        await there.waitForSelector('.cloudTile button[title="Solitaire copy"]', {timeout: 20000})
+        equal(await power(there), '3.0', 'the other device kept its own')
+        return [page, there]
+    },
+    // two tabs, and two accounts, on one device: nobody's work replaces another's
+    async tabs(browser) {
+        const ctx = await context(browser), one = await open(ctx, '?model=ring')
+        const kept = page => page.waitForFunction(() => /On this device/.test(document.getElementById('saveProject').title), null, {timeout: 20000})
+        await setPower(one, 2.5)
+        await kept(one)
+        await one.waitForTimeout(3000)
+        const two = await open(ctx) // the same project
+        equal(await power(two), '2.5', 'the second tab opens it')
+        await setPower(two, 1.1)
+        await two.waitForTimeout(3500)
+        await setPower(one, 3)
+        await one.waitForTimeout(3500)
+        await click(two, '#projects')
+        await two.waitForFunction(() => document.querySelectorAll('.cloudTile').length === 2, null, {timeout: 10000})
+
+        // the first person's model and project are not the second one's
+        await one.setInputFiles('#files', files('box.glb'))
+        await one.waitForFunction(() => document.getElementById('project').textContent === 'box', null, {timeout: 30000})
+        await click(one, '#saveProject')
+        await signIn(one, newUser())
+        await saved(one)
+        await two.waitForSelector('#account.signedIn', {state: 'attached'}) // the other tab followed
+        await click(one, '#projects')
+        await one.click('.cloudFoot button')
+        await two.waitForSelector('#account:not(.signedIn)', {state: 'attached'})
+        const second = newUser()
+        await signIn(one, second)
+        await click(one, '#saveProject')
+        await saved(one)
+        const other = await context(browser), there = await open(other, '?model=ring')
+        await click(there, '#account')
+        await signIn(there, second)
+        await there.click('.cloudTile button[title=box]', {timeout: 20000})
+        await there.waitForFunction(() => document.getElementById('project').textContent === 'box', null, {timeout: 40000})
+        return [one, two, there]
+    },
+    // the person's own model: kept on the device over a reload, then in the drive once, opened from there
+    async model(browser) {
+        const user = newUser(), ctx = await context(browser), page = await open(ctx, '?model=ring')
+        await page.setInputFiles('#files', files('box.glb'))
+        await page.waitForFunction(() => document.getElementById('project').textContent === 'box', null, {timeout: 30000})
+        await page.waitForTimeout(3500)
+        // deleted from the device while it is open, then changed: it is kept again, with its model
+        page.once('dialog', d => d.accept())
+        await click(page, '#projects')
+        await page.waitForSelector('.cloudTile')
+        await click(page, '.cloudTile button[title="Delete box"]')
+        await page.waitForFunction(() => !document.querySelector('.cloudTile'))
+        await page.evaluate(() => document.querySelector('.cloudAccount').close())
+        await setPower(page, 2)
+        await page.waitForTimeout(3500)
+        await page.goto(BASE)
+        await ready(page)
+        equal([await title(page), await power(page)], ['box', '2.0'], 'after a reload')
+        await click(page, '#saveProject')
+        await signIn(page, user)
+        await saved(page)
+        const other = await context(browser), there = await open(other, '?model=ring')
+        await click(there, '#account')
+        await signIn(there, user)
+        await there.click('.cloudTile button[title=box]', {timeout: 20000})
+        await there.waitForFunction(() => document.getElementById('project').textContent === 'box' && document.getElementById('evNow').value === '2.0', null, {timeout: 40000})
+        // the same file again is the same model in the drive
+        await there.setInputFiles('#files', files('box.glb'))
+        await there.waitForTimeout(6000)
+        await click(there, '#projects')
+        await there.click('.cloudTabs button:nth-child(2)')
+        await there.waitForSelector('.cloudTile')
+        equal(await there.$$eval('.cloudTile', t => t.length), 1, 'models in the drive')
+        return [page, there]
+    },
+    // lighting kept as a preset, and an exported photo, both in the drive and there on another device
+    async library(browser) {
+        const user = newUser(), ctx = await context(browser), page = await open(ctx, '?model=ring')
+        await setPower(page, 3.3)
+        await click(page, '#rail [data-panel=lights]')
+        await click(page, '#savePreset')
+        await signInSamePage(page, user) // and then it asks for the name
+        assert(!page.url().includes('tp_cloud'), 'the key left the address bar')
+        await page.fill('.cloudSmall input', 'My <key> & rim')
+        await page.click('.cloudSmall button.primary')
+        await page.waitForFunction(() => [...document.getElementById('rigPick').options].some(o => o.text === 'My key rim'), null, {timeout: 30000})
+        await click(page, '#render')
+        await page.selectOption('#res', '1024')
+        const [file] = await Promise.all([page.waitForEvent('download'), page.click('#go')])
+        assert(/^Solitaire_.*1024x1024\.png$/.test(file.suggestedFilename()), file.suggestedFilename())
+        await page.waitForFunction(() => /renders/.test(document.getElementById('toast').textContent), null, {timeout: 30000})
+
+        const other = await context(browser), there = await open(other, '?model=ring')
+        await click(there, '#account')
+        await signIn(there, user)
+        await there.waitForFunction(() => [...document.getElementById('rigPick').options].some(o => o.text === 'My key rim'), null, {timeout: 30000})
+        await there.click('.cloudTabs button:nth-child(3)')
+        await there.waitForSelector(`.cloudTile button[title="${file.suggestedFilename()}"]`, {timeout: 20000})
+        await there.evaluate(() => {
+            document.querySelector('.cloudAccount').close()
+            const pick = document.getElementById('rigPick')
+            pick.value = [...pick.options].find(o => o.text === 'My key rim').value
+            pick.dispatchEvent(new Event('change'))
+        })
+        equal(await power(there), '3.3', 'the preset lights as it was saved')
+        return [page, there]
+    },
+    // a film is part of the project; a preset opens from a link of the catalog
+    async film(browser) {
+        const ctx = await context(browser)
+        const preset = {format: 'threepipe-photo-studio-preset', version: 1, type: 'lighting', title: 'E2E light', lighting: {bg: '#112233', ambient: .3, room: 'daylight', lamps: [
+            {name: 'Only', angle: 20, elevation: 30, dist: 2, w: 1, h: 1, ev: -2.2, color: '#ffffff', on: true}]}}
+        const url = 'https://files.threepipe.org/a/e2e/light.json'
+        const res = await fetch(CLOUD + '/api/v1/catalog/assets', {method: 'POST', headers: {authorization: 'Bearer dev-admin-service-token', 'content-type': 'application/json'}, body: JSON.stringify({assets: [{
+            kind: 'preset', source: 'threepipe', name: 'e2e-light', label: 'E2E light', license: 'CC0-1.0', commercial: 1, attribution: 0, status: 'ok', url, tags: ['photo-studio'],
+            authors: [{name: 'threepipe', role: 'author', kind: 'organisation'}], metadata: {preset: {app: 'photo-studio', type: 'lighting'}}, files: [{format: 'json', url, is_default: true}]}]})})
+        equal(res.status, 200, 'the local catalog took the preset: ' + await res.text())
+        await ctx.route(url, r => r.fulfill({json: preset, headers: {'access-control-allow-origin': '*'}}))
+        const page = await open(ctx, '?model=ring&preset=threepipe/e2e-light')
+        equal([await power(page), await page.$eval('#rigPick', e => e.selectedOptions[0].text)], ['-2.2', 'E2E light'], 'the preset of the link')
+        await page.waitForFunction(() => performance.getEntriesByType('resource').some(r => r.name.endsWith('/daylight.exr')), null, {timeout: 10000}) // its environment, not the studio's
+
+        await click(page, '#motionStudio')
+        await page.waitForSelector('#motionEditor[open] #moStrip button', {timeout: 40000})
+        const clips = () => page.$$eval('#moStrip button', b => b.length)
+        const before = await clips()
+        await click(page, '#moCopy')
+        equal(await clips(), before + 1, 'a shot more')
+        await page.waitForTimeout(4000)
+        await page.goto(BASE) // left with Motion Studio open
+        await ready(page)
+        equal(await power(page), '-2.2', 'the light after a reload')
+        await click(page, '#motionStudio')
+        await page.waitForSelector('#motionEditor[open] #moStrip button', {timeout: 40000})
+        equal(await clips(), before + 1, 'the film after a reload')
+
+        // a clip lit by an environment that does not load any more: the film is kept, not replaced by a new one
+        await page.waitForTimeout(3000)
+        await page.evaluate(() => new Promise((resolve, reject) => {
+            const open = indexedDB.open('photo-studio')
+            open.onsuccess = () => {
+                const tx = open.result.transaction('drafts', 'readwrite'), store = tx.objectStore('drafts'), all = store.getAll()
+                all.onsuccess = () => { for (const d of all.result) { d.project.motion.clips[0].take.lighting.room = 'sunset'; store.put(d) } }
+                tx.oncomplete = () => { open.result.close(); resolve() }
+                tx.onerror = reject
+            }
+        }))
+        await ctx.route('**/sunset.exr', r => r.abort())
+        await page.goto(BASE)
+        await ready(page)
+        await click(page, '#motionStudio')
+        await page.waitForSelector('#motionEditor[open] #moStrip button', {timeout: 40000})
+        equal(await clips(), before + 1, 'the film without its environment')
+        return [page]
+    },
+    // every output of the Render dialog, and the search that opens it
+    async render(browser) {
+        const page = await open(await context(browser), '?model=ring')
+        const download = async(act, name) => {
+            const [file] = await Promise.all([page.waitForEvent('download', {timeout: 50000}), act()])
+            assert(name.test(file.suggestedFilename()), file.suggestedFilename())
+            const head = fs.readFileSync(await file.path()).subarray(0, 4).toString('hex')
+            await page.waitForFunction(() => !document.getElementById('dialog').open)
+            return head
+        }
+        await page.keyboard.press('/')
+        await page.fill('#query', 'rend')
+        await page.keyboard.press('Enter')
+        await page.waitForSelector('#dialog.output[open]')
+        await page.selectOption('#res', '1024')
+        equal(await download(() => page.click('#go'), /1024x1024\.png$/), '89504e47', 'a PNG')
+        equal(await download(() => click(page, '#repeatPNG'), /1024x1024\.png$/), '89504e47', 'the same PNG again')
+        await click(page, '#render')
+        await page.click('#kinds button:nth-child(3)')
+        await page.selectOption('#res', '1024')
+        equal(await download(() => page.click('#go'), /\.exr$/), '762f3101', 'an EXR')
+        await click(page, '#render')
+        await page.click('#kinds button:nth-child(2)')
+        await page.waitForFunction(() => document.querySelectorAll('#frames canvas').length === 7)
+        await page.click('#motion button:nth-child(2)')
+        await page.selectOption('#duration', '4')
+        await page.selectOption('#res', '480')
+        equal(await download(() => page.click('#go'), /\.webm$/), '1a45dfa3', 'a WebM')
+        // it opens with what was chosen last
+        await click(page, '#render')
+        equal(await page.evaluate(() => [document.querySelector('#kinds .on').textContent, document.getElementById('duration').value, document.querySelector('#motion .on').textContent]),
+            ['Turntable', '4', 'Orbit camera'], 'the last settings')
+        await page.click('#kinds button:nth-child(1)')
+        await page.click('#engines button:nth-child(2)')
+        await page.waitForFunction(() => /[1-9]\d* \/ 32 spp/.test(document.getElementById('traceState').textContent), null, {timeout: 60000})
+        await click(page, '#cancel') // not a mouse click: tracing keeps a machine without a GPU busy
+        return [page]
+    },
+    async imports(browser) {
+        const page = await open(await context(browser), '?model=ring')
+        for (const name of ['draco', 'meshopt']) {
+            await page.setInputFiles('#files', files(name + '.glb'))
+            await page.waitForFunction(n => document.getElementById('project').textContent === n, name, {timeout: 30000})
+        }
+        return [page]
+    },
+    async undo(browser) {
+        const page = await open(await context(browser), '?model=ring')
+        const can = () => page.evaluate(() => ['undo', 'redo'].map(id => !document.getElementById(id).disabled))
+        const first = await power(page), box = await page.locator('#gate').boundingBox()
+        await setPower(page, 2)
+        await page.waitForFunction(() => !document.getElementById('undo').disabled)
+        await click(page, '#undo')
+        equal([await power(page), ...await can()], [first, false, true], 'undone')
+        await page.mouse.click(box.x + 20, box.y + 20)
+        await page.waitForTimeout(400)
+        equal(await can(), [false, true], 'a click that changes nothing leaves redo')
+        await click(page, '#redo')
+        equal(await power(page), '2.0', 'redone')
+        await page.$eval('#pickStage', s => { s.value = 'Soundstage'; s.dispatchEvent(new Event('change')) })
+        await page.waitForFunction(() => document.getElementById('room').textContent.startsWith('Automotive'))
+        await page.waitForTimeout(400)
+        await click(page, '#undo')
+        equal([await page.$eval('#pickStage', e => e.value), await power(page)], ['auto', '2.0'], 'the layout is a step of its own')
+        return [page]
+    },
+}
+
+// the models the scenarios open, from the studio's folder on the files host (none in git)
+const models = fs.mkdtempSync(path.join(os.tmpdir(), 'photo-studio-'))
+const files = name => path.join(models, name)
+await Promise.all(['box.glb', 'draco.glb', 'meshopt.glb'].map(async name => {
+    const res = await fetch(ASSETS + 'tests/' + name)
+    if (!res.ok) throw new Error(`${res.status} ${res.url}`)
+    fs.writeFileSync(files(name), Buffer.from(await res.arrayBuffer()))
+}))
+
+const names = only.length ? only : Object.keys(scenarios)
+execFileSync('npm', ['run', '-s', 'build', '--', '--outDir', 'dist-e2e', '--logLevel', 'error'], {cwd: app, stdio: ['ignore', 'ignore', 'inherit'], env: {...process.env, VITE_CLOUD: CLOUD}})
+const server = spawn('npx', ['vite', 'preview', '--outDir', 'dist-e2e', '--port', String(PORT), '--strictPort', '--host', 'localhost'], {cwd: app, stdio: 'ignore', detached: true})
+let failed = 0
+try {
+    for (let i = 0; i < 50; i++) if (await fetch(BASE).then(r => r.ok, () => false)) break; else await new Promise(r => setTimeout(r, 200))
+    await Promise.all(names.map(async name => {
+        const browser = await chromium.launch({executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']})
+        const t = Date.now()
+        try {
+            const pages = await scenarios[name](browser)
+            const errors = pages.flatMap(p => p.errors)
+            assert(!errors.length, 'page errors: ' + errors.join(' | '))
+            console.log(`ok   ${name} (${Math.round((Date.now() - t) / 1000)} s)`)
+        } catch (e) {
+            failed++
+            console.log(`FAIL ${name}: ${e.message}`)
+            for (const [i, page] of browser.contexts().flatMap(c => c.pages()).entries()) {
+                console.log('     page', i, page.errors, await page.$eval('#toast', el => el.textContent).catch(() => ''), await page.$eval('.cloudDialog[open] .cloudNote', el => el.textContent).catch(() => ''))
+                if (process.env.SHOTS) await page.screenshot({path: `${process.env.SHOTS}/${name}-${i}.png`}).catch(() => {})
+            }
+        } finally { await browser.close() }
+    }))
+} finally { process.kill(-server.pid) }
+process.exit(failed ? 1 : 0)

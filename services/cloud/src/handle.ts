@@ -15,6 +15,9 @@ import {CloudEnv, jsonBody} from './env'
  *   GET  /api/v1/me                    → … `handle_pending: true`, `username` (the suggestion)
  *   POST /api/v1/handle {handle}       → the handle is set (only while it is pending; nothing of the user exists yet)
  *   GET  /api/v1/sign-in-options       → {google, dev}: the buttons of the sign-in cards
+ *
+ * Someone who signs in from one of our own apps (OWN_APPS, src/connect.ts) came to use that app, not threepipe cloud: they are
+ * not asked, and get a handle made of random letters ({@link giveHandle}), which says nothing about them in a shared link.
  */
 
 const HANDLE = /^[a-z][a-z0-9_-]{2,31}$/
@@ -53,6 +56,22 @@ export const setHandleOnSignIn = (env: CloudflareBindings): SignInHook<CloudEnv>
     } catch (e) {
         if (!/UNIQUE/.test(String(e))) throw e // taken meanwhile: the user picks one
     }
+}
+
+/** Sets a random handle (`user-k3x9q2mf`) for a user who has none yet. */
+export async function giveHandle(env: CloudflareBindings, userId: string) {
+    const letters = 'abcdefghjkmnpqrstuvwxyz23456789'
+    for (let attempt = 0; attempt < 3; attempt++) {
+        const handle = 'user-' + Array.from(crypto.getRandomValues(new Uint8Array(8)), b => letters[b % letters.length]).join('')
+        try {
+            await env.PRIMARY_DB.prepare('UPDATE users SET username = ?, handle_set = ? WHERE id = ? AND handle_set IS NULL')
+                .bind(handle, new Date().toISOString(), userId).run()
+            return
+        } catch (e) {
+            if (!/UNIQUE/.test(String(e))) throw e
+        }
+    }
+    throw new Error('no free handle')
 }
 
 export function handleRoutes(app: Hono<CloudEnv>) {
