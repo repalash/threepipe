@@ -290,6 +290,17 @@ Fresh stills of the original against the live page `human-face`, the same camera
 | Hair | Soft and fine, hides the skin | Coarser, single bright strands, more skin shows | Less brightness for white strands, more strands from near |
 | Nostrils and ear | Dark and soft inside | A red edge in the nostril, a pale ear | Thickness inside of the nose; bounce light in the ear |
 
+**Done since:** [the same views again](https://files.threepipe.org/b/threepipe/pr-468/same-man-2.jpg).
+
+- Eyes: the shader knows where the lids touch the ball (`eyeLids()`), and makes the shadow, the pink edges, the wet line and the lashes in the reflection from it. New corners.
+- Fine hair: `FaceRecipe.fuzz`, about 40,000 strands that `HairSettings.fade` leaves out from further away.
+- Oil: `skin.oil` in Face Maker, and new maps for `human-face`.
+- Beard wider, hair finer with darker roots, pores that sparkle less.
+
+It did not change the time of a frame at the distance of a portrait (15 ms for `human-face`, 17 for `face-maker`), and costs 1.5 ms close up.
+
+Still open: wet glints in the inner corner, a red edge in the nostril of `human-face`, the warm inside of the ear, hair and a beard that are a little thin, relief finer than the maps, and the saved person of `character-plugin`, which was made before this.
+
 Older list, still different, in the order in which it is seen:
 
 1. Oil: the tip of the nose and the forehead are more shiny there, painted by hand for that head. For us: a map of oil for the face model, with a slider.
