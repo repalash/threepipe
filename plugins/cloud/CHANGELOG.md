@@ -4,6 +4,7 @@
 
 ### Added
 
+- `CloudFeedback` on its own, without a viewer: its dialog does not offer the 3D view and the scene.
 - `auth.signInPopup({provider, returnUrl})`: sign in in a small window, so the app's page stays open; `CloudAuth.finishPopup()`
   is all the page at `returnUrl` calls. `auth.signIn({provider})` too goes straight to `github` or `google`, for an app with its
   own buttons.

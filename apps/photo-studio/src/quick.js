@@ -1,5 +1,6 @@
 import {goalPicker} from './goal-picker.js'
 import {byGoal} from './goals.js'
+import {APP_NAME} from './name.js'
 import {$} from './page.js'
 // Optional photo-first view. The full editor owns the scene, history and camera.
 export function quickEditor(api) {
@@ -46,7 +47,8 @@ export function quickEditor(api) {
     holder.innerHTML =
         '<div id="easyHeader"><div id="easyLogo">' +
         document.querySelector('header .mark').outerHTML.replaceAll('blade', 'easyBlade') +
-        'Photo Studio</div>' +
+        APP_NAME +
+        '<button class="beta" title="This is a beta. Send feedback">Beta</button></div>' +
         '<button id="easyChoose" aria-haspopup="dialog"><img alt=""><span></span><b>Change</b>' +
         icon('chevron-down') +
         '</button>' +

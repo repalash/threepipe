@@ -16,6 +16,7 @@
         "paths": {
             "threepipe": ["./src/untyped.d.ts"],
             "three/*": ["./src/untyped.d.ts"],
+            "@threepipe/plugin-cloud/feedback/*": ["./src/untyped.d.ts"],
             "@threepipe/plugin-cloud/*": ["../../plugins/cloud/src/*"]
         }
     },

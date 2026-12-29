@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import {defineConfig} from 'vite'
 import {glsl} from '../../scripts/vite-utils.mjs'
+import {APP_NAME} from './src/name.js'
 
 const root = path.resolve(import.meta.dirname, '../..')
 
@@ -37,7 +38,7 @@ export default defineConfig({
         ],
         dedupe: ['three'],
     },
-    plugins: [decoders, glsl({include: [path.join(root, 'src/**/*.glsl'), path.join(root, 'plugins/*/src/**/*.glsl')]})],
+    plugins: [{name: 'app-name', transformIndexHtml: html => html.replaceAll('%APP_NAME%', APP_NAME)}, decoders, glsl({include: [path.join(root, 'src/**/*.glsl'), path.join(root, 'plugins/*/src/**/*.glsl')]})],
     optimizeDeps: {exclude: ['uiconfig.js', 'ts-browser-helpers']},
     server: {fs: {allow: [root]}},
     build: {

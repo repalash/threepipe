@@ -95,8 +95,8 @@ export class StudioDrive {
             throw e instanceof CloudDriveError && e.status === 412 ? changed() : e
         }
         // the project is saved now; its picture and its name in the list may fail and come with the next save
-        if (cover) await this.drive.write(saved.item, COVER, cover).catch(e => console.warn('Photo Studio: cover not saved', e))
-        if (there.name !== project.name) await this.drive.rename(saved.item, project.name).catch(e => console.warn('Photo Studio: item not renamed', e))
+        if (cover) await this.drive.write(saved.item, COVER, cover).catch(e => console.warn('studio: cover not saved', e))
+        if (there.name !== project.name) await this.drive.rename(saved.item, project.name).catch(e => console.warn('studio: item not renamed', e))
         return {item: saved.item, revision}
     }
 
@@ -153,7 +153,7 @@ export class StudioDrive {
             try {
                 return {item: it.id, preset: readPreset(JSON.parse(await (await this.drive.read(it.id)).text()))}
             } catch (e) {
-                console.warn('Photo Studio: not a preset', it.name, e)
+                console.warn('studio: not a preset', it.name, e)
                 return null
             }
         }))

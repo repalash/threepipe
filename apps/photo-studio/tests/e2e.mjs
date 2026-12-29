@@ -297,6 +297,11 @@ const scenarios = {
     },
     async undo(browser) {
         const page = await open(await context(browser), '?model=ring')
+        // the badge of the beta asks for feedback
+        await page.click('button.beta')
+        await page.waitForSelector('[data-tpc-text]')
+        equal(await page.$$eval('[data-tpc-attach]', x => x.filter(e => e.offsetParent).map(e => e.dataset.tpcAttach)), ['log', 'environment', 'context:studio', 'context:photo'], 'what a report offers')
+        await page.click('[data-tpc-cancel]')
         const can = () => page.evaluate(() => ['undo', 'redo'].map(id => !document.getElementById(id).disabled))
         const first = await power(page), box = await page.locator('#gate').boundingBox()
         await setPower(page, 2)

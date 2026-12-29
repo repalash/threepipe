@@ -1,6 +1,8 @@
-# Photo Studio
+# threepipe Light Studio (beta)
 
 Light a 3D model like a photographer, and make photos, turntables and films of it. For [studio.threepipe.org](https://studio.threepipe.org).
+
+The name is not final: people see the one in `src/name.js`. Folders, file formats and storage say `photo-studio` whatever it is.
 
 - **Quick edit** (`?quick=1`): pick what you are making, change the style, save the photo.
 - **Full studio:** a rig of up to 8 lights in a 3D set, cameras and shots, real-time and path-traced renders, an EXR of the lighting.
@@ -18,6 +20,9 @@ npm run test:e2e [-- save film]        # in a browser, against the local cloud
 npm run typecheck
 npm run deploy                         # builds, and deploys to studio.threepipe.org (`npx wrangler login` once)
 ```
+
+A push to `cloud` (`git push origin master:cloud`) deploys it too, after approval: `.github/workflows/deploy-studio.yml`. The *Beta* badge
+opens threepipe cloud's feedback dialog; the reports are the project `threepipe`'s, with the surface `studio`.
 
 threepipe and the cloud plugin are built from this checkout (`vite.config.js`), not from npm.
 

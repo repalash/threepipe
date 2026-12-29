@@ -1,6 +1,6 @@
 {
     "name": "@threepipe/photo-studio",
-    "description": "Photo Studio: light a 3D model like a photographer, and make photos and films of it",
+    "description": "Light Studio: light a 3D model like a photographer, and make photos and films of it",
     "version": "0.0.0",
     "private": true,
     "type": "module",
@@ -19,5 +19,8 @@
         "lucide": "0.468.0",
         "mp4-muxer": "5.2.2",
         "webm-muxer": "5.1.4"
+    },
+    "devDependencies": {
+        "wrangler": "^4"
     }
 }

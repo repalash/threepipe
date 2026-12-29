@@ -83,6 +83,7 @@ export function mobileStudio({library, showDevice, camera, photoNav, mini, rende
         ['saveProject', 'cloud-upload', 'Save project'],
         ['projects', 'folder', 'Projects'],
         ['help', 'circle-help', 'Help'],
+        ['feedback', 'message-square', 'Feedback'],
     ]
     const homes = new Map()
     let current = 'models',
