@@ -148,7 +148,10 @@ export class Field {
     /** Corn on plots: middle, width and depth of each acre, all there are. (They may change every frame, while a plot is pulled) */
     private _acres = new Map<string, {rect: Rect, was: Uint8Array}>()
     acres(all: [x: number, z: number, wide: number, deep: number][]) {
-        const keys = all.map(a => a.map(v => +v.toFixed(2)).join())
+        // (each once: a home that was just let go is there as it stands and as it was in the hand)
+        const key = (a: number[]) => a.map(v => +v.toFixed(2)).join()
+        all = all.filter((a, k) => all.findIndex(o => key(o) === key(a)) === k)
+        const keys = all.map(key)
         if (keys.length === this._acres.size && keys.every(k => this._acres.has(k))) return
         let part: Rect | null = null
         const add = (r: Rect) => { part = part ? [Math.min(part[0], r[0]), Math.min(part[1], r[1]), Math.max(part[2], r[2]), Math.max(part[3], r[3])] : [...r] }

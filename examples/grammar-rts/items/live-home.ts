@@ -25,6 +25,8 @@ export class LiveHome {
     pieces: Piece[] = []
     /** what is new is there at once */
     calm = false
+    /** something new springs up on it */
+    sprung?: (name: string) => void
 
     constructor(private _t: Table) { this.root.name = 'Home' }
     /** all that takes time the first time */
@@ -90,6 +92,7 @@ export class LiveHome {
                 if (p.name === 'Barn' && this._barn) it.add(this._barn)
                 this._all.set(id, o = {it, p, k: this.calm ? 1 : 0, v: 0, want: 1, x: p.x, z: p.z, vx: 0, vz: 0, size: it.scale.x, by})
                 this.root.add(it)
+                if (!this.calm && p.name !== 'Fence') this.sprung?.(p.name)
             } else if (o.by !== by) {
                 const it = this._make(p, n + 1)!
                 o.it.removeFromParent()

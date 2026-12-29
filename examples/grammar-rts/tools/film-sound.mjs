@@ -27,7 +27,7 @@ const data = await page.evaluate(async([list, seconds, at, kind_]) => {
     const a = new Audio(), night = t => (kind_ === 'story' ? t > 22.4 : kind_ ? t > 16.8 && t < 17.8 : t > 59 && t < 62.6) ? 1 : 0
     a.unlock()
     a.setVolumes(0.9, 0.9, over ? 0.15 : 0.55)
-    const all = [...list]
+    const all = [...list].sort((x, y) => x[0] - y[0])
     for (let k = 0; k < S_ * 50; k++) {
         T = k / 50
         a.setNight(night(T))

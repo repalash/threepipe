@@ -131,6 +131,8 @@ export class Sandbox {
         for (const m of this._marks.children) { m.castShadow = false; m.userData.__keepShadowDef = true; m.userData.userSelectable = false }
         this._marks.visible = false
         this._live = new LiveHome(_d.table)
+        // (what springs up is heard, softly: not all of a row at once)
+        this._live.sprung = name => { const now = performance.now(), h = this._gripped?.at.position; if (h && now - this._sprungAt > 90) { this._sprungAt = now; _d.game.town.heard(['Tree', 'Apple tree', 'Bush', 'Bed', 'Kitchen bed', 'Haystack'].includes(name) ? 'rustling-sound' : 'laying-sound', h.x, h.z) } }
         this._grips = this._held()
         this._rollHome()
         this._brush = new BrushMark(() => _d.field.land, (x, y, z) => 2 * _d.camera.getWorldPosition(new Vector3()).distanceTo(new Vector3(x, y, z)) * Math.tan((_d.camera as unknown as PerspectiveCamera).fov * Math.PI / 360) / Math.max(1, _d.canvas.clientHeight))
@@ -549,6 +551,7 @@ export class Sandbox {
     // ── a home's grips: those of its own page (handles.ts), on the home where it stands
     private _grips: Handles
     private readonly _live: LiveHome
+    private _sprungAt = 0
     private _gripped: {id: number, own: Table, at: Object3D, /** it has other numbers now and is still being made: blocks stand there */ waits: boolean} | null = null
     private _held() {
         const d = this._d

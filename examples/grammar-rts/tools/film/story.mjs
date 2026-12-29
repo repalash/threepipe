@@ -21,6 +21,7 @@
     ]
     let spot = {x: 0, z: 0, rot: 0}, home = null, SIDE = 0, sculpt = null, shaping = '', now = {...ROOM}, only = null, bed = 0, beat = 0
     const F = () => I().field, live = () => S()._live
+    const hear = (id, vol, t = film.at) => film.heard.push([+t.toFixed(3), id, vol, 0, 60])
     const step = async(n = 1) => { for (let k = 0; k < n; k++) { film.tick(1000 / 60); if (k % 3 === 0) await film.rest(0) } }
     /** its numbers, put where the grips put them */
     const put = to => { now = {...now, ...to}; const own = S()._gripped?.own; if (!own) return; for (const [k, v] of Object.entries(to)) { const s = k.startsWith('h.') ? own.get('cottage').settings[k.slice(2)] : own.get('cottage-plot').settings[k]; s.value = v } S()._grips._project(true) }
@@ -41,7 +42,7 @@
     const go = async land => { S()._pick(null); await step(2); await S()._d.lands.go(land); I().controls.on = false; await film.rest(300); await step(8) }
     const offstage = [
         // the island is up: the home springs out of it
-        {at: 1.7, does: async() => { if (shaping) { let done = false; F().shapeEnd(() => { done = true }); shaping = ''; for (let k = 0; k < 200 && !done; k++) await step() } await stand(ISLE.x, ISLE.z, 0, ROOM); put(ROOM); await step(4); await made(); for (const o of live()._all.values()) { o.k = 0; o.v = 0 } live().calm = false }},
+        {at: 1.7, does: async() => { if (shaping) { let done = false; F().shapeEnd(() => { done = true }); shaping = ''; for (let k = 0; k < 200 && !done; k++) await step() } await stand(ISLE.x, ISLE.z, 0, ROOM); put(ROOM); await step(4); await made(); for (const o of live()._all.values()) { o.k = 0; o.v = 0 } live().calm = false; hear('finished-sound', 0.9) }},
         ...LANDS.map((l, k) => ({at: l.from, does: async() => { if (!k && shaping) { F().shapeEnd(() => {}); shaping = '' } spot = l; await go(l.land); await look(l.from); await stand(l.x, l.z, l.rot, FARM); put(FARM); await step(30); await made(); await carved(); await film.rest(500); await look(l.from); await step(20) }})),
         {at: 21, does: async() => { spot = ISLE; await go('islands'); await look(21); home = I().game.play.state.houses.find(h => h.looks?.Home && Math.hypot(h.x - ISLE.x, h.z - ISLE.z) < 5); await held(); live().calm = true; put(FARM); await step(40); await made(); await carved(); live().calm = false }},
     ]
@@ -144,13 +145,15 @@
         },
         async run(a, n, every, begin, quality) {
             const got = []
+            // (the island comes, a land after another falls into place, the title)
+            if (!a) { for (const [t, id, vol] of [[0.05, 'collapse-sound', 0.5], [0.7, 'laying-sound', 0.5], [1.2, 'laying-sound', 0.4], ...LANDS.map(l => [l.from, 'landing-sound', 0.8]), [21, 'landing-sound', 0.8], [26.4, 'finished-sound', 0.6]]) hear(id, vol, t * SWING) }
             for (let k = a; k < a + n; k++) {
                 // (a quick look at what comes later: what is before it only in passing)
                 if (every > 1 && k < begin - 40 && k % 4) continue
                 const t = k / 60 / SWING, steps = at(pace, t), take = k >= begin && (k - begin) % every === 0
                 for (const o of offstage) if (!o.gone && t >= o.at) { o.gone = true; const next = offstage.find(q => !q.gone); if (next && t >= next.at) continue; const shown = hand.shown; await o.does(); hand.shown = shown }
                 const open = Math.ceil(steps / 2)
-                for (let i = 0; i < steps; i++) { await world(t + i / steps / 60 / SWING); if (take && i >= steps - open) film.expose(i - steps + open) }
+                for (let i = 0; i < steps; i++) { await world(t + i / steps / 60 / SWING); if (take && i === steps - open && F().rocks.waits) await carved(); if (take && i >= steps - open) film.expose(i - steps + open) }
                 if (take) { film.paint(t, {titles, exposed: true}); got.push([k, await film.shot(quality)]) }
             }
             return got
