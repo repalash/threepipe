@@ -276,6 +276,7 @@ export const iCameraCommons = {
             worldToLocalQuaternion(parent, this.quaternion)
         }
         this.zoom = view.zoom
+        lastRotation.delete(this) // set here, also when it is the same: setDirty leaves it
         this.setDirty()
     },
 

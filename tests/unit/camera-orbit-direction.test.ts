@@ -84,6 +84,19 @@ describe('a camera moved by code with orbit controls in use', () => {
         }
     })
 
+    test('the pose of a view (setView) is drawn as it is, also when its rotation is the one the camera has', () => {
+        const cam = orbit(), view = cam.getView()
+        view.position.set(5, 0, 10)
+        cam.setView(view)
+        expect(cam.position.toArray()).toEqual([5, 0, 10])
+        expect(cam.quaternion.angleTo(view.quaternion)).toBeLessThan(1e-6)
+        // moved by code after it, it faces its target again
+        cam.controls.update()
+        cam.position.set(-4, 1, 6)
+        cam.setDirty()
+        expect(off(cam)).toBeLessThan(1e-6)
+    })
+
     test('a camera moved in every frame faces its target in each of them', () => {
         const cam = orbit()
         for (let i = 0; i < 300; i++) {
