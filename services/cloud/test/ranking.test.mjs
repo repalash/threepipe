@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {crowdOf, enjoyment, featuresOf, fitLooks, heldOutAccuracy, liking, rankOf, setsOf, spread, usefulness} from '../src/ranking.ts'
+import {crowdOf, enjoyment, featuresOf, fitLooks, heldOutAccuracy, liking, picksOf, rankOf, setsOf, spread, usefulness} from '../src/ranking.ts'
 
 // the same numbers on every run
 const random = seed => () => { seed = seed * 1664525 + 1013904223 >>> 0; return seed / 2 ** 32 }
@@ -127,4 +127,34 @@ test('spread: a list by rank mixes the sets, a better set still shows more, and 
     const none = [...spread([...of('kit:x', 'a', 20, 0), ...of('kit:y', 'a', 20, 0), ...of('kit:z', 'b', 20, 0)].map(a => ({...a, worth: 0})))].sort((x, y) => y[1] - x[1]).map(([k]) => k)
     assert.deepEqual(none.slice(0, 2).map(k => k[0]).sort(), ['a', 'b'])
     assert.ok(none[0].endsWith('-19'))
+})
+
+const DAYS = Array.from({length: 365}, (_, i) => new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10))
+const some = (source, n, more = {}) => Array.from({length: n}, (_, i) => ({key: `${source}/${i}`, source, ...more}))
+
+test('picksOf: five a day of different sources, the same all day, others the next, and every one gets its turn', () => {
+    const start = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].flatMap(s => some(s, 5)), seen = new Set()
+    const days = DAYS.map(d => picksOf([], start, d))
+    days.forEach((picks, i) => {
+        assert.equal(new Set(picks.map(k => k.split('/')[0])).size, 5)
+        assert.deepEqual(picks, picksOf([], [...start].reverse(), DAYS[i]), 'whatever order the rows come in')
+        if (i) assert.ok(!picks.some(k => days[i - 1].includes(k)), 'none of the day before')
+        picks.forEach(k => seen.add(k))
+    })
+    assert.equal(seen.size, start.length)
+})
+
+test('picksOf: votes on the asset itself decide, and a start asset voted down is gone', () => {
+    const sources = ['a', 'b', 'c', 'd', 'e', 'f'], start = sources.flatMap(s => some('start-' + s, 1))
+    const all = (voted, from) => new Set(DAYS.flatMap(d => picksOf(voted, from, d)))
+    // enough good ones with votes: the start is not needed
+    const voted = sources.flatMap(s => some(s, 8, {looks: 1, unsure: 0.5}))
+    assert.ok([...all(voted, start)].every(k => !k.startsWith('start-')))
+    // too few votes, or below average: not picked
+    assert.deepEqual([...all([...some('a', 1, {looks: 3, unsure: 0.97}), ...some('b', 1, {looks: -1, unsure: 0.5})], start)].filter(k => !k.startsWith('start-')), [])
+    assert.ok(!all([], [...start, {key: 'x/bad', source: 'x', looks: -1, unsure: 0.5}]).has('x/bad'))
+    assert.ok(all([], [...start, {key: 'x/one', source: 'x', looks: -1, unsure: 0.97}]).has('x/one'), 'one anonymous vote does not take it out')
+    // a source with hundreds of good ones leaves room for the others
+    assert.equal(picksOf(some('a', 300, {looks: 2, unsure: 0.5}), start, DAYS[0]).length, 5)
+    assert.deepEqual(picksOf([], [], DAYS[0]), [])
 })

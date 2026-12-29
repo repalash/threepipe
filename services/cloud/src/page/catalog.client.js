@@ -16,8 +16,6 @@ const PAGE = 48
 // lands, then every [data-source] label is drawn again
 const sourceLabel = s => S.summary?.source_info?.[s]?.label || S.labels[s] || s
 const sourceSpan = s => '<span data-source="' + esc(s) + '">' + esc(sourceLabel(s)) + '</span>'
-// the front page's first picks (`<source>/<name>`); the rows below it come from the catalog
-const FEATURED = ['threepipe/tile_harbour', 'khronos/DamagedHelmet', 'threepipe/tile_volcano', 'khronos/SheenChair', 'threepipe/riad']
 // the formats each viewer opens here (the file's extension or load_as), with the bundle and its plugins
 /**
  * The model formats the loaders of @threepipe/plugins-extra-importers register (extraImportPlugins; LDraw: .mpd only),
@@ -614,10 +612,12 @@ function drawHome() {
             + '<span class="steps"><button disabled aria-label="Previous ' + esc(r.title) + '">‹</button><button disabled aria-label="Next ' + esc(r.title) + '">›</button></span></div>'
             + '<div class="strip" id="row' + i + '">' + '<div class="sample skeleton"><span class="img"></span><span class="t"></span><span class="s"></span></div>'.repeat(8) + '</div></section>').join('')
         + '</div>'
-    const featured = api('assets', {key: FEATURED, limit: FEATURED.length})
-        .then(({items}) => FEATURED.map(id => items.find(r => assetId(r) === id)).filter(Boolean))
-    featured.then(rows => { if (token === homeToken && el('featured')) el('featured').innerHTML = rows.map((r, i) => card(r, i === 0)).join('') })
-        .catch(() => { if (token === homeToken) el('featured')?.remove() })
+    // five of the best looking by votes, others each day (src/featured.ts)
+    api('featured').then(({items}) => {
+        if (token !== homeToken || !el('featured')) return
+        if (items.length) el('featured').innerHTML = items.map((r, i) => card(r, i === 0)).join('')
+        else el('featured').remove()
+    }).catch(() => { if (token === homeToken) el('featured')?.remove() })
 
     // Keep the initial requests for the featured assets and the first visible shelves.
     const loadRow = async strip => {
