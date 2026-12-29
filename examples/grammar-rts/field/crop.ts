@@ -180,6 +180,7 @@ export class Crops {
         })
     }
 
+    dispose() { this.root.removeFromParent(); for (const m of this._meshes.flat()) { m.geometry.dispose(); m.dispose() } this.material.dispose() }
     refresh() { this._key = ''; this._has.clear() }
     get triangles() { return this._meshes.flat().reduce((s, m) => s + m.count * m.geometry.drawRange.count / 3, 0) }
 

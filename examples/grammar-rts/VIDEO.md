@@ -1,5 +1,11 @@
 # The film of the sandbox (2026-12-29)
-**The one to show: 26 seconds** (`tools/film/short.js`, `--script short`; its music: `tools/film-sound.mjs … 26.5 short`). The first one, 78 seconds, was too slow: its first nine
+**The one to show: one home, 29 seconds** (`tools/film/story.js`, `--script story`; what is heard under its music: `tools/film-sound.mjs … story`). A single room on an island
+just out of the sea; pulled by its handles it becomes a farm, and the land grows to hold it; the same farm in the same picture on seven maps, one a second; and it folds back
+into the one room, its window lit. The film before it was fast but had no direction: shots of many things, none of them the subject. So: one subject from the first picture to
+the last; when the place changes, the framing does not (the home is turned with the camera on each map, and stands where the land behind it has the most to show); four short
+lines of words that carry the story. The home is the game's own while it is pulled (`items/live-home.ts`): the film only moves the numbers the handles move.
+
+**Before it: 26 seconds** (`tools/film/short.js`, `--script short`; its music: `tools/film-sound.mjs … 26.5 short`). The first one, 78 seconds, was too slow: its first nine
 seconds were a meadow and an empty sea, and one closes it there. What the short one goes by:
 - The first frame is already the thing itself: land coming up. No fade, no name, no view to begin with.
 - Something new every second or two; the world runs up to four times as fast as the film where one only waits, and at its own speed where something lands.

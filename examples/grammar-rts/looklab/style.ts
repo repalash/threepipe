@@ -66,6 +66,7 @@ uniform float labGreens;
 uniform float labSimple;
 uniform float labAccents;
 uniform float labSun;
+#define LAB_SHINES smoothstep(0.0, 0.7, labSun)
 uniform float labRef;
 uniform float labSpan;
 uniform vec3 labUp;
@@ -462,7 +463,7 @@ if (labKind != 7 && labLevelsAt.w > 0.0) {
     vec2 uv = (labWorld.xz - labLevelsAt.xy) / labLevelsAt.z;
     float level = uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0 ? texture2D(labLevels, uv).r : -99.0, down = level - labWorld.y;
     if (level > -90.0 && down > 0.0) {
-        float sunny = smoothstep(0.02, 0.30, dot(reflectedLight.directDiffuse, LAB_LUMA) / max(1e-5, dot(material.diffuseColor, LAB_LUMA) * labSun * RECIPROCAL_PI));
+        float sunny = mix(0.6, smoothstep(0.02, 0.30, dot(reflectedLight.directDiffuse, LAB_LUMA) / max(1e-5, dot(material.diffuseColor, LAB_LUMA) * labSun * RECIPROCAL_PI)), LAB_SHINES);
         // (the net falls along the sun's way, sharpest some way down)
         vec2 lit = labWorld.xz + labSunDir.xz / max(0.3, labSunDir.y) * down;
         outgoingLight *= 1.0 + sunny * labShade * (labNet(lit, labTime) * 0.95 - 0.12) * smoothstep(0.0, 0.35, down) * exp(-down / labUnderClear * 0.8);
@@ -472,7 +473,7 @@ if (labKind != 7 && labLevelsAt.w > 0.0) {
 #ifdef USE_TRANSMISSION
 if (labKind == 7 && labClearWater > 0.0) {
     vec3 eye = normalize(cameraPosition - labWorld), n = normalize(labWave);
-    float lit = clamp(dot(reflectedLight.directDiffuse, LAB_LUMA) / max(1e-5, dot(material.diffuseColor, LAB_LUMA) * labSun * RECIPROCAL_PI) / 0.75, 0.0, 1.0);
+    float lit = mix(0.6, clamp(dot(reflectedLight.directDiffuse, LAB_LUMA) / max(1e-5, dot(material.diffuseColor, LAB_LUMA) * labSun * RECIPROCAL_PI) / 0.75, 0.0, 1.0), LAB_SHINES);
     // what is behind it, bent by its waves: little where it is shallow
     vec2 bend = (viewMatrix * vec4(n.x, 0.0, n.z, 0.0)).xy * 0.055 * smoothstep(0.0, 0.9, labDepth) * clamp(18.0 / length(vViewPosition), 0.25, 1.4);
     vec3 seen = getTransmissionSample(gl_FragCoord.xy / transmissionSamplerSize + bend, 0.0, 1.0).rgb;
@@ -498,7 +499,8 @@ const LIGHT = /* glsl */`
     // (clouds go over the land: their shade is large and soft)
     if (labAir.z > 0.0) reflectedLight.directDiffuse *= 1.0 - labAir.z * yearCloud(labWorld.xz);
     float reach = dot(reflectedLight.directDiffuse, LAB_LUMA) / max(1e-5, dot(material.diffuseColor, LAB_LUMA) * labSun * RECIPROCAL_PI);
-    float shaded = 1.0 - smoothstep(0.02, 0.30, reach);
+    // (while the sun hands over to the moon neither gives any light: half in shade, so that nothing blinks as the shadows change sides)
+    float shaded = mix(0.4, 1.0 - smoothstep(0.02, 0.30, reach), LAB_SHINES);
     reflectedLight.indirectDiffuse *= mix(vec3(1.0), labShadeAlbedo / max(vec3(0.004), diffuseColor.rgb), shaded);
     // violet-blue at the same brightness, and a floor of it, so no dark goes brown or black
     // (walls and paving a greyer lilac than wood, straw and leaves)

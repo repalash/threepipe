@@ -696,6 +696,8 @@ export class Field {
     /** the crops, once there are any */
     private _sown() {
         if (!this.strokes.some(s => s.tool === 'sow') && this._going?.tool !== 'sow' && !this._acres.size && !this.crops) return
+        // (another land, other grass: they go by its maps and its size)
+        if (this.crops && (this.crops.size !== this.land.like.size || this.crops.uniforms !== this.grass.uniforms)) { this.crops.dispose(); this.crops = undefined }
         if (!this.crops) {
             this.crops = new Crops(this.land.like.size, this.grass.uniforms, this._dense, (x, z, side) => this.state.anyCrop(x, z, side))
             this._v.viewer.scene.addObject(this.crops.root, {addToRoot: true})
