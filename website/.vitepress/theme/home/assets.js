@@ -14,6 +14,8 @@ export const modelPosters = files + '0c8b481b0dbda33b/'
 export const thumbnails = files + 'cd390af08b49d7a2/'
 /** Screenshots of the Tweakpane Editor, the Catalog and docs pages */
 export const shots = files + '0a1a6ff82d6c2a98/'
+/** The Tweakpane Editor example with the mushroom lamp, on the homepage's Editor card */
+export const tweakpaneShot = files + 'a2515867859f30df/tweakpane.webp'
 /** The standalone Editor with the studio lamp */
 export const editorShot = files + 'f9f398a3386c8910/editor.webp'
 /** The homepage models, compressed with EXT_meshopt_compression (`npm run assets -- meshopt`) */
@@ -47,7 +49,7 @@ export function modelPosterUrl(name) {
     return modelPosters + name + '.webp'
 }
 
-/** The Tweakpane Editor example with a homepage model in the studio lighting */
+/** The Tweakpane Editor example with a homepage model in the studio lighting; base: the site's /examples/ */
 export function tweakpaneEditorUrl(name, base = '/examples/') {
     return base + 'tweakpane-editor/?m=' + modelUrl(name) + '&env=' + environmentUrl
 }

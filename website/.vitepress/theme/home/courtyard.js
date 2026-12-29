@@ -35,16 +35,16 @@ export function courtyardMotion(canvas, model, sun, camera, viewer, motion) {
     }, options)
 
     function point(event) {
-        const r = canvas.parentElement.getBoundingClientRect()
-        const u = Math.max(-1, 2 * (event.clientX - r.left) / r.width - 1)
-        const v = 1 - 2 * (event.clientY - r.top) / r.height
-        if (previousX !== undefined) gust((event.clientX - previousX) * 7 / r.width)
+        // Over the whole window, not the canvas: the sun goes with the pointer behind the copy and the controls too.
+        const u = 2 * event.clientX / window.innerWidth - 1
+        const v = 1 - 2 * event.clientY / window.innerHeight
+        if (previousX !== undefined) gust((event.clientX - previousX) * 7 / window.innerWidth)
         previousX = event.clientX
         targetX = u
         targetY = v
     }
 
-    canvas.addEventListener('pointermove', event => {
+    window.addEventListener('pointermove', event => {
         if (pressed && Math.hypot(event.clientX - pressed.clientX, event.clientY - pressed.clientY) > 6) {
             pressed = null
             orbited = true
@@ -65,10 +65,8 @@ export function courtyardMotion(canvas, model, sun, camera, viewer, motion) {
         if (event.pointerType === 'touch') hold = 1.5
     }, options)
     canvas.addEventListener('pointercancel', () => { pressed = null }, options)
-    canvas.addEventListener('pointerleave', event => {
-        previousX = undefined
-        if (event.pointerType !== 'touch') targetX = targetY = 0
-    }, options)
+    // Out of the window the sun stays where it is; the wind doesn't jump when the pointer comes back elsewhere.
+    document.documentElement.addEventListener('pointerleave', () => { previousX = undefined }, options)
 
     function aim(time) {
         right.setFromMatrixColumn(camera.matrixWorld, 0)

@@ -1,5 +1,6 @@
 <script setup>
 import {withBase} from 'vitepress'
+import {tweakpaneEditorUrl} from './assets.js'
 import {computed, onBeforeUnmount, ref, watch} from 'vue'
 
 const props = defineProps({app: Object, label: String, hint: String, ready: Boolean, enabled: Boolean, failed: Boolean})
@@ -83,7 +84,7 @@ function start() {
       <div class="cta">
         <a class="primary" :href="withBase('/guide/getting-started.html')">Get started</a>
         <a class="secondary" :href="withBase('/examples/')" target="_self">Examples</a>
-        <a class="secondary" href="https://editor.threepipe.org/">Editor<i class="out" aria-hidden="true"></i></a>
+        <a class="secondary" :href="tweakpaneEditorUrl('lamp', withBase('/examples/'))" target="_self">Editor</a>
       </div>
       <a class="agent" :href="withBase('/guide/getting-started.html#start-with-an-agent')">Build with an agent<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
       </div>

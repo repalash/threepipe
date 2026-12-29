@@ -1,7 +1,7 @@
 <script setup>
 import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
 import {withBase} from 'vitepress'
-import {editorShot, editorUrl, modelUrl, posterUrl, shots, thumbnails} from './assets.js'
+import {modelUrl, posterUrl, shots, thumbnails, tweakpaneEditorUrl, tweakpaneShot} from './assets.js'
 import {useStage} from './useStage.js'
 import {studios} from './studios.js'
 import Benchmark from './Benchmark.vue'
@@ -171,6 +171,7 @@ watch([time, ready], ([value, loaded]) => { if (loaded) app.value.setTime(value)
 watch([app, settings], ([viewer, value]) => viewer?.setEffects(value))
 watch(resolution, value => app.value?.setResolution(value))
 
+const editor = tweakpaneEditorUrl('lamp', withBase('/examples/'))
 const editorPreview = ref(null)
 const catalogPreview = ref(null)
 const start = ref(null)
@@ -228,7 +229,7 @@ async function copy(event) {
           <a :href="withBase('/docs/')" target="_self">API</a>
           <a href="https://cloud.threepipe.org/catalog">Catalog</a>
           <a href="https://cloud.threepipe.org/drive">Cloud</a>
-          <a href="https://editor.threepipe.org/">Editor<i class="out" aria-hidden="true"></i></a>
+          <a :href="editor" target="_self">Editor</a>
         </nav>
         <a class="github" href="https://github.com/repalash/threepipe" aria-label="GitHub"><span class="vpi-social-github"/></a>
         <a class="primary" :href="withBase('/guide/getting-started.html')">Get started<i class="out" aria-hidden="true"></i></a>
@@ -321,9 +322,9 @@ async function copy(event) {
         <Tools id="photo" v-model:zoom="zoom" :selected="selected" :name="assets[selected]" :ready="ready" :app="app"
                :active="shooting" :failed="status === 'error'" :poster="preview" @dock="dock = $event" @activate="shooting = true"/>
         <section class="products" aria-label="Explore threepipe">
-          <a :href="editorUrl('lamp')">
-            <div ref="editorPreview" class="capture" @pointermove="inspect" @pointerleave="$event.currentTarget.classList.remove('inspecting')"><img loading="lazy" :src="editorShot" alt="Studio lamp in the threepipe Editor"></div>
-            <h2>3D Editor<i class="out" aria-hidden="true"></i></h2>
+          <a :href="editor" target="_self">
+            <div ref="editorPreview" class="capture" @pointermove="inspect" @pointerleave="$event.currentTarget.classList.remove('inspecting')"><img loading="lazy" :src="tweakpaneShot" alt="The mushroom lamp in the Tweakpane Editor"></div>
+            <h2>3D Editor</h2>
             <p>Set up lighting, materials and cameras in the browser.</p>
           </a>
           <a href="https://cloud.threepipe.org/catalog">

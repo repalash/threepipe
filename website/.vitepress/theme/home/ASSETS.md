@@ -119,6 +119,7 @@ GLBs use metres, Y up, with the default views defined in `viewer.js`.
   shows the new coupe in the studio. The [Catalog](https://files.threepipe.org/a/0a1a6ff82d6c2a98/catalog.webp)
   shows the public browse view. The same Cloud folder holds captures of `ssgi-plugin`, `ssao-plugin` and
   `r3f-router-transitions-demo`, which the Examples gallery used before it took the catalog's example rows.
+- The [Tweakpane Editor example](https://files.threepipe.org/a/a2515867859f30df/tweakpane.webp) with the mushroom lamp, on the homepage's Editor card.
 - The [standalone Editor](https://files.threepipe.org/a/f9f398a3386c8910/editor.webp)
   shows the original lamp. Its link opens the compressed lamp of the models folder.
 

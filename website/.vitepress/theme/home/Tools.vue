@@ -1,6 +1,7 @@
 <script setup>
 import {computed, nextTick, onMounted, ref} from 'vue'
-import {modelUrl} from './assets.js'
+import {withBase} from 'vitepress'
+import {modelUrl, tweakpaneEditorUrl} from './assets.js'
 import {studios} from './studios.js'
 import {useTravel} from './useTravel.js'
 
@@ -15,7 +16,7 @@ const roll = ref([])
 const busy = ref(false)
 const message = ref('')
 const model = computed(() => modelUrl(props.selected))
-const editor = computed(() => 'https://editor.threepipe.org/?m=' + encodeURIComponent(model.value))
+const editor = computed(() => tweakpaneEditorUrl(props.selected, withBase('/examples/')))
 let count = 0
 
 useTravel(desk)

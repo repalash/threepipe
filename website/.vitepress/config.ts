@@ -35,7 +35,7 @@ export default defineConfig({
       { text: 'API', link: '/docs/', target: '_self' },
       { text: 'Catalog', link: 'https://cloud.threepipe.org/catalog' },
       { text: 'Cloud', link: 'https://cloud.threepipe.org/drive' },
-      { text: 'Editor', link: 'https://editor.threepipe.org/' }
+      { text: 'Editor', link: '/examples/tweakpane-editor/', target: '_self' }
     ],
 
     sidebar: [

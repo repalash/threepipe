@@ -236,14 +236,13 @@ export function studioMotion(name, canvas, model, viewer, sky, sun, water) {
     canvas.addEventListener('pointermove', e => {
         if (paused || e.buttons || e.pointerType === 'touch') return
         if (olive) velocity = Math.max(-5, Math.min(5, velocity + e.movementX * 0.09 * last))
-        if (copper || watch) {
-            const box = canvas.getBoundingClientRect()
-            aim = 2 * (e.clientX - box.left) / box.width - 1
-        }
         if (shapes && hovered !== (hovered = shapeAt(e))) viewer.setDirty()
     }, options)
+    // The softbox and the watch's light go with the pointer over the whole window, and stay when it leaves
+    if (copper || watch) window.addEventListener('pointermove', e => {
+        if (!paused && !e.buttons && e.pointerType !== 'touch') aim = 2 * e.clientX / window.innerWidth - 1
+    }, options)
     canvas.addEventListener('pointerleave', () => {
-        aim = 0
         if (hovered) viewer.setDirty()
         hovered = undefined
     }, options)
