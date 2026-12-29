@@ -27,6 +27,12 @@ Pages are at `https://threepipe.org/examples/<name>/` (the released version) and
 - List all examples: `https://api.github.com/repos/repalash/threepipe/contents/examples?ref=master`
 - All of threepipe: `git clone --depth 1 https://github.com/repalash/threepipe`, or `npm install threepipe`, which also has `src/`.
 
+## Heavy scenes
+
+When a drag or slider shows late because the GPU needs more than 16 ms for a frame, set `maxQueuedFrames` of `ThreeViewer`
+(`3`; `2` over 40 ms). Else leave it out: it does not raise the frame rate.
+https://threepipe.org/guide/viewer-api.html#frame-queue
+
 ## Read more
 
 - All the docs in one file: https://threepipe.org/llms-full.txt, and the index: https://threepipe.org/llms.txt

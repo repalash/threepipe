@@ -49,6 +49,30 @@ export class Reflector2<TG extends BufferGeometry2 = BufferGeometry2> extends Me
     @onChange(Reflector2.prototype._updateExtension)
     public reflectorModePhysical = true // shows envmap in reflection
 
+    /**
+     * Bends the reflection with the surface's shading normal (its normal or bump map), like water: the reflection is
+     * sampled at an offset of the normal's deviation from the plane, scaled by this and by 1 / the distance to the camera
+     * (as three.js Water: `distortionScale`). 0 (default) samples the mirror image where it is.
+     */
+    get distortion() {
+        return this.materialExtension.extraUniforms.refDistortion.value
+    }
+    set distortion(value: number) {
+        this.materialExtension.extraUniforms.refDistortion.value = value // a uniform: no recompile, animate it freely
+    }
+
+    /**
+     * Reflects the scene's environment map where the mirror image has no object (with the material's `envMapIntensity`),
+     * so a dark object on a light glossy floor has a dark reflection. For {@link reflectorModePhysical}. Off (default),
+     * the rest of the mirror image is black, and the reflections only add light.
+     */
+    get environment() {
+        return this.materialExtension.extraUniforms.refEnvironment.value > 0
+    }
+    set environment(value: boolean) {
+        this.materialExtension.extraUniforms.refEnvironment.value = value ? 1 : 0
+    }
+
     public reflectionTargetNeedsUpdate = true
     public transparentReflectionBackground = true // todo change to reflectBackground or something
 
@@ -253,6 +277,8 @@ export class Reflector2<TG extends BufferGeometry2 = BufferGeometry2> extends Me
             refTextureMatrix: {value: new Matrix4()},
             frameCount: {value: 0},
             sceneBoundingRadius: {value: 0},
+            refDistortion: {value: 0},
+            refEnvironment: {value: 0},
         },
         extraDefines: {
             // eslint-disable-next-line @typescript-eslint/naming-convention
@@ -268,7 +294,9 @@ export class Reflector2<TG extends BufferGeometry2 = BufferGeometry2> extends Me
                     if(roughnessFactor < 0.95) {
                         float d = 0.;//textureProj(tRefDepth, vRefUv).r;
                         // d = min(2., max(0., (d-0.06) * ((7./3.-ior)) * sceneBoundingRadius));
-                        vec4 refBaseColor = getReflectionColor(material.roughness, material.roughness * d);
+                        // three.js Water: the offset of the shading normal from the plane, smaller with distance
+                        vec2 refOffset = (normal - nonPerturbedNormal).xy * (0.001 + 1.0 / length(vViewPosition)) * refDistortion;
+                        vec4 refBaseColor = getReflectionColor(material.roughness, material.roughness * d, refOffset);
                         // refBaseColor.rgb = vec3(refBaseColor.a);
                         // refBaseColor.a *= 1.0 - clamp(material.roughness * .3, 0., 1.);
                         `
