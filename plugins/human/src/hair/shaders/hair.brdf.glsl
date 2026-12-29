@@ -8,8 +8,9 @@ vec3 hairAbsorption() {
 }
 float hairGauss(const in float b, const in float x) { return exp(-0.5 * x * x / (b * b)) / (2.5066283 * b); }
 float hairFresnel(const in float c) { float q = 1. - saturate(c); float q2 = q * q; return 0.0465 + 0.9535 * q2 * q2 * q; }
-// Light that has gone from strand to strand: tinted by a few strands
-vec3 hairTint(const in vec3 sigma) { return exp(-3. * sigma); }
+// Light that has gone from strand to strand. The more it is absorbed the fewer strands it went through, so the colour grows with the
+// square root of the absorption (Chiang et al. 2016, section 4.2), and dark hair is not orange. Weights: from the colours of real hair
+vec3 hairTint(const in vec3 sigma) { return exp(-1.8 * sqrt(sigma) - 0.4 * sigma.g - max(vHairPigment.y, 0.) * vec3(0., 0.3, 0.5)); }
 // How far below the tip, 0 to 1. The middle of a pixel can be off the end of a strand that is smaller than the pixel
 float hairDeep() { return 1. - saturate(vHair.z); }
 // Share of the light that comes down through the coat of hair to this place on the strand: all at the tip, less at the root

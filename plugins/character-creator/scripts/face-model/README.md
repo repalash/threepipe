@@ -19,6 +19,12 @@ python3 basis.py      # what GNM's identity numbers do here, and how real faces 
 python3 fit.py        # the person of this mesh as GNM numbers: 0.73 mm from his face
 python3 sliders.py    # named sliders: the most likely change of a face for a measure like the width of the nose
 python3 model.py      # writes $FACE_WORK/model
+
+# the same on GNM's own mesh, subdivided twice: what the Face Maker uses. OLD: the model from above, with its skin
+python3 lay.py        # lays GNM's coarse mesh on the detailed head, so that its subdivided surface is that head: 0.05 mm off. 8 minutes
+OLD=$FACE_WORK/model python3 base.py            # writes $FACE_WORK/base
+OLD=$FACE_WORK/model python3 baseskin.py places # where each texel is on the detailed head
+for age in 24 58 90; do OLD=$FACE_WORK/model python3 baseskin.py $age; done
 ```
 
 `cage.py` packs GNM's own head for `HeadCage` and `SculptHead` (5 MB, in `$FACE_WORK/cage`). It has nothing of nobody in it but the place and the size of the head.
@@ -36,6 +42,18 @@ The base has flaws that belong to one portrait, and all faces would get them. Th
   one side of the neck and where it meets the shoulders, a ridge along the right jaw.
 - `evenskin.py <model> <out>`, for the skin maps of all three ages: patches of colour on one side (a brown one on the left
   temple), a seam down the back of the head, relief on the forehead that is stronger than on the cheeks and glitters.
+
+## The mesh of GNM as the base
+
+`base.py` carries everything over, and leaves the flaws of one portrait behind:
+
+- What the man's numbers do not say (folds) is the mean of both sides of his face. The lids and all wrinkles of age stay as uneven as they are.
+- Where lips and lids touch, the nearest point can be on the wrong one. `sides()` in `surface.py` tells them apart by the way along the skin.
+- Linings, the corners of the mouth, and places whose neighbours move apart follow the skin around them (a harmonic fill).
+- Expressions are GNM's own, with the lips kept together by the least bent change. Lids close until their edges meet, over the cornea.
+- The numbers of a person move the coarse mesh; each fine point is a fixed mix of 16 coarse ones. So any shape stays smooth.
+
+`LOOK=<folder>` writes the shapes for a look in clay. Look at closed eyes, a smile, and 90 years, close up.
 
 ## How a face is made
 

@@ -6,9 +6,9 @@ import {AreaLightShadowPlugin, PortraitCameraPlugin, SoftboxPlugin} from '@three
 import {TweakpaneUiPlugin} from '@threepipe/plugin-tweakpane'
 import {portraitStudio} from '../examples-utils/portrait-studio.js'
 
-// People who do not exist, from numbers. The head mesh and its skin: "nobody" by Ediz Ege Mercan (MIT,
-// https://github.com/EddizEge/nobody). How heads and expressions differ: GNM by Google (Apache 2.0, https://github.com/google/gnm)
-const MODEL = 'https://files.threepipe.org/a/658327264a497faf/'
+// People who do not exist, from numbers. The head, how heads differ and expressions: GNM by Google (Apache 2.0,
+// https://github.com/google/gnm). Folds and skin: "nobody" by Ediz Ege Mercan (MIT, https://github.com/EddizEge/nobody)
+const MODEL = 'https://files.threepipe.org/a/c9cdbfd5bfccbcef/'
 
 const viewer = new ThreeViewer({
     canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
@@ -54,14 +54,14 @@ async function init() {
     // a link holds a whole person
     const link = new URLSearchParams(location.hash.slice(1)), seed = Number(new URLSearchParams(location.search).get('seed') ?? 0)
     // someone of an age that the model has, so that only one set of skin maps loads first
-    const someone = () => seed ? randomFace(seed) : randomFace(7, {age: 58, feminine: 0})
+    const someone = () => seed ? randomFace(seed) : randomFace(204, {age: 58})
     const recipe = someone() as Full, view = {ancestry: ['Middle Eastern', 'Asian', 'European', 'African'], parent: 0.5, turn: 0, nod: 0, smile: 0, pucker: 0, frown: 0, blink: 0}
     const zero = Object.fromEntries(model.sliders.map(s => [s, 0])) as Full['shape']
     // what a recipe does not say
     const plain: FaceRecipe = {
         seed: 0, feminine: 0.5, ancestry: [1, 1, 1, 1], variety: 1, neck: 0.6, age: 30, shape: {}, eyes: {color: 'brown', pupil: 1.7, open: 1},
         skin: {melanin: 0, blood: 0.2, unevenness: 0.5, freckles: 0, moles: 4, spots: 0, blemishes: 0, clear: 0.3, lips: 0.2, shaved: 0, seed: 0, shine: 1, pores: 1.9, scatter: 1},
-        hair: {amount: 1, length: 12, sides: 12, curls: 0.1, color: 'brown', grey: 0, comb: 'none', volume: 0.5}, brows: {amount: 1}, beard: {amount: 0, length: 3, style: 'full'},
+        hair: {amount: 1, length: 12, sides: 12, curls: 0.1, color: 'brown', grey: 0, comb: 'none', volume: 0.5}, brows: {amount: 1, width: 1, length: 8}, beard: {amount: 0, length: 3, style: 'full'},
     }
     const whole = (given: FaceRecipe): FaceRecipe => {
         const r: any = {...plain, ...given}
@@ -190,7 +190,7 @@ async function init() {
             {type: 'folder', label: 'Hair', children: [
                 slider(recipe.hair, 'amount', 'Amount', 0, 1, later), slider(recipe.hair, 'length', 'Length (mm)', 2, 320, later, 1), slider(recipe.hair, 'sides', 'Length at the sides', 2, 320, later, 1), slider(recipe.hair, 'curls', 'Curls', 0, 1, later), slider(recipe.hair, 'volume', 'Volume', 0, 1, later),
                 choice(recipe.hair, 'color', 'Hair colour', Object.keys(HAIR_COLORS)), slider(recipe.hair, 'grey', 'White hair', 0, 1, later), choice(recipe.hair, 'comb', 'Combed', ['none', 'back', 'forward', 'left', 'right', 'parted']),
-                slider(recipe.brows, 'amount', 'Brows', 0, 3, later), slider(recipe.beard, 'amount', 'Beard', 0, 1, later), slider(recipe.beard, 'length', 'Beard length', 1, 30, later, 1), choice(recipe.beard, 'style', 'Beard style', ['full', 'goatee', 'curtain']),
+                slider(recipe.brows, 'amount', 'Brows', 0, 3, later), slider(recipe.brows, 'width', 'Brow width', 0.4, 2, later), slider(recipe.beard, 'amount', 'Beard', 0, 1, later), slider(recipe.beard, 'length', 'Beard length', 1, 30, later, 1), choice(recipe.beard, 'style', 'Beard style', ['full', 'goatee', 'curtain']),
             ]},
             {type: 'folder', label: 'Eyes', children: [choice(recipe.eyes, 'color', 'Eye colour', Object.keys(IRIS_COLORS)), slider(recipe.eyes, 'pupil', 'Pupil', 0.9, 4, later), slider(recipe.eyes, 'open', 'Open', 0, 2.5, later)]},
             {type: 'folder', label: 'Expression', children: [

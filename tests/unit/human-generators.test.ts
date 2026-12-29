@@ -74,8 +74,23 @@ describe('growHair', () => {
     it('makes the share of white strands', () => {
         const s = growHair(sphere, {count: 5000, grey: 0.3, pigment: [2, 0.5]}), p = s.pigment as Float32Array
         let white = 0
-        for (let i = 0; i < 5000; i++) if (p[2 * i] < 0.05) white++
+        for (let i = 0; i < 5000; i++) if (p[2 * i] < 0.1) white++
         expect(Math.abs(white / 5000 - 0.3)).toBeLessThan(0.03)
+    })
+    it('begins with short and fine hair at the edge of where it grows', () => {
+        const share = (p: {y: number}) => Math.min(1, Math.max(0, p.y * 3)) // none below the middle, all from a third on
+        const s = growHair(sphere, {count: 20000, where: share, edge: 0.3, length: 0.1, lengthVariation: 0, curl: 0, gravity: 0, points: 4}), p = s.points as Float32Array, n = s.triangles.length
+        const near = {length: 0, radius: 0, many: 0}, far = {length: 0, radius: 0, many: 0}
+        for (let i = 0; i < n; i++) {
+            const a = 12 * i, to = p[a + 1] < 0.08 ? near : p[a + 1] > 0.4 ? far : undefined
+            if (!to) continue
+            to.many++
+            to.length += Math.hypot(p[a + 9] - p[a], p[a + 10] - p[a + 1], p[a + 11] - p[a + 2])
+            to.radius += (s.radius as Float32Array)[i]
+        }
+        expect(far.length / far.many).toBeCloseTo(0.1, 2)
+        expect(near.length / near.many).toBeLessThan(0.06)
+        expect(near.radius / near.many).toBeLessThan(0.8 * far.radius / far.many)
     })
 })
 

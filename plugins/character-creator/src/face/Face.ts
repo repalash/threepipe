@@ -26,7 +26,7 @@ import {FaceSkin, type FaceSkinSettings} from './FaceSkin'
 
 /** Eumelanin (0.2 blond, 1.3 brown, 6 black) and pheomelanin (red) */
 export type HairPigment = [number, number]
-export const HAIR_COLORS = {black: [6, 0], darkBrown: [3, 0.15], brown: [1.6, 0.1], lightBrown: [0.75, 0.16], auburn: [0.6, 1.4], ginger: [0.2, 1.1], blond: [0.26, 0.12], platinum: [0.08, 0.03]} satisfies Record<string, HairPigment>
+export const HAIR_COLORS = {black: [6, 0], darkBrown: [3.6, 0.15], brown: [2.1, 0.1], lightBrown: [1.1, 0.12], auburn: [0.6, 1.4], ginger: [0.2, 1.1], blond: [0.26, 0.12], platinum: [0.08, 0.03]} satisfies Record<string, HairPigment>
 export type HairColor = keyof typeof HAIR_COLORS | HairPigment
 
 /** All that makes a person: plain data, to save, to send and to mix. Everything can be left out */
@@ -68,8 +68,8 @@ export interface FaceRecipe extends FaceIdentity {
         /** Strength of the highlights, also of brows and beard. 1 is normal */
         shine?: number
     }
-    /** `amount`: 1 is normal, up to 4 for thick ones */
-    brows?: {amount?: number, color?: HairColor}
+    /** `amount`: how dense, 1 is normal, up to 3. `width`: how broad the brow is, 0.6 for a narrow one, 1.5 for a bushy one. `length` of the hairs in mm, 8 is normal */
+    brows?: {amount?: number, width?: number, length?: number, color?: HairColor}
     beard?: {amount?: number, length?: number, style?: 'full' | 'goatee' | 'curtain', color?: HairColor}
 }
 
@@ -170,7 +170,7 @@ const inputs = {
     shape: (r: FaceRecipe) => [r.neck, r.seed, r.feminine, r.ancestry, r.variety, r.shape, r.modes, r.age ?? 30],
     iris: (r: FaceRecipe) => [r.eyes?.color ?? 'brown'],
     hair: (r: FaceRecipe) => [r.hair, r.seed],
-    brows: (r: FaceRecipe) => [r.brows, r.hair?.color, r.hair?.grey, r.hair?.shine],
+    brows: (r: FaceRecipe) => [r.brows, r.hair?.color, r.hair?.grey, r.hair?.shine, r.seed],
     beard: (r: FaceRecipe) => [r.beard, r.hair?.color, r.hair?.grey, r.hair?.shine, r.seed],
 }
 const irisOf = ({eyes}: FaceRecipe): IrisOptions => typeof eyes?.color === 'object' ? eyes.color : IRIS_COLORS[eyes?.color ?? 'brown']
@@ -504,17 +504,17 @@ export class Face {
     private *_growHair({hair: h = {}, seed = 0}: FaceRecipe): Steps<Mesh2 | undefined> {
         const {amount = 1, length = 12, sides = length, curls = 0.1, color, grey = 0, comb = 'none', volume = 0.5, shine = 1} = h
         if (amount <= 0) return undefined
-        const long = length > 80, lies = length > 30, mm = 1e-3, way = new Vector3(), lay = MathUtils.clamp(length / 14, 0, 2.6)
+        const long = length > 80, lies = length > 30, mm = 1e-3, way = new Vector3(), lay = MathUtils.clamp(length / 14, 0, 2.6), waves = long ? 3 + length / 40 : 1 + length / 13
         // the way it is combed: from a parting to the sides, or all to one side
         const part = comb === 'left' ? 0.032 : comb === 'right' ? -0.032 : 0, down = new Vector3(0, -1, 0)
         return yield *this._strands(growHairSteps(this._rest as any, {
             count: Math.round((long ? 480000 : MathUtils.lerp(460000, 340000, Math.min(1, length / 40))) * amount), mask: 'scalp', seed: seed + 1,
             // shorter from the height of the brows down
             length: sides < length ? (p: Vector3) => mm * MathUtils.lerp(sides, length, MathUtils.smoothstep(p.y, 0.03, 0.085)) : length * mm,
-            lengthVariation: long ? 0.16 : 0.3, radius: long ? 3.8e-5 : 4.2e-5, points: long ? 26 : lies ? 16 : length > 25 ? 12 : 7,
+            lengthVariation: long ? 0.16 : 0.3, radius: long ? 3.8e-5 : 4.2e-5, points: long ? 26 : lies ? 16 : Math.max(length > 25 ? 12 : 7, Math.ceil(6 * waves * Math.min(1, 2 * curls)) + 1), edge: 0.35,
             gravity: long ? 4.5 : lies ? 0.5 : 0.15 * lay * (1 - curls), lieOn: long ? BODY : undefined, hug: lies && !long ? (3 + 16 * volume) * mm : 0, steer: long && comb !== 'forward' ? besideFace : undefined, volume: (2 + (long ? 16 : 11) * volume) * mm,
-            clump: MathUtils.clamp(length / 40, 0, 1) * (long ? 0.55 : 0.5) * (1 - 0.3 * curls), clumps: long ? 2600 : 3800, tufts: lies ? 0 : 0.7 * (1 - curls),
-            curl: curls * (long ? 0.1 : 0.6), curls: (long ? 3 : 1) + length / (long ? 40 : 9), pigment: pigmentOf(color), grey,
+            clump: MathUtils.clamp(length / 40, 0, 1) * (long ? 0.75 : 0.5) * (1 - 0.3 * curls), clumps: long ? 1500 : 3800, tufts: lies ? 0 : 0.7 * (1 - curls) * MathUtils.smoothstep(length, 3, 14),
+            curl: curls * (long ? 0.1 : 0.6), curls: waves, pigment: pigmentOf(color), grey,
             comb: comb === 'none' && !lies ? undefined : (p, n) => {
                 if (lies && comb !== 'forward') {
                     if (comb === 'back') way.set(0.5 * Math.sign(p.x), 0.05, -1)
@@ -526,7 +526,7 @@ export class Face {
                 // where the skin faces that way, down: else the hair would stand around one point there
                 return way.lerp(down, MathUtils.smoothstep(Math.abs(way.dot(n)), 0.35, 0.8)).multiplyScalar(long ? 1.5 : lay)
             },
-        }), {scatter: 0.8, specular: 1.1 * shine, minWidth: 0.25, depth: long ? 0.7 : 0.9, tufts: long ? 0.35 : lies ? 0.6 : 1})
+        }), {scatter: long ? 0.5 : 0.65, specular: (long ? 2 : 1.3) * shine, roughness: long ? 0.28 : 0.35, minWidth: 0.25, depth: long ? 1.1 : 0.9, tufts: long ? 0.7 : lies ? 0.6 : MathUtils.lerp(0.4, 1, MathUtils.smoothstep(length, 3, 14))})
     }
 
     private *_growBeard({beard: b = {}, hair, seed = 0}: FaceRecipe): Steps<Mesh2 | undefined> {
@@ -544,33 +544,73 @@ export class Face {
     }
 
     /** Brows and lashes: strands of the head that the model was made from */
-    private *_makeBrows({brows: b = {}, hair}: FaceRecipe): Steps<Mesh2 | undefined> {
-        const {amount = 1, color = hair?.color} = b, s = this._data.strands, [eu, pheo] = pigmentOf(color), grey = 0.7 * (hair?.grey ?? 0)
+    /** The middle of the brows: the height for each distance from the middle of the face, from where the strands of the model are */
+    private _arch() {
+        const {counts, points, kind} = this._data.strands, at: [number, number][] = []
+        let first = 0
+        counts.forEach((n, i) => {
+            if (kind[i] === 2) at.push([Math.abs(points[3 * first]), points[3 * first + 1]])
+            first += n
+        })
+        at.sort((a, b) => a[0] - b[0])
+        const from = at[Math.floor(at.length * 0.01)][0], to = at[Math.floor(at.length * 0.985)][0], steps = 8
+        // the lower half is where they are dense: above it are single ones up to the forehead
+        const heights = Array.from({length: steps}, (_, k) => {
+            const near = at.filter(a => Math.abs((a[0] - from) / (to - from) * (steps - 1) - k) < 0.75).map(a => a[1]).sort((x, y) => x - y)
+            return near[Math.floor(near.length * 0.42)]
+        })
+        const even = heights.map((h, k) => k && k < steps - 1 ? (heights[k - 1] + 2 * h + heights[k + 1]) / 4 : h)
+        return {from, to, height: (x: number) => {
+            const v = MathUtils.clamp((x - from) / (to - from), 0, 1) * (steps - 1), k = Math.min(steps - 2, Math.floor(v))
+            return MathUtils.lerp(even[k], even[k + 1], v - k)
+        }}
+    }
+    private *_makeBrows({brows: b = {}, hair, seed = 0}: FaceRecipe): Steps<Mesh2 | undefined> {
+        const {amount = 1, width = 1, length = 8, color = hair?.color} = b, s = this._data.strands, [eu, pheo] = pigmentOf(color), arch = this._arch()
+        const along = (p: Vector3) => (Math.abs(p.x) - arch.from) / (arch.to - arch.from)
+        // broad at the nose, narrow at the tail
+        const half = (t: number) => 0.0042 * width * MathUtils.smoothstep(t, -0.06, 0.12) * (1 - 0.72 * MathUtils.smoothstep(t, 0.45, 1)), way = new Vector3()
+        const beside = (p: Vector3, t: number) => (p.y - arch.height(Math.abs(p.x))) / Math.max(half(t), 1e-4)
+        const brows = amount > 0 ? yield *growHairSteps(this._rest as any, {
+            // the count is for the whole head
+            count: 520000, seed: seed + 3, points: 8, radius: 4.6e-5, lengthVariation: 0.45, curl: 0.05, curls: 1, gravity: 0, tufts: 0.25,
+            where: p => {
+                if (p.z < 0.03) return 0
+                const t = along(p)
+                if (t < -0.06 || t > 1.04) return 0
+                const v = Math.abs(beside(p, t))
+                return v > 1.4 ? 0 : 0.62 * amount * (1 - MathUtils.smoothstep(v, 0.2, 1.4)) * MathUtils.smoothstep(t, -0.06, 0.24) * (1 - 0.5 * MathUtils.smoothstep(t, 0.85, 1.04))
+            },
+            length: p => 1e-3 * length * (1 - 0.35 * MathUtils.smoothstep(along(p), 0.6, 1)),
+            // up beside the nose, then outwards, and down along the tail. The upper and the lower ones meet in the middle
+            comb: p => {
+                const t = along(p), up = MathUtils.lerp(1.5, 0.12, MathUtils.smoothstep(t, 0, 0.35)) - 0.55 * MathUtils.smoothstep(t, 0.55, 1)
+                return way.set(Math.sign(p.x) * MathUtils.lerp(0.35, 1, MathUtils.smoothstep(t, 0, 0.3)), up - 0.45 * MathUtils.clamp(beside(p, t), -1, 1), 0).normalize().multiplyScalar(2.6)
+            },
+            // with fair hair brows are light brown. Paler ones look green in cool light: the pigment is yellow
+            pigment: [Math.max(eu * 1.2, 0.8), Math.max(pheo, eu < 0.7 ? 0.25 : 0)], grey: 0.7 * (hair?.grey ?? 0),
+        }) : undefined
+        // the lashes are those of the model
         const keep: number[] = [], points: number[] = [], taper: number[] = []
         let first = 0
         s.counts.forEach((n, i) => {
-            const brow = s.kind[i] === 2, chance = (k: number) => Math.abs(Math.sin(i * 78.233 + k * 37.719) * 43758.5453) % 1
-            // thick brows have the same strands again, a little beside
-            for (let copy = 0; copy < (brow ? amount : 1); copy++) {
-                if (brow && chance(copy) >= amount - copy) continue
+            if (s.kind[i] !== 2) {
                 keep.push(i)
-                const x = copy ? 0.0032 * (chance(copy + 10) - 0.5) : 0, y = copy ? 0.0026 * (chance(copy + 20) - 0.5) : 0
                 for (let j = first; j < first + n; j++) {
-                    points.push(s.points[3 * j] + x, s.points[3 * j + 1] + y, s.points[3 * j + 2])
+                    points.push(s.points[3 * j], s.points[3 * j + 1], s.points[3 * j + 2])
                     taper.push(s.taper[j])
                 }
             }
             first += n
         })
         const pigment = keep.flatMap(i => {
-            const k = Math.exp(0.8 * (Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1 - 0.5)), brow = s.kind[i] === 2
-            if (brow && Math.abs(Math.sin(i * 39.425) * 43758.5453) % 1 < grey) return [0.05, 0]
-            // with fair hair brows are light brown, lashes darker still. Paler ones look green in cool light: the pigment is yellow
-            return [Math.max(eu * 1.2, brow ? 0.8 : 2.5) * k, Math.max(pheo, brow && eu < 0.7 ? 0.25 : 0) * k]
+            const k = Math.exp(0.8 * (Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1 - 0.5))
+            return [Math.max(eu * 1.2, 2.5) * k, pheo * k]
         })
+        const all = (own: number[], of?: ArrayLike<number>) => of ? own.concat(Array.from(of)) : own
         return HairPlugin.CreateHair(yield *createHairGeometrySteps({
-            points: new Float32Array(points), counts: keep.map(i => s.counts[i]), triangles: keep.map(i => s.triangles[i]), taper, pigment,
-            radius: keep.map(i => s.radius[i] * (s.kind[i] === 2 ? 0.75 + 0.3 * Math.min(1.5, amount) : 1)),
+            points: new Float32Array(all(points, brows?.points)), counts: all(keep.map(i => s.counts[i]), brows?.counts), triangles: all(keep.map(i => s.triangles[i]), brows?.triangles),
+            taper: all(taper, brows?.taper), pigment: all(pigment, brows?.pigment), radius: all(keep.map(i => s.radius[i]), brows?.radius),
         }), {scatter: 0.6, specular: 0.6 * (hair?.shine ?? 1), minWidth: 0.2, tufts: 0.3})
     }
 

@@ -38,7 +38,7 @@ import {AreaLightShadowPlugin} from '@threepipe/webgi-plugins'
 
 const viewer = new ThreeViewer({canvas, msaa: true, rgbm: false, plugins: [new ProgressivePlugin(64), AreaLightShadowPlugin, HairPlugin, EyePlugin, SkinPlugin]})
 
-const model = await FaceModel.Load('https://files.threepipe.org/a/658327264a497faf/')
+const model = await FaceModel.Load('https://files.threepipe.org/a/c9cdbfd5bfccbcef/')
 const face = await Face.Create(model, viewer.renderManager.webglRenderer, randomFace(7))
 viewer.scene.addObject(face.object)
 
@@ -58,7 +58,8 @@ What goes into a recipe. All of it is optional:
 | `neck` | Width, 0 slim to 1 |
 | `skin` | `melanin`, `blood`, `unevenness`, `freckles`, `moles`, `spots`, `blemishes`, `clear`, `lips`, `shaved`, `shine`, `pores`, `scatter`, and a `seed` for the places |
 | `eyes` | `color`, `pupil`, `open` |
-| `hair`, `brows`, `beard` | `amount`, `length` and `sides` (mm), `curls`, `color`, `grey`, `comb`, `volume`, `shine`, `style` (`full`, `goatee`, `curtain`) |
+| `hair`, `beard` | `amount`, `length` and `sides` (mm), `curls`, `color`, `grey`, `comb`, `volume`, `shine`, `style` (`full`, `goatee`, `curtain`) |
+| `brows` | `amount`, `width` (0.6 narrow, 1.5 bushy), `length` (mm), `color` |
 
 - **Random people:** `randomFace(seed, {age: 40})` chooses skin, hair and eyes that go together, and keeps what you give it.
 - **How real is it:** `FaceModel.Unusual(face.modes)` is about 0.7 to 1.3 for most people. Sliders far out make it grow.
@@ -68,6 +69,8 @@ What goes into a recipe. All of it is optional:
 - **Without graphics:** `FaceModel` works in Node.js too: `model.shape(model.identity({seed: 7}), 40)` gives the vertices.
 
 ### From a scan
+
+A scan belongs to the model it was measured on: this one uses `https://files.threepipe.org/a/658327264a497faf/`, on another mesh.
 
 [Face from a Scan](https://threepipe.org/examples/#face-from-scan/) rebuilds Abraham Lincoln from casts of his face, next to a photo of him. A scan gives two things: the numbers of the person (`modes`), and what the numbers can't say, how much further each vertex goes to reach the real surface.
 

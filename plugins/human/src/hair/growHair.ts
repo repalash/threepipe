@@ -1,4 +1,4 @@
-import {type BufferGeometry, type Sphere, Vector2, Vector3} from 'threepipe'
+import {type BufferGeometry, MathUtils, type Sphere, Vector2, Vector3} from 'threepipe'
 import {gaussian, periodicNoise, seededRandom} from '../utils/random'
 import {finish, type Steps} from '../utils/steps'
 import type {HairStrands} from './HairPlugin'
@@ -19,6 +19,8 @@ export interface GrowHairOptions {
     radius?: number
     /** Points of each strand */
     points?: number
+    /** Hair begins with short and fine strands where only few grow, like at a hairline: the share of the length that they have there. 1 is as long as everywhere */
+    edge?: number
     /** The way the hair is combed, at a place. Its length says how flat it lies: 0 stands up, 1 is at 45 degrees */
     comb?: Vector3 | ((position: Vector3, normal: Vector3) => Vector3)
     /** How much strands bend down along their length (the pull of -y), 0 to 2 */
@@ -53,7 +55,7 @@ export function growHair(geometry: BufferGeometry, options: GrowHairOptions = {}
 
 /** {@link growHair} in small pieces */
 export function *growHairSteps(geometry: BufferGeometry, options: GrowHairOptions = {}): Steps<HairStrands> {
-    const {count = 50000, where, mask, length = 0.1, lengthVariation = 0.25, radius = 0.0002, points = 8, comb, gravity = 0.4, lieOn, steer, hug = 0, volume = 0, clump = 0, clumps = 1500, tufts = 0, curl = 0, curls = 3, pigment = [1.3, 0.1], grey = 0, seed = 1} = options
+    const {count = 50000, where, mask, length = 0.1, lengthVariation = 0.25, radius = 0.0002, points = 8, comb, gravity = 0.4, lieOn, steer, hug = 0, volume = 0, clump = 0, clumps = 1500, tufts = 0, curl = 0, curls = 3, edge = 1, pigment = [1.3, 0.1], grey = 0, seed = 1} = options
     const random = seededRandom(seed), position = geometry.attributes.position, normal = geometry.attributes.normal, uv = geometry.attributes.uv, share = mask ? geometry.attributes[mask] : undefined, index = geometry.index
     if (mask && !share) throw new Error(`growHair: the geometry has no attribute ${mask}`)
     const vertices = position.count, triangles = (index ? index.count : vertices) / 3
@@ -79,7 +81,7 @@ export function *growHairSteps(geometry: BufferGeometry, options: GrowHairOption
         area[t + 1] = area[t] + Math.sqrt(x * x + y * y + z * z) / 2
     }
     // room for the strands, more when they need it
-    let room = Math.min(count, 4096), out = new Float32Array(3 * points * room), tint = new Float32Array(2 * room), roots = new Uint32Array(room)
+    let room = Math.min(count, 4096), out = new Float32Array(3 * points * room), tint = new Float32Array(2 * room), roots = new Uint32Array(room), fine = new Float32Array(room)
     const grow = <T extends Float32Array | Uint32Array>(a: T, many: number): T => {
         const b = new (a.constructor as any)(many)
         b.set(a)
@@ -116,7 +118,8 @@ export function *growHairSteps(geometry: BufferGeometry, options: GrowHairOption
             grows *= where(p, n, st)
         }
         if ((share || where) && random() >= grows) continue
-        const L = (typeof length === 'function' ? length(p, n) : length) * (1 - lengthVariation * random())
+        const inside = edge < 1 ? MathUtils.smoothstep(grows, 0, 0.95) : 1
+        const L = (typeof length === 'function' ? length(p, n) : length) * (1 - lengthVariation * random()) * (edge + (1 - edge) * inside)
         if (!(L > 0)) continue
         const px = p.x, py = p.y, pz = p.z, nx = n.x, ny = n.y, nz = n.z
         const way = typeof comb === 'function' ? comb(p, n) : comb
@@ -145,6 +148,7 @@ export function *growHairSteps(geometry: BufferGeometry, options: GrowHairOption
             out = grow(out, 3 * points * room)
             tint = grow(tint, 2 * room)
             roots = grow(roots, room)
+            fine = grow(fine, room)
         }
         let qx = px, qy = py, qz = pz, o = 3 * points * strands
         for (let j = 0; j < points; j++, o += 3) {
@@ -248,8 +252,9 @@ export function *growHairSteps(geometry: BufferGeometry, options: GrowHairOption
             dy /= dl
             dz /= dl
         }
+        fine[strands] = 0.6 + 0.4 * inside
         const white = random() < grey, k = Math.exp(0.35 * gaussian(random))
-        tint[2 * strands] = white ? 0.03 : pigment[0] * k
+        tint[2 * strands] = white ? 0.04 : pigment[0] * k
         tint[2 * strands + 1] = white ? 0 : pigment[1] * k
         roots[strands++] = lo
     }
@@ -260,7 +265,7 @@ export function *growHairSteps(geometry: BufferGeometry, options: GrowHairOption
     yield
     const grown: HairStrands = {
         triangles: roots.slice(0, strands), points: all, counts: new Uint16Array(strands).fill(points), taper, pigment: tint.slice(0, 2 * strands),
-        radius: Float32Array.from({length: strands}, () => radius * (0.8 + 0.4 * random())),
+        radius: Float32Array.from({length: strands}, (_, i) => radius * fine[i] * (0.8 + 0.4 * random())),
     }
     if (tufts > 0) yield *gatherTuftsSteps(grown, tufts)
     return grown

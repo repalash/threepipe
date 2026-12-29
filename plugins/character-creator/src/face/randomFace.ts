@@ -29,7 +29,7 @@ export function randomFace(seed = Math.floor(Math.random() * 1e6), known: Pick<F
     const age = known.age ?? Math.round(24 + 56 * random() ** 1.6), old = MathUtils.smoothstep(age, 34, 78)
     const sum = ancestry.reduce((a, b) => a + b, 0) || 1, group = GROUPS[pick(ancestry.map((a, i) => [i, a] as [number, number]))]
     const melanin = round(ancestry.reduce((s, a, i) => s + a / sum * MathUtils.lerp(GROUPS[i].melanin[0], GROUPS[i].melanin[1], (random() + random()) / 2), 0))
-    const fair = MathUtils.smoothstep(0.25 - melanin, 0, 0.45), long = female && random() < 0.72
+    const fair = MathUtils.smoothstep(0.25 - melanin, 0, 0.45), long = female && random() < 0.72 * (1 - 0.8 * old) // older women mostly have it shorter
     const curls = round(between(group.curls[0], group.curls[1])), length = Math.round(long ? between(170, 300) : female ? between(18, 45) : between(3, 32) * (random() < 0.2 ? 1.6 : 1))
     const beard = !female && random() < 0.42
     return {
@@ -45,7 +45,7 @@ export function randomFace(seed = Math.floor(Math.random() * 1e6), known: Pick<F
             amount: round(female ? 1 : 1 - 0.75 * old * random()), length, sides: long || curls > 0.55 ? length : Math.round(length * between(female ? 0.6 : 0.25, 1)), curls, color: pick(group.hair), grey: round(MathUtils.clamp(old * between(0.3, 1.4), 0, 1)),
             comb: long ? pick([['parted', 3], ['left', 2], ['right', 2], ['back', 1]]) : curls > 0.55 ? 'none' : pick([['left', 2], ['right', 2], ['forward', 2], ['back', 2], ['none', 1]]), volume: round(between(0.25, 0.8)),
         },
-        brows: {amount: round(female ? between(0.5, 0.9) : between(0.7, 1))},
+        brows: {amount: round(between(0.7, 1.2)), width: round(female ? between(0.6, 0.85) : between(0.85, 1.25)), length: round(female ? between(6, 7.5) : between(7.5, 9) + 2 * old)},
         beard: {amount: beard ? round(between(0.25, 0.9)) : 0, length: Math.round(random() < 0.3 ? between(6, 18) : between(1, 5)), style: random() < 0.75 ? 'full' : 'goatee'},
     }
 }

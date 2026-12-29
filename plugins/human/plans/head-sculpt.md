@@ -19,9 +19,17 @@ Each layer only knows the one below it. Clay stays on the skin when the person o
 - **Smart pull** works as the main tool. The nose pulled out by 12 mm comes 11.2 mm, and the forehead moves 0.4 mm. The face stays a likely one, because only the numbers of the person change. They stop where people stop.
 - One full update takes about 25 to 30 ms (M1 Pro in a virtual machine), a dab of clay about 7 ms. No worker or GPU is needed for that.
 
+## GNM became the base of Face (done)
+
+`Face` runs on the same mesh now: `scripts/face-model/base.py` carries skin, folds, lids, lashes and ages over, and the Face Maker loads the result.
+Compared side by side in the same light: as detailed as before, and cleaner at lids, lips, jaw and scalp. Next is to join the two: `SculptHead` moves the
+coarse mesh of GNM, and `Face` takes the same coarse points, so Smart pull and clay can work on the finished face.
+
+`examples/face-from-scan` stays on the old mesh until its scan is measured again on the new one.
+
 ## What is missing, in this order
 
-1. **Skin maps** in GNM's UVs. The largest piece: pores and colour from rules (melanin, blood, regions), and scans with a free licence.
+1. **Own skin maps.** The ones of nobody are there now. For more kinds of skin: pores and colour from rules (melanin, blood, regions), and scans with a free licence.
 2. **Eyes, lids and teeth.** The balls of GNM are larger than real ones. Its teeth and the inside of the mouth are not packed yet; without them it cannot smile.
 3. **Hair** on this mesh: `growHair()` needs a painted scalp, brows and beard here.
 4. **Better rules.** The lines should follow the muscles: GNM's expressions say where skin is pushed together. Sagging, weight, sun.
