@@ -7,7 +7,7 @@ import {askName, el, iconButton, openDialog, spacer} from './dom'
 import type {Draft} from './draft'
 import {messageOf, StudioDrive} from './drive'
 import {writePreset} from './project'
-import {openFeedback} from './feedback'
+import {loadFeedback, openFeedback} from './feedback'
 import {type Doc, Projects} from './projects'
 import {type Provider, signIn} from './session'
 import type {Studio} from './studio'
@@ -202,6 +202,7 @@ export function connect(studio: Studio) {
         /** The studio is on screen. */
         start() {
             ready = true
+            loadFeedback().catch(e => console.warn('studio: no feedback dialog', e))
             projects.start()
             paint()
             if (!signedIn()) return
