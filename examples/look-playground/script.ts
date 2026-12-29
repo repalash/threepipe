@@ -205,7 +205,8 @@ async function init() {
         due = true
         draw()
     }
-    if (query.has('still')) still(Number(query.get('still')) || 6)
+    // (the picture tests wait for a still picture)
+    if (query.has('still') || (window as any).TESTING) still(Number(query.get('still')) || 6)
     // a device that can't keep up gets fewer pixels, a step at a time, never less than three quarters of a dot a dot
     let slow = 0, since = 0
     const keepUp = (dt: number) => {
