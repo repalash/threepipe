@@ -1922,6 +1922,9 @@ body.desk.scrubbing * {
     gap: 5px;
     min-width: 0;
     font-size: 12px;
+    line-height: 1.15;
+    white-space: normal;
+    text-align: left;
     min-height: 38px;
     padding: 4px 5px;
     justify-content: flex-start;

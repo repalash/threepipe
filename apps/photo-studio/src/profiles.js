@@ -9,6 +9,8 @@ export function defaults(l) {
     l.feather ??= l.pattern === 1 ? 0.42 : 0.14
     l.shift ??= 0
 }
+/** Whether the light is a projector with a cut-out plate: the patterns with edges. A Fresnel only throws a soft round pool. */
+export const isProjector = l => l?.kind === 'spot' && l.pattern > 1 && l.pattern < 6
 export function opticsFrame(light, lamp) {
     const {pattern = 0, cone = 72, feather = 0.15, shift = 0} = lamp
     const matrix = new T.Matrix4().makeRotationFromQuaternion(light.quaternion).transpose()

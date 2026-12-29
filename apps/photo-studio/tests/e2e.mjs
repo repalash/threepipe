@@ -233,11 +233,11 @@ const scenarios = {
         // a clip lit by an environment that does not load any more: the film is kept, not replaced by a new one
         await page.waitForTimeout(3000)
         await page.evaluate(() => new Promise((resolve, reject) => {
-            const open = indexedDB.open('photo-studio')
-            open.onsuccess = () => {
-                const tx = open.result.transaction('drafts', 'readwrite'), store = tx.objectStore('drafts'), all = store.getAll()
+            const request = indexedDB.open('photo-studio')
+            request.onsuccess = () => {
+                const tx = request.result.transaction('drafts', 'readwrite'), store = tx.objectStore('drafts'), all = store.getAll()
                 all.onsuccess = () => { for (const d of all.result) { d.project.motion.clips[0].take.lighting.room = 'sunset'; store.put(d) } }
-                tx.oncomplete = () => { open.result.close(); resolve() }
+                tx.oncomplete = () => { request.result.close(); resolve() }
                 tx.onerror = reject
             }
         }))

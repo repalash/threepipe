@@ -19,7 +19,10 @@ export const fixtures = [
     ['Silk', {...panel('Silk', 85, 78, 1.7, 2.14, 0.84, -1.3), kind: 'silk'}],
     ['Spot', {...panel('Spot', -28, 39, 1.77, 0.25, 0.25, 2.9, '#ffe0bd'), kind: 'spot', pattern: 1, cone: 32, feather: 0.24}],
     ['Ribbon', {...panel('Ribbon', 154, 14, 1.35, 1.41, 0.13, 0.4, '#e3ecff'), kind: 'panel'}],
-    ['Window', {...panel('Window', -55, 22, 1.72, 0.42, 0.42, 2, '#ccdeff'), kind: 'spot', pattern: 2, cone: 36, feather: 0.06}],
+    [
+        'Window pattern',
+        {...panel('Window pattern', -55, 22, 1.72, 0.42, 0.42, 2, '#ccdeff'), kind: 'spot', pattern: 2, cone: 36, feather: 0.06},
+    ],
     ['Amber rim', {...panel('Amber rim', -140, 22, 1.67, 0.31, 1.28, 0.62, '#ff9752'), kind: 'softbox'}],
     ['Blue rim', {...panel('Blue rim', 127, 29, 1.59, 0.25, 1.32, 0.86, '#619dff'), kind: 'softbox'}],
     ['Bounce', {...panel('Bounce', 13, 1, 1.7, 1.6, 0.63, -2.3, '#fff2e2'), kind: 'panel'}],

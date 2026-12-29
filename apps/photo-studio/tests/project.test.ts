@@ -1,7 +1,9 @@
 import {describe, expect, it} from 'vitest'
 import {readPreset, readProject, writePreset, writeProject} from '../src/cloud/project'
+import {fixtures} from '../src/equipment.js'
 import {resourceOf, withPath} from '../src/files.js'
 import {clip, library, readProject as readFilm, writeProject as writeFilm} from '../src/motion/sequence.js'
+import {isProjector} from '../src/profiles.js'
 import {addRig, BUILT_IN, listed, recipe, removeRig, rigs} from '../src/recipes.js'
 import {cleanName} from '../src/setup.js'
 
@@ -91,6 +93,11 @@ it('a film brings the light of a preset that is not in the list any more', () =>
     const at = readFilm(file, api).clips[0].rig
     expect([recipe(at).bg, listed(at)]).toEqual(['#123456', false])
     expect(readFilm(file, api).clips[0].rig).toBe(at)
+})
+
+it('a light with a cut-out pattern is drawn as a projector, a round spot as a Fresnel', () => {
+    const lamp = (name: string) => fixtures.find(([label]: any) => label === name)![1]
+    expect([lamp('Window pattern'), lamp('Spot'), lamp('Softbox')].map(isProjector)).toEqual([true, false, false])
 })
 
 it('two presets with one long name are both readable from a file', () => {

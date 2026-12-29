@@ -444,6 +444,79 @@ function fresnel(head) {
     }
 }
 
+/** The openings of a projector's plate, as the bars between them: [x, y, width, height] in a plate from -1 to 1. */
+const PLATES = {
+    2: [
+        [0, 0, 0.16, 2],
+        [0, 0, 2, 0.16],
+    ], // window
+    3: [-0.6, -0.2, 0.2, 0.6].map(y => [0, y, 2, 0.16]), // blinds
+    4: [
+        [0, 0.6, 2, 0.8],
+        [0, -0.6, 2, 0.8],
+    ], // slit
+    5: [
+        [0, 0.75, 2, 0.5],
+        [0, -0.35, 2, 1.3],
+    ], // split
+}
+// A spot with a lens tube and a slot for a metal plate with a shape cut out of it (a gobo). Its upper half stands out of the
+// slot, so the shape the light throws shows on the lamp.
+function projector(head) {
+    const tube = cylinders(head, 24, 'Projector • lens tube and lamp house', 40)
+    const parts = housings(head, 24, 'Projector • gate and plate', 0.02)
+    const glow = mesh(head, new T.CircleGeometry(1, 40), new T.MeshBasicMaterial({toneMapped: false}), 'Projector • lens')
+    glow.rotation.y = PI
+    const ring = mesh(
+        head,
+        new T.TorusGeometry(1, 0.045, 8, 48),
+        new T.MeshBasicMaterial({color: orange, toneMapped: false}),
+        'Selected projector'
+    )
+    return (w, h, color, on, selected, scale, pattern) => {
+        const r = 0.8 * clamp((w * 0.5) / scale, 0.012, 0.32)
+        tube.start()
+        parts.start()
+        // z runs from the front lens, where the light is, to the back of the lamp house
+        const segment = (a, b, radius, c) => tube.tube(vec(0, 0, a * r), vec(0, 0, b * r), radius * r, c)
+        segment(-0.12, 0.2, 1.16, black)
+        segment(0.2, 1.9, 1, carbon)
+        segment(0.75, 1.05, 1.07, rubber)
+        segment(1.9, 2.5, 1.12, carbon)
+        segment(1.96, 2.04, 1.15, 0xc5864c)
+        segment(3.25, 5.5, 1.22, carbon)
+        for (let i = 0; i < 7; i++) segment(3.55 + i * 0.24, 3.65 + i * 0.24, 1.32, alloy)
+        segment(5.5, 5.68, 1.08, black)
+        // the gate, and the plate in it
+        parts.box(0, 0, 2.87 * r, 2.5 * r, 2.5 * r, 0.76 * r, black)
+        parts.box(0, 1.27 * r, 2.87 * r, 2.2 * r, 0.06 * r, 0.3 * r, trim)
+        const size = 1.02 * r,
+            y = 2.42 * r,
+            z = 2.87 * r
+        const bar = (cx, cy, width, height, c = nickel) => parts.box(cx * size, y + cy * size, z, width * size, height * size, 0.07 * r, c)
+        for (const side of [-1, 1]) {
+            bar(side * 1.09, 0, 0.18, 2.36)
+            bar(0, side * 1.09, 2, 0.18)
+        }
+        for (const plate of PLATES[pattern] ?? []) bar(...plate)
+        parts.box(0, y + 1.36 * size, z, 0.5 * r, 0.3 * r, 0.09 * r, orange)
+        for (const side of [-1, 1]) {
+            parts.box(1.46 * side * r, -0.35 * r, 4.3 * r, 0.12 * r, 2.2 * r, 0.24 * r, black)
+            tube.tube(vec(side * 1.2 * r, 0, 4.3 * r), vec(side * 1.66 * r, 0, 4.3 * r), 0.24 * r, alloy)
+        }
+        parts.box(0, -1.46 * r, 4.3 * r, 3.04 * r, 0.16 * r, 0.24 * r, black)
+        glow.position.z = -0.13 * r
+        glow.scale.setScalar(r)
+        glow.material.color.copy(color).multiplyScalar(on ? 1.7 : 0.075)
+        ring.position.z = -0.05 * r
+        ring.scale.setScalar(r * 1.22)
+        ring.visible = selected
+        tube.finish()
+        parts.finish()
+        return vec(0, 0, 4.3 * r * scale)
+    }
+}
+
 // The stand reaches a pivot behind the light. When a tabletop or overhead
 // fixture needs lateral clearance a horizontal arm extends from the riser.
 function stand(parent, camera) {
@@ -620,7 +693,15 @@ export function makeGear(type) {
     group.name = 'Equipment • ' + type
     head.name = 'Head • ' + type
     group.add(head)
-    const adjust = isCamera ? cameraBody(head) : type === 'spot' ? fresnel(head) : type === 'octa' ? octabox(head) : modifier(head, type)
+    const adjust = isCamera
+        ? cameraBody(head)
+        : type === 'spot'
+          ? fresnel(head)
+          : type === 'projector'
+            ? projector(head)
+            : type === 'octa'
+              ? octabox(head)
+              : modifier(head, type)
     const base = new T.Group()
     group.add(base)
     const support = stand(base, isCamera)
@@ -628,7 +709,7 @@ export function makeGear(type) {
     const eggcrate = type === 'softbox' ? housings(head, 74, 'Stripbox • honeycomb', 0.02) : null
     const rotation = new T.Matrix4()
     const previous = []
-    function update(pos, aim, width, height, floorY, color, on, selected, roll = 0, ceiling = 0, cameraScale = 1, bench = 0, grid = false) {
+    function update(pos, aim, width, height, floorY, color, on, selected, roll = 0, ceiling = 0, cameraScale = 1, bench = 0, pattern = 0) {
         const w = max(0.003, width || 0.1),
             h = max(0.003, height || 0.1)
         const key = [
@@ -650,7 +731,7 @@ export function makeGear(type) {
             ceiling,
             cameraScale,
             bench,
-            grid,
+            pattern,
         ]
         if (key.every((value, i) => value === previous[i])) return
         previous.length = 0
@@ -661,10 +742,10 @@ export function makeGear(type) {
         head.rotateZ(roll)
         const hardware = isCamera ? cameraScale : clamp(min(w, h) * 7, 0.33, 1.45)
         head.scale.setScalar(hardware)
-        const pivot = adjust(w, h, color, on, selected, hardware).applyQuaternion(head.quaternion)
+        const pivot = adjust(w, h, color, on, selected, hardware, pattern).applyQuaternion(head.quaternion)
         if (eggcrate) {
             eggcrate.start()
-            if (grid) {
+            if (pattern === 6) {
                 const cell = max(w, h) / 24 / hardware,
                     thickness = cell * 0.047
                 const x = w / hardware,
