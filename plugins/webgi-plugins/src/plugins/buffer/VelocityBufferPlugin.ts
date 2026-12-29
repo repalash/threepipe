@@ -136,6 +136,7 @@ export class VelocityBufferPlugin
                     mat.uniforms.lastProjectionViewMatrix.value.copy(mat.uniforms.currentProjectionViewMatrix.value)
                     this._firstCall = false
                 }
+                (mat as SSVelocityMaterial).prepareFrame(renderer)
                 super.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive)
                 mat.uniforms.lastProjectionViewMatrix.value.copy(mat.uniforms.currentProjectionViewMatrix.value)
             }
@@ -230,6 +231,23 @@ declare module 'threepipe' {
         }
     }
 }
+interface InstanceHistory {
+    object: InstancedMesh
+    textures: [DataTexture, DataTexture]
+    data: [Float32Array, Float32Array]
+    /** which of the two has the matrices of the last frame */
+    last: 0 | 1
+    /** the attribute and its version when they were taken */
+    instanceMatrix: InstancedMesh['instanceMatrix']
+    version: number
+    capacity: number
+    frame: number
+    /** the texture for the draws of this frame, none when the matrices are the ones of the last */
+    readNow: DataTexture | null
+    /** prepareFrame has done this frame */
+    ready: boolean
+}
+
 export class SSVelocityMaterial extends ShaderMaterial {
 
     constructor() {
@@ -263,14 +281,39 @@ export class SSVelocityMaterial extends ShaderMaterial {
      */
     private _previousWorldMatrices: Record<string, {previous: Matrix4, current: Matrix4, frame: number}> = {}
     /**
-     * Previous instance matrices per instanced mesh: two float textures, the one written last frame is read by this
-     * frame's draw while this frame's matrices go into the other (once per render, for all of the mesh's groups).
-     * Without them every instance got the mesh's motion only (camera motion for a static mesh), so TAA and the
-     * SSGI/SSR history smeared moving instances.
+     * The instance matrices of each instanced mesh a frame ago. Without them every instance got the mesh's motion only (camera
+     * motion for a static mesh), so TAA and the SSGI/SSR history smeared moving instances.
+     * They are read from a texture, which is uploaded only when the matrices have changed: an upload between the draws of a pass
+     * costs far more than the draws on a tile-based GPU (Apple, phones). While they stay the same, the previous matrices are
+     * the current ones, and there is no texture.
      */
-    private _previousInstanceMatrices: Record<string, {textures: [DataTexture, DataTexture], data: [Float32Array, Float32Array], read: 0 | 1, valid: boolean, capacity: number, frame: number, readNow: DataTexture | null}> = {}
+    private _previousInstanceMatrices: Record<string, InstanceHistory> = {}
     /** The dispose listener added to each instanced mesh with a history (removed in {@link dispose}). */
     private _meshListeners = new Map<string, {object: IObject3D, listener: () => void}>()
+
+    /** To the next frame: what was drawn last becomes the previous matrices, if there are other ones now */
+    private _advance(e: InstanceHistory) {
+        const {instanceMatrix} = e.object
+        if (instanceMatrix === e.instanceMatrix && instanceMatrix.version === e.version || instanceMatrix.count !== e.capacity) {
+            e.readNow = null
+            return
+        }
+        e.readNow = e.textures[e.last]
+        e.readNow.needsUpdate = true
+        e.last = 1 - e.last as 0 | 1
+        e.data[e.last].set(instanceMatrix.array)
+        e.instanceMatrix = instanceMatrix
+        e.version = instanceMatrix.version
+    }
+
+    /** Before a velocity render: the textures of the meshes whose instances moved are uploaded here, not between its draws */
+    prepareFrame(renderer: Pick<WebGLRenderer, 'initTexture'>) {
+        for (const e of Object.values(this._previousInstanceMatrices)) {
+            this._advance(e)
+            e.ready = true
+            if (e.readNow && e.object.visible && e.object.parent) renderer.initTexture(e.readNow)
+        }
+    }
 
     private _instancePrevious(object: InstancedMesh, frame: number) {
         const capacity = object.instanceMatrix.count
@@ -300,17 +343,14 @@ export class SSVelocityMaterial extends ShaderMaterial {
                 t.name = 'instanceMatrixPrevious'
                 return t
             }
-            e = this._previousInstanceMatrices[object.uuid] = {textures: [make(0), make(1)], data: [data[0], data[1]], read: 0, valid: false, capacity, frame: -1, readNow: null}
+            const {instanceMatrix} = object
+            data[0].set(instanceMatrix.array)
+            e = this._previousInstanceMatrices[object.uuid] = {object, textures: [make(0), make(1)], data: [data[0], data[1]], last: 0, instanceMatrix, version: instanceMatrix.version, capacity, frame, readNow: null, ready: false}
         }
         if (e.frame !== frame) {
             e.frame = frame
-            e.readNow = e.valid ? e.textures[e.read] : null
-            // this frame's matrices, for the next frame
-            const w = 1 - e.read as 0 | 1
-            e.data[w].set(object.instanceMatrix.array)
-            e.textures[w].needsUpdate = true
-            e.read = 1 - e.read as 0 | 1
-            e.valid = true
+            if (!e.ready) this._advance(e)
+            e.ready = false
         }
         const u = this.extraUniformsToUpload
         u.instanceMatrixPrevious.value = e.readNow
