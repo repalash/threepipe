@@ -136,3 +136,49 @@ test('when the sun leaves the scene its cascades go out, and shine again with th
     plugin.light = sun
     expect(plugin.parent.visible).toBe(true)
 })
+
+test('a change of the sun (its intensity) keeps the fitted depth ranges and biases', () => {
+    const {plugin, sun} = setup(40), fitted = () => plugin.lights.map((l: any) => [l.shadow.camera.near, l.shadow.camera.far, l.shadow.bias, l.shadow.normalBias])
+    const before = fitted()
+    expect(before[0][3]).toBeGreaterThan(0)
+    sun.intensity = 1
+    plugin.refreshLights({key: 'intensity'})
+    expect(plugin.lights[0].intensity).toBe(1)
+    expect(fitted()).toEqual(before)
+})
+
+test('turned off, the cascades have the depth range and the biases of the light again', () => {
+    const {plugin, sun} = setup(40)
+    plugin.autoFit = false
+    for (const l of plugin.lights) {
+        expect([l.shadow.camera.near, l.shadow.camera.far]).toEqual([sun.shadow.camera.near, sun.shadow.camera.far])
+        expect([l.shadow.bias, l.shadow.normalBias]).toEqual([sun.shadow.bias, sun.shadow.normalBias])
+    }
+})
+
+test('the parameters of a plugin that sets the quality are not written to the light', () => {
+    const {plugin, sun, refresh} = setup(40)
+    plugin.setLightParams({cascades: 4, shadowMapSize: 512}, sun)
+    plugin.lightParams = {cascades: 2, shadowMapSize: 1024}
+    plugin.refreshLights()
+    refresh()
+    expect(plugin.lights.map((l: any) => l.shadow.mapSize.width)).toEqual([1024, 1024])
+    expect(sun.userData.CascadedShadowsPlugin).toEqual({cascades: 4, shadowMapSize: 512})
+})
+
+test('the sun is hidden while its cascades shine, saved as it is, and then as it was before', () => {
+    const {plugin, sun} = setup(40), node: any = {}
+    expect([sun.visible, sun.castShadow]).toEqual([false, false])
+    tp.GLTFObject3DExtrasExtension.Export({extensionsUsed: {}} as any).writeNode!(sun as any, node)
+    expect(node.extensions.WEBGI_object3d_extras).toMatchObject({castShadow: true})
+    expect('visible' in node.extensions.WEBGI_object3d_extras).toBe(false)
+    plugin.light = undefined
+    expect([sun.visible, sun.castShadow]).toEqual([true, true])
+    // a light that was hidden before stays so
+    const dark = new tp.DirectionalLight2(0xffffff, 1)
+    dark.castShadow = true
+    dark.visible = false
+    plugin.light = dark
+    plugin.light = undefined
+    expect([dark.visible, dark.castShadow]).toEqual([false, true])
+})
