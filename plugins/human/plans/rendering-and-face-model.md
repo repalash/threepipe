@@ -307,3 +307,25 @@ Older list, still different, in the order in which it is seen:
 2. Relief finer than the maps: from very close, the original draws cells and pores in the shader. For us: a detail relief of `SkinPlugin`, in mm on the surface.
 3. The corners of the eyes, the wet edge of the lid, and the shadow of the upper lid on the iris.
 4. Ears and nostrils, and the edge of the upper lip.
+
+### What still comes from one man, and what is made from numbers now
+
+[The list with pictures](https://files.threepipe.org/p/face-assets/index.html) has every part. Made from numbers since:
+
+| Part | Settings | How |
+| --- | --- | --- |
+| White of the eye | `eyes.veins`, `yellow`, a seed | `createScleraMap()`, a port of `damar.ts` of "nobody". 25 ms to draw again, about 0.4 s for new veins |
+| Pores | `skin.poreSize`, a seed | Cells and pits in space that the skin cuts, 65 % of the fine relief. The rest is his: it runs along the lines of the skin, ours does not yet |
+| Fine wrinkles | `skin.wrinkles` | Strength of his |
+| Hairline | `hair.line`, `temples`, `crown` | A rule on top of his hairline. It only goes back, not lower |
+| Lashes | `eyes.lashes` | His roots, with amount, length and curl |
+| All of the skin | `Face.setPicture()` | A picture that someone brings. It is not part of the recipe or of a link, a GLB has it |
+
+Still his, in the order of what one sees most:
+
+1. **Folds of 24, 58 and 90.** `linesOfAge()` of `SculptHead` makes lines from rules on the same mesh. Next: draw them into the relief here, with a strength for each region.
+2. **Colour of the skin.** More pictures of skins, from image models: each one that fits the template is one more to mix. Not tried yet with a real one: only the templates and the guide were put on a face.
+3. **Lids:** the fold above the eye (none, low, high) as a shape.
+4. **Roughness, strength of the shine, thickness.** `oil` covers most of what one notices.
+
+A pull at a face turns the seed and the sliders of its shape into plain `modes`: the sliders for feminine and ancestry are then hidden.
