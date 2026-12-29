@@ -114,11 +114,12 @@ export class CloudDrive {
     }
 
     /**
-     * A folder's folders and items (default: the app's folder), and the path to it. `usage`: the bytes in the person's whole
-     * drive and what it holds (not from a server older than it).
+     * A folder's folders and items (default: the app's folder), and the path to it. With `usage: true` also the bytes in the
+     * person's whole drive and what it holds; ask for it only to show it: the server adds up every file.
      */
-    list(folder?: string): Promise<{folder: DriveFolder, path: {id: string, name: string}[], folders: DriveFolder[], items: DriveItem[], usage?: {used: number, quota: number}}> {
-        return this._fetch(folder !== undefined ? `?folder=${encodeURIComponent(folder)}` : '')
+    list(folder?: string, o: {usage?: boolean} = {}): Promise<{folder: DriveFolder, path: {id: string, name: string}[], folders: DriveFolder[], items: DriveItem[], usage?: {used: number, quota: number}}> {
+        const q = new URLSearchParams({...folder !== undefined ? {folder} : {}, ...o.usage ? {usage: '1'} : {}}).toString()
+        return this._fetch(q && '?' + q)
     }
 
     /** The folder or the item at a path of names, from the top of the drive (`/Apps/My editor/chair.glb`). */

@@ -112,7 +112,7 @@ cookies, storage or history.
   `item(id)`, `read(id, path?)`, `write(id, path, blob)` (save a file of an item again), `rename`, `move`, `remove`,
   `share` / `unshare`, `newId` (every old URL stops working),
   `fileUrl(id, path?, ttl?)`, `newFolder(name, parent?)`. Each upload is an item with a fixed URL; names and folders are labels.
-  `list` also gives `usage` `{used, quota}`; an error is a `CloudDriveError` with the HTTP `status` (413: the drive is full).
+  `list(folder, {usage: true})` also gives `usage` `{used, quota}`; an error is a `CloudDriveError` with the HTTP `status` (413: the drive is full).
 - `cloud.share`: `upload(files, {name?})` → `{url, id}`.
 - Events on the plugin: `problem` `{problem, notify}`, `reportSent` `{id, report}`, `signIn` `{result}`.
 - Pure helpers, also used by the tests: `redact`, `redactDeep`, `redactTokens`, `problemOf`, `fingerprint`,

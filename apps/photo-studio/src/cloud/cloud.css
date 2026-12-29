@@ -1,6 +1,7 @@
 #account,#easyAccount{white-space:nowrap}
 .desk header .right #account{order:4}
 .desk header .brand :is(#saveProject,#projects){height:32px;width:32px;padding:0;display:grid;place-items:center;border:0;background:none;color:#c9cad0}
+.desk header .brand :is(#saveProject,#projects) svg{width:17px;height:17px;stroke-width:2;color:inherit}
 .desk header .brand :is(#saveProject,#projects):hover{background:#ffffff12;color:#fff}
 .desk header .brand{gap:6px}
 .desk header .right #account{background:#343539;padding-inline:12px;font-size:13px}
@@ -58,6 +59,7 @@
 #catalogDialog .cloudGrid :is(img,.cloudBlank){aspect-ratio:1}
 .cloudDialog a{padding:0;background:none}
 /* the view switch sits in the middle of the header: make room for the account next to it */
-@media(max-width:1560px){.desk header .right #deskFocus{display:none}}
+@media(max-width:1560px){.desk header .right #import span{display:none}.desk header .right #import{padding-inline:9px}}
+@media(max-width:1240px){.desk header .right button{padding-inline:7px}.desk header .right #account:not(.signedIn){padding-inline:8px}}
 @media(max-width:1180px){.desk header .right .divider{display:none}.desk header .right{gap:1px}}
 @media(max-width:1080px){.desk header #modes button{width:auto;padding-inline:11px}}

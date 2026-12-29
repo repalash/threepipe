@@ -20,7 +20,8 @@ import {DRIVE_LIST_MAX, driveQuota, FOLDER_DEPTH_MAX, ITEM_FILES_MAX, NAME_COPIE
  *   (`files…/t/<exp>.<sig>/d/<handle>/<item>/…`), or `link`, the item URL works for anyone (the id cannot be guessed).
  *   It is on each object's metadata too, so the files host decides without D1 (src/files.ts).
  *
- *   GET    /api/v1/drive?folder=<id>                 → {folder, path, folders, items, usage}   ('' or none: the root)
+ *   GET    /api/v1/drive?folder=<id>                 → {folder, path, folders, items}   ('' or none: the root)
+ *          …&usage=1                                → and usage {used, quota}, of the whole drive
  *   GET    /api/v1/drive/resolve?path=/a/b/name      → {folder} or {item}
  *   POST   /api/v1/drive/folders {name, parent?}     → folder
  *   PATCH  /api/v1/drive/folders/<id> {name?, parent?}
@@ -386,7 +387,8 @@ export function driveRoutes(app: Hono<CloudEnv>) {
             path: path.map(f => ({id: f.id, name: f.name})),
             folders: folders.results.map(folderOut),
             items: items.results.map(it => itemOut(c, user, it)),
-            usage: {...await driveUsage(c, user.id), quota: driveQuota(user)},
+            // only when asked: it reads the row of every file in the drive
+            ...c.req.query('usage') === '1' ? {usage: {...await driveUsage(c, user.id), quota: driveQuota(user)}} : {},
         })
     })
 

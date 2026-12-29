@@ -31,8 +31,7 @@ export class StudioDrive {
     }
 
     private async _readFolders() {
-        const {folders, usage} = await this.drive.list()
-        this.usage = usage
+        const {folders} = await this.drive.list()
         return new Map(folders.map(f => [f.name, f.id]))
     }
 
@@ -60,12 +59,13 @@ export class StudioDrive {
         return folders.get(name)
     }
 
-    async list(name: FolderName): Promise<DriveItem[]> {
+    /** `usage`: also how full the drive is ({@link usage}), for the page that shows it: the server adds up every file. */
+    async list(name: FolderName, usage = false): Promise<DriveItem[]> {
         const id = await this._folder(name)
         if (!id) return []
-        const {items, usage} = await this.drive.list(id)
-        this.usage = usage
-        return items.sort((a, b) => b.updated.localeCompare(a.updated))
+        const answer = await this.drive.list(id, {usage})
+        if (usage) this.usage = answer.usage
+        return answer.items.sort((a, b) => b.updated.localeCompare(a.updated))
     }
 
     // ---- projects ----

@@ -49,9 +49,14 @@ interface Doc {
     conflict: boolean
     /** The time before which autosave does not try again. */
     waitUntil: number
+    /** When the drive last got its picture. */
+    coverAt: number
 }
 
-const AUTOSAVE_MS = 8000
+/** Between two autosaves: each upload makes the server add up the person's files. This device has every change within seconds. */
+const AUTOSAVE_MS = 20000
+/** The picture in the Projects list is saved again at most this often, and on Save. */
+const COVER_MS = 180000
 const RETRY_MS = 60000
 
 type Child = Node | string | null | false | undefined
@@ -98,7 +103,7 @@ export function connect(studio: Studio) {
             if (doc?.saved && doc.now !== doc.sent && signedIn() && !doc.conflict) void save(doc)
             doc = docs.get(model) ?? null
             if (!doc) {
-                doc = {id: crypto.randomUUID(), name: model.title, model, state, now, kept: model.files ? '' : now, sent: null, saved: null, pristine: true, filesKept: false, conflict: false, waitUntil: 0}
+                doc = {id: crypto.randomUUID(), name: model.title, model, state, now, kept: model.files ? '' : now, sent: null, saved: null, pristine: true, filesKept: false, conflict: false, waitUntil: 0, coverAt: 0}
                 docs.set(model, doc)
             }
             failure = ''
@@ -170,9 +175,10 @@ export function connect(studio: Studio) {
             try {
                 if (d.model.files) await modelItem(d.model)
                 const now = d.now, project = writeProject(d.state, refOf(d.model), d.name)
-                const cover = d === doc ? await studio.picture().catch(() => null) : null
+                const cover = d === doc && (o.told || o.copy || !d.saved || Date.now() - d.coverAt > COVER_MS) ? await studio.picture().catch(() => null) : null
                 d.saved = await drive.saveProject(project, cover, o.copy ? null : d.saved)
                 d.sent = now
+                if (cover) d.coverAt = Date.now()
                 d.conflict = false
                 failure = ''
                 d.waitUntil = Date.now() + AUTOSAVE_MS
@@ -245,7 +251,7 @@ export function connect(studio: Studio) {
             const model = studio.subject(), state = studio.state()!, now = JSON.stringify(state)
             doc = {
                 id: from.id ?? crypto.randomUUID(), name: project.name, model, state, now, kept: '', sent: from.sent === false ? null : now,
-                saved: from.saved, pristine: true, filesKept: false, conflict: false, waitUntil: 0,
+                saved: from.saved, pristine: true, filesKept: false, conflict: false, waitUntil: 0, coverAt: Date.now(),
             }
             if (from.id) doc.kept = now // it came from this device
             docs.set(model, doc)
@@ -315,14 +321,14 @@ export function connect(studio: Studio) {
             more.hidden = true
             try {
                 // a page can be all formats the studio does not open: read on until there is something to show
-                let found = 0
+                let found = 0, pages = 0
                 do {
                     const page = await searchCatalog(kind, query.value.trim(), next)
                     if (mine !== ticket) return
                     next = page.next
                     for (const card of page.items) grid.append(cardTile(card))
                     found += page.items.length
-                } while (next && found < 12)
+                } while (next && found < 12 && ++pages < 4)
                 note.textContent = grid.childElementCount ? '' : 'Nothing found. Try another word.'
                 more.hidden = !next
             } catch (e) {
@@ -344,7 +350,11 @@ export function connect(studio: Studio) {
             return b
         }
         let timer = 0
-        query.oninput = () => { clearTimeout(timer); timer = window.setTimeout(() => void load(false), 300) }
+        // a new word reads the catalog's list, an old one comes from its cache: not for each letter
+        query.oninput = () => {
+            clearTimeout(timer)
+            if (query.value.trim().length !== 1) timer = window.setTimeout(() => void load(false), 500)
+        }
         more.onclick = () => void load(true)
         const catalog = el('a', {href: `${CLOUD}/catalog?kind=${kind}`, target: '_blank', rel: 'noopener'}, 'threepipe catalog ↗')
         box.append(el('div', {className: 'cloudTop'}, el('h2', {}, title), query, iconButton('x', 'Close', () => box.close())),
@@ -547,7 +557,7 @@ export function connect(studio: Studio) {
             }
             if (signedIn()) {
                 note.textContent = 'Reading your drive…'
-                const items = await drive.list(which === 'projects' ? 'Projects' : which === 'models' ? 'Models' : 'Renders')
+                const items = await drive.list(which === 'projects' ? 'Projects' : which === 'models' ? 'Models' : 'Renders', true)
                 if (stale()) return
                 note.textContent = ''
                 for (const it of items) {
@@ -629,7 +639,11 @@ export function connect(studio: Studio) {
         drive.saveRender(file, blob).then(() => studio.toast('Saved to your renders'), e => studio.toast('Not in your drive: ' + messageOf(e)))
     })
     // what the last seconds changed, when the tab goes away
-    document.addEventListener('visibilitychange', () => { if (document.hidden && ready) void tick() })
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden || !ready) return
+        if (doc) doc.waitUntil = 0
+        void tick()
+    })
     window.addEventListener('beforeunload', e => { if (doc && !doc.pristine && !storage && doc.sent !== doc.now) e.preventDefault() })
 
     return {

@@ -101,7 +101,7 @@ export function mobileStudio({library,showDevice,camera,photoNav,mini,renderTile
  }
  function menu(){
     $('actions').innerHTML=actions.filter(([id])=>!$(id).hidden).filter(([id])=>!['detail','labels'].includes(id)||body.dataset.mode!=='shot').map(([id,glyph,label])=>'<button data-for="'+id+'" class="'+($(id).classList.contains('on')?'on':'')+'">'+icon(glyph)+label+'</button>').join('')+
-      '<a href="'+DOCS+'studios/index.html" target="_blank">'+icon('book-open')+'Studio guide</a>'
+      '<a href="'+DOCS+'uploads/index.html" target="_blank">'+icon('list-checks')+'Cloud log</a><a href="'+DOCS+'studios/index.html" target="_blank">'+icon('book-open')+'Studio guide</a>'
     window.lucide.createIcons();more.showModal()
  }
  function start(){
