@@ -9,6 +9,7 @@ import {type Fit, type House, ITEM_OF, Match, PEOPLES, type People as APeople, t
 import type {Nature} from '../play/edit.js'
 import {GroundState, type Stroke} from '../field/state.js'
 import type {BuildingType} from '../sim/defs.js'
+import {Land as Fine} from '../field/land.js'
 import {Ground} from '../sim/map.js'
 import {type AiLevel, type Box, faceRot} from '../sim/world.js'
 import {Buildings, NOT_HERE} from './buildings.js'
@@ -276,16 +277,27 @@ export class Game {
         this.lift([x0, z0, x1, z1])
         this._drawnAt = 0
     }
-    /** where water was let in by hand: deep, nobody walks there; shallow, they wade */
-    private _waded = new Map<number, number>()
+    /** what a tile is now that somebody shaped the land there, or let water in: deep, nobody walks there; shallow, they wade; steep, nobody climbs; what was sea and lies dry is land */
+    private _laid = new Map<number, number>()
+    private _natural = new Uint8Array(0)
     private _waters() {
-        const w = this.play.world, n = w.map.w, half = this._field.land.like.size / 2, f = this._field, hand = f.pools.some || f.strokes.some(s => s.tool === 'stream' || s.tool === 'pond')
-        if (!hand && !this._waded.size) return
+        const w = this.play.world, n = w.map.w, half = this._field.land.like.size / 2, f = this._field, l = f.land, hand = f.pools.some || f.strokes.some(s => s.tool === 'stream' || s.tool === 'pond'), shaped = f.strokes.some(s => s.tool === 'shape') && !!l.raw
+        if (!hand && !shaped && !this._laid.size) return
+        const F = Fine.FINE, side = l.side
         w.relay((k, now) => {
-            const was = this._waded.get(k) ?? now, x = (k % n + 0.5) * 2 - half, z = (Math.floor(k / n) + 0.5) * 2 - half, high = hand ? f.state.waterAt(x, z) : null
-            if (high === null || was === Ground.Water || was === Ground.Ford) { this._waded.delete(k); return was }
-            this._waded.set(k, was)
-            return high - f.land.height(x, z) > 0.45 ? Ground.Water : Ground.Ford
+            const x = (k % n + 0.5) * 2 - half, z = (Math.floor(k / n) + 0.5) * 2 - half, was = this._laid.has(k) ? this._natural[k] : now
+            let is = was
+            if (shaped) {
+                const o = Math.round((z + half) * F) * side + Math.round((x + half) * F), h = l.samples[o * 2]
+                if (Math.abs(h - l.raw![o]) > 0.2) {
+                    const e = F, at = (d: number) => l.samples[(o + d) * 2] ?? h, sea = l.water ? l.water.level : -Infinity, steep = Math.max(Math.abs(at(e) - at(-e)), Math.abs(at(e * side) - at(-e * side))) / 2
+                    is = h < sea - 0.45 ? Ground.Water : h < sea + 0.02 ? Ground.Ford : steep > 1.05 ? Ground.Rock : was === Ground.Water || was === Ground.Ford || was === Ground.Rock ? Ground.Meadow : was
+                }
+            }
+            const high = hand && is !== Ground.Water && is !== Ground.Ford ? f.state.waterAt(x, z) : null
+            if (high !== null) is = high - l.height(x, z) > 0.45 ? Ground.Water : Ground.Ford
+            if (is === was) this._laid.delete(k); else this._laid.set(k, is)
+            return is
         })
     }
     /** which kinds stand there from the start; where no grass grows for all that stands */
@@ -643,16 +655,17 @@ export class Game {
             for (const [part, [a, b]] of (g.parts ?? [[0, 0, 1, 0]] as typeof GROVE).entries()) sources.push({item, index, part, what: g.what, kind: g.kind, wide: g.wide, left: t.number('gathering-rule', g.amount), x: x + Math.cos(turn) * a + Math.sin(turn) * b, z: z - Math.sin(turn) * a + Math.cos(turn) * b})
         })
         if (this._land) for (const k of this._given) { const g = this._land.given[k], l = LAND[g.kind]; sources.push({item: l.item, index: -1, part: k, what: l.what, kind: g.kind, wide: l.wide, left: t.number(...l.amount), x: g.x, z: g.z}) }
-        const [hx, hz] = this.home, steep = this._land?.steep, big = this._land?.big
+        const [hx, hz] = this.home, steep = this._land?.steep, big = this._land?.big, half = land.like.size / 2, shuts = w ? (x: number, z: number) => Math.abs(x - w.at[0]) < w.side / 2 && Math.abs(z - w.at[1]) < w.side / 2 && land.height(x, z) < w.level + 0.05 : steep
         const c = this.chosen, others = PEOPLES.filter(p => p !== (c?.people ?? 'lowland')), start: Start = {
             people: c?.people, known: c?.known, rivals: this._battle ? this._others.map((_, k) => ({name: TOWNS[k], people: others[k % others.length], level: c!.level, colour: t.colour('opponent-rule', COLOURS[k])})) : [],
             yard: {x: YARD.x + hx, z: YARD.z + hz}, round: ROUND.map(([x, z]) => [x + hx, z + hz]),
             villagers: this.has('villager') ? Math.round(t.number('villager', 'count')) : 0, scouts: this.has('scout') ? Math.round(t.number('scout', 'count')) : 0, sources, buildings: this._standing(),
-            height: (x, z) => land.height(x, z), ...big ? {size: land.like.size, ground: big.ground, starts: this._land!.starts} : {}, shut: big ? (x, z) => { const g = big.ground(x, z); return g === Ground.Water || g === Ground.Rock } : w ? (x, z) => Math.abs(x - w.at[0]) < w.side / 2 && Math.abs(z - w.at[1]) < w.side / 2 && land.height(x, z) < w.level + 0.05 : steep,
+            height: (x, z) => land.height(x, z), ...big ? {size: land.like.size, ground: big.ground, starts: this._land!.starts} : {}, shut: (x, z) => { const g = this._laid.get(Math.floor((z + half) / 2) * Math.round(half) + Math.floor((x + half) / 2)) ?? big?.ground(x, z); return g !== undefined ? g === Ground.Water || g === Ground.Rock : !!shuts?.(x, z) },
         }
+        this._laid.clear()
         if (this._kept) this.play.load(start, this._kept); else this.play.restart(start)
         this._kept = null
-        this._waded.clear()
+        this._natural = this.play.world.map.ground.slice()
         this._waters()
         if (c) {
             if (this._fog && this._fog.size !== land.like.size) { this._fog.mesh.removeFromParent(); this._fog.mesh.geometry.dispose(); this._fog = undefined }

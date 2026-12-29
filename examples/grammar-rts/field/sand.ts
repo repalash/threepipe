@@ -2,7 +2,7 @@ import {BufferGeometry, Color, Float32BufferAttribute, type ICamera, type IMater
 import type {Table} from '../items/table.js'
 import {random} from '../looklab/plants.js'
 import {dressMaterial, KIND} from '../looklab/style.js'
-import {type Grass, SHARE, TILE, tilesInSight} from './grass.js'
+import {type Grass, SHARE, TILE, type Span, tilesInSight} from './grass.js'
 
 // What lies on sand soil, as grass stands on its own: grains, very many specks and few small pebbles, gathered here and
 // there as wind and feet leave them. The soil under them, its colour and its ripples, is painted (border.ts).
@@ -163,14 +163,14 @@ export class SandGrains {
     get triangles() { return this._meshes.flat().reduce((s, m) => s + m.count * m.geometry.drawRange.count / 3, 0) }
 
     /** The tiles in sight, as the camera stands; true when they changed */
-    update(camera: ICamera, height: number, lowest: number, ground: (x: number, z: number, side: number) => [number, number]): boolean {
+    update(camera: ICamera, height: number, span: Span, ground: (x: number, z: number, side: number) => [number, number]): boolean {
         const c = camera as unknown as PerspectiveCamera, px = height / (2 * Math.tan(c.fov * Math.PI / 360))
         c.updateMatrixWorld()
         const key = [...c.position.toArray(), ...c.quaternion.toArray(), c.fov, c.aspect, height].map(v => v.toFixed(3)).join()
         if (key === this._key) return false
         this._key = key
         const counts = this._meshes.map(m => m.map(() => 0)), at = new Matrix4(), turn = new Quaternion(), UP = new Vector3(0, 1, 0), one = new Vector3(1, 1, 1), p = new Vector3(), q = new Vector3()
-        tilesInSight(c, this.size, lowest, ground, (x, z, tx, tz, near) => {
+        tilesInSight(c, this.size, span, ground, (x, z, tx, tz, near) => {
             const id = (tz + 5000) * 10000 + tx + 5000
             let has = this._has.get(id)
             if (has === undefined) this._has.set(id, has = this.sandy(x, z, TILE))

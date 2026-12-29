@@ -317,14 +317,18 @@ function tile(seed: number, like: GrassLike): BufferGeometry {
     return g
 }
 
+export type Span = [lowest: number, highest: number]
 /** The tiles of the ground in the picture, each with its corner, its place in the grid and how near it is */
-export function tilesInSight(c: PerspectiveCamera, size: number, lowest: number, ground: (x: number, z: number, side: number) => [number, number], each: (x: number, z: number, tx: number, tz: number, near: number) => void) {
+export function tilesInSight(c: PerspectiveCamera, size: number, /** the lowest and the highest ground there is */ [lowest, highest]: Span, ground: (x: number, z: number, side: number) => [number, number], each: (x: number, z: number, tx: number, tz: number, near: number) => void) {
     // the ground in the picture: its corners' rays down to it
-    const v = new Vector3(), box = new Box3()
+    const v = new Vector3(), p0 = new Vector3(), box = new Box3()
     for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
         v.set(x, y, 0.5).applyMatrix4(c.projectionMatrixInverse).applyMatrix4(c.matrixWorld).sub(c.position).normalize()
         // (a ray that hardly falls: as far as grass shows at all)
         const t = v.y < -0.02 ? Math.min((lowest - c.position.y) / v.y, 420) : 420
+        // (high ground comes nearer than low ground does)
+        const h = v.y < -0.02 ? Math.max(0, Math.min((highest + 0.5 - c.position.y) / v.y, t)) : 0
+        box.expandByPoint(p0.copy(v).multiplyScalar(h).add(c.position))
         box.expandByPoint(v.multiplyScalar(t).add(c.position))
     }
     const planes = c.projectionMatrix.clone().multiply(c.matrixWorldInverse), p = new Vector3(), q = new Vector3(), half = size / 2
@@ -360,7 +364,7 @@ export class Grass {
 
     /** `dense` 0..1 (a phone grows fewer) */
     constructor(readonly size: number, private _like: GrassLike, dense = 1, /** the lowest and highest ground of a tile, by its corner */
-        public ground: (x: number, z: number, side: number) => [number, number] = () => [0, 0], public lowest = 0) {
+        public ground: (x: number, z: number, side: number) => [number, number] = () => [0, 0], public span: Span = [0, 0]) {
         this.root.name = 'Grass'
         this.uniforms.grassDense.value = dense
         const m = this.material = new PhysicalMaterial({vertexColors: true, side: DoubleSide, roughness: 1})
@@ -454,7 +458,7 @@ export class Grass {
         this.uniforms.grassPixels.value = px
         const dense = this.uniforms.grassDense.value, counts = this._meshes.map(m => m.map(() => 0)), at = new Matrix4(), turn = new Quaternion(), UP = new Vector3(0, 1, 0), one = new Vector3(1, 1, 1), p = new Vector3(), q = new Vector3()
         this.flowers?.begin()
-        tilesInSight(c, this.size, this.lowest, this.ground, (x, z, tx, tz, near) => {
+        tilesInSight(c, this.size, this.span, this.ground, (x, z, tx, tz, near) => {
             const metre = px / Math.max(1, near)
             this.flowers?.tile(x, z, tx, tz, metre)
             const fade = Math.min(1, Math.max(0, (metre - 7) / 13)), share = Math.min(1, Math.pow(metre / 76, 1.4)) * fade * fade * (3 - 2 * fade) * dense

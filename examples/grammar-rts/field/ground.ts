@@ -29,7 +29,8 @@ export class GroundMesh {
     private _pieces = new Map<string, Mesh>()
     private _range: Float32Array
     private _tiles: number
-    lowest = 0
+    /** the lowest and the highest ground there is */
+    span: [number, number] = [0, 0]
 
     constructor(readonly land: Land, private _material: PhysicalMaterial) {
         this.root.name = 'Ground'
@@ -117,7 +118,9 @@ export class GroundMesh {
             for (let j = b * t; j <= c((b + 1) * t); j += 2) for (let i = a * t; i <= c((a + 1) * t); i += 2) { const h = s[(j * n + i) * 2]; if (h < lo) lo = h; if (h > hi) hi = h }
             this._range.set([lo, hi], (b * this._tiles + a) * 2)
         }
-        this.lowest = this._range.reduce((a, v, i) => i % 2 ? a : Math.min(a, v), 0)
+        let low = 0, high = 0
+        for (let k = 0; k < this._range.length; k += 2) { if (this._range[k] < low) low = this._range[k]; if (this._range[k + 1] > high) high = this._range[k + 1] }
+        this.span = [low, high]
         const pieces = Math.ceil(land.like.size / PIECE), q = PIECE * F
         if (live) { for (let b = Math.floor(part[1] / q); b <= Math.min(pieces - 1, Math.floor(part[3] / q)); b++) for (let a = Math.floor(part[0] / q); a <= Math.min(pieces - 1, Math.floor(part[2] / q)); a++) this._lift(a, b, part); return }
         // (one more all round: an edge goes with its neighbour's)

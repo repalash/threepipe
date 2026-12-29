@@ -1,4 +1,4 @@
-import {Box3, BoxGeometry, BufferAttribute, BufferGeometry, type Camera, InstancedMesh, type Material, Matrix4, Mesh, Object3D, type PhysicalMaterial, PlaneGeometry, Quaternion, type Ray, UnlitMaterial, Vector3} from 'threepipe'
+import {Box3, BoxGeometry, BufferAttribute, BufferGeometry, type Camera, InstancedMesh, type Material, Matrix4, Mesh, Object3D, PhysicalMaterial, PlaneGeometry, Quaternion, type Ray, UnlitMaterial, Vector3} from 'threepipe'
 import type {BuildingType} from '../sim/defs.js'
 import {Held} from '../motion/hand.js'
 import {Marks} from '../motion/marks.js'
@@ -20,7 +20,7 @@ interface Part {geometry: BufferGeometry, material: Material}
 /** one piece as the grammar set it: a post, a board, a wall */
 export interface Piece extends Part {/** what its grammar calls it */ id: string, matrix: Matrix4, box: Box3, /** when it goes up: 0 with the ground, 1 last */ when: number}
 /** what is held where it cannot stand */
-export const NOT_HERE = new UnlitMaterial({color: '#f0483a', transparent: true, opacity: 0.8, depthWrite: true})
+export const NOT_HERE = new PhysicalMaterial({color: '#ff8b76', roughness: 1, metalness: 0, transparent: true, opacity: 0.72, depthWrite: true})
 NOT_HERE.userData.disposeOnIdle = false
 interface Model {/** its lot was trodden earth, not a lawn; what of the lot it stands on itself (from its middle) */ yard: boolean, foot: [x: number, z: number, wide: number, deep: number], pieces: Piece[], high: number, stages: Map<string, Part[]>, /** as it was made; what puts it up piece by piece, as made and as a sketch */ from: Object3D, coming: Map<string, Coming>, chimney: Vector3 | null, lights: Vector3[]}
 /** one that is going up: how far it is seen to be, and how far it is */
@@ -281,6 +281,7 @@ export class Buildings {
     step(dt: number, /** where one looks */ at = v.set(0, 0, 0)): boolean {
         const warm = this._warming(at)
         let moves = this._held.step(dt)
+        if (this._no) this._reds()
         for (const [id, d] of [...this._drops]) {
             const still = !d.held.step(dt)
             if (d.held.state === 'stands') d.age += dt
@@ -428,11 +429,14 @@ export class Buildings {
         if (g.state === 'held') g.to(fit.x, fit.z); else { g.take(fit.x, fit.z); this.heard('lifting-sound', fit.x, fit.z) }
         for (const c of g.root.children as Mesh[]) {
             c.rotation.y = -rot * Math.PI / 2
-            // (where it cannot stand it is red all over)
             c.userData.own ??= c.material
-            c.material = fit.no ? NOT_HERE : c.userData.own
         }
+        this._no = fit.no ? this._no || performance.now() : 0
+        this._reds()
     }
+    /** since when it is over a place where it cannot stand: there it is red all over, but not while it only passes */
+    private _no = 0
+    private _reds() { const no = !!this._no && performance.now() - this._no > 170; for (const c of this._held.root.children as Mesh[]) if (c.userData.own) c.material = no ? NOT_HERE : c.userData.own }
     /** which building a ray meets first, as it is drawn (one going up: its lot, as high as it is) */
     hit(ray: Ray, houses: House[]): {id: number, far: number} | null {
         const {far, object, instance} = meets(ray, this.root), group = [...this._groups.values()].find(g => g.meshes.includes(object as InstancedMesh))

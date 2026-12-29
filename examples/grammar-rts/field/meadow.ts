@@ -163,13 +163,27 @@ export const TILE = 4
 const EACH = 210
 /** the share of a tile's flowers that is drawn, by how near and how full it is */
 const PARTS = [1, 0.6, 0.35, 0.2, 0.1]
+type Put = (dx: number, y: number, dz: number, what: number, up?: [number, number]) => void
+/** the head of one close by: petals that are round at their ends, rise from the heart and bend down again, and the heart itself, a low dome.
+ * (What each corner is: 1 a petal, up to 2 the nearer it is to the heart, 3 the heart, up to 4 its top) */
+function bloom(put: Put, high: number, r: number, turn: number, petals: number) {
+    const each = Math.PI * 2 / petals, wide = petals > 6 ? 0.42 : 0.56, LINE: [far: number, half: number, up: number, what: number, tilt: number][] = [[0.14, 0.3, 0, 1.6, -0.5], [0.52, 0.86, 0.16, 1.12, -0.25], [0.82, 0.9, 0.2, 1, 0.15], [1, 0.38, 0.13, 1, 0.5]]
+    for (let k = 0; k < petals; k++) {
+        const a = turn + k * each, c = Math.cos(a), s = Math.sin(a), long = r * (k % 2 ? 1 : 0.93), sag = k % 3 * 0.03
+        const p = (n: number, side: number) => { const [far, half, up, what, tilt] = LINE[n], w = half * wide * each * 0.5 * r * (petals > 6 ? 2.1 : 1.5) * side, y = high + r * (up - sag * far + (k % 2) * 0.05); put(c * far * long - s * w, y, s * far * long + c * w, what, [c * tilt - s * side * 0.25, s * tilt + c * side * 0.25]) }
+        for (let n = 0; n < LINE.length - 1; n++) { p(n, -1); p(n, 1); p(n + 1, 1); p(n, -1); p(n + 1, 1); p(n + 1, -1) }
+    }
+    const h = r * (petals > 6 ? 0.27 : 0.2), rim = (k: number): Parameters<Put> => { const a = k / 7 * Math.PI * 2; return [Math.cos(a) * h, high + r * 0.03, Math.sin(a) * h, 3, [Math.cos(a) * 0.9, Math.sin(a) * 0.9]] }
+    for (let k = 0; k < 7; k++) { put(0, high + r * 0.17, 0, 4); put(...rim(k + 1)); put(...rim(k)) }
+}
 /** a flower: five petals about a middle, on a stalk; `place` its foot, `petal` the corner's way from its head, how high */
-function tile(seed: number): BufferGeometry {
+function tile(seed: number, fine = false): BufferGeometry {
     const rand = random(seed), at: number[] = [], petal: number[] = [], rank: number[] = [], nn: number[] = []
     for (let i = 0; i < EACH; i++) {
         const x = rand() * TILE, z = rand() * TILE, high = 0.20 + rand() * 0.16, r = 0.075 + rand() * 0.05, turn = rand() * 6.28, lean = [rand() - 0.5, rand() - 0.5].map(v => v * 0.09), pick = rand()
-        const put = (dx: number, y: number, dz: number, what: number) => { at.push(x, 0, z); petal.push(lean[0] * y / high + dx, y, lean[1] * y / high + dz, what); rank.push(i / EACH, pick); nn.push(0, 1, 0) }
+        const put = (dx: number, y: number, dz: number, what: number, up: [number, number] = [0, 0]) => { at.push(x, 0, z); petal.push(lean[0] * y / high + dx, y, lean[1] * y / high + dz, what); rank.push(i / EACH, pick); { const l = Math.hypot(up[0], 1, up[1]); nn.push(up[0] / l, 1 / l, up[1] / l) } }
         put(-0.008, 0, 0, 0); put(0.008, 0, 0, 0); put(0, high, 0, 0)
+        if (fine) { bloom(put, high, r, turn, i % 3 ? 9 : 5); continue }
         for (let k = 0; k < 5; k++) { const a = turn + k * 1.2566, b = a + 0.52, c = a - 0.52; put(0, high, 0, 2); put(Math.cos(b) * r, high + r * 0.25, Math.sin(b) * r, 1); put(Math.cos(c) * r, high + r * 0.25, Math.sin(c) * r, 1) }
     }
     const g = new BufferGeometry()
@@ -180,6 +194,9 @@ function tile(seed: number): BufferGeometry {
     return g
 }
 
+/** so near (dots a metre) one sees a flower's petals; at most so many tiles of each kind */
+const PETALS = 230, CLOSE = 24
+
 export class Flowers {
     readonly root = new Object3D()
     /** by kind of tile, then by how many of its flowers */
@@ -187,6 +204,9 @@ export class Flowers {
     /** the most flowers a tile has at any place of it (0 … 255), by its corner */
     private _most: (x: number, z: number) => number = () => 0
     private _counts: number[][] = []
+    /** those close by, by kind of tile, and how many there are */
+    private _close: InstancedMesh[]
+    private _near: number[] = []
     private _tiles = new Uint8Array(0)
 
     constructor(uniforms: Record<string, {value: any}>, /** the field's own GLSL: the land, its borders, what is worn */ share: string) {
@@ -196,7 +216,7 @@ export class Flowers {
         m.userData.disposeOnIdle = false
         m.userData.renderToGBuffer = false
         ;(m as unknown as IMaterial).registerMaterialExtensions([{
-            extraUniforms: uniforms, computeCacheKey: 'field-flowers-3', isCompatible: () => true,
+            extraUniforms: uniforms, computeCacheKey: 'field-flowers-4', isCompatible: () => true,
             parsVertexSnippet: share + 'attribute vec4 petal; attribute vec2 rank; varying vec3 vFlower;',
             parsFragmentSnippet: 'varying vec3 vFlower;',
             shaderExtender: (s: {vertexShader: string, fragmentShader: string}) => {
@@ -217,30 +237,35 @@ export class Flowers {
     vec3 off = vec3(petal.x * big + go.x, petal.y * (0.85 + 0.5 * meadowLong(mead)) * stands * mix(1.0, big, 0.3), petal.z * big + go.y);
     transformed = position + vec3((vec3(off.x, 0.0, off.z) * mat3(instanceMatrix)).x, land.x + off.y, (vec3(off.x, 0.0, off.z) * mat3(instanceMatrix)).z);
     vec3 one = flowerColour(mead.b, rank.y);
-    vFlower = petal.w < 0.5 ? vec3(0.09, 0.22, 0.05) : petal.w > 1.5 ? mix(one, vec3(0.95, 0.60, 0.05), 0.75) : one * (0.86 + 0.2 * fract(rank.x * 77.0));
+    vFlower = petal.w < 0.5 ? vec3(0.09, 0.22, 0.05) : petal.w > 2.5 ? mix(vec3(0.80, 0.36, 0.02), vec3(1.0, 0.72, 0.10), petal.w - 3.0) : mix(one * (0.86 + 0.2 * fract(rank.x * 77.0)), mix(one, vec3(0.95, 0.60, 0.05), 0.75), petal.w - 1.0);
 }`)
                 s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = vFlower;')
             },
         } as MaterialExtension])
         dressMaterial(m as unknown as IMaterial, {kind: KIND.plain})
+        const mesh = (g: BufferGeometry, name: string, most: number) => {
+            const o = new InstancedMesh(g, m, most)
+            o.name = name
+            o.count = 0
+            o.castShadow = false
+            o.receiveShadow = true
+            o.frustumCulled = false
+            o.userData.__keepShadowDef = true
+            o.userData.userSelectable = false
+            this.root.add(o)
+            return o
+        }
         this._meshes = [0, 1, 2].map(k => {
             const whole = tile(301 + k), each = whole.attributes.position.count / EACH
             return PARTS.map((part, i) => {
                 const g = i ? new BufferGeometry() : whole
                 if (i) for (const [n, a] of Object.entries(whole.attributes)) g.setAttribute(n, a)
                 g.setDrawRange(0, Math.ceil(EACH * part) * each)
-                const o = new InstancedMesh(g, m, 500)
-                o.name = `Flowers ${k} ${part}`
-                o.count = 0
-                o.castShadow = false
-                o.receiveShadow = true
-                o.frustumCulled = false
-                o.userData.__keepShadowDef = true
-                o.userData.userSelectable = false
-                this.root.add(o)
-                return o
+                return mesh(g, `Flowers ${k} ${part}`, 500)
             })
         })
+        // (the same flowers in the same places)
+        this._close = [0, 1, 2].map(k => mesh(tile(301 + k, true), `Flowers ${k} close`, CLOSE))
     }
     /** another meadow: where any stand */
     set(map: {data: Uint8Array, n: number}, size: number, /** only there it is other */ [i0, j0, i1, j1]: Dots = [0, 0, map.n - 1, map.n - 1]) {
@@ -256,7 +281,7 @@ export class Flowers {
         for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) for (const [a, b] of [[i, j], [i - 1, j], [i, j - 1], [i - 1, j - 1]]) { const c = Math.floor(b / TILE) * side + Math.floor(a / TILE); if (a >= 0 && b >= 0 && c < most.length) most[c] = Math.max(most[c], data[(j * n + i) * 4 + 1]) }
         this._most = (x, z) => most[Math.floor((z + half) / TILE + 0.001) * side + Math.floor((x + half) / TILE + 0.001)] ?? 0
     }
-    begin() { this._counts = this._meshes.map(l => l.map(() => 0)) }
+    begin() { this._counts = this._meshes.map(l => l.map(() => 0)); this._near = this._close.map(() => 0) }
     /** a tile in sight, by its corner; `metre`: pixels one has there */
     tile(x: number, z: number, tx: number, tz: number, metre: number) {
         const most = this._most(x, z)
@@ -264,13 +289,13 @@ export class Flowers {
         const need = Math.min(1, Math.max(0.12, metre / 40)) * most / 255
         let l = 0
         while (l < PARTS.length - 1 && PARTS[l + 1] >= need) l++
-        const h = Math.abs((tx * 19349663) ^ (tz * 73856093)), k = h % 3, i = this._counts[k][l], mesh = this._meshes[k][l]
+        const h = Math.abs((tx * 19349663) ^ (tz * 73856093)), k = h % 3, close = metre > PETALS && this._near[k] < CLOSE, i = close ? this._near[k] : this._counts[k][l], mesh = close ? this._close[k] : this._meshes[k][l]
         if (i >= mesh.instanceMatrix.count) return
         const turn = new Quaternion().setFromAxisAngle(UP, (h >> 4) % 4 * Math.PI / 2)
         mesh.setMatrixAt(i, new Matrix4().compose(new Vector3(-TILE / 2, 0, -TILE / 2).applyQuaternion(turn).add(new Vector3(x + TILE / 2, 0, z + TILE / 2)), turn, ONE))
-        this._counts[k][l]++
+        if (close) this._near[k]++; else this._counts[k][l]++
     }
-    end() { this._meshes.forEach((l, k) => l.forEach((m, i) => { m.count = this._counts[k][i]; m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true })) }
+    end() { this._close.forEach((m, k) => { m.count = this._near[k]; m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true }); this._meshes.forEach((l, k) => l.forEach((m, i) => { m.count = this._counts[k][i]; m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true })) }
     get triangles() { return this._meshes.flat().reduce((s, m) => s + m.count * m.geometry.drawRange.count / 3, 0) }
 }
 const UP = new Vector3(0, 1, 0), ONE = new Vector3(1, 1, 1)

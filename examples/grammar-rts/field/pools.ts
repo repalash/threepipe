@@ -20,13 +20,16 @@ const WORTH = 1.15, under = (deep: number) => Math.min(1.5, 0.3 + deep * 0.2)
 export class Pools {
     readonly root = new Object3D()
     private _all: Pool[] = []
+    /** those the ground is without for a moment (drained): they go on from where they stood */
+    private _off: Pool[] = []
     constructor(private _wet: Uniforms) { this.root.name = 'Pools' }
     get some() { return this._all.length > 0 }
 
     /** all of them as the land lies now; `seeds`: where one has dug. What of the ground is other now */
     set(seeds: [x: number, z: number][], state: GroundState): Rect | null {
-        const was = this._all
         let part = this.drain(state)
+        const was = this._off
+        this._off = []
         const now: Pool[] = []
         for (const seed of seeds) {
             const wet = state.waterAt(...seed)
@@ -68,11 +71,12 @@ export class Pools {
             for (let j = 0; j <= d - b; j++) { const o = (b + j) * n + a; state.data.set(was.data.subarray(j * w * 4, (j + 1) * w * 4), o * 4); state.highs.set(was.levels.subarray(j * w, (j + 1) * w), o); state.land.sand.set(was.sand.subarray(j * w, (j + 1) * w), o) }
             part = part ? [Math.min(part[0], a), Math.min(part[1], b), Math.max(part[2], c), Math.max(part[3], d)] : [a, b, c, d]
         }
+        this._off.push(...this._all)
         this._all = []
         return part
     }
     /** the land is another one */
-    clear() { for (const o of this._all) { o.mesh.removeFromParent(); o.mesh.geometry.dispose() } this._all = [] }
+    clear() { for (const o of [...this._all, ...this._off]) { o.mesh.removeFromParent(); o.mesh.geometry.dispose() } this._all = []; this._off = [] }
     /** whether one of them reaches there (metres) */
     at([x0, z0, x1, z1]: [number, number, number, number], half: number) { const F = Land.FINE; return this._all.some(({p: {rect: [a, b, c, d]}}) => a / F - half < x1 && c / F - half > x0 && b / F - half < z1 && d / F - half > z0) }
     /** a moment on: the water rises to where it stands; whether any still does */

@@ -2,7 +2,7 @@ import {BufferGeometry, Color, Float32BufferAttribute, type ICamera, type IMater
 import {random} from '../looklab/plants.js'
 import {dressMaterial, KIND} from '../looklab/style.js'
 import {RIPE, TICK} from './state.js'
-import {type Grass, SHARE, TILE, tilesInSight} from './grass.js'
+import {type Grass, SHARE, TILE, type Span, tilesInSight} from './grass.js'
 
 // Wheat: every stalk drawn, in the rows it was sown in. It comes up green, gets ears, turns gold from the top; the wind goes
 // through it in waves, pale where they pass; it bends from the foot away from whoever walks in it, and stands up again;
@@ -183,14 +183,14 @@ export class Crops {
     refresh() { this._key = ''; this._has.clear() }
     get triangles() { return this._meshes.flat().reduce((s, m) => s + m.count * m.geometry.drawRange.count / 3, 0) }
 
-    update(camera: ICamera, height: number, lowest: number, ground: (x: number, z: number, side: number) => [number, number]): boolean {
+    update(camera: ICamera, height: number, span: Span, ground: (x: number, z: number, side: number) => [number, number]): boolean {
         const c = camera as unknown as PerspectiveCamera, px = height / (2 * Math.tan(c.fov * Math.PI / 360))
         c.updateMatrixWorld()
         const key = [...c.position.toArray(), ...c.quaternion.toArray(), c.fov, c.aspect, height].map(v => v.toFixed(3)).join()
         if (key === this._key) return false
         this._key = key
         const counts = this._meshes.map(m => m.map(() => 0)), at = new Matrix4(), no = new Quaternion(), one = new Vector3(1, 1, 1), p = new Vector3()
-        tilesInSight(c, this.size, lowest, ground, (x, z, tx, tz, near) => {
+        tilesInSight(c, this.size, span, ground, (x, z, tx, tz, near) => {
             const id = (tz + 5000) * 10000 + tx + 5000
             let has = this._has.get(id)
             if (has === undefined) this._has.set(id, has = this.any(x, z, TILE))

@@ -302,7 +302,7 @@ export class Field {
         this._stands()
         if (this._awaits) this._bare(); else this._sow()
         this.grass.ground = this.ground.range
-        this.grass.lowest = this.ground.lowest
+        this.grass.span = this.ground.span
         this.grass.refresh()
         this.grains.refresh()
     }
@@ -492,6 +492,7 @@ export class Field {
     /** something else is done to the ground's state: without their marks, which come back after */
     private _dry() { const p = this.pools.drain(this.state); if (p) { sendState(this._v.viewer.renderManager.webglRenderer, this.state, this.ground, p); this._wasDry = true } }
     private _wasDry = false
+    private _wetAgain() { if (this._wasDry) { this._wasDry = false; this._pool() } }
     shapeBegin() { this.settle(); this._dug = []; this.ready().begin(this.stands()); this._shaping = true }
     shape(w: Work) {
         const p = this._shaping && this._hand!.brush(w)
@@ -621,11 +622,16 @@ export class Field {
     /** One stroke of a brush goes on: from its last place to here. A stream is made when it is finished (`stroke`) */
     paint(tool: Brush, wide: number, x: number, z: number, /** it is held still there: once more */ again = false, /** of a rock: what kind */ like?: string) {
         const s = this._going
-        if (!s) { this._dry(); this._was.clear() }
+        if (!s) this._was.clear()
+        // (the water stays while one paints elsewhere)
+        const from = s ? this._last : [x, z], reach = wide + 3
+        const wet = this.pools.at([Math.min(from[0], x) - reach, Math.min(from[1], z) - reach, Math.max(from[0], x) + reach, Math.max(from[1], z) + reach], this.land.like.size / 2)
+        if (wet) this._dry()
         if (tool === 'rock') {
             const to: [number, number][] = s ? GroundState.dabs({tool, wide, at: [...this._last, x, z]}).slice(1) : [[x, z]]
             if (!s) this._going = {tool, wide, at: [], like}
             for (const [a, b] of to) { this._foot(a, b, wide, like); this._going!.at.push(+a.toFixed(2), +b.toFixed(2)); this._last = [a, b] }
+            this._wetAgain()
             this._v.viewer.setDirty()
             return
         }
@@ -634,6 +640,7 @@ export class Field {
             const dabs: [number, number][] = again ? [[x, z]] : GroundState.dabs({tool, wide, at: [...this._last, x, z]}).slice(1)
             for (const [a, b] of dabs) { this._mark(this.state.dab(tool, a, b, wide, tick)); if (tool === 'road') this._pave(a, b, wide, this._now); s.at.push(+a.toFixed(2), +b.toFixed(2)); this._last = [a, b] }
         }
+        this._wetAgain()
         this._v.viewer.setDirty()
     }
     /** the crops, once there are any */
@@ -653,7 +660,7 @@ export class Field {
     private _going: Stroke | null = null
     private _last: [number, number] = [0, 0]
     /** the brush is lifted: that stroke is kept */
-    lift() { if (this._going) this.strokes.push(this._going); this._going = null; if (this._wasDry) { this._wasDry = false; this._pool() } this._stands(); this._v.viewer.renderManager.resetShadows() }
+    lift() { if (this._going) this.strokes.push(this._going); this._going = null; this._wetAgain(); this._stands(); this._v.viewer.renderManager.resetShadows() }
     /** a stream drawn to and fro over the same place: most of it would run over itself, so it is a pond as wide as what was drawn */
     private _zigzag({tool, at, wide}: Stroke): boolean {
         if (tool !== 'stream') return false
@@ -677,7 +684,7 @@ export class Field {
         this._dry()
         const did = this._do(s, fresh)
         if (did) this.strokes.push(s)
-        if (this._wasDry) { this._wasDry = false; this._pool() }
+        this._wetAgain()
         if (!did) return false
         this._stands()
         this._v.viewer.renderManager.resetShadows()
@@ -726,7 +733,7 @@ export class Field {
         if (sand) for (let j = Math.max(0, rect[1]); j <= Math.min(n - 1, rect[3]); j++) for (let i = Math.max(0, rect[0]); i <= Math.min(n - 1, rect[2]); i++) this.land.sand[j * n + i] = sand[j * n + i]
         for (let j = Math.max(0, rect[1]); j <= Math.min(n - 1, rect[3]); j++) for (let i = Math.max(0, rect[0]); i <= Math.min(n - 1, rect[2]); i++) { const k = j * n + i, by = was[k * 2] - raw[k]; raw[k] = s[k * 2]; if (by) s[k * 2] += by }
         this.ground.update(rect)
-        this.grass.lowest = this.ground.lowest
+        this.grass.span = this.ground.span
         this.grass.refresh()
         this.grains.refresh()
         this._v.viewer.renderManager.resetShadows()
@@ -884,7 +891,7 @@ export class Field {
             this._livePart = null
             if (this.land.water) this._tide(p)
             this.ground.update(p, true, this._v.viewer.renderManager.webglRenderer)
-            this.grass.lowest = this.ground.lowest
+            this.grass.span = this.ground.span
             this.lifted(this._box(p))
             const height = (x: number, z: number) => this.land.height(x, z)
             this.undergrowth?.lift(this._box(p), height)
@@ -898,7 +905,7 @@ export class Field {
         if (!this.shaping && (this._dirty || this._lifted) && (performance.now() - this._touched > 150 || performance.now() - this._grew > 300)) this._regrow()
         if (this._changed) {
             this.ground.update(this._changed.rect, this._changed.heights)
-            if (this._changed.heights) { this.grass.lowest = this.ground.lowest; this._v.viewer.renderManager.resetShadows() }
+            if (this._changed.heights) { this.grass.span = this.ground.span; this._v.viewer.renderManager.resetShadows() }
             this.grass.refresh()
             this.grains.refresh()
             this._sown()
@@ -909,7 +916,7 @@ export class Field {
         if (this.ground.far(cam.position, plain / (2 * Math.tan((cam as unknown as PerspectiveCamera).fov * Math.PI / 360)))) { this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
         if (this.land.big && this.crags?.update(cam as any)) { this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
         if (this.undergrowth?.update(cam as any, Math.min(1, plain / 800))) { this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
-        if (this.crops?.update(cam, plain, this.ground.lowest, this.ground.range)) this._v.viewer.setDirty()
-        if (this.grains.update(cam, plain, this.ground.lowest, this.ground.range) || blades) this._v.viewer.setDirty()
+        if (this.crops?.update(cam, plain, this.ground.span, this.ground.range)) this._v.viewer.setDirty()
+        if (this.grains.update(cam, plain, this.ground.span, this.ground.range) || blades) this._v.viewer.setDirty()
     }
 }
