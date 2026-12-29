@@ -3,6 +3,7 @@ import {causticPass} from './crystal.js'
 import {opticsFrame,mask,lightingGLSL} from './profiles.js'
 import * as T from 'threepipe'
 import {environmentFile} from './catalog'
+import {ASSETS} from './assets.js'
 import {RectAreaLightUniformsLib} from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js'
 import {EXRExporter} from 'three/examples/jsm/exporters/EXRExporter.js'
 
@@ -165,7 +166,7 @@ void main(){
     #include <colorspace_fragment>
 }`
 async function readMap(id){
-    const file=id.startsWith('catalog:')?await environmentFile(id.slice(8)):{url:'./'+id+'.exr',ext:'exr'}
+    const file=id.startsWith('catalog:')?await environmentFile(id.slice(8)):{url:ASSETS+'environments/'+id+'.exr',ext:'exr'}
     const res=await fetch(file.url)
     if(!res.ok)throw Error('Could not load this environment')
     return new (file.ext==='hdr'?T.RGBELoader:T.EXRLoader)().setDataType(T.FloatType).parse(await res.arrayBuffer())

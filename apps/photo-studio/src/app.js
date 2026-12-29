@@ -282,7 +282,7 @@ async function start(){
  const own=m=>!!(m?.files||m?.catalog) // from the person's files or the catalog, not a sample of the studio
  function thumbnail(i){
     const m=models[i]
-    return m.files||m.cover?m.cover:i<2+subjects.length?'./'+(m.id==='digital'?'watch':m.id==='watch'?'meridian':m.id)+'.webp':asset+'assets/'+m.id+'.webp'
+    return m.files||m.cover?m.cover:i<2+subjects.length?ASSETS+'pictures/'+(m.id==='digital'?'watch':m.id==='watch'?'meridian':m.id)+'.webp':asset+'assets/'+m.id+'.webp'
  }
  function trayItem(m,i){
     const b=document.createElement('button')
@@ -918,7 +918,7 @@ async function start(){
     all('#looks button').forEach(b=>b.classList.toggle('on',+b.dataset.look===i));roomTicket++;select(0);if(which==='set')library('set');all('[data-rig]').forEach(b=>b.classList.toggle('on',+b.dataset.rig===i));if(innerWidth<=1050||document.body.classList.contains('handset'))library('')
  }
  const equipment=[['Strip',.32,2.1],['Softbox',1.65,1.32],['Silk',2.6,1.78],['Ribbon',2.2,.24],['Fresnel',.16,.16],['Panel',1,1]]
- const rooms=[['studio','Black studio','./studio-scene.webp'],['daylight','Daylight','./daylight-scene.webp'],['sunset','Sunset','./sunset-scene.webp']]
+ const rooms=[['studio','Black studio',ASSETS+'pictures/studio-scene.webp'],['daylight','Daylight',ASSETS+'pictures/daylight-scene.webp'],['sunset','Sunset',ASSETS+'pictures/sunset-scene.webp']]
  const addRoom=(id,name,thumb)=>{if(!rooms.some(r=>r[0]===id))rooms.push([id,cleanName(name,'Environment'),thumb])}
  const stockFixtures=[
     ['Softbox',panel('Softbox',-58,35,2.4,1.3,1,-1)],

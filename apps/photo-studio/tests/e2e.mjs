@@ -2,11 +2,13 @@
 //   npm run dev:cloud                    (at the repository's root, another terminal)
 //   npm run test:e2e [-- <name> ...]     builds with VITE_CLOUD=http://localhost:8787, serves it, runs the scenarios at once
 import {execFileSync, spawn} from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import {chromium} from '@playwright/test'
+import {ASSETS} from '../src/assets.js'
 
 const app = path.resolve(import.meta.dirname, '..'), PORT = 8141, BASE = `http://localhost:${PORT}/`, CLOUD = process.env.VITE_CLOUD || 'http://localhost:8787'
-const files = name => path.join(app, 'tests/files', name)
 const only = process.argv.slice(2)
 
 const assert = (ok, what) => { if (!ok) throw new Error(what) }
@@ -197,6 +199,15 @@ const scenarios = {
         return [page]
     },
 }
+
+// the models the scenarios open, from the studio's folder on the files host (none in git)
+const models = fs.mkdtempSync(path.join(os.tmpdir(), 'photo-studio-'))
+const files = name => path.join(models, name)
+await Promise.all(['box.glb', 'draco.glb', 'meshopt.glb'].map(async name => {
+    const res = await fetch(ASSETS + 'tests/' + name)
+    if (!res.ok) throw new Error(`${res.status} ${res.url}`)
+    fs.writeFileSync(files(name), Buffer.from(await res.arrayBuffer()))
+}))
 
 const names = only.length ? only : Object.keys(scenarios)
 execFileSync('npm', ['run', '-s', 'build', '--', '--outDir', 'dist-e2e', '--logLevel', 'error'], {cwd: app, stdio: ['ignore', 'ignore', 'inherit'], env: {...process.env, VITE_CLOUD: CLOUD}})
