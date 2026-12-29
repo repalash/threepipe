@@ -77,7 +77,7 @@ function joinedShapes(all: Stroke[]): Stroke[] {
         while (e < all.length && all[e].tool === 'shape') e++
         if (e - k < 2) { out.push(all[k]); continue }
         const o = together(all.slice(k, e).flatMap(s => (s.like && unpacked(s.like)) || []))
-        if (o) out.push({...all[k], like: packed(o)})
+        if (o) out.push({...all[k], at: all.slice(k, e).flatMap(s => s.at), like: packed(o)})
         k = e - 1
     }
     return out
@@ -271,6 +271,7 @@ export class Game {
         const w = this.play.world, m = w.map, half = this._field.land.like.size / 2, W = m.w + 1, c = (v: number, most: number) => Math.min(most, Math.max(0, v))
         for (let z = c(Math.floor((z0 + half) / 2), m.h); z <= c(Math.ceil((z1 + half) / 2), m.h); z++) for (let x = c(Math.floor((x0 + half) / 2), m.w); x <= c(Math.ceil((x1 + half) / 2), m.w); x++) m.heights[z * W + x] = this._field.land.height(Math.min(half - 0.01, x * 2 - half), Math.min(half - 0.01, z * 2 - half))
         for (const h of [...this.play.state.houses, ...this.play.state.theirs]) if (h.x + h.wide > x0 && h.x - h.wide < x1 && h.z + h.deep > z0 && h.z - h.deep < z1) this._lots.delete(h.id)
+        this._waters()
         this._rocked = 0
         this.lift([x0, z0, x1, z1])
         this._drawnAt = 0
@@ -278,7 +279,7 @@ export class Game {
     /** where water was let in by hand: deep, nobody walks there; shallow, they wade */
     private _waded = new Map<number, number>()
     private _waters() {
-        const w = this.play.world, n = w.map.w, half = this._field.land.like.size / 2, f = this._field, hand = f.strokes.some(s => s.tool === 'stream' || s.tool === 'pond')
+        const w = this.play.world, n = w.map.w, half = this._field.land.like.size / 2, f = this._field, hand = f.pools.some || f.strokes.some(s => s.tool === 'stream' || s.tool === 'pond')
         if (!hand && !this._waded.size) return
         w.relay((k, now) => {
             const was = this._waded.get(k) ?? now, x = (k % n + 0.5) * 2 - half, z = (Math.floor(k / n) + 0.5) * 2 - half, high = hand ? f.state.waterAt(x, z) : null

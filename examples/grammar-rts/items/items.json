@@ -1229,15 +1229,15 @@
    "says": "Clear at the shore, blue where it is deep: what lies under it is seen through it, bent by its waves, with the light playing on it.",
    "settings": {
     "deep": {
-     "value": "#14557f",
+     "value": "#0b5a93",
      "label": "Colour where it is deep"
     },
     "pale": {
-     "value": "#62c6bd",
+     "value": "#48cbc6",
      "label": "Colour where it is shallow"
     },
     "clear": {
-     "value": 2.6,
+     "value": 1.7,
      "min": 0.2,
      "max": 8,
      "step": 0.1,

@@ -27,7 +27,7 @@ const hash = (x: number, z: number) => { const v = Math.sin(x * 127.1 + z * 311.
 const noise = (x: number, z: number) => { const i = Math.floor(x), j = Math.floor(z), f = x - i, g = z - j, u = f * f * (3 - 2 * f), w = g * g * (3 - 2 * g); return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - w) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * w }
 
 /** The hollow a place lies in, as far as it holds water: found on metres, then drawn at the land's own samples. Null: it runs off */
-export function hollow(x: number, z: number, land: Land): Pond | null {
+export function hollow(x: number, z: number, land: Land, /** how far under its rim it stands, by how deep it is */ under: (deep: number) => number = () => UNDER_RIM, worth = WORTH): Pond | null {
     const N = MOST, half = land.like.size / 2, x0 = Math.round(x) - N / 2, z0 = Math.round(z) - N / 2, h = (i: number, j: number) => land.height(x0 + i, z0 + j)
     // down to its lowest place
     let i = N / 2, j = N / 2, low = h(i, j)
@@ -39,15 +39,21 @@ export function hollow(x: number, z: number, land: Land): Pond | null {
     let level = low
     push(low, j * (N + 1) + i)
     seen[j * (N + 1) + i] = 1
+    // (a lower place it comes to may only be another low place of the same hollow: it is filled too, and if the water rises over where it
+    // came in, they are one; if it goes on down from there, or out of sight, that is where the water runs off)
+    let spill: number | null = null, upto = 0
     while (heap.length) {
-        const [v, k] = pop(), a = k % (N + 1), b = Math.floor(k / (N + 1))
-        if (v < level - 0.02 || !a || !b || a === N || b === N || Math.abs(x0 + a) > half - 2 || Math.abs(z0 + b) > half - 2) break
+        const [v, k] = pop(), a = k % (N + 1), b = Math.floor(k / (N + 1)), out = !a || !b || a === N || b === N || Math.abs(x0 + a) > half - 2 || Math.abs(z0 + b) > half - 2 || v < low - 0.5
+        if (spill !== null && v > spill) spill = null
+        if (spill === null && (out || v < level - 0.02)) { spill = level; upto = inside.length }
+        if (out) break
         level = Math.max(level, v)
         inside.push(k)
         for (const [p, q] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const o = k + p + q * (N + 1); if (!seen[o]) { seen[o] = 1; push(h(a + p, b + q), o) } }
     }
-    level -= UNDER_RIM
-    if (level - low < WORTH) return null
+    if (spill !== null) { level = spill; inside.length = upto }
+    if (level - low - UNDER_RIM < worth) return null
+    level -= under(level - low)
     const F = Land.FINE, wet = inside.filter(k => h(k % (N + 1), Math.floor(k / (N + 1))) < level)
     if (wet.length < 3) return null
     let [a0, b0, a1, b1] = [N, N, 0, 0]
@@ -113,7 +119,7 @@ export function pond(at: number[], wide: number, land: Land, water: (x: number, 
 }
 
 /** Digs it (if it is to be dug) and says so in the ground's state. The samples it changed */
-export function fill(p: Pond, state: GroundState): Rect {
+export function fill(p: Pond, state: GroundState, /** (its pictures are sent by who asks) */ quiet = false): Rect {
     const {land, n, data} = state, w = p.rect[2] - p.rect[0] + 1, half = land.like.size / 2, F = Land.FINE, bank = 1.4
     p.off.forEach((d, k) => {
         if (d > REACH) return
@@ -123,10 +129,12 @@ export function fill(p: Pond, state: GroundState): Rect {
             else if (d < bank) { const t = d / bank, s = t * t * (3 - 2 * t); land.samples[at * 2] = Math.max(p.level + 0.05 * Math.min(1, d * 4), (p.level + 0.05) * (1 - s) + was * s) }
         }
         if (d < (p.deep ? 1 : 0.3)) state.level(at, p.level)
+        // (one that came by itself has a bed of sand, and the sand about it stays: no stream's gravel, no bank that turns green)
+        if (quiet) return
         const near = Math.round(255 * (1 - Math.max(0, d) / REACH))
         if (near > data[at * 4]) { data[at * 4] = near; data[at * 4 + 1] = Math.max(1, Math.round(255 * Math.min(1, Math.hypot(i / F - half - p.from[0], j / F - half - p.from[1]) / p.far))) }
     })
-    state.map.needsUpdate = state.levels.needsUpdate = true
+    if (!quiet) state.map.needsUpdate = state.levels.needsUpdate = true
     return p.rect
 }
 

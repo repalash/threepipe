@@ -1,10 +1,10 @@
 import {largeLand} from '../play/maps/index.js'
-import {BoxGeometry, BufferGeometry, Color, Float32BufferAttribute, type IMaterial, Mesh, type PerspectiveCamera, PhysicalMaterial, RepeatWrapping, SRGBColorSpace, type Texture, TextureLoader, Vector3} from 'threepipe'
+import {DataUtils, BoxGeometry, BufferGeometry, Color, Float32BufferAttribute, type IMaterial, Mesh, type PerspectiveCamera, PhysicalMaterial, RepeatWrapping, SRGBColorSpace, type Texture, TextureLoader, Vector3} from 'threepipe'
 import type {Table} from '../items/table.js'
 import {dressMaterial, KIND, SUN, UNDER} from '../looklab/style.js'
 import type {makeViewer} from '../review/look.js'
 import {SHARE, Grass, type GrassLike} from './grass.js'
-import {GroundMesh} from './ground.js'
+import {GroundMesh, resend} from './ground.js'
 import {box} from './border.js'
 import {rock, slabs} from '../items/general.js'
 import {Laid} from '../motion/laid.js'
@@ -23,6 +23,7 @@ import {levelled, Road, terrace, type Terrace, wallOf} from './roads.js'
 import {type Dots, edged, Flowers, MEADOW, type Meadow, meadowMap, meadowTexture} from './meadow.js'
 import {type Box, growing, Undergrowth} from './undergrowth.js'
 import {type Rect, footing, type Brush, GroundState, type Stroke, TICK} from './state.js'
+import {Pools, sendState} from './pools.js'
 import {packed, Sculpt, type Shape, unpacked, type Work} from './sculpt.js'
 import {carve, type Course, course, riverCourse, rocks, Streams} from './stream.js'
 import {type Coast, inland, sandLike, sea} from './sands.js'
@@ -280,6 +281,10 @@ export class Field {
             this.ground.root.add(this.water)
         }
         this.ground.root.add(this.streams.root)
+        this.ground.root.add(this.pools.root)
+        this.pools.clear()
+        this._was.clear()
+        this._pool()
         this.cliffs?.root.removeFromParent()
         if (this.land.relief) {
             const c = this.cliffs ??= new Cliffs(0), half = this.land.like.size / 2, z = this.land.relief.z
@@ -468,8 +473,33 @@ export class Field {
     }
     /** what stands on it and keeps its ground */
     stands: () => [x: number, z: number, wide: number, deep: number][] = () => []
-    shapeBegin() { this.settle(); this.ready().begin(this.stands()); this._shaping = true }
-    shape(w: Work) { const p = this._shaping && this._hand!.brush(w); if (p) this._live(p) }
+    // ── water that stands in what is dug (pools.ts)
+    readonly pools = new Pools(this._wet)
+    private _dug: [number, number][] = []
+    private _pooled = 0
+    private get _seeds(): [number, number][] { return [...this.strokes.flatMap(s => s.tool === 'shape' ? Array.from({length: s.at.length / 2}, (_, k) => [s.at[k * 2], s.at[k * 2 + 1]] as [number, number]) : []), ...this._dug] }
+    /** the water as the land lies now */
+    private _pool() {
+        const seeds = this._seeds
+        this._pooled = performance.now()
+        if (!seeds.length && !this.pools.some) return
+        const part = this.pools.set(seeds, this.state)
+        if (!part) return
+        sendState(this._v.viewer.renderManager.webglRenderer, this.state, this.ground, part)
+        this._flooded()
+        this._v.viewer.setDirty()
+    }
+    /** something else is done to the ground's state: without their marks, which come back after */
+    private _dry() { const p = this.pools.drain(this.state); if (p) { sendState(this._v.viewer.renderManager.webglRenderer, this.state, this.ground, p); this._wasDry = true } }
+    private _wasDry = false
+    shapeBegin() { this.settle(); this._dug = []; this.ready().begin(this.stands()); this._shaping = true }
+    shape(w: Work) {
+        const p = this._shaping && this._hand!.brush(w)
+        if (!p) return
+        this._live(p)
+        // (where one digs water may come)
+        if (w.tool === 'lower' && this._dug.every(([x, z]) => Math.hypot(x - w.x, z - w.z) > w.radius * 0.7)) this._dug.push([w.x, w.z])
+    }
     /** let go: the ground comes to rest by itself in the next frames, then `done` */
     shapeEnd(done: (some: boolean) => void) { if (!this._shaping) return; this._shaping = false; this._resting = 48; this._done = done; this._v.viewer.setDirty() }
     /** whatever still moves is where it goes to */
@@ -484,7 +514,10 @@ export class Field {
         this._resting = 0
         const o = this._hand?.end() ?? null, done = this._done
         this._done = null
-        if (o) { const s: Stroke = {tool: 'shape', at: [], wide: 0, like: packed(o)}; this._shapes.set(s, o); this.strokes.push(s); this._touched = performance.now(); this._grownBy(o.part); this.lies(this._box(o.part)) }
+        if (this._dug.length) this._pool()
+        const dug = this._dug.filter(([x, z]) => this.pools.at([x - 1, z - 1, x + 1, z + 1], this.land.like.size / 2)).flatMap(q => q.map(v => +v.toFixed(1)))
+        this._dug = []
+        if (o) { const s: Stroke = {tool: 'shape', at: dug, wide: 0, like: packed(o)}; this._shapes.set(s, o); this.strokes.push(s); this._touched = performance.now(); this._grownBy(o.part); this.lies(this._box(o.part)) }
         done?.(!!o)
     }
     /** a hand is about to shape there: that ground is made fine, a piece at a time, so that the first touch does not wait */
@@ -495,10 +528,41 @@ export class Field {
     private _live(p: Rect) { const l = this._livePart; this._livePart = l ? [Math.min(l[0], p[0]), Math.min(l[1], p[1]), Math.max(l[2], p[2]), Math.max(l[3], p[3])] : [...p]; this._v.viewer.setDirty() }
     private _box([a, b, c, d]: Rect): Box { const s = this.land.like.size / 2; return [a / Land.FINE - s, b / Land.FINE - s, c / Land.FINE - s, d / Land.FINE - s] }
     /** what grows goes by the new ground, once it lies */
-    private _grownBy(p: Rect) { const b = this._box(p); this._dirty = spread(this._dirty, b); this._lifted = spread(this._lifted, b) }
+    private _grownBy(p: Rect) { const b = this._box(p); this._dirty = spread(this._dirty, b); this._lifted = spread(this._lifted, b); this._pool() }
     private _apply({part, by}: Shape, much: number) { const n = this.land.side, s = this.land.samples; for (let j = part[1], k = 0; j <= part[3]; j++) for (let i = part[0]; i <= part[2]; i++, k++) if (by[k]) s[(j * n + i) * 2] += by[k] / 256 * much }
     /** shapes that are being taken back: seen to go */
     private _backs: {o: Shape, k: number}[] = []
+    /** the sea's own level, where the land was moved: what lies lower is under it, what was raised is not */
+    private _tide(p: Rect) {
+        // (a river's own level stays)
+        const {level} = this.land.water!, n = this.state.n, h = this.land.samples, own = DataUtils.toHalfFloat(level)
+        for (let j = p[1]; j <= p[3]; j++) for (let i = p[0]; i <= p[2]; i++) { const k = j * n + i; if (h[k * 2] < level + 0.5) this.state.level(k, level); else if (this.state.highs[k] === own) this.state.level(k, -99) }
+        if (!resend(this._v.viewer.renderManager.webglRenderer, this.state.levels, p)) this.state.levels.needsUpdate = true
+        this._become(p, level)
+    }
+    /** what the ground was before it was moved, by tiles of 32 samples: what lies on it, how much is grown over */
+    private _was = new Map<number, {sand: Float32Array, cover: Float32Array}>()
+    /** by the sea the ground is what its height makes it: under and at the water sand, higher up grass. Where it lies as it did it is what it was */
+    private _become(p: Rect, level: number) {
+        const n = this.state.n, {samples: h, sand} = this.land, T = 32, W = Math.ceil(n / T)
+        for (let b = Math.floor(p[1] / T); b <= Math.floor(p[3] / T); b++) for (let a = Math.floor(p[0] / T); a <= Math.floor(p[2] / T); a++) {
+            const key = b * W + a
+            let t = this._was.get(key)
+            if (!t) {
+                this._was.set(key, t = {sand: new Float32Array(T * T), cover: new Float32Array(T * T)})
+                for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) { const k = Math.min(n - 1, b * T + j) * n + Math.min(n - 1, a * T + i); t.sand[j * T + i] = sand[k]; t.cover[j * T + i] = h[k * 2 + 1] }
+            }
+            for (let j = Math.max(p[1], b * T); j <= Math.min(p[3], b * T + T - 1); j++) for (let i = Math.max(p[0], a * T); i <= Math.min(p[2], a * T + T - 1); i++) {
+                const k = j * n + i, o = (j - b * T) * T + i - a * T, up = h[k * 2] - level, moved = Math.min(1, Math.abs(h[k * 2] - this._raw[k]) / 0.5)
+                if (moved < 0.02) { sand[k] = t.sand[o]; h[k * 2 + 1] = t.cover[o]; continue }
+                // (the line wanders, as no beach ends in one)
+                const line = 1.5 + 0.55 * Math.sin(i * 0.071 + 1.7 * Math.sin(j * 0.043)) + 0.3 * Math.sin(j * 0.19 + i * 0.05), want = (line - up) * 1.7
+                sand[k] = t.sand[o] + (Math.max(-9, Math.min(9, want)) - t.sand[o]) * moved
+                h[k * 2 + 1] = up > 0.4 ? t.cover[o] + (1 - t.cover[o]) * moved : t.cover[o]
+            }
+        }
+        if (!resend(this._v.viewer.renderManager.webglRenderer, this.ground.sand, p)) this.ground.sand.needsUpdate = true
+    }
     private _since = new WeakMap<object, number>()
     private _eased(b: object, dt: number) { const t = Math.min(1, (this._since.get(b) ?? 0) + dt / 0.38); this._since.set(b, t); return t >= 1 ? 1 : 1 - (1 - t) ** 3 }
     private _goBack(b: {o: Shape, k: number}, to: number) {
@@ -553,6 +617,7 @@ export class Field {
     /** One stroke of a brush goes on: from its last place to here. A stream is made when it is finished (`stroke`) */
     paint(tool: Brush, wide: number, x: number, z: number, /** it is held still there: once more */ again = false, /** of a rock: what kind */ like?: string) {
         const s = this._going
+        if (!s) { this._dry(); this._was.clear() }
         if (tool === 'rock') {
             const to: [number, number][] = s ? GroundState.dabs({tool, wide, at: [...this._last, x, z]}).slice(1) : [[x, z]]
             if (!s) this._going = {tool, wide, at: [], like}
@@ -584,7 +649,7 @@ export class Field {
     private _going: Stroke | null = null
     private _last: [number, number] = [0, 0]
     /** the brush is lifted: that stroke is kept */
-    lift() { if (this._going) this.strokes.push(this._going); this._going = null; this._stands(); this._v.viewer.renderManager.resetShadows() }
+    lift() { if (this._going) this.strokes.push(this._going); this._going = null; if (this._wasDry) { this._wasDry = false; this._pool() } this._stands(); this._v.viewer.renderManager.resetShadows() }
     /** a stream drawn to and fro over the same place: most of it would run over itself, so it is a pond as wide as what was drawn */
     private _zigzag({tool, at, wide}: Stroke): boolean {
         if (tool !== 'stream') return false
@@ -605,8 +670,11 @@ export class Field {
     }
     /** a whole stroke at once; whether it could be done */
     stroke(s: Stroke, fresh = true): boolean {
-        if (!this._do(s, fresh)) return false
-        this.strokes.push(s)
+        this._dry()
+        const did = this._do(s, fresh)
+        if (did) this.strokes.push(s)
+        if (this._wasDry) { this._wasDry = false; this._pool() }
+        if (!did) return false
         this._stands()
         this._v.viewer.renderManager.resetShadows()
         this._v.viewer.setDirty()
@@ -781,6 +849,7 @@ export class Field {
         if (this.crops?.triangles) { u.cropTime.value = now % 3600; u.cropTick.value = this._tick % 128; if (now - this._ripe > 15) { this._ripe = now; this.state.ripen(this._tick % 128) } this._v.viewer.setDirty() }
         const laid = this._now
         while (this._coming.length && this._coming[0].t < laid) { const o = this._coming.shift()!; this.laid(o.x, o.y, o.z, 'wall') }
+        if (this.pools.some) { UNDER.labTime.value = this._wet.waterTime.value = now % 3600; this.pools.step(dt); this._v.viewer.setDirty() }
         if (this._stones?.step(laid)) { this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
         if (this._walls?.step(laid)) { this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
         for (const r of [...this._rises]) {
@@ -798,6 +867,7 @@ export class Field {
         if (this._livePart) {
             const p = this._livePart
             this._livePart = null
+            if (this.land.water) this._tide(p)
             this.ground.update(p, true, this._v.viewer.renderManager.webglRenderer)
             this.grass.lowest = this.ground.lowest
             this.lifted(this._box(p))
@@ -805,6 +875,8 @@ export class Field {
             this.undergrowth?.lift(this._box(p), height)
             this._stones?.lift(this._box(p), height)
             this._walls?.lift(this._box(p), height)
+            // (the water goes by it a few times a second, and rises by itself in between; the sea finds new shores at once)
+            if (performance.now() - this._pooled > 140 && (this._dug.length || this.pools.at(this._box(p), this.land.like.size / 2))) this._pool()
             this._v.viewer.renderManager.resetShadows()
             this._v.viewer.setDirty()
         } else if (!this.shaping && !this._about && this.ground.rest()) this._v.viewer.setDirty()

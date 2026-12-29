@@ -1,4 +1,4 @@
-import {BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, Mesh, Object3D, type PhysicalMaterial, RGBAFormat, RGFormat, type WebGLRenderer} from 'threepipe'
+import {BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, Mesh, Object3D, type PhysicalMaterial, RedFormat, RGBAFormat, RGFormat, type WebGLRenderer} from 'threepipe'
 import type {Outline} from './border.js'
 import {Land} from './land.js'
 
@@ -13,7 +13,7 @@ export function resend(renderer: WebGLRenderer, t: DataTexture, [i0, j0, i1, j1]
     const gl = renderer.getContext() as WebGL2RenderingContext, half = t.type === HalfFloatType
     renderer.state.bindTexture(gl.TEXTURE_2D, on.__webglTexture as any)
     for (const [k, v] of [[gl.UNPACK_FLIP_Y_WEBGL, false], [gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false], [gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE], [gl.UNPACK_ALIGNMENT, half ? 2 : 1], [gl.UNPACK_ROW_LENGTH, t.image.width], [gl.UNPACK_SKIP_PIXELS, i0], [gl.UNPACK_SKIP_ROWS, j0]] as const) gl.pixelStorei(k, v)
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, i0, j0, i1 - i0 + 1, j1 - j0 + 1, t.format === RGFormat ? gl.RG : gl.RGBA, half ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, t.image.data as unknown as ArrayBufferView)
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, i0, j0, i1 - i0 + 1, j1 - j0 + 1, t.format === RGFormat ? gl.RG : t.format === RedFormat ? gl.RED : gl.RGBA, half ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, t.image.data as unknown as ArrayBufferView)
     for (const k of [gl.UNPACK_ROW_LENGTH, gl.UNPACK_SKIP_PIXELS, gl.UNPACK_SKIP_ROWS]) gl.pixelStorei(k, 0)
     return true
 }
@@ -108,7 +108,7 @@ export class GroundMesh {
             this._sandy[(j * n + i) * 2] = DataUtils.toHalfFloat(land.sand[j * n + i])
         }
         const part: [number, number, number, number] = [c(i0 - 1), c(j0 - 1), c(i1 + 1), c(j1 + 1)]
-        if (!live) this.sand.needsUpdate = true
+        if (!live || !heights && !resend(live, this.sand, part)) this.sand.needsUpdate = true
         if (!heights) return
         if (!live || !resend(live, this.map, part)) this.map.needsUpdate = true
         const t = 4 * F

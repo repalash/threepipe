@@ -108,6 +108,8 @@ export class GroundState {
     }
 
     /** water stands so high at a sample */
+    /** how high water stands at each sample, as half floats */
+    get highs() { return this._levels }
     level(k: number, high: number) { this._levels[k] = DataUtils.toHalfFloat(high); this.wet = true }
     /** A yard: trodden earth over a lot, a little worn at its edge. What was there, to be put back by `unyard` */
     yard(x: number, z: number, wide: number, deep: number): {rect: Rect, was: Uint8Array} {

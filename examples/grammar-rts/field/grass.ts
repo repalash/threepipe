@@ -123,7 +123,9 @@ const EARTH = /* glsl */`
     float rocky = off ? 0.0 : landRocky(p, rise, landAt(p).x);
     float grown = off ? 1.0 : landGrown(p, rise) * (1.0 - worn) * (1.0 - bed) * (1.0 - rocky), metres = landGreens(p, state, borderMetres(p));
     // (sand lies on the level: a step's face stays earth)
-    float sandy = off ? 0.0 : (1.0 - borderGrass(p, metres, fwidth(metres) * 1.5)) * (1.0 - smoothstep(0.9, 1.3, length(rise)));
+    float laid = off ? 0.0 : 1.0 - borderGrass(p, metres, fwidth(metres) * 1.5), sandy = laid * (1.0 - smoothstep(0.9, 1.3, length(rise)));
+    // (nor does grass cling to it there)
+    grown *= 1.0 - laid * smoothstep(0.5, 0.9, length(rise));
     sandy *= 1.0 - bed;
     // a field: tilled in rows; under what stands there little light; stubble leaves its straw about
     vec4 crop = off ? vec4(0.0) : cropAt(p);
