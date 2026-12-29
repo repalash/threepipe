@@ -304,7 +304,7 @@ It did not change the time of a frame at the distance of a portrait (15 ms for `
 - Beard: more than half of its strands are white in the data. They did not show, as the beard shared the settings of the hair of the head, which lies in its own shadow. It has its own mesh and settings now.
 - Hair of the head is 1.35 times as wide, and covers the skin at the sides.
 - Corner of the eye: the bump lay behind the skin of the new heads, and in front of a deep hole in the old one. `eyeCorner()` measures the valley between the lids, and the tissue fills it.
-- Nostrils: dark now.
+- Nostrils: close to the original, with a faint red edge left.
 - The person of `character-plugin` was saved again.
 
 Still open: the red inside of the ear. Making the ear thinner for the light did nothing: it is light that goes from skin to skin inside of it, which nothing here follows. Relief that is finer than the maps.
