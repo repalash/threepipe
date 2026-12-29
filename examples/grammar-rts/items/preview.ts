@@ -9,11 +9,12 @@ import {POND_AT, SAND_AT} from '../field/land.js'
 import type {Item, Table} from './table.js'
 import {berry, boulder, bushOf, fenceOf, flagOf, pavingOf, rock, rocksOf, treeOf} from './general.js'
 import {glow, gold} from './hall.js'
-import {olderPiece, pageViewer} from './older.js'
+import {homesBy, olderPiece, pageViewer} from './older.js'
+import {PLOT} from './own-home.js'
 import {speciesLook, speciesOf} from './species.js'
 import {homeOf, homePiece, ofHomes} from './homes.js'
 import {grammarEngine, layout, type PlotLike} from './plot.js'
-import {GROVE, type House, timberBuilding, townPart} from './town.js'
+import {newHouse, GROVE, type House, timberBuilding, townPart} from './town.js'
 
 // An item to look at, standing in the field: what is built shows as the field itself, from as near as it needs; what is
 // still the cottage scene's is taken from there. Small things are shown larger, and say so.
@@ -107,14 +108,14 @@ export function plotLike(t: Table, id: string): PlotLike {
 }
 export const plotPieces = async(t: Table, id: string) => { const l = plotLike(t, id); return layout(await grammarEngine(), l.wide, l.deep, l.seed, l.attrs) }
 /** plot: its pieces, as its grammar lays them out, each an item of its own */
-async function plotOf(t: Table, id: string): Promise<Object3D> {
+async function plotOf(t: Table, id: string, /** its house is nobody else's: it is in it at once */ alone = false): Promise<Object3D> {
     const o = new Object3D(), ready = new Map<string, Object3D>(), wood = (await sceneMaterial('Fence wood') ?? WOOD()) as PhysicalMaterial
     const other = async(item: string) => { let one = ready.get(item); if (!one) ready.set(item, one = (await preview(t.get(item), t)).object ?? new Object3D()); return one.clone() }
     const bushes = ['round-bush', 'flowering-bush', 'tall-bush']
     let k = 0
     const houses: Promise<unknown>[] = []
     // (its house takes longest, for its photos: the plot is there before it, and says when it has come)
-    const coming = () => { const h = new Object3D(); houses.push(timberBuilding(t, t.choice(id, 'house') as House, id).then(it => { h.userData.shares = {it, whole: true}; hold(h) })); return h }
+    const coming = () => { const h = new Object3D(); houses.push(alone ? newHouse(t, t.choice(id, 'house') as House).then(it => { h.add(it) }) : timberBuilding(t, t.choice(id, 'house') as House, id).then(it => { h.userData.shares = {it, whole: true}; hold(h) })); return h }
     for (const p of await plotPieces(t, id)) {
         k++
         const long = p.deep > p.wide
@@ -137,6 +138,7 @@ async function plotOf(t: Table, id: string): Promise<Object3D> {
 }
 /** when a plot has its house (`preview` with `soon` does not wait for it) */
 export const whole = new WeakMap<Object3D, Promise<unknown>>()
+homesBy(async t => { const o = await plotOf(t, PLOT, true); await whole.get(o); return o })
 const MADE: Record<string, (t: Table) => Shown | Promise<Shown>> = {
     'building-base': async t => ({object: await townPart('base', t), far: 40}),
     'building-wall': async t => ({object: await townPart('wall', t), far: 40}),

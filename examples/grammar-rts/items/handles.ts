@@ -211,6 +211,8 @@ export class Handles {
         addEventListener('resize', () => requestAnimationFrame(() => this._project(true)))
     }
 
+    /** the numbers it works on from now on: another table (a home that stands on the land has its own) */
+    use(t: Table) { this._table = t; this._of = '' }
     /** blocks stand there now */
     get shown() { return !!this._blocks }
     /** blocks stand in for the thing: it need not be built while it is pulled */

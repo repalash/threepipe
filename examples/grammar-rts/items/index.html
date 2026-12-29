@@ -445,7 +445,8 @@
         .bare #show { display: block; }
         /* the game by itself: nothing of the table round it */
         body.played #show { display: none; }
-        .bare :is(#panels, #bar, #deck, #grips, #tags, #lines) { display: none; }
+        .bare :is(#panels, #bar, #deck, #tags, #lines) { display: none; }
+        .bare:not(.sandbox) #grips { display: none; }
         .bare { --inset: 0px; }
         /* the game has its own panels at the foot: the words go under the bar */
         body.gaming #deck { top: calc(var(--edge) + 58px + env(safe-area-inset-top)); bottom: auto; padding: 8px 14px; border-radius: 14px; }

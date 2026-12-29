@@ -52,16 +52,18 @@ export class Edit {
 
     // ── buildings
     /** where one would stand about a place; `but`: as if that one were not there */
-    fit(type: BuildingType, x: number, z: number, rot = 0, owner = 0, but?: Building, strict = false): Fit {
-        const w = this._w, h = this._half, [a, b] = w.footprint(type, rot), clamp = (v: number, n: number) => Math.min(w.map.w - 1 - n, Math.max(1, Math.round((v + h) / TILE - n / 2))), tx = clamp(x, a), tz = clamp(z, b)
+    fit(type: BuildingType, x: number, z: number, rot = 0, owner = 0, but?: Building, strict = false, /** its squares, were it not turned (none: its kind's, or as large as that one is) */ own?: [number, number]): Fit {
+        const w = this._w, h = this._half, size = own ?? (but && this._sized(but)), [a, b] = size ? rot % 2 ? [size[1], size[0]] : size : w.footprint(type, rot), clamp = (v: number, n: number) => Math.min(w.map.w - 1 - n, Math.max(1, Math.round((v + h) / TILE - n / 2))), tx = clamp(x, a), tz = clamp(z, b)
         const was = but ? this._tiles(but).map(k => [k, w.occupied[k]] as const) : []
         for (const [k, id] of was) if (id === but!.id) w.occupied[k] = 0
-        const can = this._bare(this._square(tx, tz, a, b), () => w.canPlace(owner, type, tx, tz, rot, true), strict)
+        const can = this._bare(this._square(tx, tz, a, b), () => w.canPlace(owner, type, tx, tz, rot, true, [a, b]), strict)
         for (const [k, id] of was) w.occupied[k] = id
         let no = can.ok ? null : can.reason ?? 'Not here'
         for (let j = tz; j < tz + b && !no; j++) for (let i = tx; i < tx + a && !no; i++) if (this._play.shut?.((i + 0.5) * TILE - h, (j + 0.5) * TILE - h)) no = 'It is too steep or wet here'
         return {x: (tx + a / 2) * TILE - h, z: (tz + b / 2) * TILE - h, wide: a * TILE, deep: b * TILE, no}
     }
+    /** one that has a size of its own: its squares, were it not turned */
+    private _sized(b: Building): [number, number] | undefined { return b.look?.Home ? b.rot % 2 ? [b.h, b.w] : [b.w, b.h] : undefined }
     private _square(tx: number, tz: number, a: number, b: number) { return Array.from({length: a * b}, (_, k) => (tz + Math.floor(k / a)) * this._w.map.w + tx + k % a) }
     /** as if no tree or stone stood on those squares (they give way) */
     private _bare<T>(tiles: number[], f: () => T, strict = false): T {
@@ -79,7 +81,7 @@ export class Edit {
     }
     private _tiles(b: Building) { return b.cells ?? Array.from({length: b.w * b.h}, (_, k) => (b.tz + Math.floor(k / b.w)) * this._w.map.w + b.tx + k % b.w) }
     private _put(type: BuildingType, f: Fit, rot: number, owner: number, like?: Building): Building {
-        const b = this._w.placeBuilding(owner, type, Math.round((f.x + this._half - f.wide / 2) / TILE), Math.round((f.z + this._half - f.deep / 2) / TILE), rot, true, undefined, undefined, undefined, true)!
+        const b = this._w.placeBuilding(owner, type, Math.round((f.x + this._half - f.wide / 2) / TILE), Math.round((f.z + this._half - f.deep / 2) / TILE), rot, true, [Math.round(f.wide / TILE), Math.round(f.deep / TILE)], undefined, undefined, true)!
         // (the same one in another place: as old, as whole, as far along)
         if (like) { const {level, seed, look, food, ripen, done, progress, builtAt, stone} = like; Object.assign(b, {level, seed, look: look && {...look}, food, ripen, done, progress, builtAt, stone, hp: Math.min(b.maxHp, like.hp / like.maxHp * b.maxHp)}) }
         return b
@@ -88,11 +90,12 @@ export class Edit {
     private _again(b: Building) { this._w.insertBuilding(b) }
     private _came(b: Building): Step { return {back: () => this._w.takeAway(b), on: () => this._again(b)} }
     private _went(b: Building): Step { return {back: () => this._again(b), on: () => this._w.takeAway(b)} }
-    build(type: BuildingType, x: number, z: number, rot = 0, owner = 0, seed?: number): number | string {
-        const f = this.fit(type, x, z, rot, owner)
+    build(type: BuildingType, x: number, z: number, rot = 0, owner = 0, seed?: number, /** its own numbers, and its squares */ own?: {look: Record<string, number>, size: [number, number]}): number | string {
+        const f = this.fit(type, x, z, rot, owner, undefined, false, own?.size)
         if (f.no) return f.no
         const gone = this._clear(f), b = this._put(type, f, rot, owner)
         if (seed !== undefined) b.seed = seed
+        if (own) b.look = {...own.look}
         this._did(all([gone, this._came(b)]))
         return b.id
     }
@@ -117,6 +120,18 @@ export class Edit {
         Object.assign(n, {builtAt: b.builtAt, seed: b.seed, level: b.level, hp: b.hp, queue: b.queue, garrison: b.garrison})
         this._nature.stand(key, to)
         this._did(all([this._went(b), gone, {back: () => this._play.restand(f.lot, was), on: () => this._play.restand(was, f.lot)}, this._came(n), {back: () => this._nature.stand(key, place), on: () => this._nature.stand(key, to)}]))
+        return n.id
+    }
+
+    /** the same one with other numbers, perhaps of another size, about the same middle: its number now, or what is in the way */
+    reshape(id: number, look: Record<string, number>, size: [number, number]): number | string {
+        const b = this._w.buildings.get(id), h = this._half
+        if (!b) return 'It is not there'
+        const f = this.fit(b.type, b.x - h, b.z - h, b.rot, b.owner, b, false, size)
+        if (f.no) return f.no
+        this._w.takeAway(b)
+        const gone = this._clear(f), n = this._put(b.type, f, b.rot, b.owner, {...b, look})
+        this._did(all([this._went(b), gone, this._came(n)]))
         return n.id
     }
 
@@ -162,7 +177,7 @@ export class Edit {
         const b = t.it
         // (the nearest place that is free, all round it)
         for (let far = Math.max(b.w, b.h) * TILE; far < 60; far += TILE) for (let k = 0; k < 16; k++) {
-            const x = b.x - h + Math.cos(k * Math.PI / 8) * far, z = b.z - h + Math.sin(k * Math.PI / 8) * far, f = this.fit(b.type, x, z, b.rot, b.owner, undefined, true)
+            const x = b.x - h + Math.cos(k * Math.PI / 8) * far, z = b.z - h + Math.sin(k * Math.PI / 8) * far, f = this.fit(b.type, x, z, b.rot, b.owner, undefined, true, this._sized(b))
             if (f.no) continue
             const n = this._put(b.type, f, b.rot, b.owner, {...b, seed: (b.seed * 16807 + 11) % 1e6 | 0})
             this._did(this._came(n))

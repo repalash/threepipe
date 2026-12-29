@@ -1,4 +1,4 @@
-import {type ICamera, Mesh, Object3D, type PerspectiveCamera, Ray, SphereGeometry, type ThreeViewer, TorusGeometry, UnlitMaterial, Vector3} from 'threepipe'
+import {Box3, type ICamera, Mesh, Object3D, type PerspectiveCamera, Ray, SphereGeometry, type ThreeViewer, TorusGeometry, UnlitMaterial, Vector3} from 'threepipe'
 import type {MapControls} from '../board/map-controls.js'
 import type {Field} from '../field/field.js'
 import type {Brush, Stroke, Tool} from '../field/state.js'
@@ -14,6 +14,10 @@ import {Shaper, SHAPINGS} from './shaper.js'
 import type {Shaping} from '../field/sculpt.js'
 import {children} from './keep-dom.js'
 import type {Table} from './table.js'
+import {Handles} from './handles.js'
+import {homeSize, homeTable, HOUSE, isHome, lookOf, PLOT} from './own-home.js'
+import {layoutNow} from './plot.js'
+import {plotLike} from './preview.js'
 
 // The sandbox: time stands, and all there is can be taken in hand. What one points at is picked up and set down elsewhere; a ring
 // lies about it, with a knob on it to turn it by; over it are the few things to do with it, beside it what it is like. Below lies
@@ -54,7 +58,7 @@ const DRAWN: Tool[] = ['stream', 'pond', 'terrace']
 const LANDS = '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M3 6l6-2.500 6 2.500 6-2.500v14.500L15 20.500 9 18l-6 2.500z"/><path d="M9 3.500V18M15 6v14.500"/></svg>'
 const picture = (id: string) => new URL(`pictures/${id}.jpg`, import.meta.url).href
 /** `looks`: kinds of trees, or ways a stone lies (formations.ts); more than one are mixed */
-type Adds = {type: BuildingType} | {kind: Kind} | {grows: Gives, looks: string[]}
+type Adds = {type: BuildingType, /** the detailed home, with numbers of its own */ home?: true} | {kind: Kind} | {grows: Gives, looks: string[]}
 /** the next plant, as it hangs there and as it will stand */
 interface Next {look: string, shape: number, size: number, turn: number}
 /** what grows and lies there, and a small drawing of each */
@@ -125,6 +129,8 @@ export class Sandbox {
         this._marks.add(new Mesh(new TorusGeometry(1, 0.045, 6, 64).rotateX(Math.PI / 2), yellow), new Mesh(new SphereGeometry(0.42, 20, 14), new UnlitMaterial({color: '#e4632d'}) as any))
         for (const m of this._marks.children) { m.castShadow = false; m.userData.__keepShadowDef = true; m.userData.userSelectable = false }
         this._marks.visible = false
+        this._grips = this._held()
+        this._rollHome()
         this._brush = new BrushMark(() => _d.field.land, (x, y, z) => 2 * _d.camera.getWorldPosition(new Vector3()).distanceTo(new Vector3(x, y, z)) * Math.tan((_d.camera as unknown as PerspectiveCamera).fov * Math.PI / 360) / Math.max(1, _d.canvas.clientHeight))
         this._shaper = new Shaper({canvas: _d.canvas, camera: _d.camera, field: _d.field, far: () => _d.controls.distance, over: _d.over, stir: () => { _d.viewer.setDirty() }})
         _d.game.root.add(this._marks, this._brush.root, this._shaper.pen.root)
@@ -166,6 +172,7 @@ export class Sandbox {
         this._d.turned(false)
         this._d.game.town.whole = false
         this._brush.hide()
+        this._grip(null)
         this._shaper.stop()
         this._d.field.settle()
     }
@@ -270,6 +277,7 @@ export class Sandbox {
         this._goes = [x, z]
         if (at.t.sort === 'building') {
             const b = at.t.it, first = this._edit.first(b), rot = this._rot(at)!, f = first ? this._edit.firstFit(b, first.key, x, z, rot * -Math.PI / 2) : this._edit.fit(b.type, x, z, rot, b.owner, b)
+            this._d.game.town.own = isHome(b.look) ? b.look! : null
             this._d.game.site(b.type, f, rot)
             this._marks.visible = false
         } else {
@@ -394,11 +402,17 @@ export class Sandbox {
     }
     private get _quarters() { return Math.round(this._spun / 0.8) }
     private _quarter() { if (this._adds) { if ('type' in this._adds) this._turn = (this._turn + 1) % 4; else if (this._next) this._next.turn += Math.PI / 4; else this._angle0 += Math.PI / 4; if (this._on) this._hover(this._on); return } const at = this._picked === null ? null : this._place(this._picked); if (!at) return; const was = this._angle(at); this._spin(at, at.turn - Math.PI / 2); if (was) { this._edit.changed(was, this._angle(this._place(this._picked!)!)!); this._ordered({ground: false}) } }
+    /** the next home's numbers: another garden and other timbers each time */
+    private _home: Record<string, number> = {Home: 1}
+    private _rollHome() { const t = this._d.table, any = (id: string) => { const q = t.get(id).settings!.seed as {min: number, max: number}; return q.min + Math.floor(Math.random() * (q.max - q.min + 1)) }; this._home = {Home: 1, seed: any(PLOT), 'h.seed': any(HOUSE)} }
+    private get _ownNow() { const a = this._adds; return a && 'type' in a && a.home ? {look: this._home, size: homeSize(this._d.table, this._home)} : undefined }
     private _hand(type: BuildingType | null, x = 0, z = 0) {
         const {game} = this._d
         if (!type) { game.site(null); game.hanging.hold(null); return }
         game.town.colour = game.play.colourOf(this._owner)
-        game.site(type, this._edit.fit(type, x, z, this._turn, this._owner), this._turn)
+        const own = this._ownNow
+        game.town.own = own?.look ?? null
+        game.site(type, this._edit.fit(type, x, z, this._turn, this._owner, undefined, false, own?.size), this._turn)
     }
     /** trees and the like are painted, not put down one by one */
     private get _paints() { return !!this._adds && 'grows' in this._adds && this._spread >= 2 }
@@ -452,8 +466,10 @@ export class Sandbox {
     private _add(x: number, z: number) {
         const a = this._adds!, {game} = this._d
         let r: number | string
-        if ('type' in a) r = this._edit.build(a.type, x, z, this._turn, this._owner, game.town.seed)
-        else if ('kind' in a) r = this._edit.person(a.kind, x, z, this._owner, this._angle0)
+        if ('type' in a) {
+            r = this._edit.build(a.type, x, z, this._turn, this._owner, game.town.seed, this._ownNow)
+            if (a.home && typeof r === 'number') this._rollHome()
+        } else if ('kind' in a) r = this._edit.person(a.kind, x, z, this._owner, this._angle0)
         else { const n = this._next ?? this._roll()!; r = this._edit.room(x, z, 1.2) ?? this._edit.grow(a.grows, x, z, n.shape, n.look ? n.look + '.' + n.shape : undefined, n.size, n.turn); if (typeof r === 'number') this._next = null }
         this._did(r)
         // (the next one hangs there once the pointer goes on)
@@ -528,6 +544,55 @@ export class Sandbox {
         this._d.game.ground()
     }
 
+    // ── a home's grips: those of its own page (handles.ts), on the home where it stands
+    private _grips: Handles
+    private _gripped: {id: number, own: Table, at: Object3D, /** it has other numbers now and is still being made: blocks stand there */ waits: boolean} | null = null
+    private _held() {
+        const d = this._d
+        return new Handles(d.viewer, d.camera, d.canvas, d.table, {
+            begin: () => { /* each pull is one step */ }, live: () => { /* blocks follow it */ },
+            put: (of, key, v) => { this._gripped!.own.get(of).settings![key].value = v as never },
+            pieces: id => layoutNow(plotLike(this._gripped?.own ?? d.table, id)),
+            done: changed => { if (changed) this._pulled() },
+            frame: () => { const o = this._root.getBoundingClientRect(), f = this._root.querySelector('.s-foot')?.getBoundingClientRect(); return {left: 0, right: o.width, top: 64, bottom: f ? f.top - o.top : o.height} },
+        }, d.over)
+    }
+    /** let go: it is built so, or, where there is no room for that, as it was */
+    private _pulled() {
+        const g = this._gripped!, look = lookOf(this._d.table, g.own), was = this._edit.thing(g.id), seeds = was?.sort === 'building' ? was.it.look : null
+        const r = this._edit.reshape(g.id, {...look, ...seeds?.seed === undefined ? {} : {seed: look.seed ?? seeds.seed}}, homeSize(this._d.table, look))
+        if (typeof r === 'string') { this._say(r); this._gripped = null; return }
+        this._ordered({ground: false})
+        this._picked = r
+        this._d.game.town.stays(r)
+        Object.assign(g, {id: r, waits: true})
+        this._stirred()
+        this._draw()
+    }
+    private _otherHome(id: number) {
+        const t = this._edit.thing(id)
+        if (t?.sort !== 'building') return
+        this._rollHome()
+        const look = {...t.it.look, ...this._home}, r = this._edit.reshape(id, look, homeSize(this._d.table, look))
+        if (typeof r === 'number') { this._ordered({ground: false}); this._picked = r; this._d.game.town.stays(r) }
+    }
+    /** each frame: they are on what is picked, if it is a home; and its blocks stay until it is built */
+    private _grip(at: ReturnType<Sandbox['_place']>) {
+        const {game, table} = this._d, b = at?.t.sort === 'building' && isHome(at.t.it.look) && !this._goes ? at.t.it : null, g = this._gripped
+        if (!b) { if (!g) return; this._gripped = null; this._grips.show(null) } else if (!g || g.id !== b.id) {
+            const o = new Object3D(), seen = new Object3D(), own = homeTable(table, b.look!), [w, d] = b.rot % 2 ? [b.h, b.w] : [b.w, b.h]
+            seen.userData.seen = new Box3(new Vector3(-w, 0, -d), new Vector3(w, 7, d))
+            o.add(seen)
+            o.position.set(at!.x, this._high(at!.x, at!.z), at!.z)
+            o.rotation.y = -b.rot * Math.PI / 2
+            this._gripped = {id: b.id, own, at: o, waits: false}
+            this._grips.use(own)
+            this._grips.show(own.get(PLOT), o)
+        } else if (g.waits) { const h = game.play.state.houses.find(q => q.id === b.id) ?? game.play.state.theirs.find(q => q.id === b.id); if (h && game.town.has(h)) { g.waits = false; this._grips.show(g.own.get(PLOT), g.at) } }
+        const hide = this._gripped && this._grips.shown ? this._gripped.id : null
+        if (game.town.without !== hide) { game.town.without = hide; game.town.changed(); this._stirred() }
+    }
+
     // ── what is seen
     private _knob(at: {x: number, z: number, wide: number, turn: number}) { const x = at.x + Math.sin(at.turn) * at.wide, z = at.z + Math.cos(at.turn) * at.wide; return {x, y: this._high(x, z) + 0.45, z} }
     private _ring(x: number, z: number, wide: number, turn: number) {
@@ -557,7 +622,8 @@ export class Sandbox {
         this._shaper.step(dt)
         if (this._brush.step(dt)) this._d.viewer.setDirty()
         const at = this._picked === null || this._adds || this._tool ? null : this._place(this._picked)
-        if (!this._goes && !this._adds) { if (at) this._ring(at.x, at.z, at.wide, at.turn); else this._marks.visible = false }
+        this._grip(at)
+        if (!this._goes && !this._adds) { if (at && !this._gripped) this._ring(at.x, at.z, at.wide, at.turn); else this._marks.visible = false }
         this._tips.hidden = !at || !!this._goes
         if (at) { const [x, y] = this._dot(at.x, this._high(at.x, at.z) + at.up, at.z), r = this._root.getBoundingClientRect(); this._tips.style.transform = `translate(${Math.round(Math.min(r.width - 110, Math.max(110, x - r.left)))}px, ${Math.round(Math.max(120, y - r.top))}px) translate(-50%, -100%)` }
     }
@@ -640,13 +706,13 @@ export class Sandbox {
         const at = this._picked === null ? null : this._place(this._picked), side = make('div', 's-side')
         this._tips.replaceChildren()
         if (at && !this._adds && !this._tool) {
-            const t = at.t, id = this._picked!, name = t.sort === 'building' ? title(ITEM_OF[t.it.type]) : t.sort === 'person' ? title(play.kindOf(t.it.type)) : {tree: 'Tree', berry: 'Berry bush', stone: 'Stone', ore: 'Ore', deer: 'Deer'}[t.it.type as Gives]
-            this._tips.append(make('div', 's-row', this._button('box', 'Copy', () => this._copy(), false, 'Another one like it (D)'), ...t.sort === 'building' && !this._edit.first(t.it) ? [this._button('reseed', 'Other', () => this._step(() => this._edit.another(id)), false, 'Another one of its kind')] : [], this._button('delete', 'Remove', () => this._remove(), false, 'Take it away (Delete)')))
+            const t = at.t, id = this._picked!, home = t.sort === 'building' && isHome(t.it.look), name = home ? 'Cottage' : t.sort === 'building' ? title(ITEM_OF[t.it.type]) : t.sort === 'person' ? title(play.kindOf(t.it.type)) : {tree: 'Tree', berry: 'Berry bush', stone: 'Stone', ore: 'Ore', deer: 'Deer'}[t.it.type as Gives]
+            this._tips.append(make('div', 's-row', this._button('box', 'Copy', () => this._copy(), false, 'Another one like it (D)'), ...t.sort === 'building' && !this._edit.first(t.it) ? [this._button('reseed', 'Other', () => { if (home) this._otherHome(id); else this._step(() => this._edit.another(id)) }, false, 'Another one of its kind')] : [], this._button('delete', 'Remove', () => this._remove(), false, 'Take it away (Delete)')))
             // beside it: what it is like
             const first = t.sort === 'building' && !!this._edit.first(t.it), own = t.sort === 'nature' ? null : t.it, looks = t.sort === 'building' ? {...play.world.grammarParams(t.it)} : {}
             this._card.replaceChildren(make('h3', '', name),
                 ...own && !first && sides.length > 1 ? [this._choose('Whose', own.owner, sides, v => this._step(() => this._edit.whose(id, v)))] : [],
-                ...t.sort === 'building' && !first ? [
+                ...t.sort === 'building' && !first && !home ? [
                     this._choose('Age', Math.round(looks.Age), [[0, 'Timber'], [1, 'Tile'], [2, 'Glass'], [3, 'Tower']], v => this._step(() => this._edit.look(id, 'Age', v))),
                     this._choose('People', Math.round(looks.Culture), [[0, 'Lowland'], [1, 'Northern'], [2, 'Southern']], v => this._step(() => this._edit.look(id, 'Culture', v))),
                     ...'Level' in looks && !['wall', 'gate', 'farm'].includes(t.it.type) ? [this._slide('Built up', looks.Level, 0, 3, 1, v => this._step(() => this._edit.look(id, 'Level', v)))] : [],
@@ -668,7 +734,7 @@ export class Sandbox {
         }, now.includes(id))
         const whose = sides.length > 1 ? [this._choose('For', this._owner, sides, v => { this._owner = v })] : [], [hour, season] = d.time.get(), s = play.state.stock
         const body: Record<Tab, () => Node[]> = {
-            build: () => [...whose, ...BUILT.map(t => add({type: t}, ITEM_OF[t], title(ITEM_OF[t])))],
+            build: () => [...whose, add({type: 'house', home: true}, PLOT, 'Cottage'), ...BUILT.map(t => add({type: t}, ITEM_OF[t], title(ITEM_OF[t])))],
             nature: () => [
                 ...paints || clears ? [this._slide('Brush', this._broad, 2, 20, 0.5, v => { this._broad = v }, n => n + ' m')] : [this._slide('Brush', this._spread, 0, 30, 1, v => { this._spread = v; this._next = null; this._hand(null); this._brush.hide() }, n => n < 2 ? 'one' : n + ' m', () => { this._draw() }),
                     ...this._spread >= 2 ? [this._slide('Thick', this._thick, 0, 1, 0.05, v => { this._thick = v }, n => Math.round(n * 100) + '%')] : []],

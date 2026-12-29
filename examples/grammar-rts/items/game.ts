@@ -13,6 +13,8 @@ import {Land as Fine} from '../field/land.js'
 import {Ground} from '../sim/map.js'
 import {type AiLevel, type Box, faceRot} from '../sim/world.js'
 import {Buildings, NOT_HERE} from './buildings.js'
+import {homeTable, isHome, PLOT} from './own-home.js'
+import {layoutNow} from './plot.js'
 import {Fight} from './fight.js'
 import {Fog} from './fog.js'
 import {Hanging, type Hung} from './hanging.js'
@@ -25,7 +27,7 @@ import {hallFloor} from './hall.js'
 import {village, type Village} from './village.js'
 import {inColour, pageViewer} from './older.js'
 import type {Piece} from './plot.js'
-import {hold, plotPieces, preview, whole} from './preview.js'
+import {plotLike, hold, plotPieces, preview, whole} from './preview.js'
 import {sketches, sketchesNow, sketchOf, team} from './sketch.js'
 import {meets} from './pick.js'
 import type {Item, Table} from './table.js'
@@ -497,6 +499,11 @@ export class Game {
             for (const [k, by] of l.by) { const [x, z] = k.split(',').map(Number), c = land.at(...land.middle(x, z)); if (c) cells.push({x, z, height: c.height - by}) }
         }
         if (cells.length) { this._field.change(cells.splice(0)); for (const b of bare) this._told(b) }
+        // (those that stand there now lie as level as they were put)
+        if (bare.length) for (const b of w.buildings.values()) {
+            const x = b.x - half, z = b.z - half
+            if (bare.some(([x0, z0, x1, z1]) => x + b.w > x0 && x - b.w < x1 && z + b.h > z0 && z - b.h < z1)) for (let j = b.tz; j <= b.tz + b.h; j++) for (let i = b.tx; i <= b.tx + b.w; i++) m.heights[j * (m.w + 1) + i] = b.y
+        }
         for (const h of built) if (!this._lots.get(h.id) || this._lots.get(h.id)!.due) {
             const lot = this._lots.get(h.id) ?? {by: new Map<string, number>(), box: [h.x - h.wide / 2 - 9, h.z - h.deep / 2 - 9, h.x + h.wide / 2 + 9, h.z + h.deep / 2 + 9] as [number, number, number, number], due: false}
             lot.due = false
@@ -516,9 +523,15 @@ export class Game {
     /** no grass where something stands; and the first things of the place are gone where one has built */
     private _clear() {
         const built = [...this.play.state.houses, ...this.play.state.theirs].filter(h => h.looks), inside = (x: number, z: number) => built.some(h => Math.abs(x - h.x) < h.wide / 2 && Math.abs(z - h.z) < h.deep / 2)
-        this._field.clear([...this._clears, ...built.map(h => { const f = this.town.foot(h) ?? h; return {of: box(f.x, f.z, f.wide, f.deep), about: [f.x, f.z, Math.hypot(f.wide, f.deep) / 2] as [number, number, number]} })])
-        this._field.yards(built.filter(h => h.type !== 'wall' && this.town.foot(h)?.yard).map(h => [h.x, h.z, h.wide - 0.3, h.deep - 0.3]))
+        // (a home of its own is clear where its house, its path, its beds and its wood are; the rest is garden)
+        this._field.clear([...this._clears, ...built.flatMap(h => isHome(h.looks) ? this._floors(h) : [this.town.foot(h) ?? h]).map(f => ({of: box(f.x, f.z, f.wide, f.deep), about: [f.x, f.z, Math.hypot(f.wide, f.deep) / 2] as [number, number, number]}))])
+        this._field.yards(built.filter(h => h.type !== 'wall' && !isHome(h.looks) && this.town.foot(h)?.yard).map(h => [h.x, h.z, h.wide - 0.3, h.deep - 0.3]))
         for (const [id, all] of this._things) if (this._yields(id)) all.children.forEach((c, k) => { const p = this.places(id)[k]; c.visible = !p || !inside(p[0], p[1]) })
+    }
+    /** where nothing grows on a home's plot, on the land */
+    private _floors(h: House): {x: number, z: number, wide: number, deep: number}[] {
+        const a = -h.rot * Math.PI / 2, c = Math.round(Math.cos(a)), n = Math.round(Math.sin(a)), across = h.rot % 2 === 1
+        return layoutNow(plotLike(homeTable(this._table, h.looks!), PLOT)).filter(p => ['House', 'Path', 'Bed', 'Wood pile', 'Barrels'].includes(p.name)).map(p => { const less = p.name === 'House' ? 1 : p.name === 'Path' ? -0.15 : 0.25; return {x: h.x + c * p.x + n * p.z, z: h.z - n * p.x + c * p.z, wide: (across ? p.deep : p.wide) - less, deep: (across ? p.wide : p.deep) - less} })
     }
     /** where light falls out of windows in the evening: of what was built, and of the first things */
     lamps(): [number, number, number, number][] {

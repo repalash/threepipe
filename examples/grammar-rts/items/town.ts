@@ -24,6 +24,8 @@ function build(t: Table, id: House, on = ''): Promise<Object3D> {
     }
     return o
 }
+/** one built for whoever asks, and theirs */
+export const newHouse = (t: Table, id: House): Promise<Object3D> => { const like = {...houseLike(t, id), player: t.colour('coat-fabric', 'player')}; return like.family === 'hall' ? hall(like).then(h => h.whole) : house(like) }
 /** `on`: which plot it is for (each has one of its own; none: by itself) */
 export const timberBuilding = (t: Table, id: House, on = '') => build(t, id, on)
 let parts: {key: string, of: Partial<Record<HallPart, Object3D>>} | undefined

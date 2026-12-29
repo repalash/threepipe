@@ -1,4 +1,4 @@
-import {Box3, BoxGeometry, BufferAttribute, BufferGeometry, type Camera, InstancedMesh, type Material, Matrix4, Mesh, Object3D, PhysicalMaterial, PlaneGeometry, Quaternion, type Ray, UnlitMaterial, Vector3} from 'threepipe'
+import {type BatchedMesh, Box3, BoxGeometry, BufferAttribute, BufferGeometry, type Camera, InstancedMesh, type Material, Matrix4, Mesh, Object3D, PhysicalMaterial, PlaneGeometry, Quaternion, type Ray, UnlitMaterial, Vector3} from 'threepipe'
 import type {BuildingType} from '../sim/defs.js'
 import {Held} from '../motion/hand.js'
 import {Marks} from '../motion/marks.js'
@@ -47,6 +47,28 @@ function bare(o: Object3D): boolean {
     return yard && !lawn
 }
 /** a building taken into its pieces */
+/** what a batch draws, piece by piece: each by itself, and where it is (the building kit puts all of a material into one) */
+function unbatched(m: BatchedMesh): [BufferGeometry, Matrix4][] {
+    const {_drawInfo: all, _drawRanges: ranges} = m as unknown as {_drawInfo: {visible: boolean, active: boolean, geometryIndex: number}[], _drawRanges: {start: number, count: number}[]}, from = m.geometry, own = new Map<number, BufferGeometry>()
+    return all.flatMap((d, k) => {
+        if (!d.visible || !d.active) return []
+        let g = own.get(d.geometryIndex)
+        if (!g) {
+            const {start, count} = ranges[d.geometryIndex], at = new Map<number, number>(), index = new Array<number>(count)
+            for (let i = 0; i < count; i++) { const p = from.index ? from.index.getX(start + i) : start + i; let n = at.get(p); if (n === undefined) at.set(p, n = at.size); index[i] = n }
+            own.set(d.geometryIndex, g = new BufferGeometry())
+            for (const [name, a] of Object.entries(from.attributes) as [string, BufferAttribute][]) {
+                if (name === 'tangent') continue
+                const to = new Float32Array(at.size * a.itemSize)
+                for (const [p, n] of at) for (let c = 0; c < a.itemSize; c++) to[n * a.itemSize + c] = a.getComponent(p, c)
+                g.setAttribute(name, new BufferAttribute(to, a.itemSize))
+            }
+            g.setIndex(index)
+            g.computeBoundingBox()
+        }
+        return [[g, m.getMatrixAt(k, new Matrix4())] as [BufferGeometry, Matrix4]]
+    })
+}
 export function pieces(o: Object3D): Model {
     const out: Piece[] = [], whole = new Box3()
     o.updateWorldMatrix(true, true)
@@ -58,6 +80,7 @@ export function pieces(o: Object3D): Model {
         if (!m.geometry.boundingBox) m.geometry.computeBoundingBox()
         // (a tenth of all its numbers, and our look does without)
         if (m.geometry.attributes.tangent) m.geometry.deleteAttribute('tangent')
+        if ((m as unknown as BatchedMesh).isBatchedMesh) { for (const [geometry, matrix] of unbatched(m as unknown as BatchedMesh)) { matrix.premultiply(m.matrixWorld).premultiply(back); const box = geometry.boundingBox!.clone().applyMatrix4(matrix); out.push({id: m.name, geometry, material: m.material as Material, matrix, box, when: 0}); whole.union(box) } return }
         for (let i = 0; i < (m.isInstancedMesh ? m.count : 1); i++) {
             const matrix = new Matrix4()
             if (m.isInstancedMesh) m.getMatrixAt(i, matrix)
@@ -156,6 +179,14 @@ export class Buildings {
     seed = Math.floor(Math.random() * 1e6)
     /** what one put there now would look like (play/match.ts) */
     now: (type: BuildingType) => Record<string, number> = () => ({})
+    /** what is in the hand has numbers of its own (own-home.ts) */
+    own: Record<string, number> | null = null
+    /** one that is not drawn for now: its grips are being pulled, and blocks stand in for it */
+    without: number | null = null
+    /** one that is another now where it stood: it does not fall out of the hand */
+    stays(id: number) { this._known?.add(id) }
+    /** it is there to be seen, as it is now */
+    has(h: House) { const m = this._models.get(this._look(h).key); return !!m && !(m instanceof Promise) }
     private _sites = new Map<number, Site>()
     private _known: Set<number> | null = null
     /** posts and a rope about each lot where something is being built */
@@ -327,6 +358,8 @@ export class Buildings {
         for (const [id, m] of this._ropes) if (!houses.some(h => h.id === id && (!h.done || !this._was.has(id)))) { m.removeFromParent(); this._ropes.delete(id) }
         for (const h of houses) {
             if (!h.looks) continue
+            // (it is made all the same: the blocks go when it can be seen)
+            if (h.id === this.without) { const l = this._look(h); if (!this._model(l.key, l.make)) this._waits = true; continue }
             // (it falls at once out of the hand, also when what it will look like is still being made)
             if (!known.has(h.id) && !this._sites.has(h.id) && !this._drops.has(h.id) && !this._rising.has(h.id) && h.type !== 'wall') this._drop(h)
             const falls = this._drops.get(h.id)
@@ -416,7 +449,7 @@ export class Buildings {
         this._again = type && fit ? () => this.ghost(type, fit, rot) : undefined
         if (!type || !fit) { this._first = ''; if (g.state === 'held') { this._empty = true; this.changed() } return }
         this._empty = false
-        const item = ITEM_OF[type], {key, make} = this._look({item, looks: this.now(type), health: 1, seed: this.seed, colour: this.colour}), model = (this._models.has(key) || (this._first = key), this._model(key, make)), how = this._paper(item) ? 'paper' : 'near', of = key + how + !!model
+        const item = ITEM_OF[type], {key, make} = this._look({item, looks: {...this.now(type), ...this.own}, health: 1, seed: this.seed, colour: this.colour}), model = (this._models.has(key) || (this._first = key), this._model(key, make)), how = this._paper(item) ? 'paper' : 'near', of = key + how + !!model
         if (this._ghostOf !== of) {
             this._ghostOf = of
             this._ghostItem = item
@@ -425,7 +458,7 @@ export class Buildings {
         }
         // (what is needed once it is let go of is made while it hangs there: the pieces it goes up by; the one after it)
         if (model && !this.whole) this._parts(model, how)
-        else if (model) { const n = this._look({item, looks: this.now(type), health: 1, seed: this._next, colour: this.colour}); this._model(n.key, n.make, true) }
+        else if (model) { const n = this._look({item, looks: {...this.now(type), ...this.own}, health: 1, seed: this._next, colour: this.colour}); this._model(n.key, n.make, true) }
         if (g.state === 'held') g.to(fit.x, fit.z); else { g.take(fit.x, fit.z); this.heard('lifting-sound', fit.x, fit.z) }
         for (const c of g.root.children as Mesh[]) {
             c.rotation.y = -rot * Math.PI / 2
