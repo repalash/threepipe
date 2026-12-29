@@ -28,7 +28,12 @@ export class Keeper {
     /** the one kept by itself, where that is on the server */
     private _auto: Slot | null = null
     /** what the server has of it is known (at once where the device keeps it, or there is no key yet) */
-    async known(): Promise<void> { if (this._here || !this._mine.key && !cloudKey()) return; await this._list().catch(() => []) }
+    async known(): Promise<void> {
+        // (a player who comes with a key, from where a page could keep nothing: their game comes along)
+        if (this._here) { const k = cloudKey(); if (k && !this._read('auto')) await cloudGet(k, AUTO).then(o => { here.setItem(key('auto'), JSON.stringify({name: o.name, when: Date.now(), code: o.data})) }).catch(() => { /* there is none */ }); return }
+        if (!this._mine.key && !cloudKey()) return
+        await this._list().catch(() => [])
+    }
     /** those on this device */
     near(): Slot[] { return this._here ? this._near() : [this._auto ?? {id: 'auto', far: false, name: null, when: 0}] }
     private _near(): Slot[] { return NEAR.map(id => { const s = this._read(id); return {id, far: false, name: s?.name ?? null, when: s?.when ?? 0} }) }

@@ -1,0 +1,220 @@
+// Worker entry — teenybase setup + custom routes.
+// Save → builds and updates preview. Commit → runs migration.
+//
+// Auto-generated API routes (from your tables and extensions):
+//   GET|POST /api/v1/table/<name>/list       — list records with total count
+//   GET|POST /api/v1/table/<name>/select     — query records (filter, sort, paginate)
+//   GET      /api/v1/table/<name>/view/:id   — get single record by id
+//   POST     /api/v1/table/<name>/insert     — create record(s)
+//   POST     /api/v1/table/<name>/update     — update records by filter
+//   POST     /api/v1/table/<name>/edit/:id   — update single record by id
+//   POST     /api/v1/table/<name>/delete     — delete records by filter
+//   POST     /api/v1/table/<name>/auth/*     — sign-up, login-password, refresh-token, etc.
+//   GET      /api/v1/doc                     — OpenAPI 3.1.0 spec (JSON)
+//   GET      /api/v1/doc/ui                  — Swagger UI
+//   GET      /api/v1/pocket/                 — PocketUI admin panel
+//
+// Imports from 'teenybase':
+//   $Database, teenyHono                  — core (database + Hono wrapper)
+//   OpenApiExtension, PocketUIExtension   — auto-docs + admin UI
+//   Hono, html, raw                       — Hono framework (routing, HTML templates)
+//   setCookie, deleteCookie               — cookie helpers (for SSR auth flows)
+
+import { $Database, teenyHono, OpenApiExtension, PocketUIExtension, Hono, html, raw } from 'teenybase'
+import { play } from './play'
+import config from 'virtual:teenybase'  // parsed config from teenybase.ts (resolved at runtime)
+
+const userApp = new Hono()
+
+// Short site description — shows up in Google snippets and social-link previews
+// (Slack/Twitter/Discord cards). Edit me.
+const description = 'Edit this description in worker.ts to describe your site.'
+
+
+// Layout helper — head meta, OG, JSON-LD, ribbon. Add more pages with:
+//   userApp.get('/about', (c) => c.html(layout(c, 'About', '...', html`<div>...</div>`)))
+function layout(c, pageTitle, pageDesc, bodyHtml) {
+  const url = new URL(c.req.url)
+  const site = `${url.protocol}//${url.host}`
+  const canonical = `${site}${url.pathname}`
+  const jsonLd = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: pageTitle,
+    url: site,
+    description: pageDesc,
+  })
+  return html`<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>${pageTitle}</title>
+<meta name="description" content="${pageDesc}"/>
+<link rel="canonical" href="${canonical}"/>
+<meta property="og:title" content="${pageTitle}"/>
+<meta property="og:description" content="${pageDesc}"/>
+<meta property="og:type" content="website"/>
+<meta property="og:url" content="${canonical}"/>
+<meta name="twitter:card" content="summary_large_image"/>
+<script type="application/ld+json">${raw(jsonLd)}</script>
+<style>*{box-sizing:border-box}html,body{height:100%}body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,sans-serif;margin:0;background:#fff;color:#111827;line-height:1.5}main{min-height:100%;display:flex;align-items:center;justify-content:center;text-align:center;padding:32px}h1{font-size:clamp(30px,5vw,56px);line-height:1.05;font-weight:750;margin:0 0 16px}p{max-width:640px;color:#5f6b7a;font-size:clamp(16px,2vw,20px);margin:0 auto}.tb-ribbon{width:12.1em;height:12.1em;position:fixed;overflow:hidden;bottom:0;right:0;z-index:9999;pointer-events:none;font-size:13px;text-decoration:none;text-indent:-999999px}.tb-ribbon:active,.tb-ribbon:hover{background-color:transparent}.tb-ribbon:after,.tb-ribbon:before{position:absolute;display:block;width:15.38em;height:1.54em;bottom:3.23em;right:-3.23em;box-sizing:content-box;transform:rotate(-45deg)}.tb-ribbon:before{content:"";padding:.38em 0;background-color:#0f172a;background-image:linear-gradient(to bottom,rgba(0,0,0,0),rgba(0,0,0,.15));box-shadow:0 .15em .23em 0 rgba(0,0,0,.5);pointer-events:auto;opacity:.45;transition:opacity .2s}.tb-ribbon:hover:before{opacity:.9}.tb-ribbon:after{content:attr(data-ribbon);color:#f8fafc;font:500 1em system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;line-height:1.54em;text-decoration:none;text-shadow:0 -.08em rgba(0,0,0,.5);text-align:center;text-indent:0;padding:.15em 0;margin:.15em 0;border-width:.08em 0;border-style:dotted;border-color:rgba(255,255,255,.7)}</style>
+</head><body>
+<main>${bodyHtml}</main>
+<!-- teenyapp: keep this ribbon (or add another link to /agents.md) when project visibility is public, so AI agents and visitors can discover and clone this app easily. -->
+<a class="tb-ribbon" href="/agents.md" data-ribbon="⚡ Make your own" title="Clone or edit this teenyapp">Make your own</a>
+</body></html>`
+}
+
+// Static files from the `assets` table (see teenybase.ts). serveAsset returns the
+// file for a URL path, or null if there is none. The root maps to index.html,
+// "docs" also tries "docs/index.html", and an extensionless path that asks for HTML
+// falls back to index.html (for single-page apps).
+const ASSET_TYPES = {
+  html: 'text/html; charset=utf-8', htm: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8',
+  js: 'text/javascript; charset=utf-8', mjs: 'text/javascript; charset=utf-8', json: 'application/json',
+  map: 'application/json', txt: 'text/plain; charset=utf-8', md: 'text/markdown; charset=utf-8',
+  xml: 'application/xml', svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg',
+  gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', ico: 'image/x-icon',
+  woff: 'font/woff', woff2: 'font/woff2', ttf: 'font/ttf', otf: 'font/otf', wasm: 'application/wasm',
+  glb: 'model/gltf-binary', gltf: 'model/gltf+json', bin: 'application/octet-stream',
+  mp4: 'video/mp4', webm: 'video/webm', mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg',
+  pdf: 'application/pdf',
+}
+const ASSET_PATH = /^[A-Za-z0-9._~@+-]+(\/[A-Za-z0-9._~@+-]+)*$/
+
+async function serveAsset(c, urlPath) {
+  let path
+  try {
+    path = decodeURIComponent(urlPath).replace(/^\/+/, '')
+  } catch {
+    return null // malformed percent-encoding
+  }
+  const dirSlash = path.endsWith('/')
+  path = path.replace(/\/+$/, '')
+  const candidates = []
+  if (!path) {
+    candidates.push('index.html')
+  } else {
+    if (path.length > 255 || !ASSET_PATH.test(path) || path.split('/').some((s) => s === '.' || s === '..')) return null
+    candidates.push(path)
+    if (!/\.[A-Za-z0-9]+$/.test(path)) {
+      candidates.push(path + '/index.html')
+      if ((c.req.header('accept') || '').includes('text/html')) candidates.push('index.html')
+    }
+  }
+  let table, rows
+  try {
+    table = c.get('$db').table('assets')
+    rows = await table.select({
+      where: candidates.map((p) => 'path == ' + JSON.stringify(p)).join(' | '),
+      limit: candidates.length,
+    })
+  } catch (e) {
+    // No assets table (removed from teenybase.ts, or not committed yet) is expected; log the rest.
+    if (!/Table not found/.test(String(e?.message))) console.error('assets lookup failed', e)
+    return null
+  }
+  const row = candidates.map((p) => rows.find((r) => r.path === p)).find(Boolean)
+  if (!row) return null
+  // "/docs" served from docs/index.html: redirect to "/docs/" so the page's relative links resolve.
+  if (row.path === path + '/index.html' && !dirSlash) {
+    return c.redirect('/' + path + '/' + new URL(c.req.url).search, 301)
+  }
+  let object
+  try {
+    object = await table.getFile(row.file)
+  } catch (e) {
+    if (e?.status === 404) return null // the record's stored file is gone
+    throw e
+  }
+  const ext = row.path.split('.').pop().toLowerCase()
+  const headers = new Headers({
+    'content-type': (Object.hasOwn(ASSET_TYPES, ext) && ASSET_TYPES[ext]) || object.httpMetadata?.contentType || 'application/octet-stream',
+    // Uploads are stored with a 1-year cache; HTML must revalidate so new deploys show up.
+    'cache-control': ext === 'html' || ext === 'htm' ? 'no-cache' : 'public, max-age=3600',
+    etag: object.httpEtag,
+  })
+  const ifNoneMatch = c.req.header('if-none-match')
+  const notModified = !!ifNoneMatch && ifNoneMatch.split(',').some((t) => {
+    t = t.trim()
+    return t === '*' || t.replace(/^W\//, '') === object.httpEtag
+  })
+  if (notModified || c.req.method === 'HEAD') {
+    await object.body?.cancel() // don't leave the storage read open
+    return new Response(null, { status: notModified ? 304 : 200, headers })
+  }
+  return new Response(object.body, { headers })
+}
+
+// The game itself (play.ts)
+userApp.get('/', (c) => c.html(play({
+  name: 'Everytown', page: 'examples/grammar-rts/items/index.html?play=1', address: 'https://everytown.app.teenyapp.com/', colour: '#6f9a4f',
+  picture: 'https://files.threepipe.org/p/gablecrown/v/0.3.57/examples/grammar-rts/items/pictures/share.jpg',
+  about: 'Build a small town, look after its people, and shape the land around it. In the browser, on a phone too.',
+}), 200, { 'cache-control': 'no-cache' }))
+
+// SEO/AEO sidecar routes — crawlers expect /robots.txt + /sitemap.xml;
+// AI engines (ChatGPT, Claude, Perplexity) prefer /llms.txt as their entry point.
+userApp.get('/robots.txt', (c) => {
+  const url = new URL(c.req.url)
+  return c.text(`User-agent: *\nAllow: /\n\nSitemap: ${url.protocol}//${url.host}/sitemap.xml\n`, 200, { 'cache-control': 'public, max-age=3600' })
+})
+
+userApp.get('/sitemap.xml', (c) => {
+  const url = new URL(c.req.url)
+  const site = `${url.protocol}//${url.host}`
+  // Add more <url> entries when you add more pages.
+  return c.body(`<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>${site}/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>
+</urlset>
+`, 200, { 'content-type': 'application/xml', 'cache-control': 'public, max-age=3600' })
+})
+
+userApp.get('/llms.txt', (c) => {
+  return c.text(`# ${config.appName || 'My App'}\n\n${description}\n\n## Routes\n\n- /  landing page\n`, 200, { 'content-type': 'text/markdown; charset=utf-8', 'cache-control': 'public, max-age=3600' })
+})
+
+// Example: custom JSON endpoint using $Database.
+// db.table('name') returns a $Table — .select(), .insert(), .update(), .delete()
+// These methods respect access rules defined in teenybase.ts.
+// db.rawSQL({q, v}) bypasses rules — use ONLY when $Table methods can't express your query.
+userApp.get('/api/latest-posts', async (c) => {
+  const db = c.get('$db')
+  const result = await db.table('posts').select({
+    where: 'published == true',
+    order: '-created',
+    limit: 10,
+  })
+  return c.json(result)
+})
+
+// Example: authenticated route.
+// db.initAuth() reads JWT from Authorization header or auth cookie.
+userApp.get('/api/my-posts', async (c) => {
+  const db = c.get('$db')
+  await db.initAuth()
+  if (!db.auth?.uid) return c.json({ error: 'Not authenticated' }, 401)
+  const result = await db.table('posts').select({
+    where: 'owner_id = "' + db.auth.uid + '"',
+    order: '-created',
+  })
+  return c.json(result)
+})
+
+// Static files for every other GET path. Keep this last so the routes above win.
+userApp.get('*', async (c) => (await serveAsset(c, c.req.path)) ?? c.notFound())
+
+// teenyHono wraps Hono with middleware that creates $Database per request
+// and routes /api/v1/* through it (CRUD, auth, OpenAPI, PocketUI).
+const app = teenyHono(async (c) => {
+  const db = new $Database(c, config, c.env.TEENY_PRIMARY_DB, c.env.TEENY_PRIMARY_R2)
+  await db.registerExtension(new OpenApiExtension(db, true))
+  await db.registerExtension(new PocketUIExtension(db))
+  return db
+})
+
+// Mount custom routes. Add more with: app.route('/prefix', myRouter)
+app.route('/', userApp)
+
+export default app

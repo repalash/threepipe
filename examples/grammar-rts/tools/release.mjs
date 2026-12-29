@@ -10,7 +10,7 @@ import {homedir, tmpdir} from 'node:os'
 import {dirname, join, relative, resolve} from 'node:path'
 import {parseArgs} from 'node:util'
 
-const {values: opt, positionals: [version]} = parseArgs({allowPositionals: true, options: {submit: {type: 'string'}, dry: {type: 'boolean'}}})
+const {values: opt, positionals: [version]} = parseArgs({allowPositionals: true, options: {submit: {type: 'string'}, game: {type: 'string'}, dry: {type: 'boolean'}}})
 if (!/^\d+\.\d+\.\d+$/.test(version ?? '') ) throw new Error('usage: release.mjs <x.y.z> [--dry | --submit "What changed"]')
 const root = resolve(import.meta.dirname, '../../..'), path = `p/gablecrown/v/${version}/`, url = 'https://files.threepipe.org/' + path
 const git = (...a) => execFileSync('git', ['-c', 'safe.directory=*', ...a], {cwd: root, encoding: 'utf8'}).trim()
@@ -19,8 +19,9 @@ if (git('status', '--porcelain', '--', 'examples/grammar-rts', 'generators')) th
 
 if (opt.submit) {
     if (!existsSync(join(tmpdir(), 'gablecrown', version, '.checked'))) throw new Error('play it first: node examples/grammar-rts/tools/live.mjs ' + version)
-    console.log(store('submit', url + 'examples/grammar-rts/items/index.html?play=1', '--app', 'gablecrown', '--name', 'Everytown', '--version', version, '--notes', opt.submit, '--source', git('rev-parse', 'HEAD')))
-    store('app', 'gablecrown', '--link', 'Asset browser=https://files.threepipe.org/p/gablecrown/items/')
+    // (each game an app of its own: --game gablecrown is the original, else the new one)
+    const [app, name, page] = opt.game === 'gablecrown' ? ['gablecrown', 'Gablecrown', 'index.html'] : ['everytown', 'Everytown', 'items/index.html?play=1']
+    console.log(store('submit', url + 'examples/grammar-rts/' + page, '--app', app, '--name', name, '--version', version, '--notes', opt.submit, '--source', git('rev-parse', 'HEAD')))
     process.exit()
 }
 

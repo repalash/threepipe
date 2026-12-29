@@ -329,16 +329,12 @@ whose wheel can send fractional pixel deltas and would read as a trackpad: the s
   the American post and black oaks, downy birch and black spruce; 4-6 thousand triangles each against 2-3 thousand,
   so low quality and phones below high keep the lighter set. On the GPU: 60 fps, ~320-350 draw calls, 4.6 M
   triangles in a five-minute town (2.6 M before). **Folk**: three more Kenney characters for variety.
-- **Cloud saves** (teenyapp.com project "gablecrown"; Palash claims it): a `saves` table (owner = the SHA-256 of
-  the player's key, slot, name, data = the save code, version, size; unique per owner and slot; at most 1.5 MB, 12
-  slots a key; no table rules, so the CRUD API refuses everyone) and four worker routes (`/saves/list`, `get`,
-  `put`, `delete`: POST JSON with the key, CORS for any origin, the sandboxed preview's `Origin: null` included). No
-  account: a random key (24 bytes, base64url) made at the first cloud save, kept in the page's storage; the sandboxed
-  preview has none, so its menus say so and offer **Keep it in the address** (`#savekey=…`). **Show my save key** /
-  **Use a save key** move it to another device. Save to cloud (three slots), Load from cloud (and the cloud
-  autosave), a cloud autosave every three minutes once there is a key, and words for each failure (offline, refused,
-  a timeout). tools/cloud-saves.mjs checks it end to end against the live service from the sandboxed preview and a
-  desktop page (save, list, load the same match back, a second device with the key, a wrong key, offline).
+- **Saves under a name** (2026-12-29; no login): the player gives a name on the title, in *New game* or in *Save*. Each slot and the
+  autosave are then kept on the device and online under it; *Load* offers the newer of the two. The key of the saves service is made
+  of the name (its SHA-256, `ui/cloud.ts`), capitals and spaces aside, so the same name finds the same games on any device, and so does
+  anybody else who types it: a name that has games asks *Is this you?* first. Games under a key from before move to the name once one is
+  given; a key can still be typed in (*Another name*, *I have a save key*). Service: teenyapp.com project "gablecrown", `cloud/`.
+  Settings and saves on the device: the page round the game keeps them (`cloud/play.ts.txt`, `storage.ts`).
 - **Next** (not done in this pass): water (the waterfront's mirror, waves and glint), wind on the trees and their
   LODs by distance, the Kenney Castle Kit siege engines and carts, animals from the catalog (the skinned horse needs a
   path besides the one-bone-a-vertex bake: a structural change to ask first), the rts-* grammars toward the house
@@ -634,6 +630,9 @@ distinct piece meshes in the town) and ~3.5 M triangles; 18 fps in software GL; 
 town-minute in Vitest). Builds: 5–20 ms warm per building, ~0.5–1 s for the first of each grammar (materials).
 
 Known issues / next:
+- (2026-12-29) **The start:** 116 MB of photos were waited for; now small copies, 8 MB (`photos/list-all.json`, `tools/photos.mjs`;
+  `?photos=full` for the others): the same picture. A match ready in 3.5 s, was 10; the menu can be used at once, the town behind it
+  comes up by itself.
 - **Draw calls** are the main performance risk on a laptop GPU: each building adds ~30 distinct piece meshes (the
   grammars' pieces differ by type, size, seed variant), so a big town in detail is 1–2k draws, times the shadow and
   SSAO passes. Lower "Detail distance" in Settings helps (far chunks are one draw each). The real fix is a

@@ -1,41 +1,48 @@
-// The game's own page (/): the newest version from the files host in a frame. The files host lets a page keep nothing in the
-// browser; this page may, so it keeps the player's key to their saved games here, and hands it in. It never stands in the address:
-// who copies the address gives away the game, not their games.
+// The page a game has for itself (/): its newest version from the files host in a frame. The files host lets a page keep nothing in
+// the browser; this page may, so it keeps the game's settings and saves for it (storage.ts: HandedStore): all of them go in with the
+// frame's name, and each change comes back as a message. Nothing of the player ever stands in the address.
 const FILES = 'https://files.threepipe.org/p/gablecrown/'
-export const play = (picture: string, about: string) => `<!doctype html>
+export interface Game {name: string, /** its page in a version */ page: string, address: string, picture: string, about: string, colour: string, /** a game that was here before: its name and where it is now */ moved?: [name: string, address: string]}
+export const play = (g: Game) => `<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<title>Everytown</title>
-<meta name="description" content="${about}">
-<meta property="og:title" content="Everytown"><meta property="og:description" content="${about}"><meta property="og:type" content="website">
-<meta property="og:url" content="https://gablecrown.app.teenyapp.com/"><meta property="og:image" content="${picture}"><meta name="twitter:card" content="summary_large_image">
-<link rel="canonical" href="https://gablecrown.app.teenyapp.com/"><link rel="alternate" type="text/markdown" href="/agents.md" title="Make your own">
+<title>${g.name}</title>
+<meta name="description" content="${g.about}">
+<meta property="og:title" content="${g.name}"><meta property="og:description" content="${g.about}"><meta property="og:type" content="website">
+<meta property="og:url" content="${g.address}"><meta property="og:image" content="${g.picture}"><meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="${g.address}"><link rel="alternate" type="text/markdown" href="/agents.md" title="Make your own">
 <style>
 html, body, iframe { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: pan-x pan-y; }
-html, body { margin: 0; height: 100%; background: #6f9a4f; overflow: hidden; font: 600 16px system-ui, sans-serif; }
+html, body { margin: 0; height: 100%; background: ${g.colour}; overflow: hidden; font: 600 16px system-ui, sans-serif; }
 iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }
 #say { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; color: #fff; }
-#newer { position: fixed; left: 50%; top: calc(12px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 2; min-height: 44px; padding: 0 18px; border: 0; border-radius: 22px; background: #215943; color: #fff; font: inherit; box-shadow: 0 4px 18px #0004; }
+.over { position: fixed; left: 50%; top: calc(12px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 2; min-height: 44px; padding: 0 18px; border: 0; border-radius: 22px; background: #215943; color: #fff; font: inherit; box-shadow: 0 4px 18px #0004; white-space: nowrap; }
 [hidden] { display: none !important; }
 </style></head><body>
-<div id="say">Everytown</div><button id="newer" hidden>A newer version is out: show it</button>
+<div id="say">${g.name}</div><button class="over" id="newer" hidden>A newer version is out: show it</button><button class="over" id="moved" hidden></button>
 <script type="module">
-const FILES = '${FILES}', KEY = /^[A-Za-z0-9_-]{32,64}$/, el = id => document.getElementById(id)
+const FILES = '${FILES}', PAGE = '${g.page}', KEPT = 'kept:', KEY = /^[A-Za-z0-9_-]{32,64}$/, el = id => document.getElementById(id), moved = ${JSON.stringify(g.moved ?? null)}
 for (const t of ['gesturestart', 'gesturechange']) addEventListener(t, e => e.preventDefault(), {passive: false})
-const kept = () => { try { return localStorage.getItem('everytown-key') } catch { return null } }, keep = k => { try { localStorage.setItem('everytown-key', k) } catch { /* a private window */ } }
+const all = () => { const o = {}; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith(KEPT)) o[k.slice(KEPT.length)] = localStorage.getItem(k) } } catch { /* a private window */ } return o }
 // (a link with a key in it brings one's games to this device; then it is out of the address)
-let key = (location.hash.match(/savekey=([A-Za-z0-9_-]{32,64})/) || [])[1] || kept(), frame = null, shown = ''
-if (key) keep(key)
-if (location.hash) history.replaceState(null, '', location.pathname)
-addEventListener('message', e => { const k = e.data && e.data.gablecrownKey; if (frame && e.source === frame.contentWindow && typeof k === 'string' && KEY.test(k)) { key = k; keep(k) } })
+const key = (location.hash.match(/savekey=([A-Za-z0-9_-]{32,64})/) || [])[1]
+if (key) try { localStorage.setItem(KEPT + 'gablecrown.cloudkey', key) } catch { /* a private window */ }
+if (location.hash) history.replaceState(null, '', location.pathname + location.search)
+let frame = null, shown = ''
+addEventListener('message', e => {
+    const m = e.data && e.data.gcKeep
+    if (!frame || e.source !== frame.contentWindow || !Array.isArray(m) || typeof m[0] !== 'string') return
+    try { if (typeof m[1] === 'string') localStorage.setItem(KEPT + m[0], m[1]); else localStorage.removeItem(KEPT + m[0]) } catch (x) { console.warn('there is no more room to keep', m[0], x) }
+})
 const latest = async () => (await (await fetch(FILES + 'items/latest.json?' + Date.now(), {cache: 'no-store'})).json()).version
 const open = v => {
     if (!/^[0-9]+([.][0-9]+){2}$/.test(v)) throw new Error('no version')
     const f = document.createElement('iframe')
-    f.title = 'Everytown'
+    f.title = '${g.name}'
     f.allow = 'fullscreen; autoplay; clipboard-write; web-share'
-    f.src = FILES + 'v/' + v + '/examples/grammar-rts/items/index.html?play=1' + (key ? '#savekey=' + key : '')
+    f.name = 'gc-kept:' + JSON.stringify(all())
+    f.src = FILES + 'v/' + v + '/' + PAGE
     if (frame) frame.remove()
     document.body.append(frame = f)
     shown = v
@@ -43,6 +50,7 @@ const open = v => {
 }
 const look = async () => { try { const v = await latest(); if (!shown) open(v); else if (v !== shown) el('newer').hidden = false } catch { if (!shown) el('say').textContent = 'The game could not be reached. Try again in a moment.' } }
 el('newer').onclick = async () => { open(await latest()) }
+if (moved) try { const k = localStorage.getItem('everytown-key'); if (k && KEY.test(k)) { const b = el('moved'); b.hidden = false; b.textContent = moved[0] + ' has an address of its own now: go there with your game'; b.onclick = () => { localStorage.removeItem('everytown-key'); location.href = moved[1] + '#savekey=' + k } } } catch { /* a private window */ }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) void look() })
 setInterval(() => { if (!document.hidden) void look() }, 60000)
 void look()

@@ -13,9 +13,10 @@ A version:
 
 An address is never changed or deleted: old versions stay playable. A fix is a new version.
 
-The game is called Everytown; its short name in the store, its address and its saves stay `gablecrown`.
-Public: only when Palash says so. Then `store.mjs move gablecrown --to public --platform web --url https://gablecrown.app.teenyapp.com/`.
-That address (cloud/play.ts.txt) is the one to send to people: it always shows the newest version.
+Public: only when Palash says so. Then `store.mjs move <app> --to public --platform web --url <its address>`.
+Two games come with each version: *Gablecrown*, the original (`index.html`; https://gablecrown.app.teenyapp.com), and *Everytown*
+(`items/`; https://everytown.app.teenyapp.com). Those are the addresses to send to people: they always show the newest version.
+In the store each is an app of its own, with the version it was last submitted with.
 
 Server: saves are kept by gablecrown.app.teenyapp.com for every stage and version. A change there must keep the versions
 that are out working (the save format has a number: SAVE_VERSION in sim/save.ts).

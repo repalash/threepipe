@@ -49,7 +49,6 @@
         #gc-menu.title .card { background: rgba(242, 232, 210, 0.9); max-width: 360px; padding-top: 18px; animation: gcRise .6s ease-out; }
         #gc-menu .crest { font-size: 40px; color: var(--accent); line-height: 1; }
         #gc-menu .rule { height: 2px; margin: 0 0 14px; background: linear-gradient(90deg, var(--accent), rgba(180, 86, 42, 0)); }
-        #gc-menu .title-foot { position: fixed; left: 6vw; bottom: 18px; color: rgba(242, 232, 210, 0.85); font-style: italic; font-size: 13px; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.6); }
         #gc-menu code { font-family: ui-monospace, monospace; font-size: 0.92em; background: rgba(0, 0, 0, 0.06); padding: 0 3px; border-radius: 3px; }
         #gc-menu .story { font-style: italic; font-size: 16px; margin: 0 0 4px; }
         #gc-menu .honours { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 8px 0; font-size: 13px; }
@@ -129,7 +128,10 @@
         #gc-menu textarea { display: block; width: 100%; box-sizing: border-box; height: 96px; margin: 8px 0; font: 11px/1.3 ui-monospace, monospace; word-break: break-all;
             user-select: text; -webkit-user-select: text; touch-action: manipulation; background: #fffaf0; color: var(--ink); border: 1px solid var(--edge); border-radius: 4px; }
         #gc-menu textarea[hidden] { display: none; }
-        #gc-menu .keybox { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--edge); }
+        #gc-menu .who { margin: 12px 0; padding: 10px 0; border-top: 1px solid rgba(138, 117, 86, 0.45); border-bottom: 1px solid rgba(138, 117, 86, 0.45); } #gc-menu .who p { margin: 0; line-height: 1.5; }
+        #gc-menu .who .row { margin: 0; gap: 6px; } #gc-menu .who input { flex: 1; min-width: 0; }
+        #gc-menu button.link { background: none; border: 0; padding: 0 2px; color: var(--accent); text-decoration: underline; font-size: inherit; }
+        #gc-menu .games { margin: 6px 0; padding-left: 18px; font-size: 14px; line-height: 1.5; } #gc-menu .foot { font-style: italic; opacity: 0.8; } #gc-menu [hidden] { display: none; }
         #gc-menu .status { min-height: 1.2em; font-size: 13px; color: var(--ink2); } #gc-menu .status.error { color: var(--bad); font-weight: 600; }
         /* a touch screen: the box and reset-view buttons; under each action's icon its word */
         @media (pointer: coarse) {
@@ -206,7 +208,9 @@
         #gc-controls-hint { position: fixed; z-index: 10; left: 12px; bottom: 282px; font-size: 12px; color: var(--paper); background: rgba(30, 26, 20, 0.55); padding: 2px 8px; border-radius: 10px; cursor: pointer; }
         #gc-controls-hint kbd { color: var(--ink); }
         #gc-notices .notice.hint { border-color: #d9a43a; font-style: italic; }
-        #gc-menu label.check { display: flex; gap: 6px; align-items: center; grid-column: 1 / -1; }
+        #gc-menu label.check { flex-direction: row; gap: 8px; align-items: center; justify-content: flex-start; grid-column: 1 / -1; font-size: 14px; color: var(--ink); }
+        /* (Safari zooms the whole page into a field with letters under 16 px, and stays there) */
+        @media (pointer: coarse) { #gc-menu input, #gc-menu select, #gc-menu textarea { font-size: 16px !important; } }
 
         @media (max-width: 900px), (max-height: 560px) {
             #gc-bottom { height: 150px; } #gc-mapbox, #gc-minimap { width: 134px; height: 134px; }
@@ -225,7 +229,9 @@
             #gc-actions { flex: 1; width: auto; min-height: 0; grid-template-columns: repeat(auto-fill, 48px); gap: 4px; padding: 5px; }
             #gc-actions .act { width: 48px; height: 48px; font-size: 24px; }
             #gc-top { left: 4px; right: 4px; transform: none; max-width: none; overflow-x: auto; white-space: nowrap; -webkit-overflow-scrolling: touch; font-size: 11px; }
+            #gc-top .menu { position: sticky; right: -8px; background: #f2e8d2; border-color: var(--edge); font-size: 17px; padding: 4px 9px; }
             #gc-idle, #gc-boxbtn { bottom: 236px; } #gc-controls-hint { bottom: 284px; }
+            #gc-menu.title { justify-content: center; padding: 0; } #gc-menu .card { width: calc(100vw - 24px); max-width: none !important; box-sizing: border-box; padding: 18px 18px; max-height: 92dvh; } #gc-menu h1.logo { font-size: min(46px, 11.2vw); }
             #gc-cancel, #gc-deselect, #gc-confirm { font-size: 18px; padding: 6px 11px; } #gc-cancel b, #gc-deselect b, #gc-confirm b { font-size: 13px; }
             #gc-tutorial { left: 8px; right: 8px; width: auto; top: 46px; padding: 8px 10px; font-size: 13px; max-height: 38vh; overflow-y: auto; }
             #gc-tutorial .head b { font-size: 14px; }

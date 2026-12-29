@@ -8,7 +8,7 @@ import {UNIT_CREDITS} from '../view/units.js'
 import {icon} from './icons.js'
 import {persistent, readJson, writeJson} from '../storage.js'
 import {guideSeen} from './tutorial.js'
-import {CLOUD_SLOTS, cloudGet, cloudKey, cloudList, cloudPut, type CloudSave, ensureKey, keepKeyInAddress, keyKept, useKey} from './cloud.js'
+import {cloudGet, cloudKey, cloudList, cloudName, cloudPut, type CloudSave, keyOfName, plainName, takeName, useKey} from './cloud.js'
 
 // The screens round a match: the title (over a live match of two computer players), a new game's choices, the pause
 // menu, saves (three slots and an autosave in the page's storage: storage.ts), settings, how to play, credits, the end of a match with
@@ -27,6 +27,8 @@ export function writeSave(slot: string, d: SaveData): boolean {
     return writeJson(SAVE_KEY + slot, d)
 }
 
+const LABELS: Record<string, string> = {size: 'Map size', kind: 'Land', opponents: 'Rivals', difficulty: 'Their strength', victory: 'To win', outlaws: 'Outlaws'}
+const esc = (t: string) => t.replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]!)
 const slotInfo = (slot: string) => {
     const d = readSave(slot)
     if (!d) return 'empty'
@@ -145,7 +147,7 @@ export class Menus {
             <div class="col">
                 <button class="${guideSeen() ? '' : 'primary'}" data-go="tutorialGame">New here? Play the tutorial</button>
                 <button class="${guideSeen() ? 'primary' : ''}" data-go="newGame">New game</button>
-                ${auto ? '<button data-go="continueAuto">Continue</button>' : ''}
+                <button data-go="continueAuto" ${auto ? '' : 'hidden'}>Continue</button>
                 <button data-go="loadMenu">Load</button>
                 <button data-go="loadFile">Load save from file</button>
                 <button data-go="pasteMenu">Paste save code</button>
@@ -153,14 +155,103 @@ export class Menus {
                 <button data-go="help">How to play</button>
                 <button data-go="credits">Credits</button>
             </div><p class="status" id="gc-menu-status"></p>
+            <div class="who">${this._whoHtml()}</div>
             <p class="dim small">A settlement and strategy game whose every building is a shape grammar: towns that grow, rebuild themselves age by age, and wear their battles.</p>
-            <p class="dim small">A slow computer? Settings → Graphics: Low, or open the page with <code>?quality=low</code>.</p>`, 'title')
-        this.el.insertAdjacentHTML('beforeend', `<div class="title-foot">${this.matchBehind ? 'Behind: two towns of the Emberfold, played by the computer · ' : ''}made with threepipe</div>`)
+            <p class="dim small">A slow computer? Settings → Graphics: Low, or open the page with <code>?quality=low</code>.</p>
+            <p class="dim small foot">${this.matchBehind ? 'Behind: two towns of the Emberfold, played by the computer · ' : ''}made with threepipe</p>`, 'title')
+        this._who(() => this.title())
     }
 
-    continueAuto() {
+    async continueAuto() {
         const d = readSave('auto')
-        if (d) this.onLoad(d)
+        if (d) { this.onLoad(d); return }
+        await this._loadOnline('auto')
+    }
+
+    // ── Saves under a name: on this device, and online under the name (cloud.ts)
+
+    /** the name's line: who plays, or where to say it */
+    private _whoHtml() {
+        const n = cloudName()
+        if (n) return `<p class="small">Playing as <b>${esc(n)}</b>. Games are saved under this name. <button class="link" data-who="change">Another name</button></p>`
+        return `<label>Your name<span class="row"><input id="gc-who" type="text" maxlength="24" autocomplete="nickname" placeholder="to save your games online"><button data-who="take">Save under it</button></span></label>${cloudKey() ? '<p class="dim small">Until now your games are under a save key.</p>' : ''}`
+    }
+    private _who(again: () => void) {
+        const box = this.el.querySelector<HTMLInputElement>('#gc-who')
+        const take = async() => { if (box?.value.trim() && await this._name(box.value, again)) again() }
+        if (box) box.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') void take() }
+        for (const b of this.el.querySelectorAll<HTMLButtonElement>('[data-who]')) b.onclick = () => { if (b.dataset.who === 'take') void take(); else this._nameCard(again) }
+        // (a game that is only online, from another device)
+        const on = this.el.querySelector<HTMLButtonElement>('[data-go=continueAuto][hidden]')
+        if (on && cloudName()) void cloudList(cloudKey()!).then(l => { const c = l.find(x => x.slot === 'auto'); if (c) { on.hidden = false; on.insertAdjacentHTML('beforeend', `<small>${esc(this._cloudInfo(c))}</small>`) } }).catch(() => { /* offline */ })
+    }
+    /** another name, or a key from before there were names */
+    private _nameCard(back: () => void) {
+        this._show(`<h2>Your name</h2><p class="dim small">Your games are saved under it, on any device. Whoever types the same name finds them too: take one that others do not guess.</p>
+            <label><input id="gc-who" type="text" maxlength="24" autocomplete="nickname" value="${esc(cloudName() ?? '')}"></label>
+            <p class="status" id="gc-menu-status"></p>
+            <div class="row"><button class="link" data-key>I have a save key</button><button data-back>Back</button><button class="primary" data-who="take">Use this name</button></div>`)
+        this.el.querySelector<HTMLButtonElement>('[data-back]')!.onclick = back
+        this.el.querySelector<HTMLButtonElement>('[data-key]')!.onclick = () => this._keyCard(back)
+        this._who(back)
+        this.el.querySelector<HTMLInputElement>('#gc-who')!.select()
+    }
+    private _keyCard(back: () => void) {
+        this._show(`<h2>A save key</h2><p class="dim small">From before games were saved under a name: 32 or more letters and digits.</p><textarea id="gc-usekey"></textarea><p class="status" id="gc-menu-status"></p>
+            <div class="row"><button data-back>Back</button><button class="primary" data-use>Use this key</button></div>`)
+        this.el.querySelector<HTMLButtonElement>('[data-back]')!.onclick = back
+        this.el.querySelector<HTMLButtonElement>('[data-use]')!.onclick = () => { if (useKey(this.el.querySelector<HTMLTextAreaElement>('#gc-usekey')!.value)) back(); else this._status('That is not a save key (32 to 64 letters, digits, - or _).', true) }
+    }
+    /** a name is taken; one that has games already is asked about first. Whether it is this player's now */
+    private async _name(name: string, back: () => void): Promise<boolean> {
+        if (plainName(name).length < 2) { this._status('A name of two letters or more, please.', true); return false }
+        if (plainName(cloudName() ?? '') === plainName(name)) return true
+        this._status('Looking up that name…')
+        let there: CloudSave[] = []
+        try { there = await cloudList(await keyOfName(name)) } catch (e) { this._status((e as Error).message, true); return false }
+        if (there.length) {
+            const yes = await new Promise<boolean>(done => {
+                this._show(`<h2>Is this you?</h2><p>There are games under <b>${esc(name.trim())}</b> already:</p><ul class="games">${there.map(c => `<li>${esc(this._cloudInfo(c))}</li>`).join('')}</ul>
+                    <div class="row"><button data-no>No, another name</button><button class="primary" data-yes>Yes, they are mine</button></div>`)
+                this.el.querySelector<HTMLButtonElement>('[data-yes]')!.onclick = () => done(true)
+                this.el.querySelector<HTMLButtonElement>('[data-no]')!.onclick = () => done(false)
+            })
+            if (!yes) { this._nameCard(back); return false }
+        } else {
+            // (games under a key from before come along to the name)
+            const old = cloudKey()
+            if (old && !cloudName()) { const to = await keyOfName(name); for (const c of await cloudList(old).catch(() => [])) if (['auto', 'c1', 'c2', 'c3'].includes(c.slot)) await cloudGet(old, c.slot).then(async g => cloudPut(to, c.slot, g.name, g.data ?? '', g.version)).catch(e => console.warn(e)) }
+        }
+        await takeName(name)
+        this._choice.name = cloudName()!
+        return true
+    }
+    /** a slot's place online */
+    private _online = (slot: string) => slot === 'auto' ? 'auto' : 'c' + slot
+    private async _loadOnline(slot: string) {
+        this._status('Loading…')
+        try {
+            const c = await cloudGet(cloudKey()!, this._online(slot)), d = readSaveFile(await saveCodeText(c.data ?? ''))
+            if (!d.ok) { this._status(d.why, true); return }
+            this.onLoad(d.data)
+        } catch (e) { this._status('Not loaded: ' + (e as Error).message, true) }
+    }
+    /** what is online, beside what is on this device: the newer of the two is offered */
+    private async _fillOnline(load: boolean) {
+        if (!cloudKey()) return
+        try {
+            const list = await cloudList(cloudKey()!)
+            for (const b of this.el.querySelectorAll<HTMLButtonElement>('[data-slot]')) {
+                const slot = b.dataset.slot!, c = list.find(x => x.slot === this._online(slot)), mine = readSave(slot)
+                if (!c) continue
+                const at = Date.parse(c.updated.replace(' ', 'T') + 'Z')
+                // (a save goes up a moment after it is written here: that is the same one)
+                if (mine && at < new Date(mine.savedAt).getTime() + 90000) { b.querySelector('small')!.textContent += ' · online too'; continue }
+                b.querySelector('small')!.textContent = this._cloudInfo(c) + ' · online'
+                b.disabled = false
+                if (load) b.onclick = () => { void this._loadOnline(slot) }
+            }
+        } catch (e) { this._status((e as Error).message, true) }
     }
 
     tutorialGame() {
@@ -170,7 +261,7 @@ export class Menus {
     newGame() {
         const c = this._choice
         const folkCards = FOLK_IDS.map(f => `<button class="folk ${c.folk === f ? 'on' : ''}" data-f="${f}"><b>${FOLK[f].name}</b><span>${FOLK[f].blurb}</span></button>`).join('')
-        const opt = (name: string, values: [string | number, string][], cur: string | number) => `<label>${name}<select data-k="${name}">${values.map(([v, l]) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`
+        const opt = (name: string, values: [string | number, string][], cur: string | number) => `<label>${LABELS[name] ?? name}<select data-k="${name}">${values.map(([v, l]) => `<option value="${v}" ${String(v) === String(cur) ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`
         this._show(`<h2>New game</h2>
             <div class="folks">${folkCards}</div>
             <div class="grid">
@@ -181,11 +272,11 @@ export class Menus {
                 ${opt('victory', [['conquest', 'Conquest'], ['lantern', 'Conquest or the Lantern Spire']], c.victory)}
                 ${opt('outlaws', [['on', 'Outlaws raid from the wilds'], ['off', 'No outlaws']], c.outlaws ?? 'on')}
                 <label>Map seed <input data-k="seed" type="number" value="${c.seed}"></label>
-                <label>Your name <input data-k="name" type="text" value="${c.name}" maxlength="18"></label>
+                <label>Your name <input data-k="name" type="text" value="${c.name === 'You' ? esc(cloudName() ?? '') : esc(c.name)}" maxlength="24" autocomplete="nickname" placeholder="your games are saved under it"></label>
                 <label class="check"><input data-k="guide" type="checkbox" ${this._guide ? 'checked' : ''}> The guide (a step-by-step tutorial)</label>
             </div>
             <p class="dim small">${MAP_KINDS[c.kind]}. You play ${TEAM_COLOURS.length ? '<span class="sw" style="--c:' + TEAM_COLOURS[0] + '"></span>' : ''}.</p>
-            <div class="row"><button data-go="title">Back</button><button class="primary" data-go="start">Begin</button></div>`)
+            <p class="status" id="gc-menu-status"></p><div class="row"><button data-go="title">Back</button><button class="primary" data-go="start">Begin</button></div>`)
         for (const b of this.el.querySelectorAll<HTMLButtonElement>('.folk')) b.onclick = () => { c.folk = b.dataset.f as FolkId; this.newGame() }
         for (const s of this.el.querySelectorAll<HTMLSelectElement | HTMLInputElement>('[data-k]')) s.onchange = () => {
             if (s.dataset.k === 'guide') { this._guide = (s as HTMLInputElement).checked; return }
@@ -196,7 +287,10 @@ export class Menus {
         }
     }
 
-    start() {
+    async start() {
+        // (the name one plays under is the name the games are saved under)
+        const n = this._choice.name.trim()
+        if (n && plainName(n) !== 'you' && plainName(n) !== plainName(cloudName() ?? '') && !await this._name(n, () => this.newGame())) { if (navigator.onLine !== false) return }
         writeJson('gablecrown.newgame', {...this._choice, seed: undefined, tutorial: undefined})
         this.onNew({...this._choice, tutorial: this._guide})
         this._choice.seed = Math.floor(Math.random() * 99999)
@@ -242,151 +336,48 @@ export class Menus {
     }
 
     saveMenu() {
-        this._show(`<h2>Save</h2>${persistent ? '' : '<p class="dim small">This page may not keep data: saves last until you close the page. <b>Download save</b> keeps it as a file.</p>'}<div class="col">${SLOTS.filter(s => s !== 'auto').map(s => `<button data-slot="${s}">Slot ${s}<small>${slotInfo(s)}</small></button>`).join('')}
+        this._show(`<h2>Save</h2>${persistent || cloudKey() ? '' : '<p class="dim small">Without a name your games last until you close this page.</p>'}<div class="col">${SLOTS.filter(o => o !== 'auto').map(o => `<button data-slot="${o}">Slot ${o}<small>${slotInfo(o)}</small></button>`).join('')}
             <button data-go="downloadSave">Save to a file<small>Files on a phone, Downloads on a computer; Load save from file plays it on</small></button>
-            <button data-go="copySaveCode">Copy save code<small>The match as text to paste anywhere; Load → Paste save code plays it on</small></button>
-            <button data-go="cloudSaveMenu">Save to cloud<small>Online, on any device with your save key</small></button></div>
+            <button data-go="copySaveCode">Copy save code<small>The match as text to paste anywhere; Load → Paste save code plays it on</small></button></div>
             <textarea id="gc-savecode" readonly hidden></textarea>
+            <div class="who">${this._whoHtml()}</div>
             <p class="status" id="gc-menu-status"></p>
             <div class="row"><button data-go="goBack">Back</button></div>`)
         this._prepareCode()
-        for (const b of this.el.querySelectorAll<HTMLButtonElement>('[data-slot]')) b.onclick = () => {
-            const ok = this.onSave(b.dataset.slot!)
-            b.querySelector('small')!.textContent = ok ? 'Saved · ' + slotInfo(b.dataset.slot!) : 'Could not save (storage full?)'
-        }
+        this._who(() => this.saveMenu())
+        for (const b of this.el.querySelectorAll<HTMLButtonElement>('[data-slot]')) b.onclick = () => { void this._saveIn(b) }
+        void this._fillOnline(false)
+    }
+    /** a slot: here, and online under the player's name */
+    private async _saveIn(b: HTMLButtonElement) {
+        const slot = b.dataset.slot!, ok = this.onSave(slot), small = b.querySelector('small')!, d = this.onDownload()
+        small.textContent = ok ? 'Saved · ' + slotInfo(slot) : 'Could not save here (storage full?)'
+        if (!cloudKey() || !d) return
+        const me = d.players.find(p => !p.ai), t = Math.floor(d.tick / 10)
+        this._status('Saving online…')
+        try {
+            await cloudPut(cloudKey()!, this._online(slot), `${me?.name ?? '?'} · ${AGES[me?.age ?? 0].short} Age · ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`, await saveCode(saveFileText(d)), 'save' + SAVE_VERSION)
+            this._status(cloudName() ? `Saved online under ${cloudName()}.` : 'Saved online.')
+        } catch (err) { this._status((ok ? 'Saved here, not online: ' : 'Not saved: ') + (err as Error).message, true) }
     }
 
     loadMenu() {
-        this._show(`<h2>Load</h2>${persistent ? '' : '<p class="dim small">This page may not keep data: saves last until you close the page.</p>'}<div class="col">${SLOTS.map(s => `<button data-slot="${s}" ${readSave(s) ? '' : 'disabled'}>${s === 'auto' ? 'Autosave' : 'Slot ' + s}<small>${slotInfo(s)}</small></button>`).join('')}
+        this._show(`<h2>Load</h2>${persistent ? '' : '<p class="dim small">Without a name your games last until you close this page.</p>'}<div class="col">${SLOTS.map(s => `<button data-slot="${s}" ${readSave(s) ? '' : 'disabled'}>${s === 'auto' ? 'Autosave' : 'Slot ' + s}<small>${slotInfo(s)}</small></button>`).join('')}
             <button data-go="loadFile">Load save from file<small>A save made with Save to a file</small></button>
-            <button data-go="pasteMenu">Paste save code<small>A code made with Copy save code</small></button>
-            <button data-go="cloudLoadMenu">Load from cloud<small>The saves of your save key</small></button></div>
+            <button data-go="pasteMenu">Paste save code<small>A code made with Copy save code</small></button></div>
+            <div class="who">${this._whoHtml()}</div>
             <p class="status" id="gc-menu-status"></p>
             <div class="row"><button data-go="goBack">Back</button></div>`)
         for (const b of this.el.querySelectorAll<HTMLButtonElement>('[data-slot]')) b.onclick = () => {
             const d = readSave(b.dataset.slot!)
             if (d) this.onLoad(d)
         }
+        this._who(() => this.loadMenu())
+        void this._fillOnline(true)
     }
 
-    // ── Cloud saves (cloud.ts): three slots and the autosave, under the player's save key
-
-    /** A cloud save's line: its name and when */
-    private _cloudInfo(c?: CloudSave) {
-        return c ? `${c.name || 'a save'} · ${new Date(c.updated.replace(' ', 'T') + 'Z').toLocaleString()} · ${Math.round(c.size / 1024)} kB` : 'empty'
-    }
-
-    /** The key's box: show it, use another, keep it in the address where the page keeps nothing */
-    private _keyHtml() {
-        const k = cloudKey()
-        return `<div class="keybox"><p class="dim small">${k ? `Your saves are under your <b>save key</b>. Use it on another device to load them${keyKept() ? '' : '; <b>this page cannot remember it</b>: show it and keep it, or keep it in the address'}.` : 'Your first cloud save makes a <b>save key</b>: it is what finds your saves again, here or on another device.'}</p>
-            <div class="row">${k ? '<button data-go="showKey">Show my save key</button>' : ''}<button data-go="useKeyMenu">Use a save key</button>${k && !keyKept() ? '<button data-go="keyToAddress">Keep it in the address</button>' : ''}</div>
-            <textarea id="gc-keybox" readonly hidden></textarea></div>`
-    }
-
-    showKey() {
-        const box = this.el.querySelector<HTMLTextAreaElement>('#gc-keybox')
-        const k = cloudKey()
-        if (!box || !k) return
-        box.hidden = false
-        box.value = k
-        box.select()
-        copyText(k, box).then(ok => this._status(ok ? 'Copied your save key. Keep it private: it opens your saves.' : 'Your save key is selected above: copy it and keep it private.'))
-    }
-
-    keyToAddress() {
-        keepKeyInAddress()
-        this._status('Your save key is in the page\'s address now: bookmark the page to keep it (and do not share that link).')
-    }
-
-    useKeyMenu() {
-        const back = this._back
-        this._show(`<h2>Use a save key</h2><p class="dim small">The save key from another device (Show my save key there). Your saves here will be those of that key.</p>
-            <textarea id="gc-usekey" placeholder="32 or more letters and digits"></textarea>
-            <div class="row"><button data-go="goBack">Back</button><button class="primary" data-go="applyKey">Use this key</button></div>
-            <p class="status" id="gc-menu-status"></p>`)
-        this._back = back
-    }
-
-    async applyKey() {
-        const t = this.el.querySelector<HTMLTextAreaElement>('#gc-usekey')?.value ?? ''
-        if (!useKey(t)) { this._status('That is not a save key (32 to 64 letters, digits, - or _).', true); return }
-        try {
-            const list = await cloudList(cloudKey()!)
-            this._status(`Using that key: ${list.length ? `${list.length} cloud save${list.length > 1 ? 's' : ''} found` : 'no saves under it yet'}.`)
-        } catch (e) {
-            this._status('Key kept. ' + (e as Error).message, true)
-        }
-    }
-
-    async cloudSaveMenu() {
-        const back = this._back
-        const k = cloudKey()
-        this._show(`<h2>Save to cloud</h2><div class="col">${CLOUD_SLOTS.map((s, i) => `<button data-cloud="${s}">Cloud slot ${i + 1}<small>${k ? 'reading…' : 'empty'}</small></button>`).join('')}</div>
-            ${this._keyHtml()}<p class="status" id="gc-menu-status"></p>
-            <div class="row"><button data-go="goBack">Back</button></div>`)
-        this._back = back
-        for (const b of this.el.querySelectorAll<HTMLButtonElement>('[data-cloud]')) b.onclick = () => this._cloudSave(b)
-        if (k) this._fillCloud(k)
-    }
-
-    private async _fillCloud(k: string) {
-        try {
-            const list = await cloudList(k)
-            for (const b of this.el.querySelectorAll<HTMLButtonElement>('[data-cloud]')) {
-                const c = list.find(x => x.slot === b.dataset.cloud)
-                b.querySelector('small')!.textContent = this._cloudInfo(c)
-                if (b.dataset.load !== undefined) b.disabled = !c
-            }
-            return list
-        } catch (e) {
-            for (const b of this.el.querySelectorAll<HTMLButtonElement>('[data-cloud] small')) b.textContent = '?'
-            this._status((e as Error).message, true)
-            return null
-        }
-    }
-
-    private async _cloudSave(b: HTMLButtonElement) {
-        const d = this.onDownload()
-        if (!d) { this._status('No match to save.', true); return }
-        const k = ensureKey()
-        const me = d.players.find(p => !p.ai), t = Math.floor(d.tick / 10)
-        const name = `${me?.name ?? '?'} · ${AGES[me?.age ?? 0].short} Age · ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`
-        this._status('Saving to the cloud…')
-        try {
-            const c = await cloudPut(k, b.dataset.cloud!, name, await saveCode(saveFileText(d)), 'save' + SAVE_VERSION)
-            b.querySelector('small')!.textContent = this._cloudInfo(c)
-            this._status(`Saved to the cloud (${Math.round(c.size / 1024)} kB).${keyKept() ? '' : ' This page cannot remember your save key: Show my save key and keep it.'}`)
-            // the key's buttons, now that there is one
-            const kb = this.el.querySelector('.keybox')
-            if (kb) kb.outerHTML = this._keyHtml()
-            for (const x of this.el.querySelectorAll<HTMLButtonElement>('.keybox [data-go]')) x.onclick = () => (this as any)[x.dataset.go!]()
-        } catch (e) {
-            this._status('Not saved to the cloud: ' + (e as Error).message, true)
-        }
-    }
-
-    async cloudLoadMenu() {
-        const back = this._back
-        const k = cloudKey()
-        this._show(`<h2>Load from cloud</h2><div class="col">${['auto', ...CLOUD_SLOTS].map((s, i) => `<button data-cloud="${s}" data-load disabled>${s === 'auto' ? 'Cloud autosave' : 'Cloud slot ' + i}<small>${k ? 'reading…' : 'empty'}</small></button>`).join('')}</div>
-            ${this._keyHtml()}<p class="status" id="gc-menu-status"></p>
-            <div class="row"><button data-go="goBack">Back</button></div>`)
-        this._back = back
-        for (const b of this.el.querySelectorAll<HTMLButtonElement>('[data-cloud]')) b.onclick = async() => {
-            this._status('Loading from the cloud…')
-            try {
-                const c = await cloudGet(cloudKey()!, b.dataset.cloud!)
-                const r = readSaveFile(await saveCodeText(c.data ?? ''))
-                if (!r.ok) { this._status(r.why, true); return }
-                this.onLoad(r.data)
-            } catch (e) {
-                this._status('Not loaded: ' + (e as Error).message, true)
-            }
-        }
-        if (k) await this._fillCloud(k)
-        else this._status('No save key here yet: save to the cloud first, or Use a save key from another device.')
-    }
+    /** An online save's line: its name and when */
+    private _cloudInfo(c: CloudSave) { return `${c.name || 'a save'} · ${new Date(c.updated.replace(' ', 'T') + 'Z').toLocaleString()}` }
 
     goBack() {
         this._back()

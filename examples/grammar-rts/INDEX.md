@@ -41,3 +41,7 @@ Play: https://files.threepipe.org/p/gablecrown/items/?page=play
 ## To remember
 - When the city system and its instructions stand: **a thread of its own for our *not ready* models** (Palash asked to be reminded).
 - *Final* is set by Palash only.
+
+## Two games (2026-12-29)
+Asked for: the original kept as a game of its own beside the new one. *Gablecrown* (`index.html`, `sim/`, `view/`, `ui/`): its own look,
+saves under a name, at https://gablecrown.app.teenyapp.com. *Everytown* (`items/`): an address of its own. Both in the store.

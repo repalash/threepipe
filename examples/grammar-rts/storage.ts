@@ -17,10 +17,21 @@ export class MemoryStore implements KeyStore {
 }
 
 /**
+ * A page in a frame that may keep nothing itself, but the page round it may (cloud/play.ts.txt): that one hands over all it
+ * keeps in the frame's name as the page opens, and is told of each change
+ */
+export const HANDED = 'gc-kept:'
+export class HandedStore extends MemoryStore {
+    constructor(kept: Record<string, string>, private _tell: (key: string, value: string | null) => void) { super(); for (const [k, v] of Object.entries(kept)) super.setItem(k, v) }
+    setItem(key: string, value: string) { super.setItem(key, value); this._tell(key, String(value)) }
+    removeItem(key: string) { super.removeItem(key); this._tell(key, null) }
+}
+
+/**
  * The storage to use: `host.localStorage` if reading it, writing and removing a probe key all work, else a
  * MemoryStore (`persistent` false: saves last until the page is closed)
  */
-export function openStore(host: {localStorage?: KeyStore} | undefined = typeof window === 'undefined' ? undefined : window as never): {store: KeyStore, persistent: boolean} {
+export function openStore(host: {localStorage?: KeyStore, name?: string, parent?: {postMessage(m: unknown, to: string): void}} | undefined = typeof window === 'undefined' ? undefined : window as never): {store: KeyStore, persistent: boolean} {
     try {
         const ls = host?.localStorage
         if (ls) {
@@ -30,7 +41,10 @@ export function openStore(host: {localStorage?: KeyStore} | undefined = typeof w
             return {store: ls, persistent: true}
         }
     } catch {
-        // sandboxed, disabled or full: memory for this visit
+        // sandboxed, disabled or full: what the page round this one keeps, else memory for this visit
+    }
+    if (host?.name?.startsWith(HANDED)) {
+        try { return {store: new HandedStore(JSON.parse(host.name.slice(HANDED.length)), (key, value) => host.parent?.postMessage({gcKeep: [key, value]}, '*')), persistent: true} } catch { /* not ours */ }
     }
     return {store: new MemoryStore(), persistent: false}
 }

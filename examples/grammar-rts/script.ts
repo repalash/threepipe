@@ -13,6 +13,7 @@ import {gameOptions, Menus, type NewGame, readSave, writeSave} from './ui/menus.
 import {ControlsCard, Guide, Hints} from './ui/tutorial.js'
 import {GENERATORS} from './view/buildings.js'
 import {Look, LOOK_LIGHT} from './view/look.js'
+import {photos} from './items/photos.js'
 import {readJson} from './storage.js'
 
 // Gablecrown: a settlement and strategy game whose buildings are shape grammars that rebuild themselves as the game
@@ -50,6 +51,8 @@ async function init() {
     viewer.scene.mainCamera.far = 1200
     viewer.scene.mainCamera.fov = 38
     viewer.scene.mainCamera.updateProjectionMatrix()
+    // (its buildings' photos as small copies: 100 MB of them were waited for before the first house stood; ?photos=full: as they are)
+    if (q.get('photos') !== 'full') await photos(viewer, true)
     await viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr').catch(e => console.warn('environment', e))
     viewer.scene.environmentIntensity = 0.62
     // (the house project's stronger ambient occlusion, intensity .7 with 11 samples, was tried and left out: its noise
@@ -102,8 +105,9 @@ async function init() {
     /** A match: a new one, a saved one, or the title's live one (two computer players, the map shown) */
     async function play(options: GameOptions | SaveData, mode: {demo?: boolean, tutorial?: boolean, watch?: boolean} = {}) {
         stop()
-        loading.style.display = 'flex'
-        loading.querySelector('p')!.textContent = mode.demo ? 'Raising the valley…' : 'Generating the map and raising the towns…'
+        // (behind the title the town comes up by itself: the menu can be used at once)
+        loading.style.display = mode.demo ? 'none' : 'flex'
+        loading.querySelector('p')!.textContent = 'Generating the map and raising the towns…'
         const g = new Game(viewer, generators, options, settings, audio, mode.demo || mode.watch)
         g.attract = !!mode.demo
         if (look) { g.look = look; g.lighting = {...LOOK_LIGHT} }
@@ -208,6 +212,11 @@ async function init() {
                 .finally(() => { cloudSaving = false })
         }
     })
+
+    // (the page is left, or put away on a phone: the match as it is now)
+    const leaving = () => { if (game?.ready && !game.demo && game.world.winner === null) { autosaveAt = game.world.time; writeSave('auto', game.save()) } }
+    addEventListener('pagehide', leaving)
+    document.addEventListener('visibilitychange', () => { if (document.hidden) leaving() })
 
     // ── window.__game: the tests' and the coordinator's handle
     const api = {

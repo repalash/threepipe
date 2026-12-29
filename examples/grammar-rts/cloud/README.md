@@ -1,13 +1,16 @@
-# Gablecrown's cloud saves: the backend's source
+# The two games' apps on teenyapp: the source of their servers
 
-A copy of the teenyapp.com project "gablecrown" (a teenybase app on Cloudflare: https://gablecrown.app.teenyapp.com),
-as published on 2026-12-28.
+- **gablecrown** (https://gablecrown.app.teenyapp.com): the original game at `/`, and the saves of both games. `worker.ts.txt`,
+  `teenybase.ts.txt`.
+- **everytown** (https://everytown.app.teenyapp.com): the new game at `/`. `everytown.ts.txt`.
+- `play.ts.txt` is the page of either: the newest version in a frame; it keeps the game's settings and saves in the player's browser.
+
+`node examples/grammar-rts/tools/pages.mjs gablecrown|everytown [--publish]` puts them there. They show the newest release by themselves:
+only a change of the pages needs it.
 
 - `teenybase.ts.txt` is the config. The `saves` table: owner (the SHA-256 of the player's key), slot, name, data (the
   game's save code), version and size. One row per owner and slot, at most 1.5 MB. It has no rules, so the CRUD API
   refuses everyone but admins.
-- `play.ts.txt` is the page at `/`: the game, for anybody. The newest version in a frame; the player's key to their saved
-  games is kept in the browser, never in the address.
 - `worker.ts.txt` is the template's worker plus that page and the `/saves/list|get|put|delete` routes: POST JSON with the key,
   CORS for any origin, 12 slots per key.
 

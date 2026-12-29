@@ -34,4 +34,16 @@ for (const name of ['stone', 'slate', 'thatch', 'lime', 'oak', 'brick']) for (co
     writeFileSync(new URL(file, out), small); list[url] = file
 }
 writeFileSync(new URL('list.json', out), JSON.stringify(list, null, 1) + '\n')
+// Gablecrown, the original, reads the others too (how rough, how shaded, how high): 512 dots are enough for those, in a list of its own
+const all = {...list}
+let more = 0
+for (const [url, file] of Object.entries(list)) if (file === null) {
+    const name = url.split('/').pop().replace(/\.[a-z]+$/i, '').replace(/[^a-z0-9]+/gi, '-').toLowerCase() + '-small.webp', small = await sharp(await get(url)).resize({width: 512, height: 512, fit: 'inside', withoutEnlargement: true}).webp({quality: 78}).toBuffer()
+    if (Object.values(all).includes(name)) throw new Error('two are called ' + name)
+    writeFileSync(new URL(name, out), small)
+    all[url] = name
+    more += small.length
+}
+writeFileSync(new URL('list-all.json', out), JSON.stringify(all, null, 1) + '\n')
+console.log('and for the original', (more / 1e6).toFixed(1), 'MB')
 console.log(urls.size, 'materials;', Object.values(list).filter(Boolean).length, 'photos kept,', Object.values(list).filter(v => v === null).length, 'left out;', (before / 1e6).toFixed(0), 'MB ->', (after / 1e6).toFixed(1), 'MB')

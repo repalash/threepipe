@@ -146,8 +146,13 @@ async function serveAsset(c, urlPath) {
   return new Response(object.body, { headers })
 }
 
-// The game itself (play.ts)
-userApp.get('/', (c) => c.html(play('https://files.threepipe.org/p/gablecrown/v/0.3.55/examples/grammar-rts/items/pictures/share.jpg', 'Build a small town, look after its people, and shape the land around it. Plays in the browser, on a phone too.'), 200, { 'cache-control': 'no-cache' }))
+// The original game itself (play.ts)
+userApp.get('/', (c) => c.html(play({
+  name: 'Gablecrown', page: 'examples/grammar-rts/index.html', address: 'https://gablecrown.app.teenyapp.com/', colour: '#4f8a3c',
+  picture: 'https://files.threepipe.org/p/gablecrown/v/0.3.57/examples/grammar-rts/items/pictures/share-gablecrown.jpg',
+  about: 'Grow a small settlement into a crowned town: gather, farm, build, train and defend through four ages. In the browser, on a phone too.',
+  moved: ['Everytown', 'https://everytown.app.teenyapp.com/'],
+}), 200, { 'cache-control': 'no-cache' }))
 
 // SEO/AEO sidecar routes — crawlers expect /robots.txt + /sitemap.xml;
 // AI engines (ChatGPT, Claude, Perplexity) prefer /llms.txt as their entry point.

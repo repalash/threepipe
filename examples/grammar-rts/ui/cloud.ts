@@ -42,11 +42,26 @@ export function ensureKey(): string {
     return k
 }
 
+// ── Saves under a name: no login. The key is made of the name, so the same name finds the same saves on any device; and whoever
+// types that name finds them too. Names are the same whatever their capitals and spaces.
+const NAME_STORE = 'gablecrown.playername'
+export const plainName = (name: string) => name.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase()
+/** the key a name stands for */
+export async function keyOfName(name: string): Promise<string> {
+    const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('gablecrown name: ' + plainName(name))))
+    return btoa(String.fromCharCode(...h)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+/** the name the player's saves are under, if they gave one */
+export const cloudName = (): string | null => store.getItem(NAME_STORE)
+/** from now on under this name */
+export async function takeName(name: string) { const k = await keyOfName(name); store.setItem(KEY_STORE, k); store.setItem(NAME_STORE, name.trim().replace(/\s+/g, ' ')) }
+
 /** Another device's key, typed or pasted in; false when it is not one */
 export function useKey(k: string): boolean {
     const t = k.trim()
     if (!KEY_RE.test(t)) return false
     store.setItem(KEY_STORE, t)
+    store.removeItem(NAME_STORE)
     return true
 }
 
