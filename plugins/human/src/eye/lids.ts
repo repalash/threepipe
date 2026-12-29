@@ -56,3 +56,59 @@ export function eyeLids(position: ArrayLike<number>, index: ArrayLike<number>, c
     }
     return lids.map(v => Math.round(1000 * v) / 1000)
 }
+
+/** Columns of {@link eyeCorner}, from 8.4 to 16.9 mm towards the nose */
+export const CORNER_COLUMNS = 18
+export const cornerColumn = (i: number) => 8.4 + 0.5 * i
+
+/**
+ * The bottom of the corner of an eye at the nose, for {@link createEyeTissueGeometry}: between the lids beside the eyeball there is a
+ * valley in the skin, as deep as the head happens to be made. For each column the height of its lowest line (y), where wet tissue
+ * lies in it (z), and how much higher it may be in its middle: in mm from the middle of the eye. It stays below the edges of the lids.
+ * @param nose where the nose is: -1 or 1, along x
+ */
+export function eyeCorner(position: ArrayLike<number>, index: ArrayLike<number>, center: ArrayLike<number>, nose: 1 | -1, radius = 0.0116): number[] | undefined {
+    // the front of the skin on a grid of 0.5 mm, from y = -8 to 4
+    const unit = EYE.radius / radius, rows = 25, low = -8, front = new Float32Array(CORNER_COLUMNS * rows).fill(-Infinity)
+    for (let t = 0; t < index.length; t += 3) {
+        const o = 3 * index[t], near = (position[o] - center[0]) * unit * nose
+        if (near < 6 || near > 20 || Math.abs((position[o + 1] - center[1]) * unit) > 12) continue
+        const a = 3 * index[t], b = 3 * index[t + 1], c = 3 * index[t + 2]
+        const ax = near, ay = (position[a + 1] - center[1]) * unit, bx = (position[b] - center[0]) * unit * nose, by = (position[b + 1] - center[1]) * unit, cx = (position[c] - center[0]) * unit * nose, cy = (position[c + 1] - center[1]) * unit
+        const area = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay)
+        if (Math.abs(area) < 1e-9) continue
+        for (let i = Math.max(0, Math.ceil((Math.min(ax, bx, cx) - 8.4) * 2)); i <= Math.min(CORNER_COLUMNS - 1, (Math.max(ax, bx, cx) - 8.4) * 2); i++) {
+            const x = cornerColumn(i)
+            for (let j = Math.max(0, Math.ceil((Math.min(ay, by, cy) - low) * 2)); j <= Math.min(rows - 1, (Math.max(ay, by, cy) - low) * 2); j++) {
+                const y = low + 0.5 * j, p = ((bx - x) * (cy - y) - (cx - x) * (by - y)) / area, q = ((cx - x) * (ay - y) - (ax - x) * (cy - y)) / area
+                if (p < 0 || q < 0 || p + q > 1) continue
+                front[i * rows + j] = Math.max(front[i * rows + j], (p * position[a + 2] + q * position[b + 2] + (1 - p - q) * position[c + 2] - center[2]) * unit)
+            }
+        }
+    }
+    const line: number[][] = []
+    for (let i = 0; i < CORNER_COLUMNS; i++) {
+        let sum = 0, at = 0, deep = Infinity
+        for (let j = 4; j < rows - 4; j++) deep = Math.min(deep, Math.max(front[i * rows + j], 2))
+        // the middle of all that is about as deep
+        for (let j = 4; j < rows - 4; j++) {
+            const w = Math.exp(-2 * (Math.max(front[i * rows + j], 2) - deep))
+            sum += w
+            at += w * (low + 0.5 * j)
+        }
+        // the lower one of the edges to both sides
+        const y = at / sum, edge = [1, -1].map(way => {
+            let high = -Infinity
+            for (let j = 0; j < rows; j++) if ((low + 0.5 * j - y) * way > 0 && Math.abs(low + 0.5 * j - y) < 3.2) high = Math.max(high, front[i * rows + j])
+            return high
+        })
+        line.push([y, deep, Math.min(...edge)])
+    }
+    if (line.some(([y, z]) => !isFinite(y) || z > 14)) return undefined
+    return line.flatMap(([y, z, edge], i) => {
+        const [a, b] = [line[Math.max(0, i - 1)], line[Math.min(CORNER_COLUMNS - 1, i + 1)]]
+        // it goes on from the front of the eyeball, and lies on the skin where that is higher
+        const skin = (a[1] + 2 * z + b[1]) / 4, most = (a[2] + 2 * edge + b[2]) / 4 - 1.3, wet = Math.min(Math.max(skin + 0.3, 6.9 + 0.22 * (cornerColumn(i) - 9)), Math.max(most, skin - 0.4))
+        return [(a[0] + 2 * y + b[0]) / 4, wet, Math.min(0.75, Math.max(0, most - wet))]
+    }).map(v => Math.round(1000 * v) / 1000)
+}

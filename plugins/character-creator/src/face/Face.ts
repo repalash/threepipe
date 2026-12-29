@@ -17,7 +17,7 @@ import {
     type WebGLRenderTarget,
 } from 'threepipe'
 import {
-    createHairGeometrySteps, createIrisMapsSteps, createScleraMapSteps, eyeLids, EyePlugin, growHairSteps, HairPlugin, type HairSettings, type HairStrands,
+    createHairGeometrySteps, createIrisMapsSteps, createScleraMapSteps, eyeCorner, eyeLids, EyePlugin, growHairSteps, HairPlugin, type HairSettings, type HairStrands,
     IRIS_COLORS, type IrisMaps, type IrisOptions, Pace, type ScleraOptions, seededRandom, SkinPlugin, type Steps,
 } from '@threepipe/plugin-human'
 import {type CharacterExpression, type CharacterInfo, CharacterRig} from '@threepipe/plugin-character'
@@ -462,8 +462,10 @@ export class Face {
         if (!quick && (form || lids !== this._lidsAt)) {
             this._lidsAt = lids
             const g = this.head.geometry, half = MORPHS.indexOf('blinkHalf'), by = g.morphAttributes.position[half].array
-            for (const e of this.eyes) {
-                const at = eyeLids(g.attributes.position.array, g.index!.array, e.position.clone().add(this.neck.position).toArray(), this.model.info.eyeRadius, [{by, amount: halfShut(lids)}])
+            for (const [i, e] of this.eyes.entries()) {
+                const center = e.position.clone().add(this.neck.position).toArray(), radius = this.model.info.eyeRadius, nose = i ? 1 : -1
+                const at = eyeLids(g.attributes.position.array, g.index!.array, center, radius, [{by, amount: halfShut(lids)}])
+                if (form) EyePlugin.FitTissue(this._tissues[i], nose, eyeCorner(g.attributes.position.array, g.index!.array, center, nose, radius), radius)
                 Object.assign((e.material as any).userData._eye, {lids: at})
                 ;(e.material as any).setDirty()
             }

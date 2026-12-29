@@ -160,3 +160,5 @@ Tell an eye where the lids of its head are, and it sits in the face: a soft shad
 ```typescript
 eye.material.userData._eye.lids = eyeLids(position, index, [x, y, z], 0.0116) // vertices of the head, and the middle of the eyeball there
 ```
+
+The corner at the nose is as deep as the head happens to be made. `EyePlugin.FitTissue(tissue, nose, eyeCorner(position, index, center, nose))` fills it with wet tissue that stays behind the lids. `tissue` is from `EyePlugin.CreateTissue()`, `nose` is 1 or -1: where the nose is along x.

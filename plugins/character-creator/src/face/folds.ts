@@ -33,7 +33,7 @@ export class FoldMaker {
     private _regions: Uint8Array
     /** 0 to 1: where folds may move. Not at eyes, mouth, nose and ears, where the shape has to fit */
     private _free: Float32Array
-    private _split = new Map<number, {broad: Float32Array, fine: Float32Array, map: Int16Array}>()
+    private _split = new Map<number, {broad: Float32Array, map: Int16Array}>()
     private _person?: Person
     /** How u and v change along the skin at each vertex, for 1 m in x, y and z */
     private _along: Float32Array
@@ -95,7 +95,7 @@ export class FoldMaker {
                     fine[3 * i + c] = moved[3 * own[i] + c] - broad[3 * i + c]
                 }
             }
-            this._split.set(age, parts = {broad, fine, map: this._draw(fine)})
+            this._split.set(age, parts = {broad, map: this._draw(fine)})
         }
         return parts
     }
@@ -165,7 +165,7 @@ export class FoldMaker {
      * @param age one of the ages of the model
      */
     async move(age: number, moved: Float32Array, folds: FaceFolds, seed: number, rest?: () => Promise<void>): Promise<Float32Array> {
-        const {normal, own, uv, unique, info} = this._head, n = own.length, {broad, fine, map} = this._parts(age, moved)
+        const {normal, own, uv, unique, info} = this._head, n = own.length, {broad, map} = this._parts(age, moved)
         await rest?.()
         const person = this._personOf(folds.seed ?? seed)
         let field = person.ages.get(age)
@@ -177,7 +177,7 @@ export class FoldMaker {
             for (let i = 0; i < n; i++) {
                 if (rest && i % 4096 === 4095) await rest()
                 const o = 3 * own[i], free = this._free[i], s = person.swap[i], keep = 1 - 0.65 * (this._regions[i] + this._regions[n + i]) / 255
-                for (let c = 0; c < 3; c++) a[c] = b[c] = fine[3 * i + c]
+                for (let c = 0; c < 3; c++) a[c] = b[c] = moved[o + c] - broad[3 * i + c]
                 if (free) {
                     const x = uv[2 * own[i]] + person.shift[2 * i], y = uv[2 * own[i] + 1] + person.shift[2 * i + 1]
                     if (s < 1) read(map, x, y, a)

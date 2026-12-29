@@ -299,7 +299,15 @@ Fresh stills of the original against the live page `human-face`, the same camera
 
 It did not change the time of a frame at the distance of a portrait (15 ms for `human-face`, 17 for `face-maker`), and costs 1.5 ms close up.
 
-Still open: wet glints in the inner corner, a red edge in the nostril of `human-face`, the warm inside of the ear, hair and a beard that are a little thin, relief finer than the maps, and the saved person of `character-plugin`, which was made before this.
+**And after that** ([beside the original](https://files.threepipe.org/b/threepipe/pr-468/same-man-3.jpg)):
+
+- Beard: more than half of its strands are white in the data. They did not show, as the beard shared the settings of the hair of the head, which lies in its own shadow. It has its own mesh and settings now.
+- Hair of the head is 1.35 times as wide, and covers the skin at the sides.
+- Corner of the eye: the bump lay behind the skin of the new heads, and in front of a deep hole in the old one. `eyeCorner()` measures the valley between the lids, and the tissue fills it.
+- Nostrils: dark now.
+- The person of `character-plugin` was saved again.
+
+Still open: the red inside of the ear. Making the ear thinner for the light did nothing: it is light that goes from skin to skin inside of it, which nothing here follows. Relief that is finer than the maps.
 
 Older list, still different, in the order in which it is seen:
 

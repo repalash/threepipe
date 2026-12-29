@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 import {PerspectiveCamera, Vector3} from 'three'
-import {createEyeGeometry, createEyeTissueGeometry, EYE, eyeDistance, eyeLids} from '../../plugins/human/src'
+import {createEyeGeometry, createEyeTissueGeometry, EYE, eyeCorner, eyeDistance, eyeLids} from '../../plugins/human/src'
 import {lensPoint, PortraitCameraPlugin, shiftLens} from '../../plugins/webgi-plugins/src'
 
 describe('eye shape', () => {
@@ -71,6 +71,43 @@ describe('tissue beside the eye', () => {
         const low = eyeLids(position, index, center, 0.0116, [{by: down, amount: 1}])!
         expect(low[2 * at(0)]).toBeCloseTo(lids[2 * at(0)] - 1, 0)
         expect(eyeLids(position, index, [1, 1, 1])).toBeUndefined()
+    })
+})
+
+describe('eyeCorner', () => {
+    /** Skin in front of an eye with a groove from the ball to the nose, `deep` mm below its edges at z = 11 */
+    const skin = (deep: number) => {
+        const position: number[] = [], index: number[] = [], n = 81
+        for (let j = 0; j < n; j++) {
+            for (let i = 0; i < n; i++) {
+                const x = 4 + 0.25 * i, y = -10 + 0.2 * j
+                position.push(1e-3 * x, 1e-3 * y, 1e-3 * (11 - deep * Math.max(0, 1 - Math.abs(y + 2) / 2)))
+            }
+        }
+        for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) index.push(j * n + i, j * n + i + 1, j * n + n + i, j * n + i + 1, j * n + n + i + 1, j * n + n + i)
+        return eyeCorner(position, index, [0, 0, 0], 1)!
+    }
+    it('finds the groove, and stays below the edges of the lids', () => {
+        for (const deep of [2, 4, 7]) {
+            const c = skin(deep)
+            for (let i = 0; i < c.length; i += 3) {
+                expect(c[i]).toBeCloseTo(-2, 0)
+                expect(c[i + 1] + c[i + 2]).toBeLessThan(11 - 1.2)
+                if (deep > 2) expect(c[i + 1]).toBeGreaterThan(11 - deep)
+            }
+        }
+    })
+    it('makes tissue there that faces out, on both sides', () => {
+        const corner = skin(5)
+        for (const nose of [1, -1] as const) {
+            const g = createEyeTissueGeometry(0.0116, nose, 24, corner), p = g.getAttribute('position'), n = g.getAttribute('normal')
+            let seen = 0
+            for (let i = 0; i < p.count; i++) if (p.getX(i) * nose > 0.0115 && p.getX(i) * nose < 0.0135 && Math.abs(p.getY(i) + 0.002) < 0.001 && p.getZ(i) > 0.0055) {
+                seen++
+                expect(n.getZ(i)).toBeGreaterThan(0.5)
+            }
+            expect(seen).toBeGreaterThan(20)
+        }
     })
 })
 

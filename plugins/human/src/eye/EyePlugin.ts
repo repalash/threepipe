@@ -121,6 +121,13 @@ export class EyePlugin extends AViewerPluginSync {
         return mesh
     }
 
+    /** Fits what {@link CreateTissue} made to the corner of a head, from {@link eyeCorner} */
+    static FitTissue(tissue: Mesh2, nose: 1 | -1, corner?: number[], radius = 0.0116) {
+        const old = tissue.geometry
+        tissue.geometry = createEyeTissueGeometry(radius, nose, undefined, corner) as any
+        old.dispose()
+    }
+
     private _isEye(material?: IMaterial | null) { return this.enabled && !!material?.userData._eye }
 
     readonly materialExtension: MaterialExtension = {

@@ -71,8 +71,9 @@ export function createEyeGeometry(radius: number, segments = 96) {
  * What is seen between the lids beside the eyeball: the wet skin behind them, and the small pink bump at the nose. The front
  * of a flat ellipsoid that is wider than the ball. It does not turn with the eye.
  * @param nose where the nose is: -1 or 1, along x
+ * @param corner where the corner of this head is, from {@link eyeCorner}: then the tissue fills it
  */
-export function createEyeTissueGeometry(radius: number, nose: 1 | -1, segments = 48) {
+export function createEyeTissueGeometry(radius: number, nose: 1 | -1, segments = 48, corner?: number[]) {
     const unit = radius / 11.6, position: number[] = [], color: number[] = [], index: number[] = []
     const cap = (center: number[], size: number[], rough: number) => {
         const first = position.length / 3
@@ -97,7 +98,26 @@ export function createEyeTissueGeometry(radius: number, nose: 1 | -1, segments =
         }
     }
     cap([0, 0, 0], [14.8, 7.5, 8.2], 0)
-    cap([12.7 * nose, -1.1, 4.3], [1.6, 1.2, 1.35], 0.03)
+    if (corner) {
+        // a strip along the corner that bends down to its sides, with the small bump in its middle. Small waves make the light on it break
+        const first = position.length / 3, across = 14, columns = corner.length / 3, long = 3 * (columns - 1)
+        for (let i = 0; i <= long; i++) {
+            const c = Math.min(columns - 2, Math.floor(i / 3)), f = i / 3 - c, x = 8.4 + i / 6, [y, z, more] = [0, 1, 2].map(k => MathUtils.lerp(corner[3 * c + k], corner[3 * c + 3 + k], f))
+            for (let j = 0; j <= across; j++) {
+                const v = 2 * j / across - 1, bump = Math.exp(-(((x - 12.6) / 1.5) ** 2)) * Math.max(0, 1 - 3 * v * v)
+                const wave = 0.09 * Math.sin(2.1 * x + 3 * v) * Math.sin(5 * v + 1.3 * x) + 0.02 * Math.sin(5.3 * x - 7 * v + 1) * Math.sin(3.1 * x + 9 * v)
+                position.push(...[x * nose, y + 3.1 * v, z - 1.1 * v * v + more * bump + (0.3 + more) * wave * MathUtils.smoothstep(x, 9.4, 11)].map(p => p * unit))
+                const red = MathUtils.smoothstep(x, 9.2, 11.6), dark = 1 - 0.35 * MathUtils.smoothstep(x, 13.5, 16.5)
+                color.push(...[0.42, 0.24, 0.185].map((p, k) => dark * MathUtils.lerp(p, [0.3, 0.085, 0.075][k], red)))
+            }
+        }
+        for (let i = 0; i < long; i++) {
+            for (let j = 0; j < across; j++) {
+                const a = first + i * (across + 1) + j, b = a + across + 1
+                index.push(...nose > 0 ? [a, b, a + 1, b, b + 1, a + 1] : [a, a + 1, b, b, a + 1, b + 1])
+            }
+        }
+    } else cap([12.7 * nose, -1.1, 4.3], [1.6, 1.2, 1.35], 0.03)
     const g = new BufferGeometry2()
     g.setAttribute('position', new Float32BufferAttribute(position, 3))
     g.setAttribute('color', new Float32BufferAttribute(color, 3))

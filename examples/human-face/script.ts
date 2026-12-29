@@ -21,7 +21,7 @@ import {
 } from 'threepipe'
 import {
     createIrisMaps,
-    eyeLids,
+    eyeCorner, eyeLids,
     EyePlugin,
     gatherTufts,
     growHair,
@@ -150,6 +150,16 @@ function clothOf(points: Float32Array) {
     return g
 }
 
+/** Some of the strands */
+function select({points, counts, triangles, radius, taper, pigment}: Parameters<typeof half>[0], stays: (strand: number) => boolean) {
+    const keep = Uint8Array.from(counts, (_, i) => stays(i) ? 1 : 0), all = new Uint8Array(points.length / 3)
+    for (let i = 0, at = 0; i < counts.length; at += counts[i++]) if (keep[i]) all.fill(1, at, at + counts[i])
+    return {
+        points: points.filter((_, i) => all[Math.floor(i / 3)]), taper: taper.filter((_, i) => all[i]), counts: counts.filter((_, i) => keep[i]), triangles: triangles.filter((_, i) => keep[i]),
+        radius: radius.filter((_, i) => keep[i]), pigment: pigment.filter((_, i) => keep[i >> 1]),
+    }
+}
+
 /** Every second strand where `thin` says so, wider for the one that is not there. The others stay */
 function half({points, counts, triangles, radius, taper, pigment}: {points: Float32Array, counts: Uint8Array, triangles: Uint32Array, radius: Float32Array, taper: Float32Array, pigment: Float32Array}, thin: (triangle: number) => boolean) {
     const less = Uint8Array.from(triangles, t => thin(t) ? 1 : 0), stays = less.map((l, i) => l && i % 2 ? 0 : 1), keep = new Uint8Array(points.length / 3)
@@ -218,7 +228,8 @@ async function loadPerson(id: keyof typeof PEOPLE) {
         const eye = EyePlugin.CreateEye(info.eyeRadius, {...createIrisMaps(IRIS_COLORS[PEOPLE[id].iris]), scleraMap: scleras[i] as any, scleraColor: '#c2aa9c', limbus: 0.7, limbusWidth: 1, relief: 0.75, irisColor: '#6b5f50', pupil: state.pupil, lids: eyeLids(position, index, info.eyes[side], info.eyeRadius)})
         eye.position.fromArray(info.eyes[side]).sub(neck.position)
         eye.castShadow = false // it lies behind the lids: then a glance does not draw all shadows again
-        const tissue = EyePlugin.CreateTissue(info.eyeRadius, eye.position.x > 0 ? -1 : 1)
+        const nose = eye.position.x > 0 ? -1 : 1, tissue = EyePlugin.CreateTissue(info.eyeRadius, nose)
+        EyePlugin.FitTissue(tissue, nose, eyeCorner(position, index, info.eyes[side], nose, info.eyeRadius), info.eyeRadius)
         tissue.position.copy(eye.position)
         neck.add(eye as any, tissue as any)
         return eye
@@ -226,17 +237,31 @@ async function loadPerson(id: keyof typeof PEOPLE) {
 
     // the strands of the original: all of the first person, only brows and lashes of the second
     const [points, counts, radius, taper, pigment, triangles] = strands
-    const settings = {scatter: 0.42, specular: 0.5, minWidth: 0.18, tufts: 0.8, depth: 1.7}
+    const settings = {scatter: 0.5, specular: 0.55, minWidth: 0.22, tufts: 0.8, depth: 1.5}
     const all = {
         points: unpack(new Uint16Array(points), info.hair_points), counts: new Uint8Array(counts), triangles: new Uint32Array(triangles),
         // a beard is thinner in the data than what the original draws from near
         radius: Float32Array.from(new Uint16Array(radius), v => (v < 1600 ? 2.2 : 1) * v * 1e-8), taper: Float32Array.from(new Uint8Array(taper), v => v / 255), pigment: Float32Array.from(new Int16Array(pigment), v => v / 4000),
     }
-    const own = onPhone ? half(all, t => g.attributes.scalp.getX(index[3 * t]) > 0.1) : all, natural = own.pigment
+    const own = onPhone ? half(all, t => g.attributes.scalp.getX(index[3 * t]) > 0.1) : all
     // on the scalp strands lean together in small tufts
     gatherTufts(own, i => 0.4 * g.attributes.scalp.getX(index[3 * own.triangles[i]]))
-    const hairs = [HairPlugin.CreateHair(own, settings)]
-    HairPlugin.Follow(hairs[0], head as any)
+    // more than half of the beard is white: single hairs that catch the light, where the hair of the head lies in its own shadow. Brows and lashes have 8 points
+    const isBeard = Uint8Array.from(own.triangles, (t, i) => own.counts[i] !== 8 && g.attributes.scalp.getX(index[3 * t]) < 0.1 ? 1 : 0), white = (i: number) => own.pigment[2 * i] < 0.05
+    own.radius.forEach((r, i) => {
+        if (!isBeard[i]) {
+            // the hair of the head covers the skin
+            if (own.counts[i] !== 8) own.radius[i] = 1.35 * r
+            return
+        }
+        // some of the white ones are thick, most are hardly there
+        own.radius[i] = r * (!white(i) ? 1.6 : i * 0.618 % 1 < 0.3 ? 2.3 : 0.9)
+        if (!white(i)) own.pigment[2 * i] *= 2.4
+    })
+    const beardHair = select(own, i => !!isBeard[i]), restHair = select(own, i => !isBeard[i])
+    const hairs = [HairPlugin.CreateHair(restHair, settings), HairPlugin.CreateHair(beardHair, {scatter: 0.58, specular: 1.15, minWidth: 0.3, depth: 0.8, tufts: 0.3})]
+    for (const h of hairs) HairPlugin.Follow(h, head as any)
+    // hairs: head, beard, fuzz, and what grow() adds
     // the fine fair hair all over a face: it is there only from near
     const balls = [info.eyes.L, info.eyes.R], fuzz = HairPlugin.CreateHair(growHair(g as any, {
         count: onPhone ? 65000 : 130000, seed: 5, points: 4, length: 0.0021, lengthVariation: 0.7, radius: 9e-6, curl: 0.2, curls: 0.6, gravity: 0, pigment: [0.08, 0],
@@ -255,7 +280,7 @@ async function loadPerson(id: keyof typeof PEOPLE) {
     shirt.userData.areaShadowMap = 512
     shirt.castShadow = shirt.receiveShadow = true
 
-    return {id, head, neck, eyes, hairs, shirt, skin, natural, grown: rootShade > 0}
+    return {id, head, neck, eyes, hairs, shirt, skin, natural: [restHair.pigment, beardHair.pigment], grown: rootShade > 0}
 }
 type Person = Awaited<ReturnType<typeof loadPerson>>
 
@@ -275,13 +300,13 @@ function pigmentOf(natural?: Float32Array): (i: number) => Pigment {
 /** The hair that is grown here: on the scalp of the second person */
 function grow(p: Person) {
     if (!p.grown) return
-    const old = p.hairs[2]
+    const old = p.hairs[3]
     const hair = HairPlugin.CreateHair(growHair(p.head.geometry as any, {
         count: onPhone ? 120000 : 240000, mask: 'scalp', length: state.hairLength / 1000, lengthVariation: 0.4, radius: onPhone ? 8e-5 : 4.6e-5, points: 10, gravity: 0,
         curl: state.curls, curls: 1 + state.hairLength / 9, pigment: [6, 0], tufts: 0.6 * (1 - state.curls),
     }), {scatter: 0.8, specular: 1.2, minWidth: 0.25, depth: 0.9, tufts: 1})
     HairPlugin.Follow(hair, p.head as any)
-    p.hairs[2] = hair
+    p.hairs[3] = hair
     if (!old) return
     old.removeFromParent()
     old.geometry.dispose()
@@ -321,7 +346,7 @@ function apply(what: 'all' | 'pose' | 'look' = 'all') {
     viewer.setDirty()
 }
 function paintHair() {
-    person?.hairs.forEach((h, i) => { if (i !== 1) HairPlugin.SetPigment(h, pigmentOf(i ? undefined : person!.natural)) })
+    person?.hairs.forEach((h, i) => { if (i !== 2) HairPlugin.SetPigment(h, pigmentOf(person!.natural[i])) })
     viewer.setDirty()
 }
 function paintEyes() {
@@ -362,7 +387,7 @@ async function show(id: keyof typeof PEOPLE) {
         person.shirt.removeFromParent()
     }
     person = next
-    if (!next.hairs[1]) grow(next)
+    if (!next.hairs[3]) grow(next)
     state.tone = PEOPLE[id].tone
     state.iris = PEOPLE[id].iris
     state.hairColor = 'natural'
