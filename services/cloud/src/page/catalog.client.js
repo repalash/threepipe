@@ -146,7 +146,11 @@ const validId = s => /^[\w.-]{1,80}\/[\w.()-]{1,160}$/.test(String(s || '')) ? S
 async function api(path, params) {
     const q = new URLSearchParams()
     for (const [k, v] of Object.entries(params || {})) for (const x of [v].flat()) if (x !== '' && x !== undefined && x !== null) q.append(k, x)
-    const r = await fetch(API + path + (q.toString() ? '?' + q : ''))
+    // without the session: an answer for everyone comes from the edge cache, one for a signed-in visitor is read from the database
+    // each time. With it only their likes, and what is not there for everyone (staff open an asset that waits for approval)
+    const get = credentials => fetch(API + path + (q.toString() ? '?' + q : ''), {credentials})
+    let r = await get(params?.liked ? 'same-origin' : 'omit')
+    if (r.status === 404 && UI.user()) r = await get('same-origin')
     if (!r.ok) throw new Error('HTTP ' + r.status)
     return r.json()
 }
@@ -349,6 +353,7 @@ function readUrl() {
     const p = new URLSearchParams(location.search)
     for (const k of FILTERS) S[k] = k === 'tag' ? [...new Set(p.getAll('tag').map(t => t.slice(0, 100)).filter(Boolean))].slice(0, 8) : (p.get(k) || '').slice(0, 100)
     if (!LICENCES[S.license]) S.license = ''
+    if (S.order === 'best') S.order = '' // the default now: links from before
     if (!KINDS.some(([k]) => k === S.kind)) S.kind = ''
     S.a = validId(p.get('a'))
 }
@@ -363,7 +368,7 @@ const browsing = () => !!(S.kind || S.q || S.source || S.license || S.tag.length
 const LICENCES = {free: {label: 'No conditions', params: {commercial: 1, attribution: 0}}, commercial: {label: 'Commercial use', params: {commercial: 1}}}
 /** The list's parameters for the view (status ok: the catalog's default) */
 function query() {
-    return {kind: S.kind, source: S.source, tag: S.tag, q: S.q, order: S.order || 'name', ...LICENCES[S.license]?.params, ...S.likes ? likedQuery() : {}}
+    return {kind: S.kind, source: S.source, tag: S.tag, q: S.q, order: S.order || 'best', ...LICENCES[S.license]?.params, ...S.likes ? likedQuery() : {}}
 }
 
 /* ---------- likes: with an account in it (src/likes.ts), else in this browser until the next sign-in ---------- */
@@ -461,7 +466,7 @@ filtersNode.className = 'side-filters'
 filtersNode.setAttribute('role', 'group')
 filtersNode.setAttribute('aria-label', 'Filters')
 UI.sideSection(filtersNode)
-const ORDERS = [['', 'Name'], ['best', 'Best'], ['-created', 'Newest'], ['size', 'Smallest file'], ['-triangles', 'Most triangles']]
+const ORDERS = [['', 'Best'], ['name', 'Name'], ['-created', 'Newest'], ['size', 'Smallest file'], ['-triangles', 'Most triangles']]
 /** the facets shown (scripts/sample-assets/facets.mjs), in this order; the open ones (rig:, kit:) are too many to list */
 const FACET_ORDER = ['category', 'style', 'setting', 'era', 'size', 'material', 'palette']
 const SHOWN = 8
@@ -588,12 +593,12 @@ new MutationObserver(records => {
 }).observe(el('content'), {childList: true, subtree: true})
 
 /* ---------- the front page ---------- */
-// each row: its list's query, and the view of See all
+// each row: its list's query, and the view of See all. The best first (src/votes.ts)
 const ROWS = [
     {title: 'Procedural worlds', text: 'Dioramas and places built in code with threepipe, as GLB', query: {kind: 'model', tag: 'world'}, see: {kind: 'model', tag: ['world']}, wide: true},
-    {title: 'Models', text: 'glTF showcase models, with turntables', query: {kind: 'model', tag: 'showcase'}, see: {kind: 'model', tag: ['showcase']}},
-    {title: 'Environments', text: 'HDRIs from Poly Haven and ambientCG, to light a scene', query: {kind: 'environment', order: '-created'}, see: {kind: 'environment', order: '-created'}, wide: true},
-    {title: 'Materials', text: 'PBR materials from Poly Haven and ambientCG', query: {kind: 'material', order: '-created'}, see: {kind: 'material', order: '-created'}},
+    {title: 'Models', text: 'The best of all, by votes', query: {kind: 'model'}, see: {kind: 'model'}},
+    {title: 'Environments', text: 'HDRIs from Poly Haven and ambientCG, to light a scene', query: {kind: 'environment'}, see: {kind: 'environment'}, wide: true},
+    {title: 'Materials', text: 'PBR materials from Poly Haven and ambientCG', query: {kind: 'material'}, see: {kind: 'material'}},
     {title: 'Animations', text: 'Skeletal clips, each played on the model it is made for', query: {kind: 'animation'}, see: {kind: 'animation'}},
     {title: 'Procedural models', text: 'Trees, houses, bridges and more, built live with their parameters', query: {source: 'threepipe', tag: 'generator'}, see: {source: 'threepipe', tag: ['generator']}},
 ]
@@ -620,7 +625,7 @@ function drawHome() {
         const see = row.querySelector('[data-see]')
         const r = ROWS[see.dataset.see]
         try {
-            const {items, total} = await api('assets', {...r.query, limit: 16, count: 1})
+            const {items, total} = await api('assets', {...r.query, order: 'best', limit: 16, count: 1})
             if (token !== homeToken || !strip.isConnected) return
             if (!items.length) return row.remove()
             see.textContent = 'See all ' + total.toLocaleString()

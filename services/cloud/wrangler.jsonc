@@ -80,7 +80,7 @@
     "rules": [{ "type": "Text", "globs": ["**/*.html", "**/*.client.js", "**/*.css", "**/*.svg"], "fallthrough": true }],
     // every night (UTC): the catalog's use of the day before, added up into D1 (src/catalogEvents.ts). Nothing expires: s/, b/
     // and p/ stay until deleted
-    "triggers": { "crons": ["23 2 * * *"] },
+    "triggers": { "crons": ["23 2 * * *", "53 */3 * * *"] },
     "r2_buckets": [
         { "binding": "CLOUD_BUCKET", "bucket_name": "threepipe-cloud" },
         // served by R2 on samples.threepipe.org and asset-samples.threepipe.org (SAMPLES_URL)
