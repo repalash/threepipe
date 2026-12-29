@@ -20,7 +20,7 @@
     /** the maps one looks through first */
     const LANDS = [{from: 0, land: 'canyon', x: -126, z: 180, rot: 2, hour: 10.4}, {from: 0.55, land: 'delta', x: -90, z: -44, rot: 3, hour: 9.6}, {from: 1.1, land: 'pass', x: -126, z: -62, rot: 3, hour: 10.6, year: 3.5}, {from: 1.65, land: 'cliffs', x: 172, z: 118, rot: 1, hour: 11, to: 2.2}]
     /** who comes to live there too: where (from the first house), how turned, and their houses' numbers */
-    const NEIGHBOURS = [[52, -14, 0, {seed: 21, 'h.seed': 5}], [70, -10, 0, {seed: 34, 'h.seed': 22, 'h.width': 8}], [50, 8, 0, {seed: 5, 'h.seed': 40}], [70, 12, 0, {seed: 13, 'h.seed': 9}]].map(([x, z, rot, more]) => ({x, z, rot, look: {wide: 16, deep: 16, 'h.width': 7, 'h.depth': 5, 'h.height': 2.4, 'h.rise': 3, 'h.floors': 1, ...more}}))
+    const NEIGHBOURS = [[52, -14, 0, {seed: 21, 'h.seed': 5}], [70, -10, 0, {seed: 34, 'h.seed': 22, 'h.width': 8}], [50, 8, 0, {seed: 5, 'h.seed': 40}], [70, 12, 0, {seed: 13, 'h.seed': 9}]].map(([x, z, rot, more]) => ({x, z, rot, look: {wide: 14, deep: 14, 'h.width': 7, 'h.depth': 5, 'h.height': 2.4, 'h.rise': 3, 'h.floors': 1, ...more}}))
     const step = async(n = 1) => { for (let k = 0; k < n; k++) { film.tick(1000 / 60); if (k % 3 === 0) await film.rest(0) } }
     const made = async() => { for (let n = 0; n < 400 && live().busy; n++) await film.rest(4) }
     /** its numbers, put where the grips put them */
@@ -98,9 +98,9 @@
     // ── from where one looks, about the home
     const V = (x, z, y, dist, yaw, pitch) => ({x, z, y, dist, yaw, pitch, fov: 26})
     const isle = [
-        [2.2, V(0, 0, 1, 104, 1.1, 0.34)], [4, V(0, 0, 3, 86, 0.95, 0.38)], [5, V(0, 0, 4, 58, 0.75, 0.38)], [5.8, V(0, -1, 5, 34, 0.6, 0.36)], [6.3, V(0, -1, 5, 40, 0.52, 0.44)], [7.6, V(0, 0, 5, 62, 0.42, 0.5)], [8.8, V(0, 0, 5, 68, 0.5, 0.5)], [10.4, V(0, 0, 5, 122, 0.66, 0.58)], [13.2, V(0, 0, 5, 122, 0.56, 0.5)],
+        [2.2, V(0, 0, 1, 104, 1.1, 0.34)], [4, V(0, 0, 3, 86, 0.95, 0.38)], [5, V(0, 0, 4, 58, 0.75, 0.38)], [5.8, V(0, -1, 7, 37, 0.6, 0.34)], [6.3, V(0, -1, 7, 42, 0.52, 0.42)], [7.6, V(0, 0, 5, 62, 0.42, 0.5)], [8.8, V(0, 0, 5, 68, 0.5, 0.5)], [10.4, V(0, 0, 5, 122, 0.66, 0.58)], [13.2, V(0, 0, 5, 122, 0.56, 0.5)],
         [14.6, V(0, -4, 6, 128, 0.46, 0.34)], [15.6, V(0, 2, 6, 134, 0.42, 0.42)], [17, V(-4, 2, 5, 138, 0.52, 0.46)], [19, V(4, 0, 5, 142, 0.4, 0.48)], [20.2, V(28, 0, 5, 156, 0.2, 0.52)], [21.6, V(44, 0, 5, 128, 0.12, 0.5)], [22.5, V(66, 8, 5, 62, 0.1, 0.5)], [23.7, V(68, 9, 5, 48, 0.16, 0.44)], [25, V(36, 0, 5, 146, 0.24, 0.46)], [27.2, V(34, 2, 5, 158, 0.36, 0.4)], [28.4, V(20, 0, 6, 120, 0.42, 0.3)],
-        [29.4, V(2, -6, 6, 30, 0.42, 0.16)], [30, V(2.4, -6, 6, 27, 0.4, 0.15)], [31.4, V(34, 0, 10, 150, 0.32, 0.32)], [32.8, V(34, 0, 10, 158, 0.28, 0.32)],
+        [29.4, V(2, -6, 6, 30, 0.42, 0.16)], [30, V(2.4, -6, 6, 27, 0.4, 0.15)], [31.4, V(34, 0, 12, 132, 0.32, 0.32)], [32.8, V(34, 0, 12, 140, 0.28, 0.32)],
     ]
     const look = t => {
         const turn = keys => keys.map(([s, k]) => [s, {...k, x: spot.x + k.x, z: spot.z + k.z, yaw: k.yaw + spot.rot * Q}]), l = LANDS.find(q => t >= q.from && t < (q.to ?? q.from + 0.55))
@@ -114,30 +114,32 @@
     const toolNow = name => { tool = name }
     const plan = () => {
         const c = [ISLE.x, ISLE.z], P = (x, z) => [c[0] + x, c[1] + z], ring = (r, a0, a1, n) => Array.from({length: n + 1}, (_, k) => { const a = a0 + (a1 - a0) * k / n; return P(Math.cos(a) * r, Math.sin(a) * r) })
-        const N = NEIGHBOURS.map(n => ({...n, x: c[0] + n.x, z: c[1] + n.z})), roof = (q, up) => () => film.page(q.x, F().land.height(q.x, q.z) + up, q.z - 2.4), flat = (x, z) => S()._edit.fit('house', x, z, 0, 0, undefined, false, [8, 8])
+        const N = NEIGHBOURS.map(n => ({...n, x: c[0] + n.x, z: c[1] + n.z})), roof = (q, up) => () => film.page(q.x, F().land.height(q.x, q.z) + up, q.z - 2.4), 
+            // (the nearest place to it where it can stand)
+            flat = (x, z) => { for (let q = 0; q < 26; q += 2) for (let a = 0; a < 6.28; a += q ? 0.4 : 7) { const f = S()._edit.fit('house', x + Math.cos(a) * q, z + Math.sin(a) * q, 0, 0, undefined, false, [7, 7]); if (!f.no) return f } return {x, z, no: 'nowhere'} }
         clicks = [
             ...LANDS.slice(1).map(l => ({at: l.from, to: () => mapAt(l.land), does: () => arrive(l)})), {at: 2.2, to: () => mapAt('islands'), does: () => arrive({...ISLE, from: 2.2, land: undefined})},
             {at: 2.5, to: () => tileAt('Raise'), does: () => toolNow('Raise')}, {at: 4.05, to: () => tileAt('Flatten'), does: () => toolNow('Flatten')}, {at: 5, to: () => tileAt('Cottage'), does: async() => { toolNow('Cottage'); await holds(ROOM, 0) }},
             {at: 6, to: roof(ISLE, 1.4), does: async() => { now = {...ROOM}; await grab() }}, {at: 8.9, to: () => tileAt('Flatten'), does: () => { nothing(); toolNow('Flatten') }}, {at: 10.6, to: roof(ISLE, 2), does: async() => { toolNow('Cottage'); await grab() }},
             {at: 13.4, to: () => tileAt('Raise'), does: () => { nothing(); toolNow('Raise') }}, {at: 15.1, to: () => tileAt('Undo'), does: async() => { toolNow('Undo'); S()._shaper.stop(); S()._undo(); await step(6) }},
             {at: 15.5, to: () => tileAt('Cliff'), does: () => toolNow('Cliff')}, {at: 16.8, to: () => tileAt('Dig'), does: () => toolNow('Dig')}, {at: 17.9, to: () => tileAt('Trees'), does: () => toolNow('Trees')}, {at: 19.1, to: () => tileAt('Flatten'), does: () => { nothing(); toolNow('Flatten') }},
-            {at: 20.3, to: () => tileAt('Cottage'), does: () => toolNow('Cottage')}, ...N.map((n, k) => ({at: 20.31 + k * 0.5, quiet: true, does: async() => { await holds(n.look, n.rot, n); const f = flat(n.x, n.z); if (f.no) console.log('neighbour', k, f.no); Object.assign(n, {x: f.x, z: f.z}) }})),
-            {at: 22.4, to: roof(N[3], 1.6), does: async() => { now = {...N[3].look}; await grab(N[3]) }}, {at: 23.9, to: () => tileAt('Road'), does: () => { nothing(); toolNow('Road') }},
+            {at: 20.3, to: () => tileAt('Cottage'), does: () => toolNow('Cottage')}, ...N.map((n, k) => ({at: 20.31 + k * 0.5, quiet: true, does: async() => { if (!k) await step(20); const f = flat(n.x, n.z); console.log('neighbour', k, Math.round(f.x - c[0]), Math.round(f.z - c[1]), f.no ?? ''); Object.assign(n, {x: f.x, z: f.z}); await holds(n.look, n.rot, n) }})),
+            {at: 22.4, to: roof(N[3], 1.6), does: async() => { now = {...N[3].look}; await grab(N[3]) }}, {at: 24.02, to: () => tileAt('Road'), does: () => { nothing(); toolNow('Road') }},
             {at: 25.1, to: () => tileAt('Time'), does: () => { nothing(); toolNow('Time') }},
         ].sort((a, b) => a.at - b.at)
         acts = [
-            does({from: 2.72, to: 3.9, lead: 0.2, shape: 'raise', r: 17, much: 0.24, way: [P(-6, 4), P(8, 6), P(6, -7), P(-8, -6), P(-3, 6), P(4, 0)]}),
-            does({from: 4.25, to: 4.8, lead: 0.18, shape: 'flatten', r: 13, much: 0.95, way: [P(0, 0), P(-9, 5), P(6, 8), P(9, -6), P(-7, -8)]}),
+            does({from: 2.72, to: 3.9, lead: 0.2, shape: 'raise', r: 23, much: 0.29, way: [P(-9, 6), P(9, 8), P(9, -8), P(-9, -8), P(-7, 6), P(7, 5), P(0, 0)]}),
+            does({from: 4.25, to: 4.8, lead: 0.18, shape: 'flatten', r: 17, much: 1, way: [P(0, 0), P(-12, 6), P(4, 11), P(13, 2), P(6, -11), P(-10, -9)]}),
             does({from: 5.35, to: 5.37, lead: 0.33, way: [P(0, 0)], follow: true}),
-            does({from: 9.1, to: 10.4, lead: 0.18, shape: 'flatten', r: 17, much: 1, way: [P(0, -9), ...ring(24, -Q, 5 * Q, 26)]}),
+            does({from: 9.1, to: 10.4, lead: 0.18, shape: 'flatten', r: 18, much: 1, way: [P(0, -9), ...ring(26, -Q, 7 * Q, 36)]}),
             // (oops)
             does({from: 13.6, to: 14.6, lead: 0.18, shape: 'raise', r: 11, much: 0.8, way: [P(-2, -29), P(4, -28), P(10, -30), P(3, -29)]}),
             does({from: 15.7, to: 16.6, lead: 0.18, shape: 'cliff', r: 9, much: 1, high_: 12, way: [P(-32, 8), P(-26, 26), P(-8, 32), P(14, 30), P(26, 24)]}),
-            does({from: 17, to: 17.7, lead: 0.18, shape: 'lower', r: 6, much: 1, way: [P(-8, -42), P(-14, -33), P(-22, -28), P(-32, -24), P(-40, -18)]}),
+            does({from: 17, to: 17.7, lead: 0.18, shape: 'lower', r: 9, much: 1, way: [P(-6, -46), P(-13, -35), P(-20, -30), P(-30, -25), P(-20, -30), P(-12, -36), P(-26, -33), P(-40, -22)]}),
             does({from: 18.1, to: 18.9, lead: 0.18, take: takes.trees(7), way: [P(-33, 16), P(-16, 33), P(8, 33), P(24, 28)], follow: true}),
-            does({from: 19.3, to: 20.1, lead: 0.18, shape: 'flatten', r: 18, much: 1, way: [P(28, -12), P(48, -12), P(66, -8), P(74, 6), P(58, 10), P(44, 6)]}),
+            does({from: 19.3, to: 20.1, lead: 0.18, shape: 'flatten', r: 20, much: 1, way: [P(28, -10), P(48, -14), P(68, -12), P(78, 2), P(68, 14), P(50, 10), P(46, -8), P(62, -10), P(72, 4), P(56, 8)]}),
             ...N.map((n, k) => does({from: 20.6 + k * 0.5, to: 20.62 + k * 0.5, lead: 0.27, way: () => [[n.x, n.z]], follow: true})),
-            does({from: 24.1, to: 24.9, lead: 0.18, take: takes.ground('road', 2.6), way: [P(0, -19.5), P(4, -25), P(26, -26), P(44, -25), P(61, -21), P(61, 2), P(60, 16)], follow: true}),
+            does({from: 24.2, to: 24.92, lead: 0.17, take: takes.ground('road', 2.6), way: [P(0, -19.5), P(6, -23), P(24, -20), P(36, -10), P(45, -2), P(62, -2), P(62, 15)], follow: true}),
         ]
     }
     const arrive = async l => {
@@ -191,13 +193,14 @@
             if (!g) break
             if (t < p.from) { p.was ??= [...hand.at]; hand.at = near(p.was, [g.x, g.y], soft((t - p.from + 0.2) / 0.2)); busy = true; break }
             p.had ??= had(p)
+            if (!S()._gripped) { console.log('let go of', p.of, 'at', t.toFixed(1)); p.done = true; break }
             const u = clamp((t - p.from) / (p.to - p.from)), e = soft(u) * 0.7 + u * 0.3
             put(Object.fromEntries(Object.entries(p.to_).map(([k, v]) => [k, k === 'h.floors' ? u > 0.5 ? v : p.had[k] : mix(p.had[k], v, e)])))
             hand.at = [g.x, g.y]
             pressed = t
             only = {of: p.of, text: m(now[p.of.endsWith('plot.wide') ? 'wide' : p.of.endsWith('deep') ? 'deep' : 'h.width'])}
             busy = true
-            if (u >= 1) { p.done = true; if (p.last) { S()._pulled(); for (let n = 0; n < 500 && (n < 3 || S()._gripped?.waits); n++) { film.tick(0); await film.rest(12) } regrip() } }
+            if (u >= 1) { p.done = true; if (p.last && S()._gripped) { S()._pulled(); for (let n = 0; n < 500 && (n < 3 || S()._gripped?.waits); n++) { film.tick(0); await film.rest(12) } regrip() } }
             break
         }
         // it draws a slider
@@ -255,6 +258,8 @@
             SIDE = I().table.number('sun-light', 'side')
             film.heard = []
             film.at = 0
+            const told = s._say.bind(s)
+            s._say = text => { console.log(film.at.toFixed(1), 'says:', text); told(text) }
             film.large = 1.5
             sounds.play = (id, x, z, vol = 1) => { film.heard.push([+film.at.toFixed(3), id, vol, x === undefined ? 0 : Math.hypot(x - controls._at.x, z - controls._at.z), controls._at.dist]) }
             const {play} = game, on = play.step.bind(play)
