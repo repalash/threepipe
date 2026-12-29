@@ -110,6 +110,7 @@ test('glass-cornell-box', async({page}) => expect(page).toHaveTitle('Glass Corne
 test('glass-gallery', async({page}) => expect(page).toHaveTitle('Glass Gallery'))
 test('glass-research-scenes', async({page}) => expect(page).toHaveTitle('Glass Research Scenes'))
 test('glass-shell-game', async({page}) => expect(page).toHaveTitle('Glass Shell Game'))
+test('island-hop', async({page}) => expect(page).toHaveTitle('Island Hop'))
 test('look-playground', async({page}) => expect(page).toHaveTitle('Look Playground'))
 test('gltf-export', async({page}) => expect(page).toHaveTitle('GLTF Export'))
 test('gltf-export-base-path', async({page}) => expect(page).toHaveTitle('GLTF Export (Base Path)'))

@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Island Hop</title>
+    <link rel="help" type="text/plain" href="../llms.txt" title="For agents: about threepipe, the source of this example and how to use it">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <!-- Import maps polyfill -->
+    <!-- Remove this when import maps will be widely supported -->
+    <script async src="https://unpkg.com/es-module-shims@1.6.3/dist/es-module-shims.js"></script>
+
+    <script type="importmap">
+    {
+        "imports": {
+          "@threepipe/webgi-plugins": "./../../plugins/webgi-plugins/dist/index.mjs",
+          "threepipe": "./../../dist/index.mjs"
+        }
+    }
+
+    </script>
+    <style id="example-style">
+        html, body, #canvas-container, #mcanvas { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+        body { background: #a9d8f2; color: #fff; font: 700 20px/1.2 ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", Nunito, system-ui, sans-serif; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: none; }
+        #top { position: absolute; inset: max(16px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) auto max(20px, env(safe-area-inset-left)); display: flex; align-items: center; gap: 22px; z-index: 110; pointer-events: none; font-size: 28px; text-shadow: 0 2px 0 #1b3a5a55, 0 0 12px #1b3a5a44; }
+        #top > * { display: flex; align-items: center; gap: 6px; }
+        #top svg { width: 32px; height: 32px; display: block; filter: drop-shadow(0 2px 0 #1b3a5a55); }
+        #hearts i svg { color: #ffffff66; } #hearts i.on svg { color: #ff4f4f; }
+        #stars i svg { color: #ffffff66; } #stars i.on svg { color: #ffce2e; }
+        #purse svg { color: #ffce2e; }
+        #coins { min-width: 2ch; font-variant-numeric: tabular-nums; }
+        #stars { margin-left: auto; }
+        .pop { animation: pop .32s ease-out; }
+        @keyframes pop { 0% { transform: scale(1); } 35% { transform: scale(1.38); } 100% { transform: scale(1); } }
+        #mute { position: absolute; right: max(20px, env(safe-area-inset-right)); top: calc(max(16px, env(safe-area-inset-top)) + 46px); z-index: 120; }
+        button { font: inherit; color: #fff; background: #1b3a5a66; border: 0; border-radius: 12px; padding: 8px 14px; min-height: 40px; cursor: pointer; }
+        #mute { font-size: 14px; }
+        button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+        #title { position: absolute; left: 0; right: 0; top: 17%; text-align: center; z-index: 105; pointer-events: none; transition: opacity .6s, transform .6s; }
+        #title h1 { margin: 0; font-size: clamp(48px, 11vw, 118px); line-height: 1; letter-spacing: -.02em; text-shadow: 0 5px 0 #2a6fb0, 0 10px 34px #17406a66; }
+        #title p { margin: 14px 16px 0; font-size: clamp(16px, 2.4vw, 22px); text-shadow: 0 1px 0 #1b3a5a88, 0 0 14px #1b3a5a88; }
+        .playing #title { opacity: 0; transform: translateY(-30px); }
+        #end { position: absolute; left: 50%; bottom: 12%; transform: translate(-50%, 30px); opacity: 0; visibility: hidden; transition: opacity .5s, transform .5s; z-index: 115; text-align: center; background: #fffffff2; color: #1b3a5a; border-radius: 22px; padding: 22px 34px 24px; box-shadow: 0 14px 40px #17406a55; width: max-content; max-width: calc(100% - 40px); box-sizing: border-box; }
+        .won #end { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
+        #end h2 { margin: 0 0 6px; font-size: 34px; }
+        #end p { margin: 0 0 16px; font-weight: 600; font-size: 18px; }
+        #end button { background: #2f86dd; padding: 10px 26px; font-size: 20px; }
+        #pads { position: absolute; inset: auto 0 max(18px, env(safe-area-inset-bottom)) 0; display: none; justify-content: space-between; padding: 0 max(18px, env(safe-area-inset-right)) 0 max(18px, env(safe-area-inset-left)); z-index: 112; pointer-events: none; }
+        #pads div { display: flex; gap: 14px; }
+        #pads button { pointer-events: auto; width: 78px; height: 78px; border-radius: 50%; padding: 0; display: grid; place-items: center; touch-action: none; }
+        #pads button:active { background: #1b3a5aaa; }
+        #pads svg { width: 34px; height: 34px; }
+        @media (pointer: coarse) { #pads { display: flex; } .won #pads { display: none; } }
+        @media (max-width: 560px) { #top { gap: 14px; font-size: 22px; } #top svg { width: 25px; height: 25px; } }
+        @media (prefers-reduced-motion: reduce) { .pop { animation: none; } #title, #end { transition: none; } }
+    </style>
+    <script type="module" src="../examples-utils/global-loading.mjs"></script>
+    <script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./game.ts;./level.ts;./view.ts;./assets.ts;./sound.ts;./script.js"></script>
+</head>
+<body>
+<noscript>This threepipe example needs JavaScript. Its source and instructions for agents: <a href="../llms.txt">llms.txt</a></noscript>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="heart" viewBox="0 0 24 24"><path fill="currentColor" d="M12 21S3 15 3 8.6C3 5.500 5.400 3.500 7.900 3.500c1.700 0 3.200.9 4.100 2.400.9-1.500 2.400-2.400 4.100-2.400C18.600 3.500 21 5.500 21 8.600 21 15 12 21 12 21z"/></symbol>
+    <symbol id="star" viewBox="0 0 24 24"><path fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="m12 3 2.700 5.700 6.200.8-4.600 4.300 1.200 6.200L12 17l-5.500 3 1.200-6.200L3.100 9.500l6.200-.8z"/></symbol>
+    <symbol id="coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="currentColor"/><circle cx="12" cy="12" r="5.500" fill="#e09a12"/></symbol>
+</svg>
+<div id="canvas-container">
+    <canvas id="mcanvas"></canvas>
+</div>
+<div id="top">
+    <span id="hearts" aria-label="Health"><i class="on"><svg><use href="#heart"/></svg></i><i class="on"><svg><use href="#heart"/></svg></i><i class="on"><svg><use href="#heart"/></svg></i></span>
+    <span id="purse"><svg aria-hidden="true"><use href="#coin"/></svg><b id="coins">0</b></span>
+    <span id="stars" aria-label="Stars"><i><svg><use href="#star"/></svg></i><i><svg><use href="#star"/></svg></i><i><svg><use href="#star"/></svg></i></span>
+</div>
+<button id="mute" type="button" aria-pressed="false">Sound on</button>
+<div id="title"><h1>Island Hop</h1><p id="hint">Arrow keys to run, space to jump. Hold it to jump higher.</p></div>
+<div id="end" role="dialog" aria-labelledby="end-title"><h2 id="end-title">You made it!</h2><p id="result"></p><button id="again" type="button">Play again</button></div>
+<div id="pads">
+    <div><button type="button" data-key="left" aria-label="Left"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="#fff" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" data-key="right" aria-label="Right"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7" fill="none" stroke="#fff" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+    <div><button type="button" data-key="jump" aria-label="Jump"><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7" fill="none" stroke="#fff" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+</div>
+</body>
+</html>
