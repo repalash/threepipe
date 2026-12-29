@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {crowdOf, enjoyment, featuresOf, fitLooks, heldOutAccuracy, liking, rankOf, usefulness} from '../src/ranking.ts'
+import {crowdOf, enjoyment, featuresOf, fitLooks, heldOutAccuracy, liking, rankOf, setsOf, spread, usefulness} from '../src/ranking.ts'
 
 // the same numbers on every run
 const random = seed => () => { seed = seed * 1664525 + 1013904223 >>> 0; return seed / 2 ** 32 }
@@ -88,4 +88,43 @@ test('usefulness: rates, not totals; sites, not hits', () => {
     const l = liking(new Map([['many', {...none, seen: 5000, likes: 100}], ['loved', {...none, seen: 300, likes: 60}], ['new', {...none, seen: 1, likes: 1}]]))
     assert.ok(l.get('loved') > l.get('many') && l.get('loved') > l.get('new'), 'a better rate beats more likes, and one of one')
     assert.equal(rankOf(1.23456, 0.2, 0.5), 1.585)
+})
+
+test('setsOf: a kit of six or more, else what the source has outside its kits; fewer is no set', () => {
+    const of = (source, n, ...tags) => Array.from({length: n}, (_, i) => ({key: `${source}/${tags[0] ?? 'x'}-${i}`, source, tags, triangles: null, size: null, video: false}))
+    const sets = setsOf([...of('kenney', 9, 'kit:city', 'low-poly'), ...of('kenney', 5, 'kit:tiny'), ...of('kenney', 2), ...of('poly-haven', 8), ...of('one', 1)])
+    assert.deepEqual([...sets].map(([k, v]) => [k, v.length]), [['kit:city', 9], ['source:kenney', 7], ['source:poly-haven', 8]])
+})
+
+test('fitLooks: a few votes between sets order the sets, and their assets with them', () => {
+    const r = random(7), normal = () => Math.sqrt(-2 * Math.log(r() + 1e-12)) * Math.cos(2 * Math.PI * r())
+    // 60 kits of 3 sources: what a kit is worth is its own more than its source's
+    const kits = Array.from({length: 60}, (_, i) => ({name: `kit:k${i}`, source: `s${i % 3}`, worth: normal() * 1.5}))
+    const assets = kits.flatMap(k => Array.from({length: 20}, (_, i) => ({key: `${k.source}/${k.name}-${i}`, source: k.source, tags: [k.name], triangles: null, size: null, video: false})))
+    const features = featuresOf(assets), sets = setsOf(assets), truth = new Map(kits.map(k => [k.name, k.worth]))
+    const setVotes = Array.from({length: 300}, () => {
+        const a = kits[Math.floor(r() * 60)], b = kits[Math.floor(r() * 60)]
+        return {a: a.name, b: b.name, winner: r() < 1 / (1 + Math.exp(b.worth - a.worth)) ? 'a' : 'b', who: 'staff'}
+    })
+    const looks = fitLooks(features, [], sets, setVotes)
+    const found = new Map([...sets].map(([k, keys]) => [k, keys.reduce((s, x) => s + looks.get(x).score, 0) / keys.length]))
+    const c = rankCorrelation(found, truth)
+    assert.ok(c > 0.75, `ten votes a set: ${c}`)
+    // both bad: below a set nobody voted on
+    const bad = fitLooks(features, [], sets, [{a: 'kit:k0', b: 'kit:k1', winner: 'bad', who: 'staff'}])
+    assert.ok(bad.get('s0/kit:k0-3').score < -0.1 && bad.get('s0/kit:k0-3').score < bad.get('s2/kit:k5-3').score)
+    // a vote on a set that is not there any more, and a skip, change nothing
+    assert.equal(fitLooks(features, [], sets, [{a: 'kit:gone', b: 'kit:k1', winner: 'a', who: 'staff'}, {a: 'kit:k0', b: 'kit:k1', winner: 'skip', who: 'staff'}]).get('s0/kit:k0-3').score, 0)
+})
+
+test('spread: a list by rank mixes the sets, a better set still shows more, and the order in a set stays', () => {
+    const of = (set, source, n, worth) => Array.from({length: n}, (_, i) => ({key: `${source}/${set}-${i}`, source, set, created: `2026-01-${10 + i % 20}`, worth: worth - i / 1000}))
+    const best = [...spread([...of('kit:good', 'a', 300, 1), ...of('kit:fine', 'b', 300, 0.3), ...of('kit:weak', 'c', 300, -1)])].sort((x, y) => y[1] - x[1]).map(([k]) => k)
+    const top = best.slice(0, 48), n = set => top.filter(k => k.includes(set)).length
+    assert.ok(best[0] === 'a/kit:good-0' && n('good') > n('fine') && n('fine') > 3 && n('good') < 45, `${n('good')} ${n('fine')} ${n('weak')}`)
+    for (const set of ['good', 'fine', 'weak']) assert.deepEqual(best.filter(k => k.includes(set)).map(k => +k.split('-').pop()), Array.from({length: 300}, (_, i) => i))
+    // nothing voted on: each set's newest first, no kit twice before every source came up
+    const none = [...spread([...of('kit:x', 'a', 20, 0), ...of('kit:y', 'a', 20, 0), ...of('kit:z', 'b', 20, 0)].map(a => ({...a, worth: 0})))].sort((x, y) => y[1] - x[1]).map(([k]) => k)
+    assert.deepEqual(none.slice(0, 2).map(k => k[0]).sort(), ['a', 'b'])
+    assert.ok(none[0].endsWith('-19'))
 })
