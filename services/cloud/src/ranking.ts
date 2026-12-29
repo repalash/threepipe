@@ -229,3 +229,43 @@ export function spread(assets: {key: string, source: string, set?: string, creat
     }
     return new Map([...rank].map(([k, r]) => [k, round(r)]))
 }
+
+/** An asset the front page may show large; looks and unsure (Looks) when it has votes of its own */
+export interface Pick {key: string, source: string, looks?: number | null, unsure?: number | null}
+/** Unsure at most this: about two staff votes, three of signed-in users or eleven anonymous ones, so nobody puts an asset there alone */
+export const PICK_UNSURE = 0.8
+/** The assets the picks rotate through */
+const PICK_POOL = 40
+/** And those of one source among them */
+export const PICK_SOURCE = 8
+/** FNV-1a with a last mix, 0 to 1: keys that differ in one letter are far apart */
+function hash(s: string) {
+    let h = 0x811c9dc5
+    for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193)
+    h = Math.imul(h ^ h >>> 15, 0x85ebca6b)
+    h = Math.imul(h ^ h >>> 13, 0xc2b2ae35)
+    return ((h ^ h >>> 16) >>> 0) / 2 ** 32
+}
+/**
+ * The front page's large picks of a day (`2026-12-29`): `n` assets, no two of a source, the same all day. From the best looking by votes on the assets
+ * themselves (what is known from an asset's source and tags alone puts a blank one first as easily), above an average one; while there are
+ * fewer than PICK_POOL of these, `start` fills up, without those voted below average. All have their turn before one is back.
+ */
+export function picksOf(voted: Pick[], start: Pick[], day: string, n = 5): string[] {
+    const sure = (p: Pick) => (p.unsure ?? 1) <= PICK_UNSURE, looks = (p: Pick) => p.looks ?? 0
+    const pool = new Map<string, Pick>(), of = new Map<string, number>()
+    for (const p of [...voted.filter(x => sure(x) && looks(x) > 0).sort((a, b) => looks(b) - looks(a) || (a.key < b.key ? -1 : 1)), ...start.filter(x => !sure(x) || looks(x) > 0)]) {
+        const count = of.get(p.source) ?? 0
+        if (pool.size >= PICK_POOL || pool.has(p.key) || count >= PICK_SOURCE) continue
+        pool.set(p.key, p); of.set(p.source, count + 1)
+    }
+    // dealt into days once: each takes one of the `n` sources with the most left, which comes out even
+    const days: Pick[][] = [], byHash = (a: string, b: string) => hash(a) - hash(b)
+    const left = [...Map.groupBy(pool.values(), p => p.source).values()].map(list => list.sort((a, b) => byHash(a.key, b.key))).sort((a, b) => byHash(a[0].source, b[0].source))
+    while (left.some(l => l.length)) days.push(left.filter(l => l.length).sort((a, b) => b.length - a.length).slice(0, n).map(l => l.pop()!))
+    // the last days may be short: filled up from the others, those half the way round first
+    days.forEach((next, at) => {
+        for (let i = 0; i < days.length; i++) for (const p of days[(at + (days.length >> 1) + i) % days.length]) if (next.length < n && !next.some(x => x.source === p.source)) next.push(p)
+    })
+    return days.length ? days[Date.parse(day) / 86_400_000 % days.length].map(p => p.key).sort((a, b) => byHash(day + a, day + b)) : []
+}
