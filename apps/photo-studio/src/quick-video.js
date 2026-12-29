@@ -5,7 +5,7 @@ export async function turntable({canvas,width,height,render,progress,cancelled})
  let movie
  if(window.VideoEncoder&&window.VideoFrame){
     try{
-       const {film}=await import('./film.js?v=48')
+       const {film}=await import('./film.js')
        movie=await film(canvas,width,height,fps)
     }catch{ /* Some browsers only support captureStream with MediaRecorder. */ }
  }

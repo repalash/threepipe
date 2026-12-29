@@ -1,7 +1,8 @@
-import {readMaterials,surfaceControls,tileShader,swatches} from './materials.js?v=46'
-import {causticPass} from './crystal.js?v=24'
-import {opticsFrame,mask,lightingGLSL} from './profiles.js?v=58'
+import {readMaterials,surfaceControls,tileShader,swatches} from './materials.js'
+import {causticPass} from './crystal.js'
+import {opticsFrame,mask,lightingGLSL} from './profiles.js'
 import * as T from 'threepipe'
+import {environmentFile} from './catalog'
 import {RectAreaLightUniformsLib} from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js'
 import {EXRExporter} from 'three/examples/jsm/exporters/EXRExporter.js'
 
@@ -163,6 +164,12 @@ void main(){
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
 }`
+async function readMap(id){
+    const file=id.startsWith('catalog:')?await environmentFile(id.slice(8)):{url:'./'+id+'.exr',ext:'exr'}
+    const res=await fetch(file.url)
+    if(!res.ok)throw Error('Could not load this environment')
+    return new (file.ext==='hdr'?T.RGBELoader:T.EXRLoader)().setDataType(T.FloatType).parse(await res.arrayBuffer())
+}
 export async function createOptics(canvas){
     const mapsReady=readMaterials()
     RectAreaLightUniformsLib.init()
@@ -207,7 +214,7 @@ export async function createOptics(canvas){
     sky.frustumCulled=false;sky.renderOrder=-1000;scene.add(sky)
     const environments={}
     async function readEnvironment(id){
-    const raw=new T.EXRLoader().setDataType(T.FloatType).parse(await (await fetch('./'+id+'.exr')).arrayBuffer())
+    const raw=await readMap(id)
     const data=raw.data
     prepareRoom(data,raw.width,raw.height,id)
     const tex=new T.DataTexture(data,raw.width,raw.height,T.RGBAFormat,T.FloatType)
@@ -218,7 +225,9 @@ export async function createOptics(canvas){
     environments[id]={env,raw,data}
     }
     await readEnvironment('studio')
-    const loadRoom=id=>environments[id]?Promise.resolve():readEnvironment(id)
+    // One request for a room, however many ask for it at once; a failed one can be asked for again
+    const reading={}
+    const loadRoom=id=>environments[id]?Promise.resolve():reading[id]??=readEnvironment(id).finally(()=>delete reading[id])
     let {env,raw,data}=environments.studio
     scene.environment=env.texture
     const lightChunk=T.ShaderChunk.lights_fragment_begin.replace('rectAreaLight = rectAreaLights[ i ];',

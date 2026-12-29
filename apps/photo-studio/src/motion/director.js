@@ -1,7 +1,7 @@
-import {build,clip,formats,joins,length,limit,locate,moves,nameOf,ratio,readProject,speed,templates,watchMoves} from './sequence.js?v=72'
-import {renderEngine} from './renderer.js?v=72'
-import {exportFilm} from './encode.js?v=72'
-import {rigs} from '../recipes.js?v=58'
+import {build,clip,formats,joins,length,limit,locate,moves,nameOf,ratio,readProject,speed,templates,watchMoves,writeProject} from './sequence.js'
+import {renderEngine} from './renderer.js'
+import {exportFilm} from './encode.js'
+import {rigs} from '../recipes.js'
 
 const glyph=id=>'<i data-lucide="'+id+'"></i>'
 const btn=(id,icon,label,txt='')=>'<button id="mo'+id+'" aria-label="'+label+'" title="'+label+'">'+glyph(icon)+(txt?'<span>'+txt+'</span>':'')+'</button>'
@@ -50,6 +50,11 @@ function options(element,list,val){
 const values=list=>list.map(v=>[v,v])
 export async function direct(api,kind){
  api.moves=[...(api.id==='watch'?watchMoves:[]),...moves.filter(([id])=>id!=='finish'||api.choices.length>1)]
+ let unread
+ if(!api.project&&api.saved)try{
+    api.project=readProject({...api.saved,subject:api.id,model:api.title},api)
+    await Promise.all([...new Set(api.project.clips.map(c=>c.take.lighting.room))].map(api.loadRoom))
+ }catch(e){unread=e;api.project=null;console.error(e)}
  let p=api.project||build(api,kind),time=0,idx=0,tab=0,key=0,playing=false,loop=true,raf,timer,thumbTimer,notice,drag,previous,closed=false,encoding=false,cancelled=false,url
  const engine=renderEngine(api),undo=[],redo=[]
  const box=document.createElement('dialog')
@@ -159,6 +164,7 @@ export async function direct(api,kind){
     thumbs()
  }
  function refresh(){
+    api.remember(p)
     $('Ratio').value=p.format;$('Count').textContent=p.clips.length+' shots  ·  '+length(p)+'s'
     strip.replaceChildren()
     p.clips.forEach((c,i)=>{
@@ -288,7 +294,7 @@ export async function direct(api,kind){
  }
  function project(){
     overlay('Motion project','<p>Save the edit and studio settings. To reopen, load the same model first. Model files stay separate.</p><button id="moSave">Save project</button><button id="moLoad">Open project…</button><input type="file" id="moJSON" accept=".json" hidden>')
-    action('Save',()=>api.save(new Blob([JSON.stringify(p)],{type:'application/json'}),file+'.json'))
+    action('Save',()=>api.save(new Blob([JSON.stringify(writeProject(p))],{type:'application/json'}),file+'.json'))
     action('Load',()=>$('JSON').click())
     $('JSON').onchange=async()=>{
        try{
@@ -381,7 +387,8 @@ export async function direct(api,kind){
  }
  document.body.append(box)
  try{
-    icons();box.showModal();$('Back').blur();history();refresh();resize.observe($('Stage'))
+    icons();box.showModal();if(unread)note('The saved film could not be read, so this is a new one.')
+    $('Back').blur();history();refresh();resize.observe($('Stage'))
     await end;api.remember(p)
  }finally{
     closed=true;cancelAnimationFrame(raf);[timer,thumbTimer,notice].forEach(clearTimeout)

@@ -1,12 +1,12 @@
-import {navigation} from './navigation.js?v=46'
-import {finish,swatches} from './materials.js?v=46'
-import {stageDressing,cameraDolly,portraitLoft,tether,atelier,bench,macroRail} from './rooms.js?v=46'
-import {soundstage,polishedFloor,prepRoom} from './workshop.js?v=46'
-import {stageHardware} from './stages.js?v=46'
+import {navigation} from './navigation.js'
+import {finish,swatches} from './materials.js'
+import {stageDressing,cameraDolly,portraitLoft,tether,atelier,bench,macroRail} from './rooms.js'
+import {soundstage,polishedFloor,prepRoom} from './workshop.js'
+import {stageHardware} from './stages.js'
 import * as T from 'threepipe'
-import {makeGear} from './gear.js?v=46'
-import {lightingGLSL,opticsFrame} from './profiles.js?v=58'
-import {pose,MAX} from './optics.js?v=58'
+import {makeGear} from './gear.js'
+import {lightingGLSL,opticsFrame} from './profiles.js'
+import {pose,MAX} from './optics.js'
 const v=(...a)=>new T.Vector3(...a),rad=Math.PI/180
 const $=id=>document.getElementById(id)
 export function buildSet(onEdit,select,roomData){

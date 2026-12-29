@@ -1,4 +1,4 @@
-import {Muxer,ArrayBufferTarget} from './vendor/webm-muxer.mjs?v=48'
+import {Muxer,ArrayBufferTarget} from 'webm-muxer'
 // Give each angle its own presentation timestamp, independent of GPU speed.
 export async function film(canvas,width,height,fps){
  if(!globalThis.VideoEncoder)throw Error('WebCodecs is required for traced video')

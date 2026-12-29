@@ -1,5 +1,6 @@
 // The phone dock moves the editor's actual controls. Their values and listeners
 // survive a rotation, and the desktop layout gets the same nodes back.
+import {ASSETS,DOCS} from './assets.js'
 export function mobileStudio({library,showDevice,camera,photoNav,mini,renderTiles,MAX}){
  const $=id=>document.getElementById(id)
  const body=document.body
@@ -18,12 +19,12 @@ export function mobileStudio({library,showDevice,camera,photoNav,mini,renderTile
     card('lights',btn('allLights','sliders-horizontal','All lighting presets','Presets')+'<span class="spacer"></span>','')+
     card('camera',btn('precision','sliders-horizontal','Camera settings','Adjust')+'<span class="spacer"></span>',[35,50,72,85,100,135].map(n=>'<button data-focal="'+n+'">'+n+'<small>mm</small></button>').join(''))+
     card('set',btn('surfaces','palette','Surfaces and studio settings','Surfaces')+'<span class="spacer"></span>',
-      [['auto','Auto',''],['Tabletop','Atelier','atelier'],['Light box','Lightbox','jewelry'],['Studio','Loft','loft'],['Soundstage','Stage','bay']].map(([id,name,pic])=>'<button data-space="'+id+'">'+(pic?'<img alt="" loading="lazy" src="studios/'+pic+'-v61.jpg">':icon('scan'))+'<span>'+name+'</span></button>').join(''))+
+      [['auto','Auto',''],['Tabletop','Atelier','atelier'],['Light box','Lightbox','jewelry'],['Studio','Loft','loft'],['Soundstage','Stage','bay']].map(([id,name,pic])=>'<button data-space="'+id+'">'+(pic?'<img alt="" loading="lazy" src="'+ASSETS+'studios/'+pic+'-v61.jpg">':icon('scan'))+'<span>'+name+'</span></button>').join(''))+
     card('shots','<span class="spacer"></span>','')
  const more=document.createElement('dialog')
  more.id='toolsMenu'
  more.innerHTML='<div class="heading"><h2>More tools</h2><div class="spacer"></div>'+btn('hideTools','x','Close tools')+'</div><div id="actions"></div>'
- const actions=[['find','search','Search studio'],['import','folder-open','Import model'],['repeatPNG','download','Repeat PNG'],['new','image-plus','Save shot'],['compare','columns-2','Compare'],['spin','rotate-3d','Spin'],['highlight','scan','Place highlight'],['labels','tags','Set labels'],['detail','scan-search','Inspect gear'],['help','circle-help','Help']]
+ const actions=[['find','search','Search studio'],['import','folder-open','Import model'],['repeatPNG','download','Repeat PNG'],['new','image-plus','Save shot'],['compare','columns-2','Compare'],['spin','rotate-3d','Spin'],['highlight','scan','Place highlight'],['labels','tags','Set labels'],['detail','scan-search','Inspect gear'],['saveProject','cloud-upload','Save project'],['projects','folder','Projects'],['help','circle-help','Help']]
  const homes=new Map()
  let current='models',collapsed=false
  const selected=()=>!!body.classList.contains('edit')||!$('library').hidden
@@ -100,7 +101,7 @@ export function mobileStudio({library,showDevice,camera,photoNav,mini,renderTile
  }
  function menu(){
     $('actions').innerHTML=actions.filter(([id])=>!$(id).hidden).filter(([id])=>!['detail','labels'].includes(id)||body.dataset.mode!=='shot').map(([id,glyph,label])=>'<button data-for="'+id+'" class="'+($(id).classList.contains('on')?'on':'')+'">'+icon(glyph)+label+'</button>').join('')+
-      '<a href="uploads/" target="_blank">'+icon('list-checks')+'Cloud log</a><a href="studios/" target="_blank">'+icon('book-open')+'Studio guide</a>'
+      '<a href="'+DOCS+'studios/index.html" target="_blank">'+icon('book-open')+'Studio guide</a>'
     window.lucide.createIcons();more.showModal()
  }
  function start(){

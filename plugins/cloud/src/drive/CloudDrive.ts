@@ -19,6 +19,14 @@ export interface DriveItem {
 
 export interface DriveFolder {id: string, name: string, parent: string | null}
 
+/** An error of the drive with the HTTP status the server answered (404: no such item, 413: the drive is full, …). */
+export class CloudDriveError extends Error {
+    constructor(message: string, readonly status: number) {
+        super(message)
+        this.name = 'CloudDriveError'
+    }
+}
+
 /**
  * `cloud.drive`: the signed-in person's drive (services/cloud/src/drive.ts). An app's key reaches its own folder,
  * `Apps/<app>` in the person's drive (`cloud.auth.folder` is its id), and what is below it; without a `folder` option,
@@ -40,7 +48,7 @@ export class CloudDrive {
         })
         if (!res.ok) {
             const body = await res.json().catch(() => null) as {message?: string, error?: string} | null
-            throw new Error(`cloud.drive: ${body?.message ?? body?.error ?? `the server answered ${res.status}`}`)
+            throw new CloudDriveError(`cloud.drive: ${body?.message ?? body?.error ?? `the server answered ${res.status}`}`, res.status)
         }
         return (as === 'blob' ? res.blob() : res.json()) as Promise<T>
     }
@@ -88,7 +96,7 @@ export class CloudDrive {
     async saveFolder(name: string, files: {path: string, blob: Blob}[], o: {folder?: string, entry?: string, visibility?: DriveItem['visibility']} = {}): Promise<DriveItem> {
         const item = await this._send<DriveItem>('POST', '/items', {name, folder: o.folder, entry: o.entry ?? files[0]?.path, visibility: o.visibility})
         try {
-            for (const f of files) await this._put(`/items/${encodeURIComponent(item.id)}/${f.path.split('/').map(encodeURIComponent).join('/')}`, f.blob)
+            for (const f of files) await this.write(item.id, f.path, f.blob)
         } catch (e) {
             // a folder saved in part is of no use, and one made shared would stay public: it goes
             await this.remove(item.id).catch(() => undefined)
@@ -97,8 +105,19 @@ export class CloudDrive {
         return this.item(item.id)
     }
 
-    /** A folder's folders and items (default: the app's folder), and the path to it. */
-    list(folder?: string): Promise<{folder: DriveFolder, path: {id: string, name: string}[], folders: DriveFolder[], items: DriveItem[]}> {
+    /**
+     * Writes one file of an item, new or in place of the one at that path: how an app saves a document again without a new
+     * item (its id, name, folder, visibility and links stay).
+     */
+    async write(id: string, path: string, blob: Blob): Promise<void> {
+        await this._put(`/items/${encodeURIComponent(id)}/${path.split('/').map(encodeURIComponent).join('/')}`, blob)
+    }
+
+    /**
+     * A folder's folders and items (default: the app's folder), and the path to it. `usage`: the bytes in the person's whole
+     * drive and what it holds (not from a server older than it).
+     */
+    list(folder?: string): Promise<{folder: DriveFolder, path: {id: string, name: string}[], folders: DriveFolder[], items: DriveItem[], usage?: {used: number, quota: number}}> {
         return this._fetch(folder !== undefined ? `?folder=${encodeURIComponent(folder)}` : '')
     }
 

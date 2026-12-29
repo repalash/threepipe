@@ -1,5 +1,5 @@
 import * as T from 'threepipe'
-import {evaluate,limit,locate,ratio,speed} from './sequence.js?v=72'
+import {evaluate,limit,locate,ratio,speed} from './sequence.js'
 const rad=Math.PI/180
 const point=(...xyz)=>new T.Vector3(...xyz)
 export function renderEngine(api){

@@ -1,25 +1,29 @@
-import {workspace} from './workspace.js?v=57'
-import {mobileStudio} from './mobile.js?v=53'
-import {navigation} from './navigation.js?v=48'
-import {swatches} from './materials.js?v=46'
-import {profiles,defaults,mask} from './profiles.js?v=58'
-import {subjects,stageSample} from './catalogue.js?v=58'
+import {workspace} from './workspace.js'
+import {mobileStudio} from './mobile.js'
+import {navigation} from './navigation.js'
+import {swatches} from './materials.js'
+import {profiles,defaults,mask} from './profiles.js'
+import {subjects,stageSample} from './catalogue.js'
 import * as T from 'threepipe'
-import {createOptics,pose,MAX} from './optics.js?v=58'
-import {makeRing} from './solitaire.js?v=24'
-import {makeFlacon} from './flacon.js?v=14'
-import {buildSet} from './set.js?v=58'
-import {panel,rigs,recipe,recommended} from './recipes.js?v=58'
+import {ASSETS,DOCS,FORMS as asset} from './assets.js'
+import {createOptics,pose,MAX} from './optics.js'
+import {makeRing} from './solitaire.js'
+import {makeFlacon} from './flacon.js'
+import {buildSet} from './set.js'
+import {addRig,BUILT_IN,listed,panel,removeRig,rigInfo,rigs,recipe,recommended} from './recipes.js'
+import {gltfLoader,mainFile,pathOf,resourceOf} from './loaders.js'
+import {cleanName} from './setup.js'
+import {writeProject} from './motion/sequence.js'
 const $=id=>document.getElementById(id), all=s=>[...document.querySelectorAll(s)], icons=()=>window.lucide.createIcons()
 const v=(...p)=>new T.Vector3(...p),clamp=T.MathUtils.clamp,rad=Math.PI/180
-const asset='https://files.threepipe.org/a/1a2863a45b287b0c/'
 const html=(id,str)=>$(id).innerHTML=str
 const button=(id,label,glyph='',css='')=>'<button class="'+css+'" id="'+id+'">'+(glyph?'<i data-lucide="'+glyph+'"></i>':'')+label+'</button>'
 let notification
 function toast(s){$('toast').textContent=s;$('toast').hidden=false;clearTimeout(notification);notification=setTimeout(()=>$('toast').hidden=true,3150)}
 function modal(name,content){$('dialogTitle').textContent=name;html('dialogBody',content);icons();$('dialog').showModal()}
 function close(){$('dialog').close()}
-function save(blob,file){if(!blob)throw Error('Unable to make file');const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=file;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
+let exported=()=>{} // told of each photo, film and map the person saves
+function save(blob,file){if(!blob)throw Error('Unable to make file');exported(blob,file);const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=file;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
 const waitFrame=()=>new Promise(resolve=>requestAnimationFrame(resolve))
 const canvas=$('beauty')
 async function start(){
@@ -32,20 +36,32 @@ async function start(){
  let rig=recipe(0),cam,shots=[],selectedShot=0,rot=0,ratio=1,w=1,h=1
  let dirty=true,changed=true,spin=false,lock=false,place=false,recording=false,drag,loading=false
  let stage='auto',lightTab=0,term='',category='',roomTicket=0
- let touch,quick,desk
+ let touch,quick,desk,cloud
  const sessions=new Map()
  const past=[],future=[]
  const historyButtons=()=>{$('undo').disabled=!past.length;$('redo').disabled=!future.length;quick?.sync()}
+ // An undo step is the state before a gesture, kept only once the gesture changed something: a click that changes
+ // nothing is no step and leaves redo alone. The studio layout and the model's size are part of it.
+ let before
+ const moment=()=>({...saveState('Edit'),stage,size:d})
  function mark(){
     if(!cam||loading||recording)return
-    const state=saveState('Edit')
-    if(JSON.stringify(state)!==JSON.stringify(past.at(-1)))past.push(state)
+    settle();before=moment()
+ }
+ function settle(){
+    if(!before||loading||JSON.stringify(before)===JSON.stringify(moment()))return
+    past.push(before);before=null
     if(past.length>48)past.shift()
     future.length=0;historyButtons()
  }
  function travel(from,to){
-    if(!from.length||loading||recording||$('dialog').open)return
-    to.push(saveState('Edit'));applyState(from.pop());historyButtons()
+    if(loading||recording||$('dialog').open)return
+    settle();before=null
+    if(!from.length)return
+    to.push(moment())
+    const {stage:layout,size,...state}=from.pop()
+    if(size!==d)resizeModel(size)
+    stage=layout;updateRoom();applyState(state);historyButtons()
  }
  $('orbit').addEventListener('equipmentdrag',mark)
  $('undo').onclick=()=>travel(past,future)
@@ -143,7 +159,7 @@ async function start(){
       }
       $('lens').textContent=Math.round(c.lens)+' mm'
       $('camMeta').textContent=units(c.dist)+'  ·  '+Math.round(c.lens)+' mm'
-      dirty=changed=false
+      dirty=changed=false;settle()
       if(!moving)settled()
     }
  }
@@ -173,7 +189,7 @@ async function start(){
        if(stale())return
        if(drag){refineView();return}
        try{
-          const {trace}=await import('./trace.js?v=58')
+          const {trace}=await import('./trace.js')
           if(stale())return
           const k=Math.min(1,760/Math.max(w,h))
           $('liveTrace').querySelector('span').textContent='Tracing…'
@@ -262,9 +278,10 @@ async function start(){
     }
  }
  // Imported files stay in the tab. Keep their File handles, not a GPU scene per item.
+ const own=m=>!!(m?.files||m?.catalog) // from the person's files or the catalog, not a sample of the studio
  function thumbnail(i){
     const m=models[i]
-    return m.files?m.cover:i<2+subjects.length?'./'+(m.id==='digital'?'watch':m.id==='watch'?'meridian':m.id)+'.webp?v=58':asset+'assets/'+m.id+'.webp'
+    return m.files||m.cover?m.cover:i<2+subjects.length?'./'+(m.id==='digital'?'watch':m.id==='watch'?'meridian':m.id)+'.webp':asset+'assets/'+m.id+'.webp'
  }
  function trayItem(m,i){
     const b=document.createElement('button')
@@ -272,7 +289,7 @@ async function start(){
     const image=new Image();image.src=thumbnail(i);image.alt=''
     const label=document.createElement('span');label.textContent=m.title
     b.append(image,label);b.onclick=()=>chooseModel(i)
-    if(m.files){b.className='local';$('modelTray').prepend(b)}
+    if(own(m)){b.className='local';$('modelTray').prepend(b)}
     else $('modelTray').append(b)
  }
  function resizeModel(value){
@@ -288,7 +305,7 @@ async function start(){
     mm.value=+(d*1000).toFixed(2)
     function apply(){
        if(!mm.reportValidity())return
-       resizeModel(+mm.value/1000);close();toast(units(1)+' · '+$('room').textContent)
+       mark();resizeModel(+mm.value/1000);close();toast(units(1)+' · '+$('room').textContent)
     }
     for(const [name,size] of [['Ring',22],['Watch',70],['Bottle',160],['Shoe',290],['Person',1750],['Car',4600]]){
        const b=document.createElement('button')
@@ -411,7 +428,7 @@ async function start(){
     function light(i){mark();preset(i)}
     $('rigPick').onchange=e=>{light(+e.target.value);e.target.blur()}
     function room(value){
-       stage=value;updateRoom();dirty=true;$('setHome').click()
+       mark();stage=value;updateRoom();dirty=true;$('setHome').click()
        if(which==='set')$('roomChoice').value=value
        if(document.body.dataset.mode==='shot')mode('set')
     }
@@ -428,7 +445,7 @@ async function start(){
        models.forEach((m,i)=>add('Model',m.title,()=>chooseModel(i),thumbnail(i),m.files?'import local file':m.id+' '+(i<7?['bottle perfume','jewelry ring diamond','car automotive','watch chronograph','shoe sneaker','portrait human','watch digital'][i]:'shader ball '+m.family)))
        rigs.forEach(([label],i)=>add('Lighting',label,()=>light(i)))
        for(const o of $('pickStage').options)add('Studio',o.text,()=>room(o.value))
-       for(const [key,[name]] of Object.entries(swatches))add('Surface',name,()=>{mark();pickSurface(key);dirty=true;if(which==='set')library('set')},'textures/'+key+'.webp')
+       for(const [key,[name]] of Object.entries(swatches))add('Surface',name,()=>{mark();pickSurface(key);dirty=true;if(which==='set')library('set')},ASSETS+'textures/'+key+'.webp')
        choices.forEach((name,i)=>add('Finish',name,()=>{mark();applyVariant(i);looks();library(which)}))
        shots.forEach((s,i)=>add('Shot',s.title,()=>{mark();restoreShot(i)}))
        for(const [label,id] of [['Fit shot','fit'],['Reset set','setHome'],['Save shot','new'],['Compare','compare'],['Add light','add'],['Import model','import'],['Render','render'],['Motion Studio','motionStudio'],['Edit selected equipment','editSelected'],['Toggle path tracing','liveTrace'],['Camera controls','cameraRow'],['Help and shortcuts','help']])add('Action',label,()=>$(id).click())
@@ -516,6 +533,10 @@ async function start(){
     $('sizeNow').title='Set longest dimension · '+units(1)
     $('room').title='Choose studio layout';$('pickStage').value=stage;touch?.sync()
  }
+ const editsByModel=new Map(),savedMotion=new Map() // savedMotion: as read from a project, checked when Motion Studio opens it
+ let forget=false // a new project: the shots on screen are not kept for the model
+ let settledVersion=0 // the last load that ended: a model that is still loading has no state to save
+ let opening // the project being opened: its shots take the place of the model's own
  function install(model,id,variants=[],name='',files){
     const bounds=new T.Box3().setFromObject(model,true),size=bounds.getSize(v()),mid=bounds.getCenter(v())
     const axis=Math.max(...size.toArray())
@@ -530,7 +551,7 @@ async function start(){
     const wrap=new T.Group();wrap.add(model)
     model.position.sub(v(mid.x,bounds.min.y,mid.z))
     if(group){
-       sessions.set(subject,{current:saveState('Current'),shots,selectedShot,stage,size:d})
+       if(!forget)sessions.set(subject,{current:saveState('Current'),shots,selectedShot,stage,size:d})
        root.remove(group);dispose(group)
     }
     const previousGoal=cam?.goal
@@ -544,20 +565,21 @@ async function start(){
     if(spec?.credit)Object.assign(cam,{lens:spec.lens,elevation:spec.elevation,dist:spec.dist||3.24,zoom:spec.zoom,x:spec.x||0,y:spec.y||0})
     if(id>=0)$('aspect').value=spec.aspect||'1:1'
     cam.aspect=$('aspect').value;dimensions()
-    if(!files&&(!$('keep').checked||!shots.length)){
+    if(!files&&!spec.catalog&&(!$('keep').checked||!shots.length)){
         current=!shots.length&&rigId>=0?rigId:(spec.preset??(id===1?2:0))
         rig=recipe(current)
         if(id===1&&current===2)rig.ambient=.46
     }
-    $('byline').hidden=!spec?.credit
-    $('byline').textContent=spec?.credit||''
+    $('byline').hidden=!(spec?.credit||spec?.byline)
+    $('byline').textContent=spec?.credit||spec?.byline||''
+    $('byline').href=spec?.source||ASSETS+'subjects/credits.txt'
     for(let l of rig.lamps)delete l.aim
-    past.length=future.length=0;historyButtons();roomTicket++
+    past.length=future.length=0;before=null;historyButtons();roomTicket++
     $('project').textContent=subjectTitle();$('name').textContent=subjectTitle();$('name').title=subjectTitle()
     stage=spec?.stage||'auto';updateRoom()
     
-    const prior=sessions.get(id)
-    if(fresh){
+    const prior=opening||sessions.get(id)
+    if(fresh||own(spec)&&!prior){
        // A wide import should not inherit a previous portrait crop, or vice versa.
        const shape=(size.x*.97+size.z*.24)/Math.max(axis*.04,size.y+size.z*.15)
        if(shape>=1.95||shape<=.68){
@@ -575,7 +597,8 @@ async function start(){
        if(prior.size!==d)resizeModel(prior.size)
        else updateRoom()
        const state=structuredClone(prior.current)
-       if($('keep').checked){state.lighting=retained;state.current=current}
+       for(const s of [state,...shots])if(s.variant&&!choices[s.variant])s.variant=0
+       if($('keep').checked&&!opening){state.lighting=retained;state.current=current}
        applyState(state);html('shots','')
        for(const [j,s] of shots.entries()){applyVariant(s.variant);shotTile(s,j)}
        applyVariant(state.variant)
@@ -595,23 +618,25 @@ async function start(){
     loading=true;$('load').hidden=false;$('load').querySelector('strong').textContent=i<0?'Opening local model…':'Preparing '+models[i].title+'…'
     const urls=[]
     try{
-       if(i>=0&&models[i].make){install(models[i].make(),i);return}
-       const manager=new T.LoadingManager(),loader=new T.GLTFLoader(manager)
-       let contents,name=''
+       if(i>=0&&models[i].make){install(models[i].make(),i);return true}
+       const manager=new T.LoadingManager(),loader=gltfLoader(renderer,manager)
+       let contents,name='',base=''
        if(i<0||files){
-         const main=files.find(f=>/\.gl(b|tf)$/i.test(f.name))
+         const main=mainFile(files)
          if(!main)throw Error('Choose a .glb or .gltf model together with its resources.')
-         name=main.name.replace(/\.[^.]*$/,'').slice(0,60)
-         const byName=new Map(files.map(f=>[f.name,f]))
+         name=cleanName(main.name.replace(/\.[^.]*$/,''),'Model')
          manager.setURLModifier(path=>{
             if(/^(data|blob):/.test(path))return path
-            const f=byName.get(decodeURIComponent(path.split('/').pop()))
-            if(!f)throw Error('Missing local resource '+path)
+            const f=resourceOf(files,path,main)
             const u=URL.createObjectURL(f);urls.push(u);return u
          })
          contents=await main.arrayBuffer()
+       }else if(models[i].catalog){
+         const res=await fetch(models[i].url)
+         if(!res.ok)throw Error('This model could not be downloaded from the catalog.')
+         contents=await res.arrayBuffer();base=new URL('.',res.url||models[i].url).href
        }else{
-         const res=await fetch((models[i].credit?'./subjects/':asset+'models/')+(models[i].file||models[i].id)+'.glb')
+         const res=await fetch((models[i].credit?ASSETS+'subjects/':asset+'models/')+(models[i].file||models[i].id)+'.glb')
          if(!res.ok)throw Error('Model unavailable')
          contents=await res.arrayBuffer()
        }
@@ -631,14 +656,15 @@ async function start(){
             }))
          });await Promise.all(jobs)
        }}))
-       const parsed=await loader.parseAsync(contents,'')
+       const parsed=await loader.parseAsync(contents,base)
        await stageSample(parsed.scene,models[i],variants)
        if(request!==version){dispose(parsed.scene);return}
-       if(files)parsed.scene.traverse(o=>{if(o.isLight||o.isCamera)o.visible=false})
+       if(files||models[i]?.catalog)parsed.scene.traverse(o=>{if(o.isLight||o.isCamera)o.visible=false})
        install(parsed.scene,i,variants,name,files)
        if(files&&innerWidth<=1050){library('');document.body.classList.remove('edit')}
+       return true
     }catch(e){console.error(e);toast(String(e.message||e))}
-    finally{urls.forEach(url=>URL.revokeObjectURL(url));if(version===request){loading=false;$('load').hidden=true}}
+    finally{urls.forEach(url=>URL.revokeObjectURL(url));if(version===request){loading=false;settledVersion=version;$('load').hidden=true}}
  }
  function placing(on){
     place=on;$('highlight').classList.toggle('on',on);$('gate').classList.toggle('placing',on);$('aim').hidden=true
@@ -879,7 +905,7 @@ async function start(){
     }
  }
  function reframe(c,aspect){
-    if(models[subject]?.files){c.aspect=aspect;return}
+    if(own(models[subject])){c.aspect=aspect;return}
     const width=a=>{const [x,y]=a.split(':').map(Number);return Math.max(1,x/y)}
     const base=width(models[subject]?.aspect||'1:1')
     c.zoom=clamp(c.zoom*Math.min(base,width(aspect))/Math.min(base,width(c.aspect)),.35,5)
@@ -891,7 +917,8 @@ async function start(){
     all('#looks button').forEach(b=>b.classList.toggle('on',+b.dataset.look===i));roomTicket++;select(0);if(which==='set')library('set');all('[data-rig]').forEach(b=>b.classList.toggle('on',+b.dataset.rig===i));if(innerWidth<=1050||document.body.classList.contains('handset'))library('')
  }
  const equipment=[['Strip',.32,2.1],['Softbox',1.65,1.32],['Silk',2.6,1.78],['Ribbon',2.2,.24],['Fresnel',.16,.16],['Panel',1,1]]
- const rooms=[['studio','Black studio'],['daylight','Daylight'],['sunset','Sunset']]
+ const rooms=[['studio','Black studio','./studio-scene.webp'],['daylight','Daylight','./daylight-scene.webp'],['sunset','Sunset','./sunset-scene.webp']]
+ const addRoom=(id,name,thumb)=>{if(!rooms.some(r=>r[0]===id))rooms.push([id,cleanName(name,'Environment'),thumb])}
  const stockFixtures=[
     ['Softbox',panel('Softbox',-58,35,2.4,1.3,1,-1)],
     ['Octa',{...panel('Octa',27,31,2,1.45,1.45,-1.2,'#fff0df'),kind:'octa'}],
@@ -931,9 +958,11 @@ async function start(){
     }
     $('noResults').hidden=!!count
  }
+ // The person's own presets and the catalog's, as categories, when there are any
+ const addedRigs=()=>[['My presets','mine'],['From the catalog','catalog']].map(([label,from])=>[label,[...rigs.keys()].filter(i=>rigInfo(i)?.from===from&&listed(i)).join(',')]).filter(([,list])=>list)
  function lighting(){
     let tabs=['Rigs','Lights','Rooms']
-    const categories=[['All lighting',''],['New in Studio',rigs.slice(26).map((_,j)=>j+26).join(',')],['Watches',recommended.watch.join(',')],['Footwear',recommended.shoe.join(',')],['Projected light','20,21,22,23,24,25,33,35'],['Tabletop','30,31,32,33,34,35,36,40,0,1,2,4,5,8,10,11,17,20,21,22,23,24'],['Jewelry','33,41,30,31,32,2,3,6,8,9,13,17,22,23,24,25'],['Portrait','37,38,39,1,4,7,10,14,15,18,20,21,23,25'],['Automotive','26,27,28,29,3,6,7,9,12,13,16,19,20,23,24']]
+    const categories=[['All lighting',''],['New in Studio',rigs.slice(26,BUILT_IN).map((_,j)=>j+26).join(',')],...addedRigs(),['Watches',recommended.watch.join(',')],['Footwear',recommended.shoe.join(',')],['Projected light','20,21,22,23,24,25,33,35'],['Tabletop','30,31,32,33,34,35,36,40,0,1,2,4,5,8,10,11,17,20,21,22,23,24'],['Jewelry','33,41,30,31,32,2,3,6,8,9,13,17,22,23,24,25'],['Portrait','37,38,39,1,4,7,10,14,15,18,20,21,23,25'],['Automotive','26,27,28,29,3,6,7,9,12,13,16,19,20,23,24']]
     html('contents','<label class="search"><i data-lucide="search"></i><input type="search" id="filter" placeholder="Search '+tabs[lightTab].toLowerCase()+'…"></label><div id="lightingTabs">'+tabs.map((label,i)=>'<button class="'+(i===lightTab?'on':'')+'">'+label+'</button>').join('')+'</div>'+(!lightTab?'<select id="category" aria-label="Lighting category">'+categories.map(([label,val])=>'<option value="'+val+'">'+label+'</option>').join('')+'</select>':'<p class="hint">'+(lightTab===1?'Combine up to eight lights. Each new light can be moved and adjusted independently.':'Choose the environment for reflections and ambient fill.')+'</p>')+'<div class="tiles" id="browse"></div><p class="hint" id="noResults" hidden>No matches in this category.</p>')
     $('filter').value=term
     $('filter').oninput=e=>{term=e.target.value;filterLights();renderTiles()}
@@ -942,7 +971,7 @@ async function start(){
        $('category').value=category
        $('category').onchange=e=>{category=e.target.value;filterLights();renderTiles()}
        const order=new Set([current,...(recommended[models[subject].id]||[]),...rigs.keys()])
-       html('browse',[...order].map(i=>{
+       html('browse',[...order].filter(listed).map(i=>{
           const [label,bg,,lamps]=rigs[i]
           return '<button data-rig="'+i+'" class="'+(i===current?'on':'')+'" title="'+lamps.map(l=>l.name).join(' · ')+'"><div class="pic" style="background:'+bg+'"></div><span>'+label+'</span><small class="lampCount">'+lamps.length+' lights</small></button>'
        }).join(''))
@@ -951,6 +980,10 @@ async function start(){
           b.onclick=()=>preset(i)
           if(preview.has(i))b.firstElementChild.append(preview.get(i))
        })
+       $('browse').insertAdjacentHTML('afterend','<div class="presetRow">'+button('savePreset','Save this lighting','bookmark-plus','full flat')+(rigInfo(current)?.from==='mine'?button('deletePreset','Delete preset','trash-2','full flat'):'')+button('morePresets','More presets','globe','full flat')+'</div>')
+       $('savePreset').onclick=()=>cloud.savePreset()
+       if($('deletePreset'))$('deletePreset').onclick=()=>cloud.deletePreset(current)
+       $('morePresets').onclick=()=>cloud.browse('preset')
        renderTiles()
     }else if(lightTab===1){
        html('browse',modifierTiles())
@@ -958,11 +991,15 @@ async function start(){
        $('browse').insertAdjacentHTML('beforebegin','<div class="kicker">Add a light</div><div id="fixtureShelf">'+stockFixtures.map(([name,l],i)=>'<button data-insert="'+i+'" title="Add '+name+'"><i style="--width:'+Math.round(17*l.w/Math.max(l.w,l.h))+'px;--height:'+Math.round(17*l.h/Math.max(l.w,l.h))+'px;--tint:'+l.color+';--round:'+(l.kind==='octa'||l.kind==='spot'?'50%':'2px')+'"></i>'+name+'</button>').join('')+'</div><div class="kicker">Reshape selected light</div>')
        for(const b of all('[data-insert]'))b.onclick=()=>{if(rig.lamps.length<MAX)mark();insertLight(+b.dataset.insert)}
     }else{
-       html('browse',rooms.map(([id,name])=>'<button data-room="'+id+'" class="'+(rig.room===id?'on':'')+'"><div class="pic"><img alt="" src="./'+id+'-scene.webp"></div><span>'+name+'</span></button>').join(''))
+       if(rig.room.startsWith('catalog:'))addRoom(rig.room,rig.room.split('/').pop().replace(/[_-]+/g,' '),null)
+       html('browse',rooms.map(([id,name])=>'<button data-room="'+id+'" class="'+(rig.room===id?'on':'')+'"><div class="pic"></div><span>'+name+'</span></button>').join(''))
+       all('[data-room]').forEach((b,i)=>{if(rooms[i][2])b.firstElementChild.append(Object.assign(new Image(),{alt:'',src:rooms[i][2]}))})
+       $('browse').insertAdjacentHTML('afterend',button('moreRooms','More environments','globe','full flat'))
+       $('moreRooms').onclick=()=>cloud.browse('environment')
        $('browse').insertAdjacentHTML('afterend',range('ambient','Fill',0,2,.01,'%','rig'))
        all('[data-room]').forEach(b=>b.onclick=async()=>{
           const token=++roomTicket
-          try{await loadRoom(b.dataset.room);if(token!==roomTicket)return;rig.room=b.dataset.room;dirty=true;all('[data-room]').forEach(el=>el.classList.toggle('on',el===b))}
+          try{await loadRoom(b.dataset.room);if(token!==roomTicket)return;mark();rig.room=b.dataset.room;dirty=true;all('[data-room]').forEach(el=>el.classList.toggle('on',el===b))}
           catch{toast('Could not load environment')}
        })
     }
@@ -982,8 +1019,8 @@ async function start(){
  }
  function materialPanel(){
     const active=rig.surface
-    const chips=Object.entries(swatches).map(([id,[name]])=>'<button class="swatch" data-stock="'+id+'" title="'+name+'" aria-label="'+name+'" aria-pressed="'+(id===active)+'" style="background-image:url(./textures/'+id+'.webp)"></button>').join('')
-    return '<div class="stock"><div class="row"><strong>Surface</strong><a target="_blank" href="textures/">All maps ↗</a></div><div class="stockGrid">'+chips+'</div><div class="row"><span>'+(swatches[active]?.[0]||(active==='plain'?'Solid color':'Studio default'))+'</span><button class="flat short" data-stock="plain">Solid</button><button class="flat short" data-stock="auto">Reset</button></div>'+
+    const chips=Object.entries(swatches).map(([id,[name]])=>'<button class="swatch" data-stock="'+id+'" title="'+name+'" aria-label="'+name+'" aria-pressed="'+(id===active)+'" style="background-image:url('+ASSETS+'textures/'+id+'.webp)"></button>').join('')
+    return '<div class="stock"><div class="row"><strong>Surface</strong><a target="_blank" href="'+DOCS+'textures/index.html">All maps ↗</a></div><div class="stockGrid">'+chips+'</div><div class="row"><span>'+(swatches[active]?.[0]||(active==='plain'?'Solid color':'Studio default'))+'</span><button class="flat short" data-stock="plain">Solid</button><button class="flat short" data-stock="auto">Reset</button></div>'+
        (active==='plain'?'':range('textureScale','Tile size',.25,4,.05,'%','rig')+range('textureAmount','Strength',0,1,.01,'%','rig'))+'</div>'
  }
  function library(name){
@@ -996,8 +1033,9 @@ async function start(){
     if(name==='lights'){
        lighting()
     }else if(name==='models'){
-       html('contents',button('chooseFile','Open model','upload','full flat')+'<p class="hint">Drop a GLB or glTF with its textures. Files stay on this device.</p><div id="variants"></div><div class="kicker">Studio objects</div><div id="studioModels" class="tiles"></div><div class="kicker">Shader Forms</div><div class="tiles" id="forms"></div>')
+       html('contents',button('chooseFile','Open model','upload','full flat')+button('catalogModels','Browse the catalog','globe','full flat')+'<p class="hint">Drop a GLB or glTF with its textures. Sign in to keep your models in your drive.</p><div id="variants"></div><div class="kicker">Studio objects</div><div id="studioModels" class="tiles"></div><div class="kicker">Shader Forms</div><div class="tiles" id="forms"></div>')
        $('chooseFile').onclick=()=>$('files').click()
+       $('catalogModels').onclick=()=>cloud.browse('model')
        if(choices.length){
           html('variants','<div class="kicker">Finish</div><select id="variant" style="width:100%"></select>')
           choices.forEach((n,i)=>$('variant').add(new Option(n,i,false,i===variant)))
@@ -1010,18 +1048,18 @@ async function start(){
           const caption=document.createElement('span');caption.textContent=m.title;b.append(caption)
           if(m.credit)b.title=m.title+' · '+m.credit
           b.onclick=()=>chooseModel(i)
-          if(m.files)$('studioModels').prepend(b)
+          if(own(m))$('studioModels').prepend(b)
           else $(i<2+subjects.length?'studioModels':'forms').append(b)
        }
     }else if(name==='camera'){html('contents',cameraSettings('left'));cameraEvents('left')}
     else{
-       html('contents','<strong>Set layout</strong><select id="roomChoice"><option value="auto">Auto · match size</option><option value="Light box">Jewelry Lightbox</option><option value="Tabletop">Product Atelier</option><option value="Studio">Portrait Loft</option><option value="Soundstage">Automotive Soundstage</option></select><p class="hint">Changes the working set. The shot keeps its lighting and scale.</p><a href="studios/" target="_blank" class="flat full" style="display:block;margin-bottom:12px">Explore four studios ↗</a>'+materialPanel()+'<strong>Backdrop tint</strong>'+tints(['#f1d5ae','#ffffff','#c3c6cc','#797d86','#262427','#14333c'],rig.bg)+range('exposure','Exposure',-3,3,.1,' EV','rig')+range('ambient','Room fill',0,2,.01,'%','rig')+range('bounce','Floor bounce',0,1,.01,'%','rig')+range('sheen','Reflection',0,1,.01,'%','rig')+range('beam','Light bands',0,1,.01,'%','rig')+range('tilt','Band tilt',-70,70,1,'°','rig')+button('shade',rig.shadow?'Shadows on':'Shadows off','sun','full flat')+'<div class="line"></div><div class="kicker">Subject size</div><strong>'+units(box.x/d)+' × '+units(box.y/d)+' × '+units(box.z/d)+'</strong><p class="hint">Width × height × depth. The rig scales with the longest axis.</p>'+button('scale','Set size','ruler','full flat')+'<div class="line"></div>'+button('recipe','Save setup','download','full flat')+button('openSetup','Load setup','folder-open','full')+'<p class="hint">Stores the fixture positions, colors, sizes, backdrop and camera as JSON.</p>')
+       html('contents','<strong>Set layout</strong><select id="roomChoice"><option value="auto">Auto · match size</option><option value="Light box">Jewelry Lightbox</option><option value="Tabletop">Product Atelier</option><option value="Studio">Portrait Loft</option><option value="Soundstage">Automotive Soundstage</option></select><p class="hint">Changes the working set. The shot keeps its lighting and scale.</p><a href="'+DOCS+'studios/index.html" target="_blank" class="flat full" style="display:block;margin-bottom:12px">Explore four studios ↗</a>'+materialPanel()+'<strong>Backdrop tint</strong>'+tints(['#f1d5ae','#ffffff','#c3c6cc','#797d86','#262427','#14333c'],rig.bg)+range('exposure','Exposure',-3,3,.1,' EV','rig')+range('ambient','Room fill',0,2,.01,'%','rig')+range('bounce','Floor bounce',0,1,.01,'%','rig')+range('sheen','Reflection',0,1,.01,'%','rig')+range('beam','Light bands',0,1,.01,'%','rig')+range('tilt','Band tilt',-70,70,1,'°','rig')+button('shade',rig.shadow?'Shadows on':'Shadows off','sun','full flat')+'<div class="line"></div><div class="kicker">Subject size</div><strong>'+units(box.x/d)+' × '+units(box.y/d)+' × '+units(box.z/d)+'</strong><p class="hint">Width × height × depth. The rig scales with the longest axis.</p>'+button('scale','Set size','ruler','full flat')+'<div class="line"></div>'+button('recipe','Save setup','download','full flat')+button('openSetup','Load setup','folder-open','full')+'<p class="hint">Stores the fixture positions, colors, sizes, backdrop and camera as JSON.</p>')
        all('[data-stock]').forEach(b=>b.onclick=()=>{
           mark();pickSurface(b.dataset.stock);const y=$('contents').scrollTop
           library('set');$('contents').scrollTop=y
        })
        $('roomChoice').value=stage
-       $('roomChoice').onchange=e=>{stage=e.target.value;updateRoom();dirty=true;$('setHome').click()}
+       $('roomChoice').onchange=e=>{mark();stage=e.target.value;updateRoom();dirty=true;$('setHome').click()}
        bindTints($('contents'),c=>rig.bg=c)
        $('shade').onclick=()=>{rig.shadow=!rig.shadow;dirty=true;library('set')}
        $('scale').onclick=sizing
@@ -1038,6 +1076,7 @@ async function start(){
     const order=new Set([...(top[models[subject]?.id]||[]),...rigs.keys()])
     strip.replaceChildren()
     for(const i of order){
+       if(!listed(i))continue
        const b=document.createElement('button'),pic=document.createElement('div')
        b.dataset.look=i;b.classList.toggle('on',i===current)
        b.onclick=()=>preset(i)
@@ -1094,7 +1133,7 @@ async function start(){
  $('lock').onclick=()=>{lock=!lock;$('lock').classList.toggle('on',lock);html('lock','<i data-lucide="'+(lock?'lock':'lock-open')+'"></i>');icons()}
  $('fit').onclick=()=>lock?toast('Unlock the camera to reframe'):fit();$('highlight').onclick=()=>placing(!place)
  $('aspect').onchange=e=>{
-    const full=models[subject]?.files&&cam.zoom===1&&cam.x===0&&cam.y===0
+    const full=own(models[subject])&&cam.zoom===1&&cam.x===0&&cam.y===0
     reframe(cam,e.target.value)
     if(full){frameSubject(cam);syncCamera()}
     dimensions();e.target.blur()
@@ -1132,7 +1171,7 @@ async function start(){
     try{
        if(file.size>1500000)throw Error('Check the setup file size')
        const config=JSON.parse(await file.text())
-       const {parseSetup}=await import('./setup.js?v=58')
+       const {parseSetup}=await import('./setup.js')
        const state=parseSetup(config,rigs)
        const same=config.model===subjectTitle()
        await Promise.all([...new Set([state.lighting.room,...(same?state.shots.map(s=>s.lighting.room):[])])].map(loadRoom))
@@ -1168,7 +1207,7 @@ async function start(){
     '<p><b>Move around</b><br>Drag to orbit, pinch to zoom or slide two fingers to pan. Turn on Pan for one-finger movement.</p>'+
     '<p><b>Make room</b><br>Tap the active tab to hide its tray. Tap again to reopen it. Swipe up on a panel title to expand it, or down to shrink or close it.</p>'+
     '<p><b>Light the shot</b><br>In Set, drag a light or the camera. Tap Edit for precise settings. In Shot, use Place highlight from More tools and tap a glossy surface.</p>'+
-    '<p><b>Capture</b><br>Choose Camera to frame the subject. Shots saves takes in this tab. Render exports your work. Imported files and takes clear when you reload.</p>'):modal('Photo Studio','<p><b>Workspace</b><br>Press 1, 2 or 3 for Shot, Split or Set. Use G to toggle the composition grid, \\ to focus on the canvas and / to search. Drag a panel edge to resize it or double-click to reset its width.</p><p><b>Move the camera</b><br>Drag to orbit, scroll to zoom and hold Space while dragging to pan. Use H for Pan, O for Orbit and F to reset. Frame centers the model at the current angle and lens.</p><p><b>Fine adjustments</b><br>Drag a number beside a slider. Hold Shift for finer control, or click to type a value. Click the model name in the title bar for size and finish. Use [ and ] to change models, comma and period to change lighting.</p><p><b>Render</b><br>Use T for path tracing, R to render and Shift + R to repeat the last PNG settings. Imported models and saved shots stay in this tab until reload.</p><p><b>Lighting</b><br>Choose the crosshair below the image and click a glossy surface to move the light.</p><p>Drag a labeled light or the camera in the set. Hold Shift to change height. Drag free space to inspect the rig.</p><p>Select Camera 01 to display its field of view. Pick a lens and enable automatic camera movement to keep framing constant. In Set, double-click a fixture for a close-up. Drag the background to orbit and use the reset arrow to return.</p><p>In the equipment inspector, choose a beam pattern and adjust beam angle, edge feather, offset and roll. Floor bounce in Studio tints the underside of the subject with reflected light.</p><p>Compare pins the current frame. Try another finish or rig and drag the divider. Render always uses the live view.</p><p>Save shot stores a take in this session. The studio remembers your shots for each sample until you reload. Download a lighting recipe from Studio.</p><a class="flat" target="_blank" href="lighting/">Lighting studies ↗</a><a class="flat" target="_blank" href="review/">Studio review ↗</a><a class="flat" target="_blank" href="assets/">Asset register ↗</a><a class="flat" target="_blank" href="design/">Design walkthrough ↗</a>')
+    '<p><b>Capture</b><br>Choose Camera to frame the subject. Shots saves takes in this tab. Render exports your work. Your work is kept on this device. Sign in to keep it in your drive.</p>'):modal('Photo Studio','<p><b>Workspace</b><br>Press 1, 2 or 3 for Shot, Split or Set. Use G to toggle the composition grid, \\ to focus on the canvas and / to search. Drag a panel edge to resize it or double-click to reset its width.</p><p><b>Move the camera</b><br>Drag to orbit, scroll to zoom and hold Space while dragging to pan. Use H for Pan, O for Orbit and F to reset. Frame centers the model at the current angle and lens.</p><p><b>Fine adjustments</b><br>Drag a number beside a slider. Hold Shift for finer control, or click to type a value. Click the model name in the title bar for size and finish. Use [ and ] to change models, comma and period to change lighting.</p><p><b>Render</b><br>Use T for path tracing, R to render and Shift + R to repeat the last PNG settings.</p><p><b>Lighting</b><br>Choose the crosshair below the image and click a glossy surface to move the light.</p><p>Drag a labeled light or the camera in the set. Hold Shift to change height. Drag free space to inspect the rig.</p><p>Select Camera 01 to display its field of view. Pick a lens and enable automatic camera movement to keep framing constant. In Set, double-click a fixture for a close-up. Drag the background to orbit and use the reset arrow to return.</p><p>In the equipment inspector, choose a beam pattern and adjust beam angle, edge feather, offset and roll. Floor bounce in Studio tints the underside of the subject with reflected light.</p><p>Compare pins the current frame. Try another finish or rig and drag the divider. Render always uses the live view.</p><p>Save shot adds a take to the project. The project is kept on this device. Sign in with threepipe to save projects, models and renders to your drive and open them anywhere. Press Ctrl or Command + S to save.</p><a class="flat" target="_blank" href="'+DOCS+'lighting/index.html">Lighting studies ↗</a>')
  $('cancel').onclick=close
  let lastKind=0,lastPNG
  const preferences=[]
@@ -1176,6 +1215,11 @@ async function start(){
  $('repeatPNG').onclick=()=>{if(lastPNG)renderDialog(true)}
  window.onkeydown=e=>{if(!$('finderDialog').open&&e.key==='Escape'){placing(false);document.body.classList.remove('edit');if(innerWidth<=1050||document.body.classList.contains('handset'))library('')}}
  new ResizeObserver(dimensions).observe($('gate'))
+ for(const surface of [canvas,$('studio')])surface.addEventListener('webglcontextlost',()=>{
+    toggleTrace(false);cloud?.keep();loading=true
+    modal('The graphics driver stopped','<p>The browser took the graphics memory back, which happens on phones and with many open tabs. Your project is kept on this device: reload to go on.</p>'+button('reloadStudio','Reload','rotate-ccw','primary'))
+    $('reloadStudio').onclick=()=>{location.reload()}
+ })
  initWorkflow()
  desk=workspace({library,renderTiles,mark,phone:matchMedia('(max-width: 699px), (max-width: 980px) and (max-height: 530px)')})
  touch=mobileStudio({library,showDevice,camera:()=>cam,photoNav,mini,renderTiles,MAX})
@@ -1187,7 +1231,66 @@ async function start(){
  if(innerWidth<=1050)library('')
  const choice=window.studioChoice
  delete window.studioChoice
- const goal=params.get('quick')==='1'?(choice?.goal||(await import('./goals.js?v=58')).byGoal(params.get('goal'))):null
+ // What projects, the drive and the catalog (src/cloud) see of the studio
+ function addModel(spec){
+    const known=models.findIndex(m=>spec.catalog?m.catalog===spec.catalog:spec.drive&&m.drive===spec.drive)
+    if(known>=0)return known
+    let title=cleanName(spec.title,'Model'),n=2
+    while(models.some(m=>m.title===title))title=cleanName(spec.title,'Model').slice(0,54)+' ('+(n++)+')'
+    models.push({id:spec.catalog?'catalog-'+spec.catalog:'local-'+models.length,angle:14,aspect:$('aspect').value,...spec,title})
+    trayItem(models.at(-1),models.length-1)
+    return models.length-1
+ }
+ function rigsChanged(){
+    $('rigPick').replaceChildren(...[...rigs.keys()].filter(listed).map(i=>new Option(rigs[i][0],i)))
+    $('rigPick').value=current;looks();if(which==='lights'&&!lightTab)lighting()
+ }
+ const studio={
+    toast,modal,close,loadRoom,rigs,listed,rigInfo,
+    busy:()=>loading||recording,
+    subject:()=>models[subject],
+    title:subjectTitle,
+    // Everything a project keeps, as it is now; null while a model loads
+    state(){
+       if(!group||loading||version!==settledVersion)return null
+       return structuredClone({size:d,stage,current:saveState('Current'),shots,selectedShot,motion:editsByModel.has(subject)?writeProject(editsByModel.get(subject)):savedMotion.get(subject)??null})
+    },
+    lighting:()=>structuredClone(rig),
+    picture(size=480){
+       const c=document.createElement('canvas'),k=size/Math.max(canvas.width,canvas.height,1)
+       c.width=Math.max(1,Math.round(canvas.width*k));c.height=Math.max(1,Math.round(canvas.height*k))
+       c.getContext('2d').drawImage(canvas,0,0,c.width,c.height)
+       return new Promise(resolve=>c.toBlob(resolve,'image/jpeg',.85))
+    },
+    addModel,
+    sample:id=>models.findIndex(m=>m.id===id&&!own(m)),
+    show:i=>chooseModel(i),
+    // Opens a model with the shots, the camera and the lights of a project (src/cloud/project.ts read them)
+    async open(i,state){
+       if(recording)return false
+       await Promise.all([...new Set([state.current,...state.shots].map(s=>s.lighting.room))].map(id=>loadRoom(id)))
+       opening=state
+       editsByModel.delete(i);if(state.motion)savedMotion.set(i,state.motion);else savedMotion.delete(i)
+       try{return !!await load(i)}finally{opening=null}
+    },
+    // The model as it first opens: nothing of an earlier visit
+    async fresh(i){
+       sessions.delete(i);editsByModel.delete(i);savedMotion.delete(i);forget=true
+       try{return !!await load(i)}finally{forget=false}
+    },
+    addPreset(lighting,info){const i=addRig(lighting,info);preview.delete(i);rigsChanged();return i},
+    removePreset(i){removeRig(i);rigsChanged()},
+    usePreset(i){mark();preset(i)},
+    addRoom,
+    setRoom:async id=>{const token=++roomTicket;await loadRoom(id);if(token!==roomTicket)return;mark();rig.room=id;dirty=true;if(which==='lights'&&lightTab===2)lighting()},
+    onExport(fn){exported=fn},
+    refreshLibrary(){if(which)library(which)}
+ }
+ const resume=window.studioResume;delete window.studioResume
+ const {connect}=await import('./cloud/ui')
+ cloud=connect(studio)
+ const resumed=!!resume&&await cloud.resume(resume)
+ const goal=resumed?null:params.get('quick')==='1'?(choice?.goal||(await import('./goals.js')).byGoal(params.get('goal'))):null
  const startModel=Math.max(0,models.findIndex(m=>m.id===(params.get('model')||goal?.sample)))
  if(choice?.files)await load(-1,choice.files)
  if(!group)await load(startModel)
@@ -1214,10 +1317,10 @@ async function start(){
        if(rig.surface==='plain')Object.assign(style,{bg:rig.bg,surface:'plain',textureAmount:0})
        return style
     }
-    const {quickEditor}=await import('./quick.js?v=58')
+    const {quickEditor}=await import('./quick.js')
     quick=quickEditor({
        state:()=>({rig,cam,current,subject,models,loading,recording,choices,variant,rot,spin}),
-       thumbnail,chooseModel,photoNav,mark,recipe,dimensions,toast,setSpin,recommended,
+       cloud,thumbnail,chooseModel,photoNav,mark,recipe,dimensions,toast,setSpin,recommended,
        applyGoal(g){
          setSpin(false);rot=0
          const match=models[subject].id===g.sample
@@ -1239,7 +1342,7 @@ async function start(){
           setSpin(false);recording=true
           const width=2*Math.round(540*Math.min(ratio,1)),height=2*Math.round(540/Math.max(ratio,1))
           try{
-             const {turntable}=await import('./quick-video.js?v=56')
+             const {turntable}=await import('./quick-video.js')
              const blob=await turntable({canvas,width,height,progress,cancelled,render:t=>draw(width,height,rig,cam,rot+Math.PI*2*t,false)})
              if(cancelled())return
              if(!blob?.size)throw Error('The browser returned an empty video. Try again.')
@@ -1295,20 +1398,20 @@ async function start(){
     })
     quick.open(goal);dimensions();draw()
  }
+ cloud.start()
  if(parent!==window&&params.get('preview')==='mobile'){
     parent.postMessage({type:'studio-ready',goal:cam.goal,width:innerWidth,height:innerHeight,handset:document.body.classList.contains('handset'),pixels:[canvas.width,canvas.height],quick:!!quick?.active(),styles:document.querySelectorAll('#styleCards button').length},'*')
  }
- const editsByModel=new Map()
  async function openMotion(){
     if(recording||loading||!group||quick?.active()||$('dialog').open)return
     const wasLive=live,wasSpin=spin
     setSpin(false);toggleTrace(false);recording=true
     const resting=group.position.clone()
     try{
-       const {direct}=await import('./motion/director.js?v=72')
+       const {direct}=await import('./motion/director.js')
        const api={root:group,renderer,scene,camera,setup,prepare,loadRoom,d,center,choices,save,canvas,
           takes:[saveState('Current photo'),...structuredClone(shots)],title:subjectTitle(),id:models[subject].id,
-          project:editsByModel.get(subject),remember:p=>editsByModel.set(subject,p)}
+          project:editsByModel.get(subject),saved:savedMotion.get(subject),remember:p=>{savedMotion.delete(subject);editsByModel.set(subject,p)}}
        await direct(api,params.get('template'))
     }catch(e){console.error(e);toast('Motion Studio · '+e.message)}
     finally{
@@ -1342,7 +1445,7 @@ async function start(){
     const traced=async(x,y,samples,ticket)=>{
        const stale=()=>stop||revision!==ticket
        $('traceState').textContent='Preparing scene…'
-       const {trace}=await import('./trace.js?v=58')
+       const {trace}=await import('./trace.js')
        if(stale())return
        draw(320,Math.round(320/ratio),rig,cam,rot,false)
        placeCamera(cam,x/y)
@@ -1501,7 +1604,7 @@ async function start(){
             draw(w,h,rig,cam,rot,false);const blob=exportMap(rig,d,center,size)
             if(!stop)save(blob,file+'.exr')
          }else if(path){
-            const [{film},{trace}]=await Promise.all([import('./film.js?v=48'),import('./trace.js?v=58')])
+            const [{film},{trace}]=await Promise.all([import('./film.js'),import('./trace.js')])
             const fps=+$('fps').value,frames=fps*+$('duration').value,samples=+$('samples').value
             if(stop)return
             $('job').hidden=false;$('traceState').textContent='Building scene…'

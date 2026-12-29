@@ -1,4 +1,4 @@
-import {finish} from './materials.js?v=46'
+import {finish} from './materials.js'
 // Editor-only equipment. Dimensions and positions in meters. The optical surface
 // stays at the group origin, so selecting or resizing a modifier never moves it.
 import * as T from 'threepipe'

@@ -1,4 +1,4 @@
-import {finish} from './materials.js?v=46'
+import {finish} from './materials.js'
 import * as T from 'threepipe'
 // Room-local dimensions use the same unit as the equipment rig. All rigid
 // pieces of each material family are drawn in a single batch per room.

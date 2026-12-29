@@ -125,4 +125,21 @@ export const recommended={
  aster:[0,40,20,21,22,23,24,25],car:[26,27,28,29,16,19,13,12,9,6],watch:[30,31,32,33,41,17,2,6,13,9,3],
  digital:[17,30,32,33,31,2],portrait:[37,38,39,18,25,20,21,23,7],shoe:[34,35,36,28,1,20,21,7,23,22],ring:[2,41,33,32,31,40,17,22,24,9,6,13,3]
 }
-export function recipe(i){const [title,bg,ambient,lamps]=rigs[i];return {title,bg,ambient,surface:'auto',textureScale:1,textureAmount:.78,bounce:i>=20?.39:.18,lamps:structuredClone(lamps),exposure:i===18?-.96:i===16?-.44:0,solo:-1,shadow:true,room:'studio',sheen:i===2?.76:i===6?.34:i===16?.27:i===17?.49:i===18?0:.12,beam:i===0?1:i===5?.58:i===10?.94:0,tilt:i===10?-30:22,...settings.get(i)}}
+export const BUILT_IN=rigs.length
+const added=new Map()
+// A lighting preset from outside the app, the person's own or the catalog's: the rig's index. `info`: its key (one rig per
+// key), where it comes from ('mine' or 'catalog') and its drive item or its credit.
+export function addRig(lighting,info){
+ const known=[...added].find(([,a])=>a.info.key===info.key)?.[0]
+ const i=known??rigs.length
+ let title=lighting.title,n=2
+ while(rigs.some((r,j)=>j!==i&&r[0]===title))title=lighting.title+' ('+(n++)+')'
+ rigs[i]=[title,lighting.bg,lighting.ambient,lighting.lamps]
+ added.set(i,{lighting:{...structuredClone(lighting),title},info})
+ return i
+}
+export const rigInfo=i=>added.get(i)?.info
+// Out of the lists; shots that use it keep their own copy of the lights
+export function removeRig(i){if(added.has(i))added.get(i).info.removed=true}
+export const listed=i=>!added.get(i)?.info.removed
+export function recipe(i){if(added.has(i))return structuredClone(added.get(i).lighting);const [title,bg,ambient,lamps]=rigs[i];return {title,bg,ambient,surface:'auto',textureScale:1,textureAmount:.78,bounce:i>=20?.39:.18,lamps:structuredClone(lamps),exposure:i===18?-.96:i===16?-.44:0,solo:-1,shadow:true,room:'studio',sheen:i===2?.76:i===6?.34:i===16?.27:i===17?.49:i===18?0:.12,beam:i===0?1:i===5?.58:i===10?.94:0,tilt:i===10?-30:22,...settings.get(i)}}

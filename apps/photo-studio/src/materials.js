@@ -1,4 +1,5 @@
 import * as T from 'threepipe'
+import {ASSETS} from './assets.js'
 
 // The source pixels are sRGB. Divide by the measured channel means before
 // modulating a tinted material, so swapping fabrics preserves the light level.
@@ -32,7 +33,7 @@ export function readMaterials(){
  const loader=new T.TextureLoader()
  loading=Promise.all([...Object.keys({...swatches,...equipment}),...Object.keys(equipment).flatMap(id=>["detail/"+id+"-normal","detail/"+id+"-roughness"])].map(async id=>{
     try{
-       const tex=await loader.loadAsync(new URL('./textures/'+id+'.webp',import.meta.url).href)
+       const tex=await loader.loadAsync(ASSETS+'textures/'+id+'.webp')
        tex.name=id
        tex.wrapS=tex.wrapT=T.MirroredRepeatWrapping
        tex.anisotropy=4

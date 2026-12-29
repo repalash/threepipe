@@ -1,4 +1,5 @@
 import * as T from 'threepipe'
+import {ASSETS} from './assets.js'
 
 // Poses use degrees, camera distances scale with the sample. Source files and
 // licensing are recorded next to the models. Each finish stays editable.
@@ -19,7 +20,7 @@ export async function stageSample(scene,model,variants){
  if(model.scale)scene.scale.multiplyScalar(model.scale)
  scene.traverse(m=>{if(m.isLight||m.isCamera)m.visible=false})
  if(model.kit){
-    const extras=await new T.GLTFLoader().loadAsync('./subjects/'+model.kit+'.glb')
+    const extras=await new T.GLTFLoader().loadAsync(ASSETS+'subjects/'+model.kit+'.glb')
     if(model.id==='car'){
        for(const name of ['WheelFrontL','WheelFrontR','WheelRearL','WheelRearR']){
           const wheel=scene.getObjectByName(name)
@@ -112,7 +113,7 @@ export async function stageSample(scene,model,variants){
  }
  if(model.id!=='portrait')return
  const load=new T.TextureLoader()
- const [map,normalMap,specularIntensityMap]=await Promise.all(['Map-COL.jpg','Infinite-Level_02_Tangent_SmoothUV.jpg','Map-SPEC.jpg'].map(f=>load.loadAsync('./subjects/'+f)))
+ const [map,normalMap,specularIntensityMap]=await Promise.all(['Map-COL.jpg','Infinite-Level_02_Tangent_SmoothUV.jpg','Map-SPEC.jpg'].map(f=>load.loadAsync(ASSETS+'subjects/'+f)))
  map.colorSpace=T.SRGBColorSpace
  for(const t of [map,normalMap,specularIntensityMap]){t.anisotropy=4;t.flipY=true}
  const common={normalMap,normalScale:new T.Vector2(.65,.65)}

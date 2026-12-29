@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Added
+
+- `drive.write(id, path, blob)`: writes one file of an item, new or in place of the one there, so an app can save a document
+  again under the same item.
+- `CloudDriveError`: the drive's errors have the HTTP `status` (404, 409, 413 when the drive is full).
+- `drive.list()`: `usage`, the bytes used and the quota of the person's drive.
+
 ## [0.1.1] - 2026-12-27
 
 ### Changed

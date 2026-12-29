@@ -1,7 +1,7 @@
 export {ThreepipeCloudPlugin} from './ThreepipeCloudPlugin'
 export type {ThreepipeCloudPluginOptions, ThreepipeCloudPluginEventMap} from './ThreepipeCloudPlugin'
 export {CloudAuth} from './auth/CloudAuth'
-export {CloudDrive} from './drive/CloudDrive'
+export {CloudDrive, CloudDriveError} from './drive/CloudDrive'
 export type {DriveFolder, DriveItem} from './drive/CloudDrive'
 export {CloudFeedback} from './feedback/CloudFeedback'
 export type {FeedbackContextProvider, FeedbackOpenOptions, FeedbackTarget} from './feedback/CloudFeedback'

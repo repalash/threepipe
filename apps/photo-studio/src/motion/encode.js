@@ -1,8 +1,8 @@
-import {film} from '../film.js?v=48'
+import {film} from '../film.js'
 async function mp4(canvas,width,height,fps){
  const config={codec:'avc1.420028',width,height,framerate:fps,bitrate:Math.min(24000000,Math.max(2000000,width*height*fps*.5)),avc:{format:'avc'}}
  if(!window.VideoEncoder||!(await VideoEncoder.isConfigSupported(config)).supported)throw Error('MP4 encoding unavailable. Choose WebM or Automatic.')
- const {Muxer,ArrayBufferTarget}=await import('../vendor/mp4-muxer.mjs')
+ const {Muxer,ArrayBufferTarget}=await import('mp4-muxer')
  const target=new ArrayBufferTarget()
  const muxer=new Muxer({target,video:{codec:'avc',width,height,frameRate:fps},fastStart:'in-memory',firstTimestampBehavior:'offset'})
  let failure

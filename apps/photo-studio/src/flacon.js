@@ -1,4 +1,4 @@
-import {profileMap,trace} from './crystal.js?v=9'
+import {profileMap,trace} from './crystal.js'
 import * as T from 'threepipe'
 
 // Aster 01. All design dimensions below are millimetres; the mesh positions are metres.

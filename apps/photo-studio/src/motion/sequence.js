@@ -1,5 +1,5 @@
-import {recipe,rigs} from '../recipes.js?v=58'
-import {parseSetup} from '../setup.js?v=58'
+import {recipe,rigs} from '../recipes.js'
+import {parseSetup} from '../setup.js'
 
 // Positions are fractions of the subject's longest dimension. Keyframe
 // offsets are fractions of the film gate, so they survive a format change.
@@ -149,6 +149,8 @@ export function evaluate(c,u,ar,api){
  return {cam,light,rot,lift,variant}
 }
 
+// A file names the lighting presets: their numbers change with the person's own presets.
+export const writeProject=p=>({...p,clips:p.clips.map(c=>({...c,rig:rigs[c.rig]?.[0]??-1}))})
 // Keep files declarative. Reuse the photo reader for all camera and lighting fields.
 export function readProject(data,api){
  const ok=v=>{if(!v)throw Error('Invalid motion project')}
@@ -164,7 +166,7 @@ export function readProject(data,api){
     ok(/^#[a-f0-9]{6}$/i.test(c.ink)&&Array.isArray(c.keys)&&c.keys.length===2)
     const last=Math.max(0,api.choices.length-1)
     index(take.variant,last)
-    return {take,move:c.move,seconds:number(c.seconds,.5,12),rig:index(c.rig,rigs.length-1,-1),finish:index(c.finish,last,-1),easing:index(c.easing,3),join:index(c.join,3),
+    return {take,move:c.move,seconds:number(c.seconds,.5,12),rig:typeof c.rig==='string'?rigs.findIndex(r=>r[0]===c.rig):index(c.rig,rigs.length-1,-1),finish:index(c.finish,last,-1),easing:index(c.easing,3),join:index(c.join,3),
       amount:number(c.amount,0,2),exposure:number(c.exposure,-3,3),light:number(c.light,-180,180),title:str(c.title,48),line:str(c.line,64),ink:c.ink,position:c.position,
       keys:c.keys.map(k=>({x:number(k.x,-1,1),y:number(k.y,-1,1),zoom:number(k.zoom,.25,4),yaw:number(k.yaw,-180,180),tilt:number(k.tilt,-60,60)}))}
  })

@@ -1,4 +1,4 @@
-import {byGoal,gallery} from './goals.js?v=58'
+import {byGoal,gallery} from './goals.js'
 // Optional photo-first view. The full editor owns the scene, history and camera.
 export function quickEditor(api){
  const $=id=>document.getElementById(id)
@@ -50,11 +50,12 @@ export function quickEditor(api){
  document.body.append(fixes,progress)
  const picker=document.createElement('dialog')
  picker.id='easyPicker'
- picker.innerHTML='<div class="easyHeading"><h2>Choose a subject</h2>'+btn('exitPicker','x','Close')+'</div><button id="easyFile">'+icon('folder-open')+'Open a 3D model</button><p>Choose a GLB or a glTF with its textures. Files stay on this device.</p><strong>Or try a sample</strong><div id="easySubjects"></div>'
+ picker.innerHTML='<div class="easyHeading"><h2>Choose a subject</h2>'+btn('exitPicker','x','Close')+'</div><button id="easyFile">'+icon('folder-open')+'Open a 3D model</button><button id="easyCatalog">'+icon('globe')+'Browse the catalog</button><p>Choose a GLB or a glTF with its textures.</p><strong>Or try a sample</strong><div id="easySubjects"></div>'
  const back=document.createElement('button')
  back.id='quickBack';back.innerHTML=icon('wand-sparkles');back.title='Return to quick edit';back.setAttribute('aria-label',back.title)
  holder.hidden=true;back.hidden=true
  document.body.append(holder,picker)
+ api.cloud.quickButtons($('fullEditor'))
  $('rail').prepend(back)
  window.lucide.createIcons()
  const set=(el,value)=>el.setAttribute('aria-pressed',String(value))
@@ -224,6 +225,7 @@ export function quickEditor(api){
  }
  $('easyUpload').onclick=()=>$('files').click()
  $('easyFile').onclick=()=>{picker.close();$('files').click()}
+ $('easyCatalog').onclick=()=>{picker.close();api.cloud.browse('model')}
  $('exitPicker').onclick=()=>picker.close()
  picker.onclick=e=>{if(e.target===picker)picker.close()}
  $('easyChoose').onclick=()=>{
@@ -231,12 +233,12 @@ export function quickEditor(api){
     const list=$('easySubjects')
     list.replaceChildren()
     models.forEach((m,i)=>{
-       if(i>=7&&!m.files)return
+       if(i>=7&&!m.files&&!m.catalog)return
        const b=document.createElement('button'),im=new Image(),label=document.createElement('span')
        im.src=api.thumbnail(i);im.alt='';label.textContent=m.title;b.append(im,label)
        set(b,i===subject)
        b.onclick=()=>{picker.close();api.chooseModel(i)}
-       if(m.files)list.prepend(b);else list.append(b)
+       if(m.files||m.catalog)list.prepend(b);else list.append(b)
     })
     picker.showModal()
  }

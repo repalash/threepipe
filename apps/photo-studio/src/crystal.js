@@ -1,6 +1,6 @@
 // Lookup generated from the same curves as the display mesh. Rays travel in mm.
 import * as T from 'threepipe'
-import {projectionGLSL} from './profiles.js?v=24'
+import {projectionGLSL} from './profiles.js'
 export function profileMap(profiles,point,axis){
     const width=768,height=384,data=new Float32Array(width*height*4)
     let k=1

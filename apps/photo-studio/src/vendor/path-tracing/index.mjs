@@ -7,7 +7,7 @@
 * See ./dependencies.txt for any bundled third-party dependencies and licenses.
 */
 // Studio 6.3 — share the real-time beam model with direct and reflected light sampling.
-import {projectionGLSL} from '../../profiles.js?v=58'
+import {projectionGLSL} from '../../profiles.js'
 import { AViewerPluginSync, AdditiveBlending, BackSide, Box3, BufferAttribute, BufferGeometry, ByteType, ClampToEdgeWrapping, Clock, Color, DataArrayTexture, DataTexture, DataUtils, DoubleSide, EquirectangularReflectionMapping, FloatType, FrontSide, FullScreenQuad, HalfFloatType, IntType, Line3, LinearFilter, LinearMipMapLinearFilter, Matrix3, Matrix4, Mesh, MeshBasicMaterial, NearestFilter, NoBlending, NoColorSpace, NoToneMapping, NormalBlending, PerspectiveCamera, Plane, ProgressivePlugin, Quaternion, REVISION, RGBAFormat, RGBAIntegerFormat, RGFormat, RGIntegerFormat, Ray, RedFormat, RedIntegerFormat, RepeatWrapping, Scene, ShaderMaterial, ShortType, Source, Spherical, Triangle, UnsignedByteType, UnsignedIntType, UnsignedShortType, Vector2, Vector3, Vector4, WebGLArrayRenderTarget, WebGLRenderTarget, onChange, serialize, uiButton, uiConfig, uiFolderContainer, uiNumber, uiSlider, uiToggle, uiVector } from "threepipe";
 var PRIMITIVE_INTERSECT_COST = 1.25;
 var IS_LEAFNODE_FLAG = 65535;

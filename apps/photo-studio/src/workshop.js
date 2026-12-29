@@ -1,4 +1,4 @@
-import {finish} from './materials.js?v=46'
+import {finish} from './materials.js'
 import * as T from 'threepipe'
 const v=(...n)=>new T.Vector3(...n)
 // All architecture is in units of one working subject span. Batch the fixed

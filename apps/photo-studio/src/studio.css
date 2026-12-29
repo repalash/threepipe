@@ -63,7 +63,7 @@ dialog.output[open]{display:grid;grid-template-rows:55px minmax(0,1fr)}
 #quick{padding:10px 0 14px;border-bottom:1px solid var(--edge);margin-bottom:10px}
 #quick .tiles{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:9px;gap:8px}
 #quick .tiles .pic{aspect-ratio:1.28;margin-bottom:3px}
-.kit>div{background-image:url(./modifiers.png);background-size:300% 200%;background-repeat:no-repeat;height:100%;aspect-ratio:2/3}
+.kit>div{background-image:url(https://files.threepipe.org/a/e194df93d000d4e3/modifiers.png);background-size:300% 200%;background-repeat:no-repeat;height:100%;aspect-ratio:2/3}
 .tiles button .pic.kit{background:radial-gradient(#352c27,#221c19)}
 #browse .pic.kit{aspect-ratio:1}
 #quick .tiles button{font-size:11px}body[data-mode=shot] #quick{display:none}

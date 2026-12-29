@@ -1,6 +1,6 @@
 import * as T from 'threepipe'
-import {WebGLPathTracer2} from './vendor/path-tracing/index.mjs?v=58'
-import {surfaceImage,swatches} from './materials.js?v=46'
+import {WebGLPathTracer2} from './vendor/path-tracing/index.mjs'
+import {surfaceImage,swatches} from './materials.js'
 
 // Fold a 2 x 2 tile into one texture. The tracer packs all maps into a single
 // repeat-wrapped array, so it cannot use individual mirrored wrap modes.

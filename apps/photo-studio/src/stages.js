@@ -1,4 +1,4 @@
-import {finish} from './materials.js?v=46'
+import {finish} from './materials.js'
 import * as T from 'threepipe'
 // Modular triangular truss lengths and flight cases for the wider set view.
 // Tubing uses a single instanced draw, independent of the number of bays.
