@@ -68,7 +68,7 @@ async function getPair(k, m, tries = 5) {
     return j
 }
 /** A set's name for people: `kit:kenney-city-kit` → Kenney city kit */
-const setName = n => { const t = n.replace(/^(kit|source):/, '').replace(/-/g, ' '); return t[0].toUpperCase() + t.slice(1) }
+const setName = n => { const t = n.replace(/^(kit|source):/, '').replace(/-/g, ' '); return t ? t[0].toUpperCase() + t.slice(1) : n }
 const side = (cards, id, video) => '<button type="button" class="pick' + (shown.sets ? ' set' + (cards.length < 6 ? ' four' : '') : '') + '" data-vote="' + id + '" aria-label="' + (id === 'a' ? 'The left one' : 'The right one') + '"><span class="see">'
     + cards.map(() => '<span class="pic"></span>').join('') + (video ? '<video muted loop playsinline autoplay src="' + esc(cards[0].video_url) + '"></video>' : '')
     + '</span><kbd>' + (id === 'a' ? '←' : '→') + '</kbd></button>'

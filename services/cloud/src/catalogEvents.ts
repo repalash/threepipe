@@ -96,7 +96,8 @@ export async function rollCatalogStats(env: CloudflareBindings, now = Date.now()
                 ON CONFLICT (asset, domain) DO UPDATE SET hits = hits + excluded.hits, last_day = excluded.last_day WHERE excluded.last_day > last_day`).bind(JSON.stringify(rows), day))
         const setDaily = chunks(daily).map(rows => db.prepare(`INSERT INTO threepipe_asset_daily (id, asset, day, ${DAILY_COUNTS.join(', ')})
                 SELECT lower(hex(randomblob(12))), a.key, ?2, ${DAILY_COUNTS.map(k => `j.value ->> '${k}'`).join(', ')} FROM json_each(?1) j JOIN threepipe_assets a ON a.key = j.value ->> 'asset' WHERE true
-                ON CONFLICT (asset, day) DO UPDATE SET ${DAILY_COUNTS.map(k => `${k} = excluded.${k}`).join(', ')}`).bind(JSON.stringify(rows), day))
+                ON CONFLICT (asset, day) DO UPDATE SET ${DAILY_COUNTS.map(k => `${k} = excluded.${k}`).join(', ')}
+                WHERE ${DAILY_COUNTS.map(k => `${k} != excluded.${k}`).join(' OR ')}`).bind(JSON.stringify(rows), day))
         // the domains first: a day counts as written by its rows in threepipe_asset_daily
         for (const s of addDomains) await s.run()
         let rows = 0
