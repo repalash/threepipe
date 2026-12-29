@@ -23,13 +23,15 @@
 <div id="login" class="center" hidden></div>
 <div id="app" class="frame">
   <nav id="side"></nav>
-  <main>
+  <main aria-label="Asset catalog">
     <div class="toolbar sm-toolbar">
       <label class="search"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5l3 3"/></svg>
         <input id="q" type="search" placeholder="Search the catalog" aria-label="Search the catalog" autocomplete="off" spellcheck="false"></label>
+      <button type="button" id="show-filters" aria-expanded="false" aria-controls="filters">Filters</button>
       <div class="kinds" id="kinds" role="tablist" aria-label="Kind"></div>
+      <a class="catalog-api" href="https://threepipe.org/guide/asset-catalog.html" target="_blank" rel="noopener" aria-label="Catalog API guide">API <svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 2.5h4.5V7M13.5 2.5l-6 6M11.5 9.5v3c0 .6-.4 1-1 1h-7c-.6 0-1-.4-1-1v-7c0-.6.4-1 1-1h3"/></svg></a>
       <!-- a phone's filters: on a wider screen they are in the side bar (catalog.client.js drawFilters) -->
-      <div class="filters">
+      <div class="filters" id="filters">
       <span class="sel"><select id="source" aria-label="Source"><option value="">All sources</option></select></span>
       <span class="sel"><select id="license" aria-label="Licence">
         <option value="">Any licence</option>
