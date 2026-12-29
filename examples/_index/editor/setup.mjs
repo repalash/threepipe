@@ -14,6 +14,7 @@ export function setupCodeEditor (iframe) {
     const codefiles = document.querySelector('.codefiles-tabs');
     const codefilesActions = document.querySelector('.codefiles-actions');
     const exampleState = {};
+    let selection = 0
 
     setupPaneSep();
 
@@ -58,6 +59,14 @@ export function setupCodeEditor (iframe) {
                         <div class="codefile-button ${close ? 'can-close' : ''}" title="Close" aria-label="Close ${filename}"></div>
                         `
         tab.dataset.path = uri
+        tab.tabIndex = 0
+        tab.setAttribute('role', 'button')
+        tab.onkeydown = e => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault()
+                tab.click()
+            }
+        }
         tab.onclick = () => {
             if(tab.classList.contains('codefile-disabled')) return
             window.monacoEditor && window.monacoEditor.setFileUri(uri, formatOnLoad);
@@ -113,12 +122,16 @@ export function setupCodeEditor (iframe) {
         tab.classList.add('codefile-disabled');
         const editor = await window.monacoPromise
 
+        if(!tab.isConnected) return null
         const currentFile = getFile(uris) || 'export {}'
 
         const model = monaco.editor.createModel(currentFile, undefined, monaco.Uri.parse(uris));
 
         model.refreshJsContent = async (first = false)=>{
-            if(model._refreshingJs) return model._refreshingJs
+            // An edit can arrive while the initial TypeScript emit is still pending.
+            // Queue the explicit run so it sees the latest text, even on a cold worker.
+            while (model._refreshingJs) await model._refreshingJs
+            if (model.isDisposed()) return
             let changed = false
             model._refreshingJs = (async ()=> {
                 if(!uris.endsWith('.ts') && !uris.endsWith('.tsx') && !uris.endsWith('.jsx')) {
@@ -133,15 +146,18 @@ export function setupCodeEditor (iframe) {
                     console.error(e)
                     return null
                 })
-                if (jsFile && model.compiledContent !== jsFile.text) {
+                if (jsFile && (!first || model.compiledContent !== jsFile.text)) {
                     // console.log(jsFile)
                     model.compiledContent = jsFile.text;
                     changed = true
                 }
             })()
-            await model._refreshingJs
-            model._refreshingJs = undefined
-            if(!changed) return
+            try {
+                await model._refreshingJs
+            } finally {
+                model._refreshingJs = undefined
+            }
+            if (!changed || model.isDisposed()) return
             const onChange = exampleState[example] ? exampleState[example].onChange : undefined
             if(onChange && model.compiledContent !== undefined) {
                 onChange(model, uris, model.compiledContent ?? model.getValue(), first)
@@ -168,15 +184,16 @@ export function setupCodeEditor (iframe) {
             await model.refreshJsContent(first)
         }
 
-        editor.onSaveAction(async (e) => {
+        const removeSave = editor.onSaveAction(async (e) => {
             if(editor.getModel() !== model) return
             model._onSave && await model._onSave()
         });
 
-        // const refreshJs = model.refreshJsContent()
+        model.onWillDispose(removeSave)
 
         const content = await getContent(absUrl)
 
+        if(!tab.isConnected || model.isDisposed()) return null
         // await refreshJs
 
         if(content !== null && content !== currentFile) {
@@ -193,6 +210,7 @@ export function setupCodeEditor (iframe) {
     }
 
     async function setEditorExample (example111, examples111, customContent, createNew, saveExample) {
+        const request = ++selection
         // remove existing tabs
         codefiles.innerHTML = '';
         // console.log(example111)
@@ -205,7 +223,7 @@ export function setupCodeEditor (iframe) {
             console.error('Error fetching example:', e);
             return '';
         });
-        if(!htmlContent) {
+        if(request !== selection || !htmlContent) {
             return;
         }
         const parsed = new DOMParser().parseFromString(htmlContent, 'text/html');
@@ -262,7 +280,7 @@ export function setupCodeEditor (iframe) {
                     if(!hasFile)
                         console.warn('Unknown file type for onChange:', uris);
                 }
-                if(first) return
+                if(first || request !== selection || !iframe.closest('#playground')?.offsetWidth) return
 
                 const parsedHtml = new DOMParser().parseFromString(state.html, 'text/html');
                 // replace script
@@ -276,11 +294,7 @@ export function setupCodeEditor (iframe) {
                     baseTag = parsedHtml.createElement('base');
                     parsedHtml.head.prepend(baseTag);
                 }
-                const url = new URL(window.location.href)
-                url.pathname += example + '/';
-                url.hash = ''
-                url.search = ''
-                baseTag.href = url.href; // or any specific base URL you want
+                baseTag.href = new URL('./' + example + '/', window.location.href).href
 
                 const importMap = parsedHtml.querySelector('script[type="importmap"]');
                 if (importMap) {
@@ -370,7 +384,7 @@ export function setupCodeEditor (iframe) {
         // console.log(hasContent, !!hasContent)
         createFile(mainScriptUrl.href, exampleId2, getContent, false).then(tab=>{
             setTimeout(()=>{
-                tab.click()
+                if(tab?.isConnected) tab.click()
             }, 100)
         })
 
