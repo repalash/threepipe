@@ -125,6 +125,17 @@ describe('the sandbox', () => {
         while (e.undo());
         expect(all(p)).toEqual(was)
     })
+    test('a home pulled to another size keeps its middle, whatever the sizes, turned or not', () => {
+        for (const rot of [0, 1]) {
+            const {p, e} = game(), at = (n: number) => { const h = p.state.houses.find(o => o.id === n)!; return [h.x, h.z] }
+            let h = id(e.build('house', 34, -28, rot, 0, 5, {look: {Home: 1}, size: [5, 5]}))
+            const was = at(h)
+            for (const size of [[8, 6], [9, 7], [12, 9], [7, 10], [5, 5]] as [number, number][]) {
+                h = id(e.reshape(h, {Home: 1, wide: size[0] * 2}, size))
+                expect(at(h), `${size} turned ${rot}`).toEqual(was)
+            }
+        }
+    })
     test('all is seen while one edits; what is kept, and what is known after, is only what was known', () => {
         const {p} = game(), knew = () => p.world.players[0].explored.reduce((a, b) => a + b, 0), was = knew(), world = () => { const w = p.save().world; return JSON.stringify({...w, savedAt: 0, options: {...w.options, revealMap: false}}) }, kept = world()
         expect(was).toBeLessThan(64 * 64)

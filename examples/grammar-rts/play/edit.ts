@@ -127,7 +127,10 @@ export class Edit {
     reshape(id: number, look: Record<string, number>, size: [number, number]): number | string {
         const b = this._w.buildings.get(id), h = this._half
         if (!b) return 'It is not there'
-        const f = this.fit(b.type, b.x - h, b.z - h, b.rot, b.owner, b, false, size)
+        // (as many squares more or less as leave its middle where it is: from five to eight it would hop to one side)
+        const [w, d] = b.rot % 2 ? [b.h, b.w] : [b.w, b.h], even = (n: number, was: number) => n + Math.abs(n - was) % 2
+        let f = this.fit(b.type, b.x - h, b.z - h, b.rot, b.owner, b, false, [even(size[0], w), even(size[1], d)])
+        if (f.no) f = this.fit(b.type, b.x - h, b.z - h, b.rot, b.owner, b, false, size)
         if (f.no) return f.no
         this._w.takeAway(b)
         const gone = this._clear(f), n = this._put(b.type, f, b.rot, b.owner, {...b, look})
