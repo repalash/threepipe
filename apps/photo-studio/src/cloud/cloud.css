@@ -30,6 +30,8 @@
 .cloudBody{padding:14px 16px;overflow:auto;flex:1;min-height:230px}
 .cloudHello{display:grid;justify-items:start;gap:10px;padding:18px 20px;margin-bottom:16px;border-radius:12px;background:#1b1c1f}
 .cloudHello p,.cloudSmall p{margin:0;color:#c3c5cb;line-height:1.55;max-width:56ch}
+.cloudDialog .cloudProvider{height:40px;padding:0 16px;background:#f4f4f6;color:#1b1c1f;font-weight:600}
+.cloudDialog .cloudProvider:hover{background:#fff}
 .cloudTabs{display:flex;gap:4px;margin-bottom:6px}
 .cloudDialog .cloudTabs button{background:none;color:#b9bbc2}
 .cloudDialog .cloudTabs button[aria-selected=true]{background:#38393e;color:#fff}
@@ -56,7 +58,7 @@
 .cloudSmall{width:min(440px,94vw);padding:20px}
 .cloudSmall form,.cloudSmall[open]:not(:has(form)){display:grid;gap:14px}
 @media(max-width:640px){.cloudDialog:not(.cloudSmall){width:100vw;height:100dvh;max-height:none;border-radius:0;margin:0}.cloudTop{flex-wrap:wrap}.cloudTop>.spacer{display:none}.cloudTop>.cloudName{flex:1 1 90px}.cloudTop>#cloudStatus{order:9;flex-basis:100%}.cloudTop>#cloudStatus:empty{display:none}.cloudGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-#catalogDialog .cloudGrid :is(img,.cloudBlank){aspect-ratio:1}
+.cloudCatalog .cloudGrid :is(img,.cloudBlank){aspect-ratio:1}
 .cloudDialog a{padding:0;background:none}
 /* the view switch sits in the middle of the header: make room for the account next to it */
 @media(max-width:1560px){.desk header .right #import span{display:none}.desk header .right #import{padding-inline:9px}}

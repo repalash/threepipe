@@ -39,5 +39,9 @@ export default defineConfig({
     plugins: [decoders, glsl({include: [path.join(root, 'src/**/*.glsl'), path.join(root, 'plugins/*/src/**/*.glsl')]})],
     optimizeDeps: {exclude: ['uiconfig.js', 'ts-browser-helpers']},
     server: {fs: {allow: [root]}},
-    build: {target: 'es2022', chunkSizeWarningLimit: 5000},
+    build: {
+        target: 'es2022', chunkSizeWarningLimit: 5000,
+        // signed-in.html: where the sign-in window comes back to (src/cloud/session.ts)
+        rollupOptions: {input: ['index.html', 'signed-in.html'].map(file => path.join(import.meta.dirname, file))},
+    },
 })

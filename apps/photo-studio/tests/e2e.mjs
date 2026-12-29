@@ -35,33 +35,46 @@ const click = (page, sel) => page.$eval(sel, e => e.click())
 const saved = page => page.waitForSelector('#saveProject[data-state=saved]', {state: 'attached', timeout: 40000})
 const title = page => page.$eval('#project', e => e.textContent)
 
-/** From the studio's sign-in button through threepipe cloud and back, as a person does it. */
+/** Signs in from the studio's dialog, in the small window. The studio stays as it is, and nothing else is asked. */
 async function signIn(page, user) {
-    await page.click('.cloudHello button.primary')
-    await page.click('text=Local sign-in')
+    const [popup] = await Promise.all([page.waitForEvent('popup'), page.click('.cloudProvider:has-text("local account")')])
+    const closed = popup.waitForEvent('close', {timeout: 30000})
+    await login(popup, user)
+    await closed
+    await page.waitForSelector('#account.signedIn', {state: 'attached'})
+}
+/** The same where the browser allows no window: the page itself goes, and comes back to the project. */
+async function signInSamePage(page, user) {
+    await page.evaluate(() => { window.open = () => null })
+    await page.click('.cloudProvider:has-text("local account")')
+    await page.waitForURL(CLOUD + '/**')
+    const back = page.waitForURL(BASE + '**', {timeout: 60000})
+    await login(page, user)
+    await back
+    await ready(page)
+}
+async function login(page, user) {
     await page.fill('[name=username]', user)
     await page.fill('[name=password]', 'password-for-tests')
     await page.click('button[type=submit]')
-    // the first time on an account, the app asks; after that it comes straight back
-    const allow = page.locator('button:has-text("Allow")'), back = page.waitForURL(BASE + '**', {timeout: 60000})
-    await Promise.race([allow.click().catch(() => {}), back])
-    await back
-    await ready(page)
 }
 // small, with the library closed: software GL draws the 42 lighting previews otherwise
 const context = browser => browser.newContext({viewport: {width: 1000, height: 420}})
 const newUser = () => 'ps' + Math.random().toString(36).slice(2, 10)
 
 const scenarios = {
-    // the shot on screen survives the trip to the sign-in page, is saved after it, and opens on another device
+    // the shot on screen is saved once the person signed in, who stays signed in, and opens on another device
     async save(browser) {
         const user = newUser(), ctx = await context(browser), page = await open(ctx, '?model=ring')
         await setPower(page, 2.5)
         await click(page, '#saveProject')
         await signIn(page, user)
         equal([await title(page), await power(page)], ['Solitaire', '2.5'], 'after signing in')
-        assert(!page.url().includes('tp_cloud'), 'the key left the address bar')
         await saved(page)
+        await page.goto(BASE)
+        await ready(page)
+        await page.waitForSelector('#account.signedIn', {state: 'attached'})
+        equal(await power(page), '2.5', 'on the next visit')
         await setPower(page, 1.2) // a change after a save saves itself
         await page.waitForSelector('#saveProject:not([data-state=saved])', {state: 'attached'})
         await saved(page)
@@ -75,7 +88,7 @@ const scenarios = {
         await setPower(there, 3)
         await saved(there)
         await setPower(page, -1)
-        await page.waitForSelector('#cloudConflict', {timeout: 40000})
+        await page.waitForSelector('.cloudConflict', {timeout: 40000})
         await page.click('text=Save mine as a copy')
         await saved(page)
         await click(there, '#projects')
@@ -116,7 +129,8 @@ const scenarios = {
         await setPower(page, 3.3)
         await click(page, '#rail [data-panel=lights]')
         await click(page, '#savePreset')
-        await signIn(page, user) // and then it asks for the name
+        await signInSamePage(page, user) // and then it asks for the name
+        assert(!page.url().includes('tp_cloud'), 'the key left the address bar')
         await page.fill('.cloudSmall input', 'My <key> & rim')
         await page.click('.cloudSmall button.primary')
         await page.waitForFunction(() => [...document.getElementById('rigPick').options].some(o => o.text === 'My key rim'), null, {timeout: 30000})
@@ -133,7 +147,7 @@ const scenarios = {
         await there.click('.cloudTabs button:nth-child(3)')
         await there.waitForSelector(`.cloudTile button[title="${file.suggestedFilename()}"]`, {timeout: 20000})
         await there.evaluate(() => {
-            document.getElementById('cloudDialog').close()
+            document.querySelector('.cloudAccount').close()
             const pick = document.getElementById('rigPick')
             pick.value = [...pick.options].find(o => o.text === 'My key rim').value
             pick.dispatchEvent(new Event('change'))

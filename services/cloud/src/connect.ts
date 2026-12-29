@@ -2,10 +2,10 @@ import type {Context, Hono} from 'hono'
 import {HTTPException} from 'hono/http-exception'
 import type {CloudEnv} from './env'
 import {apiOrigin, BUCKET, filesOrigin, prefixRange, randomCode, sha256Hex} from './env'
-import {APP_KEY_SECONDS} from './limits'
+import {APP_KEY_SECONDS, OWN_APP_KEY_SECONDS} from './limits'
 import {cardPage, esc, ICONS} from './page'
 import {CloudUser, mintKey, requireUser, touchLink} from './auth'
-import {HandlePending} from './handle'
+import {giveHandle, HandlePending} from './handle'
 import {appFolder, appLabel, AppOwner, grantFolder} from './appFolders'
 
 /**
@@ -14,8 +14,9 @@ import {appFolder, appLabel, AppOwner, grantFolder} from './appFolders'
  * No app registration: the app is identified by where it is served from, `s/<slug>`, `b/<repo>/<ref>`, `p/<name>`,
  * `d/<handle>/<app>` (owned by whoever uploaded there), `<name>.threepipe.org`, `localhost:<port>` or `<name>.localhost:<port>`.
  *
- *   GET  /api/v1/connect?return=<app page url>[&access=drive][&prompt=consent][&state=<random>]
+ *   GET  /api/v1/connect?return=<app page url>[&access=drive][&prompt=consent][&state=<random>][&provider=github|google]
  *        signed out → sign-in page; approved before → redirect back with a key; else → consent page
+ *        with `provider` (the app has its own sign-in buttons) → straight to GitHub or Google, then the same
  *   POST /api/v1/connect (the consent form)  → 303 to `<return>#tp_cloud_key=<key>&tp_cloud_user=<handle>&tp_cloud_folder=<folder>&tp_cloud_api=<api origin>[&tp_cloud_state=<state>]`
  *
  * `state` comes back as it was sent: the app keeps it before it leaves and takes only a key that brings it back, so a
@@ -25,23 +26,31 @@ import {appFolder, appLabel, AppOwner, grantFolder} from './appFolders'
  * first approval; `tp_cloud_folder` is its id) or, with `access=drive`, the whole drive (`*`). The grant is an
  * `access_links` row (app, scope = the folder id or `*`); deleting it revokes the keys.
  * Denying redirects back with `#tp_cloud_error=denied`.
+ *
+ * Our own apps (the var OWN_APPS: their hosts) are connected without the consent page, to their own folder only, and without
+ * the handle card: their users need not know threepipe cloud. With `access=drive` or `prompt=consent` they ask as any app.
  */
 export function connectRoutes(app: Hono<CloudEnv>) {
     app.get('/api/v1/connect', async(c) => {
         const target = appTarget(c, c.req.query('return'), c.req.query('access'), c.req.query('state'))
+        const own = isOwnApp(c, target)
+        const provider = c.req.query('provider')
+        if (provider) return c.redirect(providerUrl(c, provider))
         let user: CloudUser
         try {
             user = await requireUser(c)
         } catch (e) {
             if (e instanceof HTTPException && e.status === 401) return cardPage(c, signInPage(c, target), {wide: true})
+            if (!(e instanceof HandlePending)) throw e
             // a new Google account picks its handle first (src/handle.ts), then comes back here
-            if (e instanceof HandlePending) return c.redirect(`/account?next=${encodeURIComponent(new URL(c.req.url).pathname + new URL(c.req.url).search)}`)
-            throw e
+            if (!own) return c.redirect(`/account?next=${encodeURIComponent(new URL(c.req.url).pathname + new URL(c.req.url).search)}`)
+            await giveHandle(c.env, c.get('$db').auth.uid!)
+            user = await requireUser(c)
         }
         if (user.link) throw new HTTPException(403, {message: 'approve apps in the browser, signed in to threepipe cloud'})
         const owner = await appOwner(c, target)
         if (c.req.query('prompt') !== 'consent') {
-            const grant = await findGrant(c, user, target, owner)
+            const grant = await findGrant(c, user, target, owner) ?? (own ? await makeGrant(c, user, target, owner) : undefined)
             if (grant) return redirectWithKey(c, target, user, grant.id, await grantFolder(c, user.id, grant.id))
         }
         return cardPage(c, consentPage(target, user, owner), {wide: true})
@@ -54,13 +63,7 @@ export function connectRoutes(app: Hono<CloudEnv>) {
         const user = await requireUser(c)
         if (user.link) throw new HTTPException(403, {message: 'approve apps in the browser, signed in to threepipe cloud'})
         const owner = await appOwner(c, target)
-        let grant = await findGrant(c, user, target, owner)
-        if (!grant) {
-            grant = {id: crypto.randomUUID(), scope: target.access === 'drive' ? '*' : await appFolder(c, user.id, target.app, owner)}
-            // code_hash is required and unique; app grants have no link to copy, so it is the hash of a code nobody keeps
-            await c.env.PRIMARY_DB.prepare('INSERT INTO access_links (id, owner_id, name, code_hash, app, scope, app_owner) VALUES (?, ?, ?, ?, ?, ?, ?)')
-                .bind(grant.id, user.id, `app ${target.app}`, await sha256Hex(randomCode()), target.app, grant.scope, owner?.id ?? null).run()
-        }
+        const grant = await findGrant(c, user, target, owner) ?? await makeGrant(c, user, target, owner)
         return redirectWithKey(c, target, user, grant.id, await grantFolder(c, user.id, grant.id), 303)
     })
 }
@@ -142,8 +145,30 @@ async function findGrant(c: Context<CloudEnv>, user: CloudUser, t: AppTarget, ow
     return row ?? undefined
 }
 
+/** Lets the app use its folder in the user's drive (or the whole drive): the row that deleting revokes. */
+async function makeGrant(c: Context<CloudEnv>, user: CloudUser, t: AppTarget, owner: AppOwner): Promise<{id: string, scope: string}> {
+    const grant = {id: crypto.randomUUID(), scope: t.access === 'drive' ? '*' : await appFolder(c, user.id, t.app, owner)}
+    // code_hash is required and unique; app grants have no link to copy, so it is the hash of a code nobody keeps
+    await c.env.PRIMARY_DB.prepare('INSERT INTO access_links (id, owner_id, name, code_hash, app, scope, app_owner) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .bind(grant.id, user.id, `app ${t.app}`, await sha256Hex(randomCode()), t.app, grant.scope, owner?.id ?? null).run()
+    return grant
+}
+
+/** Whether the app is one of ours, by the host it is served from: never a page on the files host, which anyone can upload. */
+const isOwnApp = (c: Context<CloudEnv>, t: AppTarget) => !t.scope && t.access === 'app' && (c.env.OWN_APPS || '').split(',').includes(t.app)
+
+/** Where `provider` signs in, coming back to this request without it. */
+function providerUrl(c: Context<CloudEnv>, provider: string): string {
+    const back = new URL(c.req.url)
+    back.searchParams.delete('provider')
+    const next = encodeURIComponent(back.pathname + back.search)
+    if (provider === 'github' || provider === 'google' && c.env.GOOGLE_CLIENT_ID) return `/api/v1/table/users/auth/oauth/${provider}?redirect=${next}`
+    if (provider === 'dev' && c.env.DEV_LOGIN === 'true') return `/login?redirect=${next}`
+    throw new HTTPException(400, {message: 'provider: one of GET /api/v1/sign-in-options, or none for the sign-in page'})
+}
+
 async function redirectWithKey(c: Context<CloudEnv>, t: AppTarget, user: CloudUser, grant: string, folder: string, status: 302 | 303 = 302) {
-    const key = await mintKey(c, user, grant, APP_KEY_SECONDS)
+    const key = await mintKey(c, user, grant, isOwnApp(c, t) ? OWN_APP_KEY_SECONDS : APP_KEY_SECONDS)
     touchLink(c, grant)
     const hash = new URLSearchParams({tp_cloud_key: key, tp_cloud_user: user.username, tp_cloud_folder: folder, tp_cloud_api: apiOrigin(c), ...t.state ? {tp_cloud_state: t.state} : {}})
     c.header('cache-control', 'no-store')
@@ -155,10 +180,9 @@ async function redirectWithKey(c: Context<CloudEnv>, t: AppTarget, user: CloudUs
 const denyUrl = (t: AppTarget) => t.returnUrl + '#' + new URLSearchParams({tp_cloud_error: 'denied', ...t.state ? {tp_cloud_state: t.state} : {}})
 
 function signInPage(c: Context<CloudEnv>, t: AppTarget) {
-    const back = new URL(c.req.url)
-    const github = `/api/v1/table/users/auth/oauth/github?redirect=${encodeURIComponent(back.pathname + back.search)}`
-    const google = c.env.GOOGLE_CLIENT_ID ? `<a class="btn lg" href="${esc(`/api/v1/table/users/auth/oauth/google?redirect=${encodeURIComponent(back.pathname + back.search)}`)}">${ICONS.google}Continue with Google</a>` : ''
-    const dev = c.env.DEV_LOGIN === 'true' ? `<a class="btn lg" href="${esc(`/login?redirect=${encodeURIComponent(back.pathname + back.search)}`)}">Local sign-in (development)</a>` : ''
+    const github = providerUrl(c, 'github')
+    const google = c.env.GOOGLE_CLIENT_ID ? `<a class="btn lg" href="${esc(providerUrl(c, 'google'))}">${ICONS.google}Continue with Google</a>` : ''
+    const dev = c.env.DEV_LOGIN === 'true' ? `<a class="btn lg" href="${esc(providerUrl(c, 'dev'))}">Local sign-in (development)</a>` : ''
     return `<h1>Sign in to continue</h1>
 <p><code>${esc(t.app)}</code> wants to use your threepipe cloud drive. Sign in first.</p>
 <div class="stack"><a class="btn dark lg" href="${esc(github)}">${ICONS.github}Continue with GitHub</a>${google}${dev}

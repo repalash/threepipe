@@ -434,6 +434,21 @@ LOC=$(curl -s -o /dev/null -w '%{redirect_url}' -X POST -H "$CK" -H "Origin: $A"
 AK=$(python3 -c "import sys,urllib.parse as u;print(u.parse_qs(sys.argv[1].split('#',1)[1])['tp_cloud_key'][0])" "$LOC" 2>/dev/null) && ok "connect: approve -> back to the app with a key" || bad "connect approve: $LOC"
 AF=$(python3 -c "import sys,urllib.parse as u;print(u.parse_qs(sys.argv[1].split('#',1)[1])['tp_cloud_folder'][0])" "$LOC" 2>/dev/null)
 [ -n "$AF" ] && [ "$AF" != "*" ] && curl -s -H "$H0" "$A/api/v1/drive?folder=$AF" | grep -q '"name":"Apps"' && ok "connect: the app's folder Apps/<app>" || bad "connect folder: $LOC"
+# an app's own sign-in buttons, and our own apps (OWN_APPS in .dev.vars): no consent page, no handle card, a longer key
+[ "$(curl -s -o /dev/null -w '%{redirect_url}' "$CON&provider=github")" = "$A/api/v1/table/users/auth/oauth/github?redirect=$(enc "/api/v1/connect?return=$(enc "$APP")")" ] \
+  && [ "$(code "$CON&provider=nobody")" = "400" ] && ok "connect: provider -> straight to it, then back here; an unknown one -> 400" || bad "connect provider"
+OWN="$A/api/v1/connect?state=own-app-state&return=$(enc "http://localhost:8141/signed-in.html")"
+OU=o$RANDOM$RANDOM; OT=$(tok "$(newuser $OU)")
+npx wrangler d1 execute threepipe-cloud --local --persist-to .local-persist --command "UPDATE users SET handle_set = NULL WHERE username = '$OU'" > /dev/null 2>&1 || bad "fixture: a Google sign-up in our own app"
+curl -s -o /dev/null -w '%{redirect_url}' -H "Cookie: tp_cloud_auth=$OT" "$OWN" | python3 -c "
+import base64,json,re,sys,time,urllib.parse as u
+page,h=sys.stdin.read().split('#',1); h={k:v[0] for k,v in u.parse_qs(h).items()}; c=h['tp_cloud_key'].split('.')[1]
+assert page=='http://localhost:8141/signed-in.html' and h['tp_cloud_state']=='own-app-state' and h['tp_cloud_folder']!='*'
+assert re.fullmatch('user-[a-z0-9]{8}',h['tp_cloud_user']),h['tp_cloud_user']
+assert 29*86400 < json.loads(base64.urlsafe_b64decode(c+'='*(-len(c)%4)))['exp']-time.time() < 31*86400" \
+  && ok "connect: our own app asks nothing: a random handle, its own folder, a key for 30 days" || bad "connect own app"
+curl -s -H "Cookie: tp_cloud_auth=$OT" "$OWN&access=drive" | grep -q "Allow" && curl -s -H "Cookie: tp_cloud_auth=$OT" "$OWN&prompt=consent" | grep -q "Allow" \
+  && ok "connect: our own app still asks for the whole drive, and when told to" || bad "connect own app consent"
 HA="Authorization: Bearer $AK"
 [ "$(code -X PUT -H "$HA" --data-binary @$TMP/a.txt "$A/api/v1/drive/files?name=save.txt")" = "201" ] && ok "app key saves in its folder" || bad "app key write"
 [ "$(code -X PUT -H "$HA" --data-binary @$TMP/a.txt "$A/api/v1/drive/files?name=x.txt&folder=")" = "403" ] && [ "$(code -H "$HA" "$A/api/v1/drive/items/$NL")" = "403" ] && ok "app key: the rest of the drive -> 403" || bad "app key outside folder"

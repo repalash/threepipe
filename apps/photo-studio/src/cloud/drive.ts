@@ -152,11 +152,11 @@ export class StudioDrive {
 /** What to tell the person about an error of the drive. */
 export function messageOf(e: unknown): string {
     if (e instanceof CloudDriveError) {
-        if (e.status === 413) return 'Your drive is full. Delete files in your drive to make room.'
-        if (e.status === 401) return 'Sign in again to save to your drive.'
-        if (e.status === 429 || e.status === 503) return 'The drive is busy. It will be tried again.'
+        if (e.status === 413) return 'Your storage is full. Delete projects, models or renders to make room.'
+        if (e.status === 401) return 'Sign in again to save.'
+        if (e.status === 429 || e.status === 503) return 'The server is busy. It will be tried again.'
         return e.message.replace(/^cloud\.drive: /, '')
     }
-    if (e instanceof TypeError) return 'No connection to your drive.'
+    if (e instanceof TypeError) return 'No connection. Check the internet.'
     return e instanceof Error ? e.message : String(e)
 }

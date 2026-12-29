@@ -1209,7 +1209,7 @@ async function start(){
     '<p><b>Move around</b><br>Drag to orbit, pinch to zoom or slide two fingers to pan. Turn on Pan for one-finger movement.</p>'+
     '<p><b>Make room</b><br>Tap the active tab to hide its tray. Tap again to reopen it. Swipe up on a panel title to expand it, or down to shrink or close it.</p>'+
     '<p><b>Light the shot</b><br>In Set, drag a light or the camera. Tap Edit for precise settings. In Shot, use Place highlight from More tools and tap a glossy surface.</p>'+
-    '<p><b>Capture</b><br>Choose Camera to frame the subject. Shots saves takes in this tab. Render exports your work. Your work is kept on this device. Sign in to keep it in your drive.</p>'):modal('Photo Studio','<p><b>Workspace</b><br>Press 1, 2 or 3 for Shot, Split or Set. Use G to toggle the composition grid, \\ to focus on the canvas and / to search. Drag a panel edge to resize it or double-click to reset its width.</p><p><b>Move the camera</b><br>Drag to orbit, scroll to zoom and hold Space while dragging to pan. Use H for Pan, O for Orbit and F to reset. Frame centers the model at the current angle and lens.</p><p><b>Fine adjustments</b><br>Drag a number beside a slider. Hold Shift for finer control, or click to type a value. Click the model name in the title bar for size and finish. Use [ and ] to change models, comma and period to change lighting.</p><p><b>Render</b><br>Use T for path tracing, R to render and Shift + R to repeat the last PNG settings.</p><p><b>Lighting</b><br>Choose the crosshair below the image and click a glossy surface to move the light.</p><p>Drag a labeled light or the camera in the set. Hold Shift to change height. Drag free space to inspect the rig.</p><p>Select Camera 01 to display its field of view. Pick a lens and enable automatic camera movement to keep framing constant. In Set, double-click a fixture for a close-up. Drag the background to orbit and use the reset arrow to return.</p><p>In the equipment inspector, choose a beam pattern and adjust beam angle, edge feather, offset and roll. Floor bounce in Studio tints the underside of the subject with reflected light.</p><p>Compare pins the current frame. Try another finish or rig and drag the divider. Render always uses the live view.</p><p>Save shot adds a take to the project. The project is kept on this device. Sign in with threepipe to save projects, models and renders to your drive and open them anywhere. Press Ctrl or Command + S to save.</p><a class="flat" target="_blank" href="'+DOCS+'lighting/index.html">Lighting studies ↗</a><a class="flat" target="_blank" href="'+DOCS+'review/index.html">Studio review ↗</a><a class="flat" target="_blank" href="'+DOCS+'assets/index.html">Asset register ↗</a><a class="flat" target="_blank" href="'+DOCS+'design/index.html">Design walkthrough ↗</a>')
+    '<p><b>Capture</b><br>Choose Camera to frame the subject. Shots saves takes in this tab. Render exports your work. Your work is kept on this device. Sign in to open it on any device.</p>'):modal('Photo Studio','<p><b>Workspace</b><br>Press 1, 2 or 3 for Shot, Split or Set. Use G to toggle the composition grid, \\ to focus on the canvas and / to search. Drag a panel edge to resize it or double-click to reset its width.</p><p><b>Move the camera</b><br>Drag to orbit, scroll to zoom and hold Space while dragging to pan. Use H for Pan, O for Orbit and F to reset. Frame centers the model at the current angle and lens.</p><p><b>Fine adjustments</b><br>Drag a number beside a slider. Hold Shift for finer control, or click to type a value. Click the model name in the title bar for size and finish. Use [ and ] to change models, comma and period to change lighting.</p><p><b>Render</b><br>Use T for path tracing, R to render and Shift + R to repeat the last PNG settings.</p><p><b>Lighting</b><br>Choose the crosshair below the image and click a glossy surface to move the light.</p><p>Drag a labeled light or the camera in the set. Hold Shift to change height. Drag free space to inspect the rig.</p><p>Select Camera 01 to display its field of view. Pick a lens and enable automatic camera movement to keep framing constant. In Set, double-click a fixture for a close-up. Drag the background to orbit and use the reset arrow to return.</p><p>In the equipment inspector, choose a beam pattern and adjust beam angle, edge feather, offset and roll. Floor bounce in Studio tints the underside of the subject with reflected light.</p><p>Compare pins the current frame. Try another finish or rig and drag the divider. Render always uses the live view.</p><p>Save shot adds a take to the project. The project is kept on this device. Sign in with threepipe to save projects, models and renders to your drive and open them anywhere. Press Ctrl or Command + S to save.</p><a class="flat" target="_blank" href="'+DOCS+'lighting/index.html">Lighting studies ↗</a><a class="flat" target="_blank" href="'+DOCS+'review/index.html">Studio review ↗</a><a class="flat" target="_blank" href="'+DOCS+'assets/index.html">Asset register ↗</a><a class="flat" target="_blank" href="'+DOCS+'design/index.html">Design walkthrough ↗</a>')
  $('cancel').onclick=close
  let lastKind=0,lastPNG
  const preferences=[]
@@ -1248,10 +1248,9 @@ async function start(){
     $('rigPick').value=current;looks();if(which==='lights'&&!lightTab)lighting()
  }
  const studio={
-    toast,modal,close,loadRoom,rigs,listed,rigInfo,
+    toast,rigInfo,
     busy:()=>loading||recording,
     subject:()=>models[subject],
-    title:subjectTitle,
     // Everything a project keeps, as it is now; null while a model loads
     state(){
        if(!group||loading||version!==settledVersion)return null
@@ -1285,11 +1284,10 @@ async function start(){
     usePreset(i){mark();preset(i)},
     addRoom,
     setRoom:async id=>{const token=++roomTicket;await loadRoom(id);if(token!==roomTicket)return;mark();rig.room=id;dirty=true;if(which==='lights'&&lightTab===2)lighting()},
-    onExport(fn){exported=fn},
-    refreshLibrary(){if(which)library(which)}
+    onExport(fn){exported=fn}
  }
  const resume=window.studioResume;delete window.studioResume
- const {connect}=await import('./cloud/ui')
+ const {connect}=await import('./cloud/connect')
  cloud=connect(studio)
  const resumed=!!resume&&await cloud.resume(resume)
  const goal=resumed?null:params.get('quick')==='1'?(choice?.goal||(await import('./goals.js')).byGoal(params.get('goal'))):null
