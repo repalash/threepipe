@@ -30,12 +30,14 @@ import {
 } from '@threepipe/plugin-human'
 import {AreaLightShadowPlugin, PortraitCameraPlugin, SoftboxPlugin} from '@threepipe/webgi-plugins'
 import {TweakpaneUiPlugin} from '@threepipe/plugin-tweakpane'
-import {portraitStudio} from '../examples-utils/portrait-studio.js'
+import {onPhone, portraitStudio} from '../examples-utils/portrait-studio.js'
 
 // Two people who do not exist. Head mesh, skin maps, strands and shirt of both: "nobody" by Ediz Ege Mercan (MIT,
 // https://github.com/EddizEge/nobody). Shape of the second one and the expressions: GNM by Google (Apache 2.0,
 // https://github.com/google/gnm), carried over to that mesh.
 const DATA = 'https://files.threepipe.org/a/5ecd2497ed0ed8c4/'
+// the same maps of the skin at half the size
+const SMALL = 'https://files.threepipe.org/a/bdeb9e69907a15bf/'
 
 interface Quantized {min: number[], size: number[]}
 interface FaceInfo {
@@ -70,15 +72,15 @@ const state = {
     hair: true, hairColor: 'natural', hairWidth: 1, curls: 0.55, hairLength: 26,
 }
 
-const read = async(name: string) => {
-    const r = await fetch(DATA + name)
+const read = async(name: string, from = DATA) => {
+    const r = await fetch(from + name)
     if (!r.ok) throw new Error(`${name}: ${r.status}`)
     return r.arrayBuffer()
 }
 const unpack = (data: Uint16Array, {min, size}: Quantized) => Float32Array.from(data, (v, i) => min[i % 3] + v / 65535 * size[i % 3])
 
-async function image(name: string, srgb = false) {
-    const bitmap = await createImageBitmap(new Blob([await read(name)], {type: 'image/avif'}), {premultiplyAlpha: 'none', colorSpaceConversion: 'none'})
+async function image(name: string, srgb = false, from = DATA) {
+    const bitmap = await createImageBitmap(new Blob([await read(name, from)], {type: 'image/avif'}), {premultiplyAlpha: 'none', colorSpaceConversion: 'none'})
     const t = new Texture(bitmap as any)
     t.flipY = false
     t.colorSpace = srgb ? SRGBColorSpace : NoColorSpace
@@ -86,6 +88,7 @@ async function image(name: string, srgb = false) {
     t.minFilter = LinearMipmapLinearFilter
     t.anisotropy = 8
     t.needsUpdate = true
+    if (onPhone) t.onUpdate = () => bitmap.close() // the GPU has it then
     return t
 }
 
@@ -144,15 +147,26 @@ function clothOf(points: Float32Array) {
     return g
 }
 
+/** Every second strand where `thin` says so, wider for the one that is not there. The others stay */
+function half({points, counts, triangles, radius, taper, pigment}: {points: Float32Array, counts: Uint8Array, triangles: Uint32Array, radius: Float32Array, taper: Float32Array, pigment: Float32Array}, thin: (triangle: number) => boolean) {
+    const less = Uint8Array.from(triangles, t => thin(t) ? 1 : 0), stays = less.map((l, i) => l && i % 2 ? 0 : 1), keep = new Uint8Array(points.length / 3)
+    for (let i = 0, at = 0; i < counts.length; at += counts[i++]) if (stays[i]) keep.fill(1, at, at + counts[i])
+    return {
+        points: points.filter((_, i) => keep[Math.floor(i / 3)]), taper: taper.filter((_, i) => keep[i]),
+        counts: counts.filter((_, i) => stays[i]), triangles: triangles.filter((_, i) => stays[i]),
+        radius: radius.map((r, i) => less[i] ? 1.74 * r : r).filter((_, i) => stays[i]), pigment: pigment.filter((_, i) => stays[i >> 1]),
+    }
+}
+
 /** Everything of one person, in one object */
 async function loadPerson(id: keyof typeof PEOPLE) {
-    const {file, rootShade} = PEOPLE[id], at = file + '/'
+    const {file, rootShade} = PEOPLE[id], at = file + '/', maps = onPhone ? SMALL : DATA
     const info = JSON.parse(new TextDecoder().decode(await read(at + 'face.json'))) as FaceInfo
     const names = Object.keys(info.morphs)
     const [{index, uv, unique}, positions, thickness, scalp, turns, morphs, map, normalMap, roughnessMap, detailMap, scleras, shirtPoints, strands] = await Promise.all([
         common, read(at + 'position.bin'), read(at + 'thickness.bin'), read(at + 'scalp.bin'), read(at + 'neck.bin'),
         Promise.all(names.map(async n => read(at + `morph_${n}.bin`))),
-        image(at + 'color.avif', true), image(at + 'normal.avif'), image(at + 'narrow.avif'), image(at + 'detail.avif'),
+        image(at + 'color.avif', true, maps), image(at + 'normal.avif', false, maps), image(at + 'narrow.avif', false, maps), image(at + 'detail.avif', false, maps),
         Promise.all([image(at + 'sclera_L.avif'), image(at + 'sclera_R.avif')]), read(at + 'shirt.bin'),
         Promise.all(['points', 'count', 'radius', 'taper', 'pigment', 'triangle'].map(async n => read(at + `hair_${n}.bin`))),
     ])
@@ -209,12 +223,12 @@ async function loadPerson(id: keyof typeof PEOPLE) {
 
     // the strands of the original: all of the first person, only brows and lashes of the second
     const [points, counts, radius, taper, pigment, triangles] = strands
-    const natural = Float32Array.from(new Int16Array(pigment), v => v / 4000)
     const settings = {scatter: 0.6, specular: 0.8, minWidth: 0.25, tufts: 1}
-    const own = {
+    const all = {
         points: unpack(new Uint16Array(points), info.hair_points), counts: new Uint8Array(counts), triangles: new Uint32Array(triangles),
-        radius: Float32Array.from(new Uint16Array(radius), v => v * 1e-8), taper: Float32Array.from(new Uint8Array(taper), v => v / 255), pigment: natural,
+        radius: Float32Array.from(new Uint16Array(radius), v => v * 1e-8), taper: Float32Array.from(new Uint8Array(taper), v => v / 255), pigment: Float32Array.from(new Int16Array(pigment), v => v / 4000),
     }
+    const own = onPhone ? half(all, t => g.attributes.scalp.getX(index[3 * t]) > 0.1) : all, natural = own.pigment
     // on the scalp strands lean together in small tufts
     gatherTufts(own, i => 0.7 * g.attributes.scalp.getX(index[3 * own.triangles[i]]))
     const hairs = [HairPlugin.CreateHair(own, settings)]
@@ -247,7 +261,7 @@ function grow(p: Person) {
     if (!p.grown) return
     const old = p.hairs[1]
     const hair = HairPlugin.CreateHair(growHair(p.head.geometry as any, {
-        count: 240000, mask: 'scalp', length: state.hairLength / 1000, lengthVariation: 0.4, radius: 4.6e-5, points: 10, gravity: 0,
+        count: onPhone ? 120000 : 240000, mask: 'scalp', length: state.hairLength / 1000, lengthVariation: 0.4, radius: onPhone ? 8e-5 : 4.6e-5, points: 10, gravity: 0,
         curl: state.curls, curls: 1 + state.hairLength / 9, pigment: [6, 0], tufts: 0.6 * (1 - state.curls),
     }), {scatter: 0.8, specular: 1.2, minWidth: 0.25, depth: 0.9, tufts: 1})
     HairPlugin.Follow(hair, p.head as any)
@@ -355,7 +369,7 @@ async function init() {
         if (state.follow) look()
     })
 
-    const ui = viewer.addPluginSync(new TweakpaneUiPlugin(true))
+    const ui = viewer.addPluginSync(new TweakpaneUiPlugin(!onPhone))
     const slider = (label: string, name: keyof typeof state, min: number, max: number, onChange: () => void) => ({type: 'slider', label, bounds: [min, max], property: [state, name], onChange})
     const choice = (label: string, name: keyof typeof state, names: string[], onChange: () => void) => ({type: 'dropdown', label, property: [state, name], children: names.map(n => ({label: n, value: n})), onChange})
     const pose = () => apply('pose'), looks = () => apply('look')

@@ -36,3 +36,18 @@ The finished picture is the same: a new one differs from an old one as much as t
 - Clock time is useless on a shared machine: the same page gave 23 and 55 ms. Use `EXT_disjoint_timer_query_webgl2` around each pass.
 - Hide objects by their layer. `visible` also hides their children, like the hair on the head.
 - A finished picture has 64 frames. Wait for them, however long it takes: an unfinished reference looks like flicker.
+
+## Phones
+
+Safari on an iPhone reloaded both people demos about a second after they began: too much memory. Bytes counted at the size of its screen (393 x 660 x 3):
+
+| | Before | On a phone now |
+|---|---|---|
+| Face Maker | 1,117 MB on the GPU, 512 MB decoded pictures, 159 MB arrays | 417, 92, 142 MB |
+| Human Face | 675, 176, 107 MB | 330, 0, 88 MB |
+
+- What it was: maps of 4096, of two ages and drawn again for the person; decoded pictures that nobody freed; a shadow map of 4096; a second person made ahead.
+- On an iPhone (iOS 26, 393 x 695): ready after 5 and 8 seconds. Six people of all ages one after the other in the same page.
+- Turning the head runs at 16 to 21 frames a second at a render scale of 2. At 1.5: 27, at 1: 41. Without hair at 2: 31. It stays at 2, as the finished picture is softer else.
+- The simulator of Xcode is no test for this: it cannot compare depths, so all of `AreaLightShadowPlugin` is black there, and it has no limit for memory.
+- Not done: `character-plugin` loads a GLB with full size maps.

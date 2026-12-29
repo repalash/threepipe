@@ -3,6 +3,7 @@ import {
     DataTexture,
     DataUtils,
     HalfFloatType,
+    isIOSBrowser,
     LinearFilter,
     LinearSRGBColorSpace,
     RectAreaLight2,
@@ -10,11 +11,29 @@ import {
     type ThreeViewer,
     Vector3,
 } from 'threepipe'
-import {type PortraitCameraPlugin, TemporalAAPlugin} from '@threepipe/webgi-plugins'
+import {SkinPlugin} from '@threepipe/plugin-human'
+import {AreaLightShadowPlugin, type PortraitCameraPlugin, TemporalAAPlugin} from '@threepipe/webgi-plugins'
+
+/**
+ * Safari on an iPhone reloads a page that uses more than about 1 GB, and other phones are not far from that. At the size of their
+ * screens half the size of all maps shows the same. `?quality=phone` and `?quality=full` in the address choose by hand
+ */
+export const onPhone = (() => {
+    const asked = new URLSearchParams(location.search).get('quality')
+    return asked ? asked === 'phone' : isIOSBrowser() || /Android/.test(navigator.userAgent) || ((navigator as any).deviceMemory ?? 8) <= 4
+})()
+
+/** Smaller shadows and light in the skin */
+export function saveMemory(viewer: ThreeViewer) {
+    const shadows = viewer.getPlugin(AreaLightShadowPlugin), skin = viewer.getPlugin(SkinPlugin)
+    if (shadows) shadows.size = 2048
+    if (skin) skin.mapSize = 512
+}
 
 export function portraitStudio(viewer: ThreeViewer, lens: PortraitCameraPlugin, onView?: () => void) {
     // thin hair flickers while the camera moves: the frames before smooth it, with a sharp filter that keeps the skin sharp
     viewer.addPluginSync(new TemporalAAPlugin()).pass!.sharpHistory = true
+    if (onPhone) saveMemory(viewer)
     const state = {lightAngle: -30, lightHeight: 38, lightSize: 1, key: 1, fill: 1, rim: 1, room: 1}
     const key = new RectAreaLight2(0xffffff, 1, 1, 1), fill = new RectAreaLight2(0xffffff, 1, 3.6, 2.4), rim = new RectAreaLight2(0xffffff, 1, 0.3, 1.4)
     const room = new AmbientLight2(0xffffff, 1), center = new Vector3(0, -0.01, 0.05)

@@ -3,6 +3,7 @@ import {EyePlugin, HairPlugin, SkinPlugin} from '@threepipe/plugin-human'
 import {Face, FaceModel, type FaceRecipe} from '@threepipe/plugin-character-creator'
 import {AreaLightShadowPlugin, PortraitCameraPlugin, SoftboxPlugin, TemporalAAPlugin} from '@threepipe/webgi-plugins'
 import {TweakpaneUiPlugin} from '@threepipe/plugin-tweakpane'
+import {onPhone, saveMemory} from '../examples-utils/portrait-studio.js'
 
 // Abraham Lincoln, rebuilt from the two casts that were made of his face, beside a photo of him. The colours, the hair and
 // the beard are made up to go with the photo. Casts: Leonard Volk, 1860, and Clark Mills, 1865, scanned by the Smithsonian
@@ -38,7 +39,8 @@ async function init() {
     })
     const [model, info, moved] = await Promise.all([FaceModel.Load(MODEL), read('person.json').then(d => JSON.parse(new TextDecoder().decode(d))), read('surface.bin')])
     recipe.modes = info.modes
-    const face = await Face.Create(model, viewer.renderManager.webglRenderer, {...recipe, hair: {amount: 0}, beard: {amount: 0}})
+    if (onPhone) saveMemory(viewer)
+    const face = await Face.Create(model, viewer.renderManager.webglRenderer, {...recipe, hair: {amount: 0}, beard: {amount: 0}}, onPhone ? {scale: 0.5, strands: 0.5} : {})
     face.surface = Float32Array.from(new Int16Array(moved), v => v / 32767 * info.surface)
     await face.set(recipe)
     viewer.scene.addObject(face.object)
@@ -95,7 +97,7 @@ async function init() {
     }
     show()
 
-    const ui = viewer.addPluginSync(new TweakpaneUiPlugin(true))
+    const ui = viewer.addPluginSync(new TweakpaneUiPlugin(!onPhone))
     const slider = (label: string, name: keyof typeof state, min: number, max: number, onChange: () => void) => ({type: 'slider', label, bounds: [min, max], property: [state, name], onChange})
     const panel: any = {
         type: 'folder', label: 'Lincoln, 1863', expanded: true, children: [

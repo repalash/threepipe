@@ -13,6 +13,8 @@ export interface FaceModelInfo {
     ages: number[]
     eyes: Record<string, [number[], number[]]>
     eyeRadius: number
+    /** There are maps of the skin at half the size too, in `skin24/half`: for phones */
+    halfSkins?: boolean
     /** Places on the head at the first age, for the skin */
     places: Record<string, number[]>
     position: Quantized

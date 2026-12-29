@@ -216,7 +216,7 @@ export class Face {
     private _rest = new BufferGeometry2()
     private _queue: Promise<unknown> = Promise.resolve()
 
-    private constructor(readonly model: FaceModel, private _data: Data, private _renderer: IWebGLRenderer | WebGLRenderer, scale: number) {
+    private constructor(readonly model: FaceModel, private _data: Data, private _renderer: IWebGLRenderer | WebGLRenderer, scale: number, private _strandShare: number) {
         const {info, count, index, unique, rest} = model, d = _data, g = new BufferGeometry2(), normal = smoothNormals(rest, index, unique)
         g.setAttribute('position', new BufferAttribute(Float32Array.from(rest), 3))
         g.setAttribute('normal', new BufferAttribute(Float32Array.from(normal), 3))
@@ -282,11 +282,14 @@ export class Face {
         this.rig = CharacterRig.Of(this.object as any)
     }
 
-    /** @param options `scale`: size of the maps of the skin, 0.5 for a quarter of the memory */
-    static async Create(model: FaceModel, renderer: IWebGLRenderer | WebGLRenderer, recipe: FaceRecipe = {}, {scale = 1} = {}): Promise<Face> {
+    /**
+     * @param options `scale`: size of the maps of the skin, 0.5 for a quarter of the memory. `strands`: share of the strands of hair, which are wider
+     * then. For phones: `{scale: 0.5, strands: 0.5}`
+     */
+    static async Create(model: FaceModel, renderer: IWebGLRenderer | WebGLRenderer, recipe: FaceRecipe = {}, {scale = 1, strands = 1} = {}): Promise<Face> {
         let d = data.get(model)
         if (!d) data.set(model, d = readData(model))
-        const face = new Face(model, await d, renderer, scale)
+        const face = new Face(model, await d, renderer, scale, strands)
         await face.set(recipe)
         return face
     }
@@ -508,10 +511,10 @@ export class Face {
         // the way it is combed: from a parting to the sides, or all to one side
         const part = comb === 'left' ? 0.032 : comb === 'right' ? -0.032 : 0, down = new Vector3(0, -1, 0)
         return yield *this._strands(growHairSteps(this._rest as any, {
-            count: Math.round((long ? 480000 : MathUtils.lerp(460000, 340000, Math.min(1, length / 40))) * amount), mask: 'scalp', seed: seed + 1,
+            count: Math.round((long ? 480000 : MathUtils.lerp(460000, 340000, Math.min(1, length / 40))) * amount * this._strandShare), mask: 'scalp', seed: seed + 1,
             // shorter from the height of the brows down
             length: sides < length ? (p: Vector3) => mm * MathUtils.lerp(sides, length, MathUtils.smoothstep(p.y, 0.03, 0.085)) : length * mm,
-            lengthVariation: long ? 0.16 : 0.3, radius: long ? 3.8e-5 : 4.2e-5, points: long ? 26 : lies ? 16 : Math.max(length > 25 ? 12 : 7, Math.ceil(6 * waves * Math.min(1, 2 * curls)) + 1), edge: 0.35,
+            lengthVariation: long ? 0.16 : 0.3, radius: (long ? 3.8e-5 : 4.2e-5) / this._strandShare ** 0.8, points: long ? 26 : lies ? 16 : Math.max(length > 25 ? 12 : 7, Math.ceil(6 * waves * Math.min(1, 2 * curls)) + 1), edge: 0.35,
             gravity: long ? 4.5 : lies ? 0.5 : 0.15 * lay * (1 - curls), lieOn: long ? BODY : undefined, hug: lies && !long ? (3 + 16 * volume) * mm : 0, steer: long && comb !== 'forward' ? besideFace : undefined, volume: (2 + (long ? 16 : 11) * volume) * mm,
             clump: MathUtils.clamp(length / 40, 0, 1) * (long ? 0.75 : 0.5) * (1 - 0.3 * curls), clumps: long ? 1500 : 3800, tufts: lies ? 0 : 0.7 * (1 - curls) * MathUtils.smoothstep(length, 3, 14),
             curl: curls * (long ? 0.1 : 0.6), curls: waves, pigment: pigmentOf(color), grey,
@@ -538,7 +541,7 @@ export class Face {
             return MathUtils.smoothstep(edge - p.y, -0.005, 0.007) * MathUtils.smoothstep(p.y, -0.13, -0.108)
         }
         return yield *this._strands(growHairSteps(this._rest as any, {
-            count: Math.round(420000 * amount), mask: style === 'goatee' ? 'goatee' : 'beard', where: style === 'curtain' ? curtain : undefined, seed: seed + 2, length: length * 1e-3, lengthVariation: 0.5, radius: 4.8e-5,
+            count: Math.round(420000 * amount * this._strandShare), mask: style === 'goatee' ? 'goatee' : 'beard', where: style === 'curtain' ? curtain : undefined, seed: seed + 2, length: length * 1e-3, lengthVariation: 0.5, radius: 4.8e-5 / this._strandShare ** 0.8,
             points: Math.ceil(6 * (1 + length / 12)) + 2, tufts: 0.35, gravity: 0.9, curl: 0.3, curls: 1 + length / 12, pigment: pigmentOf(color), grey: hair?.grey ?? 0, comb: () => new Vector3(0, -0.9, 0.15),
         }), {scatter: 0.7, specular: 0.8 * (hair?.shine ?? 1), minWidth: 0.2, depth: 0.8, tufts: 0.8})
     }

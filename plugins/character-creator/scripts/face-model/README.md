@@ -25,6 +25,8 @@ python3 lay.py        # lays GNM's coarse mesh on the detailed head, so that its
 OLD=$FACE_WORK/model python3 base.py            # writes $FACE_WORK/base
 OLD=$FACE_WORK/model python3 baseskin.py places # where each texel is on the detailed head
 for age in 24 58 90; do OLD=$FACE_WORK/model python3 baseskin.py $age; done
+# the same maps at half the size, for phones
+for age in 24 58 90; do python3 halfskin.py $FACE_WORK/base/skin$age $FACE_WORK/base/skin$age/half; done
 ```
 
 `cage.py` packs GNM's own head for `HeadCage` and `SculptHead` (5 MB, in `$FACE_WORK/cage`). It has nothing of nobody in it but the place and the size of the head.

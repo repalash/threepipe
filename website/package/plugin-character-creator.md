@@ -38,7 +38,7 @@ import {AreaLightShadowPlugin} from '@threepipe/webgi-plugins'
 
 const viewer = new ThreeViewer({canvas, msaa: true, rgbm: false, plugins: [new ProgressivePlugin(64), AreaLightShadowPlugin, HairPlugin, EyePlugin, SkinPlugin]})
 
-const model = await FaceModel.Load('https://files.threepipe.org/a/283596af63d0838c/')
+const model = await FaceModel.Load('https://files.threepipe.org/a/7aabcd39bb8a8c67/')
 const face = await Face.Create(model, viewer.renderManager.webglRenderer, randomFace(7))
 viewer.scene.addObject(face.object)
 
@@ -66,6 +66,7 @@ What goes into a recipe. All of it is optional:
 - **While a slider moves:** `face.set(recipe, true)` changes the shape at once and leaves out what takes longer. Call it without `true` at the end.
 - **The next person:** `face.prepare(recipe)` works a person out ahead, a few ms at a time while the page goes on. `face.set()` with the same recipe then only has to show them. The [Face Maker](https://threepipe.org/examples/#face-maker/) does it for its button "New person".
 - **Save:** the recipe is JSON. `face.baked(o => viewer.export(o, {exportExt: 'glb'}))` gives a GLB with everything: maps, strands of hair, eyes and expressions. [@threepipe/plugin-character](./plugin-character) loads it.
+- **Phones:** `Face.Create(model, renderer, recipe, {scale: 0.5, strands: 0.5})` uses about a third of the memory: smaller maps of the skin, and half as many hairs that are wider. Safari on an iPhone reloads a page that needs more than about 1 GB, without an error. Make the shadows and the light in the skin smaller too (`AreaLightShadowPlugin.size = 2048`, `SkinPlugin.mapSize = 512`), and do not `prepare()` a second person. The examples do this in `portrait-studio.ts`; `?quality=phone` shows it on a computer.
 - **Without graphics:** `FaceModel` works in Node.js too: `model.shape(model.identity({seed: 7}), 40)` gives the vertices.
 
 ### From a scan

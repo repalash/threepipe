@@ -3,7 +3,7 @@
 from lib import *
 import cc, scipy.sparse as sp, os, sys, shutil
 from surface import Surface, sides
-O=S+'base/'; OLD=os.path.join(os.environ['OLD'],''); os.makedirs(O,exist_ok=True); old=json.load(open(OLD+'model.json')); info={k:old[k] for k in ('neighbours','eyeRadius','ages')}; info['license']='Head: GNM by Google, Apache License 2.0, https://github.com/google/gnm. Surface and skin: "nobody", Copyright (c) 2026 Ediz Ege Mercan, MIT License, https://github.com/EddizEge/nobody'
+O=S+'base/'; OLD=os.path.join(os.environ['OLD'],''); os.makedirs(O,exist_ok=True); old=json.load(open(OLD+'model.json')); info={k:old[k] for k in ('neighbours','eyeRadius','ages')}; info['halfSkins']=True; info['license']='Head: GNM by Google, Apache License 2.0, https://github.com/google/gnm. Surface and skin: "nobody", Copyright (c) 2026 Ediz Ege Mercan, MIT License, https://github.com/EddizEge/nobody'
 Y,Rm,sc,XT=registered(); z=np.load(S+'basis.npz'); H_=[i for i,m in enumerate(str(x) for x in g['identity_names']) if m.startswith('head')]; turn=lambda D:np.einsum('nvk,jk->nvj',D,Rm)*sc; L_=np.load(S+'lay.npz'); r,k=L_['r'],L_['k']; C,C0,SK,Q,UVQ=[L_[k] for k in ('C','C0','SK','Q','UVQ')]; n=len(SK); UVQ=np.round(UVQ*65535)/65535
 # what the fit cannot place: the corners of the mouth, torn on the detailed head, and the linings of the lids. They follow the points
 # around them. The linings go from the edge of the lid back to the eyeball, and then behind it

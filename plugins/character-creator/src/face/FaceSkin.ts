@@ -74,7 +74,7 @@ export class FaceSkin {
     }
 
     /** @param read gives a map: `skin24/color.avif` */
-    constructor(private _model: FaceModel, uv: BufferAttribute, masks: {lips: Uint8Array, beard: Uint8Array}, private _read: (name: string) => Promise<ArrayBuffer>, scale = 1) {
+    constructor(private _model: FaceModel, uv: BufferAttribute, masks: {lips: Uint8Array, beard: Uint8Array}, private _read: (name: string) => Promise<ArrayBuffer>, private _scale = 1) {
         const {places, eyes, ages} = _model.info, at = (name: string) => new Vector3().fromArray(places[name]).multiplyScalar(1000)
         this._uniforms.places.value = ['nose', 'chin', 'forehead', 'cheekL', 'cheekR', 'earL', 'earR'].map(at)
         this._uniforms.mouth.value = at('mouth')
@@ -90,7 +90,7 @@ export class FaceSkin {
         this._chart.frustumCulled = false
         this._scene.add(this._chart)
         this.targets = Object.fromEntries((Object.keys(SIZES) as MapName[]).map(name => {
-            const size = SIZES[name] * scale
+            const size = SIZES[name] * _scale
             const t = new WebGLRenderTarget(size, size, {
                 generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, anisotropy: 8, depthBuffer: false,
                 colorSpace: name === 'color' ? SRGBColorSpace : NoColorSpace,
@@ -101,11 +101,16 @@ export class FaceSkin {
     }
 
     private async _map(age: number, name: MapName) {
-        const key = `skin${age}/${name}.avif`
+        const small = this._scale <= 0.5, key = `skin${age}/${small && this._model.info.halfSkins ? 'half/' : ''}${name}.avif`
         let map = this._maps.get(key)
         if (!map) {
             this._maps.set(key, map = this._read(key).then(async data => {
-                const t = new Texture(await createImageBitmap(new Blob([data], {type: 'image/avif'}), {premultiplyAlpha: 'none', colorSpaceConversion: 'none'}) as any)
+                const size = SIZES[name] * this._scale, bitmap = await createImageBitmap(new Blob([data], {type: 'image/avif'}), {
+                    premultiplyAlpha: 'none', colorSpaceConversion: 'none', ...small ? {resizeWidth: size, resizeHeight: size, resizeQuality: 'high' as const} : {},
+                })
+                const t = new Texture(bitmap as any)
+                // the GPU has it then: a decoded map is 64 MB
+                t.onUpdate = () => bitmap.close()
                 t.flipY = false
                 t.colorSpace = name === 'color' ? SRGBColorSpace : NoColorSpace
                 t.generateMipmaps = true
@@ -134,6 +139,15 @@ export class FaceSkin {
     async load(age: number): Promise<Texture[]> {
         const [a, b, t] = this._model.agesAround(age), names = Object.keys(SIZES) as MapName[]
         return Promise.all([...new Set([t < 1 ? a : b, t > 0 ? b : a])].flatMap(v => names.map(async n => this._map(v, n))))
+    }
+
+    /** Lets go of the maps of all other ages. They load again when they are needed */
+    private _keepOnly(ages: number[]) {
+        for (const [key, map] of this._maps) {
+            if (ages.some(a => key.startsWith(`skin${a}/`))) continue
+            this._maps.delete(key)
+            map.then(t => t.dispose()).catch(() => { /* it was not loaded */ })
+        }
     }
 
     /** Places of moles, spread over the front and the sides of the head and the neck */
@@ -182,6 +196,7 @@ export class FaceSkin {
         }
         // for what keeps something made from them, like the light in the skin
         for (const job of jobs) this.targets[job.name].texture.version++
+        if (this._scale < 1) this._keepOnly([t < 1 ? a : b, t > 0 ? b : a])
         renderer.setRenderTarget(last, face, mip)
         renderer.autoClear = autoClear
         renderer.xr.enabled = xr

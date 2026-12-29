@@ -4,11 +4,11 @@ import {CharacterPlugin} from '@threepipe/plugin-character'
 import {Face, FaceModel, type FaceRecipe, HAIR_COLORS, randomFace} from '@threepipe/plugin-character-creator'
 import {AreaLightShadowPlugin, PortraitCameraPlugin, SoftboxPlugin} from '@threepipe/webgi-plugins'
 import {TweakpaneUiPlugin} from '@threepipe/plugin-tweakpane'
-import {portraitStudio} from '../examples-utils/portrait-studio.js'
+import {onPhone, portraitStudio} from '../examples-utils/portrait-studio.js'
 
 // People who do not exist, from numbers. The head, how heads differ and expressions: GNM by Google (Apache 2.0,
 // https://github.com/google/gnm). Folds and skin: "nobody" by Ediz Ege Mercan (MIT, https://github.com/EddizEge/nobody)
-const MODEL = 'https://files.threepipe.org/a/283596af63d0838c/'
+const MODEL = 'https://files.threepipe.org/a/7aabcd39bb8a8c67/'
 
 const viewer = new ThreeViewer({
     canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
@@ -82,7 +82,7 @@ async function init() {
     }
     take(link.has('face') ? JSON.parse(atob(link.get('face')!)) : someone())
 
-    const face = made.face = await Face.Create(model, viewer.renderManager.webglRenderer, recipe)
+    const face = made.face = await Face.Create(model, viewer.renderManager.webglRenderer, recipe, onPhone ? {scale: 0.5, strands: 0.5} : {})
     viewer.scene.addObject(face.object)
     progress()
     const pose = () => {
@@ -128,7 +128,8 @@ async function init() {
     const prepare = (person = randomFace()) => {
         next = person
         clearTimeout(soon)
-        soon = setTimeout(async() => face.prepare(whole(next)), 250)
+        // a phone has no room for two people
+        if (!onPhone) soon = setTimeout(async() => face.prepare(whole(next)), 250)
     }
     const history: string[] = []
     const become = async(r: FaceRecipe) => {
@@ -151,7 +152,7 @@ async function init() {
     }
     const shapes = (label: string, names: string[]) => ({type: 'folder', label, children: names.map(n => slider(recipe.shape, n, LABELS[n], -3, 3, change))})
 
-    const ui = viewer.addPluginSync(new TweakpaneUiPlugin(true))
+    const ui = viewer.addPluginSync(new TweakpaneUiPlugin(!onPhone))
     // someone who was mixed from others has no group of their own
     const group = (s: any) => ({...s, hidden: () => !!recipe.modes})
     made.panel = {
