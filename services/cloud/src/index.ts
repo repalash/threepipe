@@ -18,7 +18,7 @@ import {catalogPageRoutes} from './catalogPage'
 import {catalogSeoRoutes} from './catalogSeo'
 import {catalogRoutes} from './catalog'
 import {catalogEventRoutes, catalogStatsCron} from './catalogEvents'
-import {catalogScoresCron, voteRoutes} from './votes'
+import {catalogScoresCron, voteRoutes, VOTES_CRON} from './votes'
 import {likeRoutes} from './likes'
 import {guardRequest} from './auth'
 import {cacheDefaults, catalogCache} from './cache'
@@ -87,9 +87,10 @@ fileListRoutes(app)
 
 export default {
     fetch: app.fetch,
-    // once a night (wrangler.jsonc `triggers`)
-    scheduled: async(_, env, ctx) => {
-        await catalogStatsCron(env)
-        await catalogScoresCron(env, ctx)
+    // once a night, and VOTES_CRON in the day (wrangler.jsonc `triggers`)
+    scheduled: async(event, env, ctx) => {
+        const day = event.cron === VOTES_CRON
+        if (!day) await catalogStatsCron(env)
+        await catalogScoresCron(env, ctx, day)
     },
 } satisfies ExportedHandler<CloudflareBindings>

@@ -665,7 +665,6 @@ export default {
         indexes: [
             {fields: ['voter', 'asset_a', 'asset_b'], unique: true},
             {fields: ['voter', 'created']}, // a voter's votes of the day
-            {fields: ['asset_a']}, {fields: ['asset_b']},
         ],
         triggers: [createdTrigger, updatedTrigger],
         extensions: [{
@@ -691,6 +690,54 @@ export default {
             {name: 'useful', type: 'number', sqlType: 'real', notNull: true, default: sqlValue(0)}, // from its use, 0 an average asset
         ],
         indexes: [{fields: ['asset'], unique: true}],
+        extensions: [{
+            name: 'rules',
+            listRule: null,
+            viewRule: null,
+            createRule: null,
+            updateRule: null,
+            deleteRule: null,
+        } as TableRulesExtensionData],
+    }, {
+        // A vote between two sets of a kind, from /catalog/vote: which one's assets look better (src/votes.ts). A set is a kit
+        // (`kit:<name>`) or what a source has outside its kits (`source:<name>`; src/ranking.ts setsOf). One row per voter and pair. Admin-only.
+        name: 'threepipe_set_votes',
+        autoSetUid: true,
+        fields: [
+            ...baseFields,
+            {name: 'voter', type: 'text', sqlType: 'text', notNull: true}, // as in threepipe_asset_votes, and `who`
+            {name: 'who', type: 'text', sqlType: 'text', notNull: true},
+            {name: 'kind', type: 'text', sqlType: 'text', notNull: true},
+            {name: 'set_a', type: 'text', sqlType: 'text', notNull: true},
+            {name: 'set_b', type: 'text', sqlType: 'text', notNull: true},
+            {name: 'winner', type: 'text', sqlType: 'text', notNull: true, check: 'winner IN (\'a\', \'b\', \'bad\', \'skip\')'},
+        ],
+        indexes: [
+            {fields: ['voter', 'kind', 'set_a', 'set_b'], unique: true},
+            {fields: ['voter', 'created']}, // a voter's votes of the day
+        ],
+        triggers: [createdTrigger, updatedTrigger],
+        extensions: [{
+            name: 'rules',
+            listRule: null,
+            viewRule: null,
+            createRule: null,
+            updateRule: null,
+            deleteRule: null,
+        } as TableRulesExtensionData],
+    }, {
+        // The sets of each kind and their score, the average of their assets' looks: written by each run (src/votes.ts scoreCatalog). Admin-only.
+        name: 'threepipe_set_scores',
+        autoSetUid: true,
+        fields: [
+            baseFields[0],
+            {name: 'kind', type: 'text', sqlType: 'text', notNull: true},
+            {name: 'name', type: 'text', sqlType: 'text', notNull: true},
+            {name: 'assets', type: 'integer', sqlType: 'integer', notNull: true},
+            {name: 'score', type: 'number', sqlType: 'real', notNull: true, default: sqlValue(0)}, // 0 an average asset
+            {name: 'votes', type: 'integer', sqlType: 'integer', notNull: true, default: sqlValue(0)},
+        ],
+        indexes: [{fields: ['kind', 'name'], unique: true}],
         extensions: [{
             name: 'rules',
             listRule: null,

@@ -12,6 +12,10 @@ All notable changes to this project will be documented in this file.
 - `BlobExt.compressionError`: set on the blob of a compressed export (`compress: true`, `@threepipe/plugin-gltf-transform`) that could not be compressed, e.g. a mesh too large for the Draco encoder; the blob is then the uncompressed file
 - A check before a large export on an iPhone or an iPad, where Safari reloads the page (losing unsaved work) when it runs out of memory, without an error to catch: `AssetExporter` estimates the memory the export of a model needs (`estimateExportMemory`: geometry and textures, about 3 times for a GLB, 5 with Draco, once more with encryption) and, over `memoryBudget` (1 GB on iOS, no limit elsewhere), asks `confirmLargeExport` (the viewer's `dialog.confirm`, set by the asset manager) whether to go on; no exports nothing. `memoryCheck: false` in the export options skips it. `isIOSBrowser()`
 
+### Changed
+
+- Upgraded objects take less memory (T137): an `Object3D` 1.5 KB instead of 5.9 KB, a `Mesh` 3.1 KB instead of 6.4 KB (Chrome heap). `upgradeObject3D` builds an object's `uiConfig` when something first reads it (a UI showing the object), and `refreshUi` does nothing before that; the wrappers of `dispatchEvent`, `clone`, `copy`, `toJSON`, `add` and `dispose` are shared by the objects that wrap the same method; the material and geometry accessors are shared per prototype accessor. **Breaking:** `autoScale`, `autoCenter`, `pivotToBoundsCenter`, `pivotToPoint` and `traverseModels` of an object are shared functions called on it (`obj.autoScale()`), no longer bound to it: a reference taken off the object (`const f = obj.autoScale`) needs `f.call(obj)`. `IObject3D.pivotToPoint` is typed as returning its undo function, as it does
+
 ### Fixed
 
 - A camera moved by code (`position`, `target`, `setDirty()`) while its orbit controls are in use faces its target in the same frame. The controls turned it only after the frame was drawn: a cut showed one frame with the new position and the old direction, and a camera moved in every frame turned one frame late. A rotation that the app sets itself (`lookAt` something else, a pose) stays, as before
