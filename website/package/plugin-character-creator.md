@@ -79,3 +79,36 @@ await face.set({...recipe, modes, age: 24, skin: {age: 55}}) // the folds are in
 The fit runs offline: [scripts/face-model/lincoln](https://github.com/repalash/threepipe/tree/master/plugins/character-creator/scripts/face-model/lincoln). There is no fit from photos alone yet.
 
 Limits: ages below 24, teeth, and hair tied back are not there yet. All faces share the pores and folds of one head, mirrored in places and mixed over three ages. The groups of sex and ancestry are those of [GNM](https://github.com/google/gnm), which has two and four: they are averages and do not describe a person.
+
+## Sculpting
+
+A first version, to try out: [Head Sculpt](https://threepipe.org/examples/#head-sculpt/). A head that is pulled and sculpted by hand, in three layers that stay apart. When the person changes, the lines of age and the clay go along.
+
+```typescript
+import {HeadCage, linesOfAge, SculptHead} from '@threepipe/plugin-character-creator'
+
+const model = await HeadCage.Load('https://files.threepipe.org/a/343baaf7a9d364bc/') // GNM Head by Google, Apache 2.0, 5 MB
+const head = new SculptHead(model)
+viewer.scene.addObject(new Mesh2(head.geometry, new PhysicalMaterial()))
+
+// 1. the person: takes hold of a place of the face, and finds the most likely person that has it somewhere else
+const hit = head.hit(raycaster.ray)
+const pull = head.pull(hit)
+head.modes = pull(0, 0, 0.005) // 5 mm to the front, also many times while the hand moves
+// 2. lines of age, from rules
+head.lines = linesOfAge(60) // or {forehead: 0.5, crowsFeet: 1}
+head.update()
+// 3. clay, in metres
+head.dab('build', hit, {radius: 0.014, strength: 0.6})
+```
+
+| | |
+|---|---|
+| `modes` | The numbers of the person. `SculptHead.RandomModes(model, seed)` makes one, `model.slide(modes, {noseWidth: 1})` changes one by a named slider |
+| `lines` | `forehead`, `frown`, `crowsFeet`, `eyeBags`, `smileFolds`, `mouthCorners`, `neck`, `hollows`, 0 to 1 |
+| `expressions` | `browsUp`, `browsDown`, `squint`, `smile`, `pucker`, 0 to 1. The mouth has no inside yet |
+| `dab(brush, hit, settings)` | `build`, `smooth`, `crease`, `lines` (paints the lines of age), `erase` |
+| `grab(hit, settings)` | Takes hold of the clay: call the result with how far the hand moved |
+| `state` | All of it, to save it or to go back |
+
+`subdivide()` works on any mesh of quads. It gives fixed mixes of the old points, so sliders and expressions of a coarse mesh move the fine one too.

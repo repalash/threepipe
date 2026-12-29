@@ -57,6 +57,7 @@ test('eye-plugin', async({page}) => expect(page).toHaveTitle('Eye Plugin'))
 
 test('character-plugin', async({page}) => expect(page).toHaveTitle('Character Plugin'))
 test('face-maker', async({page}) => expect(page).toHaveTitle('Face Maker'))
+test('head-sculpt', async({page}) => expect(page).toHaveTitle('Head Sculpt'))
 test('face-from-scan', async({page}) => expect(page).toHaveTitle('Face from a Scan'))
 test('human-face', async({page}) => expect(page).toHaveTitle('Human Face'))
 test('hair-plugin', async({page}) => expect(page).toHaveTitle('Hair Plugin'))

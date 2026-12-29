@@ -21,6 +21,8 @@ python3 sliders.py    # named sliders: the most likely change of a face for a me
 python3 model.py      # writes $FACE_WORK/model
 ```
 
+`cage.py` packs GNM's own head for `HeadCage` and `SculptHead` (5 MB, in `$FACE_WORK/cage`). It has nothing of nobody in it but the place and the size of the head.
+
 The skin is baked on a GPU, once for each age: apply `nobody-bake.patch` to the clone of nobody, build and serve it, then
 
 ```bash

@@ -173,7 +173,7 @@ Each step ends with something to use, and a check that decides if it is done. Th
 | **3** | **Character file and `CharacterPlugin`.** Done. Export with hair, load without the creator | A person saved in Face Maker opens in an empty page in 5 lines, and looks the same |
 | **4** | **Real time.** Levels of detail, hair cards, cheaper skin and shadows. Phones too | The Hero column is measured, not a target |
 | **5** | **Mouth and expressions.** Teeth, gums, tongue, `MouthPlugin` for wet surfaces; the common 52 expressions; better ears and nostrils | A person says a sentence, close up |
-| **6** | **Creator tools.** Drag the face, hair brushes, skin brush. `examples/character-creator` | Someone else builds a small creator from the docs alone |
+| **6** | **Creator tools.** Begun: `examples/head-sculpt`, see `plans/head-sculpt.md`. Drag the face, hair brushes, skin brush. `examples/character-creator` | Someone else builds a small creator from the docs alone |
 | **7** | **MetaHuman package** | A user's own MetaHuman loads, moves and exports |
 | **8** | **Body and clothes** | A whole person walks, from the same recipe |
 | **9** | **Face from photos** | Judged by face recognition and by eye, on people who agreed |

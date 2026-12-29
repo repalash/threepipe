@@ -9,4 +9,5 @@ All notable changes to this plugin will be documented in this file.
 ### Added
 
 - `FaceModel` and `Face`: people from numbers. A recipe (seed, age, sex, ancestry, 22 named sliders for the shape, skin, hair, beard, eyes) gives a detailed head with skin, eyes, strands and expressions, live while a slider moves. `randomFace()` makes recipes of people who do not exist, `FaceModel.Blend()` mixes them, `Face.prepare()` works out the next one ahead, so that they show at once, `Face.baked()` saves the head as GLB, and `Face.surface` adds the surface of a scan. The model is loaded from a URL; `scripts/face-model` makes it
+- `SculptHead`: a head to sculpt, on the mesh of GNM Head, subdivided twice (`subdivide()`, Catmull-Clark). Three layers stay apart: the person, lines of age from rules (`linesOfAge()`), and clay from brushes. `HeadCage.pull()` finds the most likely person that has one place of the face somewhere else. Example `head-sculpt`. A first version: it has no skin maps, hair or teeth yet
 - `FaceSkin`: draws the skin of one person into the maps: melanin, redness, freckles, moles, age spots, blemishes, a shaved beard, between the skins of three ages
