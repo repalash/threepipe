@@ -31,7 +31,7 @@ threepipe and the cloud plugin are built from this checkout (`vite.config.js`), 
 | `src/recipes.js`, `setup.js` | the built-in lighting rigs; reading a rig or a setup from a file |
 | `src/workspace.js`, `mobile.js`, `quick.js`, `goals.js` | the desk, phone and Quick edit layouts of the same controls |
 | `src/motion/` | Motion Studio: the film (`sequence.js`), its renderer, editor and video export |
-| `src/trace.js`, `src/vendor/path-tracing/` | path tracing, with a patched copy of `@threepipe/plugin-path-tracing` 0.3.0 |
+| `src/trace.js`, `src/path-tracer.js` | path tracing: `plugins/path-tracing` with the studio's lights and a few changes to its shader |
 | `src/cloud/` | projects, the drive, drafts, the account and catalog dialogs |
 | `src/catalog.ts` | reads the asset catalog |
 

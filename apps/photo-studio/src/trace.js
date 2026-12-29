@@ -1,5 +1,5 @@
 import * as T from 'threepipe'
-import {WebGLPathTracer2} from './vendor/path-tracing/index.mjs'
+import {StudioPathTracer} from './path-tracer.js'
 import {surfaceImage,swatches} from './materials.js'
 
 // Fold a 2 x 2 tile into one texture. The tracer packs all maps into a single
@@ -177,7 +177,7 @@ export async function trace(input,width,height,samples,bounces,stale,progress){
  let pt
  try{
     renderer.setSize(width,height,false)
-    pt=new WebGLPathTracer2(renderer)
+    pt=new StudioPathTracer(renderer)
     Object.assign(pt,{renderToCanvas:false,rasterizeScene:false,renderDelay:0,minSamples:1,fadeDuration:0,bounces,transmissiveBounces:12,filterGlossyFactor:.35,dynamicLowRes:false})
     pt.tiles.set(Math.ceil(width/720),Math.ceil(height/720))
     pt.textureSize.setScalar(Math.min(width,height)<512?512:1024)

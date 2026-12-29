@@ -23,7 +23,7 @@ const decoders = {
     },
 }
 
-// threepipe and its cloud plugin come from this checkout's sources, so a fix there is in the next build of the studio.
+// threepipe and its plugins come from this checkout's sources, so a fix there is in the next build of the studio.
 export default defineConfig({
     base: './',
     resolve: {
@@ -33,6 +33,7 @@ export default defineConfig({
             {find: /^threepipe$/, replacement: path.join(root, 'src/index.ts')},
             // its files one by one: its index has the viewer plugin, and with it all of threepipe, before the first page
             {find: /^@threepipe\/plugin-cloud\//, replacement: path.join(root, 'plugins/cloud/src/')},
+            {find: /^@threepipe\/plugin-path-tracing\//, replacement: path.join(root, 'plugins/path-tracing/src/')},
         ],
         dedupe: ['three'],
     },

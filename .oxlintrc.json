@@ -14,7 +14,6 @@
         // Photo Studio as it was written before it had a repository, until it is split into modules (its README.md); new files are TypeScript
         "apps/photo-studio/src/**/*.js",
         // vendored code, kept as close to upstream as possible
-        "apps/photo-studio/src/vendor/**",
         "plugins/svg-renderer/src/three-svg-renderer/**",
         "plugins/svg-renderer/src/three-mesh-halfedge/**",
         "plugins/blend-importer/src/js-blend/**",
