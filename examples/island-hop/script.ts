@@ -10,6 +10,8 @@ import {View} from './view.js'
 async function init() {
     const get = <T extends HTMLElement>(id: string) => document.getElementById(id) as T, testing = !!(window as any).TESTING
     const viewer = new ThreeViewer({canvas: get<HTMLCanvasElement>('mcanvas'), msaa: true, tonemap: true, plugins: [LoadingScreenPlugin, RenderQualityPlugin, new BloomPlugin()]})
+    // (the world is in the scene itself, not in its model root, which the loading screen would take for an empty scene)
+    viewer.getPlugin(LoadingScreenPlugin)!.showOnSceneEmpty = false
     const camera = viewer.scene.mainCamera
     camera.controlsMode = ''
     camera.fov = 30
@@ -102,8 +104,9 @@ async function init() {
     if (testing) for (let i = 0; i < 90; i++) tick(1 / 60)
     viewer.addEventListener('preFrame', (e: {deltaTime?: number}) => { if (!paused) tick(Math.min(0.1, (e.deltaTime ?? 16) / 1000)) })
     ;(window as any).islandHop = {viewer, game, view, sound, tick, pause: (on: boolean) => { paused = on }}
+    document.body.classList.add('ready')
     viewer.setDirty()
 }
 
 _testStart()
-init().catch(e => { console.error(e); document.getElementById('hint')!.textContent = 'Could not start: ' + (e?.message ?? e) }).finally(_testFinish)
+init().catch(e => { console.error(e); document.body.classList.add('ready'); document.getElementById('hint')!.textContent = 'Could not start: ' + (e?.message ?? e) }).finally(_testFinish)

@@ -35,11 +35,12 @@
         button { font: inherit; color: #fff; background: #1b3a5a66; border: 0; border-radius: 12px; padding: 8px 14px; min-height: 40px; cursor: pointer; }
         #mute { font-size: 14px; }
         button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
-        #title { position: absolute; left: 0; right: 0; top: 17%; text-align: center; z-index: 105; pointer-events: none; transition: opacity .6s, transform .6s; }
+        #title { position: absolute; left: 0; right: 0; top: max(17%, 112px); text-align: center; z-index: 105; pointer-events: none; transition: opacity .6s, transform .6s; }
         #title h1 { margin: 0; font-size: clamp(48px, 11vw, 118px); line-height: 1; letter-spacing: -.02em; text-shadow: 0 5px 0 #2a6fb0, 0 10px 34px #17406a66; }
         #title p { margin: 14px 16px 0; font-size: clamp(16px, 2.4vw, 22px); text-shadow: 0 1px 0 #1b3a5a88, 0 0 14px #1b3a5a88; }
+        body:not(.ready) :is(#title, #top, #mute, #pads) { opacity: 0; }
         .playing #title { opacity: 0; transform: translateY(-30px); }
-        #end { position: absolute; left: 50%; bottom: 12%; transform: translate(-50%, 30px); opacity: 0; visibility: hidden; transition: opacity .5s, transform .5s; z-index: 115; text-align: center; background: #fffffff2; color: #1b3a5a; border-radius: 22px; padding: 22px 34px 24px; box-shadow: 0 14px 40px #17406a55; width: max-content; max-width: calc(100% - 40px); box-sizing: border-box; }
+        #end { position: absolute; left: 50%; bottom: 12%; transform: translate(-50%, 30px); opacity: 0; visibility: hidden; transition: opacity .5s, transform .5s; z-index: 125; text-align: center; background: #fffffff2; color: #1b3a5a; border-radius: 22px; padding: 22px 34px 24px; box-shadow: 0 14px 40px #17406a55; width: max-content; max-width: calc(100% - 40px); box-sizing: border-box; }
         .won #end { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
         #end h2 { margin: 0 0 6px; font-size: 34px; }
         #end p { margin: 0 0 16px; font-weight: 600; font-size: 18px; }

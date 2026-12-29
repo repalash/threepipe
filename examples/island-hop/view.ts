@@ -262,7 +262,6 @@ export class View {
         add('arrow', 36, 2, -0.78, {turn: -0.1, scale: 1.4})
         for (const x of [-3.5, -2.5, -1.5]) add('fence-straight', x, 0, 0.2)
         for (const x of [121.5, 122.5, 123.5, 124.5, 132, 133, 134, 135]) add('fence-straight', x, 3, -1.45, {scale: 1.1})
-        add('barrel', 55, -40, 0)
         add('barrel', 24.9, 0, -0.95, {scale: 1.2})
         add('barrel', 100.4, 3, -0.95, {scale: 1.2})
         add('chest', FLAG[0] + 3, FLAG[1], -0.3, {turn: -0.5, scale: 1.9})
@@ -426,7 +425,7 @@ export class View {
             a.mixer.update(w.flat ? 0 : dt)
             root.userData.turn = follow(root.userData.turn, w.face * 1.22, 9, dt)
             const f = w.flat ? clamp(w.flat / 0.07, 0, 1) : 0, out = w.flat > 0.32 ? 1 - (w.flat - 0.32) / 0.23 : 1, size = w.fly ? 0.44 : 0.5
-            root.position.set(w.x, w.y + (w.fly ? 0 : 0), 0)
+            root.position.set(w.x, w.y, 0)
             root.rotation.y = root.userData.turn
             root.scale.set(size * mix(1, 1.35, f) * out, size * mix(1, 0.22, f) * out, size * mix(1, 1.35, f) * out)
         }
