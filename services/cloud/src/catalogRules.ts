@@ -357,6 +357,8 @@ export function siblingUrl(defaultUrl: string, path: string): string | undefined
         const file = new URL(defaultUrl)
         file.search = file.hash = ''
         const folder = file.href.slice(0, file.href.lastIndexOf('/') + 1)
+        // a file at a host's root has the whole host next to it
+        if (folder === file.origin + '/') return undefined
         const url = new URL(folder + path.split('/').map(encodeURIComponent).join('/')).href
         return url.startsWith(folder) && url.length > folder.length ? url : undefined
     } catch { return undefined }

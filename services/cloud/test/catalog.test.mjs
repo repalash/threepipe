@@ -212,5 +212,7 @@ test('siblingUrl: in the default file\'s folder, never out of it', () => {
     assert.equal(siblingUrl(u, '%2e%2e/x.png'), 'https://files.threepipe.org/a/f7cd/%252e%252e/x.png')
     for (const p of ['', '..', '../x.png', 'a/../../x.png', './x.png', '/x.png', '//evil.example/x', 'a//b', 'a\\..\\b', 'a/', 'x\r\ny', 'x'.repeat(501)])
         assert.equal(siblingUrl(u, p), undefined, p)
-    assert.equal(siblingUrl('https://evil.example/https:', 'https:/other.example/x'), 'https://evil.example/https%3A/other.example/x')
+    assert.equal(siblingUrl('https://evil.example/a/https:', 'https:/other.example/x'), 'https://evil.example/a/https%3A/other.example/x')
+    // a file at a host's root: next to it is the whole host
+    assert.equal(siblingUrl('https://example.com/car.glb', 'login'), undefined)
 })

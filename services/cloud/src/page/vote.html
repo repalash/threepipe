@@ -1,4 +1,4 @@
-<!-- The voting page of the catalog (/catalog/vote, src/catalogPage.ts): two assets, which one looks better. Its API: src/votes.ts.
+<!-- The voting page of the catalog (/catalog/vote, src/catalogPage.ts): two sets or two assets, which one looks better. Its API: src/votes.ts.
      Look: /ui.css and /catalog/vote.css. -->
 <!doctype html>
 <html lang="en">
@@ -26,10 +26,12 @@
     </header>
     <div class="pair" id="pair" aria-live="polite"></div>
     <div class="acts" id="acts">
-      <button type="button" data-vote="bad" title="Both are bad (down arrow)">Both bad</button>
-      <button type="button" data-vote="skip" title="Can't compare (space)">Can't compare</button>
+      <button type="button" data-act="undo" title="Back to the pair before, to change its vote (Z or Backspace)"><kbd>Z</kbd><span>Undo</span></button>
+      <button type="button" data-vote="bad" title="Both are bad (down arrow, S or 3)"><kbd>↓</kbd><span>Both bad</span></button>
+      <button type="button" data-vote="skip" title="No vote (space, up arrow, W or 4)"><kbd>Space</kbd><span>Can't compare</span></button>
+      <button type="button" data-act="zoom" title="A closer look: F, or the wheel over a picture"><kbd>F</kbd><span>Zoom</span></button>
     </div>
-    <footer><span id="count"></span><span id="last"></span></footer>
+    <footer><span id="count"></span><span id="last"></span><span class="more"><button type="button" class="ghost" id="rank" data-act="rank" hidden>Rank now</button><button type="button" class="ghost" data-act="sets">Set ranking</button></span></footer>
   </main>
   <aside id="panel"></aside>
 </div>

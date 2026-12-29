@@ -76,7 +76,7 @@ const ORDERS: Record<string, {expr: string, desc: boolean}> = {
     'triangles': {expr: 'IFNULL(triangles, 9007199254740991)', desc: false}, '-triangles': {expr: 'IFNULL(triangles, -1)', desc: true},
 }
 
-/** The documented orders: `best` is the page's own until the API guide has it */
+/** The documented orders: `best`, which the page's lists open with, is the page's own until the API guide has it */
 const PUBLIC_ORDERS = Object.keys(ORDERS).filter(o => o !== 'best')
 
 type Row = Record<string, unknown>
