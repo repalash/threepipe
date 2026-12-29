@@ -42,8 +42,8 @@ export class RockFaces {
     /** what it is carved by, once that is there: until then walls are as the ground is */
     private _carve: Carve | null = null
     private _material: PhysicalMaterial
-    /** all of it at once, in the page itself (a film is made frame by frame) */
-    now = false
+    /** nothing new is begun for now */
+    rests = false
 
     constructor(sea: number) {
         this.root.name = 'Rock faces'
@@ -79,18 +79,19 @@ vec3 rkSlope = vec3(0.0);
             },
         } as MaterialExtension])
         dressMaterial(m as unknown as IMaterial, {kind: KIND.rock, shore: sea, plain: true})
-        void load().then(carve => {
-            this._carve = carve
-            try {
-                for (let k = 0; k < 2; k++) {
-                    const hand = {it: new Worker(new URL('./rockwork.js', import.meta.url), {type: 'module'}), at: null as number | null}
-                    hand.it.postMessage({stones: this._stones, carve})
-                    hand.it.onmessage = e => { hand.at = null; this._made.push(e.data as {key: number, face: Face | null}) }
-                    hand.it.onerror = e => { console.warn('rock:', e.message); this._hands = this._hands.filter(o => o !== hand); if (hand.at !== null) this._due.add(hand.at) }
-                    this._hands.push(hand)
-                }
-            } catch (e) { console.warn('rock is carved in the page:', e) }
-        }, e => { console.warn('no pictures of the rock:', e) })
+        void load().then(carve => { this._carve = carve; this.hire(2) }, e => { console.warn('no pictures of the rock:', e) })
+    }
+    /** so many more that carve (a film wants all of it for every picture) */
+    hire(n: number) {
+        try {
+            while (n-- > 0) {
+                const hand = {it: new Worker(new URL('./rockwork.js', import.meta.url), {type: 'module'}), at: null as number | null}
+                hand.it.postMessage({stones: this._stones, carve: this._carve})
+                hand.it.onmessage = e => { hand.at = null; this._made.push(e.data as {key: number, face: Face | null}) }
+                hand.it.onerror = e => { console.warn('rock:', e.message); this._hands = this._hands.filter(o => o !== hand); if (hand.at !== null) this._due.add(hand.at) }
+                this._hands.push(hand)
+            }
+        } catch (e) { console.warn('rock is carved in the page:', e) }
     }
     get triangles() { return [...this._pieces.values()].reduce((s, o) => s + o.geometry.attributes.position.count / 3, 0) }
     get waits() { return this._due.size + this._made.length + this._hands.filter(h => h.at !== null).length }
@@ -126,18 +127,18 @@ vec3 rkSlope = vec3(0.0);
     step(land: Land, moved: (k: number) => number, eye: {x: number, z: number}, sea: number): boolean {
         const some = !!this._made.length
         for (const {key, face} of this._made.splice(0)) this._put(key, face)
-        if (!this._due.size || !this._carve) return some
+        if (!this._due.size || !this._carve || this.rests) return some
         const half = land.like.size / 2, S = PIECE / 4, far = (k: number) => Math.hypot(((k & 4095) + 0.5) * S - half - eye.x, (Math.floor(k / 4096) + 0.5) * S - half - eye.z), free = this._hands.filter(h => h.at === null)
-        if (!this.now && this._hands.length && !free.length) return some
+        if (this._hands.length && !free.length) return some
         const all = [...this._due].sort((a, b) => far(a) - far(b))
         let done = 0
         for (const key of all) {
-            const hand = this.now ? undefined : free.shift()
-            if (!this.now && !hand && this._hands.length) break
+            const hand = free.shift()
+            if (!hand && this._hands.length) break
             this._due.delete(key)
             const ask = this._ask(land, moved, key, sea)
             if (!ask) { if (this._pieces.has(key)) { this._put(key, null); done++ } if (hand) free.unshift(hand); continue }
-            if (hand) { hand.at = key; hand.it.postMessage({key, ask}, [ask.h.buffer, ask.by.buffer]) } else { this._put(key, rockFace(ask, this._stones, this._carve)); done++; if (!this.now) break }
+            if (hand) { hand.at = key; hand.it.postMessage({key, ask}, [ask.h.buffer, ask.by.buffer]) } else { this._put(key, rockFace(ask, this._stones, this._carve)); done++; break }
         }
         return some || !!done
     }

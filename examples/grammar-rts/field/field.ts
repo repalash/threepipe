@@ -113,12 +113,12 @@ export class Field {
     constructor(private _v: Made, readonly table: Table, private _dense = 1) {}
 
     async load() {
-        const rock = loadRock().catch(e => { console.warn('no pictures of the rock:', e) })
+        const stone = loadRock().catch(e => { console.warn('no pictures of the rock:', e) })
         this._map = await new TextureLoader().loadAsync(new URL('../textures/meadow.jpg', import.meta.url).href)
         this._map.colorSpace = SRGBColorSpace
         this._map.wrapS = this._map.wrapT = RepeatWrapping
         this._map.anisotropy = 8
-        await rock
+        await stone
         this.apply()
         return this
     }
