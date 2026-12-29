@@ -277,7 +277,20 @@ What did it, each a setting that works for any head:
 
 Together they cost about 6 ms for each moving frame of `human-face` (28 to 34 ms, 1100 x 773, M1 Pro in a virtual machine). `speed.md` has what was done about it.
 
-Still different, in the order in which it is seen:
+### Side by side again, close up
+
+Fresh stills of the original against the live page `human-face`, the same cameras and lamps, 58 years: [all five](https://files.threepipe.org/b/threepipe/pr-468/same-man.jpg). At the distance of a portrait they are hard to tell apart. Close up ours lacks, most visible first:
+
+| | Original | Ours | What to do |
+|---|---|---|---|
+| Fine hair of the face | Grown for each triangle from a seed, only from near and at the edge of the face | None | The same in `HairPlugin`: strands without storage, by distance |
+| Eye | Darker iris, shadow of the lid on the ball, wet line on the lower lid, pink and wet inner corner | Too light, no shadow, and the inner corner is a dark lump | Shadow by the distance to the lid; a new shape and shine for the corner |
+| Shine | Oily nose and temple with fine bumps | Duller nose, and pores of the cheek sparkle more | A map of oil with a slider; softer relief in the highlight |
+| Beard | Dense, with light tips | Thinner and darker | Width and light of short strands from near |
+| Hair | Soft and fine, hides the skin | Coarser, single bright strands, more skin shows | Less brightness for white strands, more strands from near |
+| Nostrils and ear | Dark and soft inside | A red edge in the nostril, a pale ear | Thickness inside of the nose; bounce light in the ear |
+
+Older list, still different, in the order in which it is seen:
 
 1. Oil: the tip of the nose and the forehead are more shiny there, painted by hand for that head. For us: a map of oil for the face model, with a slider.
 2. Relief finer than the maps: from very close, the original draws cells and pores in the shader. For us: a detail relief of `SkinPlugin`, in mm on the surface.
