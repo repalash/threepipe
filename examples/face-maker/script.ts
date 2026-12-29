@@ -8,7 +8,7 @@ import {portraitStudio} from '../examples-utils/portrait-studio.js'
 
 // People who do not exist, from numbers. The head, how heads differ and expressions: GNM by Google (Apache 2.0,
 // https://github.com/google/gnm). Folds and skin: "nobody" by Ediz Ege Mercan (MIT, https://github.com/EddizEge/nobody)
-const MODEL = 'https://files.threepipe.org/a/c9cdbfd5bfccbcef/'
+const MODEL = 'https://files.threepipe.org/a/283596af63d0838c/'
 
 const viewer = new ThreeViewer({
     canvas: document.getElementById('mcanvas') as HTMLCanvasElement,

@@ -539,7 +539,7 @@ export class Face {
         }
         return yield *this._strands(growHairSteps(this._rest as any, {
             count: Math.round(420000 * amount), mask: style === 'goatee' ? 'goatee' : 'beard', where: style === 'curtain' ? curtain : undefined, seed: seed + 2, length: length * 1e-3, lengthVariation: 0.5, radius: 4.8e-5,
-            points: length > 8 ? 9 : 6, tufts: 0.35, gravity: 0.9, curl: 0.35, curls: 1 + length / 9, pigment: pigmentOf(color), grey: hair?.grey ?? 0, comb: () => new Vector3(0, -0.9, 0.15),
+            points: Math.ceil(6 * (1 + length / 12)) + 2, tufts: 0.35, gravity: 0.9, curl: 0.3, curls: 1 + length / 12, pigment: pigmentOf(color), grey: hair?.grey ?? 0, comb: () => new Vector3(0, -0.9, 0.15),
         }), {scatter: 0.7, specular: 0.8 * (hair?.shine ?? 1), minWidth: 0.2, depth: 0.8, tufts: 0.8})
     }
 

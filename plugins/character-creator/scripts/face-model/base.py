@@ -37,6 +37,8 @@ take=lambda V:(w[...,None]*V[PF[t]]).sum(1) if V.ndim==2 else (w*V[PF[t]]).sum(1
 lidskin=np.max([(np.linalg.norm(F-e,axis=1)<.022)&((F[:,0]-e[0])*np.sign(e[0])>-.0095)&((F[:,0]-e[0])*np.sign(e[0])<.0125) for e in eyesP],0)>0 # lids do stretch this much, but not at their corners
 FEEL=[i16(f)[None] for f in ('age58','age90','morph_smile','morph_frown','morph_pucker')]; ea,eb=q.ravel(),np.roll(q,-1,1).ravel(); el=np.linalg.norm(F[ea]-F[eb],axis=1); bad=sock|(hold<.95)|(lab('eye_sockets')>.05)
 for f in FEEL: v=take(f[0]); j_=(np.linalg.norm(v[ea]-v[eb],axis=1)>.00025+1.1*el)&~lidskin[ea]; bad[ea[j_]]=True; bad[eb[j_]]=True
+# the inside of the nose is not told apart in GNM's head, and nothing that faces another way is the same place
+inner=is_('burunici')[PF[t]].any(1); fits=((take(PN)*FN).sum(1)>.35); nose=np.linalg.norm(F-np.array(old['places']['nose'])-[0,-.008,0],axis=1)<.024; bad|=nose&(inner|~fits)
 for x_ in (-1,1): # the corners of the mouth, where the skin of the detailed head is torn
     c_=F[lip][np.argmax(x_*F[lip][:,0]*(F[lip][:,2]>.085))]; bad|=np.linalg.norm(F-c_,axis=1)<.0045
 for _ in range(2): bad=bad|(W@bad.astype(float)>0)
@@ -72,10 +74,16 @@ B24=behind(B24,old['eyes']['24'])
 # the body stays under the shirt
 sh=un16('shirt'); ring=160; si=np.arange(len(sh)).reshape(-1,ring); su=np.roll(sh[si],-1,1)-np.roll(sh[si],1,1); sv=np.gradient(sh[si],axis=0); sn=np.cross(su,sv).reshape(-1,3); sn/=np.maximum(np.linalg.norm(sn,axis=1,keepdims=True),1e-12); sn*=np.sign((sn*(sh-np.array([0,-.25,-.03]))).sum(1).mean()); st=cKDTree(sh); low_y=B24[:,1]<-.125
 def under(V):
-    V=V.copy(); i=np.flatnonzero(V[:,1]<-.12)
-    for _ in range(3):
-        d_,j_=st.query(V[i],k=6); g_=np.exp(-.5*(d_/.006)**2)+1e-9; g_/=g_.sum(1,keepdims=True); pt=(g_[...,None]*sh[j_]).sum(1); nn=(g_[...,None]*sn[j_]).sum(1); nn/=np.linalg.norm(nn,axis=1,keepdims=True); h_=((V[i]-pt)*nn).sum(1); inside=smooth(V[i,1],-.150,-.125); rim_=j_[:,0]//ring; open_=(rim_==0)|(rim_==len(si)-1); V[i]-=nn*(np.maximum(h_+.005,0)*np.where(open_&(d_[:,0]>.008),0,1-0*inside))[:,None]
-    return V
+    """moves the body under the shirt, and what is beside it a little too: a neck has no steps"""
+    def push(V,most):
+        d_,j_=st.query(V,k=6); g_=np.exp(-.5*(d_/.006)**2)+1e-9; g_/=g_.sum(1,keepdims=True); pt=(g_[...,None]*sh[j_]).sum(1); nn=(g_[...,None]*sn[j_]).sum(1); nn/=np.linalg.norm(nn,axis=1,keepdims=True); h_=((V-pt)*nn).sum(1); rim_=j_[:,0]//ring
+        return -nn*np.minimum(np.maximum(h_+.005,0)*(rim_>0)*(V[:,1]<-.115),most)[:,None]
+    V=V.copy(); i=V[:,1]<-.10; free_=(i&(V[:,1]>-.2))[:,None]
+    for step in range(6):
+        D_=np.zeros_like(V); D_[i]=push(V[i],.004); size=np.linalg.norm(D_,axis=1); wide=D_
+        for _ in range(60): wide=np.where((size>1e-5)[:,None],D_,(W@wide)*free_)
+        V+=soften(wide,8)
+    D_=np.zeros_like(V); D_[i]=push(V[i],.02); return V+soften(D_,3,.4)
 before=B24; B24=under(B24); print('under the shirt: moved mm most',(np.linalg.norm(B24-before,axis=1).max()*1e3).round(1),'points',(np.linalg.norm(B24-before,axis=1)>1e-4).sum())
 pull=B24-H; print('moved from his head mm',mm(pull))
 def moved(name,k=2):

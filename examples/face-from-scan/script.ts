@@ -26,7 +26,7 @@ const recipe: FaceRecipe & {hair: object, beard: object, skin: object, eyes: obj
     skin: {age: 55, melanin: -0.05, blood: 0.28, unevenness: 0.9, moles: 0, spots: 0.25, clear: 0.4, lips: 0.05, shaved: 0.1, shine: 0.45, pores: 1, seed: 4},
     eyes: {color: 'grey', pupil: 1.9, open: 0.75},
     hair: {length: 62, sides: 16, curls: 0.05, color: 'black', grey: 0, comb: 'left', volume: 0.75, shine: 0.7},
-    brows: {amount: 3, color: 'black'},
+    brows: {amount: 1.8, width: 1.8, length: 12, color: 'black'},
     beard: {amount: 0.8, length: 15, style: 'curtain', color: 'darkBrown'},
 }
 const state = {photo: 0, plate: true, angle: -40, height: 46, size: 0.6, key: 2.15, fill: 0.6, room: 1.1}
