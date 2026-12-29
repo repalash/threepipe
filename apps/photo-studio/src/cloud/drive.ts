@@ -84,9 +84,16 @@ export class StudioDrive {
             const files = [{path: PROJECT, blob: file}, ...cover ? [{path: COVER, blob: cover}] : []]
             return {item: (await this.drive.saveFolder(project.name, files, {folder: await this._folder('Projects', true), entry: PROJECT})).id, revision}
         }
-        const there = JSON.parse(await (await this.drive.read(saved.item, PROJECT)).text()) as Partial<Project>
-        if (there.revision !== saved.revision && (!there.revision || there.revision !== saved.sending)) throw new ChangedElsewhere('This project was changed in another tab or on another device.')
-        await this.drive.write(saved.item, PROJECT, file)
+        const changed = () => new ChangedElsewhere('This project was changed in another tab or on another device.')
+        const {blob, etag} = await this.drive.readTagged(saved.item, PROJECT)
+        const there = JSON.parse(await blob.text()) as Partial<Project>
+        if (there.revision !== saved.revision && !saved.sending?.includes(there.revision ?? '')) throw changed()
+        try {
+            await this.drive.write(saved.item, PROJECT, file, {ifMatch: etag})
+        } catch (e) {
+            // someone saved between the two requests
+            throw e instanceof CloudDriveError && e.status === 412 ? changed() : e
+        }
         // the project is saved now; its picture and its name in the list may fail and come with the next save
         if (cover) await this.drive.write(saved.item, COVER, cover).catch(e => console.warn('Photo Studio: cover not saved', e))
         if (there.name !== project.name) await this.drive.rename(saved.item, project.name).catch(e => console.warn('Photo Studio: item not renamed', e))

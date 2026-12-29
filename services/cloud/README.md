@@ -117,7 +117,7 @@ npm run deploy                   # the first one creates the D1 database: commit
 | `GET /api/v1/drive?folder=<id>`, `GET /api/v1/drive/resolve?path=/a/b` | owner / app key | list a folder (with `&usage=1` also `usage` `{used, quota}` of the whole drive, which reads every file's row), find by path |
 | `POST/PATCH/DELETE /api/v1/drive/folders[/<id>]` | owner / app key | folders (labels with fixed ids) |
 | `PUT /api/v1/drive/files?folder=&name=` | owner / app key | save a file: a new item |
-| `POST /api/v1/drive/items`, `PUT /api/v1/drive/items/<id>/<path>` | owner / app key | a folder item (gltf + bin + textures), file by file |
+| `POST /api/v1/drive/items`, `PUT /api/v1/drive/items/<id>/<path>` | owner / app key | a folder item (gltf + bin + textures), file by file. `If-Match: <etag of the GET>` writes only over the version that was read (else a 412) |
 | `GET/PATCH/DELETE /api/v1/drive/items/<id>` `{name?, folder?, visibility?}` | owner / app key | read, rename, move, share (`link`) or hide (`private`), delete |
 | `POST /api/v1/drive/items/<id>/sign` `{ttl?}`, `…/new-id` | owner / app key | signed URL of the whole item; a new id (old URLs stop working) |
 | `POST /api/v1/invites` `{uses?, days?, note?}` | staff | → `{id, url, …}`; the url is `/invite#<code>` (the code in the fragment, as for access links). Every invite gives a 10 GB drive; `uses`: sign-ups (default 1), `days` until it expires (none: never); no caps |

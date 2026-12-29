@@ -29,7 +29,7 @@ const canvas = $('beauty')
  */
 async function start({resume, choice}) {
     icons()
-    const {renderer, camera, scene, root, setup, prepare, exportMap, loadRoom, rawRoom, roomData} = await createOptics(canvas)
+    const {renderer, camera, scene, root, setup, prepare, exportMap, loadRoom, hasRoom, rawRoom, roomData} = await createOptics(canvas)
     const mini = buildSet(editDevice, select, roomData)
     const catalog = await fetch(asset + 'models/catalog.json')
         .then(r => r.json())
@@ -1562,6 +1562,12 @@ async function start({resume, choice}) {
     function preset(i) {
         current = i
         rig = recipe(i)
+        // a preset of the person or the catalog can have an environment that is not loaded yet
+        if (!hasRoom(rig.room))
+            loadRoom(rig.room).then(
+                () => (dirty = true),
+                () => toast('Could not load environment')
+            )
         syncWorkflow()
         all('#looks button').forEach(b => b.classList.toggle('on', +b.dataset.look === i))
         roomTicket++
@@ -2026,6 +2032,7 @@ async function start({resume, choice}) {
     }
     strip.onscroll = renderTiles
     new ResizeObserver(renderTiles).observe(strip)
+    const askedRooms = new Set()
     let scheduled = false
     function renderTiles() {
         if (scheduled || !group) return
@@ -2053,13 +2060,20 @@ async function start({resume, choice}) {
                     else if (!compact && !pic.childNodes.length) pic.append(preview.get(i))
                     continue
                 }
+                const light = recipe(i)
+                if (!hasRoom(light.room)) {
+                    // drawn once its environment is here; asked for once
+                    if (!askedRooms.has(light.room)) loadRoom(light.room).then(renderTiles, console.error)
+                    askedRooms.add(light.room)
+                    continue
+                }
                 const c = document.createElement('canvas'),
                     spec = models[subject]
                 const pose = {...shots[0].c}
                 if (spec?.aspect === '16:9') pose.zoom *= 0.64
                 if (spec?.aspect === '3:2') pose.zoom *= 0.76
                 if (spec?.aspect === '4:5') pose.zoom *= 0.82
-                capture(c, 206, 179, recipe(i), pose, 0)
+                capture(c, 206, 179, light, pose, 0)
                 preview.set(i, c)
                 if (compact) pic.style.backgroundImage = 'url(' + c.toDataURL() + ')'
                 else pic.replaceChildren(c)

@@ -150,13 +150,13 @@ async function claimScope(env: CloudflareBindings, scope: string, user: CloudUse
 }
 
 /**
- * The condition of a PUT to an `s/`, `b/` or `p/` file, from the request: `If-Match: <etag>` writes only over the file
+ * The condition of a PUT to an `s/`, `b/` or `p/` file or a drive item's file, from the request: `If-Match: <etag>` writes only over the file
  * with that ETag (the one files.threepipe.org sent with it, weak `W/"…"` or not), `If-Match: *` only over a file that is there,
  * `If-None-Match: *` only where there is no file, so two
  * clients that read, change and write the same file can't overwrite each other unseen (a failed condition is a 412).
  * A removed file's tombstone counts as no file. None without those headers.
  */
-async function writeCondition(c: Context<CloudEnv>, key: string): Promise<Headers | undefined> {
+export async function writeCondition(c: Context<CloudEnv>, key: string): Promise<Headers | undefined> {
     const ifMatch = c.req.header('if-match')?.trim(), ifNoneMatch = c.req.header('if-none-match')?.trim()
     if (ifMatch && ifNoneMatch) throw new HTTPException(400, {message: 'send if-match or if-none-match, not both'})
     if (ifNoneMatch !== undefined && ifNoneMatch !== '*') throw new HTTPException(400, {message: 'if-none-match takes only *'})

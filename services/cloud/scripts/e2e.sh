@@ -291,6 +291,14 @@ R=$(curl -s -X PATCH -H "$H0" -H 'content-type: application/json' -d "{\"name\":
 curl -s -H "$H0" "$A/api/v1/drive?folder=$FID&usage=1" | python3 -c "import json,sys;u=json.load(sys.stdin)['usage'];assert u['used']>0 and u['quota']>=u['used']" \
   && curl -s -H "$H0" "$A/api/v1/drive?folder=$FID" | python3 -c "import json,sys;assert 'usage' not in json.load(sys.stdin)" \
   && ok "drive list: the usage of the whole drive only when asked (usage=1)" || bad "drive list: usage"
+# conditional writes of an item's file: two apps that read, change and write it can't overwrite each other unseen
+printf '{"n":1}' > $TMP/doc.json; CI=$(curl -s -X POST -H "$H0" -H 'content-type: application/json' -d '{"name":"Doc"}' "$A/api/v1/drive/items" | j "['id']"); CF="$A/api/v1/drive/items/$CI/doc.json"
+[ "$(code -X PUT -H "$H0" --data-binary @$TMP/doc.json "$CF")" = "200" ]; CE=$(curl -s -D - -o /dev/null -H "$H0" -H 'Origin: https://app.example' "$CF" | tr -d '\r' | awk 'tolower($1)=="etag:"{print $2}')
+curl -s -D - -o /dev/null -H "$H0" "$CF" | grep -qi '^access-control-expose-headers:.*etag' && [ -n "$CE" ] || bad "drive etag: $CE"
+PIDS=""; for n in 2 3; do printf "{\"n\":$n}" > $TMP/doc$n.json; { code -X PUT -H "$H0" -H "If-Match: $CE" --data-binary @$TMP/doc$n.json "$CF"; echo; } > $TMP/ifm.$n & PIDS="$PIDS $!"; done; wait $PIDS
+[ "$(cat $TMP/ifm.2 $TMP/ifm.3 | sort | tr '\n' ' ')" = "200 412 " ] && [ "$(code -X PUT -H "$H0" -H "If-Match: $CE" --data-binary @$TMP/doc.json "$CF")" = "412" ] && [ "$(code -X PUT -H "$H0" --data-binary @$TMP/doc.json "$CF")" = "200" ] \
+  && ok "if-match in the drive: of two writes at once one wins, the other gets 412" || bad "drive if-match: $(cat $TMP/ifm.2 $TMP/ifm.3 | tr '\n' ' ')"
+curl -s -o /dev/null -X DELETE -H "$H0" "$A/api/v1/drive/items/$CI"
 [ "$(curl -s -H "$H0" "$A/api/v1/drive/resolve?path=/furniture/armchair.glb" | j "['item']['id']")" = "$ITEM" ] && ok "resolve a path" || bad "resolve"
 curl -s -o /dev/null -X PATCH -H "$H0" -H 'content-type: application/json' -d '{"name":"Möbel 2"}' "$A/api/v1/drive/folders/$FID"
 [ "$(curl -s -H "$H0" "$A/api/v1/drive/resolve?path=$(enc '/Möbel 2/lamp')" | j "['item']['id']")" = "$LID" ] && ok "rename a folder (one row), paths follow" || bad "folder rename"

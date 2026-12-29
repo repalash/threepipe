@@ -196,7 +196,7 @@ const scenarios = {
     // a film is part of the project; a preset opens from a link of the catalog
     async film(browser) {
         const ctx = await context(browser)
-        const preset = {format: 'threepipe-photo-studio-preset', version: 1, type: 'lighting', title: 'E2E light', lighting: {bg: '#112233', ambient: .3, lamps: [
+        const preset = {format: 'threepipe-photo-studio-preset', version: 1, type: 'lighting', title: 'E2E light', lighting: {bg: '#112233', ambient: .3, room: 'daylight', lamps: [
             {name: 'Only', angle: 20, elevation: 30, dist: 2, w: 1, h: 1, ev: -2.2, color: '#ffffff', on: true}]}}
         const url = 'https://files.threepipe.org/a/e2e/light.json'
         const res = await fetch(CLOUD + '/api/v1/catalog/assets', {method: 'POST', headers: {authorization: 'Bearer dev-admin-service-token', 'content-type': 'application/json'}, body: JSON.stringify({assets: [{
@@ -206,6 +206,7 @@ const scenarios = {
         await ctx.route(url, r => r.fulfill({json: preset, headers: {'access-control-allow-origin': '*'}}))
         const page = await open(ctx, '?model=ring&preset=threepipe/e2e-light')
         equal([await power(page), await page.$eval('#rigPick', e => e.selectedOptions[0].text)], ['-2.2', 'E2E light'], 'the preset of the link')
+        await page.waitForFunction(() => performance.getEntriesByType('resource').some(r => r.name.endsWith('/daylight.exr')), null, {timeout: 10000}) // its environment, not the studio's
 
         await click(page, '#motionStudio')
         await page.waitForSelector('#motionEditor[open] #moStrip button', {timeout: 40000})

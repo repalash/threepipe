@@ -17,7 +17,7 @@ import {
 } from './sequence.js'
 import {renderEngine} from './renderer.js'
 import {exportFilm} from '../video.js'
-import {listed, rigs} from '../recipes.js'
+import {listed, recipe, rigs} from '../recipes.js'
 
 const glyph = id => '<i data-lucide="' + id + '"></i>'
 const btn = (id, icon, label, txt = '') =>
@@ -102,11 +102,14 @@ function options(element, list, val) {
 const values = list => list.map(v => [v, v])
 export async function direct(api, kind) {
     api.moves = [...(api.id === 'watch' ? watchMoves : []), ...moves.filter(([id]) => id !== 'finish' || api.choices.length > 1)]
+    /** The environments of the clips: of their photos, and of the presets that light them. */
+    const loadRooms = clips =>
+        Promise.all([...new Set(clips.flatMap(c => [c.take.lighting.room, ...(c.rig < 0 ? [] : [recipe(c.rig).room])]))].map(api.loadRoom))
     let unread
     if (!api.project && api.saved)
         try {
             api.project = readProject({...api.saved, subject: api.id, model: api.title}, api)
-            await Promise.all([...new Set(api.project.clips.map(c => c.take.lighting.room))].map(api.loadRoom))
+            await loadRooms(api.project.clips)
         } catch (e) {
             unread = e
             api.project = null
@@ -360,6 +363,15 @@ export async function direct(api, kind) {
         if ((field === 'title' || field === 'line') && locate(p, time).u < 0.5) time = start() + current().seconds * 0.72
         updateTile(idx)
         show()
+        if (field === 'rig' && value >= 0)
+            loadRooms([obj]).then(
+                () => {
+                    if (closed) return
+                    updateTile(idx)
+                    show()
+                },
+                () => note('Could not load environment')
+            )
     }
     function inspect() {
         const c = current(),
@@ -428,7 +440,12 @@ export async function direct(api, kind) {
                     api.takes.findIndex(t => t.title === c.take.title),
                     v => change(() => (c.take = structuredClone(api.takes[v])))
                 )
-            list('Lighting', [[-1, 'From photo'], ...rigs.map(([label], i) => [i, label]).filter(([i]) => listed(i) || i === c.rig)], c.rig, v => edit(c, 'rig', +v))
+            list(
+                'Lighting',
+                [[-1, 'From photo'], ...rigs.map(([label], i) => [i, label]).filter(([i]) => listed(i) || i === c.rig)],
+                c.rig,
+                v => edit(c, 'rig', +v)
+            )
             if (api.choices.length > 1)
                 list(
                     'Finish',
@@ -558,7 +575,7 @@ export async function direct(api, kind) {
                 if (!f) return
                 if (f.size > 2000000) throw Error('File too large')
                 const data = readProject(JSON.parse(await f.text()), api)
-                await Promise.all([...new Set(data.clips.map(c => c.take.lighting.room))].map(api.loadRoom))
+                await loadRooms(data.clips)
                 if (closed || $('Overlay').hidden || !$('JSON')) return
                 dismiss()
                 change(() => (p = data), 0)

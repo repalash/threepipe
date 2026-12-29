@@ -42,6 +42,11 @@ export class CloudDrive {
     constructor(private _endpoint: () => string, private _auth: CloudAuth) {}
 
     private async _fetch<T = any>(route: string, init: RequestInit = {}, as: 'json' | 'blob' = 'json'): Promise<T> {
+        const res = await this._request(route, init)
+        return (as === 'blob' ? res.blob() : res.json()) as Promise<T>
+    }
+
+    private async _request(route: string, init: RequestInit = {}): Promise<Response> {
         if (!this._auth.key) throw new Error('cloud.drive: not signed in (cloud.auth.signIn())')
         const res = await fetch(`${this._endpoint().replace(/\/+$/, '')}/api/v1/drive${route}`, {
             ...init, credentials: 'omit', headers: {...init.headers as Record<string, string>, authorization: `Bearer ${this._auth.key}`},
@@ -50,7 +55,7 @@ export class CloudDrive {
             const body = await res.json().catch(() => null) as {message?: string, error?: string} | null
             throw new CloudDriveError(`cloud.drive: ${body?.message ?? body?.error ?? `the server answered ${res.status}`}`, res.status)
         }
-        return (as === 'blob' ? res.blob() : res.json()) as Promise<T>
+        return res
     }
 
     private _send<T = any>(method: string, route: string, body?: unknown) {
@@ -108,9 +113,15 @@ export class CloudDrive {
     /**
      * Writes one file of an item, new or in place of the one at that path: how an app saves a document again without a new
      * item (its id, name, folder, visibility and links stay).
+     *
+     * `ifMatch` is the `etag` {@link readTagged} gave: when the file changed since, nothing is written and it throws a
+     * {@link CloudDriveError} with the status 412. For a file of one request (up to 90 MB).
      */
-    async write(id: string, path: string, blob: Blob): Promise<void> {
-        await this._put(`/items/${encodeURIComponent(id)}/${path.split('/').map(encodeURIComponent).join('/')}`, blob)
+    async write(id: string, path: string, blob: Blob, o: {ifMatch?: string} = {}): Promise<void> {
+        const route = `/items/${encodeURIComponent(id)}/${path.split('/').map(encodeURIComponent).join('/')}`
+        if (!o.ifMatch) await this._put(route, blob)
+        else if (blob.size > CloudDrive.ONE_REQUEST_BYTES) throw new Error('cloud.drive: ifMatch takes a file of up to 90 MB')
+        else await this._fetch(route, {method: 'PUT', body: blob, headers: {'if-match': o.ifMatch}})
     }
 
     /**
@@ -136,6 +147,12 @@ export class CloudDrive {
     async read(id: string, path?: string): Promise<Blob> {
         path ??= (await this.item(id)).entry ?? ''
         return this._fetch(`/items/${encodeURIComponent(id)}/${path.split('/').map(encodeURIComponent).join('/')}`, {}, 'blob')
+    }
+
+    /** Reads a file of an item with its version, for {@link write} with `ifMatch`. */
+    async readTagged(id: string, path: string): Promise<{blob: Blob, etag?: string}> {
+        const res = await this._request(`/items/${encodeURIComponent(id)}/${path.split('/').map(encodeURIComponent).join('/')}`)
+        return {blob: await res.blob(), etag: res.headers.get('etag') ?? undefined}
     }
 
     rename(id: string, name: string): Promise<DriveItem> {

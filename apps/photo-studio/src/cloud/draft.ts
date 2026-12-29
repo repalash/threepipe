@@ -4,8 +4,8 @@ import type {Project} from './project'
 export interface SavedAs {
     item: string
     revision: string
-    /** The revision of a save that was sent, until its answer is here: the drive may have it, if the answer got lost. */
-    sending?: string
+    /** The revisions of saves that were sent and not answered: the drive may have one of them, if the answer got lost. */
+    sending?: string[]
 }
 /**
  * A project kept on this device: a reload, a crash or the trip to the sign-in page loses nothing. The person's own model is

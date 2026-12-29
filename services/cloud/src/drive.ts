@@ -3,7 +3,7 @@ import {HTTPException} from 'hono/http-exception'
 import type {CloudEnv} from './env'
 import {base64url, BUCKET, cleanSegments, fileUrl, hmacSha256, jsonBody, logError, randomCode} from './env'
 import {CloudUser, requireUser} from './auth'
-import {contentTypeFor, madeBy, putStreamed} from './uploads'
+import {contentTypeFor, madeBy, putStreamed, writeCondition} from './uploads'
 import {UploadSource, uploadSource} from './parts'
 import {grantFolder} from './appFolders'
 import {DRIVE_LIST_MAX, driveQuota, FOLDER_DEPTH_MAX, ITEM_FILES_MAX, NAME_COPIES_MAX, SIGN_DEFAULT_SECONDS, SIGN_MAX_SECONDS, sizeText} from './limits'
@@ -216,10 +216,13 @@ async function writeFile(c: Context<CloudEnv>, user: CloudUser, item: Item, rel:
     if (!pre?.here && (pre?.files ?? 0) >= ITEM_FILES_MAX) throw itemFull()
     if (src.start) return src.start()
     const contentType = contentTypeFor(key, c.req.header('content-type'))
+    const onlyIf = await writeCondition(c, key)
     const {stored, sha256} = await putStreamed(c.env.CLOUD_BUCKET, key, await src.body(), size, {
         httpMetadata: {contentType},
         customMetadata: {owner: user.id, item: item.id, visibility: item.visibility, ...madeBy(c, user)},
+        ...onlyIf ? {onlyIf} : {},
     })
+    if (!stored && onlyIf) throw new HTTPException(412, {message: 'the file changed since it was read (if-match)'})
     if (!stored) throw new HTTPException(409, {message: 'the file was written by another request at the same time; retry'})
     const version = stored.uploaded.toISOString()
     // one round trip: the row (only if it fits, and only over an older version), the row as it is now, the entry (the
@@ -543,6 +546,7 @@ export function driveRoutes(app: Hono<CloudEnv>) {
         const headers = new Headers()
         obj.writeHttpMetadata(headers)
         headers.set('etag', obj.httpEtag)
+        headers.set('access-control-expose-headers', 'etag') // for If-Match when an app writes the file again
         headers.set('content-length', String(obj.size))
         headers.set('cache-control', 'private, no-store')
         headers.set('x-content-type-options', 'nosniff')

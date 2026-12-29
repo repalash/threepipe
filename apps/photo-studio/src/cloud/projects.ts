@@ -200,7 +200,7 @@ export class Projects {
         }
         this.storage = kept
         if (kept) {
-            d.kept = now
+            if (d.name === draft.project.name) d.kept = now
             d.keptAt = draft.updated
         }
         return kept
@@ -258,11 +258,11 @@ export class Projects {
             const revision = crypto.randomUUID()
             if (d.saved && !o.copy) {
                 // on this device before it is sent: a reload before the answer must not take it for someone else's
-                d.saved = {...d.saved, sending: revision}
+                d.saved = {...d.saved, sending: [...d.saved.sending ?? [], revision]}
                 await this.keep(d)
             }
             d.saved = await this._drive.saveProject(project, cover, o.copy ? null : d.saved, revision)
-            d.sent = now
+            d.sent = d.name === project.name ? now : null // renamed meanwhile: that is still to be saved
             d.conflict = false
             if (cover) d.coverAt = Date.now()
             d.waitUntil = Date.now() + AUTOSAVE_MS
@@ -361,6 +361,7 @@ export class Projects {
         const d = this.doc!
         d.kept = d.now
         d.filesKept = !!files
+        d.pristine = !!draft.pristine
         if (!draft.unsaved) d.sent = d.now
         if (draft.pristine) await dropDraft(draft.id)
         return true

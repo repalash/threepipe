@@ -533,7 +533,19 @@ export async function createOptics(canvas) {
         return new Blob([output], {type: 'image/x-exr'})
     }
     await mapsReady
-    return {renderer, camera, root, scene, setup, prepare, exportMap, loadRoom, rawRoom: () => raw, roomData: environments.studio.raw}
+    return {
+        renderer,
+        camera,
+        root,
+        scene,
+        setup,
+        prepare,
+        exportMap,
+        loadRoom,
+        hasRoom: id => !!environments[id],
+        rawRoom: () => raw,
+        roomData: environments.studio.raw,
+    }
 }
 
 const cards = [
