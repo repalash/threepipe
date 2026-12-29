@@ -1,0 +1,222 @@
+.expandPane {display:none}
+body.handset {
+ --safeB:env(safe-area-inset-bottom,0px); --safeT:env(safe-area-inset-top,0px);
+ --bar:#151517; --line:#ffffff16; --tint:#ff9a41;
+ height:100dvh; width:100%; grid-template-rows:54px minmax(0,1fr) 65px;
+ padding:var(--safeT) env(safe-area-inset-right,0px) var(--safeB) env(safe-area-inset-left,0px);
+ background:#111113;overscroll-behavior:none;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent
+}
+.handset #rail,.handset #shelf,.handset footer,.handset #shoot,.handset .brand,.handset .right .divider,
+.handset #views #shot .bar,.handset #views .navTools,.handset #rigSlot,.handset #repeatPNG,.handset #find span,.handset #find kbd {display:none!important}
+.handset header{background:#111113;justify-content:space-between;padding:0 9px;gap:4px}
+.handset #find{width:40px;height:44px;flex:none}
+.handset #touchTitle{max-width:160px;flex:1;overflow:hidden;text-overflow:ellipsis;font-size:14px;padding:0;text-align:left;display:block;font-weight:600}
+.handset #modes{margin:auto;position:static;transform:none;padding:3px;border:0;background:#27272a;border-radius:11px;flex:none}
+.handset #modes button{font-size:13px;height:34px;padding:0 10px;width:auto;border-radius:8px;box-shadow:none;color:#c5c5c9}
+.handset #modes button.on{background:#49494e;box-shadow:0 1px 4px #0004;font-weight:600;color:white}
+.handset #render{height:38px;padding:0 13px;border-radius:10px;font-size:13px}
+.handset #render svg{display:none}
+.handset button,.handset select{touch-action:manipulation}
+.handset button:active{filter:brightness(1.24)}
+.handset #work main{display:flex;flex-direction:column;overflow:hidden}
+.handset #views{flex-flow:column;min-height:0;min-width:0;background:#080809}
+.handset #gate{border:0}
+.handset #orbit{margin:0;border-radius:0}
+.handset #views #set .bar{height:42px;min-height:42px;padding:0 6px;gap:3px;background:#19191b}
+.handset #views #set .bar button{min-height:36px;font-size:12px;min-width:36px;flex:none}
+.handset #views #set .bar #room{flex:0 1 auto;min-width:0;max-width:38%;padding-inline:5px}
+.handset #views #set .bar #editSelected{display:flex;max-width:36%;min-width:52px;padding-inline:7px;gap:5px;margin-left:0;background:#412e20;color:#ffb576}
+.handset #views #set .bar :is(#detail,#labels,#expand,#setHome){display:none}
+.handset #views #set .bar #angles button{padding:0 9px;min-width:40px}
+.handset #views #set #badges button{touch-action:none}
+.handset #views #set #badges button:after{content:"";position:absolute;inset:-8px}
+.handset[data-mode=set] #shot{aspect-ratio:1.1;max-height:37%;min-width:0;width:29%;bottom:10px;left:10px}
+.handset #touchTools{display:flex;align-items:center;padding:0 7px;flex:none;min-width:0;gap:2px;height:46px;background:#101012;border-top:1px solid var(--line)}
+.handset #touchTools button{min-width:39px;height:40px;padding:0 8px;border-radius:9px;font-size:12px;gap:5px}
+.handset #touchTools button:disabled{opacity:.34}
+.handset #touchTools svg,.handset #find svg{width:18px;height:18px}
+.handset #touchTools #liveTrace{display:flex;position:static;background:none;border:0;width:77px;justify-content:center;white-space:nowrap}
+.handset #touchTools #liveTrace[aria-pressed=true],.handset #touchTools [aria-pressed=true],.handset #tray .on,.handset #tray #keepRig[aria-pressed=true]{color:var(--tint);background:#382719}
+.handset #touchTools #compare span{display:none}
+.handset #dock{position:relative;display:flex;flex-direction:row;align-items:stretch;gap:2px;padding:5px 6px 3px;border-top:1px solid var(--line);background:#111113}
+.handset #dock button{flex:1;flex-direction:column;min-width:0;padding:0;gap:5px;color:#b9b9be;letter-spacing:.02em;font-size:11px;font-weight:500;border-radius:12px}
+.handset #dock button[aria-pressed=true]{color:var(--tint)}
+.handset #dock button[aria-pressed=true]:before{content:"";position:absolute;top:0;width:30px;height:2px;background:#ff8a27}
+.handset #dock svg{width:21px;height:21px;stroke-width:1.75}
+.handset #tray{position:relative;padding:10px 0 12px;min-width:0;flex:none;background:#1a1a1d;border-radius:16px 16px 0 0;border-top:1px solid var(--line)}
+.handset #grip{position:absolute;top:0;left:calc(50% - 40px);height:14px;width:80px;padding:0}
+.handset #grip:before{content:"";height:3px;width:31px;border-radius:10px;background:#49494e}
+.handset #tray .dockRow{display:flex;align-items:center;gap:6px;min-width:0;height:48px;padding:0 12px 5px}
+.handset .dockRow button,.handset .dockRow select{min-width:38px;height:38px;font-size:13px;gap:6px;padding:0 9px;color:#e8e8ec;background:#29292d;border:1px solid var(--line);border-radius:10px}
+.handset .dockRow svg{width:16px;height:16px;flex:none}
+.handset #tray .dockRow .spacer{min-width:0}
+.handset #tray .dockRow button span{display:inline}
+.handset #tray #sizeNow.imported{color:var(--tint)}
+.handset #tray #finishNow{max-width:min(31vw,145px)}
+.handset #tray #lampNow{max-width:27%;flex:0 1 auto}
+.handset #tray #muteNow{padding:0;min-width:36px}
+.handset #tray #powerNow{display:block;flex:1;min-width:35px;margin:0;height:40px;width:82px}
+.handset #tray #powerNow::-webkit-slider-thumb{width:18px;height:18px}
+.handset #tray #editLamp{background:#402d1d;color:#ffb778}
+.handset #tray #keepRig span{display:none}
+.handset #tray #new{width:auto;margin:0;border-style:solid;color:var(--tint)}
+.handset #tray #new span,.handset #tray #spin span,.handset #tray #compose span{display:inline}
+.handset .filmstrip{display:flex;align-items:stretch;gap:9px;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain;min-height:80px;padding-inline:12px;scroll-snap-type:x proximity;scroll-padding-inline:12px}
+.handset #tray :is(#modelTray,#looks,#shots){display:contents!important}
+.handset #tray .filmstrip button{scroll-snap-align:start;display:flex;flex:none;flex-direction:column;align-items:center;justify-content:start;gap:6px;border-radius:9px;border:none;padding:3px 0 0;width:71px;min-width:0;height:auto;background:none;font-size:11px;font-weight:500;color:#ceced2}
+.handset #tray .filmstrip #import{color:var(--tint);width:58px}
+.handset #tray .filmstrip #import svg,.handset #touch-set .filmstrip svg{width:100%;height:54px;padding:15px;border-radius:10px;background:#29292c;border:1px dashed #55555b}
+.handset #tray .filmstrip :is(img,canvas,button>div){display:block;flex:none;aspect-ratio:auto;width:100%;height:54px;border-radius:9px;margin:0;object-fit:cover;background-size:cover;background-position:center;outline:none;border:none}
+.handset #tray .filmstrip button:is([aria-pressed=true],.on){color:var(--tint)}
+.handset #tray .filmstrip button:is([aria-pressed=true],.on) :is(img,div,canvas,svg){outline:2px solid #ff8a27;outline-offset:1px}
+.handset #tray .filmstrip button span{display:block;overflow:hidden;max-width:100%;text-overflow:ellipsis}
+.handset #tray #looks button,.handset #tray #shots button{width:94px;font-size:11px}
+.handset #tray #touch-camera .filmstrip {gap:7px;min-height:70px}
+.handset #tray #touch-camera [data-focal]{width:auto;min-width:40px;flex:1;justify-content:center;gap:1px;font-size:16px;letter-spacing:-.04em;font-variant-numeric:tabular-nums;border:1px solid #ffffff15;border-radius:10px;background:#252528;padding:0}
+.handset #tray #touch-camera [data-focal][aria-pressed=true]{border-color:#ff933a;background:#382719}
+.handset #tray #touch-camera small{font-size:11px;color:inherit;opacity:.74;letter-spacing:0}
+.handset :is(#library,#inspector){position:relative;inset:auto;flex:none;order:4;width:100%;max-width:100%;height:clamp(195px,39dvh,415px);min-height:0;box-shadow:none;background:#1a1a1d;border-radius:16px 16px 0 0;border:0;border-top:1px solid var(--line);overflow:hidden}
+.handset:not(.edit) #inspector{display:none}
+.handset.edit #inspector{display:flex;width:100%;height:clamp(195px,39dvh,415px)}
+.handset.largePanel :is(#library,#inspector){height:62dvh}
+.handset #work #library .heading,.handset #work #properties .heading{height:47px;min-height:47px;position:sticky;top:0;z-index:4;gap:6px;background:#1a1a1d;padding:0 12px 0 15px;touch-action:none}
+.handset #work .heading button,.handset #closeInspector,.handset #work .expandPane{display:flex;height:40px;min-width:40px}
+.handset .expandPane{color:#aaaab1;padding:5px}
+.handset :is(#library,#inspector) .tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.handset #library #contents,.handset #properties{scrollbar-width:none;overscroll-behavior:contain;padding-bottom:15px}
+.handset #work #properties{flex:1;display:block}
+.handset #properties #cameraRow{display:flex;width:calc(100% - 22px);margin:0 11px;height:39px}
+.handset #work #properties .fixture button{height:39px}
+.handset #work #properties .fixture{margin-inline:10px}
+.handset #work #properties #controls{padding:8px 14px 18px}
+.handset #properties #controls .range{grid-template-columns:minmax(70px,24%) 1fr 74px;height:40px;gap:10px;margin:1px 0;font-size:13px}
+.handset #work .range input[type=range]{height:34px}
+.handset #work .range input[type=range]::-webkit-slider-thumb{height:19px;width:19px}
+.handset #properties #controls .range output{padding-block:8px}
+.handset :is(#properties,#contents) :is(select,button){min-height:38px}
+.handset #finderDialog{max-height:85dvh}
+.handset #finderDialog #query,.handset input[type=search]{font-size:16px}
+.handset #toolsMenu{width:min(410px,95vw);padding:0;border-radius:18px;margin:auto auto max(var(--safeB),10px);background:#1c1c1f;max-height:92dvh}
+#actions{display:grid;grid-template-columns:repeat(2,1fr);padding:8px 10px 16px;gap:6px}
+#actions :is(button,a){justify-content:flex-start;height:46px;font-size:13px;padding:0 12px;background:#29292e;border-radius:10px}
+.handset #toast{top:calc(61px + var(--safeT));bottom:auto;transform:translateX(-50%);padding:9px 12px;font-size:13px;max-width:90vw;pointer-events:none}
+.handset dialog.output{padding:var(--safeT) env(safe-area-inset-right) var(--safeB) env(safe-area-inset-left)}
+.handset .output #dialogTitle:before{display:none}
+.handset .output .heading{padding:0 12px;height:48px}
+.handset .output #cancel{width:44px;height:44px}
+.handset #delivery #go{min-height:46px;border-radius:10px}
+.handset #delivery #options select{min-height:40px}
+.handset #delivery #kinds button{height:41px}
+@media(max-width:485px){
+ .handset #touchTitle{display:none}
+ .handset #tray .dockRow{gap:4px;padding-inline:9px}
+ .handset #tray #allLights{font-size:0;gap:0}
+ .handset #tray #touch-lights .spacer{display:none}
+}
+@media(max-width:370px){
+ .handset #touchTools{gap:0;padding-inline:3px}
+ .handset #touchTools button{min-width:36px;padding:0 5px}
+ .handset #touchTools #liveTrace{width:72px}
+ .handset #touchTools #touchPan{font-size:0;gap:0}
+ .handset #tray .dockRow :is(select,button){font-size:12px;padding-inline:5px;min-width:32px}
+ .handset #tray #allModels{font-size:0;gap:0}
+ .handset #modes button{padding-inline:8px}
+ .handset #render{padding-inline:9px}
+}
+@media(max-height:710px){
+ .handset #tray{padding-bottom:6px}
+ .handset #tray .filmstrip{min-height:69px}
+ .handset #tray .filmstrip :is(img,canvas,button>div,#import svg){height:45px}
+ .handset .filmstrip{min-height:70px}
+ .handset.hasPanel #touchTools{display:none}
+}
+.handset #tray #new,.handset #tray #restore:not([hidden]){display:flex}
+.handset #tray #evReading{display:flex;align-items:center;gap:2px;color:#bdbdc4;font-size:10px}
+.handset #evReading #evNow{font-size:14px;width:33px;padding:0;min-height:40px;font-variant-numeric:tabular-nums}
+.handset #work #properties{display:flex;flex-direction:column}
+.handset #work #properties>*{flex:none}
+.handset #work #properties #controls{order:1;display:flex;flex-direction:column;overflow:visible}
+.handset #work #properties :is(#fixtures,#cameraRow),.handset #properties #controls #quick{order:2}
+.handset #properties #controls #quick{display:block;margin-top:12px}
+.handset #work #properties:has(#cameraRow.on) :is(#fixtures,#add,#cameraRow){display:none}
+.handset #properties #controls .range input{min-width:0}
+.handset #properties #controls .range input:focus,.handset #evReading #evNow:focus{font-size:16px}
+.handset #tray .dockRow button{white-space:nowrap}
+.handset #tray #allLights{padding-inline:8px}
+.handset #touchTools #liveTrace span{overflow:hidden;text-overflow:ellipsis}
+@media(max-width:370px){
+ .handset #tray #allLights{font-size:0}
+ .handset #tray #lampNow{max-width:23%}
+ .handset #tray #evReading{gap:0}
+}
+@media(orientation:landscape) and (max-height:530px){
+ body.handset{grid-template-rows:46px minmax(0,1fr);grid-template-columns:minmax(0,1fr) 66px}
+ .handset header{grid-column:1/-1;grid-row:1}
+ .handset #touchTitle{display:none}
+ .handset #work{grid-row:2;grid-column:1;flex-direction:row}
+ .handset #work main{display:grid;min-width:0;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:minmax(0,1fr) 42px}
+ .handset #views{grid-column:1;grid-row:1;flex-direction:row}
+ .handset #work #touchTools{display:flex;grid-row:2;grid-column:1;height:42px}
+ .handset #dock{grid-row:2;grid-column:2;flex-direction:column;padding:3px 4px;gap:0;border:0;border-left:1px solid var(--line)}
+ .handset #dock button{min-height:0;gap:3px}
+ .handset #dock button[aria-pressed=true]{background:#392719}
+ .handset #dock button[aria-pressed=true]:before,.handset #grip{display:none}
+ .handset #work :is(#library,#inspector){grid-column:2;grid-row:1/-1;width:min(41vw,330px);height:100%;border-radius:0;border:0}
+ .handset.largePanel #work :is(#library,#inspector){width:51vw}
+ .handset #tray{width:clamp(218px,32vw,328px);height:100%;padding:9px 0 0;border-radius:0;border:none}
+ .handset #tray>section{display:flex;flex-direction:column;height:100%}
+ .handset #tray .dockRow{height:auto;flex-wrap:wrap;padding:0 9px 9px;gap:5px}
+ .handset #tray .dockRow :is(select,button){font-size:12px;min-width:34px;padding:0 6px}
+ .handset #tray .dockRow .spacer{display:none}
+ .handset #tray .dockRow #finishNow{flex:1;max-width:none;width:65px}
+ .handset #tray .dockRow :is(#allModels,#precision,#surfaces){font-size:0;gap:0}
+ .handset #tray .dockRow #lampNow{flex:1;max-width:none}
+ .handset #tray .dockRow #powerNow{flex:1 1 47%}
+ .handset #tray .dockRow #pickStage{flex:1}
+ .handset #tray .filmstrip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-content:start;overflow:auto;scroll-snap-type:y proximity;overscroll-behavior:contain;flex:1;gap:8px;padding:4px 10px 14px}
+ .handset #tray :is(#touch-lights,#touch-shots) .filmstrip{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .handset #tray .filmstrip button{width:100%!important;height:73px}
+ .handset #tray #touch-camera [data-focal]{height:60px}
+ .handset #tray .filmstrip :is(img,canvas,button>div,#import svg){height:49px}
+ .handset #toast{top:calc(50px + var(--safeT))}
+ .handset dialog.output #dialogBody{display:grid;grid-template-columns:minmax(0,1fr) clamp(270px,40vw,340px);grid-template-rows:minmax(0,1fr)}
+ .handset .output #monitor{height:auto;min-width:0;min-height:0}
+ .handset .output #delivery{overflow:auto;padding:8px 12px}
+ .handset .output #delivery #kinds button{font-size:12px;padding:0 5px}
+ .handset #work #touchTools{container-type:inline-size;container-name:controls}
+}
+@container controls (max-width:350px){
+ .handset #touchTools button{min-width:34px;padding-inline:4px}
+ .handset #touchTools #touchPan{font-size:0;gap:0}
+ .handset #touchTools #liveTrace{width:35px}
+ .handset #touchTools #liveTrace span{display:none}
+ .handset #work #touchTools button{min-width:32px}
+}
+@container controls (max-width:285px){
+ .handset #touchTools #compare{display:none}
+}
+
+@media(orientation:landscape) and (max-height:530px){
+ .handset #work main{grid-template-columns:minmax(0,1fr) auto}
+ .handset #work #touchTools{padding-inline:3px;gap:0}
+ .handset #work #views{container-name:shooting;container-type:inline-size}
+ .handset #work #tray #touch-camera .dockRow{display:grid;grid-template-columns:1fr 1fr}
+ .handset #tray #touch-camera #precision{font-size:12px;gap:4px}
+ .handset #tray #touch-camera .dockRow>*{width:100%}
+ .handset #tray #touch-shots .dockRow{gap:3px;padding-inline:6px}
+ .handset #tray #touch-shots .dockRow button{padding-inline:4px}
+ .handset #tray .dockRow #powerNow{flex-basis:44%}
+}
+@container shooting (max-width:465px){
+ .handset[data-mode=split] #views #set .bar #room{display:none}
+}
+@container shooting (max-width:310px){
+ .handset[data-mode=split] #views #set .bar #angles button{min-width:30px;padding-inline:4px}
+ .handset[data-mode=split] #views #set .bar #editSelected{min-width:35px;padding:0}
+}
+@media(max-width:360px){
+ .handset #tray #touch-lights .dockRow{padding-inline:6px}
+ .handset #tray #evReading #evNow{width:30px}
+ .handset #touchTools #liveTrace span{font-size:11px}
+}
+.handset #grip{touch-action:none}

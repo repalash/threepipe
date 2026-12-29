@@ -1,0 +1,211 @@
+import * as T from 'threepipe'
+import {WebGLPathTracer2} from './vendor/path-tracing/index.mjs?v=58'
+import {surfaceImage,swatches} from './materials.js?v=46'
+
+// Fold a 2 x 2 tile into one texture. The tracer packs all maps into a single
+// repeat-wrapped array, so it cannot use individual mirrored wrap modes.
+function stockMap(id,amount){
+ const image=surfaceImage(id)
+ if(!image||!amount)return null
+ const c=document.createElement('canvas'),n=512
+ c.width=c.height=2*n
+ const ctx=c.getContext('2d')
+ for(let x=0;x<2;x++)for(let y=0;y<2;y++){
+    ctx.setTransform(x?-1:1,0,0,y?-1:1,2*x*n,2*y*n)
+    ctx.drawImage(image,0,0,n,n)
+ }
+ const rgba=ctx.getImageData(0,0,c.width,c.height),pixels=rgba.data
+ const [,avg,contrast]=swatches[id]
+ for(let i=0;i<pixels.length;i+=4)for(let k=0;k<3;k++){
+    const ratio=pixels[i+k]/(255*avg[k])
+    pixels[i+k]=64*(1+amount*(T.MathUtils.clamp(1+(ratio*ratio-1)*contrast,.09,3.4)-1))
+ }
+ ctx.putImageData(rgba,0,0)
+ const map=new T.CanvasTexture(c)
+ map.wrapS=map.wrapT=T.RepeatWrapping
+ return map
+}
+function sweep(camera,rig){
+ const id=(!rig.surface||rig.surface==='auto')?'paper':rig.surface
+ const map=stockMap(id,rig.textureAmount??.76),color=new T.Color(rig.bg)
+ const repeat=(swatches[id]?.[4]||1)/(rig.textureScale||1)
+ const geo=new T.PlaneGeometry(30,1,1,50),{position,uv}=geo.attributes
+ const back=camera.position.clone().setY(0).normalize().negate()
+ const right=new T.Vector3(-back.z,0,back.x)
+ for(let i=0;i<position.count;i++){
+    const row=Math.floor(i/2),x=position.getX(i),a=T.MathUtils.clamp((row-1)/48,0,1)*Math.PI/2
+    const z=row===0?-15:2.6+Math.sin(a)*.9,y=row===50?12:.9*(1-Math.cos(a))
+    const p=right.clone().multiplyScalar(x).addScaledVector(back,z)
+    position.setXYZ(i,p.x,y-.0004,p.z)
+    uv.setXY(i,(repeat*(p.x+back.x*y)+.517)/2,(repeat*(p.z+back.z*y)+.448)/2)
+ }
+ // PlaneGeometry starts at its upper left. The deformed rows run away from the camera.
+ const ix=geo.index.array
+ for(let i=0;i<ix.length;i+=3)[ix[i],ix[i+1]]=[ix[i+1],ix[i]]
+ geo.computeVertexNormals()
+ const roughness=T.MathUtils.clamp((swatches[id]?.[3]??.7)-.62*(rig.sheen??.1),.08,.98)
+ return new T.Mesh(geo,new T.MeshStandardMaterial({color:color.multiplyScalar(map?255/64:1),roughness,map,side:T.DoubleSide}))
+}
+function sceneFor({scene,root,camera,d,rig,rawRoom}){
+ const shot=new T.Scene(),eye=camera.clone(),raw=rawRoom()
+ eye.position.divideScalar(d);eye.near/=d;eye.far/=d;eye.updateProjectionMatrix()
+ shot.background=new T.Color(rig.bg)
+ shot.environment=new T.DataTexture(raw.data,raw.width,raw.height,T.RGBAFormat,T.FloatType)
+ shot.environment.mapping=T.EquirectangularReflectionMapping
+ shot.environment.needsUpdate=true
+ shot.environmentIntensity=scene.environmentIntensity
+ const floor=sweep(eye,rig)
+ shot.add(floor)
+ const cache=new Map()
+ function physical(src){
+    if(cache.has(src))return cache.get(src)
+    const mat=src.isMeshStandardMaterial?src.clone():new T.MeshStandardMaterial({color:src.color||0xffffff,map:src.map||null,roughness:.53,side:src.side})
+    if(src.ink){
+       mat.attenuationColor.set(0xffad39)
+       mat.attenuationDistance=.046/d
+    }else if(src.ior>2.4&&src.name.includes('diamond')){
+       mat.color.set(0xffffff);mat.transmission=1;mat.thickness=.24;mat.side=T.DoubleSide
+    }else if(Number.isFinite(src.attenuationDistance))mat.attenuationDistance=src.attenuationDistance/d
+    cache.set(src,mat)
+    return mat
+ }
+ const unit=new T.Matrix4().makeScale(1/d,1/d,1/d)
+ root.updateMatrixWorld(true)
+ root.traverseVisible(obj=>{
+   if(!obj.isMesh)return
+   const mat=Array.isArray(obj.material)?obj.material.map(physical):physical(obj.material)
+   const mesh=new T.Mesh(obj.geometry,mat)
+   const m=unit.clone().multiply(obj.matrixWorld)
+   if(obj.isInstancedMesh){
+     const instance=new T.Matrix4()
+     for(let i=0;i<obj.count;i++){
+        obj.getMatrixAt(i,instance)
+        const copy=new T.Mesh(obj.geometry,mat)
+        copy.matrixAutoUpdate=false;copy.matrix.multiplyMatrices(m,instance);shot.add(copy)
+     }
+   }else{
+     mesh.matrixAutoUpdate=false;mesh.matrix.copy(m);shot.add(mesh)
+   }
+ })
+ let j=0
+ for(const light of scene.children.filter(o=>o.isRectAreaLight)){
+    const lamp=rig.lamps[j++]
+    if(!light.intensity)continue
+    const emitter=new T.RectAreaLight2()
+    emitter.position.copy(light.position).divideScalar(d);emitter.quaternion.copy(light.quaternion)
+    emitter.color.copy(light.color);emitter.intensity=light.intensity
+    emitter.width=light.width/d;emitter.height=light.height/d
+    emitter.isCircular=['spot','octa'].includes(lamp?.kind)
+    emitter.userData.beam=[lamp?.pattern||0,Math.tan((lamp?.cone??68)*Math.PI/360),lamp?.feather??.14,lamp?.shift||0]
+    shot.add(emitter)
+ }
+ const objects=shot.children.filter(o=>o.isMesh&&o!==floor).map(m=>[m,m.matrix.clone()])
+ const initial=eye.position.clone(),rotation=eye.quaternion.clone(),y=new T.Vector3(0,1,0)
+ return {shot,eye,rotate(angle,orbit){
+    if(orbit){
+       eye.position.copy(initial).applyAxisAngle(y,angle)
+       eye.quaternion.setFromAxisAngle(y,angle).multiply(rotation)
+       floor.rotation.y=angle
+    }else{
+       const transform=new T.Matrix4().makeRotationY(angle)
+       for(const [o,m] of objects)o.matrix.multiplyMatrices(transform,m)
+    }
+ },dispose(){
+    floor.material.map?.dispose();floor.material.dispose();floor.geometry.dispose()
+    shot.environment.dispose();cache.forEach(mat=>mat.dispose())
+ }}
+}
+// Edge-aware filtering works on a perceptual guide. Keep the HDR
+// accumulation untouched so the next pass always adds an unbiased sample.
+function displayPass(){
+ const shader=new T.ShaderMaterial({
+    depthWrite:false,depthTest:false,
+    uniforms:{image:{value:null},denoise:{value:0},noise:{value:.1}},
+    vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
+    fragmentShader:`
+    uniform sampler2D image;
+    uniform float denoise,noise;
+    vec3 colorAt(ivec2 uv){
+       vec3 c=max(vec3(0.),texelFetch(image,clamp(uv,ivec2(0),textureSize(image,0)-1),0).rgb);
+       #ifdef TONE_MAPPING
+       c=toneMapping(c);
+       #endif
+       return sqrt(c);
+    }
+    void main(){
+       ivec2 p=ivec2(gl_FragCoord.xy);
+       vec3 original=colorAt(p),c=original;
+       if(denoise>0.){
+          vec3 average=vec3(0.),second=vec3(0.);
+          for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+             vec3 q=colorAt(p+ivec2(i,j));
+             average+=q;second+=q*q;
+          }
+          average/=9.;
+          vec3 sigma=sqrt(max(vec3(.00001),second/9.-average*average));
+          vec3 center=clamp(original,average-1.35*sigma,average+1.35*sigma);
+          float limit=noise*noise;
+          vec3 sum=vec3(0.);float weight=0.;
+          for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++){
+             vec3 q=colorAt(p+ivec2(i,j)),delta=q-center;
+             float w=exp(-.19*float(i*i+j*j)-dot(delta,delta)/(6.*limit));
+             sum+=q*w;weight+=w;
+          }
+          c=mix(original,sum/max(.00001,weight),denoise);
+       }
+       gl_FragColor=vec4(c*c,1.);
+       #include <colorspace_fragment>
+    }`
+ })
+ const quad=new T.FullScreenQuad(shader)
+ return {show(renderer,target,spp,level){
+    shader.uniforms.image.value=target.texture
+    shader.uniforms.denoise.value=level
+    shader.uniforms.noise.value=Math.min(.32,1.05/Math.sqrt(spp))
+    renderer.setRenderTarget(null);quad.render(renderer)
+ },dispose(){quad.dispose();shader.dispose()}}
+}
+export async function trace(input,width,height,samples,bounces,stale,progress){
+ const {renderer,frames=1,orbit=false,denoise=.86}=input,gl=renderer.getContext()
+ if(!gl.getExtension('EXT_color_buffer_float'))throw Error('Floating point WebGL 2 targets unavailable')
+ const data=sceneFor(input),display=displayPass()
+ const channel=new MessageChannel()
+ const step=()=>new Promise(resolve=>{
+    if(!document.hidden&&frames===1){requestAnimationFrame(resolve);return}
+    channel.port1.onmessage=()=>resolve();channel.port2.postMessage(0)
+ })
+ let pt
+ try{
+    renderer.setSize(width,height,false)
+    pt=new WebGLPathTracer2(renderer)
+    Object.assign(pt,{renderToCanvas:false,rasterizeScene:false,renderDelay:0,minSamples:1,fadeDuration:0,bounces,transmissiveBounces:12,filterGlossyFactor:.35,dynamicLowRes:false})
+    pt.tiles.set(Math.ceil(width/720),Math.ceil(height/720))
+    pt.textureSize.setScalar(Math.min(width,height)<512?512:1024)
+    for(let frame=0;frame<frames&&!stale();frame++){
+       if(frame)data.rotate(2*Math.PI*frame/frames,orbit)
+       pt.setScene(data.shot,data.eye)
+       const start=performance.now()
+       let count=0
+       while(!stale()&&count<samples){
+          pt.renderSample()
+          if(gl.isContextLost())throw Error('WebGL context lost')
+          if(pt.isCompiling&&performance.now()-start>90000)throw Error('Shader compilation timed out')
+          if(Math.floor(pt.samples)>count){
+             count=Math.floor(pt.samples)
+             const show=count===samples||(frames===1&&(count<5||count%4===0))
+             if(show)display.show(renderer,pt.target,count,denoise)
+             progress(count,frame,show)
+          }
+          if(count<samples){
+             if(pt.isCompiling)await new Promise(resolve=>setTimeout(resolve,50))
+             else await step()
+          }
+       }
+       if(!stale()&&input.onFrame){await input.onFrame(frame);await step()}
+    }
+ }finally{
+    channel.port1.close();channel.port2.close()
+    pt?.dispose();display.dispose();data.dispose()
+    renderer.setRenderTarget(null)
+ }
+}
