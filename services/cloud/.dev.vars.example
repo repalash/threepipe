@@ -26,4 +26,4 @@ ANALYTICS_TOKEN=e2e-analytics
 # a stand-in for its SQL API, which `teeny dev` doesn't have (scripts/e2e.sh runs one)
 ANALYTICS_SQL_URL=http://127.0.0.1:8799/
 # our own apps (src/connect.ts), here the port of Photo Studio's browser tests
-OWN_APPS=studio.threepipe.org,localhost:8141
+OWN_APPS=https://studio.threepipe.org/signed-in.html,http://localhost:8141/signed-in.html

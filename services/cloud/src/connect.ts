@@ -27,8 +27,9 @@ import {appFolder, appLabel, AppOwner, grantFolder} from './appFolders'
  * `access_links` row (app, scope = the folder id or `*`); deleting it revokes the keys.
  * Denying redirects back with `#tp_cloud_error=denied`.
  *
- * Our own apps (the var OWN_APPS: their hosts) are connected without the consent page, to their own folder only, and without
- * the handle card: their users need not know threepipe cloud. With `access=drive` or `prompt=consent` they ask as any app.
+ * Our own apps (the var OWN_APPS: for each, the one page that takes its key) are connected without the consent page, to their
+ * own folder only, and without the handle card: their users need not know threepipe cloud. With `access=drive` or
+ * `prompt=consent` they ask as any app. No other page of such a host gets a key at all, asked or not.
  */
 export function connectRoutes(app: Hono<CloudEnv>) {
     app.get('/api/v1/connect', async(c) => {
@@ -119,6 +120,8 @@ function appTarget(c: Context<CloudEnv>, ret: unknown, access: unknown, state?: 
     } else {
         throw new HTTPException(400, {message: `return must be a page on ${files}, on threepipe.org or on localhost`})
     }
+    const page = scope ? undefined : ownPages(c).find(p => p.host === u.host)
+    if (page && returnUrl !== page.href) throw new HTTPException(400, {message: `return: ${u.host} takes its key at ${page.href} only`})
     return {app, scope, returnUrl, access: acc, state: typeof state === 'string' && state ? state : undefined}
 }
 
@@ -154,8 +157,11 @@ async function makeGrant(c: Context<CloudEnv>, user: CloudUser, t: AppTarget, ow
     return grant
 }
 
-/** Whether the app is one of ours, by the host it is served from: never a page on the files host, which anyone can upload. */
-const isOwnApp = (c: Context<CloudEnv>, t: AppTarget) => !t.scope && t.access === 'app' && (c.env.OWN_APPS || '').split(',').includes(t.app)
+/** The page of each of our own apps that takes its key (OWN_APPS). */
+const ownPages = (c: Context<CloudEnv>) => (c.env.OWN_APPS || '').split(',').filter(p => p).map(p => new URL(p))
+
+/** Whether the app is one of ours: the key goes to its page, exactly. Never a page on the files host, which anyone can upload. */
+const isOwnApp = (c: Context<CloudEnv>, t: AppTarget) => !t.scope && t.access === 'app' && ownPages(c).some(p => p.href === t.returnUrl)
 
 /** Where `provider` signs in, coming back to this request without it. */
 function providerUrl(c: Context<CloudEnv>, provider: string): string {

@@ -57,8 +57,9 @@ sample of the studio, a catalog asset, or the person's own file.
 ## Sign in
 
 *Continue with Google* or *GitHub* opens the provider in a small window and the studio stays as it is (`src/cloud/session.ts`). The
-window comes back to `signed-in.html`, which hands the key over and closes. Where a browser blocks the window, the page itself goes
-and comes back to the project. threepipe cloud asks nothing more of a person here, because the studio's host is in its `OWN_APPS`
+window comes back to `signed-in.html`, which hands the key over and closes. Where a browser blocks the window, the page itself goes,
+and `signed-in.html` leads back to the project. threepipe cloud asks nothing more of a person here, because that page is in its
+`OWN_APPS`; it gives the key to no other page of the site
 (services/cloud/README.md); on another host (a preview, your own port) it shows its page to allow the app.
 
 ## Presets in the catalog
