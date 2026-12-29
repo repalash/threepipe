@@ -1,78 +1,326 @@
-#goalPicker{position:fixed;inset:0;width:100%;height:100dvh;max-width:none;max-height:none;margin:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);background:#101012;color:#fafafa;overflow:auto;border:0;border-radius:0;overscroll-behavior:contain}
-#goalPicker::backdrop{background:#101012}
-#goalPicker.dragging{box-shadow:inset 0 0 0 4px #ff8837}
-.goalPage{width:min(1100px,92%,132dvh);margin:auto;padding-bottom:20px}
-.goalTop,.goalTop strong,.goalCaption,.goalFoot,.goalArt small{display:flex;align-items:center;justify-content:space-between}
-.goalTop{height:clamp(60px,8dvh,84px);border-bottom:1px solid #ffffff17}
-.goalTop strong{gap:9px;font-size:18px;letter-spacing:-.04em;font-weight:650}
-.goalTop button{background:#252528;border:1px solid #ffffff14;height:40px;font-size:14px;padding:0 15px;border-radius:11px;font-weight:500}
-.goalTop #ownFile{gap:0}
-.goalTop #ownFile span{white-space:pre;margin-left:4px}
-.goalTop #ownFile svg{margin-right:8px}
-.goalTop button:hover{background:#38383c}
-.goalIntro{padding:clamp(18px,3.8dvh,50px) 0 clamp(16px,3dvh,38px)}
-.goalIntro h1{font-size:clamp(32px,4.6dvh,54px);font-weight:600;letter-spacing:-.052em;line-height:1.1;margin:0 0 10px}
-#goalNote{font-size:16px;color:#bbbcc2;margin:0;overflow-wrap:anywhere}
-#goalNote button{color:#ffa564;padding:3px 5px;font-size:14px}
-#goalGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(12px,2dvh,23px)}
-#goalGrid button{display:block;text-align:left;padding:0;background:#1d1d20;border:1px solid #ffffff0c;overflow:hidden;border-radius:16px;transition:background .18s,border-color .18s}
-#goalGrid button:hover,#goalGrid button:focus-visible{background:#28282b;border-color:#ff984d}
-#goalGrid button[aria-current]{box-shadow:0 0 0 2px #ff8d35}
-.goalArt{position:relative;overflow:hidden;aspect-ratio:1.69;isolation:isolate;background:#29292b}
-.goalArt :is(img,video){position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.goalArt video{opacity:0}
-.goalArt .playing{opacity:1}
-.goalArt small{position:absolute;right:12px;bottom:11px;color:white;background:#101012dd;gap:5px;padding:4px 8px;font-size:12px;border-radius:7px;font-variant-numeric:tabular-nums}
-.goalArt small svg{width:12px;height:12px;fill:currentColor}
-.goalCaption{padding:13px 16px 15px}
-.goalCaption strong{font-size:17px;font-weight:600;letter-spacing:-.02em}
-.goalCaption span{display:block;color:#b4b4bb;font-size:13px;margin-top:2px}
-.goalCaption svg{color:#97979d;width:19px;height:19px}
-#goalGrid button:hover .goalCaption svg{color:#ffa25e}
-.goalFoot{color:#98989f;padding-top:12px;font-size:13px}
-.goalFoot button{color:#dddde1;min-height:40px}
-#goalPicker button{touch-action:manipulation}
-@media(prefers-reduced-motion:no-preference) and (hover:hover){
- .goalArt img{transition:transform .35s}
- #goalGrid button:hover img{transform:scale(1.045)}
+#goalPicker {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    background: #101012;
+    color: #fafafa;
+    overflow: auto;
+    border: 0;
+    border-radius: 0;
+    overscroll-behavior: contain;
 }
-@media(max-height:760px) and (min-width:761px){
- .goalPage{width:min(980px,94%,max(755px,126dvh))}
- .goalIntro{padding:18px 0}
- .goalCaption{padding:10px 13px}
- .goalArt{aspect-ratio:1.86}
+#goalPicker::backdrop {
+    background: #101012;
 }
-@media(max-width:760px),(orientation:landscape) and (max-height:520px){
- .goalPage{width:94%}
- .goalTop strong{font-size:16px}
- .goalTop strong svg{width:23px;height:23px}
- .goalTop button{font-size:13px;padding:0 10px}
- .goalIntro{padding:22px 2px 18px}
- .goalIntro h1{font-size:clamp(24px,6.9vw,36px)}
- #goalNote{font-size:14px}
- #goalGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
- #goalGrid button{border-radius:12px}
- .goalArt{aspect-ratio:1.34}
- .goalCaption{padding:10px 9px 11px}
- .goalCaption strong{font-size:14px}
- .goalCaption span{font-size:11px;white-space:normal}
- .goalCaption svg{display:none}
- .goalFoot{flex-direction:column-reverse;padding-top:7px;gap:3px;font-size:12px;text-align:center}
+#goalPicker.dragging {
+    box-shadow: inset 0 0 0 4px #ff8837;
 }
-@media(max-width:360px){.goalTop #ownFile span{display:none}.goalTop #ownFile svg{margin-right:4px}.goalTop #ownFile{gap:3px}.goalCaption strong{font-size:13px}.goalCaption span{font-size:10px}.goalCaption{padding-inline:6px}}
-@media(orientation:landscape) and (max-height:520px){
- #goalGrid{grid-template-columns:repeat(3,minmax(0,1fr))}
- .goalIntro{padding:12px 0}
- .goalIntro h1{font-size:24px;margin-bottom:4px}
- .goalArt{aspect-ratio:2}
+.goalPage {
+    width: min(1100px, 92%, 132dvh);
+    margin: auto;
+    padding-bottom: 20px;
 }
-[data-goal=jewelry] img{object-position:50% 18%}
-[data-goal=social] img,[data-goal=spin] img{object-position:50% 25%}
-@media(min-width:761px) and (min-height:761px){.goalPage{width:min(1100px,92%,124dvh)}}
-@media(max-width:520px){
- .goalIntro{padding:17px 0 14px}
- .goalIntro h1{margin-bottom:6px}
- #goalNote{font-size:13px}
- .goalCaption{padding-block:8px}
- .goalPage{padding-bottom:10px}
+.goalTop,
+.goalTop strong,
+.goalCaption,
+.goalFoot,
+.goalArt small {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+.goalTop {
+    height: clamp(60px, 8dvh, 84px);
+    border-bottom: 1px solid #ffffff17;
+}
+.goalTop strong {
+    gap: 9px;
+    font-size: 18px;
+    letter-spacing: -0.04em;
+    font-weight: 650;
+}
+.goalTop button {
+    background: #252528;
+    border: 1px solid #ffffff14;
+    height: 40px;
+    font-size: 14px;
+    padding: 0 15px;
+    border-radius: 11px;
+    font-weight: 500;
+}
+.goalTop #ownFile {
+    gap: 0;
+}
+.goalTop #ownFile span {
+    white-space: pre;
+    margin-left: 4px;
+}
+.goalTop #ownFile svg {
+    margin-right: 8px;
+}
+.goalTop button:hover {
+    background: #38383c;
+}
+.goalIntro {
+    padding: clamp(18px, 3.8dvh, 50px) 0 clamp(16px, 3dvh, 38px);
+}
+.goalIntro h1 {
+    font-size: clamp(32px, 4.6dvh, 54px);
+    font-weight: 600;
+    letter-spacing: -0.052em;
+    line-height: 1.1;
+    margin: 0 0 10px;
+}
+#goalNote {
+    font-size: 16px;
+    color: #bbbcc2;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+#goalNote button {
+    color: #ffa564;
+    padding: 3px 5px;
+    font-size: 14px;
+}
+#goalGrid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(12px, 2dvh, 23px);
+}
+#goalGrid button {
+    display: block;
+    text-align: left;
+    padding: 0;
+    background: #1d1d20;
+    border: 1px solid #ffffff0c;
+    overflow: hidden;
+    border-radius: 16px;
+    transition:
+        background 0.18s,
+        border-color 0.18s;
+}
+#goalGrid button:hover,
+#goalGrid button:focus-visible {
+    background: #28282b;
+    border-color: #ff984d;
+}
+#goalGrid button[aria-current] {
+    box-shadow: 0 0 0 2px #ff8d35;
+}
+.goalArt {
+    position: relative;
+    overflow: hidden;
+    aspect-ratio: 1.69;
+    isolation: isolate;
+    background: #29292b;
+}
+.goalArt :is(img, video) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.goalArt video {
+    opacity: 0;
+}
+.goalArt .playing {
+    opacity: 1;
+}
+.goalArt small {
+    position: absolute;
+    right: 12px;
+    bottom: 11px;
+    color: white;
+    background: #101012dd;
+    gap: 5px;
+    padding: 4px 8px;
+    font-size: 12px;
+    border-radius: 7px;
+    font-variant-numeric: tabular-nums;
+}
+.goalArt small svg {
+    width: 12px;
+    height: 12px;
+    fill: currentColor;
+}
+.goalCaption {
+    padding: 13px 16px 15px;
+}
+.goalCaption strong {
+    font-size: 17px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+}
+.goalCaption span {
+    display: block;
+    color: #b4b4bb;
+    font-size: 13px;
+    margin-top: 2px;
+}
+.goalCaption svg {
+    color: #97979d;
+    width: 19px;
+    height: 19px;
+}
+#goalGrid button:hover .goalCaption svg {
+    color: #ffa25e;
+}
+.goalFoot {
+    color: #98989f;
+    padding-top: 12px;
+    font-size: 13px;
+}
+.goalFoot button {
+    color: #dddde1;
+    min-height: 40px;
+}
+#goalPicker button {
+    touch-action: manipulation;
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+    .goalArt img {
+        transition: transform 0.35s;
+    }
+    #goalGrid button:hover img {
+        transform: scale(1.045);
+    }
+}
+@media (max-height: 760px) and (min-width: 761px) {
+    .goalPage {
+        width: min(980px, 94%, max(755px, 126dvh));
+    }
+    .goalIntro {
+        padding: 18px 0;
+    }
+    .goalCaption {
+        padding: 10px 13px;
+    }
+    .goalArt {
+        aspect-ratio: 1.86;
+    }
+}
+@media (max-width: 760px), (orientation: landscape) and (max-height: 520px) {
+    .goalPage {
+        width: 94%;
+    }
+    .goalTop strong {
+        font-size: 16px;
+    }
+    .goalTop strong svg {
+        width: 23px;
+        height: 23px;
+    }
+    .goalTop button {
+        font-size: 13px;
+        padding: 0 10px;
+    }
+    .goalIntro {
+        padding: 22px 2px 18px;
+    }
+    .goalIntro h1 {
+        font-size: clamp(24px, 6.9vw, 36px);
+    }
+    #goalNote {
+        font-size: 14px;
+    }
+    #goalGrid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 11px;
+    }
+    #goalGrid button {
+        border-radius: 12px;
+    }
+    .goalArt {
+        aspect-ratio: 1.34;
+    }
+    .goalCaption {
+        padding: 10px 9px 11px;
+    }
+    .goalCaption strong {
+        font-size: 14px;
+    }
+    .goalCaption span {
+        font-size: 11px;
+        white-space: normal;
+    }
+    .goalCaption svg {
+        display: none;
+    }
+    .goalFoot {
+        flex-direction: column-reverse;
+        padding-top: 7px;
+        gap: 3px;
+        font-size: 12px;
+        text-align: center;
+    }
+}
+@media (max-width: 360px) {
+    .goalTop #ownFile span {
+        display: none;
+    }
+    .goalTop #ownFile svg {
+        margin-right: 4px;
+    }
+    .goalTop #ownFile {
+        gap: 3px;
+    }
+    .goalCaption strong {
+        font-size: 13px;
+    }
+    .goalCaption span {
+        font-size: 10px;
+    }
+    .goalCaption {
+        padding-inline: 6px;
+    }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+    #goalGrid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .goalIntro {
+        padding: 12px 0;
+    }
+    .goalIntro h1 {
+        font-size: 24px;
+        margin-bottom: 4px;
+    }
+    .goalArt {
+        aspect-ratio: 2;
+    }
+}
+[data-goal='jewelry'] img {
+    object-position: 50% 18%;
+}
+[data-goal='social'] img,
+[data-goal='spin'] img {
+    object-position: 50% 25%;
+}
+@media (min-width: 761px) and (min-height: 761px) {
+    .goalPage {
+        width: min(1100px, 92%, 124dvh);
+    }
+}
+@media (max-width: 520px) {
+    .goalIntro {
+        padding: 17px 0 14px;
+    }
+    .goalIntro h1 {
+        margin-bottom: 6px;
+    }
+    #goalNote {
+        font-size: 13px;
+    }
+    .goalCaption {
+        padding-block: 8px;
+    }
+    .goalPage {
+        padding-bottom: 10px;
+    }
 }

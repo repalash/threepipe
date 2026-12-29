@@ -1,181 +1,765 @@
-.openingQuick body>:is(header,#shelf,#work,footer,#dock){visibility:hidden}
-.openingQuick body:after{content:"Preparing your photo…";position:fixed;inset:0;display:grid;place-items:center;font-size:15px}
-body.quick{display:block;background:#131315}
-body.quick>:is(header,#shelf,#work,footer,#dock){display:none!important}
-#quickView{--edge:#ffffff16;--warm:#ff9c52;display:grid;grid-template:64px minmax(0,1fr)/minmax(0,1fr) clamp(324px,25vw,420px);height:100%;font-size:14px;background:#111113;letter-spacing:-.012em}
-#quickView[hidden],#quickView [hidden],#quickBack[hidden]{display:none!important}
-#quickView svg:not(.mark),#easyPicker svg{width:18px;height:18px;flex:none}
-#quickView button,#easyPicker button{min-height:38px;touch-action:manipulation;border-radius:10px;gap:7px;font-weight:500}
-#quickView :is(button,input):focus-visible,#easyPicker button:focus-visible{outline:2px solid var(--warm,#ff9c52);outline-offset:2px}
-#easyLogo,#easyHeader,#easyBar,.easyHeading,#paperColors,#easyAngles,.easyChoice,#easyShadow{display:flex;align-items:center}
-#easyHeader{grid-column:1/-1;padding:0 20px 0 24px;gap:12px;background:#141416;border-bottom:1px solid var(--edge)}
-#easyLogo{gap:10px;font-size:18px;font-weight:630;letter-spacing:-.045em;margin-right:14px}
-#easyHeader #easyChoose{background:#27272a;padding:4px 10px 4px 5px;min-width:0}
-#easyChoose img{height:30px;width:36px;object-fit:cover;border-radius:7px}
-#easyChoose span,#easySubjects span{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;max-width:160px}
-#easyHeader #savePhoto,#easyPicker #easyFile{background:#ff892e;color:#1a100a;font-weight:650;padding-inline:17px}
-#easyHeader #savePhoto:hover,#easyPicker #easyFile:hover{background:#ffa764}
-#easyStage{display:flex;flex-direction:column;min-height:0;min-width:0;background:#0f0f11}
-#easyPhoto{flex:1;display:flex;min-height:0;position:relative;margin:24px 24px 0}
-#easyPhoto #gate{background:transparent;overflow:visible;border:none}
-#easyPhoto #beauty{border-radius:12px;box-shadow:0 10px 36px #0005}
-#easyBar{height:72px;gap:6px;padding:0 24px;flex:none}
-#easyBar button{background:#222225;min-width:40px;padding:0 12px}
-#easyBar button:is(:hover,[aria-pressed=true]){background:#343437;color:var(--warm)}
-#easyBar button:disabled{cursor:default;opacity:.4}
-#easyHint{margin-left:12px;font-size:13px;color:#a6a6ad}
-#easyPanel{min-height:0;overflow-y:auto;background:#1a1a1d;padding:0 22px 12px;border-left:1px solid var(--edge);scrollbar-width:thin;scrollbar-color:#4d4e52 transparent}
-#easyPanel>section{padding:17px 0 18px;border-bottom:1px solid var(--edge)}
-#easyPanel>section:last-child{border:none}
-.easyHeading{justify-content:space-between;gap:6px;min-height:22px;margin:0 0 13px;color:#fff}
-.easyHeading h2{font-size:16px;letter-spacing:-.02em}
-.easyHeading>span{color:#b3b3bc;font-size:12px}
-#quickView .easyHeading button{min-height:32px;color:#babac1;margin:-5px 0}
-#quickView .easyHeading button svg{width:15px;height:15px}
-#easyTabs{display:none}
-#styleCards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px 10px}
-#styleCards button,#easySubjects button{position:relative;min-width:0;flex-direction:column;overflow:visible;color:#dadade;padding:0;font-size:12px}
-#styleCards button:hover,#easySubjects button:hover{background:none;color:#fff}
-#styleCards canvas,#easySubjects img{width:100%;height:clamp(68px,10dvh,116px);border-radius:9px;object-fit:cover}
-#styleCards button[aria-pressed=true] canvas,#easySubjects button[aria-pressed=true] img{outline:2px solid #ff8932;outline-offset:2px}
-#styleCards button[aria-pressed=true] span,#easySubjects button[aria-pressed=true] span{color:#ffa064}
-#styleCards button[aria-pressed=true]:after{content:"✓";background:#ff953f;color:#1c1005;position:absolute;right:5px;top:5px;border-radius:50%;width:17px;height:17px;line-height:17px;font-weight:700}
-.easyChoice,#easyAngles{gap:6px}
-.easyChoice button,#easyAngles button{flex:1;flex-direction:column;border:1px solid #ffffff0d;font-size:12px;min-width:0;background:#27272b;color:#dadade;padding:9px 1px}
-.easyChoice button i{display:block;height:16px;border:1.6px solid currentColor;border-radius:3px}
-.easyChoice button[aria-pressed=true],#easyAngles button:hover{border-color:#f58a3d;background:#402a1c;color:#ffac6c}
-#easyAngles{margin-top:8px}
-#quickView #easyAngles button{min-height:34px;padding:5px 0}
-.easyRange{display:flex;align-items:center;gap:10px;font-size:13px;color:#e2e2e6}
-.easyRange span{width:85px}
-.easyRange input[type=range]{height:36px;flex:1;min-width:0;background:linear-gradient(90deg,#55545b,#ddd) center/100% 3px no-repeat;margin:0 7px}
-#easyDirection[type=range]{background:linear-gradient(90deg,#55545b,#ddd,#55545b) center/100% 3px no-repeat}
-.easyRange input[type=range]::-webkit-slider-thumb{width:18px;height:18px;background:white;border-radius:50%;box-shadow:0 1px 6px #0005}
-#paperColors{gap:10px;justify-content:space-between}
-#paperColors button,#paperColors label{position:relative;background:var(--chip,#2c2c30);border:1px solid #ffffff25;flex:1;min-height:0;max-width:42px;aspect-ratio:1;border-radius:50%;padding:0;display:grid;place-items:center;cursor:pointer}
-#paperColors input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
-#paperColors button[aria-pressed=true],#paperColors label:focus-within{outline:2px solid #ffa256;outline-offset:3px}
-#easyShadow{gap:7px;margin-top:12px;min-height:30px;cursor:pointer;color:#ddd;font-size:13px}
-#easyShadow input{width:16px;height:16px;accent-color:#ff923d;margin:0}
-#easyPicker{width:min(440px,94vw);max-height:88dvh;padding:20px 22px 26px;background:#1b1b1d;border:1px solid #39393c;border-radius:20px;overflow:auto}
-#easyPicker::backdrop{background:#000a}
-#easyPicker h2{font-size:20px}
-#easyPicker #easyFile{min-height:46px;width:100%}
-#easyPicker p{line-height:1.45;color:#bebec4;margin:12px 0 20px}
-#easySubjects{margin-top:14px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 12px}
-#easySubjects span{max-width:100%}
-#quickView[inert]{cursor:progress;opacity:.78}
-@media(max-width:960px){
- #easyHint,#easyLogo{display:none}
- #easyHeader{gap:6px;padding:0 10px}
- #easyPhoto{margin:14px 14px 0}
- #easyBar{padding:0 14px;height:58px}
- #easyPanel{padding-inline:14px}
+.openingQuick body > :is(header, #shelf, #work, footer, #dock) {
+    visibility: hidden;
 }
-@media(max-width:740px){
- #easyHeader #easyUpload span,#easyHeader #fullEditor span{display:none}
- #easyHeader #savePhoto{padding:0 11px}
- #easyHeader #easyChoose{max-width:43%}
- #easyHeader button{min-height:40px;padding:6px;min-width:36px}
- #quickView{font-size:13px}
+.openingQuick body:after {
+    content: 'Preparing your photo…';
+    position: fixed;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    font-size: 15px;
 }
-@media(max-width:740px) and (orientation:portrait),(max-width:530px){
- #quickView{grid-template:56px minmax(0,1fr) auto/minmax(0,1fr)}
- #easyPanel{padding:0;display:flex;flex-direction:column-reverse;border:0;border-radius:16px 16px 0 0;overflow:hidden}
- #easyPanel>section{padding:10px 14px;height:133px;border:0}
- #easyPanel .easyHeading{display:none}
- #styleCards{display:flex;overflow:auto;scrollbar-width:none;scroll-snap-type:x proximity;gap:12px;padding:5px 15px;margin:0 -14px}
- #styleCards button{width:92px;flex:none;scroll-snap-align:center}
- #styleCards button canvas{height:84px}
- #easyTabs{display:flex;border-top:1px solid var(--edge);padding:4px 6px;background:#151517}
- #easyTabs button{flex:1;padding:6px 1px;min-width:0;flex-direction:column;font-size:12px;color:#bdbdc4}
- #easyTabs button[aria-pressed=true]{color:var(--warm)}
- #quickView #easyTabs button svg{width:20px;height:20px}
- #easyPhoto{margin:6px 8px 0}
- #easyBar{padding:0 9px;height:52px}
- #easyPanel :is(#light,#paper) .easyHeading{display:flex;margin-bottom:6px}
- #easyPanel :is(#light,#paper) h2{font-size:14px}
- #easyPanel .easyRange input[type=range]{height:41px}
- #easyShadow{margin-top:8px}
- #easyPanel #crop{padding-block:14px}
- #quickView #easyAngles button{min-height:40px}
- #easyChoose span{max-width:29vw}
- #easyHeader{gap:3px;padding:0 7px}
+body.quick {
+    display: block;
+    background: #131315;
 }
-@media(orientation:landscape) and (max-height:530px) and (min-width:531px){
- #quickView{grid-template:48px minmax(0,1fr)/minmax(0,1fr) clamp(230px,38vw,300px)}
- #easyPanel{padding-inline:10px}
- #easyPanel>section{padding-block:12px}
- #easyPanel .easyHeading{margin-bottom:9px}
- #easyPanel #styleCards{gap:10px 6px}
- #easyPanel #styleCards span{font-size:11px}
- #easyPanel #styleCards canvas{height:58px}
- #easyPhoto{margin:4px 5px 0}
- #easyBar{padding:0 5px;height:46px;gap:3px}
- #easyBar button{padding:0 8px}
- #paperColors{gap:5px}
- #quickView #easyAngles button{font-size:11px}
+body.quick > :is(header, #shelf, #work, footer, #dock) {
+    display: none !important;
 }
-@media(max-width:355px){
- #easyHeader #easyChoose img{display:none}
- #easyHeader #savePhoto svg{display:none}
- #easyHeader #easyChoose{padding:6px 9px}
+#quickView {
+    --edge: #ffffff16;
+    --warm: #ff9c52;
+    display: grid;
+    grid-template: 64px minmax(0, 1fr) / minmax(0, 1fr) clamp(324px, 25vw, 420px);
+    height: 100%;
+    font-size: 14px;
+    background: #111113;
+    letter-spacing: -0.012em;
 }
-#easyHeader b{display:none;font:inherit}
-#easyHeader #easyChoose{gap:8px}
-#quickView .easyRange input[type=range]{appearance:none}
-#quickView .easyRange input[type=range]::-webkit-slider-thumb{appearance:none}
-#quickView .easyRange input[type=range]::-moz-range-thumb{width:18px;height:18px;background:white;border:none;border-radius:50%}
-@media(max-width:740px){
- #easyHeader #easyChoose span,#easyHeader #fullEditor svg{display:none}
- #easyHeader b{display:inline}
- #easyHeader #easyChoose{gap:4px}
- #easyHeader #easyChoose img{width:29px}
- #easyHeader button{gap:4px}
+#quickView[hidden],
+#quickView [hidden],
+#quickBack[hidden] {
+    display: none !important;
 }
-@media(max-width:405px){
- #easyHeader #savePhoto svg{display:none}
+#quickView svg:not(.mark),
+#easyPicker svg {
+    width: 18px;
+    height: 18px;
+    flex: none;
 }
-@media(max-width:375px){
- #easyHeader #easyUpload svg,#easyHeader #easyChoose img{display:none}
+#quickView button,
+#easyPicker button {
+    min-height: 38px;
+    touch-action: manipulation;
+    border-radius: 10px;
+    gap: 7px;
+    font-weight: 500;
 }
-@media(min-width:961px) and (max-height:800px){
- #easyPanel>section{padding-block:12px}
- #easyPanel .easyHeading{margin-bottom:9px}
- #styleCards canvas{height:64px}
- #easyPanel .easyRange input[type=range]{height:31px}
+#quickView :is(button, input):focus-visible,
+#easyPicker button:focus-visible {
+    outline: 2px solid var(--warm, #ff9c52);
+    outline-offset: 2px;
 }
-#goalRow{display:flex;align-items:center;padding:10px 22px 0;gap:6px}
-#goalRow button{min-height:40px;background:#242426;padding:0 12px}
-#goalRow #quickFix{background:#34261c;color:#ffb276}
-#goalRow #playGoal[aria-pressed=true] svg{display:none}
-#goalRow #playGoal[aria-pressed=true]:before{content:"Ⅱ";font-weight:700}
-#goalRow button:hover{background:#38383d}
-#goalRow+#easyPhoto{margin-top:10px}
-#fixes,#movieProgress{background:#1b1b1e;border:1px solid #ffffff20;width:min(380px,95vw);max-height:90dvh;overflow:auto;color:white;padding:15px;border-radius:18px}
-#fixes::backdrop,#movieProgress::backdrop{background:#0009}
-#fixes .easyHeading{margin:0 0 8px 8px}
-#fixes button[data-fix]{width:100%;gap:15px;padding:12px 14px;background:#262629;border-radius:12px;justify-content:flex-start;text-align:left;margin-top:5px;white-space:normal}
-#fixes button[data-fix] svg{color:#ff9b50;width:20px;height:20px;flex:none}
-#fixes button[data-fix]:hover{background:#39393c}
-#fixes button[data-fix] strong{font-size:14px;display:block}
-#fixes button[data-fix] small{display:block;color:#c0c0c6;margin-top:2px}
-#movieProgress{padding:24px}
-#movieProgress progress{width:100%;accent-color:#ff8d30;margin:16px 0}
-#movieProgress button{background:#343437;padding:10px}
-#movieProgress span{color:#bebec5}
-@media(max-width:960px){
- #goalRow{padding:4px 10px 0;gap:3px}
- #quickView #goalRow button{font-size:13px;padding:0 9px}
- #quickView #goalRow #chooseGoal svg:first-child{display:none}
- #goalRow+#easyPhoto{margin-top:5px}
+#easyLogo,
+#easyHeader,
+#easyBar,
+.easyHeading,
+#paperColors,
+#easyAngles,
+.easyChoice,
+#easyShadow {
+    display: flex;
+    align-items: center;
 }
-@media(max-width:390px),(orientation:landscape) and (max-height:530px) and (max-width:720px){
- #goalRow{padding:3px 6px 0}
- #quickView #goalRow button{font-size:12px;gap:4px;padding:0 7px}
- #goalRow:has(#playGoal:not([hidden])) #quickFix svg,#goalRow #playGoal svg{display:none}
+#easyHeader {
+    grid-column: 1/-1;
+    padding: 0 20px 0 24px;
+    gap: 12px;
+    background: #141416;
+    border-bottom: 1px solid var(--edge);
 }
-@media(max-width:345px){#quickView #goalRow button{padding:0 5px}}
-@media(orientation:landscape) and (max-height:530px){
- #quickView #goalRow button{min-height:33px}
+#easyLogo {
+    gap: 10px;
+    font-size: 18px;
+    font-weight: 630;
+    letter-spacing: -0.045em;
+    margin-right: 14px;
+}
+#easyHeader #easyChoose {
+    background: #27272a;
+    padding: 4px 10px 4px 5px;
+    min-width: 0;
+}
+#easyChoose img {
+    height: 30px;
+    width: 36px;
+    object-fit: cover;
+    border-radius: 7px;
+}
+#easyChoose span,
+#easySubjects span {
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    max-width: 160px;
+}
+#easyHeader #savePhoto,
+#easyPicker #easyFile {
+    background: #ff892e;
+    color: #1a100a;
+    font-weight: 650;
+    padding-inline: 17px;
+}
+#easyHeader #savePhoto:hover,
+#easyPicker #easyFile:hover {
+    background: #ffa764;
+}
+#easyStage {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
+    background: #0f0f11;
+}
+#easyPhoto {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+    position: relative;
+    margin: 24px 24px 0;
+}
+#easyPhoto #gate {
+    background: transparent;
+    overflow: visible;
+    border: none;
+}
+#easyPhoto #beauty {
+    border-radius: 12px;
+    box-shadow: 0 10px 36px #0005;
+}
+#easyBar {
+    height: 72px;
+    gap: 6px;
+    padding: 0 24px;
+    flex: none;
+}
+#easyBar button {
+    background: #222225;
+    min-width: 40px;
+    padding: 0 12px;
+}
+#easyBar button:is(:hover, [aria-pressed='true']) {
+    background: #343437;
+    color: var(--warm);
+}
+#easyBar button:disabled {
+    cursor: default;
+    opacity: 0.4;
+}
+#easyHint {
+    margin-left: 12px;
+    font-size: 13px;
+    color: #a6a6ad;
+}
+#easyPanel {
+    min-height: 0;
+    overflow-y: auto;
+    background: #1a1a1d;
+    padding: 0 22px 12px;
+    border-left: 1px solid var(--edge);
+    scrollbar-width: thin;
+    scrollbar-color: #4d4e52 transparent;
+}
+#easyPanel > section {
+    padding: 17px 0 18px;
+    border-bottom: 1px solid var(--edge);
+}
+#easyPanel > section:last-child {
+    border: none;
+}
+.easyHeading {
+    justify-content: space-between;
+    gap: 6px;
+    min-height: 22px;
+    margin: 0 0 13px;
+    color: #fff;
+}
+.easyHeading h2 {
+    font-size: 16px;
+    letter-spacing: -0.02em;
+}
+.easyHeading > span {
+    color: #b3b3bc;
+    font-size: 12px;
+}
+#quickView .easyHeading button {
+    min-height: 32px;
+    color: #babac1;
+    margin: -5px 0;
+}
+#quickView .easyHeading button svg {
+    width: 15px;
+    height: 15px;
+}
+#easyTabs {
+    display: none;
+}
+#styleCards {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 13px 10px;
+}
+#styleCards button,
+#easySubjects button {
+    position: relative;
+    min-width: 0;
+    flex-direction: column;
+    overflow: visible;
+    color: #dadade;
+    padding: 0;
+    font-size: 12px;
+}
+#styleCards button:hover,
+#easySubjects button:hover {
+    background: none;
+    color: #fff;
+}
+#styleCards canvas,
+#easySubjects img {
+    width: 100%;
+    height: clamp(68px, 10dvh, 116px);
+    border-radius: 9px;
+    object-fit: cover;
+}
+#styleCards button[aria-pressed='true'] canvas,
+#easySubjects button[aria-pressed='true'] img {
+    outline: 2px solid #ff8932;
+    outline-offset: 2px;
+}
+#styleCards button[aria-pressed='true'] span,
+#easySubjects button[aria-pressed='true'] span {
+    color: #ffa064;
+}
+#styleCards button[aria-pressed='true']:after {
+    content: '✓';
+    background: #ff953f;
+    color: #1c1005;
+    position: absolute;
+    right: 5px;
+    top: 5px;
+    border-radius: 50%;
+    width: 17px;
+    height: 17px;
+    line-height: 17px;
+    font-weight: 700;
+}
+.easyChoice,
+#easyAngles {
+    gap: 6px;
+}
+.easyChoice button,
+#easyAngles button {
+    flex: 1;
+    flex-direction: column;
+    border: 1px solid #ffffff0d;
+    font-size: 12px;
+    min-width: 0;
+    background: #27272b;
+    color: #dadade;
+    padding: 9px 1px;
+}
+.easyChoice button i {
+    display: block;
+    height: 16px;
+    border: 1.6px solid currentColor;
+    border-radius: 3px;
+}
+.easyChoice button[aria-pressed='true'],
+#easyAngles button:hover {
+    border-color: #f58a3d;
+    background: #402a1c;
+    color: #ffac6c;
+}
+#easyAngles {
+    margin-top: 8px;
+}
+#quickView #easyAngles button {
+    min-height: 34px;
+    padding: 5px 0;
+}
+.easyRange {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    color: #e2e2e6;
+}
+.easyRange span {
+    width: 85px;
+}
+.easyRange input[type='range'] {
+    height: 36px;
+    flex: 1;
+    min-width: 0;
+    background: linear-gradient(90deg, #55545b, #ddd) center/100% 3px no-repeat;
+    margin: 0 7px;
+}
+#easyDirection[type='range'] {
+    background: linear-gradient(90deg, #55545b, #ddd, #55545b) center/100% 3px no-repeat;
+}
+.easyRange input[type='range']::-webkit-slider-thumb {
+    width: 18px;
+    height: 18px;
+    background: white;
+    border-radius: 50%;
+    box-shadow: 0 1px 6px #0005;
+}
+#paperColors {
+    gap: 10px;
+    justify-content: space-between;
+}
+#paperColors button,
+#paperColors label {
+    position: relative;
+    background: var(--chip, #2c2c30);
+    border: 1px solid #ffffff25;
+    flex: 1;
+    min-height: 0;
+    max-width: 42px;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+}
+#paperColors input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    width: 100%;
+    height: 100%;
+    cursor: pointer;
+}
+#paperColors button[aria-pressed='true'],
+#paperColors label:focus-within {
+    outline: 2px solid #ffa256;
+    outline-offset: 3px;
+}
+#easyShadow {
+    gap: 7px;
+    margin-top: 12px;
+    min-height: 30px;
+    cursor: pointer;
+    color: #ddd;
+    font-size: 13px;
+}
+#easyShadow input {
+    width: 16px;
+    height: 16px;
+    accent-color: #ff923d;
+    margin: 0;
+}
+#easyPicker {
+    width: min(440px, 94vw);
+    max-height: 88dvh;
+    padding: 20px 22px 26px;
+    background: #1b1b1d;
+    border: 1px solid #39393c;
+    border-radius: 20px;
+    overflow: auto;
+}
+#easyPicker::backdrop {
+    background: #000a;
+}
+#easyPicker h2 {
+    font-size: 20px;
+}
+#easyPicker #easyFile {
+    min-height: 46px;
+    width: 100%;
+}
+#easyPicker p {
+    line-height: 1.45;
+    color: #bebec4;
+    margin: 12px 0 20px;
+}
+#easySubjects {
+    margin-top: 14px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px 12px;
+}
+#easySubjects span {
+    max-width: 100%;
+}
+#quickView[inert] {
+    cursor: progress;
+    opacity: 0.78;
+}
+@media (max-width: 960px) {
+    #easyHint,
+    #easyLogo {
+        display: none;
+    }
+    #easyHeader {
+        gap: 6px;
+        padding: 0 10px;
+    }
+    #easyPhoto {
+        margin: 14px 14px 0;
+    }
+    #easyBar {
+        padding: 0 14px;
+        height: 58px;
+    }
+    #easyPanel {
+        padding-inline: 14px;
+    }
+}
+@media (max-width: 740px) {
+    #easyHeader #easyUpload span,
+    #easyHeader #fullEditor span {
+        display: none;
+    }
+    #easyHeader #savePhoto {
+        padding: 0 11px;
+    }
+    #easyHeader #easyChoose {
+        max-width: 43%;
+    }
+    #easyHeader button {
+        min-height: 40px;
+        padding: 6px;
+        min-width: 36px;
+    }
+    #quickView {
+        font-size: 13px;
+    }
+}
+@media (max-width: 740px) and (orientation: portrait), (max-width: 530px) {
+    #quickView {
+        grid-template: 56px minmax(0, 1fr) auto/minmax(0, 1fr);
+    }
+    #easyPanel {
+        padding: 0;
+        display: flex;
+        flex-direction: column-reverse;
+        border: 0;
+        border-radius: 16px 16px 0 0;
+        overflow: hidden;
+    }
+    #easyPanel > section {
+        padding: 10px 14px;
+        height: 133px;
+        border: 0;
+    }
+    #easyPanel .easyHeading {
+        display: none;
+    }
+    #styleCards {
+        display: flex;
+        overflow: auto;
+        scrollbar-width: none;
+        scroll-snap-type: x proximity;
+        gap: 12px;
+        padding: 5px 15px;
+        margin: 0 -14px;
+    }
+    #styleCards button {
+        width: 92px;
+        flex: none;
+        scroll-snap-align: center;
+    }
+    #styleCards button canvas {
+        height: 84px;
+    }
+    #easyTabs {
+        display: flex;
+        border-top: 1px solid var(--edge);
+        padding: 4px 6px;
+        background: #151517;
+    }
+    #easyTabs button {
+        flex: 1;
+        padding: 6px 1px;
+        min-width: 0;
+        flex-direction: column;
+        font-size: 12px;
+        color: #bdbdc4;
+    }
+    #easyTabs button[aria-pressed='true'] {
+        color: var(--warm);
+    }
+    #quickView #easyTabs button svg {
+        width: 20px;
+        height: 20px;
+    }
+    #easyPhoto {
+        margin: 6px 8px 0;
+    }
+    #easyBar {
+        padding: 0 9px;
+        height: 52px;
+    }
+    #easyPanel :is(#light, #paper) .easyHeading {
+        display: flex;
+        margin-bottom: 6px;
+    }
+    #easyPanel :is(#light, #paper) h2 {
+        font-size: 14px;
+    }
+    #easyPanel .easyRange input[type='range'] {
+        height: 41px;
+    }
+    #easyShadow {
+        margin-top: 8px;
+    }
+    #easyPanel #crop {
+        padding-block: 14px;
+    }
+    #quickView #easyAngles button {
+        min-height: 40px;
+    }
+    #easyChoose span {
+        max-width: 29vw;
+    }
+    #easyHeader {
+        gap: 3px;
+        padding: 0 7px;
+    }
+}
+@media (orientation: landscape) and (max-height: 530px) and (min-width: 531px) {
+    #quickView {
+        grid-template: 48px minmax(0, 1fr) / minmax(0, 1fr) clamp(230px, 38vw, 300px);
+    }
+    #easyPanel {
+        padding-inline: 10px;
+    }
+    #easyPanel > section {
+        padding-block: 12px;
+    }
+    #easyPanel .easyHeading {
+        margin-bottom: 9px;
+    }
+    #easyPanel #styleCards {
+        gap: 10px 6px;
+    }
+    #easyPanel #styleCards span {
+        font-size: 11px;
+    }
+    #easyPanel #styleCards canvas {
+        height: 58px;
+    }
+    #easyPhoto {
+        margin: 4px 5px 0;
+    }
+    #easyBar {
+        padding: 0 5px;
+        height: 46px;
+        gap: 3px;
+    }
+    #easyBar button {
+        padding: 0 8px;
+    }
+    #paperColors {
+        gap: 5px;
+    }
+    #quickView #easyAngles button {
+        font-size: 11px;
+    }
+}
+@media (max-width: 355px) {
+    #easyHeader #easyChoose img {
+        display: none;
+    }
+    #easyHeader #savePhoto svg {
+        display: none;
+    }
+    #easyHeader #easyChoose {
+        padding: 6px 9px;
+    }
+}
+#easyHeader b {
+    display: none;
+    font: inherit;
+}
+#easyHeader #easyChoose {
+    gap: 8px;
+}
+#quickView .easyRange input[type='range'] {
+    appearance: none;
+}
+#quickView .easyRange input[type='range']::-webkit-slider-thumb {
+    appearance: none;
+}
+#quickView .easyRange input[type='range']::-moz-range-thumb {
+    width: 18px;
+    height: 18px;
+    background: white;
+    border: none;
+    border-radius: 50%;
+}
+@media (max-width: 740px) {
+    #easyHeader #easyChoose span,
+    #easyHeader #fullEditor svg {
+        display: none;
+    }
+    #easyHeader b {
+        display: inline;
+    }
+    #easyHeader #easyChoose {
+        gap: 4px;
+    }
+    #easyHeader #easyChoose img {
+        width: 29px;
+    }
+    #easyHeader button {
+        gap: 4px;
+    }
+}
+@media (max-width: 405px) {
+    #easyHeader #savePhoto svg {
+        display: none;
+    }
+}
+@media (max-width: 375px) {
+    #easyHeader #easyUpload svg,
+    #easyHeader #easyChoose img {
+        display: none;
+    }
+}
+@media (min-width: 961px) and (max-height: 800px) {
+    #easyPanel > section {
+        padding-block: 12px;
+    }
+    #easyPanel .easyHeading {
+        margin-bottom: 9px;
+    }
+    #styleCards canvas {
+        height: 64px;
+    }
+    #easyPanel .easyRange input[type='range'] {
+        height: 31px;
+    }
+}
+#goalRow {
+    display: flex;
+    align-items: center;
+    padding: 10px 22px 0;
+    gap: 6px;
+}
+#goalRow button {
+    min-height: 40px;
+    background: #242426;
+    padding: 0 12px;
+}
+#goalRow #quickFix {
+    background: #34261c;
+    color: #ffb276;
+}
+#goalRow #playGoal[aria-pressed='true'] svg {
+    display: none;
+}
+#goalRow #playGoal[aria-pressed='true']:before {
+    content: 'Ⅱ';
+    font-weight: 700;
+}
+#goalRow button:hover {
+    background: #38383d;
+}
+#goalRow + #easyPhoto {
+    margin-top: 10px;
+}
+#fixes,
+#movieProgress {
+    background: #1b1b1e;
+    border: 1px solid #ffffff20;
+    width: min(380px, 95vw);
+    max-height: 90dvh;
+    overflow: auto;
+    color: white;
+    padding: 15px;
+    border-radius: 18px;
+}
+#fixes::backdrop,
+#movieProgress::backdrop {
+    background: #0009;
+}
+#fixes .easyHeading {
+    margin: 0 0 8px 8px;
+}
+#fixes button[data-fix] {
+    width: 100%;
+    gap: 15px;
+    padding: 12px 14px;
+    background: #262629;
+    border-radius: 12px;
+    justify-content: flex-start;
+    text-align: left;
+    margin-top: 5px;
+    white-space: normal;
+}
+#fixes button[data-fix] svg {
+    color: #ff9b50;
+    width: 20px;
+    height: 20px;
+    flex: none;
+}
+#fixes button[data-fix]:hover {
+    background: #39393c;
+}
+#fixes button[data-fix] strong {
+    font-size: 14px;
+    display: block;
+}
+#fixes button[data-fix] small {
+    display: block;
+    color: #c0c0c6;
+    margin-top: 2px;
+}
+#movieProgress {
+    padding: 24px;
+}
+#movieProgress progress {
+    width: 100%;
+    accent-color: #ff8d30;
+    margin: 16px 0;
+}
+#movieProgress button {
+    background: #343437;
+    padding: 10px;
+}
+#movieProgress span {
+    color: #bebec5;
+}
+@media (max-width: 960px) {
+    #goalRow {
+        padding: 4px 10px 0;
+        gap: 3px;
+    }
+    #quickView #goalRow button {
+        font-size: 13px;
+        padding: 0 9px;
+    }
+    #quickView #goalRow #chooseGoal svg:first-child {
+        display: none;
+    }
+    #goalRow + #easyPhoto {
+        margin-top: 5px;
+    }
+}
+@media (max-width: 390px), (orientation: landscape) and (max-height: 530px) and (max-width: 720px) {
+    #goalRow {
+        padding: 3px 6px 0;
+    }
+    #quickView #goalRow button {
+        font-size: 12px;
+        gap: 4px;
+        padding: 0 7px;
+    }
+    #goalRow:has(#playGoal:not([hidden])) #quickFix svg,
+    #goalRow #playGoal svg {
+        display: none;
+    }
+}
+@media (max-width: 345px) {
+    #quickView #goalRow button {
+        padding: 0 5px;
+    }
+}
+@media (orientation: landscape) and (max-height: 530px) {
+    #quickView #goalRow button {
+        min-height: 33px;
+    }
 }

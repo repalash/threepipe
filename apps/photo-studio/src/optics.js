@@ -1,24 +1,31 @@
-import {readMaterials,surfaceControls,tileShader,swatches} from './materials.js'
+import {readMaterials, surfaceControls, tileShader, swatches} from './materials.js'
 import {causticPass} from './crystal.js'
-import {opticsFrame,mask,lightingGLSL} from './profiles.js'
+import {opticsFrame, mask, lightingGLSL} from './profiles.js'
 import * as T from 'threepipe'
 import {environmentFile} from './catalog'
 import {ASSETS} from './assets.js'
 import {RectAreaLightUniformsLib} from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js'
 import {EXRExporter} from 'three/examples/jsm/exporters/EXRExporter.js'
 
-const v=(...a)=>new T.Vector3(...a),U=value=>({value}),rad=Math.PI/180
-export const MAX=8
-export function pose(l,d,center){
-    const a=l.angle*rad, b=l.elevation*rad
-    const pos=v(Math.sin(a)*Math.cos(b),Math.sin(b),Math.cos(a)*Math.cos(b)).multiplyScalar(l.dist*d).add(center)
-    pos.y=Math.max(pos.y,d*.03)
-    const aim=l.aim?v(...l.aim).multiplyScalar(d):center
-    return {pos,aim}
+const v = (...a) => new T.Vector3(...a),
+    U = value => ({value}),
+    rad = Math.PI / 180
+export const MAX = 8
+export function pose(l, d, center) {
+    const a = l.angle * rad,
+        b = l.elevation * rad
+    const pos = v(Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b))
+        .multiplyScalar(l.dist * d)
+        .add(center)
+    pos.y = Math.max(pos.y, d * 0.03)
+    const aim = l.aim ? v(...l.aim).multiplyScalar(d) : center
+    return {pos, aim}
 }
 // Meter-based geometry. A depth map along each source axis gives the contact point
 // and a distance-dependent estimate of penumbra width. A separate view looks up.
-const shadows=lightingGLSL+`
+const shadows =
+    lightingGLSL +
+    `
 uniform sampler2D shadowAtlas;
 uniform mat4 projectionLight[8];
 uniform vec2 halfSize[8];
@@ -76,7 +83,9 @@ float sampleLight(int i,vec3 world){
     if(dot(activeFlux[i],activeFlux[i])<1e-10)return 0.;
     return testShadow(vec2(float(i%4),float(i/4)),pos,halfSize[i]);
 }`
-const sweep=tileShader+`
+const sweep =
+    tileShader +
+    `
 varying vec2 uv0;
 uniform mat4 eye,unprojectRay;
 uniform vec3 paper,focus;
@@ -165,95 +174,158 @@ void main(){
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
 }`
-async function readMap(id){
-    const file=id.startsWith('catalog:')?await environmentFile(id.slice(8)):{url:ASSETS+'environments/'+id+'.exr',ext:'exr'}
-    const res=await fetch(file.url)
-    if(!res.ok)throw Error('Could not load this environment')
-    return new (file.ext==='hdr'?T.RGBELoader:T.EXRLoader)().setDataType(T.FloatType).parse(await res.arrayBuffer())
+async function readMap(id) {
+    const file = id.startsWith('catalog:') ? await environmentFile(id.slice(8)) : {url: ASSETS + 'environments/' + id + '.exr', ext: 'exr'}
+    const res = await fetch(file.url)
+    if (!res.ok) throw Error('Could not load this environment')
+    return new (file.ext === 'hdr' ? T.RGBELoader : T.EXRLoader)().setDataType(T.FloatType).parse(await res.arrayBuffer())
 }
-export async function createOptics(canvas){
-    const mapsReady=readMaterials()
+export async function createOptics(canvas) {
+    const mapsReady = readMaterials()
     RectAreaLightUniformsLib.init()
-    const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,preserveDrawingBuffer:true})
-    renderer.toneMapping=T.ACESFilmicToneMapping
-    renderer.outputColorSpace=T.SRGBColorSpace
-    const scene=new T.Scene(),camera=new T.PerspectiveCamera(),root=new T.Group()
+    const renderer = new T.WebGLRenderer({canvas, antialias: true, alpha: false, preserveDrawingBuffer: true})
+    renderer.toneMapping = T.ACESFilmicToneMapping
+    renderer.outputColorSpace = T.SRGBColorSpace
+    const scene = new T.Scene(),
+        camera = new T.PerspectiveCamera(),
+        root = new T.Group()
     scene.add(root)
-    const shadowMat=new T.MeshBasicMaterial({side:T.DoubleSide,colorWrite:false})
-    const footprint=new T.WebGLRenderTarget(512,512,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
-    const u={opticalFrame:U([]),projector:U([]),returnLight:U(v()),eye:U(camera.matrixWorld),unprojectRay:U(camera.projectionMatrixInverse),span:U(1),ambient:U(1),shadowsOn:U(true),quickPass:U(false),paper:U(new T.Color()),bgCenter:U(new T.Vector2()),footprint:U(footprint.texture),projectionLight:U([]),halfSize:U([]),activeFlux:U([])}
-    const caustics=causticPass(renderer)
-    const mirror=new T.PerspectiveCamera(),flip=new T.Matrix4().makeScale(1,-1,1)
-    const reflected=new T.WebGLRenderTarget(640,640,{type:renderer.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
-    Object.assign(u,{beam:U(0),tilt:U(.4),sheen:U(.16),glassFloor:U(0),caustics:U(caustics.texture),reflectionMap:U(reflected.texture)})
-    const heightMat=new T.ShaderMaterial({uniforms:{span:u.span},side:T.DoubleSide,
-    vertexShader:'varying float h;uniform float span;void main(){vec4 p=modelMatrix*vec4(position,1.);h=p.y/span;gl_Position=projectionMatrix*viewMatrix*p;}',
-    fragmentShader:'varying float h;void main(){gl_FragColor=vec4(exp(-h*36.),exp(-h*8.),exp(-h*1.55),1.);}'})
-    const down=new T.OrthographicCamera()
+    const shadowMat = new T.MeshBasicMaterial({side: T.DoubleSide, colorWrite: false})
+    const footprint = new T.WebGLRenderTarget(512, 512, {generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter})
+    const u = {
+        opticalFrame: U([]),
+        projector: U([]),
+        returnLight: U(v()),
+        eye: U(camera.matrixWorld),
+        unprojectRay: U(camera.projectionMatrixInverse),
+        span: U(1),
+        ambient: U(1),
+        shadowsOn: U(true),
+        quickPass: U(false),
+        paper: U(new T.Color()),
+        bgCenter: U(new T.Vector2()),
+        footprint: U(footprint.texture),
+        projectionLight: U([]),
+        halfSize: U([]),
+        activeFlux: U([]),
+    }
+    const caustics = causticPass(renderer)
+    const mirror = new T.PerspectiveCamera(),
+        flip = new T.Matrix4().makeScale(1, -1, 1)
+    const reflected = new T.WebGLRenderTarget(640, 640, {
+        type: renderer.extensions.has('EXT_color_buffer_float') ? T.HalfFloatType : T.UnsignedByteType,
+        generateMipmaps: true,
+        minFilter: T.LinearMipmapLinearFilter,
+    })
+    Object.assign(u, {
+        beam: U(0),
+        tilt: U(0.4),
+        sheen: U(0.16),
+        glassFloor: U(0),
+        caustics: U(caustics.texture),
+        reflectionMap: U(reflected.texture),
+    })
+    const heightMat = new T.ShaderMaterial({
+        uniforms: {span: u.span},
+        side: T.DoubleSide,
+        vertexShader:
+            'varying float h;uniform float span;void main(){vec4 p=modelMatrix*vec4(position,1.);h=p.y/span;gl_Position=projectionMatrix*viewMatrix*p;}',
+        fragmentShader: 'varying float h;void main(){gl_FragColor=vec4(exp(-h*36.),exp(-h*8.),exp(-h*1.55),1.);}',
+    })
+    const down = new T.OrthographicCamera()
     // One depth sampler for all eight emitters keeps textured models within
     // WebGL2 texture limits. Preserve untouched tiles between light edits.
-    const tile=renderer.capabilities.maxTextureSize<3072?512:768
-    const atlas=new T.WebGLRenderTarget(4*tile,2*tile)
-    atlas.depthTexture=new T.DepthTexture(4*tile,2*tile,T.UnsignedIntType)
-    atlas.scissorTest=true
-    u.shadowAtlas=U(atlas.depthTexture)
-    const entries=Array.from({length:MAX},(_,i)=>{
+    const tile = renderer.capabilities.maxTextureSize < 3072 ? 512 : 768
+    const atlas = new T.WebGLRenderTarget(4 * tile, 2 * tile)
+    atlas.depthTexture = new T.DepthTexture(4 * tile, 2 * tile, T.UnsignedIntType)
+    atlas.scissorTest = true
+    u.shadowAtlas = U(atlas.depthTexture)
+    const entries = Array.from({length: MAX}, (_, i) => {
         u.opticalFrame.value.push(new T.Matrix4())
-        u.projector.value.push(new T.Vector4(0,1,0,0))
+        u.projector.value.push(new T.Vector4(0, 1, 0, 0))
         u.projectionLight.value.push(new T.Matrix4())
         u.halfSize.value.push(new T.Vector2())
         u.activeFlux.value.push(v())
-        const light=new T.RectAreaLight2()
+        const light = new T.RectAreaLight2()
         scene.add(light)
-        return {light,cam:new T.OrthographicCamera(),hash:''}
+        return {light, cam: new T.OrthographicCamera(), hash: ''}
     })
-    const stock=surfaceControls()
-    Object.assign(u,stock.uniforms)
-    const sky=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:u,depthWrite:false,depthTest:false,
-        vertexShader:'varying vec2 uv0;void main(){uv0=uv;gl_Position=vec4(position.xy,.99999,1.);}',
-        fragmentShader:shadows+sweep}))
-    sky.frustumCulled=false;sky.renderOrder=-1000;scene.add(sky)
-    const environments={}
-    async function readEnvironment(id){
-    const raw=await readMap(id)
-    const data=raw.data
-    prepareRoom(data,raw.width,raw.height,id)
-    const tex=new T.DataTexture(data,raw.width,raw.height,T.RGBAFormat,T.FloatType)
-    tex.mapping=T.EquirectangularReflectionMapping;tex.needsUpdate=true
-    const pm=new T.PMREMGenerator(renderer)
-    const env=pm.fromEquirectangular(tex)
-    tex.dispose();pm.dispose()
-    environments[id]={env,raw,data}
+    const stock = surfaceControls()
+    Object.assign(u, stock.uniforms)
+    const sky = new T.Mesh(
+        new T.PlaneGeometry(2, 2),
+        new T.ShaderMaterial({
+            uniforms: u,
+            depthWrite: false,
+            depthTest: false,
+            vertexShader: 'varying vec2 uv0;void main(){uv0=uv;gl_Position=vec4(position.xy,.99999,1.);}',
+            fragmentShader: shadows + sweep,
+        })
+    )
+    sky.frustumCulled = false
+    sky.renderOrder = -1000
+    scene.add(sky)
+    const environments = {}
+    async function readEnvironment(id) {
+        const raw = await readMap(id)
+        const data = raw.data
+        prepareRoom(data, raw.width, raw.height, id)
+        const tex = new T.DataTexture(data, raw.width, raw.height, T.RGBAFormat, T.FloatType)
+        tex.mapping = T.EquirectangularReflectionMapping
+        tex.needsUpdate = true
+        const pm = new T.PMREMGenerator(renderer)
+        const env = pm.fromEquirectangular(tex)
+        tex.dispose()
+        pm.dispose()
+        environments[id] = {env, raw, data}
     }
     await readEnvironment('studio')
     // One request for a room, however many ask for it at once; a failed one can be asked for again
-    const reading={}
-    const loadRoom=id=>environments[id]?Promise.resolve():reading[id]??=readEnvironment(id).finally(()=>delete reading[id])
-    let {env,raw,data}=environments.studio
-    scene.environment=env.texture
-    const lightChunk=T.ShaderChunk.lights_fragment_begin.replace('rectAreaLight = rectAreaLights[ i ];',
-        'rectAreaLight = rectAreaLights[ i ]; rectAreaLight.color *= sampleLight( UNROLLED_LOOP_INDEX, shadowWorld ) * beamAt( UNROLLED_LOOP_INDEX, shadowWorld );').replace(/RE_Direct_RectArea\([^;]+;/,match=>'if(dot(rectAreaLight.color,rectAreaLight.color)>0.){'+match+'}')
-    const patched=new WeakSet()
-    const covers=[]
-    let bottle=null
-    function prepare(group){
-        bottle=null;covers.length=0
-        group.traverse(m=>{
-            if(!m.isMesh)return
-            if(m.visible&&m.userData.clearCover)covers.push(m)
-            for(const mat of [].concat(m.material)){
-                if(mat?.bodyField)bottle=m
-                if(!mat?.isMeshStandardMaterial||patched.has(mat))continue
+    const reading = {}
+    const loadRoom = id => (environments[id] ? Promise.resolve() : (reading[id] ??= readEnvironment(id).finally(() => delete reading[id])))
+    let {env, raw, data} = environments.studio
+    scene.environment = env.texture
+    const lightChunk = T.ShaderChunk.lights_fragment_begin
+        .replace(
+            'rectAreaLight = rectAreaLights[ i ];',
+            'rectAreaLight = rectAreaLights[ i ]; rectAreaLight.color *= sampleLight( UNROLLED_LOOP_INDEX, shadowWorld ) * beamAt( UNROLLED_LOOP_INDEX, shadowWorld );'
+        )
+        .replace(/RE_Direct_RectArea\([^;]+;/, match => 'if(dot(rectAreaLight.color,rectAreaLight.color)>0.){' + match + '}')
+    const patched = new WeakSet()
+    const covers = []
+    let bottle = null
+    function prepare(group) {
+        bottle = null
+        covers.length = 0
+        group.traverse(m => {
+            if (!m.isMesh) return
+            if (m.visible && m.userData.clearCover) covers.push(m)
+            for (const mat of [].concat(m.material)) {
+                if (mat?.bodyField) bottle = m
+                if (!mat?.isMeshStandardMaterial || patched.has(mat)) continue
                 patched.add(mat)
-                const old=mat.onBeforeCompile,key=mat.customProgramCacheKey()
-                mat.customProgramCacheKey=()=>key+'-studioPCSS'
-                mat.onBeforeCompile=function(s,r){
-                    old.call(this,s,r);Object.assign(s.uniforms,u)
-                    s.vertexShader='varying vec3 shadowWorld;uniform float span;\n'+s.vertexShader.replace('#include <project_vertex>',`
+                const old = mat.onBeforeCompile,
+                    key = mat.customProgramCacheKey()
+                mat.customProgramCacheKey = () => key + '-studioPCSS'
+                mat.onBeforeCompile = function (s, r) {
+                    old.call(this, s, r)
+                    Object.assign(s.uniforms, u)
+                    s.vertexShader =
+                        'varying vec3 shadowWorld;uniform float span;\n' +
+                        s.vertexShader.replace(
+                            '#include <project_vertex>',
+                            `
                         #include <project_vertex>
                         shadowWorld=(modelMatrix*vec4(transformed,1.)).xyz+normalize(mat3(modelMatrix)*normal)*span*.0019;
-                    `)
-                    s.fragmentShader='#define SURFACE\nuniform float span;varying vec3 shadowWorld;\n'+shadows+'\n'+s.fragmentShader.replace('#include <lights_fragment_begin>',lightChunk).replace('#include <lights_fragment_end>',`
+                    `
+                        )
+                    s.fragmentShader =
+                        '#define SURFACE\nuniform float span;varying vec3 shadowWorld;\n' +
+                        shadows +
+                        '\n' +
+                        s.fragmentShader.replace('#include <lights_fragment_begin>', lightChunk).replace(
+                            '#include <lights_fragment_end>',
+                            `
                         #if defined( RE_IndirectDiffuse )
                             // A diffuse hemispherical return with the floor's tint and near-field falloff.
                             float facingDown=inverseTransformDirection(geometryNormal,viewMatrix).y;
@@ -263,139 +335,205 @@ export async function createOptics(canvas){
                                radiance+=returnLight*floorWeight*.13;
                             #endif
                         #endif
-                        #include <lights_fragment_end>`)
+                        #include <lights_fragment_end>`
+                        )
                 }
-                mat.needsUpdate=true
+                mat.needsUpdate = true
             }
         })
     }
-    function project(c,pos,aim,radius,d){
-        c.position.copy(pos);c.lookAt(aim);c.updateMatrixWorld()
-        Object.assign(c,{left:-radius,right:radius,bottom:-radius,top:radius,near:.0005*d,far:4.5*d})
+    function project(c, pos, aim, radius, d) {
+        c.position.copy(pos)
+        c.lookAt(aim)
+        c.updateMatrixWorld()
+        Object.assign(c, {left: -radius, right: radius, bottom: -radius, top: radius, near: 0.0005 * d, far: 4.5 * d})
         c.updateProjectionMatrix()
     }
-    function setup(settings,d,center,changed,moving){
-        const {lamps,bg,ambient,exposure,solo,shadow}=settings
-        const room=environments[settings.room]||environments.studio
-        scene.environment=room.env.texture
-        raw=room.raw;data=room.data
-        const id=settings.surface==='auto'||!settings.surface?'paper':settings.surface
-        stock.use(id,(swatches[id]?.[4]||1)/(settings.textureScale||1),settings.textureAmount??.76)
-        u.sheen.value=settings.sheen??.1
-        u.beam.value=settings.beam||0;u.tilt.value=(settings.tilt??22)*.018
-        u.glassFloor.value=bottle?1:0
-        renderer.toneMappingExposure=2**exposure
-        scene.environmentIntensity=solo<0?ambient:.025
-        u.paper.value.set(bg);u.ambient.value=scene.environmentIntensity;u.shadowsOn.value=shadow;u.quickPass.value=!!moving;u.span.value=d
-        const previous=renderer.getRenderTarget()
-        sky.visible=false
+    function setup(settings, d, center, changed, moving) {
+        const {lamps, bg, ambient, exposure, solo, shadow} = settings
+        const room = environments[settings.room] || environments.studio
+        scene.environment = room.env.texture
+        raw = room.raw
+        data = room.data
+        const id = settings.surface === 'auto' || !settings.surface ? 'paper' : settings.surface
+        stock.use(id, (swatches[id]?.[4] || 1) / (settings.textureScale || 1), settings.textureAmount ?? 0.76)
+        u.sheen.value = settings.sheen ?? 0.1
+        u.beam.value = settings.beam || 0
+        u.tilt.value = (settings.tilt ?? 22) * 0.018
+        u.glassFloor.value = bottle ? 1 : 0
+        renderer.toneMappingExposure = 2 ** exposure
+        scene.environmentIntensity = solo < 0 ? ambient : 0.025
+        u.paper.value.set(bg)
+        u.ambient.value = scene.environmentIntensity
+        u.shadowsOn.value = shadow
+        u.quickPass.value = !!moving
+        u.span.value = d
+        const previous = renderer.getRenderTarget()
+        sky.visible = false
         // The depth override is opaque. Exclude the watch crystal and glazing
         // from this pass so the dial and cabin still receive their key light.
-        for(const pane of covers)pane.visible=false
-        if(changed){
-            down.up.set(0,0,1)
-            project(down,v(0,-.01*d,0),v(),d*1.4,d)
-            scene.overrideMaterial=heightMat;renderer.setClearColor(0);renderer.setRenderTarget(footprint);renderer.render(scene,down)
+        for (const pane of covers) pane.visible = false
+        if (changed) {
+            down.up.set(0, 0, 1)
+            project(down, v(0, -0.01 * d, 0), v(), d * 1.4, d)
+            scene.overrideMaterial = heightMat
+            renderer.setClearColor(0)
+            renderer.setRenderTarget(footprint)
+            renderer.render(scene, down)
         }
-        scene.overrideMaterial=shadowMat
-        const bounce=u.returnLight.value.setScalar(0)
-        let sx=0,sy=0,total=.001
-        for(let i=0;i<MAX;i++){
-            const e=entries[i],{light,cam}=e,l=lamps[i]
-            const active=l&&(solo===-1?l.on:solo===i)
-            u.projector.value[i].x=0;u.activeFlux.value[i].setScalar(0);light.intensity=0
-            if(changed)e.hash=''
-            if(!active)continue
-            const {pos,aim}=pose(l,d,center)
-            light.position.copy(pos);light.lookAt(aim);light.rotateZ((l.roll||0)*rad);light.color.set(l.color)
-            const {matrix,params}=opticsFrame(light,l)
+        scene.overrideMaterial = shadowMat
+        const bounce = u.returnLight.value.setScalar(0)
+        let sx = 0,
+            sy = 0,
+            total = 0.001
+        for (let i = 0; i < MAX; i++) {
+            const e = entries[i],
+                {light, cam} = e,
+                l = lamps[i]
+            const active = l && (solo === -1 ? l.on : solo === i)
+            u.projector.value[i].x = 0
+            u.activeFlux.value[i].setScalar(0)
+            light.intensity = 0
+            if (changed) e.hash = ''
+            if (!active) continue
+            const {pos, aim} = pose(l, d, center)
+            light.position.copy(pos)
+            light.lookAt(aim)
+            light.rotateZ((l.roll || 0) * rad)
+            light.color.set(l.color)
+            const {matrix, params} = opticsFrame(light, l)
             u.opticalFrame.value[i].copy(matrix)
             u.projector.value[i].copy(params)
-            e.matrix=matrix;e.params=params
-            light.width=l.w*d;light.height=l.h*d
-            light.intensity=19*2**l.ev
-            const distance=Math.max(.1*d,pos.distanceTo(aim))
-            const flux=Math.min(18,light.intensity*light.width*light.height/(distance**2))
-            u.activeFlux.value[i].set(light.color.r,light.color.g,light.color.b).multiplyScalar(flux)
+            e.matrix = matrix
+            e.params = params
+            light.width = l.w * d
+            light.height = l.h * d
+            light.intensity = 19 * 2 ** l.ev
+            const distance = Math.max(0.1 * d, pos.distanceTo(aim))
+            const flux = Math.min(18, (light.intensity * light.width * light.height) / distance ** 2)
+            u.activeFlux.value[i].set(light.color.r, light.color.g, light.color.b).multiplyScalar(flux)
             // Estimate incident light on 25 patches around the subject.
             // Keep the optical mask in this integration so cutters affect the return.
-            let floorFlux=0
-            const probe=v()
-            for(let x=-2;x<=2;x++)for(let z=-2;z<=2;z++){
-                probe.set(x*.32*d,0,z*.32*d).applyMatrix4(matrix)
-                const distSq=probe.lengthSq()
-                if(probe.z>=0||distSq<1e-12)continue
-                const gate=mask(probe.x/(-probe.z*params.y),probe.y/(-probe.z*params.y),params)
-                floorFlux+=gate*Math.min(18,light.intensity*light.width*light.height*(-probe.z)*Math.max(0,pos.y)/(distSq*distSq))
-            }
-            bounce.addScaledVector(v(light.color.r,light.color.g,light.color.b),floorFlux/25)
-            const local=center.clone().applyMatrix4(matrix)
-            e.transmit=local.z<0?mask(local.x/(-local.z*params.y),local.y/(-local.z*params.y),params):0
-            sx+=pos.x/distance*flux;sy+=pos.y/distance*flux;total+=flux
-            u.halfSize.value[i].set(l.w,l.h).multiplyScalar(.6*d/distance)
-            const hash=pos.toArray().concat(aim.toArray(),l.roll||0).join(',')
-            if(!shadow||e.hash===hash)continue
-            e.hash=hash
-            project(cam,pos.clone().sub(aim).normalize().multiplyScalar(d*2).add(center),center,d*1.45,d)
-            cam.rotateZ((l.roll||0)*rad);cam.updateMatrixWorld()
-            u.projectionLight.value[i].multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
-            atlas.viewport.set((i%4)*tile,Math.floor(i/4)*tile,tile,tile)
+            let floorFlux = 0
+            const probe = v()
+            for (let x = -2; x <= 2; x++)
+                for (let z = -2; z <= 2; z++) {
+                    probe.set(x * 0.32 * d, 0, z * 0.32 * d).applyMatrix4(matrix)
+                    const distSq = probe.lengthSq()
+                    if (probe.z >= 0 || distSq < 1e-12) continue
+                    const gate = mask(probe.x / (-probe.z * params.y), probe.y / (-probe.z * params.y), params)
+                    floorFlux +=
+                        gate *
+                        Math.min(18, (light.intensity * light.width * light.height * -probe.z * Math.max(0, pos.y)) / (distSq * distSq))
+                }
+            bounce.addScaledVector(v(light.color.r, light.color.g, light.color.b), floorFlux / 25)
+            const local = center.clone().applyMatrix4(matrix)
+            e.transmit = local.z < 0 ? mask(local.x / (-local.z * params.y), local.y / (-local.z * params.y), params) : 0
+            sx += (pos.x / distance) * flux
+            sy += (pos.y / distance) * flux
+            total += flux
+            u.halfSize.value[i].set(l.w, l.h).multiplyScalar((0.6 * d) / distance)
+            const hash = pos
+                .toArray()
+                .concat(aim.toArray(), l.roll || 0)
+                .join(',')
+            if (!shadow || e.hash === hash) continue
+            e.hash = hash
+            project(
+                cam,
+                pos
+                    .clone()
+                    .sub(aim)
+                    .normalize()
+                    .multiplyScalar(d * 2)
+                    .add(center),
+                center,
+                d * 1.45,
+                d
+            )
+            cam.rotateZ((l.roll || 0) * rad)
+            cam.updateMatrixWorld()
+            u.projectionLight.value[i].multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)
+            atlas.viewport.set((i % 4) * tile, Math.floor(i / 4) * tile, tile, tile)
             atlas.scissor.copy(atlas.viewport)
-            renderer.setRenderTarget(atlas);renderer.render(scene,cam)
+            renderer.setRenderTarget(atlas)
+            renderer.render(scene, cam)
         }
-        bounce.multiply(v(u.paper.value.r,u.paper.value.g,u.paper.value.b)).multiplyScalar(solo<0?(settings.bounce??0):0)
-        u.bgCenter.value.set(-.30*sx/total,-.25+.21*sy/total)
-        for(const pane of covers)pane.visible=true
-        scene.overrideMaterial=null
-        if(bottle&&shadow)caustics.draw(bottle,entries,d)
-        if(u.sheen.value>.001){
-            const a=camera.aspect
-            const k=Math.min(moving?320:980,Math.max(160,renderer.domElement.height*.86))
-            reflected.setSize(Math.round(a*k),Math.round(k))
+        bounce.multiply(v(u.paper.value.r, u.paper.value.g, u.paper.value.b)).multiplyScalar(solo < 0 ? (settings.bounce ?? 0) : 0)
+        u.bgCenter.value.set((-0.3 * sx) / total, -0.25 + (0.21 * sy) / total)
+        for (const pane of covers) pane.visible = true
+        scene.overrideMaterial = null
+        if (bottle && shadow) caustics.draw(bottle, entries, d)
+        if (u.sheen.value > 0.001) {
+            const a = camera.aspect
+            const k = Math.min(moving ? 320 : 980, Math.max(160, renderer.domElement.height * 0.86))
+            reflected.setSize(Math.round(a * k), Math.round(k))
             mirror.copy(camera)
-            mirror.matrixAutoUpdate=false
+            mirror.matrixAutoUpdate = false
             mirror.matrix.copy(flip).multiply(camera.matrixWorld).multiply(flip)
-            mirror.matrixWorldNeedsUpdate=true
+            mirror.matrixWorldNeedsUpdate = true
             renderer.setRenderTarget(reflected)
-            renderer.setClearColor(0,0);renderer.render(scene,mirror);renderer.setClearColor(0,1)
+            renderer.setClearColor(0, 0)
+            renderer.render(scene, mirror)
+            renderer.setClearColor(0, 1)
         }
-        sky.visible=true;renderer.setRenderTarget(previous)
+        sky.visible = true
+        renderer.setRenderTarget(previous)
     }
-    function exportMap(settings,d,center,w=2048){
+    function exportMap(settings, d, center, w = 2048) {
         // Linear pinhole probe at the subject center. Panels are intersected in
         // fixture-local coordinates. This is the radiance, before display exposure.
-        const h=w/2, pixels=new Float32Array(w*h*4),ray=v(),q=v()
-        const sources=entries.flatMap(({light,transmit})=>light.intensity?[{light,transmit,normal:v(0,0,1).applyQuaternion(light.quaternion),q:light.quaternion.clone().invert(),offset:light.position.clone().sub(center)}]:[])
-        for(let y=0;y<h;y++){
-            const b=((y+.5)/h-.5)*Math.PI,k=Math.cos(b)
-            for(let x=0;x<w;x++){
-                const a=((x+.5)/w-.5)*2*Math.PI
-                ray.set(k*Math.cos(a),Math.sin(b),k*Math.sin(a))
-                const j=4*(x+w*y),idx=4*(Math.floor(x/w*raw.width)+raw.width*Math.floor(y/h*raw.height))
-                for(let c=0;c<3;c++)pixels[j+c]=data[idx+c]*scene.environmentIntensity
-                pixels[j+3]=1
-                let near=Infinity
-                for(const s of sources){
-                    const cos=ray.dot(s.normal)
-                    if(cos<.00001)continue
-                    const t=s.offset.dot(s.normal)/cos
-                    if(t<=0||t>near)continue
+        const h = w / 2,
+            pixels = new Float32Array(w * h * 4),
+            ray = v(),
+            q = v()
+        const sources = entries.flatMap(({light, transmit}) =>
+            light.intensity
+                ? [
+                      {
+                          light,
+                          transmit,
+                          normal: v(0, 0, 1).applyQuaternion(light.quaternion),
+                          q: light.quaternion.clone().invert(),
+                          offset: light.position.clone().sub(center),
+                      },
+                  ]
+                : []
+        )
+        for (let y = 0; y < h; y++) {
+            const b = ((y + 0.5) / h - 0.5) * Math.PI,
+                k = Math.cos(b)
+            for (let x = 0; x < w; x++) {
+                const a = ((x + 0.5) / w - 0.5) * 2 * Math.PI
+                ray.set(k * Math.cos(a), Math.sin(b), k * Math.sin(a))
+                const j = 4 * (x + w * y),
+                    idx = 4 * (Math.floor((x / w) * raw.width) + raw.width * Math.floor((y / h) * raw.height))
+                for (let c = 0; c < 3; c++) pixels[j + c] = data[idx + c] * scene.environmentIntensity
+                pixels[j + 3] = 1
+                let near = Infinity
+                for (const s of sources) {
+                    const cos = ray.dot(s.normal)
+                    if (cos < 0.00001) continue
+                    const t = s.offset.dot(s.normal) / cos
+                    if (t <= 0 || t > near) continue
                     q.copy(ray).multiplyScalar(t).sub(s.offset).applyQuaternion(s.q)
-                    const l=s.light
-                    if(Math.abs(q.x)>l.width*.5||Math.abs(q.y)>l.height*.5)continue
-                    near=t
-                    const energy=l.intensity*s.transmit
-                    pixels[j]=l.color.r*energy;pixels[j+1]=l.color.g*energy;pixels[j+2]=l.color.b*energy
+                    const l = s.light
+                    if (Math.abs(q.x) > l.width * 0.5 || Math.abs(q.y) > l.height * 0.5) continue
+                    near = t
+                    const energy = l.intensity * s.transmit
+                    pixels[j] = l.color.r * energy
+                    pixels[j + 1] = l.color.g * energy
+                    pixels[j + 2] = l.color.b * energy
                 }
             }
         }
-        const dt=new T.DataTexture(pixels,w,h,T.RGBAFormat,T.FloatType)
-        const output=new EXRExporter().parse(dt)
+        const dt = new T.DataTexture(pixels, w, h, T.RGBAFormat, T.FloatType)
+        const output = new EXRExporter().parse(dt)
         dt.dispose()
-        return new Blob([output],{type:'image/x-exr'})
+        return new Blob([output], {type: 'image/x-exr'})
     }
     await mapsReady
-    return {renderer,camera,root,scene,setup,prepare,exportMap,loadRoom,rawRoom:()=>raw,roomData:environments.studio.raw}
+    return {renderer, camera, root, scene, setup, prepare, exportMap, loadRoom, rawRoom: () => raw, roomData: environments.studio.raw}
 }
 
 const cards = [
@@ -406,47 +544,40 @@ const cards = [
     [2.4, 2.1, -3, 0.52, 5, 12.4, [0.7, 0.81, 1]],
     [-3, 0.8, -3, 0.85, 3.2, 6.9, [0.82, 0.9, 1]],
     [0.4, 5, -0.8, 4.5, 1.3, 3.1, [1, 0.99, 0.97]],
-];
+]
 function prepareRoom(data, width, height, id) {
-    const studio = id === 'studio';
+    const studio = id === 'studio'
     const panels = cards.map(([x, y, z, w, h, energy, color]) => {
-        const axis = new T.Vector3(x, y, z);
-        const size = axis.length();
-        axis.normalize();
-        const right = new T.Vector3(0, 1, 0).cross(axis).normalize();
-        const up = axis.clone().cross(right);
-        return { axis, right, up, energy, color, hw: w / (size * 2), hh: h / (size * 2) };
-    });
-    const d = new T.Vector3();
+        const axis = new T.Vector3(x, y, z)
+        const size = axis.length()
+        axis.normalize()
+        const right = new T.Vector3(0, 1, 0).cross(axis).normalize()
+        const up = axis.clone().cross(right)
+        return {axis, right, up, energy, color, hw: w / (size * 2), hh: h / (size * 2)}
+    })
+    const d = new T.Vector3()
     for (let row = 0; row < height; row++) {
-        const lat = Math.PI * ((row + 0.5) / height - 0.5);
+        const lat = Math.PI * ((row + 0.5) / height - 0.5)
         for (let col = 0; col < width; col++) {
-            const lon = Math.PI * 2 * ((col + 0.5) / width - 0.5);
-            d.set(Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon));
-            const p = (row * width + col) * 4;
+            const lon = Math.PI * 2 * ((col + 0.5) / width - 0.5)
+            d.set(Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon))
+            const p = (row * width + col) * 4
             for (let c = 0; c < 3; c++) {
-                const value = Math.max(0, data[p + c]);
-                if (studio)
-                    data[p + c] = Math.min(value, 9) * 0.52 + 0.029 + Math.max(0, -d.y) * 0.134;
-                else if (id === 'sunset')
-                    data[p + c] = Math.min(90, value) * [1.35, 0.88, 0.64][c];
-                else
-                    data[p + c] = Math.min(value, 35) * [0.9, 0.96, 1.05][c];
+                const value = Math.max(0, data[p + c])
+                if (studio) data[p + c] = Math.min(value, 9) * 0.52 + 0.029 + Math.max(0, -d.y) * 0.134
+                else if (id === 'sunset') data[p + c] = Math.min(90, value) * [1.35, 0.88, 0.64][c]
+                else data[p + c] = Math.min(value, 35) * [0.9, 0.96, 1.05][c]
             }
-            if (!studio)
-                continue;
+            if (!studio) continue
             for (const panel of panels) {
-                const dist = panel.axis.dot(d);
-                if (dist < 0.6)
-                    continue;
-                const x = Math.abs(panel.right.dot(d)) / (dist * panel.hw);
-                const y = Math.abs(panel.up.dot(d)) / (dist * panel.hh);
-                if (x > 1.06 || y > 1.06)
-                    continue;
-                const edge = 1 - T.MathUtils.smoothstep(Math.max(x, y), 0.94, 1.05);
-                const value = edge * panel.energy * (1 - 0.34 * y - 0.16 * x);
-                for (let c = 0; c < 3; c++)
-                    data[p + c] += panel.color[c] * value;
+                const dist = panel.axis.dot(d)
+                if (dist < 0.6) continue
+                const x = Math.abs(panel.right.dot(d)) / (dist * panel.hw)
+                const y = Math.abs(panel.up.dot(d)) / (dist * panel.hh)
+                if (x > 1.06 || y > 1.06) continue
+                const edge = 1 - T.MathUtils.smoothstep(Math.max(x, y), 0.94, 1.05)
+                const value = edge * panel.energy * (1 - 0.34 * y - 0.16 * x)
+                for (let c = 0; c < 3; c++) data[p + c] += panel.color[c] * value
             }
         }
     }
