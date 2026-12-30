@@ -124,6 +124,8 @@ export class Things {
         this.changed()
     }
     changed: () => void = () => { /* the page's */ }
+    /** whether a house that was built is there itself, not its garden */
+    solid: (x: number, z: number) => boolean = () => true
     /** a picture of one by itself */
     static alone(item: string): Object3D {
         const o = new Object3D(), m = isBridge(item) ? crossing(item, {length: 9, width: 2.4, from: 0.8, to: 0.8, rise: 0.8, water: 0}, 0) : look(item, 0)

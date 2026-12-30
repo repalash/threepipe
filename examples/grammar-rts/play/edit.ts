@@ -147,9 +147,9 @@ export class Edit {
         const w = this._w, h = this._half, i = Math.floor((x + h) / TILE), j = Math.floor((z + h) / TILE)
         void item
         if (i < 1 || j < 1 || i > w.map.w - 2 || j > w.map.w - 2) return 'That is the edge of the land'
-        const on = w.occupied[j * w.map.w + i], b = on ? w.buildings.get(on) : undefined
-        // (in the garden of a home there is room)
-        if (on && !b?.look?.Home) return 'Something stands there'
+        const on = w.occupied[j * w.map.w + i], b = on ? w.buildings.get(on) : undefined, first = b && this.first(b)
+        // (in the garden of a house there is room, in the house there is none)
+        if (first) { const {house: q} = this._nature.lot(first.key, [first.place[0], first.place[1], first.place[2] ?? 0]); if (x > q.x0 - 0.4 && x < q.x1 + 0.4 && z > q.z0 - 0.4 && z < q.z1 + 0.4) return 'Something stands there' } else if (b ? this._sets?.solid(x, z) ?? true : on) return 'Something stands there'
         return !wet && this._play.shut?.(x, z) ? 'It is too steep or wet here' : null
     }
     put(item: string, x: number, z: number, turn: number, seed: number): number {

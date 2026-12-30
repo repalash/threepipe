@@ -173,6 +173,7 @@ export class Game {
         this.town.shaped = () => { cancelAnimationFrame(this._shaping); this._shaping = requestAnimationFrame(() => { this._clear() }) }
         this.town.now = type => this.play.looksOf(type)
         this.root.add(this.hanging.root, this.things.root)
+        this.things.solid = (x, z) => [...this.play.state.houses, ...this.play.state.theirs].filter(h => h.looks).some(h => (isHome(h.looks) ? this._on(h, ['House', 'Barn']) : [this.town.foot(h) ?? h]).some(f => Math.abs(x - f.x) < f.wide / 2 + 0.2 && Math.abs(z - f.z) < f.deep / 2 + 0.2))
         this.things.changed = () => { this._clear(); this._viewer.renderManager.resetShadows(); this._viewer.setDirty() }
         this.hanging.landed = (what, x, z) => {
             const y = this._field.land.height(x, z), wide = 'kind' in what ? 0.6 : 1.4 * what.size
