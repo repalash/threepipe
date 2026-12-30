@@ -57,7 +57,8 @@ https://github.com/proyecto26/procedural-island-skills (MIT; version 0.1.1 draws
 planned as plain data; its checks (40 seeds of each kind, for what floats and what cannot be walked). **Leave:** its trees, water, erosion, and its look.
 
 ## 4. A real city, 11,000 houses at once (2026-12-30)
-https://themini.world/city-kit/ (Lucerne from open map data; WebGPU only). **Its own code carries no licence** (three.js, Blood and the map data have theirs): the method only, unless its author says otherwise.
+https://themini.world/city-kit/ (Lucerne from open map data; WebGPU only). Its author gives the whole code away to copy and
+build with (his post and the page say so): used with a word of credit; the map data of Lucerne only with "© swisstopo" in sight. Clone: `.repos/city-kit`.
 **The method:** a house is a bare shell of walls and a roof; rules lay windows, shutters, shops, dormers and tiles on it as shared pieces; far away the pieces go first (people 460 m, windows
 420 m, flower boxes 230 m) and the shell stays. Light: the town as a grid seen from above, probes that gather what sunlit walls and roofs give back, worked on only while the light changes.
 **For us:** the far version of a building, which our budget asks for (60 cottage plots are too much today), and the look of dense quarters from *Sail* on. Real cities: `WORLD.md`, later.
