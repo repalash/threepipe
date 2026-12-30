@@ -15,12 +15,16 @@ const userFields = [
  * `role` is 'member' (default), 'staff', 'admin' or 'blocked' (every route refuses the account), set by an admin. `username` is the handle (account prefix).
  * `users.meta` is writable by the user and goes into their session JWT: only use JWT meta to restrict a token, never to grant.
  */
+/** People stay signed in this long. Signing out ends the session before (src/auth.ts, sessionKey). */
+const SESSION_SECONDS = 30 * 24 * 3600
+
 export default {
     appName: 'threepipe cloud',
     // a literal URL: teenybase resolves $NAME only in secret fields (an OAuth sign-in returns here when no redirect is given)
     appUrl: 'https://cloud.threepipe.org',
     jwtSecret: '$JWT_SECRET',
-    authCookie: {name: 'tp_cloud_auth'}, // host-only on cloud.threepipe.org, never on the parent domain
+    // host-only on cloud.threepipe.org, never on the parent domain. Kept as long as the session in it (jwtTokenDuration)
+    authCookie: {name: 'tp_cloud_auth', maxAge: SESSION_SECONDS},
     authProviders: [
         {name: 'github', clientId: '$GITHUB_CLIENT_ID', clientSecret: '$GITHUB_CLIENT_SECRET'},
         // Google: links to an account with the same (verified) email; a new user picks a handle first (src/handle.ts)
@@ -36,7 +40,7 @@ export default {
                 name: 'auth',
                 passwordType: 'sha256',
                 jwtSecret: '$JWT_SECRET_USERS',
-                jwtTokenDuration: 3600,
+                jwtTokenDuration: SESSION_SECONDS,
                 maxTokenRefresh: 5,
                 passwordConfirmSuffix: 'Confirm',
             } as TableAuthExtensionData,

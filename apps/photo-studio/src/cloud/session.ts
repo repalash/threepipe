@@ -41,6 +41,11 @@ export async function signIn(provider: Provider, leave: () => Promise<boolean>):
     return 'left'
 }
 
+/** Follows the person's threepipe account: signed in or out anywhere is signed in or out here. Whether the account changed. */
+export async function follow(): Promise<boolean> {
+    return self.origin !== 'null' && auth.follow({returnUrl: new URL(SIGNED_IN, document.baseURI).href})
+}
+
 /** On the page the key comes to: hands it to the studio's window, or takes it here and goes back to the studio. */
 export function finishSignIn() {
     const back = sessionStorage.getItem(BACK), answer = location.href

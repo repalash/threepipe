@@ -19,10 +19,11 @@
             "enabled": true
         }
     },
-    // the API and pages, and the files host (FILES_HOST): custom domains, sent by npm run deploy (CI leaves them out: README, Deploy)
+    // the API and pages, the files host (FILES_HOST) and the studio (STUDIO_HOST): custom domains, sent by npm run deploy (CI leaves them out: README, Deploy)
     "routes": [
         { "pattern": "cloud.threepipe.org", "custom_domain": true },
-        { "pattern": "files.threepipe.org", "custom_domain": true }
+        { "pattern": "files.threepipe.org", "custom_domain": true },
+        { "pattern": "studio.threepipe.org", "custom_domain": true }
     ],
     // only the custom domains: no <name>.<subdomain>.workers.dev address and no preview URLs
     "workers_dev": false,
@@ -39,6 +40,8 @@
         "RESPOND_WITH_ERRORS": "false",
         // Host that serves uploaded files (src/files.ts). Empty (FILES_HOST= in .dev.vars): served under /_files/ on the API host.
         "FILES_HOST": "files.threepipe.org",
+        // Host that serves apps/photo-studio (src/studio.ts)
+        "STUDIO_HOST": "studio.threepipe.org",
         // public URLs of the staff buckets (src/buckets.ts); R2 serves them on these domains
         "SAMPLES_URL": "https://samples.threepipe.org",
         "E2E_URL": "https://e2e-snapshots.threepipe.org",
@@ -78,7 +81,7 @@
     // the /catalog page's scripts (threepipe and its plugins, the decoders), built from this checkout by npm run build:samples
     // (scripts/build-samples.mjs) and uploaded with each deploy: served only through the Worker (ASSETS, src/catalogPage.ts), on
     // the API host, never on the files host
-    "assets": { "directory": "./samples-lib", "binding": "ASSETS", "run_worker_first": true },
+    "assets": { "directory": "./samples-lib", "binding": "ASSETS", "run_worker_first": true, "html_handling": "none" },
     // the pages and their scripts are imported as strings (src/page.ts)
     "rules": [{ "type": "Text", "globs": ["**/*.html", "**/*.client.js", "**/*.css", "**/*.svg"], "fallthrough": true }],
     // every night (UTC): the catalog's use of the day before, added up into D1 (src/catalogEvents.ts). Nothing expires: s/, b/

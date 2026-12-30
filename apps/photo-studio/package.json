@@ -12,15 +12,11 @@
         "typecheck": "tsc -p tsconfig.json",
         "test": "vitest run",
         "test:e2e": "node tests/e2e.mjs",
-        "presets": "node scripts/presets.mjs",
-        "deploy": "npm run build && wrangler deploy"
+        "presets": "node scripts/presets.mjs"
     },
     "dependencies": {
         "lucide": "0.468.0",
         "mp4-muxer": "5.2.2",
         "webm-muxer": "5.1.4"
-    },
-    "devDependencies": {
-        "wrangler": "^4"
     }
 }

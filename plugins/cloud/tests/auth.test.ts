@@ -184,3 +184,60 @@ describe('CloudAuth.signInPopup', () => {
         expect(await result).toBe('denied')
     })
 })
+
+describe('CloudAuth.follow', () => {
+    afterEach(() => vi.unstubAllGlobals())
+
+    /** The hidden frame's page: it answers on the channel what the cloud sent it back with. */
+    function frame(answer: Record<string, string> | null) {
+        const asked: URL[] = []
+        const channels: {onmessage?: (e: {data: string}) => void}[] = []
+        vi.stubGlobal('BroadcastChannel', class { onmessage?: (e: {data: string}) => void; constructor() { channels.push(this) } close() { /* nothing */ } })
+        const el = {src: '', hidden: false, remove: vi.fn()}
+        vi.stubGlobal('document', {createElement: () => el, body: {append: () => {
+            const url = new URL(el.src)
+            asked.push(url)
+            if (answer) queueMicrotask(() => channels.forEach(c => c.onmessage?.({data: String(new URLSearchParams({...answer, tp_cloud_state: url.searchParams.get('state')!}))})))
+        }}})
+        return {asked, el}
+    }
+    const key = {tp_cloud_key: KEY, tp_cloud_user: 'me', tp_cloud_folder: 'f1', tp_cloud_api: API}
+    const o = {returnUrl: 'https://app.example/signed-in.html'}
+
+    test('signed in there: signed in here, and once more changes nothing', async() => {
+        page()
+        const {asked, el} = frame(key)
+        const auth = new CloudAuth(() => API)
+        expect(await auth.follow(o)).toBe(true)
+        expect([auth.email, asked[0].searchParams.get('prompt'), asked[0].searchParams.get('return'), el.hidden]).toEqual(['me@example.com', 'none', o.returnUrl, true])
+        expect(await auth.follow(o)).toBe(false)
+        expect(el.remove).toHaveBeenCalledTimes(2)
+    })
+
+    test('signed out there: signed out here', async() => {
+        page()
+        frame(key)
+        const auth = new CloudAuth(() => API)
+        await auth.follow(o)
+        frame({tp_cloud_error: 'login_required'})
+        expect(await auth.follow(o)).toBe(true)
+        expect(auth.signedIn).toBe(false)
+    })
+
+    test('no answer, or one that comes after the person signed out: all stays', async() => {
+        vi.useFakeTimers()
+        page()
+        frame(key)
+        const auth = new CloudAuth(() => API)
+        await auth.follow(o)
+        frame(null)
+        const none = auth.follow(o)
+        await vi.advanceTimersByTimeAsync(15000)
+        expect([await none, auth.signedIn]).toEqual([false, true])
+        frame(key)
+        const late = auth.follow(o)
+        auth.signOut()
+        expect([await late, auth.signedIn]).toEqual([false, false])
+        vi.useRealTimers()
+    })
+})

@@ -63,6 +63,31 @@ const context = browser => browser.newContext({viewport: {width: 1000, height: 4
 const newUser = () => 'ps' + Math.random().toString(36).slice(2, 10)
 
 const scenarios = {
+    // one sign-in for threepipe cloud and the studio, and one sign-out
+    async account(browser) {
+        const user = newUser(), ctx = await context(browser), cloud = await ctx.newPage()
+        await cloud.goto(CLOUD + '/login?redirect=/drive')
+        await login(cloud, user)
+        await cloud.waitForURL(CLOUD + '/**')
+        const session = () => cloud.evaluate(() => fetch('/api/v1/drive').then(r => r.status))
+        equal(await session(), 200, 'signed in on the cloud')
+        const page = await open(ctx, '?model=ring')
+        await page.waitForSelector('#account.signedIn', {state: 'attached', timeout: 20000})
+        // signed out there: here too, when the studio opens again
+        equal(await cloud.evaluate(() => fetch('/api/v1/table/users/auth/logout', {method: 'POST'}).then(r => r.status)), 200, 'signed out on the cloud')
+        await page.reload()
+        await ready(page)
+        await page.waitForSelector('#account:not(.signedIn)', {state: 'attached', timeout: 20000})
+        // signed in and out here: there too
+        await click(page, '#account')
+        await signIn(page, user)
+        equal(await session(), 200, 'signed in on the studio')
+        await click(page, '.cloudAccount [aria-label="Sign out"], .cloudAccount [title="Sign out"]')
+        await page.waitForSelector('#account:not(.signedIn)', {state: 'attached'})
+        for (let i = 0; i < 50 && await session() !== 401; i++) await page.waitForTimeout(100)
+        equal(await session(), 401, 'signed out on the studio')
+        return [page]
+    },
     // the shot on screen is saved once the person signed in, who stays signed in, and opens on another device
     async save(browser) {
         const user = newUser(), ctx = await context(browser), page = await open(ctx, '?model=ring')

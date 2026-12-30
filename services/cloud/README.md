@@ -57,8 +57,8 @@ npm run deploy                   # the first one creates the D1 database: commit
 - After the first deploy, migrations go through the Worker (`teeny deploy` calls its admin API with
   `ADMIN_SERVICE_TOKEN`), so later deploys need a token for this Worker only, no D1 access.
 - CI (`.github/workflows/deploy-cloud.yml`, release-tools' `deploy.yml`): prod deploys when the `cloud` branch moves
-  (`git push origin master:cloud`; also when only what the /catalog page's scripts are built from changed). The check runs
-  the repository's `npm ci`, `build:samples`, the typecheck, the unit tests and the e2e suite with no secrets; the install
+  (`git push origin master:cloud`; also when only the studio, or what the /catalog page's scripts are built from, changed). The check runs
+  the `npm ci` of the repository and the studio, the studio's typecheck and unit tests, `build:samples`, the typecheck, the unit tests and the e2e suite with no secrets; the install
   step builds the scripts again before the secrets are set, and the deploy uploads them as the Worker's static assets;
   Discord gets the approval link, a Claude review and the commits since the last deploy (the review is also a comment
   on the PR that merged the deployed commit, and the notify job's log names its session: AGENTS.md); the deploy runs
@@ -71,9 +71,13 @@ npm run deploy                   # the first one creates the D1 database: commit
   a `.prod.vars` with only that token and deploys (teenybase uploads secrets only when there is no Worker yet, so the
   others are never touched); it stops when there is no Worker.
 - CI deploys with a copy of `wrangler.jsonc` without `routes`, because the token has no zone access: wrangler then leaves
-  the domains as they are, and the script checks that both still answer. A new or changed domain is deployed by hand
-  (`npm run deploy`). **When updating wrangler:** check that a deploy with no `routes` still does not remove the domains
-  (`publishCustomDomains` in its source, and its release notes); if it does, the CI deploy takes both domains down.
+  the domains as they are, and the script checks that those that answered before still do. A new domain is added by hand once the
+  Worker that serves it is deployed: in the dashboard (the Worker, Settings, Domains & Routes), or with `npm run deploy`. **When updating wrangler:** check that a deploy with no `routes` still does not remove the domains
+  (`publishCustomDomains` in its source, and its release notes); if it does, the CI deploy takes the domains down.
+- **Light Studio** (`apps/photo-studio`) is served by this Worker at `studio.threepipe.org` (`STUDIO_HOST`, `src/studio.ts`): the same
+  `build:samples` builds it into `samples-lib/studio/`. It is an origin of its own, where nothing of the API answers, so the studio
+  has the key to its own folder and never the session cookie. Another app of ours goes the same way: a host, a folder in
+  `samples-lib/`, and its page in `OWN_APPS`. Locally it is http://studio.localhost:8787.
 - The /catalog page's scripts: threepipe, `@threepipe/plugins-extra-importers`, `@threepipe/webgi-plugins`, the material
   studio (`examples/_render-model/studio.ts`) and the Draco, Basis and meshopt decoders (from the lockfile's `three`) are
   built from the deployed commit by `npm run build:samples` (`scripts/build-samples.mjs`, into `samples-lib/`) and uploaded
@@ -383,6 +387,15 @@ other page of its host is refused with a 400, and so is a request without `state
 app and need not know threepipe cloud. They skip the consent page and get their own folder only; the key lasts 30 days; an account
 without a handle gets a random one (`user-k3x9q2mf`) instead of the card. `&access=drive` and `&prompt=consent` ask as for any app.
 
+**One sign-in for all of them.** The session here (the cookie, 30 days) is the sign-in; an app follows it. When it opens, and when the
+person comes back to it, it asks in a hidden frame with `&prompt=none`, which never shows a page: it comes back with a key, or with
+`tp_cloud_error=login_required` (signed out here, or no handle yet) or `consent_required` (`CloudAuth.follow()`). Signing in from an app
+makes the session too, as GitHub and Google come back to this host. `POST /api/v1/sign-out`, from an own app's origin, ends it
+(`CloudAuth.signOutEverywhere()`), and the other apps sign out when they are next looked at. The frame works because all of our hosts are one
+site, so the browser sends the cookie; an app on another domain cannot use it.
+
+A session ends when the person signs out, not only its cookie: every request checks that teenybase still has it (`src/auth.ts`).
+
 Pages on the files host run sandboxed (no cookies or storage), so the app gets the key again on each load:
 
 ```js
@@ -461,5 +474,6 @@ else location.href = 'https://cloud.threepipe.org/api/v1/connect?return=' + enco
   `POST /api/v1/catalog/purge` (the admin token, or a signed-in staff member or admin) once at the end. Cloudflare allows 5 purges a minute
   (a burst of 25) per account for Workers Cache, so uploads and deletes don't purge: a changed file shows within a
   minute. Only a staff removal of an `a/` file or folder (kept a year) purges its tag. A failed purge is a `[cloud] cache purge failed` log line.
-- Requests with the session cookie that change something must come from the API's own origin (CSRF; `src/auth.ts`).
+- Requests with the session cookie that change something must come from the API's own origin (CSRF; `src/auth.ts`), but for the
+  sign-out, which our own apps may ask for.
   Access and app keys are checked against their link on our routes and can't use teenybase's; app keys only the drive.
