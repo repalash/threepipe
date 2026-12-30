@@ -1,0 +1,60 @@
+# Character Studio: the queue
+
+What is worked on, one thing at a time, from the top. The project is in [character-studio.md](character-studio.md). Last change: 2026-12-31.
+
+## Why it looked worse than the others
+
+Every person of Face Maker is one man: his surface, his skin, bent by random numbers. More sliders do not change that. The projects that look good (Claudia, its three.js version, FritsKarl's studio) all do the same:
+
+1. They start from pictures of a designed, invented person, from several sides.
+2. They fit the head to them.
+3. The skin comes from the pictures, without their light.
+4. They measure how close it is after each change, and look at both side by side.
+
+## Rules
+
+- One hero at the full level first, then a cast. Not twenty people at half of it.
+- **Done** means: a picture from a real GPU beside its target, looked at, with its numbers. Someone who does not know which is which (another agent, without our words) says what looks wrong.
+- A step that does not get closer is taken back, and it is written here why.
+- People are invented. A likeness of a real person only of someone who agreed.
+- Code and data have to be open for everyone: Apache, MIT, CC0, CC BY. Claudia is AGPL: ideas, no code.
+
+## The target
+
+Mockups of the studio (made with an image generator, 2026-12-31), kept outside of the repository. Their product:
+
+| | |
+| --- | --- |
+| **Cast** | Blend three faces on a triangle, age on a ruler, remix |
+| **Sculpt** | Drag a measure on the body, front and side; surface, muscles, bones |
+| **Style** | Iris close up; three haircuts side by side; fabric on the jacket; jewellery that follows the ear, made in iJewel3D |
+| **Direct** | Expressions, poses, a shot |
+
+A dark blue-green room, one light green for what is active, few and large controls, the person as large as possible. The person of the mockups is **Nia**: a platinum crop of short coils, a high black collar, an ear cuff.
+
+## Queue
+
+| | Step | Done when | State |
+| --- | --- | --- | --- |
+| 1 | **Shape of Nia.** GNM Prediction (Google, Apache 2.0) gives the numbers of our head for a picture | Outlines and landmarks lie on the pictures, front and three quarter | working on it |
+| 2 | **A scale to measure with.** The same camera and light as the picture, both beside each other, distance of landmarks, a blind look | One command makes the page | |
+| 3 | **Her skin** from the pictures: without their light, filled where nothing is seen, with pores from our maps | Beside the picture at arm's length | |
+| 4 | **Her hair:** short coils, platinum, dark at the roots; brows, lashes | | |
+| 5 | **What she wears:** the collar, the ear cuff; the light of the mockup | The opening picture of the mockup, live | |
+| 6 | **The studio:** `apps/character-studio` in the design of the mockups, with Nia. Cast, Sculpt, Style, Direct | It opens on a phone and on a computer, one can change her and save | |
+| 7 | **A cast** of six to eight, each from its own sheet of pictures | Blending any three gives a person as good | |
+| 8 | **Haircuts** as kits (`scripts/haircuts`, AnyHair) | No bare places, no steps | started |
+| 9 | **The body:** GNM Body, neck, clothes | | |
+| 10 | **Motion, muscles, the shot** | | |
+
+## Decisions of the product
+
+What is done until someone says otherwise:
+
+- The design of the mockups, not that of Light Studio.
+- Nia is the hero of the launch.
+- The launch waits for step 6. Face Maker stays as it is until then.
+
+## Log
+
+- 2026-12-31: how the others work, read in their notes. Google's fitter runs on a computer without a GPU.
