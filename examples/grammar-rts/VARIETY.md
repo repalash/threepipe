@@ -50,3 +50,22 @@ that finds its own lots is what the later ages need.
 
 **What we took already:** everything shows before it is done (the brush's ring, a stream's way, a pond's sheet), trees by brush, a hollow
 that fills. **Next to take:** dragging the water's level, and houses that settle anew when the ground under them changes.
+
+## 3. A whole island from a seed (2026-12-30)
+https://github.com/proyecto26/procedural-island-skills (MIT; version 0.1.1 draws with WebGL as we do). Timber village, river, walk-in houses; nothing in it can be edited.
+**Take, with its notice:** bridges that find their crossing and level its ends; paths that find the cheapest way from the square to each door; soft banks beside roads; rooms
+planned as plain data; its checks (40 seeds of each kind, for what floats and what cannot be walked). **Leave:** its trees, water, erosion, and its look.
+
+## 4. A real city, 11,000 houses at once (2026-12-30)
+https://themini.world/city-kit/ (Lucerne from open map data; WebGPU only). **Its own code carries no licence** (three.js, Blood and the map data have theirs): the method only, unless its author says otherwise.
+**The method:** a house is a bare shell of walls and a roof; rules lay windows, shutters, shops, dormers and tiles on it as shared pieces; far away the pieces go first (people 460 m, windows
+420 m, flower boxes 230 m) and the shell stays. Light: the town as a grid seen from above, probes that gather what sunlit walls and roofs give back, worked on only while the light changes.
+**For us:** the far version of a building, which our budget asks for (60 cottage plots are too much today), and the look of dense quarters from *Sail* on. Real cities: `WORLD.md`, later.
+
+## Where they fit in the ages
+| Step in `AGES.md` | From 3 | From 4 |
+|---|---|---|
+| 1. the four ages, as a good game | checks for our maps, rooms (later) | far versions of houses |
+| 2. carrying: roads, carts, a second town | bridges, ways that find themselves, banks | |
+| 3. *Steam* as a trial | the bridge becomes a viaduct | rows of houses by rule |
+| 4. the other ages, to *Space* | | thousands of houses, bounced light |
