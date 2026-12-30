@@ -1,7 +1,7 @@
 ---
 prev: 
-    text: 'SSAAPlugin'
-    link: './SSAAPlugin'
+    text: 'AdaptiveResolutionPlugin'
+    link: './AdaptiveResolutionPlugin'
 
 next: 
     text: 'NormalBufferPlugin'

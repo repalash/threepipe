@@ -4,8 +4,8 @@ prev:
     link: './ProgressivePlugin'
 
 next: 
-    text: 'DepthBufferPlugin'
-    link: './DepthBufferPlugin'
+    text: 'AdaptiveResolutionPlugin'
+    link: './AdaptiveResolutionPlugin'
 
 aside: false
 ---

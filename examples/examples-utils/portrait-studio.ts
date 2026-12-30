@@ -1,4 +1,5 @@
 import {
+    AdaptiveResolutionPlugin,
     AmbientLight2,
     DataTexture,
     DataUtils,
@@ -34,6 +35,8 @@ export function portraitStudio(viewer: ThreeViewer, lens: PortraitCameraPlugin, 
     // thin hair flickers while the camera moves: the frames before smooth it, with a sharp filter that keeps the skin sharp
     viewer.addPluginSync(new TemporalAAPlugin()).pass!.sharpHistory = true
     if (onPhone) saveMemory(viewer)
+    // a slow GPU draws fewer pixels while something moves
+    const speed = viewer.addPluginSync(new AdaptiveResolutionPlugin())
     const state = {lightAngle: -30, lightHeight: 38, lightSize: 1, key: 1, fill: 1, rim: 1, room: 1}
     const key = new RectAreaLight2(0xffffff, 1, 1, 1), fill = new RectAreaLight2(0xffffff, 1, 3.6, 2.4), rim = new RectAreaLight2(0xffffff, 1, 0.3, 1.4)
     const room = new AmbientLight2(0xffffff, 1), center = new Vector3(0, -0.01, 0.05)
@@ -99,7 +102,7 @@ export function portraitStudio(viewer: ThreeViewer, lens: PortraitCameraPlugin, 
     const slider = (label: string, name: keyof typeof state, min: number, max: number) => ({type: 'slider', label, bounds: [min, max], property: [state, name], onChange: setLights})
     const lensSlider = (label: string, name: 'aperture' | 'exposure' | 'contrast' | 'grain', min: number, max: number) => ({type: 'slider', label, bounds: [min, max], property: [lens, name]})
     return {
-        view, state, setLights,
+        view, state, setLights, speed,
         /** Sharp at the nearer one of these */
         focusOn(eyes: () => {getWorldPosition(v: Vector3): Vector3}[] | undefined) {
             const v = new Vector3(), way = new Vector3()

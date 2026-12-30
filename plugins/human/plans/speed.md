@@ -31,6 +31,10 @@ The finished picture is the same: a new one differs from an old one as much as t
 4. Files: geometry with meshopt compression, textures as KTX2.
 5. Phones: nothing is measured there.
 
+## Slow computers
+
+A MacBook Air with M1 is too slow for the full resolution (reported by a user). The demos have `AdaptiveResolutionPlugin` now: fewer pixels while something moves, by the time of the frames. Checked in Chromium with software graphics on a scene with heavy pixels: 7 to 33 frames a second after 6 frames. **Not measured on an Air yet.** What does not depend on pixels stays: strands of hair, shadow views, the light map of the skin. If the lowest step is still too slow there, fewer strands in motion are next.
+
 ## How to measure
 
 - Clock time is useless on a shared machine: the same page gave 23 and 55 ms. Use `EXT_disjoint_timer_query_webgl2` around each pass.

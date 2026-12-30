@@ -103,6 +103,7 @@ export default defineConfig({
             items: [
               {text: 'ProgressivePlugin', link: 'plugin/ProgressivePlugin'},
               {text: 'SSAAPlugin (Super Sampling Anti-Aliasing)', link: 'plugin/SSAAPlugin'},
+              {text: 'AdaptiveResolutionPlugin', link: 'plugin/AdaptiveResolutionPlugin'},
               {text: 'DepthBufferPlugin', link: 'plugin/DepthBufferPlugin'},
               {text: 'NormalBufferPlugin', link: 'plugin/NormalBufferPlugin'},
               {text: 'GBufferPlugin', link: 'plugin/GBufferPlugin'},

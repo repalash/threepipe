@@ -102,12 +102,14 @@ async function init() {
         look()
     })
 
-    let waiting: any, shown = JSON.stringify(recipe)
+    let waiting: any, working = 0, shown = JSON.stringify(recipe)
     // the sliders also say that they changed when they are set to another person
     const same = () => JSON.stringify(recipe) === shown
     const show = async(quick = false) => {
         shown = JSON.stringify(recipe)
-        await face.set(recipe, quick)
+        // the time of these frames is not that of the GPU
+        studio.speed.busy = ++working > 0
+        await face.set(recipe, quick).finally(() => { studio.speed.busy = --working > 0 })
         made.widgets?.refresh()
         look()
         viewer.setDirty()

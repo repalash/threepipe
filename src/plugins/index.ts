@@ -18,6 +18,7 @@ export type {GBufferUpdater, GBufferUpdaterContext} from './pipeline/GBufferMate
 export type {DepthBufferPluginPass, DepthBufferPluginTarget} from './pipeline/DepthBufferPlugin'
 export type {NormalBufferPluginPass, NormalBufferPluginTarget} from './pipeline/NormalBufferPlugin'
 export {SSAAPlugin} from './pipeline/SSAAPlugin'
+export {AdaptiveResolutionPlugin, type AdaptiveResolutionPluginEventMap} from './pipeline/AdaptiveResolutionPlugin'
 export {SSAOPlugin, SSAOPluginPass, type SSAOPluginTarget} from './pipeline/SSAOPlugin'
 
 // ui
