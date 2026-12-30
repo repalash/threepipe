@@ -45,6 +45,9 @@ function cutOut(mesh: Mesh, [x0, x1, z0, z1, y0 = -9]: Cut, cx: number, cz: numb
     const out = g.clone() as BufferGeometry
     out.setIndex(keep)
     const small = out.toNonIndexed()
+    // (leaves that are all whole are still known as leaves: items/afar.ts)
+    const per = (g.userData.leaf as number | undefined ?? 0) / 3
+    if (per && !g.index && keep.length % per === 0 && keep.every((v, k) => k % per === 0 || v === keep[k - 1] + 1)) small.userData.leaf = per * 3
     const o = new Mesh(small, mesh.material)
     o.name = mesh.name
     o.applyMatrix4(new Matrix4().makeTranslation(-cx, 0, -cz).multiply(mesh.matrixWorld))

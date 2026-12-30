@@ -108,10 +108,22 @@ export function plotLike(t: Table, id: string): PlotLike {
     return {wide: t.number(id, 'wide'), deep: t.number(id, 'deep'), seed: t.number(id, 'seed'), attrs: {HouseW: t.number(house, 'width') + 1, HouseD: t.number(house, 'depth') + 1, Front: t.number(id, 'front'), PathW: t.number(id, 'path'), FenceOn: yes('fence'), Gates: t.choice(id, 'gates') === 'every-side' ? 4 : 1, FlagOn: yes('flag'), Beds: t.number(id, 'beds'), Work: t.number(id, 'work'), Green: t.number(id, 'green'), Farm: yes('farm')}}
 }
 export const plotPieces = async(t: Table, id: string) => { const l = plotLike(t, id); return layout(await grammarEngine(), l.wide, l.deep, l.seed, l.attrs) }
+/** what stands in all gardens alike, made once (and again when its numbers are others): ninety homes had ninety times the same leaves */
+const stocks = new Map<string, Promise<{ready: Map<string, Object3D>, stacks: Object3D[], kitchen: Object3D[]}>>()
+function stock(t: Table) {
+    const of = ['cabbage-bed', 'wood-pile', 'water-barrel', 'garden-bench', 'small-tree', ...BUSHES], key = JSON.stringify(of.map(i => t.get(i).settings))
+    let s = stocks.get(key)
+    if (!s) {
+        const ready = new Map<string, Object3D>()
+        stocks.set(key, s = Promise.all(of.map(async i => { ready.set(i, (await preview(t.get(i), t)).object ?? new Object3D()) })).then(() => ({ready, stacks: [1, 2, 3].map(haystack), kitchen: [0, 1, 2].map(kitchenBed)})))
+        s.catch(() => { stocks.delete(key) })
+        if (stocks.size > 4) stocks.delete(stocks.keys().next().value!)
+    }
+    return s
+}
 /** What stands on a plot, one piece at a time (`k`: which one of them): all but its house, and the corn, which is the land's own. What each is made of is made once */
 export async function plotMaker(t: Table): Promise<(p: Piece, k: number) => Object3D | null> {
-    const ready = new Map<string, Object3D>(), wood = (await sceneMaterial('Fence wood') ?? WOOD()) as PhysicalMaterial, stacks = [1, 2, 3].map(haystack), kitchen = [0, 1, 2].map(kitchenBed)
-    await Promise.all(['cabbage-bed', 'wood-pile', 'water-barrel', 'garden-bench', 'small-tree', ...BUSHES].map(async i => { ready.set(i, (await preview(t.get(i), t)).object ?? new Object3D()) }))
+    const wood = (await sceneMaterial('Fence wood') ?? WOOD()) as PhysicalMaterial, {ready, stacks, kitchen} = await stock(t)
     const other = (item: string) => ready.get(item)!.clone(), of: Record<string, string> = {Fence: 'garden-fence', Path: 'garden-path', Flag: 'player-flag', Bed: 'cabbage-bed', 'Wood pile': 'wood-pile', Barrels: 'water-barrel', Bench: 'garden-bench', Tree: 'small-tree', 'Apple tree': 'small-tree', Haystack: 'farm-field', 'Kitchen bed': 'cabbage-bed'}
     return (p, k) => {
         if (p.name === 'House' || p.name === 'Corn' || p.name === 'Barn') return null

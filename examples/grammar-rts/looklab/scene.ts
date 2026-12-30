@@ -308,7 +308,9 @@ export async function buildScene(phone: boolean, house = true): Promise<Lab> {
         if (row === 1) for (let k = 0; k < 4; k++) blossom(heads, V(x + (rand() - 0.5) * 0.16, 0.3 + rand() * 0.12, z + (rand() - 0.5) * 0.16), UP.clone(), 0.07, rand() * tau)
         bush(greens, none, rand, 'round', x, 0.12, z, row === 1 ? 0.1 : 0.15)
     }
-    prop(greens.mesh('Kitchen greens', leafMat))
+    const cabbages = greens.mesh('Kitchen greens', leafMat)
+    cabbages.geometry.userData.leaf = 36
+    prop(cabbages)
     prop(heads.mesh('Kitchen blossom', mats.Bloom, false))
     // the washing: the line sags, each cloth hangs in folds
     const rope = (t: number) => L0.clone().lerp(L1, t).setY(1.86 - 0.5 * t * (1 - t)), along = L1.clone().sub(L0).setY(0).normalize(), across = V(-along.z, 0, along.x)

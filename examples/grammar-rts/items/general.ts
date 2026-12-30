@@ -56,7 +56,7 @@ export function bushOf(t: Table, id: string): Object3D {
     const tall = t.choice(id, 'form') === 'tall', size = t.number(id, 'size'), seed = t.number(id, 'seed'), flowers = t.number(id, 'flowers'), berries = t.number(id, 'berries')
     const leaf = new Tris(), all = new Tris(), r = random(seed)
     bush(leaf, all, r, tall ? 'tall' : flowers > 0 ? 'flowering' : 'round', 0, 0, 0, size)
-    const o: Object3D[] = [leafy(leaf, 'Leaves', leaves())]
+    const o: Object3D[] = [leafy(leaf, 'Leaves', leaves(), undefined, tall ? [] : [[0, size * 0.62, 0, size * 0.95]])]
     if (flowers > 0 && all.triangles) { const m = all.mesh('Blossom', blooms(), false); m.geometry.setDrawRange(0, Math.ceil(m.geometry.attributes.position.count / 3 * flowers) * 3); o.push(m) }
     if (berries > 0) {
         const rb = random(seed + 40), on: Mesh[] = []
@@ -87,7 +87,7 @@ export function treeOf(t: Table, id: string): Object3D {
     const height = t.number(id, 'height'), thick = t.number(id, 'trunk'), r = random(t.number(id, 'seed')), leaf = new Tris()
     for (const [x, y, z, s] of crownFeet(t, id)) bush(leaf, new Tris(), r, 'round', x, y, z, s)
     const trunk = new Mesh(new CylinderGeometry(0.08 * thick, 0.15 * thick, height, 9).translate(0, height / 2, 0), bark())
-    return group(leafy(leaf, 'Leaves', leaves()), trunk)
+    return group(leafy(leaf, 'Leaves', leaves(), undefined, crownsOf(t, id)), trunk)
 }
 
 /** rock pile: so many boulders, so large, so far apart */

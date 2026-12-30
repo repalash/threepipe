@@ -39,7 +39,7 @@ function moved(g: BufferGeometry, m: Matrix4) {
 }
 
 /** every so many leaves of the far ones (looklab/plants.ts leafy(): two triangles each), so much larger */
-function thin(g: BufferGeometry, every: number, grow: number): {p: number[], n: number[], c: number[]} {
+export function thin(g: BufferGeometry, every: number, grow: number): {p: number[], n: number[], c: number[]} {
     const at = g.attributes.position.array, nn = g.attributes.normal.array, cc = g.attributes.color.array, out = {p: [] as number[], n: [] as number[], c: [] as number[]}
     for (let k = 0; k * 18 < at.length; k += every) for (let q = 0; q < 6; q++) {
         const i = k * 18 + q * 3
@@ -49,7 +49,7 @@ function thin(g: BufferGeometry, every: number, grow: number): {p: number[], n: 
 }
 const DARK = new Color(0.05, 0.135, 0.03)
 /** the dark of a crown behind its leaves, lumpy */
-function heart(out: ReturnType<typeof thin>, [x, y, z, r]: number[], share: number, fine: number, bright = 1) {
+export function heart(out: ReturnType<typeof thin>, [x, y, z, r]: number[], share: number, fine: number, bright = 1) {
     const g = new IcosahedronGeometry(1, fine), p = g.attributes.position
     for (let k = 0; k < p.count; k++) {
         const a = p.getX(k), b = p.getY(k), c = p.getZ(k), q = r * share * (0.92 + 0.12 * Math.sin(a * 4.1 + x * 3) * Math.cos(c * 3.7 + z * 5) + 0.06 * Math.sin(b * 7 + y)), light = bright * (0.75 + 0.5 * Math.max(0, b))
@@ -59,7 +59,7 @@ function heart(out: ReturnType<typeof thin>, [x, y, z, r]: number[], share: numb
     }
     g.dispose()
 }
-const mesh = (t: ReturnType<typeof thin>) => { const g = new BufferGeometry(); for (const [k, a] of [['position', t.p], ['normal', t.n], ['color', t.c]] as const) g.setAttribute(k, new Float32BufferAttribute(a, 3)); return keep(g) }
+export const mesh = (t: ReturnType<typeof thin>) => { const g = new BufferGeometry(); for (const [k, a] of [['position', t.p], ['normal', t.n], ['color', t.c]] as const) g.setAttribute(k, new Float32BufferAttribute(a, 3)); return keep(g) }
 
 /** the table with another number for which one of many it is */
 const other = (t: Table, seed: number) => ({number: (id: string, k: string) => k === 'seed' ? t.number(id, k) + seed : t.number(id, k), choice: (id: string, k: string) => t.choice(id, k), colour: (id: string, k: string) => t.colour(id, k)}) as unknown as Table

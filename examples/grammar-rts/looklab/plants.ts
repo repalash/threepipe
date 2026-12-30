@@ -50,22 +50,29 @@ export class Tris {
 }
 
 /** Leaves as they are, and from afar: there three of five, a little larger, each of two triangles. `far`: metres off it changes */
-export function leafy(t: Tris, name: string, m: PhysicalMaterial, far = 34): LOD {
-    const near = t.mesh(name, m), CORNERS = 36, light = new Tris(), of = Math.floor(t.p.length / CORNERS), l = new LOD(), g = 1.3
+export function leafy(t: Tris, name: string, m: PhysicalMaterial, far = 34, /** the round masses its leaves lie about: x, y, z, how wide (for its far versions) */ crowns: number[][] = []): LOD {
+    const near = t.mesh(name, m), l = new LOD(), away = lighter(t).mesh(name, m)
+    // (what items/afar.ts goes by: how many numbers a leaf takes, and the masses)
+    Object.assign(near.geometry.userData, {leaf: 36, crowns})
+    Object.assign(away.geometry.userData, {leaf: 18, crowns})
+    away.visible = false
+    l.name = name
+    l.addLevel(near, 0)
+    l.addLevel(away, far, 0.08)
+    return l
+}
+/** leaves as from afar: three of five, a little larger, each of two triangles */
+export function lighter(t: {p: ArrayLike<number>, n: ArrayLike<number>, c: ArrayLike<number>}): Tris {
+    const CORNERS = 36, light = new Tris(), of = Math.floor(t.p.length / CORNERS), g = 1.3
     // (a leaf's corners as leaf() lays them: its foot, its left and right, its tip)
-    const at = (from: number[], i: number, k: number): V3 => [from[i * CORNERS + k * 3], from[i * CORNERS + k * 3 + 1], from[i * CORNERS + k * 3 + 2]]
+    const at = (from: ArrayLike<number>, i: number, k: number): V3 => [from[i * CORNERS + k * 3], from[i * CORNERS + k * 3 + 1], from[i * CORNERS + k * 3 + 2]]
     for (let i = 0; i < of; i++) {
         if (i * 7 % 5 > 2) continue
         const foot = at(t.p, i, 0), [right, left, tip] = [1, 2, 10].map(k => at(t.p, i, k).map((v, a) => foot[a] + (v - foot[a]) * g) as V3), n = at(t.n, i, 0)
         light.tri(foot, right, left, at(t.c, i, 0), at(t.c, i, 1), at(t.c, i, 2), n)
         light.tri(right, tip, left, at(t.c, i, 1), at(t.c, i, 10), at(t.c, i, 2), n)
     }
-    const away = light.mesh(name, m)
-    away.visible = false
-    l.name = name
-    l.addLevel(near, 0)
-    l.addLevel(away, far, 0.08)
-    return l
+    return light
 }
 
 const LEAF: V3 = [0.09, 0.24, 0.05]
