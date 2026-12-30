@@ -236,6 +236,8 @@ async function init() {
     el('things').onclick = e => { const n = (e.target as HTMLElement).dataset.name; if (n) void show(n) }
     ;(window as any).__grammar = {viewer, now, draw, show, replay, get ready() { return !!thing }}
     await show('ruins')
+    play(true)
+    viewer.setDirty()
 }
 
 _testStart()
