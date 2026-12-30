@@ -11,12 +11,9 @@ import type {Scope, ShapeModel, Trace} from './engine.js'
 interface Box {p: Vector3, q: Quaternion, s: Vector3}
 
 /** A box of a rule. One with a `leaf` is a piece: the index of its terminal in the model */
-export interface Node {rule: string, branch: number, box: Box, up: Node | null, parts: Node[], level: number, leaf?: number, mesh?: string}
+export interface Node {/** its rule, and those that handed it the whole box */ rules: string[], box: Box, up: Node | null, parts: Node[], leaf?: number, mesh?: string}
 
-/** A step: the boxes of one level, cut at once. The page tells of one rule of them, the one that does most: `rule`, by the variants its boxes took */
-export interface Step {rule: string, branches: number[], nodes: Set<Node>}
-
-export interface Derivation {root: Node, leaves: Node[], levels: number, steps: Step[]}
+export interface Derivation {root: Node, leaves: Node[]}
 
 const THIN = 0.02
 function boxOf(s: Scope): Box {
@@ -33,13 +30,13 @@ export function derivation(model: ShapeModel, traces: readonly Trace[]): Derivat
         let n = nodes.get(t)
         if (!n) {
             const up = t.up ? node(t.up) : null
-            nodes.set(t, n = {rule: t.rule, branch: t.branch ?? 0, box: boxOf(t.scope), up, parts: [], level: 0})
+            nodes.set(t, n = {rules: [t.rule], box: boxOf(t.scope), up, parts: []})
             up?.parts.push(n)
         }
         return n
     }
     model.terminals.forEach((t, i) => {
-        const up = node(traces[i]), leaf: Node = {rule: up.rule, branch: up.branch, box: boxOf(t.scope), up, parts: [], level: 0, leaf: i, mesh: t.mesh_id}
+        const up = node(traces[i]), leaf: Node = {rules: [], box: boxOf(t.scope), up, parts: [], leaf: i, mesh: t.mesh_id}
         up.parts.push(leaf)
         leaves.push(leaf)
     })
@@ -47,35 +44,15 @@ export function derivation(model: ShapeModel, traces: readonly Trace[]): Derivat
     while (root.up) root = root.up
     // (a node with one part in the same place is that part)
     const tidy = (n: Node) => {
-        n.parts = n.parts.map(c => { while (c.parts.length === 1 && same(c.box, c.parts[0].box)) { c.parts[0].up = n; c = c.parts[0] } return c })
+        n.parts = n.parts.map(c => { while (c.parts.length === 1 && same(c.box, c.parts[0].box)) { c.parts[0].up = n; c.parts[0].rules.push(...c.rules); c = c.parts[0] } return c })
         n.parts.forEach(tidy)
     }
     tidy(root)
-    let levels = 0
-    const at: Node[][] = []
-    const walk = (n: Node, level: number) => {
-        n.level = level
-        levels = Math.max(levels, level)
-        if (n.parts.length) (at[level] ??= []).push(n)
-        for (const c of n.parts) walk(c, level + 1)
-    }
-    walk(root, 0)
-    const steps = at.map(boxes => {
-        const by = new Map<string, Node[]>()
-        for (const n of boxes) by.set(n.rule, [...by.get(n.rule) ?? [], n])
-        // what does most: many new boxes, and large ones
-        const does = (l: Node[]) => l.reduce((v, n) => v + (n.parts.length > 1 ? n.parts.length : 0.1) * Math.cbrt(n.box.s.x * n.box.s.y * n.box.s.z + 0.05), 0)
-        const [rule, l] = [...by].reduce((a, b) => does(b[1]) > does(a[1]) ? b : a)
-        return {rule, branches: [...new Set(l.map(n => n.branch))], nodes: new Set(l)}
-    })
-    return {root, leaves, levels, steps}
+    return {root, leaves}
 }
 
-const PLAIN = new Color('#fbf7ee'), LIT = new Color('#f0a35c')
-/** the pieces' colours while they are boxes: one each, none of them loud */
-const COLOURS = ['#e9a13b', '#5f9ea0', '#d9705a', '#7fa65a', '#8d7cc3', '#e3c04f', '#4f8fc9', '#c9779c', '#a98a62', '#59a987', '#d98a4a', '#7d8fa3'].map(c => new Color(c))
-export const colourOf = (meshes: readonly string[], mesh: string) => COLOURS[Math.max(0, meshes.indexOf(mesh)) % COLOURS.length]
-
+/** a box, and one that this step made */
+const PLAIN = new Color('#fbf7ee'), NEW = new Color('#f29b5b')
 const smooth = (x: number) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x) }
 
 /** The boxes of a derivation at any moment between its first box (0) and its pieces (`levels`) */
@@ -86,7 +63,6 @@ export class Replay {
     private _shapes = new Map<Node, InstancedMesh>()
     private _material = new PhysicalMaterial({color: '#ffffff', roughness: 0.85, metalness: 0})
     tree?: Derivation
-    meshes: string[] = []
 
     constructor(private readonly _viewer: ThreeViewer) {
         this.object.name = 'Boxes of the rules'
@@ -105,9 +81,8 @@ export class Replay {
     }
 
     /** `shapes`: the shape of a piece that is no box, in the unit box */
-    set(tree: Derivation, meshes: string[], shapes: Map<Node, BufferGeometry>) {
+    set(tree: Derivation, shapes: Map<Node, BufferGeometry>) {
         this.tree = tree
-        this.meshes = meshes
         for (const o of this._shapes.values()) { o.removeFromParent(); o.dispose() }
         this._shapes = new Map([...shapes].map(([n, g]) => {
             const o = new InstancedMesh(g, this._material, 1)
@@ -129,58 +104,64 @@ export class Replay {
         }
     }
 
+    /** The boxes of a stage: of each branch, the one of a rule in `whole`, else its pieces; none of what is under a rule in `without` */
+    stage(whole: readonly string[], without: readonly string[] = []): Node[] {
+        const out: Node[] = [], walk = (n: Node) => {
+            if (n.rules.some(q => without.includes(q))) return
+            if (n.leaf !== undefined || n.rules.some(q => whole.includes(q))) out.push(n)
+            else n.parts.forEach(walk)
+        }
+        if (this.tree) walk(this.tree.root)
+        return out
+    }
+
     /**
-     * Draws the moment `t`. `gone` is how far each piece's box has given way to the piece itself (0 to 1, by leaf)
-     * @returns the boxes shown
+     * Draws the way from one stage to the next, `f` from 0 to 1: a box that is cut comes apart into its parts; one that
+     * was not there rises. `gone` is how far each piece's box has given way to the piece itself (0 to 1)
+     * @returns how many boxes there are
      */
-    at(t: number, gone?: (leaf: Node) => number, lit?: Set<Node>): number {
-        const tree = this.tree, mesh = this._mesh
-        if (!tree || !mesh) return 0
-        const level = Math.min(tree.levels, Math.floor(t)), f = t - level
-        // the cut: at once along the parent's own size; then the parts come apart a little, and close again
-        const grow = smooth(f / 0.7), gap = Math.sin(Math.PI * Math.min(1, f)) * 0.16
+    draw(from: readonly Node[], to: readonly Node[], f: number, gone?: (leaf: Node) => number): number {
+        const mesh = this._mesh
+        if (!mesh) return 0
+        const before = new Set(from), grow = smooth(f / 0.85), gap = Math.sin(Math.PI * Math.min(1, f)) * 0.1
         const m = new Matrix4(), p = new Vector3(), s = new Vector3(), lo = new Vector3(), hi = new Vector3(), c = new Color()
-        let k = 0, seen = 0
         for (const o of this._shapes.values()) o.visible = false
-        const put = (n: Node, from: Node | null) => {
-            const {box} = n
+        let k = 0
+        for (const n of to) {
+            const {box} = n, was = before.has(n)
+            let cut: Node | null = null
+            if (!was) for (let u = n.up; u && !cut; u = u.up) if (before.has(u)) cut = u
             p.copy(box.p); s.copy(box.s)
-            if (from && f < 1) {
-                // it starts as what of it was in its parent's box already (a wall pulled up starts flat)
-                const turned = box.q.angleTo(from.box.q) > 1e-3
-                if (!turned) {
-                    const inv = box.q.clone().invert(), a = box.p.clone().applyQuaternion(inv), b = from.box.p.clone().applyQuaternion(inv)
-                    lo.copy(a).addScaledVector(box.s, -0.5).max(b.clone().addScaledVector(from.box.s, -0.5))
-                    hi.copy(a).addScaledVector(box.s, 0.5).min(b.clone().addScaledVector(from.box.s, 0.5))
+            if (!was && f < 1) {
+                if (cut && box.q.angleTo(cut.box.q) < 1e-3) {
+                    // it starts as what of it was in the box that is cut
+                    const inv = box.q.clone().invert(), a = box.p.clone().applyQuaternion(inv), b = cut.box.p.clone().applyQuaternion(inv)
+                    lo.copy(a).addScaledVector(box.s, -0.5).max(b.clone().addScaledVector(cut.box.s, -0.5))
+                    hi.copy(a).addScaledVector(box.s, 0.5).min(b.clone().addScaledVector(cut.box.s, 0.5))
                     hi.max(lo.clone().addScalar(THIN))
                     p.copy(lo).add(hi).multiplyScalar(0.5).applyQuaternion(box.q).lerp(box.p, grow)
                     s.copy(hi).sub(lo).lerp(box.s, grow)
-                } else s.multiplyScalar(Math.max(0.02, grow))
-                p.addScaledVector(p.clone().sub(from.box.p), gap)
+                    p.addScaledVector(p.clone().sub(cut.box.p), gap)
+                } else {
+                    s.y *= Math.max(0.01, grow)
+                    p.y -= (box.s.y - s.y) / 2
+                }
             }
             const g = n.leaf !== undefined && gone ? gone(n) : 0
-            if (g >= 1) return
-            if (g > 0) s.multiplyScalar(1 - g)
+            if (g >= 1) continue
+            s.multiplyScalar(1 - g)
             // (a hair apart, so that two boxes side by side read as two)
-            s.addScalar(-Math.min(0.012, Math.min(s.x, s.y, s.z) * 0.2))
-            const own = n.leaf !== undefined ? colourOf(this.meshes, n.mesh!) : PLAIN
-            c.copy(own)
-            if (from && f < 1) c.lerpColors(PLAIN, own, grow)
-            // the boxes the told rule cuts stand out, the others step back
-            if (lit) { if (lit.has(n) || from && lit.has(from)) c.lerp(LIT, n.leaf !== undefined ? 0.25 * (1 - grow) : 0.55 * (1 - 0.35 * grow)); else c.lerp(PLAIN, 0.45) }
-            seen++
+            s.addScalar(-Math.min(0.03, Math.min(s.x, s.y, s.z) * 0.12))
+            c.copy(PLAIN)
+            if (!was) c.lerp(NEW, 1 - 0.55 * smooth((f - 0.6) / 0.4))
             m.compose(p, box.q, s)
             const shape = this._shapes.get(n)
             if (shape) { shape.visible = true; shape.setMatrixAt(0, m); shape.setColorAt(0, c); shape.instanceMatrix.needsUpdate = shape.instanceColor!.needsUpdate = true } else { mesh.setMatrixAt(k, m); mesh.setColorAt(k++, c) }
         }
-        const walk = (n: Node) => {
-            if (n.level === level || !n.parts.length) { if (f > 0 && n.parts.length) for (const q of n.parts) put(q, n); else put(n, null) } else for (const q of n.parts) walk(q)
-        }
-        walk(tree.root)
         mesh.count = k
         mesh.instanceMatrix.needsUpdate = true
         mesh.instanceColor!.needsUpdate = true
         this._viewer.setDirty()
-        return seen
+        return to.length
     }
 }

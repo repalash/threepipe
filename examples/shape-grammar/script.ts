@@ -1,10 +1,11 @@
 import * as tp from 'threepipe'
 import {
     _testFinish, _testStart, Box3, BufferGeometry, Color, DirectionalLight2, IObject3D, InstancedMesh, Matrix4, Mesh, PCFSoftShadowMap, PhysicalMaterial, PlaneGeometry,
-    Quaternion, RuntimeGeneratorPlugin, SSAOPlugin, ThreeViewer, Vector3,
+    Quaternion, RuntimeGeneratorPlugin, SSAOPlugin, ThreeViewer, TonemapPlugin, Vector3,
 } from 'threepipe'
 import type {Engine, GrammarText, ShapeModel} from './engine.js'
-import {colourOf, derivation, type Node, Replay} from './replay.js'
+import {derivation, type Node, Replay} from './replay.js'
+import {COTTAGE, RUINS, type Step} from './stories.js'
 
 // import.meta.url through a const: the dev server rewrites `new URL('…', import.meta.url)` as an asset URL
 const here = import.meta.url
@@ -13,11 +14,9 @@ const GRAMMARS = new URL('../../generators/grammars/', here).href
 
 /** which way a thing faces, and the values it is first shown with */
 const FRONT: Record<string, number> = {cottage: -1}
-const FIRST: Record<string, Record<string, number>> = {}
-const THINGS: Record<string, string> = {ruins: 'Ruins', cottage: 'Cottage', 'facade-street': 'Street'}
+const FIRST: Record<string, Record<string, number>> = {ruins: {Plan: 4}}
+const THINGS: Record<string, {title: string, name: string}> = {ruins: {title: 'Ruins', name: 'ruin'}, cottage: {title: 'Cottage', name: 'cottage'}}
 const ICONS = {
-    play: '<svg viewBox="0 0 20 20" width="18" fill="currentColor"><path d="M5 3l12 7-12 7z"/></svg>',
-    pause: '<svg viewBox="0 0 20 20" width="18" fill="currentColor"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg>',
     dice: '<svg viewBox="0 0 24 24" width="24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="4" width="16" height="16" rx="4"/><g fill="currentColor" stroke="none"><circle cx="8.700" cy="8.700" r="1.400"/><circle cx="15.300" cy="8.700" r="1.400"/><circle cx="12" cy="12" r="1.400"/><circle cx="8.700" cy="15.300" r="1.400"/><circle cx="15.300" cy="15.300" r="1.400"/></g></svg>',
 }
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
@@ -25,6 +24,8 @@ const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as
 async function init() {
     const viewer = new ThreeViewer({canvas: el<HTMLCanvasElement>('mcanvas'), msaa: true, renderScale: 'auto', plugins: [SSAOPlugin]})
     viewer.scene.setBackgroundColor('#f0ebdf')
+    // (the background as it is, not as a lit thing)
+    viewer.getPlugin(TonemapPlugin)!.tonemapBackground = false
     const grammar = await import(/* @vite-ignore */ GENERATORS + 'lib/grammar/index.js') as Engine
     const generators = viewer.addPluginSync(RuntimeGeneratorPlugin)
     generators.trustedUrls.push(GENERATORS)
@@ -52,7 +53,7 @@ async function init() {
     viewer.scene.addObject(replay.object, {addToRoot: true})
 
     // ── The thing: its boxes at once, from the grammar's text alone; the finished one when its pieces and materials are here
-    const now = {name: '', seed: 0, text: '', params: {} as Record<string, number>, specs: {} as GrammarText['params'], meshes: undefined as Record<string, string> | undefined, at: 0, playing: false}
+    const now = {name: '', seed: 0, text: '', params: {} as Record<string, number>, specs: {} as GrammarText['params'], meshes: undefined as Record<string, string> | undefined, /** where in the story: -1 the finished thing, then its steps, then the pieces, then one's own numbers; and how far into it (0 to 1) */ step: -1, f: 1, seen: 0}
     let thing: IObject3D | undefined, shown: {of: InstancedMesh | Mesh, leaf: Node[], matrices: Matrix4[]}[] = [], rest: IObject3D[] = [], model: ShapeModel
     let kinds: [string, number][] = [], asked = 0, building: Promise<void> | undefined, order = new Map<Node, number>()
 
@@ -71,8 +72,11 @@ async function init() {
         now.seed = seed ?? g.seed ?? 0
         interp.seed = now.seed
         interp.traces = []
-        now.specs = grammar.parseGrammarText(now.text).params
+        // (a story of another length: one's own numbers stay its last step)
+        const own = keep && now.step === OWN()
+        now.specs = g.params
         now.params = {...Object.fromEntries(g.attrs.map(a => [a.name, a.value])), width: (g.lot ?? [16, 16])[0], depth: (g.lot ?? [16, 16])[1], ...FIRST[name], ...params}
+        if (own) now.step = OWN()
         for (const {name: k} of g.attrs) interp.setAttr(k, now.params[k])
         const {width: w, depth: d} = now.params
         model = interp.derive(grammar.scopeNew([-w / 2, 0, -d / 2], [0, 0, 0, 1], [w, 0, d]), g.root ?? 'Lot')
@@ -86,22 +90,24 @@ async function init() {
             if (t.face_profile !== 'Rectangle' || meshes?.[t.mesh_id] === 'round') shapes.set(tree.leaves[i], o.geometry)
         }
         kinds = [...counts].sort((a, b) => b[1] - a[1])
-        replay.set(tree, [...counts.keys()], shapes)
+        replay.set(tree, shapes)
+        from = to = stageOf(now.step)
         layKit(tree)
         // the pieces come from the ground up, and outwards
         const ys = tree.leaves.map(l => l.box.p.y - l.box.s.y / 2 + 0.05 * Math.hypot(l.box.p.x, l.box.p.z)), lo = Math.min(...ys), hi = Math.max(...ys)
         order = new Map(tree.leaves.map((l, i) => [l, (ys[i] - lo) / Math.max(1e-6, hi - lo)]))
         const old = keep ? thing : undefined
         if (!keep) { thing?.removeFromParent(); thing = undefined; shown = []; rest = [] }
-        const size = new Box3().setFromPoints(tree.leaves.map(l => l.box.p)), far = Math.max(w, d, size.max.y * 1.4)
-        const cam = viewer.scene.mainCamera, side = FRONT[name] ?? 1, narrow = innerWidth < 700 ? 1.9 : 1
+        const size = new Box3().setFromPoints(tree.leaves.map(l => l.box.p)), far = Math.max(w, d, size.max.y * 3.1)
+        const cam = viewer.scene.mainCamera, side = FRONT[name] ?? 1, narrow = innerWidth < 700 ? 2.1 : 1
         if (!keep) {
             cam.position.set(-far * 0.78 * side * narrow, far * 0.72 * narrow, far * 0.98 * side * narrow)
-            cam.target.set(-w * 0.09 * side, size.max.y * 0.16, d * 0.1 * side)
+            cam.target.set(-w * (narrow > 1 ? 0.02 : 0.07) * side, -far * 0.1, d * 0.12 * side)
             cam.setDirty()
             knobs()
         }
-        if (!keep || now.at < 1) draw()
+        if (!keep) tell()
+        draw()
         for (const b of el('things').children as unknown as HTMLElement[]) b.setAttribute('aria-pressed', String(b.dataset.name === name))
         // (one build at a time: what was asked meanwhile is made after it, and only the last of it)
         const mine = {seed: now.seed, params: {...now.params}}
@@ -132,14 +138,14 @@ async function init() {
     let kit: Sample[] = []
     function layKit(tree: ReturnType<typeof derivation>) {
         for (const k of kit) { k.box.removeFromParent(); for (const o of k.more) o.removeFromParent(); k.tag.remove() }
-        const g = grammar.parseGrammarText(now.text), [w, d] = g.lot ?? [16, 16], list = kinds.slice(0, 9), gap = Math.max(1.5, d * 0.95 / list.length)
+        const g = grammar.parseGrammarText(now.text), [w, d] = g.lot ?? [16, 16], list = kinds.length > 12 ? [] : kinds.slice(0, 9), gap = Math.max(1.5, d * 0.95 / list.length)
         kit = list.map(([mesh, count], i) => {
             // the one of middle size stands for them
             const all = tree.leaves.filter(l => l.mesh === mesh).sort((a, b) => a.box.s.lengthSq() - b.box.s.lengthSq()), leaf = all[all.length >> 1]
-            const box = new Mesh(new tp.BoxGeometry(), new PhysicalMaterial({color: colourOf(replay.meshes, mesh).clone(), roughness: 0.85})), most = Math.max(leaf.box.s.x, leaf.box.s.y, leaf.box.s.z), big = Math.min(1.5, 1.25 / most)
+            const box = new Mesh(new tp.BoxGeometry(), new PhysicalMaterial({color: new Color('#fbf7ee'), roughness: 0.85})), most = Math.max(leaf.box.s.x, leaf.box.s.y, leaf.box.s.z), big = Math.min(1.5, 1.25 / most)
             box.scale.copy(leaf.box.s).multiplyScalar(big)
             box.castShadow = box.receiveShadow = true
-            const front = FRONT[now.name] ?? 1, at = new Vector3((-w / 2 - 2.4) * front, leaf.box.s.y * big / 2, (d * 0.3 - i * gap) * front)
+            const front = FRONT[now.name] ?? 1, at = new Vector3((-w / 2 - 2.4) * front, leaf.box.s.y * big / 2, (d * 0.16 - i * gap) * front)
             box.position.copy(at)
             viewer.scene.addObject(box, {addToRoot: true})
             const tag = document.createElement('span')
@@ -176,15 +182,19 @@ async function init() {
         }
     })
 
-    /** the slider: the first nine tenths are the rules, the last the pieces */
-    const RULES = 0.78
-    const moment = () => { const tree = replay.tree!; return {t: Math.min(1, now.at / RULES) * tree.levels, made: Math.max(0, (now.at - RULES) / (1 - RULES))} }
+    // ── The story: its steps, then the pieces, then one's own numbers
+    const story = (): Step[] => now.name === 'ruins' ? RUINS[Math.round(now.params.Plan)] : COTTAGE
+    const PIECES = () => story().length, OWN = () => story().length + 1
+    const stageOf = (step: number) => { const l = story(), k = l[Math.max(0, Math.min(step, l.length - 1))]; return step < 0 || step >= l.length ? replay.stage([]) : replay.stage(k.whole, k.without) }
+    let from: Node[] = [], to: Node[] = []
+
     function draw() {
         if (!replay.tree) return
-        const {t, made} = moment(), full = thing ? made : 0
-        const come = (l: Node) => { const x = Math.min(1, Math.max(0, full * 1.35 - order.get(l)! * 1)) / 0.35; return Math.min(1, x) }
-        const step = made > 0 ? undefined : replay.tree.steps[Math.min(replay.tree.steps.length - 1, Math.floor(t + 1e-6))]
-        const boxes = replay.at(t, come, step?.nodes)
+        const making = now.step === PIECES(), done = now.step < 0 || now.step > PIECES(), full = !thing ? 0 : done ? 1 : making ? now.f : 0
+        // a piece comes with a small bounce as its box goes, from the ground up
+        const come = (l: Node) => Math.min(1, Math.max(0, full * 1.35 - order.get(l)!) / 0.35)
+        // (until the pieces are here, what is finished is shown by its boxes)
+        const boxes = replay.draw(from, to, making ? Math.min(1, now.f * 4) : now.f, come)
         if (thing) thing.visible = full > 0
         for (const o of rest) o.visible = full >= 1
         if (full > 0) for (const {of, leaf, matrices} of shown) {
@@ -193,34 +203,65 @@ async function init() {
                 base.decompose(p, q, s)
                 m.compose(p, q, s.multiplyScalar(Math.max(1e-4, size)))
                 if ((of as InstancedMesh).isInstancedMesh) (of as InstancedMesh).setMatrixAt(k, m)
-                else { m.decompose(of.position, of.quaternion, of.scale) }
+                else m.decompose(of.position, of.quaternion, of.scale)
             })
             if ((of as InstancedMesh).isInstancedMesh) (of as InstancedMesh).instanceMatrix.needsUpdate = true
         }
-        const said = step && grammar.explainRules(now.text, step.branches.map(branch => ({rule: step.rule, branch})))[0]
-        el('rule-says').textContent = said?.says[0] ?? ''
-        el('rule-text').innerHTML = said ? paint(said.text) : ''
-        el('rule').hidden = !el('rule-text').innerHTML
-        el('counts').innerHTML = `${made > 0 ? model.terminals.length : boxes}<small>${made > 0 ? 'pieces' : boxes === 1 ? 'box' : 'boxes'}</small>`
-        el<HTMLInputElement>('step').value = String(now.at)
+        el('count').textContent = done || making ? '' : `${boxes} ${boxes === 1 ? 'box' : 'boxes'}`
+        const kitOn = now.step >= PIECES()
+        viewer.renderManager.resetShadows()
+        for (const k of kit) { k.box.visible = kitOn && !k.more.length; for (const o of k.more) o.visible = kitOn }
         viewer.setDirty()
     }
-    const paint = (text: string) => text.replace(/[&<>]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'})[c]!).replace(/\s+/g, ' ')
+
+    /** What the page says at this step */
+    function tell() {
+        const l = story(), at = now.step, name = THINGS[now.name].name, step = l[at]
+        document.body.dataset.at = at < 0 ? 'start' : at < l.length ? 'step' : at === l.length ? 'pieces' : 'own'
+        el('say').textContent = at < 0 ? `Nobody modelled this ${name}.` : step ? step.say
+            : at === l.length ? `Put a real piece in every box. It takes ${model.terminals.length} pieces, but only ${kinds.length} kinds.` : 'Now change a number. The same rules run again.'
+        el('more').textContent = at < 0 ? 'A few rules built it, out of a handful of pieces.' : ''
+        el('next').textContent = at < 0 ? 'Show me how' : at < l.length - 1 ? 'Next' : at < l.length ? 'Add the pieces' : 'Change it'
+        el('next').hidden = at > l.length
+        el('back').hidden = at < 0
+        el('back').textContent = at > l.length ? 'How is this one made?' : 'Back'
+        el('dots').innerHTML = at < 0 ? '' : Array.from({length: l.length + 2}, (_, k) => `<i${k === at ? ' class="on"' : ''}></i>`).join('')
+        const lines = step && ruleText(step.rule)
+        el('code').hidden = !lines
+        el('rule-text').innerHTML = lines ? paint(lines) : ''
+    }
+    /** a rule's own lines in the grammar's text */
+    const ruleText = (rule: string) => new RegExp(`^${rule}\\b[^\\n]*-->[^\\n]*(\\n\\s+\\|[^\\n]*)*`, 'm').exec(now.text)?.[0].replace(/[ \t]+/g, ' ')
+    const paint = (text: string) => text.replace(/[&<>]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'})[c]!)
         .replace(/^(\w+)(.*?--&gt;)/, '<b>$1</b><i>$2</i>').replace(/([{|}])/g, '<i>$1</i>')
 
-    // ── Play
-    el('play').innerHTML = ICONS.play
-    el('dice').innerHTML = ICONS.dice
-    const play = (on: boolean) => { now.playing = on; el('play').innerHTML = on ? ICONS.pause : ICONS.play; el('play').setAttribute('aria-label', on ? 'Pause' : 'Play') }
+    function goto(step: number) {
+        const on = step === now.step + 1
+        from = on ? now.step < 0 ? [] : stageOf(now.step) : stageOf(step)
+        now.step = step
+        to = stageOf(step)
+        // (only forwards does it play; back is at once)
+        now.f = on && step <= PIECES() ? 0 : 1
+        now.seen = 0
+        tell()
+        draw()
+    }
     viewer.addEventListener('preFrame', () => {
-        if (!now.playing) return
-        now.at = Math.min(1, now.at + 1 / 60 / 14)
-        if (now.at >= 1) play(false)
+        if (now.f >= 1) return
+        const t = performance.now(), dt = now.seen ? Math.min(0.05, (t - now.seen) / 1000) : 0
+        now.seen = t
+        // (the pieces wait for their files)
+        if (now.step !== PIECES() || thing) now.f = Math.min(1, now.f + dt / (now.step === PIECES() ? 2.6 : 1.5))
         draw()
     })
-    el('play').onclick = () => { if (now.at >= 1) now.at = 0; play(!now.playing); viewer.setDirty() }
-    el<HTMLInputElement>('step').oninput = e => { play(false); now.at = +(e.target as HTMLInputElement).value; draw() }
+    el('next').onclick = () => goto(now.step + 1)
+    el('back').onclick = () => goto(now.step > PIECES() ? 0 : now.step - 1)
+    addEventListener('keydown', e => { if ((e.target as HTMLElement).matches('input')) return; if (e.key === 'ArrowRight' && !el('next').hidden) goto(now.step + 1); else if (e.key === 'ArrowLeft' && now.step >= 0) goto(now.step - 1) })
+    el('dice').innerHTML = ICONS.dice + 'Roll the dice'
     el('dice').onclick = () => show(now.name, Math.floor(Math.random() * 1e6), now.params, true)
+    el('things').innerHTML = Object.entries(THINGS).map(([k, {title}]) => `<button data-name="${k}">${title}</button>`).join('')
+    el('things').onclick = e => { const n = (e.target as HTMLElement).dataset.name; if (n && n !== now.name) { now.step = -1; now.f = 1; void show(n) } }
+    ;(window as any).__grammar = {viewer, now, draw, show, goto, replay, get ready() { return !!thing }, get steps() { return OWN() }}
 
     // ── Its knobs: the attrs of the grammar and the size of its lot, with the ranges its `// @param` lines give
     function knobs() {
@@ -232,12 +273,7 @@ async function init() {
         i.previousElementSibling!.textContent = i.value
         void show(now.name, now.seed, {...now.params, [i.dataset.knob!]: +i.value}, true)
     }
-    el('things').innerHTML = Object.entries(THINGS).map(([k, title]) => `<button data-name="${k}">${title}</button>`).join('')
-    el('things').onclick = e => { const n = (e.target as HTMLElement).dataset.name; if (n) void show(n) }
-    ;(window as any).__grammar = {viewer, now, draw, show, replay, get ready() { return !!thing }}
     await show('ruins')
-    play(true)
-    viewer.setDirty()
 }
 
 _testStart()

@@ -25,39 +25,39 @@
         #things { position: fixed; left: 50%; top: calc(14px + env(safe-area-inset-top)); transform: translateX(-50%); display: flex; gap: 4px; padding: 4px; border-radius: 24px; background: var(--card); box-shadow: 0 2px 14px #22302b1c; }
         #things button { min-height: 36px; padding: 0 16px; border-radius: 18px; font-weight: 600; white-space: nowrap; }
         #things button[aria-pressed=true] { background: var(--ink); color: #fff; }
-        #rule { position: fixed; left: 20px; top: 76px; width: min(390px, calc(100vw - 40px)); }
-        #rule[hidden] { display: none; } #rule p { margin: 0 0 12px; font-size: 21px; line-height: 1.3; font-weight: 600; letter-spacing: -.01em; text-wrap: balance; }
-        #rule pre { margin: 0; color: var(--soft); font: 12.5px/1.65 ui-monospace, Menlo, monospace; white-space: pre-wrap; max-height: 44vh; overflow: auto; }
-        #rule b { color: var(--accent); font-weight: 600; } #rule i { font-style: normal; color: var(--soft); }
-        #rule .n { color: #2b6fb3; border-bottom: 1px dashed #2b6fb388; cursor: ew-resize; touch-action: none; }
-        #knobs { position: fixed; right: 20px; top: 76px; width: 210px; display: grid; gap: 12px; padding: 16px 18px; border-radius: 16px; background: var(--card); box-shadow: 0 2px 14px #22302b1c; box-sizing: border-box; }
-        #knobs label { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; font-weight: 600; font-size: 13px; } #knobs output { color: var(--soft); font-variant-numeric: tabular-nums; } #knobs input { grid-column: 1 / -1; width: 100%; margin: 0; height: 22px; accent-color: var(--accent); }
-        #time { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 14px; width: min(680px, calc(100vw - 32px)); box-sizing: border-box; padding: 8px 18px 8px 8px; border-radius: 30px; background: var(--card); box-shadow: 0 2px 14px #22302b1c; }
-        #play, #dice { flex: none; width: 44px; height: 44px; border-radius: 22px; display: grid; place-content: center; } #play { background: var(--ink); color: #fff; }
-        #time input { flex: 1; min-width: 0; accent-color: var(--accent); height: 32px; }
-        #counts { flex: none; min-width: 96px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; } #counts small { display: block; font-weight: 400; color: var(--soft); }
-        #kit { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+        #told { position: fixed; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(660px, calc(100vw - 28px)); box-sizing: border-box; padding: 22px 26px 18px; border-radius: 24px; background: var(--card); box-shadow: 0 4px 24px #22302b24; text-align: center; }
+        #say { margin: 0; font-size: 22px; line-height: 1.32; font-weight: 650; letter-spacing: -.01em; text-wrap: balance; }
+        #more { margin: 6px 0 0; font-size: 16px; color: var(--soft); } #more:empty { display: none; }
+        #go { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; margin-top: 16px; } [data-at=start] #go { display: flex; justify-content: center; }
+        #next { justify-self: end; min-height: 44px; padding: 0 24px; border-radius: 22px; background: var(--ink); color: #fff; font-weight: 650; } #next[hidden], #back[hidden], #code[hidden] { display: none; }
+        #back { justify-self: start; min-height: 44px; padding: 0 8px; color: var(--soft); font-weight: 600; } #dots { grid-column: 2; display: flex; gap: 7px; } #dots i { width: 8px; height: 8px; border-radius: 4px; background: #22302b26; } #dots i.on { background: var(--accent); width: 22px; }
+        #count { position: fixed; left: 24px; top: 24px; font-weight: 600; color: var(--soft); font-variant-numeric: tabular-nums; }
+        #code { margin-top: 10px; color: var(--soft); font-size: 13px; } #code summary { cursor: pointer; width: max-content; margin: 0 auto; } #code pre { margin: 10px 0 2px; text-align: left; font: 12.5px/1.6 ui-monospace, Menlo, monospace; color: var(--ink); white-space: pre-wrap; max-height: 24vh; overflow: auto; } #code b { color: var(--accent); } #code i { font-style: normal; color: var(--soft); }
+        #knobs { position: fixed; right: 20px; top: 76px; width: 220px; display: none; gap: 12px; padding: 16px 18px; border-radius: 16px; background: var(--card); box-shadow: 0 2px 14px #22302b1c; box-sizing: border-box; } [data-at=own] #knobs { display: grid; }
+        #knobs label { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; font-weight: 600; font-size: 13px; } #knobs output { color: var(--soft); font-variant-numeric: tabular-nums; } #knobs input { grid-column: 1 / -1; width: 100%; margin: 0; height: 24px; accent-color: var(--accent); }
+        #dice { display: none; align-items: center; gap: 8px; min-height: 44px; padding: 0 20px 0 14px; border-radius: 22px; background: var(--ink); color: #fff; font-weight: 650; justify-self: end; grid-column: 3; } [data-at=own] #dice { display: flex; }
+        #kit { position: fixed; inset: 0; pointer-events: none; overflow: hidden; visibility: hidden; } [data-at=pieces] #kit, [data-at=own] #kit { visibility: visible; }
         #kit span { position: absolute; left: 0; top: 0; font-weight: 600; font-size: 13px; color: var(--ink); white-space: nowrap; text-align: center; } #kit small { display: block; font-weight: 400; color: var(--soft); font-size: 11.5px; }
         @media (max-width: 700px) {
-            #rule { left: 16px; top: 66px; } #rule p { font-size: 16px; margin-bottom: 6px; } #rule pre { display: none; }
-            #knobs { left: 16px; right: 16px; top: auto; bottom: calc(88px + env(safe-area-inset-bottom)); width: auto; grid-template-columns: 1fr 1fr; gap: 6px 18px; padding: 10px 14px; }
-            #kit { display: none; } #counts { min-width: 60px; }
+            #told { padding: 16px 18px 12px; border-radius: 20px; } #say { font-size: 18px; } #more { font-size: 14px; } #go { margin-top: 10px; grid-template-columns: 1fr 1fr; } #go button { white-space: nowrap; } #dots { grid-column: 1 / -1; grid-row: 1; justify-self: center; margin-bottom: 10px; } #dice { grid-column: 2; }
+            #knobs { left: 14px; right: 14px; top: 66px; width: auto; grid-template-columns: 1fr 1fr; gap: 6px 18px; padding: 10px 14px; }
+            #kit { display: none; } #count { top: 70px; left: 0; right: 0; text-align: center; }
         }
     </style>
-    <script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./replay.ts;./engine.ts"></script>
+    <script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./replay.ts;./engine.ts;./stories.ts"></script>
 </head>
 <body>
 <noscript>This threepipe example needs JavaScript. Its source and instructions for agents: <a href="../llms.txt">llms.txt</a></noscript>
 <div id="canvas-container"><canvas id="mcanvas"></canvas></div>
 <div id="kit" aria-hidden="true"></div>
 <div id="things" role="group" aria-label="What to make"></div>
-<div id="rule"><p id="rule-says"></p><pre id="rule-text"></pre></div>
-<div id="knobs" role="group" aria-label="Its values"></div>
-<div id="time">
-    <button id="play" aria-label="Play"></button>
-    <input id="step" type="range" min="0" max="1" step="0.001" value="0" aria-label="From the first box to the finished thing">
-    <div id="counts"></div>
-    <button id="dice" aria-label="Another one"></button>
+<div id="count"></div>
+<div id="knobs" role="group" aria-label="Its numbers"></div>
+<div id="told">
+    <p id="say" aria-live="polite"></p>
+    <p id="more"></p>
+    <div id="go"><button id="back"></button><div id="dots" aria-hidden="true"></div><button id="next"></button><button id="dice"></button></div>
+    <details id="code"><summary>The rule</summary><pre id="rule-text"></pre></details>
 </div>
 </body>
 </html>
