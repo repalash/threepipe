@@ -1,4 +1,5 @@
 import {
+    attributeState,
     Color,
     FloatType,
     FullScreenQuad,
@@ -9,6 +10,7 @@ import {
     type IWebGLRenderer,
     LinearFilter,
     makeMeshProxy,
+    Matrix3,
     Mesh,
     NearestFilter,
     NoBlending,
@@ -50,7 +52,7 @@ export interface SkinMap {
     /** The light at the blurs of {@link SKIN_BLUR_SIGMAS}, `size` wide and 1.5 `size` high */
     blurred: WebGLRenderTarget
     /** What the position map was drawn for */
-    positionKey: string
+    positionKey: unknown[]
     /** Whether {@link blurred} has light in it */
     ready: boolean
     /** Everything the light on the mesh depends on, when it was drawn. See {@link lightState} */
@@ -103,6 +105,8 @@ export class SkinLightPass implements IPipelinePass<'skinLight'> {
     renderToScreen = false
     readonly isPass = true
     onDirty: (() => void)[] = []
+    /** Light that goes from skin to skin gets there over some frames: they have to be drawn, also when nothing else asks for them */
+    dirty = () => this.enabled && this._requests.some(r => bouncesOf(r) > 0 && (this._bounces.get(r.mesh)?.frame ?? 0) < BOUNCE_FRAMES)
 
     readonly maps = new Map<Mesh, SkinMap>()
     /** Draw the light in every frame, not only when something it depends on changed. */
@@ -153,7 +157,7 @@ export class SkinLightPass implements IPipelinePass<'skinLight'> {
             defines: {['SKIN_PICKS']: PICK_GRID * PICK_GRID, ['SKIN_GRID']: PICK_GRID},
             uniforms: {
                 places: {value: null}, surfaces: {value: null}, before: {value: null}, light: {value: null}, colorMap: {value: null}, hasMap: {value: false},
-                color: {value: new Color()}, skinUvTransform: {value: new Vector4()}, frame: {value: 0},
+                color: {value: new Color()}, skinUvTransform: {value: new Vector4()}, mapTransform: {value: new Matrix3()}, frame: {value: 0},
             },
             vertexShader: 'void main() { gl_Position = vec4(position.xy, 0., 1.); }',
             fragmentShader: bounceFrag,
@@ -316,7 +320,8 @@ export class SkinLightPass implements IPipelinePass<'skinLight'> {
             })
         }
         const uv = [...map.layout.scale, ...map.layout.offset] as const
-        const pose = [versionOf(mesh.geometry.attributes.position), versionOf(mesh.geometry.attributes.normal), ...uv, ...mesh.matrixWorld.elements, ...mesh.morphTargetInfluences ?? [],
+        const {position, normal, [uvName]: uvs} = mesh.geometry.attributes as any
+        const pose = [...[position, normal, uvs, mesh.geometry.index].flatMap(attributeState), ...uv, ...mesh.matrixWorld.elements, ...mesh.morphTargetInfluences ?? [],
             ...((mesh as SkinnedMesh).skeleton?.bones ?? []).flatMap(o => o.matrixWorld.elements)]
         if (pose.length !== b.pose.length || pose.some((v, i) => v !== b.pose[i])) {
             b.pose = pose
@@ -339,6 +344,10 @@ export class SkinLightPass implements IPipelinePass<'skinLight'> {
         u.light.value = map.blurred.texture
         u.colorMap.value = material.map
         u.hasMap.value = !!material.map
+        if (material.map) {
+            if (material.map.matrixAutoUpdate) material.map.updateMatrix()
+            u.mapTransform.value.copy(material.map.matrix)
+        }
         u.color.value.copy(material.color)
         u.skinUvTransform.value.set(...uv)
         u.frame.value = b.frame++
@@ -370,8 +379,8 @@ export class SkinLightPass implements IPipelinePass<'skinLight'> {
 
     private _updatePosition(renderer: IWebGLRenderer, map: SkinMap, camera: ICamera) {
         const g = map.mesh.geometry
-        const key = [g.uuid, versionOf(g.attributes.position), versionOf(g.attributes[map.uvName]), versionOf(g.index), map.uvName, map.mmPerUnit, ...map.layout.scale, ...map.layout.offset].join()
-        if (map.positionKey === key) return
+        const key = [g, ...[g.attributes.position, g.attributes[map.uvName], g.index].flatMap(a => attributeState(a as any)), map.uvName, map.mmPerUnit, ...map.layout.scale, ...map.layout.offset]
+        if (key.length === map.positionKey.length && key.every((v, i) => v === map.positionKey[i])) return
         map.positionKey = key
         let material = this._positionMaterials.get(map.uvName)
         if (!material) {
@@ -410,7 +419,7 @@ void main() { vPosition = position * mm; gl_Position = vec4((${map.uvName} * ski
                 proxy: makeMeshProxy(r.mesh, lightMaterial),
                 position: this._createTarget(r.size, r.size, 'skinPosition', float ? FloatType : undefined),
                 blurred: this._createTarget(r.size, r.size * 1.5, 'skinBlurred'),
-                positionKey: '', ready: false, state: [], unseen: 0,
+                positionKey: [], ready: false, state: [], unseen: 0,
             }
             map.proxy.userData.__areaShadowOf = r.mesh
             this.maps.set(r.mesh, map)
@@ -486,14 +495,11 @@ export function lightState(scene: Pick<IScene, 'traverseVisible' | 'environment'
     return state
 }
 
-/** Version of an attribute, also of an interleaved one */
-const versionOf = (a: any): number | undefined => a?.version ?? a?.data?.version
-
 /** The place, the shape and the material of a skin mesh, as a list to compare with the one of the last draw. */
 export function meshState({mesh, material, size, uvName, mmPerUnit}: SkinMapRequest): unknown[] {
     const g = mesh.geometry, m = material as any
-    const state: unknown[] = [size, uvName, mmPerUnit, g, versionOf(g.attributes.position), versionOf(g.attributes.normal), versionOf(g.attributes[uvName]), versionOf(g.index),
-        versionOf(g.attributes.skinThickness), material.userData._skin?.through, material.userData._skin?.bounce, mesh.receiveShadow, ...mesh.matrixWorld.elements, ...mesh.morphTargetInfluences ?? [],
+    const {position, normal, [uvName]: uv, skinThickness, color} = g.attributes as any
+    const state: unknown[] = [size, uvName, mmPerUnit, g, ...[position, normal, uv, g.index, skinThickness, material.vertexColors ? color : undefined].flatMap(attributeState), material.userData._skin?.through, material.userData._skin?.bounce, mesh.receiveShadow, ...mesh.matrixWorld.elements, ...mesh.morphTargetInfluences ?? [],
         material.version, ...material.color.toArray(), ...material.normalScale.toArray(), ...material.specularColor.toArray(),
         material.envMapRotation.x, material.envMapRotation.y, material.envMapRotation.z]
     for (const k of SKIN_LIGHT_PROPERTIES) state.push(...textureState(m[k]))

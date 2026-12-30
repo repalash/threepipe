@@ -17,6 +17,7 @@ Seen on 2026-12-30, from their videos, sites and repositories.
 | FritsKarl's studio (a picture, not released), on GNM too | The reference and the live person side by side, a wipe between them, buttons for eight angles. Hair in locks that can be picked and styled alone, a parting that is placed with a click | Many steps in a long row of tabs |
 | Overclock human (announced as open source) | A skeleton with muscles that move the skin | Not out yet |
 | AllSports (a video; its repository was not found) | About 1,900 motions, picked from a wall of pictures. An agent builds one, another checks it | Licence not known |
+| [Human in Motion](https://human-in-motion.ai), all rights reserved | A person that walks and runs by its muscles, on GNM Body and GNM Head as in our plan. Its maker lists every source with its licence | One figure, no editor. The code, the body and the clothes may not be taken: only the sources that it names |
 
 For motion, by their README: [Kimodo](https://github.com/nv-tlabs/kimodo) (NVIDIA, code Apache 2.0) makes motions from words, [Handcraft](https://github.com/kevintngo/handcraft) (MIT) has 64 for hands. GameRig is GPL: it can be used beside ours, not in it.
 
@@ -31,6 +32,10 @@ Where we are behind, from our own videos: the first look. Dark background, tired
 - eyes, teeth, gums and tongue are the same points in the same order; of the skin 9,349 of 12,466 points are in the same place, and 16,304 of 17,662 quads are the same
 - the 383 expressions are the same, to 3e-7 mm
 - only the neck has another mesh, from 1.37 to 1.53 m of 1.71 m
+
+Human in Motion replaced the hands and feet of GNM Body with those of MakeHuman (CC0), and its ears with those of ICT-FaceKit (MIT). To look at before step 4: whether ours need that too.
+
+Data for later, with the licences that its maker names (to check at each source before use): walking averages by Van Criekinge et al. 2023 (CC0), running averages by Carter et al. 2024 and Fukuchi et al. 2017 (CC BY 4.0), muscle strength from OpenSim Gait2392 (CC BY 3.0), bones and muscles from BodyParts3D (CC BY 4.0). Écorché and Z-Anatomy are CC BY-SA 4.0: what is made from them has to be shared under the same licence, so not in our packages.
 
 So the detailed face, its expressions and its skin can stay as they are, and the body begins at the neck. It has no correction for bent joints yet. [Picture](https://files.threepipe.org/b/threepipe/pr-468/gnm-body.jpg): in orange, what is our head.
 

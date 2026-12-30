@@ -31,5 +31,10 @@ export function syncMeshProxy(proxy: Mesh, mesh: Mesh, layers: number) {
     proxy.layers.mask = layers
     proxy.morphTargetInfluences = mesh.morphTargetInfluences
     proxy.morphTargetDictionary = mesh.morphTargetDictionary
-    if ((mesh as InstancedMesh).isInstancedMesh) (proxy as InstancedMesh).count = (mesh as InstancedMesh).count
+    if ((mesh as InstancedMesh).isInstancedMesh) {
+        const from = mesh as InstancedMesh, to = proxy as InstancedMesh
+        to.count = from.count
+        to.instanceMatrix = from.instanceMatrix
+        to.morphTexture = from.morphTexture
+    }
 }

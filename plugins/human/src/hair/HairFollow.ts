@@ -1,5 +1,6 @@
 import {
     AttachedBindMode,
+    attributeState,
     type BufferAttribute,
     DataTexture,
     DoubleSide,
@@ -46,13 +47,16 @@ class SurfacePose {
     static Of(surface: Mesh, places: Places) {
         const all = SurfacePose._all.get(surface) ?? []
         SurfacePose._all.set(surface, all)
-        let pose = all.find(p => p.places === places)
-        if (!pose) all.push(pose = new SurfacePose(surface, places))
+        const key = attributeState(places as any)
+        let pose = all.find(p => p._key.every((v, i) => v === key[i]))
+        if (!pose) all.push(pose = new SurfacePose(surface, places, key))
         pose._users++
         return pose
     }
 
     readonly rest: DataTexture
+    /** The vertices at rest. A copy: the attribute that they come from may change */
+    readonly places: Places
     readonly target: WebGLRenderTarget
     /** Counts the changes of the pose */
     version = 0
@@ -63,7 +67,7 @@ class SurfacePose {
     private _scene = new Scene()
     private _camera = new OrthographicCamera()
 
-    private constructor(readonly surface: Mesh, readonly places: Places) {
+    private constructor(readonly surface: Mesh, places: Places, private _key: unknown[]) {
         this.rest = dataTexture(places.count, d => {
             for (let i = 0; i < places.count; i++) {
                 d[4 * i] = places.getX(i)
@@ -72,6 +76,8 @@ class SurfacePose {
                 d[4 * i + 3] = 1
             }
         })
+        const kept = this.rest.image.data as unknown as Float32Array
+        this.places = {count: places.count, getX: i => kept[4 * i], getY: i => kept[4 * i + 1], getZ: i => kept[4 * i + 2]}
         const {width, height} = this.rest.image
         this.target = new WebGLRenderTarget(width, height, FLOAT_TARGET)
         this.target.texture.name = 'hairFollowVertices'
@@ -93,9 +99,15 @@ class SurfacePose {
 
     private _refresh = () => { this._state = [] }
 
+    /** Whether the vertices are not where they were at rest, by a morph target or another position */
+    get moved() {
+        const now = attributeState(this.surface.geometry.attributes.position as BufferAttribute)
+        return !!this.surface.morphTargetInfluences?.some(w => w) || this._key.some((v, i) => v !== now[i])
+    }
+
     update(renderer: IWebGLRenderer | WebGLRenderer) {
         const mesh = this.surface, skeleton = (mesh as SkinnedMesh).skeleton
-        const state: unknown[] = [mesh.geometry.attributes.position, (mesh.geometry.attributes.position as BufferAttribute).version, ...mesh.morphTargetInfluences ?? []]
+        const state: unknown[] = [...attributeState(mesh.geometry.attributes.position as BufferAttribute), ...mesh.morphTargetInfluences ?? []]
         // the pose is relative to the mesh: a head that turns as a whole changes nothing here
         if (skeleton) {
             mesh.updateWorldMatrix(true, false)
@@ -144,6 +156,8 @@ export class HairFollow {
     /** Counts the changes of the pose */
     version = 0
     private _drawn = -1
+    /** Around the strands at rest */
+    private _still?: Sphere
 
     /**
      * @param strands `row`: the number of points, when all strands have as many
@@ -189,7 +203,7 @@ export class HairFollow {
     get shape() { return this._pose.places }
 
     /**
-     * @param bounds is set to a sphere around the hair in its pose, for a mesh with a skeleton
+     * @param bounds the sphere around the hair at rest. It is set to one around the hair in its pose
      * @returns whether the hair moved
      */
     update(renderer: IWebGLRenderer | WebGLRenderer, bounds?: Sphere | null): boolean {
@@ -204,7 +218,11 @@ export class HairFollow {
         if (moved) {
             this._drawn = pose.version
             this.version++
-            if ((this.surface as SkinnedMesh).skeleton && bounds) posedSphere(this.surface as SkinnedMesh, bounds).radius += this._reach
+            if (bounds) {
+                this._still ??= bounds.clone()
+                if ((this.surface as SkinnedMesh).skeleton || pose.moved) posedSphere(this.surface, bounds).radius += this._reach
+                else bounds.copy(this._still)
+            }
             renderer.setRenderTarget(this.target)
             this._quad.render(renderer as WebGLRenderer)
         }

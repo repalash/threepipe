@@ -14,6 +14,6 @@ void main() {
     #include <morphtarget_vertex>
     #include <skinning_vertex>
     vPlace = (modelMatrix * vec4(transformed, 1.)).xyz;
-    vSurface = mat3(modelMatrix) * objectNormal;
+    vSurface = transpose(inverse(mat3(modelMatrix))) * objectNormal;
     gl_Position = vec4((SKIN_UV * skinUvTransform.xy + skinUvTransform.zw) * 2. - 1., 0., 1.);
 }

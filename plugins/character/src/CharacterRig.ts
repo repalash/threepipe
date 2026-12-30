@@ -27,7 +27,8 @@ export interface CharacterInfo {
 
 interface Part {expression: number, times: number[], values: number[], step?: boolean, at: number, stride: number}
 interface Target {node: Object3D, path: 'morph' | 'position' | 'quaternion' | 'scale', index: number, base: number[], parts: Part[]}
-interface Turned {node: Object3D, rest: Quaternion}
+/** `pose`: its rest with the expression of now */
+interface Turned {node: Object3D, rest: Quaternion, pose: Quaternion}
 
 const v = new Vector3(), q = new Quaternion(), q1 = new Quaternion(), q2 = new Quaternion(), q3 = new Quaternion()
 const EYE_YAW = 0.5, EYE_PITCH = 0.3, HEAD_YAW = 0.9, HEAD_PITCH = 0.5
@@ -109,7 +110,7 @@ export class CharacterRig {
         this._strength = this.expressions.map((_, i) => this._strength[i] ?? 0)
         const turned = (name?: string) => {
             const node = name === undefined ? undefined : find(name)
-            return node && {node, rest: node.quaternion.clone()}
+            return node && {node, rest: node.quaternion.clone(), pose: node.quaternion.clone()}
         }
         this._eyes = (this.info.eyes ?? []).map(turned).filter(e => !!e)
         this._look = this._eyes.map((_, i) => this._look[i] ?? [0, 0])
@@ -120,6 +121,15 @@ export class CharacterRig {
     change(run: () => void) {
         this.rest()
         run()
+        this.bind()
+        this._express()
+        this._pose()
+    }
+
+    /** Finds the nodes of the character again, after its parts or {@link info} changed. What it shows now stays */
+    refresh() {
+        // at rest there is nothing to take back, and its shape of now is the new one
+        if (this._strength.some(s => s) || [this._headLook, ...this._look].flat().some(a => a) || Math.abs(this._turn.w) < 1) this.rest()
         this.bind()
         this._express()
         this._pose()
@@ -144,6 +154,7 @@ export class CharacterRig {
     }
 
     private _express() {
+        let turned = false
         for (const {node, path, index, base, parts} of this._targets) {
             if (path === 'quaternion') {
                 q.fromArray(base as any)
@@ -156,6 +167,11 @@ export class CharacterRig {
                     q.multiply(q2.fromArray(p.values as any).invert()).multiply(q1)
                 }
                 node.quaternion.copy(q)
+                for (const t of [this._head, ...this._eyes]) {
+                    if (t?.node !== node) continue
+                    t.pose.copy(q)
+                    turned = true
+                }
                 continue
             }
             const now = [...base]
@@ -173,6 +189,8 @@ export class CharacterRig {
             if (path === 'morph') (node as SkinnedMesh).morphTargetInfluences![index] = now[0]
             else node[path].fromArray(now)
         }
+        // where it looks comes on top of an expression that turns the same node
+        if (turned) this._pose()
     }
 
     /** The eyes go to a place in the world, as far as they turn, and the head as {@link headShare} says. `null`: straight ahead */
@@ -232,12 +250,12 @@ export class CharacterRig {
         return to.setFromEuler(EULER.set(this._headLook[1], this._headLook[0], 0, 'YXZ') as any).multiply(this._turn)
     }
 
-    /** Turns a node by a turn in the space of the root, from its rest */
-    private _apply({node, rest}: Turned, turn: Quaternion) {
-        // between the root and the node, at rest: the head itself does not count twice, as eyes are its children
+    /** Turns a node by a turn in the space of the root, from its rest and its expression */
+    private _apply({node, pose}: Turned, turn: Quaternion) {
+        // between the root and the node, without where it looks: the head itself does not count twice, as eyes are its children
         q1.identity()
-        for (let p = node.parent; p && p !== this.root; p = p.parent) q1.premultiply(p === this._head?.node ? this._head.rest : p.quaternion)
-        node.quaternion.copy(q1).invert().multiply(turn).multiply(q1).multiply(rest)
+        for (let p = node.parent; p && p !== this.root; p = p.parent) q1.premultiply(p === this._head?.node ? this._head.pose : p.quaternion)
+        node.quaternion.copy(q1).invert().multiply(turn).multiply(q1).multiply(pose)
         node.updateMatrixWorld(true)
     }
 

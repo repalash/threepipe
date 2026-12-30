@@ -522,7 +522,8 @@ export class Face {
             delete this._done.shape
         }
         const changed = (part: Part, key: string) => {
-            if (this._done[part] === key) return false
+            // a recipe without this part has no key: it still has to be made once
+            if (part in this._done && this._done[part] === key) return false
             this._done[part] = key
             return true
         }

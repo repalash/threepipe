@@ -40,6 +40,8 @@ export const characterGLTFExtension = {
             beforeParse: (input: Object3D | Object3D[]) => [input].flat().forEach(root => root.traverse(o => {
                 const info = o.userData.character as CharacterInfo | undefined
                 if (!info) return
+                // an animation moves places, turns and sizes, which a node with a matrix does not have
+                if (info.expressions?.some(e => e.tracks.some(t => !t.name.includes('.morphTargetInfluences')))) writer.options.trs = true
                 // the shape of a character is without its expression of now, which its component keeps
                 const rig = (o as any).getComponent?.('CharacterComponent', true)?.rig as CharacterRig | undefined
                 if (rig) resting.push(rig.rest())

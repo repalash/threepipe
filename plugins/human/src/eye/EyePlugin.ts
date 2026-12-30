@@ -19,6 +19,7 @@ import {
     Vector2,
     Vector4,
 } from 'threepipe'
+import {GENERATED} from '../utils/generated'
 import {createUserDataGLTFExtension} from '../utils/userDataGLTFExtension'
 import {irisMapsOf, type IrisOptions} from './irisMaps'
 import {createScleraMap, type ScleraOptions} from './scleraMap'
@@ -222,12 +223,17 @@ export const eyeGLTFExtension = createUserDataGLTFExtension('WEBGI_materials_eye
     m.userData._eye = {...EYE_DEFAULTS}
 }, {
     textures: {irisMap: 'RGBA', scleraMap: 'RGB'},
-    skip: (s: EyeSettings) => [...s.iris ? ['irisMap', 'irisHeightMap'] : [], ...s.sclera ? ['scleraMap'] : []],
+    skip: (s: EyeSettings) => {
+        const made = (t?: object | null) => !t || GENERATED.has(t)
+        // with a picture of its own, an iris has all that it is made of in the file
+        return [...s.iris && made(s.irisMap) ? ['irisMap', ...made(s.irisHeightMap) ? ['irisHeightMap'] : []] : [], ...s.sclera && made(s.scleraMap) ? ['scleraMap'] : []]
+    },
     restore: (s: EyeSettings) => {
         if (s.sclera && !s.scleraMap) s.scleraMap = createScleraMap(s.sclera) as any
         if (!s.iris || s.irisMap) return
         const {irisMap, irisHeightMap} = irisMapsOf(s.iris)
-        Object.assign(s, {irisMap, irisHeightMap})
+        s.irisMap = irisMap
+        s.irisHeightMap ??= irisHeightMap
     },
 })
 

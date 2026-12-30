@@ -37,10 +37,13 @@ export class CharacterComponent extends Object3DComponent {
         this.uiConfig?.children?.unshift(() => this._sliders())
     }
 
-    /** Reads the character again, after its parts or its shape changed. It has to be at rest then */
+    /** Reads the character again, after its parts or its description changed. When its shape changed, it has to be at rest */
     refresh() {
         const info = this.object.userData.character as CharacterInfo | undefined
+        const last = this.rig
         this.rig = info ? CharacterRig.Of(this.object as any, info) : undefined
+        // the same description, but maybe other nodes or other values in it
+        if (this.rig && this.rig === last) this.rig.refresh()
         if (this.rig?.setExpression(this._wanted)) this._dirty()
     }
 

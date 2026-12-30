@@ -417,10 +417,8 @@ export class HairPlugin extends AViewerPluginSync {
             }
             const follow = o.geometry?.userData.__hair?.follow as HairFollow | undefined
             // the shadows of area lights are drawn again when this changes
-            if (follow) {
-                follow.update(manager.webglRenderer, o.geometry.boundingSphere)
-                o.userData.__areaShadowVersion = follow.version
-            }
+            if (follow) follow.update(manager.webglRenderer, o.geometry.boundingSphere)
+            if (o.geometry?.userData.__hair) o.userData.__areaShadowVersion = `${follow?.version ?? 0} ${o.material?.userData?._hair?.width ?? HAIR_DEFAULTS.width}`
         })
     }
 

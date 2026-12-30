@@ -15,6 +15,7 @@ import {
 } from 'threepipe'
 import {gaussian, periodicNoise, seededRandom} from '../utils/random'
 import {EYE} from './eyeShape'
+import {GENERATED} from '../utils/generated'
 import {finish, type Steps} from '../utils/steps'
 
 export interface IrisOptions {
@@ -204,6 +205,7 @@ export function *createIrisMapsSteps({color = IRIS_COLORS.green.color, ring = IR
     irisMap.name = 'iris'
     irisHeightMap.name = 'irisHeight'
     // the colour is in the map
+    GENERATED.add(irisMap).add(irisHeightMap)
     return {irisMap, irisHeightMap, irisColor: '#ffffff'}
 }
 

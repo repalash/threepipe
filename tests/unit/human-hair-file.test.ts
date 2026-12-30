@@ -76,6 +76,63 @@ describe('HairPlugin.GetStrands', () => {
         for (let i = 0; i < before.length; i += 3) v.fromArray(before, i).applyMatrix4(m).toArray(want, i)
         near(strands.points, want, 1e-6)
     })
+
+    it('moves them too when the positions of the followed mesh were changed in place', () => {
+        const g = new PlaneGeometry(0.2, 0.2, 4, 4), strands = growHair(g, {count: 50, length: 0.03, points: 4}), hair = HairPlugin.CreateHair(strands), mesh = new Mesh(g)
+        HairPlugin.Follow(hair, mesh)
+        const p = g.attributes.position as BufferAttribute
+        for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) + 0.5)
+        p.needsUpdate = true
+        near(HairPlugin.GetStrands(hair).points, strands.points.map((v, i) => i % 3 ? v : v + 0.5), 1e-6)
+        // other hair, made for the mesh as it is now, does not move
+        const later = growHair(g, {count: 50, length: 0.03, points: 4}), more = HairPlugin.CreateHair(later)
+        HairPlugin.Follow(more, mesh)
+        near(HairPlugin.GetStrands(more).points, later.points, 1e-6)
+    })
+})
+
+describe('HairFollow', () => {
+    // counts what is drawn: the shaders need a GPU
+    const renderer = () => {
+        const r = {draws: 0, target: null as any, autoClear: true, xr: {enabled: false}, shadowMap: {autoUpdate: true}, getRenderTarget: () => r.target, getActiveCubeFace: () => 0, getActiveMipmapLevel: () => 0, setRenderTarget: (t: any) => { r.target = t }, render: () => { r.draws++ }}
+        return r
+    }
+    const setup = (g: BufferGeometry) => {
+        const mesh = new Mesh(g), hair = HairPlugin.CreateHair(growHair(g, {count: 50, length: 0.03, points: 4})), follow = HairPlugin.Follow(hair, mesh), r = renderer()
+        const update = () => follow.update(r as any, hair.geometry.boundingSphere), holds = (x: number) => hair.geometry.boundingSphere!.containsPoint(new Vector3(x, 0, 0) as any)
+        return {mesh, update, holds}
+    }
+
+    it('sees a change of an interleaved position, or another one with the same version', async() => {
+        const {InterleavedBuffer, InterleavedBufferAttribute} = await import('three'), g = new PlaneGeometry(0.2, 0.2, 4, 4).toNonIndexed()
+        const buffer = new InterleavedBuffer(g.attributes.position.array.slice(), 3)
+        g.setAttribute('position', new InterleavedBufferAttribute(buffer, 3, 0) as any)
+        const {update} = setup(g)
+        expect([update(), update()]).toEqual([true, false])
+        buffer.needsUpdate = true
+        expect([update(), update()]).toEqual([true, false])
+        g.setAttribute('position', new BufferAttribute(new Float32Array(buffer.array), 3))
+        expect([update(), update()]).toEqual([true, false])
+    })
+
+    it('has bounds that hold the hair of a mesh without a skeleton, when it moves', () => {
+        const g = new PlaneGeometry(0.2, 0.2, 4, 4), n = g.attributes.position.count
+        g.morphTargetsRelative = true
+        g.morphAttributes.position = [new BufferAttribute(Float32Array.from({length: 3 * n}, (_, i) => i % 3 ? 0 : 1), 3)]
+        const {mesh, update, holds} = setup(g)
+        update()
+        expect(holds(1)).toBe(false)
+        mesh.morphTargetInfluences![0] = 1
+        update()
+        expect(holds(1)).toBe(true)
+        mesh.morphTargetInfluences![0] = 0
+        update()
+        expect(holds(1)).toBe(false)
+        for (let i = 0; i < n; i++) (g.attributes.position as BufferAttribute).setX(i, 2)
+        g.attributes.position.needsUpdate = true
+        update()
+        expect(holds(2)).toBe(true)
+    })
 })
 
 describe('hair in a GLB', () => {

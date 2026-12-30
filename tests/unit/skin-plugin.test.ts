@@ -123,8 +123,9 @@ describe('SkinPlugin settings', () => {
 
 describe('when the light on the skin is drawn again', () => {
     const setup = () => {
-        const scene = new Scene(), light = new DirectionalLight(0xffffff, 2), material = new MeshPhysicalMaterial({normalMap: new Texture()})
+        const scene = new Scene(), light = new DirectionalLight(0xffffff, 2), material = new MeshPhysicalMaterial({normalMap: new Texture(), vertexColors: true})
         const mesh = new Mesh(new PlaneGeometry(1, 1), material)
+        mesh.geometry.setAttribute('color', new Float32BufferAttribute(new Float32Array(12).fill(1), 3))
         light.position.set(1, 2, 3)
         scene.add(light, mesh)
         const state = () => {
@@ -144,6 +145,8 @@ describe('when the light on the skin is drawn again', () => {
 
     it.each<[string, (s: ReturnType<typeof setup>) => void]>([
         ['the light moves', s => s.light.position.setX(5)],
+        ['the positions are other ones, with the same version', s => s.mesh.geometry.setAttribute('position', s.mesh.geometry.attributes.position.clone())],
+        ['the vertex colours change', s => {s.mesh.geometry.attributes.color.needsUpdate = true}],
         ['the light changes colour', s => s.light.color.set(0xff0000)],
         ['the light goes to another layer', s => s.light.layers.set(2)],
         ['the light is hidden', s => {s.light.visible = false}],
@@ -165,4 +168,22 @@ describe('when the light on the skin is drawn again', () => {
         const b = s.state()
         expect(b.length !== a.length || b.some((v, i) => v !== a[i])).toBe(true)
     })
+})
+
+it('the skin asks for frames until the light that goes from skin to skin has settled', async() => {
+    const {SkinLightPass} = await import('../../plugins/human/src/skin/SkinLightPass')
+    const material = new MeshPhysicalMaterial(), mesh = new Mesh(new PlaneGeometry(1, 1), material)
+    const pass = new SkinLightPass({} as any, () => []) as any
+    expect(pass.dirty()).toBe(false)
+    pass._requests = [{mesh, material}]
+    expect(pass.dirty()).toBe(true)
+    pass._bounces.set(mesh, {frame: 14})
+    expect(pass.dirty()).toBe(false)
+    pass._bounces.set(mesh, {frame: 3})
+    expect(pass.dirty()).toBe(true)
+    material.userData._skin = {bounce: 0}
+    expect(pass.dirty()).toBe(false)
+    material.userData._skin = {bounce: 1}
+    pass.enabled = false
+    expect(pass.dirty()).toBe(false)
 })

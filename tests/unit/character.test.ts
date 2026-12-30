@@ -127,6 +127,50 @@ describe('CharacterRig gaze', () => {
         for (const e of eyes) expect(at(e, front)).toBeLessThan(1e-3)
     })
 
+    it('comes on top of an expression that turns the head or an eye, in any order', () => {
+        const {rig, neck, eyes, info} = person(), turned = new Quaternion().setFromEuler(new Euler(0, 0, 0.3))
+        for (const name of ['neck', 'eyeL']) info.expressions.push({name: 'tilt ' + name, tracks: [{name: name + '.quaternion', times: [0, 1], values: [0, 0, 0, 1, ...turned.toArray()]}]})
+        rig.refresh()
+        const nod = new Quaternion().setFromEuler(new Euler(0, 0.5, 0)), both = nod.clone().multiply(turned)
+        rig.turn(0.5 * 180 / Math.PI)
+        rig.setExpression({'tilt neck': 1, 'tilt eyeL': 1})
+        expect(neck.quaternion.angleTo(both)).toBeCloseTo(0, 5)
+        expect(eyes[1].quaternion.angleTo(turned)).toBeCloseTo(0, 5)
+        rig.turn(0)
+        expect(neck.quaternion.angleTo(turned)).toBeCloseTo(0, 5)
+        rig.turn(0.5 * 180 / Math.PI)
+        expect(neck.quaternion.angleTo(both)).toBeCloseTo(0, 5)
+        const back = rig.rest()
+        expect(neck.quaternion.angleTo(new Quaternion())).toBeCloseTo(0, 5)
+        back()
+        expect(neck.quaternion.angleTo(both)).toBeCloseTo(0, 5)
+        rig.setExpression({'tilt neck': 0, 'tilt eyeL': 0})
+        expect(neck.quaternion.angleTo(nod)).toBeCloseTo(0, 5)
+    })
+
+    it('finds the nodes again after a part was replaced, with the expression of now', () => {
+        const {rig, root, head, neck, info} = person()
+        rig.setExpression({smile: 0.5, open: 1})
+        const other = head.clone(), jaw = new Bone()
+        other.morphTargetInfluences = [0, 0.1, 0]
+        jaw.name = 'jaw'
+        head.removeFromParent()
+        neck.getObjectByName('jaw')!.removeFromParent()
+        root.add(other as any)
+        neck.add(jaw)
+        info.expressions[0].tracks[0].values = [0, 0.8]
+        rig.refresh()
+        expect(round(other.morphTargetInfluences)).toEqual([0.4, 0.1, 0])
+        expect(jaw.rotation.x).toBeCloseTo(0.4, 5)
+        rig.setExpression({smile: 0, open: 0})
+        expect(round(other.morphTargetInfluences)).toEqual([0, 0.1, 0])
+        expect(jaw.rotation.x).toBeCloseTo(0, 5)
+        // at rest, another shape is the new one
+        other.morphTargetInfluences[1] = 0.3
+        rig.refresh()
+        expect(round(other.morphTargetInfluences)).toEqual([0, 0.3, 0])
+    })
+
     it('gets there in a moment, then rests', () => {
         const {rig} = person()
         rig.lookAt(new Vector3(0.5, 0.1, 2))
@@ -142,7 +186,7 @@ describe('a character in a GLB', () => {
     const save = async(root: any) => {
         const exporter = new tp.GLTFExporter2()
         for (const ext of [...tp.GLTFExporter2.ExportExtensions, C.characterGLTFExtension.export]) exporter.register(ext as any)
-        const glb = await new Promise<ArrayBuffer>((resolve, reject) => exporter.parse(root, resolve as any, reject as any, {exportExt: 'glb', trs: true}))
+        const glb = await new Promise<ArrayBuffer>((resolve, reject) => exporter.parse(root, resolve as any, reject as any, {exportExt: 'glb'}))
         return {glb, json: JSON.parse(new TextDecoder().decode(new Uint8Array(glb, 20, new DataView(glb).getUint32(12, true))))}
     }
     const load = async(data: ArrayBuffer | string) => {
@@ -158,7 +202,10 @@ describe('a character in a GLB', () => {
     }
 
     it('has its expressions, eyes and terms again, and nothing plays by itself', async() => {
-        const {root} = person(), {glb, json} = await save(root)
+        const {root, jaw} = person()
+        jaw.position.set(0, -0.05, 0.02) // a node that an animation moves must not have a matrix
+        const {glb, json} = await save(root)
+        expect(json.nodes.filter((n: any) => n.matrix)).toEqual([])
         expect(json.extensionsUsed).toEqual(expect.arrayContaining(['WEBGI_character', 'KHR_character', 'KHR_character_expression', 'KHR_character_expression_morphtarget', 'KHR_character_expression_joint']))
         expect(json.extensions.KHR_character_expression.expressions.map((e: any) => e.name)).toEqual(['smile', 'blink', 'open'])
         expect(json.extensionsRequired ?? []).toEqual([])

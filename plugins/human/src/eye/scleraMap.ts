@@ -1,5 +1,6 @@
 import {ClampToEdgeWrapping, Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, MathUtils, RGBAFormat, SRGBColorSpace, UnsignedByteType} from 'threepipe'
 import {gaussian, periodicNoise, seededRandom} from '../utils/random'
+import {GENERATED} from '../utils/generated'
 import {finish, type Steps} from '../utils/steps'
 import {EYE} from './eyeShape'
 
@@ -76,6 +77,7 @@ export function *createScleraMapSteps({veins = 1, yellow = 0.15, seed = 1, nose 
     map.colorSpace = SRGBColorSpace
     map.name = 'sclera'
     map.needsUpdate = true
+    GENERATED.add(map)
     return map
 }
 

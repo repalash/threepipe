@@ -152,3 +152,23 @@ describe('lens of the portrait camera', () => {
         expect(c.projectionMatrix.toArray()).toEqual(before)
     })
 })
+
+describe('eyes in a file', () => {
+    const save = async(eye: any) => {
+        const {eyeGLTFExtension} = await import('../../plugins/human/src'), def: any = {}, textures: unknown[] = []
+        const writer = {extensionsUsed: {}, processTexture: (t: unknown) => textures.push(t) - 1, checkEmptyMap: () => true, applyTextureTransform: () => undefined}
+        ;(eyeGLTFExtension.export(writer as any) as any).writeMaterial({userData: {_eye: eye}}, def)
+        return {saved: def.extensions['WEBGI_materials_eye'], textures}
+    }
+
+    it('have only the numbers of what was made from them, but a picture that someone brought', async() => {
+        const {createIrisMaps, createScleraMap} = await import('../../plugins/human/src'), {Texture} = await import('three'), size = 64
+        const iris = {seed: 3, size}, made = createIrisMaps(iris), own = new Texture()
+        const plain = await save({iris, irisMap: made.irisMap, irisHeightMap: made.irisHeightMap, sclera: {size}, scleraMap: createScleraMap({size})})
+        expect(plain.textures).toEqual([])
+        expect(Object.keys(plain.saved).sort()).toEqual(['iris', 'sclera'])
+        const brought = await save({iris, irisMap: own, sclera: {size}, scleraMap: own})
+        expect(brought.textures).toEqual([own, own])
+        expect(brought.saved).toMatchObject({iris, irisMap: {index: 0}, scleraMap: {index: 1}})
+    })
+})

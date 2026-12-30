@@ -212,6 +212,7 @@ export class SculptHead {
         this._normals(this._position, this._normal)
         this._draw()
         this.geometry.computeBoundingSphere()
+        this._stale = 'all'
     }
 
     private _draw() {
@@ -256,17 +257,46 @@ export class SculptHead {
             unit(n, 3 * i)
         }
         this._draw()
+        for (const i of points) {
+            this.geometry.boundingSphere?.expandByPoint(P.fromArray(p, 3 * i))
+            if (this._stale !== 'all') for (let k = start[i]; k < start[i + 1]; k++) this._stale.add(Math.floor(quad[k] / 4 ** this._steps.length))
+        }
+    }
+
+    /** Spheres around the quads that come from one of the cage: x, y, z and the square of the radius */
+    private _patches = new Float32Array(0)
+    /** The ones that are not up to date */
+    private _stale: 'all' | Set<number> = 'all'
+    private _patchSpheres() {
+        const q = this._quads, p = this._position, all = 4 ** this._steps.length, count = q.length / 4 / all
+        if (this._patches.length !== 4 * count) this._patches = new Float32Array(4 * count)
+        for (const g of this._stale === 'all' ? Array.from({length: count}, (_, i) => i) : this._stale) {
+            const from = 4 * all * g, to = from + 4 * all
+            let x = 0, y = 0, z = 0, r = 0
+            for (let i = from; i < to; i++) {
+                x += p[3 * q[i]]
+                y += p[3 * q[i] + 1]
+                z += p[3 * q[i] + 2]
+            }
+            x /= 4 * all
+            y /= 4 * all
+            z /= 4 * all
+            for (let i = from; i < to; i++) r = Math.max(r, (p[3 * q[i]] - x) ** 2 + (p[3 * q[i] + 1] - y) ** 2 + (p[3 * q[i] + 2] - z) ** 2)
+            this._patches.set([x, y, z, r * 1.0001], 4 * g)
+        }
+        this._stale = new Set()
+        return this._patches
     }
 
     /** Where a ray meets the head, in its own space */
     hit(ray: Ray): SculptHit | undefined {
-        const q = this._quads, p = this._position, {origin: o, direction: d} = ray, all = 4 ** this._steps.length
+        const q = this._quads, p = this._position, {origin: o, direction: d} = ray, all = 4 ** this._steps.length, spheres = this._patchSpheres()
         let best = Infinity, found = -1
         // the quads that come from one of the cage lie together: most are left out by a sphere around them
         for (let g = 0; g < q.length; g += 4 * all) {
-            const a = 3 * q[g], b = 3 * q[g + 4 * (all - 1) + 2], mx = (p[a] + p[b]) / 2 - o.x, my = (p[a + 1] + p[b + 1]) / 2 - o.y, mz = (p[a + 2] + p[b + 2]) / 2 - o.z
+            const s4 = g / all, mx = spheres[s4] - o.x, my = spheres[s4 + 1] - o.y, mz = spheres[s4 + 2] - o.z, r2 = spheres[s4 + 3]
             const t = mx * d.x + my * d.y + mz * d.z, away = mx * mx + my * my + mz * mz - t * t
-            if (away > 4e-4 || t - 0.02 > best) continue
+            if (away > r2 || t - Math.sqrt(r2) > best) continue
             for (let f = g; f < g + 4 * all; f += 4) {
                 for (const [i, j, k] of TRIANGLES) {
                     const s = meet(p, 3 * q[f + i], 3 * q[f + j], 3 * q[f + k], o, d)

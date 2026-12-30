@@ -130,6 +130,17 @@ describe('SculptHead', () => {
         h.state = after
         expect(place(h, hit.vertex).distanceTo(place(flat, hit.vertex))).toBeGreaterThan(0.002)
     })
+    it('finds clay that was pulled far out, and has bounds that hold it', () => {
+        const h = new SculptHead(model()), hit = at(h, 0, 0), far = hit.point.z + 0.1
+        h.grab(hit, {radius: 0.02, strength: 1})(new Vector3(0, 0, 0.1))
+        expect(at(h, 0, 0).point.z).toBeCloseTo(far, 2)
+        expect(h.geometry.boundingSphere!.containsPoint(new Vector3(0, 0, far - 1e-3))).toBe(true)
+        // from the side, where the ray meets only what was pulled
+        const side = h.hit(new Ray(new Vector3(1, hit.point.y, hit.point.z + 0.05), new Vector3(-1, 0, 0)))!
+        expect(side.point.x).toBeGreaterThan(0)
+        expect(side.point.x).toBeLessThan(0.02)
+    })
+
     it('has the normals of the whole mesh after a dab', () => {
         const h = new SculptHead(m), n = (h as any)._normal as Float32Array
         h.dab('crease', at(h, 0.03, 0.02), {radius: 0.02, strength: 1})

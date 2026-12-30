@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest'
-import {Bone, BoxGeometry, CylinderGeometry, Float32BufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene, Skeleton, SkinnedMesh, Texture, Uint16BufferAttribute, Vector3} from 'three'
+import {Bone, BoxGeometry, CylinderGeometry, Float32BufferAttribute, InstancedMesh, InterleavedBuffer, InterleavedBufferAttribute, Matrix4, Mesh, MeshBasicMaterial, MeshPhysicalMaterial, PerspectiveCamera, Scene, Skeleton, SkinnedMesh, Texture, Uint16BufferAttribute, Vector3} from 'three'
 import {createHairGeometry, hairShare} from '../../plugins/human/src'
 import {meanColor} from '../../plugins/human/src/hair/HairPlugin'
 import {ambientDirections, areaSamples, casterSphere, casterState, ViewTurns} from '../../plugins/webgi-plugins/src'
@@ -111,6 +111,36 @@ describe('samples of the area light shadows', () => {
         expect(casterSphere(mesh as any).radius).toBeGreaterThan(10)
     })
 
+    it('fit around the displacement of a caster, and of the largest of its instances', () => {
+        const material = new MeshPhysicalMaterial({displacementMap: new Texture(), displacementScale: 0.5, displacementBias: -0.1}), g = new BoxGeometry(1, 1, 1), plain = new Mesh(g, new MeshPhysicalMaterial())
+        const r = casterSphere(plain).radius
+        expect(casterSphere(new Mesh(g, material)).radius).toBeCloseTo(r + 0.4)
+        expect(casterSphere(plain).radius).toBeCloseTo(r) // the one of the geometry stays as it is
+        const many = new InstancedMesh(g, material, 2)
+        many.setMatrixAt(0, new Matrix4().makeScale(3, 3, 3))
+        many.setMatrixAt(1, new Matrix4())
+        expect(casterSphere(many).radius).toBeCloseTo(3 * r + 1.2)
+    })
+
+    it('fit around two meshes that share a geometry, each bound in its own way', () => {
+        const g = new BoxGeometry(1, 1, 1), n = g.attributes.position.count
+        g.setAttribute('skinIndex', new Uint16BufferAttribute(new Uint16Array(4 * n), 4))
+        g.setAttribute('skinWeight', new Float32BufferAttribute(Float32Array.from({length: 4 * n}, (_, i) => i % 4 ? 0 : 1), 4))
+        const meshes = [0, 10].map(x => {
+            const mesh = new SkinnedMesh(g, new MeshBasicMaterial()), bone = new Bone()
+            mesh.add(bone)
+            mesh.position.x = x
+            mesh.updateMatrixWorld(true)
+            mesh.bind(new Skeleton([bone]))
+            return mesh
+        })
+        for (const mesh of [...meshes, ...meshes]) {
+            const sphere = casterSphere(mesh)
+            expect(sphere.center.length()).toBeCloseTo(0)
+            expect(sphere.radius).toBeCloseTo(Math.sqrt(0.75))
+        }
+    })
+
     it('fit around a skinned caster in its pose, with its morph targets', () => {
         const g = new CylinderGeometry(0.2, 0.2, 4, 12, 16), p = g.attributes.position, index: number[] = [], weight: number[] = []
         for (let i = 0; i < p.count; i++) {
@@ -176,6 +206,20 @@ describe('samples of the area light shadows', () => {
         expect(t.complete).toBe(true)
     })
 
+    it('leave nothing of the shadows before, when no frames come to replace them', async() => {
+        const {AreaLightShadowPlugin} = await import('../../plugins/webgi-plugins/src'), plugin = new AreaLightShadowPlugin() as any
+        const weigh = (seen: number[], fresh: number[], whole?: number[]) => {
+            const map = {seen}
+            return [plugin._weigh(map, 2, {fresh, whole}).before, map.seen]
+        }
+        // two lights and the ambient light
+        expect(weigh([50, 50, 0, 90], [12, 12, 16], [12, 12, 16])).toEqual([[24, 24, 0, 32], [36, 36, 0, 48]])
+        plugin.accumulate = false
+        expect(weigh([50, 50, 0, 90], [12, 12, 16], [12, 12, 16])).toEqual([[0, 0, 0, 0], [12, 12, 0, 16]])
+        // the second part of the views of a frame adds to the first
+        expect(weigh([32, 32, 0, 0], [0, 0, 16])).toEqual([[32, 32, 0, 0], [32, 32, 0, 16]])
+    })
+
     it('are spread over the light also when there are only the first few of them', () => {
         for (const n of [1, 2, 7, 12, 16, 32]) expect(new Set(Array.from({length: n}, (_, i) => ViewTurns.Spread(i, n))).size).toBe(n)
         for (const aspect of [0.4, 1]) {
@@ -202,6 +246,16 @@ describe('samples of the area light shadows', () => {
         })).toBe(true)
         expect(changed(() => mesh.geometry.attributes.position.needsUpdate = true)).toBe(true)
         expect(changed(() => mesh.instanceMatrix.needsUpdate = true)).toBe(true)
+        // another buffer with the same version, and an interleaved one, which has its version somewhere else
+        expect(changed(() => mesh.geometry.setAttribute('uv', mesh.geometry.attributes.uv.clone()))).toBe(true)
+        expect(changed(() => mesh.geometry.setIndex(mesh.geometry.index.clone()))).toBe(true)
+        const buffer = new InterleavedBuffer(new Float32Array(48), 2)
+        mesh.geometry.setAttribute('uv', new InterleavedBufferAttribute(buffer, 2, 0))
+        changed(() => { /* the new buffer */ })
+        expect(changed(() => buffer.needsUpdate = true)).toBe(true)
+        // each instance with its own shape
+        expect(changed(() => mesh.morphTexture = new Texture())).toBe(true)
+        expect(changed(() => mesh.morphTexture.needsUpdate = true)).toBe(true)
         expect(changed(() => mesh.material.alphaTest = 0.5)).toBe(true)
         // hair compiles its visible material again when the camera starts and stops: its shadows come from another one
         expect(changed(() => mesh.material.needsUpdate = true)).toBe(true)

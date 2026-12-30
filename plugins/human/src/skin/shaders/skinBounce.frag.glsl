@@ -7,6 +7,7 @@ uniform sampler2D light; // SkinLightPass: at three blurs. Before the skin gives
 uniform sampler2D colorMap;
 uniform vec3 color;
 uniform vec4 skinUvTransform;
+uniform mat3 mapTransform; // of the colour map
 uniform float frame;
 uniform bool hasMap;
 uint seed;
@@ -35,7 +36,7 @@ void main() {
         if (w <= 0.) continue;
         // the light where it was blurred the most, and what the skin there gives back of it
         vec4 l = texture2D(light, vec2(0.5, 2. / 3.) + uv * vec2(0.5, 1. / 3.));
-        vec3 c = hasMap ? color * textureLod(colorMap, (uv - skinUvTransform.zw) / skinUvTransform.xy, 5.).rgb : color;
+        vec3 c = hasMap ? color * textureLod(colorMap, (mapTransform * vec3((uv - skinUvTransform.zw) / skinUvTransform.xy, 1.)).xy, 5.).rgb : color;
         sum += w * vec4(l.rgb / max(l.a, 1e-3) * step(0.01, l.a) * sqrt(c), 1.);
     }
     sum *= float(size.x * size.y) / float(SKIN_PICKS);

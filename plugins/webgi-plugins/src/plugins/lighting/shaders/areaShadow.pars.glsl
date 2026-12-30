@@ -50,9 +50,10 @@ float areaShadowAmbient(const in vec3 viewPosition, const in vec3 viewNormal) {
     ivec2 range = ivec2(areaShadowRange[AREA_SHADOW_LIGHTS] + 0.5);
     if (range.y < 1) return 1.;
     vec3 p = areaShadowWorld(viewPosition), n = transpose(mat3(viewMatrix)) * viewNormal;
-    float v = 0., s = 1e-4;
-    int by = areaShadowStep(areaShadowSubset.y);
-    for (int k = range.x + areaShadowFirst(by); k < range.x + range.y; k += by) {
+    float v = 0., s = 0.;
+    int by = areaShadowStep(areaShadowSubset.y), first = areaShadowFirst(by);
+    // when the surface faces none of the views of this pixel, it takes those of the next one
+    for (int other = 0; other < by && s == 0.; other++) for (int k = range.x + (first + other) % by; k < range.x + range.y; k += by) {
         // the direction of a view from its matrix: the third row of a parallel projection points away from its light
         vec3 d = -normalize(vec3(texelFetch(areaShadowViews, ivec2(0, k), 0).z, texelFetch(areaShadowViews, ivec2(1, k), 0).z, texelFetch(areaShadowViews, ivec2(2, k), 0).z));
         float c = dot(n, d);
@@ -60,7 +61,7 @@ float areaShadowAmbient(const in vec3 viewPosition, const in vec3 viewNormal) {
         s += c;
         v += c * areaShadowView(k, p, n);
     }
-    return v / s;
+    return s > 0. ? v / s : 1.;
 }
 
 #if NUM_RECT_AREA_LIGHTS > 0

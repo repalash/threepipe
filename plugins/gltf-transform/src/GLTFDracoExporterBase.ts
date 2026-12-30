@@ -1,6 +1,7 @@
 import {
     Extension,
     ExtensionProperty,
+    GLB_BUFFER,
     GLTF,
     Graph,
     PlatformIO,
@@ -253,6 +254,8 @@ class GenericExtensionProperty extends ExtensionProperty<any> {
     readonly parentTypes: string[] = [PropertyType.MATERIAL, PropertyType.MESH, PropertyType.NODE, PropertyType.SCENE]
     readonly propertyType: string = 'GenericExtension'
     textures: Record<string, [TextureInfo, Texture|null]> = {}
+    /** What its `bufferView` has, like the strands of hair */
+    bytes?: Uint8Array
 
     addTexture(key: string, texInfo: TextureInfo, texture: Texture | null, channels = 0x1111) {
         this.setRef(key, texture, {channels})
@@ -273,6 +276,37 @@ abstract class GenericExtension extends Extension {
     abstract readonly extensionName: string
 
     textureChannels: Record<string, number> = {}
+    /** Of the times that the writer asks, one before it writes the buffers */
+    prewriteTypes = [PropertyType.ACCESSOR]
+
+    private _readBytes({jsonDoc: {json, resources}}: ReaderContext, prop: GenericExtensionProperty, {bufferView}: Record<string, any>) {
+        const view = typeof bufferView === 'number' ? json.bufferViews?.[bufferView] : undefined
+        if (!view) return
+        const buffer = resources[json.buffers![view.buffer].uri ?? GLB_BUFFER], from = view.byteOffset ?? 0
+        prop.bytes = buffer.slice(from, from + view.byteLength)
+    }
+
+    private _properties() {
+        const root = this.document.getRoot()
+        return [...root.listMaterials(), ...root.listMeshes(), ...root.listNodes(), ...root.listScenes()]
+            .map(p => p.getExtension<GenericExtensionProperty>(this.extensionName)).filter(p => !!p)
+    }
+
+    prewrite(context: WriterContext): this {
+        for (const {bytes} of this._properties()) {
+            if (!bytes) continue
+            const buffer = this.document.getRoot().listBuffers()[0] ?? this.document.createBuffer()
+            const views = context.otherBufferViews.get(buffer) ?? []
+            context.otherBufferViews.set(buffer, views)
+            views.push(bytes)
+        }
+        return this
+    }
+
+    /** The data of the extension, with the number that its bytes have in the new file */
+    private _written(context: WriterContext, prop: GenericExtensionProperty): Record<string, any> {
+        return {...prop.getExtras(), ...prop.bytes ? {bufferView: context.otherBufferViewsIndexMap.get(prop.bytes)} : {}}
+    }
 
     read(context: ReaderContext): this {
         const jsonDoc = context.jsonDoc
@@ -304,6 +338,7 @@ abstract class GenericExtension extends Extension {
                 }
 
                 paramsExt.setExtras(paramsExtDef2)
+                this._readBytes(context, paramsExt, paramsExtDef2)
                 // console.log({...paramsExtDef})
             }
         })
@@ -314,6 +349,7 @@ abstract class GenericExtension extends Extension {
                 context.meshes[meshIndex].setExtension(this.extensionName, paramsExt)
                 const paramsExtDef = meshDef.extensions[this.extensionName] as Record<string, any>
                 paramsExt.setExtras(paramsExtDef)
+                this._readBytes(context, paramsExt, paramsExtDef)
             }
         })
         const nodeDefs = jsonDoc.json.nodes || []
@@ -323,6 +359,7 @@ abstract class GenericExtension extends Extension {
                 context.nodes[nodeIndex].setExtension(this.extensionName, paramsExt)
                 const paramsExtDef = nodeDef.extensions[this.extensionName] as Record<string, any>
                 paramsExt.setExtras(paramsExtDef)
+                this._readBytes(context, paramsExt, paramsExtDef)
                 // console.log(paramsExtDef)
             }
         })
@@ -333,6 +370,7 @@ abstract class GenericExtension extends Extension {
                 context.scenes[sceneIndex].setExtension(this.extensionName, paramsExt)
                 const paramsExtDef = sceneDef.extensions[this.extensionName] as Record<string, any>
                 paramsExt.setExtras(paramsExtDef)
+                this._readBytes(context, paramsExt, paramsExtDef)
                 // console.log(paramsExtDef)
             }
         })
@@ -351,8 +389,7 @@ abstract class GenericExtension extends Extension {
                     const materialIndex = context.materialIndexMap.get(material)!
                     const materialDef = jsonDoc.json.materials![materialIndex]
                     materialDef.extensions = materialDef.extensions || {}
-                    const extensionDef = paramsExt.getExtras()
-                    const extensionDef2 = {...extensionDef}
+                    const extensionDef2 = this._written(context, paramsExt)
 
                     // console.log(paramsExt.textures)
                     for (const [key, value] of Object.entries(paramsExt.textures)) {
@@ -379,7 +416,7 @@ abstract class GenericExtension extends Extension {
                     const meshIndex = context.meshIndexMap.get(mesh)!
                     const meshDef = jsonDoc.json.meshes![meshIndex]
                     meshDef.extensions = meshDef.extensions || {}
-                    meshDef.extensions[this.extensionName] = paramsExt.getExtras()
+                    meshDef.extensions[this.extensionName] = this._written(context, paramsExt)
                 }
             })
         this.document.getRoot()
@@ -390,7 +427,7 @@ abstract class GenericExtension extends Extension {
                     const nodeIndex = context.nodeIndexMap.get(node)!
                     const nodeDef = jsonDoc.json.nodes![nodeIndex]
                     nodeDef.extensions = nodeDef.extensions || {}
-                    nodeDef.extensions[this.extensionName] = paramsExt.getExtras()
+                    nodeDef.extensions[this.extensionName] = this._written(context, paramsExt)
                 }
             })
         this.document.getRoot()
@@ -402,7 +439,7 @@ abstract class GenericExtension extends Extension {
                     const sceneDef = jsonDoc.json.scenes![sceneIndex]
                     if (!sceneDef) return
                     sceneDef.extensions = sceneDef.extensions || {}
-                    sceneDef.extensions[this.extensionName] = paramsExt.getExtras()
+                    sceneDef.extensions[this.extensionName] = this._written(context, paramsExt)
                 }
             })
 
