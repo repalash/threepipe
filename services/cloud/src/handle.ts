@@ -18,7 +18,7 @@ import {CloudEnv, jsonBody} from './env'
  *
  * Someone who signs in from one of our own apps (OWN_APPS, src/connect.ts) came to use that app, not threepipe cloud: they are
  * not asked, and get a handle made of random letters ({@link giveHandle}), which says nothing about them in a shared link. They may
- * pick their own once, on the account page (`users.handle_random`). What they saved until then stays at its URLs: each drive
+ * pick their own once, on the account page: a handle of that form is always one we gave ({@link isRandomHandle}). What they saved until then stays at its URLs: each drive
  * item keeps the handle it was made under (`drive_items.handle`), and nobody else can take a `user-…` handle.
  */
 
@@ -60,13 +60,17 @@ export const setHandleOnSignIn = (env: CloudflareBindings): SignInHook<CloudEnv>
     }
 }
 
+const RANDOM_LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789'
+const RANDOM = new RegExp(`^user-[${RANDOM_LETTERS}]{8}$`)
+/** Whether a handle is one {@link giveHandle} made: nobody can pick a `user-…` one (RESERVED). */
+export const isRandomHandle = (handle: string) => RANDOM.test(handle)
+
 /** Sets a random handle (`user-k3x9q2mf`) for a user who has none yet. */
 export async function giveHandle(env: CloudflareBindings, userId: string) {
-    const letters = 'abcdefghjkmnpqrstuvwxyz23456789'
     for (let attempt = 0; attempt < 3; attempt++) {
-        const handle = 'user-' + Array.from(crypto.getRandomValues(new Uint8Array(8)), b => letters[b % letters.length]).join('')
+        const handle = 'user-' + Array.from(crypto.getRandomValues(new Uint8Array(8)), b => RANDOM_LETTERS[b % RANDOM_LETTERS.length]).join('')
         try {
-            await env.PRIMARY_DB.prepare('UPDATE users SET username = ?, handle_set = ?, handle_random = 1 WHERE id = ? AND handle_set IS NULL')
+            await env.PRIMARY_DB.prepare('UPDATE users SET username = ?, handle_set = ? WHERE id = ? AND handle_set IS NULL')
                 .bind(handle, new Date().toISOString(), userId).run()
             return
         } catch (e) {
@@ -93,8 +97,8 @@ export function handleRoutes(app: Hono<CloudEnv>) {
             const db = c.env.PRIMARY_DB
             const [, r] = await db.batch([
                 // items from before their handle was stored stay under the random one
-                db.prepare('UPDATE drive_items SET handle = (SELECT username FROM users WHERE id = ?1) WHERE owner_id = ?1 AND handle IS NULL AND EXISTS (SELECT 1 FROM users WHERE id = ?1 AND handle_random = 1)').bind(user.id),
-                db.prepare('UPDATE users SET username = ?, handle_set = ?, handle_random = NULL WHERE id = ? AND (handle_set IS NULL OR handle_random = 1)').bind(handle, new Date().toISOString(), user.id),
+                db.prepare('UPDATE drive_items SET handle = ?2 WHERE owner_id = ?1 AND handle IS NULL AND EXISTS (SELECT 1 FROM users WHERE id = ?1 AND username = ?2)').bind(user.id, user.username),
+                db.prepare('UPDATE users SET username = ?, handle_set = ? WHERE id = ? AND username = ?').bind(handle, new Date().toISOString(), user.id, user.username),
             ])
             if (!r.meta.changes) throw new HTTPException(409, {message: 'your handle is set; it cannot change'})
         } catch (e) {

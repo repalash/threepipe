@@ -94,7 +94,7 @@ npm run deploy                   # the first one creates the D1 database: commit
 - The handle (`users.username`, in the `d/<handle>/` URLs) is picked once. GitHub gives the login; a new Google account
   has none, so it picks one on its first visit ("Choose your handle", `POST /api/v1/handle`); until then every route but
   `/api/v1/me` answers 403 `{handle: true}` (`src/handle.ts`). An account made in one of our own apps has a random one
-  (`user-k3x9q2mf`, `users.handle_random`) and may pick another once, on `/account`. A drive item keeps the handle it was made
+  (`user-k3x9q2mf`) and may pick another once, on `/account`. A drive item keeps the handle it was made
   under (`drive_items.handle`), so its files and links stay where they are.
 - Not Cloudflare yet: its profile has no email-verified flag, and accounts are linked by email.
 

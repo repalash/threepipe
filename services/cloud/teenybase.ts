@@ -4,11 +4,9 @@ import {baseFields, authFields, createdTrigger, updatedTrigger} from 'teenybase/
 // The username is the handle, in the URLs of the user's drive (`d/<username>/`), so it is picked once and never changes.
 // `handle_set`: when it was picked (src/handle.ts). GitHub gives its login and a password sign-up names it; a Google
 // sign-up has none (teenybase makes one from the email), so the user picks it on the first visit. Only the Worker writes it.
-// `handle_random`: 1 while it is the random one an account got from one of our own apps: the user may still pick one, once.
 const userFields = [
     ...authFields.map(f => f.name === 'username' ? {...f, noUpdate: true} : f),
     {name: 'handle_set', type: 'text', sqlType: 'text', noInsert: true, noUpdate: true},
-    {name: 'handle_random', type: 'integer', sqlType: 'integer', noInsert: true, noUpdate: true},
 ]
 
 /**
