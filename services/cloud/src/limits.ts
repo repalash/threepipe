@@ -72,6 +72,8 @@ export const CATALOG_EDGE_CACHE = 'max-age=86400, stale-while-revalidate=3600'
 export const ACCESS_KEY_SECONDS = 30 * DAY
 /** An app key (Sign in with threepipe); the app asks again, silently once approved. */
 export const APP_KEY_SECONDS = DAY
+/** The app key of one of our own apps (OWN_APPS): people stay signed in there, as in any app they use. */
+export const OWN_APP_KEY_SECONDS = 30 * DAY
 
 // ---- drive (src/drive.ts) ----
 /** The sum of a user's drive files, per role. */
@@ -127,6 +129,13 @@ export const REPORTS_DAILY = {
     /** bytes of attached files, all reports */
     fileBytes: 20 * GB,
 }
+
+// ---- votes on the catalog's assets (src/votes.ts) ----
+/** Votes in 24 hours, by who votes: anonymous ones per IP address (a school or an office shares one). */
+export const VOTES_DAILY: Record<'staff' | 'user' | 'anon', number> = {staff: 5000, user: 1000, anon: 300}
+
+/** Assets a user can like (src/likes.ts). */
+export const LIKES_MAX = 5000
 
 // ---- per user ----
 /** A user's row of user_limits (set by an admin): each one set replaces the role's limit. */

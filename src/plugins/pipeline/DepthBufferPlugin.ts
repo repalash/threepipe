@@ -104,7 +104,8 @@ export class DepthBufferPlugin
         extraDefines: {
             ['DEPTH_PACKING']: RGBADepthPacking,
             ['HAS_DEPTH_BUFFER']: ()=>this.target?.texture ? 1 : undefined,
-            ['HAS_GBUFFER']: ()=>this.isPrimaryGBuffer && this.target?.texture ? 1 : undefined,
+            // only while the plugin draws, see GBufferPlugin
+            ['HAS_GBUFFER']: ()=>this.isPrimaryGBuffer && this.target?.texture && !this.isDisabled() ? 1 : undefined,
         },
         priority: 100,
         isCompatible: () => true,

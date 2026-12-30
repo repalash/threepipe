@@ -1,6 +1,7 @@
 // Renames a source (who made the assets) in the catalog tables, keeping everything else of its assets (previews, counts,
-// metadata, files, tags, parts) as it is: writes the assets and links under the new name, then deletes the old rows,
-// files, tags, parts and links. The files keep their URLs.
+// metadata, files, tags, parts, how much they were used, their votes) as it is: writes the assets and links under the new name, moves
+// their use and votes to it (their rank comes back with the next nightly run), then deletes the old rows, files, tags, parts and links. The files keep their URLs. Use since the last
+// nightly run is not in the tables yet and is lost (services/cloud/README.md, How assets are used): best run after one.
 //
 //   npm run assets -- rename-source --from <old> --to <new> [--api <url>] [--token-file <file>] [--apply] [--purge]
 //
@@ -21,7 +22,7 @@ if (!args.from || !args.to || args.from === args.to) throw new Error('--from and
 const slug = /^[a-z0-9][a-z0-9-]*$/
 if (!slug.test(args.to)) throw new Error(`--to must be a slug: ${args.to}`)
 const token = adminToken(args['token-file'])
-if (!token) throw new Error('no ADMIN_SERVICE_TOKEN: set it in the environment or give --token-file')
+if (!token) throw new Error('no ADMIN_SERVICE_TOKEN: set it in the environment or give --token-file (a staff key does not open the table API this script reads)')
 const LINK_COLUMNS = ['from_asset', 'relation', 'to_asset']
 const q = s => JSON.stringify(s)
 
@@ -46,6 +47,12 @@ const failures = await writeAssets(args.api, token, assets.map(a => ({...a, sour
 if (failures.length) throw new Error(`nothing deleted, writing failed:\n${failures.map(f => f.message).join('\n')}`)
 const newLinks = uniqueLinks.map(l => ({...Object.fromEntries(LINK_COLUMNS.map(c => [c, l[c]])), from_asset: rename(l.from_asset), to_asset: rename(l.to_asset)}))
 for (let i = 0; i < newLinks.length; i += 24) await call('threepipe_asset_links', 'insert', {values: newLinks.slice(i, i + 24), or: 'REPLACE'})
+// a source is once in a key, before its slash. REPLACE: an asset of the new name that was deleted may have left a row
+for (const [table, column] of [['threepipe_asset_daily', 'asset'], ['threepipe_asset_domains', 'asset'], ['threepipe_asset_scores', 'asset'], ['threepipe_asset_likes', 'asset'], ['threepipe_asset_votes', 'asset_a'], ['threepipe_asset_votes', 'asset_b']])
+    await call(table, 'update', {where: `${column} ~ ${prefix}`, set: {[column]: `replace(${column}, ${q(args.from + '/')}, ${q(args.to + '/')})`}, or: 'REPLACE'})
+// a vote between sets names a source as `source:<name>` (a kit's name stays); the sets' scores are written again by the next run
+for (const column of ['set_a', 'set_b'])
+    await call('threepipe_set_votes', 'update', {where: `${column} == ${q('source:' + args.from)}`, set: {[column]: q('source:' + args.to)}, or: 'REPLACE'})
 await call('threepipe_asset_links', 'delete', {where: `from_asset ~ ${prefix} | to_asset ~ ${prefix}`})
 await call('threepipe_asset_files', 'delete', {where: `asset ~ ${prefix}`})
 await call('threepipe_asset_tags', 'delete', {where: `asset ~ ${prefix}`})

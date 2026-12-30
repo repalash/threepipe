@@ -45,12 +45,6 @@ const sectionEffects = {
     'dof-plugin': ['dof'],
 }
 
-function isVisible(id) {
-    const rect1 = document.getElementById(id)?.getBoundingClientRect();
-    const viewHeight = Math.max(document.documentElement.clientHeight, window.innerHeight);
-    return !rect1 ? false : (rect1.bottom >= 0 && rect1.top < viewHeight);
-}
-
 // Returns a function that disposes the viewer and removes every listener.
 export function setupWebgiShowcase(canvas) {
     const state = {disposed: false, cleanups: []}
@@ -97,6 +91,18 @@ async function init(canvas, state) {
         ],
     });
     state.onCleanup(() => viewer.dispose())
+    let visible = true
+    const sync = () => { viewer.enabled = visible && !document.hidden }
+    const visibility = new IntersectionObserver(([entry]) => {
+        visible = entry.isIntersecting
+        sync()
+    })
+    visibility.observe(canvas)
+    document.addEventListener('visibilitychange', sync)
+    state.onCleanup(() => {
+        visibility.disconnect()
+        document.removeEventListener('visibilitychange', sync)
+    })
 
     viewer.serializePluginsIgnored = [LoadingScreenPlugin.PluginType]
     const loading = viewer.getPlugin(LoadingScreenPlugin)
@@ -249,25 +255,35 @@ async function init(canvas, state) {
     splitLine.className = 'split-line'
     viewer.container.appendChild(splitLine)
 
+    // Only track the pointer inside the viewer during the comparison lesson.
+    const resetSplit = () => {
+        if (splitLine.style.display !== 'block') return
+        for (const key of Object.keys(splitPasses)) splitPasses[key].pass.split = splitOn[key] ? 0.01 : 1
+        splitLine.style.display = 'none'
+    }
     const onMouseMove = (e) => {
-        if (!isVisible('play-around-section')) {
-            if (splitLine.style.display === 'none') return
-            for (const key of Object.keys(splitPasses)) splitPasses[key].pass.split = splitOn[key] ? 0.01 : 1
-            splitLine.style.display = 'none'
-            return
-        }
-
-        const rect = viewer.canvas.getBoundingClientRect()
-        let x = (e.clientX - rect.left) / rect.width
-
-        splitLine.style.display = x > 0 ? 'block' : 'none'
-        splitLine.style.left = `${e.clientX - rect.left}px`
-
-        x = Math.max(0.01, x) // clamp to prevent shader recompile
+        const rect = canvas.getBoundingClientRect()
+        const x = Math.max(0.01, Math.min(1, (e.clientX - rect.left) / rect.width))
+        splitLine.style.display = 'block'
+        splitLine.style.left = (100 * x) + '%'
         for (const key of Object.keys(splitPasses)) if (splitOn[key]) splitPasses[key].pass.split = x
     }
-    window.addEventListener('mousemove', onMouseMove)
-    state.onCleanup(() => window.removeEventListener('mousemove', onMouseMove))
+    const stopCompare = () => {
+        viewer.container.removeEventListener('mousemove', onMouseMove)
+        viewer.container.removeEventListener('mouseleave', resetSplit)
+        resetSplit()
+    }
+    const comparison = new IntersectionObserver(([entry]) => {
+        if (!entry.isIntersecting) return stopCompare()
+        viewer.container.addEventListener('mousemove', onMouseMove)
+        viewer.container.addEventListener('mouseleave', resetSplit)
+    })
+    const lesson = document.getElementById('play-around-section')
+    if (lesson) comparison.observe(lesson)
+    state.onCleanup(() => {
+        comparison.disconnect()
+        stopCompare()
+    })
 
     // scrolling to a section turns its effects on (wide screens only; on narrow screens the buttons still work)
     const sections = {
@@ -277,11 +293,11 @@ async function init(canvas, state) {
         'ssrefl-plugin': () => setEffects(sectionEffects['ssrefl-plugin'], true),
         'bloom-plugin': () => {
             setEffects(sectionEffects['bloom-plugin'], true)
-            if (!prompt.animationRunning) prompt.startAnimation();
+            if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !prompt.animationRunning) prompt.startAnimation();
         },
         'dof-plugin': () => {
             setEffects(sectionEffects['dof-plugin'], true)
-            if (!prompt.animationRunning) prompt.startAnimation();
+            if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !prompt.animationRunning) prompt.startAnimation();
         },
     }
 
@@ -294,7 +310,9 @@ async function init(canvas, state) {
             .map(f => f?.target.id && sections[f.target.id]?.());
     }, {
         root: null, // Default to the viewport
-        threshold: 0.5, // At least 50% of the element must be visible
+        // A code block can be taller than the screen. Activate the section
+        // as it crosses the reading area, regardless of its length.
+        rootMargin: '-68px 0px -100px 0px',
     });
     Object.keys(sections).forEach(section => {
         const elem = document.getElementById(section)

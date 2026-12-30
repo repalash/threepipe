@@ -1,6 +1,6 @@
 #!/bin/bash
 # End-to-end test of the local worker: sign-up, access link, agents.md, key, uploads (s a b p), serving, ownership,
-# deletes, staff removal, findings (s/report/), revoking, the drive (items, folders, signed URLs, links, quota), app sign-in
+# deletes, staff removal, findings (s/report/), the files page's lists, revoking, the drive (items, folders, signed URLs, links, quota), app sign-in
 # (connect), the sample asset catalog and its page, the cache headers and the rate limits. Starts `teeny dev` (port 8787),
 # then again with the rate limits enforced, and stops it at the end.
 # Usage: npm test
@@ -181,6 +181,57 @@ R=$(curl -s -H "Authorization: Bearer $TS" "$A/api/v1/findings"); R2=$(curl -s -
 SKL=$(curl -s -X POST $A/api/v1/access-links -H "Authorization: Bearer $TS" -H 'content-type: application/json' -d '{"name":"findings"}' | j "['url']"); SK=$(printf %s "${SKL#*#}" | curl -s --data-binary @- "$A/api/v1/access/key")
 [ "$(code -H "Authorization: Bearer $SK" "$A/api/v1/findings")" = "200" ] && ok "a staff access key lists the findings" || bad "findings with a key"
 [ "$(code "$A/findings")" = "200" ] && [ "$(code "$A/findings/page.js")" = "200" ] && ok "the findings page" || bad "findings page"
+# the files page (src/fileList.ts): the upload folders with what is in them, for staff
+AF="Authorization: Bearer $TS"
+printf '<!doctype html><title>Demo</title>' > $TMP/index.html
+curl -s -o /dev/null -X POST -H "$AF" -F "index.html=@$TMP/index.html" -F "app.js=@$TMP/a.txt" -F "preview.png=@$TMP/a.txt" -F "gone.txt=@$TMP/a.txt" "$A/api/v1/uploads/s/$U-files/"
+curl -s -o /dev/null -X DELETE -H "$AF" "$A/api/v1/uploads/s/$U-files/gone.txt"
+R=$(curl -s -H "$AF" "$A/api/v1/folders"); echo "$R" | python3 -c "import json,sys;d=json.load(sys.stdin)['folders'];f={x['path']:x for x in d};x=f['s/$U-files'];assert x['owner'] and x['created'] and f['s/$U-share']['owner']=='$U' and not any(p.startswith(('a/','d/')) for p in f)" && ok "staff list the upload folders" || bad "files folders: ${R:0:300}"
+R=$(curl -s -H "$AF" "$A/api/v1/folders?limit=1"); N=$(echo "$R" | j "['next']"); R2=$(curl -s -H "$AF" "$A/api/v1/folders?limit=1&after=$(python3 -c "import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1]))" "$N")"); python3 -c "import json,sys;a=json.loads(sys.argv[1]);b=json.loads(sys.argv[2]);assert len(a['folders'])==1 and len(b['folders'])==1 and a['folders'][0]['path']!=b['folders'][0]['path'] and a['folders'][0]['created']>=b['folders'][0]['created']" "$R" "$R2" && ok "the folders in pages, newest first" || bad "folders pages: ${R:0:200} ${R2:0:200}"
+[ "$(code -H "$AF" "$A/api/v1/folders?after=nonsense")" = "400" ] && ok "folders: a bad after is 400" || bad "folders bad after"
+R=$(curl -s -H "$AF" "$A/api/v1/folders/summary/s/$U-files"); echo "$R" | python3 -c "import json,sys;s=json.load(sys.stdin)['summary'];assert s['files']==3 and s['entry']=='index.html' and s['thumb']=='preview.png' and s['kinds']==['page']" && ok "what is in a folder, without its deleted file" || bad "files summary: $R"
+R=$(curl -s -H "$AF" "$A/api/v1/folders/list/s/$U-files"); echo "$R" | python3 -c "import json,sys;d=json.load(sys.stdin);assert [x['path'] for x in d['files']]==['app.js','index.html','preview.png'] and d['next'] is None and d['files'][1]['url'].endswith('/s/$U-files/index.html')" && ok "the files of a folder" || bad "files list: $R"
+# who made an upload (src/uploads.ts madeBy): the access link through which it came, the agent's own headers; files host never sends them
+curl -s -o /dev/null -X POST -H "Authorization: Bearer $SK" -H 'x-upload-agent: Test Agent' -H 'x-upload-session: https://example.com/chat/1' -H 'x-upload-note: the demo %E2%9C%93' -F "index.html=@$TMP/index.html" "$A/api/v1/uploads/s/$U-by/"
+curl -s -o /dev/null -X PUT -H "Authorization: Bearer $SK" --data-binary @$TMP/a.txt "$A/api/v1/uploads/s/$U-by/notes.txt"
+R=$(curl -s -H "$AF" "$A/api/v1/folders/summary/s/$U-by"); echo "$R" | python3 -c "import json,sys;b=json.load(sys.stdin)['summary']['by'];assert len(b)==2 and b[1]=={'link':b[1]['link'],'link_name':'findings','agent':'Test Agent','session':'https://example.com/chat/1'} and b[0]['link_name']=='findings' and 'agent' not in b[0]" && ok "a folder says who made its files" || bad "made by summary: $R"
+R=$(curl -s -H "$AF" "$A/api/v1/folders/list/s/$U-by"); echo "$R" | python3 -c "import json,sys;f={x['path']:x for x in json.load(sys.stdin)['files']};assert f['index.html']['by']['note']=='the demo \u2713' and 'note' not in f['notes.txt']['by']" && ok "each file's note" || bad "made by list: $R"
+R=$(curl -s -D - -o /dev/null "$A/_files/s/$U-by/index.html"); echo "$R" | head -1 | grep -q " 200" && ! echo "$R" | grep -qiE "test agent|example.com/chat|findings" && ok "the files host does not send who made it" || bad "files host headers: $R"
+# 250 files: more than one R2 list call gives with the metadata (100 locally), all in one answer
+F=(); for i in $(seq 1 250); do F+=(-F "f$i.txt=@$TMP/a.txt"); done
+curl -s -o /dev/null -X POST -H "$AF" "${F[@]}" "$A/api/v1/uploads/s/$U-many/"
+N1=$(curl -s -H "$AF" "$A/api/v1/folders/summary/s/$U-many" | j "['summary']['files']"); N2=$(curl -s -H "$AF" "$A/api/v1/folders/list/s/$U-many" | python3 -c "import json,sys;d=json.load(sys.stdin);print(len({x['path'] for x in d['files']}),d['next'])")
+[ "$N1 $N2" = "250 250 None" ] && ok "a folder of 250 files: all counted and listed" || bad "files of a large folder: $N1 $N2"
+# the a/ files come in pages by id; the local database keeps earlier runs' files, so the check reads to the last page
+echo "$U" > $TMP/asset.txt
+for n in files twin; do curl -s -o /dev/null -X PUT -H "$AF" -H "x-content-sha256: $(sha256sum $TMP/asset.txt | cut -d' ' -f1)" --data-binary @$TMP/asset.txt "$A/api/v1/uploads/a/$U-$n.txt"; done
+# and a folder over a page (1000 files): its summary is of all of them, here the page that sorts last
+R=$(python3 - "$A" "$TS" "$U" <<'PY'
+import hashlib, json, sys, urllib.request
+api, token, run = sys.argv[1:]
+def post(path, body, **headers):
+    return json.load(urllib.request.urlopen(urllib.request.Request(api + path, body, {'Authorization': 'Bearer ' + token, **headers})))
+big = [(f'data/{i:04}.glb', f'{run} {i}'.encode()) for i in range(1100)] + [('viewer/index.html', run.encode())]
+folder = post('/api/v1/uploads/a/', json.dumps({'files': [{'path': n, 'sha256': hashlib.sha256(b).hexdigest(), 'size': len(b)} for n, b in big]}).encode())['path'].rstrip('/')
+for i in range(0, len(big), 400):
+    parts = b''.join(b'--X\r\ncontent-disposition: form-data; name="%s"; filename="f"\r\n\r\n%s\r\n' % (n.encode(), b) for n, b in big[i:i + 400])
+    post(f'/api/v1/uploads/{folder}/', parts + b'--X--\r\n', **{'content-type': 'multipart/form-data; boundary=X'})
+summaries = {}
+ids, entries, after, pages = [], [], '', 0
+while after is not None and pages < 2000:
+    r = urllib.request.Request(f'{api}/api/v1/folders?prefix=a&after={after}', headers={'Authorization': 'Bearer ' + token})
+    d = json.load(urllib.request.urlopen(r)); pages += 1
+    ids += [f['path'] for f in d['folders']]; entries += [n for f in d['folders'] for n in f.get('names') or [f['summary']['entry']]]; after = d['next']
+    summaries.update({f['path']: f['summary'] for f in d['folders']})
+print('large', summaries[folder]['files'], summaries[folder]['entry'])
+print('once' if len(set(ids)) == len(ids) and after is None else 'repeated', *entries)
+PY
+)
+echo "$R" | grep -q "^once .*$U-files.txt $U-twin.txt" && ok "staff list the assets, each once over the pages, with both names of the same bytes" || bad "files assets: ${R:0:300}"
+echo "$R" | grep -q "^large 1101 viewer/index.html$" && ok "an a/ folder over a page of the list: the summary of all its files" || bad "large a/ folder: ${R:0:100}"
+[ "$(code -H "Authorization: Bearer $T2" "$A/api/v1/folders") $(code -H "Authorization: Bearer $T2" "$A/api/v1/folders/summary/s/$U-files") $(code -H "Authorization: Bearer $T2" "$A/api/v1/folders/list/s/$U-files") $(code "$A/api/v1/folders")" = "403 403 403 401" ] && ok "files: members 403, anonymous 401" || bad "files access"
+[ "$(code -H "$AF" "$A/api/v1/folders/list/s") $(code -H "$AF" "$A/api/v1/folders/list/b/threepipe") $(code -H "$AF" "$A/api/v1/folders/list/d/$U") $(code -H "$AF" "$A/api/v1/folders?prefix=d")" = "400 400 400 400" ] && ok "files: a whole prefix or the drives cannot be listed" || bad "files refusals"
+[ "$(code "$A/files") $(code "$A/files/page.js") $(code "$A/files/page.css")" = "200 200 200" ] && ok "the files page" || bad "files page"
 [ "$(code -X PUT -H "Authorization: Bearer $TOK" -H "x-content-sha256: $SHA" --data-binary @$TMP/a.txt "$A/api/v1/uploads/a/$U.txt")" = "410" ] && ok "a removed a/ cannot be uploaded again -> 410" || bad "a/ over a removal"
 # staff buckets (write-once, content-addressed for e2e)
 BSHA=$(sha256sum $TMP/a.txt | cut -d' ' -f1)
@@ -237,6 +288,17 @@ ROWSIZE=$(curl -s -H "$H0" "$A/api/v1/drive/items/$RO" | j "['files'][0]['size']
 [ -n "$ROWSIZE" ] && [ "$ROWSIZE" = "$BYTES" ] && ok "two uploads to one path: the row matches the served file ($BYTES bytes)" || bad "overwrite race: row $ROWSIZE, served $BYTES"
 R=$(curl -s -X PATCH -H "$H0" -H 'content-type: application/json' -d "{\"name\":\"armchair.glb\",\"folder\":\"$FID\"}" "$A/api/v1/drive/items/$ITEM")
 [ "$(echo "$R" | j "['url']")" = "$IURL" ] && curl -s -H "$H0" "$A/api/v1/drive?folder=$FID" | grep -q armchair.glb && ok "rename and move: only the label changes, the URL stays" || bad "rename: $R"
+curl -s -H "$H0" "$A/api/v1/drive?folder=$FID&usage=1" | python3 -c "import json,sys;u=json.load(sys.stdin)['usage'];assert u['used']>0 and u['quota']>=u['used']" \
+  && curl -s -H "$H0" "$A/api/v1/drive?folder=$FID" | python3 -c "import json,sys;assert 'usage' not in json.load(sys.stdin)" \
+  && ok "drive list: the usage of the whole drive only when asked (usage=1)" || bad "drive list: usage"
+# conditional writes of an item's file: two apps that read, change and write it can't overwrite each other unseen
+printf '{"n":1}' > $TMP/doc.json; CI=$(curl -s -X POST -H "$H0" -H 'content-type: application/json' -d '{"name":"Doc"}' "$A/api/v1/drive/items" | j "['id']"); CF="$A/api/v1/drive/items/$CI/doc.json"
+[ "$(code -X PUT -H "$H0" --data-binary @$TMP/doc.json "$CF")" = "200" ]; CE=$(curl -s -D - -o /dev/null -H "$H0" -H 'Origin: https://app.example' "$CF" | tr -d '\r' | awk 'tolower($1)=="etag:"{print $2}')
+curl -s -D - -o /dev/null -H "$H0" "$CF" | grep -qiE '^access-control-expose-headers:.*(\*|etag)' && [ -n "$CE" ] || bad "drive etag: $CE"
+PIDS=""; for n in 2 3; do printf "{\"n\":$n}" > $TMP/doc$n.json; { code -X PUT -H "$H0" -H "If-Match: $CE" --data-binary @$TMP/doc$n.json "$CF"; echo; } > $TMP/ifm.$n & PIDS="$PIDS $!"; done; wait $PIDS
+[ "$(cat $TMP/ifm.2 $TMP/ifm.3 | sort | tr '\n' ' ')" = "200 412 " ] && [ "$(code -X PUT -H "$H0" -H "If-Match: $CE" --data-binary @$TMP/doc.json "$CF")" = "412" ] && [ "$(code -X PUT -H "$H0" --data-binary @$TMP/doc.json "$CF")" = "200" ] \
+  && ok "if-match in the drive: of two writes at once one wins, the other gets 412" || bad "drive if-match: $(cat $TMP/ifm.2 $TMP/ifm.3 | tr '\n' ' ')"
+curl -s -o /dev/null -X DELETE -H "$H0" "$A/api/v1/drive/items/$CI"
 [ "$(curl -s -H "$H0" "$A/api/v1/drive/resolve?path=/furniture/armchair.glb" | j "['item']['id']")" = "$ITEM" ] && ok "resolve a path" || bad "resolve"
 curl -s -o /dev/null -X PATCH -H "$H0" -H 'content-type: application/json' -d '{"name":"Möbel 2"}' "$A/api/v1/drive/folders/$FID"
 [ "$(curl -s -H "$H0" "$A/api/v1/drive/resolve?path=$(enc '/Möbel 2/lamp')" | j "['item']['id']")" = "$LID" ] && ok "rename a folder (one row), paths follow" || bad "folder rename"
@@ -293,7 +355,7 @@ R=$(curl -s -H "$H0" "$A/api/v1/me"); [ "$(echo "$R" | j "['username']")" = "$U"
 GU=g$RANDOM; GT=$(curl -s -X POST $A/api/v1/table/users/auth/sign-up -H 'content-type: application/json' -d "{\"username\":\"$GU\",\"email\":\"$GU@x.test\",\"password\":\"pass12345\",\"passwordConfirm\":\"pass12345\",\"name\":\"$GU\"}" | j "['token']")
 npx wrangler d1 execute threepipe-cloud --local --persist-to .local-persist --command "UPDATE users SET handle_set = NULL WHERE username = '$GU'" > /dev/null 2>&1 || bad "fixture: a Google sign-up"
 HG="Authorization: Bearer $GT"
-[ "$(curl -s -H "$HG" "$A/api/v1/me" | j "['handle_pending']")" = "True" ] && [ "$(curl -s -H "$HG" "$A/api/v1/drive" | j "['handle']")" = "True" ] && ok "a Google sign-up picks its handle first: the drive answers 403 {handle}" || bad "handle pending"
+[ "$(curl -s -H "$HG" "$A/api/v1/me" | j "['handle_pending']")" = "True" ] && [ "$(code -H "$HG" "$A/api/v1/catalog/pair")" != "403" ] && [ "$(code -H "$HG" "$A/api/v1/catalog/likes")" = "200" ] && [ "$(code -H "$HG" "$A/api/v1/catalog/assets?liked=1")" = "200" ] && [ "$(code -H "$HG" "$A/api/v1/catalog/assets?status=pending")" = "403" ] && [ "$(curl -s -H "$HG" "$A/api/v1/drive" | j "['handle']")" = "True" ] && ok "a Google sign-up picks its handle first: the drive answers 403 {handle}" || bad "handle pending"
 hset() { code -X POST -H "$HG" -H 'content-type: application/json' -d "{\"handle\":\"$1\"}" "$A/api/v1/handle"; }
 [ "$(hset 'Bad name')" = "400" ] && [ "$(hset threepipe-me)" = "400" ] && [ "$(hset "$U")" = "409" ] && ok "handle: checked, reserved names, taken" || bad "handle checks"
 [ "$(code -H "Cookie: tp_cloud_auth=$GT" "$A/api/v1/connect?return=$(enc "http://localhost:5173/app/")")" = "302" ] && ok "connect: a pending handle goes to the handle card first" || bad "connect pending handle"
@@ -380,6 +442,53 @@ LOC=$(curl -s -o /dev/null -w '%{redirect_url}' -X POST -H "$CK" -H "Origin: $A"
 AK=$(python3 -c "import sys,urllib.parse as u;print(u.parse_qs(sys.argv[1].split('#',1)[1])['tp_cloud_key'][0])" "$LOC" 2>/dev/null) && ok "connect: approve -> back to the app with a key" || bad "connect approve: $LOC"
 AF=$(python3 -c "import sys,urllib.parse as u;print(u.parse_qs(sys.argv[1].split('#',1)[1])['tp_cloud_folder'][0])" "$LOC" 2>/dev/null)
 [ -n "$AF" ] && [ "$AF" != "*" ] && curl -s -H "$H0" "$A/api/v1/drive?folder=$AF" | grep -q '"name":"Apps"' && ok "connect: the app's folder Apps/<app>" || bad "connect folder: $LOC"
+# an app's own sign-in buttons, and our own apps (OWN_APPS in .dev.vars): no consent page, no handle card, a longer key
+[ "$(curl -s -o /dev/null -w '%{redirect_url}' "$CON&provider=github")" = "$A/api/v1/table/users/auth/oauth/github?redirect=$(enc "/api/v1/connect?return=$(enc "$APP")")" ] \
+  && [ "$(code "$CON&provider=nobody")" = "400" ] && ok "connect: provider -> straight to it, then back here; an unknown one -> 400" || bad "connect provider"
+OWN="$A/api/v1/connect?state=own-app-state&return=$(enc "http://localhost:8141/signed-in.html")"
+OU=o$RANDOM$RANDOM; OT=$(tok "$(newuser $OU)")
+npx wrangler d1 execute threepipe-cloud --local --persist-to .local-persist --command "UPDATE users SET handle_set = NULL WHERE username = '$OU'" > /dev/null 2>&1 || bad "fixture: a Google sign-up in our own app"
+curl -s -o /dev/null -w '%{redirect_url}' -H "Cookie: tp_cloud_auth=$OT" "$OWN" | python3 -c "
+import base64,json,re,sys,time,urllib.parse as u
+page,h=sys.stdin.read().split('#',1); h={k:v[0] for k,v in u.parse_qs(h).items()}; c=h['tp_cloud_key'].split('.')[1]
+assert page=='http://localhost:8141/signed-in.html' and h['tp_cloud_state']=='own-app-state' and h['tp_cloud_folder']!='*'
+assert re.fullmatch('user-[a-z0-9]{8}',h['tp_cloud_user']),h['tp_cloud_user']
+assert 29*86400 < json.loads(base64.urlsafe_b64decode(c+'='*(-len(c)%4)))['exp']-time.time() < 31*86400" \
+  && ok "connect: our own app asks nothing: a random handle, its own folder, a key for 30 days" || bad "connect own app"
+curl -s -H "Cookie: tp_cloud_auth=$OT" "$OWN&access=drive" | grep -q "Allow" && curl -s -H "Cookie: tp_cloud_auth=$OT" "$OWN&prompt=consent" | grep -q "Allow" \
+  && ok "connect: our own app still asks for the whole drive, and when told to" || bad "connect own app consent"
+W=""; for r in "http://localhost:8141/" "http://localhost:8141/other.html" "http://localhost:8141/signed-in.html?next=x" "http://localhost:8141/signed-in.html/x" "https://studio.threepipe.org/"; do
+  for q in "" "&prompt=consent" "&access=drive" "&provider=github"; do W="$W $(code -H "Cookie: tp_cloud_auth=$OT" "$A/api/v1/connect?state=own-app-state&return=$(enc "$r")$q")"; done
+  W="$W $(code -X POST -H "Cookie: tp_cloud_auth=$OT" -H "Origin: $A" --data-urlencode "return=$r" --data-urlencode "state=own-app-state" "$A/api/v1/connect")"
+done
+W="$W $(code -H "Cookie: tp_cloud_auth=$OT" "$A/api/v1/connect?return=$(enc "http://localhost:8141/signed-in.html")") $(code -X POST -H "Cookie: tp_cloud_auth=$OT" -H "Origin: $A" --data-urlencode "return=http://localhost:8141/signed-in.html" "$A/api/v1/connect")"
+[ "$(echo $W | tr ' ' '\n' | sort -u)" = "400" ] && ok "connect: no other page of our own app's host gets its key, nor its page without a state, also after the app was connected" || bad "connect own app, other pages: $W"
+# prompt=none, for a hidden frame: never a page. And the sign-out of our own apps, which ends the session on the server
+none() { curl -s -o /dev/null -w '%{redirect_url}' "$@" | grep -oE 'tp_cloud_(error=[a-z_]+|key)' | tr '\n' ' '; }
+PU=p$RANDOM$RANDOM; PT=$(tok "$(newuser $PU)")
+[ "$(none "$OWN&prompt=none")" = "tp_cloud_error=login_required " ] && [ "$(none -H "Cookie: tp_cloud_auth=$OT" "$OWN&prompt=none")" = "tp_cloud_key " ] \
+  && [ "$(none -H "Cookie: tp_cloud_auth=$PT" "$OWN&prompt=none&access=drive")" = "tp_cloud_error=consent_required " ] && [ "$(none -H "Cookie: tp_cloud_auth=$PT" "$CON&prompt=none")" = "tp_cloud_error=consent_required " ] \
+  && ok "connect: prompt=none -> a key, or login_required, or consent_required, never a page" || bad "connect prompt=none"
+npx wrangler d1 execute threepipe-cloud --local --persist-to .local-persist --command "UPDATE users SET handle_set = NULL WHERE username = '$PU'" > /dev/null 2>&1
+[ "$(none -H "Cookie: tp_cloud_auth=$PT" "$OWN&prompt=none")" = "tp_cloud_error=login_required " ] && ok "connect: prompt=none gives nobody a random handle" || bad "connect prompt=none, handle pending"
+python3 -c "
+import base64,json,sys,time; c=sys.argv[1].split('.')[1]
+assert 29*86400 < json.loads(base64.urlsafe_b64decode(c+'='*(-len(c)%4)))['exp']-time.time() < 31*86400" "$OT" && ok "a session lasts 30 days" || bad "session length"
+OC="Cookie: tp_cloud_auth=$OT"
+[ "$(code -X POST -H "$OC" -H "Origin: https://files.threepipe.org" "$A/api/v1/sign-out")" = "403" ] && [ "$(code -X POST -H "$OC" "$A/api/v1/sign-out")" = "403" ] \
+  && [ "$(code -X POST -H "$OC" -H "Origin: http://localhost:8141" "$A/api/v1/access-links")" = "403" ] && [ "$(code -H "$OC" "$A/api/v1/drive")" = "200" ] && [ "$(code -H "$OC" "$A/api/v1/table/files/select")" = "200" ] \
+  && ok "sign-out: only from our own apps and the cloud, which can do nothing else with the session" || bad "sign-out origin"
+curl -s -D - -o /dev/null -X POST -H "$OC" -H "Origin: http://localhost:8141" "$A/api/v1/sign-out" | grep -qi "set-cookie: tp_cloud_auth=;.*max-age=0" \
+  && [ "$(code -H "$OC" "$A/api/v1/drive")" = "401" ] && [ "$(code -H "$OC" "$A/api/v1/table/files/select")" = "401" ] && [ "$(code -H "Authorization: Bearer $OT" "$A/api/v1/drive")" = "401" ] \
+  && [ "$(none -H "$OC" "$OWN&prompt=none")" = "tp_cloud_error=login_required " ] && ok "sign-out: the cookie goes, and its session works nowhere" || bad "sign-out"
+# the studio's host (STUDIO_HOST in .dev.vars): its files, and nothing of the API
+SH="Host: studio.localhost:8787"; S1=$(curl -s -D $TMP/st.h -H "$SH" "$A/?quick=1"); SJ=$(echo "$S1" | grep -oE 'assets/[A-Za-z0-9_.-]+\.js' | head -1)
+echo "$S1" | grep -q "Light Studio" && grep -qi "content-security-policy: frame-ancestors 'self'" $TMP/st.h && grep -qi "cache-control: private, no-cache" $TMP/st.h \
+  && [ "$(code -H "$SH" "$A/signed-in.html")" = "200" ] && curl -sI -H "$SH" "$A/$SJ" | grep -qi "max-age=31536000, immutable" \
+  && [ "$(code -H "$SH" -H "If-None-Match: $(grep -i '^etag:' $TMP/st.h | cut -d' ' -f2- | tr -d '\r')" "$A/")" = "304" ] && ok "studio: its page, its scripts for a year, a 304" || bad "studio host: $SJ $(head -c 300 $TMP/st.h)"
+[ "$(code -H "$SH" "$A/api/v1/health")" = "404" ] && [ "$(code -H "$SH" -H "$CK" "$A/api/v1/me")" = "404" ] && [ "$(code -H "$SH" "$A/drive")" = "404" ] && [ "$(code -H "$SH" "$A/../manifest.json" --path-as-is)" = "404" ] \
+  && [ "$(code -X POST -H "$SH" "$A/api/v1/sign-out")" = "405" ] && [ "$(code "$A/catalog/lib/studio/index.html")" = "404" ] && [ "$(code "$A/signed-in.html")" = "404" ] \
+  && ok "studio: no API on its host, and not its pages on the cloud's" || bad "studio host, others"
 HA="Authorization: Bearer $AK"
 [ "$(code -X PUT -H "$HA" --data-binary @$TMP/a.txt "$A/api/v1/drive/files?name=save.txt")" = "201" ] && ok "app key saves in its folder" || bad "app key write"
 [ "$(code -X PUT -H "$HA" --data-binary @$TMP/a.txt "$A/api/v1/drive/files?name=x.txt&folder=")" = "403" ] && [ "$(code -H "$HA" "$A/api/v1/drive/items/$NL")" = "403" ] && ok "app key: the rest of the drive -> 403" || bad "app key outside folder"
@@ -387,6 +496,22 @@ HA="Authorization: Bearer $AK"
 [ "$(code -H "$HA" "$A/api/v1/table/files/select")" = "403" ] && ok "app key: teenybase routes -> 403" || bad "app key teenybase"
 [ "$(code -X POST -H "$HA" "$A/api/v1/access-links")" = "403" ] && ok "app key: no access links" || bad "app key access links"
 [ "$(code -H "$HA" "$A/api/v1/me")" = "403" ] && ok "app key: no me" || bad "app key me"
+# the random handle of our own app's user can be picked once; what was saved before keeps its address, an item from before the column too
+OT=$(tok "$(curl -s -X POST "$A/api/v1/table/users/auth/login-password" -H 'content-type: application/json' -d "{\"identity\":\"$OU@x.test\",\"password\":\"pass12345\"}")") # signed out above
+HO="Authorization: Bearer $OT"; RH=$(curl -s -H "$HO" "$A/api/v1/me" | j "['username']")
+up() { curl -s -X PUT -H "$HO" --data-binary "$2" "$A/api/v1/drive/files?name=$1&visibility=link"; }
+I1=$(up before.txt one); I2=$(up older.txt two); D1=$(echo "$I1" | j "['id']"); D2=$(echo "$I2" | j "['id']")
+npx wrangler d1 execute threepipe-cloud --local --persist-to .local-persist --command "UPDATE drive_items SET handle = NULL WHERE id = '$D2'" > /dev/null 2>&1 || bad "fixture: an item without its handle"
+rename() { code -X POST -H "$HO" -H 'content-type: application/json' -d "{\"handle\":\"$1\"}" "$A/api/v1/handle"; }
+[ "$(curl -s -H "$HO" "$A/api/v1/me" | j "['handle_random']")" = "True" ] && [ "$(rename user-abcdefgh)" = "400" ] && [ "$(rename "n$OU")" = "200" ] && [ "$(rename "m$OU")" = "409" ] \
+  && [ "$(curl -s -H "$HO" "$A/api/v1/me" | j "['username'], d['handle_random']")" = "n$OU False" ] && ok "handle: a random one can be picked once; user-... is not for picking" || bad "handle: random: $(curl -s -H "$HO" "$A/api/v1/me")"
+[ "$(curl -s "$(echo "$I1" | j "['url']")")" = "one" ] && [ "$(curl -s "$(echo "$I2" | j "['url']")")" = "two" ] \
+  && [ "$(curl -s -H "$HO" "$A/api/v1/drive/items/$D1" | j "['url'], d['files'][0]['path'], 'handle' in d")" = "$(echo "$I1" | j "['url']") before.txt False" ] \
+  && [ "$(curl -s -H "$HO" "$A/api/v1/drive/items/$D2" | j "['url'], d['files'][0]['path'], 'handle' in d")" = "$(echo "$I2" | j "['url']") older.txt False" ] \
+  && [ "$(code -X PUT -H "$HO" --data-binary three "$A/api/v1/drive/items/$D1/before.txt")" = "200" ] && [ "$(curl -s -H "$HO" "$A/api/v1/drive/items/$D1/before.txt")" = "three" ] && [ "$(curl -s -H "$HO" "$A/api/v1/drive/items/$D1" | j "['files_count']")" = "1" ] \
+  && ok "handle: files saved before a new handle stay at their links, and are written there" || bad "handle: old files: $(curl -s -H "$HO" "$A/api/v1/drive/items/$D1") $(curl -s -H "$HO" "$A/api/v1/drive/items/$D2")"
+echo "$(up after.txt four)" | grep -q "/d/n$OU/" && [ "$(curl -s -X POST -H "$HO" "$A/api/v1/drive/items/$D2/new-id" | j "['url'].split('/d/')[1].split('/')[0]")" = "n$OU" ] && [ "$(curl -s "$(curl -s -H "$HO" "$A/api/v1/drive?folder=" | python3 -c "import json,sys;print([i['url'] for i in json.load(sys.stdin)['items'] if i['name']=='older.txt'][0])")")" = "two" ] \
+  && ok "handle: new files, and an item's new address, are under the new handle" || bad "handle: new files"
 R=$(curl -s -H "$HA" "$A/api/v1/drive"); echo "$R" | grep -q save.txt && ! echo "$R" | grep -q 'Möbel' && ok "app key lists only its folder" || bad "app key list: $R"
 [ "$(code -H "$HA" "$A/api/v1/drive/resolve?path=%2FM%C3%B6bel")" = "404" ] && ok "app key: a folder outside its own resolves to 404 (no probing)" || bad "app key resolve outside"
 curl -s -o /dev/null -X PATCH -H "$H0" -H 'content-type: application/json' -d '{"name":"My page app"}' "$A/api/v1/drive/folders/$AF"
@@ -636,6 +761,115 @@ python3 -c "import json,sys;d=json.load(open(sys.argv[1]));d['assets']=[d['asset
 python3 -c "import json,sys;d=json.load(open(sys.argv[1]));d['assets']=[d['assets'][1]];print(json.dumps(d))" "$TMP/links.json" > "$TMP/links4.json"
 cat_post "$TMP/links4.json" > /dev/null; python3 -c "import json,sys;d=json.load(open(sys.argv[1]));d['assets']=[d['assets'][0]];print(json.dumps(d))" "$TMP/links.json" > "$TMP/links5.json"; cat_post "$TMP/links5.json" > /dev/null
 [ "$(curl -s -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/catalog/assets/$S/gallery2" | j "['links']")" = "2" ] && check "/api/v1/catalog/assets/$S/gallery" "d['links']['uses']==[{'relation':'uses','asset':'$S/small'}]" "delete: the links to it go too" || bad "catalog: delete links"
+# staff write the catalog too (a session's access link of a staff account): write and delete; a member 403
+[ "$(cat_post "$TMP/links4.json" "Authorization: Bearer $T2")" = "403" ] && [ "$(cat_post "$TMP/links4.json" "Authorization: Bearer $TS")" = "200" ] \
+  && [ "$(curl -s -X DELETE -H "Authorization: Bearer $TS" "$A/api/v1/catalog/assets/$S/gallery2" | j "['deleted']")" = "$S/gallery2" ] \
+  && ok "staff write and delete catalog assets (a member 403)" || bad "catalog: staff writes: $(cat "$TMP/cat.out")"
+# a link (a book, a paper, a tutorial: read or watched elsewhere): its metadata.resource is checked; only a link has one
+link_json() { python3 - "$S" "$1" > "$TMP/link.json" <<'PY'
+import json, sys
+s, case = sys.argv[1], sys.argv[2]
+a = {'kind': 'link', 'source': s, 'name': 'book', 'label': 'A book', 'license': 'LicenseRef-Proprietary', 'source_url': 'https://example.com/book',
+     'url': 'https://example.com/book', 'tags': ['e2e', 'book'], 'authors': [{'name': 'e2e author', 'role': 'author', 'kind': 'person'}],
+     'status': 'ok', 'commercial': None, 'attribution': 1, 'metadata': {'resource': {'type': 'book', 'year': 2024, 'publisher': 'Example Press', 'isbn': '978-0-306-40615-7', 'cost': 'paid'}},
+     'files': [{'format': 'html', 'url': 'https://example.com/book', 'is_default': True}]}
+if case == 'none': del a['metadata']['resource']
+if case == 'isbn': a['metadata']['resource']['isbn'] = '978-0-306-40615-8'  # the check digit is 7
+if case == 'model': a['kind'] = 'model'
+print(json.dumps({'assets': [a]}))
+PY
+}
+link_json ok; C0=$(cat_post "$TMP/link.json")
+link_json none; C1=$(cat_post "$TMP/link.json"); link_json isbn; C2=$(cat_post "$TMP/link.json"); link_json model; C3=$(cat_post "$TMP/link.json")
+[ "$C0 $C1 $C2 $C3" = "200 400 400 400" ] \
+  && check "/api/v1/catalog/assets/$S/book" "d['kind']=='link' and d['metadata']['resource']['type']=='book' and d['metadata']['resource']['year']==2024" "links: a book with its resource; refused without one, with a wrong ISBN check digit, and on a model" \
+  || bad "catalog links: $C0 $C1 $C2 $C3 $(cat "$TMP/cat.out")"
+[ "$(curl -s "$A/api/v1/catalog/assets?source=$S&kind=link" | j "['items'][0]['name'], len(d['items'])")" = "book 1" ] && [ "$(code -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/catalog/assets/$S/book")" = "200" ] \
+  && ok "links: listed by kind=link; deleted" || bad "catalog links: list or delete"
+# images and files (scripts/sample-assets/kind-files.mjs): an image is a picture in a browser image format, several files
+# its other sizes or, with metadata.frames {count, fps}, a sequence's frames in order (more than 100 of them); a file is any
+# format, the extension of its url, and the Worker marks how a browser shows it (metadata.view)
+SI="$S-if"
+imgfile_json() { python3 - "$SI" "$1" > "$TMP/if.json" <<'PY'
+import json, sys
+s, case = sys.argv[1], sys.argv[2]
+F = 'https://files.threepipe.org/a/e2e'
+au = [{'name': 'e2e author', 'role': 'author', 'kind': 'person'}]
+def asset(kind, name, label, files, metadata=None, tags=(), lic='MIT'):
+    return {'kind': kind, 'source': s, 'name': name, 'label': label, 'license': lic, 'authors': au, 'url': files[0]['url'], 'size': sum(f.get('size', 0) for f in files),
+            'tags': ['e2e', *tags], 'status': 'ok', 'commercial': 1, 'attribution': 0 if lic == 'CC0-1.0' else 1, 'metadata': metadata or {},
+            'files': [{**f, 'is_default': i == 0} for i, f in enumerate(files)]}
+frames = [{'format': 'png', 'url': f'{F}/crash/frame_{i:04d}.png', 'size': 1000 + i, 'label': f'frame {i}'} for i in range(1, 113)]
+assets = {
+    'concept': asset('image', 'concept', 'Desert concept', [{'format': 'png', 'url': f'{F}/concept.png', 'size': 3000, 'width': 1774, 'height': 887},
+                                                             {'format': 'webp', 'resolution': '1024', 'url': f'{F}/concept-1024.webp', 'size': 900}], {'width': 1774, 'height': 887}, ['concept-art']),
+    'hud': asset('image', 'hud', 'HUD sketch', [{'format': 'svg', 'url': f'{F}/hud.svg', 'size': 400}], tags=['ui-concept'], lic='CC0-1.0'),
+    'crash': asset('image', 'crash', 'Crash render', frames, {'frames': {'count': 112, 'fps': 24}}, ['render-frame']),
+    'readme': asset('file', 'readme', 'README', [{'format': 'md', 'url': f'{F}/README.md', 'size': 865}], tags=['documentation']),
+    'bundle': asset('file', 'bundle', 'Desert bundle', [{'format': 'zip', 'url': f'{F}/Desert_Highway_v3.zip', 'size': 75451415}], tags=['archive']),
+    'clip': asset('file', 'clip', 'Crash clip', [{'format': 'mp4', 'url': f'{F}/crash.mp4', 'size': 5216248}], tags=['video']),
+    'rig': asset('preset', 'rig', 'Dark field', [{'format': 'json', 'url': f'{F}/dark-field.json', 'size': 900}], {'preset': {'app': 'photo-studio', 'type': 'lighting'}}, ['lighting']),
+    'sound': asset('file', 'sound', 'Crash sound', [{'format': 'mp3', 'url': f'{F}/crash.mp3', 'size': 95204}], tags=['audio']),
+}
+out = list(assets.values())
+if case != 'ok':
+    a = json.loads(json.dumps(assets['concept' if case.startswith('image') else 'crash' if case.startswith('seq') else 'bundle']))
+    if case == 'image-zip': a['files'][0]['format'] = 'zip'; a['files'][0]['url'] = f'{F}/concept.zip'; a['url'] = a['files'][0]['url']
+    if case == 'image-hdr': a['files'][1] = {'format': 'hdr', 'url': f'{F}/concept.hdr', 'is_default': False}
+    if case == 'seq-count': a['metadata']['frames']['count'] = 100
+    if case == 'seq-fps': a['metadata']['frames'] = {'count': 112}
+    if case == 'seq-none': del a['metadata']['frames']  # 112 files without frames: over the 100 of an asset
+    if case == 'seq-order': a['files'][0]['is_default'] = False; a['files'][5]['is_default'] = True; a['url'] = a['files'][5]['url']
+    if case == 'file-format': a['files'][0]['format'] = 'glb'
+    if case == 'preset-app': a = json.loads(json.dumps(assets['rig'])); del a['metadata']['preset']['app']
+    if case == 'file-view': a['metadata']['view'] = 'text'  # a view stored before FILE_VIEWS changed: replaced, not refused
+    if case == 'files-cap':  # five sequences of 1,000 frames: 5,000 files in one write, over its 4,000
+        seq = lambda n: asset('image', f'long{n}', f'Long {n}', [{'format': 'png', 'url': f'{F}/long{n}/f{i:04d}.png'} for i in range(1000)], {'frames': {'count': 1000, 'fps': 24}})
+        out = [seq(n) for n in range(5)]
+        print(json.dumps({'assets': out})); sys.exit()
+    out = [a]
+print(json.dumps({'assets': out}))
+PY
+}
+imgfile_json ok
+[ "$(cat_post "$TMP/if.json")" = "200" ] && grep -q '"written":8' "$TMP/cat.out" && ok "images, files and a preset are written: a picture with another size, an SVG, a sequence of 112 frames, md, zip, mp4, mp3" || bad "images and files: write: $(cat "$TMP/cat.out")"
+for c in image-zip image-hdr seq-count seq-fps seq-none seq-order file-format preset-app files-cap; do
+    imgfile_json $c; C=$(cat_post "$TMP/if.json")
+    [ "$C" = "400" ] && grep -q '"code":400' "$TMP/cat.out" || bad "images and files: $c was written: $C $(cat "$TMP/cat.out")"
+done
+imgfile_json image-zip; cat_post "$TMP/if.json" > /dev/null; grep -q 'format zip: an image is png, jpg' "$TMP/cat.out" && imgfile_json seq-count && cat_post "$TMP/if.json" > /dev/null && grep -q 'metadata.frames.count: the number of frames, its files (112)' "$TMP/cat.out" \
+  && imgfile_json file-format && cat_post "$TMP/if.json" > /dev/null && grep -q "format glb: a file's format is the extension of its url (zip)" "$TMP/cat.out" \
+  && imgfile_json files-cap && cat_post "$TMP/if.json" > /dev/null && grep -q 'assets: 5000 files in one write, at most 4000: split it into several writes' "$TMP/cat.out" \
+  && ok "a wrong image or file is refused, saying what to send (a zip or an hdr as an image; a sequence's count, fps, frames without metadata.frames, its first frame not the default; a file's format not its extension; over 4,000 files in one write)" || bad "images and files: messages: $(cat "$TMP/cat.out")"
+# a file's metadata.view sent (a copy written before FILE_VIEWS changed) is replaced by its format's, not refused
+imgfile_json file-view; [ "$(cat_post "$TMP/if.json")" = "200" ] && [ "$(curl -s "$A/api/v1/catalog/assets/$SI/bundle" | j "['metadata']['view']")" = "download" ] \
+  && ok "a file's stale metadata.view is replaced by its format's (a zip: download)" || bad "file view replaced: $(cat "$TMP/cat.out")"
+# the panel's data: a sequence's frames in order, its first the default (and its stable link); a file's view
+check "/api/v1/catalog/assets/$SI/crash" "d['kind']=='image' and d['metadata']['frames']=={'count':112,'fps':24} and len(d['files'])==112 and [f['label'] for f in d['files'][:3]]==['frame 1','frame 2','frame 3'] and d['files'][-1]['url'].endswith('frame_0112.png') and d['files'][0]['is_default'] and not any(f['is_default'] for f in d['files'][1:])" "an image sequence: its 112 frames in order, the first the default"
+[ "$(curl -s -o /dev/null -w '%{redirect_url}' "$A/api/v1/assets/$SI/crash")" = "https://files.threepipe.org/a/e2e/crash/frame_0001.png" ] && ok "a sequence's stable link: its first frame" || bad "sequence stable link: $(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$A/api/v1/assets/$SI/crash")"
+check "/api/v1/catalog/assets/$SI/concept" "d['metadata']=={'width':1774,'height':887} and [f['format'] for f in d['files']]==['png','webp'] and d['files'][0]['width']==1774" "an image: its size and its other sizes"
+R=$(for n in readme bundle clip sound; do curl -s "$A/api/v1/catalog/assets/$SI/$n" | j "['metadata']['view']"; done | tr '\n' ' ')
+[ "$R" = "markdown download video audio " ] && ok "a file: metadata.view from its format (md markdown, zip download, mp4 video, mp3 audio)" || bad "file views: $R"
+# the filters: kind, search, licence, the card's format and size
+check "/api/v1/catalog/assets?source=$SI&kind=preset" "[i['name'] for i in d['items']]==['rig'] and d['items'][0]['url'].endswith('/dark-field.json')" "list: kind=preset"
+check "/api/v1/catalog/assets?source=$SI&kind=image" "[i['name'] for i in d['items']]==['concept','crash','hud']" "list: kind=image"
+check "/api/v1/catalog/assets?source=$SI&kind=file&order=-size" "[i['name'] for i in d['items']]==['bundle','clip','sound','readme'] and d['items'][0]['files_main'][0]['format']=='zip' and d['items'][0]['size']==75451415" "list: kind=file, by size, a card with its format and size"
+check "/api/v1/catalog/assets?source=$SI&q=crash" "sorted(i['name'] for i in d['items'])==['clip','crash','sound']" "list: q finds images and files by their label"
+check "/api/v1/catalog/assets?source=$SI&tag=render-frame" "[i['name'] for i in d['items']]==['crash']" "list: an image by its tag"
+check "/api/v1/catalog/assets?source=$SI&commercial=1&attribution=0" "[i['name'] for i in d['items']]==['hud']" "list: an image by its licence (CC0)"
+check "/api/v1/catalog/tags?source=$SI&kind=file&order=tag" "[t['tag'] for t in d['items']]==['archive','audio','documentation','e2e','video']" "tags: of the files"
+check "/api/v1/catalog/summary" "d['kinds'].get('image',0)>=3 and d['kinds'].get('file',0)>=4" "summary: images and files counted"
+# what search engines read of an image and a file (src/catalogSeo.ts)
+P1=$(curl -s "$A/catalog?a=$(enc "$SI/concept")"); P2=$(curl -s "$A/catalog?a=$(enc "$SI/bundle")"); P3=$(curl -s "$A/catalog?a=$(enc "$SI/clip")")
+echo "$P1" | grep -q '<title>Desert concept · Image by e2e author · threepipe catalog</title>' && echo "$P1" | grep -q '"@type":"ImageObject"' && echo "$P1" | grep -q '"encodingFormat":"image/png"' \
+  && echo "$P1" | grep -q '<meta property="og:image" content="https://files.threepipe.org/a/e2e/concept.png">' && ! echo "$P1" | grep -q 'live 3D view' \
+  && echo "$P2" | grep -q '"@type":"DataDownload"' && echo "$P2" | grep -q '"encodingFormat":"application/zip"' && echo "$P3" | grep -q '"@type":"VideoObject"' \
+  && ok "catalog SEO: an image is an ImageObject (its own picture the link preview), a zip a DataDownload, an mp4 a VideoObject" || bad "catalog SEO of images and files: $(echo "$P1" | grep -oE '"@type":"[A-Za-z]*"' | head -2)"
+for n in concept hud crash readme bundle clip sound rig; do curl -s -o /dev/null -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/catalog/assets/$SI/$n"; done
+# each write and delete of the catalog is a line in the worker's log: who, what, which assets (review of 46bbeff)
+grep -q '"catalog_audit":{"action":"write","by":"admin-token","keys":\["'"$S"'/book"\]' "$TMP/dev.log" && grep -q '"catalog_audit":{"action":"delete","by":"admin-token","keys":\["'"$S"'/book"\]' "$TMP/dev.log" \
+  && grep -q '"catalog_audit":{"action":"write","by":"user:' "$TMP/dev.log" \
+  && ok "catalog audit: a log line for each write and delete, with who (the admin token, a staff user)" || bad "catalog audit: no log line"
 # lists: status ok by default, filters, counts, order and paging
 check "/api/v1/catalog/assets?source=$S&count=1" "[i['name'] for i in d['items']]==['big','external','gallery','small'] and d['total']==4 and d['next'] is None and 'metadata' not in d['items'][0] and d['items'][0]['source']=='$S' and 'set_name' not in d['items'][0]" "list: a source's ok assets by name, counted, cards without metadata"
 check "/api/v1/catalog/assets?source=$S&status=broken" "sorted(i['name'] for i in d['items'])==['broken','withid']" "list: status=broken"
@@ -643,7 +877,8 @@ check "/api/v1/catalog/assets?source=$S&status=broken" "sorted(i['name'] for i i
   && [ "$(curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/catalog/assets?source=$S&status=hidden" | j "['items'][0]['name'], len(d['items'])")" = "norm 1" ] \
   && [ "$(code "$A/api/v1/catalog/assets?source=$S&status=all")" = "401" ] && [ "$(code -H "Authorization: Bearer $T2" "$A/api/v1/catalog/assets?source=$S&status=hidden")" = "403" ] \
   && [ "$(code "$A/api/v1/catalog/tags?status=pending")" = "401" ] && [ "$(code -H "Authorization: Bearer $T2" "$A/api/v1/catalog/parts?status=all")" = "403" ] \
-  && ok "list: status=all and hidden for admins only (anyone 401, a member 403)" || bad "list: admin statuses"
+  && [ "$(curl -s -H "Authorization: Bearer $TS" "$A/api/v1/catalog/assets?source=$S&status=hidden" | j "['items'][0]['name'], len(d['items'])")" = "norm 1" ] \
+  && ok "list: status=all and hidden for catalog writers only (staff see them; anyone 401, a member 403)" || bad "list: admin statuses"
 check "/api/v1/catalog/assets?source=$S&q=cycladic" "sorted(i['name'] for i in d['items'])==['big','small']" "list: q matches a facet's value (style:cycladic)"
 check "/api/v1/catalog/assets?source=$S&q=LOW" "[i['name'] for i in d['items']]==['small']" "list: q matches a whole tag, in any case"
 check "/api/v1/catalog/assets?source=$S&tag=Style:Cycladic" "sorted(i['name'] for i in d['items'])==['big','small']" "list: a tag asked as it is stored (case)"
@@ -676,6 +911,16 @@ loc() { curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$A/api/v1/assets
   && [ "$(loc "$S/small")" = "302 https://example.com/small.glb" ] && [ "$(loc "$S/small?format=glb")" = "302 https://example.com/small.glb" ] \
   && [ "$(loc "$S/big?version=v1")" = "302 https://example.com/big-v1.glb" ] && [ "$(loc "$S/big?lod=1")" = "302 https://example.com/big-v10.glb" ] \
   && ok "asset links: the default file, or by res, format" || bad "asset links: $(loc "$S/external") / $(loc "$S/external?res=4k") / $(loc "$S/external?format=exr")"
+# with a path: the asset's name and format (a loader finds the extension), or a file next to the default one
+[ "$(loc "$S/small/small.glb")" = "302 https://example.com/small.glb" ] && [ "$(loc "$S/small/small.glb?variant=draco")" = "302 https://example.com/small-draco.glb" ] \
+  && [ "$(loc "$S/external/external.exr")" = "302 https://example.com/sky_1k.exr" ] && [ "$(loc "$S/external/external.hdr?res=4k")" = "302 https://example.com/sky_4k.hdr" ] \
+  && ok "asset links: <name>.<format>, with the parameters" || bad "asset links by name: $(loc "$S/small/small.glb") / $(loc "$S/external/external.exr") / $(loc "$S/external/external.hdr?res=4k")"
+N="next-$S"
+curl -s -o /dev/null -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H 'content-type: application/json' -d "{\"assets\":[{\"kind\":\"model\",\"source\":\"$N\",\"name\":\"m\",\"label\":\"M\",\"url\":\"https://example.com/m/m.glb\",\"attribution\":0,\"tags\":[],\"files\":[{\"format\":\"glb\",\"url\":\"https://example.com/m/m.glb\",\"is_default\":true}]}]}" "$A/api/v1/catalog/assets"
+[ "$(loc "$N/m/Textures/colour%20map.png")" = "302 https://example.com/m/Textures/colour%20map.png" ] && [ "$(loc "$N/m/%2e%2e%2f%2e%2e%2fx.png" | cut -d' ' -f1)" = "404" ] && [ "$(loc "$S/small/Textures/x.png" | cut -d' ' -f1)" = "404" ] \
+  && [ "$(loc "$S/external/Textures/x.png" | cut -d' ' -f1)" = "404" ] && [ "$(loc "$S/nothing/x.png" | cut -d' ' -f1)" = "404" ] \
+  && ok "asset links: a model's files next to it, never out of its folder, none for a file at a host's root; an environment has none" || bad "asset link siblings: $(loc "$N/m/Textures/colour%20map.png") / $(loc "$N/m/%2e%2e%2f%2e%2e%2fx.png") / $(loc "$S/small/Textures/x.png") / $(loc "$S/external/Textures/x.png")"
+admin threepipe_asset_files/delete "{\"where\":\"asset == '$N/m'\"}" > /dev/null; admin threepipe_assets/delete "{\"where\":\"source == '$N'\"}" > /dev/null
 R=$(curl -s "$A/api/v1/assets/$S/external?format=exr&res=4k"); [ "$(loc "$S/external?format=exr&res=4k" | cut -d' ' -f1)" = "404" ] && echo "$R" | j "['code'], d['message'], d['data']['files'][0]" | grep -q "'format': 'hdr'" && [ "$(loc "$S/nothing" | cut -d' ' -f1)" = "404" ] && [ "$(loc "$S/external?lod=x" | cut -d' ' -f1)" = "400" ] \
   && ok "asset links: no such file lists the files (data.files); no such asset 404; a bad lod 400" || bad "asset links 404: $R"
 HM=$(curl -s -o /dev/null -D - "$A/api/v1/assets/$S/nothing" | tr -d '\r'); HM2=$(curl -s -o /dev/null -D - "$A/api/v1/assets/$S/external?res=9k" | tr -d '\r')
@@ -691,6 +936,130 @@ for e in "$E1" "$E2" "$E3"; do echo "$e" | python3 -c "import json,sys;d=json.lo
 HL=$(curl -s -o /dev/null -D - "$A/api/v1/assets/$S/external" | tr -d '\r')
 echo "$HL" | grep -qi '^cloudflare-cdn-cache-control: no-store' && echo "$HL" | grep -qi '^access-control-allow-origin: \*' && echo "$HL" | grep -qi '^cache-control: public, max-age=300' \
   && ok "asset links: not stored at the edge (each one counted), CORS, 5 minutes in browsers" || bad "asset link headers: $HL"
+# what the page reports: from this origin only, counted or not the answer is the same; then the nightly run adds up the days
+ev() { curl -s -o /dev/null -w '%{http_code}' -X POST -H "Origin: ${2:-$A}" -H 'content-type: text/plain' -A 'Mozilla/5.0 (X11; Linux) Chrome/143' -d "$1" "$A/api/v1/catalog/events"; }
+[ "$(ev "{\"events\":[{\"type\":\"seen\",\"asset\":\"$S/small\",\"place\":\"list\",\"position\":0}]}")" = "204" ] && [ "$(ev '{"events":[]}' https://example.com)" = "403" ] \
+  && [ "$(ev 'not json')" = "400" ] && [ "$(ev '{"events":3}')" = "400" ] && [ "$(ev "$(printf '%040000d' 0)")" = "400" ] && ok "catalog events: 204; another origin 403; a bad or large body 400" || bad "catalog events"
+# the local database stays between runs: the days an earlier one added up would not be added up again
+for t in daily domains; do [ "$(admin threepipe_asset_$t/delete "{\"where\":\"asset != ''\"}")" = "200" ] || bad "fixture: clear threepipe_asset_$t"; done
+# 20 days of our own site only, and hits from before a request's caller was recorded: no rows, and they don't hold up D1
+OWN=$(for i in $(seq 10 29); do printf '"%s":{"links":[{"asset":"%s/small","site":"threepipe.org","caller":"browser","n":"4"},{"asset":"%s/small","site":"","caller":"","n":"8"}]},' "$(date -u -d "-$i days" +%F)" "$S" "$S"; done)
+D1=$(date -u -d '-3 days' +%F); D2=$(date -u -d yesterday +%F); D3=$(date -u +%F)
+stats() { echo "$1" > "$TMP/analytics.json"; curl -s -o /dev/null -w '%{http_code}' "$A/cdn-cgi/handler/scheduled"; }
+rows() { curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/table/$1/select?limit=100" ; }
+DAY1="\"$D1\":{\"events\":[{\"asset\":\"$S/small\",\"type\":\"seen\",\"n\":\"9\"},{\"asset\":\"$S/small\",\"type\":\"download\",\"n\":\"2\"},{\"asset\":\"$S/small\",\"type\":\"like\",\"n\":\"3\"},{\"asset\":\"$S/small\",\"type\":\"play\",\"n\":\"2\",\"seconds\":\"340\"},{\"asset\":\"$S/made-up\",\"type\":\"seen\",\"n\":\"1\"}],\"links\":[{\"asset\":\"$S/small\",\"site\":\"shop.example.com\",\"caller\":\"browser\",\"n\":\"5\"},{\"asset\":\"$S/small\",\"site\":\"threepipe.org\",\"caller\":\"browser\",\"n\":\"70\"},{\"asset\":\"$S/small\",\"site\":\"\",\"caller\":\"script\",\"n\":\"6\"}]}"
+DAY2="\"$D2\":{\"links\":[{\"asset\":\"$S/small\",\"site\":\"shop.example.com\",\"caller\":\"browser\",\"n\":\"2\"},{\"asset\":\"$S/small\",\"site\":\"\",\"caller\":\"browser\",\"n\":\"1\"}]}"
+node test/analyticsServer.mjs 8799 "$TMP/analytics.json" e2e-analytics & AE=$!
+sleep 1
+stats "{$OWN$DAY1}" > /dev/null; stats "{$OWN$DAY1,$DAY2,\"$D3\":{\"links\":[{\"asset\":\"$S/small\",\"site\":\"shop.example.com\",\"caller\":\"browser\",\"n\":\"99\"}]}}" > /dev/null; stats "{$DAY1,$DAY2}" > /dev/null
+kill $AE
+rows threepipe_asset_daily > "$TMP/daily.json"; rows threepipe_asset_domains > "$TMP/domains.json"
+python3 - "$TMP/daily.json" "$TMP/domains.json" "$S" "$D1" "$D2" <<'PY' && ok "the nightly run: each day once however often it runs, not today, no made-up asset, not our own sites, however many days have only those" || bad "nightly run: $(head -c 600 "$TMP/daily.json") $(head -c 400 "$TMP/domains.json") $(grep -i 'catalog.stats' "$TMP/dev.log" | tail -3)"
+import json, sys
+daily, domains = [(lambda d: d if isinstance(d, list) else d['items'])(json.load(open(f))) for f in sys.argv[1:3]]
+s, d1, d2 = sys.argv[3:]
+got = sorted((r['asset'], r['day'], r['seen'], r['downloads'], r['link_hits'], r['script_hits'], r['likes'], r['plays'], r['play_seconds']) for r in daily if r['asset'].startswith(s + '/'))
+assert got == [(s + '/small', d1, 9, 2, 5, 6, 3, 2, 340), (s + '/small', d2, 0, 0, 3, 0, 0, 0, 0)], got
+got = [(r['asset'], r['domain'], r['first_day'], r['last_day'], r['hits']) for r in domains if r['asset'].startswith(s + '/')]
+assert got == [(s + '/small', 'shop.example.com', d1, d2, 7)], got
+PY
+# votes: a pair of a kind with a signed ticket, one vote per voter and pair, and the nightly run ranks by them
+pair() { curl -s -A 'Mozilla/5.0' "$A/api/v1/catalog/pair?kind=model"; }
+vote() { curl -s -o "$TMP/vote.json" -w '%{http_code}' -X POST -H "Origin: ${3:-$A}" -H 'content-type: application/json' ${4:+-H "$4"} -d "{\"ticket\":\"$1\",\"winner\":\"$2\"}" "$A/api/v1/catalog/votes"; }
+admin threepipe_asset_votes/delete "{\"where\":\"voter != ''\"}" > /dev/null
+admin threepipe_assets/update "{\"where\":\"source == '$S' & kind == 'model'\",\"setValues\":{\"thumb_url\":\"https://example.com/thumb-512.webp\"}}" > /dev/null
+P=$(pair); TK=$(echo "$P" | j "['ticket']")
+[ "$(echo "$P" | python3 -c "import json,sys;d=json.load(sys.stdin);p=d['pair'];print(len(p)==2 and p[0]['key']!=p[1]['key'] and 'rank' not in p[0] and 'votes' not in p[0] and d['voted']==0)")" = "True" ] \
+  && [ "$(code "$A/api/v1/catalog/pair?kind=page")" = "400" ] && ok "votes: a pair of two assets, without their rank" || bad "votes: pair: ${P:0:300}"
+[ "$(vote "$TK" a)" = "200" ] && [ "$(j "['voted']" < "$TMP/vote.json")" = "1" ] && [ "$(vote "$TK" b)" = "200" ] && [ "$(rows threepipe_asset_votes | j "[0]['winner']")" = "b" ] && [ "$(rows threepipe_asset_votes | python3 -c 'import json,sys;print(len(json.load(sys.stdin)))')" = "1" ] \
+  && ok "votes: a second vote on a pair replaces the first" || bad "votes: $(cat "$TMP/vote.json") $(rows threepipe_asset_votes | head -c 400)"
+# at the day's limit: the last vote can still be changed, a new pair can't
+VOTER=$(rows threepipe_asset_votes | j "[0]['voter']")
+for i in 0 50 100 150 200 250; do admin threepipe_asset_votes/insert "$(python3 -c "
+import json,sys
+i=int(sys.argv[2]); print(json.dumps({'values':[{'voter':sys.argv[1],'who':'anon','asset_a':f'limit/{k}','asset_b':'limit/x','winner':'a','origin':'vote'} for k in range(i,i+50)]}))" "$VOTER" $i)" > /dev/null; done
+[ "$(vote "$TK" a)" = "200" ] && admin threepipe_asset_votes/delete "{\"where\":\"asset_a !~ 'limit/%'\"}" > /dev/null && [ "$(vote "$TK" b)" = "429" ] && ok "votes: at the day's limit a vote can be changed, not added" || bad "votes: limit: $(cat "$TMP/vote.json") $(rows threepipe_asset_votes | python3 -c 'import json,sys;print(len(json.load(sys.stdin)))')"
+admin threepipe_asset_votes/delete "{\"where\":\"asset_a ~ 'limit/%'\"}" > /dev/null
+[ "$(vote "$TK" a https://example.com)" = "403" ] && [ "$(vote "x$TK" a)" = "400" ] && [ "$(vote "nope" a)" = "400" ] && [ "$(vote "$TK" c)" = "400" ] && ok "votes: another origin 403; a made-up ticket or winner 400" || bad "votes: refusals"
+[ "$(vote "$(pair | j "['ticket']")" bad "$A" "Authorization: Bearer $ADMIN_TOKEN")" = "200" ] && ! rows threepipe_asset_votes | grep -qE '"voter":"(127|::1)' && ok "votes: no IP in a vote" || bad "votes: voter: $(rows threepipe_asset_votes | head -c 300)"
+# a choice in a game of ours: the picked asset beats the others, only among the assets the game says it uses
+curl -s -o /dev/null -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H 'content-type: application/json' -d "{\"assets\":[{\"kind\":\"page\",\"source\":\"threepipe\",\"name\":\"$S-game\",\"label\":\"G\",\"url\":\"https://example.com/g.html\",\"attribution\":0,\"tags\":[\"game\"],\"files\":[{\"format\":\"html\",\"url\":\"https://example.com/g.html\",\"is_default\":true}],\"links\":[{\"relation\":\"uses\",\"asset\":\"$S/small\"},{\"relation\":\"uses\",\"asset\":\"$S/big\"}]}]}" "$A/api/v1/catalog/assets"
+choice() { curl -s -o "$TMP/choice.json" -w '%{http_code}' -X POST -H "Origin: ${3:-$A}" -H 'content-type: application/json' -d "{\"game\":\"threepipe/$S-game\",\"shown\":$1,\"picked\":\"$2\"}" "$A/api/v1/catalog/choices"; }
+admin threepipe_asset_votes/delete "{\"where\":\"voter != ''\"}" > /dev/null
+[ "$(choice "[\"$S/small\",\"$S/big\"]" "$S/big")" = "200" ] && [ "$(rows threepipe_asset_votes | j "[0]['asset_a'], d[0]['winner'], d[0]['origin']")" = "$S/big a game:threepipe/$S-game" ] \
+  && [ "$(choice "[\"$S/small\",\"$S/external\"]" "$S/small")" = "400" ] && [ "$(choice "[\"$S/small\"]" "$S/small")" = "400" ] && [ "$(choice "[\"$S/small\",\"$S/big\"]" "$S/x")" = "400" ] && [ "$(choice "[\"$S/small\",\"$S/big\"]" "$S/big" https://example.com)" = "403" ] \
+  && ok "choices: a pick in a game is a vote, only between the assets it uses" || bad "choices: $(cat "$TMP/choice.json") $(rows threepipe_asset_votes | head -c 300)"
+UPD=$(curl -s "$A/api/v1/catalog/assets/$S/small" | j "['updated']")
+admin threepipe_asset_votes/delete "{\"where\":\"voter != ''\"}" > /dev/null
+for i in 1 2 3 4 5 6; do admin threepipe_asset_votes/insert "{\"values\":{\"voter\":\"u:e2e$i\",\"who\":\"user\",\"asset_a\":\"$S/big\",\"asset_b\":\"$S/small\",\"winner\":\"a\",\"origin\":\"vote\"}}" > /dev/null; done
+sleep 1; stats '{}' > /dev/null
+BEST=$(curl -s "$A/api/v1/catalog/assets?source=$S&kind=model&order=best&limit=100" | python3 -c "import json,sys;print([i['name'] for i in json.load(sys.stdin)['items']])")
+echo "$BEST" | python3 -c "import ast,sys;l=ast.literal_eval(sys.stdin.read());sys.exit(0 if l[0]=='big' and l[-1]=='small' else 1)" && ok "order=best: what won its votes first, what lost them last, the rest between" || bad "order=best: $BEST $(grep -i 'catalog.scores' "$TMP/dev.log" | tail -2)"
+tagof() { curl -s -D - -o /dev/null "$A/api/v1/catalog/assets?$1limit=1" | tr -d '\r' | sed -n 's/^cache-tag: //Ip'; }
+[ "$(tagof "order=best&")" = "catalog,catalog-rank" ] && [ "$(tagof "")" = "catalog" ] && ok "order=best: its lists have their own cache tag, all that a ranking run purges" || bad "order=best: cache tag: $(tagof "order=best&") / $(tagof "")"
+[ "$(curl -s "$A/api/v1/catalog/assets?order=nope" | j "['message']")" = "order: one of name, -name, created, -created, size, -size, triangles, -triangles" ] && ok "order=best is not in the documented orders" || bad "order message: $(curl -s "$A/api/v1/catalog/assets?order=nope")"
+[ "$(curl -s "$A/api/v1/catalog/assets/$S/small" | j "['updated']")" = "$UPD" ] && [ "$(rows threepipe_asset_scores | python3 -c "import json,sys;print({r['asset'].split('/')[1]:r['votes'] for r in json.load(sys.stdin) if r['asset'].startswith('$S/')}.get('big'))")" = "6" ] \
+  && ok "the nightly rank: the votes counted, an asset's updated date left alone" || bad "nightly rank: updated $UPD -> $(curl -s "$A/api/v1/catalog/assets/$S/small" | j "['updated']") $(rows threepipe_asset_scores | head -c 300)"
+# the front page's large picks: what won its votes, not what lost them or has none; kept at the edge until midnight (UTC) at most
+FEAT=$(curl -s -D "$TMP/feat.txt" "$A/api/v1/catalog/featured"); FEAT_AGE=$(tr -d '\r' < "$TMP/feat.txt" | sed -n 's/^cloudflare-cdn-cache-control: max-age=//Ip')
+[ "$(echo "$FEAT" | python3 -c "import json,sys;print([i['key'] for i in json.load(sys.stdin)['items'] if i['source']=='$S'])")" = "['$S/big']" ] && [ "$FEAT_AGE" -gt 0 ] && [ "$FEAT_AGE" -le "$((86401 - $(date -u +%s) % 86400))" ] && tr -d '\r' < "$TMP/feat.txt" | grep -qix 'cache-tag: catalog' \
+  && ok "featured: the model that won its votes, and only until midnight" || bad "featured: age $FEAT_AGE ${FEAT:0:300}"
+admin threepipe_asset_votes/delete "{\"where\":\"voter != ''\"}" > /dev/null; admin threepipe_asset_daily/delete "{\"where\":\"asset != ''\"}" > /dev/null; stats '{}' > /dev/null
+[ "$(rows threepipe_asset_scores)" = "[]" ] && ok "the nightly run: an asset without votes or use any more keeps no score" || bad "stale scores: $(rows threepipe_asset_scores | head -c 300)"
+ROLE1=$(curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/table/users/select?where=$(enc "id == '$UID1'")&select=role" | j "[0]['role'] or 'member'")
+[ "$(admin users/update "{\"where\":\"id == '$UID1'\",\"setValues\":{\"role\":\"blocked\"}}")" = "200" ] && [ "$(vote "$TK" a "$A" "Authorization: Bearer $TOK")" = "403" ] && admin users/update "{\"where\":\"id == '$UID1'\",\"setValues\":{\"role\":\"$ROLE1\"}}" > /dev/null \
+  && [ "$(vote "$TK" a "$A" "Authorization: Bearer $TOK")" = "200" ] && [ "$(rows threepipe_asset_votes | j "[0]['who']")" != "anon" ] && ok "votes: a blocked account can't vote" || bad "votes: blocked: $(cat "$TMP/vote.json") $(rows threepipe_asset_votes | head -c 300)"
+# the crowd's share, told after the vote: of the pair that comes, the first has won three votes
+P=$(pair); PA=$(echo "$P" | j "['pair'][0]['key']"); PB=$(echo "$P" | j "['pair'][1]['key']"); TK=$(echo "$P" | j "['ticket']")
+[ "$(vote "$TK" b)" = "200" ] && ! grep -q crowd "$TMP/vote.json" && for i in 1 2 3; do admin threepipe_asset_votes/insert "{\"values\":{\"voter\":\"u:crowd$i\",\"who\":\"user\",\"asset_a\":\"$PA\",\"asset_b\":\"$PB\",\"winner\":\"a\",\"origin\":\"vote\"}}" > /dev/null; done; stats '{}' > /dev/null
+[ "$(vote "$TK" b)" = "200" ] && python3 -c "import json,sys;sys.exit(0 if 0.5 < json.load(open(sys.argv[1])).get('crowd', 0) < 1 else 1)" "$TMP/vote.json" && ok "votes: how the crowd picks, told after the vote, once both have three" || bad "crowd: $(cat "$TMP/vote.json")"
+[ "$(code "$A/catalog/vote")" = "200" ] && curl -s -D - -o /dev/null "$A/catalog/vote" | grep -qi "script-src 'self' https://static.cloudflareinsights.com;" && [ "$(code "$A/catalog/vote.js")" = "200" ] && ok "the voting page: scripts from this origin only" || bad "voting page"
+# a run that was stopped leaves its kits in the local database
+for t in tags files; do admin threepipe_asset_$t/delete "{\"where\":\"asset ~ 'kits-%'\"}" > /dev/null; done; admin threepipe_assets/delete "{\"where\":\"source ~ 'kits-%'\"}" > /dev/null
+# sets: two kits, six pictures of each; one vote per voter and pair; the run ranks the sets and every asset in them
+KITS=$(python3 -c "
+import json,sys
+s=sys.argv[1]
+# ka and kb; one in both is in the first by name; kc has six but five pictures, so it is no set to vote on, nor are its five with the one outside any kit
+row=lambda n,tags,pic=True:{'kind':'environment','source':s,'name':n,'label':n,'url':f'https://example.com/{n}.hdr','thumb_url':'https://example.com/t.webp' if pic else None,'attribution':0,'tags':tags,'files':[{'format':'hdr','url':f'https://example.com/{n}.hdr','is_default':True}]}
+kit=lambda k:f'kit:{s}-{k}'
+print(json.dumps({'assets':[row(f'{k}-{i}',[kit(k)]) for k in ('ka','kb') for i in range(6)]+[row('both',[kit('ka'),kit('kb')])]+[row(f'kc-{i}',[kit('kc')],i>0) for i in range(6)]+[row('alone',[])]}))" "kits-$S")
+curl -s -o /dev/null -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H 'content-type: application/json' -d "$KITS" "$A/api/v1/catalog/assets"
+admin threepipe_set_votes/delete "{\"where\":\"voter != ''\"}" > /dev/null
+[ "$(code -X POST "$A/api/v1/catalog/score")" = "401" ] && [ "$(code -X POST -H "$H0" "$A/api/v1/catalog/score")" = "403" ] && [ "$(code -X POST -H "Authorization: Bearer $TS" "$A/api/v1/catalog/score")" = "200" ] && ok "ranking now: staff only" || bad "score: $(curl -s -X POST -H "Authorization: Bearer $TS" "$A/api/v1/catalog/score" | head -c 300)"
+P=$(curl -s "$A/api/v1/catalog/pair?kind=environment&of=sets"); TK=$(echo "$P" | j "['ticket']"); SA=$(echo "$P" | j "['sets'][0]['name']"); SB=$(echo "$P" | j "['sets'][1]['name']")
+[ "$(echo "$P" | python3 -c "import json,sys;d=json.load(sys.stdin);print(sorted(x['name'] for x in d['sets'])==['kit:kits-$S-ka','kit:kits-$S-kb'] and all(x['assets']==(7 if x['name'][-1]=='a' else 6) and len({c['key'] for c in x['cards']})==6 and 'rank' not in x['cards'][0] and 'score' not in x for x in d['sets']))")" = "True" ] \
+  && [ "$(code "$A/api/v1/catalog/pair?kind=page&of=sets")" = "400" ] && [ "$(curl -s "$A/api/v1/catalog/sets?kind=environment" | python3 -c "import json,sys;print(sorted((x['name'][-2:],x['assets']) for x in json.load(sys.stdin)['sets']))")" = "[('ka', 7), ('kb', 6)]" ] \
+  && [ "$(for i in $(seq 1 12); do curl -s "$A/api/v1/catalog/pair?kind=environment&of=sets"; echo; done | python3 -c "import json,sys;print(any(c['label']=='both' for l in sys.stdin if l.strip() for x in json.loads(l)['sets'] if x['name'][-1]=='b' for c in x['cards']))")" = "False" ] \
+  && ok "sets: the kits the ranking knows, six different pictures of each and only its own, without their score" || bad "sets: ${P:0:400}"
+[ "$(vote "$TK" b "$A" "Authorization: Bearer $TS")" = "200" ] && [ "$(vote "$TK" a "$A" "Authorization: Bearer $TS")" = "200" ] && [ "$(rows threepipe_set_votes | python3 -c 'import json,sys;d=json.load(sys.stdin);print(len(d),d[0]["winner"],d[0]["kind"])')" = "1 a environment" ] && [ "$(vote "$TK" a https://example.com)" = "403" ] \
+  && ok "sets: a second vote on a pair replaces the first (undo)" || bad "sets: vote: $(cat "$TMP/vote.json") $(rows threepipe_set_votes | head -c 300)"
+[ "$(code -X POST -H "Authorization: Bearer $TS" "$A/api/v1/catalog/score")" = "200" ]
+[ "$(curl -s "$A/api/v1/catalog/sets?kind=environment" | python3 -c "import json,sys;d=json.load(sys.stdin)['sets'];print([x['name'] for x in d if x['votes']], d[0]['score']>0>d[-1]['score'])")" = "['$SA', '$SB'] True" ] \
+  && [ "$(curl -s "$A/api/v1/catalog/assets?source=kits-$S&kind=environment&order=best" | python3 -c "import json,sys;d=['$SA' in x['tags'] for x in json.load(sys.stdin)['items']];print(d[0], sum(d[:6])>3, not all(d[:7]))")" = "True True True" ] \
+  && ok "sets: one vote ranks both, and the list by rank starts with the better one and mixes them" || bad "sets: scores: $(curl -s "$A/api/v1/catalog/sets?kind=environment" | head -c 300)"
+# in the day it runs only when someone voted
+curl -s -o /dev/null "$A/cdn-cgi/handler/scheduled?cron=53+*%2F3+*+*+*"; sleep 1; RUNS=$(grep -c '"catalog_scores"' "$TMP/dev.log")
+admin threepipe_set_votes/delete "{\"where\":\"voter != ''\"}" > /dev/null; admin threepipe_asset_votes/delete "{\"where\":\"voter != ''\"}" > /dev/null
+curl -s -o /dev/null "$A/cdn-cgi/handler/scheduled?cron=53+*%2F3+*+*+*"; sleep 1; RUNS2=$(grep -c '"catalog_scores"' "$TMP/dev.log"); stats '{}' > /dev/null; sleep 1
+[ "$RUNS" -gt 0 ] && [ "$RUNS" = "$RUNS2" ] && [ "$(grep -c '"catalog_scores"' "$TMP/dev.log")" = "$((RUNS2 + 1))" ] && ok "the run in the day: only when someone voted; at night always" || bad "day run: $RUNS $RUNS2 $(grep -c '"catalog_scores"' "$TMP/dev.log")"
+for t in tags files; do admin threepipe_asset_$t/delete "{\"where\":\"asset ~ 'kits-$S/%'\"}" > /dev/null; done; admin threepipe_assets/delete "{\"where\":\"source == 'kits-$S'\"}" > /dev/null
+# likes: the signed-in user's own list
+lk() { curl -s -o "$TMP/like.json" -w '%{http_code}' -X "$1" -H "Authorization: Bearer $TOK" ${3:+-H 'content-type: application/json' -d "$3"} "$A/api/v1/catalog/likes$2"; }
+mine() { curl -s -H "Authorization: Bearer $TOK" "$A/api/v1/catalog/likes" | j "['items']"; }
+[ "$(lk PUT "/$S/small")" = "200" ] && [ "$(lk PUT "/$S/small")" = "200" ] && [ "$(lk PUT "/$S/big")" = "200" ] && [ "$(mine)" = "['$S/big', '$S/small']" ] && [ "$(lk PUT "/$S/nothing")" = "404" ] && [ "$(lk PUT "/$S/pend")" = "404" ] \
+  && [ "$(code "$A/api/v1/catalog/likes")" = "401" ] && [ "$(code "$A/api/v1/catalog/assets?liked=1")" = "401" ] && ok "likes: once each, newest first; no such or a pending asset 404; signed out 401" || bad "likes: $(mine) $(cat "$TMP/like.json")"
+LL=$(curl -s -D "$TMP/like.h" -H "Authorization: Bearer $TOK" "$A/api/v1/catalog/assets?liked=1&order=name&count=1")
+[ "$(echo "$LL" | j "['total'], [i['name'] for i in d['items']]")" = "2 ['big', 'small']" ] && grep -qi '^cache-control: private' "$TMP/like.h" && ok "likes: the list of them, with filters and order, never cached for others" || bad "likes list: ${LL:0:300} $(cat "$TMP/like.h")"
+[ "$(lk DELETE "/$S/small")" = "200" ] && [ "$(lk POST "" "{\"assets\":[\"$S/small\",\"$S/big\",\"$S/nothing\",\"x\"]}")" = "200" ] && [ "$(j "['added'], d['full']" < "$TMP/like.json")" = "1 False" ] && [ "$(mine)" = "['$S/small', '$S/big']" ] && [ "$(lk POST "" '{"assets":3}')" = "400" ] \
+  && ok "likes: taken back, and several at once (a browser's, at sign-in)" || bad "likes: $(mine) $(cat "$TMP/like.json")"
+# a renamed source keeps how much its assets were used
+curl -s -o /dev/null -X POST -H "Authorization: Bearer $ADMIN_TOKEN" -H 'content-type: application/json' -d "{\"assets\":[{\"kind\":\"model\",\"source\":\"old-$S\",\"name\":\"a\",\"label\":\"A\",\"url\":\"https://example.com/a.glb\",\"attribution\":1,\"tags\":[],\"files\":[{\"format\":\"glb\",\"url\":\"https://example.com/a.glb\",\"is_default\":true}]}]}" "$A/api/v1/catalog/assets"
+admin threepipe_asset_daily/insert "{\"values\":{\"asset\":\"old-$S/a\",\"day\":\"$D1\",\"seen\":4}}" > /dev/null; admin threepipe_asset_domains/insert "{\"values\":{\"asset\":\"old-$S/a\",\"domain\":\"x.com\",\"first_day\":\"$D1\",\"last_day\":\"$D1\",\"hits\":2}}" > /dev/null
+RN=$(node ../../scripts/sample-assets/assets.mjs rename-source --from "old-$S" --to "new-$S" --api "$A" --token-file .dev.vars --apply 2>&1)
+moved() { rows "$1" | python3 -c "import json,sys;print(sorted(r['asset'] for r in json.load(sys.stdin) if r['asset'].endswith('-$S/a')))"; }
+[ "$(moved threepipe_asset_daily)" = "['new-$S/a']" ] && [ "$(moved threepipe_asset_domains)" = "['new-$S/a']" ] && ok "rename-source: an asset's use moves with it" || bad "rename-source: $(moved threepipe_asset_daily) $(moved threepipe_asset_domains) $RN"
+[ "$(code "$A/api/v1/table/threepipe_asset_daily/select")" != "200" ] || [ "$(curl -s "$A/api/v1/table/threepipe_asset_daily/select" | tr -d ' \n')" = "[]" ] && ok "the counts are not public" || bad "asset counts are public"
 # paging: one at a time, by name and by size from largest, every asset once
 for order in name -size; do
     N=""; CUR=""; for i in 1 2 3 4 5; do
@@ -726,6 +1095,21 @@ done
 check "/api/v1/catalog/assets/$S/external/files" "[f.get('resolution') for f in d['files']]==['2k','1k','4k','1k','1k']" "an asset's files, in the order written"
 [ "$(code "$A/api/v1/catalog/assets/$S/nothing")" = "404" ] && [ "$(code "$A/api/v1/catalog/assets/$S/nothing/files")" = "404" ] && ok "an unknown asset -> 404" || bad "catalog: unknown asset"
 # the summary (the page's counts): ok assets per kind and set, and every status
+# sources and licences are rows: a name, terms and a note without a deploy; staff only
+sl() { curl -s -o "$TMP/sl.json" -w '%{http_code}' -X POST -H "Authorization: Bearer ${3:-$TS}" -H 'content-type: application/json' -d "$2" "$A/api/v1/catalog/$1"; }
+LI="LicenseRef-e2e-$S"
+[ "$(sl sources "{\"sources\":[{\"source\":\"$S\",\"label\":\"The $S set\",\"url\":\"https://example.com/\",\"note\":\"Made for tests\"}]}")" = "200" ] && [ "$(sl sources '{"sources":[{"source":"x","label":"X"}]}' "$TOK")" = "403" ] \
+  && [ "$(sl sources '{"sources":[{"source":"x"}]}')" = "400" ] && [ "$(sl sources '{"sources":[{"source":"x","label":"X","url":"javascript:alert(1)"}]}')" = "400" ] && [ "$(sl sources '{"sources":[{"source":"x","label":"X","urll":"https://a.b"}]}')" = "400" ] \
+  && [ "$(curl -s "$A/api/v1/catalog/summary" | j "['source_info']['$S']")" = "{'label': 'The $S set', 'url': 'https://example.com/', 'note': 'Made for tests'}" ] && [ "$(curl -s "$A/api/v1/catalog/assets/$S/small" | j "['source_label']")" = "The $S set" ] \
+  && ok "sources: a name is a row, staff write it" || bad "sources: $(cat "$TMP/sl.json")"
+LA="{\"assets\":[{\"kind\":\"file\",\"source\":\"li-$S\",\"name\":\"a\",\"label\":\"A\",\"license\":\"$LI\",\"commercial\":null,\"attribution\":1,\"url\":\"https://example.com/a.zip\",\"tags\":[],\"files\":[{\"format\":\"zip\",\"url\":\"https://example.com/a.zip\",\"is_default\":true}]}]}"
+terms() { curl -s "$A/api/v1/catalog/assets/li-$S/a?$RANDOM" | j "['commercial'], d['attribution'], (d['license_info'] or {}).get('label')"; }
+[ "$(sl assets "$LA")" = "200" ] && [ "$(terms)" = "None 1 None" ] && [ "$(sl licenses "{\"licenses\":[{\"license\":\"$LI\",\"label\":\"Test terms\",\"commercial\":0,\"attribution\":0}]}")" = "200" ] && [ "$(j "['assets']" < "$TMP/sl.json")" = "1" ] && [ "$(terms)" = "0 0 Test terms" ] \
+  && [ "$(sl assets "$LA")" = "200" ] && [ "$(terms)" = "0 0 Test terms" ] && [ "$(sl licenses '{"licenses":[{"license":"MIT","label":"x","commercial":1,"attribution":1}]}')" = "400" ] && [ "$(sl licenses "{\"licenses\":[{\"license\":\"$LI\",\"label\":\"x\",\"commercial\":2,\"attribution\":1}]}")" = "400" ] \
+  && ok "licences: a row says what one allows, on the assets there and on new ones" || bad "licences: $(terms) $(cat "$TMP/sl.json")"
+[ "$(code -X DELETE -H "Authorization: Bearer $TOK" "$A/api/v1/catalog/licenses/$LI")" = "403" ] && [ "$(code -X DELETE -H "Authorization: Bearer $TS" "$A/api/v1/catalog/licenses/$LI")" = "200" ] && [ "$(code -X DELETE -H "Authorization: Bearer $TS" "$A/api/v1/catalog/sources/$S")" = "200" ] \
+  && [ "$(code -X DELETE -H "Authorization: Bearer $TS" "$A/api/v1/catalog/sources/$S")" = "404" ] && [ "$(code -X DELETE -H "Authorization: Bearer $TS" "$A/api/v1/catalog/assets/li-$S/a")" = "200" ] && [ "$(curl -s "$A/api/v1/catalog/sources" | j "['items']" | grep -c "$S")" = "0" ] \
+  && ok "sources, licences: deleted by staff" || bad "sources: delete"
 check "/api/v1/catalog/summary" "d['sources'].get('$S')==4 and d['kinds'].get('environment',0)>=1 and d['kinds'].get('page',0)>=1 and d['statuses'].get('broken',0)>=2 and d['total']>=4 and d['source_info']['$S']['label']=='$S' and 'sets' not in d" "summary: counts per kind and source (ok only) and per status"
 [ "$(code "$A/api/v1/samples/summary")" = "404" ] && ok "the old samples summary is gone (the catalog's replaces it)" || bad "samples summary still answers"
 # the public page of the catalog (src/catalogPage.ts, /catalog): every script it runs is this Worker's (no CDN, no upload; locally no
@@ -746,6 +1130,30 @@ echo "$PAGE" | grep -q "sha384-$SI" && ok "catalog page: the import map's integr
 ET=$(curl -s -o /dev/null -D - "$A/catalog/page.js" | tr -d '\r' | grep -i '^etag:' | cut -d' ' -f2-); ETP=$(curl -s -o /dev/null -D - "$A/catalog" | tr -d '\r' | grep -i '^etag:' | cut -d' ' -f2-)
 [ -n "$ET" ] && [ "$(code -H "If-None-Match: $ET" "$A/catalog/page.js")" = "304" ] && [ "$(code -H "If-None-Match: $ETP" "$A/catalog")" = "304" ] && [ "$(code -H 'If-None-Match: "x"' "$A/catalog/page.js")" = "200" ] \
   && ok "catalog page and its script: 304 when unchanged (ETag)" || bad "catalog etag: $ET"
+# what search engines and link previews read (src/catalogSeo.ts): an asset's own title, Open Graph, canonical URL and
+# JSON-LD at /catalog?a=; the catalog's; robots.txt and the sitemap
+PA=$(curl -s "$A/catalog?a=$(enc "$S/small")"); PD=$(curl -s "$A/catalog")
+echo "$PA" | grep -q '<title>Small · 3D model by e2e author · threepipe catalog</title>' && echo "$PA" | grep -q '<meta property="og:title" content="Small · 3D model by e2e author · threepipe catalog">' \
+  && echo "$PA" | grep -q "<link rel=\"canonical\" href=\"$A/catalog?a=$S%2Fsmall\">" && echo "$PA" | grep -q '"@type":"3DModel"' && echo "$PA" | grep -q '<meta property="og:image"' \
+  && echo "$PD" | grep -q '"@type":"DataCatalog"' && echo "$PD" | grep -q "<link rel=\"canonical\" href=\"$A/catalog\">" \
+  && echo "$PD" | grep -q '<meta property="og:image" content="https://files.threepipe.org/p/catalog/og.jpg">' && echo "$PD" | grep -q '<meta property="og:video" content="https://files.threepipe.org/p/catalog/og.mp4">' \
+  && [ "$(curl -s "$A/catalog?a=$(enc "$S/nothing-here")" | grep -c '"@type":"DataCatalog"')" = "1" ] \
+  && curl -s "$A/robots.txt" | grep -q "^Sitemap: $A/sitemap.xml" && curl -s "$A/robots.txt" | grep -q "^Disallow: /files$" && curl -s "$A/sitemap.xml" | grep -q "<loc>$A/sitemaps/catalog-0.xml</loc>" \
+  && curl -s "$A/sitemaps/catalog-0.xml" | grep -q "<loc>$A/catalog?a=$S%2Fsmall</loc>" && [ "$(code "$A/sitemaps/catalog-5000.xml")" = "404" ] \
+  && ok "catalog SEO: an asset's title, Open Graph and JSON-LD; the catalog's; robots.txt and the sitemap" || bad "catalog SEO: $(echo "$PA" | grep -oE '<title>[^<]*' | head -1)"
+# an asset whose doc isn't text (metadata is free JSON) still has its page; a compound licence gives no one licence URL
+python3 - "$S" > "$TMP/odd.json" <<'PY'
+import json, sys
+s = sys.argv[1]
+print(json.dumps({'assets': [{'kind': 'model', 'source': s, 'name': 'odd', 'label': 'Odd', 'license': 'CC-BY-4.0 AND CC-BY-NC-4.0', 'url': 'https://example.com/odd.glb',
+    'source_url': 'https://example.com/odd', 'tags': ['e2e'], 'status': 'ok', 'commercial': 0, 'attribution': 1, 'metadata': {'doc': 42},
+    'files': [{'format': 'glb', 'url': 'https://example.com/odd.glb', 'is_default': True}]}]}))
+PY
+PO=$(curl -s -w '\n%{http_code}' "$A/catalog?a=$(enc "$S/odd")")
+[ "$(cat_post "$TMP/odd.json")" = "200" ] && PO=$(curl -s -w '\n%{http_code}' "$A/catalog?a=$(enc "$S/odd")") && [ "$(echo "$PO" | tail -1)" = "200" ] \
+  && echo "$PO" | grep -q '<title>Odd · 3D model' && ! echo "$PO" | grep -q 'spdx.org/licenses' && echo "$PO" | grep -q 'CC-BY-4.0 AND CC-BY-NC-4.0' \
+  && [ "$(code -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/catalog/assets/$S/odd")" = "200" ] \
+  && ok "catalog SEO: a doc that isn't text still has its page; a compound licence has no single licence URL" || bad "catalog SEO odd: $(echo "$PO" | tail -1)"
 # /samples, the page's name before 2026-12-20: a link to it (a shared asset, a cached page's scripts) lands on /catalog
 R1=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$A/samples?a=khronos%2FFox&kind=model"); R2=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$A/samples/lib/threepipe-x.mjs")
 [ "$R1" = "301 $A/catalog?a=khronos%2FFox&kind=model" ] && [ "$R2" = "301 $A/catalog/lib/threepipe-x.mjs" ] && [ "$(code -L "$A/samples")" = "200" ] && ok "/samples and /samples/... redirect (301) to /catalog, the query kept" || bad "samples redirect: $R1 / $R2"
@@ -789,11 +1197,12 @@ R=$(curl -s -X PUT -H "$FH" -H "x-content-sha256: $FSHA" --data-binary @$FD/scen
 [ "$(echo "$R" | j "['path']")" = "a/$FID/scene.bin" ] && ok "a/ folder: a file with PUT" || bad "a/ folder PUT: $R"
 R=$(curl -s -X POST -H "Authorization: Bearer $T2" -H 'content-type: application/json' -d "$FBODY" "$A/api/v1/uploads/a/")
 [ "$(echo "$R" | j "['existed']")" = "True" ] && [ "$(echo "$R" | j "['missing']")" = "[]" ] && [ "$(echo "$R" | j "['id']")" = "$FID" ] && ok "a/ folder: the same folder again (another user) -> existed, nothing missing" || bad "a/ folder existed: $R"
-# a member declares up to 100 new folders a day (each a manifest row that stays); a folder that exists still answers
+# a member declares up to 100 new folders a day (each a manifest row that stays); a folder that exists still answers.
+# the names have the member's: the local database keeps the folders of earlier runs, and one of those is not a new one
 fake() { python3 -c "import json,sys,hashlib;print(json.dumps({'files':[{'path':sys.argv[1],'sha256':hashlib.sha256(sys.argv[1].encode()).hexdigest(),'size':int(sys.argv[2])}]}))" "$1" "$2"; }
 HM="Authorization: Bearer $T2"; C=""
-for i in $(seq 1 100); do C="$C$(code -X POST -H "$HM" -H 'content-type: application/json' -d "$(fake day-$i-$RANDOM.bin 1)" "$A/api/v1/uploads/a/") "; done
-C101=$(code -X POST -H "$HM" -H 'content-type: application/json' -d "$(fake day-101-$RANDOM.bin 1)" "$A/api/v1/uploads/a/")
+for i in $(seq 1 100); do C="$C$(code -X POST -H "$HM" -H 'content-type: application/json' -d "$(fake day-$U2-$i.bin 1)" "$A/api/v1/uploads/a/") "; done
+C101=$(code -X POST -H "$HM" -H 'content-type: application/json' -d "$(fake day-$U2-101.bin 1)" "$A/api/v1/uploads/a/")
 CAGAIN=$(code -X POST -H "$HM" -H 'content-type: application/json' -d "$FBODY" "$A/api/v1/uploads/a/")
 [ "$(echo $C | tr ' ' '\n' | grep -c 200)" = "100" ] && [ "$C101" = "429" ] && [ "$CAGAIN" = "200" ] \
   && ok "a/ folder: 100 new folders a day for a member, the 101st -> 429; a folder that exists still answers" || bad "a/ folder daily cap: $(echo $C | tr ' ' '\n' | sort | uniq -c | tr '\n' ' ') 101st $C101, again $CAGAIN"
@@ -904,7 +1313,7 @@ HCA=$(hdr "$CQ")
   && ok "catalog reads with a cookie or the admin token, and errors: private" || bad "catalog private"
 C1=$(code -X POST "$A/api/v1/catalog/purge"); C2=$(code -X POST -H "$H0" "$A/api/v1/catalog/purge"); C3=$(code -X POST -H "Authorization: Bearer $TS" "$A/api/v1/catalog/purge")
 R=$(curl -s -X POST -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/catalog/purge")
-[ "$C1 $C2 $C3" = "401 403 403" ] && echo "$R" | grep -q '"tags":\["catalog"\]' && ok "POST /catalog/purge: the admin token only (anonymous 401, member and staff 403)" || bad "catalog purge: $C1 $C2 $C3 $R"
+[ "$C1 $C2 $C3" = "401 403 200" ] && echo "$R" | grep -q '"tags":\["catalog"\]' && ok "POST /catalog/purge: the admin token or staff (anonymous 401, member 403, staff 200)" || bad "catalog purge: $C1 $C2 $C3 $R"
 # what purges the catalog (a `cache_purge` log line each, also locally with no cache): a write in the admin panel (not the
 # admin token), the purge route; not the admin token's batch writes, not a POST /select (a read anyone may send)
 curl -s -o /dev/null -c $TMP/pocket.jar -X POST -H 'content-type: application/json' -d '{"username":"editor","password":"editor"}' "$A/api/v1/pocket/login"
@@ -969,11 +1378,14 @@ head -c $((51 * MBY)) /dev/zero > $TMP/z51.bin
 [ "$(code -X PUT -H "$H0" -d '{"parts":[{"part":1,"etag":"nope"}]}' "$Q&complete")" = "400" ] && [ "$(code "$A/_files/s/$U-big/e.bin")" = "404" ] && ok "parts: a complete with wrong etags -> 400, no file" || bad "parts bad etag"
 [ "$(code -X DELETE -H "$H0" "$Q")" = "200" ] && [ "$(code -X PUT -H "$H0" --data-binary @$TMP/big.2 "$Q&part=1")" = "400" ] \
   && [ "$(curl -s "$A/_files/s/$U-big/big.bin" | sha256sum | cut -d' ' -f1)" = "$BIGSHA" ] && ok "parts: DELETE ?upload= drops the upload (and only that: the file stays)" || bad "parts drop"
-# the drop's answer when nothing was dropped: R2's own (404 for its NoSuchUpload; the local R2 ends a dropped upload
-# quietly, so a second drop answers as the first, and refuses an id it never gave): never a 200 for another user's upload
+# the drop's answer when nothing was dropped: R2's own (404 for its NoSuchUpload: on production, another user's id or one
+# R2 never gave; a second drop, or one after the complete, is a 200 there as here, 2026-12-22): never a 200 for another
+# user's upload (the local R2 answers it with a 500)
 UP2=$(start "$H0" "$A/api/v1/uploads/s/$U-big/f.bin" | j "['upload']")
 R=$(code -X DELETE -H "Authorization: Bearer $T2" "$A/api/v1/uploads/s/$U-big/f.bin?upload=$(enc "$UP2")")
-[ "$R" != "200" ] && [ "$(code -X DELETE -H "$H0" "$A/api/v1/uploads/s/$U-big/f.bin?upload=$(enc "$UP2")")" = "200" ] && ok "parts: another user's drop of an upload is not a 200 ($R); its own is" || bad "parts: another user's drop -> $R"
+# the upload survived the other user's drop: its owner still sends a part to it
+[ "$R" != "200" ] && [ "$(code -X PUT -H "$H0" --data-binary @$TMP/big.1 "$A/api/v1/uploads/s/$U-big/f.bin?upload=$(enc "$UP2")&part=1")" = "200" ] \
+  && [ "$(code -X DELETE -H "$H0" "$A/api/v1/uploads/s/$U-big/f.bin?upload=$(enc "$UP2")")" = "200" ] && ok "parts: another user's drop of an upload is not a 200 ($R) and leaves it (its owner still sends a part); its own drop is" || bad "parts: another user's drop -> $R"
 curl -s -o /dev/null -X PUT -H "$H0" --data-binary @$TMP/a.txt "$A/api/v1/uploads/s/$U-big/stray.txt"
 [ "$(code -X DELETE -H "$H0" "$A/api/v1/uploads/s/$U-big/stray.txt?upload=x")" = "400" ] && [ "$(code "$A/_files/s/$U-big/stray.txt")" = "200" ] && ok "parts: a DELETE with ?upload= that is no upload id -> 400, the file stays (never a delete by a mistyped id)" || bad "parts: a mistyped upload id on a DELETE"
 rm -f $TMP/big.* $TMP/z91.bin $TMP/z51.bin

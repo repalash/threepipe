@@ -3,7 +3,7 @@ import {getCookie} from 'hono/cookie'
 import {HTTPException} from 'hono/http-exception'
 import type {CloudEnv} from './env'
 import type {UserLimits} from './limits'
-import {HANDLE_FREE, HandlePending} from './handle'
+import {HANDLE_FREE, HandlePending, isRandomHandle} from './handle'
 import {limitApi} from './rateLimit'
 
 export type Role = 'member' | 'staff' | 'admin'
@@ -15,10 +15,14 @@ export interface CloudUser {
     role: Role
     /** a Google sign-up that has not picked its handle yet (src/handle.ts): only HANDLE_FREE routes */
     handlePending: boolean
+    /** the handle is the random one of a sign-in from one of our own apps: they may still pick one, once (src/handle.ts) */
+    handleRandom: boolean
     /** the user's own limits (user_limits), where an admin set them */
     limits: UserLimits
     /** id of the access link when the request uses an access key (src/access.ts) or an app key (src/connect.ts) */
     link?: string
+    /** the access link's name (what it was made for: "codex website", "game agent") */
+    linkName?: string
     /** app keys only: the app (`p/<name>`, `localhost:5173`, ...) */
     app?: string
     /** app keys only: the id of the drive folder the key may use (and below it), or `*` for the whole drive; nothing else */
@@ -47,6 +51,7 @@ export function hasSession(c: Context<CloudEnv>): boolean {
  * The signed-in user of a request (teenybase session JWT, cookie, or access key), or a 401.
  * An access key carries `meta.link`: the link must still exist, so deleting the link revokes the key here.
  * The link row (not the JWT) says whether it is an app key and which folder it may use.
+ * A session must still exist too ({@link sessionKey}), so signing out ends it.
  */
 export async function requireUser(c: Context<CloudEnv>): Promise<CloudUser> {
     return (await requireUserAndScope(c)).user
@@ -65,14 +70,15 @@ export async function requireUserAndScope(c: Context<CloudEnv>, uploadScope?: st
     const link = typeof auth.meta?.link === 'string' ? auth.meta.link as string : undefined
     // one query: the user, its limits, (a key) its link and (an upload) the scope's owner
     const row = await c.env.PRIMARY_DB.prepare(`SELECT u.id, u.username, u.email, u.role, u.handle_set, l.drive_quota, l.projects, l.reports_daily,
-                a.id AS link_id, a.app, a.scope, a.last_used, s.owner_id AS scope_owner, s.manifest AS scope_manifest
+                (SELECT 1 FROM _ddb_internal_kv WHERE key = ?4) AS session, a.id AS link_id, a.name AS link_name, a.app, a.scope, a.last_used, s.owner_id AS scope_owner, s.manifest AS scope_manifest
             FROM users u LEFT JOIN user_limits l ON l.user_id = u.id LEFT JOIN access_links a ON a.id = ?1 AND a.owner_id = u.id
                 LEFT JOIN scopes s ON s.scope = ?3
-            WHERE u.id = ?2`).bind(link ?? null, auth.uid, uploadScope ?? null)
-        .first<{id: string, username: string, email: string, role: string | null, handle_set: string | null, link_id: string | null, app: string | null, scope: string | null,
+            WHERE u.id = ?2`).bind(link ?? null, auth.uid, uploadScope ?? null, sessionKey(auth) ?? null)
+        .first<{session: number | null, id: string, username: string, email: string, role: string | null, handle_set: string | null, link_id: string | null, link_name: string | null, app: string | null, scope: string | null,
             last_used: string | null, scope_owner: string | null, scope_manifest: string | null} & {[k in keyof UserLimits]: number | null}>()
     if (!row) throw new HTTPException(401, {message: 'unknown user'})
     if (link && !row.link_id) throw new HTTPException(401, {message: 'access link revoked'})
+    if (!link && !row.session) throw new HTTPException(401, {message: 'signed out: sign in again'})
     // last used: written at most once a day per link, not on every request
     if (link && (!row.last_used || Date.parse(row.last_used) < Date.now() - 86_400_000)) touchLink(c, link)
     const scopeRow = row.scope_owner ? {owner: row.scope_owner, ...row.scope_manifest !== null ? {manifest: row.scope_manifest} : {}} : null
@@ -83,11 +89,21 @@ export async function requireUserAndScope(c: Context<CloudEnv>, uploadScope?: st
     const role: Role = row.role === 'admin' || row.role === 'staff' ? row.role : 'member'
     const limits: UserLimits = {}
     for (const k of ['drive_quota', 'projects', 'reports_daily'] as const) if (row[k] !== null) limits[k] = row[k]
-    const user: CloudUser = {id: row.id, username: row.username, email: row.email, role, handlePending: !row.handle_set, limits, link, app, scope}
+    const user: CloudUser = {id: row.id, username: row.username, email: row.email, role, handlePending: !row.handle_set, handleRandom: !!row.handle_set && isRandomHandle(row.username), limits, link, ...row.link_name ? {linkName: row.link_name} : {}, app, scope}
     if (user.handlePending && !HANDLE_FREE.test(c.req.path)) throw new HandlePending()
     c.set('cloudUser', user)
     return {user, scopeRow}
 }
+
+/**
+ * Where teenybase keeps the session of a sign-in (its key-value table), or undefined for an access or app key. Its sign-out
+ * deletes the row, and nothing else does: the row's `expiry` is that of a refresh token, which we don't use, and the JWT's
+ * own `exp` ends the session.
+ */
+const sessionKey = (auth: {uid?: string | null, sid?: string | null}) => auth.sid ? `@session_users${auth.uid}_${auth.sid}` : undefined
+
+/** The page of each of our own apps that takes its key (OWN_APPS, src/connect.ts). */
+export const ownPages = (c: Context<CloudEnv>) => (c.env.OWN_APPS || '').split(',').filter(p => p).map(p => new URL(p))
 
 /** 403 for an app key outside the drive routes (they check the folder themselves, src/drive.ts). */
 export function assertScope(user: CloudUser) {
@@ -102,7 +118,7 @@ export async function mintKey(c: Context<CloudEnv>, user: {id: string, email: st
 }
 
 /** Our routes: they call requireUser and check scopes themselves. Everything else under /api/ is teenybase. */
-const OWN_ROUTES = /^\/api\/v1\/(uploads|access|access-links|connect|drive|buckets|projects|me|handle|sign-in-options|catalog|assets|invites|findings)(\/|$)/
+const OWN_ROUTES = /^\/api\/v1\/(uploads|access|access-links|connect|sign-out|drive|buckets|projects|me|handle|sign-in-options|catalog|assets|invites|findings|folders)(\/|$)/
 /**
  * teenybase's password accounts: local development only (DEV_LOGIN). Elsewhere accounts come from GitHub and Google,
  * which sign in to the account with the same email, so a password sign-up with someone's email would be waiting for them.
@@ -112,7 +128,9 @@ const PASSWORD_ROUTES = /^\/api\/v1\/table\/users\/(insert|auth\/(sign-up|login-
 /**
  * Runs before every route (teenybase's onRequest hook):
  * - CSRF: a request that changes something with the session cookie (no Authorization header) must come from this origin.
- *   The cookie is SameSite=Lax, and files.threepipe.org is the same site, so Lax alone does not stop it.
+ *   The cookie is SameSite=Lax, and files.threepipe.org is the same site, so Lax alone does not stop it. Our own apps may
+ *   sign the person out (src/connect.ts).
+ * - A session that was signed out no longer works on teenybase's routes either (ours: requireUser).
  * - Password accounts only with DEV_LOGIN (PASSWORD_ROUTES).
  * - Access and app keys never use teenybase's own routes (one could set a password there and become a session that
  *   outlives its link): our routes are their API.
@@ -126,11 +144,15 @@ export async function guardRequest(c: Context<CloudEnv>): Promise<Response | und
     const header = !!(c.req.header('Authorization') || c.req.header('X-Authorization'))
     const cookieName = db.settings.authCookie?.name
     const cookie = !!cookieName && !!getCookie(c, cookieName)
-    if (!header && cookie && !['GET', 'HEAD', 'OPTIONS'].includes(c.req.method) && c.req.header('origin') !== url.origin)
+    const origins = [url.origin, ...url.pathname === '/api/v1/sign-out' ? ownPages(c).map(p => p.origin) : []]
+    if (!header && cookie && !['GET', 'HEAD', 'OPTIONS'].includes(c.req.method) && !origins.includes(c.req.header('origin') ?? ''))
         throw new HTTPException(403, {message: 'cross-origin request with the session cookie'})
     const limited = await limitApi(c)
     if (limited) return limited
     if (OWN_ROUTES.test(url.pathname) || !header && !cookie) return
     await db.initAuth()
     if (typeof db.auth?.meta?.link === 'string') throw new HTTPException(403, {message: 'a key works on /api/v1/uploads, /drive and the routes in its agents.md'})
+    const session = db.auth?.cid === 'users' ? sessionKey(db.auth) : undefined
+    if (session && !url.pathname.endsWith('/auth/logout') && !await c.env.PRIMARY_DB.prepare('SELECT 1 FROM _ddb_internal_kv WHERE key = ?').bind(session).first())
+        throw new HTTPException(401, {message: 'signed out: sign in again'})
 }

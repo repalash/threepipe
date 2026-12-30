@@ -2,30 +2,49 @@ import {defineConfig} from 'vitepress'
 
 // https://vitepress.dev/reference/site-config
 export default defineConfig({
-  title: "Threepipe",
+  title: "threepipe",
+  // the system's setting on a first visit; the choice (the navbar switch, or the examples gallery's) is kept in
+  // localStorage 'vitepress-theme-appearance', which the gallery reads and writes too
+  appearance: true,
   description: "Effortlessly create 3D web experiences, from quick demos to advanced applications, with Three.js",
   sitemap: {
     hostname: 'https://threepipe.org',
   },
+  // the threepipe logo's icons (website/public, made by npm run brand:icons), under the site's base: `head` links are
+  // not rebased, and a preview built with --base had none
+  transformHead({siteConfig}) {
+    const base = siteConfig.site.base
+    return [
+      ['link', {rel: 'icon', href: base + 'favicon.svg', type: 'image/svg+xml'}],
+      ['link', {rel: 'icon', href: base + 'favicon.ico', sizes: '48x48'}],
+      ['link', {rel: 'icon', href: base + 'favicon-32x32.png', sizes: '32x32', type: 'image/png'}],
+      ['link', {rel: 'icon', href: base + 'favicon-16x16.png', sizes: '16x16', type: 'image/png'}],
+      ['link', {rel: 'apple-touch-icon', href: base + 'apple-touch-icon.png'}],
+      ['link', {rel: 'manifest', href: base + 'site.webmanifest'}],
+    ]
+  },
   themeConfig: {
-    logo: {src: '/logo-filled.png', height: '80px', style: {height: '40px', marginRight: '4px'}},
-    outline: 'deep',
+    logo: '/logo.svg',
+    outline: {level: 'deep', label: 'Outline'},
 
     // https://vitepress.dev/reference/default-theme-config
     nav: [
-      { text: 'Home', link: '/' },
-      { text: 'Examples', link: 'https://threepipe.org/examples' },
-      { text: '3D Editor', link: 'https://editor.threepipe.org/' },
-      { text: 'API Reference', link: 'https://threepipe.org/docs' }
+      { text: 'Docs', link: '/guide/getting-started', activeMatch: '^/(guide|plugin|package|notes)/' },
+      // the examples and the API reference are built beside the site (scripts/build-site.sh): same origin, not the SPA
+      { text: 'Examples', link: '/examples/', target: '_self' },
+      { text: 'API', link: '/docs/', target: '_self' },
+      { text: 'Catalog', link: 'https://cloud.threepipe.org/catalog' },
+      { text: 'Cloud', link: 'https://cloud.threepipe.org/drive' },
+      { text: 'Editor', link: '/examples/tweakpane-editor/', target: '_self' }
     ],
 
     sidebar: [
       {
         text: 'Introduction', collapsed: false,
         items: [
-          {text: 'What is Threepipe?', link: 'guide/introduction'},
+          {text: 'What is threepipe?', link: 'guide/introduction'},
           {text: 'Getting Started', link: 'guide/getting-started'},
-          {text: 'Threepipe Editors', link: 'guide/editors'},
+          {text: 'threepipe Editors', link: 'guide/editors'},
           {text: 'Features', link: 'guide/features'},
           {text: 'Viewer API', link: 'guide/viewer-api'},
           {text: 'Core Plugins', link: 'guide/core-plugins'},
@@ -107,6 +126,7 @@ export default defineConfig({
               {text: 'NormalBufferPlugin', link: 'plugin/NormalBufferPlugin'},
               {text: 'GBufferPlugin', link: 'plugin/GBufferPlugin'},
               {text: 'SSAOPlugin (Screen Space Ambient Occlusion)', link: 'plugin/SSAOPlugin'},
+              {text: 'ScreenSpaceDecalsPlugin', link: 'plugin/ScreenSpaceDecalsPlugin'},
               {text: 'TransmissionPlugin (Rough and Thick Glass)', link: 'plugin/TransmissionPlugin'},
               {text: 'CascadedShadowsPlugin (CSM)', link: 'plugin/CascadedShadowsPlugin'},
               {text: 'FrameFadePlugin', link: 'plugin/FrameFadePlugin'},
@@ -172,6 +192,7 @@ export default defineConfig({
               {text: 'ClearcoatTintPlugin', link: 'plugin/ClearcoatTintPlugin'},
               {text: 'FragmentClippingExtensionPlugin', link: 'plugin/FragmentClippingExtensionPlugin'},
               {text: 'ParallaxMappingPlugin', link: 'plugin/ParallaxMappingPlugin'},
+              {text: 'ProjectedDecalsPlugin', link: 'plugin/ProjectedDecalsPlugin'},
             ],
           },
           {
@@ -195,6 +216,8 @@ export default defineConfig({
               {text: 'RuntimeGeneratorPlugin', link: 'plugin/RuntimeGeneratorPlugin'},
               {text: 'ShapeTubeExtrudePlugin', link: 'plugin/ShapeTubeExtrudePlugin'},
               {text: 'PathToolPlugin', link: 'plugin/PathToolPlugin'},
+              {text: 'HotspotUVPlugin', link: 'plugin/HotspotUVPlugin'},
+              {text: 'DecalsPlugin', link: 'plugin/DecalsPlugin'},
               {text: 'GLTFKHRMaterialVariantsPlugin', link: 'plugin/GLTFKHRMaterialVariantsPlugin'},
               {text: 'SimplifyModifierPlugin', link: 'plugin/SimplifyModifierPlugin'},
               {text: 'MeshOptSimplifyModifierPlugin', link: 'plugin/MeshOptSimplifyModifierPlugin'},
@@ -254,6 +277,7 @@ export default defineConfig({
           {text: 'React Three Fiber (r3f)', link: 'package/plugin-r3f'},
           {text: 'Troika Text Plugin (2D)', link: 'package/plugin-troika-text'},
           {text: 'Annotations Plugin', link: 'package/plugin-annotations'},
+          {text: 'MaterialX Plugin', link: 'package/plugin-materialx'},
           {text: 'Rapier Physics', link: 'package/rapier'},
           {text: 'Cannon Physics', link: 'package/cannon'},
         ]
@@ -266,7 +290,7 @@ export default defineConfig({
     ],
 
     footer: {
-      message: 'Threepipe - Next generation 3D toolkit for the web',
+      message: 'Threepipe - Next generation 3D toolkit for the web · <a href="https://threepipe.org/privacy">Privacy</a> · <a href="https://threepipe.org/terms">Terms</a>',
       copyright: 'Copyright © 2023-present, <a href="https://repalash.com/">repalash</a>. All rights reserved.',
     },
 

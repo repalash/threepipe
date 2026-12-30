@@ -83,6 +83,7 @@ Your access link ends in \`#<code>\`. Get your key with \`printf %s '<code>' | c
 - Replace a file only if nobody changed it since you read it: send \`If-Match: <the ETag header it was served with>\` (or \`If-None-Match: *\` to write only where there is no file yet); a 412 means it changed: read it again. Read it past the one-minute cache with any \`?query\`. \`s\`, \`b\`, \`p\`, one file per PUT.
 - A folder: one \`POST ${api}/api/v1/uploads/<prefix>/<name>/\` (multipart), each file a part named by its path in the folder: \`-F "index.html=@index.html" -F "js/app.js=@js/app.js"\` (max ${sizeText(UPLOAD_BATCH_BYTES)} and ${UPLOAD_BATCH_FILES} files per request; \`s\`, \`b\`, \`p\`). The answer lists each file's \`url\`.
 - A permanent folder (a glTF with its textures, an OBJ with its MTL): declare its files first, \`POST ${api}/api/v1/uploads/a/\` \`{"files": [{"path": "scene.gltf", "sha256": "<hex>", "size": <bytes>}, ...]}\`. The answer has its \`id\`, its \`url\` (\`${files}/a/<id>/\`) and the paths still \`missing\`; upload those to \`${api}/api/v1/uploads/a/<id>/\` as above (multipart), or one with \`PUT …/a/<id>/<path>\` and \`x-content-sha256\`. Only the declared files, with their size and sha256, go in; nothing is replaced. The same folder again: \`existed: true\`. A member declares up to 100 new folders a day (429). The repository's \`npm run cloud:upload -- <folder> a/ --folder\` does all of it.
+- Say who made it (optional; staff see it on ${api}/files): \`x-upload-agent\` (e.g. \`Claude Code, Opus 5.5\`), \`x-upload-session\` (a link to your chat or transcript) and \`x-upload-note\` (what it is) on any upload, percent-encoded for text outside Latin-1.
 
 | prefix | for | lifetime | overwrite | path |
 |---|---|---|---|---|
@@ -109,6 +110,10 @@ curl -sS -X PUT -H "Authorization: Bearer $TP_CLOUD_KEY" -H "x-content-sha256: $
 
 Bug write-ups, plans and notes go in \`s/report/<name>.md\` (an upload like any other). Staff list them with \`GET ${api}/api/v1/findings\` (path, url, size, date) and read one as text with \`GET ${api}/api/v1/findings/text/<path>\`; people search them on ${api}/findings.
 
+## What is uploaded (staff)
+
+People browse the files host on ${api}/files. \`GET ${api}/api/v1/folders\` lists the \`s\`, \`p\` and \`b\` folders, the newest first, 500 a page: one answer is not the whole list, so ask again with \`?after=<next>\` until \`next\` is \`null\` (\`?prefix=a\`: the \`a\` files and folders, in pages the same way: \`&after=<next>\`), \`GET ${api}/api/v1/folders/summary/<prefix>/<folder>\` says what is in one (files, size, kinds, the file to open, a picture), \`GET ${api}/api/v1/folders/list/<prefix>/<folder>\` lists its files.
+
 ## Drive
 
 Your own files, private unless you share them (quota). Each upload is an **item** (a file, or a folder of files that belong together) with a fixed id; folders and names are labels you can change.
@@ -122,7 +127,7 @@ Your own files, private unless you share them (quota). Each upload is an **item*
 
 ## Sample assets
 
-Free 3D models, environments, materials and more, each with its licence and credit (no key needed; browse them at ${api}/catalog).
+Free 3D models, environments, materials, images, files and more, each with its licence and credit (no key needed; browse them at ${api}/catalog).
 Find them with \`GET ${api}/api/v1/catalog/assets?kind=model&tag=style:gothic&q=chair\` (the tags and facets in use: \`GET ${api}/api/v1/catalog/tags\`), one with \`GET ${api}/api/v1/catalog/assets/<source>/<name>\`, and load a file by its stable link \`${api}/api/v1/assets/<source>/<name>\` (\`?format=&variant=&res=&lod=\`). Check \`license\` before using one in public work. Guide: https://threepipe.org/guide/asset-catalog.html
 `
 }

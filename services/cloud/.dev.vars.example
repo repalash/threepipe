@@ -20,3 +20,12 @@ RESPOND_WITH_ERRORS=true
 DEV_LOGIN=true
 # empty: files are served under /_files/ on localhost (production: files.threepipe.org, wrangler.jsonc)
 FILES_HOST=
+# the studio on this machine: http://studio.localhost:8787 (*.localhost is always this machine)
+STUDIO_HOST=studio.localhost
+# reads Analytics Engine for the catalog's nightly counts (src/catalogEvents.ts): an account API token with Account Analytics, Read.
+# Empty: nothing is added up
+ANALYTICS_TOKEN=e2e-analytics
+# a stand-in for its SQL API, which `teeny dev` doesn't have (scripts/e2e.sh runs one)
+ANALYTICS_SQL_URL=http://127.0.0.1:8799/
+# our own apps (src/connect.ts), here the port of Photo Studio's browser tests
+OWN_APPS=https://studio.threepipe.org/signed-in.html,http://localhost:8141/signed-in.html
