@@ -1,14 +1,11 @@
 import {
     BoxGeometry, BufferGeometry, Color, InstancedBufferAttribute, InstancedMesh, Matrix4, Object3D, PhysicalMaterial, Quaternion, ThreeViewer, Vector3,
 } from 'threepipe'
-import type * as Grammar from '../../generators/src/lib/grammar/index.js'
+import type {Scope, ShapeModel, Trace} from './engine.js'
 
 // How a grammar makes a thing, played as it happened. A derivation keeps, for each piece, the rule that placed it and
 // the box that rule was given, back to the first box (Interpreter.traces). Here that is a tree of boxes, shown one
 // level at a time: each box is cut into the boxes of the next level, until each is a piece.
-
-type Trace = Grammar.Trace
-type Scope = Grammar.Scope
 
 /** A box: its centre, its turn and its size (metres) */
 interface Box {p: Vector3, q: Quaternion, s: Vector3}
@@ -30,7 +27,7 @@ function boxOf(s: Scope): Box {
 const same = (a: Box, b: Box) => a.p.distanceToSquared(b.p) < 1e-6 && a.s.distanceToSquared(b.s) < 1e-6
 
 /** The tree of a derivation. A rule that hands its whole box on to one other rule is no step of its own */
-export function derivation(model: Grammar.ShapeModel, traces: readonly Trace[]): Derivation {
+export function derivation(model: ShapeModel, traces: readonly Trace[]): Derivation {
     const nodes = new Map<Trace, Node>(), leaves: Node[] = []
     const node = (t: Trace): Node => {
         let n = nodes.get(t)
@@ -63,9 +60,9 @@ export function derivation(model: Grammar.ShapeModel, traces: readonly Trace[]):
         for (const c of n.parts) walk(c, level + 1)
     }
     walk(root, 0)
-    const steps = at.map(nodes => {
+    const steps = at.map(boxes => {
         const by = new Map<string, Node[]>()
-        for (const n of nodes) by.set(n.rule, [...by.get(n.rule) ?? [], n])
+        for (const n of boxes) by.set(n.rule, [...by.get(n.rule) ?? [], n])
         // what does most: many new boxes, and large ones
         const does = (l: Node[]) => l.reduce((v, n) => v + (n.parts.length > 1 ? n.parts.length : 0.1) * Math.cbrt(n.box.s.x * n.box.s.y * n.box.s.z + 0.05), 0)
         const [rule, l] = [...by].reduce((a, b) => does(b[1]) > does(a[1]) ? b : a)

@@ -18,7 +18,7 @@
     <style id="example-style">
         :root { --ink: #22302b; --soft: #6c776f; --line: #22302b1f; --accent: #d9603b; --card: #fffdf8e8; }
         html, body, #canvas-container, #mcanvas { width: 100%; height: 100%; margin: 0; overflow: hidden; }
-        body { background: #ece9e1; color: var(--ink); font: 14px/1.4 system-ui, sans-serif; }
+        body { background: #f0ebdf; color: var(--ink); font: 14px/1.4 system-ui, sans-serif; }
         #mcanvas { touch-action: none; }
         button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
         button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -30,14 +30,21 @@
         #rule pre { margin: 0; color: var(--soft); font: 12.5px/1.65 ui-monospace, Menlo, monospace; white-space: pre-wrap; max-height: 44vh; overflow: auto; }
         #rule b { color: var(--accent); font-weight: 600; } #rule i { font-style: normal; color: var(--soft); }
         #rule .n { color: #2b6fb3; border-bottom: 1px dashed #2b6fb388; cursor: ew-resize; touch-action: none; }
+        #knobs { position: fixed; right: 20px; top: 76px; width: 210px; display: grid; gap: 12px; padding: 16px 18px; border-radius: 16px; background: var(--card); box-shadow: 0 2px 14px #22302b1c; box-sizing: border-box; }
+        #knobs label { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; font-weight: 600; font-size: 13px; } #knobs output { color: var(--soft); font-variant-numeric: tabular-nums; } #knobs input { grid-column: 1 / -1; width: 100%; margin: 0; height: 22px; accent-color: var(--accent); }
         #time { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 14px; width: min(680px, calc(100vw - 32px)); box-sizing: border-box; padding: 8px 18px 8px 8px; border-radius: 30px; background: var(--card); box-shadow: 0 2px 14px #22302b1c; }
         #play, #dice { flex: none; width: 44px; height: 44px; border-radius: 22px; display: grid; place-content: center; } #play { background: var(--ink); color: #fff; }
         #time input { flex: 1; min-width: 0; accent-color: var(--accent); height: 32px; }
         #counts { flex: none; min-width: 96px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; } #counts small { display: block; font-weight: 400; color: var(--soft); }
         #kit { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
         #kit span { position: absolute; left: 0; top: 0; font-weight: 600; font-size: 13px; color: var(--ink); white-space: nowrap; text-align: center; } #kit small { display: block; font-weight: 400; color: var(--soft); font-size: 11.5px; }
+        @media (max-width: 700px) {
+            #rule { left: 16px; top: 66px; } #rule p { font-size: 16px; margin-bottom: 6px; } #rule pre { display: none; }
+            #knobs { left: 16px; right: 16px; top: auto; bottom: calc(88px + env(safe-area-inset-bottom)); width: auto; grid-template-columns: 1fr 1fr; gap: 6px 18px; padding: 10px 14px; }
+            #kit { display: none; } #counts { min-width: 60px; }
+        }
     </style>
-    <script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./replay.ts"></script>
+    <script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./replay.ts;./engine.ts"></script>
 </head>
 <body>
 <noscript>This threepipe example needs JavaScript. Its source and instructions for agents: <a href="../llms.txt">llms.txt</a></noscript>
@@ -45,6 +52,7 @@
 <div id="kit" aria-hidden="true"></div>
 <div id="things" role="group" aria-label="What to make"></div>
 <div id="rule"><p id="rule-says"></p><pre id="rule-text"></pre></div>
+<div id="knobs" role="group" aria-label="Its values"></div>
 <div id="time">
     <button id="play" aria-label="Play"></button>
     <input id="step" type="range" min="0" max="1" step="0.001" value="0" aria-label="From the first box to the finished thing">

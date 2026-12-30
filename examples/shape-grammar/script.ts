@@ -3,7 +3,7 @@ import {
     _testFinish, _testStart, Box3, BufferGeometry, Color, DirectionalLight2, IObject3D, InstancedMesh, Matrix4, Mesh, PCFSoftShadowMap, PhysicalMaterial, PlaneGeometry,
     Quaternion, RuntimeGeneratorPlugin, SSAOPlugin, ThreeViewer, Vector3,
 } from 'threepipe'
-import type * as Grammar from '../../generators/src/lib/grammar/index.js'
+import type {Engine, GrammarText, ShapeModel} from './engine.js'
 import {colourOf, derivation, type Node, Replay} from './replay.js'
 
 // import.meta.url through a const: the dev server rewrites `new URL('…', import.meta.url)` as an asset URL
@@ -11,7 +11,10 @@ const here = import.meta.url
 const GENERATORS = new URL('../../generators/dist/', here).href
 const GRAMMARS = new URL('../../generators/grammars/', here).href
 
-const THINGS: Record<string, string> = {cottage: 'Cottage', ruins: 'Ruins', 'facade-street': 'Street'}
+/** which way a thing faces, and the values it is first shown with */
+const FRONT: Record<string, number> = {cottage: -1}
+const FIRST: Record<string, Record<string, number>> = {}
+const THINGS: Record<string, string> = {ruins: 'Ruins', cottage: 'Cottage', 'facade-street': 'Street'}
 const ICONS = {
     play: '<svg viewBox="0 0 20 20" width="18" fill="currentColor"><path d="M5 3l12 7-12 7z"/></svg>',
     pause: '<svg viewBox="0 0 20 20" width="18" fill="currentColor"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg>',
@@ -22,7 +25,7 @@ const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as
 async function init() {
     const viewer = new ThreeViewer({canvas: el<HTMLCanvasElement>('mcanvas'), msaa: true, renderScale: 'auto', plugins: [SSAOPlugin]})
     viewer.scene.setBackgroundColor('#f0ebdf')
-    const grammar = await import(/* @vite-ignore */ GENERATORS + 'lib/grammar/index.js') as typeof Grammar
+    const grammar = await import(/* @vite-ignore */ GENERATORS + 'lib/grammar/index.js') as Engine
     const generators = viewer.addPluginSync(RuntimeGeneratorPlugin)
     generators.trustedUrls.push(GENERATORS)
 
@@ -49,29 +52,37 @@ async function init() {
     viewer.scene.addObject(replay.object, {addToRoot: true})
 
     // ── The thing: its boxes at once, from the grammar's text alone; the finished one when its pieces and materials are here
-    const now = {name: '', seed: 0, text: '', params: {} as Record<string, number>, at: 0, playing: false}
-    let thing: IObject3D | undefined, shown: {of: InstancedMesh | Mesh, leaf: Node[], matrices: Matrix4[]}[] = [], rest: IObject3D[] = [], model: Grammar.ShapeModel
-    let kinds: [string, number][] = [], asked = 0, order = new Map<Node, number>()
+    const now = {name: '', seed: 0, text: '', params: {} as Record<string, number>, specs: {} as GrammarText['params'], meshes: undefined as Record<string, string> | undefined, at: 0, playing: false}
+    let thing: IObject3D | undefined, shown: {of: InstancedMesh | Mesh, leaf: Node[], matrices: Matrix4[]}[] = [], rest: IObject3D[] = [], model: ShapeModel
+    let kinds: [string, number][] = [], asked = 0, building: Promise<void> | undefined, order = new Map<Node, number>()
 
-    async function show(name: string, seed?: number, params: Record<string, number> = {}) {
+    /** `keep`: the same thing with other values: the view stays, and what stands there stands until the new one is made */
+    async function show(name: string, seed?: number, params: Record<string, number> = {}, keep = false) {
         const ask = ++asked
-        now.name = name
-        now.text = await fetch(GRAMMARS + name + '.cga').then(async r => r.text())
+        if (name !== now.name) {
+            const [text, json] = await Promise.all([fetch(GRAMMARS + name + '.cga').then(async r => r.text()), fetch(GRAMMARS + name + '.json').then(async r => r.json())])
+            if (ask !== asked) return
+            now.name = name
+            now.text = text
+            now.meshes = json.meshes
+            keep = false
+        }
         const g = grammar.parseGrammarText(now.text), interp = grammar.grammarInterpreter(g)
         now.seed = seed ?? g.seed ?? 0
         interp.seed = now.seed
         interp.traces = []
-        now.params = {...Object.fromEntries(g.attrs.map(a => [a.name, a.value])), width: (g.lot ?? [16, 16])[0], depth: (g.lot ?? [16, 16])[1], ...params}
+        now.specs = grammar.parseGrammarText(now.text).params
+        now.params = {...Object.fromEntries(g.attrs.map(a => [a.name, a.value])), width: (g.lot ?? [16, 16])[0], depth: (g.lot ?? [16, 16])[1], ...FIRST[name], ...params}
         for (const {name: k} of g.attrs) interp.setAttr(k, now.params[k])
         const {width: w, depth: d} = now.params
         model = interp.derive(grammar.scopeNew([-w / 2, 0, -d / 2], [0, 0, 0, 1], [w, 0, d]), g.root ?? 'Lot')
         const tree = derivation(model, interp.traces), counts = new Map<string, number>()
         for (const t of model.terminals) counts.set(t.mesh_id, (counts.get(t.mesh_id) ?? 0) + 1)
         // the pieces that are no box, by the engine's own shapes (a gable's triangle, a round column)
-        const {meshes} = await fetch(GRAMMARS + name + '.json').then(async r => r.json()) as {meshes?: Record<string, string>}
-        const plain = grammar.buildObject(tp as any, model, grammar.grammarRegistry({meshes} as any, tp as any, new Map()).registry as any, {instancing: false}), shapes = new Map<Node, BufferGeometry>()
+        const {meshes} = now
+        const plain = grammar.buildObject(tp, model, grammar.grammarRegistry({meshes} as any, tp, new Map()).registry as any, {instancing: false}), shapes = new Map<Node, BufferGeometry>()
         for (const o of plain.children as Mesh[]) {
-            const i = (o.userData as Grammar.ShapeObjectData).terminals[0], t = model.terminals[i]
+            const i = (o.userData as {terminals: number[]}).terminals[0], t = model.terminals[i]
             if (t.face_profile !== 'Rectangle' || meshes?.[t.mesh_id] === 'round') shapes.set(tree.leaves[i], o.geometry)
         }
         kinds = [...counts].sort((a, b) => b[1] - a[1])
@@ -80,29 +91,38 @@ async function init() {
         // the pieces come from the ground up, and outwards
         const ys = tree.leaves.map(l => l.box.p.y - l.box.s.y / 2 + 0.05 * Math.hypot(l.box.p.x, l.box.p.z)), lo = Math.min(...ys), hi = Math.max(...ys)
         order = new Map(tree.leaves.map((l, i) => [l, (ys[i] - lo) / Math.max(1e-6, hi - lo)]))
-        thing?.removeFromParent()
-        thing = undefined
-        shown = []
-        rest = []
+        const old = keep ? thing : undefined
+        if (!keep) { thing?.removeFromParent(); thing = undefined; shown = []; rest = [] }
         const size = new Box3().setFromPoints(tree.leaves.map(l => l.box.p)), far = Math.max(w, d, size.max.y * 1.4)
-        const cam = viewer.scene.mainCamera
-        cam.position.set(-far * 0.74, far * 0.7, far * 0.98)
-        cam.target.set(-w * 0.06, size.max.y * 0.2, d * 0.06)
-        cam.setDirty()
-        draw()
+        const cam = viewer.scene.mainCamera, side = FRONT[name] ?? 1, narrow = innerWidth < 700 ? 1.9 : 1
+        if (!keep) {
+            cam.position.set(-far * 0.78 * side * narrow, far * 0.72 * narrow, far * 0.98 * side * narrow)
+            cam.target.set(-w * 0.09 * side, size.max.y * 0.16, d * 0.1 * side)
+            cam.setDirty()
+            knobs()
+        }
+        if (!keep || now.at < 1) draw()
         for (const b of el('things').children as unknown as HTMLElement[]) b.setAttribute('aria-pressed', String(b.dataset.name === name))
-        const made = await viewer.import<IObject3D>(GENERATORS + 'model-grammar-' + name + '.js', {fileExtension: 'tpgen', seed: now.seed, params: now.params})
+        // (one build at a time: what was asked meanwhile is made after it, and only the last of it)
+        const mine = {seed: now.seed, params: {...now.params}}
+        while (building) await building
+        if (ask !== asked) return
+        let made: IObject3D | undefined
+        building = (async() => { if (old) { await generators.regenerate(old, mine); made = old } else made = await viewer.import<IObject3D>(GENERATORS + 'model-grammar-' + name + '.js', {fileExtension: 'tpgen', ...mine}) })().finally(() => { building = undefined })
+        await building
         if (ask !== asked || !made) return
         thing = made
+        shown = []
+        rest = []
         made.traverse(o => {
             if (!o.isMesh) return
             o.castShadow = o.receiveShadow = true
-            const at = (o.userData as Grammar.ShapeObjectData).terminals, i = o as unknown as InstancedMesh
+            const at = (o.userData as {terminals: number[]}).terminals, i = o as unknown as InstancedMesh
             if (!at) { rest.push(o); return }
-            const matrices = i.isInstancedMesh ? at.map((_, k) => { const m = new Matrix4(); i.getMatrixAt(k, m); return m }) : (o.updateMatrix(), [o.matrix.clone()])
+            const matrices = i.isInstancedMesh ? at.map((_, k) => { const own = new Matrix4(); i.getMatrixAt(k, own); return own }) : (o.updateMatrix(), [o.matrix.clone()])
             shown.push({of: i, leaf: at.map(t => tree.leaves[t]), matrices})
         })
-        viewer.scene.addObject(made, {addToRoot: true})
+        if (!old) viewer.scene.addObject(made, {addToRoot: true})
         dressKit()
         draw()
     }
@@ -112,14 +132,14 @@ async function init() {
     let kit: Sample[] = []
     function layKit(tree: ReturnType<typeof derivation>) {
         for (const k of kit) { k.box.removeFromParent(); for (const o of k.more) o.removeFromParent(); k.tag.remove() }
-        const g = grammar.parseGrammarText(now.text), [w, d] = g.lot ?? [16, 16], list = kinds.slice(0, 9), gap = Math.max(1.6, d * 0.98 / list.length)
+        const g = grammar.parseGrammarText(now.text), [w, d] = g.lot ?? [16, 16], list = kinds.slice(0, 9), gap = Math.max(1.5, d * 0.95 / list.length)
         kit = list.map(([mesh, count], i) => {
             // the one of middle size stands for them
             const all = tree.leaves.filter(l => l.mesh === mesh).sort((a, b) => a.box.s.lengthSq() - b.box.s.lengthSq()), leaf = all[all.length >> 1]
             const box = new Mesh(new tp.BoxGeometry(), new PhysicalMaterial({color: colourOf(replay.meshes, mesh).clone(), roughness: 0.85})), most = Math.max(leaf.box.s.x, leaf.box.s.y, leaf.box.s.z), big = Math.min(1.5, 1.25 / most)
             box.scale.copy(leaf.box.s).multiplyScalar(big)
             box.castShadow = box.receiveShadow = true
-            const at = new Vector3(-w / 2 - 2.6, leaf.box.s.y * big / 2, d * 0.42 - i * gap)
+            const front = FRONT[now.name] ?? 1, at = new Vector3((-w / 2 - 2.4) * front, leaf.box.s.y * big / 2, (d * 0.3 - i * gap) * front)
             box.position.copy(at)
             viewer.scene.addObject(box, {addToRoot: true})
             const tag = document.createElement('span')
@@ -151,7 +171,7 @@ async function init() {
     viewer.addEventListener('postFrame', () => {
         const cam = viewer.scene.mainCamera, r = viewer.canvas.getBoundingClientRect()
         for (const k of kit) {
-            v.set(k.at.x - 1.1, 0, k.at.z).project(cam)
+            v.set(k.at.x - 1.1 * (FRONT[now.name] ?? 1), 0, k.at.z).project(cam)
             k.tag.style.transform = `translate(${((v.x + 1) / 2 * r.width).toFixed(1)}px, ${((1 - v.y) / 2 * r.height).toFixed(1)}px) translate(-100%, -50%)`
         }
     })
@@ -200,8 +220,19 @@ async function init() {
     })
     el('play').onclick = () => { if (now.at >= 1) now.at = 0; play(!now.playing); viewer.setDirty() }
     el<HTMLInputElement>('step').oninput = e => { play(false); now.at = +(e.target as HTMLInputElement).value; draw() }
-    el('dice').onclick = () => show(now.name, Math.floor(Math.random() * 1e6))
-    el('things').innerHTML = Object.entries(THINGS).map(([k, v]) => `<button data-name="${k}">${v}</button>`).join('')
+    el('dice').onclick = () => show(now.name, Math.floor(Math.random() * 1e6), now.params, true)
+
+    // ── Its knobs: the attrs of the grammar and the size of its lot, with the ranges its `// @param` lines give
+    function knobs() {
+        el('knobs').innerHTML = Object.entries(now.specs).map(([k, {min, max, step, label}]) =>
+            `<label><span>${label ?? k}</span><output>${now.params[k]}</output><input type="range" data-knob="${k}" min="${min}" max="${max}" step="${step ?? 0.1}" value="${now.params[k]}"></label>`).join('')
+    }
+    el('knobs').oninput = e => {
+        const i = e.target as HTMLInputElement
+        i.previousElementSibling!.textContent = i.value
+        void show(now.name, now.seed, {...now.params, [i.dataset.knob!]: +i.value}, true)
+    }
+    el('things').innerHTML = Object.entries(THINGS).map(([k, title]) => `<button data-name="${k}">${title}</button>`).join('')
     el('things').onclick = e => { const n = (e.target as HTMLElement).dataset.name; if (n) void show(n) }
     ;(window as any).__grammar = {viewer, now, draw, show, replay, get ready() { return !!thing }}
     await show('ruins')
