@@ -23,6 +23,9 @@
 - Check threepipe conventions for stuff like serializations, materials, plugins etc. Suggest improvements to conventions whenever relevant. 
 - Always pick the "Correct" option, not the "Easy" one
 - Answer the question when it's asked
+- The Claude app shows only the last message of a turn in full: what is written between tool calls reaches the user shortened, or not at all. So the last message starts with the answer to what they asked, and holds everything they asked to see (a schema, a plan, a list, a table) in full, also when it was written before; never "as shown above"
+- A question or a request that comes in while you work gets its answer in that last message too, before the report of the work
+- Asked to show something and then build it: show it, stop, and build after their answer
 - Ask questions with the question tool with proper options and pros and cons, not in the middle of the response. 
 - On the user's own machine: never use any git operations that make any changes (stash, etc) in the main checkout folder unless explicitly asked.
 - Codex might review PRs, other code, check for it and make fixes and review them before pushing to avoid getting stuck in a fix-review loop.
