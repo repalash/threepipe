@@ -1,7 +1,7 @@
 import type {Context, Hono} from 'hono'
 import {HTTPException} from 'hono/http-exception'
 import {CloudEnv, hex, hmacSha256, logError, requestSender} from './env'
-import {callerOf, CatalogEvent, DAILY_COUNTS, dayRows, EVENTS_MAX, parseEvents} from './catalogStats'
+import {callerOf, CatalogEvent, DAILY_COUNTS, dayRows, EVENTS_MAX, optedOut, parseEvents} from './catalogStats'
 import {isStaffUser} from './rateLimit'
 
 /**
@@ -32,7 +32,7 @@ export function catalogEventRoutes(app: Hono<CloudEnv>) {
         // sendBeacon sends the JSON as text/plain
         try { events = text.length > EVENTS_BODY_MAX ? undefined : parseEvents(JSON.parse(text)) } catch { /* below */ }
         if (!events) throw new HTTPException(400, {message: `{events: [{type, asset}]}, at most ${EVENTS_MAX}`})
-        if (events.length && c.req.header('sec-gpc') !== '1' && callerOf(c.req.header('user-agent')) === 'browser') {
+        if (events.length && !optedOut(c.req.raw.headers) && callerOf(c.req.header('user-agent')) === 'browser') {
             // the session's user, read by the rate limit before every route (src/rateLimit.ts limitApi)
             const auth = c.get('$db').auth, uid = auth?.uid && auth.cid === 'users' ? auth.uid : undefined
             const who = !uid ? '' : await isStaffUser(c, uid) ? 'staff' : 'user'

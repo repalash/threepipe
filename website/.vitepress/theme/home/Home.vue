@@ -360,6 +360,8 @@ async function copy(event) {
         <a :href="withBase('/guide/core-plugins.html')">Plugins</a>
         <a href="https://3dviewer.xyz/">3D Viewer<i class="out" aria-hidden="true"></i></a>
         <a href="https://github.com/repalash/threepipe">GitHub<i class="out" aria-hidden="true"></i></a>
+        <a :href="withBase('/privacy.html')">Privacy</a>
+        <a :href="withBase('/terms.html')">Terms</a>
       </footer>
     </div>
   </div>
