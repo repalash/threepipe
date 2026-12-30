@@ -48,7 +48,7 @@ export class AccountDialog {
     constructor(private _o: AccountDialogOptions) {}
 
     /** `then`: what the person asked for, which needs an account. `list`: they asked for their projects. */
-    show(tab: Tab = 'projects', then: NonNullable<Draft['then']> = 'projects', list = this._list) {
+    show(tab: Tab = 'projects', then: NonNullable<Draft['then']> = 'projects', list = !!this._box?.open && this._list) {
         const {drive, projects} = this._o, signedIn = drive.auth.signedIn
         this._list = list
         projects.look()
@@ -56,7 +56,7 @@ export class AccountDialog {
         const note = el('p', {className: 'cloudNote'}), grid = el('div', {className: 'cloudGrid'})
         const parts = [this._top(signedIn || list ? 'Projects' : 'Account'), el('div', {className: 'cloudBody'},
             (signedIn || list) && this._current(), signedIn ? this._tabs(tab) : this._hello(then), note, grid), signedIn && this._footer()]
-        if (this._box) {
+        if (this._box?.open) {
             this._box.replaceChildren(...parts.filter(p => !!p))
             window.lucide.createIcons()
         } else this._open(parts)
@@ -81,8 +81,8 @@ export class AccountDialog {
         box.setAttribute('aria-label', 'Projects')
         box.onclick = e => { if (e.target === box) box.close() }
         box.addEventListener('close', () => {
+            if (this._box !== box) return // opened again before this one's event came
             this._box = undefined
-            this._list = false
             this._view++
             this._urls.splice(0).forEach(u => URL.revokeObjectURL(u))
         })

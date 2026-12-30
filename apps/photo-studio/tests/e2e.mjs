@@ -105,9 +105,11 @@ const scenarios = {
         await ready(page)
         await page.waitForSelector('#account.signedIn', {state: 'attached'})
         equal(await power(page), '2.5', 'on the next visit')
-        const sent = page.waitForResponse(r => r.request().method() === 'PUT' && r.ok() && r.url().startsWith(CLOUD), {timeout: 40000})
+        // it says saved until the change is noticed, so the request itself is waited for
+        const sent = p => p.waitForResponse(r => r.request().method() === 'PUT' && r.ok() && r.url().startsWith(CLOUD) && /project\.json/.test(r.url()), {timeout: 40000})
+        let sending = sent(page)
         await setPower(page, 1.2) // a change after a save saves itself
-        await sent
+        await sending
         await saved(page)
 
         const other = await context(browser), there = await open(other, '?model=ring')
@@ -116,7 +118,9 @@ const scenarios = {
         await there.click('.cloudTile button[title=Solitaire]', {timeout: 20000})
         await there.waitForFunction(() => document.getElementById('evNow').value === '1.2', null, {timeout: 40000})
         // both have it open now: the first to save wins, the other is told
+        sending = sent(there)
         await setPower(there, 3)
+        await sending
         await saved(there)
         await setPower(page, -1)
         await page.waitForSelector('.cloudConflict', {timeout: 40000})
