@@ -69,6 +69,7 @@ These properties are serialized with the plugin configuration:
 - **[`maxFar`](https://threepipe.org/docs/classes/CascadedShadowsPlugin.html#maxfar)**: Maximum far distance for shadow calculation (default: 100000)
 - **[`mode`](https://threepipe.org/docs/classes/CascadedShadowsPlugin.html#mode)**: Cascade splitting mode - `'uniform'`, `'logarithmic'`, `'practical'`, or `'custom'`
 - **[`attachToFirstLight`](https://threepipe.org/docs/classes/CascadedShadowsPlugin.html#attachtofirstlight)**: Automatically attach to first directional light found (default: true)
+- **[`autoFit`](https://threepipe.org/docs/classes/CascadedShadowsPlugin.html#autofit)**: Fit the shadows to the scene with nothing to set by hand: how far they reach, the depth range and the biases of each cascade (default: false)
 - **[`fade`](https://threepipe.org/docs/classes/CascadedShadowsPlugin.html#fade)**: Enable smooth transitions between cascades (default: false)
 - **[`customSplitsCallback`](https://threepipe.org/docs/classes/CascadedShadowsPlugin.html#customsplitscallback)**: Custom function for cascade splitting when mode is 'custom'
 

@@ -80,6 +80,16 @@ The `feedBack` vector contains two values:
 - **X component**: Min Value
 - **Y component**: Max Value
 
+### Jitter
+
+The main camera is moved by a part of a pixel in each frame that TAA smooths, so edges get samples from all over a pixel, also where nothing moves. On by default:
+
+```typescript
+taa.jitter = false // only what moves on the screen is smoothed
+```
+
+A camera with `userData.disableJitter` is left alone. For sharp results in motion use `new VelocityBufferPlugin(HalfFloatType)`: 8 bits a channel hold a fast motion to about a pixel only.
+
 ### Stable Noise
 
 Enable stable noise generation for consistent random values across frames:

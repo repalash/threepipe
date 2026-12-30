@@ -59,6 +59,15 @@ export class SSContactShadowsPlugin extends AViewerPluginSync {
     @uniform({propKey: 'sscsRadius', onChange: SSContactShadowsPlugin.prototype.setDirty})
     @uiSlider('Radius', [0.0001, 0.1], 0.0001)
     @serialize() radius = 0.015
+    /**
+     * How far a contact shadow reaches, in world units. With 0 (the default) {@link radius} is used, which is relative to the
+     * size of the scene: right for one object on a ground, too far for a small thing in a large world, where all that
+     * floats over a floor would leave specks on it.
+     */
+    @uniform({propKey: 'sscsWorldRadius', onChange: SSContactShadowsPlugin.prototype.setDirty})
+    @uiSlider('World radius', [0, 2], 0.001)
+    @serialize() worldRadius = 0
+
     @uniform({propKey: 'sscsIntensity', onChange: SSContactShadowsPlugin.prototype.setDirty})
     @uiSlider('Intensity', [0.0001, 1], 0.0001)
     @serialize() intensity = 1
@@ -119,6 +128,7 @@ export class SSContactShadowsPlugin extends AViewerPluginSync {
                     float cameraDist = length(cameraPositionWorld);
                     // float radius = mix((cameraNearFar.y) + ray_origin_view.z, -ray_origin_view.z - cameraNearFar.x, rnd * 0.5 + 0.5)*sscsRadius;
                     float radius = mix((cameraDist + sceneBoundingRadius) + ray_origin_view.z, -ray_origin_view.z - max(0.0, cameraDist - sceneBoundingRadius), rnd * 0.5 + 0.5)*sscsRadius;
+                    if (sscsWorldRadius > 0.0) radius = sscsWorldRadius * (rnd * 0.5 + 0.5);
                     vec3 state = vec3(1.,(rnd+0.5)/float(SSCS_STEP_COUNT),2.);
                     traceRay(ray_origin_view, normalize(lightDirection) * radius, sscsTolerance * radius * 2., state, SSCS_STEP_COUNT);
                     state.z = state.z > 0.99 ? 1. : max(0.,min(state.z * state.z * (1.-sscsIntensity), 1.));
@@ -131,6 +141,7 @@ export class SSContactShadowsPlugin extends AViewerPluginSync {
 
     uniform float sscsIntensity;
     uniform float sscsRadius;
+    uniform float sscsWorldRadius;
     uniform float sscsTolerance;
 
     #define THREE_PACKING_INCLUDED // by threejs
@@ -179,8 +190,11 @@ export class SSContactShadowsPlugin extends AViewerPluginSync {
             // this._uniforms.ccTintColor.value.set(tfUd.tintColor) // could be number or string also, apart from Color
             // this._uniforms.ccThickness.value = tfUd.thickness
             // this._uniforms.ccIor.value = tfUd.ior
+            const camera = this._viewer?.scene.renderCamera
             updateMaterialDefines({
                 ...this._defines,
+                // (as the camera's own updateShaderProperties sets it)
+                ...camera ? {['PERSPECTIVE_CAMERA']: camera.type === 'PerspectiveCamera' ? '1' : '0'} : {},
                 ['SSCS_ENABLED']: enabled,
             }, material)
         },

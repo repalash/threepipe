@@ -8,6 +8,13 @@ float getDepth2(const in vec2 uv, const in float lod) {
     return depthToViewZ(viewDepth);
 }
 
+// The depth of the texel itself. getDepth2 is filtered: smooth on a slope, but at an edge it is between the object and what is
+// behind it, where there is no surface.
+float getTexelDepth2(const in vec2 uv) {
+    ivec2 size = textureSize(tNormalDepth, 0);
+    return depthToViewZ(unpackDepth(texelFetch(tNormalDepth, clamp(ivec2(uv * vec2(size)), ivec2(0), size - 1), 0).xy));
+}
+
 #define LOD_DEPTH 1.0// todo: generate mipmap depth and set.
 #define LOD_COLOR 5.0
 
@@ -26,7 +33,8 @@ void _traceRay(in vec4 ray_origin, in vec4 ray_dir, in float tolerance, inout ve
             sample_uv = ray_origin + ray_dir * state.y;
             d = getDepth2(sample_uv.xy, dLod);
             d = sample_uv.z/sample_uv.w - d;
-            if (abs(d + tolerance) < tolerance){
+            // a hit in both: the filtered depth alone hits air at edges, the texel alone hits its own slope
+            if (abs(d + tolerance) < tolerance && abs(sample_uv.z/sample_uv.w - getTexelDepth2(sample_uv.xy) + tolerance) < tolerance){
 
                 hit = clamp(state.x / (state.x - d), 0., 1.) - 1.;
                 hit = (state.y + hit * iStepCount);

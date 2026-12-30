@@ -12,6 +12,7 @@ import {WatchHandsPlugin} from "./extras/WatchHandsPlugin";
 import {TriplanarUVMappingPlugin} from './extras/TriplanarUVMappingPlugin'
 import {ThinFilmLayerPlugin} from './extras/ThinFilmLayerPlugin'
 import {LayeredMaterialPlugin} from './extras/LayeredMaterialPlugin'
+import {RenderQualityPlugin} from './rendering/RenderQualityPlugin'
 
 export {TemporalAAPlugin, TemporalAAPluginPass} from './postprocessing/TemporalAAPlugin'
 export {VelocityBufferPlugin, SSVelocityMaterial} from './buffer/VelocityBufferPlugin'
@@ -28,6 +29,7 @@ export {WatchHandsPlugin} from "./extras/WatchHandsPlugin";
 export {TriplanarUVMappingPlugin, triplanarMappingGLTFExtension} from './extras/TriplanarUVMappingPlugin'
 export {ThinFilmLayerPlugin, thinFilmLayerGLTFExtension} from './extras/ThinFilmLayerPlugin'
 export {LayeredMaterialPlugin, layeredMaterialGLTFExtension} from './extras/LayeredMaterialPlugin'
+export {RenderQualityPlugin, type RenderQuality, type RenderQualitySettings, type RenderQualityPluginEventMap} from './rendering/RenderQualityPlugin'
 
 export const webgiPlugins = [
     TemporalAAPlugin,
@@ -44,4 +46,5 @@ export const webgiPlugins = [
     TriplanarUVMappingPlugin,
     ThinFilmLayerPlugin,
     LayeredMaterialPlugin,
+    RenderQualityPlugin,
 ]

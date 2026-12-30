@@ -41,6 +41,7 @@ import {
 import VelocityBufferUnpack from './shaders/VelocityBufferPlugin.unpack.glsl'
 import ssVelocityVert from './shaders/VelocityBufferPlugin.mat.vert.glsl'
 import ssVelocityFrag from './shaders/VelocityBufferPlugin.mat.frag.glsl'
+import {unjitteredProjection} from '../../utils/cameraJitter'
 import {TemporalAAPlugin} from '../postprocessing/TemporalAAPlugin'
 
 // type VelocityBufferPluginTarget = WebGLRenderTarget
@@ -129,7 +130,8 @@ export class VelocityBufferPlugin
                 if (v.renderManager.frameCount > 0) return
                 if (!this.enabled || !this.camera) return
                 const mat = this.overrideMaterial as ShaderMaterial
-                mat.uniforms.currentProjectionViewMatrix.value.copy(this.camera.projectionMatrix).multiply(this.camera.matrixWorldInverse)
+                // (without the jitter of TemporalAAPlugin, which is no motion)
+                mat.uniforms.currentProjectionViewMatrix.value.copy(unjitteredProjection(this.camera)).multiply(this.camera.matrixWorldInverse)
                 if (this._firstCall) {
                     mat.uniforms.lastProjectionViewMatrix.value.copy(mat.uniforms.currentProjectionViewMatrix.value)
                     this._firstCall = false
