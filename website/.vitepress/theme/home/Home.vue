@@ -220,6 +220,11 @@ async function copy(event) {
 
 <template>
   <div id="top" class="homepage" @keydown.esc="menu = false">
+    <a class="news" href="https://studio.threepipe.org/?quick=1">
+      <b>New</b>
+      <span><strong>Light Studio</strong> (beta)<span class="more">: light your 3D model, and make photos and films of it</span></span>
+      <span class="go">Try it<i class="out" aria-hidden="true"></i></span>
+    </a>
     <div class="wrap" :data-scene="inspecting ? 'courtyard' : selected">
       <header>
         <a class="brand" :href="withBase('/')"><img :src="withBase('/logo.svg')" alt="">threepipe</a>
@@ -230,6 +235,7 @@ async function copy(event) {
           <a href="https://cloud.threepipe.org/catalog">Catalog</a>
           <a href="https://cloud.threepipe.org/drive">Cloud</a>
           <a :href="editor" target="_self">Editor</a>
+          <a href="https://studio.threepipe.org">Light Studio</a>
         </nav>
         <a class="github" href="https://github.com/repalash/threepipe" aria-label="GitHub"><span class="vpi-social-github"/></a>
         <a class="primary" :href="withBase('/guide/getting-started.html')">Get started<i class="out" aria-hidden="true"></i></a>
