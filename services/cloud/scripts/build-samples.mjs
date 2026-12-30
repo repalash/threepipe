@@ -1,14 +1,15 @@
-// Builds the scripts of the /catalog page into samples-lib/ (Workers static assets, wrangler.jsonc `assets`), from this
-// checkout: threepipe, @threepipe/plugins-extra-importers and @threepipe/webgi-plugins built from the workspace with their
+// Builds what the Worker serves from its static assets (wrangler.jsonc `assets`) into samples-lib/, from this checkout: Light
+// Studio (apps/photo-studio, its own build, in samples-lib/studio/, served by src/studio.ts), and the scripts of the /catalog page: threepipe, @threepipe/plugins-extra-importers and @threepipe/webgi-plugins built from the workspace with their
 // own npm scripts, the material studio of the catalog's stills (examples/_render-model/studio.ts), and what the viewer
 // loads at run time from the lockfile: the Draco, Basis and meshopt decoders (the `three` package) and three-mesh-bvh. The Worker serves them under
 // /catalog/lib/ (src/catalogPage.ts), so the page runs only code deployed with the Worker, from the same commit: nothing from a
 // CDN or an overwritable upload, on the origin that has the session cookie.
 //
 // Each file's name has a hash of its bytes (cached for a year); manifest.json has the page's import map, the integrity
-// of each module and the commit. Needs the repository's own dependencies: `npm ci` at the root first.
+// of each module and the commit. Needs the dependencies of the repository and of the studio: `npm ci` at the root and in
+// apps/photo-studio first.
 //   npm run build:samples                 build (deploy, deploy:ci and CI run it)
-//   npm run build:samples -- --if-missing  only when samples-lib/ has no manifest (dev and the e2e test)
+//   npm run build:samples -- --if-missing  only what samples-lib/ does not have (dev and the e2e test)
 import {execFileSync} from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
@@ -20,9 +21,20 @@ const root = path.resolve(cloud, '../..')
 const out = path.join(cloud, 'samples-lib')
 const BASE = '/catalog/lib/'
 
-if (process.argv.includes('--if-missing') && fs.existsSync(path.join(out, 'manifest.json'))) process.exit(0)
+const app = path.join(root, 'apps/photo-studio'), appOut = path.join(out, 'studio')
+const missing = process.argv.includes('--if-missing')
+if (missing && fs.existsSync(path.join(out, 'manifest.json')) && fs.existsSync(path.join(appOut, 'index.html'))) process.exit(0)
 const fail = msg => { console.error('build:samples: ' + msg); process.exit(1) }
 if (!fs.existsSync(path.join(root, 'node_modules/.package-lock.json'))) fail('the repository\'s dependencies are not installed: run `npm ci` at the repository root first')
+if (!fs.existsSync(path.join(app, 'node_modules/.package-lock.json'))) fail('the studio\'s dependencies are not installed: run `npm ci` in apps/photo-studio first')
+const buildApp = () => {
+    execFileSync('npm', ['run', 'build'], {cwd: app, stdio: 'inherit'})
+    fs.cpSync(path.join(app, 'dist'), appOut, {recursive: true})
+}
+if (missing && fs.existsSync(path.join(out, 'manifest.json'))) {
+    buildApp()
+    process.exit(0)
+}
 const studioSource = path.join(root, 'examples/_render-model/studio.ts')
 if (!fs.existsSync(studioSource)) fail(`${path.relative(root, studioSource)} is missing (the material studio of the catalog's stills)`)
 
@@ -79,6 +91,8 @@ addModule('three-mesh-bvh', 'three-mesh-bvh', bvh.replace(/from\s*(['"])three\1/
 // fetched by DRACOLoader2 and KTX2Loader from a folder (src/page/catalog.client.js sets their paths from the import map)
 addFolder('@samples/draco/', 'draco', path.join(three, 'draco'), ['draco_decoder.js', 'draco_decoder.wasm', 'draco_wasm_wrapper.js'])
 addFolder('@samples/basis/', 'basis', path.join(three, 'basis'), ['basis_transcoder.js', 'basis_transcoder.wasm'])
+
+buildApp()
 
 const git = (...args) => { try { return execFileSync('git', args, {cwd: root, encoding: 'utf8'}).trim() } catch { return '' } }
 const manifest = {commit: git('rev-parse', 'HEAD'), dirty: !!git('status', '--porcelain', '--untracked-files=no'), importmap: {imports, integrity: integrities}}

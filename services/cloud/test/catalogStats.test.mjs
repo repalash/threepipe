@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {callerOf, dayRows, EVENTS_MAX, linkSite, ownSite, parseEvents} from '../src/catalogStats.ts'
+import {callerOf, dayRows, EVENTS_MAX, linkSite, optedOut, ownSite, parseEvents} from '../src/catalogStats.ts'
 
 test('callerOf: browsers, bots and scripts', () => {
     assert.equal(callerOf('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36'), 'browser')
@@ -8,6 +8,11 @@ test('callerOf: browsers, bots and scripts', () => {
     for (const ua of ['Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)', 'Slackbot-LinkExpanding 1.0', 'facebookexternalhit/1.1', 'Mozilla/5.0 (compatible; Yahoo! Slurp)'])
         assert.equal(callerOf(ua), 'bot', ua)
     for (const ua of ['curl/8.5.0', 'node', 'python-requests/2.32', '', undefined]) assert.equal(callerOf(ua), 'script', String(ua))
+})
+
+test('optedOut: Global Privacy Control', () => {
+    for (const [value, out] of [['1', true], ['0', false], ['', false]]) assert.equal(optedOut(new Headers({'sec-gpc': value})), out, value)
+    assert.equal(optedOut(new Headers()), false)
 })
 
 test('linkSite: the host of Origin, else of Referer, never a path', () => {

@@ -93,7 +93,7 @@ link, and follow it. See `services/cloud/README.md`.
 ## Branches and sites
 
 - `master` is the one branch: pull requests are based on it and squash merged into it. `lane/rNNN` is a three.js
-  upgrade and `next` the prereleases of `master` (see Prereleases); `cloud` deploys cloud.threepipe.org
+  upgrade and `next` the prereleases of `master` (see Prereleases); `cloud` deploys cloud.threepipe.org and studio.threepipe.org
   (`git push origin master:cloud`). These three are never merged back into `master`.
 - A `version` in a `package.json` changes only in a release pull request (see Publishing): a push to `master` publishes
   every version that is not on npm yet. A change adds its entry under `## [Unreleased]` in the `CHANGELOG.md` of each
@@ -141,6 +141,19 @@ link, and follow it. See `services/cloud/README.md`.
   merged, merge `master` into it and retarget it to `master`.
 - The milestone is the release it is for. Labels: `lane` (three.js upgrade), `stacked`, `blocked` (waits on something
   outside the repository), `later` (not planned yet).
+
+### Assets
+
+No images, videos, models, HDRIs, fonts or other binary files in git, also not for tests: every clone downloads them for
+good, whatever is deleted later. Put them on threepipe cloud and use the URL:
+
+- What an app, an example or a test loads: a sealed folder, `npm run cloud:upload -- <folder> a/ --folder`. It never changes;
+  a new version is a new folder.
+- A sample other people can use too: the [asset catalog](website/guide/asset-catalog.md), if it isn't there already.
+- A picture or a video for a pull request: `npm run cloud:upload -- demo.mp4 b/threepipe/pr-<number>/demo.mp4`.
+
+The website's own icons and pictures in `website/public` are the exception. Check with
+`git diff --numstat origin/master...HEAD | grep '^-'`: it lists the binary files a branch adds, and should be empty.
 
 ## Building
 

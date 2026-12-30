@@ -1,7 +1,7 @@
 import type {Context, Hono} from 'hono'
 import {HTTPException} from 'hono/http-exception'
 import {CloudEnv, hex, hmacSha256, logError, requestSender} from './env'
-import {callerOf, CatalogEvent, DAILY_COUNTS, dayRows, EVENTS_MAX, parseEvents} from './catalogStats'
+import {callerOf, CatalogEvent, DAILY_COUNTS, dayRows, EVENTS_MAX, optedOut, parseEvents} from './catalogStats'
 import {isStaffUser} from './rateLimit'
 
 /**
@@ -12,8 +12,8 @@ import {isStaffUser} from './rateLimit'
  *   rollCatalogStats, every night (wrangler.jsonc `triggers`): the days since the last one, from ASSET_EVENTS and ASSET_HITS
  *        (the asset links, src/catalog.ts), into threepipe_asset_daily and threepipe_asset_domains (D1, kept)
  *
- * No cookie and no IP is stored: a visitor is a keyed hash of the day, the IP and the browser, so it tells two people apart
- * within a day and is another one the next. A browser that sends Global Privacy Control is not counted, nor is a bot.
+ * No cookie and no IP is stored: a visitor is a keyed hash of the day and the IP, and is another one the next day.
+ * Not of the browser: a script that changes its name would be a new visitor each time. Two people behind one IP count as one. A browser that sends Global Privacy Control is not counted, nor is a bot.
  */
 const EVENTS_BODY_MAX = 32 * 1024
 
@@ -21,7 +21,7 @@ const EVENTS_BODY_MAX = 32 * 1024
 async function visitorOf(c: Context<CloudEnv>): Promise<string> {
     if (!c.env.REPORTS_RATE_SECRET) throw new Error('REPORTS_RATE_SECRET is not set')
     const day = new Date().toISOString().slice(0, 10)
-    return hex(await hmacSha256(c.env.REPORTS_RATE_SECRET, ['catalog-visitor', day, requestSender(c.req.raw), c.req.header('user-agent') ?? ''].join('\n'))).slice(0, 16)
+    return hex(await hmacSha256(c.env.REPORTS_RATE_SECRET, ['catalog-visitor', day, requestSender(c.req.raw)].join('\n'))).slice(0, 16)
 }
 
 export function catalogEventRoutes(app: Hono<CloudEnv>) {
@@ -32,7 +32,7 @@ export function catalogEventRoutes(app: Hono<CloudEnv>) {
         // sendBeacon sends the JSON as text/plain
         try { events = text.length > EVENTS_BODY_MAX ? undefined : parseEvents(JSON.parse(text)) } catch { /* below */ }
         if (!events) throw new HTTPException(400, {message: `{events: [{type, asset}]}, at most ${EVENTS_MAX}`})
-        if (events.length && c.req.header('sec-gpc') !== '1' && callerOf(c.req.header('user-agent')) === 'browser') {
+        if (events.length && !optedOut(c.req.raw.headers) && callerOf(c.req.header('user-agent')) === 'browser') {
             // the session's user, read by the rate limit before every route (src/rateLimit.ts limitApi)
             const auth = c.get('$db').auth, uid = auth?.uid && auth.cid === 'users' ? auth.uid : undefined
             const who = !uid ? '' : await isStaffUser(c, uid) ? 'staff' : 'user'
@@ -96,7 +96,8 @@ export async function rollCatalogStats(env: CloudflareBindings, now = Date.now()
                 ON CONFLICT (asset, domain) DO UPDATE SET hits = hits + excluded.hits, last_day = excluded.last_day WHERE excluded.last_day > last_day`).bind(JSON.stringify(rows), day))
         const setDaily = chunks(daily).map(rows => db.prepare(`INSERT INTO threepipe_asset_daily (id, asset, day, ${DAILY_COUNTS.join(', ')})
                 SELECT lower(hex(randomblob(12))), a.key, ?2, ${DAILY_COUNTS.map(k => `j.value ->> '${k}'`).join(', ')} FROM json_each(?1) j JOIN threepipe_assets a ON a.key = j.value ->> 'asset' WHERE true
-                ON CONFLICT (asset, day) DO UPDATE SET ${DAILY_COUNTS.map(k => `${k} = excluded.${k}`).join(', ')}`).bind(JSON.stringify(rows), day))
+                ON CONFLICT (asset, day) DO UPDATE SET ${DAILY_COUNTS.map(k => `${k} = excluded.${k}`).join(', ')}
+                WHERE ${DAILY_COUNTS.map(k => `${k} != excluded.${k}`).join(' OR ')}`).bind(JSON.stringify(rows), day))
         // the domains first: a day counts as written by its rows in threepipe_asset_daily
         for (const s of addDomains) await s.run()
         let rows = 0

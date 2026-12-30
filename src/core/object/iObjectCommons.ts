@@ -15,6 +15,112 @@ import {ITexture} from '../ITexture'
 import {createLineDepthMaterial, createLineGBufferMaterial} from '../../utils/line-material'
 import {ThreeViewer} from '../../viewer'
 
+/**
+ * The wrappers of {@link iObjectCommons.dispatchEvent} and its siblings use only `this` and the method they wrap, so
+ * one wrapper per wrapped method serves every object (most wrap the same prototype method): an upgraded object holds
+ * no closures of its own for them.
+ */
+function sharedWrapper<T extends(...args: any[]) => any>(cache: WeakMap<T, T>, wrapped: T, make: (wrapped: T) => T): T {
+    let w = cache.get(wrapped)
+    if (!w) {
+        w = make(wrapped)
+        cache.set(wrapped, w)
+    }
+    return w
+}
+const wrapperCaches = {
+    dispatchEvent: new WeakMap<any, any>(),
+    clone: new WeakMap<any, any>(),
+    copy: new WeakMap<any, any>(),
+    toJSON: new WeakMap<any, any>(),
+    add: new WeakMap<any, any>(),
+    dispose: new WeakMap<any, any>(),
+}
+/** The wrapper of an object without its own dispose */
+const noDispose = () => undefined
+
+/** The key of the accessor caches below for the classes with no accessor of their own (most) */
+const noAccessor = {}
+
+/**
+ * The material accessors of an object, by the prototype that has a `material` accessor (none for most classes). Not by its
+ * descriptor: `Object.getOwnPropertyDescriptor` gives a new one for each call.
+ */
+const materialDescriptorCache = new WeakMap<object, Record<'currentMaterial'|'material'|'materials', PropertyDescriptor>>()
+function materialDescriptors({proto, protoDesc}: ReturnType<typeof getPropDesc>) {
+    const key = protoDesc ? proto : noAccessor
+    let d = materialDescriptorCache.get(key)
+    if (d) return d
+    d = {
+        currentMaterial: {
+            configurable: true,
+            enumerable: true,
+            get(this: IObject3D) {
+                return protoDesc?.get ? protoDesc.get.call(this) : iObjectCommons.getMaterial.call(this)
+            },
+            set(this: IObject3D, val) {
+                iObjectCommons.setMaterial.call(this, val) // this has to be first
+                protoDesc?.set?.call(this, val)
+            },
+        },
+        material: {
+            configurable: true,
+            enumerable: true,
+            get(this: IObject3D) {
+                return this.forcedOverrideMaterial ?? this.currentMaterial
+            },
+            set(this: IObject3D, val) {
+                if (this.forcedOverrideMaterial) console.warn('IObject3D: Material is being set on an object with forcedOverrideMaterial set')
+                this.currentMaterial = val
+            },
+        },
+        materials: {
+            configurable: true,
+            enumerable: true,
+            get: iObjectCommons.getMaterials,
+            set: iObjectCommons.setMaterials,
+        },
+    }
+    materialDescriptorCache.set(key, d)
+    return d
+}
+
+/** The geometry accessor of an object, by the prototype that has a `geometry` accessor, as {@link materialDescriptors} */
+const geometryDescriptorCache = new WeakMap<object, PropertyDescriptor>()
+function geometryDescriptor({proto, protoDesc}: ReturnType<typeof getPropDesc>) {
+    const key = protoDesc ? proto : noAccessor
+    let d = geometryDescriptorCache.get(key)
+    if (d) return d
+    d = {
+        configurable: true,
+        enumerable: true,
+        get(this: IObject3D) {
+            return this.forcedOverrideGeometry ?? (protoDesc?.get ? protoDesc.get.call(this) : iObjectCommons.getGeometry.call(this))
+        },
+        set(this: IObject3D, val) {
+            if (this.forcedOverrideGeometry) console.warn('IObject3D: Geometry is being set on an object with forcedOverrideGeometry set')
+            iObjectCommons.setGeometry.call(this, val) // this has to be first
+            protoDesc?.set?.call(this, val)
+        },
+    }
+    geometryDescriptorCache.set(key, d)
+    return d
+}
+
+function legacySetMaterial(this: IObject3D, m: IMaterial | IMaterial[] | undefined) {
+    const mats = this.material
+    console.error('IObject3D: setMaterial is deprecated, use material property directly')
+    this.material = m
+    return mats
+}
+
+function legacySetGeometry(this: IObject3D, geometry: IGeometry) {
+    const geom = this.geometry
+    console.error('IObject3D: setGeometry is deprecated, use geometry property directly')
+    this.geometry = geometry
+    return geom
+}
+
 export const iObjectCommons = {
     setDirty: function(this: IObject3D, options?: IObjectSetDirtyOptions, ...args: any[]): void {
         if (typeof options === 'string') { // just incase called by decorators
@@ -245,6 +351,11 @@ export const iObjectCommons = {
                 })
             }
         },
+        /** The mesh's materials and geometry are disposed with it (if no other mesh uses them) */
+        onMeshDispose: function(this: IObject3D): void {
+            (this.materials || [<IMaterial> this.material]).forEach(m => m?.dispose(false))
+            this.geometry?.dispose(false)
+        },
         onGeometryUpdate: function(this: IObject3D, e: IGeometryEventMap['geometryUpdate']&Event<'geometryUpdate'>): void {
             if (!e.bubbleToObject) return
             this.dispatchEvent({bubbleToParent: true, ...e, object: this, geometry: e.geometry})
@@ -255,37 +366,14 @@ export const iObjectCommons = {
         if (objectHasOwn(this, '_currentMaterial')) return
         this._currentMaterial = null
 
-        const {protoDesc} = getPropDesc(this, 'material')
+        const propDesc = getPropDesc(this, 'material')
         const currentMaterial = this.material
         delete this.material
-        Object.defineProperty(this, 'currentMaterial', {
-            configurable: true,
-            enumerable: true,
-            get() {
-                return protoDesc?.get ? protoDesc.get.call(this) : iObjectCommons.getMaterial.call(this)
-            },
-            set(val) {
-                iObjectCommons.setMaterial.call(this, val) // this has to be first
-                protoDesc?.set?.call(this, val)
-            },
-        })
-        Object.defineProperty(this, 'material', {
-            configurable: true,
-            enumerable: true,
-            get() {
-                return this.forcedOverrideMaterial ?? this.currentMaterial
-            },
-            set(val) {
-                if (this.forcedOverrideMaterial) console.warn('IObject3D: Material is being set on an object with forcedOverrideMaterial set')
-                this.currentMaterial = val
-            },
-        })
-        Object.defineProperty(this, 'materials', {
-            configurable: true,
-            enumerable: true,
-            get: iObjectCommons.getMaterials,
-            set: iObjectCommons.setMaterials,
-        })
+        // the accessors are shared by every object whose class has the same accessor (most have none)
+        const descs = materialDescriptors(propDesc)
+        Object.defineProperty(this, 'currentMaterial', descs.currentMaterial)
+        Object.defineProperty(this, 'material', descs.material)
+        Object.defineProperty(this, 'materials', descs.materials)
         // this is called initially in Material manager from process model below, not required here...
         // todo: shouldnt be called from there. maybe check if material is upgraded before
         // if (currentMaterial && !Array.isArray(currentMaterial) && !currentMaterial.assetType) {
@@ -329,14 +417,7 @@ export const iObjectCommons = {
 
 
         // Legacy
-        if (!(this as any).setMaterial) {
-            (this as any).setMaterial = (m: IMaterial | IMaterial[]| undefined)=>{
-                const mats = this.material
-                console.error('IObject3D: setMaterial is deprecated, use material property directly')
-                this.material = m
-                return mats
-            }
-        }
+        if (!(this as any).setMaterial) (this as any).setMaterial = legacySetMaterial
         // Legacy
         // if (this.userData.setMaterial) console.error('userData.setMaterial already defined')
         // this.userData.setMaterial = (m: any)=>{
@@ -412,32 +493,15 @@ export const iObjectCommons = {
 
     initGeometry: function(this: IObject3D): void {
         this._currentGeometry = null
-        const {protoDesc} = getPropDesc(this, 'geometry')
+        const propDesc = getPropDesc(this, 'geometry')
         const currentGeometry = this.geometry
         delete this.geometry
-        Object.defineProperty(this, 'geometry', {
-            configurable: true,
-            enumerable: true,
-            get() {
-                return this.forcedOverrideGeometry ?? (protoDesc?.get ? protoDesc.get.call(this) : iObjectCommons.getGeometry.call(this))
-            },
-            set(val) {
-                if (this.forcedOverrideGeometry) console.warn('IObject3D: Geometry is being set on an object with forcedOverrideGeometry set')
-                iObjectCommons.setGeometry.call(this, val) // this has to be first
-                protoDesc?.set?.call(this, val)
-            },
-        })
+        // shared by every object whose class has the same accessor (most have none)
+        Object.defineProperty(this, 'geometry', geometryDescriptor(propDesc))
         this.geometry = currentGeometry
 
         // Legacy
-        if (!(this as any).setGeometry) {
-            (this as any).setGeometry = (geometry: IGeometry) =>{
-                const geom = this.geometry
-                console.error('IObject3D: setGeometry is deprecated, use geometry property directly')
-                this.geometry = geometry
-                return geom
-            }
-        }
+        if (!(this as any).setGeometry) (this as any).setGeometry = legacySetGeometry
         // Legacy
         // if (this.userData.setGeometry) console.error('userData.setGeometry already defined')
         // this.userData.setGeometry = (g: any)=>{
@@ -472,11 +536,12 @@ export const iObjectCommons = {
     },
 
     refreshUi: function(this: IObject3D): void {
+        if (isUiConfigLazy(this)) return // no UI shows it yet: nothing to refresh
         this.uiConfig?.uiRefresh?.(true, 'postFrame', 1)
     },
 
     /** @ignore */
-    dispatchEvent: (superDispatch: IObject3D['dispatchEvent']): IObject3D['dispatchEvent'] =>
+    dispatchEvent: (wrapped: IObject3D['dispatchEvent']): IObject3D['dispatchEvent'] => sharedWrapper(wrapperCaches.dispatchEvent, wrapped, superDispatch =>
         function(this: IObject3D, event): void {
             if ((event as IEvent<any>).target && (event as IEvent<any>).target !== this && this.acceptChildEvents === false) return
             if ((event as IObject3DEventMap['objectUpdate']).bubbleToParent || this.userData?.__autoBubbleToParentEvents?.includes(event.type)) {
@@ -485,9 +550,9 @@ export const iObjectCommons = {
                 if (this.parentRoot !== this) pRoot?.dispatchEvent(event)
             }
             superDispatch.call(this, event)
-        },
+        }),
     /** @ignore */
-    clone: (superClone: IObject3D['clone']): IObject3D['clone'] =>
+    clone: (wrapped: IObject3D['clone']): IObject3D['clone'] => sharedWrapper(wrapperCaches.clone, wrapped, superClone =>
         function(this: IObject3D, recursive: boolean, ...rest): IObject3D {
             const userData = this.userData
             this.userData = {} // super calls JSON.stringify
@@ -514,9 +579,9 @@ export const iObjectCommons = {
                 }
             }
             return clone
-        },
+        }),
     /** @ignore */
-    copy: (superCopy: IObject3D['copy']): IObject3D['copy'] =>
+    copy: (wrapped: IObject3D['copy']): IObject3D['copy'] => sharedWrapper(wrapperCaches.copy, wrapped, superCopy =>
         function(this: IObject3D, source: IObject3D, ...args): IObject3D {
             const lightTarget = this.isLight ? (this as ILight).target : null
 
@@ -537,7 +602,7 @@ export const iObjectCommons = {
             }
 
             return this
-        },
+        }),
     /**
      * Wraps `toJSON` so that the userData keys that start with `__` (runtime state, like `__isMainCamera`) are not
      * saved, at every depth, like on clone. The keys that start with `_` are saved in JSON (they are left out only in
@@ -548,7 +613,7 @@ export const iObjectCommons = {
      * `userData` from `@serialize` (like in `PerspectiveCamera2`). Children are saved through their own `toJSON`.
      * The object keeps its `userData` object.
      */
-    toJSON: (superToJSON: IObject3D['toJSON']): IObject3D['toJSON'] =>
+    toJSON: (wrapped: IObject3D['toJSON']): IObject3D['toJSON'] => sharedWrapper(wrapperCaches.toJSON, wrapped, superToJSON =>
         function(this: IObject3D, ...args): any {
             const userData = this.userData
             this.userData = copyUserData({}, userData)
@@ -557,9 +622,9 @@ export const iObjectCommons = {
             } finally {
                 this.userData = userData
             }
-        },
+        }),
     /** @ignore */
-    add: (superAdd: IObject3D['add']): IObject3D['add'] =>
+    add: (wrapped: IObject3D['add']): IObject3D['add'] => sharedWrapper(wrapperCaches.add, wrapped, superAdd =>
         function(this: IObject3D, ...args): IObject3D {
             if (this.autoUpgradeChildren !== false) {
                 for (const a of args) {
@@ -567,10 +632,11 @@ export const iObjectCommons = {
                 }
             }
             return superAdd.call(this, ...args)
-        },
+        }),
     /** @ignore */
-    dispose: (superDispose?: IObject3D['dispose']) =>
-        function(this: IObject3D, removeFromParent = true): any {
+    dispose: (wrapped?: IObject3D['dispose']) => sharedWrapper<any>(wrapperCaches.dispose, wrapped ?? noDispose, (inner: any) => {
+        const superDispose = inner === noDispose ? undefined : inner
+        return function(this: IObject3D, removeFromParent = true): any {
             if (removeFromParent && this.parent) {
                 this.removeFromParent()
                 delete this.parentRoot
@@ -591,7 +657,8 @@ export const iObjectCommons = {
 
             superDispose && superDispose.call(this)
             return this
-        },
+        }
+    }),
 
     getMapsForObject3D: function(this: IObject3D): Map<string, ITexture> {
         const maps = new Map<string, ITexture>()
@@ -733,6 +800,36 @@ export const object3DTextureProperties: Set<string> = new Set<string>([])
  * Converts three.js Object3D to IObject3D, setup object events, adds utility methods, and runs objectProcessor.
  * @param parent
  */
+/**
+ * The uiConfig of an upgraded object until something reads it: the read builds it ({@link iObjectCommons.makeUiConfig})
+ * and it becomes a plain property; a write sets it. One shared descriptor for every object.
+ */
+const lazyUiConfig: PropertyDescriptor = {
+    configurable: true,
+    enumerable: false,
+    get(this: IObject3D) {
+        // a plain property first: makeUiConfig reads uiConfig (undefined: build) and sets it
+        Object.defineProperty(this, 'uiConfig', {value: undefined, writable: true, configurable: true, enumerable: true})
+        return iObjectCommons.makeUiConfig.call(this)
+    },
+    set(this: IObject3D, value) {
+        Object.defineProperty(this, 'uiConfig', {value, writable: true, configurable: true, enumerable: true})
+    },
+}
+
+/** Whether an object's uiConfig was not built yet (see lazyUiConfig) */
+function isUiConfigLazy(o: IObject3D) {
+    const d = Object.getOwnPropertyDescriptor(o, 'uiConfig')
+    return !!d && d.get === lazyUiConfig.get
+}
+
+const legacyModelObject: PropertyDescriptor = {
+    get(this: IObject3D) {
+        console.error('IObject3D: modelObject is deprecated, use object directly')
+        return this
+    },
+}
+
 function upgradeObject3D(this: IObject3D, parent?: IObject3D|undefined/* , objectProcessor?: IObjectProcessor*/): IObject3D {
     if (!this) return this
     if (!this.userData) this.userData = {}
@@ -777,11 +874,12 @@ function upgradeObject3D(this: IObject3D, parent?: IObject3D|undefined/* , objec
 
     if (!this.setDirty) this.setDirty = iObjectCommons.setDirty
     if (!this.refreshUi) this.refreshUi = iObjectCommons.refreshUi
-    if (!this.autoScale) this.autoScale = iObjectCommons.autoScale.bind(this)
-    if (!this.autoCenter) this.autoCenter = iObjectCommons.autoCenter.bind(this)
-    if (!this.pivotToBoundsCenter) this.pivotToBoundsCenter = iObjectCommons.pivotToBoundsCenter.bind(this)
-    if (!this.pivotToPoint) this.pivotToPoint = iObjectCommons.pivotToPoint.bind(this)
-    if (!this.traverseModels) this.traverseModels = iObjectCommons.traverseModels.bind(this)
+    // shared, called on the object (obj.autoScale()): not bound to it, which would make 5 functions per object
+    if (!this.autoScale) this.autoScale = iObjectCommons.autoScale
+    if (!this.autoCenter) this.autoCenter = iObjectCommons.autoCenter
+    if (!this.pivotToBoundsCenter) this.pivotToBoundsCenter = iObjectCommons.pivotToBoundsCenter
+    if (!this.pivotToPoint) this.pivotToPoint = iObjectCommons.pivotToPoint
+    if (!this.traverseModels) this.traverseModels = iObjectCommons.traverseModels
 
     // fired from Object3D.js
     this.addEventListener('added', iObjectCommons.eventCallbacks.onAddedToParent)
@@ -813,10 +911,9 @@ function upgradeObject3D(this: IObject3D, parent?: IObject3D|undefined/* , objec
             this.userData.__keepShadowDef = true
         }
 
+        this.addEventListener('dispose', iObjectCommons.eventCallbacks.onMeshDispose)
+        /*
         this.addEventListener('dispose', ()=>{
-
-            (this.materials || [<IMaterial> this.material]).forEach(m => m?.dispose(false))
-            this.geometry?.dispose(false)
 
             // if (this.material) {
             //     // const oldMats = Array.isArray(this.material) ? [...(this.material as IMaterial[])] : [this.material!]
@@ -835,6 +932,7 @@ function upgradeObject3D(this: IObject3D, parent?: IObject3D|undefined/* , objec
             //
             // delete this._onGeometryUpdate
         })
+        */
 
     }
 
@@ -843,7 +941,9 @@ function upgradeObject3D(this: IObject3D, parent?: IObject3D|undefined/* , objec
 
     if (!this.uiConfig && (this.assetType === 'model' || this.assetType === 'camera')) {
         // todo: lights/other types?
-        iObjectCommons.makeUiConfig.call(this)
+        // built on first read (a UI showing the object): most objects of a big scene never show one, and a uiConfig
+        // is about 2.5 KB. refreshUi skips an object whose uiConfig was not built yet.
+        Object.defineProperty(this, 'uiConfig', lazyUiConfig)
     }
 
     // todo: serialization?
@@ -856,12 +956,7 @@ function upgradeObject3D(this: IObject3D, parent?: IObject3D|undefined/* , objec
     // region Legacy
 
     // eslint-disable-next-line deprecation/deprecation
-    !(this as any).modelObject && Object.defineProperty(this, 'modelObject', {
-        get: ()=>{
-            console.error('IObject3D: modelObject is deprecated, use object directly')
-            return this
-        },
-    })
+    !(this as any).modelObject && Object.defineProperty(this, 'modelObject', legacyModelObject)
 
     // endregion
 
