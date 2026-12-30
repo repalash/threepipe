@@ -81,50 +81,6 @@ export const FACET_VOCABULARY: Record<string, readonly string[] | null> = {
     ...Object.fromEntries((OPEN_FACETS as string[]).map(f => [f, null])),
 }
 
-/**
- * The sources (who made the assets): their label and home page. A new source is added here (there is no sources table);
- * the summary and an asset send its label. A source not here shows its name.
- */
-export const CATALOG_SOURCES: Record<string, {label: string, url?: string}> = {
-    'threepipe': {label: 'threepipe', url: 'https://threepipe.org'},
-    'poly-haven': {label: 'Poly Haven', url: 'https://polyhaven.com'},
-    'ambientcg': {label: 'ambientCG', url: 'https://ambientcg.com'},
-    'khronos': {label: 'Khronos glTF samples', url: 'https://github.com/KhronosGroup/glTF-Sample-Assets'},
-    'gltf-research-scenes': {label: 'glTF research scenes', url: 'https://github.com/ErfanMo77/gltf-research-scenes'},
-    'blender': {label: 'Blender', url: 'https://www.blender.org'},
-    'threejs': {label: 'three.js examples', url: 'https://threejs.org'},
-    'sketchfab': {label: 'Sketchfab', url: 'https://sketchfab.com'},
-    'microsoft-rocketbox': {label: 'Microsoft Rocketbox', url: 'https://github.com/microsoft/Microsoft-Rocketbox'},
-    'mcguire': {label: 'McGuire Computer Graphics Archive', url: 'https://casual-effects.com/data/'},
-    'voron': {label: 'Voron Design', url: 'https://vorondesign.com'},
-    'usd-wg': {label: 'USD Working Group assets', url: 'https://github.com/usd-wg/assets'},
-    '3dbenchy': {label: '3DBenchy', url: 'https://www.3dbenchy.com'},
-    'web3d': {label: 'Web3D Consortium', url: 'https://www.web3d.org'},
-    'lsu': {label: 'LSU XYZ scans', url: 'https://xyz.cct.lsu.edu'},
-    'ldraw': {label: 'LDraw', url: 'https://www.ldraw.org'},
-    'plateau': {label: 'Project PLATEAU', url: 'https://www.mlit.go.jp/plateau/'},
-    'cesium': {label: 'Cesium 3D Tiles samples', url: 'https://github.com/CesiumGS/3d-tiles-samples'},
-    'bertt': {label: 'bertt 3D Tiles samples', url: 'https://github.com/bertt/cesium_3dtiles_samples'},
-    'kenney': {label: 'Kenney', url: 'https://kenney.nl'},
-    'quaternius': {label: 'Quaternius', url: 'https://quaternius.com'},
-    'smithsonian': {label: 'Smithsonian 3D', url: 'https://3d.si.edu'},
-    'pixar': {label: 'Pixar One Twenty Eight', url: 'https://renderman.pixar.com/pixar-one-twenty-eight'},
-    'solar-system-scope': {label: 'Solar System Scope', url: 'https://www.solarsystemscope.com/textures/'},
-    'nasa': {label: 'NASA', url: 'https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/'},
-    'physically-based': {label: 'Physically Based', url: 'https://physicallybased.info'},
-    'nidorx-matcaps': {label: 'Matcaps (nidorx)', url: 'https://github.com/nidorx/matcaps'},
-    'texture-ninja': {label: 'Texture Ninja', url: 'https://texture.ninja'},
-    'cgbookcase': {label: 'cgbookcase', url: 'https://www.cgbookcase.com'},
-    'sharetextures': {label: 'ShareTextures', url: 'https://www.sharetextures.com'},
-    'scenario': {label: 'Scenario'},
-    'openai': {label: 'OpenAI'},
-    'nvidia-simready': {label: 'NVIDIA SimReady'},
-    'treegen': {label: 'ProcThreeTree', url: 'https://github.com/SamG-Coder/ProcThreeTree'},
-    'alexwohlbruck-landmarks': {label: 'Landmarks (Alex Wohlbruck)', url: 'https://github.com/alexwohlbruck'},
-    'texturecan': {label: 'TextureCan', url: 'https://www.texturecan.com'},
-}
-export const sourceInfo = (s: string) => CATALOG_SOURCES[s] ?? {label: s}
-
 export const SOURCE = /^[a-z0-9][a-z0-9._-]{0,79}$/
 export const NAME = /^[A-Za-z0-9._-]{1,160}$/
 /** a file's format (the loader's extension) and variant */

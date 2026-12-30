@@ -271,6 +271,8 @@ dialog h2 { font-size: 13px }
 dialog p { color: var(--muted); margin: 0; font-size: 12px }
 dialog input:not([type="checkbox"]) { height: 28px; font-size: 12px }
 dialog textarea { font-size: 12px }
+dialog .field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted) }
+dialog .field input { color: var(--fg); flex: 0 0 28px }
 dialog .seg { align-self: flex-start }
 dialog .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px }
 dialog .row button { height: 28px; padding: 0 12px }

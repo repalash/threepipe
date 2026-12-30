@@ -18,6 +18,7 @@ import {pageRoutes} from './page'
 import {catalogPageRoutes} from './catalogPage'
 import {catalogSeoRoutes} from './catalogSeo'
 import {catalogRoutes} from './catalog'
+import {catalogSourceRoutes} from './catalogSources'
 import {catalogEventRoutes, catalogStatsCron} from './catalogEvents'
 import {catalogScoresCron, voteRoutes, VOTES_CRON} from './votes'
 import {likeRoutes} from './likes'
@@ -80,6 +81,7 @@ pageRoutes(app)
 catalogPageRoutes(app)
 catalogSeoRoutes(app)
 catalogRoutes(app)
+catalogSourceRoutes(app)
 catalogEventRoutes(app)
 voteRoutes(app)
 likeRoutes(app)

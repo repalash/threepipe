@@ -53,6 +53,8 @@ const TOKEN = /^[a-z0-9][a-z0-9.+-]{0,39}$/
 
 /* ---------- licences ---------- */
 
+// (a licence with terms of its own, LicenseRef-..., alone on an asset gets them from the catalog's table: services/cloud/README.md,
+// Sources and licences. A new one goes there, not here)
 // what each licence allows: commercial 1 yes, 0 no, null not known; attribution 1 when it asks for credit.
 // `neutral` parts don't decide either (a legal mark: a trademark notice for a logo, not a licence of the asset)
 const TERMS = [

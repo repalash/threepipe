@@ -127,6 +127,9 @@ body { font-size: 13px; letter-spacing: -.01em }
 .skeleton .t, .skeleton .s { height: 12px; border-radius: 4px; background: var(--canvas); width: 70% }
 @keyframes shimmer { to { background-position: -200% 0 } }
 .results-h { display: flex; align-items: baseline; gap: 8px; padding: 16px 24px 0; color: var(--muted); font-size: 12px }
+.source-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 6px 24px 0; font-size: 12px; color: var(--muted) }
+.source-line:empty { display: none }
+.source-line a { text-decoration: underline; text-underline-offset: 2px; text-decoration-color: var(--faint) }
 .results-h b { color: var(--fg); font-size: 13px; font-weight: 600 }
 .results-h .clear { margin-left: auto; cursor: pointer }
 .chip { height: 22px; padding: 0 6px 0 8px; gap: 4px; border-radius: 11px; font-size: 11px; background: var(--field); box-shadow: none; border: 0 }
@@ -270,7 +273,7 @@ body { font-size: 13px; letter-spacing: -.01em }
     .filters { order: 2; flex: 0 0 100%; margin: 0; flex-wrap: nowrap; gap: 6px }
     .filters .sel { flex: 1 1 0; min-width: 0 }
     .filters .sel select { width: 100%; max-width: none }
-    .row-h, .strip, .featured, .grid, .results-h, .intro { padding-left: 12px; padding-right: 12px }
+    .row-h, .strip, .featured, .grid, .results-h, .source-line, .intro { padding-left: 12px; padding-right: 12px }
     .strip { scroll-padding: 0 12px }
     .featured { grid-template-columns: 1fr; gap: 12px }
     .featured .sample:first-child { grid-column: auto }

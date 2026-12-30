@@ -247,6 +247,20 @@ often the better its assets look. `threepipe_set_votes` has the votes, `threepip
 The run is nightly, and every three hours when someone voted (`VOTES_CRON`); staff start it with Rank now on the page. The front
 page's rows and the page's lists open with the best (the API's default stays `name`).
 
+**Sources and licences** are rows (`threepipe_asset_sources`, `threepipe_asset_licenses`, `src/catalogSources.ts`), not code: a new source
+gets its name, home page and a note, and a licence with terms of its own (`LicenseRef-…`) its name, terms and what it allows. Staff
+write a source on its list in `/catalog` (Edit source), or both with a key:
+
+```bash
+curl -X POST -H "Authorization: Bearer $TP_CLOUD_KEY" -H 'content-type: application/json' https://cloud.threepipe.org/api/v1/catalog/sources \
+  -d '{"sources": [{"source": "poly-haven", "label": "Poly Haven", "url": "https://polyhaven.com"}]}'
+curl -X POST -H "Authorization: Bearer $TP_CLOUD_KEY" -H 'content-type: application/json' https://cloud.threepipe.org/api/v1/catalog/licenses \
+  -d '{"licenses": [{"license": "LicenseRef-NASA-Media", "label": "NASA media guidelines", "url": "https://www.nasa.gov/nasa-brand-center/images-and-media/", "commercial": 1, "attribution": 1, "note": "credit NASA; it endorses nothing"}]}'
+```
+
+A row is written whole (a field left out is empty). Without one, a source shows its slug and a licence its id. The terms of a licence go to
+every asset with exactly that licence, now and when one is written, whatever the write says.
+
 **The front page's large picks** (`GET /api/v1/catalog/featured`, `src/featured.ts`, `picksOf`): five models, others each day (UTC), no two of a
 source. They come from the 40 best looking by votes on the asset itself (about two staff votes or eleven anonymous ones, and
 above average): what a source and tags alone say puts a blank asset first as easily. While fewer have such votes, a list of good ones
