@@ -1,4 +1,5 @@
 import {loading} from '../loading/loading.js'
+import {TownNames, townsOf} from './town-names.js'
 import {_testFinish, _testStart, Mesh, type Object3D, type PerspectiveCamera, type PhysicalMaterial, SSAOPlugin, Vector3, TorusGeometry, UnlitMaterial} from 'threepipe'
 import {MapControls} from '../board/map-controls.js'
 import {Store} from '../board/store.js'
@@ -119,6 +120,7 @@ async function init() {
         if (!begun) return
         sounds.outdoors(inGame && !game.paused && !document.hidden, field.time.hour)
         sandbox?.step()
+        towns.step(inGame && !face.sheet && !orbit.on ? townsOf(game.play.state.houses, game.chosen?.seed ?? table.number('made-map', 'seed')) : [], cam, canvas, (x, z) => field.land.height(x, z), controls.distance)
         if (sandbox?.on && !inGame) sandbox.leave()
         face.guide.show(inGame && !face.sheet)
         game.point(inGame && !face.sheet ? face.guide.at : null)
@@ -143,6 +145,7 @@ async function init() {
     // ── the big view: just the item, or the game with all that is out of scratch
     const game = new Game(viewer, field, table, i => stage(i))
     let drawnAt = 0, paperOn = false, inGame = false
+    const towns = new TownNames(el('stage'))
     const sounds = new Sounds(table, id => game.has(id), () => ({x: controls.goal.x, z: controls.goal.z, d: controls.goal.dist})), keeper = new Keeper(store)
     game.play.heard = (e, metres) => { if (inGame) sounds.heard(e, metres, game.play) }
     game.play.refused = () => sounds.play('refusal-sound')

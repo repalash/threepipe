@@ -58,6 +58,8 @@ export interface House {
     progress: number, health: number, done: boolean
     /** the older grammars' numbers for it as it is now (view: items/buildings.ts); null: a thing with a place of its own (items/places.ts) */
     looks: Record<string, number> | null
+    /** what a town is called, if the player gave it a name (its hall has it) */
+    name?: string
     seed: number
     /** a field: its food, how many work on it */
     food: number, workers: number
@@ -355,7 +357,8 @@ export class Match {
         this._ready()
     }
     private _lotOf(b: Building): Box { return {x0: b.tx * TILE, z0: b.tz * TILE, x1: (b.tx + b.w) * TILE, z1: (b.tz + b.h) * TILE} }
-    private get _hall(): Building | undefined { if (this.world) for (const b of this.world.buildings.values()) if (b.type === 'hall' && b.owner === 0) return b; return undefined }
+    /** the player's town centre: the first town's, or, if that one is gone, another town's */
+    private get _hall(): Building | undefined { let other: Building | undefined; if (this.world) for (const b of this.world.buildings.values()) if (b.type === 'hall' && b.owner === 0) { if (!b.look?.Home) return b; other ??= b } return other }
     private _add(kind: Kind, k = 0) {
         const r = this._begun.round, w = this.world, wide = this._num('wandering-rule', 'wide'), y = this._begun.yard, [x, z] = kind === 'scout' ? r[k * 2 % r.length] : [y.x + (w.rng.next() - 0.5) * 2 * wide, y.z + (w.rng.next() - 0.5) * wide]
         const u = w.spawnUnit(0, UNIT_OF[kind], x + this._half, z + this._half)
@@ -705,7 +708,7 @@ export class Match {
             if (looks && looks.Age > 0 && b.owner === 0 && hall && since < Math.hypot(b.x - hall.x, b.z - hall.z) * 0.14) looks.Age--
             return {
                 owner: b.owner, colour: this.colourOf(b.owner), id: b.id, item: stands && b.type === 'house' ? 'cottage-plot' : ITEM_OF[b.type], type: b.type, x: b.x - h, z: b.z - h, wide: b.w * TILE, deep: b.h * TILE, rot: b.rot, progress: b.done ? 1 : b.progress, health: b.hp / b.maxHp, done: b.done,
-                looks, seed: b.seed, food: Math.ceil(b.food), workers: b.type === 'farm' ? w.farmers(b) : 0, hitAt: b.hitAt, inside: b.garrison.length, holds: w.capacity(b), hp: Math.ceil(b.hp), most: b.maxHp, rally: b.rally ? {x: b.rally.x - h, z: b.rally.z - h} : null,
+                looks, name: b.name, seed: b.seed, food: Math.ceil(b.food), workers: b.type === 'farm' ? w.farmers(b) : 0, hitAt: b.hitAt, inside: b.garrison.length, holds: w.capacity(b), hp: Math.ceil(b.hp), most: b.maxHp, rally: b.rally ? {x: b.rally.x - h, z: b.rally.z - h} : null,
             }
         }
         s.houses = []

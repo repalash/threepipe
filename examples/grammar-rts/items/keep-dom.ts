@@ -9,7 +9,7 @@ export function become(into: Element, like: Element) {
     for (const a of [...into.attributes]) if (!like.hasAttribute(a.name) && a.name !== 'style') into.removeAttribute(a.name)
     for (const a of like.attributes) if (into.getAttribute(a.name) !== a.value) into.setAttribute(a.name, a.value)
     for (const h of HANDLERS) (into as any)[h] = (like as any)[h]
-    if (into instanceof HTMLInputElement && like instanceof HTMLInputElement) { if (!into.matches(':active')) into.value = like.value; return }
+    if (into instanceof HTMLInputElement && like instanceof HTMLInputElement) { /* (nor is what one is writing written over) */ if (!into.matches(':active') && !(into.type === 'text' && into === document.activeElement)) into.value = like.value; return }
     if (into instanceof HTMLButtonElement) into.disabled = (like as HTMLButtonElement).disabled
     // (a drawing is one thing)
     if (into instanceof SVGElement) { if (into.outerHTML !== like.outerHTML) into.replaceWith(like); return }

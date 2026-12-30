@@ -16,6 +16,9 @@ export type Thing = {sort: 'set', it: Placed} | {sort: 'building', it: Building}
 export interface Step {back(): void, on(): void}
 const all = (steps: Step[]): Step => ({back: () => { for (const s of [...steps].reverse()) s.back() }, on: () => { for (const s of steps) s.on() }})
 
+/** so far apart are the middles of two towns at least (metres) */
+export const TOWNS_APART = 64
+
 export class Edit {
     private _back: Step[] = []
     private _on: Step[] = []
@@ -62,9 +65,12 @@ export class Edit {
         const can = this._bare(this._square(tx, tz, a, b), () => w.canPlace(owner, type, tx, tz, rot, true, [a, b]), strict)
         for (const [k, id] of was) w.occupied[k] = id
         let no = can.ok ? null : can.reason ?? 'Not here'
+        if (type === 'hall') no ??= this._crowds((tx + a / 2) * TILE, (tz + b / 2) * TILE, but)
         for (let j = tz; j < tz + b && !no; j++) for (let i = tx; i < tx + a && !no; i++) if (this._play.shut?.((i + 0.5) * TILE - h, (j + 0.5) * TILE - h)) no = 'It is too steep or wet here'
         return {x: (tx + a / 2) * TILE - h, z: (tz + b / 2) * TILE - h, wide: a * TILE, deep: b * TILE, no}
     }
+    /** another town is too near to there */
+    private _crowds(x: number, z: number, but?: Building): string | null { for (const o of this._w.buildings.values()) if (o.type === 'hall' && o !== but && Math.hypot(o.x - x, o.z - z) < TOWNS_APART) return 'Too near to another town'; return null }
     /** one that has a size of its own: its squares, were it not turned */
     private _sized(b: Building): [number, number] | undefined { return b.look?.Home ? b.rot % 2 ? [b.h, b.w] : [b.w, b.h] : undefined }
     private _square(tx: number, tz: number, a: number, b: number) { return Array.from({length: a * b}, (_, k) => (tz + Math.floor(k / a)) * this._w.map.w + tx + k % a) }
@@ -86,19 +92,19 @@ export class Edit {
     private _put(type: BuildingType, f: Fit, rot: number, owner: number, like?: Building): Building {
         const b = this._w.placeBuilding(owner, type, Math.round((f.x + this._half - f.wide / 2) / TILE), Math.round((f.z + this._half - f.deep / 2) / TILE), rot, true, [Math.round(f.wide / TILE), Math.round(f.deep / TILE)], undefined, undefined, true)!
         // (the same one in another place: as old, as whole, as far along)
-        if (like) { const {level, seed, look, food, ripen, done, progress, builtAt, stone} = like; Object.assign(b, {level, seed, look: look && {...look}, food, ripen, done, progress, builtAt, stone, hp: Math.min(b.maxHp, like.hp / like.maxHp * b.maxHp)}) }
+        if (like) { const {level, seed, look, name, food, ripen, done, progress, builtAt, stone} = like; Object.assign(b, {level, seed, look: look && {...look}, name, food, ripen, done, progress, builtAt, stone, hp: Math.min(b.maxHp, like.hp / like.maxHp * b.maxHp)}) }
         return b
     }
     /** put back just as it was, its number too */
     private _again(b: Building) { this._w.insertBuilding(b) }
     private _came(b: Building): Step { return {back: () => this._w.takeAway(b), on: () => this._again(b)} }
     private _went(b: Building): Step { return {back: () => this._again(b), on: () => this._w.takeAway(b)} }
-    build(type: BuildingType, x: number, z: number, rot = 0, owner = 0, seed?: number, /** its own numbers, and its squares */ own?: {look: Record<string, number>, size: [number, number]}): number | string {
+    build(type: BuildingType, x: number, z: number, rot = 0, owner = 0, seed?: number, /** its own numbers, and its squares */ own?: {look: Record<string, number>, size: [number, number], /** what it is called */ name?: string}): number | string {
         const f = this.fit(type, x, z, rot, owner, undefined, false, own?.size)
         if (f.no) return f.no
         const gone = this._clear(f), b = this._put(type, f, rot, owner)
         if (seed !== undefined) b.seed = seed
-        if (own) b.look = {...own.look}
+        if (own) Object.assign(b, {look: {...own.look}}, own.name && {name: own.name})
         this._did(all([gone, this._came(b)]))
         return b.id
     }
@@ -111,7 +117,7 @@ export class Edit {
         for (const k of was) w.occupied[k] = 0
         const can = this._bare(this._square(...tile, ...size), () => w.canPlace(b.owner, b.type, ...tile, 0, true, size))
         for (const k of was) w.occupied[k] = b.id
-        return {x: (tile[0] + size[0] / 2) * TILE - h, z: (tile[1] + size[1] / 2) * TILE - h, wide: size[0] * TILE, deep: size[1] * TILE, no: can.ok ? null : can.reason ?? 'Not here', lot, size, tile}
+        return {x: (tile[0] + size[0] / 2) * TILE - h, z: (tile[1] + size[1] / 2) * TILE - h, wide: size[0] * TILE, deep: size[1] * TILE, no: can.ok ? b.type === 'hall' ? this._crowds((tile[0] + size[0] / 2) * TILE, (tile[1] + size[1] / 2) * TILE, b) : null : can.reason ?? 'Not here', lot, size, tile}
     }
     private _moveFirst(b: Building, {key, place}: {key: string, place: [x: number, z: number, turn?: number]}, x: number, z: number, rot?: number): number | string {
         const w = this._w, turn = rot === undefined ? place[2] ?? 0 : rot * -Math.PI / 2, f = this.firstFit(b, key, x, z, turn), was = this._nature.lot(key, [place[0], place[1], place[2] ?? 0])
@@ -120,7 +126,7 @@ export class Edit {
         const gone = this._clear(f), to: [number, number, number] = [Math.round(x), Math.round(z), turn]
         this._play.restand(was, f.lot)
         const n = w.placeBuilding(b.owner, b.type, ...f.tile, 0, true, f.size, undefined, undefined, true)!
-        Object.assign(n, {builtAt: b.builtAt, seed: b.seed, level: b.level, hp: b.hp, queue: b.queue, garrison: b.garrison})
+        Object.assign(n, {builtAt: b.builtAt, name: b.name, seed: b.seed, level: b.level, hp: b.hp, queue: b.queue, garrison: b.garrison})
         this._nature.stand(key, to)
         this._did(all([this._went(b), gone, {back: () => this._play.restand(f.lot, was), on: () => this._play.restand(was, f.lot)}, this._came(n), {back: () => this._nature.stand(key, place), on: () => this._nature.stand(key, to)}]))
         return n.id
@@ -209,10 +215,10 @@ export class Edit {
         if (t.sort === 'nature') { const g = t.as, apart = {tree: 3, berry: 2.4, stone: 4, ore: 4, deer: 2}[g.kind], a = this._back.length * 2.4, n = this._putNature({...g, x: g.x + Math.cos(a) * apart, z: g.z + Math.sin(a) * apart, turn: g.turn + 1.3}, t.it.max); this._did(this._grew(n)); return n.it.id }
         const b = t.it
         // (the nearest place that is free, all round it)
-        for (let far = Math.max(b.w, b.h) * TILE; far < 60; far += TILE) for (let k = 0; k < 16; k++) {
+        for (let far = Math.max(b.w, b.h, b.type === 'hall' ? TOWNS_APART / TILE : 0) * TILE; far < (b.type === 'hall' ? 160 : 60); far += TILE) for (let k = 0; k < 16; k++) {
             const x = b.x - h + Math.cos(k * Math.PI / 8) * far, z = b.z - h + Math.sin(k * Math.PI / 8) * far, f = this.fit(b.type, x, z, b.rot, b.owner, undefined, true, this._sized(b))
             if (f.no) continue
-            const n = this._put(b.type, f, b.rot, b.owner, {...b, seed: (b.seed * 16807 + 11) % 1e6 | 0})
+            const n = this._put(b.type, f, b.rot, b.owner, {...b, name: undefined, seed: (b.seed * 16807 + 11) % 1e6 | 0})
             this._did(this._came(n))
             return n.id
         }
@@ -267,6 +273,8 @@ export class Edit {
         if (value === null) delete now[key]; else now[key] = value
         this._set(was, Object.keys(now).length ? now : undefined, v => { b.look = v })
     }
+    /** a town is called something else */
+    name(id: number, name: string | undefined) { const b = this._w.buildings.get(id); if (b && b.name !== name) this._set(b.name, name, v => { b.name = v }) }
     /** another one of its kind: other windows, other wood */
     another(id: number) { const b = this._w.buildings.get(id); if (!b) return; this._set(b.seed, (b.seed * 48271 + 7) % 1e6 | 0, v => { b.seed = v }) }
     health(id: number, share: number) { const e = this._w.entities.get(id); if (!e || e.kind === 'node') return; this._set(e.hp, Math.max(1, share * (e.kind === 'building' ? e.maxHp : this._w.maxHp(e))), v => { e.hp = v }) }

@@ -181,6 +181,8 @@ export interface Building {
     id: number
     /** its own numbers over the game's: Age, Level, Wealth … (the sandbox) */
     look?: Record<string, number>
+    /** what it is called (a town, by its hall) */
+    name?: string
     kind: 'building'
     type: BuildingType
     owner: number

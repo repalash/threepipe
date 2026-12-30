@@ -50,7 +50,7 @@
         #views[hidden], #names[hidden] { display: none; }
         #tags button { position: absolute; left: 0; top: 0; pointer-events: auto; height: 30px; min-height: 30px; padding: 0 10px; font-size: 13px; border-radius: 15px; white-space: nowrap; background: #ffffffe8; }
         #tags button[aria-current=true] { background: #215943; border-color: #215943; color: #fff; }
-        body.clean #tags, body.clean #lines, body.clean #names { display: none; }
+        body.clean #tags, body.clean #lines, body.clean #names, body.clean .t-names { display: none; }
         .cells { display: grid; gap: 2px; max-width: 420px; font-size: 12px; font-variant-numeric: tabular-nums; }
         .cells span { aspect-ratio: 1; display: grid; place-items: center; border: 1px solid #d6ddcf; border-radius: 4px; min-width: 0; }
         .cells button { aspect-ratio: 1; min-height: 0; padding: 0; border-radius: 5px; font-size: 13px; border: 1px solid #d6ddcf; }
@@ -498,6 +498,9 @@
         .s-row { display: flex; gap: 6px; }
         .s-card { right: 14px; top: calc(76px + env(safe-area-inset-top)); width: 216px; box-sizing: border-box; padding: 10px 12px; max-height: calc(100% - 170px); overflow-y: auto; }
         .s-card h3 { margin: 0 0 4px; font-size: 15px; }
+        .s-card .s-name { width: 100%; min-height: 40px; margin: -4px 0 6px; padding: 0 8px; border: 1px solid #0000; border-bottom-color: #d6ddcf; border-radius: 8px; background: none; color: inherit; font: 700 17px system-ui, sans-serif; } .s-card .s-name:hover, .s-card .s-name:focus { background: #fff; border-color: #d6ddcf; }
+        .t-names { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+        .t-names span { position: absolute; left: 0; top: 0; padding: 3px 12px 4px; border-radius: 99px; background: #fffdf4e8; color: #1d382e; font: 700 15px/1.3 "Iowan Old Style", Palatino, "Palatino Linotype", Georgia, serif; letter-spacing: .03em; white-space: nowrap; box-shadow: 0 2px 10px #0003; }
         .s-choose { margin: 7px 0; } .s-choose > span { display: block; color: var(--p-muted); font-size: 12px; margin-bottom: 2px; }
         .s-choose > div { display: flex; gap: 4px; flex-wrap: wrap; } .s-choose button { min-height: 28px; padding: 0 7px; font-size: 12px; border-radius: 8px; }
         .s-slide { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; margin: 6px 0; font-size: 12px; } .s-slide input { grid-column: 1 / -1; order: 3; width: 100%; accent-color: var(--p-pine); }

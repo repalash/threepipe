@@ -14,7 +14,7 @@ import {Land as Fine} from '../field/land.js'
 import {Ground} from '../sim/map.js'
 import {type AiLevel, type Box, faceRot} from '../sim/world.js'
 import {Buildings, NOT_HERE} from './buildings.js'
-import {homeTable, isHome, PLOT} from './own-home.js'
+import {homeTable, isHome, isTown, PLOT} from './own-home.js'
 import {type Piece, layoutNow} from './plot.js'
 import {Fight} from './fight.js'
 import {Fog} from './fog.js'
@@ -205,7 +205,7 @@ export class Game {
         return [...own, ...roundEach(own, this.places('town-centre')[0], this._others)]
     }
     /** what was built of a kind, by its item */
-    private _built(id: string) { return this.play.state.houses.filter(h => h.looks && h.item === id) }
+    private _built(id: string) { return this.play.state.houses.filter(h => h.looks && h.item === id && !isTown(h.looks)) }
     /** they stand elsewhere now (null: at their first places again) */
     move(id: string, list: Place[] | null) {
         const [hx, hz] = this.home
