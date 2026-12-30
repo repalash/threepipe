@@ -615,7 +615,7 @@
         const box = document.getElementById('loading'), logo = document.getElementById('loading-logo')
         if (!/[?&]play\b/.test(location.search)) { box.className = 'off'; return }
         let goal = 0.16, then = 0
-        const l = window.loading = {
+        const l = window.whileLoading = {
             now: 0.04, on: true,
             to(k) { goal = Math.max(goal, k) },
             done() { if (!l.on) return; goal = 1; const end = () => { l.on = false; box.className = 'gone'; l.changed?.(); setTimeout(() => { if (!l.on) box.className = 'off' }, 650) }; setTimeout(end, 420) },
