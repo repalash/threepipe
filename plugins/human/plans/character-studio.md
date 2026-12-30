@@ -47,6 +47,17 @@ AnyHair's solver ran in Chromium on one of its samples, with a page of our own: 
 - It needs threads, so a page with cross-origin isolation (two headers). A haircut can also be made once, ahead of time, and loaded as strands.
 - Its samples were made with a generator (Tripo), and nothing says under which terms. For tests only: the haircuts we ship need meshes of our own.
 
+### Hair in sheets, as games have it (works)
+
+AnyHair is for sculpted hair, as thick as hair is. Of 6 haircuts made of thin sheets it did 2 or 3, with holes. For those there is `plugins/character-creator/scripts/haircuts/haircut.py`: the texture of such a sheet runs along the hair, so each strand follows a line of the same u from triangle to triangle, over cuts in the texture too. It brings the roots to the scalp of our head, and knows the triangle that each strand grows on. 11,000 to 45,000 strands.
+
+- Source: 21 haircuts of the MakeHuman community, all CC0, with their authors: https://files.threepipe.org/a/bfdd87ba8976c67b/. Their packs Hair 02 and 03 are CC BY, and not in it.
+- On a person the haircut goes to the skull as a whole, by a smooth field. When each strand turns with its own triangle, a fringe falls apart. Then nothing of it stays inside of the face, and short hair of the same colour is under it.
+- Seen on an M4 Pro at full quality: [four people](https://files.threepipe.org/b/threepipe/pr-468/new-haircuts.jpg). Good: `culturalibre_hair_05`, `toigo_inverted_bob`, `o4saken_long01`, `cortu_straight_bangs`. The bobs with a fringe have a step at the crown, where the fringe is a sheet of its own. Not usable: the afro (better grown than cut), `bob02`, and those with bare places.
+- Next: `hair.cut` in the recipe, with length and colour as now. A haircut takes 3 MB as numbers of 32 bits for 27,000 strands; `packHair` makes it smaller.
+
+A light wall and more light from the side did as much for the first look as the hair.
+
 So haircuts come from meshes and not from more sliders. The sliders stay for length, colour, curl and grey.
 
 ## How it is built
@@ -77,7 +88,7 @@ Each step ends with something that can be opened with a link, and shown in a pos
 
 | | Step | Done when |
 | --- | --- | --- |
-| 0 | **A clean base.** The 57 open review comments of #468 sorted and fixed, the look and speed checked on a real GPU | No open comment, #468 can be merged |
+| 0 | **A clean base.** The review comments of #468 fixed (done, 2026-12-30), the look and speed checked on a real GPU | No open comment, #468 can be merged |
 | 1 | **The studio.** App, layout, parts, compare, undo, projects on the device and in the drive | A person made there is there again on another computer |
 | 2 | **The first look.** Eight designed people, haircuts made from meshes, with a fringe and a parting, makeup, a few tops, backdrops and lights | Beside the three above, people do not pick ours last |
 | | **Launch of the beta:** character.threepipe.org, homepage, docs | |
