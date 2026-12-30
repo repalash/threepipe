@@ -457,6 +457,12 @@ assert 29*86400 < json.loads(base64.urlsafe_b64decode(c+'='*(-len(c)%4)))['exp']
   && ok "connect: our own app asks nothing: a random handle, its own folder, a key for 30 days" || bad "connect own app"
 curl -s -H "Cookie: tp_cloud_auth=$OT" "$OWN&access=drive" | grep -q "Allow" && curl -s -H "Cookie: tp_cloud_auth=$OT" "$OWN&prompt=consent" | grep -q "Allow" \
   && ok "connect: our own app still asks for the whole drive, and when told to" || bad "connect own app consent"
+W=""; for r in "http://localhost:8141/" "http://localhost:8141/other.html" "http://localhost:8141/signed-in.html?next=x" "http://localhost:8141/signed-in.html/x" "https://studio.threepipe.org/"; do
+  for q in "" "&prompt=consent" "&access=drive" "&provider=github"; do W="$W $(code -H "Cookie: tp_cloud_auth=$OT" "$A/api/v1/connect?state=own-app-state&return=$(enc "$r")$q")"; done
+  W="$W $(code -X POST -H "Cookie: tp_cloud_auth=$OT" -H "Origin: $A" --data-urlencode "return=$r" --data-urlencode "state=own-app-state" "$A/api/v1/connect")"
+done
+W="$W $(code -H "Cookie: tp_cloud_auth=$OT" "$A/api/v1/connect?return=$(enc "http://localhost:8141/signed-in.html")") $(code -X POST -H "Cookie: tp_cloud_auth=$OT" -H "Origin: $A" --data-urlencode "return=http://localhost:8141/signed-in.html" "$A/api/v1/connect")"
+[ "$(echo $W | tr ' ' '\n' | sort -u)" = "400" ] && ok "connect: no other page of our own app's host gets its key, nor its page without a state, also after the app was connected" || bad "connect own app, other pages: $W"
 HA="Authorization: Bearer $AK"
 [ "$(code -X PUT -H "$HA" --data-binary @$TMP/a.txt "$A/api/v1/drive/files?name=save.txt")" = "201" ] && ok "app key saves in its folder" || bad "app key write"
 [ "$(code -X PUT -H "$HA" --data-binary @$TMP/a.txt "$A/api/v1/drive/files?name=x.txt&folder=")" = "403" ] && [ "$(code -H "$HA" "$A/api/v1/drive/items/$NL")" = "403" ] && ok "app key: the rest of the drive -> 403" || bad "app key outside folder"

@@ -43,9 +43,10 @@
         "SAMPLES_URL": "https://samples.threepipe.org",
         "E2E_URL": "https://e2e-snapshots.threepipe.org",
         // anonymous reports: the hostnames our Turnstile widget is solved on (src/turnstile.ts)
-        "TURNSTILE_HOSTNAMES": "threepipe.org,files.threepipe.org,cloud.threepipe.org,editor.threepipe.org",
-        // our own apps, by host: they connect without the consent page and keep people signed in (src/connect.ts)
-        "OWN_APPS": "studio.threepipe.org",
+        "TURNSTILE_HOSTNAMES": "threepipe.org,files.threepipe.org,cloud.threepipe.org,editor.threepipe.org,studio.threepipe.org",
+        // our own apps, for each the one page that takes its key: they connect without the consent page and keep people
+        // signed in, and no other page of their host gets a key (src/connect.ts)
+        "OWN_APPS": "https://studio.threepipe.org/signed-in.html",
         // the ratelimits below: `log` writes a `rate_limit` line for each request over a limit and lets it through;
         // `enforce` answers it with 429 (src/rateLimit.ts)
         "RATE_LIMITS": "log",

@@ -1,5 +1,6 @@
 import {ASSETS} from './assets.js'
 import {byGoal, goals} from './goals.js'
+import {APP_NAME} from './name.js'
 import {$} from './page.js'
 
 // Independent of WebGL on purpose: people can browse before a scene loads.
@@ -11,7 +12,8 @@ export function goalPicker({selected, subject, resume} = {}) {
     dialog.innerHTML =
         '<div class="goalPage"><div class="goalTop"><strong>' +
         document.querySelector('header .mark').outerHTML.replaceAll('blade', 'goalBlade') +
-        'Photo Studio</strong>' +
+        APP_NAME +
+        '<small class="beta">Beta</small></strong>' +
         (initial
             ? (resume ? '<button id="resumeWork"><i data-lucide="history"></i>Continue <span></span></button>' : '') +
               '<button id="ownFile"><i data-lucide="folder-open"></i>Open <span>a 3D </span>model</button><input id="goalFiles" hidden type="file" multiple accept=".glb,.gltf,.bin,.png,.jpeg,.jpg,.webp">'

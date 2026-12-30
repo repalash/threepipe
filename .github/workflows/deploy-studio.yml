@@ -1,0 +1,41 @@
+# Deploys apps/photo-studio (studio.threepipe.org, static files of a Cloudflare Worker) when the `cloud` branch moves
+# (git push origin master:cloud), the same way as deploy-cloud.yml: the check runs with no secrets, then the deploy after approval of
+# the cloud-deploy environment. The first deploy is by hand (`npm run deploy` in apps/photo-studio): it makes the Worker and its
+# domain. After it, the environment needs the secret CLOUDFLARE_STUDIO_TOKEN: an account token, Specified Workers
+# `threepipe-photo-studio`, Editor.
+name: Deploy the studio
+
+on:
+  push:
+    branches: [cloud]
+    # the app, and what it is built from (vite.config.js)
+    paths: ['apps/photo-studio/**', '.github/workflows/deploy-studio.yml', 'src/**', 'plugins/cloud/**', 'plugins/path-tracing/**', 'package.json', 'package-lock.json']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-studio
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    permissions:
+      contents: read
+      deployments: read
+    uses: repalash/release-tools/.github/workflows/deploy.yml@31a561ea1892990f5128d62fde65406afb2ae3ed # main after repalash/release-tools#12
+    with:
+      environment: cloud-deploy
+      name: threepipe studio
+      working-directory: apps/photo-studio
+      check: npm ci --prefix ../.. && npm ci && npm run typecheck && npm test && npm run build
+      install: npm ci --prefix ../.. && npm ci
+      deploy: npm run deploy
+      secrets-env: CLOUDFLARE_API_TOKEN
+      node-version: '22'
+    secrets: # by name: the deploy job holds no other repository secret
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_STUDIO_TOKEN }}
+      DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+      CLAUDE_REVIEW_FIRE_URL: ${{ secrets.CLAUDE_REVIEW_FIRE_URL }}
+      CLAUDE_REVIEW_TOKEN: ${{ secrets.CLAUDE_REVIEW_TOKEN }}

@@ -193,7 +193,7 @@ const extraCall = (...files) => files.some(f => f && (fileExt(f) === 'zip' || EX
 const ORBIT = '<span class="muted orbit">Drag to orbit, scroll or pinch to zoom</span><span class="grow"></span>'
 const RESET = () => '<button data-reset>' + icon('refresh') + 'Reset view</button>'
 // the apps that open a preset, and the page that does (the asset's key follows)
-const PRESET_APPS = {'photo-studio': ['Photo Studio', 'https://studio.threepipe.org/?preset=']}
+const PRESET_APPS = {'photo-studio': ['Light Studio', 'https://studio.threepipe.org/?preset=']}
 // For an environment: how bright its lamps and sun are shows only when the picture is darkened.
 // The slider shows the current exposure each time the bar is drawn (a light or a shape change draws it again). Reset
 // goes back to the exposure the asset opened with (a saved scene's own), taken at the first draw after it loaded:

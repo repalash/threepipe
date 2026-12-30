@@ -1,6 +1,8 @@
-# Photo Studio
+# threepipe Light Studio (beta)
 
 Light a 3D model like a photographer, and make photos, turntables and films of it. For [studio.threepipe.org](https://studio.threepipe.org).
+
+The name is not final: people see the one in `src/name.js`. Folders, file formats and storage say `photo-studio` whatever it is.
 
 - **Quick edit** (`?quick=1`): pick what you are making, change the style, save the photo.
 - **Full studio:** a rig of up to 8 lights in a 3D set, cameras and shots, real-time and path-traced renders, an EXR of the lighting.
@@ -18,6 +20,9 @@ npm run test:e2e [-- save film]        # in a browser, against the local cloud
 npm run typecheck
 npm run deploy                         # builds, and deploys to studio.threepipe.org (`npx wrangler login` once)
 ```
+
+A push to `cloud` (`git push origin master:cloud`) deploys it too, after approval: `.github/workflows/deploy-studio.yml`. The *Beta* badge
+opens threepipe cloud's feedback dialog; the reports are the project `threepipe`'s, with the surface `studio`.
 
 threepipe and the cloud plugin are built from this checkout (`vite.config.js`), not from npm.
 
@@ -57,8 +62,9 @@ sample of the studio, a catalog asset, or the person's own file.
 ## Sign in
 
 *Continue with Google* or *GitHub* opens the provider in a small window and the studio stays as it is (`src/cloud/session.ts`). The
-window comes back to `signed-in.html`, which hands the key over and closes. Where a browser blocks the window, the page itself goes
-and comes back to the project. threepipe cloud asks nothing more of a person here, because the studio's host is in its `OWN_APPS`
+window comes back to `signed-in.html`, which hands the key over and closes. Where a browser blocks the window, the page itself goes,
+and `signed-in.html` leads back to the project. threepipe cloud asks nothing more of a person here, because that page is in its
+`OWN_APPS`; it gives the key to no other page of the site
 (services/cloud/README.md); on another host (a preview, your own port) it shows its page to allow the app.
 
 ## Presets in the catalog

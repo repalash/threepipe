@@ -33,7 +33,7 @@ describe('project file', () => {
         expect(bad(p => { p.current.lighting.room = 'https://example.com/x.exr' })).toThrow()
         expect(bad(p => { p.current.lighting.bg = 'red;}' })).toThrow()
         expect(bad(p => { p.shots = [] })).toThrow()
-        expect(bad(p => { p.format = 'other' })).toThrow(/not a Photo Studio project/)
+        expect(bad(p => { p.format = 'other' })).toThrow(/not a project of/)
         expect(bad(p => { p.version = 2 })).toThrow(/newer/)
         expect(bad(p => { delete p.model })).toThrow(/which model/)
     })
