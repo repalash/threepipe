@@ -153,11 +153,30 @@
 .cloudTop input[type='search'] {
     flex: 1;
 }
+.cloudTop h2 {
+    margin: 0;
+    font-size: 17px;
+}
+.cloudCurrent {
+    margin-bottom: 14px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid #ffffff14;
+}
+.cloudCurrent label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: 0 1 360px;
+    color: #a9abb3;
+    font-size: 13px;
+    white-space: nowrap;
+}
 .cloudName {
-    flex: 0 1 270px;
+    flex: 1;
+    min-width: 0;
     font-weight: 600;
 }
-.cloudTop small,
+.cloudCurrent small,
 .cloudFoot small,
 .cloudTile small,
 .cloudGrid small,
@@ -341,21 +360,8 @@
         border-radius: 0;
         margin: 0;
     }
-    .cloudTop {
-        flex-wrap: wrap;
-    }
-    .cloudTop > .spacer {
-        display: none;
-    }
-    .cloudTop > .cloudName {
-        flex: 1 1 90px;
-    }
-    .cloudTop > #cloudStatus {
-        order: 9;
+    .cloudCurrent label {
         flex-basis: 100%;
-    }
-    .cloudTop > #cloudStatus:empty {
-        display: none;
     }
     .cloudGrid {
         grid-template-columns: repeat(2, minmax(0, 1fr));

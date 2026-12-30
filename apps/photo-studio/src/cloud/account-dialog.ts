@@ -42,17 +42,21 @@ export class AccountDialog {
     /** What the dialog shows now: an answer for an older view is dropped. */
     private _view = 0
     private _urls: string[] = []
+    /** Opened with Projects, not to sign in: it has the open project signed out too. */
+    private _list = false
 
     constructor(private _o: AccountDialogOptions) {}
 
-    /** `then`: what the person asked for, which needs an account. */
-    show(tab: Tab = 'projects', then: NonNullable<Draft['then']> = 'projects') {
+    /** `then`: what the person asked for, which needs an account. `list`: they asked for their projects. */
+    show(tab: Tab = 'projects', then: NonNullable<Draft['then']> = 'projects', list = !!this._box?.open && this._list) {
         const {drive, projects} = this._o, signedIn = drive.auth.signedIn
+        this._list = list
         projects.look()
         const view = ++this._view
         const note = el('p', {className: 'cloudNote'}), grid = el('div', {className: 'cloudGrid'})
-        const parts = [this._top(), el('div', {className: 'cloudBody'}, signedIn ? this._tabs(tab) : this._hello(then), note, grid), signedIn && this._footer()]
-        if (this._box) {
+        const parts = [this._top(signedIn || list ? 'Projects' : 'Account'), el('div', {className: 'cloudBody'},
+            (signedIn || list) && this._current(), signedIn ? this._tabs(tab) : this._hello(then), note, grid), signedIn && this._footer()]
+        if (this._box?.open) {
             this._box.replaceChildren(...parts.filter(p => !!p))
             window.lucide.createIcons()
         } else this._open(parts)
@@ -77,6 +81,7 @@ export class AccountDialog {
         box.setAttribute('aria-label', 'Projects')
         box.onclick = e => { if (e.target === box) box.close() }
         box.addEventListener('close', () => {
+            if (this._box !== box) return // opened again before this one's event came
             this._box = undefined
             this._view++
             this._urls.splice(0).forEach(u => URL.revokeObjectURL(u))
@@ -85,23 +90,23 @@ export class AccountDialog {
 
     // ---- its parts ----
 
-    private _top() {
+    private _top(title: string) {
+        return el('div', {className: 'cloudTop'}, el('h2', {}, title), spacer(), iconButton('x', 'Close', () => this.close()))
+    }
+
+    /** The project on screen. */
+    private _current() {
         const {projects, drive, studio} = this._o, doc = projects.doc
-        const top = el('div', {className: 'cloudTop'})
-        if (doc) {
-            const name = el('input', {type: 'text', value: doc.name, maxLength: 60, className: 'cloudName'})
-            name.setAttribute('aria-label', 'Project name')
-            name.onchange = () => { name.value = projects.rename(doc, name.value) }
-            top.append(name, el('small', {id: 'cloudStatus'}, projects.status().text), spacer())
-            if (drive.auth.signedIn) top.append(el('button', {type: 'button', className: 'primary', onclick: this._o.save}, 'Save'))
-            top.append(iconButton('plus', 'New project', async() => {
+        if (!doc) return false
+        const name = el('input', {type: 'text', value: doc.name, maxLength: 60, className: 'cloudName'})
+        name.onchange = () => { name.value = projects.rename(doc, name.value) }
+        return el('div', {className: 'cloudRow cloudCurrent'}, el('label', {}, 'This project', name), el('small', {id: 'cloudStatus'}, projects.status().text), spacer(),
+            drive.auth.signedIn && el('button', {type: 'button', className: 'primary', onclick: this._o.save}, 'Save'),
+            iconButton('plus', 'New project', async() => {
                 this.close()
                 await projects.startNew()
                 studio.toast('New project')
             }, 'New'))
-        }
-        top.append(iconButton('x', 'Close', () => this.close()))
-        return top
     }
 
     private _hello(then: NonNullable<Draft['then']>) {

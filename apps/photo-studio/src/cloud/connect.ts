@@ -144,7 +144,7 @@ export function connect(studio: Studio) {
     const saveButton = (id: string) => Object.assign(iconButton('cloud-upload', 'Save project', save), {id})
     const accountButton = (id: string) => el('button', {type: 'button', id, onclick: () => dialog.show()})
     // Save and Projects next to the project's name, the account at the end
-    document.getElementById('project')!.after(saveButton('saveProject'), Object.assign(iconButton('folder', 'Projects', () => dialog.show()), {id: 'projects'}))
+    document.getElementById('project')!.after(saveButton('saveProject'), Object.assign(iconButton('folder', 'Projects', () => dialog.show('projects', 'projects', true)), {id: 'projects'}))
     document.querySelector('header .right')!.append(accountButton('account'))
 
     function paint() {
