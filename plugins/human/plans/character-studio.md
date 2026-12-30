@@ -1,0 +1,80 @@
+# Character Studio: the project
+
+A studio in the browser to make people for pictures, film and games, for anyone, and for agents. It is launched as Light Studio was (`apps/photo-studio`, studio.threepipe.org): an app of its own, a beta on its own subdomain, with the sign-in, projects, catalog and feedback of threepipe cloud.
+
+What was built until now is in [rendering-and-face-model.md](rendering-and-face-model.md) and [speed.md](speed.md). Face Maker (`examples/face-maker`) is the prototype.
+
+## What others do
+
+Seen on 2026-12-30, from their videos, sites and repositories.
+
+| | What is good | What it is not |
+| --- | --- | --- |
+| [Humanoit](https://github.com/azakhary/humanoit), MIT code | Everything in one tab: sculpting with markers, combing and tinting strands, clothes from 2D patterns, measures of the body, eyes that follow the pointer, GLB export, an assistant can drive it (MCP) | The character data is Epic's and does not come with the code. Many small controls at once |
+| Mega Character Studio, not released | The best editing: a small head to pick a part from, the part glows on the face, one pad for two directions (wider, fuller), hold Tab to compare, thumbnails for eyes, views for face, bust, body and profile | Closed. One character is shown |
+| [Claudia](https://claudia.actor), AGPL | The best first look: a designed haircut, freckles, a ribbed top, a light background. She performs with sound, and the hair moves | One fixed character, no editor. AGPL: ideas only, no code of it |
+
+Ours: any number of people from numbers, the whole person in one JSON, all code and data open (Apache 2.0 and MIT), and one engine with Light Studio.
+
+Where we are behind, from our own videos: the first look. Dark background, tired faces, hair like a wig, no makeup, a shirt that ends in a cut edge. This matters more for a launch than any new function.
+
+## The body
+
+[GNM Body](https://github.com/google/GNM/blob/main/gnm/shape/README_BODY.md) (preview, 2026-12-21, Apache 2.0): 37,105 points, 64 joints, hands, 352 numbers for a person. Measured against the head that ours is made from (GNM Head 4.0, the same file):
+
+- eyes, teeth, gums and tongue are the same points in the same order; of the skin 9,349 of 12,466 points are in the same place, and 16,304 of 17,662 quads are the same
+- the 383 expressions are the same, to 3e-7 mm
+- only the neck has another mesh, from 1.37 to 1.53 m of 1.71 m
+
+So the detailed face, its expressions and its skin can stay as they are, and the body begins at the neck. It has no correction for bent joints yet. [Picture](https://files.threepipe.org/b/threepipe/pr-468/gnm-body.jpg): in orange, what is our head.
+
+## How it is built
+
+| Part | Where |
+| --- | --- |
+| The app: only its layout and its tools | `apps/character-studio`, new |
+| Sign-in, projects, drafts, catalog, feedback | `apps/photo-studio/src/cloud`, 1,966 lines. What does not know about photos moves to a folder that both apps use |
+| Serving it | `services/cloud/src/studio.ts` knows one host. It gets a list: host, folder of the build, `OWN_APPS` |
+| Making a person | `@threepipe/plugin-character-creator`: `Face`, later with a body |
+| Drawing and moving one | `@threepipe/plugin-human`, `@threepipe/plugin-character` |
+
+One recipe (JSON) is the truth. Sliders, the pointer on the face, presets, undo, projects and agents all change the recipe and nothing else. A kit (a haircut, eyes, makeup, an outfit) is a part of a recipe, saved in the catalog as the kind `preset` with `{app: 'character-studio', type}`, which exists for Light Studio.
+
+## How it is used
+
+- **Start from a person, not from sliders:** a wall of designed people.
+- **Touch what you want to change:** the part under the pointer glows. Drag it, or open its pad. Tools of a part show only with that part.
+- **Nine near you:** variations of the person around the current one; click the one that is closer. For all who do not know what a nasal bridge is.
+- **Hold to compare**, undo for everything, views for face, bust, body and profile.
+- **In words:** an agent changes the recipe, and what it changed is marked and can be undone alone.
+- **On to Light Studio** with one button, for the photo and the film.
+
+## Steps
+
+Each step ends with something that can be opened with a link, and shown in a post.
+
+| | Step | Done when |
+| --- | --- | --- |
+| 0 | **A clean base.** The 57 open review comments of #468 sorted and fixed, the look and speed checked on a real GPU | No open comment, #468 can be merged |
+| 1 | **The studio.** App, layout, parts, compare, undo, projects on the device and in the drive | A person made there is there again on another computer |
+| 2 | **The first look.** Eight designed people, haircuts with a fringe and a parting, makeup, a few tops, backdrops and lights | Beside the three above, people do not pick ours last |
+| | **Launch of the beta:** character.threepipe.org, homepage, docs | |
+| 3 | **Your face.** From photos, in the browser | See below |
+| 4 | **The body.** GNM Body under the head, neck without a seam, skin, poses | One recipe from head to toe, also in a GLB |
+| 5 | **Life.** Idle, performances with sound, a webcam that drives the face, hair that moves | A take of ten seconds plays and can be exported |
+| 6 | **Kits, games and agents.** Kits in the catalog, clothes, levels of detail and hair cards, names of bones that engines know, MCP | An agent makes a person from a sentence, and it runs in a game |
+
+Always: speed on small computers and phones (speed.md).
+
+### Your face
+
+MediaPipe finds the points of a face in a photo, in the browser. Google's [XR Blocks](https://github.com/google/xrblocks) (Apache 2.0) has the code that fits GNM to them (`samples/avatar_lab/gnm/FaceFit.js`). The numbers of a GNM head are what our recipe has.
+
+- The photo stays on the device. Nothing is sent.
+- For the person's own face, or that of someone who agreed. The page asks for that.
+- A likeness is private until its owner shares it.
+
+## Not decided
+
+- The name. Several other projects are called Character Studio. It is in one file, as in Light Studio.
+- What happens to Face Maker after the launch: a small example, or a link to the studio.
