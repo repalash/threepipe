@@ -78,8 +78,13 @@ const scenarios = {
         await page.reload()
         await ready(page)
         await page.waitForSelector('#account:not(.signedIn)', {state: 'attached', timeout: 20000})
-        // signed in and out here: there too
+        // signed in and out here: there too. The sign-in has no project in it, Projects has
+        const inDialog = () => page.$eval('.cloudAccount', d => [d.querySelector('h2').textContent, d.querySelector('.cloudName')?.value])
+        await click(page, '#projects')
+        equal(await inDialog(), ['Projects', 'Solitaire'], 'Projects, signed out')
+        await page.evaluate(() => document.querySelector('.cloudAccount').close())
         await click(page, '#account')
+        equal(await inDialog(), ['Account', undefined], 'the sign-in')
         await signIn(page, user)
         equal(await session(), 200, 'signed in on the studio')
         await click(page, '.cloudAccount [aria-label="Sign out"], .cloudAccount [title="Sign out"]')
