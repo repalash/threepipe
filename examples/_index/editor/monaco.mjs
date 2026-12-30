@@ -53,7 +53,7 @@ importScripts('https://unpkg.com/monaco-editor@0.52.2/min/vs/base/worker/workerM
         },
     };
 
-    require(['vs/editor/editor.main'], async () => {
+    require(['vs/editor/editor.main'], () => {
         const codebox = document.querySelector('.codebox');
 
         const tsConfig = {
@@ -97,8 +97,6 @@ importScripts('https://unpkg.com/monaco-editor@0.52.2/min/vs/base/worker/workerM
             ],
         });
 
-        const darkMode = window.matchMedia('(prefers-color-scheme: dark)').matches;
-
         const editor = monaco.editor.create(codebox, {
             model: null,
 
@@ -108,7 +106,10 @@ importScripts('https://unpkg.com/monaco-editor@0.52.2/min/vs/base/worker/workerM
             roundedSelection: false,
             scrollBeyondLastLine: false,
             readOnly: false,
-            theme: darkMode ? 'tp-dark' : 'tp-light',
+            // the page's light or dark (the root's .dark, see examples/index.html), and again when it changes
+            theme: document.documentElement.classList.contains('dark') ? 'tp-dark' : 'tp-light',
+            padding: {top: 14, bottom: 14},
+            lineNumbersMinChars: 3,
             // theme: darkMode ? "dark-plus" : "light-plus",
             // theme :'vs-dark',
             // semanticHighlighting: true,
@@ -147,6 +148,7 @@ importScripts('https://unpkg.com/monaco-editor@0.52.2/min/vs/base/worker/workerM
         editor._onSaveActions = []
         editor.onSaveAction = (action)=>{
             editor._onSaveActions.push(action);
+            return () => { editor._onSaveActions = editor._onSaveActions.filter(item => item !== action) }
         }
         editor.doSaveAction = ()=>{
             const actions = editor._onSaveActions;
@@ -180,7 +182,7 @@ importScripts('https://unpkg.com/monaco-editor@0.52.2/min/vs/base/worker/workerM
         document.getElementById('codefiles-action-format').onclick = () => editor.getAction('editor.action.formatDocument').run()
 
         resolve(editor);
-    });
+    }, reject);
 }
 
 export async function createMonacoEditor () {

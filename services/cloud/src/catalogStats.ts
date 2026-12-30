@@ -50,6 +50,9 @@ export function callerOf(userAgent: string | undefined): 'browser' | 'bot' | 'sc
     return /^Mozilla\/5\.0 /.test(ua) ? 'browser' : 'script'
 }
 
+/** Whether the browser asks not to be counted (Global Privacy Control): then nothing of the request is recorded */
+export const optedOut = (headers: {get(name: string): string | null}) => headers.get('sec-gpc')?.trim() === '1'
+
 /**
  * The site an asset link is used on: the host of `Origin` (every cross-origin fetch has it), else of `Referer` (an image, a
  * frame), lower case. Never the page's path. Empty when there is none (an app, a script, a page that hides it).

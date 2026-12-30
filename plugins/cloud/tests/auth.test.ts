@@ -136,3 +136,108 @@ describe('CloudAuth.handleRedirect', () => {
         expect(auth.handleRedirect()).toBe('denied')
     })
 })
+
+describe('CloudAuth.signInPopup', () => {
+    afterEach(() => vi.unstubAllGlobals())
+    /** A page whose windows and channels are here: what it opened, and how an answer arrives. */
+    function popupPage(o: {blocked?: boolean} = {}) {
+        const local = new Map<string, string>()
+        const {store} = page()
+        vi.stubGlobal('localStorage', {getItem: (k: string) => local.get(k) ?? null, setItem: (k: string, v: string) => local.set(k, v), removeItem: (k: string) => local.delete(k)})
+        const open = vi.fn((_url: string) => o.blocked ? null : {})
+        vi.stubGlobal('window', {open})
+        for (const [k, v] of Object.entries({screenX: 0, screenY: 0, outerWidth: 1200, outerHeight: 800})) vi.stubGlobal(k, v)
+        const channels: {onmessage?: (e: {data: string}) => void, close: () => void}[] = []
+        vi.stubGlobal('BroadcastChannel', class {
+            onmessage?: (e: {data: string}) => void
+            close = vi.fn()
+            constructor() { channels.push(this) }
+        })
+        const answer = (p: Record<string, string>) => channels.at(-1)!.onmessage!({data: new URLSearchParams(p).toString()})
+        return {open, answer, store, local, query: () => new URL(open.mock.calls.at(-1)![0]).searchParams}
+    }
+    const RETURN = 'https://app.example/signed-in.html'
+
+    test('goes straight to the provider, and takes only the answer with its state', async() => {
+        const {answer, query, local, store} = popupPage()
+        const auth = new CloudAuth(() => API, {remember: true})
+        const result = auth.signInPopup({provider: 'google', returnUrl: RETURN})
+        expect([query().get('provider'), query().get('return')]).toEqual(['google', RETURN])
+        answer({tp_cloud_key: KEY, tp_cloud_user: 'x', tp_cloud_folder: 'f', tp_cloud_api: API, tp_cloud_state: 'of-another-tab'})
+        expect(auth.signedIn).toBe(false)
+        answer({tp_cloud_key: KEY, tp_cloud_user: 'me', tp_cloud_folder: 'f', tp_cloud_api: API, tp_cloud_state: query().get('state')!})
+        expect(await result).toBe('signed-in')
+        expect([auth.user, auth.email]).toEqual(['me', 'me@example.com'])
+        // remembered for the next visit, and only there
+        expect([local.size, store.size]).toEqual([1, 0])
+        expect(new CloudAuth(() => API, {remember: true}).signedIn).toBe(true)
+        auth.signOut()
+        expect(local.size).toBe(0)
+    })
+
+    test('says when the browser blocked the window, and when the person cancelled', async() => {
+        popupPage({blocked: true})
+        expect(await new CloudAuth(() => API).signInPopup({returnUrl: RETURN})).toBe('blocked')
+        const {answer, query} = popupPage()
+        const result = new CloudAuth(() => API).signInPopup({returnUrl: RETURN})
+        answer({tp_cloud_error: 'denied', tp_cloud_state: query().get('state')!})
+        expect(await result).toBe('denied')
+    })
+})
+
+describe('CloudAuth.follow', () => {
+    afterEach(() => vi.unstubAllGlobals())
+
+    /** The hidden frame's page: it answers on the channel what the cloud sent it back with. */
+    function frame(answer: Record<string, string> | null) {
+        const asked: URL[] = []
+        const channels: {onmessage?: (e: {data: string}) => void}[] = []
+        vi.stubGlobal('BroadcastChannel', class { onmessage?: (e: {data: string}) => void; constructor() { channels.push(this) } close() { /* nothing */ } })
+        const el = {src: '', hidden: false, remove: vi.fn()}
+        vi.stubGlobal('document', {createElement: () => el, body: {append: () => {
+            const url = new URL(el.src)
+            asked.push(url)
+            if (answer) queueMicrotask(() => channels.forEach(c => c.onmessage?.({data: String(new URLSearchParams({...answer, tp_cloud_state: url.searchParams.get('state')!}))})))
+        }}})
+        return {asked, el}
+    }
+    const key = {tp_cloud_key: KEY, tp_cloud_user: 'me', tp_cloud_folder: 'f1', tp_cloud_api: API}
+    const o = {returnUrl: 'https://app.example/signed-in.html'}
+
+    test('signed in there: signed in here, and once more changes nothing', async() => {
+        page()
+        const {asked, el} = frame(key)
+        const auth = new CloudAuth(() => API)
+        expect(await auth.follow(o)).toBe(true)
+        expect([auth.email, asked[0].searchParams.get('prompt'), asked[0].searchParams.get('return'), el.hidden]).toEqual(['me@example.com', 'none', o.returnUrl, true])
+        expect(await auth.follow(o)).toBe(false)
+        expect(el.remove).toHaveBeenCalledTimes(2)
+    })
+
+    test('signed out there: signed out here', async() => {
+        page()
+        frame(key)
+        const auth = new CloudAuth(() => API)
+        await auth.follow(o)
+        frame({tp_cloud_error: 'login_required'})
+        expect(await auth.follow(o)).toBe(true)
+        expect(auth.signedIn).toBe(false)
+    })
+
+    test('no answer, or one that comes after the person signed out: all stays', async() => {
+        vi.useFakeTimers()
+        page()
+        frame(key)
+        const auth = new CloudAuth(() => API)
+        await auth.follow(o)
+        frame(null)
+        const none = auth.follow(o)
+        await vi.advanceTimersByTimeAsync(15000)
+        expect([await none, auth.signedIn]).toEqual([false, true])
+        frame(key)
+        const late = auth.follow(o)
+        auth.signOut()
+        expect([await late, auth.signedIn]).toEqual([false, false])
+        vi.useRealTimers()
+    })
+})

@@ -72,6 +72,8 @@ export const CATALOG_EDGE_CACHE = 'max-age=86400, stale-while-revalidate=3600'
 export const ACCESS_KEY_SECONDS = 30 * DAY
 /** An app key (Sign in with threepipe); the app asks again, silently once approved. */
 export const APP_KEY_SECONDS = DAY
+/** The app key of one of our own apps (OWN_APPS): people stay signed in there, as in any app they use. */
+export const OWN_APP_KEY_SECONDS = 30 * DAY
 
 // ---- drive (src/drive.ts) ----
 /** The sum of a user's drive files, per role. */

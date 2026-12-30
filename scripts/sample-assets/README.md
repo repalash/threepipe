@@ -20,8 +20,8 @@ An asset is a **kind**, a **source**, tags, files and a licence with its credit,
   of its first frame); a file has none, its card shows its format (or the picture its `preview` gives).
 - The source is who made it, or the collection its maker publishes it in under its licence: `threepipe` for our own
   (models, worlds, demos, tests), `poly-haven`, `ambientcg`, `khronos`, `threejs`, `sketchfab`, `microsoft-rocketbox`,
-  ... The makers are the `authors`. A new source gets its label and home page in `CATALOG_SOURCES`
-  (services/cloud/src/catalog.ts).
+  ... The makers are the `authors`. A new source gets its name and home page as a row,
+  and so does a licence with terms of its own: no code, no deploy (services/cloud/README.md, Sources and licences).
 - The textures inside a model's file are its parts (`threepipe_asset_parts`: one per texture and material slot, with a
   thumbnail), not assets.
 - The status (`catalog-tables.mjs` `CATALOG_STATUSES`): `ok` (listed), `wip` (it shows, but not right yet: a threepipe
@@ -227,7 +227,8 @@ request has them (assets -- insert sends them). From the row it takes:
 - `commercial` (1, 0, or empty when not known) and `attribution` (1 when the licence asks for credit, or isn't known)
   from the SPDX expression: AND needs every part to allow it, OR any. CC0, the Unlicense: commercial, no credit. CC BY,
   BY-SA, BY-ND (also `LicenseRef-CC-*`), MIT, Apache, BSD, GPL, `LicenseRef-PDL-1.0`, `LicenseRef-Web3D-Savage`, `LicenseRef-NASA-Media`:
-  commercial with credit. NC and the testing-only licences (`LicenseRef-3DRT-Testing`, `LicenseRef-CRYENGINE-Agreement`):
+  commercial with credit. NC, the testing-only licences (`LicenseRef-3DRT-Testing`, `LicenseRef-CRYENGINE-Agreement`)
+  and a bought model for threepipe's own pages (`LicenseRef-Bought-Threepipe-Only`, also `hidden`):
   not commercial. `LicenseRef-LegalMark-*` (a trademark notice) decides neither. Any other licence: commercial not known.
 - the files out of `metadata.files`, the default first, with `format` and `variant` (above; `fileShape` reads the
   shape of before too); its `parts` as they are. The endpoint sets `key` (`<source>/<name>`), `files_main` and the tag
