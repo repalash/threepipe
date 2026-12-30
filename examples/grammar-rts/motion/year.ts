@@ -1,4 +1,4 @@
-import {Color, DataTexture, LinearFilter, RepeatWrapping, RGBAFormat, UnsignedByteType, Vector4} from 'threepipe'
+import {ClampToEdgeWrapping, Color, DataTexture, DataUtils, HalfFloatType, LinearFilter, RepeatWrapping, RGBAFormat, UnsignedByteType, Vector4} from 'threepipe'
 
 // The day and the year. The year is a number (0 spring, 1 summer, 2 autumn, 3 winter, 4 spring again), the day its hour. All of
 // it lies in a few numbers that every material reads (looklab/style.ts): so a season comes over the whole land at once, but in
@@ -27,7 +27,41 @@ function airMap(): DataTexture {
 /** autumn, snow, blossom, lamps (each 0 … 1); the air: time (seconds), wind, the clouds' shadows; the lamps: where, how strong */
 export const YEAR = {
     labYear: {value: new Vector4()}, /** snow lies all year from about this height on (metres; 0: nowhere) */ labPeaks: {value: 0}, labAir: {value: new Vector4()}, labAirMap: {value: airMap()},
-    labLamps: {value: Array.from({length: 12}, () => new Vector4(0, -999, 0, 0))},
+    /** all lamps' light, drawn into one picture seen from above (however many there are, it costs the same): how much, and from how high; the
+     *  square it covers: its corner, one over its side */
+    labPools: {value: poolMap(4)}, labPoolsAt: {value: new Vector4(0, 0, 1, 0)},
+}
+function poolMap(n: number, data = new Uint16Array(n * n * 4)) {
+    const t = new DataTexture(data, n, n, RGBAFormat, HalfFloatType)
+    t.minFilter = t.magFilter = LinearFilter
+    t.wrapS = t.wrapT = ClampToEdgeWrapping
+    t.needsUpdate = true
+    return t
+}
+/** how far a lamp's light reaches, metres */
+const REACH = 12
+/** The lamps of a land `side` metres wide, a dot a metre. (After the lamps of MiniWorld's city kit, themini.world/city-kit, by Marcelo Eduardo) */
+export function lampLight(all: [x: number, y: number, z: number, strong: number][], side: number) {
+    const n = Math.min(1024, Math.ceil(side)), k = side / n, sum = new Float32Array(n * n), high = new Float32Array(n * n), r = Math.ceil(REACH / k)
+    for (const [x, y, z, strong] of all) {
+        const cx = (x + side / 2) / k - 0.5, cz = (z + side / 2) / k - 0.5
+        for (let j = Math.max(0, Math.floor(cz - r)); j <= Math.min(n - 1, cz + r); j++) for (let i = Math.max(0, Math.floor(cx - r)); i <= Math.min(n - 1, cx + r); i++) {
+            const d = Math.hypot(i - cx, j - cz) * k / REACH
+            if (d >= 1) continue
+            const v = strong * (1 - d) ** 2 / (1 + 5 * d * d)
+            sum[j * n + i] += v
+            high[j * n + i] += v * y
+        }
+    }
+    const was = YEAR.labPools.value, same = was.image.width === n, data = same ? was.image.data as unknown as Uint16Array<ArrayBuffer> : new Uint16Array(n * n * 4), one = DataUtils.toHalfFloat(1)
+    for (let q = 0; q < n * n; q++) {
+        // (two lamps are brighter than one, ten not ten times)
+        data[q * 4] = DataUtils.toHalfFloat(sum[q] / (1 + 0.35 * sum[q]))
+        data[q * 4 + 1] = DataUtils.toHalfFloat(sum[q] ? high[q] / sum[q] : 0)
+        data[q * 4 + 3] = one
+    }
+    if (same) was.needsUpdate = true; else { was.dispose(); YEAR.labPools.value = poolMap(n, data) }
+    YEAR.labPoolsAt.value.set(-side / 2, -side / 2, 1 / side, all.length ? 1 : 0)
 }
 /** in GLSL, for vertices and for dots alike: how much snow lies at a place, how strong the wind is there */
 export const YEAR_GLSL = /* glsl */`
@@ -87,9 +121,9 @@ const mix = (a: string, b: string, k: number) => new Color(a).lerp(new Color(b),
 /** its colours: of the sun or the moon, of the sky above and what comes back from below */
 export function coloursAt(d: ReturnType<typeof dayAt>, sun: string, above: string, below: string) {
     return {
-        sun: d.day ? mix(sun, '#ffd29a', d.low * 0.7) : new Color('#bccdff'), power: d.day ? d.strength * (1 + 0.45 * d.low) : 1.05 * d.strength,
-        above: mix(above, '#c08fd8', d.dusk * 0.6).lerp(new Color('#4f6fe0'), d.night), below: mix(below, '#e08a86', d.dusk * 0.6).lerp(new Color('#3a3f8a'), d.night),
-        // (a night one can play in: deep blue, not dark)
-        sky: 1 + 1.1 * d.dusk * (1 - d.night) + 1.25 * d.night, around: 1 - 0.4 * Math.max(d.night, d.dusk * 0.5),
+        sun: d.day ? mix(sun, '#ffd29a', d.low * 0.7) : new Color('#9fb9ff'), power: d.day ? d.strength * (1 + 0.45 * d.low) : 0.5 * d.strength,
+        above: mix(above, '#c08fd8', d.dusk * 0.6).lerp(new Color('#3c58d0'), d.night), below: mix(below, '#e08a86', d.dusk * 0.6).lerp(new Color('#262c72'), d.night),
+        // (a night one can play in: deep blue, so that what is lit is what one sees; never black)
+        sky: 1 + 1.1 * d.dusk * (1 - d.night) - 0.2 * d.night, around: 1 - 0.4 * Math.max(d.night, d.dusk * 0.5),
     }
 }

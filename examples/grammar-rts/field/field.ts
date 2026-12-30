@@ -8,7 +8,7 @@ import {GroundMesh, resend} from './ground.js'
 import {box} from './border.js'
 import {rock, slabs} from '../items/general.js'
 import {Laid} from '../motion/laid.js'
-import {coloursAt, dayAt, YEAR, yearAt} from '../motion/year.js'
+import {coloursAt, dayAt, lampLight, YEAR, yearAt} from '../motion/year.js'
 import {cliffLike, Cliffs} from './cliffs.js'
 import {Crops, FEET} from './crop.js'
 import {Dry, DRY} from './dry.js'
@@ -28,6 +28,7 @@ import {load as loadRock, RockFaces} from './rockface.js'
 import {packed, Sculpt, type Shape, unpacked, type Work} from './sculpt.js'
 import {carve, type Course, course, riverCourse, rocks, Streams} from './stream.js'
 import {type Coast, inland, sandLike, sea} from './sands.js'
+import {Sky} from './sky.js'
 import {pondLike, waterMaterial, waterUniforms} from './water.js'
 
 // The field, made from its items (items/items.json): the land by its cells, its soil, the grass, the light, the view.
@@ -194,6 +195,7 @@ export class Field {
             this.flowers = this.grass.flowers = new Flowers(this.grass.uniforms, SHARE)
             this.grass.root.add(this.flowers.root)
             scene.addObject(this.grass.root, {addToRoot: true})
+            scene.addObject(this.sky.mesh, {addToRoot: true})
             this.grains?.root.removeFromParent()
             this.grains = new SandGrains(lie.size, this.grass.uniforms, this._dense, (x, z, side) => this.land.anySand(x, z, side))
             this.grains.root.visible = seen
@@ -845,10 +847,16 @@ export class Field {
         if (was !== this.time.hour) this._light()
         this._v.viewer.setDirty()
     }
-    /** where it is light at night (its place, how strong): the nearest twelve count */
+    /** behind it all */
+    readonly sky = new Sky()
+    private _lampsWere = ''
+    /** where it is light at night (its place, how strong): all of them */
     lamps(all: [x: number, y: number, z: number, strong: number][]) {
-        const near = [...all].sort((a, b) => Math.hypot(a[0] - this._at.x, a[2] - this._at.z) - Math.hypot(b[0] - this._at.x, b[2] - this._at.z))
-        YEAR.labLamps.value.forEach((l, k) => near[k] ? l.set(...near[k]) : l.set(0, -999, 0, 0))
+        const key = this.land.like.size + ';' + all.map(l => l.map(v => v.toFixed(1)).join()).join(';')
+        if (key === this._lampsWere) return
+        this._lampsWere = key
+        lampLight(all, this.land.like.size)
+        this._v.viewer.setDirty()
     }
 
     /** the light and the lens about a place, from `far` metres off */
@@ -903,6 +911,10 @@ export class Field {
         sun.lookAt(this._at)
         UNDER.labSunDir.value.copy(sun.position).sub(this._at).normalize()
         if (this._through) this._shade(this._through, UNDER.labSunDir.value); else { sun.shadowFar = 160; sun.shadow.normalBias = 0.02 }
+        this.sky.at(this.time.hour, day.day ? UNDER.labSunDir.value : null, day.night)
+        // (what is warm glows more when all else is dark)
+        const glow = viewer.getPlugin<any>('BloomPlugin')?.pass
+        if (glow) Object.assign(glow, {intensity: glow.intensity + 0.32 * day.night, threshold: glow.threshold - 0.12 * day.night})
         sky.color.copy(c.above)
         sky.groundColor.copy(c.below)
         sky.intensity = t.number('sky-light', 'strength') * c.sky * lit
@@ -977,6 +989,8 @@ export class Field {
             this._changed = null
         }
         const m = this._v.viewer.renderManager
+        this.sky.over(this._v.viewer.scene.mainCamera)
+        this.sky.mesh.visible = this.ground.root.visible
         const cam = this._v.viewer.scene.mainCamera, /* (as many blades as a plain screen shows: on a sharp one they would be thinner than one sees) */ plain = m.renderSize.y * Math.min(m.renderScale, 1), blades = this.grass.update(cam, plain)
         if (this.ground.far(cam.position, plain / (2 * Math.tan((cam as unknown as PerspectiveCamera).fov * Math.PI / 360)))) { this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
         if (this.land.big && this.crags?.update(cam as any)) { this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }

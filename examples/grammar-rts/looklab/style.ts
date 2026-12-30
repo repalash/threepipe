@@ -47,6 +47,8 @@ export const UNDER = {
     /** how far down one sees (metres), the time (seconds) */
     labUnderClear: {value: 3}, labTime: {value: 0},
     labSunDir: {value: new Vector3(0, 1, 0)},
+    /** the sky it mirrors, low over the horizon and high above (field/sky.ts: by the hour) */
+    labSkyLow: {value: new Color(0.62, 0.78, 0.94)}, labSkyHigh: {value: new Color(0.20, 0.42, 0.82)},
 }
 
 /** What the look's shading takes from a ground or a water that has more to say than a colour: declared once in a shader,
@@ -59,7 +61,7 @@ float labGrass = 0.0; vec3 labBare = vec3(-1.0); float labDepth = -1.0; float la
 #endif
 `
 const PARS = YEAR_GLSL + /* glsl */`
-uniform vec4 labLamps[12];
+uniform sampler2D labPools; uniform vec4 labPoolsAt;
 uniform float labShade;
 uniform float labWhites;
 uniform float labGreens;
@@ -89,7 +91,7 @@ float labTones(float d) {
     float n = clamp((d - 0.5) / 1.1, 0.0, 0.999) * 4.0, f = floor(n);
     return 0.5 + 1.1 * (f + smoothstep(0.25, 0.75, n - f)) / 4.0;
 }
-uniform sampler2D labLevels; uniform vec4 labLevelsAt; uniform vec3 labUnderPale, labUnderDeep; uniform float labUnderClear, labTime; uniform vec3 labSunDir;
+uniform sampler2D labLevels; uniform vec4 labLevelsAt; uniform vec3 labUnderPale, labUnderDeep; uniform float labUnderClear, labTime; uniform vec3 labSunDir, labSkyLow, labSkyHigh;
 /* a colour seen through so much water (metres straight down), looked at so steeply (1: from above): red goes first, then
    green; what is lost is made up by the water's own colour, pale where it is shallow, deep where it is deep */
 vec3 labThrough(vec3 c, float down, float steep) {
@@ -481,7 +483,7 @@ if (labKind == 7 && labClearWater > 0.0) {
     // the sky in it: more, the flatter one looks; bright clouds and blue between them
     vec3 r = reflect(-eye, n);
     float cloud = smoothstep(0.42, 0.66, labNoise(r.xz / max(0.15, r.y) * 1.3 + labWorld.xz * 0.012));
-    vec3 sky = mix(mix(vec3(0.62, 0.78, 0.94), vec3(0.20, 0.42, 0.82), smoothstep(0.1, 0.9, r.y)), vec3(0.95, 0.97, 1.0), cloud * 0.7);
+    vec3 sky = mix(mix(labSkyLow, labSkyHigh, smoothstep(0.1, 0.9, r.y)), min(vec3(1.0), labSkyLow * 1.25 + 0.10 * dot(labSkyLow, vec3(0.333))), cloud * 0.7);
     float flat_ = pow(1.0 - clamp(dot(eye, n), 0.0, 1.0), 5.0);
     vec3 c = mix(seen, sky, clamp(0.035 + 0.965 * flat_, 0.0, 0.85));
     // each wave's lit side a little paler, its other a little deeper
@@ -515,11 +517,12 @@ const LIGHT = /* glsl */`
         if (labKind == 11) {
             vec2 room = floor(vec2(labWorld.x + labWorld.z * 0.7, labWorld.z - labWorld.x * 0.7) / 1.9) + floor(labWorld.y / 2.2) * 5.0;
             float when = yearHash(room + 3.0) * 0.75, on = smoothstep(when, when + 0.12, labYear.w) * step(yearHash(room + 13.0), 0.82);
-            totalEmissiveRadiance += on * vec3(1.0, 0.50, 0.15) * (0.80 + 0.5 * labNoise(vec2(labWorld.x - labWorld.z, labWorld.y) * 2.4));
-        } else if (labKind != 7) for (int k = 0; k < 12; k++) {
-            vec3 to = labLamps[k].xyz - labWorld;
-            float far = length(to);
-            if (far < 9.0) reflectedLight.indirectDiffuse += material.diffuseColor * RECIPROCAL_PI * vec3(1.0, 0.52, 0.18) * labLamps[k].w * labYear.w * pow(1.0 - far / 9.0, 2.0) * (0.35 + 0.65 * max(0.0, dot((vec4(normal, 0.0) * viewMatrix).xyz, to / max(0.3, far)))) * 9.0;
+            totalEmissiveRadiance += on * vec3(1.0, 0.50, 0.15) * 2.3 * (0.80 + 0.5 * labNoise(vec2(labWorld.x - labWorld.z, labWorld.y) * 2.4));
+        } else if (labKind != 7 && labPoolsAt.w > 0.0) {
+            vec4 pool = texture2D(labPools, (labWorld.xz - labPoolsAt.xy) * labPoolsAt.z);
+            // (what is far over or under the lamp gets less; what looks up, or stands as a wall beside it, the most)
+            float beside = exp(-max(abs(labWorld.y - pool.g) - 1.2, 0.0) * 0.42), face = 0.62 + 0.38 * (vec4(normal, 0.0) * viewMatrix).y;
+            reflectedLight.indirectDiffuse += material.diffuseColor * RECIPROCAL_PI * vec3(1.0, 0.50, 0.17) * pool.r * beside * face * labYear.w * (labKind == 3 ? 4.2 : 6.8);
         }
     }
     if (labKind == 1 || labKind == 2) totalEmissiveRadiance *= (1.0 - 0.6 * labShade) * (1.0 - labGreens);

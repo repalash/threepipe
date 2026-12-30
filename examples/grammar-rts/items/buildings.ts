@@ -48,6 +48,8 @@ function bare(o: Object3D): boolean {
 }
 /** a building taken into its pieces */
 /** what a batch draws, piece by piece: each by itself, and where it is (the building kit puts all of a material into one) */
+/** where light falls out of it: of a home on its plot, out of the house and not at the plot's edge */
+function litBy(o: Object3D) { const all = o.children.filter(c => c.name === 'House' || c.name === 'Barn'); return all.length ? all.flatMap(h => lightsIn(h).map(l => l.applyMatrix4(h.matrix))) : lightsIn(o) }
 function unbatched(m: BatchedMesh): [BufferGeometry, Matrix4][] {
     const {_drawInfo: all, _drawRanges: ranges} = m as unknown as {_drawInfo: {visible: boolean, active: boolean, geometryIndex: number}[], _drawRanges: {start: number, count: number}[]}, from = m.geometry, own = new Map<number, BufferGeometry>()
     return all.flatMap((d, k) => {
@@ -107,7 +109,7 @@ export function pieces(o: Object3D): Model {
     for (const p of out) if (p.box.max.y > 1.9 && !/leaves|leaf|grass|bush|flower|flag|banner|cloth/i.test(p.material.name)) stands.union(p.box)
     if (stands.isEmpty()) stands.copy(whole)
     const mid = stands.getCenter(new Vector3()), size = stands.getSize(new Vector3())
-    return {yard: false, foot: [mid.x, mid.z, size.x, size.z], pieces: out, high, stages: new Map(), from: o, coming: new Map(), chimney, lights: lightsIn(o)}
+    return {yard: false, foot: [mid.x, mid.z, size.x, size.z], pieces: out, high, stages: new Map(), from: o, coming: new Map(), chimney, lights: litBy(o)}
 }
 
 /** pieces of one material as one geometry */
