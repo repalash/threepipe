@@ -28,7 +28,7 @@ export const subjects = [
         id: 'watch',
         file: 'meridian',
         title: 'Meridian 03',
-        credit: 'Photo Studio',
+        credit: 'threepipe',
         angle: 24,
         elevation: 16,
         lens: 100,

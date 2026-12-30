@@ -1,3 +1,4 @@
+import {APP_NAME} from '../name.js'
 import {rigs} from '../recipes.js'
 import {cleanName, parseSetup, readLighting} from '../setup.js'
 
@@ -38,8 +39,8 @@ export function writeProject(state: StudioState, model: ModelRef, name: string):
  * error, never passed on. `motion` is checked when Motion Studio opens it, against the model.
  */
 export function readProject(data: any): Project {
-    if (data?.format !== 'threepipe-photo-studio') throw new Error('This is not a Photo Studio project.')
-    if (data.version !== 1) throw new Error('This project was made with a newer Photo Studio. Reload the page to update.')
+    if (data?.format !== 'threepipe-photo-studio') throw new Error('This is not a project of ' + APP_NAME + '.')
+    if (data.version !== 1) throw new Error('This project was made with a newer version. Reload the page to update.')
     const c = data.current
     const parsed = parseSetup({longAxisMeters: data.size, camera: c?.c, rig: c?.lighting, rotationRadians: c?.rot, finish: c?.variant, shots: data.shots}, rigs) as any
     const {shots, ...current} = parsed

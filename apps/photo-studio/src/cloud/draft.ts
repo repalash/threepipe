@@ -75,7 +75,7 @@ export async function keepDraft(draft: Draft, last?: number): Promise<boolean | 
         })
         return taken ? 'taken' : true
     } catch (e) {
-        console.warn('Photo Studio: the project is not kept on this device', e)
+        console.warn('studio: the project is not kept on this device', e)
         return false
     }
 }
@@ -85,7 +85,7 @@ export async function keepFiles(id: string, files: ModelFiles): Promise<boolean>
         await run(['files'], 'readwrite', tx => tx.objectStore('files').put(files, id))
         return true
     } catch (e) {
-        console.warn('Photo Studio: the model is not kept on this device', e)
+        console.warn('studio: the model is not kept on this device', e)
         return false
     }
 }

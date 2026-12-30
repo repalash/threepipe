@@ -839,7 +839,7 @@ dialog p {
     height: 25px;
     stroke-width: 2.6;
 }
-/* Photo Studio · graphite */
+/* graphite */
 body {
     --edge: #2c2c2e;
     --orange: #ff7a08;
@@ -1462,11 +1462,6 @@ dialog.output[open] {
     height: 55px;
     border-bottom: 1px solid var(--edge);
     padding: 0 20px;
-}
-.output #dialogTitle:before {
-    content: 'Photo Studio   /   ';
-    color: #a3a3aa;
-    font-weight: 420;
 }
 .output #dialogBody {
     grid-template-columns: minmax(0, 1fr) min(36vw, 460px);
@@ -3177,4 +3172,28 @@ body {
     #views #shot .bar #highlight span {
         display: none;
     }
+}
+
+/* the badge that says it is a beta, and asks what people think */
+.beta,
+.desk header .brand .beta {
+    height: auto;
+    width: auto;
+    min-height: 0;
+    min-width: 0;
+    margin: 0 2px 0 6px;
+    padding: 2px 7px;
+    border: 1px solid #ff892e80;
+    border-radius: 99px;
+    background: #ff892e1f;
+    color: #ffae67;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.35;
+    letter-spacing: 0.02em;
+    vertical-align: middle;
+}
+button.beta:hover {
+    background: #ff892e40;
+    color: #ffd3a8;
 }

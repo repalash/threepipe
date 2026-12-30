@@ -7,6 +7,7 @@ import {askName, el, iconButton, openDialog, spacer} from './dom'
 import type {Draft} from './draft'
 import {messageOf, StudioDrive} from './drive'
 import {writePreset} from './project'
+import {loadFeedback, openFeedback} from './feedback'
 import {type Doc, Projects} from './projects'
 import {type Provider, signIn} from './session'
 import type {Studio} from './studio'
@@ -158,6 +159,13 @@ export function connect(studio: Studio) {
         if (!e.repeat && ready) save()
     }, true)
 
+    // the Beta badge, in every layout
+    document.addEventListener('click', e => {
+        if (!(e.target as Element).closest('button.beta')) return
+        openFeedback(() => ({model: studio.subject().id.startsWith('local-') ? 'own file' : studio.subject().id, lighting: studio.lighting().title, layout: document.body.className}), () => studio.picture(1024))
+            .catch(err => studio.toast(messageOf(err)))
+    })
+
     return {
         savePreset, deletePreset, hasPresets,
         browse: (kind: CatalogKind) => browseCatalog(studio, kind),
@@ -194,6 +202,7 @@ export function connect(studio: Studio) {
         /** The studio is on screen. */
         start() {
             ready = true
+            loadFeedback().catch(e => console.warn('studio: no feedback dialog', e))
             projects.start()
             paint()
             if (!signedIn()) return
