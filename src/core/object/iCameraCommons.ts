@@ -1,5 +1,5 @@
 import {iObjectCommons} from './iObjectCommons'
-import {Camera, IUniform, Matrix4, Object3D, Vector3} from 'three'
+import {Camera, IUniform, Matrix4, Object3D, Quaternion, Vector3} from 'three'
 import type {ICamera, ICameraEventMap, ICameraSetDirtyOptions} from '../ICamera'
 import {CameraView, ICameraView} from '../camera/CameraView'
 import {Box3B} from '../../three/math/Box3B'
@@ -24,6 +24,9 @@ function targetWasSet(camera: ICamera, fromControls: boolean) {
     return !fromControls
 }
 
+/** The rotation of a camera after its last {@link iCameraCommons.setDirty}, to know when the app turned it itself since */
+const lastRotation = new WeakMap<ICamera, Quaternion>()
+
 export const iCameraCommons = {
     setDirty: function(this: ICamera, options?: ICameraSetDirtyOptions): void {
         if (!this._positionWorld) return // not initialized yet
@@ -42,13 +45,17 @@ export const iCameraCommons = {
 
         if (isStr) options = undefined
 
-        this.getWorldPosition(this._positionWorld)
+        cameraPosition.copy(this._positionWorld)
+        const moved = !this.getWorldPosition(this._positionWorld).equals(cameraPosition) && changeKey !== 'controls'
         // console.log('target', target, this._controls, this._camera)
         // noinspection PointlessBooleanExpressionJS
         const targetSet = targetWasSet(this, changeKey === 'controls')
         if (this.controls?.target && cameraControlsActive(this) && this.target !== this.controls.target) {
             this.controls.target.copy(this.target)
-            // this.controls.update() // this should be done automatically postFrame
+            // the viewer updates the controls after the frame, which turns the camera to the target. Moved from outside it has to
+            // face the target already, or this frame is drawn with the new position and the old direction. Not when the app
+            // turned it too (lookAt something else, a pose): that is what it wants to see in this frame.
+            if ((moved || targetSet) && this.canUserInteract && lastRotation.get(this)?.equals(this.quaternion)) this.lookAt(this.target)
         }
         // controls without a target (first person, pointer lock, device orientation) turn the camera themselves: while the
         // user can use them, looking at the target would undo each turn
@@ -58,6 +65,9 @@ export const iCameraCommons = {
         // controls that are not in use (disabled) take a target set meanwhile too, else they turn the camera back to the
         // old one when they start (enabled, or autoRotate). A target set on the controls themselves stays.
         if (targetSet && this.controls?.target && !cameraControlsActive(this) && this.target !== this.controls.target) this.controls.target.copy(this.target)
+        const rotation = lastRotation.get(this)
+        if (rotation) rotation.copy(this.quaternion)
+        else lastRotation.set(this, this.quaternion.clone())
         // set from outside (setView, fitObject, an animation, the app): the distance to the target that controls without a
         // target keep is the one now, also when the target itself is the same
         if (changeKey !== 'controls' && this.controls && !this.controls.target && targetAhead.has(this)) iCameraCommons.rememberTargetDistance.call(this)
@@ -266,6 +276,7 @@ export const iCameraCommons = {
             worldToLocalQuaternion(parent, this.quaternion)
         }
         this.zoom = view.zoom
+        lastRotation.delete(this) // set here, also when it is the same: setDirty leaves it
         this.setDirty()
     },
 
