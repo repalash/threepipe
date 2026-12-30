@@ -81,7 +81,7 @@ async function init() {
         // the pieces that are no box, by the engine's own shapes (a gable's triangle, a round column)
         const {meshes} = now
         const plain = grammar.buildObject(tp, model, grammar.grammarRegistry({meshes} as any, tp, new Map()).registry as any, {instancing: false}), shapes = new Map<Node, BufferGeometry>()
-        for (const o of plain.children as Mesh[]) {
+        for (const o of plain.children as unknown as Mesh[]) {
             const i = (o.userData as {terminals: number[]}).terminals[0], t = model.terminals[i]
             if (t.face_profile !== 'Rectangle' || meshes?.[t.mesh_id] === 'round') shapes.set(tree.leaves[i], o.geometry)
         }
