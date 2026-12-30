@@ -463,6 +463,32 @@ W=""; for r in "http://localhost:8141/" "http://localhost:8141/other.html" "http
 done
 W="$W $(code -H "Cookie: tp_cloud_auth=$OT" "$A/api/v1/connect?return=$(enc "http://localhost:8141/signed-in.html")") $(code -X POST -H "Cookie: tp_cloud_auth=$OT" -H "Origin: $A" --data-urlencode "return=http://localhost:8141/signed-in.html" "$A/api/v1/connect")"
 [ "$(echo $W | tr ' ' '\n' | sort -u)" = "400" ] && ok "connect: no other page of our own app's host gets its key, nor its page without a state, also after the app was connected" || bad "connect own app, other pages: $W"
+# prompt=none, for a hidden frame: never a page. And the sign-out of our own apps, which ends the session on the server
+none() { curl -s -o /dev/null -w '%{redirect_url}' "$@" | grep -oE 'tp_cloud_(error=[a-z_]+|key)' | tr '\n' ' '; }
+PU=p$RANDOM$RANDOM; PT=$(tok "$(newuser $PU)")
+[ "$(none "$OWN&prompt=none")" = "tp_cloud_error=login_required " ] && [ "$(none -H "Cookie: tp_cloud_auth=$OT" "$OWN&prompt=none")" = "tp_cloud_key " ] \
+  && [ "$(none -H "Cookie: tp_cloud_auth=$PT" "$OWN&prompt=none&access=drive")" = "tp_cloud_error=consent_required " ] && [ "$(none -H "Cookie: tp_cloud_auth=$PT" "$CON&prompt=none")" = "tp_cloud_error=consent_required " ] \
+  && ok "connect: prompt=none -> a key, or login_required, or consent_required, never a page" || bad "connect prompt=none"
+npx wrangler d1 execute threepipe-cloud --local --persist-to .local-persist --command "UPDATE users SET handle_set = NULL WHERE username = '$PU'" > /dev/null 2>&1
+[ "$(none -H "Cookie: tp_cloud_auth=$PT" "$OWN&prompt=none")" = "tp_cloud_error=login_required " ] && ok "connect: prompt=none gives nobody a random handle" || bad "connect prompt=none, handle pending"
+python3 -c "
+import base64,json,sys,time; c=sys.argv[1].split('.')[1]
+assert 29*86400 < json.loads(base64.urlsafe_b64decode(c+'='*(-len(c)%4)))['exp']-time.time() < 31*86400" "$OT" && ok "a session lasts 30 days" || bad "session length"
+OC="Cookie: tp_cloud_auth=$OT"
+[ "$(code -X POST -H "$OC" -H "Origin: https://files.threepipe.org" "$A/api/v1/sign-out")" = "403" ] && [ "$(code -X POST -H "$OC" "$A/api/v1/sign-out")" = "403" ] \
+  && [ "$(code -X POST -H "$OC" -H "Origin: http://localhost:8141" "$A/api/v1/access-links")" = "403" ] && [ "$(code -H "$OC" "$A/api/v1/drive")" = "200" ] && [ "$(code -H "$OC" "$A/api/v1/table/files/select")" = "200" ] \
+  && ok "sign-out: only from our own apps and the cloud, which can do nothing else with the session" || bad "sign-out origin"
+curl -s -D - -o /dev/null -X POST -H "$OC" -H "Origin: http://localhost:8141" "$A/api/v1/sign-out" | grep -qi "set-cookie: tp_cloud_auth=;.*max-age=0" \
+  && [ "$(code -H "$OC" "$A/api/v1/drive")" = "401" ] && [ "$(code -H "$OC" "$A/api/v1/table/files/select")" = "401" ] && [ "$(code -H "Authorization: Bearer $OT" "$A/api/v1/drive")" = "401" ] \
+  && [ "$(none -H "$OC" "$OWN&prompt=none")" = "tp_cloud_error=login_required " ] && ok "sign-out: the cookie goes, and its session works nowhere" || bad "sign-out"
+# the studio's host (STUDIO_HOST in .dev.vars): its files, and nothing of the API
+SH="Host: studio.localhost:8787"; S1=$(curl -s -D $TMP/st.h -H "$SH" "$A/?quick=1"); SJ=$(echo "$S1" | grep -oE 'assets/[A-Za-z0-9_.-]+\.js' | head -1)
+echo "$S1" | grep -q "Light Studio" && grep -qi "content-security-policy: frame-ancestors 'self'" $TMP/st.h && grep -qi "cache-control: private, no-cache" $TMP/st.h \
+  && [ "$(code -H "$SH" "$A/signed-in.html")" = "200" ] && curl -sI -H "$SH" "$A/$SJ" | grep -qi "max-age=31536000, immutable" \
+  && [ "$(code -H "$SH" -H "If-None-Match: $(grep -i '^etag:' $TMP/st.h | cut -d' ' -f2- | tr -d '\r')" "$A/")" = "304" ] && ok "studio: its page, its scripts for a year, a 304" || bad "studio host: $SJ $(head -c 300 $TMP/st.h)"
+[ "$(code -H "$SH" "$A/api/v1/health")" = "404" ] && [ "$(code -H "$SH" -H "$CK" "$A/api/v1/me")" = "404" ] && [ "$(code -H "$SH" "$A/drive")" = "404" ] && [ "$(code -H "$SH" "$A/../manifest.json" --path-as-is)" = "404" ] \
+  && [ "$(code -X POST -H "$SH" "$A/api/v1/sign-out")" = "405" ] && [ "$(code "$A/catalog/lib/studio/index.html")" = "404" ] && [ "$(code "$A/signed-in.html")" = "404" ] \
+  && ok "studio: no API on its host, and not its pages on the cloud's" || bad "studio host, others"
 HA="Authorization: Bearer $AK"
 [ "$(code -X PUT -H "$HA" --data-binary @$TMP/a.txt "$A/api/v1/drive/files?name=save.txt")" = "201" ] && ok "app key saves in its folder" || bad "app key write"
 [ "$(code -X PUT -H "$HA" --data-binary @$TMP/a.txt "$A/api/v1/drive/files?name=x.txt&folder=")" = "403" ] && [ "$(code -H "$HA" "$A/api/v1/drive/items/$NL")" = "403" ] && ok "app key: the rest of the drive -> 403" || bad "app key outside folder"

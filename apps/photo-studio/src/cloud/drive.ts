@@ -26,10 +26,11 @@ export class StudioDrive {
     /** Whose they are. */
     private _foldersOf?: string
 
-    signOut() {
-        this.auth.signOut()
+    async signOut() {
         this._folders = undefined
         this.usage = undefined
+        if (self.origin === 'null') this.auth.signOut()
+        else await this.auth.signOutEverywhere()
     }
 
     private async _readFolders() {

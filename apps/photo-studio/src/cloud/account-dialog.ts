@@ -133,12 +133,12 @@ export class AccountDialog {
     }
 
     private _footer() {
-        const {drive, keepAll, signedOut} = this._o
+        const {studio, drive, keepAll, signedOut} = this._o
         const auto = el('input', {type: 'checkbox', checked: keepAll.get(), onchange: () => keepAll.set(auto.checked)})
         return el('div', {className: 'cloudFoot cloudRow'}, el('span', {}, drive.auth.email), el('small', {id: 'cloudUsage'}),
             el('label', {}, auto, 'Keep the models I open and what I export'), spacer(),
             iconButton('log-out', 'Sign out', () => {
-                drive.signOut()
+                drive.signOut().catch(() => studio.toast('Signed out here only: threepipe cloud did not answer.'))
                 signedOut()
                 this.show()
             }, 'Sign out'))

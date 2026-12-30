@@ -9,7 +9,7 @@ import {messageOf, StudioDrive} from './drive'
 import {writePreset} from './project'
 import {loadFeedback, openFeedback} from './feedback'
 import {type Doc, Projects} from './projects'
-import {type Provider, signIn} from './session'
+import {follow, type Provider, signIn} from './session'
 import type {Studio} from './studio'
 
 /** Whether opened models and exports go to the account by themselves: the person's choice, on this device. */
@@ -24,10 +24,7 @@ export function connect(studio: Studio) {
     const drive = new StudioDrive(), signedIn = () => drive.auth.signedIn
     const projects = new Projects(studio, drive, {changed: paint, conflict: conflictDialog, keepAll: keepAll.get})
     const dialog = new AccountDialog({studio, projects, drive, save, signIn: signInThen, signedOut, keepAll})
-    drive.auth.onChange = () => { // in another tab
-        if (signedIn()) welcome()
-        else signedOut()
-    }
+    drive.auth.onChange = accountChanged // in another tab
     let ready = false, resumed: Draft | null = null
 
     // ---- sign in ----
@@ -44,6 +41,19 @@ export function connect(studio: Studio) {
             return ''
         }
         return result === 'denied' ? 'You were not signed in.' : ''
+    }
+
+    function accountChanged() {
+        if (signedIn()) welcome()
+        else signedOut()
+    }
+
+    /** Asks threepipe cloud who is signed in, when the studio opens and when the person comes back to it, once a minute at most. */
+    let asked = -Infinity
+    async function look() {
+        if (document.hidden || performance.now() - asked < 60000) return
+        asked = performance.now()
+        if (await follow()) accountChanged()
     }
 
     function signedOut() {
@@ -205,6 +215,8 @@ export function connect(studio: Studio) {
             loadFeedback().catch(e => console.warn('studio: no feedback dialog', e))
             projects.start()
             paint()
+            void look()
+            document.addEventListener('visibilitychange', look)
             if (!signedIn()) return
             welcome(resumed?.then)
             if (resumed?.then && projects.doc && !projects.doc.pristine) void projects.keep(projects.doc) // without `then`: it is done once

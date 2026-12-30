@@ -67,8 +67,9 @@ export class CloudAuth {
         this._read()
         if (_options.remember && typeof addEventListener === 'function') addEventListener('storage', e => {
             if (e.key !== STORAGE_KEY && e.key !== null) return // null: all of it was cleared
+            const was = this.email
             this._read()
-            this.onChange?.()
+            if (this.email !== was) this.onChange?.() // not for a new key of the same account
         })
     }
 
@@ -123,9 +124,9 @@ export class CloudAuth {
         location.assign(this._connectUrl(ret, o, state))
     }
 
-    private _connectUrl(ret: string, o: SignInOptions, state?: string) {
+    private _connectUrl(ret: string, o: Omit<SignInOptions, 'prompt'> & {prompt?: boolean | 'none'}, state?: string) {
         const q = new URLSearchParams({
-            return: ret, ...o.access === 'drive' ? {access: 'drive'} : {}, ...o.prompt ? {prompt: 'consent'} : {},
+            return: ret, ...o.access === 'drive' ? {access: 'drive'} : {}, ...o.prompt ? {prompt: o.prompt === true ? 'consent' : o.prompt} : {},
             ...o.provider ? {provider: o.provider} : {}, ...state ? {state} : {},
         })
         return `${this._endpoint().replace(/\/+$/, '')}/api/v1/connect?${q}`
@@ -159,7 +160,32 @@ export class CloudAuth {
     }
     private _popup?: BroadcastChannel
 
-    /** For the page `signInPopup()` comes back to: hands the answer in its URL to the app's page, and closes the window. */
+    /**
+     * Follows threepipe cloud, where one sign-in counts for every app: signs in here when the person is signed in there, and
+     * out when they are not. Nothing is shown: a hidden frame asks. `returnUrl` as for {@link signInPopup}. Call it when the app
+     * opens or is looked at again. Resolves with whether the account changed; without an answer all stays as it is.
+     */
+    async follow(o: Omit<SignInOptions, 'prompt' | 'provider'> & {returnUrl: string}): Promise<boolean> {
+        const state = randomState(), key = this.key, account = this.email
+        const channel = new BroadcastChannel(POPUP_CHANNEL), frame = document.createElement('iframe')
+        const answer = await new Promise<URLSearchParams | null>(resolve => {
+            setTimeout(resolve, 15000, null)
+            channel.onmessage = e => {
+                const p = new URLSearchParams(String(e.data))
+                if (p.get('tp_cloud_state') === state) resolve(p)
+            }
+            frame.hidden = true
+            frame.src = this._connectUrl(o.returnUrl, {access: o.access, prompt: 'none'}, state)
+            document.body.append(frame)
+        })
+        channel.close()
+        frame.remove()
+        if (!answer || this.key !== key) return false // the person signed in or out meanwhile
+        if (this._take(answer) === 'denied') this.signOut()
+        return this.email !== account
+    }
+
+    /** For the page `signInPopup()` and `follow()` come back to: hands the answer in its URL to the app's page, and closes the window. */
     static finishPopup(): void {
         const channel = new BroadcastChannel(POPUP_CHANNEL)
         channel.postMessage(location.hash.slice(1))
@@ -171,6 +197,15 @@ export class CloudAuth {
     signOut(): void {
         this._s = null
         try { this._storage().removeItem(STORAGE_KEY) } catch { /* no storage */ }
+    }
+
+    /**
+     * Signs out here and of threepipe cloud, so {@link follow} signs every other app out too. For threepipe's own apps: the cloud
+     * takes it from no other. Rejects when the cloud cannot be reached.
+     */
+    async signOutEverywhere(): Promise<void> {
+        this.signOut()
+        await fetch(this._endpoint().replace(/\/+$/, '') + '/api/v1/sign-out', {method: 'POST', mode: 'no-cors', credentials: 'include'})
     }
 
     /**

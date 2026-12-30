@@ -1,6 +1,5 @@
 dist
 node_modules
-.wrangler
 dist-e2e
 dist-presets
 dist-preview

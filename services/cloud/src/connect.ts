@@ -4,7 +4,7 @@ import type {CloudEnv} from './env'
 import {apiOrigin, BUCKET, filesOrigin, prefixRange, randomCode, sha256Hex} from './env'
 import {APP_KEY_SECONDS, OWN_APP_KEY_SECONDS} from './limits'
 import {cardPage, esc, ICONS} from './page'
-import {CloudUser, mintKey, requireUser, touchLink} from './auth'
+import {CloudUser, mintKey, ownPages, requireUser, touchLink} from './auth'
 import {giveHandle, HandlePending} from './handle'
 import {appFolder, appLabel, AppOwner, grantFolder} from './appFolders'
 
@@ -14,10 +14,13 @@ import {appFolder, appLabel, AppOwner, grantFolder} from './appFolders'
  * No app registration: the app is identified by where it is served from, `s/<slug>`, `b/<repo>/<ref>`, `p/<name>`,
  * `d/<handle>/<app>` (owned by whoever uploaded there), `<name>.threepipe.org`, `localhost:<port>` or `<name>.localhost:<port>`.
  *
- *   GET  /api/v1/connect?return=<app page url>[&access=drive][&prompt=consent][&state=<random>][&provider=github|google]
+ *   GET  /api/v1/connect?return=<app page url>[&access=drive][&prompt=consent|none][&state=<random>][&provider=github|google]
  *        signed out → sign-in page; approved before → redirect back with a key; else → consent page
  *        with `provider` (the app has its own sign-in buttons) → straight to GitHub or Google, then the same
+ *        with `prompt=none` → never a page: back with a key, or with `tp_cloud_error=login_required` or `consent_required`. For a
+ *        hidden frame, in which an app asks whether the person is signed in here (plugins/cloud CloudAuth.follow)
  *   POST /api/v1/connect (the consent form)  → 303 to `<return>#tp_cloud_key=<key>&tp_cloud_user=<handle>&tp_cloud_folder=<folder>&tp_cloud_api=<api origin>[&tp_cloud_state=<state>]`
+ *   POST /api/v1/sign-out (an own app, or this origin) → the person's session here ends, and with it that of every own app
  *
  * `state` comes back as it was sent: the app keeps it before it leaves and takes only a key that brings it back, so a
  * link with someone else's key in the fragment does not sign it in (plugins/cloud CloudAuth).
@@ -35,13 +38,16 @@ export function connectRoutes(app: Hono<CloudEnv>) {
     app.get('/api/v1/connect', async(c) => {
         const target = appTarget(c, c.req.query('return'), c.req.query('access'), c.req.query('state'))
         const own = isOwnApp(c, target)
+        const silent = c.req.query('prompt') === 'none'
         const provider = c.req.query('provider')
         if (provider) return c.redirect(providerUrl(c, provider))
         let user: CloudUser
         try {
             user = await requireUser(c)
         } catch (e) {
-            if (e instanceof HTTPException && e.status === 401) return cardPage(c, signInPage(c, target), {wide: true})
+            const signedOut = e instanceof HTTPException && e.status === 401
+            if (silent && (signedOut || e instanceof HandlePending)) return c.redirect(errorUrl(target, 'login_required'))
+            if (signedOut) return cardPage(c, signInPage(c, target), {wide: true})
             if (!(e instanceof HandlePending)) throw e
             // a new Google account picks its handle first (src/handle.ts), then comes back here
             if (!own) return c.redirect(`/account?next=${encodeURIComponent(new URL(c.req.url).pathname + new URL(c.req.url).search)}`)
@@ -54,6 +60,7 @@ export function connectRoutes(app: Hono<CloudEnv>) {
             const grant = await findGrant(c, user, target, owner) ?? (own ? await makeGrant(c, user, target, owner) : undefined)
             if (grant) return redirectWithKey(c, target, user, grant.id, await grantFolder(c, user.id, grant.id))
         }
+        if (silent) return c.redirect(errorUrl(target, 'consent_required'))
         return cardPage(c, consentPage(target, user, owner), {wide: true})
     })
 
@@ -67,6 +74,10 @@ export function connectRoutes(app: Hono<CloudEnv>) {
         const grant = await findGrant(c, user, target, owner) ?? await makeGrant(c, user, target, owner)
         return redirectWithKey(c, target, user, grant.id, await grantFolder(c, user.id, grant.id), 303)
     })
+
+    // teenybase's own sign-out, which takes a request of this origin only; guardRequest (src/auth.ts) checked who asks
+    app.post('/api/v1/sign-out', c => app.fetch(new Request(new URL('/api/v1/table/users/auth/logout', c.req.url), {
+        method: 'POST', headers: {origin: apiOrigin(c), cookie: c.req.header('cookie') ?? ''}}), c.env, c.executionCtx))
 }
 
 interface AppTarget {
@@ -159,9 +170,6 @@ async function makeGrant(c: Context<CloudEnv>, user: CloudUser, t: AppTarget, ow
     return grant
 }
 
-/** The page of each of our own apps that takes its key (OWN_APPS). */
-const ownPages = (c: Context<CloudEnv>) => (c.env.OWN_APPS || '').split(',').filter(p => p).map(p => new URL(p))
-
 /** Whether the app is one of ours: the key goes to its page, exactly. Never a page on the files host, which anyone can upload. */
 const isOwnApp = (c: Context<CloudEnv>, t: AppTarget) => !t.scope && t.access === 'app' && ownPages(c).some(p => p.href === t.returnUrl)
 
@@ -184,8 +192,8 @@ async function redirectWithKey(c: Context<CloudEnv>, t: AppTarget, user: CloudUs
     return c.redirect(`${t.returnUrl}#${hash}`, status)
 }
 
-/** Back to the app with `tp_cloud_error=denied` (and its state) */
-const denyUrl = (t: AppTarget) => t.returnUrl + '#' + new URLSearchParams({tp_cloud_error: 'denied', ...t.state ? {tp_cloud_state: t.state} : {}})
+/** Back to the app without a key (and with its state) */
+const errorUrl = (t: AppTarget, error: 'denied' | 'login_required' | 'consent_required') => t.returnUrl + '#' + new URLSearchParams({tp_cloud_error: error, ...t.state ? {tp_cloud_state: t.state} : {}})
 
 function signInPage(c: Context<CloudEnv>, t: AppTarget) {
     const github = providerUrl(c, 'github')
@@ -194,7 +202,7 @@ function signInPage(c: Context<CloudEnv>, t: AppTarget) {
     return `<h1>Sign in to continue</h1>
 <p><code>${esc(t.app)}</code> wants to use your threepipe cloud drive. Sign in first.</p>
 <div class="stack"><a class="btn dark lg" href="${esc(github)}">${ICONS.github}Continue with GitHub</a>${google}${dev}
-<a class="btn ghost lg" href="${esc(denyUrl(t))}">Cancel</a></div>`
+<a class="btn ghost lg" href="${esc(errorUrl(t, 'denied'))}">Cancel</a></div>`
 }
 
 function consentPage(t: AppTarget, user: CloudUser, owner: AppOwner) {
@@ -208,6 +216,6 @@ function consentPage(t: AppTarget, user: CloudUser, owner: AppOwner) {
 <div class="scope${t.access === 'drive' ? ' all' : ''}">${ICONS.folder}<span>${what}</span></div>
 <p>It cannot use anything else in your account. Remove access any time in <a href="/account">Apps &amp; keys</a>.</p>
 <form method="post" action="/api/v1/connect"><input type="hidden" name="return" value="${esc(t.returnUrl)}"><input type="hidden" name="access" value="${t.access}">${t.state ? `<input type="hidden" name="state" value="${esc(t.state)}">` : ''}
-<div class="row"><a class="btn lg" href="${esc(denyUrl(t))}">Cancel</a><button type="submit" class="primary lg">Allow</button></div></form>
+<div class="row"><a class="btn lg" href="${esc(errorUrl(t, 'denied'))}">Cancel</a><button type="submit" class="primary lg">Allow</button></div></form>
 <p class="foot">Signed in as @${esc(user.username)}</p>`
 }
