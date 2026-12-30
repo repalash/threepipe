@@ -21,8 +21,8 @@ the files you save. We show no ads and do not sell your data.
 
 - **Light Studio** keeps your project and the models you open in your browser, on your device. We do not get them.
 - **The asset catalog** counts how its assets are used: which one was opened, from which country, and signed in or not. A visitor is
-  a code made from the day and the IP address, not the address itself, and is a new one the next day. Browsers
-  that send Global Privacy Control are not counted. These records are kept for three months, and then only totals.
+  a code made from the day and the IP address, not the address itself, and is a new one the next day. A page
+  elsewhere that loads an asset by our link is counted too, with the name of its site. Browsers that send Global Privacy Control are not counted. These records are kept for three months, and then only totals.
 - **Votes** in the catalog are stored with such a code too, to count each person once. Signed in, they are stored with your account.
 
 ## With an account

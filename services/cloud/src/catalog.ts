@@ -5,7 +5,7 @@ import {assertScope, isStaff, requireUser} from './auth'
 import {CATALOG_TAG, purgeCache, RANK_TAG, sentCredentials} from './cache'
 import {CATALOG_BROWSER_CACHE, CATALOG_EDGE_CACHE} from './limits'
 import {featuredKeys} from './featured'
-import {callerOf, linkSite} from './catalogStats'
+import {callerOf, linkSite, optedOut} from './catalogStats'
 import {LIKED_SQL} from './likes'
 import {
     ADMIN_STATUSES, authorsProblem, GENERATOR_FOLDERS, generatorProblem, resourceProblem, CATALOG_KINDS, CATALOG_RELATIONS, CATALOG_STATUSES, FACET_VOCABULARY, FileWant, FORMAT, httpUrl,
@@ -430,7 +430,7 @@ export function catalogRoutes(app: Hono<CloudEnv>) {
                 'cache-control': `max-age=${'url' in pick ? LINK_TTL : LINK_MISS_TTL}`, 'cache-tag': CATALOG_TAG}})) ?? Promise.resolve())
         }
         const result = 'url' in pick ? 'ok' : pick.miss === 'asset' ? 'no-asset' : 'no-file'
-        if (!('url' in pick && pick.sibling)) c.env.ASSET_HITS?.writeDataPoint({indexes: [key.slice(0, 96)],
+        if (!('url' in pick && pick.sibling) && !optedOut(c.req.raw.headers)) c.env.ASSET_HITS?.writeDataPoint({indexes: [key.slice(0, 96)],
             blobs: [key, want.format, want.res, want.lod, String((c.req.raw as any).cf?.country ?? ''), want.variant, want.version, result,
                 linkSite(c.req.raw.headers), callerOf(c.req.header('user-agent'))], doubles: [1]})
         if ('url' in pick) return c.body(null, 302, {location: pick.url, 'cache-control': `public, max-age=${LINK_TTL}`, 'cloudflare-cdn-cache-control': 'no-store', 'access-control-allow-origin': '*'})
