@@ -9,7 +9,7 @@ import {faceWidgets} from './widgets.js'
 
 // People who do not exist, from numbers. The head, how heads differ and expressions: GNM by Google (Apache 2.0,
 // https://github.com/google/gnm). Folds and skin: "nobody" by Ediz Ege Mercan (MIT, https://github.com/EddizEge/nobody)
-const MODEL = 'https://files.threepipe.org/a/7aabcd39bb8a8c67/'
+const MODEL = 'https://files.threepipe.org/a/069be6c77df58293/'
 
 const viewer = new ThreeViewer({
     canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
@@ -29,6 +29,30 @@ const LABELS: Record<string, string> = {
 }
 
 const LINES: Record<typeof FACE_LINES[number], string> = {forehead: 'Forehead', frown: 'Between the brows', crowsFeet: 'Beside the eyes', eyeBags: 'Under the eyes', smileFolds: 'Nose to mouth', mouthCorners: 'Below the mouth', neck: 'Neck', hollows: 'Hollow cheeks'}
+
+/** Pictures of this device have a URL that only this page knows. A file has them inside, and is a whole person */
+const inOne = async(r: any) => {
+    const inside = async(url?: string) => {
+        if (!url?.startsWith('blob:')) return url ?? ''
+        const blob = await (await fetch(url)).blob()
+        return new Promise<string>((done, failed) => {
+            const reader = new FileReader()
+            reader.onload = () => done(reader.result as string)
+            reader.onerror = () => failed(reader.error)
+            reader.readAsDataURL(blob)
+        })
+    }
+    return {...r, skin: {...r.skin, picture: await inside(r.skin?.picture)}, beard: {...r.beard, mask: await inside(r.beard?.mask)}}
+}
+/** The other way: short URLs, as each step of undo has a copy of the recipe */
+const apart = (r: any) => {
+    const short = (url?: string) => {
+        const [, type, data] = url?.match(/^data:(image\/[\w+.-]+);base64,(.*)$/s) ?? []
+        return data ? URL.createObjectURL(new Blob([Uint8Array.from(atob(data), c => c.charCodeAt(0))], {type})) : linked(url)
+    }
+    return {...r, skin: {...r.skin, picture: short(r.skin?.picture)}, beard: {...r.beard, mask: short(r.beard?.mask)}}
+}
+const linked = (url?: string) => url?.startsWith('https://') ? url : ''
 
 async function init() {
     const lens = viewer.getPlugin(PortraitCameraPlugin)!, target = new Vector3()
@@ -58,13 +82,13 @@ async function init() {
     const link = new URLSearchParams(location.hash.slice(1)), seed = Number(new URLSearchParams(location.search).get('seed') ?? 0)
     // someone of an age that the model has, so that only one set of skin maps loads first
     const someone = () => seed ? randomFace(seed) : randomFace(204, {age: 58})
-    const recipe = someone() as Full, view = {ancestry: ['Middle Eastern', 'Asian', 'European', 'African'], parent: 0.5, turn: 0, nod: 0, smile: 0, pucker: 0, frown: 0, blink: 0}
+    const recipe = someone() as Full, view = {ancestry: ['Middle Eastern', 'Asian', 'European', 'African'], parent: 0.5, turn: 0, nod: 0, smile: 0, pucker: 0, frown: 0, blink: 0, grin: 0, open: 0}
     const zero = Object.fromEntries(model.sliders.map(s => [s, 0])) as Full['shape']
     // what a recipe does not say
     const plain: FaceRecipe = {
         seed: 0, feminine: 0.5, ancestry: [1, 1, 1, 1], variety: 1, neck: 0.6, age: 30, shape: {}, eyes: {color: 'brown', pupil: 1.7, open: 1, veins: 1, yellow: 0.15, lashes: {amount: 1, length: 1, curl: 0.1}},
-        skin: {melanin: 0, blood: 0.2, unevenness: 0.5, freckles: 0, moles: 4, spots: 0, blemishes: 0, clear: 0.3, lips: 0.2, shaved: 0, oil: 0.5, wrinkles: 1, poreSize: 1, seed: 0, shine: 1, pores: 1.9, scatter: 1},
-        hair: {amount: 1, length: 12, sides: 12, curls: 0.1, color: 'brown', grey: 0, comb: 'none', volume: 0.5, line: 0, temples: 0, crown: 0}, brows: {amount: 1, width: 1, length: 8}, beard: {amount: 0, length: 3, style: 'full'}, fuzz: 1,
+        skin: {melanin: 0, blood: 0.2, unevenness: 0.5, freckles: 0, moles: 4, spots: 0, blemishes: 0, clear: 0.3, lips: 0.2, shaved: 0, oil: 0.5, wrinkles: 1, poreSize: 1, seed: 0, shine: 1, pores: 1.9, scatter: 1, picture: '', pictureAmount: 1, pictureRelief: 1},
+        hair: {amount: 1, length: 12, sides: 12, curls: 0.1, color: 'brown', grey: 0, comb: 'none', volume: 0.5, line: 0, temples: 0, crown: 0}, brows: {amount: 1, width: 1, length: 8}, beard: {amount: 0, length: 3, style: 'full', moustache: 1, chin: 1, sides: 1, curls: 0.1, width: 1, mask: ''}, fuzz: 1,
         lines: Object.fromEntries(FACE_LINES.map(k => [k, 1])),
     }
     const plainObject = (v: any) => !!v && typeof v === 'object' && !Array.isArray(v)
@@ -89,7 +113,7 @@ async function init() {
     viewer.scene.addObject(face.object)
     progress()
     const pose = () => {
-        face.setExpression({smile: view.smile, pucker: view.pucker, frown: view.frown, blink: view.blink})
+        face.setExpression({smile: view.smile, pucker: view.pucker, frown: view.frown, blink: view.blink, grin: view.grin, open: view.open})
         face.turn(view.turn - 7, view.nod + 5)
         look()
         viewer.setDirty()
@@ -212,11 +236,12 @@ async function init() {
                 slider(recipe.hair, 'amount', 'Amount', 0, 1, later), slider(recipe.hair, 'length', 'Length (mm)', 2, 320, later, 1), slider(recipe.hair, 'sides', 'Length at the sides', 2, 320, later, 1), slider(recipe.hair, 'curls', 'Curls', 0, 1, later), slider(recipe.hair, 'volume', 'Volume', 0, 1, later), slider(recipe.hair, 'line', 'Hairline', 0, 1, later), slider(recipe.hair, 'temples', 'Temples', 0, 1, later), slider(recipe.hair, 'crown', 'Bald spot', 0, 1, later),
                 choice(recipe.hair, 'color', 'Hair colour', Object.keys(HAIR_COLORS)), slider(recipe.hair, 'grey', 'White hair', 0, 1, later), choice(recipe.hair, 'comb', 'Combed', ['none', 'back', 'forward', 'left', 'right', 'parted']),
                 slider(recipe.brows, 'amount', 'Brows', 0, 3, later), slider(recipe.brows, 'width', 'Brow width', 0.4, 2, later), slider(recipe.beard, 'amount', 'Beard', 0, 1, later), slider(recipe.beard, 'length', 'Beard length', 1, 30, later, 1), choice(recipe.beard, 'style', 'Beard style', ['full', 'goatee', 'curtain']),
+                slider(recipe.beard, 'moustache', 'Moustache', 0, 2, later), slider(recipe.beard, 'chin', 'Chin', 0, 2, later), slider(recipe.beard, 'sides', 'Sides', 0, 2, later), slider(recipe.beard, 'curls', 'Beard curls', 0, 1, later), slider(recipe.beard, 'width', 'Width of its hairs', 0.5, 2, later),
             ]},
             {type: 'folder', label: 'Eyes', children: [choice(recipe.eyes, 'color', 'Eye colour', Object.keys(IRIS_COLORS)), slider(recipe.eyes, 'pupil', 'Pupil', 0.9, 4, later), slider(recipe.eyes, 'open', 'Open', 0, 2.5, later),
                 slider(recipe.eyes, 'veins', 'Veins', 0, 3, later), slider(recipe.eyes, 'yellow', 'Yellow', 0, 1, later), slider(recipe.eyes.lashes, 'amount', 'Lashes', 0, 3, later), slider(recipe.eyes.lashes, 'length', 'Lash length', 0.4, 1.8, later), slider(recipe.eyes.lashes, 'curl', 'Lash curl', 0, 1, later)]},
             {type: 'folder', label: 'Expression', children: [
-                slider(view, 'smile', 'Smile', 0, 1, pose), slider(view, 'pucker', 'Kiss', 0, 1, pose), slider(view, 'frown', 'Frown', 0, 1, pose), slider(view, 'blink', 'Close eyes', 0, 1, pose), slider(view, 'turn', 'Turn', -35, 35, pose), slider(view, 'nod', 'Nod', -20, 20, pose),
+                slider(view, 'smile', 'Smile', 0, 1, pose), slider(view, 'grin', 'Show teeth', 0, 1, pose), slider(view, 'open', 'Open mouth', 0, 1, pose), slider(view, 'pucker', 'Kiss', 0, 1, pose), slider(view, 'frown', 'Frown', 0, 1, pose), slider(view, 'blink', 'Close eyes', 0, 1, pose), slider(view, 'turn', 'Turn', -35, 35, pose), slider(view, 'nod', 'Nod', -20, 20, pose),
             ]},
             {type: 'folder', label: 'Mix two people', children: [
                 button('Keep as first', () => { saved.first = face.modes }), button('Keep as second', () => { saved.second = face.modes }),
@@ -230,10 +255,11 @@ async function init() {
             studio.lightUi, studio.cameraUi,
             {type: 'folder', label: 'Save', children: [
                 button('Copy link', async() => {
-                    location.hash = 'face=' + btoa(JSON.stringify(recipe))
+                    // a picture from this device cannot be in a link: the file of a recipe has it
+                    location.hash = 'face=' + btoa(JSON.stringify({...recipe, skin: {...recipe.skin, picture: linked(recipe.skin.picture)}, beard: {...recipe.beard, mask: linked(recipe.beard.mask)}}))
                     await navigator.clipboard?.writeText(location.href)
                 }),
-                button('Save recipe (JSON)', () => save(new Blob([JSON.stringify(recipe, null, 2)], {type: 'application/json'}), 'face.json')),
+                button('Save recipe (JSON)', async() => save(new Blob([JSON.stringify(await inOne(recipe), null, 2)], {type: 'application/json'}), 'face.json')),
                 button('Save head (GLB)', async() => {
                     const blob = await face.baked(async o => viewer.export(o, {exportExt: 'glb'}))
                     if (blob) save(blob, 'face.glb')
@@ -242,7 +268,7 @@ async function init() {
                     const input = document.createElement('input')
                     input.type = 'file'
                     input.accept = '.json'
-                    input.onchange = async() => input.files?.[0] && become(JSON.parse(await input.files[0].text()))
+                    input.onchange = async() => input.files?.[0] && become(apart(JSON.parse(await input.files[0].text())))
                     input.click()
                 }),
             ]},
@@ -252,7 +278,7 @@ async function init() {
     made.widgets = faceWidgets({lineNames: LINES, viewer, face, model, recipe, view, zero, change, later, pose, remember, undo, another, onPhone, light: studio, changed: () => made.panel.uiRefresh?.(true, 'postFrame')})
     // so that the first change of age does not wait
     face.skin.load(41).then(async() => face.skin.load(74)).then(() => prepare(next))
-    ;(window as any).faceMaker = {widgets: made.widgets, random: randomFace, face, recipe, become, model, prepare, next: () => next}
+    ;(window as any).faceMaker = {widgets: made.widgets, panel: made.panel, load: async(r: any) => become(apart(r)), random: randomFace, face, recipe, become, model, prepare, next: () => next}
 }
 
 _testStart()

@@ -100,9 +100,9 @@ describe('FrameBudget', () => {
 describe('AdaptiveResolutionPlugin', () => {
     /**
      * A viewer with only what the plugin asks for, on a device that takes `ms` for a frame at a scale. A change comes before the frame, like
-     * from the pointer, or `inside` it, from another listener of preFrame: the renderer has it after them
+     * from the pointer, or `inside` it, from another listener of preFrame: the renderer has it after them. A still picture gets `frames`
      */
-    function setup(ms: (scale: number) => number, inside = false) {
+    function setup(ms: (scale: number) => number, inside = false, frames = 64) {
         const sizes: number[] = [], manager = {
             frameCount: 1, maxQueuedFrames: 2, webglRenderer: {xr: {isPresenting: false}}, scale: 2,
             get renderScale() { return this.scale },
@@ -118,11 +118,11 @@ describe('AdaptiveResolutionPlugin', () => {
         let time = 0
         /** Frames for some ms, with a change in each or not */
         const run = (length: number, moves: boolean) => {
-            for (const end = time + length; time < end; time += moves || manager.frameCount < 64 ? ms(manager.scale) : 16.67) {
+            for (const end = time + length; time < end; time += moves || manager.frameCount < frames ? ms(manager.scale) : 16.67) {
                 if (moves && !inside) manager.frameCount = 0
                 viewer.dispatchEvent({type: 'preFrame', time})
                 if (moves) manager.frameCount = 0
-                if (manager.frameCount >= 64) continue
+                if (manager.frameCount >= frames) continue
                 viewer.dispatchEvent({type: 'preRender'})
                 viewer.dispatchEvent({type: 'postRender'})
                 manager.frameCount++
@@ -144,6 +144,31 @@ describe('AdaptiveResolutionPlugin', () => {
         // it remembers for the next motion
         run(200, true)
         expect(manager.scale).toBeLessThan(1.4)
+    })
+    // the last ones take longer than the time after which a picture stands still, also with the lowest resolution
+    it.each([[20, 15, false], [20, 75, true], [20, 220, false], [240, 100, false], [240, 100, true], [400, 200, true]])('comes to rest when a frame takes %s ms and %s ms for its pixels (changes inside of the frame: %s)', (fixed, pixels, inside) => {
+        const ms = (s: number) => fixed + pixels * s * s, {manager, sizes, run} = setup(ms, inside)
+        run(60 * ms(2), true)
+        expect(manager.scale).toBeLessThan(2)
+        // it does not go to and fro in motion, or when it stands still
+        const before = sizes.length
+        run(20 * ms(2), true)
+        expect(sizes.length - before).toBeLessThan(3)
+        for (let i = 0; i < 3; i++) {
+            sizes.length = 0
+            run(6 * ms(2) + 1000, false)
+            expect(manager.scale).toBe(2)
+            expect(sizes).toEqual([2])
+            run(5 * ms(2), true)
+            expect(manager.scale).toBeLessThan(2)
+        }
+    })
+    it('comes to rest where nothing more is drawn after the last change', () => {
+        const {manager, run} = setup(s => 20 + 75 * s * s, false, 1)
+        run(20000, true)
+        expect(manager.scale).toBeLessThan(2)
+        run(1500, false)
+        expect(manager.scale).toBe(2)
     })
     it('changes nothing on a fast device, or for single changes', () => {
         const fast = setup(s => 2 + 3 * s * s)

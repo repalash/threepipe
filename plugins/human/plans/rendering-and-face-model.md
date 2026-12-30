@@ -346,3 +346,22 @@ A pull at a face turns the seed and the sliders of its shape into plain `modes`:
 - Eight regions have a strength, for folds and sagging. At eyes, mouth, nose and ears nothing moves, so that lids and lips fit.
 
 Looking the folds up in space instead was slow (0.7 s for a person) and left seams where the mesh is coarse. From the map it takes about 0.02 s.
+
+### What a portrait still needed code for
+
+Another agent matched a portrait with only the published packages. The shape, the lines, the skin and the eyes came from a recipe. The rest was code that reached into private parts of `Face`. That is a list of what was missing:
+
+| What it did | Now |
+| --- | --- |
+| Changed the mask of the beard, moved and scaled each strand | `beard.moustache`, `chin`, `sides`, `curls`, `grey`, `width`, and `beard.mask`, a picture |
+| Teeth from boxes, lips moved apart by hand | `grin` and `open`, with GNM's own teeth, gums and tongue (`mouth.py`). They follow the numbers of the person |
+| Brought the skin in by code, after the recipe | `skin.picture`, a URL (also `data:`): one JSON is a whole person. Face Maker saves and loads it so |
+| Offsets for 26,000 vertices | `face.surface` did that already, but nobody could know. It is documented now |
+| Lines stronger than the sliders go (2.95) | Works: the recipe has no limit, only the sliders have |
+
+Not covered:
+
+- **Colour by hand** on the skin, spot by spot from the view of a photo. A better picture of the skin is the way for that.
+- **Clothes and things worn**: any object can be added to `face.neck` or `face.object`.
+- **Fitting to a photo.** `fit.py` fits a scan. For a photo it needs landmarks and a camera too. A likeness of a real person needs that person's consent, so it should stay a tool that someone runs for their own picture.
+- Expressions from GNM's other parts (one brow, one corner of the mouth): two more could be added in the way of `mouth.py`, at about 3 MB on the GPU each.

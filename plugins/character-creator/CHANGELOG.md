@@ -13,6 +13,9 @@ All notable changes to this plugin will be documented in this file.
 - A model for `FaceModel` on the mesh of GNM Head itself, subdivided twice, with clean lids, lips that stay closed when it smiles, and no lumps of one portrait. The Face Maker uses it
 - `FaceRecipe.brows`: `width` and `length`. Brows are grown by rules, no longer the strands of one man
 - `Face.Create({scale, strands})`: smaller maps of the skin and fewer, wider hairs, for phones. Models can have maps at half the size for it (`halfSkins`). Decoded maps are freed once they are on the GPU, and at a smaller scale those of other ages too
+- Teeth, gums and tongue, and the expressions `grin` and `open`, for models that have them (`scripts/face-model/mouth.py`)
+- `beard` of a recipe: a length for moustache, chin and sides, `curls`, `grey`, `width`, and `mask`, a picture of where it grows
+- `skin.picture` of a recipe: the URL of a picture of a skin
 - `FaceRecipe.lines`: each person has lines and folds of their own (`FoldMaker`), with a strength for each of eight regions
 - `Face.setPicture()`: a picture of a skin that someone brings, with fine relief made from it, and `scripts/face-model/templates.py`, which makes the templates
 - `FaceModel.pull()`: takes hold of a place of a face, like Smart pull of `SculptHead`. A pull at the limit goes along it and no longer stops

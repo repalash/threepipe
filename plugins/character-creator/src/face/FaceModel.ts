@@ -9,6 +9,8 @@ export interface FaceModelInfo {
     modes: {count: number, vertices: number, scale: number[]}
     decoder: {layers: [number, number][], latent: number}
     sliders: string[]
+    /** Teeth, gums and tongue: the range of their places, that of the modes, and the expressions that show them */
+    mouth?: Quantized & {scale: number[], expressions: string[]}
     /** The head that the mesh was made from, in modes */
     start: number[]
     neighbours: number

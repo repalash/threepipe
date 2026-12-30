@@ -109,11 +109,23 @@ export class AdaptiveResolutionPlugin extends AViewerPluginSync<AdaptiveResoluti
         return this.isDisabled() || viewer.renderManager.webglRenderer.xr?.isPresenting || !!viewer.getPlugin<any>('CanvasRecorder')?.isRecording?.()
     }
 
-    // also when nothing is drawn, as the last still picture may be done
+    private _drawn = false
+    // When nothing is drawn any more after the last change, there is no preRender. A slow frame alone is no rest: whether something moves
+    // shows only with the next one
     private _preFrame = (e: {time?: number}) => {
         this._time = e.time ?? performance.now()
-        if (this._time - this._lastMove < REST) return
+        const idle = !this._drawn
+        this._drawn = false
+        if (!idle || this._time - this._lastMove < REST) return
+        this._rest()
         this._use(false)
+    }
+
+    /** The renderer begins again with another resolution: that must not count as a change that goes on from the last one */
+    private _rest() {
+        this._moves = 0
+        this._changed = false
+        this._budget.pause()
     }
 
     // Not in preFrame: what other listeners of it change comes to the renderer only after them
@@ -131,14 +143,15 @@ export class AdaptiveResolutionPlugin extends AViewerPluginSync<AdaptiveResoluti
             // one change alone is no motion: like a texture that arrives
             if (this._moves > 1) this._use(true)
         } else if (since >= REST) {
-            this._moves = 0
-            this._budget.pause()
+            this._rest()
+            this._use(false)
         }
     }
 
     private _postRender = () => {
         const time = this._time - this._lastDrawn, counts = this._changed && this._moves > 2 && !this.busy && time > 0 && time < GAP
         this._lastDrawn = this._time
+        this._drawn = true
         if (!this._changed) return
         if (this._skip > 0) this._skip--
         else if (counts && this._budget.add(time, this._time, 1000 / this.targetFrameRate, this.minScale / this._full)) this._show()

@@ -12,15 +12,14 @@ import {
     ThreeViewer,
     TorusKnotGeometry,
 } from 'threepipe'
+import {createExampleCard} from '../examples-utils/example-card.js'
 
 // A slow GPU draws fewer pixels while something moves, and all of them when it stands still. The plugin goes by the time
 // between the frames that are drawn, so the same page runs on a phone, an old laptop and a fast desktop.
 
-const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
-
 async function init() {
     const viewer = new ThreeViewer({
-        canvas: byId<HTMLCanvasElement>('mcanvas'),
+        canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         renderScale: 'auto',
         msaa: true,
         maxQueuedFrames: 2, // else the browser takes in frames faster than the GPU draws them
@@ -49,35 +48,43 @@ async function init() {
     wall.position.z = -4
     scene.addObject(wall as any)
 
-    const work = byId<HTMLInputElement>('ar-work'), turn = byId<HTMLInputElement>('ar-turn'), adapt = byId<HTMLInputElement>('ar-adapt')
-    work.oninput = () => {
-        (wall.material as ShaderMaterial).uniforms.work.value = Math.round(1.12 ** +work.value)
-        viewer.setDirty()
-    }
-    adapt.onchange = () => { adaptive.enabled = adapt.checked }
+    const state = {work: 0, turn: false, fps: 0, moving: false}
     viewer.addEventListener('preFrame', () => {
-        if (!turn.checked) return
+        if (!state.turn) return
         knot.rotation.y += 0.02
         knot.setDirty?.()
     })
 
-    // what the panel shows, twice a second
+    // frames per second, twice a second
     let frames = 0, moved = 0, since = performance.now()
     viewer.addEventListener('postRender', () => {
         frames++
         if (renderManager.frameCount <= 1) moved++
     })
-    const share = (scale: number) => Math.round(100 * scale) + ' %'
-    const show = () => {
+    setInterval(() => {
         const now = performance.now()
-        byId('ar-fps').textContent = moved > 1 ? (1000 * frames / (now - since)).toFixed(0) : 'still'
-        byId('ar-now').textContent = `${viewer.canvas.width} x ${viewer.canvas.height}`
-        byId('ar-scale').textContent = share(adaptive.scale)
+        state.moving = moved > 1
+        state.fps = 1000 * frames / (now - since)
         frames = moved = 0
         since = now
-    }
-    show()
-    setInterval(show, 500)
+    }, 500)
+
+    createExampleCard(viewer, {
+        description: 'Turn the scene and raise the work until it is slow. The picture gets coarser while it moves, and sharp when it stands still.',
+        actions: [
+            {type: 'checkbox', label: 'Turn by itself', property: [state, 'turn']},
+            {type: 'slider', label: 'Work per pixel', bounds: [0, 100], stepSize: 1, property: [state, 'work'], onChange: () => {
+                (wall.material as ShaderMaterial).uniforms.work.value = Math.round(1.12 ** state.work)
+                viewer.setDirty()
+            }},
+            {type: 'checkbox', label: 'Adapt', property: [adaptive, 'enabled']},
+            {type: 'slider', label: 'Frame rate to reach', bounds: [15, 60], stepSize: 1, property: [adaptive, 'targetFrameRate']},
+            {type: 'monitor', label: 'Frames per second', getValue: () => state.moving ? state.fps.toFixed(0) : 'still'},
+            {type: 'monitor', label: 'Resolution now', getValue: () => `${viewer.canvas.width} x ${viewer.canvas.height}`},
+            {type: 'monitor', label: 'In motion', getValue: () => Math.round(100 * adaptive.scale) + ' %'},
+        ],
+    })
+    ;(window as any).adaptiveExample = state
 }
 
 _testStart()

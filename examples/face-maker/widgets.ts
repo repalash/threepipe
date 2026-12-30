@@ -43,6 +43,10 @@ const LINES: [string, number, number, number, 'left' | 'right'][] = [
 const HAIR: Record<string, string> = {black: '#17130f', darkBrown: '#35261a', brown: '#5a4028', lightBrown: '#85633f', auburn: '#6e3018', ginger: '#a7552a', blond: '#c8a566', platinum: '#e6d8b8'}
 const BEARDS: Record<string, any> = {'No beard': {amount: 0}, 'Stubble': {amount: 0.9, length: 1, style: 'full'}, 'Beard': {amount: 0.9, length: 10, style: 'full'}, 'Goatee': {amount: 0.9, length: 6, style: 'goatee'}}
 
+/** Expressions with one press */
+const STILL = {smile: 0, frown: 0, blink: 0, pucker: 0, grin: 0, open: 0}
+const MOODS: Record<string, Partial<typeof STILL>> = {Calm: {}, Grin: {grin: 1}, Laugh: {grin: 0.9, open: 0.5}, Ah: {open: 1}, Kiss: {pucker: 1}}
+
 /** For a picture that has its own colour, freckles and moles */
 const PLAIN = {melanin: 0, blood: 0, unevenness: 0, freckles: 0, moles: 0, spots: 0, blemishes: 0, lips: 0, clear: 0}
 
@@ -52,7 +56,7 @@ export interface FaceMakerParts {
     /** The shape, at once / everything, a moment later */
     change: () => void, later: () => void, pose: () => void
     /** Keeps the recipe of now, for undo */
-    remember: () => void, undo: () => unknown, another: (skin?: Record<string, number>) => unknown
+    remember: () => void, undo: () => unknown, another: (skin?: Record<string, number | string>) => unknown
     /** After a widget changed something: for the panel at the side */
     changed: () => void
     light: {state: {lightAngle: number, lightHeight: number}, setLights: () => void}
@@ -71,27 +75,32 @@ export function faceWidgets(p: FaceMakerParts) {
     }
     const skin = (key: string) => (v: number) => after(() => { recipe.skin[key] = v; p.later() })
 
-    // --- the picture of a skin
-    const own = {image: null as ImageBitmap | null, name: '', amount: 1, relief: 1}
-    const showPicture = async() => {
-        await face.setPicture(own.image && {image: own.image, amount: own.amount, relief: own.relief})
-        viewer.setDirty()
-    }
-    const bring = async(file?: File | null) => {
+    // --- pictures: of a skin, and of where a beard grows. They are in the recipe by their URL
+    const names = new Map<string, string>()
+    const bring = async(file?: File | null, part: 'skin' | 'beard' = 'skin') => {
         if (!file?.type.startsWith('image/')) return
         const size = p.onPhone ? 2048 : 4096
-        let image = await createImageBitmap(file, {premultiplyAlpha: 'none'})
-        if (Math.max(image.width, image.height) > size || image.width !== image.height) image = await createImageBitmap(image, {resizeWidth: Math.min(size, Math.max(image.width, image.height)), resizeHeight: Math.min(size, Math.max(image.width, image.height)), resizeQuality: 'high'})
+        let blob: Blob = file
+        const image = await createImageBitmap(file, {premultiplyAlpha: 'none'}), side = Math.min(size, Math.max(image.width, image.height))
+        if (image.width !== side || image.height !== side) {
+            const canvas = Object.assign(document.createElement('canvas'), {width: side, height: side}), c = canvas.getContext('2d')!
+            c.imageSmoothingQuality = 'high'
+            c.drawImage(image, 0, 0, side, side)
+            blob = await new Promise<Blob | null>(done => canvas.toBlob(done, 'image/jpeg', 0.95)) ?? file
+        }
+        image.close()
         begin()
-        Object.assign(own, {image, name: file.name})
-        Object.assign(recipe.skin, PLAIN)
-        p.changed()
-        open('Skin')
-        await showPicture()
+        const url = URL.createObjectURL(blob)
+        names.set(url, file.name)
+        // a picture of a skin has its own colour, freckles and moles
+        if (part === 'skin') Object.assign(recipe.skin, PLAIN, {picture: url})
+        else Object.assign(recipe.beard, {mask: url, amount: recipe.beard.amount || 0.9})
+        open(part === 'skin' ? 'Skin' : 'Hair')
+        after(p.later)
     }
-    const choose = () => {
+    const choose = (part: 'skin' | 'beard') => {
         const input = el('input', '', [], {type: 'file', accept: 'image/*'})
-        input.onchange = async() => bring(input.files?.[0])
+        input.onchange = async() => bring(input.files?.[0], part)
         input.click()
     }
     addEventListener('dragover', e => e.preventDefault())
@@ -237,6 +246,7 @@ export function faceWidgets(p: FaceMakerParts) {
 
     // --- what each tool shows
     const note = (...children: (Node | string)[]) => ({node: el('div', 'fm-note', children), refresh: () => { /* nothing */ }})
+    const templates = () => el('a', '', ['these templates'], {href: 'https://files.threepipe.org/p/face-assets/index.html', target: '_blank', rel: 'noopener'})
     const row = (...w: Widget[]): Widget => ({node: el('div', 'tpw-row', w.map(x => x.node)), refresh: () => w.forEach(x => x.refresh())})
     const button = (label: string, run: () => unknown, className = '') => {
         const b = el('button', className, [label], {type: 'button'})
@@ -264,10 +274,14 @@ export function faceWidgets(p: FaceMakerParts) {
                 get: () => [part(-0.4, 2.2, recipe.skin.melanin), part(0, 1.2, recipe.skin.blood)], set: (x, y) => after(() => { Object.assign(recipe.skin, {melanin: lerp(-0.4, 2.2, x), blood: lerp(0, 1.2, y)}); p.later() })})),
             row(range('Freckles', 0, 1.5, () => recipe.skin.freckles, skin('freckles'), begin), range('Oil', 0, 1.5, () => recipe.skin.oil, skin('oil'), begin)),
             row(range('Pore size', 0.5, 2, () => recipe.skin.poreSize, skin('poreSize'), begin), range('Wrinkles', 0, 2, () => recipe.skin.wrinkles, skin('wrinkles'), begin)),
-            ...own.image ? [
-                row(range('Picture', 0, 1, () => own.amount, x => { own.amount = x; void showPicture() }, begin), range('Its pores', 0, 2, () => own.relief, x => { own.relief = x; void showPicture() }, begin)),
-                row(note(own.name.slice(0, 28)), button('Another picture', choose), button('Remove', async() => { own.image = null; rebuild(); await showPicture() })),
-            ] : [row(button('Use your own skin picture', choose, 'fm-drop'), note('Make one from ', el('a', '', ['these templates'], {href: 'https://files.threepipe.org/p/face-assets/index.html', target: '_blank', rel: 'noopener'}), '. It stays on this device.'))],
+            ...recipe.skin.picture ? [
+                row(range('Picture', 0, 1, () => recipe.skin.pictureAmount, skin('pictureAmount'), begin), range('Its pores', 0, 2, () => recipe.skin.pictureRelief, skin('pictureRelief'), begin)),
+                row(note((names.get(recipe.skin.picture) ?? 'A picture').slice(0, 28)), button('Another picture', () => choose('skin')), button('Remove', () => {
+                    begin()
+                    after(() => { recipe.skin.picture = ''; p.later() })
+                    rebuild()
+                })),
+            ] : [row(button('Use your own skin picture', () => choose('skin'), 'fm-drop'), note('Make one from ', templates(), '. It stays on this device.'))],
         ],
         'Hair': () => [
             row(colors(Object.entries(HAIR).map(([name, css]) => ({name, css})), () => recipe.hair.color, c => after(() => { recipe.hair.color = c; p.later() }), begin)),
@@ -276,7 +290,18 @@ export function faceWidgets(p: FaceMakerParts) {
                 get: () => [recipe.hair.curls, Math.sqrt(part(2, 300, recipe.hair.length))], set: (x, y) => after(() => { Object.assign(recipe.hair, {curls: x, length: Math.round(lerp(2, 300, y * y)), sides: Math.round(lerp(2, 300, y * y)), comb: y > 0.32 && recipe.hair.comb === 'none' ? 'parted' : recipe.hair.comb}); p.later() })})),
             row(range('Grey', 0, 1, () => recipe.hair.grey, x => after(() => { recipe.hair.grey = x; p.later() }), begin), range('Amount', 0, 1, () => recipe.hair.amount, x => after(() => { recipe.hair.amount = x; p.later() }), begin)),
             row(...[['Hairline', 'line'], ['Temples', 'temples'], ['Bald spot', 'crown']].map(([label, key]) => range(label, 0, 1, () => recipe.hair[key], x => after(() => { recipe.hair[key] = x; p.later() }), begin))),
-            row(chips(Object.keys(BEARDS), () => recipe.beard.amount <= 0 ? 'No beard' : recipe.beard.style === 'goatee' ? 'Goatee' : recipe.beard.length < 3 ? 'Stubble' : 'Beard', b => after(() => { Object.assign(recipe.beard, BEARDS[b]); p.later() }), begin)),
+            row(chips(Object.keys(BEARDS), () => recipe.beard.amount <= 0 ? 'No beard' : recipe.beard.style === 'goatee' ? 'Goatee' : recipe.beard.length < 3 ? 'Stubble' : 'Beard', b => {
+                after(() => { Object.assign(recipe.beard, BEARDS[b]); p.later() })
+                rebuild()
+            }, begin)),
+            ...recipe.beard.amount > 0 ? [
+                row(...([['Length', 'length', 1, 40], ['Moustache', 'moustache', 0, 2], ['Chin', 'chin', 0, 2], ['Sides', 'sides', 0, 2], ['Curls', 'curls', 0, 1]] as [string, string, number, number][]).map(([label, key, a, b]) => range(label, a, b, () => recipe.beard[key], x => after(() => { recipe.beard[key] = x; p.later() }), begin))),
+                recipe.beard.mask ? row(note((names.get(recipe.beard.mask) ?? 'A picture').slice(0, 28)), button('Another picture', () => choose('beard')), button('Remove', () => {
+                    begin()
+                    after(() => { recipe.beard.mask = ''; p.later() })
+                    rebuild()
+                })) : row(button('Paint where it grows', () => choose('beard'), 'fm-drop'), note('White on black, like Beard in ', templates(), '.')),
+            ] : [],
         ],
         'Eyes': () => [
             row(colors(Object.entries(IRIS_COLORS).map(([name, c]) => ({name, css: `radial-gradient(circle,#0b0b0b 0 26%,${c.ring} 30%,${c.color} 58%,#15130f 100%)`})), () => recipe.eyes.color, c => after(() => { recipe.eyes.color = c; p.later() }), begin)),
@@ -286,8 +311,8 @@ export function faceWidgets(p: FaceMakerParts) {
         ],
         'Mood': () => [
             row(pad({name: 'Mood', labels: {left: 'Sad', right: 'Happy', top: 'Awake', bottom: 'Eyes closed'}, begin: () => { /* not a part of the person */ },
-                get: () => [0.5 + 0.5 * (view.smile - view.frown), 1 - view.blink], set: (x, y) => after(() => { Object.assign(view, {smile: Math.max(0, 2 * x - 1), frown: Math.max(0, 1 - 2 * x), blink: 1 - y, pucker: 0}); p.pose() })})),
-            row(chips(['Calm', 'Kiss'], () => view.pucker ? 'Kiss' : view.smile || view.frown || view.blink ? '' : 'Calm', m => after(() => { Object.assign(view, {smile: 0, frown: 0, blink: 0, pucker: m === 'Kiss' ? 1 : 0}); p.pose(); rebuild() }), () => { /* not a part of the person */ })),
+                get: () => [0.5 + 0.5 * (view.smile - view.frown), 1 - view.blink], set: (x, y) => after(() => { Object.assign(view, {smile: Math.max(0, 2 * x - 1), frown: Math.max(0, 1 - 2 * x), blink: 1 - y, pucker: 0, grin: 0, open: 0}); p.pose() })})),
+            row(chips(Object.keys(MOODS), () => Object.keys(MOODS).find(m => Object.entries({...STILL, ...MOODS[m]}).every(([key, much]) => view[key] === much)) ?? '', m => after(() => { Object.assign(view, STILL, MOODS[m]); p.pose() }), () => { /* not a part of the person */ })),
         ],
         'Light': () => [row(lightBall(() => [p.light.state.lightAngle / 110, (p.light.state.lightHeight - 25) / 55], (x, y) => after(() => { Object.assign(p.light.state, {lightAngle: 110 * x, lightHeight: 25 + 55 * y}); p.light.setLights(); viewer.setDirty() }), () => { /* not a part of the person */ }), note('Drag the light over the ball.'))],
     }
@@ -320,7 +345,7 @@ export function faceWidgets(p: FaceMakerParts) {
         state.tool = tool
         rebuild()
     }
-    bar.append(button('New face', () => p.another(own.image ? PLAIN : undefined)).node, button('Undo', p.undo).node)
+    bar.append(button('New face', () => p.another(recipe.skin.picture ? {...PLAIN, picture: recipe.skin.picture} : undefined)).node, button('Undo', p.undo).node)
     for (const tool of Object.keys(tools)) {
         const {node} = button(tool, () => open(state.tool === tool ? '' : tool))
         node.dataset.tool = tool
@@ -333,9 +358,14 @@ export function faceWidgets(p: FaceMakerParts) {
     }, begin, 1)
     ;(age.node.firstChild as HTMLElement).style.minWidth = '0'
     document.body.append(el('div', 'tpw fm', [sheet, bar, el('div', 'fm-age', [age.node, years])]))
+    // what a sheet has goes by these: another person, or undo, changes them
+    const parts = () => [!!recipe.skin.picture, !!recipe.beard.mask, recipe.beard.amount > 0].join()
+    let had = parts()
     const refresh = () => {
         age.refresh()
         years.textContent = String(recipe.age)
+        if (had !== parts()) rebuild()
+        had = parts()
         shown.forEach(w => w.refresh())
     }
     refresh()

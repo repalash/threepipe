@@ -38,7 +38,7 @@ import {AreaLightShadowPlugin} from '@threepipe/webgi-plugins'
 
 const viewer = new ThreeViewer({canvas, msaa: true, rgbm: false, plugins: [new ProgressivePlugin(64), AreaLightShadowPlugin, HairPlugin, EyePlugin, SkinPlugin]})
 
-const model = await FaceModel.Load('https://files.threepipe.org/a/7aabcd39bb8a8c67/')
+const model = await FaceModel.Load('https://files.threepipe.org/a/069be6c77df58293/')
 const face = await Face.Create(model, viewer.renderManager.webglRenderer, randomFace(7))
 viewer.scene.addObject(face.object)
 
@@ -59,6 +59,7 @@ What goes into a recipe. All of it is optional:
 | `skin` | `melanin`, `blood`, `unevenness`, `freckles`, `moles`, `spots`, `blemishes`, `clear`, `lips`, `shaved`, `poreSize`, `wrinkles`, `oil` (nose, forehead, chin), `shine`, `pores`, `scatter`, and a `seed` for the places |
 | `eyes` | `color`, `pupil`, `open`, `veins`, `yellow` (the white), `lashes` (`amount`, `length`, `curl`) |
 | `hair`, `beard` | `amount`, `length` and `sides` (mm), `curls`, `color`, `grey`, `comb`, `volume`, `line`, `temples`, `crown` (where it goes back), `shine`, `style` (`full`, `goatee`, `curtain`) |
+| `beard` | Also `moustache`, `chin` and `sides` (length of each area, as a share of `length`, 0 for none), `curls`, `grey`, `width`, `mask` |
 | `lines` | Folds of age: `forehead`, `frown`, `crowsFeet`, `eyeBags`, `smileFolds`, `mouthCorners`, `neck`, `hollows`. 1 is usual for the age, 0 none, 1.5 strong. A `seed` for other lines. `null`: those of the head that the model was made from |
 | `fuzz` | The fine fair hair all over a face, 1 is normal. It is drawn only from near |
 | `brows` | `amount`, `width` (0.6 narrow, 1.5 bushy), `length` (mm), `color` |
@@ -69,6 +70,9 @@ What goes into a recipe. All of it is optional:
 - **The next person:** `face.prepare(recipe)` works a person out ahead, a few ms at a time while the page goes on. `face.set()` with the same recipe then only has to show them. The [Face Maker](https://threepipe.org/examples/#face-maker/) does it for its button "New person".
 - **Save:** the recipe is JSON. `face.baked(o => viewer.export(o, {exportExt: 'glb'}))` gives a GLB with everything: maps, strands of hair, eyes and expressions. [@threepipe/plugin-character](./plugin-character) loads it.
 - **Phones:** `Face.Create(model, renderer, recipe, {scale: 0.5, strands: 0.5})` uses about a third of the memory: smaller maps of the skin, and half as many hairs that are wider. Safari on an iPhone reloads a page that needs more than about 1 GB, without an error. Make the shadows and the light in the skin smaller too (`AreaLightShadowPlugin.size = 2048`, `SkinPlugin.mapSize = 512`), and do not `prepare()` a second person. The examples do this in `portrait-studio.ts`; `?quality=phone` shows it on a computer.
+- **Pictures in a recipe:** `skin.picture` is the URL of a skin (with `pictureAmount` and `pictureRelief`), and `beard.mask` of where a beard grows, white on black. Both are laid out like the [templates](https://files.threepipe.org/p/face-assets/index.html). A `data:` URL works too: then the recipe is a whole person in one JSON.
+- **An open mouth:** `face.setExpression({grin: 1})` shows the teeth, `open` drops the jaw, and both together are a laugh. Teeth, gums and tongue are `face.mouth`, and follow the numbers of the person.
+- **Exact shapes:** set `face.surface`, an offset for each vertex (x y z, in m), for what numbers cannot say, like from a scan or a sculpt. Then call `face.set()`.
 - **Your own skin:** `face.setPicture({image})` puts a picture on the face, and makes fine relief from it. It must be laid out like the templates that `scripts/face-model/templates.py` makes ([pictures and a guide](https://files.threepipe.org/p/face-assets/index.html)): give one to an image model and ask for another skin. `amount` mixes it with the skin of the recipe, `relief: 0` keeps the pores that were there.
 - **Pull at a face:** `model.pull(face.modes, vertex)` gives a function of x, y, z (m): the numbers of the most likely person that has this vertex moved so far. Set them as `modes` of the recipe.
 - **Without graphics:** `FaceModel` works in Node.js too: `model.shape(model.identity({seed: 7}), 40)` gives the vertices.

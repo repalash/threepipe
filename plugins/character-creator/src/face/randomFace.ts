@@ -59,5 +59,6 @@ export function randomFace(seed = Math.floor(Math.random() * 1e6), known: Pick<F
     // the hair of men goes back with age, for some a lot
     const bald = female ? 0.15 * old * random() : random() ** 1.4 * MathUtils.smoothstep(age, 24, 62)
     Object.assign(recipe.hair!, {line: round(0.5 * bald * random()), temples: round(bald * between(0.4, 1)), crown: round(female || random() < 0.5 ? 0 : bald * random())})
+    Object.assign(recipe.beard!, {curls: round(MathUtils.clamp(0.7 * curls + between(0, 0.2), 0, 1)), moustache: round(between(0.6, 1.1)), sides: round(between(0.35, 1))})
     return recipe
 }

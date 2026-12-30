@@ -43,6 +43,10 @@ export interface FaceRecipe extends FaceIdentity {
         scatter?: number
         /** Age of the skin, when it is not that of the shape */
         age?: number
+        /** URL of a picture of a skin, laid out like those of scripts/face-model/templates.py. See {@link FacePicture} for the two numbers */
+        picture?: string
+        pictureAmount?: number
+        pictureRelief?: number
     }
     eyes?: {
         color?: keyof typeof IRIS_COLORS | IrisOptions
@@ -87,7 +91,26 @@ export interface FaceRecipe extends FaceIdentity {
     lines?: FaceFolds | null
     /** The fine fair hair all over the face, that one sees from near. 1 is normal, 0 for none */
     fuzz?: number
-    beard?: {amount?: number, length?: number, style?: 'full' | 'goatee' | 'curtain', color?: HairColor}
+    beard?: {
+        /** 0: none, 1: dense */
+        amount?: number
+        /** mm */
+        length?: number
+        style?: 'full' | 'goatee' | 'curtain'
+        color?: HairColor
+        /** Share of white hair, else that of {@link hair} */
+        grey?: number
+        /** 0: straight, 1: small curls */
+        curls?: number
+        /** Width of the hairs, 1 is normal */
+        width?: number
+        /** Length of the moustache, at the chin, and of the sides up to the ears, as shares of {@link length}. 1 is the same, 0 none */
+        moustache?: number
+        chin?: number
+        sides?: number
+        /** URL of a picture of where it grows, in place of {@link style}: white is dense. Laid out like those of scripts/face-model/templates.py */
+        mask?: string
+    }
 }
 
 interface Data {
@@ -98,21 +121,28 @@ interface Data {
     strands: {points: Float32Array, counts: Uint8Array, radius: Float32Array, taper: Float32Array, triangles: Uint32Array, kind: Uint8Array}
     shirt: Float32Array
     morphs: Float32Array[]
+    /** Teeth, gums and tongue */
+    mouth?: {position: Float32Array, index: Uint16Array, color: Uint8Array, modes: Int8Array, morphs: Float32Array[], open: Float32Array[]}
 }
 const data = new WeakMap<FaceModel, Promise<Data>>()
 /** Expressions of the model, and the two shapes of closing eyes */
 const MORPHS = ['smile', 'pucker', 'frown', 'blinkHalf', 'blink'] as const
-export interface FaceExpression {smile?: number, pucker?: number, frown?: number, blink?: number}
+/** 0 to 1 each. `grin` is a smile that shows the teeth and `open` a mouth that opens, both together a laugh: for models that have a mouth inside */
+export interface FaceExpression {smile?: number, pucker?: number, frown?: number, blink?: number, grin?: number, open?: number}
 
 /** Lids turn around the eye: by way of the half closed shape. These are its two weights */
 const halfShut = (shut: number) => shut < 0 ? 2 * shut : 1 - Math.abs(2 * shut - 1), fullShut = (shut: number) => Math.max(0, 2 * shut - 1)
 /** What the expressions move, for lids that are this far closed at rest */
-function expressions(lids: number): CharacterExpression[] {
+function expressions(lids: number, mouth: string[]): CharacterExpression[] {
     const times = [0, ...lids < 0 ? [lids / (lids - 1)] : [], (0.5 - lids) / (1 - lids), 1], shut = times.map(t => lids + t * (1 - lids))
     const name = (m: typeof MORPHS[number]) => `head.morphTargetInfluences[${m}]`
     return [
         ...(['smile', 'pucker', 'frown'] as const).map(m => ({name: m, tracks: [{name: name(m), times: [0, 1], values: [0, 1]}]})),
         {name: 'blink', tracks: [{name: name('blinkHalf'), times, values: shut.map(halfShut)}, {name: name('blink'), times, values: shut.map(fullShut)}]},
+        // the teeth and the tongue go along
+        ...mouth.map(m => ({name: m, tracks: ['head', 'mouth'].map(node => ({name: `${node}.morphTargetInfluences[${m}]`, times: [0, 1], values: [0, 1]})).concat(
+            // the cheeks push the lower lids up: without it a smile looks false
+            m === 'grin' ? [{name: name('blinkHalf'), times: [0, 1], values: [0, 0.24]}] : [])})),
     ]
 }
 
@@ -123,8 +153,15 @@ async function readData(model: FaceModel): Promise<Data> {
         read('hair_points.bin'), bytes('hair_count'), read('hair_radius.bin'), bytes('hair_taper'), read('hair_triangle.bin'), bytes('hair_kind'), read('shirt.bin'),
         ...MORPHS.slice(0, 3).map(async m => model.movement('morph_' + m)),
     ] as const)
+    let mouth: Data['mouth']
+    if (info.mouth) {
+        const names = info.mouth.expressions, [at, index, color, modes, ...moves] = await Promise.all([
+            read('mouth.bin'), read('mouth_index.bin'), bytes('mouth_color'), read('mouth_modes.bin'), ...names.map(async n => model.movement('mouth_' + n)), ...names.map(async n => model.movement('morph_' + n)),
+        ] as const)
+        mouth = {position: FaceModel.Unpack(at, info.mouth), index: new Uint16Array(index), color, modes: new Int8Array(modes), morphs: moves.slice(0, names.length) as Float32Array[], open: moves.slice(names.length) as Float32Array[]}
+    }
     return {
-        uv: new BufferAttribute(new Uint16Array(uv), 2, true), neck, thickness: new Uint16Array(thickness), masks: {lips, scalp, beard, goatee},
+        mouth, uv: new BufferAttribute(new Uint16Array(uv), 2, true), neck, thickness: new Uint16Array(thickness), masks: {lips, scalp, beard, goatee},
         strands: {
             points: FaceModel.Unpack(points, info.hair_points), counts, radius: Float32Array.from(new Uint16Array(radius), v => v * 1e-8),
             taper: Float32Array.from(taper, v => v / 255), triangles: new Uint32Array(triangles), kind,
@@ -191,6 +228,17 @@ function hairline(line: number, temples: number, crown: number) {
         return front * (crown ? lerp(1, smoothstep(d, 0.35 * r, 1.35 * r) ** 2.2, Math.min(1, 1.6 * crown)) : 1)
     }
 }
+/** Reads how bright a picture is, laid out like the templates: the forehead at the top */
+function sampler(image?: ImageBitmap) {
+    if (!image) return undefined
+    const w = Math.min(1024, image.width), h = Math.min(1024, image.height), canvas = document.createElement('canvas')
+    canvas.width = w
+    canvas.height = h
+    const c = canvas.getContext('2d', {willReadFrequently: true})!
+    c.drawImage(image, 0, 0, w, h)
+    const {data: pixels} = c.getImageData(0, 0, w, h)
+    return (u: number, v: number) => pixels[4 * (Math.min(h - 1, Math.max(0, Math.floor((1 - v) * h))) * w + Math.min(w - 1, Math.max(0, Math.floor(u * w)))) + 1] / 255
+}
 const inputs = {
     shape: (r: FaceRecipe) => [r.lines, r.neck, r.seed, r.feminine, r.ancestry, r.variety, r.shape, r.modes, r.age ?? 30],
     iris: (r: FaceRecipe) => [r.eyes?.color ?? 'brown'],
@@ -205,7 +253,7 @@ const irisOf = ({eyes}: FaceRecipe): IrisOptions => typeof eyes?.color === 'obje
 const scleraOf = ({eyes, seed = 0}: FaceRecipe, size = 1024): ScleraOptions[] => [0, 1].map(i => ({size, veins: eyes?.veins ?? 1, yellow: eyes?.yellow ?? 0.15, seed: 2 * seed + i + 1, nose: i ? 1 : -1}))
 interface Made extends Record<typeof STRANDS[number], Mesh2 | undefined> {shape: FaceForm, iris: IrisMaps, sclera: Texture[]}
 /** A head with all that its expressions need */
-interface FaceForm {position: Float32Array, normal: Float32Array, eyes: [number[], number[]], lids?: Float32Array[], normals?: Float32Array[]}
+interface FaceForm {modes: ArrayLike<number>, position: Float32Array, normal: Float32Array, eyes: [number[], number[]], lids?: Float32Array[], normals?: Float32Array[]}
 /** The next person, worked out ahead */
 interface Ahead {pace: Pace, surface: Float32Array | null, parts: {[K in keyof Made]?: {key: string, value: Promise<Made[K]>}}, stopped?: boolean}
 type Part = 'shape' | 'skin' | 'iris' | 'sclera' | 'eyes' | typeof STRANDS[number]
@@ -222,6 +270,8 @@ export class Face {
     readonly material: PhysicalMaterial
     readonly skin: FaceSkin
     readonly shirt: Mesh2
+    /** Teeth, gums and tongue, when the model has them */
+    readonly mouth?: Mesh2
     /** Moves its face and its eyes. In a viewer with `CharacterPlugin`, `CharacterPlugin.Get(face.object)` does it too */
     readonly rig: CharacterRig
     /**
@@ -266,8 +316,9 @@ export class Face {
         g.setAttribute('skinIndex', new BufferAttribute(bones, 4))
         g.setAttribute('skinWeight', new BufferAttribute(weights, 4, true))
         g.morphTargetsRelative = true
-        g.morphAttributes.position = MORPHS.map((_, i) => new BufferAttribute(d.morphs[i] ?? new Float32Array(3 * count), 3))
-        g.morphAttributes.normal = MORPHS.map(() => new BufferAttribute(new Float32Array(3 * count), 3))
+        const opens = info.mouth?.expressions ?? [], names = [...MORPHS, ...opens]
+        g.morphAttributes.position = names.map((_, i) => new BufferAttribute(d.morphs[i] ?? d.mouth?.open[i - MORPHS.length] ?? new Float32Array(3 * count), 3))
+        g.morphAttributes.normal = names.map(() => new BufferAttribute(new Float32Array(3 * count), 3))
 
         this._rest.setAttribute('position', new BufferAttribute(rest, 3))
         this._rest.setAttribute('normal', new BufferAttribute(normal, 3))
@@ -286,8 +337,8 @@ export class Face {
         chest.add(this.neck)
         this.head.add(chest)
         this.head.bind(new Skeleton([chest, this.neck]))
-        this.head.morphTargetInfluences = MORPHS.map(() => 0)
-        this.head.morphTargetDictionary = Object.fromEntries(MORPHS.map((n, i) => [n, i]))
+        this.head.morphTargetInfluences = names.map(() => 0)
+        this.head.morphTargetDictionary = Object.fromEntries(names.map((n, i) => [n, i]))
         this.head.castShadow = this.head.receiveShadow = true
 
         this.eyes = [0, 1].map(() => {
@@ -297,6 +348,22 @@ export class Face {
         })
         this._tissues = [-1, 1].map(nose => EyePlugin.CreateTissue(info.eyeRadius, nose as 1 | -1))
         this.neck.add(...this.eyes as any[], ...this._tissues as any[])
+
+        if (d.mouth) {
+            const m = new BufferGeometry2()
+            m.setAttribute('position', new BufferAttribute(new Float32Array(d.mouth.position.length), 3))
+            m.setAttribute('color', new BufferAttribute(d.mouth.color, 3, true))
+            m.setIndex(new BufferAttribute(d.mouth.index, 1))
+            m.morphTargetsRelative = true
+            m.morphAttributes.position = d.mouth.morphs.map(a => new BufferAttribute(a, 3))
+            this.mouth = new Mesh2(m, new PhysicalMaterial({name: 'mouth', vertexColors: true, roughness: 0.22}) as any) as any
+            this.mouth!.name = 'mouth'
+            this.mouth!.morphTargetInfluences = opens.map(() => 0)
+            this.mouth!.morphTargetDictionary = Object.fromEntries(opens.map((n, i) => [n, i]))
+            this.mouth!.receiveShadow = true
+            this.mouth!.castShadow = false // the lips are in front of it
+            this.neck.add(this.mouth as any)
+        }
 
         const cloth = shirtGeometry(d.shirt)
         this.shirt = new Mesh2(cloth, new PhysicalMaterial({name: 'shirt', color: '#101014', roughness: 0.9, sheen: 1, sheenRoughness: 0.6, sheenColor: '#1a1a20' as any, side: DoubleSide}) as any) as any
@@ -311,7 +378,7 @@ export class Face {
             // people see a little beside the axis of their eyes
             e.rotation.set(0.026, (i ? -1 : 1) * 0.07, 0, 'YXZ')
         })
-        this.object.userData.character = {eyes: this.eyes.map(e => e.name), head: 'neck', expressions: expressions(0), license: model.license} satisfies CharacterInfo
+        this.object.userData.character = {eyes: this.eyes.map(e => e.name), head: 'neck', expressions: expressions(0, opens), license: model.license} satisfies CharacterInfo
         this.rig = CharacterRig.Of(this.object as any)
     }
 
@@ -327,12 +394,33 @@ export class Face {
         return face
     }
 
+    /** Pictures of recipes, by their URL. One that does not load is left out, with a warning */
+    private _pictures = new Map<string, Promise<ImageBitmap | undefined>>()
+    private async _picture(url: string) {
+        let image = this._pictures.get(url)
+        if (!image) {
+            // those of a few people: the pictures are large
+            for (const old of [...this._pictures.keys()].slice(0, -3)) this._pictures.delete(old)
+            this._pictures.set(url, image = fetch(url).then(async x => {
+                if (!x.ok) throw new Error(`${x.status}`)
+                return createImageBitmap(await x.blob(), {premultiplyAlpha: 'none'})
+            }).catch(e => {
+                console.warn(`Face: cannot load the picture ${url.slice(0, 120)}`, e)
+                this._pictures.delete(url)
+                return undefined
+            }))
+        }
+        return image
+    }
+
     /** The recipe as it is now */
     get recipe(): FaceRecipe { return structuredClone(this._recipe) }
 
-    /** Puts a picture of a skin on the face, or takes it off again (null). It is not part of the recipe, and a saved GLB has it */
+    private _brought = false
+    /** Puts a picture of a skin on the face, or takes it off again (null). It is not part of the recipe, unlike `skin.picture` with its URL. A saved GLB has both */
     async setPicture(picture: FacePicture | null) {
         await this._queue
+        this._brought = !!picture
         this.skin.setPicture(picture)
         delete this._done.skin
         return this.set(this._recipe)
@@ -422,7 +510,7 @@ export class Face {
                 for (const o of scleraOf(r, this._scleraSize)) out.push(await pace.run(createScleraMapSteps(o)))
                 return out
             },
-            hair: async() => pace.run(this._growHair(r)), brows: async() => pace.run(this._makeBrows(r)), beard: async() => pace.run(this._growBeard(r)), fuzz: async() => pace.run(this._growFuzz(r)),
+            hair: async() => pace.run(this._growHair(r)), brows: async() => pace.run(this._makeBrows(r)), beard: async() => pace.run(this._growBeard(r, r.beard?.mask && (r.beard.amount ?? 0) > 0 ? sampler(await this._picture(r.beard.mask)) : undefined)), fuzz: async() => pace.run(this._growFuzz(r)),
         }
         return make[part]()
     }
@@ -456,7 +544,7 @@ export class Face {
                 this._lids = lids
                 // eyes that are more open than normal are a bit of the opposite of closing
                 this.head.morphTargetInfluences![MORPHS.indexOf('blinkHalf')] = halfShut(lids)
-                this.rig.info.expressions = expressions(lids)
+                this.rig.info.expressions = expressions(lids, this.model.info.mouth?.expressions ?? [])
             })
         }
         if (!quick && (form || lids !== this._lidsAt)) {
@@ -475,6 +563,10 @@ export class Face {
         this.material.setDirty()
         if (skinChanged) {
             this.skin.setFolds(r.lines === null ? null : (await this.model.folds()).skin(r.lines ?? {}, r.seed ?? 0))
+            if (!this._brought) {
+                const {picture, pictureAmount: amount, pictureRelief: relief} = skin, image = picture ? await this._picture(picture) : undefined
+                this.skin.setPicture(image ? {image, amount, relief} : null)
+            }
             await this.skin.draw(this._renderer, skinAge, skin)
             this.material.setDirty()
         }
@@ -499,25 +591,42 @@ export class Face {
     /** The head of a person. `quick`: without what its expressions need */
     private async _form(r: FaceRecipe, pace: Pace, quick = false): Promise<FaceForm> {
         const {model} = this, age = r.age ?? 30, rest = pace.now ? undefined : async() => pace.rest()
-        const shape = await model.shape(model.identity(r), age, {neck: r.neck ?? 1 - 0.75 * (r.feminine ?? 0.5), surface: this.surface, folds: r.lines === null ? undefined : r.lines ?? {}, seed: r.seed, rest}), {position, normal, eyes} = shape
-        if (quick) return {position, normal, eyes}
+        const modes = model.identity(r), shape = await model.shape(modes, age, {neck: r.neck ?? 1 - 0.75 * (r.feminine ?? 0.5), surface: this.surface, folds: r.lines === null ? undefined : r.lines ?? {}, seed: r.seed, rest}), {position, normal, eyes} = shape
+        if (quick) return {modes, position, normal, eyes}
         const lids: Float32Array[] = [], normals: Float32Array[] = [], half = MORPHS.indexOf('blinkHalf')
         for (const name of ['blinkHalf', 'blink'] as const) {
             await pace.rest()
             lids.push(await model.lids(name, age, shape))
         }
-        for (let m = 0; m < MORPHS.length; m++) {
+        const stored = this.head.geometry.morphAttributes.position
+        for (let m = 0; m < stored.length; m++) {
             await pace.rest()
-            const d = m < half ? this.head.geometry.morphAttributes.position[m].array : lids[m - half], moved = new Float32Array(position.length)
+            const d = lids[m - half] ?? stored[m].array, moved = new Float32Array(position.length)
             for (let i = 0; i < moved.length; i++) moved[i] = position[i] + d[i]
             const n = smoothNormals(moved, model.index, model.unique)
             for (let i = 0; i < n.length; i++) n[i] -= normal[i]
             normals.push(n)
         }
-        return {position, normal, eyes, lids, normals}
+        return {modes, position, normal, eyes, lids, normals}
     }
 
-    private _setForm({position, normal, eyes, lids, normals}: FaceForm) {
+    /** The teeth of a person: the numbers move them like the rest of the head */
+    private _setMouth(modes: ArrayLike<number>) {
+        const d = this._data.mouth, {info} = this.model
+        if (!d || !this.mouth) return
+        const g = this.mouth.geometry, to = g.attributes.position.array as Float32Array, n = to.length, {x, y, z} = this.neck.position, off = [x, y, z]
+        for (let i = 0; i < n; i++) to[i] = d.position[i] - off[i % 3]
+        for (let k = 0; k < info.modes.count; k++) {
+            const s = (modes[k] - info.start[k]) * info.mouth!.scale[k] / 127
+            if (s) for (let i = 0, o = k * n; i < n; i++, o++) to[i] += s * d.modes[o]
+        }
+        g.attributes.position.needsUpdate = true
+        g.computeVertexNormals()
+        g.computeBoundingSphere()
+    }
+
+    private _setForm({position, normal, eyes, lids, normals, modes}: FaceForm) {
+        this._setMouth(modes)
         const g = this.head.geometry
         for (const [name, values] of [['position', position], ['normal', normal]] as const) {
             const a = g.attributes[name] as BufferAttribute
@@ -600,17 +709,30 @@ export class Face {
         }), {scatter: long ? 0.5 : 0.65, specular: (long ? 2 : 1.3) * shine, roughness: long ? 0.28 : 0.35, minWidth: 0.25, depth: long ? 1.1 : 0.9, tufts: long ? 0.7 : lies ? 0.6 : MathUtils.lerp(0.4, 1, MathUtils.smoothstep(length, 3, 14))})
     }
 
-    private *_growBeard({beard: b = {}, hair, seed = 0}: FaceRecipe): Steps<Mesh2 | undefined> {
-        const {amount = 0, length = 3, style = 'full', color = hair?.color} = b
+    private *_growBeard({beard: b = {}, hair, seed = 0}: FaceRecipe, mask?: (u: number, v: number) => number): Steps<Mesh2 | undefined> {
+        const {amount = 0, length = 3, style = 'full', color = hair?.color, grey = hair?.grey ?? 0, curls = 0.1, width = 1, moustache = 1, chin = 1, sides = 1} = b, {smoothstep, lerp} = MathUtils
         if (amount <= 0) return undefined
         // a curtain leaves out the lips, what is under them and the cheeks: it goes from the ears along the jaw
         const [mx, my] = this.model.info.places.mouth, curtain = (p: Vector3) => {
             const side = Math.abs(p.x - mx), edge = my - 0.018 + 1.6 * Math.max(0, side - 0.034)
-            return MathUtils.smoothstep(edge - p.y, -0.005, 0.007) * MathUtils.smoothstep(p.y, -0.13, -0.108)
+            return smoothstep(edge - p.y, -0.005, 0.007) * smoothstep(p.y, -0.13, -0.108)
         }
+        // three areas that go over into each other: above the mouth and down to its corners, the chin, and from there to the ears
+        const share = (p: Vector3) => {
+            const side = Math.abs(p.x - mx), above = smoothstep(p.y - my, -0.012 + 0.35 * Math.max(0, side - 0.02), 0.002) * (1 - smoothstep(side, 0.03, 0.042)), middle = 1 - smoothstep(side, 0.022, 0.048)
+            return lerp(lerp(sides, chin, middle), moustache, above)
+        }
+        const same = moustache === 1 && chin === 1 && sides === 1, long = smoothstep(length, 8, 30)
         return yield *this._strands(growHairSteps(this._rest as any, {
-            count: Math.round(420000 * amount * this._strandShare), mask: style === 'goatee' ? 'goatee' : 'beard', where: style === 'curtain' ? curtain : undefined, seed: seed + 2, length: length * 1e-3, lengthVariation: 0.5, radius: 4.8e-5 / this._strandShare ** 0.8,
-            points: Math.ceil(6 * (1 + length / 12)) + 2, tufts: 0.35, gravity: 0.9, curl: 0.3, curls: 1 + length / 12, pigment: pigmentOf(color), grey: hair?.grey ?? 0, comb: () => new Vector3(0, -0.9, 0.15),
+            count: Math.round(420000 * amount * this._strandShare), mask: mask ? undefined : style === 'goatee' ? 'goatee' : 'beard',
+            where: mask || !same || style === 'curtain' ? (p, _, uv) => (mask ? mask(uv.x, uv.y) : style === 'curtain' ? curtain(p) : 1) * (same ? 1 : smoothstep(share(p), 0.02, 0.12)) : undefined,
+            seed: seed + 2, length: same ? length * 1e-3 : p => length * 1e-3 * share(p), lengthVariation: 0.5, radius: 3.6e-5 * width / this._strandShare ** 0.8,
+            points: Math.ceil(6 * (1 + length / 12) * (1 + 0.6 * curls)) + 2, tufts: 0.35 * (1 - 0.6 * curls), clump: 0.16 * long, clumps: 9000, gravity: 0.9 + 0.5 * long, curl: lerp(0.27, 0.42, curls), curls: (1 + length / 16) * (1 + 0.7 * curls),
+            pigment: pigmentOf(color), grey, comb: p => {
+                // a moustache goes to both sides, off the lips. The rest goes down, and at the jaw a bit to the front
+                const x = p.x - mx, above = smoothstep(p.y - my, -0.004, 0.006) * (1 - smoothstep(Math.abs(x), 0.03, 0.042)), side = Math.sign(x) * smoothstep(Math.abs(x), 0, 0.004)
+                return new Vector3((0.4 + 1.1 * long) * above * side + 0.35 * Math.sin(700 * p.x + 300 * p.y), -0.9 - 0.9 * long * (1 - 0.6 * above), lerp(0.15, 0.5, long) * (1 - above))
+            },
         }), {scatter: 0.7, specular: 0.8 * (hair?.shine ?? 1), minWidth: 0.2, depth: 0.8, tufts: 0.8})
     }
 
@@ -778,7 +900,8 @@ export class Face {
         this.head.geometry.dispose()
         this.shirt.geometry.dispose()
         this._rest.dispose()
-        for (const e of [...this.eyes, ...this._tissues]) {
+        for (const image of this._pictures.values()) image.then(i => i?.close()).catch(() => { /* it was not loaded */ })
+        for (const e of [...this.eyes, ...this._tissues, ...this.mouth ? [this.mouth] : []]) {
             e.geometry.dispose()
             ;(e.material as any).dispose()
         }

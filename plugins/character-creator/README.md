@@ -22,7 +22,7 @@ import {Face, FaceModel, randomFace} from '@threepipe/plugin-character-creator'
 
 const viewer = new ThreeViewer({canvas, plugins: [HairPlugin, EyePlugin, SkinPlugin]})
 
-const model = await FaceModel.Load('https://files.threepipe.org/a/7aabcd39bb8a8c67/')
+const model = await FaceModel.Load('https://files.threepipe.org/a/069be6c77df58293/')
 const face = await Face.Create(model, viewer.renderManager.webglRenderer, randomFace(7))
 viewer.scene.addObject(face.object)
 ```

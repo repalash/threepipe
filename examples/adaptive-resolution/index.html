@@ -24,27 +24,6 @@
             margin: 0;
             overflow: hidden;
         }
-        #ar-panel {
-            position: absolute;
-            top: 16px;
-            left: 16px;
-            width: min(320px, calc(100% - 32px));
-            box-sizing: border-box;
-            padding: 16px;
-            border-radius: 12px;
-            background: rgba(255, 255, 255, 0.92);
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
-            font: 14px/1.45 system-ui, sans-serif;
-            color: #1f1f1f;
-        }
-        #ar-panel h1 { font-size: 18px; margin: 0 0 4px; }
-        #ar-panel p { margin: 0 0 12px; }
-        #ar-panel dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; margin: 12px 0 0; }
-        #ar-panel dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
-        #ar-panel label { display: flex; align-items: center; gap: 10px; min-height: 40px; }
-        #ar-panel label > span { flex: 0 0 96px; }
-        #ar-panel input[type=range] { flex: 1; min-width: 0; }
-        #ar-panel input[type=checkbox] { width: 20px; height: 20px; }
     </style>
     <script type="module" src="../examples-utils/global-loading.mjs"></script>
     <script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./script.js"></script>
@@ -54,18 +33,6 @@
 <div id="canvas-container">
     <canvas id="mcanvas"></canvas>
 </div>
-<section id="ar-panel">
-    <h1>Adaptive Resolution</h1>
-    <p>Drag to turn the scene. Raise the work until it is slow: the picture gets coarser while it moves, and sharp when it stands still.</p>
-    <label><span>Work per pixel</span><input id="ar-work" type="range" min="0" max="100" value="0"></label>
-    <label><span>Turn by itself</span><input id="ar-turn" type="checkbox"></label>
-    <label><span>Adapt</span><input id="ar-adapt" type="checkbox" checked></label>
-    <dl>
-        <dt>Frames per second</dt><dd id="ar-fps">still</dd>
-        <dt>Resolution now</dt><dd id="ar-now"></dd>
-        <dt>In motion</dt><dd id="ar-scale"></dd>
-    </dl>
-</section>
 
 </body>
 </html>
