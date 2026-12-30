@@ -44,7 +44,7 @@ It does not help when the CPU is what takes long (many objects, meshes that are 
 
 ## How it decides
 
-- After 4 to 10 slow frames it goes straight to the resolution that should fit: 80, 65, 50 or 40 % of each side.
-- If frames are not at least 8 % faster then, it takes the step back and waits 20 seconds before the next try, then longer each time. This is also what happens with a battery saver that holds the page at 30 frames a second.
-- With time to spare for 30 frames it tries one step up, at first after 10 seconds.
+- After 5 to 10 slow frames it goes straight to the resolution that should fit: 80, 65, 50 or 40 % of each side.
+- If frames do not get faster then, it measures the resolution before once more, as the scene may have become heavier meanwhile. When fewer pixels really do not help, it stays with the full resolution, and tries again after 10 seconds, then less and less often, or as soon as the load changes. This is what happens with a battery saver that holds the page at 30 frames a second.
+- With time to spare it tries one step up, at first after 2.5 seconds, and less often each time that it was too much.
 - 0.2 seconds after the last change the full resolution comes back. Recordings (`CanvasRecorderPlugin`) and XR are left alone.

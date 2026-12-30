@@ -99,8 +99,8 @@ export class AdaptiveResolutionPlugin extends AViewerPluginSync<AdaptiveResoluti
         this._set = scale === this._full ? 0 : scale
         if (manager.renderScale === scale) return
         manager.renderScale = scale
-        // the targets are made again: the next frames do not count
-        this._skip = 2
+        // the targets are made again, and the GPU still draws frames of the size before: those do not count
+        this._skip = 2 + Math.min(manager.maxQueuedFrames, 3)
     }
 
     /** XR has its own resolution, and a recording should have all of it */
