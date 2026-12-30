@@ -497,6 +497,7 @@ HA="Authorization: Bearer $AK"
 [ "$(code -X POST -H "$HA" "$A/api/v1/access-links")" = "403" ] && ok "app key: no access links" || bad "app key access links"
 [ "$(code -H "$HA" "$A/api/v1/me")" = "403" ] && ok "app key: no me" || bad "app key me"
 # the random handle of our own app's user can be picked once; what was saved before keeps its address, an item from before the column too
+OT=$(tok "$(curl -s -X POST "$A/api/v1/table/users/auth/login-password" -H 'content-type: application/json' -d "{\"identity\":\"$OU@x.test\",\"password\":\"pass12345\"}")") # signed out above
 HO="Authorization: Bearer $OT"; RH=$(curl -s -H "$HO" "$A/api/v1/me" | j "['username']")
 up() { curl -s -X PUT -H "$HO" --data-binary "$2" "$A/api/v1/drive/files?name=$1&visibility=link"; }
 I1=$(up before.txt one); I2=$(up older.txt two); D1=$(echo "$I1" | j "['id']"); D2=$(echo "$I2" | j "['id']")
