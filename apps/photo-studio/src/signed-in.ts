@@ -1,3 +1,3 @@
-import {CloudAuth} from '@threepipe/plugin-cloud/auth/CloudAuth'
+import {finishSignIn} from './cloud/session'
 
-CloudAuth.finishPopup()
+finishSignIn()

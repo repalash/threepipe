@@ -376,7 +376,8 @@ is developed can save to the user's drive. There is nothing to register: the app
 without our sign-in page (`GET /api/v1/sign-in-options` says which are set up). `CloudAuth.signInPopup()` of
 `@threepipe/plugin-cloud` does it in a small window, so the app's page stays open.
 
-**Our own apps** (the var `OWN_APPS` in `wrangler.jsonc`: hosts, never a page on the files host) are for people who came to use the
+**Our own apps** (the var `OWN_APPS` in `wrangler.jsonc`: for each, the one page that takes its key, never one on the files host; any
+other page of its host is refused with a 400, and so is a request without `state`) are for people who came to use the
 app and need not know threepipe cloud. They skip the consent page and get their own folder only; the key lasts 30 days; an account
 without a handle gets a random one (`user-k3x9q2mf`) instead of the card. `&access=drive` and `&prompt=consent` ask as for any app.
 
