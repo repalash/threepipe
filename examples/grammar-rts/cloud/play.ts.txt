@@ -42,7 +42,8 @@ const open = v => {
     f.title = '${g.name}'
     f.allow = 'fullscreen; autoplay; clipboard-write; web-share'
     f.name = 'gc-kept:' + JSON.stringify(all())
-    f.src = FILES + 'v/' + v + '/' + PAGE
+    // (…teenyapp.com/?sandbox: straight into it)
+    f.src = FILES + 'v/' + v + '/' + PAGE + (/(^|[?&#])sandbox\\b/.test(location.search + location.hash) ? '&sandbox' : '')
     if (frame) frame.remove()
     document.body.append(frame = f)
     shown = v

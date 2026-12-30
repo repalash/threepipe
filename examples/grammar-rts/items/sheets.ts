@@ -21,6 +21,8 @@ export type SheetId = typeof SHEETS[number]
 export interface Desk {
     /** resolves when the land and the town stand */
     begin(n: NewGame, guide: boolean): Promise<void>
+    /** straight into the sandbox, on a land of its own */
+    freely(n: NewGame): Promise<void>
     keeper: Keeper
     sounds: Sounds
     /** the game is kept there; one that was kept goes on */
@@ -109,6 +111,7 @@ export class Sheets {
         }
         const does: Record<string, () => void> = {
             friend: () => { desk.close(); desk.friend() },
+            freely: () => { box.dataset.look = 'card'; box.innerHTML = `<h1 class="logo">${GAME}</h1><p class="status">…</p>`; desk.freely({...this._new, battle: false, land: 'islands'}).catch(e => { this._said = (e as Error).message; again() }) },
             title: go('title'), new: go('new'), help: go('help'), back, close: () => desk.close(), playOn: () => { this._play.playOn(); desk.close() }, save: other('saves-panel', true), load: other('saves-panel'), settings: other('settings-panel'), goOn: () => void this._do(async() => desk.goOn(near), again),
             tutorial: () => begin({...this._new, battle: desk.canFight(), rivals: 1, level: 'easy', land: 'valley'}, true), steps: () => desk.steps(), begin: () => { begin({...this._new, battle: this._new.battle && desk.canFight()}, this._wants ?? desk.guide); this._new.seed = 1 + Math.floor(Math.random() * 99999) },
             // (pressed twice: a page in a frame may not ask)
@@ -131,6 +134,7 @@ export class Sheets {
         return `<div class="crest">${icon('hall')}</div><h1 class="logo">${GAME}</h1><div class="rule"></div>
             <div class="col">${d.has('guide-panel') ? `<button class="${first ? 'primary' : ''}" data-go="tutorial" title="A small game with an easy rival, step by step">First steps</button>` : ''}
                 <button class="${first ? '' : 'primary'}" data-go="new">New game</button>
+                <button data-go="freely" title="Shape land, build, plant: all of it free, and all of it can be taken back">Sandbox</button>
                 ${last ? '<button data-go="goOn">Continue</button>' : ''}
                 ${d.shown('saves-panel') ? '<button data-go="load">Load</button>' : ''}
                 ${d.shown('settings-panel') ? '<button data-go="settings">Settings</button>' : ''}

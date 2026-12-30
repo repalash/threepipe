@@ -31,6 +31,8 @@ export interface Around {
     straighten(): void
     /** another game, with what was chosen */
     begin(n: NewGame): Promise<void>
+    /** a land of one's own, and straight into the sandbox on it */
+    freely(n: NewGame): Promise<void>
     keeper: Keeper
     sounds: Sounds
     keep(s: Slot): Promise<void>
@@ -170,7 +172,7 @@ export class Interface {
         this._of.get('map-panel')!.append(this._map)
         this.root.append(this._top, ...Object.values(this._float), this._bottom, this._tip, this._hint, this._dawn, this._controls, this._cover)
         this._sheets = new Sheets(_play, _table, {
-            begin: async(n, steps) => { this.guide.end(); await _around.begin(n); this.open(null); if (steps && _around.has('guide-panel')) this.guide.begin() }, keeper: _around.keeper, sounds: _around.sounds, keep: async s => _around.keep(s),
+            begin: async(n, steps) => { this.guide.end(); await _around.begin(n); this.open(null); if (steps && _around.has('guide-panel')) this.guide.begin() }, freely: async n => { this.guide.end(); await _around.freely(n) }, keeper: _around.keeper, sounds: _around.sounds, keep: async s => _around.keep(s),
             goOn: async s => { await _around.goOn(s); this.guide.end(); this.open(null) }, written: () => _around.written(), goOnWith: async k => { await _around.goOnWith(k); this.guide.end(); this.open(null) }, moves: v => _around.moves(v), picture: v => _around.picture(v), get guide() { return !guideSeen() }, steps: () => { this.open(null); this.guide.begin() }, resign: () => { this.open(null); this._play.resign() },
             canFight: () => _around.canFight(), has: i => _around.has(i), shown: id => this._shown.includes(id), playerColour: () => _around.playerColour(), close: () => this.open(null), open: id => this.open(id), friend: () => _around.friend(), items: _around.items, sandbox: () => _around.sandbox,
         })

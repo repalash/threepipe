@@ -178,7 +178,7 @@ async function init() {
         },
         view: () => ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as const).flatMap(([a, b]) => { const p = field.under(a, b) ?? field.under(a, b * 0.4); return p ? [[p.x, p.z] as [number, number]] : [] }),
         look: (x, z) => { controls.touched = true; controls.flyTo({x, z}) }, straighten: () => controls.flyTo({yaw: YAW}),
-        begin: async n => newGame(n), keeper, sounds, keep: async s => keepGame(s), goOn: async s => goOnWith(await keeper.get(s)), goOnWith: async k => goOnWith(k),
+        begin: async n => newGame(n), freely: async n => { await newGame(n); face.open(null); sandbox!.enter() }, keeper, sounds, keep: async s => keepGame(s), goOn: async s => goOnWith(await keeper.get(s)), goOnWith: async k => goOnWith(k),
         written: () => { const w = writtenDown(); return {...w, name: 'gablecrown-' + w.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')} },
         speed: v => { if (v) game.speed = v; return game.speed }, stopped: v => { if (v !== undefined) { stopped = v; game.paused = v } return stopped },
         picture: v => { if (v !== undefined) { strength.choose(v); writeJson(PICTURE, v) } return strength.chosen },
@@ -357,7 +357,7 @@ async function init() {
         field.only(!inGame && SANDS.has(at.id) ? at.id : null)
         paper()
         gameOnly()
-        if (inGame && at.id === 'gablecrown' && !greeted && !game.chosen && game.has('start-panel')) { greeted = true; void Promise.race([keeper.known(), new Promise(r => setTimeout(r, 2500))]).then(() => face.open('start-panel')) }
+        if (inGame && at.id === 'gablecrown' && !greeted && !game.chosen && game.has('start-panel')) { greeted = true; void Promise.race([keeper.known(), new Promise(r => setTimeout(r, 2500))]).then(() => { face.open('start-panel'); /* (a link straight into the sandbox) */ if (q.has('sandbox')) face.root.querySelector<HTMLElement>('[data-go=freely]')?.click() }) }
         const o = alone.object
         field.ground.root.visible = !on
         game.root.visible = !on
