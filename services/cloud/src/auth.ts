@@ -3,7 +3,7 @@ import {getCookie} from 'hono/cookie'
 import {HTTPException} from 'hono/http-exception'
 import type {CloudEnv} from './env'
 import type {UserLimits} from './limits'
-import {HANDLE_FREE, HandlePending} from './handle'
+import {HANDLE_FREE, HandlePending, isRandomHandle} from './handle'
 import {limitApi} from './rateLimit'
 
 export type Role = 'member' | 'staff' | 'admin'
@@ -15,6 +15,8 @@ export interface CloudUser {
     role: Role
     /** a Google sign-up that has not picked its handle yet (src/handle.ts): only HANDLE_FREE routes */
     handlePending: boolean
+    /** the handle is the random one of a sign-in from one of our own apps: they may still pick one, once (src/handle.ts) */
+    handleRandom: boolean
     /** the user's own limits (user_limits), where an admin set them */
     limits: UserLimits
     /** id of the access link when the request uses an access key (src/access.ts) or an app key (src/connect.ts) */
@@ -87,7 +89,7 @@ export async function requireUserAndScope(c: Context<CloudEnv>, uploadScope?: st
     const role: Role = row.role === 'admin' || row.role === 'staff' ? row.role : 'member'
     const limits: UserLimits = {}
     for (const k of ['drive_quota', 'projects', 'reports_daily'] as const) if (row[k] !== null) limits[k] = row[k]
-    const user: CloudUser = {id: row.id, username: row.username, email: row.email, role, handlePending: !row.handle_set, limits, link, ...row.link_name ? {linkName: row.link_name} : {}, app, scope}
+    const user: CloudUser = {id: row.id, username: row.username, email: row.email, role, handlePending: !row.handle_set, handleRandom: !!row.handle_set && isRandomHandle(row.username), limits, link, ...row.link_name ? {linkName: row.link_name} : {}, app, scope}
     if (user.handlePending && !HANDLE_FREE.test(c.req.path)) throw new HandlePending()
     c.set('cloudUser', user)
     return {user, scopeRow}

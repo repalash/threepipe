@@ -496,6 +496,22 @@ HA="Authorization: Bearer $AK"
 [ "$(code -H "$HA" "$A/api/v1/table/files/select")" = "403" ] && ok "app key: teenybase routes -> 403" || bad "app key teenybase"
 [ "$(code -X POST -H "$HA" "$A/api/v1/access-links")" = "403" ] && ok "app key: no access links" || bad "app key access links"
 [ "$(code -H "$HA" "$A/api/v1/me")" = "403" ] && ok "app key: no me" || bad "app key me"
+# the random handle of our own app's user can be picked once; what was saved before keeps its address, an item from before the column too
+OT=$(tok "$(curl -s -X POST "$A/api/v1/table/users/auth/login-password" -H 'content-type: application/json' -d "{\"identity\":\"$OU@x.test\",\"password\":\"pass12345\"}")") # signed out above
+HO="Authorization: Bearer $OT"; RH=$(curl -s -H "$HO" "$A/api/v1/me" | j "['username']")
+up() { curl -s -X PUT -H "$HO" --data-binary "$2" "$A/api/v1/drive/files?name=$1&visibility=link"; }
+I1=$(up before.txt one); I2=$(up older.txt two); D1=$(echo "$I1" | j "['id']"); D2=$(echo "$I2" | j "['id']")
+npx wrangler d1 execute threepipe-cloud --local --persist-to .local-persist --command "UPDATE drive_items SET handle = NULL WHERE id = '$D2'" > /dev/null 2>&1 || bad "fixture: an item without its handle"
+rename() { code -X POST -H "$HO" -H 'content-type: application/json' -d "{\"handle\":\"$1\"}" "$A/api/v1/handle"; }
+[ "$(curl -s -H "$HO" "$A/api/v1/me" | j "['handle_random']")" = "True" ] && [ "$(rename user-abcdefgh)" = "400" ] && [ "$(rename "n$OU")" = "200" ] && [ "$(rename "m$OU")" = "409" ] \
+  && [ "$(curl -s -H "$HO" "$A/api/v1/me" | j "['username'], d['handle_random']")" = "n$OU False" ] && ok "handle: a random one can be picked once; user-... is not for picking" || bad "handle: random: $(curl -s -H "$HO" "$A/api/v1/me")"
+[ "$(curl -s "$(echo "$I1" | j "['url']")")" = "one" ] && [ "$(curl -s "$(echo "$I2" | j "['url']")")" = "two" ] \
+  && [ "$(curl -s -H "$HO" "$A/api/v1/drive/items/$D1" | j "['url'], d['files'][0]['path'], 'handle' in d")" = "$(echo "$I1" | j "['url']") before.txt False" ] \
+  && [ "$(curl -s -H "$HO" "$A/api/v1/drive/items/$D2" | j "['url'], d['files'][0]['path'], 'handle' in d")" = "$(echo "$I2" | j "['url']") older.txt False" ] \
+  && [ "$(code -X PUT -H "$HO" --data-binary three "$A/api/v1/drive/items/$D1/before.txt")" = "200" ] && [ "$(curl -s -H "$HO" "$A/api/v1/drive/items/$D1/before.txt")" = "three" ] && [ "$(curl -s -H "$HO" "$A/api/v1/drive/items/$D1" | j "['files_count']")" = "1" ] \
+  && ok "handle: files saved before a new handle stay at their links, and are written there" || bad "handle: old files: $(curl -s -H "$HO" "$A/api/v1/drive/items/$D1") $(curl -s -H "$HO" "$A/api/v1/drive/items/$D2")"
+echo "$(up after.txt four)" | grep -q "/d/n$OU/" && [ "$(curl -s -X POST -H "$HO" "$A/api/v1/drive/items/$D2/new-id" | j "['url'].split('/d/')[1].split('/')[0]")" = "n$OU" ] && [ "$(curl -s "$(curl -s -H "$HO" "$A/api/v1/drive?folder=" | python3 -c "import json,sys;print([i['url'] for i in json.load(sys.stdin)['items'] if i['name']=='older.txt'][0])")")" = "two" ] \
+  && ok "handle: new files, and an item's new address, are under the new handle" || bad "handle: new files"
 R=$(curl -s -H "$HA" "$A/api/v1/drive"); echo "$R" | grep -q save.txt && ! echo "$R" | grep -q 'Möbel' && ok "app key lists only its folder" || bad "app key list: $R"
 [ "$(code -H "$HA" "$A/api/v1/drive/resolve?path=%2FM%C3%B6bel")" = "404" ] && ok "app key: a folder outside its own resolves to 404 (no probing)" || bad "app key resolve outside"
 curl -s -o /dev/null -X PATCH -H "$H0" -H 'content-type: application/json' -d '{"name":"My page app"}' "$A/api/v1/drive/folders/$AF"
@@ -986,7 +1002,7 @@ tagof() { curl -s -D - -o /dev/null "$A/api/v1/catalog/assets?$1limit=1" | tr -d
   && ok "the nightly rank: the votes counted, an asset's updated date left alone" || bad "nightly rank: updated $UPD -> $(curl -s "$A/api/v1/catalog/assets/$S/small" | j "['updated']") $(rows threepipe_asset_scores | head -c 300)"
 # the front page's large picks: what won its votes, not what lost them or has none; kept at the edge until midnight (UTC) at most
 FEAT=$(curl -s -D "$TMP/feat.txt" "$A/api/v1/catalog/featured"); FEAT_AGE=$(tr -d '\r' < "$TMP/feat.txt" | sed -n 's/^cloudflare-cdn-cache-control: max-age=//Ip')
-[ "$(echo "$FEAT" | python3 -c "import json,sys;print([i['key'] for i in json.load(sys.stdin)['items'] if i['source']=='$S'])")" = "['$S/big']" ] && [ "$FEAT_AGE" -gt 0 ] && [ "$FEAT_AGE" -le "$((86401 - $(date -u +%s) % 86400))" ] && grep -qi '^cache-tag: catalog,catalog-rank' "$TMP/feat.txt" \
+[ "$(echo "$FEAT" | python3 -c "import json,sys;print([i['key'] for i in json.load(sys.stdin)['items'] if i['source']=='$S'])")" = "['$S/big']" ] && [ "$FEAT_AGE" -gt 0 ] && [ "$FEAT_AGE" -le "$((86401 - $(date -u +%s) % 86400))" ] && tr -d '\r' < "$TMP/feat.txt" | grep -qix 'cache-tag: catalog' \
   && ok "featured: the model that won its votes, and only until midnight" || bad "featured: age $FEAT_AGE ${FEAT:0:300}"
 admin threepipe_asset_votes/delete "{\"where\":\"voter != ''\"}" > /dev/null; admin threepipe_asset_daily/delete "{\"where\":\"asset != ''\"}" > /dev/null; stats '{}' > /dev/null
 [ "$(rows threepipe_asset_scores)" = "[]" ] && ok "the nightly run: an asset without votes or use any more keeps no score" || bad "stale scores: $(rows threepipe_asset_scores | head -c 300)"

@@ -161,18 +161,20 @@ const UI = (() => {
 
     /* ---------- "Choose your handle": a Google sign-up picks the name of its drive (src/handle.ts) ---------- */
     async function chooseHandle(target, {next} = {}) {
-        let suggestion = ''
-        try { suggestion = (await getJson('/api/v1/me')).username || '' } catch (e) { /* the field stays empty */ }
+        let suggestion = '', random = false
+        // a random handle (an account made in one of our own apps) is no suggestion
+        try { const x = await getJson('/api/v1/me'); random = x.handle_random; suggestion = random ? '' : x.username || '' } catch (e) { /* the field stays empty */ }
         target.hidden = false
         const app = el('app'); if (app) app.hidden = true
         target.innerHTML = '<div class="card">' + brand() + '<h1>Choose your handle</h1>'
-            + '<p>It is in the links to your files (<code>d/<b data-h-preview></b>/…</code>) and cannot change later.</p>'
+            + '<p>It is in the links to your files (<code>d/<b data-h-preview></b>/…</code>) and cannot change later.' + (random ? ' Links you have shared keep working.' : '') + '</p>'
             + '<form class="stack" data-handle-form><input class="lg" name="handle" autocomplete="username" spellcheck="false" required autofocus>'
-            + '<p class="err" data-err hidden></p><button class="primary lg" type="submit">Continue</button></form></div>'
+            + '<p class="err" data-err hidden></p><button class="primary lg" type="submit">Continue</button>' + (random ? '<button class="lg" type="button" data-later>Not now</button>' : '') + '</form></div>'
         const input = target.querySelector('input'), preview = target.querySelector('[data-h-preview]'), err = target.querySelector('[data-err]')
         input.value = suggestion.toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 32)
         const show = () => { preview.textContent = input.value || 'handle' }
         input.addEventListener('input', show); show()
+        target.querySelector('[data-later]')?.addEventListener('click', () => { target.hidden = true; if (app) app.hidden = false })
         target.querySelector('form').addEventListener('submit', async e => {
             e.preventDefault(); err.hidden = true
             const r = await fetch('/api/v1/handle', {method: 'POST', credentials: 'same-origin', headers: {'content-type': 'application/json'}, body: JSON.stringify({handle: input.value.trim()})})
