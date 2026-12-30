@@ -20,6 +20,8 @@ RESPOND_WITH_ERRORS=true
 DEV_LOGIN=true
 # empty: files are served under /_files/ on localhost (production: files.threepipe.org, wrangler.jsonc)
 FILES_HOST=
+# the studio on this machine: http://studio.localhost:8787 (*.localhost is always this machine)
+STUDIO_HOST=studio.localhost
 # reads Analytics Engine for the catalog's nightly counts (src/catalogEvents.ts): an account API token with Account Analytics, Read.
 # Empty: nothing is added up
 ANALYTICS_TOKEN=e2e-analytics

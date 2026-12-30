@@ -8,6 +8,8 @@
 - `auth.signInPopup({provider, returnUrl})`: sign in in a small window, so the app's page stays open; `CloudAuth.finishPopup()`
   is all the page at `returnUrl` calls. `auth.signIn({provider})` too goes straight to `github` or `google`, for an app with its
   own buttons.
+- `auth.follow({returnUrl})`: signs the app in when the person is signed in to threepipe cloud, and out when they are not, with nothing
+  shown. `auth.signOutEverywhere()` signs out of the cloud too, for threepipe's own apps.
 - `new CloudAuth(endpoint, {remember: true})` keeps people signed in for the next visit, for an app on its own origin. Signing in or
   out in one tab does so in the others (`auth.onChange`). `auth.email`.
 - `drive.readTagged(id, path)` and `drive.write(id, path, blob, {ifMatch})`: save over a file only if nobody else did since.

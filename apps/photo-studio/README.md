@@ -18,10 +18,9 @@ VITE_CLOUD=http://localhost:8787 npm run dev   # with a local one (`npm run dev:
 npm test                               # unit tests: the project file, presets, glTF files
 npm run test:e2e [-- save film]        # in a browser, against the local cloud
 npm run typecheck
-npm run deploy                         # builds, and deploys to studio.threepipe.org (`npx wrangler login` once)
 ```
 
-A push to `cloud` (`git push origin master:cloud`) deploys it too, after approval: `.github/workflows/deploy-studio.yml`. The *Beta* badge
+threepipe cloud's Worker serves it, and deploys it with itself: `git push origin master:cloud`, then the approval (services/cloud/README.md). The *Beta* badge
 opens threepipe cloud's feedback dialog; the reports are the project `threepipe`'s, with the surface `studio`.
 
 threepipe and the cloud plugin are built from this checkout (`vite.config.js`), not from npm.
@@ -65,7 +64,8 @@ sample of the studio, a catalog asset, or the person's own file.
 window comes back to `signed-in.html`, which hands the key over and closes. Where a browser blocks the window, the page itself goes,
 and `signed-in.html` leads back to the project. threepipe cloud asks nothing more of a person here, because that page is in its
 `OWN_APPS`; it gives the key to no other page of the site
-(services/cloud/README.md); on another host (a preview, your own port) it shows its page to allow the app.
+(services/cloud/README.md). Someone who is signed in to threepipe cloud already is signed in here without a button, and signing out in
+one signs out of the other (`follow()`). On another host (a preview, your own port) it shows its page to allow the app.
 
 ## Presets in the catalog
 
