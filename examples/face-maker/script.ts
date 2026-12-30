@@ -104,6 +104,8 @@ async function init() {
     const whole = (given: FaceRecipe): FaceRecipe => put({...structuredClone(plain), shape: {...zero}}, given)
     const take = (given: FaceRecipe) => {
         const r: any = whole(given)
+        // a recipe that does not speak of a picture leaves the one that is on
+        if (given.skin?.picture === undefined) for (const key of ['picture', 'pictureAmount', 'pictureRelief']) r.skin[key] = recipe.skin[key as 'picture'] ?? r.skin[key]
         for (const key of Object.keys(recipe) as (keyof Full)[]) if (!(key in r)) delete (recipe as any)[key]
         put(recipe, r)
     }
