@@ -472,13 +472,14 @@ export function catalogRoutes(app: Hono<CloudEnv>) {
         return catalogJson(c, {items, next, ...total ? {total: (total.results[0] as {n: number}).n} : {}}, 200, c.req.query('order') === 'best' ? `${CATALOG_TAG},${RANK_TAG}` : undefined)
     })
 
-    // the front page's large picks: new ones each day (UTC), so the edge keeps them until midnight at most
+    // the front page's large picks: new ones each day (UTC), so the edge keeps them until midnight at most. Not under RANK_TAG: a
+    // ranking run in the day would change them for who comes back
     app.get('/api/v1/catalog/featured', async c => {
         const now = Date.now(), db = c.env.PRIMARY_DB, keys = await featuredKeys(db, new Date(now).toISOString().slice(0, 10))
         const {sql, params} = listQuery(() => undefined, k => k === 'key' ? keys : [], 'ok')
         const rows = keys.length ? (await db.prepare(sql).bind(...params).all()).results as Row[] : []
         for (const r of rows) { delete r._o; parseRow(r) }
-        const response = catalogJson(c, {items: keys.flatMap(k => rows.find(r => r.key === k) ?? [])}, 200, `${CATALOG_TAG},${RANK_TAG}`)
+        const response = catalogJson(c, {items: keys.flatMap(k => rows.find(r => r.key === k) ?? [])})
         if (response.headers.has('cloudflare-cdn-cache-control')) response.headers.set('cloudflare-cdn-cache-control', `max-age=${Math.max(1, Math.ceil((DAY_MS - now % DAY_MS) / 1000))}`)
         return response
     })

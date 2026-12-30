@@ -45,9 +45,9 @@ const VISIBILITIES: Visibility[] = ['private', 'link']
 const ROOT = ''
 
 interface Folder {id: string, name: string, parent_id: string}
-interface Item {id: string, name: string, folder_id: string, entry: string | null, visibility: Visibility, size: number, files_count: number, created: string, updated: string}
+interface Item {id: string, /** the one in its files' keys, when it is stored */ handle: string | null, name: string, folder_id: string, entry: string | null, visibility: Visibility, size: number, files_count: number, created: string, updated: string}
 /** An item's columns, with its size and file count summed from its files (read, never stored). */
-const ITEM_SELECT = `SELECT i.id, i.name, i.folder_id, i.entry, i.visibility, i.created, i.updated,
+const ITEM_SELECT = `SELECT i.id, i.handle, i.name, i.folder_id, i.entry, i.visibility, i.created, i.updated,
     (SELECT COALESCE(SUM(size), 0) FROM files WHERE item_id = i.id AND deleted_at IS NULL) AS size,
     (SELECT COUNT(*) FROM files WHERE item_id = i.id AND deleted_at IS NULL) AS files_count FROM drive_items i`
 
@@ -67,9 +67,9 @@ function label(name: unknown): string {
     return n
 }
 
-/** The item's base key, `d/<handle>/<id>/`. */
-const itemBase = (user: CloudUser, id: string) => `d/${user.username}/${id}/`
-const itemOut = (c: Context<CloudEnv>, user: CloudUser, item: Item) => ({...item, url: fileUrl(c, itemBase(user, item.id) + (item.entry ?? ''))})
+/** The item's base key, `d/<handle>/<id>/`, with the handle the item was made under. */
+const itemBase = (user: CloudUser, item: Pick<Item, 'id' | 'handle'>) => `d/${item.handle ?? user.username}/${item.id}/`
+const itemOut = (c: Context<CloudEnv>, user: CloudUser, {handle, ...item}: Item) => ({...item, url: fileUrl(c, itemBase(user, {...item, handle}) + (item.entry ?? ''))})
 
 // ---- folders and scope ----
 
@@ -201,7 +201,7 @@ async function writeFile(c: Context<CloudEnv>, user: CloudUser, item: Item, rel:
     const segs = cleanSegments(rel)
     if (!segs) throw new HTTPException(400, {message: 'bad file path (no \\ ? # %, control characters or dot files)'})
     rel = segs.join('/')
-    const key = itemBase(user, item.id) + rel
+    const key = itemBase(user, item) + rel
     const size = src.size
     const quota = driveQuota(user)
     const db = c.env.PRIMARY_DB
@@ -488,9 +488,9 @@ export function driveRoutes(app: Hono<CloudEnv>) {
         }
         const name = await freeName(c, user.id, folder, label(c.req.query('name')))
         const rel = name.replace(/[\\?#%]/g, '_').replace(/^\./, '_')
-        const item: Item = {id: randomCode(16), name, folder_id: folder, entry: null, visibility: newVisibility(c.req.query('visibility')), size: 0, files_count: 0, created: '', updated: ''}
-        placed(await naming(name, c.env.PRIMARY_DB.prepare(`INSERT INTO drive_items (id, owner_id, folder_id, name, visibility) SELECT ?1, ?2, ?3, ?4, ?5
-                WHERE ${parentExists('?3', '?2')} AND ${nameFreeOf('folders', '?3', '?4', '?2')}`).bind(item.id, user.id, folder, name, item.visibility).run()), name)
+        const item: Item = {id: randomCode(16), handle: user.username, name, folder_id: folder, entry: null, visibility: newVisibility(c.req.query('visibility')), size: 0, files_count: 0, created: '', updated: ''}
+        placed(await naming(name, c.env.PRIMARY_DB.prepare(`INSERT INTO drive_items (id, owner_id, folder_id, name, visibility, handle) SELECT ?1, ?2, ?3, ?4, ?5, ?6
+                WHERE ${parentExists('?3', '?2')} AND ${nameFreeOf('folders', '?3', '?4', '?2')}`).bind(item.id, user.id, folder, name, item.visibility, item.handle).run()), name)
         try {
             await writeFile(c, user, item, rel, src)
         } catch (e) {
@@ -499,7 +499,7 @@ export function driveRoutes(app: Hono<CloudEnv>) {
                 c.env.PRIMARY_DB.prepare('DELETE FROM files WHERE item_id = ?').bind(item.id),
                 c.env.PRIMARY_DB.prepare('DELETE FROM drive_items WHERE id = ?').bind(item.id),
             ])
-            await c.env.CLOUD_BUCKET.delete(itemBase(user, item.id) + rel)
+            await c.env.CLOUD_BUCKET.delete(itemBase(user, item) + rel)
             throw e
         }
         return c.json(itemOut(c, user, await itemOf(c, user, item.id)), 201)
@@ -519,8 +519,8 @@ export function driveRoutes(app: Hono<CloudEnv>) {
             if (!entry) throw new HTTPException(400, {message: 'bad entry'})
         }
         const id = randomCode(16)
-        placed(await naming(name, c.env.PRIMARY_DB.prepare(`INSERT INTO drive_items (id, owner_id, folder_id, name, entry, visibility) SELECT ?1, ?2, ?3, ?4, ?5, ?6
-                WHERE ${parentExists('?3', '?2')} AND ${nameFreeOf('folders', '?3', '?4', '?2')}`).bind(id, user.id, folder, name, entry, visibility).run()), name)
+        placed(await naming(name, c.env.PRIMARY_DB.prepare(`INSERT INTO drive_items (id, owner_id, folder_id, name, entry, visibility, handle) SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
+                WHERE ${parentExists('?3', '?2')} AND ${nameFreeOf('folders', '?3', '?4', '?2')}`).bind(id, user.id, folder, name, entry, visibility, user.username).run()), name)
         return c.json(itemOut(c, user, await itemOf(c, user, id)), 201)
     })
 
@@ -533,7 +533,7 @@ export function driveRoutes(app: Hono<CloudEnv>) {
     app.get('/api/v1/drive/items/:id', async(c) => {
         const user = await requireUser(c)
         const item = await itemOf(c, user, c.req.param('id'))
-        const base = itemBase(user, item.id)
+        const base = itemBase(user, item)
         return c.json({...itemOut(c, user, item), files: (await itemFiles(c, item)).map(f => ({...f, path: f.path.slice(base.length)}))})
     })
 
@@ -541,7 +541,7 @@ export function driveRoutes(app: Hono<CloudEnv>) {
         const user = await requireUser(c)
         const item = await itemOf(c, user, c.req.param('id'))
         const segs = cleanSegments(c.req.param('path'))
-        const obj = segs ? await c.env.CLOUD_BUCKET.get(itemBase(user, item.id) + segs.join('/')) : null
+        const obj = segs ? await c.env.CLOUD_BUCKET.get(itemBase(user, item) + segs.join('/')) : null
         if (!obj || obj.customMetadata?.owner !== user.id) throw new HTTPException(404, {message: 'not found'})
         const headers = new Headers()
         obj.writeHttpMetadata(headers)
@@ -632,7 +632,7 @@ export function driveRoutes(app: Hono<CloudEnv>) {
     app.post('/api/v1/drive/items/:id/new-id', async(c) => {
         const user = await requireUser(c)
         const item = await itemOf(c, user, c.req.param('id'))
-        const oldBase = itemBase(user, item.id), id = randomCode(16), newBase = itemBase(user, id)
+        const oldBase = itemBase(user, item), id = randomCode(16), newBase = itemBase(user, {id, handle: user.username})
         const db = c.env.PRIMARY_DB, bucket = c.env.CLOUD_BUCKET
         // 0. Old objects a change before could not delete (step 4) go first, with the item as it is when R2 fails again.
         await purgePending(c, item)
@@ -658,7 +658,7 @@ export function driveRoutes(app: Hono<CloudEnv>) {
         // id removes the objects, so the old links do not stay readable for good.
         const at = new Date().toISOString()
         const [, moved] = await db.batch([
-            db.prepare('UPDATE drive_items SET id = ? WHERE id = ?').bind(id, item.id),
+            db.prepare('UPDATE drive_items SET id = ?, handle = ? WHERE id = ?').bind(id, user.username, item.id),
             db.prepare('UPDATE files SET item_id = ?1, path = ?2 || substr(path, ?3) WHERE item_id = ?4 RETURNING path, version').bind(id, newBase, oldBase.length + 1, item.id),
             db.prepare(`INSERT INTO files (id, owner_id, bucket, prefix, path, size, item_id, deleted_at, deleted_reason)
                     SELECT lower(hex(randomblob(16))), ?1, ?2, 'd', ?3 || substr(path, ?4), 0, ?5, ?6, ?7 FROM files WHERE item_id = ?5 AND deleted_at IS NULL
@@ -739,6 +739,6 @@ export function driveRoutes(app: Hono<CloudEnv>) {
         const ttl = (await jsonBody<{ttl?: number}>(c)).ttl ?? SIGN_DEFAULT_SECONDS
         if (!Number.isInteger(ttl) || ttl <= 0 || ttl > SIGN_MAX_SECONDS) throw new HTTPException(400, {message: `ttl is seconds, 1 to ${SIGN_MAX_SECONDS}`})
         const exp = Math.floor(Date.now() / 1000) + ttl
-        return c.json({url: fileUrl(c, await signItem(c.env, itemBase(user, item.id), exp)), expires_at: new Date(exp * 1000).toISOString()})
+        return c.json({url: fileUrl(c, await signItem(c.env, itemBase(user, item), exp)), expires_at: new Date(exp * 1000).toISOString()})
     })
 }

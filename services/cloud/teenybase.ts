@@ -1,12 +1,14 @@
 import {DatabaseSettings, sqlValue, TableAuthExtensionData, TableRulesExtensionData} from 'teenybase'
 import {baseFields, authFields, createdTrigger, updatedTrigger} from 'teenybase/scaffolds/fields'
 
-// The username is the handle: the user's drive is `d/<username>/`, so it is picked once and never changes.
+// The username is the handle, in the URLs of the user's drive (`d/<username>/`), so it is picked once and never changes.
 // `handle_set`: when it was picked (src/handle.ts). GitHub gives its login and a password sign-up names it; a Google
 // sign-up has none (teenybase makes one from the email), so the user picks it on the first visit. Only the Worker writes it.
+// `handle_random`: 1 while it is the random one an account got from one of our own apps: the user may still pick one, once.
 const userFields = [
     ...authFields.map(f => f.name === 'username' ? {...f, noUpdate: true} : f),
     {name: 'handle_set', type: 'text', sqlType: 'text', noInsert: true, noUpdate: true},
+    {name: 'handle_random', type: 'integer', sqlType: 'integer', noInsert: true, noUpdate: true},
 ]
 
 /**
@@ -173,6 +175,9 @@ export default {
             {name: 'name', type: 'text', sqlType: 'text', notNull: true},
             {name: 'entry', type: 'text', sqlType: 'text'},
             {name: 'visibility', type: 'text', sqlType: 'text', notNull: true, default: sqlValue('private')},
+            // the handle in its files' keys (`d/<handle>/<id>/`): they stay where they are when the owner picks another (src/handle.ts).
+            // Empty on items made before 2026-12-30: the owner's
+            {name: 'handle', type: 'text', sqlType: 'text'},
         ],
         indexes: [{fields: ['owner_id', 'folder_id', 'name'], unique: true}],
         triggers: [createdTrigger, updatedTrigger],

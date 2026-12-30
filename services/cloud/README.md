@@ -91,9 +91,11 @@ npm run deploy                   # the first one creates the D1 database: commit
 - GitHub (`GITHUB_CLIENT_ID`/`_SECRET`) and Google (`GOOGLE_CLIENT_ID`/`_SECRET`; the Google button shows only when it is
   set). OAuth callback URLs: `https://cloud.threepipe.org/api/v1/table/users/auth/oauth/<github|google>/callback`.
   A Google sign-in with the email of an existing account signs in to that account.
-- The handle (`users.username`, in every `d/<handle>/` URL) never changes. GitHub gives the login; a new Google account
+- The handle (`users.username`, in the `d/<handle>/` URLs) is picked once. GitHub gives the login; a new Google account
   has none, so it picks one on its first visit ("Choose your handle", `POST /api/v1/handle`); until then every route but
-  `/api/v1/me` answers 403 `{handle: true}` (`src/handle.ts`).
+  `/api/v1/me` answers 403 `{handle: true}` (`src/handle.ts`). An account made in one of our own apps has a random one
+  (`user-k3x9q2mf`, `users.handle_random`) and may pick another once, on `/account`. A drive item keeps the handle it was made
+  under (`drive_items.handle`), so its files and links stay where they are.
 - Not Cloudflare yet: its profile has no email-verified flag, and accounts are linked by email.
 
 ## API
@@ -101,7 +103,7 @@ npm run deploy                   # the first one creates the D1 database: commit
 | Route | Who | What |
 |---|---|---|
 | `/api/v1/table/users/auth/...` | anyone | sign-up / login (password, local), GitHub and Google sign-in (`/api/v1/table/users/auth/oauth/<github\|google>`) |
-| `GET /api/v1/sign-in-options`, `POST /api/v1/handle` `{handle}` | anyone / a new Google account | the sign-in buttons; pick the handle once |
+| `GET /api/v1/sign-in-options`, `POST /api/v1/handle` `{handle}` | anyone / a new Google account | the sign-in buttons; pick the handle once (a random one counts as not picked) |
 | `POST /api/v1/access-links` `{name?}` | signed in | → `{id, name, url}`; the url is `/api/v1/access/agents.md#<code>`: the code is never sent in a URL, so no log has it. In a `.env` file, keep it in quotes |
 | `GET /api/v1/access/agents.md` | anyone | instructions and the API for agents |
 | `POST /api/v1/access/key` with the code as the body | the link | the user's JWT with `meta.link` (30 days); deleting the link revokes it |
@@ -159,7 +161,7 @@ an `HTTPException` or, for a catalog 404 that may be cached, build the same body
 | `p` | permanent | owner | `p/<name>/…` |
 
 The first segment (`b`: `<repo>/<ref>`) belongs to whoever uploads there first; `d/<handle>` belongs to the user with
-that username (it can't be changed). Roles (`member`, `staff`, `admin`) are set by an admin on `users.role`.
+that username (it can't be changed, but for a random one, once: `src/handle.ts`). Roles (`member`, `staff`, `admin`) are set by an admin on `users.role`.
 
 ## The catalog's queries
 
