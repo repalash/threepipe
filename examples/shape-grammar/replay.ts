@@ -2,26 +2,24 @@ import {
     BoxGeometry, BufferGeometry, Color, InstancedBufferAttribute, InstancedMesh, Matrix4, Object3D, PhysicalMaterial, Quaternion, ThreeViewer, Vector3,
 } from 'threepipe'
 import type {Scope, ShapeModel, Trace} from './engine.js'
+import {type Pose} from './motion.js'
 
 // How a grammar makes a thing, played as it happened. A derivation keeps, for each piece, the rule that placed it and
 // the box that rule was given, back to the first box (Interpreter.traces). Here that is a tree of boxes, shown one
 // level at a time: each box is cut into the boxes of the next level, until each is a piece.
 
-/** A box: its centre, its turn and its size (metres) */
-interface Box {p: Vector3, q: Quaternion, s: Vector3}
-
 /** A box of a rule. One with a `leaf` is a piece: the index of its terminal in the model */
-export interface Node {/** its rule, and those that handed it the whole box */ rules: string[], box: Box, up: Node | null, parts: Node[], leaf?: number, mesh?: string}
+export interface Node {/** its rule, and those that handed it the whole box */ rules: string[], box: Pose, up: Node | null, parts: Node[], leaf?: number, mesh?: string}
 
 export interface Derivation {root: Node, leaves: Node[]}
 
 const THIN = 0.02
-function boxOf(s: Scope): Box {
+export function boxOf(s: Scope): Pose {
     const q = new Quaternion(...s.rotation as [number, number, number, number]), size = new Vector3(...s.size as [number, number, number])
     const p = size.clone().multiplyScalar(0.5).applyQuaternion(q).add(new Vector3(...s.position as [number, number, number]))
     return {p, q, s: size.max(new Vector3(THIN, THIN, THIN))}
 }
-const same = (a: Box, b: Box) => a.p.distanceToSquared(b.p) < 1e-6 && a.s.distanceToSquared(b.s) < 1e-6
+const same = (a: Pose, b: Pose) => a.p.distanceToSquared(b.p) < 1e-6 && a.s.distanceToSquared(b.s) < 1e-6
 
 /** The tree of a derivation. A rule that hands its whole box on to one other rule is no step of its own */
 export function derivation(model: ShapeModel, traces: readonly Trace[]): Derivation {
@@ -51,18 +49,15 @@ export function derivation(model: ShapeModel, traces: readonly Trace[]): Derivat
     return {root, leaves}
 }
 
-/** a box, and one that this step made */
-const PLAIN = new Color('#fbf7ee'), NEW = new Color('#f29b5b')
-const smooth = (x: number) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x) }
+/** Draws boxes: any number of them, each where and in the colour it is said to be */
+const matrix = new Matrix4(), size = new Vector3()
 
-/** The boxes of a derivation at any moment between its first box (0) and its pieces (`levels`) */
 export class Replay {
     readonly object = new Object3D()
     private _mesh?: InstancedMesh
     /** the pieces that are no box (a gable, a column): each its own shape */
     private _shapes = new Map<Node, InstancedMesh>()
     private _material = new PhysicalMaterial({color: '#ffffff', roughness: 0.85, metalness: 0})
-    tree?: Derivation
 
     constructor(private readonly _viewer: ThreeViewer) {
         this.object.name = 'Boxes of the rules'
@@ -80,9 +75,8 @@ export class Replay {
         }])
     }
 
-    /** `shapes`: the shape of a piece that is no box, in the unit box */
-    set(tree: Derivation, shapes: Map<Node, BufferGeometry>) {
-        this.tree = tree
+    /** Room for `most` boxes; `shapes`: the shape of a piece that is no box, in the unit box */
+    set(shapes: Map<Node, BufferGeometry>, most: number) {
         for (const o of this._shapes.values()) { o.removeFromParent(); o.dispose() }
         this._shapes = new Map([...shapes].map(([n, g]) => {
             const o = new InstancedMesh(g, this._material, 1)
@@ -92,11 +86,10 @@ export class Replay {
             this.object.add(o)
             return [n, o]
         }))
-        const most = Math.max(1, tree.leaves.length)
         if (!this._mesh || this._mesh.instanceMatrix.count < most) {
             this._mesh?.removeFromParent()
             this._mesh?.dispose()
-            const m = this._mesh = new InstancedMesh(new BoxGeometry(), this._material, Math.ceil(most * 1.5))
+            const m = this._mesh = new InstancedMesh(new BoxGeometry(), this._material, Math.ceil(most * 1.5) + 8)
             m.instanceColor = new InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3), 3)
             m.castShadow = m.receiveShadow = true
             m.frustumCulled = false
@@ -105,63 +98,38 @@ export class Replay {
     }
 
     /** The boxes of a stage: of each branch, the one of a rule in `whole`, else its pieces; none of what is under a rule in `without` */
-    stage(whole: readonly string[], without: readonly string[] = []): Node[] {
+    stage(tree: Derivation, whole: readonly string[], without: readonly string[] = []): Node[] {
         const out: Node[] = [], walk = (n: Node) => {
             if (n.rules.some(q => without.includes(q))) return
             if (n.leaf !== undefined || n.rules.some(q => whole.includes(q))) out.push(n)
             else n.parts.forEach(walk)
         }
-        if (this.tree) walk(this.tree.root)
+        walk(tree.root)
         return out
     }
 
-    /**
-     * Draws the way from one stage to the next, `f` from 0 to 1: a box that is cut comes apart into its parts; one that
-     * was not there rises. `gone` is how far each piece's box has given way to the piece itself (0 to 1)
-     * @returns how many boxes there are
-     */
-    draw(from: readonly Node[], to: readonly Node[], f: number, gone?: (leaf: Node) => number): number {
-        const mesh = this._mesh
-        if (!mesh) return 0
-        const before = new Set(from), grow = smooth(f / 0.85), gap = Math.sin(Math.PI * Math.min(1, f)) * 0.1
-        const m = new Matrix4(), p = new Vector3(), s = new Vector3(), lo = new Vector3(), hi = new Vector3(), c = new Color()
+    private _k = 0
+    /** A frame of boxes: `begin`, a `put` for each, `end` */
+    begin() {
+        this._k = 0
         for (const o of this._shapes.values()) o.visible = false
-        let k = 0
-        for (const n of to) {
-            const {box} = n, was = before.has(n)
-            let cut: Node | null = null
-            if (!was) for (let u = n.up; u && !cut; u = u.up) if (before.has(u)) cut = u
-            p.copy(box.p); s.copy(box.s)
-            if (!was && f < 1) {
-                if (cut && box.q.angleTo(cut.box.q) < 1e-3) {
-                    // it starts as what of it was in the box that is cut
-                    const inv = box.q.clone().invert(), a = box.p.clone().applyQuaternion(inv), b = cut.box.p.clone().applyQuaternion(inv)
-                    lo.copy(a).addScaledVector(box.s, -0.5).max(b.clone().addScaledVector(cut.box.s, -0.5))
-                    hi.copy(a).addScaledVector(box.s, 0.5).min(b.clone().addScaledVector(cut.box.s, 0.5))
-                    hi.max(lo.clone().addScalar(THIN))
-                    p.copy(lo).add(hi).multiplyScalar(0.5).applyQuaternion(box.q).lerp(box.p, grow)
-                    s.copy(hi).sub(lo).lerp(box.s, grow)
-                    p.addScaledVector(p.clone().sub(cut.box.p), gap)
-                } else {
-                    s.y *= Math.max(0.01, grow)
-                    p.y -= (box.s.y - s.y) / 2
-                }
-            }
-            const g = n.leaf !== undefined && gone ? gone(n) : 0
-            if (g >= 1) continue
-            s.multiplyScalar(1 - g)
-            // (a hair apart, so that two boxes side by side read as two)
-            s.addScalar(-Math.min(0.03, Math.min(s.x, s.y, s.z) * 0.12))
-            c.copy(PLAIN)
-            if (!was) c.lerp(NEW, 1 - 0.55 * smooth((f - 0.6) / 0.4))
-            m.compose(p, box.q, s)
-            const shape = this._shapes.get(n)
-            if (shape) { shape.visible = true; shape.setMatrixAt(0, m); shape.setColorAt(0, c); shape.instanceMatrix.needsUpdate = shape.instanceColor!.needsUpdate = true } else { mesh.setMatrixAt(k, m); mesh.setColorAt(k++, c) }
-        }
-        mesh.count = k
-        mesh.instanceMatrix.needsUpdate = true
-        mesh.instanceColor!.needsUpdate = true
+    }
+    put(n: Node, {p, q, s}: Pose, color: Color) {
+        const mesh = this._mesh, shape = this._shapes.get(n)
+        if (!mesh) return
+        // (a hair apart, so that two boxes side by side read as two)
+        size.copy(s).addScalar(-Math.min(0.03, Math.min(s.x, s.y, s.z) * 0.12))
+        matrix.compose(p, q, size)
+        if (shape) { shape.visible = true; shape.setMatrixAt(0, matrix); shape.setColorAt(0, color); shape.instanceMatrix.needsUpdate = shape.instanceColor!.needsUpdate = true; return }
+        if (this._k >= mesh.instanceMatrix.count) return
+        mesh.setMatrixAt(this._k, matrix)
+        mesh.setColorAt(this._k++, color)
+    }
+    end() {
+        if (!this._mesh) return
+        this._mesh.count = this._k
+        this._mesh.instanceMatrix.needsUpdate = true
+        this._mesh.instanceColor!.needsUpdate = true
         this._viewer.setDirty()
-        return to.length
     }
 }

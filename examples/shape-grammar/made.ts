@@ -1,0 +1,56 @@
+import {IObject3D, InstancedMesh, Matrix4, Mesh, Object3D, Quaternion, Vector3} from 'threepipe'
+import {carry, type Pose} from './motion.js'
+import type {Derivation, Node} from './replay.js'
+
+/** One piece of the finished thing: where it is drawn, the pose it was made for, and where it is now (null: not to be seen) */
+export interface Piece {of: InstancedMesh | Mesh, k: number, base: Matrix4, leaf: Node, home: Pose, now: Pose | null}
+
+const m = new Matrix4(), inv = new Matrix4(), NONE = new Matrix4().makeScale(0, 0, 0)
+export const copyOf = (p: Pose): Pose => ({p: p.p.clone(), q: p.q.clone(), s: p.s.clone()})
+export const newPose = (): Pose => ({p: new Vector3(), q: new Quaternion(), s: new Vector3()})
+
+/** The finished thing, taken as its single pieces, each of which can be put anywhere */
+export class Made {
+    object?: IObject3D
+    pieces: Piece[] = []
+    /** what the grammar's finishing touches add over the pieces (moss, straps): seen when all is at rest */
+    rest: IObject3D[] = []
+    /** pieces of what stood here before, on their way out */
+    readonly leaving = new Object3D()
+
+    set(object: IObject3D, tree: Derivation) {
+        this.object = object
+        this.pieces = []
+        this.rest = []
+        object.updateMatrixWorld(true)
+        object.traverse(o => {
+            if (!o.isMesh) return
+            o.castShadow = o.receiveShadow = true
+            const terminals = (o.userData as {terminals?: number[]}).terminals, of = o as unknown as InstancedMesh
+            if (!terminals) { this.rest.push(o); return }
+            of.frustumCulled = false
+            if (!of.isInstancedMesh) of.matrixAutoUpdate = false
+            terminals.forEach((t, k) => {
+                const base = new Matrix4(), leaf = tree.leaves[t]
+                if (of.isInstancedMesh) of.getMatrixAt(k, base); else base.copy(o.matrix)
+                this.pieces.push({of, k, base: base.premultiply(o.parent!.matrixWorld), leaf, home: leaf.box, now: leaf.box})
+            })
+        })
+    }
+
+    put(piece: Piece, pose: Pose | null) {
+        piece.now = pose
+        if (pose) m.multiplyMatrices(carry(piece.home, pose, m), piece.base).premultiply(inv.copy(piece.of.parent!.matrixWorld).invert()); else m.copy(NONE)
+        if ((piece.of as InstancedMesh).isInstancedMesh) { (piece.of as InstancedMesh).setMatrixAt(piece.k, m); (piece.of as InstancedMesh).instanceMatrix.needsUpdate = true } else { piece.of.matrix.copy(m); piece.of.matrixWorldNeedsUpdate = true; piece.of.visible = !!pose }
+    }
+
+    /** a copy of a piece, to leave after its thing is gone */
+    ghost(piece: Piece): {mesh: Mesh, put(pose: Pose | null): void} {
+        const mesh = new Mesh(piece.of.geometry, piece.of.material as any), {home} = piece, base = piece.base.clone()
+        mesh.castShadow = mesh.receiveShadow = true
+        mesh.matrixAutoUpdate = false
+        mesh.frustumCulled = false
+        this.leaving.add(mesh)
+        return {mesh, put: pose => { mesh.visible = !!pose; if (pose) { mesh.matrix.multiplyMatrices(carry(home, pose, m), base); mesh.matrixWorldNeedsUpdate = true } }}
+    }
+}

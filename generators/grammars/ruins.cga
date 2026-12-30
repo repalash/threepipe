@@ -54,10 +54,12 @@ Cloister  --> Split(Z) { 0.8: Arcade | 1.1: Path | ~1: PoolCourt }
 Path      --> Repeat(X, 1.15) { PathSlab }
 PathSlab  --> when(rand() < Decay * 0.35): NIL | else: Extrude(rand(0.1, 0.16)) Slab
 PoolCourt --> Split(X) { ~1: Litter | min(scope.z, 6.4): Pool | ~1: Litter }
-Arcade    --> Extrude(3.5) Split(Y) { ~1: Arches | 0.42: Beams(0.9) | 0.38: Beams(0.5) }
-Arches    --> Repeat(X, 3) { ArchBay(rand()) }
+Arcade    --> Extrude(3.5) Repeat(X, 3) { ArchUnit(rand()) }
+// (a bay that has fallen has no beams over it)
+ArchUnit(r) --> when(r < Decay * 0.35): Split(Y) { ~1: ArchBay(r) | 0.8: NIL }
+            | else: Split(Y) { ~1: ArchBay(r) | 0.42: Beams(2) | 0.38: Beams(0.5) }
 Beams(k)  --> Repeat(X, 1.4) { Beam(k) }
-Beam(k)   --> when(rand() > k + 0.4 - Decay): NIL | else: Mat("Stone") I("Lintel")
+Beam(k)   --> when(rand() > k + 0.6 - Decay * 1.2): NIL | else: Mat("Stone") I("Lintel")
 ArchBay(r) --> when(r < Decay * 0.35): Split(X) { 0.55: Pier(0.45) | ~1: Litter | 0.55: Pier(0.7) }
             | else: Split(X) { 0.55: Pier(2) | ~1: Opening | 0.55: Pier(2) }
 Pier(h)   --> Repeat(Y, 0.44) { PierStone(h) }
@@ -101,12 +103,12 @@ Temple    --> Split(X) { ~1: Litter | min(scope.x * 0.8, 11): Platform | ~1: Lit
 Platform  --> Extrude(6) Split(Y) { 0.3: Base(0) | 0.3: Base(0.5) | ~1: Colonnade }
 Base(i)   --> Translate(i, 0, i) Size(scope.x - 2 * i, scope.y, scope.z - 2 * i) TierPlan
 Colonnade --> Translate(0.7, 0, 0.7) Size(scope.x - 1.4, scope.y, scope.z - 1.4) Split(Z) { 0.8: BackRow | ~1: SideRows | 0.8: FrontRow }
-BackRow   --> Size(scope.x, WallH + 0.9, scope.z) Split(Y) { WallH: Columns(9) | 0.45: Beams(1.2) | ~1: Beams(0.4) }
+BackRow   --> Size(scope.x, WallH + 0.9, scope.z) Split(Y) { WallH: Columns(9) | 0.45: Beams(2) | ~1: Beams(0.4) }
 FrontRow  --> Size(scope.x, WallH, scope.z) Columns(0)
 SideRows  --> Split(X) { 0.8: SideRow | ~1: Altar | 0.8: SideRow }
 SideRow   --> Translate(0, 0, scope.z) Rotate(1, 0, 1, 0) Size(scope.z, WallH, scope.x) Columns(0)
 Columns(k) --> Repeat(X, 2.1) { ColumnBay(k) }
-ColumnBay(k) --> Split(X) { ~1: NIL | 0.8: Column(k + rand(0.15, 1.6) - Decay) | ~1: NIL }
+ColumnBay(k) --> Split(X) { ~1: NIL | 0.8: Column(k + 1.6 - Decay * rand(0.2, 3.4)) | ~1: NIL }
 Column(r) --> when(r > 0.75): Split(Y) { 0.22: Foot | ~1: Drums(2) | 0.24: Foot }
             | else: Split(Y) { 0.22: Foot | ~1: Drums(r) }
 Foot      --> Mat("Stone") I("Slab")
