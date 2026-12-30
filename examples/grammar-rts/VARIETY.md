@@ -61,7 +61,7 @@ https://themini.world/city-kit/ (Lucerne from open map data; WebGPU only). Its a
 build with (his post and the page say so): used with a word of credit; the map data of Lucerne only with "© swisstopo" in sight. Clone: `.repos/city-kit`.
 **The method:** a house is a bare shell of walls and a roof; rules lay windows, shutters, shops, dormers and tiles on it as shared pieces; far away the pieces go first (people 460 m, windows
 420 m, flower boxes 230 m) and the shell stays. Light: the town as a grid seen from above, probes that gather what sunlit walls and roofs give back, worked on only while the light changes.
-**For us:** the far version of a building, which our budget asks for (60 cottage plots are too much today), and the look of dense quarters from *Sail* on. Real cities: `WORLD.md`, later.
+**For us:** the far version of a building (done: `items/afar.ts`: homes far off are drawn together, from the same pieces, simpler), and the look of dense quarters from *Sail* on. Real cities: `WORLD.md`, later.
 
 ## Where they fit in the ages
 | Step in `AGES.md` | From 3 | From 4 |

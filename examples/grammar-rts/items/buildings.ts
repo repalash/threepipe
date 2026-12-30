@@ -172,7 +172,7 @@ export class Buildings {
         if (this._making && !this._dues.has(this._making.key)) this._making = null
         if (!this._making) {
             const next = this._dues.entries().next().value
-            if (!next) { if (this._afar.waits) return this._afar.step(ms); this._ahead(performance.now() + 2); return false }
+            if (!next) { if (this._afar.waits) return this._afar.step(ms); this._ahead(); return false }
             const [key, {model, how}] = next
             this._making = {key, model, how, go: staging(model, how)}
         }
@@ -185,13 +185,20 @@ export class Buildings {
         this._making = null
         return true
     }
-    /** nothing waits: the simple shapes of those that stand near, before one looks from afar */
-    private _ahead(until: number) {
-        for (const [, m] of this._was.values()) if (!this._simple.has(m)) {
-            for (const p of m.pieces) { simpler(p.geometry, 'far'); if (performance.now() > until) return }
-            this._simple.add(m)
-        }
+    /** Nothing waits: the simple shapes of those that stand near, before one looks from afar. Only when the page has nothing else to do
+     * between two pictures */
+    private _ahead() {
+        if (this._idle || typeof requestIdleCallback === 'undefined') return
+        const next = [...this._was.values()].map(([, m]) => m).find(m => !this._simple.has(m))
+        if (!next) return
+        this._idle = true
+        requestIdleCallback(time => {
+            this._idle = false
+            for (const p of next.pieces) { if (time.timeRemaining() < 3) return; simpler(p.geometry, 'far') }
+            this._simple.add(next)
+        })
     }
+    private _idle = false
     private _simple = new WeakSet<Model>()
     /** which of them are drawn with their neighbours */
     private _inAfar = new Set<number>()
@@ -335,7 +342,7 @@ export class Buildings {
     /** A moment on: what goes up, falls, smokes, hangs from the hand; whether any of it moves */
     step(dt: number, /** where one looks */ at = v.set(0, 0, 0)): boolean {
         const warm = this._warming(at)
-        if (this._make(5)) this.changed()
+        if (this._make(9)) this.changed()
         let moves = this._held.step(dt)
         if (this._no) this._reds()
         for (const [id, d] of [...this._drops]) {
