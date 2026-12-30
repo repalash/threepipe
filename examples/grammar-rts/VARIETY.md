@@ -70,3 +70,11 @@ build with (his post and the page say so): used with a word of credit; the map d
 | 2. carrying: roads, carts, a second town | bridges, ways that find themselves, banks | |
 | 3. *Steam* as a trial | the bridge becomes a viaduct | rows of houses by rule |
 | 4. the other ages, to *Space* | | thousands of houses, bounced light |
+
+## The models in 3 and 4: all made by code, no model files (2026-12-30)
+| | There | We lack |
+|---|---|---|
+| Island repo (`src/build/`, about 1,900 lines of three.js) | houses in five styles, stone towers, stone and timber bridges, a pier; well, market stall, bench, signpost, barrels, crates, woodpile, laundry, garden, cart, hay, campfire, rowing boat; three fences; 18 pieces of furniture, stairs; six trees; a whale | bridges, pier, boat, well, stall, signpost, crates, campfire, nearly all furniture, the whale |
+| City kit (`code/engine/src/kit.blood`, 384 lines) | 21 small parts put on real house shells: windows, shutters, flower boxes, arches, chimneys, dormers, shop fronts, railings, lamps, far windows, people, a swan, trees near and far; landmarks of Lucerne only | dormers, shop fronts, arches and far windows for the later ages |
+
+The first are detailed enough for near; the second are made to be seen from afar, thousands at once.
