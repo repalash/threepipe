@@ -9,6 +9,16 @@
     overflow:clip;
 }
 .homepage .wrap {width:min(89%,1360px);margin:auto}
+/* what is new, over the header on every scene: its own dark ground, above the scene's */
+.homepage .news {
+    display:flex;align-items:center;justify-content:center;gap:.8em;min-height:42px;padding:6px 16px;
+    position:relative;z-index:3;background:#0c0c0e;border-bottom:1px solid #ffffff14;font-size:.92em;color:#d8d3ce
+}
+.homepage .news strong {font-weight:600;color:#fff}
+.homepage .news b {font-size:.82em;font-weight:600;color:#2a1602;background:#ffb642;border-radius:99px;padding:.1em .7em}
+.homepage .news .go {white-space:nowrap;color:#ffb642;font-weight:550}
+.homepage .news:hover {color:#fff}
+@media(max-width:760px) {.homepage .news .more {display:none}}
 .homepage :is(header,nav,footer,.row,.controls,.light,.brand) {display:flex;align-items:center;gap:clamp(16px,2.8vw,44px)}
 .homepage header {height:74px;position:relative;z-index:2}
 .homepage .brand {font-size:1.42em;font-weight:700;letter-spacing:-.045em;gap:.4em}
@@ -166,6 +176,9 @@
 .homepage .under h3 {margin:0;font-size:1em;font-weight:600;color:#fff}
 .homepage .under p {margin:4px 0 0;font-size:.88em;line-height:1.45;color:#c2bec0}
 .homepage .under a:is(:hover,:focus-visible) h3 {color:var(--gold)}
+.homepage .under .also {margin-top:20px;font-size:.92em}
+.homepage .under .also a {display:inline;padding:0;border:0;color:#fff;text-decoration:underline;text-decoration-color:#ffffff4d;text-underline-offset:3px}
+.homepage .under .also a:last-child {float:right}
 @media (max-width:1100px) {.homepage .under ul {grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:560px) {.homepage .under ul {grid-template-columns:1fr}}
 .homepage footer {padding:clamp(44px,6vw,96px) 0 38px;font-size:.92em}
@@ -174,7 +187,6 @@
 .homepage .capture {aspect-ratio:1.85;overflow:hidden;border-radius:10px;margin-bottom:1.4em}
 .homepage .capture img {width:100%;height:100%;object-fit:cover;object-position:top}
 .homepage .products h2 {font-size:clamp(20px,1.8vw,28px)}
-.homepage .products .out {font-size:.72em}
 .homepage .compare {position:absolute;inset:5% 0 7%;pointer-events:none}
 .homepage .compare span {position:absolute;bottom:3%;font-size:.88em;color:#f8ede0;text-shadow:0 1px 4px #000}
 .homepage .compare span:first-child {left:5%}
@@ -209,7 +221,6 @@
         --pan:var(--travel,0);
         object-position:50% calc(var(--pan)*100%);
         transform-origin:50% 40%;
-        transform:scale(calc(1.07 - var(--pan)*.07));
         transition:transform .42s var(--ease)
     }
     @media(hover:hover) {
@@ -251,8 +262,10 @@
     .homepage .capture {margin-bottom:1em}
     .homepage .divider svg {width:28px}
     .homepage .compare span {font-size:11px;bottom:1%}
-    .homepage .tuning {padding:0;grid-template-columns:auto 1fr;font-size:11px}
-    .homepage .tuning input[type=range] {width:45px}
+    .homepage .tuning {padding:0;display:flex;gap:0 .6em;font-size:11.5px}
+    .homepage .tuning button {gap:.4em;font-size:inherit;white-space:nowrap}
+    .homepage .tuning label {flex:1 0 100%;gap:1em}
+    .homepage .under .also a:last-child {float:none;display:block;margin-top:10px}
     .homepage .hero {grid-template-columns:1fr;gap:18px}
     .homepage .controls,.homepage .light {gap:8px;font-size:12px}
     .homepage .controls svg {width:16px}
@@ -272,9 +285,7 @@
 }
 @media (max-width:380px) {
     .homepage .brand {font-size:1.14em}
-    .homepage .tuning {display:flex;gap:.4em;justify-content:space-between}
     .homepage .start button {padding-inline:.7em;font-size:.82em}
-    .homepage .tuning label {width:100%}
     .homepage .controls .cycle {width:24px;margin-inline:0}
     .homepage .controls .cycle svg {width:17px}
     .homepage .controls {gap:5px}
@@ -308,18 +319,9 @@
 
 .homepage .atmosphere.pagoda {filter:brightness(calc(1.64 - var(--level)*.77)) saturate(calc(.64 + var(--level)*.48))}
 .homepage .atmosphere.lamp {filter:brightness(calc(.58 + var(--level)*.6))}
-.homepage .start {padding-block:4%;display:grid;grid-template-columns:15% 33% minmax(0,1fr);align-items:center;position:relative}
-.homepage .stamp svg {width:74%;stroke:none;overflow:visible;filter:drop-shadow(0 12px 26px #ff5c1929)}
-@media (prefers-reduced-motion:no-preference) {
-    .homepage .stamp use {transform-origin:center;transition:transform .48s var(--ease)}
-    .homepage .stamp use:first-of-type {translate:calc((var(--travel,1) - 1)*36%) calc((1 - var(--travel,1))*24%)}
-    .homepage .stamp use:last-of-type {translate:calc((1 - var(--travel,1))*47%) calc((var(--travel,1) - 1)*50%)}
-    .homepage .stamp:is(:hover,:focus-visible) use:first-of-type {transform:translateY(17%) rotate(8deg)}
-    .homepage .stamp:is(:hover,:focus-visible) use:last-of-type {transform:translateY(-17%) rotate(-8deg)}
-}
+.homepage .start {padding-block:4%;display:grid;grid-template-columns:48% minmax(0,1fr);gap:4%;align-items:center}
 @media(max-width:760px) {
-    .homepage .start {grid-template-columns:22% 1fr;row-gap:20px}
-    .homepage .start button {grid-column:1/-1}
+    .homepage .start {grid-template-columns:1fr;gap:16px}
 }
 .homepage .wrap .light output {white-space:nowrap}
 .homepage .light > svg {color:var(--gold);width:1.55em}

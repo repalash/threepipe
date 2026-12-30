@@ -288,6 +288,17 @@ ROWSIZE=$(curl -s -H "$H0" "$A/api/v1/drive/items/$RO" | j "['files'][0]['size']
 [ -n "$ROWSIZE" ] && [ "$ROWSIZE" = "$BYTES" ] && ok "two uploads to one path: the row matches the served file ($BYTES bytes)" || bad "overwrite race: row $ROWSIZE, served $BYTES"
 R=$(curl -s -X PATCH -H "$H0" -H 'content-type: application/json' -d "{\"name\":\"armchair.glb\",\"folder\":\"$FID\"}" "$A/api/v1/drive/items/$ITEM")
 [ "$(echo "$R" | j "['url']")" = "$IURL" ] && curl -s -H "$H0" "$A/api/v1/drive?folder=$FID" | grep -q armchair.glb && ok "rename and move: only the label changes, the URL stays" || bad "rename: $R"
+curl -s -H "$H0" "$A/api/v1/drive?folder=$FID&usage=1" | python3 -c "import json,sys;u=json.load(sys.stdin)['usage'];assert u['used']>0 and u['quota']>=u['used']" \
+  && curl -s -H "$H0" "$A/api/v1/drive?folder=$FID" | python3 -c "import json,sys;assert 'usage' not in json.load(sys.stdin)" \
+  && ok "drive list: the usage of the whole drive only when asked (usage=1)" || bad "drive list: usage"
+# conditional writes of an item's file: two apps that read, change and write it can't overwrite each other unseen
+printf '{"n":1}' > $TMP/doc.json; CI=$(curl -s -X POST -H "$H0" -H 'content-type: application/json' -d '{"name":"Doc"}' "$A/api/v1/drive/items" | j "['id']"); CF="$A/api/v1/drive/items/$CI/doc.json"
+[ "$(code -X PUT -H "$H0" --data-binary @$TMP/doc.json "$CF")" = "200" ]; CE=$(curl -s -D - -o /dev/null -H "$H0" -H 'Origin: https://app.example' "$CF" | tr -d '\r' | awk 'tolower($1)=="etag:"{print $2}')
+curl -s -D - -o /dev/null -H "$H0" "$CF" | grep -qiE '^access-control-expose-headers:.*(\*|etag)' && [ -n "$CE" ] || bad "drive etag: $CE"
+PIDS=""; for n in 2 3; do printf "{\"n\":$n}" > $TMP/doc$n.json; { code -X PUT -H "$H0" -H "If-Match: $CE" --data-binary @$TMP/doc$n.json "$CF"; echo; } > $TMP/ifm.$n & PIDS="$PIDS $!"; done; wait $PIDS
+[ "$(cat $TMP/ifm.2 $TMP/ifm.3 | sort | tr '\n' ' ')" = "200 412 " ] && [ "$(code -X PUT -H "$H0" -H "If-Match: $CE" --data-binary @$TMP/doc.json "$CF")" = "412" ] && [ "$(code -X PUT -H "$H0" --data-binary @$TMP/doc.json "$CF")" = "200" ] \
+  && ok "if-match in the drive: of two writes at once one wins, the other gets 412" || bad "drive if-match: $(cat $TMP/ifm.2 $TMP/ifm.3 | tr '\n' ' ')"
+curl -s -o /dev/null -X DELETE -H "$H0" "$A/api/v1/drive/items/$CI"
 [ "$(curl -s -H "$H0" "$A/api/v1/drive/resolve?path=/furniture/armchair.glb" | j "['item']['id']")" = "$ITEM" ] && ok "resolve a path" || bad "resolve"
 curl -s -o /dev/null -X PATCH -H "$H0" -H 'content-type: application/json' -d '{"name":"Möbel 2"}' "$A/api/v1/drive/folders/$FID"
 [ "$(curl -s -H "$H0" "$A/api/v1/drive/resolve?path=$(enc '/Möbel 2/lamp')" | j "['item']['id']")" = "$LID" ] && ok "rename a folder (one row), paths follow" || bad "folder rename"
@@ -431,6 +442,53 @@ LOC=$(curl -s -o /dev/null -w '%{redirect_url}' -X POST -H "$CK" -H "Origin: $A"
 AK=$(python3 -c "import sys,urllib.parse as u;print(u.parse_qs(sys.argv[1].split('#',1)[1])['tp_cloud_key'][0])" "$LOC" 2>/dev/null) && ok "connect: approve -> back to the app with a key" || bad "connect approve: $LOC"
 AF=$(python3 -c "import sys,urllib.parse as u;print(u.parse_qs(sys.argv[1].split('#',1)[1])['tp_cloud_folder'][0])" "$LOC" 2>/dev/null)
 [ -n "$AF" ] && [ "$AF" != "*" ] && curl -s -H "$H0" "$A/api/v1/drive?folder=$AF" | grep -q '"name":"Apps"' && ok "connect: the app's folder Apps/<app>" || bad "connect folder: $LOC"
+# an app's own sign-in buttons, and our own apps (OWN_APPS in .dev.vars): no consent page, no handle card, a longer key
+[ "$(curl -s -o /dev/null -w '%{redirect_url}' "$CON&provider=github")" = "$A/api/v1/table/users/auth/oauth/github?redirect=$(enc "/api/v1/connect?return=$(enc "$APP")")" ] \
+  && [ "$(code "$CON&provider=nobody")" = "400" ] && ok "connect: provider -> straight to it, then back here; an unknown one -> 400" || bad "connect provider"
+OWN="$A/api/v1/connect?state=own-app-state&return=$(enc "http://localhost:8141/signed-in.html")"
+OU=o$RANDOM$RANDOM; OT=$(tok "$(newuser $OU)")
+npx wrangler d1 execute threepipe-cloud --local --persist-to .local-persist --command "UPDATE users SET handle_set = NULL WHERE username = '$OU'" > /dev/null 2>&1 || bad "fixture: a Google sign-up in our own app"
+curl -s -o /dev/null -w '%{redirect_url}' -H "Cookie: tp_cloud_auth=$OT" "$OWN" | python3 -c "
+import base64,json,re,sys,time,urllib.parse as u
+page,h=sys.stdin.read().split('#',1); h={k:v[0] for k,v in u.parse_qs(h).items()}; c=h['tp_cloud_key'].split('.')[1]
+assert page=='http://localhost:8141/signed-in.html' and h['tp_cloud_state']=='own-app-state' and h['tp_cloud_folder']!='*'
+assert re.fullmatch('user-[a-z0-9]{8}',h['tp_cloud_user']),h['tp_cloud_user']
+assert 29*86400 < json.loads(base64.urlsafe_b64decode(c+'='*(-len(c)%4)))['exp']-time.time() < 31*86400" \
+  && ok "connect: our own app asks nothing: a random handle, its own folder, a key for 30 days" || bad "connect own app"
+curl -s -H "Cookie: tp_cloud_auth=$OT" "$OWN&access=drive" | grep -q "Allow" && curl -s -H "Cookie: tp_cloud_auth=$OT" "$OWN&prompt=consent" | grep -q "Allow" \
+  && ok "connect: our own app still asks for the whole drive, and when told to" || bad "connect own app consent"
+W=""; for r in "http://localhost:8141/" "http://localhost:8141/other.html" "http://localhost:8141/signed-in.html?next=x" "http://localhost:8141/signed-in.html/x" "https://studio.threepipe.org/"; do
+  for q in "" "&prompt=consent" "&access=drive" "&provider=github"; do W="$W $(code -H "Cookie: tp_cloud_auth=$OT" "$A/api/v1/connect?state=own-app-state&return=$(enc "$r")$q")"; done
+  W="$W $(code -X POST -H "Cookie: tp_cloud_auth=$OT" -H "Origin: $A" --data-urlencode "return=$r" --data-urlencode "state=own-app-state" "$A/api/v1/connect")"
+done
+W="$W $(code -H "Cookie: tp_cloud_auth=$OT" "$A/api/v1/connect?return=$(enc "http://localhost:8141/signed-in.html")") $(code -X POST -H "Cookie: tp_cloud_auth=$OT" -H "Origin: $A" --data-urlencode "return=http://localhost:8141/signed-in.html" "$A/api/v1/connect")"
+[ "$(echo $W | tr ' ' '\n' | sort -u)" = "400" ] && ok "connect: no other page of our own app's host gets its key, nor its page without a state, also after the app was connected" || bad "connect own app, other pages: $W"
+# prompt=none, for a hidden frame: never a page. And the sign-out of our own apps, which ends the session on the server
+none() { curl -s -o /dev/null -w '%{redirect_url}' "$@" | grep -oE 'tp_cloud_(error=[a-z_]+|key)' | tr '\n' ' '; }
+PU=p$RANDOM$RANDOM; PT=$(tok "$(newuser $PU)")
+[ "$(none "$OWN&prompt=none")" = "tp_cloud_error=login_required " ] && [ "$(none -H "Cookie: tp_cloud_auth=$OT" "$OWN&prompt=none")" = "tp_cloud_key " ] \
+  && [ "$(none -H "Cookie: tp_cloud_auth=$PT" "$OWN&prompt=none&access=drive")" = "tp_cloud_error=consent_required " ] && [ "$(none -H "Cookie: tp_cloud_auth=$PT" "$CON&prompt=none")" = "tp_cloud_error=consent_required " ] \
+  && ok "connect: prompt=none -> a key, or login_required, or consent_required, never a page" || bad "connect prompt=none"
+npx wrangler d1 execute threepipe-cloud --local --persist-to .local-persist --command "UPDATE users SET handle_set = NULL WHERE username = '$PU'" > /dev/null 2>&1
+[ "$(none -H "Cookie: tp_cloud_auth=$PT" "$OWN&prompt=none")" = "tp_cloud_error=login_required " ] && ok "connect: prompt=none gives nobody a random handle" || bad "connect prompt=none, handle pending"
+python3 -c "
+import base64,json,sys,time; c=sys.argv[1].split('.')[1]
+assert 29*86400 < json.loads(base64.urlsafe_b64decode(c+'='*(-len(c)%4)))['exp']-time.time() < 31*86400" "$OT" && ok "a session lasts 30 days" || bad "session length"
+OC="Cookie: tp_cloud_auth=$OT"
+[ "$(code -X POST -H "$OC" -H "Origin: https://files.threepipe.org" "$A/api/v1/sign-out")" = "403" ] && [ "$(code -X POST -H "$OC" "$A/api/v1/sign-out")" = "403" ] \
+  && [ "$(code -X POST -H "$OC" -H "Origin: http://localhost:8141" "$A/api/v1/access-links")" = "403" ] && [ "$(code -H "$OC" "$A/api/v1/drive")" = "200" ] && [ "$(code -H "$OC" "$A/api/v1/table/files/select")" = "200" ] \
+  && ok "sign-out: only from our own apps and the cloud, which can do nothing else with the session" || bad "sign-out origin"
+curl -s -D - -o /dev/null -X POST -H "$OC" -H "Origin: http://localhost:8141" "$A/api/v1/sign-out" | grep -qi "set-cookie: tp_cloud_auth=;.*max-age=0" \
+  && [ "$(code -H "$OC" "$A/api/v1/drive")" = "401" ] && [ "$(code -H "$OC" "$A/api/v1/table/files/select")" = "401" ] && [ "$(code -H "Authorization: Bearer $OT" "$A/api/v1/drive")" = "401" ] \
+  && [ "$(none -H "$OC" "$OWN&prompt=none")" = "tp_cloud_error=login_required " ] && ok "sign-out: the cookie goes, and its session works nowhere" || bad "sign-out"
+# the studio's host (STUDIO_HOST in .dev.vars): its files, and nothing of the API
+SH="Host: studio.localhost:8787"; S1=$(curl -s -D $TMP/st.h -H "$SH" "$A/?quick=1"); SJ=$(echo "$S1" | grep -oE 'assets/[A-Za-z0-9_.-]+\.js' | head -1)
+echo "$S1" | grep -q "Light Studio" && grep -qi "content-security-policy: frame-ancestors 'self'" $TMP/st.h && grep -qi "cache-control: private, no-cache" $TMP/st.h \
+  && [ "$(code -H "$SH" "$A/signed-in.html")" = "200" ] && curl -sI -H "$SH" "$A/$SJ" | grep -qi "max-age=31536000, immutable" \
+  && [ "$(code -H "$SH" -H "If-None-Match: $(grep -i '^etag:' $TMP/st.h | cut -d' ' -f2- | tr -d '\r')" "$A/")" = "304" ] && ok "studio: its page, its scripts for a year, a 304" || bad "studio host: $SJ $(head -c 300 $TMP/st.h)"
+[ "$(code -H "$SH" "$A/api/v1/health")" = "404" ] && [ "$(code -H "$SH" -H "$CK" "$A/api/v1/me")" = "404" ] && [ "$(code -H "$SH" "$A/drive")" = "404" ] && [ "$(code -H "$SH" "$A/../manifest.json" --path-as-is)" = "404" ] \
+  && [ "$(code -X POST -H "$SH" "$A/api/v1/sign-out")" = "405" ] && [ "$(code "$A/catalog/lib/studio/index.html")" = "404" ] && [ "$(code "$A/signed-in.html")" = "404" ] \
+  && ok "studio: no API on its host, and not its pages on the cloud's" || bad "studio host, others"
 HA="Authorization: Bearer $AK"
 [ "$(code -X PUT -H "$HA" --data-binary @$TMP/a.txt "$A/api/v1/drive/files?name=save.txt")" = "201" ] && ok "app key saves in its folder" || bad "app key write"
 [ "$(code -X PUT -H "$HA" --data-binary @$TMP/a.txt "$A/api/v1/drive/files?name=x.txt&folder=")" = "403" ] && [ "$(code -H "$HA" "$A/api/v1/drive/items/$NL")" = "403" ] && ok "app key: the rest of the drive -> 403" || bad "app key outside folder"
@@ -438,6 +496,22 @@ HA="Authorization: Bearer $AK"
 [ "$(code -H "$HA" "$A/api/v1/table/files/select")" = "403" ] && ok "app key: teenybase routes -> 403" || bad "app key teenybase"
 [ "$(code -X POST -H "$HA" "$A/api/v1/access-links")" = "403" ] && ok "app key: no access links" || bad "app key access links"
 [ "$(code -H "$HA" "$A/api/v1/me")" = "403" ] && ok "app key: no me" || bad "app key me"
+# the random handle of our own app's user can be picked once; what was saved before keeps its address, an item from before the column too
+OT=$(tok "$(curl -s -X POST "$A/api/v1/table/users/auth/login-password" -H 'content-type: application/json' -d "{\"identity\":\"$OU@x.test\",\"password\":\"pass12345\"}")") # signed out above
+HO="Authorization: Bearer $OT"; RH=$(curl -s -H "$HO" "$A/api/v1/me" | j "['username']")
+up() { curl -s -X PUT -H "$HO" --data-binary "$2" "$A/api/v1/drive/files?name=$1&visibility=link"; }
+I1=$(up before.txt one); I2=$(up older.txt two); D1=$(echo "$I1" | j "['id']"); D2=$(echo "$I2" | j "['id']")
+npx wrangler d1 execute threepipe-cloud --local --persist-to .local-persist --command "UPDATE drive_items SET handle = NULL WHERE id = '$D2'" > /dev/null 2>&1 || bad "fixture: an item without its handle"
+rename() { code -X POST -H "$HO" -H 'content-type: application/json' -d "{\"handle\":\"$1\"}" "$A/api/v1/handle"; }
+[ "$(curl -s -H "$HO" "$A/api/v1/me" | j "['handle_random']")" = "True" ] && [ "$(rename user-abcdefgh)" = "400" ] && [ "$(rename "n$OU")" = "200" ] && [ "$(rename "m$OU")" = "409" ] \
+  && [ "$(curl -s -H "$HO" "$A/api/v1/me" | j "['username'], d['handle_random']")" = "n$OU False" ] && ok "handle: a random one can be picked once; user-... is not for picking" || bad "handle: random: $(curl -s -H "$HO" "$A/api/v1/me")"
+[ "$(curl -s "$(echo "$I1" | j "['url']")")" = "one" ] && [ "$(curl -s "$(echo "$I2" | j "['url']")")" = "two" ] \
+  && [ "$(curl -s -H "$HO" "$A/api/v1/drive/items/$D1" | j "['url'], d['files'][0]['path'], 'handle' in d")" = "$(echo "$I1" | j "['url']") before.txt False" ] \
+  && [ "$(curl -s -H "$HO" "$A/api/v1/drive/items/$D2" | j "['url'], d['files'][0]['path'], 'handle' in d")" = "$(echo "$I2" | j "['url']") older.txt False" ] \
+  && [ "$(code -X PUT -H "$HO" --data-binary three "$A/api/v1/drive/items/$D1/before.txt")" = "200" ] && [ "$(curl -s -H "$HO" "$A/api/v1/drive/items/$D1/before.txt")" = "three" ] && [ "$(curl -s -H "$HO" "$A/api/v1/drive/items/$D1" | j "['files_count']")" = "1" ] \
+  && ok "handle: files saved before a new handle stay at their links, and are written there" || bad "handle: old files: $(curl -s -H "$HO" "$A/api/v1/drive/items/$D1") $(curl -s -H "$HO" "$A/api/v1/drive/items/$D2")"
+echo "$(up after.txt four)" | grep -q "/d/n$OU/" && [ "$(curl -s -X POST -H "$HO" "$A/api/v1/drive/items/$D2/new-id" | j "['url'].split('/d/')[1].split('/')[0]")" = "n$OU" ] && [ "$(curl -s "$(curl -s -H "$HO" "$A/api/v1/drive?folder=" | python3 -c "import json,sys;print([i['url'] for i in json.load(sys.stdin)['items'] if i['name']=='older.txt'][0])")")" = "two" ] \
+  && ok "handle: new files, and an item's new address, are under the new handle" || bad "handle: new files"
 R=$(curl -s -H "$HA" "$A/api/v1/drive"); echo "$R" | grep -q save.txt && ! echo "$R" | grep -q 'Möbel' && ok "app key lists only its folder" || bad "app key list: $R"
 [ "$(code -H "$HA" "$A/api/v1/drive/resolve?path=%2FM%C3%B6bel")" = "404" ] && ok "app key: a folder outside its own resolves to 404 (no probing)" || bad "app key resolve outside"
 curl -s -o /dev/null -X PATCH -H "$H0" -H 'content-type: application/json' -d '{"name":"My page app"}' "$A/api/v1/drive/folders/$AF"
@@ -734,6 +808,7 @@ assets = {
     'readme': asset('file', 'readme', 'README', [{'format': 'md', 'url': f'{F}/README.md', 'size': 865}], tags=['documentation']),
     'bundle': asset('file', 'bundle', 'Desert bundle', [{'format': 'zip', 'url': f'{F}/Desert_Highway_v3.zip', 'size': 75451415}], tags=['archive']),
     'clip': asset('file', 'clip', 'Crash clip', [{'format': 'mp4', 'url': f'{F}/crash.mp4', 'size': 5216248}], tags=['video']),
+    'rig': asset('preset', 'rig', 'Dark field', [{'format': 'json', 'url': f'{F}/dark-field.json', 'size': 900}], {'preset': {'app': 'photo-studio', 'type': 'lighting'}}, ['lighting']),
     'sound': asset('file', 'sound', 'Crash sound', [{'format': 'mp3', 'url': f'{F}/crash.mp3', 'size': 95204}], tags=['audio']),
 }
 out = list(assets.values())
@@ -746,6 +821,7 @@ if case != 'ok':
     if case == 'seq-none': del a['metadata']['frames']  # 112 files without frames: over the 100 of an asset
     if case == 'seq-order': a['files'][0]['is_default'] = False; a['files'][5]['is_default'] = True; a['url'] = a['files'][5]['url']
     if case == 'file-format': a['files'][0]['format'] = 'glb'
+    if case == 'preset-app': a = json.loads(json.dumps(assets['rig'])); del a['metadata']['preset']['app']
     if case == 'file-view': a['metadata']['view'] = 'text'  # a view stored before FILE_VIEWS changed: replaced, not refused
     if case == 'files-cap':  # five sequences of 1,000 frames: 5,000 files in one write, over its 4,000
         seq = lambda n: asset('image', f'long{n}', f'Long {n}', [{'format': 'png', 'url': f'{F}/long{n}/f{i:04d}.png'} for i in range(1000)], {'frames': {'count': 1000, 'fps': 24}})
@@ -756,8 +832,8 @@ print(json.dumps({'assets': out}))
 PY
 }
 imgfile_json ok
-[ "$(cat_post "$TMP/if.json")" = "200" ] && grep -q '"written":7' "$TMP/cat.out" && ok "images and files are written: a picture with another size, an SVG, a sequence of 112 frames, md, zip, mp4, mp3" || bad "images and files: write: $(cat "$TMP/cat.out")"
-for c in image-zip image-hdr seq-count seq-fps seq-none seq-order file-format files-cap; do
+[ "$(cat_post "$TMP/if.json")" = "200" ] && grep -q '"written":8' "$TMP/cat.out" && ok "images, files and a preset are written: a picture with another size, an SVG, a sequence of 112 frames, md, zip, mp4, mp3" || bad "images and files: write: $(cat "$TMP/cat.out")"
+for c in image-zip image-hdr seq-count seq-fps seq-none seq-order file-format preset-app files-cap; do
     imgfile_json $c; C=$(cat_post "$TMP/if.json")
     [ "$C" = "400" ] && grep -q '"code":400' "$TMP/cat.out" || bad "images and files: $c was written: $C $(cat "$TMP/cat.out")"
 done
@@ -775,6 +851,7 @@ check "/api/v1/catalog/assets/$SI/concept" "d['metadata']=={'width':1774,'height
 R=$(for n in readme bundle clip sound; do curl -s "$A/api/v1/catalog/assets/$SI/$n" | j "['metadata']['view']"; done | tr '\n' ' ')
 [ "$R" = "markdown download video audio " ] && ok "a file: metadata.view from its format (md markdown, zip download, mp4 video, mp3 audio)" || bad "file views: $R"
 # the filters: kind, search, licence, the card's format and size
+check "/api/v1/catalog/assets?source=$SI&kind=preset" "[i['name'] for i in d['items']]==['rig'] and d['items'][0]['url'].endswith('/dark-field.json')" "list: kind=preset"
 check "/api/v1/catalog/assets?source=$SI&kind=image" "[i['name'] for i in d['items']]==['concept','crash','hud']" "list: kind=image"
 check "/api/v1/catalog/assets?source=$SI&kind=file&order=-size" "[i['name'] for i in d['items']]==['bundle','clip','sound','readme'] and d['items'][0]['files_main'][0]['format']=='zip' and d['items'][0]['size']==75451415" "list: kind=file, by size, a card with its format and size"
 check "/api/v1/catalog/assets?source=$SI&q=crash" "sorted(i['name'] for i in d['items'])==['clip','crash','sound']" "list: q finds images and files by their label"
@@ -788,7 +865,7 @@ echo "$P1" | grep -q '<title>Desert concept · Image by e2e author · threepipe 
   && echo "$P1" | grep -q '<meta property="og:image" content="https://files.threepipe.org/a/e2e/concept.png">' && ! echo "$P1" | grep -q 'live 3D view' \
   && echo "$P2" | grep -q '"@type":"DataDownload"' && echo "$P2" | grep -q '"encodingFormat":"application/zip"' && echo "$P3" | grep -q '"@type":"VideoObject"' \
   && ok "catalog SEO: an image is an ImageObject (its own picture the link preview), a zip a DataDownload, an mp4 a VideoObject" || bad "catalog SEO of images and files: $(echo "$P1" | grep -oE '"@type":"[A-Za-z]*"' | head -2)"
-for n in concept hud crash readme bundle clip sound; do curl -s -o /dev/null -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/catalog/assets/$SI/$n"; done
+for n in concept hud crash readme bundle clip sound rig; do curl -s -o /dev/null -X DELETE -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/catalog/assets/$SI/$n"; done
 # each write and delete of the catalog is a line in the worker's log: who, what, which assets (review of 46bbeff)
 grep -q '"catalog_audit":{"action":"write","by":"admin-token","keys":\["'"$S"'/book"\]' "$TMP/dev.log" && grep -q '"catalog_audit":{"action":"delete","by":"admin-token","keys":\["'"$S"'/book"\]' "$TMP/dev.log" \
   && grep -q '"catalog_audit":{"action":"write","by":"user:' "$TMP/dev.log" \
@@ -923,6 +1000,10 @@ tagof() { curl -s -D - -o /dev/null "$A/api/v1/catalog/assets?$1limit=1" | tr -d
 [ "$(curl -s "$A/api/v1/catalog/assets?order=nope" | j "['message']")" = "order: one of name, -name, created, -created, size, -size, triangles, -triangles" ] && ok "order=best is not in the documented orders" || bad "order message: $(curl -s "$A/api/v1/catalog/assets?order=nope")"
 [ "$(curl -s "$A/api/v1/catalog/assets/$S/small" | j "['updated']")" = "$UPD" ] && [ "$(rows threepipe_asset_scores | python3 -c "import json,sys;print({r['asset'].split('/')[1]:r['votes'] for r in json.load(sys.stdin) if r['asset'].startswith('$S/')}.get('big'))")" = "6" ] \
   && ok "the nightly rank: the votes counted, an asset's updated date left alone" || bad "nightly rank: updated $UPD -> $(curl -s "$A/api/v1/catalog/assets/$S/small" | j "['updated']") $(rows threepipe_asset_scores | head -c 300)"
+# the front page's large picks: what won its votes, not what lost them or has none; kept at the edge until midnight (UTC) at most
+FEAT=$(curl -s -D "$TMP/feat.txt" "$A/api/v1/catalog/featured"); FEAT_AGE=$(tr -d '\r' < "$TMP/feat.txt" | sed -n 's/^cloudflare-cdn-cache-control: max-age=//Ip')
+[ "$(echo "$FEAT" | python3 -c "import json,sys;print([i['key'] for i in json.load(sys.stdin)['items'] if i['source']=='$S'])")" = "['$S/big']" ] && [ "$FEAT_AGE" -gt 0 ] && [ "$FEAT_AGE" -le "$((86401 - $(date -u +%s) % 86400))" ] && tr -d '\r' < "$TMP/feat.txt" | grep -qix 'cache-tag: catalog' \
+  && ok "featured: the model that won its votes, and only until midnight" || bad "featured: age $FEAT_AGE ${FEAT:0:300}"
 admin threepipe_asset_votes/delete "{\"where\":\"voter != ''\"}" > /dev/null; admin threepipe_asset_daily/delete "{\"where\":\"asset != ''\"}" > /dev/null; stats '{}' > /dev/null
 [ "$(rows threepipe_asset_scores)" = "[]" ] && ok "the nightly run: an asset without votes or use any more keeps no score" || bad "stale scores: $(rows threepipe_asset_scores | head -c 300)"
 ROLE1=$(curl -s -H "Authorization: Bearer $ADMIN_TOKEN" "$A/api/v1/table/users/select?where=$(enc "id == '$UID1'")&select=role" | j "[0]['role'] or 'member'")
@@ -1014,6 +1095,21 @@ done
 check "/api/v1/catalog/assets/$S/external/files" "[f.get('resolution') for f in d['files']]==['2k','1k','4k','1k','1k']" "an asset's files, in the order written"
 [ "$(code "$A/api/v1/catalog/assets/$S/nothing")" = "404" ] && [ "$(code "$A/api/v1/catalog/assets/$S/nothing/files")" = "404" ] && ok "an unknown asset -> 404" || bad "catalog: unknown asset"
 # the summary (the page's counts): ok assets per kind and set, and every status
+# sources and licences are rows: a name, terms and a note without a deploy; staff only
+sl() { curl -s -o "$TMP/sl.json" -w '%{http_code}' -X POST -H "Authorization: Bearer ${3:-$TS}" -H 'content-type: application/json' -d "$2" "$A/api/v1/catalog/$1"; }
+LI="LicenseRef-e2e-$S"
+[ "$(sl sources "{\"sources\":[{\"source\":\"$S\",\"label\":\"The $S set\",\"url\":\"https://example.com/\",\"note\":\"Made for tests\"}]}")" = "200" ] && [ "$(sl sources '{"sources":[{"source":"x","label":"X"}]}' "$TOK")" = "403" ] \
+  && [ "$(sl sources '{"sources":[{"source":"x"}]}')" = "400" ] && [ "$(sl sources '{"sources":[{"source":"x","label":"X","url":"javascript:alert(1)"}]}')" = "400" ] && [ "$(sl sources '{"sources":[{"source":"x","label":"X","urll":"https://a.b"}]}')" = "400" ] \
+  && [ "$(curl -s "$A/api/v1/catalog/summary" | j "['source_info']['$S']")" = "{'label': 'The $S set', 'url': 'https://example.com/', 'note': 'Made for tests'}" ] && [ "$(curl -s "$A/api/v1/catalog/assets/$S/small" | j "['source_label']")" = "The $S set" ] \
+  && ok "sources: a name is a row, staff write it" || bad "sources: $(cat "$TMP/sl.json")"
+LA="{\"assets\":[{\"kind\":\"file\",\"source\":\"li-$S\",\"name\":\"a\",\"label\":\"A\",\"license\":\"$LI\",\"commercial\":null,\"attribution\":1,\"url\":\"https://example.com/a.zip\",\"tags\":[],\"files\":[{\"format\":\"zip\",\"url\":\"https://example.com/a.zip\",\"is_default\":true}]}]}"
+terms() { curl -s "$A/api/v1/catalog/assets/li-$S/a?$RANDOM" | j "['commercial'], d['attribution'], (d['license_info'] or {}).get('label')"; }
+[ "$(sl assets "$LA")" = "200" ] && [ "$(terms)" = "None 1 None" ] && [ "$(sl licenses "{\"licenses\":[{\"license\":\"$LI\",\"label\":\"Test terms\",\"commercial\":0,\"attribution\":0}]}")" = "200" ] && [ "$(j "['assets']" < "$TMP/sl.json")" = "1" ] && [ "$(terms)" = "0 0 Test terms" ] \
+  && [ "$(sl assets "$LA")" = "200" ] && [ "$(terms)" = "0 0 Test terms" ] && [ "$(sl licenses '{"licenses":[{"license":"MIT","label":"x","commercial":1,"attribution":1}]}')" = "400" ] && [ "$(sl licenses "{\"licenses\":[{\"license\":\"$LI\",\"label\":\"x\",\"commercial\":2,\"attribution\":1}]}")" = "400" ] \
+  && ok "licences: a row says what one allows, on the assets there and on new ones" || bad "licences: $(terms) $(cat "$TMP/sl.json")"
+[ "$(code -X DELETE -H "Authorization: Bearer $TOK" "$A/api/v1/catalog/licenses/$LI")" = "403" ] && [ "$(code -X DELETE -H "Authorization: Bearer $TS" "$A/api/v1/catalog/licenses/$LI")" = "200" ] && [ "$(code -X DELETE -H "Authorization: Bearer $TS" "$A/api/v1/catalog/sources/$S")" = "200" ] \
+  && [ "$(code -X DELETE -H "Authorization: Bearer $TS" "$A/api/v1/catalog/sources/$S")" = "404" ] && [ "$(code -X DELETE -H "Authorization: Bearer $TS" "$A/api/v1/catalog/assets/li-$S/a")" = "200" ] && [ "$(curl -s "$A/api/v1/catalog/sources" | j "['items']" | grep -c "$S")" = "0" ] \
+  && ok "sources, licences: deleted by staff" || bad "sources: delete"
 check "/api/v1/catalog/summary" "d['sources'].get('$S')==4 and d['kinds'].get('environment',0)>=1 and d['kinds'].get('page',0)>=1 and d['statuses'].get('broken',0)>=2 and d['total']>=4 and d['source_info']['$S']['label']=='$S' and 'sets' not in d" "summary: counts per kind and source (ok only) and per status"
 [ "$(code "$A/api/v1/samples/summary")" = "404" ] && ok "the old samples summary is gone (the catalog's replaces it)" || bad "samples summary still answers"
 # the public page of the catalog (src/catalogPage.ts, /catalog): every script it runs is this Worker's (no CDN, no upload; locally no
@@ -1101,11 +1197,12 @@ R=$(curl -s -X PUT -H "$FH" -H "x-content-sha256: $FSHA" --data-binary @$FD/scen
 [ "$(echo "$R" | j "['path']")" = "a/$FID/scene.bin" ] && ok "a/ folder: a file with PUT" || bad "a/ folder PUT: $R"
 R=$(curl -s -X POST -H "Authorization: Bearer $T2" -H 'content-type: application/json' -d "$FBODY" "$A/api/v1/uploads/a/")
 [ "$(echo "$R" | j "['existed']")" = "True" ] && [ "$(echo "$R" | j "['missing']")" = "[]" ] && [ "$(echo "$R" | j "['id']")" = "$FID" ] && ok "a/ folder: the same folder again (another user) -> existed, nothing missing" || bad "a/ folder existed: $R"
-# a member declares up to 100 new folders a day (each a manifest row that stays); a folder that exists still answers
+# a member declares up to 100 new folders a day (each a manifest row that stays); a folder that exists still answers.
+# the names have the member's: the local database keeps the folders of earlier runs, and one of those is not a new one
 fake() { python3 -c "import json,sys,hashlib;print(json.dumps({'files':[{'path':sys.argv[1],'sha256':hashlib.sha256(sys.argv[1].encode()).hexdigest(),'size':int(sys.argv[2])}]}))" "$1" "$2"; }
 HM="Authorization: Bearer $T2"; C=""
-for i in $(seq 1 100); do C="$C$(code -X POST -H "$HM" -H 'content-type: application/json' -d "$(fake day-$i-$RANDOM.bin 1)" "$A/api/v1/uploads/a/") "; done
-C101=$(code -X POST -H "$HM" -H 'content-type: application/json' -d "$(fake day-101-$RANDOM.bin 1)" "$A/api/v1/uploads/a/")
+for i in $(seq 1 100); do C="$C$(code -X POST -H "$HM" -H 'content-type: application/json' -d "$(fake day-$U2-$i.bin 1)" "$A/api/v1/uploads/a/") "; done
+C101=$(code -X POST -H "$HM" -H 'content-type: application/json' -d "$(fake day-$U2-101.bin 1)" "$A/api/v1/uploads/a/")
 CAGAIN=$(code -X POST -H "$HM" -H 'content-type: application/json' -d "$FBODY" "$A/api/v1/uploads/a/")
 [ "$(echo $C | tr ' ' '\n' | grep -c 200)" = "100" ] && [ "$C101" = "429" ] && [ "$CAGAIN" = "200" ] \
   && ok "a/ folder: 100 new folders a day for a member, the 101st -> 429; a folder that exists still answers" || bad "a/ folder daily cap: $(echo $C | tr ' ' '\n' | sort | uniq -c | tr '\n' ' ') 101st $C101, again $CAGAIN"

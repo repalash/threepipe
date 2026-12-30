@@ -75,7 +75,8 @@ export default defineConfig({
       { text: 'API', link: '/docs/', target: '_self' },
       { text: 'Catalog', link: 'https://cloud.threepipe.org/catalog' },
       { text: 'Cloud', link: 'https://cloud.threepipe.org/drive' },
-      { text: 'Editor', link: '/examples/tweakpane-editor/', target: '_self' }
+      { text: 'Editor', link: '/examples/tweakpane-editor/', target: '_self' },
+      { text: 'Light Studio', link: 'https://studio.threepipe.org' }
     ],
 
     sidebar: [
@@ -330,7 +331,7 @@ export default defineConfig({
     ],
 
     footer: {
-      message: 'Threepipe - Next generation 3D toolkit for the web',
+      message: 'Threepipe - Next generation 3D toolkit for the web · <a href="https://threepipe.org/privacy">Privacy</a> · <a href="https://threepipe.org/terms">Terms</a>',
       copyright: 'Copyright © 2023-present, <a href="https://repalash.com/">repalash</a>. All rights reserved.',
     },
 

@@ -73,8 +73,8 @@ function catalogPage(c: Context<CloudEnv>) {
     })().catch(e => { page = undefined; throw e })
 }
 
-/** /catalog/lib/<file>: the built scripts, by the name the import map gives (hashed: kept a year) */
-const LIB = /^\/catalog\/lib\/([A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)?)$/
+/** /catalog/lib/<file>: the built scripts, by the name the import map gives (hashed: kept a year). Nothing else of samples-lib/: the studio's pages must not run here */
+const LIB = /^\/catalog\/lib\/([a-z0-9-]+-[0-9a-f]{12}(?:\.mjs|\/[a-z0-9_]+\.[a-z]+))$/
 
 export function catalogPageRoutes(app: Hono<CloudEnv>) {
     // the page's name before 2026-12-20: its links (shared assets, docs, a browser's cached page and its scripts) keep working
@@ -115,7 +115,7 @@ export function catalogPageRoutes(app: Hono<CloudEnv>) {
     app.get('/catalog/vote.css', c => revalidated(c, VOTE_CSS, {'content-type': 'text/css; charset=utf-8', ...headers}))
     app.get('/catalog/lib/*', async c => {
         const m = LIB.exec(c.req.path)
-        if (!m || m[1] === 'manifest.json' || m[1].split('/').some(s => s.startsWith('.'))) return c.text('not found', 404)
+        if (!m) return c.text('not found', 404)
         const inm = c.req.header('if-none-match')
         const r = await c.env.ASSETS.fetch(new URL('/' + m[1], c.req.url), inm ? {headers: {'if-none-match': inm}} : undefined)
         if (r.status !== 200 && r.status !== 304) return c.text('not found', 404, {'cache-control': 'no-store'})

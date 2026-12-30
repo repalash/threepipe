@@ -116,8 +116,8 @@ GLBs use metres, Y up, with the default views defined in `viewer.js`.
   trimmed to the subject in a 128 px square (`npm run home:thumbnails`, 24 KB for the six), so the hero's buttons
   don't load the full previews.
 - The [Tweakpane Editor](https://files.threepipe.org/a/0a1a6ff82d6c2a98/tweakpane.webp)
-  shows the new coupe in the studio. The [Catalog](https://files.threepipe.org/a/0a1a6ff82d6c2a98/catalog.webp)
-  shows the public browse view. The same Cloud folder holds captures of `ssgi-plugin`, `ssao-plugin` and
+  shows the new coupe in the studio. The [Catalog](https://files.threepipe.org/a/e7eb72fdb4e25d26/catalog.webp)
+  shows its front page in the dark (1240 x 670 at 1.5x, the shape of the homepage's card). The Editor's Cloud folder holds captures of `ssgi-plugin`, `ssao-plugin` and
   `r3f-router-transitions-demo`, which the Examples gallery used before it took the catalog's example rows.
 - The [Tweakpane Editor example](https://files.threepipe.org/a/a2515867859f30df/tweakpane.webp) with the mushroom lamp, on the homepage's Editor card.
 - The [standalone Editor](https://files.threepipe.org/a/f9f398a3386c8910/editor.webp)

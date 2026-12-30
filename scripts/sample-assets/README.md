@@ -20,8 +20,8 @@ An asset is a **kind**, a **source**, tags, files and a licence with its credit,
   of its first frame); a file has none, its card shows its format (or the picture its `preview` gives).
 - The source is who made it, or the collection its maker publishes it in under its licence: `threepipe` for our own
   (models, worlds, demos, tests), `poly-haven`, `ambientcg`, `khronos`, `threejs`, `sketchfab`, `microsoft-rocketbox`,
-  ... The makers are the `authors`. A new source gets its label and home page in `CATALOG_SOURCES`
-  (services/cloud/src/catalog.ts).
+  ... The makers are the `authors`. A new source gets its name and home page as a row,
+  and so does a licence with terms of its own: no code, no deploy (services/cloud/README.md, Sources and licences).
 - The textures inside a model's file are its parts (`threepipe_asset_parts`: one per texture and material slot, with a
   thumbnail), not assets.
 - The status (`catalog-tables.mjs` `CATALOG_STATUSES`): `ok` (listed), `wip` (it shows, but not right yet: a threepipe

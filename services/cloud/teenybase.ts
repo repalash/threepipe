@@ -1,7 +1,7 @@
 import {DatabaseSettings, sqlValue, TableAuthExtensionData, TableRulesExtensionData} from 'teenybase'
 import {baseFields, authFields, createdTrigger, updatedTrigger} from 'teenybase/scaffolds/fields'
 
-// The username is the handle: the user's drive is `d/<username>/`, so it is picked once and never changes.
+// The username is the handle, in the URLs of the user's drive (`d/<username>/`), so it is picked once and never changes.
 // `handle_set`: when it was picked (src/handle.ts). GitHub gives its login and a password sign-up names it; a Google
 // sign-up has none (teenybase makes one from the email), so the user picks it on the first visit. Only the Worker writes it.
 const userFields = [
@@ -15,12 +15,16 @@ const userFields = [
  * `role` is 'member' (default), 'staff', 'admin' or 'blocked' (every route refuses the account), set by an admin. `username` is the handle (account prefix).
  * `users.meta` is writable by the user and goes into their session JWT: only use JWT meta to restrict a token, never to grant.
  */
+/** People stay signed in this long. Signing out ends the session before (src/auth.ts, sessionKey). */
+const SESSION_SECONDS = 30 * 24 * 3600
+
 export default {
     appName: 'threepipe cloud',
     // a literal URL: teenybase resolves $NAME only in secret fields (an OAuth sign-in returns here when no redirect is given)
     appUrl: 'https://cloud.threepipe.org',
     jwtSecret: '$JWT_SECRET',
-    authCookie: {name: 'tp_cloud_auth'}, // host-only on cloud.threepipe.org, never on the parent domain
+    // host-only on cloud.threepipe.org, never on the parent domain. Kept as long as the session in it (jwtTokenDuration)
+    authCookie: {name: 'tp_cloud_auth', maxAge: SESSION_SECONDS},
     authProviders: [
         {name: 'github', clientId: '$GITHUB_CLIENT_ID', clientSecret: '$GITHUB_CLIENT_SECRET'},
         // Google: links to an account with the same (verified) email; a new user picks a handle first (src/handle.ts)
@@ -36,7 +40,7 @@ export default {
                 name: 'auth',
                 passwordType: 'sha256',
                 jwtSecret: '$JWT_SECRET_USERS',
-                jwtTokenDuration: 3600,
+                jwtTokenDuration: SESSION_SECONDS,
                 maxTokenRefresh: 5,
                 passwordConfirmSuffix: 'Confirm',
             } as TableAuthExtensionData,
@@ -173,6 +177,9 @@ export default {
             {name: 'name', type: 'text', sqlType: 'text', notNull: true},
             {name: 'entry', type: 'text', sqlType: 'text'},
             {name: 'visibility', type: 'text', sqlType: 'text', notNull: true, default: sqlValue('private')},
+            // the handle in its files' keys (`d/<handle>/<id>/`): they stay where they are when the owner picks another (src/handle.ts).
+            // Empty on items made before 2026-12-30: the owner's
+            {name: 'handle', type: 'text', sqlType: 'text'},
         ],
         indexes: [{fields: ['owner_id', 'folder_id', 'name'], unique: true}],
         triggers: [createdTrigger, updatedTrigger],
@@ -378,10 +385,10 @@ export default {
             // the viewer that shows it (src/catalog.ts CATALOG_KINDS): model (a 3D view: meshes, worlds, point clouds, splats, 3D
             // tiles), material (on a shader ball), environment (lights a scene: hdr, exr, jpg, png, webp), texture (an image),
             // page (an html or md page), animation, link, image (a picture shown as itself, or a sequence of frames), file
-            // (anything else, to download). Any format can be in any kind: the format only picks the loader (an image's and a
+            // (anything else, to download), preset (a json file of settings an app applies). Any format can be in any kind: the format only picks the loader (an image's and a
             // file's: scripts/sample-assets/kind-files.mjs). What it is (a world, a test, a generator) is a tag
             {name: 'kind', type: 'text', sqlType: 'text', notNull: true},
-            // who made it: threepipe (our own assets), poly-haven, ambientcg, khronos, ... (src/catalog.ts CATALOG_SOURCES).
+            // who made it: threepipe (our own assets), poly-haven, ambientcg, khronos, ... (threepipe_asset_sources).
             // `set_name` before 2026-12-10: the deploy renames the column (lastName), keeping its values
             {name: 'source', lastName: 'set_name', type: 'text', sqlType: 'text', notNull: true},
             {name: 'name', type: 'text', sqlType: 'text', notNull: true}, // a slug, the source's name is in `label`
@@ -454,6 +461,54 @@ export default {
         // `updated` is when the asset changed: a new rank alone doesn't touch it
         triggers: [createdTrigger, {...updatedTrigger, updateOf: ['kind', 'source', 'name', 'label', 'tags', 'license', 'authors', 'source_url', 'url', 'thumb_url', 'video_url', 'size',
             'triangles', 'poly', 'metadata', 'key', 'status', 'owner', 'commercial', 'attribution', 'files_main']}],
+        extensions: [{
+            name: 'rules',
+            listRule: null,
+            viewRule: null,
+            createRule: null,
+            updateRule: null,
+            deleteRule: null,
+        } as TableRulesExtensionData],
+    }, {
+        // What an asset's source is called (threepipe_assets.source), one row per source: a new one is a row, not code. A source
+        // without one shows its slug. Read in the summary and in an asset, written by staff (src/catalogSources.ts); the table
+        // API is admin-only.
+        name: 'threepipe_asset_sources',
+        autoSetUid: true,
+        fields: [
+            ...baseFields,
+            {name: 'source', type: 'text', sqlType: 'text', notNull: true}, // the slug
+            {name: 'label', type: 'text', sqlType: 'text', notNull: true},
+            {name: 'url', type: 'text', sqlType: 'text'}, // its home page
+            {name: 'note', type: 'text', sqlType: 'text'}, // a line shown with the source's assets
+        ],
+        indexes: [{fields: ['source'], unique: true}],
+        triggers: [createdTrigger, updatedTrigger],
+        extensions: [{
+            name: 'rules',
+            listRule: null,
+            viewRule: null,
+            createRule: null,
+            updateRule: null,
+            deleteRule: null,
+        } as TableRulesExtensionData],
+    }, {
+        // The licences with terms of their own (`LicenseRef-...`; what has an SPDX id needs no row): their name, terms and what
+        // they allow. threepipe_assets.commercial and .attribution follow: set when an asset with the licence is written, and
+        // on all of them when the licence is (src/catalogSources.ts). Admin-only through the table API.
+        name: 'threepipe_asset_licenses',
+        autoSetUid: true,
+        fields: [
+            ...baseFields,
+            {name: 'license', type: 'text', sqlType: 'text', notNull: true},
+            {name: 'label', type: 'text', sqlType: 'text', notNull: true},
+            {name: 'url', type: 'text', sqlType: 'text'}, // the terms
+            {name: 'commercial', type: 'integer', sqlType: 'integer', check: 'commercial IN (0, 1)'}, // empty: not known
+            {name: 'attribution', type: 'integer', sqlType: 'integer', notNull: true, default: sqlValue(1), check: 'attribution IN (0, 1)'},
+            {name: 'note', type: 'text', sqlType: 'text'}, // what it allows, in plain words
+        ],
+        indexes: [{fields: ['license'], unique: true}],
+        triggers: [createdTrigger, updatedTrigger],
         extensions: [{
             name: 'rules',
             listRule: null,

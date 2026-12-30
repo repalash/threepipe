@@ -156,6 +156,7 @@
             "@stylistic/brace-style": "off"
         }},
         // Older code that breaks a rule, left as it is
+        {"files": ["apps/photo-studio/src/**/*.js"], "rules": {"no-shadow": "off", "no-loop-func": "off"}}, // x, y, z and i in the code that builds geometry
         {"files": ["plugins/webgi-plugins/src/utils/Reflector2.ts"], "rules": {"default-param-last": "off"}},
         {"files": ["plugins/gaussian-splatting/src/three-gaussian-splat/cpp-sorter/BufferPool.ts"], "rules": {"naming/private-underscore": "off"}},
         {"files": ["plugins/r3f/src/useViewerImporter.tsx"], "rules": {"no-duplicate-imports": "off"}},
