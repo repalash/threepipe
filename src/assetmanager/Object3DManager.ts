@@ -19,7 +19,7 @@ import {
 import {IObjectExtension} from '../core/IObject'
 import {Event, Event2, EventDispatcher, VideoTexture} from 'three'
 import {generateUUID} from '../three'
-import {object3DTextureProperties, sceneTextureProperties} from '../core/object/iObjectCommons'
+import {disposedMeshes, object3DTextureProperties, sceneTextureProperties} from '../core/object/iObjectCommons'
 import {materialTextureProperties, materialTexturePropertiesUserData} from '../core/material/iMaterialCommons'
 import {safeSetProperty} from 'ts-browser-helpers'
 
@@ -134,6 +134,7 @@ export class Object3DManager extends EventDispatcher<Object3DManagerEventMap> {
             iObjectCommons.upgradeObject3D.call(obj)
         }
         this._objects.set(obj.uuid, obj)
+        disposedMeshes.delete(obj) // in use again
         obj.addEventListener('parentRootChanged', this._rootChanged)
         obj.addEventListener('materialChanged', this._materialChanged)
         obj.addEventListener('geometryChanged', this._geometryChanged)
