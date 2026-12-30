@@ -17,7 +17,7 @@ npx --no-install wrangler deployments list --json > /dev/null || { echo "no depl
 umask 077
 printf 'ADMIN_SERVICE_TOKEN=%s\n' "$ADMIN_SERVICE_TOKEN" > .prod.vars
 # A copy of wrangler.jsonc without `routes`: wrangler sends every custom domain listed on each deploy, which needs zone
-# access, and this token has only this Worker. With none listed it leaves the domains as they are (wrangler 4.156). A
+# access, and this token has only this Worker. With none listed it leaves the domains as they are, and does not read them (wrangler 4.156.2 or later). A
 # new or changed domain is deployed by hand: npm run deploy.
 CI_CONFIG=.tmp.wrangler-ci.json
 trap 'rm -f .prod.vars "$CI_CONFIG"' EXIT

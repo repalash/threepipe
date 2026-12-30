@@ -74,6 +74,10 @@ npm run deploy                   # the first one creates the D1 database: commit
   the domains as they are, and the script checks that those that answered before still do. A new domain is added by hand once the
   Worker that serves it is deployed: in the dashboard (the Worker, Settings, Domains & Routes), or with `npm run deploy`. **When updating wrangler:** check that a deploy with no `routes` still does not remove the domains
   (`publishCustomDomains` in its source, and its release notes); if it does, the CI deploy takes the domains down.
+- After a change in the dashboard (a secret, a domain), wrangler compares the Worker with `wrangler.jsonc` before it uploads.
+  Below 4.156.2 it reads the routes and domains for that, which the CI token may not: the deploy stops with "Unable to
+  fetch bindings, routes, or services metadata", after the migrations are applied. Keep wrangler at 4.156.2 or later. The
+  deploy keeps secrets; a plain variable set only in the dashboard is removed, so those go in `wrangler.jsonc`.
 - **Light Studio** (`apps/photo-studio`) is served by this Worker at `studio.threepipe.org` (`STUDIO_HOST`, `src/studio.ts`): the same
   `build:samples` builds it into `samples-lib/studio/`. It is an origin of its own, where nothing of the API answers, so the studio
   has the key to its own folder and never the session cookie. Another app of ours goes the same way: a host, a folder in
