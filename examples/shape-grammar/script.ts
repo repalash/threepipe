@@ -73,10 +73,10 @@ async function init() {
         interp.seed = now.seed
         interp.traces = []
         // (a story of another length: one's own numbers stay its last step)
-        const own = keep && now.step === OWN()
+        const atOwn = keep && now.step === OWN()
         now.specs = g.params
         now.params = {...Object.fromEntries(g.attrs.map(a => [a.name, a.value])), width: (g.lot ?? [16, 16])[0], depth: (g.lot ?? [16, 16])[1], ...FIRST[name], ...params}
-        if (own) now.step = OWN()
+        if (atOwn) now.step = OWN()
         for (const {name: k} of g.attrs) interp.setAttr(k, now.params[k])
         const {width: w, depth: d} = now.params
         model = interp.derive(grammar.scopeNew([-w / 2, 0, -d / 2], [0, 0, 0, 1], [w, 0, d]), g.root ?? 'Lot')
