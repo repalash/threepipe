@@ -33,18 +33,22 @@
         #back { justify-self: start; min-height: 44px; padding: 0 8px; color: var(--soft); font-weight: 600; } #mid { grid-column: 2; display: flex; align-items: center; gap: 12px; } #play { width: 32px; height: 32px; border-radius: 16px; display: grid; place-content: center; color: var(--soft); } #play[hidden] { display: none; } [data-at=start] #mid { display: none; } #dots { display: flex; gap: 6px; } #dots i { width: 8px; height: 8px; border-radius: 4px; background: #22302b26; } #dots i.on { background: var(--accent); width: 22px; }
         #count { position: fixed; left: 24px; top: 24px; font-weight: 600; color: var(--soft); font-variant-numeric: tabular-nums; }
         #code { margin-top: 10px; color: var(--soft); font-size: 13px; } #code summary { cursor: pointer; width: max-content; margin: 0 auto; } #code pre { margin: 10px 0 2px; text-align: left; font: 12.5px/1.6 ui-monospace, Menlo, monospace; color: var(--ink); white-space: pre-wrap; max-height: 24vh; overflow: auto; } #code b { color: var(--accent); } #code i { font-style: normal; color: var(--soft); }
-        #knobs { position: fixed; right: 20px; top: 76px; width: 220px; display: none; gap: 12px; padding: 16px 18px; border-radius: 16px; background: var(--card); box-shadow: 0 2px 14px #22302b1c; box-sizing: border-box; } [data-at=own] #knobs { display: grid; }
-        #knobs label { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; font-weight: 600; font-size: 13px; } #knobs output { color: var(--soft); font-variant-numeric: tabular-nums; } #knobs input { grid-column: 1 / -1; width: 100%; margin: 0; height: 24px; accent-color: var(--accent); }
+        #handles { position: fixed; inset: 0; pointer-events: none; overflow: hidden; --grip: 31px; } #handles svg { position: absolute; inset: 0; width: 100%; height: 100%; } #handles polygon { fill: currentColor; fill-opacity: .16; stroke: #fffdf5; stroke-width: 1.5; stroke-linejoin: round; }
+        .grip { position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center; justify-content: center; gap: 4px; box-sizing: border-box; width: var(--grip); height: var(--grip); border-radius: 50%; border: 2px solid #fffdf6; background: var(--ink3); color: #fff; box-shadow: 0 2px 7px #12231870, 0 0 0 1px #17261926; pointer-events: auto; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; outline: none; transition: box-shadow .12s ease, opacity .15s ease; }
+        .grip::before { content: ''; position: absolute; inset: -7px; } .grip[hidden] { display: none; } .grip.land { border-radius: 9px; }
+        #handles .grip svg { position: static; width: 72%; height: 72%; stroke-width: 2.3; transform: rotate(var(--angle, 0rad)); pointer-events: none; } .grip b { font-size: 12.5px; font-weight: 650; white-space: nowrap; } .grip:has(b) { width: auto; padding: 0 9px 0 7px; border-radius: 16px; } #handles .grip:has(b) svg { width: 16px; }
+        .grip:is(:hover, :focus-visible, .pull) { box-shadow: 0 0 0 4px #fff8, 0 2px 8px #172814aa; z-index: 2; } .grip.pull { cursor: grabbing; } .pulling .grip:not(.pull) { opacity: .4; }
+        #measure { position: absolute; transform: translateX(-50%); padding: 6px 12px; border-radius: 9px; background: #11291ff5; color: #fffdf6; font-size: 13px; font-weight: 600; white-space: pre; box-shadow: 0 2px 10px #22302b40; font-variant-numeric: tabular-nums; z-index: 3; } #measure[hidden] { display: none; }
+        #undo, #redo { display: none; width: 40px; height: 40px; border-radius: 20px; place-content: center; } [data-at=own] :is(#undo, #redo) { display: grid; } :is(#undo, #redo):disabled { opacity: .3; cursor: default; } [data-at=own] #dots { display: none; }
         #dice { display: none; align-items: center; gap: 8px; min-height: 44px; padding: 0 20px 0 14px; border-radius: 22px; background: var(--ink); color: #fff; font-weight: 650; justify-self: end; grid-column: 3; } [data-at=own] #dice { display: flex; }
-        #kit { position: fixed; inset: 0; pointer-events: none; overflow: hidden; visibility: hidden; } [data-at=pieces] #kit, [data-at=own] #kit { visibility: visible; }
+        #kit { position: fixed; inset: 0; pointer-events: none; overflow: hidden; visibility: hidden; } [data-at=pieces] #kit { visibility: visible; }
         #kit span { position: absolute; left: 0; top: 0; font-weight: 600; font-size: 13px; color: var(--ink); white-space: nowrap; text-align: center; } #kit small { display: block; font-weight: 400; color: var(--soft); font-size: 11.5px; }
         @media (max-width: 700px) {
             #told { padding: 16px 18px 12px; border-radius: 20px; } #say { font-size: 18px; } #more { font-size: 14px; } #go { margin-top: 10px; grid-template-columns: 1fr 1fr; } #go button { white-space: nowrap; } #mid { grid-column: 1 / -1; grid-row: 1; justify-self: center; margin-bottom: 8px; } #dots { gap: 5px; } #dice { grid-column: 2; }
-            #knobs { left: 14px; right: 14px; top: 66px; width: auto; grid-template-columns: 1fr 1fr; gap: 6px 18px; padding: 10px 14px; }
             #kit { display: none; } #count { top: 70px; left: 0; right: 0; text-align: center; }
         }
     </style>
-    <script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./replay.ts;./engine.ts;./stories.ts;./motion.ts;./made.ts"></script>
+    <script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./replay.ts;./engine.ts;./stories.ts;./motion.ts;./made.ts;./handles.ts"></script>
 </head>
 <body>
 <noscript>This threepipe example needs JavaScript. Its source and instructions for agents: <a href="../llms.txt">llms.txt</a></noscript>
@@ -52,11 +56,11 @@
 <div id="kit" aria-hidden="true"></div>
 <div id="things" role="group" aria-label="What to make"></div>
 <div id="count"></div>
-<div id="knobs" role="group" aria-label="Its numbers"></div>
+<div id="handles" role="group" aria-label="Its numbers"></div>
 <div id="told">
     <p id="say" aria-live="polite"></p>
     <p id="more"></p>
-    <div id="go"><button id="back"></button><div id="mid"><button id="play"></button><div id="dots" aria-hidden="true"></div></div><button id="next"></button><button id="dice"></button></div>
+    <div id="go"><button id="back"></button><div id="mid"><button id="play"></button><div id="dots" aria-hidden="true"></div><button id="undo" aria-label="Undo"></button><button id="redo" aria-label="Redo"></button></div><button id="next"></button><button id="dice"></button></div>
     <details id="code"><summary>The rule</summary><pre id="rule-text"></pre></details>
 </div>
 </body>

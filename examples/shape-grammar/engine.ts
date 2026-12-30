@@ -10,7 +10,7 @@ export interface Scope {position: number[], rotation: number[], size: number[]}
 export interface Trace {rule: string, scope: Scope, up: Trace | null, branch?: number}
 
 /** A piece: its box, the name of its mesh, and its outline when that is no rectangle */
-export interface Terminal {scope: Scope, mesh_id: string, face_profile: unknown}
+export interface Terminal {scope: Scope, mesh_id: string, face_profile: unknown, material: {id: string} | null}
 export interface ShapeModel {terminals: Terminal[]}
 
 export interface GrammarText {

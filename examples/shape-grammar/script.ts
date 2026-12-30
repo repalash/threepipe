@@ -1,9 +1,10 @@
 import * as tp from 'threepipe'
 import {
-    _testFinish, _testStart, Box3, BufferGeometry, Color, DirectionalLight2, IObject3D, Mesh, PCFSoftShadowMap, PlaneGeometry,
+    _testFinish, _testStart, BufferGeometry, Color, DirectionalLight2, IObject3D, Mesh, PCFSoftShadowMap, PlaneGeometry,
     Quaternion, RuntimeGeneratorPlugin, SSAOPlugin, ThreeViewer, TonemapPlugin, Vector3,
 } from 'threepipe'
 import type {Engine, GrammarText, ShapeModel} from './engine.js'
+import {type Grip, Handles} from './handles.js'
 import {copyOf, Made, newPose, type Piece} from './made.js'
 import {at as poseAt, type How, inTurn, type Move, NEW, pairs, PLAIN, type Pose} from './motion.js'
 import {type Derivation, derivation, type Node, Replay} from './replay.js'
@@ -25,6 +26,8 @@ const LATER = ['Tree', 'Shrub', 'Tufts', 'ShrubLayer', 'TreeLayer'], CHAINS = ['
 const ICONS = {
     play: '<svg viewBox="0 0 20 20" width="15" fill="currentColor"><path d="M5 3l12 7-12 7z"/></svg>',
     pause: '<svg viewBox="0 0 20 20" width="15" fill="currentColor"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg>',
+    undo: '<svg viewBox="0 0 24 24" width="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7 4 12l5 5M4 12h10a6 6 0 0 1 0 12" transform="translate(0 -4)"/></svg>',
+    redo: '<svg viewBox="0 0 24 24" width="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 7 5 5-5 5M20 12H10a6 6 0 0 0 0 12" transform="translate(0 -4)"/></svg>',
     dice: '<svg viewBox="0 0 24 24" width="24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="4" width="16" height="16" rx="4"/><g fill="currentColor" stroke="none"><circle cx="8.700" cy="8.700" r="1.400"/><circle cx="15.300" cy="8.700" r="1.400"/><circle cx="12" cy="12" r="1.400"/><circle cx="8.700" cy="15.300" r="1.400"/><circle cx="15.300" cy="15.300" r="1.400"/></g></svg>',
 }
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
@@ -64,12 +67,13 @@ async function init() {
 
     // ── The thing: its boxes at once, from the grammar's text alone; the finished one when its pieces and materials are here
     const now = {
-        name: '', seed: 0, text: '', params: {} as Record<string, number>, specs: {} as GrammarText['params'], meshes: undefined as Record<string, string> | undefined,
+        name: '', seed: 0, text: '', params: {} as Record<string, number>, specs: {} as GrammarText['params'], meshes: undefined as Record<string, string> | undefined, colors: {} as Record<string, string>,
         /** where in the story: -1 the finished thing, then its steps, the pieces, what lies about it, and one's own numbers */
         step: -1,
         /** how long this movement has gone on, and how long it takes (seconds) */
         t: 0, end: 0, seen: 0, /** the story goes on by itself */ playing: false, waited: 0, /** (for looking at single moments) */ held: false,
     }
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
     let model: ShapeModel, kinds: [string, number][] = [], asked = 0, building: Promise<void> | undefined
 
     /** What the rules make of some numbers: the tree of boxes, and the shapes of those pieces that are no box (a gable, a round pool) */
@@ -94,6 +98,32 @@ async function init() {
         return out
     }
 
+    let eased: (() => void) | null = null
+    const placed = new Vector3(1e9, 0, 0)
+    /** The whole thing in the picture. After a change of size it goes there gently, unless one has moved the view oneself */
+    function fit(tree: Derivation, first = false) {
+        const {width: w, depth: d} = now.params, cam = viewer.scene.mainCamera, high = Math.max(...tree.leaves.filter(l => !late(l)).map(l => l.box.p.y + l.box.s.y / 2)), narrow = innerWidth < 700 ? 2.1 : 1
+        if (!first && !eased && cam.position.distanceTo(placed) > 0.05) return
+        const far = Math.max(w, d, high * 2.8), to = new Vector3(-far * 0.78 * side() * narrow, far * 0.72 * narrow, far * 0.98 * side() * narrow), aim = new Vector3(-w * (narrow > 1 ? 0.02 : 0.05) * side(), -far * 0.09, d * 0.12 * side())
+        eased?.()
+        if (first || calm) { cam.position.copy(to); cam.target.copy(aim); cam.setDirty(); placed.copy(cam.position); return }
+        const from = cam.position.clone(), looked = cam.target.clone(), begun = performance.now()
+        const step = () => {
+            const x = Math.min(1, (performance.now() - begun) / 520), k = x * x * (3 - 2 * x)
+            cam.position.lerpVectors(from, to, k)
+            cam.target.lerpVectors(looked, aim, k)
+            cam.setDirty()
+            viewer.setDirty()
+            placed.copy(cam.position)
+            if (x >= 1) eased?.()
+        }
+        eased = () => { viewer.removeEventListener('preFrame', step); eased = null }
+        viewer.addEventListener('preFrame', step)
+        viewer.setDirty()
+    }
+    viewer.canvas.addEventListener('pointerdown', () => { if (eased) { eased(); placed.set(1e9, 0, 0) } })
+    viewer.canvas.addEventListener('wheel', () => { if (eased) { eased(); placed.set(1e9, 0, 0) } }, {passive: true})
+
     /** `keep`: the same thing with other numbers: the view stays, and its pieces go to their new places */
     async function show(name: string, seed?: number, params: Record<string, number> = {}, keep = false) {
         const ask = ++asked
@@ -103,6 +133,8 @@ async function init() {
             now.name = name
             now.text = text
             now.meshes = json.meshes
+            now.colors = Object.fromEntries(Object.entries(json.materials as Record<string, {color?: string}>).map(([k, o]) => [k, o.color ?? '#cccccc']))
+            undone.length = redone.length = 0
             keep = false
         }
         const g = grammar.parseGrammarText(now.text), atOwn = keep && now.step === OWN()
@@ -111,7 +143,7 @@ async function init() {
         now.params = {...Object.fromEntries(g.attrs.map(a => [a.name, a.value])), width: (g.lot ?? [16, 16])[0], depth: (g.lot ?? [16, 16])[1], ...FIRST[name], ...params}
         // (a story of another length: one's own numbers stay its last step)
         if (atOwn) now.step = OWN()
-        const {width: w, depth: d} = now.params, all = derive(now.params), {tree} = all
+        const all = derive(now.params), {tree} = all
         model = all.model
         const counts = new Map<string, number>()
         for (const t of model.terminals) counts.set(t.mesh_id, (counts.get(t.mesh_id) ?? 0) + 1)
@@ -121,11 +153,7 @@ async function init() {
             made.object = undefined
             made.pieces = []
             made.rest = []
-            const size = new Box3().setFromPoints(tree.leaves.map(l => l.box.p)), far = Math.max(w, d, size.max.y * 3.1), cam = viewer.scene.mainCamera, narrow = innerWidth < 700 ? 2.1 : 1
-            cam.position.set(-far * 0.78 * side() * narrow, far * 0.72 * narrow, far * 0.98 * side() * narrow)
-            cam.target.set(-w * (narrow > 1 ? 0.02 : 0.07) * side(), -far * 0.1, d * 0.12 * side())
-            cam.setDirty()
-            knobs()
+            fit(tree, true)
             tell()
             // (until the pieces are here, what is finished is shown by its boxes)
             settle()
@@ -144,7 +172,8 @@ async function init() {
         made.set(object, tree)
         if (!old) viewer.scene.addObject(object, {addToRoot: true})
         layKit(tree)
-        if (old && now.step === OWN()) change(before); else { for (const o of before) o.ghost.mesh.removeFromParent(); settle() }
+        if (old) fit(tree)
+        if (old && landing) land(before); else if (old && now.step === OWN()) change(before); else { for (const o of before) o.ghost.mesh.removeFromParent(); settle() }
     }
 
     // ── The kit: one of each kind of piece beside the thing, with how many of it there are
@@ -174,12 +203,12 @@ async function init() {
             return [{at: place, tag, parts}]
         })
     }
-    const v = new Vector3()
+    const seenAt = new Vector3()
     viewer.addEventListener('postFrame', () => {
         const cam = viewer.scene.mainCamera, r = viewer.canvas.getBoundingClientRect()
         for (const k of kit) {
-            v.set(k.at.x - 1.1 * side(), 0, k.at.z).project(cam)
-            k.tag.style.transform = `translate(${((v.x + 1) / 2 * r.width).toFixed(1)}px, ${((1 - v.y) / 2 * r.height).toFixed(1)}px) translate(-100%, -50%)`
+            seenAt.set(k.at.x - 1.1 * side(), 0, k.at.z).project(cam)
+            k.tag.style.transform = `translate(${((seenAt.x + 1) / 2 * r.width).toFixed(1)}px, ${((1 - seenAt.y) / 2 * r.height).toFixed(1)}px) translate(-100%, -50%)`
         }
     })
 
@@ -204,7 +233,7 @@ async function init() {
 
     // what moves: boxes, pieces, and pieces of what was here before
     let boxes: {node: Node, move: Move, fresh: boolean}[] = [], pieces: {piece: Piece, move: Move}[] = [], ghosts: {ghost: ReturnType<Made['ghost']>, move: Move}[] = []
-    const pose = newPose(), color = new Color(), calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const pose = newPose(), color = new Color()
 
     /** the order in which some come: from the ground up, round the middle, or from the left to the right as one looks at it */
     function keys(l: readonly Pose[], order?: Step['order']): number[] {
@@ -338,16 +367,52 @@ async function init() {
         begin()
     }
 
+    // ── Pulling: plain blocks in the colours of the materials follow the hand; the real thing is made when it lets go
+    let live: Derived | null = null, landing = false
+    // eslint-disable-next-line prefer-const
+    let handles!: Handles
+    const painted = new Map<string, Color>()
+    function block(of: Derived, i: number): Color {
+        const {mesh_id: mesh, material} = of.model.terminals[i], hex = /tree|shrub|tuft/i.test(mesh) ? '#7fa052' : now.colors[material?.id ?? ''] ?? '#e6dcc8'
+        let c = painted.get(hex)
+        if (!c) painted.set(hex, c = new Color(hex).multiplyScalar(0.8))
+        return c
+    }
+    function preview() {
+        live = derive(now.params)
+        replay.set(live.shapes, live.tree.leaves.length)
+        draw()
+    }
+    /** Let go: each block becomes its piece, from the ground up, quickly */
+    function land(before: {ghost: ReturnType<Made['ghost']>}[]) {
+        landing = false
+        for (const o of before) o.ghost.mesh.removeFromParent()
+        clear()
+        const come = inTurn(keys(made.pieces.map(o => o.home), 'up'), 0.004, 0.3), when = new Map(made.pieces.map((o, i) => [o.leaf, come[i]]))
+        pieces = made.pieces.map((piece, i) => ({piece, move: {from: null, to: piece.home, how: 'pop', start: come[i], time: 0.34}}))
+        boxes = live ? live.tree.leaves.map(node => ({node, fresh: false, move: {from: node.box, to: node.box, how: 'leave', start: when.get(node) ?? 0, time: 0.16}})) : []
+        begin()
+    }
+
     function draw() {
         const {t} = now
         replay.begin()
+        if (live && (handles.pulling || landing)) {
+            live.tree.leaves.forEach((n, i) => { if (!/tuft/i.test(n.mesh!)) replay.put(n, n.box, block(live!, i)) })
+            replay.end()
+            for (const o of made.pieces) if (o.now) made.put(o, null)
+            for (const o of made.rest) o.visible = false
+            viewer.renderManager.resetShadows()
+            viewer.setDirty()
+            return
+        }
         let count = 0
         for (const {node, move, fresh} of boxes) {
             if (!poseAt(move, t, pose)) continue
             if (move.how !== 'leave' && move.how !== 'fall') count++
             // what this step made is warm, and cools down as it comes to rest
             color.copy(PLAIN)
-            if (fresh) color.lerp(NEW, move.how === 'cut' && t < move.start ? 0 : 1 - 0.62 * Math.min(1, Math.max(0, (t - now.end) / 0.5)))
+            if (live && now.step === OWN()) color.copy(block(live, node.leaf ?? 0)); else if (fresh) color.lerp(NEW, move.how === 'cut' && t < move.start ? 0 : 1 - 0.62 * Math.min(1, Math.max(0, (t - now.end) / 0.5)))
             replay.put(node, pose, color)
         }
         replay.end()
@@ -359,7 +424,7 @@ async function init() {
         for (const o of made.rest) o.visible = resting && (now.step < 0 || now.step >= PIECES())
         const l = story().length
         el('count').textContent = now.step >= 0 && now.step < l ? `${count} ${count === 1 ? 'box' : 'boxes'}` : ''
-        for (const k of kit) for (const o of k.parts) o.visible = now.step >= l
+        for (const k of kit) for (const o of k.parts) o.visible = now.step >= l && now.step < OWN()
         viewer.renderManager.resetShadows()
         viewer.setDirty()
     }
@@ -369,7 +434,7 @@ async function init() {
         const l = story(), at = now.step, name = THINGS[now.name].name, step = l[at]
         document.body.dataset.at = at < 0 ? 'start' : at < l.length ? 'step' : at < OWN() ? 'pieces' : 'own'
         el('say').textContent = at < 0 ? `Nobody modelled this ${name}.` : step ? step.say
-            : at === l.length + 1 ? LAST[now.name] : at === l.length ? `Put a real piece in every box. It takes ${model.terminals.length} pieces, but only ${kinds.length} kinds.` : 'Now change a number. The same rules run again, with the same pieces.'
+            : at === l.length + 1 ? LAST[now.name] : at === l.length ? `Put a real piece in every box. It takes ${model.terminals.length} pieces, but only ${kinds.length} kinds.` : 'Now pull a handle: the same rules run again.'
         el('more').textContent = at < 0 ? 'A few rules built it, out of a handful of pieces.' : ''
         el('next').textContent = at < 0 ? 'Show me how' : at === l.length - 1 ? 'Add the pieces' : at === l.length + 1 ? 'Change it' : 'Next'
         el('next').hidden = at >= OWN()
@@ -392,6 +457,8 @@ async function init() {
         const on = step === now.step + 1
         now.step = step
         tell()
+        live = null
+        handles.refresh(step === OWN())
         // (only forwards does it play; back is at once)
         if (on) forward(); else settle()
     }
@@ -412,21 +479,77 @@ async function init() {
     el('back').onclick = () => go(now.step === OWN() ? 0 : now.step - 1)
     addEventListener('keydown', e => { if ((e.target as HTMLElement).matches('input')) return; if (e.key === 'ArrowRight' && !el('next').hidden) go(now.step + 1); else if (e.key === 'ArrowLeft' && now.step >= 0) go(now.step - 1) })
     el('dice').innerHTML = ICONS.dice + 'Roll the dice'
-    el('dice').onclick = () => show(now.name, Math.floor(Math.random() * 1e6), now.params, true)
+    el('dice').onclick = () => { keepStep(numbers()); live = null; void show(now.name, Math.floor(Math.random() * 1e6), now.params, true).then(() => handles.refresh()) }
     el('things').innerHTML = Object.entries(THINGS).map(([k, {title}]) => `<button data-name="${k}">${title}</button>`).join('')
-    el('things').onclick = e => { const n = (e.target as HTMLElement).dataset.name; if (n && n !== now.name) { now.step = -1; now.playing = false; void show(n) } }
-    ;(window as any).__grammar = {viewer, now, draw, show, goto, made, get ready() { return !!made.object }, get resting() { return now.t >= now.end }, get steps() { return OWN() }}
+    el('things').onclick = e => { const n = (e.target as HTMLElement).dataset.name; if (n && n !== now.name) { now.step = -1; now.playing = false; live = null; handles.refresh(false); void show(n) } }
+    ;(window as any).__grammar = {viewer, now, draw, show, goto, made, handles, get ready() { return !!made.object }, get resting() { return now.t >= now.end }, get steps() { return OWN() }}
 
-    // ── Its knobs: the attrs of the grammar and the size of its lot, with the ranges its `// @param` lines give
-    function knobs() {
-        el('knobs').innerHTML = Object.entries(now.specs).map(([k, {min, max, step, label}]) =>
-            `<label><span>${label ?? k}</span><output>${now.params[k]}</output><input type="range" data-knob="${k}" min="${min}" max="${max}" step="${step ?? 0.1}" value="${now.params[k]}"></label>`).join('')
+    // ── Its numbers, each a grip on the thing itself
+    const LAND = '#126bc0', UP = '#b4501b', DARK = '#143e32'
+    const KINDS = ['', 'Hall', 'Arcade', 'Shrine', 'Temple', 'Theatre']
+    /** the ones that change how large it is are pulled as blocks; the others change the pieces themselves */
+    const SIZES = new Set(['width', 'depth', 'WallH', 'RoofH'])
+    const val = (k: string) => now.params[k]
+    /** of the boxes of some rules, the one furthest to a side */
+    function boxNear(rules: string[], x: number, z: number): Pose | null {
+        const l = replay.stage(derive(now.params).tree, rules).filter(n => n.rules.some(k => rules.includes(k)))
+        return l.length ? l.reduce((a, b2) => b2.box.p.x * x + b2.box.p.z * z > a.box.p.x * x + a.box.p.z * z ? b2 : a).box : null
     }
-    el('knobs').oninput = e => {
-        const i = e.target as HTMLInputElement
-        i.previousElementSibling!.textContent = i.value
-        void show(now.name, now.seed, {...now.params, [i.dataset.knob!]: +i.value}, true)
+    const top = (o: Pose | null): [number, number, number] | null => o && [o.p.x, o.p.y + o.s.y / 2, o.p.z]
+    const plot = (): Grip[] => [
+        {key: 'width', color: LAND, icon: 'arrow', land: true, axis: 0, per: 0.5, at: (x, z) => [x * val('width') / 2, 0.15, z * val('depth') * 0.14], face: x => ({center: [x * val('width') / 2, 0.45, 0], size: [val('depth'), 0.9]}), text: v => `Width  ${v} m`},
+        {key: 'depth', color: LAND, icon: 'arrow', land: true, axis: 2, per: 0.5, at: (x, z) => [-x * val('width') * 0.12, 0.15, z * val('depth') / 2], face: (_, z) => ({center: [0, 0.45, z * val('depth') / 2], size: [val('width'), 0.9]}), text: v => `Depth  ${v} m`},
+    ]
+    function grips(): Grip[] {
+        if (now.name === 'cottage') {
+            const wall = () => boxNear(['Storey'], 0, 0), flat = (y: number) => { const o = wall()!; return {center: [o.p.x, y, o.p.z] as [number, number, number], size: [o.s.x + 0.9, o.s.z + 0.9] as [number, number]} }
+            const eave = () => { const o = wall()!; return o.p.y + o.s.y / 2 }
+            return [...plot(),
+                {key: 'WallH', color: UP, icon: 'arrow', axis: 1, per: 1, at: (x, z) => { const o = wall(); return o && [o.p.x + x * o.s.x / 2, eave(), o.p.z + z * o.s.z * 0.44] }, face: () => flat(eave()), text: v => `Wall height  ${v} m`},
+                {key: 'RoofH', color: UP, icon: 'arrow', axis: 1, per: 1, at: () => { const o = wall(); return o && [o.p.x, eave() + val('RoofH') + 0.2, o.p.z] }, face: () => flat(eave() + val('RoofH')), text: v => `Roof height  ${v} m`},
+                {key: 'Wear', color: DARK, icon: 'crack', dots: 12, at: (x, z) => { const o = wall(); return o && [o.p.x - x * o.s.x * 0.34, o.p.y, o.p.z + z * o.s.z / 2] }, text: v => `Wear  ${Math.round(v * 100)}%`},
+                {key: 'Grass', color: DARK, icon: 'leaf', dots: 9, at: (x, z) => [x * val('width') * 0.4, 0.25, z * val('depth') * 0.4], text: v => `Grass  ${v} tufts a m²`},
+            ]
+        }
+        const kind = Math.round(val('Plan')), tall = kind === 1 ? ['WallBay'] : kind === 4 ? ['Column'] : null, body = [[], ['WallBay'], ['Pier'], ['Tier'], ['Column'], ['RingRow']][kind]
+        return [...plot(),
+            ...tall ? [{key: 'WallH', color: UP, icon: 'arrow', axis: 1, per: 1, at: (x, z) => { const o = boxNear(tall, x, z); return o && [o.p.x, (kind === 4 ? 0.6 : 0) + val('WallH'), o.p.z] }, text: v => `Wall height  ${v} m`} as Grip] : [],
+            {key: 'Decay', color: DARK, icon: 'crack', dots: 11, at: (x, z) => { const o = kind === 5 ? boxNear(['Stage'], 0, 0) : boxNear(body, -x, z); return o && (kind === 5 ? top(o) : [o.p.x, o.p.y, o.p.z]) }, text: v => `Decay  ${Math.round(v * 100)}%`},
+            {key: 'Trees', color: DARK, icon: 'leaf', dots: 20, badge: v => String(v), at: () => [0, 0.4, -val('depth') / 2 + 0.8], text: v => v === 1 ? '1 tree' : `${v} trees`},
+            {key: 'Plan', color: '#853e1c', icon: 'kinds', dots: 46, badge: v => KINDS[v], at: (x, z) => [x * val('width') * 0.28, 0.1, z * (val('depth') / 2 - 0.2)], text: v => `Kind of ruin  ${KINDS[v]}`},
+        ]
     }
+
+    // one pull, or one throw of the dice, is one step back
+    interface Numbers {seed: number, params: Record<string, number>}
+    const undone: Numbers[] = [], redone: Numbers[] = [], numbers = (): Numbers => ({seed: now.seed, params: {...now.params}})
+    let start: Numbers | null = null
+    function keepStep(from: Numbers) { undone.push(from); redone.length = 0; steps() }
+    function steps() { el<HTMLButtonElement>('undo').disabled = !undone.length; el<HTMLButtonElement>('redo').disabled = !redone.length }
+    const back = (from: Numbers[], to: Numbers[]) => { const o = from.pop(); if (!o) return; to.push(numbers()); steps(); live = null; void show(now.name, o.seed, o.params, true).then(() => handles.refresh()) }
+
+    handles = new Handles(viewer, el('handles'), {
+        grips, value: val,
+        range: k => { const {min, max, step} = now.specs[k]; return {min, max, step: step ?? 0.1} },
+        begin: k => {
+            start = numbers()
+            if (SIZES.has(k)) preview(); else live = null
+        },
+        pull: (k, v2) => {
+            const params = {...now.params, [k]: v2}
+            if (SIZES.has(k)) { now.params = params; preview() } else void show(now.name, now.seed, params, true)
+        },
+        end: (k, changed) => {
+            if (changed && start) keepStep(start)
+            if (SIZES.has(k)) { landing = true; void show(now.name, now.seed, now.params, true).then(() => handles.refresh()) } else void (building ?? Promise.resolve()).then(() => handles.refresh())
+        },
+    })
+    el('undo').innerHTML = ICONS.undo
+    el('redo').innerHTML = ICONS.redo
+    el('undo').onclick = () => back(undone, redone)
+    el('redo').onclick = () => back(redone, undone)
+    addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && now.step === OWN()) { e.preventDefault(); if (e.shiftKey) back(redone, undone); else back(undone, redone) } })
+    steps()
     await show('ruins')
 }
 

@@ -53,7 +53,7 @@ RoomFloor --> Split(X) { ~1: Litter | Thick: WallZ }
 Cloister  --> Split(Z) { 0.8: Arcade | 1.1: Path | ~1: PoolCourt }
 Path      --> Repeat(X, 1.15) { PathSlab }
 PathSlab  --> when(rand() < Decay * 0.35): NIL | else: Extrude(rand(0.1, 0.16)) Slab
-PoolCourt --> Split(X) { ~1: Litter | min(scope.z, 6.4): Pool | ~1: Litter }
+PoolCourt --> Split(X) { ~1: Litter | min(scope.z, 9): Pool | ~1: Litter }
 Arcade    --> Extrude(3.5) Repeat(X, 3) { ArchUnit(rand()) }
 // (a bay that has fallen has no beams over it)
 ArchUnit(r) --> when(r < Decay * 0.35): Split(Y) { ~1: ArchBay(r) | 0.8: NIL }
@@ -81,7 +81,7 @@ Round(k, l, t) --> when(k < 0.5): NIL | else: Split(X) { l: Stone | ~1: Turn(k -
 Turn(k, l, t) --> Rotate(1, 0, 0 - t, 0) Round(k, l, t)
 
 // Plan 3, a shrine: four steps of stone, stairs up the front, a gate on top
-Shrine    --> Split(X) { ~1: Litter | min(scope.x * 0.72, 9): ShrineLot | ~1: Litter }
+Shrine    --> Split(X) { ~1: Litter | min(scope.x * 0.72, 16): ShrineLot | ~1: Litter }
 ShrineLot --> Extrude(1) Split(Y) { 0.5: Mound | ~1: StairLot }
 Mound     --> Size(scope.x, 4.6, scope.z) Split(Y) { 0.42: Tier(0) | 0.42: Tier(1) | 0.42: Tier(2) | 0.42: Tier(3) | ~1: GateLot }
 Tier(i)   --> Translate(0.62 * i, 0, 0.2 * i) Size(scope.x - 1.24 * i, scope.y, scope.z - 0.82 * i - 1.5) TierPlan
@@ -99,7 +99,7 @@ GateTop   --> Mat("Stone") I("Lintel")
 GateCrown --> when(Decay > 0.75): NIL | else: Translate(0.7, 0, 0) Size(1.7, scope.y, scope.z) Mat("Stone") I("Stone")
 
 // Plan 4, a temple: two steps, columns round an altar; those that lost their beam are broken short
-Temple    --> Split(X) { ~1: Litter | min(scope.x * 0.8, 11): Platform | ~1: Litter }
+Temple    --> Split(X) { ~1: Litter | min(scope.x * 0.85, 22): Platform | ~1: Litter }
 Platform  --> Extrude(6) Split(Y) { 0.3: Base(0) | 0.3: Base(0.5) | ~1: Colonnade }
 Base(i)   --> Translate(i, 0, i) Size(scope.x - 2 * i, scope.y, scope.z - 2 * i) TierPlan
 Colonnade --> Translate(0.7, 0, 0.7) Size(scope.x - 1.4, scope.y, scope.z - 1.4) Split(Z) { 0.8: BackRow | ~1: SideRows | 0.8: FrontRow }
