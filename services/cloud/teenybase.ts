@@ -388,7 +388,7 @@ export default {
             // (anything else, to download), preset (a json file of settings an app applies). Any format can be in any kind: the format only picks the loader (an image's and a
             // file's: scripts/sample-assets/kind-files.mjs). What it is (a world, a test, a generator) is a tag
             {name: 'kind', type: 'text', sqlType: 'text', notNull: true},
-            // who made it: threepipe (our own assets), poly-haven, ambientcg, khronos, ... (src/catalog.ts CATALOG_SOURCES).
+            // who made it: threepipe (our own assets), poly-haven, ambientcg, khronos, ... (threepipe_asset_sources).
             // `set_name` before 2026-12-10: the deploy renames the column (lastName), keeping its values
             {name: 'source', lastName: 'set_name', type: 'text', sqlType: 'text', notNull: true},
             {name: 'name', type: 'text', sqlType: 'text', notNull: true}, // a slug, the source's name is in `label`
@@ -461,6 +461,54 @@ export default {
         // `updated` is when the asset changed: a new rank alone doesn't touch it
         triggers: [createdTrigger, {...updatedTrigger, updateOf: ['kind', 'source', 'name', 'label', 'tags', 'license', 'authors', 'source_url', 'url', 'thumb_url', 'video_url', 'size',
             'triangles', 'poly', 'metadata', 'key', 'status', 'owner', 'commercial', 'attribution', 'files_main']}],
+        extensions: [{
+            name: 'rules',
+            listRule: null,
+            viewRule: null,
+            createRule: null,
+            updateRule: null,
+            deleteRule: null,
+        } as TableRulesExtensionData],
+    }, {
+        // What an asset's source is called (threepipe_assets.source), one row per source: a new one is a row, not code. A source
+        // without one shows its slug. Read in the summary and in an asset, written by staff (src/catalogSources.ts); the table
+        // API is admin-only.
+        name: 'threepipe_asset_sources',
+        autoSetUid: true,
+        fields: [
+            ...baseFields,
+            {name: 'source', type: 'text', sqlType: 'text', notNull: true}, // the slug
+            {name: 'label', type: 'text', sqlType: 'text', notNull: true},
+            {name: 'url', type: 'text', sqlType: 'text'}, // its home page
+            {name: 'note', type: 'text', sqlType: 'text'}, // a line shown with the source's assets
+        ],
+        indexes: [{fields: ['source'], unique: true}],
+        triggers: [createdTrigger, updatedTrigger],
+        extensions: [{
+            name: 'rules',
+            listRule: null,
+            viewRule: null,
+            createRule: null,
+            updateRule: null,
+            deleteRule: null,
+        } as TableRulesExtensionData],
+    }, {
+        // The licences with terms of their own (`LicenseRef-...`; what has an SPDX id needs no row): their name, terms and what
+        // they allow. threepipe_assets.commercial and .attribution follow: set when an asset with the licence is written, and
+        // on all of them when the licence is (src/catalogSources.ts). Admin-only through the table API.
+        name: 'threepipe_asset_licenses',
+        autoSetUid: true,
+        fields: [
+            ...baseFields,
+            {name: 'license', type: 'text', sqlType: 'text', notNull: true},
+            {name: 'label', type: 'text', sqlType: 'text', notNull: true},
+            {name: 'url', type: 'text', sqlType: 'text'}, // the terms
+            {name: 'commercial', type: 'integer', sqlType: 'integer', check: 'commercial IN (0, 1)'}, // empty: not known
+            {name: 'attribution', type: 'integer', sqlType: 'integer', notNull: true, default: sqlValue(1), check: 'attribution IN (0, 1)'},
+            {name: 'note', type: 'text', sqlType: 'text'}, // what it allows, in plain words
+        ],
+        indexes: [{fields: ['license'], unique: true}],
+        triggers: [createdTrigger, updatedTrigger],
         extensions: [{
             name: 'rules',
             listRule: null,

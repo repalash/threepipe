@@ -1095,6 +1095,21 @@ done
 check "/api/v1/catalog/assets/$S/external/files" "[f.get('resolution') for f in d['files']]==['2k','1k','4k','1k','1k']" "an asset's files, in the order written"
 [ "$(code "$A/api/v1/catalog/assets/$S/nothing")" = "404" ] && [ "$(code "$A/api/v1/catalog/assets/$S/nothing/files")" = "404" ] && ok "an unknown asset -> 404" || bad "catalog: unknown asset"
 # the summary (the page's counts): ok assets per kind and set, and every status
+# sources and licences are rows: a name, terms and a note without a deploy; staff only
+sl() { curl -s -o "$TMP/sl.json" -w '%{http_code}' -X POST -H "Authorization: Bearer ${3:-$TS}" -H 'content-type: application/json' -d "$2" "$A/api/v1/catalog/$1"; }
+LI="LicenseRef-e2e-$S"
+[ "$(sl sources "{\"sources\":[{\"source\":\"$S\",\"label\":\"The $S set\",\"url\":\"https://example.com/\",\"note\":\"Made for tests\"}]}")" = "200" ] && [ "$(sl sources '{"sources":[{"source":"x","label":"X"}]}' "$TOK")" = "403" ] \
+  && [ "$(sl sources '{"sources":[{"source":"x"}]}')" = "400" ] && [ "$(sl sources '{"sources":[{"source":"x","label":"X","url":"javascript:alert(1)"}]}')" = "400" ] && [ "$(sl sources '{"sources":[{"source":"x","label":"X","urll":"https://a.b"}]}')" = "400" ] \
+  && [ "$(curl -s "$A/api/v1/catalog/summary" | j "['source_info']['$S']")" = "{'label': 'The $S set', 'url': 'https://example.com/', 'note': 'Made for tests'}" ] && [ "$(curl -s "$A/api/v1/catalog/assets/$S/small" | j "['source_label']")" = "The $S set" ] \
+  && ok "sources: a name is a row, staff write it" || bad "sources: $(cat "$TMP/sl.json")"
+LA="{\"assets\":[{\"kind\":\"file\",\"source\":\"li-$S\",\"name\":\"a\",\"label\":\"A\",\"license\":\"$LI\",\"commercial\":null,\"attribution\":1,\"url\":\"https://example.com/a.zip\",\"tags\":[],\"files\":[{\"format\":\"zip\",\"url\":\"https://example.com/a.zip\",\"is_default\":true}]}]}"
+terms() { curl -s "$A/api/v1/catalog/assets/li-$S/a?$RANDOM" | j "['commercial'], d['attribution'], (d['license_info'] or {}).get('label')"; }
+[ "$(sl assets "$LA")" = "200" ] && [ "$(terms)" = "None 1 None" ] && [ "$(sl licenses "{\"licenses\":[{\"license\":\"$LI\",\"label\":\"Test terms\",\"commercial\":0,\"attribution\":0}]}")" = "200" ] && [ "$(j "['assets']" < "$TMP/sl.json")" = "1" ] && [ "$(terms)" = "0 0 Test terms" ] \
+  && [ "$(sl assets "$LA")" = "200" ] && [ "$(terms)" = "0 0 Test terms" ] && [ "$(sl licenses '{"licenses":[{"license":"MIT","label":"x","commercial":1,"attribution":1}]}')" = "400" ] && [ "$(sl licenses "{\"licenses\":[{\"license\":\"$LI\",\"label\":\"x\",\"commercial\":2,\"attribution\":1}]}")" = "400" ] \
+  && ok "licences: a row says what one allows, on the assets there and on new ones" || bad "licences: $(terms) $(cat "$TMP/sl.json")"
+[ "$(code -X DELETE -H "Authorization: Bearer $TOK" "$A/api/v1/catalog/licenses/$LI")" = "403" ] && [ "$(code -X DELETE -H "Authorization: Bearer $TS" "$A/api/v1/catalog/licenses/$LI")" = "200" ] && [ "$(code -X DELETE -H "Authorization: Bearer $TS" "$A/api/v1/catalog/sources/$S")" = "200" ] \
+  && [ "$(code -X DELETE -H "Authorization: Bearer $TS" "$A/api/v1/catalog/sources/$S")" = "404" ] && [ "$(code -X DELETE -H "Authorization: Bearer $TS" "$A/api/v1/catalog/assets/li-$S/a")" = "200" ] && [ "$(curl -s "$A/api/v1/catalog/sources" | j "['items']" | grep -c "$S")" = "0" ] \
+  && ok "sources, licences: deleted by staff" || bad "sources: delete"
 check "/api/v1/catalog/summary" "d['sources'].get('$S')==4 and d['kinds'].get('environment',0)>=1 and d['kinds'].get('page',0)>=1 and d['statuses'].get('broken',0)>=2 and d['total']>=4 and d['source_info']['$S']['label']=='$S' and 'sets' not in d" "summary: counts per kind and source (ok only) and per status"
 [ "$(code "$A/api/v1/samples/summary")" = "404" ] && ok "the old samples summary is gone (the catalog's replaces it)" || bad "samples summary still answers"
 # the public page of the catalog (src/catalogPage.ts, /catalog): every script it runs is this Worker's (no CDN, no upload; locally no

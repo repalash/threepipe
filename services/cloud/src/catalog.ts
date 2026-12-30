@@ -9,10 +9,10 @@ import {callerOf, linkSite} from './catalogStats'
 import {LIKED_SQL} from './likes'
 import {
     ADMIN_STATUSES, authorsProblem, GENERATOR_FOLDERS, generatorProblem, resourceProblem, CATALOG_KINDS, CATALOG_RELATIONS, CATALOG_STATUSES, FACET_VOCABULARY, FileWant, FORMAT, httpUrl,
-    fileView, FRAMES_MAX, kindFilesProblem, LinkFile, linkPath, metadataUrlProblem, NAME, normTag, PART_KINDS, pickFile, SIBLING_KINDS, siblingUrl, SOURCE, sourceInfo, spdxLicense, TAG_MAX, tagProblem, urlExtension, VARIANT,
+    fileView, FRAMES_MAX, kindFilesProblem, LinkFile, linkPath, metadataUrlProblem, NAME, normTag, PART_KINDS, pickFile, SIBLING_KINDS, siblingUrl, SOURCE, spdxLicense, TAG_MAX, tagProblem, urlExtension, VARIANT,
 } from './catalogRules'
 
-export {CATALOG_KINDS, CATALOG_RELATIONS, CATALOG_SOURCES, CATALOG_STATUSES, PART_KINDS} from './catalogRules'
+export {CATALOG_KINDS, CATALOG_RELATIONS, CATALOG_STATUSES, PART_KINDS} from './catalogRules'
 
 /**
  * The sample asset catalog's API (tables in teenybase.ts: threepipe_assets, threepipe_asset_files, threepipe_asset_tags,
@@ -31,6 +31,7 @@ export {CATALOG_KINDS, CATALOG_RELATIONS, CATALOG_SOURCES, CATALOG_STATUSES, PAR
  *                                                     the assets' files (the textures of the models), across assets
  *   GET    /api/v1/catalog/tags?prefix&kind&source&status&order&limit → {items: [{tag, n}], facets}: the tags in use with
  *                                                     their number of assets, and the facets' vocabulary
+ *   .../sources, .../licenses                         what the sources and the licences with terms of their own are called: src/catalogSources.ts
  *   GET    /api/v1/catalog/summary                    → {total, kinds, sources, statuses, source_info}: counts of the `ok` assets
  *   POST   /api/v1/catalog/assets {assets: [...]}     staff or admin (or the admin token): writes assets with their files, tags, parts and links, one D1 batch
  *   DELETE /api/v1/catalog/assets/<source>/<name>     staff or admin (or the admin token): removes an asset with its files, tags, parts and links
@@ -120,7 +121,7 @@ const catalogMissing = (c: Context<CloudEnv>, message: string, data: Record<stri
  * link); else 401 or 403. For the writes, the purge, and reading what they may write (hidden and pending assets).
  * → who it is, for the audit log: 'admin-token' or 'user:<id>'
  */
-async function requireCatalogWriter(c: Context<CloudEnv>): Promise<string> {
+export async function requireCatalogWriter(c: Context<CloudEnv>): Promise<string> {
     const db = c.get('$db')
     await db.initAuth()
     if (db.auth?.superadmin) return 'admin-token'
@@ -138,7 +139,7 @@ async function isCatalogWriter(c: Context<CloudEnv>) {
  * One line in the worker's logs (Workers Logs) for each change of the catalog: who, what, which assets. A staff key can
  * replace or delete any asset, and neither has an undo: this is how a change is traced (review of 46bbeff)
  */
-const auditCatalog = (c: Context<CloudEnv>, by: string, action: 'write' | 'delete' | 'purge', keys: string[]) =>
+export const auditCatalog = (c: Context<CloudEnv>, by: string, action: 'write' | 'delete' | 'purge', keys: string[]) =>
     console.log(JSON.stringify({catalog_audit: {action, by, keys: keys.slice(0, 100), count: keys.length, path: c.req.path}}))
 /** A pending asset (sent, not reviewed) is a catalog writer's to see: anyone else gets the answer of no such asset */
 const PENDING = 'pending'
@@ -312,6 +313,8 @@ const SUMMARY_SQL = [
     'SELECT source AS k, SUM(status = \'ok\') AS n FROM threepipe_assets GROUP BY source',
     'SELECT status AS k, COUNT(*) AS n FROM threepipe_assets GROUP BY status',
 ]
+/** What a source is called, and a licence with terms of its own (src/catalogSources.ts) */
+const SOURCE_SQL = 'SELECT label, url, note FROM threepipe_asset_sources WHERE source = ?', LICENSE_SQL = 'SELECT label, url, note FROM threepipe_asset_licenses WHERE license = (SELECT license FROM threepipe_assets WHERE key = ?)'
 /** The endpoints' other queries, to check their plans with EXPLAIN QUERY PLAN (README.md, The catalog's queries) */
 export const CATALOG_QUERIES = {ASSET_SQL, FILES_SQL, TAGS_SQL, PARTS_SQL, LINKS_SQL, USED_BY_SQL, SUMMARY_SQL}
 
@@ -487,13 +490,14 @@ export function catalogRoutes(app: Hono<CloudEnv>) {
     app.get('/api/v1/catalog/assets/:source/:name', async c => {
         const {source, name, key} = assetParams(c)
         const db = c.env.PRIMARY_DB
-        const [asset, files, tags, parts, links, usedBy] = await db.batch([
+        const [asset, files, tags, parts, links, usedBy, sourceRow, licenseRow] = await db.batch([
             db.prepare(ASSET_SQL).bind(source, name), db.prepare(FILES_SQL).bind(key), db.prepare(TAGS_SQL).bind(key),
-            db.prepare(PARTS_SQL).bind(key), db.prepare(LINKS_SQL).bind(key), db.prepare(USED_BY_SQL).bind(key)])
+            db.prepare(PARTS_SQL).bind(key), db.prepare(LINKS_SQL).bind(key), db.prepare(USED_BY_SQL).bind(key),
+            db.prepare(SOURCE_SQL).bind(source), db.prepare(LICENSE_SQL).bind(key)])
         const row = asset.results[0] as Row | undefined
         if (!row || row.status === PENDING && !await isCatalogWriter(c)) return catalogMissing(c, 'no such asset')
         parseRow(row)
-        return catalogJson(c, {...row, source_label: sourceInfo(source).label, files: (files.results as Row[]).map(fileRow),
+        return catalogJson(c, {...row, source_label: (sourceRow.results[0] as Row | undefined)?.label ?? source, license_info: licenseRow.results[0] ?? null, files: (files.results as Row[]).map(fileRow),
             tags: (tags.results as {tag: string}[]).map(t => t.tag), parts: (parts.results as Row[]).map(partRow), links: {uses: links.results, used_by: usedBy.results}})
     })
 
@@ -536,10 +540,12 @@ export function catalogRoutes(app: Hono<CloudEnv>) {
 
     app.get('/api/v1/catalog/summary', async c => {
         const db = c.env.PRIMARY_DB
-        const [kinds, sources, statuses] = (await db.batch(SUMMARY_SQL.map(s => db.prepare(s))))
+        const [named, ...counts] = await db.batch([db.prepare('SELECT source, label, url, note FROM threepipe_asset_sources'), ...SUMMARY_SQL.map(s => db.prepare(s))])
+        const [kinds, sources, statuses] = counts
             .map(r => Object.fromEntries((r.results as {k: string, n: number}[]).filter(x => x.n > 0).map(x => [x.k, x.n])))
         const total = Object.values(kinds).reduce((a, b) => a + b, 0)
-        const source_info = Object.fromEntries(Object.keys(sources).map(s => [s, sourceInfo(s)]))
+        const names = new Map((named.results as {source: string, label: string, url: string | null, note: string | null}[]).map(({source, ...x}) => [source, x]))
+        const source_info = Object.fromEntries(Object.keys(sources).map(s => [s, names.get(s) ?? {label: s}]))
         return catalogJson(c, {total, kinds, sources, statuses, source_info})
     })
 
@@ -594,6 +600,10 @@ export function catalogRoutes(app: Hono<CloudEnv>) {
             if (p.toKind !== 'model') throw bad(`links: preview_on goes to a model, ${p.to} is a ${p.toKind}`)
             if (!p.fromRigs.some(t => p.toRigs.includes(t))) throw bad(`links: ${p.from} is previewed on ${p.to}, which would have no rig: tag of it (${p.fromRigs.join(', ') || 'none'} / ${p.toRigs.join(', ') || 'none'}): send the link again, or keep the rig tags`)
         }
+        // a licence of the table (src/catalogSources.ts) says itself what it allows
+        const terms = new Map((await db.prepare('SELECT license, commercial, attribution FROM threepipe_asset_licenses WHERE license IN (SELECT value FROM json_each(?))')
+            .bind(JSON.stringify([...new Set(assets.map(a => a.row.license).filter(Boolean))])).all<{license: string, commercial: number | null, attribution: number}>()).results.map(l => [l.license, l]))
+        for (const a of assets) { const t = terms.get(a.row.license as string); if (t) { a.row.commercial = t.commercial; a.row.attribution = t.attribution } }
         const statements = writeStatements(db, assets)
         if (statements.length > STATEMENTS_MAX) throw bad(`assets: too many files, tags and links for one request (${statements.length} statements, at most ${STATEMENTS_MAX}): send fewer assets`)
         await db.batch(statements)

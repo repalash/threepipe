@@ -12,7 +12,7 @@ const API = '/api/v1/catalog/'
 const STUDIO = 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/brown_photostudio_02_1k.hdr' // CC0, the previews' light too
 const EDITOR = 'https://editor.threepipe.org/?m='
 const PAGE = 48
-// a source's label: the summary (and an asset) has them (src/catalogRules.ts CATALOG_SOURCES); its slug until the summary
+// a source's label: the summary (and an asset) has them (src/catalogSources.ts); its slug until the summary
 // lands, then every [data-source] label is drawn again
 const sourceLabel = s => S.summary?.source_info?.[s]?.label || S.labels[s] || s
 const sourceSpan = s => '<span data-source="' + esc(s) + '">' + esc(sourceLabel(s)) + '</span>'
@@ -716,17 +716,49 @@ async function drawResults() {
     el('content').innerHTML = '<div class="results-h"><b>' + esc(KINDS.find(([k]) => k === S.kind)[1]) + '</b><span id="found"></span>'
         + chips.map(([attr, label]) => '<button type="button" class="chip" ' + attr + ' title="Remove this filter">' + label + icon('x') + '</button>').join('')
         + '<a class="clear" data-clear>' + (chips.length > 1 ? 'Clear all' : browsing() ? 'Back to the front page' : '') + '</a></div>'
-        + '<div class="grid" id="grid"></div><div id="more"></div>'
+        + '<div class="source-line" id="sourceline"></div><div class="grid" id="grid"></div><div id="more"></div>'
         // the Textures tab: the texture assets, then the textures inside the models (the catalog's parts), searched with q
         // (not in My likes: a like is of an asset, not of what is in its file)
         + (S.kind === 'texture' && !S.likes ? '<section class="parts-sec"><div class="results-h"><b>Inside models and materials</b><span id="pfound"></span></div>'
             + '<div class="grid" id="pgrid"></div><div id="pmore"></div></section>' : '')
         + '<div class="sentinel" id="sentinel"></div>'
+    drawSourceLine()
     el('scroll').scrollTop = 0
     if (S.kind === 'texture' && !S.likes) moreParts(token)
     await more()
     observer.disconnect(); if (el('sentinel')) observer.observe(el('sentinel'))
 }
+/** Every source's name on the page again, once they are known or one changed */
+const relabel = () => document.querySelectorAll('[data-source]').forEach(x => { x.textContent = sourceLabel(x.dataset.source) })
+/** Under the title of a source's list: what staff say of it, its home page, and for them Edit */
+function drawSourceLine() {
+    const line = el('sourceline'), info = S.summary?.source_info?.[S.source]
+    if (!line || !S.source) return
+    const url = safeUrl(info?.url), staff = ['staff', 'admin'].includes(UI.user()?.role)
+    line.innerHTML = (info?.note ? '<span>' + esc(info.note) + '</span>' : '')
+        + (url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(new URL(url).host.replace(/^www\./, '')) + '</a>' : '')
+        + (staff ? '<button type="button" data-edit-source>Edit source</button>' : '')
+}
+/** Staff name a source: a row (POST /api/v1/catalog/sources), no code */
+async function editSource() {
+    const source = S.source, info = S.summary?.source_info?.[source] || {}
+    const field = (name, label, value, attrs = '') => '<label class="field"><span>' + label + '</span><input name="' + name + '" value="' + esc(value || '') + '" autocomplete="off" ' + attrs + '></label>'
+    const saved = await UI.dialog({title: 'Edit ' + source, ok: 'Save', body: field('label', 'Name', info.label, 'required maxlength="120"') + field('url', 'Home page', info.url, 'type="url" placeholder="https://"')
+        + field('note', 'Note, shown above its assets', info.note, 'maxlength="1000"') + '<p class="err" data-err hidden></p>',
+    result: (d, finish) => {
+        const v = Object.fromEntries([...new FormData(d.querySelector('form'))].map(([k, x]) => [k, x.trim() || null])), ok = d.querySelector('button.primary')
+        ok.disabled = true
+        fetch(API + 'sources', {method: 'POST', credentials: 'same-origin', headers: {'content-type': 'application/json'}, body: JSON.stringify({sources: [{source, ...v}]})})
+            .then(async r => { if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || 'HTTP ' + r.status); finish(v) })
+            .catch(e => { ok.disabled = false; const err = d.querySelector('[data-err]'); err.textContent = e.message; err.hidden = false })
+    }})
+    if (!saved) return
+    if (S.summary?.source_info) S.summary.source_info[source] = saved
+    S.labels[source] = saved.label
+    UI.toast('Saved')
+    drawToolbar(); relabel(); drawSourceLine()
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-edit-source]')) editSource() })
 async function more() {
     if (grid.loading || grid.started && !grid.next) return
     const token = grid.token
@@ -892,8 +924,9 @@ async function drawPanel() {
     const live = V.live(format, a)
     if (r.source_label) S.labels[r.source] = r.source_label
     // a CC licence without a version (LicenseRef-CC-BY...) links Creative Commons' page of the licences
-    const spdx = !r.license ? '' : /^LicenseRef-CC-/.test(r.license) ? 'https://creativecommons.org/share-your-work/cclicenses/'
-        : !/^LicenseRef/.test(r.license) ? 'https://spdx.org/licenses/' + encodeURIComponent(r.license.split(' ')[0]) + '.html' : ''
+    // one with terms of its own has them in the catalog's table (license_info)
+    const spdx = !r.license ? '' : safeUrl(r.license_info?.url) || (/^LicenseRef-CC-/.test(r.license) ? 'https://creativecommons.org/share-your-work/cclicenses/'
+        : !/^LicenseRef/.test(r.license) ? 'https://spdx.org/licenses/' + encodeURIComponent(r.license.split(' ')[0]) + '.html' : '')
     // the code loads the default file; an environment whose default doesn't open here (an ambientCG zip) the one shown
     const codeFile = V.live(fileExt(main), a) ? main : shown
     const plugin = {phmatgltf: 'PolyhavenMaterialLoadPlugin', acgzip: 'AmbientCGLoadPlugin'}[fileExt(codeFile)]
@@ -960,7 +993,8 @@ async function drawPanel() {
         + (V.sections?.(r, gen) || '')
         + (about ? '<div class="sec"><div class="sb pad about">' + esc(about) + '</div></div>' : '')
         + '<div class="sec"><div class="sh">Licence and credit</div><div class="sb credit">'
-        + (r.license ? '<div><span class="lic">' + (spdx ? '<a href="' + esc(spdx) + '" target="_blank" rel="noopener">' + esc(r.license) + '</a>' : esc(r.license)) + '</span>'
+        + (r.license ? '<div><span class="lic">' + (spdx ? '<a href="' + esc(spdx) + '" target="_blank" rel="noopener">' + esc(r.license_info?.label || r.license) + '</a>' : esc(r.license_info?.label || r.license)) + '</span>'
+            + (r.license_info?.note && !m.license_note ? ' · ' + esc(r.license_info.note) : '')
             + (/CC0/.test(r.license) && !/AND|OR/.test(r.license) ? ' · free to use for anything, no credit needed' : /NC/.test(r.license) ? ' · <span class="warn">not for commercial use</span>'
                 : /BY-ND/.test(r.license) ? ' · credit the authors; share it only unchanged (converting the format is fine)'
                 : /BY-SA/.test(r.license) ? ' · credit the authors; what you make from it is shared under the same licence'
@@ -2246,9 +2280,8 @@ resizer('panel', '--panel-w', false, 320, () => Math.max(320, innerWidth - 560))
 readUrl()
 // a shared link (its ref=share) says so once: the address bar's own link doesn't
 if (S.a && new URLSearchParams(location.search).get('ref') === 'share') { openedFrom = 'share'; writeUrl(false) }
-likesReady = UI.side('catalog', '', false, true).then(readLikes).catch(e => toast('Could not read your likes (' + e.message + ')', true))
+likesReady = UI.side('catalog', '', false, true).then(() => { drawSourceLine(); return readLikes() }).catch(e => toast('Could not read your likes (' + e.message + ')', true))
 draw(); drawPanel()
 api('summary').then(s => {
-    S.summary = s; drawToolbar()
-    document.querySelectorAll('[data-source]').forEach(x => { x.textContent = sourceLabel(x.dataset.source) })
+    S.summary = s; drawToolbar(); relabel(); drawSourceLine()
 }).catch(() => undefined)

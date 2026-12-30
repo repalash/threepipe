@@ -65,7 +65,8 @@ The API is at `https://cloud.threepipe.org/api/v1/catalog/`:
 | `GET …/assets/<source>/<name>/files` | `{files}`: only its files |
 | `GET …/parts?kind=texture&role=…` | `{items, next}`: what is inside the assets' files, across assets (below) |
 | `GET …/tags?prefix=…&kind=…&source=…&status=…&order=…&limit=…` | `{items: [{tag, n}], facets}`: the tags in use with how many assets have each, and the facets' vocabulary (below) |
-| `GET …/summary` | `{total, kinds, sources, statuses, source_info}`: how many assets of each kind and source, and the sources' labels |
+| `GET …/summary` | `{total, kinds, sources, statuses, source_info}`: how many assets of each kind and source, and the sources' names, home pages and notes |
+| `GET …/sources`, `GET …/licenses` | `{items}`: the sources' names, and the licences with terms of their own (`LicenseRef-…`): name, terms, `commercial`, `attribution`. An asset has its own as `license_info` |
 
 Every error of the API (`/api/v1/catalog/…` and the asset links) has one shape, `{code, message, data}`: the HTTP status,
 what went wrong, and what helps (a missing file's answer lists the files there are in `data.files`).
