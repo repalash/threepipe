@@ -115,7 +115,11 @@ export function splitEntryAsSlot(e: SplitEntry): SplitSlot | undefined {
     return 'Slot' in e ? e.Slot : undefined
 }
 
-/** The faces `Comp(Faces)` selects: `Side` is the four sides, `All` every face not otherwise mapped. */
+/**
+ * The faces `Comp(Faces)` selects: `Side` is the four sides, `All` every face not otherwise mapped. On a polygon
+ * footprint (Scope.footprint) a side per edge, `Front`, `Back`, `Left` or `Right` by the box side its outward normal is
+ * nearest (45°: Front or Back), and `Side` all of them.
+ */
 export type FaceSelector = 'Top' | 'Bottom' | 'Front' | 'Back' | 'Left' | 'Right' | 'Side' | 'All'
 
 /** A face selector from its grammar name (`top` or `Top`, …; `_` is `All`). */
@@ -413,13 +417,14 @@ export interface FitCandidate {
  * - `{Taper: t}`: a pyramidal taper of the top face, t in [0, 1] (1: a full pyramid).
  * - `{Rotate: [w, x, y, z]}`: a further rotation, components in grammar order, normalized when evaluated.
  * - `{Translate: [x, y, z]}`: moves the origin in local space. `{Scale: [x, y, z]}`: multiplies the size.
- * - `{Split: {axis, entries, snap}}`: divides along an axis into slots (`snap`: see `SnapBinding`).
+ * - `{Split: {axis, entries, snap}}`: divides along an axis into slots (`snap`: see `SnapBinding`); a polygon
+ *   footprint is clipped to each slot (X, Z).
  * - `{SplitArea: {axis, slots}}`: divides by target areas (absolute: square units, `'`: a fraction of the face
  *   area, `~`: a share of what is left), lengths from the cross-axis extent; X and Z only.
  * - `{Fit: {axis, candidates}}`: the first candidate whose minimum fits gets the scope; none: it vanishes.
  * - `{Repeat: {axis, tile_sizes, rule}}`: tiles along an axis, cycling the sizes while the next still fits, then
  *   scales all placed tiles by `total / Σ(placed)` to fill exactly. `[t]` is a uniform repeat.
- * - `{Comp: target}`: decomposes into faces or edges.
+ * - `{Comp: target}`: decomposes into faces or edges (a polygon footprint's: Top, Bottom and a side per edge).
  * - `{I: meshId}`: a terminal: the scope becomes that mesh.
  * - `{Mat: material}`: sets the material that reaches the terminals (`Mat("Brick", 1800)`: with a density, the
  *   terminals get mass properties).
@@ -429,8 +434,10 @@ export interface FitCandidate {
  * - `"Mirror"`: mirrors the pending face profile (`Mirror(X)`); the scope is unchanged.
  * - `{ShapeL: {front, side, cases}}`, `{ShapeU: {front, left, right, cases}}`: carve an L or U footprint.
  * - `{Align: {local_axis, target}}`: the shortest rotation that points a local axis at a world direction.
- * - `{Offset: {distance, cases}}`: an inset (distance < 0) or outset of a face: `Inside` and `Border` scopes.
- * - `{Roof: {spec, cases}}`: a parametric roof on a volume.
+ * - `{Offset: {distance, cases}}`: an inset (distance < 0) or outset of a face: `Inside` and `Border` scopes. On a
+ *   polygon footprint, in its plane: the straight skeleton's inset, or the miter outset (footprint.ts).
+ * - `{Roof: {spec, cases}}`: a parametric roof on a volume; on a polygon footprint, from its straight skeleton
+ *   (roof-footprint.ts).
  * - `{RegSnap: label}`: registers the scope's six face planes as snap-planes; the scope passes unchanged.
  * - `{IfClear: {rule, label?}}`, `{IfOccluded: …}`, `{IfInside: …}`, `{IfTouches: …}`: run the rule only when the
  *   scope is clear of, overlapped by, inside or touching a terminal already emitted (of the label, when given).

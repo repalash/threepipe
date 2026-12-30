@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Shape Grammar: a few rules, endless things</title>
+    <link rel="help" type="text/plain" href="../llms.txt" title="For agents: about threepipe, the source of this example and how to use it">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <!-- Import maps polyfill -->
+    <!-- Remove this when import maps will be widely supported -->
+    <script async src="https://unpkg.com/es-module-shims@1.6.3/dist/es-module-shims.js"></script>
+    <script type="importmap">
+    {
+        "imports": {
+          "threepipe": "./../../dist/index.mjs"
+        }
+    }
+    </script>
+    <style id="example-style">
+        :root { --ink: #22302b; --soft: #6c776f; --line: #22302b1f; --accent: #d9603b; --card: #fffdf8e8; }
+        html, body, #canvas-container, #mcanvas { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+        body { background: #ece9e1; color: var(--ink); font: 14px/1.4 system-ui, sans-serif; }
+        #mcanvas { touch-action: none; }
+        button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+        button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+        #things { position: fixed; left: 50%; top: calc(14px + env(safe-area-inset-top)); transform: translateX(-50%); display: flex; gap: 4px; padding: 4px; border-radius: 24px; background: var(--card); box-shadow: 0 2px 14px #22302b1c; }
+        #things button { min-height: 36px; padding: 0 16px; border-radius: 18px; font-weight: 600; white-space: nowrap; }
+        #things button[aria-pressed=true] { background: var(--ink); color: #fff; }
+        #rule { position: fixed; left: 20px; top: 76px; width: min(390px, calc(100vw - 40px)); }
+        #rule[hidden] { display: none; } #rule p { margin: 0 0 12px; font-size: 21px; line-height: 1.3; font-weight: 600; letter-spacing: -.01em; text-wrap: balance; }
+        #rule pre { margin: 0; color: var(--soft); font: 12.5px/1.65 ui-monospace, Menlo, monospace; white-space: pre-wrap; max-height: 44vh; overflow: auto; }
+        #rule b { color: var(--accent); font-weight: 600; } #rule i { font-style: normal; color: var(--soft); }
+        #rule .n { color: #2b6fb3; border-bottom: 1px dashed #2b6fb388; cursor: ew-resize; touch-action: none; }
+        #time { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 14px; width: min(680px, calc(100vw - 32px)); box-sizing: border-box; padding: 8px 18px 8px 8px; border-radius: 30px; background: var(--card); box-shadow: 0 2px 14px #22302b1c; }
+        #play, #dice { flex: none; width: 44px; height: 44px; border-radius: 22px; display: grid; place-content: center; } #play { background: var(--ink); color: #fff; }
+        #time input { flex: 1; min-width: 0; accent-color: var(--accent); height: 32px; }
+        #counts { flex: none; min-width: 96px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; } #counts small { display: block; font-weight: 400; color: var(--soft); }
+        #kit { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+        #kit span { position: absolute; left: 0; top: 0; font-weight: 600; font-size: 13px; color: var(--ink); white-space: nowrap; text-align: center; } #kit small { display: block; font-weight: 400; color: var(--soft); font-size: 11.5px; }
+    </style>
+    <script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./replay.ts"></script>
+</head>
+<body>
+<noscript>This threepipe example needs JavaScript. Its source and instructions for agents: <a href="../llms.txt">llms.txt</a></noscript>
+<div id="canvas-container"><canvas id="mcanvas"></canvas></div>
+<div id="kit" aria-hidden="true"></div>
+<div id="things" role="group" aria-label="What to make"></div>
+<div id="rule"><p id="rule-says"></p><pre id="rule-text"></pre></div>
+<div id="time">
+    <button id="play" aria-label="Play"></button>
+    <input id="step" type="range" min="0" max="1" step="0.001" value="0" aria-label="From the first box to the finished thing">
+    <div id="counts"></div>
+    <button id="dice" aria-label="Another one"></button>
+</div>
+</body>
+</html>

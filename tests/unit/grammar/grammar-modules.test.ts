@@ -14,7 +14,7 @@ import {gunzipSync} from 'node:zlib'
 import {pathToFileURL} from 'node:url'
 import type {IObject3D, Object3D, RuntimeGeneratorPlugin as RuntimeGeneratorPluginType} from 'threepipe'
 import {
-    attrParam, grammarModule, grammarParams,
+    attrParam, grammarModule, grammarParams, grammarStages,
 } from '../../../generators/src/model-grammar.js'
 import {
     grammarInterpreter, grammarRegistry, type GrammarText, isGrammarAssetError, obbOverlap, parseGrammarRegistry, parseGrammarText, scopeNew,
@@ -27,7 +27,13 @@ import {grammarModuleSource, grammarNames, readGrammar} from '../../../generator
 
 let tp: typeof import('threepipe')
 let dir: string, trusted: string
-const NAMES = ['detailed-villa', 'facade-street', 'facade-street-kit', 'medieval-castle', 'parametric-hall', 'ruins', 'simple-building']
+// (draw-*: the drawn things of examples/grammar-draw: a carriage, a field, a house on a drawn outline, a road and a wall module)
+const NAMES = ['cottage', 'detailed-villa', 'draw-cart', 'draw-field', 'draw-house', 'draw-road', 'draw-wall', 'facade-street', 'facade-street-kit', 'house',
+    'medieval-castle', 'parametric-hall',
+    // Gablecrown's buildings (examples/grammar-rts/GRAMMARS.md; their own tests in tests/unit/grammar-rts) and its siege engines
+    // (rts-caster, rts-ram: drawn as units)
+    'rts-barracks', 'rts-caster', 'rts-farm', 'rts-gate', 'rts-granary', 'rts-hall', 'rts-house', 'rts-lumber', 'rts-market', 'rts-monument', 'rts-quarry',
+    'rts-ram', 'rts-range', 'rts-smithy', 'rts-stable', 'rts-tower', 'rts-wall', 'rts-workshop', 'ruins', 'simple-building']
 const engine = pathToFileURL(join(import.meta.dirname, '../../../generators/src/model-grammar.ts')).href
 const url = (name: string) => trusted + 'model-grammar-' + name + '.mjs'
 
@@ -56,12 +62,36 @@ function setup() {
         renderManager: {resetShadows: vi.fn()},
         setDirty: vi.fn(),
         timeline: {time: 0},
-        import: parseKit,
+        import: importFile,
     }) as any
     const plugin = new tp.RuntimeGeneratorPlugin()
     plugin.trustedUrls.push(trusted)
     plugin.onAdded(viewer)
     return plugin
+}
+
+/** The treegen models the cottage's yard uses: their LOD1 files' sizes (m), for stand-ins (Node loads no images) */
+const TREEGEN: Record<string, [number, number, number]> = {
+    'post-oak-young-lod1.glb': [2.251, 3.292, 2.219], 'american-elderberry-lod1.glb': [2.921, 3.050, 3.035],
+}
+
+/** The files a grammar imports: a catalog material or a treegen model (stand-ins), or a Kenney kit piece */
+function importFile(file: string): Promise<unknown> {
+    if (file.endsWith('.pmat')) return Promise.resolve(catalogMaterial(file))
+    const tree = TREEGEN[file.split('/').pop()!]
+    if (tree) {
+        const mesh = new tp.Mesh(new tp.BoxGeometry(...tree), new tp.PhysicalMaterial())
+        mesh.position.y = tree[1] / 2
+        return Promise.resolve(new tp.Group().add(mesh))
+    }
+    return parseKit(file)
+}
+
+/** A catalog material's stand-in: a PhysicalMaterial with a colour map and a normal map without images */
+function catalogMaterial(file: string) {
+    const m = new tp.PhysicalMaterial({map: new tp.Texture(), normalMap: new tp.Texture()})
+    m.name = file.split('/').pop()!
+    return m
 }
 
 /** A Kenney piece's catalog URL parsed from its fixture copy (fixtures/kenney-modular-buildings; Node decodes no images) */
@@ -93,7 +123,7 @@ const terminalsOf = (o: Object3D) => shapeObjects(o).filter(c => !((c.userData a
 const sizeOf = (o: Object3D) => new tp.Box3().setFromObject(o).getSize(new tp.Vector3())
 
 describe('the grammar files', () => {
-    test('are the four examples and our three', () => {
+    test('are the four examples, our five, the five drawn things and Gablecrown\'s sixteen buildings and two engines', () => {
         expect(grammarNames()).toEqual(NAMES)
     })
 
@@ -127,9 +157,19 @@ describe('the grammar modules', () => {
         const info = module.generator
         expect(info.name).toBe('model-grammar-' + name)
         expect(info.label).toBe(grammar.label)
-        expect(info.extras?.credit).toMatch(name === 'ruins' || name === 'facade-street' ? /^threepipe \(MIT\)$/
-            : name === 'facade-street-kit' ? /^threepipe \(MIT\); its windows and doors: Kenney's Modular Buildings \(CC0-1\.0/ : /MIT, TheJanusStream/)
-        expect(Object.keys(info.params)).toEqual([...grammar.attrs.map(a => a.name), 'width', 'depth'])
+        const credits: Record<string, RegExp> = {
+            'ruins': /^threepipe \(MIT\)$/, 'facade-street': /^threepipe \(MIT\)$/,
+            'cottage': /^threepipe \(MIT\); rule changes and the details stage from the Meadow Cottage study \(Palash Bansal, MIT\); materials: Poly Haven and ShareTextures \(CC0\); the tree and shrub: treegen \(MIT, SamG-Coder\)$/,
+            'house': /^threepipe \(MIT\); materials: Poly Haven and ShareTextures \(CC0\); the trees and shrubs: treegen \(MIT, SamG-Coder\)$/,
+            'facade-street-kit': /^threepipe \(MIT\); its windows and doors: Kenney's Modular Buildings \(CC0-1\.0/,
+            'draw-cart': /^threepipe \(MIT\); materials: ShareTextures \(CC0\)$/, 'draw-wall': /^threepipe \(MIT\); materials: Poly Haven and ShareTextures \(CC0\)$/,
+            'draw-house': /^threepipe \(MIT\); materials: Poly Haven and ShareTextures \(CC0\)$/, 'draw-field': /^threepipe \(MIT\); materials: Poly Haven \(CC0\)$/, 'draw-road': /^threepipe \(MIT\); materials: Poly Haven \(CC0\)$/,
+        }
+        // Gablecrown's: threepipe's, with the catalog's CC0 materials (and treegen where a grammar has its trees; the
+        // Homestead the Meadow Cottage study's rules and images)
+        const rts = /^threepipe \(MIT\); (the cottage's rules .*; )?materials: .*\(CC0\)/
+        expect(info.extras?.credit).toMatch(credits[name] ?? (name.startsWith('rts-') ? rts : /MIT, TheJanusStream/))
+        expect(Object.keys(info.params)).toEqual([...grammar.attrs.map(a => a.name), 'width', 'depth', 'footprint', 'show', 'part'])
         expect(info.presets).toEqual(grammar.styles.length ? grammar.stylePresets : undefined)
         expect(info.params.width.default).toBe(grammar.lot![0])
         expect(info.params.depth.default).toBe(grammar.lot![1])
@@ -139,8 +179,12 @@ describe('the grammar modules', () => {
         const interp = grammarInterpreter(grammar)
         interp.seed = info.seed
         const model = interp.derive({position: [0, 0, 0], rotation: [0, 0, 0, 1], size: [grammar.lot![0], 0, grammar.lot![1]]}, 'Lot')
-        expect(terminalsOf(object)).toBe(model.terminals.length)
+        // (but those a post stage replaces: the details stage's paths, laid as pavers)
+        const stages = grammarStages(parseGrammarRegistry(readGrammar(name).registry))
+        const dropped = model.terminals.filter(t => stages.some(s => s.stage.drops?.(t, s.options))).length
+        expect(terminalsOf(object)).toBe(model.terminals.length - dropped)
         expect(plugin.resultOf(object)?.extras).toMatchObject({grammar: 'model-grammar-' + name, terminals: model.terminals.length, root: 'Lot'})
+        expect(plugin.resultOf(object)?.extras.dropped).toBe(dropped || undefined)
         // the lot centred on the origin; the building on it (roofs and walls stand out of it a little)
         const [w, d] = grammar.lot!
         expect(object.getObjectByName('Shape')!.position.toArray()).toEqual([-w / 2, 0, -d / 2])
@@ -230,33 +274,49 @@ const count = (m: ShapeModel, id: string) => m.terminals.filter(t => t.mesh_id =
 const SEEDS = [0, 1, 2, 3, 4]
 
 describe('every slider\'s range derives', () => {
-    // each module at each parameter's min and max (the others at their defaults), and the lot at both mins and both
-    // maxes, on two seeds: no error (a range that a grammar cannot fill is the range's mistake)
+    // each module at each parameter's min and max (the others at their defaults); the lot's four corners (min width
+    // with max depth, …), alone and with each other parameter at its min and its max, and with all of them at their
+    // mins and at their maxes; on three seeds: no error (a range that a grammar cannot fill is the range's mistake),
+    // and each derivation in reasonable time (measured at the largest: under 50 ms)
     test.each(NAMES)('%s', name => {
         const {text, registry} = readGrammar(name)
         const {generator} = grammarModule(text, registry, {name})
         const grammar = parseGrammarText(text)
         const params = generator.params
         const defaults = Object.fromEntries(Object.entries(params).map(([k, p]) => [k, p.default as number]))
+        const others = Object.keys(params).filter(k => k !== 'width' && k !== 'depth')
+        const corners = [[0, 0], [0, 1], [1, 0], [1, 1]].map(([a, b]) => ({
+            width: a ? params.width.max! : params.width.min!, depth: b ? params.depth.max! : params.depth.min!,
+        }))
         const runs: Record<string, number>[] = [
             ...Object.entries(params).flatMap(([k, p]) => [{...defaults, [k]: p.min!}, {...defaults, [k]: p.max!}]),
-            {...defaults, width: params.width.min!, depth: params.depth.min!}, {...defaults, width: params.width.max!, depth: params.depth.max!},
+            ...corners.flatMap(c => [
+                {...defaults, ...c},
+                ...others.flatMap(k => [{...defaults, ...c, [k]: params[k].min!}, {...defaults, ...c, [k]: params[k].max!}]),
+                {...defaults, ...Object.fromEntries(others.map(k => [k, params[k].min!])), ...c},
+                {...defaults, ...Object.fromEntries(others.map(k => [k, params[k].max!])), ...c},
+            ]),
         ]
         const failed: string[] = []
+        let slowest = 0
         for (const ps of runs) {
-            for (const seed of [generator.seed, generator.seed + 1]) {
+            for (const seed of [generator.seed, generator.seed + 1, generator.seed + 2]) {
                 const interp = grammarInterpreter(grammar)
                 for (const a of grammar.attrs) interp.setAttr(a.name, ps[a.name])
                 interp.seed = seed
+                const t = performance.now()
                 try {
                     interp.derive(scopeNew([0, 0, 0], [0, 0, 0, 1], [ps.width, 0, ps.depth]), grammar.root ?? 'Lot')
                 } catch (e) {
                     failed.push(`${JSON.stringify(ps)} seed ${seed}: ${(e as Error).message}`)
                 }
+                slowest = Math.max(slowest, performance.now() - t)
             }
         }
         expect(failed).toEqual([])
-    })
+        // (a generous bound, for a slow machine: a blow-up, not a measurement)
+        expect(slowest).toBeLessThan(2000)
+    }, 120_000)
 })
 
 describe('our grammars', () => {
@@ -345,7 +405,7 @@ describe('the generic module (model-grammar)', () => {
     test('builds a text and a registry; by default symbios-shape\'s simple building', async() => {
         const plugin = setup()
         const module = await plugin.module(trusted + 'model-grammar.mjs')
-        expect(Object.keys(module.generator.params)).toEqual(['grammar', 'registry', 'root', 'width', 'depth'])
+        expect(Object.keys(module.generator.params)).toEqual(['grammar', 'registry', 'root', 'width', 'depth', 'footprint', 'show', 'part'])
         const simple = await load(plugin, trusted + 'model-grammar.mjs')
         // 2 columns and a shop front, 6 windows on each of 2 floors, a roof
         expect(terminalsOf(simple)).toBe(16)
@@ -380,9 +440,9 @@ describe('the asset: the registry and the text, checked', () => {
     }
 
     test('registry errors name the field', () => {
-        expect(err(() => parseGrammarRegistry('{"materials": {}, "colours": {}}'))).toBe('registry.colours: unknown key (one of materials, meshes, roundSegments, defaultMaterial, pieces)')
+        expect(err(() => parseGrammarRegistry('{"materials": {}, "colours": {}}'))).toBe('registry.colours: unknown key (one of materials, meshes, roundSegments, defaultMaterial, pieces, post, final)')
         expect(err(() => parseGrammarRegistry('{"materials": {"Brick": {"color": "#12345"}}}'))).toBe('registry.materials.Brick.color: "#12345" is not a \'#rrggbb\' colour')
-        expect(err(() => parseGrammarRegistry('{"materials": {"Brick": {"color": "#123456", "shine": 1}}}'))).toBe('registry.materials.Brick.shine: unknown key (one of color, roughness, metalness, opacity)')
+        expect(err(() => parseGrammarRegistry('{"materials": {"Brick": {"color": "#123456", "shine": 1}}}'))).toBe('registry.materials.Brick.shine: unknown key (one of color, roughness, metalness, opacity, weather)')
         expect(err(() => parseGrammarRegistry('{"materials": {"Brick": {"color": "#123456", "roughness": 2}}}'))).toBe('registry.materials.Brick.roughness: 2 is not a number from 0 to 1')
         expect(err(() => parseGrammarRegistry('{"materials": {"Brick": "red"}}'))).toBe('registry.materials.Brick: is not an object')
         expect(err(() => parseGrammarRegistry('{"meshes": {"Pane": "stretched"}}'))).toBe('registry.meshes.Pane: "stretched" is not \'stretch\' or \'round\'')
@@ -486,9 +546,9 @@ describe('built modules', () => {
         for (const name of NAMES) {
             const module = await plugin.module(pathToFileURL(join(dist, `model-grammar-${name}.js`)).href)
             const params = Object.fromEntries(Object.entries(module.generator.params).map(([k, p]) => [k, p.default]))
-            const out: any = await module.generate({params, seed: module.generator.seed, viewer: {import: parseKit} as any, provided: {threepipe: tp}})
+            const out: any = await module.generate({params, seed: module.generator.seed, viewer: {import: importFile} as any, provided: {threepipe: tp}})
             expect(out.extras.terminals).toBeGreaterThan(0)
-            expect(terminalsOf(out.object)).toBe(out.extras.terminals)
+            expect(terminalsOf(out.object)).toBe(out.extras.terminals - (out.extras.dropped ?? 0))
         }
     })
 })

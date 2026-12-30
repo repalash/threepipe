@@ -40,6 +40,17 @@ export interface WorkItem {
     rng_state: bigint
     /** The occlusion label `Label` set; children inherit it */
     label: string | null
+    /** the rule it came from and what queued that (parts.ts), when the derivation keeps it */
+    trace?: Trace
+}
+
+/** A shape in the tree of a derivation: the rule that made it, in the shape that queued it */
+export interface Trace {
+    rule: string
+    scope: Scope
+    up: Trace | null
+    /** which of the rule's variants it took (-1: none) */
+    branch?: number
 }
 
 /** A first-in first-out queue (Rust's `VecDeque` as the interpreter uses it): O(1) push and pop. */
@@ -51,6 +62,12 @@ export class WorkQueue {
     get length(): number {
         return this._items.length - this._head
     }
+
+    /** Where the next item goes, for `since` (until the next `popFront`) */
+    get mark(): number { return this._items.length }
+
+    /** The items added since a mark */
+    since(mark: number): WorkItem[] { return this._items.slice(mark) as WorkItem[] }
 
     /** Adds an item at the back. */
     pushBack(item: WorkItem): void {
