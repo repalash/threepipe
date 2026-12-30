@@ -1,3 +1,4 @@
+import {across, isBridge, spanAt, THINGS} from '../things/things.js'
 import {Box3, type ICamera, Mesh, Object3D, type PerspectiveCamera, Ray, SphereGeometry, type ThreeViewer, TorusGeometry, UnlitMaterial, Vector3} from 'threepipe'
 import type {MapControls} from '../board/map-controls.js'
 import type {Field} from '../field/field.js'
@@ -24,8 +25,8 @@ import {plotLike} from './preview.js'
 // lies about it, with a knob on it to turn it by; over it are the few things to do with it, beside it what it is like. Below lies
 // all that can be added, and the ground's brushes. Every step can be taken back. "Play on" and the game goes on from there.
 
-type Tab = 'build' | 'nature' | 'people' | 'ground' | 'sky'
-const TABS: [Tab, string, string][] = [['build', 'Buildings', 'house'], ['nature', 'Nature', 'wood'], ['people', 'People', 'pop'], ['ground', 'Ground', 'compass'], ['sky', 'Time', 'clock']]
+type Tab = 'build' | 'things' | 'nature' | 'people' | 'ground' | 'sky'
+const TABS: [Tab, string, string][] = [['build', 'Buildings', 'house'], ['things', 'Things', 'things'], ['nature', 'Nature', 'wood'], ['people', 'People', 'pop'], ['ground', 'Ground', 'compass'], ['sky', 'Time', 'clock']]
 const PEOPLE: Kind[] = ['villager', 'scout', 'axe-fighter', 'spear-fighter', 'archer', 'rider', 'battering-ram', 'stone-thrower']
 /** the ground's brushes, and the colour of what each brings */
 type BrushTool = Exclude<Tool, 'rock' | 'shape'>
@@ -59,7 +60,7 @@ const DRAWN: Tool[] = ['stream', 'pond', 'terrace']
 const LANDS = '<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><path d="M3 6l6-2.500 6 2.500 6-2.500v14.500L15 20.500 9 18l-6 2.500z"/><path d="M9 3.500V18M15 6v14.500"/></svg>'
 const picture = (id: string) => new URL(`pictures/${id}.jpg`, import.meta.url).href
 /** `looks`: kinds of trees, or ways a stone lies (formations.ts); more than one are mixed */
-type Adds = {type: BuildingType, /** the detailed home, with numbers of its own */ home?: true} | {kind: Kind} | {grows: Gives, looks: string[]}
+type Adds = {puts: string} | {type: BuildingType, /** the detailed home, with numbers of its own */ home?: true} | {kind: Kind} | {grows: Gives, looks: string[]}
 /** the next plant, as it hangs there and as it will stand */
 interface Next {look: string, shape: number, size: number, turn: number}
 /** what grows and lies there, and a small drawing of each */
@@ -153,7 +154,7 @@ export class Sandbox {
     enter() {
         if (this.on) return
         this.on = true
-        this._edit = new Edit(this._d.game.play, this._d.game.nature)
+        this._edit = new Edit(this._d.game.play, this._d.game.nature, this._d.game.things)
         this._order = []
         this._again = []
         this._d.game.play.pick([])
@@ -194,14 +195,17 @@ export class Sandbox {
     private _at(e: {clientX: number, clientY: number}): number | null {
         const ray = this._ray(e), s = this._d.game.play.state, hit = this._d.game.hit(ray), away = (x: number, up: number, z: number) => ray.origin.distanceTo(new Vector3(x, this._high(x, z) + up, z))
         const off = (x: number, z: number, up: number) => { const [ax, ay] = this._dot(x, this._high(x, z), z), [bx, by] = this._dot(x, this._high(x, z) + up, z), dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((e.clientX - ax) * dx + (e.clientY - ay) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(e.clientX - ax - dx * t, e.clientY - ay - dy * t) }
-        const near = [...[...s.people, ...s.foes].map(p => ({id: p.id, off: off(p.x, p.z, 1.7), far: away(p.x, 1, p.z), reach: 20})), ...s.sources.filter(o => o.left > 0 && !(o.index < 0 && this._d.game.isPainted(o.part))).map(o => ({id: o.id, off: off(o.x, o.z, o.kind === 'tree' ? 6 : 1), far: away(o.x, 1, o.z), reach: o.kind === 'tree' ? 26 : 30}))]
+        const near = [...this._d.game.things.all.map(o => { const w = THINGS[o.item]; return {id: o.id, off: off(o.x, o.z, Math.min(w.up, 1.6)), far: away(o.x, 1, o.z), reach: Math.max(22, w.wide * 0.8 * this._metre(o.x, o.z))} }), ...[...s.people, ...s.foes].map(p => ({id: p.id, off: off(p.x, p.z, 1.7), far: away(p.x, 1, p.z), reach: 20})), ...s.sources.filter(o => o.left > 0 && !(o.index < 0 && this._d.game.isPainted(o.part))).map(o => ({id: o.id, off: off(o.x, o.z, o.kind === 'tree' ? 6 : 1), far: away(o.x, 1, o.z), reach: o.kind === 'tree' ? 26 : 30}))]
             .filter(o => o.off < o.reach && o.far < (hit?.far ?? Infinity) + 0.5).sort((a, b) => a.off - b.off)[0]
         return near && (!hit || near.off < 10) ? near.id : hit?.house.id ?? near?.id ?? null
     }
+    /** a metre there, on the screen */
+    private _metre(x: number, z: number) { const y = this._high(x, z), [a, b] = this._dot(x, y, z), [c, d] = this._dot(x, y + 1, z); return Math.hypot(a - c, b - d) }
     /** where a thing is, how far round it reaches, how high it is */
     private _place(id: number): {x: number, z: number, wide: number, up: number, turn: number, t: Thing} | null {
         const t = this._edit.thing(id), h = this._d.field.land.like.size / 2
         if (!t) return null
+        if (t.sort === 'set') { const s = THINGS[t.it.item], long = isBridge(t.it.item) ? spanAt(this._waters, t.it.x, t.it.z, t.it.turn).length : 0; return {x: t.it.x, z: t.it.z, wide: long ? long * 0.7 : s.wide * 1.25, up: s.up, turn: t.it.turn, t} }
         if (t.sort === 'building') return {x: t.it.x - h, z: t.it.z - h, wide: Math.hypot(t.it.w, t.it.h) + 0.6, up: t.it.type === 'wall' || t.it.type === 'farm' ? 2.5 : 9, turn: (this._edit.first(t.it)?.place[2] ?? -t.it.rot * Math.PI / 2) + Math.PI, t}
         if (t.sort === 'person') return {x: t.it.x - h, z: t.it.z - h, wide: 1.1, up: 2.3, turn: t.it.angle, t}
         const g = t.as
@@ -265,7 +269,7 @@ export class Sandbox {
             p.turned = true
             if ('type' in this._adds!) this._turn = (Math.round(-(a - Math.PI) / (Math.PI / 2)) % 4 + 4) % 4
             else if (this._next) this._next.turn = a
-            else this._angle0 = a
+            else { this._angle0 = a; this._lies = false }
             this._hover(p.at!)
             return
         }
@@ -291,7 +295,7 @@ export class Sandbox {
     }
     /** how it will stand, turned as it is in the hand (none: as it did) */
     private _rot({t}: NonNullable<ReturnType<Sandbox['_place']>>): number | undefined {
-        if (t.sort !== 'building') return this._spun ? (t.sort === 'person' ? t.it.angle : t.as.turn) + this._spun : undefined
+        if (t.sort !== 'building') return this._spun ? (t.sort === 'person' ? t.it.angle : t.sort === 'set' ? t.it.turn : t.as.turn) + this._spun : undefined
         const first = this._edit.first(t.it)
         return ((first ? Math.round((first.place[2] ?? 0) / (-Math.PI / 2)) : t.it.rot) + this._quarters + 8) % 4
     }
@@ -321,9 +325,9 @@ export class Sandbox {
             this._edit.refresh()
         } else if (p.what === 'turn' && this._was) this._step(() => this._edit.changed(this._was!, this._angle(this._place(this._picked!)!)!))
         else if (p.what === 'thing' && p.moved && this._goes && this._picked !== null) {
-            const was = this._place(this._picked), r = was?.t.sort === 'person' && this._edit.room(...this._goes) || this._edit.move(this._picked, ...this._goes, was && (this._spun || was.t.sort === 'building') ? this._rot(was) : undefined)
+            const was = this._place(this._picked), r = was?.t.sort === 'person' && this._edit.room(...this._goes) || was?.t.sort === 'set' && this._edit.free(was.t.it.item, ...this._goes, THINGS[was.t.it.item].wet) || this._edit.move(this._picked, ...this._goes, was && (this._spun || was.t.sort === 'building') ? this._rot(was) : undefined)
             this._did(r)
-            if (was && was.t.sort !== 'building') { if (typeof r === 'number') this._letGo(r, ...this._goes); else { this._d.game.hanging.hold(null); this._d.game.landed() } }
+            if (was && was.t.sort !== 'building') { if (typeof r === 'number') this._letGo(r, ...this._goes); else { this._d.game.hanging.hold(null); if (this._d.game.things.air) { this._d.game.things.air = 0; this._d.game.things.draw() } this._d.game.landed() } }
         }
         this._drop()
     }
@@ -386,13 +390,14 @@ export class Sandbox {
     private _angle({t}: NonNullable<ReturnType<Sandbox['_place']>>): (() => void) | null {
         if (t.sort === 'building') return null
         if (t.sort === 'person') { const u = t.it, was = u.angle; return () => { u.angle = was } }
+        if (t.sort === 'set') { const {id, turn} = t.it, {things} = this._d.game; return () => { const o = things.get(id); if (o) { o.turn = turn; things.draw() } } }
         if (t.part < 0) return null
         const g = t.as, was = g.turn
         return () => { g.turn = was; this._d.game.nature.again() }
     }
     /** the thing turned to look that way; a building by quarters */
     private _spin(at: NonNullable<ReturnType<Sandbox['_place']>>, a: number) {
-        if (at.t.sort === 'building') { const rot = (Math.round(-(a - Math.PI) / (Math.PI / 2)) % 4 + 4) % 4; if (Math.abs(Math.sin((rot * -Math.PI / 2 + Math.PI - at.turn) / 2)) > 0.1) this._did(this._edit.move(at.t.it.id, at.x, at.z, rot)) } else if (at.t.sort === 'person') { at.t.it.angle = a; this._d.game.play.step(0) } else if (at.t.part < 0) this._did(this._edit.move(at.t.it.id, at.x, at.z, a)); else { at.t.as.turn = a; this._d.game.nature.again() }
+        if (at.t.sort === 'building') { const rot = (Math.round(-(a - Math.PI) / (Math.PI / 2)) % 4 + 4) % 4; if (Math.abs(Math.sin((rot * -Math.PI / 2 + Math.PI - at.turn) / 2)) > 0.1) this._did(this._edit.move(at.t.it.id, at.x, at.z, rot)) } else if (at.t.sort === 'person') { at.t.it.angle = a; this._d.game.play.step(0) } else if (at.t.sort === 'set') { at.t.it.turn = a; this._d.game.things.draw() } else if (at.t.part < 0) this._did(this._edit.move(at.t.it.id, at.x, at.z, a)); else { at.t.as.turn = a; this._d.game.nature.again() }
         this._stirred()
     }
     /** what is in the hand turns with the wheel: a building by quarters, anything else as far as one likes */
@@ -401,11 +406,11 @@ export class Sandbox {
         this._spun += Math.max(-60, Math.min(60, by)) / 60 * 0.26
         if (this._goes) { this._takes(...this._goes); return }
         if (!this._adds || !this._on) return
-        if ('type' in this._adds) { const q = Math.trunc(this._spun / 0.8); this._turn = ((this._turn + q) % 4 + 4) % 4; this._spun -= q * 0.8 } else { if (this._next) this._next.turn += this._spun; else this._angle0 += this._spun; this._spun = 0 }
+        if ('type' in this._adds) { const q = Math.trunc(this._spun / 0.8); this._turn = ((this._turn + q) % 4 + 4) % 4; this._spun -= q * 0.8 } else { if (this._next) this._next.turn += this._spun; else { this._angle0 += this._spun; this._lies = false } this._spun = 0 }
         this._hover(this._on)
     }
     private get _quarters() { return Math.round(this._spun / 0.8) }
-    private _quarter() { if (this._adds) { if ('type' in this._adds) this._turn = (this._turn + 1) % 4; else if (this._next) this._next.turn += Math.PI / 4; else this._angle0 += Math.PI / 4; if (this._on) this._hover(this._on); return } const at = this._picked === null ? null : this._place(this._picked); if (!at) return; const was = this._angle(at); this._spin(at, at.turn - Math.PI / 2); if (was) { this._edit.changed(was, this._angle(this._place(this._picked!)!)!); this._ordered({ground: false}) } }
+    private _quarter() { if (this._adds) { if ('type' in this._adds) this._turn = (this._turn + 1) % 4; else if (this._next) this._next.turn += Math.PI / 4; else { this._angle0 += Math.PI / 4; this._lies = false } if (this._on) this._hover(this._on); return } const at = this._picked === null ? null : this._place(this._picked); if (!at) return; const was = this._angle(at); this._spin(at, at.turn - Math.PI / 2); if (was) { this._edit.changed(was, this._angle(this._place(this._picked!)!)!); this._ordered({ground: false}) } }
     /** the next home's numbers: another garden and other timbers each time */
     private _home: Record<string, number> = {Home: 1}
     private _rollHome() { const t = this._d.table, any = (id: string) => { const q = t.get(id).settings!.seed as {min: number, max: number}; return q.min + Math.floor(Math.random() * (q.max - q.min + 1)) }; this._home = {Home: 1, seed: any(PLOT), 'h.seed': any(HOUSE)} }
@@ -433,6 +438,8 @@ export class Sandbox {
         const a = this._adds, {game} = this._d
         if (!a) return
         if ('type' in a) { this._hand(a.type, x, z); return }
+        // (a bridge lies across by itself, until one turns it)
+        if ('puts' in a) { if (this._lies && isBridge(a.puts)) this._angle0 = across(this._waters, x, z) ?? this._angle0; this._holds(a.puts, this._put, x, z, this._angle0, 'new'); return }
         if ('kind' in a) { game.hanging.hold({kind: a.kind, owner: this._owner}, a.kind + this._owner + this._put, x, z, this._angle0, !this._edit.room(x, z)); return }
         if (this._paints) { game.hanging.hold(null); this._brush.ring(x, z, Math.max(1.5, this._spread / 2), '#7ed957'); return }
         const n = this._next ??= this._roll()!, key = this._looked(n), what = a.grows === 'deer' ? null : game.plant(key, n.size)
@@ -441,9 +448,19 @@ export class Sandbox {
     }
     /** how many were put down: the next one is another person */
     private _put = 0
+    private _lies = false
+    private get _waters() { const {field} = this._d; return {height: (x: number, z: number) => field.land.height(x, z), water: (x: number, z: number) => field.waterOver(x, z)} }
+    /** a thing hangs from the pointer: one of its looks, as it will stand there */
+    private _holds(item: string, seed: number, x: number, z: number, turn: number, key: string) {
+        const {game} = this._d, made = game.things.of(item, seed, x, z, turn), bad = !!this._edit.free(item, x, z, THINGS[item].wet)
+        // (a bridge is another one wherever it reaches from bank to bank)
+        game.hanging.hold({parts: made.parts, size: 1}, key + item + seed + (isBridge(item) ? made.parts[0]?.geometry.uuid : ''), x, z, turn, !bad)
+        this._brush.ring(x, z, THINGS[item].wide, bad ? '#f0483a' : '#7ed957')
+    }
     /** one that stands there already, taken up */
     private _carry(at: NonNullable<ReturnType<Sandbox['_place']>>, x: number, z: number) {
         const {game} = this._d, t = at.t
+        if (t.sort === 'set') { if (game.things.air !== t.it.id) { game.things.air = t.it.id; game.things.draw() } this._holds(t.it.item, t.it.seed, x, z, t.it.turn + this._spun, 's' + t.it.id); return }
         if (t.sort === 'person') game.hanging.hold({kind: game.play.kindOf(t.it.type), owner: t.it.owner, id: t.it.id}, 'p' + t.it.id, x, z, t.it.angle + this._spun, !this._edit.room(x, z))
         else if (t.sort === 'nature' && t.part >= 0 && t.as.kind !== 'deer') { const what = game.plant(game.lookOf(t.part), t.as.size, t.part), first = !game.hanging.parts.has(t.part); if (what) game.hanging.hold(what, 'n' + t.part, x, z, t.as.turn + this._spun); if (first) game.landed() }
     }
@@ -451,7 +468,7 @@ export class Sandbox {
     private _letGo(id: number, x: number, z: number) {
         const t = this._edit.thing(id), {game} = this._d
         if (t?.sort === 'person') game.hanging.letGo(x, z, {id}, () => { this._d.viewer.setDirty() })
-        else if (t?.sort === 'nature') { game.hanging.letGo(x, z, {part: t.part}, () => { game.landed() }); game.landed() }
+        else if (t?.sort === 'set') { const {things} = game; things.air = id; things.draw(); game.hanging.letGo(x, z, {part: -2 - id}, () => { if (things.air === id) things.air = 0; things.draw(); game.town.heard('laying-sound', x, z) }) } else if (t?.sort === 'nature') { game.hanging.letGo(x, z, {part: t.part}, () => { game.landed() }); game.landed() }
     }
     /** a wall is drawn, from where one presses to where one lets go */
     private get _walls() { return !!this._adds && 'type' in this._adds && this._adds.type === 'wall' }
@@ -473,7 +490,7 @@ export class Sandbox {
         if ('type' in a) {
             r = this._edit.build(a.type, x, z, this._turn, this._owner, game.town.seed, this._ownNow)
             if (a.home && typeof r === 'number') this._rollHome()
-        } else if ('kind' in a) r = this._edit.person(a.kind, x, z, this._owner, this._angle0)
+        } else if ('puts' in a) { r = this._edit.free(a.puts, x, z, THINGS[a.puts].wet) ?? this._edit.put(a.puts, x, z, this._angle0, this._put) } else if ('kind' in a) r = this._edit.person(a.kind, x, z, this._owner, this._angle0)
         else { const n = this._next ?? this._roll()!; r = this._edit.room(x, z, 1.2) ?? this._edit.grow(a.grows, x, z, n.shape, n.look ? n.look + '.' + n.shape : undefined, n.size, n.turn); if (typeof r === 'number') this._next = null }
         this._did(r)
         // (the next one hangs there once the pointer goes on)
@@ -718,10 +735,10 @@ export class Sandbox {
         const at = this._picked === null ? null : this._place(this._picked), side = make('div', 's-side')
         this._tips.replaceChildren()
         if (at && !this._adds && !this._tool) {
-            const t = at.t, id = this._picked!, home = t.sort === 'building' && isHome(t.it.look), name = home ? 'Cottage' : t.sort === 'building' ? title(ITEM_OF[t.it.type]) : t.sort === 'person' ? title(play.kindOf(t.it.type)) : {tree: 'Tree', berry: 'Berry bush', stone: 'Stone', ore: 'Ore', deer: 'Deer'}[t.it.type as Gives]
-            this._tips.append(make('div', 's-row', this._button('box', 'Copy', () => this._copy(), false, 'Another one like it (D)'), ...t.sort === 'building' && !this._edit.first(t.it) ? [this._button('reseed', 'Other', () => { if (home) this._otherHome(id); else this._step(() => this._edit.another(id)) }, false, 'Another one of its kind')] : [], this._button('delete', 'Remove', () => this._remove(), false, 'Take it away (Delete)')))
+            const t = at.t, id = this._picked!, home = t.sort === 'building' && isHome(t.it.look), name = home ? 'Cottage' : t.sort === 'building' ? title(ITEM_OF[t.it.type]) : t.sort === 'person' ? title(play.kindOf(t.it.type)) : t.sort === 'set' ? THINGS[t.it.item].name : {tree: 'Tree', berry: 'Berry bush', stone: 'Stone', ore: 'Ore', deer: 'Deer'}[t.it.type as Gives]
+            this._tips.append(make('div', 's-row', this._button('box', 'Copy', () => this._copy(), false, 'Another one like it (D)'), ...t.sort === 'set' ? [this._button('reseed', 'Other', () => this._step(() => this._edit.reset(id, {seed: t.it.seed + 1})), false, 'Another one of its kind')] : t.sort === 'building' && !this._edit.first(t.it) ? [this._button('reseed', 'Other', () => { if (home) this._otherHome(id); else this._step(() => this._edit.another(id)) }, false, 'Another one of its kind')] : [], this._button('delete', 'Remove', () => this._remove(), false, 'Take it away (Delete)')))
             // beside it: what it is like
-            const first = t.sort === 'building' && !!this._edit.first(t.it), own = t.sort === 'nature' ? null : t.it, looks = t.sort === 'building' ? {...play.world.grammarParams(t.it)} : {}
+            const first = t.sort === 'building' && !!this._edit.first(t.it), own = t.sort === 'nature' || t.sort === 'set' ? null : t.it, looks = t.sort === 'building' ? {...play.world.grammarParams(t.it)} : {}
             this._card.replaceChildren(make('h3', '', name),
                 ...own && !first && sides.length > 1 ? [this._choose('Whose', own.owner, sides, v => this._step(() => this._edit.whose(id, v)))] : [],
                 ...t.sort === 'building' && !first && !home ? [
@@ -754,6 +771,7 @@ export class Sandbox {
                 make('div', 's-kinds', ...NATURE.map(([k, n, svg]) => this._kindTile(n, svg, () => { this._kind = k; take(null) }, k === kind && !clears)), this._button('delete', 'Clear', () => { take(null); if (!clears) { this._tool = 'rock'; this._like = 'none' } }, clears, 'Take away what the brush goes over')), make('i', 's-gap'),
                 ...kinds.length ? [this._tile('tree-grove', 'All kinds mixed', () => { void d.game.nature.ready(kinds, kind); take(now.length === kinds.length ? null : {grows: kind, looks: [...kinds]}) }, now.length > 0 && now.length === kinds.length)] : [],
                 ...kinds.map(one), ...paints?.map(([id, n]) => rock(id, n)) ?? [], ...kind === 'deer' ? [add({grows: 'deer', looks: []}, 'deer', 'Deer')] : []],
+            things: () => (['way', 'yard', 'room'] as const).flatMap((of, k) => [...k ? [make('i', 's-gap')] : [], ...Object.entries(THINGS).filter(([, w]) => w.of === of).map(([id, w]) => this._tile('thing-' + id, w.name, () => { const same = !!this._adds && 'puts' in this._adds && this._adds.puts === id; take(same ? null : {puts: id}); /* (its front to the one who looks) */ this._angle0 = Math.PI - this._d.controls.goal.yaw; this._lies = true }, !!this._adds && 'puts' in this._adds && this._adds.puts === id))]),
             people: () => [...whose, ...PEOPLE.map(k => add({kind: k}, k, title(k)))],
             ground: () => {
                 const h = this._shaper, sized = this._slide('Size', h.size, 0, 1, 0.01, v => { h.size = v }, () => this._across())
@@ -766,7 +784,7 @@ export class Sandbox {
                 make('div', 's-stores', make('b', '', 'Your stores'), ...(['food', 'wood', 'stone', 'ore'] as const).map(k => this._slide(make('span', 's-of', sign(k), title(k)), s[k], 0, 5000, 50, v => this._step(() => this._edit.stock(k, v)))))],
         }
         // (what is in the hand can be turned: drawn while it is put down, or by this)
-        const turn = this._tab === 'build' || this._tab === 'people' || this._tab === 'nature' && !paints && !clears && this._spread < 2 ? [this._button('turn', 'Turn', () => this._quarter(), false, 'Turn it (R), or draw as you put it down') as HTMLButtonElement] : []
+        const turn = this._tab === 'build' || this._tab === 'things' || this._tab === 'people' || this._tab === 'nature' && !paints && !clears && this._spread < 2 ? [this._button('turn', 'Turn', () => this._quarter(), false, 'Turn it (R), or draw as you put it down') as HTMLButtonElement] : []
         for (const b of turn) { b.append(' Turn'); b.disabled = !this._adds }
         if (this._mapping) side.replaceChildren(this._maps())
         const scrolled = this._root.querySelector('.s-list')?.scrollLeft ?? 0

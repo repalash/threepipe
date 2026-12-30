@@ -1,3 +1,4 @@
+import {type Placed, Things} from '../things/things.js'
 import {packed, together, unpacked} from '../field/sculpt.js'
 import {mapKind} from '../play/maps/index.js'
 import {Box3, BoxGeometry, ConeGeometry, type Material, Mesh, Object3D, Ray, type ThreeViewer, TorusGeometry, UnlitMaterial, Vector3} from 'threepipe'
@@ -68,7 +69,7 @@ const STANDS: Record<string, number> = {'Tree': 0.9, 'Bench': 1.7, 'Barrels': 1.
 
 /** What one chooses before a game begins (the Start panel) */
 /** what the player changed of a land, to be kept: the town centre and the first cottages moved ('town-centre:0'), which things are gone, those that are more or not as they were (by their number), of which species their trees are and how large; what was done to the ground */
-export interface Changed {placed?: Record<string, Place>, gone: number[], more: [part: number, as: Given][], wild: [part: number, look: string, size: number][], strokes: Stroke[]}
+export interface Changed {placed?: Record<string, Place>, gone: number[], more: [part: number, as: Given][], wild: [part: number, look: string, size: number][], strokes: Stroke[], /** what was put on it */ things?: Placed[]}
 /** the colours of a feast */
 const FEAST = ['#ffd34d', '#ff8f6b', '#fff6e2', '#6fb7ff', '#ff9fc4']
 /** strokes that shape the ground right after one another, kept as one */
@@ -171,7 +172,8 @@ export class Game {
         this.town = new Buildings(_table, (x, z) => _field.land.height(x, z))
         this.town.shaped = () => { cancelAnimationFrame(this._shaping); this._shaping = requestAnimationFrame(() => { this._clear() }) }
         this.town.now = type => this.play.looksOf(type)
-        this.root.add(this.hanging.root)
+        this.root.add(this.hanging.root, this.things.root)
+        this.things.changed = () => { this._clear(); this._viewer.renderManager.resetShadows(); this._viewer.setDirty() }
         this.hanging.landed = (what, x, z) => {
             const y = this._field.land.height(x, z), wide = 'kind' in what ? 0.6 : 1.4 * what.size
             this.town.dust.ring(x, y, z, wide, wide, 0, 0.45)
@@ -218,6 +220,7 @@ export class Game {
         this._mine = null
         this._opened = land && structuredClone(land)
         this._placed = {...land?.placed}
+        this.things.set(land?.things ?? [])
         const f = this._field.strokes
         if (f.length || land?.strokes.length) { f.length = 0; f.push(...land?.strokes ?? []); this._field.again() }
         this._kept = kept
@@ -239,9 +242,9 @@ export class Game {
     /** what is to be kept of it (null: nothing was changed) */
     get changed(): Changed | null {
         const m = this._mine, strokes = joinedShapes(this._field.strokes), f = this._first
-        if (!m && !(strokes.length && this._land)) return null
+        if (!m && !((strokes.length || this.things.all.length) && this._land)) return null
         const more = (m?.given ?? []).flatMap((g, k) => { const o = f.given[k]; return o && o.size === g.size && o.turn === g.turn ? [] : [[k, g] as [number, Given]] }), stands = new Set(m?.stands ?? f.stands)
-        return {placed: this._placed, gone: [...f.stands, ...more.map(([k]) => k)].filter((k, n, l) => !stands.has(k) && l.indexOf(k) === n), more, wild: more.flatMap(([k]) => { const w = this._wild.get(k); return w ? [[k, w.look, w.size] as [number, string, number]] : [] }), strokes}
+        return {placed: this._placed, gone: [...f.stands, ...more.map(([k]) => k)].filter((k, n, l) => !stands.has(k) && l.indexOf(k) === n), more, wild: more.flatMap(([k]) => { const w = this._wild.get(k); return w ? [[k, w.look, w.size] as [number, string, number]] : [] }), strokes, ...this.things.all.length ? {things: this.things.all.map(o => ({...o}))} : {}}
     }
     /** the land's things are this game's own from now on */
     private _own() {
@@ -253,6 +256,7 @@ export class Game {
         const w = this.play.world, m = w.map, half = this._field.land.like.size / 2, W = m.w + 1
         for (let z = 0; z <= m.h; z++) for (let x = 0; x <= m.w; x++) m.heights[z * W + x] = this._field.land.height(Math.min(half - 0.01, x * 2 - half), Math.min(half - 0.01, z * 2 - half))
         this._waters()
+        this.things.draw()
         for (const o of this._things.values()) for (const c of o.children) { c.position.y = this._field.land.height(c.position.x, c.position.z); hold(c) }
         this._lots.clear()
         this._evened.clear()
@@ -529,7 +533,7 @@ export class Game {
     private _clear() {
         const built = [...this.play.state.houses, ...this.play.state.theirs].filter(h => h.looks), inside = (x: number, z: number) => built.some(h => Math.abs(x - h.x) < h.wide / 2 && Math.abs(z - h.z) < h.deep / 2)
         // (a home of its own is clear where its house, its path, its beds and its wood are; the rest is garden)
-        this._field.clear([...this._clears, ...[...built.flatMap(h => !isHome(h.looks) ? [this.town.foot(h) ?? h] : this._tended && h.id === this.town.without ? [] : this._floors(h)), ...this._tended ? this._laid_(this._tended.pieces, this._tended, FLOORS) : []].map(f => ({of: box(f.x, f.z, f.wide, f.deep), about: [f.x, f.z, Math.hypot(f.wide, f.deep) / 2] as [number, number, number]}))])
+        this._field.clear([...this._clears, ...[...built.flatMap(h => !isHome(h.looks) ? [this.town.foot(h) ?? h] : this._tended && h.id === this.town.without ? [] : this._floors(h)), ...this._tended ? this._laid_(this._tended.pieces, this._tended, FLOORS) : []].map(f => ({of: box(f.x, f.z, f.wide, f.deep), about: [f.x, f.z, Math.hypot(f.wide, f.deep) / 2] as [number, number, number]})), ...this.things.bare.map(([a, b, wide]) => ({of: (x: number, z: number) => wide - Math.hypot(x - a, z - b), about: [a, b, wide] as [number, number, number]}))])
         this._corn(built)
         this._field.yards(built.filter(h => h.type !== 'wall' && !isHome(h.looks) && this.town.foot(h)?.yard).map(h => [h.x, h.z, h.wide - 0.3, h.deep - 0.3]))
         for (const [id, all] of this._things) if (this._yields(id)) all.children.forEach((c, k) => { const p = this.places(id)[k]; c.visible = !p || !inside(p[0], p[1]) })
@@ -589,12 +593,14 @@ export class Game {
     }
     /** where light falls out of windows in the evening: of what was built, and of the first things */
     lamps(): [number, number, number, number][] {
-        const out = this.town.lamps(this.play.state.houses), v = new Vector3()
+        const out = [...this.town.lamps(this.play.state.houses), ...this.things.lights], v = new Vector3()
         for (const id of ['town-centre', 'cottage-plot', 'cottage', 'town-hall']) for (const c of this._things.get(id)?.children ?? []) if (c.visible) for (const l of c.userData.lights as Vector3[] ?? (c.userData.lights = lightsIn(c))) { v.copy(l).applyMatrix4(c.matrixWorld); out.push([v.x, v.y, v.z, 1]) }
         return out
     }
     private _shaping = 0
     /** what hangs from the pointer in the sandbox, and what falls out of it (items/hanging.ts) */
+    /** wells, stalls, bridges, tables: what one puts on the land in the sandbox */
+    readonly things = new Things({height: (x, z) => this._field.land.height(x, z), water: (x, z) => this._field.waterOver(x, z)})
     readonly hanging = new Hanging((x, z) => this._field.land.height(x, z), NOT_HERE as unknown as Material)
     /** a plant or a stone as it would stand there: what it is made of (null: it is not loaded yet) */
     plant(look: string, size: number, part?: number): Hung | null { const l = this._looks.get(look); return l ? {parts: this._paper(LAND[look.split('.')[0] as Gives]?.item ?? 'wild-tree', look.split('.')[1]) && l.paper || l.levels[this._viewer.scene.mainCamera.position.distanceTo(this._viewer.scene.mainCamera.target) < 38 ? 0 : 1], size, part} : null }

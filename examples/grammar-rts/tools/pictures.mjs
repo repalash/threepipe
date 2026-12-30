@@ -15,6 +15,18 @@ try {
     page.on('pageerror', e => console.log('error', e.message.slice(0, 200)))
     await page.goto((process.env.BASE ?? 'http://9231.threepipe.aibox.localhost/') + 'examples/grammar-rts/items/index.html?clean=1&view=item&item=field')
     await page.waitForFunction(() => window.__items?.shown, null, {timeout: 60000, polling: 100})
+    // the things of the sandbox (things/things.ts):  pictures.mjs things
+    if (process.argv[2] === 'things') {
+        const all = await page.evaluate(async() => {
+            const {THINGS, Things} = await import(new URL('../things/things.js', location.href).href), {alone} = window.__items, taken = {}
+            for (const k of Object.keys(THINGS)) { if (!alone.show({id: 'thing-' + k, name: k, kind: 'model', settings: {}}, Things.alone(k))) throw new Error('nothing to see of ' + k); taken['thing-' + k] = alone.picture() }
+            return taken
+        })
+        for (const id in all) writeFileSync(new URL(id + '.jpg', out), Buffer.from(all[id].split(',')[1], 'base64'))
+        console.log(Object.keys(all).length + ' pictures of things')
+        await browser.close()
+        process.exit()
+    }
     // what is painted (items/rocks.ts), each a short stroke of it:  pictures.mjs painted
     if (process.argv[2] === 'painted') {
         const all = await page.evaluate(async() => {

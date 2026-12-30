@@ -849,6 +849,11 @@ export class Field {
     }
     /** behind it all */
     readonly sky = new Sky()
+    /** how high water stands over a place, of the sea, a river or a pond (null: it is dry) */
+    waterOver(x: number, z: number): number | null {
+        const own = this.state.waterAt(x, z), w = this.land.water
+        return own ?? (w && this.land.height(x, z) < w.level && Math.hypot(x - w.at[0], z - w.at[1]) < w.side ? w.level : null)
+    }
     private _lampsWere = ''
     /** where it is light at night (its place, how strong): all of them */
     lamps(all: [x: number, y: number, z: number, strong: number][]) {

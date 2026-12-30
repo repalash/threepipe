@@ -1,5 +1,6 @@
 import {type BuildingType, TILE, type UnitType} from '../sim/defs.js'
 import type {Building, ResourceNode, Unit} from '../sim/world.js'
+import type {Placed, Things} from '../things/things.js'
 import type {Given, Gives} from './made.js'
 import {type Fit, type Kind, type Match, type Standing, UNIT_OF} from './match.js'
 
@@ -9,7 +10,7 @@ import {type Fit, type Kind, type Match, type Standing, UNIT_OF} from './match.j
 
 /** what nature is to the page: which of the land's things stand (items/game.ts) */
 export interface Nature {/** one more: its number */ put(g: Given): number, take(part: number): void, /** one taken stands again */ back(part: number): void, of(part: number): Given, /** one of the first buildings there (the town centre), and where it stands */ stands(x: number, z: number): {key: string, place: [x: number, z: number, turn?: number]} | null, /** its lot, if it stood there */ lot(key: string, place: [number, number, number]): Standing, /** it stands there now */ stand(key: string, place: [x: number, z: number, turn?: number]): void}
-export type Thing = {sort: 'building', it: Building} | {sort: 'person', it: Unit} | {sort: 'nature', it: ResourceNode, /** which of the land's; -1: one that stood by the town from the start (moved, it becomes one of the land's) */ part: number, as: Given}
+export type Thing = {sort: 'set', it: Placed} | {sort: 'building', it: Building} | {sort: 'person', it: Unit} | {sort: 'nature', it: ResourceNode, /** which of the land's; -1: one that stood by the town from the start (moved, it becomes one of the land's) */ part: number, as: Given}
 
 /** something done: how it is taken back, and how it is done again (the very same things, with their numbers) */
 export interface Step {back(): void, on(): void}
@@ -18,7 +19,7 @@ const all = (steps: Step[]): Step => ({back: () => { for (const s of [...steps].
 export class Edit {
     private _back: Step[] = []
     private _on: Step[] = []
-    constructor(private _play: Match, private _nature: Nature) {}
+    constructor(private _play: Match, private _nature: Nature, /** wells, stalls, bridges, tables */ private _sets?: Things) {}
 
     private get _w() { return this._play.world }
     private get _half() { return this._w.map.w * TILE / 2 }
@@ -38,6 +39,8 @@ export class Edit {
 
     /** what has a number */
     thing(id: number): Thing | null {
+        const set = this._sets?.get(id)
+        if (set) return {sort: 'set', it: set}
         const e = this._w.entities.get(id)
         if (!e) return null
         if (e.kind === 'building') return {sort: 'building', it: e}
@@ -138,10 +141,35 @@ export class Edit {
         return n.id
     }
 
+    // ── things that only stand there
+    /** whether one can stand there (null), or what is in the way */
+    free(item: string, x: number, z: number, wet = false): string | null {
+        const w = this._w, h = this._half, i = Math.floor((x + h) / TILE), j = Math.floor((z + h) / TILE)
+        void item
+        if (i < 1 || j < 1 || i > w.map.w - 2 || j > w.map.w - 2) return 'That is the edge of the land'
+        const on = w.occupied[j * w.map.w + i], b = on ? w.buildings.get(on) : undefined
+        // (in the garden of a home there is room)
+        if (on && !b?.look?.Home) return 'Something stands there'
+        return !wet && this._play.shut?.(x, z) ? 'It is too steep or wet here' : null
+    }
+    put(item: string, x: number, z: number, turn: number, seed: number): number {
+        const sets = this._sets!, o = sets.put({item, x, z, turn, seed})
+        this._did({back: () => { sets.take(o.id) }, on: () => { sets.put(o, o.id) }})
+        return o.id
+    }
+    /** another of its looks, or one turned some way */
+    reset(id: number, now: Partial<Placed>) {
+        const sets = this._sets!, o = sets.get(id)
+        if (!o) return
+        const was = {...o}
+        this._set<Partial<Placed>>(was, now, v => { const p = sets.get(id); if (p) { Object.assign(p, v); sets.draw() } })
+    }
+
     // ── any of them
     move(id: number, x: number, z: number, rot?: number): number | string {
         const t = this.thing(id), w = this._w, h = this._half
         if (!t) return 'It is not there'
+        if (t.sort === 'set') { this.reset(id, {x, z, ...rot === undefined ? {} : {turn: rot}}); return id }
         if (t.sort === 'building') {
             const first = this.first(t.it)
             if (first) return this._moveFirst(t.it, first, x, z, rot)
@@ -166,6 +194,7 @@ export class Edit {
         const t = this.thing(id), w = this._w
         if (!t) return false
         if (t.sort === 'nature') { this._did(this._takeNature(t)); return true }
+        if (t.sort === 'set') { const sets = this._sets!, o = {...t.it}; sets.take(id); this._did({back: () => { sets.put(o, id) }, on: () => { sets.take(id) }}); return true }
         const e = t.it
         w.takeAway(e)
         this._did({back: () => { if (e.kind === 'building') this._again(e); else w.insertUnit(e) }, on: () => w.takeAway(e)})
@@ -175,6 +204,7 @@ export class Edit {
     copy(id: number): number | string {
         const t = this.thing(id), h = this._half
         if (!t) return 'It is not there'
+        if (t.sort === 'set') { const o = t.it; return this.put(o.item, o.x + Math.cos(o.turn) * 2.6, o.z - Math.sin(o.turn) * 2.6, o.turn, o.seed + 1) }
         if (t.sort === 'person') return this.person(this._play.kindOf(t.it.type), t.it.x - h + 1.4, t.it.z - h + 0.6, t.it.owner)
         if (t.sort === 'nature') { const g = t.as, apart = {tree: 3, berry: 2.4, stone: 4, ore: 4, deer: 2}[g.kind], a = this._back.length * 2.4, n = this._putNature({...g, x: g.x + Math.cos(a) * apart, z: g.z + Math.sin(a) * apart, turn: g.turn + 1.3}, t.it.max); this._did(this._grew(n)); return n.it.id }
         const b = t.it

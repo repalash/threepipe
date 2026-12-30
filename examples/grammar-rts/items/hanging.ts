@@ -77,7 +77,7 @@ export class Hanging {
         for (const o of [...this._falls]) {
             moves = true
             // (a plant is seen here until the wood draws it: else there is nothing for a moment)
-            if (!o.held.step(dt)) { this._falls = this._falls.filter(q => q !== o); if ('kind' in o.what) o.held.root.removeFromParent(); else this._left.push(o.held.root); o.done() }
+            if (!o.held.step(dt)) { this._falls = this._falls.filter(q => q !== o); /* (things are drawn by themselves at once: things/things.ts) */ if ('kind' in o.what || (o.what.part ?? 0) < -1) o.held.root.removeFromParent(); else this._left.push(o.held.root); o.done() }
         }
         return moves
     }

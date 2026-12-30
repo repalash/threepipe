@@ -54,6 +54,7 @@ export const ICONS: Record<string, string> = {
     unshelter: svg('<path d="M3 11l9-7 9 7"/><path d="M5 9.6V20h9M19 9.6V12"/><path d="M11 16h11M19 13l3 3-3 3" stroke-width="1.8"/>'),
     army: svg('<path d="M4.5 14a3 3 0 016 0v2h-6zM13.5 14a3 3 0 016 0v2h-6zM9 8.5a3 3 0 016 0v2H9z" fill="currentColor" fill-opacity=".35"/><path d="M4.5 16v4.5M10.5 16v4.5M13.5 16v4.5M19.5 16v4.5M9 10.5v3M15 10.5v3"/><path d="M12 5.5V2" stroke-width="1.2"/>'),
     sites: svg('<path d="M4 21V4h15M4 4l4.5 4.5M8 4L4 8M17 4v4"/><path d="M15.4 8h3.2v2.6h-3.2z" fill="currentColor"/><path d="M8.5 21v-7h8v7M8.5 17.5h8M12.5 14v7" stroke-width="1.2"/>'),
+    things: svg('<path d="M4 10h16M5.500 10v9M18.500 10v9M4 14.500h16"/><path d="M9 10V6.500h6V10"/><path d="M12 6.500V4"/>'),
     compass: svg('<circle cx="12" cy="12" r="9"/><path d="M12 4.6l2.6 7.4H9.4z" fill="currentColor"/><path d="M12 19.4L9.4 12h5.2z"/>'),
     reseed: svg('<path d="M12 20v-8M12 12c0-4 3-6 6-6 0 4-3 6-6 6zM12 15c0-3-2-5-5-5 0 3 2 5 5 5z"/>'),
     rally: svg('<path d="M6 21V4M6 4h11l-3 4 3 4H6"/>'),
