@@ -290,7 +290,7 @@ export default defineConfig({
     ],
 
     footer: {
-      message: 'Threepipe - Next generation 3D toolkit for the web',
+      message: 'Threepipe - Next generation 3D toolkit for the web · <a href="https://threepipe.org/privacy">Privacy</a> · <a href="https://threepipe.org/terms">Terms</a>',
       copyright: 'Copyright © 2023-present, <a href="https://repalash.com/">repalash</a>. All rights reserved.',
     },
 
