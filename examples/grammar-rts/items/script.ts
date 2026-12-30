@@ -1,3 +1,4 @@
+import {loading} from '../loading/loading.js'
 import {_testFinish, _testStart, Mesh, type Object3D, type PerspectiveCamera, type PhysicalMaterial, SSAOPlugin, Vector3, TorusGeometry, UnlitMaterial} from 'threepipe'
 import {MapControls} from '../board/map-controls.js'
 import {Store} from '../board/store.js'
@@ -49,7 +50,9 @@ async function init() {
     // (?play=1: the game by itself, as made, with what was out of scratch when it was published: tools/play-list.mjs)
     const played: Set<string> | null = q.has('play') ? new Set(await fetch(new URL('./play.json', import.meta.url).href).then(async r => r.json())) : null
     if (played) { q.set('item', 'gablecrown'); q.set('view', 'game'); document.body.classList.add('bare', 'played'); kitSoon(); gardenSoon() }
+    loading.to(0.34)
     const [made, table] = await Promise.all([makeViewer(canvas, phone, phone ? 12 : 24), loadTable(), notes.load().catch(() => notes)]), {viewer} = made
+    loading.to(0.52)
     const items = [...table.items.values()], order = Object.keys(KINDS)
     items.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || table.level(a.id) - table.level(b.id))
 
@@ -205,7 +208,9 @@ async function init() {
         look(false)
         document.body.classList.add('bare')
         // (the page may be putting the game together still: one after the other)
+        loading.again()
         await inIt(true, async() => game.start(n, old?.game, old?.land))
+        loading.to(0.86)
         fits()
         face.forget()
         if (old) { weather.now = [old.hour, old.season]; settled = String(game.home); controls.flyTo(old.look, true) } else { weather.now = [game.has('day-movement') ? table.number('day-movement', 'hour') : 11, game.has('year-movement') ? table.number('year-movement', 'season') : 1.6]; toTown() }
@@ -213,6 +218,8 @@ async function init() {
         looked = ''
         viewer.renderManager.resetShadows()
         viewer.setDirty()
+        // (gone once the new land was drawn)
+        requestAnimationFrame(() => requestAnimationFrame(() => { loading.done() }))
     }
     /** the game written down in a place; what it is called there says how far it is */
     const writtenDown = (): {name: string, game: Kept} => {
@@ -357,7 +364,7 @@ async function init() {
         field.only(!inGame && SANDS.has(at.id) ? at.id : null)
         paper()
         gameOnly()
-        if (inGame && at.id === 'gablecrown' && !greeted && !game.chosen && game.has('start-panel')) { greeted = true; void Promise.race([keeper.known(), new Promise(r => setTimeout(r, 2500))]).then(() => { face.open('start-panel'); /* (a link straight into the sandbox) */ if (q.has('sandbox')) face.root.querySelector<HTMLElement>('[data-go=freely]')?.click() }) }
+        if (inGame && at.id === 'gablecrown' && !greeted && !game.chosen && game.has('start-panel')) { greeted = true; void Promise.race([keeper.known(), new Promise(r => setTimeout(r, 2500))]).then(() => { if (!q.has('sandbox')) loading.done(); face.open('start-panel'); /* (a link straight into the sandbox) */ if (q.has('sandbox')) face.root.querySelector<HTMLElement>('[data-go=freely]')?.click() }) }
         const o = alone.object
         field.ground.root.visible = !on
         game.root.visible = !on
@@ -911,10 +918,12 @@ async function init() {
     // (the table first, unless the address names an item)
     if (!q.has('item')) { sheet(); el('all').hidden = false }
     el('busy').remove()
+    loading.to(0.8)
 }
 
 _testStart()
 init().catch(e => {
     console.error(e)
+    loading.done()
     el('busy').textContent = 'Could not start: ' + (e?.message ?? e)
 }).finally(_testFinish)

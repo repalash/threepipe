@@ -24,6 +24,19 @@
         #canvas-container, #mcanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
         #busy { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); padding: 7px 14px; border-radius: 99px; background: rgba(255, 255, 255, .92); font-size: 14px; white-space: nowrap; }
         #note:empty { display: none; }
+        /* while it loads: threepipe's logo in the village's colours (loading/loading.ts) */
+        #loading { position: fixed; inset: 0; z-index: 60; overflow: hidden; display: none; place-content: center; justify-items: center; color: #1d382e; background: radial-gradient(60vmax 44vmax at 72% 30%, #fff3d2 0, #fff3d200 70%), linear-gradient(#a9d8f5 0, #dff0f3 46%, #fdf0d6 70%); transition: opacity .55s ease; }
+        .played #loading, #loading.first { display: grid; }
+        #loading.gone { opacity: 0; pointer-events: none; }
+        #loading.off { display: none; }
+        #loading .hills { position: absolute; left: 0; bottom: 0; width: 100%; height: 36vh; }
+        #loading-logo { position: relative; width: min(13rem, 34vh); aspect-ratio: 1; margin-bottom: 1.2vh; }
+        #loading-logo svg { position: absolute; width: 92.7%; left: 4.5%; top: -5.6%; transition: opacity .3s; }
+        #loading-logo .loadingScreenLogoTrack { fill: #1d382e; opacity: .14; }
+        #loading-logo .loadingScreenLogoFill { -webkit-mask: conic-gradient(at 49% 54%, #000 calc(var(--loaded, .04) * 360deg), transparent 0); mask: conic-gradient(at 49% 54%, #000 calc(var(--loaded, .04) * 360deg), transparent 0); }
+        #loading-logo canvas { position: absolute; inset: 0; animation: loading-in .3s; } #loading-logo:has(canvas) svg { opacity: 0 !important; } @keyframes loading-in { from { opacity: 0; } }
+        #loading h1, #loading a { position: relative; margin: 0; } #loading h1 { font: 600 min(clamp(34px, 6.4vh, 58px), 11.5vw)/1 "Iowan Old Style", Palatino, "Palatino Linotype", Georgia, serif; letter-spacing: .08em; font-variant: small-caps; }
+        #loading p { position: absolute; left: 0; right: 0; bottom: calc(16px + env(safe-area-inset-bottom)); margin: 0; text-align: center; font-size: 13px; font-weight: 600; color: #f4f8e8; }
         button, select { font: inherit; font-weight: 600; min-height: 44px; border: 1px solid #d6ddcf; border-radius: 11px; background: #fff; color: inherit; cursor: pointer; padding: 0 14px; }
         button:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-visible { outline: 3px solid #d59638; outline-offset: 1px; }
         .bar { display: flex; gap: 8px; }
@@ -590,6 +603,28 @@
     </style>
 </head>
 <body>
+<div id="loading" class="first" role="status" aria-label="Everytown is loading">
+    <svg class="hills" viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true"><path fill="#a9d47e" d="M0 120C160 40 330 50 500 110S860 170 1200 60V300H0z"/><path fill="#7fba57" d="M0 190C200 110 380 150 600 170S980 120 1200 150V300H0z"/><path fill="#4f9147" d="M0 250C240 190 460 230 700 228S1040 200 1200 226V300H0z"/></svg>
+    <div id="loading-logo"><svg class="loadingScreenLogoTrack" viewBox="605 -20 672 672"><path d="M782 193C818 127 830 70 909 70C989 70 1021 137 1080 218C1136 294 1205 378 1205 451C1205 508 1153 551 1084 551L780 546C688 544 649 470 699 371ZM860 391Q854 407 872 408C892 410 963 411 1001 402Q1016 399 1016 388C1016 370 973 306 949 284C936 273 927 272 919 282C900 303 869 362 860 391Z"></path></svg><svg class="loadingScreenLogoFill" viewBox="605 -20 672 672"><path d="M782 193C818 127 830 70 909 70C989 70 1021 137 1080 218C1136 294 1205 378 1205 451C1205 508 1153 551 1084 551L780 546C688 544 649 470 699 371ZM860 391Q854 407 872 408C892 410 963 411 1001 402Q1016 399 1016 388C1016 370 973 306 949 284C936 273 927 272 919 282C900 303 869 362 860 391Z" fill="color-mix(in srgb-linear, #f3aa2b 50%, #000)"></path><clipPath id="loadingScreenLogoBack"><path d="M925 0V262C880 320 838 385 836 432C848 486 905 518 965 530C1045 541 1150 532 1300 500V0Z"></path></clipPath><path d="M782 193C818 127 830 70 909 70C989 70 1021 137 1080 218C1136 294 1205 378 1205 451C1205 508 1153 551 1084 551L780 546C688 544 649 470 699 371ZM860 391Q854 407 872 408C892 410 963 411 1001 402Q1016 399 1016 388C1016 370 973 306 949 284C936 273 927 272 919 282C900 303 869 362 860 391Z" clip-path="url(#loadingScreenLogoBack)" fill="color-mix(in srgb-linear, #2c8a52 50%, #000)"></path><path d="M782 193C818 127 830 70 909 70C989 70 1021 137 1080 218C1174 369 1115 457 894 438Q864 435 859 405Q862 410 872 408C892 410 963 411 1001 402Q1016 399 1016 388C1016 370 973 306 949 284C936 273 927 272 919 282L915 250Q840 225 780 275L722 322Z" fill="color-mix(in srgb-linear, #d63f27 100%, #000)"></path><path d="M782 193C845 79 952 121 1006 210C1071 318 1086 393 988 404L1001 402Q1016 399 1016 388C1016 370 973 306 949 284C936 273 927 272 919 282L915 250Q840 225 780 275L722 322Z" fill="color-mix(in srgb-linear, #d63f27 55.00000000000001%, #000)"></path><path d="M849 547C635 538 777 222 918 263C956 274 999 340 1015 380Q1021 398 1000 403Q1045 397 1042 375Q1031 348 988 281C913 161 820 167 729 308L699 371C649 470 688 544 780 546Z" fill="color-mix(in srgb-linear, #f3aa2b 100%, #000)"></path><path d="M858 398C840 513 1126 521 1189 378C1199 403 1205 428 1205 451C1205 508 1153 551 1084 551L996 548C696 532 811 343 902 260Q922 255 941 275Q926 271 919 282C900 303 869 362 860 391Z" fill="color-mix(in srgb-linear, #2c8a52 100%, #000)"></path></svg></div>
+    <h1>Everytown</h1>
+    <p>made with threepipe</p>
+</div>
+<script>
+    // from the first moment on, before anything else is there (then: loading/loading.ts). It never stands still: what is not done yet it only nears
+    (() => {
+        const box = document.getElementById('loading'), logo = document.getElementById('loading-logo')
+        if (!/[?&]play\b/.test(location.search)) { box.className = 'off'; return }
+        let goal = 0.16, then = 0
+        const l = window.loading = {
+            now: 0.04, on: true,
+            to(k) { goal = Math.max(goal, k) },
+            done() { if (!l.on) return; goal = 1; const end = () => { l.on = false; box.className = 'gone'; l.changed?.(); setTimeout(() => { if (!l.on) box.className = 'off' }, 650) }; setTimeout(end, 420) },
+            again() { /* (still loading: it fills once) */ if (l.on && goal < 1) return; goal = 0.3; l.now = 0.02; l.on = true; box.className = ''; l.changed?.(); then = 0; requestAnimationFrame(step) },
+        }
+        const step = t => { const dt = Math.min(0.1, (t - (then || t)) / 1000); then = t; l.now = goal >= 1 ? Math.min(1, l.now + dt * 2.6) : l.now + (Math.min(0.97, goal + 0.08) - l.now) * Math.min(1, dt * 0.9); logo.style.setProperty('--loaded', l.now.toFixed(3)); if (l.on) requestAnimationFrame(step) }
+        requestAnimationFrame(step)
+    })()
+</script>
 <div id="stage"><div id="canvas-container"><canvas id="mcanvas"></canvas></div><div id="busy" role="status">Growing the grass…</div><div id="paper" hidden></div><svg id="lines" aria-hidden="true"></svg><div id="tags"></div>
     <div id="bar"><div id="views" role="group" aria-label="What to see"><button data-view="item"><span>Just the </span>item</button><button data-view="game"><span>In the </span>game</button></div><div id="drawn" role="group" aria-label="How what is not final is drawn" hidden><button data-drawn="yes" title="What is not final yet is a sketch">Sketch</button><button data-drawn="no" title="Everything as it is made so far">As made</button></div><div id="tools"></div></div>
     <div id="deck"><div id="headline"><div><small id="era"></small><strong id="design"></strong></div><small id="kind"></small></div><div id="timeline"></div><div id="note"></div></div>
@@ -623,6 +658,7 @@
 </aside>
 </div>
 <div id="all" hidden><div class="head"><h1>All items</h1><button id="pick" aria-pressed="false">Select</button><button id="close">Close</button></div><div id="sheet"></div><div id="tray" hidden><div id="picked" role="status"></div><div id="moves"></div></div></div>
+<script type="module" src="../loading/loading.js"></script>
 <script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./table.ts;./preview.ts;./items.json;../field/field.ts;../field/grass.ts"></script>
 </body>
 </html>

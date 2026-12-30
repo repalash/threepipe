@@ -147,8 +147,26 @@ async function serveAsset(c, urlPath) {
 }
 
 // The game itself (play.ts)
+// what one sees until the game is there: the first picture of its own loading screen (examples/grammar-rts/items/index.html)
+const LOADER = `#loading { position: fixed; inset: 0; overflow: hidden; display: grid; place-content: center; justify-items: center; color: #1d382e; background: radial-gradient(60vmax 44vmax at 72% 30%, #fff3d2 0, #fff3d200 70%), linear-gradient(#a9d8f5 0, #dff0f3 46%, #fdf0d6 70%); transition: opacity .55s ease; }
+#loading { display: grid; }
+#loading .hills { position: absolute; left: 0; bottom: 0; width: 100%; height: 36vh; }
+#loading-logo { position: relative; width: min(13rem, 34vh); aspect-ratio: 1; margin-bottom: 1.2vh; }
+#loading-logo svg { position: absolute; width: 92.7%; left: 4.5%; top: -5.6%; transition: opacity .3s; }
+#loading-logo .loadingScreenLogoTrack { fill: #1d382e; opacity: .14; }
+#loading-logo .loadingScreenLogoFill { -webkit-mask: conic-gradient(at 49% 54%, #000 calc(var(--loaded, .04) * 360deg), transparent 0); mask: conic-gradient(at 49% 54%, #000 calc(var(--loaded, .04) * 360deg), transparent 0); }
+#loading-logo canvas { position: absolute; inset: 0; animation: loading-in .3s; } #loading-logo:has(canvas) svg { opacity: 0 !important; } @keyframes loading-in { from { opacity: 0; } }
+#loading h1, #loading a { position: relative; margin: 0; } #loading h1 { font: 600 min(clamp(34px, 6.4vh, 58px), 11.5vw)/1 "Iowan Old Style", Palatino, "Palatino Linotype", Georgia, serif; letter-spacing: .08em; font-variant: small-caps; }
+#loading p { position: absolute; left: 0; right: 0; bottom: calc(16px + env(safe-area-inset-bottom)); margin: 0; text-align: center; font-size: 13px; font-weight: 600; color: #f4f8e8; }`
+const LOADING = `<div id="loading" role="status" aria-label="Everytown is loading">
+    <svg class="hills" viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true"><path fill="#a9d47e" d="M0 120C160 40 330 50 500 110S860 170 1200 60V300H0z"/><path fill="#7fba57" d="M0 190C200 110 380 150 600 170S980 120 1200 150V300H0z"/><path fill="#4f9147" d="M0 250C240 190 460 230 700 228S1040 200 1200 226V300H0z"/></svg>
+    <div id="loading-logo"><svg class="loadingScreenLogoTrack" viewBox="605 -20 672 672"><path d="M782 193C818 127 830 70 909 70C989 70 1021 137 1080 218C1136 294 1205 378 1205 451C1205 508 1153 551 1084 551L780 546C688 544 649 470 699 371ZM860 391Q854 407 872 408C892 410 963 411 1001 402Q1016 399 1016 388C1016 370 973 306 949 284C936 273 927 272 919 282C900 303 869 362 860 391Z"></path></svg><svg class="loadingScreenLogoFill" viewBox="605 -20 672 672"><path d="M782 193C818 127 830 70 909 70C989 70 1021 137 1080 218C1136 294 1205 378 1205 451C1205 508 1153 551 1084 551L780 546C688 544 649 470 699 371ZM860 391Q854 407 872 408C892 410 963 411 1001 402Q1016 399 1016 388C1016 370 973 306 949 284C936 273 927 272 919 282C900 303 869 362 860 391Z" fill="color-mix(in srgb-linear, #f3aa2b 50%, #000)"></path><clipPath id="loadingScreenLogoBack"><path d="M925 0V262C880 320 838 385 836 432C848 486 905 518 965 530C1045 541 1150 532 1300 500V0Z"></path></clipPath><path d="M782 193C818 127 830 70 909 70C989 70 1021 137 1080 218C1136 294 1205 378 1205 451C1205 508 1153 551 1084 551L780 546C688 544 649 470 699 371ZM860 391Q854 407 872 408C892 410 963 411 1001 402Q1016 399 1016 388C1016 370 973 306 949 284C936 273 927 272 919 282C900 303 869 362 860 391Z" clip-path="url(#loadingScreenLogoBack)" fill="color-mix(in srgb-linear, #2c8a52 50%, #000)"></path><path d="M782 193C818 127 830 70 909 70C989 70 1021 137 1080 218C1174 369 1115 457 894 438Q864 435 859 405Q862 410 872 408C892 410 963 411 1001 402Q1016 399 1016 388C1016 370 973 306 949 284C936 273 927 272 919 282L915 250Q840 225 780 275L722 322Z" fill="color-mix(in srgb-linear, #d63f27 100%, #000)"></path><path d="M782 193C845 79 952 121 1006 210C1071 318 1086 393 988 404L1001 402Q1016 399 1016 388C1016 370 973 306 949 284C936 273 927 272 919 282L915 250Q840 225 780 275L722 322Z" fill="color-mix(in srgb-linear, #d63f27 55.00000000000001%, #000)"></path><path d="M849 547C635 538 777 222 918 263C956 274 999 340 1015 380Q1021 398 1000 403Q1045 397 1042 375Q1031 348 988 281C913 161 820 167 729 308L699 371C649 470 688 544 780 546Z" fill="color-mix(in srgb-linear, #f3aa2b 100%, #000)"></path><path d="M858 398C840 513 1126 521 1189 378C1199 403 1205 428 1205 451C1205 508 1153 551 1084 551L996 548C696 532 811 343 902 260Q922 255 941 275Q926 271 919 282C900 303 869 362 860 391Z" fill="color-mix(in srgb-linear, #2c8a52 100%, #000)"></path></svg></div>
+    <h1>Everytown</h1>
+    <p>made with threepipe</p>
+</div>`
 userApp.get('/', (c) => c.html(play({
-  name: 'Everytown', newest: 'everytown.json', page: 'examples/grammar-rts/items/index.html?play=1', address: 'https://everytown.app.teenyapp.com/', colour: '#6f9a4f',
+  name: 'Everytown', newest: 'everytown.json',
+  loader: LOADER, loading: LOADING, page: 'examples/grammar-rts/items/index.html?play=1', address: 'https://everytown.app.teenyapp.com/', colour: '#6f9a4f',
   picture: 'https://files.threepipe.org/p/gablecrown/v/0.3.57/examples/grammar-rts/items/pictures/share.jpg',
   about: 'Build a small town, look after its people, and shape the land around it. In the browser, on a phone too.',
 }), 200, { 'cache-control': 'no-cache' }))
