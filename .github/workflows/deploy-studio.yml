@@ -31,7 +31,7 @@ jobs:
       working-directory: apps/photo-studio
       check: npm ci --prefix ../.. && npm ci && npm run typecheck && npm test && npm run build
       install: npm ci --prefix ../.. && npm ci
-      deploy: npm run deploy
+      deploy: npm run deploy:ci
       secrets-env: CLOUDFLARE_API_TOKEN
       node-version: '22'
     secrets: # by name: the deploy job holds no other repository secret
