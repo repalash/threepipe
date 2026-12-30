@@ -11,7 +11,7 @@ next: false
 
 *Last changed: 30 December 2026*
 
-These are the terms for threepipe cloud (cloud.threepipe.org and files.threepipe.org) and Light Studio (studio.threepipe.org), run by repalash. By
+These are the terms for threepipe cloud (cloud.threepipe.org and files.threepipe.org) and Light Studio (studio.threepipe.org), run by Palash Bansal. By
 using them you agree to them. The threepipe library is separate: it has its own [open-source license](https://github.com/repalash/threepipe/blob/master/LICENSE).
 
 ## Your work is yours

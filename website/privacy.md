@@ -12,7 +12,7 @@ next: false
 *Last changed: 30 December 2026*
 
 This page is about threepipe.org, threepipe cloud (cloud.threepipe.org and files.threepipe.org) and Light Studio (studio.threepipe.org).
-They are run by repalash. Write to [palash@shaders.app](mailto:palash@shaders.app) with any question about your data.
+They are run by Palash Bansal. Write to [palash@shaders.app](mailto:palash@shaders.app) with any question about your data.
 
 **In short:** you can use the website, the catalog and Light Studio without an account. With one, we store your name, your email and
 the files you save. We show no ads and do not sell your data.
