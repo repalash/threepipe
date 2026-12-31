@@ -1,24 +1,55 @@
+<div align="center">
+
+<a href="https://threepipe.org"><img src="https://files.threepipe.org/a/2f10d5431f00487a/logo.svg" width="72" height="72" alt="threepipe"></a>
+
 # threepipe
 
-Build 3D viewers, configurators and editors for the web, on top of [three.js](https://threejs.org/).
+**The open platform for 3D production on the web**
+
+Light and film your 3D models in the browser, keep them in the cloud, and put them on any website.<br>
+Open source, on top of [three.js](https://threejs.org/).
+
+[Website](https://threepipe.org/) ·
+[Light Studio](https://studio.threepipe.org/) ·
+[Editor](https://threepipe.org/examples/tweakpane-editor/) ·
+[Asset catalog](https://cloud.threepipe.org/catalog) ·
+[Examples](https://threepipe.org/examples/) ·
+[Docs](https://threepipe.org/guide/getting-started.html)
 
 [![npm](https://img.shields.io/npm/v/threepipe.svg)](https://www.npmjs.com/package/threepipe)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-green.svg)](https://github.com/repalash/threepipe/blob/master/LICENSE)
 
-[Website](https://threepipe.org/) ·
-[Get started](https://threepipe.org/guide/getting-started.html) ·
-[Examples](https://threepipe.org/examples/) ·
-[Editor](https://threepipe.org/examples/tweakpane-editor/) ·
-[Asset catalog](https://cloud.threepipe.org/catalog) ·
-[API](https://threepipe.org/docs/)
+<a href="https://threepipe.org/"><img src="https://files.threepipe.org/a/2f10d5431f00487a/scenes.webp" alt="Five scenes made with threepipe: chrome shapes, an olive tree, a courtyard, a red lamp and a copper ball"></a>
 
-[![A courtyard with an olive tree and a stair, lit in real time in the browser](https://files.threepipe.org/a/ead8085b868e4f00/courtyard.webp)](https://threepipe.org/)
+</div>
 
-three.js draws the scene. threepipe adds what an app around it needs: loading and exporting files, rendering effects, controls,
-settings panels, undo, animation and saving. You turn on what you need as plugins. It is written in TypeScript, and every three.js
-object still works.
+## Make: Light Studio
 
-## Quick start
+A photo studio for 3D models. Place lights, choose a camera and a lens, and make photos, turntables and films. Nothing to install.
+
+[![Light Studio: the photo of a watch on the left, and the set with its lights and camera on the right](https://files.threepipe.org/a/2f10d5431f00487a/light-studio.webp)](https://studio.threepipe.org/)
+
+- Up to eight lights with softboxes and other modifiers, in a 3D set you can walk around
+- Real-time view, and path tracing for the final picture
+- Films from a storyboard of camera moves, as MP4 or WebM
+
+[**Open Light Studio**](https://studio.threepipe.org/) (beta)
+
+## Store and share: threepipe cloud
+
+[![The front page of the asset catalog](https://files.threepipe.org/a/2f10d5431f00487a/catalog.webp)](https://cloud.threepipe.org/catalog)
+
+- **[Asset catalog](https://cloud.threepipe.org/catalog).** Models, materials and environments from many sources, each with its license, and a [free API](https://threepipe.org/guide/asset-catalog.html) to load them
+- **[Drive](https://cloud.threepipe.org/drive).** Your files and Light Studio projects, and a link to share them
+- **In your app.** Sign-in, file storage, sharing and a feedback dialog, with [@threepipe/plugin-cloud](https://threepipe.org/package/plugin-cloud.html)
+- **For agents.** An access link from [your account](https://cloud.threepipe.org/account) lets a coding agent upload and share for you
+
+## Build: the framework
+
+three.js draws the scene. threepipe adds what an app around it needs: files, rendering effects, controls, settings panels, undo, animation
+and saving. You turn on what you need as plugins, and use three.js as before.
+
+### Quick start
 
 Start a new project, and pick a template:
 
@@ -48,7 +79,7 @@ The [Getting started guide](https://threepipe.org/guide/getting-started.html) ha
 [Vue](https://threepipe.org/guide/getting-started.html#vue-js) and [Svelte](https://threepipe.org/guide/getting-started.html#svelte),
 and templates to open in StackBlitz.
 
-## Add plugins
+### Add plugins
 
 A plugin adds an effect, a control, a file format or a panel. This one adds ambient occlusion and a panel to change its settings:
 
@@ -78,36 +109,53 @@ await viewer.load('https://files.threepipe.org/a/91c98bcdd5ad51e0/lamp.glb', {
 const glb = await viewer.exportScene()
 ```
 
-## What you get
+### What you get
 
-- **Files in and out.** glTF, GLB, OBJ, FBX, USDZ, STL, PLY, 3DM, KTX2 and [more](https://threepipe.org/guide/features.html#file-formats), HDR
-  and EXR for light, zips and drag and drop. Export GLB with your settings in it.
-- **Realistic light.** Global illumination, reflections, ambient occlusion, bloom and temporal anti-aliasing with
-  [WebGi](https://threepipe.org/package/webgi-plugins.html), and [path tracing](https://threepipe.org/package/plugin-path-tracing.html).
-- **Editing.** Picking, transform controls, undo and redo, and a settings panel made for every plugin, material and object.
-- **Animation.** Keyframes and states for objects, materials, cameras and any setting, on one timeline.
-- **Materials.** [Extend any material](https://threepipe.org/guide/material-extension.html) with your own shader code, from several plugins at once.
-- **Saving.** The viewer, the scene and every plugin [write their settings](https://threepipe.org/guide/serialization.html) to the GLB or to JSON.
-- **Clean-up.** Geometries, materials and textures are disposed when nothing uses them any more.
+- **Files in and out.** glTF, OBJ, FBX, USDZ, STL, PLY, 3DM and [more](https://threepipe.org/guide/features.html#file-formats). Export GLB with your settings in it.
+- **Realistic light.** Global illumination, reflections, bloom and depth of field with [WebGi](https://threepipe.org/package/webgi-plugins.html), and [path tracing](https://threepipe.org/package/plugin-path-tracing.html).
+- **Editing.** Picking, transform controls, undo, and a settings panel for every plugin, material and object.
+- **Animation.** Keyframes for objects, materials, cameras and settings, on one timeline.
+- **Your own shaders.** [Extend any material](https://threepipe.org/guide/material-extension.html), from several plugins at once.
+- **Saving.** The scene and every plugin [write their settings](https://threepipe.org/guide/serialization.html) to the file.
 
 [All features](https://threepipe.org/guide/features.html) · [Core plugins](https://threepipe.org/guide/core-plugins.html) ·
 [Write a plugin](https://threepipe.org/guide/plugin-system.html)
 
-## Tools
+### Editor
 
-| [Editor](https://threepipe.org/examples/tweakpane-editor/) | [Asset catalog](https://cloud.threepipe.org/catalog) |
-|---|---|
-| [![The editor with a red lamp, its scene and its settings](https://files.threepipe.org/a/ead8085b868e4f00/editor.webp)](https://threepipe.org/examples/tweakpane-editor/) | [![The catalog's front page](https://files.threepipe.org/a/ead8085b868e4f00/catalog.webp)](https://cloud.threepipe.org/catalog) |
-| Set up light, materials, cameras and effects in the browser, and export the GLB. | Free models, materials and environments, each with its license, and an [API](https://threepipe.org/guide/asset-catalog.html) to load them. |
+Set up light, materials, cameras and effects without code, and export one GLB. Your viewer loads it with the same settings. The editor is
+a [plugin](https://threepipe.org/package/plugin-tweakpane-editor.html) too, so you can put it in your own app.
 
-The [examples](https://threepipe.org/examples/) show one feature each, with their code to read, change and run.
+[![The editor with a red lamp and its settings](https://files.threepipe.org/a/2f10d5431f00487a/editor.webp)](https://threepipe.org/examples/tweakpane-editor/)
 
-**With a coding agent:** give it [threepipe.org/llms.txt](https://threepipe.org/llms.txt), or start from
+### With a coding agent
+
+Give it [threepipe.org/llms.txt](https://threepipe.org/llms.txt), or start from
 [this prompt](https://threepipe.org/guide/getting-started.html#start-with-an-agent).
+
+## Made with threepipe
+
+<table>
+<tr>
+<td width="33%" valign="top"><a href="https://threepipe.org/notes/miniature-worlds.html"><img src="https://files.threepipe.org/a/2f10d5431f00487a/miniature-worlds.webp" alt="A harbour village on a small square of land"></a><br><a href="https://threepipe.org/notes/miniature-worlds.html"><b>Miniature worlds</b></a><br>Worlds made in code, lit in real time</td>
+<td width="33%" valign="top"><a href="https://threepipe.org/examples/blend-preview/"><img src="https://files.threepipe.org/a/2f10d5431f00487a/blend-preview.webp" alt="A mouse in an armchair next to a fireplace"></a><br><a href="https://threepipe.org/examples/blend-preview/"><b>Blender files</b></a><br>Open a .blend file in the browser</td>
+<td width="33%" valign="top"><a href="https://threepipe.org/examples/splat-load/"><img src="https://files.threepipe.org/a/2f10d5431f00487a/splat-load.webp" alt="A bonsai on a purple cloth, captured as a splat"></a><br><a href="https://threepipe.org/examples/splat-load/"><b>Gaussian splats</b></a><br>Captured objects, next to your models</td>
+</tr>
+<tr>
+<td width="33%" valign="top"><a href="https://threepipe.org/examples/marigold-relight/"><img src="https://files.threepipe.org/a/2f10d5431f00487a/marigold-relight.webp" alt="A living room with a sofa"></a><br><a href="https://threepipe.org/examples/marigold-relight/"><b>Relight a photo</b></a><br>Move new lights through a photo of a room</td>
+<td width="33%" valign="top"><a href="https://threepipe.org/examples/depthoffield-plugin/"><img src="https://files.threepipe.org/a/2f10d5431f00487a/depth-of-field.webp" alt="A figure in an armchair, the room blurred"></a><br><a href="https://threepipe.org/examples/depthoffield-plugin/"><b>Depth of field</b></a><br>Focus like a camera</td>
+<td width="33%" valign="top"><a href="https://threepipe.org/examples/shadertoy-player/"><img src="https://files.threepipe.org/a/2f10d5431f00487a/shadertoy-player.webp" alt="A tunnel in blue and yellow"></a><br><a href="https://threepipe.org/examples/shadertoy-player/"><b>Shaders</b></a><br>Run Shadertoy shaders</td>
+</tr>
+</table>
+
+Every [example](https://threepipe.org/examples/) comes with its code, to read, change and run.
 
 ## Packages
 
-The core is `threepipe`. These add to it:
+The core is `threepipe`. Add what you need:
+
+<details>
+<summary><b>All packages</b>: rendering, interface, files, physics and cloud</summary>
 
 | Package | What it adds |
 |---|---|
@@ -138,11 +186,13 @@ The core is `threepipe`. These add to it:
 | [@threepipe/plugin-cloud](https://threepipe.org/package/plugin-cloud.html) | Feedback dialog, sign-in, file storage and sharing |
 | [@threepipe/plugin-network](https://threepipe.org/package/plugin-network.html) | Uploads to S3 and other storage |
 
+</details>
+
 To make your own, copy [plugins/plugin-template-vite](https://github.com/repalash/threepipe/tree/master/plugins/plugin-template-vite).
 
 ## Good to know
 
-- **three.js.** threepipe comes with its own build of three.js (r168 with [changes](https://github.com/repalash/three.js-modded)). In your
+- **three.js.** threepipe comes with its own build of three.js (r168 with [changes](https://www.npmjs.com/package/three-modded)). In your
   code, import three.js classes from `threepipe`. Builds with newer versions are on npm as `threepipe@three-r187` and others.
 - **Browsers.** Any with WebGL 2. It also runs in Node.js with a polyfill.
 - **Status.** Beta. New features come often; the core API should not change much.
