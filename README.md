@@ -4,15 +4,15 @@
 
 # threepipe
 
-**The open platform for 3D production on the web**
+**The open cloud for 3D**
 
-Light and film your 3D models in the browser, keep them in the cloud, and put them on any website.<br>
+Find, make and share 3D in the browser, and build it into your own sites, apps and games.<br>
 Open source, on top of [three.js](https://threejs.org/).
 
 [Website](https://threepipe.org/) ·
+[Cloud](https://cloud.threepipe.org/catalog) ·
 [Light Studio](https://studio.threepipe.org/) ·
 [Editor](https://threepipe.org/examples/tweakpane-editor/) ·
-[Asset catalog](https://cloud.threepipe.org/catalog) ·
 [Examples](https://threepipe.org/examples/) ·
 [Docs](https://threepipe.org/guide/getting-started.html)
 
@@ -23,7 +23,18 @@ Open source, on top of [three.js](https://threejs.org/).
 
 </div>
 
-## Make: Light Studio
+## threepipe cloud
+
+One place for your 3D: start from free assets, keep your own files next to them, and share them with a link.
+
+[![The front page of the asset catalog](https://files.threepipe.org/a/25c2193c368224d2/catalog.webp)](https://cloud.threepipe.org/catalog)
+
+- **[Asset catalog](https://cloud.threepipe.org/catalog).** Models, materials and environments from many sources, each with its license, and a [free API](https://threepipe.org/guide/asset-catalog.html) to load them
+- **[Drive](https://cloud.threepipe.org/drive).** Your files and Light Studio projects, and a link to share them
+- **In your app.** Sign-in, file storage, sharing and a feedback dialog, with [@threepipe/plugin-cloud](https://threepipe.org/package/plugin-cloud.html)
+- **For agents.** An access link from [your account](https://cloud.threepipe.org/account) lets a coding agent upload and share for you
+
+## Light Studio
 
 A photo studio for 3D models. Place lights, choose a camera and a lens, and make photos, turntables and films. Nothing to install.
 
@@ -35,16 +46,14 @@ A photo studio for 3D models. Place lights, choose a camera and a lens, and make
 
 [**Open Light Studio**](https://studio.threepipe.org/) (beta)
 
-## Store and share: threepipe cloud
+## Editor
 
-[![The front page of the asset catalog](https://files.threepipe.org/a/25c2193c368224d2/catalog.webp)](https://cloud.threepipe.org/catalog)
+Set up light, materials, cameras and effects without code, and export one GLB. Your viewer loads it with the same settings. The editor is
+a [plugin](https://threepipe.org/package/plugin-tweakpane-editor.html) too, so you can put it in your own app.
 
-- **[Asset catalog](https://cloud.threepipe.org/catalog).** Models, materials and environments from many sources, each with its license, and a [free API](https://threepipe.org/guide/asset-catalog.html) to load them
-- **[Drive](https://cloud.threepipe.org/drive).** Your files and Light Studio projects, and a link to share them
-- **In your app.** Sign-in, file storage, sharing and a feedback dialog, with [@threepipe/plugin-cloud](https://threepipe.org/package/plugin-cloud.html)
-- **For agents.** An access link from [your account](https://cloud.threepipe.org/account) lets a coding agent upload and share for you
+[![The editor with a red lamp and its settings](https://files.threepipe.org/a/25c2193c368224d2/editor.webp)](https://threepipe.org/examples/tweakpane-editor/)
 
-## Build: the framework
+## The framework
 
 three.js draws the scene. threepipe adds what an app around it needs: files, rendering effects, controls, settings panels, undo, animation
 and saving. You turn on what you need as plugins, and use three.js as before.
@@ -115,18 +124,12 @@ const glb = await viewer.exportScene()
 - **Realistic light.** Global illumination, reflections, bloom and depth of field with [WebGi](https://threepipe.org/package/webgi-plugins.html), and [path tracing](https://threepipe.org/package/plugin-path-tracing.html).
 - **Editing.** Picking, transform controls, undo, and a settings panel for every plugin, material and object.
 - **Animation.** Keyframes for objects, materials, cameras and settings, on one timeline.
+- **Physics for games.** [Rapier](https://threepipe.org/package/rapier.html) or [cannon-es](https://threepipe.org/package/cannon.html): characters, ragdolls and things that break.
 - **Your own shaders.** [Extend any material](https://threepipe.org/guide/material-extension.html), from several plugins at once.
 - **Saving.** The scene and every plugin [write their settings](https://threepipe.org/guide/serialization.html) to the file.
 
 [All features](https://threepipe.org/guide/features.html) · [Core plugins](https://threepipe.org/guide/core-plugins.html) ·
 [Write a plugin](https://threepipe.org/guide/plugin-system.html)
-
-### Editor
-
-Set up light, materials, cameras and effects without code, and export one GLB. Your viewer loads it with the same settings. The editor is
-a [plugin](https://threepipe.org/package/plugin-tweakpane-editor.html) too, so you can put it in your own app.
-
-[![The editor with a red lamp and its settings](https://files.threepipe.org/a/25c2193c368224d2/editor.webp)](https://threepipe.org/examples/tweakpane-editor/)
 
 ### With a coding agent
 
