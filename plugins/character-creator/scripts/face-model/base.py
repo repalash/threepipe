@@ -59,9 +59,10 @@ near=lambda c,r0,r1:1-smooth(np.linalg.norm(X0-c,axis=1),r0,r1)
 lids_=np.max([near(e,.019,.030) for e in eyesP],0)
 # the lids stay as they are: those of each side meet when they close
 D=H-X0; Ds=both(D,X0); Ds=Ds+lids_[:,None]*(D-Ds)
-# large and soft differences are the shape of the man, which the numbers have: only folds stay. Eyes, lips, nostrils and ears are taken as they are
-keep=np.max([near(e,.021,.034) for e in eyesP]+[soften(np.clip(lab('upper_lip','lower_lip','mouth_sock','ears'),0,1),30)*1.6],0).clip(0,1); low=soften(Ds,700); layer=Ds-(1-keep)[:,None]*low*.8
-mm=lambda a:(np.linalg.norm(a,axis=1).mean()*1e3).round(2); print('his head against GNM mm',mm(D),'mean of both sides',mm(Ds),'folds only',mm(layer))
+# the surface is GNM's own, smooth, so that nobody wears the folds, eye bags and lips of the detailed head. Only the lids are from
+# there, as they lie on the eyeball and close. What its ages move is kept as ages, below
+lid_=np.max([near(e,.0135,.0215) for e in eyesP],0); layer=Ds*soften(lid_,6)[:,None]
+mm=lambda a:(np.linalg.norm(a,axis=1).mean()*1e3).round(2); print('his head against GNM mm',mm(D),'mean of both sides',mm(Ds),'lids only',mm(layer))
 B24=X0+layer; body=1-smooth(X0[:,1],-.185,-.125); B24=B24+body[:,None]*(H-B24)
 # the linings of the lids go on behind the eyeball, from the edge of the lid on
 lin=(M@np.clip(rows-1,0,1).astype(float)).clip(0,1); near_=np.min([np.linalg.norm(F-e,axis=1) for e in eyesP],0)
@@ -103,9 +104,22 @@ def shut(V,rest_,eyes):
     for e in eyes:
         v=V-np.array(e); l=np.linalg.norm(v,axis=1); m=(v[:,2]>.003)&(l<.0165)&(lin<.02)&(np.abs(sf_)>.05); V[m]=np.array(e)+v[m]/l[m,None]*np.maximum(l[m],.0116+.0005+.0013*smooth(v[m,2]/l[m],.75,.95))[:,None]
     return V
+Lq=sp.diags(1/np.asarray(A.sum(1)).ravel())@A-sp.eye(nf)
+def unfold(V,rest_,eyes):
+    """a closed lid is a smooth skin over the eyeball: its fold goes when it closes. The edges stay where they meet"""
+    D_=V-rest_; far_=smooth(np.min([np.linalg.norm(rest_-np.array(e),axis=1) for e in eyes],0),.0135,.018); V=rest_+D_+far_[:,None]*(soften(D_,60)-D_)
+    for e in eyes:
+        e=np.array(e); r_=np.linalg.norm(rest_-e,axis=1); I=np.flatnonzero((r_<.026)&(rest_[:,2]>e[2]-.004)&(lin<.02)); held=edge_[I]|(M@rows>0)[I]&(lab('eye_sockets')[I]>.05); moves_=np.linalg.norm(V[I]-rest_[I],axis=1)
+        # how much a point is where it was: not at all on the lid that moved, all of it where nothing moves
+        stay=np.where(held,30.,.0015+3*smooth(r_[I],.0165,.0245)**2); full_=np.zeros(nf); inside=np.zeros(nf,bool); inside[I]=True; rows_=np.flatnonzero(inside&(np.asarray(abs(Lq)@(~inside).astype(float)).ravel()<1e-9)); J=Lq[rows_]; Jf,Jk=J[:,I],J
+        smooth_to=(J@rest_)*smooth(r_[rows_],.0165,.0245)[:,None]; push=np.zeros(len(I)); aim=V[I].copy(); X=V[I].copy()
+        for it in range(6):
+            K=(Jf.T@Jf+sp.diags(stay*1e-2+push)).tocsc(); X=splu(K).solve(Jf.T@smooth_to+(stay*1e-2)[:,None]*V[I]+push[:,None]*aim); v=X-e; l=np.linalg.norm(v,axis=1); least=.0116+.0009+.0011*smooth(v[:,2]/l,.72,.95); under_=(l<least)&(v[:,2]>.002)&~held; push=np.where(under_,1.,push*(l<least+.0002)); aim=e+v/l[:,None]*least[:,None]
+        V[I]=X
+    return V
 for a in (24,58,90):
     at_=B24+(ages[a] if a>24 else 0)
-    for b in ('blink','blinkHalf'): to=at_+moved(f'morph_{b}{a}'); morph[f'{b}{a}']=behind(shut(to,at_,old['eyes'][str(a)]) if b=='blink' else to,old['eyes'][str(a)])-at_
+    for b in ('blink','blinkHalf'): to=at_+moved(f'morph_{b}{a}'); morph[f'{b}{a}']=behind(unfold(shut(to,at_,old['eyes'][str(a)]),at_,old['eyes'][str(a)]) if b=='blink' else to,old['eyes'][str(a)])-at_
 # expressions: those of GNM, on its own points. The lips stay together: the least bent change that takes back what opens
 fe,le,ce=mlp('expression'); NAMES='SURPRISE DISGUST SUCK COMPRESS_FACE STRETCH_FACE HAPPY SQUINT PLATYSMA BLOW FUNNELER SMILE_WIDE CORNERS_DOWN PUCKER WINK_LEFT WINK_RIGHT MOUTH_LEFT MOUTH_RIGHT LIPS_ROLL_IN SNARL TONGUE_CENTER'.split()
 Ac=cc.neighbours(Q,n); Lc=sp.diags(1/np.asarray(Ac.sum(1)).ravel())@Ac-sp.eye(n); up_,lo_=[np.flatnonzero(grp(x_)[SK]&(C[:,2]>.085)) for x_ in ('upper_lip','lower_lip')]; dd,ii=cKDTree(C[lo_]).query(C[up_]); k_=dd<.0016; pa,pb=up_[k_],lo_[ii[k_]]; print('pairs of the lips',len(pa),'of',len(up_)); PR=sp.csr_matrix((np.r_[np.ones(len(pa)),-np.ones(len(pa))],(np.tile(np.arange(len(pa)),2),np.r_[pa,pb])),(len(pa),n)); far=sp.diags(smooth(np.linalg.norm(C-mouth,axis=1),.018,.05)*.3+3e-4)

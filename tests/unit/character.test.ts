@@ -58,6 +58,19 @@ describe('CharacterRig expressions', () => {
         expect(rig.setExpression({blink: 0})).toBe(false)
     })
 
+    it('takes the character at rest when another description comes while it smiles', () => {
+        const {root, head, info} = person(), old = C.CharacterRig.Of(root as any)
+        old.setExpression({smile: 0.5})
+        expect(round(head.morphTargetInfluences!)).toEqual([0.5, 0.1, 0])
+        root.userData.character = {...info}
+        const rig = C.CharacterRig.Of(root as any)
+        expect(rig).not.toBe(old)
+        rig.setExpression({smile: 0.5})
+        expect(round(head.morphTargetInfluences!)).toEqual([0.5, 0.1, 0])
+        rig.setExpression({smile: 0})
+        expect(round(head.morphTargetInfluences!)).toEqual([0, 0.1, 0])
+    })
+
     it('moves joints', () => {
         const {rig, jaw} = person()
         rig.setExpression({open: 0.5})

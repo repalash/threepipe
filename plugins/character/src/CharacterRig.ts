@@ -65,7 +65,11 @@ export class CharacterRig {
     /** The one of an object: made at the first call, and again when it has another {@link CharacterInfo} */
     static Of(root: Object3D, info: CharacterInfo = root.userData.character): CharacterRig {
         let rig = CharacterRig._all.get(root)
-        if (rig?.info !== info) CharacterRig._all.set(root, rig = new CharacterRig(root, info))
+        if (rig?.info !== info) {
+            // the new one takes the character as it is for the one at rest
+            rig?._relax()
+            CharacterRig._all.set(root, rig = new CharacterRig(root, info))
+        }
         return rig!
     }
 
@@ -126,10 +130,14 @@ export class CharacterRig {
         this._pose()
     }
 
+    /** Takes back what it shows. At rest there is nothing to take back, and the shape of now is the one at rest */
+    private _relax() {
+        if (this._strength.some(s => s) || [this._headLook, ...this._look].flat().some(a => a) || Math.abs(this._turn.w) < 1) this.rest()
+    }
+
     /** Finds the nodes of the character again, after its parts or {@link info} changed. What it shows now stays */
     refresh() {
-        // at rest there is nothing to take back, and its shape of now is the new one
-        if (this._strength.some(s => s) || [this._headLook, ...this._look].flat().some(a => a) || Math.abs(this._turn.w) < 1) this.rest()
+        this._relax()
         this.bind()
         this._express()
         this._pose()

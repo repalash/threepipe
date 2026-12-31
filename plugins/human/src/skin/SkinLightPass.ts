@@ -81,6 +81,8 @@ interface Bounce {
     proxy: Mesh
     places: WebGLRenderTarget
     surfaces: WebGLRenderTarget
+    /** Where the skin is in the colour map */
+    coords: WebGLRenderTarget
     light: [WebGLRenderTarget, WebGLRenderTarget]
     /** Frames that are in it */
     frame: number
@@ -156,8 +158,8 @@ export class SkinLightPass implements IPipelinePass<'skinLight'> {
         this._bounceMaterial = new ShaderMaterial({
             defines: {['SKIN_PICKS']: PICK_GRID * PICK_GRID, ['SKIN_GRID']: PICK_GRID},
             uniforms: {
-                places: {value: null}, surfaces: {value: null}, before: {value: null}, light: {value: null}, colorMap: {value: null}, hasMap: {value: false},
-                color: {value: new Color()}, skinUvTransform: {value: new Vector4()}, mapTransform: {value: new Matrix3()}, frame: {value: 0},
+                places: {value: null}, surfaces: {value: null}, before: {value: null}, light: {value: null}, colorMap: {value: null}, coords: {value: null}, hasMap: {value: false},
+                color: {value: new Color()}, mapTransform: {value: new Matrix3()}, frame: {value: 0},
             },
             vertexShader: 'void main() { gl_Position = vec4(position.xy, 0., 1.); }',
             fragmentShader: bounceFrag,
@@ -302,34 +304,35 @@ export class SkinLightPass implements IPipelinePass<'skinLight'> {
     private _drawBounce(renderer: IWebGLRenderer, map: SkinMap, camera: ICamera): Bounce {
         const {mesh, uvName} = map
         let b = this._bounces.get(mesh)
-        if (b && (b.proxy.geometry !== mesh.geometry || b.material.defines.SKIN_UV !== uvName)) {
+        const material = map.material as PhysicalMaterial, channel = 'uv' + (material.map?.channel || ''), colorUv = mesh.geometry.attributes[channel] ? channel : uvName
+        if (b && (b.proxy.geometry !== mesh.geometry || b.material.defines.SKIN_UV !== uvName || b.material.defines.COLOR_UV !== colorUv)) {
             this._removeBounce(mesh)
             b = undefined
         }
         if (!b) {
             const float = this._manager.webglRenderer.extensions.has('EXT_color_buffer_float') ? FloatType : undefined
-            const material = new ShaderMaterial({
-                name: 'skinPlaces', defines: {['SKIN_UV']: uvName}, uniforms: {skinUvTransform: {value: new Vector4()}, surface: {value: false}},
-                vertexShader: skinUvAttribute(uvName) + placesVert, fragmentShader: placesFrag,
+            const places = new ShaderMaterial({
+                name: 'skinPlaces', defines: {['SKIN_UV']: uvName, ['COLOR_UV']: colorUv}, uniforms: {skinUvTransform: {value: new Vector4()}, kind: {value: 0}},
+                vertexShader: skinUvAttribute(uvName) + (colorUv === uvName ? '' : skinUvAttribute(colorUv)) + placesVert, fragmentShader: placesFrag,
                 side: DoubleSide, blending: NoBlending, depthTest: false, depthWrite: false, toneMapped: false,
             })
             const make = (name: string, type?: typeof FloatType) => this._createTarget(BOUNCE_SIZE, BOUNCE_SIZE, name, type)
             this._bounces.set(mesh, b = {
-                material, proxy: makeMeshProxy(mesh, material), places: make('skinPlaces', float), surfaces: make('skinSurfaces', float),
+                material: places, proxy: makeMeshProxy(mesh, places), places: make('skinPlaces', float), surfaces: make('skinSurfaces', float), coords: make('skinCoords', float),
                 light: [make('skinBounce'), make('skinBounce')], frame: 0, pose: [],
             })
         }
         const uv = [...map.layout.scale, ...map.layout.offset] as const
-        const {position, normal, [uvName]: uvs} = mesh.geometry.attributes as any
-        const pose = [...[position, normal, uvs, mesh.geometry.index].flatMap(attributeState), ...uv, ...mesh.matrixWorld.elements, ...mesh.morphTargetInfluences ?? [],
+        const {position, normal, [uvName]: uvs, [colorUv]: colorUvs} = mesh.geometry.attributes as any
+        const pose = [...[position, normal, uvs, colorUvs, mesh.geometry.index].flatMap(attributeState), ...uv, ...mesh.matrixWorld.elements, ...mesh.morphTargetInfluences ?? [],
             ...((mesh as SkinnedMesh).skeleton?.bones ?? []).flatMap(o => o.matrixWorld.elements)]
         if (pose.length !== b.pose.length || pose.some((v, i) => v !== b.pose[i])) {
             b.pose = pose
             syncMeshProxy(b.proxy, mesh, camera.layers.mask)
             b.material.uniforms.skinUvTransform.value.set(...uv)
             this._positionScene.children.push(b.proxy)
-            for (const target of [b.places, b.surfaces]) {
-                b.material.uniforms.surface.value = target === b.surfaces
+            for (const [kind, target] of [b.places, b.surfaces, b.coords].entries()) {
+                b.material.uniforms.kind.value = kind
                 b.material.uniformsNeedUpdate = true
                 renderer.setRenderTarget(target)
                 renderer.clear(true, false, false)
@@ -337,11 +340,12 @@ export class SkinLightPass implements IPipelinePass<'skinLight'> {
             }
             this._positionScene.children.length = 0
         }
-        const u = this._bounceMaterial.uniforms, [from, to] = b.light, material = map.material as PhysicalMaterial
+        const u = this._bounceMaterial.uniforms, [from, to] = b.light
         u.places.value = b.places.texture
         u.surfaces.value = b.surfaces.texture
         u.before.value = from.texture
         u.light.value = map.blurred.texture
+        u.coords.value = b.coords.texture
         u.colorMap.value = material.map
         u.hasMap.value = !!material.map
         if (material.map) {
@@ -349,7 +353,6 @@ export class SkinLightPass implements IPipelinePass<'skinLight'> {
             u.mapTransform.value.copy(material.map.matrix)
         }
         u.color.value.copy(material.color)
-        u.skinUvTransform.value.set(...uv)
         u.frame.value = b.frame++
         this._quad.material = this._bounceMaterial
         renderer.setRenderTarget(to)
@@ -363,7 +366,7 @@ export class SkinLightPass implements IPipelinePass<'skinLight'> {
         const b = this._bounces.get(mesh)
         if (!b) return
         this._bounces.delete(mesh)
-        for (const t of [b.places, b.surfaces, ...b.light]) this._manager.disposeTarget(t as any)
+        for (const t of [b.places, b.surfaces, b.coords, ...b.light]) this._manager.disposeTarget(t as any)
         b.material.dispose()
     }
 

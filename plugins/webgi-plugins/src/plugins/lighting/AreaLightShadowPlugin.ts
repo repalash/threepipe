@@ -474,7 +474,7 @@ export class AreaLightShadowPlugin extends PipelinePassPlugin<AreaShadowPass, 'a
         for (const l of lights) state.push(l, l.width, l.height, l.userData.areaShadow, ...l.matrixWorld.elements)
         for (const mesh of casters) state.push(...casterState(mesh))
         for (const mesh of keepers) state.push(mesh, mesh.geometry, mesh.userData.__areaShadowVersion, ...mesh.matrixWorld.elements)
-        for (const mesh of surfaces) if (!mesh.castShadow) state.push(...casterState(mesh))
+        for (const mesh of surfaces) if (!casters.includes(mesh)) state.push(...casterState(mesh))
         for (const mesh of surfaces) state.push(...Object.values(this._layoutOf(mesh)!).flat())
         const made = this._prepare(total)
         const whole = made || state.length !== this._state.length || state.some((v, i) => v !== this._state[i])

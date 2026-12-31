@@ -1,4 +1,4 @@
-"""fitref.py <out.npz> <image> [more images of the same person]: the numbers of GNM Head for a picture, with Google's fitter"""
+"""fitref.py <out.npz> <image or folder of images of one person>: the numbers of GNM Head for them, with Google's fitter. LIKELY: how much a likely head and a calm face count, like '.02,1 .05,5', several to compare"""
 import sys, time, numpy as np, jax
 from gnm.prediction import gnm_loader
 from gnm.prediction.fitter import collection as collection_module
@@ -34,20 +34,27 @@ gm = gmr.GMRModel.from_remote(version=V, variant=H, preset=catalog.GMRModelPrese
 gnp = gnm_loader.load_gnm_from_remote(gnm_numpy.GNM, version=V, variant=H); gj = gnm_jax.GNM.from_gnm(gnp); say('head')
 det = iterative_detector.IterativeDetector(model=lm)
 # a folder: several pictures of one person, with one shape for all of them
-def work(path, name, scene, preset):
+def work(path, name, scene, preset_):
     s = sdl.load_sample(path); assert s.scenario == scene, s.scenario
     b = collection_builder.CollectionBuilder.from_scenario(scene, gnm_np=gnp, image_processor=s.image_processor)
-    f = first_order_fitter.FirstOrderFitter(stages=preset, forward_fn=lambda parameters, collection: forward.landmark_fitting_forward(gnm_jnp=gj, parameters=parameters, collection=collection), losses=face_losses.build_face_loss(gnm_np=gnp), verbose=False)
-    pipe = pipeline_module.ProcessorPipeline(processors=(b.processors[0], box_processor.IndependentImageBoxProcessor(detector=det), landmarks_processor.DenseLandmarksProcessor(model=lm, refinement_steps=0), *b.processors[1:], landmark_weights.OutOfFrameWeightsProcessor(), intrinsics.IntrinsicsFromImageSizeProcessor(), gmr_processor.GMRProcessor(model=gm, gnm_np=gnp), pnp_initializer.GNMPnPInitializer(gnm_np=gnp), f))
-    obs, par = pipe.process(collection_module.Collection(), parameters_module.FittingParameters()); say('fitted', path)
-    data = {}
-    for n, tree in (('p', par), ('o', obs)):
-        for q, leaf in jax.tree_util.tree_flatten_with_path(tree)[0]:
-            a = np.asarray(leaf)
-            if a.dtype != object and a.size < 3e6: data[n + ''.join(str(x) for x in q)] = a
-    np.savez(name, **data)
-    for a, x in data.items(): print('   ', a[:110], x.shape)
-import os
+    fitter_ = lambda preset_: first_order_fitter.FirstOrderFitter(stages=preset_, forward_fn=lambda parameters, collection: forward.landmark_fitting_forward(gnm_jnp=gj, parameters=parameters, collection=collection), losses=face_losses.build_face_loss(gnm_np=gnp), verbose=False)
+    pipe = pipeline_module.ProcessorPipeline(processors=(b.processors[0], box_processor.IndependentImageBoxProcessor(detector=det), landmarks_processor.DenseLandmarksProcessor(model=lm, refinement_steps=0), *b.processors[1:], landmark_weights.OutOfFrameWeightsProcessor(), intrinsics.IntrinsicsFromImageSizeProcessor(), gmr_processor.GMRProcessor(model=gm, gnm_np=gnp), pnp_initializer.GNMPnPInitializer(gnm_np=gnp)))
+    kept = name.replace('.npz', '.found')
+    if os.path.exists(kept): obs, par = pickle.load(open(kept, 'rb'))
+    else: obs, par = pipe.process(collection_module.Collection(), parameters_module.FittingParameters()); pickle.dump((obs, par), open(kept, 'wb'))
+    say('found in the pictures')
+    # how much a likely head and a calm face count. Google's own, 0.001 and 0.05, give numbers of 12 sigma for five pictures, and hide
+    # the shape of the lips in the expression
+    for w, calm in LIKELY:
+        o_, p_ = fitter_(tuple(dataclasses.replace(x, overrides={**x.overrides, 'identity_prior.weight': w, 'expression_prior.weight': calm}) for x in preset_)).process(obs, par); say('fitted', path, 'likely', w, 'calm', calm)
+        data = {}
+        for n, tree in (('p', p_), ('o', o_)):
+            for q, leaf in jax.tree_util.tree_flatten_with_path(tree)[0]:
+                a = np.asarray(leaf)
+                if a.dtype != object and a.size < 3e6: data[n + ''.join(str(x) for x in q)] = a
+        np.savez(name if len(LIKELY) == 1 else name.replace('.npz', f'_{w}_{calm}.npz'), **data)
+import os, dataclasses, pickle
+LIKELY = [tuple(float(y) for y in x.split(',')) for x in os.environ.get('LIKELY', '.02,1').split()]
 S_ = scenario.Scenario
 for k, path in enumerate(paths):
     many = os.path.isdir(path)

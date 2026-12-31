@@ -135,6 +135,8 @@ export class AdaptiveResolutionPlugin extends AViewerPluginSync<AdaptiveResoluti
             this._changed = false
             return this._use(false)
         }
+        // the next one of several renders in a frame (viewer.rendersPerFrame): what moved is still what moved
+        if (before && since === 0) return
         // the renderer begins to count again with each change
         this._changed = this._viewer!.renderManager.frameCount === 0
         if (this._changed) {

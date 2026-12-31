@@ -12,4 +12,4 @@ python3 skinuv.py seen.png nia-0-mesh.npz:nia/1.png nia-2-mesh.npz:nia/3.png # w
 python3 delight.py skin.jpg             # without the light, filled where nothing is seen: `skin.picture` of a recipe
 ```
 
-A fit to one picture is right from its own side only: two pictures of the same person gave shapes 5.5 mm apart. Use several. What is not good yet is in [the queue](../../../human/plans/character-studio-queue.md).
+A fit to one picture is right from its own side only: two pictures of the same person gave shapes 5.5 mm apart. Use several. Google's own weights let the numbers go to 12 sigma for five pictures, with creases, and hide the lips in the expression: `LIKELY` holds both back, for pictures of a calm face. What is not good yet is in [the queue](../../../human/plans/character-studio-queue.md).

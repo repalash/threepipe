@@ -25,6 +25,8 @@ python3 lay.py        # lays GNM's coarse mesh on the detailed head, so that its
 OLD=$FACE_WORK/model python3 base.py            # writes $FACE_WORK/base
 OLD=$FACE_WORK/model python3 baseskin.py places # where each texel is on the detailed head
 for age in 24 58 90; do OLD=$FACE_WORK/model python3 baseskin.py $age; done
+python3 mouth.py      # teeth, gums and tongue
+OLD=$FACE_WORK/model python3 allmodes.py        # all 170 numbers of GNM for a head, in place of the first 100
 # the same maps at half the size, for phones
 for age in 24 58 90; do python3 halfskin.py $FACE_WORK/base/skin$age $FACE_WORK/base/skin$age/half; done
 ```
@@ -47,12 +49,14 @@ The base has flaws that belong to one portrait, and all faces would get them. Th
 
 ## The mesh of GNM as the base
 
-`base.py` carries everything over, and leaves the flaws of one portrait behind:
+The surface of a young face is GNM's own, smooth, moved by the numbers of the person. Nothing of the man is on others but his
+lids, as they fit the eyeball and close, and what 58 and 90 years change. So `Face` with the numbers of a fit is the head of that fit
+(0.05 mm, without the lids). Before, 1 to 2 mm of his folds, eye bags and lips were on everyone. `base.py` carries the rest over:
 
-- What the man's numbers do not say (folds) is the mean of both sides of his face. The lids and all wrinkles of age stay as uneven as they are.
+- His lids and all wrinkles of age stay as uneven as they are.
 - Where lips and lids touch, the nearest point can be on the wrong one. `sides()` in `surface.py` tells them apart by the way along the skin.
 - Linings, the corners of the mouth, and places whose neighbours move apart follow the skin around them (a harmonic fill).
-- Expressions are GNM's own, with the lips kept together by the least bent change. Lids close until their edges meet, over the cornea.
+- Expressions are GNM's own, with the lips kept together by the least bent change. Lids close until their edges meet, over the cornea, and the skin of a closed lid is the smoothest one between them and the brow: its fold unfolds.
 - The numbers of a person move the coarse mesh; each fine point is a fixed mix of 16 coarse ones. So any shape stays smooth.
 
 `LOOK=<folder>` writes the shapes for a look in clay. Look at closed eyes, a smile, and 90 years, close up.
@@ -61,6 +65,7 @@ The base has flaws that belong to one portrait, and all faces would get them. Th
 
 1. `fit.py` finds the numbers of the man that the mesh shows. What is left after that (0.7 mm: folds, lids, lips) is detail
    that all faces keep.
+   In the mesh of GNM as the base nobody keeps it.
 2. A person is that mesh, moved by the difference between their numbers and his. Each vertex goes with the 16
    nearest points of the coarse head, by a bell as wide as the space between them, so the movement is smooth by itself. Never
    smooth it with the plain average of the neighbours in the mesh: these are not evenly spread, and that leaves scratches.
