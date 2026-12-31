@@ -15,6 +15,8 @@ export * from './three/widgets/index'
 
 // testing
 export {_testStart, _testFinish} from './testing/testing'
+export * from './testing/visual-validation'
+export {captureVisualFrame} from './testing/captureVisualFrame'
 
 // deprecated
 export {autoCenterObject3D, autoScaleObject3D} from './three/utils/object-transform'

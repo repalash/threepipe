@@ -8,6 +8,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- [Visual validation](https://threepipe.org/examples/#visual-validation/) compares fixed views of a scene. `captureVisualFrame`, `compareVisualFrames` and `compareVisualViews` report silhouette, colour, depth, normal and material ID differences with heatmaps and changed regions. [Guide](https://threepipe.org/guide/render-pipeline.html#visual-validation)
 - [Examples](https://threepipe.org/examples/): browse by category, bookmark scenes and edit the studio lamp and coupe examples in the playground
 - The getting started guide and SSGI documentation have interactive previews. The guide, API reference and Cloud catalog use more compact navigation.
 - [threepipe homepage](https://threepipe.org/): explore eight models, compare lighting with a draggable split, measure frame rates with and without WebGI, compose photos and open the asset catalog or Cloud Drive

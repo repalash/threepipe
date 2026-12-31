@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Visual Validation</title>
+    <link rel="help" type="text/plain" href="../llms.txt" title="For agents: about threepipe, the source of this example and how to use it">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <script type="importmap">{"imports":{"threepipe":"../../dist/index.mjs"}}</script>
+    <script type="module" src="../examples-utils/global-loading.mjs"></script>
+    <script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./script.js"></script>
+    <style id="example-style">
+        * {box-sizing:border-box}
+        body {margin:0; color:#ecf1f5; background:#101419; font:14px system-ui; color-scheme:dark}
+        main {max-width:1160px; margin:auto; padding:clamp(14px,4vw,42px)}
+        #stage {position:fixed; left:-400px; top:0; width:320px; height:240px}
+        #mcanvas {width:100%; height:100%}
+        h1 {font-size:26px; letter-spacing:-.8px; margin:0 auto 0 0; font-weight:600}
+        header, nav, footer {display:flex; align-items:center; flex-wrap:wrap; gap:8px}
+        nav {margin:24px 0 14px}
+        button {cursor:pointer; padding:9px 14px; font:inherit; color:inherit; border:1px solid #39414c; border-radius:8px; background:#1d232c}
+        button:hover {border-color:#aec0d8}
+        button:disabled {opacity:.6; cursor:wait}
+        button[aria-pressed=true] {background:#c9f8e9; border-color:transparent; color:#113129}
+        #status {font-weight:600; margin:0 0 16px}
+        #status[data-pass=true] {color:#72e5c0}
+        #status[data-pass=false] {color:#ffb490}
+        #report {display:block; width:100%; border-radius:12px}
+        footer {margin-top:16px; gap:12px; color:#b9c2cf; font-size:13px}
+        footer i {display:inline-block; width:9px; height:9px; border-radius:3px; margin-right:5px}
+        #scroll {overflow:auto}
+        @media(max-width:760px){h1 {width:100%; margin-bottom:8px} #report {min-width:835px}}
+    </style>
+</head>
+<body>
+<noscript>This threepipe example needs JavaScript. Its source and instructions for agents: <a href="../llms.txt">llms.txt</a></noscript>
+<div id="stage"><canvas id="mcanvas"></canvas></div>
+<main>
+    <header><h1>Visual validation</h1><button id="png" disabled>Save sheet</button><button id="json" disabled>Save JSON</button></header>
+    <nav aria-label="Candidate change">
+        <button data-mode="rear" disabled>Missing rear switch</button>
+        <button data-mode="lens" disabled>Shifted lens</button>
+        <button data-mode="shutter" disabled>Raised shutter</button>
+        <button data-mode="id" disabled>Material ID only</button>
+        <button data-mode="same" disabled>Identical</button>
+    </nav>
+    <p id="status" role="status">Rendering four fixed views…</p>
+    <div id="scroll"><canvas id="report" aria-label="Four views with reference, candidate, heatmap, detail crops and per-view metrics"></canvas></div>
+    <footer>
+        <span><i style="background:#ff3780"></i>Missing</span><span><i style="background:#24d8ff"></i>Added</span>
+        <span><i style="background:#ffc037"></i>Colour</span><span><i style="background:#9c63ff"></i>Geometry or ID only</span>
+        <span>Detail shows the largest connected change.</span>
+    </footer>
+</main>
+</body>
+</html>
