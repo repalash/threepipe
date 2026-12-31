@@ -4,7 +4,7 @@ set -euo pipefail
 # packages other packages' docs need (not the core), so a fresh checkout (Cloudflare Pages runs only this script) has no
 # dist. Core and plugins come from the turbo cache when already built (GitHub Pages restores it).
 npm run build:all
-# the generators package: examples load its modules and grammar files (examples/grammar-explorer)
+# the generators package: examples load its modules and grammar files (examples/shape-grammar)
 npm run build:generators
 npm run docs-all
 rm -rf _site

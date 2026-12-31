@@ -20,6 +20,8 @@ export class Place {
     private _air: HemisphereLight2
     private _sky: DirectionalLight2
     private _to = new Vector3(0, 1, 0)
+    private _reach = 58
+    private _sampled = true
     private _fog = new FogExp2(AIR, 0.009)
     /** where the light comes from (degrees round), and how high it stands */
     bearing = 0
@@ -60,10 +62,12 @@ export class Place {
 
     /** the sun and its shadows for a thing so many metres large */
     light(side = 1, large = 26) {
-        const a = this.bearing * Math.PI / 180, e = this.height * Math.PI / 180, r = 58 * Math.cos(e), {sun} = this
+        const a = this.bearing * Math.PI / 180, e = this.height * Math.PI / 180, reach = this._reach = Math.max(58, large * 1.2), r = reach * Math.cos(e), {sun} = this
         // (at noon of the story: from the right, over one's shoulder)
         const turned = a + 0.72
-        sun.position.set(r * Math.sin(turned) * side, 58 * Math.sin(e), r * Math.cos(turned) * side)
+        sun.shadowFar = reach * 2.6
+        this._sky.shadowFar = reach * 2.8
+        sun.position.set(r * Math.sin(turned) * side, reach * Math.sin(e), r * Math.cos(turned) * side)
         sun.lookAt(0, 0, 0)
         this._to.copy(sun.position).normalize()
         sun.shadowFrustum = large
@@ -78,10 +82,13 @@ export class Place {
     private _refine(k: number) {
         const {sun, _sky: sky, _air: air, _to: to} = this, rest = k > 0 && k < REST
         if (k >= REST) return
+        // (while only the view moves, the shadows stay as they are)
+        if (!k && !this._sampled) return
+        this._sampled = rest
         air.intensity = rest ? 0.95 : 1.7
         sky.intensity = rest ? 1.5 : 0
         const r = rest ? 0.017 * Math.sqrt(halton(k, 2)) : 0, f = halton(k, 3) * 6.2832, side = new Vector3(0, 1, 0).cross(to).normalize(), up = to.clone().cross(side)
-        sun.position.copy(to).addScaledVector(side, Math.cos(f) * r).addScaledVector(up, Math.sin(f) * r).multiplyScalar(58)
+        sun.position.copy(to).addScaledVector(side, Math.cos(f) * r).addScaledVector(up, Math.sin(f) * r).multiplyScalar(this._reach)
         sun.lookAt(0, 0, 0)
         if (rest) {
             // as much from each part of it as that part lights a floor; warmer near the sun
@@ -89,22 +96,22 @@ export class Place {
             sky.position.set(Math.cos(g) * out, high, Math.sin(g) * out)
             const near = Math.max(0, sky.position.dot(to))
             sky.color.set('#9fc3ff').lerp(new Color('#ffe2bd'), near * near * 0.9)
-            sky.position.multiplyScalar(70)
+            sky.position.multiplyScalar(this._reach * 1.2)
             sky.lookAt(0, 0, 0)
         }
         this._viewer.renderManager.resetShadows()
     }
 
     /** the meadow stands high round a plot, which is mown */
-    plot(width: number, depth: number) {
-        const key = width + ' ' + depth
+    plot(width: number, depth: number, others: readonly {at: Vector3, params: Record<string, number>}[] = []) {
+        const key = width + ' ' + depth + ' ' + others.length
         if (key === this._plot) return
         this._plot = key
         const {mesh, at, sizes} = this._grass
         let n = 0
         at.forEach((p, i) => {
             const out = Math.hypot(Math.max(0, Math.abs(p.x) - width / 2), Math.max(0, Math.abs(p.z) - depth / 2))
-            if (out < 0.16) return
+            if (out < 0.16 || others.some(o => Math.abs(p.x - o.at.x) < o.params.width / 2 && Math.abs(p.z - o.at.z) < o.params.depth / 2)) return
             // it grows best along the edge, where nobody walks or mows
             mesh.setMatrixAt(n, place.makeRotationY(i).scale(size.setScalar(sizes[i] * (out < 0.6 ? 1.3 : 1))).setPosition(p))
             mesh.instanceColor!.setXYZ(n++, ...this._grass.colors[i])

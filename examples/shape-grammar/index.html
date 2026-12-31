@@ -34,6 +34,7 @@
         #top { position: fixed; left: 50%; top: calc(var(--edge) + env(safe-area-inset-top)); transform: translateX(-50%); display: flex; gap: 8px; } #things, #tools { display: flex; padding: 4px; background: var(--paper); border-radius: 14px; box-shadow: var(--shadow); }
         #things button { position: relative; min-width: 92px; height: 36px; padding: 0 14px 9px; border-radius: 10px; font-size: 13px; font-weight: 560; color: var(--muted); } #things button::after { content: ''; position: absolute; bottom: 5px; width: 6px; height: 6px; border-radius: 6px; background: #a3abc2; transition: width .18s ease, background .18s ease; } #things button[aria-pressed=true] { color: var(--pine); font-weight: 720; } #things button[aria-pressed=true]::after { width: 14px; background: var(--pine); }
         #tools button { width: 36px; height: 36px; border-radius: 10px; } #tools button:hover:not(:disabled) { background: #2b3a6714; }
+        #tools [aria-pressed=true] { background: var(--pine); color: #fff; }
         /* the deck */
         #deck { position: fixed; left: 50%; bottom: calc(var(--edge) + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(640px, calc(100vw - 2 * var(--edge))); padding: 15px 18px 12px; border-radius: 20px; border: 1px solid #f7fff027; background: #18213df5; color: var(--paper); box-shadow: var(--shadow); }
         #kind { color: var(--gold); font-size: 12px; font-weight: 650; } #count { font-size: 12px; color: #c5cbe0; } #head { display: flex; justify-content: space-between; gap: 12px; }
@@ -63,7 +64,7 @@
         /* (a film has no controls in it) */
         .film :is(#top, #deck, #handles, #busy, #piece) { display: none; }
     </style>
-    <script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./stories.ts;./build.ts;./motion.ts;./fall.ts;./blocks.ts;./made.ts;./marks.ts;./dust.ts;./grips.ts;./handles.ts;./pick.ts;./scene.ts;./engine.ts"></script>
+    <script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./stories.ts;./build.ts;./motion.ts;./fall.ts;./blocks.ts;./made.ts;./marks.ts;./dust.ts;./grips.ts;./handles.ts;./pick.ts;./many.ts;./scene.ts;./engine.ts"></script>
 </head>
 <body>
 <noscript>This threepipe example needs JavaScript. Its source and instructions for agents: <a href="../llms.txt">llms.txt</a></noscript>

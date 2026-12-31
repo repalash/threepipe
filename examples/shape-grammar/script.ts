@@ -1,5 +1,5 @@
 import * as tp from 'threepipe'
-import {_testFinish, _testStart, BufferGeometry, Color, IObject3D, Mesh, RuntimeGeneratorPlugin, SSAOPlugin, ThreeViewer, Vector3} from 'threepipe'
+import {_testFinish, _testStart, Box3B, BufferGeometry, Color, IObject3D, Mesh, RuntimeGeneratorPlugin, SSAOPlugin, ThreeViewer, Vector3} from 'threepipe'
 import {Blocks, type Derivation, derivation, type Node, picked, roundShape, softShapes} from './blocks.js'
 import {type Body, build, drawn, type Event, groundAt, pieces, standing} from './build.js'
 import {Dust, Fire} from './dust.js'
@@ -10,6 +10,7 @@ import {Handles} from './handles.js'
 import {Made, type Piece} from './made.js'
 import {Marks} from './marks.js'
 import {copyOf, extent, from, grown, inTurn, landings, lifted, lowered, type Pose, poseOf, recorded, still, until, type Way} from './motion.js'
+import {above, FALL, type Other, others, pack, Trees, which} from './many.js'
 import {hit, lineage, Outline} from './pick.js'
 import {Blend, Place} from './scene.js'
 import {LATE, type Step, storyOf} from './stories.js'
@@ -29,7 +30,7 @@ const LENS = Math.tan(21 * Math.PI / 180) / Math.tan(14.5 * Math.PI / 180)
 const KINDS = ['', 'Hall', 'Arcade', 'Shrine', 'Temple', 'Theatre']
 const ICONS = {
     undo: 'M9 5l-6 6 6 6M3 11h12q6 0 6 8', redo: 'M15 5l6 6-6 6m6-6H9q-6 0-6 8', fit: 'M3 9V4h6m6 0h6v5m0 6v5h-6m-6 0H3v-5M9 9h6v6H9z', reset: 'M3 12a9 9 0 1 0 2-5L3 9m0-5v5h5',
-    dice: 'M7 3h10q4 0 4 4v10q0 4-4 4H7q-4 0-4-4V7q0-4 4-4zM8 8h.01M16 8h.01M12 12h.01M8 16h.01M16 16h.01', play: 'M7 4l13 8-13 8z', pause: 'M8 4v16M16 4v16', next: 'M9 5l7 7-7 7', back: 'M15 5l-7 7 7 7',
+    many: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z', dice: 'M7 3h10q4 0 4 4v10q0 4-4 4H7q-4 0-4-4V7q0-4 4-4zM8 8h.01M16 8h.01M12 12h.01M8 16h.01M16 16h.01', play: 'M7 4l13 8-13 8z', pause: 'M8 4v16M16 4v16', next: 'M9 5l7 7-7 7', back: 'M15 5l-7 7 7 7',
 }
 const svg = (d: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
@@ -109,9 +110,9 @@ async function init() {
     const painted = new Map<string, Color>()
     function paint(n: Node): Color {
         // (a block of several pieces: as most of them are)
-        const all = pieces(n), many = new Map<string | undefined, number>()
-        for (const o of all) many.set(o.material, (many.get(o.material) ?? 0) + 1)
-        const most = [...many].reduce((a, b) => b[1] > a[1] ? b : a)[0], of = all.find(o => o.material === most)!
+        const all = pieces(n), times = new Map<string | undefined, number>()
+        for (const o of all) times.set(o.material, (times.get(o.material) ?? 0) + 1)
+        const most = [...times].reduce((a, b) => b[1] > a[1] ? b : a)[0], of = all.find(o => o.material === most)!
         const hex = /tree|shrub|tuft/i.test(of.mesh!) ? '#7fa052' : now.colors[of.material ?? ''] ?? '#e6dcc8'
         let c = painted.get(hex)
         if (!c) painted.set(hex, c = new Color(hex).multiplyScalar(0.7))
@@ -260,6 +261,11 @@ async function init() {
     /** when a fallen thing has come to rest */
     function quiet({track}: Fallen): number { const n = track.length / 7; let i = n - 1; while (i > 0 && Math.hypot(track[i * 7] - track[(n - 1) * 7], track[i * 7 + 1] - track[(n - 1) * 7 + 1], track[i * 7 + 2] - track[(n - 1) * 7 + 2]) < 0.03) i--; return i / 60 }
 
+    /** the others round it, when one looks at many */
+    let crowd: Other[] = [], clock = 0
+    const trees = new Trees()
+    viewer.scene.addObject(trees.object, {addToRoot: true})
+
     // ── A frame
     let live: Derived | null = null, heard = 0
     /** what of the events is heard or raises dust, up to now */
@@ -306,12 +312,12 @@ async function init() {
         // a few hundred years: the sun goes round and round
         const years = now.step >= 0 && !!story()[now.step].years && t < now.end && !live, x = years ? Math.min(1, t / 3) : 1
         place.bearing = (years ? 360 * 4 * (x * x * (3 - 2 * x)) : 0)
-        place.plot(now.params.width, now.params.depth)
+        place.plot(now.params.width, now.params.depth, crowd)
         place.light(side(), large())
         el('count').textContent = now.step >= 0 && now.step < carveAt() ? count ? `${count} ${count === 1 ? 'block' : 'blocks'}` : 'Nothing yet' : `${made.pieces.length || model.terminals.length} pieces, ${kinds().length} kinds`
         viewer.setDirty()
     }
-    const large = () => Math.max(18, Math.hypot(now.params.width, now.params.depth) * 1.25)
+    const large = () => crowd.length ? Math.hypot(now.specs.width.max, now.specs.depth.max) * 5 : Math.max(18, Math.hypot(now.params.width, now.params.depth) * 1.25)
     const kinds = () => [...new Set(model.terminals.map(o => o.mesh_id))]
     function advance(dt: number) {
         const was = now.t
@@ -323,10 +329,16 @@ async function init() {
         if (now.held || !model) return
         const t = performance.now(), dt = now.seen ? Math.min(0.05, (t - now.seen) / 1000) : 0
         now.seen = t
+        let falling = false
+        if (crowd.length) {
+            clock += dt
+            for (const o of crowd) if (o.object) { const y = above(o, clock); o.object.visible = y !== null; if (o.object.position.y !== (y ?? 0)) falling = true; o.object.position.y = y ?? 0; if (y === null) falling = true } else falling = true
+            if (falling) { trees.place(); viewer.renderManager.resetShadows(); viewer.setDirty() }
+        }
         // (the pieces wait for their files)
         if (now.step >= 0 && (story()[now.step].carve || story()[now.step].grow || story()[now.step].fly) && !made.object) return
         const moving = now.t < now.end + 1.6
-        if (moving) { advance(dt * now.speed); viewer.setDirty() } else if (!now.playing) now.seen = 0
+        if (moving) { advance(dt * now.speed); viewer.setDirty() } else if (!now.playing && !falling) now.seen = 0
         if (now.playing && now.t > now.end) {
             viewer.setDirty()
             // time to look, and to read the next sentence
@@ -340,7 +352,7 @@ async function init() {
     const placed = new Vector3(1e9, 0, 0)
     /** The whole thing in the picture; gently, and not when one has moved the view oneself */
     function fit(how: 'now' | 'gently' | 'asked') {
-        const {width: w, depth: d} = now.params, cam = viewer.scene.mainCamera, high = Math.max(...old().tree.leaves.filter(l => !LATE.includes(l.mesh!)).map(l => l.box.p.y + l.box.s.y / 2)), narrow = innerWidth < 700
+        const wide = crowd.length ? 3.9 : 1, w = now.params.width * wide, d = now.params.depth * wide, cam = viewer.scene.mainCamera, high = Math.max(...old().tree.leaves.filter(l => !LATE.includes(l.mesh!)).map(l => l.box.p.y + l.box.s.y / 2)), narrow = innerWidth < 700
         if (how === 'gently' && !eased && cam.position.distanceTo(placed) > 0.05) return
         // (a tall thing: as far as its height needs, and its middle higher in the picture)
         const tall = Math.max(0, high - Math.max(w, d) * 0.55), far = Math.max(w, d, Math.min(high * 2.6, high * 1.18 + Math.max(w, d) * 0.6)) * (narrow ? 1.95 : 1.04) * LENS, to = new Vector3(-far * 0.72 * side(), far * 0.44, far * 0.98 * side()), aim = new Vector3(0, high * 0.27 + tall * 0.2 - far / LENS * (narrow ? 0.03 : 0.085), d * 0.05 * side())
@@ -369,6 +381,7 @@ async function init() {
     async function show(name: string, numbers: Partial<Numbers> = {}, keep = false) {
         const ask = ++asked
         choose(null)
+        await alone()
         if (name !== now.name) {
             const [text, json] = await Promise.all([fetch(GRAMMARS + name + '.cga').then(async r => r.text()), fetch(GRAMMARS + name + '.json').then(async r => r.json())])
             if (ask !== asked) return
@@ -429,6 +442,7 @@ async function init() {
         asked++
         live = null
         choose(null)
+        await alone()
         // a step on is played; anything else is no movement, and one picture goes over into the other
         if (!on) await blend.keep()
         now.step = step >= story().length ? -1 : step
@@ -442,14 +456,15 @@ async function init() {
     function tell() {
         const l = story(), at = now.step, step = l[at], {name, title} = THINGS[now.name], kind = now.name === 'ruins' ? KINDS[Math.round(now.params.Plan)] : title
         document.body.dataset.at = at < 0 ? 'done' : 'step'
+        el('many')?.setAttribute('aria-pressed', String(!!crowd.length))
         el('kind').textContent = at < 0 ? kind : `${kind} · ${at + 1} of ${l.length}`
-        el('say').textContent = at < 0 ? `Nobody modelled this ${name}. ${l.length} small steps made it.` : step.carve ? `Work every block into its real piece. There are only ${kinds().length} kinds of them.` : step.say
+        el('say').textContent = crowd.length ? 'The same rules, other numbers. Click one to take it.' : at < 0 ? `Nobody modelled this ${name}. ${l.length} small steps made it.` : step.carve ? `Work every block into its real piece. There are only ${kinds().length} kinds of them.` : step.say
         el('timeline').innerHTML = [...l, null].map((_, k) => `<button data-step="${k}" aria-label="${k === l.length ? 'Finished' : `Step ${k + 1}`}"${(at < 0 ? l.length : at) === k ? ' class="current"' : ''}><i></i></button>`).join('')
         el('timeline').style.setProperty('--count', String(l.length + 1))
         el('timeline').style.setProperty('--at', String(at < 0 ? l.length : at))
         el('play').innerHTML = svg(now.playing ? ICONS.pause : ICONS.play)
         el('play').setAttribute('aria-label', now.playing ? 'Stop' : 'Play the story')
-        el('next').innerHTML = at < 0 ? 'Show me how' : at === l.length - 1 ? 'Finish' : `Next${svg(ICONS.next)}`
+        el('next').innerHTML = crowd.length ? 'Back to one' : at < 0 ? 'Show me how' : at === l.length - 1 ? 'Finish' : `Next${svg(ICONS.next)}`
         el<HTMLButtonElement>('back').disabled = at < 1
         const lines = step?.rule ? new RegExp(`^${step.rule}\\b[^\\n]*-->[^\\n]*(\\n\\s+\\|[^\\n]*)*`, 'm').exec(now.text)?.[0].replace(/[ \t]+/g, ' ') : undefined
         // (in the story its line keeps its place, so that Next stays under the pointer)
@@ -459,7 +474,7 @@ async function init() {
         steps()
     }
     const go = (step: number) => { now.playing = false; void goto(step) }
-    const forth = () => { if (now.step < 0) { now.playing = true; void goto(0) } else go(now.step + 1) }
+    const forth = () => { if (crowd.length) void many(); else if (now.step < 0) { now.playing = true; void goto(0) } else go(now.step + 1) }
     el('back').innerHTML = svg(ICONS.back)
     el('next').onclick = forth
     el('back').onclick = () => go(now.step - 1)
@@ -470,9 +485,14 @@ async function init() {
 
     // ── A piece one clicks: the rules it came from, each with its box
     let chosen: ReturnType<typeof lineage> | null = null, level = 0
+    /** from the eye through a point of the picture */
+    function rayAt(x: number, y: number): [Vector3, Vector3] {
+        const box = viewer.canvas.getBoundingClientRect(), cam = viewer.scene.mainCamera, from2 = cam.getWorldPosition(new Vector3())
+        return [from2, new Vector3((x - box.left) / box.width * 2 - 1, 1 - (y - box.top) / box.height * 2, 0.5).unproject(cam as any).sub(from2).normalize()]
+    }
     /** the piece under a point of the picture */
     function pointed(x: number, y: number): Node | null {
-        const box = viewer.canvas.getBoundingClientRect(), cam = viewer.scene.mainCamera, from2 = cam.getWorldPosition(new Vector3()), way = new Vector3((x - box.left) / box.width * 2 - 1, 1 - (y - box.top) / box.height * 2, 0.5).unproject(cam as any).sub(from2).normalize()
+        const [from2, way] = rayAt(x, y)
         let best: Node | null = null, near = Infinity
         const look = (n: Node, o: Pose) => { const far = hit(from2, way, o); if (far < near) { near = far; best = n } }
         for (const {of, node, way: moved} of bodies) if (moved.at(now.t, out)) look(node ?? of, out)
@@ -497,10 +517,57 @@ async function init() {
     }
     el('piece-way').onclick = e => { const b = (e.target as HTMLElement).closest('button'); if (b && chosen) { level = +b.dataset.level!; const first = chosen[0].node; choose(first, level) } }
     el('piece-close').onclick = () => choose(null)
+    // ── The same rules with other numbers, all round it
+    async function many() {
+        if (crowd.length) { await blend.keep(); await alone(); tell(); handles.refresh(true); fit('asked'); blend.go(); return }
+        if (now.step >= 0) await goto(-1)
+        choose(null)
+        const mine2 = crowd = others(now.specs, now.params, 24), {name} = now
+        clock = 0
+        viewer.renderManager.renderScale = Math.min(1.5, devicePixelRatio)
+        handles.refresh(false)
+        tell()
+        draw()
+        fit('asked')
+        const wait = setTimeout(() => { if (crowd === mine2) busy('Building two dozen more…') }, 350)
+        for (const [i, o] of mine2.entries()) {
+            const object = await viewer.import<IObject3D>(GENERATORS + 'model-grammar-' + name + '.js', {fileExtension: 'tpgen', seed: o.seed, params: 'Grass' in o.params ? {...o.params, Grass: 0.2} : o.params}).catch(() => undefined)
+            clearTimeout(wait)
+            busy(null)
+            if (crowd !== mine2) return
+            if (!object) continue
+            const thing = pack(object, trees)
+            thing.position.set(o.at.x, 0, o.at.z)
+            thing.visible = false
+            o.object = thing
+            o.size.set(o.params.width, Math.max(3, new Box3B().setFromObject(thing, false).max.y), o.params.depth)
+            o.lands = Math.max(clock + FALL, 1.1 + i * 0.09)
+            viewer.scene.addObject(thing, {addToRoot: true})
+            viewer.setDirty()
+        }
+    }
+    /** only the one again */
+    async function alone() {
+        const l = crowd
+        crowd = []
+        trees.clear()
+        // (their materials are the page's: only the shapes go)
+        for (const {object} of l) if (object) { object.removeFromParent(); object.traverse(o => (o as Mesh).geometry?.dispose()) }
+        if (l.length) { viewer.renderManager.renderScale = Math.min(2, devicePixelRatio); draw() }
+    }
+    async function take({seed, params}: Other) {
+        await blend.keep()
+        keepStep(numbers())
+        await alone()
+        handles.refresh(true)
+        placed.copy(viewer.scene.mainCamera.position)
+        await turn({seed, params})
+        fit('asked')
+    }
     let pressed: {x: number, y: number, t: number} | null = null
     viewer.canvas.addEventListener('pointerdown', e => { pressed = e.isPrimary && e.button === 0 ? {x: e.clientX, y: e.clientY, t: performance.now()} : null })
     viewer.canvas.addEventListener('pointerup', e => {
-        if (pressed && Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) < 5 && performance.now() - pressed.t < 400) choose(pointed(e.clientX, e.clientY))
+        if (pressed && Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) < 5 && performance.now() - pressed.t < 400) if (crowd.length) { const o = which(crowd, ...rayAt(e.clientX, e.clientY)); if (o) void take(o) } else choose(pointed(e.clientX, e.clientY))
         pressed = null
     })
 
@@ -542,6 +609,7 @@ async function init() {
     const back = (a: Numbers[], b: Numbers[]) => { const o = a.pop(); if (!o) return; b.push(numbers()); steps(); void turn(o) }
     const tools: [string, string, () => void][] = [
         ['undo', 'Undo', () => back(undone, redone)], ['redo', 'Redo', () => back(redone, undone)],
+        ['many', 'Many of them', () => { void many() }],
         ['dice', 'Roll the dice', () => { keepStep(numbers()); void turn({seed: Math.floor(Math.random() * 1e6), params: now.params}) }],
         ['reset', 'As it was', () => { keepStep(numbers()); void turn({seed: grammar.parseGrammarText(now.text).seed ?? 0, params: {...now.first}}) }], ['fit', 'All of it in the picture', () => fit('asked')],
     ]
