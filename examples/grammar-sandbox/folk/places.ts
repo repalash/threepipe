@@ -1,6 +1,7 @@
 import {isBridge, type Placed, THINGS} from '../../grammar-rts/things/things.js'
 import type {Match} from '../../grammar-rts/play/match.js'
 import type {BuildingType} from '../../grammar-rts/sim/defs.js'
+import type {Row, Trace} from './trace.js'
 
 // All that one can go to, talk to or work at, as it stands now, and what people call it. Words are matched with what they are, and with what
 // is nearly spelt the same (a speech model hears "camp fire", a hurried hand writes "sunflwer").
@@ -83,15 +84,21 @@ export function near(a: string, b: string): number {
     return d <= most && (n > 5 || s[0] === t[0]) ? 0.9 - d * 0.08 : 0
 }
 /** The one that is meant: whose words fit best, and of those the nearest (null: none). `word`: by which word of the text */
-export function find(text: string, all: Spot[], from: {x: number, z: number}, to: {x: number, z: number} = from): {spot: Spot, word: string} | null {
-    const t = tokens(text)
+export function find(text: string, all: Spot[], from: {x: number, z: number}, to: {x: number, z: number} = from, trace?: Trace): {spot: Spot, word: string} | null {
+    const t = tokens(text), seen: (Row & {far: number, spot: Spot, sum: number})[] = []
     let best: {spot: Spot, word: string} | null = null, most = 0.75, far = Infinity
     for (const s of all) {
         let sum = 0, top = 0, word = ''
-        for (const w of t) { let n = 0; for (const o of s.words) n = Math.max(n, near(w, o)); if (n > top) { top = n; word = w } sum += n }
-        if (top < 0.75) continue
+        const hits: string[] = []
+        for (const w of t) { let n = 0; for (const o of s.words) n = Math.max(n, near(w, o)); if (n > top) { top = n; word = w } if (n) hits.push(w); sum += n }
         const d = Math.hypot(s.x - to.x, s.z - to.z)
+        if (trace) seen.push({name: s.name, fit: 0, sum, more: `${hits.length ? `"${hits.join(' ')}", ` : ''}${d.toFixed(0)} m away`, far: d, spot: s})
+        if (top < 0.75) continue
         if (sum > most + 0.01 || Math.abs(sum - most) <= 0.01 && d < far) { most = Math.max(sum, 0.75); far = d; best = {spot: s, word} }
+    }
+    if (trace && all.length) {
+        const rows = seen.sort((a, b) => b.sum - a.sum || a.far - b.far).slice(0, 4), taken = rows.findIndex(r => r.spot === best?.spot), full = Math.max(1, rows[0].sum)
+        trace.add({title: 'Which thing on the land is meant', says: best ? `Each thing's names are compared with "${t.join(' ')}". The best fit is taken; of equals, the nearest.` : `No name on the land fits "${t.join(' ')}".`, rows: rows.map(({name, sum, more}) => ({name, fit: sum / full, more})), taken, code: 'folk/places.ts: find()'})
     }
     return best
 }

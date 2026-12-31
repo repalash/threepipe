@@ -12,13 +12,29 @@ describe('what they understand by words', () => {
         ['go talk to Wren', 'talk>Wren sure'], ['tell Ash he is lazy', 'talk>Ash=he is lazy sure'], ['we need a house here', 'build:house>there sure'], ['build a watchtower next to the well', 'build:tower>well sure'], ['take a nap', 'rest sure'],
         ['mine some stone', 'mine>stone sure'], ['walk over to the campfire', 'go>campfire sure'], ['we are out of firewood', 'chop>tree sure'], ['come here', 'go>there sure'], ['head over to the market stall and wait', 'go>market stall stop sure'],
         ['chop a tree and then sit by the fire', 'chop>tree rest>campfire sure'], ['go to the wel', 'go>well sure'], ['go to the camp fire', 'go>campfire sure'], ['how are you today?', 'say sure'], ['thanks, good job!', 'say sure'], ['dance!', 'dance sure'],
-        ['the moon is made of cheese', 'say unsure'], ['hello', 'say sure'], ['go to bed', 'rest sure'], ['we should build a house', 'build:house>there sure'],
+        ['the moon is made of cheese', 'say unsure'], ['hello', 'say sure'], ['we have nothing left to burn', 'say unsure'], ['go to bed', 'rest sure'], ['we should build a house', 'build:house>there sure'],
     ])('%s', (said, is) => { expect(does(said)).toBe(is) })
     test('the kind of tree that was asked for, else the nearest', () => {
         const pine = parse('chop the pine tree', a).tasks[0].to!, any = parse('chop a tree', a).tasks[0].to!
         expect(pine.name).toBe('pine tree')
         const d = (s: {x: number, z: number}) => Math.hypot(s.x - a.x, s.z - a.z)
         expect(d(any)).toBe(Math.min(...a.spots.filter(s => s.kind === 'tree').map(d)))
+    })
+    test('each step is written down as it was: the rule, those compared, how sure, what came out', async() => {
+        const h = begin(), s = h.who('Rowan')
+        await h.v.hear('Rowan, chop the pine tree and then sit by the fire', null)
+        const t = s.trace!, step = (title: string) => t.steps.find(o => o.title.startsWith(title))!
+        expect(t.steps.map(o => o.title)).toEqual(['Who is meant: Rowan', '2 things to do', 'What to do: "chop the pine tree"', 'Which thing on the land is meant', 'What to do: "sit by the fire"', 'Which thing on the land is meant', 'How sure', 'What came out'])
+        expect(step('What to do').says).toContain('"chop" means chop')
+        const {rows, taken} = step('Which thing')
+        expect(rows![taken!]).toMatchObject({name: 'pine tree', fit: 1})
+        expect(rows!.every((r, k) => !k || r.fit <= rows![k - 1].fit)).toBe(true)
+        expect(step('What came out').says).toMatch(/^\{act: 'chop', to: pine tree at .*\}\s+then\s+\{act: 'rest', to: campfire at 0, 0\}$/)
+        h.run(3)
+        expect(s.body.doing).toMatch(/^Walking: [\d.]+ m to go$/)
+        expect(s.body.way.length).toBeGreaterThan(1)
+        h.run(40, () => s.body.doing.startsWith('Working'))
+        expect(s.body.doing).toMatch(/^Working: \d+ of 10 wood$/)
     })
     test('who is spoken to', () => {
         const names = [...g.v.souls.values()]

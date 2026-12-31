@@ -67,6 +67,26 @@ export class Body {
         if (t) this._soul.memory.did(t, r.value)
     }
 
+    /** what goes on this very moment */
+    get doing(): string {
+        const u = this.unit, o = u?.order, t = o?.target === undefined ? undefined : this._w.entities.get(o.target), clip = this._v.play.acts.get(this._soul.id)?.clip
+        if (!u) return ''
+        if (this.held) return 'In your hand'
+        const full = u.carryN > 0.5 ? `, ${Math.floor(u.carryN)} ${u.carry} in hand` : ''
+        if (u.anim === 'gather') return `Working: ${Math.floor(u.carryN)} of ${LOAD} ${u.carry ?? ''}`
+        if (u.anim === 'build' && t?.kind === 'building') return `Building: ${Math.round(t.progress * 100)}%`
+        if (o) return `Walking: ${this.way.reduce((s, p, k, l) => s + (k ? Math.hypot(p.x - l[k - 1].x, p.z - l[k - 1].z) : 0), 0).toFixed(1)} m to go${full}`
+        if (this._between) return 'Listening to somebody'
+        return clip === 'sit' ? 'Sitting, until told something else' : clip === 'sleep' ? 'Asleep, until told something else' : clip ? clip[0].toUpperCase() + clip.slice(1) : this.task?.act === 'follow' ? 'Beside them, until told something else' : this.task ? 'Standing a moment' : 'Nothing to do'
+    }
+    /** the way that was found, from here on: its corners (none: they do not walk) */
+    get way(): {x: number, z: number}[] {
+        const u = this.unit, h = this._half, out = [this.at]
+        if (!u?.order || !u.path || u.anim === 'gather' || u.anim === 'build') return []
+        for (let k = u.pathI * 2; k < u.path.length; k += 2) out.push({x: u.path[k] - h, z: u.path[k + 1] - h})
+        return out.length > 1 ? out : []
+    }
+
     // ── the scripts
     private _of(t: Task): Script {
         switch (t.act) {

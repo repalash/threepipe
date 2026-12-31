@@ -21,6 +21,10 @@ test('grammar-sandbox: folk live there, do what they are told, and can be lifted
     await page.locator('.f-say input').fill('stop')
     await page.keyboard.press('Enter')
     await expect.poll(does).toBe('stop')
+    // what happened inside is shown, step by step, and what goes on now
+    await expect(page.locator('.f-inside li').first()).toContainText('Who is meant: Ash')
+    await expect(page.locator('.f-inside li')).toContainText(['"stop" means stop'])
+    await expect(page.locator('.f-now')).toContainText('waiting here')
     // lifted, and put down elsewhere
     await page.evaluate(i => { const {village, controls} = (window as any).__sandbox, {x, z} = village.souls.get(i).body.at; controls.flyTo({x, z, dist: 26}, true) }, id)
     await page.waitForTimeout(2500)

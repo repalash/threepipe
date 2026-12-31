@@ -8,7 +8,7 @@ const make = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', ...inner:
 const MIC = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/></svg>'
 /** what can be said, one after the other in the empty line */
 const HINTS = ['Come here', 'Follow me', 'Go and talk to Wren', 'Everyone, dance!', 'Build a house here', 'What are you doing?']
-export interface Desk {village: Village, models: Models, ears: Ears, picked(): number | null, pick(id: number | null): void, say(text: string): void}
+export interface Desk {village: Village, models: Models, ears: Ears, picked(): number | null, pick(id: number | null): void, say(text: string, voice?: {seconds: number, took: number}): void}
 export class Bar {
     readonly root = make('div', 'f-ui')
     readonly input = make('input') as HTMLInputElement
@@ -60,7 +60,7 @@ export class Bar {
         const sound = await ears.end().catch(() => null)
         if (!sound) { this.tell('Nothing was heard: hold it while you speak.'); return }
         this.tell(models.state.ears === 'ready' ? 'One moment…' : 'The ears are being loaded…')
-        try { const text = (await models.hear(sound)).trim(); this.tell(''); if (text) this._d.say(text) } catch (e) { this.tell((e as Error).message) }
+        try { const then = performance.now(), text = (await models.hear(sound)).trim(); this.tell(''); if (text) this._d.say(text, {seconds: sound.length / 16000, took: performance.now() - then}) } catch (e) { this.tell((e as Error).message) }
     }
     private _told = ''
     private _toldAt = 0

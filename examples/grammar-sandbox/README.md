@@ -7,6 +7,11 @@ What is there they can use: a tree to chop, a fire to sit at.
 Its land, light, things, animations, handles and brushes are the files of [Everytown](../grammar-rts/INDEX.md) in `../grammar-rts`, not copies: what gets better there
 gets better here.
 
+## To see how it works
+All that happens is shown in the sandbox itself, as it happens: on the right each step from what was said to what is done, with the values the code had and where in the
+code it is; over their heads who they are and what they are at; on the ground, in dots, the way that was found. *Pause* and *Slow* give time to read. The steps are written down
+by the code that does them (`folk/trace.ts`), so what is shown is what was.
+
 ## What is where
 | | |
 |---|---|
@@ -18,6 +23,7 @@ gets better here.
 | `folk/sense.ts` | what is meant, when the words do not say it: a small model compares with examples |
 | `folk/lines.ts`, `talker.ts` | what they answer: ready lines, or a language model |
 | `talk/` | the models in workers, the microphone, the bubbles, the cards |
+| `folk/trace.ts`, `talk/inside.ts`, `way.ts` | what is shown of all this: the steps, the card, the dots |
 | `wagon.ts` | the wagon behind its horse |
 
 Changed for it in `../grammar-rts`: a `flat` land with nothing on it (`play/maps/flat.ts`), a meadow of grass alone (`Field.plain`), the sandbox while time goes on (`Desk.live`), four movements (`wave`, `dance`, `sit`, `sleep`),

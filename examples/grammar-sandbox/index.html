@@ -36,6 +36,17 @@
         .f-bubbles b { display: block; font-size: 11px; color: var(--p-muted); }
         @keyframes f-pop { from { opacity: 0; scale: .7; } }
         .f-ui { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+        .f-bubbles .tag { max-width: none; padding: 2px 10px 3px; border-radius: 99px; background: #fffdf6d9; box-shadow: 0 1px 6px #0002; font-size: 12px; animation: none; white-space: nowrap; } .f-bubbles .tag::after { display: none; }
+        .f-bubbles .tag b { display: inline; font-size: 13px; color: var(--p-ink); } .f-bubbles .tag span:not(:empty) { margin-left: 6px; color: var(--p-muted); } .f-bubbles .tag.one { background: var(--p-pine); color: #fff; } .f-bubbles .tag.one :is(b, span) { color: #fff; }
+        /* what happens inside */
+        /* (the sandbox's own card, of a building or a tree: on the left, out of its way) */
+        body.sandbox .s-card { right: auto; left: 12px; top: 12px; }
+        .f-inside { position: absolute; z-index: 5; right: calc(12px + env(safe-area-inset-right)); top: calc(12px + env(safe-area-inset-top)); bottom: calc(118px + env(safe-area-inset-bottom)); width: 340px; box-sizing: border-box; display: flex; flex-direction: column; padding: 10px 14px; background: var(--p-paper); border-radius: 16px; box-shadow: var(--shadow); font-size: 13px; line-height: 1.4; -webkit-user-select: text; user-select: text; }
+        .f-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .f-inside h3 { margin: 0; font-size: 17px; } .f-speed { display: flex; gap: 3px; } .f-speed button { min-height: 30px; padding: 0 9px; font-size: 12px; border-radius: 9px; } .f-speed button[aria-pressed=true] { background: var(--p-pine); border-color: var(--p-pine); color: #fff; }
+        .f-inside code { display: block; margin-top: 3px; font: 11px/1.4 ui-monospace, Menlo, monospace; color: #7a6a3a; } .f-inside p { margin: 2px 0 0; overflow-wrap: anywhere; }
+        .f-now { margin: 9px 0 4px; } .f-now > div { padding: 6px 10px; border-radius: 10px; margin-bottom: 4px; background: #f4f1e2; } .f-now .now { background: #dcebd0; } .f-now div b { margin-right: 8px; } .f-now i { display: block; font-style: normal; font-variant-numeric: tabular-nums; }
+        .f-inside ol { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; margin: 4px 0 0; padding: 0 0 0 20px; } .f-inside li { padding: 6px 0 7px 2px; border-top: 1px solid var(--p-line); } .f-inside li::marker { font-weight: 700; color: var(--p-pine); }
+        .f-rows { margin-top: 5px; } .f-rows > div { display: grid; grid-template-columns: minmax(0, 1fr) auto 38px; gap: 8px; align-items: baseline; padding: 3px 8px; margin-bottom: 2px; border-radius: 7px; background: linear-gradient(90deg, #e9e6d6 var(--fit), #f6f3e6 0); } .f-rows .taken { background: linear-gradient(90deg, #a9cf90 var(--fit), #dcebd0 0); font-weight: 700; } .f-rows small { font-size: 11px; color: var(--p-muted); font-weight: 400; } .f-rows em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; }
         /* the line to talk to them */
         .f-say { position: absolute; left: 50%; bottom: calc(114px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 6px; width: min(560px, calc(100% - 24px)); padding: 6px; background: var(--p-paper); border-radius: 16px; box-shadow: var(--shadow); pointer-events: auto; }
         .f-say input { flex: 1; min-width: 0; height: 40px; border: 0; background: none; font: inherit; color: inherit; outline: none; } .f-say:focus-within { box-shadow: 0 0 0 2px var(--p-pine), var(--shadow); }
@@ -46,6 +57,7 @@
         @media (max-width: 760px) {
             .f-say { bottom: calc(194px + env(safe-area-inset-bottom)); } .f-say input { font-size: 16px; } .s-said { bottom: 252px !important; } .s-card { bottom: 252px !important; }
             .f-bubbles > div { max-width: 170px; font-size: 13px; }
+            .f-inside { left: 8px; right: 8px; width: auto; top: calc(68px + env(safe-area-inset-top)); bottom: auto; max-height: 36dvh; } .f-inside ol { max-height: 20dvh; }
         }
         @media (prefers-reduced-motion: reduce) { .f-bubbles > div, .f-mic.on { animation: none; } }
     </style>
@@ -54,6 +66,6 @@
 <body>
 <div id="loading" role="status"><h1>Sandbox</h1><i></i><div id="busy">Loading…</div></div>
 <div id="stage"><div id="canvas-container"><canvas id="mcanvas"></canvas></div></div>
-<script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./start.ts;./folk/village.ts;./folk/body.ts;./folk/words.ts;./folk/sense.ts;./talk/models-worker.ts;./wagon.ts"></script>
+<script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./start.ts;./folk/village.ts;./folk/body.ts;./folk/words.ts;./folk/sense.ts;./folk/trace.ts;./talk/inside.ts;./talk/models-worker.ts;./wagon.ts"></script>
 </body>
 </html>

@@ -22,7 +22,9 @@ import {Bubbles} from './talk/bubbles.js'
 import {Ears} from './talk/ears.js'
 import type {ModelId} from './talk/model-list.js'
 import {Models} from './talk/models.js'
+import {Inside} from './talk/inside.js'
 import {Wagon} from './wagon.js'
+import {Way} from './way.js'
 
 // A small place to try things in: the sandbox of the game (../grammar-rts) on level ground, while time goes on. Its land, light, things, hands
 // and brushes are the game's own; who is here does what he is told (folk/), in writing or by voice (talk/).
@@ -91,11 +93,15 @@ async function init() {
         if (m === 'sense' && !village.helps.understand) village.helps.understand = (await new Sense(models.embed).load()).understand
         if (m === 'voice') village.helps.talk = async(who, said, v) => tidy(await models.talk(messagesFor(who, said, v, field.time.hour)), who.name)
     }
-    const say = (text: string) => { bar.said(); void village.hear(text, sandbox!.picked).then(who => { if (!who.length) bar.tell('Nobody is here to hear it.') }) }
+    /** who was told something last: shown when nobody is picked */
+    let last: number | null = null
+    const say = (text: string, voice?: {seconds: number, took: number}) => { bar.said(); void village.hear(text, sandbox!.picked, voice).then(who => { last = who[0]?.id ?? last; if (!who.length) bar.tell('Nobody is here to hear it.') }) }
     const bar: Bar = new Bar({village, models, ears, picked: () => sandbox!.picked, pick, say})
     ui = bar
     models.changed = () => bar.draw()
-    stage.append(bar.root)
+    const inside = new Inside(village, speed => { game.paused = !speed; game.speed = speed || 1 }), way = new Way()
+    game.root.add(way.mesh)
+    stage.append(bar.root, inside.root)
     village.step()
     sandbox.enter()
     bar.draw()
@@ -138,7 +144,9 @@ async function init() {
         if (game.further(now)) { if (strength.shadow) viewer.renderManager.resetShadows(); viewer.setDirty(); pace.moved(now) }
         sandbox!.step()
         bubbles.step(head)
-        if (now - drawn > 220) { drawn = now; bar.draw(); sounds.outdoors(!document.hidden, field.time.hour) }
+        const seen = village.souls.get(sandbox!.picked ?? -1) ?? village.souls.get(last ?? -1) ?? null
+        bubbles.tags([...village.souls.values()].map(o => ({id: o.id, name: o.name, does: o.body.task ? o.body.doing : '', one: o === seen})), head)
+        if (now - drawn > 150) { drawn = now; bar.draw(); inside.draw(seen); way.draw([...village.souls.values()].map(o => o.body.way), high); sounds.outdoors(!document.hidden, field.time.hour) }
     })
     cam.fov = table.number('camera-view', 'lens')
     controls.flyTo({x: 0, z: -11, dist: phone ? 60 : 44, yaw: YAW, pitch: 36 * Math.PI / 180}, true)

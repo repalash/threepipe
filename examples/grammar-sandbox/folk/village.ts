@@ -7,7 +7,8 @@ import {Body, HOLDS} from './body.js'
 import {answer, LINES, pick} from './lines.js'
 import {Memory, type Trait, TRAITS, WAGON} from './memory.js'
 import {BUILDS, type Spot, spotsOf} from './places.js'
-import {called, closest, type Heard, parse, type Task} from './words.js'
+import {Trace} from './trace.js'
+import {called, closest, type Heard, parse, SURE, type Task} from './words.js'
 
 // All who live here, and what they share: where everything is, where things are brought, who hears what is said. It runs on the match
 // (play/match.ts) as it goes on, with the sandbox open: whoever is put on the land gets a name, whoever is taken off is gone (and
@@ -23,6 +24,8 @@ const THING = 8
 export class Soul {
     readonly body: Body
     readonly memory: Memory
+    /** what happened inside when they were last told something */
+    trace: Trace | null = null
     /** a wagon's */
     readonly load: {what: Res | null, many: number} = {what: null, many: 0}
     constructor(readonly id: number, readonly name: string, readonly wagon: boolean, trait: Trait, private _v: Village) { this.body = new Body(this, _v); this.memory = new Memory(this, trait, _v) }
@@ -31,7 +34,7 @@ export class Soul {
 
 /** the models: who understands more than words (sense.ts), who talks (talker.ts); both may be missing */
 export interface Helps {
-    understand?: (text: string, v: Village, self: Soul, first: Heard) => Promise<Heard>
+    understand?: (text: string, v: Village, self: Soul, first: Heard, trace?: Trace) => Promise<Heard>
     talk?: (who: Soul, said: string, v: Village) => Promise<string>
 }
 export interface Place {
@@ -194,18 +197,26 @@ export class Village {
         return true
     }
     /** The player says something, to one, or (none picked) to whom it is addressed: by name, everybody, else whoever is nearest to where one looks */
-    async hear(said: string, picked: number | null): Promise<Soul[]> {
+    async hear(said: string, picked: number | null, /** by voice: so long it was, and so long it took to write it down */ voice?: {seconds: number, took: number}): Promise<Soul[]> {
         const {ids, text} = called(said, [...this.souls.values()]), to = ids ?? (picked !== null && this.souls.has(picked) ? [picked] : [closest(this.spots().filter(s => s.sort === 'person'), this.here('look'))?.id ?? -1]), who = to.flatMap(id => this.souls.get(id) ?? [])
+        const how = ids ? ids.length > 1 ? 'All of them were called.' : 'Named at the start of the sentence.' : picked !== null && this.souls.has(picked) ? 'You had picked them.' : 'Nobody was named or picked: the one nearest to the middle of the picture.'
+        for (const s of who) {
+            s.trace = new Trace(said)
+            if (voice) s.trace.add({title: 'Your voice becomes text', says: `"${said}" (${voice.seconds.toFixed(1)} s of speech, written down in ${(voice.took / 1000).toFixed(1)} s by a 28 MB model)`, code: 'talk/ears.ts, talk/run-models.ts'})
+            s.trace.add({title: `Who is meant: ${s.name}`, says: how, code: 'folk/words.ts: called()'})
+        }
         await Promise.all(who.map(async s => this._hears(s, text)))
         return who
     }
     private async _hears(s: Soul, text: string) {
-        const here = this.here(), first = parse(text, {spots: this.spots(), ...s.body.at, self: s.id, here})
+        const here = this.here(), first = parse(text, {spots: this.spots(), ...s.body.at, self: s.id, here, trace: s.trace ?? undefined})
         let h = first, by: 'words' | 'model' = 'words'
-        if (first.sure < 0.7 && this.helps.understand) { try { h = await this.helps.understand(text, this, s, first); if (h !== first) by = 'model' } catch (e) { console.warn('sense:', e) } }
+        if (first.sure < SURE && !this.helps.understand) s.trace?.add({title: 'The small model is not there yet', says: 'It is still being loaded (23 MB), so what the words say is taken.', code: 'folk/village.ts: _hears()'})
+        if (first.sure < SURE && this.helps.understand) { try { h = await this.helps.understand(text, this, s, first, s.trace ?? undefined); if (h !== first) by = 'model' } catch (e) { console.warn('sense:', e) } }
         s.memory.remember(`the player said to you: "${text}"`)
         this.heard(s, h, by)
         const does = h.tasks.filter(t => t.act !== 'say'), l = LINES[s.memory.trait.tone]
+        s.trace?.add({title: 'What came out', says: does.length ? does.map(t => `{act: '${t.act}'${t.type ? `, type: '${t.type}'` : ''}${t.to ? `, to: ${t.to.name} at ${t.to.x.toFixed(0)}, ${t.to.z.toFixed(0)}` : ''}${t.words ? `, words: '${t.words}'` : ''}}`).join('  then  ') : 'Nothing to do: they only answer.', code: 'folk/village.ts: _hears()'})
         if (does.length) {
             s.body.does(does)
             if (does[0].act !== 'talk' || !does[0].words) s.says(pick(l.yes, this.random))
