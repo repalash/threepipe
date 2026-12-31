@@ -1,5 +1,5 @@
 /* The voting page (/catalog/vote): on the shared look of /ui.css. Everything fits one screen, so a vote never needs a scroll. */
-.vote { display: flex; flex-direction: column; gap: 14px; height: 100vh; height: 100dvh; padding: 20px 24px 14px; box-sizing: border-box; min-width: 0; background: var(--canvas) }
+.vote { display: flex; flex-direction: column; gap: 14px; height: 100vh; height: 100dvh; padding: 20px 24px 14px; box-sizing: border-box; min-width: 0 }
 .vote header { text-align: center }
 .vote h1 { font-size: 20px; margin: 0 0 4px }
 .vote p { margin: 0 0 10px; color: var(--muted); font-size: 12px }
@@ -40,7 +40,7 @@
 .pick.right { box-shadow: 0 0 0 3px var(--success) }
 .pick.wrong { box-shadow: 0 0 0 3px var(--danger) }
 @media (max-width: 760px) {
-    .vote { height: calc(100dvh - 48px); padding: 12px; gap: 10px }
+    .vote { height: calc(100dvh - var(--bar-h)); padding: 12px; gap: 10px }
     .vote p { display: none }
     .pair { grid-template-columns: none; grid-template-rows: 1fr 1fr; gap: 10px }
     .vote kbd { display: none }

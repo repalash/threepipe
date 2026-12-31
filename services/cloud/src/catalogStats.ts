@@ -13,7 +13,7 @@ import {NAME, SOURCE} from './catalogRules.ts'
  *   live      its live view, its page or the editor was opened by a press (not one that opens by itself)
  *   download  a file of it was downloaded
  *   copy      its link or its code was copied
- *   share     the link to its page was copied
+ *   share     the link to its page was copied, or its share sheet opened
  *   arrive    the page was opened from a shared link of it (counted as `open` too)
  *   like      it was liked (not when a like is taken back)
  *   play      a game was played, a minute or more or a round to its end, with how long (`seconds`)

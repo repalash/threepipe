@@ -12,7 +12,8 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/ui.css">
 <link rel="stylesheet" href="/catalog/page.css">
-<script src="/ui.js" defer></script>
+<!-- not deferred: it draws the side bar as the page is read, before the first paint -->
+<script src="/ui.js"></script>
 <!-- the import map: threepipe, its plugins and the decoders built with the Worker (src/catalogPage.ts fills it in) -->
 <!-- where pinned generator modules are (src/catalogPage.ts fills it in) -->
 <meta name="files-a" content="">
@@ -22,7 +23,7 @@
 <body>
 <div id="login" class="center" hidden></div>
 <div id="app" class="frame">
-  <nav id="side"></nav>
+  <cloud-nav id="side" role="navigation" aria-label="threepipe cloud" page="catalog"></cloud-nav>
   <main aria-label="Asset catalog">
     <div class="toolbar sm-toolbar">
       <label class="search"><svg class="i" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5l3 3"/></svg>
