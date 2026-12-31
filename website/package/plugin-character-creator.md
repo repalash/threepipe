@@ -38,7 +38,7 @@ import {AreaLightShadowPlugin} from '@threepipe/webgi-plugins'
 
 const viewer = new ThreeViewer({canvas, msaa: true, rgbm: false, plugins: [new ProgressivePlugin(64), AreaLightShadowPlugin, HairPlugin, EyePlugin, SkinPlugin]})
 
-const model = await FaceModel.Load('https://files.threepipe.org/a/b09a5375a9532237/')
+const model = await FaceModel.Load('https://files.threepipe.org/a/87b0c9df4bf8ac95/')
 const face = await Face.Create(model, viewer.renderManager.webglRenderer, randomFace(7))
 viewer.scene.addObject(face.object)
 
