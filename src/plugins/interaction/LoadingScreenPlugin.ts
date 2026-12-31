@@ -511,11 +511,12 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
 
     protected _updateVisibility(processState: Map<string, {state: string, progress?: number|undefined}>, errors: number) {
         if (!this._viewer) return false
-        if (this.hideOnFilesLoad && (processState.size === 0 ||
-            errors === processState.size && this.hideOnOnlyErrors) && !this._isHidden) {
+        // (files that failed stay in the process state: alone they do not bring it back, or it would come on every change of the scene)
+        const nothingLoads = processState.size === 0 || errors === processState.size && this.hideOnOnlyErrors
+        if (this.hideOnFilesLoad && nothingLoads && !this._isHidden) {
             this.hideDelay ? this.hideWithDelay() : this.hide()
             return true
-        } else if (processState.size > 0 && this.showOnFilesLoading && this._isHidden) {
+        } else if (!nothingLoads && this.showOnFilesLoading && this._isHidden) {
             const sceneObjects = this._viewer.scene.modelRoot.children
             // (a scene without an environment is still being made, until it was seen once)
             if (sceneObjects.length > 0 && this.minimizeOnSceneObjectLoad && (this._viewer.scene.environment || this._wasSeen)) this.minimize()

@@ -497,6 +497,36 @@ describe('LoadingScreenPlugin enabled', () => {
         update()
         expect(p._mainDiv.classList.contains('loadingScreenDone')).toBe(true)
     })
+    test('a file that failed does not bring it back on each change of the scene, unless errors are to be shown', async() => {
+        vi.useFakeTimers()
+        try {
+            const {p, state, update} = inScene({hideDelay: 100})
+            state.set('a.glb', {state: 'downloading'}).set('missing.png', {state: 'error'})
+            update()
+            expect(p.visible).toBe(true)
+            state.delete('a.glb')
+            update()
+            await vi.advanceTimersByTimeAsync(700)
+            expect(p.visible).toBe(false)
+            for (let i = 0; i < 3; i++) {
+                p._sceneUpdate({hierarchyChanged: true}) // something is added to the scene
+                expect(p.visible).toBe(false)
+                update()
+                expect(p.visible).toBe(false)
+            }
+            // the next file shows it
+            state.set('b.glb', {state: 'downloading'})
+            update()
+            expect(p.visible).toBe(true)
+            state.delete('b.glb')
+            p.hideOnOnlyErrors = false
+            await vi.advanceTimersByTimeAsync(700)
+            update()
+            expect(p.visible).toBe(true)
+        } finally {
+            vi.useRealTimers()
+        }
+    })
     test('the loader starts again when it gets small or large: it can be another one there', () => {
         const {p, state, update} = inScene(), log: boolean[] = []
         p.addLoader({name: 'Mine', html: 'a', start: () => {
