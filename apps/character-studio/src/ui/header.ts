@@ -44,7 +44,7 @@ export function header(o: {session: Session, studio: Studio, stages: readonly st
         setTimeout(() => URL.revokeObjectURL(a.href), 1000)
         toast(file)
     }
-    const share = menu(h('button.export', {type: 'button'}, 'Export', icon('out') as any), () => [
+    const share = menu(h('button.export', {type: 'button', 'aria-label': 'Export'}, h('span', {}, 'Export'), icon('out') as any), () => [
         {label: 'Picture', small: 'PNG', run: async() => give(await studio.picture('image/png'), '.png')},
         {label: '3D character', small: 'GLB', run: async() => {
             toast('Making the GLB')

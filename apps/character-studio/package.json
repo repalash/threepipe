@@ -9,7 +9,8 @@
         "dev": "vite",
         "build": "NODE_ENV=production vite build",
         "preview": "vite preview",
-        "typecheck": "tsc -p tsconfig.json"
+        "typecheck": "tsc -p tsconfig.json",
+        "test:e2e": "node tests/e2e.mjs"
     },
     "dependencies": {
         "@fontsource-variable/inter-tight": "^5.2.5",

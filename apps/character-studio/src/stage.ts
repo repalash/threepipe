@@ -115,13 +115,19 @@ export function makeStage(canvas: HTMLCanvasElement) {
         from.fromArray(shot.from)
         at.fromArray(shot.at)
         // narrow windows see less to the sides: stand back
-        const tall = Math.max(1, 0.72 / aspect)
+        const tall = Math.max(1, 0.84 / aspect)
         from.sub(at).multiplyScalar(tall).add(at)
         // the person goes to the right when the camera and what it looks at go to the left
         const wide = 2 * from.distanceTo(at) * Math.tan(fov * Math.PI / 360) * aspect
         way.subVectors(at, from).cross(up).normalize().multiplyScalar(-right * wide)
         from.add(way)
         at.add(way)
+        // on a phone the controls are below: the person goes up
+        if (innerWidth <= 760) {
+            const rise = 0.12 * wide / aspect
+            from.y -= rise
+            at.y -= rise
+        }
         if (side !== right) {
             side = right
             light()

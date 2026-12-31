@@ -1,3 +1,4 @@
+import {PICTURES} from '../cast'
 import {SHOTS} from '../stage'
 import {h, icon} from '../ui/controls'
 import type {App, Screen} from '../main'
@@ -35,6 +36,6 @@ export function homeScreen(app: App): Screen {
                 h('.meta', {}, state, h('em', {}, '|'), revision),
                 h('.row', {}, h('button.primary', {type: 'button', onclick: () => app.go('sculpt')}, 'Continue sculpting', icon('next') as any), h('button.quiet', {type: 'button', onclick: () => app.save()}, 'Save version')),
                 h('.views', {role: 'group', 'aria-label': 'View'}, ...buttons)),
-            h('.cards', {}, ...CARDS.map(([to, title, what], i) => h('a.card', {href: '#' + to, 'data-stage': to}, h('small', {}, '0' + (i + 1)), h('strong', {}, title), h('span', {}, what), icon('out') as any)))),
+            h('.cards', {}, ...CARDS.map(([to, title, what], i) => h('a.card', {href: '#' + to, style: {backgroundImage: `url("${PICTURES}card-${to}.jpg")`}}, h('small', {}, '0' + (i + 1)), h('strong', {}, title), h('span', {}, what), icon('out') as any)))),
     }
 }
