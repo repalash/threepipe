@@ -211,6 +211,15 @@ async function init() {
         const step = now.step, k = story()[step], ask = asked, turn2 = stepped
         room()
         real = []
+        if ((k.carve || k.grow || k.fly) && !made.object) {
+            // these are done with the real pieces, which are still being made: the blocks stand till then, and `show` plays it
+            const rest = resting(step)
+            marks.all = drawn(young().tree, story(), step - 1, side(), false).marks
+            bodies = [...rest.bodies, ...debris(rest.fallen, -1)]
+            events = []
+            begin(1)
+            return
+        }
         if (k.years) {
             // the sun goes round, and what the dice have chosen falls
             const {fallen} = await decline(), rest = resting(step), start = 0.7

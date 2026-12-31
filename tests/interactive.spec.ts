@@ -3047,4 +3047,18 @@ test('shape-grammar', {tag: '@slow'}, async({page}) => {
         return [pulled, !layer.classList.contains('pulling') && was === JSON.stringify((window as any).__grammar.now.params)]
     })
     expect([on, off]).toEqual([true, true])
+
+    // the launch asked for while the rocket is still being made: its blocks stand until it is there, then it flies
+    await page.evaluate(() => {
+        const {viewer} = (window as any).__grammar, load = viewer.import.bind(viewer)
+        viewer.import = async(url: string, o: object) => { await new Promise(done => setTimeout(done, 1500)); viewer.import = load; return load(url, o) }
+    })
+    await page.locator('[data-name=rocket]').click()
+    await expect(say).toHaveText('Nobody modelled this rocket. 12 small steps made it.')
+    await page.evaluate(() => document.querySelectorAll<HTMLElement>('#timeline button')[10].click())
+    await page.waitForFunction(() => (window as any).__grammar.now.step === 10)
+    await page.locator('#next').click()
+    await expect(say).toHaveText('And up it goes.')
+    expect(await page.evaluate(() => { const {made, now} = (window as any).__grammar; return [!!made.object, now.end > 0] })).toEqual([false, true])
+    await page.waitForFunction(() => { const {made, now} = (window as any).__grammar; return made.object && now.end > 4 && now.t > 1 }, null, {timeout: 60_000})
 })
