@@ -253,7 +253,7 @@ const inputs = {
     hair: (r: FaceRecipe) => [r.hair, r.seed],
     brows: (r: FaceRecipe) => [r.brows, r.eyes?.lashes, r.hair?.color, r.hair?.grey, r.hair?.shine, r.seed],
     beard: (r: FaceRecipe) => [r.beard, r.hair?.color, r.hair?.grey, r.hair?.shine, r.seed],
-    fuzz: (r: FaceRecipe) => [r.fuzz, r.hair?.color, r.seed],
+    fuzz: (r: FaceRecipe) => [r.fuzz, r.hair?.color, r.skin?.melanin, r.seed],
 }
 const irisOf = ({eyes}: FaceRecipe): IrisOptions => typeof eyes?.color === 'object' ? eyes.color : IRIS_COLORS[eyes?.color ?? 'brown']
 /** For the eyes of {@link Face.eyes}, each with its own veins */
@@ -585,6 +585,10 @@ export class Face {
                 Object.assign((e.material as any).userData._eye, this._iris, {pupil: r.eyes?.pupil ?? 1.7, irisColor: '#b9b1a7', iris: irisOf(r), scleraColor: '#' + new Color(SCLERA).multiplyScalar(r.eyes?.white ?? 1).getHexString(), catchlight: EYE_DEFAULTS.catchlight * (r.eyes?.shine ?? 1)})
                 ;(e.material as any).setDirty()
             }
+            for (const t of this._tissues) {
+                (t.material as any).color.setScalar(r.eyes?.white ?? 1)
+                ;(t.material as any).setDirty()
+            }
         }
         if (old !== this._iris) Face._disposeIris(old)
         if (sclera) {
@@ -747,7 +751,7 @@ export class Face {
     }
 
     /** The fine fair hair that is all over a face, but not on the lids and the lips. One sees it from near, and where light comes from the side */
-    private *_growFuzz({fuzz = 1, hair, seed = 0}: FaceRecipe): Steps<Mesh2 | undefined> {
+    private *_growFuzz({fuzz = 1, hair, skin, seed = 0}: FaceRecipe): Steps<Mesh2 | undefined> {
         if (fuzz <= 0) return undefined
         const {places, eyes, ages} = this.model.info, [mx, my, mz] = places.mouth, [nx, ny, nz] = places.nose, balls = eyes[ages[0]], way = new Vector3(), [eu, pheo] = pigmentOf(hair?.color)
         return yield *this._strands(growHairSteps(this._rest as any, {
@@ -762,8 +766,8 @@ export class Face {
             // down and to the ears, on the forehead to the sides
             // no two of them the same way
             comb: p => way.set(0.5 * Math.sin(9e3 * p.x + 7e3 * p.y) + Math.sign(p.x) * MathUtils.lerp(0.45, 1, MathUtils.smoothstep(p.y, 0.02, 0.05)), MathUtils.lerp(-1, -0.15, MathUtils.smoothstep(p.y, 0.02, 0.05)), -0.25).multiplyScalar(1.7),
-            // fair, also for people with dark hair
-            pigment: [MathUtils.clamp(0.2 * eu, 0.06, 0.6), Math.min(0.1, 0.2 * pheo)],
+            // fair, also for people with dark hair, but dark on dark skin, whatever colour the hair is dyed
+            pigment: [Math.max(MathUtils.clamp(0.2 * eu, 0.06, 0.6), 2.5 * MathUtils.smoothstep(skin?.melanin ?? 0, 0.1, 1.1)), Math.min(0.1, 0.2 * pheo)],
         }), {scatter: 0.6, specular: 0.7, minWidth: 0.3, movingMinWidth: 0.45, fade: 0.3, depth: 0.15, tufts: 0})
     }
 

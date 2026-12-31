@@ -22,5 +22,6 @@ All notable changes to this plugin will be documented in this file.
 - More of a face comes from numbers: `skin.poreSize` and `wrinkles`, `eyes.veins`, `yellow` and `lashes`, `hair.line`, `temples` and `crown`. Each seed has its own pores and veins
 - `FaceRecipe.fuzz`: the fine fair hair of a face, and `skin.oil`: a nose, a forehead and a chin that shine. The eyes know where the lids are
 - `FaceSkin`: draws the skin of one person into the maps: melanin, redness, freckles, moles, age spots, blemishes, a shaved beard, between the skins of three ages
+- The fine hair of a face is dark on dark skin, also when the hair is dyed. It was blond
 - `FaceRecipe.eyes`: `white` and `shine`, how bright the white is and the lights in it
 - `FaceRecipe.hair.coils`: ringlets, as wide as you want. `scripts/from-pictures`: the shape and the skin of a person from a few pictures
