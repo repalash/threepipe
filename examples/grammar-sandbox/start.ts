@@ -19,7 +19,7 @@ const NUMBERS: [string, string, number | string][] = [
 export function setTable(t: Table) { for (const [id, key, v] of NUMBERS) { const s = t.get(id).settings?.[key]; if (!s) throw new Error(`grammar-sandbox: no ${id}.${key}`); s.value = v } }
 /** the game puts a few plants and people round a town centre: here nothing (the land's own things stand where they stand) */
 export const nothingPlaced = () => Object.fromEntries(Object.keys(PLACES).filter(id => !['town-centre', 'villager', 'scout', 'pond'].includes(id)).map(id => [id, [] as [number, number][]]))
-export const STOCK = {food: 60, wood: 240, stone: 160, ore: 40}
+export const STOCK = {food: 20, wood: 60, stone: 30, ore: 20}
 /** the camp in the middle */
 export const CAMP: Omit<Placed, 'id'>[] = [
     {item: 'campfire', x: 0, z: 0, turn: 0, seed: 0}, {item: 'bench', x: -3.4, z: 2, turn: 2.1, seed: 0}, {item: 'bench', x: 3.2, z: 2.6, turn: -2.25, seed: 1}, {item: 'well', x: 9, z: 5, turn: -2, seed: 0},

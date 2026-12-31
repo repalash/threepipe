@@ -20,6 +20,8 @@ export interface About {spots: Spot[], x: number, z: number, /** who is spoken t
 
 const PLEASE = /^(?:(?:hey|hi|ok|okay|well|now|so|please|just|quickly|go and|go on and|try to|and|then|also)[\s,]+|(?:can|could|will|would) you\s+|i (?:want|need|would like) you to\s+|you (?:should|must|have to|need to)\s+|why don'?t you\s+|let'?s\s+(?!have)|let us\s+(?!have)|go (?=(?:chop|cut|mine|dig|pick|gather|collect|build|talk|speak|say|tell|ask|sleep|sit|rest|hunt|find|get|fetch|bring|help|wave|dance|follow|warm)\b))+/
 const ASKS = /^(?:how|what|who|why|when|where|which|do you|did you|are you|is it|is there|were you|have you|am i|does|tell me|don'?t you think|hello|hi|hey|good (?:morning|day|evening|night|job|work)|thank|thanks|well done|nice|sorry|i (?:like|love|hate|am (?!starving|hungry|cold|freezing)))\b/
+/** what somebody finds, or has heard: no order. Those who hear it bear it in mind when they decide */
+const FINDS = /^(?:i (?:think|believe|guess|heard|hear|wonder|feel|hope|fear)|we (?:should|could|might)|they say|maybe|perhaps|it (?:would|might|will|looks|seems)|there (?:is|are|will)|someone|somebody|nobody|everybody|everyone)\b/
 /** acts by their words, the first that fits */
 const VERBS: [act: Act, says: RegExp][] = [
     ['stop', /^(?:stop|halt|freeze|enough|wait\b(?! for)|hold (?:on|it)|stand still|do ?n[o']?t move|stay(?! (?:with|close|by|near))|never mind|forget it)/],
@@ -35,7 +37,7 @@ const VERBS: [act: Act, says: RegExp][] = [
     ['haul', /\b(?:haul|unload|deliver|(?:take|carry|bring) (?:the|this|that|your|it) ?(?:wood|stones?|food|berries|load|ore)?\b.*\bto\b)/],
     ['wave', /\b(?:wave|greet everyone)\b/],
     ['dance', /\b(?:dance|celebrate|party|cheer|jump)\b/],
-    ['rest', /\b(?:rest|sleep|nap|sit|relax|lie down|(?:have|take) a break|warm (?:yourself )?up|warm yourself|take it easy|go home)\b/],
+    ['rest', /\b(?:rest|sleep|nap|(?:to|in) bed|sit|relax|lie down|(?:have|take) a break|warm (?:yourself )?up|warm yourself|take it easy|go home)\b/],
     ['go', /\b(?:go|walk|run|head|move|visit|get to|travel|wander|check|look at|see|(?:get|fetch|bring) (?:\w+ ){0,3}water)\b/],
 ]
 /** those that need a place, a person or a thing to be clear */
@@ -90,6 +92,7 @@ export const closest = (all: Spot[], to: {x: number, z: number}): Spot | undefin
 function clause(text: string, a: About): [Task, number] {
     const t = text.replace(PLEASE, '').replace(/[\s,;.!]+$/, '')
     if (/\?\s*$/.test(text) && !/^(?:can|could|will|would) you\b/.test(text) || ASKS.test(t)) return [{act: 'say', words: text}, 0.9]
+    if (FINDS.test(t)) return [{act: 'say', words: text}, 0.9]
     for (const [act, says] of VERBS) if (says.test(t)) {
         const r = taskOf(act, t, a)
         // ("we need a house": what is needed is built, "I need wood": it is fetched)
@@ -122,7 +125,8 @@ export function called(said: string, names: {id: number, name: string}[]): {ids:
     const all = /^\s*(?:hey\s+|ok(?:ay)?\s+)?(?:everyone|everybody|all of you|you all|folks|guys|people|team|both of you)\b[\s,:!.-]*/i.exec(said)
     if (all) return {ids: names.map(n => n.id), text: said.slice(all[0].length)}
     const first = /^\s*(?:hey\s+|hi\s+|hello\s+|ok(?:ay)?\s+)?([a-z]+)\b[\s,:!.-]*/i.exec(said)
-    if (first) {
+    // ("Wren is sad" is said about Wren, not to Wren)
+    if (first && !/^\s*[a-z]+(?:'s\b|\s+(?:is|was|has|had|looks?|seems?|feels?|needs?|wants?|likes?|hates?|loves?|and|says?|said|did|does|will|would|never|always)\b)/i.test(said)) {
         const who = names.map(n => ({n, s: near(first[1].toLowerCase(), n.name.toLowerCase())})).filter(o => o.s > 0.7).sort((a, b) => b.s - a.s)[0]
         if (who) return {ids: [who.n.id], text: said.slice(first[0].length) || 'hello'}
     }

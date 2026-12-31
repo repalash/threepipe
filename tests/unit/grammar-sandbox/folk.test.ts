@@ -2,6 +2,8 @@
 import {describe, expect, test} from 'vitest'
 import {apart, find, near} from '../../../examples/grammar-sandbox/folk/places.js'
 import {called, parse} from '../../../examples/grammar-sandbox/folk/words.js'
+import {judgeBy} from '../../../examples/grammar-sandbox/folk/decide.js'
+import type {Judge} from '../../../examples/grammar-sandbox/folk/mind.js'
 import {begin} from './on-flat.js'
 
 describe('what they understand by words', () => {
@@ -12,7 +14,7 @@ describe('what they understand by words', () => {
         ['go talk to Wren', 'talk>Wren sure'], ['tell Ash he is lazy', 'talk>Ash=he is lazy sure'], ['we need a house here', 'build:house>there sure'], ['build a watchtower next to the well', 'build:tower>well sure'], ['take a nap', 'rest sure'],
         ['mine some stone', 'mine>stone sure'], ['walk over to the campfire', 'go>campfire sure'], ['we are out of firewood', 'chop>tree sure'], ['come here', 'go>there sure'], ['head over to the market stall and wait', 'go>market stall stop sure'],
         ['chop a tree and then sit by the fire', 'chop>tree rest>campfire sure'], ['go to the wel', 'go>well sure'], ['go to the camp fire', 'go>campfire sure'], ['how are you today?', 'say sure'], ['thanks, good job!', 'say sure'], ['dance!', 'dance sure'],
-        ['the moon is made of cheese', 'say unsure'], ['hello', 'say sure'],
+        ['the moon is made of cheese', 'say unsure'], ['hello', 'say sure'], ['go to bed', 'rest sure'], ['I think we should all go to bed early today', 'say sure'], ['we should build a house', 'say sure'],
     ])('%s', (said, is) => { expect(does(said)).toBe(is) })
     test('the kind of tree that was asked for, else the nearest', () => {
         const pine = parse('chop the pine tree', a).tasks[0].to!, any = parse('chop a tree', a).tasks[0].to!
@@ -26,6 +28,8 @@ describe('what they understand by words', () => {
         expect(called('hey rowen come here', names)).toEqual({ids: [g.who('Rowan').id], text: 'come here'})
         expect(called('everyone dance', names)).toEqual({ids: names.map(n => n.id), text: 'dance'})
         expect(called('go to the well', names)).toEqual({ids: null, text: 'go to the well'})
+        // (about somebody, not to them)
+        for (const t of ['Wren is sad', 'Ash looks tired today', 'Fern and Ash are friends']) expect(called(t, names)).toEqual({ids: null, text: t})
     })
     test('words nearly the same, and those that are not', () => {
         expect(apart('sunflwer', 'sunflower')).toBe(1)
@@ -100,30 +104,90 @@ describe('what they do for it', () => {
     })
 })
 
-describe('what they do by themselves', () => {
-    test('left alone for five minutes they work, talk and rest, each a little differently; the wagon takes loads', () => {
-        const g = begin(3), did = new Map<string, Set<string>>()
-        let loaded = 0
-        const was = {...g.res}
-        g.run(300, () => { for (const s of g.v.souls.values()) { if (s.body.task) did.set(s.name, (did.get(s.name) ?? new Set()).add(s.body.task.act)); loaded = Math.max(loaded, s.load.many) } return false })
-        expect(did.size).toBe(5)
-        for (const [, acts] of did) expect(acts.size).toBeGreaterThan(1)
-        expect(new Set([...did.values()].flatMap(d => [...d])).size).toBeGreaterThan(4)
-        expect(loaded).toBeGreaterThan(0)
-        expect(g.res.wood + g.res.stone + g.res.food + g.res.ore).toBeGreaterThan(was.wood + was.stone + was.food + was.ore)
-        // (nobody stands about for good)
-        for (const s of g.v.souls.values()) expect(s.mind.memory.length).toBeGreaterThan(1)
+/** a judge in place of the model: it finds that to fit whose words stand in the story, by these */
+const judge = (by: [story: RegExp, wish: RegExp][], asked: string[] = []): Judge => async(story, wishes) => { asked.push(story); return wishes.map(w => by.reduce((s, [a, b]) => s + (a.test(story) && b.test(w) ? 20 : 0), 0)) }
+/** time goes on, and whoever thinks is waited for */
+const lives = async(g: ReturnType<typeof begin>, seconds: number, each: () => void = () => { /* */ }) => { for (let k = 0; k < seconds * 10; k++) { g.run(0.1); if ([...g.v.souls.values()].some(s => s.mind.thinking)) await new Promise(r => setTimeout(r)); each() } }
+
+describe('what they decide, by the model', () => {
+    test('without it they decide nothing, and still do what they are told', async() => {
+        const g = begin()
+        g.run(20)
+        for (const s of g.v.souls.values()) { expect(s.body.busy).toBe(false); expect(s.mind.decision).toBe(null) }
+        await g.v.hear('go to the well', g.who('Ash').id)
+        g.run(0.3)
+        expect(g.who('Ash').body.task).toMatchObject({act: 'go'})
     })
-    test('at night they sleep by the fire', () => {
+    test('what it finds to fit best is done; how they feel, what the camp lacks and the hour are in what it is told', async() => {
+        const g = begin(), asked: string[] = [], ash = g.who('Ash'), wren = g.who('Wren')
+        g.res.stone = 0
+        Object.assign(ash.mind.needs, {energy: 0.1})
+        Object.assign(wren.mind.needs, {food: 0.1})
+        g.v.helps.judge = judge([[/needs rest/, /^sleep$/], [/needs food/, /^eat/], [/strong and awake/, /^break stones/]], asked)
+        await lives(g, 3)
+        expect(asked.find(t => t.startsWith('Ash'))).toMatch(/^Ash is grumpy and lazy, but strong\. It is noon\. Ash feels dead tired and needs rest\. .*The camp needs more stones\./)
+        expect(ash.body.task).toMatchObject({act: 'rest'})
+        expect(wren.body.task).toMatchObject({act: 'pick'})
+        expect(g.who('Rowan').body.task).toMatchObject({act: 'mine'})
+        const d = ash.mind.decision!
+        expect(d.options[d.chosen].wish).toBe('sleep')
+        expect(d.options.reduce((s, o) => s + o.share, 0)).toBeCloseTo(1)
+    })
+    test('what the player says without telling them to do something makes them think again, with that in mind', async() => {
+        const g = begin(), s = g.who('Fern'), asked: string[] = []
+        g.v.helps.judge = judge([[/winter is coming/, /^build/], [/^(?!.*winter)/, /^eat/]], asked)
+        await lives(g, 3)
+        expect(s.body.task).toMatchObject({act: 'pick'})
+        await g.v.hear('the winter is coming', s.id)
+        await lives(g, 3)
+        expect(asked.at(-1)).toContain('The player told Fern: the winter is coming.')
+        expect(s.body.task).toMatchObject({act: 'build'})
+    })
+    test('they think one after the other: only one goes to build the house that is needed', async() => {
+        const g = begin()
+        g.v.helps.judge = judge([[/needs another house/, /^build/], [/./, /^explore/]])
+        await lives(g, 4)
+        expect([...g.v.souls.values()].filter(s => s.body.task?.act === 'build').length).toBe(1)
+    })
+    test('who somebody is is the player\'s to write', async() => {
+        const g = begin(), s = g.who('Rowan')
+        s.mind.who = 'a famous dancer'
+        g.v.helps.judge = judge([[/famous dancer/, /^dance/]])
+        await lives(g, 2)
+        expect(s.body.task).toMatchObject({act: 'dance'})
+    })
+    test('an order that comes while they think goes first; the same thing is not offered a third time', async() => {
+        const g = begin(), s = g.who('Rowan')
+        let answer: (v: number[]) => void = () => { /* */ }
+        g.v.helps.judge = async(_, w) => new Promise(r => { answer = r; void w })
+        g.run(3)
+        expect(s.mind.thinking).toBe(true)
+        await g.v.hear('go to the well', s.id)
+        answer([9])
+        await new Promise(r => setTimeout(r))
+        g.run(0.3)
+        expect(s.body.task).toMatchObject({act: 'go', told: true})
+        const h = begin(), chosen: string[] = []
+        h.v.helps.judge = judge([[/./, /^dance/]])
+        let at = -1
+        await lives(h, 60, () => { const d = h.who('Ash').mind.decision; if (d && d.at !== at) { at = d.at; chosen.push(d.options[d.chosen].wish) } })
+        expect(chosen.slice(0, 2)).toEqual(['dance', 'dance'])
+        expect(chosen[2]).not.toBe('dance')
+    })
+    test('the model leans to some sentences whatever it is told: that is taken off', async() => {
+        const lean: Record<string, number> = {sleep: 5, dance: 0}, by = judgeBy(async(text, ends) => ends.map(e => (e.includes('sleep') ? lean.sleep : lean.dance) + (text.includes('merry') && e.includes('dance') ? 2 : 0)))
+        expect(await by('Ash is merry. It is noon.', ['sleep', 'dance'])).toEqual([0, 2])
+    })
+    test('sleep lasts the night through, and in the morning they get up', async() => {
         const g = begin(5)
         g.page.hour = 23
-        g.run(60)
-        const asleep = [...g.v.souls.values()].filter(s => !s.wagon && ['sleep', 'sit'].includes(g.play.acts.get(s.id)?.clip ?? '')).length
-        expect(asleep).toBe(4)
-        // (and in the morning they get up)
+        g.v.helps.judge = judge([[/It is night/, /^sleep$/], [/It is morning/, /^eat/]])
+        await lives(g, 60)
+        const asleep = () => [...g.v.souls.values()].filter(s => g.play.acts.get(s.id)?.clip === 'sleep').length
+        expect(asleep()).toBe(4)
         g.page.hour = 7
-        g.run(70)
-        expect([...g.v.souls.values()].filter(s => g.play.acts.get(s.id)?.clip === 'sleep').length).toBeLessThan(4)
+        await lives(g, 40)
+        expect(asleep()).toBe(0)
     })
     test('somebody new gets a name and a mind; taken off, and put back, is the same one', () => {
         const g = begin(), w = g.play.world, u = w.spawnUnit(0, 'folk', 70, 70)

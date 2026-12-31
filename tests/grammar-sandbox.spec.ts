@@ -21,6 +21,12 @@ test('grammar-sandbox: folk live there, do what they are told, and can be lifted
     await page.locator('.f-say input').fill('stop')
     await page.keyboard.press('Enter')
     await expect(ash).toContainText('waiting here')
+    // how somebody decides is shown (here by a judge that likes to dance, in place of the model)
+    await page.evaluate(() => { (window as any).__sandbox.village.helps.judge = async(_: string, wishes: string[]) => wishes.map(w => w === 'dance' ? 9 : 0) })
+    await page.getByRole('button', {name: 'Think again'}).click()
+    await expect(page.locator('.f-options .chosen')).toContainText('dance')
+    await expect(page.locator('.f-mind p')).toContainText('Ash is grumpy and lazy, but strong.')
+    await page.evaluate(() => { const {village} = (window as any).__sandbox; village.helps.judge = undefined; void village.hear('stop', [...village.souls.values()].find((o: any) => o.name === 'Ash').id) })
     // lifted, and put down elsewhere
     const id = await page.evaluate(() => { const {village, controls} = (window as any).__sandbox, s = [...village.souls.values()].find((o: any) => o.name === 'Ash') as any, {x, z} = s.body.at; controls.flyTo({x, z, dist: 26}, true); return s.id as number })
     await page.waitForTimeout(2500)

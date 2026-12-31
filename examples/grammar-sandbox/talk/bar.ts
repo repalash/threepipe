@@ -2,6 +2,7 @@ import type {Soul, Village} from '../folk/village.js'
 import type {ModelId} from './model-list.js'
 import {Models} from './models.js'
 import type {Ears} from './ears.js'
+import {Thoughts} from './thoughts.js'
 
 // The page's own two cards: who lives here and what they are at (top left), and the line to talk to them (over the sandbox's tray).
 
@@ -10,7 +11,7 @@ const MIC = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke=
 const FACE: Record<Soul['mind']['mood'], string> = {happy: '☺', fine: '●', tired: 'z', hungry: '!', lonely: '…'}
 /** what can be said, one after the other in the empty line */
 const HINTS = ['Go to the well', 'Chop a tree, then sit by the fire', 'Build a house here', 'Tell Ash he is lazy', 'Everyone, dance!', 'Follow me', 'I am starving, find us something to eat', 'What are you doing?', 'Clover, go to the hay']
-const BRAINS: [ModelId, string, string][] = [['sense', 'Understands what you mean', 'By words alone until it is there'], ['ears', 'Hears you speak', 'Loaded when you first press the microphone'], ['voice', 'Talks freely', 'A language model; ready-made lines until it is there']]
+const BRAINS: [ModelId, string, string][] = [['mind', 'Decides what they do', 'Until it is there they only do as they are told'], ['sense', 'Understands what you mean', 'By words alone until it is there'], ['ears', 'Hears you speak', 'Loaded when you first press the microphone'], ['voice', 'Talks freely', 'A language model; ready-made lines until it is there']]
 
 export interface Desk {village: Village, models: Models, ears: Ears, picked(): number | null, pick(id: number | null): void, say(text: string): void, load(m: ModelId): void}
 export class Bar {
@@ -22,6 +23,7 @@ export class Bar {
     private _brains = make('details', 'f-brains')
     private _rows = new Map<number, HTMLElement>()
     private _hint = 0
+    private _thoughts = new Thoughts(() => { const {state, part, why} = this._d.models; return state.mind === 'ready' ? null : state.mind === 'loading' ? `The model that decides is being loaded: ${Math.round(part.mind * 100)}%` : state.mind === 'failed' ? `The model that decides did not load: ${why.mind}` : 'The model that decides is not loaded: see Their brains' })
 
     constructor(private _d: Desk) {
         const {input} = this, form = make('form', 'f-say', this._to, input, this._mic)
@@ -45,7 +47,7 @@ export class Bar {
         addEventListener('blur', () => void this.speak(false))
         const top = this._brains.appendChild(make('summary', '', 'Their brains'))
         top.title = 'Which models run in this page'
-        this.root.append(make('div', 'f-folk', this._list, this._brains), form)
+        this.root.append(make('div', 'f-folk', this._list, this._brains), this._thoughts.root, form)
         setInterval(() => { this._hint = (this._hint + 1) % HINTS.length; this._words() }, 5000)
         this.models()
         this.draw()
@@ -96,7 +98,7 @@ export class Bar {
                 this._rows.set(s.id, r)
                 this._list.append(r)
             }
-            const {task} = s.body, does = s.body.held ? 'up in the air!' : task ? v.wordsFor(task) : 'looking round', load = s.load.many ? ` (${s.load.many} ${s.load.what})` : '', text = does + load
+            const {task} = s.body, does = s.body.held ? 'up in the air!' : s.mind.thinking ? 'thinking…' : task ? v.wordsFor(task) : 'nothing', load = s.load.many ? ` (${s.load.many} ${s.load.what})` : '', text = does + load
             const [face, , span] = r.children as unknown as HTMLElement[]
             if (span.textContent !== text) span.textContent = text
             const {mood} = s.mind
@@ -104,6 +106,8 @@ export class Bar {
             r.setAttribute('aria-pressed', String(picked === s.id))
         }
         this._words()
+        this._thoughts.show(v.souls.get(picked ?? -1) ?? null)
+        document.body.classList.toggle('minding', v.souls.has(picked ?? -1))
     }
     /** the models: what each is for, whether it is there */
     models() {

@@ -124,7 +124,7 @@ export class Body {
         return true
     }
     private *_rest(t: Task): Script {
-        const tired = this._soul.mind.needs.energy < 0.3 || this._v.night, to = t.to ?? this._v.seat(this.at)
+        const tired = t.words === 'sleep' || this._soul.mind.needs.energy < 0.3 || this._v.night, to = t.to ?? this._v.seat(this.at)
         if (to) yield* this.walk(to, to.kind === 'bench' ? -0.35 : 0.5)
         if (this._soul.wagon) { yield* this.wait(t.told ? 25 : 12); return true }
         const u = this.unit

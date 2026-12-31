@@ -13,6 +13,7 @@ import {Weather} from '../grammar-rts/items/weather.js'
 import {kitSoon} from '../grammar-rts/looklab/hall.js'
 import {makeViewer} from '../grammar-rts/review/look.js'
 import {HOLDS} from './folk/body.js'
+import {judgeBy} from './folk/decide.js'
 import {Sense} from './folk/sense.js'
 import {messagesFor, tidy} from './folk/talker.js'
 import {Village} from './folk/village.js'
@@ -88,6 +89,7 @@ async function init() {
     const pick = (id: number | null) => { sandbox!.pick(id); const s = id === null ? undefined : village.spotOf(id); if (s) controls.flyTo({x: s.x, z: s.z, dist: Math.min(controls.goal.dist, 34)}) }
     const load = async(m: ModelId) => {
         if (!await models.load(m)) return
+        if (m === 'mind') village.helps.judge = judgeBy(models.follows)
         if (m === 'sense' && !village.helps.understand) village.helps.understand = (await new Sense(models.embed).load()).understand
         if (m === 'voice') village.helps.talk = async(who, said, v) => tidy(await models.talk(messagesFor(who, said, v, field.time.hour)), who.name)
     }
@@ -143,12 +145,12 @@ async function init() {
     cam.fov = table.number('camera-view', 'lens')
     // (the camp in the part of the picture that no card covers)
     controls.flyTo({x: phone ? 0 : 2, z: phone ? -3 : 0, dist: phone ? 96 : 84, yaw: YAW, pitch: 36 * Math.PI / 180}, true)
-    ;(window as any).__sandbox = {viewer, field, game, village, sandbox, controls, weather, models, sense: async() => load('sense'), say, pick, bar, wagons}
+    ;(window as any).__sandbox = {viewer, field, game, village, sandbox, controls, weather, models, load, say, pick, bar, wagons}
     // (gone once it was drawn)
     busy('', 1)
     requestAnimationFrame(() => requestAnimationFrame(() => { el('loading').classList.add('gone'); setTimeout(() => el('loading').remove(), 700) }))
-    // the one that understands comes by itself, once the picture stands (not on a line that is paid by what goes through it)
-    if (q.get('models') !== '0' && !(navigator as any).connection?.saveData) setTimeout(() => void load('sense'), 4000)
+    // the one that decides and the one that understands come by themselves (not on a line that is paid by what goes through it: there one asks for them)
+    if (q.get('models') !== '0' && !(navigator as any).connection?.saveData) void load('mind').then(async() => load('sense'))
 }
 
 _testStart()

@@ -5,7 +5,7 @@ import type {Command, Unit, World} from '../../grammar-rts/sim/world.js'
 import {isBridge, type Placed, THINGS} from '../../grammar-rts/things/things.js'
 import {Body, HOLDS} from './body.js'
 import {answer, LINES, pick} from './lines.js'
-import {Mind, type Trait, TRAITS, WAGON} from './mind.js'
+import {type Judge, Mind, type Trait, TRAITS, WAGON} from './mind.js'
 import {BUILDS, type Spot, spotsOf} from './places.js'
 import {called, closest, type Heard, parse, type Task} from './words.js'
 
@@ -19,6 +19,8 @@ type Res = 'food' | 'wood' | 'stone' | 'ore'
 const STORES: Record<Res, string[]> = {wood: ['woodpile', 'campfire'], food: ['stall', 'barrels', 'campfire'], stone: ['signpost', 'woodpile', 'campfire'], ore: ['stall', 'campfire']}
 /** (bits of the ways' map: sim/path.ts has 1, 2 and 4) */
 const THING = 8
+/** wood the campfire takes each second */
+const BURNS = 0.12
 
 export class Soul {
     readonly body: Body
@@ -30,8 +32,10 @@ export class Soul {
     thinks(text: string) { this._v.said(this, text, 'think') }
 }
 
-/** who understands more than words (sense.ts), and who talks (talker.ts); both may be missing */
+/** the models: who decides what they do by themselves (decide.ts; until it is there they only do as they are told), who understands more than words
+ * (sense.ts), who talks (talker.ts) */
 export interface Helps {
+    judge?: Judge
     understand?: (text: string, v: Village, self: Soul, first: Heard) => Promise<Heard>
     talk?: (who: Soul, said: string, v: Village) => Promise<string>
 }
@@ -64,6 +68,10 @@ export class Village {
     get world(): World { return this.play.world }
     get time() { return this.play.world.time }
     get night() { const h = this._place.hour(); return h > 21.5 || h < 5.5 }
+    get partOfDay() { const h = this._place.hour(); return this.night ? 'night' : this.evening ? 'evening' : h < 11 ? 'morning' : h < 14 ? 'noon' : 'afternoon' }
+    /** there is enough of everything for a house; and one is needed, and nobody at it */
+    get canBuild() { return !this.play.cannotBuild('house') }
+    get lacksHouse() { const {houses, people} = this.play.state; return this.canBuild && houses.length * 2 < people.length && ![...this.souls.values()].some(s => s.body.task?.act === 'build' || s.body.queue.some(t => t.act === 'build')) }
     get evening() { const h = this._place.hour(); return h > 17.5 && h <= 21.5 }
     private get _half() { return this.world.map.w * TILE / 2 }
     order(c: Command) { this.world.obey(c) }
@@ -81,6 +89,9 @@ export class Village {
         const dt = Math.min(1, Math.max(0, now - this._then))
         this._then = now
         this._census()
+        // (the fire burns wood)
+        const {res} = this.world.players[0]
+        res.wood = Math.max(0, res.wood - dt * BURNS)
         for (const s of this.souls.values()) { s.body.step(); s.mind.step(dt) }
     }
     private _census() {
@@ -193,7 +204,7 @@ export class Village {
             if (!news && this.random() < 0.6) { seen(); b.says(pick(lb.chats, this.random)); yield* wait(2.6); a.says(pick(la.answers, this.random)); yield* wait(2) }
         } finally { over.is = true }
         for (const [s, o] of [[a, b], [b, a]]) { s.mind.needs.company = Math.min(1, s.mind.needs.company + 0.6); s.mind.needs.joy = Math.min(1, s.mind.needs.joy + 0.12); s.mind.remember(`you had a chat with ${o.name}`) }
-        if (news) b.mind.remember(`${a.name} told you: ${news}`)
+        if (news) { b.mind.remember(`${a.name} told you: ${news}`); b.mind.hears(a.name, news) }
         return true
     }
     /** The player says something, to one, or (none picked) to whom it is addressed: by name, everybody, else whoever is nearest to where one looks */
@@ -209,14 +220,17 @@ export class Village {
         s.mind.remember(`the player said to you: "${text}"`)
         s.mind.needs.company = Math.min(1, s.mind.needs.company + 0.15)
         this.heard(s, h, by)
-        const does = h.tasks.filter(t => t.act !== 'say'), l = LINES[s.mind.trait.tone]
+        const does = h.tasks.filter(t => t.act !== 'say'), l = LINES[s.mind.trait.tone], lasts = /\b(?:from now on|always|every (?:day|night|time)|never|keep|your job|whenever|today)\b/i.test(text)
+        // (what is no question they bear in mind when they decide; what is to last, for longer)
+        if (!/\?/.test(text) && (lasts || !does.length)) s.mind.hears('The player', text, lasts ? 900 : 180)
         if (does.length) {
             s.body.does(does)
             s.mind.thought = 'You asked me to'
             if (does[0].act !== 'talk' || !does[0].words) s.says(pick(l.yes, this.random))
             return
         }
-        // (only talk: they go on with what they do)
+        // (only talk: they think again, with that in mind)
+        if (!/\?/.test(text)) s.mind.again()
         if (this.helps.talk) { try { const reply = await this.helps.talk(s, text, this); if (reply) { s.says(reply); s.mind.remember(`you answered: "${reply}"`); return } } catch (e) { console.warn('talk:', e) } }
         s.says(h.sure < 0.35 && !/\?/.test(text) && text.split(' ').length > 1 ? pick(l.what, this.random) : answer(s, text, this))
     }

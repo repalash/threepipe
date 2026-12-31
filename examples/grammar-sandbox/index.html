@@ -47,6 +47,15 @@
         .f-brains { margin: 4px 4px 2px; border-top: 1px solid var(--p-line); font-size: 13px; } .f-brains summary { padding: 9px 4px 7px; font-weight: 600; cursor: pointer; }
         .f-brain { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 5px 4px; } .f-brain b { display: block; font-size: 13px; line-height: 1.25; } .f-brain small { display: block; font-size: 11.500px; line-height: 1.3; color: var(--p-muted); }
         .f-brain button { min-height: 34px; padding: 0 9px; font-size: 12px; font-variant-numeric: tabular-nums; } .f-brain button:disabled { cursor: default; opacity: .75; } .f-brain.ready button { border-color: transparent; background: #dcebd0; opacity: 1; } .f-brain.failed small { color: #b0452a; }
+        /* how the one who is picked decided */
+        body.minding .s-card { display: none; }
+        .f-mind { position: absolute; right: calc(14px + env(safe-area-inset-right)); top: calc(12px + env(safe-area-inset-top)); width: 286px; max-height: calc(100% - 210px); overflow-y: auto; scrollbar-width: thin; padding: 10px 14px 12px; background: var(--p-paper); border-radius: 16px; box-shadow: var(--shadow); pointer-events: auto; font-size: 13px; }
+        .f-head { display: flex; align-items: center; justify-content: space-between; } .f-mind h3 { margin: 0; font-size: 17px; } .f-mind h4 { margin: 10px 0 3px; font-size: 12px; color: var(--p-muted); }
+        .f-head button { min-height: 32px; padding: 0 10px; font-size: 12px; } .f-mind label span { display: block; margin: 6px 0 3px; font-size: 12px; font-weight: 700; color: var(--p-muted); }
+        .f-mind textarea { width: 100%; box-sizing: border-box; padding: 6px 9px; border: 1px solid var(--p-line); border-radius: 10px; background: #fff; font: inherit; line-height: 1.35; color: inherit; resize: none; -webkit-user-select: text; user-select: text; }
+        .f-mind p { margin: 0; line-height: 1.4; } .f-mind small { display: block; margin-top: 8px; color: var(--p-muted); line-height: 1.35; }
+        .f-options div { position: relative; display: flex; justify-content: space-between; gap: 8px; margin: 3px 0; padding: 4px 9px; border-radius: 8px; background: linear-gradient(90deg, #e3ead8 var(--share), #f4f1e2 0); } .f-options b { font-weight: 500; font-variant-numeric: tabular-nums; }
+        .f-options .chosen { background: linear-gradient(90deg, #a9cf90 var(--share), #dcebd0 0); font-weight: 700; } .f-options .chosen b { font-weight: 700; }
         /* the line to talk to them */
         .f-say { position: absolute; left: 50%; bottom: calc(114px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 6px; width: min(560px, calc(100% - 24px)); padding: 6px; background: var(--p-paper); border-radius: 16px; box-shadow: var(--shadow); pointer-events: auto; }
         .f-say input { flex: 1; min-width: 0; height: 40px; border: 0; background: none; font: inherit; color: inherit; outline: none; } .f-say:focus-within { box-shadow: 0 0 0 2px var(--p-pine), var(--shadow); }
@@ -58,6 +67,8 @@
             .f-say { bottom: calc(194px + env(safe-area-inset-bottom)); } .f-say input { font-size: 16px; } .s-said { bottom: 252px !important; } .s-card { bottom: 252px !important; }
             .f-folk { top: calc(68px + env(safe-area-inset-top)); left: 8px; width: auto; max-width: 168px; } .f-one { min-height: 34px; align-items: center; } .f-one:not([aria-pressed=true]) span { display: none; } .f-one[aria-pressed=false] i { grid-row: 1; } .f-brains[open] { width: 220px; } .f-folk:has(.f-brains[open]) { max-width: 250px; }
             .f-bubbles > div { max-width: 170px; font-size: 13px; }
+            .f-mind { left: 8px; right: 8px; width: auto; top: auto; bottom: calc(256px + env(safe-area-inset-bottom)); max-height: 34dvh; } .f-mind textarea { font-size: 16px; }
+            body.minding .f-folk { max-height: 24dvh; }
         }
         @media (prefers-reduced-motion: reduce) { .f-bubbles > div, .f-mic.on { animation: none; } }
     </style>
@@ -66,6 +77,6 @@
 <body>
 <div id="loading" role="status"><h1>Little folk</h1><i></i><div id="busy">Loading…</div></div>
 <div id="stage"><div id="canvas-container"><canvas id="mcanvas"></canvas></div></div>
-<script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./start.ts;./folk/village.ts;./folk/body.ts;./folk/mind.ts;./folk/words.ts;./folk/sense.ts;./talk/models-worker.ts;./wagon.ts"></script>
+<script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./start.ts;./folk/village.ts;./folk/body.ts;./folk/mind.ts;./folk/decide.ts;./folk/words.ts;./folk/sense.ts;./talk/models-worker.ts;./wagon.ts"></script>
 </body>
 </html>

@@ -26,7 +26,7 @@ export const CALLED: Record<string, [words: string[], like: string]> = {
     'bench': [['bench', 'seat'], 'the bench: a seat to sit down on'], 'signpost': [['signpost', 'sign', 'post'], 'the signpost: which way to go, directions'],
     'cart': [['handcart', 'barrow'], 'the hand cart: to push things about'], 'barrels': [['barrels', 'barrel', 'beer', 'ale'], 'the barrels: beer, ale, something to drink'],
     'woodpile': [['woodpile', 'pile', 'logs', 'storage'], 'the wood pile: where wood is kept'], 'laundry': [['laundry', 'washing', 'clothes', 'line'], 'the washing line: clean clothes drying in the wind'],
-    'garden': [['garden', 'vegetables', 'beds', 'cabbages'], 'the vegetable garden: vegetables growing'], 'hay': [['hay', 'haystack', 'straw'], 'the haystack: soft hay to lie in'],
+    'garden': [['garden', 'vegetables', 'cabbages'], 'the vegetable garden: vegetables growing'], 'hay': [['hay', 'haystack', 'straw'], 'the haystack: soft hay to lie in'],
     'boat': [['boat'], 'the boat: on the water, to row'], 'stone-bridge': [['bridge'], 'the stone bridge: over the water'], 'timber-bridge': [['bridge'], 'the wooden bridge: over the water'],
 }
 /** what each building is called */
