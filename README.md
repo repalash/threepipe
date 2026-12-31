@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://threepipe.org"><img src="https://files.threepipe.org/a/2f10d5431f00487a/logo.svg" width="72" height="72" alt="threepipe"></a>
+<a href="https://threepipe.org"><img src="https://files.threepipe.org/a/25c2193c368224d2/logo.svg" width="72" height="72" alt="threepipe"></a>
 
 # threepipe
 
@@ -19,7 +19,7 @@ Open source, on top of [three.js](https://threejs.org/).
 [![npm](https://img.shields.io/npm/v/threepipe.svg)](https://www.npmjs.com/package/threepipe)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-green.svg)](https://github.com/repalash/threepipe/blob/master/LICENSE)
 
-<a href="https://threepipe.org/"><img src="https://files.threepipe.org/a/2f10d5431f00487a/scenes.webp" alt="Five scenes made with threepipe: chrome shapes, an olive tree, a courtyard, a red lamp and a copper ball"></a>
+<a href="https://threepipe.org/"><img src="https://files.threepipe.org/a/25c2193c368224d2/scenes.webp" alt="Five scenes made with threepipe: chrome shapes, an olive tree, a courtyard, a red lamp and a copper ball"></a>
 
 </div>
 
@@ -27,7 +27,7 @@ Open source, on top of [three.js](https://threejs.org/).
 
 A photo studio for 3D models. Place lights, choose a camera and a lens, and make photos, turntables and films. Nothing to install.
 
-[![Light Studio: the photo of a watch on the left, and the set with its lights and camera on the right](https://files.threepipe.org/a/2f10d5431f00487a/light-studio.webp)](https://studio.threepipe.org/)
+[![Light Studio: the photo of a watch on the left, and the set with its lights and camera on the right](https://files.threepipe.org/a/25c2193c368224d2/light-studio.webp)](https://studio.threepipe.org/)
 
 - Up to eight lights with softboxes and other modifiers, in a 3D set you can walk around
 - Real-time view, and path tracing for the final picture
@@ -37,7 +37,7 @@ A photo studio for 3D models. Place lights, choose a camera and a lens, and make
 
 ## Store and share: threepipe cloud
 
-[![The front page of the asset catalog](https://files.threepipe.org/a/2f10d5431f00487a/catalog.webp)](https://cloud.threepipe.org/catalog)
+[![The front page of the asset catalog](https://files.threepipe.org/a/25c2193c368224d2/catalog.webp)](https://cloud.threepipe.org/catalog)
 
 - **[Asset catalog](https://cloud.threepipe.org/catalog).** Models, materials and environments from many sources, each with its license, and a [free API](https://threepipe.org/guide/asset-catalog.html) to load them
 - **[Drive](https://cloud.threepipe.org/drive).** Your files and Light Studio projects, and a link to share them
@@ -126,7 +126,7 @@ const glb = await viewer.exportScene()
 Set up light, materials, cameras and effects without code, and export one GLB. Your viewer loads it with the same settings. The editor is
 a [plugin](https://threepipe.org/package/plugin-tweakpane-editor.html) too, so you can put it in your own app.
 
-[![The editor with a red lamp and its settings](https://files.threepipe.org/a/2f10d5431f00487a/editor.webp)](https://threepipe.org/examples/tweakpane-editor/)
+[![The editor with a red lamp and its settings](https://files.threepipe.org/a/25c2193c368224d2/editor.webp)](https://threepipe.org/examples/tweakpane-editor/)
 
 ### With a coding agent
 
@@ -137,14 +137,14 @@ Give it [threepipe.org/llms.txt](https://threepipe.org/llms.txt), or start from
 
 <table>
 <tr>
-<td width="33%" valign="top"><a href="https://threepipe.org/notes/miniature-worlds.html"><img src="https://files.threepipe.org/a/2f10d5431f00487a/miniature-worlds.webp" alt="A harbour village on a small square of land"></a><br><a href="https://threepipe.org/notes/miniature-worlds.html"><b>Miniature worlds</b></a><br>Worlds made in code, lit in real time</td>
-<td width="33%" valign="top"><a href="https://threepipe.org/examples/blend-preview/"><img src="https://files.threepipe.org/a/2f10d5431f00487a/blend-preview.webp" alt="A mouse in an armchair next to a fireplace"></a><br><a href="https://threepipe.org/examples/blend-preview/"><b>Blender files</b></a><br>Open a .blend file in the browser</td>
-<td width="33%" valign="top"><a href="https://threepipe.org/examples/splat-load/"><img src="https://files.threepipe.org/a/2f10d5431f00487a/splat-load.webp" alt="A bonsai on a purple cloth, captured as a splat"></a><br><a href="https://threepipe.org/examples/splat-load/"><b>Gaussian splats</b></a><br>Captured objects, next to your models</td>
+<td width="33%" valign="top"><a href="https://threepipe.org/notes/miniature-worlds.html"><img src="https://files.threepipe.org/a/25c2193c368224d2/miniature-worlds.webp" alt="A harbour village on a small square of land"></a><br><a href="https://threepipe.org/notes/miniature-worlds.html"><b>Miniature worlds</b></a><br>Worlds made in code, lit in real time</td>
+<td width="33%" valign="top"><a href="https://threepipe.org/examples/blend-preview/"><img src="https://files.threepipe.org/a/25c2193c368224d2/blend-preview.webp" alt="A mouse in an armchair next to a fireplace"></a><br><a href="https://threepipe.org/examples/blend-preview/"><b>Blender files</b></a><br>Open a .blend file in the browser</td>
+<td width="33%" valign="top"><a href="https://threepipe.org/examples/splat-load/"><img src="https://files.threepipe.org/a/25c2193c368224d2/splat-load.webp" alt="A bonsai on a purple cloth, captured as a splat"></a><br><a href="https://threepipe.org/examples/splat-load/"><b>Gaussian splats</b></a><br>Captured objects, next to your models</td>
 </tr>
 <tr>
-<td width="33%" valign="top"><a href="https://threepipe.org/examples/marigold-relight/"><img src="https://files.threepipe.org/a/2f10d5431f00487a/marigold-relight.webp" alt="A living room with a sofa"></a><br><a href="https://threepipe.org/examples/marigold-relight/"><b>Relight a photo</b></a><br>Move new lights through a photo of a room</td>
-<td width="33%" valign="top"><a href="https://threepipe.org/examples/depthoffield-plugin/"><img src="https://files.threepipe.org/a/2f10d5431f00487a/depth-of-field.webp" alt="A figure in an armchair, the room blurred"></a><br><a href="https://threepipe.org/examples/depthoffield-plugin/"><b>Depth of field</b></a><br>Focus like a camera</td>
-<td width="33%" valign="top"><a href="https://threepipe.org/examples/shadertoy-player/"><img src="https://files.threepipe.org/a/2f10d5431f00487a/shadertoy-player.webp" alt="A tunnel in blue and yellow"></a><br><a href="https://threepipe.org/examples/shadertoy-player/"><b>Shaders</b></a><br>Run Shadertoy shaders</td>
+<td width="33%" valign="top"><a href="https://threepipe.org/examples/marigold-relight/"><img src="https://files.threepipe.org/a/25c2193c368224d2/marigold-relight.webp" alt="A living room with a sofa"></a><br><a href="https://threepipe.org/examples/marigold-relight/"><b>Relight a photo</b></a><br>Move new lights through a photo of a room</td>
+<td width="33%" valign="top"><a href="https://threepipe.org/examples/depthoffield-plugin/"><img src="https://files.threepipe.org/a/25c2193c368224d2/depth-of-field.webp" alt="A figure in an armchair, the room blurred"></a><br><a href="https://threepipe.org/examples/depthoffield-plugin/"><b>Depth of field</b></a><br>Focus like a camera</td>
+<td width="33%" valign="top"><a href="https://threepipe.org/examples/shadertoy-player/"><img src="https://files.threepipe.org/a/25c2193c368224d2/shadertoy-player.webp" alt="A tunnel in blue and yellow"></a><br><a href="https://threepipe.org/examples/shadertoy-player/"><b>Shaders</b></a><br>Run Shadertoy shaders</td>
 </tr>
 </table>
 
