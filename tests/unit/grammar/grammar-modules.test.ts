@@ -17,8 +17,8 @@ import {
     attrParam, grammarModule, grammarParams, grammarStages,
 } from '../../../generators/src/model-grammar.js'
 import {
-    grammarInterpreter, grammarRegistry, type GrammarText, isGrammarAssetError, obbOverlap, parseGrammarRegistry, parseGrammarText, scopeNew,
-    type ShapeModel, type ShapeObjectData,
+    grammarInterpreter, grammarRegistry, type GrammarText, isGrammarAssetError, obbOverlap, parseGrammarRegistry, parseGrammarText, quatMulVec3, scopeNew,
+    type ShapeModel, type ShapeObjectData, type Terminal,
 } from '../../../generators/src/lib/grammar/index.js'
 import {canon} from './canon.js'
 import {type DeriveCase, fixtures, remote, withGlibc} from './golden-cases.js'
@@ -254,11 +254,11 @@ describe('the grammar modules', () => {
 })
 
 /** A grammar's model at attr values (the declared ones, then `attrs`) on its lot, as the module derives it */
-function modelOf(grammar: GrammarText, attrs: Record<string, number>, seed: number): ShapeModel {
+function modelOf(grammar: GrammarText, attrs: Record<string, number>, seed: number, [width, depth] = grammar.lot!): ShapeModel {
     const interp = grammarInterpreter(grammar)
     for (const a of grammar.attrs) interp.setAttr(a.name, attrs[a.name] ?? a.value)
     interp.seed = seed
-    return interp.derive(scopeNew([0, 0, 0], [0, 0, 0, 1], [grammar.lot![0], 0, grammar.lot![1]]), 'Lot')
+    return interp.derive(scopeNew([0, 0, 0], [0, 0, 0, 1], [width, 0, depth]), 'Lot')
 }
 const count = (m: ShapeModel, id: string) => m.terminals.filter(t => t.mesh_id === id).length
 const SEEDS = [0, 1, 2, 3, 4]
@@ -374,6 +374,23 @@ describe('our grammars', () => {
             for (const Trees of [0, 1, 5]) { const m = modelOf(ruins, {Trees}, seed); expect(count(m, 'Tree') + count(m, 'Shrub')).toBe(Trees) }
             // the pool, the wedges of the arches, the drums of the columns: each in its own plan only
             for (const [mesh, plan] of [['Water', 2], ['Wedge', 2], ['Drum', 4]] as const) for (const Plan of [1, 2, 3, 4, 5]) expect(count(modelOf(ruins, {Plan, Decay: 0}, seed), mesh) > 0, `${mesh} in ${Plan}`).toBe(Plan === plan)
+        }
+    })
+
+    test('ruins: the pool is round and full to its stones on every plot, and nothing has fallen into it', () => {
+        for (const [width, depth] of [[12, 11], [15, 13], [12, 24], [26, 11], [18, 18], [22, 24], [26, 24]]) for (const seed of SEEDS) {
+            const m = modelOf(ruins, {Plan: 2, Decay: 0.6}, seed, [width, depth]), at = `${width} x ${depth}`, water = m.terminals.filter(t => t.mesh_id === 'Water')
+            expect(water, at).toHaveLength(1)
+            const {position: p, size: s} = water[0].scope, r = s[0] / 2, mid = [p[0] + r, p[2] + s[2] / 2]
+            expect(s[2], at).toBeCloseTo(s[0], 6)
+            // the middles of the stones round it (0.55 deep): all as far away, and the water goes under their inner side
+            const away = (t: Terminal) => { const {position: q, rotation: o, size: d} = t.scope, c = quatMulVec3(o, [d[0] / 2, d[1] / 2, d[2] / 2]); return Math.hypot(q[0] + c[0] - mid[0], q[2] + c[2] - mid[1]) }
+            const rim = m.terminals.filter(t => t.mesh_id === 'Stone' && Math.abs(t.scope.size[2] - 0.55) < 1e-6 && Math.hypot(t.scope.position[0] - mid[0], t.scope.position[2] - mid[1]) < r + 1.2).map(away)
+            expect([18, 24], at).toContain(rim.length)
+            expect(Math.min(...rim) - 0.275, `${at}: a gap`).toBeLessThan(r)
+            expect(Math.max(...rim) - 0.275, `${at}: a gap`).toBeLessThan(r + 0.05)
+            expect(Math.min(...rim) + 0.275, `${at}: over the stones`).toBeGreaterThan(r)
+            for (const t of m.terminals) if (/^(Chip|Jar|Tree|Shrub)$/.test(t.mesh_id)) expect(away(t), `${at}: ${t.mesh_id} in the water`).toBeGreaterThan(r - 0.05)
         }
     })
 

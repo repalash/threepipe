@@ -54,7 +54,9 @@ RoomFloor --> Split(X) { ~1: Litter | Thick: WallZ }
 Cloister  --> Split(Z) { 0.8: Arcade | 1.1: Path | ~1: PoolCourt }
 Path      --> Repeat(X, 1.15) { PathSlab }
 PathSlab  --> when(rand() < Decay * 0.35): NIL | else: Extrude(rand(0.1, 0.16)) Slab
-PoolCourt --> Split(X) { ~1: Litter | min(scope.z, 9): Pool | ~1: Litter }
+// (a square cut out of the court, so that the pool is round on every plot and what has fallen lies beside it)
+PoolCourt --> Split(X) { ~1: Litter | min(min(scope.z, scope.x - 2), 16): PoolLane | ~1: Litter }
+PoolLane  --> when(scope.z > scope.x + 0.1): Split(Z) { ~1: Litter | scope.x: Pool | ~1: Litter } | else: Pool
 Arcade    --> Extrude(3.5) Repeat(X, 3) { ArchUnit(rand()) }
 // (a bay that has fallen has no beams over it)
 ArchUnit(r) --> when(r < Decay * 0.35): Split(Y) { ~1: ArchBay(r) | 0.8: NIL }
@@ -74,10 +76,11 @@ Bend(k)   --> Rotate(1, 0, 0, -0.1763) Wedges(k)
 Wedge     --> Translate(-0.035, 0, rand(-0.03, 0.03)) Size(0.334, scope.y, scope.z) Mat("Stone") I("Wedge")
 Spandrel  --> Split(Y) { ~1: NIL | 0.36: Corners }
 Corners   --> Split(X) { 0.42: Stone | ~1: NIL | 0.42: Stone }
-// the pool: the same way round a circle, the water inside
+// the pool: the same way round a circle, of more stones when it is large; the water goes under their inner side
 Pool      --> Extrude(0.5) Split(Y) { 0.05: PoolWater | ~1: PoolRim(scope.z / 2 - 0.1) }
-PoolWater --> Size(scope.x - 0.9, 0.3, scope.z - 0.9) Center(XZ) Mat("Water") I("Water")
-PoolRim(r) --> Translate(scope.x / 2 - 0.17 * r, 0, scope.z / 2 - r) Size(60, scope.y, 0.55) Round(18, 0.3473 * r, 0.1763)
+PoolWater --> Size(scope.x - 0.9, 0.3, scope.x - 0.9) Center(XZ) Mat("Water") I("Water")
+PoolRim(r) --> when(r > 6): Translate(scope.x / 2 - 0.1305 * r, 0, scope.z / 2 - r) Size(60, scope.y, 0.55) Round(24, 0.2611 * r, 0.1317)
+            | else: Translate(scope.x / 2 - 0.1736 * r, 0, scope.z / 2 - r) Size(60, scope.y, 0.55) Round(18, 0.3473 * r, 0.1763)
 Round(k, l, t) --> when(k < 0.5): NIL | else: Split(X) { l: Stone | ~1: Turn(k - 1, l, t) }
 Turn(k, l, t) --> Rotate(1, 0, 0 - t, 0) Round(k, l, t)
 
