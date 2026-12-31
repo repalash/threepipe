@@ -230,6 +230,13 @@ export function spread(assets: {key: string, source: string, set?: string, creat
     return new Map([...rank].map(([k, r]) => [k, round(r)]))
 }
 
+/**
+ * New ranks in the order a run that can't write them all writes them (in place): what is, or will be, highest in a list first. By the size of
+ * the change instead, the end of each large set went first (`spread` takes the most off there) and its best kept their old ranks for
+ * nights, above everything else.
+ */
+export const inOrderOfSight = <T extends {rank: number, old: number}>(ranks: T[]): T[] => ranks.sort((a, b) => Math.max(b.rank, b.old) - Math.max(a.rank, a.old))
+
 /** An asset the front page may show large; looks and unsure (Looks) when it has votes of its own */
 export interface Pick {key: string, source: string, looks?: number | null, unsure?: number | null}
 /** Unsure at most this: about two staff votes, three of signed-in users or eleven anonymous ones, so nobody puts an asset there alone */
