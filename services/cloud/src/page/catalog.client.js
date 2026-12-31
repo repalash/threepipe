@@ -553,6 +553,11 @@ filtersNode.addEventListener('toggle', e => {
 }, true)
 
 /* ---------- cards ---------- */
+/** A turntable on a plain ground in the page's theme (every one has it), for a browser its version with alpha is missing for */
+function solidVideo(url) {
+    const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches
+    return dark ? url : url.replace('-dark.mp4', '-light.mp4')
+}
 function alphaVideo(url) { // the turntable with alpha: it sits on the card in either theme
     return url && url.endsWith('-dark.mp4') ? url.replace('-dark.mp4', safari ? '-alpha.mov' : '-alpha.webm') : url
 }
@@ -583,7 +588,7 @@ function card(r, big) {
             // no previews yet: an image is its own picture (an <img> runs no script, an SVG's neither), a file its format
             : r.kind === 'image' && IMAGE_FORMATS.has(fileExt({url: r.url, format: r.files_main?.[0]?.format})) && safeUrl(r.url) ? '<img src="' + esc(r.url) + '" alt="" loading="lazy" decoding="async">'
             : r.kind === 'file' ? formatTile(r) : '<span class="none">No preview</span>')
-        + (r.video_url ? '<video muted loop playsinline preload="none" data-src="' + esc(alphaVideo(r.video_url)) + '"></video>' : '')
+        + (r.video_url ? '<video muted loop playsinline preload="none" data-src="' + esc(alphaVideo(r.video_url)) + '"' + (r.video_url.endsWith('-dark.mp4') ? ' data-solid="' + esc(r.video_url) + '"' : '') + '></video>' : '')
         + (S.kind || !browsing() ? '' : '<span class="badge">' + esc(V.one) + '</span>') + heart(id, 'heart') + '</span>'
         + '<span class="t" title="' + esc(r.label) + '">' + esc(r.label) + '</span>'
         + '<span class="s"><span class="meta">' + esc(sub.filter(Boolean).join(' · ')) + '</span><span class="lic" title="' + esc(r.license || '') + '">' + licence(r.license) + '</span></span></a>'
@@ -629,7 +634,10 @@ new MutationObserver(records => {
     for (const node of records.flatMap(r => [...r.addedNodes])) {
         if (node.nodeType !== Node.ELEMENT_NODE) continue
         for (const x of [node, ...node.querySelectorAll('.sample')]) if (x.matches('.sample[data-a]:not(.part)')) cardObserver.observe(x)
+        if (touchOnly) for (const v of node.querySelectorAll('.sample video')) middle.observe(v)
     }
+    // a list that was replaced: its videos are not watched any more
+    for (const node of records.flatMap(r => [...r.removedNodes])) if (node.nodeType === Node.ELEMENT_NODE) for (const v of node.querySelectorAll('.sample video')) { middle.unobserve(v); clearTimeout(waits.get(v)); waits.delete(v) }
 }).observe(el('content'), {childList: true, subtree: true})
 
 /* ---------- the front page ---------- */
@@ -2275,27 +2283,59 @@ let typing
 el('q').addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(() => go({q: el('q').value.trim()}, false), 250) })
 for (const k of ['source', 'license', 'order']) el(k).addEventListener('change', () => go({[k]: el(k).value}, true))
 window.addEventListener('popstate', () => { const before = filtersKey(); readUrl(); openedFrom = 'history'; if (filtersKey() !== before) draw(); drawPanel() })
-// a turntable plays while the pointer is on its card. The still and the video swap in one step when the video presents
-// its first frame (its frame 0 is the still's view), so there is no moment with neither, and no fade with both
+/* ---------- the turntables on the cards ----------
+   With a mouse one plays while the pointer is on its card. On a touch screen the cards that cross the middle of the screen
+   play once they stay there a moment: at rest or in a slow scroll, not in a fast one. The still and the video swap in one
+   step when the video presents its first frame (its frame 0 is the still's view), so there is no moment with neither, and no
+   fade with both */
 const swap = (v, on) => { v.classList.toggle('on', on); v.parentElement.classList.toggle('playing', on) }
-el('content').addEventListener('pointerover', e => {
-    const v = e.target.closest('.sample')?.querySelector('video')
-    if (!v || v.dataset.want === '1' || e.pointerType === 'touch') return
+function playCard(v) {
+    if (v.dataset.want === '1') return
     v.dataset.want = '1'
     if (!v.src) v.src = v.dataset.src
     const shown = () => { if (v.dataset.want === '1') swap(v, true) }
     v.play().then(() => {
         if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(shown)
         else v.addEventListener('timeupdate', shown, {once: true})
-    }).catch(() => undefined)
+    }).catch(e => {
+        // no such file: many turntables have no -alpha.mov, Safari's (it is encoded on a Mac). Refused (a phone that saves
+        // power) or cut off: the still stays
+        if (e.name !== 'NotSupportedError' || !v.dataset.solid || v.classList.contains('solid')) return
+        v.classList.add('solid') // catalog.css: its ground blends into the card's
+        v.dataset.src = solidVideo(v.dataset.solid)
+        if (v.dataset.want !== '1') { v.removeAttribute('src'); return }
+        v.dataset.want = ''; v.src = v.dataset.src
+        playCard(v)
+    })
+}
+function stopCard(v) {
+    v.dataset.want = ''
+    swap(v, false); v.pause(); v.currentTime = 0 // the next time starts from the still's view
+}
+el('content').addEventListener('pointerover', e => {
+    const v = e.target.closest('.sample')?.querySelector('video')
+    if (v && e.pointerType !== 'touch') playCard(v)
 })
 el('content').addEventListener('pointerout', e => {
     const c = e.target.closest('.sample')
-    if (!c || c.contains(e.relatedTarget)) return
-    const v = c.querySelector('video'); if (!v) return
-    v.dataset.want = ''
-    swap(v, false); v.pause(); v.currentTime = 0 // the next hover starts from the still's view
+    if (!c || c.contains(e.relatedTarget) || e.pointerType === 'touch') return
+    const v = c.querySelector('video'); if (v) stopCard(v)
 })
+/** How long a card stays in the middle before it plays, in ms: a fast scroll is past it by then */
+const MIDDLE_STAY = 250
+const waits = new Map() // the videos in the middle that have not started yet
+const middle = new IntersectionObserver(entries => {
+    for (const {target: v, isIntersecting} of entries) {
+        clearTimeout(waits.get(v)); waits.delete(v)
+        if (isIntersecting) waits.set(v, setTimeout(() => { waits.delete(v); playCard(v) }, MIDDLE_STAY))
+        else if (v.dataset.want) {
+            stopCard(v)
+            // a long list would keep every video it has shown: a phone has memory for a few (the browser's cache has the file)
+            v.removeAttribute('src'); v.load()
+        }
+    }
+}, {rootMargin: '-45% 0px'}) // a band across the middle of the window, a tenth of it high
+const touchOnly = matchMedia('(hover: none)').matches && !matchMedia('(prefers-reduced-motion: reduce)').matches && !navigator.connection?.saveData
 
 /* ---------- resizing the side bar and the panel (desktop): a handle on each edge, the width kept per browser ---------- */
 function resizer(cls, prop, fromLeft, min, max) {

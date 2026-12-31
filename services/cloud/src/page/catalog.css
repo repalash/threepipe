@@ -91,14 +91,19 @@ body { font-size: 13px; letter-spacing: -.01em }
 .sample:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
 .sample .img { position: relative; aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: var(--canvas) }
 .sample .img img, .sample .img video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transform: scale(var(--fit, 1)); transition: scale .25s ease }
-.sample.k-environment .img img, .sample.k-material .img img, .sample.k-page .img img, .sample.k-image .img img { object-fit: cover }
+.sample:is(.k-environment, .k-material, .k-page, .k-image) .img :is(img, video) { object-fit: cover }
 .sample .img video { opacity: 0 }
 .sample .img video.on { opacity: 1 }
+/* one on a plain black or white ground: the ground gives way to the card's, which is the lighter (or the darker) of the two */
+.sample .img { isolation: isolate }
+.sample .img video.solid { mix-blend-mode: lighten }
+:root[data-theme="light"] .sample .img video.solid { mix-blend-mode: darken }
+@media (prefers-color-scheme: light) { :root:not([data-theme]) .sample .img video.solid { mix-blend-mode: darken } }
 /* the turntable has alpha: the still under it hides while it plays, or the model shows twice */
 .sample .img.playing img { opacity: 0 }
 .sample:hover .img img { scale: 1.03 }
-/* a material's render is a sphere with a wide margin: shown larger, so the surface reads */
-.sample.k-material .img img { transform: scale(1.7) }
+/* a material's render is a sphere with a wide margin: shown larger, so the surface reads. Its video too, or it shrinks as it plays */
+.sample.k-material .img :is(img, video) { transform: scale(1.7) }
 .stage.k-material > img, .stage.k-material > video.pv { transform: scale(1.5) }
 /* the selection ring inside the card: a ring outside it is cut off by the row around it */
 .sample.on .img::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 2px var(--accent); pointer-events: none }
