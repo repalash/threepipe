@@ -1,5 +1,5 @@
 import {type ModelId, MODELS} from './model-list.js'
-import type {Ask, Reply} from './models-worker.js'
+import {type Ask, NO_GPU, type Reply, run} from './run-models.js'
 
 // The page's side of the models (models-worker.ts): asked here, answered by a promise. The talking one has a worker of its own: a long answer keeps
 // nobody else from being understood.
@@ -10,8 +10,8 @@ export type State = 'none' | 'loading' | 'ready' | 'failed'
 async function worker(): Promise<Worker> {
     const at = (n: string) => new URL('./' + n, import.meta.url).href
     try { return new Worker(at('models-worker.js'), {type: 'module'}) } catch {
-        const all = await Promise.all(['model-list.js', 'models-worker.js'].map(async n => (await fetch(at(n))).text()))
-        return new Worker(URL.createObjectURL(new Blob([all.join('\n').replace(/^import .*$/gm, '').replace(/^export (?=const|function|class)/gm, '').replace(/^export \{.*$/gm, '')], {type: 'text/javascript'})))
+        const all = await Promise.all(['model-list.js', 'run-models.js', 'models-worker.js'].map(async n => (await fetch(at(n))).text()))
+        return new Worker(URL.createObjectURL(new Blob([all.join('\n').replace(/^import .*$/gm, '').replace(/^export (?=const|async|function|class)/gm, '').replace(/^export \{.*$/gm, '')], {type: 'text/javascript'})))
     }
 }
 type Body<T> = T extends unknown ? Omit<T, 'n'> : never
@@ -20,7 +20,12 @@ class Line {
     private _n = 0
     private _waits = new Map<number, {yes(v: any): void, no(e: Error): void}>()
     constructor(private _part: (m: ModelId, part: number) => void) {}
+    /** in the page itself: a worker of a page without an address of its own has no WebGPU, though the page has */
+    here = false
+    /** (one thing after the other, as in the worker) */
+    private _last: Promise<unknown> = Promise.resolve()
     async ask<T>(q: Body<Ask>): Promise<T> {
+        if (this.here) { const answer = this._last.then(async() => run({...q, n: 0} as Ask, this._part) as Promise<T>); this._last = answer.catch(() => { /* (who asked is told) */ }); return answer }
         this._worker ??= worker().then(w => {
             w.onmessage = (e: MessageEvent<Reply>) => {
                 const r = e.data
@@ -52,7 +57,11 @@ export class Models {
         if (this.state[m] === 'ready') return true
         this.state[m] = 'loading'
         this.changed()
-        try { await (m === 'voice' ? this._large : this._small).ask({do: 'load', model: m}); this.state[m] = 'ready' } catch (e) { this.state[m] = 'failed'; this.why[m] = (e as Error).message; console.warn('models:', m, e) }
+        const line = m === 'voice' ? this._large : this._small, ask = async() => line.ask({do: 'load', model: m})
+        try {
+            await ask().catch(async e => { if (line.here || (e as Error).message !== NO_GPU || !(navigator as any).gpu) throw e; line.here = true; return ask() })
+            this.state[m] = 'ready'
+        } catch (e) { this.state[m] = 'failed'; const why = (e as Error).message; this.why[m] = why === NO_GPU ? 'No WebGPU: try a newer Chrome, Edge or Safari' : why; console.warn('models:', m, e) }
         this.changed()
         return this.state[m] === 'ready'
     }
