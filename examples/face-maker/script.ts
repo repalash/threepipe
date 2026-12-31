@@ -9,7 +9,7 @@ import {faceWidgets} from './widgets.js'
 
 // People who do not exist, from numbers. The head, how heads differ and expressions: GNM by Google (Apache 2.0,
 // https://github.com/google/gnm). Folds and skin: "nobody" by Ediz Ege Mercan (MIT, https://github.com/EddizEge/nobody)
-const MODEL = 'https://files.threepipe.org/a/87b0c9df4bf8ac95/'
+const MODEL = 'https://files.threepipe.org/a/a8b0aa7fa8ac942d/'
 
 const viewer = new ThreeViewer({
     canvas: document.getElementById('mcanvas') as HTMLCanvasElement,

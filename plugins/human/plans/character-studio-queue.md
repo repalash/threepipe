@@ -78,4 +78,13 @@ What is done until someone says otherwise:
   5. Lips: the upper one fuller (a quarter), the bow, creases and a wet highlight; the grey film comes from the shine in the picture.
   6. Skin more golden, freckles stronger; light with darker sides of the jaw; a small, crisp light in the eyes.
   7. Collar and ear cuff (the collar can grow from the rings of the shirt).
+- 2026-12-31: lids of the fit on our eyeball, closed with GNM's wink (1 done). Lashes by rules, a painted line of lashes and the wet corner: on GNM's head the eye ends 4 mm too early at the nose, the rest is skin (2 done, to improve). Brows on a mask from the picture (4 done). A high collar and leather (7, without the cuff).
+- 2026-12-31: **how to take test pictures:** 20 frames or more. With 6, hair, lashes and brows are dotted, and the third blind look (4 and 3) judged that. At 20: likeness 5, realism 4.
+- Next, from the fourth blind look:
+  1. Look at her straight on: the page turns heads by -7 degrees and nods them by 5. Then compare brows, chin and nose again.
+  2. Hair: finer and softer, bright to the roots, more light through it, no gaps that are nearly black; no loose rings at the hairline.
+  3. Lids: the crease and the lid under it (cover less of it), eyes 10 % more open to the sides, corners less pink, whites darker under the lid, a small light in the eyes.
+  4. Lashes swept to the outside, denser. Brows higher at the inner end and thicker at the tail.
+  5. Lips: the upper one fuller, the bow, creases, a wet highlight. A dark dot at the nostril.
+  6. Leather: a stronger grain, seams that one sees; the ear cuff.
 - Waiting for: pictures of Nia in flat light from all sides (the prompt is written; the chat of the studio has to be open in the shared tab), and a tab on files.threepipe.org for a GPU.
