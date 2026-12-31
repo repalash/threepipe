@@ -133,9 +133,11 @@ input[type="checkbox"]:checked::after { content: ""; width: 7px; height: 4px; bo
 .nav.flat { padding: 0; margin: 0 -8px }
 .me { display: flex; align-items: center; gap: 8px; min-width: 0 }
 .avatar { width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: var(--accent-fg); display: grid; place-items: center; font-size: 11px; font-weight: 600; flex: 0 0 24px; text-transform: uppercase }
+.me .profile { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; min-height: 36px; margin: -4px 0 -4px -6px; padding: 4px 6px; border-radius: var(--radius); color: var(--fg); text-decoration: none; user-select: none }
+.me .profile:hover { background: var(--hover) }
 .me .who { min-width: 0; flex: 1; line-height: 1.25 }
 .me .who b { display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-.me .who span { font-size: 11px; color: var(--muted) }
+.me .who > span { display: block; font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .usage { font-size: 11px; color: var(--muted) }
 .bar { height: 4px; border-radius: 2px; background: var(--field); overflow: hidden; margin-top: 4px }
 .bar i { display: block; height: 100%; background: var(--accent); border-radius: 2px }

@@ -133,7 +133,7 @@ const UI = (() => {
             + '<div class="side-foot">'
             + (me.feedback ? '<div class="nav flat"><a data-report-problem role="button" tabindex="0" aria-label="Report a problem" title="Report a problem">' + icon('flag') + '<span>Report a problem</span></a></div>' : '')
             + (d.quota ? '<div class="usage">' + esc(bytes(d.used)) + ' of ' + esc(bytes(d.quota)) + ' used<div class="bar' + (pct >= 95 ? ' full' : '') + '"><i data-pct="' + pct + '"></i></div></div>' : '')
-            + '<div class="me"><span class="avatar">' + esc(String(me.username || '?').slice(0, 1)) + '</span><div class="who"><b>' + esc(me.name || me.username) + '</b><span>@' + esc(me.username) + (me.role && me.role !== 'member' ? ' · ' + esc(me.role) : '') + '</span></div>'
+            + '<div class="me"><a class="profile" href="/account" title="Your account"' + (page === 'account' ? ' aria-current="page"' : '') + '><span class="avatar">' + esc(String(me.username || '?').slice(0, 1)) + '</span><span class="who"><b>' + esc(me.name || me.username) + '</b><span>@' + esc(me.username) + (me.role && me.role !== 'member' ? ' · ' + esc(me.role) : '') + '</span></span></a>'
             + themeButton()
             + '<button class="icon" data-signout title="Sign out" aria-label="Sign out">' + icon('signout') + '</button></div></div>'
         // the bar's width without an inline style attribute (the page's CSP has no 'unsafe-inline')
