@@ -51,10 +51,13 @@ AnyHair's solver ran in Chromium on one of its samples, with a page of our own: 
 
 AnyHair is for sculpted hair, as thick as hair is. Of 6 haircuts made of thin sheets it did 2 or 3, with holes. For those there is `plugins/character-creator/scripts/haircuts/haircut.py`: the texture of such a sheet runs along the hair, so each strand follows a line of the same u from triangle to triangle, over cuts in the texture too. It brings the roots to the scalp of our head, and knows the triangle that each strand grows on. 11,000 to 45,000 strands.
 
-- Source: 21 haircuts of the MakeHuman community, all CC0, with their authors: https://files.threepipe.org/a/bfdd87ba8976c67b/. Their packs Hair 02 and 03 are CC BY, and not in it.
+- Source: 21 haircuts of the MakeHuman community: https://files.threepipe.org/a/bfdd87ba8976c67b/. **Not all of them are CC0**, as this file said before. The page of their pack says CC0 for each, but the header of some meshes says something else:
+  - Both say CC0, or the mesh says nothing: the five bobs `toigo_*` (by MRT), and `afro01`, `bob01`, `bob02`, `ponytail01`, `short01`, `short03` (MakeHuman's own). These we can ship.
+  - The mesh says CC BY: `o4saken_long01` (04saken), `elvs_reverse_french_braid_bun` (Elvaerwyn). We can ship them with the name of the author.
+  - The mesh says AGPL3, author unknown: `cortu_short_messy_hair`, `cortu_straight_bangs`, `culturalibre_hair_01`, `_02`, `_05`, `_06`, `elvs_french_braid_variation`, `sonntag78_blond_with_headband`. **Do not ship** them, or strands made from them, until their authors say that CC0 is right.
 - On a person the haircut goes to the skull as a whole, by a smooth field. When each strand turns with its own triangle, a fringe falls apart. Then nothing of it stays inside of the face, and short hair of the same colour is under it.
 - Seen on an M4 Pro at full quality: [four people](https://files.threepipe.org/b/threepipe/pr-468/new-haircuts.jpg). Good: `culturalibre_hair_05`, `toigo_inverted_bob`, `o4saken_long01`, `cortu_straight_bangs`. The bobs with a fringe have a step at the crown, where the fringe is a sheet of its own. Not usable: the afro (better grown than cut), `bob02`, and those with bare places.
-- Next: `hair.cut` in the recipe, with length and colour as now. A haircut takes 3 MB as numbers of 32 bits for 27,000 strands; `packHair` makes it smaller.
+- `hair.cut` in the recipe: a name or a URL (`src/face/haircut.ts`). A `.cut` has 16 bits for each number: about 4 MB for 45,000 strands.
 
 A light wall and more light from the side did as much for the first look as the hair.
 

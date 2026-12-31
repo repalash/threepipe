@@ -1,7 +1,7 @@
 import type {HairStrands, Steps} from '@threepipe/plugin-human'
 import {BufferAttribute, BufferGeometry2, MathUtils} from 'threepipe'
 
-/** Haircuts that were made by people, as files of scripts/haircuts. From meshes by the MakeHuman community, CC0 */
+/** Haircuts that were made by people, as files of scripts/haircuts. Only from meshes whose licence lets everyone use them: see plans/character-studio.md of plugin-human */
 export const HAIRCUTS: Record<string, string> = {}
 
 /** A haircut on the head of the model at rest */

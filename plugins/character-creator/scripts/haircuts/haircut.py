@@ -1,6 +1,6 @@
 """A haircut for the face model from a mesh of hair in sheets (cards), as games use them.
 
-    FACE_WORK=... python3 haircut.py <mesh.obj> <out> [strands]
+    FACE_WORK=... python3 haircut.py <mesh.obj> <out> [strands] [mm lower]
 
 The texture of such a mesh runs along the hair: each strand follows a line of the same u, from triangle to triangle. Writes <out>.cut: for
 each strand the triangle of the head that it grows on, and POINTS places, in the space of the head at rest. The strands are in a random
@@ -114,7 +114,7 @@ def evenly(strands, n):
     return out
 
 
-def main(path, out, count=45000):
+def main(path, out, count=45000, lower=0):
     random = np.random.default_rng(5)
     H, N, F, eyes = head()
     top = H[:, 1].max()
@@ -138,6 +138,9 @@ def main(path, out, count=45000):
         a, b = q[low], Hs[i[low]] + .004 * Ns[i[low]]
         ma, mb = a.mean(0), b.mean(0)
         P = (P - ma) * np.clip(((a - ma) * (b - mb)).sum() / ((a - ma) ** 2).sum(), .98, 1.02) + ma + (mb - ma) * [0, 1, 1]
+
+    # what lies on the scalp is not always what the head is like: by hand, mm
+    P[..., 1] -= lower / 1000
 
     # the root is the end that is nearer to the scalp, or higher. It goes to the skin, and the start of the strand with it
     first, last = tree.query(P[:, 0])[0] - .25 * P[:, 0, 1], tree.query(P[:, -1])[0] - .25 * P[:, -1, 1]
@@ -172,4 +175,4 @@ def main(path, out, count=45000):
     print(out, len(P), 'strands')
 
 
-if __name__ == '__main__': main(*sys.argv[1:3], *map(int, sys.argv[3:4]))
+if __name__ == '__main__': main(*sys.argv[1:3], *map(int, sys.argv[3:5]))
