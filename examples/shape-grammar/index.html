@@ -33,7 +33,7 @@
         /* the tools */
         #top { position: fixed; left: 50%; top: calc(var(--edge) + env(safe-area-inset-top)); transform: translateX(-50%); display: flex; gap: 8px; } #things, #tools { display: flex; padding: 4px; background: var(--paper); border-radius: 14px; box-shadow: var(--shadow); }
         #things button { position: relative; min-width: 92px; height: 36px; padding: 0 14px 9px; border-radius: 10px; font-size: 13px; font-weight: 560; color: var(--muted); } #things button::after { content: ''; position: absolute; bottom: 5px; width: 6px; height: 6px; border-radius: 6px; background: #a3abc2; transition: width .18s ease, background .18s ease; } #things button[aria-pressed=true] { color: var(--pine); font-weight: 720; } #things button[aria-pressed=true]::after { width: 14px; background: var(--pine); }
-        #tools button { width: 36px; height: 36px; border-radius: 10px; } #tools button:hover:not(:disabled) { background: #2b3a6714; }
+        #tools button { width: 36px; height: 36px; border-radius: 10px; } #tools button:hover:not(:disabled, [aria-pressed=true]) { background: #2b3a6714; }
         #tools [aria-pressed=true] { background: var(--pine); color: #fff; }
         /* the deck */
         #deck { position: fixed; left: 50%; bottom: calc(var(--edge) + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(640px, calc(100vw - 2 * var(--edge))); padding: 15px 18px 12px; border-radius: 20px; border: 1px solid #f7fff027; background: #18213df5; color: var(--paper); box-shadow: var(--shadow); }
