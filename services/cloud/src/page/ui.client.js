@@ -207,7 +207,10 @@ const UI = (() => {
     document.addEventListener('DOMContentLoaded', () => {
         const panel = el('panel'); if (!panel) return
         let shown = !!panel.firstChild
-        window.addEventListener('scroll', () => { if (!panel.firstChild) listY = window.scrollY }, {passive: true})
+        // at each scroll, and at the press that may open the panel: its scroll event can still be on its way
+        const keep = () => { if (!panel.firstChild) listY = window.scrollY }
+        window.addEventListener('scroll', keep, {passive: true})
+        document.addEventListener('click', keep, true)
         new MutationObserver(() => {
             if (shown === !!panel.firstChild) return
             shown = !shown
