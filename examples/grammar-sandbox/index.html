@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Grammar Sandbox: little folk with minds of their own</title>
+    <link rel="help" type="text/plain" href="../llms.txt" title="For agents: about threepipe, the source of this example and how to use it">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%236fae3f' d='M0 20h32v12H0z'/%3E%3Cpath fill='%23b0472f' d='M4 17 16 6l12 11z'/%3E%3Cpath fill='%23fbf4e3' d='M8 17h16v9H8z'/%3E%3C/svg%3E">
+    <script async src="https://unpkg.com/es-module-shims@1.6.3/dist/es-module-shims.js"></script>
+    <script type="importmap">
+    {
+        "imports": {
+          "threepipe": "./../../dist/index.mjs",
+          "@threepipe/webgi-plugins": "./../../plugins/webgi-plugins/dist/index.mjs"
+        }
+    }
+    </script>
+    <style>
+        :root { --p-paper: #fffdf6; --p-ink: #1d382e; --p-pine: #215943; --p-line: #d6ddcf; --p-muted: #4a6356; --shadow: 0 5px 22px #132c2030, 0 1px 4px #142a1b21; }
+        * { box-sizing: border-box; }
+        [hidden] { display: none !important; }
+        html, body { height: 100%; margin: 0; overflow: hidden; background: #7fa860; color: var(--p-ink); font: 16px/1.4 system-ui, sans-serif; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; touch-action: pan-x pan-y; }
+        input { -webkit-user-select: text; user-select: text; }
+        #stage, #canvas-container, #mcanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+        button { font: inherit; font-weight: 600; border: 1px solid var(--p-line); border-radius: 11px; background: #fff; color: inherit; cursor: pointer; }
+        button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid #d59638; outline-offset: 1px; }
+        #loading { --part: .1; position: fixed; inset: 0; z-index: 60; display: grid; place-content: center; justify-items: center; gap: 16px; background: linear-gradient(#a9d8f5 0, #dff0f3 46%, #fdf0d6 70%, #a9d47e 70.2%, #6fae4d); transition: opacity .6s; }
+        #loading.gone { opacity: 0; pointer-events: none; }
+        #loading h1 { margin: 0; font: 600 clamp(34px, 6vh, 54px)/1 "Iowan Old Style", Palatino, "Palatino Linotype", Georgia, serif; letter-spacing: .06em; }
+        #loading i { width: 220px; height: 6px; border-radius: 6px; background: linear-gradient(90deg, var(--p-pine) calc(var(--part) * 100%), #1d382e26 0); }
+        #busy { min-height: 1.4em; font-size: 14px; }
+        /* over their heads */
+        .f-bubbles { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 3; }
+        .f-bubbles > div { position: absolute; left: 0; top: 0; max-width: 230px; padding: 5px 12px 7px; border-radius: 14px; background: var(--p-paper); box-shadow: var(--shadow); font-size: 14px; line-height: 1.3; text-align: center; animation: f-pop .28s cubic-bezier(.3, 1.45, .5, 1) both; }
+        .f-bubbles > div::after { content: ''; position: absolute; left: 50%; bottom: -5px; width: 12px; height: 12px; margin-left: -6px; background: inherit; transform: rotate(45deg); border-radius: 0 0 3px; }
+        .f-bubbles b { display: block; font-size: 11px; color: var(--p-muted); }
+        .f-bubbles .think { background: #fffdf6d9; font-style: italic; color: var(--p-muted); font-size: 13px; }
+        .f-bubbles .think::after { width: 7px; height: 7px; border-radius: 50%; bottom: -10px; }
+        @keyframes f-pop { from { opacity: 0; scale: .7; } }
+        /* who lives here */
+        .f-ui { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+        .f-folk { position: absolute; left: calc(12px + env(safe-area-inset-left)); top: calc(12px + env(safe-area-inset-top)); width: 232px; max-height: calc(100% - 240px); overflow-y: auto; scrollbar-width: none; padding: 6px; background: var(--p-paper); border-radius: 16px; box-shadow: var(--shadow); pointer-events: auto; }
+        .f-one { display: grid; grid-template-columns: 22px minmax(0, 1fr); column-gap: 6px; width: 100%; min-height: 44px; padding: 4px 8px 5px 4px; border: 0; border-radius: 11px; background: none; text-align: left; line-height: 1.25; transition: background-color .18s; }
+        .f-one:hover { background: #eef2e4; } .f-one[aria-pressed=true] { background: #dcebd0; }
+        .f-one i { grid-row: 1 / 3; align-self: center; justify-self: center; font: 700 15px/1 system-ui, sans-serif; color: #7ba05b; } .f-one i[data-mood=fine] { font-size: 9px; } .f-one i[data-mood=tired] { color: #6a7fb0; } .f-one i[data-mood=hungry] { color: #c8602f; } .f-one i[data-mood=lonely] { color: #9a6bb0; }
+        .f-one b { font-size: 14px; } .f-one span { font-size: 12px; font-weight: 400; color: var(--p-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .f-brains { margin: 4px 4px 2px; border-top: 1px solid var(--p-line); font-size: 13px; } .f-brains summary { padding: 9px 4px 7px; font-weight: 600; cursor: pointer; }
+        .f-brain { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 5px 4px; } .f-brain b { display: block; font-size: 13px; line-height: 1.25; } .f-brain small { display: block; font-size: 11.500px; line-height: 1.3; color: var(--p-muted); }
+        .f-brain button { min-height: 34px; padding: 0 9px; font-size: 12px; font-variant-numeric: tabular-nums; } .f-brain button:disabled { cursor: default; opacity: .75; } .f-brain.ready button { border-color: transparent; background: #dcebd0; opacity: 1; } .f-brain.failed small { color: #b0452a; }
+        /* the line to talk to them */
+        .f-say { position: absolute; left: 50%; bottom: calc(114px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 6px; width: min(560px, calc(100% - 24px)); padding: 6px; background: var(--p-paper); border-radius: 16px; box-shadow: var(--shadow); pointer-events: auto; }
+        .f-say input { flex: 1; min-width: 0; height: 40px; border: 0; background: none; font: inherit; color: inherit; outline: none; } .f-say:focus-within { box-shadow: 0 0 0 2px var(--p-pine), var(--shadow); }
+        .f-to { min-height: 40px; padding: 0 12px; font-size: 14px; background: #f4f1e2; } .f-to.one { background: var(--p-pine); border-color: var(--p-pine); color: #fff; }
+        .f-mic { width: 44px; height: 40px; display: grid; place-items: center; touch-action: none; } .f-mic.on { background: #d6402c; border-color: #d6402c; color: #fff; animation: f-on 1s ease-in-out infinite; }
+        @keyframes f-on { 50% { box-shadow: 0 0 0 7px #d6402c30; } }
+        .s-said { bottom: 176px !important; }
+        @media (max-width: 760px) {
+            .f-say { bottom: calc(194px + env(safe-area-inset-bottom)); } .f-say input { font-size: 16px; } .s-said { bottom: 252px !important; } .s-card { bottom: 252px !important; }
+            .f-folk { top: calc(68px + env(safe-area-inset-top)); left: 8px; width: auto; max-width: 168px; } .f-one { min-height: 34px; align-items: center; } .f-one:not([aria-pressed=true]) span { display: none; } .f-one[aria-pressed=false] i { grid-row: 1; } .f-brains[open] { width: 220px; } .f-folk:has(.f-brains[open]) { max-width: 250px; }
+            .f-bubbles > div { max-width: 170px; font-size: 13px; }
+        }
+        @media (prefers-reduced-motion: reduce) { .f-bubbles > div, .f-mic.on { animation: none; } }
+    </style>
+    <link rel="stylesheet" href="../grammar-rts/items/sandbox.css">
+</head>
+<body>
+<div id="loading" role="status"><h1>Little folk</h1><i></i><div id="busy">Loading…</div></div>
+<div id="stage"><div id="canvas-container"><canvas id="mcanvas"></canvas></div></div>
+<script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./start.ts;./folk/village.ts;./folk/body.ts;./folk/mind.ts;./folk/words.ts;./folk/sense.ts;./talk/models-worker.ts;./wagon.ts"></script>
+</body>
+</html>

@@ -151,9 +151,11 @@ export class Folk {
             const paper = drawn(p.kind), y = height(p.x, p.z), going = p.doing === 'walk'
             if (p.kind === 'scout') {
                 this.people.paperHorse.value = paper ? 1 : 0
-                this.people.horse(paper ? {...l, skin: PAPER} : l, p.x, y, p.z, p.angle, going ? ride > 3 ? 'run' : ride > 1.6 ? 'trot' : 'walk' : 'idle', (time + p.id * 1.3) * t.number('horse-movement', 'pace'), 'ride', t.number('scout-body-shape', 'height'))
+                this.people.horse(play.loose.has(p.id) ? null : paper ? {...l, skin: PAPER} : l, p.x, y, p.z, p.angle, going ? ride > 3 ? 'run' : ride > 1.6 ? 'trot' : 'walk' : 'idle', (time + p.id * 1.3) * t.number('horse-movement', 'pace'), 'ride', t.number('scout-body-shape', 'height'))
                 continue
             }
+            const act = !going && !p.work ? play.acts.get(p.id) : undefined
+            if (act) { l.mask = l.gear; this.people.person(paper ? {...l, skin: PAPER} : l, p.x, y, p.z, p.angle, act.clip, time - act.since, size); continue }
             const load = p.carrying && going ? bit(LOADS[p.carrying.what]) : 0, work = p.work ? WORKS[p.work] : null
             l.mask = l.gear | load | bit(work ? TOOLS[work[1]] : 0)
             const clip = going ? load ? 'carry' : 'walk' : work?.[0] ?? 'idle', pace = t.number(going ? load ? 'carry-movement' : 'walk-movement' : work ? 'work-movement' : 'stand-movement', 'pace')

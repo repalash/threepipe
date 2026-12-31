@@ -79,7 +79,7 @@ const PAINTED: Partial<Record<Gives, [string, string][]>> = {
 /** so near to each other they are painted (metres), at the thickest */
 const APART: Record<Gives, number> = {tree: 2.6, berry: 2.4, stone: 4, ore: 4, deer: 4}
 
-export interface Desk {viewer: ThreeViewer, canvas: HTMLCanvasElement, camera: ICamera, controls: MapControls, game: Game, field: Field, table: Table, /** the hour and the season, to look at and to set */ time: {get(): [number, number], set(hour: number, season: number): void}, /** its panels go here */ over: HTMLElement, /** opened or left */ turned(on: boolean): void, /** the maps, which one this is, and another one (what is on this one is kept) */ lands: {all: readonly {id: string, name: string}[], now(): {land: string, seed: number}, go(land: string, seed?: number): Promise<void>}}
+export interface Desk {viewer: ThreeViewer, canvas: HTMLCanvasElement, camera: ICamera, controls: MapControls, game: Game, field: Field, table: Table, /** the hour and the season, to look at and to set */ time: {get(): [number, number], set(hour: number, season: number): void}, /** its panels go here */ over: HTMLElement, /** opened or left */ turned(on: boolean): void, /** the maps, which one this is, and another one (what is on this one is kept) */ lands: {all: readonly {id: string, name: string}[], now(): {land: string, seed: number}, go(land: string, seed?: number): Promise<void>}, /** time goes on in it (examples/grammar-sandbox): who is picked is told, and somebody may have a name of his own */ live?: {picked(id: number | null): void, name(id: number): string | undefined}}
 
 interface Done {ground: boolean, both?: boolean, stroke?: Stroke}
 
@@ -159,7 +159,7 @@ export class Sandbox {
         this._order = []
         this._again = []
         this._d.game.play.pick([])
-        this._d.game.paused = true
+        if (!this._d.live) this._d.game.paused = true
         this._d.game.reveal(true)
         this._root.hidden = false
         this._d.turned(true)
@@ -646,7 +646,12 @@ export class Sandbox {
     }
     private _ringed = 0
     private _stepped = 0
-    private _pick(id: number | null) { this._picked = id; this._draw() }
+    private _pick(id: number | null) { this._picked = id; this._draw(); this._d.live?.picked(id) }
+    /** what is picked (the page may pick something too: a name in a list) */
+    get picked() { return this._picked }
+    pick(id: number | null) { if (!this.on || this._press) return; this._shaper.stop(); this._adds = this._tool = null; this._hand(null); this._brush.hide(); this._pick(id) }
+    /** the thing that is being carried now: nobody walks off with himself */
+    get carried(): number | null { return this._goes ? this._picked : null }
     private _say(text: string) { this._said.textContent = text; this._said.hidden = false; this._saidAt = performance.now() }
     /** each frame: the ring and the words stay with the thing */
     step() {
@@ -750,12 +755,12 @@ export class Sandbox {
         this._undoable()
         const lands = this._button('', 'Maps', () => { this._mapping = !this._mapping }, this._mapping, 'Another map')
         lands.innerHTML = LANDS
-        const top = make('div', 's-top', make('b', '', 'Sandbox'), lands, undo, redo, this._button('play', 'Play on', () => this.leave()))
+        const top = make('div', 's-top', make('b', '', 'Sandbox'), ...d.live ? [] : [lands], undo, redo, ...d.live ? [] : [this._button('play', 'Play on', () => this.leave())])
         // over the thing: what to do with it
         const at = this._picked === null ? null : this._place(this._picked), side = make('div', 's-side')
         this._tips.replaceChildren()
         if (at && !this._adds && !this._tool) {
-            const t = at.t, id = this._picked!, home = t.sort === 'building' && isHome(t.it.look), town = t.sort === 'building' && t.it.type === 'hall' && !t.it.owner ? this._towns.find(q => q.id === id) : undefined, name = home ? 'Cottage' : t.sort === 'building' ? title(ITEM_OF[t.it.type]) : t.sort === 'person' ? title(play.kindOf(t.it.type)) : t.sort === 'set' ? THINGS[t.it.item].name : {tree: 'Tree', berry: 'Berry bush', stone: 'Stone', ore: 'Ore', deer: 'Deer'}[t.it.type as Gives]
+            const t = at.t, id = this._picked!, home = t.sort === 'building' && isHome(t.it.look), town = t.sort === 'building' && t.it.type === 'hall' && !t.it.owner ? this._towns.find(q => q.id === id) : undefined, name = home ? 'Cottage' : t.sort === 'building' ? title(ITEM_OF[t.it.type]) : t.sort === 'person' ? d.live?.name(id) ?? title(play.kindOf(t.it.type)) : t.sort === 'set' ? THINGS[t.it.item].name : {tree: 'Tree', berry: 'Berry bush', stone: 'Stone', ore: 'Ore', deer: 'Deer'}[t.it.type as Gives]
             this._tips.append(make('div', 's-row', this._button('box', 'Copy', () => this._copy(), false, 'Another one like it (D)'), ...t.sort === 'set' ? [this._button('reseed', 'Other', () => this._step(() => this._edit.reset(id, {seed: t.it.seed + 1})), false, 'Another one of its kind')] : t.sort === 'building' && !this._edit.first(t.it) ? [this._button('reseed', 'Other', () => { if (home) this._otherHome(id); else this._step(() => this._edit.another(id)) }, false, 'Another one of its kind')] : [], this._button('delete', 'Remove', () => this._remove(), false, 'Take it away (Delete)')))
             // beside it: what it is like
             const first = t.sort === 'building' && !!this._edit.first(t.it), own = t.sort === 'nature' || t.sort === 'set' ? null : t.it, looks = t.sort === 'building' ? {...play.world.grammarParams(t.it)} : {}

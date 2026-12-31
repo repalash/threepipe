@@ -252,6 +252,11 @@ export class Match {
     private _theirs = new Map<number, House>()
     /** all that happens, for whoever listens (sounds): places in metres from the middle of the map */
     heard: (e: GameEvent, at: (v: number) => number) => void = () => { /* nobody */ }
+    /** what somebody does with himself while he stands (a movement: `sit`, `wave`), and since when; horses nobody sits on. The page's own: the rules know nothing of it */
+    readonly acts = new Map<number, {clip: string, since: number}>()
+    readonly loose = new Set<number>()
+    /** they have minds of their own (examples/grammar-sandbox): nobody waits to be told */
+    minds = false
     /** what stands where, by the first tile of its lot (so a saved game finds it again) */
     private _stands = new Map<string, Standing>()
 
@@ -761,7 +766,7 @@ export class Match {
             p.job = source ? {source: source.id, what: source.what} : p.why.startsWith('sending-rule') ? 'stay' : null
             p.carrying = u.carry && whole(u.carryN) > 0 ? {what: u.carry, amount: whole(u.carryN)} : null
             // (looking round for work is not idle yet)
-            p.idle = !o && u.why !== 'sending-rule.2' && u.why !== 'wandering-rule.1' || !!o?.why?.startsWith('wandering')
+            p.idle = !this.minds && (!o && u.why !== 'sending-rule.2' && u.why !== 'wandering-rule.1' || !!o?.why?.startsWith('wandering'))
             p.at = this._houseOf(u)
             p.health = u.hp / w.maxHp(u)
             p.hitAt = u.hitAt

@@ -20,6 +20,7 @@ export const MAPS = [
     {id: 'pass', name: 'Mountain pass', kind: 'pass', build: pass},
     {id: 'caldera', name: 'Broken caldera', kind: 'caldera', build: caldera},
 ] as const
-export type MapName = typeof MAPS[number]['kind']
-export const mapKind = (id: string) => MAPS.find(m => m.id === id)?.kind ?? 'vale'
+/** `flat`: level ground as large as one likes, to try things on (examples/grammar-sandbox); not one of a game's maps */
+export type MapName = typeof MAPS[number]['kind'] | 'flat'
+export const mapKind = (id: string): MapName => id === 'flat' ? 'flat' : MAPS.find(m => m.id === id)?.kind ?? 'vale'
 export const largeLand = (kind?: MapName) => MAPS.find(m => m.kind === kind)?.build

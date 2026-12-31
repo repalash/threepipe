@@ -351,6 +351,32 @@ export const CLIPS: ClipDef[] = [
         p.nod = 0.3; p.twist = 0.1 * k; p.look = 0.18 * q
         return p
     }},
+    // with nothing to do (examples/grammar-sandbox): a hand up, both up and down for joy, down on the ground, asleep on it
+    {name: 'wave', duration: 1.2, loop: true, pose: t => {
+        const p = rest(); const k = Math.sin(TAU * t / 1.2)
+        p.arm[0] = -2.75; p.out[0] = 0.25 + 0.28 * k; p.elbow[0] = -0.35; p.twist = 0.05 * k; p.nod = -0.06; p.lean = -0.03
+        return p
+    }},
+    {name: 'dance', duration: 1.6, loop: true, pose: t => {
+        const p = rest(); const a = TAU * t / 1.6, k = Math.sin(a), hop = Math.abs(Math.sin(a))
+        p.rootY = 0.09 * hop; p.yaw = 0.5 * k; p.bend = 0.12 * k; p.twist = -0.3 * k; p.look = -0.25 * k
+        p.thigh = [-0.1 - 0.75 * Math.max(0, k), -0.1 - 0.75 * Math.max(0, -k)]; p.shin = [0.1 + 1.05 * Math.max(0, k), 0.1 + 1.05 * Math.max(0, -k)]
+        p.arm = [-1.5 - 1.1 * k, -1.5 + 1.1 * k]; p.out = [0.75, 0.75]; p.elbow = [-0.7, -0.7]
+        return p
+    }},
+    {name: 'sit', duration: 9, loop: true, pose: t => {
+        const p = rest(); const w = TAU / 9
+        p.rootY = -0.74; p.thigh = [-1.95, -1.8]; p.shin = [1.9, 1.6]; p.foot = [0.05, 0.2]; p.spread = [0.2, 0.24]
+        p.lean = 0.2 + 0.02 * Math.sin(2 * w * t); p.look = 0.4 * Math.sin(w * t); p.nod = 0.05 + 0.05 * Math.sin(3 * w * t)
+        p.arm = [-0.85, -0.8]; p.elbow = [-0.75, -0.8]; p.out = [0.06, 0.06]
+        return p
+    }},
+    {name: 'sleep', duration: 4, loop: true, pose: t => {
+        const p = rest(); const breath = Math.sin(TAU * t / 4)
+        p.rootY = 0.14; p.pitch = -1.53; p.thigh = [-0.55, -0.12]; p.shin = [0.95, 0.2]; p.foot = [0.3, 0.3]; p.spread = [0.08, 0.1]
+        p.arm = [-0.35, 0.1]; p.elbow = [-1.45, -0.35]; p.out = [0.12, 0.3]; p.nod = 0.12 + 0.03 * breath; p.look = 0.35; p.lean = 0.02 * breath
+        return p
+    }},
     // down: the knees go, a fall on the back, the arms out (the figure then lies still)
     {name: 'die', duration: 1.4, loop: false, pose: t => {
         const p = rest(); const u = t / 1.4
