@@ -2,7 +2,7 @@ import {describe, expect, it} from 'vitest'
 import {extractSubset, joinMeshes, separateFaces, separateLooseParts} from './join'
 import {primitiveCube, primitiveGrid} from '../generate/primitives'
 import {MeshData} from '../MeshData'
-import {AttrDomain, AttrName} from '../constants'
+import {AttrDomain, AttrName, SelectMode} from '../constants'
 import {mat4Translation} from '../math'
 
 /** A quad with a UV layer, so attribute carrying can be checked by value. */
@@ -258,5 +258,39 @@ describe('joinMeshes gives a material-less mesh the unnamed slot (join_materials
         const b = MeshData.fromFaces({positions: [2, 0, 0, 3, 0, 0, 2, 1, 0], faces: [[0, 1, 2]]})
         const out = joinMeshes([{mesh: a}, {mesh: b}])
         expect(out.materials).toEqual([])
+    })
+})
+
+describe('separate and join keep the selection state', () => {
+    function cubeInFaceMode() {
+        const cube = primitiveCube({size: 1})
+        cube.select = {mode: SelectMode.Face, activeFace: 4, history: [{type: 'face', index: 1}, {type: 'face', index: 4}]}
+        return cube
+    }
+
+    it('separateFaces keeps the select mode and maps the active face and history on both parts', () => {
+        const {separated, remaining} = separateFaces(cubeInFaceMode(), [0, 1])
+        expect(separated.select.mode).toBe(SelectMode.Face)
+        expect(remaining.select.mode).toBe(SelectMode.Face)
+        // face 1 is the second separated face; face 4 is the third remaining one (2, 3, 4, 5)
+        expect(separated.select.history).toEqual([{type: 'face', index: 1}])
+        expect(separated.select.activeFace).toBe(-1)
+        expect(remaining.select.history).toEqual([{type: 'face', index: 2}])
+        expect(remaining.select.activeFace).toBe(2)
+        expect(separated.validate()).toEqual([])
+        expect(remaining.validate()).toEqual([])
+    })
+
+    it('separateLooseParts keeps the select mode on every part', () => {
+        const two = joinMeshes([{mesh: cubeInFaceMode()}, {mesh: cubeInFaceMode(), matrix: mat4Translation(3, 0, 0)}])
+        for (const part of separateLooseParts(two)) expect(part.select.mode).toBe(SelectMode.Face)
+    })
+
+    it('joinMeshes takes the first input\'s select mode and, as Blender\'s join, no history', () => {
+        const joined = joinMeshes([{mesh: cubeInFaceMode()}, {mesh: primitiveCube({size: 1}), matrix: mat4Translation(3, 0, 0)}])
+        expect(joined.select.mode).toBe(SelectMode.Face)
+        expect(joined.select.history).toEqual([])
+        expect(joined.select.activeFace).toBe(-1)
+        expect(joined.validate()).toEqual([])
     })
 })

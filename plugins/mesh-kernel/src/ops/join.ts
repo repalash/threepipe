@@ -134,6 +134,10 @@ export function joinMeshes(inputs: JoinInput[]): MeshData {
     // Material slots concatenate, and `material_index` is remapped to match - otherwise a joined
     // part silently takes the other part's materials.
     remapMaterials(out, inputs)
+
+    // The select mode is the first input's (Blender's is the scene's, the same for every object). Blender's join
+    // carries no selection history or active face into the joined mesh, so neither is kept.
+    out.select.mode = inputs[0].mesh.select.mode
     return out
 }
 
@@ -364,6 +368,21 @@ export function extractSubset(mesh: MeshData, verts: number[], faces: number[], 
     for (let i = 0; i < cornerMap.length; i++) dstCornerEdges[i] = edgeIndex.get(srcCornerEdges[cornerMap[i]])!
 
     out.materials = [...mesh.materials]
+
+    // The selection state follows the subset: the same select mode (Blender's is the scene's, the same for every
+    // part), and the active face and history entries that survive, at their new indices. A part made by Blender's
+    // separate is a fresh duplicate with no history; the part that remains keeps the entries that survive, as here.
+    const faceIndex = new Map<number, number>()
+    faces.forEach((f, i) => faceIndex.set(f, i))
+    const maps = {vert: vertMap, edge: edgeIndex, face: faceIndex}
+    out.select = {
+        mode: mesh.select.mode,
+        activeFace: faceIndex.get(mesh.select.activeFace) ?? -1,
+        history: mesh.select.history.flatMap(h => {
+            const index = maps[h.type].get(h.index)
+            return index === undefined ? [] : [{type: h.type, index}]
+        }),
+    }
     return out
 }
 
