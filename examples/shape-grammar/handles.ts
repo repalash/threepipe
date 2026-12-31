@@ -68,6 +68,8 @@ export class Handles {
     refresh(on = this._on) {
         this._on = on
         if (this._pulled) { this.place(); return }
+        // (the one in use by keys stays in use)
+        const focused = this._shown.find(s => s.el === document.activeElement)?.grip.key
         for (const s of this._shown) s.el.remove()
         this._over = null
         this._shown = on ? this._api.grips().map(grip => {
@@ -88,6 +90,7 @@ export class Handles {
             return s
         }) : []
         this.place()
+        if (focused) this._shown.find(s => s.grip.key === focused)?.el.focus({preventScroll: true})
     }
 
     private _snapped(key: string, v: number) {
