@@ -39,8 +39,13 @@ const usable: Record<CatalogKind, (card: CatalogCard) => boolean> = {
  */
 export async function searchCatalog(kind: CatalogKind, q: string, cursor?: string | null): Promise<{items: CatalogCard[], next: string | null}> {
     const query = new URLSearchParams({kind, commercial: '1', limit: '48', order: q ? 'name' : '-created', ...q ? {q} : {}, ...cursor ? {cursor} : {}})
-    // an empty search of the environments starts with the studio ones
+    // an empty search starts with what suits a product photo: the studio environments, and the scanned objects (a watch, a lantern, a radio),
+    // the best looking first (`best` is the order of the catalog's page, by votes). The newest models are often buildings and trees
     if (kind === 'environment' && !q) query.set('tag', 'studio')
+    if (kind === 'model' && !q) {
+        query.set('source', 'poly-haven')
+        query.set('order', 'best')
+    }
     if (kind === 'preset') query.set('tag', 'photo-studio')
     const page = await get<{items: CatalogCard[], next: string | null}>('/assets?' + query)
     return {items: page.items.filter(usable[kind]), next: page.next}

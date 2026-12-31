@@ -75,6 +75,12 @@ body.quick > :is(header, #shelf, #work, footer, #dock) {
     letter-spacing: -0.045em;
     margin-right: 14px;
 }
+#quickView #easyLogo .beta {
+    min-height: 0;
+    font-size: 11px;
+    border-radius: 99px;
+    letter-spacing: 0.02em;
+}
 #easyHeader #easyChoose {
     background: #27272a;
     padding: 4px 10px 4px 5px;

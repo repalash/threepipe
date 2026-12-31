@@ -1462,6 +1462,7 @@ async function start({resume, choice}) {
                 }
             }
             $('pattern').value = l.pattern
+            drawBeam($('beamScope'), l)
             $('pattern').onchange = e => {
                 mark()
                 l.pattern = +e.target.value

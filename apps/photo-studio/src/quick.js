@@ -1,7 +1,7 @@
 import {goalPicker} from './goal-picker.js'
 import {byGoal} from './goals.js'
 import {APP_NAME} from './name.js'
-import {$} from './page.js'
+import {$, setScreen} from './page.js'
 // Optional photo-first view. The full editor owns the scene, history and camera.
 export function quickEditor(api) {
     const icon = name => '<i data-lucide="' + name + '"></i>'
@@ -45,10 +45,10 @@ export function quickEditor(api) {
         '"></label>'
     holder.id = 'quickView'
     holder.innerHTML =
-        '<div id="easyHeader"><div id="easyLogo">' +
+        '<div id="easyHeader"><div id="easyLogo"><a href="?quick=1" title="Start page">' +
         document.querySelector('header .mark').outerHTML.replaceAll('blade', 'easyBlade') +
         APP_NAME +
-        '<button class="beta" title="This is a beta. Send feedback">Beta</button></div>' +
+        '</a><button class="beta" title="This is a beta. Send feedback">Beta</button></div>' +
         '<button id="easyChoose" aria-haspopup="dialog"><img alt=""><span></span><b>Change</b>' +
         icon('chevron-down') +
         '</button>' +
@@ -310,6 +310,7 @@ export function quickEditor(api) {
         document.body.classList.add('quick')
         holder.hidden = false
         back.hidden = true
+        setScreen(true)
         document.documentElement.classList.remove('openingQuick')
         if (goal?.id) api.applyGoal(goal)
         api.dimensions()
@@ -325,6 +326,7 @@ export function quickEditor(api) {
         holder.hidden = true
         document.body.classList.remove('quick')
         back.hidden = false
+        setScreen(false)
         api.advanced()
     }
     back.onclick = () => open()

@@ -1,4 +1,5 @@
 import {createIcons, icons} from 'lucide'
+import {setScreen, wasFullStudio} from './page.js'
 import './studio.css'
 import './mobile.css'
 import './workspace.css'
@@ -24,6 +25,10 @@ if (params.get('quick') === '1') {
         const last = draft ?? (await (await import('./cloud/draft')).listDrafts()).find(d => !d.pristine)
         choice = await goalPicker({resume: last?.project.name})
         resume = choice.resume ? last : null
+        if (resume && wasFullStudio()) {
+            setScreen(false)
+            document.documentElement.classList.remove('openingQuick')
+        }
     }
 }
 const {startStudio} = await import('./app.js')

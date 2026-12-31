@@ -3,7 +3,7 @@ import {cleanName} from '../setup.js'
 import {AccountDialog} from './account-dialog'
 import {browseCatalog, useCard} from './catalog-dialog'
 import './cloud.css'
-import {askName, el, iconButton, openDialog, spacer} from './dom'
+import {askName, el, icon, iconButton, openDialog, spacer} from './dom'
 import type {Draft} from './draft'
 import {messageOf, StudioDrive} from './drive'
 import {writePreset} from './project'
@@ -141,8 +141,8 @@ export function connect(studio: Studio) {
 
     // ---- the buttons ----
 
-    const saveButton = (id: string) => Object.assign(iconButton('cloud-upload', 'Save project', save), {id})
-    const accountButton = (id: string) => el('button', {type: 'button', id, onclick: () => dialog.show()})
+    const saveButton = (id: string) => Object.assign(iconButton('save', 'Save project', save), {id})
+    const accountButton = (id: string) => el('button', {type: 'button', id, onclick: () => dialog.show()}, icon('user'), el('span'))
     // Save and Projects next to the project's name, the account at the end
     document.getElementById('project')!.after(saveButton('saveProject'), Object.assign(iconButton('folder', 'Projects', () => dialog.show('projects', 'projects', true)), {id: 'projects'}))
     document.querySelector('header .right')!.append(accountButton('account'))
@@ -155,7 +155,7 @@ export function connect(studio: Studio) {
         }
         for (const b of document.querySelectorAll<HTMLElement>('#account,#easyAccount')) {
             b.classList.toggle('signedIn', signedIn())
-            b.textContent = signedIn() ? (email[0] ?? '?').toUpperCase() : 'Sign in'
+            b.querySelector('span')!.textContent = signedIn() ? (email[0] ?? '?').toUpperCase() : 'Sign in'
             b.title = signedIn() ? email : 'Sign in to keep your work'
             b.setAttribute('aria-label', b.title)
         }

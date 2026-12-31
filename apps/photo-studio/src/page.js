@@ -8,6 +8,30 @@ export const button = (id, label, icon = '', css = '') =>
     `<button class="${css}" id="${id}">${icon ? `<i data-lucide="${icon}"></i>` : ''}${label}</button>`
 /** Whether the page is a phone's: it has a layout of its own (mobile.js, mobile.css). */
 export const phone = matchMedia('(max-width: 699px), (max-width: 980px) and (max-height: 530px)')
+const FULL = 'studio-full'
+const ASKS = ['start', 'goal', 'model', 'rig', 'surface', 'view', 'compare', 'inspect', 'template', 'trace', 'preset']
+/**
+ * Puts the screen in the address, so a reload stays on it, and remembers it for the first page's Continue. What a link asked for
+ * leaves the address: a reload opens the person's own work, not the link again.
+ */
+export function setScreen(quick) {
+    const url = new URL(location.href)
+    url.searchParams.set('quick', quick ? '1' : '0')
+    for (const key of ASKS) url.searchParams.delete(key)
+    history.replaceState(null, '', url)
+    try {
+        localStorage.setItem(FULL, quick ? '' : '1')
+    } catch {
+        // no storage in a sandboxed preview: Continue opens Quick edit
+    }
+}
+export function wasFullStudio() {
+    try {
+        return !!localStorage.getItem(FULL)
+    } catch {
+        return false
+    }
+}
 export const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve))
 
 let hideToast

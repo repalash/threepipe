@@ -14,7 +14,9 @@ const only = process.argv.slice(2)
 const assert = (ok, what) => { if (!ok) throw new Error(what) }
 const equal = (a, b, what) => assert(JSON.stringify(a) === JSON.stringify(b), `${what}: ${JSON.stringify(a)}, expected ${JSON.stringify(b)}`)
 
-async function open(ctx, query = '') {
+/** The full studio, with the last project. A plain address opens the first page. */
+const FULL = '?quick=0'
+async function open(ctx, query = FULL) {
     const page = await ctx.newPage()
     page.errors = []
     page.on('pageerror', e => page.errors.push(e.message))
@@ -63,6 +65,38 @@ const context = browser => browser.newContext({viewport: {width: 1000, height: 4
 const newUser = () => 'ps' + Math.random().toString(36).slice(2, 10)
 
 const scenarios = {
+    // a plain address: the first page, Quick edit, the full studio. A reload stays there, and Continue goes back to it
+    async start(browser) {
+        const ctx = await context(browser), page = await ctx.newPage()
+        page.errors = []
+        page.on('pageerror', e => page.errors.push(e.message))
+        const screen = () => page.evaluate(() => document.getElementById('goalPicker') ? 'first page' : document.body.classList.contains('quick') ? 'quick' : 'full')
+        await page.goto(BASE)
+        await page.waitForSelector('#goalPicker[open]')
+        equal(await page.$('#resumeWork'), null, 'nothing to continue')
+        await page.click('[data-goal=jewelry]')
+        await ready(page)
+        equal([await screen(), await title(page)], ['quick', 'Solitaire'], 'after a card')
+        await click(page, '#fullEditor')
+        equal(await screen(), 'full', 'the full studio')
+        await setPower(page, 2.5)
+        await page.waitForFunction(() => /On this device/.test(document.getElementById('saveProject').title), null, {timeout: 20000})
+        await page.waitForTimeout(1500)
+        await page.reload()
+        await ready(page)
+        equal([await screen(), await power(page)], ['full', '2.5'], 'after a reload')
+        await page.click('#home')
+        await page.waitForSelector('#resumeWork')
+        await page.click('#resumeWork')
+        await ready(page)
+        equal([await screen(), await power(page)], ['full', '2.5'], 'Continue')
+
+        // a link is followed once: a reload opens the work, not the link again
+        await page.goto(BASE + '?quick=1&goal=listing')
+        await ready(page)
+        equal([await screen(), new URL(page.url()).search], ['quick', '?quick=1'], 'a link to a look')
+        return [page]
+    },
     // one sign-in for threepipe cloud and the studio, and one sign-out
     async account(browser) {
         const user = newUser(), ctx = await context(browser), cloud = await ctx.newPage()
@@ -101,7 +135,7 @@ const scenarios = {
         await signIn(page, user)
         equal([await title(page), await power(page)], ['Solitaire', '2.5'], 'after signing in')
         await saved(page)
-        await page.goto(BASE)
+        await page.goto(BASE + FULL)
         await ready(page)
         await page.waitForSelector('#account.signedIn', {state: 'attached'})
         equal(await power(page), '2.5', 'on the next visit')
@@ -183,7 +217,7 @@ const scenarios = {
         await page.evaluate(() => document.querySelector('.cloudAccount').close())
         await setPower(page, 2)
         await page.waitForTimeout(3500)
-        await page.goto(BASE)
+        await page.goto(BASE + FULL)
         await ready(page)
         equal([await title(page), await power(page)], ['box', '2.0'], 'after a reload')
         await click(page, '#saveProject')
@@ -257,7 +291,7 @@ const scenarios = {
         await click(page, '#moCopy')
         equal(await clips(), before + 1, 'a shot more')
         await page.waitForTimeout(4000)
-        await page.goto(BASE) // left with Motion Studio open
+        await page.goto(BASE + FULL) // left with Motion Studio open
         await ready(page)
         equal(await power(page), '-2.2', 'the light after a reload')
         await click(page, '#motionStudio')
@@ -276,7 +310,7 @@ const scenarios = {
             }
         }))
         await ctx.route('**/sunset.exr', r => r.abort())
-        await page.goto(BASE)
+        await page.goto(BASE + FULL)
         await ready(page)
         await click(page, '#motionStudio')
         await page.waitForSelector('#motionEditor[open] #moStrip button', {timeout: 40000})
