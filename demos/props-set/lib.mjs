@@ -83,6 +83,12 @@ export const SLOTS = {
     // town buildings (set 10): add this set's slots here only
     // rustic dwellings (set 11): add this set's slots here only
     // boats and ships (set 12): add this set's slots here only
+    tar: {color: '#1d1b18', roughness: 0.6, metalness: 0}, // tarred wales, black topsides and bottoms, a painted canvas skin (boats-set.spec.md 0.5)
+    'rope-tarred': {color: '#2f2721', roughness: 0.85, metalness: 0}, // standing rigging (tarred hemp); `rope` is running rigging
+    'paint-ochre': {color: '#b8862f', roughness: 0.6, metalness: 0}, // the yellow-ochre topside strake of the age of sail
+    'wood-varnish': {color: '#6e3a1e', roughness: 0.2, metalness: 0}, // high-gloss spar varnish on mahogany (satin furniture lacquer is another finish)
+    copper: {color: '#b06a3a', roughness: 0.4, metalness: 1}, // copper sheathing, oar tips, fastenings
+    chrome: {color: '#d8dbde', roughness: 0.12, metalness: 1}, // chrome-plated boat fittings (mirror, not brushed stainless)
 }
 
 export const IN = 0.0254

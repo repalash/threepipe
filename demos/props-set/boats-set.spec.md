@@ -709,7 +709,81 @@ Snippets only: RMG anchor models' descriptions (arm angle, palms); HAER guidelin
   less than timber 6's 7-9; skiff station 8 WL 0-3-0 "1-10-6" for 0-10-6): faired and recorded.
 
 ## 11. As built
-(Filled in phase 2: measured numbers, departures and why.)
+
+Phase 2, 2026-12-31. Every row below is from run.mjs's check reports (tmp/props-set/<id>/check-report.md), all
+**ALL PASS** at every level and variant listed. Triangles are LOD 0 / 1 / 2.
+
+### 11.1 Built and passing gate 2's measured checks
+
+| Asset | Triangles | Variants / poses | Key measured rows |
+| --- | --- | --- | --- |
+| gillnet-boat | 30,918 / 11,926 / 4,906 | `net`; pose rudder 35° | 118 offsets worst 3.2 mm; WL beam 2.318 m (2.321 ±4 mm); displacement 4.763 m³ kernel = JS; rudder ±35° clear |
+| motor-launch | 14,112 / 6,754 / 2,632 | — | 86 offsets worst 1.4 mm; floating WL 0.175 ft under the scribed WL (sheet 2, measured); 0.776 m³ |
+| runabout | 23,176 / 10,770 / 3,618 | pose engine hatch 80° | 131 offsets worst 1.0 mm; DWL solved for 2.700 m³ (1.033 ft over the baseline); hatch 0-80° and rudder ±35° clear |
+| dugout-canoe | 10,808 / 3,924 / 1,344 | `paddles` | 78 offsets worst 3.3 mm; DWL solved for 0.220 m³ (−0.127 ft from WL0) |
+| river-skiff | 21,710 / 7,368 / 2,968 | — | 72 offsets worst 3.7 mm (on the lands' envelope); DWL solved for 0.225 m³ |
+| oar | 1,176 / 468 / 140 | `straight` | 2,286.0 mm; spoon 15 mm at the blade's end (mesh) |
+| ship-anchor | 2,040 / 934 / 352 | — | length 2,700.0 mm; stock/length and span/length within 1% of RMG EQS0014 (mesh); arms 45.0° |
+| ship-cannon | 4,484 / 2,092 / 792 | `pounds-12`, `pounds-24` | bore 25/24 shot (probes ±0.5 mm clear/meet); 15 calibres; trunnions at 3/7; cheek 4⅔ shot |
+| windlass | 2,688 / 1,192 / 392 | `sloop` (2,212 / 1,076 / 308) | barrel 4,521 mm (14'10"); Ø 394 / 292 mm across the flats; spindles 1,372 / 1,219 mm; barrel turns 0-270° clear |
+| life-ring | 2,976 / 1,152 / 256 | — | OD 750 mm (≤ 800); ID probes 438 clear / 442 meet; grabline 3.0 m in 4 equal loops; Ø 9.5 mm |
+
+### 11.2 The hull method as built (hull-kit/), and where it departs from section 0.2
+- Sections: the ordering and centripetal Catmull-Rom of 0.2 step 2-3. A table point within one girth spacing of a piece's
+  end (a chine's hook, a rabbet) takes the vertex next to that end, so the chord does not cut across it.
+- Lengthwise (departure from step 4): the table is first **densified along its own rows** (each waterline's
+  half-breadths and each buttock's heights through a monotone cubic along the stations: the battens), then lofted column
+  by column with monotone cubics x(z), y(z). Centripetal Catmull-Rom along the girth rows put sub-millimetre humps between
+  stations that showed as inflections; the batten loft has none and still passes through every table column.
+- Fairing (step 5): `fairRow` nudges a station whose curvature reverses the middle body's, each point ≤ 3 mm, listed in
+  each report ("faired points"). The **middle body** is the flat of the keel (the rabbet within 1 in of its lowest)
+  **and** within the quarter points: the quarter points alone took in the gillnetter's run, where its WL 1-9 hollows into
+  the deadwood by 5.5 mm in the table itself (beyond any fairing tolerance).
+- Offsets (section 3): every table entry is probed by a 1 mm bar through the planking; the error counts **normal to the
+  skin** (a waterline grazing a flat bottom reads far along the bar for a hair off the surface). Buttocks beyond a
+  section's widest point are a rail's (the canoe's gunwale) and are probed on it.
+- The skiff is lapstrake: the table is the lands' envelope; the strakes' lower lands lie on it and step in by the plank
+  between lands, so its offsets are probed on the envelope (a helper solid made and deleted in the check) and the strakes
+  touch each other only on the lands. Hand-faired: buttock 0-6-0 at station 9, −2.5 mm (it and WL 0-3-0's 0-6-2 cannot
+  both lie on a bottom rising from the keel).
+- Shells: the inner skin is clamped to the keel's and stem's sides and the rim cut level; parts fitted inside (decks,
+  soles, clamps) are slabs cut by the kernel to the inner skin, so they share its triangles; quads are split on their
+  shorter diagonal everywhere so two meshes on one surface triangulate it alike. Strips on the skin (rub rails, the
+  lifting strake, chine strips) are made into the planking and have the hull's outer volume taken out of them.
+
+### 11.3 Departures by asset (and why)
+- **gillnet-boat**: the 24" net drum is not on the 2010 drawings (D on sheet 1 is the net roller): left out; `net` heaps
+  the net on the forward sole. The net roller turns about its own oblique axis (20° in plan), which the motion check
+  cannot test (it turns parts about x, y or z only); it is round and 2 mm clear of its cheeks. Ribs and clamp at LOD 0
+  only; the sole stops 25 mm inside the ribs on bearers. Bottom red, boot line 2 in over the painted WL (chosen).
+- **motor-launch**: the sedan top's sides are open (the sheet shows the openings' outline, no glass); seats, engine box
+  and bench are plain boxes fitted to the hull (sizes chosen); no seams (strip-planked, smooth).
+- **runabout**: the printed transom sheer height 3-7-1 is read 2-7-1 (the drawn transom's top 2.78 ft at the crown;
+  station 10's sheer 2-8-5+); the stem's rabbet is its face set 0.30 ft aft (the drawn inner line, measured at two
+  heights) into the forefoot's knee; the raised house with three ports a side (sheet 1, 20.5-27.2 ft) is taken as the
+  engine's hatch (the V-12 stands above the deck), the cockpits fore and aft of it. Not done: the seams' pale caulk lines.
+- **dugout-canoe**: canvas 2 mm over a 23 mm log wall (25 mm in all); the log's solid ends beyond where the canoe is
+  0.25 ft wide at the sheer; the gunwale rail stops 0.25 / 0.20 ft short of the tips; the canvas black and the inside
+  bare cedar (photos not checked).
+- **river-skiff**: the keel plank 3¼ in wide amidships narrowing to 1½ in at the end stations (the table's 3 in waterline
+  is 1⅜ in off the centre line there); the stems' rabbets set 0.15 ft in from their faces; decks 2.4 ft long; no coamings
+  or stern seat; oars shipped on the thwarts; **the `oars-out` pose is not built**.
+- **oar**: the leather is kept at every level (spec 4 dropped it at LOD 1 for its 2 mm thickness, but its colour over
+  0.4 m is many pixels): corrected.
+- **ship-anchor**: the `upright` variant is dropped: a wooden-stocked anchor has one stable rest (on its stock or ring and
+  one bill, the crown up), which the model takes; standing it upright needs a stand.
+- **ship-cannon**: the `recoiled` pose is dropped (no ship's side to rig the breeching to in a standalone model).
+- **windlass**: spindles square (4-sided) at LOD 1-2; the hoops plain at LOD 2; the pawl hangs 30 mm clear of the teeth.
+- **life-ring**: the body is a chain of sectors (orange, the 0.5 mm-proud bands, the 4 mm seizings) sharing faces;
+  LOD 2 rests on its bands (no seizings).
+
+### 11.4 Not done
+- **brig, frigate, coasting-sloop**: not built (time). The Steel tables (A.1, A.3) are transcribed; the frigate's full
+  table still needs transcribing from the 400-dpi renders.
+- **GPU review**: not done for any asset. The GPU host's Chromium fell back to SwiftShader (software) from about 03:30
+  host time for every lane (dwellings, gameplay, town logs show it); my render script aborts rather than render in
+  software. Nothing in this set has been looked at on a GPU yet.
+- The era facet (question 6) and the catalog entry are the parent's.
 
 ## Appendix A. Transcribed offsets (ft-in-eighths unless said; `+` = +1/16 in; `-` before = below the datum)
 
