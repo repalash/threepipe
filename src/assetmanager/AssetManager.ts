@@ -579,7 +579,7 @@ export class AssetManager extends EventDispatcher<AssetManagerEventMap> {
     protected _loaderCreate({loader}: {loader: GLTFLoader2}) {
         if (!loader.isGLTFLoader2) return
         for (const gltfExtension of this.gltfExtensions) {
-            loader.register(gltfExtension.import)
+            loader.register(parser => gltfExtension.import(parser, this.viewer))
         }
     }
 

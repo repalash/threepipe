@@ -51,6 +51,18 @@ test('animate-material-properties', async({page}) => expect(page).toHaveTitle('A
 test('animation-clip-data', async({page}) => expect(page).toHaveTitle('Animation Clip Data'))
 test('animation-object-plugin', async({page}) => expect(page).toHaveTitle('Animation Object Plugin'))
 test('canvas-recorder-plugin', async({page}) => expect(page).toHaveTitle('Canvas Recorder Plugin'))
+test('skin-plugin', async({page}) => expect(page).toHaveTitle('Skin Plugin'))
+
+test('eye-plugin', async({page}) => expect(page).toHaveTitle('Eye Plugin'))
+
+test('character-plugin', async({page}) => expect(page).toHaveTitle('Character Plugin'))
+test('face-maker', async({page}) => expect(page).toHaveTitle('Face Maker'))
+test('head-sculpt', async({page}) => expect(page).toHaveTitle('Head Sculpt'))
+test('face-from-scan', async({page}) => expect(page).toHaveTitle('Face from a Scan'))
+test('human-face', async({page}) => expect(page).toHaveTitle('Human Face'))
+test('hair-plugin', async({page}) => expect(page).toHaveTitle('Hair Plugin'))
+
+test('area-light-shadow-plugin', async({page}) => expect(page).toHaveTitle('Area Light Shadow Plugin'))
 test('anisotropy-plugin', async({page}) => expect(page).toHaveTitle('Anisotropy Plugin'))
 test('triplanar-uv-mapping-plugin', async({page}) => expect(page).toHaveTitle('Triplanar UV Mapping Plugin'))
 test('thin-film-layer-plugin', async({page}) => expect(page).toHaveTitle('Thin Film Layer Plugin'))
@@ -198,6 +210,7 @@ test('tweakpane-ui-plugin', async({page}) => expect(page).toHaveTitle('Tweakpane
 test('velocity-buffer-plugin', async({page}) => expect(page).toHaveTitle('Velocity Buffer Plugin'))
 test('viewer-render-size', async({page}) => expect(page).toHaveTitle('Viewer Render Size'))
 test('hidden-tab-rendering', async({page}) => expect(page).toHaveTitle('Rendering in a Hidden Tab'))
+test('adaptive-resolution', async({page}) => expect(page).toHaveTitle('Adaptive Resolution'))
 test('frame-queue', async({page}) => expect(page).toHaveTitle('Frame Queue Limit'))
 test('view-overrides-plugin', async({page}) => expect(page).toHaveTitle('View Overrides Plugin'))
 test('vignette-plugin', async({page}) => expect(page).toHaveTitle('Vignette Plugin'))

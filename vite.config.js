@@ -37,6 +37,7 @@ export default defineConfig({
         rolldownOptions: {
             output: {
                 // inlineDynamicImports: false,
+                chunkFileNames: '[name]-[hash].mjs', // ES modules, also for Node.js
                 globals,
             },
             external: Object.keys(globals),

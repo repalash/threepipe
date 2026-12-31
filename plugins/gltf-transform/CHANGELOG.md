@@ -8,6 +8,7 @@ All notable changes to this plugin will be documented in this file.
 
 ### Fixed
 
+- `GLTFDracoExportPlugin`: a glTF extension registered with threepipe that keeps its data in a `bufferView` (like the strands of hair of `@threepipe/plugin-human`) has it in the compressed file too. The number of the buffer view was copied, but not its bytes
 - `GLTFDracoExporter`: the processors (the encryption, `encrypt: true`) run once, on the file that is returned. They also ran on the uncompressed file before it was compressed, so an encrypted Draco export took the time of both and the encryption limit applied to the uncompressed size. The uncompressed copy (`__uncompressed` on the blob) is no longer made
 - `GLTFDracoExporter`: a compression that fails returns the uncompressed file as before, now with `blob.compressionError`, and the next export loads a new encoder (`DRACOLoader2.resetEncoder()`): an encoder that aborted (e.g. out of memory) made every later export of the page uncompressed, without an error
 

@@ -537,7 +537,15 @@ function deserializeUserData(res: {userData: any}, meta?: SerializationMetaType)
         // if (meta) {
         //     meta._dRoot = res.userData
         // }
-        res.userData = ThreeSerialization.Deserialize(res.userData, {}, meta)
+        // no `_` key is saved in a glTF: these were put there by an extension while loading, with live textures and objects,
+        // which would be copied here (each time the loader asks for the same material)
+        const live: any = {}
+        for (const key of Object.keys(res.userData)) {
+            if (!key.startsWith('_')) continue
+            live[key] = res.userData[key]
+            delete res.userData[key]
+        }
+        res.userData = Object.assign(ThreeSerialization.Deserialize(res.userData, {}, meta), live)
         res.userData.gltfExtensions = gltfExtensions
     }
 }

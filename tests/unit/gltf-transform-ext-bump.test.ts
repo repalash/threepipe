@@ -64,3 +64,27 @@ describe('EXT_materials_bump through glTF-Transform', () => {
         expect(typeof ext.bumpTexture?.index).toBe('number')
     })
 })
+
+describe('the bytes of an extension, like the strands of hair', () => {
+    it('are there after compression, wherever the other buffer views went', async() => {
+        const {GLB_BUFFER} = await import('@gltf-transform/core'), Ext = createGenericExtensionClass('TEST_bytes')
+        const points = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]), bytes = [new Uint8Array([1, 2, 3, 4, 5]), new Uint8Array([9, 8, 7])], bin = new Uint8Array(48)
+        bin.set(bytes[0], 0)
+        bin.set(bytes[1], 8)
+        bin.set(new Uint8Array(points.buffer), 12)
+        const json: any = {
+            asset: {version: '2.0'}, extensionsUsed: ['TEST_bytes'], scene: 0, scenes: [{nodes: [0, 1]}],
+            nodes: [{mesh: 0, extensions: {['TEST_bytes']: {bufferView: 1, count: 3}}}, {extensions: {['TEST_bytes']: {bufferView: 0, count: 5}}}],
+            meshes: [{primitives: [{attributes: {POSITION: 0}}]}], accessors: [{bufferView: 2, componentType: 5126, count: 3, type: 'VEC3', min: [0, 0, 0], max: [1, 1, 0]}],
+            buffers: [{byteLength: 48}], bufferViews: [{buffer: 0, byteOffset: 0, byteLength: 5}, {buffer: 0, byteOffset: 8, byteLength: 3}, {buffer: 0, byteOffset: 12, byteLength: 36}],
+        }
+        const io = new NodeIO().registerExtensions([...ALL_EXTENSIONS, Ext]), once = await io.readJSON({json, resources: {[GLB_BUFFER]: bin}})
+        const out = await io.writeBinary(once), {json: j, resources} = await io.binaryToJSON(out)
+        const read = (node: number) => {
+            const {bufferView, count} = j.nodes[node].extensions['TEST_bytes'], view = j.bufferViews[bufferView], from = view.byteOffset ?? 0
+            expect(view.byteLength).toBeGreaterThanOrEqual(count)
+            return Array.from(resources[GLB_BUFFER].slice(from, from + count))
+        }
+        expect([read(0), read(1)]).toEqual([[9, 8, 7], [1, 2, 3, 4, 5]])
+    })
+})

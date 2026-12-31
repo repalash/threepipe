@@ -1,0 +1,42 @@
+diff -ru a/src/cizici/cizici.ts b/src/cizici/cizici.ts
+--- a/src/cizici/cizici.ts	2026-12-27 22:36:37.577444723 +0000
++++ b/src/cizici/cizici.ts	2026-12-27 23:55:54.877920801 +0000
+@@ -64,6 +64,9 @@
+ export const kiltaaAlet = (kod: string): string => aletli('kiltaa', kod, [['let duran = (1.0 - saturate(2.0 * px))', 'let duran = step(0.75, S.kam) * (1.0 - saturate(2.0 * px))']]);
+ 
+ export class Cizici {
++  pisirKur!: () => Promise<Hesap>; private pisirH?: Hesap;
++  async pisir(kip: number, x: number, y: number, w: number, T: number): Promise<Float32Array> { const { g } = this; this.pisirH ??= await this.pisirKur(); const t = g.d.createTexture({ size: [T, T], format: 'rgba16float', usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.COPY_SRC | GPUTextureUsage.TEXTURE_BINDING }), u = g.duzgun(16); g.d.queue.writeBuffer(u, 0, new Float32Array([kip, x, y, w])); const e = g.d.createCommandEncoder(); this.pisirH.is(e, { ...this.k, pay: this.k[`pay${this.a.uv}`], yaz: t, uvIs: u }, T / 8, T / 8); g.d.queue.submit([e.finish()]); const b = new Float16Array(await g.dokuOku(t, 8)); t.destroy(); return b as unknown as Float32Array; }
++
+   /** Aletler (sayfa, `?alet=1`): fener ya da ter açıkken deri aletli hatla çizilir (`aletHatKur` bitince). `oynar`: fenerin yeri, yönü ya da gücü bu karede değişti; verilmezse fener açıkken hep oynuyor sayılır (kuyruk yok, durunca biraz daha taneli). */
+   alet: { fener: boolean; ter: boolean; oynar?: boolean } = { fener: false, ter: false }; /** Sınama: aynı kare hangi hatlarla çizilsin ('genel' açılışınkiler, 'alet' aletliler, boş: her zamanki seçim). */ hatSec: '' | 'genel' | 'alet' = ''; get hatVar(): string[] { return [...Object.keys(this.c), ...Object.keys(this.h)].filter((k) => /^(deri|isinim|cikis)/.test(k)); } /** Işık atlasına ek çizim (fön, bardak): `i` görünüm, viewport kurulu; kendi hattını bağlar. */ golgeEk: ((p: GPURenderPassEncoder, i: number, karo: [number, number, number]) => void) | null = null;
+   private aletKur!: (m: AletMetin) => Promise<void>; private aletP: Promise<void> | null = null; /** aletli deri hattının bağladığı dokular */ aletDoku: string[] = [];
+@@ -175,6 +178,7 @@
+       if (m.fener) await Promise.all([agir.then(([, x]) => { this.h.isinimA = x!; }), zaman('taaA', taaAlet(TAA)), ...(ust ? [zaman('kiltaaA', kiltaaAlet(KILTAA), { AKAN: 'false' }), zaman('kiltaaE', KILTAA.replace('mix(0.35, 0.03, duran)', 'mix(0.6, 0.52, duran)') /* fönde saç karede 1–3 px oynar: 4 karelik geçmiş savruluşu bulanıklığa çeviriyordu, 2 kareye indi */, { AKAN: 'true' })] : []), ...(on ? [zaman('kiltaaOA', kiltaaAlet(KILTAA), { AKAN: 'true' })] : [])]);
+       aletKoy((await agir)[0]); // en son yerine konur: gelince hepsi hazırdır
+     };
++    this.pisirKur = () => uvKur('isinim', uvMetin('@bag var yaz: texture_storage_2d<rgba16float, write>; @bag var<uniform> uvIs: vec4f;\n@compute @workgroup_size(8, 8) fn cs(@builtin(global_invocation_id) id: vec3u) {\n  let T = f32(textureDimensions(yaz).x); if (f32(id.x) >= T || f32(id.y) >= T) { return; } let uv = (vec2f(id.xy) + 0.5) / T * uvIs.w + uvIs.yz; let fp = uvIs.w / T;\n  let d = kanli(deri(uv, vec2f(fp, 0.0), vec2f(0.0, fp), vec3f(0.0)), uv); var o = vec4f(tenRengi(d), d.oyuk);\n  if (uvIs.x > 0.5) { o = vec4f(d.egim, d.yukseklik, d.parlak); } if (uvIs.x > 1.5) { o = vec4f(d.puruz.xy, d.yag, d.film); } if (uvIs.x > 2.5) { o = vec4f(d.melanin, d.kan, d.oksijen, d.sakal); } if (uvIs.x > 3.5) { o = vec4f(kilKok(uv), d.sacil); }\n  textureStore(yaz, id.xy, o); }'));
+     this.tamKur = async () => { await Promise.all([...(this.h.isinim ? [] : [hat('uvtek', '')]), hat('deri', '')]); }; this.aralikKur = (q, uzak) => hat('deri', q, uzak);
+     this.ilkKur = (adim, sonra) => { const O = Promise.all([hat('deri', 'O', true).then(adim), hat('isinim', 'O', true).then(adim)]).then(() => {}), once = Promise.allSettled([O, sonra]).then(() => {}), isinim = once.then(() => hat('uvtek', '')), son = (q: 'G' | 'Y', n: number): Promise<void> => Promise.all([once.then(() => new Promise((r) => setTimeout(r, 40 * n))) /* birer birer: istemenin kendisi ~10 ms */.then(() => hat('deri', q, true)), isinim]).then(() => {}); return { O, G: son('G', 1), Y: son('Y', 2) }; };
+     if (a.genelOnce) { /* aşağıdakilerin hemen ardından istenir; kart aletlisini taşımıyorsa düzü */ const duz = async (): Promise<void> => { const P = parcaBol(ana); if (P) try { this.c.deri = await parcaKur(P); return; } catch (e) { console.warn('parçalı deri derlenmedi, bütün derleniyor', e); } await hat('deri', '', false, true); }; this.herYas = Promise.resolve().then(() => (a.aletMetin ? aletIste(a.aletMetin).then(([L]) => { aletKaynak(); aletKoy(L); }, (e) => { console.warn('yüzün aletli hattı derlenmedi, düzü derleniyor', e); return duz(); }) : duz())); this.herYas.catch(() => {}); }
+diff -ru a/src/sayfa/sahne_isci.ts b/src/sayfa/sahne_isci.ts
+--- a/src/sayfa/sahne_isci.ts	2026-12-27 22:36:37.603301446 +0000
++++ b/src/sayfa/sahne_isci.ts	2026-12-28 00:07:17.211654641 +0000
+@@ -10,7 +10,7 @@
+ import type { Agiz } from '../agiz/kur.ts';
+ import { type Kaynaklar, SAAT } from '../cizici/boru.ts';
+ import { type Ek, SAHNE } from '../cizici/cizici.ts';
+-import { HEDEF, HEYKEL, type Isik, type Kamera, kameraYani, STUDYO } from '../cizici/studyo.ts';
++import { HEDEF, HEYKEL, type Isik, type Kamera, kamera as kameraYap, kameraYani, STUDYO } from '../cizici/studyo.ts';
+ import TEMEL from '../cizici/temel.wgsl?raw';
+ import { DERI_DUZEN, deriKod, type Kokler } from '../doku/deri.ts'; import { yasKabartOnden } from '../hucre/yaskabart.ts'; import { Kil } from '../kil/kil.ts';
+ import { deriIscide, deriTopla } from '../doku/hazir.ts';
+@@ -385,6 +385,8 @@
+   uzunlar: (s) => s.uzunlar, saniyeler: (s) => s.saniyeler.map((q) => ({ kart: +[...q.kart].sort((a, b) => a - b)[q.kart.length >> 1].toFixed(1), kademe: q.kademe, kare: q.kare })),
+   olcum(s, acik: boolean) { const o = s.olcum, v = { ara: o.ara, kare: o.kare, kart: o.kart, islemci: o.islemci, uzun: o.uzun }; o.uzun = []; o.ara = []; o.kare = []; o.kart = []; o.islemci = []; o.acik = acik; return v; },
+   async saat(s, n: number, /** her karede yaş: [ilk, adım] */ yas?: [number, number]) { SAAT.ac(s.g); for (let i = 0; i < n; i++) { if (yas) s.yas?.git(yas[0] + i * yas[1], false); s.kare(1 / 60); await s.g.bitti(0); } const o = await SAAT.oku(); const m = SAAT.n || n; return { ...Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v / m])), ...Object.fromEntries(Object.entries(SAAT.alt ?? {}).map(([k, v]) => [`alt ${k}`, v])) }; },
++  /** bake: 8 bit rgba of a part of the skin */ async pisir(s, kip: number, x: number, y: number, w: number, T: number, k: number[], o: number[], us: number) { const f = await s.c.z.pisir(kip, x, y, w, T), v = new Uint8Array(f.length); for (let i = 0; i < f.length; i++) { const c = i & 3; let q = f[i] * k[c] + o[c]; if (us !== 1 && c < 3) q = Math.pow(Math.max(q, 0), us); v[i] = Math.max(0, Math.min(255, Math.round(q * 255))); } return v; },
++  /** still picture: camera options, frames, size, view (1 specular, 2 diffuse, 3 colour ...) */ async sabit(s, k: object, n: number, w: number, h: number, goster = 0) { const kam = kameraYap(k), isik = siperle(isiklar(kam, 1, 1, 1), M0, [0, 0, 0]); s.c.poz(M0, [0, 0, 0]); s.c.z.bicim(); const b = await s.c.z.foto(SAHNE({ kamera: kam, poz: POZ, pozlama: POZLAMA, isik, fon: 1, goster }), n, [w, h]); return { png: new Uint8Array(await b.arrayBuffer()), bilgi: { kam, isik, M0, POZLAMA } }; },
+   resim: (s) => resim(s, 'image/png'), jpeg: async (s) => (await resim(s, 'image/jpeg')).arrayBuffer(),
+   async ham(s) { const t = s.c.z.k.sonuc as GPUTexture; return { en: t.width, boy: t.height, v: new Uint8Array(await s.g.dokuOku(t, 4)) }; },
+ };

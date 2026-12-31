@@ -56,7 +56,7 @@ app.use('*', async(c, next) => {
         headers: {'content-type': 'application/json', 'retry-after': '5', 'cache-control': 'no-store', 'access-control-allow-origin': '*'}})
 })
 app.use('*', filesHost) // before teenybase: file reads never touch the database
-app.use('*', studioHost) // and nothing of the API answers on the studio's host
+app.use('*', studioHost) // and nothing of the API answers on the hosts of the studios
 app.use('/api/v1/table/*', catalogCache) // the catalog tables' reads cached at the edge, their writes purge it
 
 teenyHono<CloudEnv>(async(c) => {

@@ -1,7 +1,7 @@
 ---
 prev:
-  text: '@threepipe/plugin-materialx'
-  link: './plugin-materialx'
+  text: '@threepipe/plugin-character-creator'
+  link: './plugin-character-creator'
 
 next:
   text: '@threepipe/cannon'

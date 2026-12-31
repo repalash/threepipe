@@ -286,6 +286,40 @@ dof.enableEdit = true
 
 </div>
 
+## Portrait studio
+
+Soft light and the camera of a portrait, for people, products and rooms. [Example](https://threepipe.org/examples/#area-light-shadow-plugin/). None of them is part of `webgiPlugins`, add them by hand.
+
+### AreaLightShadowPlugin
+
+three.js draws `RectAreaLight` without shadows. This plugin draws the depth of the scene from many points on each light, so the shadow is as soft as the light is large. The ambient light and the environment get occlusion the same way.
+
+```typescript
+import {ProgressivePlugin, RectAreaLight2, ThreeViewer} from 'threepipe'
+import {AreaLightShadowPlugin} from '@threepipe/webgi-plugins'
+
+const viewer = new ThreeViewer({canvas, plugins: [new ProgressivePlugin(64), AreaLightShadowPlugin]})
+```
+
+Meshes cast with `castShadow` and receive with `receiveShadow`. `views` (12) and `ambientViews` (16) are the points on each light and the directions of the ambient light, `frames` (64) how long they go on adding new points after a change, `size` (4096) the width of the depth texture, and `bounds` the part of the scene that needs shadows. Nothing is drawn again until a light or a caster moves: the camera is no such change.
+
+Hair and skin have their shadows collected on them, over the frames after a change, without noise. For other meshes set `mesh.userData.areaShadowMap = 512`, the size of a texture in their UVs, where each triangle needs its own place and normals point outwards. All others look up `perPixel` (4) views in each frame, another few each time, which `ProgressivePlugin` averages. `material.userData.areaShadowPerPixel = 0` looks up all of them, for small things that move.
+ With `ProgressivePlugin` only `movingViews` (2) of each light are drawn at once when something moves, and the others in the frames after it.
+
+### SoftboxPlugin
+
+A real softbox is brighter in the middle than at its edge. three.js has a `RectAreaLight` equally bright all over, so its reflection on skin, paint or metal is a flat patch with a hard border. With this plugin the reflection has a bright core and fades to the edge. The lamp gives as much light as before, and nothing else changes.
+
+```typescript
+import {SoftboxPlugin} from '@threepipe/webgi-plugins'
+
+viewer.addPluginSync(new SoftboxPlugin()).hotspot = 0.35 // 0: equally bright, 1: only the middle
+```
+
+### PortraitCameraPlugin
+
+Exposure, a contrast curve that keeps the colour of skin, sharpness and grain, in place of `TonemapPlugin` (`tonemap: false` in the viewer options). With an `aperture` (the radius of the opening of the lens, in the unit of the scene) it has the depth of field of a real lens, averaged with `ProgressivePlugin` while the picture is still. `focus` is the sharp distance, by default the target of the camera.
+
 ## Play around
 
 <div id="play-around-section" class="r-section">

@@ -39,5 +39,8 @@ Checkout the [model-viewer](https://threepipe.org/examples/#model-viewer) or [tw
 - [@threepipe/plugin-troika-text](../package/plugin-troika-text) - [troika-three-text](https://protectwise.github.io/troika/troika-three-text/) integration plugin that provides high performance SDF Text
 - [@threepipe/plugin-annotations](../package/plugin-annotations) - 3D annotations (hotspots): numbered markers on objects with a title, a text and a camera view, saved in the scene
 - [@threepipe/plugin-materialx](../package/plugin-materialx) - [MaterialX](https://materialx.org) (.mtlx) materials: texture materials (ambientCG, Poly Haven, GPUOpen) as PhysicalMaterial maps, procedural node graphs as generated GLSL
+- [@threepipe/plugin-human](../package/plugin-human) - Realistic people on any model: skin with subsurface scattering, strands of hair, eyes
+- [@threepipe/plugin-character](../package/plugin-character) - People in a scene, from a GLB: expressions, gaze and blinking
+- [@threepipe/plugin-character-creator](../package/plugin-character-creator) - Make realistic people: faces from sliders, at random or from a scan
 - [@threepipe/rapier](../package/rapier) - [Rapier](https://rapier.rs) physics for three.js scenes (a fixed-step world, objects following bodies with interpolation, impacts, colliders from meshes) and a threepipe plugin on the core [physics](./physics) components
 - [@threepipe/cannon](../package/cannon) - [cannon-es](https://github.com/pmndrs/cannon-es) physics for threepipe (on `@threepipe/cannon-es`, threepipe's fork): a plugin on the same core [physics](./physics) components (switch engines live), queries, events, joints, characters

@@ -123,6 +123,7 @@ export default defineConfig({
             items: [
               {text: 'ProgressivePlugin', link: 'plugin/ProgressivePlugin'},
               {text: 'SSAAPlugin (Super Sampling Anti-Aliasing)', link: 'plugin/SSAAPlugin'},
+              {text: 'AdaptiveResolutionPlugin', link: 'plugin/AdaptiveResolutionPlugin'},
               {text: 'DepthBufferPlugin', link: 'plugin/DepthBufferPlugin'},
               {text: 'NormalBufferPlugin', link: 'plugin/NormalBufferPlugin'},
               {text: 'GBufferPlugin', link: 'plugin/GBufferPlugin'},
@@ -279,6 +280,9 @@ export default defineConfig({
           {text: 'Troika Text Plugin (2D)', link: 'package/plugin-troika-text'},
           {text: 'Annotations Plugin', link: 'package/plugin-annotations'},
           {text: 'MaterialX Plugin', link: 'package/plugin-materialx'},
+          {text: 'Human (Skin, Hair, Eyes) Plugin', link: 'package/plugin-human'},
+          {text: 'Character Plugin', link: 'package/plugin-character'},
+          {text: 'Character Creator Plugin', link: 'package/plugin-character-creator'},
           {text: 'Rapier Physics', link: 'package/rapier'},
           {text: 'Cannon Physics', link: 'package/cannon'},
         ]

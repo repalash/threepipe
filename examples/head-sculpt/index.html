@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Head Sculpt</title>
+    <link rel="help" type="text/plain" href="../llms.txt" title="For agents: about threepipe, the source of this example and how to use it">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- Import maps polyfill -->
+    <!-- Remove this when import maps will be widely supported -->
+    <script async src="https://unpkg.com/es-module-shims@1.6.3/dist/es-module-shims.js"></script>
+
+    <script type="importmap">
+    {
+        "imports": {
+          "threepipe": "./../../dist/index.mjs",
+          "@threepipe/plugin-human": "./../../plugins/human/dist/index.mjs",
+          "@threepipe/plugin-character": "./../../plugins/character/dist/index.mjs",
+          "@threepipe/plugin-character-creator": "./../../plugins/character-creator/dist/index.mjs",
+          "@threepipe/webgi-plugins": "./../../plugins/webgi-plugins/dist/index.mjs",
+          "@threepipe/plugin-tweakpane": "./../../plugins/tweakpane/dist/index.mjs"
+        }
+    }
+
+    </script>
+    <style id="example-style">
+        html, body, #canvas-container, #mcanvas {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            overflow: hidden;
+        }
+        #mcanvas { touch-action: none; }
+        #tools {
+            position: fixed; left: 0; right: 0; bottom: 16px; margin: 0 auto; width: max-content; display: flex; gap: 4px; padding: 6px; max-width: calc(100vw - 24px); overflow-x: auto; box-sizing: border-box;
+            background: #1c1d21e8; border: 1px solid #ffffff1f; border-radius: 14px; font: 13px/1.25 system-ui, sans-serif; color: #e9e9ee; user-select: none; -webkit-user-select: none;
+        }
+        #tools button { flex: none; min-width: 64px; padding: 8px 10px; border: 0; border-radius: 9px; background: none; color: inherit; font: inherit; cursor: pointer; }
+        #tools button:hover { background: #ffffff14; }
+        #tools button[aria-pressed=true] { background: #4766ff; color: #fff; }
+        #tools button:focus-visible { outline: 2px solid #9db0ff; outline-offset: -2px; }
+        #tools button:disabled { opacity: 0.35; cursor: default; }
+        #tools hr { flex: none; width: 1px; margin: 6px 4px; border: 0; background: #ffffff26; }
+        #hint { position: fixed; left: 16px; right: 16px; bottom: 74px; font: 13px/1.4 system-ui, sans-serif; color: #c9cad2; text-align: center; pointer-events: none; text-shadow: 0 1px 3px #000; }
+    </style>
+    <script type="module" src="../examples-utils/global-loading.mjs"></script>
+    <script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./script.js"></script>
+</head>
+<body>
+<noscript>This threepipe example needs JavaScript. Its source and instructions for agents: <a href="../llms.txt">llms.txt</a></noscript>
+<div id="canvas-container">
+    <canvas id="mcanvas"></canvas>
+</div>
+<div id="hint" role="status"></div>
+<div id="tools" role="toolbar" aria-label="Sculpting tools"></div>
+
+</body>

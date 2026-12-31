@@ -205,3 +205,16 @@ describe('GLTFLightExtrasExtension shadow camera', () => {
         expect(light2.shadow.camera.userData).toEqual({keep: 'value', nested: {a: 1}})
     })
 })
+
+test('GLTFLoader2 leaves the private keys of a geometry alone, which a glTF extension put there while loading', () => {
+    const live = {texture: new tp.DataTexture(new Uint8Array(4), 1, 1), many: new Uint32Array(3)}
+    const scene = new Object3D(), mesh = new Mesh()
+    mesh.geometry.userData = {__live: live, _map: live.texture, saved: {type: 'Vector3', isVector3: true, x: 1, y: 2, z: 3}}
+    scene.add(mesh)
+    const loader = new tp.GLTFLoader2(new LoadingManager())
+    const result = loader.transform({scene, scenes: [scene], animations: [], cameras: [], asset: {}} as any, {})
+    expect(result).toBeDefined()
+    expect(mesh.geometry.userData.__live).toBe(live)
+    expect(mesh.geometry.userData._map).toBe(live.texture)
+    expect(mesh.geometry.userData.saved.isVector3).toBe(true)
+})

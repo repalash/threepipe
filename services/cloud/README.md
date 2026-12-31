@@ -82,6 +82,7 @@ npm run deploy                   # the first one creates the D1 database: commit
   `build:samples` builds it into `samples-lib/studio/`. It is an origin of its own, where nothing of the API answers, so the studio
   has the key to its own folder and never the session cookie. Another app of ours goes the same way: a host, a folder in
   `samples-lib/`, and its page in `OWN_APPS`. Locally it is http://studio.localhost:8787.
+- **Character Studio** (`apps/character-studio`) the same way, at `character.threepipe.org` (`CHARACTER_HOST`, `samples-lib/character/`).
 - The /catalog page's scripts: threepipe, `@threepipe/plugins-extra-importers`, `@threepipe/webgi-plugins`, the material
   studio (`examples/_render-model/studio.ts`) and the Draco, Basis and meshopt decoders (from the lockfile's `three`) are
   built from the deployed commit by `npm run build:samples` (`scripts/build-samples.mjs`, into `samples-lib/`) and uploaded

@@ -94,3 +94,4 @@ tests/snapshots/
 tests/download-file-hashes.json.lock
 
 .turbo
+__pycache__/
