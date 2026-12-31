@@ -1,37 +1,41 @@
-import {transformersJS} from '@browser-ai/transformers-js'
-import {PreTrainedTokenizer, TextStreamer} from '@huggingface/transformers'
+import {AutoModelForCausalLM, AutoTokenizer, TextStreamer} from '@huggingface/transformers'
 
-/** told, each time the model is asked: the whole text that goes in, and the text that comes out, piece by piece as it is made */
-export const watch = {in: (_text: string) => { /* the page's */ }, out: (_piece: string) => { /* the page's */ }}
+const ID = 'onnx-community/Qwen3-0.6B-ONNX'
+let words: Promise<any> | undefined, loaded: Promise<any> | undefined
+export const tokenizer = async() => words ??= AutoTokenizer.from_pretrained(ID).catch((e: unknown) => { words = undefined; throw e })
 
-// (the text as the library itself makes it, not made again here)
-const template = PreTrainedTokenizer.prototype.apply_chat_template, piece = TextStreamer.prototype.on_finalized_text
-PreTrainedTokenizer.prototype.apply_chat_template = function(messages: any, options: any) { watch.in(template.call(this, messages, {...options, tokenize: false, return_dict: false})); return template.call(this, messages, options) }
-TextStreamer.prototype.on_finalized_text = function(text: string, end: boolean) { if (text) watch.out(text); return piece.call(this, text, end) }
-
-let loading: Promise<any> | undefined
-/** Qwen3-0.6B (Apache-2.0), in this page, on its graphics card. About 570 MB: loaded when first asked for, then kept by the browser */
-export async function realModel(part: (share: number) => void = () => { /* nobody asks */ }) {
-    loading ??= (async() => {
-        const card = await (navigator as any).gpu?.requestAdapter()
-        if (!card) throw new Error('This browser has no WebGPU, which the model needs')
-        return transformersJS('onnx-community/Qwen3-0.6B-ONNX', {device: 'webgpu', dtype: card.features.has('shader-f16') ? 'q4f16' : 'q4'}).createSessionWithProgress((p: any) => part(typeof p === 'number' ? p : p.progress ?? 0))
-    })().catch(e => { loading = undefined; throw e })
-    return loading
+// messages and actions → one text, as Qwen was trained to read it (its own template)
+export async function toText(prompt: any[], tools: any[] = []): Promise<string> {
+    const textOf = (parts: any) => typeof parts === 'string' ? parts : parts.filter((p: any) => p.type === 'text').map((p: any) => p.text).join('')
+    const messages = prompt.flatMap(({role, content}): any => {
+        if (role === 'tool') return content.map((r: any) => ({role, content: typeof r.output.value === 'string' ? r.output.value : JSON.stringify(r.output.value)}))
+        const calls = role === 'assistant' ? content.filter((p: any) => p.type === 'tool-call') : []
+        return {role, content: textOf(content), ...calls.length ? {tool_calls: calls.map((c: any) => ({type: 'function', function: {name: c.toolName, arguments: c.input}}))} : {}}
+    })
+    const actions = tools.map(({name, description, inputSchema: {type, properties, required}}) => ({type: 'function', function: {name, description, parameters: {type, properties, required}}}))
+    return (await tokenizer()).apply_chat_template(messages, {tools: actions, add_generation_prompt: true, enable_thinking: false, tokenize: false})
 }
 
-// A model as the library wants one, whose answers come from a function: the last thing said goes in, a list of actions comes out.
-export function tableModel(respond: (prompt: string) => Record<string, unknown>[]) {
-    const said = (p: any) => p.type === 'text' ? p.text : typeof p.output.value === 'string' ? p.output.value : JSON.stringify(p.output.value)
+// the text that came out → all the actions in it
+export function toActions(text: string) {
     let n = 0
-    return {
-        specificationVersion: 'v4', provider: 'table', modelId: 'table', supportedUrls: {},
-        doGenerate: async({prompt}: any) => {
-            const last = prompt[prompt.length - 1].content.map(said).join('\n'), actions = respond(last)
-            watch.in(last)
-            watch.out(JSON.stringify(actions))
-            const content = actions.flatMap(a => Object.entries(a)).map(([toolName, input]) => ({type: 'tool-call', toolCallId: String(++n), toolName, input: JSON.stringify(input)}))
-            return {content, finishReason: {unified: content.length ? 'tool-calls' : 'stop', raw: ''}, usage: {inputTokens: {total: 0}, outputTokens: {total: 0}}, warnings: []}
-        },
-    }
+    const actions = [...text.matchAll(/<tool_call>([\s\S]*?)<\/tool_call>/g)].map(m => { const {name, arguments: input} = JSON.parse(m[1]); return {type: 'tool-call', toolCallId: `${Date.now()}-${n++}`, toolName: name, input: JSON.stringify(input)} })
+    return actions.length ? actions : [{type: 'text', text}]
+}
+
+// Qwen3-0.6B, in this browser: about 570 MB, loaded when first asked for
+export async function loadQwen(part: (share: number) => void, how?: {device: string, dtype: string}) {
+    return loaded ??= (async() => {
+        const card = how ? null : await (navigator as any).gpu?.requestAdapter()
+        if (!how && !card) throw new Error('This browser has no WebGPU, which the model needs')
+        return AutoModelForCausalLM.from_pretrained(ID, {...how ?? {device: 'webgpu', dtype: card.features.has('shader-f16') ? 'q4f16' : 'q4'}, progress_callback: (p: any) => { if (p.status === 'progress' && p.total > 1e7) part(p.loaded / p.total) }})
+    })().catch(e => { loaded = undefined; throw e })
+}
+/** text in, text out; `piece`: told each bit of it as it is written */
+export async function qwen(text: string, piece: (t: string) => void): Promise<string> {
+    const [t, model] = await Promise.all([tokenizer(), loadQwen(() => { /* loaded by now */ })])
+    let out = ''
+    const streamer = new TextStreamer(t, {skip_prompt: true, skip_special_tokens: true, callback_function: (s: string) => { out += s; piece(s) }})
+    await model.generate({...t(text, {add_special_tokens: false}), max_new_tokens: 512, do_sample: false, streamer})
+    return out
 }

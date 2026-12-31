@@ -24,17 +24,20 @@ test('grammar-sandbox: click one, type, and the agent loop looks up and moves', 
     await expect(input).toBeDisabled()
     await page.evaluate(i => (window as any).__sandbox.sandbox.pick(i), id)
     await expect(input).toBeEnabled()
-    // what is written into the tables counts
-    await page.getByLabel('table value').first().fill('{"x": -8, "z": -4}')
-    await page.getByLabel('responses name').last().fill('{"middle":{"x":-8,"z":-4}}')
-    await page.getByLabel('responses value').last().fill('[{"move": {"x": -8, "z": -4}}]')
+    // what is written into the tables counts: the middle is elsewhere, and so the second prompt and its response are other ones
+    const box = (name: string, k: number) => page.getByLabel(name).nth(k), other = async(name: string, k: number, from: string, to: string) => { const t = await box(name, k).inputValue(); expect(t).toContain(from); await box(name, k).fill(t.replace(from, to)) }
+    await box('table value', 0).fill('{"x": -8, "z": -4}')
+    await other('responses name', 1, '{"middle":{"x":0,"z":0}}', '{"middle":{"x":-8,"z":-4}}')
+    await other('responses value', 1, '{"x": 0, "z": 0}', '{"x": -8, "z": -4}')
     await input.fill('go to the middle')
     await page.keyboard.press('Enter')
-    await expect(page.locator('.p-log > *')).toHaveText([
-        'yougo to the middle', 'Round 1', 'text ingo to the middle', 'text out[{"lookup":{"query":"middle"}}]', 'actionlookup({"query":"middle"})', 'result{"middle":{"x":-8,"z":-4}}',
-        'Round 2', 'text in{"middle":{"x":-8,"z":-4}}', 'text out[{"move":{"x":-8,"z":-4}}]', 'actionmove({"x":-8,"z":-4})', 'resultarrived at x -8, z -4',
-        'Round 3', 'text inarrived at x -8, z -4', 'text out[]', 'endno more actions',
-    ], {timeout: 60_000})
+    const rows = page.locator('.p-log > :not(.p-text-in)')
+    await expect(rows).toHaveText([
+        'yougo to the middle', 'Round 1', /lookup/, 'actionlookup({"query":"middle"})', 'result{"middle":{"x":-8,"z":-4}}',
+        'Round 2', /move/, 'actionmove({"x":-8,"z":-4})', 'resultarrived at x -8, z -4', 'Round 3', /not in table 2/, 'endno more actions',
+    ], {timeout: 90_000})
+    // the text that went in is the prompt of the table, letter by letter
+    expect(await page.locator('.p-text-in span').nth(1).textContent()).toBe(await box('responses name', 1).inputValue())
     const last = await people(), of = (all: number[][]) => all.find(p => p[0] === id)!.slice(1)
     expect(Math.hypot(of(last.at)[0] + 8, of(last.at)[1] + 4)).toBeLessThan(2)
     // the switch to the real model: here is no graphics card for it, so it says so and goes back to the table

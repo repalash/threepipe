@@ -18,9 +18,9 @@ export class Panel {
         const code = make('pre'), which = (to: 'table' | 'model', text: string) => { const b = button(text, () => { this.turned(to); turn(to) }); b.dataset.to = to; return b }
         this._switch.append(which('table', 'Table'), which('model', 'Model'))
         this.turned('table')
-        void fetch(new URL('./agent.js', import.meta.url).href).then(async r => r.text()).then(t => { code.textContent = t.replace(/\n?\/\/# sourceMappingURL.*\s*$/, '') })
+        void Promise.all(['agent.js', 'model.js'].map(async f => `// ──── ${f}\n` + (await (await fetch(new URL('./' + f, import.meta.url).href)).text()).replace(/\n?\/\/# sourceMappingURL.*\s*$/, ''))).then(all => { code.textContent = all.join('\n\n') })
         this.root.append(
-            make('div', 'p-part', make('h3', '', 'Data'), make('h4', '', 'Table 1: name → what is known'), this._rows('table', {x: 0, z: 0}), make('h4', '', 'Table 2: prompt → response'), this._rows('responses', []),
+            make('div', 'p-part', make('h3', '', 'Data'), make('h4', '', 'Table 1: name → what is known'), this._rows('table', {x: 0, z: 0}), make('h4', '', 'Table 2: prompt → response'), this._rows('responses', ''),
                 make('h4', '', 'Actions'), ...(Object.keys(data.actions) as (keyof typeof data.actions)[]).map(k => make('div', 'p-row', make('b', '', k), this._area(data.actions[k], v => { data.actions[k] = v }))),
                 make('h4', '', 'Instructions (only the model reads them)'), this._area(data.instructions, v => { data.instructions = v })),
             make('div', 'p-part', make('h3', '', 'Code'), code),
@@ -34,22 +34,22 @@ export class Panel {
         for (const e of [this.root, this.line]) e.addEventListener('keydown', k => k.stopPropagation())
     }
     private _area(value: string, set: (v: string) => void) { const t = make('textarea'); t.value = value; t.rows = 2; t.spellcheck = false; t.oninput = () => set(t.value); return t }
-    /** one table: names, and what stands beside them, as JSON */
+    /** one table: names, and what stands beside them, as JSON; prompts and responses are plain text, just as they are */
     private _rows(of: 'table' | 'responses', empty: unknown): HTMLElement {
-        const root = make('div'), draw = () => root.replaceChildren(...Object.keys(data[of]).map(name => {
+        const root = make('div'), text = of === 'responses', draw = () => root.replaceChildren(...Object.keys(data[of]).map(name => {
             const key = make('textarea'), value = make('textarea')
             let now = name
             key.value = name
-            value.value = JSON.stringify(data[of][name])
+            value.value = text ? data[of][name] : JSON.stringify(data[of][name])
             key.rows = value.rows = 1
             key.spellcheck = value.spellcheck = false
             key.setAttribute('aria-label', of + ' name')
             value.setAttribute('aria-label', of + ' value')
-            key.onchange = () => { const to = key.value.trim(); if (!to || to !== now && to in data[of]) { key.value = now; return } data[of] = Object.fromEntries(Object.entries(data[of]).map(([k, v]) => [k === now ? to : k, v])); now = to }
-            value.oninput = () => { try { data[of][now] = JSON.parse(value.value); value.classList.remove('wrong') } catch { value.classList.add('wrong') } }
+            key.onchange = () => { const to = text ? key.value : key.value.trim(); if (!to || to !== now && to in data[of]) { key.value = now; return } data[of] = Object.fromEntries(Object.entries(data[of]).map(([k, v]) => [k === now ? to : k, v])); now = to }
+            value.oninput = () => { if (text) { data[of][now] = value.value; return } try { data[of][now] = JSON.parse(value.value); value.classList.remove('wrong') } catch { value.classList.add('wrong') } }
             const remove = button('×', () => { delete data[of][now]; draw() })
             remove.setAttribute('aria-label', 'Remove')
-            return make('div', 'p-kv', key, value, remove)
+            return make('div', text ? 'p-pr' : 'p-kv', key, value, remove)
         }), button('Add a row', () => { let n = 1; while (`new ${n}` in data[of]) n++; data[of][`new ${n}`] = empty; draw() }))
         draw()
         return root
@@ -65,6 +65,7 @@ export class Panel {
         // each time the model is asked: all of the text it gets, and what it writes, as it writes it
         if (e.in !== undefined) { this._log.append(make('h4', '', `Round ${++this._round}`)); row('text in', e.in); this._out = null }
         if (e.out !== undefined) { this._out ??= row('text out', ''); this._out.textContent += e.out; end() }
+        if (e.out === '' && !this._out?.textContent) this._out!.textContent = '(nothing: this text is not in table 2)'
         if (e.action) row('action', `${e.action.toolName}(${short(e.action.input)})`)
         if (e.result) row('result', short(e.result.output ?? String(e.result.error ?? '')))
         if (e.end) row('end', e.end)

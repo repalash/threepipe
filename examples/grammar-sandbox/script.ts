@@ -14,7 +14,7 @@ import {kitSoon} from '../grammar-rts/looklab/hall.js'
 import {makeViewer} from '../grammar-rts/review/look.js'
 import {messages, onSend, use} from './agent.js'
 import {data} from './data.js'
-import {realModel, watch} from './model.js'
+import {loadQwen, tokenizer} from './model.js'
 import {Panel} from './panel.js'
 import {inIt, nothingPlaced, setTable, STOCK} from './start.js'
 
@@ -87,12 +87,11 @@ async function init() {
         // (a switch back meanwhile: it goes on loading, unseen)
         const say = (text: string) => { if (use.now === 'model') { loading = text; ready() } }
         say('Loading the model…')
-        realModel(p => { say(`Loading the model… ${Math.round(p * 100)}%`) }).then(() => { say('') }, e => { console.warn('model:', e); panel.show({error: String(e?.message ?? e)}); use.now = 'table'; loading = ''; panel.turned('table'); ready() })
+        loadQwen(p => { say(`Loading the model… ${Math.round(p * 100)}%`) }).then(() => { say('') }, e => { console.warn('model:', e); panel.show({error: String(e?.message ?? e)}); use.now = 'table'; loading = ''; panel.turned('table'); ready() })
     })
     stage.append(panel.root, panel.line)
-    // (warming up while it is loaded is no round)
-    watch.in = text => { if (running) panel.show({in: text}) }
-    watch.out = text => { if (running) panel.show({out: text}) }
+    // (what makes the text is there when it is needed)
+    void tokenizer().catch(e => { console.warn('tokenizer:', e) })
 
     // ── the sandbox, open from the start
     sandbox = new Sandbox({

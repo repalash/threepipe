@@ -2,16 +2,26 @@ import {ToolLoopAgent, tool} from 'ai'
 import Fuse from 'fuse.js'
 import {z as zod} from 'zod'
 import {data} from './data.js'
-import {realModel, tableModel} from './model.js'
+import {qwen, toActions, toText} from './model.js'
 
-// what answers: messages in, a list of actions out. The switch on the page picks one
-const models = {
-    // table 2, by the last message (not in the table: no actions)
-    table: async() => tableModel(prompt => data.responses[prompt] ?? []),
-    // a real one: Qwen3-0.6B, in this browser
-    model: async() => realModel(),
+// text in → text out. The switch on the page picks one; nothing else is different
+const generate = {
+    table: async(text: string, piece: (t: string) => void) => { const out = data.responses[text] ?? ''; piece(out); return out },
+    model: qwen,
 }
-export const use = {now: 'table' as keyof typeof models}
+export const use = {now: 'table' as keyof typeof generate}
+
+// that, as the library wants it
+const model = (show: (event: any) => void) => ({
+    specificationVersion: 'v4', provider: 'sandbox', modelId: 'sandbox', supportedUrls: {},
+    doGenerate: async({prompt, tools}: any) => {
+        const text = await toText(prompt, tools)
+        show({in: text})
+        const out = await generate[use.now](text, piece => show({out: piece}))
+        const content = toActions(out)
+        return {content, finishReason: {unified: content[0].type === 'text' ? 'stop' : 'tool-calls', raw: ''}, usage: {inputTokens: {}, outputTokens: {}}, warnings: []}
+    },
+})
 
 // everything said so far
 export const messages: any[] = []
@@ -43,10 +53,9 @@ export async function onSend(character: any, text: string, show: (event: any) =>
     show({user: text})
 
     const agent = new ToolLoopAgent({
-        model: await models[use.now](),
+        model: model(show),
         instructions: data.instructions,
         tools: actions(character),
-        providerOptions: {'transformers-js': {enableThinking: false}},
         onToolExecutionStart: (e: any) => show({action: e.toolCall}),
         onToolExecutionEnd: (e: any) => show({result: e.toolOutput, of: e.toolCall}),
     })
@@ -59,8 +68,8 @@ export async function onSend(character: any, text: string, show: (event: any) =>
     //     results = run all its actions at the same time
     //     messages.push(results)
     //   }
-    const {responseMessages, text: answer} = await agent.generate({messages})
+    const {responseMessages} = await agent.generate({messages})
 
     messages.push(...responseMessages)
-    show({end: answer || 'no more actions'})
+    show({end: 'no more actions'})
 }
