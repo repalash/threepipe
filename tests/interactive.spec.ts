@@ -3011,4 +3011,11 @@ test('shape-grammar', {tag: '@slow'}, async({page}) => {
     await expect(page.locator('#piece-says')).not.toBeEmpty()
     await page.keyboard.press('Escape')
     await expect(page.locator('#piece')).toBeHidden()
+
+    // whoever does not wait for a thing to load, and starts its story, still gets the real thing
+    await page.locator('[data-name=rocket]').click()
+    await expect(say).toHaveText('Nobody modelled this rocket. 12 small steps made it.')
+    await page.locator('#next').click()
+    await expect(say).toHaveText('Start with an empty plot.')
+    await page.waitForFunction(() => (window as any).__grammar.made.object && document.getElementById('busy')!.hidden, null, {timeout: 60_000})
 })

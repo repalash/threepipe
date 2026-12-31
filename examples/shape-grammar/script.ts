@@ -77,7 +77,8 @@ async function init() {
         step: -1,
         t: 0, end: 0, seen: 0, playing: false, waited: 0, /** (a film goes on by its own clock) */ held: false, /** how much faster than in the world everything goes: nobody waits for a step */ speed: 2,
     }
-    let model: ShapeModel, asked = 0, building: Promise<unknown> | undefined
+    /** counts what is asked to be made, and the steps gone to: neither puts an end to the other */
+    let model: ShapeModel, asked = 0, stepped = 0, building: Promise<unknown> | undefined
     const side = () => THINGS[now.name].side, story = (): Step[] => storyOf(now.name, now.params)
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -202,13 +203,13 @@ async function init() {
 
     /** The step, as it is done */
     async function play() {
-        const step = now.step, k = story()[step], ask = asked
+        const step = now.step, k = story()[step], ask = asked, turn2 = stepped
         room()
         real = []
         if (k.years) {
             // the sun goes round, and what the dice have chosen falls
             const {fallen} = await decline(), rest = resting(step), start = 0.7
-            if (ask !== asked || now.step !== step) return
+            if (ask !== asked || turn2 !== stepped) return
             bodies = [...rest.bodies, ...debris(fallen, start)]
             events = fallen.flatMap(o => o.hits.map(([t, speed]): Event => ({t: t + start, what: 'hit', pose: o.pose, of: ruin!.gone[o.of], much: speed}))).sort((a, b) => a.t - b.t)
             marks.all = drawn(young().tree, story(), step - 1, side(), false).marks
@@ -413,17 +414,26 @@ async function init() {
             blend.go()
         }
         const making = {seed: now.seed, params: {...now.params}}, slow = setTimeout(() => { if (ask === asked) busy(`Building the ${THINGS[name].name}…`) }, keep ? 500 : 60)
-        // (one build at a time: what was asked meanwhile is made after it, and only the last of it)
-        while (building) await building.catch(() => {})
+        // (the same thing is made anew one time after the other: what was asked meanwhile comes after it, and only the last of it)
+        const began = stepped
+        while (keep && building) await building.catch(() => {})
         const had = keep ? made.object : undefined
         let object: IObject3D | undefined
         if (ask === asked) {
-            building = (async() => { if (had) { await generators.regenerate(had, making); object = had } else object = await viewer.import<IObject3D>(GENERATORS + 'model-grammar-' + name + '.js', {fileExtension: 'tpgen', ...making}) })().finally(() => { building = undefined })
-            await building
+            const mine2 = building = (async() => { if (had) { await generators.regenerate(had, making); object = had } else object = await viewer.import<IObject3D>(GENERATORS + 'model-grammar-' + name + '.js', {fileExtension: 'tpgen', ...making}) })().finally(() => { if (building === mine2) building = undefined })
+            await mine2
         }
         clearTimeout(slow)
         if (ask !== asked || !object) { if (had && object) made.set(object, derive(making.params).tree); return }
         busy(null)
+        if (now.step >= 0 && stepped !== began) {
+            // the story went on meanwhile: the real thing is kept until its step, which may be waiting for it
+            made.set(object, old().tree)
+            if (!had) viewer.scene.addObject(object, {addToRoot: true})
+            if (now.step >= carveAt() && yearsAt() >= 0) await decline()
+            if (now.step < carveAt()) draw(); else if (now.t < now.end) await play(); else settle()
+            return
+        }
         // the blocks go over into the real thing
         await blend.keep()
         live = null
@@ -438,15 +448,16 @@ async function init() {
 
     // ── The story
     async function goto(step: number) {
-        const on = step === now.step + 1 && step > 0
-        asked++
+        const on = step === now.step + 1 && step > 0, turn2 = ++stepped
         live = null
         choose(null)
         await alone()
         // a step on is played; anything else is no movement, and one picture goes over into the other
         if (!on) await blend.keep()
+        if (turn2 !== stepped) return
         now.step = step >= story().length ? -1 : step
         if (yearsAt() >= 0 && now.step >= yearsAt() && !(on && now.step === yearsAt())) await decline()
+        if (turn2 !== stepped) return
         tell()
         if (now.step >= 0 && (on || step === 0)) await play(); else settle()
         handles.refresh(true)
@@ -592,7 +603,11 @@ async function init() {
             if (k === 'Plan') tell()
             draw()
         },
-        end: (_k, changed) => { if (changed) { keepStep(start!); void again() } else { live = null; draw() } },
+        end: (_k, changed) => {
+            if (changed) keepStep(start!)
+            // (what was being made when it was taken hold of was given up)
+            if (changed || !made.object) void again(); else { live = null; draw() }
+        },
     })
     /** made again with the numbers as they are, where the story is */
     async function again() { fit('gently'); tell(); await show(now.name, numbers(), true); handles.refresh(true) }
