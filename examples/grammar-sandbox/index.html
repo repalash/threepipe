@@ -29,52 +29,12 @@
         #loading h1 { margin: 0; font: 600 clamp(34px, 6vh, 54px)/1 "Iowan Old Style", Palatino, "Palatino Linotype", Georgia, serif; letter-spacing: .06em; }
         #loading i { width: 220px; height: 6px; border-radius: 6px; background: linear-gradient(90deg, var(--p-pine) calc(var(--part) * 100%), #1d382e26 0); }
         #busy { min-height: 1.4em; font-size: 14px; }
-        /* over their heads */
-        .f-bubbles { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 3; }
-        .f-bubbles > div { position: absolute; left: 0; top: 0; max-width: 230px; padding: 5px 12px 7px; border-radius: 14px; background: var(--p-paper); box-shadow: var(--shadow); font-size: 14px; line-height: 1.3; text-align: center; animation: f-pop .28s cubic-bezier(.3, 1.45, .5, 1) both; }
-        .f-bubbles > div::after { content: ''; position: absolute; left: 50%; bottom: -5px; width: 12px; height: 12px; margin-left: -6px; background: inherit; transform: rotate(45deg); border-radius: 0 0 3px; }
-        .f-bubbles b { display: block; font-size: 11px; color: var(--p-muted); }
-        @keyframes f-pop { from { opacity: 0; scale: .7; } }
-        .f-ui { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
-        .f-bubbles .tag { max-width: none; padding: 2px 10px 3px; border-radius: 99px; background: #fffdf6d9; box-shadow: 0 1px 6px #0002; font-size: 12px; animation: none; white-space: nowrap; } .f-bubbles .tag::after { display: none; }
-        .f-bubbles .tag b { display: inline; font-size: 13px; color: var(--p-ink); } .f-bubbles .tag span:not(:empty) { margin-left: 6px; color: var(--p-muted); } .f-bubbles .tag.one { background: var(--p-pine); color: #fff; } .f-bubbles .tag.one :is(b, span) { color: #fff; }
-        /* what happens inside */
-        /* (the sandbox's own card, of a building or a tree: on the left, out of its way) */
-        body.sandbox .s-card { right: auto; left: 12px; top: 12px; }
-        .f-inside { position: absolute; z-index: 5; right: calc(12px + env(safe-area-inset-right)); top: calc(12px + env(safe-area-inset-top)); bottom: calc(118px + env(safe-area-inset-bottom)); width: 340px; box-sizing: border-box; display: flex; flex-direction: column; padding: 10px 14px; background: var(--p-paper); border-radius: 16px; box-shadow: var(--shadow); font-size: 13px; line-height: 1.4; -webkit-user-select: text; user-select: text; }
-        .f-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .f-inside h3 { margin: 0; font-size: 17px; } .f-speed { display: flex; gap: 3px; } .f-speed button { min-height: 30px; padding: 0 9px; font-size: 12px; border-radius: 9px; } .f-speed button[aria-pressed=true] { background: var(--p-pine); border-color: var(--p-pine); color: #fff; }
-        .f-inside code { display: block; margin-top: 3px; font: 11px/1.4 ui-monospace, Menlo, monospace; color: #7a6a3a; } .f-inside p { margin: 2px 0 0; overflow-wrap: anywhere; }
-        .f-now { margin: 9px 0 4px; } .f-now > div { padding: 6px 10px; border-radius: 10px; margin-bottom: 4px; background: #f4f1e2; } .f-now .now { background: #dcebd0; } .f-now div b { margin-right: 8px; } .f-now i { display: block; font-style: normal; font-variant-numeric: tabular-nums; }
-        .f-page { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; } .f-inside ol { margin: 4px 0 0; padding: 0 0 0 20px; } .f-inside li { padding: 6px 0 7px 2px; border-top: 1px solid var(--p-line); } .f-inside li::marker { font-weight: 700; color: var(--p-pine); }
-        .f-tabs { display: flex; margin: 9px 0 0; border-bottom: 1px solid var(--p-line); } .f-tabs button { flex: 1; min-height: 34px; border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; font-size: 14px; color: var(--p-muted); } .f-tabs button[aria-pressed=true] { border-color: var(--p-pine); color: var(--p-ink); }
-        .f-from { margin-top: 5px; min-height: 28px; padding: 0 9px; font-size: 12px; border-radius: 8px; }
-        .f-data > p { padding: 8px 0; } .f-data details { border-top: 1px solid var(--p-line); padding: 0 0 2px; } .f-data summary { display: flex; justify-content: space-between; align-items: center; min-height: 36px; cursor: pointer; font-size: 14px; } .f-data summary small { color: var(--p-muted); } .f-data summary small.other { color: #a3480f; font-weight: 700; } .f-data details[open] { padding-bottom: 12px; }
-        .f-back { display: flex; gap: 6px; margin-top: 6px; } .f-back button { min-height: 30px; padding: 0 10px; font-size: 12px; }
-        .f-inside :is(textarea, input) { width: 100%; margin: 4px 0 0; padding: 5px 8px; border: 1px solid var(--p-line); border-radius: 8px; background: #fff; color: inherit; font: 13px/1.45 system-ui, sans-serif; resize: vertical; field-sizing: content; -webkit-user-select: text; user-select: text; } .f-inside :is(textarea, input):read-only { background: none; }
-        .f-row { display: grid; grid-template-columns: 82px minmax(0, 1fr); gap: 8px; align-items: baseline; padding: 2px 0; } .f-row > span { font-weight: 600; overflow-wrap: anywhere; } .f-row .f-row { grid-template-columns: 58px minmax(0, 1fr); } .f-row .f-row > span { font-weight: 400; color: var(--p-muted); }
-        .f-job { margin: 8px 0; padding: 8px 10px; border: 1px solid var(--p-line); border-radius: 12px; background: #f9f6e8; } .f-job .f-row { grid-template-columns: 74px minmax(0, 1fr); } .f-jobs > button, .f-job > button { min-height: 32px; margin-top: 6px; padding: 0 12px; font-size: 13px; } .f-jobs h4 { margin: 16px 0 0; font-size: 14px; } .f-move { padding: 6px 0; border-top: 1px solid var(--p-line); } .f-move code { font-size: 12px; font-weight: 700; color: var(--p-ink); }
-        .f-at { display: flex; flex-wrap: wrap; gap: 4px; margin: 5px 0; } .f-at span { padding: 1px 8px; border-radius: 99px; background: #fffdf699; font: 11px/1.6 ui-monospace, Menlo, monospace; } .f-at .on { background: var(--p-pine); color: #fff; }
-        .f-live h4 { margin: 12px 0 2px; font-size: 14px; } .f-live .f-row { padding: 5px 0; border-top: 1px solid var(--p-line); font-variant-numeric: tabular-nums; }
-        .f-rows { margin-top: 5px; } .f-rows > div { display: grid; grid-template-columns: minmax(0, 1fr) auto 38px; gap: 8px; align-items: baseline; padding: 3px 8px; margin-bottom: 2px; border-radius: 7px; background: linear-gradient(90deg, #e9e6d6 var(--fit), #f6f3e6 0); } .f-rows .taken { background: linear-gradient(90deg, #a9cf90 var(--fit), #dcebd0 0); font-weight: 700; } .f-rows small { font-size: 11px; color: var(--p-muted); font-weight: 400; } .f-rows em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; }
-        /* the line to talk to them */
-        .f-say { position: absolute; left: calc(50% - 176px); bottom: calc(114px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 6px; width: min(560px, calc(100% - 376px)); padding: 6px; background: var(--p-paper); border-radius: 16px; box-shadow: var(--shadow); pointer-events: auto; }
-        .f-say input { flex: 1; min-width: 0; height: 40px; border: 0; background: none; font: inherit; color: inherit; outline: none; } .f-say:focus-within { box-shadow: 0 0 0 2px var(--p-pine), var(--shadow); }
-        .f-to { min-height: 40px; padding: 0 12px; font-size: 14px; background: #f4f1e2; } .f-to.one { background: var(--p-pine); border-color: var(--p-pine); color: #fff; }
-        .f-mic { width: 44px; height: 40px; display: grid; place-items: center; touch-action: none; } .f-mic.on { background: #d6402c; border-color: #d6402c; color: #fff; animation: f-on 1s ease-in-out infinite; }
-        @keyframes f-on { 50% { box-shadow: 0 0 0 7px #d6402c30; } }
-        .s-said { bottom: 176px !important; }
-        @media (max-width: 760px) {
-            .f-say { left: 50%; width: calc(100% - 24px); bottom: calc(194px + env(safe-area-inset-bottom)); } .f-say input { font-size: 16px; } .s-said { bottom: 252px !important; } .s-card { bottom: 252px !important; }
-            .f-bubbles > div { max-width: 170px; font-size: 13px; }
-            .f-inside { left: 8px; right: 8px; width: auto; top: calc(68px + env(safe-area-inset-top)); bottom: auto; max-height: 36dvh; } .f-inside :is(textarea, input) { font-size: 16px; }
-        }
-        @media (prefers-reduced-motion: reduce) { .f-bubbles > div, .f-mic.on { animation: none; } }
     </style>
     <link rel="stylesheet" href="../grammar-rts/items/sandbox.css">
 </head>
 <body>
 <div id="loading" role="status"><h1>Sandbox</h1><i></i><div id="busy">Loading…</div></div>
 <div id="stage"><div id="canvas-container"><canvas id="mcanvas"></canvas></div></div>
-<script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./start.ts;./folk/village.ts;./folk/body.ts;./folk/words.ts;./folk/sense.ts;./folk/trace.ts;./data.json;./folk/data.ts;./talk/inside.ts;./talk/data-view.ts;./talk/models-worker.ts;./wagon.ts"></script>
+<script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./start.ts"></script>
 </body>
 </html>
