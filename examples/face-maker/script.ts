@@ -86,7 +86,7 @@ async function init() {
     const zero = Object.fromEntries(model.sliders.map(s => [s, 0])) as Full['shape']
     // what a recipe does not say
     const plain: FaceRecipe = {
-        seed: 0, feminine: 0.5, ancestry: [1, 1, 1, 1], variety: 1, neck: 0.6, age: 30, shape: {}, eyes: {color: 'brown', pupil: 1.7, open: 1, veins: 1, yellow: 0.15, lashes: {amount: 1, length: 1, curl: 0.1}},
+        seed: 0, feminine: 0.5, ancestry: [1, 1, 1, 1], variety: 1, neck: 0.6, age: 30, shape: {}, eyes: {color: 'brown', pupil: 1.7, open: 1, veins: 1, yellow: 0.15, white: 1, shine: 1, lashes: {amount: 1, length: 1, curl: 0.1}},
         skin: {melanin: 0, blood: 0.2, unevenness: 0.5, freckles: 0, moles: 4, spots: 0, blemishes: 0, clear: 0.3, lips: 0.2, shaved: 0, oil: 0.5, wrinkles: 1, poreSize: 1, seed: 0, shine: 1, pores: 1.9, scatter: 1, picture: '', pictureAmount: 1, pictureRelief: 1},
         hair: {amount: 1, length: 12, sides: 12, curls: 0.1, color: 'brown', grey: 0, comb: 'none', volume: 0.5, line: 0, temples: 0, crown: 0}, brows: {amount: 1, width: 1, length: 8}, beard: {amount: 0, length: 3, style: 'full', moustache: 1, chin: 1, sides: 1, curls: 0.1, width: 1, mask: ''}, fuzz: 1,
         lines: Object.fromEntries(FACE_LINES.map(k => [k, 1])),
@@ -192,7 +192,11 @@ async function init() {
     const saved: {first?: Float32Array, second?: Float32Array} = {}
 
     const slider = (o: any, key: string | number, label: string, min: number, max: number, onChange: () => void, stepSize?: number) => ({type: 'slider', label, bounds: [min, max], stepSize, property: [o, key], onChange})
-    const choice = (o: any, key: string, label: string, names: string[]) => ({type: 'dropdown', label, property: [o, key], children: names.map(n => ({label: n, value: n})), onChange: later})
+    // a colour of one's own, as numbers, is not in the list, and stays until another one is chosen
+    const choice = (o: any, key: string, label: string, names: string[]) => ({
+        type: 'dropdown', label, children: [...names, 'own'].map(n => ({label: n, value: n})), onChange: later,
+        getValue: () => typeof o[key] === 'object' ? 'own' : o[key], setValue: (v: string) => { if (v !== 'own') o[key] = v },
+    })
     const button = (label: string, value: () => unknown) => ({type: 'button', label, value})
     const save = (blob: Blob, name: string) => {
         const a = document.createElement('a')
@@ -241,7 +245,7 @@ async function init() {
                 slider(recipe.beard, 'moustache', 'Moustache', 0, 2, later), slider(recipe.beard, 'chin', 'Chin', 0, 2, later), slider(recipe.beard, 'sides', 'Sides', 0, 2, later), slider(recipe.beard, 'curls', 'Beard curls', 0, 1, later), slider(recipe.beard, 'width', 'Width of its hairs', 0.5, 2, later),
             ]},
             {type: 'folder', label: 'Eyes', children: [choice(recipe.eyes, 'color', 'Eye colour', Object.keys(IRIS_COLORS)), slider(recipe.eyes, 'pupil', 'Pupil', 0.9, 4, later), slider(recipe.eyes, 'open', 'Open', 0, 2.5, later),
-                slider(recipe.eyes, 'veins', 'Veins', 0, 3, later), slider(recipe.eyes, 'yellow', 'Yellow', 0, 1, later), slider(recipe.eyes.lashes, 'amount', 'Lashes', 0, 3, later), slider(recipe.eyes.lashes, 'length', 'Lash length', 0.4, 1.8, later), slider(recipe.eyes.lashes, 'curl', 'Lash curl', 0, 1, later)]},
+                slider(recipe.eyes, 'veins', 'Veins', 0, 3, later), slider(recipe.eyes, 'yellow', 'Yellow', 0, 1, later), slider(recipe.eyes, 'white', 'White', 0.4, 1.2, later), slider(recipe.eyes, 'shine', 'Shine', 0, 2, later), slider(recipe.eyes.lashes, 'amount', 'Lashes', 0, 3, later), slider(recipe.eyes.lashes, 'length', 'Lash length', 0.4, 1.8, later), slider(recipe.eyes.lashes, 'curl', 'Lash curl', 0, 1, later)]},
             {type: 'folder', label: 'Expression', children: [
                 slider(view, 'smile', 'Smile', 0, 1, pose), slider(view, 'grin', 'Show teeth', 0, 1, pose), slider(view, 'open', 'Open mouth', 0, 1, pose), slider(view, 'pucker', 'Kiss', 0, 1, pose), slider(view, 'frown', 'Frown', 0, 1, pose), slider(view, 'blink', 'Close eyes', 0, 1, pose), slider(view, 'turn', 'Turn', -35, 35, pose), slider(view, 'nod', 'Nod', -20, 20, pose),
             ]},

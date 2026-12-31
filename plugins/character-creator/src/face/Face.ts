@@ -2,6 +2,7 @@ import {
     Bone,
     BufferAttribute,
     BufferGeometry2,
+    Color,
     DoubleSide,
     type IWebGLRenderer,
     MathUtils,
@@ -17,7 +18,7 @@ import {
     type WebGLRenderTarget,
 } from 'threepipe'
 import {
-    coilTurns, createHairGeometrySteps, createIrisMapsSteps, createScleraMapSteps, eyeCorner, eyeLids, EyePlugin, growHairSteps, type HairCoils, HairPlugin,
+    coilTurns, createHairGeometrySteps, createIrisMapsSteps, createScleraMapSteps, EYE_DEFAULTS, eyeCorner, eyeLids, EyePlugin, growHairSteps, type HairCoils, HairPlugin,
     type HairSettings, type HairStrands, IRIS_COLORS, type IrisMaps, type IrisOptions, Pace, type ScleraOptions, seededRandom, SkinPlugin, type Steps,
 } from '@threepipe/plugin-human'
 import {type CharacterExpression, type CharacterInfo, CharacterRig} from '@threepipe/plugin-character'
@@ -58,6 +59,10 @@ export interface FaceRecipe extends FaceIdentity {
         veins?: number
         /** How yellow the white is, 0 to 1 */
         yellow?: number
+        /** How bright the white is, 1 is normal. Eyes in shadow, or with dark lids, look best with 0.6 to 0.8 */
+        white?: number
+        /** How bright the lights are that one sees in the eyes, 1 is normal */
+        shine?: number
         /** `amount` 1 is normal, up to 3. `length` 1 is normal. `curl` 0 to 1 */
         lashes?: {amount?: number, length?: number, curl?: number}
     }
@@ -258,6 +263,8 @@ interface Made extends Record<typeof STRANDS[number], Mesh2 | undefined> {shape:
 interface FaceForm {modes: ArrayLike<number>, position: Float32Array, normal: Float32Array, eyes: [number[], number[]], lids?: Float32Array[], normals?: Float32Array[]}
 /** The next person, worked out ahead */
 interface Ahead {pace: Pace, surface: Float32Array | null, parts: {[K in keyof Made]?: {key: string, value: Promise<Made[K]>}}, stopped?: boolean}
+/** The white of an eye, in the shadow of its lids */
+const SCLERA = '#c2aa9c'
 type Part = 'shape' | 'skin' | 'iris' | 'sclera' | 'eyes' | typeof STRANDS[number]
 
 /**
@@ -344,7 +351,7 @@ export class Face {
         this.head.castShadow = this.head.receiveShadow = true
 
         this.eyes = [0, 1].map(() => {
-            const eye = EyePlugin.CreateEye(info.eyeRadius, {scleraColor: '#c2aa9c', limbus: 0.7, limbusWidth: 1, relief: 0.75})
+            const eye = EyePlugin.CreateEye(info.eyeRadius, {scleraColor: SCLERA, limbus: 0.7, limbusWidth: 1, relief: 0.75})
             eye.castShadow = false // it lies behind the lids: then a glance does not draw all shadows again
             return eye
         })
@@ -575,7 +582,7 @@ export class Face {
         }
         if (changed('eyes', textOf(r.eyes))) {
             for (const e of this.eyes) {
-                Object.assign((e.material as any).userData._eye, this._iris, {pupil: r.eyes?.pupil ?? 1.7, irisColor: '#b9b1a7', iris: irisOf(r)})
+                Object.assign((e.material as any).userData._eye, this._iris, {pupil: r.eyes?.pupil ?? 1.7, irisColor: '#b9b1a7', iris: irisOf(r), scleraColor: '#' + new Color(SCLERA).multiplyScalar(r.eyes?.white ?? 1).getHexString(), catchlight: EYE_DEFAULTS.catchlight * (r.eyes?.shine ?? 1)})
                 ;(e.material as any).setDirty()
             }
         }

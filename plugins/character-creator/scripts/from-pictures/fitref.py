@@ -45,6 +45,13 @@ def work(path, name, scene, preset_):
     say('found in the pictures')
     # how much a likely head and a calm face count. Google's own, 0.001 and 0.05, give numbers of 12 sigma for five pictures, and hide
     # the shape of the lips in the expression
+    # the lens: Google's fitter takes a focal length as long as the picture is wide, a camera at 40 cm. For a portrait that makes ears and
+    # the back of the head too large. LENS times longer, and as many times further away
+    cam, gn = par.camera, par.gnm; val = lambda p: np.asarray(p.value); T_ = val(gn.translation).copy()
+    for i in range(T_.shape[1]):
+        X = np.asarray(gnp(identity=val(gn.identity)[0, 0, 0], expression=val(gn.expression)[0, i, 0], rotations=val(gn.rotations)[0, i, 0], translation=T_[0, i, 0])); T_[0, i, 0, 2] += (LENS - 1) * X[:, 2].mean()
+    swap = lambda node, **k: dataclasses.replace(node, **k); jnp = jax.numpy
+    par = swap(par, camera=swap(cam, focal_length=swap(cam.focal_length, value=jnp.asarray(val(cam.focal_length) * LENS))), gnm=swap(gn, translation=swap(gn.translation, value=jnp.asarray(T_))))
     for w, calm in LIKELY:
         o_, p_ = fitter_(tuple(dataclasses.replace(x, overrides={**x.overrides, 'identity_prior.weight': w, 'expression_prior.weight': calm}) for x in preset_)).process(obs, par); say('fitted', path, 'likely', w, 'calm', calm)
         data = {}
@@ -54,6 +61,7 @@ def work(path, name, scene, preset_):
                 if a.dtype != object and a.size < 3e6: data[n + ''.join(str(x) for x in q)] = a
         np.savez(name if len(LIKELY) == 1 else name.replace('.npz', f'_{w}_{calm}.npz'), **data)
 import os, dataclasses, pickle
+LENS = float(os.environ.get('LENS', '2.5'))
 LIKELY = [tuple(float(y) for y in x.split(',')) for x in os.environ.get('LIKELY', '.02,1').split()]
 S_ = scenario.Scenario
 for k, path in enumerate(paths):

@@ -15,6 +15,11 @@ hair = (sat < .45 * np.median(sat[(face > 0) & (w > .5)])) & (Y > 1.1 * tone @ [
 middle = cv2.erode(cv2.morphologyEx((face > 0).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((151, 151))), np.ones((130, 130))); hair = hair * (1 - middle) # there it is shine
 brows = cv2.dilate(brows * (cv2.GaussianBlur(Y, (0, 0), 3) < .45 * tone @ [.2126, .7152, .0722]).astype(np.float32), np.ones((9, 9))) # only the hair itself
 region = cv2.dilate(np.maximum(face, 0), np.ones((61, 61))) * (1 - cv2.dilate(ears, np.ones((9, 9)))) # the face and a bit around it
+# the lashes of the picture lie on the skin around the eyes: ours are strands. The edge of the lids, and what is dark a bit around
+hole = np.zeros((N, N), np.uint8); eyes_ = paint('eye_sockets'); seen = cv2.erode(cv2.morphologyEx((face > 0).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((181, 181))), np.ones((25, 25))); hole = cv2.morphologyEx(((face == 0) | (eyes_ > 0)).astype(np.uint8) * seen, cv2.MORPH_OPEN, np.ones((41, 41)))
+around = lambda k: cv2.dilate(hole, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)))
+smooth_ = cv2.GaussianBlur(Y, (0, 0), 2.5); lash = (around(41) > 0) | ((cv2.dilate(hole, np.ones((61, 201))) > 0) & (smooth_ < .5 * tone @ [.2126, .7152, .0722]) & (brows == 0)); lash = cv2.dilate(lash.astype(np.uint8), np.ones((13, 13)))
+w = w * (lash == 0)
 use = w * (region > 0) * (hair == 0); use = cv2.erode(use, np.ones((7, 7)))
 fit = (use > .25) & (lips == 0) & (brows == 0)
 def soft(x, m, s): return cv2.GaussianBlur(x * (m[..., None] if x.ndim == 3 else m), (0, 0), s) / np.maximum(cv2.GaussianBlur(m, (0, 0), s)[..., None] if x.ndim == 3 else cv2.GaussianBlur(m, (0, 0), s), 1e-4)
@@ -24,6 +29,8 @@ low = soft(logc, plain, 60); mean = np.median(logc[fit], 0); d = low - mean; gre
 flat = logc - .8 * grey - .85 * (d - grey)
 # and what is as large as a cheek or the hollow of an eye
 small = soft(flat, plain, 24); e = small - np.median(small[fit], 0); flat = flat - .85 * e * (1 - keep)
+# all that is wider than some pores becomes one tone: skin varies there too, but a picture with light in it does not say how
+EVEN = float(os.environ.get('EVEN', '.9')); tone_ = np.median(flat[fit], 0); wide = soft(flat, plain, 11); flat = flat - EVEN * (wide - tone_) * (1 - keep)
 # shine, and the dark of small folds: not much more than what is around
 near = soft(flat, plain, 9); e = (flat - near).mean(2, keepdims=True); flat = flat - (np.maximum(e - .06, 0) * .75 + np.minimum(e + .2, 0) * .4) * (1 - keep)
 # the shine of lips
@@ -35,5 +42,7 @@ for s_ in (12, 40, 110): num = num + soft(lf, inner, s_) * np.minimum(cv2.Gaussi
 rng = np.random.default_rng(2); grain = sum(a * cv2.resize(rng.normal(size=(N // s, N // s)), (N, N), interpolation=cv2.INTER_CUBIC) for s, a in ((2, .035), (8, .02), (64, .03), (256, .03))); rest = num / den + grain[..., None]
 # far in from the outer border, but close to the mouth, the eyes and the nostrils
 whole = cv2.morphologyEx(np.pad(m, 200), cv2.MORPH_CLOSE, np.ones((181, 181)))[200:-200, 200:-200]; ed = (cv2.GaussianBlur(cv2.erode(whole, np.ones((41, 41))), (0, 0), 14) * cv2.GaussianBlur(cv2.erode(m, np.ones((5, 5))), (0, 0), 2.5))[..., None]; out = np.exp(lf * ed + rest * (1 - ed))
+# between the lips: the inside of a lip, darker and redder, where the picture shows a dark line or nothing
+mouth = cv2.morphologyEx((lips > 0).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((91, 91))); lt = np.median(flat[(lips > 0) & (m > 0)], 0); dark = (flat.mean(2) < .55 * lt.mean()) | (m == 0); inner_ = cv2.GaussianBlur(cv2.dilate((mouth * dark).astype(np.uint8), np.ones((9, 9))).astype(np.float64) * mouth, (0, 0), 4)[..., None]; out = np.exp(np.log(np.maximum(out, 1e-4)) * (1 - inner_) + np.log(lt * [.72, .6, .62]) * inner_)
 out = out * np.array([float(x) for x in os.environ.get('TIMES', '1,1,1').split(',')]) # how much lighter, so that it looks like the picture in our light
 Image.fromarray((srgb(out).clip(0, 1) * 255).astype(np.uint8)).save(sys.argv[1], quality=95); print('base sRGB', (srgb(base) * 255).round())

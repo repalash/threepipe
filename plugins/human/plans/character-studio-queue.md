@@ -67,5 +67,8 @@ What is done until someone says otherwise:
 - 2026-12-31: the clean base is in. The creases that were left came from the fit: Google's weights let the numbers go to 12 sigma. With a likely head and a calm face (`LIKELY=.02,1`): at most 5.9 sigma, no creases, 1.9 px off.
 - 2026-12-31: her skin has less of the light of the picture now (large and middle changes of tone evened out, shine of the lips off), and is 1.5 times lighter: measured on forehead, cheek and chin beside the target.
 - 2026-12-31: hair in ringlets (`hair.coils`): the strands of a lock share one spring. Before, each strand curled alone: foam. On the way: a hash gave cells on opposite sides of the head the same number, so some hairs leaned across it.
-- Beside the target, still wrong, in this order: lids too open and eyes too bright, brows too heavy, lashes, dark roots and softer tips of the hair, lips a bit thin, collar and ear cuff.
+- 2026-12-31, a blind look by someone who saw only the two pictures: likeness 4 of 10, realism 3 of 10. Eyes that stare, no lashes, **head and ears 15 to 20 % too wide**, speckled hair, blotchy skin, a pale slit between the lips, painted brows, no collar.
+- 2026-12-31: the width came from the lens. Google's fitter assumes a camera 40 cm away; the pictures are from a portrait lens. With one three times longer: 1.1 to 1.8 px in place of 1.9 to 4.3, and 1.0 sigma in place of 2.3. This is most of the likeness.
+- 2026-12-31: skin of one tone, with only pores, moles, brows and lips of the picture; the lashes of the picture are taken out, the inside of the lips filled. `eyes.white` and `eyes.shine`.
+- Still wrong, in this order: lashes, single hairs in the brows, softer hair with dark roots, collar and ear cuff.
 - Waiting for: pictures of Nia in flat light from all sides (the prompt is written; the chat of the studio has to be open in the shared tab), and a tab on files.threepipe.org for a GPU.

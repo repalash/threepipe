@@ -57,8 +57,8 @@ What goes into a recipe. All of it is optional:
 | `modes` | The numbers of a person, in place of a seed: from `face.modes`, `FaceModel.Blend([a, b])` or a fit |
 | `neck` | Width, 0 slim to 1 |
 | `skin` | `melanin`, `blood`, `unevenness`, `freckles`, `moles`, `spots`, `blemishes`, `clear`, `lips`, `shaved`, `poreSize`, `wrinkles`, `oil` (nose, forehead, chin), `shine`, `pores`, `scatter`, and a `seed` for the places |
-| `eyes` | `color`, `pupil`, `open`, `veins`, `yellow` (the white), `lashes` (`amount`, `length`, `curl`) |
-| `hair`, `beard` | `amount`, `length` and `sides` (mm), `curls`, `color`, `grey`, `comb`, `volume`, `line`, `temples`, `crown` (where it goes back), `shine`, `style` (`full`, `goatee`, `curtain`) |
+| `eyes` | `color`, `pupil`, `open`, `veins`, `yellow` and `white` (how bright the white is), `shine`, `lashes` (`amount`, `length`, `curl`) |
+| `hair`, `beard` | `amount`, `length` and `sides` (mm), `curls`, `coils` (ringlets, mm wide; `hair` only), `color`, `grey`, `comb`, `volume`, `line`, `temples`, `crown` (where it goes back), `shine`, `style` (`full`, `goatee`, `curtain`) |
 | `beard` | Also `moustache`, `chin` and `sides` (length of each area, as a share of `length`, 0 for none), `curls`, `grey`, `width`, `mask` |
 | `lines` | Folds of age: `forehead`, `frown`, `crowsFeet`, `eyeBags`, `smileFolds`, `mouthCorners`, `neck`, `hollows`. 1 is usual for the age, 0 none, 1.5 strong. A `seed` for other lines. `null`: those of the head that the model was made from |
 | `fuzz` | The fine fair hair all over a face, 1 is normal. It is drawn only from near |

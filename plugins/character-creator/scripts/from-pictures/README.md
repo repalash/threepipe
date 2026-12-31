@@ -14,4 +14,11 @@ TIMES=1.45,1.6,1.65 python3 delight.py skin.jpg # without the light, filled wher
                                         # lighter, so that it looks like the picture in the light of the page; measure it on forehead, cheek and chin
 ```
 
-A fit to one picture is right from its own side only: two pictures of the same person gave shapes 5.5 mm apart. Use several. Google's own weights let the numbers go to 12 sigma for five pictures, with creases, and hide the lips in the expression: `LIKELY` holds both back, for pictures of a calm face. What is not good yet is in [the queue](../../../human/plans/character-studio-queue.md).
+A fit to one picture is right from its own side only: two pictures of the same person gave shapes 5.5 mm apart. Use several. Google's own weights let the numbers go to 12 sigma for five pictures, with creases, and hide the lips in the expression: `LIKELY` holds both back, for pictures of a calm face. 
+
+**The lens matters most.** The fitter takes a focal length as long as the picture is wide: a camera 40 cm from the face. With a portrait lens
+the ears and the jaw then come out 15 to 20 % too wide, and the numbers unlikely. `LENS` says how many times longer it is: 3 for a head
+that fills most of a picture at 85 mm. For one person it took the numbers from 2.3 sigma to 1.0, and the landmarks from 2 px to 1.1. Too long
+does little harm (4.5 gives the same head). If in doubt, try some and take the one with the smallest distance.
+
+What is not good yet is in [the queue](../../../human/plans/character-studio-queue.md).
