@@ -6,13 +6,14 @@
 //   degenerate faces, quads with one degenerate triangle, faces of other sizes, mirrored and zero-area UVs, NaN, −0,
 //   welded duplicates, a seeded random soup, thresholds;
 // - golden/mikk-obj-cases.json (not kept: the test reads the meshes): bevy_mikktspace's sample meshes
-//   (../fixtures/mikk-obj, CC0, from github.com/bevyengine/bevy_mikktspace data/), for a hash of their tangents;
+//   (files.mjs, CC0, from github.com/bevyengine/bevy_mikktspace data/), for a hash of their tangents;
 // - spawn-cases.json: `spawn_shape` with a registry: bevy_symbios_shape's three examples as they register their
 //   materials, stretched and round meshes (the whole meshes written), its spawner tests' and tests/language_0_3.rs's
 //   grammars, and the registry's edges (registered scenes, stretch and round by material, segment clamps, the
 //   default material, the fallback colours of UTF-8 mesh ids, a bounded mesh cache).
 // The `spawn` mode also runs on ../fixtures/derive-cases.json (no registry). Usage: node make-mesh-cases.mjs
-import {readdirSync, readFileSync, writeFileSync} from 'node:fs'
+import {remote, remoteFiles} from './files.mjs'
+import {readFileSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {gunzipSync} from 'node:zlib'
 import {parseObj} from './obj.mjs'
@@ -200,8 +201,8 @@ rule('registry stretch by mesh', mixed, [fp(10, 3)], [0], {stretch_meshes: ['Wal
 rule('registry rotated', mixed, [{position: [3, 1, -2], rotation: [0.1825741858350554, 0.3651483716701107, 0.5477225575051661, 0.7302967433402214], size: [10, 0, 3]}], [0], {materials: ['Glass']})
 
 // bevy_mikktspace's sample meshes, for a hash of every face vertex's tangent space
-const objCases = readdirSync(join(fixtures, 'mikk-obj')).filter(f => f.endsWith('.obj.gz')).sort().map(f => {
-    const m = parseObj(gunzipSync(readFileSync(join(fixtures, 'mikk-obj', f))).toString('utf8'))
+const objCases = remoteFiles('mikk-obj').sort().map(f => {
+    const m = parseObj(gunzipSync(readFileSync(join(remote, 'mikk-obj', f))).toString('utf8'))
     return {name: f, positions: m.positions.map(p => p.map(bits)), normals: m.normals.map(p => p.map(bits)), uvs: m.uvs.map(p => p.map(bits)), faces: m.faces, hash: true}
 })
 writeFileSync(join(here, 'mikk-obj-cases.json'), JSON.stringify(objCases))

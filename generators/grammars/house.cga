@@ -1,4 +1,5 @@
 // @label House
+// @tags building, house, medieval
 // @doc A family of first-age houses in their yards: the seed picks the plan (a rectangle, an L, a T, an outshut, a side annex), one, one and a half (dormers) or two storeys (a jettied upper floor), the roof (gable, hip, half-hip; thatch, old thatch, shingles or turf), the walls (timber frame with lime, ochre, rose or blue plaster or brick nogging, rough stone, logs) and the frame's pattern, the door (centre, side or gable end; plank or two-leaf; a porch or a canopy), the chimneys (a smoke hole, one at the end, one central, two), the windows and their shutters, and the yard (garden beds, a pen, a haystack, a woodshed, a woodpile, a cart, a well, barrels, trees). Wealth makes it larger and richer; the cultures are material and pattern sets
 // @credit threepipe (MIT); materials: Poly Haven and ShareTextures (CC0); the trees and shrubs: treegen (MIT, SamG-Coder)
 // @lot 19 x 16

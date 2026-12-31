@@ -1,7 +1,7 @@
 /**
  * The grammar modules (generators/src/model-grammar.ts, generators/grammars built by generators/build-grammars.mjs)
  * through RuntimeGeneratorPlugin (Node, threepipe imported here only). The .cga files derive exactly the models of
- * the Rust examples they come from (fixtures/derive-golden.json.gz); each module loads, builds, and builds again
+ * the Rust examples they come from (derive-golden.json.gz of golden/files.mjs); each module loads, builds, and builds again
  * with a changed attr, preset (a style), seed or lot; the generic module builds a text and a registry; the registry and the text
  * are checked, their errors naming the field.
  */
@@ -21,7 +21,7 @@ import {
     type ShapeModel, type ShapeObjectData,
 } from '../../../generators/src/lib/grammar/index.js'
 import {canon} from './canon.js'
-import {type DeriveCase, fixtures, withGlibc} from './golden-cases.js'
+import {type DeriveCase, fixtures, remote, withGlibc} from './golden-cases.js'
 // @ts-expect-error a script without types
 import {grammarModuleSource, grammarNames, readGrammar} from '../../../generators/build-grammars.mjs'
 
@@ -88,9 +88,9 @@ function catalogMaterial(file: string) {
     return m
 }
 
-/** A Kenney piece's catalog URL parsed from its fixture copy (fixtures/kenney-modular-buildings; Node decodes no images) */
+/** A Kenney piece's catalog URL parsed from the tests' copy (golden/files.mjs; Node decodes no images) */
 async function parseKit(file: string): Promise<Object3D> {
-    const kenney = join(fixtures, 'kenney-modular-buildings')
+    const kenney = join(remote, 'kenney-modular-buildings')
     const loader = new tp.GLTFLoader2(new LoadingManager())
     for (const ext of tp.GLTFLoader2.ImportExtensions) loader.register(ext)
     loader.register(() => ({name: 'node-no-images', loadTexture: () => Promise.resolve(new tp.Texture())}) as any)
@@ -110,7 +110,7 @@ function shapeObjects(o: Object3D): Object3D[] {
     return out
 }
 const derive: DeriveCase[] = JSON.parse(readFileSync(join(fixtures, 'derive-cases.json'), 'utf8'))
-const golden: {name: string, results: {model: ShapeModel}[]}[] = JSON.parse(gunzipSync(readFileSync(join(fixtures, 'derive-golden.json.gz'))).toString('utf8'))
+const golden: {name: string, results: {model: ShapeModel}[]}[] = JSON.parse(gunzipSync(readFileSync(join(remote, 'derive-golden.json.gz'))).toString('utf8'))
 /** The terminals built: each in one object (an instanced asset's terminals are in each of its meshes' objects: once) */
 const terminalsOf = (o: Object3D) => shapeObjects(o).filter(c => !((c.userData as ShapeObjectData).part! > 0))
     .reduce((n, c) => n + new Set((c.userData as ShapeObjectData).terminals).size, 0)

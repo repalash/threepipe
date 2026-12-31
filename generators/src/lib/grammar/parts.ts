@@ -1,6 +1,6 @@
 /**
  * The parts of a derived model: the rules that made it as a tree of things with names (a house: its well, steps, walls,
- * roof; the roof: its gables, cover, ridge), so that a building can be taken apart and each part built on its own.
+ * roof; the roof: its gables, cover, ridge), so that a thing can be taken apart and each part built on its own.
  *
  * A derivation keeps where each terminal came from (Interpreter.traces). Rules that only divide space (a row, a half, a
  * middle) are left out, their parts belonging to what they divide; the same thing made several times is one part with a

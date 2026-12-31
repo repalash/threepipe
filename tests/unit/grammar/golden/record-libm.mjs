@@ -1,12 +1,13 @@
 // Writes libm-inputs.json next to this file: every input the TypeScript port passes to sin, cos, tan, atan, acos, pow
 // and the f32 sinf and cosf while it derives the cases of ../fixtures/derive-cases.json, meshes
-// ../fixtures/mesh-cases.json, generates the tangents of ../fixtures/mikk-cases.json and ../fixtures/mikk-obj and spawns
+// ../fixtures/mesh-cases.json, generates the tangents of ../fixtures/mikk-cases.json and mikk-obj and spawns
 // ../fixtures/spawn-cases.json. The golden crate's `libm` mode gives glibc's results
-// for them (../fixtures/libm-glibc.json.gz), which the derive test plugs in to compare models bit for bit.
-// The run uses glibc's results already in ../fixtures/libm-glibc.json.gz (glibc's values lead to other inputs), so run it
+// for them (libm-glibc.json.gz of files.mjs), which the derive test plugs in to compare models bit for bit.
+// The run uses glibc's results already in libm-glibc.json.gz (glibc's values lead to other inputs), so run it
 // and the `libm` mode in turn until the counts stop changing.
 // Usage (after `npm run build:generators`): node record-libm.mjs
-import {readdirSync, readFileSync, writeFileSync} from 'node:fs'
+import {remote, remoteFiles} from './files.mjs'
+import {readFileSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {gunzipSync} from 'node:zlib'
 import {parseObj} from './obj.mjs'
@@ -25,7 +26,7 @@ const fromBits = h => {
 }
 let known = {}
 try {
-    known = JSON.parse(gunzipSync(readFileSync(join(here, '../fixtures/libm-glibc.json.gz'))).toString('utf8'))
+    known = JSON.parse(gunzipSync(readFileSync(join(remote, 'libm-glibc.json.gz'))).toString('utf8'))
 } catch {
     // the first run
 }
@@ -107,8 +108,8 @@ for (const c of JSON.parse(readFileSync(join(here, '../fixtures/mikk-cases.json'
     }, c.threshold ?? -1)
 }
 // bevy_mikktspace's sample meshes
-for (const f of readdirSync(join(here, '../fixtures/mikk-obj')).filter(n => n.endsWith('.obj.gz'))) {
-    const m = parseObj(gunzipSync(readFileSync(join(here, '../fixtures/mikk-obj', f))).toString('utf8'))
+for (const f of remoteFiles('mikk-obj')) {
+    const m = parseObj(gunzipSync(readFileSync(join(remote, 'mikk-obj', f))).toString('utf8'))
     g.generateTangentsWithThreshold({
         numFaces: () => m.faces.length,
         numVerticesOfFace: face => m.faces[face].length,

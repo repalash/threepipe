@@ -3,7 +3,7 @@
  * (upstream's README, example, bench and text tests, bevy_symbios_shape's three examples, and hand-written cases of
  * every op, roof type and parameter, occlusion test, limit and error) derives on each of its scopes and seeds, and
  * must give the same ShapeModel (serde's JSON, compared exactly, -0 included), the same error (variant and message),
- * or the same panic message. fixtures/derive-golden.json.gz is the Rust output (tests/unit/grammar/golden).
+ * or the same panic message. derive-golden.json.gz (golden/files.mjs) is the Rust output (tests/unit/grammar/golden).
  */
 import {describe, expect, test} from 'vitest'
 import {readFileSync} from 'node:fs'
@@ -11,13 +11,13 @@ import {join} from 'node:path'
 import {gunzipSync} from 'node:zlib'
 import {type Interpreter, isShapeError, type RuleDef, type ShapeModel} from '../../../generators/src/lib/grammar/index.js'
 import {canon} from './canon.js'
-import {build, type DeriveCase, type ErrJson, fixtures as dir, withGlibc} from './golden-cases.js'
+import {build, type DeriveCase, type ErrJson, fixtures as dir, remote, withGlibc} from './golden-cases.js'
 
 type Result = {model: ShapeModel} | {err: ErrJson} | {panic: string}
 type Golden = ({name: string, setup_err: ErrJson} | {name: string, rules: Record<string, RuleDef>, results: Result[]})[]
 
 const cases: DeriveCase[] = JSON.parse(readFileSync(join(dir, 'derive-cases.json'), 'utf8'))
-const golden: Golden = JSON.parse(gunzipSync(readFileSync(join(dir, 'derive-golden.json.gz'))).toString('utf8'))
+const golden: Golden = JSON.parse(gunzipSync(readFileSync(join(remote, 'derive-golden.json.gz'))).toString('utf8'))
 
 function run(f: () => ShapeModel): Result {
     try {

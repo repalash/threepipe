@@ -1,7 +1,9 @@
 /**
  * The cases of the golden tests (tests/unit/grammar/golden): an interpreter from a case's setup, and glibc's libm
- * results (fixtures/libm-glibc.json.gz, recorded by golden/record-libm.mjs) plugged into the port's `libm`.
+ * results (libm-glibc.json.gz of golden/files.mjs, recorded by golden/record-libm.mjs) plugged into the port's `libm`.
  */
+// @ts-expect-error a script without types
+import {remote, remoteFiles} from './golden/files.mjs'
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {gunzipSync} from 'node:zlib'
@@ -26,6 +28,7 @@ export interface DeriveCase {
 export interface ErrJson {kind: string, message: string}
 
 export const fixtures = join(import.meta.dirname, 'fixtures')
+export {remote, remoteFiles}
 
 /** The interpreter of a case, as the golden crate's `build` makes it */
 export function build(c: DeriveCase): Interpreter {
@@ -49,7 +52,7 @@ export function build(c: DeriveCase): Interpreter {
 type LibmName = 'sin' | 'cos' | 'tan' | 'atan' | 'acos' | 'sinf' | 'cosf'
 
 /** glibc's results for the inputs the corpus passes to the transcendental functions (hex f64 bits) */
-const glibc: Record<LibmName | 'pow', Record<string, string>> = JSON.parse(gunzipSync(readFileSync(join(fixtures, 'libm-glibc.json.gz'))).toString('utf8'))
+const glibc: Record<LibmName | 'pow', Record<string, string>> = JSON.parse(gunzipSync(readFileSync(join(remote, 'libm-glibc.json.gz'))).toString('utf8'))
 
 export function bits(x: number): string {
     const v = new DataView(new ArrayBuffer(8))

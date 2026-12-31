@@ -1,5 +1,5 @@
 /**
- * Grammar (model): a building (or anything else) from a CGA shape grammar, the dialect of symbios-shape (lib/grammar):
+ * Grammar (model): a thing made of parts (a building, a chair, a machine) from a CGA shape grammar, the dialect of symbios-shape (lib/grammar):
  * rules that split a lot into masses, floors, bays and roofs. This module takes the grammar's text and its registry
  * (materials and mesh modes, JSON) as parameters, for grammars of one's own; `grammarModule` makes the module of one
  * grammar, whose parameters are its attrs, the lot and the seed, its styles its presets (generators/grammars, built
@@ -67,7 +67,7 @@ const showParam: GeneratorParam = {
     doc: 'full: as made; sketch: its main shapes in paper and ink; block: one box; auto: as made if it is finished, else a sketch',
 }
 
-/** One part of it on its own (parts.ts): its path in the building's tree of parts, which comes in the extras (`part`) */
+/** One part of it on its own (parts.ts): its path in the tree of its parts, which comes in the extras (`part`) */
 const partParam: GeneratorParam = {
     type: 'string', default: '', label: 'Part', group: 'detail',
     doc: 'Only this part of it: `/` all of it, with the list of its parts in the extras; `/roof/gable` that part and its own parts',
@@ -257,7 +257,7 @@ async function loadCatalogMaterials(tp: Threepipe, viewer: PieceImporter | undef
     const entries = Object.entries(data.materials ?? {}).filter((e): e is [string, GrammarCatalogMaterialData] => used.has(e[0]) && isCatalogMaterial(e[1]))
     if (!entries.length) return new Map()
     if (!viewer?.import) throw new Error('grammar: its catalog materials load through the viewer (ctx.viewer.import), and there is none')
-    // a material that does not load (offline, a phone out of memory for its images): left out, the building stands in
+    // a material that does not load (offline, a phone out of memory for its images): left out, the thing stands in
     // its plain colour (grammarRegistry) instead of not at all
     const results = await Promise.all(entries.map(async([id, m]) => {
         try {
@@ -348,7 +348,7 @@ async function build(tp: Threepipe, viewer: PieceImporter | undefined, grammar: 
     // the terminals a post stage replaces are left out of the build (the stage still reads them)
     const dropped = stages.filter(s => s.stage.drops)
     const built = dropped.length ? {...model, terminals: model.terminals.filter(t => !dropped.some(s => s.stage.drops!(t, s.options)))} : model
-    // only what this model draws: a palette names dozens of materials (each five 2k images), a building uses a few
+    // only what this model draws: a palette names dozens of materials (each five 2k images), one thing uses a few
     const used = new Set(built.terminals.flatMap(t => t.material ? [t.material.id] : []))
     for (const {stage, options} of stages) for (const role of Object.keys(stage.materials)) used.add(roleMaterialId(options, role))
     const [pieces, catalogMaterials] = await Promise.all([loadPieces(tp, viewer, data), loadCatalogMaterials(tp, viewer, data, used)])
@@ -438,7 +438,7 @@ export function grammarModule(text: string, registryJson: string | object, info:
         doc: info.doc ?? grammar.doc,
         params: grammarParams(grammar),
         ...grammar.styles.length ? {presets: grammar.stylePresets} : {},
-        extras: {tags: ['grammar', 'building'], ...grammar.credit ? {credit: grammar.credit} : {}, ...data.final ? {final: data.final} : {}, ...info.extras},
+        extras: {tags: ['grammar', ...grammar.tags ?? []], ...grammar.credit ? {credit: grammar.credit} : {}, ...data.final ? {final: data.final} : {}, ...info.extras},
     }
     return {
         generator,
@@ -452,7 +452,7 @@ export const generator: GeneratorInfo = {
     label: 'Grammar',
     version: '1',
     seed: 0,
-    doc: 'A building from a CGA shape grammar (the text) and its registry (materials and meshes, JSON)',
+    doc: 'Anything made of parts, from a CGA shape grammar (the text) and its registry (materials and meshes, JSON)',
     params: {
         grammar: {type: 'string', default: SIMPLE, label: 'Grammar', doc: 'The CGA text: rules, attrs, consts, styles', group: 'shape'},
         registry: {type: 'string', default: '{}', label: 'Registry', doc: 'JSON: {materials: {<id>: {color, roughness, metalness, opacity} | {catalog, url, scale, rotate, tint, color}}, meshes: {<id>: \'stretch\' | \'round\'}, roundSegments, defaultMaterial, pieces: {<id>: {url, fit, rotate, size, offset, key} | {gen, depth, variants, …its params}}}', group: 'look'},
@@ -463,7 +463,7 @@ export const generator: GeneratorInfo = {
         show: showParam,
         part: partParam,
     },
-    extras: {tags: ['grammar', 'building'], credit: 'Default grammar: symbios-shape\'s simple_building example (MIT, TheJanusStream)'},
+    extras: {tags: ['grammar'], credit: 'Default grammar: symbios-shape\'s simple_building example (MIT, TheJanusStream)'},
 }
 
 /** The last text parsed (a change of another parameter builds again without parsing) */

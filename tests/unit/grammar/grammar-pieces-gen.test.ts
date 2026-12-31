@@ -49,6 +49,8 @@ const VARIANTS: Record<PieceGeneratorName, Record<string, number | string>[]> = 
     post: [{}, {segments: 16, taper: 0.3}, {flutes: 12, segments: 48}, {flutes: 10}, {segments: 18, bulge: 0.12}],
     logs: [{}, {axis: 'x', jitter: 0.4}, {radius: 0.3, jitterLength: 0}],
     tuft: [{}, {blades: 3, lean: 0}, {blades: 40, width: 0.2, lean: 1}],
+    hewn: [{}, {chip: 0}, {chip: 0.3, slope: 0.2}, {foot: 0, corners: 2}],
+    turned: [{}, {outline: 'bowl'}, {outline: 'nozzle', segments: 12}, {outline: 'nose'}, {outline: 'wheel'}],
 }
 
 function bounds(m: MeshData) {
@@ -155,9 +157,9 @@ describe('the piece generators', () => {
             const a = generatePiece({gen}, size, 5), b = generatePiece({gen}, size, 5), c = generatePiece({gen}, size, 6)
             expect(Array.from(b.positions), gen).toEqual(Array.from(a.positions))
             expect(Array.from(b.indices), gen).toEqual(Array.from(a.indices))
-            // bevel and post have nothing random
+            // bevel, post and turned have nothing random
             const same = c.positions.length === a.positions.length && c.positions.every((v, i) => v === a.positions[i])
-            expect(same, gen).toBe(gen === 'bevel' || gen === 'post')
+            expect(same, gen).toBe(gen === 'bevel' || gen === 'post' || gen === 'turned')
             expect(Array.from((b as PieceMeshData).weather), gen).toEqual(Array.from((a as PieceMeshData).weather))
         }
     })
@@ -322,7 +324,7 @@ describe('the registry: generated pieces and catalog materials, checked', () => 
 
     test('a generated piece: a generator, its parameters in their ranges, depth and variants', () => {
         expect(parseGrammarRegistry({pieces: {W: {gen: 'planks', axis: 'x', width: 0.2, depth: 0.04, variants: 2}}}).pieces!.W).toEqual({gen: 'planks', axis: 'x', width: 0.2, depth: 0.04, variants: 2})
-        expect(err({pieces: {W: {gen: 'boards'}}})).toBe('registry.pieces.W.gen: "boards" is not one of bevel, planks, stones, tiles, thatch, frame, post, logs, tuft')
+        expect(err({pieces: {W: {gen: 'boards'}}})).toBe('registry.pieces.W.gen: "boards" is not one of bevel, planks, stones, tiles, thatch, frame, post, logs, hewn, turned, tuft')
         expect(err({pieces: {W: {gen: 'planks', width: 0}}})).toBe('registry.pieces.W.width: 0 is not a number from 0.01 to 5')
         expect(err({pieces: {W: {gen: 'planks', axis: 'z'}}})).toBe('registry.pieces.W.axis: "z" is not one of \'y\', \'x\'')
         expect(err({pieces: {W: {gen: 'post', segments: 2.5}}})).toBe('registry.pieces.W.segments: 2.5 is not a whole number from 3 to 128')

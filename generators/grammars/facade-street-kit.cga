@@ -1,4 +1,5 @@
 // @label Facade street (kit)
+// @tags building, street, city
 // @doc A row of town houses along a street: each of its own width, height, colour and roof (gable, hip, mansard or flat), shops or doors on the ground floor, Kenney's windows and doors with sills and lintels, a cornice, and chimneys where no taller neighbour stands in the way
 // @credit threepipe (MIT); its windows and doors: Kenney's Modular Buildings (CC0-1.0, https://kenney.nl/assets/modular-buildings)
 // @lot 40 x 12

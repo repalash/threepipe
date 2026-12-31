@@ -146,9 +146,11 @@ export interface GrammarText {
     label?: string
     doc?: string
     credit?: string
+    /** what it makes, to find it by (`building`, `furniture`) */
+    tags?: string[]
 }
 
-const DIRECTIVES = ['label', 'doc', 'credit', 'lot', 'seed', 'root', 'param']
+const DIRECTIVES = ['label', 'doc', 'credit', 'tags', 'lot', 'seed', 'root', 'param']
 
 /**
  * A text with its comments as spaces (newlines kept, `"…"` strings as they are, as the parser lexes them:
@@ -195,6 +197,35 @@ function blankComments(text: string): {code: string[], inComment: boolean[], dir
     return {code: out, inComment, directives}
 }
 
+/** The steps a rule can have */
+const STEPS = ['Align', 'Attach', 'Center', 'Comp', 'Extrude', 'Fit', 'I', 'Label', 'Mat', 'Mirror', 'Offset', 'Pick', 'Polygon', 'RegSnap', 'Repeat', 'Roof', 'Rotate', 'Scale', 'Scatter', 'ShapeL', 'ShapeU', 'Size', 'Split', 'SplitArea', 'Taper', 'Translate']
+/** how many letters differ */
+function apart(a: string, b: string): number {
+    let row = Array.from({length: b.length + 1}, (_, i) => i)
+    for (let i = 1; i <= a.length; i++) row = row.reduce((next: number[], _, j) => [...next, j ? Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)) : i], [])
+    return row[b.length]
+}
+
+/** What is likely meant by a rule that does not parse, in words; undefined where that is not clear (the parser's own message then) */
+function mistake(src: string): string | undefined {
+    const name = /^\s*([A-Za-z_]\w*)/.exec(src)?.[1]
+    if (!name || /^(attr|const|style)$/.test(name)) return
+    if (!src.includes('-->')) return /->|=>|→/.test(src) ? `a rule's arrow has two dashes: ${name} --> …` : `a rule is written ${name} --> its steps`
+    const count = (c: string) => src.split(c).length - 1
+    for (const [a, b] of ['{}', '()']) if (count(a) !== count(b)) return `${name}: ${count(a) > count(b) ? `a ${a} is not closed with ${b}` : `a ${b} too many`}`
+    // steps where only names of rules can be
+    for (const [, body] of src.matchAll(/\{([^{}]*)\}/g)) for (const slot of body.split('|')) {
+        const what = slot.replace(/^[^:]*:/, '').trim(), step = /^([A-Z]\w*)\s*\(/.exec(what)?.[1], after = what.replace(/^\w+\s*(\([^]*\))?/, '').trim()
+        if (step && STEPS.includes(step) || after && !after.startsWith('}')) return `${name}: between { and } only names of rules can stand. Give \`${what}\` a rule of its own, and put its name here`
+    }
+    // a word that is no step is a rule, and a rule is the last thing
+    const steps = src.slice(src.indexOf('-->') + 3).replace(/\{[^]*\}/g, '').replace(/"[^"]*"/g, '')
+    for (const [, word] of steps.matchAll(/([A-Z]\w*)(?=\s*\([^()]*\)\s*[A-Z])/g)) if (!STEPS.includes(word)) {
+        const near = STEPS.find(k => apart(k.toLowerCase(), word.toLowerCase()) <= 2)
+        return `${name}: ${word} is no step${near ? ` (${near}?)` : ''}, so it is taken for another rule, and nothing can come after that`
+    }
+}
+
 /** The statements of a CGA text and its `// @…` lines; a statement that does not parse is an error with its line */
 export function parseGrammarText(text: string): GrammarText {
     const out: GrammarText = {statements: [], attrs: [], styles: [], stylePresets: {}, params: {}}
@@ -216,7 +247,7 @@ export function parseGrammarText(text: string): GrammarText {
         try {
             stmt = parseStatement(src.join('\n'))
         } catch (e) {
-            if (isShapeError(e)) throw new GrammarAssetError(`grammar:${line}`, e.message, {cause: e})
+            if (isShapeError(e)) throw new GrammarAssetError(`grammar:${line}`, mistake(src.join('\n')) ?? e.message, {cause: e})
             throw e
         }
         out.statements.push(stmt)
@@ -266,6 +297,7 @@ function parseDirective(out: GrammarText, key: string, value: string, line: numb
         return v
     }
     if (key === 'label' || key === 'doc' || key === 'credit') out[key] = value
+    else if (key === 'tags') out.tags = value.split(',').map(t => t.trim()).filter(Boolean)
     else if (key === 'root') {
         if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(value)) throw new GrammarAssetError(field, `${JSON.stringify(value)} is not a rule name`)
         out.root = value

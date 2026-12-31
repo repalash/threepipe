@@ -58,7 +58,8 @@ export function hewn(size: V3, p: HewnParams, seed: number, shape?: PieceShape):
         [v(-1, 1, 1), v(1, 1, 1), v(1, 1, -1), v(-1, 1, -1)], [v(-1, -1, -1), v(1, -1, -1), v(1, -1, 1), v(-1, -1, 1)],
         [v(-1, -1, 1), v(1, -1, 1), v(1, 1, 1), v(-1, 1, 1)], [v(1, -1, -1), v(-1, -1, -1), v(-1, 1, -1), v(1, 1, -1)],
     ]
-    const cut = (n: V3, d: number) => { const l = Math.hypot(...n); faces = cutConvex(faces, {n: [n[0] / l, n[1] / l, n[2] / l], d: d / l}) }
+    // (never past the middle of a side: each side stays, and the stone as large as its box)
+    const cut = (n: V3, depth: number) => { const l = Math.hypot(...n), d = Math.max(depth, ...n.map((c, i) => Math.abs(c) * h[i])); faces = cutConvex(faces, {n: [n[0] / l, n[1] / l, n[2] / l], d: d / l}) }
     // (never more than a third of the thinnest side)
     const chip = Math.min(p.chip, Math.min(...size) / 3)
     if (p.slope > 0) {

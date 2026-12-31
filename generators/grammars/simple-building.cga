@@ -1,4 +1,5 @@
 // @label Simple building
+// @tags building, shop
 // @doc A classic CGA building: a ground floor of columns and a shop front, two floors of window bays, a tapered roof
 // @credit symbios-shape's simple_building example (MIT, TheJanusStream: https://github.com/TheJanusStream/symbios-shape)
 // @lot 15 x 15

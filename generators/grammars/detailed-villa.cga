@@ -1,4 +1,5 @@
 // @label Detailed villa
+// @tags building, house, modern
 // @doc A modern villa: a two-storey house with a brick ground floor, stucco above and a gable roof, a garage with a flat metal roof, a deck and a driveway
 // @credit bevy_symbios_shape's detailed_villa example (MIT, TheJanusStream: https://github.com/TheJanusStream/bevy_symbios_shape)
 // @lot 20 x 16

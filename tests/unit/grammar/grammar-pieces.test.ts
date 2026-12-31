@@ -1,8 +1,8 @@
 /**
  * Kit pieces of grammars (pieces.ts, the registry's `pieces`, three.ts `assetPlacements` and `instanceAssets`, the
  * modules' loading): the registry is checked; the placement maths fits a piece's box to its scope; a piece is placed
- * as bevy_symbios_shape places a registered scene (fixtures/spawn-golden.json.gz, the case `registry scenes`); the
- * facade street with Kenney's windows and doors (fixtures/kenney-modular-buildings, CC0) builds in Node through
+ * as bevy_symbios_shape places a registered scene (spawn-golden.json.gz of golden/files.mjs, the case `registry scenes`); the
+ * facade street with Kenney's windows and doors (CC0; golden/files.mjs) builds in Node through
  * RuntimeGeneratorPlugin, its pieces loaded once and instanced. threepipe is imported here only.
  */
 import {beforeAll, describe, expect, test, vi} from 'vitest'
@@ -16,14 +16,14 @@ import {
     buildObject, isGrammarAssetError, parseGrammarRegistry, parseGrammarText, piecePlacements, rotatedBounds, type ShapeObjectData,
     ShapeRegistry,
 } from '../../../generators/src/lib/grammar/index.js'
-import {build, type DeriveCase, f32Bits, fixtures} from './golden-cases.js'
+import {build, type DeriveCase, f32Bits, fixtures, remote} from './golden-cases.js'
 // @ts-expect-error a script without types
 import {grammarModuleSource, readGrammar} from '../../../generators/build-grammars.mjs'
 
 let tp: typeof import('threepipe')
 let dir: string, trusted: string
 const engine = pathToFileURL(join(import.meta.dirname, '../../../generators/src/model-grammar.ts')).href
-const kenney = join(fixtures, 'kenney-modular-buildings')
+const kenney = join(remote, 'kenney-modular-buildings')
 
 beforeAll(async() => {
     tp = await import('threepipe')
@@ -175,7 +175,7 @@ describe('a piece is placed as upstream places a scene', () => {
     // the spawn golden's case that registers scenes for Wall and Tile (Bevy's `WorldAssetRoot` with the terminal's
     // Transform): the holders and the instances carry exactly its Transforms
     const cases: (DeriveCase & {registry: {meshes: string[]}})[] = JSON.parse(readFileSync(join(fixtures, 'spawn-cases.json'), 'utf8'))
-    const golden: {name: string, results: {terminals: {asset?: string, tr: number[]}[]}[]}[] = JSON.parse(gunzipSync(readFileSync(join(fixtures, 'spawn-golden.json.gz'))).toString('utf8'))
+    const golden: {name: string, results: {terminals: {asset?: string, tr: number[]}[]}[]}[] = JSON.parse(gunzipSync(readFileSync(join(remote, 'spawn-golden.json.gz'))).toString('utf8'))
     const c = cases.find(x => x.name === 'registry scenes')!, g = golden.find(x => x.name === 'registry scenes')!
     const expected = g.results[0].terminals.filter(t => t.asset)
 

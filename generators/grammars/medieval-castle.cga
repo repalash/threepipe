@@ -1,4 +1,5 @@
 // @label Medieval castle
+// @tags building, castle, medieval
 // @doc A castle of concentric wards: curtain walls with a gatehouse and towers, wings of random heights around a cloistered courtyard, and a keep, partly ruined
 // @credit bevy_symbios_shape's medieval_castle example (MIT, TheJanusStream: https://github.com/TheJanusStream/bevy_symbios_shape)
 // @lot 75 x 75

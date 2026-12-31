@@ -1,6 +1,6 @@
 # Golden outputs of symbios-shape and bevy_symbios_shape
 
-The fixtures of `tests/unit/grammar/fixtures` come from the Rust crates themselves: this crate runs
+The fixtures of `tests/unit/grammar/fixtures`, and the binary ones on threepipe cloud that `files.mjs` fetches and checks, come from the Rust crates themselves: this crate runs
 [symbios-shape](https://crates.io/crates/symbios-shape) 0.5.0 and
 [bevy_symbios_shape](https://crates.io/crates/bevy_symbios_shape) 0.11.0 (the versions the port in
 `generators/src/lib/grammar` follows; the crates.io 0.11.0 is the source of github.com/TheJanusStream/bevy_symbios_shape
@@ -42,7 +42,7 @@ asks for (no window or renderer: an `App` with the asset registries runs `spawn_
     diagonals and ties, degenerate faces, quads with one degenerate triangle, faces of other sizes, mirrored and
     zero-area UVs, NaN, −0, welded duplicates, a seeded random soup, thresholds): the tangent space of every face
     vertex; `mikk-obj-golden.json`: a hash of the tangent spaces of bevy_mikktspace's own sample meshes
-    (`../fixtures/mikk-obj`, CC0, from https://github.com/bevyengine/bevy_mikktspace `data/`; its two largest,
+    (`mikk-obj` of files.mjs, CC0, from https://github.com/bevyengine/bevy_mikktspace `data/`; its two largest,
     crangeract and tangeract, were compared once and are not kept);
   - `spawn-golden.json.gz`: `SpawnShapeExt::spawn_shape` on `spawn-cases.json` (the three examples with the registries
     they set up, the spawner tests' and tests/language_0_3.rs's grammars, the registry's edges): per derivation the
@@ -67,17 +67,17 @@ node make-inputs.mjs ../../../../.repos/symbios-shape   # writes inputs.json and
 cargo build --release
 for w in grammar rng model; do target/release/symbios-golden inputs.json prefixes.json $w > ../fixtures/$w-golden.json; done
 node make-derive-cases.mjs <bevy_symbios_shape checkout>   # writes ../fixtures/derive-cases.json
-target/release/symbios-golden ../fixtures/derive-cases.json - derive | gzip -9 -n > ../fixtures/derive-golden.json.gz
+target/release/symbios-golden ../fixtures/derive-cases.json - derive | gzip -9 -n > files/derive-golden.json.gz
 node make-obb-cases.mjs && target/release/symbios-golden obb-cases.json - obb > ../fixtures/obb-golden.json
 # glibc's values lead to other inputs: record and look up in turn until the counts stop changing (needs
 # `npm run build:generators`, the recorder runs the built port)
 node make-mesh-cases.mjs   # writes ../fixtures/mesh-cases.json, mikk-cases.json, spawn-cases.json and mikk-obj-cases.json
-target/release/symbios-golden ../fixtures/mesh-cases.json - mesh | gzip -9 -n > ../fixtures/mesh-golden.json.gz
+target/release/symbios-golden ../fixtures/mesh-cases.json - mesh | gzip -9 -n > files/mesh-golden.json.gz
 target/release/symbios-golden ../fixtures/mikk-cases.json - mikk > ../fixtures/mikk-golden.json
 target/release/symbios-golden mikk-obj-cases.json - mikk > ../fixtures/mikk-obj-golden.json
-target/release/symbios-golden ../fixtures/spawn-cases.json - spawn | gzip -9 -n > ../fixtures/spawn-golden.json.gz
-target/release/symbios-golden ../fixtures/derive-cases.json - spawn | gzip -9 -n > ../fixtures/spawn-derive-golden.json.gz
-for i in 1 2 3; do node record-libm.mjs; target/release/symbios-golden libm-inputs.json - libm | gzip -9 -n > ../fixtures/libm-glibc.json.gz; done
+target/release/symbios-golden ../fixtures/spawn-cases.json - spawn | gzip -9 -n > files/spawn-golden.json.gz
+target/release/symbios-golden ../fixtures/derive-cases.json - spawn | gzip -9 -n > files/spawn-derive-golden.json.gz
+for i in 1 2 3; do node record-libm.mjs; target/release/symbios-golden libm-inputs.json - libm | gzip -9 -n > files/libm-glibc.json.gz; done
 ```
 
 The f32 quaternions of bevy_symbios_shape's placements are normalized by glam's NEON code on aarch64 (where these
@@ -97,6 +97,9 @@ node tests/unit/grammar/golden/mutate.mjs --retry /tmp/mutants.json  # only thos
 
 serde_json parses floats with its `float_roundtrip` feature (Cargo.toml): without it, a decimal in the cases can read
 as a neighbouring double.
+
+The compressed files go to `files/` (a copy of the cached folder, `node_modules/.cache/threepipe-tests/<id>`, with the new ones in
+it): upload that folder (`npm run cloud:upload -- files a/ --folder`), then set its id and the hashes in `files.mjs`.
 
 The fixtures were made with rustc 1.100.0 (aarch64 Linux). Rust's `str` Debug escapes in error messages depend on the
 Unicode tables of the Rust version.

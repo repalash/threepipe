@@ -5,14 +5,14 @@
  * - fixtures/mesh-cases.json: `build_profiled_mesh_with` of every profile, parameter edge, size, UV stretch and round
  *   section: the whole mesh, or its FNV-1a hash and counts;
  * - fixtures/mikk-cases.json: `bevy_mikktspace::generate_tangents`, the tangent space of every face vertex;
- * - fixtures/mikk-obj: bevy_mikktspace's own sample meshes (CC0), a hash of their tangent spaces;
+ * - mikk-obj (golden/files.mjs): bevy_mikktspace's own sample meshes (CC0), a hash of their tangent spaces;
  * - fixtures/spawn-cases.json and fixtures/derive-cases.json: `spawn_shape` in a Bevy app (the examples with their
  *   registries, the spawner's and tests/language_0_3.rs's grammars, the registry's edges; the whole derive corpus
  *   with none): per derivation each spawned entity's Transform, scene, mesh (by first use), material, label and
  *   mass, the snap planes and the mesh cache's counters, and the meshes.
  */
 import {describe, expect, test} from 'vitest'
-import {readdirSync, readFileSync} from 'node:fs'
+import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {gunzipSync} from 'node:zlib'
 import {
@@ -22,10 +22,10 @@ import {
 import {canon} from './canon.js'
 // @ts-expect-error a script without types
 import {parseObj} from './golden/obj.mjs'
-import {build, type DeriveCase, type ErrJson, f32Bits, f32FromBits, fixtures, withGlibc} from './golden-cases.js'
+import {build, type DeriveCase, type ErrJson, f32Bits, f32FromBits, fixtures, remote, remoteFiles, withGlibc} from './golden-cases.js'
 
 const json = (name: string) => JSON.parse(readFileSync(join(fixtures, name), 'utf8'))
-const gz = (name: string) => JSON.parse(gunzipSync(readFileSync(join(fixtures, name))).toString('utf8'))
+const gz = (name: string) => JSON.parse(gunzipSync(readFileSync(join(remote, name))).toString('utf8'))
 
 interface FullMesh {positions: number[], normals: number[], uvs: number[], tangents: number[] | null, indices: number[] | null}
 interface MeshSummary {hash: string, vertices: number, indices: number | null}
@@ -105,15 +105,15 @@ function mikkOutcomes(): string[] {
     return bad
 }
 
-/** bevy_mikktspace's sample meshes (fixtures/mikk-obj, CC0): the golden's `tangents_hash` of their tangent spaces */
-const objFiles = readdirSync(join(fixtures, 'mikk-obj')).filter(f => f.endsWith('.obj.gz')).sort()
+/** bevy_mikktspace's sample meshes (golden/files.mjs, CC0): the golden's `tangents_hash` of their tangent spaces */
+const objFiles = (remoteFiles('mikk-obj') as string[]).sort()
 const objGolden: {faces: number, hash: string}[] = json('mikk-obj-golden.json')
 
 function objOutcomes(): string[] {
     const bad: string[] = []
     objFiles.forEach((f, i) => {
         const m: {positions: [number, number, number][], normals: [number, number, number][], uvs: [number, number][], faces: number[][]} =
-            parseObj(gunzipSync(readFileSync(join(fixtures, 'mikk-obj', f))).toString('utf8'))
+            parseObj(gunzipSync(readFileSync(join(remote, 'mikk-obj', f))).toString('utf8'))
         const out: (TangentSpace | null | 'unset')[][] = m.faces.map(face => face.map(() => 'unset' as const))
         generateTangentsWithThreshold({
             numFaces: () => m.faces.length,
