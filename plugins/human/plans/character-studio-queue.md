@@ -70,5 +70,12 @@ What is done until someone says otherwise:
 - 2026-12-31, a blind look by someone who saw only the two pictures: likeness 4 of 10, realism 3 of 10. Eyes that stare, no lashes, **head and ears 15 to 20 % too wide**, speckled hair, blotchy skin, a pale slit between the lips, painted brows, no collar.
 - 2026-12-31: the width came from the lens. Google's fitter assumes a camera 40 cm away; the pictures are from a portrait lens. With one three times longer: 1.1 to 1.8 px in place of 1.9 to 4.3, and 1.0 sigma in place of 2.3. This is most of the likeness.
 - 2026-12-31: skin of one tone, with only pores, moles, brows and lips of the picture; the lashes of the picture are taken out, the inside of the lips filled. `eyes.white` and `eyes.shine`.
-- Still wrong, in this order: lashes, single hairs in the brows, softer hair with dark roots, collar and ear cuff.
+- 2026-12-31, the second blind look, the same questions: likeness 4.5 (4 before), realism 4 (3 before). The width is gone from its list. What to do, in its order:
+  1. Eyes: the lids are still those of the man of the mesh. Take the lids of the fit (GNM's own, laid on our eyeball), with her crease and the lifted outer corner.
+  2. Lashes: broken specks at this size. Fewer and thicker ones that curve, in clumps, with a dark line at the lid.
+  3. Hair: ringlets two to three times larger and softer, dense at the hairline, no rings on the forehead, warmer; dark roots.
+  4. Brows: grown on the shape of the brow in the picture, single hairs, higher at the inner end; the painted ones out of the skin.
+  5. Lips: the upper one fuller (a quarter), the bow, creases and a wet highlight; the grey film comes from the shine in the picture.
+  6. Skin more golden, freckles stronger; light with darker sides of the jaw; a small, crisp light in the eyes.
+  7. Collar and ear cuff (the collar can grow from the rings of the shirt).
 - Waiting for: pictures of Nia in flat light from all sides (the prompt is written; the chat of the studio has to be open in the shared tab), and a tab on files.threepipe.org for a GPU.
