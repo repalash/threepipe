@@ -1,5 +1,5 @@
 """delight.py <out.jpg>: from skinuv-tmp.npz to a skin picture: without the light, whole, with even tone where no picture sees the skin"""
-import sys, numpy as np, cv2
+import os, sys, numpy as np, cv2
 from PIL import Image
 srgb = lambda c: np.where(c <= .0031308, c * 12.92, 1.055 * np.maximum(c, 0) ** (1 / 2.4) - .055)
 z = np.load('skinuv-tmp.npz'); col, w, n, mask = z['col'].astype(np.float64), z['w'].astype(np.float64), z['nn'].astype(np.float64), z['mask']; N = len(w)
@@ -12,6 +12,8 @@ face, lips, brows, ears = paint('hockey_mask', 'nose_region', 'forehead_region',
 Y = col @ [.2126, .7152, .0722]; sat = (col.max(2) - col.min(2)) / (col.max(2) + 1e-4)
 tone = np.median(col[(face > 0) & (w > .5) & (lips == 0) & (brows == 0)], 0); print('tone', tone.round(3))
 hair = (sat < .45 * np.median(sat[(face > 0) & (w > .5)])) & (Y > 1.1 * tone @ [.2126, .7152, .0722]); hair = cv2.dilate(cv2.morphologyEx(hair.astype(np.uint8), cv2.MORPH_OPEN, np.ones((5, 5))), np.ones((25, 25)))
+middle = cv2.erode(cv2.morphologyEx((face > 0).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((151, 151))), np.ones((130, 130))); hair = hair * (1 - middle) # there it is shine
+brows = cv2.dilate(brows * (cv2.GaussianBlur(Y, (0, 0), 3) < .45 * tone @ [.2126, .7152, .0722]).astype(np.float32), np.ones((9, 9))) # only the hair itself
 region = cv2.dilate(np.maximum(face, 0), np.ones((61, 61))) * (1 - cv2.dilate(ears, np.ones((9, 9)))) # the face and a bit around it
 use = w * (region > 0) * (hair == 0); use = cv2.erode(use, np.ones((7, 7)))
 fit = (use > .25) & (lips == 0) & (brows == 0)
@@ -19,11 +21,19 @@ def soft(x, m, s): return cv2.GaussianBlur(x * (m[..., None] if x.ndim == 3 else
 m = (use > .02).astype(np.float64); logc = np.log(np.maximum(col, 1e-4)); plain = m * (1 - lips) * (1 - brows)
 # the light on a face is soft: large changes of brightness are its light, not its skin. Changes of colour are skin, more of them stay
 low = soft(logc, plain, 60); mean = np.median(logc[fit], 0); d = low - mean; grey = d.mean(2, keepdims=True); keep = cv2.GaussianBlur(np.maximum(lips, brows).astype(np.float64), (0, 0), 5)[..., None]
-flat = logc - .8 * grey - .7 * (d - grey)
+flat = logc - .8 * grey - .85 * (d - grey)
+# and what is as large as a cheek or the hollow of an eye
+small = soft(flat, plain, 24); e = small - np.median(small[fit], 0); flat = flat - .85 * e * (1 - keep)
 # shine, and the dark of small folds: not much more than what is around
 near = soft(flat, plain, 9); e = (flat - near).mean(2, keepdims=True); flat = flat - (np.maximum(e - .06, 0) * .75 + np.minimum(e + .2, 0) * .4) * (1 - keep)
+# the shine of lips
+lip = np.maximum(lips, 0).astype(np.float64); red = soft(flat, lip * m, 40); shine = np.maximum((flat - red).mean(2, keepdims=True) - .12, 0); flat = flat - .8 * shine * cv2.GaussianBlur(lip, (0, 0), 3)[..., None]
 flat = np.exp(flat)
-# the rest: the same skin, with the fine grain of the face
-base = np.median(flat[fit], 0); rng = np.random.default_rng(2); grain = sum(a * cv2.resize(rng.normal(size=(N // s, N // s)), (N, N), interpolation=cv2.INTER_CUBIC) for s, a in ((2, .035), (8, .02), (64, .03), (256, .03))); rest = base * np.exp(grain)[..., None]
-ed = cv2.GaussianBlur(cv2.erode(m, np.ones((31, 31))), (0, 0), 16)[..., None]; out = np.exp(np.log(np.maximum(flat, 1e-4)) * ed + np.log(rest) * (1 - ed))
+# the rest: the tone goes on from the border, and ends in the usual one; with the fine grain of a face
+base = np.median(flat[fit], 0); lf = np.log(np.maximum(flat, 1e-4)); inner = cv2.erode(m, np.ones((21, 21))) * (1 - keep[..., 0]); num, den = .02 * np.log(base)[None, None], np.full(m.shape, .02)[..., None]
+for s_ in (12, 40, 110): num = num + soft(lf, inner, s_) * np.minimum(cv2.GaussianBlur(inner, (0, 0), s_), 1)[..., None] / s_ * 12; den = den + np.minimum(cv2.GaussianBlur(inner, (0, 0), s_), 1)[..., None] / s_ * 12
+rng = np.random.default_rng(2); grain = sum(a * cv2.resize(rng.normal(size=(N // s, N // s)), (N, N), interpolation=cv2.INTER_CUBIC) for s, a in ((2, .035), (8, .02), (64, .03), (256, .03))); rest = num / den + grain[..., None]
+# far in from the outer border, but close to the mouth, the eyes and the nostrils
+whole = cv2.morphologyEx(np.pad(m, 200), cv2.MORPH_CLOSE, np.ones((181, 181)))[200:-200, 200:-200]; ed = (cv2.GaussianBlur(cv2.erode(whole, np.ones((41, 41))), (0, 0), 14) * cv2.GaussianBlur(cv2.erode(m, np.ones((5, 5))), (0, 0), 2.5))[..., None]; out = np.exp(lf * ed + rest * (1 - ed))
+out = out * np.array([float(x) for x in os.environ.get('TIMES', '1,1,1').split(',')]) # how much lighter, so that it looks like the picture in our light
 Image.fromarray((srgb(out).clip(0, 1) * 255).astype(np.uint8)).save(sys.argv[1], quality=95); print('base sRGB', (srgb(base) * 255).round())

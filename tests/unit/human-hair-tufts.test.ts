@@ -31,6 +31,19 @@ const tuftOf = (strands: HairStrands) => {
 }
 
 describe('tufts of hair', () => {
+    it('gathers only neighbours, also around the origin', () => {
+        const hair = lawn(), {points: p} = hair
+        for (let i = 0; i < p.length; i += 3) {
+            p[i] -= 0.02
+            p[i + 2] -= 0.02
+        }
+        gatherTufts(hair, 0.8)
+        let most = 0
+        for (let i = 0; i < p.length; i += 12) most = Math.max(most, Math.hypot(p[i + 9] - p[i], p[i + 11] - p[i + 2]))
+        // cells on opposite sides had the same number once, and hair leaned across all of the lawn
+        expect(most).toBeLessThan(0.005)
+    })
+
     it('brings the tips together and leaves the roots', () => {
         const before = lawn(), after = lawn()
         gatherTufts(after, 0.8)

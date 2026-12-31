@@ -1,3 +1,4 @@
+import {cellHash} from '../utils/random'
 import {finish, type Steps} from '../utils/steps'
 import type {HairStrands} from './HairPlugin'
 
@@ -27,10 +28,7 @@ export function *hairTufts({points: p, counts, radius}: Pick<HairStrands, 'point
         let near = Infinity, next = Infinity, own = 0, cell = 0
         for (let k = 0; k < 8; k++) {
             const ix = cx + (k & 1), iy = cy + (k >> 1 & 1), iz = cz + (k >> 2)
-            let h = Math.imul(ix, 0x8da6b343) ^ Math.imul(iy, 0xd8163841) ^ Math.imul(iz, 0xcb1ab31f) ^ Math.imul(level, 0x9e3779b1)
-            h = Math.imul(h ^ h >>> 15, 0x2c1b3c6d)
-            h = Math.imul(h ^ h >>> 12, 0x297a2d39)
-            h ^= h >>> 15
+            const h = cellHash(ix, iy, iz, level)
             const d = Math.hypot(ix + 0.15 + 0.7 * (h & 255) / 255 - x, iy + 0.15 + 0.7 * (h >>> 8 & 255) / 255 - y, iz + 0.15 + 0.7 * (h >>> 16 & 255) / 255 - z)
             if (d < near) {
                 next = near

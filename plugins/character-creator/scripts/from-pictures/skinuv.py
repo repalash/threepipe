@@ -5,6 +5,7 @@ import cv2
 N = 2048; t0 = time.time()
 g = np.load('gnm_head.npz'); T = g['triangles']; UV = g['triangle_uvs'].astype(float); names = [str(x) for x in g['vertex_group_names']]; G = lambda n: g['vertex_groups'][names.index(n)] > .5
 skin = G('skin')[T].all(1); T, UV = T[skin], UV[skin]
+middle = np.zeros((N, N), np.uint8); [cv2.fillConvexPoly(middle, np.round(np.c_[UV[t, :, 0] * N, (1 - UV[t, :, 1]) * N]).astype(np.int32), 1) for t in np.flatnonzero(G('hockey_mask')[T].all(1))]; middle = cv2.erode(cv2.morphologyEx(middle, cv2.MORPH_CLOSE, np.ones((151, 151))), np.ones((110, 110))) > 0
 # each texel: its triangle and its place in it. The top of the picture is v = 1
 def raster(pts, size, values, depth=None):
     out = np.zeros((size[1], size[0], values.shape[2]), np.float32); mask = np.zeros((size[1], size[0]), bool); zb = np.full((size[1], size[0]), np.inf, np.float32)
@@ -34,7 +35,7 @@ for a in sys.argv[2:]:
     col = lin(cv2.remap(I, x, y, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT).clip(0, 1)); near = cv2.remap(np.where(np.isinf(zb), 9, zb).astype(np.float32), x, y, cv2.INTER_NEAREST, borderMode=cv2.BORDER_CONSTANT, borderValue=9)
     seen = mask & (z < near + .006) & (x > 2) & (y > 2) & (x < W - 3) & (y < H - 3); w = seen * np.clip((fa - .25) / .5, 0, 1) ** 1.5
     print(im, 'texels seen %.2f of the skin' % (seen.sum() / mask.sum()), '%.0f s' % (time.time() - t0)); all_ = mask
-    sat = (col.max(2) - col.min(2)) / (col.max(2) + 1e-4); y_ = col @ [.2126, .7152, .0722]; hair = cv2.dilate(((sat < .5) & (y_ > .12)).astype(np.uint8), np.ones((9, 9))) > 0; hair &= cv2.GaussianBlur(hair.astype(np.float32), (0, 0), 12) > .5; w = w * ~hair
+    sat = (col.max(2) - col.min(2)) / (col.max(2) + 1e-4); y_ = col @ [.2126, .7152, .0722]; hair = cv2.dilate(((sat < .5) & (y_ > .12)).astype(np.uint8), np.ones((9, 9))) > 0; hair &= cv2.GaussianBlur(hair.astype(np.float32), (0, 0), 12) > .5; w = w * ~(hair & ~middle)
     total += col * w[..., None]; weight += w
 np.savez('skinuv-tmp.npz', col=(total / np.maximum(weight, 1e-6)[..., None]).astype(np.float32), w=np.minimum(weight, 1).astype(np.float32), nn=nn.astype(np.float32), mask=all_)
 Image.fromarray((srgb(total / np.maximum(weight, 1e-6)[..., None]).clip(0, 1) * 255 * (weight > .02)[..., None]).astype(np.uint8)).save(sys.argv[1])

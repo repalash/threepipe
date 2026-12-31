@@ -2,6 +2,7 @@ import {type BufferGeometry, MathUtils, type Sphere, Vector2, Vector3} from 'thr
 import {gaussian, periodicNoise, seededRandom} from '../utils/random'
 import {finish, type Steps} from '../utils/steps'
 import type {HairStrands} from './HairPlugin'
+import {coilHairSteps, type HairCoils} from './hairCoils'
 import {gatherTuftsSteps} from './hairTufts'
 
 export interface GrowHairOptions {
@@ -43,6 +44,8 @@ export interface GrowHairOptions {
     curl?: number
     /** Waves along a strand */
     curls?: number
+    /** Curly hair: locks of strands that share one spring, in place of {@link curl}, where each has its own */
+    coils?: HairCoils
     /** Eumelanin (0.3 blond, 1.3 brown, 8 black) and pheomelanin (red, 0 to 2) */
     pigment?: [number, number]
     /** Share of white strands */
@@ -55,7 +58,7 @@ export function growHair(geometry: BufferGeometry, options: GrowHairOptions = {}
 
 /** {@link growHair} in small pieces */
 export function *growHairSteps(geometry: BufferGeometry, options: GrowHairOptions = {}): Steps<HairStrands> {
-    const {count = 50000, where, mask, length = 0.1, lengthVariation = 0.25, radius = 0.0002, points = 8, comb, gravity = 0.4, lieOn, steer, hug = 0, volume = 0, clump = 0, clumps = 1500, tufts = 0, curl = 0, curls = 3, edge = 1, pigment = [1.3, 0.1], grey = 0, seed = 1} = options
+    const {count = 50000, where, mask, length = 0.1, lengthVariation = 0.25, radius = 0.0002, points = 8, comb, gravity = 0.4, lieOn, steer, hug = 0, volume = 0, clump = 0, clumps = 1500, tufts = 0, curl = 0, curls = 3, coils, edge = 1, pigment = [1.3, 0.1], grey = 0, seed = 1} = options
     const random = seededRandom(seed), position = geometry.attributes.position, normal = geometry.attributes.normal, uv = geometry.attributes.uv, share = mask ? geometry.attributes[mask] : undefined, index = geometry.index
     if (mask && !share) throw new Error(`growHair: the geometry has no attribute ${mask}`)
     const vertices = position.count, triangles = (index ? index.count : vertices) / 3
@@ -268,6 +271,7 @@ export function *growHairSteps(geometry: BufferGeometry, options: GrowHairOption
         radius: Float32Array.from({length: strands}, (_, i) => radius * fine[i] * (0.8 + 0.4 * random())),
     }
     if (tufts > 0) yield *gatherTuftsSteps(grown, tufts)
+    if (coils) yield *coilHairSteps(grown, {seed, ...coils})
     return grown
 }
 

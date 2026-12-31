@@ -21,3 +21,15 @@ export function periodicNoise(random: () => number, nx: number, ny: number) {
     }
 }
 export const gaussian = (random: () => number) => Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random())
+
+/** A number of 32 bits for a cell of a grid. Each step mixes all bits: sums or xors of products are the same for cells across the middle */
+export function cellHash(x: number, y: number, z: number, seed = 0): number {
+    let h = seed | 0
+    for (const v of [x, y, z]) {
+        h = Math.imul(h ^ v, 0x9e3779b1)
+        h = Math.imul(h ^ h >>> 15, 0x2c1b3c6d)
+        h = Math.imul(h ^ h >>> 12, 0x297a2d39)
+        h ^= h >>> 15
+    }
+    return h
+}

@@ -40,3 +40,4 @@ All notable changes to this plugin will be documented in this file.
 - `HairPlugin`: a strand that stands for others, far away or while something moves, has the average colour of the hair. Grey hair was coarse white and dark dots
 - `SkinPlugin`: a `detailMap` that was loaded from a URL is there again after a glTF is saved and loaded
 - `SkinPlugin`: the light map is drawn again when the UVs or the index of a mesh change, and when `envMapRotation` changes
+- `growHair({coils})`: ringlets, where the strands of a lock share one spring. Tufts gather only neighbours: some hairs leaned to the other side of the head

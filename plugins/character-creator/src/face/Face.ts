@@ -17,8 +17,8 @@ import {
     type WebGLRenderTarget,
 } from 'threepipe'
 import {
-    createHairGeometrySteps, createIrisMapsSteps, createScleraMapSteps, eyeCorner, eyeLids, EyePlugin, growHairSteps, HairPlugin, type HairSettings, type HairStrands,
-    IRIS_COLORS, type IrisMaps, type IrisOptions, Pace, type ScleraOptions, seededRandom, SkinPlugin, type Steps,
+    coilTurns, createHairGeometrySteps, createIrisMapsSteps, createScleraMapSteps, eyeCorner, eyeLids, EyePlugin, growHairSteps, type HairCoils, HairPlugin,
+    type HairSettings, type HairStrands, IRIS_COLORS, type IrisMaps, type IrisOptions, Pace, type ScleraOptions, seededRandom, SkinPlugin, type Steps,
 } from '@threepipe/plugin-human'
 import {type CharacterExpression, type CharacterInfo, CharacterRig} from '@threepipe/plugin-character'
 import {type FaceIdentity, FaceModel, smoothNormals} from './FaceModel'
@@ -76,6 +76,8 @@ export interface FaceRecipe extends FaceIdentity {
         crown?: number
         /** 0: straight, 1: coils */
         curls?: number
+        /** Ringlets in place of {@link curls}: how wide they are, mm. 3 to 6 for coily hair, up to 20 for curly hair. Hair keeps its length, so it looks shorter */
+        coils?: number
         color?: HairColor
         /** Share of white hair */
         grey?: number
@@ -683,19 +685,19 @@ export class Face {
     }
 
     private *_growHair({hair: h = {}, seed = 0}: FaceRecipe): Steps<Mesh2 | undefined> {
-        const {amount = 1, length = 12, sides = length, curls = 0.1, color, grey = 0, comb = 'none', volume = 0.5, shine = 1, line = 0, temples = 0, crown = 0} = h
+        const {amount = 1, length = 12, sides = length, curls = 0.1, color, grey = 0, comb = 'none', volume = 0.5, shine = 1, line = 0, temples = 0, crown = 0, coils = 0} = h
         if (amount <= 0) return undefined
-        const long = length > 80, lies = length > 30, mm = 1e-3, way = new Vector3(), lay = MathUtils.clamp(length / 14, 0, 2.6), waves = long ? 3 + length / 40 : 1 + length / 13
+        const mm = 1e-3, springs: HairCoils | undefined = coils > 0 ? {radius: coils / 2 * mm} : undefined, long = length > 80 && !springs, lies = length > 30 && !springs, way = new Vector3(), lay = MathUtils.clamp(length / 14, 0, 2.6), waves = long ? 3 + length / 40 : 1 + length / 13
         // the way it is combed: from a parting to the sides, or all to one side
         const part = comb === 'left' ? 0.032 : comb === 'right' ? -0.032 : 0, down = new Vector3(0, -1, 0)
         return yield *this._strands(growHairSteps(this._rest as any, {
-            count: Math.round((long ? 480000 : MathUtils.lerp(460000, 340000, Math.min(1, length / 40))) * amount * this._strandShare), mask: 'scalp', where: line || temples || crown ? hairline(line, temples, crown) : undefined, seed: seed + 1,
+            count: Math.round((springs ? 170000 : long ? 480000 : MathUtils.lerp(460000, 340000, Math.min(1, length / 40))) * amount * this._strandShare), mask: 'scalp', where: line || temples || crown ? hairline(line, temples, crown) : undefined, seed: seed + 1,
             // shorter from the height of the brows down
             length: sides < length ? (p: Vector3) => mm * MathUtils.lerp(sides, length, MathUtils.smoothstep(p.y, 0.03, 0.085)) : length * mm,
-            lengthVariation: long ? 0.16 : 0.3, radius: (long ? 3.8e-5 : 4.2e-5) / this._strandShare ** 0.8, points: long ? 26 : lies ? 16 : Math.max(length > 25 ? 12 : 7, Math.ceil(6 * waves * Math.min(1, 2 * curls)) + 1), edge: 0.35,
-            gravity: long ? 4.5 : lies ? 0.5 : 0.15 * lay * (1 - curls), lieOn: long ? BODY : undefined, hug: lies && !long ? (3 + 16 * volume) * mm : 0, steer: long && comb !== 'forward' ? besideFace : undefined, volume: (2 + (long ? 16 : 11) * volume) * mm,
-            clump: MathUtils.clamp(length / 40, 0, 1) * (long ? 0.75 : 0.5) * (1 - 0.3 * curls), clumps: long ? 1500 : 3800, tufts: lies ? 0 : 0.7 * (1 - curls) * MathUtils.smoothstep(length, 3, 14),
-            curl: curls * (long ? 0.1 : 0.6), curls: waves, pigment: pigmentOf(color), grey,
+            coils: springs, lengthVariation: springs ? 0.12 : long ? 0.16 : 0.3, radius: (springs ? 5.5e-5 : long ? 3.8e-5 : 4.2e-5) / this._strandShare ** 0.8, points: springs ? Math.min(48, Math.ceil(9 * coilTurns(length * mm, springs)) + 4) : long ? 26 : lies ? 16 : Math.max(length > 25 ? 12 : 7, Math.ceil(6 * waves * Math.min(1, 2 * curls)) + 1), edge: 0.35,
+            gravity: springs ? 0.1 : long ? 4.5 : lies ? 0.5 : 0.15 * lay * (1 - curls), lieOn: long ? BODY : undefined, hug: lies && !long ? (3 + 16 * volume) * mm : 0, steer: long && comb !== 'forward' ? besideFace : undefined, volume: (2 + (long ? 16 : 11) * volume) * mm,
+            clump: springs ? 0 : MathUtils.clamp(length / 40, 0, 1) * (long ? 0.75 : 0.5) * (1 - 0.3 * curls), clumps: long ? 1500 : 3800, tufts: lies || springs ? 0 : 0.7 * (1 - curls) * MathUtils.smoothstep(length, 3, 14),
+            curl: springs ? 0 : curls * (long ? 0.1 : 0.6), curls: waves, pigment: pigmentOf(color), grey,
             comb: comb === 'none' && !lies ? undefined : (p, n) => {
                 if (lies && comb !== 'forward') {
                     if (comb === 'back') way.set(0.5 * Math.sign(p.x), 0.05, -1)
@@ -705,7 +707,7 @@ export class Face {
                 else way.set(comb === 'left' ? -1 : 1, 0, -0.25)
                 way.normalize()
                 // where the skin faces that way, down: else the hair would stand around one point there
-                return way.lerp(down, MathUtils.smoothstep(Math.abs(way.dot(n)), 0.35, 0.8)).multiplyScalar(long ? 1.5 : lay)
+                return way.lerp(down, MathUtils.smoothstep(Math.abs(way.dot(n)), 0.35, 0.8)).multiplyScalar(springs ? 0.4 : long ? 1.5 : lay)
             },
         }), {scatter: long ? 0.5 : 0.65, specular: (long ? 2 : 1.3) * shine, roughness: long ? 0.28 : 0.35, minWidth: 0.25, depth: long ? 1.1 : 0.9, tufts: long ? 0.7 : lies ? 0.6 : MathUtils.lerp(0.4, 1, MathUtils.smoothstep(length, 3, 14))})
     }
