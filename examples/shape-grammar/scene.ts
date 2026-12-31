@@ -53,6 +53,12 @@ export class Place {
         _viewer.addEventListener('preRender', () => this._refine(renderManager.frameCount))
         const cam = scene.mainCamera as any
         cam.fov = 29
+        // one looks at it from above the ground, not through it
+        const controls = cam.controls
+        controls.maxPolarAngle = Math.PI / 2 - 0.05
+        controls.minDistance = 2
+        controls.maxDistance = 450
+        controls.clampMin.y = 0.1
         cam.setDirty()
         scene.addObject(this._grass.mesh as any, {addToRoot: true})
         const ao = _viewer.getPlugin(SSAOPlugin)?.pass as any

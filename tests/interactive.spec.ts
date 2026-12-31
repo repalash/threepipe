@@ -3061,4 +3061,15 @@ test('shape-grammar', {tag: '@slow'}, async({page}) => {
     await expect(say).toHaveText('And up it goes.')
     expect(await page.evaluate(() => { const {made, now} = (window as any).__grammar; return [!!made.object, now.end > 0] })).toEqual([false, true])
     await page.waitForFunction(() => { const {made, now} = (window as any).__grammar; return made.object && now.end > 4 && now.t > 1 }, null, {timeout: 60_000})
+
+    // however far one drags the view, one stays above the ground
+    await page.mouse.move(640, 200)
+    for (const button of ['left', 'right'] as const) {
+        await page.mouse.down({button})
+        await page.mouse.move(640, 20, {steps: 6})
+        await page.mouse.move(640, 560, {steps: 6})
+        await page.mouse.move(640, 10, {steps: 6})
+        await page.mouse.up({button})
+        expect(await page.evaluate(() => (window as any).__grammar.viewer.scene.mainCamera.position.y), button).toBeGreaterThan(0)
+    }
 })
