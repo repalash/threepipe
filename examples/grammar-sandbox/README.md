@@ -1,7 +1,7 @@
 # Grammar sandbox: a flat land, four people, one agent loop
 
 Click one of the four and type. `agent.ts` runs a standard agent loop (`ToolLoopAgent` of the AI SDK): a list of actions comes out, all of them run at the same time, their results go back in,
-until there are no more. What answers is switched on the page: a table (prompt → response), or a real model, Qwen3-0.6B, in the browser (570 MB, WebGPU). All of it is on the page: the data (to be changed), the code that runs, the messages.
+until there are no more. What answers is switched on the page: a table (prompt → response), or a real model, Qwen3-0.6B, in the browser (570 MB, WebGPU). All of it is on the page: the data (to be changed), the code that runs, the messages, and for each round the exact text that goes into the model and comes out.
 
 - `agent.ts`: the actions (`move`, `lookup`) and the loop
 - `data.ts`: the two tables

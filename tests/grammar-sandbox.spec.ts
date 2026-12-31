@@ -30,7 +30,11 @@ test('grammar-sandbox: click one, type, and the agent loop looks up and moves', 
     await page.getByLabel('responses value').last().fill('[{"move": {"x": -8, "z": -4}}]')
     await input.fill('go to the middle')
     await page.keyboard.press('Enter')
-    await expect(page.locator('.p-log > div')).toHaveText(['yougo to the middle', 'actionlookup({"query":"middle"})', 'result{"middle":{"x":-8,"z":-4}}', 'actionmove({"x":-8,"z":-4})', 'resultarrived at x -8, z -4', 'endno more actions'], {timeout: 60_000})
+    await expect(page.locator('.p-log > *')).toHaveText([
+        'yougo to the middle', 'Round 1', 'text ingo to the middle', 'text out[{"lookup":{"query":"middle"}}]', 'actionlookup({"query":"middle"})', 'result{"middle":{"x":-8,"z":-4}}',
+        'Round 2', 'text in{"middle":{"x":-8,"z":-4}}', 'text out[{"move":{"x":-8,"z":-4}}]', 'actionmove({"x":-8,"z":-4})', 'resultarrived at x -8, z -4',
+        'Round 3', 'text inarrived at x -8, z -4', 'text out[]', 'endno more actions',
+    ], {timeout: 60_000})
     const last = await people(), of = (all: number[][]) => all.find(p => p[0] === id)!.slice(1)
     expect(Math.hypot(of(last.at)[0] + 8, of(last.at)[1] + 4)).toBeLessThan(2)
     // the switch to the real model: here is no graphics card for it, so it says so and goes back to the table

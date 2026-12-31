@@ -57,9 +57,14 @@ export class Panel {
     turned(to: 'table' | 'model') { for (const b of this._switch.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.to === to)) }
     /** what goes on, over the messages and in the empty line */
     tell(text: string, can: boolean) { this._state.textContent = text; this.input.placeholder = text; this.input.disabled = !can }
+    private _round = 0
+    private _out: HTMLElement | null = null
     show(e: any) {
-        const row = (who: string, text: string) => { this._log.append(make('div', 'p-' + who, make('b', '', who), make('span', '', text))); this._log.lastElementChild!.scrollIntoView({block: 'nearest'}) }
-        if (e.user) row('you', e.user)
+        const row = (who: string, text: string) => { const is = make('span', '', text); this._log.append(make('div', 'p-' + who.replace(' ', '-'), make('b', '', who), is)); end(); return is }, end = () => { const p = this._log.parentElement!; p.scrollTop = p.scrollHeight }
+        if (e.user) { this._round = 0; row('you', e.user) }
+        // each time the model is asked: all of the text it gets, and what it writes, as it writes it
+        if (e.in !== undefined) { this._log.append(make('h4', '', `Round ${++this._round}`)); row('text in', e.in); this._out = null }
+        if (e.out !== undefined) { this._out ??= row('text out', ''); this._out.textContent += e.out; end() }
         if (e.action) row('action', `${e.action.toolName}(${short(e.action.input)})`)
         if (e.result) row('result', short(e.result.output ?? String(e.result.error ?? '')))
         if (e.end) row('end', e.end)

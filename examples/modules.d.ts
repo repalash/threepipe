@@ -5,3 +5,4 @@ declare module 'ai';
 declare module 'fuse.js';
 declare module 'zod';
 declare module '@browser-ai/transformers-js';
+declare module '@huggingface/transformers';
