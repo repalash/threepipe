@@ -16,7 +16,9 @@
             "@threepipe/plugin-human": ["../../plugins/human/dist/index.d.ts"],
             "@threepipe/plugin-character": ["../../plugins/character/dist/index.d.ts"],
             "@threepipe/plugin-character-creator": ["../../plugins/character-creator/dist/index.d.ts"],
-            "@threepipe/webgi-plugins": ["../../plugins/webgi-plugins/dist/index.d.ts"]
+            "@threepipe/webgi-plugins": ["../../plugins/webgi-plugins/dist/index.d.ts"],
+            "@threepipe/plugin-cloud/feedback/*": ["./src/untyped.d.ts"],
+            "@threepipe/plugin-cloud/*": ["../../plugins/cloud/src/*"]
         }
     },
     "include": ["src/**/*.ts"]

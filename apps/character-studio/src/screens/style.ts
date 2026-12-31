@@ -3,6 +3,7 @@ import {IRIS_COLORS} from '@threepipe/plugin-human'
 import {type LookName, type Shot, SHOTS} from '../stage'
 import {type Control, h, ruler, segments, swatches, toggle} from '../ui/controls'
 import type {App, Screen} from '../main'
+import {trio} from './trio'
 
 const HAIR = {black: '#0e0c0b', darkBrown: '#2a1a12', brown: '#4d2f1d', lightBrown: '#8a623f', auburn: '#6e2a17', ginger: '#b4561f', blond: '#d3ab6d', platinum: '#e9dcc0'} satisfies Record<keyof typeof HAIR_COLORS, string>
 const iris = (o: {color: string, ring: string}) => `radial-gradient(circle, #050403 0 26%, ${o.ring} 30%, ${o.color} 52%, ${o.color} 74%, #15100d 88% 100%)`
@@ -71,11 +72,12 @@ function options(names: string[], get: () => string | undefined, set: (n: string
 let part = 'Hair'
 
 export function styleScreen(app: App): Screen {
-    const {studio} = app, title = h('h1'), body = h('.controls'), tabs = h('.parts', {role: 'tablist'})
+    const {studio} = app, title = h('h1'), compare = h('button.quiet', {type: 'button', onclick: () => document.body.append(trio(app, CUTS))}, 'Compare three'), body = h('.controls'), tabs = h('.parts', {role: 'tablist'})
     let controls: Control[] = []
     const draw = () => {
         const p = PARTS[part]
         title.textContent = part
+        compare.hidden = part !== 'Hair'
         tabs.replaceChildren(...Object.keys(PARTS).map(n => h('button', {type: 'button', role: 'tab', 'aria-selected': String(n === part), onclick: () => {
             part = n
             draw()
@@ -88,6 +90,6 @@ export function styleScreen(app: App): Screen {
     draw()
     return {
         refresh: () => controls.forEach(c => c.refresh()),
-        element: h('section.panel', {}, h('.step', {}, h('b', {}, '03'), ' / Style'), title, tabs, body, h('.foot', {}, h('button.primary', {type: 'button', onclick: () => app.save()}, 'Apply look'))),
+        element: h('section.panel', {}, h('.step', {}, h('b', {}, '03'), ' / Style'), h('.title-row', {}, title, compare), tabs, body, h('.foot', {}, h('button.primary', {type: 'button', onclick: () => app.save()}, 'Apply look'))),
     }
 }

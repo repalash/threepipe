@@ -23,7 +23,9 @@ a { color: inherit; text-decoration: none; }
 .ready #top, .ready #screen { opacity: 1; }
 .brand { display: flex; align-items: center; gap: 10px; }
 .brand em { color: var(--soft); font-style: normal; }
-.brand small { font-size: 10px; letter-spacing: .06em; color: var(--lime); border: 1px solid currentColor; border-radius: 99px; padding: 1px 7px; }
+.brand-row { display: flex; align-items: center; gap: 12px; }
+.beta { font-size: 10px; letter-spacing: .06em; color: var(--lime); border: 1px solid currentColor; border-radius: 99px; padding: 1px 7px; }
+.beta:hover { background: var(--lime); color: var(--on-lime); }
 .mark { display: flex; gap: 3px; transform: skewX(-24deg); margin-right: 6px; }
 .mark i { width: 3px; height: 14px; background: var(--text); }
 nav { display: flex; gap: clamp(14px, 2.6vw, 40px); }
@@ -144,7 +146,40 @@ h1 { font: 300 clamp(34px, 3.6vw, 54px)/1.05 var(--sans); letter-spacing: -.015e
 #loading.gone { opacity: 0; visibility: hidden; }
 #toast { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); background: #0a2229; border: 1px solid var(--line); border-radius: 99px; padding: 10px 20px; z-index: 8; }
 
+
+.account { min-height: 38px; padding: 0 14px; border-radius: 99px; color: var(--soft); white-space: nowrap; }
+.account:hover { color: var(--text); }
+.account.in { width: 38px; padding: 0; color: var(--text); border: 1.5px solid var(--lime); }
+.title-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.title-row .quiet { padding: 7px 14px; font-size: 12px; }
+.trio { position: fixed; inset: var(--head) 0 0; z-index: 4; background: var(--ink); display: flex; flex-direction: column; }
+.columns { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
+.option { position: relative; background: #0a2229 center 22%/cover; text-align: left; border: 2px solid transparent; }
+.option[aria-pressed=true] { border-color: var(--lime); }
+.option i { position: absolute; left: 18px; top: 14px; font: 400 18px var(--sans); }
+.option span { position: absolute; left: 0; right: 0; bottom: 0; padding: 50px 18px 16px; font: 300 22px var(--sans); background: linear-gradient(0deg, rgb(3 17 21 / .8), transparent); }
+.option.making { background: linear-gradient(100deg, #0a2229 40%, #12363f 50%, #0a2229 60%) 0/300% 100%; animation: wait 1.4s linear infinite; }
+@keyframes wait { from { background-position: 100% 0; } to { background-position: 0 0; } }
+.trio-foot { display: flex; align-items: center; gap: 14px; padding: 16px var(--edge); }
+.trio-foot strong { font: 300 28px var(--sans); margin-right: auto; }
+.sheet { width: min(880px, 92vw); max-height: 82vh; margin: auto; padding: 24px; border-radius: 20px; border: 1px solid var(--line); background: #071c22; color: inherit; }
+.sheet::backdrop { background: rgb(2 10 12 / .7); backdrop-filter: blur(6px); }
+.sheet header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+.sheet h2 { font: 300 30px var(--sans); }
+.sheet .round { font-size: 22px; }
+.sheet .hint { margin-top: 16px; }
+.character-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+.character-box { position: relative; }
+.character { position: relative; width: 100%; aspect-ratio: 1; border-radius: 14px; border: 1px solid var(--line); background: #0d2a32 center/cover; overflow: hidden; text-align: left; }
+.character span { position: absolute; inset: auto 0 0; padding: 30px 14px 12px; background: linear-gradient(0deg, rgb(2 12 15 / .85), transparent); }
+.character:hover, .character[aria-current] { border-color: var(--lime); }
+.character.new b { position: absolute; inset: 0; display: grid; place-items: center; font: 200 52px var(--sans); color: var(--lime); }
+.remove { position: absolute; right: 8px; top: 8px; width: 28px; height: 28px; border-radius: 50%; background: rgb(2 12 15 / .7); opacity: 0; }
+.character-box:hover .remove, .remove:focus-visible { opacity: 1; }
+
 @media (max-width: 760px) {
+    .columns { grid-template-columns: 1fr; }
+    .trio-foot strong { display: none; }
     :root { --head: 96px; }
     #top { grid-template-columns: 1fr auto; padding-top: 6px; }
     nav { grid-row: 2; grid-column: 1 / -1; justify-content: space-between; }

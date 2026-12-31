@@ -3,8 +3,11 @@ import '@fontsource/ibm-plex-mono/400.css'
 import '@fontsource/ibm-plex-mono/500.css'
 import './styles.css'
 import {type Actor, CAST} from './cast'
+import {arrive, auth, ChangedElsewhere, messageOf, openFeedback, providers, saveCharacter, type SavedAs, signIn, signOut} from './cloud'
 import {type Character, Desk, readCharacter} from './person'
+import {readDraft, writeDraft} from './store'
 import {makeStudio, type Studio} from './studio'
+import {charactersDialog} from './ui/characters'
 import {h, icon} from './ui/controls'
 import {castScreen} from './screens/cast'
 import {directScreen} from './screens/direct'
@@ -12,7 +15,7 @@ import {homeScreen} from './screens/home'
 import {sculptScreen} from './screens/sculpt'
 import {styleScreen} from './screens/style'
 
-const STORE = 'threepipe-character-studio', $ = (id: string) => document.getElementById(id)!
+const $ = (id: string) => document.getElementById(id)!
 
 /** What the screens work with */
 export interface App {
@@ -39,20 +42,13 @@ const toast = (text: string) => {
     hide = setTimeout(() => { t.hidden = true }, 3200)
 }
 
-function stored(): Character | undefined {
-    try {
-        const text = localStorage.getItem(STORE)
-        return text ? readCharacter(JSON.parse(text)) : undefined
-    } catch (e) {
-        console.warn('Character Studio: the saved character could not be read', e)
-        return undefined
-    }
-}
-
 async function start() {
     // a cast of one's own while this is being built: VITE_CAST is the URL of a list like CAST
     const own: Actor[] = import.meta.env.VITE_CAST ? await fetch(import.meta.env.VITE_CAST).then(async r => r.json()).catch(() => []) : [], cast = [...own, ...CAST]
-    const desk = new Desk(stored() ?? {format: 'threepipe-character', version: 1, revision: 1, name: cast[0].name, recipe: structuredClone(cast[0].recipe)})
+    const fresh = (): Character => ({format: 'threepipe-character', version: 1, revision: 1, name: cast[0].name, recipe: structuredClone(cast[0].recipe)}), draft = readDraft()
+    const desk = new Desk(draft?.character ?? fresh())
+    /** Where it is in the drive */
+    let saved: SavedAs | undefined = draft?.saved
     const loading = $('loading'), bar = loading.querySelector('i')!, text = loading.querySelector('b')!
     const studio = await makeStudio($('view') as HTMLCanvasElement, desk, (share, what) => {
         bar.style.setProperty('--there', String(share))
@@ -63,14 +59,32 @@ async function start() {
     const app: App = {
         desk, studio, cast, toast, pictures: {},
         go: to => { location.hash = to === 'home' ? '' : to },
-        save: () => {
-            const c = desk.save()
-            localStorage.setItem(STORE, JSON.stringify(c))
-            toast(`Saved. Version ${String(c.revision).padStart(2, '0')}`)
-        },
+        save: () => { save().catch(e => toast(messageOf(e))) },
     }
     // what is on the desk is never lost, saved as a version or not
-    desk.onChange(quick => { if (!quick) localStorage.setItem(STORE, JSON.stringify(desk.character)) })
+    const keep = () => writeDraft({character: desk.character, saved})
+    desk.onChange(quick => { if (!quick) keep() })
+    let saving: Promise<void> = Promise.resolve()
+    const save = async() => saving = saving.catch(() => { /* it was told */ }).then(async() => {
+        const c = desk.save(), version = `Version ${String(c.revision).padStart(2, '0')}`
+        if (!auth.signedIn) return toast(keep() ? `Saved on this device. ${version}` : 'Sign in to keep your characters. This preview forgets them')
+        toast('Saving')
+        try {
+            const still = await studio.still(4, 2), size = 480, k = document.createElement('canvas'), side = Math.min(still.width, still.height)
+            k.width = k.height = size
+            k.getContext('2d')!.drawImage(still, Math.min(still.width - side, Math.max(0, still.width * (innerWidth > 760 ? 0.66 : 0.5) - side / 2)), (still.height - side) / 2, side, side, 0, 0, size, size)
+            still.close()
+            saved = await saveCharacter(c, await new Promise<Blob | null>(done => k.toBlob(done, 'image/jpeg', 0.85)), saved)
+            keep()
+            toast(`Saved to your drive. ${version}`)
+        } catch (e) {
+            if (!(e instanceof ChangedElsewhere)) throw e
+            // never over what someone else saved: this one becomes a character of its own
+            saved = await saveCharacter({...c, name: c.name + ' (copy)'}, null, undefined)
+            desk.rename(c.name + ' (copy)')
+            toast(e.message + ' Yours was saved as a copy')
+        }
+    })
 
     const tabs = STAGES.map(s => h('a', {href: '#' + s}, s[0].toUpperCase() + s.slice(1)))
     const undo = h('button.round', {type: 'button', title: 'Undo', 'aria-label': 'Undo', onclick: () => desk.undo()}, icon('undo') as any), redo = h('button.round', {type: 'button', title: 'Redo', 'aria-label': 'Redo', onclick: () => desk.redo()}, icon('redo') as any)
@@ -95,6 +109,7 @@ async function start() {
             const pick = h('input', {type: 'file', accept: '.json'})
             pick.onchange = async() => {
                 try {
+                    saved = undefined
                     desk.open(readCharacter(JSON.parse(await pick.files![0].text())))
                 } catch (e) { toast((e as Error).message) }
             }
@@ -104,13 +119,43 @@ async function start() {
         e.stopPropagation()
         menu.hidden = !menu.hidden
     }}, 'Export', icon('out') as any)
-    document.addEventListener('click', e => { if (!menu.contains(e.target as Node)) menu.hidden = true })
-    $('top').append(h('a.brand', {href: '#', title: 'All of this character'}, h('i.mark', {}, h('i'), h('i'), h('i')), h('span', {}, 'threepipe'), h('em', {}, '/'), h('span', {}, 'Character Studio'), h('small', {}, 'Beta')), h('nav', {'aria-label': 'Stages'}, ...tabs), h('.tools', {}, undo, redo, share, menu))
+    // the account: signing in, one's characters, signing out
+    const person = h('.menu', {hidden: true, role: 'menu'}), account = h('button.account', {type: 'button', 'aria-haspopup': 'menu', onclick: async(e: Event) => {
+            e.stopPropagation()
+            menu.hidden = true
+            const item = (label: string, run: () => unknown, small = '') => h('button', {type: 'button', role: 'menuitem', onclick: () => {
+                person.hidden = true
+                run()
+            }}, label, small && h('small', {}, small))
+            person.replaceChildren(...auth.signedIn ? [item('My characters', () => charactersDialog({fresh, now: () => saved, open: (c, at) => {
+                saved = at
+                desk.open(c)
+            }}), 'Drive'), item('Sign out', async() => {
+                await signOut()
+                who()
+            }, auth.email)] : (await providers()).map(p => item(`Sign in with ${p === 'google' ? 'Google' : 'GitHub'}`, async() => {
+                if (await signIn(p) === 'signed-in') toast(`Signed in as ${auth.email}`)
+                who()
+            })))
+            person.hidden = !person.hidden
+        }}), who = () => {
+            account.textContent = auth.signedIn ? (auth.email ?? '?')[0].toUpperCase() : 'Sign in'
+            account.classList.toggle('in', auth.signedIn)
+            account.title = auth.signedIn ? auth.email ?? '' : 'Keep your characters in your threepipe drive'
+        }
+    auth.onChange = who
+    who()
+    document.addEventListener('click', e => {
+        if (!menu.contains(e.target as Node)) menu.hidden = true
+        if (!person.contains(e.target as Node)) person.hidden = true
+    })
+    $('top').append(h('.brand-row', {}, h('a.brand', {href: '#', title: 'All of this character'}, h('i.mark', {}, h('i'), h('i'), h('i')), h('span', {}, 'threepipe'), h('em', {}, '/'), h('span', {}, 'Character Studio')), h('button.beta', {type: 'button', title: 'This is a beta. Send feedback', onclick: () => { openFeedback(() => desk.character).catch(e => toast(messageOf(e))) }}, 'Beta')), h('nav', {'aria-label': 'Stages'}, ...tabs), h('.tools', {}, undo, redo, account, share, menu, person))
 
     const show = () => {
         const to = location.hash.slice(1) as ScreenName
         now?.leave?.()
         name = to in SCREENS ? to : 'home'
+        document.querySelector('.trio')?.remove()
         document.body.dataset.screen = name
         tabs.forEach((t, i) => STAGES[i] === name ? t.setAttribute('aria-current', 'page') : t.removeAttribute('aria-current'))
         now = SCREENS[name](app)
@@ -135,6 +180,7 @@ async function start() {
     show()
     refresh()
     loading.classList.add('gone')
+    arrive().then(who).catch(e => console.warn('Character Studio: not signed in', e))
     document.body.classList.add('ready')
     ;(window as any).characterStudio = app
 }

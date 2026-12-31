@@ -156,6 +156,20 @@ export function makeStage(canvas: HTMLCanvasElement) {
                 if (Math.abs(d - lens.focus) > 1e-3 && d > 0.05) lens.focus = d
             })
         },
+        /** The picture after it was drawn some times, which makes it clean */
+        async still(frames = 14, seconds = 10): Promise<ImageBitmap> {
+            await new Promise<void>(done => {
+                let n = 0
+                const count = () => {
+                        if (++n < frames && performance.now() < end) return viewer.setDirty()
+                        viewer.removeEventListener('postRender', count)
+                        done()
+                    }, end = performance.now() + 1000 * seconds
+                viewer.addEventListener('postRender', count)
+                viewer.setDirty()
+            })
+            return createImageBitmap((await viewer.getScreenshotBlob({mimeType: 'image/jpeg', quality: 92}))!)
+        },
         /** The picture as it is on the screen, once it is still */
         async picture(type: 'image/jpeg' | 'image/png' = 'image/jpeg', quality = 0.92) { return viewer.getScreenshotBlob({mimeType: type, quality: type === 'image/png' ? 1 : quality * 100}) },
     }

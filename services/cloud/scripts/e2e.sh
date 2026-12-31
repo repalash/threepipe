@@ -489,6 +489,9 @@ echo "$S1" | grep -q "Light Studio" && grep -qi "content-security-policy: frame-
 [ "$(code -H "$SH" "$A/api/v1/health")" = "404" ] && [ "$(code -H "$SH" -H "$CK" "$A/api/v1/me")" = "404" ] && [ "$(code -H "$SH" "$A/drive")" = "404" ] && [ "$(code -H "$SH" "$A/../manifest.json" --path-as-is)" = "404" ] \
   && [ "$(code -X POST -H "$SH" "$A/api/v1/sign-out")" = "405" ] && [ "$(code "$A/catalog/lib/studio/index.html")" = "404" ] && [ "$(code "$A/signed-in.html")" = "404" ] \
   && ok "studio: no API on its host, and not its pages on the cloud's" || bad "studio host, others"
+# Character Studio, the same at CHARACTER_HOST
+CS="Host: character.localhost:8787"; curl -s -H "$CS" "$A/" | grep -q "Character Studio" && [ "$(code -H "$CS" "$A/signed-in.html")" = "200" ] && [ "$(code -H "$CS" "$A/api/v1/health")" = "404" ] \
+  && ok "character studio: its page on its host, and no API" || bad "character studio host"
 HA="Authorization: Bearer $AK"
 [ "$(code -X PUT -H "$HA" --data-binary @$TMP/a.txt "$A/api/v1/drive/files?name=save.txt")" = "201" ] && ok "app key saves in its folder" || bad "app key write"
 [ "$(code -X PUT -H "$HA" --data-binary @$TMP/a.txt "$A/api/v1/drive/files?name=x.txt&folder=")" = "403" ] && [ "$(code -H "$HA" "$A/api/v1/drive/items/$NL")" = "403" ] && ok "app key: the rest of the drive -> 403" || bad "app key outside folder"

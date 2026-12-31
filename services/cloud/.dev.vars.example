@@ -22,6 +22,7 @@ DEV_LOGIN=true
 FILES_HOST=
 # the studio on this machine: http://studio.localhost:8787 (*.localhost is always this machine)
 STUDIO_HOST=studio.localhost
+CHARACTER_HOST=character.localhost
 # reads Analytics Engine for the catalog's nightly counts (src/catalogEvents.ts): an account API token with Account Analytics, Read.
 # Empty: nothing is added up
 ANALYTICS_TOKEN=e2e-analytics

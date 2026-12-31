@@ -137,6 +137,8 @@ export class FaceSkin {
                 t.needsUpdate = true
                 return t
             }))
+            // one that did not load is asked for again the next time
+            map.catch(() => { if (this._maps.get(key) === map) this._maps.delete(key) })
         }
         return map
     }
