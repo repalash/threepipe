@@ -12,6 +12,8 @@ export abstract class AAssetManagerProcessStatePlugin<TE extends AViewerPluginEv
 
     private _onEnabledChange() {
         if (!this.enabled) this._mainDiv.style.display = 'none'
+        // what it does only while it is enabled ends, or goes on with what is loading now
+        if (this._viewer) this._updateMainDiv(this._viewer.assetManager.processState)
     }
 
     protected constructor(suffix: string, public readonly container?: HTMLElement) {

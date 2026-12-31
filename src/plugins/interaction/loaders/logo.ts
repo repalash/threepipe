@@ -59,10 +59,13 @@ export const logoBands: [path: string, color: number, light: number][] = [
     ['M858 398C840 513 1126 521 1189 378C1199 403 1205 428 1205 451C1205 508 1153 551 1084 551L996 548C696 532 811 343 902 260Q922 255 941 275Q926 271 919 282C900 303 869 362 860 391Z', 2, 1],
 ]
 
-/** The logo in 2D, as an svg. It fills around its hole with the `--loading-progress` of the loading screen (see logo.css). */
-export function logoSvg(colors: string[]) {
+/**
+ * The logo in 2D, as an svg. It fills around its hole with the `--loading-progress` of the loading screen (see logo.css).
+ * `instance`: another number for each one on a page, as the svg refers to a part of itself by its id
+ */
+export function logoSvg(colors: string[], instance = 0) {
     const fill = (i: number, light: number) => `fill="color-mix(in srgb-linear, ${escapeHtml(colors[i % colors.length])} ${light * 100}%, #000)"`
-    const id = 'loadingScreenLogoBack'
+    const id = 'loadingScreenLogoBack' + instance
     const logo = `<path d="${logoOutline}" ${fill(1, 0.5)}></path><clipPath id="${id}"><path d="${logoBack}"></path></clipPath><path d="${logoOutline}" clip-path="url(#${id})" ${fill(2, 0.5)}></path>` +
         logoBands.map(([d, i, light]) => `<path d="${d}" ${fill(i, light)}></path>`).join('')
     const svg = (name: string, content: string) => `<svg class="${name}" viewBox="${logoBox.join(' ')} ${logoBox[2]}">${content}</svg>`

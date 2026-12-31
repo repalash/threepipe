@@ -6,6 +6,7 @@
     display: block;
     height: 80px;
     max-width: 90vw;
+    max-width: 90cqw;
     overflow: visible;
     font: 44px "Snell Roundhand", "Segoe Script", "Brush Script MT", "Dancing Script", cursive;
     text-anchor: middle;

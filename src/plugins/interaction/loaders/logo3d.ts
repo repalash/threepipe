@@ -13,6 +13,7 @@ import {
     MeshPhysicalMaterial,
     MeshPhysicalMaterialParameters,
     NeutralToneMapping,
+    PCFShadowMap,
     PerspectiveCamera,
     PlaneGeometry,
     PMREMGenerator,
@@ -21,7 +22,6 @@ import {
     ShadowMaterial,
     SRGBColorSpace,
     Vector4,
-    VSMShadowMap,
     WebGLRenderer,
 } from 'three'
 import {logoBack, logoBands, logoBox, logoOutline, LogoPreset} from './logo'
@@ -41,7 +41,8 @@ function hook<T extends MeshPhysicalMaterial | MeshDepthMaterial>(material: T, h
             .replace('#include <map_fragment>', '#include <map_fragment>\n' + (h.fragment ?? ''))
             .replace('#include <emissivemap_fragment>', h.emissive ?? '')
             .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n' + (h.metal ?? ''))
-            .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n' + (h.foil ?? ''))
+            // a coat is a full mirror at its very edge: there it would be specks in the grey of the studio
+            .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoatF90 = .25;\n#endif\n' + (h.foil ?? ''))
     }
     material.customProgramCacheKey = () => key
     return material
@@ -154,7 +155,7 @@ function pipeGeometry(index: number, line: number[][]) {
     return g
 }
 
-function pipes(group: Group, colors: Color[], params: MeshPhysicalMaterialParameters) {
+function pipes(group: Group, colors: Color[], track: Color, params: MeshPhysicalMaterialParameters) {
     const line = middleLine(rings * 6)
     // a: how far the pipe goes, 0 to 1, and its thickness
     const vertex = 'float e = a.x < 1. ? clamp(min(a.x - mid.w, mid.w) / .03, 0., 1.) : 1.; vec3 transformed = mix(mid.xyz, position, sqrt(1. - (1. - e) * (1. - e)) * a.y);'
@@ -166,7 +167,7 @@ function pipes(group: Group, colors: Color[], params: MeshPhysicalMaterialParame
     }
     const geometries = [0, 1, 2].map(i => pipeGeometry(i, line))
     const parts = geometries.map((_, i) => add(i, colors[i], 1, {roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.06, ...params}))
-    const tracks = geometries.map((_, i) => add(i, '#9a9ea6', 0.88, {...params, metalness: 0, roughness: 0.75, clearcoat: params.clearcoat === 0 ? 0 : 0.1, iridescence: params.iridescence ? 0.01 : 0}))
+    const tracks = geometries.map((_, i) => add(i, track, 0.88, {...params, metalness: 0, roughness: 0.75, clearcoat: params.clearcoat === 0 ? 0 : 0.1, iridescence: params.iridescence ? 0.01 : 0}))
     group.children.forEach(m => m.rotation.z = 1.777 * turn / 360)
     return (progress: number) => {
         parts.forEach(p => p.a.x = progress)
@@ -214,7 +215,7 @@ function drawing(draw: (x: CanvasRenderingContext2D) => void, size = 1024) {
     return t
 }
 
-function sheets(group: Group, shape: NonNullable<LogoPreset['shape']>, colors: Color[], params: MeshPhysicalMaterialParameters) {
+function sheets(group: Group, shape: NonNullable<LogoPreset['shape']>, colors: Color[], track: Color, params: MeshPhysicalMaterialParameters) {
     const outline = new Path2D(logoOutline), back = new Path2D(logoBack), bands = logoBands.map(([d, i, light]) => ({path: new Path2D(d), i, light}))
     const isPaper = shape === 'paper', isBoard = shape === 'cardboard', isPin = shape === 'pin', layered = isPaper || isBoard
     const white = new Color('#fff'), gold = new Color('#ffb83c'), time = {value: 0}
@@ -256,7 +257,7 @@ function sheets(group: Group, shape: NonNullable<LogoPreset['shape']>, colors: C
         const spans = [turn, 5.57, 3.89, 5.09, 4.74], gap = isBoard ? 0.066 : 0.052
         // what lies there before: a grey sheet, or the board with the lines to cut
         const under = add(drawing(x => {
-            fill(x, outline, isBoard ? css(0, 1) : '#9a9ea6')
+            fill(x, outline, isBoard ? css(0, 1) : '#' + track.getHexString())
             if (!isBoard) return
             x.clip(outline, 'evenodd')
             x.strokeStyle = '#140800'
@@ -303,6 +304,12 @@ function sheets(group: Group, shape: NonNullable<LogoPreset['shape']>, colors: C
     }
 }
 
+/** What is not loaded yet: the text of the look over its background, as the svg has it. So it shows on any of them, and is not taken for a part of the logo */
+function trackColor({background, text}: LogoPreset) {
+    const [b, t] = [background, text].map(c => new Color(c).convertLinearToSRGB())
+    return b.lerp(t, 0.24).convertSRGBToLinear()
+}
+
 /** The logo in 3D, on its own transparent canvas in an element. It fills with `progress` (0 to 1), and settles when that is 1. */
 export class Logo3D {
     readonly canvas: HTMLCanvasElement
@@ -324,8 +331,16 @@ export class Logo3D {
         const renderer = this._renderer = new WebGLRenderer({antialias: true, alpha: true})
         renderer.toneMapping = NeutralToneMapping
         renderer.shadowMap.enabled = true
-        renderer.shadowMap.type = VSMShadowMap
+        // (not VSM: in three.js r168 its shadows have stripes on some graphics drivers, a NaN that newer versions avoid)
+        renderer.shadowMap.type = PCFShadowMap
         this.canvas = renderer.domElement
+        // the browser took its context (a page has only a few): the svg under it shows again
+        this.canvas.addEventListener('webglcontextlost', () => this.dispose())
+        // and when a graphics driver does not take one of the shaders
+        renderer.debug.onShaderError = (gl, program) => {
+            console.warn('No 3D logo, a shader failed', gl.getProgramInfoLog(program))
+            this.dispose()
+        }
         const scene = this._scene, camera = this._camera, shape = _look.shape
 
         // a photo studio for the reflections: lights above, at the sides and behind the camera, over a grey room
@@ -348,13 +363,12 @@ export class Logo3D {
         floor.position.y = -1.22
         floor.receiveShadow = true
         scene.add(floor, this._body)
-        ;([['#fff6ea', 2.6, shape ? -3 : 2, 6, shape ? 5 : 3.4, 512, 9], ['#eaf1ff', 0.6, 0, 8, 1.5, 128, 6]] as [string, number, number, number, number, number, number][]).forEach(([color, power, x, y, z, size, radius]) => {
+        ;([['#fff6ea', 2.6, shape ? -3 : 2, 6, shape ? 5 : 3.4, 512, 5], ['#eaf1ff', 0.6, 0, 8, 1.5, 128, 3]] as [string, number, number, number, number, number, number][]).forEach(([color, power, x, y, z, size, radius]) => {
             const lamp = new DirectionalLight(color, power), shadow = lamp.shadow
             lamp.position.set(x, y, z)
             lamp.castShadow = true
             shadow.mapSize.set(size, size)
             shadow.radius = radius
-            shadow.blurSamples = 25
             shadow.bias = -0.0008
             Object.assign(shadow.camera, {left: -4, right: 4, top: 4, bottom: -4, near: 1, far: 16})
             scene.add(lamp)
@@ -372,8 +386,8 @@ export class Logo3D {
     async start() {
         await new Promise(resolve => setTimeout(resolve))
         if (this._disposed) return
-        const {colors, shape, material = {}} = this._look, three = [0, 1, 2].map(i => new Color(colors[i % colors.length]))
-        this._update = !shape ? pipes(this._body, three, material) : sheets(this._body, shape, three, {
+        const {colors, shape, material = {}} = this._look, track = trackColor(this._look), three = [0, 1, 2].map(i => new Color(colors[i % colors.length]))
+        this._update = !shape ? pipes(this._body, three, track, material) : sheets(this._body, shape, three, track, {
             ...shape === 'sticker' ? {roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.12} : shape === 'pin' ? {roughness: 0.22, metalness: 1, bumpScale: 3, clearcoat: 0.6, clearcoatRoughness: 0.03} : {},
             ...material,
         })
@@ -391,7 +405,7 @@ export class Logo3D {
     private _draw = (now: number) => {
         this._frame = requestAnimationFrame(this._draw)
         const size = this.element.clientWidth
-        if (!size) return // the loading screen is minimized
+        if (!size) return // it is not on the screen
         if (this.canvas.clientWidth !== size) this._renderer.setSize(size, size)
         this.step(Math.min(0.05, (now - (this._last || now)) / 1000))
         this._last = now
@@ -416,7 +430,11 @@ export class Logo3D {
     }
 
     private _disposed = false
+    get disposed() {
+        return this._disposed
+    }
     dispose() {
+        if (this._disposed) return
         this._disposed = true
         cancelAnimationFrame(this._frame)
         this.canvas.remove()

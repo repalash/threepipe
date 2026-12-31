@@ -36,6 +36,10 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
 
     styles = styles
 
+    private static _instances = 0
+    /** @internal Another number for each loading screen on the page */
+    readonly instance = LoadingScreenPlugin._instances++
+
     /**
      * The loaders to choose from with {@link loader}. Add one with {@link addLoader}.
      */
@@ -65,7 +69,7 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
     }
 
     /**
-     * The name of the loader, one of {@link spinners}. (Files saved before 0.8.0 have the index 0, when there was one loader: they show the first one.)
+     * The name of the loader, one of {@link spinners}. (Files saved by 0.8 and before have the index 0, when there was one loader: they show the first one.)
      */
     @uiDropdown('Loader', undefined, (that: LoadingScreenPlugin) => ({children: () => that.spinners.map(s => ({label: s.name, value: s.name}))}))
     @onChange(LoadingScreenPlugin.prototype.refresh)
@@ -165,8 +169,8 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
     @uiToggle('Hide on scene object load')
     @serialize() hideOnSceneObjectLoad = false
     /**
-     * Minimize when scene has objects
-     * Note: also checks for scene.environment and doesnt minimize when environment is null or undefined
+     * Minimize when the scene has objects: what loads then shows in a small box in the corner, and the scene stays visible.
+     * During the first load it waits for `scene.environment` too, as a scene can be black without it.
      * @default true
      */
     @uiToggle('Minimize on scene object load')
@@ -262,12 +266,15 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
         this._mainDiv.prepend(this.loadingElement)
         this._mainDiv.prepend(this.logoElement)
         this._mainDiv.appendChild(this.filesElement)
+        for (const [k, v] of [['role', 'progressbar'], ['aria-valuemin', '0'], ['aria-valuemax', '100']]) this._mainDiv.setAttribute(k, v)
         if (options !== element) Object.assign(this, options)
     }
 
     private _isHidden = false
     // since it came on the screen there was nothing in the scene, or that was loaded since
     private _isFirstLoad = true
+    // a scene was there without the loading screen over it
+    private _wasSeen = false
 
     get visible() {
         return !this._isHidden
@@ -282,6 +289,7 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
             this._mainDiv.style.display = 'none'
             this._showMainDiv()
             this._stop()
+            this._wasSeen = !!this._viewer?.scene.modelRoot?.children.length
         }
     }
     async hideWithDelay() {
@@ -307,15 +315,28 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
         this._mainDiv.style.opacity = '1'
         this._mainDiv.classList.remove('hidingLoadingScreen')
     }
+    /** It is a small box in the corner, see {@link minimize} */
+    get isMinimized() {
+        return this._mainDiv.classList.contains('minimizedLoadingScreen')
+    }
     @uiButton('Minimize')
     minimize() {
-        this._mainDiv.classList.add('minimizedLoadingScreen')
+        this._setMinimized(true)
         if (!this.showFileNames) this.loadingElement.style.display = 'block'
     }
     @uiButton('Maximize')
     maximize() {
-        this._mainDiv.classList.remove('minimizedLoadingScreen')
+        this._setMinimized(false)
         this.loadingElement.style.display = ''
+    }
+
+    private _setMinimized(minimized: boolean) {
+        if (minimized === this.isMinimized) return
+        this._mainDiv.classList.toggle('minimizedLoadingScreen', minimized)
+        // a loader can be another one in the small box: the logo has no 3D there
+        if (!this._stopLoader) return
+        this._stop()
+        this._start()
     }
 
     private _temp = document.createElement('template')
@@ -373,7 +394,7 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
     /** The rows of the file list: one per file, or one per kind of file when there are more than {@link maxFileNames}. */
     protected _getFileRows(processState: Map<string, {state: string, progress?: number|undefined}>): FileRow[] {
         const batch = this._batch
-        const row = (path: string, v = {state: 'done', progress: 100} as Omit<FileRow, 'name'>) => ({...v, name: (path || '').split('/').pop() || ''})
+        const row = (path: string, v = {state: 'done', progress: 100} as Omit<FileRow, 'name'>) => ({...v, name: (path || '').replace(/[?#].*$/, '').split('/').pop() || ''})
         if (!batch.grouped) return [...processState].map(([path, v]) => row(path, v))
 
         const groups = new Map<string, {kind: string, files: FileRow[]}>()
@@ -433,6 +454,8 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
             this.loadingElement.innerHTML = this._loaderHTML = html
         }
         this._mainDiv.style.setProperty('--loading-progress', this._progress.toFixed(4))
+        this._mainDiv.setAttribute('aria-valuenow', Math.floor(this._progress * 100).toString())
+        this._mainDiv.setAttribute('aria-label', text)
         loader.update?.(this.loadingElement, this._progress)
         this._start()
     }
@@ -441,9 +464,13 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
         if (!this._viewer) return
         if (!this._contentDiv) return
         if (!this.enabled) {
+            // (also during a load. It shows again when it is enabled before that ends)
             this._mainDiv.style.display = 'none'
+            this._isHidden = true
+            this._stop()
             return
         }
+        this._mainDiv.classList.toggle('loadingScreenDone', !processState.size)
         this._updateBatch(processState)
         this._look = undefined
         if (this.showFileNames) {
@@ -451,7 +478,8 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
             // The name on the left and the status on the right. A long name is truncated with an ellipsis, the status stays visible (see the css)
             this._getFileRows(processState).forEach(v => {
                 // the state is last: it stays at the right edge when the progress shows
-                const status = (this.showProgress && v.progress ? `<span class="loadingScreenFileProgress">${v.progress.toFixed(0)}%</span>` : '') +
+                // (100% of the download: what comes after it has no number)
+                const status = (this.showProgress && v.progress && !(v.state === 'processing' && v.progress >= 100) ? `<span class="loadingScreenFileProgress">${v.progress.toFixed(0)}%</span>` : '') +
                     (this.showProcessStates ? `<span class="loadingScreenProcessState">${escapeHtml(v.state)}</span>` : '')
                 text += `<div class="loadingScreenFileEntry"><span class="loadingScreenFileName">${escapeHtml(v.name)}</span>` +
                     (status ? `<span class="loadingScreenFileStatus">${status}</span>` : '') + '</div>'
@@ -475,7 +503,7 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
         // ;(this._mainDiv.style as any).backdropFilter = `blur(${this.backgroundBlur}px)`
         this._mainDiv.style.color = this._isOwnLogo ? this.look.text : this.textColor
         // the logo is the loader, or an image over it
-        this._setHTML(this.logoElement, this._loader?.name === 'Logo' ? '' : this._isOwnLogo ? logoSvg(this.look.colors) : this.logoImage ? `<img class="loadingScreenLogoImage" src=${JSON.stringify(this.logoImage)}/>` : '')
+        this._setHTML(this.logoElement, this._loader?.name === 'Logo' ? '' : this._isOwnLogo ? logoSvg(this.look.colors, this.instance) : this.logoImage ? `<img class="loadingScreenLogoImage" src=${JSON.stringify(this.logoImage)}/>` : '')
         if (updateVisibility) {
             this._updateVisibility(processState, errors.length)
         }
@@ -489,7 +517,8 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
             return true
         } else if (processState.size > 0 && this.showOnFilesLoading && this._isHidden) {
             const sceneObjects = this._viewer.scene.modelRoot.children
-            if (sceneObjects.length > 0 && this.minimizeOnSceneObjectLoad && this._viewer.scene.environment) this.minimize()
+            // (a scene without an environment is still being made, until it was seen once)
+            if (sceneObjects.length > 0 && this.minimizeOnSceneObjectLoad && (this._viewer.scene.environment || this._wasSeen)) this.minimize()
             else this.maximize()
             this.show()
             return true
@@ -523,7 +552,7 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
                 if (this.hideOnSceneObjectLoad)
                     this.hideWithDelay()
                 else if (this.minimizeOnSceneObjectLoad && this._viewer.scene.environment)
-                    timeout(this.hideDelay + 300).then(() => this._isHidden || this.minimize()) // when all is loaded it fades out as it is
+                    timeout(this.hideDelay + 300).then(() => this._isHidden || this._isPreviewing || this.minimize()) // when all is loaded it fades out as it is
             }
         } else if (this.minimizeOnSceneObjectLoad)
             this.maximize()

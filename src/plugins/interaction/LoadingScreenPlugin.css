@@ -31,6 +31,12 @@
   backdrop-filter: blur(var(--b-blur));
   pointer-events: none;
 }
+/* It is as large as its viewer, never larger, and what is on it is sized by that and not by the page: a viewer can be a small card */
+#assetManagerLoadingScreen:not(.minimizedLoadingScreen) {
+  container-type: size;
+  width: 100%;
+  height: 100%;
+}
 /* the logo and the text go first, so they are not seen over the scene */
 .hidingLoadingScreen > * {
   opacity: 0;
@@ -53,16 +59,23 @@
 #assetManagerLoadingScreen.minimizedLoadingScreen {
   top: unset;
   left: unset;
-  bottom: 2rem;
-  right: 2rem;
+  bottom: min(2rem, 4%);
+  right: min(2rem, 4%);
   min-width: 0;
   min-height: 0;
-  max-width: 80vw;
-  max-height: 80vh;
+  box-sizing: border-box;
+  max-width: 92%;
+  max-height: 80%;
   width: max-content;
   height: max-content;
-  padding: 1.5rem;
+  padding: 1rem 1.25rem;
   border-radius: 0.5rem;
+  flex-direction: row;
+}
+/* everything is loaded: it goes at once, and does not wait as an empty box */
+#assetManagerLoadingScreen.minimizedLoadingScreen.loadingScreenDone {
+  opacity: 0 !important;
+  transition: opacity 0.2s;
 }
 /* The height is fixed and the rows go over it, so the logo, the loader and the text stay in place for any number of rows.
    The width is fixed too: names start at its left edge and the status ends at its right one, so the list is as wide on
@@ -133,10 +146,36 @@
 .minimizedLoadingScreen .loadingScreenFilesElement {
   height: auto;
   padding: 0;
+  flex-shrink: 1;
+  min-width: 0;
 }
-.minimizedLoadingScreen .loadingScreenLogoElement:not(:empty) {
+.minimizedLoadingScreen .loadingScreenLogoElement {
   display: none;
 }
 .minimizedLoadingScreen #assetManagerLoadingScreenContent {
   display: none;
+}
+@container (max-height: 19rem) {
+  #assetManagerLoadingScreen:not(.minimizedLoadingScreen) .loadingScreenFilesElement {
+    display: none;
+  }
+}
+@container (max-height: 14rem) {
+  #assetManagerLoadingScreen:not(.minimizedLoadingScreen) .loadingScreenLogoElement:not(:empty) {
+    min-height: 0;
+    margin: 0;
+  }
+  .loadingScreenLogoElement svg {
+    height: 3rem;
+  }
+  .loadingScreenLogoElement img {
+    min-height: 0;
+    max-height: 3rem;
+  }
+}
+@container (max-height: 9rem) {
+  #assetManagerLoadingScreen:not(.minimizedLoadingScreen) #assetManagerLoadingScreenContent,
+  #assetManagerLoadingScreen:not(.minimizedLoadingScreen) .loadingScreenLogoElement {
+    display: none;
+  }
 }

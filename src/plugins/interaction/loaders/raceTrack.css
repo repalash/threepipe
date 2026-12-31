@@ -2,6 +2,7 @@
     display: block;
     width: 260px;
     max-width: 80vw;
+    max-width: min(80cqw, 45cqh);
     overflow: visible;
 }
 .loadingScreenTrack path {

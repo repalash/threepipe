@@ -2,6 +2,8 @@
 .loadingScreenLogo {
   position: relative;
   width: min(13rem, 34vh);
+  /* of the viewer, where the browser has these units */
+  width: min(13rem, max(34cqh, 5rem), 60cqw);
   aspect-ratio: 1;
 }
 .loadingScreenLogo svg {
@@ -25,6 +27,14 @@
 }
 .loadingScreenLogo:has(canvas) svg {
   opacity: 0;
+}
+/* In the small loading screen it is a small svg next to the files */
+.minimizedLoadingScreen .loadingScreenLoadingElement:has(.loadingScreenLogo) {
+  display: block;
+  flex-shrink: 0;
+}
+.minimizedLoadingScreen .loadingScreenLogo {
+  width: 2.25rem;
 }
 @keyframes loadingScreenLogoIn {
   from {

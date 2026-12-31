@@ -2,6 +2,7 @@
     display: block;
     position: relative;
     width: 240px;
+    max-width: 80cqw;
     height: 6px;
     border-radius: 3px;
     overflow: hidden;
