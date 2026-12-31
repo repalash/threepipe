@@ -144,6 +144,10 @@ import {IObject3D, RuntimeGeneratorPlugin, ThreeViewer} from 'threepipe'
 const viewer = new ThreeViewer({canvas})
 const generators = viewer.addPluginSync(RuntimeGeneratorPlugin)
 
+// the grammars of threepipe, built. A module is code: it runs only from a folder you trust
+const GENERATORS = 'https://files.threepipe.org/a/13118468d08daa3a/'
+generators.trustedUrls.push(GENERATORS)
+
 const rocket = await viewer.load<IObject3D>(GENERATORS + 'model-grammar-rocket.js', {
     fileExtension: 'tpgen', seed: 2, params: {Boosters: 4, Height: 18},
 })
@@ -158,8 +162,9 @@ const stool = await viewer.load<IObject3D>(GENERATORS + 'model-grammar.js', {
 })
 ```
 
-`GENERATORS` is the folder of a build: `generators/dist/` after `npm run build:generators` in the threepipe repository. Code
-runs only from folders the plugin trusts: threepipe's own, and those you add to `generators.trustedUrls`.
+`GENERATORS` is the folder of one build and never changes, so what you make with it stays as it is. To host it yourself, take
+`generators/dist/` after `npm run build:generators` in the threepipe repository. At first the plugin trusts only the address of
+your own page.
 
 ## When it does not do what you mean
 
