@@ -51,6 +51,8 @@ function segment({times, step}: Pick<Part, 'times' | 'step'>, t: number): [numbe
 export class CharacterRig {
     private _targets: Target[] = []
     private _strength: number[] = []
+    /** The expressions that {@link _strength} is of */
+    private _names: string[] = []
     private _eyes: Turned[] = []
     private _head?: Turned
     /** Where the eyes and the head are turned to now, in radians: yaw, pitch */
@@ -111,7 +113,10 @@ export class CharacterRig {
             for (let i = at; i < values.length; i += stride) for (let k = 0; k < (t.path === 'morph' ? 1 : t.base.length); k++) if (values[i + k] !== values[at + k]) return true
             return false
         }))
-        this._strength = this.expressions.map((_, i) => this._strength[i] ?? 0)
+        // by their names: the list can have another order now
+        const before = this._names
+        this._names = this.expressions
+        this._strength = this._names.map(n => this._strength[before.indexOf(n)] ?? 0)
         const turned = (name?: string) => {
             const node = name === undefined ? undefined : find(name)
             return node && {node, rest: node.quaternion.clone(), pose: node.quaternion.clone()}

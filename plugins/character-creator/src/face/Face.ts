@@ -537,6 +537,17 @@ export class Face {
     }
 
     private async _apply(r: FaceRecipe, quick: boolean) {
+        const before = {...this._done}
+        try {
+            await this._applyAll(r, quick)
+        } catch (e) {
+            // what changed may be half there, like after a file that did not load: the next call makes it again
+            for (const part of Object.keys(this._done) as Part[]) if (this._done[part] !== before[part]) delete this._done[part]
+            throw e
+        }
+    }
+
+    private async _applyAll(r: FaceRecipe, quick: boolean) {
         const age = r.age ?? 30, {shine, pores, scatter, age: skinAge = age, ...skin} = r.skin ?? {}
         if (this.surface !== this._surface) {
             this._surface = this.surface

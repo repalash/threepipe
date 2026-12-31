@@ -6,6 +6,7 @@ import {
     DoubleSide,
     FloatType,
     FullScreenQuad,
+    geometryState,
     type IWebGLRenderer,
     makeMeshProxy,
     type Mesh,
@@ -107,7 +108,7 @@ class SurfacePose {
 
     update(renderer: IWebGLRenderer | WebGLRenderer) {
         const mesh = this.surface, skeleton = (mesh as SkinnedMesh).skeleton
-        const state: unknown[] = [...attributeState(mesh.geometry.attributes.position as BufferAttribute), ...mesh.morphTargetInfluences ?? []]
+        const state: unknown[] = [...geometryState(mesh.geometry), ...mesh.morphTargetInfluences ?? []]
         // the pose is relative to the mesh: a head that turns as a whole changes nothing here
         if (skeleton) {
             mesh.updateWorldMatrix(true, false)

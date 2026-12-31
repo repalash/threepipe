@@ -189,7 +189,7 @@ export function *createHairGeometrySteps(strands: HairStrands): Steps<InstancedB
     }
     g.instanceCount = segments
     const max = new Vector3(bx, by, bz), center = new Vector3(ax, ay, az).add(max).multiplyScalar(0.5)
-    g.boundingSphere = new Sphere(center, center.distanceTo(max))
+    g.boundingSphere = n ? new Sphere(center, center.distanceTo(max)) : new Sphere()
     g.userData.__areaShadowPoints = P
     g.userData.__hair = {points: P, strands: S, count: n, counts, triangles, order, row, upTo, maxRadius, shadowSegments, shadowWidth: segments / Math.max(1, shadowSegments)}
     g.addEventListener('dispose', () => {
@@ -237,7 +237,9 @@ export class HairPlugin extends AViewerPluginSync {
         material.userData.__areaShadowPointNeeds = 'vec4 hairPoint('
         const mesh = new Mesh2(((strands as InstancedBufferGeometry).isBufferGeometry ? strands : createHairGeometry(strands as HairStrands)) as any, material as any) as any as Mesh2
         mesh.name = 'hair'
-        mesh.castShadow = mesh.receiveShadow = true
+        mesh.receiveShadow = true
+        // hair without a strand has no place either
+        mesh.castShadow = (mesh.geometry.userData.__hair?.count ?? 1) > 0
         mesh.frustumCulled = false
         mesh.userData.__areaShadowMaterial = createHairDepthMaterial(mesh.geometry as any, material)
         const shadow = new InstancedBufferGeometry(), all = mesh.geometry as any as InstancedBufferGeometry

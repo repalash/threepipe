@@ -1,5 +1,6 @@
 import {
     attributeState,
+    geometryState,
     Color,
     ConstantAlphaFactor,
     ConstantColorFactor,
@@ -154,7 +155,7 @@ const materialsOf = (mesh: Mesh) => (Array.isArray(mesh.material) ? mesh.materia
 export function casterState(mesh: Mesh): unknown[] {
     const g = (mesh.userData.__areaShadowGeometry ?? mesh.geometry) as Mesh['geometry']
     // positions, normals for displacement, UVs of cutouts, weights of bones
-    const state: unknown[] = [mesh, g, ...Object.values(g.attributes).flatMap(a => attributeState(a as any)), ...attributeState(g.index), g.drawRange.start, g.drawRange.count,
+    const state: unknown[] = [mesh, ...geometryState(g),
         mesh.userData.__areaShadowMaterial, mesh.userData.__areaShadowVersion, ...mesh.matrixWorld.elements, ...mesh.morphTargetInfluences ?? []]
     // hair has a material of its own for the shadows: that its visible one compiles again changes nothing
     const own = mesh.userData.__areaShadowMaterial as ShaderMaterial | undefined

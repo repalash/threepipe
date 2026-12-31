@@ -47,3 +47,11 @@ describe('coils', () => {
         expect(H.coilTurns(26 * mm, coils)).toBeCloseTo(26 / Math.hypot(2.6, 4 * Math.PI), 5)
     })
 })
+
+it('hair without a strand has no place and casts no shadow', () => {
+    const none = H.growHair(new PlaneGeometry(1, 1) as any, {count: 0}), mesh = H.HairPlugin.CreateHair(none)
+    expect(none.counts.length).toBe(0)
+    expect(mesh.geometry.boundingSphere!.isEmpty()).toBe(true)
+    expect(mesh.castShadow).toBe(false)
+    expect(H.HairPlugin.CreateHair(patch()).castShadow).toBe(true)
+})

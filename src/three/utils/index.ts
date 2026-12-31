@@ -1,4 +1,4 @@
-export {attributeState} from './attribute-state'
+export {attributeState, geometryState} from './attribute-state'
 export {computeScreenSpaceBoundingBox} from './bbox'
 export {overrideThreeCache} from './cache'
 export {dataTextureFromColor, dataTextureFromVec4, halfFloatToRgbe} from './conversion'

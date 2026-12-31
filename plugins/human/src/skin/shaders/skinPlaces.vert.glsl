@@ -3,6 +3,11 @@
 #include <morphtarget_pars_vertex>
 #include <skinning_pars_vertex>
 uniform vec4 skinUvTransform;
+#ifdef RAISED_UV
+uniform sampler2D raisedMap; // the displacement of the material
+uniform mat3 raisedTransform;
+uniform vec2 raisedBy; // scale, bias
+#endif
 varying vec3 vPlace;
 varying vec3 vSurface;
 varying vec2 vColorUv;
@@ -14,6 +19,9 @@ void main() {
     #include <begin_vertex>
     #include <morphtarget_vertex>
     #include <skinning_vertex>
+    #ifdef RAISED_UV
+    transformed += normalize(objectNormal) * (texture2D(raisedMap, (raisedTransform * vec3(RAISED_UV, 1.)).xy).x * raisedBy.x + raisedBy.y);
+    #endif
     vPlace = (modelMatrix * vec4(transformed, 1.)).xyz;
     vSurface = transpose(inverse(mat3(modelMatrix))) * objectNormal;
     vColorUv = COLOR_UV;
