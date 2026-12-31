@@ -1,33 +1,19 @@
 /* The catalog page (/catalog/page.css, src/catalogPage.ts), on top of /ui.css: the search and kind tabs, the front page
    (featured, a row per kind), the grid of cards, and the asset panel with its live 3D stage. Tokens from ui.css. */
 
-/* Keep the account-wide light/dark preference. These overrides are local to /catalog. */
-:root {
-    --bg: light-dark(#fff, #141416);
-    --canvas: light-dark(#f3f3f5, #0b0b0d);
-    --muted: light-dark(#63646e, #b4b4be);
-    --field: light-dark(#f4f4f6, #222226);
-    --field-hover: light-dark(#ebebee, #303036);
-    --hover: light-dark(#f1f1f3, #242428);
-    --line: light-dark(#e8e8eb, #2a2a30);
-    --selected: light-dark(#ebebee, #2e2e34);
-    --radius: 7px;
-}
 /* links are the text's colour: a row's See all and a list's Show all by their place, one in a text by its line */
 a, .row-h button, .fmore { color: var(--fg) }
 .credit a, .about a { text-decoration: underline; text-underline-offset: 2px; text-decoration-color: var(--faint) }
 body { font-size: 13px; letter-spacing: -.01em }
-.frame { height: 100dvh }
-.sm-toolbar, #side, .side-filters, .side-foot { border: 0 }
+.sm-toolbar { border: 0 }
 .sm-toolbar { padding: 12px 24px 8px; flex-wrap: wrap; row-gap: 8px }
 .sm-toolbar input, .kinds button { font-size: 13px; height: 30px }
-.nav a { font-size: 13px; height: 30px }
 
 /* ---------- toolbar ---------- */
 .search { position: relative; display: flex; align-items: center; flex: 0 1 420px; min-width: 160px }
 .search .i { position: absolute; left: 8px; color: var(--muted); pointer-events: none }
 .search input { width: 100%; padding-left: 28px }
-.kinds { position: relative; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; flex: 0 0 100%; order: 2 }
+.kinds { position: relative; display: flex; gap: 2px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; flex: 0 0 100%; order: 2 }
 /* more tabs than fit: they fade out on the side that has more */
 .kinds.after { mask-image: linear-gradient(to left, transparent, #000 48px) }
 .kinds.before { mask-image: linear-gradient(to right, transparent, #000 48px) }
@@ -170,11 +156,11 @@ body { font-size: 13px; letter-spacing: -.01em }
 .related a { border-radius: 8px; overflow: hidden; background: var(--canvas) }
 .related img { width: 100%; aspect-ratio: 1.25; display: block; object-fit: contain; transition: transform .2s }
 .related a:is(:hover, :focus-visible) img { transform: scale(1.08) }
-.stage { position: relative; aspect-ratio: 1; background: var(--canvas); overflow: hidden }
+.stage { position: relative; aspect-ratio: 1; background: var(--canvas); overflow: hidden; -webkit-touch-callout: none }
 .stage > img, .stage > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain }
 .stage.k-environment > img, .stage.k-material > img { object-fit: cover }
 /* the image viewer: the picture (or a sequence's canvas) at its own size, moved and scaled in its box; a drag pans */
-.stage > .pic { position: absolute; inset: 0; overflow: hidden; cursor: grab; touch-action: none; user-select: none;
+.stage > .pic { position: absolute; inset: 0; overflow: hidden; cursor: grab; touch-action: none;
     background: repeating-conic-gradient(var(--line) 0 25%, transparent 0 50%) 50% / 16px 16px }
 .stage > .pic.drag { cursor: grabbing }
 .stage > .pic > img, .stage > .pic > canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; max-width: none; image-rendering: auto }
@@ -183,7 +169,7 @@ body { font-size: 13px; letter-spacing: -.01em }
 .stage-bar #scrub { flex: 1 1 120px; min-width: 80px }
 .stage-bar #framev, .stage-bar #zoomv { font-variant-numeric: tabular-nums }
 /* a file shown as it is: text as text, video and audio with their controls */
-.stage > pre.live.text { position: absolute; inset: 0; margin: 0; max-height: none; border-radius: 0; padding: 12px; overflow: auto; font: 11px/1.5 var(--mono); color: var(--fg); background: var(--bg); white-space: pre; word-break: normal; tab-size: 4 }
+.stage > pre.live.text { -webkit-touch-callout: default; position: absolute; inset: 0; margin: 0; max-height: none; border-radius: 0; padding: 12px; overflow: auto; font: 11px/1.5 var(--mono); color: var(--fg); background: var(--bg); white-space: pre; word-break: normal; tab-size: 4 }
 .stage > pre.live.text.wrap { white-space: pre-wrap; word-break: break-word; font-size: 11.5px }
 .stage > video.live.media { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000 }
 .stage > audio.live.media { position: absolute; left: 16px; right: 16px; bottom: 16px; width: calc(100% - 32px) }
@@ -264,7 +250,7 @@ body { font-size: 13px; letter-spacing: -.01em }
     .featured .sample .img { aspect-ratio: 3 / 2; flex: none }
 }
 @media (max-width: 760px) {
-    .sm-toolbar { gap: 6px; padding: 8px 12px }
+    .sm-toolbar { gap: 6px; padding: 8px 12px; position: sticky; top: var(--bar-h); z-index: 6; background: var(--bg) }
     .mylikes { margin: 0; padding: 0 8px }
     .mylikes span { display: none }
     .search { flex: 1; min-width: 0 }
@@ -286,7 +272,7 @@ body { font-size: 13px; letter-spacing: -.01em }
 
 /* A single preview fills the available space. Keep the gallery underneath so back and close
    retain the same scroll position. On narrow screens the metadata follows the stage. */
-#panel.wide.inspect:not(:empty) { position: fixed; inset: 0; width: auto; border: 0; z-index: 7 }
+@media (min-width: 761px) { #panel.wide.inspect:not(:empty) { position: fixed; inset: 0; width: auto; border: 0; z-index: 7 } }
 .asset-view:fullscreen { display: flex; flex-direction: column }
 .asset-view:fullscreen .stage { flex: 1; min-height: 0; aspect-ratio: auto }
 .asset-view:fullscreen .stage-bar { justify-content: center }
@@ -313,8 +299,8 @@ body { font-size: 13px; letter-spacing: -.01em }
     #panel .asset-view:has(.k-model canvas) .stage-bar { position: absolute; inset: auto 0 0; justify-content: flex-end; background: none }
     #panel .asset-view:has(.k-model canvas) .stage-bar button { background: var(--bg) }
     /* close is where a phone has it, at the top, also over the picture */
-    .asset-info .ph { position: sticky; top: 0; padding-right: 60px }
-    #panel .ph [data-close] { position: fixed; top: 10px; right: 10px; z-index: 8; width: 36px; height: 36px; color: var(--fg); background: var(--bg); box-shadow: var(--shadow) }
+    .asset-info .ph { padding-right: 60px }
+    #panel .ph [data-close] { position: fixed; top: calc(var(--bar-h) + 10px); right: 10px; z-index: 8; width: 36px; height: 36px; color: var(--fg); background: var(--bg); box-shadow: var(--shadow) }
     #panel .enlarge { right: 56px; top: 10px; width: 36px; height: 36px }
     .asset-info .ph h2 { font-size: 20px }
 }
@@ -324,7 +310,10 @@ body { font-size: 13px; letter-spacing: -.01em }
 }
 
 /* A single model large: a soft light behind it, in the page's own theme. The large download stays opt-in. */
-.inspect .stage.k-model { background: radial-gradient(ellipse at 50% 55%, light-dark(#fff, #2b2b2f), var(--canvas) 75%) }
+.stage.k-model { background: radial-gradient(ellipse at 50% 45%, light-dark(#fff, #46464d), var(--canvas) 80%) }
+/* the still as large as the live view frames the model (catalog.client.js modelFrame: 1.5 / 1.35, on a phone 1.5 / 1.2), so it does not jump */
+.stage.k-model.framed > img { transform: scale(1.11) }
+@media (max-width: 760px) { .stage.k-model.framed > img { transform: scale(1.25) } }
 .inspect .stage.k-model .over { justify-content: center; padding: 0 18px 24px; gap: 14px }
 .inspect .stage.k-model .over .note { margin: 0 }
 .inspect .stage.k-model .over button { height: 36px; padding-inline: 20px }

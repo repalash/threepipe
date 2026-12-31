@@ -8,13 +8,14 @@
 <title>Drive · threepipe cloud</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/ui.css">
-<script src="/ui.js" defer></script>
+<!-- not deferred: it draws the side bar as the page is read, before the first paint -->
+<script src="/ui.js"></script>
 <script src="/drive/page.js" type="module"></script>
 </head>
 <body>
 <div id="login" class="center" hidden></div>
 <div id="app" class="frame" hidden>
-  <nav id="side"></nav>
+  <cloud-nav id="side" role="navigation" aria-label="threepipe cloud" page="drive"></cloud-nav>
   <main>
     <div class="toolbar">
       <div class="crumbs" id="crumbs"></div>

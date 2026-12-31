@@ -61,7 +61,9 @@ const SHAPES = [['ball', 'Shader ball'], ['cloth', 'Cloth'], ['sphere', 'Sphere'
 const LIGHTS = [['studio', 'Studio', STUDIO], ['outdoor', 'Outdoor', 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/kloofendal_48d_partly_cloudy_puresky_1k.hdr'],
     ['sunset', 'Sunset', 'https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/qwantani_sunset_puresky_1k.hdr']]
 const MAPS = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'displacementMap', 'bumpMap', 'alphaMap', 'emissiveMap']
-const phone = matchMedia('(max-width: 760px)')
+const {phone} = UI // the page itself scrolls there, not #scroll (ui.client.js)
+/** What the list scrolls in, for an IntersectionObserver: null is the window */
+const listRoot = () => phone.matches ? null : el('scroll')
 /** The bytes an asset's live view opens by itself (a phone less); a larger one opens on a press */
 const AUTO_MAX = () => phone.matches ? 12e6 : 30e6
 const safari = /^((?!chrome|android).)*safari/i.test(navigator.userAgent)
@@ -641,7 +643,7 @@ const ROWS = [
     {title: 'Procedural models', text: 'Trees, houses, bridges and more, built live with their parameters', query: {source: 'threepipe', tag: 'generator'}, see: {source: 'threepipe', tag: ['generator']}},
 ]
 let homeToken = 0
-let rowObserver
+let rowObserver, watchRows = () => undefined
 // each loaded shelf's ResizeObserver: draw() disconnects them with rowObserver, when it replaces the shelves
 const shelfObservers = []
 function drawHome() {
@@ -694,14 +696,20 @@ function drawHome() {
             shelfObservers.push(resizes)
         } catch { row.remove() }
     }
-    rowObserver = new IntersectionObserver((entries, observer) => {
-        for (const entry of entries) {
-            if (!entry.isIntersecting || token !== homeToken) continue
-            observer.unobserve(entry.target)
-            loadRow(entry.target)
-        }
-    }, {root: el('scroll'), rootMargin: '280px 0px'})
-    for (const strip of el('content').querySelectorAll('.strip')) rowObserver.observe(strip)
+    watchRows = () => {
+        rowObserver?.disconnect()
+        rowObserver = new IntersectionObserver((entries, observer) => {
+            for (const entry of entries) {
+                if (!entry.isIntersecting || token !== homeToken) continue
+                observer.unobserve(entry.target)
+                asked.add(entry.target)
+                loadRow(entry.target)
+            }
+        }, {root: listRoot(), rootMargin: '280px 0px'})
+        for (const strip of el('content').querySelectorAll('.strip')) if (!asked.has(strip)) rowObserver.observe(strip)
+    }
+    const asked = new Set() // the shelves read already, when a turned phone watches again
+    watchRows()
 }
 
 /* ---------- the results ---------- */
@@ -723,10 +731,10 @@ async function drawResults() {
             + '<div class="grid" id="pgrid"></div><div id="pmore"></div></section>' : '')
         + '<div class="sentinel" id="sentinel"></div>'
     drawSourceLine()
-    el('scroll').scrollTop = 0
+    UI.listTop()
     if (S.kind === 'texture' && !S.likes) moreParts(token)
     await more()
-    observer.disconnect(); if (el('sentinel')) observer.observe(el('sentinel'))
+    watchEnd()
 }
 /** Every source's name on the page again, once they are known or one changed */
 const relabel = () => document.querySelectorAll('[data-source]').forEach(x => { x.textContent = sourceLabel(x.dataset.source) })
@@ -824,9 +832,17 @@ async function moreParts(token) {
     }
 }
 document.addEventListener('click', e => { if (e.target.closest('[data-pmore]')) moreParts(grid.token) })
-const nearEnd = () => { const s = el('sentinel'), r = el('scroll'); return !!s && !!r && s.getBoundingClientRect().top < r.getBoundingClientRect().bottom + 1200 }
-// the list scrolls inside #scroll, so that is the observer's root; the next page starts loading well before the end
-const observer = new IntersectionObserver(entries => { if (S.kind !== 'texture' && entries.some(e => e.isIntersecting)) more() }, {root: el('scroll'), rootMargin: '0px 0px 1200px 0px'})
+// under an open panel a phone's list has no boxes (0 for every side): not its end
+const nearEnd = () => { const s = el('sentinel'); return !!s?.getClientRects().length && s.getBoundingClientRect().top < (phone.matches ? innerHeight : el('scroll').getBoundingClientRect().bottom) + 1200 }
+let endObserver
+/** Loads the next page well before the end of the list is in sight */
+function watchEnd() {
+    endObserver?.disconnect()
+    endObserver = new IntersectionObserver(entries => { if (S.kind !== 'texture' && entries.some(e => e.isIntersecting)) more() }, {root: listRoot(), rootMargin: '0px 0px 1200px 0px'})
+    if (el('sentinel')) endObserver.observe(el('sentinel'))
+}
+// a turned phone or a resized window: what scrolls has changed
+phone.addEventListener('change', () => { if (browsing()) { if (grid.started) watchEnd() } else watchRows(); panelLayout() })
 document.addEventListener('click', e => { if (e.target.closest('[data-amore]')) more(); else if (e.target.closest('[data-likes]')) go({likes: S.likes ? '' : '1', kind: '', tag: []}, true) })
 
 function draw() {
@@ -854,7 +870,7 @@ let docked = true, returnTo = null
 function panelLayout() {
     const inspect = !docked || !roomy.matches, covered = panel.classList.contains('inspect')
     panel.classList.toggle('inspect', inspect)
-    el('side').inert = inspect && !!S.a
+    el('side').inert = inspect && !!S.a && !phone.matches // a phone keeps the bar over an open asset
     document.querySelector('main').inert = inspect && !!S.a
     const toggle = panel.querySelector('[data-dock]')
     if (toggle) {
@@ -866,6 +882,7 @@ function panelLayout() {
 roomy.addEventListener('change', panelLayout)
 function focusPanel() {
     panel.scrollTop = 0
+    if (phone.matches) scrollTo(0, 0)
     if (panel.classList.contains('inspect')) panel.querySelector('[data-close]').focus({preventScroll: true})
 }
 async function drawPanel() {
@@ -966,7 +983,7 @@ async function drawPanel() {
     const about = typeof m.doc === 'string' ? m.doc : typeof m.description === 'string' ? m.description : ''
     const thumb = r.thumb_url?.replace('thumb-512', 'thumb-1024')
     panel.innerHTML = '<div class="asset-view">'
-        + '<div class="stage k-' + esc(r.kind) + '" id="stage">'
+        + '<div class="stage k-' + esc(r.kind) + (r.kind === 'model' && !m.views?.length ? ' framed' : '') + '" id="stage">'
         + (thumb ? '<img src="' + esc(thumb) + '" alt="">' : r.kind === 'file' ? formatTile(r, 'big') : '')
         + '<div class="progress" id="progress"></div>'
         + (live ? '<div class="over" id="over"><button class="primary" data-live data-report="live">' + icon(V.threepipe ? 'cube' : 'open') + esc(V.open) + '</button><span class="note">'
@@ -987,7 +1004,7 @@ async function drawPanel() {
         // the stable link (it redirects to the file wherever it is)
         + '<button data-copy="' + esc(main.url) + '" data-report="copy" title="' + esc(main.url) + '">' + icon('copy') + 'Copy file URL</button>'
         + (r.kind === 'image' ? '<button data-copy="' + esc(stableLink(id)) + '" data-report="copy" title="' + esc(stableLink(id)) + '">' + icon('link') + 'Copy stable link</button>' : '')
-        + '<button data-copy="' + esc(pageLink) + '" data-report="share" title="A link to this page">' + icon('link') + 'Share</button>'
+        + '<button data-share="' + esc(pageLink) + '" data-title="' + esc(r.label) + '" data-report="share" title="A link to this page">' + icon('share') + 'Share</button>'
         + (safeUrl(r.source_url) ? '<a class="btn ghost" target="_blank" rel="noopener" href="' + esc(safeUrl(r.source_url)) + '">' + icon('globe') + 'Source</a>' : '')
         + '</div>'
         + (V.sections?.(r, gen) || '')
@@ -1159,6 +1176,7 @@ async function makeViewer(a, token, stage) {
     viewer.canvas.setAttribute('aria-label', '3D view of ' + a.r.label)
     stage.appendChild(viewer.canvas)
     viewer.enabled = true
+    screenEffects(viewer, !phone.matches || a.V === VIEWERS.material)
     // the material loaders (AmbientCGLoadPlugin for ambientCG zips, PolyhavenMaterialLoadPlugin for Poly Haven glTFs)
     // a model in a format of the extra importers, or zipped: all of them (the loaders the zip's files need)
     if (extraModel) viewer.addPluginsSync(extra.extraImportPlugins.filter(p => !viewer.getPlugin(p)))
@@ -1172,6 +1190,18 @@ async function makeViewer(a, token, stage) {
     const clips = viewer.getPlugin(T.GLTFAnimationPlugin)
     if (clips) { clips.autoplayOnLoadForce = !playList(a).length; clips.loopAnimations = true }
     return true
+}
+/**
+ * The screen-space effects (reflections, ambient occlusion, their temporal smoothing, bloom). They settle over many frames
+ * of a still camera: turned by a finger on a phone they are dots and patches, and slow. Off there, as in 3dviewer.dev, for
+ * all but the materials, whose studio is made with them
+ */
+const SCREEN_EFFECTS = ['SSReflectionPlugin', 'SSAOPlugin', 'TemporalAAPlugin', 'VelocityBufferPlugin', 'BloomPlugin']
+function screenEffects(v, on) {
+    for (const type of SCREEN_EFFECTS) {
+        const plugin = v.getPlugin(type)
+        if (on) plugin?.enable('phone'); else plugin?.disable('phone')
+    }
 }
 let viewerBase = null, viewerReset = null, viewerReady = null
 /** The viewer with the catalog's plugins and effects, and its baseline (baselineOf); null when disposed while made */
@@ -1341,6 +1371,7 @@ async function startModel(a, token) {
         // `start`: the asset's own parameters (a variant's recipe), where Reset goes back to
         genState = {plugin, root, info: module.generator, url: a.gen.url, defaults, start: {...root.userData.generator.params}}
         genMotion(genState)
+        modelLights(T, !!env)
         await frameLikeStill(T, 'model', root)
         modelHome = homeOf(viewer.scene.mainCamera)
         drawGenParams()
@@ -1355,16 +1386,7 @@ async function startModel(a, token) {
     if (token !== stageToken) return
     // not awaited: the promise ends with the clips, and they loop
     if (playList(a).length) viewer.getPlugin(T.GLTFAnimationPlugin)?.playClips(playList(a)).catch(e => console.error(e))
-    // Phong, Lambert and toon materials (OBJ, 3MF, Collada, VRML) don't use the environment map, the only light here, and
-    // would be black: those models get the lights of their still, a hemisphere light and a directional light from above the front
-    let needsLights = false
-    viewer.scene.modelRoot.traverse(o => { for (const m of [o.material ?? []].flat()) if (m.isMeshPhongMaterial || m.isMeshLambertMaterial || m.isMeshToonMaterial) needsLights = true })
-    if (needsLights) {
-        viewer.scene.addObject(new T.HemisphereLight2(0xffffff, 0x505050, 2))
-        const sun = new T.DirectionalLight2(0xffffff, 2.5)
-        sun.position.set(1, 2, 1.5)
-        viewer.scene.addObject(sun)
-    }
+    modelLights(T, !!env || saved)
     const cam = viewer.scene.mainCamera
     if (saved) {
         // the file's camera, set on load
@@ -1383,6 +1405,25 @@ async function startModel(a, token) {
         cam.setDirty()
     } else await frameLikeStill(T, 'model')
     modelHome = homeOf(cam)
+}
+/**
+ * The lights of a model, on top of the studio's map (alone it leaves most of a model in the dark): a hemisphere light and a
+ * directional light from above the front, as in 3dviewer.dev. `own`: a model lit by its own environment or saved with its
+ * view keeps its light, and so does one with lights in its file. Except for Phong, Lambert and toon materials (OBJ, 3MF,
+ * Collada, VRML): they don't use the map and would be black, so those get the lights always, stronger
+ */
+function modelLights(T, own) {
+    let mapless = false
+    viewer.scene.modelRoot.traverse(o => {
+        if (o.isLight) own = true
+        for (const m of [o.material ?? []].flat()) if (m.isMeshPhongMaterial || m.isMeshLambertMaterial || m.isMeshToonMaterial) mapless = true
+    })
+    if (own && !mapless) return
+    viewer.scene.addObject(new T.HemisphereLight2(0xffffff, 0x505050, mapless ? 2 : 1.5))
+    const sun = new T.DirectionalLight2(0xffffff, mapless ? 2.5 : 2)
+    sun.position.set(1, 2, 1.5)
+    viewer.scene.addObject(sun)
+    if (!own) viewer.scene.environmentIntensity = 1.3
 }
 /** The clips a model's still plays (metadata.play), none when it plays them all */
 function playList(a) {
@@ -1980,6 +2021,8 @@ function setTiling(t) {
 }
 /** The still's camera (the render page): from its direction around the middle of what is shown, at its distance */
 const STILL_DIRECTIONS = {model: [1, 0.45, 1.5], environment: [0, 0.12, 1]}
+/** How much room a model has around it: less in a phone's wide stage. Its still has 1.5 (catalog.css .framed makes up for it) */
+const modelFrame = () => phone.matches ? 1.2 : 1.35
 async function frameLikeStill(T, kind, root) {
     const cam = viewer.scene.mainCamera
     viewer.scene.updateMatrixWorld(true)
@@ -1988,7 +2031,7 @@ async function frameLikeStill(T, kind, root) {
     cam.position.fromArray(STILL_DIRECTIONS[kind]).add(center)
     cam.target.copy(center)
     cam.setDirty()
-    await viewer.fitToView(root, 1.5, 0)
+    await viewer.fitToView(root, kind === 'model' ? modelFrame() : 1.5, 0)
 }
 function drawStageBar(a) {
     const bar = el('stagebar'); if (!bar || !a.V.bar) return
@@ -2122,7 +2165,7 @@ document.addEventListener('click', e => {
         }
         return
     }
-    const t = e.target.closest('[data-kind],[data-a],[data-close],[data-copy],[data-tag],[data-see],[data-clear],[data-retry],[data-live],[data-reset],[data-sign-in],[data-shape],[data-light],[data-unset],[data-untag],[data-preview],[data-animplay]')
+    const t = e.target.closest('[data-kind],[data-a],[data-close],[data-copy],[data-share],[data-tag],[data-see],[data-clear],[data-retry],[data-live],[data-reset],[data-sign-in],[data-shape],[data-light],[data-unset],[data-untag],[data-preview],[data-animplay]')
     if (!t) return
     if (t.hasAttribute('data-sign-in')) {
         e.preventDefault(); el('app').hidden = true; el('login').hidden = false
@@ -2137,6 +2180,7 @@ document.addEventListener('click', e => {
         openedFrom = t.classList.contains('part') ? 'part' : t.classList.contains('sample') ? listPlace() : 'linked'
         go({a: t.dataset.a}, true)
     } else if (t.hasAttribute('data-close')) go({a: ''}, true)
+    else if (t.dataset.share) UI.share(t.dataset.share, t.dataset.title)
     else if (t.dataset.copy) navigator.clipboard.writeText(t.dataset.copy).then(() => toast('Copied'), () => toast('Could not copy', true))
     // a tag adds to the chosen ones (all of them apply: style:cycladic and size:large)
     else if (t.dataset.tag) go({tag: S.tag.includes(t.dataset.tag) ? S.tag : [...S.tag, t.dataset.tag].slice(-8), kind: '', a: panel.classList.contains('inspect') ? '' : S.a}, true)

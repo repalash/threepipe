@@ -1,6 +1,7 @@
 /* Shared by the cloud pages (/ui.js, loaded before the page's own script; src/page.ts): escaping, sizes and dates, icons,
    the side bar, the sign-in card, dialogs instead of prompt/confirm, toasts, "Report a problem", and the light / dark switch. Every API string goes through
-   esc(); events are bound by data attributes, never with an API string in a handler. */
+   esc(); events are bound by data attributes, never with an API string in a handler. Loaded in the head and not deferred, so the side
+   bar (<cloud-nav>) is in the first paint: nothing here may need the body when it runs. */
 'use strict'
 // oxlint-disable-next-line no-unused-vars -- the global the other page scripts use
 const UI = (() => {
@@ -47,6 +48,9 @@ const UI = (() => {
         download: '<path d="M8 2.5v8M5 7.5l3 3 3-3M2.5 11v1.5c0 .6.4 1 1 1h9c.6 0 1-.4 1-1V11"/>',
         plus: '<path d="M8 3v10M3 8h10"/>',
         link: '<path d="M6.5 9.5l3-3M7 4.5l1-1a2.5 2.5 0 0 1 3.5 3.5l-1 1M9 11.5l-1 1A2.5 2.5 0 0 1 4.5 9l1-1"/>',
+        // sharing, as each system draws it: Apple's box with an arrow, the three joined dots elsewhere
+        share: /Mac|iPhone|iPad/.test(navigator.userAgent) ? '<path d="M8 9.5V1.8M5.2 4.4 8 1.6l2.8 2.8M5.5 6.5h-1c-.6 0-1 .4-1 1v5.6c0 .6.4 1 1 1h7c.6 0 1-.4 1-1V7.5c0-.6-.4-1-1-1h-1"/>'
+            : '<circle cx="12" cy="3.5" r="1.75"/><circle cx="4" cy="8" r="1.75"/><circle cx="12" cy="12.5" r="1.75"/><path d="m5.6 7.1 4.8-2.7M5.6 8.9l4.8 2.7"/>',
         lock: '<rect x="3.5" y="7" width="9" height="6.5" rx="1"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/>',
         globe: '<circle cx="8" cy="8" r="5.5"/><path d="M2.5 8h11M8 2.5c1.7 1.8 1.7 9.2 0 11M8 2.5c-1.7 1.8-1.7 9.2 0 11"/>',
         open: '<path d="M9 2.5h4.5V7M13.5 2.5l-6 6M11.5 9.5v3c0 .6-.4 1-1 1h-7c-.6 0-1-.4-1-1v-7c0-.6.4-1 1-1h3"/>',
@@ -89,7 +93,7 @@ const UI = (() => {
     function signedIn(value) {
         try {
             if (value === undefined) return localStorage.getItem('tp-cloud-signed-in') === '1'
-            if (value) localStorage.setItem('tp-cloud-signed-in', '1'); else localStorage.removeItem('tp-cloud-signed-in')
+            if (value) localStorage.setItem('tp-cloud-signed-in', '1'); else { localStorage.removeItem('tp-cloud-signed-in'); localStorage.removeItem(BAR_KEY) }
         } catch (e) { return true } // no storage: ask
     }
     /* a page's own part of the side bar, under the nav (the catalog's filters): kept across redraws of the bar */
@@ -99,12 +103,63 @@ const UI = (() => {
         placeSection()
     }
     function placeSection() {
-        const foot = el('side').querySelector('.side-foot')
-        if (section && section.parentNode !== el('side') && foot) el('side').insertBefore(section, foot)
+        const foot = el('side')?.querySelector('.side-foot')
+        if (section && foot && section.nextSibling !== foot) foot.before(section)
     }
-    /* the side bar of `page` ('catalog' | 'vote' | 'drive' | 'reports' | 'files' | 'findings' | 'account'); `project` is the open project's slug.
-       Fresh data with `reload`. A page anyone can see (`open`) gets a bar without the account when nobody is signed in: the
-       catalog, and the drive to sign in to (one app: the catalog, the drive and the rest, the same bar on every page) */
+    /* What the bar last showed, kept in this browser: the next page draws it at once, before the API answers (its answer
+       then replaces it). Names and the drive's use only, never the session; cleared on sign-out and by a 401 */
+    const BAR_KEY = 'tp-cloud-bar'
+    const savedBar = () => { try { const b = JSON.parse(localStorage.getItem(BAR_KEY) || 'null'); return b && b.me && Array.isArray(b.projects) && signedIn() ? b : null } catch (e) { return null } }
+    const saveBar = () => { try { localStorage.setItem(BAR_KEY, JSON.stringify({me, projects})) } catch (e) { /* no storage: the bar waits for the API */ } }
+    const isStaff = u => u.role === 'staff' || u.role === 'admin'
+    /* The bar's html. `who`: the account, null when nobody is signed in, undefined while that is not known.
+       A phone has the main pages in the bar, the open one with its name, and the rest (.side-more) in a menu under the avatar */
+    function barHtml(who, projs, project) {
+        const link = (id, href, ic, label, cls) => a(href, ic, label, page === id && !(id === 'reports' && project), cls)
+        const main = link('catalog', '/catalog', 'shapes', 'Catalog') + link('vote', '/catalog/vote', 'vote', 'Vote') + link('drive', '/drive', 'cloud', 'Drive')
+        if (!who) return brand() + '<div class="nav">' + main + '</div><div class="side-foot"><div class="me">'
+            + (who === null ? '<a class="btn primary grow" href="/drive" data-sign-in>Sign in</a>' : '<span class="grow"></span>') + themeButton() + '</div></div>'
+        const rest = (isStaff(who) ? [['files', '/files', 'image', 'Files'], ['findings', '/findings', 'search', 'Findings']] : []).concat([['account', '/account', 'grid', 'Apps & keys']])
+        const here = rest.find(([id]) => id === page), d = who.drive || {}, pct = d.quota ? Math.min(100, Math.round(d.used / d.quota * 1000) / 10) : 0
+        const initial = esc(String(who.username || '?').slice(0, 1))
+        return brand() + '<div class="nav">' + main + link('reports', '/reports', 'inbox', 'Reports') + (here ? link(...here, 'only-sm') : '') + '</div>'
+            + '<button type="button" class="side-toggle" data-side-more aria-expanded="false" aria-controls="side-more" aria-label="Account and more pages"><span class="avatar">' + initial + '</span></button>'
+            + '<div class="side-more" id="side-more"><div class="nav">' + rest.map(r => link(...r)).join('') + '</div>'
+            + (projs.length ? '<div class="nav"><div class="nav-h">Projects</div>' + projs.map(p => a('/reports#' + p.slug, 'hash', p.name || p.slug, page === 'reports' && project === p.slug, 'sub')).join('') + '</div>' : '')
+            + '<div class="side-foot">'
+            + (who.feedback ? '<div class="nav flat"><a data-report-problem role="button" tabindex="0" aria-label="Report a problem" title="Report a problem">' + icon('flag') + '<span>Report a problem</span></a></div>' : '')
+            + (d.quota ? '<div class="usage">' + esc(bytes(d.used)) + ' of ' + esc(bytes(d.quota)) + ' used<div class="bar' + (pct >= 95 ? ' full' : '') + '"><i data-pct="' + pct + '"></i></div></div>' : '')
+            + '<div class="me"><span class="avatar">' + initial + '</span><div class="who"><b>' + esc(who.name || who.username) + '</b><span>@' + esc(who.username) + (who.role && who.role !== 'member' ? ' · ' + esc(who.role) : '') + '</span></div>'
+            + themeButton()
+            + '<button class="icon" data-signout title="Sign out" aria-label="Sign out">' + icon('signout') + '</button></div></div></div>'
+    }
+    let drawn = ''
+    /** Draws the bar, only when it differs from what it shows: an open menu and the page's own section stay */
+    function drawBar(node, who, projs, project) {
+        const html = barHtml(who, projs || [], project)
+        if (html === drawn) return
+        drawn = html
+        node.innerHTML = html
+        // the bar's width without an inline style attribute (the page's CSP has no 'unsafe-inline')
+        const used = node.querySelector('.bar i'); if (used) used.style.width = used.dataset.pct + '%'
+        placeSection()
+    }
+    /* The bar of every page, <cloud-nav id="side" page="drive">: an element, so it is drawn while the page is read, before the
+       first paint. A page that waits for its API (#app hidden) shows at once too when this browser is signed in; if the session
+       has ended, the API's 401 shows the sign-in card */
+    customElements.define('cloud-nav', class extends HTMLElement {
+        connectedCallback() {
+            if (drawn) return
+            page = this.getAttribute('page')
+            const saved = savedBar()
+            drawBar(this, saved ? saved.me : signedIn() ? undefined : null, saved?.projects, '')
+            const app = this.closest('#app')
+            if (saved && app) app.hidden = false
+        }
+    })
+    /* The bar of `page` ('catalog' | 'vote' | 'drive' | 'reports' | 'files' | 'findings' | 'account') with the account as it is
+       now; `project` is the open project's slug. Fresh data with `reload`. A page anyone can see (`open`) gets a bar without the
+       account when nobody is signed in: the catalog, and the drive to sign in to */
     async function side(pageName, project, reload, open) {
         page = pageName
         if (reload) { me = null; projects = null }
@@ -119,26 +174,59 @@ const UI = (() => {
             projects = projects || (me.handle_pending ? [] : await getJson('/api/v1/projects').then(j => j.projects || []))
         } catch (e) {
             me = null; projects = null
-            if (!/HTTP 5/.test(e.message)) signedIn(false)
-            if (open) el('side').innerHTML = brand() + '<div class="nav">' + a('/catalog', 'shapes', 'Catalog', page === 'catalog') + a('/catalog/vote', 'vote', 'Vote', page === 'vote') + a('/drive', 'cloud', 'Drive', page === 'drive') + '</div>'
-                + '<div class="side-foot"><div class="me"><a class="btn primary grow" href="/drive" data-sign-in>Sign in</a>' + themeButton() + '</div></div>'
-            placeSection()
+            // only the API's 401 is a sign-out: a request that failed, or that leaving the page cut off, says nothing
+            // of the account, and the bar stays as this browser last knew it
+            if (e.message === 'HTTP 401') signedIn(false)
+            const saved = savedBar()
+            if (saved) drawBar(el('side'), saved.me, saved.projects, project)
+            else if (open) drawBar(el('side'), null)
             return
         }
-        const d = me.drive || {}, pct = d.quota ? Math.min(100, Math.round(d.used / d.quota * 1000) / 10) : 0
-        el('side').innerHTML = brand()
-            + '<div class="nav">' + a('/catalog', 'shapes', 'Catalog', page === 'catalog') + a('/catalog/vote', 'vote', 'Vote', page === 'vote') + a('/drive', 'cloud', 'Drive', page === 'drive') + a('/reports', 'inbox', 'Reports', page === 'reports' && !project)
-                + (me.role === 'staff' || me.role === 'admin' ? a('/files', 'image', 'Files', page === 'files') + a('/findings', 'search', 'Findings', page === 'findings') : '') + a('/account', 'grid', 'Apps & keys', page === 'account') + '</div>'
-            + (projects.length ? '<div class="nav"><div class="nav-h">Projects</div>' + projects.map(p => a('/reports#' + p.slug, 'hash', p.name || p.slug, page === 'reports' && project === p.slug, 'sub')).join('') + '</div>' : '')
-            + '<div class="side-foot">'
-            + (me.feedback ? '<div class="nav flat"><a data-report-problem role="button" tabindex="0" aria-label="Report a problem" title="Report a problem">' + icon('flag') + '<span>Report a problem</span></a></div>' : '')
-            + (d.quota ? '<div class="usage">' + esc(bytes(d.used)) + ' of ' + esc(bytes(d.quota)) + ' used<div class="bar' + (pct >= 95 ? ' full' : '') + '"><i data-pct="' + pct + '"></i></div></div>' : '')
-            + '<div class="me"><span class="avatar">' + esc(String(me.username || '?').slice(0, 1)) + '</span><div class="who"><b>' + esc(me.name || me.username) + '</b><span>@' + esc(me.username) + (me.role && me.role !== 'member' ? ' · ' + esc(me.role) : '') + '</span></div>'
-            + themeButton()
-            + '<button class="icon" data-signout title="Sign out" aria-label="Sign out">' + icon('signout') + '</button></div></div>'
-        // the bar's width without an inline style attribute (the page's CSP has no 'unsafe-inline')
-        const bar = el('side').querySelector('.bar i'); if (bar) bar.style.width = pct + '%'
-        placeSection()
+        saveBar()
+        drawBar(el('side'), me, projects, project)
+    }
+    const sideMenu = open => {
+        const b = el('side')?.querySelector('[data-side-more]'); if (!b) return
+        b.setAttribute('aria-expanded', open); el('side-more').classList.toggle('open', open)
+    }
+    // the phone's menu: its button opens and closes it; a press outside, a choice in it or Escape closes it
+    document.addEventListener('click', e => {
+        const b = e.target.closest('[data-side-more]')
+        if (b) sideMenu(b.getAttribute('aria-expanded') !== 'true')
+        else if (!e.target.closest('.side-more') || e.target.closest('.side-more a')) sideMenu(false)
+    })
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') sideMenu(false) })
+    // back to a page the browser kept: its menu is closed
+    window.addEventListener('pagehide', () => sideMenu(false))
+
+    /* ---------- scrolling ----------
+       On a phone the page itself scrolls (ui.css), not a box in it: iOS sends a scroll at the end of a box to the page around it,
+       which then pulls to refresh. An open panel takes the place of the list, and the list comes back where it was. */
+    const phone = matchMedia('(max-width: 760px)')
+    let listY = 0
+    document.addEventListener('DOMContentLoaded', () => {
+        const panel = el('panel'); if (!panel) return
+        let shown = !!panel.firstChild
+        window.addEventListener('scroll', () => { if (!panel.firstChild) listY = window.scrollY }, {passive: true})
+        new MutationObserver(() => {
+            if (shown === !!panel.firstChild) return
+            shown = !shown
+            if (phone.matches) window.scrollTo(0, shown ? 0 : listY)
+        }).observe(panel, {childList: true})
+    })
+    /** The list back at its top, also when a panel is open over it */
+    function listTop() {
+        listY = 0
+        if (el('scroll')) el('scroll').scrollTop = 0
+        if (phone.matches && !el('panel')?.firstChild) window.scrollTo(0, 0)
+    }
+
+    /* ---------- sharing: the system's share sheet on a touch screen, else the link is copied ---------- */
+    async function share(url, title) {
+        if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+            try { await navigator.share({title, url}); return } catch (e) { if (e.name === 'AbortError') return } // closed without a choice
+        }
+        await navigator.clipboard.writeText(url).then(() => toast('Link copied'), () => toast('Could not copy', true))
     }
 
     /* ---------- the sign-in card ---------- */
@@ -194,7 +282,7 @@ const UI = (() => {
      */
     async function api(path, init, signedOut) {
         const r = await fetch(path, {...init, credentials: 'same-origin'})
-        if (r.status === 401) { signedOut(); throw new Error('signed out') }
+        if (r.status === 401) { signedIn(false); signedOut(); throw new Error('signed out') }
         const ct = r.headers.get('content-type') || ''
         if (!r.ok) {
             const j = ct.includes('json') ? await r.json().catch(() => ({})) : {}
@@ -302,5 +390,5 @@ const UI = (() => {
 
     /** the signed-in user as the side bar read it (/api/v1/me), once side() is done; null before or signed out */
     const user = () => me
-    return {el, esc, bytes, when, stamp, short, icon, idOf, api, send, side, sideSection, user, login, chooseHandle, dialog, prompt, confirm, toast}
+    return {el, esc, bytes, when, stamp, short, icon, idOf, api, send, side, sideSection, user, login, chooseHandle, dialog, prompt, confirm, toast, share, phone, listTop}
 })()

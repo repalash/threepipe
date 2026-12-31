@@ -10,13 +10,14 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/ui.css">
 <link rel="stylesheet" href="/files/page.css">
-<script src="/ui.js" defer></script>
+<!-- not deferred: it draws the side bar as the page is read, before the first paint -->
+<script src="/ui.js"></script>
 <script src="/files/page.js" type="module"></script>
 </head>
 <body>
 <div id="login" class="center" hidden></div>
 <div id="app" class="frame" hidden>
-  <nav id="side"></nav>
+  <cloud-nav id="side" role="navigation" aria-label="threepipe cloud" page="files"></cloud-nav>
   <main id="main"></main>
   <aside id="panel" class="wide"></aside>
 </div>

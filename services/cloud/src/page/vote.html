@@ -10,13 +10,14 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/ui.css">
 <link rel="stylesheet" href="/catalog/vote.css">
-<script src="/ui.js" defer></script>
+<!-- not deferred: it draws the side bar as the page is read, before the first paint -->
+<script src="/ui.js"></script>
 <script src="/catalog/vote.js" defer></script>
 </head>
 <body>
 <div id="login" class="center" hidden></div>
 <div id="app" class="frame">
-  <nav id="side"></nav>
+  <cloud-nav id="side" role="navigation" aria-label="threepipe cloud" page="vote"></cloud-nav>
   <main class="vote">
     <header>
       <h1 id="title"></h1>
