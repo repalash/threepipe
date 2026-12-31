@@ -78,10 +78,10 @@ function start() {
   <div class="intro">
     <div class="headings">
       <div :inert="!!phase">
-      <h1>3D production.<br><span>On the web.</span></h1>
-      <p>An open platform to light and film your 3D models, keep them in the cloud, and put them on any website.</p>
+      <h1>The open cloud.<br><span>For 3D.</span></h1>
+      <p>Find, make and share 3D in the browser, and build it into your own sites, apps and games.</p>
       <div class="cta">
-        <a class="primary" href="https://studio.threepipe.org">Open Light Studio</a>
+        <a class="primary" href="https://cloud.threepipe.org/catalog">Explore the cloud</a>
         <a class="secondary" :href="withBase('/guide/getting-started.html')">Start building</a>
       </div>
       <a class="agent" :href="withBase('/guide/getting-started.html#start-with-an-agent')">Build with an agent<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>

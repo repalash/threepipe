@@ -121,7 +121,7 @@ GLBs use metres, Y up, with the default views defined in `viewer.js`.
   `r3f-router-transitions-demo`, which the Examples gallery used before it took the catalog's example rows.
 - The [Tweakpane Editor example](https://files.threepipe.org/a/a2515867859f30df/tweakpane.webp) with the mushroom lamp, on the homepage's Editor card.
 - [Light Studio](https://files.threepipe.org/a/b52194454e300bab/light-studio.jpg) in its split view, a photo and its set (1200 x 630): the homepage's Light Studio
-  section, and the studio's own preview picture.
+  card, and the studio's own preview picture.
 - The [standalone Editor](https://files.threepipe.org/a/f9f398a3386c8910/editor.webp)
   shows the original lamp. Its link opens the compressed lamp of the models folder.
 
