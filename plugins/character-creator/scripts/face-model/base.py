@@ -59,10 +59,22 @@ near=lambda c,r0,r1:1-smooth(np.linalg.norm(X0-c,axis=1),r0,r1)
 lids_=np.max([near(e,.019,.030) for e in eyesP],0)
 # the lids stay as they are: those of each side meet when they close
 D=H-X0; Ds=both(D,X0); Ds=Ds+lids_[:,None]*(D-Ds)
-# the surface is GNM's own, smooth, so that nobody wears the folds, eye bags and lips of the detailed head. Only the lids are from
-# there, as they lie on the eyeball and close. What its ages move is kept as ages, below
-lid_=np.max([near(e,.0135,.0215) for e in eyesP],0); layer=Ds*soften(lid_,6)[:,None]
-mm=lambda a:(np.linalg.norm(a,axis=1).mean()*1e3).round(2); print('his head against GNM mm',mm(D),'mean of both sides',mm(Ds),'lids only',mm(layer))
+# the surface is GNM's own, smooth, so that nobody wears the folds, eye bags, lips and lids of the detailed head. What its ages move is
+# kept as ages, below. GNM has a larger eyeball (14.9 mm) with a flat front. Ours is as large as a real one: it sits at the same place
+# with the same front, and the lids are laid on it, as high above it as they were
+x_=np.load(S+'fit24.npz')['x']; zb_=np.load(S+'basis.npz'); bk=np.full(len(T),-1); bk[SK]=np.arange(n); man_=lambda I:XT[I]+np.tensordot(x_,turn(IB[H_][:,I]),1); ca_=man_(SK)[bk[zb_['X']]].mean(0); cb_=np.load(S+'fit24.npz')['pos'].mean(0); put_=lambda I:(man_(I)-ca_)@r.T*k+cb_
+print('placed as the cage, mm',(np.abs(put_(SK)-C0).max()*1e3).round(4)); balls=[]
+for side_ in ('left_eye','right_eye'):
+    P_=put_(np.flatnonzero(grp(side_)&grp('scleras'))); s_=np.linalg.lstsq(np.c_[2*P_,np.ones(len(P_))],(P_**2).sum(1),rcond=None)[0]; balls.append((s_[:3],float(np.sqrt(s_[3]+s_[:3]@s_[:3]))))
+balls.sort(key=lambda b:-b[0][0]); R0=old['eyeRadius']; eyesN=[c_+[0,0,R_-R0] for c_,R_ in balls]; print('eyes',[e.round(5).tolist() for e in eyesN],'were',[e.round(5).tolist() for e in eyesP],'GNM radius mm',[round(R_*1e3,2) for _,R_ in balls])
+def onball(V):
+    V=V.copy()
+    for (c_,R_),e in zip(balls,eyesN):
+        v=V-c_; l=np.linalg.norm(v,axis=1); m=(l<.034)&(v[:,2]>.001); h=np.clip(l[m]-R_,-.0025,.02); rho=np.hypot(v[m,0],v[m,1]); rc=np.minimum(rho,.0097)
+        d_=e[2]+np.sqrt((R0+h)**2-np.minimum(rc,.97*(R0+h))**2)-c_[2]-np.sqrt((R_+h)**2-rc**2); V[m,2]+=d_*(1-smooth(rho,.0097,.0155))*(1-smooth(h,.0035,.0095))
+    return V
+layer=onball(X0)-X0
+mm=lambda a:(np.linalg.norm(a,axis=1).mean()*1e3).round(2); print('his head against GNM mm',mm(D),'mean of both sides',mm(Ds),'lids laid on the ball',mm(layer))
 B24=X0+layer; body=1-smooth(X0[:,1],-.185,-.125); B24=B24+body[:,None]*(H-B24)
 # the linings of the lids go on behind the eyeball, from the edge of the lid on
 lin=(M@np.clip(rows-1,0,1).astype(float)).clip(0,1); near_=np.min([np.linalg.norm(F-e,axis=1) for e in eyesP],0)
@@ -71,7 +83,13 @@ def behind(V,eyes,R=.0116):
     for e in eyes:
         v=V-np.array(e); l=np.linalg.norm(v,axis=1); m=(l<.019)&(lin>0); to=np.minimum(l,R-.0007); V[m]=np.array(e)+v[m]/l[m,None]*(l+lin*(to-l))[m,None]
     return V
-B24=behind(B24,old['eyes']['24'])
+old['eyes']={a:[e.tolist() for e in eyesN] for a in old['eyes']}
+def clear(V,eyes,least=.0004):
+    """the skin of the lids stays outside of the eyeball"""
+    V=V.copy()
+    for e in eyes: v=V-np.array(e); l=np.linalg.norm(v,axis=1); m=(l<R0+least)&(v[:,2]>.002)&(lin<.02); V[m]=np.array(e)+v[m]/l[m,None]*(R0+least)
+    return V
+print('lids in the ball: points',(np.min([np.linalg.norm(B24-e,axis=1)+9*((B24[:,2]<e[2]+.002)|(lin>.02)) for e in eyesN],0)<R0).sum()); B24=clear(behind(B24,old['eyes']['24']),eyesN)
 # the body stays under the shirt
 sh=un16('shirt'); ring=160; si=np.arange(len(sh)).reshape(-1,ring); su=np.roll(sh[si],-1,1)-np.roll(sh[si],1,1); sv=np.gradient(sh[si],axis=0); sn=np.cross(su,sv).reshape(-1,3); sn/=np.maximum(np.linalg.norm(sn,axis=1,keepdims=True),1e-12); sn*=np.sign((sn*(sh-np.array([0,-.25,-.03]))).sum(1).mean()); st=cKDTree(sh); low_y=B24[:,1]<-.125
 def under(V):
@@ -92,7 +110,9 @@ def moved(name,k=2):
     return soften(fill(take(i16(name))),k,.4)
 ages={a:moved(f'age{a}') for a in (58,90)}; skull=soften(take(rd('scalp',np.uint8)/255.),20)
 def calm(v): low=soften(v,400); return v+(skull*.85)[:,None]*(low-v)
-ages={a:behind(under(B24+calm(v)),old['eyes'][str(a)])-B24 for a,v in ages.items()}; morph={}
+# the edges of the lids of the detailed head sag unevenly, and would not close
+rim=soften(np.max([1-smooth(np.linalg.norm(B24-e,axis=1),.0135,.02) for e in eyesN],0),8)[:,None]
+ages={a:behind(under(B24+calm(v)*(1-.65*rim)+soften(calm(v),60)*.35*rim),old['eyes'][str(a)])-B24 for a,v in ages.items()}; morph={}
 edge_=(lab('eye_sockets')>.05)&(M@rows<.25)
 def shut(V,rest_,eyes):
     """turns the upper lid on around the eyeball until its edge meets that of the lower one"""
@@ -117,9 +137,12 @@ def unfold(V,rest_,eyes):
             K=(Jf.T@Jf+sp.diags(stay*1e-2+push)).tocsc(); X=splu(K).solve(Jf.T@smooth_to+(stay*1e-2)[:,None]*V[I]+push[:,None]*aim); v=X-e; l=np.linalg.norm(v,axis=1); least=.0116+.0009+.0011*smooth(v[:,2]/l,.72,.95); under_=(l<least)&(v[:,2]>.002)&~held; push=np.where(under_,1.,push*(l<least+.0002)); aim=e+v/l[:,None]*least[:,None]
         V[I]=X
     return V
+fe_,le_,ce_=mlp('expression'); N_='SURPRISE DISGUST SUCK COMPRESS_FACE STRETCH_FACE HAPPY SQUINT PLATYSMA BLOW FUNNELER SMILE_WIDE CORNERS_DOWN PUCKER WINK_LEFT WINK_RIGHT MOUTH_LEFT MOUTH_RIGHT LIPS_ROLL_IN SNARL TONGUE_CENTER'.split(); wink=np.zeros_like(X0)
+for w_ in ('WINK_LEFT','WINK_RIGHT'): c_=np.zeros((1,ce_),np.float32); c_[0,N_.index(w_)]=1; D_=M@(np.tensordot(fe_(np.concatenate([np.zeros((1,le_),np.float32),c_],1))[0],turn(EB[:,SK]),1)@r.T*k); e=eyesN[0 if D_[(X0[:,0]>0)].__abs__().sum()>D_[X0[:,0]<0].__abs__().sum() else 1]; D_=D_*(1-smooth(np.linalg.norm(X0-e,axis=1),.018,.03))[:,None]; print(w_,'moves mm',(np.linalg.norm(D_,axis=1).max()*1e3).round(1)); wink+=D_
+wink=onball(X0+wink)-onball(X0)
 for a in (24,58,90):
     at_=B24+(ages[a] if a>24 else 0)
-    for b in ('blink','blinkHalf'): to=at_+moved(f'morph_{b}{a}'); morph[f'{b}{a}']=behind(unfold(shut(to,at_,old['eyes'][str(a)]),at_,old['eyes'][str(a)]) if b=='blink' else to,old['eyes'][str(a)])-at_
+    for b in ('blink','blinkHalf'): to=at_+wink*(1 if b=='blink' else .42); morph[f'{b}{a}']=behind(unfold(shut(to,at_,old['eyes'][str(a)]),at_,old['eyes'][str(a)]) if b=='blink' else to,old['eyes'][str(a)])-at_
 # expressions: those of GNM, on its own points. The lips stay together: the least bent change that takes back what opens
 fe,le,ce=mlp('expression'); NAMES='SURPRISE DISGUST SUCK COMPRESS_FACE STRETCH_FACE HAPPY SQUINT PLATYSMA BLOW FUNNELER SMILE_WIDE CORNERS_DOWN PUCKER WINK_LEFT WINK_RIGHT MOUTH_LEFT MOUTH_RIGHT LIPS_ROLL_IN SNARL TONGUE_CENTER'.split()
 Ac=cc.neighbours(Q,n); Lc=sp.diags(1/np.asarray(Ac.sum(1)).ravel())@Ac-sp.eye(n); up_,lo_=[np.flatnonzero(grp(x_)[SK]&(C[:,2]>.085)) for x_ in ('upper_lip','lower_lip')]; dd,ii=cKDTree(C[lo_]).query(C[up_]); k_=dd<.0016; pa,pb=up_[k_],lo_[ii[k_]]; print('pairs of the lips',len(pa),'of',len(up_)); PR=sp.csr_matrix((np.r_[np.ones(len(pa)),-np.ones(len(pa))],(np.tile(np.arange(len(pa)),2),np.r_[pa,pb])),(len(pa),n)); far=sp.diags(smooth(np.linalg.norm(C-mouth,axis=1),.018,.05)*.3+3e-4)

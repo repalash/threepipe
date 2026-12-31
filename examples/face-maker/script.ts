@@ -42,7 +42,7 @@ const inOne = async(r: any) => {
             reader.readAsDataURL(blob)
         })
     }
-    return {...r, skin: {...r.skin, picture: await inside(r.skin?.picture)}, beard: {...r.beard, mask: await inside(r.beard?.mask)}}
+    return {...r, skin: {...r.skin, picture: await inside(r.skin?.picture)}, beard: {...r.beard, mask: await inside(r.beard?.mask)}, brows: {...r.brows, mask: await inside(r.brows?.mask)}}
 }
 /** The other way: short URLs, as each step of undo has a copy of the recipe */
 const apart = (r: any) => {
@@ -50,7 +50,7 @@ const apart = (r: any) => {
         const [, type, data] = url?.match(/^data:(image\/[\w+.-]+);base64,(.*)$/s) ?? []
         return data ? URL.createObjectURL(new Blob([Uint8Array.from(atob(data), c => c.charCodeAt(0))], {type})) : linked(url)
     }
-    return {...r, skin: {...r.skin, picture: short(r.skin?.picture)}, beard: {...r.beard, mask: short(r.beard?.mask)}}
+    return {...r, skin: {...r.skin, picture: short(r.skin?.picture)}, beard: {...r.beard, mask: short(r.beard?.mask)}, brows: {...r.brows, mask: short(r.brows?.mask)}}
 }
 const linked = (url?: string) => url?.startsWith('https://') ? url : ''
 
@@ -262,7 +262,7 @@ async function init() {
             {type: 'folder', label: 'Save', children: [
                 button('Copy link', async() => {
                     // a picture from this device cannot be in a link: the file of a recipe has it
-                    location.hash = 'face=' + btoa(JSON.stringify({...recipe, skin: {...recipe.skin, picture: linked(recipe.skin.picture)}, beard: {...recipe.beard, mask: linked(recipe.beard.mask)}}))
+                    location.hash = 'face=' + btoa(JSON.stringify({...recipe, skin: {...recipe.skin, picture: linked(recipe.skin.picture)}, beard: {...recipe.beard, mask: linked(recipe.beard.mask)}, brows: {...recipe.brows, mask: linked(recipe.brows.mask)}}))
                     await navigator.clipboard?.writeText(location.href)
                 }),
                 button('Save recipe (JSON)', async() => save(new Blob([JSON.stringify(await inOne(recipe), null, 2)], {type: 'application/json'}), 'face.json')),

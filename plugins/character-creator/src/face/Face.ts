@@ -23,6 +23,7 @@ import {
 } from '@threepipe/plugin-human'
 import {type CharacterExpression, type CharacterInfo, CharacterRig} from '@threepipe/plugin-character'
 import {type FaceIdentity, FaceModel, smoothNormals} from './FaceModel'
+import {growLashes} from './lashes'
 import type {FaceFolds} from './folds'
 import {FaceSkin, type FaceSkinSettings, type FacePicture} from './FaceSkin'
 
@@ -93,7 +94,14 @@ export interface FaceRecipe extends FaceIdentity {
         shine?: number
     }
     /** `amount`: how dense, 1 is normal, up to 3. `width`: how broad the brow is, 0.6 for a narrow one, 1.5 for a bushy one. `length` of the hairs in mm, 8 is normal */
-    brows?: {amount?: number, width?: number, length?: number, color?: HairColor}
+    brows?: {
+        amount?: number
+        width?: number
+        length?: number
+        color?: HairColor
+        /** URL of a picture, laid out like that of the skin: brows grow where it is bright, in place of the usual shape and {@link width} */
+        mask?: string
+    }
     /** Lines and folds, each with a strength: 1 is usual for the age, 0 none, 1.5 strong. Each person has their own. null: those of the head that the model was made from */
     lines?: FaceFolds | null
     /** The fine fair hair all over the face, that one sees from near. 1 is normal, 0 for none */
@@ -519,7 +527,7 @@ export class Face {
                 for (const o of scleraOf(r, this._scleraSize)) out.push(await pace.run(createScleraMapSteps(o)))
                 return out
             },
-            hair: async() => pace.run(this._growHair(r)), brows: async() => pace.run(this._makeBrows(r)), beard: async() => pace.run(this._growBeard(r, r.beard?.mask && (r.beard.amount ?? 0) > 0 ? sampler(await this._picture(r.beard.mask)) : undefined)), fuzz: async() => pace.run(this._growFuzz(r)),
+            hair: async() => pace.run(this._growHair(r)), brows: async() => pace.run(this._makeBrows(r, r.brows?.mask ? sampler(await this._picture(r.brows.mask)) : undefined)), beard: async() => pace.run(this._growBeard(r, r.beard?.mask && (r.beard.amount ?? 0) > 0 ? sampler(await this._picture(r.beard.mask)) : undefined)), fuzz: async() => pace.run(this._growFuzz(r)),
         }
         return make[part]()
     }
@@ -793,7 +801,7 @@ export class Face {
             return MathUtils.lerp(even[k], even[k + 1], v - k)
         }}
     }
-    private *_makeBrows(r: FaceRecipe): Steps<Mesh2 | undefined> {
+    private *_makeBrows(r: FaceRecipe, mask?: (u: number, v: number) => number): Steps<Mesh2 | undefined> {
         const {brows: b = {}, hair, seed = 0} = r
         const {amount = 1, width = 1, length = 8, color = hair?.color} = b, s = this._data.strands, [eu, pheo] = pigmentOf(color), arch = this._arch()
         const along = (p: Vector3) => (Math.abs(p.x) - arch.from) / (arch.to - arch.from)
@@ -803,8 +811,9 @@ export class Face {
         const brows = amount > 0 ? yield *growHairSteps(this._rest as any, {
             // the count is for the whole head
             count: 520000, seed: seed + 3, points: 8, radius: 4.6e-5, lengthVariation: 0.45, curl: 0.05, curls: 1, gravity: 0, tufts: 0.25,
-            where: p => {
+            where: (p, _, uv) => {
                 if (p.z < 0.03) return 0
+                if (mask) return 0.8 * amount * mask(uv.x, uv.y)
                 const t = along(p)
                 if (t < -0.06 || t > 1.04) return 0
                 const v = Math.abs(beside(p, t))
@@ -819,35 +828,23 @@ export class Face {
             // with fair hair brows are light brown. Paler ones look green in cool light: the pigment is yellow
             pigment: [Math.max(eu * 1.2, 0.8), Math.max(pheo, eu < 0.7 ? 0.25 : 0)], grey: 0.7 * (hair?.grey ?? 0),
         }) : undefined
-        // the lashes are those of the model
-        const keep: number[] = [], points: number[] = [], taper: number[] = [], {amount: many = 1, length: long = 1, curl: bent = 0} = r.eyes?.lashes ?? {}, random = seededRandom(seed * 7 + 5)
-        const p = s.points, {eyes, ages} = this.model.info, middle = eyes[ages[0]][0][1]
-        const lash = (o: number, n: number, scale: number, aside: number, turn: number) => {
-            const end = o + 3 * (n - 1), size = scale * Math.hypot(p[end] - p[o], p[end + 1] - p[o + 1], p[end + 2] - p[o + 2]), up = p[end + 1] > middle ? 1 : -1
-            for (let j = 0; j < n; j++) {
-                const at = o + 3 * j, bend = bent * size * (j / (n - 1)) ** 2, z = scale * (p[at + 2] - p[o + 2])
-                points.push(p[o] + scale * (p[at] - p[o]) + aside + turn * z, p[o + 1] + scale * (p[at + 1] - p[o + 1]) + 0.55 * up * bend, p[o + 2] + z - 0.12 * bend)
-                taper.push(s.taper[o / 3 + j])
-            }
-        }
+        // the lashes grow where the model has theirs: along the edges of the lids
+        const p = s.points, {eyes, ages} = this.model.info, roots: {at: number[], eye: number[], upper: boolean, strand: number}[] = []
         let first = 0
         s.counts.forEach((n, i) => {
-            // more than there are: again, a bit beside the first one, shorter and turned
-            const times = s.kind[i] === 2 ? 0 : Math.floor(many + random())
-            for (let k = 0; k < times; k++) {
-                lash(3 * first, n, long * (k ? 0.65 + 0.3 * random() : 1) * (0.9 + 0.2 * random()), k ? 0.0006 * (random() - 0.5) : 0, k ? 0.5 * (random() - 0.5) : 0)
-                keep.push(i)
-            }
+            const at = [p[3 * first], p[3 * first + 1], p[3 * first + 2]]
+            if (s.kind[i] > 2) roots.push({at, eye: eyes[ages[0]][at[0] > 0 ? 0 : 1], upper: s.kind[i] === 3, strand: i})
             first += n
         })
+        const {points, taper, of: grown, count} = growLashes(roots, r.eyes?.lashes ?? {}, seededRandom(seed * 7 + 5)), keep = grown.map(i => roots[i].strand)
         const pigment = keep.flatMap(i => {
             const k = Math.exp(0.8 * (Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1 - 0.5))
             return [Math.max(eu * 1.2, 2.5) * k, pheo * k]
         })
         const all = (own: number[], of?: ArrayLike<number>) => of ? own.concat(Array.from(of)) : own
         return HairPlugin.CreateHair(yield *createHairGeometrySteps({
-            points: new Float32Array(all(points, brows?.points)), counts: all(keep.map(i => s.counts[i]), brows?.counts), triangles: all(keep.map(i => s.triangles[i]), brows?.triangles),
-            taper: all(taper, brows?.taper), pigment: all(pigment, brows?.pigment), radius: all(keep.map(i => s.radius[i]), brows?.radius),
+            points: new Float32Array(all(points, brows?.points)), counts: all(keep.map(() => count), brows?.counts), triangles: all(keep.map(i => s.triangles[i]), brows?.triangles),
+            taper: all(taper, brows?.taper), pigment: all(pigment, brows?.pigment), radius: all(keep.map(() => 4.5e-5), brows?.radius),
         }), {scatter: 0.6, specular: 0.6 * (hair?.shine ?? 1), minWidth: 0.2, tufts: 0.3})
     }
 

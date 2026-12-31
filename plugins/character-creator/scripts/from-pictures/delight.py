@@ -15,6 +15,13 @@ hair = (sat < .45 * np.median(sat[(face > 0) & (w > .5)])) & (Y > 1.1 * tone @ [
 middle = cv2.erode(cv2.morphologyEx((face > 0).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((151, 151))), np.ones((130, 130))); hair = hair * (1 - middle) # there it is shine
 brows = cv2.dilate(brows * (cv2.GaussianBlur(Y, (0, 0), 3) < .45 * tone @ [.2126, .7152, .0722]).astype(np.float32), np.ones((9, 9))) # only the hair itself
 region = cv2.dilate(np.maximum(face, 0), np.ones((61, 61))) * (1 - cv2.dilate(ears, np.ones((9, 9)))) # the face and a bit around it
+# the brows of the picture say where brows grow (`brows.mask`), and leave the skin
+if os.environ.get('BROWS'):
+    dark = np.clip((.62 - cv2.GaussianBlur(Y, (0, 0), 4) / (tone @ [.2126, .7152, .0722])) / .35, 0, 1) * (cv2.dilate(brows, np.ones((25, 25))) > 0) * (w > .02); kept = np.zeros_like(dark) # the largest piece on each side, and not the shade that goes down beside the nose
+    for side in (slice(0, N // 2), slice(N // 2, N)):
+        d = dark[:, side]; k, lab_, st, _ = cv2.connectedComponentsWithStats((d > .15).astype(np.uint8)); big = lab_ == 1 + st[1:, 4].argmax(); top = np.where(big.any(0), big.argmax(0), N); down = np.arange(N)[:, None] - top[None]; kept[:, side] = d * big * (down < 46)
+    kept = np.sqrt(kept * kept[:, ::-1]) # what both sides have
+    all_dark, dark = dark, cv2.GaussianBlur(kept, (0, 0), 4); Image.fromarray((255 * dark.clip(0, 1)).astype(np.uint8)).save(os.environ['BROWS']); w = w * (cv2.dilate((all_dark > .06).astype(np.uint8), np.ones((15, 15))) == 0); brows = brows * 0
 # the lashes of the picture lie on the skin around the eyes: ours are strands. The edge of the lids, and what is dark a bit around
 hole = np.zeros((N, N), np.uint8); eyes_ = paint('eye_sockets'); seen = cv2.erode(cv2.morphologyEx((face > 0).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((181, 181))), np.ones((25, 25))); hole = cv2.morphologyEx(((face == 0) | (eyes_ > 0)).astype(np.uint8) * seen, cv2.MORPH_OPEN, np.ones((41, 41)))
 around = lambda k: cv2.dilate(hole, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)))
@@ -44,5 +51,7 @@ rng = np.random.default_rng(2); grain = sum(a * cv2.resize(rng.normal(size=(N //
 whole = cv2.morphologyEx(np.pad(m, 200), cv2.MORPH_CLOSE, np.ones((181, 181)))[200:-200, 200:-200]; ed = (cv2.GaussianBlur(cv2.erode(whole, np.ones((41, 41))), (0, 0), 14) * cv2.GaussianBlur(cv2.erode(m, np.ones((5, 5))), (0, 0), 2.5))[..., None]; out = np.exp(lf * ed + rest * (1 - ed))
 # between the lips: the inside of a lip, darker and redder, where the picture shows a dark line or nothing
 mouth = cv2.morphologyEx((lips > 0).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((91, 91))); lt = np.median(flat[(lips > 0) & (m > 0)], 0); dark = (flat.mean(2) < .55 * lt.mean()) | (m == 0); inner_ = cv2.GaussianBlur(cv2.dilate((mouth * dark).astype(np.uint8), np.ones((9, 9))).astype(np.float64) * mouth, (0, 0), 4)[..., None]; out = np.exp(np.log(np.maximum(out, 1e-4)) * (1 - inner_) + np.log(lt * [.72, .6, .62]) * inner_)
+rim = cv2.morphologyEx((eyes_ > 0).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((9, 9))); outline, _ = cv2.findContours(rim, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE); rim = cv2.drawContours(np.zeros((N, N), np.uint8), outline, -1, 1, -1)
+line = np.clip(cv2.GaussianBlur((cv2.dilate(rim, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9))) > 0).astype(np.float64), (0, 0), 3.5), 0, 1); out = out * (1 - float(os.environ.get('LINE', '0')) * line)[..., None] # the shade of the lashes on the edges of the lids
 out = out * np.array([float(x) for x in os.environ.get('TIMES', '1,1,1').split(',')]) # how much lighter, so that it looks like the picture in our light
 Image.fromarray((srgb(out).clip(0, 1) * 255).astype(np.uint8)).save(sys.argv[1], quality=95); print('base sRGB', (srgb(base) * 255).round())
