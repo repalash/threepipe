@@ -70,7 +70,7 @@ export class Place {
         this._sky.shadowFrustum = large * 1.15
         this._sky.shadow.normalBias = 0.02 + 0.001 * large
         sun.shadow.normalBias = 0.008 + 0.00039 * large
-        this._fog.density = 0.145 / Math.max(17, large * 0.72)
+        this._fog.density = 0.07 / Math.max(17, large * 0.72)
         this._viewer.renderManager.resetShadows()
     }
 

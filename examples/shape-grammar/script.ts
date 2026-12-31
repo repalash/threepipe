@@ -109,7 +109,7 @@ async function init() {
         while (of.leaf === undefined) of = of.parts[0]
         const hex = /tree|shrub|tuft/i.test(of.mesh!) ? '#7fa052' : now.colors[of.material ?? ''] ?? '#e6dcc8'
         let c = painted.get(hex)
-        if (!c) painted.set(hex, c = new Color(hex).multiplyScalar(0.88))
+        if (!c) painted.set(hex, c = new Color(hex).multiplyScalar(0.7))
         return c
     }
     const DUST = new Color('#b8a684'), SAWDUST = new Color('#d9ccb0')
