@@ -10,3 +10,11 @@ export const features = [
     {title: 'Settings panels', text: 'A panel for every plugin, material and object, made for you.', link: '/guide/ui-config.html'},
     {title: 'Your stack', text: 'TypeScript throughout. Works with React, Vue, Svelte, Angular or none of them.', link: '/guide/getting-started.html'},
 ]
+
+// threepipe cloud, one line each, under its picture
+export const cloud = [
+    {title: 'Asset catalog', text: 'Models, materials and environments, each with its license, and a free API.', link: '/guide/asset-catalog.html'},
+    {title: 'Drive', text: 'Your files and Light Studio projects, and a link to share them.', link: 'https://cloud.threepipe.org/drive'},
+    {title: 'In your app', text: 'Sign-in, file storage, sharing and a feedback dialog, as a plugin.', link: '/package/plugin-cloud.html'},
+    {title: 'For agents', text: 'An access link lets a coding agent upload and share files for you.', link: 'https://cloud.threepipe.org/account'},
+]

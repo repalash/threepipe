@@ -4,8 +4,8 @@ prev:
     link: './loading-files'
 
 next:
-    text: 'Materials Guide'
-    link: './materials'
+    text: 'Shape Grammars'
+    link: './grammars'
 ---
 
 # Sample Asset Catalog
@@ -114,7 +114,7 @@ curl -s 'https://cloud.threepipe.org/api/v1/catalog/assets?kind=model&order=-tri
 | Assets that share a look (facets, below) | `tag=style:cycladic&tag=size:large` |
 | One source, newest first | `source=poly-haven&order=-created` |
 | By name | `q=helmet` |
-| Made with AI | `tag=ai-generated` (only AI authors), `tag=ai-assisted` (with people) |
+| Made with AI | `tag=ai-generated` (only AI authors, or its source says so), `tag=ai-assisted` (with people) |
 | A few assets you know | `key=khronos/DamagedHelmet&key=poly-haven/courtyard` |
 
 Every page of a source or a list, one after the other:
@@ -233,7 +233,7 @@ most used are the ones threepipe will host), so prefer the file's own `url` in a
 
 - `role`: `author`, `co-author`, `original` (the asset is a port or a derivative of their work) or `tool` (what
   generated it).
-- `kind`: `person`, `organisation` or `ai`. A row with an AI author has the tag `ai-generated` (only AI authors) or
+- `kind`: `person`, `organisation` or `ai`. A row with an AI author has the tag `ai-generated` (only AI authors, or its source says so) or
   `ai-assisted` (with people).
 - `credit`: the source's own words for the contribution, when it has them (Poly Haven's `All`, `Photography`; the
   year of a copyright line).
@@ -439,6 +439,9 @@ isn't known. A legal mark (`LicenseRef-LegalMark-…`, a trademark notice for a 
 - `LicenseRef-CC-BY`, `LicenseRef-CC-BY-SA`, `LicenseRef-CC-BY-ND`: a Creative Commons licence that its source gives
   without a version (several of Blender's demo files); `metadata.license_note` has the source's words. Use them as
   that licence: credit; share alike (SA); share only unchanged, a format conversion is fine (ND).
+- `LicenseRef-ShareTextures`: [ShareTextures' own licence](https://www.sharetextures.com/p/license), based on CC0 but with rules
+  added: use the textures in anything, commercial too, without credit; don't redistribute the files (on another site, in a
+  plugin, in a collection) without its written permission.
 - An expression with `AND` has parts under each licence; all of them apply.
 - An empty `license` is not known yet: don't use those in public work.
 

@@ -1,7 +1,7 @@
 ---
 layout: false
-title: Real-time 3D for the web
-description: Build 3D viewers, configurators and interactive scenes with threepipe. Try real-time WebGI lighting, explore the asset catalog and open the 3D editor.
+title: The open cloud for 3D
+description: Find, make and share 3D in the browser, and build it into your own sites, apps and games. An asset catalog, a drive, a photo studio for 3D models and an open framework on three.js.
 ---
 
 <script setup>
