@@ -75,6 +75,11 @@ export const SLOTS = {
     // roads and rail (set 7): add this set's slots here only
     // home interior (set 8): add this set's slots here only
     // gameplay objects and weapons (set 9): add this set's slots here only
+    'steel-polished': {color: '#c9ced3', roughness: 0.18, metalness: 1}, // polished blades, guards, pommels (gameplay-set.spec.md 3)
+    leather: {color: '#5a3a22', roughness: 0.6, metalness: 0}, // grip covers, shield rim and grip wrap
+    silver: {color: '#d6d6d3', roughness: 0.25, metalness: 1}, // the silver coin
+    liquid: {color: '#a3122a', roughness: 0.08, metalness: 0, opacity: 0.85}, // potion fill (colour per variant)
+    ivory: {color: '#e9e2cf', roughness: 0.5, metalness: 0}, // ray skin (same), horn nocks (colour override)
     // town buildings (set 10): add this set's slots here only
     // rustic dwellings (set 11): add this set's slots here only
     // boats and ships (set 12): add this set's slots here only
