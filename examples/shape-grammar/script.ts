@@ -424,7 +424,10 @@ async function init() {
             await mine2
         }
         clearTimeout(slow)
-        if (ask !== asked || !object) { if (had && object) made.set(object, derive(making.params).tree); return }
+        if (ask !== asked || !object) {
+            if (had && object) made.set(object, derive(making.params).tree); else if (object) generators.release(object)
+            return
+        }
         busy(null)
         if (now.step >= 0 && stepped !== began) {
             // the story went on meanwhile: the real thing is kept until its step, which may be waiting for it
@@ -545,9 +548,11 @@ async function init() {
             const object = await viewer.import<IObject3D>(GENERATORS + 'model-grammar-' + name + '.js', {fileExtension: 'tpgen', seed: o.seed, params: 'Grass' in o.params ? {...o.params, Grass: 0.2} : o.params}).catch(() => undefined)
             clearTimeout(wait)
             busy(null)
-            if (crowd !== mine2) return
+            if (crowd !== mine2) { if (object) generators.release(object); return }
             if (!object) continue
             const thing = pack(object, trees)
+            // (what stands here is the packed copy)
+            generators.release(object)
             thing.position.set(o.at.x, 0, o.at.z)
             thing.visible = false
             o.object = thing
