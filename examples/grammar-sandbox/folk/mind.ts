@@ -25,7 +25,7 @@ export interface Decision {story: string, options: {wish: string, share: number}
 /** `story` and the wishes in; how well each fits (any number: larger fits better) */
 export type Judge = (story: string, wishes: string[]) => Promise<number[]>
 /** how surely the best one is taken: near 0 always, larger more often another one that fits nearly as well */
-const LOOSE = 0.7
+const LOOSE = 0.4
 
 export class Mind {
     readonly needs: Needs = {energy: 0.85, food: 0.7, company: 0.6, joy: 0.6}
