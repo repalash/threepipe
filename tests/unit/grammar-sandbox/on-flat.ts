@@ -6,9 +6,12 @@ import {type Given, type Gives, made} from '../../../examples/grammar-rts/play/m
 import {Match, type What} from '../../../examples/grammar-rts/play/match.js'
 import type {Placed} from '../../../examples/grammar-rts/things/things.js'
 import {Village} from '../../../examples/grammar-sandbox/folk/village.js'
-import {inIt, setTable, STOCK} from '../../../examples/grammar-sandbox/start.js'
+import {data, type Data, useData} from '../../../examples/grammar-sandbox/folk/data.js'
+import {inIt, setTable} from '../../../examples/grammar-sandbox/start.js'
 
 const read = (f: string) => JSON.parse(readFileSync(new URL('../../../examples/grammar-rts/items/' + f, import.meta.url), 'utf8'))
+// (every list filled: the page itself begins with empty ones)
+useData(JSON.parse(readFileSync(new URL('./full-data.json', import.meta.url), 'utf8')) as Data)
 const WHAT: Record<Gives, What> = {tree: 'wood', berry: 'food', stone: 'stone', ore: 'ore', deer: 'food'}, WIDE = {tree: 0.9, berry: 1.7, stone: 3.2, ore: 2.6, deer: 1}
 
 /** how many of a kind, about where (a part of the way from the middle to the edge, and round it by), how far apart */
@@ -47,7 +50,7 @@ export function begin(seed = 1) {
         yard: {x: 0, z: -6}, round: [[8, -8], [-8, -8]], villagers: 4, scouts: 1, known: true, buildings: [], height: land.height, shut: land.steep,
         sources: wood(seed, size).map((g, part) => ({item: g.kind, index: -1, part, x: g.x, z: g.z, what: WHAT[g.kind], kind: g.kind, left: 40, wide: WIDE[g.kind]})),
     })
-    Object.assign(play.world.players[0].res, STOCK)
+    Object.assign(play.world.players[0].res, data.stock)
     const things: Placed[] = CAMP.map((o, k) => ({...o, id: 5e6 + k})), page = {hour: 11, held: null as number | null, here: {x: 5, z: -10}}
     let n = seed
     const v = new Village(play, {things: () => things, look: part => part % 3 ? 'tree.oak-tree.1' : 'tree.pine-tree', here: () => page.here, hour: () => page.hour, carried: () => page.held}, () => { n = (n * 16807 + 11) % 2147483647; return n / 2147483647 })

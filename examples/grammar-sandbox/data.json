@@ -1,0 +1,624 @@
+{
+  "sections": [
+    {
+      "id": "rules",
+      "title": "Word rules",
+      "says": "If a sentence has one of these words, it means that job. Read from the top: the first that fits wins. * is up to three words between, [get] is any of the words for getting.",
+      "read": "folk/words.ts: clause()"
+    },
+    {
+      "id": "get",
+      "title": "Words for getting",
+      "says": "What [get] stands for in the word rules.",
+      "read": "folk/words.ts: fits()"
+    },
+    {
+      "id": "split",
+      "title": "Words between two jobs",
+      "says": "A sentence is cut in two at these, if a job follows.",
+      "read": "folk/words.ts: parse()"
+    },
+    {
+      "id": "polite",
+      "title": "Words that are skipped",
+      "says": "Taken off the start of a sentence before the rules look at it.",
+      "read": "folk/words.ts: clause()"
+    },
+    {
+      "id": "onlyTalk",
+      "title": "Only talk",
+      "says": "A sentence that begins like this is no job: they only answer.",
+      "read": "folk/words.ts: clause()"
+    },
+    {
+      "id": "need",
+      "title": "Words for needing",
+      "says": "\"We need a house\": with one of these and the name of a building, it is built.",
+      "read": "folk/words.ts: clause()"
+    },
+    {
+      "id": "here",
+      "title": "Words for here and there",
+      "says": "They mean where the mouse points, or else the middle of the picture.",
+      "read": "folk/words.ts: taskOf()"
+    },
+    {
+      "id": "everyone",
+      "title": "Words for all of them",
+      "says": "At the start of a sentence: everybody does it.",
+      "read": "folk/words.ts: called()"
+    },
+    {
+      "id": "ignored",
+      "title": "Words that say nothing",
+      "says": "Left out when the name of a thing is looked for.",
+      "read": "folk/places.ts: tokens()"
+    },
+    {
+      "id": "examples",
+      "title": "Example sentences",
+      "says": "Only when no word rule fits: the small model finds the one of these that is nearest in meaning, and its job is taken.",
+      "read": "folk/sense.ts: act()"
+    },
+    {
+      "id": "limits",
+      "title": "Limits",
+      "says": "sure: below this the small model is asked. alike: an example less alike than this does not count. carry: so much one takes along at once. wagon: so much a wagon holds.",
+      "read": "folk/words.ts, folk/sense.ts, folk/body.ts"
+    },
+    {
+      "id": "things",
+      "title": "What things are called",
+      "says": "Names for each thing one can put on the land, and what it is good for (that is for the small model).",
+      "read": "folk/places.ts: find()"
+    },
+    {
+      "id": "buildings",
+      "title": "What buildings are called",
+      "says": "The same for buildings.",
+      "read": "folk/places.ts: find(), folk/words.ts: building()"
+    },
+    {
+      "id": "nature",
+      "title": "What nature is called",
+      "says": "The same for trees, bushes, rocks and deer. The first is its name.",
+      "read": "folk/places.ts: find()"
+    },
+    {
+      "id": "worksOn",
+      "title": "What each job needs",
+      "says": "Which kind of thing a job is done at.",
+      "read": "folk/words.ts: taskOf()"
+    },
+    {
+      "id": "stores",
+      "title": "Where things are brought",
+      "says": "For each: the first of these that stands on the land.",
+      "read": "folk/village.ts: store()"
+    },
+    {
+      "id": "answers",
+      "title": "What they are asked about",
+      "says": "If talk has one of these words, they answer about that.",
+      "read": "folk/lines.ts: answer()"
+    },
+    {
+      "id": "characters",
+      "title": "Who they are, and what they say",
+      "says": "Five characters, given out in turn. One line of a list is picked by chance.",
+      "read": "folk/lines.ts, folk/village.ts"
+    },
+    {
+      "id": "names",
+      "title": "Names",
+      "says": "Given out in this order.",
+      "read": "folk/village.ts: _census()",
+      "reload": true
+    },
+    {
+      "id": "horses",
+      "title": "Names of horses",
+      "says": "For a horse with a wagon (People, Scout).",
+      "read": "folk/village.ts: _census()",
+      "reload": true
+    },
+    {
+      "id": "settings",
+      "title": "How it begins",
+      "says": "Numbers of the game that are other here.",
+      "read": "start.ts: setTable()",
+      "reload": true
+    },
+    {
+      "id": "stock",
+      "title": "What is in store at the start",
+      "says": "Buildings are paid from it.",
+      "read": "script.ts",
+      "reload": true
+    },
+    {
+      "id": "leftOut",
+      "title": "Parts of the game that are left out",
+      "says": "Rules, panels and places of Everytown that this sandbox does without.",
+      "read": "start.ts: inIt()",
+      "reload": true
+    },
+    {
+      "id": "models",
+      "title": "The small models",
+      "says": "What runs in this page, and how large it is to load (megabytes).",
+      "read": "talk/run-models.ts",
+      "fixed": true
+    },
+    {
+      "id": "hints",
+      "title": "What can be said",
+      "says": "Shown in the empty line, one after the other.",
+      "read": "talk/bar.ts"
+    }
+  ],
+  "rules": [
+    {
+      "job": "talk",
+      "words": []
+    },
+    {
+      "job": "follow",
+      "words": []
+    },
+    {
+      "job": "stop",
+      "words": []
+    },
+    {
+      "job": "come",
+      "words": []
+    },
+    {
+      "job": "build",
+      "words": []
+    },
+    {
+      "job": "haul",
+      "words": []
+    },
+    {
+      "job": "chop",
+      "words": []
+    },
+    {
+      "job": "mine",
+      "words": []
+    },
+    {
+      "job": "hunt",
+      "words": []
+    },
+    {
+      "job": "farm",
+      "words": []
+    },
+    {
+      "job": "pick",
+      "words": []
+    },
+    {
+      "job": "wave",
+      "words": []
+    },
+    {
+      "job": "dance",
+      "words": []
+    },
+    {
+      "job": "rest",
+      "words": []
+    },
+    {
+      "job": "go",
+      "words": []
+    }
+  ],
+  "get": [],
+  "split": [],
+  "polite": [],
+  "onlyTalk": [],
+  "need": [],
+  "here": [],
+  "everyone": [],
+  "ignored": [],
+  "examples": {
+    "go": [],
+    "come": [],
+    "follow": [],
+    "stop": [],
+    "rest": [],
+    "chop": [],
+    "mine": [],
+    "pick": [],
+    "hunt": [],
+    "farm": [],
+    "build": [],
+    "talk": [],
+    "wave": [],
+    "dance": [],
+    "haul": [],
+    "say": []
+  },
+  "limits": {
+    "sure": 0.7,
+    "alike": 0.34,
+    "carry": 10,
+    "wagon": 40
+  },
+  "things": {
+    "campfire": {
+      "words": [],
+      "like": ""
+    },
+    "well": {
+      "words": [],
+      "like": ""
+    },
+    "stall": {
+      "words": [],
+      "like": ""
+    },
+    "bench": {
+      "words": [],
+      "like": ""
+    },
+    "signpost": {
+      "words": [],
+      "like": ""
+    },
+    "cart": {
+      "words": [],
+      "like": ""
+    },
+    "barrels": {
+      "words": [],
+      "like": ""
+    },
+    "woodpile": {
+      "words": [],
+      "like": ""
+    },
+    "laundry": {
+      "words": [],
+      "like": ""
+    },
+    "garden": {
+      "words": [],
+      "like": ""
+    },
+    "hay": {
+      "words": [],
+      "like": ""
+    },
+    "boat": {
+      "words": [],
+      "like": ""
+    },
+    "stone-bridge": {
+      "words": [],
+      "like": ""
+    },
+    "timber-bridge": {
+      "words": [],
+      "like": ""
+    }
+  },
+  "buildings": {
+    "house": {
+      "words": [],
+      "like": ""
+    },
+    "farm": {
+      "words": [],
+      "like": ""
+    },
+    "granary": {
+      "words": [],
+      "like": ""
+    },
+    "lumber": {
+      "words": [],
+      "like": ""
+    },
+    "quarry": {
+      "words": [],
+      "like": ""
+    },
+    "market": {
+      "words": [],
+      "like": ""
+    },
+    "smithy": {
+      "words": [],
+      "like": ""
+    },
+    "barracks": {
+      "words": [],
+      "like": ""
+    },
+    "range": {
+      "words": [],
+      "like": ""
+    },
+    "stable": {
+      "words": [],
+      "like": ""
+    },
+    "workshop": {
+      "words": [],
+      "like": ""
+    },
+    "tower": {
+      "words": [],
+      "like": ""
+    },
+    "wall": {
+      "words": [],
+      "like": ""
+    },
+    "gate": {
+      "words": [],
+      "like": ""
+    },
+    "monument": {
+      "words": [],
+      "like": ""
+    },
+    "hall": {
+      "words": [],
+      "like": ""
+    }
+  },
+  "nature": {
+    "tree": {
+      "words": []
+    },
+    "berry": {
+      "words": []
+    },
+    "stone": {
+      "words": []
+    },
+    "ore": {
+      "words": []
+    },
+    "deer": {
+      "words": []
+    }
+  },
+  "worksOn": {
+    "chop": [],
+    "mine": [],
+    "pick": [],
+    "hunt": [],
+    "farm": []
+  },
+  "stores": {
+    "wood": [],
+    "food": [],
+    "stone": [],
+    "ore": []
+  },
+  "answers": [
+    {
+      "about": "thanks",
+      "words": []
+    },
+    {
+      "about": "name",
+      "words": []
+    },
+    {
+      "about": "joke",
+      "words": []
+    },
+    {
+      "about": "doing",
+      "words": []
+    },
+    {
+      "about": "why",
+      "words": []
+    },
+    {
+      "about": "well",
+      "words": []
+    },
+    {
+      "about": "hello",
+      "words": []
+    },
+    {
+      "about": "landed",
+      "words": []
+    }
+  ],
+  "characters": {
+    "cheerful": {
+      "yes": [],
+      "done": [],
+      "cannot": [],
+      "lifted": [],
+      "landed": [],
+      "what": [],
+      "hello": [],
+      "thanks": [],
+      "well": [],
+      "chats": [],
+      "answers": [],
+      "jokes": []
+    },
+    "dry": {
+      "yes": [],
+      "done": [],
+      "cannot": [],
+      "lifted": [],
+      "landed": [],
+      "what": [],
+      "hello": [],
+      "thanks": [],
+      "well": [],
+      "chats": [],
+      "answers": [],
+      "jokes": []
+    },
+    "grumpy": {
+      "yes": [],
+      "done": [],
+      "cannot": [],
+      "lifted": [],
+      "landed": [],
+      "what": [],
+      "hello": [],
+      "thanks": [],
+      "well": [],
+      "chats": [],
+      "answers": [],
+      "jokes": []
+    },
+    "dreamy": {
+      "yes": [],
+      "done": [],
+      "cannot": [],
+      "lifted": [],
+      "landed": [],
+      "what": [],
+      "hello": [],
+      "thanks": [],
+      "well": [],
+      "chats": [],
+      "answers": [],
+      "jokes": []
+    },
+    "horse": {
+      "yes": [],
+      "done": [],
+      "cannot": [],
+      "lifted": [],
+      "landed": [],
+      "what": [],
+      "hello": [],
+      "thanks": [],
+      "well": [],
+      "chats": [],
+      "answers": [],
+      "jokes": []
+    }
+  },
+  "names": ["Rowan", "Wren", "Ash", "Fern", "Robin", "Sorrel", "Reed", "Hazel", "Moss", "Linden", "Clay", "Sage"],
+  "horses": [],
+  "settings": [
+    {
+      "what": "Size of the land, metres a side",
+      "item": "map-shape",
+      "key": "size",
+      "value": 128
+    },
+    {
+      "what": "What land",
+      "item": "made-map",
+      "key": "land",
+      "value": "flat"
+    },
+    {
+      "what": "How many people",
+      "item": "villager",
+      "key": "count",
+      "value": 4
+    },
+    {
+      "what": "How many of them are women: a share",
+      "item": "villager",
+      "key": "women",
+      "value": 0.5
+    },
+    {
+      "what": "How fast they walk, metres a second",
+      "item": "villager",
+      "key": "speed",
+      "value": 2.1
+    },
+    {
+      "what": "How many horses with a wagon",
+      "item": "scout",
+      "key": "count",
+      "value": 0
+    },
+    {
+      "what": "How fast a horse goes, metres a second",
+      "item": "scout",
+      "key": "speed",
+      "value": 2.6
+    },
+    {
+      "what": "The hour it begins at",
+      "item": "day-movement",
+      "key": "hour",
+      "value": 10
+    },
+    {
+      "what": "A day takes, minutes",
+      "item": "day-movement",
+      "key": "length",
+      "value": 10
+    },
+    {
+      "what": "Wood in a tree",
+      "item": "gathering-rule",
+      "key": "tree",
+      "value": 40
+    },
+    {
+      "what": "Flowers in the grass",
+      "item": "field",
+      "key": "flowers",
+      "value": 0
+    },
+    {
+      "what": "Bare patches in the grass",
+      "item": "field",
+      "key": "bare",
+      "value": 0
+    },
+    {
+      "what": "Long grass",
+      "item": "field",
+      "key": "long",
+      "value": 0
+    }
+  ],
+  "stock": {
+    "food": 20,
+    "wood": 60,
+    "stone": 30,
+    "ore": 20
+  },
+  "leftOut": ["town-centre", "cottage-plot", "cottage", "pond", "start-panel", "saves-panel", "saving-rule", "raiding-rule", "opponent-rule", "winning-rule", "sight-rule", "training-rule", "housing-rule", "advancing-rule", "research-rule", "trading-rule", "sheltering-rule", "fighting-rule", "wandering-rule", "patrol-rule", "starting-stock-rule", "guide-panel", "ending-panel"],
+  "models": {
+    "sense": {
+      "for": "the meaning of a sentence",
+      "id": "Xenova/all-MiniLM-L6-v2",
+      "task": "feature-extraction",
+      "dtype": "q8",
+      "mb": 23,
+      "host": "https://files.threepipe.org/p/grammar-sandbox-models/{model}/",
+      "licence": "Apache-2.0"
+    },
+    "ears": {
+      "for": "your voice to text (English)",
+      "id": "onnx-community/moonshine-tiny-ONNX",
+      "task": "automatic-speech-recognition",
+      "dtype": "q8",
+      "mb": 28,
+      "host": "https://huggingface.co/{model}/resolve/{revision}/",
+      "licence": "MIT"
+    }
+  },
+  "hints": []
+}

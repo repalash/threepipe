@@ -12,15 +12,14 @@ import {loadTable} from '../grammar-rts/items/table.js'
 import {Weather} from '../grammar-rts/items/weather.js'
 import {kitSoon} from '../grammar-rts/looklab/hall.js'
 import {makeViewer} from '../grammar-rts/review/look.js'
-import {HOLDS} from './folk/body.js'
+import {data, type Data, hasExamples, type ModelId, onData, useData} from './folk/data.js'
 import {Sense} from './folk/sense.js'
-import {messagesFor, tidy} from './folk/talker.js'
 import {Village} from './folk/village.js'
-import {inIt, nothingPlaced, setTable, STOCK} from './start.js'
+import {inIt, nothingPlaced, setTable} from './start.js'
 import {Bar} from './talk/bar.js'
 import {Bubbles} from './talk/bubbles.js'
+import {anyChanged, putAllBack, withChanges} from './talk/data-view.js'
 import {Ears} from './talk/ears.js'
-import type {ModelId} from './talk/model-list.js'
 import {Models} from './talk/models.js'
 import {Inside} from './talk/inside.js'
 import {Wagon} from './wagon.js'
@@ -41,6 +40,8 @@ async function init() {
     const busy = (text: string, part: number) => { el('busy').textContent = text; el('loading').style.setProperty('--part', String(part)) }
     kitSoon()
     gardenSoon()
+    // (all that is known, before anything reads it)
+    useData(withChanges(await fetch(new URL('./data.json', import.meta.url).href).then(async r => r.json() as Promise<Data>)))
     const [made, table, played] = await Promise.all([makeViewer(canvas, phone, phone ? 12 : 24), loadTable(), fetch(new URL('../grammar-rts/items/play.json', import.meta.url).href).then(async r => r.json() as Promise<string[]>)]), {viewer} = made, has = inIt(played)
     setTable(table)
     busy('Growing the grass…', 0.35)
@@ -61,7 +62,7 @@ async function init() {
 
     busy('One moment…', 0.6)
     await game.start({battle: false, people: 'lowland', rivals: 0, level: 'normal', land: 'flat', seed: Number(q.get('seed') ?? 1) || 1, known: true})
-    Object.assign(play.world.players[0].res, STOCK)
+    Object.assign(play.world.players[0].res, data.stock)
 
     // ── who lives here
     let over: {x: number, y: number} | null = null
@@ -90,8 +91,10 @@ async function init() {
     const pick = (id: number | null) => { sandbox!.pick(id); const s = id === null ? undefined : village.spotOf(id); if (s) controls.flyTo({x: s.x, z: s.z, dist: Math.min(controls.goal.dist, 34)}) }
     const load = async(m: ModelId) => {
         if (!await models.load(m)) return
-        if (m === 'sense' && !village.helps.understand) village.helps.understand = (await new Sense(models.embed).load()).understand
-        if (m === 'voice') village.helps.talk = async(who, said, v) => tidy(await models.talk(messagesFor(who, said, v, field.time.hour)), who.name)
+        if (m !== 'sense' || village.helps.understand) return
+        const sense = await new Sense(models.embed).load()
+        village.helps.understand = sense.understand
+        onData(() => void sense.load())
     }
     /** who was told something last: shown when nobody is picked */
     let last: number | null = null
@@ -122,7 +125,7 @@ async function init() {
             let o = wagons.get(s.id)
             if (!o) { wagons.set(s.id, o = new Wagon()); game.root.add(o.root) }
             const air = game.hanging.people.find(a => a.id === s.id), p = play.state.people.find(a => a.id === s.id), at = air?.root.position
-            if (at) o.step({x: at.x, z: at.z, angle: air!.angle}, high, s.load, HOLDS, Math.max(0, at.y - high(at.x, at.z))); else if (p) o.step(p, high, s.load, HOLDS)
+            if (at) o.step({x: at.x, z: at.z, angle: air!.angle}, high, s.load, data.limits.wagon, Math.max(0, at.y - high(at.x, at.z))); else if (p) o.step(p, high, s.load, data.limits.wagon)
         }
     }
     viewer.renderManager.addEventListener('preRender', () => { viewer.scene.updateMatrixWorld(); viewer.scene.matrixWorldAutoUpdate = false })
@@ -155,11 +158,23 @@ async function init() {
     busy('', 1)
     requestAnimationFrame(() => requestAnimationFrame(() => { el('loading').classList.add('gone'); setTimeout(() => el('loading').remove(), 700) }))
     // the one that understands comes by itself (not on a line that is paid by what goes through it: there one asks for them)
-    if (q.get('models') !== '0' && !(navigator as any).connection?.saveData) void load('sense')
+    if (q.get('models') !== '0' && !(navigator as any).connection?.saveData) {
+        // (once it has examples to compare with: before that it is of no use)
+        const wants = () => { if (hasExamples() && models.state.sense === 'none') void load('sense') }
+        onData(wants)
+        wants()
+    }
 }
 
 _testStart()
 init().catch(e => {
     console.error(e)
     el('busy').textContent = 'Could not start: ' + (e?.message ?? e)
+    if (!anyChanged()) return
+    // (it may be what was written in the lists)
+    const b = document.createElement('button')
+    b.textContent = 'Put the data back and try again'
+    b.style.padding = '8px 16px'
+    b.onclick = () => { putAllBack(); location.reload() }
+    el('loading').append(b)
 }).finally(_testFinish)

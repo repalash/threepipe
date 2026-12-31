@@ -3,21 +3,19 @@ import {TILE} from '../../grammar-rts/sim/defs.js'
 import type {Match} from '../../grammar-rts/play/match.js'
 import type {Command, Unit, World} from '../../grammar-rts/sim/world.js'
 import {isBridge, type Placed, THINGS} from '../../grammar-rts/things/things.js'
-import {Body, HOLDS} from './body.js'
-import {answer, LINES, pick} from './lines.js'
-import {Memory, type Trait, TRAITS, WAGON} from './memory.js'
-import {BUILDS, type Spot, spotsOf} from './places.js'
+import {Body} from './body.js'
+import {data, hasExamples} from './data.js'
+import {answer, pick} from './lines.js'
+import {Memory} from './memory.js'
+import {type Spot, spotsOf} from './places.js'
 import {Trace} from './trace.js'
-import {called, closest, type Heard, parse, SURE, type Task} from './words.js'
+import {called, closest, type Heard, parse, type Task} from './words.js'
 
 // All who live here, and what they share: where everything is, where things are brought, who hears what is said. It runs on the match
 // (play/match.ts) as it goes on, with the sandbox open: whoever is put on the land gets a name, whoever is taken off is gone (and
 // is the same one again when that is taken back). Nothing here draws.
 
-export const NAMES = ['Rowan', 'Wren', 'Ash', 'Fern', 'Robin', 'Sorrel', 'Reed', 'Hazel', 'Moss', 'Linden', 'Clay', 'Sage'], HORSES = ['Clover', 'Biscuit', 'Thistle', 'Pepper']
 type Res = 'food' | 'wood' | 'stone' | 'ore'
-/** where each thing can be brought, besides what the rules know (granary, sawmill, hall) */
-const STORES: Record<Res, string[]> = {wood: ['woodpile', 'campfire'], food: ['stall', 'barrels', 'campfire'], stone: ['signpost', 'woodpile', 'campfire'], ore: ['stall', 'campfire']}
 /** (bits of the ways' map: sim/path.ts has 1, 2 and 4) */
 const THING = 8
 
@@ -28,14 +26,14 @@ export class Soul {
     trace: Trace | null = null
     /** a wagon's */
     readonly load: {what: Res | null, many: number} = {what: null, many: 0}
-    constructor(readonly id: number, readonly name: string, readonly wagon: boolean, trait: Trait, private _v: Village) { this.body = new Body(this, _v); this.memory = new Memory(this, trait, _v) }
-    says(text: string) { this._v.said(this, text) }
+    constructor(readonly id: number, readonly name: string, readonly wagon: boolean, who: string, private _v: Village) { this.body = new Body(this, _v); this.memory = new Memory(this, who, _v) }
+    /** (no line for it: they say nothing) */
+    says(text: string) { if (text) this._v.said(this, text) }
 }
 
-/** the models: who understands more than words (sense.ts), who talks (talker.ts); both may be missing */
+/** the small model that understands more than words (sense.ts); it may be missing */
 export interface Helps {
     understand?: (text: string, v: Village, self: Soul, first: Heard, trace?: Trace) => Promise<Heard>
-    talk?: (who: Soul, said: string, v: Village) => Promise<string>
 }
 export interface Place {
     things(): readonly Placed[]
@@ -74,8 +72,8 @@ export class Village {
         const held = this._place.carried(), now = this.time
         for (const s of this.souls.values()) {
             const is = s.id === held
-            if (is && !s.body.held) { this.order({c: 'stop', p: 0, ids: [s.id]}); this.play.acts.delete(s.id); s.says(pick(LINES[s.memory.trait.tone].lifted, this.random)); s.memory.remember('the player lifted you high into the air') }
-            if (!is && s.body.held && this.random() < 0.7) s.says(pick(LINES[s.memory.trait.tone].landed, this.random))
+            if (is && !s.body.held) { this.order({c: 'stop', p: 0, ids: [s.id]}); this.play.acts.delete(s.id); s.says(pick(s.memory.character.lifted, this.random)); s.memory.remember('the player lifted you high into the air') }
+            if (!is && s.body.held && this.random() < 0.7) s.says(pick(s.memory.character.landed, this.random))
             s.body.held = is
         }
         if (now - this._then < 0.1 && now >= this._then) return
@@ -89,8 +87,8 @@ export class Village {
             if (u.owner !== 0 || u.type !== 'folk' && u.type !== 'pathfinder' || this.souls.has(u.id)) continue
             let s = this._ever.get(u.id)
             if (!s) {
-                const wagon = u.type === 'pathfinder', k = this._named[+wagon]++, l = wagon ? HORSES : NAMES, name = l[k % l.length] + (k >= l.length ? ' ' + (Math.floor(k / l.length) + 1) : '')
-                this._ever.set(u.id, s = new Soul(u.id, name, wagon, wagon ? WAGON : TRAITS[k % TRAITS.length], this))
+                const wagon = u.type === 'pathfinder', k = this._named[+wagon]++, list = wagon ? data.horses : data.names, l = list.length ? list : [wagon ? 'Horse' : 'Person'], all = Object.keys(data.characters).filter(c => c !== 'horse'), name = l[k % l.length] + (k >= l.length ? ' ' + (Math.floor(k / l.length) + 1) : '')
+                this._ever.set(u.id, s = new Soul(u.id, name, wagon, wagon ? 'horse' : all[k % all.length], this))
             }
             if (s.wagon) this.play.loose.add(u.id)
             this.souls.set(u.id, s)
@@ -147,19 +145,19 @@ export class Village {
     store(what: Res, from: {x: number, z: number}): Spot | undefined {
         const all = this.spots(), h = this._half, b = this.world.nearestDrop(0, what, from.x + h, from.z + h)
         if (b) return all.find(s => s.id === b.id)
-        for (const k of STORES[what]) { const s = closest(all.filter(o => o.kind === k), from); if (s) return s }
+        for (const k of data.stores[what]) { const s = closest(all.filter(o => o.kind === k), from); if (s) return s }
         return closest(all.filter(s => s.sort === 'thing'), from) ?? {...this.here(), x: 0, z: 0}
     }
     /** a wagon that waits near by, with room */
     wagonFor(from: {x: number, z: number}): Spot | undefined {
-        const all = [...this.souls.values()].filter(s => s.wagon && !s.body.held && s.load.many < HOLDS && s.body.task?.act !== 'haul').flatMap(s => { const o = this.spotOf(s.id); return o && Math.hypot(o.x - from.x, o.z - from.z) < 9 ? [o] : [] })
+        const all = [...this.souls.values()].filter(s => s.wagon && !s.body.held && s.load.many < data.limits.wagon && s.body.task?.act !== 'haul').flatMap(s => { const o = this.spotOf(s.id); return o && Math.hypot(o.x - from.x, o.z - from.z) < 9 ? [o] : [] })
         return closest(all, from)
     }
     unload(who: Soul, u: Unit, wagon: number | null) {
         const what = u.carry as Res, many = Math.round(u.carryN), w = wagon === null ? null : this.souls.get(wagon)
         u.carry = null
         u.carryN = 0
-        if (w && (!w.load.many || w.load.what === what)) { w.load.what = what; w.load.many = Math.min(HOLDS, w.load.many + many) } else this.world.players[0].res[what] += many
+        if (w && (!w.load.many || w.load.what === what)) { w.load.what = what; w.load.many = Math.min(data.limits.wagon, w.load.many + many) } else this.world.players[0].res[what] += many
         who.memory.remember(w ? `you loaded ${many} ${what} on ${w.name}'s wagon` : `you brought in ${many} ${what}`)
     }
     bring(who: Soul) { const {load} = who; if (load.what) { this.world.players[0].res[load.what] += load.many; who.memory.remember(`you brought in ${load.many} ${load.what}`) } load.what = null; load.many = 0 }
@@ -180,7 +178,7 @@ export class Village {
     /** two who have met: a few words to and fro; `news`: what one was told to tell */
     *chat(a: Soul, b: Soul, news?: string): Generator<void, boolean, void> {
         const wait = (s: number) => a.body.wait(s), seen = () => { const o = this.spotOf(b.id), m = this.spotOf(a.id); if (o) a.body.face(o); if (m) b.body.face(m) }
-        const over = {is: false}, la = LINES[a.memory.trait.tone], lb = LINES[b.memory.trait.tone], end = this.time + 14
+        const over = {is: false}, la = a.memory.character, lb = b.memory.character, end = this.time + 14
         // (the other one stops for it)
         b.body.between((function*(this: Village): Generator<void, boolean, void> { while (!over.is && this.time < end) yield; return true }).call(this))
         try {
@@ -203,7 +201,7 @@ export class Village {
         for (const s of who) {
             s.trace = new Trace(said)
             if (voice) s.trace.add({title: 'Your voice becomes text', says: `"${said}" (${voice.seconds.toFixed(1)} s of speech, written down in ${(voice.took / 1000).toFixed(1)} s by a 28 MB model)`, code: 'talk/ears.ts, talk/run-models.ts'})
-            s.trace.add({title: `Who is meant: ${s.name}`, says: how, code: 'folk/words.ts: called()'})
+            s.trace.add({title: `Who is meant: ${s.name}`, says: how, code: 'folk/words.ts: called()', data: 'names'})
         }
         await Promise.all(who.map(async s => this._hears(s, text)))
         return who
@@ -211,19 +209,18 @@ export class Village {
     private async _hears(s: Soul, text: string) {
         const here = this.here(), first = parse(text, {spots: this.spots(), ...s.body.at, self: s.id, here, trace: s.trace ?? undefined})
         let h = first, by: 'words' | 'model' = 'words'
-        if (first.sure < SURE && !this.helps.understand) s.trace?.add({title: 'The small model is not there yet', says: 'It is still being loaded (23 MB), so what the words say is taken.', code: 'folk/village.ts: _hears()'})
-        if (first.sure < SURE && this.helps.understand) { try { h = await this.helps.understand(text, this, s, first, s.trace ?? undefined); if (h !== first) by = 'model' } catch (e) { console.warn('sense:', e) } }
+        if (first.sure < data.limits.sure && !(this.helps.understand && hasExamples())) s.trace?.add({title: 'The small model is not asked', says: hasExamples() ? 'It is not loaded yet (23 MB), so what the words say is taken.' : 'It has no example sentences to compare with: the list is empty.', code: 'folk/village.ts: _hears()', data: 'examples'})
+        if (first.sure < data.limits.sure && this.helps.understand && hasExamples()) { try { h = await this.helps.understand(text, this, s, first, s.trace ?? undefined); if (h !== first) by = 'model' } catch (e) { console.warn('sense:', e) } }
         s.memory.remember(`the player said to you: "${text}"`)
         this.heard(s, h, by)
-        const does = h.tasks.filter(t => t.act !== 'say'), l = LINES[s.memory.trait.tone]
-        s.trace?.add({title: 'What came out', says: does.length ? does.map(t => `{act: '${t.act}'${t.type ? `, type: '${t.type}'` : ''}${t.to ? `, to: ${t.to.name} at ${t.to.x.toFixed(0)}, ${t.to.z.toFixed(0)}` : ''}${t.words ? `, words: '${t.words}'` : ''}}`).join('  then  ') : 'Nothing to do: they only answer.', code: 'folk/village.ts: _hears()'})
+        const does = h.tasks.filter(t => t.act !== 'say'), l = s.memory.character
+        s.trace?.add({title: 'What came out', says: does.length ? does.map(t => `{act: '${t.act}'${t.type ? `, type: '${t.type}'` : ''}${t.to ? `, to: ${t.to.name} at ${t.to.x.toFixed(0)}, ${t.to.z.toFixed(0)}` : ''}${t.words ? `, words: '${t.words}'` : ''}}`).join('  then  ') : 'No job. They only answer, if they have a line for it.', code: 'folk/village.ts: _hears()'})
         if (does.length) {
             s.body.does(does)
             if (does[0].act !== 'talk' || !does[0].words) s.says(pick(l.yes, this.random))
             return
         }
         // (only talk: they go on with what they do)
-        if (this.helps.talk) { try { const reply = await this.helps.talk(s, text, this); if (reply) { s.says(reply); s.memory.remember(`you answered: "${reply}"`); return } } catch (e) { console.warn('talk:', e) } }
         s.says(h.sure < 0.35 && !/\?/.test(text) && text.split(' ').length > 1 ? pick(l.what, this.random) : answer(s, text, this))
     }
     /** a task in words */
@@ -239,7 +236,7 @@ export class Village {
         case 'pick': return 'picking berries'
         case 'hunt': return 'hunting deer'
         case 'farm': return 'working in the field'
-        case 'build': return `building ${t.type ? 'a ' + (BUILDS[t.type]?.[0] ?? t.type) : 'something'}`
+        case 'build': return `building ${t.type ? 'a ' + (data.buildings[t.type]?.words[0] ?? t.type) : 'something'}`
         case 'talk': return `going to talk to ${the || 'somebody'}`
         case 'wave': return 'waving'
         case 'dance': return 'dancing'

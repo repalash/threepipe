@@ -18,10 +18,20 @@ test('grammar-sandbox: folk live there, do what they are told, and can be lifted
     const id = await page.evaluate(() => { const {village, pick} = (window as any).__sandbox, s = [...village.souls.values()].find((o: any) => o.name === 'Ash') as any; pick(s.id); return s.id as number })
     const does = async() => page.evaluate(i => { const s = (window as any).__sandbox.village.souls.get(i); return s.body.held ? 'held' : s.body.task?.act }, id)
     await expect(page.locator('.f-to')).toHaveText('Ash')
-    await page.locator('.f-say input').fill('stop')
-    await page.keyboard.press('Enter')
+    // the lists are empty: nothing is understood, and it says why
+    const say = async(text: string) => { await page.locator('.f-say input').fill(text); await page.keyboard.press('Enter') }
+    await say('stop')
+    await expect(page.locator('.f-inside li')).toContainText(['There are no word rules yet'])
+    expect(await does()).toBe(undefined)
+    // a word is written in the list, and counts at once
+    await page.locator('.f-from', {hasText: 'Word rules'}).first().click()
+    await page.getByLabel('Word rules: 3. stop').fill('stop')
+    await page.keyboard.press('Tab')
+    await expect(page.locator('.f-data summary', {hasText: 'Word rules'})).toContainText('changed')
+    await say('stop')
     await expect.poll(does).toBe('stop')
     // what happened inside is shown, step by step, and what goes on now
+    await page.getByRole('button', {name: 'Steps'}).click()
     await expect(page.locator('.f-inside li').first()).toContainText('Who is meant: Ash')
     await expect(page.locator('.f-inside li')).toContainText(['"stop" means stop'])
     await expect(page.locator('.f-now')).toContainText('waiting here')

@@ -1,5 +1,7 @@
 /** Those who live in the sandbox (examples/grammar-sandbox/folk): what they understand by words, what they do for it, what they do by themselves. */
+import {readFileSync} from 'node:fs'
 import {describe, expect, test} from 'vitest'
+import {changed, data, type Data, useData} from '../../../examples/grammar-sandbox/folk/data.js'
 import {apart, find, near} from '../../../examples/grammar-sandbox/folk/places.js'
 import {called, parse} from '../../../examples/grammar-sandbox/folk/words.js'
 import {begin} from './on-flat.js'
@@ -147,5 +149,42 @@ describe('who is there', () => {
         w.insertUnit(u)
         g.run(0.3)
         expect(g.v.souls.get(u.id)).toBe(s)
+    })
+})
+
+describe('the lists', () => {
+    const file = JSON.parse(readFileSync(new URL('../../../examples/grammar-sandbox/data.json', import.meta.url), 'utf8')) as Data, full = JSON.parse(JSON.stringify(data)) as Data
+    test('empty, as the page begins: nothing is understood, nothing breaks', async() => {
+        useData(JSON.parse(JSON.stringify(file)) as Data)
+        try {
+            const g = begin(), s = g.who('Rowan')
+            for (const said of ['Rowan, chop a tree', 'Rowan, hello', 'Rowan, build a house and dance', 'Rowan', 'Rowan, why?']) {
+                await g.v.hear(said, null)
+                g.run(2)
+                expect(s.body.task).toBe(null)
+            }
+            await g.v.hear('Rowan, chop a tree', null)
+            expect(s.trace!.steps.map(t => t.says)).toEqual(expect.arrayContaining(['There are no word rules yet: the list is empty.', 'It has no example sentences to compare with: the list is empty.']))
+            expect(g.said).toEqual([])
+        } finally { useData(full) }
+    })
+    test('filled one after the other: a word, then what the job needs', async() => {
+        useData(JSON.parse(JSON.stringify(file)) as Data)
+        try {
+            const g = begin(), s = g.who('Rowan')
+            data.rules.find(r => r.job === 'chop')!.words = ['chop']
+            changed()
+            await g.v.hear('Rowan, chop', null)
+            expect(s.trace!.steps.map(t => t.says)).toEqual(expect.arrayContaining(['Word rule 7 fits: "chop" means chop.', 'The list does not say what one can chop.']))
+            g.run(1)
+            expect(s.trace!.steps.at(-1)!.title).toBe('Could not be done: chop')
+            data.worksOn.chop = ['tree']
+            changed()
+            const had = g.res.wood
+            await g.v.hear('Rowan, chop', null)
+            g.run(90, () => !s.body.busy)
+            expect(g.res.wood).toBeGreaterThan(had)
+            expect(s.trace!.steps.at(-1)!.title).toBe('Done: chop')
+        } finally { useData(full) }
     })
 })

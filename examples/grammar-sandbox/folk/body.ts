@@ -1,5 +1,6 @@
 import type {Unit, World} from '../../grammar-rts/sim/world.js'
 import {TILE} from '../../grammar-rts/sim/defs.js'
+import {data} from './data.js'
 import {closest, sourcesOf, type Task} from './words.js'
 import type {Spot} from './places.js'
 import type {Soul, Village} from './village.js'
@@ -11,8 +12,6 @@ import type {Soul, Village} from './village.js'
 type Script = Generator<void, boolean, void>
 /** as near as this one is there (metres) */
 const THERE = 0.9
-/** what one takes along at once, and what the wagon holds */
-export const LOAD = 10, HOLDS = 40
 
 export class Body {
     task: Task | null = null
@@ -73,7 +72,7 @@ export class Body {
         if (!u) return ''
         if (this.held) return 'In your hand'
         const full = u.carryN > 0.5 ? `, ${Math.floor(u.carryN)} ${u.carry} in hand` : ''
-        if (u.anim === 'gather') return `Working: ${Math.floor(u.carryN)} of ${LOAD} ${u.carry ?? ''}`
+        if (u.anim === 'gather') return `Working: ${Math.floor(u.carryN)} of ${data.limits.carry} ${u.carry ?? ''}`
         if (u.anim === 'build' && t?.kind === 'building') return `Building: ${Math.round(t.progress * 100)}%`
         if (o) return `Walking: ${this.way.reduce((s, p, k, l) => s + (k ? Math.hypot(p.x - l[k - 1].x, p.z - l[k - 1].z) : 0), 0).toFixed(1)} m to go${full}`
         if (this._between) return 'Listening to somebody'
@@ -163,7 +162,7 @@ export class Body {
                 yield
                 if (this._wasLifted) tries = -1
                 // (full: where to is our affair, the rules only know of stores)
-                if (u.carryN >= LOAD - 1e-6 || u.order?.kind === 'drop') break
+                if (u.carryN >= data.limits.carry - 1e-6 || u.order?.kind === 'drop') break
             }
             const u = this.unit
             if (u && u.carryN > 0.5) return yield* this._deliver()
@@ -212,7 +211,7 @@ export class Body {
         const to = t.to && this._v.spot(t.to)
         if (!to || !(yield* this.walk(to, 2.2))) return false
         const end = this._v.time + 45
-        while (this._v.time < end && this._soul.load.many < HOLDS) yield
+        while (this._v.time < end && this._soul.load.many < data.limits.wagon) yield
         return this._soul.load.many > 0 ? yield* this._unload() : true
     }
     private *_unload(to?: Spot): Script {
