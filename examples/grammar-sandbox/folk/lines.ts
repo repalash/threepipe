@@ -14,7 +14,7 @@ export function answer(s: Soul, said: string, v: Village): string {
     case 'thanks': return any(l.thanks)
     case 'name': return `I am ${s.name}. ${any(l.hello)}`.trim()
     case 'joke': return any(l.jokes)
-    case 'doing': return task && task.act !== 'say' ? `I am ${v.wordsFor(task)}.` : s.memory.all.length ? `Nothing much. Before, ${s.memory.all.at(-1)!.replace(/^you/, 'I').replace(/\byour\b/g, 'my')}.` : 'Nothing much.'
+    case 'doing': return task ? `You told me: ${task.text}.` : s.memory.all.length ? `Nothing much. Before, ${s.memory.all.at(-1)!.replace(/^you/, 'I').replace(/\byour\b/g, 'my')}.` : 'Nothing much.'
     case 'why': return task ? 'You told me to.' : any(l.answers)
     case 'well': return any(l.well)
     case 'hello': return any(l.hello)

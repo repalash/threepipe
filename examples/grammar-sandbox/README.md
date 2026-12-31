@@ -22,9 +22,9 @@ All that is known and not worked out is in one file, `data.json`; the code only 
 | `data.json`, `folk/data.ts` | the lists; what holds them |
 | `script.ts`, `start.ts` | the page; what it begins with (which of the game's rules are left out, the numbers) |
 | `folk/village.ts` | all who live here and what they share: where things are, where they are brought, who hears what |
-| `folk/body.ts` | how a task is done: one small script (a generator) for each act, by the orders of the game's rules (`sim/world.ts`) |
+| `folk/body.ts` | how a job is done: its steps one after the other, and the moves a step can be (`MOVES`), by the orders of the game's rules (`sim/world.ts`) |
 | `folk/memory.ts` | whose lines somebody has, and what happened to them lately |
-| `folk/words.ts`, `places.ts` | what is said, by its words: act and target, typing mistakes forgiven, chores one after the other |
+| `folk/words.ts`, `places.ts` | what is said, by its words: which jobs, one after the other; which thing is meant, typing mistakes forgiven |
 | `folk/sense.ts` | what is meant, when the words do not say it: a small model compares with examples |
 | `folk/lines.ts` | what they answer: ready lines |
 | `talk/` | the models in workers, the microphone, the bubbles, the cards |
@@ -36,9 +36,9 @@ Changed for it in `../grammar-rts`: a `flat` land with nothing on it (`play/maps
 `Match.acts`, `loose` and `minds`, and the sandbox's styles in a file of their own (`items/sandbox.css`).
 
 ## How something said becomes something done
-1. `words.ts`: at once, no model. It says how sure it is.
-2. Not sure: `sense.ts` (all-MiniLM-L6-v2) finds the examples that mean the same. To teach them something, add examples (`examples` in `data.json`). Without any the model is not loaded.
-3. An act and a target: `body.ts` does it. Only talk: `lines.ts` answers, if there is a line for it.
+1. `words.ts`: at once, no model: the first job of the list that has a word of it.
+2. No word fits: `sense.ts` (all-MiniLM-L6-v2) finds the example sentences that mean the same. Without any the model is not loaded.
+3. `body.ts` does the steps of that job. `find` looks for what it is done with when it comes to that. Only talk: `lines.ts` answers, if there is a line for it.
 
 A language model does not turn words into orders. Measured on 30 commands (Node, processor, 2 threads, q4, five examples in the prompt; act and target right):
 
@@ -51,7 +51,7 @@ A language model does not turn words into orders. Measured on 30 commands (Node,
 | Qwen3-0.6B | 16 / 30 | 3.0 s |
 | all-MiniLM-L6-v2 with examples (the act only) | 29 / 30 | 2 ms |
 
-The last one with every list filled. Those 30 were known when the examples were written. On 40 new sentences, none like an example: words alone 11, with the model 31.
+The last one with every list filled. Measured before the jobs became a list. Those 30 were known when the examples were written. On 40 new sentences, none like an example: words alone 11, with the model 31.
 
 ## The models
 All run in the page (transformers.js), nothing that is said leaves it. The first is served as a copy from https://files.threepipe.org/p/grammar-sandbox-models/ (with its credits), the
@@ -63,7 +63,8 @@ others from Hugging Face, which lets one address load only so much in a while.
 
 ## To add something
 - A thing: draw it in `../grammar-rts/things/outdoor.ts`, name it in `THINGS`; what it is called and good for: `things` in `data.json`.
-- A job: a script in `folk/body.ts`; its words and examples: `rules` and `examples` in `data.json`.
+- A job: an entry of `jobs` in `data.json`: its words, example sentences and steps. No code.
+- A move (what a step can be): a method in `folk/body.ts` and a line in `MOVES`.
 - Somebody: their lines are `characters` in `data.json`.
 
 ## Not yet

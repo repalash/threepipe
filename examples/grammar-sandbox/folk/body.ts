@@ -1,13 +1,32 @@
 import type {Unit, World} from '../../grammar-rts/sim/world.js'
 import {TILE} from '../../grammar-rts/sim/defs.js'
 import {data} from './data.js'
-import {closest, sourcesOf, type Task} from './words.js'
-import type {Spot} from './places.js'
+import {answer} from './lines.js'
+import {find, type Spot} from './places.js'
+import type {Row} from './trace.js'
+import {building, closest, saysHere, type Task} from './words.js'
 import type {Soul, Village} from './village.js'
 
-// How a task is done: each is a small script that goes on a step at a time (a generator), by the orders of the game's own rules
-// (sim/world.ts finds the way, chops, builds). To be told something else is to drop the script and begin another; to be lifted off the
-// ground only holds it up: put down again, they go on to where they were going.
+// How a job is done: its steps (data.json: jobs) one after the other, each a move of those below. A move goes on a little at a time (a generator), by the
+// orders of the game's own rules (sim/world.ts finds the way, chops, builds). To be told something else is to drop the job and begin another; to be
+// lifted off the ground only holds it up: put down again, they go on to where they were going.
+
+/** All that a step can be: the only things they do that are code. Shown with the jobs on the screen (talk/data-view.ts) */
+export const MOVES: [how: string, says: string][] = [
+    ['find tree', 'Looks for the nearest one: any kind that stands on the land (Live shows them), person, thing, building or nature. If the sentence names one of them, that one. find stone or ore: either.'],
+    ['find named', 'Looks for what the sentence names, whatever it is. Also: find here (where you pointed), find you (where you look), find self (where they stand), find store (where goods are brought).'],
+    ['walk', 'Goes to what was found.'],
+    ['take', 'Chops, picks or digs what was found, until the hands are full.'],
+    ['drop', 'Puts down what is in their hands.'],
+    ['build', 'Builds the building that the sentence names, at what was found.'],
+    ['play dance 6', 'Moves like this for 6 seconds: dance, wave, sit or sleep. Without a number: until told something else.'],
+    ['wait 5', 'Stands there for 5 seconds.'],
+    ['say Hello!', 'Says it.'],
+    ['chat', 'Talks with the person that was found.'],
+    ['answer', 'Answers what was said, with a line they have for it.'],
+    ['again', 'Begins at the first step again, until told something else.'],
+]
+const CLIPS = ['wave', 'dance', 'sit', 'sleep']
 
 type Script = Generator<void, boolean, void>
 /** as near as this one is there (metres) */
@@ -15,6 +34,11 @@ const THERE = 0.9
 
 export class Body {
     task: Task | null = null
+    /** the step it is at, as it is written in the list */
+    line = ''
+    /** what was found last */
+    to: Spot | null = null
+    private _why = ''
     /** what comes after it */
     readonly queue: Task[] = []
     private _script: Script | null = null
@@ -37,8 +61,8 @@ export class Body {
     /** `now`: in place of all there was to do */
     does(tasks: Task[], now = true) { if (now) { this.stop(); this.queue.length = 0 } this.queue.push(...tasks) }
     stop() {
-        this._script = this._between = null
-        this.task = null
+        this._script = this._between = this.task = this.to = null
+        this.line = ''
         this._still()
         if (this.unit?.order) this._v.order({c: 'stop', p: 0, ids: [this._soul.id]})
     }
@@ -56,14 +80,18 @@ export class Body {
             const t = this.queue.shift()
             if (!t) return
             this.task = t
-            this._script = this._of(t)
+            this.to = null
+            this._why = ''
+            this._script = this._job(t)
         }
         const r = this._script.next()
         if (!r.done) return
         const t = this.task
         this._script = this.task = null
         this._still()
-        if (t) this._soul.memory.did(t, r.value)
+        this.line = ''
+        this.to = null
+        if (t) this._soul.memory.did(t, r.value ? null : this._why || 'A step did not work out.')
     }
 
     /** what goes on this very moment */
@@ -76,7 +104,7 @@ export class Body {
         if (u.anim === 'build' && t?.kind === 'building') return `Building: ${Math.round(t.progress * 100)}%`
         if (o) return `Walking: ${this.way.reduce((s, p, k, l) => s + (k ? Math.hypot(p.x - l[k - 1].x, p.z - l[k - 1].z) : 0), 0).toFixed(1)} m to go${full}`
         if (this._between) return 'Listening to somebody'
-        return clip === 'sit' ? 'Sitting, until told something else' : clip === 'sleep' ? 'Asleep, until told something else' : clip ? clip[0].toUpperCase() + clip.slice(1) : this.task?.act === 'follow' ? 'Beside them, until told something else' : this.task ? 'Standing a moment' : 'Nothing to do'
+        return clip === 'sit' ? 'Sitting, until told something else' : clip === 'sleep' ? 'Asleep, until told something else' : clip ? clip[0].toUpperCase() + clip.slice(1) : this.task ? 'Standing a moment' : 'Nothing to do'
     }
     /** the way that was found, from here on: its corners (none: they do not walk) */
     get way(): {x: number, z: number}[] {
@@ -86,25 +114,80 @@ export class Body {
         return out.length > 1 ? out : []
     }
 
-    // ── the scripts
-    private _of(t: Task): Script {
-        switch (t.act) {
-        case 'go': case 'come': return this._goes(t)
-        case 'follow': return this._follow(t)
-        case 'stop': return this.wait(20)
-        case 'rest': return this._rest(t)
-        case 'chop': case 'mine': case 'pick': case 'hunt': case 'farm': return this._soul.wagon ? this._attend(t) : this._gather(t)
-        case 'build': return this._build(t)
-        case 'talk': return this._talk(t)
-        case 'haul': return this._soul.wagon ? this._unload(t.to) : this._deliver(t.to)
-        case 'wave': return this.acts('wave', 2.6)
-        case 'dance': return this._soul.wagon ? this.wait(1) : this.acts('dance', 9)
-        case 'say': return this.wait(0.2)
+    // ── a job, step by step
+    private _no(why: string) { this._why = why; return false }
+    private *_job(t: Task): Script {
+        const steps = data.jobs.find(j => j.name === t.job)?.steps ?? []
+        if (!steps.length) return this._no(`The job ${t.job} has no steps yet.`)
+        for (let round = 0; ; round++) {
+            let again = false
+            for (const [k, line] of steps.entries()) {
+                const [move, ...rest] = line.trim().split(/\s+/), of = rest.join(' '), title = `Step ${k + 1} of ${t.job}: ${line}`, code = `folk/body.ts: _${move}()`
+                this.line = line
+                // (the first time round is written down; what is found, with what it was chosen from)
+                const note = (says: string, rows?: Row[], taken?: number) => { if (!round) t.trace?.add({title, says, rows, taken, code, data: 'jobs'}) }
+                if (move === 'again') { note('From the first step again, until told something else.'); again = true; break }
+                if (move === 'find') { if (!this._find(of, t, note)) return false; continue }
+                note(MOVES.find(([how]) => how.split(' ')[0] === move)?.[1] ?? 'There is no such move.')
+                if (!(yield* this._move(move, of, t))) return false
+            }
+            if (!again || this.queue.length) return true
+            yield* this.wait(0.4)
         }
     }
-    *wait(seconds: number): Script { const end = this._v.time + seconds; while (this._v.time < end) yield; return true }
-    *acts(clip: string, seconds: number, to?: {x: number, z: number}): Script { if (to) this.face(to); this.act(clip); yield* this.wait(seconds); this._still(); return true }
+    private _move(move: string, of: string, t: Task): Script {
+        switch (move) {
+        case 'walk': return this._walk()
+        case 'take': return this._soul.wagon ? this._load() : this._take()
+        case 'drop': return this._drop()
+        case 'build': return this._build(t)
+        case 'play': return this._play(of)
+        case 'wait': return this.wait(Number(of) || 1)
+        case 'say': this._soul.says(of); return this.wait(1)
+        case 'chat': return this._chat(t)
+        case 'answer': this._soul.says(answer(this._soul, t.text, this._v)); return this.wait(0.2)
+        }
+        return this._end(this._no(`There is no move called ${move}.`))
+    }
 
+    // ── the moves
+    *wait(seconds: number): Script { const end = this._v.time + seconds; while (this._v.time < end) yield; return true }
+    /** `what`: one or more, with "or" between */
+    private _find(what: string, t: Task, note: (says: string, rows?: Row[], taken?: number) => void): boolean {
+        const v = this._v, u = this.unit, id = this._soul.id, all = v.spots().filter(s => s.id !== id && !(s.kind === 'bench' && [...v.souls.values()].some(o => o !== this._soul && o.body.to?.id === s.id)))
+        const wants = what.toLowerCase().split(/\s*,\s*|\s+or\s+/).filter(Boolean), of = (k: string) => all.filter(s => s.kind === k || s.name === k || (s.sort === 'house' ? 'building' : s.sort) === k)
+        const from = saysHere(t.text) ? t.here : this.at, far = (s: Spot) => `${this._far(s).toFixed(0)} m away`
+        let rows: Row[] | undefined, taken: number | undefined
+        const name = (among: Spot[]) => find(t.text, among, this.at, from, (r, k) => { rows = r; taken = k })?.spot
+        const has = (s: Spot, why: string) => { this.to = s; note(`${why} ${s.name}, ${far(s)}.`, rows, taken); if (s.sort !== 'place') v.found(this._soul, s); return true }
+        const kinds = wants.flatMap(of), called = kinds.length ? name(kinds) : undefined
+        if (called) return has(called, `Compared with "${t.text}", the name that fits best (of equals, the nearest):`)
+        for (const k of wants) {
+            const near = closest(of(k), from)
+            if (near) return has(near, 'None was named, so the nearest:')
+            if (k === 'here') return has(t.here, 'Where you pointed:')
+            if (k === 'you') return has(v.here('look'), 'Where you look:')
+            if (k === 'self') return has({...t.here, ...this.at, name: 'where they stand'}, 'Right here:')
+            if (k === 'store' && u?.carry) { const s = v.wagonFor(this.at) ?? v.store(u.carry, this.at); if (s) return has(s, `Where ${u.carry} is brought:`) }
+            if (k !== 'named') continue
+            // (a house is built beside something else than itself; and "house" is no "horse")
+            const type = data.jobs.find(j => j.name === t.job)?.steps.includes('build') ? building(t.text) : null, one = name(type ? all.filter(s => (s.sort === 'thing' || s.sort === 'house') && s.kind !== type) : all)
+            if (one) return has(one, `Compared with "${t.text}", the name that fits best (of equals, the nearest):`)
+            if (from === t.here) return has(t.here, 'Where you pointed:')
+            const meant = t.means && closest(of(t.means), this.at)
+            if (meant) return has(meant, 'No name fits, but in its meaning:')
+        }
+        const why = wants.includes('named') ? `Nothing on the land is called what "${t.text}" says.` : wants.includes('store') ? 'There is nothing in their hands to bring anywhere.' : `There is no ${what || 'such thing'} on the land. Put one there first.`
+        note(why, rows, taken)
+        return this._no(why)
+    }
+    private _walk(): Script {
+        const {to} = this
+        if (!to) return this._none('walk')
+        return this.walk(to, to.sort === 'place' ? 0 : this._soul.wagon ? 1.2 : to.sort === 'person' ? 0.8 : 0.75)
+    }
+    private *_end(well: boolean): Script { yield; return well }
+    private _none(move: string): Script { return this._end(this._no(`${move} needs a find before it.`)) }
     /** To beside something, wherever it goes meanwhile; whether it got there. `near`: how far from its edge one stops */
     *walk(to: Spot, near = 0.75): Script {
         const id = this._soul.id
@@ -127,64 +210,58 @@ export class Body {
         const now = this._v.spot(to) ?? to
         return this._far(now) < now.wide + near + 1.6
     }
-    private *_goes(t: Task): Script {
-        const there = !!t.to && (yield* this.walk(t.to, t.to.sort === 'place' ? 0 : undefined))
-        if (there) yield* this.wait(t.told ? 6 : 2.5)
-        return there
-    }
-    /** after somebody, or after where the player looks, until they are told something else */
-    private *_follow(t: Task): Script {
-        for (;;) {
-            const to = t.to ? this._v.spot(t.to) : this._v.here('look')
-            if (!to) return false
-            if (this._far(to) > 3.2) yield* this.walk(to, t.to ? 1.2 : 0.8); else { this.face(to); yield* this.wait(0.4) }
-        }
-    }
-    private *_rest(t: Task): Script {
-        const tired = t.words === 'sleep' || this._v.night, to = t.to ?? this._v.seat(this.at)
-        if (to) yield* this.walk(to, to.kind === 'bench' ? -0.35 : 0.5)
-        if (this._soul.wagon) { yield* this.wait(8); return true }
-        const u = this.unit
-        if (u && to?.kind === 'bench') u.angle = this._v.turnOf(to) ?? u.angle
-        this.act(tired && to?.kind !== 'bench' ? 'sleep' : 'sit')
-        // (until they are told something else; if that was told already, a little while)
-        do yield* this.wait(8); while (!this.queue.length)
+    private *_play(of: string): Script {
+        const [clip, many] = of.split(' '), {to} = this, u = this.unit
+        if (!CLIPS.includes(clip)) return this._no(`There is no movement called ${clip || 'nothing'}: ${CLIPS.join(', ')}.`)
+        if (this._soul.wagon) return yield* this.wait(1)
+        // (on the bench, not beside it)
+        if (clip === 'sit' && to?.kind === 'bench' && u) { yield* this.walk(to, -0.35); u.angle = this._v.turnOf(to) ?? u.angle }
+        this.act(clip)
+        if (Number(many)) yield* this.wait(Number(many)); else do yield* this.wait(8); while (!this.queue.length)
+        this._still()
         return true
     }
-    /** chops, picks, digs until the hands are full, and brings it in */
-    private *_gather(t: Task): Script {
-        const id = this._soul.id, kinds = sourcesOf(t.act), all = () => this._v.spots().filter(s => kinds.includes(s.kind) && (s.sort === 'nature' || s.sort === 'house'))
-        let from: Spot | undefined = t.to && this._v.spot(t.to) || closest(all(), this.at)
+    /** chops, picks, digs until the hands are full */
+    private *_take(): Script {
+        const id = this._soul.id, first = this.to
+        if (!first) return yield* this._none('take')
+        if (first.sort !== 'nature' && first.kind !== 'farm') return this._no(`There is nothing to take from ${first.name}.`)
+        let from: Spot | undefined = this._v.spot(first)
         for (let tries = 0; from && tries < 3; tries++) {
             const {id: was} = from
             this._v.order({c: 'gather', p: 0, ids: [id], target: was})
             for (let u = this.unit; u?.order; u = this.unit) {
                 yield
                 if (this._wasLifted) tries = -1
-                // (full: where to is our affair, the rules only know of stores)
+                // (full: where to is the next step's affair)
                 if (u.carryN >= data.limits.carry - 1e-6 || u.order?.kind === 'drop') break
             }
             const u = this.unit
-            if (u && u.carryN > 0.5) return yield* this._deliver()
+            if (u && u.carryN > 0.5) { this._v.order({c: 'stop', p: 0, ids: [id]}); return true }
             yield
-            from = this._v.spotOf(was) ?? closest(all().filter(s => s.id !== was), this.at)
+            from = this._v.spotOf(was) ?? closest(this._v.spots().filter(s => s.kind === first.kind && s.id !== was), this.at)
         }
-        return false
+        return this._no(`Nothing could be taken from the ${first.name}.`)
     }
-    private *_deliver(to?: Spot): Script {
-        const u = this.unit
-        if (!u || !u.carry || u.carryN < 0.5) return false
-        this._v.order({c: 'stop', p: 0, ids: [this._soul.id]})
-        const wagon = to ? undefined : this._v.wagonFor(this.at), store = to ?? wagon ?? this._v.store(u.carry, this.at)
-        if (!store || !(yield* this.walk(store))) return false
-        this._v.unload(this._soul, u, wagon && store === wagon ? wagon.id : null)
+    private *_drop(): Script {
+        const u = this.unit, {to, _soul: me} = this
+        if (me.wagon) { if (me.load.many) { yield* this.wait(1.2); this._v.bring(me) } return true }
+        if (!u?.carry || u.carryN < 0.5) return this._no('There is nothing in their hands.')
+        this._v.unload(me, u, to?.kind === 'wagon' ? to.id : null)
         return true
     }
+    /** a wagon: whoever works here and has their hands full loads it */
+    private *_load(): Script {
+        const end = this._v.time + 45
+        while (this._v.time < end && this._soul.load.many < data.limits.wagon) yield
+        return this._soul.load.many > 0 || this._no('Nobody loaded anything.')
+    }
     private *_build(t: Task): Script {
-        const {type} = t
-        if (!type || this._soul.wagon) return false
-        const site = this._v.site(type, t.to ?? this.at)
-        if (typeof site === 'string') { this._soul.says(site); return false }
+        const type = t.type ?? building(t.text)
+        if (this._soul.wagon) return this._no('A horse builds nothing.')
+        if (!type) return this._no('The sentence has no name of a building in it.')
+        const site = this._v.site(type, this.to ?? this.at)
+        if (typeof site === 'string') return this._no(site)
         this._v.order({c: 'build', p: 0, ids: [this._soul.id], type, tx: site.tx, tz: site.tz, rot: 0})
         yield
         const b = [...this._w.buildings.values()].find(o => o.tx === site.tx && o.tz === site.tz)
@@ -198,29 +275,11 @@ export class Body {
         if (this.unit?.order) this._v.order({c: 'stop', p: 0, ids: [this._soul.id]})
         return b.done
     }
-    private *_talk(t: Task): Script {
-        const who = t.to ?? closest(this._v.spots().filter(s => s.sort === 'person' && s.id !== this._soul.id), this.at)
-        const other = who && this._v.souls.get(who.id)
-        if (!who || !other || !(yield* this.walk(who, 0.8))) return false
-        return yield* this._v.chat(this._soul, other, t.words)
-    }
-
-    // ── the wagon's own
-    /** beside somebody who works, or where work is to be done: whoever has his hands full loads it */
-    private *_attend(t: Task): Script {
-        const to = t.to && this._v.spot(t.to)
-        if (!to || !(yield* this.walk(to, 2.2))) return false
-        const end = this._v.time + 45
-        while (this._v.time < end && this._soul.load.many < data.limits.wagon) yield
-        return this._soul.load.many > 0 ? yield* this._unload() : true
-    }
-    private *_unload(to?: Spot): Script {
-        const {load} = this._soul
-        if (!load.many || !load.what) { if (!to) return false; return yield* this.walk(to, 1) }
-        const store = to ?? this._v.store(load.what, this.at)
-        if (!store || !(yield* this.walk(store, 1.2))) return false
-        yield* this.wait(1.2)
-        this._v.bring(this._soul)
-        return true
+    private *_chat(t: Task): Script {
+        const other = this.to && this._v.souls.get(this.to.id)
+        if (!other) return this._no('chat needs a person that was found before it.')
+        // ("tell Ash he is lazy": what comes after the name is what to tell)
+        const word = find(t.text, [this.to!], this.at)?.word, more = word ? t.text.slice(t.text.indexOf(word) + word.length).replace(/^[\s,]*(?:that|to|about)?\s*/, '').trim() : ''
+        return yield* this._v.chat(this._soul, other, /\b(?:tell|ask|say)\b/.test(t.text) && more.length > 2 ? more : undefined)
     }
 }

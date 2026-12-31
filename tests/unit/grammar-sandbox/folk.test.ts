@@ -1,42 +1,64 @@
 /** Those who live in the sandbox (examples/grammar-sandbox/folk): what they understand by words, what they do for it, what they do by themselves. */
 import {readFileSync} from 'node:fs'
 import {describe, expect, test} from 'vitest'
-import {changed, data, type Data, useData} from '../../../examples/grammar-sandbox/folk/data.js'
+import {changed, data, type Data, type Job, useData} from '../../../examples/grammar-sandbox/folk/data.js'
 import {apart, find, near} from '../../../examples/grammar-sandbox/folk/places.js'
 import {called, parse} from '../../../examples/grammar-sandbox/folk/words.js'
 import {begin} from './on-flat.js'
 
+/** the page's own list of jobs is empty; `jobs`: these, for as long as `does` runs */
+async function withJobs(jobs: Job[], does: () => Promise<void>) {
+    const file = JSON.parse(readFileSync(new URL('../../../examples/grammar-sandbox/data.json', import.meta.url), 'utf8')) as Data, full = JSON.parse(JSON.stringify(data)) as Data
+    useData({...file, jobs})
+    try { await does() } finally { useData(full) }
+}
+
 describe('what they understand by words', () => {
-    const g = begin(), a = {spots: g.v.spots(), x: 0, z: -6, self: g.who('Rowan').id, here: g.v.here()}
-    const does = (t: string) => { const h = parse(t, a); return [...h.tasks.map(k => k.act + (k.type ? ':' + k.type : '') + (k.to ? '>' + (k.to.sort === 'nature' ? k.to.kind : k.to.name) : '') + (k.words && k.act === 'talk' ? '=' + k.words : '')), h.sure >= 0.7 ? 'sure' : 'unsure'].join(' ') }
+    const g = begin(), a = {here: g.v.here()}
+    const does = (t: string) => { const h = parse(t, a); return [...h.tasks.map(k => k.job), h.clear ? 'clear' : 'unclear'].join(' ') }
     test.each([
-        ['Go to the well', 'go>well sure'], ['Can you chop down that tree?', 'chop>tree sure'], ['get me some berries please', 'pick>berry sure'], ['follow me', 'follow sure'], ['follow Wren', 'follow>Wren sure'], ['stop what you are doing', 'stop sure'],
-        ['go talk to Wren', 'talk>Wren sure'], ['tell Ash he is lazy', 'talk>Ash=he is lazy sure'], ['we need a house here', 'build:house>there sure'], ['build a watchtower next to the well', 'build:tower>well sure'], ['take a nap', 'rest sure'],
-        ['mine some stone', 'mine>stone sure'], ['walk over to the campfire', 'go>campfire sure'], ['we are out of firewood', 'chop>tree sure'], ['come here', 'go>there sure'], ['head over to the market stall and wait', 'go>market stall stop sure'],
-        ['chop a tree and then sit by the fire', 'chop>tree rest>campfire sure'], ['go to the wel', 'go>well sure'], ['go to the camp fire', 'go>campfire sure'], ['how are you today?', 'say sure'], ['thanks, good job!', 'say sure'], ['dance!', 'dance sure'],
-        ['the moon is made of cheese', 'say unsure'], ['hello', 'say sure'], ['we have nothing left to burn', 'say unsure'], ['go to bed', 'rest sure'], ['we should build a house', 'build:house>there sure'],
+        ['Go to the well', 'go clear'], ['Can you chop down that tree?', 'chop clear'], ['get me some berries please', 'pick clear'], ['follow me', 'follow clear'], ['stop what you are doing', 'stop clear'],
+        ['go talk to Wren', 'talk clear'], ['tell Ash he is lazy', 'talk clear'], ['we need a house here', 'build clear'], ['take a nap', 'rest clear'],
+        ['mine some stone', 'mine clear'], ['walk over to the campfire', 'go clear'], ['we are out of firewood', 'chop clear'], ['come here', 'come clear'], ['head over to the market stall and wait', 'go stop clear'],
+        ['chop a tree and then sit by the fire', 'chop rest clear'], ['how are you today?', 'clear'], ['thanks, good job!', 'clear'], ['dance!', 'dance clear'],
+        ['the moon is made of cheese', 'unclear'], ['hello', 'clear'], ['we have nothing left to burn', 'unclear'], ['go to bed', 'rest clear'], ['we should build a house', 'build clear'],
     ])('%s', (said, is) => { expect(does(said)).toBe(is) })
-    test('the kind of tree that was asked for, else the nearest', () => {
-        const pine = parse('chop the pine tree', a).tasks[0].to!, any = parse('chop a tree', a).tasks[0].to!
-        expect(pine.name).toBe('pine tree')
-        const d = (s: {x: number, z: number}) => Math.hypot(s.x - a.x, s.z - a.z)
-        expect(d(any)).toBe(Math.min(...a.spots.filter(s => s.kind === 'tree').map(d)))
-    })
-    test('each step is written down as it was: the rule, those compared, how sure, what came out', async() => {
+    test.each([
+        ['go to the wel', 'well'], ['go to the camp fire', 'campfire'], ['head over to the market stall', 'market stall'], ['sit by the fire', 'campfire'], ['chop the pine tree', 'pine tree'], ['follow Wren', 'Wren'], ['follow me', 'you'],
+        ['build a watchtower next to the well', 'well'], ['build a house', 'there'], ['come here', 'there'], ['mine the golden rock', 'golden rock'], ['take that to the wood pile', 'woodpile'],
+    ])('%s: with what', async(said, is) => {
         const h = begin(), s = h.who('Rowan')
-        await h.v.hear('Rowan, chop the pine tree and then sit by the fire', null)
-        const t = s.trace!, step = (title: string) => t.steps.find(o => o.title.startsWith(title))!
-        expect(t.steps.map(o => o.title)).toEqual(['Who is meant: Rowan', '2 things to do', 'What to do: "chop the pine tree"', 'Which thing on the land is meant', 'What to do: "sit by the fire"', 'Which thing on the land is meant', 'How sure', 'What came out'])
-        expect(step('What to do').says).toContain('"chop" means chop')
-        const {rows, taken} = step('Which thing')
-        expect(rows![taken!]).toMatchObject({name: 'pine tree', fit: 1})
-        expect(rows!.every((r, k) => !k || r.fit <= rows![k - 1].fit)).toBe(true)
-        expect(step('What came out').says).toMatch(/^\{act: 'chop', to: pine tree at .*\}\s+then\s+\{act: 'rest', to: campfire at 0, 0\}$/)
+        let found = ''
+        h.v.found = (_, o) => { found ||= o.name }
+        await h.v.hear(said, s.id)
+        h.run(0.2)
+        expect(s.body.to?.name.replace(' ', '') ?? found).toBe(is.replace(' ', ''))
+    })
+    test('of all trees the nearest, if none is named', async() => {
+        const h = begin(), s = h.who('Rowan'), d = (o: {x: number, z: number}) => Math.hypot(o.x - s.body.at.x, o.z - s.body.at.z)
+        await h.v.hear('get firewood', s.id)
+        h.run(0.1)
+        expect(d(s.body.to!)).toBeCloseTo(Math.min(...h.v.spots().filter(o => o.kind === 'tree').map(d)), 0)
+    })
+    test('what happens is written down as it happens: whom, which jobs, each step', async() => {
+        const h = begin(), s = h.who('Rowan')
+        await h.v.hear('Rowan, chop the pine tree and then wave', null)
+        const t = s.trace!, titles = () => t.steps.map(o => o.title)
+        expect(titles()).toEqual(['Who is meant: Rowan', '2 jobs in it', 'What to do: "chop the pine tree"', 'What to do: "wave"', 'What came out'])
+        expect(t.steps[2].says).toBe('"chop" is a word of the job chop.')
+        expect(t.steps[4].says).toBe('Jobs: chop, then wave')
         h.run(3)
+        const {title, says, rows, taken} = t.steps[5]
+        expect(title).toBe('Step 1 of chop: find tree')
+        expect(says).toContain('pine tree')
+        expect(rows![taken!]).toMatchObject({name: 'pine tree', fit: 1})
+        expect(s.body.line).toBe('take')
         expect(s.body.doing).toMatch(/^Walking: [\d.]+ m to go$/)
         expect(s.body.way.length).toBeGreaterThan(1)
         h.run(40, () => s.body.doing.startsWith('Working'))
         expect(s.body.doing).toMatch(/^Working: \d+ of 10 wood$/)
+        h.run(120, () => !s.body.busy)
+        expect(titles().slice(6)).toEqual(['Step 2 of chop: take', 'Step 3 of chop: find store', 'Step 4 of chop: walk', 'Step 5 of chop: drop', 'Done: chop', 'Step 1 of wave: play wave 3', 'Done: wave'])
     })
     test('who is spoken to', () => {
         const names = [...g.v.souls.values()]
@@ -53,7 +75,7 @@ describe('what they understand by words', () => {
         expect(near('trees', 'tree')).toBeGreaterThan(0.9)
         expect(near('rock', 'dock')).toBe(0)
         expect(near('car', 'cat')).toBe(0)
-        expect(find('the moon', a.spots, a)).toBe(null)
+        expect(find('the moon', g.v.spots(), {x: 0, z: 0})).toBe(null)
     })
 })
 
@@ -61,7 +83,7 @@ describe('what they do for it', () => {
     test('one goes where he is sent, round what stands there', async() => {
         const g = begin(), s = g.who('Rowan')
         await g.v.hear('Rowan, go to the hay', null)
-        expect(s.body.queue[0]).toMatchObject({act: 'go', told: true})
+        expect(s.body.queue[0]).toMatchObject({job: 'go'})
         const fire = g.things[0]
         let nearest = 99
         expect(g.run(40, () => { nearest = Math.min(nearest, Math.hypot(s.body.at.x - fire.x, s.body.at.z - fire.z)); return Math.hypot(s.body.at.x - 13, s.body.at.z + 2) < 2.6 })).toBe(true)
@@ -70,7 +92,7 @@ describe('what they do for it', () => {
     test('a tree is chopped, the wood is brought in, and it is said that it is done', async() => {
         const g = begin(), s = g.who('Wren')
         await g.v.hear('chop a tree', s.id)
-        expect(g.run(150, () => s.memory.all.some(m => m.startsWith('you finished: getting wood')))).toBe(true)
+        expect(g.run(150, () => s.memory.all.some(m => m === 'you finished: chop a tree'))).toBe(true)
         // (to the wood pile, or on the wagon if that waits beside)
         expect(s.memory.all.some(m => /^you (?:brought in 10 wood|loaded 10 wood on)/.test(m))).toBe(true)
         expect(g.said.some(l => l.startsWith('Wren says'))).toBe(true)
@@ -81,7 +103,7 @@ describe('what they do for it', () => {
         expect(g.run(200, () => g.play.state.houses.some(h => h.type === 'house' && h.done))).toBe(true)
         const h = g.play.state.houses[0]
         expect(Math.hypot(h.x - g.page.here.x, h.z - g.page.here.z)).toBeLessThan(14)
-        expect(g.run(60, () => s.body.task?.act === 'rest' && g.play.acts.get(s.id)?.clip !== undefined)).toBe(true)
+        expect(g.run(60, () => s.body.task?.job === 'rest' && g.play.acts.get(s.id)?.clip !== undefined)).toBe(true)
     })
     test('news are told, and the one who hears them stops and remembers', async() => {
         const g = begin(), a = g.who('Fern'), b = g.who('Ash')
@@ -111,7 +133,7 @@ describe('what they do for it', () => {
         g.run(3)
         await g.v.hear('go to the well', s.id)
         g.run(0.2)
-        expect(s.body.task).toMatchObject({act: 'go'})
+        expect(s.body.task).toMatchObject({job: 'go'})
         await g.v.hear('stop', s.id)
         g.run(0.3)
         const at = s.body.at
@@ -133,10 +155,10 @@ describe('who is there', () => {
         await g.v.hear('follow Rowan', b.id)
         g.run(150)
         expect(g.play.acts.get(a.id)?.clip).toBe('sit')
-        expect(b.body.task).toMatchObject({act: 'follow'})
+        expect(b.body.task).toMatchObject({job: 'follow'})
         await g.v.hear('go to the well', a.id)
         g.run(0.3)
-        expect(a.body.task).toMatchObject({act: 'go'})
+        expect(a.body.task).toMatchObject({job: 'go'})
     })
     test('somebody new gets a name; taken off, and put back, is the same one', () => {
         const g = begin(), w = g.play.world, u = w.spawnUnit(0, 'folk', 70, 70)
@@ -152,39 +174,65 @@ describe('who is there', () => {
     })
 })
 
-describe('the lists', () => {
-    const file = JSON.parse(readFileSync(new URL('../../../examples/grammar-sandbox/data.json', import.meta.url), 'utf8')) as Data, full = JSON.parse(JSON.stringify(data)) as Data
-    test('empty, as the page begins: nothing is understood, nothing breaks', async() => {
-        useData(JSON.parse(JSON.stringify(file)) as Data)
-        try {
-            const g = begin(), s = g.who('Rowan')
-            for (const said of ['Rowan, chop a tree', 'Rowan, hello', 'Rowan, build a house and dance', 'Rowan', 'Rowan, why?']) {
-                await g.v.hear(said, null)
-                g.run(2)
-                expect(s.body.task).toBe(null)
-            }
-            await g.v.hear('Rowan, chop a tree', null)
-            expect(s.trace!.steps.map(t => t.says)).toEqual(expect.arrayContaining(['There are no word rules yet: the list is empty.', 'It has no example sentences to compare with: the list is empty.']))
-            expect(g.said).toEqual([])
-        } finally { useData(full) }
-    })
-    test('filled one after the other: a word, then what the job needs', async() => {
-        useData(JSON.parse(JSON.stringify(file)) as Data)
-        try {
-            const g = begin(), s = g.who('Rowan')
-            data.rules.find(r => r.job === 'chop')!.words = ['chop']
-            changed()
-            await g.v.hear('Rowan, chop', null)
-            expect(s.trace!.steps.map(t => t.says)).toEqual(expect.arrayContaining(['Word rule 7 fits: "chop" means chop.', 'The list does not say what one can chop.']))
-            g.run(1)
-            expect(s.trace!.steps.at(-1)!.title).toBe('Could not be done: chop')
-            data.worksOn.chop = ['tree']
-            changed()
-            const had = g.res.wood
-            await g.v.hear('Rowan, chop', null)
-            g.run(90, () => !s.body.busy)
-            expect(g.res.wood).toBeGreaterThan(had)
-            expect(s.trace!.steps.at(-1)!.title).toBe('Done: chop')
-        } finally { useData(full) }
-    })
+describe('the jobs are a list', () => {
+    const job = (name: string, words: string[], steps: string[]): Job => ({name, words, examples: [], steps})
+    test('none, as the page begins: nothing is understood, nothing breaks', async() => withJobs([], async() => {
+        const g = begin(), s = g.who('Rowan')
+        for (const said of ['Rowan, chop a tree', 'Rowan, hello', 'Rowan, build a house and dance', 'Rowan', 'Rowan, why?']) {
+            await g.v.hear(said, null)
+            g.run(2)
+            expect(s.body.task).toBe(null)
+        }
+        await g.v.hear('Rowan, chop a tree', null)
+        expect(s.trace!.steps.map(t => t.says)).toEqual(expect.arrayContaining(['There are no jobs yet: the list is empty.', 'It has no example sentences to compare with.']))
+        expect(g.said).toEqual([])
+    }))
+    test('made of moves, one after the other, and changed while it runs', async() => withJobs([], async() => {
+        const g = begin(), s = g.who('Rowan'), tell = async(t: string, seconds: number) => { await g.v.hear(t, s.id); g.run(seconds, () => !s.body.busy); return s.trace!.steps.at(-1)! }
+        data.jobs.push(job('dance', ['dance'], []))
+        changed()
+        expect(await tell('dance', 2)).toMatchObject({title: 'Could not be done: dance', says: 'The job dance has no steps yet.'})
+        data.jobs[0].steps = ['play dance 2', 'say Ta-da!']
+        await g.v.hear('dance', s.id)
+        g.run(1)
+        expect(g.play.acts.get(s.id)?.clip).toBe('dance')
+        g.run(4)
+        expect(g.said).toEqual(['Rowan says: Ta-da!'])
+        data.jobs.push(job('chop', ['chop'], ['find tree', 'take', 'find store', 'walk', 'drop']))
+        changed()
+        const had = g.res.wood
+        expect(await tell('chop', 120)).toMatchObject({title: 'Done: chop'})
+        expect(g.res.wood).toBe(had + 10)
+    }))
+    test('two jobs in one sentence: cut at the words for it; without those it says why only one is done', async() => withJobs([job('dance', ['dance'], ['play dance 1']), job('wave', ['wave'], ['play wave 1'])], async() => {
+        const g = begin(), s = g.who('Rowan')
+        await g.v.hear('wave and then dance', s.id)
+        expect(s.body.queue.map(t => t.job)).toEqual(['dance'])
+        expect(s.trace!.steps[1].says).toContain('Words of wave are in it too')
+        data.split = ['and then']
+        changed()
+        await g.v.hear('wave and then dance', s.id)
+        expect(s.body.queue.map(t => t.job)).toEqual(['wave', 'dance'])
+    }))
+    test.each([
+        [['walk'], 'walk needs a find before it.'], [['find dragon'], 'There is no dragon on the land. Put one there first.'], [['find named', 'walk'], 'Nothing on the land is called what "try" says.'], [['fly'], 'There is no move called fly.'],
+        [['play somersault'], 'There is no movement called somersault: wave, dance, sit, sleep.'], [['drop'], 'There is nothing in their hands.'], [['find bench', 'take'], 'There is nothing to take from bench.'], [['find here', 'build'], 'The sentence has no name of a building in it.'], [['find'], 'There is no such thing on the land. Put one there first.'],
+    ])('%j: says why it does not work', async(steps, why) => withJobs([job('try', ['try'], steps)], async() => {
+        const g = begin(), s = g.who('Rowan')
+        await g.v.hear('try', s.id)
+        g.run(2)
+        expect(s.trace!.steps.at(-1)).toMatchObject({title: 'Could not be done: try', says: why})
+        expect(s.body.busy).toBe(false)
+    }))
+    test('again: from the first step, until something else is told', async() => withJobs([job('pace', ['pace'], ['find well', 'walk', 'find campfire', 'walk', 'again']), job('stop', ['stop'], ['wait 1'])], async() => {
+        const g = begin(), s = g.who('Rowan')
+        await g.v.hear('pace', s.id)
+        let there = 0, at = ''
+        g.run(120, () => { const n = s.body.to?.name ?? ''; if (n !== at) { at = n; there++ } return there > 6 })
+        expect(there).toBeGreaterThan(6)
+        expect(s.trace!.steps.filter(t => t.title.startsWith('Step')).length).toBe(5)
+        await g.v.hear('stop', s.id)
+        g.run(3)
+        expect(s.body.busy).toBe(false)
+    }))
 })

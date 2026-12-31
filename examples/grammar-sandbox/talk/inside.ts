@@ -8,7 +8,6 @@ import {DataView} from './data-view.js'
 
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', ...inner: (Node | string)[]) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...inner); return e }
 const SPEEDS: [name: string, speed: number, tip: string][] = [['Pause', 0, 'Everything stands still'], ['Slow', 0.25, 'A quarter as fast'], ['Normal', 1, 'As it is']]
-const IN: Partial<Record<Task['act'], string>> = {chop: '_gather()', mine: '_gather()', pick: '_gather()', hunt: '_gather()', farm: '_gather()', go: '_goes()', come: '_goes()', follow: '_follow()', build: '_build()', talk: '_talk()', rest: '_rest()', haul: '_deliver()'}
 type Tab = 'Steps' | 'Data' | 'Live'
 /** buttons of which one is on */
 function choice<T extends string>(cls: string, all: [name: T, tip: string][], on: T, take: (name: T) => void) {
@@ -45,8 +44,12 @@ export class Inside {
         if (this._title.textContent !== title) this._title.textContent = title
         if (!this._pages.Live.hidden && performance.now() - this._lived > 400) { this._lived = performance.now(); this._lives() }
         // what goes on now, and what comes after it
-        const line = (t: Task, now: boolean) => { const e = make('div', now ? 'now' : 'next', make('b', '', now ? 'Now' : 'Then'), make('span', '', this._v.wordsFor(t))); if (now && s) e.append(make('i', '', s.body.doing), make('code', '', 'folk/body.ts: ' + (IN[t.act] ?? 'wait()'))); return e }
-        const key = s ? [s.id, s.body.doing, s.body.task?.act, s.body.queue.length].join() : ''
+        const line = (t: Task, now: boolean) => {
+            const e = make('div', now ? 'now' : 'next', make('b', '', now ? 'Now' : 'Then'), make('span', '', t.job)), steps = data.jobs.find(j => j.name === t.job)?.steps ?? []
+            if (now && s) e.append(make('div', 'f-at', ...steps.map(o => make('span', o === s.body.line ? 'on' : '', o))), make('i', '', s.body.doing))
+            return e
+        }
+        const key = s ? [s.id, s.body.doing, s.body.task?.job, s.body.line, s.body.queue.length].join() : ''
         if (key !== this._shown || !this._now.childNodes.length) {
             this._shown = key
             this._now.replaceChildren(...!s ? [make('p', '', 'Tell somebody something, below. Every step from your words to what they do is shown here, as it happens.')]
@@ -72,8 +75,8 @@ export class Inside {
         const v = this._v, at = (p: {x: number, z: number}) => `${p.x.toFixed(1)}, ${p.z.toFixed(1)}`, row = (name: string, ...more: string[]) => make('div', 'f-row', make('span', '', name), make('div', '', ...more.map(m => make('div', '', m))))
         const spots = v.spots().filter(s => s.sort !== 'person'), res = v.world.players[0].res
         this._live.replaceChildren(
-            make('h4', '', 'People'), ...[...v.souls.values()].map(s => row(s.name, `at ${at(s.body.at)}`, `jobs: [${[s.body.task, ...s.body.queue].filter(t => !!t).map(t => t.act).join(', ')}]`, s.body.doing)),
-            make('h4', '', `On the land: ${spots.length}`), ...spots.slice(0, 60).map(s => row(s.name, `at ${at(s)}`)),
+            make('h4', '', 'People'), ...[...v.souls.values()].map(s => row(s.name, `at ${at(s.body.at)}`, `jobs: [${[s.body.task, ...s.body.queue].filter(t => !!t).map(t => t.job).join(', ')}]`, s.body.doing)),
+            make('h4', '', `On the land: ${spots.length}`), ...spots.slice(0, 60).map(s => row(s.name, `at ${at(s)}`, `kind: ${s.kind}`)),
             make('h4', '', 'In store'), ...Object.entries(res).map(([k, n]) => row(k, String(Math.floor(n)))),
         )
     }

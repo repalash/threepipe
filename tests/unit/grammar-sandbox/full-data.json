@@ -1,15 +1,15 @@
 {
   "sections": [
     {
-      "id": "rules",
-      "title": "Word rules",
-      "says": "If a sentence has one of these words, it means that job. Read from the top: the first that fits wins. * is up to three words between, [get] is any of the words for getting.",
-      "read": "folk/words.ts: clause()"
+      "id": "jobs",
+      "title": "Jobs",
+      "says": "All they can do. If a sentence has one of the words of a job, it is that job: read from the top, the first that fits wins. If no word fits, the small model looks for the example sentence nearest in meaning. The steps are done one after the other.",
+      "read": "folk/words.ts: clause(), folk/sense.ts: job(), folk/body.ts: _job()"
     },
     {
       "id": "get",
       "title": "Words for getting",
-      "says": "What [get] stands for in the word rules.",
+      "says": "What [get] stands for in the words of a job.",
       "read": "folk/words.ts: fits()"
     },
     {
@@ -21,7 +21,7 @@
     {
       "id": "polite",
       "title": "Words that are skipped",
-      "says": "Taken off the start of a sentence before the rules look at it.",
+      "says": "Taken off the start of a sentence before the jobs are looked at.",
       "read": "folk/words.ts: clause()"
     },
     {
@@ -31,16 +31,10 @@
       "read": "folk/words.ts: clause()"
     },
     {
-      "id": "need",
-      "title": "Words for needing",
-      "says": "\"We need a house\": with one of these and the name of a building, it is built.",
-      "read": "folk/words.ts: clause()"
-    },
-    {
       "id": "here",
       "title": "Words for here and there",
       "says": "They mean where the mouse points, or else the middle of the picture.",
-      "read": "folk/words.ts: taskOf()"
+      "read": "folk/words.ts: saysHere()"
     },
     {
       "id": "everyone",
@@ -55,16 +49,10 @@
       "read": "folk/places.ts: tokens()"
     },
     {
-      "id": "examples",
-      "title": "Example sentences",
-      "says": "Only when no word rule fits: the small model finds the one of these that is nearest in meaning, and its job is taken.",
-      "read": "folk/sense.ts: act()"
-    },
-    {
       "id": "limits",
       "title": "Limits",
-      "says": "sure: below this the small model is asked. alike: an example less alike than this does not count. carry: so much one takes along at once. wagon: so much a wagon holds.",
-      "read": "folk/words.ts, folk/sense.ts, folk/body.ts"
+      "says": "alike: an example sentence less alike than this does not count. carry: so much one takes along at once. wagon: so much a wagon holds.",
+      "read": "folk/sense.ts, folk/body.ts"
     },
     {
       "id": "things",
@@ -83,12 +71,6 @@
       "title": "What nature is called",
       "says": "The same for trees, bushes, rocks and deer. The first is its name.",
       "read": "folk/places.ts: find()"
-    },
-    {
-      "id": "worksOn",
-      "title": "What each job needs",
-      "says": "Which kind of thing a job is done at.",
-      "read": "folk/words.ts: taskOf()"
     },
     {
       "id": "stores",
@@ -157,96 +139,112 @@
       "read": "talk/bar.ts"
     }
   ],
-  "rules": [
+  "jobs": [
     {
-      "job": "talk",
-      "words": ["talk", "speak", "chat", "say hi", "say hello", "say hey", "say sorry", "a word", "tell", "ask", "greet", "meet", "cheer * up"]
+      "name": "talk",
+      "words": ["talk", "speak", "chat", "say hi", "say hello", "say hey", "say sorry", "a word", "tell", "ask", "greet", "meet", "cheer * up"],
+      "examples": ["talk to Oskar", "speak with Bram", "say hello to Mira", "ask Oskar what he wants", "tell Mira a joke", "have a chat with Bram", "go and make friends", "keep her company", "cheer him up", "somebody looks lonely, go to them"],
+      "steps": ["find person", "walk", "chat"]
     },
     {
-      "job": "follow",
-      "words": ["follow", "come with", "come along", "stay with", "stay close", "stay near", "stick with", "walk with"]
+      "name": "follow",
+      "words": ["follow", "come with", "come along", "stay with", "stay close", "stay near", "stick with", "walk with"],
+      "examples": ["follow me", "come with me", "stick with me", "stay close to me", "walk with me", "do not leave my side", "be my companion"],
+      "steps": ["find named or you", "walk", "again"]
     },
     {
-      "job": "stop",
-      "words": ["stop", "halt", "freeze", "enough", "wait", "stay", "hold on", "hold it", "hold still", "stand still", "do not move", "don't move", "never mind", "forget it"]
+      "name": "stop",
+      "words": ["stop", "halt", "freeze", "enough", "wait", "stay", "hold on", "hold it", "hold still", "stand still", "do not move", "don't move", "never mind", "forget it"],
+      "examples": ["stop", "halt", "stay where you are", "wait here", "do not move", "enough of that", "leave it", "hold still", "that will do"],
+      "steps": ["wait 20"]
     },
     {
-      "job": "come",
-      "words": ["come", "over here", "get here"]
+      "name": "come",
+      "words": ["come", "over here", "get here"],
+      "examples": ["come here", "come over here", "over here please", "get over here", "I want to see you"],
+      "steps": ["find here", "walk", "wait 6"]
     },
     {
-      "job": "build",
-      "words": ["build", "construct", "erect", "put up", "set up", "raise", "make"]
+      "name": "build",
+      "words": ["build", "construct", "erect", "put up", "set up", "raise", "make", "need * house", "need * farm", "need * tower", "need * market"],
+      "examples": ["build a farm", "construct a wall", "put up a stable", "make a hut", "we need a place to sleep", "raise a tower", "we need a roof over our heads", "we need somewhere to keep the grain", "I want a place to keep watch", "where will everyone live, make something"],
+      "steps": ["find named or here", "build"]
     },
     {
-      "job": "haul",
-      "words": ["haul", "unload", "deliver", "take * to", "carry * to", "bring * to"]
+      "name": "haul",
+      "words": ["haul", "unload", "deliver", "take * to", "carry * to", "bring * to"],
+      "examples": ["carry the load to the stall", "deliver the goods", "take the wood to the pile", "unload the wagon", "bring in what you have"],
+      "steps": ["find thing or building", "walk", "drop"]
     },
     {
-      "job": "chop",
-      "words": ["chop", "fell", "cut down", "cut * tree", "firewood", "timber", "lumber", "logs", "[get] * wood"]
+      "name": "chop",
+      "words": ["chop", "fell", "cut down", "cut * tree", "firewood", "timber", "lumber", "logs", "[get] * wood"],
+      "examples": ["cut some wood", "chop a tree", "we need timber", "fell the oak", "gather logs", "the fire needs wood", "the fire is going out", "I am freezing, keep the fire going", "those trees are in the way", "get your axe", "we need something to burn"],
+      "steps": ["find tree", "take", "find store", "walk", "drop"]
     },
     {
-      "job": "mine",
-      "words": ["mine", "quarry", "dig", "smash", "crush", "break * stone", "break * rock", "[get] * stone", "[get] * rock", "[get] * ore", "[get] * gold"]
+      "name": "mine",
+      "words": ["mine", "quarry", "dig", "smash", "crush", "break * stone", "break * rock", "[get] * stone", "[get] * rock", "[get] * ore", "[get] * gold"],
+      "examples": ["mine the rock", "break some stone", "get stones", "dig for ore", "we need stone", "get your pickaxe", "find some gold", "we need something hard to build walls with"],
+      "steps": ["find stone or ore", "take", "find store", "walk", "drop"]
     },
     {
-      "job": "hunt",
-      "words": ["hunt", "shoot", "[get] * deer", "[get] * venison", "[get] * meat"]
+      "name": "hunt",
+      "words": ["hunt", "shoot", "[get] * deer", "[get] * venison", "[get] * meat"],
+      "examples": ["hunt a deer", "get us some meat", "shoot that deer", "bring back venison"],
+      "steps": ["find deer", "take", "find store", "walk", "drop"]
     },
     {
-      "job": "farm",
-      "words": ["harvest", "plough", "plow", "hoe", "sow", "reap", "work * field", "tend * field"]
+      "name": "farm",
+      "words": ["harvest", "plough", "plow", "hoe", "sow", "reap", "work * field", "tend * field"],
+      "examples": ["work in the field", "harvest the wheat", "plough the field", "tend the crops"],
+      "steps": ["find farm", "take", "find store", "walk", "drop"]
     },
     {
-      "job": "pick",
-      "words": ["pick", "forage", "[get] * berry", "[get] * berries", "[get] * food", "[get] * fruit", "something to eat", "starving", "hungry"]
+      "name": "pick",
+      "words": ["pick", "forage", "[get] * berry", "[get] * berries", "[get] * food", "[get] * fruit", "something to eat", "starving", "hungry"],
+      "examples": ["pick berries", "gather food", "I am hungry", "find something to eat", "collect some fruit", "what is for dinner, go and find something", "my stomach is growling", "I could use a snack", "fill the pantry"],
+      "steps": ["find berry", "take", "find store", "walk", "drop"]
     },
     {
-      "job": "wave",
-      "words": ["wave"]
+      "name": "wave",
+      "words": ["wave"],
+      "examples": ["wave at me", "say hi with your hand", "wave to everyone"],
+      "steps": ["play wave 3"]
     },
     {
-      "job": "dance",
-      "words": ["dance", "celebrate", "party", "cheer", "jump"]
+      "name": "dance",
+      "words": ["dance", "celebrate", "party", "cheer", "jump"],
+      "examples": ["dance", "show me your moves", "let us have a party", "celebrate", "jump for joy", "entertain me"],
+      "steps": ["play dance 9"]
     },
     {
-      "job": "rest",
-      "words": ["rest", "sleep", "nap", "to bed", "in bed", "sit", "relax", "lie down", "a break", "warm up", "warm yourself", "take it easy", "go home"]
+      "name": "rest",
+      "words": ["rest", "sleep", "nap", "to bed", "in bed", "sit", "relax", "lie down", "a break", "warm up", "warm yourself", "take it easy", "go home"],
+      "examples": ["rest", "go to sleep", "sit down a while", "take a break", "lie down", "you look tired", "you deserve a break", "put your feet up", "warm yourself at the fire", "you must be cold", "it is getting late, off to bed"],
+      "steps": ["find bench or campfire or self", "walk", "play sit"]
     },
     {
-      "job": "go",
-      "words": ["go", "walk", "run", "head", "move", "visit", "get to", "travel", "wander", "check", "look at", "see", "[get] * water"]
+      "name": "go",
+      "words": ["go", "walk", "run", "head", "move", "visit", "get to", "travel", "wander", "check", "look at", "see", "[get] * water"],
+      "examples": ["go to the bridge", "walk to the bench", "head to the pond", "run over there", "visit the signpost", "get to the farm", "have a look at the well", "bring me a bucket of water", "I am thirsty", "check on the laundry", "could you see to the garden", "find out what is over there"],
+      "steps": ["find named", "walk", "wait 6"]
+    },
+    {
+      "name": "answer",
+      "words": [],
+      "examples": ["hello", "how do you feel?", "who are you?", "what do you think of the weather?", "thank you", "well done", "tell me about yourself", "good morning", "are you happy?", "what is your favourite food?", "I like you", "you are funny", "do you believe in ghosts?", "nice day today", "the moon is made of cheese", "I had a strange dream"],
+      "steps": ["answer"]
     }
   ],
   "get": ["get", "fetch", "bring", "gather", "collect", "find", "need", "more", "some", "out of"],
   "split": ["and then", "then", "after that", "afterwards", "and"],
   "polite": ["hey", "hi", "ok", "okay", "well", "now", "so", "please", "just", "quickly", "go and", "go on and", "try to", "and", "then", "also", "can you", "could you", "will you", "would you", "i want you to", "i need you to", "i would like you to", "you should", "you must", "you have to", "you need to", "why don't you", "why dont you", "let's", "let us"],
   "onlyTalk": ["how", "what", "who", "why", "when", "where", "which", "do you", "did you", "are you", "is it", "is there", "were you", "have you", "am i", "does", "tell me", "don't you think", "hello", "hi", "hey", "good morning", "good day", "good evening", "good night", "good job", "good work", "thank", "thanks", "well done", "nice", "sorry", "i like", "i love", "i hate"],
-  "need": ["need", "want", "could use", "have"],
   "here": ["here", "there", "this way", "that way", "to me", "this place", "that place", "this spot"],
   "everyone": ["everyone", "everybody", "all of you", "you all", "folks", "guys", "people", "team", "both of you"],
   "ignored": ["the", "a", "an", "to", "at", "by", "of", "in", "on", "for", "and", "or", "my", "your", "our", "that", "this", "some", "me", "us", "it", "is", "you", "go", "near", "nearest", "closest", "next", "over", "with", "one", "old", "big", "small", "down", "up", "please"],
-  "examples": {
-    "go": ["go to the bridge", "walk to the bench", "head to the pond", "run over there", "visit the signpost", "get to the farm", "have a look at the well", "bring me a bucket of water", "I am thirsty", "check on the laundry", "could you see to the garden", "find out what is over there"],
-    "come": ["come here", "come over here", "over here please", "get over here", "I want to see you"],
-    "follow": ["follow me", "come with me", "stick with me", "stay close to me", "walk with me", "do not leave my side", "be my companion"],
-    "stop": ["stop", "halt", "stay where you are", "wait here", "do not move", "enough of that", "leave it", "hold still", "that will do"],
-    "rest": ["rest", "go to sleep", "sit down a while", "take a break", "lie down", "you look tired", "you deserve a break", "put your feet up", "warm yourself at the fire", "you must be cold", "it is getting late, off to bed"],
-    "chop": ["cut some wood", "chop a tree", "we need timber", "fell the oak", "gather logs", "the fire needs wood", "the fire is going out", "I am freezing, keep the fire going", "those trees are in the way", "get your axe", "we need something to burn"],
-    "mine": ["mine the rock", "break some stone", "get stones", "dig for ore", "we need stone", "get your pickaxe", "find some gold", "we need something hard to build walls with"],
-    "pick": ["pick berries", "gather food", "I am hungry", "find something to eat", "collect some fruit", "what is for dinner, go and find something", "my stomach is growling", "I could use a snack", "fill the pantry"],
-    "hunt": ["hunt a deer", "get us some meat", "shoot that deer", "bring back venison"],
-    "farm": ["work in the field", "harvest the wheat", "plough the field", "tend the crops"],
-    "build": ["build a farm", "construct a wall", "put up a stable", "make a hut", "we need a place to sleep", "raise a tower", "we need a roof over our heads", "we need somewhere to keep the grain", "I want a place to keep watch", "where will everyone live, make something"],
-    "talk": ["talk to Oskar", "speak with Bram", "say hello to Mira", "ask Oskar what he wants", "tell Mira a joke", "have a chat with Bram", "go and make friends", "keep her company", "cheer him up", "somebody looks lonely, go to them"],
-    "wave": ["wave at me", "say hi with your hand", "wave to everyone"],
-    "dance": ["dance", "show me your moves", "let us have a party", "celebrate", "jump for joy", "entertain me"],
-    "haul": ["carry the load to the stall", "deliver the goods", "take the wood to the pile", "unload the wagon", "bring in what you have"],
-    "say": ["hello", "how do you feel?", "who are you?", "what do you think of the weather?", "thank you", "well done", "tell me about yourself", "good morning", "are you happy?", "what is your favourite food?", "I like you", "you are funny", "do you believe in ghosts?", "nice day today", "the moon is made of cheese", "I had a strange dream"]
-  },
   "limits": {
-    "sure": 0.7,
     "alike": 0.34,
     "carry": 10,
     "wagon": 40
@@ -391,13 +389,6 @@
     "deer": {
       "words": ["deer", "animal"]
     }
-  },
-  "worksOn": {
-    "chop": ["tree"],
-    "mine": ["stone", "ore"],
-    "pick": ["berry"],
-    "hunt": ["deer"],
-    "farm": ["farm"]
   },
   "stores": {
     "wood": ["woodpile", "campfire"],

@@ -9,7 +9,7 @@ import {answer, pick} from './lines.js'
 import {Memory} from './memory.js'
 import {type Spot, spotsOf} from './places.js'
 import {Trace} from './trace.js'
-import {called, closest, type Heard, parse, type Task} from './words.js'
+import {called, closest, type Heard, parse} from './words.js'
 
 // All who live here, and what they share: where everything is, where things are brought, who hears what is said. It runs on the match
 // (play/match.ts) as it goes on, with the sandbox open: whoever is put on the land gets a name, whoever is taken off is gone (and
@@ -33,7 +33,7 @@ export class Soul {
 
 /** the small model that understands more than words (sense.ts); it may be missing */
 export interface Helps {
-    understand?: (text: string, v: Village, self: Soul, first: Heard, trace?: Trace) => Promise<Heard>
+    understand?: (text: string, v: Village, first: Heard, trace?: Trace) => Promise<Heard>
 }
 export interface Place {
     things(): readonly Placed[]
@@ -56,14 +56,13 @@ export class Village {
     readonly helps: Helps = {}
     /** somebody says something */
     said: (who: Soul, text: string) => void = () => { /* the page's */ }
-    /** what the player said was understood so */
-    heard: (who: Soul, h: Heard, by: 'words' | 'model') => void = () => { /* the page's */ }
+    /** somebody found what they were to find */
+    found: (who: Soul, what: Spot) => void = () => { /* the page's */ }
 
     constructor(readonly play: Match, private _place: Place, readonly random: () => number = Math.random) { play.minds = true }
 
     get world(): World { return this.play.world }
     get time() { return this.play.world.time }
-    get night() { const h = this._place.hour(); return h > 21.5 || h < 5.5 }
     private get _half() { return this.world.map.w * TILE / 2 }
     order(c: Command) { this.world.obey(c) }
 
@@ -106,10 +105,6 @@ export class Village {
     spotOf(id: number): Spot | undefined { return this.spots().find(o => o.id === id) }
     here(how: 'point' | 'look' = 'point'): Spot { return {...this._place.here(how), id: 0, sort: 'place', kind: 'place', name: how === 'look' ? 'you' : 'there', wide: 0, words: []} }
     turnOf(s: Spot): number | undefined { return this._place.things().find(o => o.id === s.id)?.turn }
-    somewhere(from: {x: number, z: number}): Spot {
-        const half = this._half - 8, a = this.random() * 6.283, d = 6 + this.random() * 14, c = (v: number) => Math.max(-half, Math.min(half, v))
-        return {...this.here(), x: c(from.x + Math.cos(a) * d), z: c(from.z + Math.sin(a) * d), name: 'a walk'}
-    }
     /** a free spot at its edge, on the side of who comes; each a little further round, so that they do not stand in each other */
     beside(s: Spot, from: {x: number, z: number}, near: number, id: number): {x: number, z: number} {
         const h = this._half, w = this.world, u = w.units.get(id)
@@ -123,10 +118,6 @@ export class Village {
             return {x, z}
         }
         return {x: s.x + Math.sin(first) * far, z: s.z + Math.cos(first) * far}
-    }
-    seat(from: {x: number, z: number}): Spot | undefined {
-        const all = this.spots(), taken = [...this.souls.values()].flatMap(s => s.body.task?.act === 'rest' && s.body.task.to ? [s.body.task.to.id] : [])
-        return closest(all.filter(s => s.kind === 'bench' && !taken.includes(s.id)), from) ?? all.find(s => s.kind === 'campfire')
     }
     /** things stand in the way of those who walk: said to the ways' map whenever they change */
     solid() {
@@ -150,7 +141,7 @@ export class Village {
     }
     /** a wagon that waits near by, with room */
     wagonFor(from: {x: number, z: number}): Spot | undefined {
-        const all = [...this.souls.values()].filter(s => s.wagon && !s.body.held && s.load.many < data.limits.wagon && s.body.task?.act !== 'haul').flatMap(s => { const o = this.spotOf(s.id); return o && Math.hypot(o.x - from.x, o.z - from.z) < 9 ? [o] : [] })
+        const all = [...this.souls.values()].filter(s => s.wagon && !s.body.held && s.load.many < data.limits.wagon).flatMap(s => { const o = this.spotOf(s.id); return o && Math.hypot(o.x - from.x, o.z - from.z) < 9 ? [o] : [] })
         return closest(all, from)
     }
     unload(who: Soul, u: Unit, wagon: number | null) {
@@ -207,41 +198,19 @@ export class Village {
         return who
     }
     private async _hears(s: Soul, text: string) {
-        const here = this.here(), first = parse(text, {spots: this.spots(), ...s.body.at, self: s.id, here, trace: s.trace ?? undefined})
-        let h = first, by: 'words' | 'model' = 'words'
-        if (first.sure < data.limits.sure && !(this.helps.understand && hasExamples())) s.trace?.add({title: 'The small model is not asked', says: hasExamples() ? 'It is not loaded yet (23 MB), so what the words say is taken.' : 'It has no example sentences to compare with: the list is empty.', code: 'folk/village.ts: _hears()', data: 'examples'})
-        if (first.sure < data.limits.sure && this.helps.understand && hasExamples()) { try { h = await this.helps.understand(text, this, s, first, s.trace ?? undefined); if (h !== first) by = 'model' } catch (e) { console.warn('sense:', e) } }
+        const trace = s.trace ?? undefined, first = parse(text, {here: this.here(), trace}), asks = !!this.helps.understand && hasExamples()
+        let h = first
+        if (!first.clear && !asks) trace?.add({title: 'The small model is not asked', says: hasExamples() ? 'It is not loaded yet (23 MB).' : 'It has no example sentences to compare with.', code: 'folk/village.ts: _hears()', data: 'jobs'})
+        if (!first.clear && asks) { try { h = await this.helps.understand!(text, this, first, trace) } catch (e) { console.warn('sense:', e) } }
         s.memory.remember(`the player said to you: "${text}"`)
-        this.heard(s, h, by)
-        const does = h.tasks.filter(t => t.act !== 'say'), l = s.memory.character
-        s.trace?.add({title: 'What came out', says: does.length ? does.map(t => `{act: '${t.act}'${t.type ? `, type: '${t.type}'` : ''}${t.to ? `, to: ${t.to.name} at ${t.to.x.toFixed(0)}, ${t.to.z.toFixed(0)}` : ''}${t.words ? `, words: '${t.words}'` : ''}}`).join('  then  ') : 'No job. They only answer, if they have a line for it.', code: 'folk/village.ts: _hears()'})
+        const does = h.tasks, l = s.memory.character
+        trace?.add({title: 'What came out', says: does.length ? 'Jobs: ' + does.map(t => t.job).join(', then ') : 'No job. They only answer, if they have a line for it.', code: 'folk/village.ts: _hears()'})
         if (does.length) {
             s.body.does(does)
-            if (does[0].act !== 'talk' || !does[0].words) s.says(pick(l.yes, this.random))
+            if (!data.jobs.find(j => j.name === does[0].job)?.steps.some(o => /^(?:answer|chat|say)\b/.test(o))) s.says(pick(l.yes, this.random))
             return
         }
         // (only talk: they go on with what they do)
-        s.says(h.sure < 0.35 && !/\?/.test(text) && text.split(' ').length > 1 ? pick(l.what, this.random) : answer(s, text, this))
-    }
-    /** a task in words */
-    wordsFor(t: Task): string {
-        const to = t.to?.name ?? '', the = t.to?.sort === 'person' ? to : to && `the ${to}`
-        switch (t.act) {
-        case 'go': case 'come': return t.to?.sort === 'place' ? 'going for a walk' : `going to ${the}`
-        case 'follow': return `following ${t.to ? the : 'you'}`
-        case 'stop': return 'waiting here'
-        case 'rest': return `resting${the ? ' by ' + the : ''}`
-        case 'chop': return `getting wood${to.endsWith('tree') ? ' from ' + the : ''}`
-        case 'mine': return 'breaking stone'
-        case 'pick': return 'picking berries'
-        case 'hunt': return 'hunting deer'
-        case 'farm': return 'working in the field'
-        case 'build': return `building ${t.type ? 'a ' + (data.buildings[t.type]?.words[0] ?? t.type) : 'something'}`
-        case 'talk': return `going to talk to ${the || 'somebody'}`
-        case 'wave': return 'waving'
-        case 'dance': return 'dancing'
-        case 'haul': return `carrying things${the ? ' to ' + the : ''}`
-        case 'say': return 'talking'
-        }
+        s.says(!h.clear && !/\?/.test(text) && text.split(' ').length > 1 ? pick(l.what, this.random) : answer(s, text, this))
     }
 }

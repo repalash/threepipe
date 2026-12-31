@@ -12,11 +12,11 @@ export class Memory {
     constructor(private _soul: Soul, readonly who: string, private _v: Village) {}
     get character(): Character { return data.characters[this.who] }
     remember(what: string) { if (this.all.at(-1) === what) return; this.all.push(what); if (this.all.length > 8) this.all.shift() }
-    /** a task was done, or could not be: it is said once there is no more to do */
-    did(t: Task, well: boolean) {
-        const what = this._v.wordsFor(t), l = this.character
-        if (t.told) this._soul.trace?.add({title: `${well ? 'Done' : 'Could not be done'}: ${t.act}`, says: well ? `They finished ${what}.` : `They gave up ${what}.`, code: 'folk/body.ts: step()'})
-        this.remember(well ? `you finished: ${what}` : `you could not do it: ${what}`)
-        if (!this._soul.body.queue.length && t.act !== 'say' && t.act !== 'stop') this._soul.says(pick(well ? l.done : l.cannot, this._v.random))
+    /** a job was done, or could not be: it is said once there is no more to do */
+    did(t: Task, /** why it could not be */ why: string | null) {
+        const l = this.character, steps = data.jobs.find(j => j.name === t.job)?.steps ?? []
+        t.trace?.add({title: `${why === null ? 'Done' : 'Could not be done'}: ${t.job}`, says: why ?? 'All its steps are done.', code: 'folk/body.ts: step()'})
+        this.remember(why === null ? `you finished: ${t.text}` : `you could not do it: ${t.text}`)
+        if (!this._soul.body.queue.length && !steps.every(s => /^(?:wait|answer)\b/.test(s))) this._soul.says(pick(why === null ? l.done : l.cannot, this._v.random))
     }
 }

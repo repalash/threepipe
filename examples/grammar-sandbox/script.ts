@@ -76,8 +76,8 @@ async function init() {
     const bubbles = new Bubbles(), models = new Models(), ears = new Ears()
     stage.append(bubbles.root)
     village.said = (who, text) => { bubbles.put(who.id, who.name, text); sounds.voice('order', who.wagon ? 'scout' : 'villager') }
-    // (what was understood is shown where it is)
-    village.heard = (_, h) => { for (const t of h.tasks) if (t.to && t.act !== 'say') { const s = village.spot(t.to) ?? t.to; game.flash(s.x, s.z, '#ffd24a') } }
+    // (what was found is shown where it is)
+    village.found = (_, s) => { game.flash(s.x, s.z, '#ffd24a') }
     const changed = game.things.changed
     game.things.changed = () => { changed(); village.solid() }
     village.solid()

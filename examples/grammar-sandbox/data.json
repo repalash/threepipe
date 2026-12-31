@@ -1,15 +1,15 @@
 {
   "sections": [
     {
-      "id": "rules",
-      "title": "Word rules",
-      "says": "If a sentence has one of these words, it means that job. Read from the top: the first that fits wins. * is up to three words between, [get] is any of the words for getting.",
-      "read": "folk/words.ts: clause()"
+      "id": "jobs",
+      "title": "Jobs",
+      "says": "All they can do. If a sentence has one of the words of a job, it is that job: read from the top, the first that fits wins. If no word fits, the small model looks for the example sentence nearest in meaning. The steps are done one after the other.",
+      "read": "folk/words.ts: clause(), folk/sense.ts: job(), folk/body.ts: _job()"
     },
     {
       "id": "get",
       "title": "Words for getting",
-      "says": "What [get] stands for in the word rules.",
+      "says": "What [get] stands for in the words of a job.",
       "read": "folk/words.ts: fits()"
     },
     {
@@ -21,7 +21,7 @@
     {
       "id": "polite",
       "title": "Words that are skipped",
-      "says": "Taken off the start of a sentence before the rules look at it.",
+      "says": "Taken off the start of a sentence before the jobs are looked at.",
       "read": "folk/words.ts: clause()"
     },
     {
@@ -31,16 +31,10 @@
       "read": "folk/words.ts: clause()"
     },
     {
-      "id": "need",
-      "title": "Words for needing",
-      "says": "\"We need a house\": with one of these and the name of a building, it is built.",
-      "read": "folk/words.ts: clause()"
-    },
-    {
       "id": "here",
       "title": "Words for here and there",
       "says": "They mean where the mouse points, or else the middle of the picture.",
-      "read": "folk/words.ts: taskOf()"
+      "read": "folk/words.ts: saysHere()"
     },
     {
       "id": "everyone",
@@ -55,16 +49,10 @@
       "read": "folk/places.ts: tokens()"
     },
     {
-      "id": "examples",
-      "title": "Example sentences",
-      "says": "Only when no word rule fits: the small model finds the one of these that is nearest in meaning, and its job is taken.",
-      "read": "folk/sense.ts: act()"
-    },
-    {
       "id": "limits",
       "title": "Limits",
-      "says": "sure: below this the small model is asked. alike: an example less alike than this does not count. carry: so much one takes along at once. wagon: so much a wagon holds.",
-      "read": "folk/words.ts, folk/sense.ts, folk/body.ts"
+      "says": "alike: an example sentence less alike than this does not count. carry: so much one takes along at once. wagon: so much a wagon holds.",
+      "read": "folk/sense.ts, folk/body.ts"
     },
     {
       "id": "things",
@@ -83,12 +71,6 @@
       "title": "What nature is called",
       "says": "The same for trees, bushes, rocks and deer. The first is its name.",
       "read": "folk/places.ts: find()"
-    },
-    {
-      "id": "worksOn",
-      "title": "What each job needs",
-      "says": "Which kind of thing a job is done at.",
-      "read": "folk/words.ts: taskOf()"
     },
     {
       "id": "stores",
@@ -157,96 +139,15 @@
       "read": "talk/bar.ts"
     }
   ],
-  "rules": [
-    {
-      "job": "talk",
-      "words": []
-    },
-    {
-      "job": "follow",
-      "words": []
-    },
-    {
-      "job": "stop",
-      "words": []
-    },
-    {
-      "job": "come",
-      "words": []
-    },
-    {
-      "job": "build",
-      "words": []
-    },
-    {
-      "job": "haul",
-      "words": []
-    },
-    {
-      "job": "chop",
-      "words": []
-    },
-    {
-      "job": "mine",
-      "words": []
-    },
-    {
-      "job": "hunt",
-      "words": []
-    },
-    {
-      "job": "farm",
-      "words": []
-    },
-    {
-      "job": "pick",
-      "words": []
-    },
-    {
-      "job": "wave",
-      "words": []
-    },
-    {
-      "job": "dance",
-      "words": []
-    },
-    {
-      "job": "rest",
-      "words": []
-    },
-    {
-      "job": "go",
-      "words": []
-    }
-  ],
+  "jobs": [],
   "get": [],
   "split": [],
   "polite": [],
   "onlyTalk": [],
-  "need": [],
   "here": [],
   "everyone": [],
   "ignored": [],
-  "examples": {
-    "go": [],
-    "come": [],
-    "follow": [],
-    "stop": [],
-    "rest": [],
-    "chop": [],
-    "mine": [],
-    "pick": [],
-    "hunt": [],
-    "farm": [],
-    "build": [],
-    "talk": [],
-    "wave": [],
-    "dance": [],
-    "haul": [],
-    "say": []
-  },
   "limits": {
-    "sure": 0.7,
     "alike": 0.34,
     "carry": 10,
     "wagon": 40
@@ -391,13 +292,6 @@
     "deer": {
       "words": []
     }
-  },
-  "worksOn": {
-    "chop": [],
-    "mine": [],
-    "pick": [],
-    "hunt": [],
-    "farm": []
   },
   "stores": {
     "wood": [],
