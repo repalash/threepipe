@@ -20,7 +20,9 @@ function fakeElement(tagName: string) {
     const classes = new Set<string>(), attributes: Record<string, string> = {}
     return {
         tagName: tagName.toUpperCase(), id: '', innerHTML: '', attributes,
-        style: {setProperty: () => undefined},
+        style: {setProperty(name: string, value: string) {
+            (this as any)[name] = value
+        }},
         classList: {
             add: (...names: string[]) => names.forEach(n => classes.add(n)), remove: (n: string) => classes.delete(n), contains: (n: string) => classes.has(n),
             toggle: (n: string, on = !classes.has(n)) => on ? classes.add(n) : classes.delete(n),
@@ -526,6 +528,41 @@ describe('LoadingScreenPlugin enabled', () => {
         } finally {
             vi.useRealTimers()
         }
+    })
+    test('over a scene that was seen it is see-through from its first moment, when it is not small', async() => {
+        vi.useFakeTimers()
+        try {
+            const {p, state, update} = inScene({hideDelay: 100, minimizeOnSceneObjectLoad: false}), {children} = p._viewer.scene.modelRoot
+            const [object] = children.splice(0)
+            state.set('a.glb', {state: 'downloading'})
+            update()
+            expect(p._mainDiv.style['--b-opacity']).toBe('1') // the scene is still being made
+            children.push(object)
+            state.clear()
+            update()
+            await vi.advanceTimersByTimeAsync(700)
+            state.set('b.glb', {state: 'processing'})
+            update() // only one, as for work without a progress
+            expect([p.visible, p._mainDiv.style['--b-opacity']]).toEqual([true, '0.5'])
+        } finally {
+            vi.useRealTimers()
+        }
+    })
+    test('an app that hides it itself keeps the small box when all is loaded, and can show it', () => {
+        const {p, state, update} = inScene({hideOnFilesLoad: false}), done = () => p._mainDiv.classList.contains('loadingScreenDone')
+        state.set('a.glb', {state: 'downloading'})
+        update()
+        p.minimize()
+        state.clear()
+        update()
+        expect([p.visible, done()]).toEqual([true, false])
+        // and with the default, one that is shown by the app
+        p.hideOnFilesLoad = true
+        update()
+        expect(done()).toBe(true)
+        p._isHidden = true
+        p.show()
+        expect([p.visible, done()]).toEqual([true, false])
     })
     test('the loader starts again when it gets small or large: it can be another one there', () => {
         const {p, state, update} = inScene(), log: boolean[] = []

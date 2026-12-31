@@ -305,6 +305,8 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
         if (!this._isHidden) return
         this._isHidden = false
         this._isFirstLoad = !this._viewer?.scene.modelRoot?.children.length
+        this._updateBackground()
+        this._mainDiv.classList.remove('loadingScreenDone')
         this._showMainDiv()
         this._mainDiv.style.display = 'flex'
         this._start()
@@ -470,7 +472,7 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
             this._stop()
             return
         }
-        this._mainDiv.classList.toggle('loadingScreenDone', !processState.size)
+        this._mainDiv.classList.toggle('loadingScreenDone', !processState.size && this.hideOnFilesLoad)
         this._updateBatch(processState)
         this._look = undefined
         if (this.showFileNames) {
@@ -493,13 +495,7 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
         const header = onlyErrors ? this.errorTextHeader : this.loadingTextHeader
         this._setHTML(this._contentDiv, escapeHtml(header))
         this._updateLoader(header)
-        // It covers a scene that is still being made: a model that is there before the end would be a dark blur behind the
-        // logo. And a preset always covers it: its background can be far from the one of the scene, and half of each fits neither
-        const covers = this._isOwnLogo && this.backgroundOpacity === defaultOpacity && (this._isFirstLoad || !!logoPresets[this.preset])
-        const opacity = covers ? 1 : this.backgroundOpacity
-        this._mainDiv.style.setProperty('--b-opacity', opacity.toString())
-        this._mainDiv.style.setProperty('--b-background', this._isOwnLogo ? this.look.background : this.background)
-        this._mainDiv.style.setProperty('--b-blur', this.backgroundBlur + 'px')
+        this._updateBackground()
         // ;(this._mainDiv.style as any).backdropFilter = `blur(${this.backgroundBlur}px)`
         this._mainDiv.style.color = this._isOwnLogo ? this.look.text : this.textColor
         // the logo is the loader, or an image over it
@@ -507,6 +503,16 @@ export class LoadingScreenPlugin extends AAssetManagerProcessStatePlugin {
         if (updateVisibility) {
             this._updateVisibility(processState, errors.length)
         }
+    }
+
+    private _updateBackground() {
+        // It covers a scene that is still being made: a model that is there before the end would be a dark blur behind the
+        // logo. And a preset always covers it: its background can be far from the one of the scene, and half of each fits neither
+        const covers = this._isOwnLogo && this.backgroundOpacity === defaultOpacity && (this._isFirstLoad || !!logoPresets[this.preset])
+        const opacity = covers ? 1 : this.backgroundOpacity
+        this._mainDiv.style.setProperty('--b-opacity', opacity.toString())
+        this._mainDiv.style.setProperty('--b-background', this._isOwnLogo ? this.look.background : this.background)
+        this._mainDiv.style.setProperty('--b-blur', this.backgroundBlur + 'px')
     }
 
     protected _updateVisibility(processState: Map<string, {state: string, progress?: number|undefined}>, errors: number) {
