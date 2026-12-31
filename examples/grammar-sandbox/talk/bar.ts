@@ -58,8 +58,7 @@ export class Bar {
         if (on === this._speaking) return
         this._speaking = on
         if (on) {
-            void models.load('ears')
-            try { await ears.begin() } catch { this._speaking = false; this.tell('The microphone is not to be had: allow it in the browser.'); return }
+            try { await ears.begin(); void models.load('ears') } catch { this._speaking = false; this.tell(self.origin === 'null' ? 'This address gives pages no microphone: write to them' : 'No microphone: allow it in the browser'); return }
             // (let go before it had begun)
             if (!this._speaking) { await ears.end(); return }
             this._mic.classList.add('on')

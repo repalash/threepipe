@@ -13,7 +13,9 @@ const model = (m: ModelId) => {
     return p
 }
 async function load(m: ModelId) {
-    const {pipeline} = await import(/* @vite-ignore */ LIB), {id, task, dtype} = MODELS[m], files = new Map<string, [number, number]>()
+    const {pipeline, env} = await import(/* @vite-ignore */ LIB), {id, task, dtype} = MODELS[m], files = new Map<string, [number, number]>()
+    // (a page without an address of its own may keep nothing: it loads them anew each time)
+    try { env.useBrowserCache = !!self.caches } catch { env.useBrowserCache = false }
     let how: Record<string, unknown> = {dtype, device: 'wasm'}
     if (m === 'voice') {
         const card = await (navigator as any).gpu?.requestAdapter()

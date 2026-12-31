@@ -55,6 +55,8 @@ All run in the page (transformers.js), nothing that is said leaves it; the files
 ## Not yet
 - They do not cross bridges, and boats do not go: the ways' map knows water as shut.
 - Nothing is kept when the page is closed.
+- On files.threepipe.org pages have no address of their own (sandbox CSP): no microphone there, and the models are loaded anew each time. Both work on any other
+  address (`npm run serve`), and there once the sandbox is gone (#459).
 - They do not remember each other's opinions, only what happened last.
 
 Tests: `tests/unit/grammar-sandbox`, `tests/grammar-sandbox.spec.ts`. Publish: `node examples/grammar-sandbox/publish.mjs <name>` (after `npm run build-examples`).
