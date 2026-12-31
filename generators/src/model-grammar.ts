@@ -9,7 +9,7 @@ import type {GenerateContext, GeneratorInfo, GeneratorParam, Material, Object3D}
 import {
     buildObject, type GenPieceCache, genPiecePlacement, type GenPieceSpec, type GrammarCatalogMaterialData, grammarInterpreter,
     grammarRegistry, type GrammarRegistryData, type GrammarText, isCatalogMaterial, isGenPiece, isImageUrl, parseGrammarRegistry, parseGrammarText,
-    blockObject, drawnAs, explainRules, type GrammarPart, GRAMMAR_SHOWS, modelParts, partAt, type GrammarWeatherData, type PieceSpec, piecePlacements, resolveShow, scopeFromFootprint, scopeNew, ShapeRegistry,
+    blockObject, drawnAs, explainRules, type GrammarPart, GRAMMAR_SHOWS, modelParts, partAt, type GrammarWeatherData, type PieceSpec, piecePlacements, resolveShow, scopeFromFootprint, scopeNew, type ShapeError, ShapeRegistry,
     sketchObject, sketchTerminals, weatherExtension,
 } from './lib/grammar/index.js'
 import type {Threepipe} from './lib/pixels.js'
@@ -303,12 +303,21 @@ function buildSketch(tp: Threepipe, grammar: GrammarText, params: Record<string,
     const footprint = parseFootprintParam(params.footprint)
     const lot = footprint ? scopeFromFootprint(footprint) : scopeNew([0, 0, 0], [0, 0, 0, 1], [params.width, 0, params.depth])
     const width = lot.size[0], depth = lot.size[2]
-    const model = interp.derive(lot, root)
+    const model = derived(interp, lot, root)
     const terminals = sketchTerminals(model)
     const object = show === 'block' && !footprint ? blockObject(tp, model, width, depth)
         : sketchObject(tp, buildObject(tp, {...model, terminals: terminals.map(t => ({...t, material: null}))}, new ShapeRegistry()))
     if (!footprint) object.position.set(-width / 2, 0, -depth / 2)
     return {object, extras: {grammar: name, show, attrs, root, terminals: model.terminals.length, drawn: terminals.length} as Record<string, any>}
+}
+
+/** The model of a lot; an error says in which rule it was, and how large the box was that the rule got */
+function derived(interp: ReturnType<typeof grammarInterpreter>, lot: Parameters<typeof interp.derive>[0], root: string) {
+    try { return interp.derive(lot, root) } catch (e) {
+        const at = (e as ShapeError).at
+        if (at) (e as Error).message += ` (in the rule ${at.rule}, on a box of ${at.size.map(v => Number(v.toFixed(3))).join(' x ')})`
+        throw e
+    }
 }
 
 /**
@@ -330,7 +339,7 @@ async function build(tp: Threepipe, viewer: PieceImporter | undefined, grammar: 
     const lot = footprint ? scopeFromFootprint(footprint) : scopeNew([0, 0, 0], [0, 0, 0, 1], [params.width, 0, params.depth])
     const width = lot.size[0], depth = lot.size[2]
     if (params.part) interp.traces = []
-    const whole = interp.derive(lot, root)
+    const whole = derived(interp, lot, root)
     // one part of it: its terminals only, and what it is made of
     const part = params.part ? partAt(modelParts(whole, interp.traces!), params.part) : undefined
     if (params.part && !part) throw new Error(`grammar: it has no part ${JSON.stringify(params.part)}`)

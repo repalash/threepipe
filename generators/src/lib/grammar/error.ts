@@ -66,6 +66,8 @@ function display(kind: ShapeErrorKind, value: string | number | undefined): stri
 export class ShapeError<K extends ShapeErrorKind = ShapeErrorKind> extends Error {
     readonly kind: K
     readonly value: ShapeErrorValues[K]
+    /** the rule that was being applied, and the size of its box (not in the Rust version, and so not in `message`) */
+    at?: {rule: string, size: number[]}
 
     constructor(kind: K, ...value: ShapeErrorValues[K] extends undefined ? [] : [ShapeErrorValues[K]]) {
         const v = value[0] as ShapeErrorValues[K]

@@ -240,7 +240,12 @@ export class Interpreter {
             const params: [string, number][] = def.params.map((p, i) => [p, item!.args[i]])
             const ops = selectVariant(def.variants, item.scope, item.split_i, item.split_n, item.depth, params, globals, itemRng)
             if (item.trace) item.trace.branch = def.variants.findIndex(v => v.ops === ops)
-            this._applyOps(item, ops, params, seed, globals, itemRng, queue, model)
+            try {
+                this._applyOps(item, ops, params, seed, globals, itemRng, queue, model)
+            } catch (e) {
+                if (e instanceof ShapeError) e.at ??= {rule: item.rule, size: [...item.scope.size]}
+                throw e
+            }
             traced(item)
         }
         return model

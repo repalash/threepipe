@@ -308,6 +308,11 @@ describe('every slider\'s range derives', () => {
     }, 120_000)
 })
 
+test('an error says in which rule it was, and on how large a box', async() => {
+    const mod = grammarModule('// @lot 10 x 10\nLot --> Split(X) { ~1: Strip | 10: NIL }\nStrip --> Scatter(Top, 3) { Thing }\nThing --> Size(0, 1, 1) I("Box")\n', {}, {name: 'x'})
+    await expect(mod.generate({params: {width: 10, depth: 10}, seed: 0, provided: {threepipe: tp}} as any)).rejects.toThrow(/\(in the rule \w+, on a box of [\d.]+ x [\d.]+ x [\d.]+\)$/)
+})
+
 describe('our grammars', () => {
     const ruins = parseGrammarText(readGrammar('ruins').text), street = parseGrammarText(readGrammar('facade-street').text)
 
