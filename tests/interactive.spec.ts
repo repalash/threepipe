@@ -2977,3 +2977,38 @@ test('tweakpane-editor', async({page}, testInfo) => {
     // Sanity: the data URL of the preview is what wrapping produces; it must NOT be the bg src.
     expect(result.srcStartsWithDataPng).toBe(false)
 })
+
+test('shape-grammar', {tag: '@slow'}, async({page}) => {
+    test.setTimeout(120_000)
+    await expect(page).toHaveTitle('Shape Grammar: a few rules, endless things')
+    const say = page.locator('#say'), count = page.locator('#count')
+    await expect(say).toHaveText('Nobody modelled this ruin. 12 small steps made it.')
+
+    // the story: each step goes on to the next, and leaves its blocks
+    await page.locator('#next').click()
+    await expect(say).toHaveText('Start with an empty plot.')
+    await page.locator('#timeline [data-step="4"]').click()
+    await expect(say).toHaveText('Stand a column on every spot: a foot, a shaft, a cap.')
+    await expect(count).toHaveText(/^\d+ blocks$/)
+
+    // its grips are there all the time, by the keys too; undo takes a change back
+    const width = page.locator('.grip[aria-label^="Width"]')
+    await expect(width).toHaveAttribute('aria-label', 'Width  15 m')
+    await width.focus()
+    await page.keyboard.press('ArrowRight')
+    await expect(width).toHaveAttribute('aria-label', 'Width  15.5 m')
+    await page.locator('#undo').click()
+    await expect(width).toHaveAttribute('aria-label', 'Width  15 m')
+
+    // a piece one clicks tells its rules, up to the first
+    await page.locator('#timeline button').last().click()
+    const at = await page.evaluate(() => {
+        const {made, viewer} = (window as any).__grammar, beam = made.pieces.filter((o: any) => o.leaf.mesh === 'Stone').sort((a: any, b: any) => b.home.p.y - a.home.p.y)[0], p = beam.home.p.clone().project(viewer.scene.mainCamera), box = viewer.canvas.getBoundingClientRect()
+        return [box.left + (p.x + 1) / 2 * box.width, box.top + (1 - p.y) / 2 * box.height]
+    })
+    await page.mouse.click(at[0], at[1])
+    await expect(page.locator('#piece-way button').first()).toHaveText('Lot')
+    await expect(page.locator('#piece-says')).not.toBeEmpty()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('#piece')).toBeHidden()
+})

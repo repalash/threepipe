@@ -58,6 +58,7 @@ export default defineConfig({
           {text: '3D Assets', link: 'guide/3d-assets'},
           {text: 'Loading Files', link: 'guide/loading-files'},
           {text: 'Sample Asset Catalog', link: 'guide/asset-catalog'},
+          {text: 'Shape Grammars', link: 'guide/grammars'},
           {text: 'Materials', link: 'guide/materials'},
           {text: 'Exporting Files', link: 'guide/exporting-files'},
           {text: 'Render Pipeline', link: 'guide/render-pipeline'},

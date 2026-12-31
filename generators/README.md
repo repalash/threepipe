@@ -1,6 +1,6 @@
 # threepipe generators
 
-Textures, materials and buildings made from a few parameters: noise, checkers, bricks, tiles, marble, wood, and
+Textures, materials and things made from a few parameters: noise, checkers, bricks, tiles, marble, wood, and
 houses and castles from grammars. Load one into a threepipe viewer and it comes with a panel: drag a slider and the
 texture, material or building is made again, live, on everything that uses it.
 
@@ -35,12 +35,12 @@ work in Node.js too, and the same parameters and seed always give the same pixel
 Each has presets (the panel's Presets folder): `clouds`, `cracks` and `marble` for noise, `nero` and `verde` for
 marble, `walnut` for wood, and so on.
 
-## Buildings from grammars
+## Things from grammars
 
-A grammar is a building written as rules: split the lot into a house and a garage, the house into floors, each
-floor into bays, each bay into wall and window, and put a roof on top. The grammar modules build one live, with a
-slider for each of its numbers (the floors, a storey's height, how ruined), the lot's size and the seed; its styles
-are presets of the sliders (the panel's Presets folder):
+A grammar is a thing written as rules: a chair into legs, a seat and a back, the back into posts and slats; a lot into a
+house and a garden, the house into floors, each floor into bays. The grammar modules build one live, with a slider for each
+of its numbers (the floors, the boosters, how ruined), the plot's size and the seed; its styles are presets of the sliders
+(the panel's Presets folder). How to write one: [the guide](https://threepipe.org/guide/grammars).
 
 ```typescript
 const hall = await viewer.load<IObject3D>('https://files.threepipe.org/a/<build>/model-grammar-parametric-hall.js', {
@@ -52,17 +52,21 @@ await generators.regenerate(hall, {params: generator.presets.Grand}) // {Floors:
 
 | Grammars | |
 | --- | --- |
-| `model-grammar-ruins` | a ruined temple compound: broken walls, a colonnade, a well or an apse, rubble; Fresh or Ancient |
+| `model-grammar-chair` | a wooden chair; wide it is a bench, high a bar stool, without its back a stool |
+| `model-grammar-rocket` | a rocket on its pad: tanks, boosters and fins as many as you like, a tower with an arm to the cabin |
+| `model-grammar-ruins` | ruins of cut stone in five plans: a hall, an arcade by a pool, a shrine, a temple, a theatre |
+| `model-grammar-cottage` | a thatched timber cottage with its yard, fence and well |
+| `model-grammar-house` | a family of houses, of one or two storeys and a wing, each with its yard |
 | `model-grammar-facade-street` | a row of town houses, each its own width, floors, colour and roof; Old town or Modern |
 | `model-grammar-facade-street-kit` | the same street with Kenney's windows and doors (CC0, from the catalog) |
 | `model-grammar-detailed-villa` | a modern villa with a garage, a deck and a gable roof |
 | `model-grammar-medieval-castle` | a castle of curtain walls, towers, wings around a courtyard and a keep |
 | `model-grammar-parametric-hall` | a civic hall: a colonnade, windows of one style, its Modest and Grand styles |
 | `model-grammar-simple-building` | the classic: a shop front, two floors of windows, a roof |
-| `model-grammar` | any grammar: its text and its registry (materials and meshes) are parameters |
+| `model-grammar` | any grammar: its text and its registry (materials and pieces) are parameters |
 
 The language is the CGA dialect of [symbios-shape](https://github.com/TheJanusStream/symbios-shape) (MIT,
-TheJanusStream), ported to TypeScript in `src/lib/grammar`. The ruins and the street are threepipe's; the villa,
+TheJanusStream), ported to TypeScript in `src/lib/grammar`. The first seven are threepipe's; the villa,
 castle, hall and simple building are its and [bevy_symbios_shape](https://github.com/TheJanusStream/bevy_symbios_shape)'s
 examples (MIT, TheJanusStream), with their colours.
 

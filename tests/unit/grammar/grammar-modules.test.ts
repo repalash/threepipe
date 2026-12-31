@@ -27,7 +27,7 @@ import {grammarModuleSource, grammarNames, readGrammar} from '../../../generator
 
 let tp: typeof import('threepipe')
 let dir: string, trusted: string
-const NAMES = ['cottage', 'detailed-villa', 'facade-street', 'facade-street-kit', 'house', 'medieval-castle', 'parametric-hall', 'ruins', 'simple-building']
+const NAMES = ['chair', 'cottage', 'detailed-villa', 'facade-street', 'facade-street-kit', 'house', 'medieval-castle', 'parametric-hall', 'rocket', 'ruins', 'simple-building']
 const engine = pathToFileURL(join(import.meta.dirname, '../../../generators/src/model-grammar.ts')).href
 const url = (name: string) => trusted + 'model-grammar-' + name + '.mjs'
 
@@ -117,7 +117,7 @@ const terminalsOf = (o: Object3D) => shapeObjects(o).filter(c => !((c.userData a
 const sizeOf = (o: Object3D) => new tp.Box3().setFromObject(o).getSize(new tp.Vector3())
 
 describe('the grammar files', () => {
-    test('are the four examples, our five, the five drawn things and Gablecrown\'s sixteen buildings and two engines', () => {
+    test('are the four examples of bevy_symbios_shape and our seven', () => {
         expect(grammarNames()).toEqual(NAMES)
     })
 
@@ -152,6 +152,7 @@ describe('the grammar modules', () => {
         expect(info.name).toBe('model-grammar-' + name)
         expect(info.label).toBe(grammar.label)
         const credits: Record<string, RegExp> = {
+            'chair': /^threepipe \(MIT\); materials: Poly Haven \(CC0\)$/, 'rocket': /^threepipe \(MIT\); materials: Poly Haven \(CC0\)$/,
             'ruins': /^threepipe \(MIT\); materials: Poly Haven \(CC0\); trees: treegen \(MIT, SamG-Coder\)$/, 'facade-street': /^threepipe \(MIT\)$/,
             'cottage': /^threepipe \(MIT\); rule changes and the details stage from the Meadow Cottage study \(Palash Bansal, MIT\); materials: Poly Haven and ShareTextures \(CC0\); the tree and shrub: treegen \(MIT, SamG-Coder\)$/,
             'house': /^threepipe \(MIT\); materials: Poly Haven and ShareTextures \(CC0\); the trees and shrubs: treegen \(MIT, SamG-Coder\)$/,
@@ -313,6 +314,37 @@ test('an error says in which rule it was, and on how large a box', async() => {
     await expect(mod.generate({params: {width: 10, depth: 10}, seed: 0, provided: {threepipe: tp}} as any)).rejects.toThrow(/\(in the rule \w+, on a box of [\d.]+ x [\d.]+ x [\d.]+\)$/)
 })
 
+describe('things that are no buildings', () => {
+    const chair = parseGrammarText(readGrammar('chair').text), rocket = parseGrammarText(readGrammar('rocket').text)
+    const top = (m: ShapeModel) => Math.max(...m.terminals.map(t => t.scope.position[1] + Math.abs(t.scope.size[1])))
+
+    const middles = (m: ShapeModel, id: string) => m.terminals.filter(t => t.mesh_id === id).map(({scope: {position, rotation, size}}) => {
+        const q = new tp.Quaternion(...rotation as [number, number, number, number]), half = new tp.Vector3(...size as [number, number, number]).multiplyScalar(0.5)
+        return half.applyQuaternion(q).add(new tp.Vector3(...position as [number, number, number]))
+    })
+
+    test('a chair: its seat is as high as asked for, no back makes it a stool, arms come in pairs, a long one has more legs and slats', () => {
+        const at = (attrs: Record<string, number>, w = 0.48) => { const i = grammarInterpreter(chair); for (const a of chair.attrs) i.setAttr(a.name, attrs[a.name] ?? a.value); return i.derive(scopeNew([0, 0, 0], [0, 0, 0, 1], [w, 0, 0.5]), 'Lot') }
+        for (const Seat of [0.3, 0.45, 0.8]) expect(top(at({Seat, Back: 0}))).toBeCloseTo(Seat, 6)
+        expect(count(at({Back: 0}), 'Leg')).toBe(4)
+        expect(count(at({Arms: 1}), 'Seat')).toBe(3)
+        expect(count(at({}, 1.5), 'Leg')).toBe(count(at({}), 'Leg') + 2)
+        expect(count(at({}, 1.5), 'Bar')).toBeGreaterThan(count(at({}), 'Bar') + 10)
+    })
+
+    test('a rocket: as many boosters and fins as asked for, evenly round it, and a tower that reaches its cabin', () => {
+        for (const Boosters of [0, 1, 2, 3, 5, 6]) {
+            const noses = middles(modelOf(rocket, {Boosters}, 2), 'Nose')
+            expect(noses).toHaveLength(Boosters + 1)
+            const middle = noses.reduce((a, b) => b.y > a.y ? b : a), round = noses.filter(n => n !== middle).map(n => n.clone().sub(middle).setY(0)), angles = round.map(n => Math.atan2(n.z, n.x)).sort((a, b) => a - b)
+            for (const n of round) expect(n.length()).toBeCloseTo(round[0].length(), 2)
+            angles.forEach((a, i) => { if (Boosters > 1) expect((angles[(i + 1) % angles.length] - a + 4 * Math.PI) % (2 * Math.PI)).toBeCloseTo(2 * Math.PI / Boosters, 2) })
+        }
+        for (const Fins of [3, 4, 5, 6]) expect(count(modelOf(rocket, {Fins}, 2), 'Fin')).toBe(Fins)
+        for (const Height of [11, 15, 26]) expect(top(modelOf(rocket, {Height}, 2))).toBeGreaterThan(1.7 + Height)
+    })
+})
+
 describe('our grammars', () => {
     const ruins = parseGrammarText(readGrammar('ruins').text), street = parseGrammarText(readGrammar('facade-street').text)
 
@@ -441,7 +473,7 @@ describe('the asset: the registry and the text, checked', () => {
 
     test('text errors name the line', () => {
         expect(err(() => parseGrammarText('Lot --> Extrude(3) A\n\n// a comment\nA --> Split(Q) { 1: B }'))).toMatch(/^grammar:4: /)
-        expect(err(() => parseGrammarText('// @floors 3\nLot --> I("A")'))).toBe('grammar:1 @floors: unknown (one of @label, @doc, @credit, @lot, @seed, @root, @param)')
+        expect(err(() => parseGrammarText('// @floors 3\nLot --> I("A")'))).toBe('grammar:1 @floors: unknown (one of @label, @doc, @credit, @tags, @lot, @seed, @root, @param)')
         expect(err(() => parseGrammarText('// @param Floors 1..4\nLot --> I("A")'))).toBe('grammar: @param Floors: there is no attr Floors')
         expect(err(() => parseGrammarText('// @param Floors 4..1\nattr Floors = 2'))).toBe('grammar:1 @param: min 4 > max 1')
         expect(err(() => parseGrammarText('// @lot 10 by 4\nLot --> I("A")'))).toBe('grammar:1 @lot: "10 by 4" is not "<width> x <depth>"')

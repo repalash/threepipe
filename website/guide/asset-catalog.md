@@ -4,8 +4,8 @@ prev:
     link: './loading-files'
 
 next:
-    text: 'Materials Guide'
-    link: './materials'
+    text: 'Shape Grammars'
+    link: './grammars'
 ---
 
 # Sample Asset Catalog

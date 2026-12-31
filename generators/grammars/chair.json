@@ -1,0 +1,27 @@
+{
+    "materials": {
+        "Wood": {
+            "catalog": "poly-haven/rough_wood",
+            "url": "https://files.threepipe.org/a/decbc651a06f9970/rough_wood.pmat",
+            "scale": 0.55,
+            "rotate": 90,
+            "tint": "#f0c48e",
+            "color": "#b98a58"
+        }
+    },
+    "pieces": {
+        "Leg": {
+            "gen": "bevel",
+            "radius": 0.005
+        },
+        "Bar": {
+            "gen": "bevel",
+            "radius": 0.003
+        },
+        "Seat": {
+            "gen": "bevel",
+            "radius": 0.01,
+            "segments": 3
+        }
+    }
+}
