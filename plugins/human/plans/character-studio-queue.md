@@ -36,7 +36,8 @@ A dark blue-green room, one light green for what is active, few and large contro
 
 | | Step | Done when | State |
 | --- | --- | --- | --- |
-| 1 | **Shape of Nia.** GNM Prediction (Google, Apache 2.0) gives the numbers of our head for a picture | Outlines and landmarks lie on the pictures, front and three quarter | working on it |
+| 1 | **Shape of Nia.** GNM Prediction (Google, Apache 2.0) gives the numbers of our head for a picture | Outlines and landmarks lie on the pictures, front and three quarter | done: one shape for five pictures, 1.3 to 2.8 px off |
+| 1b | **A clean base.** The mesh of `Face` is the surface of one man of 58, at every age: his eye bags, folds, nose and mouth corners are on everyone, 1 to 2 mm and up to 5.6 mm. The base becomes GNM's own surface, smooth and subdivided; lids and mouth from GNM's own expressions; the man's detail only as age | Grey and without skin, our head and the fitted one look the same, less than 0.3 mm apart; the eyes close; lashes, brows and hair sit; older people still have lines | next |
 | 2 | **A scale to measure with.** The same camera and light as the picture, both beside each other, distance of landmarks, a blind look | One command makes the page | |
 | 3 | **Her skin** from the pictures: without their light, filled where nothing is seen, with pores from our maps | Beside the picture at arm's length | |
 | 4 | **Her hair:** short coils, platinum, dark at the roots; brows, lashes | | |
@@ -62,3 +63,5 @@ What is done until someone says otherwise:
 - 2026-12-31: our model kept 100 of GNM's 170 numbers for a head. Nia is far from what GNM's sampler makes, and 1.3 mm of her were lost. The model has all 170 now (`allmodes.py`). Why all our random people looked alike: they came from that narrow sampler, and all wear the skin of one man.
 - 2026-12-31: her skin from the front picture fits our texture as it is, since both have the UVs of GNM. A model of the light by spherical harmonics burned the face; evening out what is large and soft works.
 - Beside the target, still wrong, in this order: lips too thin, brows too heavy (the surface of the man, 0.7 mm, is still on everyone; and lips may be in the expression of the fit), eye whites too pink, skin too dark in our light.
+- 2026-12-31: the reason for the last point, seen in grey: our mesh made of Nia's numbers has the wrinkles and the lumps of the man, the fitted head is smooth. Her full lips are in the expression of the fit (4 mm), not in her identity: a fit needs both. Putting the difference on top (`Face.surface`) brings the cheeks and lips within 0.4 to 0.8 mm, but the corners of the mouth tear, as the man's are folded. So the base has to change (1b), not each person.
+- Waiting for: pictures of Nia in flat light from all sides (the prompt is written; the chat of the studio has to be open in the shared tab), and a tab on files.threepipe.org for a GPU.
