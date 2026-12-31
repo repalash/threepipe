@@ -174,7 +174,8 @@ export class FaceModel {
     /** The numbers of a person */
     identity({seed = 0, feminine = 0.5, ancestry = [1, 1, 1, 1], variety = 1, shape = {}, modes}: FaceIdentity = {}): Float32Array {
         let out: Float32Array
-        if (modes) out = Float32Array.from(modes)
+        // those that a person has no number for, like one of an older model, are as in the mesh
+        if (modes) out = Float32Array.from(this.info.start, (v, i) => modes[i] ?? v)
         else {
             const group = (z: number, sex = feminine) => {
                 const random = seededRandom(seed * 7919 + 17), sum = ancestry.reduce((a, b) => a + b, 0)

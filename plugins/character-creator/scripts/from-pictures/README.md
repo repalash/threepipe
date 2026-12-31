@@ -1,0 +1,15 @@
+# A person from pictures
+
+Makes the shape and the skin of a person for `Face` from a few pictures of them. It runs offline. For people who are invented (pictures from an image generator), yourself, or someone who agreed.
+
+It needs a clone of [GNM](https://github.com/google/gnm) (Apache 2.0) installed with `pip install -e ".[predict]"` and `gnm_head.npz` of version 4 in the working folder. The models are 3.5 GB, and are loaded at the first run. No GPU is needed: about 3 minutes for a picture on 4 cores.
+
+```bash
+python3 fitref.py nia.npz nia/          # a folder of pictures, all of one size: one shape for all of them, an own pose for each
+python3 check.py nia.npz front.png      # the head over the picture, and how many pixels its landmarks are off
+FACE_WORK=... python3 ../face-model/tomodes.py nia.npz  # the shape as `modes` of a recipe
+python3 skinuv.py seen.png nia-mesh.npz:front.png       # what the picture shows of the skin, as a texture
+python3 delight.py skin.jpg             # without the light, filled where nothing is seen: `skin.picture` of a recipe
+```
+
+Not good yet, see [the queue](../../../human/plans/character-studio-queue.md): a fit to one picture is right from the front only (two pictures of the same person gave shapes 5.5 mm apart), and `check.py` and `skinuv.py` read a fit to one picture.

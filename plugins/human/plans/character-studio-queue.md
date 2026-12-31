@@ -58,3 +58,7 @@ What is done until someone says otherwise:
 ## Log
 
 - 2026-12-31: how the others work, read in their notes. Google's fitter runs on a computer without a GPU.
+- 2026-12-31: Nia from the front: the landmarks are 0.9 px off on a head 700 px wide. Alone, the front and the three quarter picture give shapes 5.5 mm apart (median): one picture does not say how deep a face is. All five views together are the next try.
+- 2026-12-31: our model kept 100 of GNM's 170 numbers for a head. Nia is far from what GNM's sampler makes, and 1.3 mm of her were lost. The model has all 170 now (`allmodes.py`). Why all our random people looked alike: they came from that narrow sampler, and all wear the skin of one man.
+- 2026-12-31: her skin from the front picture fits our texture as it is, since both have the UVs of GNM. A model of the light by spherical harmonics burned the face; evening out what is large and soft works.
+- Beside the target, still wrong, in this order: lips too thin, brows too heavy (the surface of the man, 0.7 mm, is still on everyone; and lips may be in the expression of the fit), eye whites too pink, skin too dark in our light.
