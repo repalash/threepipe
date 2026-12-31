@@ -137,6 +137,7 @@ export class Builder {
         this.smooth = new Map() // object -> byAngle threshold (degrees)
         this.separate = new Set() // moving parts: exported as their own meshes, with their pivots
         this.checks = {envelope: null, landmarks: [], contacts: [], allowOverlap: [], tiles: null, budget: null, closed: []}
+        this.sockets = [] // b.socket: named attachment points (a grip, a scabbard hook), exported as empty nodes
     }
 
     run(c) { this.cmds.push(c); return c }
@@ -316,6 +317,13 @@ export class Builder {
      * `{got, want, ok}`, or an array of them with a `label` each.
      */
     verify(label, cmds, fn) { (this.checks.verify ??= []).push({label, cmds, fn}) }
+
+    /**
+     * A socket: a named point and frame where something attaches (a hand on a grip, a sword on a belt hook). `host` is
+     * the part it belongs to (run.mjs checks the point lies in it), or null for a free point; `y` and `z` are the frame's
+     * up and forward axes (default +y, +z). A module's sockets are its own: `place` leaves them out.
+     */
+    socket(name, host, position, {y = [0, 1, 0], z = [0, 0, 1]} = {}) { this.sockets.push({name, host, position, y, z}) }
 
     /**
      * Build another prop's module into this one: a door in a barn, kit walls in a garage. Its parts are named

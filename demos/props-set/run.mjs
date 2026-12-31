@@ -56,7 +56,16 @@ for (const {lod, params, tag, title, pose} of jobs) {
     mod.build(b)
     b.finish()
     const glb = join(outDir, pose ? `${id}-${tag}.glb` : `${id}-lod${lod}.glb`)
-    const verifies = b.checks.verify ?? []
+    // the builder's own checks, then one per hosted socket (b.socket): a 1 mm probe cube at the socket must intersect
+    // its host part, so the point lies in it
+    const verifies = [...(b.checks.verify ?? []), ...b.sockets.filter(s => s.host).map(s => ({
+        label: `socket ${s.name} lies in ${s.host}`,
+        cmds: [{op: 'primitive', type: 'cube', name: `__sock-${s.name}`, width: MM, height: MM, depth: MM, position: s.position},
+            {op: 'boolean', object: `__sock-${s.name}`, with: s.host, operation: 'INTERSECT', cutters: 'keep'},
+            {op: 'measure', mode: 'topology', object: `__sock-${s.name}`},
+            {op: 'delete', object: `__sock-${s.name}`}],
+        fn: r => { const v = r[2]?.data?.[0]?.volume ?? 0; return {got: `${(v / MM ** 3).toFixed(3)} mm³ of the probe in it`, want: '> 0', ok: v > 1e-6 * MM ** 3} },
+    }))]
     let verifyAt = -1
     const cmds = [...b.cmds,
         {op: 'measure', mode: 'bounds'},
@@ -176,10 +185,18 @@ for (const {lod, params, tag, title, pose} of jobs) {
     const size = [0, 1, 2].map(i => max[i] - min[i])
     const env = b.checks.envelope
     if (env) row('envelope x, y, z', size.map(fmt).join(', '), env.size.map(fmt).join(', ') + ` ±${fmt(env.tol)}`, size.every((s, i) => Math.abs(s - env.size[i]) <= env.tol))
-    if (mod.meta.origin !== 'wall' && mod.meta.ground !== false) row('sits on the ground (min y = 0)', fmt(min[1]), '0.00 ±0.10', Math.abs(min[1]) <= 0.1 * MM)
+    if (mod.meta.origin !== 'wall' && mod.meta.origin !== 'grip' && mod.meta.ground !== false) row('sits on the ground (min y = 0)', fmt(min[1]), '0.00 ±0.10', Math.abs(min[1]) <= 0.1 * MM)
     if (mod.meta.origin === 'wall') // a product in a wall: its panel's origin (centred on x, the wall's centre line at z = 0)
         row('centred on x (the wall panel\'s origin)', fmt((min[0] + max[0]) / 2), '0 ±0.5', Math.abs(min[0] + max[0]) / 2 <= 0.5 * MM)
-    else if (mod.meta.originPart) { // placed by one part (a flagpole by its pole): the origin is on that part's axis
+    else if (mod.meta.origin === 'route') {
+        // a kit piece placed by its route (a curve by its arc centre, a junction where its route lines cross): no centring
+        // row; the builder's landmarks put its route ends on the grid
+    } else if (mod.meta.origin === 'grip') { // a held item: the origin is its grip socket, with an identity frame
+        const g = b.sockets.find(s => s.name === 'grip')
+        const off = g ? Math.max(...g.position.map(Math.abs)) : NaN
+        const frame = g ? Math.max(...[...g.y.map((v, i) => v - [0, 1, 0][i]), ...g.z.map((v, i) => v - [0, 0, 1][i])].map(Math.abs)) : NaN
+        row('grip socket at the origin, frame +y up, +z forward', g ? `${g.position.map(fmt).join(', ')}; frame off by ${frame.toFixed(4)}` : 'no grip socket', '0, 0, 0 ±0.5; 0', off <= 0.5 * MM && frame <= 1e-6)
+    } else if (mod.meta.originPart) { // placed by one part (a flagpole by its pole): the origin is on that part's axis
         const p = bounds[mod.meta.originPart], c = p ? [(p.min[0] + p.max[0]) / 2, (p.min[2] + p.max[2]) / 2] : [NaN, NaN]
         row(`centred on ${mod.meta.originPart} (x, z)`, c.map(fmt).join(', '), '0, 0 ±0.5', c.every(v => Math.abs(v) <= 0.5 * MM))
     } else row('centred on the origin (x, z)', `${fmt((min[0] + max[0]) / 2)}, ${fmt((min[2] + max[2]) / 2)}`, '0, 0 ±0.5', Math.abs(min[0] + max[0]) / 2 <= 0.5 * MM && Math.abs(min[2] + max[2]) / 2 <= 0.5 * MM)
