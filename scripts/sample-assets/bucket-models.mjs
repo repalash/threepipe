@@ -14,13 +14,15 @@ export const BUCKET_FOLDER_TAGS = {demos: 'demo', minimal: 'minimal', tests: 'te
 // byte-identical copies) and their sources' credits. A source is where the maker publishes the asset under its licence
 // (khronos, threejs, sketchfab), as for the other sources; the makers are the authors. Entries without a source are
 // threepipe's own: temple-lines, lights-only-env and the bump map test CC-BY-4.0; the makers of
-// webgi-classic-watch, car-scene and engine-ssr-compressed are not traced, and they stay listed with no licence, as the
+// car-scene and engine-ssr-compressed are not traced, and they stay listed with no licence, as the
 // doubtful licences (DamagedHelmet, Sponza, SpecGlossVsMetalRough, kira) stay as their sources state them, listed, not
 // hidden; only the byte copies are hidden.
 const KHRONOS = 'https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models'
 const HANSALEX = {source: 'sketchfab', license: 'CC-BY-4.0', source_url: 'https://sketchfab.com/3d-models/s2wt-kamdo-industrial-divinities-f503b70ac05e49a38c81100d71599a1b',
     authors: [{name: 'Hansalex', role: 'author', kind: 'person', url: 'https://sketchfab.com/Hansalex'},
         {name: 'Poimandres', role: 'co-author', kind: 'organisation', url: 'https://github.com/pmndrs', credit: 'gltfjsx --transform (pmndrs/examples gltfjsx-400kb-drone)'}]}
+
+const BOUGHT = 'Do not use: a bought model, licensed for threepipe\'s own website and examples only'
 
 export const BUCKET_MODELS = [
     // the same binary as demos/webgi/classic-watch.glb; its leather normal map's old URL answers 423
@@ -40,7 +42,8 @@ export const BUCKET_MODELS = [
             {name: 'Marko Dabrovic', role: 'original', kind: 'person'}, {name: 'threepipe', role: 'co-author', kind: 'organisation', credit: 'lights, SSGI and SSR scene'}]},
     {file: 'demos/temple-lines.glb.zip', license: 'CC-BY-4.0', authors: [{name: 'threepipe', role: 'author', kind: 'organisation', url: 'https://threepipe.org'}]},
     {file: 'demos/webgi/car-scene.glb'},
-    {file: 'demos/webgi/classic-watch.glb'},
+    // bought from a model store (CGTrader or another): its licence covers threepipe's own site and examples, nobody else's use
+    {file: 'demos/webgi/classic-watch.glb', license: 'LicenseRef-Bought-Threepipe-Only', hidden: BOUGHT, license_note: BOUGHT},
     {file: 'demos/webgi/engine-ssr-compressed.glb'},
     // its own file says it: Sketchfab's download extras (gltfAsset: license, author, source)
     {file: 'demos/webgi/gi-city-2.glb', source: 'sketchfab'},

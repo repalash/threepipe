@@ -1,4 +1,4 @@
-# Deploys services/cloud (cloud.threepipe.org, a Cloudflare Worker) when the `cloud` branch moves
+# Deploys services/cloud (cloud.threepipe.org and studio.threepipe.org, one Cloudflare Worker) when the `cloud` branch moves
 # (git push origin master:cloud), with repalash/release-tools: the check (typecheck, e2e) runs with no secrets, Discord gets
 # the approval link, a Claude review and the commits since the last deploy, and the deploy runs npm run deploy:ci after
 # approval of the cloud-deploy environment, with its two secrets. Setup: services/cloud/README.md, Deploy.
@@ -7,9 +7,10 @@ name: Deploy threepipe cloud
 on:
   push:
     branches: [cloud]
-    # services/cloud, what the /catalog page's scripts are built from (services/cloud/scripts/build-samples.mjs), and the
+    # services/cloud, the studio (apps/photo-studio, with the plugins it uses), what the /catalog page's scripts are built from
+    # (services/cloud/scripts/build-samples.mjs), and the
     # catalog's shared vocabulary the Worker imports (facets.mjs, kind-files.mjs)
-    paths: ['services/cloud/**', '.github/workflows/deploy-cloud.yml', 'src/**', 'plugins/extra-importers/**', 'plugins/webgi-plugins/**',
+    paths: ['services/cloud/**', 'apps/photo-studio/**', 'plugins/cloud/**', 'plugins/path-tracing/**', '.github/workflows/deploy-cloud.yml', 'src/**', 'plugins/extra-importers/**', 'plugins/webgi-plugins/**',
             'examples/_render-model/studio.ts', 'scripts/sample-assets/facets.mjs', 'scripts/sample-assets/kind-files.mjs', 'package.json', 'package-lock.json']
   workflow_dispatch:
 
@@ -30,10 +31,10 @@ jobs:
       environment: cloud-deploy
       name: threepipe cloud
       working-directory: services/cloud
-      # the repository's dependencies too: npm run build:samples builds threepipe and two plugins from this commit for the
-      # /catalog page (scripts/build-samples.mjs), in the install step, before the deploy's secrets are set
-      check: npm ci --prefix ../.. && npm ci && npm run build:samples && npm run typecheck && npm run test:unit && npm test
-      install: npm ci --prefix ../.. && npm ci && npm run build:samples
+      # the repository's and the studio's dependencies too: npm run build:samples builds the studio, and threepipe and two plugins
+      # for the /catalog page, from this commit (scripts/build-samples.mjs), in the install step, before the deploy's secrets are set
+      check: npm ci --prefix ../.. && npm ci --prefix ../../apps/photo-studio && npm run typecheck --prefix ../../apps/photo-studio && npm test --prefix ../../apps/photo-studio && npm ci && npm run build:samples && npm run typecheck && npm run test:unit && npm test
+      install: npm ci --prefix ../.. && npm ci --prefix ../../apps/photo-studio && npm ci && npm run build:samples
       deploy: npm run deploy:ci
       secrets-env: CLOUDFLARE_API_TOKEN ADMIN_SERVICE_TOKEN
       # test:unit imports .ts files directly: Node 22.18 or newer (type stripping on by default); '22' resolves to that

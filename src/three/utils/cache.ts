@@ -40,6 +40,21 @@ async function decodeResponse(response: Response, responseType: string, mimeType
     }
 }
 
+/**
+ * CacheStorage keeps only http(s) requests: `put` rejects other schemes (data:, blob:, an app's own like asset:, files: or
+ * tauri:, chrome-extension:), so those aren't stored or looked up. A relative URL is resolved against the page; one that
+ * can't be (no page, as in Node) is left to the storage.
+ */
+function isCacheable(url: string) {
+    let protocol: string
+    try {
+        protocol = new URL(url, globalThis.location?.href).protocol
+    } catch {
+        return true
+    }
+    return protocol === 'http:' || protocol === 'https:'
+}
+
 export function overrideThreeCache(storage?: Cache | Storage) {
     if ((threeCache as any)._orig) {
         if ((threeCache as any)._storage === storage) return
@@ -55,7 +70,7 @@ export function overrideThreeCache(storage?: Cache | Storage) {
     ;(threeCache as any)._storage = storage
     threeCache.get = (url: string, responseType?: string, mimeType?: DOMParserSupportedType): Promise<any> | any => {
         if (!responseType) return oldCache.get(url)
-        if (url.startsWith('data:') || url.startsWith('blob:') || url.startsWith('chrome-extension')) return Promise.resolve(undefined)
+        if (!isCacheable(url)) return Promise.resolve(undefined)
         return cache.match(url).then(async response => {
             if (!response) return undefined
             // Guard against corrupted cache entries - 0-byte (saved from a prior failed fetch — e.g. extension
@@ -86,7 +101,7 @@ export function overrideThreeCache(storage?: Cache | Storage) {
     }
     threeCache.add = async(url: string, data: any, responseType?: string) => {
         if (!responseType) return oldCache.add(url, data)
-        if (url.startsWith('data:') || url.startsWith('blob:') || url.startsWith('chrome-extension') || url.startsWith('asset://')) return
+        if (!isCacheable(url)) return
         // Don't persist empty/corrupted payloads — otherwise a one-off bad fetch
         // (extension interference, aborted download) gets stuck in CacheStorage and
         // replays forever across page reloads.
@@ -100,7 +115,6 @@ export function overrideThreeCache(storage?: Cache | Storage) {
             const body: BodyInit = responseType === 'json' ? JSON.stringify(data) :
                 responseType === 'document' ? new XMLSerializer().serializeToString(data) : data
             if (await cache.match(url)) await cache.delete(url)
-            // todo put rejects for unsupported schemes (Request scheme 'x' is unsupported), check if the scheme is supported before
             await cache.put(url, new Response(body, {status: 200}))
         } catch (e: any) {
             console.warn('[threepipe cache] add failed for', url, e)
@@ -108,6 +122,7 @@ export function overrideThreeCache(storage?: Cache | Storage) {
     }
     threeCache.remove = (url: string, responseType?: string) => {
         if (!responseType) return oldCache.remove(url)
+        if (!isCacheable(url)) return
         cache.delete(url).catch((e: any)=>{console.warn('[threepipe cache] remove failed for', url, e)})
     }
 }

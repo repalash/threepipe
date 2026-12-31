@@ -122,7 +122,7 @@ export class GBufferPlugin
             if (probe) probe.sourceMaterial = prevSource
         }
         const key = [channel(m.map), channel(m.alphaMap), m.userData.inverseAlphaMap ? 1 : 0, m.side,
-            m.bumpMap ? 1 : 0, m.normalMap ? 1 : 0, (m as any).normalMapType ?? '', m.flatShading ? 1 : 0, m.displacementMap ? 1 : 0,
+            channel(m.bumpMap), m.bumpMap && m.defines?.BUMP_MAP_SCALE_LEGACY !== undefined ? 1 : 0, channel(m.normalMap), (m as any).normalMapType ?? '', m.flatShading ? 1 : 0, channel(m.displacementMap),
             m.wireframe ? 1 : 0, (m.alphaTest ?? 0) > 0 ? 1 : 0, m.alphaHash ? 1 : 0,
             m.userData.ALPHA_I_RGBA_PACKING ? 1 : 0, m.userData.forcedLinearDepth ?? '', extKeys].join('|')
         this._keys.set(m, {version: m.version, gen: this._variantsGen, exts: [...exts], key})
@@ -251,7 +251,9 @@ export class GBufferPlugin
             ['GBUFFER_HAS_DEPTH_TEXTURE']: ()=>this.depthTexture ? 1 : undefined,
             ['GBUFFER_HAS_FLAGS']: ()=>this.flagsTexture ? 1 : undefined,
             // ['HAS_FLAGS_BUFFER']: ()=>this.flagsTexture ? 1 : undefined,
-            ['HAS_GBUFFER']: ()=>this.isPrimaryGBuffer && this.normalDepthTexture ? 1 : undefined,
+            // only while the plugin draws: off, its target is not rendered, and a resize leaves it empty. The screen pass
+            // reads depth 0 as "nothing was drawn here" and clears the alpha, so the whole canvas became transparent.
+            ['HAS_GBUFFER']: ()=>this.isPrimaryGBuffer && this.normalDepthTexture && !this.isDisabled() ? 1 : undefined,
             // LINEAR_DEPTH: 1, // to tell that the depth is linear. todo; see SSAOPlugin. also add support in DepthBufferPlugin?
         },
         priority: 100,

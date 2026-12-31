@@ -33,7 +33,9 @@ TransfrSharePlugin provides functionality to export and upload the scene or an o
 
 It uses the options from the `AssetExporterPlugin` to export the scene or object, and can be configured using its ui.
 
-Uses the free service [transfr.one](https://transfr.one/) by default which deletes the files after a certain time, but the url can be changed to a custom backend or a self-hosted version of transfr.
+Uses the free service [transfr.one](https://transfr.one/) by default which deletes the files after 7 days, but the url can be changed to a custom backend or a self-hosted version of transfr.
+
+A file up to `maxSingleUploadBytes` (100 MB, what transfr.one takes in one request) goes up in one request; a larger one is sent in parts (transfr's multipart upload, up to the server's limit) and joined into one file with one link, with the progress in the asset manager's process state. A part that fails is sent again (`partRetries`, 2 by default). A failed upload throws with the server's message, e.g. the size limit.
 
 ::: tip Note
 Since the uploaded files are publicly accessible by anyone by default, it is recommended to encrypt the file using the exporter options or use a secure backend.
@@ -63,6 +65,8 @@ sharePlugin.baseUrls.editor = 'https://threepipe.org/examples/tweakpane-editor/i
 
 // upload and get the link of the 3d model
 const link = await sharePlugin.getLink()
+// or upload any file (a Blob) and get its link
+const fileLink = await sharePlugin.uploadFile(blob)
 // or upload and get the share link with a base page. And also copy to clipboard and shows a alert prompt(using viewer.dialog)
 const link2 = await sharePlugin.shareLink('https://example.com/custom_viewer')
 // or get the editor link directly 

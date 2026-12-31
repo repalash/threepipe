@@ -102,15 +102,20 @@ cookies, storage or history.
   defaults to `https://cloud.threepipe.org`.
 - `cloud.feedback`: `open(o)`, `close()`, `addContext(name, provider)`, `reportError(error, {kind?, operation?, ext?})`,
   `log` (a `LogBuffer`), `problems`, `gate`, `screenshot()`, `sceneFile()`, `buildPayload(…)`, `redactJson(v)`.
-- `cloud.auth`: `signIn({access?, prompt?, returnUrl?})`, `signOut()`, `signedIn`, `key`, `user`, `folder` (the app's
-  folder id, or `*` with `access: 'drive'`). Sign-in works for apps on files.threepipe.org (`s/`, `p/`, `b/`, `d/`), on
+- `cloud.auth`: `signIn({access?, prompt?, provider?, returnUrl?})`, `signOut()`, `signedIn`, `key`, `user`, `email`, `folder` (the
+  app's folder id, or `*` with `access: 'drive'`). `provider: 'github' | 'google'` skips threepipe cloud's sign-in page, for your
+  own buttons (`GET /api/v1/sign-in-options` says which are on). `signInPopup({provider?, returnUrl})` does it in a small window:
+  `returnUrl` is a page of your app that only calls `CloudAuth.finishPopup()`; it resolves with `'signed-in'`, `'denied'` or
+  `'blocked'` (then call `signIn`). Sign-in works for apps on files.threepipe.org (`s/`, `p/`, `b/`, `d/`), on
   `*.threepipe.org`, and on `localhost` / `*.localhost` while developing; other domains are not supported yet. Pages on
   files.threepipe.org run sandboxed without storage: call `signIn()` on load there; once approved it comes straight back.
   Such a page cannot check that it started the sign-in, so it asks the person before it takes the key, naming the
   account the key was issued to; `confirmUnverified(account)` replaces that dialog with the app's own (return `true` to sign in).
 - `cloud.drive`: `save(name, blob, {folder?})`, `saveFolder(name, files, {folder?, entry?})`, `list(folder?)`, `resolve(path)`,
-  `item(id)`, `read(id, path?)`, `rename`, `move`, `remove`, `share` / `unshare`, `newId` (every old URL stops working),
+  `item(id)`, `read(id, path?)`, `write(id, path, blob)` (save a file of an item again), `rename`, `move`, `remove`,
+  `share` / `unshare`, `newId` (every old URL stops working),
   `fileUrl(id, path?, ttl?)`, `newFolder(name, parent?)`. Each upload is an item with a fixed URL; names and folders are labels.
+  `list(folder, {usage: true})` also gives `usage` `{used, quota}`; an error is a `CloudDriveError` with the HTTP `status` (413: the drive is full).
 - `cloud.share`: `upload(files, {name?})` → `{url, id}`.
 - Events on the plugin: `problem` `{problem, notify}`, `reportSent` `{id, report}`, `signIn` `{result}`.
 - Pure helpers, also used by the tests: `redact`, `redactDeep`, `redactTokens`, `problemOf`, `fingerprint`,

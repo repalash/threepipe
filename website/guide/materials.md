@@ -1,7 +1,7 @@
 ---
 prev:
-    text: 'Sample Asset Catalog'
-    link: './asset-catalog'
+    text: 'Shape Grammars'
+    link: './grammars'
 
 next:
     text: 'Exporting Files'

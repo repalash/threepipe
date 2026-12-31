@@ -8,6 +8,20 @@ All notable changes to this plugin will be documented in this file.
 
 ### Added
 
+- `AdvancedGroundPlugin`: `edgeFade`, `edgeFadeStart` and `edgeFadeEnd`, a radial alpha fade of a transparent ground, with or without baked shadows (`edgeFadeExtension`)
+- `AdvancedGroundPlugin`: `reflectionDistortion` (`Reflector2.distortion`), the planar reflection bent by the ground's normal or bump map as in three.js `Water`, for its central sample and its blur taps. A uniform: animating it does not recompile
+- `AdvancedGroundPlugin`: `reflectionEnvironment` (`Reflector2.environment`), the environment map where the planar reflection has no object, so a dark object on a light glossy ground has a dark reflection. Off by default: the reflections only add light, as before
+- `ShadowMapBaker`: `shadowCatcher` (default on, as before). Off, a transparent ground keeps its opacity outside the baked shadow, so its reflections stay visible there
+
+### Fixed
+
+- `AdvancedGroundPlugin`: the baked shadow of a small model (a ground of up to about 1.5 units) was empty. The near plane of the bake's light (`RandomizedDirectionalLight`) was one unit too far, so it cut the model away
+- `ShadowMapBaker` (the shadow bake of `AdvancedGroundPlugin`) keeps the shader of its bake material between frames, instead of compiling it again for each one. `FSShadowMaterial.dispose(false)` follows `userData.disposeOnIdle`. With threepipe after 0.8.1, `userData.disposeOnIdle = false` on the ground's material keeps that one too (#213)
+
+## [0.9.0] - 2026-12-27
+
+### Added
+
 - `TriplanarUVMappingPlugin`, `ThinFilmLayerPlugin` and `LayeredMaterialPlugin`, the material extensions of webgi v0. Files saved with them in the old WebGi editor show them again (`WEBGI_materials_triplanar`, `WEBGI_materials_thin_film_layer`, `WEBGI_materials_layered`), and they are saved in glTF files
   - Triplanar mapping: the base colour, roughness, metalness, normal and bump maps are projected from the three axes, in world or object space, without UVs. Works on materials with `transmission`, which did not compile in v0, and with instanced and batched meshes
   - Thin film: a film of changing colours over the base colour, by view angle and noise
@@ -30,6 +44,7 @@ All notable changes to this plugin will be documented in this file.
 
 ### Changed
 
+- `peerDependencies.threepipe` is `>=0.8.0` (was `>=0.5.1`): the plugins import `SpatioTemporalDenoiser` and `renderableHdrType` from threepipe, which threepipe has from 0.8.0. With an older threepipe the package threw when it loaded
 - License: Apache 2.0, like threepipe, replacing the webgi Free Forever License of 0.8.0. Releases up to 0.8.0 keep the license they shipped with
 - `SSGIPlugin`: new ray estimator. Rays are cosine-weighted and averaged (the old one took the maximum of the rays) and the noise changes on every frame (with `renderManager.stableNoise`, counted from the last history reset, so a still image converges to the same result). The look of existing scenes changes: bounce light is physically scaled, so `intensity` defaults to 1 (was 2), and `falloff` defaults to 0, no distance falloff (was 0.7). `falloff` is now an exponent on the hit distance (it was a multiplier)
 - `SSGIPlugin`: scenes saved before this change (they carry `bilateralPass`) map the old defaults to the new ones on load: `intensity` is halved, `falloff` 0.7 becomes 0, and `objectRadius` is halved with `autoRadius` on, which keeps the old ray length (`objectRadius * scene bounding radius`, which the old shader used with `autoRadius` on or off)

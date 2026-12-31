@@ -55,6 +55,8 @@ To use the plugin, simply add it to the viewer.
 The plugin automatically interfaces with the `ProgressivePlugin` to render upto `maxFrameCount`.
 The samples are rendered whenever the plugin is enabled and the camera is not moving.
 
+Set `maxQueuedFrames: 2` on the viewer when the camera or scene changes while it renders: see [Frame queue](../guide/viewer-api#frame-queue).
+
 The `WebGLPathTracer` instance in the plugin can be accessed via `viewer.getPlugin(ThreeGpuPathTracer).tracer` property or edited in the UI.
 
 ```typescript
