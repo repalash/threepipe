@@ -319,7 +319,7 @@ async function init() {
     function fit(how: 'now' | 'gently' | 'asked') {
         const {width: w, depth: d} = now.params, cam = viewer.scene.mainCamera, high = Math.max(...old().tree.leaves.filter(l => !LATE.includes(l.mesh!)).map(l => l.box.p.y + l.box.s.y / 2)), narrow = innerWidth < 700
         if (how === 'gently' && !eased && cam.position.distanceTo(placed) > 0.05) return
-        const far = Math.max(w, d, high * 2.6) * (narrow ? 1.95 : 1.04) * LENS, to = new Vector3(-far * 0.72 * side(), far * 0.58, far * 0.94 * side()), aim = new Vector3(0, high * 0.27 - far / LENS * (narrow ? 0.03 : 0.085), d * 0.05 * side())
+        const far = Math.max(w, d, high * 2.6) * (narrow ? 1.95 : 1.04) * LENS, to = new Vector3(-far * 0.72 * side(), far * 0.44, far * 0.98 * side()), aim = new Vector3(0, high * 0.27 - far / LENS * (narrow ? 0.03 : 0.085), d * 0.05 * side())
         eased?.()
         if (how === 'now' || calm) { cam.position.copy(to); cam.target.copy(aim); cam.setDirty(); placed.copy(cam.position); return }
         const start = cam.position.clone(), looked = cam.target.clone(), begun = performance.now()

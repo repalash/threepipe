@@ -3,7 +3,7 @@ import type {Pose} from './motion.js'
 
 // The grips of each thing: which of its numbers can be pulled, where the grip sits, and which way it goes.
 
-const LAND = '#126bc0', UP = '#b4501b', DARK = '#143e32', MANY = '#853e1c'
+const LAND = '#126bc0', UP = '#b4501b', DARK = '#2b3a67', MANY = '#853e1c'
 
 export interface Thing {
     name: string

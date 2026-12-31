@@ -1,17 +1,25 @@
 import {
-    BufferGeometry, Color, DirectionalLight2, DoubleSide, Float32BufferAttribute, FogExp2, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, PCFSoftShadowMap, PhysicalMaterial, PlaneGeometry, RepeatWrapping, SRGBColorSpace, SSAOPlugin, TextureLoader, ThreeViewer, Vector3,
+    BufferGeometry, Color, DirectionalLight2, DoubleSide, EquirectangularReflectionMapping, Float32BufferAttribute, FogExp2, HemisphereLight2, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, PCFSoftShadowMap, PhysicalMaterial, PlaneGeometry, ProgressivePlugin, RepeatWrapping, SRGBColorSpace, SSAAPlugin, SSAOPlugin, TextureLoader, ThreeViewer, Vector3,
 } from 'threepipe'
 
-// The place: a meadow in the evening sun, from the Meadow house editor (files.threepipe.org/s/meadow-eras-01, MIT, Palash
-// Bansal).
+// The place: a meadow on a clear afternoon, from the Meadow house editor (files.threepipe.org/s/meadow-eras-01, MIT, Palash
+// Bansal); its sky is Poly Haven's kloofendal_48d_partly_cloudy_puresky (CC0).
 
 const TUFTS = 22000, WIDE = 46
-const TURF = 'https://files.threepipe.org/a/7f1d5350b5ac290d/meadow-clover.jpg', AIR = '#e7e4cf'
+const TURF = 'https://files.threepipe.org/a/7f1d5350b5ac290d/meadow-clover.jpg', SKY = 'https://files.threepipe.org/a/d5403068bbb5b8ac/kloofendal-sky.webp', AIR = '#c3d0e2'
+/** how many pictures are added up while nothing moves */
+const REST = 48
+/** the i-th of numbers spread evenly between 0 and 1 */
+const halton = (i: number, b: number) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b) } return r }
 
 export class Place {
     private _grass = meadow()
     private _plot = ''
     readonly sun: DirectionalLight2
+    /** the light of the sky: from everywhere at once while things move; at rest from one side after the other, each with its shadows */
+    private _air: HemisphereLight2
+    private _sky: DirectionalLight2
+    private _to = new Vector3(0, 1, 0)
     private _fog = new FogExp2(AIR, 0.009)
     /** where the light comes from (degrees round), and how high it stands */
     bearing = 0
@@ -20,9 +28,9 @@ export class Place {
     constructor(private readonly _viewer: ThreeViewer) {
         const {scene, renderManager} = _viewer
         scene.setBackgroundColor(AIR)
-        scene.environmentIntensity = 0.78
+        scene.environmentIntensity = 0.5
         scene.fog = this._fog
-        const sun = this.sun = scene.addObject(new DirectionalLight2(0xffe5be, 4.19), {addToRoot: true})
+        const sun = this.sun = scene.addObject(new DirectionalLight2(0xffe8c8, 4.3), {addToRoot: true})
         sun.castShadow = true
         sun.shadowMapSize.setScalar(_viewer.canvas.clientWidth > 640 ? 3072 : 2048)
         sun.shadowNear = 1
@@ -30,6 +38,17 @@ export class Place {
         sun.shadow.bias = -0.00017
         sun.shadowRadius = 3
         renderManager.renderer.shadowMap.type = PCFSoftShadowMap
+        this._air = scene.addObject(new HemisphereLight2(0xa9c4ee, 0xe2cc98, 1.7), {addToRoot: true})
+        const sky = this._sky = scene.addObject(new DirectionalLight2(0xa9c8ff, 0), {addToRoot: true})
+        sky.castShadow = true
+        sky.shadowMapSize.setScalar(1024)
+        sky.shadowNear = 1
+        sky.shadowFar = 200
+        sky.shadow.bias = -0.0003
+        sky.shadowRadius = 2
+        _viewer.addPluginSync(new ProgressivePlugin(REST))
+        _viewer.addPluginSync(SSAAPlugin)
+        _viewer.addEventListener('preRender', () => this._refine(renderManager.frameCount))
         const cam = scene.mainCamera as any
         cam.fov = 29
         cam.setDirty()
@@ -46,9 +65,33 @@ export class Place {
         const turned = a + 0.72
         sun.position.set(r * Math.sin(turned) * side, 58 * Math.sin(e), r * Math.cos(turned) * side)
         sun.lookAt(0, 0, 0)
+        this._to.copy(sun.position).normalize()
         sun.shadowFrustum = large
+        this._sky.shadowFrustum = large * 1.15
+        this._sky.shadow.normalBias = 0.02 + 0.001 * large
         sun.shadow.normalBias = 0.008 + 0.00039 * large
         this._fog.density = 0.145 / Math.max(17, large * 0.72)
+        this._viewer.renderManager.resetShadows()
+    }
+
+    /** Picture `k` since something moved: the sun from another point of its disc, the sky from another side */
+    private _refine(k: number) {
+        const {sun, _sky: sky, _air: air, _to: to} = this, rest = k > 0 && k < REST
+        if (k >= REST) return
+        air.intensity = rest ? 0.95 : 1.7
+        sky.intensity = rest ? 1.5 : 0
+        const r = rest ? 0.017 * Math.sqrt(halton(k, 2)) : 0, f = halton(k, 3) * 6.2832, side = new Vector3(0, 1, 0).cross(to).normalize(), up = to.clone().cross(side)
+        sun.position.copy(to).addScaledVector(side, Math.cos(f) * r).addScaledVector(up, Math.sin(f) * r).multiplyScalar(58)
+        sun.lookAt(0, 0, 0)
+        if (rest) {
+            // as much from each part of it as that part lights a floor; warmer near the sun
+            const high = Math.sqrt(1 - (k * 0.618 % 1) * 0.92), out = Math.sqrt(1 - high * high), g = halton(k, 5) * 6.2832
+            sky.position.set(Math.cos(g) * out, high, Math.sin(g) * out)
+            const near = Math.max(0, sky.position.dot(to))
+            sky.color.set('#9fc3ff').lerp(new Color('#ffe2bd'), near * near * 0.9)
+            sky.position.multiplyScalar(70)
+            sky.lookAt(0, 0, 0)
+        }
         this._viewer.renderManager.resetShadows()
     }
 
@@ -71,7 +114,11 @@ export class Place {
     }
 
     async load() {
-        const turf = await new TextureLoader().loadAsync(TURF), land = new PlaneGeometry(420, 420, 180, 180), tint: number[] = [], pos = land.attributes.position
+        const [turf, sky] = await Promise.all([TURF, SKY].map(async u => new TextureLoader().loadAsync(u)))
+        sky.mapping = EquirectangularReflectionMapping
+        sky.colorSpace = SRGBColorSpace
+        this._viewer.scene.background = sky as any
+        const land = new PlaneGeometry(420, 420, 180, 180), tint: number[] = [], pos = land.attributes.position
         turf.wrapS = turf.wrapT = RepeatWrapping
         turf.repeat.setScalar(420 / 3.2)
         turf.colorSpace = SRGBColorSpace

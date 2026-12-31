@@ -1,6 +1,6 @@
 {
     "materials": {
-        "Stone": {"catalog": "poly-haven/white_plaster_02", "url": "https://files.threepipe.org/a/1e352057041cb3fd/white_plaster_02.pmat", "scale": 1.4, "tint": "#fbe9c6", "color": "#e6d5b0", "weather": {"grime": 0.3, "grimeHeight": 0.6, "edges": 0.3, "vary": 0.2}},
+        "Stone": {"catalog": "poly-haven/white_plaster_02", "url": "https://files.threepipe.org/a/1e352057041cb3fd/white_plaster_02.pmat", "scale": 1.4, "tint": "#fff8ea", "color": "#ebe0ca", "weather": {"grime": 0.2, "grimeHeight": 0.5, "edges": 0.35, "vary": 0.15}},
         "Clay": {"color": "#c8643c", "roughness": 0.8},
         "Water": {"color": "#2f7f8c", "roughness": 0.08}
     },
