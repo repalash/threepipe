@@ -1,0 +1,127 @@
+// @label Rocket
+// @tags rocket, vehicle, space
+// @doc A rocket on its launch pad: tanks ring by ring, engines, boosters and fins as many as you like round it, a cabin and a nose, and a tower with an arm to the door
+// @credit threepipe (MIT); materials: Poly Haven (CC0)
+// @lot 16 x 13
+// @seed 2
+// @param width 14..22 step 0.5 "Width"
+// @param depth 12..20 step 0.5 "Depth"
+// @param Height 11..26 step 0.5 "Height"
+// @param Radius 0.9..1.9 step 0.05 "Radius"
+// @param Boosters 0..6 step 1 "Boosters"
+// @param Fins 3..6 step 1 "Fins"
+
+// The knobs: how high it is without its nose, how thick, how many boosters and fins stand round it
+attr Height = 15
+attr Radius = 1.25
+attr Boosters = 2
+attr Fins = 4
+
+// How high the rocket stands over the pad, and the sizes of the tower (metres)
+const Stand = 1.7
+const Level = 2.5
+const Bar = 0.16
+const Pi = 3.14159265
+
+Lot       --> Extrude(1) Split(Y) { 0.5: Ground | ~1: Above }
+// The pad: thick slabs, a dark one under the engines
+Ground    --> Translate(1, 0, 1) Size(scope.x - 2, 0.5, scope.z - 2) Repeat(X, 2.2) { PadRow }
+PadRow    --> Repeat(Z, 2.2) { PadSlab }
+PadSlab   --> Mat("Concrete") I("Slab")
+
+// The rocket, and on its right the tower
+Above     --> Split(Y) { 0.01: ArmAt | ~1: Two }
+Two       --> Split(X) { ~1: RocketLot | 4.6: TowerLot }
+RocketLot --> Translate(scope.x / 2, 0, scope.z / 2) Size(1, 1, 1) Split(Y) { 0.01: Core | 0.01: BoosterRing | 0.01: FinRing | 0.01: ClampRing | 0.01: Fuel | 0.01: Duct | ~1: Scorch }
+Scorch    --> Translate(0 - Radius * 1.5, -0.04, 0 - Radius * 1.5) Size(Radius * 3, 0.06, Radius * 3) Mat("Dark") I("Disc")
+
+// The body, from the engines up. What is round is a square box here: its piece is the round thing in it
+Core      --> Translate(0 - Radius, Stand, 0 - Radius) Size(Radius * 2, Height + Radius * 2.6, Radius * 2) Body
+Body      --> Split(Y) { 1.1: Engines | 0.55: Skirt | (Height - 5.6) * 0.62: Lower | 0.8: Between | ~1: Upper | 1.9: Cabin | 0.22: Trim | Radius * 2.6: Nose }
+Engines   --> Repeat(X, Radius) { EngineRow }
+EngineRow --> Repeat(Z, Radius) { Engine }
+Engine    --> Size(scope.x * 0.82, scope.y + 0.1, scope.z * 0.82) Center(XZ) Mat("Copper") I("Nozzle")
+Skirt     --> Mat("Dark") I("Tube")
+Lower     --> Split(Y) { ~1: Upper | 0.5: Band | 0.35: Tank | 0.18: Band | 0.3: Tank }
+Upper     --> Repeat(Y, 1.5) { Ring }
+Ring      --> Split(Y) { ~1: Tank | 0.07: Rib }
+Band      --> Mat("Dark") I("Tube")
+Tank      --> Mat("White") I("Tube")
+Rib       --> Translate(-0.03, 0, -0.03) Size(scope.x + 0.06, scope.y, scope.z + 0.06) Mat("Steel") I("Tube")
+// between the two tanks: a cage of struts round a dark core
+Between   --> Split(Y) { 0.12: Trim | ~1: Cage | 0.12: Trim }
+Cage      --> Translate(0.12, 0, 0.12) Size(scope.x - 0.24, scope.y, scope.z - 0.24) Mat("Dark") I("Tube")
+Trim      --> Translate(-0.05, 0, -0.05) Size(scope.x + 0.1, scope.y, scope.z + 0.1) Mat("Red") I("Tube")
+Cabin     --> Split(Z) { ~1: CabinWall | 0.01: Window }
+CabinWall --> Size(scope.x, scope.y, scope.z + 0.01) Mat("White") I("Tube")
+Window    --> Translate(scope.x / 2 - 0.36, scope.y * 0.4, -0.07) Size(0.72, 0.72, 0.16) Mat("Steel") Split(Z) { 0.12: Frame | ~1: Pane }
+Frame     --> I("Port")
+Pane      --> Size(scope.x * 0.66, scope.y * 0.66, 0.05) Center(XY) Mat("Glass") I("Port")
+Nose      --> Mat("Red") I("Nose")
+
+// Round it: one is made, then the rest are the same rule again, turned on by a part of the circle. a is half that part, and
+// the two long sums are its cosine and sine
+BoosterRing --> when(Boosters < 0.5): NIL | else: Booster(Boosters, Pi / max(1, Boosters))
+Booster(k, a) --> when(k < 0.5): NIL | else: Split(Y) { 0.001: BoosterAt | ~1: BoosterTurn(k, a) }
+BoosterTurn(k, a) --> Rotate(1 - pow(a, 2) / 2 + pow(a, 4) / 24 - pow(a, 6) / 720, 0, (a) - pow(a, 3) / 6 + pow(a, 5) / 120 - pow(a, 7) / 5040, 0) Booster(k - 1, a)
+BoosterAt --> Translate(Radius + 0.1, 0, 0 - Radius * 0.56) Split(Y) { 0.0004: BoosterBody | ~1: Strut }
+BoosterBody --> Translate(0, Stand - 0.5, 0) Size(Radius * 1.12, Height * 0.56, Radius * 1.12) Split(Y) { 0.75: Engine | 0.3: Skirt | ~1: BoosterTank | 0.16: Trim | Radius * 1.5: Nose }
+BoosterTank --> Repeat(Y, 1.5) { Ring }
+Strut     --> Translate(-0.35, Stand + Height * 0.3, Radius * 0.56 - 0.12) Size(0.7, 0.24, 0.24) Mat("Steel") I("Box")
+
+FinRing   --> Rotate(1, 0, 0.4142, 0) Fin(Fins, Pi / Fins)
+Fin(k, a) --> when(k < 0.5): NIL | else: Split(Y) { 0.001: FinAt | ~1: FinTurn(k, a) }
+FinTurn(k, a) --> Rotate(1 - pow(a, 2) / 2 + pow(a, 4) / 24 - pow(a, 6) / 720, 0, (a) - pow(a, 3) / 6 + pow(a, 5) / 120 - pow(a, 7) / 5040, 0) Fin(k - 1, a)
+FinAt     --> Translate(Radius * 0.96, Stand + 0.35, 0) Size(Radius * 1.05, 2.7, 0) Polygon((0,0.3),(1,0),(1,0.34),(0.3,1),(0,1)) Mat("Red") I("Fin")
+
+// four arms hold it down until it goes
+ClampRing --> Rotate(1, 0, 0.4142, 0) Clamp(4)
+Clamp(k)  --> when(k < 0.5): NIL | else: Split(Y) { 0.001: ClampAt | ~1: ClampTurn(k) }
+ClampTurn(k) --> Rotate(1, 0, 1, 0) Clamp(k - 1)
+ClampAt   --> Translate(Radius * 0.72, 0, -0.22) Size(0.62, Stand + 0.62, 0.44) Split(Y) { 0.3: ClampFoot | ~1: ClampArm }
+ClampFoot --> Translate(-0.12, 0, -0.12) Size(0.86, 0.3, 0.68) Mat("Dark") I("Box")
+ClampArm  --> Mat("Yellow") I("Box")
+
+// The tower: levels of lattice with a deck on each, a crane on top, an arm to the cabin's door
+TowerLot  --> Translate(1.1, 0, scope.z / 2 - 1.35) Size(2.7, 1, 2.7) Split(Y) { 0.01: TowerUp | ~1: Crane }
+TowerUp   --> Size(2.7, ceil((Stand + Height) / Level) * Level, 2.7) Repeat(Y, Level) { TowerLevel }
+TowerLevel --> Split(Y) { ~1: Bay | 0.14: Deck }
+Bay       --> Split(X) { Bar: Posts | ~1: Between2 | Bar: Posts }
+Posts     --> Split(Z) { Bar: Post | ~1: NIL | Bar: Post }
+Post      --> Mat("Yellow") I("Box")
+Between2  --> Translate(-Bar, 0, 0) Size(scope.x + 2 * Bar, scope.y, scope.z) Comp(Faces) { Side: Lattice }
+Lattice   --> Mat("Yellow") I("Lattice")
+Deck      --> Translate(-0.12, 0, -0.12) Size(scope.x + 0.24, scope.y, scope.z + 0.24) Mat("Dark") I("Box")
+ArmAt     --> Translate((scope.x - 4.6) / 2 + Radius - 0.05, Stand + Height - 2.05, scope.z / 2 - 0.6) Size((scope.x - 4.6) / 2 + 1.15 - Radius, 1.5, 1.2) Split(Y) { 0.12: ArmFloor | ~1: ArmSides | 0.1: ArmFloor }
+ArmFloor  --> Mat("Dark") I("Box")
+ArmSides  --> Comp(Faces) { Front: Lattice | Back: Lattice }
+Crane     --> Translate(1.2, ceil((Stand + Height) / Level) * Level, 1.2) Size(0.3, 3.4, 0.3) Split(Y) { 2.4: Post | 0.3: Boom | ~1: Mast }
+Boom      --> Translate(-3.4, 0, 0) Size(5, 0.3, 0.3) Mat("Yellow") I("Box")
+Mast      --> Size(0.12, scope.y, 0.12) Center(XZ) Split(Y) { ~1: Rod | 0.24: Lamp }
+Rod       --> Mat("Steel") I("Box")
+Lamp      --> Translate(-0.06, 0, -0.06) Size(0.24, 0.24, 0.24) Mat("Red") I("Disc")
+
+// a duct for the cables up the body; the fuel in a tank lying at the back, its pipe across the pad; lamps on two masts
+Duct      --> Translate(-0.17, Stand + 1.3, Radius - 0.05) Size(0.34, (Height - 5.6) * 0.62 - 0.2, 0.17) Mat("Steel") I("Box")
+Fuel      --> Translate(-5.2, 0, -4.4) Size(4.4, 1.5, 1.5) Split(Y) { 0.001: FuelTank | 0.001: Saddles | 0.001: Pipe | ~1: Masts }
+FuelTank  --> Translate(0, 0.4, 0) Size(4.4, 1.5, 1.5) Split(X) { 0.7: FuelEndA | ~1: FuelBody | 0.7: FuelEndB }
+FuelBody  --> Repeat(X, 1) { FuelRing }
+FuelRing  --> Split(X) { ~1: FuelSkin | 0.06: FuelRib }
+FuelSkin  --> Mat("White") I("TubeX")
+FuelRib   --> Translate(0, -0.03, -0.03) Size(scope.x, scope.y + 0.06, scope.z + 0.06) Mat("Steel") I("TubeX")
+FuelEndB  --> Mat("Red") I("NoseX")
+FuelEndA  --> Translate(scope.x, 0, scope.z) Rotate(0, 0, 1, 0) Mat("Red") I("NoseX")
+Saddles   --> Translate(0.8, 0, 0.1) Size(2.8, 0.7, 1.3) Split(X) { 0.3: Saddle | ~1: NIL | 0.3: Saddle }
+Saddle    --> Mat("Dark") I("Box")
+Pipe      --> Translate(4.3, 0.12, 0.65) Size(0.2, 0.2, 3.2) Split(Z) { ~1: PipeZ | 0.2: PipeX }
+PipeZ     --> Mat("Steel") I("Box")
+PipeX     --> Size(1.2, 0.2, 0.2) Mat("Steel") I("Box")
+Masts     --> Split(Y) { 0.001: MastA | ~1: MastB }
+MastA     --> Translate(0.2, 0, 8.1) Size(0.16, 5, 0.16) FloodMast
+MastB     --> Translate(8.6, 0, 8.1) Size(0.16, 5, 0.16) FloodMast
+FloodMast --> Split(Y) { ~1: Pole | 0.5: Flood }
+Pole      --> Mat("Steel") I("Box")
+Flood     --> Translate(-0.4, 0, -0.1) Size(0.96, 0.5, 0.3) Split(X) { ~1: FloodLamp | 0.06: NIL | ~1: FloodLamp }
+FloodLamp --> Split(Z) { 0.2: FloodCase | ~1: FloodGlass }
+FloodCase --> Mat("Dark") I("Box")
+FloodGlass --> Mat("Light") I("Box")

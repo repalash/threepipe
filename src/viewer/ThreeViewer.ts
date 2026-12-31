@@ -15,6 +15,7 @@ import {
 import {Class, createCanvasElement, downloadBlob, onChange, serialize, ValOrArr} from 'ts-browser-helpers'
 import {TViewerScreenShader} from '../postprocessing'
 import {
+    cameraControlsActive,
     AddObjectOptions,
     IAnimationLoopEvent,
     ICamera,
@@ -254,6 +255,13 @@ export interface ThreeViewerOptions {
      * @default 'high-performance'
      */
     powerPreference?: WebGLPowerPreference
+
+    /**
+     * Only for heavy scenes where changes show late: `3` when the GPU needs 16 to 40 ms for a frame, `2` above.
+     * See {@link RenderManager.maxQueuedFrames}
+     * @default Infinity
+     */
+    maxQueuedFrames?: number
 
     /**
      * Options for the asset manager.
@@ -532,20 +540,7 @@ export class ThreeViewer extends EventDispatcher<Record<IViewerEventTypes, IView
             }
         }
 
-        // Update camera controls postFrame if allowed to interact.
-        // Disabled controls are skipped: their target is not synced with the camera target (see setDirty), so
-        // update() would turn the camera toward a stale target every frame and progressive rendering would never converge.
-        this.addEventListener('postFrame', () => { // todo: move inside RootScene.
-            const cam = this._scene.mainCamera
-            if (cam && cam.canUserInteract && cam.controls?.enabled !== false) {
-                const d = this.getPlugin<ProgressivePlugin>('ProgressivePlugin')?.postFrameConvergedRecordingDelta()
-                // if (d && d > 0) delta = d
-                if (d !== undefined && d === 0) return // not converged yet.
-                // if d < 0 or undefined: not recording, do nothing
-
-                if (typeof cam.controls?.update === 'function') cam.controls?.update()
-            }
-        })
+        this.addEventListener('postFrame', () => this._updateCameraControls()) // todo: move inside RootScene.
 
         // if camera position or target changed in last frame, call setDirty on camera
         this.addEventListener('preFrame', () => { // todo: move inside RootScene. and maybe check the world matrix and target vector change
@@ -605,6 +600,7 @@ export class ThreeViewer extends EventDispatcher<Record<IViewerEventTypes, IView
                 options.renderScale,
             maxHDRIntensity: options.maxHDRIntensity,
             powerPreference: options.powerPreference,
+            maxQueuedFrames: options.maxQueuedFrames,
         })
         this.renderManager.addEventListener('animationLoop', this._animationLoop as any)
         this.renderManager.addEventListener('resize', ()=> this._scene.mainCamera.refreshAspect())
@@ -1336,6 +1332,23 @@ export class ThreeViewer extends EventDispatcher<Record<IViewerEventTypes, IView
         if (this.serializePluginsIgnored.includes((plugin.constructor as any).PluginType)) return
         // if (!plugin.toJSON) this.console.log(`Plugin of type ${p[0]} is not serializable`)
         return plugin.serializeWithViewer !== false ? plugin.toJSON?.(meta) : undefined
+    }
+
+    /**
+     * Updates the controls of the main camera after a frame, if the user can interact with it.
+     * Disabled controls are skipped: their target is not synced with the camera target (see setDirty), so update() would
+     * turn the camera toward a stale target every frame and progressive rendering would never converge.
+     * Not with autoRotate: a turntable that the user cannot move keeps turning, see {@link cameraControlsActive}.
+     */
+    protected _updateCameraControls() {
+        const cam = this._scene.mainCamera
+        if (!cam?.canUserInteract || !cameraControlsActive(cam)) return
+        const d = this.getPlugin<ProgressivePlugin>('ProgressivePlugin')?.postFrameConvergedRecordingDelta()
+        // if (d && d > 0) delta = d
+        if (d !== undefined && d === 0) return // not converged yet.
+        // if d < 0 or undefined: not recording, do nothing
+
+        if (typeof cam.controls?.update === 'function') cam.controls.update()
     }
 
     /**

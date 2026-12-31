@@ -1,0 +1,493 @@
+// @label House
+// @tags building, house, medieval
+// @doc A family of first-age houses in their yards: the seed picks the plan (a rectangle, an L, a T, an outshut, a side annex), one, one and a half (dormers) or two storeys (a jettied upper floor), the roof (gable, hip, half-hip; thatch, old thatch, shingles or turf), the walls (timber frame with lime, ochre, rose or blue plaster or brick nogging, rough stone, logs) and the frame's pattern, the door (centre, side or gable end; plank or two-leaf; a porch or a canopy), the chimneys (a smoke hole, one at the end, one central, two), the windows and their shutters, and the yard (garden beds, a pen, a haystack, a woodshed, a woodpile, a cart, a well, barrels, trees). Wealth makes it larger and richer; the cultures are material and pattern sets
+// @credit threepipe (MIT); materials: Poly Haven and ShareTextures (CC0); the trees and shrubs: treegen (MIT, SamG-Coder)
+// @lot 19 x 16
+// @seed 1
+// @param width 8..60 step 0.5 "Width"
+// @param depth 8..48 step 0.5 "Depth"
+// @param WallH 2..5 step 0.1 "Wall height (m)"
+// @param RoofH 1.5..9 step 0.1 "Roof height (m)"
+// @param Wear 0..1 step 0.05 "Wear"
+// @param Grass 0..4 step 0.1 "Grass tufts (per m²)"
+// @param Wealth 0..1 step 0.05 "Wealth"
+// @param Culture 0..2 step 1 "Culture (lowland, northern, southern)"
+
+// The knobs: the walls' and the roof's height, how worn, how grassy, how rich, and the culture (its materials and
+// patterns: 0 lowland timber frame and thatch, 1 northern logs and stone under turf and shingles, 2 southern stone
+// and warm plaster under hipped roofs)
+attr WallH = 2.6
+attr RoofH = 3.3
+attr Wear = 0.3
+attr Grass = 1.2
+attr Wealth = 0.5
+attr Culture = 0
+style Lowland { Culture = 0 }
+style Northern { Culture = 1, RoofH = 3.9, WallH = 2.4 }
+style Southern { Culture = 2, RoofH = 2.7, WallH = 2.8 }
+
+// Sizes (metres)
+const Fence = 0.1
+const FenceH = 1.05
+const GateW = 1.6
+const Plinth = 0.5
+const PlinthD = 0.28
+const FrameD = 0.16
+const SolidD = 0.32
+const InfillD = 0.05
+const Beam = 0.16
+const PostW = 0.2
+const BayW = 1.5
+const DoorBayW = 1.5
+const DoorH = 1.95
+const Jetty = 0.45
+const RidgeW = 0.62
+const SideDoor = 1.86
+
+// ── The family's choices: each a Pick (the same answer everywhere in a house), a value u in ten steps that the rules
+// below turn into an option with Wealth and Culture
+PlanPick(zz)     --> PlanSized(scope.z)
+PlanSized(z)     --> Pick("plan") { 10% Plan(0.05, z) | 10% Plan(0.15, z) | 10% Plan(0.25, z) | 10% Plan(0.35, z) | 10% Plan(0.45, z) | 10% Plan(0.55, z) | 10% Plan(0.65, z) | 10% Plan(0.75, z) | 10% Plan(0.85, z) | 10% Plan(0.95, z) }
+DoorYardPick     --> Pick("door") { 10% DoorYard(0.05) | 10% DoorYard(0.15) | 10% DoorYard(0.25) | 10% DoorYard(0.35) | 10% DoorYard(0.45) | 10% DoorYard(0.55) | 10% DoorYard(0.65) | 10% DoorYard(0.75) | 10% DoorYard(0.85) | 10% DoorYard(0.95) }
+FaceDoorPick(w, e, f) --> Pick("door") { 10% FaceDoor(0.05, w, e, f) | 10% FaceDoor(0.15, w, e, f) | 10% FaceDoor(0.25, w, e, f) | 10% FaceDoor(0.35, w, e, f) | 10% FaceDoor(0.45, w, e, f) | 10% FaceDoor(0.55, w, e, f) | 10% FaceDoor(0.65, w, e, f) | 10% FaceDoor(0.75, w, e, f) | 10% FaceDoor(0.85, w, e, f) | 10% FaceDoor(0.95, w, e, f) }
+FrontFencePick   --> Pick("door") { 10% FrontFenceFace(0.05) | 10% FrontFenceFace(0.15) | 10% FrontFenceFace(0.25) | 10% FrontFenceFace(0.35) | 10% FrontFenceFace(0.45) | 10% FrontFenceFace(0.55) | 10% FrontFenceFace(0.65) | 10% FrontFenceFace(0.75) | 10% FrontFenceFace(0.85) | 10% FrontFenceFace(0.95) }
+StoreysPick(k)   --> Pick("storeys") { 10% Storeys(0.05, k) | 10% Storeys(0.15, k) | 10% Storeys(0.25, k) | 10% Storeys(0.35, k) | 10% Storeys(0.45, k) | 10% Storeys(0.55, k) | 10% Storeys(0.65, k) | 10% Storeys(0.75, k) | 10% Storeys(0.85, k) | 10% Storeys(0.95, k) }
+WallPick(k, l, f) --> Pick("walls") { 10% WallKind(0.05, k, l, f) | 10% WallKind(0.15, k, l, f) | 10% WallKind(0.25, k, l, f) | 10% WallKind(0.35, k, l, f) | 10% WallKind(0.45, k, l, f) | 10% WallKind(0.55, k, l, f) | 10% WallKind(0.65, k, l, f) | 10% WallKind(0.75, k, l, f) | 10% WallKind(0.85, k, l, f) | 10% WallKind(0.95, k, l, f) }
+RoofPick(k)      --> Pick("roof") { 10% RoofKind(0.05, k) | 10% RoofKind(0.15, k) | 10% RoofKind(0.25, k) | 10% RoofKind(0.35, k) | 10% RoofKind(0.45, k) | 10% RoofKind(0.55, k) | 10% RoofKind(0.65, k) | 10% RoofKind(0.75, k) | 10% RoofKind(0.85, k) | 10% RoofKind(0.95, k) }
+CoverPick        --> Pick("cover") { 10% Cover(0.05) | 10% Cover(0.15) | 10% Cover(0.25) | 10% Cover(0.35) | 10% Cover(0.45) | 10% Cover(0.55) | 10% Cover(0.65) | 10% Cover(0.75) | 10% Cover(0.85) | 10% Cover(0.95) }
+RidgePick(k)     --> Pick("cover") { 10% RidgeOf(0.05, k) | 10% RidgeOf(0.15, k) | 10% RidgeOf(0.25, k) | 10% RidgeOf(0.35, k) | 10% RidgeOf(0.45, k) | 10% RidgeOf(0.55, k) | 10% RidgeOf(0.65, k) | 10% RidgeOf(0.75, k) | 10% RidgeOf(0.85, k) | 10% RidgeOf(0.95, k) }
+EavePick(k, f)   --> Pick("eave") { 34% RoofOf(k, f, 0.25) | 33% RoofOf(k, f, 0.45) | 33% RoofOf(k, f, 0.7) }
+ChimneyPick      --> Pick("chimney") { 10% Chimneys(0.05) | 10% Chimneys(0.15) | 10% Chimneys(0.25) | 10% Chimneys(0.35) | 10% Chimneys(0.45) | 10% Chimneys(0.55) | 10% Chimneys(0.65) | 10% Chimneys(0.75) | 10% Chimneys(0.85) | 10% Chimneys(0.95) }
+ColourPick       --> Pick("colour") { 25% Plaster(0) | 25% Plaster(1) | 25% Plaster(2) | 25% Plaster(3) }
+PatternPick      --> Pick("pattern") { 10% Pattern(0.05) | 10% Pattern(0.15) | 10% Pattern(0.25) | 10% Pattern(0.35) | 10% Pattern(0.45) | 10% Pattern(0.55) | 10% Pattern(0.65) | 10% Pattern(0.75) | 10% Pattern(0.85) | 10% Pattern(0.95) }
+WinRowPick       --> Pick("winsize") { 35% WinRow(0.55, 0.65) | 40% WinRow(0.72, 0.85) | 25% WinRow(0.82, 1.05) }
+ShutterPick(w)   --> Pick("shutters") { 35% Opening(w, 0) | 35% Opening(w, 1) | 30% Opening(w, 2) }
+LeafPick         --> Pick("leaf") { 65% Leaf(0) | 35% Leaf(1) }
+PorchPick        --> Pick("porch") { 10% Porch(0.05) | 10% Porch(0.15) | 10% Porch(0.25) | 10% Porch(0.35) | 10% Porch(0.45) | 10% Porch(0.55) | 10% Porch(0.65) | 10% Porch(0.75) | 10% Porch(0.85) | 10% Porch(0.95) }
+GablePick        --> Pick("walls") { 10% Gable(0.05) | 10% Gable(0.15) | 10% Gable(0.25) | 10% Gable(0.35) | 10% Gable(0.45) | 10% Gable(0.55) | 10% Gable(0.65) | 10% Gable(0.75) | 10% Gable(0.85) | 10% Gable(0.95) }
+
+// The options. Walls: 0 frame and plaster, 1 frame and brick, 2 stone, 3 logs (by culture, then wealth: brick for the
+// richer); the door: 0 centre, 1 side, 2 gable end; the roof: 0 gable, 1 hip, 2 half-hip; the cover: 0 thatch, 1 old
+// thatch, 2 shingles, 3 turf; the chimneys: 0 a smoke hole, 1 at the end, 2 central, 3 two
+
+// ── The lot: a fence round it, open at a gate on the path to the door
+Lot        --> Split(Z) { Fence: FrontFence | ~1: LotBody | Fence: BackFence }
+LotBody    --> Split(X) { Fence: SideFence(0) | ~1: Grounds | Fence: SideFence(1) }
+FrontFence --> Extrude(FenceH + 0.04) Split(Y) { 0.04: GrassSlab | ~1: FrontRun }
+FrontRun   --> Comp(Faces) { Front: FrontFaceWide }
+FrontFaceWide --> Translate(-Fence, 0, 0) Size(scope.x + 2 * Fence, scope.y, 0) FrontFencePick
+// the gate: in the middle, or before a side door (its place along the front: the plan's, from the lot's width)
+// (the side door's centre, from the lot's west edge: the plan's start, SideDoor − FrameD, half a bay; the plan's start
+// from the face's width: the lot's, its fence, the side yards, the meadow either side of the plan)
+// (the side door's centre from the lot's west edge: the plan's start (the grounds' width G less the plan's, halved),
+// SideDoor − FrameD, half a bay; G from the face's width; the plan's width as Grounds makes it)
+FrontFenceFace(u) --> when(u > 0.6 && u < 0.8): SideGate(scope.x - 4 * Fence)
+                    | else: Split(X) { ~1: FenceRun | GateW: NIL | ~1: FenceRun }
+SideGate(G) --> Split(X) { ~1: FenceRun | GateW: NIL | 2 * Fence + (G - min(min(max(G * (0.5 + 0.15 * Wealth), min(6.5, G - 0.8)), 13 + 9 * Wealth), G - 0.8)) / 2 + SideDoor - FrameD + DoorBayW / 2 - GateW / 2: FenceRun }
+BackFence  --> Extrude(FenceH + 0.04) Split(Y) { 0.04: GrassSlab | ~1: BackRun }
+BackRun    --> Comp(Faces) { Back: BackFace }
+BackFace   --> Translate(-Fence, 0, 0) Size(scope.x + 2 * Fence, scope.y, 0) FenceRun
+SideFence(r) --> Extrude(FenceH + 0.04) Split(Y) { 0.04: GrassSlab | ~1: SideRun(r) }
+SideRun(r) --> when(r == 0): Comp(Faces) { Left: FenceRun }
+             | else: Comp(Faces) { Right: FenceRun }
+FenceRun   --> Mat("Fence") I("Fence")
+
+// The grounds: the side yards (their slots: a garden, a woodshed, a pen, a well, a cart, trees), the house's zone in
+// the middle (narrower for the poorer: meadow either side)
+// The plan's width: a part of the grounds' (more for the richer), at least a small house's (6.5 m, as the lot allows),
+// at most a long house's (13 m, 22 for the richest); its depth so, with a front yard deep enough for a porch
+Grounds    --> GroundsOf(scope.x)
+GroundsOf(G) --> Split(X) { ~1: LeftYard | min(min(max(G * (0.5 + 0.15 * Wealth), min(6.5, G - 0.8)), 13 + 9 * Wealth), G - 0.8): Middle | ~1: RightYard }
+Middle     --> Split(Z) { ~1.3: DoorYardPick | min(min(max(scope.z * 0.6, min(5.5, scope.z - 3.4)), 11 + 7 * Wealth), scope.z - 3.4): PlanPick(scope.z) | ~0.7: BackYard }
+
+// The plan (u, the space's depth z): a rectangle; an outshut (a saltbox roof's long back slope); an L or a T (a wing
+// behind, running into the main block, its ridge across); a side annex (a lower block at the gable end)
+// The plans that fit the space: an L or a T needs 9 m of depth and 8 of width, an annex 9 of width, an outshut 5 of
+// depth; else the rectangle. A block deeper than 10 m keeps 10, the rest behind it yard
+Plan(u, z) --> when(max(u < 0.3 - 0.15 * Wealth, z < 5)): Label("plan-rect") Blocked(0)
+             | when(max(u < 0.45 - 0.1 * Wealth, min(z < 9, scope.x >= 9))): Label("plan-outshut") Blocked(3)
+             | when(u < 0.68 && z >= 9 && scope.x >= 8): Label("plan-L") Split(Z) { min(8, z * 0.55): Block(0) | ~1: WingRow(0, min(8, z * 0.55)) }
+             | when(u < 0.84 && z >= 9 && scope.x >= 8): Label("plan-T") Split(Z) { min(8, z * 0.55): Block(0) | ~1: WingRow(1, min(8, z * 0.55)) }
+             | when(scope.x >= 9): Label("plan-annex") Split(X) { ~1: Block(0) | min(4.2, scope.x * 0.3): Block(2) }
+             | else: Label("plan-rect") Blocked(0)
+Blocked(k) --> when(scope.z > 11): Split(Z) { 10: Block(k) | ~1: YardPatch }
+             | else: Block(k)
+WingRow(t, d) --> when(t == 0): Split(X) { min(4.6, scope.x * 0.42): Wing(d) | ~1: YardPatch }
+                | else: Split(X) { ~1: YardPatch | min(4.6, scope.x * 0.42): Wing(d) | ~1: YardPatch }
+// a wing reaches into the main block (d its depth) to its ridge line: its gable roof's front end is buried in the main
+// roof, its ridge meets the main slope
+Wing(d)    --> Translate(0, 0, -d / 2) Size(scope.x, 0, scope.z + d / 2) Block(1)
+YardPatch  --> 50% Meadow | 50% Barrels
+
+// The door's yard: the path from the gate to the door (a side door's is near the plan's right end, x the plan's)
+DoorYard(u) --> when(u < 0.6): Split(X) { ~1: Field | DoorBayW: Path | ~1: Field }
+              | when(u < 0.8): Split(X) { SideDoor - FrameD: Meadow | DoorBayW: Path | ~1: Field }
+              | else: Field
+Path       --> Extrude(0.05) Mat("Cobbles") I("Ground")
+
+// ── A block (k: 0 the main block, 1 a wing, 2 an annex, 3 the main block of an outshut): its storeys
+Block(k)   --> StoreysPick(k)
+// 1 storey; 1½ (a knee wall, dormers); 2; 2 with the upper floor jettied out over the front. A wing and an annex: one
+// storey but a two-storey house's wing
+Storeys(u, k) --> when(k == 2): Extrude(Plinth + WallH * 0.85 + 0.02) Split(Y) { Plinth: PlinthMass(k) | WallH * 0.85: Storey(k, 0, 1) | ~1: RoofBase(k, 0) }
+                | when(u < 0.55 - 0.35 * Wealth): Extrude(Plinth + WallH + 0.02) Split(Y) { Plinth: PlinthMass(k) | WallH: Storey(k, 0, 1) | ~1: RoofBase(k, 0) }
+                | when(u < 0.8 - 0.3 * Wealth): Extrude(Plinth + WallH + 0.7 + 0.02) Split(Y) { Plinth: PlinthMass(k) | WallH + 0.7: Storey(k, 0, 2) | ~1: RoofBase(k, 1) }
+                | when(max(u < 0.93 - 0.15 * Wealth, k == 1)): Extrude(Plinth + WallH * 1.9 + 0.02) Split(Y) { Plinth: PlinthMass(k) | WallH: Storey(k, 0, 3) | WallH * 0.9: Storey(k, 1, 3) | ~1: RoofBase(k, 0) }
+                | else: Extrude(Plinth + WallH * 1.9 + 0.02) Split(Y) { Plinth: PlinthMass(k) | WallH: Storey(k, 0, 4) | WallH * 0.9: Jettied(k, 4) | ~1: JettyRoof(k) }
+Jettied(k, c) --> Translate(0, 0, -Jetty) Size(scope.x, scope.y, scope.z + Jetty) Split(Y) { Beam: JettyBeam | ~1: Storey(k, 1, c) }
+JettyBeam  --> Split(Z) { Jetty + 0.2: Timber | ~1: NIL }
+JettyRoof(k) --> Translate(0, 0, -Jetty) Size(scope.x, scope.y, scope.z + Jetty) RoofBase(k, 0)
+
+// The plinth: stone courses on each side, the front and back widened over the corners; steps at the door
+PlinthMass(k) --> when(k == 1): Comp(Faces) { Back: PlinthLong | Left: PlinthSide | Right: PlinthSide }
+                | when(k == 2): Comp(Faces) { Front: PlinthLong | Back: PlinthLong | Right: PlinthSide }
+                | else: Comp(Faces) { Front: PlinthFrontPick | Back: PlinthLong | Left: PlinthEnd | Right: PlinthSide }
+PlinthLong   --> Translate(-PlinthD, 0, 0) Size(scope.x + 2 * PlinthD, scope.y, 0) PlinthSide
+PlinthSide   --> Mat("Stone") I("Plinth")
+PlinthFrontPick --> Translate(-PlinthD, 0, 0) Size(scope.x + 2 * PlinthD, scope.y, 0) PlinthFrontD
+PlinthFrontD --> Pick("door") { 10% PlinthFront(0.05) | 10% PlinthFront(0.15) | 10% PlinthFront(0.25) | 10% PlinthFront(0.35) | 10% PlinthFront(0.45) | 10% PlinthFront(0.55) | 10% PlinthFront(0.65) | 10% PlinthFront(0.75) | 10% PlinthFront(0.85) | 10% PlinthFront(0.95) }
+PlinthFront(u) --> when(u < 0.6): Split(X) { ~1: PlinthSide | DoorBayW: StepsPorch | ~1: PlinthSide }
+                 | when(u < 0.8): Split(X) { ~1: PlinthSide | DoorBayW: StepsPorch | SideDoor + PlinthD - FrameD: PlinthSide }
+                 | else: PlinthSide
+PlinthEnd    --> Pick("door") { 10% PlinthEndAt(0.05) | 10% PlinthEndAt(0.15) | 10% PlinthEndAt(0.25) | 10% PlinthEndAt(0.35) | 10% PlinthEndAt(0.45) | 10% PlinthEndAt(0.55) | 10% PlinthEndAt(0.65) | 10% PlinthEndAt(0.75) | 10% PlinthEndAt(0.85) | 10% PlinthEndAt(0.95) }
+PlinthEndAt(u) --> when(u > 0.8): Split(X) { ~1: PlinthSide | DoorBayW: StepsPorch | ~1: PlinthSide }
+                 | else: PlinthSide
+StepsPorch   --> PorchPick
+Steps        --> Extrude(PlinthD + 0.6) Split(Y) { ~1: StepLow | ~1: StepHigh }
+StepLow      --> Mat("Stone") I("Step")
+StepHigh     --> Split(Z) { PlinthD + 0.3: StepLow | ~1: NIL }
+// a porch (posts and a little gable roof) for the richer, a canopy over the door, or the steps alone
+// (the plinth's face is the plinth's height: a porch and a canopy grow it up past the door first)
+Porch(u)   --> when(u < 0.25 * Wealth + 0.05): Label("porch") Size(scope.x, Plinth + Beam + DoorH + 0.36, 0) Extrude(PlinthD + 1.5) Split(Y) { Plinth: PorchFloor | ~1: PorchPosts | 0.01: PorchRoofBase }
+             | when(u < 0.3 + 0.3 * Wealth): Label("canopy") Size(scope.x, Plinth + Beam + DoorH + 0.38, 0) Extrude(PlinthD + 0.6) Split(Y) { Plinth: Steps | ~1: NIL | 0.08: Canopy }
+             | else: Steps
+PorchFloor --> Mat("Stone") I("Step")
+PorchPosts --> Split(X) { 0.14: PorchPostZ | ~1: NIL | 0.14: PorchPostZ }
+PorchPostZ --> Split(Z) { ~1: NIL | 0.14: Timber }
+PorchRoofBase --> Roof(Gable, 38, ridge=Z, overhang=0.15) { Slope: CoverPick | GableEnd: PorchGable }
+PorchGable --> Mat("Planks") I("Gable")
+Canopy     --> Rotate(0.985, 0.174, 0, 0) Mat("Fence") I("Canopy")
+
+// ── A storey's walls (k the block, l the level): the four faces, the front and back widened over the corners
+// (the storeys' label: on the walls' timbers, the pieces no later choice labels)
+Storey(k, l, c) --> when(c == 1): Label("storeys-1") StoreyWalls(k, l)
+                  | when(c == 2): Label("storeys-1.5") StoreyWalls(k, l)
+                  | when(c == 3): Label("storeys-2") StoreyWalls(k, l)
+                  | else: Label("storeys-jetty") StoreyWalls(k, l)
+StoreyWalls(k, l) --> when(k == 1): Comp(Faces) { Back: WallPick(k, l, 0) | Left: WallPick(k, l, 3) | Right: WallPick(k, l, 3) }
+               | when(k == 2): Comp(Faces) { Front: WallPick(k, l, 1) | Back: WallPick(k, l, 1) | Right: WallPick(k, l, 4) }
+               | else: Comp(Faces) { Front: WallPick(k, l, 2) | Back: WallPick(k, l, 1) | Left: WallPick(k, l, 5) | Right: WallPick(k, l, 3) }
+// f: what the face is: 0 a wing's gable end, 1 a long wall, 2 the main front, 3 an end wall, 4 the annex's end, 5 the
+// main block's left end (the gable door's)
+WallKind(u, k, l, f) --> when(max(Culture == 1 && u < 0.45, max(Culture == 0 && u > 0.9, Culture == 2 && u > 0.8 && u < 0.9))): Face(3, l, f)
+                       | when(max(Culture == 1 && u < 0.75, max(Culture == 2 && u < 0.6, Culture == 0 && u > 0.8))): Face(2, l, f)
+                       | when(u < 0.35 + 0.5 * Wealth && u > 0.35): Face(1, l, f)
+                       | else: Face(0, l, f)
+// widened (a long wall and the main front: over the corners; logs: every face, their ends crossing)
+Face(w, l, f) --> when(w == 3): Translate(-0.3, 0, 0) Size(scope.x + 0.6, scope.y, 0) FaceBody(w, l, f, 0.3)
+                | when(max(f == 1, f == 2)): Widened(w, l, f, FrameD + (SolidD - FrameD) * (w == 2))
+                | else: FaceBody(w, l, f, 0)
+Widened(w, l, f, e) --> Translate(-e, 0, 0) Size(scope.x + 2 * e, scope.y, 0) FaceBody(w, l, f, e)
+FaceBody(w, l, f, e) --> when(w < 2): Extrude(FrameD) Split(Y) { Beam: Beam | ~1: FaceMid(w, l, f, e) | Beam: Beam }
+                       | else: Extrude(SolidD) FaceMid(w, l, f, e)
+// the door: on the main front's ground floor (centre or side), or on the main block's left end; else bays
+FaceMid(w, l, f, e) --> when(l == 0 && max(f == 2, f == 5)): FaceDoorPick(w, e, f)
+                      | else: Half(w, 2)
+FaceDoor(u, w, e, f) --> when(f == 2 && u < 0.6): FrontDoor(w, e, 0)
+                       | when(f == 2 && u < 0.8): FrontDoor(w, e, 1)
+                       | when(f == 5 && u > 0.8): FrontDoor(w, e, 2)
+                       | else: Half(w, 2)
+FrontDoor(w, e, d) --> when(d == 0): Label("door-centre") Split(X) { ~1: Half(w, 1) | DoorBayW: DoorBay(w) | ~1: Half(w, 0) }
+                     | when(d == 1): Label("door-side") Split(X) { ~1: Half(w, 1) | DoorBayW: DoorBay(w) | SideDoor - FrameD + e: Half(w, 0) }
+                     | else: Label("door-gable") Split(X) { ~1: Half(w, 1) | DoorBayW: DoorBay(w) | ~1: Half(w, 0) }
+// A wall: posts and bays (a frame), or bays alone (stone, logs). `o` is where its outer ends are: 1 at its start, 0
+// at its end, 2 at both; a frame's bays at an outer end take the frame's pattern, the others a window or (fewer for
+// the poorer) the pattern too
+Half(w, o) --> when(w < 2): Split(X) { ~1: Bays(w, o) | PostW: Post }
+             | else: Bays(w, o)
+Bays(w, o) --> Repeat(X, scope.x / max(1, rint(scope.x / BayW))) { Bay(w, o) }
+Bay(w, o)  --> when(w < 2): Split(X) { PostW: Post | ~1: BayBody(w, split.i, split.n, o) }
+             | else: BayBody(w, split.i, split.n, o)
+BayBody(w, i, n, o) --> when(w < 2): Split(Z) { InfillD: Infill(w) | ~1: BayFront(i, n, o) }
+                      | else: SolidBay(w, i, n, o)
+BayFront(i, n, o) --> when(max(i == 0 && o != 0, i == n - 1 && o != 1)): PatternPick
+                    | when(rand() < 0.3 + 0.55 * Wealth): WindowBay(0)
+                    | else: PatternPick
+// the frame's pattern in a solid bay: braces toward the ends, close studding, or a cross
+Pattern(u) --> when(u < 0.45): Label("frame-braces") Brace
+             | when(u < 0.75): Label("frame-studs") Mat("Timber") I("Studs")
+             | else: Label("frame-cross") Mat("Timber") I("Cross")
+Brace      --> 50% Mat("Timber") I("BraceLeft") | 50% Mat("Timber") I("BraceRight")
+Beam       --> Mat("Timber") I("Timber")
+Post       --> Mat("Timber") I("Timber")
+Timber     --> Mat("Timber") I("Timber")
+Infill(w)  --> when(w == 1): Label("walls-brick") Mat("Brick") I("Infill")
+             | when(rand() < Wear * 0.6): Label("walls-plaster") Mat("PlasterWorn") I("Infill")
+             | else: Label("walls-plaster") ColourPick
+Plaster(c) --> when(Culture == 2 && c < 2): Mat("PlasterOchre") I("Infill")
+             | when(c == 0): Mat("PlasterWhite") I("Infill")
+             | when(c == 1): Mat("PlasterOchre") I("Infill")
+             | when(c == 2): Mat("PlasterRose") I("Infill")
+             | else: Mat("PlasterBlue") I("Infill")
+// A stone or log bay: solid, or a window with a lintel (more for the richer)
+SolidBay(w, i, n, o) --> when(rand() < (0.25 + 0.5 * Wealth) * max(i > 0 && i < n - 1, 0.6 * (n < 3))): WindowBay(w)
+                       | else: Solid(w)
+Solid(w)   --> when(w == 2): Label("walls-stone") Mat("WallStone") I("WallStones")
+             | else: Label("walls-log") Mat("LogWood") I("LogWall")
+
+// A window: a frame of lights over dark glass, its shutters open beside it, shut, or none; in stone and logs, its
+// opening in the wall with a timber lintel over it
+WindowBay(w) --> when(w < 2): Split(Y) { min(0.8, scope.y * 0.35): NIL | ~1: WinRowPick | min(0.45, scope.y * 0.2): NIL }
+               | else: Split(Y) { min(0.8, scope.y * 0.35): Solid(w) | ~1: SolidWin(w) | min(0.45, scope.y * 0.2): Solid(w) }
+SolidWin(w) --> Split(Y) { ~1: SolidWin_1(w) | 0.18: Timber }
+SolidWin_1(w) --> Split(X) { ~1: Solid(w) | min(0.75, scope.x - 0.3): SolidOpening | ~1: Solid(w) }
+SolidOpening --> Split(Z) { 0.03: Glass | 0.12: SolidOpening_1 | ~1: NIL }
+SolidOpening_1 --> Mat("Timber") I("WinFrame")
+// (its height: the size chosen, taller in a tall storey (38% of the bay); at most 0.9 of it: a float slot of size 0 is
+// an error, as upstream's split has it)
+WinRow(ww, wh) --> Split(Y) { ~1: NIL | min(max(wh, scope.y * 0.38), scope.y * 0.9): WinRow_1(ww, wh) | ~1: NIL }
+WinRow_1(ww, wh) --> Split(X) { ~1: NIL | min(ww + 0.5, scope.x - 0.1): ShutterPick(min(ww, scope.x - 0.6)) | ~1: NIL }
+// s: 0 no shutters, 1 open beside it, 2 open or (with wear) shut
+Opening(ww, s) --> when(max(s == 1, s == 2 && rand() > Wear * 0.7)): Split(X) { ~1: Shutter | ww: Window | ~1: Shutter }
+                 | when(s == 2): Split(X) { ~1: NIL | ww: Opening_1(ww, s) | ~1: NIL }
+                 | else: Split(X) { ~1: NIL | ww: Window | ~1: NIL }
+Opening_1(ww, s) --> Split(Z) { 0.03: Glass | ~1: Shutter }
+Window     --> Split(Z) { 0.03: Glass | ~1: Window_1 }
+Window_1 --> Mat("Timber") I("WinFrame")
+Glass      --> Mat("Glass") I("Glass")
+Shutter    --> Mat("Shutter") I("Shutter")
+
+// The door: a plank leaf, or two leaves, set back in a timber case, from the sill (or the floor) up
+DoorBay(w) --> when(w < 2): Split(Z) { InfillD: Infill(w) | ~1: DoorFront(w) }
+             | else: DoorFront(w)
+DoorFront(w) --> Split(Y) { min(DoorH, scope.y - 0.25): DoorZone | ~1: DoorHead(w) }
+DoorHead(w)  --> when(w < 2): NIL
+               | else: Split(Y) { 0.18: Timber | ~1: Solid(w) }
+DoorZone     --> Split(X) { ~1: NIL | 1.15: DoorCase | ~1: NIL }
+DoorCase     --> Split(X) { 0.1: Jamb | ~1: DoorLeafZone | 0.1: Jamb }
+DoorLeafZone --> Split(Y) { ~1: DoorLeafZone_1 | 0.1: Jamb }
+DoorLeafZone_1 --> Split(Z) { ~1: LeafPick | 0.03: NIL }
+Leaf(t)      --> when(t == 0): Label("leaf-plank") Mat("Door") I("Door")
+               | else: Label("leaf-two") Split(X) { ~1: Leaf_1(t) | 0.02: NIL | ~1: Leaf_2(t) }
+Leaf_1(t) --> Mat("Door") I("Door")
+Leaf_2(t) --> Mat("Door") I("Door")
+Jamb         --> Mat("Timber") I("Trim")
+
+// ── The roof: its type and cover from the family's choices, the eave's depth; the ridge's roll or board, broken by
+// the chimneys; dormers on a storey and a half
+// (dormers under a roof high enough for them)
+RoofBase(k, d) --> when(d == 1 && RoofH >= 2.6): Split(Y) { 0.005: RoofDeck(k) | 0.005: DormerLayer(k) | ~1: RidgeLayer(k) }
+                 | else: Split(Y) { 0.005: RoofDeck(k) | ~1: RidgeLayer(k) }
+RoofDeck(k)  --> RoofPick(k)
+// gable, hip or half-hip by culture (the south hips its roofs), the outshut's saltbox; a wing and an annex: gables (a
+// wing's ridge runs back, its front end buried in the main roof)
+RoofKind(u, k) --> when(k == 3): Label("roof-saltbox") EavePick(k, 3)
+                 | when(max(k == 1, k == 2)): EavePick(k, 0)
+                 | when(max(Culture == 2 && u < 0.6, Culture != 2 && u > 0.8)): Label("roof-hip") EavePick(k, 1)
+                 | when(max(u > 0.6 && u < 0.8, Culture == 2 && u > 0.8)): Label("roof-halfhip") EavePick(k, 2)
+                 | else: Label("roof-gable") EavePick(k, 0)
+// (`height=` sets the pitch from the narrower half-span; a ridge along X rises over the depth: so the height is scaled by
+// min(x, z) / z, along Z by min(x, z) / x, for the ridge to stand at RoofH)
+RoofOf(k, f, o) --> when(f == 3): Roof(Saltbox, height=RoofH * min(scope.x, scope.z) / scope.z, offset=0.36, ridge=X, overhang=o) { Slope: CoverPick | GableEnd: GablePick }
+                  | when(f == 1 && k == 1): Roof(Hip, height=RoofH * 0.8, overhang=o) { Slope: CoverPick }
+                  | when(f == 1): Roof(Hip, height=RoofH, overhang=o) { Slope: CoverPick }
+                  | when(f == 2 && k == 1): Roof(Jerkinhead, height=RoofH * 0.8 * min(scope.x, scope.z) / scope.x, ridge=Z, overhang=o, tier=0.35) { Slope: CoverPick | HipEnd: CoverPick | GableEnd: GablePick }
+                  | when(f == 2): Roof(Jerkinhead, height=RoofH * min(scope.x, scope.z) / scope.z, ridge=X, overhang=o, tier=0.35) { Slope: CoverPick | HipEnd: CoverPick | GableEnd: GablePick }
+                  | when(k == 1): Roof(Gable, height=RoofH * 0.8 * min(scope.x, scope.z) / scope.x, ridge=Z, overhang=o) { Slope: CoverPick | GableEnd: GablePick }
+                  | when(k == 2): Roof(Gable, height=RoofH * 0.7 * min(scope.x, scope.z) / scope.z, ridge=X, overhang=o) { Slope: CoverPick | GableEnd: GablePick }
+                  | else: Roof(Gable, height=RoofH * min(scope.x, scope.z) / scope.z, ridge=X, overhang=o) { Slope: CoverPick | GableEnd: GablePick }
+// thatch, old thatch, shingles (the richer), turf (the north, the poorer)
+Cover(u)   --> when(max(Culture == 1 && u < 0.5 - 0.3 * Wealth, u < 0.12 - 0.1 * Wealth)): Mat("Turf") I("Turf")
+             | when(u > 0.85 - 0.45 * Wealth): Mat("Shingle") I("Shingles")
+             | when(u < 0.12 + 0.45 * Wear - 0.15 * Wealth): Mat("ThatchOld") I("Thatch")
+             | else: Mat("Thatch") I("Thatch")
+Gable(u)   --> when(max(Culture == 1 && u < 0.45, max(Culture == 0 && u > 0.9, Culture == 2 && u > 0.8 && u < 0.9))): Mat("Planks") I("Gable")
+             | when(max(Culture == 1 && u < 0.75, max(Culture == 2 && u < 0.6, Culture == 0 && u > 0.8))): Mat("WallStone") I("Gable")
+             | else: Mat("PlasterGable") I("Gable")
+
+// The ridge: along the main block's ridge (shorter on a hip or half-hip), its chimneys; the wing's and annex's plain
+RidgeLayer(k) --> Pick("roof") { 10% RidgeLine(0.05, k) | 10% RidgeLine(0.15, k) | 10% RidgeLine(0.25, k) | 10% RidgeLine(0.35, k) | 10% RidgeLine(0.45, k) | 10% RidgeLine(0.55, k) | 10% RidgeLine(0.65, k) | 10% RidgeLine(0.75, k) | 10% RidgeLine(0.85, k) | 10% RidgeLine(0.95, k) }
+// the ridge's length by the roof kind (as RoofKind decides it): a hip loses its depth, a half-hip its clipped ends
+RidgeLine(u, k) --> when(k == 1): Translate(0, RoofH * 0.8 + 0.2, -0.45) Size(scope.x, 0, scope.z + 0.45) Split(X) { ~1: NIL | RidgeW: RidgePick(1) | ~1: NIL }
+                  | when(k == 2): Translate(-0.4, RoofH * 0.7 + 0.2, 0) Size(scope.x + 0.8, 0, scope.z) RidgeRun(0)
+                  | when(k == 3): Translate(-0.6, RoofH * 0.72 + 0.2, 0) Size(scope.x + 1.2, 0, scope.z * 0.72) RidgeRun(1)
+                  | when(max(Culture == 2 && u < 0.6, Culture != 2 && u > 0.8)): Translate(scope.z / 2, RoofH + 0.2, 0) Size(max(0.2, scope.x - scope.z), 0, scope.z) RidgeRun(1)
+                  | when(max(u > 0.6 && u < 0.8, Culture == 2 && u > 0.8)): Translate(scope.z * 0.175, RoofH + 0.2, 0) Size(max(0.2, scope.x - scope.z * 0.35), 0, scope.z) RidgeRun(1)
+                  | else: Translate(-0.6, RoofH + 0.2, 0) Size(scope.x + 1.2, 0, scope.z) RidgeRun(1)
+RidgeRun(c) --> when(c == 1): ChimneyPick
+              | else: Ridge
+Ridge      --> Split(Z) { ~1: NIL | RidgeW: RidgePick(0) | ~1: NIL }
+// (the same choice as Cover's: the roll of the roof's turf or thatch, or a board over shingles)
+RidgeOf(u, k) --> when(max(Culture == 1 && u < 0.5 - 0.3 * Wealth, u < 0.12 - 0.1 * Wealth)): RidgeRoll(0)
+                | when(u > 0.85 - 0.45 * Wealth): Label("cover-shingles") Translate(0, -0.18, 0) Extrude(0.16) Mat("Shingle") I("RidgeBoard")
+                | when(u < 0.12 + 0.45 * Wear - 0.15 * Wealth): RidgeRoll(1)
+                | else: RidgeRoll(2)
+RidgeRoll(m) --> Translate(0, -RidgeW * 0.4, 0) Extrude(RidgeW * 0.8) RollOf(m)
+RollOf(m)  --> when(m == 0): Label("cover-turf") Mat("Turf") I("Ridge")
+             | when(m == 1): Label("cover-oldthatch") Mat("ThatchOld") I("Ridge")
+             | else: Label("cover-thatch") Mat("Thatch") I("Ridge")
+// the chimneys: a smoke hole (a louvre on the ridge), one at the end, one central, two (the richer more)
+// (on a ridge too short for its chimneys, fewer: a hip's ridge can be short)
+// (their label on the stacks: c 1 at the end, 2 central, 3 two)
+Chimneys(u) --> when(scope.x < 1.4): Split(X) { ~1: Ridge | scope.x * 0.6: SmokeHole | ~1: Ridge }
+              | when(u < 0.4 - 0.3 * Wealth): Split(X) { ~1: Ridge | 0.9: SmokeHole | ~1: Ridge }
+              | when(u < 0.65 && scope.x > 3.2): Split(X) { ~1: Ridge | 1.0: Chimney(1) | 1.6: Ridge }
+              | when(max(u < 0.82 + 0.1 * Wealth, scope.x < 9)): Split(X) { ~1: Ridge | 1.0: Chimney(2) | ~1: Ridge }
+              | else: Split(X) { 1.6: Ridge | 1.0: Chimney(3) | ~1: Ridge | 1.0: Chimney(3) | 1.6: Ridge }
+SmokeHole  --> Label("chimney-hole") Split(Z) { ~1: NIL | 0.7: SmokeBox | ~1: NIL }
+SmokeBox   --> Translate(0, -0.15, 0) Extrude(0.55) Split(Y) { ~1: SmokeBox_1 | 0.01: SmokeRoof }
+SmokeBox_1 --> Mat("Soot") I("Louvre")
+SmokeRoof  --> Roof(Gable, 35, ridge=X, overhang=0.12) { Slope: SmokeRoof_1 }
+SmokeRoof_1 --> Mat("Shingle") I("Shingles")
+Chimney(c) --> when(c == 1): Label("chimney-end") Split(Z) { ~1: NIL | 0.9: ChimneyStack | ~1: NIL }
+             | when(c == 2): Label("chimney-central") Split(Z) { ~1: NIL | 0.9: ChimneyStack | ~1: NIL }
+             | else: Label("chimney-two") Split(Z) { ~1: NIL | 0.9: ChimneyStack | ~1: NIL }
+ChimneyStack --> Translate(0, -1.7, 0) Extrude(2.8) Split(Y) { ~1: ChimneyStack_1 | 0.12: ChimneyCap }
+ChimneyStack_1 --> Mat("ChimneyStone") I("ChimneyStones")
+ChimneyCap   --> Translate(-0.06, 0, -0.06) Size(scope.x + 0.12, scope.y, scope.z + 0.12) Mat("Slate") I("Cap")
+
+// Dormers on the front slope's middle: a little gabled box with a window, its back inside the roof
+DormerLayer(k) --> when(max(k == 1, k == 2)): NIL
+                 | else: Split(Z) { 1.3: DormerRow | ~1: NIL }
+DormerRow  --> Split(X) { ~1: NIL | scope.x * 0.56: DormerMid | ~1: NIL }
+DormerMid  --> Repeat(X, scope.x / max(1, rint(scope.x / 3.2))) { DormerSlot }
+DormerSlot --> Split(X) { ~1: NIL | 1.3: Dormer | ~1: NIL }
+Dormer     --> Label("dormer") Extrude(1.25) Split(Y) { ~1: DormerBody | 0.01: DormerRoof }
+DormerBody --> Comp(Faces) { Front: DormerFront | Left: DormerSide | Right: DormerSide }
+DormerSide --> Mat("PlasterGable") I("Gable")
+DormerFront --> Extrude(0.12) Split(Y) { 0.2: DormerBand | ~1: DormerFront_1 | 0.15: DormerBand }
+DormerFront_1 --> Split(X) { 0.2: DormerBand | ~1: Window | 0.2: DormerBand }
+DormerBand --> Mat("Timber") I("Trim")
+DormerRoof --> Roof(Gable, 42, ridge=Z, overhang=0.18) { Slope: CoverPick | GableEnd: DormerSide }
+
+// ── The yard: slots down each side, each a feature or the meadow; barrels behind the house
+// a side yard: a strip of slots by the house (6 m), a field beyond it; the slots repeat down a deep yard (about 5 m
+// each, at least three), each slot's piece only where it fits
+LeftYard   --> when(scope.x < 1.6): Meadow
+             | when(scope.x > 8): Split(X) { ~1: Field | 6: LeftSlots }
+             | else: LeftSlots
+RightYard  --> when(scope.x < 1.6): Meadow
+             | when(scope.x > 8): Split(X) { 6: RightSlots | ~1: Field }
+             | else: RightSlots
+LeftSlots  --> Repeat(Z, scope.z / max(3, rint(scope.z / 5))) { LeftSlot }
+RightSlots --> Repeat(Z, scope.z / max(3, rint(scope.z / 5))) { RightSlot }
+LeftSlot   --> LeftSlotOf(split.i - 3 * floor(split.i / 3))
+RightSlot  --> RightSlotOf(split.i - 3 * floor(split.i / 3))
+LeftSlotOf(k)  --> when(k == 0): SlotA
+                 | when(k == 1): SlotB
+                 | else: SlotC
+RightSlotOf(k) --> when(k == 0): SlotD
+                 | when(k == 1): SlotE
+                 | else: SlotF
+SlotA      --> 40% Garden | 25% Shrubs | 35% Meadow
+SlotB      --> 30% Woodshed | 25% WoodPile | 25% Haystack | 20% Meadow
+SlotC      --> 35% Pen | 30% Tree | 15% Haystack | 20% Meadow
+SlotD      --> Pick("well") { 55% Well | 45% SlotD2 }
+SlotD2     --> 35% Cart | 35% Garden | 30% Meadow
+SlotE      --> 30% Cart | 30% Tree | 20% Barrels | 20% Meadow
+SlotF      --> 40% Tree | 30% Pen | 30% Shrubs
+BackYard   --> when(scope.z < 1.2): Meadow
+             | when(scope.z < 4): BarrelStrip
+             | else: Split(Z) { 1.8: BarrelStrip | ~1: Field }
+BarrelStrip --> Split(X) { ~1: Meadow | min(2.4, scope.x * 0.3): Barrels | ~1: Meadow }
+
+// A field: cells of about 6 m (as many as fit), each a garden, a pen, a haystack, a tree, a shrub, a woodpile, a cart
+// or meadow
+Field      --> Repeat(X, scope.x / max(1, rint(scope.x / 6))) { FieldCol }
+FieldCol   --> Repeat(Z, scope.z / max(1, rint(scope.z / 6))) { FieldCell }
+FieldCell  --> 32% Meadow | 14% Garden | 12% Pen | 10% Haystack | 14% Tree | 10% Shrubs | 4% WoodPile | 4% Cart
+
+// The meadow: grass and tufts of it (`Grass` a square metre); earth under work places
+// (a big meadow in cells of about 8 m, each its own scatter: one scatter places at most 1,024)
+Meadow     --> when(scope.x * scope.z > 150): Repeat(X, scope.x / max(1, rint(scope.x / 8))) { MeadowCol }
+             | else: MeadowCell
+MeadowCol  --> Repeat(Z, scope.z / max(1, rint(scope.z / 8))) { MeadowCell }
+MeadowCell --> Extrude(0.04) Split(Y) { 0.03: GrassSlab | ~1: Tufts }
+GrassSlab  --> Mat("Grass") I("Ground")
+EarthSlab  --> Mat("Earth") I("Ground")
+Tufts      --> Scatter(Top, floor(scope.x * scope.z * Grass)) { Tuft }
+Tuft       --> Rotate(1, 0, rand(-1, 1), 0) TuftSize
+TuftSize   --> 35% Size(0.3, 0.3, 0.3) Translate(-0.15, 0, -0.15) Mat("Tuft") I("Tuft")
+             | 35% Size(0.22, 0.2, 0.22) Translate(-0.11, 0, -0.11) Mat("Tuft") I("Tuft")
+             | 30% Size(0.4, 0.38, 0.4) Translate(-0.2, 0, -0.2) Mat("TuftDry") I("Tuft")
+// a feature on earth (or grass) with its meadow round it: centred in its slot, at most the slot's size
+OnEarth(fw, fd, kind) --> when(max(scope.x < fw + 0.3, scope.z < fd + 0.3)): Meadow
+                        | else: Extrude(0.04) Split(Y) { 0.03: EarthSlab | ~1: OnEarth_2(fw, fd, kind) }
+OnEarth_1(fw, fd, kind) --> Split(Z) { ~1: NIL | min(fd, scope.z - 0.2): Feature(kind) | ~1: NIL }
+OnEarth_2(fw, fd, kind) --> Split(X) { ~1: NIL | min(fw, scope.x - 0.2): OnEarth_1(fw, fd, kind) | ~1: NIL }
+OnGrass(fw, fd, kind) --> when(max(scope.x < fw + 0.3, scope.z < fd + 0.3)): Meadow
+                        | else: Extrude(0.04) Split(Y) { 0.03: GrassSlab | ~1: OnGrass_2(fw, fd, kind) }
+OnGrass_1(fw, fd, kind) --> Split(Z) { ~1: NIL | min(fd, scope.z - 0.2): Feature(kind) | ~1: NIL }
+OnGrass_2(fw, fd, kind) --> Split(X) { ~1: NIL | min(fw, scope.x - 0.2): OnGrass_1(fw, fd, kind) | ~1: NIL }
+Garden     --> OnGrass(2.6, 3.6, 0)
+Woodshed   --> OnEarth(2.6, 1.6, 1)
+WoodPile   --> OnEarth(1.0, 2.4, 2)
+Haystack   --> OnGrass(2.0, 2.0, 3)
+Pen        --> OnEarth(2.8, 3.4, 4)
+Cart       --> OnGrass(1.5, 2.6, 5)
+Well       --> OnGrass(1.5, 1.5, 6)
+Tree       --> when(min(scope.x, scope.z) < 3): Shrubs
+             | else: OnGrass(0.01, 0.01, 7)
+Shrubs     --> when(min(scope.x, scope.z) < 1.6): Meadow
+             | else: OnGrass(0.01, 0.01, 8)
+Barrels    --> OnEarth(1.5, 0.7, 9)
+Feature(kind) --> when(kind == 0): Label("yard-garden") GardenBeds
+                | when(kind == 1): Label("yard-woodshed") ShedBox
+                | when(kind == 2): Label("yard-woodpile") Size(scope.x, 0.95, scope.z) Mat("Logs") I("Logs")
+                | when(kind == 3): Label("yard-haystack") Size(scope.x, 2.1, scope.z) Mat("Hay") I("Haystack")
+                | when(kind == 4): Label("yard-pen") PenBox
+                | when(kind == 5): Label("yard-cart") CartBox
+                | when(kind == 6): Label("yard-well") WellBox
+                | when(kind == 7): Label("yard-tree") Translate(-1.8, 0, -1.78) Size(3.6, 5.27, 3.55) I("Tree")
+                | when(kind == 8): Label("yard-shrub") Translate(-0.73, 0, -0.76) Size(1.46, 1.53, 1.52) I("Shrub")
+                | else: Label("yard-barrels") Split(X) { 0.62: Barrel | 0.12: NIL | ~1: MaybeBarrel }
+MaybeBarrel --> 60% Barrel | 40% NIL
+Barrel     --> Size(0.62, 0.85, 0.62) Mat("BarrelWood") I("Barrel")
+
+// Garden beds: board-edged beds of earth in rows, crops in them
+GardenBeds --> Repeat(Z, scope.z / max(1, rint(scope.z / 1.2))) { BedSlot }
+BedSlot    --> Split(Z) { ~1: Bed | 0.4: NIL }
+Bed        --> Extrude(0.2) Split(Y) { 0.18: BedBox | ~1: Crops }
+BedBox     --> Split(Z) { 0.05: BedBoard | ~1: BedBox_2 | 0.05: BedBoard }
+BedBox_1 --> Mat("Earth") I("Soil")
+BedBox_2 --> Split(X) { 0.05: BedBoard | ~1: BedBox_1 | 0.05: BedBoard }
+BedBoard   --> Mat("Fence") I("Trim")
+Crops      --> Scatter(Top, floor(scope.x * scope.z * 7)) { Crop }
+Crop       --> Rotate(1, 0, rand(-1, 1), 0) Size(0.2, 0.24, 0.2) Translate(-0.1, 0, -0.1) Mat("Crop") I("Tuft")
+
+// A lean-to woodshed: corner posts, logs under a shed roof
+ShedBox    --> Extrude(2.0) Split(Y) { ~1: ShedBody | 0.01: ShedRoof }
+ShedBody   --> Split(X) { 0.12: ShedPosts | ~1: ShedMid | 0.12: ShedPosts }
+ShedPosts  --> Split(Z) { 0.12: Timber | ~1: NIL | 0.12: Timber }
+ShedMid    --> Split(Y) { 1.1: ShedMid_2 | ~1: NIL }
+ShedMid_1 --> Mat("Logs") I("Logs")
+ShedMid_2 --> Split(Z) { 0.15: NIL | ~1: ShedMid_1 | 0.15: NIL }
+ShedRoof   --> Roof(Shed, 16, overhang=0.2) { Slope: ShedRoof_1 }
+ShedRoof_1 --> Mat("Shingle") I("Shingles")
+
+// A pen: a fence round a patch of earth, a slatted gate in its front
+PenBox     --> Extrude(0.95) Comp(Faces) { Front: PenFront | Back: PenWide | Left: FenceRun | Right: FenceRun }
+PenWide    --> Translate(-0.05, 0, 0) Size(scope.x + 0.1, scope.y, 0) FenceRun
+PenFront   --> Translate(-0.05, 0, 0) Size(scope.x + 0.1, scope.y, 0) Split(X) { ~1: FenceRun | 1.0: PenFront_1 | 0.5: FenceRun }
+PenFront_1 --> Mat("Fence") I("Gate")
+
+// A cart: two wheels, an axle, a plank bed
+CartBox    --> Extrude(1.1) Split(Y) { 0.66: CartWheels | 0.16: CartBox_1 | ~1: NIL }
+CartBox_1 --> Mat("Fence") I("CartBed")
+CartWheels --> Split(X) { 0.1: CartWheel | ~1: CartWheels_2 | 0.1: CartWheel }
+CartWheels_1 --> Split(Y) { 0.28: NIL | 0.1: Timber | ~1: NIL }
+CartWheels_2 --> Split(Z) { ~1: NIL | 0.1: CartWheels_1 | ~1: NIL }
+CartWheel  --> Split(Z) { ~1: NIL | 0.66: CartWheel_1 | ~1: NIL }
+CartWheel_1 --> Mat("Logs") I("Wheel")
+
+// The well: four stone walls round dark water, two posts and a beam over it
+WellBox    --> Extrude(2.1) Split(Y) { 0.75: WellBase | ~1: WellTop }
+WellBase   --> Split(Z) { 0.25: WellWall | ~1: WellBase_2 | 0.25: WellWall }
+WellBase_1 --> Size(scope.x, 0.62, scope.z) Mat("Water") I("Water")
+WellBase_2 --> Split(X) { 0.25: WellWall | ~1: WellBase_1 | 0.25: WellWall }
+WellWall   --> Mat("WellStone") I("WellStones")
+WellTop    --> Split(X) { 0.12: WellTop_2 | ~1: WellTop_3 | 0.12: WellTop_4 }
+WellTop_1 --> Split(Z) { ~1: NIL | 0.12: Timber | ~1: NIL }
+WellTop_2 --> Split(Z) { ~1: NIL | 0.12: Timber | ~1: NIL }
+WellTop_3 --> Split(Y) { ~1: NIL | 0.12: WellTop_1 | 0.12: NIL }
+WellTop_4 --> Split(Z) { ~1: NIL | 0.12: Timber | ~1: NIL }

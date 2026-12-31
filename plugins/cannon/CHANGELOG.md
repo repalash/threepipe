@@ -6,7 +6,7 @@ All notable changes to this package will be documented in this file.
 
 ## [Unreleased]
 
-## [0.1.0] - unreleased
+## [0.1.0] - 2026-12-27
 
 ### Added
 

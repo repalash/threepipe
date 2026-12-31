@@ -57,8 +57,8 @@ npm run deploy                   # the first one creates the D1 database: commit
 - After the first deploy, migrations go through the Worker (`teeny deploy` calls its admin API with
   `ADMIN_SERVICE_TOKEN`), so later deploys need a token for this Worker only, no D1 access.
 - CI (`.github/workflows/deploy-cloud.yml`, release-tools' `deploy.yml`): prod deploys when the `cloud` branch moves
-  (`git push origin master:cloud`; also when only what the /catalog page's scripts are built from changed). The check runs
-  the repository's `npm ci`, `build:samples`, the typecheck, the unit tests and the e2e suite with no secrets; the install
+  (`git push origin master:cloud`; also when only the studio, or what the /catalog page's scripts are built from, changed). The check runs
+  the `npm ci` of the repository and the studio, the studio's typecheck and unit tests, `build:samples`, the typecheck, the unit tests and the e2e suite with no secrets; the install
   step builds the scripts again before the secrets are set, and the deploy uploads them as the Worker's static assets;
   Discord gets the approval link, a Claude review and the commits since the last deploy (the review is also a comment
   on the PR that merged the deployed commit, and the notify job's log names its session: AGENTS.md); the deploy runs
@@ -71,9 +71,17 @@ npm run deploy                   # the first one creates the D1 database: commit
   a `.prod.vars` with only that token and deploys (teenybase uploads secrets only when there is no Worker yet, so the
   others are never touched); it stops when there is no Worker.
 - CI deploys with a copy of `wrangler.jsonc` without `routes`, because the token has no zone access: wrangler then leaves
-  the domains as they are, and the script checks that both still answer. A new or changed domain is deployed by hand
-  (`npm run deploy`). **When updating wrangler:** check that a deploy with no `routes` still does not remove the domains
-  (`publishCustomDomains` in its source, and its release notes); if it does, the CI deploy takes both domains down.
+  the domains as they are, and the script checks that those that answered before still do. A new domain is added by hand once the
+  Worker that serves it is deployed: in the dashboard (the Worker, Settings, Domains & Routes), or with `npm run deploy`. **When updating wrangler:** check that a deploy with no `routes` still does not remove the domains
+  (`publishCustomDomains` in its source, and its release notes); if it does, the CI deploy takes the domains down.
+- After a change in the dashboard (a secret, a domain), wrangler compares the Worker with `wrangler.jsonc` before it uploads.
+  Below 4.156.2 it reads the routes and domains for that, which the CI token may not: the deploy stops with "Unable to
+  fetch bindings, routes, or services metadata", after the migrations are applied. Keep wrangler at 4.156.2 or later. The
+  deploy keeps secrets; a plain variable set only in the dashboard is removed, so those go in `wrangler.jsonc`.
+- **Light Studio** (`apps/photo-studio`) is served by this Worker at `studio.threepipe.org` (`STUDIO_HOST`, `src/studio.ts`): the same
+  `build:samples` builds it into `samples-lib/studio/`. It is an origin of its own, where nothing of the API answers, so the studio
+  has the key to its own folder and never the session cookie. Another app of ours goes the same way: a host, a folder in
+  `samples-lib/`, and its page in `OWN_APPS`. Locally it is http://studio.localhost:8787.
 - The /catalog page's scripts: threepipe, `@threepipe/plugins-extra-importers`, `@threepipe/webgi-plugins`, the material
   studio (`examples/_render-model/studio.ts`) and the Draco, Basis and meshopt decoders (from the lockfile's `three`) are
   built from the deployed commit by `npm run build:samples` (`scripts/build-samples.mjs`, into `samples-lib/`) and uploaded
@@ -81,7 +89,7 @@ npm run deploy                   # the first one creates the D1 database: commit
   serves them, at `/catalog/lib/<name>-<hash>` on the API host). `npm run deploy` builds them first; CI builds them in its
   check and install steps (the repository's `npm ci` too), and `deploy:ci` stops when `samples-lib/` is not from the commit
   it deploys. So the page, on the origin with the session cookie, runs no code from a CDN or an upload.
-- The asset catalog: browse it at `/catalog` (public; `/samples`, its name before 2026-12-20, redirects there). Anyone reads the catalog through `/api/v1/catalog/…` (below, `src/catalog.ts`). An asset is a kind (the viewer that shows it: `model`, `material`, `environment`, `texture`, `page`, `animation`, `link`, `image`, `file`; an `animation` is a skeletal clip: it has its skeleton's `rig:` tag, as the models it plays on do, and one `preview_on` link to the model its preview uses; an `image` is a picture in a browser image format, its files other sizes of it or, with `metadata.frames` `{count, fps}`, a sequence's frames in order (up to 1,000); a `file` is anything else to download, its `format` the extension of its url and `metadata.view` how a browser shows it, set by the Worker: text, markdown, pdf, video, audio or download. The /catalog page shows an image's picture zoomable and plays a sequence; it shows a file's text as text (never run), a PDF framed from the files host, video and audio natively), a source (who made it: `threepipe`, `poly-haven`, ...), a status, tags (facets `prefix:value`), files, links to other assets, and a licence with its credit; it is named `<source>/<name>`. The vocabulary (kinds, statuses, link relations, sources, the facets of `scripts/sample-assets/facets.mjs` and the open ones `rig:` and `kit:`) and the rules of a write are in `src/catalogRules.ts` (an image's and a file's in `scripts/sample-assets/kind-files.mjs`, shared with the scripts): every URL an absolute http(s) URL, the licence an SPDX expression, authors `{name, role, kind, url?, credit?}`, tags trimmed and lower case, a file's `format` the extension of its loader (`variant`: draco, ktx2, ...), exactly one default file (the asset's `url`). Its tables (`threepipe_assets`, one row per asset; `threepipe_asset_files`; `threepipe_asset_tags`; `threepipe_asset_parts`, the textures inside a model's file; `threepipe_asset_links`) are written only with the admin token or a staff member's key (an admin's too), by `scripts/sample-assets` (its README has the steps) through `POST /api/v1/catalog/assets` (and removed with `DELETE`); their teenybase table API is admin-only. A stable link to an asset's file, `GET /api/v1/assets/<source>/<name>[?format=&variant=&res=&lod=&version=]`, redirects (302) to wherever the file is, so links keep working when a file moves (for example when threepipe starts hosting a file it links to); each request, a miss too, is counted in Workers Analytics Engine (dataset `threepipe_asset_hits`, binding `ASSET_HITS`; blobs: key, format, res, lod, country, variant, version, result `ok`, `no-asset` or `no-file`) and is not stored at the edge. Anonymous reads are cached at the edge for a day (tag `catalog`): a script that writes with the admin token calls `POST /api/v1/catalog/purge` when it is done (How files are stored and served, below). Deploying the catalog schema of 2026-12-10 over the table of before (`set_name`, kinds `hdri`, `scene`, `texture`), from the repository root: (1) right before the deploy, `npm run assets -- migrate-schema --export tmp/catalog-prod-<date> --token-file <.prod.vars>` saves every row and link (read-only; with the admin token its reads are neither edge-cached nor rate-limited), and nothing may write the catalog until (3); (2) `npm run deploy` renames `set_name` to `source` keeping its values (`lastName` in teenybase.ts) and adds the columns and tables; (3) `npm run assets -- migrate-schema --from tmp/catalog-prod-<date> --apply --purge --token-file <.prod.vars>` writes the assets in the new shape (kinds, sources, the embedded textures as parts of their models, the links by the new keys), removes the rows it replaced and reads every asset back. Between (2) and (3) the page shows the old kinds and a list's next pages fail (rows without a `key` have no cursor). The key has no CHECK against source and name: teenybase 0.1.1 adds a column before it renames another in the same migration, so such a check fails the deploy (`no such column: source`). How to query them, a row's fields, the file layout and licences: [Sample Asset Catalog](https://threepipe.org/guide/asset-catalog.html) (`website/guide/asset-catalog.md`). Where the files go: the samples bucket keeps only the open-source samples threepipe's examples use and the models already there (Palash, 2026-12-10); every other copy (the catalog's third-party copies, the 3D Viewer's samples, Blender demos) goes to `a/` on the files host, one file as an `a/` file, a model of many files as an `a/` folder (`npm run cloud:upload -- <folder> a/ --folder`, How files are stored and served, below).
+- The asset catalog: browse it at `/catalog` (public; `/samples`, its name before 2026-12-20, redirects there). Anyone reads the catalog through `/api/v1/catalog/…` (below, `src/catalog.ts`). An asset is a kind (the viewer that shows it: `model`, `material`, `environment`, `texture`, `page`, `animation`, `link`, `image`, `file`, `preset`; a `preset` is a json file of settings an app applies, `metadata.preset` `{app, type}`; an `animation` is a skeletal clip: it has its skeleton's `rig:` tag, as the models it plays on do, and one `preview_on` link to the model its preview uses; an `image` is a picture in a browser image format, its files other sizes of it or, with `metadata.frames` `{count, fps}`, a sequence's frames in order (up to 1,000); a `file` is anything else to download, its `format` the extension of its url and `metadata.view` how a browser shows it, set by the Worker: text, markdown, pdf, video, audio or download. The /catalog page shows an image's picture zoomable and plays a sequence; it shows a file's text as text (never run), a PDF framed from the files host, video and audio natively), a source (who made it: `threepipe`, `poly-haven`, ...), a status, tags (facets `prefix:value`), files, links to other assets, and a licence with its credit; it is named `<source>/<name>`. The vocabulary (kinds, statuses, link relations, sources, the facets of `scripts/sample-assets/facets.mjs` and the open ones `rig:` and `kit:`) and the rules of a write are in `src/catalogRules.ts` (an image's and a file's in `scripts/sample-assets/kind-files.mjs`, shared with the scripts): every URL an absolute http(s) URL, the licence an SPDX expression, authors `{name, role, kind, url?, credit?}`, tags trimmed and lower case, a file's `format` the extension of its loader (`variant`: draco, ktx2, ...), exactly one default file (the asset's `url`). Its tables (`threepipe_assets`, one row per asset; `threepipe_asset_files`; `threepipe_asset_tags`; `threepipe_asset_parts`, the textures inside a model's file; `threepipe_asset_links`) are written only with the admin token or a staff member's key (an admin's too), by `scripts/sample-assets` (its README has the steps) through `POST /api/v1/catalog/assets` (and removed with `DELETE`); their teenybase table API is admin-only. A stable link to an asset's file, `GET /api/v1/assets/<source>/<name>[?format=&variant=&res=&lod=&version=]`, redirects (302) to wherever the file is, so links keep working when a file moves (for example when threepipe starts hosting a file it links to); each request, a miss too, is counted in Workers Analytics Engine (dataset `threepipe_asset_hits`, binding `ASSET_HITS`; blobs: key, format, res, lod, country, variant, version, result `ok`, `no-asset` or `no-file`) and is not stored at the edge. Anonymous reads are cached at the edge for a day (tag `catalog`): a script that writes with the admin token calls `POST /api/v1/catalog/purge` when it is done (How files are stored and served, below). Deploying the catalog schema of 2026-12-10 over the table of before (`set_name`, kinds `hdri`, `scene`, `texture`), from the repository root: (1) right before the deploy, `npm run assets -- migrate-schema --export tmp/catalog-prod-<date> --token-file <.prod.vars>` saves every row and link (read-only; with the admin token its reads are neither edge-cached nor rate-limited), and nothing may write the catalog until (3); (2) `npm run deploy` renames `set_name` to `source` keeping its values (`lastName` in teenybase.ts) and adds the columns and tables; (3) `npm run assets -- migrate-schema --from tmp/catalog-prod-<date> --apply --purge --token-file <.prod.vars>` writes the assets in the new shape (kinds, sources, the embedded textures as parts of their models, the links by the new keys), removes the rows it replaced and reads every asset back. Between (2) and (3) the page shows the old kinds and a list's next pages fail (rows without a `key` have no cursor). The key has no CHECK against source and name: teenybase 0.1.1 adds a column before it renames another in the same migration, so such a check fails the deploy (`no such column: source`). How to query them, a row's fields, the file layout and licences: [Sample Asset Catalog](https://threepipe.org/guide/asset-catalog.html) (`website/guide/asset-catalog.md`). Where the files go: the samples bucket keeps only the open-source samples threepipe's examples use and the models already there (Palash, 2026-12-10); every other copy (the catalog's third-party copies, the 3D Viewer's samples, Blender demos) goes to `a/` on the files host, one file as an `a/` file, a model of many files as an `a/` folder (`npm run cloud:upload -- <folder> a/ --folder`, How files are stored and served, below).
 - Logs: Workers Logs and traces, and logpush to the account's Workers Logpush job; what needs a person is a
   `console.error` line starting with `[cloud]`. The worker's log lines show an access code and a signed URL's signature as `…`; Cloudflare's own request
   logs still record the full URL.
@@ -91,9 +99,11 @@ npm run deploy                   # the first one creates the D1 database: commit
 - GitHub (`GITHUB_CLIENT_ID`/`_SECRET`) and Google (`GOOGLE_CLIENT_ID`/`_SECRET`; the Google button shows only when it is
   set). OAuth callback URLs: `https://cloud.threepipe.org/api/v1/table/users/auth/oauth/<github|google>/callback`.
   A Google sign-in with the email of an existing account signs in to that account.
-- The handle (`users.username`, in every `d/<handle>/` URL) never changes. GitHub gives the login; a new Google account
+- The handle (`users.username`, in the `d/<handle>/` URLs) is picked once. GitHub gives the login; a new Google account
   has none, so it picks one on its first visit ("Choose your handle", `POST /api/v1/handle`); until then every route but
-  `/api/v1/me` answers 403 `{handle: true}` (`src/handle.ts`).
+  `/api/v1/me` answers 403 `{handle: true}` (`src/handle.ts`). An account made in one of our own apps has a random one
+  (`user-k3x9q2mf`) and may pick another once, on `/account`. A drive item keeps the handle it was made
+  under (`drive_items.handle`), so its files and links stay where they are.
 - Not Cloudflare yet: its profile has no email-verified flag, and accounts are linked by email.
 
 ## API
@@ -101,7 +111,7 @@ npm run deploy                   # the first one creates the D1 database: commit
 | Route | Who | What |
 |---|---|---|
 | `/api/v1/table/users/auth/...` | anyone | sign-up / login (password, local), GitHub and Google sign-in (`/api/v1/table/users/auth/oauth/<github\|google>`) |
-| `GET /api/v1/sign-in-options`, `POST /api/v1/handle` `{handle}` | anyone / a new Google account | the sign-in buttons; pick the handle once |
+| `GET /api/v1/sign-in-options`, `POST /api/v1/handle` `{handle}` | anyone / a new Google account | the sign-in buttons; pick the handle once (a random one counts as not picked) |
 | `POST /api/v1/access-links` `{name?}` | signed in | → `{id, name, url}`; the url is `/api/v1/access/agents.md#<code>`: the code is never sent in a URL, so no log has it. In a `.env` file, keep it in quotes |
 | `GET /api/v1/access/agents.md` | anyone | instructions and the API for agents |
 | `POST /api/v1/access/key` with the code as the body | the link | the user's JWT with `meta.link` (30 days); deleting the link revokes it |
@@ -114,10 +124,10 @@ npm run deploy                   # the first one creates the D1 database: commit
 | `POST /api/v1/uploads/a/` `{files: [{path, sha256, size}]}` | signed in / key | declare an `a/` folder → `{id, url, path, files, size, missing, existed}`: `id` is the first 16 hex of the sha256 of its manifest (64 bits), `missing` the paths still to upload (`existed` when none is). Another manifest with the same id: 409; a removed folder: 410. A member declares up to 100 new folders a day (429); staff any |
 | `POST /api/v1/uploads/a/<id>/` (multipart), `PUT /api/v1/uploads/a/<id>/<path>` + `x-content-sha256` | signed in / key | the files of a declared folder: only the paths of its manifest, each with the manifest's size and sha256 (else 400); a file that is there answers `existed` and is never written over |
 | `DELETE /api/v1/uploads/a/<id>/` `?reason=` | staff | removes the whole folder: every file answers 410 with the reason → `{files, removed_now, remaining}`; 2000 files per request, so DELETE again while `remaining` > 0, or to finish a removal that was cut short (it writes the tombstones still missing and purges again) |
-| `GET /api/v1/drive?folder=<id>`, `GET /api/v1/drive/resolve?path=/a/b` | owner / app key | list a folder, find by path |
+| `GET /api/v1/drive?folder=<id>`, `GET /api/v1/drive/resolve?path=/a/b` | owner / app key | list a folder (with `&usage=1` also `usage` `{used, quota}` of the whole drive, which reads every file's row), find by path |
 | `POST/PATCH/DELETE /api/v1/drive/folders[/<id>]` | owner / app key | folders (labels with fixed ids) |
 | `PUT /api/v1/drive/files?folder=&name=` | owner / app key | save a file: a new item |
-| `POST /api/v1/drive/items`, `PUT /api/v1/drive/items/<id>/<path>` | owner / app key | a folder item (gltf + bin + textures), file by file |
+| `POST /api/v1/drive/items`, `PUT /api/v1/drive/items/<id>/<path>` | owner / app key | a folder item (gltf + bin + textures), file by file. `If-Match: <etag of the GET>` writes only over the version that was read (else a 412) |
 | `GET/PATCH/DELETE /api/v1/drive/items/<id>` `{name?, folder?, visibility?}` | owner / app key | read, rename, move, share (`link`) or hide (`private`), delete |
 | `POST /api/v1/drive/items/<id>/sign` `{ttl?}`, `…/new-id` | owner / app key | signed URL of the whole item; a new id (old URLs stop working) |
 | `POST /api/v1/invites` `{uses?, days?, note?}` | staff | → `{id, url, …}`; the url is `/invite#<code>` (the code in the fragment, as for access links). Every invite gives a 10 GB drive; `uses`: sign-ups (default 1), `days` until it expires (none: never); no caps |
@@ -138,6 +148,10 @@ npm run deploy                   # the first one creates the D1 database: commit
 | `DELETE /api/v1/catalog/assets/<source>/<name>` | admin token, or a staff or admin key | removes the asset with its files, tags, parts and its links both ways, in one batch |
 | `GET /api/v1/assets/<source>/<name>?format&variant&res&lod&version` | anyone, keys too | 302 to the file: the default, or the one that matches (the latest `version` when none is asked; for what is not asked, the one most like the default); 404 `{code, message, data: {files}}` |
 | `GET /api/v1/assets/<source>/<name>/<name>.<format>?variant&res&lod&version` | anyone, keys too | the same with the extension, for loaders. Another path under `<source>/<name>/` is a file next to the default one of a model, material or animation (a GLB's textures): a 302 into that file's folder, not counted |
+| `GET /api/v1/catalog/pair?kind=`, `POST /api/v1/catalog/votes` `{ticket, winner}` | anyone (votes: same origin) | two assets of a kind to compare → `{pair, ticket, voted}`; a vote on them: `a`, `b`, `bad` or `skip` → `{voted}` (below, How the catalog is ranked) |
+| `GET /api/v1/catalog/likes`, `PUT` / `DELETE …/likes/<source>/<name>`, `POST …/likes` `{assets}` | signed in (session or key) | the assets you like → `{items: [key]}`; like one, take it back, or up to 100 at once. `GET /api/v1/catalog/assets?liked=1` lists them with every filter. Signed out, the page keeps up to 100 in the browser and sends them at the next sign-in |
+| `POST /api/v1/catalog/choices` `{game, shown, picked}` | the /catalog page, for a game in its frame | the asset a player picked, of 2 to 6 shown: a vote for it over each other one. Only for a page of the source `threepipe`, between the assets of its `uses` links |
+| `/catalog/vote` | anyone | which one of two looks better: the page that votes |
 | `POST /api/v1/catalog/events` | the /catalog page (same origin) | `{events: [{type, asset, place?, list?, position?}]}` → 204: what is seen, opened, downloaded, copied and shared (below, How assets are used) |
 | `GET /api/v1/me` | signed in (not app keys) | handle, name, role, drive use and quota (the pages' side bar) |
 | `GET /api/v1/connect?return=<app url>` | browser | "Sign in with threepipe" for apps (below) |
@@ -155,7 +169,7 @@ an `HTTPException` or, for a catalog 404 that may be cached, build the same body
 | `p` | permanent | owner | `p/<name>/…` |
 
 The first segment (`b`: `<repo>/<ref>`) belongs to whoever uploads there first; `d/<handle>` belongs to the user with
-that username (it can't be changed). Roles (`member`, `staff`, `admin`) are set by an admin on `users.role`.
+that username (it can't be changed, but for a random one, once: `src/handle.ts`). Roles (`member`, `staff`, `admin`) are set by an admin on `users.role`.
 
 ## The catalog's queries
 
@@ -166,6 +180,7 @@ of the production catalog (5,897 assets, 2026-12-07; the parts and source querie
 | Query | Index |
 |---|---|
 | a list by name, with `kind` / `source` / neither (and each next page) | (`kind`, `status`, `name`, `key`) / (`source`, `status`, `name`, `key`) / (`status`, `name`, `key`), in order: a page stops after `limit` rows |
+| a list by rank (`order=best`), with `kind` / `source` / neither | the same three with `rank` in place of `name`, in order |
 | a list by created, with `kind` | (`kind`, `status`, `created`, `key`), in order |
 | by created with `source`, or by size or triangles | the index of the filters, then the matching rows sorted |
 | `tag`, `not_tag` | the list's index, each row checked against the tag's assets from (`tag`, `asset`) of `threepipe_asset_tags` |
@@ -186,7 +201,7 @@ cache tag, purged after a write) and the anonymous read rate limit attach there.
 
 Counted for the catalog's ranking (`src/catalogStats.ts` the rules, `src/catalogEvents.ts` the Worker's part):
 
-1. The `/catalog` page reports what is seen (a card in view for a second), opened, opened live, downloaded, copied, shared and
+1. The `/catalog` page reports what is seen (a card in view for a second), opened, opened live, downloaded, copied, shared, liked and
    opened from a shared link (`?ref=share`), a few seconds later in one request, to the dataset `threepipe_asset_events`
    (Workers Analytics Engine). Each asset link writes to `threepipe_asset_hits`, with the host name of the site it is on.
 2. Every night (`triggers` in `wrangler.jsonc`, 02:23 UTC) the days that are not in D1 yet are added up into
@@ -195,14 +210,92 @@ Counted for the catalog's ranking (`src/catalogStats.ts` the rules, `src/catalog
    up by the next (15 days a night). Both tables are admin-only: the admin panel or the admin token.
 
 Not counted: staff, bots (by their User-Agent), browsers that send Global Privacy Control, links on `threepipe.org` and local
-addresses, and link hits from before a request's caller was recorded (nothing tells a bot's from a person's). No cookie is set and no IP is stored: a visitor is a hash of the day, the IP and the browser, keyed with
-`REPORTS_RATE_SECRET`, so nobody is followed from one day to the next. A count is of visitors in a day; adding up days counts
+addresses, and link hits from before a request's caller was recorded (nothing tells a bot's from a person's). No cookie is set and no IP is stored: a visitor is a hash of the day and the IP, keyed with
+`REPORTS_RATE_SECRET`, so nobody is followed from one day to the next. People behind one IP count as one, and a site counts once it used an asset on two days (15 at most). A count is of visitors in a day; adding up days counts
 someone who came on two of them twice.
 
 The nightly run reads Analytics Engine with the secret `ANALYTICS_TOKEN`, an account API token with one permission, Account
 Analytics: Read. Without it the events are still written and nothing is added up. Set within three months of the first
 event, nothing is lost. Locally there is no Analytics Engine: `npm test` runs a stand-in (`test/analyticsServer.mjs`) and
 starts the nightly run with `curl http://localhost:8787/cdn-cgi/handler/scheduled`.
+
+## Not in the public API yet
+
+`order=best`, `liked=1`, the votes, sets and likes routes, and the asset links that end with a file name
+(`/api/v1/assets/<source>/<name>/<name>.<format>`) answer everyone, for our own pages, and may still change. They are not in
+the [guide](../../website/guide/asset-catalog.md), the agents.md (`src/access.ts`) or the `order` error's list (`PUBLIC_ORDERS`),
+and the page hands out no such link. Once documented, they stay.
+
+## How the catalog is ranked
+
+`order=best` sorts by `threepipe_assets.rank`, against the other assets of a kind: 0 is an average one. A nightly run
+(`src/votes.ts` `scoreCatalog`, after the counts above; the model: `src/ranking.ts`) makes it of three scores:
+
+- **Looks**, from the votes on `/catalog/vote`: two sets, or two assets, which one is better. A Bradley-Terry model, so the
+  order of the votes doesn't matter. An asset's score is what the votes say of its source, tags, triangles and size, plus
+  its own part, which grows with the votes on it: one nobody voted on is placed by the ones like it.
+- **Liked**, from three months of likes: how often those who saw it liked it, against the average.
+- **Useful**, from three months of use: how often those who saw it took it, against the average, and on how many sites it is.
+  A game (a page with the tag `game`) also has how it is enjoyed: how long a player plays in a day, how few leave in the first minute,
+  and how many say they would play again.
+
+An asset is worth its looks plus half of each of the other two. `rank` is that, less a little for each better one of its set and
+of its source (`spread`): the assets of a set are worth about the same, and a list would show hundreds of one kit in a row. The
+order within a set stays, and what nobody voted on is mixed too, each set's newest first.
+
+**Sets.** A set is a kit (its `kit:` tag) or what a source has outside its kits, of six assets or more (`setsOf`). `/catalog/vote`
+starts with them: six pictures of each, and a vote is one between the average asset of each set, so it moves all of both. Then
+One by one orders the assets: half of its pairs are from one set. What comes up is a source first (many kits don't make it more), the more
+often the better its assets look. `threepipe_set_votes` has the votes, `threepipe_set_scores` the sets' scores (Set ranking on the page).
+
+The run is nightly, and every three hours when someone voted (`VOTES_CRON`); staff start it with Rank now on the page. The front
+page's rows and the page's lists open with the best (the API's default stays `name`).
+
+**Sources and licences** are rows (`threepipe_asset_sources`, `threepipe_asset_licenses`, `src/catalogSources.ts`), not code: a new source
+gets its name, home page and a note, and a licence with terms of its own (`LicenseRef-…`) its name, terms and what it allows. Staff
+write a source on its list in `/catalog` (Edit source), or both with a key:
+
+```bash
+curl -X POST -H "Authorization: Bearer $TP_CLOUD_KEY" -H 'content-type: application/json' https://cloud.threepipe.org/api/v1/catalog/sources \
+  -d '{"sources": [{"source": "poly-haven", "label": "Poly Haven", "url": "https://polyhaven.com"}]}'
+curl -X POST -H "Authorization: Bearer $TP_CLOUD_KEY" -H 'content-type: application/json' https://cloud.threepipe.org/api/v1/catalog/licenses \
+  -d '{"licenses": [{"license": "LicenseRef-NASA-Media", "label": "NASA media guidelines", "url": "https://www.nasa.gov/nasa-brand-center/images-and-media/", "commercial": 1, "attribution": 1, "note": "credit NASA; it endorses nothing"}]}'
+```
+
+A row is written whole (a field left out is empty). Without one, a source shows its slug and a licence its id. The terms of a licence go to
+every asset with exactly that licence, now and when one is written, whatever the write says.
+
+**The front page's large picks** (`GET /api/v1/catalog/featured`, `src/featured.ts`, `picksOf`): five models, others each day (UTC), no two of a
+source. They come from the 40 best looking by votes on the asset itself (about two staff votes or eleven anonymous ones, and
+above average): what a source and tags alone say puts a blank asset first as easily. While fewer have such votes, a list of good ones
+fills up (`START`); one the votes put below average drops out.
+
+**What it reads and writes** (D1 bills rows; measured with 40,000 assets). A pair reads about 40 rows, a vote 30 to 70 and writes 4. The assets
+to draw from are one scan of a kind (160,000 rows), kept an hour in the data centre's cache (`poolOf`). A run reads 300,000 rows. It
+writes only what changed, what the lists start with first: 2,000 ranks at most in the day, 10,000 at night, all with Rank now (4 rows
+each), as one vote on a set moves thousands of assets. It purges the lists sorted by rank (`RANK_TAG`), not the whole
+catalog: the front page's tags and totals read 780,000 rows. The /catalog page asks without the session, so a signed-in visitor's lists come
+from the edge cache too.
+
+A vote needs the signed ticket of a pair we gave, so nobody chooses what to vote on. A voter's second vote on a pair
+replaces the first. Staff count twice, signed-in users once, anonymous visitors a quarter; the limits of a day are
+`VOTES_DAILY` (`src/limits.ts`). `threepipe_asset_votes` keeps no IP: an anonymous voter is a keyed hash of the day and the IP.
+
+**Guess the favourite** (`/catalog/vote?mode=guess`) asks which one most people pick, and shows the crowd's share after it. A
+guess is a vote like any other.
+
+**Games.** The page times a game in its frame while the player is in it, and asks after it whether they would play again.
+A game can say more, from its frame:
+
+```js
+parent.postMessage({threepipe: 'game', type: 'start'}, '*') // and 'stop': the time between them counts, not the menus
+parent.postMessage({threepipe: 'game', type: 'choice', shown: ['kenney/car-a', 'kenney/car-b'], picked: 'kenney/car-b'}, '*')
+```
+
+A choice counts half a vote, and only for our own games. How long a game is played never counts for the assets in it.
+
+The run's log line (`catalog_scores`) has `accuracy` per kind: how often the model says the winner of votes kept out of it
+(one in ten), where 0.5 is a coin's. A rank that changed is written without touching the asset's `updated` date.
 
 ## Projects and reports
 
@@ -303,6 +396,24 @@ is developed can save to the user's drive. There is nothing to register: the app
    `tp_cloud_folder` is its id; the user may rename or move it) and below, or the whole drive (`*`). The grant is an
    `access_links` row; deleting it revokes the app, and a new approval finds the same folder again.
 
+`&provider=github` or `&provider=google` in step 1 is for an app with sign-in buttons of its own: it goes straight to the provider,
+without our sign-in page (`GET /api/v1/sign-in-options` says which are set up). `CloudAuth.signInPopup()` of
+`@threepipe/plugin-cloud` does it in a small window, so the app's page stays open.
+
+**Our own apps** (the var `OWN_APPS` in `wrangler.jsonc`: for each, the one page that takes its key, never one on the files host; any
+other page of its host is refused with a 400, and so is a request without `state`) are for people who came to use the
+app and need not know threepipe cloud. They skip the consent page and get their own folder only; the key lasts 30 days; an account
+without a handle gets a random one (`user-k3x9q2mf`) instead of the card. `&access=drive` and `&prompt=consent` ask as for any app.
+
+**One sign-in for all of them.** The session here (the cookie, 30 days) is the sign-in; an app follows it. When it opens, and when the
+person comes back to it, it asks in a hidden frame with `&prompt=none`, which never shows a page: it comes back with a key, or with
+`tp_cloud_error=login_required` (signed out here, or no handle yet) or `consent_required` (`CloudAuth.follow()`). Signing in from an app
+makes the session too, as GitHub and Google come back to this host. `POST /api/v1/sign-out`, from an own app's origin, ends it
+(`CloudAuth.signOutEverywhere()`), and the other apps sign out when they are next looked at. The frame works because all of our hosts are one
+site, so the browser sends the cookie; an app on another domain cannot use it.
+
+A session ends when the person signs out, not only its cookie: every request checks that teenybase still has it (`src/auth.ts`).
+
 Pages on the files host run sandboxed (no cookies or storage), so the app gets the key again on each load:
 
 ```js
@@ -381,5 +492,6 @@ else location.href = 'https://cloud.threepipe.org/api/v1/connect?return=' + enco
   `POST /api/v1/catalog/purge` (the admin token, or a signed-in staff member or admin) once at the end. Cloudflare allows 5 purges a minute
   (a burst of 25) per account for Workers Cache, so uploads and deletes don't purge: a changed file shows within a
   minute. Only a staff removal of an `a/` file or folder (kept a year) purges its tag. A failed purge is a `[cloud] cache purge failed` log line.
-- Requests with the session cookie that change something must come from the API's own origin (CSRF; `src/auth.ts`).
+- Requests with the session cookie that change something must come from the API's own origin (CSRF; `src/auth.ts`), but for the
+  sign-out, which our own apps may ask for.
   Access and app keys are checked against their link on our routes and can't use teenybase's; app keys only the drive.

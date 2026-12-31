@@ -1,19 +1,19 @@
 import type {Context, Hono} from 'hono'
 import {HTTPException} from 'hono/http-exception'
 import {CloudEnv, hex, hmacSha256, logError, requestSender} from './env'
-import {callerOf, CatalogEvent, DAILY_COUNTS, dayRows, EVENTS_MAX, parseEvents} from './catalogStats'
+import {callerOf, CatalogEvent, DAILY_COUNTS, dayRows, EVENTS_MAX, optedOut, parseEvents} from './catalogStats'
 import {isStaffUser} from './rateLimit'
 
 /**
  * How the catalog's assets are used (for its ranking; the rules: src/catalogStats.ts):
  *
- *   POST /api/v1/catalog/events {events: [{type, asset, place?, list?, position?}]} → 204. The /catalog page's own reports
+ *   POST /api/v1/catalog/events {events: [{type, asset, place?, list?, position?, seconds?}]} → 204. The /catalog page's own reports
  *        (this origin only), each a data point of ASSET_EVENTS (Workers Analytics Engine, kept three months)
  *   rollCatalogStats, every night (wrangler.jsonc `triggers`): the days since the last one, from ASSET_EVENTS and ASSET_HITS
  *        (the asset links, src/catalog.ts), into threepipe_asset_daily and threepipe_asset_domains (D1, kept)
  *
- * No cookie and no IP is stored: a visitor is a keyed hash of the day, the IP and the browser, so it tells two people apart
- * within a day and is another one the next. A browser that sends Global Privacy Control is not counted, nor is a bot.
+ * No cookie and no IP is stored: a visitor is a keyed hash of the day and the IP, and is another one the next day.
+ * Not of the browser: a script that changes its name would be a new visitor each time. Two people behind one IP count as one. A browser that sends Global Privacy Control is not counted, nor is a bot.
  */
 const EVENTS_BODY_MAX = 32 * 1024
 
@@ -21,7 +21,7 @@ const EVENTS_BODY_MAX = 32 * 1024
 async function visitorOf(c: Context<CloudEnv>): Promise<string> {
     if (!c.env.REPORTS_RATE_SECRET) throw new Error('REPORTS_RATE_SECRET is not set')
     const day = new Date().toISOString().slice(0, 10)
-    return hex(await hmacSha256(c.env.REPORTS_RATE_SECRET, ['catalog-visitor', day, requestSender(c.req.raw), c.req.header('user-agent') ?? ''].join('\n'))).slice(0, 16)
+    return hex(await hmacSha256(c.env.REPORTS_RATE_SECRET, ['catalog-visitor', day, requestSender(c.req.raw)].join('\n'))).slice(0, 16)
 }
 
 export function catalogEventRoutes(app: Hono<CloudEnv>) {
@@ -32,13 +32,13 @@ export function catalogEventRoutes(app: Hono<CloudEnv>) {
         // sendBeacon sends the JSON as text/plain
         try { events = text.length > EVENTS_BODY_MAX ? undefined : parseEvents(JSON.parse(text)) } catch { /* below */ }
         if (!events) throw new HTTPException(400, {message: `{events: [{type, asset}]}, at most ${EVENTS_MAX}`})
-        if (events.length && c.req.header('sec-gpc') !== '1' && callerOf(c.req.header('user-agent')) === 'browser') {
+        if (events.length && !optedOut(c.req.raw.headers) && callerOf(c.req.header('user-agent')) === 'browser') {
             // the session's user, read by the rate limit before every route (src/rateLimit.ts limitApi)
             const auth = c.get('$db').auth, uid = auth?.uid && auth.cid === 'users' ? auth.uid : undefined
             const who = !uid ? '' : await isStaffUser(c, uid) ? 'staff' : 'user'
             const visitor = await visitorOf(c), country = String((c.req.raw as any).cf?.country ?? '')
             for (const e of events) c.env.ASSET_EVENTS?.writeDataPoint({indexes: [e.asset.slice(0, 96)],
-                blobs: [e.asset, e.type, visitor, who, e.place, e.list, country], doubles: [1, e.position]})
+                blobs: [e.asset, e.type, visitor, who, e.place, e.list, country], doubles: [1, e.position, e.seconds]})
         }
         return c.body(null, 204, {'cache-control': 'no-store'})
     })
@@ -85,8 +85,8 @@ export async function rollCatalogStats(env: CloudflareBindings, now = Date.now()
     for (const day of [...days].sort()) {
         if (written.length === DAYS_PER_RUN) break
         const when = between(day, dayOf(Date.parse(day) + DAY_MS))
-        const events = await query<{asset: string, type: string, n: string}>(env,
-            `SELECT blob1 AS asset, blob2 AS type, count(DISTINCT blob3) AS n FROM threepipe_asset_events WHERE ${when} AND ${counted.threepipe_asset_events} GROUP BY asset, type ORDER BY asset, type`)
+        const events = await query<{asset: string, type: string, n: string, seconds: string}>(env,
+            `SELECT blob1 AS asset, blob2 AS type, count(DISTINCT blob3) AS n, sum(_sample_interval * double3) AS seconds FROM threepipe_asset_events WHERE ${when} AND ${counted.threepipe_asset_events} GROUP BY asset, type ORDER BY asset, type`)
         const links = await query<{asset: string, site: string, caller: string, n: string}>(env,
             `SELECT blob1 AS asset, blob9 AS site, blob10 AS caller, sum(_sample_interval) AS n FROM threepipe_asset_hits WHERE ${when} AND ${counted.threepipe_asset_hits} GROUP BY asset, site, caller ORDER BY asset, site, caller`)
         const {daily, domains} = dayRows(events, links)
@@ -96,7 +96,8 @@ export async function rollCatalogStats(env: CloudflareBindings, now = Date.now()
                 ON CONFLICT (asset, domain) DO UPDATE SET hits = hits + excluded.hits, last_day = excluded.last_day WHERE excluded.last_day > last_day`).bind(JSON.stringify(rows), day))
         const setDaily = chunks(daily).map(rows => db.prepare(`INSERT INTO threepipe_asset_daily (id, asset, day, ${DAILY_COUNTS.join(', ')})
                 SELECT lower(hex(randomblob(12))), a.key, ?2, ${DAILY_COUNTS.map(k => `j.value ->> '${k}'`).join(', ')} FROM json_each(?1) j JOIN threepipe_assets a ON a.key = j.value ->> 'asset' WHERE true
-                ON CONFLICT (asset, day) DO UPDATE SET ${DAILY_COUNTS.map(k => `${k} = excluded.${k}`).join(', ')}`).bind(JSON.stringify(rows), day))
+                ON CONFLICT (asset, day) DO UPDATE SET ${DAILY_COUNTS.map(k => `${k} = excluded.${k}`).join(', ')}
+                WHERE ${DAILY_COUNTS.map(k => `${k} != excluded.${k}`).join(' OR ')}`).bind(JSON.stringify(rows), day))
         // the domains first: a day counts as written by its rows in threepipe_asset_daily
         for (const s of addDomains) await s.run()
         let rows = 0

@@ -1,8 +1,7 @@
 {
     "name": "@threepipe/plugin-materialx",
     "description": "MaterialX (.mtlx) materials for ThreePipe: texture materials as PhysicalMaterial, procedural node graphs as generated GLSL",
-    "version": "0.1.0",
-    "private": true,
+    "version": "0.1.1",
     "dependencies": {
         "threepipe": "file:./../../src/"
     },
@@ -29,6 +28,7 @@
         "src",
         "README.md",
         "CHANGELOG.md",
+        "LICENSE",
         "NOTICE",
         "docs",
         "tsconfig.json"

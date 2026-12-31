@@ -4,8 +4,8 @@ prev:
     link: './loading-files'
 
 next:
-    text: 'Materials Guide'
-    link: './materials'
+    text: 'Shape Grammars'
+    link: './grammars'
 ---
 
 # Sample Asset Catalog
@@ -41,6 +41,7 @@ An asset is a **kind**, a **source**, **tags**, **files**, and a **licence** wit
   | `animation` | the clip, played on the model its `preview_on` link names | glb, gltf (a skeleton and its clip) |
   | `image` | the picture, large and zoomable; a sequence (render frames) plays and scrubs | png, jpg, webp, avif, gif, svg |
   | `file` | what a browser shows of it (text, markdown and code as text, a PDF, video and audio), its Download button and its stable link | any (its extension) |
+  | `preset` | settings an app applies to what is open in it, with a button to open it there (`metadata.preset`: `{app, type}`): a lighting rig of [Photo Studio](https://studio.threepipe.org), `photo-studio` and `lighting` | json |
   | `link` | something you read, watch or download elsewhere (a book, a paper, a tutorial, a course, an article, a video, a talk, a repo, docs, a tool, a dataset, an asset pack): its cover, what it is (`metadata.resource`: `{type, year?, publisher?, isbn?, doi?, cost?: 'free' \| 'paid', language?}`, `type` one of those) and a link to it | any (a URL) |
 
 - **Source:** who made it, or the collection its maker publishes it in under its licence: `threepipe` (our own),
@@ -64,7 +65,8 @@ The API is at `https://cloud.threepipe.org/api/v1/catalog/`:
 | `GET …/assets/<source>/<name>/files` | `{files}`: only its files |
 | `GET …/parts?kind=texture&role=…` | `{items, next}`: what is inside the assets' files, across assets (below) |
 | `GET …/tags?prefix=…&kind=…&source=…&status=…&order=…&limit=…` | `{items: [{tag, n}], facets}`: the tags in use with how many assets have each, and the facets' vocabulary (below) |
-| `GET …/summary` | `{total, kinds, sources, statuses, source_info}`: how many assets of each kind and source, and the sources' labels |
+| `GET …/summary` | `{total, kinds, sources, statuses, source_info}`: how many assets of each kind and source, and the sources' names, home pages and notes |
+| `GET …/sources`, `GET …/licenses` | `{items}`: the sources' names, and the licences with terms of their own (`LicenseRef-…`): name, terms, `commercial`, `attribution`. An asset has its own as `license_info` |
 
 Every error of the API (`/api/v1/catalog/…` and the asset links) has one shape, `{code, message, data}`: the HTTP status,
 what went wrong, and what helps (a missing file's answer lists the files there are in `data.files`).
@@ -87,7 +89,7 @@ curl -s 'https://cloud.threepipe.org/api/v1/catalog/assets?kind=model&order=-tri
 
 | Parameter | |
 |---|---|
-| `kind` | `model`, `material`, `environment`, `texture`, `page`, `animation`, `link`, `image` or `file` |
+| `kind` | `model`, `material`, `environment`, `texture`, `page`, `animation`, `link`, `image`, `file` or `preset` |
 | `source` | who made it: `threepipe`, `poly-haven`, `ambientcg`, `khronos`, ... |
 | `tag` | assets with this tag; repeat it for assets with all of them: `tag=style:cycladic&tag=size:large` |
 | `not_tag` | assets without this tag (repeat it: none of them) |
@@ -112,7 +114,7 @@ curl -s 'https://cloud.threepipe.org/api/v1/catalog/assets?kind=model&order=-tri
 | Assets that share a look (facets, below) | `tag=style:cycladic&tag=size:large` |
 | One source, newest first | `source=poly-haven&order=-created` |
 | By name | `q=helmet` |
-| Made with AI | `tag=ai-generated` (only AI authors), `tag=ai-assisted` (with people) |
+| Made with AI | `tag=ai-generated` (only AI authors, or its source says so), `tag=ai-assisted` (with people) |
 | A few assets you know | `key=khronos/DamagedHelmet&key=poly-haven/courtyard` |
 
 Every page of a source or a list, one after the other:
@@ -200,32 +202,24 @@ Load a file with `fileExtension: file.load_as ?? file.format`. A zip (`format: '
 
 #### Stable links
 
-`https://cloud.threepipe.org/api/v1/assets/<source>/<name>/<name>.<format>` redirects (302) to the asset's file, wherever it
-is (threepipe's buckets or the source); without the last part, to its default file. Use it when you want a link that keeps working if the file moves, for example when
+`https://cloud.threepipe.org/api/v1/assets/<source>/<name>` redirects (302) to the asset's default file, wherever it is
+(threepipe's buckets or the source). Use it when you want a link that keeps working if the file moves, for example when
 threepipe starts hosting a file it links to today. `format`, `variant`, `res`, `lod` and `version` pick another file
 (any of them left out: the plain file, the default's resolution, lod 0, the latest version); a 404 lists the files
 there are in `data.files`:
 
 ```ts
-await viewer.load('https://cloud.threepipe.org/api/v1/assets/khronos/DamagedHelmet/DamagedHelmet.glb')
-await viewer.setEnvironmentMap('https://cloud.threepipe.org/api/v1/assets/poly-haven/venice_sunset/venice_sunset.exr?res=2k')
-await viewer.load('https://cloud.threepipe.org/api/v1/assets/threepipe/alligator/alligator.glb?lod=1')
-await viewer.load('https://cloud.threepipe.org/api/v1/assets/khronos/DamagedHelmet', {fileExtension: 'glb'}) // the default file, no extension
+await viewer.setEnvironmentMap('https://cloud.threepipe.org/api/v1/assets/poly-haven/venice_sunset?format=exr&res=2k', {fileExtension: 'exr'})
+await viewer.load('https://cloud.threepipe.org/api/v1/assets/threepipe/alligator?lod=1', {fileExtension: 'glb'})
+await viewer.load('https://cloud.threepipe.org/api/v1/assets/khronos/DamagedHelmet', {fileExtension: 'glb'}) // the default file, a GLB
 ```
 
-The last part is the asset's name and a format it has a file in, not the file's own name (which may change when the file
-moves), so a loader finds the extension. Pass `fileExtension` when the file has a `load_as`, or for the link without the
-last part.
-
-A loader reads the files next to a model (the textures of Kenney's GLBs, a glTF's `.bin`) relative to the link, and
-`…/<source>/<name>/Textures/colormap.png` redirects to them in the folder of the default file. That needs the last part of
-the link: from `…/assets/<source>/<name>` alone they are not found, and the model has no textures. Load from the file's own
-`url`: a file in another folder than the default one that has files next to it (Khronos' glTF versions of a GLB), and Poly
-Haven's material glTFs (`load_as: phmatgltf`), whose loader knows them by their URL.
-
-It works anonymously and with an access key. Each request through a link is counted, misses too, with the host name of the
-site it comes from, never the page (which assets are used, and on how many sites: for the catalog's ranking, and to choose
-the files threepipe will host), so prefer the file's own `url` in a loop that loads it often.
+The link has no file extension, so pass `fileExtension` (the file's `load_as`, or its `format`). It suits a file that
+holds everything (most GLBs, an HDR or EXR, a zip): a glTF or a GLB (Kenney's) whose `.bin` and textures are files next to it (Khronos' glTF
+versions, Poly Haven's material glTFs) loads them relative to the URL it was given, the link's, so load those from
+the file's own `url`. It works anonymously
+and with an access key. Each request through a link is counted, misses too (which assets and files are used: the
+most used are the ones threepipe will host), so prefer the file's own `url` in a loop that loads it often.
 
 ### Authors
 
@@ -239,7 +233,7 @@ the files threepipe will host), so prefer the file's own `url` in a loop that lo
 
 - `role`: `author`, `co-author`, `original` (the asset is a port or a derivative of their work) or `tool` (what
   generated it).
-- `kind`: `person`, `organisation` or `ai`. A row with an AI author has the tag `ai-generated` (only AI authors) or
+- `kind`: `person`, `organisation` or `ai`. A row with an AI author has the tag `ai-generated` (only AI authors, or its source says so) or
   `ai-assisted` (with people).
 - `credit`: the source's own words for the contribution, when it has them (Poly Haven's `All`, `Photography`; the
   year of a copyright line).
@@ -396,7 +390,7 @@ Each item has the part's fields with its `asset` (the key), and the asset's `ass
 - **Files** (`kind=file`): anything else, to download: code, docs, data, zips, video, audio. Its `format` is the
   extension of its url; `metadata.view` says how a browser shows it, set by the catalog from the format: `text` (code,
   data and html as text, never run), `markdown`, `pdf`, `video`, `audio`, or `download` (a browser can't show it: a zip,
-  a `.blend`). Download it from its `url`, or by its stable link (above).
+  a `.blend`). Download it from its `url`, or by its stable link `https://cloud.threepipe.org/api/v1/assets/<source>/<name>`.
   The formats and views are listed in `scripts/sample-assets/kind-files.mjs`.
 - **Microsoft Rocketbox** (`source=microsoft-rocketbox`, MIT): 115 avatars and 25 animals (`kind=model`, tags `avatar`,
   `animal`) and 471 animations made on the avatars' two Biped rigs (tags `rig:rocketbox-female`, `rig:rocketbox-male`,
@@ -445,6 +439,9 @@ isn't known. A legal mark (`LicenseRef-LegalMark-…`, a trademark notice for a 
 - `LicenseRef-CC-BY`, `LicenseRef-CC-BY-SA`, `LicenseRef-CC-BY-ND`: a Creative Commons licence that its source gives
   without a version (several of Blender's demo files); `metadata.license_note` has the source's words. Use them as
   that licence: credit; share alike (SA); share only unchanged, a format conversion is fine (ND).
+- `LicenseRef-ShareTextures`: [ShareTextures' own licence](https://www.sharetextures.com/p/license), based on CC0 but with rules
+  added: use the textures in anything, commercial too, without credit; don't redistribute the files (on another site, in a
+  plugin, in a collection) without its written permission.
 - An expression with `AND` has parts under each licence; all of them apply.
 - An empty `license` is not known yet: don't use those in public work.
 
