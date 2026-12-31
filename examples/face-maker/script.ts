@@ -86,9 +86,9 @@ async function init() {
     const zero = Object.fromEntries(model.sliders.map(s => [s, 0])) as Full['shape']
     // what a recipe does not say
     const plain: FaceRecipe = {
-        seed: 0, feminine: 0.5, ancestry: [1, 1, 1, 1], variety: 1, neck: 0.6, age: 30, shape: {}, eyes: {color: 'brown', pupil: 1.7, open: 1, veins: 1, yellow: 0.15, white: 1, shine: 1, lashes: {amount: 1, length: 1, curl: 0.1}},
+        seed: 0, feminine: 0.5, ancestry: [1, 1, 1, 1], variety: 1, neck: 0.6, age: 30, shape: {}, eyes: {color: 'brown', pupil: 1.7, open: 1, veins: 1, yellow: 0.15, white: 1, shine: 1, lashes: {amount: 1, length: 1, curl: 0.5}},
         skin: {melanin: 0, blood: 0.2, unevenness: 0.5, freckles: 0, moles: 4, spots: 0, blemishes: 0, clear: 0.3, lips: 0.2, shaved: 0, oil: 0.5, wrinkles: 1, poreSize: 1, seed: 0, shine: 1, pores: 1.9, scatter: 1, picture: '', pictureAmount: 1, pictureRelief: 1},
-        hair: {amount: 1, length: 12, sides: 12, curls: 0.1, color: 'brown', grey: 0, comb: 'none', volume: 0.5, line: 0, temples: 0, crown: 0}, brows: {amount: 1, width: 1, length: 8}, beard: {amount: 0, length: 3, style: 'full', moustache: 1, chin: 1, sides: 1, curls: 0.1, width: 1, mask: ''}, fuzz: 1,
+        hair: {amount: 1, length: 12, sides: 12, curls: 0.1, color: 'brown', grey: 0, comb: 'none', volume: 0.5, line: 0, temples: 0, crown: 0, coils: 0}, brows: {amount: 1, width: 1, length: 8, mask: ''}, beard: {amount: 0, length: 3, style: 'full', moustache: 1, chin: 1, sides: 1, curls: 0.1, width: 1, mask: ''}, fuzz: 1, top: {style: 'crew', material: 'cotton', color: '#101014'},
         lines: Object.fromEntries(FACE_LINES.map(k => [k, 1])),
     }
     const plainObject = (v: any) => !!v && typeof v === 'object' && !Array.isArray(v)
@@ -238,8 +238,11 @@ async function init() {
                 ...FACE_LINES.map(k => slider(recipe.lines!, k, LINES[k], 0, 1.6, change)),
                 button('Other lines', async() => become({...recipe, lines: {...recipe.lines, seed: MathUtils.randInt(1, 1e6)}})),
             ]},
+            {type: 'folder', label: 'Top', children: [
+                choice(recipe.top, 'style', 'Neck', ['crew', 'funnel']), choice(recipe.top, 'material', 'Made of', ['cotton', 'leather']), {type: 'color', label: 'Colour of the top', property: [recipe.top, 'color'], onChange: later},
+            ]},
             {type: 'folder', label: 'Hair', children: [
-                slider(recipe.hair, 'amount', 'Amount', 0, 1, later), slider(recipe.hair, 'length', 'Length (mm)', 2, 320, later, 1), slider(recipe.hair, 'sides', 'Length at the sides', 2, 320, later, 1), slider(recipe.hair, 'curls', 'Curls', 0, 1, later), slider(recipe.hair, 'volume', 'Volume', 0, 1, later), slider(recipe.hair, 'line', 'Hairline', 0, 1, later), slider(recipe.hair, 'temples', 'Temples', 0, 1, later), slider(recipe.hair, 'crown', 'Bald spot', 0, 1, later),
+                slider(recipe.hair, 'amount', 'Amount', 0, 3, later), slider(recipe.hair, 'length', 'Length (mm)', 2, 320, later, 1), slider(recipe.hair, 'sides', 'Length at the sides', 2, 320, later, 1), slider(recipe.hair, 'curls', 'Curls', 0, 1, later), slider(recipe.hair, 'coils', 'Ringlets (mm wide)', 0, 14, later), slider(recipe.hair, 'volume', 'Volume', 0, 1, later), slider(recipe.hair, 'line', 'Hairline', 0, 1, later), slider(recipe.hair, 'temples', 'Temples', 0, 1, later), slider(recipe.hair, 'crown', 'Bald spot', 0, 1, later),
                 choice(recipe.hair, 'color', 'Hair colour', Object.keys(HAIR_COLORS)), slider(recipe.hair, 'grey', 'White hair', 0, 1, later), choice(recipe.hair, 'comb', 'Combed', ['none', 'back', 'forward', 'left', 'right', 'parted']),
                 slider(recipe.brows, 'amount', 'Brows', 0, 3, later), slider(recipe.brows, 'width', 'Brow width', 0.4, 2, later), slider(recipe.beard, 'amount', 'Beard', 0, 1, later), slider(recipe.beard, 'length', 'Beard length', 1, 30, later, 1), choice(recipe.beard, 'style', 'Beard style', ['full', 'goatee', 'curtain']),
                 slider(recipe.beard, 'moustache', 'Moustache', 0, 2, later), slider(recipe.beard, 'chin', 'Chin', 0, 2, later), slider(recipe.beard, 'sides', 'Sides', 0, 2, later), slider(recipe.beard, 'curls', 'Beard curls', 0, 1, later), slider(recipe.beard, 'width', 'Width of its hairs', 0.5, 2, later),

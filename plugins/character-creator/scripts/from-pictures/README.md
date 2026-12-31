@@ -9,9 +9,11 @@ python3 fitref.py nia.npz nia/          # a folder of pictures, all of one size:
 python3 check.py nia.npz nia/1.png 0      # the head over the first picture, and how many pixels its landmarks are off
 FACE_WORK=... python3 ../face-model/tomodes.py nia.npz  # the shape as `modes` of a recipe
 FACE_WORK=... python3 calm.py nia.npz 0 nia.surface      # what is left of an expression in the first picture, for `Face.surface`
+python3 lids.py nia.npz nia-0-mesh.npz nia/1.png          # the fitted lids over the eyes, close up
 python3 skinuv.py seen.png nia-0-mesh.npz:nia/1.png nia-2-mesh.npz:nia/3.png # what the pictures show of the skin, as a texture
-TIMES=1.45,1.6,1.65 python3 delight.py skin.jpg # without the light, filled where nothing is seen: `skin.picture` of a recipe. TIMES: how much
-                                        # lighter, so that it looks like the picture in the light of the page; measure it on forehead, cheek and chin
+BROWS=brows.png LINE=1 TIMES=1.6,1.7,1.5 python3 delight.py skin.jpg # without the light, filled where nothing is seen: `skin.picture` of a recipe. TIMES: how much
+                                        # lighter, so that it looks like the picture in the light of the page; measure it on forehead, cheek and chin.
+                                        # BROWS: writes `brows.mask` of a recipe. LINE: paints a line of lashes and the wet corner of the eye
 ```
 
 A fit to one picture is right from its own side only: two pictures of the same person gave shapes 5.5 mm apart. Use several. Google's own weights let the numbers go to 12 sigma for five pictures, with creases, and hide the lips in the expression: `LIKELY` holds both back, for pictures of a calm face. 

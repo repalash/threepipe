@@ -49,11 +49,12 @@ The base has flaws that belong to one portrait, and all faces would get them. Th
 
 ## The mesh of GNM as the base
 
-The surface of a young face is GNM's own, smooth, moved by the numbers of the person. Nothing of the man is on others but his
-lids, as they fit the eyeball and close, and what 58 and 90 years change. So `Face` with the numbers of a fit is the head of that fit
-(0.05 mm, without the lids). Before, 1 to 2 mm of his folds, eye bags and lips were on everyone. `base.py` carries the rest over:
+The surface of a young face is GNM's own, smooth, moved by the numbers of the person. Nothing of the man is on others but
+what 58 and 90 years change. GNM has a larger eyeball with a flat front (14.9 mm): ours, of 11.6 mm, sits at the same place, and the lids are
+laid on it. So `Face` with the numbers of a fit is the head of that fit
+(0.05 mm). Before, 1 to 2 mm of his folds, eye bags and lips were on everyone. `base.py` carries the rest over:
 
-- His lids and all wrinkles of age stay as uneven as they are.
+- All wrinkles of age stay as uneven as they are.
 - Where lips and lids touch, the nearest point can be on the wrong one. `sides()` in `surface.py` tells them apart by the way along the skin.
 - Linings, the corners of the mouth, and places whose neighbours move apart follow the skin around them (a harmonic fill).
 - Expressions are GNM's own, with the lips kept together by the least bent change. Lids close until their edges meet, over the cornea, and the skin of a closed lid is the smoothest one between them and the brow: its fold unfolds.

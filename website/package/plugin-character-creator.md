@@ -62,7 +62,8 @@ What goes into a recipe. All of it is optional:
 | `beard` | Also `moustache`, `chin` and `sides` (length of each area, as a share of `length`, 0 for none), `curls`, `grey`, `width`, `mask` |
 | `lines` | Folds of age: `forehead`, `frown`, `crowsFeet`, `eyeBags`, `smileFolds`, `mouthCorners`, `neck`, `hollows`. 1 is usual for the age, 0 none, 1.5 strong. A `seed` for other lines. `null`: those of the head that the model was made from |
 | `fuzz` | The fine fair hair all over a face, 1 is normal. It is drawn only from near |
-| `brows` | `amount`, `width` (0.6 narrow, 1.5 bushy), `length` (mm), `color` |
+| `brows` | `amount`, `width` (0.6 narrow, 1.5 bushy), `length` (mm), `color`, `mask` (a picture of where they grow) |
+| `top` | `style` (`crew`: a round neck, `funnel`: a high collar), `material` (`cotton`, `leather`), `color` |
 
 - **Random people:** `randomFace(seed, {age: 40})` chooses skin, hair and eyes that go together, and keeps what you give it.
 - **How real is it:** `FaceModel.Unusual(face.modes)` is about 0.7 to 1.3 for most people. Sliders far out make it grow.

@@ -23,5 +23,7 @@ All notable changes to this plugin will be documented in this file.
 - `FaceRecipe.fuzz`: the fine fair hair of a face, and `skin.oil`: a nose, a forehead and a chin that shine. The eyes know where the lids are
 - `FaceSkin`: draws the skin of one person into the maps: melanin, redness, freckles, moles, age spots, blemishes, a shaved beard, between the skins of three ages
 - The fine hair of a face is dark on dark skin, also when the hair is dyed. It was blond
+- Lids are GNM's own, laid on our eyeball, so each person has theirs; eyes close with GNM's wink. Lashes grow by rules: curved, longer to the outside, in clumps
+- `FaceRecipe.top`: a high collar (`funnel`) and leather. `brows.mask`: a picture of where brows grow
 - `FaceRecipe.eyes`: `white` and `shine`, how bright the white is and the lights in it
 - `FaceRecipe.hair.coils`: ringlets, as wide as you want. `scripts/from-pictures`: the shape and the skin of a person from a few pictures

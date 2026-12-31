@@ -24,6 +24,7 @@ import {
 import {type CharacterExpression, type CharacterInfo, CharacterRig} from '@threepipe/plugin-character'
 import {type FaceIdentity, FaceModel, smoothNormals} from './FaceModel'
 import {growLashes} from './lashes'
+import {dressTop, funnelNeck, type TopSettings} from './top'
 import type {FaceFolds} from './folds'
 import {FaceSkin, type FaceSkinSettings, type FacePicture} from './FaceSkin'
 
@@ -126,6 +127,8 @@ export interface FaceRecipe extends FaceIdentity {
         /** URL of a picture of where it grows, in place of {@link style}: white is dense. Laid out like those of scripts/face-model/templates.py */
         mask?: string
     }
+    /** What they wear: a round neck of black cotton, or a high collar, in `cotton` or `leather` */
+    top?: TopSettings
 }
 
 interface Data {
@@ -273,7 +276,7 @@ interface FaceForm {modes: ArrayLike<number>, position: Float32Array, normal: Fl
 interface Ahead {pace: Pace, surface: Float32Array | null, parts: {[K in keyof Made]?: {key: string, value: Promise<Made[K]>}}, stopped?: boolean}
 /** The white of an eye, in the shadow of its lids */
 const SCLERA = '#c2aa9c'
-type Part = 'shape' | 'skin' | 'iris' | 'sclera' | 'eyes' | typeof STRANDS[number]
+type Part = 'top' | 'shape' | 'skin' | 'iris' | 'sclera' | 'eyes' | typeof STRANDS[number]
 
 /**
  * A person, from a {@link FaceModel} and a recipe. {@link object} goes into the scene. It needs {@link SkinPlugin},
@@ -297,6 +300,7 @@ export class Face {
      */
     surface: Float32Array | null = null
     private _tissues: Mesh2[]
+    private _worn = textOf([undefined, false])
     private _recipe: FaceRecipe = {}
     private _done: Partial<Record<Part, string>> = {}
     /** How far the lids are closed at rest */
@@ -608,6 +612,15 @@ export class Face {
             })
         }
         for (const {part, mesh} of hair) this._setHair(part, mesh)
+        const {top = {}} = r, worn = textOf([top.style, top.style === 'funnel' && r.seed])
+        // a collar goes around the neck of this person
+        if (!quick && (this._worn !== worn || form && top.style === 'funnel')) {
+            this._worn = worn
+            const before = this.shirt.geometry
+            this.shirt.geometry = shirtGeometry(top.style === 'funnel' ? funnelNeck(this._data.shirt, this.head.geometry.attributes.position.array, r.seed) : this._data.shirt) as any
+            before.dispose()
+        }
+        if (changed('top', textOf([top.material, top.color]))) dressTop(this.shirt.material as any, top)
     }
 
     /** The head of a person. `quick`: without what its expressions need */
