@@ -151,6 +151,18 @@ describe('the piece generators', () => {
         }
     })
 
+    test('a face and a solid as thick as it are two meshes, whichever comes first', () => {
+        const spec: GenPieceSpec = {gen: 'bevel', depth: 0.2, variants: 1}, scope = (z: number) => ({position: [0, 0, 0], rotation: [0, 0, 0, 1], size: [1, 1, z]}) as any
+        for (const order of [[0, 0.2], [0.2, 0]]) {
+            const cache = new Map(), of = new Map(order.map(z => [z, genPiecePlacement(spec, 'A', scope(z), cache).mesh]))
+            const [face, solid] = [bounds(of.get(0)!), bounds(of.get(0.2)!)]
+            expect(face.lo[2]).toBeCloseTo(0, 5)
+            expect(face.hi[2]).toBeCloseTo(0.2, 5)
+            expect(solid.lo[2]).toBeCloseTo(-0.1, 5)
+            expect(solid.hi[2]).toBeCloseTo(0.1, 5)
+        }
+    })
+
     test('the same seed gives the same mesh; another seed moves the jittered ones', () => {
         const size = [3.3, 2.7, 0.2]
         for (const gen of GENS) {

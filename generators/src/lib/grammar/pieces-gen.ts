@@ -191,7 +191,7 @@ export type GenPieceCache = Map<string, MeshData>
 const FLAT = 1e-6
 
 /**
- * The mesh of a terminal of a generated piece: the cached one of its (generator, parameters, rounded size, seed
+ * The mesh of a terminal of a generated piece: the cached one of its (generator, parameters, rounded size and which side is a face's, seed
  * bucket, and its face's outline when that is not a rectangle: the piece is clipped to it, pieces-mesh.ts
  * `pieceShape`), made when it is first asked for. `meshId` and the scope's position give the seed (the header).
  */
@@ -204,7 +204,7 @@ export function genPiecePlacement(spec: GenPieceSpec, meshId: string, scope: Sco
     const canonical = JSON.stringify(Object.keys(params).sort().map(k => [k, params[k]]))
     // a face's outline (a roof's triangle, trapezoid or hexagon) makes another mesh; a rectangle none
     const outline = profileOutline(profile)
-    const key = `${gen}:${canonical}|${box.map(v => v.toFixed(4)).join(',')}|${bucket}${outline ? '|' + JSON.stringify(outline) : ''}`
+    const key = `${gen}:${canonical}|${box.map((v, k) => v.toFixed(4) + (sides[k] === 0 ? 'f' : '')).join(',')}|${bucket}${outline ? '|' + JSON.stringify(outline) : ''}`
     let mesh = cache.get(key)
     if (!mesh) {
         mesh = generatePiece(spec, box, hash32(gen, canonical, bucket), profile)

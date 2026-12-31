@@ -356,6 +356,9 @@ async function build(tp: Threepipe, viewer: PieceImporter | undefined, grammar: 
     // a plain material (a colour), weathered, shared by the builds as the catalog ones are: one per threepipe and
     // spec, kept on the GPU (a new one per build made the renderer set up its programs again: ~50 ms a rebuild)
     const material = (id: string) => {
+        // (one that loaded: also after a build where it did not, and its colour stood in)
+        const loaded = catalogMaterials.get(id)
+        if (loaded) return loaded
         const spec = data.materials?.[id]
         const key = id + ' ' + JSON.stringify(spec ?? null)
         let byKey = plainMaterials.get(tp)
