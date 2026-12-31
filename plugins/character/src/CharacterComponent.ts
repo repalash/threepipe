@@ -104,7 +104,7 @@ export class CharacterComponent extends Object3DComponent {
     }
 
     destroy() {
-        this.rig?.rest()
+        this.rig?.reset()
         this.rig = undefined
         return super.destroy()
     }

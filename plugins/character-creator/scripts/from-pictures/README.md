@@ -11,8 +11,9 @@ FACE_WORK=... python3 ../face-model/tomodes.py nia.npz  # the shape as `modes` o
 FACE_WORK=... python3 calm.py nia.npz 0 nia.surface      # what is left of an expression in the first picture, for `Face.surface`
 python3 lids.py nia.npz nia-0-mesh.npz nia/1.png          # the fitted lids over the eyes, close up
 python3 skinuv.py seen.png nia-0-mesh.npz:nia/1.png nia-2-mesh.npz:nia/3.png # what the pictures show of the skin, as a texture
-BROWS=brows.png LINE=1 TIMES=1.6,1.7,1.5 python3 delight.py skin.jpg # without the light, filled where nothing is seen: `skin.picture` of a recipe. TIMES: how much
+KEEP=1 LINE=1 BROWS=brows.png TIMES=1.6,1.7,1.5 python3 delight.py skin.jpg # without the light, filled where nothing is seen: `skin.picture` of a recipe. TIMES: how much
                                         # lighter, so that it looks like the picture in the light of the page; measure it on forehead, cheek and chin.
+                                        # KEEP: the eyes and lips stay as they are in the picture. Only when the fit lies on it to a pixel or two (lids.py).
                                         # BROWS: writes `brows.mask` of a recipe. LINE: paints a line of lashes and the wet corner of the eye
 FACE_WORK=... python3 camera.py nia.npz 0            # the camera of the first picture in the space of our head: render from there
 python3 over.py nia/1.png render.png over.jpg        # both beside and over each other

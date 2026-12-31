@@ -67,6 +67,16 @@ describe('CharacterRig expressions', () => {
         expect(round(head.morphTargetInfluences!)).toEqual([0.6, 0.1, 0])
     })
 
+    it('shows an expression again after a reset, as when a component is removed and comes back', () => {
+        const {rig, head} = person()
+        rig.setExpression({smile: 0.6})
+        rig.reset()
+        expect(round(head.morphTargetInfluences!)).toEqual([0, 0.1, 0])
+        expect(rig.expression.smile).toBe(0)
+        expect(rig.setExpression({smile: 0.6})).toBe(true)
+        expect(round(head.morphTargetInfluences!)).toEqual([0.6, 0.1, 0])
+    })
+
     it('takes the character at rest when another description comes while it smiles', () => {
         const {root, head, info} = person(), old = C.CharacterRig.Of(root as any)
         old.setExpression({smile: 0.5})

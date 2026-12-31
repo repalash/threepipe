@@ -64,6 +64,7 @@ What goes into a recipe. All of it is optional:
 | `fuzz` | The fine fair hair all over a face, 1 is normal. It is drawn only from near |
 | `brows` | `amount`, `width` (0.6 narrow, 1.5 bushy), `length` (mm), `color`, `mask` (a picture of where they grow) |
 | `top` | `style` (`crew`: a round neck, `funnel`: a high collar), `material` (`cotton`, `leather`), `color` |
+| `jewelry` | `cuff` (an ear cuff: `left`, `right`, `both`), `metal` (`silver`, `gold`, `rose`, `black` or a colour) |
 
 - **Random people:** `randomFace(seed, {age: 40})` chooses skin, hair and eyes that go together, and keeps what you give it.
 - **How real is it:** `FaceModel.Unusual(face.modes)` is about 0.7 to 1.3 for most people. Sliders far out make it grow.

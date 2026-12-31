@@ -277,6 +277,16 @@ export class CharacterRig {
         this._eyes.forEach((eye, i) => this._apply(eye, q.setFromEuler(EULER.set(this._look[i][1], this._look[i][0], 0, 'YXZ') as any)))
     }
 
+    /** Puts the character at rest for good: no expression, and it looks and turns nowhere */
+    reset() {
+        this.rest()
+        this._strength = this._strength.map(() => 0)
+        this._look = this._look.map(() => [0, 0])
+        this._headLook = [0, 0]
+        this._turn.identity()
+        this._target = null
+    }
+
     /** Puts the character at rest, until the function that it returns is called. To save it: how it looks now is no part of its shape */
     rest(): () => void {
         const strength = this._strength, turned = [this._head, ...this._eyes].filter(t => !!t).map(t => ({...t, now: t.node.quaternion.clone()}))

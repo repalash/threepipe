@@ -23,6 +23,7 @@ import {
 } from '@threepipe/plugin-human'
 import {type CharacterExpression, type CharacterInfo, CharacterRig} from '@threepipe/plugin-character'
 import {type FaceIdentity, FaceModel, smoothNormals} from './FaceModel'
+import {type JewelrySettings, makeJewelry} from './jewelry'
 import {growLashes} from './lashes'
 import {dressTop, funnelNeck, type TopSettings} from './top'
 import type {FaceFolds} from './folds'
@@ -129,6 +130,7 @@ export interface FaceRecipe extends FaceIdentity {
     }
     /** What they wear: a round neck of black cotton, or a high collar, in `cotton` or `leather` */
     top?: TopSettings
+    jewelry?: JewelrySettings
 }
 
 interface Data {
@@ -276,7 +278,7 @@ interface FaceForm {modes: ArrayLike<number>, position: Float32Array, normal: Fl
 interface Ahead {pace: Pace, surface: Float32Array | null, parts: {[K in keyof Made]?: {key: string, value: Promise<Made[K]>}}, stopped?: boolean}
 /** The white of an eye, in the shadow of its lids */
 const SCLERA = '#c2aa9c'
-type Part = 'top' | 'shape' | 'skin' | 'iris' | 'sclera' | 'eyes' | typeof STRANDS[number]
+type Part = 'top' | 'jewelry' | 'shape' | 'skin' | 'iris' | 'sclera' | 'eyes' | typeof STRANDS[number]
 
 /**
  * A person, from a {@link FaceModel} and a recipe. {@link object} goes into the scene. It needs {@link SkinPlugin},
@@ -301,6 +303,7 @@ export class Face {
     surface: Float32Array | null = null
     private _tissues: Mesh2[]
     private _worn = textOf([undefined, false])
+    private _jewelry: Mesh2[] = []
     private _recipe: FaceRecipe = {}
     private _done: Partial<Record<Part, string>> = {}
     /** How far the lids are closed at rest */
@@ -631,7 +634,39 @@ export class Face {
             this.shirt.geometry = shirtGeometry(top.style === 'funnel' ? funnelNeck(this._data.shirt, this.head.geometry.attributes.position.array, r.seed) : this._data.shirt) as any
             before.dispose()
         }
+        if (!quick && (changed('jewelry', textOf(r.jewelry)) || form && this._jewelry.length)) {
+            this._dropJewelry()
+            const {earL, earR} = this.model.info.places
+            this._jewelry = makeJewelry(r.jewelry ?? {}, this.head.geometry.attributes.position.array, {left: this._moved(earL), right: this._moved(earR)})
+            for (const m of this._jewelry) {
+                m.position.copy(this.neck.position).negate()
+                this.neck.add(m as any)
+            }
+        }
         if (changed('top', textOf([top.material, top.color]))) dressTop(this.shirt.material as any, top)
+    }
+
+    private _dropJewelry() {
+        for (const m of this._jewelry) {
+            m.removeFromParent()
+            m.geometry.dispose()
+            ;(m.material as any).dispose()
+        }
+        this._jewelry = []
+    }
+
+    /** Where a place of the model is on this person: it goes with the nearest point of the skin */
+    private _moved(at: number[]): number[] {
+        const {rest} = this.model, now = this.head.geometry.attributes.position.array
+        let near = Infinity, i = 0
+        for (let k = 0; k < rest.length; k += 3) {
+            const d = (rest[k] - at[0]) ** 2 + (rest[k + 1] - at[1]) ** 2 + (rest[k + 2] - at[2]) ** 2
+            if (d < near) {
+                near = d
+                i = k
+            }
+        }
+        return [0, 1, 2].map(k => at[k] + now[i + k] - rest[i + k])
     }
 
     /** The head of a person. `quick`: without what its expressions need */
@@ -934,6 +969,7 @@ export class Face {
         this.skin.dispose(disposeTarget)
         this.head.geometry.dispose()
         this.shirt.geometry.dispose()
+        this._dropJewelry()
         this._rest.dispose()
         for (const image of this._pictures.values()) image.then(i => i?.close()).catch(() => { /* it was not loaded */ })
         for (const e of [...this.eyes, ...this._tissues, ...this.mouth ? [this.mouth] : []]) {

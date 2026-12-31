@@ -1,4 +1,5 @@
 import {
+    attributeState,
     Box3,
     type IMaterial,
     type IObject3D,
@@ -186,7 +187,7 @@ export class SkinPlugin extends PipelinePassPlugin<SkinLightPass, 'skinLight'> {
 
     // region maps
 
-    private _layouts = new WeakMap<object, {key: string, layout: UvLayout | null}>()
+    private _layouts = new WeakMap<object, {key: unknown[], layout: UvLayout | null}>()
     private _warned = new WeakMap<object, string>()
 
     /** The skin meshes that are drawn in this frame */
@@ -219,9 +220,8 @@ export class SkinPlugin extends PipelinePassPlugin<SkinLightPass, 'skinLight'> {
     private _layout(mesh: Mesh, name: string): UvLayout | null {
         const uv = mesh.geometry.attributes[name] as any
         if (!uv) return null
-        const key = `${uv.version ?? uv.data?.version},${mesh.geometry.index?.version}`
-        const cached = this._layouts.get(uv)
-        if (cached?.key === key) return cached.layout
+        const key = [uv, mesh.geometry.index].flatMap(attributeState), cached = this._layouts.get(uv)
+        if (cached?.key.every((v, i) => v === key[i])) return cached.layout
         const layout = analyzeUvs(mesh.geometry, name)
         this._layouts.set(uv, {key, layout})
         return layout
@@ -304,7 +304,8 @@ export class SkinPlugin extends PipelinePassPlugin<SkinLightPass, 'skinLight'> {
             if (!this._isActive(material)) return
             const skin = material.userData._skin!, u = this._uniforms
             const map = this._pass?.maps.get(object as any)
-            const active = !!map?.ready && (skin.scatter ?? 1) > 0
+            // a map that is not asked for now is of another layout, or of a mesh that is left out
+            const active = !!map?.ready && !map.unseen && (skin.scatter ?? 1) > 0
             u.skinActive.value = active ? 1 : 0
             u.skinLightMap.value = active ? map.blurred.texture : null
             u.skinBounce.value = map?.lightMaterial.bounce.value ?? null

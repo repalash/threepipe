@@ -1,5 +1,5 @@
 import {beforeAll, expect, it} from 'vitest'
-import {Bone, BufferAttribute, PlaneGeometry, Skeleton, SkinnedMesh, Vector3} from 'three'
+import {Bone, BufferAttribute, Mesh, PlaneGeometry, Skeleton, SkinnedMesh, Vector3} from 'three'
 
 let tp: typeof import('threepipe')
 beforeAll(async() => { tp = await import('threepipe') })
@@ -24,4 +24,16 @@ it('posedSphere holds the vertices after they get another bone', () => {
     expect(holds()).toBe(true)
     g.setAttribute('skinIndex', new BufferAttribute(new Uint16Array(4 * n), 4))
     expect(holds()).toBe(true)
+})
+
+it('posedSphere holds the vertices after a morph target gets larger', () => {
+    const g = new PlaneGeometry(1, 1), n = g.attributes.position.count, mesh = new Mesh(g), move = new BufferAttribute(new Float32Array(3 * n), 3)
+    g.morphTargetsRelative = true
+    g.morphAttributes.position = [move]
+    mesh.updateMorphTargets()
+    mesh.morphTargetInfluences![0] = 1
+    const small = tp.posedSphere(mesh as any).radius
+    ;(move.array as Float32Array).fill(5)
+    move.needsUpdate = true
+    expect(tp.posedSphere(mesh as any).radius).toBeGreaterThan(small + 8)
 })

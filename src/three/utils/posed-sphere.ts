@@ -17,7 +17,7 @@ function restOf(g: BufferGeometry): Rest {
     // a mesh that changes all the time can say when its bounds do
     const state = attributeState(position)
     if (g.userData.boundsVersion !== undefined) state[2] = g.userData.boundsVersion
-    state.push(...attributeState(skinIndex), ...attributeState(skinWeight))
+    state.push(...[skinIndex, skinWeight, ...g.morphAttributes.position ?? []].flatMap(a => attributeState(a as any)), g.morphTargetsRelative)
     if (rest && rest.state.every((x, i) => x === state[i])) return rest
     const boxes: (Box3 | undefined)[] = []
     for (let i = 0; i < position.count; i++) {
