@@ -394,7 +394,8 @@ export class Logo3D {
         await new Promise(resolve => setTimeout(resolve))
         if (this._disposed) return
         this._update(0.5, 0, 0)
-        await this._renderer.compileAsync(this._scene, this._camera)
+        await (this._compiling = this._renderer.compileAsync(this._scene, this._camera))
+        this._compiling = undefined
         if (this._disposed) return
         // it is small: twice the pixels on every screen, for smooth edges
         this._renderer.setPixelRatio(2)
@@ -429,6 +430,7 @@ export class Logo3D {
         this._renderer.render(this._scene, this._camera)
     }
 
+    private _compiling?: Promise<unknown>
     private _disposed = false
     get disposed() {
         return this._disposed
@@ -439,7 +441,12 @@ export class Logo3D {
         cancelAnimationFrame(this._frame)
         this.canvas.remove()
         // everything on the gpu is only used here, so it goes with the context
-        this._renderer.dispose()
-        this._renderer.forceContextLoss()
+        const free = () => {
+            this._renderer.dispose()
+            this._renderer.forceContextLoss()
+        }
+        // (three.js looks at the shaders that it compiles until they are ready: it fails when they are gone)
+        if (this._compiling) this._compiling.then(free, free)
+        else free()
     }
 }
