@@ -2977,3 +2977,88 @@ test('tweakpane-editor', async({page}, testInfo) => {
     // Sanity: the data URL of the preview is what wrapping produces; it must NOT be the bg src.
     expect(result.srcStartsWithDataPng).toBe(false)
 })
+
+test('shape-grammar', {tag: '@slow'}, async({page}) => {
+    test.setTimeout(120_000)
+    await expect(page).toHaveTitle('Shape Grammar: a few rules, endless things')
+    const say = page.locator('#say'), count = page.locator('#count')
+    await expect(say).toHaveText('Nobody modelled this ruin. 12 small steps made it.')
+
+    // the story: each step goes on to the next, and leaves its blocks
+    await page.locator('#next').click()
+    await expect(say).toHaveText('Start with an empty plot.')
+    await page.locator('#timeline [data-step="4"]').click()
+    await expect(say).toHaveText('Stand a column on every spot: a foot, a shaft, a cap.')
+    await expect(count).toHaveText(/^\d+ blocks$/)
+
+    // its grips are there all the time, by the keys too; undo takes a change back
+    const width = page.locator('.grip[aria-label^="Width"]')
+    await expect(width).toHaveAttribute('aria-label', 'Width  15 m')
+    await width.focus()
+    await page.keyboard.press('ArrowRight')
+    await expect(width).toHaveAttribute('aria-label', 'Width  15.5 m')
+    await page.locator('#undo').click()
+    await expect(width).toHaveAttribute('aria-label', 'Width  15 m')
+
+    // a piece one clicks tells its rules, up to the first
+    await page.locator('#timeline button').last().click()
+    const at = await page.evaluate(() => {
+        const {made, viewer} = (window as any).__grammar, beam = made.pieces.filter((o: any) => o.leaf.mesh === 'Stone').sort((a: any, b: any) => b.home.p.y - a.home.p.y)[0], p = beam.home.p.clone().project(viewer.scene.mainCamera), box = viewer.canvas.getBoundingClientRect()
+        return [box.left + (p.x + 1) / 2 * box.width, box.top + (1 - p.y) / 2 * box.height]
+    })
+    await page.mouse.click(at[0], at[1])
+    await expect(page.locator('#piece-way button').first()).toHaveText('Lot')
+    await expect(page.locator('#piece-says')).not.toBeEmpty()
+    await page.keyboard.press('Escape')
+    await expect(page.locator('#piece')).toBeHidden()
+
+    // whoever does not wait for a thing to load, and starts its story, still gets the real thing
+    await page.locator('[data-name=rocket]').click()
+    await expect(say).toHaveText('Nobody modelled this rocket. 12 small steps made it.')
+    await page.locator('#next').click()
+    await expect(say).toHaveText('Start with an empty plot.')
+    await page.waitForFunction(() => (window as any).__grammar.made.object && document.getElementById('busy')!.hidden, null, {timeout: 60_000})
+
+    // changed, left, and come back to: it is as it was at first, and the page and the thing agree
+    const agree = async() => page.waitForFunction(() => { const {made, now, ready} = (window as any).__grammar; return ready && made.object.parent && made.object.userData.generator.params.width === now.params.width }, null, {timeout: 60_000})
+    await page.locator('[data-name=ruins]').click()
+    await expect(say).toHaveText('Nobody modelled this ruin. 12 small steps made it.')
+    await agree()
+    await width.focus()
+    await page.keyboard.press('ArrowRight')
+    await page.waitForFunction(() => (window as any).__grammar.now.params.width === 15.5)
+    await agree()
+    await page.locator('[data-name=rocket]').click()
+    await expect(say).toHaveText('Nobody modelled this rocket. 12 small steps made it.')
+    await page.locator('[data-name=ruins]').click()
+    await expect(width).toHaveAttribute('aria-label', 'Width  15 m')
+    await agree()
+
+    // a grip whose release never came (a menu took it) lets go at the next move without a button
+    await page.waitForFunction(() => (window as any).__grammar.ready)
+    const [on, off] = await width.evaluate(async grip => {
+        const {x, y} = grip.getBoundingClientRect(), layer = grip.parentElement!
+        const send = (type: string, dx: number, buttons: number) => grip.dispatchEvent(new PointerEvent(type, {bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', isPrimary: true, clientX: x + dx, clientY: y, button: type === 'pointerdown' ? 0 : -1, buttons}))
+        grip.setPointerCapture = () => undefined
+        send('pointerdown', 0, 1)
+        send('pointermove', 2, 1)
+        const pulled = layer.classList.contains('pulling'), was = JSON.stringify((window as any).__grammar.now.params)
+        send('pointermove', 300, 0)
+        return [pulled, !layer.classList.contains('pulling') && was === JSON.stringify((window as any).__grammar.now.params)]
+    })
+    expect([on, off]).toEqual([true, true])
+
+    // the launch asked for while the rocket is still being made: its blocks stand until it is there, then it flies
+    await page.evaluate(() => {
+        const {viewer} = (window as any).__grammar, load = viewer.import.bind(viewer)
+        viewer.import = async(url: string, o: object) => { await new Promise(done => setTimeout(done, 1500)); viewer.import = load; return load(url, o) }
+    })
+    await page.locator('[data-name=rocket]').click()
+    await expect(say).toHaveText('Nobody modelled this rocket. 12 small steps made it.')
+    await page.evaluate(() => document.querySelectorAll<HTMLElement>('#timeline button')[10].click())
+    await page.waitForFunction(() => (window as any).__grammar.now.step === 10)
+    await page.locator('#next').click()
+    await expect(say).toHaveText('And up it goes.')
+    expect(await page.evaluate(() => { const {made, now} = (window as any).__grammar; return [!!made.object, now.end > 0] })).toEqual([false, true])
+    await page.waitForFunction(() => { const {made, now} = (window as any).__grammar; return made.object && now.end > 4 && now.t > 1 }, null, {timeout: 60_000})
+})

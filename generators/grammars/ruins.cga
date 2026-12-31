@@ -1,0 +1,159 @@
+// @label Ruins
+// @tags ruin, building, ancient
+// @doc Ruins from one small kit of cut stones, in five plans: a hall of broken walls, an arcade by a round pool, a stepped shrine with a gate, a temple of columns and a ring of seats; with rubble, jars and trees
+// @credit threepipe (MIT); materials: Poly Haven (CC0); trees: treegen (MIT, SamG-Coder)
+// @lot 15 x 13
+// @seed 4
+// @param width 12..26 step 0.5 "Width"
+// @param depth 11..24 step 0.5 "Depth"
+// @param Plan 1..5 step 1 "Kind of ruin"
+// @param Decay 0..1 step 0.05 "Decay"
+// @param WallH 1.5..6 step 0.1 "Wall height"
+// @param Trees 0..8 step 1 "Trees"
+
+// The knobs: which plan, how far gone it is, how high the walls stood, how many trees have come up
+attr Plan = 2
+attr Decay = 0.4
+attr WallH = 3.2
+attr Trees = 4
+
+// Sizes in metres: a course of stones, a wall's thickness, a stretch of wall that breaks at one height
+const Course = 0.46
+const Thick = 0.62
+const Bay = 2.3
+
+// The ground: trees at the back, the ruin, a strip in front where stones have rolled
+Lot       --> Split(Z) { 2: Grove | ~1: Middle | 1.6: Fallen }
+Middle    --> Split(X) { 1: Fallen | ~1: Ruin | 1: Fallen }
+Ruin      --> when(Plan < 1.5): Hall
+            | when(Plan < 2.5): Cloister
+            | when(Plan < 3.5): Shrine
+            | when(Plan < 4.5): Temple
+            | else: Theatre
+
+// A wall along X: bays of courses, each bay broken at its own height, the joints of one course over the stones of the
+// one below (split.i is a rule's own place in the row it is of). A wall along Z is the same wall, turned
+WallX     --> Extrude(WallH) Repeat(X, Bay) { WallBay(rand(0.1, 1.9)) }
+WallZ     --> Translate(0, 0, scope.z) Rotate(1, 0, 1, 0) Size(scope.z, scope.y, scope.x) WallX
+WallBay(r) --> Repeat(Y, Course) { Row(r) }
+Row(r)    --> when(split.i > 0 && split.i >= split.n * (1 - Decay * r)): NIL
+            | when(split.i % 2 == 0): Split(X) { ~1: Stone | ~1.25: Stone }
+            | else: Split(X) { ~0.6: Stone | ~1.2: Stone | ~0.8: Stone }
+Stone     --> Translate(rand(-0.02, 0.02), 0, rand(-0.045, 0.045)) Rotate(1, 0, rand(-0.02, 0.02), 0) Mat("Stone") I("Stone")
+
+// Plan 1, a hall: four walls with a way in, a small room in its corner, a floor of slabs with some gone
+Hall      --> Split(Z) { Thick: WallX | ~1: HallMid | Thick: HallFront }
+HallFront --> Split(X) { ~1.3: WallX | 1.8: Threshold | ~1: WallX }
+Threshold --> Extrude(0.16) Slab
+HallMid   --> Split(X) { Thick: WallZ | ~1: Inside | Thick: WallZ }
+Inside    --> Split(X) { ~1: Room | ~1.3: Paving }
+Room      --> Split(Z) { ~1.2: RoomFloor | Thick: WallX | ~1: Litter }
+RoomFloor --> Split(X) { ~1: Litter | Thick: WallZ }
+
+// Plan 2, an arcade behind a round pool, a path of slabs between them
+Cloister  --> Split(Z) { 0.8: Arcade | 1.1: Path | ~1: PoolCourt }
+Path      --> Repeat(X, 1.15) { PathSlab }
+PathSlab  --> when(rand() < Decay * 0.35): NIL | else: Extrude(rand(0.1, 0.16)) Slab
+// (a square cut out of the court, so that the pool is round on every plot and what has fallen lies beside it)
+PoolCourt --> Split(X) { ~1: Litter | min(min(scope.z, scope.x - 2), 16): PoolLane | ~1: Litter }
+PoolLane  --> when(scope.z > scope.x + 0.1): Split(Z) { ~1: Litter | scope.x: Pool | ~1: Litter } | else: Pool
+Arcade    --> Extrude(3.5) Repeat(X, 3) { ArchUnit(rand()) }
+// (a bay that has fallen has no beams over it)
+ArchUnit(r) --> when(r < Decay * 0.35): Split(Y) { ~1: ArchBay(r) | 0.8: NIL }
+            | else: Split(Y) { ~1: ArchBay(r) | 0.42: Beams(2) | 0.38: Beams(0.5) }
+Beams(k)  --> Repeat(X, 1.4) { Beam(k) }
+Beam(k)   --> when(rand() > k + 0.6 - Decay * 1.2): NIL | else: Mat("Stone") I("Lintel")
+ArchBay(r) --> when(r < Decay * 0.35): Split(X) { 0.55: Pier(0.45) | ~1: Litter | 0.55: Pier(0.7) }
+            | else: Split(X) { 0.55: Pier(2) | ~1: Opening | 0.55: Pier(2) }
+Pier(h)   --> Repeat(Y, 0.44) { PierStone(h) }
+PierStone(h) --> when(split.i / split.n > h): NIL | else: Stone
+Opening   --> Split(Y) { ~1: NIL | 1.12: Vault }
+// the arch: a strip of stones laid one by one, each turned a little further than the last
+Vault     --> Split(Y) { 0.01: ArchFoot | ~1: Spandrel }
+ArchFoot  --> Translate(scope.x / 2 - 0.76, 0, 0) Rotate(1, 0, 0, 0.8391) Size(9, 0.34, scope.z) Wedges(9)
+Wedges(k) --> when(k < 0.5): NIL | else: Split(X) { 0.264: Wedge | ~1: Bend(k - 1) }
+Bend(k)   --> Rotate(1, 0, 0, -0.1763) Wedges(k)
+Wedge     --> Translate(-0.035, 0, rand(-0.03, 0.03)) Size(0.334, scope.y, scope.z) Mat("Stone") I("Wedge")
+Spandrel  --> Split(Y) { ~1: NIL | 0.36: Corners }
+Corners   --> Split(X) { 0.42: Stone | ~1: NIL | 0.42: Stone }
+// the pool: the same way round a circle, of more stones when it is large; the water goes under their inner side
+Pool      --> Extrude(0.5) Split(Y) { 0.05: PoolWater | ~1: PoolRim(scope.z / 2 - 0.1) }
+PoolWater --> Size(scope.x - 0.9, 0.3, scope.x - 0.9) Center(XZ) Mat("Water") I("Water")
+PoolRim(r) --> when(r > 6): Translate(scope.x / 2 - 0.1305 * r, 0, scope.z / 2 - r) Size(60, scope.y, 0.55) Round(24, 0.2611 * r, 0.1317)
+            | else: Translate(scope.x / 2 - 0.1736 * r, 0, scope.z / 2 - r) Size(60, scope.y, 0.55) Round(18, 0.3473 * r, 0.1763)
+Round(k, l, t) --> when(k < 0.5): NIL | else: Split(X) { l: Stone | ~1: Turn(k - 1, l, t) }
+Turn(k, l, t) --> Rotate(1, 0, 0 - t, 0) Round(k, l, t)
+
+// Plan 3, a shrine: four steps of stone, stairs up the front, a gate on top
+Shrine    --> Split(X) { ~1: Litter | min(scope.x * 0.72, 16): ShrineLot | ~1: Litter }
+ShrineLot --> Extrude(1) Split(Y) { 0.5: Mound | ~1: StairLot }
+Mound     --> Size(scope.x, 4.6, scope.z) Split(Y) { 0.42: Tier(0) | 0.42: Tier(1) | 0.42: Tier(2) | 0.42: Tier(3) | ~1: GateLot }
+Tier(i)   --> Translate(0.62 * i, 0, 0.2 * i) Size(scope.x - 1.24 * i, scope.y, scope.z - 0.82 * i - 1.5) TierPlan
+TierPlan  --> Split(Z) { 0.8: Edge | ~1: TierMid | 0.8: Edge }
+TierMid   --> Split(X) { 0.8: EdgeZ | ~1: Fill | 0.8: EdgeZ }
+Edge      --> Repeat(X, 1.25) { Chipped }
+EdgeZ     --> Translate(0, 0, scope.z) Rotate(1, 0, 1, 0) Size(scope.z, scope.y, scope.x) Edge
+Chipped   --> when(rand() < Decay * 0.16): NIL | else: Stone
+Fill      --> Mat("Stone") I("Slab")
+StairLot  --> Translate(scope.x / 2 - 1.2, -0.5, scope.z - 3.4) Size(2.4, 0, 3.4) Repeat(Z, 0.425) { Stair }
+Stair     --> Extrude((split.n - split.i) * 0.235) Mat("Stone") I("Step")
+GateLot   --> Translate(scope.x / 2 - 1.6, 0, 1.15) Size(3.2, 2.9, 0.75) Split(Y) { ~1: GateLegs | 0.5: GateTop | 0.38: GateCrown }
+GateLegs  --> Split(X) { 0.72: Pier(2) | ~1: NIL | 0.72: Pier(2) }
+GateTop   --> Mat("Stone") I("Lintel")
+GateCrown --> when(Decay > 0.75): NIL | else: Translate(0.7, 0, 0) Size(1.7, scope.y, scope.z) Mat("Stone") I("Stone")
+
+// Plan 4, a temple: two steps, columns round an altar; those that lost their beam are broken short
+Temple    --> Split(X) { ~1: Litter | min(scope.x * 0.85, 22): Platform | ~1: Litter }
+Platform  --> Extrude(6) Split(Y) { 0.3: Base(0) | 0.3: Base(0.5) | ~1: Colonnade }
+Base(i)   --> Translate(i, 0, i) Size(scope.x - 2 * i, scope.y, scope.z - 2 * i) TierPlan
+Colonnade --> Translate(0.7, 0, 0.7) Size(scope.x - 1.4, scope.y, scope.z - 1.4) Split(Z) { 0.8: BackRow | ~1: SideRows | 0.8: FrontRow }
+BackRow   --> Size(scope.x, WallH + 0.9, scope.z) Split(Y) { WallH: Columns(9) | 0.45: Beams(2) | ~1: Beams(0.4) }
+FrontRow  --> Size(scope.x, WallH, scope.z) Columns(0)
+SideRows  --> Split(X) { 0.8: SideRow | ~1: Altar | 0.8: SideRow }
+SideRow   --> Translate(0, 0, scope.z) Rotate(1, 0, 1, 0) Size(scope.z, WallH, scope.x) Columns(0)
+Columns(k) --> Repeat(X, 2.1) { ColumnBay(k) }
+ColumnBay(k) --> Split(X) { ~1: NIL | 0.8: Column(k + 1.6 - Decay * rand(0.2, 3.4)) | ~1: NIL }
+Column(r) --> when(r > 0.75): Split(Y) { 0.22: Foot | ~1: Shaft(2) | 0.24: Cap }
+            | else: Split(Y) { 0.22: Foot | ~1: Shaft(r) }
+Foot      --> Mat("Stone") I("Slab")
+Cap       --> Mat("Stone") I("Slab")
+Shaft(r)  --> Translate(0.07, 0, 0.07) Size(0.66, scope.y, 0.66) Drums(r)
+Drums(r)  --> Repeat(Y, 0.72) { Drum(r) }
+Drum(r)   --> when(split.i / split.n > r): NIL | else: Mat("Stone") I("Drum")
+Altar     --> Split(Z) { ~1: Litter | 1.1: AltarRow | ~1.4: Litter }
+AltarRow  --> Split(X) { ~1: NIL | 2: AltarStone | ~1: NIL }
+AltarStone --> Size(scope.x, 0.95, scope.z) Split(Y) { ~1: AltarFeet | 0.36: Fill }
+AltarFeet --> Split(X) { 0.2: NIL | 0.5: Stone | ~1: NIL | 0.5: Stone | 0.2: NIL }
+
+// Plan 5, a round theatre: rings of stones, high at the back and open at the front, a stone in the middle
+// (as large as the shorter side lets it be; the rest of the longer one is left over at both its ends)
+Theatre   --> when(scope.x > scope.z + 0.1): Split(X) { ~1: Litter | scope.z: Rings | ~1: Litter }
+            | when(scope.z > scope.x + 0.1): Split(Z) { ~1: Litter | scope.x: Rings | ~1: Litter }
+            | else: Rings
+Rings     --> Extrude(3) Split(Y) { 0.5: RingWall(min(scope.x, scope.z) / 2, 5, 20) | 0.5: RingWall(min(scope.x, scope.z) / 2 - 1.1, 2, 20) | 0.5: RingWall(min(scope.x, scope.z) / 2 - 2, 1, 20) | ~1: Stage }
+RingWall(r, rows, n) --> Translate(0, -0.5 * split.i, 0) Size(scope.x, rows * 0.44, scope.z) Repeat(Y, 0.44) { RingRow(r) }
+RingRow(r) --> Translate(scope.x / 2, 0, scope.z / 2) Rotate(1, 0, (split.i % 2) * 0.0787, 0) Translate(-0.156 * r, 0, 0 - r) Size(80, scope.y, 0.95) Seats(20, split.i, 0.3129 * r)
+Seats(k, i, l) --> when(k < 0.5): NIL | else: Split(X) { l: Seat(k, i) | ~1: SeatTurn(k - 1, i, l) }
+SeatTurn(k, i, l) --> Rotate(1, 0, -0.1584, 0) Seats(k, i, l)
+Seat(k, i) --> when(abs(k - 10.5) < 2): NIL
+            | when(i > 0 && i > 5 * (1.05 - Decay * rand(0.5, 1.1) - (10 - abs(k - 10.5)) * 0.07)): NIL
+            | else: Stone
+Stage     --> Translate(scope.x / 2 - 0.8, -1.5, scope.z / 2 - 0.55) Size(1.6, 0.55, 1.1) Mat("Stone") I("Slab")
+
+// What lies about: slabs still in place, stones that fell, jars; trees and shrubs that came later
+Paving    --> Repeat(X, 1.2) { PaveRow }
+PaveRow   --> Repeat(Z, 1.2) { PathSlab }
+Slab      --> Mat("Stone") I("Slab")
+Litter    --> Size(scope.x, 0, scope.z) Split(X) { ~1: LitterPart(1) | ~1: LitterPart(0) }
+LitterPart(j) --> when(j > 0.5): Scatter(Top, floor(scope.x * scope.z * 1.6 * Decay)) { Chip }
+            | else: Scatter(Top, ceil(scope.x * scope.z * 0.12 * (0.4 + Decay))) { Jar }
+Fallen    --> Split(X) { ~1: FallenPart(0) | ~1: FallenPart(1) }
+FallenPart(j) --> when(j < 0.5): Scatter(Top, floor(scope.x * scope.z * 0.45 * Decay)) { Tumbled } | else: Scatter(Top, floor(scope.x * scope.z * 1.75 * Decay)) { Chip }
+Tumbled   --> Size(rand(0.6, 1.15), rand(0.34, 0.5), rand(0.45, 0.65)) Rotate(1, rand(-0.12, 0.12), rand(-1, 1), rand(-0.12, 0.12)) Mat("Stone") I("Stone")
+Chip      --> Size(rand(0.1, 0.32), rand(0.08, 0.22), rand(0.1, 0.3)) Rotate(1, 0, rand(-1, 1), 0) Mat("Stone") I("Chip")
+Jar       --> 50% Size(0.44, 0.72, 0.44) Mat("Clay") I("Jar")
+            | 25% Size(0.6, 0.6, 0.6) Mat("Clay") I("Jar")
+            | 25% NIL
+Grove     --> Repeat(X, scope.x / max(1, Trees) - 0.001) { TreeSpot }
+TreeSpot  --> when(Trees < 0.5): NIL | else: Translate(scope.x / 2 - 1.5 + rand(-0.6, 0.6), 0, rand(-1, 0.1)) TreeKind(rand(3.2, 4.8))
+TreeKind(h) --> 65% Size(3, h, 3) I("Tree") | 35% Size(2, h * 0.4, 2) I("Shrub")

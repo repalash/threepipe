@@ -1,0 +1,66 @@
+{
+    "materials": {
+        "Plaster": {
+            "color": "#e6dfd2",
+            "roughness": 0.9
+        },
+        "Ochre": {
+            "color": "#d9a650",
+            "roughness": 0.9
+        },
+        "Rose": {
+            "color": "#d4877a",
+            "roughness": 0.9
+        },
+        "Sage": {
+            "color": "#9fb38f",
+            "roughness": 0.9
+        },
+        "Blue": {
+            "color": "#7f9fb8",
+            "roughness": 0.9
+        },
+        "Cream": {
+            "color": "#f0e2bd",
+            "roughness": 0.9
+        },
+        "Stone": {
+            "color": "#c9c1b2",
+            "roughness": 0.8
+        },
+        "Glass": {
+            "color": "#28394a",
+            "roughness": 0.08,
+            "metalness": 0.6
+        },
+        "Wood": {
+            "color": "#5b3a24",
+            "roughness": 0.7
+        },
+        "Sign": {
+            "color": "#2f4a3a",
+            "roughness": 0.6
+        },
+        "Tile": {
+            "color": "#9c4a32",
+            "roughness": 0.8
+        },
+        "Slate": {
+            "color": "#4a5058",
+            "roughness": 0.7
+        },
+        "Brick": {
+            "color": "#8a4b3a",
+            "roughness": 0.9
+        },
+        "Concrete": {
+            "color": "#9a9a96",
+            "roughness": 0.9
+        }
+    },
+    "meshes": {
+        "Pane": "stretch",
+        "Door": "stretch",
+        "Sign": "stretch"
+    }
+}
