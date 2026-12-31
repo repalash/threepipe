@@ -3033,4 +3033,18 @@ test('shape-grammar', {tag: '@slow'}, async({page}) => {
     await page.locator('[data-name=ruins]').click()
     await expect(width).toHaveAttribute('aria-label', 'Width  15 m')
     await agree()
+
+    // a grip whose release never came (a menu took it) lets go at the next move without a button
+    await page.waitForFunction(() => (window as any).__grammar.ready)
+    const [on, off] = await width.evaluate(async grip => {
+        const {x, y} = grip.getBoundingClientRect(), layer = grip.parentElement!
+        const send = (type: string, dx: number, buttons: number) => grip.dispatchEvent(new PointerEvent(type, {bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', isPrimary: true, clientX: x + dx, clientY: y, button: type === 'pointerdown' ? 0 : -1, buttons}))
+        grip.setPointerCapture = () => undefined
+        send('pointerdown', 0, 1)
+        send('pointermove', 2, 1)
+        const pulled = layer.classList.contains('pulling'), was = JSON.stringify((window as any).__grammar.now.params)
+        send('pointermove', 300, 0)
+        return [pulled, !layer.classList.contains('pulling') && was === JSON.stringify((window as any).__grammar.now.params)]
+    })
+    expect([on, off]).toEqual([true, true])
 })

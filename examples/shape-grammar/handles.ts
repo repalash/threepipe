@@ -99,7 +99,8 @@ export class Handles {
     }
 
     private _begin(s: Shown, e: PointerEvent) {
-        if (e.button !== 0 || this._pulled) return
+        // (ctrl and a click is the menu's, on a Mac)
+        if (e.button !== 0 || e.ctrlKey || this._pulled) return
         e.preventDefault()
         const {grip, el} = s, from = this._api.value(grip.key), {step} = this._api.range(grip.key), x0 = e.clientX, y0 = e.clientY, [dx, dy] = s.dir, dots = s.metre * (grip.per ?? 1)
         let now = from
@@ -111,6 +112,9 @@ export class Handles {
         this.place()
         const to = (v: number) => { if (v === now) return; now = v; this._api.pull(grip.key, v); this.place() }
         const move = (m: PointerEvent) => {
+            if (m.pointerId !== e.pointerId) return
+            // let go without a word (a menu, another window, a gesture of the system took it): it does not follow the pointer on
+            if (!(m.buttons & 1)) { done(false); return }
             const x = m.clientX - x0, y = m.clientY - y0, fine = m.shiftKey ? 0.16 : 1
             // along its own way as it is seen, in metres; or so many dots a step
             to(this._snapped(grip.key, from + (grip.axis === undefined ? (Math.abs(x) > Math.abs(y) ? x : -y) / (grip.dots ?? 12) * step : (x * dx + y * dy) / dots) * fine))
@@ -124,10 +128,12 @@ export class Handles {
             this._layer.classList.remove('pulling')
             this._api.end(grip.key, now !== from)
         }
-        el.addEventListener('pointermove', move, {signal})
-        el.addEventListener('pointerup', () => done(false), {signal})
-        el.addEventListener('pointercancel', () => done(true), {signal})
-        addEventListener('blur', () => done(false), {signal})
+        // (on the window: they arrive also where the grip has lost the pointer, or is hidden)
+        addEventListener('pointermove', move, {signal, capture: true})
+        addEventListener('pointerup', u => { if (u.pointerId === e.pointerId) done(false) }, {signal, capture: true})
+        addEventListener('pointercancel', u => { if (u.pointerId === e.pointerId) done(true) }, {signal, capture: true})
+        el.addEventListener('lostpointercapture', () => done(false), {signal})
+        for (const over of ['blur', 'contextmenu']) addEventListener(over, () => done(false), {signal, capture: over !== 'blur'})
         addEventListener('keydown', k => { if (k.key === 'Escape') done(true) }, {signal, capture: true})
     }
 
