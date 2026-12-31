@@ -72,7 +72,7 @@ async function init() {
         meshes: undefined as Record<string, string> | undefined, colors: {} as Record<string, string>,
         /** the step of the story, or -1: the finished thing */
         step: -1,
-        t: 0, end: 0, seen: 0, playing: false, waited: 0, /** (a film goes on by its own clock, and through the longer steps a little faster) */ held: false, speed: 1,
+        t: 0, end: 0, seen: 0, playing: false, waited: 0, /** (a film goes on by its own clock) */ held: false, /** how much faster than in the world everything goes: nobody waits for a step */ speed: 2,
     }
     let model: ShapeModel, asked = 0, building: Promise<unknown> | undefined
     const side = () => THINGS[now.name].side, story = (): Step[] => now.name === 'ruins' ? RUINS[Math.round(now.params.Plan)] : COTTAGE
@@ -307,7 +307,7 @@ async function init() {
         if (now.playing && now.t > now.end) {
             viewer.setDirty()
             // time to look, and to read the next sentence
-            if ((now.waited += dt) > 0.9) { if (now.step + 1 >= story().length) { now.playing = false; tell() } else void goto(now.step + 1) }
+            if ((now.waited += dt) > 0.6) { if (now.step + 1 >= story().length) { now.playing = false; tell() } else void goto(now.step + 1) }
         }
         heard = now.t
     })
