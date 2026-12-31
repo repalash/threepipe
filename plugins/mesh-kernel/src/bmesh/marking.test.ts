@@ -4,6 +4,7 @@ import {BMVert} from './types'
 import {diskEdgeExists} from './structure'
 import {ElemFlag, SelectMode} from '../constants'
 import {
+    edgeHideSet,
     edgeSelectSet,
     faceHideSet,
     faceSelectSet,
@@ -463,6 +464,80 @@ describe('combined select modes: the lowest domain is authoritative, as in Blend
         faceSelectSet(bm, faces[0], true)
         selectModeSet(bm, SelectMode.Face)
         expect([bm.totvertsel, bm.totedgesel, bm.totfacesel]).toEqual([4, 4, 1])
+        expectCountsConsistent(bm)
+    })
+})
+
+describe('hiding flushes to unused edges and vertices, as Blender does', () => {
+    function triangle() {
+        const bm = new BMesh()
+        const a = bm.vertCreate(0, 0, 0), b = bm.vertCreate(1, 0, 0), c = bm.vertCreate(0, 1, 0)
+        return {bm, a, b, c, f: bm.faceCreate([a, b, c])}
+    }
+    const hidden = (x: {hflag: number}) => (x.hflag & ElemFlag.Hidden) !== 0
+
+    it('hiding a lone selected triangle hides its edges and vertices; select all skips them; reveal selects them', () => {
+        const {bm, f} = triangle()
+        faceSelectSet(bm, f, true)
+        faceHideSet(bm, f, true)
+        expect([...bm.verts].every(hidden)).toBe(true)
+        expect([...bm.edges].every(hidden)).toBe(true)
+        expect([bm.totvertsel, bm.totedgesel, bm.totfacesel]).toEqual([0, 0, 0])
+        selectAll(bm)
+        expect([bm.totvertsel, bm.totedgesel, bm.totfacesel]).toEqual([0, 0, 0])
+        expect(revealAll(bm)).toBe(true)
+        expect([bm.totvertsel, bm.totedgesel, bm.totfacesel]).toEqual([3, 3, 1])
+        expectCountsConsistent(bm)
+    })
+
+    it('hiding one of two faces keeps the shared edge and its vertices visible', () => {
+        const {bm, faces, at} = grid2x2()
+        faceHideSet(bm, faces[0], true)
+        const shared = diskEdgeExists(at(1, 0), at(1, 1))!
+        expect(hidden(shared)).toBe(false)
+        expect(hidden(at(1, 1))).toBe(false)
+        // the corner only faces[0] uses is hidden, with its two edges
+        expect(hidden(at(0, 0))).toBe(true)
+        expect(hidden(diskEdgeExists(at(0, 0), at(1, 0))!)).toBe(true)
+        expectCountsConsistent(bm)
+    })
+
+    it('showing a face shows its edges and vertices again', () => {
+        const {bm, a, b, c, f} = triangle()
+        faceHideSet(bm, f, true)
+        faceHideSet(bm, f, false)
+        expect([a, b, c, ...bm.edges, f].some(hidden)).toBe(false)
+    })
+
+    it('hiding an edge hides its faces and the end vertices no visible edge uses', () => {
+        const {bm, a, b, f} = triangle()
+        const ab = diskEdgeExists(a, b)!
+        edgeHideSet(bm, ab, true)
+        expect(hidden(ab)).toBe(true)
+        expect(hidden(f)).toBe(true)
+        // a and b still have a visible edge each (ca, bc)
+        expect(hidden(a)).toBe(false)
+        expect(hidden(b)).toBe(false)
+        edgeHideSet(bm, ab, false)
+        expect(hidden(ab) || hidden(a) || hidden(b)).toBe(false)
+    })
+
+    it('hiding a lone wire edge hides both its vertices', () => {
+        const bm = new BMesh()
+        const p = bm.vertCreate(0, 0, 0), q = bm.vertCreate(1, 0, 0)
+        const pq = bm.edgeCreate(p, q)
+        edgeHideSet(bm, pq, true)
+        expect(hidden(p) && hidden(q)).toBe(true)
+        edgeHideSet(bm, pq, false)
+        expect(hidden(p) || hidden(q)).toBe(false)
+    })
+
+    it('hiding a vertex hides its edges and faces, not the other ends', () => {
+        const {bm, a, b, c, f} = triangle()
+        vertHideSet(bm, a, true)
+        expect(hidden(a) && hidden(f)).toBe(true)
+        expect(hidden(diskEdgeExists(a, b)!) && hidden(diskEdgeExists(a, c)!)).toBe(true)
+        expect(hidden(b) || hidden(c) || hidden(diskEdgeExists(b, c)!)).toBe(false)
         expectCountsConsistent(bm)
     })
 })

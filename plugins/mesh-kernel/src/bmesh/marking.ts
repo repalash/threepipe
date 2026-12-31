@@ -394,33 +394,94 @@ export function selectHistoryActive(bm: BMesh): BMVert | BMEdge | BMFace | null 
 
 // region hiding
 
-/** Hide a vertex and everything using it. Port of `BM_vert_hide_set`. */
+/**
+ * Set or clear an element's hidden flag. An element that becomes hidden is also deselected, so the counters never
+ * count a hidden element: the kernel keeps "hidden elements are never selected" (Blender deselects only the element
+ * being hidden, in `_bm_elem_hide_set`).
+ */
+function hiddenSet(bm: BMesh, elem: BMVert | BMEdge | BMFace, hide: boolean): void {
+    if (hide) {
+        if (rawSelectSet(elem, false)) {
+            if (elem instanceof BMVert) bm.totvertsel--
+            else if (elem instanceof BMEdge) bm.totedgesel--
+            else bm.totfacesel--
+        }
+        elem.hflag |= ElemFlag.Hidden
+    } else {
+        elem.hflag &= ~ElemFlag.Hidden
+    }
+}
+
+/** `vert_flush_hide_set`: hidden exactly when none of its edges is visible. */
+function vertFlushHide(bm: BMesh, v: BMVert): void {
+    let visible = false
+    for (const e of diskEdges(v)) {
+        if (!(e.hflag & ElemFlag.Hidden)) {
+            visible = true
+            break
+        }
+    }
+    hiddenSet(bm, v, !visible)
+}
+
+/** `edge_flush_hide_set`: hidden exactly when none of its faces is visible. */
+function edgeFlushHide(bm: BMesh, e: BMEdge): void {
+    let visible = false
+    for (const l of radialLoops(e)) {
+        if (!(l.f.hflag & ElemFlag.Hidden)) {
+            visible = true
+            break
+        }
+    }
+    hiddenSet(bm, e, !visible)
+}
+
+/**
+ * Hide or show a vertex, its edges and their faces. Port of `BM_vert_hide_set`, deselecting the vertex first as
+ * `_bm_elem_hide_set` does.
+ */
 export function vertHideSet(bm: BMesh, v: BMVert, hide: boolean): void {
-    if (hide) {
-        vertSelectSet(bm, v, false)
-        v.hflag |= ElemFlag.Hidden
-        for (const e of diskEdges(v)) edgeHideSet(bm, e, true)
-    } else {
-        v.hflag &= ~ElemFlag.Hidden
+    if (hide) vertSelectSet(bm, v, false)
+    hiddenSet(bm, v, hide)
+    for (const e of diskEdges(v)) {
+        hiddenSet(bm, e, hide)
+        for (const l of radialLoops(e)) hiddenSet(bm, l.f, hide)
     }
 }
 
+/**
+ * Hide or show an edge and its faces. Port of `BM_edge_hide_set`, deselecting the edge first as `_bm_elem_hide_set`
+ * does. Hiding also hides each end vertex no visible edge still uses; showing shows both.
+ */
 export function edgeHideSet(bm: BMesh, e: BMEdge, hide: boolean): void {
+    if (hide) edgeSelectSet(bm, e, false)
+    for (const l of radialLoops(e)) hiddenSet(bm, l.f, hide)
+    hiddenSet(bm, e, hide)
     if (hide) {
-        edgeSelectSet(bm, e, false)
-        e.hflag |= ElemFlag.Hidden
-        for (const l of radialLoops(e)) faceHideSet(bm, l.f, true)
+        vertFlushHide(bm, e.v1)
+        vertFlushHide(bm, e.v2)
     } else {
-        e.hflag &= ~ElemFlag.Hidden
+        hiddenSet(bm, e.v1, false)
+        hiddenSet(bm, e.v2, false)
     }
 }
 
+/**
+ * Hide or show a face. Port of `BM_face_hide_set`, deselecting the face first as `_bm_elem_hide_set` does. Hiding
+ * also hides each of its edges no visible face still uses, then each of its vertices no visible edge still uses, so
+ * geometry shared with a visible face stays visible; showing shows all of its edges and vertices.
+ */
 export function faceHideSet(bm: BMesh, f: BMFace, hide: boolean): void {
+    if (hide) faceSelectSet(bm, f, false)
+    hiddenSet(bm, f, hide)
     if (hide) {
-        faceSelectSet(bm, f, false)
-        f.hflag |= ElemFlag.Hidden
+        for (const l of f.eachLoop()) if (l.e) edgeFlushHide(bm, l.e)
+        for (const l of f.eachLoop()) vertFlushHide(bm, l.v)
     } else {
-        f.hflag &= ~ElemFlag.Hidden
+        for (const l of f.eachLoop()) {
+            if (l.e) hiddenSet(bm, l.e, false)
+            hiddenSet(bm, l.v, false)
+        }
     }
 }
 
