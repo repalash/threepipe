@@ -17,7 +17,7 @@ test('grammar-sandbox: click one, type, and the agent loop looks up and moves', 
     expect(first.at.length).toBe(4)
     expect(first.else).toEqual([0, 0, 0])
     // the code that is shown is the code that runs
-    await expect(page.locator('.p-panel pre')).toContainText('new ToolLoopAgent({')
+    await expect(page.locator('.p-panel pre')).toContainText('for (let round = 1')
 
     const input = page.locator('.p-say input'), id = first.at[0][0]
     await page.evaluate(() => { (window as any).__sandbox.viewer.renderManager.renderScale = 0.35 })
@@ -33,8 +33,7 @@ test('grammar-sandbox: click one, type, and the agent loop looks up and moves', 
     await page.keyboard.press('Enter')
     const rows = page.locator('.p-log > :not(.p-text-in)')
     await expect(rows).toHaveText([
-        'yougo to the middle', 'Round 1', /lookup/, 'actionlookup({"query":"middle"})', 'result{"middle":{"x":-8,"z":-4}}',
-        'Round 2', /move/, 'actionmove({"x":-8,"z":-4})', 'resultarrived at x -8, z -4', 'Round 3', /not in table 2/, 'endno more actions',
+        'yougo to the middle', 'Round 1', /lookup/, 'results{"middle":{"x":-8,"z":-4}}', 'Round 2', /move/, 'resultsarrived at x -8, z -4', 'Round 3', /not in table 2/,
     ], {timeout: 90_000})
     // the text that went in is the prompt of the table, letter by letter
     expect(await page.locator('.p-text-in span').nth(1).textContent()).toBe(await box('responses name', 1).inputValue())

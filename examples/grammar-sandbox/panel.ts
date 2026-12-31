@@ -4,7 +4,6 @@ import {data} from './data.js'
 
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', ...inner: (Node | string)[]) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...inner); return e }
 const button = (text: string, does: () => void) => { const b = make('button', '', text); b.type = 'button'; b.onclick = does; return b }
-const short = (v: unknown) => typeof v === 'string' ? v : JSON.stringify(v)
 
 export class Panel {
     readonly root = make('section', 'p-panel')
@@ -18,11 +17,11 @@ export class Panel {
         const code = make('pre'), which = (to: 'table' | 'model', text: string) => { const b = button(text, () => { this.turned(to); turn(to) }); b.dataset.to = to; return b }
         this._switch.append(which('table', 'Table'), which('model', 'Model'))
         this.turned('table')
-        void Promise.all(['agent.js', 'model.js'].map(async f => `// ──── ${f}\n` + (await (await fetch(new URL('./' + f, import.meta.url).href)).text()).replace(/\n?\/\/# sourceMappingURL.*\s*$/, ''))).then(all => { code.textContent = all.join('\n\n') })
+        void fetch(new URL('./agent.js', import.meta.url).href).then(async f => f.text()).then(t => { code.textContent = t.replace(/\n?\/\/# sourceMappingURL.*\s*$/, '') })
         this.root.append(
             make('div', 'p-part', make('h3', '', 'Data'), make('h4', '', 'Table 1: name → what is known'), this._rows('table', {x: 0, z: 0}), make('h4', '', 'Table 2: prompt → response'), this._rows('responses', ''),
-                make('h4', '', 'Actions'), ...(Object.keys(data.actions) as (keyof typeof data.actions)[]).map(k => make('div', 'p-row', make('b', '', k), this._area(data.actions[k], v => { data.actions[k] = v }))),
-                make('h4', '', 'Instructions (only the model reads them)'), this._area(data.instructions, v => { data.instructions = v })),
+                make('h4', '', 'Actions'), ...Object.keys(data.actions).map(k => make('div', 'p-row', make('b', '', k), this._area(data.actions[k].description, v => { data.actions[k].description = v }))),
+                make('h4', '', 'Instructions'), this._area(data.instructions, v => { data.instructions = v })),
             make('div', 'p-part', make('h3', '', 'Code'), code),
             make('div', 'p-part', make('div', 'p-head', make('h3', '', 'Messages'), this._switch), this._state, this._log))
         Object.assign(this.input, {type: 'text', autocomplete: 'off', maxLength: 300})
@@ -59,16 +58,13 @@ export class Panel {
     tell(text: string, can: boolean) { this._state.textContent = text; this.input.placeholder = text; this.input.disabled = !can }
     private _round = 0
     private _out: HTMLElement | null = null
-    show(e: any) {
-        const row = (who: string, text: string) => { const is = make('span', '', text); this._log.append(make('div', 'p-' + who.replace(' ', '-'), make('b', '', who), is)); end(); return is }, end = () => { const p = this._log.parentElement!; p.scrollTop = p.scrollHeight }
-        if (e.user) { this._round = 0; row('you', e.user) }
-        // each time the model is asked: all of the text it gets, and what it writes, as it writes it
-        if (e.in !== undefined) { this._log.append(make('h4', '', `Round ${++this._round}`)); row('text in', e.in); this._out = null }
-        if (e.out !== undefined) { this._out ??= row('text out', ''); this._out.textContent += e.out; end() }
-        if (e.out === '' && !this._out?.textContent) this._out!.textContent = '(nothing: this text is not in table 2)'
-        if (e.action) row('action', `${e.action.toolName}(${short(e.action.input)})`)
-        if (e.result) row('result', short(e.result.output ?? String(e.result.error ?? '')))
-        if (e.end) row('end', e.end)
-        if (e.error) row('error', e.error)
+    /** a line of the messages. `piece`: a bit of the text that comes out, as it is written */
+    show(what: string, value: any) {
+        const row = (text: string) => { const is = make('span', '', text); this._log.append(make('div', 'p-' + what.replace(' ', '-'), make('b', '', what), is)); return is }
+        if (what === 'you') this._round = 0
+        if (what === 'text in') { this._log.append(make('h4', '', `Round ${++this._round}`)); this._out = null }
+        if (what === 'piece') { what = 'text out'; this._out ??= row(''); this._out.textContent += value } else if (what === 'text out') { this._out ??= row(''); this._out.textContent = value || '(nothing: this text is not in table 2)' } else row(typeof value === 'string' ? value : value.join('\n'))
+        const p = this._log.parentElement!
+        p.scrollTop = p.scrollHeight
     }
 }

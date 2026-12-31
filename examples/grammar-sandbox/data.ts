@@ -77,9 +77,9 @@ go to the middle<|im_end|>
 
     // the actions, as the model is told about them
     actions: {
-        move: 'Walk to a position. x and z are numbers that the user gave or that lookup returned.',
-        lookup: 'Get the x and z of a named place, such as the middle or a corner. Call this first when the user names a place.',
-    },
+        move: {description: 'Walk to a position. x and z are numbers that the user gave or that lookup returned.', parameters: {x: 'number', z: 'number'}},
+        lookup: {description: 'Get the x and z of a named place, such as the middle or a corner. Call this first when the user names a place.', parameters: {query: 'string'}},
+    } as Record<string, {description: string, parameters: Record<string, string>}>,
 
     // what the model is told before anything else
     instructions: 'You are a character on a flat land. To go to a named place, call lookup first, then call move with the x and z it returned.',

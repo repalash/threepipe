@@ -1,75 +1,35 @@
-import {ToolLoopAgent, tool} from 'ai'
-import Fuse from 'fuse.js'
-import {z as zod} from 'zod'
 import {data} from './data.js'
-import {qwen, toActions, toText} from './model.js'
+import {qwen, search, toActions, toText} from './model.js'
 
-// text in → text out. The switch on the page picks one; nothing else is different
-const generate = {
-    table: async(text: string, piece: (t: string) => void) => { const out = data.responses[text] ?? ''; piece(out); return out },
-    model: qwen,
+const actions: Record<string, (input: any, character: any) => any> = {
+    move: ({x, z}, character) => character.walkTo(x, z),
+    lookup: ({query}) => search(data.table, query),
 }
-export const use = {now: 'table' as keyof typeof generate}
 
-// that, as the library wants it
-const model = (show: (event: any) => void) => ({
-    specificationVersion: 'v4', provider: 'sandbox', modelId: 'sandbox', supportedUrls: {},
-    doGenerate: async({prompt, tools}: any) => {
-        const text = await toText(prompt, tools)
-        show({in: text})
-        const out = await generate[use.now](text, piece => show({out: piece}))
-        const content = toActions(out)
-        return {content, finishReason: {unified: content[0].type === 'text' ? 'stop' : 'tool-calls', raw: ''}, usage: {inputTokens: {}, outputTokens: {}}, warnings: []}
-    },
-})
+const answer = {
+    table: (text: string) => data.responses[text] ?? '',
+    model: (text: string) => qwen(text),
+}
+export const use = {now: 'table' as 'table' | 'model'}
 
-// everything said so far
 export const messages: any[] = []
 
-// the actions: just functions
-const actions = (character: any) => ({
-    move: tool({
-        description: data.actions.move,
-        inputSchema: zod.object({x: zod.number(), z: zod.number()}),
-        execute: async({x, z}: any) => character.walkTo(x, z),
-    }),
-    lookup: tool({
-        description: data.actions.lookup,
-        inputSchema: zod.object({query: zod.string()}),
-        execute: async({query}: any) => fuzzySearch(query),
-    }),
-})
+export async function onSend(character: any, prompt: string, show: (what: string, value: any) => void) {
+    messages.push({role: 'user', content: prompt})
 
-// the rows of the table whose name is like the query, as they are
-function fuzzySearch(query: string) {
-    const names = Object.keys(data.table)
-    const found = new Fuse(names).search(query).map((f: any) => f.item)
-    return Object.fromEntries(found.map((name: string) => [name, data.table[name]]))
-}
+    for (let round = 1; round <= 20; round++) {
+        const textIn = await toText(messages)
+        show('text in', textIn)
 
-// you clicked a character and typed something
-export async function onSend(character: any, text: string, show: (event: any) => void) {
-    messages.push({role: 'user', content: text})
-    show({user: text})
+        const textOut = await answer[use.now](textIn)
+        show('text out', textOut)
+        messages.push({role: 'assistant', content: textOut})
 
-    const agent = new ToolLoopAgent({
-        model: model(show),
-        instructions: data.instructions,
-        tools: actions(character),
-        onToolExecutionStart: (e: any) => show({action: e.toolCall}),
-        onToolExecutionEnd: (e: any) => show({result: e.toolOutput, of: e.toolCall}),
-    })
+        const list = toActions(textOut)
+        if (list.length === 0) break
 
-    // This is the loop. The library does:
-    //   while (true) {
-    //     output = model(messages, actions)
-    //     messages.push(output)
-    //     if (output has no actions) break
-    //     results = run all its actions at the same time
-    //     messages.push(results)
-    //   }
-    const {responseMessages} = await agent.generate({messages})
-
-    messages.push(...responseMessages)
-    show({end: 'no more actions'})
+        const results = await Promise.all(list.map(a => actions[a.name](a.arguments, character)))
+        show('results', results)
+        for (const r of results) messages.push({role: 'tool', content: r})
+    }
 }

@@ -14,7 +14,7 @@ import {kitSoon} from '../grammar-rts/looklab/hall.js'
 import {makeViewer} from '../grammar-rts/review/look.js'
 import {messages, onSend, use} from './agent.js'
 import {data} from './data.js'
-import {loadQwen, tokenizer} from './model.js'
+import {loadQwen, tokenizer, writes} from './model.js'
 import {Panel} from './panel.js'
 import {inIt, nothingPlaced, setTable, STOCK} from './start.js'
 
@@ -78,7 +78,8 @@ async function init() {
         if (!u || running || loading) return
         running = true
         ready()
-        void onSend(walker(u.id), text, e => panel.show(e)).catch(e => { console.warn('agent:', e); panel.show({error: String(e?.message ?? e)}) }).finally(() => { running = false; ready() })
+        panel.show('you', text)
+        void onSend(walker(u.id), text, (what, value) => panel.show(what, value)).catch(e => { console.warn('agent:', e); panel.show('error', String(e?.message ?? e)) }).finally(() => { running = false; ready() })
     }, to => {
         use.now = to
         loading = ''
@@ -87,10 +88,11 @@ async function init() {
         // (a switch back meanwhile: it goes on loading, unseen)
         const say = (text: string) => { if (use.now === 'model') { loading = text; ready() } }
         say('Loading the model…')
-        loadQwen(p => { say(`Loading the model… ${Math.round(p * 100)}%`) }).then(() => { say('') }, e => { console.warn('model:', e); panel.show({error: String(e?.message ?? e)}); use.now = 'table'; loading = ''; panel.turned('table'); ready() })
+        loadQwen(p => { say(`Loading the model… ${Math.round(p * 100)}%`) }).then(() => { say('') }, e => { console.warn('model:', e); panel.show('error', String(e?.message ?? e)); use.now = 'table'; loading = ''; panel.turned('table'); ready() })
     })
     stage.append(panel.root, panel.line)
     // (what makes the text is there when it is needed)
+    writes.piece = t => panel.show('piece', t)
     void tokenizer().catch(e => { console.warn('tokenizer:', e) })
 
     // ── the sandbox, open from the start
