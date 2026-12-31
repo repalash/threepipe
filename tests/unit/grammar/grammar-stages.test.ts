@@ -7,7 +7,7 @@
  */
 import {beforeAll, describe, expect, test} from 'vitest'
 import {grammarModule, grammarStages} from '../../../generators/src/model-grammar.js'
-import {parseGrammarRegistry} from '../../../generators/src/lib/grammar/index.js'
+import {grammarInterpreter, parseGrammarRegistry, parseGrammarText, scopeNew, type ShapeObjectData} from '../../../generators/src/lib/grammar/index.js'
 // @ts-expect-error a script without types
 import {readGrammar} from '../../../generators/build-grammars.mjs'
 
@@ -60,6 +60,18 @@ describe('a registry\'s post stages', () => {
 })
 
 describe('the details stage on the cottage', () => {
+    test('its pieces keep their numbers in the whole derivation, though the stage leaves some of them out', async() => {
+        const {object, extras} = await build('cottage', {}), g = parseGrammarText(readGrammar('cottage').text), interp = grammarInterpreter(g)
+        interp.seed = 7
+        const {terminals} = interp.derive(scopeNew([0, 0, 0], [0, 0, 0, 1], [g.lot![0], 0, g.lot![1]]), g.root ?? 'Lot'), seen = new Set<number>()
+        object.traverse(o => {
+            const {terminals: of, meshIds} = o.userData as Partial<ShapeObjectData>
+            of?.forEach((t, k) => { seen.add(t); expect(terminals[t].mesh_id).toBe(meshIds![k]) })
+        })
+        expect(extras.dropped).toBeGreaterThan(0)
+        expect(seen.size).toBe(terminals.length - extras.dropped)
+    })
+
     test('its fittings: ridge saddles and liggers, reed ends, verge and eave boards, ironwork, leaded lights, a windlass, the chimney cap, pavers', async() => {
         const {object} = await build('cottage', {})
         const names = new Set<string>()

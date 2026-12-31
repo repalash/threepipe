@@ -15,7 +15,7 @@
         "Chip": {"gen": "hewn", "chip": 0.07, "foot": 0, "slope": 0.2, "variants": 4},
         "Drum": {"gen": "post", "segments": 60, "flutes": 12, "fluteDepth": 0.1},
         "Jar": {"gen": "turned", "outline": "jar"},
-        "Tree": {"url": "https://files.threepipe.org/a/87d38fe402339fb9/post-oak-young-lod1.glb", "fit": "fit", "key": "treegen/post-oak-young"},
+        "Tree": {"url": "https://files.threepipe.org/a/46295b5d28e0354f/field-maple-young.glb", "fit": "fit", "key": "treegen/field-maple-young"},
         "Shrub": {"url": "https://files.threepipe.org/a/70ee005c8a1fec2d/american-elderberry-lod1.glb", "fit": "fit", "key": "treegen/american-elderberry"}
     }
 }

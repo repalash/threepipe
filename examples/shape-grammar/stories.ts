@@ -1,99 +1,90 @@
-import type {How} from './motion.js'
+import type {Pick} from './blocks.js'
 
-// How each thing is told: small steps, each one plain sentence, one change and one kind of movement. A step is a stage
-// of the making (replay.ts): the rules whose boxes are shown whole, the rest cut down to its pieces, and what is left
-// out until later. The words are the story's; every box in it is the grammar's own.
+// How each thing is told: small steps, one plain sentence each, in the order a builder would go. A step says what is done,
+// and to which blocks; build.ts works out how that moves. The words are the story's, every block in it is the grammar's.
 
 export interface Step {
     say: string
     /** the rule it is about: its text is shown to who asks for it */
     rule: string
-    whole: string[]
-    without?: string[]
-    /** how what is new comes */
-    how: How
-    /** in which order: from the ground up, round the middle, or from the left to the right (default) */
-    order?: 'up' | 'round'
-    /** rules whose boxes are only their spot on the ground yet */
-    flat?: string[]
-    /** nothing is broken yet: the grammar's Decay is 0 up to here */
-    young?: boolean
+    /** draws the lines round some rules' ground with lime on the grass */
+    line?: string[]
+    /** draws a spot for each block of some rules, with chalk on what is there */
+    spot?: string[]
+    /** lowers blocks onto their places: from the left to the right (default), round the middle, along to the front, or one after the other as the rules lay them */
+    set?: Pick[]
+    order?: 'round' | 'front' | 'chain'
+    /** they are pushed home from outside, as a panel into a frame */
+    fit?: boolean
+    /** saws the blocks of some rules into their pieces */
+    cut?: string[]
+    /** what is not dry: water is let in */
+    pour?: Pick[]
+    /** time passes, and what the dice say breaks; up to here nothing is broken */
+    years?: boolean
+    /** each block is worked into its real piece */
+    carve?: boolean
+    /** what grows, and what is put about it, last of all */
+    grow?: boolean
 }
 
-/** what lies and grows about the ruins: it comes last */
-export const AROUND = ['Grove', 'Fallen', 'Litter']
-const G = ['Grove', 'Fallen'], PLOT: Step = {say: 'Start with an empty plot.', rule: 'Lot', whole: ['Lot'], how: 'raise', young: true}
-const YEARS = {say: 'Let a few hundred years pass. The dice decide what breaks.', rule: 'Lot', how: 'go' as How}
+/** what grows or is put there last */
+export const LATE = ['Tree', 'Shrub', 'Jar', 'Tuft']
+const PLOT: Step = {say: 'Start with an empty plot.', rule: 'Lot', line: ['Lot']}
+const AREAS = (what: string): Step => ({say: `Mark it out: a strip for trees at the back, an edge all round, and the middle for ${what}.`, rule: 'Lot', line: ['Grove', 'Ruin']})
+const YEARS = (rule: string): Step => ({say: 'Let a few hundred years pass. The dice decide what breaks.', rule, years: true})
+const CARVE: Step = {say: '', rule: '', carve: true}, GROW: Step = {say: 'Trees come up, and somebody leaves a jar or two.', rule: 'Grove', grow: true}
+const NOT = ['Litter', 'Grove', 'Fallen']
 
 /** by the ruins' Plan */
 export const RUINS: Record<number, Step[]> = {
-    1: [
-        PLOT,
-        {say: 'Cut off a strip for trees and an edge all round. The middle is for the hall.', rule: 'Lot', whole: [...G, 'Ruin'], how: 'cut', young: true},
-        {say: 'Mark a strip along each side of it, with a gap to walk in.', rule: 'Hall', whole: [...G, 'WallBay'], without: ['Inside', 'Threshold'], how: 'raise', flat: ['WallBay'], order: 'round', young: true},
-        {say: 'Raise the strips: four walls.', rule: 'WallX', whole: [...G, 'WallBay'], without: ['Inside', 'Threshold'], how: 'raise', order: 'round', young: true},
-        {say: 'Put up two more for a small room.', rule: 'Inside', whole: [...G, 'WallBay'], without: ['Litter', 'Paving', 'Threshold'], how: 'raise', young: true},
-        {say: 'Fill the rest with a floor.', rule: 'Paving', whole: [...G, 'WallBay', 'Paving'], without: ['Litter'], how: 'raise', young: true},
-        {say: 'Cut every wall into rows.', rule: 'WallBay', whole: [...G, 'Row', 'Paving'], without: ['Litter'], how: 'cut', order: 'up', young: true},
-        {say: 'Cut every row into stones, the joints never over each other.', rule: 'Row', whole: [...G, 'Paving'], without: ['Litter'], how: 'cut', young: true},
-        {say: 'Cut the floor into slabs.', rule: 'PaveRow', whole: G, without: ['Litter'], how: 'cut', young: true},
-        {...YEARS, rule: 'Row', whole: G, without: ['Litter']},
-    ],
-    2: [
-        PLOT,
-        {say: 'Cut off a strip for trees and an edge all round.', rule: 'Lot', whole: [...G, 'Ruin'], how: 'cut', young: true},
-        {say: 'Cut the middle: a strip for a wall, one for a path, a square for a pool.', rule: 'Cloister', whole: [...G, 'Arcade', 'Path', 'Pool'], without: ['Litter'], how: 'cut', young: true},
-        {say: 'Raise a pair of pillars every 3 metres.', rule: 'ArchBay', whole: [...G, 'Pier', 'Path', 'Pool'], without: ['Litter', 'Opening', 'Beams'], how: 'raise', young: true},
-        {say: 'Between them lay small stones, each turned a little more than the last: an arch.', rule: 'Bend', whole: [...G, 'Pier', 'Path', 'Pool'], without: ['Litter', 'Beams', 'Spandrel'], how: 'lay', young: true},
-        {say: 'Fill the corners, and lay beams on top.', rule: 'Beams', whole: [...G, 'Pier', 'Path', 'Pool'], without: ['Litter'], how: 'drop', order: 'up', young: true},
-        {say: 'Lay stones the same way, flat on the ground and all the way round: the pool.', rule: 'Turn', whole: [...G, 'Pier', 'Path'], without: ['Litter'], how: 'lay', young: true},
-        {say: 'Cut the pillars into stones.', rule: 'Pier', whole: [...G, 'Path'], without: ['Litter'], how: 'cut', order: 'up', young: true},
-        {say: 'Cut the path into slabs.', rule: 'Path', whole: G, without: ['Litter'], how: 'cut', young: true},
-        {...YEARS, rule: 'Beam', whole: G, without: ['Litter']},
-    ],
-    3: [
-        PLOT,
-        {say: 'Cut off a strip for trees and an edge all round.', rule: 'Lot', whole: [...G, 'Ruin'], how: 'cut', young: true},
-        {say: 'Stack four blocks, each smaller than the one below.', rule: 'Tier', whole: [...G, 'Tier'], without: ['Litter', 'StairLot', 'GateLot'], how: 'drop', order: 'up', young: true},
-        {say: 'Mark eight steps up the front.', rule: 'StairLot', whole: [...G, 'Tier'], without: ['Litter', 'GateLot'], how: 'raise', flat: ['Step'], young: true},
-        {say: 'Raise them, each higher than the last.', rule: 'Stair', whole: [...G, 'Tier'], without: ['Litter', 'GateLot'], how: 'raise', young: true},
-        {say: 'Raise two legs for a gate.', rule: 'GateLegs', whole: [...G, 'Tier', 'Pier'], without: ['Litter', 'GateTop', 'GateCrown'], how: 'raise', young: true},
-        {say: 'Lay a beam over them.', rule: 'GateTop', whole: [...G, 'Tier', 'Pier'], without: ['Litter'], how: 'drop', order: 'up', young: true},
-        {say: 'Cut the legs and the blocks into stones.', rule: 'TierPlan', whole: G, without: ['Litter'], how: 'cut', order: 'up', young: true},
-        {...YEARS, rule: 'Chipped', whole: G, without: ['Litter']},
-    ],
-    4: [
-        PLOT,
-        {say: 'Cut off a strip for trees and an edge all round. The middle is for the temple.', rule: 'Lot', whole: [...G, 'Ruin'], how: 'cut', young: true},
-        {say: 'Raise a floor of two steps in the middle.', rule: 'Platform', whole: [...G, 'Base'], without: ['Litter', 'Colonnade'], how: 'raise', order: 'up', young: true},
-        {say: 'Mark a spot every 2 metres round its edge.', rule: 'ColumnBay', whole: [...G, 'Base', 'Column'], without: ['Litter', 'Altar', 'Beams'], how: 'raise', flat: ['Column'], order: 'round', young: true},
-        {say: 'Raise a column on every spot.', rule: 'ColumnBay', whole: [...G, 'Base', 'Column'], without: ['Litter', 'Altar', 'Beams'], how: 'raise', order: 'round', young: true},
-        {say: 'Lay beams across the back row.', rule: 'BackRow', whole: [...G, 'Base', 'Column'], without: ['Litter', 'Altar'], how: 'drop', order: 'up', young: true},
-        {say: 'Set an altar in the middle.', rule: 'AltarStone', whole: [...G, 'Base', 'Column'], without: ['Litter'], how: 'drop', order: 'up', young: true},
-        {say: 'Cut every column into round stones.', rule: 'Drums', whole: [...G, 'Base'], without: ['Litter'], how: 'cut', order: 'up', young: true},
-        {say: 'Cut the floor into slabs.', rule: 'TierPlan', whole: G, without: ['Litter'], how: 'cut', young: true},
-        {...YEARS, rule: 'ColumnBay', whole: G, without: ['Litter']},
-    ],
-    5: [
-        PLOT,
-        {say: 'Cut off a strip for trees and an edge all round.', rule: 'Lot', whole: [...G, 'Ruin'], how: 'cut', young: true},
-        {say: 'Lay one stone. Then the next one, turned a little. And again, until it is a ring.', rule: 'SeatTurn', whole: G, without: ['Litter', 'Stage'], how: 'lay', young: true},
-        {say: 'Put a stone in the middle to stand on.', rule: 'Stage', whole: G, without: ['Litter'], how: 'drop', young: true},
-        {...YEARS, rule: 'Seat', whole: G, without: ['Litter']},
-    ],
+    1: [PLOT, AREAS('a hall'),
+        {say: 'Mark a strip along each side of it, with a gap to walk in.', rule: 'Hall', spot: ['WallBay']},
+        {say: 'Set a long block on every mark: the walls.', rule: 'WallX', set: [{rule: 'WallBay', whole: true, not: ['Inside']}], order: 'round'},
+        {say: 'Two more for a small room.', rule: 'Inside', set: [{rule: 'WallBay', whole: true, not: ['HallFront']}]},
+        {say: 'Lay a floor, slab by slab.', rule: 'PaveRow', set: [{mesh: ['Slab'], not: NOT}]},
+        {say: 'Saw every wall into rows, and every row into stones, their joints never over each other.', rule: 'Row', cut: ['WallBay']},
+        YEARS('Row'), CARVE, GROW],
+    2: [PLOT, AREAS('an arcade and a pool'),
+        {say: 'Lay a path, slab by slab.', rule: 'Path', set: [{rule: 'Path', not: NOT}]},
+        {say: 'Stand two pillars every 3 metres.', rule: 'ArchBay', set: [{rule: 'Pier', whole: true}]},
+        {say: 'Lay an arch between them: stone after stone from both sides, the last one in the middle holds them all.', rule: 'Bend', set: [{mesh: ['Wedge']}], order: 'chain'},
+        {say: 'Fill the corners, and lay the beams.', rule: 'Beams', set: [{rule: 'Spandrel'}, {rule: 'Beams'}]},
+        {say: 'Lay stones in a ring for the pool, each turned a little more than the last.', rule: 'Turn', set: [{rule: 'PoolRim'}], order: 'chain'},
+        {say: 'Let the water in.', rule: 'PoolWater', pour: [{mesh: ['Water']}]},
+        {say: 'Saw the pillars into stones.', rule: 'Pier', cut: ['Pier']},
+        YEARS('Beam'), CARVE, GROW],
+    3: [PLOT, AREAS('a shrine'),
+        {say: 'Set down four blocks, each smaller than the one below.', rule: 'Tier', set: [{rule: 'Tier', whole: true}]},
+        {say: 'Eight steps up the front.', rule: 'Stair', set: [{mesh: ['Step']}], order: 'front'},
+        {say: 'Two legs for a gate, a beam over them, a stone on top.', rule: 'GateLot', set: [{rule: 'Pier', whole: true}, {rule: 'GateTop'}, {rule: 'GateCrown'}]},
+        {say: 'Saw the blocks and the legs into stones.', rule: 'TierPlan', cut: ['Tier', 'Pier']},
+        YEARS('Chipped'), CARVE, GROW],
+    4: [PLOT, AREAS('a temple'),
+        {say: 'Lay the floor: a big slab, and a smaller one on it.', rule: 'Platform', set: [{rule: 'Base', whole: true}]},
+        {say: 'Mark a spot every 2 metres round its edge.', rule: 'ColumnBay', spot: ['Column']},
+        {say: 'Stand a column on every spot: a foot, a shaft, a cap.', rule: 'Column', set: [{rule: 'Foot'}, {rule: 'Shaft', whole: true}, {rule: 'Cap'}], order: 'round'},
+        {say: 'Lay the beams across the back row.', rule: 'BackRow', set: [{rule: 'Beams'}]},
+        {say: 'Set an altar in the middle: two feet and a slab.', rule: 'AltarStone', set: [{rule: 'AltarStone'}]},
+        {say: 'Saw every shaft into round stones.', rule: 'Drums', cut: ['Shaft']},
+        {say: 'Saw the floor into slabs.', rule: 'TierPlan', cut: ['Base']},
+        YEARS('Column'), CARVE, GROW],
+    5: [PLOT, AREAS('a theatre'),
+        {say: 'Lay one stone. Then the next one, turned a little. And again, until it is a ring; and rings on rings.', rule: 'SeatTurn', set: [{rule: 'RingWall'}], order: 'chain'},
+        {say: 'A stone in the middle to stand on.', rule: 'Stage', set: [{rule: 'Stage'}]},
+        YEARS('Seat'), CARVE, GROW],
 }
 
-const YARD = ['LeftYard', 'RightYard', 'FrontYard', 'BackYard'], LOW = [...YARD, 'GrassSlab']
-
-export const COTTAGE: Step[] = [
-    {say: 'Start with an empty plot.', rule: 'Lot', whole: ['Lot'], how: 'raise'},
-    {say: 'Put a fence round the edge, open at the front.', rule: 'FrontFace', whole: ['FenceRun'], without: [...LOW, 'House'], how: 'raise', order: 'round'},
-    {say: 'Mark the middle for a house.', rule: 'Middle', whole: ['FenceRun', 'House'], without: LOW, how: 'raise'},
-    {say: 'Raise a stone base.', rule: 'PlinthMass', whole: ['FenceRun', 'PlinthMass'], without: [...LOW, 'Storey', 'RoofBase', 'Steps'], how: 'raise'},
-    {say: 'Raise the walls on it, as one block.', rule: 'House', whole: ['FenceRun', 'PlinthMass', 'Storey'], without: [...LOW, 'RoofBase', 'Steps'], how: 'raise'},
-    {say: 'Put a roof on top.', rule: 'RoofDeck', whole: ['FenceRun', 'PlinthMass', 'Storey'], without: [...LOW, 'RidgeLine', 'Steps'], how: 'drop', order: 'up'},
-    {say: 'A ridge along the roof, and a chimney.', rule: 'RidgeLine', whole: ['FenceRun', 'PlinthMass', 'Storey'], without: [...LOW, 'Steps'], how: 'drop', order: 'up'},
-    {say: 'Cut each wall into bays between posts. The dice choose what is in a bay: a window, a shutter, or plain wall.', rule: 'Bay', whole: ['FenceRun', 'PlinthMass'], without: [...LOW, 'Steps'], how: 'cut'},
-    {say: 'Steps up to the door.', rule: 'Steps', whole: ['FenceRun'], without: LOW, how: 'raise', order: 'up'},
-    {say: 'Cut up the yard: a path to the door, grass, and a well.', rule: 'Grounds', whole: ['Tree', 'Shrub'], without: ['Tufts'], how: 'raise'},
+export const COTTAGE: Step[] = [PLOT,
+    {say: 'Put a fence round it, open at the front.', rule: 'FrontFace', set: [{mesh: ['Fence']}], order: 'round'},
+    {say: 'Mark out the house in the middle.', rule: 'Middle', line: ['House']},
+    {say: 'Lay a stone foot, and two steps to the door.', rule: 'PlinthMass', set: [{rule: 'PlinthMass'}], order: 'round'},
+    {say: 'Stand a frame of timber on it: beams below, posts, beams on top.', rule: 'Tiers', set: [{rule: 'Storey', mesh: ['Timber']}], order: 'round'},
+    {say: 'Close the gaps with panels.', rule: 'BayBody', set: [{rule: 'Storey', mesh: ['Infill']}], order: 'round', fit: true},
+    {say: 'The dice say what goes in each: a window, a shutter, a brace. The door is in the middle.', rule: 'BayFront', set: [{rule: 'Storey', mesh: ['BraceLeft', 'BraceRight', 'Trim', 'Glass', 'WinFrame', 'Shutter', 'Door']}], order: 'round', fit: true},
+    {say: 'Stand a gable on each end.', rule: 'Gable', set: [{rule: 'Gable'}]},
+    {say: 'Lay the thatch, one side and the other.', rule: 'RoofDeck', set: [{mesh: ['Thatch']}]},
+    {say: 'A roll along the ridge, and a chimney.', rule: 'RidgeRun', set: [{rule: 'RidgeLine'}]},
+    {say: 'Lay out the yard: turf, a path to the door, a well, logs and barrels.', rule: 'Grounds', set: [{rule: 'Grounds', not: ['House', 'ShrubLayer', 'TreeLayer', 'Tufts'], mesh: undefined}, {rule: 'FrontFence', mesh: ['Ground']}, {rule: 'BackFence', mesh: ['Ground']}, {rule: 'SideFence', mesh: ['Ground']}]},
+    CARVE, {say: 'And the garden grows.', rule: 'Tufts', grow: true},
 ]

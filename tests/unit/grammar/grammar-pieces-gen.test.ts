@@ -444,7 +444,7 @@ describe('the cottage', () => {
         expect(on.has('Cobbles')).toBe(false)
         expect(needed.size).toBe(urls.size - 2)
         expect(result.extras!.materials.Timber).toBe('poly-haven/rough_wood')
-        expect(result.extras!.pieces.Tree).toBe('treegen/post-oak-young')
+        expect(result.extras!.pieces.Tree).toBe('treegen/field-maple-young')
         expect(result.extras!.pieces.Thatch).toBe('gen:thatch')
         const objs: Object3D[] = []
         o.traverse(c => {

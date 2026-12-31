@@ -153,7 +153,7 @@ export class Handles {
     /** Puts every grip where its thing is on the screen */
     place() {
         if (!this._shown.length) { if (!this._tip.hidden) { this._tip.hidden = true; this._side.setAttribute('points', '') } return }
-        const {clientWidth: w, clientHeight: h} = this._viewer.canvas, cam = this._viewer.scene.mainCamera.position, used: Shown[] = [], gap = w < 700 ? 34 : 38, foot = h - (document.getElementById('told')?.offsetHeight ?? 0) - 40
+        const {clientWidth: w, clientHeight: h} = this._viewer.canvas, cam = this._viewer.scene.mainCamera.position, used: Shown[] = [], gap = w < 700 ? 34 : 38, foot = h - (document.getElementById('deck')?.offsetHeight ?? 0) - 40
         for (const s of this._shown) {
             const {grip, el} = s
             // (its side stays the same while it is pulled)

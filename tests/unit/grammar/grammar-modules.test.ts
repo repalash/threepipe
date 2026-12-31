@@ -72,7 +72,7 @@ function setup() {
 
 /** The treegen models the cottage's yard uses: their LOD1 files' sizes (m), for stand-ins (Node loads no images) */
 const TREEGEN: Record<string, [number, number, number]> = {
-    'post-oak-young-lod1.glb': [2.251, 3.292, 2.219], 'american-elderberry-lod1.glb': [2.921, 3.050, 3.035],
+    'post-oak-young-lod1.glb': [2.251, 3.292, 2.219], 'field-maple-young.glb': [3.101, 4.344, 3.092], 'american-elderberry-lod1.glb': [2.921, 3.050, 3.035],
 }
 
 /** The files a grammar imports: a catalog material or a treegen model (stand-ins), or a Kenney kit piece */

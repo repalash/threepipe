@@ -373,9 +373,9 @@ async function build(tp: Threepipe, viewer: PieceImporter | undefined, grammar: 
             return spec && isGenPiece(spec) ? genPiecePlacement(spec as GenPieceSpec, t.mesh_id, t.scope, genCache, t.face_profile) : undefined
         },
     })
-    // (each object's terminals as the whole's, for telling its parts apart)
-    if (part) {
-        const kept = model.terminals.flatMap((t, i) => dropped.some(s => s.stage.drops!(t, s.options)) ? [] : [part.terminals[i]])
+    // each object's terminals as the whole derivation's, not of the ones built: a part's, and those a stage left out, shift them
+    if (built !== whole) {
+        const kept = model.terminals.flatMap((t, i) => dropped.some(s => s.stage.drops!(t, s.options)) ? [] : [part ? part.terminals[i] : i])
         object.traverse(o => { if (o.userData.terminals) o.userData.terminals = o.userData.terminals.map((i: number) => kept[i]) })
     }
     // the post stages, in the lot's frame (before it is centred); a role's material is the registry's (by the stage's

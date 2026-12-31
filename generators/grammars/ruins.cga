@@ -109,10 +109,12 @@ SideRows  --> Split(X) { 0.8: SideRow | ~1: Altar | 0.8: SideRow }
 SideRow   --> Translate(0, 0, scope.z) Rotate(1, 0, 1, 0) Size(scope.z, WallH, scope.x) Columns(0)
 Columns(k) --> Repeat(X, 2.1) { ColumnBay(k) }
 ColumnBay(k) --> Split(X) { ~1: NIL | 0.8: Column(k + 1.6 - Decay * rand(0.2, 3.4)) | ~1: NIL }
-Column(r) --> when(r > 0.75): Split(Y) { 0.22: Foot | ~1: Drums(2) | 0.24: Foot }
-            | else: Split(Y) { 0.22: Foot | ~1: Drums(r) }
+Column(r) --> when(r > 0.75): Split(Y) { 0.22: Foot | ~1: Shaft(2) | 0.24: Cap }
+            | else: Split(Y) { 0.22: Foot | ~1: Shaft(r) }
 Foot      --> Mat("Stone") I("Slab")
-Drums(r)  --> Translate(0.07, 0, 0.07) Size(0.66, scope.y, 0.66) Repeat(Y, 0.72) { Drum(r) }
+Cap       --> Mat("Stone") I("Slab")
+Shaft(r)  --> Translate(0.07, 0, 0.07) Size(0.66, scope.y, 0.66) Drums(r)
+Drums(r)  --> Repeat(Y, 0.72) { Drum(r) }
 Drum(r)   --> when(split.i / split.n > r): NIL | else: Mat("Stone") I("Drum")
 Altar     --> Split(Z) { ~1: Litter | 1.1: AltarRow | ~1.4: Litter }
 AltarRow  --> Split(X) { ~1: NIL | 2: AltarStone | ~1: NIL }

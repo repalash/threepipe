@@ -443,9 +443,9 @@
             "lean": 0.55
         },
         "Tree": {
-            "url": "https://files.threepipe.org/a/87d38fe402339fb9/post-oak-young-lod1.glb",
+            "url": "https://files.threepipe.org/a/46295b5d28e0354f/field-maple-young.glb",
             "fit": "fit",
-            "key": "treegen/post-oak-young"
+            "key": "treegen/field-maple-young"
         },
         "Shrub": {
             "url": "https://files.threepipe.org/a/70ee005c8a1fec2d/american-elderberry-lod1.glb",
