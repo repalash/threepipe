@@ -18,6 +18,10 @@ admin() { curl -s -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bear
 
 if curl -s -o /dev/null "$A/api/v1/health"; then echo "port 8787 is in use: stop the other dev server first"; exit 1; fi
 [ -f .dev.vars ] || cp .dev.vars.example .dev.vars
+# one made before the example got a new variable: the checks of that variable would fail with no hint why
+names() { grep -oE '^[A-Z][A-Z0-9_]*=' "$1" | sort -u; }
+MISSING=$(comm -13 <(names .dev.vars) <(names .dev.vars.example) | tr -d '=' | tr '\n' ' ')
+[ -z "$MISSING" ] || { echo "services/cloud/.dev.vars has no ${MISSING% }: copy the lines from .dev.vars.example (or delete the file: the next run makes it again)"; exit 1; }
 ADMIN_TOKEN=$(grep '^ADMIN_SERVICE_TOKEN=' .dev.vars | cut -d= -f2-)
 npx teenybase deploy --local --yes > "$TMP/migrate.log" 2>&1 || { cat "$TMP/migrate.log"; exit 1; }
 # its own process group, so the cleanup stops teenybase, wrangler and workerd together
