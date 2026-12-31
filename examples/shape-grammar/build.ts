@@ -8,7 +8,7 @@ import type {Step} from './stories.js'
 
 export interface Body {node: Node | null, pose: Pose, way: Way, /** what it is of, for its colour */ of: Node}
 /** Something that happens at a moment: a thing touches down, a saw starts */
-export interface Event {t: number, what: 'land' | 'saw' | 'draw' | 'hit' | 'work' | 'grow', pose: Pose, of?: Node, much: number}
+export interface Event {t: number, what: 'land' | 'saw' | 'draw' | 'hit' | 'work' | 'grow' | 'blast', pose: Pose, of?: Node, much: number}
 export interface Doing {bodies: Body[], marks: Mark[], events: Event[], end: number}
 
 

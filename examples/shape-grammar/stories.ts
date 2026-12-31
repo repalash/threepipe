@@ -26,6 +26,8 @@ export interface Step {
     carve?: boolean
     /** what grows, and what is put about it, last of all */
     grow?: boolean
+    /** the engines are lit, and what these rules made goes up */
+    fly?: string[]
 }
 
 /** what grows or is put there last */
@@ -88,3 +90,18 @@ export const COTTAGE: Step[] = [PLOT,
     {say: 'Lay out the yard: turf, a path to the door, a well, logs and barrels.', rule: 'Grounds', set: [{rule: 'Grounds', not: ['House', 'ShrubLayer', 'TreeLayer', 'Tufts'], mesh: undefined}, {rule: 'FrontFence', mesh: ['Ground']}, {rule: 'BackFence', mesh: ['Ground']}, {rule: 'SideFence', mesh: ['Ground']}]},
     CARVE, {say: 'And the garden grows.', rule: 'Tufts', grow: true},
 ]
+
+export const ROCKET: Step[] = [PLOT,
+    {say: 'Lay the pad: thick slabs, side by side.', rule: 'PadRow', set: [{rule: 'Ground'}], order: 'round'},
+    {say: 'Four arms, to hold it until it goes.', rule: 'ClampAt', set: [{mesh: ['Disc'], rule: 'Scorch'}, {rule: 'ClampRing'}], order: 'round'},
+    {say: 'Four engines in a square, and the ring that holds them.', rule: 'EngineRow', set: [{rule: 'Engines'}, {rule: 'Body', mesh: ['Tube'], not: ['Lower', 'Between', 'Upper', 'Cabin', 'Trim', 'Nose']}]},
+    {say: 'Stack the tanks, ring on ring, as many as it takes.', rule: 'Ring', set: [{rule: 'Lower'}, {rule: 'Between'}, {rule: 'Upper', not: ['Lower', 'BoosterRing']}]},
+    {say: 'A cabin with a window, and a nose on top.', rule: 'Cabin', set: [{rule: 'Cabin'}, {rule: 'Trim', not: ['Between', 'BoosterRing']}, {rule: 'Nose', not: ['BoosterRing']}]},
+    {say: 'Make one booster. The next is the same rule again, turned on by a part of the circle.', rule: 'Booster', set: [{rule: 'BoosterRing'}]},
+    {say: 'The fins go round it the same way. A duct for the cables runs up the front.', rule: 'Fin', set: [{rule: 'FinRing'}, {rule: 'Duct'}]},
+    {say: 'A tower beside it: one level, repeated up to the cabin, and a crane on top.', rule: 'TowerUp', set: [{rule: 'TowerLevel', whole: true}, {rule: 'Crane'}]},
+    {say: 'An arm to the door. A fuel tank with its pipe, and lamps for the night.', rule: 'ArmAt', set: [{rule: 'ArmAt'}, {rule: 'Fuel'}]},
+    CARVE, {say: 'And up it goes.', rule: 'Core', fly: ['Core', 'BoosterRing', 'FinRing', 'Duct']},
+]
+/** each thing's story, for its numbers */
+export const storyOf = (name: string, params: Record<string, number>): Step[] => name === 'ruins' ? RUINS[Math.round(params.Plan)] : name === 'rocket' ? ROCKET : COTTAGE

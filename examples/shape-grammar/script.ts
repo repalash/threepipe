@@ -1,17 +1,18 @@
 import * as tp from 'threepipe'
 import {_testFinish, _testStart, BufferGeometry, Color, IObject3D, Mesh, RuntimeGeneratorPlugin, SSAOPlugin, ThreeViewer, Vector3} from 'threepipe'
-import {Blocks, type Derivation, derivation, type Node, picked, softShapes} from './blocks.js'
+import {Blocks, type Derivation, derivation, type Node, picked, roundShape, softShapes} from './blocks.js'
 import {type Body, build, drawn, type Event, groundAt, pieces, standing} from './build.js'
-import {Dust} from './dust.js'
+import {Dust, Fire} from './dust.js'
 import type {Engine, GrammarText, ShapeModel} from './engine.js'
 import {fall, type Fallen, physics} from './fall.js'
 import {grips} from './grips.js'
 import {Handles} from './handles.js'
 import {Made, type Piece} from './made.js'
 import {Marks} from './marks.js'
-import {copyOf, extent, from, grown, inTurn, landings, lowered, type Pose, poseOf, recorded, still, until, type Way} from './motion.js'
+import {copyOf, extent, from, grown, inTurn, landings, lifted, lowered, type Pose, poseOf, recorded, still, until, type Way} from './motion.js'
+import {hit, lineage, Outline} from './pick.js'
 import {Blend, Place} from './scene.js'
-import {COTTAGE, LATE, RUINS, type Step} from './stories.js'
+import {LATE, type Step, storyOf} from './stories.js'
 
 // import.meta.url through a const: the dev server rewrites `new URL('…', import.meta.url)` as an asset URL
 const here = import.meta.url
@@ -21,6 +22,7 @@ const GRAMMARS = new URL('../../generators/grammars/', here).href
 const THINGS: Record<string, {title: string, name: string, /** which way it faces */ side: number, first: Record<string, number>}> = {
     ruins: {title: 'Ruins', name: 'ruin', side: 1, first: {Plan: 4}},
     cottage: {title: 'Cottage', name: 'cottage', side: -1, first: {}},
+    rocket: {title: 'Rocket', name: 'rocket', side: 1, first: {}},
 }
 /** a longer lens stands further off (from 42 degrees to the original's 29) */
 const LENS = Math.tan(21 * Math.PI / 180) / Math.tan(14.5 * Math.PI / 180)
@@ -44,10 +46,10 @@ async function init() {
     }
     const viewer = new ThreeViewer({canvas: el<HTMLCanvasElement>('mcanvas'), msaa: true, renderScale: Math.min(2, devicePixelRatio), plugins: [SSAOPlugin]})
     viewer.renderEnabled = false
-    const place = new Place(viewer), blend = new Blend(viewer), blocks = new Blocks(), marks = new Marks(), dust = new Dust(), made = new Made()
+    const place = new Place(viewer), blend = new Blend(viewer), blocks = new Blocks(), marks = new Marks(), dust = new Dust(), fire = new Fire(), outline = new Outline(), made = new Made()
     const generators = viewer.addPluginSync(RuntimeGeneratorPlugin)
     generators.trustedUrls.push(GENERATORS)
-    for (const o of [blocks, marks, dust, made.leaving]) viewer.scene.addObject(o, {addToRoot: true})
+    for (const o of [blocks, marks, dust, fire, outline, made.leaving]) viewer.scene.addObject(o, {addToRoot: true})
     cover.to(0.12)
 
     // how much of its files is here, for whatever is being made
@@ -75,10 +77,11 @@ async function init() {
         t: 0, end: 0, seen: 0, playing: false, waited: 0, /** (a film goes on by its own clock) */ held: false, /** how much faster than in the world everything goes: nobody waits for a step */ speed: 2,
     }
     let model: ShapeModel, asked = 0, building: Promise<unknown> | undefined
-    const side = () => THINGS[now.name].side, story = (): Step[] => now.name === 'ruins' ? RUINS[Math.round(now.params.Plan)] : COTTAGE
+    const side = () => THINGS[now.name].side, story = (): Step[] => storyOf(now.name, now.params)
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 
     const kept = new Map<string, Derived>(), soft = softShapes()
+    let round: Record<string, BufferGeometry> = {}
     function derive(params: Record<string, number>): Derived {
         const key = JSON.stringify([now.name, now.seed, params]), had = kept.get(key)
         if (had) return had
@@ -92,7 +95,7 @@ async function init() {
             const i = (o.userData as {terminals: number[]}).terminals[0], t = of.terminals[i]
             if (t.face_profile !== 'Rectangle' || now.meshes?.[t.mesh_id] === 'round') shapes.set(tree.leaves[i], o.geometry)
         }
-        for (const n of tree.leaves) if (soft[n.mesh!]) shapes.set(n, soft[n.mesh!])
+        for (const n of tree.leaves) if (soft[n.mesh!] ?? round[n.mesh!]) shapes.set(n, soft[n.mesh!] ?? round[n.mesh!])
         if (kept.size > 60) kept.clear()
         const out = {model: of, tree, shapes}
         kept.set(key, out)
@@ -100,19 +103,21 @@ async function init() {
     }
     /** as it was before the years went by, and as it is */
     const young = () => derive('Decay' in now.params ? {...now.params, Decay: 0} : now.params), old = () => derive(now.params)
-    const yearsAt = () => story().findIndex(k => k.years), carveAt = () => story().findIndex(k => k.carve), growAt = () => story().findIndex(k => k.grow)
+    const yearsAt = () => story().findIndex(k => k.years), carveAt = () => story().findIndex(k => k.carve), growAt = () => { const k = story().findIndex(o => o.grow); return k < 0 ? Infinity : k }, flyAt = () => { const k = story().findIndex(o => o.fly); return k < 0 ? Infinity : k }
 
     // ── The colours of the blocks: their materials', a little paler, so that a block is not taken for the real thing
     const painted = new Map<string, Color>()
     function paint(n: Node): Color {
-        let of = n
-        while (of.leaf === undefined) of = of.parts[0]
+        // (a block of several pieces: as most of them are)
+        const all = pieces(n), many = new Map<string | undefined, number>()
+        for (const o of all) many.set(o.material, (many.get(o.material) ?? 0) + 1)
+        const most = [...many].reduce((a, b) => b[1] > a[1] ? b : a)[0], of = all.find(o => o.material === most)!
         const hex = /tree|shrub|tuft/i.test(of.mesh!) ? '#7fa052' : now.colors[of.material ?? ''] ?? '#e6dcc8'
         let c = painted.get(hex)
         if (!c) painted.set(hex, c = new Color(hex).multiplyScalar(0.7))
         return c
     }
-    const DUST = new Color('#b8a684'), SAWDUST = new Color('#d9ccb0')
+    const DUST = new Color('#b8a684'), SAWDUST = new Color('#d9ccb0'), SMOKE = new Color('#e9e6e0')
     /** only stone knocks up dust: a plank, a panel or a turf does not */
     const stony = (n: Node | undefined) => !!n && /stone|cobble|slate|paver|marble|drum|rock/i.test(n.leaf === undefined ? pieces(n)[0].material ?? '' : n.material ?? '')
 
@@ -167,6 +172,9 @@ async function init() {
         draw()
     }
 
+    /** the pieces that go up */
+    const flying = () => new Set(picked(old().tree, story()[flyAt()].fly!.map(rule => ({rule}))))
+
     /** This step (or the finished thing) with everything at rest */
     function settle() {
         const step = now.step, finished = step < 0, carve = carveAt()
@@ -174,7 +182,8 @@ async function init() {
         events = []
         const real2 = finished || step >= carve
         if (real2 && made.object) {
-            real = made.pieces.filter(o => finished || step >= growAt() || !LATE.includes(o.leaf.mesh!)).map(piece => ({piece, way: still(piece.home)}))
+            const up = !finished && step >= flyAt() ? flying() : null
+            real = made.pieces.filter(o => !up?.has(o.leaf) && (finished || step >= growAt() || !LATE.includes(o.leaf.mesh!))).map(piece => ({piece, way: still(piece.home)}))
             bodies = []
             // (what fell in the story stays lying, until its numbers are others)
             if (finished && ruin?.key !== JSON.stringify([now.name, now.seed, now.params])) clearLitter(); else strew(ruin?.fallen ?? [], () => 0)
@@ -203,6 +212,16 @@ async function init() {
             events = fallen.flatMap(o => o.hits.map(([t, speed]): Event => ({t: t + start, what: 'hit', pose: o.pose, of: ruin!.gone[o.of], much: speed}))).sort((a, b) => a.t - b.t)
             marks.all = drawn(young().tree, story(), step - 1, side(), false).marks
             begin(Math.max(3.2, ...fallen.map(o => start + quiet(o))))
+            return
+        }
+        if (k.fly) {
+            const up = flying(), start = 0.9
+            marks.all = drawn(young().tree, story(), step - 1, side(), false).marks
+            bodies = []
+            real = made.pieces.map(piece => ({piece, way: up.has(piece.leaf) ? lifted(piece.home, start, 5) : still(piece.home)}))
+            const engines = made.pieces.filter(o => o.leaf.mesh === 'Nozzle').map(o => o.home), under = poseOf(new Vector3(engines[0].p.x, 0.62, engines[0].p.z).lerp(new Vector3(engines.at(-1)!.p.x, 0.62, engines.at(-1)!.p.z), 0.5), undefined, new Vector3(3, 0.2, 3))
+            events = Array.from({length: 26}, (_, i): Event => ({t: 0.25 + i * 0.1, what: 'blast', pose: under, much: i < 16 ? 1 : 1 - (i - 16) / 10}))
+            begin(4.6)
             return
         }
         if (k.carve || k.grow) {
@@ -263,6 +282,9 @@ async function init() {
             case 'work':
                 dust.chips(e.pose, c, /glass|water/i.test(e.of?.mesh ?? '') ? 0 : 3, groundAt(e.pose.p.x + 0.4, e.pose.p.z + 0.4, e.pose.p.y - extent(e.pose).y - 0.05, grass))
                 break
+            case 'blast':
+                dust.smoke(e.pose, SMOKE, e.much)
+                break
             case 'saw':
                 dust.ring({...e.pose, s: e.pose.s.clone().multiplyScalar(0.6)}, SAWDUST, 0.12)
             }
@@ -278,6 +300,7 @@ async function init() {
         const seen = new Set<Piece>()
         if (!live) for (const {piece, way} of real) { seen.add(piece); made.put(piece, way.at(t, out) ? copyOf(out) : null) }
         for (const o of made.pieces) if (!seen.has(o) && o.now) made.put(o, null)
+        fire.draw(!live && now.step === flyAt() ? made.pieces.filter(o => o.leaf.mesh === 'Nozzle' && o.now).map(o => o.now!) : [], t - 0.35)
         for (const {put, piece, home, way} of litter) if (live || !way.at(t, out)) put(null); else put({p: home.p, q: home.q.clone().multiply(piece.home.q.clone().invert()).multiply(piece.home.q), s: home.s})
         for (const o of made.rest) o.visible = !live && (now.step < 0 || now.step >= carveAt() && t >= now.end)
         // a few hundred years: the sun goes round and round
@@ -301,7 +324,7 @@ async function init() {
         const t = performance.now(), dt = now.seen ? Math.min(0.05, (t - now.seen) / 1000) : 0
         now.seen = t
         // (the pieces wait for their files)
-        if (now.step >= 0 && (story()[now.step].carve || story()[now.step].grow) && !made.object) return
+        if (now.step >= 0 && (story()[now.step].carve || story()[now.step].grow || story()[now.step].fly) && !made.object) return
         const moving = now.t < now.end + 1.6
         if (moving) { advance(dt * now.speed); viewer.setDirty() } else if (!now.playing) now.seen = 0
         if (now.playing && now.t > now.end) {
@@ -319,7 +342,8 @@ async function init() {
     function fit(how: 'now' | 'gently' | 'asked') {
         const {width: w, depth: d} = now.params, cam = viewer.scene.mainCamera, high = Math.max(...old().tree.leaves.filter(l => !LATE.includes(l.mesh!)).map(l => l.box.p.y + l.box.s.y / 2)), narrow = innerWidth < 700
         if (how === 'gently' && !eased && cam.position.distanceTo(placed) > 0.05) return
-        const far = Math.max(w, d, high * 2.6) * (narrow ? 1.95 : 1.04) * LENS, to = new Vector3(-far * 0.72 * side(), far * 0.44, far * 0.98 * side()), aim = new Vector3(0, high * 0.27 - far / LENS * (narrow ? 0.03 : 0.085), d * 0.05 * side())
+        // (a tall thing: as far as its height needs, and its middle higher in the picture)
+        const tall = Math.max(0, high - Math.max(w, d) * 0.55), far = Math.max(w, d, Math.min(high * 2.6, high * 1.18 + Math.max(w, d) * 0.6)) * (narrow ? 1.95 : 1.04) * LENS, to = new Vector3(-far * 0.72 * side(), far * 0.44, far * 0.98 * side()), aim = new Vector3(0, high * 0.27 + tall * 0.2 - far / LENS * (narrow ? 0.03 : 0.085), d * 0.05 * side())
         eased?.()
         if (how === 'now' || calm) { cam.position.copy(to); cam.target.copy(aim); cam.setDirty(); placed.copy(cam.position); return }
         const start = cam.position.clone(), looked = cam.target.clone(), begun = performance.now()
@@ -344,12 +368,15 @@ async function init() {
     /** another thing, or the same with other numbers (`keep`) */
     async function show(name: string, numbers: Partial<Numbers> = {}, keep = false) {
         const ask = ++asked
+        choose(null)
         if (name !== now.name) {
             const [text, json] = await Promise.all([fetch(GRAMMARS + name + '.cga').then(async r => r.text()), fetch(GRAMMARS + name + '.json').then(async r => r.json())])
             if (ask !== asked) return
             if (now.name) await blend.keep()
             Object.assign(now, {name, text, meshes: json.meshes, step: -1, playing: false, colors: Object.fromEntries(Object.entries(json.materials as Record<string, {color?: string}>).map(([k, o]) => [k, o.color ?? '#cccccc']))})
             undone.length = redone.length = 0
+            kept.clear()
+            round = Object.fromEntries(Object.entries(json.pieces as Record<string, Parameters<typeof roundShape>[0]> ?? {}).flatMap(([k, o]) => { const g = roundShape(o); return g ? [[k, g]] : [] }))
             ruin = null
             keep = false
         }
@@ -394,11 +421,14 @@ async function init() {
         blend.go(keep ? 380 : 620)
     }
 
+    const escape = (s: string) => s.replace(/[&<>]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'})[c]!), coded = (s: string) => escape(s).replace(/^(\w+)(.*?--&gt;)/, '<b>$1</b>$2')
+
     // ── The story
     async function goto(step: number) {
         const on = step === now.step + 1 && step > 0
         asked++
         live = null
+        choose(null)
         // a step on is played; anything else is no movement, and one picture goes over into the other
         if (!on) await blend.keep()
         now.step = step >= story().length ? -1 : step
@@ -425,7 +455,7 @@ async function init() {
         // (in the story its line keeps its place, so that Next stays under the pointer)
         el('rule').hidden = at < 0
         el('rule').style.visibility = lines ? '' : 'hidden'
-        el('rule-text').innerHTML = lines ? lines.replace(/[&<>]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'})[c]!).replace(/^(\w+)(.*?--&gt;)/, '<b>$1</b>$2') : ''
+        el('rule-text').innerHTML = lines ? coded(lines) : ''
         steps()
     }
     const go = (step: number) => { now.playing = false; void goto(step) }
@@ -438,6 +468,42 @@ async function init() {
     el('things').innerHTML = Object.entries(THINGS).map(([k, {title}]) => `<button data-name="${k}"><span>${title}</span></button>`).join('')
     el('things').onclick = e => { const n = (e.target as HTMLElement).closest('button')?.dataset.name; if (n && n !== now.name) void show(n) }
 
+    // ── A piece one clicks: the rules it came from, each with its box
+    let chosen: ReturnType<typeof lineage> | null = null, level = 0
+    /** the piece under a point of the picture */
+    function pointed(x: number, y: number): Node | null {
+        const box = viewer.canvas.getBoundingClientRect(), cam = viewer.scene.mainCamera, from2 = cam.getWorldPosition(new Vector3()), way = new Vector3((x - box.left) / box.width * 2 - 1, 1 - (y - box.top) / box.height * 2, 0.5).unproject(cam as any).sub(from2).normalize()
+        let best: Node | null = null, near = Infinity
+        const look = (n: Node, o: Pose) => { const far = hit(from2, way, o); if (far < near) { near = far; best = n } }
+        for (const {of, node, way: moved} of bodies) if (moved.at(now.t, out)) look(node ?? of, out)
+        for (const {piece} of real) if (piece.now) look(piece.leaf, piece.now)
+        return best
+    }
+    function choose(n: Node | null, at = 0) {
+        chosen = n && lineage(n).length ? lineage(n) : null
+        level = Math.min(at, (chosen?.length ?? 1) - 1)
+        const box = el('piece')
+        box.hidden = !chosen
+        outline.show(chosen ? chosen[level].node.box : null, Math.max(0.03, viewer.scene.mainCamera.position.distanceTo(viewer.scene.mainCamera.target) * 0.0013))
+        if (chosen) {
+            const {rule, branch, node} = chosen[level], [told] = grammar.explainRules(now.text, [{rule, branch}]), {s} = node.box, metres = [s.x, s.y, s.z].map(v => v < 0.1 ? v.toFixed(2) : v.toFixed(1)).join(' × ')
+            el('piece-way').innerHTML = chosen.map((o, i) => `<button data-level="${i}"${i === level ? ' aria-current="true"' : ''}>${grammar.plainName(o.rule)}</button>`).reverse().join('<i>›</i>')
+            el('piece-says').innerHTML = (told?.says ?? []).map(t => `<span>${escape(t)}.</span>`).join(' ')
+            el('piece-size').textContent = `${metres} m`
+            el('piece-rule').innerHTML = coded((told?.text ?? '').replace(/[ \t]+(-->)/, ' $1'))
+            el('piece-way').querySelector('[aria-current]')?.scrollIntoView({block: 'nearest', inline: 'center'})
+        }
+        viewer.setDirty()
+    }
+    el('piece-way').onclick = e => { const b = (e.target as HTMLElement).closest('button'); if (b && chosen) { level = +b.dataset.level!; const first = chosen[0].node; choose(first, level) } }
+    el('piece-close').onclick = () => choose(null)
+    let pressed: {x: number, y: number, t: number} | null = null
+    viewer.canvas.addEventListener('pointerdown', e => { pressed = e.isPrimary && e.button === 0 ? {x: e.clientX, y: e.clientY, t: performance.now()} : null })
+    viewer.canvas.addEventListener('pointerup', e => {
+        if (pressed && Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) < 5 && performance.now() - pressed.t < 400) choose(pointed(e.clientX, e.clientY))
+        pressed = null
+    })
+
     // ── Its numbers: grips on the thing itself, at every step. While one is pulled, plain blocks follow the hand
     const undone: Numbers[] = [], redone: Numbers[] = [], numbers = (): Numbers => ({seed: now.seed, params: {...now.params}})
     let start: Numbers | null = null
@@ -446,11 +512,11 @@ async function init() {
             name: now.name, kinds: KINDS, value: k => now.params[k], side: side(),
             // (in the story: the blocks that are there by now)
             box: rules => { const l = now.step >= 0 ? standing(young().tree, story(), Math.min(now.step, yearsAt() < 0 ? carveAt() - 1 : yearsAt())) : null, all = picked(old().tree, rules.map(rule => ({rule, whole: true}))); return l ? all.filter(n => l.some(o => o.box.p.distanceTo(n.box.p) < Math.max(n.box.s.x, n.box.s.y, n.box.s.z) / 2 + 0.01)).map(n => n.box) : all.map(n => n.box) },
-            grown: now.step < 0 || now.step >= growAt(), aged: now.step < 0 || yearsAt() >= 0 && now.step >= yearsAt(), finished: now.step < 0,
+            grown: now.step < 0 || now.step >= growAt(), gone: now.step >= flyAt(), aged: now.step < 0 || yearsAt() >= 0 && now.step >= yearsAt(), finished: now.step < 0,
         }),
         value: k => now.params[k],
         range: k => { const {min, max, step} = now.specs[k]; return {min, max, step: step ?? 0.1} },
-        begin: () => { start = numbers(); asked++; now.playing = false },
+        begin: () => { choose(null); start = numbers(); asked++; now.playing = false },
         pull: (k, v) => {
             now.params = {...now.params, [k]: v}
             ;({model} = old())
@@ -482,7 +548,7 @@ async function init() {
     el('tools').innerHTML = tools.map(([k, title]) => `<button id="${k}" title="${title}" aria-label="${title}">${svg(ICONS[k as keyof typeof ICONS])}</button>`).join('')
     for (const [k, , f] of tools) el(k).onclick = f
     addEventListener('keydown', e => {
-        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) back(redone, undone); else back(undone, redone) } else if (e.key === 'ArrowRight' && now.step >= 0) go(now.step + 1); else if (e.key === 'ArrowLeft' && now.step > 0) go(now.step - 1); else if (e.key === ' ' && !(e.target as HTMLElement).closest('button')) { e.preventDefault(); el('play').click() }
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) back(redone, undone); else back(undone, redone) } else if (e.key === 'Escape') choose(null); else if (e.key === 'ArrowRight' && now.step >= 0) go(now.step + 1); else if (e.key === 'ArrowLeft' && now.step > 0) go(now.step - 1); else if (e.key === ' ' && !(e.target as HTMLElement).closest('button')) { e.preventDefault(); el('play').click() }
     })
     addEventListener('resize', () => fit('gently'))
 

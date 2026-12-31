@@ -1,4 +1,4 @@
-import {BoxGeometry, BufferGeometry, Color, CylinderGeometry, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, mergeGeometries, Object3D, PhysicalMaterial, Quaternion, Vector3} from 'threepipe'
+import {BoxGeometry, BufferGeometry, Color, CylinderGeometry, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, LatheGeometry, Matrix4, mergeGeometries, Object3D, PhysicalMaterial, Quaternion, Vector2, Vector3} from 'threepipe'
 import type {Scope, ShapeModel, Trace} from './engine.js'
 import type {Pose} from './motion.js'
 
@@ -7,7 +7,7 @@ import type {Pose} from './motion.js'
 // pieces.
 
 /** A box of a rule. One with a `leaf` is a piece: the index of its terminal in the model */
-export interface Node {/** its rule, and those that handed it the whole box */ rules: string[], box: Pose, up: Node | null, parts: Node[], leaf?: number, mesh?: string, material?: string}
+export interface Node {/** its rule, and those that handed it the whole box */ rules: string[], /** the same, each with the variant that was taken */ uses: {rule: string, branch: number}[], box: Pose, up: Node | null, parts: Node[], leaf?: number, mesh?: string, material?: string}
 export interface Derivation {root: Node, leaves: Node[]}
 
 /** Some boxes: of a rule, whole; or the pieces under it (all, without one), of some kinds, but for what is under others */
@@ -28,20 +28,20 @@ export function derivation(model: ShapeModel, traces: readonly Trace[]): Derivat
         let n = nodes.get(t)
         if (!n) {
             const up = t.up ? node(t.up) : null
-            nodes.set(t, n = {rules: [t.rule], box: boxOf(t.scope), up, parts: []})
+            nodes.set(t, n = {rules: [t.rule], uses: [{rule: t.rule, branch: t.branch ?? -1}], box: boxOf(t.scope), up, parts: []})
             up?.parts.push(n)
         }
         return n
     }
     model.terminals.forEach((t, i) => {
-        const up = node(traces[i]), leaf: Node = {rules: [], box: boxOf(t.scope), up, parts: [], leaf: i, mesh: t.mesh_id, material: t.material?.id}
+        const up = node(traces[i]), leaf: Node = {rules: [], uses: [], box: boxOf(t.scope), up, parts: [], leaf: i, mesh: t.mesh_id, material: t.material?.id}
         up.parts.push(leaf)
         leaves.push(leaf)
     })
     let root = leaves[0]
     while (root.up) root = root.up
     const tidy = (n: Node) => {
-        n.parts = n.parts.map(c => { while (c.parts.length === 1 && same(c.box, c.parts[0].box)) { c.parts[0].up = n; c.parts[0].rules.push(...c.rules); c = c.parts[0] } return c })
+        n.parts = n.parts.map(c => { while (c.parts.length === 1 && same(c.box, c.parts[0].box)) { c.parts[0].up = n; c.parts[0].rules.push(...c.rules); c.parts[0].uses.push(...c.uses); c = c.parts[0] } return c })
         n.parts.forEach(tidy)
     }
     tidy(root)
@@ -81,6 +81,15 @@ export function softShapes(): Record<string, BufferGeometry> {
         Shrub: whole([crown(0, -0.02, 0, 0.36, 1.3), crown(-0.24, -0.2, 0.1, 0.24), crown(0.22, -0.18, 0.12, 0.26), crown(0.04, -0.2, -0.22, 0.26)]),
         Jar: whole([crown(0, -0.08, 0, 0.42), new CylinderGeometry(0.26, 0.2, 0.22, 12).translate(0, 0.39, 0).toNonIndexed()]),
     }
+}
+
+/** What is round, by how its piece is made: a post, a nozzle, a nose, along any axis (fluted ones are carved out of a square block) */
+export function roundShape({gen, axis, outline, flutes}: {gen?: string, axis?: string, outline?: string, flutes?: number}): BufferGeometry | undefined {
+    const lines: Record<string, [number, number][]> = {nose: [[0.5, -0.5], [0.49, -0.35], [0.45, -0.14], [0.37, 0.08], [0.25, 0.29], [0.12, 0.44], [0, 0.5]], nozzle: [[0.5, -0.5], [0.41, -0.2], [0.32, 0.1], [0.25, 0.35], [0.23, 0.5], [0, 0.5]]}
+    const g = gen === 'post' && !flutes ? new CylinderGeometry(0.5, 0.5, 1, 32) : gen === 'turned' && outline && lines[outline] ? new LatheGeometry(lines[outline].map(([x, y]) => new Vector2(x, y)), 32) : undefined
+    if (!g) return
+    g.attributes.uv.array.fill(0.5)
+    return axis === 'x' ? g.rotateZ(-Math.PI / 2) : axis === 'z' ? g.rotateX(Math.PI / 2) : g
 }
 
 const matrix = new Matrix4(), size = new Vector3()

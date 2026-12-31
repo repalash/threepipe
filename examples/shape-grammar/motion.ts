@@ -96,6 +96,17 @@ export const loosened = (was: Pose, o: Pose, start: number): Way => ({
     },
 })
 
+/** Off the ground at `start`: slowly at first, ever faster; `gone` later it is out of sight */
+export const lifted = (o: Pose, start: number, gone: number): Way => ({
+    end: start + gone,
+    at(t, out) {
+        const x = Math.max(0, t - start)
+        put(out, o)
+        out.p.y += 2.6 * x * x
+        return x < gone
+    },
+})
+
 /** A recorded way: sixty places a second, as x y z and a turn, from `start` on */
 export const recorded = (o: Pose, track: Float32Array, start = 0): Way => {
     const n = track.length / 7
@@ -135,7 +146,7 @@ export function landings(poses: readonly Pose[], wished: readonly number[]): num
             if (j === i || foot(j) >= foot(i) - 0.02) continue
             const gap = foot(i) - (poses[j].p.y + half[j].y)
             if (gap < -0.6 && half[j].y > 0.3 || gap > 0.15) continue
-            if (Math.abs(poses[i].p.x - poses[j].p.x) < half[i].x + half[j].x + 0.02 && Math.abs(poses[i].p.z - poses[j].p.z) < half[i].z + half[j].z + 0.02) out[i] = Math.max(out[i], out[j] + 0.2)
+            if (Math.abs(poses[i].p.x - poses[j].p.x) < half[i].x + half[j].x + 0.02 && Math.abs(poses[i].p.z - poses[j].p.z) < half[i].z + half[j].z + 0.02) out[i] = Math.max(out[i], out[j] + 0.13)
         }
     }
     return out

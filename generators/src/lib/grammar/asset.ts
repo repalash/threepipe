@@ -201,8 +201,16 @@ function blankComments(text: string): {code: string[], inComment: boolean[], dir
 const STEPS = ['Align', 'Attach', 'Center', 'Comp', 'Extrude', 'Fit', 'I', 'Label', 'Mat', 'Mirror', 'Offset', 'Pick', 'Polygon', 'RegSnap', 'Repeat', 'Roof', 'Rotate', 'Scale', 'Scatter', 'ShapeL', 'ShapeU', 'Size', 'Split', 'SplitArea', 'Taper', 'Translate']
 /** how many letters differ */
 function apart(a: string, b: string): number {
-    let row = Array.from({length: b.length + 1}, (_, i) => i)
-    for (let i = 1; i <= a.length; i++) row = row.reduce((next: number[], _, j) => [...next, j ? Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)) : i], [])
+    const row = Array.from({length: b.length + 1}, (_, i) => i)
+    for (let i = 1; i <= a.length; i++) {
+        let before = row[0]
+        row[0] = i
+        for (let j = 1; j <= b.length; j++) {
+            const up = row[j]
+            row[j] = Math.min(up + 1, row[j - 1] + 1, before + (a[i - 1] === b[j - 1] ? 0 : 1))
+            before = up
+        }
+    }
     return row[b.length]
 }
 

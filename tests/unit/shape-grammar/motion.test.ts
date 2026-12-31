@@ -8,7 +8,7 @@ import * as grammar from '../../../generators/src/lib/grammar/index.js'
 import {derivation, type Derivation} from '../../../examples/shape-grammar/blocks.js'
 import {build, standing} from '../../../examples/shape-grammar/build.js'
 import {extent, type Pose, poseOf} from '../../../examples/shape-grammar/motion.js'
-import {COTTAGE, RUINS, type Step} from '../../../examples/shape-grammar/stories.js'
+import {COTTAGE, ROCKET, RUINS, type Step} from '../../../examples/shape-grammar/stories.js'
 
 function tree(name: string, params: Record<string, number>): Derivation {
     const g = grammar.parseGrammarText(readFileSync(new URL(`../../../generators/grammars/${name}.cga`, import.meta.url), 'utf8')), i = grammar.grammarInterpreter(g), [w, d] = g.lot!
@@ -20,11 +20,12 @@ function tree(name: string, params: Record<string, number>): Derivation {
 const STORIES: [string, Step[], Derivation, number][] = [
     ...Object.entries(RUINS).map(([plan, steps]): [string, Step[], Derivation, number] => [`ruins ${plan}`, steps, tree('ruins', {Plan: +plan, Decay: 0}), 1]),
     ['cottage', COTTAGE, tree('cottage', {}), -1],
+    ['rocket', ROCKET, tree('rocket', {}), 1],
 ]
 const bottom = (o: Pose) => o.p.y - extent(o).y, top = (o: Pose) => o.p.y + extent(o).y
 
 describe.each(STORIES)('%s', (_name, steps, of, side) => {
-    const doing = steps.map((step, k) => step.years || step.carve || step.grow ? null : build(of, steps, k, side))
+    const doing = steps.map((step, k) => step.years || step.carve || step.grow || step.fly ? null : build(of, steps, k, side))
 
     test('each step does something, and is over in four and a half seconds', () => {
         doing.forEach((d, k) => { if (d) { expect(d.bodies.length + d.marks.length, steps[k].say).toBeGreaterThan(0); expect(d.end, steps[k].say).toBeGreaterThan(0.3); expect(d.end, steps[k].say).toBeLessThan(4.5) } })

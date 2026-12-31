@@ -16,9 +16,11 @@ export interface Thing {
     grown: boolean
     aged: boolean
     finished: boolean
+    /** it has flown away */
+    gone: boolean
 }
 
-export function grips({name, kinds, value, box, grown, aged, finished}: Thing): Grip[] {
+export function grips({name, kinds, value, box, grown, aged, finished, gone}: Thing): Grip[] {
     const near = (rules: string[], x: number, z: number): Pose | null => { const l = box(rules); return l.length ? l.reduce((a, b) => b.p.x * x + b.p.z * z > a.p.x * x + a.p.z * z ? b : a) : null }
     const percent = (v: number) => `${Math.round(v * 100)}%`
     const plot: Grip[] = [
@@ -34,6 +36,14 @@ export function grips({name, kinds, value, box, grown, aged, finished}: Thing): 
             ...roof ? [{key: 'RoofH', color: UP, icon: 'arrow', axis: 1, per: 1, at: () => [wall.p.x, eave() + value('RoofH') + 0.3, wall.p.z], face: () => flat(eave() + value('RoofH')), text: (v: number) => `Roof height  ${v} m`} as Grip] : [],
             ...finished || grown ? [{key: 'Wear', color: DARK, icon: 'crack', dots: 12, at: (x: number, z: number) => [wall.p.x - x * wall.s.x * 0.34, wall.p.y, wall.p.z + z * wall.s.z / 2], text: (v: number) => `Wear  ${percent(v)}`} as Grip] : [],
         ] as Grip[] : [], ...grown ? [{key: 'Grass', color: DARK, icon: 'leaf', dots: 9, at: (x: number, z: number) => [x * value('width') * 0.4, 0.3, z * value('depth') * 0.4], text: (v: number) => `Grass  ${v} tufts a m²`} as Grip] : []]
+    }
+    if (name === 'rocket') {
+        if (gone) return plot
+        const nose = box(['Nose']).reduce<Pose | null>((a, b) => !a || b.p.y > a.p.y ? b : a, null), skirt = near(['Engines'], 0, 0), booster = near(['BoosterBody'], -1, 1), fin = near(['FinAt'], -1, 1)
+        return [...plot, ...nose ? [{key: 'Height', color: UP, icon: 'arrow', axis: 1, per: 1, at: () => [nose.p.x, nose.p.y + nose.s.y / 2 + 0.7, nose.p.z], text: (v: number) => `Height  ${v} m`} as Grip] : [],
+            ...skirt ? [{key: 'Radius', color: UP, icon: 'arrow', axis: 0, per: 0.5, at: (x: number) => [skirt.p.x + x * (value('Radius') + 0.25), 1.6 + value('Height') * 0.72, skirt.p.z], text: (v: number) => `Radius  ${v} m`} as Grip] : [],
+            ...nose ? [{key: 'Boosters', color: MANY, icon: 'kinds', dots: 24, badge: (v: number) => String(v), at: () => booster ? [booster.p.x, booster.p.y, booster.p.z + booster.s.z / 2] : [nose.p.x, 1.6 + value('Height') * 0.4, nose.p.z + value('Radius')], text: (v: number) => v === 1 ? '1 booster' : `${v} boosters`} as Grip] : [],
+            ...fin ? [{key: 'Fins', color: DARK, icon: 'kinds', dots: 30, badge: (v: number) => String(v), at: () => [fin.p.x, fin.p.y - 0.9, fin.p.z], text: (v: number) => `${v} fins`} as Grip] : []]
     }
     const kind = Math.round(value('Plan')), tall = kind === 1 ? ['WallBay'] : kind === 4 ? ['Column'] : null, body = [[], ['WallBay'], ['Pier'], ['Tier'], ['Column'], ['Stage']][kind]
     return [...plot,

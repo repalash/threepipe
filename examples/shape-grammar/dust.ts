@@ -1,4 +1,4 @@
-import {Color, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, Object3D, PhysicalMaterial, Quaternion, TetrahedronGeometry, Vector3} from 'threepipe'
+import {Color, ConeGeometry, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshBasicMaterial, Object3D, PhysicalMaterial, Quaternion, TetrahedronGeometry, Vector3} from 'threepipe'
 import {extent, type Pose} from './motion.js'
 
 // Dust that is knocked up where a thing touches down, and flakes that fly off where stone is worked. Both go by the clock
@@ -58,6 +58,15 @@ export class Dust extends Object3D {
         if (this._puffs.length > MANY) this._puffs.splice(0, this._puffs.length - MANY)
     }
 
+    /** smoke that rolls away over the ground from under engines */
+    smoke(o: Pose, color: Color, much: number) {
+        for (let k = 0; k < 16; k++) {
+            const a = this._r() * Math.PI * 2, go = (4 + this._r() * 7) * much
+            this._puffs.push({at: new Vector3(o.p.x + Math.cos(a) * 1.2, o.p.y + this._r() * 0.6, o.p.z + Math.sin(a) * 1.2), v: new Vector3(Math.cos(a) * go, 0.5 + this._r() * 1.6, Math.sin(a) * go), size: 1.1 + this._r() * 1.7, born: this._now, life: 1.6 + this._r() * 1.8, color})
+        }
+        if (this._puffs.length > MANY) this._puffs.splice(0, this._puffs.length - MANY)
+    }
+
     /** a few flakes off a worked block, with a little dust; they fall to `ground` */
     chips(o: Pose, color: Color, n: number, ground: number) {
         const half = extent(o)
@@ -99,5 +108,39 @@ export class Dust extends Object3D {
             o.instanceColor!.needsUpdate = true
         }
         return !!(this._puffs.length + this._flakes.length)
+    }
+}
+
+/** Flames under engines: two cones each, the inner one bright, never quite still */
+export class Fire extends Object3D {
+    private _outer: InstancedMesh
+    private _inner: InstancedMesh
+
+    constructor(most = 40) {
+        super()
+        const make = (color: Color, opacity: number) => {
+            const material = new MeshBasicMaterial({color, transparent: true, opacity, depthWrite: false})
+            material.toneMapped = false
+            const o = new InstancedMesh(new ConeGeometry(0.5, 1, 20, 1, true).rotateX(Math.PI).translate(0, -0.5, 0), material, most)
+            o.frustumCulled = false
+            o.visible = false
+            this.add(o)
+            return o
+        }
+        this._outer = make(new Color(3, 1.1, 0.25), 0.75)
+        this._inner = make(new Color(4, 3.4, 2), 0.95)
+    }
+
+    draw(engines: readonly Pose[], t: number) {
+        const on = Math.min(1, Math.max(0, t) * 3)
+        for (const [o, wide, long] of [[this._outer, 1, 1], [this._inner, 0.55, 0.6]] as const) {
+            o.visible = on > 0 && !!engines.length
+            o.count = engines.length
+            engines.forEach((e, i) => {
+                const wave = 1 + 0.13 * Math.sin(t * 47 + i * 2.1) + 0.08 * Math.sin(t * 83 + i)
+                o.setMatrixAt(i, m.compose(p.set(e.p.x, e.p.y - e.s.y / 2 + 0.05, e.p.z), q.identity(), s.set(e.s.x * 0.92 * wide, e.s.y * 3.2 * long * on * wave, e.s.z * 0.92 * wide)))
+            })
+            o.instanceMatrix.needsUpdate = true
+        }
     }
 }

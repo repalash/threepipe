@@ -44,6 +44,11 @@
         #play, #back { width: 40px; height: 40px; border-radius: 12px; flex: none; } #play:hover, #back:hover:not(:disabled) { background: #ffffff1c; } #play svg { fill: currentColor; stroke-width: 1.5; }
         #next { height: 40px; padding: 0 18px; gap: 5px; border-radius: 12px; flex: none; background: var(--gold); color: #3a2a10; font-weight: 680; white-space: nowrap; } #next:hover { background: #ffe3b4; } #next svg { width: 15px; height: 15px; stroke-width: 2.6; margin-right: -4px; }
         #rule { margin: 2px 0 -2px; font-size: 12px; color: #a5aeca; } #rule summary { cursor: pointer; width: max-content; padding: 4px 0; } #rule pre { margin: 6px 0 4px; font: 12.5px/1.6 ui-monospace, Menlo, monospace; color: #e6e9f5; white-space: pre-wrap; max-height: 22vh; overflow: auto; } #rule b { color: var(--gold); font-weight: 600; }
+        /* a piece, and the rules it came from */
+        #piece { position: fixed; right: var(--edge); top: calc(var(--edge) + env(safe-area-inset-top)); width: min(380px, calc(100vw - 2 * var(--edge))); padding: 14px 16px 15px; border-radius: 18px; background: var(--paper); box-shadow: var(--shadow); z-index: 4; animation: come .2s ease; }
+        #piece-way { display: flex; align-items: center; gap: 2px; overflow-x: auto; scrollbar-width: none; margin: 0 26px 9px -5px; font-size: 12.5px; } #piece-way button { flex: none; padding: 4px 6px; border-radius: 7px; color: var(--muted); white-space: nowrap; } #piece-way button:hover:not([aria-current]) { background: #2b3a6714; } #piece-way [aria-current] { background: var(--pine); color: #fff; font-weight: 650; } #piece-way i { color: #a3abc2; font-style: normal; flex: none; }
+        #piece-says { margin: 0; font: 18px/1.32 Georgia, serif; letter-spacing: -.2px; } #piece-size { margin: 7px 0 0; font-size: 12.5px; color: var(--muted); } #piece pre { margin: 10px 0 0; padding: 9px 11px; border-radius: 10px; background: #18213d; color: #e6e9f5; font: 12px/1.6 ui-monospace, Menlo, monospace; white-space: pre-wrap; max-height: 24vh; overflow: auto; } #piece pre b { color: var(--gold); font-weight: 600; }
+        #piece-close { position: absolute; right: 9px; top: 9px; width: 30px; height: 30px; border-radius: 9px; font-size: 19px; line-height: 1; color: var(--muted); } #piece-close:hover { background: #2b3a6714; }
         /* the grips */
         #handles { position: fixed; inset: 0; pointer-events: none; overflow: hidden; --grip: 31px; } #handles > svg { position: absolute; inset: 0; width: 100%; height: 100%; } #handles polygon { fill: currentColor; fill-opacity: .16; stroke: #fffdf5; stroke-width: 1.5; stroke-linejoin: round; }
         .grip { position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center; justify-content: center; gap: 4px; width: var(--grip); height: var(--grip); border-radius: 50%; border: 2px solid #fffdf6; background: var(--ink3); color: #fff; box-shadow: 0 2px 7px #12231870, 0 0 0 1px #17261926; pointer-events: auto; cursor: grab; touch-action: none; outline: none; transition: box-shadow .12s ease, opacity .15s ease; } .grip::before { content: ''; position: absolute; inset: -7px; } .grip.land { border-radius: 9px; }
@@ -51,13 +56,14 @@
         .grip:is(:hover, :focus-visible, .pull) { box-shadow: 0 0 0 4px #fff8, 0 2px 8px #172814aa; z-index: 2; } .grip.pull { cursor: grabbing; } .pulling .grip:not(.pull) { opacity: .4; }
         #measure { position: absolute; transform: translateX(-50%); padding: 6px 12px; border-radius: 9px; background: #18213df5; color: #fffdf6; font-size: 13px; font-weight: 600; white-space: pre; box-shadow: var(--shadow); z-index: 3; }
         @media (max-width: 700px) {
+            #piece { top: calc(var(--edge) + 58px + env(safe-area-inset-top)); left: var(--edge); right: var(--edge); width: auto; } #piece pre { display: none; }
             #deck { padding: 12px 14px 10px; border-radius: 18px; } #say { font-size: 18px; } #line { gap: 4px; flex-wrap: wrap; justify-content: space-between; } #timeline { order: -1; flex: 1 0 100%; height: 30px; } #things button { min-width: 0; padding: 0 11px 9px; } #tools button { width: 33px; } #reset, #fit { display: none; }
         }
         @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
         /* (a film has no controls in it) */
-        .film :is(#top, #deck, #handles, #busy) { display: none; }
+        .film :is(#top, #deck, #handles, #busy, #piece) { display: none; }
     </style>
-    <script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./stories.ts;./build.ts;./motion.ts;./fall.ts;./blocks.ts;./made.ts;./marks.ts;./dust.ts;./grips.ts;./handles.ts;./scene.ts;./engine.ts"></script>
+    <script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./stories.ts;./build.ts;./motion.ts;./fall.ts;./blocks.ts;./made.ts;./marks.ts;./dust.ts;./grips.ts;./handles.ts;./pick.ts;./scene.ts;./engine.ts"></script>
 </head>
 <body>
 <noscript>This threepipe example needs JavaScript. Its source and instructions for agents: <a href="../llms.txt">llms.txt</a></noscript>
@@ -65,6 +71,7 @@
 <main id="stage"><canvas id="mcanvas" aria-label="A 3D model. Drag to turn it, right-drag or use two fingers to move, scroll or pinch to zoom."></canvas></main>
 <div id="handles" role="group" aria-label="Its numbers: grips on the model"></div>
 <div id="top"><div id="things" role="group" aria-label="What to make"></div><div id="tools"></div></div>
+<aside id="piece" aria-label="The piece you clicked" hidden><div id="piece-way"></div><p id="piece-says"></p><p id="piece-size"></p><pre id="piece-rule"></pre><button id="piece-close" aria-label="Close">×</button></aside>
 <div id="busy" role="status" hidden><span id="busy-what"></span><div class="bar"></div></div>
 <div id="deck">
     <div id="head"><span id="kind"></span><span id="count"></span></div>
