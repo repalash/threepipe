@@ -23,6 +23,7 @@ import {
 } from '@threepipe/plugin-human'
 import {type CharacterExpression, type CharacterInfo, CharacterRig} from '@threepipe/plugin-character'
 import {type FaceIdentity, FaceModel, smoothNormals} from './FaceModel'
+import {fitHaircut, HAIRCUTS, type Haircut, haircutStrands, headWith, readHaircut} from './haircut'
 import {type JewelrySettings, makeJewelry} from './jewelry'
 import {growLashes} from './lashes'
 import {dressTop, funnelNeck, type TopSettings} from './top'
@@ -84,6 +85,8 @@ export interface FaceRecipe extends FaceIdentity {
         crown?: number
         /** 0: straight, 1: coils */
         curls?: number
+        /** A haircut that someone made: a name from {@link HAIRCUTS} or a URL, in place of hair that grows by the numbers here. Of these, `amount`, `color`, `grey` and `shine` count */
+        cut?: string
         /** Ringlets in place of {@link curls}: how wide they are, mm. 3 to 6 for coily hair, up to 20 for curly hair. Hair keeps its length, so it looks shorter */
         coils?: number
         color?: HairColor
@@ -263,7 +266,8 @@ const inputs = {
     shape: (r: FaceRecipe) => [r.lines, r.neck, r.seed, r.feminine, r.ancestry, r.variety, r.shape, r.modes, r.age ?? 30],
     iris: (r: FaceRecipe) => [r.eyes?.color ?? 'brown'],
     sclera: (r: FaceRecipe) => [r.eyes?.veins, r.eyes?.yellow, r.seed],
-    hair: (r: FaceRecipe) => [r.hair, r.seed],
+    // a haircut lies on the shape of this person
+    hair: (r: FaceRecipe): unknown[] => [r.hair, r.seed, ...r.hair?.cut ? inputs.shape(r) : []],
     brows: (r: FaceRecipe) => [r.brows, r.eyes?.lashes, r.hair?.color, r.hair?.grey, r.hair?.shine, r.seed],
     beard: (r: FaceRecipe) => [r.beard, r.hair?.color, r.hair?.grey, r.hair?.shine, r.seed],
     fuzz: (r: FaceRecipe) => [r.fuzz, r.hair?.color, r.skin?.melanin, r.seed],
@@ -534,7 +538,7 @@ export class Face {
                 for (const o of scleraOf(r, this._scleraSize)) out.push(await pace.run(createScleraMapSteps(o)))
                 return out
             },
-            hair: async() => pace.run(this._growHair(r)), brows: async() => pace.run(this._makeBrows(r, r.brows?.mask ? sampler(await this._picture(r.brows.mask)) : undefined)), beard: async() => pace.run(this._growBeard(r, r.beard?.mask && (r.beard.amount ?? 0) > 0 ? sampler(await this._picture(r.beard.mask)) : undefined)), fuzz: async() => pace.run(this._growFuzz(r)),
+            hair: async() => r.hair?.cut && (r.hair.amount ?? 1) > 0 ? this._wearCut(r, r.hair.cut, pace) : pace.run(this._growHair(r)), brows: async() => pace.run(this._makeBrows(r, r.brows?.mask ? sampler(await this._picture(r.brows.mask)) : undefined)), beard: async() => pace.run(this._growBeard(r, r.beard?.mask && (r.beard.amount ?? 0) > 0 ? sampler(await this._picture(r.beard.mask)) : undefined)), fuzz: async() => pace.run(this._growFuzz(r)),
         }
         return make[part]()
     }
@@ -747,7 +751,7 @@ export class Face {
         }
         hair.name = part
         if (part === 'fuzz') hair.castShadow = false
-        HairPlugin.Follow(hair, this.head as any, this._rest.attributes.position)
+        HairPlugin.Follow(hair, this.head as any, this._grownOn.get(hair) ?? this._rest.attributes.position)
     }
 
     /** Hair that was replaced, and is still on the GPU */
@@ -760,6 +764,35 @@ export class Face {
 
     private *_strands(strands: Steps<HairStrands>, settings: HairSettings): Steps<Mesh2> {
         return HairPlugin.CreateHair(yield *createHairGeometrySteps(yield *strands), settings)
+    }
+
+    private _cuts = new Map<string, Promise<Haircut>>()
+    /** The vertices that hair was made for, when these are not those of the model at rest */
+    private _grownOn = new WeakMap<Mesh2, BufferAttribute>()
+
+    /** A haircut from a file ({@link HAIRCUTS}), with short hair of the same colour under it */
+    private async _wearCut(r: FaceRecipe, name: string, pace: Pace): Promise<Mesh2> {
+        const url = HAIRCUTS[name] ?? name, {amount = 1, color, grey = 0, shine = 1} = r.hair ?? {}, mm = 1e-3
+        if (!url.includes('/')) throw new Error(`Face: no haircut ${name}. There are: ${Object.keys(HAIRCUTS).join(', ')}, or a URL`)
+        let cut = this._cuts.get(url)
+        if (!cut) {
+            this._cuts.set(url, cut = fetch(url).then(async a => {
+                if (!a.ok) throw new Error(`Face: the haircut ${url} did not load (${a.status})`)
+                return readHaircut(await a.arrayBuffer())
+            }))
+            cut.catch(() => this._cuts.delete(url)) // asked for again the next time
+        }
+        const {position, normal} = await this._form(r, pace, true), now = position.slice(), out = normal.slice(), share = this._strandShare, seed = r.seed ?? 0
+        const fitted = await pace.run(fitHaircut(await cut, {rest: this._rest.attributes.position.array, now, normal: out}, Math.min(1, amount) * share))
+        const head = headWith(this._rest, now, out), pigment = pigmentOf(color), wider = 1 / share ** 0.8
+        const under = await pace.run(growHairSteps(head as any, {count: Math.round(130000 * share), mask: 'scalp', seed: seed + 1, length: 14 * mm, lengthVariation: 0.4, points: 6, radius: 4.2e-5 * wider, edge: 0.3, gravity: 0.5, pigment, grey, comb: (p, n) => {
+            // down and to the back, flat on the head
+            const way = new Vector3(0.5 * Math.sign(p.x), -0.5, -1)
+            return way.lerp(new Vector3(0, -1, 0), MathUtils.smoothstep(Math.abs(way.dot(n)), 0.5, 1)).multiplyScalar(3)
+        }}))
+        const hair = HairPlugin.CreateHair(await pace.run(createHairGeometrySteps(haircutStrands(fitted, under, {pigment, grey, radius: 4.6e-5 * wider}, seededRandom(seed + 7)))), {scatter: 0.6, specular: 1.7 * shine, roughness: 0.3, minWidth: 0.25, depth: 1.5, tufts: 0.35})
+        this._grownOn.set(hair, head.attributes.position as BufferAttribute)
+        return hair
     }
 
     private *_growHair({hair: h = {}, seed = 0}: FaceRecipe): Steps<Mesh2 | undefined> {
@@ -908,10 +941,16 @@ export class Face {
     }
 
     /** Smile, pucker, frown and blink, 0 to 1. What is left out stays */
-    setExpression(e: FaceExpression) { this.rig.setExpression(e as Record<string, number>) }
+    setExpression(e: FaceExpression) { if (this.rig.setExpression(e as Record<string, number>)) this._drawAgain() }
 
     /** Turns the head, in degrees: to its left, down and to its shoulder */
-    turn(yaw: number, pitch = 0, roll = 0) { this.rig.turn(yaw, pitch, roll) }
+    turn(yaw: number, pitch = 0, roll = 0) {
+        this.rig.turn(yaw, pitch, roll)
+        this._drawAgain()
+    }
+
+    /** A viewer that stands still draws again */
+    private _drawAgain() { this.object.setDirty?.({change: 'face', refreshScene: false}) }
 
     /** Both eyes look at a place in the world, as far as eyes turn */
     lookAt(target: Vector3) {

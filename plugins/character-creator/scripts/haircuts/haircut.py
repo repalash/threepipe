@@ -2,8 +2,9 @@
 
     FACE_WORK=... python3 haircut.py <mesh.obj> <out> [strands]
 
-The texture of such a mesh runs along the hair: each strand follows a line of the same u, from triangle to triangle. Writes <out>.f32 (POINTS
-places for each strand, in the space of the head) and <out>.tri (the triangle of the head that each one grows on).
+The texture of such a mesh runs along the hair: each strand follows a line of the same u, from triangle to triangle. Writes <out>.cut: for
+each strand the triangle of the head that it grows on, and POINTS places, in the space of the head at rest. The strands are in a random
+order: the first half of them is the same haircut, for phones.
 """
 import json, os, sys
 import numpy as np
@@ -161,8 +162,13 @@ def main(path, out, count=45000):
     random.shuffle(P)
     used, triangle = np.unique(F), np.zeros(len(H), np.uint32)
     triangle[F.ravel()] = np.repeat(np.arange(len(F)), 3)
-    P.astype(np.float32).tofile(out + '.f32')
-    triangle[used[cKDTree(H[used]).query(P[:, 0])[1]]].tofile(out + '.tri')
+    low, size = P.reshape(-1, 3).min(0), np.ptp(P.reshape(-1, 3), 0)
+    with open(out + '.cut', 'wb') as f:
+        # read by readHaircut() in src/face/haircut.ts
+        np.array([0x54554348, 1, len(P), POINTS], np.uint32).tofile(f)
+        np.r_[low, size].astype(np.float32).tofile(f)
+        triangle[used[cKDTree(H[used]).query(P[:, 0])[1]]].tofile(f)
+        np.round((P - low) / size * 65535).astype(np.uint16).tofile(f)
     print(out, len(P), 'strands')
 
 

@@ -166,11 +166,12 @@ export function makeStage(canvas: HTMLCanvasElement) {
         async still(frames = 14, seconds = 10): Promise<ImageBitmap> {
             await new Promise<void>(done => {
                 let n = 0
-                const count = () => {
-                        if (++n < frames && performance.now() < end) return viewer.setDirty()
+                const count = () => { if (++n >= frames) stop() }, stop = () => {
+                        clearTimeout(late)
                         viewer.removeEventListener('postRender', count)
                         done()
-                    }, end = performance.now() + 1000 * seconds
+                    }, late = setTimeout(stop, 1000 * seconds)
+                // once: ProgressivePlugin goes on by itself, and each further one would begin the picture again
                 viewer.addEventListener('postRender', count)
                 viewer.setDirty()
             })

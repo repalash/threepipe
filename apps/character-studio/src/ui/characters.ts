@@ -4,7 +4,7 @@ import {ask} from './ask'
 import {h} from './controls'
 
 /** The characters in the drive of the person, to open one. `open` gets a new one too, without where it is saved */
-export function charactersDialog(o: {fresh(): Character, open(c: Character, saved?: SavedAs): Promise<boolean>, now(): SavedAs | undefined}) {
+export function charactersDialog(o: {fresh(): Character, open(c: Character, saved?: SavedAs): Promise<boolean>, now(): SavedAs | undefined, deleted(item: string): void}) {
     const list = h('.character-list'), note = h('p.hint'), dialog = h('dialog.sheet', {'aria-label': 'My characters'}, h('header', {}, h('h2', {}, 'My characters'), h('button.round', {type: 'button', 'aria-label': 'Close', onclick: () => dialog.close()}, '×')), list, note)
     const fail = (e: unknown) => { note.textContent = messageOf(e) }
     const fill = async() => {
@@ -25,6 +25,7 @@ export function charactersDialog(o: {fresh(): Character, open(c: Character, save
                         if (!await ask(`Delete ${it.name} from your drive? This cannot be undone.`, 'Delete')) return
                         try {
                             await removeCharacter(it.id)
+                            o.deleted(it.id)
                             box.remove()
                         } catch (e) { fail(e) }
                     }}, '×'), box = h('.character-box', {}, card, remove)

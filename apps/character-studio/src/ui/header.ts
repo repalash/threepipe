@@ -68,7 +68,7 @@ export function header(o: {session: Session, studio: Studio, stages: readonly st
         button.title = auth.signedIn ? auth.email ?? '' : 'Keep your characters in your threepipe drive'
     }
     const account = menu(button, async() => auth.signedIn ? [
-        {label: 'My characters', small: 'Drive', run: () => charactersDialog({fresh: o.fresh, now: () => session.saved, open: async(c, at) => session.open(c, at)})},
+        {label: 'My characters', small: 'Drive', run: () => charactersDialog({fresh: o.fresh, now: () => session.saved, open: async(c, at) => session.open(c, at), deleted: i => session.deleted(i)})},
         {label: 'Sign out', small: auth.email, run: async() => {
             await signOut()
             who()

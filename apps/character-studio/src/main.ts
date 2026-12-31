@@ -62,7 +62,6 @@ async function start() {
     const show = () => {
         const to = location.hash.slice(1)
         now?.leave?.()
-        document.querySelector('.trio')?.remove()
         name = to in SCREENS ? to as ScreenName : 'home'
         document.body.dataset.screen = name
         now = SCREENS[name](app)

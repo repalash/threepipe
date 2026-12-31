@@ -72,8 +72,13 @@ function options(names: string[], get: () => string | undefined, set: (n: string
 let part = 'Hair'
 
 export function styleScreen(app: App): Screen {
-    const {studio} = app, title = h('h1'), compare = h('button.quiet', {type: 'button', onclick: () => document.body.append(trio(app, CUTS))}, 'Compare three'), body = h('.controls'), tabs = h('.parts', {role: 'tablist'})
-    let controls: Control[] = []
+    const {studio} = app, title = h('h1'), compare = h('button.quiet', {type: 'button', onclick: () => {
+            comparing = trio(app, CUTS, () => {
+                comparing = undefined
+                if (!left) draw()
+            })
+        }}, 'Compare three'), body = h('.controls'), tabs = h('.parts', {role: 'tablist'})
+    let controls: Control[] = [], comparing: {close(): void} | undefined, left = false
     const draw = () => {
         const p = PARTS[part]
         title.textContent = part
@@ -90,6 +95,11 @@ export function styleScreen(app: App): Screen {
     draw()
     return {
         refresh: () => controls.forEach(c => c.refresh()),
+        // the haircuts to compare are on the person until then
+        leave: () => {
+            left = true
+            comparing?.close()
+        },
         element: h('section.panel', {}, h('.step', {}, h('b', {}, '03'), ' / Style'), h('.title-row', {}, title, compare), tabs, body, h('.foot', {}, h('button.primary', {type: 'button', onclick: () => app.save()}, 'Apply look'))),
     }
 }

@@ -6,10 +6,9 @@ It needs Python with numpy and scipy, and the face model in `$FACE_WORK/base` ([
 
 ```bash
 export FACE_WORK=../face-work
-python3 haircut.py culturalibre_hair_05.obj crop 45000   # writes crop.f32 and crop.tri
+python3 haircut.py culturalibre_hair_05.obj crop 45000   # writes crop.cut
 ```
 
-- `.f32`: x, y, z of 14 points for each strand, from its root, in metres, in the space of the head at rest
-- `.tri`: the triangle of the head that it grows on (`HairStrands.triangles`)
-
-Nothing loads these files yet. [The plan](../../../human/plans/character-studio.md) says what is next.
+A `.cut` is one file of about 4 MB for 45,000 strands. `hair.cut` of a recipe is its URL, or a name from `HAIRCUTS` (`src/face/haircut.ts`): `Face` lays it on
+the head of each person as a whole, keeps it out of the skin and grows short hair under it. The strands are in a random order, so the first half of them is
+the same cut, for phones.

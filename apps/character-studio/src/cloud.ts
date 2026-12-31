@@ -66,7 +66,7 @@ const FILE = 'character.json', COVER = 'cover.jpg', FOLDER = 'Characters'
 /** The character in the drive is not the one that was read here: another tab or device saved it */
 export class ChangedElsewhere extends Error {}
 /** Where a character is saved, and the version that is there */
-export interface SavedAs {item: string, stamp: string}
+export interface SavedAs {item: string, stamp: string, /** Whose drive it is in */ account?: string}
 
 let folders: Promise<string> | undefined, of: string | undefined
 async function folder(): Promise<string> {
@@ -95,11 +95,18 @@ export async function listCharacters(): Promise<DriveItem[]> {
     return (await drive.list(await folder())).items.sort((a, b) => b.updated.localeCompare(a.updated))
 }
 
+/** Saves over `saved`, unless it is in the drive of someone else, or was deleted: then as a new one */
 export async function saveCharacter(c: Character, cover: Blob | null, saved: SavedAs | undefined): Promise<SavedAs> {
+    if (saved && saved.account !== auth.email) saved = undefined
     const stamp = crypto.randomUUID(), file = json({...c, stamp})
-    if (!saved) return {item: (await drive.saveFolder(c.name, [{path: FILE, blob: file}, ...cover ? [{path: COVER, blob: cover}] : []], {folder: await folder(), entry: FILE})).id, stamp}
+    if (!saved) return {item: (await drive.saveFolder(c.name, [{path: FILE, blob: file}, ...cover ? [{path: COVER, blob: cover}] : []], {folder: await folder(), entry: FILE})).id, stamp, account: auth.email}
     const changed = () => new ChangedElsewhere('This character was changed in another tab or on another device.')
-    const {blob, etag} = await drive.readTagged(saved.item, FILE), there = JSON.parse(await blob.text())
+    const found = await drive.readTagged(saved.item, FILE).catch(e => {
+        if (e instanceof CloudDriveError && e.status === 404) return undefined
+        throw e
+    })
+    if (!found) return saveCharacter(c, cover, undefined)
+    const {blob, etag} = found, there = JSON.parse(await blob.text())
     if (there.stamp !== saved.stamp) throw changed()
     try {
         await drive.write(saved.item, FILE, file, {ifMatch: etag})
@@ -109,12 +116,12 @@ export async function saveCharacter(c: Character, cover: Blob | null, saved: Sav
     // the character is saved now: its picture and its name in the list may come with the next one
     if (cover) await drive.write(saved.item, COVER, cover).catch(e => console.warn('Character Studio: no picture saved', e))
     if (there.name !== c.name) await drive.rename(saved.item, c.name).catch(e => console.warn('Character Studio: not renamed', e))
-    return {item: saved.item, stamp}
+    return {item: saved.item, stamp, account: auth.email}
 }
 
 export async function openCharacter(item: string): Promise<{character: Character, saved: SavedAs}> {
     const data = JSON.parse(await (await drive.read(item, FILE)).text())
-    return {character: readCharacter(data), saved: {item, stamp: String(data.stamp ?? '')}}
+    return {character: readCharacter(data), saved: {item, stamp: String(data.stamp ?? ''), account: auth.email}}
 }
 export const coverOf = async(item: string) => URL.createObjectURL(await drive.read(item, COVER))
 export const removeCharacter = async(item: string) => drive.remove(item)

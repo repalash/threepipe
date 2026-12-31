@@ -4,8 +4,8 @@ import {SHOTS} from '../stage'
 import {h, icon} from '../ui/controls'
 import type {App} from '../main'
 
-/** Three haircuts beside each other on the person, to choose one. `cuts`: all there are */
-export function trio(app: App, cuts: Record<string, FaceRecipe['hair']>) {
+/** Three haircuts beside each other on the person, to choose one. `cuts`: all there are. `closed` is called when the person is as on the desk again */
+export function trio(app: App, cuts: Record<string, FaceRecipe['hair']>, closed: () => void) {
     const {desk, studio} = app, names = Object.keys(cuts), from = desk.recipe
     let shown: string[] = [], chosen = 0, run = 0
     const columns = [0, 1, 2].map(i => h('button.option', {type: 'button', onclick: () => {
@@ -32,15 +32,17 @@ export function trio(app: App, cuts: Record<string, FaceRecipe['hair']>) {
         }
     }
     const close = (take: boolean) => {
+        if (!element.isConnected) return
         run++
         element.remove()
         if (take) desk.change({hair: structuredClone(cuts[shown[chosen]])})
         studio.showAgain()
-        app.go('style')
+        closed()
     }
+    document.body.append(element)
     fill().catch(e => {
         app.toast(e.message)
         close(false)
     })
-    return element
+    return {close: () => close(false)}
 }
