@@ -1,6 +1,4 @@
-import {
-    BoxGeometry, BufferGeometry, Color, InstancedBufferAttribute, InstancedMesh, Matrix4, Object3D, PhysicalMaterial, Quaternion, Vector3,
-} from 'threepipe'
+import {BoxGeometry, BufferGeometry, Color, CylinderGeometry, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, Matrix4, mergeGeometries, Object3D, PhysicalMaterial, Quaternion, Vector3} from 'threepipe'
 import type {Scope, ShapeModel, Trace} from './engine.js'
 import type {Pose} from './motion.js'
 
@@ -65,6 +63,24 @@ export function picked({root}: Derivation, picks: readonly Pick[]): Node[] {
         walk(root, false)
     }
     return [...out]
+}
+
+/** A tree, a bush and a jar as plain as the blocks (a few round crowns on a trunk), in the unit box */
+export function softShapes(): Record<string, BufferGeometry> {
+    const crown = (x: number, y: number, z: number, r: number, tall = 1) => new IcosahedronGeometry(r, 1).scale(1, tall, 1).translate(x, y, z)
+    const trunk = new CylinderGeometry(0.025, 0.045, 0.5, 6).translate(0, -0.25, 0).toNonIndexed()
+    const whole = (l: BufferGeometry[]) => {
+        const g = mergeGeometries(l)
+        // (no edge lines on them)
+        g.attributes.uv.array.fill(0.5)
+        g.computeVertexNormals()
+        return g
+    }
+    return {
+        Tree: whole([trunk, crown(0, 0.2, 0, 0.3), crown(-0.2, 0.02, 0.1, 0.22, 0.8), crown(0.2, 0.06, -0.08, 0.24, 0.8), crown(0.05, 0.02, 0.22, 0.2, 0.8)]),
+        Shrub: whole([crown(0, -0.02, 0, 0.36, 1.3), crown(-0.24, -0.2, 0.1, 0.24), crown(0.22, -0.18, 0.12, 0.26), crown(0.04, -0.2, -0.22, 0.26)]),
+        Jar: whole([crown(0, -0.08, 0, 0.42), new CylinderGeometry(0.26, 0.2, 0.22, 12).translate(0, 0.39, 0).toNonIndexed()]),
+    }
 }
 
 const matrix = new Matrix4(), size = new Vector3()

@@ -1,6 +1,6 @@
 import * as tp from 'threepipe'
 import {_testFinish, _testStart, BufferGeometry, Color, IObject3D, Mesh, RuntimeGeneratorPlugin, SSAOPlugin, ThreeViewer, Vector3} from 'threepipe'
-import {Blocks, type Derivation, derivation, type Node, picked} from './blocks.js'
+import {Blocks, type Derivation, derivation, type Node, picked, softShapes} from './blocks.js'
 import {type Body, build, drawn, type Event, groundAt, pieces, standing} from './build.js'
 import {Dust} from './dust.js'
 import type {Engine, GrammarText, ShapeModel} from './engine.js'
@@ -72,13 +72,13 @@ async function init() {
         meshes: undefined as Record<string, string> | undefined, colors: {} as Record<string, string>,
         /** the step of the story, or -1: the finished thing */
         step: -1,
-        t: 0, end: 0, seen: 0, playing: false, waited: 0, /** (a film goes on by its own clock) */ held: false,
+        t: 0, end: 0, seen: 0, playing: false, waited: 0, /** (a film goes on by its own clock, and through the longer steps a little faster) */ held: false, speed: 1,
     }
     let model: ShapeModel, asked = 0, building: Promise<unknown> | undefined
     const side = () => THINGS[now.name].side, story = (): Step[] => now.name === 'ruins' ? RUINS[Math.round(now.params.Plan)] : COTTAGE
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 
-    const kept = new Map<string, Derived>()
+    const kept = new Map<string, Derived>(), soft = softShapes()
     function derive(params: Record<string, number>): Derived {
         const key = JSON.stringify([now.name, now.seed, params]), had = kept.get(key)
         if (had) return had
@@ -92,6 +92,7 @@ async function init() {
             const i = (o.userData as {terminals: number[]}).terminals[0], t = of.terminals[i]
             if (t.face_profile !== 'Rectangle' || now.meshes?.[t.mesh_id] === 'round') shapes.set(tree.leaves[i], o.geometry)
         }
+        for (const n of tree.leaves) if (soft[n.mesh!]) shapes.set(n, soft[n.mesh!])
         if (kept.size > 60) kept.clear()
         const out = {model: of, tree, shapes}
         kept.set(key, out)
@@ -175,7 +176,8 @@ async function init() {
         if (real2 && made.object) {
             real = made.pieces.filter(o => finished || step >= growAt() || !LATE.includes(o.leaf.mesh!)).map(piece => ({piece, way: still(piece.home)}))
             bodies = []
-            if (finished) clearLitter(); else strew(ruin?.fallen ?? [], () => 0)
+            // (what fell in the story stays lying, until its numbers are others)
+            if (finished && ruin?.key !== JSON.stringify([now.name, now.seed, now.params])) clearLitter(); else strew(ruin?.fallen ?? [], () => 0)
         } else {
             real = []
             clearLitter()
@@ -301,7 +303,7 @@ async function init() {
         // (the pieces wait for their files)
         if (now.step >= 0 && (story()[now.step].carve || story()[now.step].grow) && !made.object) return
         const moving = now.t < now.end + 1.6
-        if (moving) { advance(dt); viewer.setDirty() } else if (!now.playing) now.seen = 0
+        if (moving) { advance(dt * now.speed); viewer.setDirty() } else if (!now.playing) now.seen = 0
         if (now.playing && now.t > now.end) {
             viewer.setDirty()
             // time to look, and to read the next sentence

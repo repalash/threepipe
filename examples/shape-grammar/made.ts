@@ -36,7 +36,10 @@ export class Made {
             for (const l of [(o as unknown as Mesh).material].flat() as any[]) if (l.alphaTest > 0 || /tuft/i.test(o.name)) {
                 thin(l)
                 // the sun shines through a leaf
-                if (l.map && !l.emissiveMap) { l.emissiveMap = l.map; l.emissive.set('#ffffff'); l.emissiveIntensity = 0.13; l.setDirty?.() }
+                if (l.map && !l.emissiveMap) { l.emissiveMap = l.map; l.emissive.set('#ffffff'); l.emissiveIntensity = 0.2 }
+                // (far off, the holes of a leaf's picture run into the leaf: with the cut as it is close by, only twigs are left)
+                if (l.alphaTest > 0.12) l.alphaTest = 0.12
+                l.setDirty?.()
             }
             const terminals = (o.userData as {terminals?: number[]}).terminals, of = o as unknown as InstancedMesh
             if (!terminals) { this.rest.push(o); return }
