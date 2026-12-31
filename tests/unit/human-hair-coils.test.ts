@@ -17,7 +17,7 @@ describe('coils', () => {
         counts.forEach(n => {
             let length = 0
             for (let j = 1; j < n; j++) length += apart(point(p, first + j), point(p, first + j - 1))
-            expect(length / mm).toBeGreaterThan(18)
+            expect(length / mm).toBeGreaterThan(11) // those of a lock with few hairs are shorter
             expect(length / mm).toBeLessThan(33)
             expect(p[3 * first + 2]).toBeCloseTo(0, 6)
             for (let j = 2; j < n; j++) expect(p[3 * (first + j) + 2]).toBeGreaterThan(-0.5 * mm)

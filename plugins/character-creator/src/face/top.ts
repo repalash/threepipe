@@ -134,7 +134,7 @@ export function dressTop(material: PhysicalMaterial, {material: kind = TOP_DEFAU
     if (leather !== !!m.normalMap) {
         m.normalMap?.dispose()
         m.normalMap = leather ? leatherGrain() : null
-        m.normalScale.setScalar(0.8)
+        m.normalScale.setScalar(1.5)
         m.needsUpdate = true
     }
     m.setDirty()

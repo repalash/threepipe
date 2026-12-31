@@ -34,7 +34,7 @@ export function growLashes(roots: {at: number[], eye: number[], upper: boolean}[
             const fx = x - eye[0], fz = Math.max(at[2] - eye[2], 0.3 * Math.abs(fx)), l = Math.hypot(fx, fz) || 1
             // neighbours lean to the middle of their clump
             const cell = Math.floor((x - eye[0]) / CLUMP), key = side + '|' + cell + (upper ? 'u' : 'l'), middle = (cell + 0.25 + 0.5 * own(key)) * CLUMP + eye[0], meet = 0.75 * own(key + 'm')
-            const out = side * (0.28 * t + 0.16 * MathUtils.smoothstep(t, 0.3, 1)) + 0.05 * gaussian(random), front = fz / l, over = 0.55 * fx / l, bend = upper ? 0.55 + 0.75 * curl : 0.25
+            const out = side * (0.34 * t + 0.4 * MathUtils.smoothstep(t, 0.1, 1)) + 0.05 * gaussian(random), front = fz / l, over = 0.55 * fx / l, bend = upper ? 0.55 + 0.75 * curl : 0.25
             for (let j = 0; j < POINTS; j++) {
                 const s = j / (POINTS - 1), up = upper ? -0.16 * s + bend * s * s : -0.5 * s + bend * 0.5 * s * s
                 points.push(x + size * (over + out) * s + meet * s * (middle - x), at[1] + size * up, at[2] + size * front * (s - 0.3 * bend * s * s))
