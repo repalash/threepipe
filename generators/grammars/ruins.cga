@@ -122,8 +122,11 @@ AltarStone --> Size(scope.x, 0.95, scope.z) Split(Y) { ~1: AltarFeet | 0.36: Fil
 AltarFeet --> Split(X) { 0.2: NIL | 0.5: Stone | ~1: NIL | 0.5: Stone | 0.2: NIL }
 
 // Plan 5, a round theatre: rings of stones, high at the back and open at the front, a stone in the middle
-Theatre   --> Split(X) { ~1: Litter | min(scope.z, scope.x): Rings | ~1: Litter }
-Rings     --> Extrude(3) Split(Y) { 0.5: RingWall(scope.z / 2, 5, 20) | 0.5: RingWall(scope.z / 2 - 1.1, 2, 20) | 0.5: RingWall(scope.z / 2 - 2, 1, 20) | ~1: Stage }
+// (as large as the shorter side lets it be; the rest of the longer one is left over at both its ends)
+Theatre   --> when(scope.x > scope.z + 0.1): Split(X) { ~1: Litter | scope.z: Rings | ~1: Litter }
+            | when(scope.z > scope.x + 0.1): Split(Z) { ~1: Litter | scope.x: Rings | ~1: Litter }
+            | else: Rings
+Rings     --> Extrude(3) Split(Y) { 0.5: RingWall(min(scope.x, scope.z) / 2, 5, 20) | 0.5: RingWall(min(scope.x, scope.z) / 2 - 1.1, 2, 20) | 0.5: RingWall(min(scope.x, scope.z) / 2 - 2, 1, 20) | ~1: Stage }
 RingWall(r, rows, n) --> Translate(0, -0.5 * split.i, 0) Size(scope.x, rows * 0.44, scope.z) Repeat(Y, 0.44) { RingRow(r) }
 RingRow(r) --> Translate(scope.x / 2, 0, scope.z / 2) Rotate(1, 0, (split.i % 2) * 0.0787, 0) Translate(-0.156 * r, 0, 0 - r) Size(80, scope.y, 0.95) Seats(20, split.i, 0.3129 * r)
 Seats(k, i, l) --> when(k < 0.5): NIL | else: Split(X) { l: Seat(k, i) | ~1: SeatTurn(k - 1, i, l) }
@@ -138,10 +141,10 @@ Paving    --> Repeat(X, 1.2) { PaveRow }
 PaveRow   --> Repeat(Z, 1.2) { PathSlab }
 Slab      --> Mat("Stone") I("Slab")
 Litter    --> Size(scope.x, 0, scope.z) Split(X) { ~1: LitterPart(1) | ~1: LitterPart(0) }
-LitterPart(j) --> when(j > 0.5): Scatter(Top, floor(scope.x * scope.z * (0.25 + Decay))) { Chip }
+LitterPart(j) --> when(j > 0.5): Scatter(Top, floor(scope.x * scope.z * 1.6 * Decay)) { Chip }
             | else: Scatter(Top, ceil(scope.x * scope.z * 0.12 * (0.4 + Decay))) { Jar }
 Fallen    --> Split(X) { ~1: FallenPart(0) | ~1: FallenPart(1) }
-FallenPart(j) --> when(j < 0.5): Scatter(Top, floor(scope.x * scope.z * 0.45 * Decay)) { Tumbled } | else: Scatter(Top, floor(scope.x * scope.z * (0.3 + Decay))) { Chip }
+FallenPart(j) --> when(j < 0.5): Scatter(Top, floor(scope.x * scope.z * 0.45 * Decay)) { Tumbled } | else: Scatter(Top, floor(scope.x * scope.z * 1.75 * Decay)) { Chip }
 Tumbled   --> Size(rand(0.6, 1.15), rand(0.34, 0.5), rand(0.45, 0.65)) Rotate(1, rand(-0.12, 0.12), rand(-1, 1), rand(-0.12, 0.12)) Mat("Stone") I("Stone")
 Chip      --> Size(rand(0.1, 0.32), rand(0.08, 0.22), rand(0.1, 0.3)) Rotate(1, 0, rand(-1, 1), 0) Mat("Stone") I("Chip")
 Jar       --> 50% Size(0.44, 0.72, 0.44) Mat("Clay") I("Jar")

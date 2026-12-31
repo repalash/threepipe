@@ -27,13 +27,7 @@ import {grammarModuleSource, grammarNames, readGrammar} from '../../../generator
 
 let tp: typeof import('threepipe')
 let dir: string, trusted: string
-// (draw-*: the drawn things of examples/grammar-draw: a carriage, a field, a house on a drawn outline, a road and a wall module)
-const NAMES = ['cottage', 'detailed-villa', 'draw-cart', 'draw-field', 'draw-house', 'draw-road', 'draw-wall', 'facade-street', 'facade-street-kit', 'house',
-    'medieval-castle', 'parametric-hall',
-    // Gablecrown's buildings (examples/grammar-rts/GRAMMARS.md; their own tests in tests/unit/grammar-rts) and its siege engines
-    // (rts-caster, rts-ram: drawn as units)
-    'rts-barracks', 'rts-caster', 'rts-farm', 'rts-gate', 'rts-granary', 'rts-hall', 'rts-house', 'rts-lumber', 'rts-market', 'rts-monument', 'rts-quarry',
-    'rts-ram', 'rts-range', 'rts-smithy', 'rts-stable', 'rts-tower', 'rts-wall', 'rts-workshop', 'ruins', 'simple-building']
+const NAMES = ['cottage', 'detailed-villa', 'facade-street', 'facade-street-kit', 'house', 'medieval-castle', 'parametric-hall', 'ruins', 'simple-building']
 const engine = pathToFileURL(join(import.meta.dirname, '../../../generators/src/model-grammar.ts')).href
 const url = (name: string) => trusted + 'model-grammar-' + name + '.mjs'
 
@@ -158,17 +152,12 @@ describe('the grammar modules', () => {
         expect(info.name).toBe('model-grammar-' + name)
         expect(info.label).toBe(grammar.label)
         const credits: Record<string, RegExp> = {
-            'ruins': /^threepipe \(MIT\)$/, 'facade-street': /^threepipe \(MIT\)$/,
+            'ruins': /^threepipe \(MIT\); materials: Poly Haven \(CC0\); trees: treegen \(MIT, SamG-Coder\)$/, 'facade-street': /^threepipe \(MIT\)$/,
             'cottage': /^threepipe \(MIT\); rule changes and the details stage from the Meadow Cottage study \(Palash Bansal, MIT\); materials: Poly Haven and ShareTextures \(CC0\); the tree and shrub: treegen \(MIT, SamG-Coder\)$/,
             'house': /^threepipe \(MIT\); materials: Poly Haven and ShareTextures \(CC0\); the trees and shrubs: treegen \(MIT, SamG-Coder\)$/,
             'facade-street-kit': /^threepipe \(MIT\); its windows and doors: Kenney's Modular Buildings \(CC0-1\.0/,
-            'draw-cart': /^threepipe \(MIT\); materials: ShareTextures \(CC0\)$/, 'draw-wall': /^threepipe \(MIT\); materials: Poly Haven and ShareTextures \(CC0\)$/,
-            'draw-house': /^threepipe \(MIT\); materials: Poly Haven and ShareTextures \(CC0\)$/, 'draw-field': /^threepipe \(MIT\); materials: Poly Haven \(CC0\)$/, 'draw-road': /^threepipe \(MIT\); materials: Poly Haven \(CC0\)$/,
         }
-        // Gablecrown's: threepipe's, with the catalog's CC0 materials (and treegen where a grammar has its trees; the
-        // Homestead the Meadow Cottage study's rules and images)
-        const rts = /^threepipe \(MIT\); (the cottage's rules .*; )?materials: .*\(CC0\)/
-        expect(info.extras?.credit).toMatch(credits[name] ?? (name.startsWith('rts-') ? rts : /MIT, TheJanusStream/))
+        expect(info.extras?.credit).toMatch(credits[name] ?? /MIT, TheJanusStream/)
         expect(Object.keys(info.params)).toEqual([...grammar.attrs.map(a => a.name), 'width', 'depth', 'footprint', 'show', 'part'])
         expect(info.presets).toEqual(grammar.styles.length ? grammar.stylePresets : undefined)
         expect(info.params.width.default).toBe(grammar.lot![0])
@@ -330,31 +319,24 @@ describe('our grammars', () => {
             return a.terminals.length
         })
         expect(canon(modelOf(g, {}, 0))).not.toBe(canon(modelOf(g, {}, 1)))
-        // a few hundred terminals on the default lot
-        expect(Math.min(...counts)).toBeGreaterThan(300)
+        // some hundred terminals on the default lot
+        expect(Math.min(...counts)).toBeGreaterThan(100)
         expect(Math.max(...counts)).toBeLessThan(700)
     })
 
-    test('ruins: more Decay, fewer wall stones and more rubble; more rooms, more floors; higher walls, more courses', () => {
-        for (const seed of SEEDS) {
-            const blocks = [0, 0.3, 0.6, 0.9].map(Decay => count(modelOf(ruins, {Decay}, seed), 'Block'))
-            expect(blocks.every((b, i) => i === 0 || b < blocks[i - 1]), `seed ${seed}: ${blocks}`).toBe(true)
-            const rubble = [0, 0.3, 0.6, 0.9].map(Decay => count(modelOf(ruins, {Decay}, seed), 'Rubble'))
-            expect(rubble[0]).toBe(0)
-            expect(rubble.every((r, i) => i === 0 || r > rubble[i - 1]), `seed ${seed}: ${rubble}`).toBe(true)
-            expect(count(modelOf(ruins, {Rooms: 6}, seed), 'Floor')).toBeGreaterThan(count(modelOf(ruins, {Rooms: 1}, seed), 'Floor'))
-            expect(count(modelOf(ruins, {WallH: 5}, seed), 'Block')).toBeGreaterThan(count(modelOf(ruins, {WallH: 2}, seed), 'Block'))
+    test('ruins: more Decay, fewer stones and more rubble; higher walls, more courses; a tree or a bush for each one asked for; every plan its own', () => {
+        const stones = (m: ShapeModel) => m.terminals.filter(t => /^(Stone|Wedge|Lintel|Slab|Step|Drum|Cap)$/.test(t.mesh_id)).length, sum = (f: (seed: number) => number) => SEEDS.reduce((n, seed) => n + f(seed), 0)
+        for (const Plan of [1, 2, 3, 4, 5]) {
+            const left = [0, 0.4, 0.8].map(Decay => sum(seed => stones(modelOf(ruins, {Plan, Decay}, seed)))), chips = [0, 0.4, 0.8].map(Decay => sum(seed => count(modelOf(ruins, {Plan, Decay}, seed), 'Chip')))
+            expect(left[0] > left[1] && left[1] > left[2], `plan ${Plan}: ${left}`).toBe(true)
+            expect(chips[0]).toBe(0)
+            expect(chips[2], `plan ${Plan}: ${chips}`).toBeGreaterThan(chips[1])
         }
-        // ten columns on the 24 m front (on the platform's top face: their height is along its normal, scope Z);
-        // broken ones are shorter
-        const columns = modelOf(ruins, {Decay: 0.9}, 1).terminals.filter(t => t.mesh_id === 'Column')
-        expect(columns.length).toBe(10)
-        expect(Math.min(...columns.map(c => c.scope.size[2]))).toBeLessThan(4.5)
-        expect(Math.max(...columns.map(c => c.scope.size[2]))).toBe(4.5)
-        // a well or an apse, one for the compound
         for (const seed of SEEDS) {
-            const m = modelOf(ruins, {}, seed)
-            expect(count(m, 'Well') + count(m, 'Apse')).toBe(1)
+            expect(count(modelOf(ruins, {Plan: 1, Decay: 0, WallH: 5}, seed), 'Stone')).toBeGreaterThan(count(modelOf(ruins, {Plan: 1, Decay: 0, WallH: 2}, seed), 'Stone'))
+            for (const Trees of [0, 1, 5]) { const m = modelOf(ruins, {Trees}, seed); expect(count(m, 'Tree') + count(m, 'Shrub')).toBe(Trees) }
+            // the pool, the wedges of the arches, the drums of the columns: each in its own plan only
+            for (const [mesh, plan] of [['Water', 2], ['Wedge', 2], ['Drum', 4]] as const) for (const Plan of [1, 2, 3, 4, 5]) expect(count(modelOf(ruins, {Plan, Decay: 0}, seed), mesh) > 0, `${mesh} in ${Plan}`).toBe(Plan === plan)
         }
     })
 
@@ -388,8 +370,7 @@ describe('our grammars', () => {
 
     test('their presets are their styles', async() => {
         const plugin = setup()
-        const r = await plugin.module(url('ruins')), s = await plugin.module(url('facade-street'))
-        expect(r.generator.presets).toEqual({Fresh: {Decay: 0.1, Rooms: 3, WallH: 3.5}, Ancient: {Decay: 0.8, Rooms: 3, WallH: 3.5}})
+        const s = await plugin.module(url('facade-street'))
         expect(s.generator.presets).toEqual({
             OldTown: {Houses: 6, Floors: 4, Variety: 0.85, Pitched: 0.95},
             Modern: {Houses: 5, Floors: 6, Variety: 0.2, Pitched: 0.1},

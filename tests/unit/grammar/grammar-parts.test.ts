@@ -3,8 +3,10 @@ import {beforeAll, describe, expect, test} from 'vitest'
 import {grammarModule} from '../../../generators/src/model-grammar.js'
 import {explainRules, plainName, ruleName, ruleTexts} from '../../../generators/src/lib/grammar/index.js'
 // @ts-expect-error a script without types
-import {grammarNames, readGrammar} from '../../../generators/build-grammars.mjs'
+import {readGrammar} from '../../../generators/build-grammars.mjs'
 
+/** a cottage, a family of houses, and things that are no houses */
+const OURS = ['cottage', 'house', 'ruins']
 let tp: typeof import('threepipe')
 beforeAll(async() => { tp = await import('threepipe') }, 60_000)
 const viewer = {import: async(u: string) => u.endsWith('.pmat') ? new tp.PhysicalMaterial() : /png|jpg/.test(u) ? new tp.Texture() : new tp.Group().add(new tp.Mesh(new tp.BoxGeometry(2, 3, 2), new tp.PhysicalMaterial()))}
@@ -27,11 +29,11 @@ describe('parts', () => {
         expect(ruleName('CCoverOf')).toBe('Roof cover')
     })
     test('nothing about parts unless asked', async() => {
-        expect((await build('rts-house', {})).extras.part).toBeUndefined()
-        await expect(build('rts-house', {part: '/nowhere'})).rejects.toThrow(/no part/)
+        expect((await build('cottage', {})).extras.part).toBeUndefined()
+        await expect(build('cottage', {part: '/nowhere'})).rejects.toThrow(/no part/)
     })
     test('a building\'s parts hold each of its terminals once, at every level; each builds on its own', async() => {
-        for (const name of grammarNames().filter((n: string) => n.startsWith('rts-'))) {
+        for (const name of OURS) {
             const whole = (await build(name, {part: '/'})).extras.part
             const held = whole.parts.flatMap((p: any) => [...p.terminals, ...p.others.flat()])
             expect(new Set(held).size, name).toBe(held.length)
@@ -43,25 +45,25 @@ describe('parts', () => {
         }
     }, 60_000)
     test('down to a single shape and its material', async() => {
-        let at = '/roof', info = (await build('rts-house', {part: at})).extras.part
-        for (let n = 0; info.parts.length && n < 8; n++) info = (await build('rts-house', {part: at = info.parts[0].path})).extras.part
+        let at = '/roof', info = (await build('cottage', {part: at})).extras.part
+        for (let n = 0; info.parts.length && n < 8; n++) info = (await build('cottage', {part: at = info.parts[0].path})).extras.part
         expect(info.parts).toHaveLength(0)
         expect(info.mesh).toBeTruthy()
         expect(info.material).toBeTruthy()
     })
     test('the rules of a part: those that ran, by the variant they took, with their text', async() => {
-        const {rules} = (await build('rts-house', {part: '/long-wall'})).extras.part, of = (n: string) => rules.find((r: any) => r.name === n)
+        const {rules} = (await build('cottage', {part: '/long-wall'})).extras.part, of = (n: string) => rules.find((r: any) => r.name === n)
         expect(of('Tiers').says).toEqual(['Split bottom to top: 16 cm Beam, the rest Tier low, 16 cm Beam'])
         expect(of('Tiers').choices).toBe(2)
-        expect(of('Tiers').text).toMatch(/^CTiers.*-->[^]*\n\s+\| else:/)
+        expect(of('Tiers').text).toMatch(/^Tiers.*-->[^]*\n\s+\| else:/)
         expect(rules.some((r: any) => r.name === 'Roof base')).toBe(false)
-        // another age takes another cover
-        const cover = async(Age: number) => (await build('rts-smithy', {Age, part: '/ground'})).extras.part.rules.at(-1).says[0]
-        expect(await cover(1)).toContain('in earth')
-        expect(await cover(3)).toContain('in paving')
+        // another plan takes another variant
+        const plan = async(Plan: number) => (await build('ruins', {Plan, part: '/ruin'})).extras.part.rules[0].says[0]
+        expect(await plan(2)).toBe('Make Cloister')
+        expect(await plan(4)).toMatch(/^Make (?!Cloister)/)
     })
     test('every part of every building says how it is made', async() => {
-        for (const name of grammarNames().filter((n: string) => n.startsWith('rts-'))) for (const p of (await build(name, {part: '/'})).extras.part.parts) {
+        for (const name of OURS) for (const p of (await build(name, {part: '/'})).extras.part.parts) {
             const {rules} = (await build(name, {part: p.path})).extras.part
             expect(rules.length, name + p.path).toBeGreaterThan(0)
             for (const r of rules) { expect(r.says.length, name + p.path + ' ' + r.rule).toBeGreaterThan(0); expect(r.says.join(), r.rule).not.toMatch(/undefined|NaN/) }

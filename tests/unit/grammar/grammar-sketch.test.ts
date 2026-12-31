@@ -62,12 +62,10 @@ describe('the sketch', () => {
         expect(e.count).toBe(36)
         expect(drawn).toBe(24) // each of the 12 edges by the two faces it is between
     })
-    test('auto: the house is as made in its final ages, a sketch after them', async() => {
-        const early = {Age: [0, 1]}
-        expect((await build('rts-house', {show: 'auto', Age: 0}, early)).extras.show).toBe('full')
-        expect((await build('rts-house', {show: 'auto', Age: 2}, early)).extras.show).toBe('sketch')
-        // none of the game's own is marked final now
-        for (const name of grammarNames().filter((n: string) => n.startsWith('rts-'))) expect(readGrammar(name).registry.final, name).toBeUndefined()
+    test('auto: a thing is as made where its registry says it is final, a sketch elsewhere', async() => {
+        const two = {Plan: [1, 2]}
+        expect((await build('ruins', {show: 'auto', Plan: 1}, two)).extras.show).toBe('full')
+        expect((await build('ruins', {show: 'auto', Plan: 4}, two)).extras.show).toBe('sketch')
     })
     test('every grammar has a sketch and a block: one material, nothing loaded, its height kept', async() => {
         for (const name of grammarNames()) {

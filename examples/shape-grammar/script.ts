@@ -402,7 +402,7 @@ async function init() {
         // a step on is played; anything else is no movement, and one picture goes over into the other
         if (!on) await blend.keep()
         now.step = step >= story().length ? -1 : step
-        if (yearsAt() >= 0 && now.step > yearsAt()) await decline()
+        if (yearsAt() >= 0 && now.step >= yearsAt() && !(on && now.step === yearsAt())) await decline()
         tell()
         if (now.step >= 0 && (on || step === 0)) await play(); else settle()
         handles.refresh(true)
@@ -422,7 +422,9 @@ async function init() {
         el('next').innerHTML = at < 0 ? 'Show me how' : at === l.length - 1 ? 'Finish' : `Next${svg(ICONS.next)}`
         el<HTMLButtonElement>('back').disabled = at < 1
         const lines = step?.rule ? new RegExp(`^${step.rule}\\b[^\\n]*-->[^\\n]*(\\n\\s+\\|[^\\n]*)*`, 'm').exec(now.text)?.[0].replace(/[ \t]+/g, ' ') : undefined
-        el('rule').hidden = !lines
+        // (in the story its line keeps its place, so that Next stays under the pointer)
+        el('rule').hidden = at < 0
+        el('rule').style.visibility = lines ? '' : 'hidden'
         el('rule-text').innerHTML = lines ? lines.replace(/[&<>]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'})[c]!).replace(/^(\w+)(.*?--&gt;)/, '<b>$1</b>$2') : ''
         steps()
     }
