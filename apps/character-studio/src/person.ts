@@ -21,7 +21,7 @@ export function merged<T extends object>(into: T, from: object): T {
 
 /**
  * Several people in one, each with a share. What is a number (and a list of numbers of the same length) is their mean, what is a
- * name, like a colour, comes from the one with the largest share. `modes`: the shape of each, which mix as numbers too
+ * name, like a colour, comes from the one with the largest share. So does a haircut, what they wear and jewelry: half of each is neither. `modes`: the shape of each, which mix as numbers too
  */
 export function mix(people: FaceRecipe[], shares: number[], modes?: ArrayLike<number>[]): FaceRecipe {
     const sum = shares.reduce((a, b) => a + b, 0) || 1, w = shares.map(s => s / sum), first = w.indexOf(Math.max(...w))
@@ -33,6 +33,11 @@ export function mix(people: FaceRecipe[], shares: number[], modes?: ArrayLike<nu
         return structuredClone(own)
     }
     const out = blend(people) as FaceRecipe
+    for (const whole of ['hair', 'top', 'jewelry'] as const) {
+        const own = people[first][whole]
+        if (own) out[whole] = structuredClone(own) as any
+        else delete out[whole]
+    }
     // the shape is in the numbers of the model: sliders on top of a mix would count twice
     if (modes) {
         out.modes = Array.from({length: modes[0].length}, (_, k) => modes.reduce((s, m, i) => s + m[k] * w[i], 0))

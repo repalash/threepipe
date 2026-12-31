@@ -49,6 +49,11 @@ describe('mix', () => {
         expect(m.ancestry).toEqual([0.75, 0, 0, 0.25])
         expect(mix([a, b], [1, 3]).eyes!.color).toBe('dark')
     })
+    it('takes a haircut whole', () => {
+        const cuts = [{...a, hair: {length: 20, coils: 6}}, {...b, hair: {length: 200, coils: 0}}, {...b, hair: {length: 300, coils: 0}}]
+        expect(mix(cuts, [4, 3, 3]).hair).toEqual({length: 20, coils: 6})
+        expect(mix([a, {age: 1} as any], [1, 2]).hair).toBeUndefined()
+    })
     it('mixes shapes as numbers, without the sliders on top', () => {
         const m = mix([{...a, shape: {lips: 2}}, b], [1, 1], [[0, 2], [4, 0]])
         expect(Array.from(m.modes!)).toEqual([2, 1])
