@@ -73,6 +73,8 @@ export class Mind {
         const n = this.needs, all: string[] = [], fire = this._v.spots().find(s => s.kind === 'campfire'), at = this._soul.body.at
         // (measured, README.md: it hears a need far better than a state: "exhausted" brought rest one time in three, "dead tired and needs rest" nine in ten)
         if (n.energy < 0.2) all.push('dead tired and needs rest'); else if (n.energy < 0.4) all.push('tired')
+        const eats = this._v.spots().some(s => s.kind === 'berry')
+        if (!eats) n.food = Math.max(n.food, 0.5)
         if (n.food < 0.2) all.push('hungry and needs food'); else if (n.food < 0.4) all.push('a little hungry')
         if (n.company < 0.3) all.push('lonely and needs a friend to talk to')
         if ((this._v.night || this._v.evening) && fire && !this._soul.wagon && Math.hypot(fire.x - at.x, fire.z - at.z) > 9) all.push('cold and wants a fire')
@@ -88,6 +90,8 @@ export class Mind {
             if (works.length) all.push(`${works.map(w => w.name).join(' and ')} ${works.length > 1 ? 'have' : 'has'} heavy things to carry.`)
             return all.join(' ')
         }
+        // (only a camp lacks something)
+        if (!v.spots().some(s => s.kind === 'campfire')) return ''
         if (r.wood < 25) all.push('The camp needs more wood.')
         if (r.stone < 15) all.push('The camp needs more stones.')
         if (r.food < 10) all.push('The camp needs more food.')
@@ -123,7 +127,7 @@ export class Mind {
             add('warm', 'warm up at the fire', fire && {act: 'rest', to: fire}, think.fire)
             add('walk', to ? `explore and look at the ${to.name}` : 'explore and look around', {act: 'go', to: to ?? v.somewhere(at)}, think.look)
             add('dance', 'dance', {act: 'dance'}, think.joy)
-            add('build', 'build a house', v.canBuild && {act: 'build', type: 'house', to: v.somewhere(at)}, think.work)
+            add('build', 'build a house', v.canBuild && (v.lacksHouse && !!fire || !!this.news) && {act: 'build', type: 'house', to: v.somewhere(at)}, think.work)
         }
         // (the same thing a third time is not offered)
         const [a, b] = this._did.slice(-2)

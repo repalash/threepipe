@@ -45,7 +45,7 @@ export function made(like: MadeLike): Made {
     const key = JSON.stringify([like.kind, like.seed, like.size, like.towns])
     let m = kept.get(key)
     if (!m) {
-        kept.set(key, m = like.kind === 'flat' ? flat(like) : largeLand(like.kind)?.(like) ?? make(like as MadeLike & {kind: MapKind}))
+        kept.set(key, m = like.kind === 'flat' ? flat() : largeLand(like.kind)?.(like) ?? make(like as MadeLike & {kind: MapKind}))
         if (kept.size > 3) kept.delete(kept.keys().next().value!)
     }
     return m

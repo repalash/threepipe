@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Grammar Sandbox: little folk with minds of their own</title>
+    <title>Grammar Sandbox: a flat land and four people</title>
     <link rel="help" type="text/plain" href="../llms.txt" title="For agents: about threepipe, the source of this example and how to use it">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%236fae3f' d='M0 20h32v12H0z'/%3E%3Cpath fill='%23b0472f' d='M4 17 16 6l12 11z'/%3E%3Cpath fill='%23fbf4e3' d='M8 17h16v9H8z'/%3E%3C/svg%3E">
@@ -37,16 +37,7 @@
         .f-bubbles .think { background: #fffdf6d9; font-style: italic; color: var(--p-muted); font-size: 13px; }
         .f-bubbles .think::after { width: 7px; height: 7px; border-radius: 50%; bottom: -10px; }
         @keyframes f-pop { from { opacity: 0; scale: .7; } }
-        /* who lives here */
         .f-ui { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
-        .f-folk { position: absolute; left: calc(12px + env(safe-area-inset-left)); top: calc(12px + env(safe-area-inset-top)); width: 232px; max-height: calc(100% - 240px); overflow-y: auto; scrollbar-width: none; padding: 6px; background: var(--p-paper); border-radius: 16px; box-shadow: var(--shadow); pointer-events: auto; }
-        .f-one { display: grid; grid-template-columns: 22px minmax(0, 1fr); column-gap: 6px; width: 100%; min-height: 44px; padding: 4px 8px 5px 4px; border: 0; border-radius: 11px; background: none; text-align: left; line-height: 1.25; transition: background-color .18s; }
-        .f-one:hover { background: #eef2e4; } .f-one[aria-pressed=true] { background: #dcebd0; }
-        .f-one i { grid-row: 1 / 3; align-self: center; justify-self: center; font: 700 15px/1 system-ui, sans-serif; color: #7ba05b; } .f-one i[data-mood=fine] { font-size: 9px; } .f-one i[data-mood=tired] { color: #6a7fb0; } .f-one i[data-mood=hungry] { color: #c8602f; } .f-one i[data-mood=lonely] { color: #9a6bb0; }
-        .f-one b { font-size: 14px; } .f-one span { font-size: 12px; font-weight: 400; color: var(--p-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .f-brains { margin: 4px 4px 2px; border-top: 1px solid var(--p-line); font-size: 13px; } .f-brains summary { padding: 9px 4px 7px; font-weight: 600; cursor: pointer; }
-        .f-brain { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 5px 4px; } .f-brain b { display: block; font-size: 13px; line-height: 1.25; } .f-brain small { display: block; font-size: 11.500px; line-height: 1.3; color: var(--p-muted); }
-        .f-brain button { min-height: 34px; padding: 0 9px; font-size: 12px; font-variant-numeric: tabular-nums; } .f-brain button:disabled { cursor: default; opacity: .75; } .f-brain.ready button { border-color: transparent; background: #dcebd0; opacity: 1; } .f-brain.failed small { color: #b0452a; }
         /* how the one who is picked decided */
         body.minding .s-card { display: none; }
         .f-mind { position: absolute; right: calc(14px + env(safe-area-inset-right)); top: calc(12px + env(safe-area-inset-top)); width: 286px; max-height: calc(100% - 210px); overflow-y: auto; scrollbar-width: thin; padding: 10px 14px 12px; background: var(--p-paper); border-radius: 16px; box-shadow: var(--shadow); pointer-events: auto; font-size: 13px; }
@@ -65,17 +56,15 @@
         .s-said { bottom: 176px !important; }
         @media (max-width: 760px) {
             .f-say { bottom: calc(194px + env(safe-area-inset-bottom)); } .f-say input { font-size: 16px; } .s-said { bottom: 252px !important; } .s-card { bottom: 252px !important; }
-            .f-folk { top: calc(68px + env(safe-area-inset-top)); left: 8px; width: auto; max-width: 168px; } .f-one { min-height: 34px; align-items: center; } .f-one:not([aria-pressed=true]) span { display: none; } .f-one[aria-pressed=false] i { grid-row: 1; } .f-brains[open] { width: 220px; } .f-folk:has(.f-brains[open]) { max-width: 250px; }
             .f-bubbles > div { max-width: 170px; font-size: 13px; }
             .f-mind { left: 8px; right: 8px; width: auto; top: auto; bottom: calc(256px + env(safe-area-inset-bottom)); max-height: 34dvh; } .f-mind textarea { font-size: 16px; }
-            body.minding .f-folk { max-height: 24dvh; }
         }
         @media (prefers-reduced-motion: reduce) { .f-bubbles > div, .f-mic.on { animation: none; } }
     </style>
     <link rel="stylesheet" href="../grammar-rts/items/sandbox.css">
 </head>
 <body>
-<div id="loading" role="status"><h1>Little folk</h1><i></i><div id="busy">Loading…</div></div>
+<div id="loading" role="status"><h1>Sandbox</h1><i></i><div id="busy">Loading…</div></div>
 <div id="stage"><div id="canvas-container"><canvas id="mcanvas"></canvas></div></div>
 <script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./start.ts;./folk/village.ts;./folk/body.ts;./folk/mind.ts;./folk/decide.ts;./folk/words.ts;./folk/sense.ts;./talk/models-worker.ts;./wagon.ts"></script>
 </body>

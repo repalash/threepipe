@@ -17,7 +17,7 @@ import {judgeBy} from './folk/decide.js'
 import {Sense} from './folk/sense.js'
 import {messagesFor, tidy} from './folk/talker.js'
 import {Village} from './folk/village.js'
-import {CAMP, HOUSE, inIt, nothingPlaced, setTable, STOCK} from './start.js'
+import {inIt, nothingPlaced, setTable, STOCK} from './start.js'
 import {Bar} from './talk/bar.js'
 import {Bubbles} from './talk/bubbles.js'
 import {Ears} from './talk/ears.js'
@@ -32,6 +32,9 @@ import {Wagon} from './wagon.js'
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
 const YAW = 34.4 * Math.PI / 180
 
+/** only grass on it */
+const plain = (f: Field) => { f.plain = true; return f }
+
 async function init() {
     const q = new URLSearchParams(location.search), canvas = el<HTMLCanvasElement>('mcanvas'), stage = el('stage'), phone = Math.min(innerWidth, innerHeight) < 640
     const busy = (text: string, part: number) => { el('busy').textContent = text; el('loading').style.setProperty('--part', String(part)) }
@@ -41,7 +44,7 @@ async function init() {
     setTable(table)
     busy('Growing the grass…', 0.35)
     olderIn(viewer)
-    const field = await new Field(made, table, phone ? 0.6 : 1).load(), cam = viewer.scene.mainCamera, size = table.number('map-shape', 'size'), high = (x: number, z: number) => field.land.height(x, z)
+    const field = await plain(new Field(made, table, phone ? 0.6 : 1)).load(), cam = viewer.scene.mainCamera, size = table.number('map-shape', 'size'), high = (x: number, z: number) => field.land.height(x, z)
     cam.autoNearFar = false
     const controls = new MapControls(viewer, cam, canvas, {x0: -size / 2, x1: size / 2, z0: -size / 2, z1: size / 2}, 1.4, size * 1.3), target = new Vector3()
     controls.ground = high
@@ -55,12 +58,9 @@ async function init() {
     play.heard = (e, metres) => sounds.heard(e, metres, play)
     game.town.heard = (id, x, z) => sounds.play(id, x, z, id === 'laying-sound' ? 0.4 : 0.8)
 
-    busy('Putting the camp together…', 0.6)
+    busy('One moment…', 0.6)
     await game.start({battle: false, people: 'lowland', rivals: 0, level: 'normal', land: 'flat', seed: Number(q.get('seed') ?? 1) || 1, known: true})
     Object.assign(play.world.players[0].res, STOCK)
-    for (const o of CAMP) game.things.put(o)
-    const half = size / 2, [w, d] = play.world.footprint('house', HOUSE.rot)
-    play.world.placeBuilding(0, 'house', Math.round((HOUSE.x + half) / 2 - w / 2), Math.round((HOUSE.z + half) / 2 - d / 2), HOUSE.rot, true)
 
     // ── who lives here
     let over: {x: number, y: number} | null = null
@@ -73,7 +73,7 @@ async function init() {
     })
     const bubbles = new Bubbles(), models = new Models(), ears = new Ears()
     stage.append(bubbles.root)
-    village.said = (who, text, how) => { bubbles.put(who.id, who.name, text, how); if (how === 'say') sounds.voice('order', who.wagon ? 'scout' : 'villager') }
+    village.said = (who, text, how) => { if (how === 'think') return; bubbles.put(who.id, who.name, text, how); if (how === 'say') sounds.voice('order', who.wagon ? 'scout' : 'villager') }
     // (what was understood is shown where it is)
     village.heard = (_, h) => { for (const t of h.tasks) if (t.to && t.act !== 'say') { const s = village.spot(t.to) ?? t.to; game.flash(s.x, s.z, '#ffd24a') } }
     const changed = game.things.changed
@@ -94,9 +94,9 @@ async function init() {
         if (m === 'voice') village.helps.talk = async(who, said, v) => tidy(await models.talk(messagesFor(who, said, v, field.time.hour)), who.name)
     }
     const say = (text: string) => { bar.said(); void village.hear(text, sandbox!.picked).then(who => { if (!who.length) bar.tell('Nobody is here to hear it.') }) }
-    const bar: Bar = new Bar({village, models, ears, picked: () => sandbox!.picked, pick, say, load: m => void load(m)})
+    const bar: Bar = new Bar({village, models, ears, picked: () => sandbox!.picked, pick, say})
     ui = bar
-    models.changed = () => bar.models()
+    models.changed = () => bar.draw()
     stage.append(bar.root)
     village.step()
     sandbox.enter()
@@ -143,8 +143,7 @@ async function init() {
         if (now - drawn > 220) { drawn = now; bar.draw(); sounds.outdoors(!document.hidden, field.time.hour) }
     })
     cam.fov = table.number('camera-view', 'lens')
-    // (the camp in the part of the picture that no card covers)
-    controls.flyTo({x: phone ? 0 : 2, z: phone ? -3 : 0, dist: phone ? 96 : 84, yaw: YAW, pitch: 36 * Math.PI / 180}, true)
+    controls.flyTo({x: 0, z: -11, dist: phone ? 60 : 44, yaw: YAW, pitch: 36 * Math.PI / 180}, true)
     ;(window as any).__sandbox = {viewer, field, game, village, sandbox, controls, weather, models, load, say, pick, bar, wagons}
     // (gone once it was drawn)
     busy('', 1)

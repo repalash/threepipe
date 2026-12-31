@@ -377,6 +377,8 @@ export class Field {
     }
 
     flowers?: Flowers
+    /** grass and nothing else: no flowers, no weeds (set before it is loaded) */
+    plain = false
     private _meadow?: Meadow
     private _trees: [x: number, z: number, r: number][] = []
     /** where trees stand on it, and how far their crowns reach: another meadow under them */
@@ -388,7 +390,7 @@ export class Field {
     /** what kind of meadow it is at each place, from the land as it lies (meadow.ts) */
     private _sow() {
         this._awaits = 0
-        for (const o of [this.flowers?.root, this.undergrowth?.root]) if (o) o.visible = true
+        for (const o of [this.flowers?.root, this.undergrowth?.root]) if (o) o.visible = !this.plain
         const {big} = this.land, size = this.land.like.size, t = this.table, own = (k: keyof typeof MEADOW) => t.items.get('field')?.settings?.[k] ? t.number('field', k) : MEADOW[k]
         this._meadow = meadowMap(size, (x, z) => this.land.height(x, z), {tones: 1, flowers: own('flowers'), bare: own('bare'), long: own('long')}, this._trees, this._in.village?.gardens, this._in.village?.calm, big ? {grass: (x, z) => big.cover(x, z) === 0, wet: big.wet} : undefined)
         edged(this._meadow, this._stood)
@@ -426,6 +428,7 @@ export class Field {
     /** weeds, ferns, tufts and stones where they would grow, and nothing stands */
     private _undergrow(part?: Box) {
         const m = this._meadow!, half = m.size / 2, {sand, coast} = this.land.like, u = this.undergrowth ??= new Undergrowth(() => rock(this.table))
+        u.root.visible &&= !this.plain
         const free = (x: number, z: number) => this.land.surface(x, z)[1] > 0.75 && !(sand > 0 && Math.hypot(x - SAND_AT[0], z - SAND_AT[1]) < sand + 1.5) && this._turfAt(x, z) && this._stood.every(({of, about: [a, b, far]}) => Math.abs(x - a) > far + 1 || Math.abs(z - b) > far + 1 || of(x, z) < -0.3)
         const now = coast || this.land.relief ? [] : growing(m, (x, z) => m.wood[Math.round(z + half) * m.n + Math.round(x + half)], free, part), height = (x: number, z: number) => this.land.height(x, z)
         if (part) u.patch(part, now, height); else u.set(now, height)

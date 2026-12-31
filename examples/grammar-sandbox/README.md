@@ -1,14 +1,16 @@
-# Grammar sandbox: little folk with minds of their own
+# Grammar sandbox: a flat land and four people
 
-A small place to try ideas in: the sandbox of [Everytown](../grammar-rts/INDEX.md) on level ground, while time goes on. Four villagers and a horse with a
-wagon live there. A small model in the page decides what each of them does, and one can talk to them, by writing or by voice.
+A clean, flat land with four people on it and nothing else, to try ideas on. A small model in the page decides what each of them does; one can tell them things, by
+writing or by voice; and all else is put there with the sandbox's own tools: trees, houses, things, people, a horse with a wagon (*People*, Scout), hills and ponds.
+What is there they can use: a tree to chop, a fire to sit at.
 
-Its land, light, things, animations, handles and brushes are the game's own files in `../grammar-rts`, not copies: what gets better there gets better here.
+Its land, light, things, animations, handles and brushes are the files of [Everytown](../grammar-rts/INDEX.md) in `../grammar-rts`, not copies: what gets better there
+gets better here.
 
 ## What is where
 | | |
 |---|---|
-| `script.ts`, `start.ts` | the page; what it begins with (which of the game's rules are left out, the camp, the numbers) |
+| `script.ts`, `start.ts` | the page; what it begins with (which of the game's rules are left out, the numbers) |
 | `folk/village.ts` | all who live here and what they share: where things are, where they are brought, who hears what |
 | `folk/body.ts` | how a task is done: one small script (a generator) for each act, by the orders of the game's rules (`sim/world.ts`) |
 | `folk/mind.ts` | what the model is told of somebody (how they feel, the hour, what the camp lacks, what they were told), and what they could do now |
@@ -20,7 +22,7 @@ Its land, light, things, animations, handles and brushes are the game's own file
 | `talk/` | the models in workers, the microphone, the bubbles, the cards |
 | `wagon.ts` | the wagon behind its horse |
 
-Changed for it in `../grammar-rts`: a `flat` land (`play/maps/flat.ts`), the sandbox while time goes on (`Desk.live`), four movements (`wave`, `dance`, `sit`, `sleep`),
+Changed for it in `../grammar-rts`: a `flat` land with nothing on it (`play/maps/flat.ts`), a meadow of grass alone (`Field.plain`), the sandbox while time goes on (`Desk.live`), four movements (`wave`, `dance`, `sit`, `sleep`),
 `Match.acts`, `loose` and `minds`, and the sandbox's styles in a file of their own (`items/sandbox.css`).
 
 ## How they decide
@@ -79,7 +81,7 @@ others from Hugging Face, which lets one address load only so much in a while.
 | deciding | deberta-v3-xsmall-zeroshot-v1.1-all-33 | 87 MB (and 9 of words) | MIT | by itself, at the start (`?models=0`: not) |
 | meaning | all-MiniLM-L6-v2 | 23 MB | Apache-2.0 | by itself, after that one |
 | ears | moonshine-tiny (English) | 28 MB | MIT | the first time the microphone is pressed |
-| free talk | LFM2.5-350M | 255 MB | LFM Open License 1.0: read it before commercial use | when one asks for it; needs WebGPU |
+| free talk (no button for it now: `__sandbox.load('voice')`) | LFM2.5-350M | 255 MB | LFM Open License 1.0: read it before commercial use | when one asks for it; needs WebGPU |
 
 ## To add something
 - A thing: draw it in `../grammar-rts/things/outdoor.ts`, name it in `THINGS`; what it is called and good for: `CALLED` in `folk/places.ts`.
