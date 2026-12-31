@@ -1,25 +1,22 @@
-// What they say and think, over their heads: one bubble each, a think is paler and gives way to a say.
+// What they say, over their heads: one bubble each.
 
-interface Bubble {root: HTMLElement, text: HTMLElement, until: number, says: boolean}
+interface Bubble {root: HTMLElement, text: HTMLElement, until: number}
 export class Bubbles {
     readonly root = document.createElement('div')
     private _all = new Map<number, Bubble>()
     constructor() { this.root.className = 'f-bubbles' }
-    put(id: number, name: string, text: string, how: 'say' | 'think') {
+    put(id: number, name: string, text: string) {
         const now = performance.now()
         let b = this._all.get(id)
-        if (b && how === 'think' && b.says && b.until > now) return
         if (!b) {
             const root = document.createElement('div'), who = document.createElement('b'), t = document.createElement('span')
             who.textContent = name
             root.append(who, t)
             this.root.append(root)
-            this._all.set(id, b = {root, text: t, until: 0, says: false})
+            this._all.set(id, b = {root, text: t, until: 0})
         }
         b.text.textContent = text
-        b.says = how === 'say'
         b.until = now + 1700 + text.length * 65
-        b.root.className = how
         // (it springs up anew)
         b.root.style.animation = 'none'
         void b.root.offsetWidth

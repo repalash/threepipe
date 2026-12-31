@@ -1,8 +1,8 @@
 import {type ModelId, MODELS} from './model-list.js'
 import {type Ask, NO_GPU, type Reply, run} from './run-models.js'
 
-// The page's side of the models (models-worker.ts): asked here, answered by a promise. The one that decides and the one that
-// talks have workers of their own: a long answer keeps nobody else waiting.
+// The page's side of the models (models-worker.ts): asked here, answered by a promise. The one that talks has a worker of its
+// own: a long answer keeps nobody else waiting.
 
 export type State = 'none' | 'loading' | 'ready' | 'failed'
 /** One that runs them. (A page without an address of its own, as threepipe cloud and app frames show it, may start no script of another place, nor import one in
@@ -43,12 +43,11 @@ class Line {
     }
 }
 export class Models {
-    readonly state: Record<ModelId, State> = {mind: 'none', sense: 'none', ears: 'none', voice: 'none'}
-    readonly part: Record<ModelId, number> = {mind: 0, sense: 0, ears: 0, voice: 0}
+    readonly state: Record<ModelId, State> = {sense: 'none', ears: 'none', voice: 'none'}
+    readonly part: Record<ModelId, number> = {sense: 0, ears: 0, voice: 0}
     readonly why: Partial<Record<ModelId, string>> = {}
     changed: () => void = () => { /* the page's */ }
     private _small = new Line((m, p) => this._parts(m, p))
-    private _minds = new Line((m, p) => this._parts(m, p))
     private _large = new Line((m, p) => this._parts(m, p))
     private _parts(m: ModelId, p: number) { this.part[m] = p; this.changed() }
     static mb(m: ModelId) { return MODELS[m].mb }
@@ -58,7 +57,7 @@ export class Models {
         if (this.state[m] === 'ready') return true
         this.state[m] = 'loading'
         this.changed()
-        const line = m === 'voice' ? this._large : m === 'mind' ? this._minds : this._small, ask = async() => line.ask({do: 'load', model: m})
+        const line = m === 'voice' ? this._large : this._small, ask = async() => line.ask({do: 'load', model: m})
         try {
             await ask().catch(async e => { if (line.here || (e as Error).message !== NO_GPU || !(navigator as any).gpu) throw e; line.here = true; return ask() })
             this.state[m] = 'ready'
@@ -66,7 +65,6 @@ export class Models {
         this.changed()
         return this.state[m] === 'ready'
     }
-    follows = async(text: string, endings: string[]) => this._minds.ask<number[]>({do: 'follows', text, endings})
     embed = async(texts: string[]) => this._small.ask<number[][]>({do: 'embed', texts})
     hear = async(sound: Float32Array) => this._small.ask<string>({do: 'hear', sound})
     talk = async(messages: {role: string, content: string}[]) => this._large.ask<string>({do: 'talk', messages})

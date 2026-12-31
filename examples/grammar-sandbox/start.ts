@@ -2,7 +2,7 @@ import type {Table} from '../grammar-rts/items/table.js'
 import {PLACES} from '../grammar-rts/items/places.js'
 
 // What the sandbox begins with: a flat land of the game's (../grammar-rts) with four people on it and nothing else, and without the game: nobody
-// trains, nobody attacks, nobody is told by a rule what to do. They have minds of their own here (folk/). All else the player puts there.
+// trains, nobody attacks, nobody is told by a rule what to do. They do what the player tells them (folk/). All else the player puts there.
 
 /** items of the game that are left out */
 const OUT = new Set(['town-centre', 'cottage-plot', 'cottage', 'pond', 'start-panel', 'saves-panel', 'saving-rule', 'raiding-rule', 'opponent-rule', 'winning-rule', 'sight-rule', 'training-rule', 'housing-rule', 'advancing-rule', 'research-rule', 'trading-rule',

@@ -64,7 +64,7 @@ export class Body {
         const t = this.task
         this._script = this.task = null
         this._still()
-        if (t) this._soul.mind.did(t, r.value)
+        if (t) this._soul.memory.did(t, r.value)
     }
 
     // ── the scripts
@@ -113,27 +113,23 @@ export class Body {
         if (there) yield* this.wait(t.told ? 6 : 2.5)
         return there
     }
-    /** after somebody, or after where the player looks */
+    /** after somebody, or after where the player looks, until they are told something else */
     private *_follow(t: Task): Script {
-        const end = this._v.time + 90
-        while (this._v.time < end) {
+        for (;;) {
             const to = t.to ? this._v.spot(t.to) : this._v.here('look')
             if (!to) return false
             if (this._far(to) > 3.2) yield* this.walk(to, t.to ? 1.2 : 0.8); else { this.face(to); yield* this.wait(0.4) }
         }
-        return true
     }
     private *_rest(t: Task): Script {
-        const tired = t.words === 'sleep' || this._soul.mind.needs.energy < 0.3 || this._v.night, to = t.to ?? this._v.seat(this.at)
+        const tired = t.words === 'sleep' || this._v.night, to = t.to ?? this._v.seat(this.at)
         if (to) yield* this.walk(to, to.kind === 'bench' ? -0.35 : 0.5)
-        if (this._soul.wagon) { yield* this.wait(t.told ? 25 : 12); return true }
+        if (this._soul.wagon) { yield* this.wait(8); return true }
         const u = this.unit
         if (u && to?.kind === 'bench') u.angle = this._v.turnOf(to) ?? u.angle
         this.act(tired && to?.kind !== 'bench' ? 'sleep' : 'sit')
-        // (as long as they are tired, a night through)
-        const end = this._v.time + 60
-        do yield* this.wait(1); while (this._v.night || this._v.time < end && this._soul.mind.needs.energy < (t.told ? 0.75 : 0.95))
-        if (t.told) yield* this.wait(8)
+        // (until they are told something else; if that was told already, a little while)
+        do yield* this.wait(8); while (!this.queue.length)
         return true
     }
     /** chops, picks, digs until the hands are full, and brings it in */

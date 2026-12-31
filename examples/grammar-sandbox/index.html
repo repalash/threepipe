@@ -34,19 +34,8 @@
         .f-bubbles > div { position: absolute; left: 0; top: 0; max-width: 230px; padding: 5px 12px 7px; border-radius: 14px; background: var(--p-paper); box-shadow: var(--shadow); font-size: 14px; line-height: 1.3; text-align: center; animation: f-pop .28s cubic-bezier(.3, 1.45, .5, 1) both; }
         .f-bubbles > div::after { content: ''; position: absolute; left: 50%; bottom: -5px; width: 12px; height: 12px; margin-left: -6px; background: inherit; transform: rotate(45deg); border-radius: 0 0 3px; }
         .f-bubbles b { display: block; font-size: 11px; color: var(--p-muted); }
-        .f-bubbles .think { background: #fffdf6d9; font-style: italic; color: var(--p-muted); font-size: 13px; }
-        .f-bubbles .think::after { width: 7px; height: 7px; border-radius: 50%; bottom: -10px; }
         @keyframes f-pop { from { opacity: 0; scale: .7; } }
         .f-ui { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
-        /* how the one who is picked decided */
-        body.minding .s-card { display: none; }
-        .f-mind { position: absolute; right: calc(14px + env(safe-area-inset-right)); top: calc(12px + env(safe-area-inset-top)); width: 286px; max-height: calc(100% - 210px); overflow-y: auto; scrollbar-width: thin; padding: 10px 14px 12px; background: var(--p-paper); border-radius: 16px; box-shadow: var(--shadow); pointer-events: auto; font-size: 13px; }
-        .f-head { display: flex; align-items: center; justify-content: space-between; } .f-mind h3 { margin: 0; font-size: 17px; } .f-mind h4 { margin: 10px 0 3px; font-size: 12px; color: var(--p-muted); }
-        .f-head button { min-height: 32px; padding: 0 10px; font-size: 12px; } .f-mind label span { display: block; margin: 6px 0 3px; font-size: 12px; font-weight: 700; color: var(--p-muted); }
-        .f-mind textarea { width: 100%; box-sizing: border-box; padding: 6px 9px; border: 1px solid var(--p-line); border-radius: 10px; background: #fff; font: inherit; line-height: 1.35; color: inherit; resize: none; -webkit-user-select: text; user-select: text; }
-        .f-mind p { margin: 0; line-height: 1.4; } .f-mind small { display: block; margin-top: 8px; color: var(--p-muted); line-height: 1.35; }
-        .f-options div { position: relative; display: flex; justify-content: space-between; gap: 8px; margin: 3px 0; padding: 4px 9px; border-radius: 8px; background: linear-gradient(90deg, #e3ead8 var(--share), #f4f1e2 0); } .f-options b { font-weight: 500; font-variant-numeric: tabular-nums; }
-        .f-options .chosen { background: linear-gradient(90deg, #a9cf90 var(--share), #dcebd0 0); font-weight: 700; } .f-options .chosen b { font-weight: 700; }
         /* the line to talk to them */
         .f-say { position: absolute; left: 50%; bottom: calc(114px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 6px; width: min(560px, calc(100% - 24px)); padding: 6px; background: var(--p-paper); border-radius: 16px; box-shadow: var(--shadow); pointer-events: auto; }
         .f-say input { flex: 1; min-width: 0; height: 40px; border: 0; background: none; font: inherit; color: inherit; outline: none; } .f-say:focus-within { box-shadow: 0 0 0 2px var(--p-pine), var(--shadow); }
@@ -57,7 +46,6 @@
         @media (max-width: 760px) {
             .f-say { bottom: calc(194px + env(safe-area-inset-bottom)); } .f-say input { font-size: 16px; } .s-said { bottom: 252px !important; } .s-card { bottom: 252px !important; }
             .f-bubbles > div { max-width: 170px; font-size: 13px; }
-            .f-mind { left: 8px; right: 8px; width: auto; top: auto; bottom: calc(256px + env(safe-area-inset-bottom)); max-height: 34dvh; } .f-mind textarea { font-size: 16px; }
         }
         @media (prefers-reduced-motion: reduce) { .f-bubbles > div, .f-mic.on { animation: none; } }
     </style>
@@ -66,6 +54,6 @@
 <body>
 <div id="loading" role="status"><h1>Sandbox</h1><i></i><div id="busy">Loading…</div></div>
 <div id="stage"><div id="canvas-container"><canvas id="mcanvas"></canvas></div></div>
-<script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./start.ts;./folk/village.ts;./folk/body.ts;./folk/mind.ts;./folk/decide.ts;./folk/words.ts;./folk/sense.ts;./talk/models-worker.ts;./wagon.ts"></script>
+<script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./start.ts;./folk/village.ts;./folk/body.ts;./folk/words.ts;./folk/sense.ts;./talk/models-worker.ts;./wagon.ts"></script>
 </body>
 </html>

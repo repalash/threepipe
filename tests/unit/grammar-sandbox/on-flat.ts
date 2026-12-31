@@ -52,7 +52,7 @@ export function begin(seed = 1) {
     let n = seed
     const v = new Village(play, {things: () => things, look: part => part % 3 ? 'tree.oak-tree.1' : 'tree.pine-tree', here: () => page.here, hour: () => page.hour, carried: () => page.held}, () => { n = (n * 16807 + 11) % 2147483647; return n / 2147483647 })
     const said: string[] = []
-    v.said = (who, text, how) => { said.push(`${who.name} ${how}s: ${text}`) }
+    v.said = (who, text) => { said.push(`${who.name} says: ${text}`) }
     v.solid()
     v.step()
     const run = (seconds: number, until?: () => boolean) => { for (let k = 0; k < seconds * 10; k++) { play.step(0.1); v.step(); if (until?.()) return true } return !until }

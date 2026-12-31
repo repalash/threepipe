@@ -20,8 +20,6 @@ export interface About {spots: Spot[], x: number, z: number, /** who is spoken t
 
 const PLEASE = /^(?:(?:hey|hi|ok|okay|well|now|so|please|just|quickly|go and|go on and|try to|and|then|also)[\s,]+|(?:can|could|will|would) you\s+|i (?:want|need|would like) you to\s+|you (?:should|must|have to|need to)\s+|why don'?t you\s+|let'?s\s+(?!have)|let us\s+(?!have)|go (?=(?:chop|cut|mine|dig|pick|gather|collect|build|talk|speak|say|tell|ask|sleep|sit|rest|hunt|find|get|fetch|bring|help|wave|dance|follow|warm)\b))+/
 const ASKS = /^(?:how|what|who|why|when|where|which|do you|did you|are you|is it|is there|were you|have you|am i|does|tell me|don'?t you think|hello|hi|hey|good (?:morning|day|evening|night|job|work)|thank|thanks|well done|nice|sorry|i (?:like|love|hate|am (?!starving|hungry|cold|freezing)))\b/
-/** what somebody finds, or has heard: no order. Those who hear it bear it in mind when they decide */
-const FINDS = /^(?:i (?:think|believe|guess|heard|hear|wonder|feel|hope|fear)|we (?:should|could|might)|they say|maybe|perhaps|it (?:would|might|will|looks|seems)|there (?:is|are|will)|someone|somebody|nobody|everybody|everyone)\b/
 /** acts by their words, the first that fits */
 const VERBS: [act: Act, says: RegExp][] = [
     ['stop', /^(?:stop|halt|freeze|enough|wait\b(?! for)|hold (?:on|it)|stand still|do ?n[o']?t move|stay(?! (?:with|close|by|near))|never mind|forget it)/],
@@ -70,7 +68,7 @@ export function taskOf(act: Act, text: string, a: About): [Task, number] {
         return [{act, to: who.spot, ...says ? {words: more} : {}}, 1]
     }
     if (act === 'build') {
-        const type = building(text.replace(/.*?\b(?:build|construct|erect|put up|set up|raise|make|need|want)\b/, '')), by = find(text, others.filter(s => s.sort !== 'nature' && s.kind !== type), a)
+        const type = building(text.replace(/.*?\b(?:build|construct|erect|put up|set up|raise|make|need|want)\b/, '')), by = find(text, others.filter(s => (s.sort === 'thing' || s.sort === 'house') && s.kind !== type), a)
         return [{act, ...type ? {type} : {}, to: here || !by ? a.here : by.spot}, type ? 1 : 0.45]
     }
     const kinds = sourcesOf(act)
@@ -92,7 +90,6 @@ export const closest = (all: Spot[], to: {x: number, z: number}): Spot | undefin
 function clause(text: string, a: About): [Task, number] {
     const t = text.replace(PLEASE, '').replace(/[\s,;.!]+$/, '')
     if (/\?\s*$/.test(text) && !/^(?:can|could|will|would) you\b/.test(text) || ASKS.test(t)) return [{act: 'say', words: text}, 0.9]
-    if (FINDS.test(t)) return [{act: 'say', words: text}, 0.9]
     for (const [act, says] of VERBS) if (says.test(t)) {
         const r = taskOf(act, t, a)
         // ("we need a house": what is needed is built, "I need wood": it is fetched)

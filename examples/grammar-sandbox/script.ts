@@ -13,7 +13,6 @@ import {Weather} from '../grammar-rts/items/weather.js'
 import {kitSoon} from '../grammar-rts/looklab/hall.js'
 import {makeViewer} from '../grammar-rts/review/look.js'
 import {HOLDS} from './folk/body.js'
-import {judgeBy} from './folk/decide.js'
 import {Sense} from './folk/sense.js'
 import {messagesFor, tidy} from './folk/talker.js'
 import {Village} from './folk/village.js'
@@ -26,7 +25,7 @@ import {Models} from './talk/models.js'
 import {Wagon} from './wagon.js'
 
 // A small place to try things in: the sandbox of the game (../grammar-rts) on level ground, while time goes on. Its land, light, things, hands
-// and brushes are the game's own; who lives here has a mind of his own (folk/) and can be talked to (talk/).
+// and brushes are the game's own; who is here does what he is told (folk/), in writing or by voice (talk/).
 // ?models=0: none is loaded by itself. ?seed=: another land.
 
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
@@ -73,7 +72,7 @@ async function init() {
     })
     const bubbles = new Bubbles(), models = new Models(), ears = new Ears()
     stage.append(bubbles.root)
-    village.said = (who, text, how) => { if (how === 'think') return; bubbles.put(who.id, who.name, text, how); if (how === 'say') sounds.voice('order', who.wagon ? 'scout' : 'villager') }
+    village.said = (who, text) => { bubbles.put(who.id, who.name, text); sounds.voice('order', who.wagon ? 'scout' : 'villager') }
     // (what was understood is shown where it is)
     village.heard = (_, h) => { for (const t of h.tasks) if (t.to && t.act !== 'say') { const s = village.spot(t.to) ?? t.to; game.flash(s.x, s.z, '#ffd24a') } }
     const changed = game.things.changed
@@ -89,7 +88,6 @@ async function init() {
     const pick = (id: number | null) => { sandbox!.pick(id); const s = id === null ? undefined : village.spotOf(id); if (s) controls.flyTo({x: s.x, z: s.z, dist: Math.min(controls.goal.dist, 34)}) }
     const load = async(m: ModelId) => {
         if (!await models.load(m)) return
-        if (m === 'mind') village.helps.judge = judgeBy(models.follows)
         if (m === 'sense' && !village.helps.understand) village.helps.understand = (await new Sense(models.embed).load()).understand
         if (m === 'voice') village.helps.talk = async(who, said, v) => tidy(await models.talk(messagesFor(who, said, v, field.time.hour)), who.name)
     }
@@ -148,8 +146,8 @@ async function init() {
     // (gone once it was drawn)
     busy('', 1)
     requestAnimationFrame(() => requestAnimationFrame(() => { el('loading').classList.add('gone'); setTimeout(() => el('loading').remove(), 700) }))
-    // the one that decides and the one that understands come by themselves (not on a line that is paid by what goes through it: there one asks for them)
-    if (q.get('models') !== '0' && !(navigator as any).connection?.saveData) void load('mind').then(async() => load('sense'))
+    // the one that understands comes by itself (not on a line that is paid by what goes through it: there one asks for them)
+    if (q.get('models') !== '0' && !(navigator as any).connection?.saveData) void load('sense')
 }
 
 _testStart()

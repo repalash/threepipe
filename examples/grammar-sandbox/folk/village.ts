@@ -5,12 +5,12 @@ import type {Command, Unit, World} from '../../grammar-rts/sim/world.js'
 import {isBridge, type Placed, THINGS} from '../../grammar-rts/things/things.js'
 import {Body, HOLDS} from './body.js'
 import {answer, LINES, pick} from './lines.js'
-import {type Judge, Mind, type Trait, TRAITS, WAGON} from './mind.js'
+import {Memory, type Trait, TRAITS, WAGON} from './memory.js'
 import {BUILDS, type Spot, spotsOf} from './places.js'
 import {called, closest, type Heard, parse, type Task} from './words.js'
 
 // All who live here, and what they share: where everything is, where things are brought, who hears what is said. It runs on the match
-// (play/match.ts) as it goes on, with the sandbox open: whoever is put on the land gets a name and a mind, whoever is taken off is gone (and
+// (play/match.ts) as it goes on, with the sandbox open: whoever is put on the land gets a name, whoever is taken off is gone (and
 // is the same one again when that is taken back). Nothing here draws.
 
 export const NAMES = ['Rowan', 'Wren', 'Ash', 'Fern', 'Robin', 'Sorrel', 'Reed', 'Hazel', 'Moss', 'Linden', 'Clay', 'Sage'], HORSES = ['Clover', 'Biscuit', 'Thistle', 'Pepper']
@@ -19,23 +19,18 @@ type Res = 'food' | 'wood' | 'stone' | 'ore'
 const STORES: Record<Res, string[]> = {wood: ['woodpile', 'campfire'], food: ['stall', 'barrels', 'campfire'], stone: ['signpost', 'woodpile', 'campfire'], ore: ['stall', 'campfire']}
 /** (bits of the ways' map: sim/path.ts has 1, 2 and 4) */
 const THING = 8
-/** wood the campfire takes each second */
-const BURNS = 0.12
 
 export class Soul {
     readonly body: Body
-    readonly mind: Mind
+    readonly memory: Memory
     /** a wagon's */
     readonly load: {what: Res | null, many: number} = {what: null, many: 0}
-    constructor(readonly id: number, readonly name: string, readonly wagon: boolean, trait: Trait, private _v: Village) { this.body = new Body(this, _v); this.mind = new Mind(this, trait, _v) }
-    says(text: string) { this._v.said(this, text, 'say') }
-    thinks(text: string) { this._v.said(this, text, 'think') }
+    constructor(readonly id: number, readonly name: string, readonly wagon: boolean, trait: Trait, private _v: Village) { this.body = new Body(this, _v); this.memory = new Memory(this, trait, _v) }
+    says(text: string) { this._v.said(this, text) }
 }
 
-/** the models: who decides what they do by themselves (decide.ts; until it is there they only do as they are told), who understands more than words
- * (sense.ts), who talks (talker.ts) */
+/** the models: who understands more than words (sense.ts), who talks (talker.ts); both may be missing */
 export interface Helps {
-    judge?: Judge
     understand?: (text: string, v: Village, self: Soul, first: Heard) => Promise<Heard>
     talk?: (who: Soul, said: string, v: Village) => Promise<string>
 }
@@ -58,8 +53,8 @@ export class Village {
     private _spotted = -1
     private _named = [0, 0]
     readonly helps: Helps = {}
-    /** somebody says or thinks something */
-    said: (who: Soul, text: string, how: 'say' | 'think') => void = () => { /* the page's */ }
+    /** somebody says something */
+    said: (who: Soul, text: string) => void = () => { /* the page's */ }
     /** what the player said was understood so */
     heard: (who: Soul, h: Heard, by: 'words' | 'model') => void = () => { /* the page's */ }
 
@@ -68,11 +63,6 @@ export class Village {
     get world(): World { return this.play.world }
     get time() { return this.play.world.time }
     get night() { const h = this._place.hour(); return h > 21.5 || h < 5.5 }
-    get partOfDay() { const h = this._place.hour(); return this.night ? 'night' : this.evening ? 'evening' : h < 11 ? 'morning' : h < 14 ? 'noon' : 'afternoon' }
-    /** there is enough of everything for a house; and one is needed, and nobody at it */
-    get canBuild() { return !this.play.cannotBuild('house') }
-    get lacksHouse() { const {houses, people} = this.play.state; return this.canBuild && houses.length * 2 < people.length && ![...this.souls.values()].some(s => s.body.task?.act === 'build' || s.body.queue.some(t => t.act === 'build')) }
-    get evening() { const h = this._place.hour(); return h > 17.5 && h <= 21.5 }
     private get _half() { return this.world.map.w * TILE / 2 }
     order(c: Command) { this.world.obey(c) }
 
@@ -81,18 +71,14 @@ export class Village {
         const held = this._place.carried(), now = this.time
         for (const s of this.souls.values()) {
             const is = s.id === held
-            if (is && !s.body.held) { this.order({c: 'stop', p: 0, ids: [s.id]}); this.play.acts.delete(s.id); s.says(pick(LINES[s.mind.trait.tone].lifted, this.random)); s.mind.remember('the player lifted you high into the air') }
-            if (!is && s.body.held && this.random() < 0.7) s.says(pick(LINES[s.mind.trait.tone].landed, this.random))
+            if (is && !s.body.held) { this.order({c: 'stop', p: 0, ids: [s.id]}); this.play.acts.delete(s.id); s.says(pick(LINES[s.memory.trait.tone].lifted, this.random)); s.memory.remember('the player lifted you high into the air') }
+            if (!is && s.body.held && this.random() < 0.7) s.says(pick(LINES[s.memory.trait.tone].landed, this.random))
             s.body.held = is
         }
         if (now - this._then < 0.1 && now >= this._then) return
-        const dt = Math.min(1, Math.max(0, now - this._then))
         this._then = now
         this._census()
-        // (the fire burns wood)
-        const {res} = this.world.players[0]
-        res.wood = Math.max(0, res.wood - dt * BURNS)
-        for (const s of this.souls.values()) { s.body.step(); s.mind.step(dt) }
+        for (const s of this.souls.values()) s.body.step()
     }
     private _census() {
         const w = this.world
@@ -171,9 +157,9 @@ export class Village {
         u.carry = null
         u.carryN = 0
         if (w && (!w.load.many || w.load.what === what)) { w.load.what = what; w.load.many = Math.min(HOLDS, w.load.many + many) } else this.world.players[0].res[what] += many
-        who.mind.remember(w ? `you loaded ${many} ${what} on ${w.name}'s wagon` : `you brought in ${many} ${what}`)
+        who.memory.remember(w ? `you loaded ${many} ${what} on ${w.name}'s wagon` : `you brought in ${many} ${what}`)
     }
-    bring(who: Soul) { const {load} = who; if (load.what) { this.world.players[0].res[load.what] += load.many; who.mind.remember(`you brought in ${load.many} ${load.what}`) } load.what = null; load.many = 0 }
+    bring(who: Soul) { const {load} = who; if (load.what) { this.world.players[0].res[load.what] += load.many; who.memory.remember(`you brought in ${load.many} ${load.what}`) } load.what = null; load.many = 0 }
     /** where a building goes near a place, in squares of the map; or why it cannot */
     site(type: BuildingType, to: {x: number, z: number}): {tx: number, tz: number} | string {
         const h = this._half
@@ -191,7 +177,7 @@ export class Village {
     /** two who have met: a few words to and fro; `news`: what one was told to tell */
     *chat(a: Soul, b: Soul, news?: string): Generator<void, boolean, void> {
         const wait = (s: number) => a.body.wait(s), seen = () => { const o = this.spotOf(b.id), m = this.spotOf(a.id); if (o) a.body.face(o); if (m) b.body.face(m) }
-        const over = {is: false}, la = LINES[a.mind.trait.tone], lb = LINES[b.mind.trait.tone], end = this.time + 14
+        const over = {is: false}, la = LINES[a.memory.trait.tone], lb = LINES[b.memory.trait.tone], end = this.time + 14
         // (the other one stops for it)
         b.body.between((function*(this: Village): Generator<void, boolean, void> { while (!over.is && this.time < end) yield; return true }).call(this))
         try {
@@ -203,8 +189,8 @@ export class Village {
             yield* wait(2.4)
             if (!news && this.random() < 0.6) { seen(); b.says(pick(lb.chats, this.random)); yield* wait(2.6); a.says(pick(la.answers, this.random)); yield* wait(2) }
         } finally { over.is = true }
-        for (const [s, o] of [[a, b], [b, a]]) { s.mind.needs.company = Math.min(1, s.mind.needs.company + 0.6); s.mind.needs.joy = Math.min(1, s.mind.needs.joy + 0.12); s.mind.remember(`you had a chat with ${o.name}`) }
-        if (news) { b.mind.remember(`${a.name} told you: ${news}`); b.mind.hears(a.name, news) }
+        for (const [s, o] of [[a, b], [b, a]]) s.memory.remember(`you had a chat with ${o.name}`)
+        if (news) b.memory.remember(`${a.name} told you: ${news}`)
         return true
     }
     /** The player says something, to one, or (none picked) to whom it is addressed: by name, everybody, else whoever is nearest to where one looks */
@@ -217,21 +203,16 @@ export class Village {
         const here = this.here(), first = parse(text, {spots: this.spots(), ...s.body.at, self: s.id, here})
         let h = first, by: 'words' | 'model' = 'words'
         if (first.sure < 0.7 && this.helps.understand) { try { h = await this.helps.understand(text, this, s, first); if (h !== first) by = 'model' } catch (e) { console.warn('sense:', e) } }
-        s.mind.remember(`the player said to you: "${text}"`)
-        s.mind.needs.company = Math.min(1, s.mind.needs.company + 0.15)
+        s.memory.remember(`the player said to you: "${text}"`)
         this.heard(s, h, by)
-        const does = h.tasks.filter(t => t.act !== 'say'), l = LINES[s.mind.trait.tone], lasts = /\b(?:from now on|always|every (?:day|night|time)|never|keep|your job|whenever|today)\b/i.test(text)
-        // (what is no question they bear in mind when they decide; what is to last, for longer)
-        if (!/\?/.test(text) && (lasts || !does.length)) s.mind.hears('The player', text, lasts ? 900 : 180)
+        const does = h.tasks.filter(t => t.act !== 'say'), l = LINES[s.memory.trait.tone]
         if (does.length) {
             s.body.does(does)
-            s.mind.thought = 'You asked me to'
             if (does[0].act !== 'talk' || !does[0].words) s.says(pick(l.yes, this.random))
             return
         }
-        // (only talk: they think again, with that in mind)
-        if (!/\?/.test(text)) s.mind.again()
-        if (this.helps.talk) { try { const reply = await this.helps.talk(s, text, this); if (reply) { s.says(reply); s.mind.remember(`you answered: "${reply}"`); return } } catch (e) { console.warn('talk:', e) } }
+        // (only talk: they go on with what they do)
+        if (this.helps.talk) { try { const reply = await this.helps.talk(s, text, this); if (reply) { s.says(reply); s.memory.remember(`you answered: "${reply}"`); return } } catch (e) { console.warn('talk:', e) } }
         s.says(h.sure < 0.35 && !/\?/.test(text) && text.split(' ').length > 1 ? pick(l.what, this.random) : answer(s, text, this))
     }
     /** a task in words */

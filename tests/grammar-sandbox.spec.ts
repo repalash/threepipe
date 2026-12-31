@@ -1,6 +1,6 @@
 import {expect, test} from '@playwright/test'
 
-// examples/grammar-sandbox in the browser: the camp stands, its folk go about by themselves, one is picked by name and told what to do in words, somebody is
+// examples/grammar-sandbox in the browser: a flat land with four people; one is picked and told what to do in words, somebody is
 // lifted with the mouse and put down elsewhere, and that is taken back; nothing logs an error. No model is loaded. (`npm run build-examples` first.)
 
 test.describe.configure({timeout: 300_000})
@@ -21,12 +21,6 @@ test('grammar-sandbox: folk live there, do what they are told, and can be lifted
     await page.locator('.f-say input').fill('stop')
     await page.keyboard.press('Enter')
     await expect.poll(does).toBe('stop')
-    // how somebody decides is shown (here by a judge that likes to dance, in place of the model)
-    await page.evaluate(() => { (window as any).__sandbox.village.helps.judge = async(_: string, wishes: string[]) => wishes.map(w => w === 'dance' ? 9 : 0) })
-    await page.getByRole('button', {name: 'Think again'}).click()
-    await expect(page.locator('.f-options .chosen')).toContainText('dance')
-    await expect(page.locator('.f-mind p')).toContainText('Ash is grumpy and lazy, but strong.')
-    await page.evaluate(() => { const {village} = (window as any).__sandbox; village.helps.judge = undefined; void village.hear('stop', [...village.souls.values()].find((o: any) => o.name === 'Ash').id) })
     // lifted, and put down elsewhere
     await page.evaluate(i => { const {village, controls} = (window as any).__sandbox, {x, z} = village.souls.get(i).body.at; controls.flyTo({x, z, dist: 26}, true) }, id)
     await page.waitForTimeout(2500)
