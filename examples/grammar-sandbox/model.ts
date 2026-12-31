@@ -27,14 +27,11 @@ export async function loadQwen(part: (share: number) => void, how?: {device: str
         return AutoModelForCausalLM.from_pretrained(ID, {...how ?? {device: 'webgpu', dtype: card.features.has('shader-f16') ? 'q4f16' : 'q4'}, progress_callback: (p: any) => { if (p.status === 'progress' && p.total > 1e7) part(p.loaded / p.total) }})
     })().catch(e => { loaded = undefined; throw e })
 }
-/** told the whole text that goes in, and each bit of the text that comes out */
-export const watch = {in: (_t: string) => { /* the page's */ }, out: (_t: string) => { /* the page's */ }}
 /** messages in, actions out: between them it is one text in, one text out */
 export async function qwen(messages: any[]) {
     const [t, model] = await Promise.all([tokenizer(), loadQwen(() => { /* loaded by now */ })]), text = await toText(messages)
-    watch.in(text)
     let out = ''
-    const streamer = new TextStreamer(t, {skip_prompt: true, skip_special_tokens: true, callback_function: (s: string) => { out += s; watch.out(s) }})
+    const streamer = new TextStreamer(t, {skip_prompt: true, skip_special_tokens: true, callback_function: (s: string) => { out += s }})
     await model.generate({...t(text, {add_special_tokens: false}), max_new_tokens: 512, do_sample: false, streamer})
     return toActions(out)
 }

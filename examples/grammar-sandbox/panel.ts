@@ -56,11 +56,10 @@ export class Panel {
     turned(to: 'table' | 'model') { for (const b of this._switch.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.to === to)) }
     /** what goes on, over the messages and in the empty line */
     tell(text: string, can: boolean) { this._state.textContent = text; this.input.placeholder = text; this.input.disabled = !can }
-    private _out: HTMLElement | null = null
-    /** a line of the messages. `text out`: a bit of it, as it is written */
+    /** a line of the messages */
     show(what: string, value: any) {
-        const row = (text: string) => { const is = make('span', '', text); this._log.append(make('div', 'p-' + what.replace(' ', '-'), make('b', '', what), is)); return is }
-        if (what === 'round') { this._log.append(make('h4', '', `Round ${value}`)); this._out = null } else if (what === 'text out') { this._out ??= row(''); this._out.textContent += value } else if (what === 'actions') row(JSON.stringify(value)); else row(typeof value === 'string' ? value : value.join('\n'))
+        const row = (text: string) => { this._log.append(make('div', 'p-' + what, make('b', '', what), make('span', '', text))) }
+        if (what === 'round') { this._log.append(make('h4', '', `Round ${value}`)) } else if (what === 'actions') row(JSON.stringify(value)); else row(typeof value === 'string' ? value : value.join('\n'))
         const p = this._log.parentElement!
         p.scrollTop = p.scrollHeight
     }
