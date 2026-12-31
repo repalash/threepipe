@@ -382,7 +382,8 @@ async function build(tp: Threepipe, viewer: PieceImporter | undefined, grammar: 
         },
         pieceMesh: t => {
             const spec = data.pieces?.[t.mesh_id]
-            return spec && isGenPiece(spec) ? genPiecePlacement(spec as GenPieceSpec, t.mesh_id, t.scope, genCache, t.face_profile) : undefined
+            // (the generators fill boxes: what stands on another outline is meshed on it, as a plain piece is)
+            return spec && isGenPiece(spec) && !t.scope.footprint ? genPiecePlacement(spec as GenPieceSpec, t.mesh_id, t.scope, genCache, t.face_profile) : undefined
         },
     })
     // each object's terminals as the whole derivation's, not of the ones built: a part's, and those a stage left out, shift them

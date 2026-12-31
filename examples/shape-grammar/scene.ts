@@ -121,15 +121,19 @@ export class Place {
     }
 
     async load() {
-        const [turf, sky] = await Promise.all([TURF, SKY].map(async u => new TextureLoader().loadAsync(u)))
-        sky.mapping = EquirectangularReflectionMapping
-        sky.colorSpace = SRGBColorSpace
-        this._viewer.scene.background = sky as any
+        const [turf, sky] = await Promise.all([TURF, SKY].map(async u => new TextureLoader().loadAsync(u).catch(() => { console.warn('The meadow goes without', u); return null })))
+        if (sky) {
+            sky.mapping = EquirectangularReflectionMapping
+            sky.colorSpace = SRGBColorSpace
+            this._viewer.scene.background = sky as any
+        }
         const land = new PlaneGeometry(420, 420, 180, 180), tint: number[] = [], pos = land.attributes.position
-        turf.wrapS = turf.wrapT = RepeatWrapping
-        turf.repeat.setScalar(420 / 3.2)
-        turf.colorSpace = SRGBColorSpace
-        turf.anisotropy = 8
+        if (turf) {
+            turf.wrapS = turf.wrapT = RepeatWrapping
+            turf.repeat.setScalar(420 / 3.2)
+            turf.colorSpace = SRGBColorSpace
+            turf.anisotropy = 8
+        }
         for (let i = 0; i < pos.count; i++) {
             // paler and darker patches, and low hills further off, so that it does not look laid out in squares
             const x = pos.getX(i), y = pos.getY(i), r = Math.hypot(x, y), f = Math.min(1, Math.max(0, (r - 13) / 10)), v = 1 + f * (0.12 * Math.sin(x * 0.6 + y * 0.24) + 0.1 * Math.sin(y * 0.97 + Math.cos(x * 0.5)) + 0.08 * Math.cos(y * 0.3 - x * 0.15))
@@ -138,7 +142,7 @@ export class Place {
         }
         land.computeVertexNormals()
         land.setAttribute('color', new Float32BufferAttribute(tint, 3))
-        const ground = new Mesh(land, new PhysicalMaterial({color: new Color('#cfbfa8'), map: turf, roughness: 1, vertexColors: true}))
+        const ground = new Mesh(land, new PhysicalMaterial({color: new Color(turf ? '#cfbfa8' : '#5f7434'), map: turf, roughness: 1, vertexColors: true}))
         ground.rotation.x = -Math.PI / 2
         ground.position.y = -0.03
         ground.receiveShadow = true

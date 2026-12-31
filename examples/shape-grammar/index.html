@@ -27,7 +27,7 @@
         svg { width: 18px; height: 18px; flex: none; }
         /* while it loads */
         #cover { position: fixed; inset: 0; z-index: 9; display: grid; place-content: center; justify-items: center; gap: 18px; background: #f1efe8; transition: opacity .6s ease .1s; } #cover.off { opacity: 0; pointer-events: none; }
-        #cover p { margin: 0; font: 26px/1.2 Georgia, serif; letter-spacing: -.3px; } #cover[data-failed] p { font-size: 0; } #cover[data-failed] p::after { content: attr(data-failed); font-size: 20px; } #cover[data-failed] .bar { display: none; }
+        #cover p { margin: 0; font: 26px/1.2 Georgia, serif; letter-spacing: -.3px; } #cover[data-failed] p { font-size: 20px; padding: 0 24px; text-align: center; } #cover[data-failed] .bar { display: none; }
         .bar { width: 180px; height: 3px; border-radius: 2px; background: #1e27401f; overflow: hidden; } .bar::after { content: ''; display: block; height: 100%; border-radius: 2px; background: var(--pine); width: calc(var(--done, .04) * 100%); transition: width .3s ease; }
         #busy { position: fixed; left: 50%; top: calc(var(--edge) + 58px + env(safe-area-inset-top)); transform: translateX(-50%); display: grid; gap: 7px; justify-items: center; padding: 10px 18px 12px; border-radius: 14px; background: var(--paper); box-shadow: var(--shadow); font: 15px/1.2 Georgia, serif; white-space: nowrap; animation: come .25s ease; } #busy .bar { width: 130px; } @keyframes come { from { opacity: 0; } }
         /* the tools */

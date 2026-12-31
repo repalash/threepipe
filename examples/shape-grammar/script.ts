@@ -66,7 +66,7 @@ async function init() {
 
     const [grammar] = await Promise.all([
         import(/* @vite-ignore */ GENERATORS + 'lib/grammar/index.js') as Promise<Engine>, place.load(),
-        viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr'),
+        viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr').catch(() => console.warn('The meadow goes without its surroundings')),
     ])
     cover.to(0.3)
 
@@ -77,18 +77,21 @@ async function init() {
         step: -1,
         t: 0, end: 0, seen: 0, playing: false, waited: 0, /** (a film goes on by its own clock) */ held: false, /** how much faster than in the world everything goes: nobody waits for a step */ speed: 2,
     }
-    /** counts what is asked to be made, and the steps gone to: neither puts an end to the other */
+    /**
+     * Counts what is asked to be made, and the steps gone to: neither puts an end to the other. What is asked last is
+     * done: whatever waits (for a file, a picture, the physics) looks after it whether it was overtaken, and stops then
+     */
     let model: ShapeModel, asked = 0, stepped = 0, building: Promise<unknown> | undefined
     const side = () => THINGS[now.name].side, story = (): Step[] => storyOf(now.name, now.params)
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
 
     const kept = new Map<string, Derived>(), soft = softShapes()
     let round: Record<string, BufferGeometry> = {}
-    function derive(params: Record<string, number>): Derived {
-        const key = JSON.stringify([now.name, now.seed, params]), had = kept.get(key)
+    function derive(params: Record<string, number>, seed = now.seed): Derived {
+        const key = JSON.stringify([now.name, seed, Object.entries(params).filter(([k]) => k in now.specs || k in now.first)]), had = kept.get(key)
         if (had) return had
         const g = grammar.parseGrammarText(now.text), interp = grammar.grammarInterpreter(g), {width: w, depth: d} = params
-        interp.seed = now.seed
+        interp.seed = seed
         interp.traces = []
         for (const {name: k} of g.attrs) interp.setAttr(k, params[k])
         const of = interp.derive(grammar.scopeNew([-w / 2, 0, -d / 2], [0, 0, 0, 1], [w, 0, d]), g.root ?? 'Lot'), tree = derivation(of, interp.traces), shapes = new Map<Node, BufferGeometry>()
@@ -145,8 +148,10 @@ async function init() {
         // from one side to the other, the upper ones of a place first
         const order = gone.map(n => (n.box.p.x + n.box.p.z * 0.6) * side() * 0.6 - n.box.p.y * 1.4)
         const fallen = gone.length ? await fall(stays.map(n => n.box), gone.map(n => n.box), inTurn(order, Math.min(0.16, 1.7 / gone.length), 0.5), 5) : []
-        ruin = {key, fallen, gone}
-        return ruin
+        const fell = {key, fallen, gone}
+        // (for the numbers it was worked out for)
+        if (key === JSON.stringify([now.name, now.seed, now.params])) ruin = fell
+        return fell
     }
     /** the blocks a step leaves, with what has fallen where it lies */
     function resting(step: number): {bodies: Body[], fallen: Fallen[]} {
@@ -382,11 +387,14 @@ async function init() {
     async function show(name: string, numbers: Partial<Numbers> = {}, keep = false) {
         const ask = ++asked
         choose(null)
-        await alone()
+        alone()
         if (name !== now.name) {
             const [text, json] = await Promise.all([fetch(GRAMMARS + name + '.cga').then(async r => r.text()), fetch(GRAMMARS + name + '.json').then(async r => r.json())])
             if (ask !== asked) return
             if (now.name) await blend.keep()
+            if (ask !== asked) { blend.go(); return }
+            alone()
+            stepped++
             Object.assign(now, {name, text, meshes: json.meshes, step: -1, playing: false, colors: Object.fromEntries(Object.entries(json.materials as Record<string, {color?: string}>).map(([k, o]) => [k, o.color ?? '#cccccc']))})
             undone.length = redone.length = 0
             kept.clear()
@@ -420,29 +428,39 @@ async function init() {
         const had = keep ? made.object : undefined
         let object: IObject3D | undefined
         if (ask === asked) {
-            const mine2 = building = (async() => { if (had) { await generators.regenerate(had, making); object = had } else object = await viewer.import<IObject3D>(GENERATORS + 'model-grammar-' + name + '.js', {fileExtension: 'tpgen', ...making}) })().finally(() => { if (building === mine2) building = undefined })
+            // (always a new one: the importer keeps what it made for the same numbers, and the grips have changed that since)
+            const mine2 = building = (async() => { if (had) { await generators.regenerate(had, making); object = had } else object = await viewer.import<IObject3D>(GENERATORS + 'model-grammar-' + name + '.js', {fileExtension: 'tpgen', forceImport: true, ...making}) })().catch(e => { console.warn(`The ${THINGS[name].name} could not be made`, e) }).finally(() => { if (building === mine2) building = undefined })
             await mine2
         }
         clearTimeout(slow)
-        if (ask !== asked || !object) {
-            if (had && object) made.set(object, derive(making.params).tree); else if (object) generators.release(object)
-            return
+        /** overtaken: made anew, and still what stands here, its pieces are other ones now; gone meanwhile, it is let go */
+        const leave = () => {
+            blend.go()
+            if (!object) return
+            // (by its own numbers: another build of it may have come in while this one waited)
+            const {params, seed} = object.userData.generator as Numbers
+            if (had && made.object === had) made.set(object, derive(params, seed).tree); else generators.release(object)
         }
+        if (ask !== asked) { leave(); return }
+        if (!object) { busy(null); return }
         busy(null)
         if (now.step >= 0 && stepped !== began) {
             // the story went on meanwhile: the real thing is kept until its step, which may be waiting for it
             made.set(object, old().tree)
             if (!had) viewer.scene.addObject(object, {addToRoot: true})
             if (now.step >= carveAt() && yearsAt() >= 0) await decline()
+            if (ask !== asked) return
             if (now.step < carveAt()) draw(); else if (now.t < now.end) await play(); else settle()
             return
         }
         // the blocks go over into the real thing
         await blend.keep()
+        if (ask !== asked) { leave(); return }
         live = null
         made.set(object, old().tree)
         if (!had) viewer.scene.addObject(object, {addToRoot: true})
         if (yearsAt() >= 0 && now.step >= yearsAt()) await decline()
+        if (ask !== asked) return
         settle()
         blend.go(keep ? 380 : 620)
     }
@@ -454,13 +472,13 @@ async function init() {
         const on = step === now.step + 1 && step > 0, turn2 = ++stepped
         live = null
         choose(null)
-        await alone()
+        alone()
         // a step on is played; anything else is no movement, and one picture goes over into the other
         if (!on) await blend.keep()
-        if (turn2 !== stepped) return
+        if (turn2 !== stepped) { blend.go(); return }
         now.step = step >= story().length ? -1 : step
         if (yearsAt() >= 0 && now.step >= yearsAt() && !(on && now.step === yearsAt())) await decline()
-        if (turn2 !== stepped) return
+        if (turn2 !== stepped) { blend.go(); return }
         tell()
         if (now.step >= 0 && (on || step === 0)) await play(); else settle()
         handles.refresh(true)
@@ -533,8 +551,15 @@ async function init() {
     el('piece-close').onclick = () => choose(null)
     // ── The same rules with other numbers, all round it
     async function many() {
-        if (crowd.length) { await blend.keep(); await alone(); tell(); handles.refresh(true); fit('asked'); blend.go(); return }
+        const ask = asked
+        if (crowd.length) {
+            await blend.keep()
+            if (ask === asked) { alone(); tell(); handles.refresh(true); fit('asked') }
+            blend.go()
+            return
+        }
         if (now.step >= 0) await goto(-1)
+        if (ask !== asked || now.step >= 0 || crowd.length) return
         choose(null)
         const mine2 = crowd = others(now.specs, now.params, 24), {name} = now
         clock = 0
@@ -545,7 +570,7 @@ async function init() {
         fit('asked')
         const wait = setTimeout(() => { if (crowd === mine2) busy('Building two dozen more…') }, 350)
         for (const [i, o] of mine2.entries()) {
-            const object = await viewer.import<IObject3D>(GENERATORS + 'model-grammar-' + name + '.js', {fileExtension: 'tpgen', seed: o.seed, params: 'Grass' in o.params ? {...o.params, Grass: 0.2} : o.params}).catch(() => undefined)
+            const object = await viewer.import<IObject3D>(GENERATORS + 'model-grammar-' + name + '.js', {fileExtension: 'tpgen', forceImport: true, seed: o.seed, params: 'Grass' in o.params ? {...o.params, Grass: 0.2} : o.params}).catch(() => undefined)
             clearTimeout(wait)
             busy(null)
             if (crowd !== mine2) { if (object) generators.release(object); return }
@@ -563,7 +588,7 @@ async function init() {
         }
     }
     /** only the one again */
-    async function alone() {
+    function alone() {
         const l = crowd
         crowd = []
         trees.clear()
@@ -572,9 +597,11 @@ async function init() {
         if (l.length) { viewer.renderManager.renderScale = Math.min(2, devicePixelRatio); draw() }
     }
     async function take({seed, params}: Other) {
+        const ask = asked
         await blend.keep()
+        if (ask !== asked) { blend.go(); return }
         keepStep(numbers())
-        await alone()
+        alone()
         handles.refresh(true)
         placed.copy(viewer.scene.mainCamera.position)
         await turn({seed, params})
@@ -619,10 +646,13 @@ async function init() {
     function keepStep(o: Numbers) { undone.push(o); redone.length = 0; steps() }
     function steps() { el<HTMLButtonElement>('undo').disabled = !undone.length; el<HTMLButtonElement>('redo').disabled = !redone.length }
     async function turn(o: Numbers) {
-        await blend.keep()
+        // (at once: a second undo begins where this one ends)
+        const ask = ++asked
         Object.assign(now, {seed: o.seed, params: {...o.params}})
         ;({model} = old())
         ruin = null
+        await blend.keep()
+        if (ask !== asked) { blend.go(); return }
         if (now.step >= story().length) now.step = -1
         await again()
     }
@@ -651,4 +681,4 @@ async function init() {
 }
 
 _testStart()
-init().catch(e => { document.getElementById('cover')!.dataset.failed = 'This page could not be loaded.'; throw e }).finally(_testFinish)
+init().catch(e => { const cover = document.getElementById('cover')!; cover.dataset.failed = ''; cover.querySelector('p')!.textContent = 'This page could not be loaded. Is there a connection?'; throw e }).finally(_testFinish)
