@@ -39,10 +39,10 @@ A dark blue-green room, one light green for what is active, few and large contro
 | 1 | **Shape of Nia.** GNM Prediction (Google, Apache 2.0) gives the numbers of our head for a picture | Outlines and landmarks lie on the pictures, front and three quarter | done: one shape for five pictures, 1.3 to 2.8 px off |
 | 1b | **A clean base.** The mesh of `Face` is the surface of one man of 58, at every age: his eye bags, folds, nose and mouth corners are on everyone, 1 to 2 mm and up to 5.6 mm. The base becomes GNM's own surface, smooth and subdivided; lids and mouth from GNM's own expressions; the man's detail only as age | Grey and without skin, our head and the fitted one look the same, less than 0.3 mm apart; the eyes close; lashes, brows and hair sit; older people still have lines | our head is the fitted one within 0.05 mm (median, lids not counted); eyes close, young and old. Left: a blind look, a real GPU |
 | 2 | **A scale to measure with.** The same camera and light as the picture, both beside each other, distance of landmarks, a blind look | One command makes the page | done: `camera.py`, `over.py`, a blind look |
-| 3 | **Her skin** from the pictures: without their light, filled where nothing is seen, with pores from our maps | Beside the picture at arm's length | |
-| 4 | **Her hair:** short coils, platinum, dark at the roots; brows, lashes | | |
-| 5 | **What she wears:** the collar, the ear cuff; the light of the mockup | The opening picture of the mockup, live | |
-| 6 | **The studio:** `apps/character-studio` in the design of the mockups, with Nia. Cast, Sculpt, Style, Direct | It opens on a phone and on a computer, one can change her and save | |
+| 3 | **Her skin** from the pictures: without their light, filled where nothing is seen, with pores from our maps | Beside the picture at arm's length | done for now: beside the picture, `delight.py` |
+| 4 | **Her hair:** short coils, platinum, dark at the roots; brows, lashes | ringlets, brows, lashes done; softer hair left |
+| 5 | **What she wears:** the collar, the ear cuff; the light of the mockup | The opening picture of the mockup, live | collar, cuff, light done |
+| 6 | **The studio:** `apps/character-studio` in the design of the mockups, with Nia. Cast, Sculpt, Style, Direct | It opens on a phone and on a computer, one can change her and save | the app stands and works; see the log for what is next |
 | 7 | **A cast** of six to eight, each from its own sheet of pictures | Blending any three gives a person as good | |
 | 8 | **Haircuts** as kits (`scripts/haircuts`, AnyHair) | No bare places, no steps | started |
 | 9 | **The body:** GNM Body, neck, clothes | | |
@@ -82,11 +82,8 @@ What is done until someone says otherwise:
 - 2026-12-31: **how to take test pictures:** 20 frames or more. With 6, hair, lashes and brows are dotted, and the third blind look (4 and 3) judged that. At 20: likeness 5, realism 4.
 - 2026-12-31: the scale to measure with (2 of the queue): `camera.py` gives the camera of the picture, `over.py` lays our render over it. From there jaw, nose, mouth and brows of Nia lie on those of the picture. Before, the page had turned her by 7 degrees.
 - 2026-12-31, the fifth blind look: likeness 5, realism 3. The marks move by one without a reason, so also ask which of two renders is closer to the picture, without saying which is new.
-- Next, from the fifth blind look, checked against the picture laid over:
-  1. Eyes: the opening 15 % wider (corners), a crease with the lid under it that one sees, the shade of the lid on the white, smaller lights in the eyes.
-  2. Hair less yellow, not overexposed; single rings on the forehead away.
-  3. Skin: the pale streaks at the right temple (relief of the picture at the hairline), stronger moles, wetter lips with creases, the bow.
-  4. Ears: GNM's are soft. A normal map with the folds of an ear, and lobes; the cuff.
-  5. Brows: heads fuller, tails as hairs and not one line. Lashes swept out.
-  6. Leather with seams that one sees; a rim light.
+- 2026-12-31: with the fit this exact, the eyes and lips of the picture stay as they are in it (`KEEP=1` of `delight.py`): crease, line of lashes, wet corner, creases of the lips. An ear cuff (`jewelry.cuff`). Which is closer, asked blind: the new one, clearly, by the eyes.
+- 2026-12-31: **the studio app** (6): `apps/character-studio`, in the design of the mockups: a home of the character, Cast (blend three faces, age, remix), Sculpt (areas, a dial), Style (iris, hair, skin, top, ear cuff, brows), Direct (four looks of light, views, expressions, pictures), undo, versions, export as PNG, GLB and file. Each control was used by a script and works.
+- Next for the studio: portraits of the cast at the corners of the triangle and on the four cards; three haircuts beside each other (the trio of the mockup); sign-in and projects in the drive (from `apps/photo-studio/src/cloud`); feedback from the Beta badge; on phones; served at character.threepipe.org by the cloud Worker, homepage link. Then 7, the cast.
+- Next for Nia, from the sixth blind look: less of the dark under her eyes and the golden streaks at the inner corners, single hairs in the tails of the brows and calmer inner ends, ringlets that one can tell apart, folds in the ears.
 - Waiting for: pictures of Nia in flat light from all sides (the prompt is written; the chat of the studio has to be open in the shared tab), and a tab on files.threepipe.org for a GPU.
