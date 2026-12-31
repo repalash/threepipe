@@ -82,6 +82,12 @@ export const SLOTS = {
     ivory: {color: '#e9e2cf', roughness: 0.5, metalness: 0}, // ray skin (same), horn nocks (colour override)
     // town buildings (set 10): add this set's slots here only
     // rustic dwellings (set 11): add this set's slots here only
+    felt: {color: '#d9d0c0', roughness: 0.95, metalness: 0}, // the ger's wool felt (dwellings-set.spec.md 0.5)
+    hide: {color: '#b08d64', roughness: 0.8, metalness: 0}, // smoked buffalo hide (the tipi's `hide` variant)
+    earth: {color: '#8c6a4a', roughness: 0.95, metalness: 0}, // earth walls and floors: daga, cob, mud plaster
+    bark: {color: '#5a4a3c', roughness: 0.95, metalness: 0}, // tree bark, unpeeled poles
+    charred: {color: '#1f1b18', roughness: 0.85, metalness: 0}, // burnt timber
+    foliage: {color: '#3f5a2c', roughness: 0.9, metalness: 0}, // conifer boughs, matte vegetation
     // boats and ships (set 12): add this set's slots here only
     tar: {color: '#1d1b18', roughness: 0.6, metalness: 0}, // tarred wales, black topsides and bottoms, a painted canvas skin (boats-set.spec.md 0.5)
     'rope-tarred': {color: '#2f2721', roughness: 0.85, metalness: 0}, // standing rigging (tarred hemp); `rope` is running rigging

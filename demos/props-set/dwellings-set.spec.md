@@ -1,6 +1,6 @@
 # Rustic and traditional dwellings (props set 11): spec
 
-Status: **draft for approval** (phase 1). No geometry yet. Set id `dwellings`.
+Status: **approved** (all recommended answers); phase 2 built, see section 5. Set id `dwellings`.
 
 Nine assets from the asset inventory (revision 6), with their variants: 10 catalog rows plus variants. They serve
 Buildings › Residential (log cabin, hut, yurt and tipi, treehouse: score 16 each, 14 genres) and Ruins and
@@ -705,7 +705,70 @@ their frames, and parts attached to them do not touch other parts).
 
 ## 5. As built
 
-(Filled in phase 2.)
+Phase 2 (2026-12-31). Gate 2: run.mjs **ALL PASS** at every level and variant listed. GPU review and the solved-camera
+photo comparisons are **not done**: the GPU host renders only in SwiftShader since its reboot (no desktop login), so no
+sheets exist yet. Planted faults (review.md) were run with `DW_FAULT=<fault> node run.mjs <id> --variant fault --lods 0
+--out tmp/props-set-fault` and each failed its check: lean-to `beam-lifted`, igloo `block-lifted`, tipi `pole-out`, yurt
+`uni-short`, round-hut `rafter-off`, stilt-house `ladder-short`, log-cabin `log-lifted`, ruined-house `stone-float`.
+
+| Asset (variant) | LOD 0 | LOD 1 | LOD 2 |
+| --- | --- | --- | --- |
+| lean-to | 11196 | 4136 | 1216 |
+| lean-to `tarp` | 3144 | 1184 | 324 |
+| lean-to `reflector` | 12196 | 4712 | 1552 |
+| igloo | 8320 | 3814 | 640 |
+| tipi | 11252 | 5482 | 1884 |
+| tipi `hide` | 15966 | 7786 | 1884 |
+| tipi `four-pole` | 11262 | 5492 | 1884 |
+| yurt | 44980 | 21232 | 7204 |
+| yurt `skirt-down` | 44980 | 21232 | 6564 |
+| yurt `frame` | 28520 | 13616 | 4680 |
+| round-hut (mud) | 9996 | 4564 | 1352 |
+| round-hut `wattle` | 10498 | 4464 | 1368 |
+| stilt-house | 7718 | 1954 | 1054 |
+| log-cabin | 44876 | 16416 | 7692 |
+| stone-cottage | 9724 | 2748 | 1588 |
+| ruined-house (roofless) | 24670 | 3510 | 2662 |
+| ruined-house `collapsed-roof`, `burnt` | 24682 | 3522 | 2674 |
+
+Shared: `dwellings/mesh.mjs` (computed meshes: tube with rotation-minimising frames, sheet, gridSolid, stone, lashLoop,
+touchAllOverlaps: every pair of computed parts whose boxes overlap is checked by real intersection, none allowed by
+its box alone), `dwellings/logs.mjs` (scribed logs), `dwellings/cottage.mjs` (cottage and ruin).
+
+Deviations from the spec, and why:
+- Budgets: the LOD 0 estimates were low for the yurt (45k: 216 laths with a ring at every crossing, 525 knots), log cabin
+  (45k: 58 scribed logs) and ruin (25k: 117 rubble stones). The ratio pass marks (≤ 0.5, ≤ 0.2) hold everywhere.
+- lean-to: the poles' ground ends are cut level on the ground; stakes and buried ends are modelled above ground only
+  (no part below y = 0). `tarp` uses a poncho 1.42 x 2.29 m (FM 21-76's poncho lean-to) hung from a ridge rope: the
+  spec's 2.0 m tarp edge equals the 2 m support spacing and leaves no rope for the drip sticks. Reflector stakes stand
+  1.2 m (1.5 m, 0.3 driven). Param `trees` not done.
+- igloo: blocks on a 48-step lattice with even spans so LOD 1 keeps the same blocks; joints cut 15 x 10 mm; the bed
+  joints are cones through the floor's centre (flat facets, shared exactly). Variant `winter` **not done**.
+- tipi: the frame poles are the rulings of one hyperboloid (waist 0.18 m), so the bundle never clashes; the tie 0.15 m
+  behind the centre (back steeper). Poles steeper than the cover's slant are cut to the 6.69 m tip height (spec: tips
+  ≤ 6.70 m) rather than all 25 ft. Liner (param) and the lash rope's run down to the stake not done. No lap strip at the
+  front seam (the pins lie across it).
+- yurt: crown squared ends 40 x 32 mm (45 x 35 does not fit 81 round the 1.24 m crown); the crown cover folds back to
+  160° (the roof falls 18°: 170° would cut it). The lattice above the hem is dropped at LOD 2 (interior, behind felt);
+  laths are open ribbons there.
+- round-hut: 28 rafters and posts (0.59 m apart); purlins and rings oriented to bear on the rafters' 45° lines; the mud
+  hut's eaves reach 1.20 m 0.8 m past the wall (the roof's build-up lifts the thatch 0.22 m over the wallhead; the spec
+  had 0.6 m). Wattle: the plate 0.04 m (3 rods) so the main rafters meet the pole's notch at 4.50 m; the posts stand
+  0.17 m (not 0.20) over the plate to clear the 45° thatch. The darker splash band (per-part colour) is not supported by
+  the slot system.
+- stilt-house: walls, floor and boards merge into slabs at LOD 1 (4 to 6 mm joints: 0.13 px at 38 m); hips are backed
+  (their upper faces in the roof's planes). The ragged hem is on the thatch's outer edge only.
+- log-cabin: the sills are the side walls' first course, so the end walls run half a course above the side walls (the
+  spec's sentence is reversed). Gable courses are 0.37 m (chosen so the fourth gable purlin is the ridge on the 1/3
+  pitch); purlins 0.67 to 0.73 m apart along the slope, shakes 32 to 35 in. Shakes have 3 mm side gaps (no side lap);
+  at LOD 1 and 2 each shake row is one strip. End-log crowns under the eaves are sawn short where they would meet the
+  shakes. Seasoning checks (cracks) not done. Variants `two-storey` and `hunting-lodge` **not done**.
+- stone-cottage / ruined-house: the removed wall volume is counted on a 5 cm grid over the cutters (not measured by
+  booleans); rubble stones are counted at one resolution and at LOD 1 and 2 are volume-matched blocks. The rear break,
+  lost corner and window Vs are fixed in place (seeded span and height). No fireplace inside the gables.
+- treehouse (all three variants): **not done**.
+- Facet values and the catalog entry: for the parent (question 6).
+
 
 ## 6. Needs from the shared tools
 
