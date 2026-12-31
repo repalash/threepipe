@@ -1,14 +1,15 @@
 import {data} from './data.js'
-import {qwen, search, toActions, toText} from './model.js'
+import {qwen, search} from './model.js'
 
 const actions: Record<string, (input: any, character: any) => any> = {
     move: ({x, z}, character) => character.walkTo(x, z),
     lookup: ({query}) => search(data.table, query),
 }
 
+// messages in, list of actions out
 const answer = {
-    table: (text: string) => data.responses[text] ?? '',
-    model: (text: string) => qwen(text),
+    table: (all: any[]) => data.responses[all[all.length - 1].content] ?? [],
+    model: (all: any[]) => qwen(all),
 }
 export const use = {now: 'table' as 'table' | 'model'}
 
@@ -18,18 +19,15 @@ export async function onSend(character: any, prompt: string, show: (what: string
     messages.push({role: 'user', content: prompt})
 
     for (let round = 1; round <= 20; round++) {
-        const textIn = await toText(messages)
-        show('text in', textIn)
-
-        const textOut = await answer[use.now](textIn)
-        show('text out', textOut)
-        messages.push({role: 'assistant', content: textOut})
-
-        const list = toActions(textOut)
+        show('round', round)
+        const list = await answer[use.now](messages)
+        show('actions', list)
         if (list.length === 0) break
 
-        const results = await Promise.all(list.map(a => actions[a.name](a.arguments, character)))
+        const results = await Promise.all(list.map((a: any) => actions[a.action](a, character)))
         show('results', results)
+
+        messages.push({role: 'assistant', list})
         for (const r of results) messages.push({role: 'tool', content: r})
     }
 }
