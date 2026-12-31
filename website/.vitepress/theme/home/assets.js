@@ -17,7 +17,9 @@ export const shots = files + '0a1a6ff82d6c2a98/'
 /** The Tweakpane Editor example with the mushroom lamp, on the homepage's Editor card */
 export const tweakpaneShot = files + 'a2515867859f30df/tweakpane.webp'
 /** The catalog's front page in the dark, on the homepage's Asset catalog card: 1240 x 670 at 1.5x, the card's shape */
-export const catalogShot = files + 'e7eb72fdb4e25d26/catalog.webp'
+export const catalogShot = files + '84080e0adf704c9c/catalog.webp'
+/** Light Studio in its split view, a photo and its set: 1200 x 630, also the studio's own preview picture (og:image) */
+export const studioShot = files + 'b52194454e300bab/light-studio.jpg'
 /** The standalone Editor with the studio lamp */
 export const editorShot = files + 'f9f398a3386c8910/editor.webp'
 /** The homepage models, compressed with EXT_meshopt_compression (`npm run assets -- meshopt`) */

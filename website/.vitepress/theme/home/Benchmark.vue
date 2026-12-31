@@ -1,6 +1,5 @@
 <script setup>
 import {withBase} from 'vitepress'
-import {tweakpaneEditorUrl} from './assets.js'
 import {computed, onBeforeUnmount, ref, watch} from 'vue'
 
 const props = defineProps({app: Object, label: String, hint: String, ready: Boolean, enabled: Boolean, failed: Boolean})
@@ -79,12 +78,11 @@ function start() {
   <div class="intro">
     <div class="headings">
       <div :inert="!!phase">
-      <h1>3D for the web.<br><span>In real time.</span></h1>
-      <p>Build 3D viewers, configurators and editors with an open-source framework on three.js.</p>
+      <h1>3D production.<br><span>On the web.</span></h1>
+      <p>An open platform to light and film your 3D models, keep them in the cloud, and put them on any website.</p>
       <div class="cta">
-        <a class="primary" :href="withBase('/guide/getting-started.html')">Get started</a>
-        <a class="secondary" :href="withBase('/examples/')" target="_self">Examples</a>
-        <a class="secondary" :href="tweakpaneEditorUrl('lamp', withBase('/examples/'))" target="_self">Editor</a>
+        <a class="primary" href="https://studio.threepipe.org">Open Light Studio</a>
+        <a class="secondary" :href="withBase('/guide/getting-started.html')">Start building</a>
       </div>
       <a class="agent" :href="withBase('/guide/getting-started.html#start-with-an-agent')">Build with an agent<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
       </div>
@@ -140,17 +138,11 @@ p {color:var(--body,#dedbdd);font-size:clamp(16px,1.4vw,20px);max-width:32ch;mar
 small {display:block;margin-bottom:1em;color:var(--gold)}
 .legend,.actions,.readout,.units {display:flex;align-items:center;gap:clamp(12px,2vw,28px);flex-wrap:wrap}
 .actions {margin-top:.9em;gap:.4em 1.4em;font-size:.92em}
-/* the page's calls to action: one primary, two secondary */
+/* the page's calls to action: one primary, one secondary */
 .cta {display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:1.4em}
 .cta a {display:inline-flex;align-items:center;min-height:44px;padding:0 1.15em;border-radius:.5em;font-weight:550}
 .secondary {border:1px solid color-mix(in srgb,currentColor 32%,transparent);color:inherit}
 .secondary:is(:hover,:focus-visible) {border-color:var(--gold)}
-/* a narrow copy column (tablets, small laptops): the primary on its own row, the two secondary under it */
-@media (min-width:761px) and (max-width:1100px) {
-  .cta {display:grid;grid-template-columns:1fr 1fr;max-width:19em}
-  .cta .primary {grid-column:1/-1}
-  .cta a {justify-content:center}
-}
 .agent {display:inline-flex;align-items:center;gap:.25em;min-height:40px;margin-top:.5em;font-size:.92em;color:var(--quiet,#aca8a4)}
 .agent svg {width:1em;stroke:currentColor;fill:none;stroke-width:2}
 /* the benchmark and its code: tools of the scene, text buttons */

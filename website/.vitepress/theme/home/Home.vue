@@ -1,14 +1,14 @@
 <script setup>
 import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
 import {withBase} from 'vitepress'
-import {catalogShot, modelUrl, posterUrl, thumbnails, tweakpaneEditorUrl, tweakpaneShot} from './assets.js'
+import {catalogShot, modelUrl, posterUrl, studioShot, thumbnails, tweakpaneEditorUrl, tweakpaneShot} from './assets.js'
 import {useStage} from './useStage.js'
 import {studios} from './studios.js'
 import Benchmark from './Benchmark.vue'
 import RenderLayers from './RenderLayers.vue'
 import Tools from './Tools.vue'
 import {useTravel} from './useTravel.js'
-import {features} from './features.js'
+import {cloud, features} from './features.js'
 
 const assets = Object.fromEntries(Object.entries(studios).map(([key, studio]) => [key, studio.name]))
 const values = ref(Object.fromEntries(Object.entries(studios).map(([key, studio]) => [key, studio.value])))
@@ -327,6 +327,14 @@ async function copy(event) {
 
         <Tools id="photo" v-model:zoom="zoom" :selected="selected" :name="assets[selected]" :ready="ready" :app="app"
                :active="shooting" :failed="status === 'error'" :poster="preview" @dock="dock = $event" @activate="shooting = true"/>
+        <section class="studio" aria-labelledby="light-studio">
+          <a class="capture" href="https://studio.threepipe.org" tabindex="-1" aria-hidden="true"><img loading="lazy" :src="studioShot" alt=""></a>
+          <div>
+            <h2 id="light-studio">Light Studio <small>beta</small></h2>
+            <p>A photo studio for 3D models. Place lights, choose a camera and a lens, and make photos, turntables and films.</p>
+            <a href="https://studio.threepipe.org">Open Light Studio<i class="out" aria-hidden="true"></i></a>
+          </div>
+        </section>
         <section class="products" aria-label="Explore threepipe">
           <a :href="editor" target="_self">
             <div ref="editorPreview" class="capture" @pointermove="inspect" @pointerleave="$event.currentTarget.classList.remove('inspecting')"><img loading="lazy" :src="tweakpaneShot" alt="The mushroom lamp in the Tweakpane Editor"></div>
@@ -336,8 +344,19 @@ async function copy(event) {
           <a href="https://cloud.threepipe.org/catalog">
             <div ref="catalogPreview" class="capture" @pointermove="inspect" @pointerleave="$event.currentTarget.classList.remove('inspecting')"><img loading="lazy" :src="catalogShot" alt="The threepipe cloud asset catalog"></div>
             <h2>Asset catalog</h2>
-            <p>41,000 free models, materials, environments and more, each with its license.</p>
+            <p>39,000 free models, materials, environments and more, each with its license.</p>
           </a>
+        </section>
+        <section class="under cloud" aria-labelledby="cloud">
+          <h2 id="cloud">Keep and share in the cloud</h2>
+          <ul>
+            <li v-for="f in cloud" :key="f.title">
+              <a :href="f.link.startsWith('/') ? withBase(f.link) : f.link">
+                <h3>{{ f.title }}</h3>
+                <p>{{ f.text }}</p>
+              </a>
+            </li>
+          </ul>
         </section>
         <section ref="start" class="start">
           <div><h2>Start building</h2><a :href="withBase('/guide/getting-started.html')">Quickstart guide<i class="out" aria-hidden="true"></i></a></div>

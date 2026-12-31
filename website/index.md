@@ -1,7 +1,7 @@
 ---
 layout: false
-title: Real-time 3D for the web
-description: Build 3D viewers, configurators and interactive scenes with threepipe. Try real-time WebGI lighting, explore the asset catalog and open the 3D editor.
+title: 3D production on the web
+description: An open platform for 3D production on the web. Light and film your 3D models in the browser, keep them in the cloud, and put them on any website.
 ---
 
 <script setup>

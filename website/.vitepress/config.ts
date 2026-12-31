@@ -6,7 +6,7 @@ export default defineConfig({
   // the system's setting on a first visit; the choice (the navbar switch, or the examples gallery's) is kept in
   // localStorage 'vitepress-theme-appearance', which the gallery reads and writes too
   appearance: true,
-  description: "Effortlessly create 3D web experiences, from quick demos to advanced applications, with Three.js",
+  description: "The open platform for 3D production on the web: a photo studio for 3D models, an asset catalog, a cloud, and a framework on three.js",
   sitemap: {
     hostname: 'https://threepipe.org',
   },
