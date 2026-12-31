@@ -62,6 +62,22 @@ describe('parts', () => {
         expect(await plan(2)).toBe('Make Cloister')
         expect(await plan(4)).toMatch(/^Make (?!Cloister)/)
     })
+    test('a drawing or a block of a part is of that part, with what is said about it', async() => {
+        const box = (o: any) => new tp.Box3().setFromObject(o), full = await build('cottage', {part: '/roof'})
+        for (const show of ['sketch', 'block']) {
+            const all = await build('cottage', {show}), roof = await build('cottage', {show, part: '/roof'})
+            expect(roof.extras.terminals, show).toBe(full.extras.terminals)
+            expect(roof.extras.terminals, show).toBeLessThan(all.extras.terminals)
+            expect(roof.extras.part, show).toEqual(full.extras.part)
+            // (it hangs where the roof is: nothing of the walls, nor the lot under them)
+            expect(box(roof.object).min.y, show).toBeGreaterThan(1.5)
+            expect(box(all.object).min.y, show).toBeLessThan(0.2)
+            await expect(build('cottage', {show, part: '/nowhere'})).rejects.toThrow(/no part/)
+        }
+    })
+    test('every part of every building has a drawing', async() => {
+        for (const name of OURS) for (const p of (await build(name, {part: '/'})).extras.part.parts) expect((await build(name, {part: p.path, show: 'sketch'})).extras.drawn, `${name} ${p.path}`).toBeGreaterThan(0)
+    })
     test('every part of every building says how it is made', async() => {
         for (const name of OURS) for (const p of (await build(name, {part: '/'})).extras.part.parts) {
             const {rules} = (await build(name, {part: p.path})).extras.part

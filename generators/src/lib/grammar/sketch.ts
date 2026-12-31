@@ -187,16 +187,19 @@ export function sketchObject(tp: Threepipe, object: Object3D): Object3D {
     return object
 }
 
-/** A model as a block: the box of its main shapes, on its lot (`width` × `depth`, a thin slab) */
-export function blockObject(tp: Threepipe, model: ShapeModel, width: number, depth: number): Object3D {
+/**
+ * A model as a block: the box of its main shapes, on its lot (`width` × `depth`, a thin slab). `terminals`: a part of a
+ * model instead, whose box is where the part is, without the lot
+ */
+export function blockObject(tp: Threepipe, model: ShapeModel, width: number, depth: number, terminals?: readonly Terminal[]): Object3D {
     const s = sharedOf(tp), material = sketchMaterial(tp)
     if (!s.box) {
         s.box = sketchGeometry(tp, new tp.BoxGeometry(1, 1, 1) as unknown as BufferGeometry)
         s.box.userData.disposeOnIdle = false
     }
     const box = new tp.Box3(), v = new tp.Vector3(), q = new tp.Quaternion()
-    for (const t of sketchTerminals(model)) {
-        if (isGround(t)) continue
+    for (const t of terminals ?? sketchTerminals(model)) {
+        if (!terminals && isGround(t)) continue
         const {position: p, rotation: r, size} = t.scope
         q.set(r[0], r[1], r[2], r[3])
         for (let i = 0; i < 8; i++) box.expandByPoint(v.set(i & 1 ? size[0] : 0, i & 2 ? size[1] : 0, i & 4 ? size[2] : 0).applyQuaternion(q).add({x: p[0], y: p[1], z: p[2]} as typeof v))
@@ -208,6 +211,10 @@ export function blockObject(tp: Threepipe, model: ShapeModel, width: number, dep
         m.position.set((min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2)
         m.scale.set(Math.max(max[0] - min[0], 0.02), Math.max(max[1] - min[1], 0.02), Math.max(max[2] - min[2], 0.02))
         root.add(m)
+    }
+    if (terminals) {
+        if (!box.isEmpty()) add('SketchBlock', box.min.toArray(), box.max.toArray())
+        return root as unknown as Object3D
     }
     add('SketchLot', [0, 0, 0], [width, 0.04, depth])
     if (!box.isEmpty()) add('SketchBlock', [Math.max(box.min.x, 0), 0.04, Math.max(box.min.z, 0)], [Math.min(box.max.x, width), box.max.y, Math.min(box.max.z, depth)])

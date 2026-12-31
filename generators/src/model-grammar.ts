@@ -297,18 +297,31 @@ function partInfo(p: GrammarPart, of: number) {
 /** A grammar as a sketch or a block: its model without its materials, pieces and post stages (nothing is loaded) */
 function buildSketch(tp: Threepipe, grammar: GrammarText, params: Record<string, any>, seed: number, root: string, name: string, withAttrs: boolean,
     show: 'sketch' | 'block', attrs: Record<string, number>) {
+    const {whole, part, model, footprint, width, depth} = derive(grammar, params, seed, root, withAttrs)
+    // (a part of small things only, a rail or a flag, is drawn as it is: there is no main shape to leave it out for)
+    const main = sketchTerminals(model), terminals = part && !main.length ? model.terminals : main
+    const object = show === 'block' && !footprint ? blockObject(tp, model, width, depth, model === whole ? undefined : terminals)
+        : sketchObject(tp, buildObject(tp, {...model, terminals: terminals.map(t => ({...t, material: null}))}, new ShapeRegistry()))
+    if (!footprint) object.position.set(-width / 2, 0, -depth / 2)
+    const extras: Record<string, any> = {grammar: name, show, attrs, root, terminals: model.terminals.length, drawn: terminals.length}
+    if (part) extras.part = {...partInfo(part, whole.terminals.length), rules: part.rules}
+    return {object, extras}
+}
+
+/** The model of these parameters on its lot, or the `part` of it that is asked for: the same in every view */
+function derive(grammar: GrammarText, params: Record<string, any>, seed: number, root: string, withAttrs: boolean) {
     const interp = grammarInterpreter(grammar)
     if (withAttrs) for (const {name: attr} of grammar.attrs) interp.setAttr(attr, params[attr])
     interp.seed = seed
     const footprint = parseFootprintParam(params.footprint)
     const lot = footprint ? scopeFromFootprint(footprint) : scopeNew([0, 0, 0], [0, 0, 0, 1], [params.width, 0, params.depth])
-    const width = lot.size[0], depth = lot.size[2]
-    const model = derived(interp, lot, root)
-    const terminals = sketchTerminals(model)
-    const object = show === 'block' && !footprint ? blockObject(tp, model, width, depth)
-        : sketchObject(tp, buildObject(tp, {...model, terminals: terminals.map(t => ({...t, material: null}))}, new ShapeRegistry()))
-    if (!footprint) object.position.set(-width / 2, 0, -depth / 2)
-    return {object, extras: {grammar: name, show, attrs, root, terminals: model.terminals.length, drawn: terminals.length} as Record<string, any>}
+    if (params.part) interp.traces = []
+    const whole = derived(interp, lot, root)
+    // one part of it: its terminals only, and what it is made of
+    const part = params.part ? partAt(modelParts(whole, interp.traces!), params.part) : undefined
+    if (params.part && !part) throw new Error(`grammar: it has no part ${JSON.stringify(params.part)}`)
+    const model = part && part.path !== '/' ? {...whole, terminals: part.terminals.map(i => whole.terminals[i])} : whole
+    return {whole, part, model, footprint, width: lot.size[0], depth: lot.size[2]}
 }
 
 /** The model of a lot; an error says in which rule it was, and how large the box was that the rule got */
@@ -332,18 +345,7 @@ async function build(tp: Threepipe, viewer: PieceImporter | undefined, grammar: 
     const attrsOf = () => Object.fromEntries(grammar.attrs.map(a => [a.name, withAttrs ? params[a.name] : a.value]))
     const show = resolveShow(params.show, data.final, attrsOf())
     if (show !== 'full') return buildSketch(tp, grammar, params, seed, root, name, withAttrs, show, attrsOf())
-    const interp = grammarInterpreter(grammar)
-    if (withAttrs) for (const {name: attr} of grammar.attrs) interp.setAttr(attr, params[attr])
-    interp.seed = seed
-    const footprint = parseFootprintParam(params.footprint)
-    const lot = footprint ? scopeFromFootprint(footprint) : scopeNew([0, 0, 0], [0, 0, 0, 1], [params.width, 0, params.depth])
-    const width = lot.size[0], depth = lot.size[2]
-    if (params.part) interp.traces = []
-    const whole = derived(interp, lot, root)
-    // one part of it: its terminals only, and what it is made of
-    const part = params.part ? partAt(modelParts(whole, interp.traces!), params.part) : undefined
-    if (params.part && !part) throw new Error(`grammar: it has no part ${JSON.stringify(params.part)}`)
-    const model = part && part.path !== '/' ? {...whole, terminals: part.terminals.map(i => whole.terminals[i])} : whole
+    const {whole, part, model, footprint, width, depth} = derive(grammar, params, seed, root, withAttrs)
     const stages = grammarStages(data)
     // the terminals a post stage replaces are left out of the build (the stage still reads them)
     const dropped = stages.filter(s => s.stage.drops)
