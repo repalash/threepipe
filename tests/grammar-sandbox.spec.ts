@@ -14,12 +14,13 @@ test('grammar-sandbox: folk live there, do what they are told, and can be lifted
     await page.waitForFunction(() => (window as any).__sandbox && !document.getElementById('loading'), null, {timeout: 200_000, polling: 500})
     await page.evaluate(() => { (window as any).__sandbox.viewer.renderManager.renderScale = 0.35 })
     await expect(page.locator('.f-one')).toHaveCount(5)
-    // told by name what to do
-    await page.locator('.f-one', {hasText: 'Ash'}).click()
+    // told by name what to do (of the row's words only the name counts: others do the washing, or talk to Ash)
+    const ash = page.locator('.f-one').filter({has: page.locator('b').getByText('Ash', {exact: true})})
+    await ash.click()
     await expect(page.locator('.f-to')).toHaveText('Ash')
     await page.locator('.f-say input').fill('stop')
     await page.keyboard.press('Enter')
-    await expect(page.locator('.f-one', {hasText: 'Ash'})).toContainText('waiting here')
+    await expect(ash).toContainText('waiting here')
     // lifted, and put down elsewhere
     const id = await page.evaluate(() => { const {village, controls} = (window as any).__sandbox, s = [...village.souls.values()].find((o: any) => o.name === 'Ash') as any, {x, z} = s.body.at; controls.flyTo({x, z, dist: 26}, true); return s.id as number })
     await page.waitForTimeout(2500)
@@ -31,7 +32,7 @@ test('grammar-sandbox: folk live there, do what they are told, and can be lifted
     await page.mouse.move(from.x, from.y)
     await page.mouse.down()
     for (let k = 1; k < 6; k++) { await page.mouse.move(from.x + k * 25, from.y - k * 8); await page.waitForTimeout(250) }
-    await expect(page.locator('.f-one', {hasText: 'Ash'})).toContainText('up in the air')
+    await expect(ash).toContainText('up in the air')
     await page.mouse.up()
     await expect.poll(async() => { const {on} = await at(); return Math.hypot(on[0] - from.on[0], on[1] - from.on[1]) }).toBeGreaterThan(1.5)
     await expect(page.getByRole('button', {name: 'Take back'})).toBeEnabled()
