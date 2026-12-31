@@ -11,7 +11,12 @@
     {
         "imports": {
           "threepipe": "./../../dist/index.mjs",
-          "@threepipe/webgi-plugins": "./../../plugins/webgi-plugins/dist/index.mjs"
+          "@threepipe/webgi-plugins": "./../../plugins/webgi-plugins/dist/index.mjs",
+          "ai": "https://cdn.jsdelivr.net/npm/ai@7.1.23/+esm",
+          "zod": "https://cdn.jsdelivr.net/npm/zod@4.6.7/+esm",
+          "fuse.js": "https://cdn.jsdelivr.net/npm/fuse.js@7.5.0/dist/fuse.min.mjs",
+          "@browser-ai/transformers-js": "https://cdn.jsdelivr.net/npm/@browser-ai/transformers-js@3.0.5/dist/index.mjs",
+          "@huggingface/transformers": "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.4.0"
         }
     }
     </script>
@@ -20,7 +25,7 @@
         * { box-sizing: border-box; }
         [hidden] { display: none !important; }
         html, body { height: 100%; margin: 0; overflow: hidden; background: #7fa860; color: var(--p-ink); font: 16px/1.4 system-ui, sans-serif; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; touch-action: pan-x pan-y; }
-        input { -webkit-user-select: text; user-select: text; }
+        input, textarea, pre { -webkit-user-select: text; user-select: text; }
         #stage, #canvas-container, #mcanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
         button { font: inherit; font-weight: 600; border: 1px solid var(--p-line); border-radius: 11px; background: #fff; color: inherit; cursor: pointer; }
         button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid #d59638; outline-offset: 1px; }
@@ -29,12 +34,25 @@
         #loading h1 { margin: 0; font: 600 clamp(34px, 6vh, 54px)/1 "Iowan Old Style", Palatino, "Palatino Linotype", Georgia, serif; letter-spacing: .06em; }
         #loading i { width: 220px; height: 6px; border-radius: 6px; background: linear-gradient(90deg, var(--p-pine) calc(var(--part) * 100%), #1d382e26 0); }
         #busy { min-height: 1.4em; font-size: 14px; }
+        /* the data, the code, the messages */
+        body.sandbox .s-card { right: auto; left: 12px; }
+        .p-panel { position: absolute; z-index: 5; right: 12px; top: 12px; bottom: 118px; width: 400px; display: flex; flex-direction: column; gap: 10px; font-size: 13px; line-height: 1.45; }
+        .p-part { flex: 1 1 0; min-height: 0; overflow-y: auto; scrollbar-width: thin; padding: 10px 14px 12px; background: var(--p-paper); border-radius: 16px; box-shadow: var(--shadow); }
+        .p-panel h3 { margin: 0; font-size: 16px; } .p-panel h4 { margin: 10px 0 2px; font-size: 13px; color: var(--p-muted); } .p-panel button { min-height: 30px; padding: 0 10px; font-size: 13px; }
+        .p-panel :is(input, textarea) { width: 100%; padding: 5px 8px; border: 1px solid var(--p-line); border-radius: 8px; background: #fff; color: inherit; font: 12px/1.45 ui-monospace, Menlo, monospace; resize: vertical; field-sizing: content; } .p-panel .wrong { border-color: #c0392b; background: #fdecea; }
+        .p-head { display: flex; align-items: center; justify-content: space-between; } .p-switch { display: flex; } .p-switch button { border-radius: 0; } .p-switch button:first-child { border-radius: 9px 0 0 9px; } .p-switch button:last-child { border-radius: 0 9px 9px 0; border-left: 0; } .p-switch [aria-pressed=true] { background: var(--p-pine); border-color: var(--p-pine); color: #fff; }
+        .p-kv { display: grid; grid-template-columns: 1fr 1.2fr 30px; align-items: start; gap: 5px; margin-bottom: 5px; } .p-kv button { padding: 0; } .p-row { display: grid; grid-template-columns: 56px 1fr; gap: 6px; margin-bottom: 5px; align-items: start; }
+        .p-panel pre { margin: 6px 0 0; font: 11px/1.5 ui-monospace, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+        .p-panel small { color: var(--p-muted); } .p-log > div { display: grid; grid-template-columns: 56px 1fr; gap: 6px; padding: 5px 0; border-top: 1px solid var(--p-line); overflow-wrap: anywhere; } .p-log :is(.p-action, .p-result) span { font: 12px/1.5 ui-monospace, Menlo, monospace; } .p-error { color: #a3301f; }
+        .p-say { position: absolute; z-index: 5; left: calc(50% - 206px); bottom: 114px; transform: translateX(-50%); display: flex; gap: 6px; width: min(520px, calc(100% - 436px)); padding: 6px; background: var(--p-paper); border-radius: 16px; box-shadow: var(--shadow); }
+        .p-say input { flex: 1; min-width: 0; height: 40px; padding: 0 10px; border: 0; background: none; font: inherit; color: inherit; } .p-say button { padding: 0 16px; background: var(--p-pine); border-color: var(--p-pine); color: #fff; } .s-said { bottom: 176px !important; }
+        @media (max-width: 760px) { .p-panel { left: 8px; right: 8px; width: auto; top: 68px; bottom: auto; height: 40dvh; } .p-say { left: 50%; width: calc(100% - 24px); bottom: 194px; } .p-panel :is(input, textarea), .p-say input { font-size: 16px; } }
     </style>
     <link rel="stylesheet" href="../grammar-rts/items/sandbox.css">
 </head>
 <body>
 <div id="loading" role="status"><h1>Sandbox</h1><i></i><div id="busy">Loading…</div></div>
 <div id="stage"><div id="canvas-container"><canvas id="mcanvas"></canvas></div></div>
-<script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./start.ts"></script>
+<script id="example-script" type="module" src="./script.js" data-scripts="./agent.ts;./data.ts;./model.ts;./panel.ts;./script.ts;./start.ts"></script>
 </body>
 </html>

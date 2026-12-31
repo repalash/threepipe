@@ -12,9 +12,14 @@ import {loadTable} from '../grammar-rts/items/table.js'
 import {Weather} from '../grammar-rts/items/weather.js'
 import {kitSoon} from '../grammar-rts/looklab/hall.js'
 import {makeViewer} from '../grammar-rts/review/look.js'
+import {messages, onSend, use} from './agent.js'
+import {data} from './data.js'
+import {realModel} from './model.js'
+import {Panel} from './panel.js'
 import {inIt, nothingPlaced, setTable, STOCK} from './start.js'
 
-// A clean, flat land with four people on it: the sandbox of the game (../grammar-rts) on level ground, while time goes on. They stand where they are.
+// A clean, flat land with four people on it: the sandbox of the game (../grammar-rts) on level ground, while time goes on. Click one and type: an agent
+// loop (agent.ts) does it, with a table of answers or a small model. They stand where they are otherwise.
 // ?seed=: another land.
 
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
@@ -54,12 +59,45 @@ async function init() {
 
     let sandbox: Sandbox | null = null
 
+    // ── click one, type something
+    let running = false, loading = ''
+    const half = size / 2, unit = () => { const u = play.world.units.get(sandbox?.picked ?? -1); return u?.owner === 0 ? u : undefined }
+    const ready = () => panel.tell(loading ? loading : running ? 'Running…' : unit() ? 'Tell this one something' : 'Click one of the four first', !loading && !running && !!unit())
+    /** walks there, by the game's own path finding; says where it got to */
+    const walker = (id: number) => ({walkTo: async(x: number, z: number) => new Promise<string>(done => {
+        play.world.obey({c: 'move', p: 0, ids: [id], x: x + half, z: z + half})
+        const order = play.world.units.get(id)?.order, wait = setInterval(() => {
+            const u = play.world.units.get(id)
+            if (u?.order && u.order === order) return
+            clearInterval(wait)
+            done(!u ? 'gone' : Math.hypot(u.x - half - x, u.z - half - z) < 1.5 ? `arrived at x ${x}, z ${z}` : `stopped at x ${(u.x - half).toFixed(1)}, z ${(u.z - half).toFixed(1)}`)
+        }, 100)
+    })})
+    const panel = new Panel(text => {
+        const u = unit()
+        if (!u || running || loading) return
+        running = true
+        ready()
+        void onSend(walker(u.id), text, e => panel.show(e)).catch(e => { console.warn('agent:', e); panel.show({error: String(e?.message ?? e)}) }).finally(() => { running = false; ready() })
+    }, to => {
+        use.now = to
+        loading = ''
+        ready()
+        if (to === 'table') return
+        // (a switch back meanwhile: it goes on loading, unseen)
+        const say = (text: string) => { if (use.now === 'model') { loading = text; ready() } }
+        say('Loading the model…')
+        realModel(p => { say(`Loading the model… ${Math.round(p * 100)}%`) }).then(() => { say('') }, e => { console.warn('model:', e); panel.show({error: String(e?.message ?? e)}); use.now = 'table'; loading = ''; panel.turned('table'); ready() })
+    })
+    stage.append(panel.root, panel.line)
+
     // ── the sandbox, open from the start
     sandbox = new Sandbox({
         viewer, canvas, camera: cam, controls, game, field, table, over: stage, time: {get: () => weather.now, set: (h, y) => { weather.now = [h, y] }}, turned: on => { document.body.classList.toggle('sandbox', on) },
-        lands: {all: [], now: () => ({land: 'flat', seed: 1}), go: async() => { /* one land only */ }}, live: {picked: () => { /* nothing hangs on it */ }, name: () => undefined},
+        lands: {all: [], now: () => ({land: 'flat', seed: 1}), go: async() => { /* one land only */ }}, live: {picked: () => ready(), name: () => undefined},
     })
     sandbox.enter()
+    ready()
 
     // ── each picture
     let looked = '', then = performance.now(), drawn = 0
@@ -83,7 +121,7 @@ async function init() {
     })
     cam.fov = table.number('camera-view', 'lens')
     controls.flyTo({x: 0, z: -11, dist: phone ? 60 : 44, yaw: YAW, pitch: 36 * Math.PI / 180}, true)
-    ;(window as any).__sandbox = {viewer, field, game, sandbox, controls, weather}
+    ;(window as any).__sandbox = {viewer, field, game, sandbox, controls, weather, data, messages}
     // (gone once it was drawn)
     busy('', 1)
     requestAnimationFrame(() => requestAnimationFrame(() => { el('loading').classList.add('gone'); setTimeout(() => el('loading').remove(), 700) }))
