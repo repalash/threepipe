@@ -143,8 +143,8 @@ export function makeStage(canvas: HTMLCanvasElement) {
     light('Night')
     return {
         viewer, lens, speed, light, shoot,
-        get look() { return look },
-        get turn() { return turned },
+        /** How far the person is to the right of the middle, as a share of the width */
+        sideNow: () => side,
         /** Keeps the nearer one of these sharp */
         focusOn(eyes: () => {getWorldPosition(v: Vector3): Vector3}[] | undefined) {
             const v = new Vector3(), ahead = new Vector3()

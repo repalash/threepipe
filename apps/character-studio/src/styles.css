@@ -39,6 +39,7 @@ nav a[aria-current] { color: var(--text); border-color: var(--lime); }
 .export, .quiet { display: inline-flex; align-items: center; gap: 8px; border: 1px solid rgb(255 255 255 / .4); border-radius: 99px; padding: 9px 18px; }
 .export .icon { width: 14px; height: 14px; }
 .export:hover, .quiet:hover { border-color: var(--text); background: rgb(255 255 255 / .06); }
+.with-menu { position: relative; }
 .menu { position: absolute; right: 0; top: 48px; min-width: 240px; padding: 6px; border-radius: 14px; background: #0a2229; border: 1px solid var(--line); box-shadow: 0 20px 50px rgb(0 0 0 / .5); }
 .menu button { width: 100%; display: flex; justify-content: space-between; padding: 10px 12px; border-radius: 9px; }
 .menu button:hover { background: rgb(255 255 255 / .07); }
@@ -164,6 +165,9 @@ h1 { font: 300 clamp(34px, 3.6vw, 54px)/1.05 var(--sans); letter-spacing: -.015e
 .trio-foot strong { font: 300 28px var(--sans); margin-right: auto; }
 .sheet { width: min(880px, 92vw); max-height: 82vh; margin: auto; padding: 24px; border-radius: 20px; border: 1px solid var(--line); background: #071c22; color: inherit; }
 .sheet::backdrop { background: rgb(2 10 12 / .7); backdrop-filter: blur(6px); }
+.ask { width: min(420px, 92vw); }
+.ask p { font: 300 22px/1.35 var(--sans); margin-bottom: 22px; }
+.ask .row { justify-content: flex-end; }
 .sheet header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
 .sheet h2 { font: 300 30px var(--sans); }
 .sheet .round { font-size: 22px; }
