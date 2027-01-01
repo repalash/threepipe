@@ -27,6 +27,8 @@ export interface Inside {
     wood(x: number, z: number): number
     /** rivers that leave over the edge at the sea's level: where they are a little inside it, and how wide */
     rivers?: {x: number, z: number, wide: number}[]
+    /** where others run on as their mirror image: from where to where along the edge. Their beds need a finer mesh */
+    beds?: [number, number][]
 }
 /** how it is at a place out there: how high, metres inside the sand (under 0: outside it), rock and wood (0 … 1) */
 export interface There {height: number, sand: number, rock: number, wood: number}
@@ -100,7 +102,7 @@ export class Beyond {
     private _skirt = 0
     /** All of it as one mesh: fine at the edge, wider and wider farther out. A skirt hangs down inside the edge, so that no gap is seen where the map's own pieces are coarser */
     mesh(): BufferGeometry {
-        const s = this._half, out = [4, 8, 13, 19, 26, 35, 46, 60, 78, 100, 126, 158, 196, 242, 300, 370, 460, 570, 700, 860, 1050, 1280, 1560, 1900, 2400, 3100, ENDS - s], inner = Math.round(s * 2 / 4), row = [...out.map(d => -s - d).reverse(), ...Array.from({length: inner + 1}, (_, k) => -s + k * s * 2 / inner), ...out.map(d => s + d)]
+        const beds = this._in.beds ?? [], s = this._half, out = [...beds.length ? Array.from({length: 53}, (_, k) => 2.4 * (k + 1)) : [4, 8, 13, 19, 26, 35, 46, 60, 78, 100, 126], 158, 196, 242, 300, 370, 460, 570, 700, 860, 1050, 1280, 1560, 1900, 2400, 3100, ENDS - s], inner = Math.round(s * 2 / 4), row = [...out.map(d => -s - d).reverse(), ...[...Array.from({length: inner + 1}, (_, k) => -s + k * s * 2 / inner), ...beds.flatMap(([a, b]) => Array.from({length: Math.ceil((b - a) / 1.3)}, (_, k) => a + k * 1.3))].filter(v => Math.abs(v) <= s).sort((a, b) => a - b).filter((v, k, all) => !k || v - all[k - 1] > 0.05), ...out.map(d => s + d)]
         const n = row.length, q = out.length, at = new Int32Array(n * n).fill(-1), xs: number[] = this._xs = [], index: number[] = []
         for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) if (i <= q || j <= q || i >= n - 1 - q || j >= n - 1 - q) { at[j * n + i] = xs.length / 2; xs.push(row[i], row[j]) }
         for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) if (i < q || j < q || i >= n - 1 - q || j >= n - 1 - q) { const a = at[j * n + i], b = at[j * n + i + 1], c = at[(j + 1) * n + i], e = at[(j + 1) * n + i + 1]; index.push(a, c, b, b, c, e) }
@@ -147,10 +149,10 @@ export class Beyond {
         return t
     }
 }
-export const beyondUniforms = () => ({beyondMap: {value: null as DataTexture | null}, /** half the map's side; 0: nothing is known beyond */ beyondHalf: {value: 0}})
+export const beyondUniforms = () => ({beyondMap: {value: null as DataTexture | null}, /** half the map's side; 0: nothing is known beyond */ beyondHalf: {value: 0}, /** a river goes on there as its mirror image: its bed too */ beyondRiver: {value: 0}})
 /** `beyondFar(p)`: how much of a place is land past the mirror (0 … 1); `beyondAt(p)`: what is there */
 export const BEYOND = /* glsl */`
-uniform sampler2D beyondMap; uniform float beyondHalf;
+uniform sampler2D beyondMap; uniform float beyondHalf, beyondRiver;
 float beyondPast(vec2 p) { return beyondHalf > 0.0 ? length(max(abs(p) - beyondHalf, 0.0)) : 0.0; }
 float beyondFar(vec2 p) { return smoothstep(${TURNS[0].toFixed(1)}, ${TURNS[1].toFixed(1)}, beyondPast(p)); }
 vec4 beyondAt(vec2 p) { vec2 v = clamp(p / ${ENDS.toFixed(1)}, -1.0, 1.0); return texture2D(beyondMap, sign(v) * pow(abs(v), vec2(${BENT})) * 0.5 + 0.5); }

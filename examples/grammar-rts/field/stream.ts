@@ -27,6 +27,8 @@ export interface Course {
     head?: number
     shallow?: Float32Array
     tidal?: boolean
+    /** it comes over the edge of the land: as wide there as further on, not a spring */
+    over?: boolean
 }
 const STEP = 0.5
 
@@ -100,7 +102,7 @@ export function riverCourse(r: River, height: (x: number, z: number) => number) 
 
 const width = (c: Course, k: number) => c.tidal ?
     c.wide :
-    c.wide * (0.84 + 0.12 * Math.sin(k * 0.11 + 1) + 0.09 * Math.sin(k * 0.27)) * Math.min(1, 0.35 + k * 0.05) * (c.head === undefined ? 1 : c.head + (1 - c.head) * k / c.points.length)
+    c.wide * (0.84 + 0.12 * Math.sin(k * 0.11 + 1) + 0.09 * Math.sin(k * 0.27)) * (c.over ? 1 : Math.min(1, 0.35 + k * 0.05)) * (c.head === undefined ? 1 : c.head + (1 - c.head) * k / c.points.length)
 
 export interface Rock {x: number, z: number, size: number, high: number, turn: number, tone: number, y: number}
 /** its stones: a few places with some together */
@@ -361,6 +363,28 @@ export class Streams {
         const plant = (a: string, b: string) => (s: Plant) => ({...s, y: land.height(s.x, s.z) - 0.02, colour: new Color(a).lerp(new Color(b), s.tone)})
         put(reeds, this._shapes.reed, reedy, plant('#4f8f45', '#a9bf56'))
         put(herbs, this._shapes.herb, herby, plant('#3f8a4c', '#8fb84a'))
+    }
+    /** A river that comes over the edge of the land (`half`: half its side) from higher up: out there it runs on as its own mirror image, so far. Whether it does */
+    onward(c: Course, half: number, far: number): boolean {
+        const at = (k: number) => Math.max(Math.abs(c.points[k].x), Math.abs(c.points[k].z)), last = c.points.length - 1
+        let some = false
+        for (const end of [false, true]) {
+            const k0 = end ? last : 0
+            if (at(k0) < half - 14) continue
+            const near = (end ? [...c.points].reverse() : c.points).slice(0, [...(end ? [...c.points].reverse() : c.points)].findIndex(p => Math.max(Math.abs(p.x), Math.abs(p.z)) < half - far) >>> 0), on = Math.abs(c.points[k0].x) > Math.abs(c.points[k0].z), side = Math.sign(on ? c.points[k0].x : c.points[k0].z)
+            if (near.length < 4) continue
+            // (from out there to the edge at its head, from the edge out at its end: its water goes one way all along)
+            const points = near.map(p => on ? {...p, x: side * 2 * half - p.x, dz: -p.dz} : {...p, z: side * 2 * half - p.z, dx: -p.dx})
+            if (!end) points.reverse()
+            const water = new Mesh(ribbon({points, wide: width(c, k0), deep: c.deep, long: points.length / 2, over: true}), this._old ??= this._material(false))
+            water.name = 'Stream'
+            water.receiveShadow = true
+            water.castShadow = false
+            water.userData.__keepShadowDef = true
+            this.root.add(water)
+            some = true
+        }
+        return some
     }
     /** one more; `fresh`: its water is only coming */
     add(c: Course, stones: Rock[], state: GroundState, fresh: boolean) {

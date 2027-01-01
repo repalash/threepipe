@@ -91,6 +91,9 @@ in megabytes; *page* is what the script keeps.
 - A footprint sends its own patch of the ground. It was given the whole array with a place to start at, and Safari takes over all that lies before that: up to 23 MB.
 - Undo remembers 24 MB of strokes on a phone; older ones make the land anew, as before.
 
+- **Opening:** the script's highest point is 790 to 825 MB (0.3.75: 1,110 to 1,170). Triangles are collected in tight rows (`looklab/plants.ts` `Row`) in place of number
+  lists; a link straight into the sandbox no longer makes a whole land behind a panel nobody sees; the look lab's garden comes without its lawn and bushes.
+
 What is left is mostly the land: four samples a metre, in some ten arrays and four pictures. Coarser would break kept games (sculpted hills and trodden paths lie on that grid).
 
 ## To know when working on it

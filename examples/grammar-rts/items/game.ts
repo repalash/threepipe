@@ -513,7 +513,7 @@ export class Game {
         if (s.feast && feast !== null && feast < 45 && !this.paused) for (let k = 0; k < 3; k++) { const a = Math.random() * 6.283, r = Math.random() ** 0.5 * 26, up = 8 + Math.random() * 22; this.town.dust.add(s.feast.x + Math.cos(a) * r, f.land.height(s.feast.x, s.feast.z) + up, s.feast.z + Math.sin(a) * r, 0.16 + Math.random() * 0.2, (Math.random() - 0.5) * 1.6, (Math.random() - 0.5) * 1.6, FEAST[k + Math.floor(Math.random() * 3)], {life: 2.6 + Math.random(), vy: -0.6, still: true}) }
         if (this._fog?.mesh.visible && this._fog.step(Math.min(0.1, dt), this._knows(), play.world.map.w)) this._viewer.setDirty()
         this._fight.draw(play, (x, z) => f.land.height(x, z), this._viewer.scene.mainCamera as any, item => sketchesNow() && this._paper(item), this.hanging.people)
-        if (now - this._drawnAt > 130) { this._drawnAt = now; this._settle(); this._centres(); this.town.draw([...s.houses, ...s.theirs], this._viewer.scene.mainCamera as any) }
+        if (now - this._drawnAt > 130) { this._drawnAt = now; this._settle(); this._centres(); this._town(); this.town.draw([...s.houses, ...s.theirs], this._viewer.scene.mainCamera as any) }
         return true
     }
 
@@ -658,6 +658,14 @@ export class Game {
         return out
     }
     private _shaping = 0
+    /** where the own town is, and how far round: no cloud lies before it */
+    private _town() {
+        const own = this.play.state.houses, hall = own.find(h => h.type === 'hall') ?? own[0]
+        if (!hall) { this._field.clouds.town.set(0, 0, 0); return }
+        let far = 30
+        for (const h of own) { const d = Math.hypot(h.x - hall.x, h.z - hall.z); if (d < 150 && d > far) far = d }
+        this._field.clouds.town.set(hall.x, hall.z, far + 25)
+    }
     /** what the eye must not stand in, so far about a place: houses, and the crowns of trees */
     solids(x: number, z: number, r: number): Solid[] {
         const out: Solid[] = [], land = this._field.land, on = (a: number, b: number) => Math.abs(a - x) < r + 12 && Math.abs(b - z) < r + 12

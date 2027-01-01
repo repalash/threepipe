@@ -370,6 +370,7 @@ export class Field {
         UNDER.labLevels.value = this.state.levels
         this._flooded()
         this._goesOn()
+        this._flooded()
         this.ground.clear(this._stood)
         this.water?.removeFromParent()
         this.water?.geometry.dispose()
@@ -420,13 +421,13 @@ export class Field {
     private _goesOn() {
         const u = this.grass.uniforms, {land} = this, all = [u, this._wet]
         u.beyondMap.value?.dispose()
-        for (const a of all) { a.beyondMap.value = null; a.beyondHalf.value = 0 }
+        for (const a of all) { a.beyondMap.value = null; a.beyondHalf.value = 0; a.beyondRiver.value = this._runsOn ? 1 : 0 }
         this.beyond = undefined
         if (!land.like.made) return
         // (how thick its woods stand, on squares of eight metres)
         const {size} = land.like, n = Math.ceil(size / 8), trees = new Float32Array(n * n), own = (v: number) => Math.min(n - 1, Math.max(0, Math.floor((v + size / 2) / 8))), {big} = land, cell = (v: number) => Math.min(land.n - 1, Math.max(0, Math.floor((v + size / 2) / land.like.cell)))
         for (const g of madeLand(land.like.made).given) if (g.kind === 'tree') for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) trees[own(g.z + b * 8) * n + own(g.x + a * 8)] += 0.2
-        const b = this.beyond = new Beyond({size, height: (x, z) => land.height(x, z), cover: (x, z) => big ? big.cover(x, z) : land.cover[cell(z) * land.n + cell(x)], wood: (x, z) => Math.min(1, trees[own(z) * n + own(x)]), rivers: this._leaving()}), t = b.picture()
+        const b = this.beyond = new Beyond({size, height: (x, z) => land.height(x, z), cover: (x, z) => big ? big.cover(x, z) : land.cover[cell(z) * land.n + cell(x)], wood: (x, z) => Math.min(1, trees[own(z) * n + own(x)]), rivers: this._leaving(), beds: this._beds}), t = b.picture()
         for (const a of all) { a.beyondMap.value = t; a.beyondHalf.value = size / 2 }
         this.ground.around(b)
     }
@@ -472,16 +473,30 @@ export class Field {
         return out
     }
     /** the Big land's rivers: dug as streams are, wider the further they have come, shallow at their fords */
+    private _runsOn = false
+    private _beds: [number, number][] = []
     private _rivers(all: River[]) {
         // (each by the land as it lies: then where one runs into another both stand as high)
         const runs = all.flatMap(r => { const c = riverCourse(r, (x, z) => this.land.height(x, z)); return c ? [{c, r}] : [] })
-        const beds = []
+        const beds = [], half = this.land.like.size / 2
+        this._runsOn = false
+        this._beds = []
         for (const {c, r} of runs) {
+            const first = c.points[0]
+            c.over = Math.max(Math.abs(first.x), Math.abs(first.z)) > half - 14
             const stones = rocks(c)
             carve(c, this.state, stones)
             this.state.settle()
             if (r.tidal) beds.push({c, stones})
-            else this.streams.add(c, stones, this.state, false)
+            else {
+                this.streams.add(c, stones, this.state, false)
+                // (over the edge it goes on, as far as the land there is its mirror image)
+                if (this.land.open && this.streams.onward(c, half, TURNS[1] - 20)) {
+                    this._runsOn = true
+                    const near = c.points.filter(p => Math.max(Math.abs(p.x), Math.abs(p.z)) > half - TURNS[1]), on = Math.abs(near[0].x) > Math.abs(near[0].z), along = near.map(p => on ? p.z : p.x)
+                    this._beds.push([Math.min(...along) - c.wide, Math.max(...along) + c.wide])
+                }
+            }
         }
         for (const {c, stones} of beds) this.streams.add(c, stones, this.state, false)
     }
@@ -603,7 +618,7 @@ export class Field {
     }
 
     /** all that lies under water is told so */
-    private _flooded() { const u = this.grass.uniforms, a = UNDER.labLevelsAt.value; a.set(u.borderFrom.value.x, u.borderFrom.value.y, u.borderSize.value, this.state.wet ? this.land.big && this.beyond ? 2 : 1 : 0) }
+    private _flooded() { const u = this.grass.uniforms, a = UNDER.labLevelsAt.value; a.set(u.borderFrom.value.x, u.borderFrom.value.y, u.borderSize.value, this.state.wet ? this.land.big && this.beyond ? this._runsOn ? 3 : 2 : 1 : 0) }
     private _stateUniforms() { const {stateMap, streamTime, streamAge, streamRun, borderFrom, borderSize} = this.grass.uniforms; return {stateMap, streamTime, streamAge, streamRun, borderFrom, borderSize} }
 
     // ── what feet and wheels do (wear.ts)

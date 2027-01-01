@@ -145,7 +145,7 @@ const EARTH = /* glsl */`
     float away = beyondFar(p), high = landAt(p).x;
     vec4 there = vec4(0.0);
     // (roads, trodden ground and streams are not mirrored: they are somebody's)
-    if (beyondHalf > 0.0) state.rgb *= 1.0 - smoothstep(0.0, 3.0, beyondPast(p));
+    if (beyondHalf > 0.0) { float mine = 1.0 - smoothstep(0.0, 3.0, beyondPast(p)); state.b *= mine; state.rg *= max(mine, beyondRiver); }
     if (away > 0.0) { there = beyondAt(p); state *= 1.0 - away; high = mix(high, there.r, away); rise *= 1.0 - away; }
     float worn = landWorn(p, state), bed = landBed(state), wet = step(0.0, streamSince(state)) * step(0.02, state.r);
     float rocky = off ? 0.0 : mix(landRocky(p, rise, high), smoothstep(0.3, 0.6, there.b + 0.25 * (borderNoise(p * 0.11) - 0.5)), away);

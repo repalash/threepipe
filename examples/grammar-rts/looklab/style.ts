@@ -478,7 +478,10 @@ if (labKind != 7) {
 const OUT = /* glsl */`
 if (labKind != 7 && labLevelsAt.w > 0.0) {
     vec2 uv = (labWorld.xz - labLevelsAt.xy) / labLevelsAt.z;
-    float level = uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0 ? texture2D(labLevels, uv).r : /* (past the map the sea) */ labLevelsAt.w > 1.5 ? 0.0 : -99.0, down = level - labWorld.y;
+    // (past the map the sea; where a river runs on there its mirror image first)
+    float level = uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0 ? texture2D(labLevels, uv).r : labLevelsAt.w > 1.5 ? 0.0 : -99.0;
+    if (labLevelsAt.w > 2.5 && level == 0.0 && length(max(abs(uv - 0.5) - 0.5, 0.0)) * labLevelsAt.z < 125.0) { float there = texture2D(labLevels, uv).r; if (there > -90.0) level = there; }
+    float down = level - labWorld.y;
     if (level > -90.0 && down > 0.0) {
         float sunny = mix(0.6, smoothstep(0.02, 0.30, dot(reflectedLight.directDiffuse, LAB_LUMA) / max(1e-5, dot(material.diffuseColor, LAB_LUMA) * labSun * RECIPROCAL_PI)), LAB_SHINES);
         // (the net falls along the sun's way, sharpest some way down)

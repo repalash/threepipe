@@ -91,7 +91,7 @@ export class GroundState {
         this._levels = new Uint16Array(n * n).fill(DataUtils.toHalfFloat(-99))
         const l = this.levels = new DataTexture(this._levels, n, n, RedFormat, HalfFloatType)
         l.minFilter = l.magFilter = NearestFilter
-        l.wrapS = l.wrapT = ClampToEdgeWrapping
+        l.wrapS = l.wrapT = land.open ? MirroredRepeatWrapping : ClampToEdgeWrapping
         l.generateMipmaps = false
         l.unpackAlignment = 2
         l.userData.disposeOnIdle = false
