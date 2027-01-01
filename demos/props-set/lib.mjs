@@ -90,6 +90,10 @@ export const SLOTS = {
     liquid: {color: '#a3122a', roughness: 0.08, metalness: 0, opacity: 0.85}, // potion fill (colour per variant)
     ivory: {color: '#e9e2cf', roughness: 0.5, metalness: 0}, // ray skin (same), horn nocks (colour override)
     // town buildings (set 10): add this set's slots here only
+    slate: {color: '#4a4f57', roughness: 0.7, metalness: 0}, // natural slate: smoother and bluer than shingle (town-set.spec.md 0.7)
+    'clay-tile': {color: '#9a4a32', roughness: 0.85, metalness: 0}, // clay plain tiles, ridge tiles, chimney pots
+    'glass-tint': {color: '#3f5560', roughness: 0.05, metalness: 0.1, opacity: 0.6}, // tinted curtain-wall glass
+    'glass-etched': {color: '#dfe4e4', roughness: 0.5, metalness: 0, opacity: 0.8}, // obscured pub glass, back-office glass
     // rustic dwellings (set 11): add this set's slots here only
     felt: {color: '#d9d0c0', roughness: 0.95, metalness: 0}, // the ger's wool felt (dwellings-set.spec.md 0.5)
     hide: {color: '#b08d64', roughness: 0.8, metalness: 0}, // smoked buffalo hide (the tipi's `hide` variant)
