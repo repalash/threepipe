@@ -44,3 +44,13 @@ The 36 individual references include assemblies and people. The four layout pict
 | Eleven businesses | Banana Bank, Burger Bling, Moose Motors, The Sock Exchange, Fish & Ships, The Daily Gossip, Cloud Nine Airlines, Rock Around the Clock, School of Hard Clocks, Fill Harmonic, Widget Works | Shared commercial parts with a distinct sign or roof silhouette for each business |
 
 Keep a separate acceptance record for model quality, interaction and performance. The first workshop is a modelling test. Economy, networking, full-era simulation and the game HUD remain outside this change.
+
+## Run the first workshop
+
+After the root install, run `npm run build` and `npm run build:generators`, then `npm start`. Open [the local workshop](http://localhost:5173/examples/age-of-internet/index.html?seed=1984&lod=3&view=garage). Rebuild the generators after changing their sources. The page uses the same compiled ES module as a runtime generator. For a static build, include `generators/dist/` beside the examples and core.
+
+- Select **25 worlds**. Choose the fifth garage to go from seed 1984 to 1988. Reload to check the selection. Switch detail from 3 to 0 and watch the triangle count.
+- Select **Cutaway**, then **Computer**. Inspect the matching terminal on the bench and in isolation. The cutaway is an inspection mode. It does not animate a door or simulate a worker.
+- Run `npm run test:unit -- tests/unit/age-of-internet.test.ts` for the seed fixture, independent equipment identity, geometry and fit checks.
+
+The first pass tests form and scale with flat material colours. A close-up finish, real device performance, neighbourhood constraints and integration with game saves still need review.

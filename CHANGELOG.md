@@ -8,6 +8,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- [Age of Internet workshop](https://threepipe.org/examples/age-of-internet/). Inspect a garage and computer across 25 worlds and four levels of detail.
 - `LoadingScreenPlugin`: the new threepipe logo is the loader, in 3D or 2D, and fills with the progress. `new LoadingScreenPlugin({preset: 'Sticker', colors: ['#0b3dff']})` sets its look, one of 14 `logoPresets`, with the background and the text color of the loading screen. Without a `preset`, it is the one that fits the background color of the scene (`presetFromBackground`). `logoMode` picks 3D or 2D. Nothing changes with an own `logoImage`, apart from the progress bar. The logo is not loaded from threepipe.org any more
 - `showLogo3D(element, progress, look?)`: the 3D logo of the `LoadingScreenPlugin` in an element of a page with its own loading state. It adds only a canvas, and starts when the load goes on for a moment
 - `LoadingScreenPlugin`: loaders that follow the progress, `Progress bar` (the default with an own logo), `Progress ring`, `Race track` and `Handwriting`. The spinner is still there: `loader = 'Spinner 1'`. `addLoader({name, html, styles, update, start})` adds your own: its css has the progress in `--loading-progress` (0 to 1). `progress` has it for code. `loader` is now the name of the loader; older files, with the index 0, show the default. Toggle preview runs a made-up load in a loop
