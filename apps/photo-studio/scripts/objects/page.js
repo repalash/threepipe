@@ -5,6 +5,7 @@ import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.j
 import {mergeGeometries, mergeVertices} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import {makeFlacon} from '../../src/flacon.js'
 import {makeGear} from '../../src/gear.js'
+import {isSolid} from '../../src/inventory.js'
 import {loadLandscape, stageLibrary} from '../../src/locations.js'
 import {equipment, finish as putFinish, readMaterials, surfaceImage, swatches} from '../../src/materials.js'
 import {pose} from '../../src/optics.js'
@@ -40,7 +41,10 @@ const withBoxes = (name, material, boxes) => () => {
     return group
 }
 const enamel = finished(new T.MeshStandardMaterial({color: 0x343941, metalness: 0.48, roughness: 0.46}), 'enamel', 2.8)
-const silk = finished(new T.MeshStandardMaterial({color: 0xfff4e2, roughness: 0.7, side: T.DoubleSide}), 'silk', 2)
+const silk = Object.assign(new T.MeshStandardMaterial({color: 0xfff4e2, roughness: 0.7, side: T.DoubleSide}), {
+    name: 'Silk',
+    userData: {live: true},
+})
 const SIDES = [-1, 1]
 /** A fixture or the camera: its `head`, or the `stand` under it, as set up in a studio (metres) */
 const gear =
@@ -54,7 +58,7 @@ const gear =
         return group
     }
 /** What gives the light in a set; `name`: only this part of the set */
-const source = (id, name, keep) => () => {
+const source = (id, name) => () => {
     const parent = new T.Group(),
         set = recipe(SOURCES_AT + ids.indexOf(id)),
         it = stageLibrary(parent, null).sync(set, 1, V(0, 0.5, 0), pose)
@@ -62,9 +66,6 @@ const source = (id, name, keep) => () => {
     const from = name ? it.group.getObjectByName(name) : it.emitter
     from.position.set(0, 0, 0)
     from.rotation.set(0, 0, 0)
-    from.updateWorldMatrix(true, true)
-    // not the wall or the ceiling it is in
-    if (keep) from.traverse(o => o.isMesh && !keep(new T.Box3().setFromObject(o).getSize(V())) && (o.visible = false))
     return from
 }
 const without =
@@ -123,11 +124,11 @@ const makers = {
     curtain: [source('curtain'), 2.7, /^Drape/],
     blinds: [source('blinds'), 2.25, /^Slat/],
     'olive-tree': [source('foliage'), 2.2],
-    door: [source('doorway', '', size => size.y < 8.8 && !(size.y > 2 && size.y < 2.5)), 2.14, ['Door leaf']],
+    door: [source('doorway'), 2.14, ['Door leaf']],
     'reading-lamp': [source('lamp'), 0.64, ['Shade']],
     'lounge-chair': [source('lamp', 'Lounge chair'), 0.82],
     'neon-loop': [source('neon'), 1.9],
-    candles: [source('candles'), 0.24],
+    candles: [source('candles'), 0.24, /^Flame/],
     perfume: [
         () => {
             const bottle = makeFlacon()
@@ -182,12 +183,14 @@ function grain({id, strength}) {
     pictures.set(key, tex)
     return tex
 }
+/** The studio puts its own material on what shines with the light: that keeps its UVs, and needs no picture */
+const finishOf = m => (m.userData.live ? undefined : m.userData.finish)
 const plain = new Map()
 /** A glTF material with the look of this one; its tint is in `tint` when the pieces have colours of their own */
-function translate(m, tinted) {
-    const key = m.uuid + tinted
+function translate(m, tinted, shine) {
+    const key = m.uuid + tinted + (shine ?? '')
     if (plain.has(key)) return plain.get(key)
-    const {finish} = m.userData,
+    const finish = finishOf(m),
         lit = m.isMeshBasicMaterial
     const out = new T.MeshStandardMaterial({
         roughness: lit ? 1 : m.roughness,
@@ -197,6 +200,7 @@ function translate(m, tinted) {
         opacity: m.opacity,
     })
     const tint = m.color.clone()
+    if (shine) tint.setRGB(...shine) // glTF does not put the colours of the vertices on what shines
     if (lit) {
         const top = Math.max(tint.r, tint.g, tint.b, 1)
         out.emissive = tint.clone().multiplyScalar(1 / top)
@@ -249,7 +253,7 @@ function plainGlass(m) {
 }
 /** The pieces of a mesh: its geometry with the UVs of its finish, and a tint for each */
 function* pieces(mesh) {
-    const {finish} = mesh.material.userData,
+    const finish = finishOf(mesh.material),
         count = mesh.isInstancedMesh ? mesh.count : 1,
         at = new T.Matrix4(),
         color = new T.Color(),
@@ -282,7 +286,7 @@ function* pieces(mesh) {
                 uv.set([s * finish.repeat + 0.517, t * finish.repeat + 0.448], j * 2)
             }
             g.setAttribute('uv', new T.BufferAttribute(uv, 2))
-        } else if (!mesh.material.map) g.deleteAttribute('uv')
+        } else if (!mesh.material.map && !mesh.material.userData.live) g.deleteAttribute('uv')
         const tint = new T.Color(1, 1, 1)
         if (mesh.instanceColor) {
             mesh.getColorAt(i, color)
@@ -307,22 +311,21 @@ function* pieces(mesh) {
 /** One model of it: in metres, its base at the origin, the moving parts as nodes and the rest in one mesh for each material */
 function bake(object, size, moving = []) {
     const moves = name => (moving.test ? moving.test(name) : moving.includes(name))
+    object.traverse(o => moves(o.name) && o.scale.setScalar(1)) // as they are before the studio moves them
     object.updateWorldMatrix(true, true)
     const home = object.matrixWorld.clone().invert(),
         groups = new Map() // node → material → geometries
     object.traverse(o => {
-        if (!o.isMesh || !o.visible || Array.isArray(o.material)) return
+        if (!o.visible || !isSolid(o)) return
         const m = o.material
-        if (m.isMeshBasicMaterial && (m.map || (m.transparent && m.customProgramCacheKey !== T.Material.prototype.customProgramCacheKey)))
-            return // the view
-        if (m.transparent && m.isMeshBasicMaterial) return // a shadow or a glow painted on a card
         let node = o
         while (node && node !== object && !moves(node.name)) node = node.parent
         node ??= object
         if (!groups.has(node)) groups.set(node, new Map())
         for (const g of pieces(o)) {
             const tinted = !!g.attributes.color,
-                material = translate(m, tinted)
+                shine = m.isMeshBasicMaterial && o.instanceColor ? [0, 1, 2].map(k => g.attributes.color.getComponent(0, k)) : undefined,
+                material = translate(m, tinted, shine)
             if (tinted) material.vertexColors = true
             const list = groups.get(node)
             if (!list.has(material)) list.set(material, [])
@@ -364,6 +367,7 @@ function bake(object, size, moving = []) {
             parent.add(mesh)
         }
     }
+    out.userData = {unit: scale, origin: [middle.x, all.min.y, middle.z]}
     return out
 }
 
@@ -405,12 +409,16 @@ window.exportObject = async name => {
     await ready
     const [make, size, moving] = makers[name],
         model = bake(make(), size, moving)
+    const {unit, origin} = model.userData
+    model.userData = {}
     model.name = name
     let triangles = 0
     model.traverse(o => o.isMesh && (triangles += o.geometry.index.count / 3))
     const box = new T.Box3().setFromObject(model)
     const glb = await new GLTFExporter().parseAsync(model, {binary: true})
     return {
+        unit: +unit.toPrecision(6),
+        origin: origin.map(x => +x.toFixed(5)),
         glb: await base64(glb),
         picture: picture(model),
         triangles,

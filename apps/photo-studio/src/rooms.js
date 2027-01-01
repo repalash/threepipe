@@ -1,3 +1,4 @@
+import {fromInventory} from './inventory.js'
 import {finish} from './materials.js'
 import * as T from 'threepipe'
 // Room-local dimensions use the same unit as the equipment rig. All rigid
@@ -232,16 +233,39 @@ export const objects = {
     },
     roadCase: (k, ...place) => roadCase(k, ...place),
 }
+/**
+ * Puts an object in a room, in a group of its own, where the inventory's newer version takes its place (inventory.js). `fit`: its
+ * size, and -1 for a mirrored one.
+ */
+function stand(room, name, draw, args, fit) {
+    const holder = new T.Group(),
+        k = kit(holder)
+    holder.name = 'Object / ' + name
+    draw(k, ...(args ?? []))
+    k.flush()
+    room.add(holder)
+    fromInventory(holder, name, fit)
+    return holder
+}
+const CASE = [0.97, 0.78, 1.16] // the road case in the inventory
+const standCase = (room, x, y, z, ...size) =>
+    stand(
+        room,
+        'road-case',
+        roadCase,
+        [x, y, z, ...size],
+        size.map((s, i) => s / CASE[i])
+    )
 export function bench(box) {
     const base = new T.Group()
     box.add(base)
     const k = kit(base),
         {b, t} = k
-    objects.lightBoxFrame(k)
-    objects.turntable(k)
+    stand(base, 'light-box', objects.lightBoxFrame)
+    stand(base, 'turntable', objects.turntable)
     for (const s of [-1, 1]) {
-        objects.armFlag(k, s)
-        objects.uprightRolls(k, s)
+        stand(base, 'arm-flag', objects.armFlag, [s], [s, 1, 1])
+        stand(base, 'paper-rolls', objects.uprightRolls, [s], [s, 1, 1])
     }
     for (let i = 0; i < 2; i++) b(-3 + i * 0.092, -0.423, 1.39, 0.038, 0.03, 1.36, silver, 0.47 + i * 0.12, 'trim')
     for (let i = 0; i < 2; i++) t([-3.45, -0.45 + i * 0.17, 0.28], [-3.45, -0.29 + i * 0.17, 0.28], 0.428, brass, 'lathe')
@@ -311,13 +335,13 @@ function roadCase(k, x, y, z, w, h, d) {
 export function atelier(legs, prep) {
     const k = kit(legs),
         {b} = k
-    objects.tableFrame(k)
-    roadCase(k, -0.65, -2.18, 1.14, 0.97, 0.78, 1.16)
+    stand(legs, 'shooting-table', objects.tableFrame)
+    standCase(legs, -0.65, -2.18, 1.14, ...CASE)
     for (let i = 0; i < 2; i++) {
         b(0.673, -1.986 + i * 0.393, 1.25, 0.96, 0.38, 1, 0x915c35)
         b(0.673, -1.934 + i * 0.393, 1.752, 0.34, 0.075, 0.012, 0x261b16)
     }
-    objects.backdropBar(k)
+    stand(legs, 'backdrop-bar', objects.backdropBar)
     k.flush()
     const p = kit(prep)
     for (const i of [-1, 1]) {
@@ -348,7 +372,7 @@ export function atelier(legs, prep) {
         p.t([x, h, -3.18], [x, h + 0.089, -3.18], 0.154, 0xa97c53)
     }
     p.b(4.09, 1.62, -2.96, 2.28, 0.074, 0.044)
-    roadCase(p, -3.38, 0.035, -3.2, 1.064, 1.26, 1.16)
+    standCase(prep, -3.38, 0.035, -3.2, 1.064, 1.26, 1.16)
     p.flush()
 }
 
@@ -395,8 +419,8 @@ export function portraitLoft() {
     const root = new T.Group(),
         k = kit(root),
         {b, t} = k
-    objects.plinth(k)
-    objects.backdropRolls(k)
+    stand(root, 'plinth', objects.plinth)
+    stand(root, 'backdrop-rolls', objects.backdropRolls)
     // Staggered limewashed stretcher bond, a fluted curtain and exposed joists.
     b(0, 1.22, -4.41, 13, 5.3, 0.095, 0x8a7669)
     for (let i = 0; i < 34; i++)
@@ -446,8 +470,8 @@ export function portraitLoft() {
     t([-7.12, 1.12, -1.44], [-7.12, 1.87, -1.44], 0.36, 0x654738, 'matte')
     for (const y of [1.18, 1.74, 1.88]) t([-7.12, y, -1.44], [-7.12, y + 0.039, -1.44], 0.375, metal)
     // Folding canvas chair and wardrobe rail.
-    objects.canvasChair(k)
-    objects.wardrobeRail(k)
+    stand(root, 'canvas-chair', objects.canvasChair)
+    stand(root, 'wardrobe-rail', objects.wardrobeRail)
     k.flush()
     return root
 }
@@ -524,12 +548,12 @@ export function stageDressing(hardware) {
         {b, t, wire} = k
     // Vertical strips along the two returns of the cove and their spill.
     for (const sign of [-1, 1]) {
-        objects.stripLight(k, sign)
+        stand(hardware, 'strip-light', objects.stripLight, [sign])
     }
     // Rolling solids and storage clear the central sweep.
     for (const i of [-1, 1]) {
-        objects.rollingFlag(k, i)
-        for (let j = 0; j < 3; j++) roadCase(k, -1.19 + i * 0.72, 0.013, -i * (1.6 + j * 0.245), 0.22, 0.196, 0.212)
+        stand(hardware, 'rolling-flag', objects.rollingFlag, [i], [1, 1, i])
+        for (let j = 0; j < 3; j++) standCase(hardware, -1.19 + i * 0.72, 0.013, -i * (1.6 + j * 0.245), 0.22, 0.196, 0.212)
         for (let j = 0; j < 7; j++) {
             const z = -2.25 + j * 0.62
             b(i * 3.37, 1.36, z, 0.033, 0.036, 0.48, 0xffe8c5, 0, 'glow')

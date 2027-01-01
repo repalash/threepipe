@@ -453,6 +453,25 @@ const scenarios = {
         equal(alpha, [0, true], 'clear in the corner, not on the ring')
         return [page]
     },
+    // the inventory has other versions of two objects: one opens and takes the place of the blinds, the other does not and nothing is lost
+    async objects(browser) {
+        const ctx = await context(browser), known = JSON.parse(fs.readFileSync(path.join(app, 'src/objects.json'), 'utf8'))
+        const items = Object.entries(known).map(([name, {url}]) => ({name: 'light-studio-' + name, url}))
+        const change = (name, url) => { items.find(x => x.name === 'light-studio-' + name).url = url }
+        change('blinds', known.blinds.url + '?better')
+        change('turntable', 'https://files.threepipe.org/a/e2e/none.glb')
+        await ctx.route('**/catalog/assets?kind=model&source=threepipe*', r => r.fulfill({json: {items}, headers: {'access-control-allow-origin': '*'}}))
+        const page = await open(ctx, '?model=ring&rig=Wood%20blinds')
+        const fetched = () => page.evaluate(() => performance.getEntriesByType('resource').map(r => r.name).filter(n => /light-studio-.*glb/.test(n)).map(n => n.split('light-studio-')[1]))
+        await page.waitForFunction(() => performance.getEntriesByType('resource').some(r => r.name.endsWith('.glb?better')), null, {timeout: 40000})
+        await page.waitForTimeout(4000)
+        equal([...new Set(await fetched())], ['blinds.glb?better'], 'only what is new is fetched')
+        // the studio still turns its slats
+        await page.$eval('#quick [data-key=amount]', e => { e.value = .9; e.dispatchEvent(new Event('input', {bubbles: true})) })
+        await page.waitForTimeout(2000)
+        equal(await page.$eval('#quick [data-key=amount]', e => +e.value), .9, 'the slats')
+        return [page]
+    },
     async imports(browser) {
         const page = await open(await context(browser), '?model=ring')
         for (const name of ['draco', 'meshopt']) {

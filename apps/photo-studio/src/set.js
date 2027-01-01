@@ -203,10 +203,13 @@ export function buildSet(onEdit, select, roomData) {
     const prep = prepRoom()
     room.add(prep)
     atelier(legs, prep)
+    const table = legs.getObjectByName('Object / shooting-table')
+    for (const o of [...legs.children]) if (o.isMesh && o.geometry.type === 'BoxGeometry' && !o.isInstancedMesh) table.add(o) // its top and legs
     const box = new T.Group()
     room.add(box)
     const benchBase = bench(box),
         platter = new T.CircleGeometry(1.118, 128).rotateX(-Math.PI / 2)
+    const tent = benchBase.getObjectByName('Object / light-box')
     const lead = tether()
     room.add(lead.root)
     const rail = macroRail()
@@ -228,6 +231,8 @@ export function buildSet(onEdit, select, roomData) {
             'varying vec2 scrim;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nscrim=uv;')
     }
     finish(fabric, 'silk', 2, 'uv', 0.9)
+    fabric.name = 'Silk'
+    fabric.userData.live = true
     function piece(parent, x, y, z, w, h, l, mat = edge) {
         const obj = new T.Mesh(new T.BoxGeometry(w, h, l), mat)
         obj.position.set(x, y, z)
@@ -236,15 +241,15 @@ export function buildSet(onEdit, select, roomData) {
     }
     for (const i of [-1, 1]) {
         for (const j of [-1, 1]) {
-            piece(box, i * 2.27, 1.18, j * 1.84, 0.052, 2.36, 0.052)
-            for (const h of [0.02, 2.36]) piece(box, i * 2.27, h, j * 1.84, 0.105, 0.13, 0.105)
+            piece(tent, i * 2.27, 1.18, j * 1.84, 0.052, 2.36, 0.052)
+            for (const h of [0.02, 2.36]) piece(tent, i * 2.27, h, j * 1.84, 0.105, 0.13, 0.105)
         }
-        for (const h of [0.01, 2.36]) piece(box, i * 2.27, h, 0, 0.068, 0.066, 3.73)
-        piece(box, i * 2.26, 1, 0, 0.01, 2.68, 3.65, fabric)
+        for (const h of [0.01, 2.36]) piece(tent, i * 2.27, h, 0, 0.068, 0.066, 3.73)
+        piece(tent, i * 2.26, 1, 0, 0.01, 2.68, 3.65, fabric)
     }
-    piece(box, 0, 2.36, -1.84, 4.55, 0.065, 0.055)
+    piece(tent, 0, 2.36, -1.84, 4.55, 0.065, 0.055)
 
-    piece(box, 0, 1, -1.84, 4.5, 2.68, 0.055, fabric)
+    piece(tent, 0, 1, -1.84, 4.5, 2.68, 0.055, fabric)
     const backdropBar = piece(room, 0, 2.49, -2.59, 3.29, 0.052, 0.055)
     for (const i of [-1, 1]) {
         piece(legs, i * 1.49, 1.24, -2.62, 0.04, 2.48, 0.04)

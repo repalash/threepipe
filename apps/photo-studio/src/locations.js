@@ -1,6 +1,7 @@
 import * as T from 'threepipe'
 import {SETS} from './assets.js'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import {fromInventory} from './inventory.js'
 import {finish} from './materials.js'
 import {lightingGLSL} from './profiles.js'
 
@@ -181,6 +182,12 @@ function build(id, photo, reflection) {
     function material(color, roughness = 0.53, metalness = 0, texture = '', scale = 0.42) {
         const m = new T.MeshStandardMaterial({color, roughness, metalness})
         if (texture) finish(m, texture, scale, 'local', 0.7)
+        return m
+    }
+    /** A material the light of the set changes: a newer version of the object keeps it (inventory.js) */
+    const live = (m, name) => {
+        m.name = name
+        m.userData.live = true
         return m
     }
     const steel = material(0x8e8b84, 0.28, 0.85),
@@ -521,7 +528,7 @@ function build(id, photo, reflection) {
         horizon.scale.set(45, 22.5, 1)
         box(group, plaster, -8.31, -1.76, -4.32, 11, 1.78, 0.5, 0.018)
         box(group, plaster, -8.31, -0.82, -4.32, 11.2, 0.14, 0.72, 0.02)
-        const silk = material(0xffebd2, 0.79, 0, 'silk', 0.4)
+        const silk = live(material(0xffebd2, 0.79, 0, 'silk', 0.4), 'Lit silk')
         silk.emissive.set(0xfce1bc)
         silk.emissiveIntensity = 0.69
         const frame = new T.Group()
@@ -568,7 +575,7 @@ function build(id, photo, reflection) {
         shell()
         far.position.z = -4.52
         far.scale.set(1.78, 1.23, 1)
-        const scrim = new T.MeshBasicMaterial({color: 0xffe1cd})
+        const scrim = live(new T.MeshBasicMaterial({color: 0xffe1cd}), 'Scrim')
         box(emitter, scrim, 0, 5, -0.13, 11, 10, 0.065)
         for (let j = -5; j <= 5; j += 2.5) box(emitter, plaster, j, 5, -0.04, 0.106, 10, 0.12)
         for (const y of [0.25, 3.4, 7.3, 9.92]) box(emitter, plaster, 0, y, -0.035, 10, 0.09, 0.1)
@@ -591,7 +598,7 @@ function build(id, photo, reflection) {
                 )
             }
             g.computeVertexNormals()
-            const fabric = material(0xffd9c5, 0.97, 0, 'silk', 0.61)
+            const fabric = live(material(0xffd9c5, 0.97, 0, 'silk', 0.61), 'Linen')
             Object.assign(fabric, {
                 transparent: true,
                 depthWrite: false,
@@ -646,8 +653,8 @@ function build(id, photo, reflection) {
         const w = 5.3,
             h = 8.24
         const blade = material(0x66381e, 0.38, 0, 'walnut', 0.35)
-        const panel = new T.MeshBasicMaterial({color: 0xffbe74})
-        const back = box(emitter, panel, 0, 0.64 + h / 2, -0.215, w - 0.09, h, 0.012)
+        const panel = live(new T.MeshBasicMaterial({color: 0xffbe74}), 'Backlight')
+        box(emitter, panel, 0, 0.64 + h / 2, -0.215, w - 0.09, h, 0.012)
         for (const s of [-1, 1]) {
             const x = (s * w) / 2
             cylinder(emitter, brass, x, 0.546 + h / 2, 0, 0.059, h + 0.28)
@@ -667,7 +674,7 @@ function build(id, photo, reflection) {
             for (let i = 0; i < 26; i++) box(emitter, brass, x, 0.771 + (i * h) / 26, 0, 0.025, 0.016, 0.33)
         }
         actions.push((l, p, a, on) => {
-            back.visible = on
+            panel.visible = on
             panel.color.set(l.outside === 'sunset' ? 0xff8f39 : 0xffd298).multiplyScalar(1.92)
             emitter.rotation.y = 0.79 + (l.angle + 82) * 0.01745
         })
@@ -827,7 +834,7 @@ function build(id, photo, reflection) {
     }
 
     if (id === 'doorway') {
-        const jamb = material(0x232825, 0.79, 0, 'lime', 0.37),
+        const jamb = Object.assign(material(0x232825, 0.79, 0, 'lime', 0.37), {name: 'Wall'}),
             elm = material(0x18463e, 0.47, 0.04, 'walnut', 0.58),
             trim = material(0x235046, 0.49, 0.09, 'oak', 0.41)
         far.scale.set(1.84, 1.51, 1)
@@ -881,7 +888,7 @@ function build(id, photo, reflection) {
         const base = material(0x362114, 0.24, 0.28, 'walnut', 0.27)
         const inlay = material(0xd59642, 0.25, 0.83)
         inlay.emissive.set(0x431d04)
-        const linen = new T.MeshBasicMaterial({color: 0xffba5e, side: T.DoubleSide, vertexColors: true})
+        const linen = live(new T.MeshBasicMaterial({color: 0xffba5e, side: T.DoubleSide, vertexColors: true}), 'Shade linen')
         const stem = [
             [0, 0],
             [0.55, 0],
@@ -1085,6 +1092,7 @@ function build(id, photo, reflection) {
                     blending: alpha < 1 ? T.AdditiveBlending : T.NormalBlending,
                     depthWrite: alpha === 1,
                 })
+                if (alpha === 1) live(m, 'Tube')
                 const bulb = tube(parent, m, path, r, side < 0 ? 140 : 8, side < 0)
                 layers.push([bulb, m, alpha])
                 bulb.renderOrder = 2
@@ -1173,7 +1181,7 @@ function build(id, photo, reflection) {
             [-0.037, 0.14, 0.303, 0.111],
             [-0.207, 0.27, 0.195, 0.092],
         ]) {
-            const wax = material(0xf2c78a, 0.53, 0.02)
+            const wax = live(material(0xf2c78a, 0.53, 0.02), 'Wax')
             const g = new T.CylinderGeometry(r, r, h, 64, 10),
                 v = g.attributes.position
             for (let i = 0; i < v.count; i++) {
@@ -1203,6 +1211,7 @@ function build(id, photo, reflection) {
             contact(cluster, x, 0, z, r * 4, r * 4)
             cylinder(cluster, wicks, x, h + 0.014, z, 0.006, 0.045)
             const flame = new T.Group()
+            flame.name = 'Flame ' + (cluster.children.filter(o => o.name).length + 1)
             cluster.add(flame)
             flame.position.set(x, h + 0.012, z)
             const pts = [
@@ -1263,6 +1272,20 @@ function build(id, photo, reflection) {
             for (let j = 0; j < 3; j++) cylinder(emitter, brass, s * (w / 2 - 0.03), 1.3 + 3.1 * j, 0.126, 0.037, 0.167)
         }
     }
+    const objects = {
+        window: 'window',
+        sun: 'rolling-silk',
+        curtain: 'curtain',
+        blinds: 'blinds',
+        foliage: 'olive-tree',
+        doorway: 'door',
+        lamp: 'reading-lamp',
+        neon: 'neon-loop',
+        candles: 'candles',
+    }
+    if (objects[id]) fromInventory(emitter, objects[id])
+    const chair = group.getObjectByName('Lounge chair')
+    if (chair) fromInventory(chair, 'lounge-chair')
     function place(s, d, center, pose) {
         const l = s.lamps[0],
             a = l.amount,
