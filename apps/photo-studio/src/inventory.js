@@ -13,11 +13,19 @@ import known from './objects.json'
 const NAME = 'light-studio-'
 let listed, loader
 /** name → the file the catalog has for it now; empty when it does not answer, and the studio's own objects stay */
-const ask = () =>
-    (listed ??= fetch(CLOUD + '/api/v1/catalog/assets?kind=model&source=threepipe&tag=light-studio&limit=100')
-        .then(res => (res.ok ? res.json() : {items: []}))
-        .then(({items}) => new Map(items.filter(a => a.name.startsWith(NAME)).map(a => [a.name.slice(NAME.length), a.url])))
-        .catch(() => new Map()))
+const ask = () => (listed ??= list().catch(() => new Map()))
+async function list() {
+    const all = new Map()
+    let cursor = ''
+    do {
+        const res = await fetch(CLOUD + '/api/v1/catalog/assets?kind=model&source=threepipe&tag=light-studio&limit=100' + cursor)
+        if (!res.ok) break
+        const {items, next} = await res.json()
+        for (const {name, url} of items) if (name.startsWith(NAME)) all.set(name.slice(NAME.length), url)
+        cursor = next ? '&cursor=' + encodeURIComponent(next) : ''
+    } while (cursor)
+    return all
+}
 /** With the renderer, once it is there: from then on objects are looked up */
 let start
 const started = new Promise(resolve => (start = resolve))
@@ -125,6 +133,7 @@ export async function fromInventory(holder, name, fit = [1, 1, 1]) {
                 // a part that is a mesh itself, like a slat, takes the first one: the studio moves that very object
                 if (to.isMesh && old.includes(to)) {
                     old.splice(old.indexOf(to), 1)
+                    to.geometry.dispose()
                     Object.assign(to, {geometry, material})
                 } else to.add(mesh)
             }
@@ -168,7 +177,10 @@ export async function fromInventory(holder, name, fit = [1, 1, 1]) {
             // the file has the part at its size in the object: what it hangs in here scales it once more
             put(meshesOf(n), part, size.clone().premultiply(new T.Matrix4().makeScale(1 / around.x, 1 / around.y, 1 / around.z)))
         }
-        for (const o of old) o.removeFromParent()
+        for (const o of old) {
+            o.removeFromParent()
+            o.geometry.dispose()
+        }
         holder.add(fresh)
         window.dispatchEvent(new Event('outside-ready')) // what is on screen is drawn again
     } catch (e) {

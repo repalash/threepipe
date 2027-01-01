@@ -10,6 +10,9 @@ The address opens the first page: pick what you are making, or continue the last
 - **Full studio** (`?quick=0`): a rig of up to 8 lights in a 3D set, cameras and shots, real-time and path-traced renders, an EXR of the lighting.
 - **Motion Studio:** a storyboard of preset moves, exported as MP4 or WebM.
 
+Everything that is in it, its pictures, the decisions, the plan and the open questions: [Light Studio in Threepipe factory](https://files.threepipe.org/p/game-graph/index.html?game=light-studio).
+Work starts there ([how](https://files.threepipe.org/p/game-graph/agents.md)).
+
 ## Run
 
 ```bash

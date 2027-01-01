@@ -1736,8 +1736,8 @@ async function start({resume, choice}) {
                     showDevice(0)
                 }
                 $('sourceLook').onchange = e => pickScene(+e.target.value)
-                $('srcPrev').onclick = () => pickScene(SOURCES_AT + ((n + 9) % 10))
-                $('srcNext').onclick = () => pickScene(SOURCES_AT + ((n + 1) % 10))
+                $('srcPrev').onclick = () => pickScene(SOURCES_AT + ((n + ids.length - 1) % ids.length))
+                $('srcNext').onclick = () => pickScene(SOURCES_AT + ((n + 1) % ids.length))
                 if (portal) {
                     $('sourceOutside').value = l.outside
                     $('sourceOutside').onchange = e => {
