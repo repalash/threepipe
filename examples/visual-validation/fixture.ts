@@ -55,10 +55,12 @@ export function setupCameraModel(viewer: ThreeViewer) {
     const key = new DirectionalLight2(0xfff2e4, 2.4)
     key.position.set(4, 6, 4)
     viewer.scene.addObject(key)
-    return (variant: string) => {
+    return (variant: string, parts?: {lensX: number; shutterY: number}) => {
         rear.visible = variant !== 'rear'
-        lens.position.x = variant === 'lens' ? 0.56 : 0.05
-        shutter.position.y = variant === 'shutter' ? 1.08 : 0.93
+        lens.position.x = parts?.lensX ?? (variant === 'lens' ? 0.56 : 0.05)
+        // For fitting, keep the shutter seated on the body as its height changes.
+        shutter.scale.y = parts ? (parts.shutterY - 0.86) / 0.07 : 1
+        shutter.position.y = parts?.shutterY ?? (variant === 'shutter' ? 1.08 : 0.93)
         // An ID-only regression. All other material parameters stay identical.
         teal.userData.gBufferData = {materialId: variant === 'id' ? 20 : 2}
     }

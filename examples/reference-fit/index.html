@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reference Fit</title>
+<script type="importmap">{"imports":{"threepipe":"../../dist/index.mjs"}}</script>
+<script type="module" src="./script.js"></script>
+<style>
+*{box-sizing:border-box}body{background:#121517;color:#f7f8f6;margin:0;font:15px/1.5 system-ui,sans-serif;color-scheme:dark}
+main{max-width:1060px;margin:auto;padding:32px 22px}header,nav,section,aside,.caption{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+header{justify-content:space-between}h1{margin:0;font-size:clamp(28px,4vw,39px);letter-spacing:-1.2px;font-weight:580}
+p{color:#b8c3c9;margin:4px 0 20px}button,select{background:#23292d;font:inherit;border:1px solid #465055;padding:10px 14px;border-radius:8px;cursor:pointer}
+button:hover,select:hover{border-color:#cee0df}#run{background:#c4f989;color:#152312;font-weight:650;border-color:transparent}
+button:disabled,select:disabled{pointer-events:none;opacity:.46}nav{margin:18px 0}#save{margin-left:auto}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}article{background:#21272b;border-radius:14px;overflow:hidden}
+.caption{padding:13px 16px;justify-content:space-between;font-size:14px}.caption span,small{color:#a7b6bc}label{cursor:pointer}
+canvas{width:100%;display:block}#reference{touch-action:none;cursor:crosshair}#stage{position:fixed;left:-700px;top:0;width:480px;height:360px}#mcanvas{height:100%}
+section{margin-top:16px;display:grid;grid-template-columns:repeat(4,1fr);gap:12px}section div{border-top:1px solid #425057;padding:11px 0}
+strong{display:block;font-size:24px;font-weight:550;letter-spacing:-.7px;font-variant-numeric:tabular-nums}
+#status{color:#c4f989;font-weight:500;margin:10px 0}aside{color:#a7b6bc;justify-content:space-between;font-size:13px;border-top:1px solid #343b40;padding-top:14px}
+input{accent-color:#b5ef7a}details{font-size:14px;color:#b1bdc4;margin-top:12px}summary{cursor:pointer;color:#e1e9ef}
+@media(max-width:700px){main{padding:14px}section{grid-template-columns:1fr 1fr}.pair{grid-template-columns:1fr}.caption{padding:9px 12px}nav{gap:6px}button,select{font-size:14px;padding:9px}#save{margin:0}strong{font-size:21px}}
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="mcanvas"></canvas></div>
+<main>
+<header><h1>Reference fit</h1><select id="preset" aria-label="Reference angle" disabled>
+<option>Three-quarter view</option><option>Opposite view</option><option>Tilted view</option></select></header>
+<p>Line up the camera using the body. Then fit the lens and shutter using the remaining pixel differences.</p>
+<nav>
+<button id="run" disabled>Run both steps</button><button id="pose" disabled>1 · Fit camera</button>
+<button id="parts" disabled>2 · Fit model</button><button id="reset" disabled>Reset</button><button id="save" disabled>Save JSON</button>
+</nav>
+<div class="pair">
+<article><div class="caption"><b>Reference</b><span>Drag the green points</span></div><canvas id="reference" width="480" height="360"></canvas></article>
+<article><div class="caption"><b id="label">Current model</b><label><input id="diff" type="checkbox"> Difference</label></div>
+<canvas id="candidate" width="480" height="360"></canvas></article>
+</div>
+<section>
+<div><small>Marker error · RMS</small><strong id="rms">—</strong></div>
+<div><small>Changed pixels</small><strong id="delta">—</strong></div>
+<div><small>Silhouette overlap</small><strong id="iou">—</strong></div>
+<div><small>Vertical field of view</small><strong id="fov">—</strong></div>
+</section>
+<div id="status" role="status">Preparing the scene…</div>
+<aside><span id="params"></span><label><input type="checkbox" id="pins" checked> Show landmarks</label></aside>
+<details><summary>How the experiment works</summary>
+<p>Each reference is a synthetic ThreePipe render. The green points are the projected positions of known, fixed features. The solver receives their positions and an approximate starting view. It has no access to the reference camera or the correct settings for the two moving parts.</p>
+<p>The camera fit estimates position, orientation and vertical field of view. The model search then locks the camera, renders several candidates and keeps changes that reduce the number of mismatched pixels. Pink marks missing silhouette, cyan marks extra silhouette, and red or yellow marks colour differences. The percentages use the entire 480 × 360 frame. Green and white markers are excluded.</p>
+<p>Drag one point away and fit again to see how a bad correspondence affects the result. The fit downweights large errors. A large remaining error can still indicate a misplaced point or a shape the available controls cannot reproduce.</p>
+</details>
+</main></body></html>
