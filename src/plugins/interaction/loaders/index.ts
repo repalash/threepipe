@@ -6,10 +6,11 @@ import raceTrack from './raceTrack.css?inline'
 import handwriting from './handwriting.css?inline'
 import logo from './logo.css?inline'
 import {logoSvg} from './logo'
-import {Logo3D} from './logo3d'
+import {showLogo3D} from './logo3d'
 import type {LoadingScreenPlugin} from '../LoadingScreenPlugin'
 
 export {logoPresets, type LogoPreset} from './logo'
+export {showLogo3D} from './logo3d'
 
 /**
  * A loader of the {@link LoadingScreenPlugin}: what it shows over the text while files load.
@@ -30,10 +31,6 @@ export interface LoadingScreenLoader {
     start?: (element: HTMLElement, plugin: LoadingScreenPlugin) => () => void
 }
 
-// One 3D logo at a time on a page. A browser has only a few WebGL contexts (16 in Chrome) and drops the oldest one for a
-// new one, which can be a viewer: a page with many viewers that load together has the svg in the others
-let current: Logo3D | undefined
-
 const track = 'M60 100 H170 C215 100 215 55 180 55 C150 55 160 20 125 20 H60 C5 20 5 100 60 100 Z'
 
 /** The loaders that every {@link LoadingScreenPlugin} starts with. The first one is the default. */
@@ -45,24 +42,7 @@ export const loadingScreenLoaders: LoadingScreenLoader[] = [{
     start: (element, plugin) => {
         // (small, it is the svg: see minimize)
         if (!plugin.is3D || plugin.isMinimized) return () => { return }
-        // The svg is there at once. The 3D logo takes some time to start: only a load that goes on gets it, and while the
-        // page has nothing else to do, so it does not make a load longer
-        let logo3d: Logo3D | undefined, stopped = false
-        const idle = globalThis.requestIdleCallback ?? setTimeout
-        const timer = setTimeout(() => idle(() => {
-            if (stopped || plugin.progress >= 1 || current && !current.disposed) return
-            try {
-                logo3d = current = new Logo3D(element.firstElementChild as HTMLElement, () => plugin.progress, plugin.look)
-                logo3d.start().catch(e => console.warn('LoadingScreenPlugin: no 3D logo', e))
-            } catch (e) {
-                console.warn('LoadingScreenPlugin: no 3D logo', e) // no WebGL: the svg stays
-            }
-        }), 400)
-        return () => {
-            stopped = true
-            clearTimeout(timer)
-            logo3d?.dispose()
-        }
+        return showLogo3D(element.firstElementChild as HTMLElement, () => plugin.progress, plugin.look)
     },
 }, {
     name: 'Progress bar',
