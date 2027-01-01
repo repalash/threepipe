@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>What we make</title>
+<!-- Written by scripts/asset-families.mjs (board): DATA is filled in there. Edit the template, not the page on the cloud. -->
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d1217);--ink:light-dark(#10202b,#e9f0f4);--dim:light-dark(#576975,#93a5b1);--line:light-dark(#dde4e8,#25313a);--tile:light-dark(#f1f4f6,#161f27);
+ --catalog:light-dark(#0b7a53,#4fd09d);--review:light-dark(#b35300,#ffab5c);--making:light-dark(#1763c7,#79b4ff);--wanted:light-dark(#8896a0,#63747f)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:130px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.in{max-width:1240px;margin:auto;padding-inline:max(16px,env(safe-area-inset-left))}
+header{padding-block:28px 12px}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.05;margin:0 0 8px;letter-spacing:-.02em}
+header p{margin:0;color:var(--dim);max-width:68ch}
+#bar{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line);padding-block:10px}
+#states{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+button,input,select{font:inherit;color:inherit}
+#states button{min-height:56px;border:0;border-radius:10px;background:var(--tile);text-align:left;padding:7px 12px;cursor:pointer;border-bottom:4px solid var(--c)}
+#states b{display:block;font-size:22px;line-height:1.15}
+#states span{font-size:14px;color:var(--dim)}
+#states [aria-pressed=true]{background:var(--c);color:var(--bg)}#states [aria-pressed=true] span{color:inherit}
+#find{display:flex;gap:8px;margin-top:8px}
+#find input{flex:1;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 12px}
+#find select{min-height:44px;max-width:45%;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 8px}
+:focus-visible{outline:3px solid var(--making);outline-offset:2px}
+h2{font-size:20px;margin:30px 0 10px}h2 small{font-weight:400;color:var(--dim);font-size:15px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;content-visibility:auto;contain-intrinsic-size:auto 500px}
+.f{border:0;padding:0 0 9px;border-radius:10px;background:var(--tile);text-align:left;cursor:pointer;overflow:hidden;display:flex;flex-direction:column}
+.f .p{display:block;aspect-ratio:4/3;width:100%;object-fit:cover;background:light-dark(#e3e9ec,#1d2831)}
+.f .p.no{display:grid;place-items:center;color:var(--dim);font-size:13px;padding:8px;text-align:center}
+.f b{display:block;padding:8px 10px 0;line-height:1.25;overflow-wrap:anywhere}
+.f i{font-style:normal;font-size:13px;color:var(--dim);padding:2px 10px 0;overflow-wrap:anywhere}
+.f i::before,.dot::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:6px}
+.catalog{--c:var(--catalog)}.review{--c:var(--review)}.making{--c:var(--making)}.wanted{--c:var(--wanted)}
+.slim{display:flex;flex-wrap:wrap;gap:6px}.slim .f{display:inline-flex;padding:0;min-height:36px;justify-content:center}.slim .f b{font-weight:400;padding:4px 11px}.slim .p,.slim i{display:none}
+dialog{width:min(900px,calc(100vw - 24px));max-height:88dvh;border:0;border-radius:14px;background:var(--bg);color:var(--ink);padding:20px;overflow:auto}
+dialog::backdrop{background:#000a}
+dialog h2{margin:0 44px 4px 0;font-size:26px}
+dialog .x{position:absolute;right:12px;top:12px;width:44px;height:44px;border:0;border-radius:10px;background:var(--tile);font-size:20px;cursor:pointer}
+dialog p{margin:6px 0;color:var(--dim)}dialog code{color:var(--ink);overflow-wrap:anywhere;font-size:14px}
+dialog a{color:var(--making);overflow-wrap:anywhere}
+.m{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}
+.m a{text-decoration:none;color:inherit;font-size:14px;line-height:1.3}
+.m img,.m .no{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;background:var(--tile);margin-bottom:5px}
+footer{padding-block:36px 60px;color:var(--dim);font-size:14px}
+@media(max-width:520px){#states button{padding:6px 8px}#states b{font-size:18px}#states span{font-size:13px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}header{padding-top:18px}}
+</style>
+</head>
+<body>
+<header class="in"><h1>What we make</h1><p>Every thing our games can use, once. Each one may have many versions. Search before making anything: if it is here, make it better instead.</p></header>
+<div id="bar"><div class="in">
+<div id="states" role="group" aria-label="Where it stands"></div>
+<div id="find"><input id="q" type="search" placeholder="Search: oak, garage door, lamp" aria-label="Search"><select id="project" aria-label="Made in"></select></div>
+</div></div>
+<main class="in" id="list"></main>
+<footer class="in" id="foot"></footer>
+<dialog id="one"></dialog>
+<script>
+{
+const D = /*DATA*/null, $ = id => document.getElementById(id), E = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
+const STATE = {catalog: 'In the catalog', review: 'To review', making: 'Being made', wanted: 'Wanted'}
+const LABEL = {ok: '', wip: 'in progress', pending: 'to review'}
+const P = new Map(D.projects.map(p => [p.id, p])), link = u => /^https?:\/\//.test(u ?? '') ? E(u) : ''
+const H = new URLSearchParams(location.hash.slice(1))
+let state = STATE[H.get('state')] ? H.get('state') : '', open = ''
+$('q').value = H.get('q') ?? ''
+$('project').innerHTML = `<option value="">Every project</option><option value="many">In more than one place</option>` + D.projects.map(p => `<option value="${E(p.id)}">${E(p.name)}</option>`).join('')
+$('project').value = H.get('in') ?? ''
+const places = f => new Set([...f.projects.filter(p => p.made).map(p => p.project), ...f.models.length ? ['catalog'] : []]).size
+const text = new Map(D.families.map(f => [f, [f.id, f.name, ...f.variants, ...f.path, ...f.models.flatMap(m => [m.n, m.l]), ...f.projects.map(p => p.item)].join(' ').toLowerCase()]))
+const who = f => f.claim ? f.claim.by : [...new Set(f.projects.filter(p => p.made).map(p => P.get(p.project)?.name ?? p.project))].join(', ')
+const pic = m => link(m?.t) ? `<img class="p" loading="lazy" decoding="async" alt="" src="${link(m.t)}">` : ''
+const tile = f => {
+    const shown = f.models.find(m => m.t && (state !== 'review' || m.s === 'pending')) ?? f.models.find(m => m.t), n = f.models.length, wait = f.models.filter(m => m.s === 'pending').length
+    return `<button class="f ${f.state}" data-id="${E(f.id)}">${pic(shown) || `<span class="p no">${f.state === 'wanted' ? '' : 'No picture yet'}</span>`}<b>${E(f.name)}</b><i>${
+        f.state === 'making' ? E(who(f)) : n ? `${n} version${n > 1 ? 's' : ''}${wait && f.state === 'catalog' ? `, ${wait} to review` : ''}` : 'Wanted'}</i></button>`
+}
+function draw() {
+    const words = $('q').value.toLowerCase().split(/[\s_-]+/).filter(Boolean), at = $('project').value
+    const hit = D.families.filter(f => words.every(w => text.get(f).includes(w)) && (!at || (at === 'many' ? places(f) > 1 : f.projects.some(p => p.project === at))))
+    // a family that is listed can have a version that waits: it is in both
+    const inState = (f, s) => f.state === s || s === 'review' && f.models.some(m => m.s === 'pending')
+    $('states').innerHTML = Object.entries(STATE).map(([s, l]) => `<button class="${s}" data-s="${s}" aria-pressed="${s === state}"><b>${hit.filter(f => inState(f, s)).length}</b><span>${l}</span></button>`).join('')
+    const groups = new Map()
+    for (const f of hit) if (!state || inState(f, state)) { if (!groups.has(f.path[0])) groups.set(f.path[0], []); groups.get(f.path[0]).push(f) }
+    $('list').innerHTML = [...groups].map(([g, fs]) => {
+        const seen = fs.filter(f => f.state !== 'wanted'), rest = fs.filter(f => f.state === 'wanted')
+        return `<section><h2>${E(g)} <small>${fs.length}</small></h2>${seen.length ? `<div class="grid">${seen.map(tile).join('')}</div>` : ''}${rest.length ? `<div class="slim" style="margin-top:10px">${rest.map(tile).join('')}</div>` : ''}</section>`
+    }).join('') || '<p style="margin:40px 0">Nothing like that yet. Add it, then claim it.</p>'
+    const h = new URLSearchParams(Object.entries({state, q: $('q').value, in: at, id: open}).filter(([, v]) => v)).toString()
+    history.replaceState(null, '', h ? '#' + h : location.pathname + location.search)
+}
+function show(id) {
+    const f = D.families.find(x => x.id === id)
+    if (!f) return
+    open = id
+    $('one').innerHTML = `<button class="x" aria-label="Close">✕</button><h2>${E(f.name)}</h2><p><span class="dot ${f.state}">${STATE[f.state]}</span> · ${f.path.map(E).join(' › ')}</p>
+<p>Its ID: <code>${E(f.id)}</code></p>${f.variants.length ? `<p>Kinds: ${f.variants.map(E).join(', ')}</p>` : ''}
+${f.claim ? `<p>${E(f.claim.by)} makes it since ${E(f.claim.date)}: ${link(f.claim.where) ? `<a href="${link(f.claim.where)}">${E(f.claim.where)}</a>` : E(f.claim.where)}</p>` : ''}
+${f.projects.map(p => { const x = P.get(p.project); return `<p>${p.made ? 'Made in' : 'Planned in'} ${link(x?.list) ? `<a href="${link(x.list)}">${E(x.name)}</a>` : E(x?.name)}: ${E(p.item)}</p>` }).join('')}
+<div class="m">${f.models.map(m => `<a href="${link(m.u)}" target="_blank" rel="noopener">${link(m.t) ? `<img loading="lazy" alt="" src="${link(m.t)}">` : '<span class="no"></span>'}<b>${E(m.l || m.n)}</b><br><code>${E(m.n)}</code>${LABEL[m.s] ? `<br><span class="dot ${m.s === 'pending' ? 'review' : 'making'}">${LABEL[m.s]}</span>` : ''}</a>`).join('')}</div>`
+    if (!$('one').open) $('one').showModal()
+    draw()
+}
+$('states').onclick = e => { const b = e.target.closest('[data-s]'); if (b) { state = state === b.dataset.s ? '' : b.dataset.s; draw(); $('states').querySelector(`[data-s="${b.dataset.s}"]`).focus() } }
+$('list').onclick = e => { const b = e.target.closest('[data-id]'); if (b) show(b.dataset.id) }
+$('one').onclick = e => { if (e.target === $('one') || e.target.closest('.x')) $('one').close() }
+$('one').onclose = () => { open = ''; draw() }
+let wait; $('q').oninput = () => { clearTimeout(wait); wait = setTimeout(draw, 120) }
+$('project').onchange = draw
+$('foot').textContent = `Revision ${D.revision}, ${new Date(D.updated).toLocaleString()}. ${D.outside} more models in the catalog are whole demo scenes, working files and tests.`
+const first = H.get('id')
+draw(); if (first) show(first)
+}
+</script>
+</body>
+</html>

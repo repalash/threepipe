@@ -23,9 +23,10 @@ export const FACETS = {
  * Open facets: any slug is a value. `rig:` is the skeleton a model has and an animation is made for: a clip plays on
  * every model with its rig tag (and a clip has one preview_on link to the avatar its preview plays it on), e.g.
  * rig:rocketbox-female. `kit:` is the kit a model is a piece of (one maker's pieces that fit together), e.g.
- * kit:kenney-city-kit-roads (the Worker reads both lists from here: services/cloud/src/catalogRules.ts).
+ * kit:kenney-city-kit-roads. `family:` is the thing a model is one version of, an id of the asset inventory
+ * (scripts/asset-families.mjs writes it), e.g. family:garage-door (the Worker reads both lists from here: services/cloud/src/catalogRules.ts).
  */
-export const OPEN_FACETS = ['rig', 'kit']
+export const OPEN_FACETS = ['rig', 'kit', 'family']
 const SLUG = /^[a-z0-9][a-z0-9._-]{0,79}$/
 const known = (name, value) => OPEN_FACETS.includes(name) ? SLUG.test(value) : !!FACETS[name]?.includes(value)
 
