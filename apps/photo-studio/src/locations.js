@@ -116,7 +116,9 @@ function build(id, photo, reflection) {
         emitter = new T.Group(),
         actions = []
     group.name = 'Location / ' + id
-    group.add(emitter)
+    // the light of a lamp is beside the lamp: it shines on when the lamp itself is not in the photo
+    const glow = new T.Group()
+    group.add(emitter, glow)
     emitter.name = 'Source / ' + id
     emitter.userData.index = 0
     group.userData.location = id
@@ -972,7 +974,7 @@ function build(id, photo, reflection) {
         }
         cylinder(shade, material(0x392c1b), 0, 1.17, 0, 0.068, 0.19)
         const light = new T.PointLight(0xffaa52, 0, 0, 2)
-        emitter.add(light)
+        glow.add(light)
         light.position.y = 4.37
         tube(
             emitter,
@@ -1158,7 +1160,7 @@ function build(id, photo, reflection) {
         cluster.scale.set(0.83, 0.83, 0.83)
         const wicks = material(0x21140c, 0.97)
         const light = new T.PointLight(0xff9430, 0, 0, 2)
-        emitter.add(light)
+        glow.add(light)
         light.position.y = 3.41
         for (const [x, z, h, r] of [
             [-0.144, -0.14, 0.89, 0.129],
@@ -1286,6 +1288,8 @@ function build(id, photo, reflection) {
         }
 
         for (const fn of actions) fn(l, p, a, on, s, d, center, pose)
+        glow.position.copy(emitter.position)
+        glow.quaternion.copy(emitter.quaternion)
     }
     return {group, emitter, place, deckMesh}
 }

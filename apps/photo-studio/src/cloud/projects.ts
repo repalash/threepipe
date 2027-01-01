@@ -191,6 +191,8 @@ export class Projects {
         return kept
     }
     private _keeping: Promise<unknown> = Promise.resolve()
+    /** When what is being written is written. */
+    kept = () => this._keeping
 
     private async _keep(d: Doc, then?: Draft['then']): Promise<boolean> {
         const now = d.now
