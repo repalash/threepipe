@@ -7,15 +7,17 @@ import {Land} from './land.js'
 // off the pieces of a large square are drawn as one: together they have no more triangles than they had, in a hundredth of the drawings.
 
 const PIECE = 32
-/** A part of a picture that is on the graphics card already, sent again: a large land's is 46 MB, and a brush changes a corner of it. Whether it could be */
+/** A part of a picture that is on the graphics card already, sent again: a large land's is 46 MB, and a brush changes a corner of it. Whether it could be.
+ * (It is given from its first row on: Safari hands on all that lies before the part too, to another process, for each footprint up to 23 MB) */
 export function resend(renderer: WebGLRenderer, t: DataTexture, [i0, j0, i1, j1]: [number, number, number, number]): boolean {
     const on = renderer.properties.get(t) as {__webglTexture?: WebGLTexture, __version?: number}
     if (!on.__webglTexture || on.__version !== t.version) return false
     const gl = renderer.getContext() as WebGL2RenderingContext, half = t.type === HalfFloatType
     renderer.state.bindTexture(gl.TEXTURE_2D, on.__webglTexture as any)
-    for (const [k, v] of [[gl.UNPACK_FLIP_Y_WEBGL, false], [gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false], [gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE], [gl.UNPACK_ALIGNMENT, half ? 2 : 1], [gl.UNPACK_ROW_LENGTH, t.image.width], [gl.UNPACK_SKIP_PIXELS, i0], [gl.UNPACK_SKIP_ROWS, j0]] as const) gl.pixelStorei(k, v)
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, i0, j0, i1 - i0 + 1, j1 - j0 + 1, t.format === RGFormat ? gl.RG : t.format === RedFormat ? gl.RED : gl.RGBA, half ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, t.image.data as unknown as ArrayBufferView)
-    for (const k of [gl.UNPACK_ROW_LENGTH, gl.UNPACK_SKIP_PIXELS, gl.UNPACK_SKIP_ROWS]) gl.pixelStorei(k, 0)
+    for (const [k, v] of [[gl.UNPACK_FLIP_Y_WEBGL, false], [gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false], [gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE], [gl.UNPACK_ALIGNMENT, half ? 2 : 1], [gl.UNPACK_ROW_LENGTH, t.image.width], [gl.UNPACK_SKIP_PIXELS, 0], [gl.UNPACK_SKIP_ROWS, 0]] as const) gl.pixelStorei(k, v)
+    const all = t.image.data as unknown as Uint8Array, each = all.length / (t.image.width * t.image.height), at = (i: number, j: number) => (j * t.image.width + i) * each
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, i0, j0, i1 - i0 + 1, j1 - j0 + 1, t.format === RGFormat ? gl.RG : t.format === RedFormat ? gl.RED : gl.RGBA, half ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, all.subarray(at(i0, j0), at(i1 + 1, j1)))
+    gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0)
     return true
 }
 

@@ -5,15 +5,16 @@ import {BoxGeometry, type BufferGeometry, Matrix4, PerspectiveCamera} from 'thre
 vi.stubGlobal('window', globalThis)
 const {PhysicalMaterial} = await import('threepipe')
 const {dressMaterial, KIND} = await import('../../../examples/grammar-rts/looklab/style.js')
-const {corner, Many, PIECE} = await import('../../../examples/grammar-rts/field/many.js')
+const {corner, Many, PIECE, rowsOf} = await import('../../../examples/grammar-rts/field/many.js')
 const {moves, stuffOf, SWAYS, UNIFORMS} = await import('../../../examples/grammar-rts/looklab/stuff.js')
 const {life} = await import('../../../examples/grammar-rts/things/life.js')
 const {Stands} = await import('../../../examples/grammar-rts/items/stands.js')
 
 const paint = (clean: string, more = {}) => { const m = new PhysicalMaterial(more); dressMaterial(m as any, {kind: KIND.painted, clean}); return m }
 const wood = paint('#aa7744'), stone = paint('#999999')
-/** a card that keeps nothing */
-const card = {properties: {get: () => ({})}, getContext: () => ({})} as any
+/** a card that takes what it is given, and keeps only how many dots of shapes that were */
+const sent: number[] = []
+const card = {properties: {get: () => ({})}, state: {bindTexture: () => 0}, initTexture: () => 0, getContext: () => ({pixelStorei: () => 0, texSubImage2D: (...a: any[]) => { sent.push(a[4] * a[5]) }})} as any
 const eye = (x: number, y: number, z: number, at: [number, number, number] = [0, 0, 0]) => { const c = new PerspectiveCamera(20, 2, 1, 5000); c.position.set(x, y, z); c.lookAt(...at); c.updateMatrixWorld(); c.updateProjectionMatrix(); return c }
 const many = () => { const m = new Many(); m.sun = {x: 0.6, y: 0.7, z: 0}; return m }
 const box = (n = 1) => new BoxGeometry(1, 1, 1, n, n, n)
@@ -180,5 +181,33 @@ describe('whole things', () => {
         let calls = 0
         while (m.waits && calls < 2000) { m.work(1); calls++ }
         expect(calls).toBeGreaterThan(5)
+    })
+})
+
+describe('what goes to the card', () => {
+    test('corners in a row as few rectangles, each dot once', () => {
+        for (const [first, n] of [[0, 96], [2040, 96], [5, 2048 * 3], [2048, 4096], [2047, 1]]) {
+            const all = rowsOf(first, n, 2048), dots: number[] = []
+            expect(all.length).toBeLessThanOrEqual(3)
+            for (const [x, y, w, h, from] of all) { expect(x + w).toBeLessThanOrEqual(2048); for (let k = 0; k < w * h; k++) dots[from + k] = (y + Math.floor(k / w)) * 2048 + x + k % w }
+            expect(dots).toEqual(Array.from({length: n}, (_, k) => first + k))
+        }
+    })
+    test('when the card has lost all, what stands is laid again: small kinds at once, large ones when they are seen', () => {
+        const m = many(), l = m.layer('t'), small = m.kind([[{geometry: box(), material: wood}], [{geometry: box(), material: wood}]])!, made: number[] = [], home = m.large(2, 1, function* (n) { made.push(n); return [{geometry: box(3), material: stone}] })
+        l.set('a', [{kind: small, at: at(0)}, {kind: home, at: at(4)}], [Infinity])
+        const look = () => { m.update(eye(0, 20, 60), card); while (m.waits) m.work(5); m.update(eye(0, 20, 60.01 + made.length), card) }
+        sent.length = 0
+        look()
+        const was = m.holds.corners
+        expect(made).toEqual([0])
+        // (to the last corner, and nothing twice)
+        expect(sent.splice(0).reduce((a, b) => a + b)).toBe(was)
+        m.lost()
+        expect(small.levels.every(r => r?.length)).toBe(true)
+        expect(home.levels).toEqual([null])
+        look()
+        expect(made).toEqual([0, 0])
+        expect(m.holds.corners).toBe(was)
     })
 })

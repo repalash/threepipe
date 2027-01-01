@@ -22,12 +22,15 @@ rows.generateMipmaps = false
 rows.userData.disposeOnIdle = false
 rows.needsUpdate = true
 
+let lights: ShaderMaterial | undefined
 /** a pile of pictures of one size, each worked out from a texture on the card itself */
 class Pile {
     readonly uniform: {value: DataArrayTexture | null} = {value: null}
     private _of: Texture[] = []
     private _target?: WebGLArrayRenderTarget
     private _done = 0
+    /** one shader for all of them, made once: it sorts a texture into its layer; the other tells how light it is as a whole */
+    private _sorts?: ShaderMaterial
     constructor(private _side: number, private _room: number, private _format: typeof RedFormat | typeof RGFormat | typeof RGBAFormat, private _shader: string) {}
     /** where a texture lies in it */
     layer(t: Texture): number { const k = this._of.indexOf(t); return k >= 0 ? k : this._of.push(t) - 1 }
@@ -44,7 +47,7 @@ class Pile {
             this.uniform.value = t as DataArrayTexture
             this._done = 0
         }
-        const first = this._done, m = new ShaderMaterial({uniforms: {from: {value: null}}, vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy * 2.0, 0.0, 1.0); }', fragmentShader: `uniform sampler2D from; varying vec2 at; const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722); void main() { ${this._shader} }`, blending: NoBlending, depthTest: false, depthWrite: false})
+        const first = this._done, m = this._sorts ??= new ShaderMaterial({uniforms: {from: {value: null}}, vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy * 2.0, 0.0, 1.0); }', fragmentShader: `uniform sampler2D from; varying vec2 at; const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722); void main() { ${this._shader} }`, blending: NoBlending, depthTest: false, depthWrite: false})
         const quad = new Mesh(new PlaneGeometry(1, 1), m), scene = new Scene(), camera = new OrthographicCamera(-1, 1, 1, -1, 0, 1), was = renderer.getRenderTarget(), face = renderer.getActiveCubeFace(), level = renderer.getActiveMipmapLevel(), clear = renderer.autoClear
         quad.frustumCulled = false
         scene.add(quad)
@@ -56,12 +59,12 @@ class Pile {
         }
         // (how light each is as a whole: two bytes each, read back once)
         const many = this._of.length - first, line = new WebGLRenderTarget(many, 1, {depthBuffer: false, minFilter: NearestFilter, magFilter: NearestFilter, generateMipmaps: false}), read = new Uint8Array(many * 4)
-        m.fragmentShader = 'uniform sampler2D from; varying vec2 at; void main() { float k = clamp(dot(textureLod(from, vec2(0.5), 14.0).rgb, vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0) * 255.0; gl_FragColor = vec4(floor(k) / 255.0, fract(k), 0.0, 1.0); }'
-        m.needsUpdate = true
-        for (let k = 0; k < many; k++) { m.uniforms.from.value = this._of[first + k]; line.viewport.set(k, 0, 1, 1); renderer.setRenderTarget(line); renderer.render(scene, camera) }
+        const light = quad.material = lights ??= new ShaderMaterial({uniforms: {from: {value: null}}, vertexShader: m.vertexShader, blending: NoBlending, depthTest: false, depthWrite: false, fragmentShader: 'uniform sampler2D from; varying vec2 at; void main() { float k = clamp(dot(textureLod(from, vec2(0.5), 14.0).rgb, vec3(0.2126, 0.7152, 0.0722)), 0.0, 1.0) * 255.0; gl_FragColor = vec4(floor(k) / 255.0, fract(k), 0.0, 1.0); }'})
+        for (let k = 0; k < many; k++) { light.uniforms.from.value = this._of[first + k]; line.viewport.set(k, 0, 1, 1); renderer.setRenderTarget(line); renderer.render(scene, camera) }
         renderer.readRenderTargetPixels(line, 0, 0, many, 1, read)
         for (let k = 0; k < many; k++) averages.set(this._of[first + k], Math.max(0.01, (read[k * 4] + read[k * 4 + 1] / 255) / 255))
         line.dispose()
+        m.uniforms.from.value = light.uniforms.from.value = null
         renderer.setRenderTarget(was, face, level)
         renderer.autoClear = clear
         // (three.js makes the smaller sizes of a flat picture only)
@@ -70,12 +73,14 @@ class Pile {
         gl.generateMipmap(gl.TEXTURE_2D_ARRAY)
         renderer.state.unbindTexture()
         quad.geometry.dispose()
-        m.dispose()
         return true
     }
     /** the card lost all it had */
     lost() { this._target?.dispose(); this._target = undefined; this._done = 0 }
     get layers() { return this._of.length }
+    /** Those that are in it need not be on the card a second time. (Who still draws with one by itself has it sent again) */
+    free() { for (const t of this._of.slice(0, this._done)) if (!this._freed.has(t)) { this._freed.add(t); t.dispose() } }
+    private _freed = new WeakSet<Texture>()
 }
 /** How light a texture is at each place beside its average (half: as the average), and how solid */
 const TONE = 'vec4 t = texture2D(from, at); float mean = max(0.01, dot(textureLod(from, at, 14.0).rgb, LUMA)), k = 0.5 * dot(t.rgb, LUMA) / mean;'
@@ -154,6 +159,8 @@ export function pile(renderer: WebGLRenderer): boolean {
     return some
 }
 export const piling = () => tones.waits || small.waits || normals.waits
+/** the textures that lie in the piles go from the card, each once: what stands is drawn without them */
+export function pilesFreed() { for (const p of [tones, small, normals]) p.free() }
 export function pilesLost() { for (const p of [tones, small, normals]) p.lost() }
 /** how much there is of it */
 export const stuffs = () => ({rows: next, tones: tones.layers, small: small.layers, normals: normals.layers})

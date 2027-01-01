@@ -2,6 +2,7 @@ import {BufferAttribute, type BufferGeometry, type Camera, DataTexture, DynamicD
 import {laidBy, shaped, STUFF_VERTEX, stuffMaterial, stuffOf, UNIFORMS, type Way} from '../looklab/stuff.js'
 import {KIND, LAB, surfaces} from '../looklab/style.js'
 import {MOVES} from '../things/life.js'
+import {drain} from './meadow.js'
 import {sight} from './squares.js'
 
 // Things of which there are many: trees, bushes, weeds, stones, what stands in gardens. Each kind is a few shapes, from near to far.
@@ -32,6 +33,8 @@ export interface Kind {
     triangles: number[]
     /** of a large one: what it is made of from there, bit by bit */
     make?: (level: number) => Generator<void, Part[]>
+    /** of a small one: what it was laid from */
+    from?: (Part[] | null)[]
     /** when each level was seen last (the count of pictures) */
     seen?: number[]
 }
@@ -89,15 +92,14 @@ const REEDS = /* glsl */`
 `
 
 /** a picture of numbers that is changed in places */
-class Numbers<A extends Uint32Array | Float32Array> {
+class Numbers {
     texture: DataTexture
-    data: A
+    data: Float32Array<ArrayBuffer>
     private _lo = Infinity
     private _hi = -1
-    constructor(private _make: (n: number) => A, private _wide: number, public high: number) { this.data = _make(_wide * high * 4); this.texture = this._new() }
+    constructor(private _wide: number, public high: number) { this.data = new Float32Array(_wide * high * 4); this.texture = this._new() }
     private _new() {
-        const whole = this.data instanceof Uint32Array, t = new DataTexture(this.data as never, this._wide, this.high, whole ? RGBAIntegerFormat : RGBAFormat, whole ? UnsignedIntType : FloatType)
-        if (whole) t.internalFormat = 'RGBA32UI'
+        const t = new DataTexture(this.data, this._wide, this.high, RGBAFormat, FloatType)
         t.minFilter = t.magFilter = NearestFilter
         t.generateMipmaps = false
         t.userData.disposeOnIdle = false
@@ -109,7 +111,7 @@ class Numbers<A extends Uint32Array | Float32Array> {
         if (dots <= this._wide * this.high) return false
         while (dots > this._wide * this.high) this.high = Math.ceil(this.high * 1.5)
         const was = this.data
-        this.data = this._make(this._wide * this.high * 4)
+        this.data = new Float32Array(this._wide * this.high * 4)
         this.data.set(was)
         this.texture.dispose()
         this.texture = this._new()
@@ -127,11 +129,52 @@ class Numbers<A extends Uint32Array | Float32Array> {
         this._hi = -1
         if (!on.__webglTexture || on.__version !== this.texture.version) { this.texture.needsUpdate = true; return }
         renderer.state.bindTexture(gl.TEXTURE_2D, on.__webglTexture as never)
-        for (const [k, v] of [[gl.UNPACK_FLIP_Y_WEBGL, false], [gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false], [gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE], [gl.UNPACK_ALIGNMENT, 4], [gl.UNPACK_ROW_LENGTH, 0], [gl.UNPACK_SKIP_PIXELS, 0], [gl.UNPACK_SKIP_ROWS, 0]] as const) gl.pixelStorei(k, v)
-        const part = this.data.subarray(lo * this._wide * 4, (lo + n) * this._wide * 4), whole = part instanceof Uint32Array
-        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, lo, this._wide, n, whole ? gl.RGBA_INTEGER : gl.RGBA, whole ? gl.UNSIGNED_INT : gl.FLOAT, part as ArrayBufferView)
+        plain(gl)
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, lo, this._wide, n, gl.RGBA, gl.FLOAT, this.data.subarray(lo * this._wide * 4, (lo + n) * this._wide * 4) as ArrayBufferView<ArrayBuffer>)
     }
 }
+
+/** A page of shapes: it is on the graphics card alone. What is laid into it waits here till the next picture (a copy of all of it would be as large
+ * again: 100 MB on a phone) */
+class Page {
+    readonly texture: DataTexture
+    private _due: [first: number, corners: Uint32Array][] = []
+    constructor() {
+        const t = this.texture = new DataTexture(null, WIDE, HIGH, RGBAIntegerFormat, UnsignedIntType)
+        t.internalFormat = 'RGBA32UI'
+        t.minFilter = t.magFilter = NearestFilter
+        t.generateMipmaps = false
+        t.userData.disposeOnIdle = false
+        // (three.js makes room for it, and has nothing to send)
+        t.source.dataReady = false
+        t.needsUpdate = true
+    }
+    /** these corners lie there from now on */
+    lay(first: number, corners: Uint32Array) { this._due.push([first, corners]) }
+    /** what was to be sent is not needed any more: the card lost all, and it is laid again */
+    forget() { this._due.length = 0 }
+    send(renderer: WebGLRenderer) {
+        if (!this._due.length) return
+        const {properties, state} = renderer, on = () => (properties.get(this.texture) as {__webglTexture?: WebGLTexture}).__webglTexture, gl = renderer.getContext() as WebGL2RenderingContext
+        if (!on()) renderer.initTexture(this.texture)
+        state.bindTexture(gl.TEXTURE_2D, on() as never)
+        plain(gl)
+        for (const [first, corners] of this._due) for (const [x, y, w, h, from] of rowsOf(first, corners.length / 4, WIDE)) gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, w, h, gl.RGBA_INTEGER, gl.UNSIGNED_INT, corners.subarray(from * 4, (from + w * h) * 4) as ArrayBufferView<ArrayBuffer>)
+        this._due.length = 0
+    }
+}
+/** dots in a row, as rectangles of a picture so wide: the rest of a line, whole lines, the beginning of the last one. [x, y, wide, high, its first dot] */
+export function rowsOf(first: number, many: number, wide: number): [number, number, number, number, number][] {
+    const out: [number, number, number, number, number][] = []
+    for (let at = 0; at < many;) {
+        const x = (first + at) % wide, y = Math.floor((first + at) / wide), whole = !x && many - at >= wide, w = whole ? wide : Math.min(wide - x, many - at), h = whole ? Math.floor((many - at) / wide) : 1
+        out.push([x, y, w, h, at])
+        at += w * h
+    }
+    return out
+}
+/** numbers go to the card as they are */
+function plain(gl: WebGL2RenderingContext) { for (const [k, v] of [[gl.UNPACK_FLIP_Y_WEBGL, false], [gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false], [gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE], [gl.UNPACK_ALIGNMENT, 4], [gl.UNPACK_ROW_LENGTH, 0], [gl.UNPACK_SKIP_PIXELS, 0], [gl.UNPACK_SKIP_ROWS, 0]] as const) gl.pixelStorei(k, v) }
 
 /** things that stand together: where about, and each of them */
 interface Bunch {
@@ -173,10 +216,10 @@ export class Layer {
 /** all of them, whoever they are of */
 export class Many {
     readonly root = new Object3D()
-    private _pages: Numbers<Uint32Array>[] = []
+    private _pages: Page[] = []
     /** what is free of each: [first piece, how many] */
     private _room: [number, number][][] = []
-    private _places = new Numbers(n => new Float32Array(n), ROW * 4, 16)
+    private _places = new Numbers(ROW * 4, 16)
     private _u = {manyShapes: {value: Array.from({length: PAGES}, () => EMPTY)}, manyPlaces: {value: this._places.texture}, manyTime: {value: 0}}
     private _used = 0
     private _slots = 0
@@ -243,7 +286,7 @@ export class Many {
         for (let p = 0; ; p++) {
             if (p === this._pages.length) {
                 if (p === PAGES || pieces > HOLDS) return null
-                this._pages.push(new Numbers(n => new Uint32Array(n), WIDE, HIGH))
+                this._pages.push(new Page())
                 this._room.push([[0, HOLDS]])
                 this._u.manyShapes.value[p] = this._pages[p].texture
             }
@@ -288,36 +331,50 @@ export class Many {
     kind(levels: (Part[] | null)[], as?: {sway?: number}): Kind | null {
         const parts = levels.flatMap(l => l ?? [])
         for (const p of parts) if (!Many.can(p, as)) { console.warn('many: cannot be drawn with the others:', p.material.name); return null }
-        const kind: Kind = {reach: Math.max(1e-3, ...parts.map(Many.reach)), levels: [], triangles: []}, known = new Map<string, Run[] | null>(), id = new Map<object, number>(), name = (o: object) => { let n = id.get(o); if (n === undefined) id.set(o, n = id.size); return n }
+        const kind: Kind = {reach: Math.max(1e-3, ...parts.map(Many.reach)), levels: [], triangles: [], from: levels}, known = new Map<string, Run[] | null>(), id = new Map<object, number>(), name = (o: object) => { let n = id.get(o); if (n === undefined) id.set(o, n = id.size); return n }
         for (const [k, l] of levels.entries()) {
             // (from two distances the same: laid down once)
             const key = (l ?? []).map(o => name(o.geometry) + '.' + name(o.material) + '.' + (o.matrix ? name(o.matrix) : '')).join()
-            if (!known.has(key)) { const g = this._lay(l ?? [], kind.reach); let r = g.next(); while (!r.done) r = g.next(); known.set(key, r.value) }
+            if (!known.has(key)) { known.set(key, drain(this._lay(l ?? [], kind.reach))) }
             const runs = known.get(key)
             if (!runs) return null
             kind.levels[k] = runs
             kind.triangles[k] = runs.reduce((n, r) => n + r.pieces * PIECE / 3, 0)
         }
+        this._small.add(kind)
         return kind
     }
     /** a large one: each level is made when it is first seen from there. What it is made of can be drawn so (`can`) */
     large(reach: number, levels: number, make: NonNullable<Kind['make']>): Kind { return {reach, levels: Array.from({length: levels}, () => null), triangles: new Array<number>(levels).fill(0), make, seen: new Array<number>(levels).fill(0)} }
     /** it is drawn, from wherever one looks: as it should be from there, or as it is from another distance */
     static has(k: Kind) { return !k.make || k.levels.some(l => l) }
+    /** The card lost all it had (a phone that was put away): small kinds are laid again where they were, large ones when they are seen */
+    lost() {
+        for (const p of this._pages) p.forget()
+        const all = new Set<Kind>()
+        for (const l of this.layers) for (const b of l.bunches.values()) for (const k of b.kinds) all.add(k)
+        for (const k of this._small) all.add(k)
+        for (const k of all) if (k.make) k.levels.forEach((l, n) => { for (const r of l ?? []) this._give(r); k.levels[n] = null }); else this._again(k)
+        this._job = null
+        this._places.texture.needsUpdate = true
+        this.stir()
+    }
+    private _small = new Set<Kind>()
+    private _again(k: Kind) {
+        const done = new Set<Run[]>()
+        k.levels.forEach((l, n) => { if (!l || done.has(l)) return; done.add(l); for (const r of l) this._give(r); const now = drain(this._lay(k.from![n] ?? [], k.reach)) ?? []; k.levels.forEach((o, m) => { if (o === l) { k.levels[m] = now; done.add(now) } }) })
+    }
     /** nobody needs it any more */
     drop(k: Kind) { if (!k.make) return; for (const [n, l] of k.levels.entries()) if (l) { for (const r of l) this._give(r); k.levels[n] = null } if (this._job?.kind === k) this._job = null; this._wanted.delete(k); this._asked.delete(k); this.stir() }
 
     /** Parts laid into the pictures, all of one way in a row; bit by bit. Null: there is no room */
     private* _lay(parts: Part[], reach: number): Generator<void, Run[] | null> {
-        const out: Run[] = [], v = new Vector3(), m3 = new Matrix3()
+        const laid: {way: number, pieces: number, data: Uint32Array}[] = [], out: Run[] = [], v = new Vector3(), m3 = new Matrix3()
         for (let way = 0; way < WAYS.length; way++) {
             const mine = parts.map(p => ({...p, stuff: stuffOf(p.material)!})).filter(p => p.stuff.way === WAYS[way]), sizes = mine.map(({geometry: g}) => { const from = g.drawRange.start, all = (g.index?.count ?? g.attributes.position.count) - from; return Math.floor(Math.min(g.drawRange.count, all) / 3) * 3 }), corners = sizes.reduce((a, b) => a + b, 0), pieces = Math.ceil(corners / PIECE)
             if (!pieces) continue
-            const first = this._take(pieces)
-            if (first === null) { for (const r of out) this._give(r); return null }
-            const page = this._pages[Math.floor(first / 2 ** 24)], {data} = page, start = first % 2 ** 24
-            let at = start
-            out.push({way, first, pieces})
+            const data = new Uint32Array(pieces * PIECE * 4)
+            let at = 0
             for (const [n, {geometry: g, material, matrix, stuff}] of mine.entries()) {
                 const {position: p, normal: q, uv, color: c} = g.attributes, ix = g.index, from = g.drawRange.start, [a0, b0, c0, d0, e0, f0] = laidBy(material), tint = (material as PhysicalMaterial).vertexColors && c, turned = !!matrix && matrix.determinant() < 0
                 if (matrix) m3.getNormalMatrix(matrix)
@@ -333,11 +390,18 @@ export class Many {
                     let x = p.getX(i), y = p.getY(i), z = p.getZ(i), nx = q.getX(i), ny = q.getY(i), nz = q.getZ(i)
                     if (matrix) { v.set(x, y, z).applyMatrix4(matrix); x = v.x; y = v.y; z = v.z; v.set(nx, ny, nz).applyMatrix3(m3); nx = v.x; ny = v.y; nz = v.z }
                     corner(data, at++ * 4, x, y, z, nx, ny, nz, a0 * u + b0 * w + c0 - su, d0 * u + e0 * w + f0 - sv, tint ? c.getX(i) : 1, tint ? c.getY(i) : 1, tint ? c.getZ(i) : 1, stuff.row, reach)
-                    if (k % 1500 === 1499) { page.changed(start, at - start); yield }
+                    if (k % 1500 === 1499) yield
                 }
             }
-            for (; at < start + pieces * PIECE; at++) data.copyWithin(at * 4, (start + corners - 1) * 4, (start + corners) * 4)
-            page.changed(start, pieces * PIECE)
+            for (; at < pieces * PIECE; at++) data.copyWithin(at * 4, (corners - 1) * 4, corners * 4)
+            laid.push({way, pieces, data})
+        }
+        // (room is taken when all of it is there: work that is given up in between leaves nothing behind)
+        for (const {way, pieces, data} of laid) {
+            const first = this._take(pieces)
+            if (first === null) { for (const r of out) this._give(r); return null }
+            out.push({way, first, pieces})
+            this._pages[Math.floor(first / 2 ** 24)].lay(first % 2 ** 24, data)
         }
         return out
     }

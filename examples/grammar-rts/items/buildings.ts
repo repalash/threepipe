@@ -1,4 +1,6 @@
 import {type BatchedMesh, Box3, BoxGeometry, BufferAttribute, BufferGeometry, type Camera, DoubleSide, InstancedMesh, type LOD, type Material, Matrix4, Mesh, Object3D, PhysicalMaterial, PlaneGeometry, Quaternion, type Ray, UnlitMaterial, Vector3} from 'threepipe'
+import {pilesFreed} from '../looklab/stuff.js'
+import {TOUCHED} from './strength.js'
 import type {BuildingType} from '../sim/defs.js'
 import {Held} from '../motion/hand.js'
 import {Marks} from '../motion/marks.js'
@@ -123,6 +125,14 @@ export function inPieces(o: Object3D): Model {
 /** pieces of one material as one geometry; for a sketch each material by itself */
 export const joined = (all: Piece[], plain = false): Part[] => gathered(all, plain)
 const CROPS = /^(crop|ears|grain)/i
+/** one triangle of a shape, with all that its corners have: enough to have its shader made. The whole of it would go to the card for that */
+function crumb(g: BufferGeometry): BufferGeometry {
+    if (g.userData.crumb) return g
+    const r = new BufferGeometry(), at = (k: number) => g.index ? g.index.getX(k) : k
+    for (const [name, a] of Object.entries(g.attributes)) { const to = new Float32Array(3 * a.itemSize); for (let k = 0; k < 3; k++) for (let d = 0; d < a.itemSize; d++) to[k * a.itemSize + d] = a.getComponent(at(k), d); r.setAttribute(name, new BufferAttribute(to, a.itemSize)) }
+    r.userData = {...g.userData, crumb: true}
+    return r
+}
 /** a part of the pieces as made (`near`), or as a sketch (`paper`) */
 function stage(m: Model, step: number, how: 'near' | 'paper'): Part[] {
     const key = step + how, was = m.stages.get(key)
@@ -268,7 +278,9 @@ export class Buildings {
             const m = this._models.get(key)
             if (m && !(m instanceof Promise)) this._warmOwn(m)
         }
+        this._prepared = true
     }
+    private _prepared = false
     /** Materials not drawn yet: each is drawn once, too small to be seen, some frames apart. The first of a kind held the game up
      * for a fifth of a second: that is when its shader is made and its pictures go to the graphics card. One material has a shader for each
      * way it is drawn: many at once or `alone` (a square from afar), with colours at its corners or without. While the view moves they wait */
@@ -278,16 +290,20 @@ export class Buildings {
     rests: () => boolean = () => true
     private _tiny: Mesh[] = []
     private _pause = 0
-    warm(parts: Part[], alone = false, /** before the others */ first = false) { for (const p of parts) { const key = [p.material.uuid, alone, ...Object.keys(p.geometry.attributes).sort()].join(); if (this._drawn.has(key)) continue; this._drawn.add(key); if (first) this._cold.unshift({...p, alone}); else this._cold.push({...p, alone}) } }
+    warm(parts: Part[], alone = false, /** before the others */ first = false) { for (const p of parts) { const key = [p.material.uuid, alone, ...Object.keys(p.geometry.attributes).sort()].join(); if (this._drawn.has(key)) continue; this._drawn.add(key); const one = {...p, geometry: crumb(p.geometry), alone}; if (first) this._cold.unshift(one); else this._cold.push(one) } }
     /** as it is in the hand and as its pieces are while it is pulled: by themselves (what stands is all of a few materials) */
-    private _warmOwn(m: Model) { this.warm(stage(m, STEPS, 'near'), true); this.warm(m.pieces, true) }
+    private _warmOwn(m: Model) { const small = m.pieces.map(p => ({...p, geometry: crumb(p.geometry)})); this.warm(joined(small), true); this.warm(small, true) }
     private _warming(eye: Vector3): boolean {
         if (this._pause-- > 0) return !!this._cold.length
-        for (const t of this._tiny) { t.removeFromParent(); (t as InstancedMesh).dispose?.() }
+        for (const t of this._tiny) { t.removeFromParent(); (t as InstancedMesh).dispose?.(); if (t.geometry.userData.crumb) t.geometry.dispose() }
         this._tiny = []
         // (what goes up piece by piece is waited for; the rest a few at a time, when nothing is lost by it)
         const waited = !!this._cold[0]?.depth
-        if (!this._cold.length) return false
+        if (!this._cold.length) {
+            // (all that is made ahead is made: what the piles hold need not be on a small card twice)
+            if (this._prepared && TOUCHED) { this._prepared = false; pilesFreed() }
+            return false
+        }
         if (!waited && !this.rests()) return true
         const at = new Matrix4().makeScale(1e-4, 1e-4, 1e-4).setPosition(eye.x, this._height(eye.x, eye.z) - 1, eye.z)
         for (const p of this._cold.splice(0, waited ? 1 : 4)) {

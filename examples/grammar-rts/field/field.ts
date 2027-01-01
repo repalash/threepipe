@@ -138,7 +138,7 @@ export class Field {
             this.many.time = this.grass?.uniforms.streamTime.value ?? 0
             if (this.many.update(scene.mainCamera, r.webglRenderer)) r.resetShadows()
         })
-        _v.viewer.canvas.addEventListener('webglcontextrestored', pilesLost)
+        _v.viewer.canvas.addEventListener('webglcontextrestored', () => { pilesLost(); this.many.lost() })
     }
 
     async load() {
