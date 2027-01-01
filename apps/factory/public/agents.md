@@ -116,8 +116,8 @@ project. Changing the steps is for the people of `workflows`.
 - A step is wrong, or a lesson has become one: `node graph.mjs workflows edit model-from-picture patch.json --by <you>` with all of its
   `steps`. The old ones are kept. Then `node graph.mjs workflows forget model-from-picture <number>` for the lesson.
 - **Keep it short:** at most ten steps and ten lessons. Join two that say the same. No lesson about one thing only.
-- **A tool is a node too** (`kind: "tool"`), in the same project: `name`, `says` (what it is good for), `not` (what it does not help with), `url`, `for` (kinds of
-  nodes). It is described there and nowhere else: a step of a workflow says what has to be true, not which tool to take.
+- **A tool is a node too** (`kind: "tool"`), in the same project: `name`, `says` (what it is good for), `not` (what it does not help with), `url`, `code`,
+  `status` (is it in threepipe, or still inside one game?), `group`, `for` (kinds of nodes). An idea for one is a node of the kind `idea` in `for-later`. It is described there and nowhere else: a step of a workflow says what has to be true, not which tool to take.
 - A node that is made in another way names it: `edit` with `{"way": "<id>"}`. A new kind of work: a new workflow.
 
 ## A goal picture

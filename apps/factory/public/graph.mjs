@@ -77,7 +77,7 @@ const run = {
             decided: lines(n.decided), notes: lines(n.notes), refs: undefined, references: [...(n.refs ?? []).map(r => r.url ? {...r, by: who(r.by)} : `https://cloud.threepipe.org/api/v1/catalog/assets/threepipe/${r}`), ...tagged],
             tried: d.versions.length > 1 ? d.versions.map(v => ({...v, by: who(v.by), at: undefined})) : undefined, has: nodes.filter(x => x.in === id).map(x => x.id), used_in: d.used_in, in_other_projects: other.length ? other : undefined,
             ...d.way && d.way.id !== id ? {way: {id: d.way.id, steps: d.way.steps, learned: d.way.learned?.map(l => l.says)}} : {},
-            tools_that_may_help: d.tools?.length ? d.tools.map(t => ({id: t.id, name: t.name, good_for: t.says, not_for: t.not, where: t.url, ...t.learned?.length ? {learned: t.learned.map(l => l.says)} : {}})) : undefined}, null, 1))
+            tools_that_may_help: d.tools?.length ? d.tools.map(t => ({id: t.id, name: t.name, good_for: t.says, not_for: t.not, where: t.url, code: t.code, status: t.status, ...t.learned?.length ? {learned: t.learned.map(l => l.says)} : {}})) : undefined}, null, 1))
         if (key()) await api(at(id) + '/events', 'POST', {type: 'look'}, undefined, [401, 403])
     },
     async claim() {
