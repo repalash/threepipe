@@ -34,7 +34,7 @@ async function init() {
             allowedExtensions: ['ply', 'hdr'],
             addOptions: {disposeSceneObjects: true, autoSetEnvironment: true},
         },
-        plugins: [LoadingScreenPlugin, PLYLoadPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'XYZ', colors: ['#efe6d6', '#cfc2ab', '#a8987d']}), PLYLoadPlugin],
     })
     setupStage(viewer, {background: '#2a2724', shadow: '#000000'})
 

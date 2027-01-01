@@ -38,6 +38,7 @@
 - Use judgement to see which changes should go to which branch and which PR. 
 - One branch: `master`. Base pull requests on it (a three.js upgrade on its `lane/rNNN`). Change a package `version` only in a release PR: a push to `master` publishes every version not on npm. A release PR has the `release` label and fits `publish.yml`: a `## [<version>]` section in each bumped package's CHANGELOG.md; on `master` a release version without `publishConfig.tag`, on `next` or a lane the prerelease with its tag. CONTRIBUTING.md, Branches and sites and Publishing.
 - Read CONTRIBUTING.md when contributing or making PRs
+- No images, videos, models, HDRIs or other binary files in git, for tests either: upload them to threepipe cloud (`a/`) and use the URL (CONTRIBUTING.md, Assets). Check before opening a PR: `git diff --numstat origin/master...HEAD | grep '^-'` is empty
 - Every PR that changes or adds an example has a preview link to that example's page in its description (see threepipe cloud below)
 - Never quote the user's or anyone's private messages in public PRs, issues or commits: state the decision itself
 - A PR's Try it links work with clicks only, and show the change: when no example shows it, make a demo page from `scripts/pr-demo/` (CONTRIBUTING.md, Pull requests). Before opening or updating a PR, open each Try it link and do its What to test steps there (Playwright is fine); tick the checklist only for what you did

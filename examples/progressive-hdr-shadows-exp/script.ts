@@ -42,7 +42,7 @@ async function init() {
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: false,
         rgbm: false,
-        plugins: [new ProgressivePlugin(window.TESTING ? 20 : 200), SSAAPlugin, LoadingScreenPlugin],
+        plugins: [new ProgressivePlugin(window.TESTING ? 20 : 200), SSAAPlugin, new LoadingScreenPlugin({preset: 'Paper', colors: ['#c9924b', '#5f9ac0', '#3f6f80']})],
         dropzone: {
             addOptions: {
                 disposeSceneObjects: true,

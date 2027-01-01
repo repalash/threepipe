@@ -31,7 +31,7 @@ async function init() {
         msaa: false,
         rgbm: false,
         debug: true,
-        plugins: [LoadingScreenPlugin, DepthBufferPlugin, GeometryGeneratorPlugin, BloomPlugin, PickingPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Holographic', colors: ['#0f6a80', '#37c5d1', '#d08a35']}), DepthBufferPlugin, GeometryGeneratorPlugin, BloomPlugin, PickingPlugin],
     })
 
     await viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr')

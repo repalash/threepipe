@@ -18,7 +18,7 @@ async function init() {
         renderScale: 'auto',
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
-        plugins: [PopmotionPlugin, DepthBufferPlugin, GBufferPlugin, LoadingScreenPlugin, PickingPlugin], // depth and gbuffer plugins are optional
+        plugins: [PopmotionPlugin, DepthBufferPlugin, GBufferPlugin, new LoadingScreenPlugin({preset: 'Gold', colors: ['#e9cfc2']}), PickingPlugin], // depth and gbuffer plugins are optional
         dropzone: true,
     })
 

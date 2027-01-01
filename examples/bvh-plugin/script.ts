@@ -36,7 +36,7 @@ async function init() {
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
         renderScale: 'auto',
-        plugins: [LoadingScreenPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Sticker', colors: ['#e8b23a', '#d4453a', '#3f7fd0']})],
     })
     const ground = viewer.addPluginSync(ContactShadowGroundPlugin)
 

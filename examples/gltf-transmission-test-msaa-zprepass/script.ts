@@ -14,7 +14,7 @@ const viewer = new ThreeViewer({
     rgbm: true,
     zPrepass: true, // This example shows a bug in zPrepass
     // forceZPrepass: true,
-    plugins: [LoadingScreenPlugin],
+    plugins: [new LoadingScreenPlugin({preset: 'Holographic', colors: ['#8a5a4c', '#d3a4d8', '#8a9a3b']})],
 })
 
 async function init() {

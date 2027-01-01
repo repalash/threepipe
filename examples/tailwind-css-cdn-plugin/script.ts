@@ -2,6 +2,7 @@ import {
     _testFinish, _testStart,
     TailwindCSSCDNPlugin,
     ThreeViewer,
+    LoadingScreenPlugin,
 } from 'threepipe'
 import {TweakpaneUiPlugin} from '@threepipe/plugin-tweakpane'
 
@@ -10,6 +11,7 @@ async function init() {
     const viewer = new ThreeViewer({
         renderScale: 'auto',
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
+        plugins: [new LoadingScreenPlugin({preset: 'Blue', colors: ['#3b82f6', '#93c5fd', '#1d4ed8']})],
         msaa: true,
     })
 

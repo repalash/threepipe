@@ -97,7 +97,7 @@ export function pageRoutes(app: Hono<CloudEnv>) {
             c.env.PRIMARY_DB.prepare('SELECT 1 FROM projects WHERE slug = ?').bind(FEEDBACK_PROJECT).first(),
             driveUsage(c, user.id),
         ])
-        return c.json({username: user.username, handle_pending: user.handlePending, name: row?.name || user.username, role: user.role,
+        return c.json({username: user.username, handle_pending: user.handlePending, handle_random: user.handleRandom, name: row?.name || user.username, role: user.role,
             drive: {used, quota: driveQuota(user)}, feedback: feedback ? FEEDBACK_PROJECT : null})
     })
 }

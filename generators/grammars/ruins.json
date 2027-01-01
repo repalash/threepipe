@@ -1,0 +1,21 @@
+{
+    "materials": {
+        "Stone": {"catalog": "poly-haven/white_plaster_02", "url": "https://files.threepipe.org/a/1e352057041cb3fd/white_plaster_02.pmat", "scale": 1.4, "tint": "#fff8ea", "color": "#ebe0ca", "weather": {"grime": 0.2, "grimeHeight": 0.5, "edges": 0.35, "vary": 0.15}},
+        "Clay": {"color": "#c8643c", "roughness": 0.8},
+        "Water": {"color": "#2f7f8c", "roughness": 0.08}
+    },
+    "meshes": {"Water": "round"},
+    "roundSegments": 48,
+    "pieces": {
+        "Stone": {"gen": "hewn", "chip": 0.12, "variants": 6},
+        "Wedge": {"gen": "hewn", "chip": 0.05, "slope": 0, "variants": 4},
+        "Lintel": {"gen": "hewn", "chip": 0.1, "slope": 0.03, "variants": 5},
+        "Slab": {"gen": "hewn", "chip": 0.07, "slope": 0.015, "variants": 4},
+        "Step": {"gen": "hewn", "chip": 0.08, "slope": 0.02, "variants": 4},
+        "Chip": {"gen": "hewn", "chip": 0.07, "foot": 0, "slope": 0.2, "variants": 4},
+        "Drum": {"gen": "post", "segments": 60, "flutes": 12, "fluteDepth": 0.1},
+        "Jar": {"gen": "turned", "outline": "jar"},
+        "Tree": {"url": "https://files.threepipe.org/a/46295b5d28e0354f/field-maple-young.glb", "fit": "fit", "key": "treegen/field-maple-young"},
+        "Shrub": {"url": "https://files.threepipe.org/a/70ee005c8a1fec2d/american-elderberry-lod1.glb", "fit": "fit", "key": "treegen/american-elderberry"}
+    }
+}

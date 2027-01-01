@@ -36,7 +36,7 @@ async function init() {
     const viewer = new ThreeViewer({
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: false, rgbm: false, renderScale: 'auto',
-        plugins: [LoadingScreenPlugin, ProgressivePlugin, GBufferPlugin, SSAOPlugin, SSAAPlugin, VelocityBufferPlugin, TemporalAAPlugin,
+        plugins: [new LoadingScreenPlugin({preset: 'Holographic'}), ProgressivePlugin, GBufferPlugin, SSAOPlugin, SSAAPlugin, VelocityBufferPlugin, TemporalAAPlugin,
             SSReflectionPlugin, SSGIPlugin, SSContactShadowsPlugin, BloomPlugin, AdvancedGroundPlugin, ...extraImportPlugins],
     })
     viewer.renderManager.stableNoise = true

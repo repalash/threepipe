@@ -20,7 +20,7 @@ async function init() {
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         renderScale: 'auto',
         msaa: true,
-        plugins: [LoadingScreenPlugin, ProgressivePlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Sticker', colors: ['#0d2f6e', '#2f6fd0', '#9db4d6']}), ProgressivePlugin],
     })
 
     // the outline follows the selection and the hover of the PickingPlugin

@@ -15,8 +15,9 @@ export function devLoginRoutes(app: Hono<CloudEnv>) {
     app.get('/login', c => {
         if (c.env.DEV_LOGIN !== 'true') return c.notFound()
         const redirect = safeRedirect(c.req.query('redirect'))
-        // form-action 'self': the form posts here and is sent back to a path on this host
-        return cardPage(c, page(redirect, c.req.query('error')), {formAction: '\'self\''})
+        // no form-action, as the consent page (src/page.ts): the form posts here, but signing in for an app approved before goes
+        // on to the app's own host, and Chrome applies form-action to the whole chain of redirects
+        return cardPage(c, page(redirect, c.req.query('error')))
     })
 
     app.post('/login', async c => {
