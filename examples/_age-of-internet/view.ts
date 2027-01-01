@@ -784,6 +784,19 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
         this._ghostMaterial.color.set(fits ? '#ffffff' : '#ff6a50')
     }
 
+    /** What is going to stand there as soon as all of it is there */
+    private _plan?: Object3D
+    plan(at?: Point, what: Placed = 'stand') {
+        if (!this._plan) {
+            this._plan = this._ghost.clone()
+            this._root.add(this._plan)
+        }
+        this._plan.visible = !!at
+        if (!at) return
+        this._plan.children.forEach((o, i) => o.visible = what === 'office' ? !i : what === 'hall' ? i === 1 : i > 1)
+        this._plan.position.set(at.x * mm, 0.03, at.y * mm)
+    }
+
     private _on(o: Rect, top: number, clientX: number, clientY: number) {
         for (let h = 0; h <= top; h += 0.4) {
             const p = this.ground(clientX, clientY, h)

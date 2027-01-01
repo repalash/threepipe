@@ -4,11 +4,11 @@
  */
 import {DOING, stateOf} from './report.js'
 import {
-    AGES, amount, BASES, BuildingId, BUILDINGS, count, Doer, EACH, FIRMS, Game, GARDENS, HEAPS, HOMES, Hall, hallRect, isFound, isSeen, signRect, serversOf, usersOf, NPCS, officesOf, placesOf, rankOf, Rect, ResourceId, ROLES, RoleId, SIGHTS, SIGHTS_THERE, SIZES, sides, sizeOfFirm, STAND, STUFF, StuffId, team, Worker,
+    AGES, amount, BASES, BuildingId, BUILDINGS, count, Doer, EACH, FIRMS, Game, FLOORED, GARDENS, GOODS, HALL, HEAPS, HOMES, Hall, hallRect, isFound, isSeen, signRect, serversOf, usersOf, NPCS, officesOf, Placed, placesOf, rankOf, Rect, ResourceId, ROLES, RoleId, SIGHTS, SIGHTS_THERE, SIZES, sides, sizeOfFirm, STAND, stockOf, STUFF, StuffId, takesOf, team, Worker,
 } from './sim.js'
 
 /** What is selected, when it is nobody of yours. `side`: whose it is, and 0 is you. `at`: its place among those of its kind, and of somebody in the other company the id */
-export interface Look {what: 'stand' | 'office' | 'hall' | 'heap' | 'home' | 'garage' | 'sight' | 'garden' | 'neighbour' | 'other', at: number, side: number}
+export interface Look {what: 'stand' | 'office' | 'hall' | 'plan' | 'heap' | 'home' | 'garage' | 'sight' | 'garden' | 'neighbour' | 'other', at: number, side: number}
 /** Something that one can look at, where it is, and how high (m) */
 export interface Seen extends Look {rect: Rect, high: number}
 /** What one reads about it: a name, some numbers with a picture, and a sentence */
@@ -22,7 +22,9 @@ const highOf = (i: number): number => ({block: 11, tower: 17, firm: 0.8 + 2.9 * 
 /** All that stands somewhere and that you know of. People are found by where one sees them */
 export function seenOf(g: Game): Seen[] {
     const there = (rect: Rect) => isFound(g, rect), signed = (o: Seen, high: number): Seen[] => [o, {...o, high, rect: signRect(o.rect)}]
+    const plan = g.saving as {what: Placed, at?: number, x?: number, y?: number} | undefined, size = plan?.what === 'office' ? FLOORED : plan?.what === 'hall' ? HALL : STAND
     return [
+        ...plan && plan.at === undefined && plan.what in SIZES ? [{what: 'plan' as const, at: 0, side: 0, high: 2.5, rect: {x: plan.x! - size.w / 2, y: plan.y! - size.h / 2, w: size.w, h: size.h}}] : [],
         ...sides(g).flatMap(c => [
             ...c.stands.map((s, at): Seen => ({what: 'stand', at, side: c.side, high: 3.5, rect: {x: s.x - STAND.w / 2, y: s.y - STAND.h / 2, w: STAND.w, h: STAND.h}})).filter((_, k) => !c.side || isSeen(g, c.stands[k])),
             ...officesOf(c).map(({office}, at): Seen => ({what: 'office', at, side: c.side, high: 1.2, rect: office})).filter(o => !c.side || there(o.rect)).flatMap(o => signed(o, 3.2)),
@@ -43,6 +45,12 @@ const listed = (all: string[]) => all.length > 1 ? `${all.slice(0, -1).join(', '
 /** What one reads about something. Your own stands and offices have more to say: see `script.ts` */
 export function told(g: Game, {what, at, side}: Look): Told | undefined {
     const c = sides(g)[side], whose = side ? `of ${g.names[side]}` : ''
+    if (what === 'plan') {
+        const plan = g.saving as {what: Placed, at?: number} | undefined
+        if (!plan || plan.at !== undefined || !(plan.what in SIZES)) return undefined
+        const takes = Object.entries(takesOf(g, plan.what)) as [StuffId, number][]
+        return {name: `${GOODS[plan.what].name}: not built yet`, has: takes.map(([k, n]) => [k, `${Math.min(n, stockOf(g, k))} of ${n}`]), says: 'It stands here as soon as all of that is in your offices. Collectors bring what is missing, and nobody uses it for something else.'}
+    }
     if (what === 'heap') {
         const all = g.places.heap.slice(at * EACH, (at + 1) * EACH), has = STUFF.map((k): [StuffId, string] => [k, String(count(all, k))]).filter(([, n]) => n !== '0')
         return {name: 'Scrap heap', has, says: has.length ? 'Collectors bring this to your offices. What people throw away comes to a heap too.' : 'Nothing is left here. Sometimes people throw something away, and then there is a little again.'}

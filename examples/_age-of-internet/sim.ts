@@ -157,8 +157,10 @@ export function takesOf(g: Game, what: Good, at?: number): Stuff {
 export const stockOf = (g: Game, what: What) => STUFF.reduce((n, k) => n + count(g.places[k], what), 0)
 /** What of it is not there yet */
 export const lacksFor = (g: Game, what: Good, at?: number): Stuff => Object.fromEntries(Object.entries(takesOf(g, what, at)).map(([k, n]) => [k, n - stockOf(g, k as StuffId)] as const).filter(([, n]) => n > 0))
-/** So much of this kind is set aside for what they want to buy */
-const isKept = (g: Game, k: What) => g.saving ? takesOf(g, g.saving.what as Good, g.saving.at)[k as StuffId] ?? 0 : 0
+/** Somebody makes servers, and there is room for more: the next one comes before any desktop */
+const wantsServers = (g: Game) => g.halls.some((h, i) => h.racks.includes(undefined) && team(g).some(u => u.role === 'builder' && u.first === i))
+/** So much of this kind is set aside for what they want to buy, and for the next server */
+const isKept = (g: Game, k: What, forServer = true) => (g.saving ? takesOf(g, g.saving.what as Good, g.saving.at)[k as StuffId] ?? 0 : 0) + (forServer && wantsServers(g) ? FLOWS.server.takes[k] ?? 0 : 0)
 /** What they can buy in this age */
 export const goodsOf = (g: Game): Good[] => [...g.workers.length < seats(g) - 1 ? ['worker' as const] : [], 'stand', 'office', ...g.age >= GOODS.hall.age! && !g.halls.length ? ['hall' as const] : [], ...BETTER.filter(k => (trait(k, 'from') ?? 0) <= g.age && !owns(g.you, k)), ...nextAge(g) ? ['age' as const] : []]
 /** Somebody who has no work, the nearest first */
@@ -431,6 +433,8 @@ const isReplaced = (g: Game, flow: FlowId) => Object.values(FLOWS).some(o => o.i
 const hallOf = (g: Game, u: Doer) => u.role === 'builder' && u.first !== undefined ? g.halls[u.first] as Hall | undefined : undefined
 /** A hall with a free place, rather their own */
 const hallFor = (g: Game, u: Doer) => [hallOf(g, u), ...g.halls].find(h => h?.racks.includes(undefined))
+/** What the next server takes, and how much of it is there */
+export const nextServer = (g: Game) => [...STUFF.filter(k => FLOWS.server.takes[k]).map(k => ({what: k as StuffId | 'data', has: stockOf(g, k), of: FLOWS.server.takes[k]!})), {what: 'data' as const, has: g.data, of: DATA.server}]
 /** So many more servers fit in, beside those that somebody makes or brings just now */
 const racksFor = (g: Game, u?: Doer) => g.halls.reduce((n, h) => n + h.racks.filter(o => !o).length, 0) - team(g).filter(o => o !== u && (o.job === 'server' || o.holds?.what === 'server')).length
 /** Nothing is on it, and nobody is in the middle of something */
@@ -445,7 +449,8 @@ const hasFor = (g: Game, k: number, u: Doer, flow: Making) => Object.entries(mis
     }
     const others = team(g).filter(o => o !== u && isMaking(o)), all = (of: Doer[]) => of.reduce((sum, o) => sum + need(o), 0), place = rowFor(BELONGS, what)!
     // and what is set aside stays there
-    return count(placesOf(g, place, k).map(i => g.places[place][i]), what) + inHands(u) >= n! + all(others.filter(o => officeOf(o.table) === k)) && (!isKept(g, what) || count(g.places[place], what) + inHands(u) >= n! + all(others) + isKept(g, what))
+    const kept = isKept(g, what, flow !== 'server')
+    return count(placesOf(g, place, k).map(i => g.places[place][i]), what) + inHands(u) >= n! + all(others.filter(o => officeOf(o.table) === k)) && (!kept || count(g.places[place], what) + inHands(u) >= n! + all(others) + kept)
 })
 /** What is made there can stay there: there is a spot for it, also when the others there are done with what they make */
 const hasSpotFor = (g: Game, k: number, u: Doer, flow: Making) => {
@@ -476,6 +481,9 @@ function canMake(g: Game, u: Doer, flow: Making): boolean {
         // only who works for the hall, and first they finish what is on their table
         if (is || ready || !hallOf(g, u) || g.data < DATA.server) return false
     }
+    // who works for the hall waits for what the next server takes, and uses nothing up in the meantime
+    const isMaker = flow !== 'server' && !is && !ready && !u.holds && !!hallOf(g, u) && racksFor(g, u) > 0
+    if (isMaker) return false
     const begun = !!is || !!ready || !!poles || u.job === flow && !!u.holds && isA(u.holds.what, GOES[flow][1])
     if ((FLOWS[flow].age ?? 0) > g.age || isReplaced(g, flow) && !begun) return false
     return begun || worksAt(g, u, flow) >= 0
@@ -720,6 +728,10 @@ export function waitsFor(g: Game, u: Doer): string {
     if (u.role === 'collector') {
         const none = STUFF.filter(k => !knowsHeap(g, k) && freeIn(g, k).length)
         return none.length ? `There ${none.includes('metal') && none.length === 1 ? 'is' : 'are'} no ${lists(none)} on the scrap heaps that you know. Look for ${lists(none.map(k => WHERE[k]))}.` : 'The offices are full of metal, wires and chips. More builders would use them up, and a bigger office has more room.'
+    }
+    if (hallOf(g, u) && racksFor(g, u) > 0) {
+        const short = STUFF.filter(k => (FLOWS.server.takes[k] ?? 0) > stockOf(g, k))
+        return g.data < DATA.server ? 'The next server takes data. It comes during the day from everybody who is online with you.' : short.length ? `The next server takes ${lists(short.map(k => `${FLOWS.server.takes[k]} ${k}`))}. Collectors bring it.` : 'Others need what is there. A collector brings more.'
     }
     if (u.role === 'builder') {
         const flow = g.age ? 'desktop' : 'build', what = g.age ? 'desktop' : 'computer', short = STUFF.filter(k => (FLOWS[flow].takes[k] ?? 0) + isKept(g, k) > stockOf(g, k)), kept = short.filter(k => isKept(g, k))
