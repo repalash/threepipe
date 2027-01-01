@@ -1,10 +1,11 @@
-import {CanvasTexture, CircleGeometry, IObject3D, Matrix4, Mesh, mergeGeometries, Object3D, PhysicalMaterial, SRGBColorSpace, ThreeViewer} from 'threepipe'
+import {CanvasTexture, getUrlQueryParam, CircleGeometry, IObject3D, Matrix4, Mesh, mergeGeometries, Object3D, PhysicalMaterial, SRGBColorSpace, ThreeViewer} from 'threepipe'
 import {loadTemplate} from '../kit/models.js'
 import {Batch} from '../vehicle/geo.js'
 import type {Pose, Sim} from '../physics/sim.js'
 import {jeepMaterials, wheelGeometry} from '../vehicle/jeep.js'
 import type {CarDesign, JeepVisual} from '../vehicle/jeep.js'
 import {JEEP, VehicleConfig} from '../physics/config.js'
+import {groveAsset} from './grove.js'
 import {acorn} from './models.js'
 
 /** "1950s pickup truck" by Scenario (CC BY 4.0), made with GPT-6 Astra: threepipe's asset catalog, scenario/1950s-pickup-truck. */
@@ -89,8 +90,73 @@ function roundel() {
     return t
 }
 
-/** The pickup of the realistic stages: the catalog's model on the game's physics, with off-road tyres, mud and its cargo. */
+/** The two suspension bodies each drive a pair of wheel meshes. Keep the four pivots at the hubs. */
 export function buildPickup(viewer: ThreeViewer, design: CarDesign): JeepVisual {
+    if (getUrlQueryParam('stock') === '1') return buildStockPickup(viewer, design)
+    const root = new Object3D(), chassis = new Object3D(), body = new Object3D()
+    root.name = 'Grove 07'
+    const scale = HALF / 0.0465
+    body.scale.setScalar(scale)
+    body.position.set(-0.0005 * scale, -0.34 - 0.017 * scale, 0)
+    chassis.add(body)
+    const axles = [new Object3D(), new Object3D()]
+    root.add(chassis, ...axles)
+    viewer.scene.addObject(root as any)
+    const wheelPoses: Pose[] = axles.map(() => ({x: 0, y: 0, angle: 0}))
+    const pose: Pose = {x: 0, y: 0, angle: 0}
+    let disposed = false
+    let fallback: JeepVisual | undefined
+    const ready = loadTemplate(viewer, groveAsset(viewer, 'truck', 'Grove07')).then(async template => {
+        if (disposed) return
+        const expected = ['Body', 'Glass', 'Wheel_Rear_L', 'Wheel_Rear_R', 'Wheel_Front_L', 'Wheel_Front_R']
+        if (!template || expected.some(name => !template.getObjectByName(name))) {
+            fallback = buildStockPickup(viewer, design)
+            root.add(fallback.root)
+            await fallback.ready
+            return
+        }
+        const model = template.clone(true) as Object3D
+        model.traverse((o: any) => {
+            if (!o.isMesh) return
+            o.castShadow = o.name !== 'Glass'
+            o.receiveShadow = true
+            o.material.fog = !!(viewer.scene as any).fog
+            if (o.material.transparent) o.material.depthWrite = false
+        })
+        for (const [i, end] of ['Rear', 'Front'].entries()) {
+            for (const side of ['L', 'R']) {
+                const wheel = model.getObjectByName(`Wheel_${end}_${side}`)!
+                axles[i].add(wheel)
+                wheel.position.set(0, 0, wheel.position.z * scale)
+                wheel.scale.setScalar(R / 0.017)
+                wheel.updateMatrix()
+            }
+        }
+        body.add(model)
+        viewer.setDirty()
+    })
+    function update(sim: Sim) {
+        if (fallback) {
+            fallback.update(sim)
+            fallback.wheelPoses.forEach((p, i) => Object.assign(wheelPoses[i], p))
+            return
+        }
+        sim.pose(sim.vehicle.chassis, pose)
+        chassis.position.set(pose.x, pose.y, 0)
+        chassis.rotation.z = pose.angle
+        axles.forEach((axle, i) => {
+            const p = sim.pose(sim.vehicle.wheels[i], wheelPoses[i])
+            axle.position.set(p.x, p.y, 0)
+            axle.rotation.z = p.angle
+        })
+        root.updateMatrixWorld(true)
+    }
+    return {root, update, materials: jeepMaterials(undefined, design.paint, design.rim), wheelPoses, ready,
+        dispose: () => { disposed = true; fallback?.dispose(); root.removeFromParent() }}
+}
+
+/** The pickup of the realistic stages: the catalog's model on the game's physics, with off-road tyres, mud and its cargo. */
+function buildStockPickup(viewer: ThreeViewer, design: CarDesign): JeepVisual {
     const root = new Object3D(), body = new Object3D()
     root.name = 'Pickup'
     root.add(body)

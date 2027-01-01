@@ -1,4 +1,5 @@
 import {Box3, BufferAttribute, BufferGeometry, CanvasTexture, Color, CircleGeometry, SRGBColorSpace, IObject3D, InstancedMesh, Matrix4, Mesh, Object3D, PhysicalMaterial, Quaternion, ThreeViewer, Vector3} from 'threepipe'
+import {pickTier} from './quality.js'
 import {loadTerrainLayers, terrainMaterial} from '../kit/terrain.js'
 import {Noise2, smoothstep} from '../kit/noise.js'
 import {loadTemplate, variants} from '../kit/models.js'
@@ -49,7 +50,7 @@ export class GroundBand {
     private _puddles?: InstancedMesh
     /** All ground chunks in one mesh, and all their props in another (render/ring.ts). */
     private _groundRing!: RingMesh
-    private _propsRing!: RingMesh
+    private _propsRing?: RingMesh
     private readonly _rows: ReturnType<typeof rowParams>
     private readonly _n: Noise2
     private _templates = new Map<string, IObject3D[]>()
@@ -66,7 +67,7 @@ export class GroundBand {
 
     async init() {
         const g = this.biome.ground
-        const textures = await loadTerrainLayers(g.layers, g.textureRes ?? '1k')
+        const textures = await loadTerrainLayers(g.layers, g.textureRes ?? '1k', pickTier(this.viewer) === 'low' ? 512 : undefined)
         this.material = terrainMaterial(g.layers, textures)
         this.material.fog = !!(this.viewer.scene as any).fog
         // preload scatter models
@@ -103,8 +104,10 @@ export class GroundBand {
         this._makePools()
         const R = this._rows.length, CMAX = 230, slots = 10
         this._groundRing = new RingMesh(this.viewer, slots, R * CMAX, (R - 1) * (CMAX - 1) * 6, {position: 3, normal: 3, splat: 4, color: 3, faceD: 1}, this.material, 'Ground')
-        this._propsRing = new RingMesh(this.viewer, slots, 110000, 110000, {position: 3, normal: 3, color: 3}, propsMaterial(), 'Props')
-        fogify(this.viewer, this._propsRing.mesh)
+        if (this.biome.props) {
+            this._propsRing = new RingMesh(this.viewer, slots, 110000, 110000, {position: 3, normal: 3, color: 3}, propsMaterial(), 'Props')
+            fogify(this.viewer, this._propsRing.mesh)
+        }
         const pd = this.biome.ground.puddles
         if (pd) {
             // water: dark, smooth, reflective (SSR on the high tier) in a rim of wet mud; one disc with a colour and a
@@ -309,7 +312,7 @@ export class GroundBand {
         }
         if (changed) this._refill()
         this._groundRing.commit()
-        this._propsRing.commit()
+        this._propsRing?.commit()
     }
 
     /** Whether a puddle's water covers the road at x (for the splash). */
@@ -383,7 +386,7 @@ export class GroundBand {
         g.dispose()
         let props = -1
         const pm = c.props as Mesh | undefined
-        if (pm) {
+        if (pm && this._propsRing) {
             const pa = pm.geometry.attributes
             props = this._propsRing.write({position: pa.position.array, normal: pa.normal.array, color: pa.color.array}, pa.position.count)
             pm.geometry.dispose()
@@ -393,7 +396,7 @@ export class GroundBand {
 
     private _drop(c: {ground: number, props: number}) {
         this._groundRing.release(c.ground)
-        this._propsRing.release(c.props)
+        this._propsRing?.release(c.props)
     }
 
     dispose() {

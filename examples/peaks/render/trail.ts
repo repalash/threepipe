@@ -1,3 +1,4 @@
+import {plantForest} from '../forest/landmarks.js'
 import {Group, Mesh, Object3D, PhysicalMaterial, ThreeViewer, Vector3} from 'threepipe'
 import {Noise2, smoothstep} from '../kit/noise.js'
 import {bark, limb} from '../forest/models.js'
@@ -16,30 +17,40 @@ export class Trail {
 
     constructor(readonly viewer: ThreeViewer, readonly profile: TrackProfile, readonly ground: GroundBand) {}
 
-    async init() {
+    async init(mode?: string) {
         const {viewer, profile} = this
+        const grove = await plantForest(viewer, this.ground, mode, (x, reach, mesh) => this._add(x, reach, mesh))
         const bare = await bark(viewer, 'bark_brown_02', [0.62, 0.5, 0.4], 1.8)
-        const logMat = (await bark(viewer, 'pine_bark', [0.85, 0.66, 0.5], 2)).clone() as PhysicalMaterial
-        logMat.vertexColors = true
-        logMat.name = 'Fallen log'
-        mossy(logMat, await moss(viewer), 0.3)
-        for (const log of profile.logs ?? []) this._add((log.x0 + log.x1) / 2, log.x1 - log.x0, new Mesh(logGeometry(log), logMat))
-        for (const [i, r] of (profile.roots ?? []).entries()) this._add(r.x, 12, new Mesh(r.kind === 'step' ? this._step(r.x, r.h, i) : this._root(r.x, r.h, i), bare))
+        const originals = (profile.logs ?? []).filter(log => !grove.logs.has(log))
+        if (originals.length) {
+            const logMat = (await bark(viewer, 'pine_bark', [0.85, 0.66, 0.5], 2)).clone() as PhysicalMaterial
+            logMat.vertexColors = true
+            logMat.name = 'Fallen log'
+            mossy(logMat, await moss(viewer), 0.3)
+            for (const log of originals) this._add((log.x0 + log.x1) / 2, log.x1 - log.x0, new Mesh(logGeometry(log), logMat))
+        }
+        for (const [i, r] of (profile.roots ?? []).entries()) {
+            if (r.kind === 'step' && grove.replaced.has('step')) continue
+            this._add(r.x, 12, new Mesh(r.kind === 'step' ? this._step(r.x, r.h, i) : this._root(r.x, r.h, i), bare))
+        }
         await Promise.all((profile.places ?? []).map(async p => {
+            if (grove.replaced.has(p.what)) return
             const y = this.ground.groundAt(p.x, p.z) + (p.up ?? 0), c = Math.cos(p.yaw ?? 0), s = Math.sin(p.yaw ?? 0), k = p.scale ?? 1
             const o = await buildPlace(viewer, p.what, (x, z) => (this.ground.groundAt(p.x + k * (x * c + z * s), p.z + k * (z * c - x * s)) - y) / k)
             if (!o) return
             o.position.set(p.x, y, p.z)
             o.rotation.y = p.yaw ?? 0
             o.scale.setScalar(k)
-            o.traverse((m: any) => { if (m.userData.wind) this._wind.push(m.userData.wind) })
             this._add(p.x, 30, o)
         }))
         if (this._gone) this.dispose()
     }
 
     private _add(x: number, reach: number, o: Object3D) {
-        o.traverse((m: any) => { if (m.isMesh) m.castShadow = m.receiveShadow = true })
+        o.traverse((m: any) => {
+            if (m.isMesh) m.castShadow = m.receiveShadow = true
+            if (m.userData.wind) this._wind.push(m.userData.wind)
+        })
         const g = new Group()
         g.add(o)
         this.viewer.scene.addObject(g as any)
@@ -75,7 +86,13 @@ export class Trail {
 
     dispose() {
         this._gone = true
-        for (const p of this._parts) { p.o.removeFromParent(); p.o.traverse((m: any) => m.geometry?.dispose()) }
+        for (const p of this._parts) {
+            p.o.removeFromParent()
+            p.o.traverse((m: any) => {
+                m.geometry?.dispose()
+                if (m.userData.groveMaterial) m.material.dispose()
+            })
+        }
         this._parts = []
         this._wind = []
     }
