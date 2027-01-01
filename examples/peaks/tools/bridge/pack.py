@@ -26,7 +26,7 @@ def pack(s):
     if s['name']=='f':                                       # the stream and its stones, as if the leaves before them were not there
         q = EDT(leaf, return_distances=False, return_indices=True); rgb, a, d = rgb[tuple(q)], a[tuple(q)], d[tuple(q)]; r = .3*s['w']/(s['x1']-s['x0']); lw = np.clip(G(leaf.astype(np.float32),.1*s['w']/(s['x1']-s['x0']))*2-.6,0,1)[...,None]; rgb = rgb*(1-lw)+np.stack([G(rgb[...,i],r) for i in range(3)],-1)*lw
     if s['name']=='n':                                       # only those leaves, out of the lens's focus, soft edges and all
-        r = .15*s['w']/(s['x1']-s['x0']); al = leaf.astype(np.float32); ab = G(al,r); rgb = np.stack([G(rgb[...,i]*al,r) for i in range(3)],-1)/np.maximum(ab,1e-3)[...,None]; a = ab; solid = leaf
+        r = .085*s['w']/(s['x1']-s['x0']); al = leaf.astype(np.float32); ab = G(al,r); rgb = np.stack([G(rgb[...,i]*al,r) for i in range(3)],-1)/np.maximum(ab,1e-3)[...,None]; a = ab; solid = leaf
     img = np.clip(enc(np.clip(rgb/RANGE,0,1)),0,1); Image.fromarray((np.dstack([img,a])*255+.5).astype(np.uint8)).save(f"{out}/{s['name']}.webp",quality=86,method=4,exact=True)
     w, l = G((ix==1).astype(np.float32),1.2), G((ix==2).astype(np.float32),1.5); ppm = s['w']/(s['x1']-s['x0'])
     # the shape: calm over leaves and moss (a picture pulled over jagged depth smears), true where the ground and the log are
