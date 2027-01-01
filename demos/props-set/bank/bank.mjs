@@ -165,7 +165,10 @@ export function build(b) {
     // ---- inside: the hall's floor (the podium's top), its ceiling, the teller counter (LOD 0-1) ----
     R.box('ceiling', 'plaster', [-HW + T, yC0 - 0.3, zb + T], [HW - T, yC0 - 0.28, zh - T])
     if (lod === 2) b.dropSlot('wood-raw', 'the teller counter is a fitting: fittings go at LOD 2 (spec 0.8)')
-    if (lod < 2) { R.box('teller-counter', 'wood-raw', [-HW + 1.5, yB, -14.0], [HW - 1.5, yB + 1.1, -13.4]); R.box('teller-top', 'stone', [-HW + 1.45, yB + 1.1, -14.05], [HW - 1.45, yB + 1.15, -13.35]); b.contact('teller-top', 'teller-counter') }
+    if (lod < 2) { // 3.4 m in front of the back wall's inside face (zb + T): the tellers' space behind it
+        const zc0 = zb + T + 3.4, zc1 = zc0 + 0.6
+        R.box('teller-counter', 'wood-raw', [-HW + 1.5, yB, zc0], [HW - 1.5, yB + 1.1, zc1]); R.box('teller-top', 'stone', [-HW + 1.45, yB + 1.1, zc0 - 0.05], [HW - 1.45, yB + 1.15, zc1 + 0.05]); b.contact('teller-top', 'teller-counter'); b.contact('teller-counter', 'podium')
+        b.landmark('teller counter inside the hall, 3.4 m from the back wall', 'teller-counter', 'min', 'z', zb + T + 3.4, 1 * MM) }
     // ---- checks (spec 3) ----
     b.landmark('column 8 D (7200): base to abacus top', 'column-0-abacus', 'max', 'y', yB + COL, 1 * MM)
     b.landmark('base half a D (450)', 'column-0-torus', 'max', 'y', yB + BASE, 1 * MM)

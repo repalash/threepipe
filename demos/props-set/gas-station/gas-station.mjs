@@ -134,7 +134,7 @@ export function build(b) {
     mul.push(R.box('d-stile-l', 'aluminium', [bayA, SLAB, sfz[0]], [lA - 0.003, SLAB + DH + 0.003, sfz[1]]), R.box('d-stile-r', 'aluminium', [lC + 0.003, SLAB, sfz[0]], [bayC, SLAB + DH + 0.003, sfz[1]]))
     mul.push(R.box('d-head', 'aluminium', [bayA, SLAB + DH + 0.003, sfz[0]], [bayC, SLAB + DH + 0.103, sfz[1]]))
     gls.push(R.box('d-transom-glass', 'glass', [bayA, SLAB + DH + 0.103, kz1 - 0.08], [bayC, yTop, kz1 - 0.074]))
-    R.join('storefront-glass', gls) // (the frame members stay separate parts: joined touching shells fed the motion check's union a false clash)
+    R.join('storefront-frame', mul); R.join('storefront-glass', gls)
     for (const [k, x0, x1, hx] of [['l', lA, lA + DW, lA - 0.0015], ['r', lC - DW, lC, lC + 0.0015]]) {
         const n = `k-door-${k}`, z0 = kz1 - 0.12, z1 = kz1 - 0.075
         R.box(n, 'aluminium', [x0, SLAB + 0.003, z0], [x1, SLAB + DH, z1])

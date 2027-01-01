@@ -17,6 +17,7 @@ import {Near} from '../farm/farm.mjs'
 import * as shop from '../shop/shop.mjs'
 import * as shopCorner from '../shop-corner/shop-corner.mjs'
 import * as pub from '../pub/pub.mjs'
+import * as bank from '../bank/bank.mjs'
 import * as busShelter from '../bus-shelter/bus-shelter.mjs'
 import * as bikeRack from '../bike-rack/bike-rack.mjs'
 import * as bollard from '../bollard/bollard.mjs'
@@ -32,10 +33,13 @@ const UNITS = [ // [name, module, params, move, plot x0, x1]
     ['S3', shop, {...shop.meta.variants.pharmacy.params, blind: 1}, [0, 0, 0], -3, 3],
     ['P', pub, {}, [7, 0, -1], 3, 11],
 ]
+// the bank, detached across the side street (x 11 to 19), its podium's centre at x 26: its steps' front 13.375 m ahead of
+// its origin, so a whole-metre move of -9 puts them 0.625 m behind the building line (-8 would put 0.375 m on the pavement)
+const BANK = ['B', bank, {}, [26, 0, -9]], BANK_STEPS = 13.375
 const FURNITURE = [['shelter', busShelter, [-6, 0, 9]], ['rack', bikeRack, [2, 0, 9]], ['bollard-a', bollard, [9, 0, 9]], ['bollard-b', bollard, [10, 0, 9]], ['mailbox', mailbox, [-1, 0, 9]], ['sign', streetSign, [12, 0, 9]]]
 
 export function build(b) {
-    for (const [, , , mv] of [...UNITS, ...FURNITURE.map(f => [0, 0, 0, f[2]])]) if (!mv.every(Number.isInteger)) throw new Error('every placement is on the 1 m grid')
+    for (const [, , , mv] of [...UNITS, BANK, ...FURNITURE.map(f => [0, 0, 0, f[2]])]) if (!mv.every(Number.isInteger)) throw new Error('every placement is on the 1 m grid')
     // the units' own part boxes (a JS build of each, no CLI), moved: to declare the real-intersection checks between
     // parts of neighbouring buildings whose boxes overlap
     const boxes = new Map()
@@ -44,6 +48,7 @@ export function build(b) {
         for (const [n, [mn, mx]] of c._parts.boxes) boxes.set(`${name}/${n}`, [mn.map((v, i) => v + mv[i]), mx.map((v, i) => v + mv[i])])
         b.place(mod, name, {move: mv, params})
     }
+    b.place(BANK[1], BANK[0], {move: BANK[3], params: BANK[2]})
     for (const [name, mod, mv] of FURNITURE) b.place(mod, name, {move: mv})
     const names = [...boxes.keys()]
     let pairs = 0
@@ -74,6 +79,10 @@ export function build(b) {
     const splay = (cx, s) => { const g2 = 1.5 / Math.SQRT2 / 2, m = [cx + s * g2 - s * 0.9 * Math.SQRT1_2, ZL - g2 + 0.9 * Math.SQRT1_2]; return [[m[0] - 0.5, 0.001, m[1] - 0.5], [m[0] + 0.5, 2.1, m[1] + 0.5]] }
     probe(b, 'S1: in front of the corner door is clear', ...splay(-15, 1))
     probe(b, 'P: in front of the corner door is clear', ...splay(11, -1))
+    // the bank: its door is behind the portico; its steps' front stands within 1 m behind the building line, and the
+    // pavement in front of the steps' middle is clear
+    b.landmark('B: the bank\'s steps\' front 0.625 m behind the building line', 'B/steps', 'max', 'z', BANK[3][2] + BANK_STEPS, 1 * MM)
+    probe(b, 'B: the pavement in front of its steps is clear', [26 - 0.6, 0.001, BANK[3][2] + BANK_STEPS + 0.01], [26 + 0.6, 2.1, ZL + 1.01])
     // ---- the pavement's walking corridor, 2.0 m wide and 2.3 m tall along the whole street, every blind out ----
     probe(b, 'pavement corridor 2.0 x 2.3 m clear along the street (blinds out)', [-15, 0.001, ZL + 0.35], [11, 2.3, ZL + 2.35])
     finishProbes(b)

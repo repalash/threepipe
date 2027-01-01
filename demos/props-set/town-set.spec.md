@@ -760,37 +760,39 @@ and the one shared slot edit (inside its block).
 
 ## 9. As built (phase 2, 2027-01-01)
 
-Status: **built; gate 2 (run.mjs at every level and variant) recorded below. The GPU review and the photo comparisons are
-not done**: the GPU host renders in software (SwiftShader) since its reboot on Dec 26; the sheets made during the build
-(scratch `glbrender/out-town`) came out of SwiftShader and do not count as the GPU review. The render commands to run once
-the host has its GPU again are in the report (`render.sh` + `town-final.json`, copied to `tmp/props-set/town-render/`).
+Status: **built; gate 2 (run.mjs at every level and variant) on the phase 3 kernel recorded below; GPU review on the town
+lane (ANGLE Metal) and photo comparisons (9.5) done in phase 3.** The phase 2 sheets came out of SwiftShader and are
+superseded. Views: `render.sh` + `town-final.json` (in `tmp/props-set/town-render/`): the corner shop's 3/4 and back
+views turned to its shopfront corner (`side: -1`); the 1.8 m figure placed per model 0.5 m off its footprint where it
+stands in no camera's line of sight (views.py tests every view); tall models get a distance factor (`dist`) so the 3/4,
+front and back views hold the whole object; the lane waits for its own views.json and a newer shots.tgz before fetching.
 
-### 9.1 Triangles and results (run.mjs, LOD 0 / 1 / 2)
+### 9.1 Triangles and results (run.mjs on the phase 3 kernel, ec3c4ce9 + the shared run.mjs of 2027-01-01, LOD 0 / 1 / 2)
 
 | Asset (variant) | LOD 0 | LOD 1 | LOD 2 | run.mjs |
 | --- | --- | --- | --- | --- |
-| shop | 16286 | 5710 | 2758 | ALL PASS |
-| shop/bakery | 17326 | 6286 | 3070 | ALL PASS |
-| shop/pharmacy | 16514 | 5794 | 2794 | ALL PASS |
-| shop-corner | 25210 | 7668 | 3646 | ALL PASS |
-| shop-corner/bakery | 25802 | 7668 | 3646 | ALL PASS |
-| shop-corner/pharmacy | 25210 | 7668 | 3646 | ALL PASS |
-| shop-corner/right | 25204 | 7682 | 3660 | FAIL: 4 motion rows at LOD 0 (kernel bug, 9.4) |
-| pub | 28736 | 10350 | 4696 | ALL PASS |
-| pub/tavern | 12632 | 6000 | 2462 | ALL PASS |
-| saloon | 26180 | 11464 | 5204 | ALL PASS |
-| gas-station | 13792 | 5196 | 2196 | ALL PASS |
-| gas-station/rural | 6480 | 2452 | 1244 | ALL PASS |
-| church | 13014 | 6016 | 2282 | ALL PASS |
-| church/spire | 12786 | 5836 | 2102 | ALL PASS |
-| church/chapel | 9794 | 4140 | 1646 | ALL PASS |
-| mansion | 56046 | 16950 | 5970 | ALL PASS |
-| villa-modern | 6154 | 1982 | 964 | ALL PASS |
+| shop | 16288 | 5716 | 2764 | ALL PASS |
+| shop/bakery | 17328 | 6292 | 3076 | ALL PASS |
+| shop/pharmacy | 16516 | 5800 | 2800 | ALL PASS |
+| shop-corner | 25184 | 7628 | 3604 | ALL PASS |
+| shop-corner/bakery | 25776 | 7628 | 3604 | ALL PASS |
+| shop-corner/pharmacy | 25184 | 7628 | 3604 | ALL PASS |
+| shop-corner/right | 25190 | 7638 | 3618 | ALL PASS |
+| pub | 28680 | 10250 | 4606 | ALL PASS |
+| pub/tavern | 12584 | 5948 | 2432 | ALL PASS |
+| saloon | 26182 | 11464 | 5204 | ALL PASS |
+| gas-station | 13804 | 5196 | 2196 | ALL PASS |
+| gas-station/rural | 6486 | 2452 | 1244 | ALL PASS |
+| church | 12844 | 5848 | 2248 | ALL PASS |
+| church/spire | 12616 | 5668 | 2068 | ALL PASS |
+| church/chapel | 9760 | 4108 | 1612 | ALL PASS |
+| mansion | 56034 | 16990 | 5966 | ALL PASS |
+| villa-modern | 6152 | 1980 | 964 | ALL PASS |
 | bank | 13680 | 4204 | 2124 | ALL PASS |
 | office-tower | 91280 | 12868 | 3268 | ALL PASS |
 | office-tower-deco | 88700 | 16388 | 3940 | ALL PASS |
 | office-tower-brutalist | 133544 | 46504 | 4072 | ALL PASS |
-| town (street test, LOD 0 only) | 91106 | - | - | ALL PASS |
+| town (street test with the bank, LOD 0 only) | 104708 | - | - | ALL PASS |
 
 Budgets are set from these measurements (LOD 1 ≤ 0.5 and LOD 2 ≤ 0.2 of LOD 0 are the pass marks; every row meets them).
 The section 4 estimates were high for the terrace types (shop 16k against 45k: walls are prisms, not bricks) and low for
@@ -818,8 +820,9 @@ the towers (the glass tower 91k at LOD 0: its stick system has a pane, a spandre
 
 - Street test: the origin is the pharmacy's plot centre (its slab), so the building line is z = +5 (run.mjs centres on a
   part); the pavement is 5 m wide, not 3.5, so the 1.6 m deep bus shelter stands in the kerb zone clear of the 2 m
-  corridor; the street-name sign stands at x 12, not 11.5 (placements are whole metres). The bank is not in the street
-  (time). The roof-section equality is checked at x = -9 and -3 only: the pub is 12 m deep with its roof behind a
+  corridor; the street-name sign stands at x 12, not 11.5 (placements are whole metres). The bank stands detached at x 26 across the side
+  street; a whole-metre move puts its steps' front 0.625 m behind the building line (checked), and its entrance check is
+  the pavement in front of its steps (its door is behind the portico). The roof-section equality is checked at x = -9 and -3 only: the pub is 12 m deep with its roof behind a
   parapet, so its roof section cannot match the 10 m shop's at x = 3 (the party walls up to the eaves do match there).
 - Party pilasters are halves (100 mm) meeting a neighbour's on the plot line (the 0.4 rule), a full 200 at a terrace end;
   the check reads 100.
@@ -831,8 +834,10 @@ the towers (the glass tower 91k at LOD 0: its stick system has a pane, a spandre
   polished pilasters); the box gutter behind the parapet is not modelled (hidden).
 - Saloon: the sign board is on the false front over the upper windows (between the storeys it would be under the porch
   roof); the hitch rail stays at every level (it sets the footprint's front edge); at LOD 2 the false front is one layer
-  (see the kernel bug) and the kit window a stand-in (as the farm garage); the full doors fold back 165°, hung flush with
+  (the LOD rule; 9.4) and the kit window a stand-in (as the farm garage); the full doors fold back 165°, hung flush with
   the inside face.
+- Corner shop: its general joinery is dark green (`#24402f`, spec 1.1's `general`); phase 2 had a dark red that read as
+  the brick.
 - Gas station: columns in `paint-white` (the fuel pump's `steel-paint` colour is its own); flush canopy lights become
   2 mm panels at LOD 2; the canopy's tie rods, the roof unit's curb, the inside gutters and the column plates go at LOD 2.
 - Church: rubble walls in set 4's `rock` slot with ashlar dressings in `stone`; the plinth is a flush ashlar course (a
@@ -841,7 +846,12 @@ the towers (the glass tower 91k at LOD 0: its stick system has a pane, a spandre
 - Mansion: the doorcase's entablature 0.22 and pediment 0.32 m (to clear the first-floor string course); the upper
   3-over-6 sashes slide 0.3 / 0.5 m (their shorter sashes); quoins stop at the string courses; flush strips of the
   blocks' mean length at LOD 2; lead (`steel-dark`) hip rolls.
-- Bank: the raking cornices are plain bands (no profile); the origin is the podium's centre.
+- Bank: the raking cornices are plain bands (no profile); the origin is the podium's centre. The GPU review (phase 3)
+  found the teller counter outside the hall, behind the back wall and floating at the floor's height (a coordinate left
+  from before the podium was centred; no check covered it): it now stands 3.4 m in front of the back wall's inside face,
+  with a contact on the podium and a landmark.
+- Street test: one GLB has one colour per material slot, so the bakery's cream and the pharmacy's blue joinery (and the
+  pub's dark stone) take the street's shared slot colours; per-building slot colours need the catalog (a shared-tool need).
 - Towers: the inner columns and the ceilings go at LOD 2 (the brutalist pilotis stay); the deco tower's piers go at LOD 2
   (their 1.5 m rhythm is 1.6 px); the brutalist windows at LOD 2 are one glass band a floor (the 0.5 m fins are 0.7 px).
   The towers' perimeter columns are on about 7.5 m centres, 0.6 m in from the skin.
@@ -851,25 +861,59 @@ the towers (the glass tower 91k at LOD 0: its stick system has a pane, a spandre
 - Sash windows at LOD 2: one straight cut through the wall (no box frame at LOD 2), the ring one box less the pane.
 - Corner types at LOD 2: the angle piers stand on the step (slab uncut), the lantern base, the sign's stay and strut, the
   shopfront lead and the door bays' 50 mm bars go (the bars' area in the head); the tavern's render sills and its
-  clay rolls (the roof's colour, 0.1 m proud) go. The tavern's LOD 2 is 0.198 of LOD 0 (plain render at LOD 0).
+  clay rolls (the roof's colour, 0.1 m proud) go. The tavern's LOD 2 is 0.193 of LOD 0 (plain render at LOD 0).
 
-### 9.4 Kernel bugs found (repros copied to tmp/props-set/town-render/, not in git)
+### 9.4 Kernel bugs found in phase 2, fixed in phase 3 (repros in tmp/props-set/town-render/, not in git)
 
-- `repro-multicut/`: one boolean DIFFERENCE with several overlapping, turned cutters (the splay wall's mitres and roof
-  planes) leaves a mesh that measures closed and outward but is not sound: a later union changes its volume (2.37 to
-  1.35 m³) and the motion check then reports false clashes. Planned around: one cutter a boolean where cutters overlap;
-  every closed part's soundness is checked.
-- `repro-motion-union/` (and the known "unions that touch face to face" bug): the motion check's union of all other parts
-  gave false clashes at the gas station's kiosk doors (a joined storefront of touching shells) and the saloon's batwings
-  at LOD 2 (the false front's touching layers). Planned around: the storefront's members stay separate parts; the false
-  front is one layer at LOD 2. The underlying union bug is open.
+- `repro-multicut/`: one DIFFERENCE with several overlapping, turned cutters left an unsound mesh (closed and outward,
+  but a later union changed its volume, 2.37 to 1.35 m³). On the phase 3 kernel (modelling-editor ec3c4ce9, manifold-3d
+  4.0.0) it keeps its volume (2.36683 -> 2.36683). The phase 2 work-round, one cutter a boolean (`cut1` in corner.mjs
+  and church.mjs), is taken out: each wall is cut by all its cutters in one boolean (`cutWith`). The soundness check on
+  every closed part stays (a check, not a work-round).
+- `repro-motion-union/`: the motion check's union of all other parts gave false clashes (the gas station's kiosk doors,
+  the saloon's batwings at LOD 2, `shop-corner:right`'s side sashes at LOD 0: an INTERSECT with a 14-part union made a
+  105 cm³ tetrahedron in an empty window opening). Fixed by manifold-3d 4.0.0: `shop-corner:right` passes unchanged, and
+  the kiosk's storefront members are joined again (`storefront-frame`), as built. The saloon's one-layer false front at
+  LOD 2 stays: it is also the LOD rule (the siding flat, the drywall a fifteenth of a pixel) and half the LOD 2 ratio.
 
-- `shop-corner:right` (the mirrored corner): the motion check reports 105-584 cm³ for the side windows' lower sashes at
-  LOD 0, against the union of the other parts; ddmin finds 14 parts (the three street walls, arches and frames) whose
-  union makes a tetrahedron inside a window's clear opening, where no part is. The left-hand corner (same code) passes.
-  Not worked round: repro in `repro-motion-union/` (README, settest.mjs, the LOD 0 commands).
+### 9.5 Photo comparisons (phase 3, 2027-01-01)
 
-### 9.5 Planted faults (spec 7: each check must fail on a fault)
+Method (`tmp/props-set/town-render/photos/`, not in git: the photos, `cases/*.json` with the picked points, `solve.py`, the overlays and
+`*-cam.json`): the camera solved with OpenCV (SQPnP + Levenberg-Marquardt, focal length searched over a 22-64° lens;
+with a street photo's four facade corners the eye height 1.6 m picks the focal length), the model's LOD 0 triangles
+projected with it for the outline IoU (inside the photo unit's plot columns where neighbours stand beside it), and the
+spec's named lines (fascia, sills, heads, eaves) scored as the distance of the photo's line from the model's projected
+line, in % of the facade's height. A four-corner fit makes the facade's outline match by construction: the IoU scores
+the roofline and returns, the lines score the proportions. Held-back photos were scored once, after the fits, with no
+change made from them. The GPU overlays: `photo-*` views rendered with each solved camera on the town lane.
+
+| Asset | Photo (licence) | Fit rms | IoU | Feature lines (% of facade height) | Reading |
+| --- | --- | --- | --- | --- | --- |
+| shop | Struet, Brecon, the white unit (CC BY-SA 2.0) | 2.1 px | 0.914 | fascia top 0.7, cill 1.7, 1st sills 0.6, 1st heads 2.0, 2nd sills 2.6, 2nd heads 1.3 | storey and shopfront lines agree; the photo unit is one bay, the model two |
+| shop (held back) | 41 High St, Chatham (CC BY-SA 4.0) | 13.3 px | 0.941 | shopfront cornice 0.8, cill 1.0, 1st sills 2.9, 2nd sills 3.6 | agrees: a 2-bay, 3-storey stucco shop |
+| pub/tavern | The Bull, Shooters Hill (CC BY-SA 2.0), mirrored | 1.2 px | 0.664 | fascia top 6.5, 1st sills 1.9, 1st heads 4.9, side eaves 14.5, side sills 9.5 | front agrees; the Bull's fascia sits just under the sills (ours 1 m lower, the shop's storeys) and its corner is wider than our 1.5 m splay, so the side foreshortens differently |
+| pub/tavern (held back) | Duke of Wellington, Bromley (CC BY-SA 2.0), mirrored | 32.7 px | 0.573 | fascia top 9.9, sill band 14.3 | poor: its front is six bays on a longer plot, ours four on 8 m |
+| saloon | Kittitas, WA (CC BY 4.0) | 63.4 px | 0.838 | upper floor 6.3 | poor fit: the photo's front is about 1.25 x wider for its height than our 6 m front (a wider building, no porch) |
+| saloon (held back) | Chesaw, WA (CC BY 3.0) | 22.9 px | 0.869 | side eaves 11.5 | the front's proportion agrees (0.77 wide per height, ours 0.74); Chesaw is one storey, its eaves lower; false front over the eaves 0.49 of the eaves height (Kittitas 0.28, ours 0.44) |
+| mansion | Kenmore House (CC BY-SA 3.0), ground storey only | 1.7 px | 0.988 | ground heads 3.5, ground sills 8.1, jambs 0.9 / 0.3 | bay rhythm agrees (window height over pier 1.30 photo, 1.28 model); Kenmore's principal floor stands higher on a basement (sills 2.0 m over grade, ours 1.59) |
+| church | Twyford from the south (CC BY-SA 2.0) | - | - | tower height | calibrated (below) |
+| bank | Second Bank of the US (CC BY-SA 4.0) | - | - | column over entablature: photo 3.2, model 4.0 | as the spec expects: Greek Doric against Vignola's Roman 8 D : 2 D |
+
+Church: the nave's length (16.9 m) and the tower's width (5.3 m) give the same scale in the photo (20 px/m at the
+south face); the tower stands 238 px from the ground line to its merlons: **11.9 m**. The model's tower is changed from
+17.0 (chosen in phase 1) to **12.0 m** to the battlements' top; its stage string, belfry lights, west window and
+buttress set-offs scale with it. The nave eaves read 6.2 m (ours 6.0: kept). Twyford's nave roof is low-pitched (about
+25°); ours stays 50° (question 9, approved), so the tower now stands 1.6 m over our nave ridge where Twyford's stands
+about 4 m over its own: a choice for the person (a lower pitch, or keep).
+
+Not usable or not done: Harrogate (a close-up of a curved glass shopfront under a canopy: no known points); Kenmore HABS
+VA-305 (trees hide the house); Hexham forecourt (the fascia and the column stand at different depths and no plan size
+is known); Performance Court (the curtain wall reads as continuous dark glass: no floor bands to measure); 120 Wall
+Street and the CBR and Strom Thurmond buildings (oblique, several setbacks or panels, no plan sizes in the spec: not
+measured); Chatham 37 (a mid-terrace front, not a corner unit; the Struet end unit is cut off by the frame); the villa's
+photos (the spec asks only a look); Chesaw's side, Custer County, Bowling Green, Buc-ee's and the Doric schematic (not scored).
+
+### 9.6 Planted faults (spec 7: each check must fail on a fault)
 
 | Fault | Check that failed |
 | --- | --- |
@@ -879,9 +923,8 @@ the towers (the glass tower 91k at LOD 0: its stick system has a pane, a spandre
 
 The faults were hooks in the builders for one run each, then taken out.
 
-### 9.6 Not done
+### 9.7 Not done
 
-- The GPU review and the photo comparisons (solved cameras, IoU) for every asset: the host has no GPU session.
-- The bank in the street test; the corner shop's variants beyond colours (`bakery` tiles and 2-over-2 sashes are built).
+- Photo comparisons for the towers, the gas station, the corner shop and the villa (9.5: no usable photo or no plan sizes).
 - Interior plaster linings on the street walls of the corner types and the church; the church's aisles (a later param).
 - catalog.mjs rows and facets (the parent's step).

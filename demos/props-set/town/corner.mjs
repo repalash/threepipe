@@ -75,7 +75,7 @@ export function buildCorner(b, o = {}) {
             ...(parapet ? [R.cutter(`${n}-par`, [lo(x0, x1) - 0.002, yPar, zF - tS - 0.002], [hi(x0, x1) + 0.002, yRidge + 2, zF + 0.002])] : []),
             R.cutter(`${n}-rb`, [lo(x0, x1) - 0.002, yBC, zB - 0.002], [hi(x0, x1) + 0.002, eaves + 0.5, zB + RECESS])]
         const st = stackCut(`${n}-st`)
-        b.cut(n, [...rc, st]); cut1(n, roofCut(n))
+        b.cut(n, [...rc, st]); cutWith(n, roofCut(n))
         names.party = n
     }
     function stackCut(n) { const a = xp, c = xp + X(STACK.w / 2); return R.cutter(n, [lo(a, c) - 0.002, eaves, zMid - STACK.d / 2], [hi(a, c) + 0.002, yStackTop + 1, zMid + STACK.d / 2]) }
@@ -118,8 +118,8 @@ export function buildCorner(b, o = {}) {
     }
     const top = parapet ? yPar : yRidge + 1
     const wallRec = frontRec.map(r => [...r, RECESS])
-    brickWall(R, 'wall-f', {axis: 'x', a0: lo(xi, Pf[0] + X(E)), a1: hi(xi, Pf[0] + X(E)), uIn: zF - tS, uOut: zF, y0: y0W, y1: top, lod, recesses: wallRec, slot: wallSlot, grooved, faceOpts}); cut1('wall-f', fcuts)
-    brickWall(R, 'wall-s', {axis: 'z', a0: zB, a1: Ps[1] + E, uIn: xs - X(tS), uOut: xs, y0: y0W, y1: top, lod, recesses: wallRec, slot: wallSlot, grooved, faceOpts}); cut1('wall-s', scuts)
+    brickWall(R, 'wall-f', {axis: 'x', a0: lo(xi, Pf[0] + X(E)), a1: hi(xi, Pf[0] + X(E)), uIn: zF - tS, uOut: zF, y0: y0W, y1: top, lod, recesses: wallRec, slot: wallSlot, grooved, faceOpts}); cutWith('wall-f', fcuts)
+    brickWall(R, 'wall-s', {axis: 'z', a0: zB, a1: Ps[1] + E, uIn: xs - X(tS), uOut: xs, y0: y0W, y1: top, lod, recesses: wallRec, slot: wallSlot, grooved, faceOpts}); cutWith('wall-s', scuts)
     // the splay wall: built along local x at the origin (outside +z), with a blind window a storey, then turned into place
     const spNames = []
     for (const [st, win] of wins) { const w = sashWindow(R, `pw${st}-`, {axis: 'x', cx: 0, y0: win.sill, w: win.w, h: win.h, face: 0, dir: 1, lod, blind: true, ...(pub ? {arch: false, sillSlot: dress} : {})}); pcuts.push(...w.cuts); spNames.push(...w.names) }
@@ -127,17 +127,17 @@ export function buildCorner(b, o = {}) {
         const poly = [[-0.55, eaves + 0.12], [0.55, eaves + 0.12], [0.55, eaves + 0.72], [-0.55, eaves + 0.72]]
         FXw.thru('name-panel', 'plaster', poly, grooved && lod > 0 ? -MEAN : 0, 0.04); spNames.push('name-panel')
     }
-    brickWall(R, 'wall-p', {axis: 'x', a0: -SPLAY / 2 - E, a1: SPLAY / 2 + E, uIn: -tS, uOut: 0, y0: y0W, y1: top, lod, recesses: wallRec, slot: wallSlot, grooved, faceOpts}); cut1('wall-p', pcuts)
+    brickWall(R, 'wall-p', {axis: 'x', a0: -SPLAY / 2 - E, a1: SPLAY / 2 + E, uIn: -tS, uOut: 0, y0: y0W, y1: top, lod, recesses: wallRec, slot: wallSlot, grooved, faceOpts}); cutWith('wall-p', pcuts)
     turnParts(R, ['wall-p', ...spNames], fP, [M[0], 0, M[1]])
     // the mitres, then the roof, in two booleans: one DIFFERENCE with the mitre and roof cutters together leaves an
     // unsound mesh (kernel bug, scratch repro-multicut: closed and outward, but a union changes its volume)
     const rc = n => parapet ? [] : roofCut(n) // behind a parapet the walls stop flat at its top
-    cut1('wall-f', [...mit('wall-f', Pf, nF, nP, [xi, zF]), ...rc('wall-f')])
-    cut1('wall-s', [...mit('wall-s', Ps, nS, nP, [xs, zB]), ...rc('wall-s')])
-    cut1('wall-p', [...mit('wall-p', Pf, nP, nF, M, 'a'), ...mit('wall-p', Ps, nP, nS, M, 'b'), ...rc('wall-p')])
+    cutWith('wall-f', [...mit('wall-f', Pf, nF, nP, [xi, zF]), ...rc('wall-f')])
+    cutWith('wall-s', [...mit('wall-s', Ps, nS, nP, [xs, zB]), ...rc('wall-s')])
+    cutWith('wall-p', [...mit('wall-p', Pf, nP, nF, M, 'a'), ...mit('wall-p', Ps, nP, nS, M, 'b'), ...rc('wall-p')])
     // one cutter a boolean: a DIFFERENCE with several overlapping turned cutters can leave an unsound mesh (kernel bug,
     // scratch repro-multicut: closed and outward, but a later union changes its volume)
-    function cut1(n, cs) { for (const c of cs) b.cut(n, [c]) }
+    function cutWith(n, cs) { if (cs.length) b.cut(n, cs) } // (one boolean for all the cutters: the multi-cutter DIFFERENCE bug is fixed in manifold-3d 4.0.0)
     function mit(n, c, na, nb, keep, tag = '') {
         let m = unit(sub(na, nb)); if (dot(m, sub(keep, c)) > 0) m = mul(m, -1)
         const name = `${n}-mitre${tag}`, f = Math.atan2(-m[1], m[0]), ctr = add(c, mul(m, 0.5))
@@ -151,11 +151,11 @@ export function buildCorner(b, o = {}) {
     // sec(face, dir) -> [u, y]; ends: front from xFrom to the angle, side from the angle to zTo
     function run3(n, slot, sec, {xFrom = xp, zTo = zB, front = true, side = true} = {}) {
         const out = []
-        if (front) { const nm = `${n}-f`; R.b.prismX(nm, slot, sec(zF, 1), lo(xFrom, Pf[0] + X(E)), hi(xFrom, Pf[0] + X(E))); addBox(nm, 'x', sec(zF, 1), xFrom, Pf[0] + X(E)); cut1(nm, mit(nm, Pf, nF, nP, [xFrom, zF])); out.push(nm) }
-        if (side) { const nm = `${n}-s`; R.b.prismZ(nm, slot, sec(xs, s), lo(zTo, Ps[1] + E), hi(zTo, Ps[1] + E)); addBox(nm, 'z', sec(xs, s), zTo, Ps[1] + E); cut1(nm, mit(nm, Ps, nS, nP, [xs, zTo])); out.push(nm) }
+        if (front) { const nm = `${n}-f`; R.b.prismX(nm, slot, sec(zF, 1), lo(xFrom, Pf[0] + X(E)), hi(xFrom, Pf[0] + X(E))); addBox(nm, 'x', sec(zF, 1), xFrom, Pf[0] + X(E)); cutWith(nm, mit(nm, Pf, nF, nP, [xFrom, zF])); out.push(nm) }
+        if (side) { const nm = `${n}-s`; R.b.prismZ(nm, slot, sec(xs, s), lo(zTo, Ps[1] + E), hi(zTo, Ps[1] + E)); addBox(nm, 'z', sec(xs, s), zTo, Ps[1] + E); cutWith(nm, mit(nm, Ps, nS, nP, [xs, zTo])); out.push(nm) }
         const nm = `${n}-p`; R.b.prismX(nm, slot, sec(0, 1), -SPLAY / 2 - E, SPLAY / 2 + E); addBox(nm, 'x', sec(0, 1), -SPLAY / 2 - E, SPLAY / 2 + E)
         turnParts(R, [nm], fP, [M[0], 0, M[1]])
-        cut1(nm, [...mit(nm, Pf, nP, nF, M, 'a'), ...mit(nm, Ps, nP, nS, M, 'b')]); out.push(nm)
+        cutWith(nm, [...mit(nm, Pf, nP, nF, M, 'a'), ...mit(nm, Ps, nP, nS, M, 'b')]); out.push(nm)
         for (const x of out) R.b.smooth.set(x, 5)
         return out
     }
@@ -203,7 +203,7 @@ export function buildCorner(b, o = {}) {
     }
     const xbe = xs - X(tS) // the back wall butts on the side wall
     brickWall(R, 'back-wall', {axis: 'x', a0: lo(xi, xbe), a1: hi(xi, xbe), uIn: zB + tB, uOut: zB, y0: 0, y1: yRidge + 1, lod, cuts: bcuts, recesses: [[yBC, eaves, RECESS]], slot: wallSlot, grooved, faceOpts})
-    cut1('back-wall', roofCut('back-wall'))
+    cutWith('back-wall', roofCut('back-wall'))
     const FX = new WallFrame(R, 'x')
     FX.along('corbel-b', wallSlot, lod < 2 ? [[zB + RECESS, yBC], [zB - 0.04, yBC], [zB - 0.04, yBC + 0.075], [zB - 0.08, yBC + 0.075], [zB - 0.08, eaves], [zB + RECESS, eaves]] : [[zB + RECESS, yBC], [zB - 0.08, yBC], [zB - 0.08, eaves], [zB + RECESS, eaves]], lo(xp, xbe), hi(xp, xbe)) // (LOD 2: its outline box)
     R.prismX('gutter-b', 'steel-dark', gs(zB, -1), lo(xp, xs), hi(xp, xs))

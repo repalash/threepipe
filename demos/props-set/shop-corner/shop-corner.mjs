@@ -8,7 +8,7 @@ import {buildCorner} from '../town/corner.mjs'
 import {finishTerrace} from '../town/terrace-checks.mjs'
 
 export const meta = {id: 'shop-corner', label: 'Corner shop with two flats over', originPart: 'slab',
-    colors: {'door-paint': '#5a1f1c', brick: '#8a4632', stone: '#c9c0ae'},
+    colors: {'door-paint': '#24402f', brick: '#8a4632', stone: '#c9c0ae'}, // (general: dark green joinery, spec 1.1)
     variants: {
         general: {params: {}},
         bakery: {params: {stallriser: 'tile', bars: 2, slotColors: {'door-paint': '#e6dcc2', brick: '#7a3b2a'}}},

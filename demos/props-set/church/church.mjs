@@ -19,7 +19,8 @@ export const meta = {id: 'church', label: 'Village church', originPart: 'nave-fl
 
 const NAVE = [15.392, 5.486], CHAN = [8.992, 5.029], TOWER = 3.505 // inside sizes (RCHME)
 const TW = 0.75, TT = 0.9 // wall thicknesses (chosen)
-const NAVE_E = 6.0, CHAN_E = 5.0, PITCH = 50 * Math.PI / 180, TOP = 17.0 // (chosen; question 9)
+const NAVE_E = 6.0, CHAN_E = 5.0, PITCH = 50 * Math.PI / 180, TOP = 12.0 // (the pitch chosen, question 9; the tower's top calibrated on the Twyford photo, spec 9.5)
+const TK = TOP / 17.0 // the tower's stage heights, first laid out for a 17 m tower, scale with it
 const SPAN = 1.0 // the windows' span (chosen)
 
 /** a two-centred equilateral arch's outline: from the left springing up over the apex to the right, then down to y0 */
@@ -98,13 +99,13 @@ export function build(b) {
     FZ.along('chancel-e', 'rock', plinth(cx1, cx1 + TW, chTop + 2), -cz, cz)
     win('chancel-e', 'z', cx1 + TW, 1, 0, 2.0, 3.0, 1.4, 3)
     // gables and long walls cut to their roofs; one cutter a boolean (the kernel's multi-cutter bug)
-    const cut1 = (n, cs) => { for (const c of cs) b.cut(n, [c]) }
+    const cutWith = (n, cs) => { if (cs.length) b.cut(n, cs) } // (one boolean for all the cutters: the multi-cutter DIFFERENCE bug is fixed in manifold-3d 4.0.0)
     // the plinth course under a wall: the same plan, 0 to 0.4, its floor-level openings cut
-    const plinthOf = (n, axis, uIn, uOut, a0, a1) => { const F = axis === 'x' ? FX : FZ; F.along(`${n}-plinth`, 'stone', [[uIn, 0], [uOut, 0], [uOut, PL], [uIn, PL]], a0, a1); cut1(`${n}-plinth`, lowCuts[n] ?? []) }
+    const plinthOf = (n, axis, uIn, uOut, a0, a1) => { const F = axis === 'x' ? FX : FZ; F.along(`${n}-plinth`, 'stone', [[uIn, 0], [uOut, 0], [uOut, PL], [uIn, PL]], a0, a1); cutWith(`${n}-plinth`, lowCuts[n] ?? []) }
     // (the registry's boxes follow the cut: the walls end under their roofs' ridges)
     const capBox = (n, y) => { const [mn, mx] = R.boxes.get(n); R.boxes.set(n, [mn, [mx[0], Math.min(mx[1], y), mx[2]]]) }
-    for (const n of ['nave-n', 'nave-s', 'nave-w', 'nave-e']) { cut1(n, cuts[n] ?? []); cut1(n, aboveRoof(b, n, naveP)); capBox(n, yRN) }
-    for (const n of ['chancel-n', 'chancel-s', 'chancel-e']) { cut1(n, cuts[n] ?? []); cut1(n, aboveRoof(b, n, chanP)); capBox(n, yRC) }
+    for (const n of ['nave-n', 'nave-s', 'nave-w', 'nave-e']) { cutWith(n, cuts[n] ?? []); cutWith(n, aboveRoof(b, n, naveP)); capBox(n, yRN) }
+    for (const n of ['chancel-n', 'chancel-s', 'chancel-e']) { cutWith(n, cuts[n] ?? []); cutWith(n, aboveRoof(b, n, chanP)); capBox(n, yRC) }
     plinthOf('nave-n', 'x', -nz, -oz, -ox, ox); plinthOf('nave-s', 'x', nz, oz, -ox, ox); plinthOf('nave-w', 'z', -nx, -ox, -nz, nz); plinthOf('nave-e', 'z', nx, ox, -nz, nz)
     for (const s of [-1, 1]) plinthOf(`chancel-${s < 0 ? 'n' : 's'}`, 'x', s * cz, s * coz, cx0, cx1 + TW)
     plinthOf('chancel-e', 'z', cx1, cx1 + TW, -cz, cz)
@@ -139,7 +140,7 @@ export function build(b) {
     FX.along('porch-s', 'rock', plinth(pz1 - PT, pz1, PH), px0, px1)
     for (const [k, x0, x1] of [['w', px0, px0 + PT], ['e', px1 - PT, px1]]) { R.box(`porch-${k}`, 'rock', [x0, PL, oz], [x1, PH, pz1 - PT]); R.box(`porch-${k}-plinth`, 'stone', [x0, 0, oz], [x1, PL, pz1 - PT]) }
     win('porch-s', 'x', pz1, 1, pcx, 1.5, 2.0, -0.002, 1, PT, {glazed: false, open: true}) // the archway: two-centred, open, its label over
-    cut1('porch-s', cuts['porch-s'] ?? [])
+    cutWith('porch-s', cuts['porch-s'] ?? [])
     lowCuts['porch-s'] = [FX.thru('porch-arch-pl', null, pointed(pcx, 1.5, 2.0, -0.002, AR(8)), pz1 + 0.002, pz1 - PT - 0.002)]
     plinthOf('porch-s', 'x', pz1 - PT, pz1, px0, px1)
     R.box('porch-floor', 'stone', [px0 + PT, 0, oz], [px1 - PT, 0.15, pz1 - PT])
@@ -153,7 +154,7 @@ export function build(b) {
     if (lod < 2) { for (const [k, y] of [[0, 0.5], [1, 1.7]]) R.box(`door-strap-${k}`, 'steel-dark', [pcx - DS / 2 + 0.01, y, nz - 0.006], [pcx + 0.2, y + 0.05, nz]); for (const k of [0, 1]) b.attach(`door-strap-${k}`, 'south-door') }
     b.moves('south-door', [pcx - DS / 2, 0, nz], 'y', [30, 60, 90])
     // ---- the tower (or the chapel's bellcote) ----
-    if (tower !== 'none') buildTower(b, R, {tx0, tx1, tz, lod, tower, AR, win, cut1, cuts, plinth, plinthOf, lowCuts})
+    if (tower !== 'none') buildTower(b, R, {tx0, tx1, tz, lod, tower, AR, win, cutWith, cuts, plinth, plinthOf, lowCuts})
     else {
         // the chapel: a bellcote on the west gable's apex: two piers and a gable over an opening, a bell in it
         const yA = NAVE_E + oz * Math.tan(PITCH) + 0.05 / Math.cos(PITCH)
@@ -186,7 +187,7 @@ export function build(b) {
     b.landmark('chancel inside 8992 long', 'chancel-floor', 'size', 'x', CHAN[0], 2 * MM)
     b.landmark('chancel inside 5029 wide', 'chancel-floor', 'size', 'z', CHAN[1], 2 * MM)
     if (tower !== 'none') b.landmark('tower inside 3505 square', 'tower-floor', 'size', 'x', TOWER, 2 * MM)
-    if (tower === 'battlements') b.landmark('battlements\' top 17000', 'tower-par-merlons', 'max', 'y', TOP, 2 * MM)
+    if (tower === 'battlements') b.landmark(`battlements' top ${TOP * 1000}`, 'tower-par-merlons', 'max', 'y', TOP, 2 * MM)
     if (tower !== 'none') b.verify('tower: 2 stages; diagonal buttresses at the west angles (2)', [], () => ({got: `2 stages, ${b.objects.filter(n => /^tower-buttress-/.test(n)).length} buttresses`, want: '2, 2', ok: b.objects.filter(n => /^tower-buttress-/.test(n)).length === 2}))
     b.verify('arches two-centred, equilateral: apex = springing + 0.866 x span', [], () => {
         const bad = archChecks.filter(a => Math.abs(a.apex - (a.ys + 0.866025 * a.span)) > 2 * MM)
@@ -214,8 +215,8 @@ function battlements(R, p, runs, y0, breast, merlon, lod, pitch = 0.6) {
 
 /** the west tower: two stages (a string between), diagonal buttresses at the west angles, belfry lights with louvres,
  *  the west door, and the embattled parapet with gargoyles (LOD 0) or the broach spire */
-function buildTower(b, R, {tx0, tx1, tz, lod, tower, AR, win, cut1, cuts, plinth, plinthOf, lowCuts}) {
-    const TT = 0.9, ST1 = 8.5, yP = TOP - 1.2 // the stages' string; the parapet's foot
+function buildTower(b, R, {tx0, tx1, tz, lod, tower, AR, win, cutWith, cuts, plinth, plinthOf, lowCuts}) {
+    const TT = 0.9, ST1 = 8.5 * TK, yP = TOP - 1.2 // the stages' string; the parapet's foot
     const FX = new WallFrame(R, 'x'), FZ = new WallFrame(R, 'z')
     const ti0 = tx0 + TT, ti1 = tx1 - TT, tiz = tz - TT
     const top = tower === 'spire' ? yP + 0.3 : yP
@@ -225,12 +226,12 @@ function buildTower(b, R, {tx0, tx1, tz, lod, tower, AR, win, cut1, cuts, plinth
     FZ.along('tower-w', 'rock', plinth(ti0, tx0, top), -tiz, tiz); FZ.along('tower-e', 'rock', plinth(ti1, tx1, top), -tiz, tiz)
     // belfry lights on each face of the upper stage, the west window, the west door, the tower arch
     for (const [w, axis, face, dir, ca] of [['tower-n', 'x', -tz, -1, (tx0 + tx1) / 2], ['tower-s', 'x', tz, 1, (tx0 + tx1) / 2], ['tower-w', 'z', tx0, -1, 0]]) {
-        const p = win(w, axis, face, dir, ca, 1.1, 12.8, 11.6, 2, TT, {glazed: false}) // the belfry lights: open, louvred
-        if (lod < 2) { const F = axis === 'x' ? FX : FZ, U = d => face - dir * d, sl = []; for (let y = 11.75, i = 0; y < 12.9; y += 0.18, i++) sl.push(F.box(`${p}-louvre${i}`, 'wood-raw', ca - 0.5, ca - 0.045, y, y + 0.02, U(0.3), U(0.5)), F.box(`${p}-louvre${i}b`, 'wood-raw', ca + 0.045, ca + 0.5, y, y + 0.02, U(0.3), U(0.5))); R.join(`${p}-louvres`, sl); R.overlap(`${p}-louvres`, w, 'the louvres are let into the reveal') }
+        const p = win(w, axis, face, dir, ca, 1.1, 12.8 * TK, 11.6 * TK, 2, TT, {glazed: false}) // the belfry lights: open, louvred
+        if (lod < 2) { const F = axis === 'x' ? FX : FZ, U = d => face - dir * d, sl = []; for (let y = 11.6 * TK + 0.15, i = 0; y < 12.8 * TK + 0.1; y += 0.18, i++) sl.push(F.box(`${p}-louvre${i}`, 'wood-raw', ca - 0.5, ca - 0.045, y, y + 0.02, U(0.3), U(0.5)), F.box(`${p}-louvre${i}b`, 'wood-raw', ca + 0.045, ca + 0.5, y, y + 0.02, U(0.3), U(0.5))); R.join(`${p}-louvres`, sl); R.overlap(`${p}-louvres`, w, 'the louvres are let into the reveal') }
     }
-    win('tower-w', 'z', tx0, -1, 0, 1.0, 6.0, 4.6, 2, TT)
+    win('tower-w', 'z', tx0, -1, 0, 1.0, 6.0 * TK, 4.6 * TK, 2, TT)
     for (const t of ['', '-pl']) { (t ? (lowCuts['tower-w'] ??= []) : cuts['tower-w']).push(FZ.thru(`west-door-ro${t}`, null, pointed(0, 1.2, 2.2, 0.15, AR(8)), tx0 - 0.002, tx0 + TT + 0.002)); (t ? (lowCuts['tower-e'] ??= []) : (cuts['tower-e'] ??= [])).push(FZ.thru(`tower-arch-2${t}`, null, pointed(0, 2.4, 2.6, 0.15, AR(10)), tx1 + 0.002, tx1 - TT - 0.002)) }
-    for (const n of ['tower-n', 'tower-s', 'tower-w', 'tower-e']) cut1(n, cuts[n] ?? [])
+    for (const n of ['tower-n', 'tower-s', 'tower-w', 'tower-e']) cutWith(n, cuts[n] ?? [])
     for (const s of [-1, 1]) plinthOf(`tower-${s < 0 ? 'n' : 's'}`, 'x', s * tiz, s * tz, tx0, tx1)
     plinthOf('tower-w', 'z', ti0, tx0, -tiz, tiz); plinthOf('tower-e', 'z', ti1, tx1, -tiz, tiz)
     // the west door, hung at the wall's inside face: it swings into the tower (+x)
@@ -243,8 +244,8 @@ function buildTower(b, R, {tx0, tx1, tz, lod, tower, AR, win, cut1, cuts, plinth
     // diagonal buttresses at the west angles (45°, two set-offs), built along local +z and turned
     for (const [k, zs] of [['nw', -1], ['sw', 1]]) {
         const n = `tower-buttress-${k}`
-        b.prismX(n, 'stone', [[0, 0], [1.3, 0], [1.3, 3.0], [0.95, 3.4], [0.95, 6.0], [0.6, 6.4], [0.6, 8.2], [0, 8.6]].map(([z, y]) => [z, y]), -0.35, 0.35)
-        R.add(n, [-0.35, 0, 0], [0.35, 8.6, 1.3])
+        b.prismX(n, 'stone', [[0, 0], [1.3, 0], [1.3, 3.0], [0.95, 3.4], [0.95, 6.0], [0.6, 6.4], [0.6, 8.2], [0, 8.6]].map(([z, y]) => [z, y * TK]), -0.35, 0.35)
+        R.add(n, [-0.35, 0, 0], [0.35, 8.6 * TK, 1.3])
         // local +z outward along the diagonal: (-1, zs) / √2 in the world; the root 0.3 m inside the corner
         const out = [-Math.SQRT1_2, zs * Math.SQRT1_2], f = Math.atan2(out[0], out[1]), corner = [tx0, zs * tz]
         turnParts(R, [n], f, [corner[0] - out[0] * 0.3, 0, corner[1] - out[1] * 0.3])

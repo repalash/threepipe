@@ -1,0 +1,110 @@
+{
+  "name": "threepipe town buildings (set 10)",
+  "tag": "building",
+  "note": "Twelve town buildings at true size, built as they are built (walls with their openings, floors, roofs on the walls, joinery in its reveals): a Victorian terrace shop, a corner shop and a corner pub that join it on party walls, a false-front saloon, a petrol station, a village church, a Georgian town house, a modern villa, a Roman Doric bank and three office towers (glass curtain wall, Art Deco setbacks, Brutalist precast). Sized from Benjamin's American Builder's Companion and Practice of Architecture, the RCHME survey of Twyford church, Vignola's Doric order, the AAFES fuel-canopy drawing, BCO office guidance, the shopfront design guides of Bradford, Reading and Lewisham and maker sheets (sizes only, no brand). Each GLB is one LOD: one mesh per material slot, doors and lower sashes as moving parts at their pivots; y = 0 is the ground, front +z, the origin at the centre of the plot or footprint.",
+  "gallery": "town-set-sheet.png",
+  "assets": {
+    "shop": {
+      "name": "terraced_shop", "label": "Victorian terraced shop with two floors over (6 m plot)",
+      "doc": "A three-storey terraced shop on a 6.0 x 10.0 m plot: brick walls (party halves of 107.5 mm to the plot line, bed joints as 5 mm grooves), a 0.15 m step, storeys of 4.0 + 3.0 + 3.0 m to the eaves cornice at 10.15 m and a 35° slate roof with half chimney stacks on the party walls. The shopfront keeps the three bands of the design guides: a 600 mm stallriser with its cill, the glazing with a transom light and a recessed door in a splayed lobby, a 600 mm fascia between pilasters with consoles and a shopfront cornice; a side door to the flats, a blind box with a roller blind and a hanging sign. Two box sashes a floor in gauged flat arches, stone sills; floors, ceilings and a counter inside. The origin is the plot's centre; units tile every 6 m along x, party wall to party wall. The shop door turns 90°, the lower sashes slide up 0.7 m, the blind runs out (pose).",
+      "tags": ["category:building", "style:old-town", "setting:urban", "era:19th-century", "material:brick", "material:wood", "material:glass", "palette:warm", "kit:threepipe-town"],
+      "variants": {
+        "bakery": {"name": "terraced_shop_bakery", "label": "Victorian terraced shop, bakery (cream joinery, tiled stallriser, striped blind)", "doc": "The terraced shop with cream joinery, a tiled stallriser, 2-over-2 sashes and the blind out, striped.", "tags": ["category:building", "style:old-town", "setting:urban", "era:19th-century", "material:brick", "material:ceramic", "material:fabric", "palette:warm", "kit:threepipe-town"]},
+        "pharmacy": {"name": "terraced_shop_pharmacy", "label": "Victorian terraced shop, pharmacy (dark blue joinery, arched lights)", "doc": "The terraced shop with dark blue joinery, three tall lights with arched heads to the transom and a blank projecting box sign instead of a board.", "tags": ["category:building", "style:old-town", "setting:urban", "era:19th-century", "material:brick", "material:wood", "material:glass", "palette:dark", "kit:threepipe-town"]}
+      }
+    },
+    "shop-corner": {
+      "name": "corner_shop", "label": "Victorian corner shop with two floors over",
+      "doc": "The terraced shop turned for a corner plot (6.0 x 10.0 m, corner at -x): the street walls one and a half bricks, the corner cut by a 1.5 m splay through all three storeys with the shop door in it, behind a lobby; shopfronts on the front and the side street, the fascia, string course, cornice and gutter mitred round both angles, a slate roof hipped round the corner, a half stack on the party wall. Upper windows on the side follow the front's sill and head lines; a blind window on the splay. It joins a terraced shop on its party half. The origin is the plot's centre.",
+      "tags": ["category:building", "style:old-town", "setting:urban", "era:19th-century", "material:brick", "material:wood", "material:glass", "palette:warm", "kit:threepipe-town"],
+      "variants": {
+        "bakery": {"name": "corner_shop_bakery", "label": "Victorian corner shop, bakery (cream joinery, tiled stallrisers)", "doc": "The corner shop with cream joinery, tiled stallrisers and 2-over-2 sashes.", "tags": ["category:building", "style:old-town", "setting:urban", "era:19th-century", "material:brick", "material:ceramic", "palette:warm", "kit:threepipe-town"]},
+        "pharmacy": {"name": "corner_shop_pharmacy", "label": "Victorian corner shop, pharmacy (dark blue joinery)", "doc": "The corner shop with dark blue joinery.", "tags": ["category:building", "style:old-town", "setting:urban", "era:19th-century", "material:brick", "material:wood", "palette:dark", "kit:threepipe-town"]},
+        "right": {"name": "corner_shop_right", "label": "Victorian corner shop, corner at +x", "doc": "The corner shop built for a corner at +x (built as the real one, not mirrored), its party wall at -x.", "tags": ["category:building", "style:old-town", "setting:urban", "era:19th-century", "material:brick", "material:wood", "palette:warm", "kit:threepipe-town"]}
+      }
+    },
+    "pub": {
+      "name": "corner_pub", "label": "Victorian corner pub, three storeys",
+      "doc": "A corner pub on an 8.0 x 12.0 m plot (corner at +x), storeys as the shop so it joins a terrace: a dark pub front of polished stone pilasters round both streets and a 1.5 m splay, big windows with etched glass to 1.2 m and clear glass over, pairs of half-glazed doors at the corner and on the side street, two lanterns on brackets either side of the corner door, a hanging sign on a wrought bracket at first-floor level; stucco surrounds with hoods (pediments on the first floor), a parapet with a blank name panel over the corner and a hipped slate roof behind it. Inside: floors, ceilings, an L-shaped bar counter and a back bar. The origin is the plot's centre; the door pairs turn 90°.",
+      "tags": ["category:building", "style:old-town", "setting:urban", "era:19th-century", "material:brick", "material:stone", "material:glass", "palette:dark", "kit:threepipe-town"],
+      "variants": {
+        "tavern": {"name": "corner_tavern", "label": "Corner tavern, two storeys, render and clay tiles", "doc": "The corner pub as a two-storey tavern (4.0 + 3.0 m): rendered walls, an eaves cornice and a 45° clay-tile roof hipped round the corner, 6-over-6 sashes, the doors as one pair at the front.", "tags": ["category:building", "style:old-town", "setting:urban", "era:19th-century", "material:plaster", "material:ceramic", "palette:warm", "kit:threepipe-town"]}
+      }
+    },
+    "saloon": {
+      "name": "frontier_saloon", "label": "Western false-front saloon",
+      "doc": "A two-storey frontier saloon, 6.0 m wide and 12.4 m deep, on stone piers with its floor at 0.45 m: timber walls of the threepipe kit (siding, studs, drywall), a gable roof behind a false front to 8.3 m with a cornice on brackets to 8.6 m and a blank sign board; a porch on square posts whose roof is the upper balcony with a railing, a boardwalk and a hitch rail. Double doors folded back with batwing doors inside them, display windows, kit windows and doors above. Inside: a bar and a back bar. The origin is the floor's centre; the batwings swing ±60° (pose), the doors 165°.",
+      "tags": ["category:building", "style:desert-western", "setting:desert", "era:19th-century", "material:wood", "palette:warm"],
+      "variants": {}
+    },
+    "gas-station": {
+      "name": "gas_station", "label": "Petrol station with canopy, islands and kiosk",
+      "doc": "A forecourt after the AAFES fuel-canopy drawing: a 17.3 x 14.9 m canopy (12'-5\" + 32' + 12'-5\" by 12'-5\" + 24' + 12'-5\") on four columns in the island lines, 15'-6\" (4.72 m) clear under its 4 ft fascia, with a fascia and a blank accent band, steel girders and purlins, a ribbed soffit with flush lights; set 3's fuel dispensers on 2 x 2 raised islands; a block kiosk with an aluminium storefront and a door pair, a canopy over the doors, a parapet and a roof unit; a price pylon. The origin is the forecourt's centre; the kiosk doors turn outward.",
+      "tags": ["category:building", "setting:urban", "era:modern", "material:concrete", "material:metal", "material:glass", "palette:white"],
+      "variants": {
+        "rural": {"name": "gas_station_rural", "label": "Petrol station, rural (one island, small kiosk)", "doc": "The petrol station with one island under a small canopy and a smaller kiosk.", "tags": ["category:building", "setting:rural", "era:modern", "material:concrete", "material:metal", "palette:white"]}
+      }
+    },
+    "church": {
+      "name": "village_church", "label": "Village church with west tower",
+      "doc": "An aisleless village church after the RCHME survey of Twyford, Buckinghamshire: a nave 15.4 x 5.5 m and a chancel 9.0 x 5.0 m inside, rubble walls 0.75 m thick with ashlar dressings on a flush stone plinth, steep clay-tile roofs (50°) on trusses, pointed windows with mullions and Y-tracery and hood moulds, a gabled south porch and a west tower 3.5 m square inside with diagonal buttresses, a west door, belfry lights with louvres and an embattled parapet with gargoyles; its height calibrated on a photo of Twyford. The origin is the nave's floor centre; the doors turn 90°.",
+      "tags": ["category:building", "style:gothic", "setting:rural", "era:medieval", "material:stone", "material:ceramic", "palette:neutral"],
+      "variants": {
+        "spire": {"name": "village_church_spire", "label": "Village church with a broach spire", "doc": "The village church with an octagonal broach spire 12 m tall on the tower instead of the battlements.", "tags": ["category:building", "style:gothic", "setting:rural", "era:medieval", "material:stone", "material:ceramic", "palette:neutral"]},
+        "chapel": {"name": "village_chapel", "label": "Village chapel (no tower)", "doc": "The nave, chancel and porch with a gabled west end and no tower.", "tags": ["category:building", "style:gothic", "setting:rural", "era:medieval", "material:stone", "material:ceramic", "palette:neutral"]}
+      }
+    },
+    "mansion": {
+      "name": "georgian_town_house", "label": "Georgian town house, five bays",
+      "doc": "A three-storey brick town house of 54 x 35 ft (16.46 x 10.67 m) after Benjamin's plan (Plate LIII): a rusticated 0.9 m stone plinth, storeys of 3.96, 3.35 and 3.04 m, five bays of sashes with Benjamin's panes (6-over-6 below, 3-over-6 above) in gauged arches with keystones, stone quoins and string courses, a 0.375 m modillion cornice, a 30° hipped slate roof with two end stacks; a pedimented Doric doorcase with a fanlight over a six-panel door up five steps, a garden door at the back; floors, ceilings and linings inside. The origin is the footprint's centre; the doors turn 90°, the lower sashes slide up.",
+      "tags": ["category:building", "setting:urban", "era:19th-century", "material:brick", "material:stone", "palette:warm"],
+      "variants": {}
+    },
+    "villa-modern": {
+      "name": "modern_villa", "label": "Modern villa, two rendered boxes",
+      "doc": "A modern villa of two white rendered boxes: an 18.0 x 12.0 m ground floor and an upper box set across it that cantilevers 2.0 m over the entrance, thin slab edges and parapets, floor-to-ceiling glass walls whose panels slide (pose: open), a pivot entrance door, a roof terrace with a railing and a balcony from the threepipe kit. The origin is the ground slab's centre.",
+      "tags": ["category:building", "setting:urban", "era:modern", "material:plaster", "material:glass", "material:concrete", "palette:white"],
+      "variants": {}
+    },
+    "bank": {
+      "name": "doric_bank", "label": "Bank with a Roman Doric portico",
+      "doc": "A bank after Vignola's Doric order with a 0.9 m module: a stone podium with five steps, a tetrastyle portico of fluted columns 8 D tall (3¾ D, 5 D and 3¾ D between axes, the wide middle bay for the door) with a column under every triglyph it can, an entablature of architrave, frieze of triglyphs and metopes with guttae and mutules, and cornice, a pediment at 22½° over it and a slate roof; an ashlar hall 12 m wide and 20 m deep with tall windows, a bronze door pair under a grille in a stone architrave, a teller counter inside. The origin is the podium's centre; the doors turn 75° (pose).",
+      "tags": ["category:building", "setting:urban", "era:19th-century", "material:stone", "palette:neutral"],
+      "variants": {}
+    },
+    "office-tower": {
+      "name": "office_tower_glass", "label": "Glass office tower, 19 floors over a lobby",
+      "doc": "A 30 x 30 m office tower of 19 office floors over a 6 m lobby, on the BCO's 1.5 m planning grid and 3.9 m floor-to-floor (2.7 m clear): concrete slabs round a 12 m core, perimeter columns 0.6 m in from the skin, ceilings, a stick curtain wall (63.5 x 190.5 mm mullions, transoms, vision glass and dark spandrel panels, a parapet), a taller glazed lobby with a door pair and a glass canopy, and a plant screen of louvres on the roof. The origin is the ground slab's centre; the lobby doors turn outward.",
+      "tags": ["category:building", "setting:urban", "era:modern", "material:glass", "material:metal", "material:concrete", "palette:cool"],
+      "variants": {}
+    },
+    "office-tower-deco": {
+      "name": "office_tower_art_deco", "label": "Art Deco office tower with setbacks",
+      "doc": "An office tower in the 1930s setback manner: a street wall, stepped terraces, then the tower, to 99.6 m at its finial; unbroken stone piers at 1.5 m with dark recessed spandrels and chevron panels between them, copings at each setback, a crown that ends the piers, a portal at the base with a door pair; slabs, columns and a core inside. The origin is the ground slab's centre.",
+      "tags": ["category:building", "style:new-york", "setting:urban", "material:stone", "material:glass", "palette:neutral"],
+      "variants": {}
+    },
+    "office-tower-brutalist": {
+      "name": "office_tower_brutalist", "label": "Brutalist office tower, precast window units",
+      "doc": "A 30 x 30 m concrete office tower of 19 floors over an open ground floor: repeated precast window units 0.45 m deep with splayed fins, sill and head bands and steel-framed windows at the back of their reveals, a heavy crown, pilotis with the lobby glazed 3 m behind them, a plant room on the core. The origin is the ground slab's centre.",
+      "tags": ["category:building", "setting:urban", "era:modern", "material:concrete", "material:glass", "palette:neutral"],
+      "variants": {}
+    }
+  },
+  "scenes": {
+    "town": {"name": "town_street", "label": "Town street test (terrace, corner pub, bank and street furniture)", "doc": "The set's terrace on one street: a corner shop, a bakery and a pharmacy on 6 m plots and the corner pub on an 8 m plot, joined on their party walls (checked: both sides fill the same section up to the eaves and the roofs meet), the eaves, string courses and fascias in line; the bank detached across the side street, its steps 0.6 m behind the building line; set 3's bus shelter, bike rack, bollards, mailbox and street-name sign on the 5 m pavement clear of a 2 m walking corridor. Placed on the 1 m grid; the origin is the pharmacy's plot centre.", "tags": ["category:building", "style:old-town", "setting:urban", "era:19th-century", "material:brick", "palette:warm"], "uses": ["corner_shop", "terraced_shop_bakery", "terraced_shop_pharmacy", "corner_pub", "doric_bank"]}
+  },
+  "newFacets": {
+    "style": {
+      "victorian": "why: the shop, corner shop, pub and tavern are Victorian shopfront types (Bradford, Reading, Lewisham guides); old-town is used for now but says nothing of the period",
+      "georgian": "why: the town house is a Georgian (Federal) brick house after Benjamin; no value fits",
+      "classical-roman": "why: the bank is Vignola's Roman Doric; classical-greek would be wrong (the spec compares it with a Greek Doric bank and keeps the difference)",
+      "art-deco": "why: the setback tower; new-york is used for now (the type is the 1916 zoning setback of Manhattan) but Art Deco is the style",
+      "brutalist": "why: the precast concrete tower; no value fits",
+      "modernist": "why: the modern villa (white boxes, glass walls, a cantilever); no value fits"
+    },
+    "era": {
+      "1930s": "why: the Art Deco tower (1929-1931 type); none of ancient, medieval, 19th-century, 1950s, modern fits, so it has no era tag"
+    }
+  }
+}
