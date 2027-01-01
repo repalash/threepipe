@@ -25,7 +25,7 @@ const card = (title, html, extra) => {
 const toDrive = '<div class="stack"><a class="btn primary lg" href="/drive">' + icon('cloud') + 'Open your drive</a></div>'
 
 async function redeem() {
-    card('Accepting your invite…', 'One moment.')
+    card('Accepting your invite…', 'One moment.', UI.wait('', true))
     let r
     try { r = await UI.send('POST', '/api/v1/invites/redeem', {code}, signedOut) } catch (e) {
         if (e.message === 'signed out') return // the sign-in or "Choose your handle" card is on the page
