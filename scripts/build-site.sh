@@ -10,6 +10,12 @@ npm run docs-all
 rm -rf _site
 mkdir _site
 cp -r src docs dist examples README.md LICENSE NOTICE _site
+# The examples page and its scripts belong together. Browsers keep files of threepipe.org for hours, so the scripts' folder
+# is named after what is in it: a new page never runs with the scripts of the one before.
+index="_index-$(cd examples/_index && find . -type f | LC_ALL=C sort | xargs shasum -a 256 | shasum -a 256 | cut -c1-10)"
+mv _site/examples/_index "_site/examples/$index"
+sed "s#\./_index/#./$index/#g" examples/index.html > _site/examples/index.html
+if grep -q '/_index/' _site/examples/index.html; then echo 'examples/index.html still has a path to _index' >&2; exit 1; fi
 cp -r website/.vitepress/dist/* _site
 mkdir -p _site/plugins
 find plugins -maxdepth 2 -type d \( -name dist -o -name docs -o -name src \) -exec sh -c "mkdir -p _site/{} && cp -r {} _site/{}/.." \;
