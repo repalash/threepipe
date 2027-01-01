@@ -5,7 +5,7 @@ import type {Log} from '../track/profile.js'
 import {groveAsset} from './grove.js'
 import {leafLight} from './leafLight.js'
 import {logRadius} from '../render/logs.js'
-import {moss, mossy} from './props.js'
+import {homeTree, moss, mossy, oldTree} from './props.js'
 import {bonnets} from './models.js'
 import {M} from './stage.js'
 import {fitLog, fitStep} from './fit.js'
@@ -14,13 +14,15 @@ const SCALE = 25 // 4 cm per track metre
 type Site = [string, number, number, number?, number?] // model, x, z, lift, yaw
 const clearing: Site[] = [
     ['ExposedRoots', 3.8, -1.7], ['arrow-sign', 7, -1.8], ['Blackberry', 8, -5.2],
-    ['MossyBase', 17, -6.6], ['StreamStones', 20, 2.3], ['red-flag', 23, -1.7],
+    ['StreamStones', 20, 2.3], ['red-flag', 23, -1.7],
 ]
 const home: Site[] = [
-    ['ExposedRoots', 78, -2], ['MossyBase', 93, -8], ['Blackberry', 98, -4],
+    ['ExposedRoots', 78, -2], ['Blackberry', 98, -4],
     ['StreamStones', 211, 1], ['StreamStones', 219, -1.6], ['StreamStones', 345, 1],
-    ['ExposedRoots', 475, -2.2], ['MossyBase', 486, -7.4],
+    ['ExposedRoots', 475, -2.2],
 ]
+/** Old trees close to the track: x, z, radius. */
+const trees = [[17, -8.4, 2.1], [93, -10, 2.7], [486, -9.6, 2.3]]
 const trials: Site[] = [['LadyFern', -3, -4.9], ['WoodSorrel', 3.3, 1.8], ['BonnetCluster', 5.2, -1.8]]
 const signs: Partial<Record<string, string>> = {sign: 'arrow-sign', flag: 'red-flag', checkers: 'checkered-flag'}
 
@@ -116,6 +118,11 @@ export async function plantForest(viewer: ThreeViewer, ground: GroundBand, mode:
         const o = await make(site)
         if (o) add(site[1], 10, o)
     })
+    for (const [x, z, r] of mode === 'home' ? trees : trees.slice(0, 1)) jobs.push((async() => {
+        const y = ground.groundAt(x, z), o = await oldTree(viewer, r, Math.round(x), (a, b) => ground.groundAt(x + a, z + b) - y)
+        o.position.set(x, y, z)
+        add(x, 24, o)
+    })())
     for (const log of profile.logs ?? []) jobs.push((async() => {
         const o = await make([log.spec.ramp ? 'log-ramp' : 'log-bridge', 0, 0], log)
         if (!o) return
@@ -136,11 +143,15 @@ export async function plantForest(viewer: ThreeViewer, ground: GroundBand, mode:
             replaced.add(what)
         }))
         if (what === 'home') jobs.push((async() => {
-            // The bark has a flat section 135.2 mm in front of the trunk centre for both frames.
-            const parts = await Promise.all([make(['MossyBase', x, z - 3.38]), make(['red-door', x - 0.5, z]), make(['lit-window', x + 1.65, z, 1.56])])
+            const y = ground.groundAt(x, z), k = 1.25
+            const parts = await Promise.all([make(['red-door', x - 0.5, z + 0.12]), make(['lit-window', x + 1.65, z + 0.02, 1.56]),
+                homeTree(viewer, (a, b) => (ground.groundAt(x + a * k, z + b * k) - y) / k)])
             if (parts.some(o => !o)) return
-            const house = new Object3D()
-            for (const o of parts) if (o) house.add(o)
+            const house = new Object3D(), tree = new Object3D()
+            tree.add(parts[2]!)
+            tree.position.set(x, y, z)
+            tree.scale.setScalar(k)
+            house.add(parts[0]!, parts[1]!, tree)
             const glow = new PointLight2('#ff973c', 15, 7, 1.6)
             glow.userData.always = true
             glow.castShadow = false

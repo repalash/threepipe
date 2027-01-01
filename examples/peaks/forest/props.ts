@@ -161,12 +161,12 @@ export async function oldTree(viewer: ThreeViewer, r: number, seed: number, grou
         const t = i / rows, y = -1.5 + H * t * t
         for (let j = 0; j <= sides; j++) {
             const a = (j % sides) / sides * Math.PI * 2 - Math.PI, up = Math.max(0, y)
-            let f = 0
+            let f = 0, base = 0.16
             for (const l of lobes) { const d = Math.atan2(Math.sin(a - l.a), Math.cos(a - l.a)) / l.w; f += l.k * Math.exp(-d * d * (1 + up * 0.12)) }
             // a clear face for the door
-            if (flat) { const d = Math.atan2(Math.sin(a - flat.a), Math.cos(a - flat.a)) / flat.w; f *= 1 - 0.95 * Math.exp(-(d ** 4)) }
+            if (flat) { const d = Math.atan2(Math.sin(a - flat.a), Math.cos(a - flat.a)) / flat.w; const k = Math.exp(-(d ** 4)); f *= 1 - 0.99 * k; base *= 1 - k }
             const flare = Math.exp(-up / (r * 0.55)), furrow = n.ridged(Math.cos(a) * r * 1.1 + seed, Math.sin(a) * r * 1.1 + y * 0.09, 3)
-            const rr = r * (1 - 0.3 * t) * (1 + flare * (0.16 + 0.85 * f) + 0.05 * n.fbm(Math.cos(a) * 2 + seed, Math.sin(a) * 2 + y * 0.16, 3)) + 0.11 * furrow * (1 + flare)
+            const rr = r * (1 - 0.3 * t) * (1 + flare * (base + 0.85 * f) + 0.05 * n.fbm(Math.cos(a) * 2 + seed, Math.sin(a) * 2 + y * 0.16, 3)) + 0.11 * furrow * (1 + flare)
             pos.push(Math.cos(a) * rr, y, Math.sin(a) * rr)
             uv.push(j / sides * Math.round(r * 2 * Math.PI / 2.6), y / 2.6)
             if (i < rows && j < sides) { const q = i * (sides + 1) + j; index.push(q, q + sides + 1, q + 1, q + 1, q + sides + 1, q + sides + 2) }
@@ -196,12 +196,17 @@ export async function oldTree(viewer: ThreeViewer, r: number, seed: number, grou
     return o
 }
 
+/** The old tree of the finish: its clear face, for the door, is at the origin. */
+export async function homeTree(viewer: ThreeViewer, groundAt: (x: number, z: number) => number) {
+    const R = 4.4, tree = await oldTree(viewer, R, 5, (x, z) => groundAt(x, z - R - 0.15), {a: Math.PI / 2, w: 0.62})
+    tree.position.set(0, 0, -R - 0.15)
+    return tree
+}
+
 /** The finish: the door in the old tree, its step, lantern-lit window and lights. */
 async function home(viewer: ThreeViewer, groundAt: (x: number, z: number) => number) {
-    const R = 4.4, o = new Object3D()
-    const tree = await oldTree(viewer, R, 5, (x, z) => groundAt(x, z - R - 0.15), {a: Math.PI / 2, w: 0.62})
-    tree.position.set(0, 0, -R - 0.15)
-    o.add(tree)
+    const o = new Object3D()
+    o.add(await homeTree(viewer, groundAt))
     const b = new Batch()
     await door(viewer, b)
     await windowLit(viewer, b, [1.35, 0.95, -0.12], 1)

@@ -46,7 +46,7 @@ float mudAmount;
     {
         float big = 0.6 * mudNoise(vCar * 4.0) + 0.3 * mudNoise(vCar * 11.0) + 0.1 * mudNoise(vCar * 31.0);
         float spray = exp(-3.0 * abs(abs(vCar.x + 0.1) - ${HALF.toFixed(3)}));
-        mudAmount = smoothstep(0.42, 0.62, big + 0.02 + 0.34 * mudLevel - 0.95 * (vCar.y + 0.2 - 0.24 * spray));
+        mudAmount = smoothstep(0.42, 0.62, big + 0.03 + 0.2 * mudLevel - 1.05 * (vCar.y + 0.2 - 0.24 * spray));
         // fine specks and a film of dust higher up
         float specks = smoothstep(0.86 - 0.12 * mudLevel, 0.92 - 0.12 * mudLevel, mudNoise(vCar * 46.0)) * smoothstep(0.75, 0.1, vCar.y);
         mudAmount = max(mudAmount * 0.92, specks * 0.8);
@@ -91,6 +91,36 @@ function roundel() {
     return t
 }
 
+/** What lies loose in the bed: it hops and rocks with the truck (each thing's own height and fall, in the truck's frame). */
+class Cargo {
+    private _items: {o: Object3D, x: number, y: number, r: number, h: number, v: number, tilt: number, w: number}[]
+    private _last = {t: NaN, vx: 0, vy: 0}
+    /** scale: metres per unit of the things' parent. */
+    constructor(things: Object3D[], readonly scale = 1) {
+        this._items = things.map(o => ({o, x: o.position.x, y: o.position.y, r: o.rotation.z, h: 0, v: 0, tilt: 0, w: 0}))
+    }
+
+    update(sim: Sim, angle: number) {
+        const vel = sim.vehicle.chassis.getLinearVelocity(), last = this._last, dt = sim.time - last.t
+        if (dt > 0 && dt < 0.2) {
+            const c = Math.cos(angle), s = Math.sin(angle), ax = (vel.x - last.vx) / dt, ay = (vel.y - last.vy) / dt + 9.8
+            const down = Math.min(40, -ax * s + ay * c), along = ax * c + ay * s
+            for (const [i, n] of this._items.entries()) {
+                n.v -= down * dt
+                n.h += n.v * dt
+                if (n.h < 0) { n.h = 0; n.v = n.v < -0.7 ? -0.32 * n.v : 0 }
+                n.h = Math.min(n.h, 0.6)
+                n.w += (-60 * n.tilt - 5 * n.w - along * (i ? 1.1 : 0.9)) * dt
+                n.tilt += n.w * dt
+                n.o.position.x = n.x + 0.1 / this.scale * Math.max(-1, Math.min(1, n.tilt * 2))
+                n.o.position.y = n.y + n.h / this.scale
+                n.o.rotation.z = n.r + Math.max(-0.5, Math.min(0.5, n.tilt))
+            }
+        } else if (dt) for (const n of this._items) n.h = n.v = n.tilt = n.w = 0
+        this._last = {t: sim.time, vx: vel.x, vy: vel.y}
+    }
+}
+
 /** The two suspension bodies each drive a pair of wheel meshes. Keep the four pivots at the hubs. */
 export function buildPickup(viewer: ThreeViewer, design: CarDesign): JeepVisual {
     if (getUrlQueryParam('stock') === '1') return buildStockPickup(viewer, design)
@@ -106,7 +136,8 @@ export function buildPickup(viewer: ThreeViewer, design: CarDesign): JeepVisual 
     const wheelPoses: Pose[] = axles.map(() => ({x: 0, y: 0, angle: 0}))
     const pose: Pose = {x: 0, y: 0, angle: 0}
     let disposed = false
-    let fallback: JeepVisual | undefined
+    let fallback: JeepVisual | undefined, cargo: Cargo | undefined
+    const toCar = {value: new Matrix4()}, mud = {value: 0.15}
     const ready = loadTemplate(viewer, groveAsset(viewer, 'truck', 'Grove07')).then(async template => {
         if (disposed) return
         const expected = ['Body', 'Glass', 'Wheel_Rear_L', 'Wheel_Rear_R', 'Wheel_Front_L', 'Wheel_Front_R']
@@ -123,7 +154,9 @@ export function buildPickup(viewer: ThreeViewer, design: CarDesign): JeepVisual 
             o.receiveShadow = true
             o.material.fog = !!(viewer.scene as any).fog
             if (o.material.transparent) o.material.depthWrite = false
+            else if (o.name === 'Body') { o.material = o.material.clone(); muddy(o.material, toCar, mud) }
         })
+        cargo = new Cargo(['Cargo_1', 'Cargo_2'].map(n => model.getObjectByName(n)!).filter(Boolean), scale)
         for (const [i, end] of ['Rear', 'Front'].entries()) {
             for (const side of ['L', 'R']) {
                 const wheel = model.getObjectByName(`Wheel_${end}_${side}`)!
@@ -145,14 +178,16 @@ export function buildPickup(viewer: ThreeViewer, design: CarDesign): JeepVisual 
         sim.pose(sim.vehicle.chassis, pose)
         chassis.position.set(pose.x, pose.y, 0)
         chassis.rotation.z = pose.angle
+        cargo?.update(sim, pose.angle)
         axles.forEach((axle, i) => {
             const p = sim.pose(sim.vehicle.wheels[i], wheelPoses[i])
             axle.position.set(p.x, p.y, 0)
             axle.rotation.z = p.angle
         })
         root.updateMatrixWorld(true)
+        toCar.value.copy(chassis.matrixWorld).invert()
     }
-    return {root, update, materials: jeepMaterials(undefined, design.paint, design.rim), wheelPoses, ready,
+    return {root, update, dirty: (d: number) => { mud.value = Math.max(0, Math.min(1, mud.value + d)); fallback?.dirty?.(d) }, materials: jeepMaterials(undefined, design.paint, design.rim), wheelPoses, ready,
         dispose: () => { disposed = true; fallback?.dispose(); root.removeFromParent() }}
 }
 
@@ -173,15 +208,14 @@ function buildStockPickup(viewer: ThreeViewer, design: CarDesign): JeepVisual {
     })
     // two acorns loose in the bed: they hop when the truck does (their own height and fall, in its frame)
     const nut = acorn()
-    const cargo = [{x: -1.24, z: 0.16, k: 0.84, r: [0.35, 0.3, -0.5]}, {x: -0.7, z: -0.1, k: 0.78, r: [-0.3, 1.4, 0.35]}].map(({x, z, k, r}) => {
+    const cargo = new Cargo([{x: -1.24, z: 0.16, k: 0.84, r: [0.35, 0.3, -0.5]}, {x: -0.7, z: -0.1, k: 0.78, r: [-0.3, 1.4, 0.35]}].map(({x, z, k, r}) => {
         const o = nut.clone(true)
         o.scale.setScalar(k)
         o.position.set(x, 0.4, z)
         o.rotation.set(r[0], r[1], r[2])
         body.add(o)
-        return {o, x, r: r[2], h: 0, v: 0, tilt: 0, w: 0}
-    })
-    const last = {t: NaN, vx: 0, vy: 0}
+        return o
+    }))
     viewer.scene.addObject(root as any)
     let disposed = false
     const ready = loadTemplate(viewer, TRUCK).then((t?: IObject3D) => {
@@ -233,22 +267,7 @@ function buildStockPickup(viewer: ThreeViewer, design: CarDesign): JeepVisual {
         })
         root.updateMatrixWorld(true)
         toCar.value.copy(body.matrixWorld).invert()
-        const c = sim.vehicle.chassis, vel = c.getLinearVelocity(), dt = sim.time - last.t
-        if (dt > 0 && dt < 0.2) {
-            const ca = Math.cos(pose.angle), sa = Math.sin(pose.angle), ax = (vel.x - last.vx) / dt, ay = (vel.y - last.vy) / dt + 9.8
-            const down = Math.min(40, -ax * sa + ay * ca), along = ax * ca + ay * sa
-            for (const [i, n] of cargo.entries()) {
-                n.v -= down * dt
-                n.h += n.v * dt
-                if (n.h < 0) { n.h = 0; n.v = n.v < -0.7 ? -0.32 * n.v : 0 }
-                n.h = Math.min(n.h, 0.6)
-                n.w += (-60 * n.tilt - 5 * n.w - along * (i ? 1.1 : 0.9)) * dt
-                n.tilt += n.w * dt
-                n.o.position.set(n.x + 0.1 * Math.max(-1, Math.min(1, n.tilt * 2)), 0.4 + n.h, n.o.position.z)
-                n.o.rotation.z = n.r + Math.max(-0.5, Math.min(0.5, n.tilt))
-            }
-        } else for (const n of cargo) { n.h = n.v = n.tilt = n.w = 0 }
-        Object.assign(last, {t: sim.time, vx: vel.x, vy: vel.y})
+        cargo.update(sim, pose.angle)
     }
     return {root, update, dirty: (d: number) => { mud.value = Math.max(0, Math.min(1, mud.value + d)) }, materials: mats, wheelPoses, ready, dispose: () => { disposed = true; root.removeFromParent() }}
 }
