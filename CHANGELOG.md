@@ -8,6 +8,7 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- [Photo fit](https://threepipe.org/examples/#photo-fit/) isolates a product on a plain background, extracts edges, and fits the example camera without reference landmarks. Export the mask and measurements or open a local image.
 - [Reference fit](https://threepipe.org/examples/#reference-fit/) aligns a perspective camera to landmarks, then searches for lens and shutter positions that reduce the pixel difference. The example exports the fitted view and search history.
 - [Visual validation](https://threepipe.org/examples/#visual-validation/) compares fixed views of a scene. `captureVisualFrame`, `compareVisualFrames` and `compareVisualViews` report silhouette, colour, depth, normal and material ID differences with heatmaps and changed regions. [Guide](https://threepipe.org/guide/render-pipeline.html#visual-validation)
 - `LoadingScreenPlugin`: the new threepipe logo is the loader, in 3D or 2D, and fills with the progress. `new LoadingScreenPlugin({preset: 'Sticker', colors: ['#0b3dff']})` sets its look, one of 14 `logoPresets`, with the background and the text color of the loading screen. Without a `preset`, it is the one that fits the background color of the scene (`presetFromBackground`). `logoMode` picks 3D or 2D. Nothing changes with an own `logoImage`, apart from the progress bar. The logo is not loaded from threepipe.org any more
