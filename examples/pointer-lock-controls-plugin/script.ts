@@ -17,7 +17,7 @@ async function init() {
         renderScale: 'auto',
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
-        plugins: [PointerLockControlsPlugin, LoadingScreenPlugin],
+        plugins: [PointerLockControlsPlugin, new LoadingScreenPlugin({preset: 'White paper'})],
     })
 
     const ui = viewer.addPluginSync(new TweakpaneUiPlugin())

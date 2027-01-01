@@ -61,7 +61,7 @@ async function init() {
         renderScale: 'auto',
         rgbm: false,
         msaa: false,
-        plugins: [LoadingScreenPlugin, DepthBufferPlugin, Object3DGeneratorPlugin, BloomPlugin, PickingPlugin, TroikaTextPlugin, new Object3DWidgetsPlugin(false)],
+        plugins: [new LoadingScreenPlugin({preset: 'XYZ', colors: ['#ff7a00', '#ffd23c', '#d63a00']}), DepthBufferPlugin, Object3DGeneratorPlugin, BloomPlugin, PickingPlugin, TroikaTextPlugin, new Object3DWidgetsPlugin(false)],
     })
     viewer.scene.backgroundColor?.set(0x222222)
 

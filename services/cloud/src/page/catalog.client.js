@@ -586,7 +586,18 @@ function card(r, big) {
         + '<span class="t" title="' + esc(r.label) + '">' + esc(r.label) + '</span>'
         + '<span class="s"><span class="meta">' + esc(sub.filter(Boolean).join(' · ')) + '</span><span class="lic" title="' + esc(r.license || '') + '">' + licence(r.license) + '</span></span></a>'
 }
-const skeletons = n => '<div class="grid">' + '<div class="sample skeleton"><span class="img"></span><span class="t"></span><span class="s"></span></div>'.repeat(n) + '</div>'
+// a picture fades in when it is there; until then its card has the outline of the logo (catalog.css). An error ends it too
+for (const type of ['load', 'error']) document.addEventListener(type, e => { if (e.target.tagName === 'IMG') e.target.closest('.sample .img')?.classList.add('has') }, true)
+/** The most a list waits for its pictures, in ms: then it comes without the late ones */
+const PICTURES_WAIT = 1500
+/** Resolves when the pictures of a node that are on the first screen are there (or failed), or after PICTURES_WAIT */
+function picturesOf(node) {
+    const first = [...node.querySelectorAll('.sample .img img')].filter(i => i.getBoundingClientRect().top < innerHeight)
+    const there = first.map(i => { i.loading = 'eager'; return i.complete ? undefined : new Promise(f => { i.addEventListener('load', f, {once: true}); i.addEventListener('error', f, {once: true}) }) })
+    return Promise.race([Promise.all(there), new Promise(f => setTimeout(f, PICTURES_WAIT))])
+}
+/** Cards come one after another, the first ones: `--n` is the place of each (catalog.css) */
+const inOrder = cards => cards.forEach((c, i) => c.style.setProperty('--n', Math.min(i, 14)))
 
 /** The cards in view for a second, each once in the list it is in */
 let listId = ''
@@ -644,20 +655,21 @@ let homeToken = 0
 let rowObserver
 // each loaded shelf's ResizeObserver: draw() disconnects them with rowObserver, when it replaces the shelves
 const shelfObservers = []
-function drawHome() {
+async function drawHome() {
     const token = homeToken
+    let failed = false
     el('content').innerHTML = '<div class="home"><div class="intro"><h1>Free 3D models, materials and environments.</h1> Each with its licence. Open one to see it live, then load it in threepipe or three.js with one line.</div>'
-        + '<div class="featured" id="featured">' + '<div class="sample skeleton"><span class="img"></span></div>'.repeat(5) + '</div>'
+        + '<div id="homewait">' + UI.wait('Loading the catalog') + '</div><div class="held" id="homebody"><div class="featured" id="featured">' + '<div class="sample skeleton"><span class="img"></span></div>'.repeat(5) + '</div>'
         + ROWS.map((r, i) => '<section class="row"><div class="row-h"><h2>' + esc(r.title) + '</h2><p>' + esc(r.text) + '</p><button class="see" data-see="' + i + '">See all</button>'
             + '<span class="steps"><button disabled aria-label="Previous ' + esc(r.title) + '">‹</button><button disabled aria-label="Next ' + esc(r.title) + '">›</button></span></div>'
             + '<div class="strip" id="row' + i + '">' + '<div class="sample skeleton"><span class="img"></span><span class="t"></span><span class="s"></span></div>'.repeat(8) + '</div></section>').join('')
-        + '</div>'
+        + '</div></div>'
     // five of the best looking by votes, others each day (src/featured.ts)
-    api('featured').then(({items}) => {
+    const featured = api('featured').then(({items}) => {
         if (token !== homeToken || !el('featured')) return
         if (items.length) el('featured').innerHTML = items.map((r, i) => card(r, i === 0)).join('')
         else el('featured').remove()
-    }).catch(() => { if (token === homeToken) el('featured')?.remove() })
+    }).catch(() => { failed = true; if (token === homeToken) el('featured')?.remove() })
 
     // Keep the initial requests for the featured assets and the first visible shelves.
     const loadRow = async strip => {
@@ -692,7 +704,7 @@ function drawHome() {
             const resizes = new ResizeObserver(resize)
             resizes.observe(strip)
             shelfObservers.push(resizes)
-        } catch { row.remove() }
+        } catch { failed = true; row.remove() }
     }
     rowObserver = new IntersectionObserver((entries, observer) => {
         for (const entry of entries) {
@@ -701,7 +713,27 @@ function drawHome() {
             loadRow(entry.target)
         }
     }, {root: el('scroll'), rootMargin: '280px 0px'})
-    for (const strip of el('content').querySelectorAll('.strip')) rowObserver.observe(strip)
+    const [firstShelf, ...shelves] = el('content').querySelectorAll('.strip')
+    for (const strip of shelves) rowObserver.observe(strip)
+    // the page comes as one, when its first screen is there with its pictures: the featured assets and the first shelf.
+    // The other shelves load as they come near
+    await Promise.all([featured, loadRow(firstShelf)])
+    const gone = () => token !== homeToken || !el('homebody'), cards = () => [...el('homebody').querySelectorAll('.sample:not(.skeleton)')]
+    if (gone()) return
+    if (!cards().length) { // nothing on the first screen: the shelves that have something, or what is wrong
+        rowObserver.disconnect()
+        await Promise.all(shelves.map(loadRow))
+        if (gone()) return
+        if (!cards().length) {
+            el('homewait').innerHTML = failed ? '<div class="empty"><p class="err">Could not read the catalog.</p><button data-home>Try again</button></div>' : '<div class="empty"><b>Nothing here yet</b></div>'
+            el('homebody').remove()
+            return
+        }
+    }
+    await picturesOf(el('homebody'))
+    if (gone()) return
+    inOrder(cards())
+    el('homewait').remove(); el('homebody').classList.remove('held')
 }
 
 /* ---------- the results ---------- */
@@ -764,8 +796,8 @@ async function more() {
     const token = grid.token
     let landed = false
     grid.loading = true
-    // placeholders only while a page loads
-    if (el('more')) el('more').innerHTML = skeletons(grid.started ? (phone.matches ? 2 : 5) : (phone.matches ? 4 : 10))
+    // the first page: the logo in place of the list. The next ones: a small one at its end
+    if (el('more')) el('more').innerHTML = grid.started ? UI.wait('', true) : UI.wait('Loading ' + KINDS.find(([k]) => k === S.kind)[1].toLowerCase())
     try {
         // the first page also counts the matches
         const first = !grid.started
@@ -773,7 +805,12 @@ async function more() {
         if (token !== grid.token) return
         if (first) grid.total = total
         grid.started = true; grid.next = next; grid.shown += items.length
-        el('grid').insertAdjacentHTML('beforeend', items.map(x => card(x)).join(''))
+        // the first page waits for its pictures, laid out but not shown, so the cards come with them
+        const page = document.createElement('div')
+        page.className = first ? 'grid held' : 'grid'; page.innerHTML = items.map(x => card(x)).join('')
+        if (first) { el('grid').after(page); await picturesOf(page); page.remove(); if (token !== grid.token) return }
+        const cards = [...page.children]
+        inOrder(cards); el('grid').append(...cards)
         el('found').textContent = grid.total.toLocaleString() + (grid.total === 1 ? ' asset' : ' assets')
         // the Textures tab: more texture assets on a button, so the textures inside models and materials below stay in reach
         el('more').innerHTML = S.kind === 'texture' && next ? '<div class="empty"><button data-amore>Show more textures</button></div>' : ''
@@ -808,7 +845,7 @@ function partCard(p) {
 async function moreParts(token) {
     if (token !== grid.token) return
     if (!partsPage.started || partsPage.token !== token) partsPage = {next: null, started: false, token}
-    el('pmore').innerHTML = skeletons(phone.matches ? 2 : 5)
+    el('pmore').innerHTML = UI.wait('', true)
     try {
         const first = !partsPage.started
         // the page's filters, on each texture's model: its source, licence and tags
@@ -1116,14 +1153,17 @@ async function startStage() {
     const token = ++stageToken, a = stageFor
     const stage = el('stage'); if (!stage || !a) return
     const over = el('over'), progress = el('progress')
+    // the logo until the live view is there: in the middle, then in the corner of the asset's still. The 3D one once threepipe is loaded
+    const wait = stageWait(stage, a.V.threepipe ? 'Loading the 3D viewer' : 'Loading')
+    if (over) over.hidden = true
     try {
         if (a.V.threepipe) {
-            if (over) over.innerHTML = '<span class="note">Loading threepipe…</span>'
             if (!await makeViewer(a, token, stage)) return
-            if (over) over.innerHTML = '<span class="note">Loading ' + esc(size(a.size ?? a.r.size)) + '…</span>'
-        } else if (over) over.innerHTML = '<span class="note">Loading…</span>'
+            wait.live('Loading ' + size(a.size ?? a.r.size))
+        }
         await a.V.start(a, token, stage)
         if (token !== stageToken) return
+        wait.done()
         stage.querySelectorAll(':scope > img:not(.live), :scope > video.pv, :scope > .ftile:not(.keep)').forEach(x => x.remove())
         if (over) over.remove()
         if (progress) progress.remove()
@@ -1131,8 +1171,38 @@ async function startStage() {
     } catch (e) {
         if (token !== stageToken) return
         console.error(e)
+        wait.stop()
+        if (over) over.hidden = false
         if (over) over.innerHTML = '<span class="note err">Could not open it here (' + esc(String(e.message || e).slice(0, 120)) + ').</span>'
         closeViewerOnly()
+    }
+}
+/** The loading state of the stage. `live`: in 3D, with the progress of the download; `done`: it settles and fades out; `stop`: it goes at once */
+let stopWait = null
+function stageWait(stage, text) {
+    stopWait?.()
+    stage.insertAdjacentHTML('beforeend', '<div class="stage-wait">' + UI.wait(text) + '</div>')
+    const node = stage.lastElementChild, logo = document.createElement('span')
+    let stopLogo = null, ended = false
+    const stop = () => { stopLogo?.(); node.remove(); if (stopWait === stop) stopWait = null }
+    stopWait = stop
+    // the canvas goes over the svg, in its place (catalog.css)
+    logo.className = 'lg'; node.querySelector('img').replaceWith(logo); logo.innerHTML = '<img src="/loader.svg" alt="">'
+    // the still (or the turntable that plays) looks like the live view already: it stays in sight
+    const still = stage.querySelector(':scope > video.pv, :scope > img'), corner = () => node.classList.add('corner')
+    if (still?.tagName === 'VIDEO' || still?.complete && still.naturalWidth) corner()
+    else still?.addEventListener('load', corner, {once: true})
+    return {
+        live(label) {
+            node.querySelector('.wait > span:last-child').textContent = label
+            const bar = el('progress'), start = performance.now()
+            // the download is most of it; the rest is reading the file. It never stands still: before the first bytes, and
+            // for a file of unknown size, it moves slowly up to a third
+            const progress = () => ended ? 1 : Math.max((parseFloat(bar?.style.width) || 0) / 100 * .9, .33 * (1 - Math.exp((start - performance.now()) / 3000)))
+            if (!matchMedia('(prefers-reduced-motion: reduce)').matches) stopLogo = tp.showLogo3D(logo, progress, undefined, 100)
+        },
+        done() { ended = true; node.classList.add('done'); setTimeout(stop, 700) },
+        stop,
     }
 }
 /**
@@ -1285,7 +1355,8 @@ function parkViewer() {
     v.enabled = false
     v.canvas.remove()
     // still being made: reset once it is (it has its baseline then)
-    viewerReset = Promise.resolve(viewerReady).then(made => made === v && resetViewer(v, viewerBase))
+    // (not when the panel closed: it is disposed then)
+    viewerReset = Promise.resolve(viewerReady).then(made => made === v && viewer === v && resetViewer(v, viewerBase))
         .catch(e => { console.error(e); if (viewer === v) closeViewerOnly() })
 }
 /** The meshopt decoder, imported once (from the import map) and ready: GLTFMeshOptDecodePlugin uses window.MeshoptDecoder */
@@ -2013,6 +2084,7 @@ function closeViewerOnly() {
 /** Ends the open asset's view; the viewer stays for the next one (parkViewer) */
 function closeStage() {
     endPlay()
+    stopWait?.()
     stageToken++; stageFor = null; mat = null; modelHome = null; genStill(genState); genState = null; anim = null; pic?.observer.disconnect(); pic = null; closeSequence(seq); seq = null
     parkViewer()
     el('stage')?.querySelectorAll(':scope > .live').forEach(x => x.remove())
@@ -2122,7 +2194,7 @@ document.addEventListener('click', e => {
         }
         return
     }
-    const t = e.target.closest('[data-kind],[data-a],[data-close],[data-copy],[data-tag],[data-see],[data-clear],[data-retry],[data-live],[data-reset],[data-sign-in],[data-shape],[data-light],[data-unset],[data-untag],[data-preview],[data-animplay]')
+    const t = e.target.closest('[data-kind],[data-a],[data-close],[data-copy],[data-tag],[data-see],[data-clear],[data-retry],[data-home],[data-live],[data-reset],[data-sign-in],[data-shape],[data-light],[data-unset],[data-untag],[data-preview],[data-animplay]')
     if (!t) return
     if (t.hasAttribute('data-sign-in')) {
         e.preventDefault(); el('app').hidden = true; el('login').hidden = false
@@ -2143,6 +2215,7 @@ document.addEventListener('click', e => {
     else if (t.dataset.see !== undefined) go({kind: '', q: '', source: '', license: '', order: '', tag: [], likes: '', ...ROWS[+t.dataset.see].see}, true)
     else if (t.hasAttribute('data-clear')) go({kind: '', q: '', source: '', license: '', order: '', tag: [], likes: ''}, true)
     else if (t.hasAttribute('data-retry')) drawResults()
+    else if (t.hasAttribute('data-home')) draw()
     else if (t.hasAttribute('data-live')) startStage()
     else if (t.dataset.preview) showPreview(t.dataset.preview)
     else if (t.dataset.shape && mat) showShape(t.dataset.shape, stageToken).then(() => stageFor && drawStageBar(stageFor), err => toast(String(err.message || err), true))

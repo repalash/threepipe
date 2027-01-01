@@ -25,7 +25,7 @@ async function init() {
                 disposeSceneObjects: true,
             },
         },
-        plugins: [LoadingScreenPlugin, SSAAPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Paper', colors: ['#ee9a62', '#e3a9bd', '#6f9fd8']}), SSAAPlugin],
     })
 
     const ui = viewer.addPluginSync(new TweakpaneUiPlugin())

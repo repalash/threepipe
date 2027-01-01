@@ -20,6 +20,8 @@ import ACCOUNT_SCRIPT from './page/account.client.js'
 import INVITE from './page/invite.html'
 import INVITE_SCRIPT from './page/invite.client.js'
 import FAVICON from './page/favicon.svg' // the threepipe logo (website/public/logo.svg)
+import LOADER from './page/loader.svg'
+import LOGO_OUTLINE from './page/logo-outline.svg'
 
 /** The project the pages' own "Report a problem" goes to (made by staff; the button shows once it exists). */
 export const FEEDBACK_PROJECT = 'threepipe'
@@ -34,6 +36,8 @@ const HEADERS = {
 const html = {'content-type': 'text/html; charset=utf-8', ...HEADERS}
 const js = {'content-type': 'text/javascript; charset=utf-8', ...HEADERS}
 const css = {'content-type': 'text/css; charset=utf-8', ...HEADERS}
+// a picture with a <style> of its own (loader.svg): opened as a page it has to run it
+const svg = {'content-type': 'image/svg+xml', 'x-content-type-options': 'nosniff', 'content-security-policy': 'default-src \'none\'; style-src \'unsafe-inline\''}
 
 export const sha256 = async(text: string) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))
 const etags = new Map<string, Promise<string>>()
@@ -66,6 +70,8 @@ export function pageRoutes(app: Hono<CloudEnv>) {
     app.get('/ui.css', c => revalidated(c, UI_CSS, css))
     app.get('/ui.js', c => revalidated(c, UI_SCRIPT, js))
     app.get('/favicon.svg', c => c.body(FAVICON, 200, {'content-type': 'image/svg+xml', 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff'}))
+    app.get('/loader.svg', c => revalidated(c, LOADER, svg)) // the loading state (ui.client.js wait)
+    app.get('/logo-outline.svg', c => revalidated(c, LOGO_OUTLINE, svg)) // a picture that is not there yet
     app.get('/favicon.ico', c => c.redirect('/favicon.svg', 301)) // what a browser asks for on a page without an icon link (the API's JSON)
     app.get('/drive', c => c.body(DRIVE, 200, html))
     app.get('/drive/page.js', c => c.body(DRIVE_SCRIPT, 200, js))

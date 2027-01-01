@@ -1,9 +1,10 @@
 /* global monaco */
-import {loadTypesFromTarGz, urlToUri} from './loadTypes.mjs';
+import {loadImportedFiles, loadTypesFromTarGz, urlToUri} from './loadTypes.mjs';
 import {getFile, saveFile} from './fileStore.mjs';
 import {createMonacoEditor, getCompiledJs} from './monaco.mjs';
 import {setupTM} from './textmate.mjs';
 import {setupMonacopilot} from './copilot.mjs';
+import {showInFrame} from '../frame.mjs';
 
 export function setupCodeEditor (iframe) {
     createMonacoEditor().then((editor)=>{
@@ -115,7 +116,7 @@ export function setupCodeEditor (iframe) {
         }
     }
 
-    async function createFile (absUrl, example, getContent, format) {
+    async function createFile (absUrl, example, getContent, format, onContent) {
         const uris = urlToUri(absUrl)
         const tab = createCodefileTab(uris, false, format);
 
@@ -203,6 +204,7 @@ export function setupCodeEditor (iframe) {
         // saveFile(uris, model.getValue());
         // model.refreshSavedState()
         model._onSave(true) // no await
+        onContent && onContent(model.getValue())
 
         tab.classList.remove('codefile-disabled');
 
@@ -328,13 +330,7 @@ export function setupCodeEditor (iframe) {
 
                 // const iframe = document.querySelector('.codebox iframe');
                 if(iframe) {
-                    iframe.removeAttribute('src')
-                    // const doc = iframe.contentDocument || iframe.contentWindow.document;
-                    // doc.open();
-                    // doc.write(parsedHtml.documentElement.outerHTML);
-                    // doc.close();
-                    // console.log(parsedHtml.documentElement.outerHTML)
-                    iframe.srcdoc = parsedHtml.documentElement.outerHTML;
+                    showInFrame(iframe, {srcdoc: parsedHtml.documentElement.outerHTML})
                 } else {
                     console.warn('No iframe found to update with the new HTML content');
                 }
@@ -381,8 +377,15 @@ export function setupCodeEditor (iframe) {
             return content
         }
 
-        // console.log(hasContent, !!hasContent)
-        createFile(mainScriptUrl.href, exampleId2, getContent, false).then(tab=>{
+        // what the scripts import: a copy has a <base> to the folder of its example
+        const filesUrl = new URL(parsed.querySelector('base')?.getAttribute('href') ?? './' + example + '/', window.location.href)
+        const openFiles = new Set(state.files.map(f => f.key))
+        // what examples/tsconfig.json includes for all of them
+        const here = new URL('./', window.location.href)
+        window.monacoPromise.then(() => loadImportedFiles(['./global.d.ts', './modules.d.ts', './marigold-relight/webgpu-marigold.d.ts'].map(f => `import '${f}'`).join('\n'), here, here))
+        const loadImports = code => loadImportedFiles(code, filesUrl, new URL('./', htmlPath), openFiles)
+
+        createFile(mainScriptUrl.href, exampleId2, getContent, false, loadImports).then(tab=>{
             setTimeout(()=>{
                 if(tab?.isConnected) tab.click()
             }, 100)
@@ -391,13 +394,14 @@ export function setupCodeEditor (iframe) {
         for (const file of state.files) {
             const pathUrl = new URL(file.name, htmlPath.href);
             // // extraFileUrls.push(pathUrl)
-            createFile(pathUrl.href, exampleId2, getContent, false)
+            createFile(pathUrl.href, exampleId2, getContent, false, loadImports)
 
         }
         createFile(htmlPath.href, exampleId2, getContent, false)
 
         const editor = await window.monacoPromise
-        loadTypesFromTarGz('threepipe')
+        // first, its versions of the packages that others use too are the ones to have
+        await loadTypesFromTarGz('threepipe')
         loadTypesFromTarGz('uiconfig-tweakpane')
         for (let key of Object.keys(imports)) {
             if (key.startsWith('./')) {
@@ -409,6 +413,9 @@ export function setupCodeEditor (iframe) {
     }
 
     window.monacoPromise.then(editor=>editor.setFileUri = setFileUri)
+
+    /** What still runs for the last example (loading its files, a build) has no effect any more */
+    setEditorExample.cancel = () => { selection++ }
 
     return setEditorExample
 }
@@ -505,7 +512,7 @@ function simpleDrag (el, onDrag, onStop, direction) {
 }
 
 function setupPaneSep () {
-    const sidebar = document.querySelector('.sidebar');
+    const sidebar = document.querySelector('.example-list'); // what is left of the panes
     const leftPane = document.querySelector('.left-pane');
     const rightPane = document.querySelector('.right-pane');
     const paneSep = document.querySelector('.panes-separator');

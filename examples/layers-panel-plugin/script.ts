@@ -21,7 +21,7 @@ async function init() {
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         renderScale: 'auto',
         msaa: true,
-        plugins: [LoadingScreenPlugin, ProgressivePlugin, UndoManagerPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Paper', colors: ['#d9a02c', '#3f7d62', '#3b6f9e']}), ProgressivePlugin, UndoManagerPlugin],
     })
 
     const picking = viewer.addPluginSync(PickingPlugin)

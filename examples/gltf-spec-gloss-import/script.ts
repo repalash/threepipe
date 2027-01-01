@@ -16,7 +16,7 @@ const viewer = new ThreeViewer({
 
 async function init() {
 
-    viewer.addPluginSync(LoadingScreenPlugin)
+    viewer.addPluginSync(new LoadingScreenPlugin({preset: 'Enamel pin', colors: ['#b5a642', '#7d8a35', '#8a4a34']}))
     viewer.addPluginSync(AssetExporterPlugin)
     viewer.addPluginSync(GLTFDracoExportPlugin)
     viewer.addPluginSync(GLTFSpecGlossinessConverterPlugin)

@@ -15,7 +15,7 @@ import {createExampleCard, viewerActionButton} from '../examples-utils/example-c
 const viewer = new ThreeViewer({
     canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
     msaa: true,
-    plugins: [LoadingScreenPlugin, UndoManagerPlugin],
+    plugins: [new LoadingScreenPlugin({preset: 'Paper'}), UndoManagerPlugin],
 })
 
 type Kind = 'change' | 'undo' | 'redo'

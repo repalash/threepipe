@@ -1,5 +1,6 @@
 import {
     _testFinish, _testStart, DirectionalLight2, IObject3D, ThreeViewer, Vector3,
+    LoadingScreenPlugin,
 } from 'threepipe'
 import {AdvancedGroundPlugin} from '@threepipe/webgi-plugins'
 
@@ -9,6 +10,7 @@ const roughness = 0.18
 async function init() {
     const viewer = new ThreeViewer({
         canvas: document.querySelector('canvas')!,
+        plugins: [new LoadingScreenPlugin({preset: 'Black glass', colors: ['#d5dade', '#8d979f', '#c0322a']})],
         renderScale: 'auto',
         maxRenderScale: 2,
         rgbm: false,
@@ -19,7 +21,7 @@ async function init() {
     ground.shadowBaker!.maxFrameNumber = 32
     ground.groundReflection = true
     ground.physicalReflections = true
-    ground.material!.color.set(0x4e3424)
+    ground.material!.color!.set(0x4e3424)
     ground.material!.transparent = true
     ground.material!.opacity = 0.96
     ground.material!.metalness = 0.3

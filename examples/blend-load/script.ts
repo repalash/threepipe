@@ -37,7 +37,7 @@ const viewer = new ThreeViewer({
         // a dropped file replaces the scene and keeps Blender's units and placement, like the samples
         addOptions: {disposeSceneObjects: true, autoCenter: false, autoScale: false},
     },
-    plugins: [LoadingScreenPlugin, ProgressivePlugin, SSAAPlugin, SSAOPlugin],
+    plugins: [new LoadingScreenPlugin({preset: 'Blue', colors: ['#ea7600', '#f5a742', '#265787']}), ProgressivePlugin, SSAAPlugin, SSAOPlugin],
 })
 const blendLoader = viewer.addPluginSync(BlendLoadPlugin)
 const dropzone = viewer.getPlugin(DropzonePlugin)!

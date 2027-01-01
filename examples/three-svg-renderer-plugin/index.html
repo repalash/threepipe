@@ -20,6 +20,8 @@
 
     </script>
     <style id="example-style">
+        /* the page has the color of its loading screen until the scene is there */
+        html:has(body:not(._testFinish)) { background: #fff1dc; }
         html, body, #canvas-container, #mcanvas {
             position: absolute;
             width: 100%;

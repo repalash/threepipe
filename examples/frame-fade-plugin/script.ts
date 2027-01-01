@@ -14,7 +14,7 @@ async function init() {
     const viewer = new ThreeViewer({
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         renderScale: 'auto',
-        plugins: [LoadingScreenPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Car paint', colors: ['#ef1c24', '#ff5b60', '#b90f16']})],
     })
     viewer.addPluginSync(FrameFadePlugin)
 

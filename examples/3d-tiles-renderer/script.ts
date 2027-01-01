@@ -17,7 +17,7 @@ async function init() {
                 autoSetBackground: true,
             },
         },
-        plugins: [LoadingScreenPlugin, EnvironmentControlsPlugin, PickingPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'White paper'}), EnvironmentControlsPlugin, PickingPlugin],
     })
 
     viewer.scene.mainCamera.controlsMode = 'environment'

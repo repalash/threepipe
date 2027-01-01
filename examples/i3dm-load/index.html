@@ -19,6 +19,8 @@
 
     </script>
     <style id="example-style">
+        /* the page has the color of its loading screen until the scene is there */
+        html:has(body:not(._testFinish)) { background: #fff1dc; }
         html, body, #canvas-container, #mcanvas {
             width: 100%;
             height: 100%;
@@ -35,7 +37,7 @@
         import {arrange, frame, setupStage} from '../examples-utils/stage.js'
 
         const viewer = new ThreeViewer({canvas: document.getElementById('mcanvas'), msaa: true})
-        viewer.addPluginsSync([I3DMLoadPlugin, LoadingScreenPlugin])
+        viewer.addPluginsSync([I3DMLoadPlugin, new LoadingScreenPlugin({preset: 'Paper', colors: ['#2f6b3a', '#5e9a4a', '#8a6a44']})])
 
         async function init() {
 
