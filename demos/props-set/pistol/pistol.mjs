@@ -19,30 +19,42 @@
  * bore, +y up (the bore's normal: the grip's rake is built in). `muzzle`, `eject`, `rest` (lying on its right side).
  */
 import {MM} from '../lib.mjs'
-import {Mesh, put, loft, prism, intersects} from '../gameplay-kit/kit.mjs'
+import {Mesh, put, loft, prism, intersects, offset} from '../gameplay-kit/kit.mjs'
 
-export const meta = {id: 'pistol', label: 'Semi-automatic pistol (generic)', origin: 'grip', colors: {'plastic-hdpe': '#1c1d1f', 'steel-dark': '#1f2022'},
+export const meta = {id: 'pistol', label: 'Semi-automatic pistol (generic)', origin: 'grip', colors: {'plastic-hdpe': '#1c1d1f'},
     poses: [{label: 'cocked', params: {hammer: 75}}, {label: 'locked back', params: {hammer: 75, slide: 0.034}}]}
 
 const D2R = Math.PI / 180, RAKE = 18 * D2R, TR = Math.tan(RAKE)
 
 export function build(b) {
-    const lod = b.lod, steel = 'steel-dark', m = MM
+    const lod = b.lod, steel = 'steel-blued', m = MM
     const hammerA = b.params.hammer ?? 0, slideX = b.params.slide ?? 0
     // the grip's lines in the pistol's own coordinates (mm, bore at y = 0, z forward): front strap and backstrap
     const zFS = y => 3 - (-47 - Math.min(y, -47)) * TR, zBS = y => -68 + (y + 118) * TR
     const yG = -50, zG = (zFS(yG) + zBS(yG)) / 2 // the fist's centre: the origin
     const P = (x, y, z) => [x * m, (y - yG) * m, (z - zG) * m] // pistol mm -> model metres (origin at the grip)
     const P2 = ([z, y]) => [(z - zG) * m, (y - yG) * m] // a [z, y] profile point for prismX ([z, y] in metres)
-    // ---- the frame: the upper frame (22 mm wide) and the grip frame (28 mm), one part
-    const upper = [[98, -14], [98, -26], [55, -26], [51, -30], [49, -42], [44, -49], [36, -51], [8, -51], [3, -47], [zFS(-60), -60], [zBS(-60), -60], [zBS(-30), -30], [-60, -29], [-96, -29.5], [-103, -29.5], [-104.5, -28], [-99, -27.2], [-96, -27], [-96, -14]] // the beavertail under the cocked hammer
+    // ---- the frame, one part: the upper frame (22 mm wide: rails, dust cover, the beavertail's sweep), the trigger
+    // guard's loop (11 mm wide, a rounded front), the grip frame (a loft of rounded sections with a palm swell)
+    const arc = (cz, cy, r, a0, a1, n) => Array.from({length: n + 1}, (_, i) => { const a = (a0 + (a1 - a0) * i / n) * D2R; return [cz + r * Math.cos(a), cy + r * Math.sin(a)] })
+    const upper = [[98, -14], [98, -22.5], ...arc(96, -22.5, 2.5, 0, -90, 3).slice(1), [54, -25], [50, -26.5], [8, -26.5], [4, -30], [zFS(-44), -44], [zBS(-44), -44], [zBS(-32), -32],
+        [-66, -30.6], [-80, -29.9], [-92, -29.6], [-100, -29.4], ...arc(-101.5, -28.2, 1.6, -120, -270, 4), [-98.5, -27.2], [-96, -27], [-96, -14]]
     b.prismX('frame', steel, upper.map(P2), -11 * m, 11 * m)
-    const gripF = [[zFS(-40), -40], [zFS(-118), -118], [zBS(-118), -118], [zBS(-40), -40]]
-    b.prismX('grip-frame', null, gripF.map(P2), -14 * m, 14 * m)
-    b.run({op: 'boolean', object: 'frame', with: 'grip-frame', operation: 'UNION'})
-    // the trigger guard's loop, the trigger's and the hammer's slots, the magazine well
+    const gOut = [[56, -24], ...arc(41, -35, 15, 47, -90, lod ? 6 : 12).slice(1), [14, -50], ...arc(14, -42, 8, -90, -160, lod ? 2 : 4).slice(1), [2, -36], [2, -24]]
+    const gIn = offset(gOut, -3.5).map(([z, y]) => [z, y > -28 ? -21 : y])
+    b.prismX('guard', null, gOut.map(P2), -5.5 * m, 5.5 * m)
+    b.prismX('guard-hole', null, gIn.map(P2), -7 * m, 7 * m); b.cut('guard', ['guard-hole'])
+    // the grip: horizontal rounded sections (superellipse) between the straps; the backstrap swells 2.5 mm for the palm
+    const swell = y => 2.5 * Math.sin(Math.PI * Math.min(1, Math.max(0, (y + 118) / 78)))
+    const fz = y => zFS(y) + 0.8 * Math.sin(Math.PI * Math.min(1, Math.max(0, (y + 118) / 78))), bz = y => zBS(y) - swell(y)
+    const gsec = (y, hw, inset, p) => { const zc = (fz(y) + bz(y)) / 2, hz = (fz(y) - bz(y)) / 2 - inset, n = [28, 14, 8][lod]; return Array.from({length: n}, (_, j) => { const t = 2 * Math.PI * j / n, c = Math.cos(t), sn = Math.sin(t); return P(hw * Math.sign(c) * Math.abs(c) ** (2 / p), y, zc + hz * Math.sign(sn) * Math.abs(sn) ** (2 / p)) }) }
+    const gy = Array.from({length: [14, 7, 4][lod] + 1}, (_, i) => -118 + (78 - 0.01) * i / [14, 7, 4][lod])
+    put(b, 'grip-frame', null, loft(gy.map(y => gsec(y, 14 + 0.6 * (1 - (y + 118) / 78), 0, 3.4))))
+    b.run({op: 'duplicate', object: 'grip-frame', name: 'grip-solid'}) // (the panels are cut from a solid copy: the well is not theirs)
+    b.run({op: 'boolean', object: 'frame', with: ['grip-frame', 'guard'], operation: 'UNION'})
     const guard = [[45, -24], [46, -34], [44, -41], [39, -46.5], [33, -48], [12, -48], [8, -45.5], [6.2, -38], [6.2, -24]]
-    b.prismX('guard-cut', null, guard.map(P2), -13 * m, 13 * m)
+    b.prismX('guard-cut', null, gIn.map(P2), -13 * m, 13 * m)
+    void guard
     b.box('trigger-slot', null, P(-3.3, -26, 17), P(3.3, -17, 35))
     b.box('hammer-slot', null, P(-4.3, -30, -100), P(4.3, -13, -80))
     const cuts = ['guard-cut', 'trigger-slot', 'hammer-slot']
@@ -52,7 +64,7 @@ export function build(b) {
     b.cut('frame', cuts)
     // ---- the slide: 24 wide, its top edges bevelled 2 mm, on the frame's rails (y = -14); a channel for the barrel
     const sz0 = -95 + (slideX ? -slideX / m : 0), sz1 = 100 + (slideX ? -slideX / m : 0)
-    const slideSec = [[-12, -14], [12, -14], [12, 10], [10, 12], [-10, 12], [-12, 10]]
+    const slideSec = [[-11.2, -14], [11.2, -14], [12, -13.2], [12, 8], [8.5, 12], [-8.5, 12], [-12, 8], [-12, -13.2]] // its top edges bevelled 4 mm, its lower edges 0.8 mm
     b.prismZ('slide', steel, slideSec.map(([x, y]) => [x * m, (y - yG) * m]), (sz0 - zG) * m, (sz1 - zG) * m)
     const sc = []
     b.cyl('barrel-way', null, P(0, 0, -19 + sz0 + 95 - 0.5), 7.3 * m, 125 * m, {axis: 'z', segments: [24, 16, 12][lod]}); sc.push('barrel-way')
@@ -63,6 +75,8 @@ export function build(b) {
     if (lod === 0) for (let k = 0; k < 12; k++) for (const s of [-1, 1]) { const z = -90 + 2.5 * k + sz0 + 95, n = `serr-${k}-${s > 0 ? 'l' : 'r'}`; b.box(n, null, P(s > 0 ? 11.2 : -14, -12, z - 0.5), P(s > 0 ? 14 : -11.2, 8.5, z + 0.5)); sc.push(n) }
     // the sights' dovetails
     b.box('dt-front', null, P(-4, 10.5, 86 + sz0 + 95), P(4, 14, 92 + sz0 + 95)); b.box('dt-rear', null, P(-6, 10.5, -88 + sz0 + 95), P(6, 14, -82 + sz0 + 95)); sc.push('dt-front', 'dt-rear')
+    // the slide's nose: its top front edge chamfered (6 x 7 mm) as the class's slides are
+    b.prismX('nose', null, [[sz1 + 0.5, 12.5], [sz1 + 0.5, 5], [sz1 - 6, 12.5]].map(P2), -13 * m, 13 * m); sc.push('nose')
     b.cut('slide', sc)
     // the barrel: Ø 14 with the bore (Ø 9.0), 118 mm from the breech to the crown 1 mm inside the slide's face; its
     // chamber hood in the port
@@ -89,25 +103,34 @@ export function build(b) {
     b.cyl('rg-hole', null, P(0, -20, 60), 4 * m, 40 * m, {axis: 'z', segments: [16, 12, 8][lod]}); b.cut('frame', ['rg-hole'])
     b.cyl('recoil-guide', steel, P(0, -20, 60), 4 * m, 38 * m, {axis: 'z', segments: [16, 12, 8][lod]})
     b.touches('recoil-guide', 'frame', 'in the dust cover')
-    // the grip panels: on the grip frame's sides (3 mm), inset 3 mm from its straps; chequered (LOD 0); a screw each
-    const pan = [[zFS(-41) - 3, -41], [zFS(-114) - 3, -114], [zBS(-114) + 3, -114], [zBS(-41) + 3, -41]], PX = 16.6
+    // the grip panels: shells over the grip frame's sides, their outer faces bulging (a rounder section, 16.8 mm out),
+    // 2.5 mm short of the straps; chequered (LOD 0: pyramids on the face's own curve); a screw each
+    const PX = 16.6, PP = 2.5
+    const py = Array.from({length: [12, 6, 3][lod] + 1}, (_, i) => -114 + 71 * i / [12, 6, 3][lod])
+    put(b, 'panels', null, loft(py.map(y => gsec(y, PX, 2.5, PP))))
+    b.cut('panels', ['grip-solid'])
     for (const [n, s] of [['grip-panel-l', 1], ['grip-panel-r', -1]]) {
-        b.prismX(n, 'plastic-hdpe', pan.map(P2), (s > 0 ? 14 : -PX) * m, (s > 0 ? PX : -14) * m)
+        b.run({op: 'duplicate', object: 'panels', name: n})
+        b.box(`${n}-half`, null, P(s > 0 ? 0 : -30, -130, -140), P(s > 0 ? 30 : 0, -30, 40)); b.run({op: 'boolean', object: n, with: `${n}-half`, operation: 'INTERSECT'})
+        b.add(n, 'plastic-hdpe'); b.smooth.set(n, 40)
         b.touches(n, 'frame', 'screwed to the grip frame')
-        if (lod === 0) { // chequering: 2.5 mm pyramids 0.5 mm high over the panel's face, 4 mm in from its edges
+        if (lod === 0) { // chequering: 2.3 mm pyramids, 0.35 mm proud of the panel's curved face, 6 mm in from its edges
             const ch = new Mesh()
-            for (let y = -110; y <= -42; y += 2.5) for (let z = zBS(y) + 7; z <= zFS(y) - 7; z += 2.5) {
-                const x0 = s * (PX - 0.2), x1 = s * 17.0 // cut into the panel: its points at the 34 mm width
-                const c = [P(x0, y - 1.15, z - 1.15), P(x0, y - 1.15, z + 1.15), P(x0, y + 1.15, z + 1.15), P(x0, y + 1.15, z - 1.15)].map(q => ch.v(q)), a = ch.v(P(x1, y, z))
-                ch.f(c[3], c[2], c[1], c[0]).f(c[0], c[1], a).f(c[1], c[2], a).f(c[2], c[3], a).f(c[3], c[0], a)
-            }
+            const surf = (y, z) => { const zc = (fz(y) + bz(y)) / 2, hz = (fz(y) - bz(y)) / 2 - 2.5, u = Math.min(1, Math.abs(z - zc) / hz); return PX * (1 - u ** PP) ** (1 / PP) }
+            for (let y = -108; y <= -50; y += 2.5) { const zc = (fz(y) + bz(y)) / 2, hz = (fz(y) - bz(y)) / 2 - 2.5; for (let z = zc - hz + 7; z <= zc + hz - 7; z += 2.5) {
+                const xF = (() => { const zc2 = (fz(y) + bz(y)) / 2, hz2 = (fz(y) - bz(y)) / 2, u = Math.min(1, Math.abs(z - zc2) / hz2); return (14 + 0.6 * (1 - (y + 118) / 78)) * (1 - u ** 3.4) ** (1 / 3.4) })()
+                if (surf(y, z) - xF < 1.2 || [[-1.15, -1.15], [1.15, 1.15], [-1.15, 1.15], [1.15, -1.15]].some(([dy, dz]) => surf(y + dy, z + dz) - xF < 1.0)) continue // (only where the panel is thick enough)
+                const c = [[y - 1.15, z - 1.15], [y - 1.15, z + 1.15], [y + 1.15, z + 1.15], [y + 1.15, z - 1.15]].map(([yy, zz]) => ch.v(P(s * (surf(yy, zz) - 0.2), yy, zz))), a2 = ch.v(P(s * (surf(y, z) + 0.35), y, z))
+                ch.f(c[3], c[2], c[1], c[0]).f(c[0], c[1], a2).f(c[1], c[2], a2).f(c[2], c[3], a2).f(c[3], c[0], a2)
+            } }
             put(b, `${n}-chequer`, 'plastic-hdpe', ch, {smooth: 10})
-            b.allowOverlap(`${n}-chequer`, n, 'moulded in the panel\'s face (0.2 mm into it)')
-            const yS = -78, zS = (zFS(yS) + zBS(yS)) / 2
-            b.part(`${n}-screw`, steel, 'fastener/screw-head', {size: 'M3', lod: 1}, {position: P(s * 14.9, yS, zS), rotation: [0, 0, -s * Math.PI / 2]}) // (in a counterbore)
-            b.allowOverlap(`${n}-screw`, n, 'through the panel'); b.allowOverlap(`${n}-screw`, `${n}-chequer`, 'the screw\'s boss in the chequering')
+            b.allowOverlap(`${n}-chequer`, n, 'moulded in the panel\'s face (0.2 mm into it)'); b.touches(`${n}-chequer`, 'frame', 'on the panel, clear of the frame')
+            const yS = -78, zS = (fz(yS) + bz(yS)) / 2
+            b.part(`${n}-screw`, steel, 'fastener/screw-head', {size: 'M3', lod: 1}, {position: P(s * (PX - 1.4), yS, zS), rotation: [0, 0, -s * Math.PI / 2]})
+            b.allowOverlap(`${n}-screw`, n, 'in its counterbore through the panel'); b.allowOverlap(`${n}-screw`, `${n}-chequer`, 'the screw\'s boss in the chequering')
         }
     }
+    b.run({op: 'delete', object: 'panels'})
     // the trigger: a curved blade, 6 mm thick, on its pin; pulled, its foot comes back
     const trig = [[30, -18.5], [33.5, -21], [34, -27], [32, -34], [29, -40], [25, -44], [22.5, -43.5], [24.5, -39], [26.5, -33], [27.5, -27], [26, -21], [25.5, -18.5]]
     b.prismX('trigger', steel, trig.map(P2), -3 * m, 3 * m)
@@ -161,7 +184,7 @@ export function build(b) {
     b.socket('muzzle', null, P(0, 0, zb1 + 1), {y: [0, 1, 0], z: [0, 0, 1]})
     b.socket('eject', null, P(-12, 7, -2 + sz0 + 95), {y: [0, 1, 0], z: [0, 0, -1]})
     b.socket('rest', null, P(-PX, -50, 0), {y: [1, 0, 0], z: [0, 0, 1]})
-    b.budget([9000, 3000, 1100][lod])
+    b.budget([9000, 3000, 1300][lod])
     void prism; void intersects
     return b
 }

@@ -66,7 +66,7 @@ function measure(Rk, S) {
 }
 
 export function build(b) {
-    const lod = b.lod, steel = 'steel-polished', iron = 'steel-dark'
+    const lod = b.lod, steel = 'steel-polished', iron = 'iron'
     // the stack along y (from the grip up): fuchi, seppa, tsuba, seppa, habaki; the machi at the habaki's foot
     const yF1 = 0.045, SP = 1.5 * MM, yT0 = yF1 + SP, yT1 = yT0 + 5 * MM, ym = yT1 + SP
     const yF0 = yF1 - 0.012, yK1 = yF1 - 0.250 + 0.012, yK0 = yF1 - 0.250, yN0 = ym - 0.182
@@ -164,6 +164,29 @@ export function build(b) {
         for (const i of ['ito-a', 'ito-b']) b.allowOverlap(i, 'mekugi', 'boxes only: the cords pass over the peg\'s ends')
         void a
     }
+    // the ray skin's nodules (LOD 0): small domes (Ø 1.4, 0.25 mm proud) 3.2 mm apart (staggered) where the windows leave it bare
+    if (lod === 0) {
+        const m = new Mesh(), rho = ((coreAx(0)[0] + coreAx(0)[1]) / 2 + SKIN)
+        const onRibbon = (t, y, sgn) => { // the distance from (t, y) to a cord's centre line, unrolled (arc, y), over its wraps
+            const dir = [sgn * 2 * Math.PI * rho, -P], L = Math.hypot(...dir)
+            let best = Infinity
+            for (let k = -2; k <= 11; k++) { const s0 = k, a0 = rho * (Math.PI / 2 + sgn * 2 * Math.PI * s0), y0 = yI1 - P * s0
+                for (const wrap of [-1, 0, 1]) { const dx = rho * t + wrap * 2 * Math.PI * rho - a0, dy = y - y0; best = Math.min(best, Math.abs(dx * dir[1] - dy * dir[0]) / L) } }
+            return best
+        }
+        let n = 0
+        for (let y = yI0 + 3 * MM; y <= yI1 - 3 * MM; y += 3.2 * MM) for (let t = (Math.round(y / (3.2 * MM)) % 2) * 1.6 * MM / rho; t < 2 * Math.PI; t += 3.2 * MM / rho) {
+            if (Math.min(onRibbon(t, y, 1), onRibbon(t, y, -1)) < ITO / 2 + 0.8 * MM) continue
+            const base = [0, 1, 2].map(k => { const a = 2 * Math.PI * k / 3; return m.v(surf(t + 0.7 * MM * Math.cos(a) / rho, y + 0.7 * MM * Math.sin(a), -0.15 * MM)) }), top = m.v(surf(t, y, 0.25 * MM))
+            m.f(base[2], base[1], base[0]).f(base[0], base[1], top).f(base[1], base[2], top).f(base[2], base[0], top); n++
+        }
+        if (n) {
+            put(b, 'same-nodules', 'ivory', m, {smooth: 60})
+            b.allowOverlap('same-nodules', 'same', 'the skin\'s own nodules (their feet 0.15 mm into it)')
+            for (const i of ['ito-a', 'ito-b']) b.touches('same-nodules', i, 'in the windows, under the cords\' lift')
+            for (const i of ['tsuka-core', 'nakago', 'mekugi', 'menuki-0', 'menuki-1', 'kashira', 'fuchi']) b.allowOverlap('same-nodules', i, 'boxes only')
+        }
+    }
     // the menuki (LOD 0): a small brass ornament in a window each side (chosen 18 x 7 mm, 2.2 mm proud)
     if (lod === 0) for (const [k, s, t] of [[0, 4.5, Math.PI / 2], [1, 5.0, -Math.PI / 2]]) {
         const y = yI1 - P * s, m = new Mesh(), ids = []
@@ -216,6 +239,6 @@ export function build(b) {
     const dens = {blade: RHO.steel, nakago: RHO.steel, habaki: RHO.brass, 'seppa-1': RHO.brass, tsuba: RHO.steel, 'seppa-2': RHO.brass, fuchi: RHO.steel,
         'tsuka-core': RHO.wood, same: RHO.skin, 'ito-a': RHO.silk, 'ito-b': RHO.silk, kashira: RHO.steel, mekugi: RHO.bamboo}
     massBalance(b, 'mass and balance (reported)', dens, {axis: 'y', lo: yK0 - 1 * MM, hi: tip[1] + 1 * MM, n: 40, ref: yT1, mass: null, band: null})
-    b.budget([16000, 6500, 3000][lod])
+    b.budget([22000, 6500, 3000][lod])
     return b
 }

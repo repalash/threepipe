@@ -321,28 +321,3 @@ export function loftClosed(rings) {
     m.F = m.F.map(f => f.map(i => i >= last ? i - last : i)); m.V.length = last
     return m
 }
-
-/**
- * A motion check for movers that turn together when run.mjs's cannot (it moves a part's direct children only: a round
- * in a cylinder on a crane is a grandchild): copies of `movers`, fused, turned through `angles` (degrees, about axis
- * 'x' | 'y' | 'z' through pivot) must not pass into the fused copies of `others` (a sliver thinner than 0.01 mm is a
- * touch, as run.mjs judges).
- */
-export function turnCheck(b, label, movers, others, pivot, axis, angles) {
-    const o = '__tc-o', cmds = [...others.map((n, i) => ({op: 'duplicate', object: n, name: i ? `${o}-${i}` : o})),
-        ...(others.length > 1 ? [{op: 'boolean', object: o, with: others.slice(1).map((_, i) => `${o}-${i + 1}`), operation: 'UNION'}] : [])]
-    const at = []
-    for (const a of angles) {
-        const t = `__tc-${String(a).replace('-', 'm').replace('.', 'p')}`
-        cmds.push(...movers.map((n, i) => ({op: 'duplicate', object: n, name: i ? `${t}-${i}` : t})))
-        if (movers.length > 1) cmds.push({op: 'boolean', object: t, with: movers.slice(1).map((_, i) => `${t}-${i + 1}`), operation: 'UNION'})
-        cmds.push({op: 'transform', object: t, angle: a * Math.PI / 180, axis, pivot}, {op: 'boolean', object: t, with: o, operation: 'INTERSECT', cutters: 'keep'},
-            {op: 'measure', mode: 'topology', object: t}, {op: 'delete', object: t})
-        at.push([a, cmds.length - 2])
-    }
-    cmds.push({op: 'delete', object: o})
-    b.verify(label, cmds, r => {
-        const bad = at.map(([a, i]) => [a, r[i]?.data?.[0]]).filter(([, d]) => (d?.volume ?? 0) > 1e-9 && Math.min(...(d.bounds?.size ?? [0]), d.area > 0 ? 2 * d.volume / d.area : 0) >= 0.01 * MM)
-        return {got: bad.length ? bad.map(([a, d]) => `${a}°: ${(d.volume * 1e9).toFixed(0)} mm³`).join('; ') : 'clear', want: `clear at ${angles.join(', ')}°`, ok: !bad.length}
-    })
-}

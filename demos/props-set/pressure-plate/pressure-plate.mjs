@@ -19,7 +19,7 @@ export function build(b) {
     const P = 0.60, REV = 5 * MM, IN = P / 2 + REV // the plate, the reveal, the frame's inner half width
     const TRAVEL = 0.020, TRAY = 3 * MM
     const FH = stone ? 0.080 : 0.030, FW = stone ? 0.070 : 0.045, PT = stone ? 0.060 : 8 * MM
-    const metal = stone ? 'stone' : 'steel-dark'
+    const metal = stone ? 'stone' : 'steel-galv' // galvanised chequer plate
     // the frame's section across a bar, from its inner face outward [s, y]: steel ramped 45°, stone kerb with a chamfer
     const sec = stone ? [[0, 0], [FW, 0], [FW, FH - 0.02], [FW - 0.02, FH], [0, FH]] : [[0, 0], [FW, 0], [FW - FH, FH], [0, FH]]
     const bars = []
@@ -58,18 +58,19 @@ export function build(b) {
     if (lod === 0) {
         for (const [k, [x, z]] of [[-1, -1], [1, -1], [1, 1], [-1, 1]].entries()) {
             const {m} = coilSpring(x * 0.2, z * 0.2, 0.015, 0.002, 3, TRAY, yBot, {perTurn: 16, sides: 8})
-            put(b, `spring-${k}`, 'steel-galv', m, {smooth: 50})
+            put(b, `spring-${k}`, 'steel-dark', m, {smooth: 50})
             b.touches(`spring-${k}`, 'base', 'stands on the tray'); b.touches(`spring-${k}`, 'plate', 'carries the plate')
         }
-    } else b.dropSlot('steel-galv', 'the springs are hidden under the plate (under a pixel at 6 m between plate and frame)')
+    } else b.dropSlot('steel-dark', 'the springs (black spring steel) are hidden under the plate (under a pixel at 6 m between plate and frame)')
     // checks
     b.landmark(down ? `the plate's top ${((TRAVEL - down) / MM).toFixed(0)} mm above the frame` : 'the plate stands 20 mm proud of the frame at rest', 'plate', 'max', 'y', FH + TRAVEL - down, 0.5 * MM)
     boundsOf(b, 'the reveal round the plate (5 mm each side)', ['plate', ...bars], B => {
         const g = [B.plate.min[0] - B['frame-w'].max[0], B['frame-e'].min[0] - B.plate.max[0], B.plate.min[2] - B['frame-s'].max[2], B['frame-n'].min[2] - B.plate.max[2]]
         return {got: g.map(v => (v / MM).toFixed(2)).join(', '), want: '5.00 ±0.5 each', ok: g.every(v => Math.abs(v - REV) <= 0.5 * MM)}
     })
-    if (lod === 0) b.separate.add('plate') // a moving part (exported at its own node); its travel is checked in the poses
-    else b.slides('plate', [0, -1, 0], [0.010, TRAVEL])
+    // the plate's travel: the springs deform with it (left out of the motion check); the poses check them compressed
+    if (!down) b.slides('plate', [0, -1, 0], [0.010, TRAVEL], {ignore: [0, 1, 2, 3].map(k => `spring-${k}`)})
+    else b.separate.add('plate')
     b.envelope([2 * (IN + FW), yTop + (moving.includes('tread') ? 0.002 : 0), 2 * (IN + FW)], 0.5 * MM)
     b.budget([stone ? 3500 : 9000, 400, 200][lod])
     return b

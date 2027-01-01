@@ -20,7 +20,7 @@ export const meta = {id: 'lever', label: 'Wall lever with quadrant', origin: 'wa
 const D2R = Math.PI / 180
 
 export function build(b) {
-    const lod = b.lod, iron = 'steel-dark'
+    const lod = b.lod, iron = 'iron'
     const nP = [16, 12, 8][lod] // the pin's facets
     const PT = 0.012, zp = PT + 0.045, yp = 0 // the plate's thickness; the pivot's distance out of the wall
     const Rq = 0.22, NOTCH = 10 * MM, TW = 12 * MM, CL = 0.3 * MM // the quadrant's arc radius, notch depth, catch tooth width, play

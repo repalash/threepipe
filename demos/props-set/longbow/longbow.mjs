@@ -20,7 +20,7 @@ import {MM} from '../lib.mjs'
 import {Mesh, put, loft, loftClosed, rest, verts, smooth01, offset} from '../gameplay-kit/kit.mjs'
 
 export const meta = {id: 'longbow', label: 'English longbow with arrow', origin: 'grip', colors: {'wood-raw': '#a5532a', 'wood-end': '#d9c29a', ivory: '#4a3b2c', rope: '#cfc3a0', 'fabric-b': '#e9e4d8'},
-    variants: {drawn: {params: {drawn: true}}, arrow: {params: {only: 'arrow'}}}}
+    variants: {drawn: {params: {drawn: true}}, arrow: {params: {only: 'arrow'}, origin: 'ground'}}}
 
 const L = 0.99, W0 = 0.035, D0 = 0.033, SAP0 = 5 * MM, BRACE = 0.150, DRAW = 0.760, YN = 0.050 // half the stave, the centre's section, the sapwood
 const width = s => s <= 0.10 ? W0 : s <= 0.94 ? W0 + (0.022 - W0) * (s - 0.10) / 0.84 : 0.022 + (0.013 - 0.022) * (s - 0.94) / (L - 0.94)
@@ -124,7 +124,7 @@ function arrow(b, lod, at, pre = 'arrow/', alone = false) {
     }
     // the head: a bodkin, a round socket over the shaft's end and a square point (60 mm, chosen)
     const head = loft([ring(LA - 0.060, 5.6 * MM), ring(LA - 0.035, 5.6 * MM), ring(LA - 0.030, 4.6 * MM, 1), ring(LA - 0.012, 2.2 * MM, 1), [at(0, 0, LA)]])
-    put(b, `${pre}head`, 'steel-dark', head, {smooth: 20})
+    put(b, `${pre}head`, 'iron', head, {smooth: 20})
     b.allowOverlap(`${pre}head`, `${pre}shaft`, 'its socket over the shaft\'s tapered end')
     return {fins, LA, RS}
 }
@@ -132,14 +132,14 @@ function arrow(b, lod, at, pre = 'arrow/', alone = false) {
 export function build(b) {
     const lod = b.lod
     if (b.params.only === 'arrow') {
-        // the arrow alone: its origin where the fingers hold it to nock it, 25 mm ahead of its end (chosen)
-        const U0 = 0.025
-        const {fins} = arrow(b, lod, (x, y, u) => [x, y, u - U0], 'arrow/', true)
-        b.socket('grip', 'arrow/shaft', [0, 0, 0])
-        rest(b, [-0.016, 0, 0.4 - U0], [1, 0, 0], [0, 0, 1])
-        b.landmark('arrow 0.80 m (its end)', 'arrow/shaft', 'min', 'z', -U0, 0.5 * MM)
-        b.landmark('arrow 0.80 m (to the point)', 'arrow/head', 'max', 'z', 0.80 - U0, 0.5 * MM)
-        fletchCheck(b, fins, [0, 0])
+        // the arrow alone, lying on its two hen feathers (the cock feather up), centred on the ground; its grip where the
+        // fingers hold it to nock it, 25 mm ahead of its end
+        const T = (lod === 2 ? 0.5 : 0.3) * MM, H = 0.5 * (5.5 * MM - 0.3 * MM + 12 * MM) + 0.866 * T
+        const {fins} = arrow(b, lod, (x, y, u) => [y, x + H, u - 0.4], 'arrow/', true)
+        b.socket('grip', 'arrow/shaft', [0, H, 0.025 - 0.4])
+        b.landmark('arrow 0.80 m (its end)', 'arrow/shaft', 'min', 'z', -0.4, 0.5 * MM)
+        b.landmark('arrow 0.80 m (to the point)', 'arrow/head', 'max', 'z', 0.4, 0.5 * MM)
+        fletchCheck(b, fins, null, {nk: [0, H, -0.4], w: [0, 0, 1]})
         b.budget([1600, 600, 250][lod])
         return b
     }
@@ -295,6 +295,7 @@ function fletchCheck(b, fins, axisXY, frame) {
             const xa = [w[2], 0, -w[0]].map(v => v / Math.hypot(w[2], w[0])), ya = [w[1] * xa[2] - w[2] * xa[1], w[2] * xa[0] - w[0] * xa[2], w[0] * xa[1] - w[1] * xa[0]]
             return Math.atan2(p[0] * ya[0] + p[1] * ya[1] + p[2] * ya[2], p[0] * xa[0] + p[1] * xa[1] + p[2] * xa[2]) * 180 / Math.PI
         })
+        ang.sort((a, c) => a - c) // (either way round)
         const gaps = ang.map((a, i) => { let g = ang[(i + 1) % 3] - a; while (g < 0) g += 360; while (g >= 360) g -= 360; return g })
         return {got: gaps.map(g => g.toFixed(2) + '°').join(', '), want: '120 ±1 each', ok: gaps.every(g => Math.abs(g - 120) <= 1)}
     })

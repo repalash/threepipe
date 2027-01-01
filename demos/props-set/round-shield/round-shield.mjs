@@ -88,12 +88,12 @@ export function build(b) {
     dome[dome.length - 1][0] = 0; domeIn[0][0] = 0
     // (a computed lathe: the shell's profile runs from the inner apex down, round the flange, up to the outer apex)
     const prof = [...domeIn, [0.050 - BT, zF], [0.070, zF], [0.070, zF + 2 * MM], [0.050, zF + 2 * MM], ...dome]
-    put(b, 'boss', 'steel-dark', loft(prof.map(([r, z]) => r === 0 ? [[0, 0, z]] : Array.from({length: nBz}, (_, j) => { const a = 2 * Math.PI * j / nBz; return [r * Math.cos(a), r * Math.sin(a), z] }))), {smooth: 40})
+    put(b, 'boss', 'iron', loft(prof.map(([r, z]) => r === 0 ? [[0, 0, z]] : Array.from({length: nBz}, (_, j) => { const a = 2 * Math.PI * j / nBz; return [r * Math.cos(a), r * Math.sin(a), z] }))), {smooth: 40})
     b.touches('boss', 'facing-red', 'on the facing'); b.touches('boss', 'facing-white', 'on the facing')
     for (const bd of boards) b.allowOverlap('boss', bd, 'boxes only')
     if (lod < 2) for (let i = 0; i < 5; i++) {
         const a = 2 * Math.PI * i / 5 + Math.PI / 2, n = `rivet-${i}`
-        b.part(n, 'steel-dark', 'fastener/rivet', {d: 4 * MM, length: 2 * MM + 1 * MM + th(0), lod: 1}, {position: [0.060 * Math.cos(a), 0.060 * Math.sin(a), zF + 2 * MM], rotation: [Math.PI / 2, 0, 0]})
+        b.part(n, 'iron', 'fastener/rivet', {d: 4 * MM, length: 2 * MM + 1 * MM + th(0), lod: 1}, {position: [0.060 * Math.cos(a), 0.060 * Math.sin(a), zF + 2 * MM], rotation: [Math.PI / 2, 0, 0]})
         b.allowOverlap(n, 'boss', 'through the flange'); b.allowOverlap(n, 'facing-*', 'through the facing'); b.allowOverlap(n, 'board-*', 'through the boards')
     }
     // the handle: across the hole on the back, round (Ø 30) in its middle, flat (30 x 10) at its nailed ends
@@ -112,7 +112,7 @@ export function build(b) {
     }
     if (lod === 0) for (const [i, y] of [[0, -0.165], [1, -0.150], [2, 0.150], [3, 0.165]].map(([i, y]) => [i, y])) {
         const n = `nail-${i}`
-        b.part(n, 'steel-dark', 'fastener/rivet', {d: 3 * MM, length: 10 * MM + 6 * MM, lod: 1}, {position: [(i % 2 ? 6 : -6) * MM, y, zb - 2 * hz(y)], rotation: [-Math.PI / 2, 0, 0]})
+        b.part(n, 'iron', 'fastener/rivet', {d: 3 * MM, length: 10 * MM + 6 * MM, lod: 1}, {position: [(i % 2 ? 6 : -6) * MM, y, zb - 2 * hz(y)], rotation: [-Math.PI / 2, 0, 0]})
         b.allowOverlap(n, 'grip', 'nailed through the handle'); b.allowOverlap(n, 'board-*', 'into the boards'); b.allowOverlap(n, 'facing-*', 'boxes only')
     }
     // sockets

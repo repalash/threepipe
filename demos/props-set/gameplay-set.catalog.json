@@ -1,0 +1,140 @@
+{
+  "name": "threepipe gameplay objects and weapons (set 9)",
+  "tag": "prop",
+  "note": "Fifteen objects a game picks up, opens, throws or fires, at true size and built as they are built: a coin, a cut gem, a key, a box padlock, a wall lever, a pressure plate, a potion flask, an ammunition can, a longsword and an arming sword, a katana, a Viking-age round shield, an English longbow with its arrow, a semi-automatic pistol, a revolver and a bolt-action rifle. Sized from the bullion coin standards (Gold and Silver Eagle, Krugerrand, Sacagawea dollar), Tolkowsky's brilliant, the V&A's box padlocks, MIL-STD-1472F (lever and pedal), DIN ISO 1773 (flask), the M2A1 can, the Met's swords 2006.564 and 07.53.2 and katana X.11 (widths fitted to solved photos), Hedeby and Gokstad shields and the Mary Rose longbows and arrows; the three firearms are generic, no make. Each GLB is one level of detail: one mesh per material slot, moving parts (slides, bolts, cylinders, lids, shackles, levers, plates) as child nodes at their pivots; held items have a grip origin at the fist's centre and grip, muzzle, tip and rest sockets.",
+  "gallery": "gameplay-set-sheet.png",
+  "assets": {
+    "coin": {
+      "name": "gold_coin",
+      "label": "Gold coin (1 oz, reeded edge)",
+      "doc": "A 1 oz gold bullion coin, Ø 32.7 mm and 2.87 mm thick at the rim, 22 carat: its volume is solved so it weighs 33.9 g. A raised rim, a field 0.35 mm below it on each face, a beaded border and low relief devices on both faces, 180 reeds on the edge (LOD 0). It lies flat on the ground, its origin at the centre of its bottom face.",
+      "tags": ["palette:warm", "material:metal"],
+      "variants": {
+        "silver": {"name": "silver_coin", "label": "Silver coin (1 oz, reeded edge)", "doc": "The coin in 0.999 silver at the Silver Eagle's size: Ø 40.6 mm, 2.98 mm, 31.1 g (volume 2.964 cm³).", "tags": ["palette:neutral", "material:metal"]},
+        "token": {"name": "brass_token", "label": "Brass token (26.5 mm, plain edge)", "doc": "A golden manganese-brass token at the Sacagawea dollar's size, Ø 26.49 mm, 2.00 mm thick, 8.1 g, with a plain edge.", "tags": ["palette:warm", "material:metal"]},
+        "holed": {"name": "holed_token", "label": "Holed brass token (26.5 mm)", "doc": "The brass token with a Ø 5 mm centre hole, for strings of coins and arcade tokens.", "tags": ["palette:warm", "material:metal"]}
+      }
+    },
+    "gem": {
+      "name": "cut_gem_brilliant",
+      "label": "Cut gem (round brilliant, 20 mm)",
+      "doc": "A round brilliant of Tolkowsky's proportions, 20 mm across the girdle: table 53%, crown 16.2% (34.5° bezels), pavilion 43.1% (40.8° mains), 57 facets and a faceted girdle 2% at its thinnest, in clear crystal. One computed mesh, one level; it stands on its culet.",
+      "tags": ["palette:white"],
+      "variants": {
+        "emerald": {"name": "cut_gem_emerald", "label": "Emerald (emerald cut)", "doc": "A step-cut emerald: the rectangular emerald cut, length to width 1.40, with cut corners, in emerald green.", "tags": ["palette:saturated"]},
+        "ruby": {"name": "cut_gem_ruby", "label": "Ruby (round brilliant)", "doc": "The round brilliant in ruby red.", "tags": ["palette:saturated"]},
+        "sapphire": {"name": "cut_gem_sapphire", "label": "Sapphire (round brilliant)", "doc": "The round brilliant in sapphire blue.", "tags": ["palette:saturated"]},
+        "amethyst": {"name": "cut_gem_amethyst", "label": "Amethyst (round brilliant)", "doc": "The round brilliant in amethyst purple.", "tags": ["palette:saturated"]}
+      }
+    },
+    "key": {
+      "name": "iron_key",
+      "label": "Iron warded key (139 mm)",
+      "doc": "A forged iron warded key, 139 mm long: an oval bow 40 x 32 mm, a collar, a Ø 8 mm shank and a flat bit 18 x 15 x 3 mm with two ward slots cut through it. It lies on the ground with a grip socket at the bow.",
+      "tags": ["palette:neutral", "material:metal"],
+      "variants": {
+        "large": {"name": "iron_key_large", "label": "Iron warded key (161 mm)", "doc": "The warded key at 161 mm, for doors and chests.", "tags": ["palette:neutral", "material:metal"]},
+        "brass": {"name": "brass_key", "label": "Brass warded key (139 mm)", "doc": "The warded key in brass.", "tags": ["palette:warm", "material:metal"]}
+      }
+    },
+    "padlock": {
+      "name": "iron_box_padlock",
+      "label": "Iron box padlock with its key",
+      "doc": "A box padlock of forged iron after the V&A's English and Middle Eastern padlocks (O380788, O384554): a riveted plate body 85 x 85 x 95 mm running into a pointed foot, a shackle of 10 x 8 mm bar hinged on a pin at one top corner, a spring bolt that catches its free leg, two ring wards inside and its own 139 mm key in the keyhole. The key turns 30 to 90°; unlocked, the shackle swings open. It stands on its foot.",
+      "tags": ["category:decoration", "palette:neutral", "material:metal"]
+    },
+    "lever": {
+      "name": "wall_lever",
+      "label": "Wall lever with a notched quadrant",
+      "doc": "A wall-mounted hand lever: a bolted back plate 140 x 360 mm, an edge-notched quadrant, a tapered flat bar lever with a Ø 40 mm wooden grip 350 mm from its pivot, and a spring catch with its squeeze handle that locks it at both ends of its ±30° throw (MIL-STD-1472F hand-lever sizes). Its origin is on the wall, the lever standing out of it.",
+      "tags": ["category:machine", "era:19th-century", "palette:neutral", "material:metal", "material:wood"]
+    },
+    "pressure-plate": {
+      "name": "pressure_plate",
+      "label": "Floor pressure plate (steel chequer plate)",
+      "doc": "A surface-mounted pressure plate: a galvanised steel frame 30 mm high with 45° ramps, and an 8 mm chequer plate standing 20 mm proud on four coil springs, a 5 mm reveal all round. Pressed, it slides down 20 mm to flush (MIL-STD-1472F pedal travel). It sits on any floor.",
+      "tags": ["category:machine", "era:modern", "palette:neutral", "material:metal"],
+      "variants": {
+        "stone": {"name": "pressure_plate_stone", "label": "Floor pressure plate (stone slab)", "doc": "The pressure plate as a 60 mm stone slab in a stone kerb, for dungeon levels; it presses down the same 20 mm.", "tags": ["category:machine", "palette:neutral", "material:stone"]}
+      }
+    },
+    "potion": {
+      "name": "potion_flask",
+      "label": "Potion flask (100 mL, red)",
+      "doc": "A 100 mL narrow-neck flat-bottom flask (DIN ISO 1773 size: Ø 64 mm, 110 mm tall, 26 mm neck) in 1.2 mm glass with a beaded rim, a tapered cork and a red liquid filled to 70% with a meniscus; the liquid is a closed volume clear of the glass. It stands on its base.",
+      "tags": ["palette:saturated", "material:glass"],
+      "variants": {
+        "vial": {"name": "potion_vial", "label": "Potion vial (test tube in a wooden foot)", "doc": "A corked 16 x 150 mm test tube with a rounded bottom and red liquid, standing in a small turned wooden foot.", "tags": ["palette:saturated", "material:glass", "material:wood"]},
+        "mana": {"name": "potion_flask_blue", "label": "Potion flask (100 mL, blue)", "doc": "The flask with a blue liquid.", "tags": ["palette:saturated", "material:glass"]},
+        "stamina": {"name": "potion_flask_green", "label": "Potion flask (100 mL, green)", "doc": "The flask with a green liquid.", "tags": ["palette:saturated", "material:glass"]}
+      }
+    },
+    "ammo-can": {
+      "name": "ammo_can",
+      "label": "Steel ammunition can (.50 class)",
+      "doc": "A pressed-steel ammunition can of the M2A1 class, 298 x 152 x 181 mm, in olive drab: a ribbed body with a rolled rim, a lid with a rubber gasket hinged at one end, a cam latch at the other and a folding wire handle. Unlatched, the lid opens 110°. It stands on the ground.",
+      "tags": ["category:decoration", "era:modern", "palette:dark", "material:metal"]
+    },
+    "sword": {
+      "name": "longsword",
+      "label": "Longsword (1248 mm)",
+      "doc": "A longsword after the Met's 2006.564: 1248 mm long, a 978 mm blade 36 mm wide at the shoulders tapering to an acute point, a fuller, a 185 mm cross, a 206 mm leather-wrapped grip with risers and a wheel pommel Ø 48 mm. The blade's thickness is solved so it weighs 1527 g (Met 1560 g) and balances 91 mm from the guard; its widths were fitted to a solved photo (outline IoU 0.82). Grip origin at the fist's centre; grip, support and tip sockets.",
+      "tags": ["era:medieval", "palette:neutral", "material:metal"],
+      "variants": {
+        "arming": {"name": "arming_sword", "label": "Arming sword (shortsword, 959 mm)", "doc": "A one-handed arming sword after the Met's 07.53.2: 959 mm long, an 816 mm blade 55 mm at the shoulders with a wide fuller and a rounded point, a 171 mm cross, a short grip and a nut pommel; 1142 g (Met 1158 g).", "tags": ["era:medieval", "palette:neutral", "material:metal"]}
+      }
+    },
+    "katana": {
+      "name": "katana",
+      "label": "Katana with its hilt",
+      "doc": "A katana in its hilt without the scabbard: the blade's edge chord 724 mm with 21 mm of curve (checked against the Met's X.11, outline IoU 0.84), a copper habaki, an iron tsuba 76 x 5 mm, a 250 mm tsuka of ray skin (with its nodules at LOD 0) under two cotton cords wrapped in the diamond pattern, brass menuki in the windows, iron fuchi and kashira, a bamboo peg through the tang. Grip origin at the fist's centre; grip, support, tip and rest sockets.",
+      "tags": ["style:japanese", "palette:dark", "material:metal", "material:fabric"]
+    },
+    "round-shield": {
+      "name": "round_shield",
+      "label": "Viking-age round shield (800 mm)",
+      "doc": "A Viking-age round shield after the Gokstad and Hedeby finds: 800 mm across, butted planks 8 mm thick at the centre thinning to 5 mm at the rim, painted in two halves, a rawhide rim stitched through, an iron boss 140 mm across over a 110 mm hand hole, and a wooden grip across the hole. Grip origin in the hand.",
+      "tags": ["style:nordic", "era:medieval", "palette:saturated", "material:wood", "material:metal"]
+    },
+    "longbow": {
+      "name": "longbow",
+      "label": "English longbow, braced (1.98 m)",
+      "doc": "An English yew longbow after the Mary Rose bows: a 1980 mm yew stave (along its centre line) of pale sapwood on the back and orange heartwood on the belly, a D section 35 x 33 mm at the handle, horn nocks, a Ø 3 mm linen string served in its middle at a 150 mm brace height (the limbs' bend solved from their stiffness), and an arrow on the string. Grip origin at the handle; grip and nock sockets.",
+      "tags": ["era:medieval", "palette:warm", "material:wood"],
+      "variants": {
+        "drawn": {"name": "longbow_drawn", "label": "English longbow, drawn", "doc": "The longbow at full draw, the limbs bent by the solve and the arrow drawn to its head.", "tags": ["era:medieval", "palette:warm", "material:wood"]},
+        "arrow": {"name": "longbow_arrow", "label": "War arrow (bodkin, goose fletching)", "doc": "The longbow's arrow on its own: a tapered shaft, an iron bodkin head, three fletchings at 120° and a horn nock, lying on the ground on its hen feathers, with grip and rest sockets.", "tags": ["era:medieval", "palette:warm", "material:wood", "material:metal"]}
+      }
+    },
+    "pistol": {
+      "name": "semi_auto_pistol",
+      "label": "Semi-automatic pistol (generic, full size)",
+      "doc": "A generic full-size 9 mm semi-automatic pistol, 205 x 138 x 34 mm, in blued steel: a slide with a bevelled top, rear serrations and an ejection port over a 118 mm barrel, a frame with a rounded dust cover and beavertail, a separate trigger guard, a raked grip with a palm swell and chequered panels, an exposed hammer and a removable magazine. The slide locks back 34 mm, the hammer cocks, the magazine drops out. Grip origin at the fist's centre (+z along the bore); grip, muzzle, eject and rest sockets.",
+      "tags": ["era:modern", "palette:dark", "material:metal"]
+    },
+    "revolver": {
+      "name": "revolver",
+      "label": "Double-action revolver (generic, six shots)",
+      "doc": "A generic medium-frame double-action revolver, 235 mm long, in blued steel with wooden stocks: a 102 mm barrel with its rib and underlug, a six-shot cylinder 36 x 40 mm on a swing-out crane, a hammer and trigger, a grip raked 22°. The cylinder turns on its axis and the crane swings out 80°. Grip origin at the fist's centre; grip, muzzle, eject and rest sockets.",
+      "tags": ["era:modern", "palette:dark", "material:metal", "material:wood"],
+      "variants": {
+        "loaded": {"name": "revolver_loaded", "label": "Double-action revolver, loaded", "doc": "The revolver with six rounds in the cylinder; they turn and swing out with it.", "tags": ["era:modern", "palette:dark", "material:metal", "material:wood"]}
+      }
+    },
+    "bolt-rifle": {
+      "name": "bolt_action_rifle",
+      "label": "Bolt-action rifle (generic, Mauser pattern)",
+      "doc": "A generic Mauser-pattern bolt-action service rifle, 1110 mm long with a 600 mm barrel: a walnut stock and handguard with bands, a blued receiver, a turning bolt with two front lugs that lock in the receiver ring, a bent bolt handle, a trigger guard with the magazine's floor plate, a hooded front sight and a leaf rear sight. The bolt turns 90° and draws back 85 mm. Grip origin at the fist's centre on the wrist; grip, support, muzzle, eject and rest sockets.",
+      "tags": ["era:modern", "palette:warm", "material:wood", "material:metal"]
+    }
+  },
+  "newFacets": {
+    "category": {
+      "weapon": "why: 8 of set 9's 15 assets (sword, katana, round shield, longbow and its arrow, pistol, revolver, bolt rifle) are weapons; no category fits, so they carry none",
+      "pickup": "why: the coin, gem, key and potion (and their 11 variant rows) are collectables a player picks up; decoration would hide them from a game's search, so they carry no category"
+    },
+    "material": {
+      "gemstone": "why: the gem's 5 rows are cut crystal; glass would mislead, so they carry no material"
+    }
+  }
+}

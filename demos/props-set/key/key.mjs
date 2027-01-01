@@ -22,7 +22,7 @@ export function keySizes(L = 0.139) {
 }
 
 export function build(b) {
-    const lod = b.lod, k = keySizes(b.params.length ?? 0.139), slot = b.params.metal === 'brass' ? 'brass' : 'steel-dark'
+    const lod = b.lod, k = keySizes(b.params.length ?? 0.139), slot = b.params.metal === 'brass' ? 'brass' : 'iron'
     const mount = b.params.mount ?? 'lying', o = b.params.at ?? [0, 0, 0]
     // the key frame to the world: [u, v, w] -> [x, y, z]
     const toW = mount === 'lock' ? ([u, v, w]) => [o[0] + w, o[1] - v, o[2] - u] : ([u, v, w]) => [o[0] + u - k.L / 2, o[1] + k.collarR + w, o[2] + v - (k.bitR - k.bowW / 2) / 2]

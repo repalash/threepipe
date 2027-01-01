@@ -19,13 +19,13 @@
 import {MM} from '../lib.mjs'
 import {put, loft, loftClosed, offset, intersects} from '../gameplay-kit/kit.mjs'
 
-export const meta = {id: 'bolt-rifle', label: 'Bolt-action rifle (generic, Mauser pattern)', origin: 'grip', colors: {'wood-raw': '#5b3a22', 'steel-dark': '#23262a'},
+export const meta = {id: 'bolt-rifle', label: 'Bolt-action rifle (generic, Mauser pattern)', origin: 'grip', colors: {'wood-raw': '#5b3a22'},
     poses: [{label: 'bolt turned up', params: {bolt: 90}}, {label: 'open (bolt drawn back 85 mm)', params: {bolt: 90, back: 0.085}}]}
 
 const D2R = Math.PI / 180
 
 export function build(b) {
-    const lod = b.lod, steel = 'steel-dark', wood = 'wood-raw', m = MM
+    const lod = b.lod, steel = 'steel-blued', wood = 'wood-raw', m = MM
     const boltA = b.params.bolt ?? 0, back = (b.params.back ?? 0) / m
     const ZG = -200, YG = -48 // the wrist's grip point (mm, the rifle's own frame: bore at y = 0, z = 0 the receiver's face)
     const P = (x, y, z) => [x * m, (y - YG) * m, (z - ZG) * m]

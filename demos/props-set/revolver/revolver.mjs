@@ -17,15 +17,15 @@
  * Held item (meta.origin 'grip'): the origin at the fist's centre on the grip's axis, +z along the bore, +y up.
  */
 import {MM} from '../lib.mjs'
-import {put, loft, turnCheck, offset} from '../gameplay-kit/kit.mjs'
+import {put, loft, offset} from '../gameplay-kit/kit.mjs'
 
-export const meta = {id: 'revolver', label: 'Double-action revolver (generic)', origin: 'grip', colors: {'wood-raw': '#5b3a22', 'steel-dark': '#25272a'},
+export const meta = {id: 'revolver', label: 'Double-action revolver (generic)', origin: 'grip', colors: {'wood-raw': '#5b3a22'},
     variants: {loaded: {params: {loaded: true}}}, poses: [{label: 'open (crane 80°)', params: {crane: 80}}]}
 
 const D2R = Math.PI / 180, RAKE = 22 * D2R, TR = Math.tan(RAKE)
 
 export function build(b) {
-    const lod = b.lod, steel = 'steel-dark', m = MM, crane = b.params.crane ?? 0
+    const lod = b.lod, steel = 'steel-blued', m = MM, crane = b.params.crane ?? 0
     const C0 = -22, C1 = 18, YC = -11.5, RC = 18, GAP = 0.15, PIT = 11.5
     const nCh = [40, 16, 8][lod], RCH = 9.67 / 2 / Math.cos(Math.PI / nCh) // a chamber's flats at Ø 9.67
     const zFS = y => -40 - (-60 - Math.min(y, -60)) * TR, zBS = y => -76.6 - (-30 - Math.min(y, -30)) * TR
@@ -157,15 +157,13 @@ export function build(b) {
     for (const p of ['hammer', 'trigger', 'cylinder-latch']) for (const q of ['stock-l', 'stock-r']) b.allowOverlap(p, q, 'boxes only')
     b.allowOverlap('cylinder-latch', 'cylinder', 'boxes only'); b.allowOverlap('crane', 'trigger', 'boxes only'); b.allowOverlap('hammer', 'cylinder', 'boxes only')
     // ---- moving parts
-    // (the rounds turn with the cylinder and swing with the crane: run.mjs moves direct children only, so they hang on the
-    // crane and the cylinder's turn with them is checked below by turnCheck)
-    for (const p of ['cylinder', 'ejector-rod', ...(lod === 0 ? ['ejector-star'] : []), ...rounds]) b.attach(p, 'crane')
+    // the cylinder on the crane; the rod, the star and the rounds turn with the cylinder (and so swing with the crane)
+    b.attach('cylinder', 'crane')
+    for (const p of ['ejector-rod', ...(lod === 0 ? ['ejector-star'] : []), ...rounds]) b.attach(p, 'cylinder')
     const cPivot = P(PV[0], PV[1], 0)
     if (crane) { b.run({op: 'transform', object: ['crane', 'cylinder', 'ejector-rod', ...(lod === 0 ? ['ejector-star'] : []), ...rounds], angle: -crane * D2R, axis: 'z', pivot: cPivot}); b.run({op: 'applyTransform', object: ['crane', 'cylinder', 'ejector-rod', ...(lod === 0 ? ['ejector-star'] : []), ...rounds]}) }
     b.moves('crane', cPivot, 'z', crane ? [] : [-30, -60, -80])
-    if (!crane) b.moves('cylinder', P(0, YC, 0), 'z', rounds.length ? [] : [30, 60])
-    if (!crane && rounds.length) turnCheck(b, 'cylinder (with its rounds) turns 30, 60° about z without hitting anything', ['cylinder', ...rounds],
-        b.checks.closed.filter(n => n !== 'cylinder' && !rounds.includes(n)), P(0, YC, 0), 'z', [30, 60])
+    if (!crane) b.moves('cylinder', P(0, YC, 0), 'z', [30, 60])
     b.moves('hammer', hPivot, 'x', crane ? [] : [-22.5, -45])
     b.moves('trigger', tPivot, 'x', crane ? [] : [12, 25])
     if (crane) for (const p of ['crane', 'cylinder', 'ejector-rod', ...rounds]) for (const q of ['frame', 'barrel', 'cylinder-latch', 'hammer', 'trigger', 'stock-l', 'stock-r', 'sight-front']) b.allowOverlap(p, q, 'boxes only: swung out (the swing is checked closed, by real intersection)')

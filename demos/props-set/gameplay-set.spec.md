@@ -660,86 +660,103 @@ measured numbers.
 
 ## 6. As built
 
-Phase 2, 2026-12-31. Every asset and catalog variant below runs `node demos/props-set/run.mjs <id> [--variant <key>]`
-to **ALL PASS** at every level and every pose (tmp/props-set/<id>/[<variant>/]check-report.md). Builders:
-`demos/props-set/<id>/<id>.mjs`; shared helpers: `gameplay-kit/kit.mjs` (computed meshes brought in with `import`,
-ring lofts, ear-clipped caps, polygon offsets, the coil spring, the mass and balance slabs, `turnCheck`).
+Phase 3, 2027-01-01, on the fixed kernel (Manifold 4.0.0, modelling-editor `ec3c4ce9`). Every asset and catalog
+variant below runs `node demos/props-set/run.mjs <id> [--variant <key>]` to **ALL PASS** at every level and every
+pose: 33 of 33 runs (scratchpad/gameplay/all5.log). Builders: `demos/props-set/<id>/<id>.mjs`; shared helpers:
+`gameplay-kit/kit.mjs` (computed meshes brought in with `import`, ring lofts, ear-clipped caps, polygon offsets, the
+coil spring, the mass and balance slabs). The phase 2 table (kernel before the fixes) is kept in git history.
 
 ### 6.1 Triangles per level (measured) and the main numbers
 
 | Asset (variants) | LOD 0 / 1 / 2 | Spec estimate | Measured checks (selection) |
 | --- | --- | --- | --- |
-| coin (silver, token, holed, edge) | 5004 / 384 / 144 (holed 4584 / 576 / 224) | 2.5k / 300 / 50 | volume 1.913 cm³ = 33.91 g (gold), 2.964 cm³ (silver), 0.951 cm³ (token), each level; 180 grooves and 180 crests; relief under the rim both faces |
+| coin (silver, token, holed, edge) | 4926 / 384 / 144 (silver 4910, token 3978, holed 4488 / 576 / 224) | 2.5k / 300 / 50 | volume 1.913 cm³ = 33.91 g (gold), 2.964 cm³ (silver), 0.951 cm³ (token), each level; 180 grooves and 180 crests; relief under the rim both faces |
 | gem (emerald, ruby, sapphire, amethyst) | 174 (emerald 124), one level | 150 | table 53.00%, crown 16.15%, pavilion 43.10%; bezel 34.50°, main 40.76°; 57 facets + 32 girdle; emerald 1.401 |
 | key (large, brass) | 900 / 324 | 1.2k / 400 | length 139.0; ward slots 1.5 mm openings through the bit |
-| padlock (poses unlocked, open) | 4480 / 1048 / 856 | 3k / 1.2k / 400 | height 133.0; the key turns 30-90° clear; locked: the shackle turned 5° hits the bolt (24 mm³); a key without slots hits the wards (29 mm³); unlocked, the shackle turns 30-100° clear |
-| lever (poses released, thrown) | 2180 / 996 / 420 | 1.5k / 600 / 150 | grip Ø 40.0; chord 348 mm (<= 360); locked at both ends (1390 mm³ when forced 5°); released: turns -30 to +30° clear |
-| pressure-plate (stone) | 6424 / 72 / 72 (stone 3304 / 88 / 88) | 12k / 300 / 100 | plate 20.0 proud, 10 and 0 in the poses; reveal 5.00 all round; ramps on the ground |
-| potion (vial, mana, stamina) | 4176 / 1320 (vial 2768 / 1000) | 1.5k / 500 | Ø 64.0 x 110.0; neck 26.0; inside 139.9 mL (brim-full), liquid 98.0 mL = 70.0%; liquid clear of the glass |
-| ammo-can (poses unlatched, open) | 2104 / 944 / 408 | 3k / 1k / 300 | lid 298 x 152, top 181; latched: the lid turned 0.5° hits the hook (129 mm³); unlatched the lid turns 45-110° clear; latch 0-90°, handle 0-90° clear |
-| sword (arming) | 8694 / 2338 / 754 (arming 7362 / 2206 / 786) | 5k / 1.5k / 450 | 1248 / 959 long; blade 978 / 816; cross 254 / 171; shoulders 45 / 50 wide; mass 1537 g (-1.5%) / 1145 g (-1.1%); balance 94.8 mm (70-110) / 182 mm (reported); fuller grooves 1.25 mm in it, none past it |
-| katana | 15674 / 6034 / 2676 | 9k / 2.5k / 600 | edge chord 724.0, sori 21.00; tsuba 76.0 x 5.0; tsuka 250.0; tang 182.0; 10 crossings and 9 windows (+x face), 9 and 8 + two half windows (-x); 1082 g, balance 100 mm (reported) |
-| round-shield | 13136 / 5076 / 1584 | 5k / 1.2k / 300 | Ø 800; boards 8.00 / 5.00; the hole Ø 110 (round probes); boss 140 / 100, 60 proud; the boss covers the hole |
-| longbow (drawn, arrow) | 8602 / 4056 / 1390 (arrow 586 / 238 / 98) | 3k / 1k / 300 | stave 1980.0 (centre line, measured); brace height 150.0; braced nock to nock 1943 (reported); drawn: string 1951.07 both, nocking point 759.9 from the back; D 35 x 33; fletchings 120.00° |
-| pistol (poses cocked, locked back) | 6520 / 968 / 790 | 7k / 2k / 500 | 34 x 138 x 205; barrel 118.0; bore Ø 9 opening; port open (>= 29.69); slide 17, 34 mm clear (cocked); magazine 60, 120 mm clear; trigger, hammer clear |
-| revolver (loaded; pose open) | 6998 / 1950 / 1186 (loaded 7766 / 2824 / 1186) | 7k / 2k / 500 | 235 long; barrel 102; cylinder 36.0 x 40.0; six chambers clear for a Ø 9.60 probe; gap 0.15; cylinder 30, 60° clear (loaded: with its rounds, turnCheck); crane 30-80° clear |
-| bolt-rifle (poses turned, open) | 9392 / 4034 / 1860 | 8k / 2.5k / 700 | 1110 long; barrel 600; the bolt turns 30-90° clear; locked: drawn 3 mm it hits the ring (160 mm³); turned, it slides 30, 60, 85 mm clear |
+| padlock (poses unlocked, open) | 4906 / 1242 / 962 | 3k / 1.2k / 400 | height 133.0; body 85 x 85 with a swept spike foot (V&A O380788); the key turns 30-90° clear; locked: the shackle turned 5° hits the bolt (1.1 mm³); a key without slots hits the wards (28.9 mm³) |
+| lever (poses released, thrown) | 2180 / 996 / 420 | 1.5k / 600 / 150 | grip Ø 40.0; chord 348 mm (<= 360); locked at both ends; released: turns -30 to +30° clear |
+| pressure-plate (stone) | 6424 / 72 / 72 (stone 3304 / 88 / 88) | 12k / 300 / 100 | plate 20.0 proud; slides 10 and 20 mm clear at every level (springs left out of the clash test: they deform); reveal 5.00 all round |
+| potion (vial, mana, stamina) | 4176 / 1320 (vial 2768 / 1000) | 1.5k / 500 | Ø 64.0 x 110.0; neck 26.0; inside 139.9 mL (brim-full), liquid 98.0 mL = 70.0% |
+| ammo-can (poses unlatched, open) | 2104 / 944 / 408 | 3k / 1k / 300 | lid 298 x 152, top 181; latched: the lid turned 0.5° hits the hook; unlatched the lid turns 45-110° clear |
+| sword (arming) | 8694 / 2338 / 754 (arming 7362 / 2206 / 786) | 5k / 1.5k / 450 | 1248 / 959 long; blade 978 / 816; cross 185 / 171; shoulders 36 / 55 wide; grip 206; mass 1527 g (-2.1%) / 1142 g (-1.4%); balance 91 mm (70-110) / 169 mm (reported) |
+| katana | 21956 / 6000 / 2648 | 9k / 2.5k / 600 | edge chord 724.0, sori 21.00; tsuba 76.0 x 5.0; tsuka 250.0; tang 182.0; ray-skin nodules in the windows (LOD 0) |
+| round-shield | 12976 / 5044 / 1584 | 5k / 1.2k / 300 | Ø 800; boards 8.00 / 5.00; the hole Ø 110; boss 140 / 100, 60 proud |
+| longbow (drawn, arrow) | 8498 / 3960 / 1344 (drawn 8452 / 3934 / 1326; arrow 586 / 238 / 98) | 3k / 1k / 300 | stave 1980.0 (centre line); brace height 150.0; drawn string 1951.07 both; fletchings 120.00° |
+| pistol (poses cocked, locked back) | 6662 / 1730 / 1184 | 7k / 2k / 500 | 34 x 138 x 205; barrel 118.0; bore Ø 9 opening; slide 17, 34 mm clear; magazine 60, 120 mm clear |
+| revolver (loaded; pose open) | 6834 / 1928 / 1168 (loaded 7602 / 2796 / 1168) | 7k / 2k / 500 | 235 long; cylinder 36.0 x 40.0; six chambers clear for Ø 9.60; cylinder 30, 60° clear with its rounds (run.mjs's own motion check) |
+| bolt-rifle (poses turned, open) | 9344 / 4032 / 1854 | 8k / 2.5k / 700 | 1110 long; barrel 600; the bolt turns 30-90° clear; locked: drawn 3 mm it hits the ring |
 
-The estimates in section 5 were low for the parts that carry the identity: the coin's 180 reeds and 240 beads, the
-katana's two cords (about 7k), the shield's 200 stitches, the pistol's chequering (4.7k). Every level keeps LOD 1 <=
-0.5 and LOD 2 <= 0.2 of LOD 0.
+Every level keeps LOD 1 <= 0.5 and LOD 2 <= 0.2 of LOD 0. Budgets raised in phase 3: katana LOD 0 22000 (the
+nodules, 5.9k), pistol LOD 2 1300, pressure-plate stone 3500.
 
-### 6.2 Deviations from the spec, and why
+### 6.2 Phase 3 changes
+
+- **Workarounds removed** (the kernel and run.mjs fixes): `turnCheck` is gone from kit.mjs and the revolver (the
+  cylinder's rounds are now grandchildren in run.mjs's motion check); the pressure plate's travel is a `slides` with
+  `{ignore: springs}` at every level, not pose-only; the arrow variant is on the ground (per-variant `origin`), lying
+  on its hen feathers, not a grip origin in the air.
+- **Finishes** (the GPU review's near-black parts): new slots `iron` #77736c r0.62 m0.75 (key, padlock, lever, shield
+  boss and rivets, tsuba, fuchi, kashira, arrowhead) and `steel-blued` #414a56 r0.32 m0.85 (pistol, revolver,
+  rifle). The pressure plate is galvanised chequer plate (`steel-galv`), springs `steel-dark`. Brass key stays brass.
+- **Pistol reshaped**: rounded dust cover and beavertail (arcs), a separate 11 mm trigger guard, a lofted grip frame
+  of superellipse sections with a palm swell, lofted panels with chequering on the curved face, a 4 mm top bevel and
+  a nose chamfer on the slide. It still reads a little boxy in the 3/4 view at render distance.
+- **Sword from the photo comparison**: the longsword's cross 254 -> 185 mm, shoulders 45 -> 36 mm, the 85% width 0.44
+  -> 0.36 of it, wheel pommel Ø 48 x 32 mm; the arming sword's shoulders 50 -> 55 mm, 85% width 0.84 -> 0.65. The Met
+  publishes only L, blade length and mass; these widths come from the solved photos below.
+- **Padlock from the V&A photos** (O380788, O384554): the body runs into a pointed foot with swept sides (was a
+  straight V); body 85 mm tall; shackle legs at ±34 mm.
+- **Katana**: ray-skin nodules (Ø 1.4, 0.25 mm proud, 3.2 mm staggered) where the cord windows leave it bare.
+- **Views**: coin and gem views framed to fill (OrbitControls' minDistance lowered, camera autoNearFar off with the
+  view's near/far); the 1.8 m figure is off for items under 0.3 m and stands behind-right of the rest, out of the
+  cameras' line; held items are lifted (sword, katana 0.25 m, shield 0.42, bow 1.0, guns 0.08-0.12, lever 0.25).
+
+### 6.3 Photo comparisons (section 4.1)
+
+Met Open Access photos (public domain), GrabCut masks, a frontal camera solved per photo (scale, roll, position:
+a 2D similarity on the tip, the pommel's end and the cross tips, at the Met's L and the blade length; f = 6 H), the
+model rendered on the GPU (ANGLE Metal) as a silhouette from that camera, then scored. Files:
+scratchpad/gameplay/compare/ (cameras.json, scores.json, overlay-*.png, overlays.png, renders/).
+
+| Photo | Model | Role | Reproj. RMS | IoU | Outline mean | Features (model - photo) |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2006.564 (27966) | longsword | fit | 0.0 px | 0.823 | 1.5 mm | length -5.7, cross -1.9, blade width +0.0, pommel +1.9 mm |
+| 07.53.2 (25601) | arming | fit | 25.5 px | 0.715 | 6.1 mm | cross -1.5, blade width -7.4, pommel -10.4 mm |
+| X.11 (21811) | katana (blade, habaki, tang) | fit | 0.0 px | 0.843 | 1.4 mm | length +10.1, sori (with tang) -2.0 mm |
+| 14.25.1196 (35888) | longsword | fit | 8.4 px | 0.330 | 15.6 mm | another type (cross 247 wide, a different blade) |
+| 32.75.225 (23367) | longsword | held back | 42.7 px | 0.329 | 17.0 mm | another type (curved quillons, +156 mm cross row) |
+
+The widths were fitted on 27966, 25601 and 21811; 35888 and the held-back 23367 are other longsword types (their
+published crosses and blades differ from the model's type), so their low scores say the model is one type, not that
+the fit is loose. The arming photo has a cast shadow: its mask is a fixed threshold (35) without GrabCut. No photo
+was reachable for the guns, bow, shield, coin, gem, key, lever, plate, potion or ammo can (Wikimedia Commons answers
+429); the V&A padlocks were compared by eye only.
+
+### 6.4 Deviations from the spec, and why
 
 - **Firearms' grip frame** (pistol, revolver, rifle): the origin is at the fist's centre on the grip's axis, but +y is
-  the bore's normal and +z the bore, not +y up the grip's rake (0.3). The rake is built into the model. Why: run.mjs
-  turns moving parts about x, y or z only (the cylinder and the bolt turn about the bore) and the catalog's
-  `extras.axis` is one of those; a bore-aligned frame is also the usual firearm convention. Open for the user.
-- **Sword**: the longsword's cross 12 -> 8 mm square (spec 14 -> 9) and its wheel pommel 22 mm thick (spec 25), so the
-  Met's 1560 g holds with a 90 mm balance; the grip is 199 mm (it follows the overall length); the arming sword's
-  pommel 50 x 32 x 24 mm (spec 40 tall: the overall length 959 leaves 32). The fist's centre is half a hand breadth
-  (45 mm) below the cross. Thickness solved: longsword 8.5 mm at the shoulders, arming 6.75 mm (capped at 7: X blades
-  are flat), so the arming sword balances at 182 mm (reported).
+  the bore's normal and +z the bore, not +y up the grip's rake (0.3). The rake is built into the model. A bore-aligned
+  frame is the usual firearm convention. Open for the user.
+- **Sword**: see 6.2; the longsword's grip is 206 mm (it follows the overall length); the arming sword's pommel 50 x
+  32 x 24 mm (spec 40 tall). Thickness solved for the mass and balance: longsword 9.25 mm at the shoulders, arming
+  6.75 mm (capped at 7), so the arming sword balances at 169 mm (reported).
 - **Padlock**: 95 mm deep (spec 45 mm), so its own 139 mm key reaches the wards: the V&A's box padlocks are 9.2 and
-  9.8 cm deep. Two ring wards (one part `ward`) for the key's two slots. The shackle's pin is 87.5 mm up; the band's
-  slot is as wide as the free leg's path as it turns out.
-- **Lever**: the quadrant is an edge-notched arc plate (a signal frame's quadrant) instead of a slotted arc; the
-  lever stands out of the wall and the standard's "vertical" is the wall's normal; the catch carries its rod, the
-  squeeze handle is pinned beside the grip (the link between them is not modelled).
-- **Pressure plate**: the springs deform, so at LOD 0 the plate's travel is checked in two poses (10, 20 mm) with
-  the springs compressed to match; at LOD 1 and 2 (no springs) it is also a slide. Its LOD 0 node has no limits.
-- **Ammo can**: the hinge pin is below the skirt's edge and outside it (a pin higher up would swing the skirt into
-  the body); the latch is a cam lever on a keeper of the body hooking a lip of the lid; LOD 2 drops the gasket and the
-  pins.
-- **Potion**: the inside is 139.9 mL brim-full (the class's nominal 100 mL is to the neck); the cork tapers 25.2 ->
-  21.2 mm so it meets the lip.
-- **Gem**: the girdle is 2% at its thinnest (between the girdle facets' corners: graded so), 3.8% at the corners; it
-  stands on its culet.
-- **Key**: its bit runs from the shank's axis to 18 mm; its collar is welded onto the bow (an overlap).
-- **Katana**: the over cord stays lifted over its whole crossing (the cords cross at about 32° and overlap for ±19 mm
-  along each other); the cords stand 0.35 mm off the skin (their facets' sagitta on the oval's tightest curve);
-  the menuki sit in windows, not under the cords.
-- **Longbow**: the 1.98 m is measured along the stave's centre line (the Mary Rose figure is a stave's length), not
-  as the braced chord (1943 mm, reported). The arrow variant's origin is 25 mm ahead of its nock (run.mjs reads one
-  `meta.origin` per module, `grip` here), with a `rest` socket, not on the ground. Its nock slot is 9 mm deep (the
-  drawn string leaves it at an angle).
-- **Pistol**: the hammer cocks through 75° (60° leaves it in the slide's path); the slide's travel is checked in
-  pose `cocked`; the recoil guide's end sits in the dust cover.
-- **Revolver**: the grip is raked 22° (chosen); the frame is relieved on its left where the cylinder, the crane and
-  the rod swing (their swept outlines, exact arc slots); LOD 2 shows no chambers (spec: 1 mm discs) to hold 0.2 of
-  LOD 0; the rounds hang on the crane and the cylinder's turn with them is checked by `turnCheck` (run.mjs moves
-  direct children only).
-- **Bolt rifle**: stock and handguard are one outline split at y = -4 mm; the receiver is bedded 0.2 mm off; at LOD 2
-  the lugs, their recess and raceways (inside the receiver) are left out, so the locked check runs at LOD 0 and 1.
+  9.8 cm deep.
+- **Lever**: the quadrant is an edge-notched arc plate; the lever stands out of the wall.
+- **Ammo can**: the hinge pin is below the skirt's edge and outside it; LOD 2 drops the gasket and the pins.
+- **Potion**: the inside is 139.9 mL brim-full (the nominal 100 mL is to the neck).
+- **Gem**: the girdle is 2% at its thinnest, 3.8% at the corners; it stands on its culet.
+- **Katana**: the over cord stays lifted over its whole crossing; the cords stand 0.35 mm off the skin.
+- **Longbow**: the 1.98 m is along the stave's centre line (braced chord 1943 mm, reported); the arrow's nock slot is
+  9 mm deep.
+- **Pistol**: the hammer cocks through 75°; the slide's travel is checked in pose `cocked`.
+- **Revolver**: grip raked 22°; LOD 2 shows no chambers.
+- **Bolt rifle**: stock and handguard are one outline split at y = -4 mm; LOD 2 leaves out the lugs.
 
-### 6.3 Not done
+### 6.5 Not done
 
-- **GPU review**: the GPU host has rendered with SwiftShader only (software) since this phase's first render
-  (every lane: the guarded shoot script aborts, `probe renderer: ... SwiftShader`); no sheet has been looked at. The
-  render setup is ready (`scratchpad/gameplay/render.sh`, `fetch.sh`, `views/v2.json`).
-- **Reference photos**: no camera solved, no outline overlap scored (section 4.1).
-- The katana's ray-skin nodules (0.4); the coin's LOD 2 diameter is across the 12-gon's corners.
-- Catalog entries, socket nodes, anchors, variant items and facets: the parent's step (section 7).
+- Photos for the assets listed in 6.3; the revolver's one photo (2019.444) is a 6 in top-break, proportions only.
+- The pistol could still be less boxy (the 3/4 view); the coin's LOD 2 diameter is across the 12-gon's corners.
 
 ## 7. Needs from the shared tools
 

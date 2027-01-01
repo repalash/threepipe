@@ -23,24 +23,27 @@ export const meta = {id: 'padlock', label: 'Iron box padlock with key', originPa
     poses: [{label: 'unlocked', params: {unlocked: true}}, {label: 'open', params: {unlocked: true, open: 100}}]}
 
 export function build(b) {
-    const lod = b.lod, iron = 'steel-dark', T = 2 * MM
-    const W = 0.085, Hb = 0.080, yS = 0.035, H = 0.133 // body width, body height, where the sides turn to the point, overall
+    const lod = b.lod, iron = 'iron', T = 2 * MM
+    const W = 0.085, Hb = 0.085, yS = 0.034, H = 0.133 // body width, body height, where the sides turn in to the point, overall
     const k = keySizes(0.139)
-    const yk = 0.042 // the keyhole's axis
+    const yk = 0.050 // the keyhole's axis
     // depth from the key: escutcheon front face to the key's collar 0.2 mm (running clearance), the tip 0.5 mm short of
     // the back plate's inner face
     const uCollar = k.bowL - 0.002 * k.s + k.collarL
     // the plates' outer faces apart (Dp), the body centred on z = 0
     const Dp = k.L - uCollar + 0.3 * MM
     const zb = -Dp / 2, zf = zb + Dp // the back plate's outer face; the front plate's outer face (the escutcheon on it)
-    const outline = [[W / 2, Hb], [-W / 2, Hb], [-W / 2, yS], [0, 0], [W / 2, yS]]
+    // the body "rectangular running into a point below" (V&A O380788): its bottom sweeps in from the corners to a short spike
+    const foot = [[W / 2, yS], [0.030, 0.0300], [0.019, 0.0255], [0.0105, 0.0185], [0.0045, 0.0090], [0, 0]]
+    const outline = [[W / 2, Hb], [-W / 2, Hb], ...foot.map(([x, y]) => [-x, y]), ...[...foot].reverse().slice(1)]
     put(b, 'plate-front', iron, chamferPrism(outline, 'z', zf - T, zf, lod < 2 ? 0.8 * MM : 0), {smooth: 20})
     put(b, 'plate-back', iron, chamferPrism(outline, 'z', zb, zb + T, lod < 2 ? 0.8 * MM : 0), {smooth: 20})
     put(b, 'band', iron, ringPrism(outline, offset(outline, -T), 'z', zb + T, zf - T), {smooth: 20})
     b.touches('band', 'plate-front', 'riveted between the plates'); b.touches('band', 'plate-back', 'riveted between the plates')
     // the escutcheon: a pointed oval round the keyhole, 34 x 50 mm, 2 mm (chosen)
     const esc = []
-    for (let i = 0; i < 16; i++) { const t = 2 * Math.PI * i / 16, x = 0.017 * Math.sin(t) * (0.6 + 0.4 * Math.abs(Math.cos(t))), y = yk + 0.025 * Math.cos(t); esc.push([x, y]) }
+    const nE = [16, 12, 8][lod]
+    for (let i = 0; i < nE; i++) { const t = 2 * Math.PI * i / nE, x = 0.017 * Math.sin(t) * (0.6 + 0.4 * Math.abs(Math.cos(t))), y = yk + 0.025 * Math.cos(t); esc.push([x, y]) }
     put(b, 'escutcheon', iron, chamferPrism(esc, 'z', zf, zf + T, lod < 2 ? 0.6 * MM : 0), {smooth: 20})
     b.touches('escutcheon', 'plate-front', 'riveted on')
     // the keyhole: a round hole for the shank (0.3 mm play) and a slot for the bit (0.3 mm play), through escutcheon and
@@ -71,7 +74,7 @@ export function build(b) {
         b.allowOverlap('ward', 'band', 'boxes only: inside the box')
     }
     // the shackle: an arch of a 10 x 8 mm bar, its knuckle on a pin at the top left, its free leg through the band's slot
-    const xp = -0.028, yp = 0.0875, legX = 0.028, yEnd = 0.067, Ra = (legX - xp) / 2, yArc = H - 5 * MM - Ra
+    const xp = -0.034, yp = 0.0925, legX = 0.034, yEnd = 0.072, Ra = (legX - xp) / 2, yArc = H - 5 * MM - Ra
     const arcN = [16, 10, 6][lod]
     const path = [[xp, yp, 0], [xp, yArc, 0]]
     for (let i = 1; i < arcN; i++) { const a = Math.PI - Math.PI * i / arcN; path.push([(xp + legX) / 2 + Ra * Math.cos(a), yArc + Ra * Math.sin(a), 0]) }
@@ -85,7 +88,7 @@ export function build(b) {
     const pinR = 3 * MM
     b.cyl('pin-hole', null, [xp, yp, -6 * MM], pinR + 0.3 * MM, 12 * MM, {axis: 'z', segments: [24, 16, 12][lod]})
     const cuts = ['pin-hole']
-    if (lod === 0) { b.box('notch', null, [legX + 3 * MM, 0.0702, -6 * MM], [legX + 7 * MM, 0.0738, 6 * MM]); cuts.push('notch') }
+    if (lod === 0) { b.box('notch', null, [legX - 7 * MM, 0.0752, -6 * MM], [legX - 3 * MM, 0.0788, 6 * MM]); cuts.push('notch') } // (in the leg's inner face)
     b.cut('shackle', cuts)
     // the lugs either side of the knuckle (0.3 mm play), on the band's top; the pin through them
     for (const [i, s] of [[0, -1], [1, 1]]) {
@@ -113,10 +116,10 @@ export function build(b) {
     const unlocked = !!b.params.unlocked
     if (lod === 0) {
         const bx = unlocked ? 4.5 * MM : 0
-        b.box('bolt-guide', iron, [legX + 5.5 * MM, 0.0675, zIn], [W / 2 - T, 0.0705, zf - T])
-        b.box('bolt', iron, [legX + 3.3 * MM + bx, 0.0705, -3 * MM], [legX + 6.8 * MM + bx, 0.0735, 3 * MM])
-        b.contact('bolt', 'bolt-guide')
-        b.touches('bolt-guide', 'band', 'riveted to the band\'s side'); b.touches('bolt-guide', 'plate-front', 'between the plates'); b.touches('bolt-guide', 'plate-back', 'between the plates')
+        b.box('bolt-guide', iron, [legX - 20 * MM, 0.0725, zIn], [legX - 5.5 * MM, 0.0755, zf - T])
+        b.box('bolt', iron, [legX - 6.8 * MM - bx, 0.0755, -3 * MM], [legX - 3.3 * MM - bx, 0.0785, 3 * MM])
+        b.contact('bolt', 'bolt-guide'); b.allowOverlap('bolt-guide', 'band', 'boxes only: inside the box')
+        b.touches('bolt-guide', 'plate-front', 'between the plates'); b.touches('bolt-guide', 'plate-back', 'between the plates')
         b.allowOverlap('bolt', 'shackle', 'boxes only: in the leg\'s notch with 0.3 mm play'); b.allowOverlap('bolt', 'band', 'boxes only')
         b.allowOverlap('bolt-guide', 'shackle', 'boxes only')
         // rivets round the plates, 12 a side (LOD 0)
@@ -124,6 +127,7 @@ export function build(b) {
         for (let i = 0; i < ring.length; i++) { const a = ring[i], c = ring[(i + 1) % ring.length], n = Math.max(1, Math.round(Math.hypot(c[0] - a[0], c[1] - a[1]) / 0.022)); for (let j = 0; j < n; j++) per.push([a[0] + (c[0] - a[0]) * j / n, a[1] + (c[1] - a[1]) * j / n]) }
         per.forEach(([x, y], i) => {
             if (Math.abs(x) < 0.02 && Math.abs(y - yk) < 0.03) return // under the escutcheon
+            if (y < 0.022) return // not in the foot's narrow spike
             b.part(`rivet-f-${i}`, iron, 'fastener/rivet', {d: 3 * MM, length: 2 * MM, lod: 1}, {position: [x, y, zf], rotation: [Math.PI / 2, 0, 0]})
             b.part(`rivet-b-${i}`, iron, 'fastener/rivet', {d: 3 * MM, length: 2 * MM, lod: 1}, {position: [x, y, zb], rotation: [-Math.PI / 2, 0, 0]})
         })

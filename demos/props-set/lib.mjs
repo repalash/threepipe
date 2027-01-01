@@ -89,6 +89,8 @@ export const SLOTS = {
     silver: {color: '#d6d6d3', roughness: 0.25, metalness: 1}, // the silver coin
     liquid: {color: '#a3122a', roughness: 0.08, metalness: 0, opacity: 0.85}, // potion fill (colour per variant)
     ivory: {color: '#e9e2cf', roughness: 0.5, metalness: 0}, // ray skin (same), horn nocks (colour override)
+    iron: {color: '#77736c', roughness: 0.62, metalness: 0.75}, // hand-forged and cast iron, oiled (keys, locks, levers, bosses, tsuba)
+    'steel-blued': {color: '#414a56', roughness: 0.32, metalness: 0.85}, // blued and black-oxide gun steel (slides, frames, barrels)
     // town buildings (set 10): add this set's slots here only
     slate: {color: '#4a4f57', roughness: 0.7, metalness: 0}, // natural slate: smoother and bluer than shingle (town-set.spec.md 0.7)
     'clay-tile': {color: '#9a4a32', roughness: 0.85, metalness: 0}, // clay plain tiles, ridge tiles, chimney pots
