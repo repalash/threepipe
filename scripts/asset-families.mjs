@@ -30,11 +30,18 @@ const BOARD = 'https://files.threepipe.org/p/asset-inventory/board.html'
 
 // ---- reading
 
-/** The families of an inventory: id → {node, path: [names of its groups]} */
+/** The families of an inventory: id → {node, path: [names of its groups], in: id of its group} */
 export function familiesOf(doc) {
     const out = new Map()
-    const walk = (n, at) => n.children ? n.children.forEach(c => walk(c, [...at, n.name])) : out.set(n.id, {node: n, path: at})
+    const walk = (n, at, group) => n.children ? n.children.forEach(c => walk(c, [...at, n.name], n.id)) : out.set(n.id, {node: n, path: at, in: group})
     doc.library.forEach(n => walk(n, []))
+    return out
+}
+
+/** Its groups: {id, name, in: id of the group around it} */
+export function groupsOf(doc) {
+    const out = [], walk = (n, group) => { if (n.children) { out.push({id: n.id, name: n.name, in: group}); n.children.forEach(c => walk(c, n.id)) } }
+    doc.library.forEach(n => walk(n))
     return out
 }
 
@@ -176,12 +183,14 @@ const board = key => publishNewest(live, doc => writeBoard(doc, key))
 
 /** The page: every family, where it stands and its pictures */
 async function writeBoard(doc, key) {
-    const stands = stand(doc, await catalogModels(key))
+    const stands = stand(doc, await catalogModels(key)), at = familiesOf(doc)
     const data = {
         revision: doc.revision, updated: doc.updated,
         projects: (doc.projects || []).map(({id, name, by, list, picture}) => ({id, name, by, list, picture})),
         outside: (doc.outside || []).reduce((n, o) => n + o.models.length, 0),
-        families: stands.map(s => ({...s, path: s.path, models: s.models.map(m => ({n: m.name, l: m.label, s: m.status, t: m.thumb_url, u: m.url}))})),
+        groups: groupsOf(doc),
+        games: (doc.genres || []).map(({id, name, about, needs, signature, games}) => ({id, name, about, needs, signature: signature || [], games: games.map(g => g.name)})),
+        families: stands.map(({path: _, ...s}) => ({...s, in: at.get(s.id).in, uses: at.get(s.id).node.uses, models: s.models.map(m => ({n: m.name, l: m.label, s: m.status, t: m.thumb_url, u: m.url}))})),
     }
     const page = fs.readFileSync(path.join(import.meta.dirname, 'asset-families.html'), 'utf8')
         .replace('/*DATA*/null', () => JSON.stringify(data).replace(/</g, '\\u003c'))

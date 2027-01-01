@@ -6,122 +6,240 @@
 <title>What we make</title>
 <!-- Written by scripts/asset-families.mjs (board): DATA is filled in there. Edit the template, not the page on the cloud. -->
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0d1217);--ink:light-dark(#10202b,#e9f0f4);--dim:light-dark(#576975,#93a5b1);--line:light-dark(#dde4e8,#25313a);--tile:light-dark(#f1f4f6,#161f27);
- --catalog:light-dark(#0b7a53,#4fd09d);--review:light-dark(#b35300,#ffab5c);--making:light-dark(#1763c7,#79b4ff);--wanted:light-dark(#8896a0,#63747f)}
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#191919);--plane:light-dark(#F7F7F5,#121212);--ink:light-dark(#1F2023,#efefef);--muted:light-dark(#62656C,#a3a3a3);--line:light-dark(#DCDCD8,#3a3a3a);--pic:light-dark(#F2F2EF,#b3b6b8);--acc:light-dark(#2F5BD3,#8fb0ff);
+--catalog:light-dark(#00b894,#00a888);--review:light-dark(#f47230,#e76624);--making:light-dark(#257de0,#338ced);--wanted:light-dark(#8A8D93,#8d8d8d)}
 *{box-sizing:border-box;min-width:0}
-html{scroll-padding-top:130px}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
-.in{max-width:1240px;margin:auto;padding-inline:max(16px,env(safe-area-inset-left))}
-header{padding-block:28px 12px}
-h1{font-size:clamp(30px,5vw,44px);line-height:1.05;margin:0 0 8px;letter-spacing:-.02em}
-header p{margin:0;color:var(--dim);max-width:68ch}
-#bar{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line);padding-block:10px}
-#states{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-button,input,select{font:inherit;color:inherit}
-#states button{min-height:56px;border:0;border-radius:10px;background:var(--tile);text-align:left;padding:7px 12px;cursor:pointer;border-bottom:4px solid var(--c)}
-#states b{display:block;font-size:22px;line-height:1.15}
-#states span{font-size:14px;color:var(--dim)}
-#states [aria-pressed=true]{background:var(--c);color:var(--bg)}#states [aria-pressed=true] span{color:inherit}
-#find{display:flex;gap:8px;margin-top:8px}
-#find input{flex:1;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 12px}
-#find select{min-height:44px;max-width:45%;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 8px}
-:focus-visible{outline:3px solid var(--making);outline-offset:2px}
-h2{font-size:20px;margin:30px 0 10px}h2 small{font-weight:400;color:var(--dim);font-size:15px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
-.f{border:0;padding:0 0 9px;border-radius:10px;background:var(--tile);text-align:left;cursor:pointer;overflow:hidden;display:flex;flex-direction:column}
-.f .p{display:block;aspect-ratio:4/3;width:100%;object-fit:cover;background:light-dark(#e3e9ec,#a9b6bd)}
-.f .p.no{background:light-dark(#e3e9ec,#1d2831);display:grid;place-items:center;color:var(--dim);font-size:13px;padding:8px;text-align:center}
-.f b{display:block;padding:8px 10px 0;line-height:1.25;overflow-wrap:anywhere}
-.f i{font-style:normal;font-size:13px;color:var(--dim);padding:2px 10px 0;overflow-wrap:anywhere}
-.f i::before,.dot::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:6px}
+[hidden]{display:none!important}
+body{margin:0;background:var(--plane);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,'Segoe UI',sans-serif;overflow-x:clip}
+header,main{max-width:1240px;margin:0 auto;padding-inline:max(16px,3vw)}
+header{padding-block:28px 8px}
+h1{font-size:clamp(28px,4vw,38px);line-height:1.1;margin:0 0 8px;letter-spacing:-.02em}
+header p{margin:0;max-width:68ch;color:var(--muted)}
+a{color:inherit}button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.bar{position:sticky;top:0;z-index:3;background:var(--plane);display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding-block:12px}
+.tabs{display:flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--bg)}
+.tabs button{border:0;background:none;color:var(--muted);font-size:15px;height:44px;padding:0 16px;cursor:pointer;white-space:nowrap}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.bar input,.bar select{font:inherit;height:44px;padding:0 12px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink)}
+.bar input{flex:1 1 180px;max-width:320px}.bar select{flex:0 1 190px}
+.key{display:flex;flex-wrap:wrap;gap:2px;font-size:14px;color:var(--muted);margin-left:-8px}
+.key button{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 8px;border:0;border-radius:9px;background:none;cursor:pointer;color:inherit}
+.key b{color:var(--ink);font-weight:600}.key [aria-pressed=true]{background:var(--ink);color:var(--bg)}.key [aria-pressed=true] b{color:inherit}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
 .catalog{--c:var(--catalog)}.review{--c:var(--review)}.making{--c:var(--making)}.wanted{--c:var(--wanted)}
-.slim{display:flex;flex-wrap:wrap;gap:6px}.slim .f{display:inline-flex;padding:0;min-height:36px;justify-content:center}.slim .f b{font-weight:400;padding:4px 11px}.slim i{display:none}
-dialog{width:min(900px,calc(100vw - 24px));max-height:88dvh;border:0;border-radius:14px;background:var(--bg);color:var(--ink);padding:20px;overflow:auto}
-dialog::backdrop{background:#000a}
-dialog h2{margin:0 44px 4px 0;font-size:26px}
-dialog .x{position:absolute;right:12px;top:12px;width:44px;height:44px;border:0;border-radius:10px;background:var(--tile);font-size:20px;cursor:pointer}
-dialog p{margin:6px 0;color:var(--dim)}dialog code{color:var(--ink);overflow-wrap:anywhere;font-size:14px}
-dialog a{color:var(--making);overflow-wrap:anywhere}
-.m{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}
-.m a{text-decoration:none;color:inherit;font-size:14px;line-height:1.3}
-.m img,.m .no{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;background:light-dark(#e3e9ec,#a9b6bd);margin-bottom:5px}
-footer{padding-block:36px 60px;color:var(--dim);font-size:14px}
-@media(max-width:520px){#states button{padding:6px 8px}#states b{font-size:18px}#states span{font-size:13px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}header{padding-top:18px}}
+.trail{display:flex;flex-wrap:wrap;gap:2px 6px;align-items:center;font-size:14px;color:var(--muted);min-height:30px;padding-bottom:10px}
+.trail a{padding:4px 2px}.trail b{color:var(--ink);font-weight:600}
+.stage{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,340px) minmax(0,1fr);gap:0 64px;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:28px 24px;min-height:460px}
+.stage>svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.stage path{fill:none;stroke:var(--line);stroke-width:2}
+.side{display:flex;flex-direction:column;gap:14px;position:relative}
+.side h2,.panel h2{font-size:14px;font-weight:600;color:var(--muted);margin:0}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.in .row{justify-content:flex-end}.in h2{text-align:right}
+.rel{font-size:14px;color:var(--muted);padding:5px 2px}
+.chip{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:4px 11px;border:1px solid var(--line);border-radius:9px;background:var(--bg);text-decoration:none;font-size:15px;line-height:1.3;cursor:pointer;overflow-wrap:anywhere}
+.chip.out{border-style:dashed}
+.chip:hover{border-color:var(--acc);color:var(--acc)}.trail a:hover,.card a:hover{color:var(--acc)}
+.more{font-size:14px;border:0;background:none;color:var(--acc);cursor:pointer;padding:8px 2px}
+.card{position:relative;background:var(--bg);border:2px solid var(--c,var(--ink));border-radius:14px;padding:20px}
+.card .what{display:flex;align-items:center;gap:7px;font-size:14px;color:var(--muted)}
+.card h2{font-size:25px;line-height:1.15;margin:6px 0 0;letter-spacing:-.01em;overflow-wrap:anywhere}
+.card img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:9px;background:var(--pic);margin-top:14px}
+.card p{margin:12px 0 0}.card a{text-underline-offset:4px}
+.way{margin-top:16px;padding-top:12px;border-top:1px solid var(--line);font-size:14px;color:var(--muted)}
+.way b{display:block;color:var(--ink);font-weight:600;margin-bottom:2px}
+code{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}
+.panel{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:18px 20px 20px;margin-bottom:16px;scroll-margin-top:130px}
+.stage+.panel{margin-top:16px}
+.panel h2{margin-bottom:12px}.panel h2 a{color:var(--ink);font-size:17px;text-decoration:none}.panel h2 a:hover{color:var(--acc)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:10px}
+.f{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:9px;overflow:hidden;text-decoration:none;padding-bottom:9px;background:var(--bg)}
+.f:hover{border-color:var(--acc)}.f:hover b{color:var(--acc)}
+.pic{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--pic)}
+.pic.no{display:grid;place-items:center;text-align:center;background:var(--plane);color:var(--muted);font-size:13px;padding:8px}
+.f b{font-weight:600;font-size:15px;line-height:1.25;padding:9px 10px 0;overflow-wrap:anywhere}
+.f small{display:flex;gap:6px;align-items:baseline;font-size:13px;line-height:1.35;color:var(--muted);padding:3px 10px 0;overflow-wrap:anywhere}
+.f small .dot{width:9px;height:9px}
+.grid+.row{margin-top:12px}
+.note{font-size:14px;color:var(--muted);padding-block:14px 40px;max-width:76ch;margin:0}
+@media(max-width:900px){.stage{grid-template-columns:minmax(0,1fr);gap:24px;padding:16px}.stage>svg{display:none}.card{order:-2}.side.outgo{order:-1}.side:not(:has(.row)){display:none}.in .row{justify-content:flex-start}.in h2{text-align:left}}
+@media(max-width:620px){header{padding-top:20px}.bar{position:static}.tabs,.bar input{flex:1 1 100%;max-width:none}.tabs button{flex:1}.bar select{flex:1 1 100%}.panel{padding:14px 14px 16px;scroll-margin-top:12px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
 <body>
-<header class="in"><h1>What we make</h1><p>Every thing our games can use, once. Each one may have many versions. Search before making anything: if it is here, make it better instead.</p></header>
-<div id="bar"><div class="in">
-<div id="states" role="group" aria-label="Where it stands"></div>
-<div id="find"><input id="q" type="search" placeholder="Search: oak, garage door, lamp" aria-label="Search"><select id="project" aria-label="Made in"></select></div>
-</div></div>
-<main class="in" id="list"></main>
-<footer class="in" id="foot"></footer>
-<dialog id="one"></dialog>
+<header>
+<h1>What we make</h1>
+<p>Every thing our games can use, once, in as many versions as we like. Search before making anything: if it is here, make it better instead.</p>
+</header>
+<main>
+<div class="bar">
+<div class="tabs"><button id="tab-all" aria-pressed="true">Everything</button><button id="tab-one" aria-pressed="false">One at a time</button></div>
+<input id="find" type="search" placeholder="Search: oak, garage door" aria-label="Search">
+<select id="project" aria-label="Made in"></select>
+<div class="key" id="key" role="group" aria-label="Where it stands"></div>
+</div>
+<nav class="trail" id="trail" aria-label="Where you have been" hidden></nav>
+<section class="stage" id="stage" hidden></section>
+<section class="panel" id="versions" hidden></section>
+<div id="all"></div>
+<p class="note" id="note"></p>
+</main>
 <script>
 {
 const D = /*DATA*/null, $ = id => document.getElementById(id), E = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
 const STATE = {catalog: 'In the catalog', review: 'To review', making: 'Being made', wanted: 'Wanted'}
-const LABEL = {ok: '', wip: 'in progress', pending: 'to review'}
-const P = new Map(D.projects.map(p => [p.id, p])), link = u => /^https?:\/\//.test(u ?? '') ? E(u) : ''
-const H = new URLSearchParams(location.hash.slice(1))
-let state = STATE[H.get('state')] ? H.get('state') : '', open = ''
-$('q').value = H.get('q') ?? ''
-$('project').innerHTML = `<option value="">Every project</option><option value="many">In more than one place</option>` + D.projects.map(p => `<option value="${E(p.id)}">${E(p.name)}</option>`).join('')
-$('project').value = H.get('in') ?? ''
-const places = f => new Set([...f.projects.filter(p => p.made).map(p => p.project), ...f.models.length ? ['catalog'] : []]).size
-const text = new Map(D.families.map(f => [f, [f.id, f.name, ...f.variants, ...f.path, ...f.models.flatMap(m => [m.n, m.l]), ...f.projects.map(p => p.item)].join(' ').toLowerCase()]))
-const who = f => f.claim ? f.claim.by : [...new Set(f.projects.filter(p => p.made).map(p => P.get(p.project)?.name ?? p.project))].join(', ')
-const pic = u => link(u) ? `<img class="p" loading="lazy" decoding="async" alt="" src="${link(u)}">` : '<span class="p no">No picture yet</span>'
-// a project's own picture of its item, while the catalog has none
+const url = u => /^https?:\/\//.test(u ?? '') ? E(u) : ''
+const many = (n, one, more = one + 's') => `${n} ${n === 1 ? one : more}`
+
+// ---- the graph: families, the groups they are in, the projects that make them, the games that need them
+
+const F = new Map(D.families.map(f => [f.id, f])), G = new Map(D.groups.map(g => [g.id, g])), P = new Map(D.projects.map(p => [p.id, p])), K = new Map(D.games.map(g => [g.id, g]))
+const up = id => { const out = []; for (let g = G.get(id); g; g = G.get(g.in)) out.push(g); return out }
+const top = f => up(f.in).at(-1)
+const usedIn = new Map()
+for (const f of D.families) for (const u of f.uses ?? []) usedIn.set(u, [...usedIn.get(u) ?? [], f])
+const needs = f => { const at = new Set([f.id, ...up(f.in).map(g => g.id)]); return D.games.filter(g => g.needs.some(n => at.has(n))) }
+/** A project's own picture of its item, while the catalog has none */
 const own = p => p.made && P.get(p.project)?.picture ? P.get(p.project).picture.replaceAll('{item}', encodeURIComponent(p.item)) : ''
+const waits = f => f.models.filter(m => m.s === 'pending').length
+const inState = (f, s) => f.state === s || s === 'review' && waits(f) > 0
+const places = f => new Set([...f.projects.filter(p => p.made).map(p => p.project), ...f.models.length ? ['catalog'] : []]).size
+const who = f => f.claim ? f.claim.by : [...new Set(f.projects.filter(p => p.made).map(p => P.get(p.project)?.name ?? p.project))].join(', ')
+const words = new Map(D.families.map(f => [f, [f.id, f.name, ...f.variants, ...up(f.in).map(g => g.name), ...f.models.flatMap(m => [m.n, m.l]), ...f.projects.map(p => p.item)].join(' ').toLowerCase()]))
+
+// ---- parts of the page
+
+const picture = u => url(u) ? `<img class="pic" loading="lazy" decoding="async" alt="" src="${url(u)}">` : '<span class="pic no">No picture yet</span>'
+const at = (kind, id) => `#${kind}=${encodeURIComponent(id)}`
+const chip = (kind, x, text = x.name) => `<a class="chip ${kind === 'id' ? x.state : ''}" href="${at(kind, x.id)}">${kind === 'id' ? '<span class="dot"></span>' : ''}${E(text)}</a>`
+const SHOWN = 8
+const row = (rel, chips) => chips.length ? `<div class="row">${rel ? `<span class="rel">${rel}</span>` : ''}${chips.slice(0, SHOWN).join('')}${chips.length > SHOWN ? `<button class="more">${chips.length - SHOWN} more</button><template>${chips.slice(SHOWN).join('')}</template>` : ''}</div>` : ''
+const side = (cls, title, rows) => `<div class="side ${cls}">${rows.some(Boolean) ? `<h2>${title}</h2>${rows.join('')}` : ''}</div>`
 const tile = f => {
-    const shown = f.models.find(m => m.t && (state !== 'review' || m.s === 'pending')) ?? f.models.find(m => m.t), n = f.models.length, wait = f.models.filter(m => m.s === 'pending').length
-    return `<button class="f ${f.state}" data-id="${E(f.id)}">${f.state === 'wanted' ? '' : pic(shown?.t ?? f.projects.map(own).find(Boolean))}<b>${E(f.name)}</b><i>${
-        f.state === 'making' ? E(who(f)) : n ? `${n} version${n > 1 ? 's' : ''}${wait && f.state === 'catalog' ? `, ${wait} to review` : ''}` : 'Wanted'}</i></button>`
+    const m = f.models.find(x => x.t && (state !== 'review' || x.s === 'pending')) ?? f.models.find(x => x.t), w = waits(f)
+    return `<a class="f ${f.state}" href="${at('id', f.id)}">${picture(m?.t ?? f.projects.map(own).find(Boolean))}<b>${E(f.name)}</b><small><span class="dot"></span>${
+        f.state === 'making' ? E(who(f)) : many(f.models.length, 'version') + (w && f.state === 'catalog' ? `, ${w} to review` : '')}</small></a>`
 }
-function draw() {
-    const words = $('q').value.toLowerCase().split(/[\s_-]+/).filter(Boolean), at = $('project').value
-    const hit = D.families.filter(f => words.every(w => text.get(f).includes(w)) && (!at || (at === 'many' ? places(f) > 1 : f.projects.some(p => p.project === at))))
-    // a family that is listed can have a version that waits: it is in both
-    const inState = (f, s) => f.state === s || s === 'review' && f.models.some(m => m.s === 'pending')
-    $('states').innerHTML = Object.entries(STATE).map(([s, l]) => `<button class="${s}" data-s="${s}" aria-pressed="${s === state}"><b>${hit.filter(f => inState(f, s)).length}</b><span>${l}</span></button>`).join('')
+
+// ---- everything
+
+let state = '', trail = []
+function counts(hit) {
+    $('key').innerHTML = Object.entries(STATE).map(([s, l]) => `<button class="${s}" data-s="${s}" aria-pressed="${s === state}"><span class="dot"></span>${l} <b>${hit.filter(f => inState(f, s)).length}</b></button>`).join('')
+}
+function everything() {
+    const w = $('find').value.toLowerCase().split(/[\s_-]+/).filter(Boolean), p = $('project').value
+    const hit = D.families.filter(f => w.every(x => words.get(f).includes(x)) && (!p || (p === 'many' ? places(f) > 1 : f.projects.some(x => x.project === p))))
+    counts(hit)
     const groups = new Map()
-    for (const f of hit) if (!state || inState(f, state)) { if (!groups.has(f.path[0])) groups.set(f.path[0], []); groups.get(f.path[0]).push(f) }
-    $('list').innerHTML = [...groups].map(([g, fs]) => {
+    for (const f of hit) if (!state || inState(f, state)) { const g = top(f); groups.set(g, [...groups.get(g) ?? [], f]) }
+    $('all').innerHTML = [...groups].map(([g, fs]) => {
         const seen = fs.filter(f => f.state !== 'wanted'), rest = fs.filter(f => f.state === 'wanted')
-        return `<section><h2>${E(g)} <small>${fs.length}</small></h2>${seen.length ? `<div class="grid">${seen.map(tile).join('')}</div>` : ''}${rest.length ? `<div class="slim" style="margin-top:10px">${rest.map(tile).join('')}</div>` : ''}</section>`
-    }).join('') || '<p style="margin:40px 0">Nothing like that yet. Add it, then claim it.</p>'
-    const h = new URLSearchParams(Object.entries({state, q: $('q').value, in: at, id: open}).filter(([, v]) => v)).toString()
-    history.replaceState(null, '', h ? '#' + h : location.pathname + location.search)
+        return `<section class="panel"><h2><a href="${at('group', g.id)}">${E(g.name)}</a> ${fs.length}</h2>${seen.length ? `<div class="grid">${seen.map(tile).join('')}</div>` : ''}${rest.length ? `<div class="row">${rest.map(f => chip('id', f)).join('')}</div>` : ''}</section>`
+    }).join('') || '<section class="panel">Nothing like that yet. Add it, then claim it.</section>'
 }
-function show(id) {
-    const f = D.families.find(x => x.id === id)
-    if (!f) return
-    open = id
-    $('one').innerHTML = `<button class="x" aria-label="Close">✕</button><h2>${E(f.name)}</h2><p><span class="dot ${f.state}">${STATE[f.state]}</span> · ${f.path.map(E).join(' › ')}</p>
-<p>Its ID: <code>${E(f.id)}</code></p>${f.variants.length ? `<p>Kinds: ${f.variants.map(E).join(', ')}</p>` : ''}
-${f.claim ? `<p>${E(f.claim.by)} makes it since ${E(f.claim.date)}: ${link(f.claim.where) ? `<a href="${link(f.claim.where)}">${E(f.claim.where)}</a>` : E(f.claim.where)}</p>` : ''}
-${f.projects.map(p => { const x = P.get(p.project); return `<p>${p.made ? 'Made in' : 'Planned in'} ${link(x?.list) ? `<a href="${link(x.list)}">${E(x.name)}</a>` : E(x?.name)}: ${E(p.item)}</p>` }).join('')}
-<div class="m">${f.projects.filter(own).map(p => `<a href="${link(own(p))}" target="_blank" rel="noopener"><img loading="lazy" alt="" src="${link(own(p))}"><b>${E(p.item)}</b><br>${E(P.get(p.project).name)}</a>`).join('')}${f.models.map(m => `<a href="${link(m.u)}" target="_blank" rel="noopener">${link(m.t) ? `<img loading="lazy" alt="" src="${link(m.t)}">` : '<span class="no"></span>'}<b>${E(m.l || m.n)}</b><br><code>${E(m.n)}</code>${LABEL[m.s] ? `<br><span class="dot ${m.s === 'pending' ? 'review' : 'making'}">${LABEL[m.s]}</span>` : ''}</a>`).join('')}</div>`
-    if (!$('one').open) $('one').showModal()
-    draw()
+
+// ---- one at a time
+
+const card = (cls, what, name, more) => `<article class="card ${cls}"><div class="what">${what}</div><h2>${E(name)}</h2>${more}</article>`
+const VIEW = {
+    id(f) {
+        const w = waits(f), made = f.projects.filter(p => p.made), plans = f.projects.filter(p => !p.made), game = needs(f), must = D.games.filter(g => g.signature.includes(f.id))
+        const item = list => [...Map.groupBy(list, p => p.project)].map(([id, ps]) => chip('project', P.get(id) ?? {id}, `${P.get(id)?.name ?? id}${ps.length > 1 ? ` (${ps.length})` : ''}`))
+        const shown = f.models.find(m => m.t)?.t ?? made.map(own).find(Boolean)
+        $('versions').innerHTML = `<h2>${many(f.models.length + made.filter(own).length, 'version')}</h2><div class="grid">${
+            f.models.map(m => `<a class="f ${m.s === 'pending' ? 'review' : m.s === 'wip' ? 'making' : 'catalog'}" href="${url(m.u)}" target="_blank" rel="noopener">${picture(m.t)}<b>${E(m.l || m.n)}</b><small><span class="dot"></span>${m.s === 'pending' ? 'To review' : m.s === 'wip' ? 'In progress' : 'In the catalog'}</small><small><code>${E(m.n)}</code></small></a>`).join('')}${
+            made.filter(own).map(p => `<a class="f making" href="${url(own(p))}" target="_blank" rel="noopener">${picture(own(p))}<b>${E(p.item)}</b><small><span class="dot"></span>Only in ${E(P.get(p.project).name)}</small></a>`).join('')}</div>`
+        $('versions').hidden = !f.models.length && !made.some(own)
+        return side('in', 'Points here', [row('used in', (usedIn.get(f.id) ?? []).map(x => chip('id', x))), row('can’t do without it', must.map(g => chip('game', g))), row('needed by', game.filter(g => !must.includes(g)).map(g => chip('game', g)))])
+            + card(f.state, `<span class="dot"></span>${STATE[f.state]}${w && f.state === 'catalog' ? `, ${w} to review` : ''}`, f.name, `${url(shown) ? `<img alt="" src="${url(shown)}">` : ''}${f.variants.length ? `<p>${f.variants.map(E).join(', ')}</p>` : ''}
+<div class="way"><b>${f.claim ? `${E(f.claim.by)} makes it` : f.state === 'wanted' ? 'Nobody makes it yet' : 'Its ID'}</b>${f.claim ? `since ${E(f.claim.date)}, ${url(f.claim.where) ? `<a href="${url(f.claim.where)}" target="_blank" rel="noopener">see where</a>` : E(f.claim.where)}<br>` : ''}<code>${E(f.id)}</code></div>`)
+            + side('outgo', 'Leads to', [row('part of', [chip('group', G.get(f.in))]), row('made in', item(made)), row('planned in', item(plans)), row('uses', (f.uses ?? []).map(u => F.has(u) ? chip('id', F.get(u)) : G.has(u) ? chip('group', G.get(u)) : ''))])
+    },
+    group(g) {
+        const kids = D.groups.filter(x => x.in === g.id), fs = D.families.filter(f => up(f.in).includes(g)), direct = D.families.filter(f => f.in === g.id)
+        return side('in', 'Points here', [row('needed by', D.games.filter(x => x.needs.includes(g.id)).map(x => chip('game', x)))])
+            + card('', 'A group', g.name, `<p>${Object.entries(STATE).map(([s, l]) => [fs.filter(f => f.state === s).length, s, l]).filter(x => x[0]).map(([n, s, l]) => `<span class="${s}"><span class="dot"></span> ${n} ${l.toLowerCase()}</span>`).join('<br>')}</p>`)
+            + side('outgo', 'Leads to', [row('part of', g.in ? [chip('group', G.get(g.in))] : []), row('groups in it', kids.map(x => chip('group', x))), ...Object.keys(STATE).map(s => row(STATE[s].toLowerCase(), direct.filter(f => f.state === s).map(f => chip('id', f))))])
+    },
+    project(p) {
+        const fs = D.families.filter(f => f.projects.some(x => x.project === p.id)), made = f => f.projects.some(x => x.project === p.id && x.made)
+        return side('in', '', []) + card('making', '<span class="dot"></span>A project', p.name, `<p>Made by ${E(p.by)}.</p>${url(p.list) ? `<div class="way"><b>Its own list</b><a href="${url(p.list)}" target="_blank" rel="noopener">Open it</a></div>` : ''}`)
+            + side('outgo', 'Leads to', [row('makes', fs.filter(made).map(f => chip('id', f))), row('plans', fs.filter(f => !made(f)).map(f => chip('id', f)))])
+    },
+    game(g) {
+        const ready = g.signature.map(i => F.get(i)).filter(Boolean)
+        return side('in', '', []) + card('', 'A kind of game', g.name, `<p>${E(g.about)}</p><div class="way"><b>${ready.filter(f => f.state === 'catalog').length} of ${ready.length} things it can’t do without are in the catalog</b>Like ${g.games.slice(0, 3).map(E).join(', ')}</div>`)
+            + side('outgo', 'Leads to', [row('can’t do without', ready.map(f => chip('id', f))), row('needs', g.needs.map(i => F.has(i) ? chip('id', F.get(i)) : G.has(i) ? chip('group', G.get(i)) : ''))])
+    },
 }
-$('states').onclick = e => { const b = e.target.closest('[data-s]'); if (b) { state = state === b.dataset.s ? '' : b.dataset.s; draw(); $('states').querySelector(`[data-s="${b.dataset.s}"]`).focus() } }
-$('list').onclick = e => { const b = e.target.closest('[data-id]'); if (b) show(b.dataset.id) }
-$('one').onclick = e => { if (e.target === $('one') || e.target.closest('.x')) $('one').close() }
-// a picture that did not come (a phone with a weak connection asks for many at once): once more, then say so
+const KINDS = {id: F, group: G, project: P, game: K}
+function lines() {
+    const s = $('stage'), svg = s.querySelector('svg'), c = s.querySelector('.card')
+    if (!svg || !c || s.hidden) return
+    const o = s.getBoundingClientRect(), b = c.getBoundingClientRect(), y = b.top - o.top + b.height / 2
+    svg.innerHTML = [...s.querySelectorAll('.side .row')].map(r => {
+        const left = !!r.closest('.in'), q = r.getBoundingClientRect(), x1 = (left ? b.left : b.right) - o.left, x2 = (left ? q.right + 8 : q.left - 8) - o.left, y2 = q.top - o.top + Math.min(q.height / 2, 18), m = (x1 + x2) / 2
+        return `<path d="M${x1} ${y}C${m} ${y} ${m} ${y2} ${x2} ${y2}"/>`
+    }).join('')
+}
+function one(kind, id) {
+    const x = KINDS[kind].get(id)
+    if (!x) return false
+    $('versions').hidden = true
+    $('stage').innerHTML = '<svg aria-hidden="true"></svg>' + VIEW[kind](x)
+    const here = trail.findIndex(t => t.kind === kind && t.id === id)
+    trail = here < 0 ? [...trail, {kind, id, name: x.name}].slice(-8) : trail.slice(0, here + 1)
+    $('trail').innerHTML = trail.map((t, i) => i === trail.length - 1 ? `<b>${E(t.name)}</b>` : `<a href="${at(t.kind, t.id)}">${E(t.name)}</a> <span>›</span>`).join(' ')
+    lines()
+    return true
+}
+
+// ---- the address says what is shown, so Back works and a link opens the same
+
+let last = ''
+function open() {
+    const h = new URLSearchParams(location.hash.slice(1)), kind = Object.keys(KINDS).find(k => h.has(k)), single = !!kind && one(kind, h.get(kind))
+    if (!single) {
+        state = STATE[h.get('state')] ? h.get('state') : ''
+        if (document.activeElement !== $('find')) $('find').value = h.get('q') ?? ''
+        $('project').value = h.get('in') ?? ''
+        last = location.hash
+        everything()
+    }
+    $('all').hidden = single; $('stage').hidden = $('trail').hidden = !single
+    if (!single) $('versions').hidden = true
+    $('tab-all').setAttribute('aria-pressed', !single); $('tab-one').setAttribute('aria-pressed', single)
+    lines()
+    return single
+}
+function go(hash, keep) { history[keep ? 'replaceState' : 'pushState'](null, '', hash || location.pathname + location.search); open() }
+const listed = () => { const q = new URLSearchParams(Object.entries({q: $('find').value, in: $('project').value, state}).filter(([, v]) => v)).toString(); return q ? '#' + q : '' }
+let back = 0
+document.addEventListener('click', e => {
+    const more = e.target.closest('.more'), a = e.target.closest('a[href^="#"]')
+    if (more) { more.nextElementSibling.replaceWith(more.nextElementSibling.content); more.remove(); lines() }
+    if (a && !e.metaKey && !e.ctrlKey) { e.preventDefault(); if (!$('all').hidden) back = scrollY; go(a.getAttribute('href')); scrollTo(0, 0) }
+})
+$('key').onclick = e => { const b = e.target.closest('[data-s]'); if (b) { state = state === b.dataset.s ? '' : b.dataset.s; go(listed(), true); $('key').querySelector(`[data-s="${b.dataset.s}"]`).focus() } }
+$('tab-all').onclick = () => { go(last); scrollTo(0, back) }
+$('tab-one').onclick = () => { const t = trail.at(-1) ?? {kind: 'id', id: 'oak'}; if (!$('all').hidden) back = scrollY; go(at(t.kind, t.id)); scrollTo(0, 0) }
+let wait; $('find').oninput = () => { clearTimeout(wait); wait = setTimeout(() => go(listed(), true), 120) }
+$('project').onchange = () => go(listed(), true)
+addEventListener('popstate', () => { if (!open()) scrollTo(0, back) })
+new ResizeObserver(lines).observe($('stage'))
+// a picture that did not come (a weak connection): once more, then say so
 document.addEventListener('error', e => {
     const i = e.target
     if (i.tagName !== 'IMG') return
-    if (!i.dataset.again) { i.dataset.again = '1'; setTimeout(() => { i.src += (i.src.includes('?') ? '&' : '?') + 'again' }, 1500) } else i.replaceWith(Object.assign(document.createElement('span'), {className: 'p no', textContent: 'No picture yet'}))
+    if (!i.dataset.again) { i.dataset.again = '1'; setTimeout(() => { i.src += (i.src.includes('?') ? '&' : '?') + 'again' }, 1500) } else i.replaceWith(Object.assign(document.createElement('span'), {className: 'pic no', textContent: 'No picture yet'}))
 }, true)
-$('one').onclose = () => { open = ''; draw() }
-let wait; $('q').oninput = () => { clearTimeout(wait); wait = setTimeout(draw, 120) }
-$('project').onchange = draw
-$('foot').textContent = `Revision ${D.revision}, ${new Date(D.updated).toLocaleString()}. ${D.outside} more models in the catalog are whole demo scenes, working files and tests.`
-const first = H.get('id')
-draw(); if (first) show(first)
+
+$('project').innerHTML = '<option value="">Every project</option><option value="many">In more than one place</option>' + D.projects.map(p => `<option value="${E(p.id)}">${E(p.name)}</option>`).join('')
+$('note').textContent = `${many(D.families.length, 'family', 'families')}, revision ${D.revision} of ${new Date(D.updated).toLocaleString()}. ${D.outside} more models in the catalog are whole demo scenes, working files and tests.`
+if (open()) counts(D.families)
 }
 </script>
 </body>

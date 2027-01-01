@@ -1,7 +1,7 @@
 /** The one list of what we make (scripts/asset-families.mjs): what stands where, claims, and what a submission needs */
 import {describe, expect, test} from 'vitest'
 // @ts-expect-error a script without types
-import {add, asWritten, claim, familiesOf, find, link, pending, publishNewest, stand} from '../../scripts/asset-families.mjs'
+import {add, asWritten, claim, familiesOf, find, groupsOf, link, pending, publishNewest, stand} from '../../scripts/asset-families.mjs'
 // @ts-expect-error a script without types
 import {check} from '../../scripts/asset-inventory.mjs'
 
@@ -50,6 +50,10 @@ describe('asset families', () => {
         expect(check(d).errors).toEqual([])
         familiesOf(d).get('oak').node.models.push('oak_b')
         expect(check(d).errors.join()).toContain('model oak_b is in')
+    })
+    test('the groups, each with the one around it', () => {
+        expect(groupsOf(doc())).toEqual([{id: 'plants', name: 'Plants', in: undefined}, {id: 'trees', name: 'Trees', in: 'plants'}])
+        expect(familiesOf(doc()).get('oak').in).toBe('trees')
     })
     test('a family is added once', () => {
         const d = doc()
