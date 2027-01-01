@@ -1,6 +1,7 @@
 import * as T from 'threepipe'
 import {SETS} from './assets.js'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
+import {fromInventory} from './inventory.js'
 import {finish} from './materials.js'
 import {lightingGLSL} from './profiles.js'
 
@@ -183,6 +184,12 @@ function build(id, photo, reflection) {
     function material(color, roughness = 0.53, metalness = 0, texture = '', scale = 0.42) {
         const m = new T.MeshStandardMaterial({color, roughness, metalness})
         if (texture) finish(m, texture, scale, 'local', 0.7)
+        return m
+    }
+    /** A material the light of the set changes: a newer version of the object keeps it (inventory.js) */
+    const live = (m, name) => {
+        m.name = name
+        m.userData.live = true
         return m
     }
     const steel = material(0x8e8b84, 0.28, 0.85),
@@ -523,7 +530,7 @@ function build(id, photo, reflection) {
         horizon.scale.set(45, 22.5, 1)
         box(group, plaster, -8.31, -1.76, -4.32, 11, 1.78, 0.5, 0.018)
         box(group, plaster, -8.31, -0.82, -4.32, 11.2, 0.14, 0.72, 0.02)
-        const silk = material(0xffebd2, 0.79, 0, 'silk', 0.4)
+        const silk = live(material(0xffebd2, 0.79, 0, 'silk', 0.4), 'Lit silk')
         silk.emissive.set(0xfce1bc)
         silk.emissiveIntensity = 0.69
         const frame = new T.Group()
@@ -570,7 +577,7 @@ function build(id, photo, reflection) {
         shell()
         far.position.z = -4.52
         far.scale.set(1.78, 1.23, 1)
-        const scrim = new T.MeshBasicMaterial({color: 0xffe1cd})
+        const scrim = live(new T.MeshBasicMaterial({color: 0xffe1cd}), 'Scrim')
         box(emitter, scrim, 0, 5, -0.13, 11, 10, 0.065)
         for (let j = -5; j <= 5; j += 2.5) box(emitter, plaster, j, 5, -0.04, 0.106, 10, 0.12)
         for (const y of [0.25, 3.4, 7.3, 9.92]) box(emitter, plaster, 0, y, -0.035, 10, 0.09, 0.1)
@@ -593,7 +600,7 @@ function build(id, photo, reflection) {
                 )
             }
             g.computeVertexNormals()
-            const fabric = material(0xffd9c5, 0.97, 0, 'silk', 0.61)
+            const fabric = live(material(0xffd9c5, 0.97, 0, 'silk', 0.61), 'Linen')
             Object.assign(fabric, {
                 transparent: true,
                 depthWrite: false,
@@ -613,6 +620,7 @@ function build(id, photo, reflection) {
             fabric.customProgramCacheKey = () => 'silkVeil'
             const o = mesh(emitter, g, fabric, (i - 2.5) * 1.69, 0, 0.37 + i * 0.035)
             o.castShadow = false
+            o.name = 'Drape ' + (i + 1)
             actions.push((l, p, a, on) => {
                 o.position.x = (i - 2.5) * 1.69 + (i < 3 ? -1 : 1) * (1 - a) * 1.78
                 o.scale.z = 0.53 + 0.73 * a
@@ -647,8 +655,8 @@ function build(id, photo, reflection) {
         const w = 5.3,
             h = 8.24
         const blade = material(0x66381e, 0.38, 0, 'walnut', 0.35)
-        const panel = new T.MeshBasicMaterial({color: 0xffbe74})
-        const back = box(emitter, panel, 0, 0.64 + h / 2, -0.215, w - 0.09, h, 0.012)
+        const panel = live(new T.MeshBasicMaterial({color: 0xffbe74}), 'Backlight')
+        box(emitter, panel, 0, 0.64 + h / 2, -0.215, w - 0.09, h, 0.012)
         for (const s of [-1, 1]) {
             const x = (s * w) / 2
             cylinder(emitter, brass, x, 0.546 + h / 2, 0, 0.059, h + 0.28)
@@ -660,6 +668,7 @@ function build(id, photo, reflection) {
         }
         for (let i = 0; i < 26; i++) {
             const slat = box(emitter, blade, 0, 0.8 + (i * h) / 26, 0, w - 0.105, 0.037, 0.376, 0.015)
+            slat.name = 'Slat ' + (i + 1)
             actions.push((l, p, a) => (slat.rotation.x = (1 - a) * 1.15))
         }
         for (const x of [-2.12, -0.67, 0.67, 2.12]) {
@@ -667,7 +676,7 @@ function build(id, photo, reflection) {
             for (let i = 0; i < 26; i++) box(emitter, brass, x, 0.771 + (i * h) / 26, 0, 0.025, 0.016, 0.33)
         }
         actions.push((l, p, a, on) => {
-            back.visible = on
+            panel.visible = on
             panel.color.set(l.outside === 'sunset' ? 0xff8f39 : 0xffd298).multiplyScalar(1.92)
             emitter.rotation.y = 0.79 + (l.angle + 82) * 0.01745
         })
@@ -690,6 +699,7 @@ function build(id, photo, reflection) {
         const pot = material(0xa4774d, 0.72, 0.08, 'lime', 1.4),
             bark = material(0x5b3a1c, 0.91, 0, 'walnut', 1.55)
         const tree = new T.Group()
+        tree.name = 'Olive tree'
         emitter.add(tree)
         const pts = [
             [0.006, 0],
@@ -720,7 +730,7 @@ function build(id, photo, reflection) {
         contact(tree, 0, 0, 0, 3.94, 2.83)
         let seed = 493
         const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
-        const g = new T.SphereGeometry(1, 9, 6),
+        const g = new T.SphereGeometry(1, 5, 3), // a leaf is a few pixels long, and there are 3900
             leaves = new T.InstancedMesh(g, material(0xffffff, 0.58, 0.035), 3900)
         const leaf = new T.Object3D(),
             color = new T.Color()
@@ -826,7 +836,7 @@ function build(id, photo, reflection) {
     }
 
     if (id === 'doorway') {
-        const jamb = material(0x232825, 0.79, 0, 'lime', 0.37),
+        const jamb = Object.assign(material(0x232825, 0.79, 0, 'lime', 0.37), {name: 'Wall'}),
             elm = material(0x18463e, 0.47, 0.04, 'walnut', 0.58),
             trim = material(0x235046, 0.49, 0.09, 'oak', 0.41)
         far.scale.set(1.84, 1.51, 1)
@@ -845,6 +855,7 @@ function build(id, photo, reflection) {
         box(frame, elm, 0, 8.55, 0.32, 4.14, 0.19, 0.26, 0.015)
         box(frame, brass, 0, 0.027, 0, 3.93, 0.05, 0.96)
         const door = new T.Group()
+        door.name = 'Door leaf'
         frame.add(door)
         door.position.set(1.875, 0.064, 0.49)
         box(door, elm, -1.88, 4.2, 0, 3.76, 8.4, 0.206, 0.023)
@@ -879,7 +890,7 @@ function build(id, photo, reflection) {
         const base = material(0x362114, 0.24, 0.28, 'walnut', 0.27)
         const inlay = material(0xd59642, 0.25, 0.83)
         inlay.emissive.set(0x431d04)
-        const linen = new T.MeshBasicMaterial({color: 0xffba5e, side: T.DoubleSide, vertexColors: true})
+        const linen = live(new T.MeshBasicMaterial({color: 0xffba5e, side: T.DoubleSide, vertexColors: true}), 'Shade linen')
         const stem = [
             [0, 0],
             [0.55, 0],
@@ -953,6 +964,7 @@ function build(id, photo, reflection) {
         turn(emitter, inlay, stem, 0, 2.74, 0)
         for (const h of [2.93, 3.03, 3.46, 4.05, 4.31]) ring(emitter, brass, 0, h, 0, h < 3 ? 0.55 : h < 3.2 ? 0.389 : 0.14, 0.027)
         const shade = new T.Group()
+        shade.name = 'Shade'
         emitter.add(shade)
         shade.position.y = 5.184
         const geom = new T.CylinderGeometry(0.987, 1.59, 2.19, 160, 18, true),
@@ -1015,6 +1027,7 @@ function build(id, photo, reflection) {
         const velvet = material(0x7f472a, 0.91, 0.01, 'silk', 0.71)
         for (let j = 0; j < 25; j++) cylinder(group, velvet, -6.7 + j * 0.102, 1.69, -3.22 + 0.134 * Math.sin(j * 1.63), 0.171, 8.92)
         const chair = new T.Group()
+        chair.name = 'Lounge chair'
         group.add(chair)
         chair.position.set(-6, floor, 1.28)
         const cushion = material(0x875333, 0.89, 0, 'silk', 0.81)
@@ -1081,7 +1094,9 @@ function build(id, photo, reflection) {
                     blending: alpha < 1 ? T.AdditiveBlending : T.NormalBlending,
                     depthWrite: alpha === 1,
                 })
+                if (alpha === 1) live(m, 'Tube')
                 const bulb = tube(parent, m, path, r, side < 0 ? 140 : 8, side < 0)
+                if (alpha === 1) bulb.name = 'Bulb'
                 layers.push([bulb, m, alpha])
                 bulb.renderOrder = 2
             }
@@ -1169,7 +1184,7 @@ function build(id, photo, reflection) {
             [-0.037, 0.14, 0.303, 0.111],
             [-0.207, 0.27, 0.195, 0.092],
         ]) {
-            const wax = material(0xf2c78a, 0.53, 0.02)
+            const wax = live(material(0xf2c78a, 0.53, 0.02), 'Wax')
             const g = new T.CylinderGeometry(r, r, h, 64, 10),
                 v = g.attributes.position
             for (let i = 0; i < v.count; i++) {
@@ -1199,6 +1214,7 @@ function build(id, photo, reflection) {
             contact(cluster, x, 0, z, r * 4, r * 4)
             cylinder(cluster, wicks, x, h + 0.014, z, 0.006, 0.045)
             const flame = new T.Group()
+            flame.name = 'Flame ' + (cluster.children.filter(o => o.name).length + 1)
             cluster.add(flame)
             flame.position.set(x, h + 0.012, z)
             const pts = [
@@ -1254,10 +1270,25 @@ function build(id, photo, reflection) {
         box(emitter, bronze, 0, h / 2 + 0.75, 0.02, 0.095, h, 0.137, 0.012)
         for (const s of [-1, 1]) {
             const rail = box(emitter, bronze, 0, 0, 0.02, w, 0.105, 0.137, 0.01)
+            rail.name = s > 0 ? 'Upper rail' : 'Lower rail'
             actions.push((l, p, a) => (rail.position.y = h / 2 + 0.75 + s * h * (0.06 + 0.19 * a)))
             for (let j = 0; j < 3; j++) cylinder(emitter, brass, s * (w / 2 - 0.03), 1.3 + 3.1 * j, 0.126, 0.037, 0.167)
         }
     }
+    const objects = {
+        window: 'window',
+        sun: 'rolling-silk',
+        curtain: 'curtain',
+        blinds: 'blinds',
+        foliage: 'olive-tree',
+        doorway: 'door',
+        lamp: 'reading-lamp',
+        neon: 'neon-loop',
+        candles: 'candles',
+    }
+    if (objects[id]) fromInventory(emitter, objects[id])
+    const chair = group.getObjectByName('Lounge chair')
+    if (chair) fromInventory(chair, 'lounge-chair')
     function place(s, d, center, pose) {
         const l = s.lamps[0],
             a = l.amount,

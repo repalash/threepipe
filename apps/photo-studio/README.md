@@ -32,6 +32,7 @@ threepipe and the cloud plugin are built from this checkout (`vite.config.js`), 
 | | |
 |---|---|
 | `src/main.js`, `page.js` | the start; what every part of the page uses |
+| `src/inventory.js`, `scripts/objects.mjs` | the objects of the sets are also models in the [shared inventory](https://files.threepipe.org/p/asset-inventory/board.html), and a better version there shows here; `npm run objects` exports them. Look there before making a new one |
 | `src/smooth.js` | a photo for a file: the average of pictures a part of a pixel apart, and the cut-out with a clear backdrop |
 | `src/app.js` | the studio: the scene, the camera, shots, undo, the panels. `studio` in it is all that `src/cloud` sees |
 | `src/video.js` | films of a canvas, encoded or recorded, for all three exports |

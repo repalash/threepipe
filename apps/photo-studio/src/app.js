@@ -1,3 +1,4 @@
+import {useInventory} from './inventory.js'
 import {ids, sets, sources} from './sources.js'
 import {workspace} from './workspace.js'
 import {mobileStudio} from './mobile.js'
@@ -2830,6 +2831,7 @@ async function start({resume, choice}) {
     draw()
     mini.draw()
     requestAnimationFrame(frame)
+    useInventory(renderer) // the photo is there: now what may be newer than what is built in
     if (params.get('quick') !== '1') rememberScreen(false)
     if (params.get('quick') === '1' && goal?.film) {
         setScreen(false, {model: models[subject].id, view: 'motion'})

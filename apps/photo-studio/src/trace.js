@@ -59,7 +59,7 @@ function sweep(camera, rig) {
     return new T.Mesh(geo, material)
 }
 /** What the glass of the perfume has printed on it (its shader draws it, which the tracer does not run), as a mesh just above the glass. */
-function label({geometry, material}) {
+export function label({geometry, material}) {
     const {position, normal} = geometry.attributes,
         index = geometry.index.array,
         points = [],
