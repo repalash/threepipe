@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Age of Internet • Workshop</title>
+    <script type="importmap">
+    {"imports":{"threepipe":"./../../dist/index.mjs"}}
+    </script>
+    <style id="example-style">
+        :root {font: 14px/1.35 system-ui, sans-serif; color:#203b39; background:#ece9e0; font-variant-numeric:tabular-nums}
+        * {box-sizing:border-box}
+        body {margin:0; height:100dvh; display:grid; grid-template-rows:auto minmax(0,1fr) auto}
+        header, footer, nav, label, .row {display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+        header,footer {padding:16px 3vw; gap:14px; justify-content:space-between; background:#fbfaf6}
+        header {border-bottom:1px solid #d3d5cd}
+        footer {border-top:1px solid #d3d5cd}
+        small {letter-spacing:.16em; text-transform:uppercase; font-size:10px; font-weight:700; color:#8d4a32}
+        h1,h2 {font:normal 25px Georgia,serif; margin:0}
+        h2 {font-size:23px}
+        main {position:relative; overflow:hidden}
+        #mcanvas {display:block; width:100%; height:100%; touch-action:none}
+        button, input, select {font:inherit; color:inherit; border:1px solid #c9cec5; border-radius:7px; background:#fff; padding:9px 13px}
+        button,select {cursor:pointer}
+        button:hover {border-color:#1e6057}
+        button[aria-pressed=true], #open {background:#174943; color:white; border-color:#174943}
+        input {width:110px}
+        #details, #hint, #reset {position:absolute}
+        #details, #hint {background:#ece9e0f2; padding:6px 9px; border-radius:7px}
+        #details {top:22px; left:3vw; pointer-events:none}
+        #metrics {font-size:12px; color:#47635f; margin-top:4px}
+        #reset {bottom:16px; right:3vw}
+        #hint {bottom:20px; left:3vw; font-size:12px; color:#47635f; pointer-events:none}
+        a {color:inherit}
+        dialog {background:#fbfaf6; color:inherit; border:0; border-radius:14px; padding:16px; width:min(900px,95vw,109vh)}
+        dialog::backdrop {background:#132826b8}
+        dialog .row {justify-content:space-between; padding-bottom:12px}
+        #grid {display:grid; grid-template-columns:repeat(5,1fr); gap:5px}
+        #grid button {min-width:0; padding:0; overflow:hidden; font-size:12px}
+        #grid canvas {width:100%; height:auto; display:block}
+        @media(max-width:670px){
+            header,footer {padding:10px 4vw; gap:8px}
+            button,input,select {padding:8px; font-size:13px}
+            h1 {font-size:21px}
+            nav {order:3; width:100%}
+            nav button {flex:1}
+            #details {top:12px}
+            #hint {bottom:14px}
+            #reset {bottom:8px}
+            dialog {padding:10px}
+            #grid {grid-template-columns:repeat(3,1fr)}
+        }
+        main {display:grid;grid-template-columns:minmax(0,1fr)}
+        #stage {position:relative;min-width:0;min-height:0;overflow:hidden}
+        aside,#wipeBar {display:none}
+        main.compare {grid-template-columns:22% minmax(0,1fr) 22%;grid-template-rows:minmax(0,1fr) auto}
+        .compare aside {display:grid;align-content:center;gap:8px;padding:1vw;background:#fbfaf6}
+        aside img {width:100%;display:block}
+        .compare #wipeBar {display:flex;grid-column:1/-1;justify-content:center;background:#fbfaf6;padding:8px}
+        #wipe {width:min(54vw,480px);accent-color:#174943}
+        #overlay {pointer-events:none;position:absolute;inset:0;overflow:hidden;display:none}
+        .compare #overlay {display:block}
+        #crop {position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);overflow:hidden}
+        #crop img {width:100%;display:block}
+        #crop.terminal img {width:159.171%}
+        #crop.rear {aspect-ratio:571/423}
+        #crop.rear img {width:269%;margin-left:-169%}
+        #angle[hidden] {display:none}
+        @media(max-width:670px) {#angle {max-width:136px} footer a {font-size:12px}}
+        .compare #details {top:5px;left:6px;padding:3px 7px}
+        .compare h2,.compare #hint {display:none}
+        @media(max-width:850px) {
+            main.compare {grid-template-columns:1fr 1fr;grid-template-rows:25% minmax(0,1fr) auto}
+            .compare #stage {grid-column:1/-1;grid-row:2}
+            .compare aside {display:flex;flex-direction:column;align-items:center;min-height:0;gap:3px}
+            aside a {min-height:0}
+            aside img {height:100%;object-fit:contain}
+            header,footer {gap:6px}
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div><small>Age of Internet • 1975</small><h1>Asset workshop</h1></div>
+        <nav aria-label="Model">
+            <button data-view="garage">Garage</button>
+            <button data-view="inside">Cutaway</button>
+            <button data-view="computer">Computer</button>
+        </nav>
+        <div class="row"><button id="compare" aria-pressed="false">Compare</button><button id="open">25 worlds</button></div>
+    </header>
+    <main>
+        <aside><small>Game camera</small><a id="game" target="_blank" rel="noopener"><img id="original" alt="Gameplay placement"></a></aside>
+        <div id="stage">
+        <canvas id="mcanvas" aria-label="Drag to orbit, scroll or pinch to zoom"></canvas>
+        <div id="overlay"><div id="crop"><img id="plate" alt=""></div></div>
+        <div id="details" aria-live="polite"><h2 id="name">Building the workshop…</h2><div id="metrics"></div></div>
+        <span id="hint">Drag to orbit · Pinch or scroll to zoom</span>
+        <button id="reset">Reset view</button>
+        </div>
+        <aside><small>Photo target · v1</small><a id="reference" target="_blank" rel="noopener"><img id="photo" alt="Full photographic target"></a></aside>
+        <label id="wipeBar">Live 3D <input id="wipe" type="range" min="0" max="100" value="0" aria-label="Photographic target coverage"> Target</label>
+    </main>
+    <footer>
+        <div class="row"><label>World seed <input type="number" id="seed" min="0" max="4294967295" step="1" value="1984"></label>
+        <button id="next">Next seed</button></div>
+        <select id="angle" aria-label="Computer camera" hidden>
+            <option value="hero">Front</option><option value="rear">Rear panel</option>
+            <option value="top">Vent detail</option><option value="bench">On the bench</option>
+            <option value="game">Game view</option><option value="desk">Bench only</option>
+        </select>
+        <label>Detail <select id="lod">
+            <option value="3">3 · Close</option><option value="2">2 · Base</option>
+            <option value="1">1 · Suburb</option><option value="0">0 · Field</option>
+        </select></label>
+        <a id="source" href="https://files.threepipe.org/p/age-of-internet/concept-art/index.html" target="_blank" rel="noopener">Original reference ↗︎</a>
+    </footer>
+    <dialog id="worlds" aria-labelledby="heading">
+        <div class="row"><h2 id="heading">Choose a world</h2><button id="close">Close</button></div>
+        <div id="grid"></div>
+    </dialog>
+    <script id="example-script" type="module" src="./script.js" data-scripts="./script.ts"></script>
+</body>
+</html>
