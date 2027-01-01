@@ -806,8 +806,8 @@ export class Game {
         if (!m || !this._woods) return
         const air = this.hanging.parts, land = this._field.land, all: Still[] = this._given.filter(k => !air.has(k) && (m.given[k].kind === 'deer' || this._looks.has(this._wild.get(k)?.look ?? m.given[k].kind + '.' + m.given[k].shape))).flatMap(k => { const g = m.given[k]; return g.kind === 'deer' ? [] : [{id: k, look: this._wild.get(k)?.look ?? g.kind + '.' + g.shape, x: g.x, z: g.z, y: land.height(g.x, g.z), size: this._wild.get(k)?.size ?? g.size, turn: g.turn}] })
         this._woods.fill([...all, ...this._rocks()])
-        // (from near, from afar: each the first time it is seen so would hold the picture up)
-        for (const k of new Set(all.map(a => a.look))) for (const parts of this._looks.get(k)!.levels) this.town.warm(parts, false, true)
+        // (from near, from afar: each the first time it is seen so would hold the picture up. And kept, as the looks are)
+        for (const k of new Set(all.map(a => a.look))) for (const parts of this._looks.get(k)!.levels) { for (const {material: m} of parts) m.userData.disposeOnIdle = false; this.town.warm(parts, false, true) }
         this._woods.update(this._viewer.scene.mainCamera as any)
         this.hanging.swept()
         this._field.wooded(all.filter(a => a.look.startsWith('tree')).map(a => [a.x, a.z, ((this._looks.get(a.look) as {wide?: number}).wide ?? 3) * 0.5 * a.size] as [number, number, number]))

@@ -36,3 +36,11 @@
 | U1 | Another map without leaving the sandbox | done: Maps in the bar above; ten maps, other shapes; each is kept as one left it |
 | U2 | Rock, ore and thickets painted from the ground (`NATURE.md`), in place of the single pieces | done: 6 kinds of rock, 4 thickets, *Ore in it*; Clear takes away; villagers dig it |
 | U3 | Ore less loud; earth and grass at a rock's foot; layered rock as beds; thickets fast enough to paint | done: ore golden and quiet; earth and green tufts at the foot; beds of slabs; a thicket is many small plants (2 ms a step) |
+
+## Towns (2027-01-01)
+
+| | What | State |
+|---|---|---|
+| W1 | The hall of another town is pulled and edited as any home is | done: the same grips. A house always has room on its plot: made larger it pushes the fence out, pulled back it gives it back (`own-home.ts` `pulled`) |
+| W2 | A town one founds has a square of its own | done: before the gate, as wide as the plot, 12 m deep or as much as the land there has room for (9, 6, none); laid from its middle outwards, with a rose in it. It belongs to the hall (`square` among its numbers): moved, turned, copied, saved and undone with it, and its front edge has a grip. People walk over it. A town founded before has none until one pulls it out |
+| W3 | Zooming out fast stopped for a moment | done, by what was measured: materials were thrown away and their shaders made again each time a building changed its shape with the distance; the picture changed its size in mid-flight; shaders were made at first sight. Left: one shadow shader of the ore (70 ms, once), and sending the far shapes of homes to the graphics card (25 ms, once a square) |
