@@ -106,6 +106,7 @@ export function finish(mat, id, repeat = 1, projection = 'local', strength = 1) 
         previous = mat.onBeforeCompile,
         key = mat.customProgramCacheKey()
     controls.use(id, repeat, strength)
+    mat.userData.finish = {id, repeat, projection, strength} // for scripts/objects: a GLB has no shader of ours
     mat.customProgramCacheKey = () => key + '-surface2-' + projection + '-' + (equipment[id] || projection === 'floor' ? 'pbr' : 'basic')
     mat.onBeforeCompile = function (s, r) {
         previous.call(this, s, r)

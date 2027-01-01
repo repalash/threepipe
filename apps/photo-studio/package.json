@@ -12,7 +12,8 @@
         "typecheck": "tsc -p tsconfig.json",
         "test": "vitest run",
         "test:e2e": "node tests/e2e.mjs",
-        "presets": "node scripts/presets.mjs"
+        "presets": "node scripts/presets.mjs",
+        "objects": "node scripts/objects.mjs"
     },
     "dependencies": {
         "lucide": "0.468.0",

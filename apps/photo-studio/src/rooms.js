@@ -5,11 +5,12 @@ import * as T from 'threepipe'
 const v = (...a) => new T.Vector3(...a),
     Y = v(0, 1, 0),
     pi = Math.PI
+const oak = 0xb0845b
 const ink = 0x19191c,
     metal = 0x55555b,
     silver = 0xb9b6ae,
     brass = 0xd39b51
-function kit(root) {
+export function kit(root) {
     const groups = new Map()
     function put(type, p, q, scale, c) {
         if (!groups.has(type)) groups.set(type, [])
@@ -63,41 +64,49 @@ function kit(root) {
     }
     return {b, t, wire, flush}
 }
-export function bench(box) {
-    const base = new T.Group()
-    box.add(base)
-    const {b, t, flush} = kit(base)
-    b(0, -0.405, 0, 4.63, 0.09, 3.79, 0xa58b68)
-    for (const [y, h, r, c] of [
-        [-0.36, 0.048, 1.11, ink],
-        [-0.312, 0.238, 1.14, 0x6e5741],
-        [-0.074, 0.018, 1.146, brass],
-        [-0.056, 0.036, 1.138, ink],
-        [-0.02, 0.007, 1.125, silver],
-    ])
-        t([0, y, 0], [0, y + h, 0], r, c, 'lathe')
-    for (let j = 0; j < 8; j++) t([0, -0.29 + 0.022 * j, 0], [0, -0.288 + 0.022 * j, 0], 1.142, 0x4b3b31, 'lathe')
-    for (let j = 0; j < 120; j++) {
-        const a = (j * pi) / 60
-        b(1.142 * Math.sin(a), -0.102, 1.142 * Math.cos(a), 0.006, j % 5 ? 0.027 : 0.052, 0.005, j % 5 ? metal : silver, a)
-    }
-    b(0, -0.066, 1.145, 0.052, 0.134, 0.043, brass, 0, 'trim')
-    // Extrusion joints, hex sockets, articulated negative fill flags.
-    for (const s of [-1, 1]) {
-        for (const z of [-1.84, 1.84])
+/**
+ * The objects of the rooms, one function each: `kit` takes the pieces. scripts/objects.mjs exports them for the shared inventory of
+ * assets, so what belongs to one object stays in one function.
+ */
+export const objects = {
+    // Extrusion joints, hex sockets
+    lightBoxFrame({b, t}) {
+        b(0, -0.405, 0, 4.63, 0.09, 3.79, 0xa58b68)
+        for (const s of [-1, 1]) {
+            for (const z of [-1.84, 1.84])
+                for (const y of [-0.38, 2.36]) {
+                    b(s * 2.27, y, z, 0.14, 0.14, 0.14, ink)
+                    t([s * 2.27, y, z + 0.069], [s * 2.27, y, z + 0.085], 0.044, silver)
+                    t([s * 2.27, y, z + 0.085], [s * 2.27, y, z + 0.088], 0.023, ink)
+                    b(s * 2.27, 0.99, z, 0.089, 2.75, 0.089)
+                    b(s * 2.27, 0.99, z + 0.045, 0.018, 2.72, 0.005, metal)
+                }
             for (const y of [-0.38, 2.36]) {
-                b(s * 2.27, y, z, 0.14, 0.14, 0.14, ink)
-                t([s * 2.27, y, z + 0.069], [s * 2.27, y, z + 0.085], 0.044, silver)
-                t([s * 2.27, y, z + 0.085], [s * 2.27, y, z + 0.088], 0.023, ink)
-                b(s * 2.27, 0.99, z, 0.089, 2.75, 0.089)
-                b(s * 2.27, 0.99, z + 0.045, 0.018, 2.72, 0.005, metal)
+                b(0, y, 1.84, 4.48, 0.113, 0.092)
+                b(0, y, 1.891, 4.49, 0.009, 0.006, metal)
+                b(s * 2.27, y, 0, 0.11, 0.11, 3.67)
             }
-        for (const y of [-0.38, 2.36]) {
-            b(0, y, 1.84, 4.48, 0.113, 0.092)
-            b(0, y, 1.891, 4.49, 0.009, 0.006, metal)
-            b(s * 2.27, y, 0, 0.11, 0.11, 3.67)
+            t([s * 2.19, -0.31, 1.783], [s * 2.19, 2.29, 1.783], 0.023, 0xffe6ba, 'neon')
         }
-        t([s * 2.19, -0.31, 1.783], [s * 2.19, 2.29, 1.783], 0.023, 0xffe6ba, 'neon')
+    },
+    turntable({b, t}) {
+        for (const [y, h, r, c] of [
+            [-0.36, 0.048, 1.11, ink],
+            [-0.312, 0.238, 1.14, 0x6e5741],
+            [-0.074, 0.018, 1.146, brass],
+            [-0.056, 0.036, 1.138, ink],
+            [-0.02, 0.007, 1.125, silver],
+        ])
+            t([0, y, 0], [0, y + h, 0], r, c, 'lathe')
+        for (let j = 0; j < 8; j++) t([0, -0.29 + 0.022 * j, 0], [0, -0.288 + 0.022 * j, 0], 1.142, 0x4b3b31, 'lathe')
+        for (let j = 0; j < 120; j++) {
+            const a = (j * pi) / 60
+            b(1.142 * Math.sin(a), -0.102, 1.142 * Math.cos(a), 0.006, j % 5 ? 0.027 : 0.052, 0.005, j % 5 ? metal : silver, a)
+        }
+        b(0, -0.066, 1.145, 0.052, 0.134, 0.043, brass, 0, 'trim')
+    },
+    // An articulated arm with a card of black velvet, at the side `s`
+    armFlag({b, t}, s = 1) {
         b(s * 1.82, -0.31, 1.39, 0.41, 0.1, 0.32)
         const nodes = [
             [s * 1.82, -0.29, 1.39],
@@ -112,6 +121,8 @@ export function bench(box) {
             t([x + s * 0.11, y, z], [x + s * 0.19, y + 0.055, z], 0.024, brass)
         })
         b(s * 1.46, 0.72, 1.025, 0.55, 1.18, 0.036, 0x111113, [0, -s * 0.94, -s * 0.13])
+    },
+    uprightRolls({t}, s = 1) {
         for (let i = 0; i < 5; i++) {
             const x = s * (2.97 + i * 0.39),
                 z = -2.1 - (i % 2) * 0.4,
@@ -119,10 +130,122 @@ export function bench(box) {
             t([x, -0.45, z], [x, h, z], 0.183, i % 2 ? metal : ink, 'lathe')
             for (let k = 0; k < 5; k++) t([x, h - k * 0.058, z], [x, h - k * 0.058 + 0.02, z], 0.19, k === 4 ? brass : ink)
         }
+    },
+    tableFrame({b, t}) {
+        b(0, -2.23, -0.32, 2.79, 0.09, 4.24, metal)
+        for (const x of [-1.32, 1.32])
+            for (const z of [-2.33, 1.8]) {
+                t([x - 0.048, -2.47, z], [x + 0.048, -2.47, z], 0.13, ink)
+                t([x - 0.052, -2.47, z], [x + 0.052, -2.47, z], 0.064, silver)
+                b(x, -2.36, z, 0.14, 0.15, 0.08, metal)
+                b(x, -0.23, z, 0.092, 0.38, 0.092, ink)
+            }
+    },
+    backdropBar({t}) {
+        for (const x of [-1.59, 1.59]) {
+            t([x, -0.045, -2.59], [x, 2.81, -2.59], 0.029, silver)
+            for (const y of [0.15, 1.27, 2.55]) {
+                t([x, y, -2.59], [x, y + 0.12, -2.59], 0.052, metal)
+                t([x, y + 0.06, -2.59], [x, y + 0.06, -2.47], 0.027, silver)
+            }
+        }
+        t([-1.79, 2.69, -2.59], [1.79, 2.69, -2.59], 0.038, silver)
+        t([-1.545, 2.536, -2.59], [1.545, 2.536, -2.59], 0.108, 0x976244, 'lathe')
+    },
+    plinth({b}) {
+        b(0, -0.63, 0, 0.792, 1.26, 0.792, 0xb39d85)
+        b(0, -0.014, 0, 0.81, 0.028, 0.81, 0xd6c6ac)
+        b(0, -1.227, 0, 0.825, 0.044, 0.825, 0x705b4a)
+    },
+    // Three rolls of paper on two stands, with their chains
+    backdropRolls({b, t}) {
+        for (const x of [-1.92, 1.92]) {
+            t([x, -1.26, -2.49], [x, 2.694, -2.49], 0.028, ink)
+            for (const y of [1.99, 2.22, 2.45]) {
+                b(x, y, -2.49, 0.115, 0.1, 0.24, ink)
+            }
+            for (let i = 0; i < 3; i++)
+                t([x, -1.07, -2.49], [x + 0.32 * Math.sin(i * 2.094), -1.256, -2.49 + 0.32 * Math.cos(i * 2.094)], 0.018)
+        }
+        for (const [i, c] of [0x908072, 0xa15942, 0xe1cba9].entries()) {
+            const y = 1.99 + i * 0.23
+            t([-1.92, y, -2.49], [1.92, y, -2.49], 0.049, ink)
+            t([-1.79, y, -2.49], [1.79, y, -2.49], 0.094, c, 'matte')
+            for (const x of [2.01, 2.044]) {
+                t([x, y, -2.49], [x, 0.68, -2.49], 0.005, ink)
+                for (let j = 0; j < 36; j++) t([x, 0.66 + j * 0.037, -2.49], [x, 0.682 + j * 0.037, -2.49], 0.009, metal)
+            }
+        }
+    },
+    canvasChair({b, t}) {
+        for (const s of [-1, 1]) {
+            const x = 2.68 + s * 0.353
+            t([x, -1.25, -2.51], [x, -0.542, -1.92], 0.031, oak)
+            t([x, -1.25, -1.92], [x, -0.542, -2.51], 0.031, oak)
+            t([x, -0.61, -2.51], [x, -0.104, -2.59], 0.027, oak)
+            b(x, -0.365, -2.22, 0.069, 0.052, 0.637, oak)
+            b(x, -0.458, -1.99, 0.039, 0.224, 0.042, oak)
+        }
+        b(2.68, -0.555, -2.21, 0.75, 0.047, 0.648, 0x8b492a)
+        b(2.68, -0.244, -2.58, 0.738, 0.193, 0.037, 0x965638)
+    },
+    wardrobeRail({b, t}) {
+        for (const s of [-1, 1]) {
+            const foot = -1.86 + s * 0.81
+            t([3.12, -1.16, foot], [3.8, -1.16, foot], 0.023, metal)
+            for (const x of [3.16, 3.76]) t([x, -1.202, foot - 0.024], [x, -1.202, foot + 0.024], 0.062, ink)
+            t([3.46, -1.18, -1.86 + s * 0.81], [3.46, 0.868, -1.86 + s * 0.81], 0.017)
+        }
+        t([3.46, 0.86, -2.73], [3.46, 0.86, -0.99], 0.023)
+        for (let j = 0; j < 7; j++) {
+            const z = -1.15 - j * 0.196
+            t([3.46, 0.89, z], [3.46, 0.657, z], 0.009, silver)
+            for (const s of [-1, 1]) t([3.46, 0.67, z], [3.46 + s * 0.296, 0.54, z], 0.018, oak)
+            const c = [0x594a43, 0x8a7f70, 0x383537, 0xc6b7a0][j % 4]
+            b(3.46, -0.043, z, 0.486, 1.2 - 0.07 * (j % 3), 0.12, c, 0.056 * j)
+            for (const side of [-1, 1]) {
+                t([3.46 + side * 0.245, 0.492, z], [3.46 + side * 0.361, -0.276, z], 0.088, c, 'matte')
+                t([3.46 + side * 0.218, 0.54, z], [3.46 + side * 0.047, 0.601, z], 0.078, c, 'matte')
+            }
+        }
+    },
+    stripLight({b, t}, sign = 1) {
+        const x = -1.07 + 0.86 * sign,
+            z = -1.09 - 0.86 * sign
+        b(x, 0.441, z, 0.13, 0.724, 0.037, ink, 0.79)
+        b(x + 0.017, 0.441, z + 0.017, 0.099, 0.68, 0.012, 0xffe3bb, 0.79, 'glow')
+        for (let i = 0; i < 26; i++) b(x + 0.022, 0.104 + 0.026 * i, z + 0.022, 0.102, 0.003, 0.008, 0xd2a47d, 0.79, 'glow')
+        t([x, 0, z], [x, 0.44, z], 0.012, silver)
+        for (let j = 0; j < 3; j++) t([x, 0.055, z], [x + Math.sin(j * 2.094) * 0.113, 0.005, z + Math.cos(j * 2.094) * 0.113], 0.007, ink)
+    },
+    rollingFlag({b, t}, i = 1) {
+        const x = i * 1.14 - 0.35,
+            z = -0.34 - i * 1.39
+        b(x, 0.371, z, 0.306, 0.602, 0.024, 0x101012, -i * 0.49)
+        for (const j of [-1, 1]) {
+            const px = x + 0.135 * j,
+                pz = z + i * 0.072 * j
+            t([px, 0.042, pz], [px, 0.687, pz], 0.006, metal)
+            t([px, 0.04, pz - 0.112], [px, 0.04, pz + 0.112], 0.007, silver)
+            for (const sign of [-1, 1]) t([px - 0.009, 0.022, pz + sign * 0.099], [px + 0.009, 0.022, pz + sign * 0.099], 0.018, ink)
+        }
+    },
+    roadCase: (k, ...place) => roadCase(k, ...place),
+}
+export function bench(box) {
+    const base = new T.Group()
+    box.add(base)
+    const k = kit(base),
+        {b, t} = k
+    objects.lightBoxFrame(k)
+    objects.turntable(k)
+    for (const s of [-1, 1]) {
+        objects.armFlag(k, s)
+        objects.uprightRolls(k, s)
     }
     for (let i = 0; i < 2; i++) b(-3 + i * 0.092, -0.423, 1.39, 0.038, 0.03, 1.36, silver, 0.47 + i * 0.12, 'trim')
     for (let i = 0; i < 2; i++) t([-3.45, -0.45 + i * 0.17, 0.28], [-3.45, -0.29 + i * 0.17, 0.28], 0.428, brass, 'lathe')
-    flush()
+    k.flush()
     return base
 }
 export function macroRail() {
@@ -187,29 +310,14 @@ function roadCase(k, x, y, z, w, h, d) {
 }
 export function atelier(legs, prep) {
     const k = kit(legs),
-        {b, t} = k
-    b(0, -2.23, -0.32, 2.79, 0.09, 4.24, metal)
-    for (const x of [-1.32, 1.32])
-        for (const z of [-2.33, 1.8]) {
-            t([x - 0.048, -2.47, z], [x + 0.048, -2.47, z], 0.13, ink)
-            t([x - 0.052, -2.47, z], [x + 0.052, -2.47, z], 0.064, silver)
-            b(x, -2.36, z, 0.14, 0.15, 0.08, metal)
-            b(x, -0.23, z, 0.092, 0.38, 0.092, ink)
-        }
+        {b} = k
+    objects.tableFrame(k)
     roadCase(k, -0.65, -2.18, 1.14, 0.97, 0.78, 1.16)
     for (let i = 0; i < 2; i++) {
         b(0.673, -1.986 + i * 0.393, 1.25, 0.96, 0.38, 1, 0x915c35)
         b(0.673, -1.934 + i * 0.393, 1.752, 0.34, 0.075, 0.012, 0x261b16)
     }
-    for (const x of [-1.59, 1.59]) {
-        t([x, -0.045, -2.59], [x, 2.81, -2.59], 0.029, silver)
-        for (const y of [0.15, 1.27, 2.55]) {
-            t([x, y, -2.59], [x, y + 0.12, -2.59], 0.052, metal)
-            t([x, y + 0.06, -2.59], [x, y + 0.06, -2.47], 0.027, silver)
-        }
-    }
-    t([-1.79, 2.69, -2.59], [1.79, 2.69, -2.59], 0.038, silver)
-    t([-1.545, 2.536, -2.59], [1.545, 2.536, -2.59], 0.108, 0x976244, 'lathe')
+    objects.backdropBar(k)
     k.flush()
     const p = kit(prep)
     for (const i of [-1, 1]) {
@@ -287,27 +395,8 @@ export function portraitLoft() {
     const root = new T.Group(),
         k = kit(root),
         {b, t} = k
-    const oak = 0xb0845b
-    b(0, -0.63, 0, 0.792, 1.26, 0.792, 0xb39d85)
-    b(0, -0.014, 0, 0.81, 0.028, 0.81, 0xd6c6ac)
-    b(0, -1.227, 0, 0.825, 0.044, 0.825, 0x705b4a)
-    for (const x of [-1.92, 1.92]) {
-        t([x, -1.26, -2.49], [x, 2.694, -2.49], 0.028, ink)
-        for (const y of [1.99, 2.22, 2.45]) {
-            b(x, y, -2.49, 0.115, 0.1, 0.24, ink)
-        }
-        for (let i = 0; i < 3; i++)
-            t([x, -1.07, -2.49], [x + 0.32 * Math.sin(i * 2.094), -1.256, -2.49 + 0.32 * Math.cos(i * 2.094)], 0.018)
-    }
-    for (const [i, c] of [0x908072, 0xa15942, 0xe1cba9].entries()) {
-        const y = 1.99 + i * 0.23
-        t([-1.92, y, -2.49], [1.92, y, -2.49], 0.049, ink)
-        t([-1.79, y, -2.49], [1.79, y, -2.49], 0.094, c, 'matte')
-        for (const x of [2.01, 2.044]) {
-            t([x, y, -2.49], [x, 0.68, -2.49], 0.005, ink)
-            for (let j = 0; j < 36; j++) t([x, 0.66 + j * 0.037, -2.49], [x, 0.682 + j * 0.037, -2.49], 0.009, metal)
-        }
-    }
+    objects.plinth(k)
+    objects.backdropRolls(k)
     // Staggered limewashed stretcher bond, a fluted curtain and exposed joists.
     b(0, 1.22, -4.41, 13, 5.3, 0.095, 0x8a7669)
     for (let i = 0; i < 34; i++)
@@ -357,32 +446,8 @@ export function portraitLoft() {
     t([-7.12, 1.12, -1.44], [-7.12, 1.87, -1.44], 0.36, 0x654738, 'matte')
     for (const y of [1.18, 1.74, 1.88]) t([-7.12, y, -1.44], [-7.12, y + 0.039, -1.44], 0.375, metal)
     // Folding canvas chair and wardrobe rail.
-    for (const s of [-1, 1]) {
-        const x = 2.68 + s * 0.353
-        t([x, -1.25, -2.51], [x, -0.542, -1.92], 0.031, oak)
-        t([x, -1.25, -1.92], [x, -0.542, -2.51], 0.031, oak)
-        t([x, -0.61, -2.51], [x, -0.104, -2.59], 0.027, oak)
-        b(x, -0.365, -2.22, 0.069, 0.052, 0.637, oak)
-        b(x, -0.458, -1.99, 0.039, 0.224, 0.042, oak)
-        const foot = -1.86 + s * 0.81
-        t([3.12, -1.16, foot], [3.8, -1.16, foot], 0.023, metal)
-        for (const x of [3.16, 3.76]) t([x, -1.202, foot - 0.024], [x, -1.202, foot + 0.024], 0.062, ink)
-        t([3.46, -1.18, -1.86 + s * 0.81], [3.46, 0.868, -1.86 + s * 0.81], 0.017)
-    }
-    b(2.68, -0.555, -2.21, 0.75, 0.047, 0.648, 0x8b492a)
-    b(2.68, -0.244, -2.58, 0.738, 0.193, 0.037, 0x965638)
-    t([3.46, 0.86, -2.73], [3.46, 0.86, -0.99], 0.023)
-    for (let j = 0; j < 7; j++) {
-        const z = -1.15 - j * 0.196
-        t([3.46, 0.89, z], [3.46, 0.657, z], 0.009, silver)
-        for (const s of [-1, 1]) t([3.46, 0.67, z], [3.46 + s * 0.296, 0.54, z], 0.018, oak)
-        const c = [0x594a43, 0x8a7f70, 0x383537, 0xc6b7a0][j % 4]
-        b(3.46, -0.043, z, 0.486, 1.2 - 0.07 * (j % 3), 0.12, c, 0.056 * j)
-        for (const side of [-1, 1]) {
-            t([3.46 + side * 0.245, 0.492, z], [3.46 + side * 0.361, -0.276, z], 0.088, c, 'matte')
-            t([3.46 + side * 0.218, 0.54, z], [3.46 + side * 0.047, 0.601, z], 0.078, c, 'matte')
-        }
-    }
+    objects.canvasChair(k)
+    objects.wardrobeRail(k)
     k.flush()
     return root
 }
@@ -459,26 +524,11 @@ export function stageDressing(hardware) {
         {b, t, wire} = k
     // Vertical strips along the two returns of the cove and their spill.
     for (const sign of [-1, 1]) {
-        const x = -1.07 + 0.86 * sign,
-            z = -1.09 - 0.86 * sign
-        b(x, 0.441, z, 0.13, 0.724, 0.037, ink, 0.79)
-        b(x + 0.017, 0.441, z + 0.017, 0.099, 0.68, 0.012, 0xffe3bb, 0.79, 'glow')
-        for (let i = 0; i < 26; i++) b(x + 0.022, 0.104 + 0.026 * i, z + 0.022, 0.102, 0.003, 0.008, 0xd2a47d, 0.79, 'glow')
-        t([x, 0, z], [x, 0.44, z], 0.012, silver)
-        for (let j = 0; j < 3; j++) t([x, 0.055, z], [x + Math.sin(j * 2.094) * 0.113, 0.005, z + Math.cos(j * 2.094) * 0.113], 0.007, ink)
+        objects.stripLight(k, sign)
     }
     // Rolling solids and storage clear the central sweep.
     for (const i of [-1, 1]) {
-        const x = i * 1.14 - 0.35,
-            z = -0.34 - i * 1.39
-        b(x, 0.371, z, 0.306, 0.602, 0.024, 0x101012, -i * 0.49)
-        for (const j of [-1, 1]) {
-            const px = x + 0.135 * j,
-                pz = z + i * 0.072 * j
-            t([px, 0.042, pz], [px, 0.687, pz], 0.006, metal)
-            t([px, 0.04, pz - 0.112], [px, 0.04, pz + 0.112], 0.007, silver)
-            for (const sign of [-1, 1]) t([px - 0.009, 0.022, pz + sign * 0.099], [px + 0.009, 0.022, pz + sign * 0.099], 0.018, ink)
-        }
+        objects.rollingFlag(k, i)
         for (let j = 0; j < 3; j++) roadCase(k, -1.19 + i * 0.72, 0.013, -i * (1.6 + j * 0.245), 0.22, 0.196, 0.212)
         for (let j = 0; j < 7; j++) {
             const z = -2.25 + j * 0.62

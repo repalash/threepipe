@@ -611,6 +611,7 @@ function build(id, photo, reflection) {
             fabric.customProgramCacheKey = () => 'silkVeil'
             const o = mesh(emitter, g, fabric, (i - 2.5) * 1.69, 0, 0.37 + i * 0.035)
             o.castShadow = false
+            o.name = 'Drape ' + (i + 1)
             actions.push((l, p, a, on) => {
                 o.position.x = (i - 2.5) * 1.69 + (i < 3 ? -1 : 1) * (1 - a) * 1.78
                 o.scale.z = 0.53 + 0.73 * a
@@ -658,6 +659,7 @@ function build(id, photo, reflection) {
         }
         for (let i = 0; i < 26; i++) {
             const slat = box(emitter, blade, 0, 0.8 + (i * h) / 26, 0, w - 0.105, 0.037, 0.376, 0.015)
+            slat.name = 'Slat ' + (i + 1)
             actions.push((l, p, a) => (slat.rotation.x = (1 - a) * 1.15))
         }
         for (const x of [-2.12, -0.67, 0.67, 2.12]) {
@@ -688,6 +690,7 @@ function build(id, photo, reflection) {
         const pot = material(0xa4774d, 0.72, 0.08, 'lime', 1.4),
             bark = material(0x5b3a1c, 0.91, 0, 'walnut', 1.55)
         const tree = new T.Group()
+        tree.name = 'Olive tree'
         emitter.add(tree)
         const pts = [
             [0.006, 0],
@@ -718,7 +721,7 @@ function build(id, photo, reflection) {
         contact(tree, 0, 0, 0, 3.94, 2.83)
         let seed = 493
         const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
-        const g = new T.SphereGeometry(1, 9, 6),
+        const g = new T.SphereGeometry(1, 5, 3), // a leaf is a few pixels long, and there are 3900
             leaves = new T.InstancedMesh(g, material(0xffffff, 0.58, 0.035), 3900)
         const leaf = new T.Object3D(),
             color = new T.Color()
@@ -843,6 +846,7 @@ function build(id, photo, reflection) {
         box(frame, elm, 0, 8.55, 0.32, 4.14, 0.19, 0.26, 0.015)
         box(frame, brass, 0, 0.027, 0, 3.93, 0.05, 0.96)
         const door = new T.Group()
+        door.name = 'Door leaf'
         frame.add(door)
         door.position.set(1.875, 0.064, 0.49)
         box(door, elm, -1.88, 4.2, 0, 3.76, 8.4, 0.206, 0.023)
@@ -951,6 +955,7 @@ function build(id, photo, reflection) {
         turn(emitter, inlay, stem, 0, 2.74, 0)
         for (const h of [2.93, 3.03, 3.46, 4.05, 4.31]) ring(emitter, brass, 0, h, 0, h < 3 ? 0.55 : h < 3.2 ? 0.389 : 0.14, 0.027)
         const shade = new T.Group()
+        shade.name = 'Shade'
         emitter.add(shade)
         shade.position.y = 5.184
         const geom = new T.CylinderGeometry(0.987, 1.59, 2.19, 160, 18, true),
@@ -1013,6 +1018,7 @@ function build(id, photo, reflection) {
         const velvet = material(0x7f472a, 0.91, 0.01, 'silk', 0.71)
         for (let j = 0; j < 25; j++) cylinder(group, velvet, -6.7 + j * 0.102, 1.69, -3.22 + 0.134 * Math.sin(j * 1.63), 0.171, 8.92)
         const chair = new T.Group()
+        chair.name = 'Lounge chair'
         group.add(chair)
         chair.position.set(-6, floor, 1.28)
         const cushion = material(0x875333, 0.89, 0, 'silk', 0.81)
@@ -1252,6 +1258,7 @@ function build(id, photo, reflection) {
         box(emitter, bronze, 0, h / 2 + 0.75, 0.02, 0.095, h, 0.137, 0.012)
         for (const s of [-1, 1]) {
             const rail = box(emitter, bronze, 0, 0, 0.02, w, 0.105, 0.137, 0.01)
+            rail.name = s > 0 ? 'Upper rail' : 'Lower rail'
             actions.push((l, p, a) => (rail.position.y = h / 2 + 0.75 + s * h * (0.06 + 0.19 * a)))
             for (let j = 0; j < 3; j++) cylinder(emitter, brass, s * (w / 2 - 0.03), 1.3 + 3.1 * j, 0.126, 0.037, 0.167)
         }
