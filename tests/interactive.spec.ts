@@ -880,6 +880,34 @@ test('ssgi-plugin', {tag: '@slow'}, async({page}) => {
     expect(result.camerasAfterRemove).toEqual([result.mainCamera])
 })
 
+test('photo-fit', async({page}) => {
+    await expect(page.locator('#status')).toContainText('edge pixels')
+    await page.selectOption('#layer', {label: 'Mask'})
+    const [mask] = await Promise.all([page.waitForEvent('download'), btnClick(page, 'Save mask')])
+    expect((await readFile(await mask.path())).subarray(1, 4).toString()).toBe('PNG')
+    await page.selectOption('#layer', {label: 'Edges'})
+    await btnClick(page, 'Run automatic fit')
+    await expect(page.locator('#status')).toContainText('Fit complete', {timeout: 90000})
+    const [file] = await Promise.all([page.waitForEvent('download'), btnClick(page, 'Save JSON')])
+    const report = JSON.parse(await readFile(await file.path(), 'utf8'))
+    expect(report.edgeIndices.length).toBe(report.edgeCount)
+    expect(report.final.iou).toBeGreaterThan(0.95)
+    expect(report.final.edgeGap).toBeLessThan(report.start.edgeGap / 2)
+    expect(report.final.pose).toEqual(report.aligned.pose)
+    expect(Math.abs(report.final.parts.lensX - 0.395)).toBeLessThan(0.05)
+    expect(Math.abs(report.final.parts.shutterY - 1.073)).toBeLessThan(0.03)
+
+    // A local transparent cutout has no hidden camera or reference data.
+    const png = await page.evaluate(() => {
+        const c = document.createElement('canvas')
+        c.width = c.height = 128
+        c.getContext('2d')!.fillRect(32, 32, 64, 64)
+        return c.toDataURL().split(',')[1]
+    })
+    await page.setInputFiles('#file', {name: 'local.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64')})
+    await expect(page.locator('#status')).toContainText('Alpha mask')
+})
+
 test('reference-fit', async({page}) => {
     await expect(page.locator('#parts')).toBeDisabled()
     await btnClick(page, 'Run both steps')

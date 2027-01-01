@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Photo Fit</title>
+<link rel="help" type="text/plain" href="../llms.txt" title="About ThreePipe">
+<script type="importmap">{"imports":{"threepipe":"../../dist/index.mjs"}}</script>
+<script id="example-script" type="module" src="./script.js" data-scripts="./script.ts;./features.ts;./align.ts"></script>
+<style id="example-style">
+*{box-sizing:border-box}body{margin:0;background:#101418;color:#f1f5f9;font:15px/1.5 system-ui,sans-serif;color-scheme:dark}
+main{max-width:1120px;margin:auto;padding:32px 22px}header,nav,footer,.cap,.flex{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,footer,.cap{justify-content:space-between}h1{margin:0;font-size:clamp(30px,4vw,40px);font-weight:590;letter-spacing:-1.2px}
+p{margin:5px 0 20px;color:#b1bdc8}button,select{background:#222930;font:inherit;border:1px solid #45515d;border-radius:9px;padding:10px 14px;cursor:pointer}
+button:hover,select:hover{border-color:#a0b6cf}button:disabled,select:disabled{opacity:.48;pointer-events:none}#run{background:#b8f4c5;color:#0b3023;border-color:transparent;font-weight:650}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:16px 0}article{min-width:0;overflow:hidden;border-radius:14px;background:#1e262f}
+.cap{padding:11px 16px}.cap select{padding:4px 9px;font-size:14px}canvas{display:block;width:100%;background:#14191f}
+#stage{position:fixed;left:-800px;top:0;width:480px;height:360px}#mcanvas{height:100%}#save{margin-left:auto}
+section{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}section div{padding:12px 0;border-top:1px solid #37434f}
+strong{display:block;font-size:25px;letter-spacing:-.5px;font-weight:560;font-variant-numeric:tabular-nums}
+small,footer,details{color:#a9bac9;font-size:14px}#status{color:#a1edce;margin:5px 0 14px}footer{border-top:1px solid #37434f;padding:14px 0}
+summary{color:#d1deec;cursor:pointer}details{max-width:840px}input{accent-color:#acf0ca;vertical-align:middle}
+@media(max-width:720px){main{padding:16px}.grid{grid-template-columns:1fr}section{grid-template-columns:1fr 1fr;gap:6px}strong{font-size:21px}nav{gap:6px}button,select{padding:8px;font-size:14px}#save{margin:0}}
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="mcanvas"></canvas></div>
+<main>
+<header><h1>Photo fit</h1><div class="flex"><select id="preset" aria-label="Sample image"><option>Right view</option><option>Left view</option><option>Tilted view</option></select>
+<button id="open">Open photo</button><input hidden type="file" accept="image/*" id="file"></div></header>
+<p>Extract the silhouette and edges from a single image. Fit a camera model using only those pixels.</p>
+<nav><button id="run">Run automatic fit</button><button id="reset">Reset</button><button id="mask">Save mask</button><button id="save">Save JSON</button></nav>
+<div class="grid">
+<article><div class="cap"><b>Reference</b><select id="layer" aria-label="Reference layer"><option>Outline</option><option>Original</option><option>Mask</option><option>Edges</option></select></div><canvas id="source" width="480" height="360"></canvas></article>
+<article><div class="cap"><b>ThreePipe model</b><select id="mode" aria-label="Model layer"><option>Render</option><option>Overlay</option><option>Mask difference</option></select></div><canvas id="result" width="480" height="360"></canvas></article>
+</div>
+<section>
+<div><small>Silhouette overlap</small><strong id="iou">—</strong></div><div><small>Mean edge gap</small><strong id="gap">—</strong></div>
+<div><small>Horizontal angle</small><strong id="yaw">—</strong></div><div><small>Vertical field of view</small><strong id="fov">—</strong></div>
+</section>
+<div id="status" role="status">Preparing the scene…</div>
+<footer><label>Background tolerance <input id="threshold" type="range" min="2" max="100" value="26"> <output id="amount">26</output></label><span id="values"></span></footer>
+<details open><summary>Which images work?</summary>
+<p>Try a product photo on a plain background, with the entire object inside the frame, or a transparent PNG. Files stay in this tab. The initial tolerance is chosen automatically. Adjust it to remove shadows or restore a missing edge. Reset selects it again. Choose Edges to inspect internal features and Save mask for a black-and-white PNG.</p>
+<p>Automatic fitting assumes the same rounded camera body, a view near the front and the shutter visible on top. Other objects can be segmented but will not turn into new models. The samples are rendered images. Their camera settings, masks and landmarks are withheld from the fitter.</p>
+<p>Overlay shows the reference outline in mint. Mask difference shows missing regions in pink and extra regions in blue. Edge gap averages the distance to the nearest edge in both directions, capped at 24 pixels per edge. Scores refer to the 480 × 360 working image.</p>
+</details></main></body></html>
