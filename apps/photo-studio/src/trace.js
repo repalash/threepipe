@@ -175,10 +175,11 @@ function sceneFor({scene, root, camera, d, rig, rawRoom}) {
         shot.add(emitter)
     }
     const objects = shot.children.filter(o => o.isMesh && o !== floor).map(m => [m, m.matrix.clone()])
-    // Keep the stationary scenery separate from rotating subject meshes.
-    if (set) {
-        set.updateWorldMatrix(true, true)
-        set.traverseVisible(o => {
+    // Keep the stationary scenery separate from rotating subject meshes: the set, and the lamps and windows that show in the photo without one
+    for (const scenery of [set, scene.children.find(o => o.visible && o.name === 'Practical fixtures')]) {
+        if (!scenery) continue
+        scenery.updateWorldMatrix(true, true)
+        scenery.traverseVisible(o => {
             if (!o.isMesh) return
             const m = o.material
             if (m.transparent && m.isMeshBasicMaterial) return
@@ -191,7 +192,8 @@ function sceneFor({scene, root, camera, d, rig, rawRoom}) {
                 mat.emissive.copy(m.color)
                 mat.emissiveIntensity = 2.2
             }
-            mat.matte = true
+            // beside a set that is off, a lamp is traced like the subject: the picture of the backdrop only reaches as far as the frame
+            mat.matte = !!set
             const matrix = unit.clone().multiply(o.matrixWorld)
             if (o.isInstancedMesh) {
                 const copy = new T.InstancedMesh(o.geometry, mat, o.count)

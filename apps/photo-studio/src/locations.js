@@ -1094,6 +1094,7 @@ function build(id, photo, reflection) {
                 })
                 if (alpha === 1) live(m, 'Tube')
                 const bulb = tube(parent, m, path, r, side < 0 ? 140 : 8, side < 0)
+                if (alpha === 1) bulb.name = 'Bulb'
                 layers.push([bulb, m, alpha])
                 bulb.renderOrder = 2
             }

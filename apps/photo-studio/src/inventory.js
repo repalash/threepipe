@@ -92,6 +92,8 @@ export async function fromInventory(holder, name, fit = [1, 1, 1]) {
                 const geometry = unpacked(o.geometry).applyMatrix4(o.matrix).applyMatrix4(matrix),
                     material = live.get(o.material.name) ?? o.material
                 if (matrix.determinant() < 0 && geometry.index) geometry.index.array.reverse() // mirrored: the faces turn around
+                const {peak} = o.material.userData
+                if (peak && geometry.attributes.color) geometry.attributes.color.array.forEach((x, i, list) => (list[i] = x * peak))
                 if (material.vertexColors && !geometry.attributes.color)
                     geometry.setAttribute(
                         'color',
@@ -129,7 +131,13 @@ export async function fromInventory(holder, name, fit = [1, 1, 1]) {
         put(meshesOf(root), fresh, place)
         const nodes = []
         root.traverse(n => n !== root && isPart(n) && nodes.push(n))
-        for (const n of nodes) put(meshesOf(n), parts.get(nameOf(n)), size)
+        for (const n of nodes) {
+            const part = parts.get(nameOf(n)),
+                around = new T.Vector3()
+            new T.Matrix4().multiplyMatrices(home, part.parent.matrixWorld).decompose(new T.Vector3(), new T.Quaternion(), around)
+            // the file has the part at its size in the object: what it hangs in here scales it once more
+            put(meshesOf(n), part, size.clone().premultiply(new T.Matrix4().makeScale(1 / around.x, 1 / around.y, 1 / around.z)))
+        }
         for (const o of old) o.removeFromParent()
         holder.add(fresh)
         window.dispatchEvent(new Event('outside-ready')) // what is on screen is drawn again

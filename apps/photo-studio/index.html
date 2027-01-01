@@ -9,7 +9,7 @@
 /* The address says which screen opens: ?quick=1 Quick edit, ?quick=0 the full studio, with the last project. A plain address is the
    first page (?quick=1&start=1); one that asks for something (a model, a preset, a view) opens the full studio with it */
 {const p=new URLSearchParams(location.search)
-if(!['quick','start','goal','model','rig','surface','view','compare','preset'].some(k=>p.has(k))){p.set('quick','1');p.set('start','1');history.replaceState(null,'','?'+p+location.hash)}
+if(!['quick','start','goal','model','rig','surface','view','compare','preset','trace'].some(k=>p.has(k))){p.set('quick','1');p.set('start','1');history.replaceState(null,'','?'+p+location.hash)}
 if(p.get('quick')==='1')document.documentElement.classList.add('openingQuick')}
 </script>
 <style>

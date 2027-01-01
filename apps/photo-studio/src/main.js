@@ -20,7 +20,7 @@ if (params.get('quick') === '1') {
     if (
         !returned &&
         (params.get('start') === '1' ||
-            (!draft && ![...params.keys()].some(key => ['goal', 'model', 'rig', 'surface', 'view', 'preset'].includes(key))))
+            (!draft && ![...params.keys()].some(key => ['goal', 'model', 'rig', 'surface', 'view', 'preset', 'trace'].includes(key))))
     ) {
         const {goalPicker} = await import('./goal-picker.js')
         const last = draft ?? (await (await import('./cloud/draft')).listDrafts()).find(d => !d.pristine)

@@ -123,11 +123,11 @@ const makers = {
     'rolling-silk': [source('sun'), 2.6],
     curtain: [source('curtain'), 2.7, /^Drape/],
     blinds: [source('blinds'), 2.25, /^Slat/],
-    'olive-tree': [source('foliage'), 2.2],
+    'olive-tree': [source('foliage'), 2.2, ['Olive tree']],
     door: [source('doorway'), 2.14, ['Door leaf']],
     'reading-lamp': [source('lamp'), 0.64, ['Shade']],
     'lounge-chair': [source('lamp', 'Lounge chair'), 0.82],
-    'neon-loop': [source('neon'), 1.9],
+    'neon-loop': [source('neon'), 1.9, ['Bulb']],
     candles: [source('candles'), 0.24, /^Flame/],
     perfume: [
         () => {
@@ -251,6 +251,8 @@ function plainGlass(m) {
     plain.set(m.uuid + true, out)
     return out
 }
+/** The highest colour of a geometry: over 1 where something shines, and a file has colours up to 1 */
+const peakOf = colors => colors.array.reduce((top, x) => Math.max(top, x), 1)
 /** The pieces of a mesh: its geometry with the UVs of its finish, and a tint for each */
 function* pieces(mesh) {
     const finish = finishOf(mesh.material),
@@ -295,11 +297,12 @@ function* pieces(mesh) {
         const own = g.attributes.color
         if (own || mesh.instanceColor) {
             const level = finish && surfaceImage(finish.id) ? 1 / LEVEL : 1
-            tint.multiply(mesh.material.color).multiplyScalar(level)
+            if (!mesh.material.userData.live) tint.multiply(mesh.material.color).multiplyScalar(level)
+            const peak = mesh.material.userData.live && own ? peakOf(own) : 1
             const list = new Float32Array(position.count * 3)
             for (let j = 0; j < position.count; j++)
                 list.set(
-                    [0, 1, 2].map(k => Math.min(1, tint.toArray()[k] * (own ? own.getComponent(j, k) : 1))),
+                    [0, 1, 2].map(k => Math.min(1, (tint.toArray()[k] * (own ? own.getComponent(j, k) : 1)) / peak)),
                     j * 3
                 )
             g.setAttribute('color', new T.BufferAttribute(list, 3))
@@ -327,6 +330,7 @@ function bake(object, size, moving = []) {
                 shine = m.isMeshBasicMaterial && o.instanceColor ? [0, 1, 2].map(k => g.attributes.color.getComponent(0, k)) : undefined,
                 material = translate(m, tinted, shine)
             if (tinted) material.vertexColors = true
+            if (o.material.userData.live && o.geometry.attributes.color) material.userData.peak = peakOf(o.geometry.attributes.color)
             const list = groups.get(node)
             if (!list.has(material)) list.set(material, [])
             g.applyMatrix4(new T.Matrix4().multiplyMatrices(home, o.matrixWorld))
