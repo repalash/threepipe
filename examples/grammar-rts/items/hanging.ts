@@ -70,6 +70,8 @@ export class Hanging {
     /** the wood draws those that have landed */
     swept() { for (const o of this._left) o.removeFromParent(); this._left = [] }
     landed: (what: Hung, x: number, z: number) => void = () => { /* the page's */ }
+    /** where the hand is that holds something (null: it holds nothing) */
+    get at(): readonly [x: number, z: number] | null { return this._hand?.held.at ?? null }
     get any() { return !!this._hand || !!this._falls.length }
     /** a moment on; whether anything moves */
     step(dt: number): boolean {

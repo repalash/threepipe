@@ -2,6 +2,8 @@
 // (generators/grammars/cottage.cga): a rectangle is split into strips and yards until each is one thing. The engine is that of
 // all our grammars (generators/src/lib/grammar). What each last piece becomes is another item: general.ts puts it there.
 
+import {between, type GardenLike, hedged} from './between.js'
+
 /** The rules. `Split(Z)`: from the front to the back; `~1`: what is left, shared; `NIL`: nothing. */
 export const PLOT_GRAMMAR = `
 // what the settings say (metres; shares 0 to 1)
@@ -112,8 +114,14 @@ Shrub      --> when(min(scope.x, scope.z) < 1.4): NIL
              | else: NIL
 `
 
-/** one last piece of the plot: which, its middle, how wide (x) and deep (z) */
-export interface Piece {name: string, x: number, z: number, wide: number, deep: number}
+/** one last piece of the plot: which, its middle, how wide (x) and deep (z). What stands between the grammar's pieces (between.ts) says more */
+export interface Piece {
+    name: string, x: number, z: number, wide: number, deep: number
+    /** its own name on this plot: the same one after a pull */
+    id?: string
+    /** radians; which of its looks; so many times its size; so high over the ground */
+    turn?: number, look?: number, size?: number, y?: number
+}
 interface Engine {
     parseGrammarText(text: string): unknown
     grammarInterpreter(g: unknown): {setAttr(name: string, value: number): void, seed: number | bigint, derive(scope: unknown, rule: string): {terminals: {mesh_id: string, scope: {position: number[], size: number[]}}[]}}
@@ -136,7 +144,25 @@ let engine: Promise<Engine> | undefined
 let ready: Engine | undefined
 export const grammarEngine = () => engine ??= (import(/* @vite-ignore */ new URL('../../../generators/dist/lib/grammar/index.js', import.meta.url).href) as Promise<Engine>).then(e => ready = e)
 /** laid out at once, if the engine is loaded (while a plot is pulled) */
-export const layoutNow = (l: PlotLike) => ready ? layout(ready, l.wide, l.deep, l.seed, l.attrs) : []
+export const layoutNow = (l: PlotLike) => ready ? planned(ready, l) : []
+const plans = new Map<string, Piece[]>()
+/** The whole plot: what the grammar lays out, and what stands between that (between.ts). The last few hundred are remembered: the land asks for each
+ * home's several times whenever something changes. Nobody changes what is in them */
+export function planned(by: Engine, l: PlotLike): Piece[] {
+    const key = JSON.stringify(l), was = plans.get(key)
+    if (was) return was
+    const count = new Map<string, number>(), g = l.garden, all = layout(by, l.wide, l.deep, l.seed, l.attrs).map((p): Piece => {
+        const n = count.get(p.name) ?? 0
+        count.set(p.name, n + 1)
+        // (each bed has something else in it)
+        return {...p, id: p.name + ' ' + n, ...g && p.name === 'Bed' ? {look: (l.seed * 5 + n * 3) % 4} : {}}
+    })
+    let out = all
+    if (g) { out = (g.hedge ? hedged(all) : all).filter(p => p.name === 'House' || !g.not?.includes(p.id!)); out.push(...between(all, l.wide, l.deep, l.seed, g)) }
+    if (plans.size > 400) plans.delete(plans.keys().next().value!)
+    plans.set(key, out)
+    return out
+}
 
 /** what a plot is planned with, from the table */
-export interface PlotLike {wide: number, deep: number, seed: number, attrs: Record<string, number>}
+export interface PlotLike {wide: number, deep: number, seed: number, attrs: Record<string, number>, /** none: the grammar's pieces alone */ garden?: GardenLike}

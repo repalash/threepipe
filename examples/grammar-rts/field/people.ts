@@ -128,7 +128,7 @@ export class Folk {
     constructor(readonly people: People, private _table: Table) {}
 
     /** `drawn`: this kind as a sketch */
-    draw(play: Match, height: (x: number, z: number) => number, look: string, drawn: (kind: Kind) => boolean, /** those in the air */ air: Air[] = []) {
+    draw(play: Match, height: (x: number, z: number) => number, look: string, drawn: (kind: Kind) => boolean, /** those in the air */ air: Air[] = [], /** what one who stands about does by what is near them (items/gardens.ts) */ busy?: (p: Now) => {work: string, angle: number} | null) {
         const t = this._table, time = play.state.time, size = t.number('person-body-shape', 'height'), ride = t.number('scout', 'speed')
         // (their looks made again when a colour or a share changed)
         if (look !== this._last) { this._last = look; this._looks.clear() }
@@ -154,10 +154,10 @@ export class Folk {
                 this.people.horse(paper ? {...l, skin: PAPER} : l, p.x, y, p.z, p.angle, going ? ride > 3 ? 'run' : ride > 1.6 ? 'trot' : 'walk' : 'idle', (time + p.id * 1.3) * t.number('horse-movement', 'pace'), 'ride', t.number('scout-body-shape', 'height'))
                 continue
             }
-            const load = p.carrying && going ? bit(LOADS[p.carrying.what]) : 0, work = p.work ? WORKS[p.work] : null
+            const load = p.carrying && going ? bit(LOADS[p.carrying.what]) : 0, idles = p.work || going ? null : busy?.(p), work = p.work ?? idles?.work ? WORKS[(p.work ?? idles?.work)!] : null
             l.mask = l.gear | load | bit(work ? TOOLS[work[1]] : 0)
             const clip = going ? load ? 'carry' : 'walk' : work?.[0] ?? 'idle', pace = t.number(going ? load ? 'carry-movement' : 'walk-movement' : work ? 'work-movement' : 'stand-movement', 'pace')
-            this.people.person(paper ? {...l, skin: PAPER} : l, p.x, y, p.z, p.angle, clip, going ? p.gone / (STRIDE * size) * pace : (time + p.id * 3.7) * pace, size)
+            this.people.person(paper ? {...l, skin: PAPER} : l, p.x, y, p.z, idles?.angle ?? p.angle, clip, going ? p.gone / (STRIDE * size) * pace : (time + p.id * 3.7) * pace, size)
         }
         for (const p of play.state.fallen) {
             if (p.kind === 'battering-ram' || p.kind === 'stone-thrower') continue

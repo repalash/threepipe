@@ -26,6 +26,8 @@ people share it; the whole Earth, where one keeps going and finds other landscap
 1200 (the Mac was less busy too: the town read 20 and 23). Against 0.3.48 in turns, at Palash's size and the same sharpness, 600 m: all of it 39 to 30 ms, half way out 39 to
 37, the town 28 as before. **What limits the size now is the start (6 s frozen at 900 m, 12 at 1200) and memory**, not the view.
 
+**Since then (2027-01-01):** all that stands is drawn in a few draws, however much there is: [SCALE.md](SCALE.md) has the numbers that count now.
+
 The rules took about 0.1 ms for a tenth of a second in a town just begun (600 m). Not measured: a big town, an iPad.
 
 **Positions of things that stand still** (three.js-modded #43, `matrixWorldStatic`, tried 2026-12-28 in a copy of the game: ground, grass, woods and the first
@@ -49,12 +51,12 @@ taking turns, the pictures the same). A frame, and in brackets the processor's p
 | memory for them | | 140 MB more, 270 at 1200 m |
 | the slowest frame after one tree more | 25 ms, 64 at 1200 m | 81 ms, 195 at 1200 m |
 
-So the trees stay ours. Buildings that look the same are in groups of our own already (`items/buildings.ts`). The plugin is for things without such code, once there are many.
+So the trees stayed ours. Both ways of grouping are history since 2027-01-01: trees, homes and things share one store ([SCALE.md](SCALE.md)).
 
 ## In what order
 1. ~~What the view of the whole land costs without trees~~: it was the ground in full detail, and trees drawn in 554 small groups (done, 0.3.49).
 2. Fine ground only near the camera and where something was changed; the land made in pieces, no freeze at the start.
-3. Impostors for far forests and towns (draft PRs #461, #462, #463).
+3. Impostors for far forests and towns (#461 is merged, #462 and #463 are open). Draws are no reason for them any more, triangles are.
 4. One town on a server: speed dial, report, time-lapse. Then a second person, first to watch, then to play. The sandbox's changes have to become orders for that.
 5. Regions side by side; then the Earth's data; landscape kits (10 to 15) and building styles by region.
 

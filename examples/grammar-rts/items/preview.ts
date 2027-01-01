@@ -1,6 +1,6 @@
 import {strokeOf} from './rocks.js'
 import {Box3, CylinderGeometry, DoubleSide, type IMaterial, IcosahedronGeometry, Mesh, Object3D, PhysicalMaterial, PlaneGeometry, Vector3} from 'threepipe'
-import {GARDEN, gardenPiece, sceneMaterial} from '../board/garden.js'
+import {GARDEN as BOARD, gardenPiece, sceneMaterial} from '../board/garden.js'
 import {swatch} from '../board/parts.js'
 import {blossom, bush, random, Tris, tuft} from '../looklab/plants.js'
 import {board, flag} from '../looklab/scene.js'
@@ -16,7 +16,10 @@ import {PLOT} from './own-home.js'
 import {speciesLook, speciesOf} from './species.js'
 import {homeOf, homePiece, ofHomes} from './homes.js'
 import {appleTree, BARN, haystack, kitchenBed} from './farm.js'
-import {grammarEngine, layout, type Piece, type PlotLike} from './plot.js'
+import type {GardenKind} from './between.js'
+import {grammarEngine, type Piece, planned, type PlotLike} from './plot.js'
+import {GARDEN, gardenThing} from '../things/garden.js'
+import {shadowOf} from '../things/life.js'
 import {newHouse, GROVE, type House, timberBuilding, townPart} from './town.js'
 
 // An item to look at, standing in the field: what is built shows as the field itself, from as near as it needs; what is
@@ -108,9 +111,10 @@ const but = (t: Table, over: Record<string, number | string>) => ({number: (id: 
 export function plotLike(t: Table, id: string): PlotLike {
     const house = t.choice(id, 'house'), yes = (k: string) => t.choice(id, k) === 'yes' ? 1 : 0
     // (no plot is smaller than what stands on it)
-    return {wide: Math.max(t.number(id, 'wide'), t.number(house, 'width') + 1.6), deep: Math.max(t.number(id, 'deep'), t.number(house, 'depth') + 1.6 + t.number(id, 'square')), seed: t.number(id, 'seed'), attrs: {HouseW: t.number(house, 'width') + 1, HouseD: t.number(house, 'depth') + 1, Front: t.number(id, 'front'), PathW: t.number(id, 'path'), FenceOn: yes('fence'), Gates: t.choice(id, 'gates') === 'every-side' ? 4 : 1, FlagOn: yes('flag'), Beds: t.number(id, 'beds'), Work: t.number(id, 'work'), Green: t.number(id, 'green'), Farm: yes('farm'), Square: t.number(id, 'square')}}
+    return {wide: Math.max(t.number(id, 'wide'), t.number(house, 'width') + 1.6), deep: Math.max(t.number(id, 'deep'), t.number(house, 'depth') + 1.6 + t.number(id, 'square')), seed: t.number(id, 'seed'), attrs: {HouseW: t.number(house, 'width') + 1, HouseD: t.number(house, 'depth') + 1, Front: t.number(id, 'front'), PathW: t.number(id, 'path'), FenceOn: t.choice(id, 'fence') === 'no' ? 0 : 1, Gates: t.choice(id, 'gates') === 'every-side' ? 4 : 1, FlagOn: yes('flag'), Beds: t.number(id, 'beds'), Work: t.number(id, 'work'), Green: t.number(id, 'green'), Farm: yes('farm'), Square: t.number(id, 'square')},
+        garden: {full: t.number(id, 'full'), kind: t.choice(id, 'garden') as GardenKind, wealth: t.number(house, 'wealth'), age: t.number(house, 'age'), house: [t.number(house, 'width'), t.number(house, 'depth'), 0.55 + t.number(house, 'height') * t.number(house, 'floors') + t.number(house, 'rise')], ...t.choice(id, 'fence') === 'hedge' ? {hedge: true} : {}, ...t.not?.length ? {not: t.not} : {}}}
 }
-export const plotPieces = async(t: Table, id: string) => { const l = plotLike(t, id); return layout(await grammarEngine(), l.wide, l.deep, l.seed, l.attrs) }
+export const plotPieces = async(t: Table, id: string) => { const l = plotLike(t, id); return planned(await grammarEngine(), l) }
 /** what stands in all gardens alike, made once (and again when its numbers are others): ninety homes had ninety times the same leaves */
 const stocks = new Map<string, Promise<{ready: Map<string, Object3D>, stacks: Object3D[], kitchen: Object3D[]}>>()
 function stock(t: Table) {
@@ -132,17 +136,30 @@ function stock(t: Table) {
 /** What stands on a plot, one piece at a time (`k`: which one of them): all but its house, and the corn, which is the land's own. What each is made of is made once */
 export async function plotMaker(t: Table): Promise<(p: Piece, k: number) => Object3D | null> {
     const wood = (await sceneMaterial('Fence wood') ?? WOOD()) as PhysicalMaterial, {ready, stacks, kitchen} = await stock(t)
-    const other = (item: string) => ready.get(item)!.clone(), of: Record<string, string> = {Fence: 'garden-fence', Path: 'garden-path', Flag: 'player-flag', Bed: 'cabbage-bed', 'Wood pile': 'wood-pile', Barrels: 'water-barrel', Bench: 'garden-bench', Tree: 'small-tree', 'Apple tree': 'small-tree', Haystack: 'farm-field', 'Kitchen bed': 'cabbage-bed'}
+    const other = (item: string) => ready.get(item)!.clone(), of: Record<string, string> = {Fence: 'garden-fence', Path: 'garden-path', Flag: 'player-flag', Bed: 'cabbage-bed', 'Wood pile': 'wood-pile', Barrels: 'water-barrel', Bench: 'garden-bench', Tree: 'small-tree', 'Apple tree': 'small-tree', fruit: 'small-tree', Haystack: 'farm-field', 'Kitchen bed': 'cabbage-bed'}
     return (p, k) => {
         if (p.name === 'House' || p.name === 'Corn' || p.name === 'Barn' || p.name === 'Square') return null
+        const sort = p.name in GARDEN ? p.name : p.name === 'Bed' && p.look !== undefined ? 'bed' : null
+        if (sort) {
+            const o = new Object3D(), s = p.size ?? 1
+            o.name = p.name
+            o.userData.item = sort === 'bed' ? 'cabbage-bed' : 'garden-rule'
+            for (const q of gardenThing(sort, p.look!)) { const m = new Mesh(q.geometry, q.material as PhysicalMaterial); m.castShadow = m.receiveShadow = true; m.userData.__keepShadowDef = true; m.customDepthMaterial = shadowOf(q.material); o.add(m) }
+            o.position.set(p.x, p.y ?? 0, p.z)
+            o.rotation.y = p.turn ?? (p.deep > p.wide ? Math.PI / 2 : 0)
+            // (a hedge as long as it has to be, as high as the next)
+            if (sort === 'hedge') o.scale.x = s; else o.scale.setScalar(s)
+            return o
+        }
         const long = p.deep > p.wide, item = p.name === 'Bush' ? BUSHES[k % 3] : of[p.name], o = new Object3D()
         o.name = p.name
         o.userData.item = item
         o.add(p.name === 'Fence' ? fenceOf(but(t, {plan: 'line', long: Math.max(p.wide, p.deep), seed: k}), 'garden-fence', wood) : p.name === 'Path' ? pavingOf(but(t, {long: p.deep, wide: p.wide}), 'garden-path') : p.name === 'Flag' ? flagOf(t, 'player-flag')
-            : p.name === 'Haystack' ? stacks[k % 3].clone() : p.name === 'Kitchen bed' ? kitchen[Math.round(p.z / 2.9 + 40) % 3].clone() : p.name === 'Apple tree' ? appleTree(other(item), k) : other(item))
+            : p.name === 'Haystack' ? stacks[k % 3].clone() : p.name === 'Kitchen bed' ? kitchen[Math.round(p.z / 2.9 + 40) % 3].clone() : p.name === 'Apple tree' || p.name === 'fruit' ? appleTree(ready.get(item)!, p.look ?? k) : other(item))
         o.position.set(p.x, 0, p.z)
         if (p.name === 'Fence' && long || (p.name === 'Bed' || p.name === 'Kitchen bed') && long) o.rotation.y = Math.PI / 2
         if (p.name === 'Bush' || p.name === 'Tree' || p.name === 'Apple tree' || p.name === 'Haystack') { o.rotation.y = k * 1.3; const fit = Math.min(1, Math.min(p.wide, p.deep) / 2); o.scale.setScalar(p.name === 'Bush' ? 0.65 + 0.35 * fit : p.name === 'Apple tree' ? 0.92 + 0.16 * (k * 0.37 % 1) : 1) }
+        if (p.name === 'fruit') { o.rotation.y = p.turn ?? 0; o.scale.setScalar(p.size ?? 1) }
         if (p.name === 'Wood pile' || p.name === 'Bench') o.rotation.y = p.x < 0 ? Math.PI / 2 : -Math.PI / 2
         return o
     }
@@ -244,7 +261,7 @@ export async function preview(i: Item, t: Table, soon = false): Promise<Shown> {
         if (m) return {object: swatch(m), far: 10, clear: 1.15}
     }
     if (s?.thing) {
-        const [name, cut, w, d, h] = GARDEN.find(g => g[0] === s.thing)!
+        const [name, cut, w, d, h] = BOARD.find(g => g[0] === s.thing)!
         return {object: await gardenPiece(name, cut), far: 6 + Math.max(w, d, h) * 2.6, clear: Math.min(w, d) * 0.32}
     }
     return {far: 30, note: i.from === 'none' ? 'Not made yet' : 'No picture of it alone yet'}

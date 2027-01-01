@@ -28,9 +28,10 @@ The processor needed 27 ms for a picture, most of it to go from one draw to the 
    thing is, is looked at one by one; of what stands beside the picture only the shadow is drawn, and only if it falls into it.
 3. **Homes** (`items/stands.ts`): what stands in many gardens (a bush, a bed, a barrel) is there once. What a home has for itself has three shapes: every piece;
    from 105 m corners 22 cm apart are one; from 300 m 60 cm (`items/afar.ts`). Each is laid down when somebody looks from there, and goes when room is needed.
-4. **The first things of a place** stay objects of their own, so they can be moved and bend out of the way. While one rests it is drawn with the others.
-5. **Far ground**: pieces of 32 m are drawn in squares of 128 m from 95 m on, of 384 m from 330 m on. No triangle fewer, a hundredth of the draws.
-6. **From 360 m on** nothing is drawn for the shade in corners and the blur: both fade out from 240 m, where they cannot be seen any more.
+4. **What lives in gardens** (`things/life.ts`: plants that come and go with the year, washing in the wind) moves in the store by the same rule as outside of it.
+5. **The first things of a place** stay objects of their own, so they can be moved and bend out of the way. While one rests it is drawn with the others.
+6. **Far ground**: pieces of 32 m are drawn in squares of 128 m from 95 m on, of 384 m from 330 m on. No triangle fewer, a hundredth of the draws.
+7. **From 360 m on** nothing is drawn for the shade in corners and the blur: both fade out from 240 m, where they cannot be seen any more.
 
 Nothing is put together by squares any more, so nothing has to be rebuilt after an edit: a thing that is moved changes its own 64 bytes.
 
@@ -47,7 +48,7 @@ With the mouse, on the big land. Slowest frame (milliseconds), one run each; the
 | zoomed out · in | 83 · 33 | 50 · 17 |
 
 What made it so: the meadow grows again a few milliseconds a picture (`meadow.ts` `going`); a stroke is taken back by putting back the ground as it was there
-(`field.ts` `_put`) instead of making the land anew; only the changed part of a picture goes to the graphics card; simpler shapes are worked out in slices.
+(`field.ts` `_put`; the last 20 strokes, and where people walked since stays trodden) instead of making the land anew; only the changed part of a picture goes to the graphics card; simpler shapes are worked out in slices.
 **Still over 25 ms now and then:** the moment a home is put down, picked or pulled. The kit builds the house in one go (30 ms), and the ground is levelled under it.
 
 ## What limits it now

@@ -59,6 +59,9 @@ export function spread(items: Item[]): Item[] {
 }
 
 export class Table {
+    /** of a home one has shaped: what on its plot was taken away (own-home.ts) */
+    not?: readonly string[]
+
     readonly items = new Map<string, Item>()
     private _users = new Map<string, Item[]>()
 

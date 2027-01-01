@@ -79,6 +79,35 @@ see-through material of threepipe's (transmission: it is given the picture behin
 one looks flat along it, glints, and foam at the shore, on breaking waves and about rocks. Its item, *Water*, has the two colours and how far
 down one sees. The older scenes keep the painted water.
 
+## It remembers (made, 2027-01-01)
+Point 1 of [REFERENCES.md](REFERENCES.md). What people and carts do shows on the land; the rules are the item *Wearing rule*.
+
+**How worn a place is** is the state's own *worn*, in the map every blade and every dot of the ground reads already. Four hands write it,
+each in a layer of its own (`state.ts`), and one sees the most worn of them: what was painted; the lots, yards and squares; feet; the brushes that do as
+feet do. So a lot can go and the path beside it stays, and wiping takes feet away but no road.
+- `items/steps.ts`: each step that is really taken, by villagers, soldiers, riders, engines on wheels and deer, as the picture has them. Time that
+  stands wears nothing; who is set down by hand did not walk there.
+- `field/tread.ts`: a step takes a little from the grass: short and lying (under a third), thin, bare earth (from 160 of 255). Nobody there any more: it
+  grows back. Only tiles of 8 m with something in them are looked at, one a frame.
+- A home has trodden earth before its door and gate, at its bench and wood, about its beds; so have a well, a stall, a fire (`game.ts` `_trodden`): part of
+  the rules of a plot, no feet needed.
+
+**Prints and ruts** are finer than the state can hold (a quarter of a metre). `field/marks.ts`: a picture of 51 m about where one looks, 40 dots a metre, that
+goes along with the view; each print is pressed into it, deep with a rim pushed up. The last 16,000 are kept as a list, so they are there
+again when one comes back. The ground's material reads how deep, and lights it; grass lies down under a fresh one. **No print is a thing of its own: nothing more is drawn.**
+Sand forgets in about a minute, grass in a quarter of one, mud when it has dried, snow when new snow falls.
+
+**Rain** (the sandbox's Time, *Rain*): bare earth and sand turn dark, water stands in what is low and in ruts, prints are deep. Sun dries it in a minute or two,
+a night hardly; snow that melts wets it too. It rains only if the player lets it: showers by themselves belong to *weather that arrives* (point 5).
+
+**Near**, trodden earth is clods, grit and loose stones of two sizes, with their own light and shade, pale in the middle of a path and redder at its edge.
+All of it is one piece of the ground's material (`MARKED` in `marks.ts`), put in by `grass.ts`.
+
+**Kept**: how worn it is by feet, tile by tile (`keepTread`): 5.7 KB for a village after eleven minutes with 15 people, in a game of 202 KB. Prints are not kept. Brushes are strokes
+like all others, but can be taken back without making the land anew.
+
+Open: carts on roads do not exist yet, only engines of war have wheels; feet do not wear snow off roofs or steps; what one wears makes nobody quicker.
+
 ## In this order
 | | What | Good when |
 |---|---|---|

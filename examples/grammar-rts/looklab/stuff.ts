@@ -85,7 +85,7 @@ const normals = new Pile(512, 8, RGBAFormat, 'gl_FragColor = vec4(texture2D(from
 
 /** an extension of the look, or one that says nothing of corners. (The weather of the kit and of the grammars works on colours that the look
  * puts its own in place of) */
-const known = (e: MaterialExtension) => { const key = typeof e.computeCacheKey === 'string' ? e.computeCacheKey : ''; return /^(look-lab|architecture-climate|grammar-weather)/.test(key) || !key && !e.parsVertexSnippet }
+const known = (e: MaterialExtension) => { const key = typeof e.computeCacheKey === 'string' ? e.computeCacheKey : ''; return /^(look-lab|architecture-climate|grammar-weather|garden-life)/.test(key) || !key && !e.parsVertexSnippet }
 const found = new WeakMap<object, Stuff | null>()
 /** the average light of a texture (linear), as its smallest size on the card has it; before it is known, a middling one */
 const averages = new WeakMap<object, number>()
@@ -108,7 +108,9 @@ function hue(t: Texture): number[] {
 const all: [PhysicalMaterial, Stuff, {sway?: number} | undefined][] = []
 let next = 0
 /** a kind of number for how a thing goes with the wind: 0 not at all, 1 as leaves, 2 as reeds */
-export const SWAYS = {none: 0, leaf: 1, reed: 2} as const
+export const SWAYS = {none: 0, leaf: 1, reed: 2, garden: 3} as const
+/** it moves in a way that only the store knows (field/many.ts): plants that come and go, washing (things/life.ts) */
+export const moves = (m: Material) => ((m as unknown as IMaterial).materialExtensions ?? []).some(e => typeof e.computeCacheKey === 'string' && e.computeCacheKey.startsWith('garden-life'))
 
 /** What a material is in the one for all; null: it cannot be drawn so. `as`: it is, whatever its extensions say (a caller who knows better) */
 export function stuffOf(m: Material, as?: {sway?: number}): Stuff | null {
@@ -136,7 +138,7 @@ function written(m: PhysicalMaterial, {way, row}: Stuff, as?: {sway?: number}) {
     const tint = map && !s.clean && !s.accent && (s.kind === KIND.plain || s.kind === KIND.painted) ? hue(map) : WHITE, glows = s.kind === KIND.leaf || s.kind === KIND.green ? 0 : m.emissiveIntensity ?? 1
     const now = [
         m.color.r * tint[0], m.color.g * tint[1], m.color.b * tint[2], m.metalness, c.x, c.y, c.z, s.kind, a.x, a.y, a.z, s.ref ?? 0.2, ...g.labDeep.value.toArray(), s.span ?? 1.76, ...g.labSunny.value.toArray(), layer, ...g.labCool.value.toArray(), bumps,
-        up[0], up[1], s.up ? 29.6 : 0, s.plain ? 1 : 0, s.shore ?? -1e6, m.normalScale?.x ?? 1, map ? average(map) : 1, (as?.sway ?? (s.kind === KIND.leaf ? SWAYS.leaf : SWAYS.none)) + (m.alphaTest ? 10 : 0),
+        up[0], up[1], s.up ? 29.6 : 0, s.plain ? 1 : 0, s.shore ?? -1e6, m.normalScale?.x ?? 1, map ? average(map) : 1, (as?.sway ?? (moves(m) ? SWAYS.garden : s.kind === KIND.leaf ? SWAYS.leaf : SWAYS.none)) + (m.alphaTest ? 10 : 0),
         m.emissive.r * glows, m.emissive.g * glows, m.emissive.b * glows, 0,
     ]
     let same = true

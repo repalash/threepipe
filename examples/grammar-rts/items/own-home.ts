@@ -14,6 +14,8 @@ export const isTown = (look?: Record<string, number> | null): boolean => look?.H
 const madeBy = (look: Record<string, number>): [plot: string, house: string] => isTown(look) ? ['town-centre', 'town-hall'] : [PLOT, HOUSE]
 const at = (id: string, key: string) => id === PLOT ? key : 'h.' + key
 
+/** before the name of a thing on its plot: it was taken away (between.ts) */
+export const NOT = 'not.'
 /** the table as that home sees it: its own numbers in it (put there by its grips too) */
 export function homeTable(t: Table, look: Record<string, number>): Table {
     const own = new Map<string, Item>()
@@ -28,7 +30,9 @@ export function homeTable(t: Table, look: Record<string, number>): Table {
         own.set(by[n], own.get(id)!)
     }
     const get = (id: string) => own.get(id) ?? t.get(id)
-    return Object.create(t, {get: {value: get}}) as Table
+    // (what was taken away from its garden, or stands in the way of something else)
+    const not = Object.keys(look).filter(k => look[k] && k.startsWith(NOT)).map(k => k.slice(NOT.length)).sort()
+    return Object.create(t, {get: {value: get}, not: {value: not}}) as Table
 }
 /** what is other in it than in the table: that is what is kept */
 export function lookOf(t: Table, own: Table): Record<string, number> {
@@ -37,6 +41,7 @@ export function lookOf(t: Table, own: Table): Record<string, number> {
         const was = t.get(by[n]).settings![k]
         if (s.value !== was.value) look[at(id, k)] = 'options' in s ? s.options.indexOf(s.value as string) : s.value as number
     }
+    for (const k of own.not ?? []) look[NOT + k] = 1
     return look
 }
 interface Num {value: number, min: number, max: number}

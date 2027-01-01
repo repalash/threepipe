@@ -8,7 +8,7 @@ import {GroundMesh, resend} from './ground.js'
 import {box} from './border.js'
 import {rock, slabs} from '../items/general.js'
 import {Laid} from '../motion/laid.js'
-import {coloursAt, dayAt, lampLight, YEAR, yearAt} from '../motion/year.js'
+import {coloursAt, dayAt, gardenAt, lampLight, YEAR, yearAt} from '../motion/year.js'
 import {cliffLike, Cliffs} from './cliffs.js'
 import {Crops, FEET} from './crop.js'
 import {Dry, DRY} from './dry.js'
@@ -25,6 +25,8 @@ import {levelled, Road, square, terrace, type Terrace, wallOf} from './roads.js'
 import {type Dots, drain, edged, Flowers, MEADOW, type Meadow, meadowMap, meadowTexture} from './meadow.js'
 import {type Box, grows, Undergrowth} from './undergrowth.js'
 import {type Rect, footing, type Brush, GroundState, type Stroke, type Taken, TICK} from './state.js'
+import {keepTread, readTread} from './tread.js'
+import {type Sky as Airs, Wear, WORN} from './wear.js'
 import {Pools, sendState} from './pools.js'
 import {load as loadRock, RockFaces} from './rockface.js'
 import {packed, Sculpt, type Shape, unpacked, type Work} from './sculpt.js'
@@ -95,6 +97,8 @@ export class Field {
     crops?: Crops
     /** roads: which stones lie, and all of them; the walls of terraces */
     private _road = new Road()
+    /** the stones of roads: how many there are, whether one lies so near */
+    get paving(): Pick<Road, 'many' | 'near'> { return this._road }
     private _stones?: Laid
     private _walls?: Laid
     /** a terrace that is rising */
@@ -163,18 +167,21 @@ export class Field {
         this.apply()
     }
     /** the lots that lie on it, by their middles and sizes: yards and squares, and how trodden each is */
-    private _lots = new Map<string, {of: 'yard' | 'square', at: [x: number, z: number, wide: number, deep: number, much: number], rect: Rect}>()
+    private _lots = new Map<string, {of: 'yard' | 'square' | 'spot', at: [x: number, z: number, wide: number, deep: number, much: number], rect: Rect}>()
     /** those of a kind, all there are. (They may change every frame, while a plot is pulled) */
-    private _lie(of: 'yard' | 'square', all: number[][], much: number) {
-        const want = new Map(all.map(y => [of + y.join(), [...y, much] as [number, number, number, number, number]])), part: Rect[] = [], about = ([x, z, w, d]: number[]): Box => [x - w / 2 - 1, z - d / 2 - 1, x + w / 2 + 1, z + d / 2 + 1]
+    private _lay({of, at}: {of: 'yard' | 'square' | 'spot', at: [x: number, z: number, wide: number, deep: number, much: number]}, within?: Rect): Rect { return of === 'spot' ? this.state.spot(at[0], at[1], at[2] / 2, at[4], within) : this.state.yard(...at, of === 'square', within) }
+    private _lie(of: 'yard' | 'square' | 'spot', all: number[][], much?: number) {
+        const want = new Map(all.map(y => [of + y.join(), (much === undefined ? y : [...y, much]) as [number, number, number, number, number]])), part: Rect[] = [], about = ([x, z, w, d]: number[]): Box => [x - w / 2 - 1, z - d / 2 - 1, x + w / 2 + 1, z + d / 2 + 1]
         for (const [k, l] of this._lots) if (l.of === of && !want.has(k)) { this.state.unyard(l.rect); this._lots.delete(k); part.push(l.rect); this._dirty = spread(this._dirty, about(l.at)) }
-        for (const gone of [...part]) for (const l of this._lots.values()) if (l.rect[0] <= gone[2] && l.rect[2] >= gone[0] && l.rect[1] <= gone[3] && l.rect[3] >= gone[1]) this.state.yard(...l.at, l.of === 'square', gone)
-        for (const [k, at] of want) if (!this._lots.has(k)) { const rect = this.state.yard(...at, of === 'square'); this._lots.set(k, {of, at, rect}); part.push(rect); this._dirty = spread(this._dirty, about(at)) }
+        for (const gone of [...part]) for (const l of this._lots.values()) if (l.rect[0] <= gone[2] && l.rect[2] >= gone[0] && l.rect[1] <= gone[3] && l.rect[3] >= gone[1]) this._lay(l, gone)
+        for (const [k, at] of want) if (!this._lots.has(k)) { const rect = this._lay({of, at}); this._lots.set(k, {of, at, rect}); part.push(rect); this._dirty = spread(this._dirty, about(at)) }
         for (const p of part) if (!resend(this._v.viewer.renderManager.webglRenderer, this.state.map, p)) this.state.map.needsUpdate = true
         if (this._dirty) { this._touched = performance.now(); this._v.viewer.setDirty() }
     }
     /** where work is done the earth is trodden: so many lots */
     yards(all: [x: number, z: number, wide: number, deep: number][]) { this._lie('yard', all, 235) }
+    /** where people go in and out and stand about the earth is trodden from the first: before doors and gates, about a well (how far round, how much of 255) */
+    spots(all: [x: number, z: number, r: number, much: number][]) { this._lie('spot', all.map(([x, z, r, much]) => [x, z, r * 2, r * 2, much])) }
     /** The squares of towns, all there are. `fresh`: one that is new is laid stone by stone, from its middle on */
     private _squares = new Map<string, Laid>()
     private _spare: Laid[] = []
@@ -246,6 +253,9 @@ export class Field {
             this.grass?.root.removeFromParent()
             this.grass = new Grass(lie.size, like, this._dense)
             this.grass.root.visible = seen
+            Object.assign(this.grass.uniforms.markMap, {value: this.wear.marks.map})
+            Object.assign(this.grass.uniforms.markAt, {value: this.wear.marks.at})
+            this.grass.uniforms.markSize.value = this.wear.marks.size
             this.grass.cover(this._soil)
             this.flowers?.root.removeFromParent()
             this.flowers = this.grass.flowers = new Flowers(this.grass.uniforms, SHARE)
@@ -306,6 +316,7 @@ export class Field {
         this.state = new GroundState(this.land)
         this.state.send = (t, rect) => { if (!resend(this._v.viewer.renderManager.webglRenderer, t, rect)) t.needsUpdate = true }
         this._before = null
+        const other = this.wear.land(this.state, JSON.stringify(this.land.like.made ?? null))
         this.streams ??= new Streams(this._wet, this._stateUniforms(), this.grass.uniforms as any, this.many)
         this.streams.clear()
         // (its water first: a stream drawn over it has its own level)
@@ -326,12 +337,14 @@ export class Field {
         this._rivers(this.land.big?.rivers ?? [])
         if (this.land.big?.trail) this._do({tool: 'path', ...this.land.big.trail}, false)
         // (yards first: what is painted lies on them)
-        for (const l of this._lots.values()) l.rect = this.state.yard(...l.at, l.of === 'square')
+        for (const l of this._lots.values()) l.rect = this._lay(l)
         for (const s of [...this._in.village?.strokes ?? [], ...this.strokes]) this._do(s, false)
+        this.wear.made(this.state)
         this._changed = null
         this.grass.uniforms.stateMap.value = this.state.map
         this.grass.uniforms.streamAge.value = 999
         this.grass.uniforms.cropMap.value = this.state.crops
+        if (other && this._kept !== null) { this._tread(this._kept); this._kept = null }
         this._sown()
         this.ground?.dispose()
         this.ground = new GroundMesh(this.land, this._soil)
@@ -527,10 +540,37 @@ export class Field {
     private _flooded() { const u = this.grass.uniforms, a = UNDER.labLevelsAt.value; a.set(u.borderFrom.value.x, u.borderFrom.value.y, u.borderSize.value, this.state.wet ? 1 : 0) }
     private _stateUniforms() { const {stateMap, streamTime, streamAge, streamRun, borderFrom, borderSize} = this.grass.uniforms; return {stateMap, streamTime, streamAge, streamRun, borderFrom, borderSize} }
 
+    // ── what feet and wheels do (wear.ts)
+    readonly wear = new Wear(typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches ? 25.6 : undefined)
+    private _trodAt = 0
+    /** the ground is other there: as worn as it is now it is seen at once, what grows there a moment later */
+    private _trodden(part: Rect, grown = true) {
+        if (!resend(this._v.viewer.renderManager.webglRenderer, this.state.map, part)) this.state.map.needsUpdate = true
+        if (grown) { this._dirty = spread(this._dirty, this._box(part)); this._touched = performance.now() }
+        this._v.viewer.setDirty()
+    }
+    /** so many seconds of the game went by under such a sky (0: time stands, nothing wears and nothing grows back) */
+    pass(dt: number, sky: Airs) { this.wear.sky = sky; this.wear.pass(dt) }
+    /** what feet did, to be kept with a game; and as it was kept */
+    get trodden(): string | undefined { return this.state && keepTread(this.state) }
+    set trodden(kept: string | undefined) { this._kept = kept ?? ''; if (this.state) this._tread(this._kept) }
+    /** (the game's land may still have to be made: it is for that one) */
+    private _kept: string | null = null
+    private _tread(kept: string) { readTread(this.state, kept); for (let k = 0; k < this.state.feet.length; k++) this.state.worn(k); this.wear.tread.all(); this.state.map.needsUpdate = true }
+    /** each frame: what was trodden since is sent on, a little at a time */
+    private _steps(now: number) {
+        const {tread, marks} = this.wear, renderer = this._v.viewer.renderManager.webglRenderer
+        for (let n = 0; n < 2; n++) { const p = tread.next(); if (p) this._trodden(p, false) }
+        // (what grows there is asked now and then, and never while it is asked about something else)
+        if (now - this._trodAt > 2.5 && !this._dirty && !this.shaping) { const p = tread.outgrown(); if (p) { this._trodAt = now; this._dirty = this._box(p) } }
+        if (marks.step(([i, j, w, h]) => resend(renderer, marks.map, [i, j, i + w - 1, j + h - 1]))) this._v.viewer.setDirty()
+    }
+
     /** a stroke done to the land's samples; the stream it makes, if it is one (`fresh`: its water only comes) */
     private _do(s: Stroke, fresh: boolean): boolean {
         if (s.tool === 'terrace') return this._terrace(s.at, fresh)
         if (s.tool === 'shape') { const o = s.like ? unpacked(s.like) : null; if (o) { this._note(o.part); this._apply(o, 1); if (this.land.water) this._tide(o.part) } return true }
+        if (WORN.includes(s.tool)) { const p = this.wear.stroke(s, fresh); if (fresh && p) this._trodden(p); return true }
         this._was.clear()
         if (s.tool === 'rock') { for (const [x, z] of GroundState.dabs(s)) this._foot(x, z, s.wide, s.like); return true }
         if (s.tool !== 'stream' && s.tool !== 'pond') { const {tool} = s; for (const [x, z] of GroundState.dabs(s)) { this._mark(this.state.dab(tool, x, z, s.wide)); if (tool === 'road') this._pave(x, z, s.wide, -9) } return true }
@@ -764,6 +804,11 @@ export class Field {
             this._v.viewer.setDirty()
             return
         }
+        if (WORN.includes(tool)) {
+            const own = s ?? (this._going = {tool, wide: tool === 'ruts' ? 3 : wide, at: []}), to: [number, number][] = s ? GroundState.dabs({tool, wide: own.wide, at: [...this._last, x, z]}).slice(1) : [[x, z]]
+            for (const p of to) { const part = this.wear.brush(own, own.at.length ? this._last : null, p); if (part) this._trodden(part, tool !== 'ruts'); own.at.push(+p[0].toFixed(2), +p[1].toFixed(2)); this._last = p }
+            return
+        }
         const tick = this._tick
         if (!s) { this._going = {tool, wide, at: [x, z]}; this._last = [x, z]; this._mark(this.state.dab(tool, x, z, wide, tick)); if (tool === 'road') this._pave(x, z, wide, this._now) } else {
             const dabs: [number, number][] = again ? [[x, z]] : GroundState.dabs({tool, wide, at: [...this._last, x, z]}).slice(1)
@@ -791,7 +836,17 @@ export class Field {
     private _going: Stroke | null = null
     private _last: [number, number] = [0, 0]
     /** the brush is lifted: that stroke is kept */
-    lift() { if (this._going) { this.strokes.push(this._going); this._remember(this._going) } this._going = null; this._wetAgain(); this._strewn = performance.now(); this._v.viewer.renderManager.resetShadows() }
+    lift() {
+        const s = this._going
+        this._going = null
+        if (s) this.strokes.push(s)
+        // (what feet and wheels do is taken back by itself: wear.ts)
+        if (s && WORN.includes(s.tool)) { this._before = null; return }
+        if (s) this._remember(s)
+        this._wetAgain()
+        this._strewn = performance.now()
+        this._v.viewer.renderManager.resetShadows()
+    }
     /** a stream drawn to and fro over the same place: most of it would run over itself, so it is a pond as wide as what was drawn */
     private _zigzag({tool, at, wide}: Stroke): boolean {
         if (tool !== 'stream') return false
@@ -833,6 +888,7 @@ export class Field {
         this.settle()
         const s = all ? undefined : this.strokes[this.strokes.length - 1], o = s?.tool === 'shape' ? this._shapes.get(s) ?? (s.like ? unpacked(s.like) : null) : null
         // (a shape goes back by itself, seen; anything else: the land made again without it)
+        if (s && WORN.includes(s.tool)) { const parts = this.wear.back(s); if (parts) { this.strokes.pop(); for (const p of parts) this._trodden(p); return true } }
         if (s && o) { this.strokes.pop(); this._shapes.delete(s); this._note(o.part); this._backs.push({o, k: 0, to: 1}); this._v.viewer.setDirty(); return true }
         if (s && !all && this._put(s)) return true
         if (all) this.strokes.length = 0; else this.strokes.pop()
@@ -867,6 +923,7 @@ export class Field {
         this._was.clear()
         let rect: Rect | null = null
         for (const t of b.tiles.values()) { this.state.put(t); const r: Rect = t.rect; rect = rect ? [Math.min(rect[0], r[0]), Math.min(rect[1], r[1]), Math.max(rect[2], r[2]), Math.max(rect[3], r[3])] : [...r] }
+        this.wear.tread.all()
         this.streams.put(b.streams)
         this._stones?.cut(b.stones)
         this._walls?.cut(b.walls)
@@ -978,11 +1035,19 @@ export class Field {
         Object.assign(this.time, {hour: (hour % 24 + 24) % 24, season})
         const y = yearAt(season)
         YEAR.labYear.value.set(y.autumn, y.snow, y.bloom, dayAt(this.time.hour, {height: 42, side: 0}).lamps)
-        if (was !== this.time.hour) this._light()
+        const g = gardenAt(season), u = YEAR.labGarden.value
+        u.set(g.greens, g.flowers, g.fruit, u.w)
+        const grown = [g.greens, g.flowers, g.fruit]
+        if (was !== this.time.hour) this._light(); else if (grown.some((v, k) => Math.abs(v - this._grownAt[k]) > 0.04)) { this._grownAt = grown; this.shades() }
         this._v.viewer.setDirty()
     }
+    private _grownAt = [1, 1, 0]
+    /** the shadows are drawn anew: something grew, or was taken in */
+    shades() { this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
     /** behind it all */
     readonly sky = new Sky()
+    /** how wet the land is of rain (0 … 1) */
+    wet(v: number) { const u = this.grass.uniforms.markWet; if (Math.abs(u.value - v) > 0.002 || v === 0 && u.value) { u.value = v; this._v.viewer.setDirty() } }
     /** how high water stands over a place, of the sea, a river or a pond (null: it is dry) */
     waterOver(x: number, z: number): number | null {
         const own = this.state.waterAt(x, z), w = this.land.water
@@ -1003,6 +1068,8 @@ export class Field {
         this._at.copy(at)
         this._far = far
         this._through = through
+        // (a print is seen from so near only)
+        this.wear.marks.look(at.x, at.z, Math.min(1, Math.max(0, (85 - far) / 25)))
         this._light()
     }
     /** the camera whose whole picture has to have its shadows (none: what is about the place looked at) */
@@ -1076,6 +1143,7 @@ export class Field {
         this._then = now
         if (this.streams.any) { u.streamTime.value = now % 3600; u.streamAge.value = Math.min(999, u.streamAge.value + dt); if (this.streams.grown()) this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
         if (this.crops?.triangles) { u.cropTime.value = now % 3600; u.cropTick.value = this._tick % 128; if (now - this._ripe > 15) { this._ripe = now; this.state.ripen(this._tick % 128) } this._v.viewer.setDirty() }
+        this._steps(now)
         const laid = this._now
         while (this._coming.length && this._coming[0].t < laid) { const o = this._coming.shift()!; this.laid(o.x, o.y, o.z, o.what ?? 'wall') }
         if (this.pools.some) { UNDER.labTime.value = this._wet.waterTime.value = now % 3600; this.pools.step(dt); this._v.viewer.setDirty() }

@@ -52,6 +52,9 @@ export class Road {
     /** which there are; and only those again */
     get has(): string[] { return [...this._has] }
     set has(all: string[]) { this._has = new Set(all) }
+    /** how many lie; whether one lies so near */
+    get many() { return this._has.size }
+    near(x: number, z: number, r: number) { for (let j = Math.floor((z - r) / CELL); j <= Math.floor((z + r) / CELL); j++) for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++) if (this._has.has(i + ',' + j)) return true; return false }
     /** those about a place, so wide, that are not there yet: nearest first */
     lay(x: number, z: number, wide: number, ground: (x: number, z: number) => number): {faces: Face[], x: number, z: number, far: number}[] {
         const r = wide / 2, out: {faces: Face[], x: number, z: number, far: number}[] = []

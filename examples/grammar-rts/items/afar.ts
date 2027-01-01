@@ -1,7 +1,7 @@
 import {BufferAttribute, BufferGeometry, type Material, type Matrix4, type PhysicalMaterial, Vector3} from 'threepipe'
 import {lighter} from '../looklab/plants.js'
 import {KIND, surfaces} from '../looklab/style.js'
-import {laidBy, stuffOf, wholeStuff} from '../looklab/stuff.js'
+import {laidBy, moves, stuffOf, wholeStuff} from '../looklab/stuff.js'
 import {drain} from '../field/meadow.js'
 import {heart, mesh as leavesMesh, thin} from './woods.js'
 
@@ -24,6 +24,8 @@ const made = new WeakMap<BufferGeometry, Partial<Record<How, BufferGeometry>>>()
 export const simpler = (g: BufferGeometry, how: How): BufferGeometry => drain(simplifying(g, how))
 export function* simplifying(g: BufferGeometry, how: How): Generator<void, BufferGeometry> {
     if (how === 'near') return g
+    // (what stands in gardens brings its own plain shape: things/garden.ts)
+    if (g.userData.far) return how === 'light' ? g : g.userData.far as BufferGeometry
     let own = made.get(g)
     if (!own) made.set(g, own = {})
     if (g.userData.leaf) return own[how] ??= foliage(g, how)
@@ -123,7 +125,8 @@ export interface Laid extends Part {matrix: Matrix4}
  * by their own materials; else all that can be are of the one for all (looklab/stuff.ts) */
 export function gathered(all: Laid[], plain = false): Part[] {
     const by = new Map<Material, [Laid, number][]>(), out: Part[] = []
-    for (const p of all) { const stuff = plain ? null : stuffOf(p.material), m = stuff ? wholeStuff(stuff.way) : p.material, l = by.get(m), one: [Laid, number] = [p, stuff ? stuff.row : -1]; if (l) l.push(one); else by.set(m, [one]) }
+    // (what moves by itself stays of its own material: only the store knows how)
+    for (const p of all) { const stuff = plain || moves(p.material) ? null : stuffOf(p.material), m = stuff ? wholeStuff(stuff.way) : p.material, l = by.get(m), one: [Laid, number] = [p, stuff ? stuff.row : -1]; if (l) l.push(one); else by.set(m, [one]) }
     for (const [material, l] of by) {
         const sizes = new Map<string, number>(), geometry = new BufferGeometry(), one = l[0][1] >= 0
         let corners = 0, count = 0, from = 0, k = 0

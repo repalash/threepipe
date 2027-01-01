@@ -1,4 +1,4 @@
-import {type Placed, Things} from '../things/things.js'
+import {type Placed, THINGS, Things} from '../things/things.js'
 import {packed, together, unpacked} from '../field/sculpt.js'
 import {mapKind} from '../play/maps/index.js'
 import {Box3, BoxGeometry, ConeGeometry, type Material, Mesh, Object3D, Ray, type ThreeViewer, TorusGeometry, UnlitMaterial, Vector3} from 'threepipe'
@@ -16,8 +16,12 @@ import {type AiLevel, type Box, faceRot} from '../sim/world.js'
 import {Buildings, inPieces, NOT_HERE} from './buildings.js'
 import {Resting, Stands} from './stands.js'
 import {homeTable, isHome, isTown, PLOT} from './own-home.js'
+import {ABOUT, BARE} from './between.js'
+import {Gardens} from './gardens.js'
+import {YEAR} from '../motion/year.js'
 import {type Piece, layoutNow} from './plot.js'
 import {Fight} from './fight.js'
+import {Steps} from './steps.js'
 import {Fog} from './fog.js'
 import {Hanging, type Hung} from './hanging.js'
 import {OF_GAME, ON_LAND, type Place, PLACES, ROUND, roundEach, THERE, WALKERS, WILD, YARD} from './places.js'
@@ -70,7 +74,7 @@ const STANDS: Record<string, number> = {'Tree': 0.9, 'Bench': 1.7, 'Barrels': 1.
 
 /** What one chooses before a game begins (the Start panel) */
 /** what the player changed of a land, to be kept: the town centre and the first cottages moved ('town-centre:0'), which things are gone, those that are more or not as they were (by their number), of which species their trees are and how large; what was done to the ground */
-export interface Changed {placed?: Record<string, Place>, gone: number[], more: [part: number, as: Given][], wild: [part: number, look: string, size: number][], strokes: Stroke[], /** what was put on it */ things?: Placed[]}
+export interface Changed {placed?: Record<string, Place>, gone: number[], more: [part: number, as: Given][], wild: [part: number, look: string, size: number][], strokes: Stroke[], /** what was put on it */ things?: Placed[], /** how feet have worn it (field/tread.ts) */ trodden?: string}
 /** the colours of a feast */
 const FEAST = ['#ffd34d', '#ff8f6b', '#fff6e2', '#6fb7ff', '#ff9fc4']
 /** strokes that shape the ground right after one another, kept as one */
@@ -87,8 +91,10 @@ function joinedShapes(all: Stroke[]): Stroke[] {
     return out
 }
 /** what stands from the start as buildings */
+/** by these people stand now and then: how far round, how worn it is (of 255) */
+const BY: Record<string, [r: number, much: number]> = {'Bench': [1, 120], 'Wood pile': [1.3, 140], 'Barrels': [1, 140], ...ABOUT}
 /** what of a plot nothing grows on */
-const FLOORS = ['House', 'Path', 'Bed', 'Kitchen bed', 'Wood pile', 'Barrels', 'Barn', 'Haystack']
+const FLOORS = ['House', 'Path', 'Bed', 'Kitchen bed', 'Wood pile', 'Barrels', 'Barn', 'Haystack', ...BARE]
 const STOOD = ['town-centre', 'cottage-plot', 'cottage']
 export interface NewGame {battle: boolean, people: APeople, rivals: number, level: AiLevel, land: string, seed: number, /** all of the land is known from the start */ known: boolean}
 /** a copy with a house of its own: not the one that goes from holder to holder (preview.ts: `hold`) */
@@ -179,8 +185,12 @@ export class Game {
         _field.lies = part => { this.shaped(part) }
         this.town = new Buildings(_table, (x, z) => _field.land.height(x, z), _field.many)
         this._first_ = new Resting(new Stands(_field.many, 'First things'), inPieces)
+        this._steps = new Steps(_field, _table)
         this.town.shaped = () => { cancelAnimationFrame(this._shaping); this._shaping = requestAnimationFrame(() => { this._clear() }) }
         this.town.now = type => this.play.looksOf(type)
+        this.gardens = new Gardens(this.things, {height: (x, z) => _field.land.height(x, z), water: (x, z) => _field.waterOver(x, z), paved: (x, z, r) => _field.paving.near(x, z, r), stones: () => _field.paving.many}, h => layoutNow(plotLike(homeTable(_table, h.looks!), PLOT)))
+        this.town.looks = h => this.gardens.looks(h)
+        this.root.add(this.gardens.root)
         this.root.add(this.hanging.root, this.things.root)
         this.things.solid = (x, z) => [...this.play.state.houses, ...this.play.state.theirs].filter(h => h.looks).some(h => (isHome(h.looks) ? this._on(h, ['House', 'Barn']) : [this.town.foot(h) ?? h]).some(f => Math.abs(x - f.x) < f.wide / 2 + 0.2 && Math.abs(z - f.z) < f.deep / 2 + 0.2))
         this.things.changed = () => { this._clear(); this._viewer.renderManager.resetShadows(); this._viewer.setDirty() }
@@ -233,6 +243,7 @@ export class Game {
         this.things.set(land?.things ?? [])
         const f = this._field.strokes
         if (f.length || land?.strokes.length) { f.length = 0; f.push(...land?.strokes ?? []); this._field.again() }
+        this._field.trodden = land?.trodden
         this._kept = kept
         this._start = ''
         // (the page may ask for it to be put together anew meanwhile: until it has begun)
@@ -249,12 +260,14 @@ export class Game {
     private _placed: Record<string, Place> = {}
     /** as the land is by itself: its things, and which of them stand */
     private _first: {given: Given[], stands: number[]} = {given: [], stands: []}
+    /** the player shaped it, or put something on it */
+    get byHand() { return !!this._mine || !!this._field.strokes.length || !!this.things.all.length }
     /** what is to be kept of it (null: nothing was changed) */
     get changed(): Changed | null {
-        const m = this._mine, strokes = joinedShapes(this._field.strokes), f = this._first
-        if (!m && !((strokes.length || this.things.all.length) && this._land)) return null
+        const m = this._mine, strokes = joinedShapes(this._field.strokes), f = this._first, {trodden} = this._field
+        if (!m && !((strokes.length || this.things.all.length || trodden) && this._land)) return null
         const more = (m?.given ?? []).flatMap((g, k) => { const o = f.given[k]; return o && o.size === g.size && o.turn === g.turn ? [] : [[k, g] as [number, Given]] }), stands = new Set(m?.stands ?? f.stands)
-        return {placed: this._placed, gone: [...f.stands, ...more.map(([k]) => k)].filter((k, n, l) => !stands.has(k) && l.indexOf(k) === n), more, wild: more.flatMap(([k]) => { const w = this._wild.get(k); return w ? [[k, w.look, w.size] as [number, string, number]] : [] }), strokes, ...this.things.all.length ? {things: this.things.all.map(o => ({...o}))} : {}}
+        return {placed: this._placed, gone: [...f.stands, ...more.map(([k]) => k)].filter((k, n, l) => !stands.has(k) && l.indexOf(k) === n), more, wild: more.flatMap(([k]) => { const w = this._wild.get(k); return w ? [[k, w.look, w.size] as [number, string, number]] : [] }), strokes, ...trodden ? {trodden} : {}, ...this.things.all.length ? {things: this.things.all.map(o => ({...o}))} : {}}
     }
     /** the land's things are this game's own from now on */
     private _own() {
@@ -469,13 +482,14 @@ export class Game {
         const hangs = this.hanging.any && this.hanging.step(Math.min(0.05, dt))
         if (this._woods?.step(Math.min(0.05, dt)) || ducks || hangs) { this._viewer.renderManager.resetShadows(); this._viewer.setDirty() }
         if (stirs) this._viewer.setDirty()
+        if (this.root.visible) this._tends(Math.min(0.05, dt), now)
         if (this._still) { this._deer(now / 1000); return this.root.visible && !!this._herd }
         if (!this.root.visible || !s.people.length && !s.town?.queue.length) { this._mark(); return stirs }
         // (faster: more steps, none longer than the rules take)
         for (let left = this.paused ? 0 : Math.min(0.1, dt) * this.speed; left > 1e-6; left -= 0.1) play.step(Math.min(0.1, left))
-        if (this.paused) play.step(0)
+        if (this.paused) play.step(0); else this._steps.go(s, Math.min(0.1, dt) * this.speed, this.wet)
         const t = this._table, look = ['skin-colour', 'hair-colour', 'coat-fabric', 'trouser-fabric'].map(id => JSON.stringify(t.get(id).settings)).join() + t.number('villager', 'women')
-        this._folk?.draw(play, (x, z) => f.land.height(x, z), look, kind => this._paper(kind === 'villager' || kind === 'scout' ? kind : 'soldier', kind), this.hanging.people)
+        this._folk?.draw(play, (x, z) => f.land.height(x, z), look, kind => this._paper(kind === 'villager' || kind === 'scout' ? kind : 'soldier', kind), this.hanging.people, p => this.gardens.busy(p))
         this._mark()
         // what is gathered up is gone
         // (many at once: a game kept is opened, or time was run ahead: they are long gone)
@@ -546,8 +560,27 @@ export class Game {
         // (a home of its own is clear where its house, its path, its beds and its wood are; the rest is garden)
         this._field.clear([...this._clears, ...[...built.flatMap(h => !isHome(h.looks) ? [this.town.foot(h) ?? h] : this._tended && h.id === this.town.without ? [] : this._floors(h)), ...this._tended ? this._laid_(this._tended.pieces, this._tended, FLOORS) : []].map(f => ({of: box(f.x, f.z, f.wide, f.deep), about: [f.x, f.z, Math.hypot(f.wide, f.deep) / 2] as [number, number, number]})), ...this.things.bare.map(([a, b, wide]) => ({of: (x: number, z: number) => wide - Math.hypot(x - a, z - b), about: [a, b, wide] as [number, number, number]}))])
         this._corn(built)
-        this._field.yards(built.filter(h => h.type !== 'wall' && !isHome(h.looks) && this.town.foot(h)?.yard).map(h => [h.x, h.z, h.wide - 0.3, h.deep - 0.3]))
+        const beds: [number, number, number, number][] = []
+        this._field.spots(this._trodden(built, beds))
+        this.gardens.set([...built.filter(h => isHome(h.looks) && !(this._tended && h.id === this.town.without)).map(h => ({id: String(h.id), at: h, pieces: this._plot(h)})), ...this._tended ? [{id: String(this.town.without), at: this._tended, pieces: this._tended.pieces}] : [], ...[...this._plots].flatMap(([id, pieces]) => this.has(id) ? this._all(id).filter((_, k) => this._things.get(id)?.children[k]?.visible !== false).map(([x, z, turn = 0], k) => ({id: id + k, at: {x, z, rot: -turn / (Math.PI / 2)}, pieces})) : [])])
+        this._field.yards([...built.filter(h => h.type !== 'wall' && !isHome(h.looks) && this.town.foot(h)?.yard).map((h): [number, number, number, number] => [h.x, h.z, h.wide - 0.3, h.deep - 0.3]), ...beds])
         for (const [id, all] of this._things) if (this._yields(id)) all.children.forEach((c, k) => { const p = this.places(id)[k]; c.visible = !p || !inside(p[0], p[1]) })
+    }
+    /** Where people go in and out and stand about: before each door and gate of a home, by its bench and its wood; about a well, a stall. Trodden from
+     * the day it stands there, as the rules of a plot have it; what feet do comes on top (items/steps.ts) */
+    private _trodden(built: House[], /** (and about its beds all round: into here, each its middle, how wide and deep) */ beds: [x: number, z: number, wide: number, deep: number][]): [x: number, z: number, r: number, much: number][] {
+        const out: [number, number, number, number][] = [], one = (pieces: Piece[], x: number, z: number, turn: number) => {
+            const c = Math.cos(turn), n = Math.sin(turn), at = (a: number, b: number, r: number, much: number) => { out.push([+(x + c * a + n * b).toFixed(2), +(z - n * a + c * b).toFixed(2), r, much]) }, open = pieces.some(p => p.name === 'Square')
+            for (const p of pieces) {
+                const front = p.z - p.deep / 2
+                if (p.name === 'House') at(p.x, front + 0.2, 1.35, 190); else if (p.name === 'Path' && !open) at(p.x, front - 0.5, 1.2, 182); else if (p.name === 'Barn') at(p.x, front + 0.3, 1.9, 205); else if (p.name in BY) at(p.x, p.z, ...BY[p.name]); else if (p.name === 'Bed' || p.name === 'Kitchen bed') { const across = Math.abs(n) > 0.7, [w, d] = [p.wide, p.deep].map(v => v - 0.1); beds.push([+(x + c * p.x + n * p.z).toFixed(2), +(z - n * p.x + c * p.z).toFixed(2), across ? d : w, across ? w : d]) }
+            }
+        }
+        for (const h of built) if (isHome(h.looks) && !(this._tended && h.id === this.town.without)) one(this._plot(h), h.x, h.z, -h.rot * Math.PI / 2)
+        if (this._tended) one(this._tended.pieces, this._tended.x, this._tended.z, -this._tended.rot * Math.PI / 2)
+        for (const [id, pieces] of this._plots) if (this.has(id)) for (const [x, z, turn = 0] of this._all(id)) one(pieces, x, z, turn)
+        for (const o of this.things.all) { const r = THINGS[o.item]?.bare; if (r && THINGS[o.item].of !== 'room' && o.id !== this.things.air) out.push([o.x, o.z, r + 0.4, 200]) }
+        return out
     }
     /** where nothing grows on a home's plot, on the land */
     private _floors(h: House) { return this._on(h, FLOORS) }
@@ -603,9 +636,11 @@ export class Game {
         if (!home) this._even(null)
         this._clear()
     }
+    /** a home's plot as it is laid out now */
+    private _plot(h: House): Piece[] { return layoutNow(plotLike(homeTable(this._table, this.gardens.looks(h)!), PLOT)) }
     /** the pieces of a home's plot of these names, on the land */
     private _on(h: House, names: string[]): {x: number, z: number, wide: number, deep: number}[] {
-        return this._laid_(layoutNow(plotLike(homeTable(this._table, h.looks!), PLOT)), h, names)
+        return this._laid_(this._plot(h), h, names)
     }
     private _laid_(pieces: Piece[], h: {x: number, z: number, rot: number}, names: string[]) {
         const a = -h.rot * Math.PI / 2, c = Math.round(Math.cos(a)), n = Math.round(Math.sin(a)), across = h.rot % 2 === 1
@@ -618,6 +653,11 @@ export class Game {
         return out
     }
     private _shaping = 0
+    /** how wet the land is (items/weather.ts) */
+    wet = 0
+    private _steps: Steps
+    /** what stands between the houses (items/gardens.ts) */
+    readonly gardens: Gardens
     /** what hangs from the pointer in the sandbox, and what falls out of it (items/hanging.ts) */
     /** wells, stalls, bridges, tables: what one puts on the land in the sandbox */
     readonly things = new Things({height: (x, z) => this._field.land.height(x, z), water: (x, z) => this._field.waterOver(x, z)}, this._field.many)
@@ -630,6 +670,16 @@ export class Game {
     fells(part: number, index: number) { if (index < 0) this._woods?.remove(part, true) }
     /** what is in the air has come down: it is drawn where it stands */
     landed() { this._replant() }
+    /** the gardens a moment on: what steps aside, the hens */
+    private _tends(dt: number, now: number) {
+        const s = this.play.state, c = this._viewer.scene.mainCamera, {x, z} = c.target, hour = this._field.time.hour
+        if (this.gardens.look([...s.houses, ...s.theirs].filter(h => h.looks), now)) { this._clear(); this.town.changed() }
+        const near = [...s.people, ...s.foes].map(p => ({x: p.x, z: p.z, r: p.doing === 'walk' ? 2 : 1.2})), hand = this.hanging.at
+        if (hand) near.push({x: hand[0], z: hand[1], r: 3})
+        if (this.gardens.hens.step(dt, now / 1000, {x, z, far: c.position.distanceTo(c.target)}, near, hour < 5.8 || hour > 19.6 || YEAR.labGarden.value.w < 0.5 && (this.rain > 0.1 || YEAR.labYear.value.y > 0.3), (a, b) => this._field.land.height(a, b))) this._viewer.setDirty()
+    }
+    /** how much it rains (items/weather.ts) */
+    rain = 0
     /** where the player is about to build (null: nowhere) */
     site(type: BuildingType | null, fit?: Fit, rot = 0) {
         this.town.ghost(type, fit, rot)

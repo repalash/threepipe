@@ -178,7 +178,7 @@ function plotBlocks(t: Table, id: string, pieces: Piece[]): Object3D {
 }
 
 /** what the page gives: `put` sets a number (kept, and its slider moved), `done` when it is let go (`changed`: build it again) */
-export interface Hands {put(of: string, key: string, v: number | string): void, pieces(id: string): Piece[], /** what stands there while it is pulled (none: plain blocks) */ stand?(): Object3D | null, /** a pull, or a key, begins: what undo goes back to */ begin(): void, done(changed: boolean): void, live(): void, frame(): {left: number, right: number, top: number, bottom: number}}
+export interface Hands {put(of: string, key: string, v: number | string): void, pieces(id: string): Piece[], /** what stands there while it is pulled (none: plain blocks) */ stand?(): Object3D | null, /** a pull, or a key, begins: what undo goes back to */ begin(): void, done(changed: boolean): void, live(): void, frame(): {left: number, right: number, top: number, bottom: number, /** buttons that lie over the picture there: grips keep clear of them */ over?: {left: number, right: number, top: number, bottom: number}}}
 export class Handles {
     /** in the picture: the side that is lit, and the blocks */
     readonly root = new Object3D()
@@ -302,7 +302,7 @@ export class Handles {
         const w = this._canvas.clientWidth, h = this._canvas.clientHeight, key = [...this._camera.matrixWorld.elements, ...this._camera.projectionMatrix.elements, w, h].join()
         if (!force && key === this._last) return
         this._last = key
-        const eye = this._camera.position.clone().applyMatrix4(this._to.copy(this.root.matrix).invert()), {left, right, top, bottom} = this._hands.frame(), small = right - left < 470 || bottom - top < 360, gap = small ? 34 : 41, used: Grip[] = []
+        const eye = this._camera.position.clone().applyMatrix4(this._to.copy(this.root.matrix).invert()), {left, right, top, bottom, over} = this._hands.frame(), small = right - left < 470 || bottom - top < 360, gap = small ? 34 : 41, used: Grip[] = [], under = (x: number, y: number) => !!over && x > over.left - gap / 2 && x < over.right + gap / 2 && y > over.top - gap / 2 && y < over.bottom + gap / 2
         for (const g of this._grips) {
             // (no room for them all on a small picture: what is no measure stays a scale only)
             const off = this._drag?.g !== g && (small && g.spec.icon === 'chip' || !!g.spec.off?.())
@@ -311,7 +311,7 @@ export class Handles {
             if (this._drag?.g !== g) { g.sx = eye.x < 0 ? -1 : 1; g.sz = g.spec.side ?? (eye.z < 0 ? -1 : 1) }
             const point = g.point = g.spec.corner ? [right - gap, top + gap * 1.1, 0] as P3 : this._screen(this._at(g)), a = clamp(point[0], left + gap * 0.6, right - gap * 0.6), b = clamp(point[1], top + gap * 0.6, bottom - gap * 0.6)
             let x = a, y = b
-            for (let n = 0; n < 112 && used.some(u => Math.hypot(x - u.x, y - u.y) < gap); n++) {
+            for (let n = 0; n < 112 && (this._drag?.g !== g && under(x, y) || used.some(u => Math.hypot(x - u.x, y - u.y) < gap)); n++) {
                 const r = gap * (1 + Math.floor(n / 16)) * 0.69, t = n * 2.4
                 x = clamp(a + r * Math.cos(t), left + gap * 0.6, right - gap * 0.6)
                 y = clamp(b + r * Math.sin(t), top + gap * 0.6, bottom - gap * 0.6)

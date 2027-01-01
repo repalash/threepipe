@@ -1,6 +1,7 @@
 import {BufferAttribute, type BufferGeometry, type Camera, DataTexture, DynamicDrawUsage, FloatType, InstancedBufferAttribute, InstancedBufferGeometry, type Material, Matrix3, type Matrix4, Mesh, MeshDepthMaterial, NearestFilter, Object3D, type PhysicalMaterial, RGBADepthPacking, RGBAFormat, RGBAIntegerFormat, UnsignedIntType, Vector3, type WebGLRenderer} from 'threepipe'
 import {laidBy, shaped, STUFF_VERTEX, stuffMaterial, stuffOf, UNIFORMS, type Way} from '../looklab/stuff.js'
-import {KIND, surfaces} from '../looklab/style.js'
+import {KIND, LAB, surfaces} from '../looklab/style.js'
+import {MOVES} from '../things/life.js'
 import {sight} from './squares.js'
 
 // Things of which there are many: trees, bushes, weeds, stones, what stands in gardens. Each kind is a few shapes, from near to far.
@@ -55,13 +56,14 @@ export function corner(out: Uint32Array, at: number, x: number, y: number, z: nu
 const READ = /* glsl */`
 uniform highp usampler2D manyShapes[${PAGES}]; uniform highp sampler2D manyPlaces;
 attribute uvec2 many;
-vec3 manyAt, manyNormal;
+vec3 manyAt, manyNormal; float manySize;
 void manyRead() {
     int page = int(many.y >> 24), v = int(many.y & 16777215u) + gl_VertexID, s = int(many.x);
     ivec2 d = ivec2(v & ${WIDE - 1}, v >> 11);
     uvec4 q = ${Array.from({length: PAGES}, (_, k) => k < PAGES - 1 ? `page == ${k} ? texelFetch(manyShapes[${k}], d, 0) : ` : `texelFetch(manyShapes[${k}], d, 0)`).join('')};
     ivec2 p = ivec2((s & ${ROW - 1}) * 4, s >> 8);
     vec4 a = texelFetch(manyPlaces, p, 0), b = texelFetch(manyPlaces, p + ivec2(1, 0), 0), c = texelFetch(manyPlaces, p + ivec2(2, 0), 0), t = texelFetch(manyPlaces, p + ivec2(3, 0), 0);
+    manySize = t.w;
     vec3 at = vec3(uvec3(q.x & 65535u, q.x >> 16, (q.y & 32767u) * 2u)) / 32767.5 - 1.0;
     manyAt = vec3(dot(a.xyz, at) + a.w, dot(b.xyz, at) + b.w, dot(c.xyz, at) + c.w);
 `
@@ -80,9 +82,10 @@ const REST = /* glsl */`
     stuffRow = int(q.w >> 24 | (q.y >> 15 & 1u) << 8);
 }
 `
-/** reeds sway from the foot (as field/stream.ts) */
+/** reeds sway from the foot (as field/stream.ts); what lives in a garden moves as things/life.ts says
+ * (a number that is none comes out of the picture as one half step: it is none again) */
 const REEDS = /* glsl */`
-{ float sway = mod(texelFetch(stuffRows, ivec2(7, stuffRow), 0).w, 10.0); if (sway > 1.5) { int s = int(many.x); ivec2 p = ivec2((s & ${ROW - 1}) * 4, s >> 8); vec3 foot = vec3(texelFetch(manyPlaces, p, 0).w, texelFetch(manyPlaces, p + ivec2(1, 0), 0).w, texelFetch(manyPlaces, p + ivec2(2, 0), 0).w); float up = transformed.y - foot.y; transformed.xz += 0.05 * up * up * vec2(sin(manyTime * 1.3 + foot.x * 0.6 + foot.z * 0.4), sin(manyTime * 1.1 + foot.z * 0.7)); } }
+{ float sway = mod(texelFetch(stuffRows, ivec2(7, stuffRow), 0).w, 10.0); if (sway > 1.5) { int s = int(many.x); ivec2 p = ivec2((s & ${ROW - 1}) * 4, s >> 8); vec3 foot = vec3(texelFetch(manyPlaces, p, 0).w, texelFetch(manyPlaces, p + ivec2(1, 0), 0).w, texelFetch(manyPlaces, p + ivec2(2, 0), 0).w); float up = transformed.y - foot.y; if (sway < 2.5) transformed.xz += 0.05 * up * up * vec2(sin(manyTime * 1.3 + foot.x * 0.6 + foot.z * 0.4), sin(manyTime * 1.1 + foot.z * 0.7)); else transformed = gardenMoves(transformed, manyNormal, stuffUv * step(0.001, abs(stuffUv)) * manySize, transformed); } }
 `
 
 /** a picture of numbers that is changed in places */
@@ -197,7 +200,7 @@ export class Many {
     set time(v: number) { this._u.manyTime.value = v }
 
     private _mesh(way: Way, shade: boolean): Mesh {
-        const m = new Mesh(this._geometry(new Uint32Array(2)), stuffMaterial(way, {key: 'many-1', uniforms: this._u, pars: 'uniform float manyTime;\n' + READ + NORMAL + REST, begin: 'manyRead();', place: 'transformed = manyAt;' + REEDS, normal: 'objectNormal = manyNormal;'}))
+        const m = new Mesh(this._geometry(new Uint32Array(2)), stuffMaterial(way, {key: 'many-2', uniforms: this._u, pars: 'uniform float manyTime;\n' + MOVES + READ + NORMAL + REST, begin: 'manyRead();', place: 'transformed = manyAt;' + REEDS, normal: 'objectNormal = manyNormal;'}))
         m.name = `Many ${way}${shade ? ', shadows' : ''}`
         m.frustumCulled = false
         m.castShadow = shade
@@ -208,11 +211,11 @@ export class Many {
         if (shade) {
             const depth = new MeshDepthMaterial({depthPacking: RGBADepthPacking})
             depth.onBeforeCompile = s => {
-                Object.assign(s.uniforms, UNIFORMS, this._u)
-                s.vertexShader = s.vertexShader.replace('void main() {', STUFF_VERTEX + READ + REST + 'void main() {\nmanyRead();').replace('#include <begin_vertex>', 'vec3 transformed = manyAt;')
+                Object.assign(s.uniforms, LAB.uniforms, UNIFORMS, this._u)
+                s.vertexShader = s.vertexShader.replace('void main() {', LAB.year + STUFF_VERTEX + 'uniform float manyTime;\n' + MOVES + READ + NORMAL + REST + 'void main() {\nmanyRead();').replace('#include <begin_vertex>', 'vec3 transformed = manyAt;' + REEDS)
                 if (way === 'cut') s.fragmentShader = s.fragmentShader.replace('void main() {', 'flat varying int stuffRow; varying vec2 stuffUv; uniform highp sampler2D stuffRows; uniform mediump sampler2DArray stuffSmall;\nvoid main() {\nif (texelFetch(stuffRows, ivec2(7, stuffRow), 0).w >= 10.0 && texture(stuffSmall, vec3(stuffUv, texelFetch(stuffRows, ivec2(4, stuffRow), 0).w - 1000.0)).g < 0.42) discard;')
             }
-            depth.customProgramCacheKey = () => 'many-depth-1-' + way
+            depth.customProgramCacheKey = () => 'many-depth-2-' + way
             m.customDepthMaterial = depth
             // (it is there for its shadow alone: no piece of it is drawn in any other picture)
             m.onBeforeShadow = () => { (m.geometry as InstancedBufferGeometry).instanceCount = m.userData.count as number }
@@ -399,6 +402,8 @@ export class Many {
             data[o + 12] = tint?.[0] ?? 1
             data[o + 13] = tint?.[1] ?? 1
             data[o + 14] = tint?.[2] ?? 1
+            // (how high it is made: what grows and hangs goes by that)
+            data[o + 15] = Math.hypot(e[4], e[5], e[6])
             this._places.changed(b.slots[k] * 4, 4)
             b.at.set([x, y, z, size], k * 4)
             const far = size * r

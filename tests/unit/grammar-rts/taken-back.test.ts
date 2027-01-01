@@ -34,6 +34,16 @@ describe('a part of the ground, kept and put back', () => {
         expect([...s.data]).toEqual([...again.data])
     })
 })
+test('feet that walked there since stay, and those a stroke wiped are back', () => {
+    const s = new GroundState(new Land(like)), rect = s.rect(-4, -4, 12, 12), [i, j] = rect, walked = j * s.n + i + 3, wiped = (j + 2) * s.n + i + 5
+    s.feet[wiped] = 180
+    s.worn(wiped)
+    const kept = s.take(rect)
+    s.feet[wiped] = 0
+    s.feet[walked] = 90
+    s.put(kept)
+    expect([s.feet[walked], s.data[walked * 4 + 2], s.feet[wiped], s.data[wiped * 4 + 2]]).toEqual([90, 90, 180, 180])
+})
 describe('what grows', () => {
     test('bit by bit it becomes the same as at once', () => {
         const hills = (x: number) => 2 * Math.sin(x / 11), a = meadowMap(96, hills, MEADOW, [[3, 3, 2]]), b = meadowMap(96, hills, MEADOW, [[3, 3, 2]]), trees: [number, number, number][] = [[3, 3, 2], [20, -9, 3]]
