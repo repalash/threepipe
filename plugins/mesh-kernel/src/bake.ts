@@ -14,15 +14,15 @@
  * such as UV seams and split normals representable without welding decisions, and it means the
  * triangle index buffer is just the tessellation.
  *
- * n-gons are tessellated by projecting to the face's dominant plane and ear-clipping, the same
- * approach as `bmesh_calc_tessellation_for_face_impl` with `BLI_polyfill_calc`. Triangles and convex
- * quads take fast paths.
+ * Faces are tessellated as Blender tessellates them (`mesh_calc_tessellation_for_face_impl`): quads split
+ * along 0-2 unless that diagonal is degenerate, n-gons are ear clipped with `BLI_polyfill_calc`.
  */
 
 import {MeshData} from './MeshData'
 import {AttrDomain, AttrName, ATTR_TYPE_INFO} from './constants'
 import {AttributeLayer} from './attributes'
 import {meshCornerNormals} from './normals'
+import {tessellateFace} from './tessellate/cornerTris'
 
 export interface BakeOptions {
     /**
@@ -63,105 +63,16 @@ export interface BakeResult {
     vertexToCorner: Int32Array
 }
 
-/** Index of the largest component, used to pick the projection plane. */
-function dominantAxis(n: readonly number[]): number {
-    const ax = Math.abs(n[0]), ay = Math.abs(n[1]), az = Math.abs(n[2])
-    return ax > ay ? (ax > az ? 0 : 2) : (ay > az ? 1 : 2)
-}
-
-function triangleArea2(ax: number, ay: number, bx: number, by: number, cx: number, cy: number): number {
-    return (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
-}
-
-function pointInTriangle(
-    px: number, py: number,
-    ax: number, ay: number, bx: number, by: number, cx: number, cy: number,
-): boolean {
-    const d1 = triangleArea2(px, py, ax, ay, bx, by)
-    const d2 = triangleArea2(px, py, bx, by, cx, cy)
-    const d3 = triangleArea2(px, py, cx, cy, ax, ay)
-    const hasNeg = d1 < 0 || d2 < 0 || d3 < 0
-    const hasPos = d1 > 0 || d2 > 0 || d3 > 0
-    return !(hasNeg && hasPos)
-}
-
-/**
- * Ear-clip a simple polygon given as 2D coordinates, emitting local index triples.
- * Falls back to a fan if the polygon is degenerate, so a bad face costs quality rather than crashing.
- */
-function earClip(xs: number[], ys: number[], out: number[]): void {
-    const n = xs.length
-    if (n < 3) return
-    if (n === 3) {
-        out.push(0, 1, 2)
-        return
-    }
-
-    // Work on a doubly linked ring so clipping is O(1) per removal.
-    const prev: number[] = new Array(n)
-    const next: number[] = new Array(n)
-    for (let i = 0; i < n; i++) {
-        prev[i] = (i + n - 1) % n
-        next[i] = (i + 1) % n
-    }
-
-    // Orientation decides which turn direction counts as convex.
-    let area = 0
-    for (let i = 0; i < n; i++) {
-        const j = (i + 1) % n
-        area += xs[i] * ys[j] - xs[j] * ys[i]
-    }
-    const sign = area >= 0 ? 1 : -1
-
-    let remaining = n
-    let current = 0
-    let guard = 0
-    const guardLimit = n * n + 16
-
-    while (remaining > 3 && guard++ < guardLimit) {
-        const p = prev[current]
-        const q = current
-        const r = next[current]
-
-        const convex = sign * triangleArea2(xs[p], ys[p], xs[q], ys[q], xs[r], ys[r]) > 0
-        let isEar = convex
-        if (isEar) {
-            // No other vertex may lie inside the candidate ear.
-            for (let k = next[r]; k !== p; k = next[k]) {
-                if (pointInTriangle(xs[k], ys[k], xs[p], ys[p], xs[q], ys[q], xs[r], ys[r])) {
-                    isEar = false
-                    break
-                }
-            }
-        }
-
-        if (isEar) {
-            out.push(p, q, r)
-            next[p] = r
-            prev[r] = p
-            remaining--
-            current = p
-        } else {
-            current = r
-        }
-    }
-
-    if (remaining === 3) {
-        const p = prev[current]
-        out.push(p, current, next[current])
-    } else {
-        // Degenerate or self-intersecting: a fan still covers the face.
-        out.length = 0
-        for (let i = 1; i < n - 1; i++) out.push(0, i, i + 1)
-    }
-}
-
 /**
  * Triangulate one polygon given as a flat list of 3D points, appending local index triples to `out`.
  *
- * The polygon is projected onto the axis plane its Newell normal faces most, then ear-clipped - the
- * same path {@link bakeGeometry} takes for every face, exported so anything else that has to draw or
- * hit-test faces (edit-mode overlays, selection buffers) triangulates them identically.
+ * Blender's face tessellation (`mesh_calc_tessellation_for_face_impl`, `mesh_tessellate.cc:37`, through
+ * {@link tessellateFace}): a quad splits along 0-2 unless that diagonal is degenerate, and an n-gon is
+ * projected along its Newell normal and ear clipped with `BLI_polyfill_calc` (`math/polyfill2d.ts`), which
+ * gives `n - 2` triangles that cover the face exactly, collinear corners included. This is the path
+ * {@link bakeGeometry} takes for every face, exported so anything else that has to draw, hit-test or
+ * boolean faces (edit-mode overlays, selection buffers, the knife, the Manifold boolean) triangulates them
+ * identically.
  */
 export function tessellatePolygon(points: ArrayLike<number>, out: number[]): void {
     const n = points.length / 3
@@ -170,29 +81,11 @@ export function tessellatePolygon(points: ArrayLike<number>, out: number[]): voi
         out.push(0, 1, 2)
         return
     }
-    let nx = 0, ny = 0, nz = 0
-    for (let i = 0; i < n; i++) {
-        const a = i * 3
-        const b = ((i + 1) % n) * 3
-        nx += (points[a + 1] - points[b + 1]) * (points[a + 2] + points[b + 2])
-        ny += (points[a + 2] - points[b + 2]) * (points[a] + points[b])
-        nz += (points[a] - points[b]) * (points[a + 1] + points[b + 1])
-    }
-    const len = Math.hypot(nx, ny, nz)
-    const normal = len > 0 ? [nx / len, ny / len, nz / len] : [0, 0, 1]
-    const axis = dominantAxis(normal)
-    // Project onto the plane most facing the normal, dropping the dominant axis.
-    const ia = axis === 0 ? 1 : 0
-    const ib = axis === 2 ? 1 : 2
-    // Flip one axis for negative-facing normals so the winding survives projection.
-    const flip = normal[axis] < 0
-    const xs: number[] = []
-    const ys: number[] = []
-    for (let i = 0; i < n; i++) {
-        xs.push(points[i * 3 + ia])
-        ys.push(flip ? -points[i * 3 + ib] : points[i * 3 + ib])
-    }
-    earClip(xs, ys, out)
+    const corners = new Int32Array(n)
+    for (let i = 0; i < n; i++) corners[i] = i
+    const tris = new Int32Array((n - 2) * 3)
+    tessellateFace(points, corners, 0, n, tris, 0)
+    for (let i = 0; i < tris.length; i++) out.push(tris[i])
 }
 
 /** Pick a sensible default UV layer: the first float2 layer on the corner domain. */

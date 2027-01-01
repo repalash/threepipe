@@ -24,9 +24,8 @@
  * - The triangle BVH (`knife_bvh_*`, `BLI_bvhtree_ray_cast`, `BLI_bvhtree_intersect_plane`) is a scan
  *   over the tessellation in triangle order with the same leaf tests and the same nearest-hit rule
  *   (strict `<`). Results differ only when two triangles are hit at exactly the same depth.
- * - `em->looptris`: triangles and quads are tessellated exactly as `bmesh_mesh_tessellate.cc` does;
- *   n-gons use the kernel's ear clipping instead of `BLI_polyfill_calc`. For a planar n-gon any
- *   triangulation gives the same ray hits; for a non-planar one the hit can differ by the bend.
+ * - `em->looptris`: tessellated as `bmesh_mesh_tessellate.cc` does: triangles and quads directly, n-gons
+ *   with `BLI_polyfill_calc` (through `tessellatePolygon`).
  * - `EDBM_face_find_nearest` (the back-buffer fallback in `knife_find_closest_face`) is an optional
  *   callback, {@link KnifeToolOptions.findNearestFace}; the GPU selection buffer lives in mesh-edit.
  * - Measurements (`knifetool_draw_dist_angle`) and the header text are left to the caller.
@@ -2252,7 +2251,7 @@ function tagFacesInside(bm: BMesh, kcd: KnifeTool, view: KnifeView, polys: reado
 
 /**
  * `BM_face_calc_point_in_face` (`bmesh_polygon.cc:175`): the centre of the largest triangle of the
- * face's tessellation (the kernel's ear clipping stands in for `BM_face_calc_tessellation`).
+ * face's tessellation (`tessellatePolygon`, the `BLI_polyfill_calc` path of `BM_face_calc_tessellation`).
  */
 function faceCalcPointInFace(f: BMFace): Vec3 {
     const loops = f.loops()

@@ -52,6 +52,37 @@ describe('bakeGeometry', () => {
         expect(area).toBeCloseTo(3, 5)
     })
 
+    it('tessellates an n-gon with collinear and coincident corners to exactly its area', () => {
+        // Face 3 of a Manifold union in the town set (shop-corner:right): a window reveal with a notch, three
+        // corners on one line and two corners at the same point. The old ear clipper found no ear, fell back to
+        // a fan and covered 0.339 m² for a 0.252 m² face: triangles spilled across the window opening.
+        const pts = [
+            2.888, 6.75, 2.164, 2.888, 5.816, 2.164, 2.843, 5.816, 2.164, 2.843, 6.75, 2.164, 2.748, 6.81, 2.164,
+            2.748, 4.84, 2.164, 2.898, 4.84, 2.164, 2.898, 4.9, 2.164, 2.898, 6.75, 2.164, 2.898, 6.81, 2.164,
+            2.748, 6.81, 2.164,
+        ]
+        const n = pts.length / 3
+        const mesh = MeshData.fromFaces({positions: pts, faces: [Array.from({length: n}, (_, i) => i)]})
+        const {data, triangleToFace} = bakeGeometry(mesh)
+        expect(triangleToFace.length).toBe(n - 2)
+        const {index: idx, position: pos} = data
+        let covered = 0, signed = 0
+        for (let t = 0; t < idx.length; t += 3) {
+            const [a, b, c] = [idx[t], idx[t + 1], idx[t + 2]]
+            const cross = (pos[b * 3] - pos[a * 3]) * (pos[c * 3 + 1] - pos[a * 3 + 1]) - (pos[b * 3 + 1] - pos[a * 3 + 1]) * (pos[c * 3] - pos[a * 3])
+            covered += Math.abs(cross) / 2
+            signed += cross / 2
+        }
+        let shoelace = 0
+        for (let i = 0; i < n; i++) {
+            const j = (i + 1) % n
+            shoelace += pts[3 * i] * pts[3 * j + 1] - pts[3 * j] * pts[3 * i + 1]
+        }
+        // the triangles cover the face once: no overlap (|sum| = sum of |areas|), no spill (= the face's area)
+        expect(covered).toBeCloseTo(Math.abs(shoelace) / 2, 5)
+        expect(Math.abs(signed)).toBeCloseTo(covered, 5)
+    })
+
     it('carries per-corner UVs straight through', () => {
         const mesh = cube()
         const uv = mesh.attributes.add({name: 'uv', domain: AttrDomain.Corner, type: 'float2'})

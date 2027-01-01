@@ -14,6 +14,7 @@ import {AttrDomain, AttrName} from '../src/constants'
 import {Mat4} from '../src/math'
 import {ManifoldApi, materialRemapIndexBased, meshBooleanManifold} from '../src/boolean/manifoldBoolean'
 import {loadFixture} from './parity-util'
+import {tessellatePolygon} from '../src/bake'
 
 interface InputMesh { positions: number[][], faces: number[][], material: number, location: number[], rotation: number[], scale: number[] }
 interface BooleanCase {
@@ -83,6 +84,81 @@ function objectMatrix(m: InputMesh): Mat4 {
 
 const IDENTITY: Mat4 = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
 
+/**
+ * Cases whose topology differs from Blender 5.2.2's on purpose. Blender pins Manifold v3.5.2; the kernel uses
+ * `manifold-3d@4.0.0`, because 3.5.x moved a closed mesh's geometry while building it (`manifoldBoolean.ts`).
+ * 4.0.0 gives these the same solid - every vertex on Blender's surface, the same volume and area - but keeps other
+ * vertices on straight edges, or splits a face along other diagonals, so the faces do not pair.
+ */
+const MANIFOLD_4_TOPOLOGY: Record<string, string> = {
+    'box-union-box-side': 'keeps the target\'s corners on the long edges (x = 1) where Blender keeps the operand\'s (x = 0)',
+    'box-minus-two-cylinders': 'keeps 4 fewer vertices on straight edges',
+    'box-drilled-by-cylinder': 'splits faces along other diagonals',
+    'box-recess-by-cylinder': 'splits faces along other diagonals',
+    'box-union-three': 'splits faces along other diagonals',
+}
+
+/** Volume and area through the face tessellation (a fan is wrong for the concave faces a Boolean makes). */
+function volumeArea(positions: ArrayLike<number>, faces: number[][]): [number, number] {
+    let v = 0, area = 0
+    for (const f of faces) {
+        const pts: number[] = []
+        for (const i of f) pts.push(positions[3 * i], positions[3 * i + 1], positions[3 * i + 2])
+        const t: number[] = []
+        tessellatePolygon(pts, t)
+        for (let k = 0; k < t.length; k += 3) {
+            const [a, b, c] = [3 * t[k], 3 * t[k + 1], 3 * t[k + 2]]
+            v += pts[a] * (pts[b + 1] * pts[c + 2] - pts[b + 2] * pts[c + 1]) - pts[a + 1] * (pts[b] * pts[c + 2] - pts[b + 2] * pts[c]) + pts[a + 2] * (pts[b] * pts[c + 1] - pts[b + 1] * pts[c])
+            const e1 = [pts[b] - pts[a], pts[b + 1] - pts[a + 1], pts[b + 2] - pts[a + 2]], e2 = [pts[c] - pts[a], pts[c + 1] - pts[a + 1], pts[c + 2] - pts[a + 2]]
+            area += Math.hypot(e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]) / 2
+        }
+    }
+    return [v / 6, area]
+}
+
+/** Is `p` on one of the triangles of `faces` (tessellated), within `tol`? */
+function onSurface(p: number[], positions: ArrayLike<number>, faces: number[][], tol: number): boolean {
+    for (const f of faces) {
+        const pts: number[] = []
+        for (const i of f) pts.push(positions[3 * i], positions[3 * i + 1], positions[3 * i + 2])
+        const t: number[] = []
+        tessellatePolygon(pts, t)
+        for (let k = 0; k < t.length; k += 3) {
+            const a = pts.slice(3 * t[k], 3 * t[k] + 3), b = pts.slice(3 * t[k + 1], 3 * t[k + 1] + 3), c = pts.slice(3 * t[k + 2], 3 * t[k + 2] + 3)
+            const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], w = [p[0] - a[0], p[1] - a[1], p[2] - a[2]]
+            const uu = u[0] * u[0] + u[1] * u[1] + u[2] * u[2], vv = v[0] * v[0] + v[1] * v[1] + v[2] * v[2], uv = u[0] * v[0] + u[1] * v[1] + u[2] * v[2]
+            const wu = w[0] * u[0] + w[1] * u[1] + w[2] * u[2], wv = w[0] * v[0] + w[1] * v[1] + w[2] * v[2]
+            const d = uu * vv - uv * uv
+            if (d <= 0) continue
+            const s1 = (vv * wu - uv * wv) / d, s2 = (uu * wv - uv * wu) / d
+            if (s1 < -1e-6 || s2 < -1e-6 || s1 + s2 > 1 + 1e-6) continue
+            const q = [a[0] + s1 * u[0] + s2 * v[0] - p[0], a[1] + s1 * u[1] + s2 * v[1] - p[1], a[2] + s1 * u[2] + s2 * v[2] - p[2]]
+            if (Math.hypot(q[0], q[1], q[2]) < tol) return true
+        }
+    }
+    return false
+}
+
+/**
+ * The same solid as Blender's: valid, every vertex on the surface of Blender's result, the same volume, area and
+ * material slots. Which extra vertices sit on a straight edge, and how a face is split, may differ.
+ */
+function expectSameShape(m: MeshData, c: BooleanCase): void {
+    expect(m.validate()).toEqual([])
+    const P = m.positions, B = c.positions.flat()
+    const off: string[] = []
+    for (let v = 0; v < m.vertsNum; v++) {
+        const p = [P[3 * v], P[3 * v + 1], P[3 * v + 2]]
+        if (!onSurface(p, B, c.faces, TOL)) off.push(`v${v} [${p}]`)
+    }
+    expect(off).toEqual([])
+    const [ov, oa] = volumeArea(P, Array.from({length: m.facesNum}, (_, f) => m.faceVerts(f)))
+    const [bv, ba] = volumeArea(B, c.faces)
+    expect(Math.abs(ov - bv)).toBeLessThan(1e-5)
+    expect(Math.abs(oa - ba)).toBeLessThan(1e-5)
+    expect(m.materials).toEqual(c.materials)
+}
+
 describe(`boolean parity with Blender ${fixture.blender} (Manifold solver)`, () => {
     for (const c of fixture.cases) {
         it(c.name, () => {
@@ -100,6 +176,10 @@ describe(`boolean parity with Blender ${fixture.blender} (Manifold solver)`, () 
             }
             expect(r.error).toBe('NONE')
             const m = r.mesh!
+            if (c.name in MANIFOLD_4_TOPOLOGY) {
+                expectSameShape(m, c)
+                return
+            }
             expect([m.vertsNum, m.facesNum, m.edgesNum]).toEqual([c.positions.length, c.faces.length, c.edges.length])
 
             // vertices by position

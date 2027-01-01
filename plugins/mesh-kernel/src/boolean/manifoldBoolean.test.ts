@@ -4,6 +4,8 @@ import {MeshData} from '../MeshData'
 import {AttrDomain, AttrName} from '../constants'
 import {primitiveCube, primitiveCone} from '../generate/primitives'
 import {ManifoldApi, meshBooleanManifold} from './manifoldBoolean'
+import {readFileSync} from 'node:fs'
+import {tessellatePolygon} from '../bake'
 
 let api: ManifoldApi
 beforeAll(async() => {
@@ -77,6 +79,47 @@ describe('meshBooleanManifold (mesh_boolean_manifold.cc)', () => {
         let kept = 0
         for (let v = 0; v < m.vertsNum; v++) if (ow[v] === 0.5) kept++
         expect(kept).toBe(8)
+    })
+
+    it('keeps a closed wall as it is: no face bends, no volume appears (manifold-3d 3.5.x moved it while building)', () => {
+        // The town set's side wall after four window cuts (issues/open/modelling-boolean-false-clash). With 3.5.3,
+        // building the Manifold flipped an edge between two faces that are not coplanar: a reveal bent by centimetres
+        // and 4300 cm³ appeared, which a later INTERSECT reported as a clash in an empty window opening.
+        const fx = JSON.parse(readFileSync(new URL('../../tests/fixtures/manifold-wall.json', import.meta.url), 'utf8')) as {positions: number[][], faces: number[][]}
+        const wall = MeshData.fromFaces({positions: fx.positions.flat(), faces: fx.faces})
+        // volume and flatness through the face tessellation, which is what a concave face needs (a fan is not)
+        const exact = (m: MeshData) => {
+            let v = 0, bent = 0
+            const P = m.positions
+            for (let f = 0; f < m.facesNum; f++) {
+                const pts: number[] = []
+                for (let c = m.faceOffsets[f]; c < m.faceOffsets[f + 1]; c++) pts.push(P[3 * m.cornerVerts[c]], P[3 * m.cornerVerts[c] + 1], P[3 * m.cornerVerts[c] + 2])
+                const n = pts.length / 3
+                let nx = 0, ny = 0, nz = 0
+                for (let i = 0; i < n; i++) {
+                    const a = 3 * i, b = 3 * ((i + 1) % n)
+                    nx += (pts[a + 1] - pts[b + 1]) * (pts[a + 2] + pts[b + 2]); ny += (pts[a + 2] - pts[b + 2]) * (pts[a] + pts[b]); nz += (pts[a] - pts[b]) * (pts[a + 1] + pts[b + 1])
+                }
+                const l = Math.hypot(nx, ny, nz) || 1
+                const d = (i: number) => (nx * pts[3 * i] + ny * pts[3 * i + 1] + nz * pts[3 * i + 2]) / l
+                for (let i = 1; i < n; i++) bent = Math.max(bent, Math.abs(d(i) - d(0)))
+                const t: number[] = []
+                tessellatePolygon(pts, t)
+                for (let k = 0; k < t.length; k += 3) {
+                    const [a, b, c] = [3 * t[k], 3 * t[k + 1], 3 * t[k + 2]]
+                    v += pts[a] * (pts[b + 1] * pts[c + 2] - pts[b + 2] * pts[c + 1]) - pts[a + 1] * (pts[b] * pts[c + 2] - pts[b + 2] * pts[c]) + pts[a + 2] * (pts[b] * pts[c + 1] - pts[b + 1] * pts[c])
+                }
+            }
+            return {volume: v / 6, bent}
+        }
+        const before = exact(wall)
+        expect(before.bent).toBeLessThan(1e-5)
+        // a Boolean with a cube far away must give back the wall unchanged, plus the cube
+        const r = meshBooleanManifold(api, [wall, primitiveCube({size: 1})], 'UNION', [undefined as never, translate(100, 0, 0)])
+        expect(r.error).toBe('NONE')
+        const after = exact(r.mesh!)
+        expect(after.bent).toBeLessThan(1e-5) // 3.5.3: 0.031 m
+        expect(Math.abs(after.volume - (before.volume + 1))).toBeLessThan(1e-6)
     })
 
     it('subtracting a plane trims (the TrimByPlane special case); a non-manifold operand is reported', () => {

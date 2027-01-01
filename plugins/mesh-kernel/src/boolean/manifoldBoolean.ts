@@ -4,14 +4,23 @@
  * the Mesh Boolean node) with the helpers it uses from `mesh_boolean.cc`.
  *
  * The kernel stays dependency-free: the caller passes the initialised `manifold-3d` module. Blender 5.2.2 pins
- * Manifold v3.5.2 (`build_files/build_environment/cmake/versions.cmake:354`), which is not on npm; `manifold-3d@3.5.3`
- * adds only a Windows ARM64 sine fix and CI changes. 3.4.1 triangulated one coplanar union differently, which changed
- * how faces merged back (`tests/boolean-parity.test.ts`, box-union-three).
+ * Manifold v3.5.2 (`build_files/build_environment/cmake/versions.cmake:354`, not on npm); the kernel uses
+ * `manifold-3d@4.0.0` on purpose. With 3.5.3 and 3.5.5, building a Manifold from a closed, planar-faced wall of the
+ * town set (its corner triangles, no Boolean yet) flipped an edge shared by two faces that are not coplanar: one
+ * face took a corner 6 cm out of its plane and the volume grew by 4300 cm³, so a later INTERSECT found a 105 cm³
+ * solid in an empty window opening (`issues/open/modelling-boolean-false-clash/`). 4.0.0 keeps that mesh
+ * exactly (volume to 6e-14 m³). Not bisected; 4.0.0's changes to degenerate triangles and tolerance
+ * (elalish/manifold#2061, #1960) are the likely fix. 3.4.1 triangulated one coplanar union differently, which
+ * changed how faces merged back (`tests/boolean-parity.test.ts`, box-union-three).
+ *
+ * From 4.0.0 an errored result throws a `ManifoldError` (its `code` is the status) from the call that evaluates it
+ * (`getMesh`, #2100), so the status is read from the error as well as from `status()`.
  *
  * The pipeline:
  * 1. join the inputs with their transforms (`join_meshes_with_transforms`, `mesh_boolean.cc:282`), keeping a
  *    per-mesh offset table (`MeshOffsets`);
- * 2. each input becomes a Manifold from its triangulation (`get_manifold`, `:249`): one run per mesh,
+ * 2. each input becomes a Manifold from its corner triangles (`get_manifold`, `:249`, Blender's face tessellation
+ *    with `BLI_polyfill_calc` for n-gons): one run per mesh,
  *    `faceID` = the face's index in the joined mesh;
  * 3. `BatchBoolean` (or `TrimByPlane` when a single quad is subtracted, `:1853`); errors map to
  *    NonManifold / ResultTooBig / Unknown;
@@ -20,10 +29,6 @@
  * 5. attributes through output-to-input maps (`OutToInMaps`, `:439-825`): points by exact position within the
  *    source face, faces by `faceID`, edges by end and direction, corners copied or interpolated with mean-value
  *    weights in the source face (`interpolate_corner_attributes`, `mesh_boolean.cc:101`).
- *
- * Known divergence: n-gons (more than four corners) are triangulated with the kernel's ear clipper, not
- * `BLI_polyfill_calc` (`issues/open/modelling-tools/kernel-triangulate-ngon-polyfill.md`); planar n-gons come out
- * the same after step 4, non-planar ones may differ.
  */
 
 import {MeshData} from '../MeshData'
@@ -32,7 +37,7 @@ import {AttributeLayer} from '../attributes'
 import {Mat4, Vec3, mat4TransformPoint} from '../math'
 import {axisDominantV3ToM3, mulV2M3V3} from '../math/geom'
 import {interpWeightsPolyV2} from '../bmesh/interp'
-import {tessellatePolygon} from '../bake'
+import {tessellateFace} from '../tessellate/cornerTris'
 import {meshFaceNormals} from '../shading'
 
 // region manifold-3d surface (structural, so the kernel does not import the package)
@@ -214,27 +219,15 @@ export function materialRemapIndexBased(target: string[], operand: string[]): nu
     return remap
 }
 
-/** `mesh_calc_tessellation_for_face_impl` (`mesh_tessellate.cc:38`): corner triples for one face. */
+/**
+ * Corner triples for one face, as `Mesh::corner_tris()` gives them to `get_manifold`:
+ * `mesh_calc_tessellation_for_face_impl` (`mesh_tessellate.cc:37`), through {@link tessellateFace}.
+ */
 function faceTriangles(m: MeshData, f: number, out: number[]): void {
     const s = m.faceOffsets[f], n = m.faceOffsets[f + 1] - s
-    const P = m.positions, cv = m.cornerVerts
-    const p = (c: number): Vec3 => [P[3 * cv[c]], P[3 * cv[c] + 1], P[3 * cv[c] + 2]]
-    if (n === 3) { out.push(s, s + 1, s + 2); return }
-    if (n === 4) {
-        // is_quad_flip_v3_first_third_fast (math_geom.cc:5609): flip out of a degenerate 0-2 split
-        const v1 = p(s), v2 = p(s + 1), v3 = p(s + 2), v4 = p(s + 3)
-        const d12 = [v2[0] - v1[0], v2[1] - v1[1], v2[2] - v1[2]], d13 = [v3[0] - v1[0], v3[1] - v1[1], v3[2] - v1[2]], d14 = [v4[0] - v1[0], v4[1] - v1[1], v4[2] - v1[2]]
-        const ca = [d12[1] * d13[2] - d12[2] * d13[1], d12[2] * d13[0] - d12[0] * d13[2], d12[0] * d13[1] - d12[1] * d13[0]]
-        const cb = [d14[1] * d13[2] - d14[2] * d13[1], d14[2] * d13[0] - d14[0] * d13[2], d14[0] * d13[1] - d14[1] * d13[0]]
-        if (ca[0] * cb[0] + ca[1] * cb[1] + ca[2] * cb[2] > 0) out.push(s, s + 1, s + 3, s + 1, s + 2, s + 3)
-        else out.push(s, s + 1, s + 2, s, s + 2, s + 3)
-        return
-    }
-    const pts: number[] = []
-    for (let c = s; c < s + n; c++) pts.push(...p(c))
-    const local: number[] = []
-    tessellatePolygon(pts, local)
-    for (const k of local) out.push(s + k)
+    const tris = new Int32Array((n - 2) * 3)
+    tessellateFace(m.positions, m.cornerVerts, s, n, tris, 0)
+    for (let i = 0; i < tris.length; i++) out.push(tris[i])
 }
 
 /** `get_manifold` (`mesh_boolean_manifold.cc:249`). Throws ManifoldError for non-manifold input. */
@@ -251,7 +244,10 @@ function toManifold(api: ManifoldApi, joined: MeshData, mesh: number, o: MeshOff
     const ntri = triVerts.length / 3
     const meshgl = new api.Mesh({
         numProp: 3, vertProperties, triVerts,
-        runIndex: Uint32Array.from([0, ntri * 3]), runOriginalID: Uint32Array.from([mesh]), faceID: Uint32Array.from(faceID),
+        // Blender writes `mesh_index`; from Manifold 4.0.0 an originalID of 0 means untracked (elalish/manifold#2062),
+        // and untracked runs are merged with each other - the trim's cutter would join the first input's run - so
+        // every input is tracked as its index + 1.
+        runIndex: Uint32Array.from([0, ntri * 3]), runOriginalID: Uint32Array.from([mesh + 1]), faceID: Uint32Array.from(faceID),
     })
     return new api.Manifold(meshgl)
 }
@@ -277,6 +273,9 @@ function isPlane(m: MeshData, t: Mat4): {normal: Vec3, offset: number} | null {
     if (!close) return null
     return {normal: n1, offset: n1[0] * v[0][0] + n1[1] * v[0][1] + n1[2] * v[0][2]}
 }
+
+/** The status a `ManifoldError` carries (`code`), or `Unknown` for any other throw. */
+const errorCode = (e: unknown): string => (e as {code?: string} | null)?.code ?? 'Unknown'
 
 const statusToError = (status: string): BooleanError =>
     status === 'NoError' ? 'NONE' : status === 'ResultTooLarge' ? 'RESULT_TOO_BIG' : status === 'NotManifold' ? 'NON_MANIFOLD' : 'UNKNOWN'
@@ -304,7 +303,7 @@ export function meshBooleanManifold(
             statuses.push(manifolds[i]!.status())
         } catch (e) {
             manifolds.push(null)
-            statuses.push((e as {code?: string}).code ?? 'Unknown')
+            statuses.push(errorCode(e))
         }
     }
     let mgl: ManifoldMeshGL
@@ -317,19 +316,35 @@ export function meshBooleanManifold(
             }
             // mesh_trim_manifold (:1575)
             const r = manifolds[0]!.trimByPlane(plane.normal, plane.offset)
-            mgl = r.getMesh()
+            try {
+                mgl = r.getMesh()
+            } catch (e) {
+                r.delete()
+                return fail(statusToError(errorCode(e)))
+            }
             const err = statusToError(r.status())
             r.delete()
             if (err !== 'NONE') return fail(err)
-            if (mgl.vertProperties.length > 0 && mgl.runOriginalID.length === 2) {
-                mgl.runOriginalID[1] = 1
-                const from = mgl.runIndex[1] / 3, to = mgl.runIndex[2] / 3
-                for (let i = from; i < to; i++) mgl.faceID[i] = o.faceStart[1]
+            // mesh_trim_manifold: the cap is the run that is not the target's; it takes the plane's face. Blender
+            // reads it as run 1 of 2; here it is found by originalID, which does not depend on the run order.
+            if (mgl.vertProperties.length > 0) {
+                for (let run = 0; run < mgl.runOriginalID.length; run++) {
+                    if (mgl.runOriginalID[run] === 1) continue
+                    mgl.runOriginalID[run] = 2
+                    const from = mgl.runIndex[run] / 3, to = mgl.runIndex[run + 1] / 3
+                    for (let i = from; i < to; i++) mgl.faceID[i] = o.faceStart[1]
+                }
             }
         } else {
             const list = manifolds as ManifoldInstance[]
             const r = operation === 'INTERSECT' ? api.Manifold.intersection(list) : operation === 'UNION' ? api.Manifold.union(list) : api.Manifold.difference(list)
-            mgl = r.getMesh()
+            try {
+                mgl = r.getMesh()
+            } catch (e) {
+                r.delete()
+                const err = statusToError(errorCode(e))
+                return fail(err === 'NON_MANIFOLD' ? 'UNKNOWN' : err)
+            }
             const err = statusToError(r.status())
             r.delete()
             if (err !== 'NONE') return fail(err === 'NON_MANIFOLD' ? 'UNKNOWN' : err)
