@@ -40,25 +40,44 @@ class Hash {
     get value() { return (this._h >>> 0).toString(16) }
 }
 
-/** What makes two materials look different: their numbers, switches, colours, vectors and textures (no ids or versions) */
+/** What is another one in each build, though nothing looks different: ids, counters, caches and links to other objects */
+const NOT_COMPARED = ['id', 'uuid', 'version', 'name', 'userData', 'parent', 'boundingBox', 'boundingSphere', 'updateRanges', 'usage']
+
+/**
+ * Hashes all that a value holds: numbers, switches, words, lists, colours and vectors, textures, and the fields of an
+ * object (an attribute with its array, its item size and if it is normalized). All fields but {@link NOT_COMPARED}, and
+ * not a list of the known ones: one that three.js adds is compared too. Fields that start with `_`, functions and the
+ * objects of a scene are left out.
+ */
+function hashValue(hash: Hash, v: any, depth = 0) {
+    if (v === null || v === undefined || typeof v === 'function' || v.isObject3D || v.isMaterial) return
+    if (typeof v !== 'object') hash.text(String(v))
+    else if (v.isTexture) hashTexture(hash, v)
+    else if (ArrayBuffer.isView(v)) hash.add(v as any)
+    else if (Array.isArray(v)) for (const x of v) hashValue(hash, x, depth + 1)
+    else if (typeof v.toArray === 'function') hash.add(v.toArray())
+    else if (depth < 5) {
+        for (const k of Object.keys(v).sort()) {
+            if (NOT_COMPARED.includes(k) || k.startsWith('_')) continue
+            hash.text(k)
+            hashValue(hash, v[k], depth + 1)
+        }
+    }
+}
+
+/** What makes two materials look different. Of its objects only the defines: others are of the app (its UI, where it is used) */
 function hashMaterial(hash: Hash, material: Material) {
     hash.text(material.type + material.name + (material.userData.role ?? ''))
-    for (const [k, v] of Object.entries(material).sort(([a], [b]) => a < b ? -1 : 1)) {
-        if (['id', 'uuid', 'version', 'name'].includes(k)) continue
-        if (['number', 'boolean', 'string'].includes(typeof v)) hash.text(`${k}=${v}`)
-        else if (v?.isTexture) {
-            hash.text(k)
-            hashTexture(hash, v)
-        } else if (typeof v?.toArray === 'function') {
-            hash.text(k)
-            hash.add(v.toArray())
-        }
+    for (const [k, v] of Object.entries(material).sort(([x], [y]) => x < y ? -1 : 1)) {
+        if (NOT_COMPARED.includes(k) || v && typeof v === 'object' && !v.isTexture && typeof v.toArray !== 'function' && k !== 'defines') continue
+        hash.text(k)
+        hashValue(hash, v)
     }
 }
 
 function hashTexture(hash: Hash, t: Texture) {
     const image = t.image as any
-    hash.text([t.name, t.colorSpace, t.wrapS, t.wrapT, t.channel, t.flipY, t.rotation, image?.src ?? '', image?.width, image?.height].join())
+    hash.text([t.name, t.colorSpace, t.wrapS, t.wrapT, t.magFilter, t.minFilter, t.format, t.type, t.channel, t.flipY, t.rotation, image?.src ?? '', image?.width, image?.height].join())
     hash.add([...t.offset.toArray(), ...t.repeat.toArray(), ...t.center.toArray()])
     const data = image?.data ?? (typeof image?.getContext === 'function' ? image.getContext('2d')?.getImageData(0, 0, image.width, image.height).data : undefined)
     if (data) hash.add(data)
@@ -97,15 +116,10 @@ export function measureObject(root: Object3D): PackMeasure {
             hash.add((mesh as SkinnedMesh).skeleton.boneMatrices ?? [])
         }
         const vertex = (i: number) => mesh.getVertexPosition(i, v)
-        if (mesh.morphTargetInfluences) hash.add([...mesh.morphTargetInfluences, +g.morphTargetsRelative])
+        if (mesh.morphTargetInfluences) hash.add(mesh.morphTargetInfluences)
         triangles += drawn.length / 3 * times
         hash.add(drawn)
-        for (const name of Object.keys(g.attributes).sort()) {
-            hash.text(name)
-            hash.add(g.attributes[name].array)
-        }
-        for (const name of Object.keys(g.morphAttributes).sort()) for (const a of g.morphAttributes[name as 'position'] ?? []) hash.add(a.array)
-        if (many?.instanceColor) hash.add(many.instanceColor.array)
+        hashValue(hash, {attributes: g.attributes, morphs: g.morphAttributes, relative: g.morphTargetsRelative, colors: many?.instanceColor, shadows: [mesh.castShadow, mesh.receiveShadow], order: mesh.renderOrder})
         // its parts: vertices at one place are one, and a triangle joins its three
         const ids = new Map<string, number>(), own = new Map<number, number>(), join: number[] = []
         const find = (i: number) => { while (join[i] !== i) i = join[i] = join[join[i]]; return i }

@@ -160,6 +160,23 @@ describe('the checks: each finds what is broken', () => {
         expect(print([a, b, a, a, a, a])).toBe(print([a, b, a, a, a, a]))
         expect(print([a, b, a, a, a, a])).not.toBe(print([a, b, b, a, a, a]))
     })
+    test('the same numbers read in another way', () => {
+        const mesh = (change: (g: any, m: any) => void) => {
+            const g = new tp.BoxGeometry(), m = new tp.PhysicalMaterial()
+            g.setAttribute('color', new tp.Uint8BufferAttribute(new Uint8Array(24 * 4).fill(128), 4, true))
+            change(g, m)
+            return packs.measureObject(new tp.Mesh(g, m)).fingerprint
+        }
+        const same = mesh(() => { /* as it is */ })
+        expect(mesh(() => { /* another one of it */ })).toBe(same)
+        expect(mesh(g => { g.attributes.color.normalized = false })).not.toBe(same)
+        expect(mesh(g => { g.setAttribute('color', new tp.Uint8BufferAttribute(new Uint8Array(24 * 4).fill(128), 2, true)) })).not.toBe(same)
+        expect(mesh((_g, m) => { m.defines = {...m.defines, WET: 1} })).not.toBe(same)
+        const data = new tp.InterleavedBuffer(new Float32Array(24 * 4), 4)
+        const at = (offset: number) => mesh(g => { g.setAttribute('uv', new tp.InterleavedBufferAttribute(data, 2, offset)) })
+        expect(at(0)).toBe(at(0))
+        expect(at(0)).not.toBe(at(2))
+    })
     test('another pose, morph target or instance colour each time', async() => {
         const color = new tp.Color()
         const many = (n: number) => { const m = new tp.InstancedMesh(new tp.BoxGeometry(), new tp.PhysicalMaterial(), 1); m.setColorAt(0, color.setRGB(n, 0, 0)); return m }
