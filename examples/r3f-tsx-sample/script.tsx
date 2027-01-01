@@ -15,7 +15,7 @@ function App() {
         <ViewerCanvas
             id="three-canvas"
             style={{width: '100%', height: '100%', borderRadius: 'inherit'}}
-            plugins={[LoadingScreenPlugin]}
+            plugins={[new LoadingScreenPlugin({preset: 'XYZ', colors: ['#61dafb', '#1b9cc4', '#3178c6']})]}
             onMount={async(viewer) => {
                 console.log('Loaded Viewer', viewer)
                 _testFinish()

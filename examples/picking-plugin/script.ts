@@ -27,8 +27,9 @@ async function init() {
         renderScale: 'auto',
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
-        plugins: [LoadingScreenPlugin, UndoManagerPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Paper', colors: ['#b07a4a', '#3f7f5f', '#c03a35']}), UndoManagerPlugin],
     })
+    viewer.scene.setBackgroundColor(0xe9e6e1) // first, the loading screen has it too
 
     const picking = viewer.addPluginSync(PickingPlugin)
     picking.hoverEnabled = true
@@ -37,7 +38,6 @@ async function init() {
     gizmo.enabled = false
 
     await viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr')
-    viewer.scene.setBackgroundColor(0xe9e6e1)
 
     const deskScene = makeDesk()
     viewer.scene.addObject(deskScene)

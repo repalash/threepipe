@@ -30,7 +30,7 @@ const viewer = new ThreeViewer({
     msaa: true,
     // Object3DWidgetsPlugin shows the points of every line (LineHelper), PickingPlugin selects a line,
     // UndoManagerPlugin makes each change of the path tool one undo step
-    plugins: [LoadingScreenPlugin, GeometryGeneratorPlugin, Object3DWidgetsPlugin, PickingPlugin, UndoManagerPlugin],
+    plugins: [new LoadingScreenPlugin({preset: 'XYZ', colors: ['#e0a52c', '#3f8cf0', '#d63a7a']}), GeometryGeneratorPlugin, Object3DWidgetsPlugin, PickingPlugin, UndoManagerPlugin],
 })
 
 async function init() {

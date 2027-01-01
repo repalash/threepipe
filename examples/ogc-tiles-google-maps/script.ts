@@ -18,7 +18,7 @@ async function init() {
         zPrepass: false,
         rgbm: false,
         // modelRootScale: 0.01,
-        plugins: [LoadingScreenPlugin, GlobeControlsPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Enamel pin', colors: ['#2a63c0', '#2f8d4c', '#c9b27a']}), GlobeControlsPlugin],
     })
 
     viewer.scene.mainCamera.position.set(4800000, 2570000, 14720000)

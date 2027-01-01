@@ -17,7 +17,7 @@ async function init() {
         renderScale: 'auto',
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
-        plugins: [ThreeFirstPersonControlsPlugin, LoadingScreenPlugin],
+        plugins: [ThreeFirstPersonControlsPlugin, new LoadingScreenPlugin({preset: 'Paper', colors: ['#2f6f3f', '#28489e', '#b8342a']})],
     })
 
     const ui = viewer.addPluginSync(new TweakpaneUiPlugin())

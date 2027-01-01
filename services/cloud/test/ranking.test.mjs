@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {crowdOf, enjoyment, featuresOf, fitLooks, heldOutAccuracy, liking, picksOf, rankOf, setsOf, spread, usefulness} from '../src/ranking.ts'
+import {crowdOf, enjoyment, featuresOf, fitLooks, heldOutAccuracy, inOrderOfSight, liking, picksOf, rankOf, setsOf, spread, usefulness} from '../src/ranking.ts'
 
 // the same numbers on every run
 const random = seed => () => { seed = seed * 1664525 + 1013904223 >>> 0; return seed / 2 ** 32 }
@@ -157,4 +157,19 @@ test('picksOf: votes on the asset itself decide, and a start asset voted down is
     // a source with hundreds of good ones leaves room for the others
     assert.equal(picksOf(some('a', 300, {looks: 2, unsure: 0.5}), start, DAYS[0]).length, 5)
     assert.deepEqual(picksOf([], [], DAYS[0]), [])
+})
+
+test('inOrderOfSight: a run that writes a part of the ranks puts the top of the list right first', () => {
+    // a set of hundreds that all had a high rank, before `spread`, and a few others below it
+    const trees = Array.from({length: 500}, (_, i) => ({key: `trees/${i}`, source: 'trees', created: '2026-01-01', worth: 1.9 - i / 1000}))
+    const others = Array.from({length: 40}, (_, i) => ({key: `s${i}/a`, source: `s${i}`, created: '2026-01-01', worth: 1 - i / 100}))
+    const all = [...trees, ...others], next = spread(all), live = new Map(all.map(a => [a.key, a.worth]))
+    const top = () => [...live].sort((a, b) => b[1] - a[1]).slice(0, 40).map(([k]) => k)
+    // each run writes 100 of them
+    const run = () => inOrderOfSight(all.map(a => ({key: a.key, rank: next.get(a.key), old: live.get(a.key)})).filter(r => Math.abs(r.rank - r.old) >= 0.1)).slice(0, 100).forEach(r => live.set(r.key, r.rank))
+    assert.equal(top().filter(k => k.startsWith('trees/')).length, 40)
+    for (let i = 0; i < 5; i++) run()
+    const want = [...next].sort((a, b) => b[1] - a[1]).slice(0, 40).map(([k]) => k)
+    assert.ok(top().filter(k => k.startsWith('trees/')).length < 12, `trees left on top: ${top().filter(k => k.startsWith('trees/')).length}`)
+    assert.ok(top().filter(k => want.includes(k)).length >= 38)
 })

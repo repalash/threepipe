@@ -26,8 +26,9 @@ async function init() {
         renderScale: 'auto',
         // GBufferPlugin is required for per-material LUT selection (bit flags read by the shader).
         // Without it, LUTPlugin still works as a single global LUT (slot 0 only).
-        plugins: [LoadingScreenPlugin, GBufferPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Enamel pin', colors: ['#e0672f', '#1f9aa0', '#f3c15a']}), GBufferPlugin],
     })
+    viewer.scene.setBackgroundColor('#2d3436') // first, the loading screen has it too
 
     const generator = viewer.addPluginSync(GeometryGeneratorPlugin)
     viewer.addPluginSync(GeometryGeneratorExtrasPlugin)
@@ -36,7 +37,6 @@ async function init() {
     const lut = viewer.addPluginSync(new LUTPlugin(true))
 
     await viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr')
-    viewer.scene.setBackgroundColor('#2d3436')
 
     // Load three distinct LUTs in parallel — warm / cinematic / teal-punch.
     // Sourced from three.js's example LUTs dir.

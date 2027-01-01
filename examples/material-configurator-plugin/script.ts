@@ -18,7 +18,7 @@ async function init() {
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: false,
         renderScale: 'auto',
-        plugins: [LoadingScreenPlugin, PickingPlugin, FrameFadePlugin, SSAAPlugin, TemporalAAPlugin, WatchHandsPlugin, SSReflectionPlugin, ContactShadowGroundPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Enamel pin'}), PickingPlugin, FrameFadePlugin, SSAAPlugin, TemporalAAPlugin, WatchHandsPlugin, SSReflectionPlugin, ContactShadowGroundPlugin],
         dropzone: {
             addOptions: {
                 disposeSceneObjects: true,

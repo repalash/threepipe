@@ -23,7 +23,7 @@ async function init() {
         renderScale: 'auto',
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
-        plugins: [LoadingScreenPlugin, EntityComponentPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Enamel pin', colors: ['#0f6a80', '#37c5d1', '#d08a35']}), EntityComponentPlugin],
     })
     viewer.scene.disableAutoNearFar()
     viewer.scene.mainCamera.position.z = 10

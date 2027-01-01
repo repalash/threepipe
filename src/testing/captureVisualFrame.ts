@@ -63,6 +63,10 @@ export async function captureVisualFrame(viewer: ThreeViewer, {gbuffer = false} 
     if (!target || !plugin.pass?.enabled || target.samples || target.width !== width || target.height !== height) {
         throw new Error('Enable GBufferPlugin with a matching, single-sampled target')
     }
+    // A registered pass can remain enabled even when a manual pipeline omits it.
+    if (!renderManager.composer.passes.includes(plugin.pass) || plugin.pass.renderToScreen) {
+        throw new Error('The active pipeline must render into the G-buffer')
+    }
     const read = (index: number) => {
         const bytes = renderManager.renderTargetToBuffer(target, index)
         if (!(bytes instanceof Uint8Array)) throw new Error('Visual capture requires an RGBA8 G-buffer')

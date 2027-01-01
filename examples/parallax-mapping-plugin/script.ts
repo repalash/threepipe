@@ -17,7 +17,7 @@ async function init() {
         renderScale: 'auto',
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
-        plugins: [new SSAAPlugin(4), LoadingScreenPlugin],
+        plugins: [new SSAAPlugin(4), new LoadingScreenPlugin({preset: 'Car paint', colors: ['#ef1c24', '#ff5b60', '#b90f16']})],
         dropzone: {
             addOptions: {
                 disposeSceneObjects: true,
