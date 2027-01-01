@@ -305,7 +305,8 @@ export function quickEditor(api) {
         }
         sync()
     }
-    function open(goal) {
+    /** `first`: as the page opens. Later the person comes from the full studio */
+    function open(goal, first = true) {
         if (active()) return
         api.begin()
         $('gate').before(home)
@@ -314,12 +315,18 @@ export function quickEditor(api) {
         document.body.classList.add('quick')
         holder.hidden = false
         back.hidden = true
-        setScreen(true, goal?.id && api.cloud.untouched() ? {goal: goal.id} : api.asks())
+        if (first) setScreen(true, api.cloud.untouched() ? (goal?.id ? {goal: goal.id} : api.asks()) : {})
+        else leave(true)
         document.documentElement.classList.remove('openingQuick')
         if (goal?.id) api.applyGoal(goal)
         api.dimensions()
         subjectChanged()
         choose('styles')
+    }
+    /** To the other screen: it has settings a link can't say, so the project is kept from here on, changed or not */
+    function leave(quick) {
+        api.cloud.touch()
+        setScreen(quick)
     }
     function advanced() {
         api.setSpin(false)
@@ -330,10 +337,10 @@ export function quickEditor(api) {
         holder.hidden = true
         document.body.classList.remove('quick')
         back.hidden = false
-        setScreen(false, api.asks())
+        leave(false)
         api.advanced()
     }
-    back.onclick = () => open()
+    back.onclick = () => open(null, false)
     $('chooseGoal').onclick = async () => {
         const state = api.state()
         if (state.loading || state.recording) return

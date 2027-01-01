@@ -103,6 +103,18 @@ const scenarios = {
         await page.reload()
         await ready(page)
         equal([await screen(), await title(page)], ['quick', 'Relay runner'], 'a look nobody changed, after a reload')
+        // to the full studio, still untouched: what the look set (the format, the white) is there after a reload
+        const look = () => page.evaluate(() => [document.getElementById('aspect').value, document.getElementById('rigPick').value])
+        await click(page, '#fullEditor')
+        const before = await look()
+        equal(new URL(page.url()).search, '?quick=0', 'the address of the full studio')
+        await page.waitForTimeout(2500)
+        await page.reload()
+        await ready(page)
+        equal([await screen(), await title(page), ...await look()], ['full', 'Relay runner', ...before], 'the look in the full studio, after a reload')
+        await page.goto(BASE + '?quick=1&model=ring&surface=plain')
+        await ready(page)
+        equal(new URL(page.url()).search, '?quick=1&model=ring&surface=plain', 'a link stays while nothing changed')
         await page.click('#styleCards button:nth-child(3)')
         await page.waitForFunction(() => location.search === '?quick=1', null, {timeout: 20000})
         // straight into the full studio: Continue goes back there. Path tracing has a link of its own
