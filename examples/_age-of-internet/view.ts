@@ -593,11 +593,12 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
         return {root, light, ages, wires, pulses, offices: [], stands: [], workers: new Map(), boss: this._figure(bossOf(side))}
     }
     /** An office: a floor, and a table for everybody */
-    private _office(side: number, corner: Point & {level: number}): OfficeShown {
+    /** The first one is the headquarters */
+    private _office(side: number, corner: Point & {level: number}, sign: string): OfficeShown {
         const {office, tables, done, cables, ...lie} = officeAt(corner), root = new Object3D(), at = (o: Object3D, p: Point, y = 0) => o.position.set(p.x * mm, y, p.y * mm)
         const spots = (all: Point[], y: number, size = 1) => all.map(p => this._spot(root, p.x * mm, y, p.y * mm, size))
         this._root.add(root)
-        at(this._mesh(this._shape(`office ${side} ${Math.min(1, corner.level)}`, () => officeGeometry(side, Math.min(1, corner.level))), root), office)
+        at(this._mesh(this._shape(`office ${side} ${Math.min(1, corner.level)} ${sign}`, () => officeGeometry(side, Math.min(1, corner.level), sign)), root), office)
         const benches = tables.map((t): Bench => {
             const bench = new Object3D(), top = new Object3D(), lamp = new Object3D()
             at(bench, t)
@@ -788,7 +789,7 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
             c.offices.forEach((o, k) => {
                 if (offices[k]?.isSmall === !o.level) return
                 offices[k]?.root.removeFromParent()
-                offices[k] = this._office(i, o)
+                offices[k] = this._office(i, o, k ? 'OFFICE' : 'HQ')
             })
             // who takes a job gets a shirt in the colour of the company
             for (const w of c.workers) {

@@ -42,13 +42,12 @@ describe('Age of Internet: what somebody who plays along is told', () => {
     })
 
     it('each button says what it does and costs, and nothing is told about a button that the game does not have', () => {
-        const g = createGame(3), about = (id: string, looks = false) => aboutButton(g, {id}, looks)
-        for (const id of ['worker', 'stand', 'age', 'collector', 'builder', 'seller', 'you', '1']) expect(about(id)?.text, id).toBeTruthy()
+        const g = createGame(3), about = (id: string) => aboutButton(g, {id})
+        for (const id of ['worker', 'stand', 'age', 'collector', 'builder', 'seller', 'you', '1', 'hq', 'walk', 'bigger']) expect(about(id)?.text, id).toBeTruthy()
         expect(about('stand')!.text).toContain(`${GOODS.stand.price} cash and ${GOODS.stand.takes!.metal} metal`)
         expect([about('nearer'), about('')]).toEqual([undefined, undefined])
-        expect(about('stand', true)!.kind).toBe('bigger')
         // a new game ends the one that is played: that is asked each time
-        expect(aboutButton(g, {do: 'play'}, false)).toMatchObject({always: true})
+        expect(aboutButton(g, {do: 'play'})).toMatchObject({always: true})
         const heap = thingAt(g, 'heap 1')
         expect([aboutField(heap, true, false)?.kind, aboutField(heap, false, false)?.kind, aboutField(undefined, true, true)?.kind, aboutField(thingAt(g, 'you'), true, false)?.kind]).toEqual(['work', undefined, 'go', 'select'])
     })

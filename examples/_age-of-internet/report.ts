@@ -124,7 +124,7 @@ export function stateReport(g: Game) {
 /** What something is, in the words of the game. `kind`: once one knows it, it needs no words again. `always`: one is asked each time */
 export interface About {kind: string, title: string, text: string, always?: boolean}
 /** What a button of the page does, by what is written into it (`data-id`, `data-do`) */
-export function aboutButton(g: Game, {id = '', do: does = ''}: {id?: string, do?: string}, looksAtOne: boolean): About | undefined {
+export function aboutButton(g: Game, {id = '', do: does = ''}: {id?: string, do?: string}): About | undefined {
     if (does === 'play') return {kind: 'new game', title: 'A new game', text: 'It begins from the start. The game that you play now ends.', always: true}
     if (id === 'you' || /^\d+$/.test(id)) return SELECT
     if (id in ROLES) {
@@ -132,9 +132,10 @@ export function aboutButton(g: Game, {id = '', do: does = ''}: {id?: string, do?
         return {kind: 'role ' + id, title: name, text: `${says} Whoever is selected gets this role.`}
     }
     if (id === 'walk') return WALK
+    if (id === 'hq') return {kind: 'hq', title: 'Your headquarters', text: 'Your first office. Here you buy everything: people, stands and offices, what helps everybody, and the next age.'}
+    if (id === 'bigger') return {kind: 'bigger', title: 'Make it bigger', text: 'A bigger office has more tables and more room. A bigger stand has room for more computers, and one sees it from further away.'}
     const what = id as Good
     if (what !== 'worker' && !goodsOf(g).includes(what)) return undefined
-    if (looksAtOne) return {kind: 'bigger', title: 'Make it bigger', text: what === 'stand' ? 'A bigger stand has room for more computers, and one sees it from further away.' : 'A bigger office has more tables and more room.'}
     const lacks = Object.keys(lacksFor(g, what)).length ? ' Some material is missing: your people set it aside for this, and you get it as soon as all of it is there.' : ''
     const costs = `It costs ${costOf(g, what)} cash${Object.entries(takesOf(g, what)).map(([k, n]) => ` and ${n} ${k}`).join('')}.${lacks}`, age = nextAge(g)
     return what === 'worker' ? {kind: 'worker', title: 'Hire somebody', text: `${costs} Everybody needs a table in an office, and then a role.`} :
@@ -147,7 +148,7 @@ const SELECT: About = {kind: 'select', title: 'Select somebody', text: 'You tap 
 /** What a click on the field does: on a thing, or on the ground, with somebody selected or not */
 export function aboutField(thing: Thing | undefined, isSelected: boolean, isRight: boolean): About | undefined {
     if (thing?.kind === 'person') return SELECT
-    if (!isSelected) return thing && !thing.theirs && (thing.kind === 'stand' || thing.kind === 'office') ? {kind: 'look at', title: `Look at your ${thing.kind}`, text: 'With nobody selected you tap a stand or an office. Then you see how it is, and can make it bigger.'} : undefined
+    if (!isSelected) return thing && !thing.theirs && (thing.kind === 'stand' || thing.kind === 'office') ? {kind: 'look at', title: `Look at your ${thing.kind}`, text: 'With nobody selected you tap a stand or an office. Then you see how it is, and what you can do there.'} : undefined
     if (thing && (thing.kind === 'heap' || thing.kind === 'stand' || thing.kind === 'office')) return {kind: 'work', title: 'Say where they work', text: `The role says what they do, and the place says where. You tap ${thing.kind === 'heap' ? 'a scrap heap, and they collect there' : thing.kind === 'stand' ? 'a stand, and they sell there' : 'an office, and they build there'}.`}
     return isRight ? WALK : undefined
 }

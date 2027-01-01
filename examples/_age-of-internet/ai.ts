@@ -382,7 +382,7 @@ export class Ai {
 
     /** What this button does, as the game tells it */
     private _aboutControl(el: Element): About | undefined {
-        return aboutButton(this._table.game(), el.closest<HTMLElement>('[data-id], [data-do]')?.dataset ?? {}, !!this._table.screen().looksAt)
+        return aboutButton(this._table.game(), el.closest<HTMLElement>('[data-id], [data-do]')?.dataset ?? {})
     }
     /**
      * The first time that something is done: the game stands still, the cursor is at it, and one reads what it is and why. It goes on with a button.

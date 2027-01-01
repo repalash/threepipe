@@ -216,7 +216,7 @@ export const STAGES: Table<StageId, {name: string, says: string, age: number, /*
 export const SIZES = {
     stand: [{name: 'Stand', price: 0, takes: {} as Stuff, shelves: 4, seen: 1}, {name: 'Big stand', price: 80, takes: {metal: 3} as Stuff, shelves: 8, seen: 1.5}, {name: 'Shop', price: 160, takes: {metal: 6} as Stuff, shelves: 12, seen: 2}],
     // whoever begins alone has a small one. All that you buy is an office
-    office: [{name: 'Small office', price: 0, takes: {} as Stuff, tables: 4, room: 0.5}, {name: 'Office', price: 100, takes: {metal: 3} as Stuff, tables: 8, room: 1}, {name: 'Big office', price: 200, takes: {metal: 9} as Stuff, tables: 12, room: 1.5}, {name: 'Headquarters', price: 300, takes: {metal: 12} as Stuff, tables: 16, room: 2}],
+    office: [{name: 'Small office', price: 0, takes: {} as Stuff, tables: 4, room: 0.5}, {name: 'Office', price: 100, takes: {metal: 3} as Stuff, tables: 8, room: 1}, {name: 'Big office', price: 200, takes: {metal: 9} as Stuff, tables: 12, room: 1.5}, {name: 'Huge office', price: 300, takes: {metal: 12} as Stuff, tables: 16, room: 2}],
 }
 /** What a company can buy, beside improvements and the next age. The cash goes to the people around */
 export type GoodId = 'worker' | 'stand' | 'office'

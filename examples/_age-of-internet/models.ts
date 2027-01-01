@@ -163,7 +163,7 @@ export function wireGeometry(wire: Wire, side = 0): BufferGeometry {
 /** How high its floor is */
 export const FLOOR = 0.06
 /** The floor, two low walls, and what things lie on: from its corner at the back, on the left */
-export function officeGeometry(side = 0, level = 1): BufferGeometry {
+export function officeGeometry(side = 0, level = 1, sign = 'OFFICE'): BufferGeometry {
     const {office, done} = officeAt({x: OFFICE.x, y: OFFICE.y, level}), w = office.w / 1000, d = office.h / 1000, at = (p: Point) => [(p.x - OFFICE.x) / 1000, (p.y - OFFICE.y) / 1000], wall = '#f3ead6', [cap, dark] = COLORS[side]
     const tiles: Part[] = []
     for (let x = 0; x < w; x++) for (let z = 0; z < Math.ceil(d); z++) {
@@ -179,7 +179,7 @@ export function officeGeometry(side = 0, level = 1): BufferGeometry {
         box(w, 1.15, 0.2, wall, w / 2, 0, 0.1), box(0.2, 1.15, 7.5, wall, 0.1, 0, 3.75), box(w + 0.1, 0.1, 0.32, cap, w / 2, 1.15, 0.1), box(0.32, 0.1, 7.6, cap, 0.1, 1.15, 3.75),
         ...STUFF.flatMap(k => BASES[0][k].slice(0, ROW[k]).flatMap(p => pallet(p, '#a9713c'))), ...done.slice(0, ROW.done).flatMap(p => pallet(p, dark)),
         // its sign on the wall at the back
-        ...[-1, 1].map(i => box(0.14, 2.3, 0.14, '#8a5a33', w / 2 + i * 1.9, 0, 0.1)), box(4.5, 1, 0.12, '#fffdf5', w / 2, 2.0, 0.1), ...words('OFFICE', 0.135, cap, 2.17, 0.18).map(p => ({...p, geometry: p.geometry.translate(w / 2, 0, 0)})),
+        ...[-1, 1].map(i => box(0.14, 2.3, 0.14, '#8a5a33', w / 2 + i * 1.9, 0, 0.1)), box(4.5, 1, 0.12, '#fffdf5', w / 2, 2.0, 0.1), ...words(sign, sign.length < 3 ? 0.17 : 0.135, cap, 2.17, 0.18).map(p => ({...p, geometry: p.geometry.translate(w / 2, 0, 0)})),
     ])
 }
 /** One of the tables in the office */
@@ -466,7 +466,7 @@ export function workGeometry(trade: TradeId): BufferGeometry {
     return typewriterGeometry()
 }
 /** Words of little blocks: five rows of three */
-const LETTERS: Record<string, string> = {G: '011100101101011', H: '101101111101101', K: '101101110101101', M: '101111111101101', P: '110101110100100', U: '101101101101111', V: '101101101101010', X: '101101010101101', Y: '101101010010010', I: '111010010010111', J: '001001001101010', B: '110101110101110', C: '011100100100011', D: '110101101101110', F: '111100110100100', O: '010101101101010', R: '110101110101101', S: '011100010001110', A: '010101111101101', L: '100100100100111', T: '111010010010010', W: '101101111111101', N: '101111111111101', E: '111100110100111'}
+const LETTERS: Record<string, string> = {Q: '111101101111001', G: '011100101101011', H: '101101111101101', K: '101101110101101', M: '101111111101101', P: '110101110100100', U: '101101101101111', V: '101101101101010', X: '101101010101101', Y: '101101010010010', I: '111010010010111', J: '001001001101010', B: '110101110101110', C: '011100100100011', D: '110101101101110', F: '111100110100100', O: '010101101101010', R: '110101110101101', S: '011100010001110', A: '010101111101101', L: '100100100100111', T: '111010010010010', W: '101101111111101', N: '101111111111101', E: '111100110100111'}
 const words = (text: string, k: number, color: string, y: number, z: number): Part[] => [...text].flatMap((l, i) => [...LETTERS[l] ?? ''].flatMap((on, n) =>
     on === '1' ? [box(k * 0.98, k * 0.98, 0.06, color, (i * 4 + n % 3 - (text.length * 4 - 1) / 2 + 0.5) * k, y + (4 - Math.floor(n / 3)) * k, z)] : []))
 const PLANK = '#d3a062', POST = '#8a5a33'

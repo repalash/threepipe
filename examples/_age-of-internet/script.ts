@@ -2,7 +2,7 @@ import {_testFinish, _testStart} from 'threepipe'
 import {Sound} from './sound.js'
 import {
     AGES, amount, BASES, BETTER, BRIDGES, canPlace, CITY, clock, costOf, count, craftOf, createGame, DAY, Doer, EACH, FIELD, FIRMS, FLOWS, Game, GameEvent, GARDENS, Good, GOODS, goodsOf, HEAPS, HOMES, hourOf, inStock, isFound, isSeen, isA, isConnected, isOut, isResting, SIGHTS_THERE, LevelId, lifeOf, lineOf, MEADOWS,
-    NETS, nextAge, Npc, NPCS, officesOf, online, onStands, Order, owns, packs, PATHS, Person, phaseAt, PHASES, planned, Point, priceOf, progress, Rect, ResourceId, RESOURCES, RIVERS, RoleId, ROLES, ROUTE_OF, ROUTES, seats, SEEN, sides, SIZES, StageId, STAGES, biggerThan, LIST, rankOf, sizeOf, sizeOfFirm, yearOf, InOffice, PLACES, placesOf, tablesOf, STUFF, StuffId, Stuff, stockOf, takesOf, lacksFor, renewed, SIGHTS, SQUARE, START, step, team, things, thoseWho, TICKS, tieOf, TradeId, VIEW, waitsFor, waresOf, WIRES, wishOf, Worker, whyNot, YEARS,
+    NETS, nextAge, Npc, NPCS, officesOf, online, onStands, Order, owns, packs, PATHS, Person, phaseAt, PHASES, planned, Point, priceOf, progress, Rect, ResourceId, RESOURCES, RIVERS, RoleId, ROLES, ROUTE_OF, ROUTES, SEEN, sides, SIZES, StageId, STAGES, biggerThan, LIST, rankOf, sizeOf, sizeOfFirm, yearOf, InOffice, PLACES, placesOf, tablesOf, STUFF, StuffId, Stuff, stockOf, takesOf, lacksFor, renewed, SIGHTS, SQUARE, START, step, team, things, thoseWho, TICKS, tieOf, TradeId, VIEW, waitsFor, waresOf, WIRES, wishOf, Worker, whyNot, YEARS,
 } from './sim.js'
 import {GameView, Mine, YAW} from './view.js'
 import {icon} from './icons.js'
@@ -219,6 +219,9 @@ async function init() {
         sending = false
         noteUntil = 0
     }
+    /** Your first office is the headquarters: there you buy, for everybody. With nobody and nothing else selected you are there, so that the shop is never gone for long */
+    const isHQ = () => isNobody() && (!looks || looks.what === 'office' && !looks.at)
+    const HQ = {what: 'office' as const, at: 0}
     const toggle = (k: Mine) => select(view.selected.has(k) ? chosen().filter(o => o !== k) : [...chosen(), k])
     /** Everybody who is selected is this from now on, and works at this place first */
     const give = (role: RoleId, at?: number) => {
@@ -431,8 +434,11 @@ async function init() {
         else if (k === 'p') pause(!paused)
         else if (k === '+' || k === '=') zoomBy(0.85)
         else if (k === '-') zoomBy(1 / 0.85)
-        else if (k === 'h') home()
-        else if (k === 'c') colours()
+        else if (k === 'h') {
+            // the same key as for the town center
+            select([])
+            home()
+        } else if (k === 'c') colours()
         else if (k === '.') nextIdle()
     })
     addEventListener('keyup', e => {
@@ -459,14 +465,17 @@ async function init() {
     const writeButtons = (el: Element, html: string) => {
         if (el.getAttribute('data-says') === html) return
         el.setAttribute('data-says', html)
-        const next = Object.assign(document.createElement('template'), {innerHTML: html}).content.children, idsOf = (all: HTMLCollection) => [...all].map(o => (o as HTMLElement).dataset.id).join()
-        if (idsOf(next) !== idsOf(el.children)) return void el.replaceChildren(...next)
-        ;[...next].forEach((o, i) => {
-            const b = el.children[i]
+        const next = Object.assign(document.createElement('template'), {innerHTML: html}).content, all = (o: ParentNode) => [...o.querySelectorAll<HTMLElement>('button')], planOf = (o: ParentNode) => [...o.querySelectorAll<HTMLElement>('h4, button')].map(k => k.dataset.id ?? k.textContent).join()
+        const now = all(el)
+        if (planOf(next) !== planOf(el)) return void el.replaceChildren(next)
+        all(next).forEach((o, k) => {
+            const b = now[k]
             for (const {name, value} of o.attributes) if (b.getAttribute(name) !== value) b.setAttribute(name, value)
             if (b.innerHTML !== o.innerHTML) b.innerHTML = o.innerHTML
         })
     }
+    /** Buttons that belong together, under a name that says what they are for */
+    const group = (name: string, buttons: string[]) => buttons.length ? `<div class="group"><h4>${name}</h4><div>${buttons.join('')}</div></div>` : ''
     const button = (id: string, look: string, html: string) => `<button type="button" data-id="${id}" class="${look}">${html}</button>`
     const idOf = (e: Event) => (e.target as HTMLElement).closest('button')?.dataset.id
 
@@ -507,7 +516,13 @@ async function init() {
         const id = idOf(e), k: Mine = id === 'you' ? 'you' : Number(id)
         if (!id) return
         sound.play('select')
-        if (id === 'worker') return buy('worker')
+        if (id === 'hq') {
+            // there already: look at it
+            if (looks && isHQ()) home()
+            select([])
+            looks = HQ
+            return
+        }
         if (id === 'all') return select(game.workers.map(w => w.id))
         if (id.startsWith('role ')) {
             const all = game.workers.filter(w => (w.role ?? 'none') === id.slice(5)).map(w => w.id)
@@ -542,14 +557,14 @@ async function init() {
         const all = game.workers, on = (k: Mine) => view.selected.has(k) ? 'on' : ''
         const one = (k: Mine, u: Doer) => button(String(k), `${on(k)} ${u !== game.you && !u.role || isIdle(u) ? 'free' : ''} ${u.away ? 'gone' : ''}`, `${icon('worker')}<span>${nameOf(k)}</span>${u.role ? icon(u.role) : k === 'you' ? '' : '<em>?</em>'}${isIdle(u) ? '<em>!</em>' : ''}`)
         // many of them are one line for each role
-        const group = (role: RoleId | 'none') => {
+        const those_ = (role: RoleId | 'none') => {
             const those = all.filter(w => (w.role ?? 'none') === role), idle = those.filter(isIdle).length
             return those.length ? button('role ' + role, `${those.every(w => view.selected.has(w.id)) ? 'on' : ''} ${idle || role === 'none' ? 'free' : ''}`, `${role === 'none' ? icon('worker') : icon(role)}<span>${role === 'none' ? 'No role' : ROLES[role].name + (those.length > 1 ? 's' : '')}</span><b>${those.length}</b>${idle ? `<em>${idle}!</em>` : ''}`) : ''
         }
-        const list = all.length > EACH_NAME ? [...Object.keys(ROLES) as RoleId[], 'none' as const].map(group) : all.map(w => one(w.id, w))
-        writeButtons(crew, one('you', game.you) + list.join('') + (all.length > 1 ? button('all', '', `<span>All ${all.length} workers</span>`) : '') + (all.length < seats(game) - 1 ? button('worker', whyNot(game, 'worker') ? 'later' : '', `<span>+ Worker</span>${icon('cash')}<b>${costOf(game, 'worker')}</b>`) : ''))
+        const list = all.length > EACH_NAME ? [...Object.keys(ROLES) as RoleId[], 'none' as const].map(those_) : all.map(w => one(w.id, w))
+        writeButtons(crew, button('hq', isHQ() ? 'on' : '', `${icon('office')}<span>Headquarters</span>`) + one('you', game.you) + list.join('') + (all.length > 1 ? button('all', '', `<span>All ${all.length} workers</span>`) : ''))
     }
-    // ── at the bottom left: with somebody selected what they can be, else what you can buy ───────────────────────────
+    // ── at the bottom left: what belongs to that which is selected. People have a role, and in the headquarters you buy ───────────────────────────
     const panel = $('skills')
     const signOf = (what: Good) => what === 'worker' ? 'hire' : what
     const wordsOf = (what: Good): {name: string, says: string} => what === 'age' ? {name: nextAge(game)?.name ?? '', says: nextAge(game)?.news ?? ''} : what in GOODS ? GOODS[what as keyof typeof GOODS] : {name: RESOURCES[what as ResourceId].name, says: RESOURCES[what as ResourceId].says ?? ''}
@@ -592,24 +607,26 @@ async function init() {
         sending = false
         if (id === 'walk') sending = !was
         else if (id === 'bigger') {
-            const why = whyNot(game, looks!.what, looks!.at)
-            if (drops(looks!.what, looks!.at)) return
+            const it = looks ?? HQ, why = whyNot(game, it.what, it.at)
+            if (drops(it.what, it.at)) return
             if (why) say(why)
-            else queue.push({type: 'buy', ...looks!})
+            else queue.push({type: 'buy', ...it})
         } else if (id in ROLES) give(id as RoleId)
         else buy(id as Good)
     }
+    const nameOfBigger = ({what, at}: NonNullable<typeof looks>) => what === 'stand' ? 'Bigger stand' : at ? 'Bigger office' : 'Bigger HQ'
     const showPanel = () => {
         const roles = (Object.keys(ROLES) as RoleId[]).filter(k => (ROLES[k].age ?? 0) <= game.age), all = chosen()
-        panel.setAttribute('aria-label', all.length ? 'What they shall be' : 'What you can buy')
         if (looks && !game[`${looks.what}s`][looks.at]) looks = undefined
-        if (looks) {
-            const next = biggerThan(game, looks.what, looks.at)
-            panel.setAttribute('aria-label', 'What you can do with it')
-            return writeButtons(panel, next ? button('bigger', lookOfGood(looks.what, looks.at), `${icon(looks.what)}<span>${next.name}</span>${costs(looks.what, looks.at)}`) : '')
+        const it = looks ?? HQ, next = biggerThan(game, it.what, it.at), bigger = next ? [button('bigger', lookOfGood(it.what, it.at), `${icon(it.what)}<span>${nameOfBigger(it)}</span>${costs(it.what, it.at)}`)] : []
+        const good = (k: Good) => button(k, `${lookOfGood(k)} ${k === 'age' ? 'next' : ''}`, `${icon(signOf(k))}<span>${wordsOf(k).name}</span>${costs(k)}`), goods = goodsOf(game), has = (...those: Good[]) => those.filter(k => goods.includes(k)).map(good)
+        panel.setAttribute('aria-label', all.length ? 'What they shall be' : isHQ() ? 'Headquarters: what you can buy' : 'What you can do with it')
+        if (all.length) {
+            return writeButtons(panel, group(all.length > 1 ? 'Their role' : all[0] === 'you' ? 'Your role' : `Role of ${nameOf(all[0])}`, roles.map(k => button(k, `role ${all.every(o => doer(o)?.role === k) ? 'on' : ''} ${asksFor?.role === k && performance.now() < asksFor.until ? 'asks' : ''}`, `${icon(k)}<span>${ROLES[k].name}</span>`))) +
+                group('Go', [button('walk', `role walk ${sending ? 'on' : ''}`, `${icon('shoes')}<span>Walk</span>`)]))
         }
-        writeButtons(panel, all.length ? roles.map(k => button(k, `role ${all.every(o => doer(o)?.role === k) ? 'on' : ''} ${asksFor?.role === k && performance.now() < asksFor.until ? 'asks' : ''}`, `${icon(k)}<span>${ROLES[k].name}</span>`)).join('') + button('walk', `role walk ${sending ? 'on' : ''}`, `${icon('shoes')}<span>Walk</span>`) :
-            goodsOf(game).filter(k => k !== 'worker').map(k => button(k, `${lookOfGood(k)} ${k === 'age' ? 'next' : ''}`, `${icon(signOf(k))}<span>${wordsOf(k).name}</span>${costs(k)}`)).join(''))
+        if (!isHQ()) return writeButtons(panel, group('Make it bigger', bigger))
+        writeButtons(panel, group('People', [good('worker')]) + group('Build', [...has('stand', 'office'), ...bigger]) + group('Better for everybody', BETTER.filter(k => goods.includes(k)).map(good)) + group('Next age', has('age')))
     }
     // ── in the middle: who that is and what they do, or how it goes ──────────────────────────────────────────────────
     /** The step that you do not want to see */
@@ -638,15 +655,17 @@ async function init() {
     }
     const showWho = () => {
         const all = chosen(), one = all.length === 1 ? doer(all[0]) : undefined
-        $('head').hidden = isNobody() && !looks
-        if (looks) {
-            const {what, at} = looks, i = (picture: string, n: number, of: number) => `<i>${icon(picture as RoleId)}${n} of ${of}</i>`
+        // by itself the headquarters is there without many words: on a phone with none
+        $('head').classList.toggle('plain', isNobody() && !looks)
+        $('none').hidden = isHQ()
+        if (isNobody()) {
+            const {what, at} = looks ?? HQ, i = (picture: string, n: number, of: number) => `<i>${icon(picture as RoleId)}${n} of ${of}</i>`
             if (what === 'stand') {
                 const s = game.stands[at], who = team(game).find(u => u.at === at)
                 write($('who'), `<b>${SIZES.stand[s.level].name}</b>${i(game.age ? 'desktop' : 'computer', count(s.shelf), s.shelf.length)}<i>${icon('seller')}${who ? nameOf(who === game.you ? 'you' : (who as Worker).id) : 'nobody'}</i>`)
             } else {
                 const has = (k: InOffice) => placesOf(game, k, at).filter(o => game.places[k][o]).length, tables = tablesOf(game, at)
-                write($('who'), `<b>${SIZES.office[game.offices[at].level].name}</b>${STUFF.map(k => i(k, has(k), placesOf(game, k, at).length)).join('')}${i(game.age ? 'desktop' : 'computer', has('done'), placesOf(game, 'done', at).length)}${i('worker', team(game).filter(u => tables.includes(u.table)).length, tables.length)}`)
+                write($('who'), `<b>${at ? SIZES.office[game.offices[at].level].name : 'Headquarters'}</b>${STUFF.map(k => i(k, has(k), placesOf(game, k, at).length)).join('')}${i(game.age ? 'desktop' : 'computer', has('done'), placesOf(game, 'done', at).length)}${i('worker', team(game).filter(u => tables.includes(u.table)).length, tables.length)}`)
             }
             bar.hidden = true
             return
@@ -663,7 +682,7 @@ async function init() {
         if (what === 'stand') return (!team(game).some(u => u.at === at) ? 'Nobody sells here. Select somebody, and tap Seller. ' : '') + (next ? `Made bigger it has room for ${(next as typeof SIZES.stand[number]).shelves} computers, and people see its sign from further away.` : 'It does not get any bigger.')
         if (!next) return 'It does not get any bigger. For more people buy another office.'
         const {tables, room} = next as typeof SIZES.office[number]
-        return `Made bigger it has tables for ${tables} people, and room for ${PLACES.metal.room * room} of each: metal, wires and chips.`
+        return `${at ? '' : 'Here you buy everything, for all of your people. '}Made bigger it has tables for ${tables} people, and room for ${PLACES.metal.room * room} of each: metal, wires and chips.`
     }
     const showLine = (news: boolean) => {
         const all = chosen(), one = all.length === 1 ? doer(all[0]) : undefined
@@ -752,24 +771,24 @@ async function init() {
             return [
                 ...c.offices.map((_, k) => {
                     const {office} = officesOf(c)[k], n = (place_: InOffice) => placesOf(c, place_, k).filter(p => c.places[place_][p]).length
-                    return {side: c.side, x: office.x + office.w / 2, y: office.y, high: 3.6, seen: mine || isFound(game, office), html: far ? icon('office') : mine ? `${STUFF.map(what => icon(what) + n(what)).join('')}${thing}${n('done')}` : icon('office') + name}
+                    return {side: c.side, on: mine && looks?.what === 'office' && looks.at === k, x: office.x + office.w / 2, y: office.y, high: 3.6, seen: mine || isFound(game, office), html: far ? icon('office') : mine ? `${STUFF.map(what => icon(what) + n(what)).join('')}${thing}${n('done')}` : icon('office') + name}
                 }),
                 ...c.stands.map((o, k) => {
                     const alone = mine && !team(game).some(u => u.at === k)
-                    return {side: c.side, x: o.x, y: o.y, high: 3.8 + o.level * 0.8, seen: mine || isSeen(game, o), html: alone ? `${icon('stand')}${far ? '!' : 'Needs a seller'}` : far ? icon('stand') : mine ? `${thing}${count(o.shelf)} of ${o.shelf.length}` : icon('stand') + name}
+                    return {side: c.side, on: mine && looks?.what === 'stand' && looks.at === k, x: o.x, y: o.y, high: 3.8 + o.level * 0.8, seen: mine || isSeen(game, o), html: alone ? `${icon('stand')}${far ? '!' : 'Needs a seller'}` : far ? icon('stand') : mine ? `${thing}${count(o.shelf)} of ${o.shelf.length}` : icon('stand') + name}
                 }),
             ].filter(o => o.seen)
         })
         // what will stand there as soon as all of it is there
         const wants = game.saving, takes = wants && Object.entries(takesOf(game, wants.what as Good, wants.at))[0] as [StuffId, number] | undefined
-        if (takes && wants?.x !== undefined && wants.at === undefined && (wants.what === 'stand' || wants.what === 'office')) pins.push({side: 0, x: wants.x, y: wants.y!, high: 0.6, seen: true, html: `${icon(wants.what)}${icon(takes[0])}${Math.min(takes[1], stockOf(game, takes[0]))} of ${takes[1]}`})
+        if (takes && wants?.x !== undefined && wants.at === undefined && (wants.what === 'stand' || wants.what === 'office')) pins.push({side: 0, on: false, x: wants.x, y: wants.y!, high: 0.6, seen: true, html: `${icon(wants.what)}${icon(takes[0])}${Math.min(takes[1], stockOf(game, takes[0]))} of ${takes[1]}`})
         while (pinTags.length < pins.length) pinTags.push(newTag())
         pinTags.forEach((el, k) => {
             const o = pins[k]
             el.hidden = !o
             if (!o) return
             write(el, o.html)
-            el.className = `tag pin ${far ? 'far' : ''} ${o.side ? 'theirs' : ''}`
+            el.className = `tag pin ${far ? 'far' : ''} ${o.side ? 'theirs' : ''} ${o.on ? 'chosen' : ''}`
             const p = view.page(o.x, o.y, o.high)
             el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`
         })
@@ -915,8 +934,8 @@ async function init() {
             // what shall they be? That is the next question
             const w = game.workers[game.workers.length - 1]
             sound.play('won')
-            select([w.id])
-            say(`${w.name} works for you now. What shall they be? Tap a picture.`)
+            // what you look at stays: so one can hire several
+            say(`${w.name} works for you now. Tap ${w.name} to give them a role.`)
         } else if (e === 'sold') {
             sound.play('sale')
             ai?.sold(game.sold!.cash)
@@ -928,17 +947,17 @@ async function init() {
     // ── one thing after the other ────────────────────────────────────────────────────────────────────────────────────
     /** What comes next at the beginning: until it is so. Who has done all of it knows how it goes */
     const homesFound = () => new Set(HOMES.filter((h, i) => NPCS[i].building !== 'quarters' && isFound(game, h.house)).map(h => h.house)).size
-    const saves = () => `you have ${Math.min(cashOf(game.you), costOf(game, 'age'))} of ${costOf(game, 'age')} cash`, NOBODY = () => 'empty ground'
+    const saves = () => `you have ${Math.min(cashOf(game.you), costOf(game, 'age'))} of ${costOf(game, 'age')} cash`, inHQ = (what: string) => isHQ() ? `tap ${what} at the bottom` : `tap Headquarters, then ${what}`
     const GOALS: [() => string, () => boolean][] = [
         [() => `Look around: ${isTouch() ? 'drag with a finger' : 'move two fingers on the trackpad, or drag with the right mouse button'}`, () => moved],
-        [() => isNobody() ? 'Buy a stand: tap Stand at the bottom left' : `Buy a stand. Tap ${NOBODY()}, and you see what you can buy`, () => game.stands.length > 0],
+        [() => `Buy a stand: ${inHQ('Stand')}`, () => game.stands.length > 0],
         [() => 'Your seller puts up the stand, and brings computers. Then wait for the first buyer', () => !!game.sold],
-        [() => 'Buy a worker: tap + Worker on the left', () => game.workers.length > STAGES[game.stage].workers.length || game.age > 0],
+        [() => `Buy a worker: ${inHQ('Worker')}`, () => game.workers.length > STAGES[game.stage].workers.length || game.age > 0],
         [() => 'Give them a role: tap them, then a picture', () => game.workers.every(w => w.role) || game.age > 0],
-        [() => `Buy something better${isNobody() ? '' : `: tap ${NOBODY()} to see what there is`}`, () => BETTER.some(k => owns(game.you, k)) || game.age > 0],
+        [() => `Buy something that helps everybody: ${inHQ('one of them')}`, () => BETTER.some(k => owns(game.you, k)) || game.age > 0],
         [() => `Find more people: tap yourself, then ${isTouch() ? 'Walk, and then a place' : RIGHT()} far away on a path`, () => homesFound() > 2 || game.age > 0],
         [() => 'Buy a second stand where other people live, and make somebody a seller', () => game.stands.length > 1 || game.age > 1],
-        [() => `Make a stand or your office bigger: tap ${isNobody() ? 'it' : NOBODY() + ', then the stand'}`, () => game.stands.some(o => o.level) || game.offices.some(o => o.level > STAGES[game.stage].office) || game.age > 0],
+        [() => `Make something bigger: tap a stand, or ${inHQ('Bigger HQ')}`, () => game.stands.some(o => o.level) || game.offices.some(o => o.level > STAGES[game.stage].office) || game.age > 0],
         [() => `Get to the ${AGES[1]?.name}: ${saves()}`, () => game.age > 0],
         [() => `Get on the list of the ${LIST.long} biggest companies: you have earned ${game.earned} of ${LIST.from} cash`, () => sizeOf(game) >= LIST.from],
         [() => 'Cross a bridge to the city: companies there buy several computers each, and there are heaps with chips', () => FIRMS.some((_, i) => isFound(game, HOMES[NPCS.findIndex(n => n.firm === i)].house)) || game.age > 1],
@@ -1239,8 +1258,8 @@ async function init() {
         ['Zoom', 'Pinch on a trackpad, turn the mouse wheel, or + and −', 'Pinch'],
         ['Play with an AI', 'The arrow on the right: it gives you a link for your AI chat', 'The arrow on the right: it gives you a link for your AI chat'],
         ['See whose is what', 'Press C, or the three colours on the right', 'The three colours on the right'],
-        ['Back to your land', 'Press H, or the house on the right', 'The house on the right'],
-        ['Buy something', 'Select nobody: then it is at the bottom left', 'Select nobody: then it is at the bottom'],
+        ['Back to your land', 'Press H, or the house on the right. That selects the headquarters too', 'The house on the right'],
+        ['Buy something', 'Headquarters, above your people. Or click the office with the sign HQ, or press H', 'Headquarters, beside your people. Or tap the office with the sign HQ'],
         ['Pause', 'Press P, or the button at the top right. You can still give orders', 'The button at the top right. You can still give orders'],
         ['Who has no role', 'A red ? shows it. Press . for the next one', 'A red ? shows it'],
         ['Who has nothing to do', 'A red ! shows it. Select them to read why', 'A red ! shows it. Select them to read why'],
@@ -1257,6 +1276,7 @@ async function init() {
     $('nearer').onclick = () => zoomBy(0.8)
     $('further').onclick = () => zoomBy(1.25)
     $('house').onclick = () => {
+        select([])
         sound.play('select')
         home()
     }
