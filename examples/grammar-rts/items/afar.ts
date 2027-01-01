@@ -176,20 +176,31 @@ function laid(g: BufferGeometry, name: string, size: number, to: Float32Array, a
 /** how large a cell is, the corners in which are one (metres): of a home that is some way off, and of one far off */
 export const COARSE = {far: 0.22, off: 0.6}
 const sparse = new WeakMap<BufferGeometry, BufferGeometry>()
-/** Loose small things, blossoms on a bush, from far off: one of four, twice as large */
-export function sparser(g: BufferGeometry): BufferGeometry {
+/** what a small thing in a garden does (things/life.ts), by the numbers at its corners */
+const does = (us: number[], vs: number[]) => us.some(u => u < 0) ? 'hangs' : us.some(u => u > 0) ? 'grows' : vs.some(v => v > 0) ? 'flower' : 'fruit'
+/** Loose small things, blossoms on a bush, from far off: one of four, twice as large. (`living`: they move by two numbers at their corners. Then
+ * it is one of four of each sort, or a bed would lose all its flowers; every cloth stays as it is; and the numbers go with the size) */
+export function sparser(g: BufferGeometry, living = false): BufferGeometry {
     const was = sparse.get(g)
     if (was) return was
-    const ix = g.index, at = (k: number) => ix ? ix.getX(k) : k, all = [...drain(apart(g)).values()].filter((_, k) => k % 4 === 0), many = all.reduce((s, l) => s + l.length, 0) * 3, r = new BufferGeometry()
+    const ix = g.index, {uv} = g.attributes, seen: Record<string, number> = {}, r = new BufferGeometry()
+    const all = [...drain(apart(g)).values()].map(l => {
+        const corners = l.flatMap(t => [0, 1, 2].map(q => ix ? ix.getX(t * 3 + q) : t * 3 + q)), sort = living ? does(corners.map(k => uv.getX(k)), corners.map(k => uv.getY(k))) : 'loose'
+        return {corners, sort, by: sort === 'hangs' ? 1 : 2}
+    }).filter(({sort}) => { seen[sort] = (seen[sort] ?? -1) + 1; return sort === 'hangs' || seen[sort] % 4 === 0 })
+    const many = all.reduce((sum, {corners}) => sum + corners.length, 0)
     for (const [name, from] of Object.entries(g.attributes)) {
-        const to = new Float32Array(many * from.itemSize)
+        const size = from.itemSize, to = new Float32Array(many * size), moves_ = living && name === 'uv'
         let o = 0
-        for (const l of all) {
-            const mid = new Array<number>(from.itemSize).fill(0)
-            if (name === 'position') for (const t of l) for (let q = 0; q < 3; q++) for (let d = 0; d < 3; d++) mid[d] += from.getComponent(at(t * 3 + q), d) / (l.length * 3)
-            for (const t of l) for (let q = 0; q < 3; q++) for (let d = 0; d < from.itemSize; d++) { const v = from.getComponent(at(t * 3 + q), d); to[o++] = name === 'position' ? mid[d] + (v - mid[d]) * 2 : v }
+        for (const {corners, sort, by} of all) {
+            const mid = Array.from({length: size}, (_, d) => corners.reduce((sum, k) => sum + from.getComponent(k, d), 0) / corners.length)
+            for (const k of corners) for (let d = 0; d < size; d++) {
+                const v = from.getComponent(k, d), wider = mid[d] + (v - mid[d]) * by
+                // (a plant's corner is as much farther from its foot, so it sinks to the same depth; a ball closes from twice as far out)
+                to[o++] = moves_ ? sort === 'grows' ? d ? 0 : Math.max(0.002, wider) : v * by : name === 'position' ? wider : v
+            }
         }
-        r.setAttribute(name, new BufferAttribute(to, from.itemSize))
+        r.setAttribute(name, new BufferAttribute(to, size))
     }
     sparse.set(g, keep(r))
     return r

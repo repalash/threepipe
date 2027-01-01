@@ -120,6 +120,22 @@ function table(r, most) {
     line('ALL', r.sum)
     console.log(`in the scene: ${r.objects} objects, ${r.meshes} meshes`)
 }
+/** of what is drawn at once (field/many.ts): the triangles of each layer, what a thing has for itself and what stands in many places, from near to far */
+async function store(page) {
+    const r = await page.evaluate(async() => {
+        const {viewer, field: {many}} = window.__items, of = new Map(), sum = {}
+        if (!many?.stir && !many?.layers) return null
+        for (const l of many.layers) for (const b of l.bunches.values()) for (const q of b.kinds) of.set(q, l.name + (q.make ? ', its own' : ''))
+        many.counts = new Map()
+        many.stir()
+        viewer.setDirty()
+        await new Promise(done => { const f = () => { viewer.removeEventListener('postFrame', f); done() }; viewer.addEventListener('postFrame', f) })
+        for (const [q, c] of many.counts) { const s = sum[of.get(q) ?? '?'] ??= [0, 0, 0, 0, 0]; c.forEach((v, j) => { s[j] += v }) }
+        many.counts = null
+        return sum
+    })
+    if (r) for (const [n, c] of Object.entries(r).sort((a, b) => b[1].reduce((x, y) => x + y) - a[1].reduce((x, y) => x + y))) console.log('   store: ' + n.padEnd(40), c.map(v => pad(k(v), 8)).join(''))
+}
 /** how long each frame took while the view goes round a little, for so many seconds */
 const frames = (page, secs) => page.evaluate(secs => new Promise(done => {
     const {viewer, controls: c} = window.__items, all = [], from = performance.now(), yaw = c.goal.yaw, cpu = []
@@ -228,7 +244,7 @@ if (process.argv[1]?.endsWith('scale.mjs')) try {
         } else for (const p of pages) {
             await go(p.page, v)
             await settled(p.page, 30000)
-            if (what === 'table') { const r = await count(p.page); console.log(`\n==== ${short(p.a)}: ${v}${homes ? `, ${homes} homes` : ''}`); if (arg('json', false)) writeFileSync(`${out}/${name}-${short(p.a)}-${v}.json`, JSON.stringify(r)); table(r, Number(arg('kinds', 40))) }
+            if (what === 'table') { const r = await count(p.page); console.log(`\n==== ${short(p.a)}: ${v}${homes ? `, ${homes} homes` : ''}`); if (arg('json', false)) writeFileSync(`${out}/${name}-${short(p.a)}-${v}.json`, JSON.stringify(r)); table(r, Number(arg('kinds', 40))); await store(p.page) }
             if (what === 'shots' || arg('pictures', false)) { await p.page.evaluate(() => document.body.classList.add('clean')); await p.page.waitForTimeout(700); await p.page.screenshot({path: `${out}/${name}-${short(p.a)}-${v.replace(/\//g, '_')}.jpg`, type: 'jpeg', quality: 86}) }
         }
     }

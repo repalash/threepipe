@@ -1,6 +1,6 @@
 /** Homes from afar: simpler, but the same homes (examples/grammar-rts/items/afar.ts). How so many are drawn: many.test.ts. */
 import {describe, expect, test, vi} from 'vitest'
-import {Box3, BoxGeometry, BufferGeometry, Matrix4, Mesh, MeshBasicMaterial, Vector3} from 'three'
+import {Box3, BoxGeometry, BufferAttribute, BufferGeometry, Matrix4, Mesh, MeshBasicMaterial, SphereGeometry, Vector3} from 'three'
 
 vi.stubGlobal('window', globalThis)
 const {boards, COARSE, coarser, FROM, gathered, howFar, simpler, sparser} = await import('../../../examples/grammar-rts/items/afar.js')
@@ -77,6 +77,23 @@ describe('from farther still', () => {
         expect(tris(s)).toBeLessThan(tris(g) / 8)
         expect(off(box(g), box(s))).toBeLessThan(0.02)
         expect(coarser(g, COARSE.off)).toBe(s)
+    })
+    test('in gardens too, and they still sink into the earth and close', () => {
+        // eight leaves on feet at y = 0.5, eight balls of 0.05: two numbers a corner say what each does (things/life.ts)
+        const leaf = (x: number) => { const g = new BufferGeometry(), at = [x, 0.5, 0, x + 0.1, 0.5, 0, x, 0.9, 0]; g.setAttribute('position', new BufferAttribute(new Float32Array(at), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1]), 3)); g.setAttribute('uv', new BufferAttribute(new Float32Array([0.002, 0, 0.002, 0, 0.4, 0]), 2)); return g }
+        const ball = (x: number) => { const g = new SphereGeometry(0.05, 6, 4).translate(x, 2, 0), u = g.attributes.uv; for (let k = 0; k < u.count; k++) u.setXY(k, 0, 0.05); return g }
+        const g = gathered([...Array.from({length: 8}, (_, k) => leaf(k)), ...Array.from({length: 8}, (_, k) => ball(k))].map(geometry => ({geometry, material: paint, matrix: new Matrix4()})), true)[0].geometry
+        const s = sparser(g, true), p = s.attributes.position, u = s.attributes.uv, n = s.attributes.normal
+        expect(tris(s)).toBeLessThan(tris(g) / 3)
+        const balls = new Map<number, Vector3[]>()
+        for (let k = 0; k < p.count; k++) {
+            if (u.getX(k)) { expect(u.getX(k)).toBeGreaterThan(0); expect(p.getY(k) - u.getX(k)).toBeLessThan(0.502); continue }
+            const at = new Vector3().fromBufferAttribute(p, k), x = Math.round(at.x)
+            balls.set(x, [...balls.get(x) ?? [], at.addScaledVector(new Vector3().fromBufferAttribute(n, k), -u.getY(k))])
+        }
+        // (of each sort one of four, though here they take turns by eights)
+        expect(balls.size).toBe(2)
+        for (const all of balls.values()) for (const a of all) expect(a.distanceTo(all[0])).toBeLessThan(0.02)
     })
     test('of blossoms one in four, twice as large', () => {
         const g = gathered(Array.from({length: 40}, (_, k) => ({geometry: new BoxGeometry(0.1, 0.1, 0.1), material: paint, matrix: new Matrix4().makeTranslation(k, 0, 0)})), true)[0].geometry, s = sparser(g), b = new Box3().setFromBufferAttribute(s.attributes.position as any)

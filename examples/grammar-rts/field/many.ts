@@ -185,6 +185,8 @@ export class Many {
     readonly layers: Layer[] = []
     /** triangles drawn of each layer */
     readonly drawn = new Map<Layer, number>()
+    /** and of each kind, by how near it was drawn (only when somebody asks: tools/scale.mjs) */
+    counts: Map<Kind, number[]> | null = null
     private _stirred = true
     /** the way to the sun (or the moon) */
     sun = {x: 0, y: 1, z: 0}
@@ -459,7 +461,7 @@ export class Many {
                 const r0 = size * kind.reach * 1.3, x = b.at[k * 4], y = b.at[k * 4 + 1], z = b.at[k * 4 + 2], on = own && (all || inside(x, y, z, r0))
                 if (!on && !all && !throws(inside, x, y, z, r0, sx, sy, sz)) continue
                 const n = level(b.far, away, levels.length), m = b.shadow === b.far ? n : level(b.shadow, away, levels.length), seen_ = n < 0 ? null : this._there(kind, n, away)
-                if (seen_ && on) for (const r of seen_) { this._put(this._lists[r.way], r, slot, false); triangles += r.pieces * PIECE / 3 }
+                if (seen_ && on) for (const r of seen_) { this._put(this._lists[r.way], r, slot, false); triangles += r.pieces * PIECE / 3; if (this.counts) { let c = this.counts.get(kind); if (!c) this.counts.set(kind, c = levels.map(() => 0)); c[n] += r.pieces * PIECE / 3 } }
                 const shade = m < 0 ? null : m === n ? seen_ : this._there(kind, m, away)
                 if (shade) for (const r of shade) this._put(this._lists[r.way], r, slot, true)
             }

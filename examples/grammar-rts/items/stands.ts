@@ -1,7 +1,8 @@
 import {type BufferGeometry, type LOD, type Material, Matrix4, type Mesh, type Object3D, Vector3} from 'threepipe'
 import type {Kind, Layer, One, Part} from '../field/many.js'
 import {Many} from '../field/many.js'
-import {COARSE, farther, farthering, FROM, simpler} from './afar.js'
+import {COARSE, farther, farthering, FROM, simpler, sparser} from './afar.js'
+import {moves} from '../looklab/stuff.js'
 import type {Piece} from './buildings.js'
 import {UNSEEN} from './pick.js'
 
@@ -18,7 +19,7 @@ const v = new Vector3()
 const most = (m: Whole, p: Piece) => { const [a, b] = p.box.getSize(v).toArray().sort((x, y) => y - x), big = a * b; return p.box.max.y > m.high * 0.8 || big > LEAST.off ? Infinity : big > LEAST.far ? FROM.off : FROM.far }
 
 /** a piece that stands in many places, from near to far */
-const shapes = ({geometry: g, material}: Part) => g.userData.far ? [g, g, g.userData.far as BufferGeometry, g.userData.far as BufferGeometry, g.userData.far as BufferGeometry] : g.userData.leaf ? (['near', 'light', 'far', 'off', 'dot'] as const).map(h => simpler(g, h)) : [g, g, farther({geometry: g, material}, COARSE.far), farther({geometry: g, material}, COARSE.off), farther({geometry: g, material}, COARSE.off)]
+const shapes = ({geometry: g, material}: Part) => g.userData.far && moves(material) ? [g, g, g.userData.far as BufferGeometry, g.userData.far as BufferGeometry, sparser(g.userData.far as BufferGeometry, true)] : g.userData.leaf ? (['near', 'light', 'far', 'off', 'dot'] as const).map(h => simpler(g, h)) : [g, g, farther({geometry: g, material}, COARSE.far), farther({geometry: g, material}, COARSE.off), farther({geometry: g, material}, COARSE.off)]
 
 /** how a whole thing is drawn: what it has for itself, what others have too, and what cannot be drawn so */
 interface Drawn {own: Kind | null, with_: {kind: Kind, matrix: Matrix4, most: number}[], apart: Piece[], high: number}
