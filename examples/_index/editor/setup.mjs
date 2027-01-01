@@ -505,7 +505,7 @@ function simpleDrag (el, onDrag, onStop, direction) {
 }
 
 function setupPaneSep () {
-    const sidebar = document.querySelector('.sidebar');
+    const sidebar = document.querySelector('.example-list'); // what is left of the panes
     const leftPane = document.querySelector('.left-pane');
     const rightPane = document.querySelector('.right-pane');
     const paneSep = document.querySelector('.panes-separator');

@@ -174,7 +174,8 @@ exampleRows().then(items => {
         entries.set(row.key, {slug: row.key, category, label: row.label, url: row.url})
     }
     for (const item of entries.values()) cards.delete(item)
-    if (!selected) render()
+    if (selected) renderList()
+    else render()
 }, error => console.warn('Example previews unavailable', error))
 
 function register(example) {
@@ -338,6 +339,7 @@ async function edit(item) {
                 // The editor already switched to this copy. Don't reload the iframe.
                 selected = editing = register(example)
                 title(selected)
+                renderList()
                 location.hash = id + '/'
             }, (id, content) => write('tp-examples-custom-' + id, content))
         if (editing === item) {
@@ -349,9 +351,82 @@ async function edit(item) {
         if (editing === item) status.textContent = 'Editor unavailable. Open the standalone example to see its source.'
     }
 }
-function showCode(open) {
-    playground.classList.toggle('focus', !open)
-    if (open) edit(selected)
+// The list and the code next to an example. On a large screen the list is open and the code is not, until one opens it;
+// both stay as one leaves them. On a small screen the example has all of it. The editor loads when the code is first open.
+const openPanes = {list: read('tp-examples-list') !== '0', code: read('tp-examples-code') === '1'}
+function showPanes() {
+    for (const pane of ['list', 'code']) playground.classList.toggle(pane, openPanes[pane] && (!small.matches || openPanes.small === pane))
+    for (const button of document.querySelectorAll('.toggle-code')) button.setAttribute('aria-pressed', playground.classList.contains('code'))
+    if (selected && playground.classList.contains('code')) edit(selected)
+}
+function togglePane(pane, open = !playground.classList.contains(pane)) {
+    openPanes[pane] = open
+    openPanes.small = open ? pane : undefined
+    if (!small.matches) write('tp-examples-' + pane, open ? '1' : '0')
+    showPanes()
+    if (pane === 'list' && open) markSelected()
+}
+small.addEventListener('change', showPanes)
+
+const listInput = $('#listInput'), rowsOf = new Map()
+/** The list: every example that has a page here, by category */
+function renderList() {
+    rowsOf.clear()
+    const query = listInput.value.toLowerCase().trim(), parts = []
+    for (const category of [...categories, 'Custom']) {
+        const items = [...entries.values()].filter(e => e.category === category && !e.url && (e.label + ' ' + category + ' ' + e.slug).toLowerCase().includes(query))
+        if (!items.length) continue
+        const heading = document.createElement('h2')
+        heading.textContent = category
+        parts.push(heading)
+        for (const item of items) {
+            const a = document.createElement('a'), picture = document.createElement('span'), name = document.createElement('span')
+            a.href = '#' + item.slug + '/'
+            a.title = item.label
+            picture.className = 'thumb'
+            const thumb = rows.get(item.slug)?.thumb_url
+            if (thumb) {
+                const image = new Image()
+                image.alt = ''
+                image.loading = 'lazy'
+                image.decoding = 'async'
+                image.src = thumb
+                picture.append(image)
+            } else picture.innerHTML = icon(cube)
+            name.textContent = item.label
+            a.append(picture, name)
+            rowsOf.set(item.slug, a)
+            parts.push(a)
+        }
+    }
+    $('#list').replaceChildren(...parts)
+    markSelected()
+}
+function markSelected() {
+    for (const [slug, a] of rowsOf) {
+        const on = slug === selected?.slug
+        a.classList.toggle('selected', on)
+        if (!on) {
+            a.removeAttribute('aria-current')
+            continue
+        }
+        a.setAttribute('aria-current', 'page')
+        const box = a.getBoundingClientRect(), all = $('#list').getBoundingClientRect()
+        if (box.top < all.top || box.bottom > all.bottom) a.scrollIntoView({block: 'center'})
+    }
+}
+/** The example before or after this one in the list */
+function step(by) {
+    const slugs = [...rowsOf.keys()], at = slugs.indexOf(selected?.slug), next = slugs[at < 0 ? 0 : at + by]
+    if (next) location.hash = next + '/'
+}
+listInput.oninput = renderList
+listInput.onkeydown = event => {
+    if (event.key === 'Escape') {
+        listInput.value = ''
+        renderList()
+    }
+    if (event.key === 'Enter' && rowsOf.size) location.hash = [...rowsOf.keys()][0] + '/'
 }
 function title(item) {
     document.title = item.label + ' · threepipe'
@@ -397,18 +472,34 @@ function route() {
         iframe.removeAttribute('src')
         iframe.srcdoc = read('tp-examples-custom-' + slug) || ''
     } else {
-        iframe.removeAttribute('srcdoc')
-        iframe.src = href(item)
+        // in place of the last one: a new `src` would be one more step for the back button
+        if (iframe.hasAttribute('src') && !iframe.hasAttribute('srcdoc')) iframe.contentWindow.location.replace(href(item))
+        else {
+            iframe.removeAttribute('srcdoc')
+            iframe.src = href(item)
+        }
     }
-    showCode(!small.matches)
+    openPanes.small = undefined
+    showPanes()
+    if (rowsOf.size) markSelected()
+    else renderList()
 }
 for (const back of document.querySelectorAll('.back')) back.onclick = () => { location.hash = '' }
-$('#show-code').onclick = () => showCode(true)
-$('#toggle-code').onclick = () => showCode(false)
+for (const button of document.querySelectorAll('.toggle-code')) button.onclick = () => togglePane('code')
+$('#close-code').onclick = () => togglePane('code', false)
+$('#hide-list').onclick = () => togglePane('list', false)
+$('#show-list').onclick = () => togglePane('list', true)
+$('#previous').onclick = () => step(-1)
+$('#next').onclick = () => step(1)
 window.addEventListener('hashchange', route)
 window.addEventListener('keydown', event => {
     if (event.target.matches('input, textarea, [contenteditable=true]')) return
-    if (selected && event.key === '.') showCode(playground.classList.contains('focus'))
+    if (selected && event.key === '.') togglePane('code')
+    if (selected && event.key === ',') togglePane('list')
+    if (selected && (event.key === 'ArrowDown' || event.key === 'ArrowUp') && !event.metaKey && !event.ctrlKey && !event.altKey) {
+        event.preventDefault()
+        step(event.key === 'ArrowDown' ? 1 : -1)
+    }
     if (!selected && (event.key === '/' || (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k')) {
         event.preventDefault()
         input.focus()
