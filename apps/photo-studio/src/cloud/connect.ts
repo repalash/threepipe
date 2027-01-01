@@ -1,3 +1,4 @@
+import {forgetLink} from '../page.js'
 import {type CatalogKind, catalogPreset, hasPresets} from '../catalog'
 import {cleanName} from '../setup.js'
 import {AccountDialog} from './account-dialog'
@@ -22,7 +23,10 @@ const keepAll = {
 /** Adds the account, projects and the catalog to the studio (app.js): its buttons, its dialogs, and saving. */
 export function connect(studio: Studio) {
     const drive = new StudioDrive(), signedIn = () => drive.auth.signedIn
-    const projects = new Projects(studio, drive, {changed: paint, conflict: conflictDialog, keepAll: keepAll.get})
+    const projects = new Projects(studio, drive, {changed() {
+        paint()
+        if (projects.doc && !projects.doc.pristine) forgetLink()
+    }, conflict: conflictDialog, keepAll: keepAll.get})
     const dialog = new AccountDialog({studio, projects, drive, save, signIn: signInThen, signedOut, keepAll})
     drive.auth.onChange = accountChanged // in another tab
     let ready = false, resumed: Draft | null = null
@@ -192,6 +196,8 @@ export function connect(studio: Studio) {
             before.before(saveButton('easySaveProject'), accountButton('easyAccount'))
             paint()
         },
+        /** Whether nobody changed anything since it opened: then it is kept nowhere. */
+        untouched: () => projects.doc?.pristine ?? true,
         /** Keeps the project on this device now, before something takes the page away. */
         keep() {
             projects.look()

@@ -17,7 +17,7 @@ import {colorOfKelvin, drawBeam, fixtures, modifiers, setModifier} from './equip
 import {finder} from './finder.js'
 import {renderDialog} from './render-dialog.js'
 import {APP_NAME} from './name.js'
-import {$, all, button, closeModal, html, icons, modal, onExport, save, toast} from './page.js'
+import {$, all, button, closeModal, html, icons, modal, onExport, rememberScreen, save, toast} from './page.js'
 import {cleanName} from './setup.js'
 import {writeProject} from './motion/sequence.js'
 const v = (...p) => new T.Vector3(...p),
@@ -2434,6 +2434,7 @@ async function start({resume, choice}) {
     draw()
     mini.draw()
     requestAnimationFrame(frame)
+    if (params.get('quick') !== '1') rememberScreen(false)
     if (params.get('quick') === '1') {
         const quickStyle = i => {
             const style = recipe(i)
@@ -2445,6 +2446,8 @@ async function start({resume, choice}) {
         quick = quickEditor({
             state: () => ({rig, cam, current, subject, models, loading, recording, choices, variant, rot, spin}),
             cloud,
+            /** What opens this again, while nobody touched it: a sample with its light */
+            asks: () => (cloud.untouched() && !own(models[subject]) ? {model: models[subject].id, rig: rigs[current][0]} : {}),
             thumbnail,
             chooseModel,
             photoNav,

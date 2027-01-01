@@ -310,7 +310,7 @@ export function quickEditor(api) {
         document.body.classList.add('quick')
         holder.hidden = false
         back.hidden = true
-        setScreen(true)
+        setScreen(true, goal?.id && api.cloud.untouched() ? {goal: goal.id} : api.asks())
         document.documentElement.classList.remove('openingQuick')
         if (goal?.id) api.applyGoal(goal)
         api.dimensions()
@@ -326,7 +326,7 @@ export function quickEditor(api) {
         holder.hidden = true
         document.body.classList.remove('quick')
         back.hidden = false
-        setScreen(false)
+        setScreen(false, api.asks())
         api.advanced()
     }
     back.onclick = () => open()
