@@ -410,6 +410,9 @@ export function setupCodeEditor (iframe) {
 
     window.monacoPromise.then(editor=>editor.setFileUri = setFileUri)
 
+    /** What still runs for the last example (loading its files, a build) has no effect any more */
+    setEditorExample.cancel = () => { selection++ }
+
     return setEditorExample
 }
 

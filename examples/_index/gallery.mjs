@@ -322,6 +322,11 @@ async function initEditor() {
 }
 let editorPromise
 let editing
+/** The editor is for another example than the one that is open: a build that ends later must not replace that one */
+function leaveEditor() {
+    editing = null
+    editorPromise?.then(setExample => setExample.cancel(), () => {})
+}
 async function edit(item) {
     if (editing === item) return
     editing = item
@@ -446,11 +451,11 @@ function route() {
         scroll = gallery.scrollTop
         lastFocus = document.activeElement
     }
+    if (editing !== item) leaveEditor()
     browser.hidden = !!item
     playground.hidden = !item
     selected = item
     if (!item) {
-        editing = null
         iframe.removeAttribute('srcdoc')
         iframe.removeAttribute('src')
         document.title = 'threepipe Examples'
