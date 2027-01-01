@@ -16,7 +16,7 @@ async function init() {
     const viewer = new ThreeViewer({
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         renderScale: 'auto',
-        plugins: [LoadingScreenPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Sticker', colors: ['#ef1c24', '#ff5b60', '#b90f16']})],
     })
     const popmotion = viewer.addPluginSync(PopmotionPlugin)
 

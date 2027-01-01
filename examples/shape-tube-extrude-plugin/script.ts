@@ -10,6 +10,7 @@ import {
     ShapeTubeExtrudePlugin,
     ThreeViewer,
     Vector3,
+    LoadingScreenPlugin,
 } from 'threepipe'
 import {TweakpaneUiPlugin} from '@threepipe/plugin-tweakpane'
 
@@ -19,7 +20,7 @@ async function init() {
         renderScale: 'auto',
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
-        plugins: [PickingPlugin, Object3DGeneratorPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Enamel pin', colors: ['#7a6ff0', '#b3a9ff', '#4537b0']}), PickingPlugin, Object3DGeneratorPlugin],
     })
     const generator = viewer.addPluginSync(GeometryGeneratorPlugin)
     const extrudePlugin = viewer.addPluginSync(ShapeTubeExtrudePlugin)

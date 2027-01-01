@@ -36,7 +36,7 @@ import {AssimpJsPlugin} from '@threepipe/plugin-assimpjs'
 
 const viewer = new ThreeViewer({...})
 const assimpjs = viewer.addPluginSync(AssimpJsPlugin)
-await assimp.init() // load the assimpjs library and wait for it to be ready. It also loads automatically when plugin is added to the viewer if autoInit is true.
+await assimpjs.init() // load the assimpjs library and wait for it to be ready. It also loads automatically when plugin is added to the viewer if autoInit is true.
 
 // Prepare a list of files to load
 const files = [
@@ -49,7 +49,7 @@ const fileList: Record<string, ArrayBuffer> = {}
 for (let i = 0; i < files.length; i++) {
     fileList[files[i]] = responses[i]
 }
-const fbx = assimp.convertFiles(fileList, 'glb2')
+const fbx = assimpjs.convertFiles(fileList, 'glb2')
 if (!fbx) {
     console.error('Failed to convert files to glb')
     return
@@ -72,12 +72,12 @@ import {AssimpJsPlugin} from '@threepipe/plugin-assimpjs'
 
 const viewer = new ThreeViewer({...})
 const assimpjs = viewer.addPluginSync(AssimpJsPlugin)
-await assimp.init() // load the assimpjs library and wait for it to be ready. It also loads automatically when plugin is added to the viewer if autoInit is true.
+await assimpjs.init() // load the assimpjs library and wait for it to be ready. It also loads automatically when plugin is added to the viewer if autoInit is true.
 
 // load some models
 const result = await viewer.load<IObject3D>('https://threejs.org/examples/models/gltf/DamagedHelmet/glTF/DamagedHelmet.gltf')
 
-const fbxBlob = await assimp.exportModel('fbx', result, {
+const fbxBlob = await assimpjs.exportModel('fbx', result, {
     embedUrlImages: true,
 })
 

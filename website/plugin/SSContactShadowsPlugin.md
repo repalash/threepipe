@@ -87,7 +87,6 @@ sscs.radius = 0.005 // Tighter, sharper shadows
 // Intensity: shadow strength (0-1)
 sscs.intensity = 1.0 // Default, full strength
 sscs.intensity = 0.5 // Subtle, light shadows
-sscs.intensity = 1.0 // Strong, dramatic shadows
 
 // Tolerance: ray intersection threshold (0.1-5)
 sscs.tolerance = 1.5 // Default
@@ -228,7 +227,7 @@ Enable stable noise for better temporal stability:
 viewer.renderManager.stableNoise = true
 
 // Combine with progressive rendering for high quality
-const progressive = viewer.getPluginSync(ProgressivePlugin)
+const progressive = viewer.getPlugin(ProgressivePlugin)
 if (progressive) {
     progressive.convergeMode = true
 }

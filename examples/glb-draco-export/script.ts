@@ -23,7 +23,7 @@ const viewer = new ThreeViewer({
 
 async function init() {
 
-    viewer.addPluginSync(LoadingScreenPlugin)
+    viewer.addPluginSync(new LoadingScreenPlugin({preset: 'Cardboard'}))
     viewer.addPluginSync(AssetExporterPlugin)
     viewer.addPluginSync(GLTFDracoExportPlugin)
 

@@ -4,7 +4,7 @@ import {createExampleCard} from '../examples-utils/example-card.js'
 const viewer = new ThreeViewer({renderScale: 'auto', canvas: document.getElementById('mcanvas') as HTMLCanvasElement})
 
 async function init() {
-    viewer.addPluginSync(LoadingScreenPlugin)
+    viewer.addPluginSync(new LoadingScreenPlugin({preset: 'Paper', colors: ['#e0703a', '#f2b277', '#4f7fa8']}))
 
     // import a hdr file
     const dataTexture = await viewer.import<ITexture>('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr')

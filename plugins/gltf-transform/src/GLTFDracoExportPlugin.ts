@@ -52,7 +52,8 @@ export class GLTFDracoExportPlugin extends AViewerPluginSync {
         [GLTFMaterialsBumpMapExtension.WebGiMaterialsBumpMapExtension, GLTFMaterialsBumpMapExtension.Textures],
         // three.js writes bump maps as the standard EXT_materials_bump (the legacy WEBGI_materials_bumpmap writer was dropped in 0.17.0).
         // Register it here too, else the glTF-Transform/Draco round-trip drops the binding. See WG-52.
-        [GLTFMaterialsBumpMapExtension.ExtMaterialsBumpExtension, GLTFMaterialsBumpMapExtension.Textures],
+        // (the name, not GLTFMaterialsBumpMapExtension.ExtMaterialsBumpExtension, which threepipe has from 0.8.0)
+        ['EXT_materials_bump', GLTFMaterialsBumpMapExtension.Textures],
         [GLTFMaterialsLightMapExtension.WebGiMaterialsLightMapExtension, GLTFMaterialsLightMapExtension.Textures],
         [GLTFMaterialsAlphaMapExtension.WebGiMaterialsAlphaMapExtension, GLTFMaterialsAlphaMapExtension.Textures],
         [GLTFMaterialsDisplacementMapExtension.WebGiMaterialsDisplacementMapExtension, GLTFMaterialsDisplacementMapExtension.Textures],
@@ -70,11 +71,13 @@ export class GLTFDracoExportPlugin extends AViewerPluginSync {
         ['WEBGI_materials_anisotropy', {
             anisotropyDirection: 'RGB',
         }],
+        // TriplanarUVMappingPlugin, ThinFilmLayerPlugin, LayeredMaterialPlugin
+        ['WEBGI_materials_triplanar', undefined],
+        ['WEBGI_materials_thin_film_layer', undefined],
+        ['WEBGI_materials_layered', undefined],
         // todo port
         // DiamondMaterialExtension
         // AnimationMarkersExtension
-        // ThinFilmLayerMaterialExtension
-        // TriplanarMappingMaterialExtension
         // SSBevelMaterialExtension
     ] as [string, Record<string, string|number>|undefined][]
 

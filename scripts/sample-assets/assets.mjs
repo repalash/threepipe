@@ -10,13 +10,18 @@ const COMMANDS = {
     'render': ['render-catalog.mjs', 'render each row\'s previews (stills, turntable videos), on a browser with a real GPU'],
     'render-hdris': ['render-hdris.mjs', 'render environment previews as Poly Haven\'s look (panorama, four spheres), on a GPU browser'],
     'hdri-views': ['hdri-views.mjs', 'flat views of an HDRI from its pixels (panorama band, tiny planet, sky with the sun), no GPU'],
+    'hevc-batch': ['hevc-batch.mjs', 'make the Safari videos (HEVC with alpha) of rendered assets on a Mac, in batches'],
+    'rocketbox': ['rocketbox/rocketbox.mjs', 'build the Microsoft Rocketbox assets (avatars, animals, clips) and their rows'],
+    'rocketbox-check': ['rocketbox/check-rocketbox.mjs', 'load the Rocketbox files in Node and check them (skins, LODs, clips on every avatar)'],
     'upload': ['upload-folders.mjs', 'upload a build\'s copied files (a/ folders) and previews (p/samples/) to threepipe cloud'],
     'insert': ['insert-catalog.mjs', 'write catalog.json\'s rows (files, tags, parts, links) to a catalog, local or remote'],
     'migrate-schema': ['migrate-schema.mjs', 'convert the catalog\'s rows of before 2026-12-10 to the current schema (the deploy\'s migration)'],
     'patch-generators': ['patch-generators.mjs', 'pin the generator modules of procedural assets by hash (a/ URL, sha256) in their rows'],
     'rename-source': ['rename-source.mjs', 'rename a source in the catalog tables, keeping everything else of its assets'],
     'patch-ambientcg': ['patch-ambientcg-files.mjs', 'add ambientCG\'s single files to rows already in the tables (new builds have them)'],
+    'patch-material-parts': ['patch-material-parts.mjs', 'give the materials in the tables their maps as parts (thumbnails uploaded, then the rows written)'],
     'migrate-authors': ['migrate-authors.mjs', 'rewrite rows\' authors as objects (new builds write objects)'],
+    'meshopt': ['meshopt-glb.mjs', 'compress GLB files with EXT_meshopt_compression (the homepage models), checking that names stay'],
 }
 
 const [command, ...args] = process.argv.slice(2)

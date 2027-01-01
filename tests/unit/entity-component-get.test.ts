@@ -113,3 +113,41 @@ describe('EntityComponentPlugin.GetComponent matches a class and its subclasses 
         expect(ecp.getComponentsOfType(A)).toEqual([])
     })
 })
+
+describe('EntityComponentPlugin.registerComponent with an id that holds another type', () => {
+    test('a component saved before its type was added loads as that type once it is (and keeps its state)', () => {
+        const {ecp, add} = setup()
+        const o = new Object3D()
+        o.userData[tp.EntityComponentPlugin.UserDataKey] = {c1: {type: 'TestLate', state: {speed: 3}}}
+        const err = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+        add(o)
+        // unknown so far: a placeholder keeps its data
+        expect(tp.EntityComponentPlugin.GetComponents(o as any, 'TestLate')).toEqual([])
+        class Late extends tp.Object3DComponent {static ComponentType = 'TestLate'}
+        ecp.addComponentType(Late)
+        err.mockRestore()
+        warn.mockRestore()
+        const late = tp.EntityComponentPlugin.GetComponent(o as any, Late)
+        expect(late).toBeInstanceOf(Late)
+        expect(late!.uuid).toBe('c1')
+        expect(late!.stateRef).toEqual({speed: 3})
+        expect(tp.EntityComponentPlugin.GetComponents(o as any, tp.Object3DComponent).length).toBe(1)
+    })
+
+    test('registering another type under a component\'s id replaces it and returns the new one', () => {
+        const {ecp, add} = setup()
+        const {A, B} = classes
+        ecp.addComponentType(A)
+        ecp.addComponentType(B)
+        const o = add(new Object3D())
+        const a = ecp.registerComponent(o as any, {type: 'TestA', state: {}}, 'x')
+        expect(a).toBeInstanceOf(A)
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+        const b = ecp.registerComponent(o as any, {type: 'TestB', state: {}}, 'x')
+        warn.mockRestore()
+        expect(b).toBeInstanceOf(B)
+        expect(tp.EntityComponentPlugin.GetComponent(o as any, B)).toBe(b)
+        expect(tp.EntityComponentPlugin.GetComponent(o as any, A)).toBeNull()
+    })
+})

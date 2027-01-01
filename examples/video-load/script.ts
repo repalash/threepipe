@@ -25,7 +25,7 @@ async function init() {
                 autoSetBackground: false,
             },
         },
-        plugins: [LoadingScreenPlugin, TimelineUiPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'XYZ', colors: ['#e8383f', '#f6c343', '#3aa05a']}), TimelineUiPlugin],
     })
 
     viewer.scene.setBackgroundColor('#555555')

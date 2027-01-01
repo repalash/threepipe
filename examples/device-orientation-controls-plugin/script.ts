@@ -15,7 +15,7 @@ async function init() {
         renderScale: 'auto',
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
-        plugins: [DeviceOrientationControlsPlugin, LoadingScreenPlugin],
+        plugins: [DeviceOrientationControlsPlugin, new LoadingScreenPlugin({preset: 'Pearl'})],
     })
 
     const ui = viewer.addPluginSync(new TweakpaneUiPlugin())

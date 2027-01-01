@@ -15,7 +15,7 @@ async function init() {
         renderScale: 'auto',
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
-        plugins: [LoadingScreenPlugin, AssetExporterPlugin, SceneUiConfigPlugin, GLTFDracoExportPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Cardboard'}), AssetExporterPlugin, SceneUiConfigPlugin, GLTFDracoExportPlugin],
     })
 
     const ui = viewer.addPluginSync(new TweakpaneUiPlugin())

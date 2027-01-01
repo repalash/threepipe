@@ -30,7 +30,8 @@ export {SceneUiConfigPlugin} from './ui/SceneUiConfigPlugin'
 // interaction
 export {DropzonePlugin, type DropzonePluginOptions} from './interaction/DropzonePlugin'
 export {FullScreenPlugin} from './interaction/FullScreenPlugin'
-export {LoadingScreenPlugin} from './interaction/LoadingScreenPlugin'
+export {LoadingScreenPlugin, type LoadingScreenPluginOptions} from './interaction/LoadingScreenPlugin'
+export {logoPresets, showLogo3D, type LoadingScreenLoader, type LogoPreset} from './interaction/loaders'
 export {InteractionPromptPlugin} from './interaction/InteractionPromptPlugin'
 export {PickingPlugin, isPickable, selectWholeTarget, type PickingPluginEventMap} from './interaction/PickingPlugin'
 export {GPUPickingPlugin, type GPUPickResult, type IGPUPicker} from './interaction/GPUPickingPlugin'
@@ -66,6 +67,7 @@ export {TonemapPlugin} from './postprocessing/TonemapPlugin'
 export {VignettePlugin} from './postprocessing/VignettePlugin'
 export {ChromaticAberrationPlugin} from './postprocessing/ChromaticAberrationPlugin'
 export {FilmicGrainPlugin} from './postprocessing/FilmicGrainPlugin'
+export {LUTPlugin} from './postprocessing/LUTPlugin'
 
 // animation
 export {GLTFAnimationPlugin} from './animation/GLTFAnimationPlugin'
@@ -91,13 +93,12 @@ export {TransmissionPlugin, type TransmissionBlurMode, type TransmissionPluginOp
 export {TransmissionBlurPass, gaussianKernelRadius, transmissionBlurStepVariance, transmissionBlurVariance, transmissionBlurLod, transmissionSamplerColorSpace, makeTransmissionColorSpaceExtension, hasVisibleTransmissive} from './rendering/transmission/TransmissionBlurPass'
 export {TransmissionBackfacePass, TransmissionBackfaceMaterial, renderTransmissiveObjects, TRANSMISSION_BACKFACE_LAYER} from './rendering/transmission/TransmissionBackfacePass'
 export {type TransmissionRefractionModel, TRANSMISSION_REFRACTION_MODELS, type TransmissionExit, refractGlsl, transmissionRefractOut, transmissionExitSphere, transmissionExitSlab, wymanDistance, wymanRatio, octEncode, octDecode} from './rendering/transmission/TransmissionRefraction'
-export {TransmissionSorter, transmissionDrawnMaterials} from './rendering/transmission/TransmissionSorter'
+export {TransmissionSorter, transmissionDrawnMaterials, transmissionHullPoints} from './rendering/transmission/TransmissionSorter'
 export {TransmissionGlassDepthPass, TransmissionGlassDepthMaterial, type TransmissionGlassDepthMode, TRANSMISSION_GLASS_DEPTH_MODES} from './rendering/transmission/TransmissionGlassDepthPass'
 export {TransmissionGlassTracer, type TransmissionTracerBVHLib} from './rendering/transmission/TransmissionGlassTracer'
 export {TransmissionMediaTable, transmissionMediumKey, transmissionEndsRays} from './rendering/transmission/TransmissionMediaTable'
 export {TransmissionPeelPass, TransmissionPeelMaterial} from './rendering/transmission/TransmissionPeelPass'
 export {TransmissionDenoisePass} from './rendering/transmission/TransmissionDenoisePass'
-export {SpatioTemporalDenoiser} from './rendering/transmission/SpatioTemporalDenoiser'
 
 // configurator
 export {MaterialConfiguratorBasePlugin, type MaterialVariations} from './configurator/MaterialConfiguratorBasePlugin'
@@ -122,6 +123,13 @@ export {createShapeFromPreset, reverseShapeWinding} from './geometry/helpers/Sha
 export {curveUiConfigs, createCurveTypeDropdown, createCurvePropertyUi, type CurveUiEntry, type SupportedCurveTypes} from './geometry/helpers/CurveUiHelper'
 export {ShapeTubeExtrudePlugin} from './geometry/ShapeTubeExtrudePlugin'
 export {PathToolPlugin, type PathToolOptions, type PathToolPluginEventMap} from './geometry/PathToolPlugin'
+export {HotspotUVPlugin, type HotspotUVApplyOptions} from './geometry/HotspotUVPlugin'
+export {generateHotspotLayout, hotspotLayoutPresets, hotspotGuideSVG, type HotspotLayoutGeneratorOptions, type HotspotGuideOptions} from './geometry/helpers/HotspotLayouts'
+export {DecalsPlugin, type EdgeDecalOptions, type PlaceDecalOptions} from './geometry/DecalsPlugin'
+export {projectDecalGeometry, edgeBandGeometry, frontSurfaceHit, surfaceMatrix, hitNormal, drawnRanges, type ProjectDecalOptions, type EdgeBandOptions} from './geometry/helpers/Decals'
+export {ScreenSpaceDecalsPlugin, ScreenSpaceDecalsPass} from './pipeline/ScreenSpaceDecalsPlugin'
+export {ProjectedDecalsPlugin, packProjectedDecal, placeInParent, decomposeIn, MAX_PROJECTED_DECALS, type ProjectedDecalSettings} from './material/ProjectedDecalsPlugin'
+export {hotspotUV, isTilingRow, minAreaRectAxis, convexHull2D, type HotspotRect, type HotspotLayout, type HotspotUVOptions, type HotspotIsland, type HotspotUVResult} from './geometry/helpers/HotspotUV'
 
 // extras
 export {HDRiGroundPlugin} from './extras/HDRiGroundPlugin'
@@ -140,3 +148,6 @@ export {basicObjectConstraints, type ConstraintPropsTypes, type TConstraintProps
 // ecs
 export {EntityComponentPlugin, ECS, type EntityComponentPluginEventMap} from './extras/EntityComponentPlugin'
 export * from './extras/components/index'
+
+// physics (data components, the IPhysicsPlugin contract and helpers; the engines are plugins: @threepipe/rapier, @threepipe/cannon)
+export * from './physics/index'

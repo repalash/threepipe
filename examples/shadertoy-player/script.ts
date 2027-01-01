@@ -40,7 +40,7 @@ async function init() {
         msaa: false,
         rgbm: false,
         tonemap: false,
-        plugins: [LoadingScreenPlugin, CanvasSnapshotPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Holographic', colors: ['#2f8cff', '#ffb02e', '#7fe0d0']}), CanvasSnapshotPlugin],
         screenShader: material,
         renderScale: 2,
     })

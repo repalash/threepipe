@@ -29,7 +29,7 @@ async function init() {
 
     const tiles = viewer.addPluginSync(TilesRendererPlugin)
 
-    viewer.addPluginSync(LoadingScreenPlugin)
+    viewer.addPluginSync(new LoadingScreenPlugin({preset: 'Sticker', colors: ['#3f6a95', '#6f9a55', '#d9482f']}))
 
     const result = await tiles.loadCesiumIon({
         assetId: '2275207',

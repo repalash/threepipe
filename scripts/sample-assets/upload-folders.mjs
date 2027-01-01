@@ -2,17 +2,17 @@
 // files as its a/ folder of threepipe cloud (<out>/a/<id>/, a-folders.mjs), and the previews to p/samples/
 // (<out>/p/samples/). Nothing goes to the samples bucket.
 //
-//   npm run assets -- upload --out <out> [--apply] [--previews-only] [--folders-only]
+//   npm run assets -- upload --out <out> [--apply] [--previews-only] [--folders-only] [--jobs 4]
 //
 // Without --apply it checks and says what it would upload: every a/ folder a row's files use is in <out>/a/<id>/, and
 // its files hash to that id (as the server computes it): each upload's answer must be that id too, else it stops. The
 // a/ folders need the cloud's a/ folders (PR #327) deployed, and cloud-upload.mjs with --folder. Then
 // `npm run assets -- insert --out <out> --remote --apply` writes the rows. The key: ~/.config/threepipe-cloud/.env, as
 // cloud:upload reads it.
-import {execFileSync} from 'node:child_process'
+import {execFile, execFileSync} from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
-import {parseArgs} from 'node:util'
+import {parseArgs, promisify} from 'node:util'
 import {A_FOLDER_ID_HEX, FILES, folderId, sha256} from './a-folders.mjs'
 
 const {values: args} = parseArgs({options: {
@@ -20,6 +20,7 @@ const {values: args} = parseArgs({options: {
     apply: {type: 'boolean', default: false},
     'previews-only': {type: 'boolean', default: false},
     'folders-only': {type: 'boolean', default: false},
+    jobs: {type: 'string', default: '4'}, // folders uploaded at once
 }})
 if (!args.out) throw new Error('--out <dir with catalog.json> is needed')
 const UPLOAD = path.join(import.meta.dirname, '../cloud-upload.mjs')
@@ -27,12 +28,13 @@ const UPLOAD = path.join(import.meta.dirname, '../cloud-upload.mjs')
 const catalogFile = path.join(args.out, 'catalog.json')
 const catalog = fs.existsSync(catalogFile) ? JSON.parse(fs.readFileSync(catalogFile, 'utf8')) : {rows: []}
 
-// the a/ folders the rows use (their url and every file), each checked against its files on disk
+// the a/ folders the rows use (their url, every file, and a map set's maps: a material file names them in its own
+// folder), each checked against its files on disk
 const FOLDER = new RegExp(`^${FILES}/a/([0-9a-f]{${A_FOLDER_ID_HEX}})/`)
 const ids = new Set()
 for (const row of catalog.rows) {
     const files = JSON.parse(row.metadata ?? '{}').files ?? []
-    for (const url of [row.url, ...files.map(f => f.url)]) {
+    for (const url of [row.url, ...files.flatMap(f => [f.url, ...Object.values(f.map_urls ?? {})])]) {
         const m = url && FOLDER.exec(url)
         if (m) ids.add(m[1])
     }
@@ -64,16 +66,30 @@ if (!args['previews-only'] && ids.size && !fs.readFileSync(UPLOAD, 'utf8').inclu
     process.exit(1)
 }
 const upload = (...a) => execFileSync(process.execPath, [UPLOAD, ...a], {encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit']})
+const uploadAsync = promisify(execFile)
 if (!args['previews-only']) {
     let done = 0
-    for (const id of ids) {
-        const out = upload(path.join(args.out, 'a', id), 'a/', '--folder')
-        const url = /The folder: (\S+)/.exec(out)?.[1]
-        if (url !== `${FILES}/a/${id}/`) throw new Error(`a/${id}: the upload answered ${url ?? out.slice(-300)}`)
-        if (++done % 50 === 0 || done === ids.size) console.log(`  ${done} of ${ids.size} folders`)
-    }
+    const queue = [...ids]
+    // a few folders at once: a folder is a process and two or three requests, so thousands one by one take hours. The first
+    // error empties the queue: the folders on their way finish, and the run ends with it
+    await Promise.all(Array.from({length: Math.max(1, parseInt(args.jobs) || 1)}, async() => {
+        while (queue.length) {
+            const id = queue.shift()
+            try {
+                const {stdout: out} = await uploadAsync(process.execPath, [UPLOAD, path.join(args.out, 'a', id), 'a/', '--folder'], {encoding: 'utf8', maxBuffer: 1 << 24})
+                const url = /The folder: (\S+)/.exec(out)?.[1]
+                if (url !== `${FILES}/a/${id}/`) throw new Error(`a/${id}: the upload answered ${url ?? out.slice(-300)}`)
+            } catch (e) {
+                queue.length = 0
+                throw e
+            }
+            if (++done % 50 === 0 || done === ids.size) console.log(`  ${done} of ${ids.size} folders`)
+        }
+    }))
 }
-if (!args['folders-only'] && fs.existsSync(previews)) {
+// an empty previews folder (nothing rendered yet: a/ folders first, for the render page to load): nothing to upload
+const anyPreview = fs.existsSync(previews) && fs.readdirSync(previews, {recursive: true}).some(f => fs.statSync(path.join(previews, String(f))).isFile())
+if (!args['folders-only'] && anyPreview) {
     // previews: thumbnails, videos, the sources' images and the parts' texture thumbnails; they can be redone
     console.log(upload(previews, 'p/samples/').split('\n').slice(-3).join('\n'))
 }

@@ -16,11 +16,9 @@ pageClass: webgi-plugins-page
 
 # @threepipe/webgi-plugins
 
-<p class="tagline">Realtime photo-realistic 3D rendering <span class="badge">Apache 2.0</span></p>
+WebGI adds global illumination, reflections and post-processing to a [threepipe viewer](../guide/introduction). Rotate the watch and toggle reflections to see which highlights move with the camera.
 
-`webgi` enables 3D rendering directly in the browser with advanced post-processing effects, global illumination, and easy-to-use APIs for building interactive 3D model viewers, configurators, and editors, making it ideal for e-commerce, product showcases, and creative applications.
-
-The plugins are added to a [threepipe](../guide/introduction) viewer. The viewer on this page uses them: scroll down to see each plugin in action, or turn each effect on and off with the buttons at the top of the viewer.
+[Compare effects](#basic-rendering) · [Tune global illumination](../plugin/SSGIPlugin.md) · [Install WebGI](#quickstart)
 
 [Examples](https://threepipe.org/examples/?q=webgi) &mdash;
 [Source Code](https://github.com/repalash/threepipe/tree/master/plugins/webgi-plugins) &mdash;
@@ -44,6 +42,9 @@ License: Apache 2.0 from the release after 0.8.0, like threepipe; see the packag
 - [DepthOfFieldPlugin](../plugin/DepthOfFieldPlugin) - Depth of field with focus control ([demo](https://threepipe.org/examples/#depthoffield-plugin/))
 - [SSGIPlugin](../plugin/SSGIPlugin) - Screen space global illumination ([demo](https://threepipe.org/examples/#ssgi-plugin/))
 - [AnisotropyPlugin](../plugin/AnisotropyPlugin) - Blender-like anisotropy material extension for metals ([demo](https://threepipe.org/examples/#anisotropy-plugin/))
+- [TriplanarUVMappingPlugin](../plugin/TriplanarUVMappingPlugin) - Textures projected from three axes, for models without UVs ([demo](https://threepipe.org/examples/#triplanar-uv-mapping-plugin/))
+- [ThinFilmLayerPlugin](../plugin/ThinFilmLayerPlugin) - A film of changing colours over a material, like oil or heat-treated metal ([demo](https://threepipe.org/examples/#thin-film-layer-plugin/))
+- [LayeredMaterialPlugin](../plugin/LayeredMaterialPlugin) - A second layer in the cavities of a surface, like patina, found from its curvature ([demo](https://threepipe.org/examples/#layered-material-plugin/))
 - [AdvancedGroundPlugin](../plugin/AdvancedGroundPlugin) - Ground with baked shadows and planar or SSR reflections ([demo](https://threepipe.org/examples/#advanced-ground-plugin/))
 - [OutlinePlugin](../plugin/OutlinePlugin) - Outline on the objects selected with the PickingPlugin ([demo](https://threepipe.org/examples/#outline-plugin/))
 - [WatchHandsPlugin](../plugin/WatchHandsPlugin) - Animates the hands of a watch model to the current time ([demo](https://threepipe.org/examples/#watch-hands-plugin/))
@@ -169,17 +170,17 @@ Now, let's check out all the plugins in action and how they change the look and 
 
 ## Basic rendering
 
-<div class="effect-toggle-row">Toggle All Plugins <EffectToggle id="basic-rendering-section-toggle"/></div>
-
-The basic rendering of the model without any plugins.
+<div class="effect-toggle-row"><EffectToggle label="Rendering effects" id="basic-rendering-section-toggle"/></div>
 
 <div id="basic-rendering-section" class="r-section">
+
+Start with the effects off. Look at the edge of the watch case, the links in the bracelet and the shadow underneath. Turn the effects back on, then try them individually below.
 
 </div>
 
 ## Reflections and Occlusion
 
-<div class="effect-toggle-row">Toggle SSR + SSAO <EffectToggle id="ssrefl-plugin-toggle"/></div>
+<div class="effect-toggle-row"><EffectToggle label="SSR + SSAO" id="ssrefl-plugin-toggle"/></div>
 
 SSReflection Plugin adds screen space reflections to the scene, SSAO Plugin adds ambient occlusion to the scene.
 
@@ -210,7 +211,7 @@ ssao.pass.numSamples = 8
 
 ## Anti-Aliasing
 
-<div class="effect-toggle-row">Toggle SSAA + TAA <EffectToggle id="ssaa-taa-plugin-toggle"/></div>
+<div class="effect-toggle-row"><EffectToggle label="SSAA + TAA" id="ssaa-taa-plugin-toggle"/></div>
 
 Let's enable the SSAA and TAA plugins to get anti-aliasing to reduce the jagged edges in the rendering.
 
@@ -242,7 +243,7 @@ taa.pass.feedBack.set(0.88, 0.97)
 
 ## HDR Bloom
 
-<div class="effect-toggle-row">Toggle Bloom <EffectToggle id="bloom-plugin-toggle"/></div>
+<div class="effect-toggle-row"><EffectToggle label="Bloom" id="bloom-plugin-toggle"/></div>
 
 Bloom Plugin adds object independent screen space HDR bloom to the scene.
 
@@ -265,7 +266,7 @@ bloom.pass.bloomIterations = 4
 
 ## Depth of Field
 
-<div class="effect-toggle-row">Toggle DoF <EffectToggle id="dof-plugin-toggle"/></div>
+<div class="effect-toggle-row"><EffectToggle label="DoF" id="dof-plugin-toggle"/></div>
 
 Depth of Field Plugin adds a depth of field effect to the scene.
 

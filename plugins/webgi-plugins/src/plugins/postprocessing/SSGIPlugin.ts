@@ -22,9 +22,11 @@ import {
     PhysicalMaterial,
     PipelinePassPlugin,
     ProgressivePlugin,
+    renderableHdrType,
     serialize,
     shaderReplaceString,
     shaderUtils,
+    SpatioTemporalDenoiser,
     SSAAPlugin,
     SSAOPlugin,
     Texture,
@@ -46,9 +48,8 @@ import {
 import samplePointHelpers from './shaders/samplePointHelpers.glsl'
 import ssgiTrace from './shaders/ssgiTrace.glsl'
 import ssgiPatch from './shaders/giPatch.glsl'
-import {SpatioTemporalDenoiser} from '../../passes/SpatioTemporalDenoiser'
 import {VelocityBufferPlugin} from '../buffer/VelocityBufferPlugin'
-import {renderableHdrType} from '../../utils/renderableHdrType'
+import {writesGBuffer} from '../../utils/writesGBuffer'
 
 export type SSGIPluginTarget = WebGLRenderTarget
 
@@ -261,20 +262,6 @@ export class SSGIPlugin
         return this.target
     }
 
-}
-
-/**
- * Whether the G-buffer holds the surface of this material (the rules of GBufferRenderPass.preprocessMaterial). The
- * SSGI buffer at a pixel belongs to the surface in the G-buffer; applied to a surface in front of it, such as glass
- * (transmission) or alpha-blended materials, it would show the occlusion of what is behind that surface.
- */
-function writesGBuffer(material: IMaterial) {
-    const ud = material.userData
-    if (ud.pluginsDisabled) return false
-    const render = ud.renderToDepth ?? ud.renderToGBuffer
-    if (material.transparent) return !!render || material.opacity > 0.99 && !material.map && !material.alphaMap
-    if (Math.abs((material as PhysicalMaterial).transmission || 0) > 0) return !!render
-    return render !== false
 }
 
 @uiFolderContainer('SSGI Pass')
@@ -727,7 +714,6 @@ ${ssgiTrace}
         if (old) this.material.unregisterMaterialExtensions([old])
         this._gbufferUnpackExtension = extension
         if (extension) this.material.registerMaterialExtensions([extension])
-        this.denoiser.setGBufferUnpackExtension(extension, old)
     }
 
     // todo update gbuffer flag like in AO?

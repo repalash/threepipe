@@ -32,18 +32,26 @@ const assetExporter = viewer.addPluginSync(new AssetExporterPlugin())
 // check the existing options
 console.log(assetExporter.exportOptions)
 // enable/disable viewer config/json embedding in glb
-assetExporter.viewerConfig = true
+assetExporter.exportOptions.viewerConfig = true
 // set encryption
-assetExporter.encrypt = true
-assetExporter.encryptKey = 'superstrongpassword' // comment this to get prompted for a key during export.
+assetExporter.exportOptions.encrypt = true
+assetExporter.exportOptions.encryptKey = 'superstrongpassword' // comment this to get prompted for a key during export.
+// the key is never saved: toJSON leaves it out of the plugin's settings (in presets and in the viewer config of exported files)
+
+// on an iPhone or an iPad, an export that may need more memory than Safari allows (about 1 GB, estimated from the
+// geometry and textures) asks the user first (viewer.dialog.confirm): Safari reloads the page when it runs out
+viewer.assetManager.exporter.memoryBudget = 1.5e9 // bytes, Infinity for no check; or {memoryCheck: false} for one export
 
 // export scene as blob
-const blob = assetExporter.exportScene()
-// or export and download directly 
-assetExporter.downloadSceneGlb()
+const blob = await assetExporter.exportScene()
+// or export and download directly
+await assetExporter.downloadSceneGlb()
+
+// export the object selected with the PickingPlugin
+const blob2 = await assetExporter.exportSelected(undefined, true) // true to also download
 
 // export a specific object
 const object = viewer.scene.getObjectByName('objectName')
-const blob2 = assetExporter.exportObject(object, true) // true to also download
+const blob3 = await viewer.export(object, assetExporter.exportOptions)
 ```
 Note: when downloading the model through the plugin, it uses viewer.export, which downloads the files by default, but uploads it to remote destinations when overloaded using `FileTransferPlugin`.

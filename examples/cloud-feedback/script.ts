@@ -22,7 +22,7 @@ async function init() {
     const viewer = new ThreeViewer({
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
-        plugins: [LoadingScreenPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Blue'})],
     })
 
     const cloud = viewer.addPluginSync(new ThreepipeCloudPlugin({

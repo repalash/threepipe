@@ -48,6 +48,20 @@ downloadBlob(glb, 'object.glb')
 
 Check the examples [glb-export](https://threepipe.org/examples/#glb-export/), [gltf-export](https://threepipe.org/examples/#gltf-export/) to see a demo.
 
+::: tip Byte-stable texture export with `TextureLoader2.SAVE_SOURCE_BLOBS`
+
+By default, three.js's `GLTFExporter` re-encodes every embedded texture via `canvas.drawImage`
++ `canvas.toBlob('image/jpeg')` — which is non-deterministic across Chromium builds / GL
+backends, loses quality, and is slow. Enable `TextureLoader2.SAVE_SOURCE_BLOBS = true`
+**before loading textures** and `GLTFWriter2.processTexture` will take a fast path: emit
+the preserved raw bytes directly, skipping the canvas round-trip. Deterministic, quality-
+preserving, faster. Applies to JPEG/PNG textures with `flipY = false` that fit in `maxTextureSize`.
+Trade-off: each loaded image retains ~source-size extra memory. See
+[TextureLoader2](../plugin/TextureLoader2) for details.
+
+:::
+
+
 ::: tip DRACO compression
 
 Models can be processed with [gltf-transform](https://gltf-transform.donmccurdy.com/) to apply DRACO compression and other optimizations after exporting.
@@ -73,6 +87,16 @@ But in some cases it might be required to export your files in other formats, wh
 To export fbx files, `@threepipe/plugin-assimpjs` plugin can be used. Check out the [package docs](../package/plugin-assimpjs#export-to-fbx-convert-to-fbx) and the [fbx-export example](https://threepipe.org/examples/#fbx-export/) for more details.
 
 :::
+
+### Large exports on iPhone and iPad
+
+Safari on an iPhone or an iPad reloads the page, with no error to catch, when the page needs more memory than it allows (about 1.5 to 2 GB, depending on the device). An export holds several copies of the scene at once: before the export of a model, `AssetExporter` estimates the memory it needs ([`estimateExportMemory`](https://threepipe.org/docs/functions/estimateExportMemory.html): the geometry and textures, about 3 times for a GLB, 5 times with Draco compression, once more with encryption). Over `memoryBudget` (1 GB on iOS, no limit elsewhere) it asks the user with `viewer.dialog.confirm` whether to go on; when they say no, nothing is exported (`undefined`).
+
+```typescript
+viewer.assetManager.exporter.memoryBudget = 1.5e9 // bytes; Infinity turns the check off
+viewer.assetManager.exporter.confirmLargeExport = async(message) => myDialog.ask(message) // your own dialog
+await viewer.exportScene({memoryCheck: false}) // no check for this export
+```
 
 ## Exporting Materials
 

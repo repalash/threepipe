@@ -39,6 +39,8 @@ uniform float transmissionSampleBlurScale; // the blur each sample keeps, a frac
 // only the sampled transmitted light, transmissionRawSample); TRANSMISSION_DENOISED == 1 in the transmission render,
 // which reads the denoised light at its pixel instead of tracing.
 uniform sampler2D tTransmissionDenoised;
+// TransmissionDenoisePass.normalDepth: the depth of the nearest denoised glass at each pixel (the G-buffer's packing)
+uniform sampler2D tTransmissionDenoisedDepth;
 vec3 transmissionRawSample = vec3(0.);
 bool transmissionDenoisedSample = false; // getTransmissionSampleRefraction0 returned the denoised light
 
@@ -747,6 +749,20 @@ vec4 transmissionSampleRoughness(const in vec2 uv, const in float roughness, con
     return transmissionSamplerMapTexelToLinear(textureBicubic(transmissionSamplerMap, uv, transmissionDebugLod));
 }
 
+#if TRANSMISSION_DENOISED == 1
+// Whether the denoised light at this pixel is of the surface drawn, at view z `viewZ`: the denoise pass renders the
+// denoised glass depth tested, so where other glass is in front of this one the pixel holds the light of that glass.
+// Compared in the depth of its target (linear from near to far, stored as its square root in 16 bits: unpackDepth),
+// within a few steps of that precision.
+bool transmissionOwnsDenoised(const in float viewZ) {
+    ivec2 size = textureSize(tTransmissionDenoisedDepth, 0);
+    ivec2 texel = clamp(ivec2(gl_FragCoord.xy / vec2(textureSize(tTransmissionDenoised, 0)) * vec2(size)), ivec2(0), size - 1);
+    float stored = unpackDepth(texelFetch(tTransmissionDenoisedDepth, texel, 0).xy);
+    float own = viewZToDepth(viewZ);
+    return abs(stored - own) <= 8. * max(sqrt(own), 1e-3) / 65535.;
+}
+#endif
+
 // getTransmissionSample for the models 1-4: where the ray leaves the glass (transmissionExit), then where it meets the
 // opaque scene behind (transmissionTraceRay), sampled there with the level of the mode.
 // The arguments are the ones of getIBLVolumeRefraction; fragCoord and rayExit are three's (unused here, the model
@@ -859,8 +875,8 @@ vec4 getTransmissionSampleRefraction0(const in vec2 fragCoord, const in float ro
 #if TRANSMISSION_DENOISED == 1
     // the denoised sampled light of this pixel (TransmissionDenoisePass); the path inside the glass above is this
     // pixel's own (the attenuation uses it), up to an opaque object inside it. Smooth pixels (a roughness map with
-    // zeros) keep their own ray below.
-    if (roughness > 0.) {
+    // zeros) keep their own ray below, and so do pixels where the denoised light is of other glass in front of this one.
+    if (roughness > 0. && transmissionOwnsDenoised(entryView.z)) {
         transmissionDenoisedSample = true;
         return vec4(texture2D(tTransmissionDenoised, gl_FragCoord.xy / vec2(textureSize(tTransmissionDenoised, 0))).rgb, 1.);
     }

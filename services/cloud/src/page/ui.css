@@ -1,6 +1,7 @@
 /* The look of the threepipe cloud pages (/ui.css, src/page.ts): the clean colour mode of @threepipe/plugin-tweakpane
    (plugins/tweakpane/src/tpTheme.css, tpTheme-clean / tpTheme-clean-dark), like the panels of a design tool: Inter,
-   11-12px text, 24-28px fields on a grey fill, grey labels, sections split by thin lines, outlined buttons, one blue accent.
+   11-12px text, 24-28px fields on a grey fill, grey labels, sections split by thin lines, outlined buttons. The main button is black (white in the
+   dark), what is chosen is grey; the one accent, for small things, is the amber of the threepipe logo, dark enough to read as text.
    Light and dark follow the system unless <html data-theme="light|dark"> (the switch in the side bar, ui.client.js). */
 :root {
     color-scheme: light dark;
@@ -14,10 +15,10 @@
     --field-hover: light-dark(#ededed, #404040);
     --hover: light-dark(#f5f5f5, #383838);
     --active: light-dark(#ebebeb, #444444);
-    --accent: #0d99ff;
-    --accent-fg: #ffffff;
-    --accent-hover: #0b87e0;
-    --selected: light-dark(#e5f4ff, rgba(13, 153, 255, .22));
+    --accent: light-dark(#b25500, #ffb74b);
+    --accent-fg: light-dark(#ffffff, #241605);
+    --accent-hover: light-dark(#8f4400, #ffcc80);
+    --selected: light-dark(#e9e9ec, #3d3d42);
     --danger: light-dark(#e03e1a, #ff7262);
     --success: light-dark(#14ae5c, #3dd68c);
     --warning: light-dark(#b86200, #ffcd29);
@@ -59,10 +60,10 @@ button, .btn {
 }
 button:hover, .btn:hover { background: var(--hover); text-decoration: none }
 button:active, .btn:active { background: var(--active) }
-button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
+button:focus-visible, .btn:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--fg); outline-offset: 1px }
 button[disabled] { opacity: .45; cursor: default; background: transparent }
-button.primary, .btn.primary { background: var(--accent); color: var(--accent-fg); box-shadow: none }
-button.primary:hover, .btn.primary:hover { background: var(--accent-hover) }
+button.primary, .btn.primary { background: var(--fg); color: var(--bg); box-shadow: none }
+button.primary:hover, .btn.primary:hover { background: color-mix(in srgb, var(--fg) 85%, var(--bg)) }
 button.dark, .btn.dark { background: var(--fg); color: var(--bg); box-shadow: none }
 button.dark:hover, .btn.dark:hover { opacity: .88; background: var(--fg) }
 button.danger { color: var(--danger) }
@@ -105,7 +106,7 @@ input[type="checkbox"]:checked::after { content: ""; width: 7px; height: 4px; bo
 }
 .pill.accent { background: var(--selected); color: var(--accent) }
 .dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 8px; background: var(--faint) }
-.c-new { --c: var(--muted) } .c-in_progress { --c: var(--accent) } .c-waiting_reporter { --c: var(--warning) } .c-closed { --c: var(--success) } .c-spam { --c: var(--danger) }
+.c-new { --c: var(--muted) } .c-in_progress { --c: var(--info) } .c-waiting_reporter { --c: var(--warning) } .c-closed { --c: var(--success) } .c-spam { --c: var(--danger) }
 .c-bug { --c: var(--danger) } .c-question { --c: var(--info) } .c-idea { --c: var(--success) } .c-other { --c: var(--muted) }
 .dot[class*="c-"] { background: var(--c, var(--faint)) }
 .pill[class*="c-"] { color: var(--c, var(--muted)) }
@@ -115,8 +116,7 @@ input[type="checkbox"]:checked::after { content: ""; width: 7px; height: 4px; bo
 .frame { display: grid; grid-template-columns: 240px minmax(0, 1fr) auto; height: 100vh }
 #side { border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; overflow-y: auto }
 .brand { display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 16px; font-size: 12px; font-weight: 600; flex: 0 0 auto }
-.brand .mark { width: 20px; height: 20px; border-radius: 5px; background: var(--fg); color: var(--bg); display: grid; place-items: center }
-.brand .mark svg { width: 14px; height: 14px; stroke-width: 1.6 }
+.brand img { width: 22px; height: 22px }
 .nav { padding: 4px 8px; display: flex; flex-direction: column; gap: 2px }
 .nav-h { padding: 12px 8px 4px; font-size: 11px; font-weight: 600; color: var(--muted) }
 .nav a {
@@ -132,10 +132,12 @@ input[type="checkbox"]:checked::after { content: ""; width: 7px; height: 4px; bo
 .side-foot { margin-top: auto; padding: 12px 16px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 12px }
 .nav.flat { padding: 0; margin: 0 -8px }
 .me { display: flex; align-items: center; gap: 8px; min-width: 0 }
-.avatar { width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-size: 11px; font-weight: 600; flex: 0 0 24px; text-transform: uppercase }
+.avatar { width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: var(--accent-fg); display: grid; place-items: center; font-size: 11px; font-weight: 600; flex: 0 0 24px; text-transform: uppercase }
+.me .profile { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; min-height: 36px; margin: -4px 0 -4px -6px; padding: 4px 6px; border-radius: var(--radius); color: var(--fg); text-decoration: none; user-select: none }
+.me .profile:hover { background: var(--hover) }
 .me .who { min-width: 0; flex: 1; line-height: 1.25 }
 .me .who b { display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-.me .who span { font-size: 11px; color: var(--muted) }
+.me .who > span { display: block; font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .usage { font-size: 11px; color: var(--muted) }
 .bar { height: 4px; border-radius: 2px; background: var(--field); overflow: hidden; margin-top: 4px }
 .bar i { display: block; height: 100%; background: var(--accent); border-radius: 2px }
@@ -186,6 +188,17 @@ table.list { width: 100%; border-collapse: collapse; table-layout: fixed }
 .w80 { width: 80px } .w90 { width: 90px } .w96 { width: 96px } .w110 { width: 110px } .w130 { width: 130px } .w160 { width: 160px } .w200 { width: 200px }
 .more { display: flex; justify-content: center; padding: 12px }
 
+/* the loading state (UI.wait): one logo in place of the content. It comes after a moment, so a quick answer never shows it */
+.wait { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; min-height: min(56vh, 440px); padding: 24px; color: var(--muted); font-size: 12px; text-align: center;
+    animation: wait-in .3s .25s both }
+.wait img { width: 96px; aspect-ratio: 1 }
+.wait.small { min-height: 0; gap: 8px; font-size: 11px }
+.wait.small img { width: 36px }
+/* a signed-in page before its first answer: neither the page nor the sign-in card is there yet */
+#boot { min-height: 100vh }
+body:has(#app:not([hidden])) #boot, body:has(#login:not([hidden])) #boot { display: none }
+@keyframes wait-in { from { opacity: 0 } }
+
 .empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; padding: 64px 24px; color: var(--muted) }
 .empty .big { width: 48px; height: 48px; border-radius: 12px; background: var(--field); display: grid; place-items: center; color: var(--faint) }
 .empty .big svg { width: 24px; height: 24px }
@@ -231,6 +244,8 @@ details.sec > summary .n, .sec > .sh .n { color: var(--muted); font-weight: 400 
 .text { white-space: pre-wrap; word-break: break-word; font-size: 12px; line-height: 1.5 }
 .note { font-size: 11px; color: var(--muted) }
 pre { margin: 0; max-height: 320px; overflow: auto; white-space: pre-wrap; word-break: break-word; font: 10.5px/1.55 var(--mono); background: var(--field); border-radius: var(--radius); padding: 8px 10px }
+pre.doc { max-height: none; font-size: 11px }
+mark { background: light-dark(#fff3a3, rgba(255, 214, 10, .35)); color: inherit; border-radius: 2px }
 img.shot { display: block; max-width: 100%; max-height: 280px; border-radius: var(--radius); box-shadow: 0 0 0 1px var(--line); background: var(--canvas) }
 .files a { cursor: pointer }
 .share { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 6px; background: var(--field) }
@@ -269,6 +284,8 @@ dialog h2 { font-size: 13px }
 dialog p { color: var(--muted); margin: 0; font-size: 12px }
 dialog input:not([type="checkbox"]) { height: 28px; font-size: 12px }
 dialog textarea { font-size: 12px }
+dialog .field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted) }
+dialog .field input { color: var(--fg); flex: 0 0 28px }
 dialog .seg { align-self: flex-start }
 dialog .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px }
 dialog .row button { height: 28px; padding: 0 12px }
@@ -285,7 +302,7 @@ dialog .row button { height: 28px; padding: 0 12px }
 }
 .toast.error { background: var(--danger); color: #fff }
 @keyframes toast-in { from { opacity: 0; transform: translateY(6px) } }
-@media (prefers-reduced-motion: reduce) { .toast { animation: none } details.sec > summary::before { transition: none } }
+@media (prefers-reduced-motion: reduce) { .toast, .wait { animation: none } details.sec > summary::before { transition: none } }
 
 /* ---------- narrow screens: the side bar on top, the panel over the list ---------- */
 @media (max-width: 760px) {

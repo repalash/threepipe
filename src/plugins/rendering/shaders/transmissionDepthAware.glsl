@@ -5,8 +5,13 @@
 //
 // The blur is a Gaussian on the plane of the surface seen through the glass (Filament, PostProcessManager.cpp,
 // prepareMipmapSSR, and surface_light_indirect.fs, evaluateRefraction):
-//   sigma (tan theta) = a / sqrt(2)              spherical Gaussian of GGX, a = alpha = perceptualRoughness^2
+//   sigma (tan theta) = k * a / sqrt(2)          spherical Gaussian of GGX, a = alpha = perceptualRoughness^2
 //   sigma_world       = sigma * distance         distance = gap behind the glass + weight * length inside the glass
+// k = 1.16: light through glass crosses two rough surfaces, the entry and the exit. The GGX lobes of both, refracted
+// (ior 1.5), fit as one Gaussian edge, are 1.16 times the a / sqrt(2) of one (a Monte Carlo of the shader's sampler;
+// 1.13 to 1.16 for roughness 0.15 to 0.35). Checked against Blender Cycles (GGX glass, 2048 samples): a 6 mm rough
+// slab 2 to 6 cm in front of an edge: the blur within 5% for roughness 0.2 to 0.35, 11% wider at 0.5; a solid
+// sphere 2 cm in front, with weight 0.5 (TransmissionPlugin.thicknessWeight): half the error of k = 1 and weight 0.
 //   pixel size        = 2 * z / (P[1][1] * H)    = z * 2 tan(fov / 2) / H; orthographic: 2 / (P[1][1] * H)
 // where z is the view depth of the surface seen through the glass (the sampled point) and H the height of level 0.
 // Filament sets distance to 1 m for refraction; here it is measured from the G-buffer depth.
@@ -89,7 +94,7 @@ vec4 transmissionSampleDepthAwareAt(const in vec2 uv, const in float roughness, 
     }
 
     float alpha = pow2(transmissionRoughnessWithPath(roughness, ior));
-    float sigmaTan = alpha * 0.70710678; // a / sqrt(2)
+    float sigmaTan = alpha * 0.70710678 * 1.16; // k * a / sqrt(2), see the top of this file
     // projMatrix[1][1] * H / 2: pixels per world unit at view depth 1 (perspective), or everywhere (orthographic)
     float pixelsPerUnit = projMatrix[1][1] * transmissionSamplerSize.y * 0.5;
     bool perspective = isPerspectiveMatrix(projMatrix);

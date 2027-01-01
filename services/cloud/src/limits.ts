@@ -13,11 +13,37 @@ const HOUR = 60 * 60
 export const DAY = 24 * HOUR
 
 // ---- uploads (src/uploads.ts, src/drive.ts, src/buckets.ts) ----
-/** One file per PUT, streamed through the Worker. */
+/** One file per PUT, streamed through the Worker (Cloudflare takes at most 100 MB in one request on our plan). */
 export const UPLOAD_MAX_BYTES = 90 * MB
+/**
+ * A bigger file goes up in parts (src/parts.ts), each UPLOAD_PART_BYTES but the last, up to UPLOAD_FILE_MAX_BYTES: the
+ * largest file anywhere (s/ b/ p/ a/, the drive, the staff buckets). R2 takes parts of 5 MB at least (but the last).
+ */
+export const UPLOAD_FILE_MAX_BYTES = GB
+export const UPLOAD_PART_BYTES = 50 * MB
 /** Many files per POST (multipart, read into the Worker's memory, 128 MB): bytes and files per request. */
 export const UPLOAD_BATCH_BYTES = 40 * MB
 export const UPLOAD_BATCH_FILES = 500
+/**
+ * An a/ folder (src/assetFolders.ts): its files, and the bytes of its manifest (a D1 row, which takes up to 2 MB). A
+ * removal writes a tombstone per file in one request, well inside the 10,000 subrequests of a request.
+ */
+export const ASSET_FOLDER_FILES = 5000
+export const ASSET_FOLDER_MANIFEST_BYTES = 1024 * 1024
+/**
+ * New a/ folders a member declares in 24 hours (staff: no limit): each is a D1 row of up to ASSET_FOLDER_MANIFEST_BYTES
+ * that stays (only staff remove a folder).
+ */
+export const ASSET_FOLDER_DECLARES_DAILY = 100
+/**
+ * Hex characters of an a/ folder's id (the start of its manifest's sha256): 64 bits. With n folders two share an id with
+ * a chance of about n² / 2^65: 3e-8 at a million folders, 3e-4 at a hundred million (8 characters, 32 bits, gave 1% at
+ * ten thousand and 50% at 77,000). Also never the length of an a/ file's short hash (8), so the two never meet. A URL
+ * keeps its id forever: never shortened.
+ */
+export const ASSET_FOLDER_ID_HEX = 16
+/** Tombstones one DELETE of an a/ folder writes (R2 puts are subrequests); a bigger folder: DELETE again until `remaining` is 0. */
+export const ASSET_FOLDER_REMOVE_BATCH = 2000
 /** A .md file bigger than this is served as it is, not rendered (the worker's CPU time). */
 export const MARKDOWN_RENDER_BYTES = 2 * 1024 * 1024
 /** POST /api/v1/buckets/<bucket>/missing: paths per call. */
@@ -31,7 +57,8 @@ export const MISSING_PATHS_MAX = 500
 /** s/ b/ p/ files: a minute in browsers and at the edge. */
 export const FILES_BROWSER_CACHE = 'public, max-age=60'
 export const FILES_EDGE_CACHE = 'max-age=60'
-/** a/ files never change (the name has the hash): a year, in browsers and at the edge (a staff removal purges it). */
+/** a/ files never change (the name has the hash, a folder's id the hash of its manifest): a year, in browsers and at the
+ * edge (a staff removal purges it). */
 export const ASSET_CACHE = 'public, max-age=31536000, immutable'
 /** A 404 or 410 of a public path: never in browsers, a minute at the edge (the upload that adds the file shows then). */
 export const MISSING_EDGE_CACHE = 'max-age=60'
@@ -45,10 +72,12 @@ export const CATALOG_EDGE_CACHE = 'max-age=86400, stale-while-revalidate=3600'
 export const ACCESS_KEY_SECONDS = 30 * DAY
 /** An app key (Sign in with threepipe); the app asks again, silently once approved. */
 export const APP_KEY_SECONDS = DAY
+/** The app key of one of our own apps (OWN_APPS): people stay signed in there, as in any app they use. */
+export const OWN_APP_KEY_SECONDS = 30 * DAY
 
 // ---- drive (src/drive.ts) ----
 /** The sum of a user's drive files, per role. */
-export const DRIVE_QUOTA: Record<'member' | 'staff' | 'admin', number> = {member: 1 * GB, staff: 50 * GB, admin: 50 * GB}
+export const DRIVE_QUOTA: Record<'member' | 'staff' | 'admin', number> = {member: 5 * GB, staff: 50 * GB, admin: 50 * GB}
 /** Signed URLs of private items: the default and the longest. */
 export const SIGN_DEFAULT_SECONDS = HOUR
 export const SIGN_MAX_SECONDS = 7 * DAY
@@ -64,7 +93,11 @@ export const DRIVE_LIST_MAX = 1000
 /** Folder depth followed when resolving a path. */
 export const FOLDER_DEPTH_MAX = 64
 
-/** Names people give a project or an access link: characters kept. */
+// ---- invites (src/invites.ts) ----
+/** The drive quota an invite gives (a member's is DRIVE_QUOTA.member). No caps on an invite's sign-ups or days. */
+export const INVITE_DRIVE_QUOTA = 10 * GB
+
+/** Names people give a project, an access link or an invite: characters kept. */
 export const LABEL_MAX = 100
 
 // ---- projects and reports (src/projects.ts, src/reports.ts) ----
@@ -96,6 +129,13 @@ export const REPORTS_DAILY = {
     /** bytes of attached files, all reports */
     fileBytes: 20 * GB,
 }
+
+// ---- votes on the catalog's assets (src/votes.ts) ----
+/** Votes in 24 hours, by who votes: anonymous ones per IP address (a school or an office shares one). */
+export const VOTES_DAILY: Record<'staff' | 'user' | 'anon', number> = {staff: 5000, user: 1000, anon: 300}
+
+/** Assets a user can like (src/likes.ts). */
+export const LIKES_MAX = 5000
 
 // ---- per user ----
 /** A user's row of user_limits (set by an admin): each one set replaces the role's limit. */

@@ -40,7 +40,7 @@ Run them in the repository root, unless the table says otherwise.
 | `npm run build:all` | Builds the core, every plugin and the examples (turbo, cached) | To test everything as it is deployed |
 | `npm run build-examples` / `npm run watch-examples` | Compiles the examples to JavaScript (once / on change), for `npm run serve` | To test the examples as they are deployed |
 | `npm run serve` | Static server for the built files on http://localhost:9229 | With `build:all`, `build-examples` or `watch-examples` |
-| `npm run lint` | Oxlint with the rules in `.oxlintrc.json` (every rule is an error, the code passes them all) | Before a pull request |
+| `npm run lint` | Oxlint with the rules in `.oxlintrc.json` (every rule is an error, the code passes them all), and `scripts/check-target-dispose.mjs`: a render target is disposed with `renderManager.disposeTarget()` or an explicit `dispose(false)`, not `dispose()` | Before a pull request |
 | `npm run typecheck` | Type-checks the core (TypeScript 7) | Before a pull request |
 | `npm run test:unit` | Unit tests (vitest) | Before a pull request |
 | `npm run test:e2e` | Browser tests (playwright), against the built files | Before a pull request that changes rendering |
@@ -93,7 +93,7 @@ link, and follow it. See `services/cloud/README.md`.
 ## Branches and sites
 
 - `master` is the one branch: pull requests are based on it and squash merged into it. `lane/rNNN` is a three.js
-  upgrade and `next` the prereleases of `master` (see Prereleases); `cloud` deploys cloud.threepipe.org
+  upgrade and `next` the prereleases of `master` (see Prereleases); `cloud` deploys cloud.threepipe.org and studio.threepipe.org
   (`git push origin master:cloud`). These three are never merged back into `master`.
 - A `version` in a `package.json` changes only in a release pull request (see Publishing): a push to `master` publishes
   every version that is not on npm yet. A change adds its entry under `## [Unreleased]` in the `CHANGELOG.md` of each
@@ -142,6 +142,19 @@ link, and follow it. See `services/cloud/README.md`.
 - The milestone is the release it is for. Labels: `lane` (three.js upgrade), `stacked`, `blocked` (waits on something
   outside the repository), `later` (not planned yet).
 
+### Assets
+
+No images, videos, models, HDRIs, fonts or other binary files in git, also not for tests: every clone downloads them for
+good, whatever is deleted later. Put them on threepipe cloud and use the URL:
+
+- What an app, an example or a test loads: a sealed folder, `npm run cloud:upload -- <folder> a/ --folder`. It never changes;
+  a new version is a new folder.
+- A sample other people can use too: the [asset catalog](website/guide/asset-catalog.md), if it isn't there already.
+- A picture or a video for a pull request: `npm run cloud:upload -- demo.mp4 b/threepipe/pr-<number>/demo.mp4`.
+
+The website's own icons and pictures in `website/public` are the exception. Check with
+`git diff --numstat origin/master...HEAD | grep '^-'`: it lists the binary files a branch adds, and should be empty.
+
 ## Building
 
 Builds run through [Turborepo](https://turborepo.com): packages build in parallel in dependency order, and a package whose inputs did not change is restored from the cache in `.turbo/` instead of being built again.
@@ -159,7 +172,7 @@ Turbo options can be passed through, for example `npx turbo run build --filter=@
 
 A release is one pull request into `master`. For the core and for each package in it -
 - Update the package version in `package.json`, and turn its `## [Unreleased]` entries into a `## [<version>]` section of its `CHANGELOG.md`. Raise the peer ranges on it in the packages that need the new version.
-- Merge it. The "Publish packages to npm" workflow ([repalash/release-tools](https://github.com/repalash/release-tools)) builds and checks every package whose version is not on npm, posts to Discord with the approval link and a Claude review, waits for the `npm-publish` environment approval, publishes with npm trusted publishing, and pushes the release tags (`v0.0.1` for core, `@threepipe/plugin-name-0.0.1` for a plugin).
+- Merge it. The "Publish packages to npm" workflow ([repalash/release-tools](https://github.com/repalash/release-tools)) builds and checks every package whose version is not on npm, posts to Discord with the approval link and a Claude review (also a comment on the release PR; the run's notify job log names the review session), waits for the `npm-publish` environment approval, publishes with npm trusted publishing, and pushes the release tags (`v0.0.1` for core, `@threepipe/plugin-name-0.0.1` for a plugin).
 - When the run ends, threepipe.org is deployed with the new versions (see Branches and sites).
 - Each package builds with its docs (`npm run build && npm run docs`), in dependency order. A package whose build fails is left out of that release, with the packages that depend on it; the notice lists them and the others are published. `npm run test:types` must pass for any release (it checks the core with plugin-tweakpane); the examples' type check only warns.
 

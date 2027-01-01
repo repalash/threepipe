@@ -15,7 +15,7 @@ async function init() {
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         renderScale: 'auto',
         msaa: true,
-        plugins: [LoadingScreenPlugin, PickingPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Paper', colors: ['#2d6cdf', '#f2a33a', '#3aa676']}), PickingPlugin],
     })
     // after the viewer is made: it shows viewer.uiConfig
     viewer.addPluginSync(ViewerUiConfigPlugin)

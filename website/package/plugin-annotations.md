@@ -3,7 +3,9 @@ prev:
   text: '@threepipe/plugin-troika-text'
   link: './plugin-troika-text'
 
-next: false
+next:
+  text: '@threepipe/plugin-materialx'
+  link: './plugin-materialx'
 
 aside: false
 ---

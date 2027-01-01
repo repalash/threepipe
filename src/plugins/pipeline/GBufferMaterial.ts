@@ -1,5 +1,6 @@
 import type {ICamera, IMaterial, IMaterialParameters, IObject3D, PhysicalMaterial} from '../../core'
 import {
+    BackSide,
     Blending,
     BufferGeometry,
     Camera,
@@ -9,6 +10,7 @@ import {
     GLSL3, Group,
     NoBlending,
     NormalMapTypes,
+    ObjectSpaceNormalMap,
     Object3D,
     Scene,
     ShaderMaterialParameters,
@@ -22,7 +24,7 @@ import {
 } from 'three'
 import GBufferMatVert from './shaders/GBufferPlugin.mat.vert.glsl'
 import GBufferMatFrag from './shaders/GBufferPlugin.mat.frag.glsl'
-import {updateMaterialDefines} from '../../materials'
+import {type MaterialExtension, updateMaterialDefines} from '../../materials'
 import {ShaderMaterial2} from '../../core/material/ShaderMaterial2'
 
 export interface GBufferUpdaterContext {
@@ -90,9 +92,17 @@ export class GBufferMaterial extends ShaderMaterial2 {
      */
     stableSource = false
 
-    onBeforeRender(renderer: WebGLRenderer, scene: Scene, camera: Camera, geometry: BufferGeometry, object: Object3D, group: Group) {
-        super.onBeforeRender(renderer, scene, camera, geometry, object, group)
+    /**
+     * The material of the object in the current draw (see {@link IMaterial.sourceMaterial}): the material extensions
+     * read the settings of the source material from it. Set before the extensions' `onObjectRender`, cleared after the
+     * draw.
+     */
+    sourceMaterial?: IMaterial
 
+    /** The extensions of the source material that the shared material registered for the current draw */
+    private _drawExtensions?: MaterialExtension[]
+
+    onBeforeRender(renderer: WebGLRenderer, scene: Scene, camera: Camera, geometry: BufferGeometry, object: Object3D, group: Group) {
         let isOverridden = false
 
         let material = this._sourceMaterial((object as any).material, group)
@@ -102,6 +112,22 @@ export class GBufferMaterial extends ShaderMaterial2 {
             // (customGBufferMaterial) is the object's look and only takes the alpha from it
             isOverridden = !this.stableSource
         }
+        // before super, which calls the onObjectRender of the extensions: they read the source material from it
+        this.sourceMaterial = material || undefined
+        // the shared material draws the objects of all materials: it registers the extensions of each draw's material,
+        // before super too, so that their onObjectRender runs for this draw. A variant registered them when it was made.
+        if (!this.stableSource && material?.materialExtensions?.length) {
+            // only the ones it does not have: onAfterRender removes these, not the material's own
+            const own = this.materialExtensions || []
+            const added = material.materialExtensions.filter(e => !own.includes(e))
+            if (added.length) {
+                this.registerMaterialExtensions(added)
+                this._drawExtensions = added
+            }
+        }
+
+        super.onBeforeRender(renderer, scene, camera, geometry, object, group)
+
         if (!material) return
 
         this._beginFlagsOnlyDraw(renderer, object, group, material)
@@ -138,7 +164,6 @@ export class GBufferMaterial extends ShaderMaterial2 {
         const alphaMap = this.uniforms.alphaMap.value as Texture | null
         const channel = (t: Texture | null) => t ? t.channel || 0 : -1
         const uvName = (c: number) => c > 0 ? 'uv' + c : 'uv'
-        const uses = (c: number) => channel(map) === c || channel(alphaMap) === c ? 1 : undefined
         updateMaterialDefines({
             ['USE_MAP']: map ? 1 : undefined,
             ['MAP_UV']: map ? uvName(channel(map)) : undefined,
@@ -146,9 +171,6 @@ export class GBufferMaterial extends ShaderMaterial2 {
             ['ALPHAMAP_UV']: alphaMap ? uvName(channel(alphaMap)) : undefined,
             // an inverted alpha map (`userData.inverseAlphaMap`, as PhysicalMaterial reads it) cuts the same pixels
             ['INVERSE_ALPHAMAP']: alphaMap && material.userData.inverseAlphaMap ? 1 : undefined,
-            ['USE_UV1']: uses(1),
-            ['USE_UV2']: uses(2),
-            ['USE_UV3']: uses(3),
         }, this)
 
         if (isOverridden) {
@@ -159,11 +181,15 @@ export class GBufferMaterial extends ShaderMaterial2 {
         } else {
             if (material.side !== undefined) this.side = material.side ?? DoubleSide
 
+            // the scales negated for back side materials, as three.js does for its own (WebGLMaterials)
             setMap('bumpMap')
-            if (material.bumpScale !== undefined) this.uniforms.bumpScale.value = material.bumpScale
+            if (material.bumpScale !== undefined) this.uniforms.bumpScale.value = material.side === BackSide ? -material.bumpScale : material.bumpScale
 
             setMap('normalMap')
-            if (material.normalScale !== undefined) this.uniforms.normalScale.value.copy(material.normalScale)
+            if (material.normalScale !== undefined) {
+                this.uniforms.normalScale.value.copy(material.normalScale)
+                if (material.side === BackSide) this.uniforms.normalScale.value.negate()
+            }
             if (material.normalMapType !== undefined) this.normalMapType = material.normalMapType
             if (material.flatShading !== undefined) this.flatShading = material.flatShading
 
@@ -175,12 +201,33 @@ export class GBufferMaterial extends ShaderMaterial2 {
             if (material.wireframeLinewidth !== undefined) this.wireframeLinewidth = material.wireframeLinewidth
 
             updateMaterialDefines({
-                ['USE_DISPLACEMENTMAP']: this.uniforms.displacementMap.value ? 1 : undefined,
-                ['DISPLACEMENTMAP_UV']: this.uniforms.displacementMap.value ? 'uv' : undefined, // todo use getChannel, see WebGLPrograms.js
                 ['ALPHA_I_RGBA_PACKING']: material.userData.ALPHA_I_RGBA_PACKING ? 1 : undefined,
                 ['FORCED_LINEAR_DEPTH']: material.userData.forcedLinearDepth ?? undefined, // todo add to DepthBufferPlugin as well.
             }, this)
         }
+
+        // the normal, bump and displacement maps (set above, none for a GBuffer material set on the object): three.js
+        // compiles their chunks only for a material with its own maps, as `map` above. With a tangent attribute, the
+        // render uses it for the normal map (USE_TANGENT), the G-buffer the derivative frame of normal_fragment_begin
+        const normalMap = this.uniforms.normalMap.value as Texture | null
+        const bumpMap = this.uniforms.bumpMap.value as Texture | null
+        const displacementMap = this.uniforms.displacementMap.value as Texture | null
+        const uses = (c: number) => [map, alphaMap, normalMap, bumpMap, displacementMap].some(t => channel(t) === c) ? 1 : undefined
+        updateMaterialDefines({
+            ['USE_NORMALMAP']: normalMap ? 1 : undefined,
+            ['NORMALMAP_UV']: normalMap ? uvName(channel(normalMap)) : undefined,
+            ['USE_NORMALMAP_TANGENTSPACE']: normalMap && this.normalMapType === TangentSpaceNormalMap ? 1 : undefined,
+            ['USE_NORMALMAP_OBJECTSPACE']: normalMap && this.normalMapType === ObjectSpaceNormalMap ? 1 : undefined,
+            ['USE_BUMPMAP']: bumpMap ? 1 : undefined,
+            ['BUMPMAP_UV']: bumpMap ? uvName(channel(bumpMap)) : undefined,
+            // the legacy bump scale of the source (`legacyBumpScale`): bumpmap_pars_fragment is patched for it (MaterialManager)
+            ['BUMP_MAP_SCALE_LEGACY']: bumpMap && material.defines?.BUMP_MAP_SCALE_LEGACY !== undefined ? '1' : undefined,
+            ['USE_DISPLACEMENTMAP']: displacementMap ? 1 : undefined,
+            ['DISPLACEMENTMAP_UV']: displacementMap ? uvName(channel(displacementMap)) : undefined,
+            ['USE_UV1']: uses(1),
+            ['USE_UV2']: uses(2),
+            ['USE_UV3']: uses(3),
+        }, this)
 
         const flags = this.uniforms.flags.value
         this._updateFlagsUniform(flags, material, renderer, scene, camera, geometry, object)
@@ -190,15 +237,9 @@ export class GBufferMaterial extends ShaderMaterial2 {
         this.uniformsNeedUpdate = true
 
         // todo: do the same in DepthBufferPlugin and NormalBufferPlugin
-        // what about the material extension settings in the userData of the source materials?
-        // wont this be very expensive? todo we should expect devs to expose their own gbuffer material instance if they want to use some extension
-        // a variant registered them when it was made, and its defines change only with its key (updateMaterialDefines
-        // above sets needsUpdate then)
+        // a variant's defines change only with its key (updateMaterialDefines above sets needsUpdate then); the shared
+        // material rebuilds the program parameters of every draw, for the extensions of the source material
         if (!this.stableSource) {
-            if (material.materialExtensions?.length) {
-                this.registerMaterialExtensions(material.materialExtensions)
-            }
-
             // this.transparent = true
             this.needsUpdate = true
         }
@@ -286,13 +327,15 @@ export class GBufferMaterial extends ShaderMaterial2 {
     onAfterRender(renderer: WebGLRenderer, scene: Scene, camera: Camera, geometry: BufferGeometry, object: Object3D, group: Group) {
         super.onAfterRender(renderer, scene, camera, geometry, object, group)
         this._endFlagsOnlyDraw(renderer)
+        this.sourceMaterial = undefined
+        // the extensions the shared material registered for this draw (also for a GBuffer material set on the object)
+        if (this._drawExtensions) {
+            this.unregisterMaterialExtensions(this._drawExtensions)
+            this._drawExtensions = undefined
+        }
 
         const material = this._sourceMaterial((object as any).material, group)
         if (!material || material === this as any) return
-
-        if (material.materialExtensions?.length) {
-            this.unregisterMaterialExtensions(material.materialExtensions)
-        }
 
         this.reset()
     }

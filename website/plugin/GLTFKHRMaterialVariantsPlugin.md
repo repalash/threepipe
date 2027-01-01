@@ -1,7 +1,7 @@
 ---
 prev:
-    text: 'PathToolPlugin'
-    link: './PathToolPlugin'
+    text: 'DecalsPlugin'
+    link: './DecalsPlugin'
 
 next:
     text: 'SimplifyModifierPlugin'

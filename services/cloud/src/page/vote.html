@@ -1,0 +1,39 @@
+<!-- The voting page of the catalog (/catalog/vote, src/catalogPage.ts): two sets or two assets, which one looks better. Its API: src/votes.ts.
+     Look: /ui.css and /catalog/vote.css. -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Which one looks better? · threepipe catalog</title>
+<meta name="description" content="Pick the better one of two 3D models, materials or environments, and help rank the threepipe catalog.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/ui.css">
+<link rel="stylesheet" href="/catalog/vote.css">
+<script src="/ui.js" defer></script>
+<script src="/catalog/vote.js" defer></script>
+</head>
+<body>
+<div id="login" class="center" hidden></div>
+<div id="app" class="frame">
+  <nav id="side"></nav>
+  <main class="vote">
+    <header>
+      <h1 id="title"></h1>
+      <p id="text"></p>
+      <div class="kinds" id="modes" role="group" aria-label="How to play"></div>
+      <div class="kinds" id="kinds" role="group" aria-label="What to compare"></div>
+    </header>
+    <div class="pair" id="pair" aria-live="polite"></div>
+    <div class="acts" id="acts">
+      <button type="button" data-act="undo" title="Back to the pair before, to change its vote (Z or Backspace)"><kbd>Z</kbd><span>Undo</span></button>
+      <button type="button" data-vote="bad" title="Both are bad (down arrow, S or 3)"><kbd>↓</kbd><span>Both bad</span></button>
+      <button type="button" data-vote="skip" title="No vote (space, up arrow, W or 4)"><kbd>Space</kbd><span>Can't compare</span></button>
+      <button type="button" data-act="zoom" title="A closer look: F, or the wheel over a picture"><kbd>F</kbd><span>Zoom</span></button>
+    </div>
+    <footer><span id="count"></span><span id="last"></span><span class="more"><button type="button" class="ghost" id="rank" data-act="rank" hidden>Rank now</button><button type="button" class="ghost" data-act="sets">Set ranking</button></span></footer>
+  </main>
+  <aside id="panel"></aside>
+</div>
+</body>
+</html>

@@ -2,6 +2,8 @@
 // loads: no ground and a transparent background, so a model that has its own ground or background keeps it.
 import {
     EasingFunctions,
+    AnimationClip,
+    AnimationMixer,
     Box3,
     DataUtils,
     HalfFloatType,
@@ -55,15 +57,33 @@ const size = parseInt(query.get('size') ?? '512')
 const videoSeconds = parseFloat(query.get('video') ?? '3') // 0: no video
 // the extension to load it as, when the URL's own doesn't pick the loader (metadata.files[].load_as in the catalog)
 const loadAs = query.get('format') ?? undefined
-// the renderer of the asset's kind: model, environment (chrome and matte balls in front of it) or material (a sphere with
-// it, under the studio HDRI)
+// the renderer of the asset's kind: model, environment (chrome and matte balls in front of it), material (a sphere with
+// it, under the studio HDRI) or animation (the clip, played on `avatar`)
 const kind = query.get('kind') ?? 'model'
+// animation: the model it plays on (its preview_on link's model), and how its root moves: `xy` clips (walks) play in
+// place, their travel on the ground taken out, so the video loops where it stands
+const avatarUrl = query.get('avatar') ?? undefined
+// the extension to load it with (its file's format or load_as): a URL without one (an asset link) picks no loader
+const avatarFormat = query.get('avatarFormat') ?? undefined
+const rootMotion = query.get('rootMotion') ?? 'none'
+const MAX_CLIP_SECONDS = 8 // as long as an animated model's turntable at most
 // where the camera looks from before it fits the view: a three-quarter view of a model, eye level for an HDRI
 const DIRECTIONS: Record<string, number[]> = {model: [1, 0.45, 1.5], environment: [0, 0.12, 1], material: [0, 0.35, 1]}
+/**
+ * A model that lies flat (its height under FLAT of its width: a rug, a plank, food on a plate, a decal) is seen from above,
+ * about 45 degrees down, instead of the model direction's 14 degrees, which shows it edge-on
+ */
+const FLAT = 0.2
+const FLAT_DIRECTION = [1, 1.8, 1.5]
 // material mode: a model to show the material on (a shader ball) and the name of its material to replace; else a sphere.
 // Parts named in ballHide (material or node names, comma separated) are hidden (a floor, a second variant)
 // environment: 'auto' exposes the preview from the HDRI's own brightness (sources that don't normalise their HDRIs), else a number
 const exposureParam = query.get('exposure') ?? undefined
+// a model's own environment (its row's metadata.environment: a research scene's HDR, its intensity scale), around it and
+// behind it, instead of the studio's
+const ownEnvironment = query.get('env') ?? undefined
+const ownEnvironmentIntensity = parseFloat(query.get('envIntensity') ?? '1') || 1
+const ownEnvironmentBackground = query.get('envBackground') !== '0'
 /** The preview exposure of an HDRI from its log-average luminance (Reinhard's key, 0.18: the median of Poly Haven's HDRIs, which look right at exposure 1) */
 function autoExposure(texture: any) {
     const data = texture?.image?.data
@@ -209,6 +229,89 @@ function previewObjects(viewer: ThreeViewer, material?: any) {
     return group
 }
 
+/**
+ * A clip held in place on the ground: the travel of its root (the first position track: the pelvis of a Rocketbox clip),
+ * from its first key to its last, is taken out of x and z, so the sway stays and a walk cycle loops on the spot.
+ */
+function inPlace(clip: AnimationClip) {
+    const track = clip.tracks.find(t => t.name.endsWith('.position'))
+    // a key per time (linear or step); a cubic spline's values also hold its tangents: left as it is
+    if (!track || track.values.length !== track.times.length * 3) return clip
+    const v = track.values, n = v.length / 3, times = track.times, t0 = times[0], span = times[n - 1] - t0 || 1
+    const dx = v[(n - 1) * 3] - v[0], dz = v[(n - 1) * 3 + 2] - v[2]
+    for (let i = 0; i < n; i++) {
+        const f = (times[i] - t0) / span
+        v[i * 3] -= dx * f
+        v[i * 3 + 2] -= dz * f
+    }
+    return clip
+}
+
+/**
+ * An animation asset: its clip on the model it is made for, from a fixed three-quarter view that frames the whole motion
+ * (the bounds of the posed model at a few moments of the clip). The still is the pose at 40% of the clip; the video plays
+ * it once (up to MAX_CLIP_SECONDS), at the clip's own speed.
+ */
+async function renderAnimation(viewer: ThreeViewer, recorder: CanvasRecorderPlugin) {
+    if (!avatarUrl) throw new Error('an animation needs the model it plays on (avatar=)')
+    const source = await viewer.import<any>(url, {fileExtension: loadAs})
+    const clip = ((Array.isArray(source) ? source[0] : source)?.animations ?? [])[0] as AnimationClip | undefined
+    if (!clip) throw new Error('no clip in the file')
+    if (rootMotion === 'xy') inPlace(clip)
+    const model = await viewer.load<any>(avatarUrl, {fileExtension: avatarFormat})
+    if (!model) throw new Error('the model did not load')
+    const mixer = new AnimationMixer(model)
+    mixer.clipAction(clip).play()
+    const pose = (t: number) => {
+        mixer.setTime(t)
+        model.updateMatrixWorld(true)
+        viewer.scene.setDirty()
+    }
+    const box = new Box3()
+    for (let i = 0; i <= 12; i++) {
+        pose(clip.duration * i / 12)
+        box.union(new Box3().setFromObject(model, true))
+    }
+    const center = box.getCenter(new Vector3()), radius = box.getSize(new Vector3()).length() / 2 || 1
+    const camera = viewer.scene.mainCamera
+    camera.controlsMode = ''
+    camera.userData.autoLookAtTarget = true
+    camera.fov = 30
+    const distance = radius / Math.sin(camera.fov * Math.PI / 360) * 1.02
+    camera.position.set(...DIRECTIONS.model as [number, number, number]).normalize().multiplyScalar(distance).add(center)
+    camera.target.copy(center)
+    // the near and far planes around the whole motion: the scene's automatic ones measure a skinned mesh in its rest pose,
+    // so a clip that moves the body towards the camera (a sit-down, a turn) would be cut by the near plane
+    camera.autoNearFar = false
+    camera.minNearPlane = camera.near = Math.max(0.01, (distance - radius) * 0.5)
+    camera.maxFarPlane = camera.far = distance + radius * 4
+    camera.setDirty()
+    const progressive = viewer.getPlugin(ProgressivePlugin)!
+    progressive.maxFrameCount = 64
+    pose(clip.duration * 0.4)
+    await frames(viewer, 72)
+    const still = await viewer.getScreenshotBlob({mimeType: 'image/png'})
+    if (!still) throw new Error('no screenshot')
+    const sendFrame = (window as any).__frame as undefined | ((name: string, data: string) => Promise<void>)
+    let frameCount = 0
+    const seconds = Math.min(MAX_CLIP_SECONDS, clip.duration)
+    if (videoSeconds > 0 && sendFrame) {
+        viewer.renderManager.renderScale = VIDEO_SCALE
+        recorder.mimeType = 'image/png'
+        recorder.endPaddingMs = 0
+        recorder.frameSink = async({blob, name}) => {
+            frameCount++
+            await sendFrame(name, await toDataUrl(blob))
+        }
+        recorder.videoFrameRate = 24
+        recorder.convergeMode = true
+        progressive.maxFrameCount = 8
+        const popmotion = viewer.getPlugin(PopmotionPlugin)!
+        await recorder.record(async() => popmotion.animate({from: 0, to: seconds, duration: seconds * 1000, ease: EasingFunctions.linear, onUpdate: pose}).promise)
+    }
+    return {still, frameCount}
+}
+
 async function render() {
     const canvas = document.getElementById('mcanvas') as HTMLCanvasElement
     canvas.style.width = canvas.style.height = size + 'px'
@@ -247,7 +350,23 @@ async function render() {
         if (tonemap) tonemap.tonemapBackground = true
         previewExposure = exposureParam === 'auto' ? autoExposure(env) : parseFloat(exposureParam ?? '1') || 1
         if (tonemap) tonemap.exposure = previewExposure
+    } else if (ownEnvironment) {
+        const env = await viewer.setEnvironmentMap(ownEnvironment, {setBackground: ownEnvironmentBackground})
+        if (!env) throw new Error('the model\'s environment did not load')
+        // the intensity scales the light (a renderer's light units: PBRT's scale 6 for transparent-machines); the
+        // background is the image as it was captured (scaled too, a sky turns white)
+        viewer.scene.environmentIntensity = ownEnvironmentIntensity
+        if (ownEnvironmentBackground && tonemap) tonemap.tonemapBackground = true
     } else await viewer.setEnvironmentMap(ENVIRONMENT)
+    const rendererName = () => {
+        const gl = viewer.renderManager.webglRenderer.getContext()
+        const info = gl.getExtension('WEBGL_debug_renderer_info')
+        return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)
+    }
+    if (kind === 'animation') {
+        const {still, frameCount} = await renderAnimation(viewer, recorder)
+        return {still: await toDataUrl(still), frames: frameCount, hasBackground: false, hasView: false, animated: true, renderer: rendererName(), needsLights: false}
+    }
 
     // a view in the file's coordinates: the camera the file was saved with, the model's camera, or from inside a room
     const view = query.get('view') ? JSON.parse(query.get('view')!) as View : undefined
@@ -327,8 +446,10 @@ async function render() {
         viewer.scene.updateMatrixWorld(true)
         if (kind === 'material' && ball) await frameBall(viewer, model, BALL_MARGIN)
         else {
-            const center = viewer.scene.getBounds(true).getCenter(new Vector3())
-            camera.position.fromArray(DIRECTIONS[kind] ?? DIRECTIONS.model).add(center)
+            const bounds = viewer.scene.getBounds(true)
+            const center = bounds.getCenter(new Vector3()), extent = bounds.getSize(new Vector3())
+            const flat = kind === 'model' && extent.y < FLAT * Math.max(extent.x, extent.z)
+            camera.position.fromArray(flat ? FLAT_DIRECTION : DIRECTIONS[kind] ?? DIRECTIONS.model).add(center)
             camera.target.copy(center)
             camera.setDirty()
             await viewer.fitToView(undefined, FIT, 0.1)
@@ -389,8 +510,7 @@ async function render() {
         const seconds = animated ? Math.min(8, Math.max(videoSeconds, clipSeconds)) : videoSeconds
         if (studioKey) {
             // a material: the camera stays and the light turns around the ball (the HDRI and the key light together),
-            // so the highlights sweep over the maps (Palash, 2026-12-05: "light rotate is a good idea, we can render
-            // video with that instead of turntable for mats"). A full turn by default (Palash, 2026-12-07: "Full turn");
+            // so the highlights sweep over the maps. A full turn by default;
             // `lightTurn=<degrees>` below 360 swings the light that far to each side and back instead (the backdrop, lit
             // by the same light, then stays bright). Both loop.
             // The swing slows at its ends like a pendulum (`lightSwing=sine`, default) or keeps one speed and turns back at
@@ -416,10 +536,7 @@ async function render() {
             // a full turn, or a small one inside a room, where a full turn would go through the walls
             await recorder.recordCamera360(seconds, false, view?.inside ? INSIDE_ARC : 360, undefined, animated ? () => void (clips ? animation.playClips(clips) : animation.playAnimation()) : undefined)
     }
-    const gl = viewer.renderManager.webglRenderer.getContext()
-    const info = gl.getExtension('WEBGL_debug_renderer_info')
-    const renderer = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)
-    return {still: await toDataUrl(still), frames: frameCount, hasBackground, hasView: !!view, animated, renderer, needsLights, exposure: previewExposure, stats: tiles || kind !== 'model' ? undefined : measure(viewer.scene.modelRoot)}
+    return {still: await toDataUrl(still), frames: frameCount, hasBackground, hasView: !!view, animated, renderer: rendererName(), needsLights, exposure: previewExposure, stats: tiles || kind !== 'model' ? undefined : measure(viewer.scene.modelRoot)}
 }
 
 (window as any).__render = render().catch(e => ({error: String(e?.stack ?? e)}))

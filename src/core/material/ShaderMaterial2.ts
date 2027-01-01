@@ -13,7 +13,14 @@ import {
 import {IMaterial, IMaterialEventMap, IMaterialParameters, IMaterialUserData} from '../IMaterial'
 import {MaterialExtension} from '../../materials'
 import {iMaterialCommons} from './iMaterialCommons'
+import type {AnimateTime} from '../../utils'
 import {threeMaterialInterpolateProps, threeMaterialPropList} from './threeMaterialPropList'
+
+// iMaterialCommons.upgradeMaterial sets dispose(force) on each material. Declared as a method, so that subclasses can override it.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- the type parameters have to be the same as of the class
+export interface ShaderMaterial2<TE extends IMaterialEventMap = IMaterialEventMap> {
+    dispose(force?: boolean): void
+}
 
 export class ShaderMaterial2<TE extends IMaterialEventMap = IMaterialEventMap> extends ShaderMaterial<TE & IMaterialEventMap> implements IMaterial<TE> {
     declare ['constructor']: typeof ShaderMaterial2
@@ -56,7 +63,6 @@ export class ShaderMaterial2<TE extends IMaterialEventMap = IMaterialEventMap> e
 
     readonly appliedMeshes: Set<any> = new Set()
     readonly setDirty = iMaterialCommons.setDirty
-    dispose(): this {return iMaterialCommons.dispose(super.dispose).call(this)}
     clone(track = false): this {return iMaterialCommons.clone(super.clone).call(this, track)}
 
     readonly isRawShaderMaterial: boolean
@@ -107,8 +113,8 @@ export class ShaderMaterial2<TE extends IMaterialEventMap = IMaterialEventMap> e
      * The input is expected to be a valid material or a deserialized material parameters object(including the deserialized userdata)
      * @param parameters - material or material parameters object
      */
-    setValues(parameters: Material|(ShaderMaterialParameters)): this {
-        return iMaterialCommons.setValues(super.setValues).call(this, parameters)
+    setValues(parameters: Material|(ShaderMaterialParameters&{type?:string}), allowInvalidType = true, clearCurrentUserData: boolean|undefined = undefined, time?: AnimateTime): this {
+        return iMaterialCommons.setValues(super.setValues).call(this, parameters, allowInvalidType, clearCurrentUserData, time)
     }
 
     toJSON(_?: any): any { // todo make abstract?

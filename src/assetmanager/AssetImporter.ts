@@ -24,6 +24,7 @@ import {escapeRegExp, getOrCall, parseFileExtension} from 'ts-browser-helpers'
 import {AssetManagerOptions, ImportAddOptions} from './AssetManager'
 import {overrideThreeCache} from '../three'
 import {IGeometry, LineMaterial2, UnlitLineMaterial, UnlitMaterial} from '../core'
+import {LUTCubeLoader2} from './import/LUTCubeLoader2'
 
 // export type IAssetImporterEvent = Event&{
 //     type: IAssetImporterEventTypes,
@@ -37,7 +38,7 @@ import {IGeometry, LineMaterial2, UnlitLineMaterial, UnlitMaterial} from '../cor
 // export type IAssetImporterEventTypes = 'onLoad' | 'onProgress' | 'onStop' | 'onError' | 'onStart' | 'loaderCreate' | 'importFile' | 'importFiles' | 'processRaw' | 'processRawStart'
 export interface IAssetImporterEventMap {
     loaderCreate: {type: 'loaderCreate', loader: ILoader}
-    importFile: {type: 'importFile', path: string, state: 'downloading'|'done'|'error'|'adding', progress?: number, loadedBytes?: number, totalBytes?: number, error?: any}
+    importFile: {type: 'importFile', path: string, state: 'downloading'|'processing'|'done'|'error'|'adding', progress?: number, loadedBytes?: number, totalBytes?: number, error?: any}
     importFiles: {type: 'importFiles', files: Map<string, IFile>, state: 'start'|'end'}
     processRaw: {type: 'processRaw', data: ImportResult, options: ProcessRawOptions, path?: string}
     processRawStart: {type: 'processRawStart', data: ImportResult, options: ProcessRawOptions, path?: string}
@@ -111,7 +112,7 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
     readonly importers: IImporter[] = [
         new Importer(FileLoader, ['txt'], ['text/plain'], false),
         // new Importer(RGBEPNGLoader, ['rgbe.png', 'hdr.png', 'hdrpng'], ['image/png+rgbe'], false), // todo: not working on windows?
-        // new Importer(LUTCubeLoader2, ['cube'], false),
+        new Importer(LUTCubeLoader2, ['cube'], [], false),
     ]
 
     constructor(logging = false, {simpleCache = false, storage}: AssetManagerOptions = {}) {
@@ -140,7 +141,8 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
             }
             this.dispatchEvent({type: 'importFile', path: url, state: 'downloading', progress: 1})
             itemEnd.call(this._loadingManager, url)
-            this.dispatchEvent({type: 'importFile', path: url, state: 'done'}) // todo: do this after processing?
+            // An imported file is downloaded here, but its loader can still parse it and decode its textures: _loadFile says done
+            this.dispatchEvent({type: 'importFile', path: url, state: this._loadingPaths.has(url) ? 'processing' : 'done'})
         }
         const itemError = this._loadingManager.itemError
         this._loadingManager.itemError = (url)=>{
@@ -270,6 +272,13 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
         // todo: add support to get cloned asset? if we want to import multiple times and everytime return a cloned asset
         asset.preImportedRaw = this._loadFile(path, typeof asset.file?.arrayBuffer === 'function' ? asset.file : undefined, options, onDownloadProgress, isInternal)
         result = await asset.preImportedRaw
+        // _loadFile resolves [] when the import failed (it reports the error). That isn't kept (in preImportedRaw or
+        // preImported): a cached [] counts as imported, so every later import of this path would return nothing without
+        // loading it, even once the file is there (it was missing, refused, or the device was offline).
+        if (Array.isArray(result) && !result.length) {
+            asset.preImportedRaw = undefined
+            return result as any
+        }
 
         if (!this.cacheImportedAssets) asset.preImportedRaw = undefined
 
@@ -363,6 +372,9 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
         return loaded
     }
 
+    // paths that _loadFile is loading, until their loader is done
+    private _loadingPaths = new Set<string>()
+
     // load a single file
     private async _loadFile(
         path: string,
@@ -376,6 +388,7 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
 
         this.dispatchEvent({type: 'importFile', path, state:'downloading', progress: 0})// todo state 'starting' here? as downloading also in itemStart
         let res: ImportResult | ImportResult[] | undefined
+        let noRootPath = false
         try {
             const loader = this.registerFile(path, file, options.fileExtension, options.fileHandler)
 
@@ -393,7 +406,9 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
                 // baseUrl: LoaderUtils.extractUrlBase(url),
             }
 
+            this._loadingPaths.add(path)
             loader.importOptions = options
+            noRootPath = !!loader.noRootPath
             res = await loader.loadAsync(path + (options.queryString ? (path.includes('?') ? '&' : '?') + options.queryString : ''), (e)=>{
                 if (onDownloadProgress) onDownloadProgress(e)
                 const total = e.lengthComputable ? e.total : undefined
@@ -402,7 +417,7 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
                     state:'downloading',
                     loadedBytes: e.loaded || undefined,
                     totalBytes: total && total < e.loaded ? e.loaded : e.total || undefined, // sometimes total is more than e.loaded
-                    progress: total && total > 0 && total > e.loaded ? e.loaded / total : 1,
+                    progress: total ? Math.min(e.loaded / total, 1) : undefined, // the size is not always known
                 })
             })
             if (loader.transform) res = await loader.transform(res, options)
@@ -418,9 +433,8 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
             else
                 this._logger('AssetImporter: downloaded', path)
 
-            // loaded from its object url: itemEnd says done for that url, not this path
-            if (file || this._fileDatabase.has(path.replace(/\?.*$/, '')))
-                this.dispatchEvent({type: 'importFile', path, state: 'done'})
+            this._loadingPaths.delete(path)
+            this.dispatchEvent({type: 'importFile', path, state: 'done'})
 
             if (file)
                 this.unregisterFile(path)
@@ -430,13 +444,12 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
             console.error(e)
             console.error(e?.stack)
             // throw e
+            this._loadingPaths.delete(path)
             this.dispatchEvent({type: 'importFile', path, state: 'error', error: e})
             if (file)
                 this.unregisterFile(path)
             return []
         }
-        // done in itemEnd of loading manager
-        // this.dispatchEvent({type: 'importFile', path, state: 'done'}) // todo: do this after processing?
         // if (file) {
         //     file.__loadedAsset = res
         //
@@ -456,7 +469,7 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
             if (options.fileHandler && !options.fileExtension) {
                 console.warn('AssetImporter - Pass fileExtension to options when using fileHandler to be able to use `rootPath`', options.fileHandler, path)
             }
-            if (!isInternal && !path.startsWith('blob:') && !path.startsWith('data:')) {
+            if (!isInternal && !noRootPath && !path.startsWith('blob:') && !path.startsWith('data:')) {
                 res.__rootPath = path
                 if (options) {
                     const ser = this._serializeOptions(options)
@@ -559,12 +572,14 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
                 userData.rootPath = rootPath
                 if (rootPathOptions) userData.rootPathOptions = rootPathOptions
             }
-            if (rootBlob) {
-                userData.__sourceBlob = rootBlob
-                if (userData.__needsSourceBuffer) { // set __sourceBuffer here if required during serialize later on, __needsSourceBuffer can be set in asset loaders
-                    userData.__sourceBuffer = await rootBlob.arrayBuffer()
-                    delete userData.__needsSourceBuffer
-                }
+        }
+        if (rootBlob) {
+            // Source bytes / blob live at top level on the asset (ImportResultExtras), not in userData.
+            // userData is for user-facing string config — internal byte buffers don't belong there.
+            res.__sourceBlob = rootBlob
+            if (res.__needsSourceBuffer) { // can be set in asset loaders to request raw-byte caching for serialization/re-export
+                res.__sourceBuffer = await rootBlob.arrayBuffer()
+                delete res.__needsSourceBuffer
             }
         }
 
@@ -594,7 +609,9 @@ export class AssetImporter extends EventDispatcher<IAssetImporterEventMap> imple
         // special for zip files. ZipLoader gives this
         if ((<any>res) instanceof Map && options.autoImportZipContents !== false) {
             // todo: should we pass in onProgress from outside?
-            return [...(await this.importFiles<T>(<any>res, options)).values()].flat()
+            // fileExtension and fileHandler named the zip, the files in it are found by their own names
+            const {fileExtension: _, fileHandler: __, ...filesOptions} = options as ImportFilesOptions
+            return [...(await this.importFiles<T>(<any>res, filesOptions)).values()].flat()
         }
 
         return [res]

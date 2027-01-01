@@ -6,3 +6,4 @@
 - Guide: https://threepipe.org/guide/getting-started.html
 - API reference: https://threepipe.org/docs/
 - Source: https://github.com/repalash/threepipe
+- Sample asset catalog (models, environments, materials, animations; licences and credits; no key): https://cloud.threepipe.org/api/v1/catalog/summary, how to query and load: https://threepipe.org/guide/asset-catalog.html

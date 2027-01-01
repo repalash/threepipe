@@ -1,7 +1,7 @@
 ---
 prev:
-    text: 'FilmicGrainPlugin'
-    link: './FilmicGrainPlugin'
+    text: 'LUTPlugin'
+    link: './LUTPlugin'
 
 next: 
     text: 'SSAAPlugin'
@@ -19,3 +19,5 @@ next:
 Progressive Plugin adds a post-render pass to blend the last frame with the current frame.
 
 This is used as a dependency in other plugins for progressive rendering effect which is useful for progressive shadows, gi, denoising, baking, antialiasing, and many other effects. The helper function `convergedPromise` returns a new promise that can be used to wait for the progressive rendering to converge.
+
+In heavy scenes, changes can show late: see [Frame queue](../guide/viewer-api#frame-queue).

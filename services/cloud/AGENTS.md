@@ -28,5 +28,5 @@ Docs for the installed version: `node_modules/teenybase/docs/` (`npx teenybase d
 Three npm scripts run `wrangler` for what teenybase has no command for. Run them through npm, not wrangler by hand:
 
 - `npm run cf-typegen` (`wrangler types`, also part of `npm run typecheck`)
-- `npm run init-infra` (`wrangler r2 bucket info/create` for the buckets in `wrangler.jsonc`)
+- `npm run init-infra` (`wrangler r2 bucket info/create` for the buckets in `wrangler.jsonc`, and the lifecycle rule `parts-staging`: the part uploads' staging, `.parts/`, cleared after a day)
 - `npm test` (`scripts/e2e.sh`: fixtures go through teenybase's admin API; one, a Google sign-up's empty `handle_set`, which no API can clear, uses `wrangler d1 execute --local`)

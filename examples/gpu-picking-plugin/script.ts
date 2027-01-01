@@ -25,7 +25,7 @@ async function init() {
     const viewer = new ThreeViewer({
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
-        plugins: [LoadingScreenPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Sticker', colors: ['#d9a441', '#4d7fc4', '#a8325a']})],
     })
 
     const gpuPicking = viewer.addPluginSync(GPUPickingPlugin)
