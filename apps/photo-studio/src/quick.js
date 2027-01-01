@@ -1,7 +1,7 @@
 import {goalPicker} from './goal-picker.js'
 import {byGoal} from './goals.js'
 import {APP_NAME} from './name.js'
-import {$, setScreen} from './page.js'
+import {$, linkAsks, setScreen} from './page.js'
 // Optional photo-first view. The full editor owns the scene, history and camera.
 export function quickEditor(api) {
     const icon = name => '<i data-lucide="' + name + '"></i>'
@@ -311,7 +311,7 @@ export function quickEditor(api) {
         document.body.classList.add('quick')
         holder.hidden = false
         back.hidden = true
-        if (first) setScreen(true, api.cloud.untouched() ? (goal?.id ? {goal: goal.id} : api.asks()) : {})
+        if (first) setScreen(true, api.cloud.untouched() ? (goal?.id ? {...linkAsks(), goal: goal.id} : api.asks()) : {})
         else leave(true)
         document.documentElement.classList.remove('openingQuick')
         if (goal?.id) api.applyGoal(goal)
