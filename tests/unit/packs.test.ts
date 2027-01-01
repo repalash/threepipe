@@ -97,6 +97,13 @@ describe('the checks: each finds what is broken', () => {
         expect(f.map(x => x.at)).toEqual(['height 0, seed 1', 'height 0, seed 2'])
     })
     test('a setting has no limits', async() => expect(await found({params: {height: {type: 'number', default: 1}}})).toEqual(['error settings']))
+    test('it is another one each time at one end of a setting, or far away', async() => {
+        const params = {height: {type: 'number', default: 1, min: 0, max: 2}}
+        let n = 0
+        const at = async(height: number, item = {}) => (await crate({params, item, more: (r, p) => { if (p.height === height) r.children[0].rotation.y = n++ }})).filter(f => f.check === 'same').map(f => f.at)
+        expect(await at(2)).toEqual(['height 2, seed 1', 'height 2, seed 2'])
+        expect(await at(0.5, {far: {height: 0.5}})).toEqual(['height 0.5, seed 1', 'height 0.5, seed 2'])
+    })
     test('it is another one each time', async() => {
         let n = 0
         expect(await found({more: root => { root.children[0].rotation.y = n++ }})).toEqual(['error same'])

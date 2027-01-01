@@ -273,10 +273,10 @@ export async function checkPack(pack: PackManifest, {module, model, viewer, seed
             try {
                 const m = await build(p, seed)
                 out.push(...checkObject(name, item, m, at, p === defaults))
-                if (p === defaults) {
-                    full ||= m.triangles
-                    if ((await build(p, seed)).fingerprint !== m.fingerprint) error('same', at, 'made twice, it is not the same')
-                } else if (p === tries.at(-1) && item.far && m.triangles > full / 3) out.push({level: 'warning', check: 'triangles', item: name, at, message: `its far version has ${m.triangles} of ${full} triangles`})
+                // at every setting: chance can be in a part that only a limit or the far version builds
+                if ((await build(p, seed)).fingerprint !== m.fingerprint) error('same', at, 'made twice, it is not the same')
+                if (p === defaults) full ||= m.triangles
+                else if (p === tries.at(-1) && item.far && m.triangles > full / 3) out.push({level: 'warning', check: 'triangles', item: name, at, message: `its far version has ${m.triangles} of ${full} triangles`})
             } catch (e) {
                 error('builds', at, (e as Error).message)
             }
