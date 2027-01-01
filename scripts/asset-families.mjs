@@ -5,23 +5,22 @@
 //   npm run assets:families -- claim garage-door --by <you> --where <PR or page>   say that you make it
 //   npm run assets:families -- release garage-door --by <you>                      and that you don't any more
 //   npm run assets:families -- add tree-root --under ground-details --name "Tree root" --by <you>   a thing that is missing
-//   npm run assets:families -- submit <rows.json> --by <you> [--apply]             finished models, to be reviewed
+//   npm run assets:families -- submit <rows.json> --by <you> [--apply]             finished models, into the catalog
 //   npm run assets:families -- project <list.json> --by <you>                      a project's own list, item by item
-//   npm run assets:families -- approve <model…> --by Palash --apply                only when Palash said so
 //   npm run assets:families -- board                                               writes the page again
 //
 // submit: {rows: [...]}, catalog rows as scripts/sample-assets makes them (catalog.json), each with a `family`. They are
-// written to the catalog with the status `pending`: staff see them, the public lists don't. Approved, they are `ok`.
-// Without --apply, submit and approve only check and say what they would do.
+// listed in the catalog at once: people vote there on what is good. Sent again by the same --by, a model is replaced by its
+// better version. Without --apply, submit only checks and says what it would do.
 // The page: https://files.threepipe.org/p/asset-inventory/board.html (every command that changes something writes it).
-// The key: TP_CLOUD_KEY from the environment or ~/.config/threepipe-cloud/.env (staff, for submit and approve).
+// The key: TP_CLOUD_KEY from the environment or ~/.config/threepipe-cloud/.env (staff, for submit).
 import fs from 'node:fs'
 import path from 'node:path'
 import {parseArgs} from 'node:util'
 import {pathToFileURL} from 'node:url'
-import {edit, fetchLive, findKey, put, readKey} from './asset-inventory.mjs'
+import {edit, fetchLive, put, readKey} from './asset-inventory.mjs'
 
-/** Needs the repository's packages (npm install): loaded for submit and approve only, the other commands need none */
+/** Needs the repository's packages (npm install): loaded for submit only, the other commands need none */
 const tables = () => import('./sample-assets/catalog-tables.mjs')
 
 const API = (process.env.TP_CLOUD_API || 'https://cloud.threepipe.org').replace(/\/+$/, '')
@@ -47,7 +46,7 @@ export function groupsOf(doc) {
 
 /**
  * Where each family stands, from the inventory and our catalog rows (`models`: {name, status, thumb_url?, label?}):
- * `catalog` (a model of it is listed), `review` (one waits for Palash), `making` (claimed, or made in a project that has
+ * `catalog` (a model of it is listed), `making` (claimed, or made in a project that has
  * not handed it in), `wanted`. Worked out, never typed.
  */
 export function stand(doc, models) {
@@ -63,7 +62,7 @@ export function stand(doc, models) {
     return [...familiesOf(doc)].map(([id, {node, path: at}]) => {
         const own = (node.models || []).map(n => byName.get(n)).filter(Boolean)
         const elsewhere = projects.get(id) || []
-        const state = own.some(m => ['ok', 'wip'].includes(m.status)) ? 'catalog' : own.some(m => m.status === 'pending') ? 'review'
+        const state = own.some(m => ['ok', 'wip'].includes(m.status)) ? 'catalog'
             : node.claim || elsewhere.some(e => e.made) ? 'making' : 'wanted'
         return {id, name: node.name, path: at, state, variants: node.variants || [], claim: node.claim, models: own, projects: elsewhere}
     })
@@ -81,13 +80,13 @@ export function find(stands, words) {
 
 const live = async() => JSON.parse(await fetchLive())
 
-/** Our rows of the catalog; the ones that wait for review only with a key */
-async function catalogModels(key) {
+/** Our models in the catalog */
+async function catalogModels() {
     const out = []
-    for (const status of ['ok', 'wip', ...key ? ['pending'] : []]) {
+    for (const status of ['ok', 'wip']) {
         for (let cursor; ;) {
             const q = new URLSearchParams({source: SOURCE, kind: 'model', status, limit: '100', fresh: String(Date.now()), ...cursor ? {cursor} : {}})
-            const res = await fetch(`${API}/api/v1/catalog/assets?${q}`, {headers: key ? {authorization: `Bearer ${key}`} : {}})
+            const res = await fetch(`${API}/api/v1/catalog/assets?${q}`)
             if (!res.ok) throw new Error(`catalog ${status}: ${res.status} ${(await res.text()).slice(0, 200)}`)
             const page = await res.json()
             out.push(...page.items.map(({name, label, status: s, url, thumb_url, triangles}) => ({name, label, status: s, url, thumb_url, triangles})))
@@ -144,6 +143,7 @@ export function link(doc, rows, by) {
         const node = familyOr(doc, family)
         for (const {node: other} of all.values()) if (other !== node && other.models?.includes(name)) other.models = other.models.filter(m => m !== name)
         node.models = [...new Set([...node.models || [], name])].sort()
+        node.status = 'done'
         if (node.claim?.by === by) delete node.claim
     }
 }
@@ -156,8 +156,8 @@ function withDefault(row) {
     return {...row, metadata: JSON.stringify({...metadata, files: files.map(({is_default: _, ...f}) => ({...f, default: f.url === row.url}))})}
 }
 
-/** The rows of a submission of `by` as catalog assets that wait for review, and what is wrong with them */
-export async function pending(rows, families, by) {
+/** The rows of a submission of `by` as catalog assets, and what is wrong with them */
+export async function submission(rows, families, by) {
     const {toAsset} = await tables()
     const problems = [], assets = [], seen = new Set()
     for (const {family, ...row} of rows) {
@@ -171,21 +171,21 @@ export async function pending(rows, families, by) {
         }
         if (asset.source !== SOURCE) p.push(`source ${asset.source}: only our own models have a family`)
         if (asset.kind !== 'model') p.push(`is ${asset.kind}: only models have a family`)
-        if (!row.thumb_url) p.push('no picture (thumb_url): it is reviewed by it')
+        if (!row.thumb_url) p.push('no picture (thumb_url): people find it by that')
         if (seen.has(row.name)) p.push('twice')
         seen.add(row.name)
         problems.push(...p.map(x => `${row.name}: ${x}`))
-        assets.push({...asset, status: 'pending'})
+        assets.push({...asset, metadata: {...asset.metadata, submitted_by: by}})
     }
     return {assets, problems}
 }
 
 /**
  * Why a submission can't have the name of this catalog asset (undefined: there is none), or '': a write replaces the whole
- * row, whatever it is, so only a model that still waits for review may be sent again
+ * row, whatever it is, so only who sent a model may send it again
  */
-export function taken(asset) {
-    if (!asset || asset.kind === 'model' && asset.status === 'pending') return ''
+export function taken(asset, by) {
+    if (!asset || asset.kind === 'model' && asset.metadata?.submitted_by === by) return ''
     return `the catalog has this name already (${asset.kind}, ${asset.status}): a new version needs another name`
 }
 
@@ -195,12 +195,6 @@ async function inCatalog(name, key) {
     if (res.status === 404) return undefined
     if (!res.ok) throw new Error(`catalog ${name}: ${res.status}`)
     return res.json()
-}
-
-/** A catalog asset as the API gives it, as the API takes it */
-export function asWritten(a) {
-    const {kind, source, name, label, license, source_url, url, thumb_url, video_url, size, triangles, poly, tags, authors, commercial, attribution, metadata, files, parts} = a
-    return {kind, source, name, label, license, source_url, url, thumb_url, video_url, size, triangles, poly, tags, authors, commercial, attribution, metadata, files, parts}
 }
 
 // ---- the page
@@ -221,7 +215,7 @@ const board = key => publishNewest(live, doc => writeBoard(doc, key))
 
 /** The page: every family, where it stands and its pictures */
 async function writeBoard(doc, key) {
-    const stands = stand(doc, await catalogModels(key)), at = familiesOf(doc)
+    const stands = stand(doc, await catalogModels()), at = familiesOf(doc)
     const data = {
         revision: doc.revision, updated: doc.updated,
         projects: (doc.projects || []).map(({id, name, by, list, picture}) => ({id, name, by, list, picture})),
@@ -236,12 +230,12 @@ async function writeBoard(doc, key) {
     if (!res.ok) throw new Error(`board.html: ${res.status}`)
     const n = state => stands.filter(s => s.state === state).length
     await put(key, 'agents.md', fs.readFileSync(path.join(import.meta.dirname, 'asset-families.md'), 'utf8'), 'text/markdown; charset=utf-8')
-    console.log(`${n('catalog')} in the catalog, ${n('review')} to review, ${n('making')} being made, ${n('wanted')} wanted: ${BOARD}`)
+    console.log(`${n('catalog')} in the catalog, ${n('making')} being made, ${n('wanted')} wanted: ${BOARD}`)
 }
 
 // ---- commands
 
-const line = s => `${s.id.padEnd(24)} ${{catalog: 'in the catalog', review: 'to review', making: 'being made', wanted: 'wanted'}[s.state].padEnd(15)}${[
+const line = s => `${s.id.padEnd(24)} ${{catalog: 'in the catalog', making: 'being made', wanted: 'wanted'}[s.state].padEnd(15)}${[
     s.claim && `claimed by ${s.claim.by}, ${s.claim.date}: ${s.claim.where}`,
     s.models.length && `${s.models.length} model${s.models.length > 1 ? 's' : ''}: ${s.models.slice(0, 4).map(m => m.name).join(', ')}${s.models.length > 4 ? ', …' : ''}`,
     ...s.projects.map(p => `${p.project}: ${p.item}${p.made ? '' : ' (planned)'}`),
@@ -255,12 +249,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
     const date = new Date().toISOString().slice(0, 10)
     const commands = {
         async find() {
-            const key = findKey(), doc = await live(), models = await catalogModels(key)
-            // without a key the catalog doesn't show what waits for review: the list still names it
-            if (!key) {
-                const seen = new Set(models.map(m => m.name))
-                for (const {node} of familiesOf(doc).values()) for (const name of node.models || []) if (!seen.has(name)) models.push({name, status: 'pending'})
-            }
+            const doc = await live(), models = await catalogModels()
             const hits = find(stand(doc, models), rest)
             console.log(hits.slice(0, 25).map(line).join('\n') || `nothing like "${rest.join(' ')}": add it, then claim it`)
             if (hits.length > 25) console.log(`and ${hits.length - 25} more`)
@@ -290,9 +279,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
             need('by')
             const key = readKey(), {rows} = JSON.parse(fs.readFileSync(rest[0], 'utf8')), doc = await live()
             const {purgeCatalog, writeAssets} = await tables()
-            const {assets, problems} = await pending(rows, familiesOf(doc), o.by)
+            const {assets, problems} = await submission(rows, familiesOf(doc), o.by)
             const there = await Promise.all(assets.map(a => inCatalog(a.name, key)))
-            assets.forEach((a, i) => { const t = taken(there[i]); if (t) problems.push(`${a.name}: ${t}`) })
+            assets.forEach((a, i) => { const t = taken(there[i], o.by); if (t) problems.push(`${a.name}: ${t}`) })
             if (problems.length) throw new Error(problems.join('\n'))
             // the tag, once the cloud knows it
             const {facets} = await fetch(`${API}/api/v1/catalog/tags?limit=1`).then(r => r.json())
@@ -304,30 +293,14 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
             for (const f of failures) console.error(f.message)
             const written = rows.filter(r => !failed.has(`${SOURCE}/${r.name}`))
             await purgeCatalog(API, key)
-            await edit({by: o.by, note: `${written.length} models to review`}, d => link(d, written, o.by))
+            await edit({by: o.by, note: `${written.length} models in the catalog`}, d => link(d, written, o.by))
             await board(key)
             if (failures.length) process.exitCode = 1
-        },
-        async approve() {
-            need('by')
-            const {purgeCatalog, writeAssets} = await tables()
-            const key = readKey(), assets = []
-            for (const name of rest) {
-                const a = await inCatalog(name, key)
-                if (a?.status !== 'pending') throw new Error(`${name}: ${a ? `is ${a.status}, not waiting for review` : 'not in the catalog'}`)
-                assets.push({...asWritten(a), status: 'ok'})
-            }
-            if (!o.apply) return console.log(`would list ${rest.join(', ')}; --apply does`)
-            const failures = await writeAssets(API, key, assets)
-            if (failures.length) throw new Error(failures.map(f => f.message).join('\n'))
-            await purgeCatalog(API, key)
-            await edit({by: o.by, note: `approved: ${rest.join(', ')}`}, d => { for (const {node} of familiesOf(d).values()) if (node.models?.some(m => rest.includes(m))) node.status = 'done' })
-            await board(key)
         },
         async board() { await board(readKey()) },
     }
     if (!commands[command]) {
-        console.error(fs.readFileSync(import.meta.filename, 'utf8').split('\n').filter(l => l.startsWith('//')).slice(0, 19).map(l => l.slice(3)).join('\n'))
+        console.error(fs.readFileSync(import.meta.filename, 'utf8').split('\n').filter(l => l.startsWith('//')).slice(0, 18).map(l => l.slice(3)).join('\n'))
         process.exit(1)
     }
     await commands[command]().catch(e => { console.error(e.message); process.exit(1) })

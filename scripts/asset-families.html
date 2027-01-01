@@ -8,7 +8,7 @@
 <style>
 :root{color-scheme:light dark;
 --bg:light-dark(#fff,#191919);--plane:light-dark(#F7F7F5,#121212);--ink:light-dark(#1F2023,#efefef);--muted:light-dark(#62656C,#a3a3a3);--line:light-dark(#DCDCD8,#3a3a3a);--pic:light-dark(#F2F2EF,#b3b6b8);--acc:light-dark(#2F5BD3,#8fb0ff);
---catalog:light-dark(#00b894,#00a888);--review:light-dark(#f47230,#e76624);--making:light-dark(#257de0,#338ced);--wanted:light-dark(#8A8D93,#8d8d8d)}
+--catalog:light-dark(#00b894,#00a888);--making:light-dark(#257de0,#338ced);--wanted:light-dark(#8A8D93,#8d8d8d)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 body{margin:0;background:var(--plane);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,'Segoe UI',sans-serif;overflow-x:clip}
@@ -28,7 +28,7 @@ a{color:inherit}button{font:inherit;color:inherit}
 .key button{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 8px;border:0;border-radius:9px;background:none;cursor:pointer;color:inherit}
 .key b{color:var(--ink);font-weight:600}.key [aria-pressed=true]{background:var(--ink);color:var(--bg)}.key [aria-pressed=true] b{color:inherit}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
-.catalog{--c:var(--catalog)}.review{--c:var(--review)}.making{--c:var(--making)}.wanted{--c:var(--wanted)}
+.catalog{--c:var(--catalog)}.making{--c:var(--making)}.wanted{--c:var(--wanted)}
 .trail{display:flex;flex-wrap:wrap;gap:2px 6px;align-items:center;font-size:14px;color:var(--muted);min-height:30px;padding-bottom:10px}
 .trail a{padding:4px 2px}.trail b{color:var(--ink);font-weight:600}
 .stage{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,340px) minmax(0,1fr);gap:0 64px;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:28px 24px;min-height:460px}
@@ -89,7 +89,7 @@ code{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywher
 <script>
 {
 const D = /*DATA*/null, $ = id => document.getElementById(id), E = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
-const STATE = {catalog: 'In the catalog', review: 'To review', making: 'Being made', wanted: 'Wanted'}
+const STATE = {catalog: 'In the catalog', making: 'Being made', wanted: 'Wanted'}
 const url = u => /^https?:\/\//.test(u ?? '') ? E(u) : ''
 const many = (n, one, more = one + 's') => `${n} ${n === 1 ? one : more}`
 
@@ -103,8 +103,6 @@ for (const f of D.families) for (const u of f.uses ?? []) usedIn.set(u, [...used
 const needs = f => { const at = new Set([f.id, ...up(f.in).map(g => g.id)]); return D.games.filter(g => g.needs.some(n => at.has(n))) }
 /** A project's own picture of its item, while the catalog has none */
 const own = p => p.made && P.get(p.project)?.picture ? P.get(p.project).picture.replaceAll('{item}', encodeURIComponent(p.item)) : ''
-const waits = f => f.models.filter(m => m.s === 'pending').length
-const inState = (f, s) => f.state === s || s === 'review' && waits(f) > 0
 const places = f => new Set([...f.projects.filter(p => p.made).map(p => p.project), ...f.models.length ? ['catalog'] : []]).size
 const who = f => f.claim ? f.claim.by : [...new Set(f.projects.filter(p => p.made).map(p => P.get(p.project)?.name ?? p.project))].join(', ')
 const words = new Map(D.families.map(f => [f, [f.id, f.name, ...f.variants, ...up(f.in).map(g => g.name), ...f.models.flatMap(m => [m.n, m.l]), ...f.projects.map(p => p.item)].join(' ').toLowerCase()]))
@@ -118,23 +116,23 @@ const SHOWN = 8
 const row = (rel, chips) => chips.length ? `<div class="row">${rel ? `<span class="rel">${rel}</span>` : ''}${chips.slice(0, SHOWN).join('')}${chips.length > SHOWN ? `<button class="more">${chips.length - SHOWN} more</button><template>${chips.slice(SHOWN).join('')}</template>` : ''}</div>` : ''
 const side = (cls, title, rows) => `<div class="side ${cls}">${rows.some(Boolean) ? `<h2>${title}</h2>${rows.join('')}` : ''}</div>`
 const tile = f => {
-    const m = f.models.find(x => x.t && (state !== 'review' || x.s === 'pending')) ?? f.models.find(x => x.t), w = waits(f)
+    const m = f.models.find(x => x.t)
     return `<a class="f ${f.state}" href="${at('id', f.id)}">${picture(m?.t ?? f.projects.map(own).find(Boolean))}<b>${E(f.name)}</b><small><span class="dot"></span>${
-        f.state === 'making' ? E(who(f)) : many(f.models.length, 'version') + (w && f.state === 'catalog' ? `, ${w} to review` : '')}</small></a>`
+        f.state === 'making' ? E(who(f)) : many(f.models.length, 'version')}</small></a>`
 }
 
 // ---- everything
 
 let state = '', trail = []
 function counts(hit) {
-    $('key').innerHTML = Object.entries(STATE).map(([s, l]) => `<button class="${s}" data-s="${s}" aria-pressed="${s === state}"><span class="dot"></span>${l} <b>${hit.filter(f => inState(f, s)).length}</b></button>`).join('')
+    $('key').innerHTML = Object.entries(STATE).map(([s, l]) => `<button class="${s}" data-s="${s}" aria-pressed="${s === state}"><span class="dot"></span>${l} <b>${hit.filter(f => f.state === s).length}</b></button>`).join('')
 }
 function everything() {
     const w = $('find').value.toLowerCase().split(/[\s_-]+/).filter(Boolean), p = $('project').value
     const hit = D.families.filter(f => w.every(x => words.get(f).includes(x)) && (!p || (p === 'many' ? places(f) > 1 : f.projects.some(x => x.project === p))))
     counts(hit)
     const groups = new Map()
-    for (const f of hit) if (!state || inState(f, state)) { const g = top(f); groups.set(g, [...groups.get(g) ?? [], f]) }
+    for (const f of hit) if (!state || f.state === state) { const g = top(f); groups.set(g, [...groups.get(g) ?? [], f]) }
     $('all').innerHTML = [...groups].map(([g, fs]) => {
         const seen = fs.filter(f => f.state !== 'wanted'), rest = fs.filter(f => f.state === 'wanted')
         return `<section class="panel"><h2><a href="${at('group', g.id)}">${E(g.name)}</a> ${fs.length}</h2>${seen.length ? `<div class="grid">${seen.map(tile).join('')}</div>` : ''}${rest.length ? `<div class="row">${rest.map(f => chip('id', f)).join('')}</div>` : ''}</section>`
@@ -146,15 +144,15 @@ function everything() {
 const card = (cls, what, name, more) => `<article class="card ${cls}"><div class="what">${what}</div><h2>${E(name)}</h2>${more}</article>`
 const VIEW = {
     id(f) {
-        const w = waits(f), made = f.projects.filter(p => p.made), plans = f.projects.filter(p => !p.made), game = needs(f), must = D.games.filter(g => g.signature.includes(f.id))
+        const made = f.projects.filter(p => p.made), plans = f.projects.filter(p => !p.made), game = needs(f), must = D.games.filter(g => g.signature.includes(f.id))
         const item = list => [...Map.groupBy(list, p => p.project)].map(([id, ps]) => chip('project', P.get(id) ?? {id}, `${P.get(id)?.name ?? id}${ps.length > 1 ? ` (${ps.length})` : ''}`))
         const shown = f.models.find(m => m.t)?.t ?? made.map(own).find(Boolean)
         $('versions').innerHTML = `<h2>${many(f.models.length + made.filter(own).length, 'version')}</h2><div class="grid">${
-            f.models.map(m => `<a class="f ${m.s === 'pending' ? 'review' : m.s === 'wip' ? 'making' : 'catalog'}" href="${url(m.u)}" target="_blank" rel="noopener">${picture(m.t)}<b>${E(m.l || m.n)}</b><small><span class="dot"></span>${m.s === 'pending' ? 'To review' : m.s === 'wip' ? 'In progress' : 'In the catalog'}</small><small><code>${E(m.n)}</code></small></a>`).join('')}${
+            f.models.map(m => `<a class="f ${m.s === 'wip' ? 'making' : 'catalog'}" href="${url(m.u)}" target="_blank" rel="noopener">${picture(m.t)}<b>${E(m.l || m.n)}</b><small><span class="dot"></span>${m.s === 'wip' ? 'In progress' : 'In the catalog'}</small><small><code>${E(m.n)}</code></small></a>`).join('')}${
             made.filter(own).map(p => `<a class="f making" href="${url(own(p))}" target="_blank" rel="noopener">${picture(own(p))}<b>${E(p.item)}</b><small><span class="dot"></span>Only in ${E(P.get(p.project).name)}</small></a>`).join('')}</div>`
         $('versions').hidden = !f.models.length && !made.some(own)
         return side('in', 'Points here', [row('used in', (usedIn.get(f.id) ?? []).map(x => chip('id', x))), row('can’t do without it', must.map(g => chip('game', g))), row('needed by', game.filter(g => !must.includes(g)).map(g => chip('game', g)))])
-            + card(f.state, `<span class="dot"></span>${STATE[f.state]}${w && f.state === 'catalog' ? `, ${w} to review` : ''}`, f.name, `${url(shown) ? `<img alt="" src="${url(shown)}">` : ''}${f.variants.length ? `<p>${f.variants.map(E).join(', ')}</p>` : ''}
+            + card(f.state, `<span class="dot"></span>${STATE[f.state]}`, f.name, `${url(shown) ? `<img alt="" src="${url(shown)}">` : ''}${f.variants.length ? `<p>${f.variants.map(E).join(', ')}</p>` : ''}
 <div class="way"><b>${f.claim ? `${E(f.claim.by)} makes it` : f.state === 'wanted' ? 'Nobody makes it yet' : 'Its ID'}</b>${f.claim ? `since ${E(f.claim.date)}, ${url(f.claim.where) ? `<a href="${url(f.claim.where)}" target="_blank" rel="noopener">see where</a>` : E(f.claim.where)}<br>` : ''}<code>${E(f.id)}</code></div>`)
             + side('outgo', 'Leads to', [row('part of', [chip('group', G.get(f.in))]), row('made in', item(made)), row('planned in', item(plans)), row('uses', (f.uses ?? []).map(u => F.has(u) ? chip('id', F.get(u)) : G.has(u) ? chip('group', G.get(u)) : ''))])
     },

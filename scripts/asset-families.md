@@ -13,8 +13,7 @@ worked out from the catalog, never typed:
 |---|---|
 | Wanted | nobody has made it |
 | Being made | someone claimed it, or a project has it in its own list |
-| To review | a model is in the catalog and waits for Palash |
-| In the catalog | approved: anyone finds it on https://cloud.threepipe.org/catalog |
+| In the catalog | anyone finds it, and votes on it, on https://cloud.threepipe.org/catalog |
 
 ## Before you make anything
 
@@ -52,9 +51,9 @@ worked out from the catalog, never typed:
 
    Names are unique in the whole catalog, so start with your project's. `license: null` when you don't know it, and say why in
    `metadata.license_note`. Don't guess one.
-3. `npm run assets:families -- submit rows.json --by <you>` checks it. With `--apply` it is sent. It is **to review** now: staff
-   see it in the catalog, the public doesn't. Your claim is off.
-4. Only Palash approves. An agent runs `approve` only when Palash named the model.
+3. `npm run assets:families -- submit rows.json --by <you>` checks it. With `--apply` it is in the public catalog at once, and your
+   claim is off. Nobody has to approve it: people vote in the catalog on what is good.
+4. Made it better? Send it again under the same name and with the same `--by`: it takes the place of the last one.
 
 ## What is not a model
 
@@ -80,8 +79,7 @@ until the catalog has the model.
 ## Running the commands
 
 In a checkout of [threepipe](https://github.com/repalash/threepipe), with a staff key in
-`~/.config/threepipe-cloud/.env` (from your access link, for everything but `find`). Only `submit` and `approve` need `npm install`
-first. Two people can write at the same time: each
+`~/.config/threepipe-cloud/.env` (from your access link, for everything but `find`). Only `submit` needs `npm install` first. Two people can write at the same time: each
 command reads the list again when it changed in between, so nothing is lost.
 
 The commands come with [pull request 523](https://github.com/repalash/threepipe/pull/523). Until it is merged, run them from its
