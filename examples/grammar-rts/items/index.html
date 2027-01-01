@@ -556,6 +556,8 @@
         .s-brush[aria-pressed=true] { border-color: var(--p-pine); box-shadow: 0 0 0 2px var(--p-pine); }
         .s-set { height: 76px; box-sizing: border-box; border-left: 1px solid var(--p-line); padding-left: 12px; display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; }
         .s-set .s-slide { margin: 0; } .s-set .s-choose { margin: 0; } .s-set .s-choose > div { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .s-set .s-choose button { flex: none; } .s-set .s-button { min-height: 30px; }
+        /* (two of them fit one over the other; from three on they stand in two columns) */
+        @media (min-width: 761px) { .s-foot:has(.s-set > :nth-child(3)) { grid-template-columns: auto minmax(0, 1fr) 290px; } .s-set:has(> :nth-child(3)) { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; align-content: center; } .s-set > * { min-width: 0; } }
         .s-stores { display: flex; align-items: center; gap: 14px; } .s-stores .s-slide { width: 128px; margin: 0; } .s-stores b { font-size: 13px; }
         .s-of { display: inline-flex; align-items: center; gap: 4px; } .s-of .s-sign svg { width: 16px; height: 16px; }
         @media (max-width: 760px) {

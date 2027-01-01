@@ -19,7 +19,8 @@ describe('things of the sandbox', () => {
             expect(up, item + ' is high').toBeLessThan(s.up + 0.5)
             expect(wide, item + ' is wide').toBeLessThan(s.wide * 1.6 + 0.3)
         }
-    })
+    // (every thing in every look is made: 8 s on a free machine, over the usual 10 s on a busy one)
+    }, 40_000)
     test('a bridge lies across the water by itself, its ends on dry land, its floor over the water', () => {
         for (const wide of [3, 7, 12]) {
             const land = river(wide), turn = across(land, 0, 0)!, s = spanAt(land, 0, 0, turn)
