@@ -19,6 +19,8 @@
 
     </script>
     <style id="example-style">
+        /* the page has the color of its loading screen until the scene is there */
+        html:has(body:not(._testFinish)) { background: #17181c; }
         html, body, #canvas-container, #mcanvas {
             width: 100%;
             height: 100%;
@@ -28,7 +30,7 @@
     </style>
     <script type="module" src="../examples-utils/global-loading.mjs"></script>
     <script id="example-script" type="module">
-        import {_testFinish, _testStart, ThreeViewer, Color, ExtendedShaderMaterial, CopyShader, FrontSide, NoBlending} from 'threepipe'
+        import {_testFinish, _testStart, ThreeViewer, Color, ExtendedShaderMaterial, CopyShader, FrontSide, NoBlending, LoadingScreenPlugin} from 'threepipe'
         import {TweakpaneUiPlugin} from "@threepipe/plugin-tweakpane"
 
         // Set a custom screen shader to render final image.
@@ -36,6 +38,7 @@
         // Checkout the ScreenPass guide for more details: https://threepipe.org/docs/guides/screen-pass
         const viewer = new ThreeViewer({
             canvas: document.getElementById('mcanvas'),
+            plugins: [new LoadingScreenPlugin({preset: 'XYZ', colors: ['#10d020', '#0a7a14', '#86f58e']})],
             tonemap: true,
             screenShader: new ExtendedShaderMaterial({
                 ...CopyShader,

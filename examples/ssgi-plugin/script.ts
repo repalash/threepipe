@@ -24,7 +24,7 @@ async function init() {
                 disposeSceneObjects: true,
             },
         },
-        plugins: [LoadingScreenPlugin, GBufferPlugin, BloomPlugin, SSAAPlugin, TemporalAAPlugin, Object3DWidgetsPlugin, TransformControlsPlugin, AssetExporterPlugin, new VelocityBufferPlugin(undefined, false), SSReflectionPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Enamel pin', colors: ['#a8281f', '#2f7a45', '#c9b48a']}), GBufferPlugin, BloomPlugin, SSAAPlugin, TemporalAAPlugin, Object3DWidgetsPlugin, TransformControlsPlugin, AssetExporterPlugin, new VelocityBufferPlugin(undefined, false), SSReflectionPlugin],
         // rgbm: false,
     })
     viewer.renderManager.stableNoise = true

@@ -25,7 +25,7 @@ async function init() {
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
         rgbm: true,
-        plugins: [LoadingScreenPlugin, PickingPlugin, new TransformControlsPlugin(false)],
+        plugins: [new LoadingScreenPlugin({preset: 'Clay'}), PickingPlugin, new TransformControlsPlugin(false)],
         stencil: true,
     })
 

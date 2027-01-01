@@ -14,7 +14,7 @@ import {createExampleCard} from '../examples-utils/example-card.js'
 const viewer = new ThreeViewer({
     renderScale: 'auto',
     canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
-    plugins: [LoadingScreenPlugin],
+    plugins: [new LoadingScreenPlugin({preset: 'Holographic', colors: ['#8f7bf0', '#d04bd0', '#2fa7a0']})],
 })
 
 async function init() {

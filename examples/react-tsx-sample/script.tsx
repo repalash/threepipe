@@ -9,7 +9,7 @@ function ThreeViewerComponent({src, env}: {src: string, env: string}) {
 
         const viewer = new ThreeViewer({
             canvas: canvasRef.current,
-            plugins: [LoadingScreenPlugin],
+            plugins: [new LoadingScreenPlugin({preset: 'Enamel pin', colors: ['#61dafb', '#1b9cc4', '#3178c6']})],
         })
 
         // Load an environment map

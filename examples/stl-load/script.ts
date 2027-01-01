@@ -45,7 +45,7 @@ async function init() {
             allowedExtensions: ['stl', 'hdr'],
             addOptions: {disposeSceneObjects: true, autoSetEnvironment: true},
         },
-        plugins: [LoadingScreenPlugin, STLLoadPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Clay'}), STLLoadPlugin],
     })
 
     // a plain backdrop with the soft shadows of the prints

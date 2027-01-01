@@ -18,7 +18,7 @@ async function init() {
         renderScale: 'auto',
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
-        plugins: [LoadingScreenPlugin, PickingPlugin, AssetExporterPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'XYZ', colors: ['#ff2f6d', '#8a3bf0', '#3330e0']}), PickingPlugin, AssetExporterPlugin],
         dropzone: true,
     })
 

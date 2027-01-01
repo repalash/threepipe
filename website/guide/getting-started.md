@@ -8,11 +8,84 @@ next:
     link: './editors'
 ---
 
-# Getting Started
+<script setup>
+import DocScene from '../.vitepress/theme/components/DocScene.vue'
+</script>
 
-Getting started with Threepipe is easy. You can use it in your HTML/JS, React, Vue.js, Svelte, or any other web framework. The best way to use it is as an ES module in your project. Simply install the package `threepipe` from npm, or include it in html from any CDN like [unpkg](https://unpkg.com/threepipe) or [jsdelivr](https://cdn.jsdelivr.net/npm/threepipe@latest).
+# Getting started
 
-[![NPM Package](https://img.shields.io/npm/v/threepipe.svg)](https://www.npmjs.com/package/threepipe)
+Load a model, light the scene and see your first render in the browser.
+
+## Create a project
+
+<div class="create-project">
+
+::: code-group
+
+```sh [npm]
+npm create threepipe@latest
+```
+
+```sh [pnpm]
+pnpm create threepipe
+```
+
+```sh [yarn]
+yarn create threepipe
+```
+
+:::
+
+</div>
+
+## Your first viewer
+
+<DocScene asset="lamp">
+
+```ts
+import { ThreeViewer } from 'threepipe'
+
+const viewer = new ThreeViewer({
+  canvas: document.querySelector('canvas')!
+})
+
+const cdn = 'https://files.threepipe.org/a/'
+await viewer.setEnvironmentMap(
+  cdn + 'db7d18dc4fac0e5a/studio.hdr'
+)
+await viewer.load(
+  cdn + '91c98bcdd5ad51e0/lamp.glb',
+  { autoCenter: true, autoScale: true }
+)
+```
+
+</DocScene>
+
+[Open in playground](../examples/#studio-lamp/){target="_self"} · [Browse sample assets](./asset-catalog.md) · [Viewer API](./viewer-api.md)
+
+## Start with an agent
+
+Working with a coding agent (Claude Code, Codex, Cursor and others)? Paste this prompt and describe your project at the end:
+
+<div class="agent-prompt">
+
+```text
+Build this with threepipe, a 3D web framework built on three.js (npm install threepipe).
+Read https://threepipe.org/llms.txt and https://threepipe.org/examples/llms.txt first.
+Find the examples closest to what I want (https://threepipe.org/examples/), read their source and use the same plugins and APIs instead of writing them again in plain three.js.
+For models, environments and materials, query the sample asset catalog (https://cloud.threepipe.org/api/v1/catalog/summary, guide: https://threepipe.org/guide/asset-catalog.html) and check each asset's licence.
+
+What I want:
+```
+
+</div>
+
+Where an agent finds what it needs:
+
+- [threepipe.org/llms.txt](https://threepipe.org/llms.txt): the guide, the API reference, the source and the catalog, in one short file.
+- [threepipe.org/examples/llms.txt](https://threepipe.org/examples/llms.txt): how to get any example's source and the list of all examples. Every example page links to it, and its tab on the left edge has a **Copy agent prompt** button for that example.
+- The source: [github.com/repalash/threepipe](https://github.com/repalash/threepipe) (`git clone --depth 1 https://github.com/repalash/threepipe`), or `src/` in the npm package. Each example is a folder in `examples/`.
+- The [sample asset catalog](./asset-catalog.md): an API with no key, to find models, environments and materials by kind, tags, licence or size.
 
 ## What you need
 

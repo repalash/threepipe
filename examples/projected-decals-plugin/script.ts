@@ -48,14 +48,14 @@ async function init() {
         renderScale: 'auto',
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
-        plugins: [PickingPlugin, UndoManagerPlugin, TransformControlsPlugin, Object3DWidgetsPlugin, LoadingScreenPlugin],
+        plugins: [PickingPlugin, UndoManagerPlugin, TransformControlsPlugin, Object3DWidgetsPlugin, new LoadingScreenPlugin({preset: 'Sticker'})],
     })
+    viewer.scene.setBackgroundColor('#2d3038') // first, the loading screen has it too
     const decals = viewer.addPluginSync(ProjectedDecalsPlugin)
     viewer.addPluginSync(ScreenSpaceDecalsPlugin) // draws the projectors in screen mode over the lit image
     decals.setAtlas(createAtlas(), layout)
 
     await viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr')
-    viewer.scene.setBackgroundColor('#2d3038')
     const sun = new DirectionalLight2(0xffffff, 2)
     sun.position.set(-3, 6, 4)
     viewer.scene.addObject(sun)

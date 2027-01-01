@@ -5,7 +5,7 @@ const viewer = new ThreeViewer({
     renderScale: 'auto',
     canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
     msaa: true,
-    plugins: [LoadingScreenPlugin],
+    plugins: [new LoadingScreenPlugin({preset: 'Paper', colors: ['#d9a02c', '#3f7d62', '#3b6f9e']})],
 })
 
 // Note: see also: CanvasSnapshotPlugin

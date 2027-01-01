@@ -1,0 +1,118 @@
+{
+  "about": "TextureCan's 3D models that come as a GLB (CC0, https://www.texturecan.com/terms/), each in a zip with its .blend, FBX, 4k maps and preview: the GLB is copied. Its other four (two cheeses, a cookie, a pan) are an FBX without materials and separate maps: not here.",
+  "assets": [
+    {
+      "source": "texturecan",
+      "name": "oil-barrel-0001",
+      "label": "Red Crude Oil Barrel",
+      "zip": "https://www.texturecan.com/downloads/models/oil_barrel_0001/oil_barrel_0001_KVuQaf.zip",
+      "entry": "oil_barrel_0001.glb",
+      "preview_entry": "oil_barrel_0001_preview.png",
+      "copy": "entry",
+      "license": "CC0-1.0",
+      "authors": [
+        {
+          "name": "TextureCan",
+          "role": "author",
+          "kind": "organisation",
+          "url": "https://www.texturecan.com"
+        }
+      ],
+      "source_url": "https://www.texturecan.com/models/details/528/",
+      "changes": "the GLB of TextureCan's zip, as it is",
+      "tags": [
+        "prop",
+        "barrel",
+        "oil",
+        "metal",
+        "rust",
+        "container",
+        "material:metal"
+      ]
+    },
+    {
+      "source": "texturecan",
+      "name": "gold-bar-0001",
+      "label": "Gold Bar",
+      "zip": "https://www.texturecan.com/downloads/models/gold_bar_0001/gold_bar_0001_Qao76V.zip",
+      "entry": "gold_bar_0001.glb",
+      "preview_entry": "gold_bar_0001_preview.png",
+      "copy": "entry",
+      "license": "CC0-1.0",
+      "authors": [
+        {
+          "name": "TextureCan",
+          "role": "author",
+          "kind": "organisation",
+          "url": "https://www.texturecan.com"
+        }
+      ],
+      "source_url": "https://www.texturecan.com/models/details/530/",
+      "changes": "the GLB of TextureCan's zip, as it is",
+      "tags": [
+        "prop",
+        "gold",
+        "bullion",
+        "ingot",
+        "finance",
+        "metal",
+        "material:metal"
+      ]
+    },
+    {
+      "source": "texturecan",
+      "name": "dart-0001",
+      "label": "Dart",
+      "zip": "https://www.texturecan.com/downloads/models/dart_0001/dart_0001_5ma4BX.zip",
+      "entry": "dart_0001.glb",
+      "preview_entry": "dart_0001_preview.png",
+      "copy": "entry",
+      "license": "CC0-1.0",
+      "authors": [
+        {
+          "name": "TextureCan",
+          "role": "author",
+          "kind": "organisation",
+          "url": "https://www.texturecan.com"
+        }
+      ],
+      "source_url": "https://www.texturecan.com/models/details/532/",
+      "changes": "the GLB of TextureCan's zip, as it is",
+      "tags": [
+        "prop",
+        "dart",
+        "game",
+        "sport"
+      ]
+    },
+    {
+      "source": "texturecan",
+      "name": "gold-coin-0001",
+      "label": "Gold Coin",
+      "zip": "https://www.texturecan.com/downloads/models/gold_coin_0001/gold_coin_0001_QMhlgT.zip",
+      "entry": "gold_coin_0001.glb",
+      "preview_entry": "gold_coin_0001_preview.png",
+      "copy": "entry",
+      "license": "CC0-1.0",
+      "authors": [
+        {
+          "name": "TextureCan",
+          "role": "author",
+          "kind": "organisation",
+          "url": "https://www.texturecan.com"
+        }
+      ],
+      "source_url": "https://www.texturecan.com/models/details/547/",
+      "changes": "the GLB of TextureCan's zip, as it is",
+      "tags": [
+        "prop",
+        "gold",
+        "coin",
+        "money",
+        "finance",
+        "metal",
+        "material:metal"
+      ]
+    }
+  ]
+}

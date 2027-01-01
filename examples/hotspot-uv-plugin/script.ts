@@ -38,13 +38,13 @@ async function init() {
         renderScale: 'auto',
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
-        plugins: [PickingPlugin, UndoManagerPlugin, LoadingScreenPlugin],
+        plugins: [PickingPlugin, UndoManagerPlugin, new LoadingScreenPlugin({preset: 'Enamel pin'})],
     })
+    viewer.scene.setBackgroundColor('#30343b') // first, the loading screen has it too
     const hotspot = viewer.addPluginSync(HotspotUVPlugin)
     const decals = viewer.addPluginSync(DecalsPlugin)
 
     await viewer.setEnvironmentMap('https://samples.threepipe.org/minimal/venice_sunset_1k.hdr')
-    viewer.scene.setBackgroundColor('#30343b')
     const sun = new DirectionalLight2(0xffffff, 2.5)
     sun.position.set(-4, 8, 6)
     viewer.scene.addObject(sun)

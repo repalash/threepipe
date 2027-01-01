@@ -119,6 +119,15 @@ test('kindFilesProblem: an image is a picture in a browser image format', () => 
     assert.equal(kindFilesProblem('animation', [img('a.glb', {is_default: true})], {frames: 120, fps: 30}), '')
 })
 
+test('kindFilesProblem: a preset is a json file for an app', () => {
+    const json = (o = {}) => [{format: 'json', url: 'https://files.threepipe.org/a/x/dark-field.json', is_default: true, ...o}]
+    assert.equal(kindFilesProblem('preset', json(), {preset: {app: 'photo-studio', type: 'lighting'}}), '')
+    assert.match(kindFilesProblem('preset', json({format: 'zip'}), {preset: {app: 'photo-studio', type: 'lighting'}}), /a preset is a json file/)
+    assert.match(kindFilesProblem('preset', json(), {}), /metadata\.preset: \{app, type\}/)
+    assert.match(kindFilesProblem('preset', json(), {preset: {app: 'Photo Studio', type: 'lighting'}}), /metadata\.preset/)
+    assert.match(kindFilesProblem('preset', json(), {preset: {app: 'photo-studio', type: 'lighting', lights: 3}}), /preset\.lights: not a field/)
+})
+
 test('kindFilesProblem: a sequence is its frames in order, metadata.frames {count, fps}', () => {
     assert.equal(kindFilesProblem('image', frames(112), {frames: {count: 112, fps: 24}}), '')
     assert.ok(FRAMES_MAX >= 1000)
@@ -203,5 +212,7 @@ test('siblingUrl: in the default file\'s folder, never out of it', () => {
     assert.equal(siblingUrl(u, '%2e%2e/x.png'), 'https://files.threepipe.org/a/f7cd/%252e%252e/x.png')
     for (const p of ['', '..', '../x.png', 'a/../../x.png', './x.png', '/x.png', '//evil.example/x', 'a//b', 'a\\..\\b', 'a/', 'x\r\ny', 'x'.repeat(501)])
         assert.equal(siblingUrl(u, p), undefined, p)
-    assert.equal(siblingUrl('https://evil.example/https:', 'https:/other.example/x'), 'https://evil.example/https%3A/other.example/x')
+    assert.equal(siblingUrl('https://evil.example/a/https:', 'https:/other.example/x'), 'https://evil.example/a/https%3A/other.example/x')
+    // a file at a host's root: next to it is the whole host
+    assert.equal(siblingUrl('https://example.com/car.glb', 'login'), undefined)
 })

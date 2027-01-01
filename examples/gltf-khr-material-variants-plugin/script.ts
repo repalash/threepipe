@@ -15,7 +15,7 @@ async function init() {
         renderScale: 'auto',
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
-        plugins: [SSAAPlugin, GLTFKHRMaterialVariantsPlugin, LoadingScreenPlugin],
+        plugins: [SSAAPlugin, GLTFKHRMaterialVariantsPlugin, new LoadingScreenPlugin({preset: 'Sticker', colors: ['#0b5fa8', '#1f8fd6', '#7fc4ee']})],
     })
 
     const ui = viewer.addPluginSync(new TweakpaneUiPlugin())

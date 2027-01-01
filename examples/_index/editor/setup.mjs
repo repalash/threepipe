@@ -1,9 +1,10 @@
 /* global monaco */
-import {loadTypesFromTarGz, urlToUri} from './loadTypes.mjs';
+import {loadImportedFiles, loadTypesFromTarGz, urlToUri} from './loadTypes.mjs';
 import {getFile, saveFile} from './fileStore.mjs';
 import {createMonacoEditor, getCompiledJs} from './monaco.mjs';
 import {setupTM} from './textmate.mjs';
 import {setupMonacopilot} from './copilot.mjs';
+import {showInFrame} from '../frame.mjs';
 
 export function setupCodeEditor (iframe) {
     createMonacoEditor().then((editor)=>{
@@ -14,6 +15,7 @@ export function setupCodeEditor (iframe) {
     const codefiles = document.querySelector('.codefiles-tabs');
     const codefilesActions = document.querySelector('.codefiles-actions');
     const exampleState = {};
+    let selection = 0
 
     setupPaneSep();
 
@@ -58,6 +60,14 @@ export function setupCodeEditor (iframe) {
                         <div class="codefile-button ${close ? 'can-close' : ''}" title="Close" aria-label="Close ${filename}"></div>
                         `
         tab.dataset.path = uri
+        tab.tabIndex = 0
+        tab.setAttribute('role', 'button')
+        tab.onkeydown = e => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault()
+                tab.click()
+            }
+        }
         tab.onclick = () => {
             if(tab.classList.contains('codefile-disabled')) return
             window.monacoEditor && window.monacoEditor.setFileUri(uri, formatOnLoad);
@@ -106,19 +116,23 @@ export function setupCodeEditor (iframe) {
         }
     }
 
-    async function createFile (absUrl, example, getContent, format) {
+    async function createFile (absUrl, example, getContent, format, onContent) {
         const uris = urlToUri(absUrl)
         const tab = createCodefileTab(uris, false, format);
 
         tab.classList.add('codefile-disabled');
         const editor = await window.monacoPromise
 
+        if(!tab.isConnected) return null
         const currentFile = getFile(uris) || 'export {}'
 
         const model = monaco.editor.createModel(currentFile, undefined, monaco.Uri.parse(uris));
 
         model.refreshJsContent = async (first = false)=>{
-            if(model._refreshingJs) return model._refreshingJs
+            // An edit can arrive while the initial TypeScript emit is still pending.
+            // Queue the explicit run so it sees the latest text, even on a cold worker.
+            while (model._refreshingJs) await model._refreshingJs
+            if (model.isDisposed()) return
             let changed = false
             model._refreshingJs = (async ()=> {
                 if(!uris.endsWith('.ts') && !uris.endsWith('.tsx') && !uris.endsWith('.jsx')) {
@@ -133,15 +147,18 @@ export function setupCodeEditor (iframe) {
                     console.error(e)
                     return null
                 })
-                if (jsFile && model.compiledContent !== jsFile.text) {
+                if (jsFile && (!first || model.compiledContent !== jsFile.text)) {
                     // console.log(jsFile)
                     model.compiledContent = jsFile.text;
                     changed = true
                 }
             })()
-            await model._refreshingJs
-            model._refreshingJs = undefined
-            if(!changed) return
+            try {
+                await model._refreshingJs
+            } finally {
+                model._refreshingJs = undefined
+            }
+            if (!changed || model.isDisposed()) return
             const onChange = exampleState[example] ? exampleState[example].onChange : undefined
             if(onChange && model.compiledContent !== undefined) {
                 onChange(model, uris, model.compiledContent ?? model.getValue(), first)
@@ -168,15 +185,16 @@ export function setupCodeEditor (iframe) {
             await model.refreshJsContent(first)
         }
 
-        editor.onSaveAction(async (e) => {
+        const removeSave = editor.onSaveAction(async (e) => {
             if(editor.getModel() !== model) return
             model._onSave && await model._onSave()
         });
 
-        // const refreshJs = model.refreshJsContent()
+        model.onWillDispose(removeSave)
 
         const content = await getContent(absUrl)
 
+        if(!tab.isConnected || model.isDisposed()) return null
         // await refreshJs
 
         if(content !== null && content !== currentFile) {
@@ -186,6 +204,7 @@ export function setupCodeEditor (iframe) {
         // saveFile(uris, model.getValue());
         // model.refreshSavedState()
         model._onSave(true) // no await
+        onContent && onContent(model.getValue())
 
         tab.classList.remove('codefile-disabled');
 
@@ -193,6 +212,7 @@ export function setupCodeEditor (iframe) {
     }
 
     async function setEditorExample (example111, examples111, customContent, createNew, saveExample) {
+        const request = ++selection
         // remove existing tabs
         codefiles.innerHTML = '';
         // console.log(example111)
@@ -205,7 +225,7 @@ export function setupCodeEditor (iframe) {
             console.error('Error fetching example:', e);
             return '';
         });
-        if(!htmlContent) {
+        if(request !== selection || !htmlContent) {
             return;
         }
         const parsed = new DOMParser().parseFromString(htmlContent, 'text/html');
@@ -262,7 +282,7 @@ export function setupCodeEditor (iframe) {
                     if(!hasFile)
                         console.warn('Unknown file type for onChange:', uris);
                 }
-                if(first) return
+                if(first || request !== selection || !iframe.closest('#playground')?.offsetWidth) return
 
                 const parsedHtml = new DOMParser().parseFromString(state.html, 'text/html');
                 // replace script
@@ -276,11 +296,7 @@ export function setupCodeEditor (iframe) {
                     baseTag = parsedHtml.createElement('base');
                     parsedHtml.head.prepend(baseTag);
                 }
-                const url = new URL(window.location.href)
-                url.pathname += example + '/';
-                url.hash = ''
-                url.search = ''
-                baseTag.href = url.href; // or any specific base URL you want
+                baseTag.href = new URL('./' + example + '/', window.location.href).href
 
                 const importMap = parsedHtml.querySelector('script[type="importmap"]');
                 if (importMap) {
@@ -314,13 +330,7 @@ export function setupCodeEditor (iframe) {
 
                 // const iframe = document.querySelector('.codebox iframe');
                 if(iframe) {
-                    iframe.removeAttribute('src')
-                    // const doc = iframe.contentDocument || iframe.contentWindow.document;
-                    // doc.open();
-                    // doc.write(parsedHtml.documentElement.outerHTML);
-                    // doc.close();
-                    // console.log(parsedHtml.documentElement.outerHTML)
-                    iframe.srcdoc = parsedHtml.documentElement.outerHTML;
+                    showInFrame(iframe, {srcdoc: parsedHtml.documentElement.outerHTML})
                 } else {
                     console.warn('No iframe found to update with the new HTML content');
                 }
@@ -367,23 +377,31 @@ export function setupCodeEditor (iframe) {
             return content
         }
 
-        // console.log(hasContent, !!hasContent)
-        createFile(mainScriptUrl.href, exampleId2, getContent, false).then(tab=>{
+        // what the scripts import: a copy has a <base> to the folder of its example
+        const filesUrl = new URL(parsed.querySelector('base')?.getAttribute('href') ?? './' + example + '/', window.location.href)
+        const openFiles = new Set(state.files.map(f => f.key))
+        // what examples/tsconfig.json includes for all of them
+        const here = new URL('./', window.location.href)
+        window.monacoPromise.then(() => loadImportedFiles(['./global.d.ts', './modules.d.ts', './marigold-relight/webgpu-marigold.d.ts'].map(f => `import '${f}'`).join('\n'), here, here))
+        const loadImports = code => loadImportedFiles(code, filesUrl, new URL('./', htmlPath), openFiles)
+
+        createFile(mainScriptUrl.href, exampleId2, getContent, false, loadImports).then(tab=>{
             setTimeout(()=>{
-                tab.click()
+                if(tab?.isConnected) tab.click()
             }, 100)
         })
 
         for (const file of state.files) {
             const pathUrl = new URL(file.name, htmlPath.href);
             // // extraFileUrls.push(pathUrl)
-            createFile(pathUrl.href, exampleId2, getContent, false)
+            createFile(pathUrl.href, exampleId2, getContent, false, loadImports)
 
         }
         createFile(htmlPath.href, exampleId2, getContent, false)
 
         const editor = await window.monacoPromise
-        loadTypesFromTarGz('threepipe')
+        // first, its versions of the packages that others use too are the ones to have
+        await loadTypesFromTarGz('threepipe')
         loadTypesFromTarGz('uiconfig-tweakpane')
         for (let key of Object.keys(imports)) {
             if (key.startsWith('./')) {
@@ -395,6 +413,9 @@ export function setupCodeEditor (iframe) {
     }
 
     window.monacoPromise.then(editor=>editor.setFileUri = setFileUri)
+
+    /** What still runs for the last example (loading its files, a build) has no effect any more */
+    setEditorExample.cancel = () => { selection++ }
 
     return setEditorExample
 }
@@ -491,7 +512,7 @@ function simpleDrag (el, onDrag, onStop, direction) {
 }
 
 function setupPaneSep () {
-    const sidebar = document.querySelector('.sidebar');
+    const sidebar = document.querySelector('.example-list'); // what is left of the panes
     const leftPane = document.querySelector('.left-pane');
     const rightPane = document.querySelector('.right-pane');
     const paneSep = document.querySelector('.panes-separator');

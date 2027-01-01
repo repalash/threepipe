@@ -37,7 +37,7 @@ async function init() {
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
         // ProgressivePlugin: frames keep coming while the camera is still, so the denoised rough glass converges
-        plugins: [LoadingScreenPlugin, GBufferPlugin, ProgressivePlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Black glass'}), GBufferPlugin, ProgressivePlugin],
     })
     // three-mesh-bvh for the 'traced' refraction model: threepipe does not depend on it, the bundler loads it when needed
     const transmission = viewer.addPluginSync(new TransmissionPlugin(true, {load: async() => import('three-mesh-bvh')}))

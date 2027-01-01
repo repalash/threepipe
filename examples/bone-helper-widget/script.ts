@@ -6,6 +6,7 @@ import {
     PickingPlugin, SkeletonHelper2,
     ThreeViewer,
     TransformControlsPlugin,
+    LoadingScreenPlugin,
 } from 'threepipe'
 import {TweakpaneUiPlugin} from '@threepipe/plugin-tweakpane'
 
@@ -14,7 +15,7 @@ async function init() {
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
         renderScale: 'auto',
-        plugins: [Object3DWidgetsPlugin, PickingPlugin, TransformControlsPlugin, GLTFAnimationPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Cardboard', colors: ['#8a6a4f', '#c2a27d', '#5d6b73']}), Object3DWidgetsPlugin, PickingPlugin, TransformControlsPlugin, GLTFAnimationPlugin],
         dropzone: false,
     })
     // use BoneHelper instead of the default SkeletonHelper2

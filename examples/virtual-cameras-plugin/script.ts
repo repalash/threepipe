@@ -19,7 +19,7 @@ async function init() {
         renderScale: 'auto',
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         debug: true,
-        plugins: [new ProgressivePlugin(16), SSAAPlugin, LoadingScreenPlugin],
+        plugins: [new ProgressivePlugin(16), SSAAPlugin, new LoadingScreenPlugin({preset: 'Paper', colors: ['#1f5566', '#4a95a8', '#16323d']})],
     })
     const virtualCameras = viewer.addPluginSync(VirtualCamerasPlugin)
 

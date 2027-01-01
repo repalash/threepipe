@@ -18,7 +18,7 @@ async function init() {
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
         rgbm: true,
-        plugins: [LoadingScreenPlugin, PickingPlugin, TransformControlsPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Holographic', colors: ['#0f6a80', '#37c5d1', '#d08a35']}), PickingPlugin, TransformControlsPlugin],
         stencil: true,
     })
 

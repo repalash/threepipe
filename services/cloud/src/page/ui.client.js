@@ -73,7 +73,7 @@ const UI = (() => {
         github: '<path fill="currentColor" stroke="none" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/>',
     }
     const icon = n => '<svg class="i" viewBox="0 0 16 16" aria-hidden="true">' + (ICONS[n] || '') + '</svg>'
-    const brand = () => '<div class="brand"><span class="mark">' + icon('cube') + '</span><span>threepipe cloud</span></div>'
+    const brand = () => '<div class="brand"><img src="/favicon.svg" alt="" width="22" height="22"><span>threepipe cloud</span></div>'
 
     /* ---------- the signed-in user and their projects, for the side bar ---------- */
     let me = null, projects = null, page = ''
@@ -133,7 +133,7 @@ const UI = (() => {
             + '<div class="side-foot">'
             + (me.feedback ? '<div class="nav flat"><a data-report-problem role="button" tabindex="0" aria-label="Report a problem" title="Report a problem">' + icon('flag') + '<span>Report a problem</span></a></div>' : '')
             + (d.quota ? '<div class="usage">' + esc(bytes(d.used)) + ' of ' + esc(bytes(d.quota)) + ' used<div class="bar' + (pct >= 95 ? ' full' : '') + '"><i data-pct="' + pct + '"></i></div></div>' : '')
-            + '<div class="me"><span class="avatar">' + esc(String(me.username || '?').slice(0, 1)) + '</span><div class="who"><b>' + esc(me.name || me.username) + '</b><span>@' + esc(me.username) + (me.role && me.role !== 'member' ? ' · ' + esc(me.role) : '') + '</span></div>'
+            + '<div class="me"><a class="profile" href="/account" title="Your account"' + (page === 'account' ? ' aria-current="page"' : '') + '><span class="avatar">' + esc(String(me.username || '?').slice(0, 1)) + '</span><span class="who"><b>' + esc(me.name || me.username) + '</b><span>@' + esc(me.username) + (me.role && me.role !== 'member' ? ' · ' + esc(me.role) : '') + '</span></span></a>'
             + themeButton()
             + '<button class="icon" data-signout title="Sign out" aria-label="Sign out">' + icon('signout') + '</button></div></div>'
         // the bar's width without an inline style attribute (the page's CSP has no 'unsafe-inline')
@@ -161,18 +161,20 @@ const UI = (() => {
 
     /* ---------- "Choose your handle": a Google sign-up picks the name of its drive (src/handle.ts) ---------- */
     async function chooseHandle(target, {next} = {}) {
-        let suggestion = ''
-        try { suggestion = (await getJson('/api/v1/me')).username || '' } catch (e) { /* the field stays empty */ }
+        let suggestion = '', random = false
+        // a random handle (an account made in one of our own apps) is no suggestion
+        try { const x = await getJson('/api/v1/me'); random = x.handle_random; suggestion = random ? '' : x.username || '' } catch (e) { /* the field stays empty */ }
         target.hidden = false
         const app = el('app'); if (app) app.hidden = true
         target.innerHTML = '<div class="card">' + brand() + '<h1>Choose your handle</h1>'
-            + '<p>It is in the links to your files (<code>d/<b data-h-preview></b>/…</code>) and cannot change later.</p>'
+            + '<p>It is in the links to your files (<code>d/<b data-h-preview></b>/…</code>) and cannot change later.' + (random ? ' Links you have shared keep working.' : '') + '</p>'
             + '<form class="stack" data-handle-form><input class="lg" name="handle" autocomplete="username" spellcheck="false" required autofocus>'
-            + '<p class="err" data-err hidden></p><button class="primary lg" type="submit">Continue</button></form></div>'
+            + '<p class="err" data-err hidden></p><button class="primary lg" type="submit">Continue</button>' + (random ? '<button class="lg" type="button" data-later>Not now</button>' : '') + '</form></div>'
         const input = target.querySelector('input'), preview = target.querySelector('[data-h-preview]'), err = target.querySelector('[data-err]')
         input.value = suggestion.toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 32)
         const show = () => { preview.textContent = input.value || 'handle' }
         input.addEventListener('input', show); show()
+        target.querySelector('[data-later]')?.addEventListener('click', () => { target.hidden = true; if (app) app.hidden = false })
         target.querySelector('form').addEventListener('submit', async e => {
             e.preventDefault(); err.hidden = true
             const r = await fetch('/api/v1/handle', {method: 'POST', credentials: 'same-origin', headers: {'content-type': 'application/json'}, body: JSON.stringify({handle: input.value.trim()})})

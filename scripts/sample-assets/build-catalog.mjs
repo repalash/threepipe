@@ -33,7 +33,10 @@
 //   nasa-blue-marble       NASA's Blue Marble: Next Generation, each month of 2004, and GEBCO's elevation and depth
 //   physically-based       Physically Based's measured materials (CC0), each a threepipe material file (.pmat)
 //   cgbookcase, texturecan PBR sets (CC0): the 1k maps copied to an a/ folder, a .pmat of them in another (mapsMaterial)
-//   sharetextures          ShareTextures' PBR sets (CC0), the same way
+//   landmarks              Landmarks (Alex Wohlbruck and contributors, CC0): low-poly models of real buildings, bridges, monuments
+//   simready               NVIDIA's SimReady assets (CC BY 4.0), in CodePawl's conversion to GLB: real objects, many with joints
+//   scenario               the models of Scenario's 3D collection (CC BY 4.0) listed in scenario-models.json, with their .blend
+//   sharetextures          ShareTextures' PBR sets (LicenseRef-ShareTextures), the same way
 //   texture-ninja          Texture Ninja's photos (CC0): 2048 px copies (its host has no CORS), the originals linked
 //
 // Any format: a glTF is read here (counts, cameras, clips, embedded textures). Any other file is copied as it is, or zipped
@@ -57,7 +60,7 @@ import {BUCKET_FOLDER_TAGS, BUCKET_MODELS, bucketName} from './bucket-models.mjs
 import {extensionOf, singleFileDefault, spdxOf} from './catalog-tables.mjs'
 import {aiTags, toAuthors} from './authors.mjs'
 import {generatorFile, generatorOf} from './generators.mjs'
-import {sizeFacet, unknownFacets} from './facets.mjs'
+import {FACETS, sizeFacet, unknownFacets} from './facets.mjs'
 import {fileTags, partsOf, polyClass, sceneTriangles, tagsOf} from './gltf-info.mjs'
 import {DONE} from './previews.mjs'
 
@@ -71,7 +74,7 @@ const {values: args} = parseArgs({options: {
     // with --skip-existing in batches: leave out what failed in an earlier batch of this group too (its names are kept in
     // <src>/failed-<group>.json): else they come first in every batch, and a batch of only failures ends the run
     'skip-failed': {type: 'boolean', default: false},
-    'skip-existing': {type: 'boolean', default: false}, // poly-haven-models, smithsonian, cgbookcase, sharetextures, texture-ninja: leave out the assets the catalog has (--api)
+    'skip-existing': {type: 'boolean', default: false}, // poly-haven-models, smithsonian, landmarks, simready, scenario, cgbookcase, sharetextures, texture-ninja: leave out the assets the catalog has (--api)
     'drop-sources': {type: 'boolean', default: false}, // poly-haven-models, smithsonian, cgbookcase, sharetextures, texture-ninja: delete each model's download once it is staged
     api: {type: 'string', default: 'https://cloud.threepipe.org'},
     kits: {type: 'string'}, // kenney, quaternius: some kits or packs only, by name (car-kit,furniture-kit)
@@ -754,6 +757,169 @@ async function* smithsonian() {
     }
 }
 
+// ---- Landmarks: low-poly models of real landmarks (CC0), with a coarser level each ----
+
+const LANDMARKS = 'https://github.com/alexwohlbruck/landmarks'
+const LANDMARKS_REF = '6090cd7fd59f5cc99b9d8477ec16609a3da2b0d0'
+/** Its types as `category:` facets; the type itself is a tag too */
+const LANDMARK_CATEGORY = {building: 'building', stadium: 'structure', tower: 'structure', bridge: 'structure', monument: 'structure', infrastructure: 'structure',
+    coaster: 'structure', ride: 'structure', fountain: 'structure', sculpture: 'decoration'}
+/**
+ * Landmarks (https://landmarks.barrelman.dev, CC0-1.0: every model's entry says so): real landmarks at their real size in
+ * metres, made from code by people with AI models, from the repository at LANDMARKS_REF. One row per model: its finer GLB
+ * (`detail`, at most 40,000 triangles) is the default file, lod 0, and the GLB for maps lod 1, both in one a/ folder; a
+ * model without the finer one has only that. The label is its placement's name (with the place when two landmarks share
+ * it). The people who made it are its authors and the AI models its tools; the architects and makers of the real thing are
+ * in `metadata.depicts`. Where it stands (the coordinates, the OSM elements it replaces) is ODbL data and stays there.
+ */
+async function* landmarks() {
+    const dir = path.join(args.src, 'landmarks')
+    if (!fs.existsSync(dir)) {
+        const part = dir + '.part'
+        fs.rmSync(part, {recursive: true, force: true})
+        run('git', 'init', '-q', part)
+        run('git', '-C', part, 'fetch', '-q', '--depth', '1', LANDMARKS, LANDMARKS_REF)
+        run('git', '-C', part, 'checkout', '-q', 'FETCH_HEAD')
+        fs.renameSync(part, dir)
+    }
+    const read = kind => fs.readdirSync(path.join(dir, 'catalog', kind)).filter(f => f.endsWith('.json')).sort()
+        .map(f => JSON.parse(fs.readFileSync(path.join(dir, 'catalog', kind, f), 'utf8')))
+    const places = new Map(read('places').map(p => [p.id, p]))
+    const placements = read('landmarks')
+    const named = Object.groupBy(placements, l => l.name)
+    const have = args['skip-existing'] ? catalogNames('alexwohlbruck-landmarks') : new Set()
+    for (const model of limited(read('models').filter(m => !have.has(m.id) && (!onlyNames || onlyNames.has(m.id))))) {
+        // placed more than once (the Eiffel Tower in Paris, and at half its size in Las Vegas): the one with its own id, at full size
+        const placed = placements.filter(l => l.model === model.id)
+        const at = placed.find(l => l.id === model.id) ?? placed.find(l => (l.scale ?? 1) === 1) ?? placed[0]
+        const place = places.get(at.place)
+        const within = []
+        for (let p = place; p; p = places.get(p.parent)) within.push(p)
+        const file = path.join(dir, model.detail ?? model.file)
+        const root = (await io.read(file)).getRoot(), {min, max} = getBounds(root.getDefaultScene() ?? root.listScenes()[0])
+        const size = sizeFacet(max.map((v, k) => v - min[k]))
+        // who worked on the model: its creators, the maker of a model it is from, and who reworked it (free-form roles:
+        // `rework`, `rebuild`, `improvements`), all with a GitHub name; the architects and makers of the real thing have none
+        const people = model.credits.filter(c => c.kind !== 'ai' && (c.role === 'creator' || c.role === 'source campus model' || c.github))
+        const creators = people.filter(c => c.role === 'creator')
+        const made = [...creators.map((c, i) => ({name: c.name, role: i ? 'co-author' : 'author', kind: 'person', url: c.url ?? (c.github && `https://github.com/${c.github}`)})),
+            ...people.filter(c => c.role !== 'creator' && c.role !== 'source campus model' && !creators.some(a => a.name === c.name))
+                .map(c => ({name: c.name, role: 'co-author', kind: 'person', url: `https://github.com/${c.github}`, credit: c.role})),
+            ...people.filter(c => c.role === 'source campus model').map(c => ({name: c.name, role: 'original', kind: 'person', url: c.url ?? (c.github && `https://github.com/${c.github}`), credit: c.role})),
+            ...[...new Map(model.credits.filter(c => c.kind === 'ai').map(c => [c.model ?? c.name, c])).values()].map(c => ({name: c.model ?? c.name, role: 'tool', kind: 'ai', credit: c.role}))]
+        const depicts = model.credits.filter(c => c.kind !== 'ai' && !people.includes(c)).map(({name, role, url}) => ({name, role, ...url ? {url} : {}}))
+        const wikidata = at.wikidata ?? model.wikidata
+        yield {
+            source: 'alexwohlbruck-landmarks', name: model.id,
+            label: new Set(named[at.name].map(l => l.model)).size > 1 && place ? `${at.name}, ${place.name}` : at.name,
+            tags: ['landmark', 'low-poly', model.type, ...model.tags, ...within.map(p => p.id), ...LANDMARK_CATEGORY[model.type] ? [`category:${LANDMARK_CATEGORY[model.type]}`] : [],
+                ...size ? [size] : [], ...FACETS.material.filter(m => model.tags.includes(m)).map(m => `material:${m}`), ...model.tags.includes('gothic') ? ['style:gothic'] : []],
+            license: model.license, authors: made, source_url: `https://landmarks.barrelman.dev/#${at.id}`, links: [], file,
+            lods: model.detail ? [{file: path.join(dir, model.file), lod: 1, label: 'the model for maps'}] : [],
+            changes: 'the GLBs of its repository, as they are', images: [],
+            // a building of a few boxes (a shed, a kiosk) is not listed with the rest; a plain monument (an obelisk) is what it is
+            ...model.type === 'building' && sceneTriangles(root) < 100 ? {markers: {wip: 'a plain box, without the detail of the others'}} : {},
+            extra: {...model.description ? {description: model.description} : {}, ...place ? {place: within.map(p => p.name).join(', ')} : {}, ...wikidata ? {wikidata} : {},
+                ...depicts.length ? {depicts} : {}, source_code_url: `${LANDMARKS}/blob/${LANDMARKS_REF}/${model.source}`},
+        }
+    }
+}
+
+// ---- SimReady: NVIDIA's simulation-ready objects (CC BY 4.0), as GLB ----
+
+const SIMREADY = 'https://huggingface.co/datasets/nvidia/simready-assets'
+const SIMREADY_REF = 'c87614185fef57102b9c9dc1d44b5fa7a2a5d844'
+const SIMREADY_GLB = 'https://huggingface.co/datasets/codepawl/simready-glb'
+const SIMREADY_GLB_REF = 'c8164c030c555b1fac02f4c4eebecb28e028d4d4'
+/** Its categories as `category:` facets, where one fits; the category's words are tags too */
+const SIMREADY_CATEGORY = {
+    furniture: ['bed', 'cabinet', 'chair', 'desk', 'facilityFurniture', 'furniture', 'rack', 'shelve', 'sofa', 'stool', 'table', 'workstation'],
+    light: ['lamp', 'light', 'lighting', 'headlight'],
+    vehicle: ['cart', 'handTruck', 'palletJack', 'tiltTruck', 'trolley', 'vehicle', 'wheelChair'],
+    machine: ['anesthesia', 'appliance', 'conveyor', 'defibrillator', 'device', 'engine', 'engineAssembly', 'hemodialysis', 'laser', 'machine', 'powerTool', 'pump', 'refrigerator', 'robot',
+        'robotic', 'robotics', 'testingTool', 'ultrasound', 'ventilation', 'Xray', 'CT'],
+    structure: ['scaffold', 'structure', 'barrier'],
+    decoration: ['decor'],
+}
+/**
+ * Its categories that are a group, not what the thing is: left out of the label (handTool_pry_bar: Pry bar), while
+ * `crate_plywood`, `IV_pole` and `trashCan_office` keep theirs. Food has a second one: food_produce_eggplant.
+ */
+const SIMREADY_GROUPS = new Set(['accessory', 'appliance', 'bodyPart', 'brakeSystem', 'airSystem', 'cleaning', 'consumable', 'coolingSystem', 'decor', 'device', 'dishware', 'drivetrain',
+    'electrical', 'electricalSystem', 'engineAssembly', 'engineComponent', 'environment', 'equipment', 'exhaustSystem', 'facilityEquipment', 'facilityFurniture', 'facilitySystem', 'factory',
+    'fireProtection', 'fixture', 'food', 'fuelSystem', 'furniture', 'handTool', 'hardware', 'instrument', 'interiorPart', 'kitchenware', 'lighting', 'medical', 'misc', 'powerTool', 'ppe', 'prop',
+    'safety', 'sanitary', 'serviceTool', 'stationary', 'stationery', 'steeringSystem', 'storage', 'storageSystem', 'structure', 'supply', 'suspension', 'testingTool', 'tireTool', 'tool', 'tools',
+    'toy', 'utensil', 'utensils', 'vehicle', 'vehicleSupport', 'warehouse', 'wasteManagement', 'wheelAssembly', 'workshopSystem'])
+const SIMREADY_FOOD = new Set(['beverage', 'prepared', 'processed', 'produce'])
+/** `engineAssembly_v8_engine` in words: engine assembly v8 engine (a word of capitals stays: IV, TV) */
+const wordsOf = id => id.replace(/([a-z\d])([A-Z])/g, '$1 $2').replace(/([A-Z]{2,})([A-Z][a-z])/g, '$1 $2').split(/[_\s]+/).filter(Boolean).map(w => /^[A-Z\d]{2,}$/.test(w) ? w : w.toLowerCase())
+/**
+ * NVIDIA's SimReady assets (https://huggingface.co/datasets/nvidia/simready-assets, CC BY 4.0: the licence file of each
+ * asset too): real objects at their real size, made for simulation. The originals are USD with 4k textures (225 GB); the
+ * files here are CodePawl's conversion of them (SIMREADY_GLB_REF): the GLB with textures up to 1024 px as the default, lod 0,
+ * and its three simpler levels, all in one a/ folder. A model with joints (a door, a drawer, a wheel) has them, and its
+ * masses and colliders, in the file (KHR_physics_rigid_bodies and the nodes' extras): tag `articulated`.
+ */
+async function* simready() {
+    const dir = path.join(args.src, 'simready')
+    const get = rel => download(`${SIMREADY_GLB}/resolve/${SIMREADY_GLB_REF}/${rel}`, inside(dir, rel))
+    const jsonl = async rel => fs.readFileSync(await get(rel), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l))
+    const facts = new Map((await jsonl('manifest.jsonl')).map(m => [m.asset, m]))
+    const models = (await jsonl('metadata.jsonl')).map(m => {
+        const [, id, version] = /^(.*?)(?:_([a-z]\d\d))?$/.exec(m.asset), all = wordsOf(id), category = wordsOf(m.category)
+        let own = SIMREADY_GROUPS.has(m.category) && all.length > category.length ? all.slice(category.length) : all
+        if (m.category === 'food' && own.length > 1 && SIMREADY_FOOD.has(own[0])) own = own.slice(1)
+        const label = words => `${words.join(' ').replace(/^./, c => c.toUpperCase())}${version ? ` ${version.toUpperCase()}` : ''}`
+        return {...m, words: all, categoryWords: category, short: label(own), long: label(all)}
+    })
+    // `utensil_fork_a01` and `kitchenware_fork_a01`: both with their category
+    const labels = Object.groupBy(models, m => m.short.toLowerCase())
+    const have = args['skip-existing'] ? catalogNames('nvidia-simready') : new Set()
+    for (const m of limited(models.filter(x => !have.has(slugOf(x.asset).toLowerCase()) && (!onlyNames || onlyNames.has(x.asset))))) {
+        if (m.license !== 'CC-BY-4.0') throw new Error(`simready ${m.asset}: licence ${m.license}`)
+        const {bounds: {min, max}, physics} = facts.get(m.asset)
+        const size = sizeFacet(max.map((v, k) => v - min[k]))
+        const category = Object.keys(SIMREADY_CATEGORY).find(c => SIMREADY_CATEGORY[c].includes(m.category))
+        const lods = []
+        for (const lod of [1, 2, 3]) lods.push({file: await get(`lods/${m.asset}/${m.asset}_lod${lod}.glb`), lod, label: 'simpler, KTX2 textures'})
+        yield {
+            source: 'nvidia-simready', name: m.asset, label: labels[m.short.toLowerCase()].length > 1 ? m.long : m.short,
+            tags: ['simready', 'real scale', m.categoryWords.join(' '), ...m.words.filter(w => w.length > 2 && !/^\d/.test(w)), ...category ? [`category:${category}`] : [], ...size ? [size] : [],
+                ...physics?.joints ? ['articulated'] : []],
+            license: 'CC-BY-4.0', authors: [{name: 'NVIDIA', role: 'author', kind: 'organisation', url: SIMREADY}],
+            source_url: `${SIMREADY}/tree/${SIMREADY_REF}/${m.asset}`, links: [], file: await get(m.glb), lods, sourceThumb: await get(m.thumbnail),
+            changes: `converted from USD to GLB by CodePawl (${SIMREADY_GLB}): textures up to ${facts.get(m.asset).optimized.largestTextureEdge} px (WebP), meshopt compression`,
+            extra: {converted_from: SIMREADY_GLB, ...physics ? {physics: {rigid_bodies: physics.rigidBodies, joints: physics.joints}} : {}},
+        }
+    }
+}
+
+// ---- Scenario's 3D collection: models made by AI models (CC BY 4.0), the ones listed ----
+
+const SCENARIO = 'https://huggingface.co/datasets/scenario-labs/3d-collection'
+const SCENARIO_REF = '8a63e6f72eb91b28fd7d8b03730681e0c2bb6e63'
+/**
+ * Scenario's 3D collection (https://huggingface.co/datasets/scenario-labs/3d-collection, CC BY 4.0, "Credit Scenario. All
+ * assets are AI-generated"): the ones in scenario-models.json, which names each (the collection has only their prompts) and
+ * says which file is which and the AI model it was made with. The GLB is the default file; its Blender file is next to it.
+ */
+async function* scenario() {
+    const list = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'scenario-models.json'), 'utf8'))
+    // its files are called output.glb, native.blend or a hash: here by the model's name
+    const get = (m, rel) => download(`${SCENARIO}/resolve/${SCENARIO_REF}/${rel}`, inside(path.join(args.src, 'scenario'), `${m.name}/${m.name}${path.extname(rel)}`))
+    const have = args['skip-existing'] ? catalogNames('scenario') : new Set()
+    for (const m of limited(list.filter(x => !have.has(x.name) && (!onlyNames || onlyNames.has(x.name))))) {
+        yield {
+            source: 'scenario', name: m.name, label: m.label, tags: ['ai-generated', ...m.tags],
+            license: 'CC-BY-4.0', authors: [{name: 'Scenario', role: 'author', kind: 'organisation', url: 'https://www.scenario.com'}, {name: m.made_with, role: 'tool', kind: 'ai'}],
+            source_url: `${SCENARIO}/tree/${SCENARIO_REF}/${path.posix.dirname(m.glb)}`, links: [], file: await get(m, m.glb),
+            others: m.blend ? [{file: await get(m, m.blend), label: 'the Blender file'}] : [], sourceThumb: await get(m, m.preview),
+            ...m.wip ? {markers: {wip: m.wip}} : {},
+            changes: 'the files of the collection, as they are', extra: m.prompt ? {prompt: m.prompt} : {},
+        }
+    }
+}
+
 // ---- Pixar One Twenty Eight: 128 tileable textures (CC BY 4.0), each with its bump and normal maps ----
 
 const PIXAR_128 = 'https://assets.renderman.pixar.com/resources/texture_library_128/2846_pixar128_library.zip'
@@ -1110,12 +1276,14 @@ async function* cgbookcase() {
     }
 }
 
-// ---- ShareTextures: PBR materials (CC0) ----
+// ---- ShareTextures: PBR materials (LicenseRef-ShareTextures) ----
 
 const SHARETEXTURES = 'https://www.sharetextures.com'
+// its licence is not CC0-1.0, although it has the name: it adds rules (https://www.sharetextures.com/p/license)
+const SHARETEXTURES_LICENCE = {license: 'LicenseRef-ShareTextures', license_note: 'ShareTextures\' "custom CC0-based license": free for personal and commercial use, no attribution required. "No asset redistribution on other websites, in plugins, or as part of collections without our written permission." https://www.sharetextures.com/p/license'}
 const SHARETEXTURES_API = 'https://api2.sharetextures.com/api/v0/for-frontend/items'
 /**
- * ShareTextures' textures (https://www.sharetextures.com, CC0): each a material, the maps of its 1K zip in an a/ folder
+ * ShareTextures' textures (https://www.sharetextures.com, SHARETEXTURES_LICENCE): each a material, the maps of its 1K zip in an a/ folder
  * and a threepipe material file of them (mapsMaterial) in another, as cgbookcase's. The list comes from the API its pages
  * use (100 a page); the zip is files.sharetextures.com/file/Share-Textures/<slug with _>-1K.zip, else the one its page
  * links. Early-access items (not free yet) are left out; a normal map's convention is read from its height map (else
@@ -1162,7 +1330,7 @@ async function* sharetextures() {
         }
         const used = Object.entries(MAPS).filter(([k]) => byMap[k]).filter(([, key], i, list) => list.findIndex(([, k2]) => k2 === key) === i)
         const tags = [...new Set([...item.tagNames ?? [], item.category?.slug, ...item.colorNames ?? []].filter(Boolean).map(t => String(t).toLowerCase()))]
-        const credit = {source: 'sharetextures', name, label: item.title, tags, license: 'CC0-1.0',
+        const credit = {source: 'sharetextures', name, label: item.title, tags, ...SHARETEXTURES_LICENCE,
             authors: [{name: 'ShareTextures', role: 'author', kind: 'organisation', url: SHARETEXTURES}], source_url: pageUrl, links: []}
         // one image and no map names (a decal: dirt, grunge, scratches): a texture of it
         const images = Object.values(byMap)
@@ -1277,11 +1445,11 @@ const BROWSER_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/
  * TextureCan's textures (https://www.texturecan.com, CC0, each page's tex1:license): each a material, the maps of its 1k
  * zip (the OpenGL normal map of the two it has) in an a/ folder and a threepipe material file of them (mapsMaterial) in
  * another, its name and tags from its page. The pages are /details/<n>/, numbered from 1 (--limit: the first N); a number
- * with no page is skipped. Its site answers 406 to a client without a browser's User-Agent. Not run yet: its downloads
- * come at about 30 KB/s (a 1k zip is ~14 MB: 650 of them would take days).
+ * with no page is skipped. Its site answers 406 to a client without a browser's User-Agent. Its 1k zips are up to 14 MB;
+ * the speed depends on where it runs (30 KB/s from India, 27 MB/s from a US cloud machine).
  */
 async function* texturecan() {
-    const MAPS = {color: 'color', normal_opengl: 'normal', roughness: 'roughness', metallic: 'metalness', metalness: 'metalness', ao: 'ao',
+    const MAPS = {color: 'color', basecolor: 'color', base_color: 'color', normal_opengl: 'normal', roughness: 'roughness', metallic: 'metalness', metalness: 'metalness', ao: 'ao', ambient_occlusion: 'ao',
         height: 'height', opacity: 'opacity', emissive: 'emissive'}
     const last = Number(args.limit) > 0 ? Number(args.limit) : 2000
     let missing = 0
@@ -1289,39 +1457,56 @@ async function* texturecan() {
         const page = `${TEXTURECAN}/details/${n}/`
         const res = await fetch(page, {headers: {'User-Agent': BROWSER_UA, Accept: 'text/html'}}).catch(() => undefined)
         if (!res?.ok) { missing++; continue }
-        missing = 0
         const html = await res.text()
         const meta = k => html.match(new RegExp(`name="tex1:${k}" content="([^"]*)"`))?.[1]
         if ((meta('license') ?? '').toLowerCase() !== 'cc0') continue
         const zipPath = html.match(/href="(\/downloads\/[^"]+_1k_[^"]+\.zip)"/)?.[1]
         const fullName = meta('name') ?? `TextureCan ${n}`
         const id = zipPath?.split('/')[2]
-        if (!zipPath || !id) { failed.push({source: 'texturecan', name: String(n), error: 'no 1k zip on its page'}); continue }
+        // a number with no texture answers a page too, without a zip (so does a 3D model: lists/texturecan-models.json)
+        if (!zipPath || !id) { missing++; continue }
+        missing = 0
+        if (onlyNames && ![...onlyNames].some(o => o.startsWith(id.replace(/_/g, '-')))) continue
         const dir = path.join(args.src, 'texturecan', id)
-        let byMap
+        // the maps by folder of the zip: most have them at the top; a few have a folder for each part (an edge and a face) or
+        // for the parts and all of them together (`combined`: that one)
+        const byFolder = {}
         try {
             const zip = await download(TEXTURECAN + zipPath, path.join(dir, path.basename(zipPath)), {'User-Agent': BROWSER_UA})
             const unpacked = path.join(dir, 'unzipped')
             if (!fs.existsSync(unpacked)) unpack(zip, unpacked)
-            // <id>_<map>_1k.<ext>
-            byMap = Object.fromEntries(fs.readdirSync(unpacked).filter(f => /_1k\.(png|jpe?g)$/i.test(f))
-                .map(f => [f.slice(id.length + 1).replace(/_1k\.[a-z]+$/i, '').toLowerCase(), path.join(unpacked, f)]))
+            // <id>_<map>_1k.<ext>, a few without the _1k
+            for (const f of fs.readdirSync(unpacked, {recursive: true}).map(String)) {
+                const base = path.basename(f)
+                if (f.includes('__MACOSX') || !/\.(png|jpe?g)$/i.test(base) || !base.toLowerCase().startsWith(id.toLowerCase() + '_')) continue
+                const map = MAPS[base.slice(id.length + 1).replace(/(_1k)?\.[a-z]+$/i, '').toLowerCase()]
+                if (map) (byFolder[path.basename(path.dirname(f))] ??= {})[map] ??= path.join(unpacked, f)
+            }
         } catch (e) {
             failed.push({source: 'texturecan', name: id, error: String(e.message ?? e).slice(0, 140)})
             continue
         }
-        const used = Object.entries(MAPS).filter(([k]) => byMap[k])
-        if (!byMap.color) { failed.push({source: 'texturecan', name: id, error: 'no colour map'}); continue }
-        const mapsFolder = stageFolder(args.out, used.map(([k]) => ({path: path.basename(byMap[k]), from: byMap[k]})))
-        const urls = Object.fromEntries(used.map(([k, key]) => [key, mapsFolder.url(path.basename(byMap[k]))]))
+        const withColor = Object.entries(byFolder).filter(([, m]) => m.color)
+        const sets = byFolder.combined?.color ? [['', byFolder.combined]] : withColor.length > 1 ? withColor : withColor.map(([, m]) => ['', m])
+        if (!sets.length) { failed.push({source: 'texturecan', name: id, error: 'no colour map'}); continue }
         const label = fullName.replace(/\s*\([^)]*\)\s*$/, '')
-        const pmat = path.join(dir, `${id}.pmat`)
-        fs.writeFileSync(pmat, JSON.stringify(mapsMaterial(label, urls)))
+        // its own preview is the thumbnail until our render
+        const image = meta('preview-image')
+        const preview = image && await download(image, path.join(dir, path.basename(new URL(image).pathname)), {'User-Agent': BROWSER_UA}).catch(() => undefined)
         const tags = (meta('tags') ?? '').split(',').map(t => t.trim().toLowerCase()).filter(Boolean)
-        yield {source: 'texturecan', kind: 'material', name: id.replace(/_/g, '-'), label, tags: [...new Set([...tags, meta('type')].filter(Boolean))],
-            license: 'CC0-1.0', authors: [{name: 'TextureCan', role: 'author', kind: 'organisation', url: TEXTURECAN}], source_url: page, links: [],
-            file: pmat, changes: "the 1k maps of TextureCan's zip (its OpenGL normal map), as they are, and a threepipe material of them",
-            files: [{format: 'png', variant: 'maps', resolution: '1k', map_urls: urls, label: 'the maps (single files)'}]}
+        for (const [part, maps] of sets) {
+            const mapsFolder = stageFolder(args.out, Object.values(maps).map(from => ({path: path.basename(from), from})))
+            const urls = Object.fromEntries(Object.entries(maps).map(([key, from]) => [key, mapsFolder.url(path.basename(from))]))
+            const partLabel = part ? `${label} (${part})` : label, name = [id, part].filter(Boolean).join('_')
+            const pmat = path.join(dir, `${name}.pmat`)
+            fs.writeFileSync(pmat, JSON.stringify(mapsMaterial(partLabel, urls)))
+            yield {source: 'texturecan', kind: 'material', name: name.replace(/_/g, '-'), label: partLabel, tags: [...new Set([...tags, meta('type')].filter(Boolean))],
+                license: 'CC0-1.0', authors: [{name: 'TextureCan', role: 'author', kind: 'organisation', url: TEXTURECAN}], source_url: page, links: [],
+                images: preview ? [{file: preview, label: 'TextureCan\'s preview'}] : [], sourceThumb: true,
+                file: pmat, changes: "the 1k maps of TextureCan's zip (its OpenGL normal map), as they are, and a threepipe material of them",
+                files: [{format: 'png', variant: 'maps', resolution: '1k', map_urls: urls, label: 'the maps (single files)'}]}
+        }
+        if (args['drop-sources']) fs.rmSync(dir, {recursive: true, force: true})
     }
 }
 
@@ -1493,6 +1678,8 @@ async function* lists() {
                 // sequence's from its first frame)
                 ...(a.kind === 'texture' || a.kind === 'image' ? {images: [{file, label: a.kind === 'image' ? 'the image' : 'the texture'}], sourceThumb: true} : {}),
                 // a file has no render: its card shows its format, or the picture `preview` gives (a zip's cover)
+                // the source's picture of a model in its zip: the thumbnail until our render
+                ...(a.preview_entry ? {images: [{file: inside(path.join(path.dirname(sourceZip), 'unzipped'), a.preview_entry), label: 'its preview'}], sourceThumb: true} : {}),
                 ...(a.kind === 'file' && a.preview ? {images: [{file: await download(a.preview, path.join(dir, 'preview', path.basename(new URL(a.preview).pathname))), label: 'its preview'}], sourceThumb: true} : {}),
                 frames,
                 // `link`: the row points at the source's own url, nothing is copied (fetched only to measure it)
@@ -2059,14 +2246,14 @@ const rows = [], failed = []
 const failedFile = group => path.join(args.src, `failed-${group}.json`)
 const earlierFailed = group => new Set(args['skip-failed'] && fs.existsSync(failedFile(group)) ? JSON.parse(fs.readFileSync(failedFile(group), 'utf8')).map(n => String(n).toLowerCase()) : [])
 const thumbs = new Map(), links = new Set(), names = new Map(), paths = new Map()
-const groups = {khronos, 'gltf-research-scenes': research, bucket, 'poly-haven': polyHaven, 'poly-haven-models': polyHavenModels, kenney, quaternius, smithsonian, lists,
+const groups = {khronos, 'gltf-research-scenes': research, bucket, 'poly-haven': polyHaven, 'poly-haven-models': polyHavenModels, kenney, quaternius, smithsonian, landmarks, simready, scenario, lists,
     'poly-haven-hdris': polyHavenHdris, 'poly-haven-materials': polyHavenMaterials, 'ambientcg-hdris': ambientcgHdris, 'ambientcg-materials': ambientcgMaterials, 'ambientcg-textures': ambientcgTextures, 'ambientcg-zip-textures': ambientcgZipTextures, 'pixar-128': pixar128, 'solar-system-scope': solarSystemScope, 'physically-based': physicallyBased, 'nasa-blue-marble': nasaBlueMarble, cgbookcase, texturecan, sharetextures, 'texture-ninja': textureNinja}
 /**
  * Where a group's copies go: `a`, an a/ folder of threepipe cloud per asset (the rule for copies of others' files); the
  * groups made before 2026-12-14 keep the samples bucket, so a rebuild gives the URLs their rows have (old models). The
  * research scenes were imported again from v1.3.0 (2026-12-14): their new files go to a/ folders.
  */
-const HOSTING = {khronos: 'samples', 'gltf-research-scenes': 'a', 'poly-haven': 'samples', 'poly-haven-models': 'a', kenney: 'a', quaternius: 'a', smithsonian: 'a', 'pixar-128': 'a', 'ambientcg-zip-textures': 'a', 'solar-system-scope': 'a', 'physically-based': 'a', 'nasa-blue-marble': 'a', cgbookcase: 'a', texturecan: 'a', sharetextures: 'a', 'texture-ninja': 'a', lists: 'a'}
+const HOSTING = {khronos: 'samples', 'gltf-research-scenes': 'a', 'poly-haven': 'samples', 'poly-haven-models': 'a', kenney: 'a', quaternius: 'a', smithsonian: 'a', landmarks: 'a', simready: 'a', scenario: 'a', 'pixar-128': 'a', 'ambientcg-zip-textures': 'a', 'solar-system-scope': 'a', 'physically-based': 'a', 'nasa-blue-marble': 'a', cgbookcase: 'a', texturecan: 'a', sharetextures: 'a', 'texture-ninja': 'a', lists: 'a'}
 for (const [group, list] of Object.entries(groups)) {
     if (args.group && args.group !== group) continue
     for await (const {file, ...m} of list()) {
@@ -2080,7 +2267,7 @@ for (const [group, list] of Object.entries(groups)) {
         names.set(unique, m.label)
         // links to other assets the source of the row gives: [[relation, key]]
         for (const [relation, to] of m.relations ?? []) links.add(`${m.source}/${m.name}|${relation}|${to}`)
-        const {images = [], linked, read, pack, extra, sourceZip, tileset, link, markers, sourceThumb, several: withFiles, environmentFile, frames, ...fields} = m
+        const {images = [], linked, read, pack, extra, sourceZip, tileset, link, markers, sourceThumb, several: withFiles, environmentFile, frames, lods = [], others = [], ...fields} = m
         delete fields.fromManifest // read below from m
         delete fields.uses
         delete fields.files // a row's files go into metadata, with its default file first
@@ -2154,6 +2341,10 @@ for (const [group, list] of Object.entries(groups)) {
             }
             // a model's own environment map (a research scene's HDR, metadata.environment.file): in its folder, next to it
             if (environmentFile && aHosted) fs.copyFileSync(environmentFile, path.join(path.dirname(dest), path.basename(environmentFile)))
+            // other levels of detail of a model (lods: [{file, lod, label?}]), files of its folder; the default file is lod 0
+            // and the model in other formats (others: [{file, label?}]: its .blend), which nothing here reads
+            if ((lods.length || others.length) && !aHosted) throw new Error('lods, others: only for a copy in an a/ folder')
+            for (const l of [...lods, ...others]) fs.copyFileSync(l.file, path.join(path.dirname(dest), path.basename(l.file)))
             if (!linked && !several && fs.statSync(dest).size > MAX_BYTES) {
                 const was = fs.statSync(dest).size
                 const steps = await shrink(doc)
@@ -2183,9 +2374,14 @@ for (const [group, list] of Object.entries(groups)) {
             })
             const triangles = sceneTriangles(root)
             // every file of the asset, the default one first; other versions, levels of detail and formats add entries
-            const files = [{default: true, format: file.endsWith('.gltf') && !pack ? 'gltf' : 'glb', url, size, triangles}, ...m.files ?? []]
+            const files = [{default: true, format: file.endsWith('.gltf') && !pack ? 'gltf' : 'glb', ...lods.length ? {lod: 0} : {}, url, size, triangles}, ...m.files ?? []]
+            for (const l of lods) files.push({format: path.extname(l.file).slice(1), lod: l.lod, ...l.label ? {label: l.label} : {}, url: new URL(encodeURIComponent(path.basename(l.file)), url).href,
+                size: fs.statSync(l.file).size, triangles: sceneTriangles((await io.read(l.file)).getRoot())})
+            for (const o of others) files.push({format: path.extname(o.file).slice(1).toLowerCase(), ...o.label ? {label: o.label} : {}, url: new URL(encodeURIComponent(path.basename(o.file)), url).href, size: fs.statSync(o.file).size})
             const status = {...markers, ...BROKEN[modelPath] ? {broken: BROKEN[modelPath]} : {}}
-            if (sourceThumb && images[0]) fields.thumb_url = await sourceThumbnail(images[0].file, previews)
+            // its first image, or an image that is only that and no screenshot (sourceThumb: its path)
+            const thumb = typeof sourceThumb === 'string' ? sourceThumb : sourceThumb && images[0]?.file
+            if (thumb) fields.thumb_url = await sourceThumbnail(thumb, previews)
             const tags = [...new Set([...tagsOf(m.tags, root), ...fileTags(files)])].sort()
             const parts = await partsOf(root, m, thumbs, args.out)
             rows.push({...fields, parts, metadata: JSON.stringify({views: viewsOf(root, m.name, saved), ...animationsOf(root), ...status, ...m.license_note ? {license_note: m.license_note} : {},
@@ -2215,7 +2411,9 @@ const written = rows.map(({animations: _count, ...row}) => {
     }
     // authors as {name, role, kind, url?, credit?} (authors.mjs); an ai author tags the row ai-generated or ai-assisted
     const authors = toAuthors(row.authors)
-    const tags = authors.length ? JSON.stringify([...new Set([...JSON.parse(row.tags), ...aiTags(authors)])].sort()) : row.tags
+    // (a source that says its models are AI-generated has the tag already: a studio credited for them doesn't make them ai-assisted)
+    const own = JSON.parse(row.tags)
+    const tags = authors.length && !own.includes('ai-generated') ? JSON.stringify([...new Set([...own, ...aiTags(authors)])].sort()) : row.tags
     // json columns take JSON text (teenybase 0.1.1 refuses arrays and objects as values)
     return {...row, tags, authors: authors.length ? JSON.stringify(authors) : null, metadata: JSON.stringify(metadata)}
 })

@@ -36,7 +36,7 @@ async function init() {
                 disposeSceneObjects: true,
             },
         },
-        plugins: [LoadingScreenPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Paper'})],
     })
     viewer.addPluginsSync([
         GLTFAnimationPlugin,
