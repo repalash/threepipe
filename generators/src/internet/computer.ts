@@ -1,12 +1,12 @@
 import {rotationX, smoothDeform, type V3} from '../lib/grammar/pieces-mesh.js'
-import {type Finish, iron, oak, Parts, zinc} from './parts.js'
+import {type Finish, Parts, zinc} from './parts.js'
+import {grilles, speaker, taper, ventX} from './grilles.js'
 import type {Recipe} from './recipe.js'
 
 const graphite: Finish = ['paint', '#312823']
 const recess: Finish = ['paint', '#170f0c']
 const brass: Finish = ['metal', '#a38663']
 const cable: Finish = ['cord', '#342d28']
-const taper = (y: number) => 1 - (y - 0.03) * 0.22
 const front = (y: number) => 0.124 - 0.09 * (y - 0.22)
 const face = smoothDeform(([x, y, z]) => [x * taper(y), y, z + front(y)])
 const glassZ = (x: number, y: number) => -0.012 - 0.91 * x * x - 1.06 * y * y
@@ -34,6 +34,8 @@ function surround(p: Parts, finish: Finish, rings: Rim[]) {
             }
         }
         if (previous >= 0) for (let i = 0; i < count; i++) {
+            // On the close model the flat right strip is a separate perforated panel.
+            if (p.lod === 3 && angle === 90 && cx < 0 && i === count - 1) continue
             const j = (i + 1) % count
             mesh.triangle(previous + i, previous + j, start + i)
             mesh.triangle(previous + j, start + j, start + i)
@@ -42,12 +44,17 @@ function surround(p: Parts, finish: Finish, rings: Rim[]) {
     }
 }
 
-function cabinet(p: Parts, shell: Finish, band: Finish) {
+function cabinet(p: Parts, shell: Finish, band: Finish, vents: number) {
     const detailed = p.lod >= 2
+    const start = p.batch(shell).indices.length
     p.batch(shell).addBox([-0.233, 0.03, -0.26], [0.233, 0.4, 0.057], {
         radius: detailed ? 0.025 : 0.012, segments: p.lod === 3 ? 6 : 1,
         deform: smoothDeform(([x, y, z]) => [x * taper(y), y, z]),
     })
+    if (p.lod === 3) {
+        grilles(p, shell, vents, start)
+        speaker(p, shell, (x, y, d) => face.point([x, y, -d]))
+    }
     surround(p, shell, [
         [0, 0.215, 0.232, 0.184, 0.025, -0.11, 0],
         [0, 0.215, 0.235, 0.186, 0.026, -0.101, 0],
@@ -76,18 +83,35 @@ function cabinet(p: Parts, shell: Finish, band: Finish) {
     }
     if (p.lod < 1) return
     p.batch(['lamp', '#64ffc1']).addBox([-0.105, 0.055, 0.0003], [-0.092, 0.072, 0.001], {deform: tube})
-    for (let i = 0; i < 4; i++) {
+    if (p.lod < 3) for (let i = 0; i < 4; i++) {
         const y = 0.128 + i * 0.012
         p.batch(recess).addBox([0.153, y, -0.002], [0.198, y + 0.005, 0.0007], {deform: face, radius: 0.001})
     }
     if (!detailed) return
+    const seam: Finish = ['paint', '#80583d']
+    p.box(seam, [0, 0.132, -0.26], [0.407, 0.0013, 0.0006])
     for (const s of [-1, 1]) {
-        p.box(['paint', '#856447'], [s * 0.2279, 0.131, -0.106], [0.0008, 0.0014, 0.252])
-        for (let i = 0; i < 10; i++) {
+        p.box(seam, [s * 0.233 * taper(0.132), 0.132, -0.1015], [0.0008, 0.0013, 0.267])
+        if (p.lod === 3) {
+            // Follow the six bevel segments from the side to the back.
+            const edge = (a: number, y: number): V3 =>
+                [s * (0.208 + 0.0254 * Math.cos(a)) * taper(y), y, -0.235 - 0.0254 * Math.sin(a)]
+            const mesh = p.batch(seam)
+            for (let i = 0; i < 6; i++) {
+                const a = (s > 0 ? i : 6 - i) * Math.PI / 12, b = a + s * Math.PI / 12
+                mesh.flatTriangle(edge(a, 0.1313), edge(b, 0.1313), edge(b, 0.1327), 0, 2)
+                mesh.flatTriangle(edge(a, 0.1313), edge(b, 0.1327), edge(a, 0.1327), 0, 2)
+            }
+        } else for (let i = 0; i < 10; i++) {
             p.box(recess, [s * 0.092, 0.178 + i * 0.018, -0.26], [0.161, 0.008, 0.0016])
         }
     }
-    p.box(['metal', '#877463'], [0, 0.089, -0.262], [0.255, 0.079, 0.006], 0.003)
+    p.box(recess, [0, 0.089, -0.261], [0.257, 0.08, 0.004], 0.002)
+    p.box(['metal', '#aa9174'], [0, 0.089, -0.262], [0.254, 0.077, 0.006], 0.003)
+    if (p.lod === 3) {
+        servicePlate(p)
+        return
+    }
     for (const x of [-0.115, 0.115]) for (const y of [0.062, 0.115]) {
         p.box(zinc, [x, y, -0.266], [0.009, 0.009, 0.004], 0.002)
         p.box(recess, [x, y, -0.268], [0.006, 0.001, 0.001])
@@ -95,6 +119,45 @@ function cabinet(p: Parts, shell: Finish, band: Finish) {
     p.box(graphite, [-0.061, 0.088, -0.27], [0.06, 0.043, 0.012], 0.005)
     p.box(recess, [-0.061, 0.088, -0.276], [0.045, 0.027, 0.003])
     for (let i = -1; i <= 1; i++) p.box(zinc, [-0.061 + i * 0.012, 0.088, -0.28], [0.004, 0.008, 0.009])
+}
+
+// Section revolved about -Z. Each pair is radius and distance from the service plate.
+function socket(p: Parts, finish: Finish, x: number, y: number, profile: [number, number][], sides = 24) {
+    const point = (i: number, section: number): V3 => {
+        const a = -2 * Math.PI * i / sides
+        const [r, d] = profile[section]
+        return [x + r * Math.cos(a), y + r * Math.sin(a), -0.265 - d]
+    }
+    const mesh = p.batch(finish)
+    for (let i = 0; i < sides; i++) for (let j = 1; j < profile.length; j++) {
+        const a = point(i, j - 1), b = point(i + 1, j - 1), c = point(i + 1, j), d = point(i, j)
+        mesh.flatTriangle(a, b, c, 2, 0)
+        mesh.flatTriangle(a, c, d, 2, 0)
+    }
+}
+
+function servicePlate(p: Parts) {
+    for (const x of [-0.115, 0.115]) for (const y of [0.062, 0.115]) {
+        socket(p, zinc, x, y, [[0.006, 0], [0.006, 0.001], [0.004, 0.003], [0, 0.003]], 12)
+        p.box(recess, [x, y, -0.268], [0.007, 0.001, 0.0006])
+        p.box(recess, [x, y, -0.268], [0.001, 0.007, 0.0005])
+    }
+    socket(p, graphite, 0.057, 0.088, [[0.024, 0], [0.024, 0.003], [0, 0.003]])
+    socket(p, brass, 0.057, 0.088, [[0.022, 0.003], [0.021, 0.012], [0.019, 0.013], [0.017, 0.012], [0.017, 0.003]])
+    for (let i = 0; i < 5; i++) {
+        const a = Math.PI * (0.5 + i * 0.4), x = 0.057 + 0.01 * Math.cos(a), y = 0.088 + 0.01 * Math.sin(a)
+        socket(p, brass, x, y, [[0.0035, 0.003], [0.003, 0.005], [0.002, 0.005], [0.002, 0.003]], 10)
+        socket(p, recess, x, y, [[0.002, 0.0032], [0, 0.0032]], 10)
+    }
+    p.box(graphite, [0.057, 0.103, -0.273], [0.005, 0.005, 0.008])
+    socket(p, brass, 0, 0.088, [[0.007, 0], [0.006, 0.004], [0.003, 0.005], [0.003, 0]])
+    // Inlet with an open collar, blades seated inside the lip.
+    p.box(recess, [-0.061, 0.088, -0.266], [0.063, 0.044, 0.004], 0.002)
+    for (const s of [-1, 1]) {
+        p.box(graphite, [-0.061, 0.088 + s * 0.0175, -0.274], [0.059, 0.006, 0.016], 0.002)
+        p.box(graphite, [-0.061 + s * 0.0265, 0.088, -0.274], [0.006, 0.031, 0.016], 0.002)
+    }
+    for (let i = -1; i <= 1; i++) p.box(zinc, [-0.061 + i * 0.012, i ? 0.084 : 0.094, -0.273], [0.004, 0.008, 0.012], 0.001)
 }
 
 // Turned parts share the same finish buffers as the rest of the cabinet.
@@ -131,7 +194,10 @@ function controls(p: Parts, light: Finish) {
     const x = 0.177 * taper(0.19)
     dial(p, brass, [x, 0.19, front(0.19) - 0.002], 0.011, 0.006)
     dial(p, light, [x, 0.19, front(0.19) + 0.004], 0.007, 0.004)
-    if (p.lod < 2) return
+    if (p.lod === 3) {
+        dial(p, ['lamp', '#ffedaf'], [x - 0.001, 0.191, front(0.19) + 0.008], 0.003, 0.001)
+    }
+    if (p.lod !== 2) return
     // Rear DIN connector faces the opposite direction.
     p.box(brass, [0.057, 0.088, -0.267], [0.046, 0.046, 0.01], 0.005)
     p.box(recess, [0.057, 0.088, -0.272], [0.034, 0.034, 0.004], 0.002)
@@ -200,27 +266,15 @@ function keyboard(p: Parts, shell: Finish, band: Finish) {
 export function computer(c: Recipe['computer'], lod: number) {
     const p = new Parts(lod)
     const shell: Finish = ['abs', c.casing], band: Finish = ['paint', c.band]
-    cabinet(p, shell, band)
+    cabinet(p, shell, band, c.vents)
     keyboard(p, shell, band)
     if (lod >= 1) {
         controls(p, ['lamp', c.phosphor === '#ffbe61' ? '#f18a16' : c.phosphor])
         lead(p)
-        for (let i = 0; i < c.vents; i++) {
-            const bank = c.vents / 2
-            const x = (i < bank ? -0.089 : 0.089) + (i % bank - (bank - 1) / 2) * 0.019
+        if (lod < 3) for (let i = 0; i < c.vents; i++) {
+            const x = ventX(i, c.vents)
             p.box(recess, [x, 0.4, -0.129], [0.008, 0.001, 0.106])
         }
     }
-    return p
-}
-
-export function bench(lod: number) {
-    const p = new Parts(lod)
-    p.box(oak, [0, 0.79, 0], [1.84, 0.08, 0.96], 0.009)
-    for (const x of [-0.81, 0.81]) {
-        for (const z of [-0.38, 0.38]) p.box(iron, [x, 0.375, z], [0.07, 0.75, 0.07], 0.007)
-        p.box(iron, [x, 0.16, 0], [0.06, 0.06, 0.8])
-    }
-    p.box(oak, [0, 0.19, -0.18], [1.68, 0.04, 0.42])
     return p
 }

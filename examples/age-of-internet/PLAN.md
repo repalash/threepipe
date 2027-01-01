@@ -64,7 +64,7 @@ After the root install, run `npm run build` and `npm run build:generators`, then
 - Select **Cutaway**, then **Computer**. Inspect the matching terminal on the bench and in isolation. The cutaway is an inspection mode. It does not animate a door or simulate a worker.
 - Run `npm run test:unit -- tests/unit/age-of-internet.test.ts` for the seed fixture, independent equipment identity, geometry and fit checks.
 
-The garage and bench still use flat colours. The computer uses image-generated surfaces at LOD 3 in the workshop. Device performance, neighbourhood constraints and integration with game saves still need review.
+The garage walls and props still use flat colours. The workshop applies image-generated surfaces to the terminal and oak bench at LOD 3. Device performance, neighbourhood constraints and integration with game saves still need review.
 
 ## Terminal review • 1984
 
@@ -86,3 +86,37 @@ The garage and bench still use flat colours. The computer uses image-generated s
 - Visual review, 2 January 2027. The keyboard no longer blocks the stripe. The stepped rim now surrounds the glass and the case has feet. The reflection moves with the camera. Compared with 01 the specular highlight is too broad, the ageing is too even and the vents lack real depth. The rear sockets still need detail. The work is in progress.
 - Automated checks are separate. Six tests cover recipe replay, identity, 100 garage builds, fit across four detail levels, keyboard lead clearance and finite attributes. The terminal is 16,064 triangles at LOD 3. Browser checks used software WebGL and a simulated phone viewport. No device performance claim.
 - Before any wider seed review, reopen step 4. Check the vent openings and side seams at a grazing angle. Refine contact wear, socket detail and glass. Recapture the same framing and check on the bench at the game camera. Keep the rest of the garage and tree work in their own reference steps.
+
+### Phase 1, step 4 continued • terminal, generator v3
+
+Reopen the matching item after each capture. Preserve the original 1984 frame and v1 sheets. Do not add a second model or expand the seed gallery.
+
+1. At a grazing angle, look for painted grille strips, an incomplete parting line and box-shaped ports. Replace close-up strips with chamfered openings and recessed backs. Test the slot and the web between two slots independently.
+2. Compare the glass and ageing at that same framing. Keep the original ABS grain. Add a separately generated wear image, weighted by local handling areas, and replace the oversized window with a narrower photographic reflection. Keep camera motion visible in the reflection. Review the amber pilot, dark plastic and key edges together.
+3. Inspect the same terminal alone, from the rear and installed at bench height, including the elevated game view. Record the visual gaps separately from test results. Retain the earlier capture, publish the new capture and revise the project inventory.
+
+The pre-change rear view shows the side seam ending before both corners and square contacts in the round connector position. Carry the seam around the rear, turn a metal socket and screw heads, and keep the detachable power plug out so the socket remains inspectable. Preserve the rounded outer edges when opening the panels.
+
+The new rear capture exposed a narrow lip outside the tapered shell. Use the tapered width for the top face boundary while keeping grille centres in metres. Verify the top closes at its curved shoulders. The red-brown case in raking light also needs more local contrast. Apply wear at the case corners, base, keyboard and controls in terminal space. The reflection should move when the terminal is orbited.
+
+The second rear capture closes the top overhang. The smaller reflection moves with the camera, but the cursor bloom dominates and the keyboard still lacks edge highlights. Reduce spill, restore a little sheen to the key tops and add direct links for the profile, rear, bench and game inspections. Use the installed terminal under Workbench for both in-context views. Use the desks screenshot for orientation and scale, not as a calibrated lens.
+
+### Bench fit • sheet 05
+
+Review the existing study before changing it. The elevated view shows a full lower shelf across the knee space, metal legs and a blank top. Sheet 05 shows an open timber trestle on the left, three drawers and metal cup pulls on the right, a boarded back and a worn plank surface. Keep the outside dimensions 1.84 × 0.96 m with the surface 0.83 m above the garage floor. Keep the keyboard and screen centred over the open span. Keep the stool as a separate future family.
+
+1. Capture the installed study next to the desks screenshot and sheet 05. Generate the aged oak colour image from sheet 05 and its matching relief map. Keep highlights and cast shadows out.
+2. Rebuild the existing bench in the same generator. Leave an opening from x −0.70 to +0.23 m and at least 0.66 m under the apron. Inspect the work surface at the game and installation angles and check clearance numerically.
+
+The bench comparison confirms the terminal needs to move left over the open bay when the pedestal is added. Use the 05 trestle and pulls. Keep the bench origin and the CRT bottom height fixed. Make each drawer a separate node, limit the pull to the worktop footprint and compare the same bench with and without the terminal.
+
+### Review of generator v3 • 2 January 2027
+
+[Compare sheet 01](https://files.threepipe.org/p/age-of-internet/references/v1/terminal-v3/examples/age-of-internet/index.html?seed=1984&lod=3&view=computer&angle=hero&compare=1) · [Rear](https://files.threepipe.org/p/age-of-internet/references/v1/renders/v3/rear.png) · [Bench only](https://files.threepipe.org/p/age-of-internet/references/v1/renders/v3/desk.png) · [Installed](https://files.threepipe.org/p/age-of-internet/references/v1/renders/v3/installed.png) · [Elevated](https://files.threepipe.org/p/age-of-internet/references/v1/renders/v3/game.png) · [Reference sheets and surface maps](https://files.threepipe.org/p/age-of-internet/references/v1/index.html)
+
+Keep recipe v1, world 1984, crt-1 and LOD 3. The front comparison reuses the 1280 × 820 framing and key light above. The installed and elevated captures use square viewports and a 16° vertical lens. Select the bench or game angle and reset to restore the framing. The elevated view approximates the desks screenshot.
+
+- **Terminal.** The slotted panels now reveal shadowed backs at an angle. The casing follows the taper and the lower seam wraps around the rear. The round socket and screw heads are visible with the power lead disconnected. The smaller window leaves more of the green glass clear. The workshop adds the window panorama and a local wear mask to the ABS maps. Standalone geometry retains fallback colours.
+- **Bench.** The terminal sits 24 cm left of the bench centre over the open bay. The boarded surface stays 0.83 m above the garage floor, at 0.95 m including the slab. The oak colour and relief follow the boards. The right pedestal has three individual drawers with cup pulls. The wall shelf and loose tools remain studies.
+- **Checks.** The terminal has 17,546 triangles, the bench 8,016 and the installed cutaway 27,194. All 32 tests passed, including 100 garage builds, ray checks of the vents and socket, and the same installed and standalone geometry. All four levels leave a clear 0.93 m wide by 0.66 m high knee space and over 3 cm in front of the keyboard. Captures use Chromium software WebGL. Hardware performance remains unmeasured.
+- **Next review.** Reopen step 4 and sheet 01 before widening the seed review. Match the keycap edge highlights, contact wear around the dials and stripe, and the softer shadows beneath the case and lead. Check the installed lighting against sheet 05. Keep the stool separate. Both models remain in visual review.

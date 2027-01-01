@@ -63,6 +63,10 @@
         #crop {position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);overflow:hidden}
         #crop img {width:100%;display:block}
         #crop.terminal img {width:159.171%}
+        #crop.rear {aspect-ratio:571/423}
+        #crop.rear img {width:269%;margin-left:-169%}
+        #angle[hidden] {display:none}
+        @media(max-width:670px) {#angle {max-width:136px} footer a {font-size:12px}}
         .compare #details {top:5px;left:6px;padding:3px 7px}
         .compare h2,.compare #hint {display:none}
         @media(max-width:850px) {
@@ -100,6 +104,11 @@
     <footer>
         <div class="row"><label>World seed <input type="number" id="seed" min="0" max="4294967295" step="1" value="1984"></label>
         <button id="next">Next seed</button></div>
+        <select id="angle" aria-label="Computer camera" hidden>
+            <option value="hero">Front</option><option value="rear">Rear panel</option>
+            <option value="top">Vent detail</option><option value="bench">On the bench</option>
+            <option value="game">Game view</option><option value="desk">Bench only</option>
+        </select>
         <label>Detail <select id="lod">
             <option value="3">3 · Close</option><option value="2">2 · Base</option>
             <option value="1">1 · Suburb</option><option value="0">0 · Field</option>
