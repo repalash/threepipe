@@ -5,7 +5,7 @@ import {ASSET_CACHE} from './limits'
 const CSP = {
     studio: 'frame-ancestors \'self\'', // itself: the hidden frame of its sign-in
     // the factory shows what anyone writes into a public project: only its own scripts run, and no javascript: address does
-    factory: 'default-src \'self\'; script-src \'self\'; style-src \'self\' \'unsafe-inline\'; img-src https: http://localhost:* data: blob:; connect-src https: http://localhost:*; '
+    factory: 'default-src \'self\'; script-src \'self\'; style-src \'self\' \'unsafe-inline\'; img-src https: http://localhost:* data: blob:; connect-src \'self\' https: http://localhost:*; '
         + 'frame-src \'self\' https://cloud.threepipe.org http://localhost:*; object-src \'none\'; base-uri \'none\'; form-action \'none\'; frame-ancestors \'self\'',
 }
 
@@ -25,7 +25,8 @@ export async function appHosts(c: Context<CloudEnv>, next: Next) {
     if (r.status !== 200 && r.status !== 304) return c.text('not found', 404, {'cache-control': 'no-store'})
     const etag = r.headers.get('etag')
     return new Response(r.body, {status: r.status, headers: {
-        'content-type': r.headers.get('content-type') || 'application/octet-stream', ...etag ? {etag} : {},
+        // what agents read is text in every browser, not a download
+        'content-type': url.pathname.endsWith('.md') ? 'text/plain; charset=utf-8' : r.headers.get('content-type') || 'application/octet-stream', ...etag ? {etag} : {},
         // Vite puts a hash in the names under assets/; the pages and the decoders are checked each time
         'cache-control': url.pathname.startsWith('/assets/') ? ASSET_CACHE : 'private, no-cache',
         'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin',

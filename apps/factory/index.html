@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Threepipe factory</title>
+<meta name="description" content="Games and apps, made by people and their agents together.">
+<link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+<header>
+<h1 id="title">Threepipe factory</h1>
+<p id="lead">Games and apps, made by people and their agents together. Every part is a node: a scene, the log in it, the bark on the log. Open one and have it improved.</p>
+<div class="who" id="who"></div>
+</header>
+<main>
+<div class="bar">
+<div class="tabs" id="tabs"></div>
+<input id="find" type="search" placeholder="Search: bark, menu" aria-label="Search">
+<div class="key" id="key" role="group" aria-label="Where it stands"></div>
+</div>
+<section id="games" hidden></section>
+<section id="start" hidden></section>
+<section id="ways" hidden></section>
+<section id="all" hidden></section>
+<section id="one" hidden></section>
+<section id="decisions" hidden></section>
+<section id="course" hidden></section>
+<section id="news" hidden></section>
+<section id="people" hidden></section>
+<p class="note" id="note">Loading…</p>
+</main>
+<dialog id="big"><div class="full"><img alt=""><div class="box"></div></div><form method="dialog"><span id="bigname"></span><button>Close</button></form></dialog>
+<dialog id="say"><form method="dialog"><h2></h2><p></p><div class="in-say"></div><div class="act"><button type="button" value="" class="plain">Cancel</button><button class="plain do" value="yes"></button></div></form></dialog>
+<div id="toast" role="status"></div>
+<input type="file" id="file" accept="image/jpeg,image/png,image/webp,image/avif,image/gif" hidden>
+<script type="module" src="./src/main.ts"></script>
+</body>
+</html>

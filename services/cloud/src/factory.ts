@@ -357,13 +357,15 @@ export function factoryRoutes(app: Hono<CloudEnv>) {
         const p = await open(c), db = c.env.PRIMARY_DB
         // ten seconds back: a change that began before this answer and was saved after it is in the next one
         const at = Date.now(), since = Number(c.req.query('since') || 0), from = since ? since - 10_000 : 0
-        const [nodes, gone, looks] = await db.batch<Row & {viewer: string, username: string | null, count: number, last: number}>([
+        const [nodes, gone, looks, mine] = await db.batch<Row & {viewer: string, username: string | null, count: number, last: number, first: number | null}>([
             db.prepare('SELECT node, rev, data FROM graph_nodes WHERE project_id = ?1 AND (?2 = 0 OR data ->> \'$.changed.at\' > ?2) ORDER BY created, rowid').bind(p.id, from),
             db.prepare(`SELECT DISTINCT e.node FROM graph_events e WHERE e.project_id = ?1 AND ?2 > 0 AND e.at > ?2 AND e.data ->> '$.type' = 'removed'
                 AND NOT EXISTS (SELECT 1 FROM graph_nodes n WHERE n.project_id = ?1 AND n.node = e.node)`).bind(p.id, from),
             // who looked is for the people of the project
             db.prepare(`SELECT l.node, l.viewer, u.username, l.count, l.last FROM graph_looks l LEFT JOIN users u ON u.id = l.viewer
                 WHERE l.project_id = ?1 AND ?3 AND l.last > ?2`).bind(p.id, from, p.role ? 1 : 0),
+            // when this person came first: what changed before is not news to them
+            db.prepare('SELECT unixepoch(MIN(created)) * 1000 AS first FROM graph_looks WHERE project_id = ? AND viewer = ?').bind(p.id, p.user?.id ?? ''),
         ])
         const seen: Record<string, {people: Record<string, {count: number, last: number}>, agents: number}> = {}
         for (const l of looks.results) {
@@ -371,7 +373,7 @@ export function factoryRoutes(app: Hono<CloudEnv>) {
             if (l.viewer.endsWith('/agent')) s.agents += l.count
             else if (l.username) s.people[l.username] = {count: l.count, last: l.last}
         }
-        return c.json({at, project: {slug: p.slug, name: p.name, graph: p.graph, role: p.role}, me: p.user ? {user: p.user.username, person: p.person} : null,
+        return c.json({at, project: {slug: p.slug, name: p.name, graph: p.graph, role: p.role}, me: p.user ? {user: p.user.username, person: p.person, first: mine.results[0]?.first ?? null} : null,
             nodes: nodes.results.map(nodeOf), removed: gone.results.map(r => r.node), looks: seen}, 200, fresh)
     })
 
