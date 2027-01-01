@@ -2,18 +2,19 @@ import {describe, expect, test} from 'vitest'
 import shader from '../../src/plugins/postprocessing/shaders/TonemapPlugin.pars.glsl?raw'
 
 /** The contrast of the shader as a function of one channel, in linear light: what it does is arithmetic, the same in JS */
-function shaderContrast(contrast: number) {
+function compile() {
     const body = /vec3 TonemappingContrast\(vec3 color\)\s*{([\s\S]*?)\n}/.exec(shader)![1]
         .replace(/\/\/.*$/gm, '')
         .replace(/vec3 (\w+) =/g, 'const $1 =')
         .replace(/vec3\(([^()]*)\)/g, '($1)')
         .replace(/\b(pow|max|min)\(/g, 'Math.$1(')
-    return new Function('color', 'toneMappingContrast', body).bind(null) as (color: number, toneMappingContrast: number) => number
+    return new Function('color', 'toneMappingContrast', body) as (color: number, toneMappingContrast: number) => number
 }
+const shaderContrast = compile()
 const toLinear = (shade: number) => shade > 10 ? ((shade / 255 + 0.055) / 1.055) ** 2.4 : shade / 255 / 12.92
 const toShade = (c: number) => 255 * (c <= 0 ? 0 : c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055)
 /** A shade of 0 to 255 on the screen, after the contrast */
-const shown = (shade: number, contrast: number) => toShade(shaderContrast(contrast)(toLinear(shade), contrast))
+const shown = (shade: number, contrast: number) => toShade(shaderContrast(toLinear(shade), contrast))
 
 describe('TonemapPlugin contrast', () => {
     test('1 changes nothing', () => {
