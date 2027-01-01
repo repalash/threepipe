@@ -1,18 +1,28 @@
 # How so much is drawn at once
 
-A town of hundreds was not possible: 0.3.71 spent 2,700 draw calls on an island with three houses. Now everything that stands costs the same few,
+A town of hundreds was not possible: 0.3.75 spends some 3,000 draw calls on a large land. Now everything that stands costs the same few,
 however much of it there is. Measured with `tools/scale.mjs`, which can be run again at any time.
 
 ## Before and after
-One whole picture, its shadows included. *Near*: by the hall; *half*: half way out; *all*: all of the land. Draw calls, and triangles in millions.
+One whole picture, its shadows included, on the big land (600 m), 1920 × 876 at 2 dots. *Near*: by the hall; *half*: half way out; *all*: all of the land.
+Draw calls · triangles in millions. 2027-01-01, both with gardens.
 
-| | 0.3.71: near | half | all | now: near | half | all |
+| homes more | 0.3.75: near | half | all | now: near | half | all |
 |---|---|---|---|---|---|---|
-| Islands, three houses (1600 × 900) | 1,131 · 4.9 | 1,601 · 6.3 | 2,692 · 5.2 | **143** · 3.9 | **115** · 4.0 | **55** · 1.7 |
-| Big land, 90 homes more (1920 × 876, 2 dots) | 1,994 · 10.9 | 1,745 · 19.7 | 2,971 · 17.3 | **141** · 7.7 | **112** · 6.3 | **57** · 4.0 |
-| Big land, 300 homes more | 2,048 · 14.6 | 1,889 · 34.7 | 3,008 · 31.9 | **148** · 9.7 | **113** · 9.6 | **57** · 5 |
+| none | 1,163 · 5.2 | 1,544 · 10.4 | 2,910 · 11.3 | **155** · 4.2 | **121** · 4.7 | **63** · 3.5 |
+| 90 | 1,943 · 11.9 | 1,713 · 20.8 | 2,959 · 18.0 | **162** · 7.4 | **122** · 9.7 | **64** · 4.5 |
+| 300 | 1,997 · 16.2 | 1,847 · 38.6 | 2,996 · 34.9 | **163** · 7.5 | **122** · 11.6 | **64** · 6.6 |
 
-TIMES
+Frame times with 90 homes, full sharpness (1.42), the view turning, on the M4 Pro, two rounds in turns, in milliseconds. *Drawn in*: the picture alone, without
+waiting for the screen.
+
+| | 0.3.75: frame | processor | drawn in | now: frame | processor | drawn in |
+|---|---|---|---|---|---|---|
+| near | 25.2, 24.9 | 23 | 42, 43 | 22.8, 22.9 | 4 | 31, 31 |
+| half | 32.2, 35.0 | 14 | 43, 46 | 28.3, 27.7 | 4 | 38, 37 |
+| all | 33.7, 35.2 | 34 | 49, 50 | 24.1, 24.3 | 4 | 31, 31 |
+
+300 homes put down at once all stand after 10 seconds (25 before); their finer shapes follow in the background for a minute.
 
 ## Where the draws went (0.3.71, all of the land in view)
 Everything was drawn three times: its shadow, its depth and which way it looks, its colour. In each of the three:
@@ -36,27 +46,31 @@ The processor needed 27 ms for a picture, most of it to go from one draw to the 
 Nothing is put together by squares any more, so nothing has to be rebuilt after an edit: a thing that is moved changes its own 64 bytes.
 
 ## Edits
-With the mouse, on the big land. Slowest frame (milliseconds), one run each; the screen shows one every 16.7, so 33 is one missed.
+With the mouse, on the big land with 90 homes, 1920 × 876 at 2 dots, sharpness 1. Slowest frame in milliseconds, two rounds in turns; the screen shows one
+every 16.7, so 33 is one missed. 0.3.75 missed one in five even with nothing done.
 
-| 12 homes, one dot a pixel | 0.3.72 | now |
+| | 0.3.75 | now |
 |---|---|---|
-| a home put down · picked · pulled · let go | 100 · 33 · 33 · 133 | 67 · 83 · 83 · 33 |
-| taken back | 50 | 17 |
-| a path painted · taken back | 100 · **1,317** | 50 · 17 |
-| dug · taken back | 100 · 83 | 50 · 17 |
-| trees painted · taken back | 50 · 17 | 17 · 17 |
-| zoomed out · in | 83 · 33 | 50 · 17 |
+| nothing done | 33, 33 | 17, 17 |
+| a home put down · picked | 133, 117 · 50, 50 | 50, 50 · 33, 33 |
+| pulled · let go · taken back | 67, 67 · 83, 50 · 67, 67 | 33, 50 · 50, 17 · 17, 17 |
+| a path painted · taken back | 150, 150 · **2,017, 2,100** | 83, 83 · 17, 17 |
+| dug · taken back | 133, 133 · 117, 133 | 33, 33 · 33, 33 |
+| trees painted · taken back | 117, 117 · 33, 33 | 17, 17 · 17, 17 |
+| zoomed out · in | 100, 100 · 100, 100 | 33, 33 · 33, 33 |
 
 What made it so: the meadow grows again a few milliseconds a picture (`meadow.ts` `going`); a stroke is taken back by putting back the ground as it was there
 (`field.ts` `_put`; the last 20 strokes, and where people walked since stays trodden) instead of making the land anew; only the changed part of a picture goes to the graphics card; simpler shapes are worked out in slices.
-**Still over 25 ms now and then:** the moment a home is put down, picked or pulled. The kit builds the house in one go (30 ms), and the ground is levelled under it.
+**Still over 25 ms:** one to four frames when a home is put down, picked or pulled (the kit builds the house in one go, and the ground is levelled under it), and
+one when the first path is painted.
 
 ## What limits it now
 The graphics card, not the processor. At Palash's size near the hall, of some 20 ms: grass 7, smooth edges (4 dots for each) 6, the ground's shader 5, all that
 stands 4. Shadows 1. So the next step for the frame rate is the grass and the ground's shader, not fewer draws.
 
-Triangles with all of the land in view are under 2 million where there are few homes, and 4 with a wood of 3,000 trees and 90 homes. Less would show: a fifth,
-simpler tree from 720 m on saved 0.7 million and one saw it in the crowns. Real impostors (draft PR #463) could do it; they need three draft PRs of threepipe merged.
+**Triangles** with all of the land in view are 3.5 to 6.6 million, not the 2 that were aimed at: most of them are the crowns of 3,000 trees, in three passes. Less
+would show: a fifth, simpler tree from 720 m on saved 0.7 million and one saw it in the crowns. Half way out it is the crowns of garden trees and bushes (1.2 of 2.6
+million a pass with 90 homes); thinner flower beds there lost a cloth from the line and the sunflowers, for 5 %. Impostors (#463, open, it stands on #462) could do it.
 
 ## To know when working on it
 - A new material joins by itself if it is dressed (`dressMaterial`), lets no light through and has no shader of its own. What cannot is drawn by itself as before.

@@ -63,10 +63,9 @@ Six homes, drawings and triangles of the homes alone, shadows and depth in it, b
 
 Laying out a plot takes 0.30 ms (0.24 before), and the last 400 are remembered. All shapes together are made in 0.2 s, each when it is first needed.
 
-### When this meets the scale branch
-`looklab/stuff.ts` there draws many materials as one. *Garden life* and the greens of the kitchen beds carry a second extension (`garden-life-1`), which it does not know:
-it will draw them by themselves, rightly but each home's for itself. To take them in: a fourth and fifth number for `SWAYS`, and `gardenMoves` (`things/life.ts`) in the
-corner's `place`, with the two numbers from `uv`. Their shadows need the same.
+### Drawn with all else
+What lives in a garden is in the store of [SCALE.md](SCALE.md) now: `SWAYS.garden` in `looklab/stuff.ts`, `gardenMoves` in the corner's place in `field/many.ts`, the same for its
+shadow. A garden costs no drawing of its own. Only a home that is being pulled still uses `items/bunch.ts`.
 
 ## Left
 - Nobody walks between the beds: a lot is closed to those who walk, as it was.
