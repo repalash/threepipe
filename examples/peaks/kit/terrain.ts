@@ -70,15 +70,25 @@ function arrayTexture(data: Uint8Array, size: number, depth: number, srgb: boole
     return t
 }
 
+/**
+ * A layer from a folder of our own (scans repacked as WebP, a quarter of the size): <id>_diff, <id>_nor and <id>_rh
+ * (roughness in red, height in green) at 1k and 2k.
+ */
+async function loadPacked(folder: string, l: TerrainLayer, res: string, size: number) {
+    const [diff, nor, rh] = await Promise.all(['diff', 'nor', 'rh'].map(k => loadPixels(`${folder}${l.id}_${k}_${res}.webp`, size)))
+    return {diff, rough: rh, nor, disp: rh?.subarray(1)}
+}
+
 /** Packs the layers into two RGBA texture arrays: albedo + roughness, normal + height. */
-export async function loadTerrainLayers(layers: TerrainLayer[], res: '1k' | '2k' = '1k', size = res === '2k' ? 2048 : 1024) {
+export async function loadTerrainLayers(layers: TerrainLayer[], res: '1k' | '2k' = '1k', size = res === '2k' ? 2048 : 1024, folder?: string) {
     const n = Math.min(4, layers.length)
-    // Pack a layer at a time to bound the number of decoded source images on mobile.
+    // on a phone a layer at a time, to bound the number of decoded source images
+    const load = (l: TerrainLayer) => folder ? loadPacked(folder, l, res, size) : loadLayer(l, res, size), all = size > 512 ? layers.slice(0, n).map(load) : undefined
     const px = size * size
     const albedo = new Uint8Array(px * 4 * 4)
     const normal = new Uint8Array(px * 4 * 4)
     for (let i = 0; i < 4; i++) {
-        const L = i < n ? await loadLayer(layers[i], res, size) : undefined
+        const L = i < n ? await (all?.[i] ?? load(layers[i])) : undefined
         const a = i * px * 4
         for (let p = 0; p < px; p++) {
             const o = p * 4

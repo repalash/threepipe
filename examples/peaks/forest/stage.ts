@@ -76,6 +76,7 @@ export const forest: Biome = {
             {id: 'brown_mud_02', tile: 7, tint: [0.5, 0.34, 0.22], normal: 1.8, roughness: 0.66},
         ],
         textureRes: '2k',
+        textures: A + '7edf9e676783a80d/',
         road: 1.25,
         lip: 2.3,
         lipWobble: 0.4,

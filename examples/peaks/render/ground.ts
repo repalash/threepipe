@@ -68,8 +68,8 @@ export class GroundBand {
     }
 
     async init() {
-        const g = this.biome.ground
-        const textures = await loadTerrainLayers(g.layers, g.textureRes ?? '1k', pickTier(this.viewer) === 'low' ? 512 : undefined)
+        const g = this.biome.ground, low = pickTier(this.viewer) === 'low'
+        const textures = await loadTerrainLayers(g.layers, low ? '1k' : g.textureRes ?? '1k', low ? 512 : undefined, g.textures)
         this.material = terrainMaterial(g.layers, textures)
         this.material.fog = !!(this.viewer.scene as any).fog
         // preload scatter models

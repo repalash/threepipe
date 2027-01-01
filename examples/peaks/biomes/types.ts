@@ -65,6 +65,8 @@ export interface GroundStyle {
     /** Layers: 0 top (grass), 1 road, 2 accent (mud, sand), 3 cut face (projected from three axes). */
     layers: TerrainLayer[]
     textureRes?: '1k' | '2k'
+    /** Folder of the layers' repacked textures (kit/terrain.ts), instead of Poly Haven's files. */
+    textures?: string
     /** Half width of the driven road, metres (the physics line is z = 0). */
     road: number
     /** Front edge of the top surface (the lip), metres in front of the road centre; varies by `lipWobble`. */
