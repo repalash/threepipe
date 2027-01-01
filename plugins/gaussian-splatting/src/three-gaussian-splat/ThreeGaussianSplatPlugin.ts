@@ -27,9 +27,10 @@ export class ThreeGaussianSplatPlugin extends AViewerPluginSync {
 
     splats: GaussianSplatMesh[] = []
     private _ready = false
+    private _stylesheet?: HTMLStyleElement
     onAdded(viewer: ThreeViewer) {
         super.onAdded(viewer)
-        createStyles(styles, viewer.container)
+        this._stylesheet = createStyles(styles, viewer.container)
         viewer.assetManager.importer.addImporter(this._importer)
         viewer.scene.addEventListener('mainCameraUpdate', this._activeCameraUpdate)
         viewer.scene.addEventListener('geometryUpdate', this._geometryUpdate)
@@ -37,7 +38,13 @@ export class ThreeGaussianSplatPlugin extends AViewerPluginSync {
     }
 
     onRemove(viewer: ThreeViewer) {
+        this._ready = false
+        viewer.scene.removeEventListener('mainCameraUpdate', this._activeCameraUpdate)
+        viewer.scene.removeEventListener('geometryUpdate', this._geometryUpdate)
         viewer.assetManager.importer.removeImporter(this._importer)
+        this._stylesheet?.remove()
+        this._stylesheet = undefined
+        super.onRemove(viewer)
     }
 
     private _activeCameraUpdate = () => {
