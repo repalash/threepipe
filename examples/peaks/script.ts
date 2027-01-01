@@ -429,8 +429,8 @@ async function init() {
             if (run.respawnDue) respawn()
         } else sim.events.length = 0
         dirt.update(sim, dt, landed)
-        const dry = !world.soft && !(world.ground instanceof PaintedStage)
-        dust.update(sim, dt, dry ? landed : 0, dry)
+        const dusty = !world.soft && !(world.ground instanceof PaintedStage)
+        dust.update(sim, dt, dusty ? landed : 0, dusty)
         {
             const v = sim.vehicle, c = v.chassis
             let wet = 0
