@@ -113,6 +113,10 @@ export function expandIndexRanges(def: CommandDefinition, params: Record<string,
         const v = params[key] as {from?: unknown, to?: unknown} | undefined
         if (!(spec as Record<string, unknown>)[INDEX_LIST] || !v || typeof v !== 'object' || Array.isArray(v)) continue
         const from = v.from as number, to = v.to as number
+        if (!Number.isSafeInteger(from) || !Number.isSafeInteger(to) || from < 0) {
+            throw new Error(`"${key}" range needs whole numbers from 0 to ${Number.MAX_SAFE_INTEGER}`)
+        }
+        if (to < from) throw new Error(`"${key}" range ${from}..${to} runs backwards: \`to\` must be at least \`from\``)
         if (to - from + 1 > MAX_RANGE) throw new Error(`"${key}" range ${from}..${to} is too large`)
         const list: number[] = []
         for (let i = from; i <= to; i++) list.push(i)

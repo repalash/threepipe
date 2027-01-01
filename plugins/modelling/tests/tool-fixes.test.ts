@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest'
-import {Object3D} from 'threepipe'
+import {Object3D, Vector3} from 'threepipe'
 import {measureMesh} from '@threepipe/mesh-kernel'
 import {ModellingPlugin} from '../src/ModellingPlugin'
 
@@ -111,6 +111,17 @@ describe('T152 index lists take {from, to}', () => {
         expect(bad.ok).toBe(false)
         expect(bad.error).toContain('"edges"')
     })
+
+    it('refuses ranges it cannot walk: past the safe integers, backwards, negative', async() => {
+        const m = makePlugin()
+        await must(m, {op: 'primitive', type: 'cube', name: 'k', size: 1})
+        for (const edges of [{from: 9007199254740992, to: 9007199254740992}, {from: 5, to: 2}, {from: -1, to: 2}]) {
+            const r = await m.run({op: 'bevel', object: 'k', edges} as never)
+            expect(r.ok).toBe(false)
+            expect(r.error).toContain('"edges"')
+        }
+        expect(m.document.find('k')!.mesh.facesNum).toBe(6)
+    })
 })
 
 describe('T155 a radial array turns about a pivot in the object\'s own space, into a mesh or into objects alike', () => {
@@ -122,5 +133,30 @@ describe('T155 a radial array turns about a pivot in the object\'s own space, in
         expect(pos(m, 'r')).toEqual([1, 0, -1])
         expect(pos(m, 'r.001')).toEqual([2, 0, 0])
         expect(pos(m, 'r.002')).toEqual([3, 0, -1])
+    })
+
+    it('a source with a non-uniform scale: copies match the baked array (the turn goes into each copy\'s mesh)', async() => {
+        const world = (m: ModellingPlugin, names: string[]) => names.flatMap(n => {
+            const e = m.document.find(n)!
+            e.object.updateMatrixWorld(true)
+            const v = e.mesh.positions, out: number[][] = []
+            for (let i = 0; i < e.mesh.vertsNum; i++) {
+                const p = new Vector3(v[i * 3], v[i * 3 + 1], v[i * 3 + 2]).applyMatrix4(e.object.matrixWorld)
+                out.push(p.toArray().map(x => Math.round(x * 1e6) / 1e6 + 0))
+            }
+            return out
+        }).map(p => p.join(',')).sort()
+        const build = async(into: 'mesh' | 'objects') => {
+            const m = makePlugin()
+            await must(m, {op: 'primitive', type: 'cube', name: 's', size: 0.2, position: [1, 0, 0], scale: [2, 1, 1]})
+            const r = await must(m, {op: 'array', object: 's', count: 8, angle: Math.PI * 2, pivot: [-0.5, 0, 0], into, name: 'c', merge: false})
+            return {m, r}
+        }
+        const baked = await build('mesh')
+        const objects = await build('objects')
+        const names = objects.m.document.entries.map(e => e.name)
+        expect(names.length).toBe(8)
+        expect(world(objects.m, names)).toEqual(world(baked.m, ['s']))
+        expect(objects.r.warnings?.join(' ')).toContain('non-uniform scale')
     })
 })

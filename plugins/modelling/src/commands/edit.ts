@@ -311,16 +311,10 @@ function arrayAsObjects(
     const angle = (p.angle as number) ?? Math.PI * 2
     const axis = axisVector((p.axis as 'x' | 'y' | 'z') ?? 'y')
 
+    entry.object.updateMatrix()
+    const source = entry.object.matrix.clone()
+    let sheared = false
     for (let i = 1; i < count; i++) {
-        const copy = ctx.doc.add(entry.mesh.clone(), {name: ctx.doc.uniqueName(base)})
-        if (entry.modifiers.length) {
-            copy.modifiers = entry.modifiers.map(m => ({...m}))
-            ctx.doc.rebake(copy)
-        }
-        copy.object.position.copy(entry.object.position)
-        copy.object.quaternion.copy(entry.object.quaternion)
-        copy.object.scale.copy(entry.object.scale)
-
         const m = new Matrix4()
         if (mode === 'radial') {
             // The same per-copy matrix the baked array accumulates, (T * R)^i (MOD_array.cc).
@@ -332,11 +326,41 @@ function arrayAsObjects(
         } else {
             m.makeTranslation(step[0] * i, step[1] * i, step[2] * i)
         }
-        // the copies land where the baked array's would: the per-copy matrix is in the object's own space
-        entry.object.updateMatrix()
-        const world = entry.object.matrix.clone().multiply(m).multiply(entry.object.matrix.clone().invert())
-        transformObject(copy, world)
+        // The copies land where the baked array's would: the per-copy matrix is in the object's own space, so a
+        // copy's transform is source * m. With a non-uniform scale that product has shear, which a position,
+        // rotation and scale cannot hold: then m goes into the copy's mesh and the copy keeps the source transform.
+        const target = source.clone().multiply(m)
+        const pos = new Vector3(), quat = new Quaternion(), scl = new Vector3()
+        target.decompose(pos, quat, scl)
+        const exact = new Matrix4().compose(pos, quat, scl).elements
+            .every((v, k) => Math.abs(v - target.elements[k]) <= 1e-9 * Math.max(1, Math.abs(target.elements[k])))
+        const mesh = entry.mesh.clone()
+        if (!exact) {
+            transformMeshVerts(mesh, m, null)
+            sheared = true
+        }
+        const copy = ctx.doc.add(mesh, {name: ctx.doc.uniqueName(base)})
+        if (entry.modifiers.length) {
+            copy.modifiers = entry.modifiers.map(mod => ({...mod}))
+            ctx.doc.rebake(copy)
+        }
+        if (exact) {
+            copy.object.position.copy(pos)
+            copy.object.quaternion.copy(quat)
+            copy.object.scale.copy(scl)
+        } else {
+            copy.object.position.copy(entry.object.position)
+            copy.object.quaternion.copy(entry.object.quaternion)
+            copy.object.scale.copy(entry.object.scale)
+        }
+        copy.object.updateMatrix()
+        copy.object.setDirty?.()
         made.push(copy.name)
+    }
+    if (sheared) {
+        ctx.warn(`"${entry.name}" has a non-uniform scale, so a turned copy cannot be a transform of it: each copy's turn `
+            + 'is in its mesh and the copies keep the source transform (applyTransform the source first for copies '
+            + 'that each carry their own rotation)')
     }
     return made
 }
