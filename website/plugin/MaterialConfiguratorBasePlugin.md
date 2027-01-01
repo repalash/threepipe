@@ -45,11 +45,14 @@ const strapMat = viewer.scene.getObjectByName('strap')?.material
 
 // Create a variation group for this material (keyed by material name regex)
 const variation = configurator.createVariation(strapMat)
-// variation.uuid is now a regex like "^strap$" based on strapMat.name
+// variation.uuid is now the name of strapMat, escaped for a regex (it is matched as `^strap$`)
 
 // Add alternative materials to the same group using the variationKey to find it
 configurator.addVariation(leatherMat, variation.uuid)
 configurator.addVariation(rubberMat, variation.uuid)
+
+// A key with no variation yet creates one, with the key as its uuid
+configurator.addVariation(goldMat, 'buckle')
 
 // Or push directly to the variation's materials array
 variation.materials.push(anotherMat.clone())

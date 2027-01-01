@@ -94,6 +94,33 @@ describe('AssetImporter loaders', () => {
         expect(importer.registerFile('https://example.com/d.zip')).toBe(loaderA)
     })
 
+    it('uses the mime type of a file when its extension has no importer', () => {
+        const importer = new tp.AssetImporter()
+        importer.addImporter(new tp.Importer(LoaderA, ['abc'], ['model/abc'], true), new tp.Importer(LoaderB, ['xyz'], ['model/xyz'], true))
+        const file = (name: string, mime?: string) => Object.assign(new Blob([]), {name, mime}) as any
+
+        const noExtension = file('model', 'model/xyz')
+        expect(importer.registerFile('blob:http://localhost/1234', noExtension)).toBeInstanceOf(LoaderB)
+        expect(noExtension.mime).toBe('model/xyz')
+        const noMime = file('model')
+        expect(importer.registerFile('blob:http://localhost/5678', noMime)).toBeUndefined()
+        expect(noMime.mime).toBeUndefined()
+
+        // the extension of the file, or a given one, is first
+        expect(importer.registerFile('b.abc', file('b.abc', 'model/xyz'))).toBeInstanceOf(LoaderA)
+        expect(importer.registerFile('c', file('c', 'model/xyz'), 'abc')).toBeInstanceOf(LoaderA)
+    })
+
+    it('a json file whose parse fails rejects', async() => {
+        class FailingLoader extends tp.SimpleJSONLoader {
+            async parseAsync(): Promise<any> {
+                throw new Error('test: parse failed')
+            }
+        }
+        await expect(new FailingLoader().loadAsync('data:application/json,{}')).rejects.toThrow('test: parse failed')
+        await expect(new tp.SimpleJSONLoader().loadAsync('data:application/json,{"a":1}')).resolves.toEqual({a: 1})
+    })
+
     it('a texture from a file has no rootPath of its file name, a texture from a url keeps its url', async() => {
         // like TextureLoader of the three.js fork: userData.rootPath is the path it loaded
         class TexLoader extends Loader {

@@ -432,14 +432,24 @@ export class MaterialConfiguratorBasePlugin extends AViewerPluginSync<{'refreshU
         if (variation) this.removeVariation(variation)
     }
     removeVariation(variation: MaterialVariations) {
-        if (!variation) return
-        this.variations.splice(this.variations.indexOf(variation), 1)
+        const index = this.variations.indexOf(variation)
+        if (index < 0) return
+        this.variations.splice(index, 1)
         this.refreshUi()
     }
+
+    /**
+     * Add a material to a variation, creating the variation if there is none.
+     * @param material
+     * @param variationKey - the `uuid` of the variation: the name or the uuid of the material in the scene, or a regex for it. The name or the uuid of `material` by default.
+     * @param cloneMaterial
+     */
     addVariation(material?: IMaterial, variationKey?: string, cloneMaterial = true) {
         const clone = cloneMaterial && material?.clone ? material.clone() : material
         if (material && clone) {
-            let variation = this.findVariation(variationKey ?? material.uuid)
+            // the key itself first: as a regex it does not match itself when it has special characters, like `Gold \(18k\)`
+            let variation = variationKey ? this.variations.find(v => v.uuid === variationKey) : undefined
+            if (!variation) variation = this.findVariation(variationKey ?? material.uuid)
             if (!variation && !variationKey && material.name.length > 0) variation = this.findVariation(material.name)
             if (!variation) {
                 variation = this.createVariation(material, variationKey)
@@ -451,7 +461,7 @@ export class MaterialConfiguratorBasePlugin extends AViewerPluginSync<{'refreshU
 
     createVariation(material: IMaterial, variationKey?: string) {
         this.variations.push({
-            uuid: variationKey ?? material.name.length > 0 ? escapeRegExp(material.name) : material.uuid,
+            uuid: variationKey ?? (material.name.length > 0 ? escapeRegExp(material.name) : material.uuid),
             title: material.name.length > 0 ? material.name : 'No Name',
             preview: 'generate:sphere',
             materials: [],
