@@ -827,8 +827,10 @@ async function init() {
     const placeEl = $('place'), list = $('list'), safe = (text: string) => text.replace(/</g, '&lt;')
     placeEl.onclick = () => {
         sound.play('select')
-        list.hidden = !list.hidden
-        if (!list.hidden && view.colours) colours(false)
+        const opens = list.hidden
+        // the colours close the list, so they go first
+        if (opens && view.colours) colours(false)
+        list.hidden = !opens
     }
     list.onclick = () => list.hidden = true
     /** The other one, once you know of them */
