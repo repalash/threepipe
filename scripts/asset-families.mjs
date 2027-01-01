@@ -112,6 +112,14 @@ export function claim(doc, id, {by, where, date}) {
     node.claim = {by, where, date}
 }
 
+/** Takes a claim off: only its own, so nobody gets past someone else's by releasing it */
+export function release(doc, id, by) {
+    const node = familyOr(doc, id)
+    if (!node.claim) throw new Error(`nobody has claimed ${id}`)
+    if (node.claim.by !== by) throw new Error(`${id} is claimed by ${node.claim.by}: only they release it`)
+    delete node.claim
+}
+
 /** A new family under a group; refuses an id, or a name, that is there already */
 export function add(doc, {id, under, name, variants}) {
     const all = familiesOf(doc)
@@ -234,7 +242,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
         },
         async release() {
             need('by')
-            await edit({by: o.by, note: `released: ${rest.join(', ')}`}, doc => rest.forEach(id => { delete familyOr(doc, id).claim }))
+            await edit({by: o.by, note: `released: ${rest.join(', ')}`}, doc => rest.forEach(id => release(doc, id, o.by)))
             await board(readKey())
         },
         async add() {

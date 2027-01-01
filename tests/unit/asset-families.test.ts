@@ -1,7 +1,7 @@
 /** The one list of what we make (scripts/asset-families.mjs): what stands where, claims, and what a submission needs */
 import {describe, expect, test} from 'vitest'
 // @ts-expect-error a script without types
-import {add, asWritten, claim, familiesOf, find, groupsOf, link, pending, publishNewest, stand} from '../../scripts/asset-families.mjs'
+import {add, asWritten, claim, familiesOf, find, groupsOf, link, pending, publishNewest, release, stand} from '../../scripts/asset-families.mjs'
 // @ts-expect-error a script without types
 import {check} from '../../scripts/asset-inventory.mjs'
 
@@ -38,6 +38,11 @@ describe('asset families', () => {
         claim(d, 'elm', {...by, where: 'PR 2'})
         expect(() => claim(d, 'elm', {...by, by: 'Ben'})).toThrow('elm is claimed by Ann since 2027-01-01 (PR 2)')
         expect(() => claim(d, 'palm', by)).toThrow('no family "palm"')
+        expect(() => release(d, 'elm', 'Ben')).toThrow('elm is claimed by Ann')
+        expect(() => release(d, 'ash', 'Ben')).toThrow('nobody has claimed ash')
+        claim(d, 'yew', by)
+        release(d, 'yew', 'Ann')
+        expect(familiesOf(d).get('yew').node.claim).toBeUndefined()
         link(d, [{name: 'elm_a', family: 'elm'}], 'Ben')
         expect(familiesOf(d).get('elm').node.claim.by).toBe('Ann')
         link(d, [{name: 'elm_a', family: 'elm'}], 'Ann')
