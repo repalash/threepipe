@@ -269,8 +269,8 @@ async function init() {
         sound.play('order')
     }
     /** An order for those who are selected, at a point of the page: where they work, or go there */
-    const command = (p: Point) => {
-        const here = isNobody() ? undefined : workAt(p), work = here && isTheirs(here.role) ? here : undefined
+    const command = (on: Point) => {
+        const p = through(on), here = isNobody() ? undefined : workAt(p), work = here && isTheirs(here.role) ? here : undefined
         noteUntil = 0
         if (work) {
             const {role, at, says} = work, why = role === 'layer' ? whyNoCable(at!) : ''
@@ -284,7 +284,20 @@ async function init() {
         send(p)
     }
     let last = {at: 0, who: undefined as Mine | undefined}
-    const tap = (p: Point, more = false) => {
+    /** What the labels on the page stand for: where on the page that is */
+    const labels = new Map<HTMLElement, () => Point>()
+    /** A tap on a label means the thing under it */
+    const through = (p: Point): Point => {
+        for (const [el, at] of labels) {
+            if (el.hidden) continue
+            const r = el.getBoundingClientRect()
+            if (p.x >= r.left - 4 && p.x <= r.right + 4 && p.y >= r.top - 4 && p.y <= r.bottom + 4) return at()
+        }
+        return p
+    }
+    const tap = (on: Point, more = false) => {
+        // while one chooses a place it is the ground that counts
+        const p = placing || sending ? on : through(on)
         if (placing) {
             place(view.ground(p.x, p.y))
             sound.play('click')
@@ -583,6 +596,18 @@ async function init() {
         if (!game.stands.length || what !== 'stand') lookAt(at)
         place(at)
     }
+    /** Builders who make servers for this hall, and the next one who could: rather somebody who has nothing to do, and else somebody without a role */
+    const makers = (at: number) => team(game).filter(u => u.role === 'builder' && u.first === at)
+    const nextMaker = () => {
+        const all = team(game).filter(u => u.role === 'builder' && (u.first === undefined || !game.halls[u.first]))
+        return all.find(u => !u.job && !u.away) ?? all[0] ?? game.workers.find(w => !w.role)
+    }
+    const sendMaker = (at: number, isBack: boolean) => {
+        const u = isBack ? makers(at).pop() : nextMaker(), name = u && nameOf(u === game.you ? 'you' : (u as Worker).id)
+        if (!u) return say('You have no builder who could do it. Hire a worker in the headquarters. Or select somebody, and press Builder.')
+        queue.push({type: 'role', role: 'builder', at: isBack ? undefined : at, ...u === game.you ? {} : {who: (u as Worker).id}})
+        say(isBack ? `${name}: makes desktops again.` : `${name}: makes servers for this hall from now on.`)
+    }
     panel.onclick = e => {
         const id = idOf(e)
         if (!id) return
@@ -592,6 +617,7 @@ async function init() {
         const was = sending
         sending = false
         if (id === 'walk') sending = !was
+        else if (id === 'send' || id === 'back') sendMaker(looks!.at, id === 'back')
         else if (id === 'bigger') {
             const o = yours()
             if (!o) return
@@ -611,6 +637,12 @@ async function init() {
         if (all.length) {
             return writeButtons(panel, group(all.length > 1 ? 'Their role' : all[0] === 'you' ? 'Your role' : `Role of ${nameOf(all[0])}`, roles.map(k => button(k, `role ${all.every(o => doer(o)?.role === k) ? 'on' : ''}`, `${icon(k)}<span>${ROLES[k].name}</span>`))) +
                 group('Go', [button('walk', `role walk ${sending ? 'on' : ''}`, `${icon('shoes')}<span>Walk</span>`)]))
+        }
+        if (it?.what === 'hall') {
+            const n = makers(it.at).length
+            return writeButtons(panel, group(`Who makes servers: ${n || 'nobody'}`, [
+                button('send', nextMaker() ? '' : 'off', `${icon('builder')}<span>Send a builder</span><b>+1</b>`), ...n ? [button('back', '', `${icon('builder')}<span>Send one back</span><b>−1</b>`)] : [],
+            ]) + group('Make it bigger', bigger))
         }
         if (!isHQ()) return writeButtons(panel, group('Make it bigger', bigger))
         writeButtons(panel, group('People', [good('worker')]) + group('Build', [...has('stand', 'office', 'hall'), ...bigger]) + group('Better for everybody', BETTER.filter(k => goods.includes(k)).map(good)) + group('Next age', has('age')))
@@ -687,8 +719,10 @@ async function init() {
         if (side || what !== 'stand' && what !== 'office' && what !== 'hall') return aboutLook()?.says ?? ''
         const next = biggerThan(game, what, at)
         if (what === 'hall') {
+            // why nothing comes: the first thing that is missing
+            const short = game.data < DATA.server ? `Just now they wait for data: you have ${game.data} of ${DATA.server}. It comes during the day from everybody who is online with you.` : (['chips', 'metal'] as const).filter(k => stockOf(game, k) < (FLOWS.server.takes[k] ?? 0)).map(k => `Just now they wait for ${k}: you have ${stockOf(game, k)} of ${FLOWS.server.takes[k]}. Collectors bring it.`)[0] ?? ''
             const mine = serversOf(game), other = known()[1] as Game | undefined, theirs = other ? serversOf(other) : 0, makes = team(game).filter(u => u.role === 'builder' && u.first === at).length, {takes} = FLOWS.server
-            return `Your search machine. ${!mine ? `It needs servers: ${makes ? 'they are on the way.' : 'select a builder, then tap this hall.'} Each takes ${takes.chips} chips, ${takes.metal} metal and ${DATA.server} data.` : `${usersOf(game) ? `${usersOf(game)} desktops search with you, and each brings ${DATA.ads} cash every morning.` : 'Nobody searches with you yet. Everybody who is online looks at it once a day.'}${theirs ? ` ${names(1)} has ${theirs} servers and ${usersOf(other!)} desktops.` : ''} ${makes ? '' : 'Nobody makes servers now, and old ones break. Select a builder, then tap this hall.'}`}`
+            return `Your search machine. ${!mine ? `It needs servers: ${makes ? short || 'the first one is on the way.' : 'press Send a builder.'} Each takes ${takes.chips} chips, ${takes.metal} metal and ${DATA.server} data.` : `${usersOf(game) ? `${usersOf(game)} desktops search with you, and each brings ${DATA.ads} cash every morning.` : 'Nobody searches with you yet. Everybody who is online looks at it once a day.'}${theirs ? ` ${names(1)} has ${theirs} servers and ${usersOf(other!)} desktops.` : ''} ${!game.halls[at].racks.includes(undefined) ? 'The hall is full. When one breaks there is room again.' : makes ? short : 'Nobody makes servers now, and old ones break. Press Send a builder.'}`}`
         }
         if (what === 'stand') return (!team(game).some(u => u.at === at) ? 'Nobody sells here. Select somebody, and tap Seller. ' : '') + (next ? `Made bigger it has room for ${(next as typeof SIZES.stand[number]).shelves} computers, and people see its sign from further away.` : 'It does not get any bigger.')
         if (!next) return 'It does not get any bigger. For more people buy another office.'
@@ -764,6 +798,7 @@ async function init() {
             if (el.hidden || !u) return
             write(el, `<span>${nameOf(k)}</span>` + (u.role ? icon(u.role) : k === 'you' ? '' : ' ?'))
             el.className = `tag crew${view.selected.has(k) ? ' chosen' : ''}`
+            labels.set(el, () => view.over(k === 'you' ? k : u as Worker, 1.1))
             const p = view.over(k === 'you' ? k : u as Worker, 2.7)
             el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`
         })
@@ -773,30 +808,33 @@ async function init() {
             return [
                 ...c.offices.map((_, k) => {
                     const {office} = officesOf(c)[k], n = (place_: InOffice) => placesOf(c, place_, k).filter(p => c.places[place_][p]).length
-                    return {side: c.side, on: isSame(looks, {what: 'office', at: k, side: c.side}), x: office.x + office.w / 2, y: office.y, high: 3.6, seen: mine || isFound(game, office), html: far ? icon('office') : mine ? `${STUFF.map(what => icon(what) + n(what)).join('')}${thing}${n('done')}` : icon('office') + name}
+                    return {side: c.side, on: isSame(looks, {what: 'office', at: k, side: c.side}), x: office.x + office.w / 2, y: office.y, mid: office.y + office.h / 2, high: 3.6, seen: mine || isFound(game, office), html: far ? icon('office') : mine ? `${STUFF.map(what => icon(what) + n(what)).join('')}${thing}${n('done')}` : icon('office') + name}
                 }),
-                ...c.halls.map((h, k) => ({side: c.side, on: isSame(looks, {what: 'hall', at: k, side: c.side}), x: h.x, y: h.y - HALL.h / 2, high: 4, seen: mine || isFound(game, hallRect(h)), html: far ? icon('hall') : mine ? `${icon('server')}${count(h.racks)} of ${h.racks.length}` : icon('hall') + name})),
+                ...c.halls.map((h, k) => ({side: c.side, on: isSame(looks, {what: 'hall', at: k, side: c.side}), x: h.x, y: h.y - HALL.h / 2, mid: h.y, high: 4, seen: mine || isFound(game, hallRect(h)), html: far ? icon('hall') : mine ? `${icon('server')}${count(h.racks)} of ${h.racks.length}` : icon('hall') + name})),
                 ...c.stands.map((o, k) => {
                     const alone = mine && !team(game).some(u => u.at === k)
-                    return {side: c.side, on: isSame(looks, {what: 'stand', at: k, side: c.side}), x: o.x, y: o.y, high: 3.8 + o.level * 0.8, seen: mine || isSeen(game, o), html: alone ? `${icon('stand')}${far ? '!' : 'Needs a seller'}` : far ? icon('stand') : mine ? `${thing}${count(o.shelf)} of ${o.shelf.length}` : icon('stand') + name}
+                    return {side: c.side, on: isSame(looks, {what: 'stand', at: k, side: c.side}), x: o.x, y: o.y, mid: o.y, high: 3.8 + o.level * 0.8, seen: mine || isSeen(game, o), html: alone ? `${icon('stand')}${far ? '!' : 'Needs a seller'}` : far ? icon('stand') : mine ? `${thing}${count(o.shelf)} of ${o.shelf.length}` : icon('stand') + name}
                 }),
             ].filter(o => o.seen)
         })
         // what will stand there as soon as all of it is there
         const wants = game.saving, takes = wants && Object.entries(takesOf(game, wants.what as Good, wants.at))[0] as [StuffId, number] | undefined
-        if (takes && wants?.x !== undefined && wants.at === undefined && isPlaced(wants.what as Good)) pins.push({side: 0, on: false, x: wants.x, y: wants.y!, high: 0.6, seen: true, html: `${icon(wants.what as Placed)}${icon(takes[0])}${Math.min(takes[1], stockOf(game, takes[0]))} of ${takes[1]}`})
+        if (takes && wants?.x !== undefined && wants.at === undefined && isPlaced(wants.what as Good)) pins.push({side: 0, on: false, x: wants.x, y: wants.y!, mid: wants.y!, high: 0.6, seen: true, html: `${icon(wants.what as Placed)}${icon(takes[0])}${Math.min(takes[1], stockOf(game, takes[0]))} of ${takes[1]}`})
         while (pinTags.length < pins.length) pinTags.push(newTag())
         pinTags.forEach((el, k) => {
             const o = pins[k]
             el.hidden = !o
             if (!o) return
             write(el, o.html)
+            labels.set(el, () => view.page(o.x, o.mid, 0.1))
             el.className = `tag pin ${far ? 'far' : ''} ${o.side ? 'theirs' : ''} ${o.on ? 'chosen' : ''}`
             const p = view.page(o.x, o.y, o.high)
             el.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -100%)`
         })
         heapTags.forEach((el, k) => {
-            const o = HEAPS[k], h = view.page(o.x + o.w / 2, o.y + o.h / 2, 2.6), has = (what: StuffId) => count(game.places.heap.slice(k * EACH, (k + 1) * EACH), what)
+            const o = HEAPS[k]
+            labels.set(el, () => view.page(o.x + o.w / 2, o.y + o.h / 2, 0.3))
+            const h = view.page(o.x + o.w / 2, o.y + o.h / 2, 2.6), has = (what: StuffId) => count(game.places.heap.slice(k * EACH, (k + 1) * EACH), what)
             write(el, STUFF.filter(what => has(what)).map(what => icon(what) + has(what)).join('') || 'Nothing left')
             el.style.transform = `translate(${h.x}px, ${h.y}px) translate(-50%, -100%)`
             el.hidden = view.zoom > NEAR || !isFound(game, o)
@@ -965,7 +1003,7 @@ async function init() {
         [() => 'See who is online with you: tap the three colours on the right', () => coloured || online(game) > 20],
         [() => `Get to the ${AGES[3]?.name}: ${saves()}`, () => game.age > 2 || !!game.won],
         [() => `Build a server hall: ${inHQ('Server hall')}`, () => game.halls.length > 0 || !!game.won],
-        [() => 'Make servers for your search machine: tap a builder, then the server hall', () => serversOf(game) > 0 || !!game.won],
+        [() => 'Make servers for your search machine: tap the server hall, then Send a builder', () => serversOf(game) > 0 || !!game.won],
         [() => `Get more users than ${known()[1] ? names(1) : 'the other company'}, and at least 30: make more servers. You have ${usersOf(game)}`, () => usersOf(game) >= 30 && sides(game).every(c => !c.side || usersOf(c) < usersOf(game)) || !!game.won],
         [() => `Get to No. ${LIST.top} of the biggest companies${rankOf(sizeOf(game)) ? `. You are No. ${rankOf(sizeOf(game))}` : ''}: connect more homes, make more servers, and sell more desktops`, () => !!game.won],
     ]

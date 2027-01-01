@@ -4,7 +4,7 @@
  */
 import {DOING, stateOf} from './report.js'
 import {
-    AGES, amount, BASES, BuildingId, BUILDINGS, count, Doer, EACH, FIRMS, Game, GARDENS, HEAPS, HOMES, Hall, hallRect, isFound, isSeen, serversOf, usersOf, NPCS, officesOf, placesOf, rankOf, Rect, ResourceId, ROLES, RoleId, SIGHTS, SIGHTS_THERE, SIZES, sides, sizeOfFirm, STAND, STUFF, StuffId, team, Worker,
+    AGES, amount, BASES, BuildingId, BUILDINGS, count, Doer, EACH, FIRMS, Game, GARDENS, HEAPS, HOMES, Hall, hallRect, isFound, isSeen, signRect, serversOf, usersOf, NPCS, officesOf, placesOf, rankOf, Rect, ResourceId, ROLES, RoleId, SIGHTS, SIGHTS_THERE, SIZES, sides, sizeOfFirm, STAND, STUFF, StuffId, team, Worker,
 } from './sim.js'
 
 /** What is selected, when it is nobody of yours. `side`: whose it is, and 0 is you. `at`: its place among those of its kind, and of somebody in the other company the id */
@@ -21,12 +21,12 @@ const highOf = (i: number): number => ({block: 11, tower: 17, firm: 0.8 + 2.9 * 
 
 /** All that stands somewhere and that you know of. People are found by where one sees them */
 export function seenOf(g: Game): Seen[] {
-    const there = (rect: Rect) => isFound(g, rect)
+    const there = (rect: Rect) => isFound(g, rect), signed = (o: Seen, high: number): Seen[] => [o, {...o, high, rect: signRect(o.rect)}]
     return [
         ...sides(g).flatMap(c => [
             ...c.stands.map((s, at): Seen => ({what: 'stand', at, side: c.side, high: 3.5, rect: {x: s.x - STAND.w / 2, y: s.y - STAND.h / 2, w: STAND.w, h: STAND.h}})).filter((_, k) => !c.side || isSeen(g, c.stands[k])),
-            ...officesOf(c).map(({office}, at): Seen => ({what: 'office', at, side: c.side, high: 1.2, rect: office})).filter(o => !c.side || there(o.rect)),
-            ...c.halls.map((h, at): Seen => ({what: 'hall', at, side: c.side, high: 1.8, rect: hallRect(h)})).filter(o => !c.side || there(o.rect)),
+            ...officesOf(c).map(({office}, at): Seen => ({what: 'office', at, side: c.side, high: 1.2, rect: office})).filter(o => !c.side || there(o.rect)).flatMap(o => signed(o, 3.2)),
+            ...c.halls.map((h, at): Seen => ({what: 'hall', at, side: c.side, high: 1.8, rect: hallRect(h)})).filter(o => !c.side || there(o.rect)).flatMap(o => signed(o, 3.4)),
             ...!c.side || there(BASES[c.side].garage) ? [{what: 'garage' as const, at: 0, side: c.side, high: 4.5, rect: BASES[c.side].garage}] : [],
         ]),
         ...HEAPS.map((rect, at): Seen => ({what: 'heap', at, side: 0, high: 1.8, rect})).filter(o => there(o.rect)),

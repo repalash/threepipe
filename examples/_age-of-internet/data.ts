@@ -461,7 +461,7 @@ export const AGES: Age[] = [
     {name: 'Garage Age', costs: {}, news: ''},
     {name: 'Desktop Age', costs: {cash: 500, chips: 6}, news: 'Your builders make desktops now, each with two chips. Everybody will want one, also those who have an old computer. And all work in your office goes twice as fast.', speeds: 2},
     {name: 'Network Age', costs: {cash: 1400, chips: 12}, news: 'Now you can have cable layers, who connect homes. Select one and tap a home, and they go there first. Who has a desktop there is online, and pays you every morning. And work goes faster again.', speeds: 3},
-    {name: 'Search Age', costs: {cash: 2200, chips: 18}, news: 'So many people are online that nobody finds anything any more. Whoever is online with you leaves data. Buy a server hall, and let a builder make servers for it: then people search with you, also those of the other company, and everybody who wants to be found pays you.', speeds: 4},
+    {name: 'Search Age', costs: {cash: 2200, chips: 18}, news: 'So many people are online that nobody finds anything any more. Whoever is online with you leaves data. Buy a server hall in the headquarters. Then tap it, and send a builder there who makes servers: then people search with you, also those of the other company, and everybody who wants to be found pays you.', speeds: 4},
 ]
 /** The first day is in this year, and each one after it so many years later: that way the ages come about when they really were */
 export const YEARS = {first: 1975, each: 4}

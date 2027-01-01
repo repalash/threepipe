@@ -8,7 +8,7 @@ import {
     ARM, birdGeometry, bridgeGeometry, firmGeometry, HIP, sightGeometry, personParts, pieceGeometry, planksGeometry, Pose, puffGeometry, riverGeometry, SHOULDER, STAND_TOP, BOARD, wingGeometry, standGeometries, tableGeometry, thingGeometry, treeGeometry, tuftGeometry, COLORS, JUNK, windowsGeometry, wireGeometry, workGeometry, YOU,
 } from './models.js'
 import {
-    AGES, BASES, BRIDGES, CITY, craftOf, Desk, EACH, eyes, FIELD, FIRMS, FLOORED, FlowId, FLOWS, Game, GARDENS, hallRect, HAS_TABLE, Placed, HEAPS, HOMES, hourOf, isConnected, isFound, isOpen, isResting, isSeen, lifeOf, lineOf, NETS, NPCS, officeAt, onPath, owns, packs, PATHS, Person, PIECES, MOST, officeOf, SIZES, Point, Rect, ResourceId, RIVERS,
+    AGES, BASES, BRIDGES, CITY, craftOf, Desk, EACH, eyes, FIELD, FIRMS, FLOORED, FlowId, FLOWS, Game, GARDENS, hallRect, signRect, HAS_TABLE, Placed, HEAPS, HOMES, hourOf, isConnected, isFound, isOpen, isResting, isSeen, lifeOf, lineOf, NETS, NPCS, officeAt, onPath, owns, packs, PATHS, Person, PIECES, MOST, officeOf, SIZES, Point, Rect, ResourceId, RIVERS,
     ROW, SEEN, sees, SHELF, sides, SIGHTS, SQUARE, Stand, STAND, team, things, TradeId, trait, TREES, VIEW, waresOf, within, STUFF, StuffId, LOAD, kindAt, InOffice,
 } from './sim.js'
 
@@ -117,6 +117,8 @@ export class GameView {
     /** All that you have seen (m): the picture stays there, so that nobody gets lost on blank paper */
     private _box = {left: FIELD.x * mm, right: (FIELD.x + FIELD.w) * mm, top: FIELD.y * mm, bottom: (FIELD.y + FIELD.h) * mm}
     private _drawn = -9
+    /** Where something was built, so that the grass is taken away there */
+    private _floors = ''
     private _lit = new Uint8Array(SEEN.cols * SEEN.rows)
     /** Who you give orders to: a ring lies under each */
     selected = new Set<Mine>()
@@ -371,10 +373,16 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
         this._box = box
         pen.putImageData(image, 0, 0)
         this._paperTexture.needsUpdate = true
+        // no grass grows through the floor of what was built since
+        const floors = sides(g).flatMap(c => [...c.offices.slice(1).map(p => officeAt(p).office), ...c.halls.map(hallRect)]), plan = floors.map(r => r.x + ' ' + r.y).join(), isNew = plan !== this._floors
+        this._floors = plan
         for (const {o, all} of this._tiles) {
-            const there = all.filter(m => isSeen(g, {x: m.elements[12] / mm, y: m.elements[14] / mm}))
+            const there = all.filter(m => {
+                const p = {x: m.elements[12] / mm, y: m.elements[14] / mm}
+                return isSeen(g, p) && !(o.parent === this._grass && floors.some(r => within(p, r, 300)))
+            })
             o.visible = there.length > 0
-            if (o.count === there.length) continue
+            if (o.count === there.length && !isNew) continue
             there.forEach((m, i) => o.setMatrixAt(i, m))
             o.count = there.length
             o.instanceMatrix.needsUpdate = true
@@ -703,7 +711,7 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
 
     /** Which office of yours is under a point of the page, or -1 */
     onOffice(clientX: number, clientY: number): number {
-        return this._sides[0].offices.findIndex(o => this._on(o.rect, 1.2, clientX, clientY))
+        return this._sides[0].offices.findIndex(o => this._on(o.rect, 1.2, clientX, clientY) || this._on(signRect(o.rect), 3.2, clientX, clientY))
     }
 
     /** Somebody who is not yours, under a point of the page: a place in `npcs`, or a worker of the other company (-1 is their boss) */
@@ -759,7 +767,7 @@ outgoingLight *= 1. - skyClouds * smoothstep(.5, .68, c); }
 
     /** The server hall under a point of the page, or -1 */
     onHall(clientX: number, clientY: number): number {
-        return this._sides[0].halls.findIndex(o => o.root.visible && this._on(o.rect, 1.8, clientX, clientY))
+        return this._sides[0].halls.findIndex(o => o.root.visible && (this._on(o.rect, 1.8, clientX, clientY) || this._on(signRect(o.rect), 3.4, clientX, clientY)))
     }
 
     /** Which of these stands is under a point of the page, or -1 */

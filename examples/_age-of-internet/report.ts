@@ -134,6 +134,8 @@ export function aboutButton(g: Game, {id = '', do: does = ''}: {id?: string, do?
     }
     if (id === 'walk') return WALK
     if (id === 'hq') return {kind: 'hq', title: 'Your headquarters', text: 'Your first office. Here you buy everything: people, stands and offices, what helps everybody, and the next age.'}
+    if (id === 'send') return {kind: 'send', title: 'Send a builder', text: 'One of your builders makes servers for this hall from now on, and no more desktops.'}
+    if (id === 'back') return {kind: 'back', title: 'Send one back', text: 'One of them makes desktops again.'}
     if (id === 'bigger') return {kind: 'bigger', title: 'Make it bigger', text: 'A bigger office has more tables and more room. A bigger stand has room for more computers, and one sees it from further away.'}
     const what = id as Good
     if (what !== 'worker' && !goodsOf(g).includes(what)) return undefined
