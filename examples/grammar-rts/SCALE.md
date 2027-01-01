@@ -72,8 +72,29 @@ stands 4. Shadows 1. So the next step for the frame rate is the grass and the gr
 would show: a fifth, simpler tree from 720 m on saved 0.7 million and one saw it in the crowns. Half way out it is the crowns of garden trees and bushes (1.2 of 2.6
 million a pass with 90 homes); thinner flower beds there lost a cloth from the line and the sunflowers, for 5 %. Impostors (#463, open, it stands on #462) could do it.
 
+## On a phone
+An iPhone ended the page when one zoomed in far (0.3.75 was not tried there). Measured on an emulated phone, 393 × 760 at 3 dots, Islands, in Chrome on the Mac,
+in megabytes; *page* is what the script keeps.
+
+| | 0.3.75: card | page | now: card | page |
+|---|---|---|---|---|
+| opened | 592 | 908 | 426 | 665 |
+| zoomed in | 630 | 911 | 382 | 664 |
+| moved about, near | 640 | 781 | 403 | 666 |
+
+(Not in it: the piles of `looklab/stuff.ts`, some 36 MB of layers that came with the store, and the pictures as the browser has unpacked them.)
+
+- **The eye** stays 5 m off, and out of houses and crowns (`board/clear.ts`): it backs out, or stays under a tree if there is room. It used to go to 1.4 m, into beams.
+- **Less sharp when near** on touch (1.44 in place of 2, under 20 m), two samples for the edges in place of four, a shadow map of 1536.
+- **Nothing twice:** the store's pages and the ground's heights are on the card alone. If the card loses all (a phone that was put away), they are laid again.
+- **Nothing before it is needed:** a tree's finer shapes, the map of the fields, what was dug. Shaders are made ahead with one triangle of a shape, not all of it.
+- A footprint sends its own patch of the ground. It was given the whole array with a place to start at, and Safari takes over all that lies before that: up to 23 MB.
+- Undo remembers 24 MB of strokes on a phone; older ones make the land anew, as before.
+
+What is left is mostly the land: four samples a metre, in some ten arrays and four pictures. Coarser would break kept games (sculpted hills and trodden paths lie on that grid).
+
 ## To know when working on it
 - A new material joins by itself if it is dressed (`dressMaterial`), lets no light through and has no shader of its own. What cannot is drawn by itself as before.
 - A shape that stands in many places: `geometry.userData.many = true`. Leaves: `userData.leaf` (`looklab/plants.ts`).
-- Room: 12.5 million corners (200 MB), half on a phone. When it is full, what is not in the picture goes first.
+- Room: 12.5 million corners (200 MB), a quarter on a phone, in pages that are made when they are needed. When it is full, what is not in the picture goes first.
 - `node tools/scale.mjs table | times | shots | edits`; `--at 0.3.71,<address>` compares, `--homes 90` builds a town, `--why 30` says what held a frame up.

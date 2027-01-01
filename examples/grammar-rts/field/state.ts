@@ -77,8 +77,8 @@ export class GroundState {
         this.feet = new Uint8Array(n * n)
         this._brushed = new Uint8Array(n * n)
         this.sown = new Uint8Array(4)
-        const made = (d: Uint8Array<ArrayBuffer>, n: number) => {
-            const t = new DataTexture(d, n, n, RGBAFormat, UnsignedByteType)
+        const made = (d: Uint8Array<ArrayBuffer>, side: number) => {
+            const t = new DataTexture(d, side, side, RGBAFormat, UnsignedByteType)
             t.minFilter = t.magFilter = LinearFilter
             t.wrapS = t.wrapT = land.open ? MirroredRepeatWrapping : ClampToEdgeWrapping
             t.generateMipmaps = false
