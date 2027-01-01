@@ -1,4 +1,4 @@
-import {_testFinish, _testStart, IObject3D, PhysicalMaterial, ThreeViewer} from 'threepipe'
+import {_testFinish, _testStart, IObject3D, PhysicalMaterial, ThreeViewer, LoadingScreenPlugin} from 'threepipe'
 import {BloomPlugin} from '@threepipe/webgi-plugins'
 
 async function init() {
@@ -7,7 +7,7 @@ async function init() {
         renderScale: 'auto',
         maxRenderScale: 1.5,
         rgbm: false,
-        plugins: [BloomPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Gold', colors: ['#d8281e', '#f2b04a', '#7a130d']}), BloomPlugin],
     })
     viewer.scene.backgroundColor = null
     // The homepage's studio light and lamp (website/.vitepress/theme/home/assets.js)

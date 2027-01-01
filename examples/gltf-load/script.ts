@@ -26,7 +26,7 @@ async function init() {
         },
         // the plugins for the glTF extensions this file uses: material variants, and its animation.
         // Add others for other extensions, like GLTFMeshOptDecodePlugin or KTX2LoadPlugin
-        plugins: [new LoadingScreenPlugin({preset: 'Car paint', colors: ['#d81e2c', '#8f949c', '#2a2a2d']}), GLTFKHRMaterialVariantsPlugin, GLTFAnimationPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Chrome', colors: ['#d81e2c', '#8f949c', '#2a2a2d']}), GLTFKHRMaterialVariantsPlugin, GLTFAnimationPlugin],
     })
     setupStage(viewer, {background: '#e6e2db'})
 
