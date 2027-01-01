@@ -105,9 +105,9 @@ def ground():
     patch = m.step(.42,.6,m.noise(.22,5)); litter = m.mix(patch, m.tint(m.tex('forest_leaves_04','diff',7),(.62,.52,.42)), m.tint(m.tex('brown_mud_leaves_01','diff',7),(.75,.62,.5)))
     mud = m.tint(m.tex('mud_forest','diff',6),(.5,.38,.25)); steep = m.math('SUBTRACT',1,m.step(.62,.86,up))
     c = m.mix(steep, litter, mud); mossw = m.math('MULTIPLY', m.step(.44,.56,m.math('ADD',m.noise(.35,5),m.math('MULTIPLY',up,.12))), m.step(.25,.6,up))
-    mossw = m.math('MULTIPLY', mossw, m.math('SUBTRACT',1,wet)); c = m.mix(mossw, c, moss_col(m)); c = m.mix(m.math('MULTIPLY',wet,.9), c, m.tint(m.tex('river_small_rocks','diff',5),(.22,.19,.11)))
-    h = m.mix(steep, m.tex('forest_leaves_04','disp',7), m.tex('mud_forest','disp',6)); m.bump(m.val(h),.22,.9)
-    return m.set(c, m.mixf(wet, m.mixf(mossw,.62,.95), .16))
+    mossw = m.math('MULTIPLY', m.math('MULTIPLY', mossw, .6), m.math('SUBTRACT',1,wet)); c = m.mix(mossw, c, moss_col(m)); c = m.mix(m.math('MULTIPLY',wet,.9), c, m.tint(m.tex('river_small_rocks','diff',5),(.22,.19,.11)))
+    h = m.mix(steep, m.tex('forest_leaves_04','disp',7), m.tex('mud_forest','disp',6)); m.bump(m.val(h),.38,1.)
+    return m.set(c, m.mixf(wet, m.mixf(mossw,m.mixf(m.noise(3,5),.2,.6),.9), .12))
 def bark(name, id, size, k, tint, moss, uv=True, wet=.55):
     m = M(name); c = m.tint(m.tex(id,'diff',size,uv),tint); up = m.up(); n1 = m.noise(.55,5)
     w = m.step(.5,.62,m.math('ADD',m.math('MULTIPLY',n1,.8),m.math('ADD',m.math('MULTIPLY',up,.2),moss-.35)))
@@ -193,7 +193,7 @@ def leafy(objs, tint=(1,1,1), glow=.4, hue=.478, sat=.82, val=.95):
             if len(o.data.color_attributes):                  # a model with its colours in the vertices
                 vc = N('ShaderNodeVertexColor'); vc.layer_name = o.data.color_attributes[0].name; g3 = N('ShaderNodeVectorMath'); g3.operation='MULTIPLY'; L(g.outputs[0],g3.inputs[0]); L(vc.outputs[0],g3.inputs[1]); g = g3
             L(g.outputs[0],g2.inputs[0]); L(mr.outputs[0],g2.inputs[3]); col = g2.outputs[0]
-            th = N('ShaderNodeVectorMath'); th.operation='MULTIPLY'; L(col,th.inputs[0]); th.inputs[1].default_value = (1.9,1.75,.5); L(col,pr.inputs['Base Color']); L(th.outputs[0],tr.inputs[0]); pr.inputs['Roughness'].default_value = .55; pr.inputs['Specular IOR Level'].default_value = .22
+            th = N('ShaderNodeVectorMath'); th.operation='MULTIPLY'; L(col,th.inputs[0]); th.inputs[1].default_value = (1.9,1.75,.5); L(col,pr.inputs['Base Color']); L(th.outputs[0],tr.inputs[0]); pr.inputs['Roughness'].default_value = .34; pr.inputs['Specular IOR Level'].default_value = .4
             if 'n' in im:
                 q = N('ShaderNodeTexImage'); q.image = im['n']; q.image.colorspace_settings.name='Non-Color'; nm = N('ShaderNodeNormalMap'); L(q.outputs[0],nm.inputs[1]); L(nm.outputs[0],pr.inputs['Normal'])
             mx.inputs[0].default_value = glow; L(pr.outputs[0],mx.inputs[1]); L(tr.outputs[0],mx.inputs[2]); last = mx.outputs[0]
@@ -219,12 +219,31 @@ barkOld = bark('bark old','bark_willow',2.6,.34,(.8,.66,.52),.36,wet=.6); barkRo
 log, LC = tube('log', LOG, lambda t: .98-.1*t, barkLog, step=.026, lump=.1, tile=2.1)
 for i, (t, a, l) in enumerate(((.33,2.4,.7),(.47,-.6,.45),(.62,2.0,.9),(.55,3.4,.4))):   # stubs of branches
     c = LC[int(t*len(LC))]; d = np.array([.25,math.sin(a),math.cos(a)]); tube(f'stub{i}', [c+d*.7,c+d*(1+l*.5),c+d*(1+l)+[.12,0,0]], lambda u: .2*(1-.45*u), barkLog, step=.03, lump=.2, seed=i)
+flakes = append('bark_debris_01', lambda n: n.endswith('LOD3'))
+for o in flakes:
+    for m_ in o.data.materials:
+        if m_.get('wetbark'): continue
+        m_['wetbark'] = 1
+        b = next(n for n in m_.node_tree.nodes if n.type=='BSDF_PRINCIPLED'); cc = b.inputs['Base Color'].links[0].from_socket; h = M.__new__(M); h.m,h.t,h.n,h.b = m_,m_.node_tree,m_.node_tree.nodes,b
+        oi = h.n.new('ShaderNodeObjectInfo').outputs['Random']; c1 = h.mix(oi, h.tint(cc,(.42,.36,.28)), h.tint(cc,(.95,.76,.54))); w_ = h.step(.56,.66,h.math('ADD',h.math('MULTIPLY',h.up(),.25),h.math('MULTIPLY',h.noise(.9,5),.7)))
+        m_.node_tree.links.new(h.mix(w_,c1,h.tint(c1,(.45,.55,.2))),b.inputs['Base Color'])
+        for l in list(b.inputs['Roughness'].links): m_.node_tree.links.remove(l)
+        m_.node_tree.links.new(h.mixf(h.noise(5,4),.22,.62),b.inputs['Roughness'])
+def skin(o, n, s0, s1, keep=lambda p, n: np.ones(len(p),bool), lift=.16):
+    me = o.data; N_ = len(me.vertices); v = np.empty(N_*3,np.float32); me.vertices.foreach_get('co',v); v = v.reshape(-1,3); nr = np.empty(N_*3,np.float32); me.vertex_normals.foreach_get('vector',nr); nr = nr.reshape(-1,3); k_ = len(me.polygons)
+    f = np.empty(4,np.int32); me.polygons[0].vertices; sides = me.polygons[0].vertices[1]-me.polygons[0].vertices[0]; sides = abs(sides) if abs(sides)>1 else abs(me.polygons[0].vertices[2]-me.polygons[0].vertices[1])
+    i = rs.randint(sides,N_-sides,n); i = i[keep(v[i],nr[i])]; T_ = v[i+sides]-v[i-sides]; T_ /= np.linalg.norm(T_,axis=1)[:,None]+1e-9
+    for j, t in zip(i,T_):
+        z = nr[j]+rs.normal(size=3)*lift*.5; y = t*rs.choice([-1,1])+rs.normal(size=3)*lift; y -= z*(y@z)/(z@z); y /= np.linalg.norm(y); z = z/np.linalg.norm(z); z -= y*(y@z); z /= np.linalg.norm(z); x = np.cross(y,z); sc_ = rs.uniform(s0,s1)
+        q = bpy.data.objects.new('flake',flakes[rs.randint(len(flakes))].data); R_ = np.eye(4); R_[:3,0] = x*sc_*rs.uniform(.9,1.5); R_[:3,1] = y*sc_; R_[:3,2] = z*sc_*.8; R_[:3,3] = v[j]+nr[j]*rs.uniform(-.03,.05); q.matrix_world = Matrix(R_.tolist()); sc.collection.objects.link(q)
+skin(log, 5200, .55, 1.35, lambda p, n: p[:,0]>-15)
 TB = np.array([15.4,5.2,0.]); TB[2] = land(TB[0],TB[1])-.5
 def flare(t, th, L):
     h = t*L; f = np.exp(-h/1.7); lob = sum(np.exp(-((np.angle(np.exp(1j*(th-a))))/w)**2)*k for a,w,k in ((.3,.3,1.1),(1.5,.28,.7),(2.5,.33,1.2),(3.5,.25,.8),(4.5,.34,1.3),(5.5,.27,.9)))
     return 1+f*(.2+1.25*lob)
-tube('old tree', [TB,TB+[.25,0,3],TB+[.75,.1,8],TB+[1.1,.3,16],TB+[1.6,.2,34]], lambda t: 1.35*(1-.45*t), barkOld, step=.075, lobes=flare, lump=.07, sides=230, tile=3.4)
+oldt, _ = tube('old tree', [TB,TB+[.25,0,3],TB+[.75,.1,8],TB+[1.1,.3,16],TB+[1.6,.2,34]], lambda t: 1.35*(1-.45*t), barkOld, step=.075, lobes=flare, lump=.07, sides=230, tile=3.4)
 rootpts = []
+skin(oldt, 3200, .8, 1.7, lambda p, n: (p[:,2]<24)&(n[:,1]<.5))
 def root(x, y, a, L, r0, depth, seed, lift=1.0):
     """A root that finds its way down the bank, half sunk, and forks."""
     q = np.array([x,y],float); P = []; n_ = max(7,int(L/.55)); w = seed*1.7; forks = sorted(rs.uniform(.15,.75,rs.randint(1,4)+(depth==0))) if depth<2 else []; f = 0
@@ -272,25 +291,34 @@ for o in rocks+boulder:
         for l in list(b.inputs['Roughness'].links): t.links.remove(l)
         t.links.new(h.mixf(w,.28,.95),b.inputs['Roughness'])
 dim = lambda o: max(o.dimensions.x,o.dimensions.y)
-R = [(-8.4,-1.6,3.9,0),(-3.6,-1.3,2.5,2),(1.7,-3.2,4.8,1),(8.3,-1.1,2.6,3),(-1.7,-7.2,6.2,5),(5.6,-9.2,4.6,0),(-4.4,-5,1.7,8),(11.6,-3.6,2.7,9),(4.6,.9,1.6,10),(-6,2.2,1.9,7),
+R = [(-8.4,-1.6,3.9,0),(-4.6,-3.4,2.2,-1),(-2.2,-4.6,1.6,-1),(1.6,-6.2,3.3,-1),(8.3,-1.1,2.0,3),(-2.6,-9.5,2.6,-1),(6.4,-10.2,2.4,-1),(-4.4,-5,1.7,8),(11.6,-3.6,2.7,9),(4.6,.9,1.6,10),(-6,2.2,1.9,7),
      (-.6,9.6,3.0,1),(6.2,10.2,3.6,4),(1.0,11.8,2.2,2),(5.6,13,2.6,0),(.9,13.6,2.6,5),(-2.6,8.2,2.4,3),(7.9,8.2,2.8,6),(3.1,11.6,1.1,9),(-9.8,-4.6,3.1,11),(12.9,-6.6,3.0,12),(4.4,-15,3.2,7),(-12,-9,3.6,2),(9.5,15,2.2,1),(-3.4,13.6,2.6,4)]
 rp = []; rockobjs = []
 for x,y,s,i in R:
-    o = rocks[i%len(rocks)]; z = float(land(x,y)); q = bpy.data.objects.new('rock',o.data); sc.collection.objects.link(q); k = s/dim(o); q.scale = (k,k,k*(.8+.3*rs.rand())); q.rotation_euler = (rs.normal()*.12,rs.normal()*.12,rs.rand()*6.3); q.location = (x,y,max(z,float(level(y))-.45)+.1*s); rp.append((x,y,s)); rockobjs.append(q)
+    o = rocks[i%len(rocks)] if i>=0 else boulder[0]; z = float(land(x,y)); q = bpy.data.objects.new('rock',o.data); sc.collection.objects.link(q); k = s/dim(o); q.scale = (k,k,k*(.8+.3*rs.rand())); q.rotation_euler = (rs.normal()*.12,rs.normal()*.12,rs.rand()*6.3); q.location = (x,y,max(z,float(level(y))-.45)+(.1 if i>=0 else .02)*s); rp.append((x,y,s)); rockobjs.append(q)
+for k_ in range(7):
+    y = 9.6+3.7*k_/6; x = float(xc(y))+rs.uniform(-1,1)*float(hw(y))*.95; s = rs.uniform(.8,1.7); q = bpy.data.objects.new('fallrock',boulder[0].data if k_%2 else rocks[k_%len(rocks)].data); sc.collection.objects.link(q); k = s/dim(boulder[0] if k_%2 else rocks[k_%len(rocks)]); q.scale=(k,k,k*.8); q.rotation_euler=(0,0,rs.rand()*6); q.location=(x,y,float(level(y))+.02*s); rockobjs.append(q)
 n = 420; px, py = rs.uniform(-31,33,n), rs.uniform(-16,24,n); d = np.abs(px-xc(py))-hw(py); ok = (d>-2.4)&(d<1.1); s = rs.uniform(.25,1.1,n)**1.4
 scatter('stones', rocks, np.stack([px,py,np.maximum(land(px,py),level(py)-.5)-.08*s],1)[ok], nland(px,py)[ok], s[ok]/2.3)
 
 # ---------------------------------------------------------------- water
-wy = np.r_[np.arange(-31,9.5,.09), np.arange(9.5,13.6,.03), np.arange(13.6,42,.15)]; wx = np.arange(-40,44,.1); vx, vy = np.meshgrid(wx,wy,indexing='ij')
+wy = np.r_[np.arange(-31,-13,.16), np.arange(-13,4,.045), np.arange(4,9.3,.07), np.arange(9.3,13.7,.03), np.arange(13.7,42,.18)]; wx = np.r_[np.arange(-40,-15,.25), np.arange(-15,16,.045), np.arange(16,44,.25)]; vx, vy = np.meshgrid(wx,wy,indexing='ij')
 near = np.zeros_like(vx)
 for x,y,s in rp: near = np.maximum(near, np.exp(-(((vx-x)/(s*.62))**2+((vy-y+.15*s)/(s*.6))**2)**2*1.1))
 fall = ss(9.4,10.2,vy)*(1-ss(13,13.6,vy)); fine = fbm(vx*17,vy*1.3,5); steep = np.clip(np.gradient(level(wy),wy)/1.0,0,1)[None]
 fl = vy+1.1*fbm(vx*.35,vy*.35,3); rip = .075*fbm(vx*1.1+fl*.2,fl*1.9,4)+.05*fbm(vx*2.8,fl*4.4,3)*(1+2*near); streak = fbm(vx*3.4,vy*.55,4)
-vz = level(vy)+rip*(1-fall*.5)+.16*near*(.5+fbm(vx*2,vy*2,3))+fall*.3*streak
-foam = np.clip(fall*(.35+.65*ss(-.25,.45,fine+.1))*ss(-.5,.3,streak+.25)+np.clip(near-.15,0,1)*ss(.0,.5,fbm(vx*3.6,fl*4.2,4)+.12)*.75+ss(.3,.62,fbm(vx*.9+3,fl*3.1,5))*.4+.8*np.exp(-((vy-8.9)/.7)**2)*(np.abs(vx-xc(vy))<hw(vy)+1)*ss(-.2,.3,fbm(vx*2.4,vy*2.4,4)+.2),0,1)
-m = M('water'); fo = m.node('ShaderNodeAttribute',attribute_name='foam').outputs[2]; br = m.step(.38,1.15,m.math('ADD',m.math('MULTIPLY',fo,.8),m.math('MULTIPLY',m.noise(9,8,rough=.75),.5)))
-m.bump(m.math('ADD',m.noise(2.6,6),m.math('MULTIPLY',m.noise(11,4),.35)),.12,.8)
-mesh('water', np.stack([vx,vy,vz],-1).reshape(-1,3), grid(len(wx),len(wy)), m.set(m.mix(br,(.6,.54,.36),(.36,.37,.33)), m.mixf(br,.03,.3), Transmission_Weight=m.math('SUBTRACT',1,m.math('MULTIPLY',br,.72)), IOR=1.33, Specular_Tint=(1,.93,.74)), attrs={'foam':foam})
+ridge = lambda x, y, o: 1-np.abs(fbm(x,y,o))*2.2
+near2 = np.zeros_like(vx)                                      # the stream piles up before a stone and breaks behind it
+for x,y,s in rp: near2 = np.maximum(near2, np.exp(-(((vx-x)/(s*.9))**2+((vy-y+.9*s)/(s*1.5))**2)))
+tb = np.clip(.3+.7*ss(-.15,.35,fbm(vx*.3+7,vy*.22,3))+.8*near2,0,1.4); bx, by = vx+.5*fbm(vx*.5,vy*.5+5,3), fl+.6*fbm(vx*.7+9,vy*.6,3)
+w1, w2, w3 = ridge(bx*.55,by*1.1,3), ridge(bx*1.6+3,by*2.7,3), ridge(bx*4.3,by*6.1+2,3); wave = tb*(.24*w1+.15*w2+.07*w3)*(1-fall)
+vz = level(vy)+wave-.2+rip*(1-fall*.5)+.16*near*(.5+fbm(vx*2,vy*2,3))+fall*.3*streak
+w4 = ridge(bx*9.5+1,by*5.2,3); crest = ss(.62,.95,.3*w1+.3*w2+.4*w4)*ss(.5,1.1,tb)*ss(.0,.45,fbm(vx*13,fl*6.1,4)+.1)
+fall2 = fbm(vx*26,vy*2.1,4)
+foam = np.clip(crest*.62+fall*ss(-.45,.2,fine+.1)*ss(-.45,.15,fall2+.1)*ss(-.6,.1,streak+.2)*.8+np.clip(near-.15,0,1)*ss(.1,.6,fbm(vx*9.6,fl*7.2,4)+.12)*.5+ss(.3,.62,fbm(vx*.9+3,fl*3.1,5))*.4+.8*np.exp(-((vy-8.9)/.7)**2)*(np.abs(vx-xc(vy))<hw(vy)+1)*ss(-.2,.3,fbm(vx*2.4,vy*2.4,4)+.2),0,1)
+m = M('water'); fo = m.node('ShaderNodeAttribute',attribute_name='foam').outputs[2]; br = m.step(.3,1.25,m.math('ADD',m.math('MULTIPLY',fo,.8),m.math('MULTIPLY',m.noise(9,8,rough=.75),.5)))
+m.bump(m.math('ADD',m.noise(2.6,8,rough=.68),m.math('MULTIPLY',m.noise(9,6,rough=.7),.45)),.3,1.)
+mesh('water', np.stack([vx,vy,vz],-1).reshape(-1,3), grid(len(wx),len(wy)), m.set(m.mix(br,(.6,.54,.36),(.6,.63,.6)), m.mixf(br,.03,.3), Transmission_Weight=m.math('SUBTRACT',1,m.math('MULTIPLY',br,.72)), IOR=1.33, Specular_Tint=(1,.93,.74)), attrs={'foam':foam})
 
 # ---------------------------------------------------------------- plants
 def spots(n, x0, x1, y0, y1, f=None, steep=.45, wetgap=.25, road=1.15):
@@ -299,15 +327,15 @@ def spots(n, x0, x1, y0, y1, f=None, steep=.45, wetgap=.25, road=1.15):
     return np.stack([x,y,z],1)[ok], nn[ok]
 upish = lambda n, k: (lambda v: v/np.linalg.norm(v,axis=1,keepdims=True))(n*k+np.array([0,0,1.])*(1-k)+rs.normal(size=n.shape)*.1)
 moss = append('moss_01', lod(1)); tall = [o for o in moss if 'tall' in o.name] or moss
-mossf = lambda x,y: .42+.58*ss(-.12,.25,fbm(x*.35+2,y*.35,4))
+mossf = lambda x,y: .05+.95*ss(.02,.22,fbm(x*.55+2,y*.55,4))
 for (n,x0,x1,y0,y1) in ((300000,-31,-6,-13,5),(300000,6,32,-13,5),(110000,-34,36,4,14)):
     p, nn = spots(n,x0,x1,y0,y1,mossf,.3,.05,1.1); scatter('moss',moss,p-.02*nn,nn*.8+[0,0,.3]+rs.normal(size=nn.shape)*.25,rs.uniform(5,11,len(p)))
 for q in rockobjs:                                           # tufts on the tops of the stones
     me = q.data; n_ = len(me.vertices); v = np.empty(n_*3,np.float32); me.vertices.foreach_get('co',v); nr = np.empty(n_*3,np.float32); me.vertex_normals.foreach_get('vector',nr); MW = np.array(q.matrix_basis if q.matrix_basis else Matrix()); from mathutils import Euler
     MW = np.array(Matrix.LocRotScale(q.location,q.rotation_euler,q.scale)); v = v.reshape(-1,3)@MW[:3,:3].T+MW[:3,3]; nr = nr.reshape(-1,3)@MW[:3,:3].T; nr /= np.linalg.norm(nr,axis=1)[:,None]+1e-9
     ok = np.where((nr[:,2]>.45)&(v[:,2]>level(v[:,1])+.18)&(fbm(v[:,0]*.9+3,v[:,1]*.9,3)+.5*nr[:,2]>.22))[0]
-    if len(ok): c_ = int(min(5200,520*q.scale.x**2*3)); k_ = rs.choice(ok,c_); jit = rs.normal(size=(c_,3))*.07; scatter('rockmoss',moss,v[k_]+jit-nr[k_]*.03,nr[k_]+rs.normal(size=(c_,3))*.35,rs.uniform(4.5,9,c_))
-leafy(moss,(1.25,1.3,.75),.35,sat=.95)
+    if len(ok): c_ = int(min(5200,520*q.scale.x**2*3)); k_ = rs.choice(ok,c_); jit = rs.normal(size=(c_,3))*.07; scatter('rockmoss',moss,v[k_]+jit-nr[k_]*.03,nr[k_]+rs.normal(size=(c_,3))*.35,rs.uniform(3,6,c_))
+leafy(moss,(.72,.74,.42),.22,sat=.9)
 # moss on top of stones and along the log's flanks
 rng = np.linspace(0,len(LC)-1,len(LC)).astype(int); k = rs.choice(rng,26000); T = np.gradient(LC,axis=0); T /= np.linalg.norm(T,axis=1)[:,None]; side = np.cross(T,[0,0,1.]); side /= np.linalg.norm(side,axis=1)[:,None]; upv = np.cross(side,T)
 a = rs.choice([-1,1],26000)*rs.uniform(.25,1.5,26000); nn = np.cos(a)[:,None]*upv[k]+np.sin(a)[:,None]*side[k]; c = LC[k]; m_ = fbm(c[:,0]*.55+5,a*.9,4)+.9*ss(-6.5,-10.5,c[:,0])+.55*ss(10,13,c[:,0]); ok = m_>.3; scatter('logmoss',moss,(c+nn*.97)[ok],nn[ok]+rs.normal(size=nn[ok].shape)*.3,rs.uniform(4,9,ok.sum()))
@@ -328,7 +356,9 @@ H = np.array([(-14.8,2.6,6.6,.3),(-12.4,3.4,6.2,-.2),(-10.6,3.0,5.4,.5),(-16.8,1
 F = np.array([(-7.6,-21.5,4.6,.2),(-5.2,-23,4.0,1.1),(-9.2,-19.5,5.0,2.2),(-6.4,-18,4.2,3.3)]); bracken(np.stack([F[:,0],F[:,1],np.array([.6,.9,.8,.1])],1),np.tile([.25,-.1,1.],(4,1)),F[:,2],F[:,3])   # out of focus, close to the lens
 lv = glb(D+'oak-leaf-litter-lod1.glb'); lm = [o for o in lv if o.type=='MESH']
 for o in lm: o.data.transform(o.matrix_world); o.matrix_world = Matrix(); sc.collection.objects.unlink(o)
-lw = max(np.ptp([v.co.x for v in o.data.vertices]) for o in lm); p, nn = spots(150,-30,34,-8,22,None,.5); scatter('leaves',lm,p+nn*.04,nn,rs.uniform(1.5,2.4,len(p))/lw)
+lw = max(np.ptp([v.co.x for v in o.data.vertices]) for o in lm); p, nn = spots(2600,-31,34,-12,6,None,.25,.05,.9); scatter('litter',flakes,p+nn*.03,nn+rs.normal(size=nn.shape)*.35,rs.uniform(.35,1.,len(p)))
+twig = append('dry_branches_medium_01'); p, nn = spots(420,-31,34,-12,6,None,.25,.05,1.2); scatter('twigs',twig,p+nn*.03,nn+rs.normal(size=nn.shape)*.3,rs.uniform(.6,1.6,len(p)))
+p, nn = spots(620,-30,34,-11,4,lambda x,y: .25+.75*ss(-.1,.3,fbm(x*.3+9,y*.3,3)),.3,.05,1.1); scatter('leaves',lm,p+nn*.04,nn,rs.uniform(1.5,2.4,len(p))/lw)
 for o in lm:
     for m in o.data.materials:
         for b in [n for n in m.node_tree.nodes if n.type=='BSDF_PRINCIPLED']:
@@ -348,13 +378,14 @@ for x,y,h in ((-12.5,-.95,1.15),(-11.9,-1.15,.95),(-12.7,.5,.85)):
 
 # ---------------------------------------------------------------- light, lens, render
 w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; nt = w.node_tree; bg = next(n for n in nt.nodes if n.type=='BACKGROUND'); e = nt.nodes.new('ShaderNodeTexEnvironment'); e.image = bpy.data.images.load(D+'mossy_forest.hdr'); mp = nt.nodes.new('ShaderNodeMapping'); tc = nt.nodes.new('ShaderNodeTexCoord'); mp.inputs['Rotation'].default_value = (0,0,1.2)
-nt.links.new(tc.outputs['Generated'],mp.inputs[0]); nt.links.new(mp.outputs[0],e.inputs[0]); nt.links.new(e.outputs[0],bg.inputs[0]); bg.inputs[1].default_value = 3.2
+nt.links.new(tc.outputs['Generated'],mp.inputs[0]); nt.links.new(mp.outputs[0],e.inputs[0]); nt.links.new(e.outputs[0],bg.inputs[0]); bg.inputs[1].default_value = 1.7
 def area(name, loc, to, size, power, col):
     l = bpy.data.lights.new(name,'AREA'); l.size = size; l.energy = power; l.color = col; o = bpy.data.objects.new(name,l); sc.collection.objects.link(o); o.location = loc; o.rotation_euler = (Vector(to)-Vector(loc)).to_track_quat('-Z','Y').to_euler(); return o
-sun = bpy.data.lights.new('sun','SUN'); sun.energy = 13; sun.angle = .06; sun.color = (1,.86,.62); so = bpy.data.objects.new('sun',sun); sc.collection.objects.link(so); so.rotation_euler = (-Vector((.5,.62,.6))).to_track_quat('-Z','Y').to_euler()
+sun = bpy.data.lights.new('sun','SUN'); sun.energy = 42; sun.angle = .03; sun.color = (1,.92,.77); so = bpy.data.objects.new('sun',sun); sc.collection.objects.link(so); so.rotation_euler = (-Vector((.5,.62,.6))).to_track_quat('-Z','Y').to_euler()
 area('rim',(30,24,24),(1,1,3),7,80000,(1,.84,.52))
 area('glade',(26,58,30),(4,20,6),16,160000,(1,.88,.6))
-area('sky',(0,-6,34),(0,2,0),64,32000,(1,.98,.86))
+gl = area('gloss',(4,34,46),(0,-4,0),70,330000,(.96,1,.98)); gl.visible_diffuse = gl.visible_transmission = False   # the open sky, only as the wet things mirror it
+area('sky',(0,-6,34),(0,2,0),64,15000,(1,.97,.88))
 cam = bpy.data.cameras.new('cam'); co = bpy.data.objects.new('cam',cam); sc.collection.objects.link(co); sc.camera = co
 d = 37.2; co.location = (0,-d,3.75+d*math.tan(.1)); co.rotation_euler = (math.pi/2-.1,0,0); cam.sensor_fit = 'HORIZONTAL'; cam.angle = 2*math.atan(33/2/d); cam.clip_end = 400
 cam.dof.use_dof = True; cam.dof.focus_distance = d; cam.dof.aperture_fstop = .13
@@ -363,7 +394,10 @@ sc.view_layers[0].use_pass_z = True; sc.view_layers[0].use_pass_mist = True; w.m
 water = bpy.data.objects['water']; water.pass_index = 1; sc.view_layers[0].use_pass_object_index = True
 for o in bpy.data.objects:
     if o.name.startswith(('bracken','canopy','under','near')): o.pass_index = 2
+    if o.name.startswith('canopy') or (o.name.startswith(('tree','trunk','under')) and o.location.y>18): o.visible_shadow = False   # the sun comes through
 print('objects',len(bpy.data.objects),'meshes',sum(len(m.polygons) for m in bpy.data.meshes)//1000,'k faces',flush=True)
+if len(sys.argv)>4 and sys.argv[4]=='crop':
+    r.use_border = r.use_crop_to_border = True; r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = (float(q) for q in sys.argv[5].split(','))
 if not LAYERS:
     bpy.ops.render.render(write_still=True); print('DONE',flush=True)
 else:
