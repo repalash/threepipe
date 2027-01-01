@@ -204,7 +204,8 @@ export class Wood {
         if (this._detail < 0.5) return
         const cells: [number, number][] = []
         for (let i = 0; i < rows; i++) for (let j = 0; j < sides; j++) if (g(i, j) > 0.35) cells.push([i, j])
-        const shoots = Math.min(1800 * this._detail, cells.length * 1.5)
+        // (a thin limb beside a thick one needs fewer)
+        const shoots = Math.min((this._limbs > 1 ? 500 : 1800) * this._detail, cells.length * 1.5)
         for (let k = 0; k < shoots; k++) {
             const [i, j] = cells[Math.floor(this._random() * cells.length)], a = point(i, j, lift(i, j)), b = point(i + 1, j + 1 === sides ? 0 : j + 1, lift(i + 1, j + 1)), f = this._random()
             const foot = add(add(a, add(b, a, -1), f), out(i, j), -high * 0.15), h = high * this.random(0.5, 1.15)

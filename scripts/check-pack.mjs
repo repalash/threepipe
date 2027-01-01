@@ -50,14 +50,14 @@ try {
         const plugin = viewer.getPlugin(packs.PackPlugin), generators = viewer.getPlugin('RuntimeGeneratorPlugin')
         Object.assign(window, {tp, viewer, plugin})
         try {
-            const manifest = packs.parsePack(await (await fetch('/pack/pack.json')).text()), {name, label, version, type} = manifest
-            if (type === 'look') return {name, label, version, type, findings: [], items: []}
+            const manifest = packs.parsePack(await (await fetch('/pack/pack.json')).text())
+            if (manifest.type === 'look') return {...manifest, findings: [], items: []}
             await plugin.add('/pack/')
-            const findings = await packs.checkPack(manifest, {
+            const found = await packs.checkPack(manifest, {
                 viewer, module: async file => generators.module('/pack/' + file),
                 model: async file => viewer.import('/pack/' + file),
             })
-            return {name, label, version, type, findings, items: Object.keys(manifest.items)}
+            return {...manifest, findings: found, items: Object.keys(manifest.items)}
         } catch (e) {
             return {error: e.message}
         }
@@ -99,12 +99,12 @@ try {
                 Object.assign(window, {sun, ground})
             })
             for (const item of items) for (const [as, url] of [['own', undefined], ['dressed', '/look/']]) {
-                await page.evaluate(async([name, url]) => {
-                    await plugin.setLook(url)
+                await page.evaluate(async([which, dress]) => {
+                    await plugin.setLook(dress)
                     window.shown?.dispose()
-                    const o = window.shown = await plugin.make(name), box = new tp.Box3().setFromObject(o), size = box.getSize(new tp.Vector3()), c = box.getCenter(new tp.Vector3()), r = size.length() / 2
+                    const o = window.shown = await plugin.make(which), box = new tp.Box3().setFromObject(o), size = box.getSize(new tp.Vector3()), c = box.getCenter(new tp.Vector3()), r = size.length() / 2
                     // what hangs over a gap or goes into the ground is seen without it
-                    ground.visible = box.min.y > -r * 0.05 || plugin.items[name].sinks === undefined
+                    ground.visible = box.min.y > -r * 0.05 || plugin.items[which].sinks === undefined
                     sun.position.set(c.x + r * 1.6, c.y + r * 2.6, c.z + r * 1.8)
                     sun.lookAt(c)
                     Object.assign(sun.shadow.camera, {left: -r * 1.3, right: r * 1.3, top: r * 1.3, bottom: -r * 1.3, near: r * 0.1, far: r * 8})
