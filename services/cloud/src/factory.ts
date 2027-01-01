@@ -190,7 +190,8 @@ async function save(c: Context<CloudEnv>, p: Pick<Opened, 'id' | 'slug'>, by: Wh
             for (const l of links(p.slug, d)) lines.push({n: x.id, ...l})
             out.push({id: x.id, rev, ...d})
         }
-        if (up.size > FACTORY_NODES_MAX) throw bad(`at most ${FACTORY_NODES_MAX} nodes in a project`)
+        // only who adds nodes is stopped: two at once may add one too many, and everything there can still be changed
+        if (up.size > FACTORY_NODES_MAX && up.size > tree.results.length) throw bad(`at most ${FACTORY_NODES_MAX} nodes in a project`)
         for (const [id, parent] of up) {
             if (id === p.slug) continue
             if (!parent || !up.has(parent)) throw bad(`${id}: "in" has to be a node that is there${parent ? `, and ${parent} is not` : ''}`)

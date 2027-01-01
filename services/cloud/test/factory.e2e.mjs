@@ -2,8 +2,11 @@
 // its key, that nothing is lost when many write at once, and that everything can be undone. scripts/e2e.sh runs it; on its own:
 //   npm run dev, then node test/factory.e2e.mjs
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 
 const A = process.argv[2] ?? 'http://127.0.0.1:8787', API = A + '/api/v1', R = Math.random().toString(36).slice(2, 8)
+const ADMIN = readFileSync(new URL('../.dev.vars', import.meta.url), 'utf8').match(/^ADMIN_SERVICE_TOKEN=(.*)$/m)[1]
+const admin = (path, body) => call(ADMIN, 'POST', '/table/' + path, body)
 let failed = 0
 const test = async(name, f) => { try { await f(); console.log('OK   factory: ' + name) } catch (e) { failed++; console.log(`FAIL factory: ${name}: ${e.message.slice(0, 600)}`) } }
 async function call(key, method, path, body, headers = {}) {
@@ -278,6 +281,22 @@ await test('what happened, page by page', async() => {
     assert.ok(b.events.length > 51)
     const one = is(await call('', 'GET', P + '/events?node=log'), 200).events
     assert.ok(one.length > 8 && one.every(e => e.node === 'log'))
+})
+await test('a full project takes no more nodes, but everything in it can still be changed', async() => {
+    const H = 'full' + R, put = nodes => call(ann.key, 'PUT', `/factory/${H}/nodes`, {nodes}), node = i => ({id: 'n' + i, rev: 0, set: {kind: 'thing', name: 'N', says: 'x', in: 'world'}})
+    is(await call(ann.key, 'POST', '/factory', {slug: H, name: 'Full', says: 'x'}), 201)
+    for (let i = 0; i < 2990; i += 1495) is(await put(Array.from({length: 1495}, (_, k) => node(i + k))), 200) // and its 9: one is free
+    is(await put([node('last')]), 200)
+    // two agents that add a node at the same moment can take it over the limit. Made here by hand, with the admin's key
+    const row = is(await admin('projects/select', {where: `slug == "${H}"`, select: 'id'}), 200), project_id = row[0]?.id ?? Object.values(row).find(x => x?.id).id
+    is(await admin('graph_nodes/insert', {values: {project_id, node: 'over', rev: 1, data: JSON.stringify({kind: 'thing', name: 'O', says: 'x', in: 'world'})}}), 200)
+    is(await admin('graph_links/insert', {values: {project_id, node: 'over', type: 'in', target: H + '/world'}}), 200)
+    assert.equal(is(await call('', 'GET', '/factory/' + H), 200).nodes.length, 3001)
+    is(await put([node('c')]), 400)
+    is(await put([{id: 'n1', rev: 1, set: {says: 'changed'}}]), 200)
+    is(await call(ann.key, 'POST', `/factory/${H}/nodes/n3/events`, {type: 'note', says: 'x'}), 200)
+    is(await put([{id: 'n2', rev: 1, remove: true}]), 200)
+    is(await call(ann.key, 'DELETE', '/factory/' + H), 200)
 })
 await test('a stopped agent is out at once, and so is somebody who was taken out of the project', async() => {
     is(await call(ann.key, 'DELETE', '/access-links/' + codex.id).then(r => r.status === 404 ? call(ann.key, 'POST', '/table/access_links/delete', {where: `id == "${codex.id}"`}) : r), 200)
