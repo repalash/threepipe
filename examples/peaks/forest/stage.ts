@@ -46,11 +46,11 @@ export const forest: Biome = {
     look: {
         sky: 'mossy_forest',
         skyLight: {ground: 0.25, tint: [0.95, 1, 0.8], saturation: 0.7},
-        fill: 1.5,
-        backgroundIntensity: 1.6,
+        fill: 1.15,
+        backgroundIntensity: 0.5,
         sun: {azimuth: -52, elevation: 34, intensity: 13, kelvin: 4300},
         exposure: 1.3,
-        fog: {color: '#b4b98a', density: 0.018},
+        fog: {color: '#7f8a62', density: 0.02},
         grade: {shadows: [0.95, 1.0, 0.98], highlights: [1.07, 1.02, 0.9], saturation: 1.02},
         vignette: 0.1,
         plugins: {
@@ -62,17 +62,17 @@ export const forest: Biome = {
     real: {
         car: 'pickup',
         camera: {fov: 28, pitch: 5, width: 21, carAt: 0.3, lookUp: 0.035, zoomOut: 0.25},
-        focus: {sharp: 3.2, range: 20, near: 1, far: 0.9},
+        focus: {sharp: 3.2, range: 20, near: 1, far: 0.6},
         // the sun stands ahead of the track: trunks up to ~75 m on shade what is in view
         window: [22, 80],
         shafts: {color: '#ffe2a8', strength: 0.3},
     },
     ground: {
         layers: [
-            {id: 'forrest_ground_01', tile: 9, tint: [0.5, 0.56, 0.3], normal: 1.4},
-            {id: 'mud_forest', tile: 8, tint: [1.1, 0.95, 0.8], normal: 1.5, roughness: 0.85},
-            {id: 'brown_mud_leaves_01', tile: 9, tint: [0.62, 0.5, 0.4], normal: 1.4},
-            {id: 'brown_mud_02', tile: 7, tint: [0.6, 0.5, 0.42], normal: 1.6, roughness: 0.6},
+            {id: 'forrest_ground_01', tile: 7, tint: [0.34, 0.33, 0.17], normal: 1.6},
+            {id: 'mud_forest', tile: 7, tint: [0.62, 0.5, 0.4], normal: 1.8, roughness: 0.72},
+            {id: 'brown_mud_leaves_01', tile: 9, tint: [0.5, 0.39, 0.3], normal: 1.6},
+            {id: 'brown_mud_02', tile: 7, tint: [0.42, 0.33, 0.26], normal: 2, roughness: 0.5},
         ],
         textureRes: '2k',
         road: 1.25,
@@ -104,8 +104,8 @@ export const forest: Biome = {
     },
     scatter: [
         // moss: scanned tufts, packed where the paint is mossy
-        {asset: 'moss', url: M.moss, variants: true, maxVariants: 12, unit: 'height', perMeter: 260, z: [-9, -1.4], scale: [0.22, 0.5], sink: 0.1, align: 0.9, seed: 21, castShadow: false, density: mossAt, material: leaf(0.9, [1.5, 1.55, 0.8])},
-        {asset: 'moss', url: M.moss, variants: true, maxVariants: 12, unit: 'height', perMeter: 420, z: [-0.8, 9], scale: [0.22, 0.52], sink: 0.1, align: 0.9, seed: 22, front: true, castShadow: false, density: mossAt, material: leaf(0.9, [1.5, 1.55, 0.8])},
+        {asset: 'moss', url: M.moss, variants: true, maxVariants: 12, unit: 'height', perMeter: 260, z: [-9, -1.4], scale: [0.22, 0.5], sink: 0.1, align: 0.9, seed: 21, castShadow: false, density: mossAt, material: leaf(0.8, [1.05, 1.15, 0.6])},
+        {asset: 'moss', url: M.moss, variants: true, maxVariants: 12, unit: 'height', perMeter: 420, z: [-0.8, 9], scale: [0.22, 0.52], sink: 0.1, align: 0.9, seed: 22, front: true, castShadow: false, density: mossAt, material: leaf(0.8, [1.05, 1.15, 0.6])},
         // ferns arching behind the track, thinning into the mist
         {asset: 'bracken near', url: M.brackenNear, unit: 'height', perMeter: 0.1, z: [-9, -3.6], scale: [2.6, 4.6], sink: 0.03, seed: 23, material: leaf(1.1)},
         {asset: 'bracken', url: M.bracken, unit: 'height', perMeter: 1.3, z: [-34, -8], scale: [3, 6], sink: 0.03, seed: 24, material: leaf(1.1)},
@@ -126,11 +126,12 @@ export const forest: Biome = {
         // stones in and beside the streams
         {asset: 'moss rocks', url: M.mossRocks, variants: true, maxVariants: 5, unit: 'width', perMeter: 3.4, z: [-26, -1.2], scale: [0.7, 2.6], sink: 0.2, align: 0.3, seed: 41, water: [-0.55, 0.9]},
         {asset: 'moss rocks', url: M.mossRocks, variants: true, maxVariants: 5, unit: 'width', perMeter: 3.2, z: [-0.6, 15], scale: [0.6, 2.2], sink: 0.2, align: 0.3, seed: 42, front: true, water: [-0.55, 0.9]},
-        {asset: 'moss', url: M.moss, variants: true, maxVariants: 12, unit: 'height', perMeter: 15, z: [0, 0], scale: [0.16, 0.34], sink: 0.1, seed: 43, castShadow: false, onLogs: true, density: (x, z) => smoothstep(-0.25, 0.25, n.fbm(x * 0.35, z, 2)), material: leaf(0.9, [1.5, 1.55, 0.8])},
+        {asset: 'moss', url: M.moss, variants: true, maxVariants: 12, unit: 'height', perMeter: 60, z: [0, 0], scale: [0.2, 0.42], sink: 0.28, seed: 43, castShadow: false, onLogs: true, density: (x, z) => smoothstep(-0.25, 0.25, n.fbm(x * 0.35, z, 2)), material: leaf(0.8, [1.05, 1.15, 0.6])},
         {asset: 'root a', make: root(1), perMeter: 0.1, z: [0.6, 7], scale: [0.9, 1.7], align: 1, seed: 37, front: true},
         {asset: 'root b', make: root(4), perMeter: 0.08, z: [-8, -2.6], scale: [1, 1.8], align: 1, seed: 38},
-        {asset: 'trunk a', make: trunk(1), perMeter: 0.035, z: [-34, -13], scale: [1.3, 2.4], seed: 39},
-        {asset: 'trunk b', make: trunk(2), perMeter: 0.07, z: [-60, -24], scale: [1.2, 2.2], seed: 40},
+        {asset: 'bracken', url: M.bracken, unit: 'height', perMeter: 1.5, z: [-58, -30], scale: [4, 8], sink: 0.03, seed: 44, castShadow: false, material: leaf(1.1)},
+        {asset: 'trunk a', make: trunk(1), perMeter: 0.06, z: [-34, -13], scale: [1.3, 2.4], seed: 39},
+        {asset: 'trunk b', make: trunk(2), perMeter: 0.2, z: [-61, -24], scale: [1.2, 2.2], seed: 40},
     ],
     credits: 'Pickup: "1950s pickup truck" by Scenario (CC BY 4.0), made with GPT-6 Astra. Plants: TreeGen Studio by SamG-Coder (MIT). Moss, rocks, ground, bark, sky: Poly Haven (CC0). Track, trunks, roots, mushrooms and acorn generated at runtime.',
 }

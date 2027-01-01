@@ -1,6 +1,7 @@
 import {
     AdditiveBlending,
     BoxGeometry,
+    BufferAttribute,
     BufferGeometry,
     CanvasTexture,
     Color,
@@ -27,59 +28,32 @@ import {
 } from 'threepipe'
 import {Batch, palette, Part} from '../vehicle/geo.js'
 import {rng} from '../track/procedural.js'
-import type {CoinValue, TrackItems} from '../track/items.js'
+import type {TrackItems} from '../track/items.js'
 import type {TrackProfile} from '../track/profile.js'
 
-const VALUES: CoinValue[] = [5, 25, 100, 500]
-/** All coins are gold; the value shows in the size and the shade (pale, yellow, deep, red gold). */
-const STYLE: Record<CoinValue, {color: string, size: number, rough: number}> = {
-    5: {color: '#f0cf7a', size: 0.3, rough: 0.2},
-    25: {color: '#ffd35a', size: 0.34, rough: 0.18},
-    100: {color: '#ffbe3a', size: 0.38, rough: 0.16},
-    500: {color: '#ff9e5e', size: 0.48, rough: 0.14},
-}
-
 /**
- * A coin facing +z: a disc with a raised, rounded rim and a reeded (milled) edge, a five-pointed star in a ring of
- * beads on both faces.
+ * An acorn to collect, about 2 units tall, one mesh with vertex colours: a glossy nut with a pale base, a cup of
+ * overlapping scales and a bent stem.
  */
-function coinGeometry() {
-    const prof = [new Vector2(0, 0.06), new Vector2(0.66, 0.06), new Vector2(0.72, 0.075), new Vector2(0.78, 0.115), new Vector2(0.86, 0.13),
-        new Vector2(0.94, 0.12), new Vector2(0.99, 0.09), new Vector2(1, 0.05),
-        new Vector2(1, -0.05), new Vector2(0.99, -0.09), new Vector2(0.94, -0.12), new Vector2(0.86, -0.13), new Vector2(0.78, -0.115),
-        new Vector2(0.72, -0.075), new Vector2(0.66, -0.06), new Vector2(0, -0.06)]
-    const disc = new LatheGeometry(prof, 72).rotateX(Math.PI / 2)
-    // reeding: the edge ring (radius 1) pushed in and out around the circumference
-    {
-        const p = disc.attributes.position
-        for (let i = 0; i < p.count; i++) {
-            const x = p.getX(i), y = p.getY(i), r = Math.hypot(x, y)
-            if (r < 0.985) continue
-            const a = Math.atan2(y, x), k = 1 + 0.018 * Math.sign(Math.sin(a * 36))
-            p.setXY(i, x * k, y * k)
-        }
-        disc.computeVertexNormals()
+function acornGeometry() {
+    const parts: BufferGeometry[] = []
+    const paint = (g: BufferGeometry, f: (x: number, y: number, z: number) => string) => {
+        const t = g.index ? g.toNonIndexed() : g, p = t.attributes.position, c = new Float32Array(p.count * 3), col = new Color()
+        for (let i = 0; i < p.count; i++) { col.set(f(p.getX(i), p.getY(i), p.getZ(i))); c.set([col.r, col.g, col.b], i * 3) }
+        t.setAttribute('color', new BufferAttribute(c, 3))
+        for (const k of Object.keys(t.attributes)) if (!['position', 'normal', 'color'].includes(k)) t.deleteAttribute(k)
+        parts.push(t)
     }
-    const beads: BufferGeometry[] = []
-    for (let i = 0; i < 20; i++) {
-        const a = i / 20 * Math.PI * 2
-        for (const z of [0.06, -0.06]) {
-            const b = new SphereGeometry(0.035, 6, 4).scale(1, 1, 0.6).translate(Math.cos(a) * 0.62, Math.sin(a) * 0.62, z)
-            beads.push(b.toNonIndexed())
-        }
+    const nut: Vector2[] = []
+    for (let i = 0; i <= 18; i++) { const a = i / 18 * Math.PI; nut.push(new Vector2(0.66 * Math.sin(a) ** 0.86, -0.86 * Math.cos(a) - (i < 2 ? 0.07 * (2 - i) : 0))) }
+    paint(new LatheGeometry(nut, 28), (x, y, z) => { const s = Math.sin(Math.atan2(z, x) * 14) * 0.5 + 0.5; return y < -0.72 ? '#5d3a1a' : s > 0.5 ? '#9a5f24' : '#b0702c' })
+    paint(new SphereGeometry(0.74, 28, 8, 0, Math.PI * 2, 0, Math.PI * 0.47).scale(1, 0.92, 1).translate(0, 0.16, 0), () => '#4b3622')
+    for (let row = 0; row < 6; row++) {
+        const a = 0.2 + row * 0.215, R = 0.74 * Math.sin(a), y = 0.16 + 0.7 * Math.cos(a), k = Math.max(6, Math.round(R * 2 * Math.PI / 0.24))
+        for (let i = 0; i < k; i++) paint(new SphereGeometry(0.135, 6, 4).scale(1, 0.42, 0.9).rotateZ(-a * 0.9).translate(R, y, 0).rotateY((i + (row % 2) / 2) / k * Math.PI * 2), () => row % 2 ? '#6b5136' : '#7a5f40')
     }
-    const star = new Shape()
-    for (let i = 0; i < 10; i++) {
-        const a = Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? 0.26 : 0.6
-        if (i) star.lineTo(Math.cos(a) * rr, Math.sin(a) * rr)
-        else star.moveTo(Math.cos(a) * rr, Math.sin(a) * rr)
-    }
-    const st = new ExtrudeGeometry(star, {depth: 0.04, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 2})
-    const front = st.clone().translate(0, 0, 0.05)
-    const back = st.clone().rotateY(Math.PI).translate(0, 0, -0.05)
-    const all = [disc.toNonIndexed(), front.toNonIndexed(), back.toNonIndexed(), ...beads]
-    for (const g of all) for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k)
-    return mergeGeometries(all)!
+    paint(new CylinderGeometry(0.045, 0.075, 0.3, 7).rotateZ(-0.35).translate(0.05, 0.98, 0), () => '#4b3622')
+    return mergeGeometries(parts)!
 }
 
 /** A red jerry can with a handle and a cap, base at the origin, about 0.6 m tall. */
@@ -176,14 +150,12 @@ class Sparkles {
     burst(x: number, y: number, big: boolean) {
         // seeded by the coin's place: a filmed run sparkles the same every time
         const rand = rng(Math.round(x * 100 + y * 7))
-        const n = big ? 16 : 9
+        const n = big ? 16 : 7
         for (let i = 0; i < n && this._parts.length < 256; i++) {
             const a = rand() * Math.PI * 2, v = (big ? 2.4 : 1.6) * (0.5 + rand())
             this._parts.push({x, y, z: 1.3, vx: Math.cos(a) * v, vy: Math.sin(a) * v + 0.8, vz: (rand() - 0.3) * v * 0.5,
-                age: 0, life: 0.35 + rand() * 0.3, size: (big ? 0.5 : 0.32) * (0.6 + 0.6 * rand()), spin: rand() * 6})
+                age: 0, life: 0.35 + rand() * 0.3, size: (big ? 0.5 : 0.13) * (0.6 + 0.6 * rand()), spin: rand() * 6})
         }
-        // a flash where the coin was
-        this._parts.push({x, y, z: 1.35, vx: 0, vy: 0, vz: 0, age: 0, life: 0.22, size: big ? 1.8 : 1.1, spin: 0})
     }
 
     update(dt: number) {
@@ -199,7 +171,7 @@ class Sparkles {
             this._q.setFromAxisAngle(this._z, p.spin + p.age * 4)
             this._im.setMatrixAt(n, this._m.compose(this._p.set(p.x, p.y, p.z), this._q, this._s.set(k, k, k)))
             // HDR gold, fading out (additive: darker is more transparent)
-            const f = (1 - t) * (1 - t) * 4
+            const f = (1 - t) * (1 - t) * 1.6
             this._im.setColorAt(n, this._c.setRGB(f * 1.0, f * 0.8, f * 0.45))
             n++
         }
@@ -217,8 +189,8 @@ class Sparkles {
 }
 
 /**
- * Coins, fuel cans and the finish gate in 3D. Coins are one instanced mesh per value (copper 5s, silver 25s, gold
- * 100s, big rose-gold 500s) that spin on their vertical axis; a taken coin flies up and shrinks. Only the items near
+ * Acorns to collect, fuel cans and the finish gate in 3D. The acorns are one instanced mesh, turning slowly; a taken
+ * one flies up and shrinks. Only the items near
  * the camera are drawn.
  */
 export class ItemsView {
@@ -233,23 +205,23 @@ export class ItemsView {
     private _up = new Vector3(0, 1, 0)
     private _zAxis = new Vector3(0, 0, 1)
     private _first = 0
-    private _tints = new Map<CoinValue, Color>(VALUES.map(v => [v, new Color(STYLE[v].color)]))
+    /** They hang a little to one side, as on a branch. */
+    private _tilt = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), 0.32)
     private _sparkles: Sparkles
     private _sparkled = new WeakSet<object>()
     private _lastTime = NaN
 
     constructor(readonly viewer: ThreeViewer, readonly items: TrackItems, readonly profile: TrackProfile) {
-        // all coins in one instanced mesh, the value as the instance colour and size (one draw call per pass)
-        const mat = new PhysicalMaterial({color: '#ffffff', metalness: 1, roughness: 0.17, clearcoat: 0.6, clearcoatRoughness: 0.08})
-        mat.envMapIntensity = 2.2
-        mat.name = 'Coins'
-        this._coins = new InstancedMesh(coinGeometry(), mat, 512)
+        // all in one instanced mesh
+        const mat = new PhysicalMaterial({color: '#ffffff', roughness: 0.38, metalness: 0, clearcoat: 0.3, clearcoatRoughness: 0.3} as any)
+        mat.vertexColors = true
+        mat.name = 'Acorns'
+        this._coins = new InstancedMesh(acornGeometry(), mat, 512)
         this._coins.count = 0
         this._coins.castShadow = true
         this._coins.receiveShadow = true
         this._coins.frustumCulled = false
-        this._coins.name = 'Coins'
-        this._coins.setColorAt(0, new Color())
+        this._coins.name = 'Acorns'
         viewer.scene.addObject(this._coins as any)
         this._sparkles = new Sparkles(viewer)
         const pal = palette()
@@ -262,8 +234,10 @@ export class ItemsView {
         this._cans.frustumCulled = false
         this._cans.name = 'Fuel cans'
         viewer.scene.addObject(this._cans as any)
-        if (profile.finishX !== undefined) this._gate = this._buildGate(profile.finishX)
-        for (const x of items.checkpoints) this._flags.push(this._buildFlag(x))
+        // a designed track brings its own flags (TrackProfile.places)
+        const own = !!profile.places?.length
+        if (profile.finishX !== undefined && !own) this._gate = this._buildGate(profile.finishX)
+        if (!own) for (const x of items.checkpoints) this._flags.push(this._buildFlag(x))
     }
 
     /** A checkpoint: a pole behind the road with a pennant, orange until the car passes it, then green. */
@@ -348,7 +322,7 @@ export class ItemsView {
             let k = 1, dy = 0
             if (c.taken && !this._sparkled.has(c)) {
                 this._sparkled.add(c)
-                this._sparkles.burst(c.x, c.y, c.value >= 100)
+                this._sparkles.burst(c.x, c.y, false)
             }
             if (c.taken) {
                 const t = (time - (c.takenAt ?? time)) / 0.35
@@ -356,17 +330,14 @@ export class ItemsView {
                 k = 1 - t
                 dy = 1.5 * t
             }
-            const st = STYLE[c.value]
-            this._q.setFromAxisAngle(this._up, time * 2.6 + c.x * 0.35 + (c.taken ? time * 20 : 0))
-            this._s.setScalar(st.size * k)
+            this._q.setFromAxisAngle(this._up, time * 1.6 + c.x * 0.35 + (c.taken ? time * 12 : 0)).multiply(this._tilt)
+            this._s.setScalar(0.27 * k)
             this._p.set(c.x, c.y + dy + 0.05 * Math.sin(time * 2 + c.x), 0)
             this._coins.setMatrixAt(n, this._m.compose(this._p, this._q, this._s))
-            this._coins.setColorAt(n, this._tints.get(c.value)!)
             n++
         }
         this._coins.count = n
         this._coins.instanceMatrix.needsUpdate = true
-        if (this._coins.instanceColor) this._coins.instanceColor.needsUpdate = true
         let ci = 0
         for (const f of this.items.fuel) {
             if (f.x < camX - 30 || f.x > camX + 45 || ci >= 4) continue

@@ -136,6 +136,11 @@ export class GameCamera {
         cam.updateProjectionMatrix()
     }
 
+    private _vw = new Spring(1, 1.1)
+    private _vp = new Spring(0, 1.1)
+    /** A level's own framing at the car's x: width and pitch (the camera eases to them). */
+    view: {width: number, pitch: number} | undefined
+
     /** 1 eases the view in on the car (after a crash), 0 the normal framing. */
     focus = 0
 
@@ -144,6 +149,8 @@ export class GameCamera {
         this._sx.x = x; this._sx.v = 0
         this._sy.x = y; this._sy.v = 0
         this._sz.x = 1; this._sz.v = 0
+        this._vw.x = (this.view?.width ?? this.width) / this.width; this._vw.v = 0
+        this._vp.x = this.view?.pitch ?? this.pitch; this._vp.v = 0
         this._ct = 0
         this.update(0, x, y, 0, 0, 0, 0)
     }
@@ -165,10 +172,10 @@ export class GameCamera {
         const ty = this._sy.step(y + up, dt)
         const z = this._sz.step(zoom, dt)
         // the visible width scales with the aspect a little (a phone in portrait still sees the road ahead)
-        const W = this.width * z * Math.max(0.75, Math.min(1.25, aspect / (16 / 9)))
+        const W = this.width * this._vw.step((this.view?.width ?? this.width) / this.width, dt) * z * Math.max(0.75, Math.min(1.25, aspect / (16 / 9)))
         const halfH = Math.tan(this.fov * DEG / 2)
         const d = W / 2 / (halfH * aspect)
-        const p = this.pitch * DEG
+        const p = this._vp.step(this.view?.pitch ?? this.pitch, dt) * DEG
         this._look.set(tx + (0.5 - this.carAt) * W, ty + this.lookUp * W / aspect * 16 / 9, 0)
         cam.fov = this.fov
         cam.position.set(this._look.x, this._look.y + d * Math.sin(p), d * Math.cos(p))

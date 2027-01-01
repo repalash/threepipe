@@ -1,4 +1,4 @@
-import {Feature, FixedProfile, Knot, LogSpec, PlaceSpec, RootSpec, WaterSpec} from './profile.js'
+import {Feature, FixedProfile, Knot, LogSpec, PlaceSpec, RootSpec, ViewSpec, WaterSpec} from './profile.js'
 import {CoinRow, FixedItems} from './items.js'
 import {WAY_HOME} from './wayHome.js'
 
@@ -25,6 +25,8 @@ export interface LevelDef {
     roots?: RootSpec[]
     water?: WaterSpec[]
     places?: PlaceSpec[]
+    /** The camera's framing from x on (blended between). */
+    views?: ViewSpec[]
     blurb?: string
 }
 

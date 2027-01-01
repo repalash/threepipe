@@ -11,6 +11,7 @@ export class Controls {
     private _touch = {gas: new Set<number>(), brake: new Set<number>()}
     override: {gas: boolean, brake: boolean} | null = null
     onRestart?: () => void
+    onPause?: () => void
     onAny?: () => void
     private _triedFullscreen = false
 
@@ -21,6 +22,7 @@ export class Controls {
             if (e.repeat) return
             const k = e.key.toLowerCase()
             if (k === 'r') this.onRestart?.()
+            if (k === 'p' || k === 'escape') this.onPause?.()
             this._keys.add(k)
             if (['arrowleft', 'arrowright', 'arrowup', 'arrowdown', ' '].includes(k)) e.preventDefault()
             this.onAny?.()

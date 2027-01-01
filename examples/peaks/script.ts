@@ -195,7 +195,7 @@ async function init() {
     let sim!: Sim
     let run!: Run
     let itemsView: ItemsView | null = null
-    let state: 'menu' | 'play' | 'over' = 'menu'
+    let state: 'menu' | 'play' | 'over' | 'pause' = 'menu'
     /** The stage's sun, which a big jump lowers a little. */
     const sunBase = {azimuth: 0, elevation: 0}
     let sunDip = 0
@@ -260,6 +260,7 @@ async function init() {
         if (itemsView) itemsView.dispose()
         itemsView = new ItemsView(viewer, items, w.profile)
         const p = sim.vehicle.chassis.getPosition()
+        camera.view = viewAt(p.x)
         camera.reset(p.x, p.y)
         // build the ground around the start before the first frame (in slices with yields: the page stays live)
         if (loader.visible) loader.begin('Building the track', 0.76, 0.86)
@@ -295,15 +296,15 @@ async function init() {
         const best = save.get(key)
         const newBest = run.distance > best
         if (newBest) save.set(key, Math.floor(run.distance))
-        const bank = save.get('coins') + run.coins
-        save.set('coins', bank)
-        hud.summary({reason: run.ended!, distance: run.distance, coins: run.coins, time: run.time, best: Math.max(best, run.distance), newBest, bank,
+        const bank = save.get('acorns') + run.coinCount
+        save.set('acorns', bank)
+        hud.summary({reason: run.ended!, distance: run.distance, coins: run.coinCount, total: world?.profile.finishX !== undefined ? run.items.coins.length : undefined, time: run.time, best: Math.max(best, run.distance), newBest, bank,
             bonuses: run.bonuses, level: world?.name, respawns: run.respawns}, () => start(modeId), menu)
     }
 
     function menu() {
         state = 'menu'
-        hud.menu(MODES.filter(m => m.kind !== 'custom').map(m => ({id: m.id, label: m.label, sub: m.sub, kind: m.kind as 'stage' | 'level', best: save.get(bestKey(m.id))})), save.get('coins'), (id) => start(id),
+        hud.menu(MODES.filter(m => m.kind !== 'custom').map(m => ({id: m.id, label: m.label, sub: m.sub, kind: m.kind as 'stage' | 'level', best: save.get(bestKey(m.id))})), save.get('acorns'), (id) => start(id),
             {cars: Object.values(DESIGNS).map(d => ({id: d.id, label: d.name, sub: d.blurb})), car: picked, editor: () => editor.open(custom ?? undefined),
                 cams: Object.entries(CAMERA_STYLES).map(([id, c]) => ({id, label: c.label})), cam: camera.style,
                 pickCam: (id) => {
@@ -319,6 +320,27 @@ async function init() {
                     else menu()
                 }})
     }
+
+    /** A level's framing at x: blended between its views. */
+    function viewAt(x: number) {
+        const v = world?.profile.views, c = BIOMES[biomeId]?.real
+        if (!v?.length || !c) return undefined
+        let i = v.findIndex(a => a.x > x)
+        if (i < 0) i = v.length
+        const a = v[Math.max(0, i - 1)], b = v[Math.min(v.length - 1, i)], t = b.x > a.x ? (x - a.x) / (b.x - a.x) : 0, mix = (p: number, q: number) => p + (q - p) * Math.max(0, t)
+        return {width: mix(a.width, b.width), pitch: mix(a.pitch ?? c.camera.pitch, b.pitch ?? c.camera.pitch), far: mix(a.far ?? c.focus.far, b.far ?? c.focus.far)}
+    }
+
+    function pause() {
+        if (state !== 'play' && state !== 'pause') return
+        state = state === 'play' ? 'pause' : 'play'
+        if (state === 'pause') hud.pausePanel(world!.name, pause, () => start(modeId), menu)
+        else hud.hidePanel()
+    }
+    hud.onPause = pause
+    controls.onPause = pause
+    // a hidden tab does not drive on
+    document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play' && !film.active) pause() })
 
     controls.onRestart = () => { if (modeId) start(modeId) }
 
@@ -349,7 +371,7 @@ async function init() {
         if (!sim || !world) return
         if (state === 'play' && run.ended) finish()
         const input = state === 'play' ? controls.input : {gas: false, brake: false}
-        sim.advance(dt, input, () => run.hasFuel)
+        if (state !== 'pause') sim.advance(dt, input, () => run.hasFuel)
         // a puff of dirt on landings (read before the run consumes the events)
         const landed = sim.events.reduce((n, e) => n + (e.type === 'land' && e.airTime > 0.4 ? Math.min(24, Math.round(e.airTime * 10)) : 0), 0)
         if (state === 'play' && (input.gas || input.brake) && !film.active) hud.hideHelp()
@@ -390,6 +412,8 @@ async function init() {
         const lv = follow.getLinearVelocity()
         // after a crash the camera eases in on the driver (real time: the car and the ragdoll settle), then the summary
         camera.focus = v.crashed ? 1 : 0
+        const view = viewAt(fp.x)
+        camera.view = view
         const cam = camera.update(dt, fp.x, fp.y, lv.x, lv.y, Math.abs(v.forwardSpeed()) / car.config.engine.topSpeed, v.airTime)
         // a filmed run builds the ground ahead at once (no time slicing), so every frame has its ground
         const win = BIOMES[biomeId]?.real.window ?? [80, 100]
@@ -415,11 +439,11 @@ async function init() {
             if (focus && dof.pass) {
                 macroLens(dof, {sharp: focus.sharp})
                 dof.setFocalPoint(focalPoint.set(fp.x, fp.y, 0), false)
-                Object.assign(dof.pass, {depthRange: focus.range, nearBlurScale: focus.near, farBlurScale: focus.far})
+                Object.assign(dof.pass, {depthRange: focus.range, nearBlurScale: focus.near, farBlurScale: view?.far ?? focus.far})
             }
         }
         viewer.renderManager.resetShadows()
-        hud.set({coins: run.coins, distance: run.distance, time: run.time, fuel: run.fuel, best: save.get(bestKey(modeId)),
+        hud.set({coins: run.coinCount, distance: run.distance, time: run.time, fuel: run.fuel, best: save.get(bestKey(modeId)),
             progress: world.profile.finishX !== undefined ? (v.chassis.getPosition().x - world.profile.startX) / (world.profile.finishX - world.profile.startX) : undefined,
             gas: input.gas, brake: input.brake, wheelie: run.wheelie})
         hud.pops(run.bonuses)
@@ -651,6 +675,7 @@ async function init() {
             sim = new Sim(world!.profile, car.config, world!.wcfg, {x})
             run.sim = sim
             const p = sim.vehicle.chassis.getPosition()
+            camera.view = viewAt(p.x)
             camera.reset(p.x, p.y)
             if (buildNow) world!.ground.update(p.x - 80, p.x + 100, true)
         },
