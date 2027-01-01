@@ -14,6 +14,15 @@ export const sources = {
     candles: ['Candlelight', 'Flame height', 0.62, 0],
 }
 export const ids = Object.keys(sources)
+const SHORT = ['Window', 'Sun', 'Curtain', 'Blinds', 'Olive tree', 'Skylight', 'Doorway', 'Lamp', 'Neon', 'Candles']
+/** Every place to shoot in: the four studios, then the sets with a light of their own. [value of the picker, short name, picture in SETS, name] */
+export const sets = [
+    ['Light box', 'Lightbox', 'studios/lightbox', 'Jewelry Lightbox'],
+    ['Tabletop', 'Atelier', 'studios/atelier', 'Product Atelier'],
+    ['Studio', 'Loft', 'studios/loft', 'Portrait Loft'],
+    ['Soundstage', 'Soundstage', 'studios/soundstage', 'Automotive Soundstage'],
+    ...ids.map((id, i) => ['set:' + id, SHORT[i], 'sources/' + id, sources[id][0]]),
+]
 export function makeSources(panel, rig) {
     const src = (id, a, b, r, w, h, power, tint, extra = {}) => ({
         ...panel(sources[id][0], a, b, r, w, h, power, tint),

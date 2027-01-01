@@ -78,6 +78,19 @@ body #contents #lightingTabs button {
     margin: 12px 0 18px;
     font-size: 13px;
 }
-#contents :is(#studioTiles, #setTiles) {
-    margin-top: 10px;
+/* all fourteen at once, without scrolling on a laptop */
+body #contents #setTiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 9px 8px;
+}
+body #contents #setTiles .pic {
+    aspect-ratio: 1.3;
+}
+body #contents #setTiles span {
+    margin-top: 4px;
+    font-size: 11px;
+}
+#tray [data-space] img {
+    object-fit: cover;
+    object-position: left;
 }

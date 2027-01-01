@@ -1,4 +1,4 @@
-import {sources, ids} from './sources.js'
+import {ids, sets, sources} from './sources.js'
 import {workspace} from './workspace.js'
 import {mobileStudio} from './mobile.js'
 import {navigation} from './navigation.js'
@@ -444,7 +444,7 @@ async function start({resume, choice}) {
     }
     function syncWorkflow() {
         $('rigPick').value = current
-        $('pickStage').value = stage
+        $('pickStage').value = setNow()
         for (const b of all('[data-model-index]')) {
             const active = +b.dataset.modelIndex === subject
             b.setAttribute('aria-pressed', active)
@@ -712,6 +712,7 @@ async function start({resume, choice}) {
             e.target.blur()
         }
         const room = pickStudio
+        for (const [value, , , name] of sets.slice(4)) $('pickStage').add(new Option(name, value))
         $('pickStage').onchange = e => {
             room(e.target.value)
             e.target.blur()
@@ -870,29 +871,26 @@ async function start({resume, choice}) {
         prepare(group)
         dirty = true
     }
-    const studios = [
-        ['Light box', 'Jewelry Lightbox', 'lightbox'],
-        ['Tabletop', 'Product Atelier', 'atelier'],
-        ['Studio', 'Portrait Loft', 'loft'],
-        ['Soundstage', 'Automotive Soundstage', 'soundstage'],
-    ]
     const hasSet = () => !!rig?.lamps[0]?.source && rig.scenery !== false
     const studioNow = () => (stage === 'auto' ? (d < 0.07 ? 'Light box' : d < 0.85 ? 'Tabletop' : d < 3 ? 'Studio' : 'Soundstage') : stage)
-    const pictureTile = (data, title, picture, on) =>
-        `<button ${data} class="${on ? 'on' : ''}"><div class="pic" style="background:url(${SETS}${picture}.webp) left center/${/^sources/.test(picture) ? '200% auto' : 'cover'} no-repeat"></div><span>${title}</span></button>`
-    const studioTiles = () =>
-        studios.map(([id, title, picture]) => pictureTile(`data-studio="${id}"`, title, 'studios/' + picture, false)).join('')
-    const sourceTiles = () =>
-        ids
-            .map((id, j) => pictureTile(`data-source="${id}"`, sources[id][0], 'sources/' + id, current === SOURCES_AT + j && hasSet()))
-            .join('')
-    /** Puts the equipment in this studio (`auto`: the one of the subject's size) and shows it. A source of light keeps its place, without its own set. */
+    /** What the picker has: `auto`, a studio, or `set:<source>` */
+    const setNow = () => (hasSet() ? 'set:' + rig.lamps[0].source : stage)
+    const pictureTile = (data, name, picture, title = name) =>
+        `<button ${data} title="${title}"><div class="pic" style="background:url(${SETS}${picture}.webp) left center/${/^sources/.test(picture) ? '200% auto' : 'cover'} no-repeat"></div><span>${name}</span></button>`
+    /**
+     * Shows this set. A studio (`auto`: the one of the subject's size) takes the equipment and the light as they are; a source of light
+     * stays, without its own set. `set:<source>` brings its light with it.
+     */
     function pickStudio(value) {
         mark()
+        if (value.startsWith('set:')) {
+            preset(SOURCES_AT + ids.indexOf(value.slice(4)))
+            return showSet()
+        }
         stage = value
         if (rig.lamps[0]?.source) {
-            rig.scenery = value === 'auto'
-            if ($('builtSet')) $('builtSet').checked = rig.scenery
+            rig.scenery = false
+            if ($('builtSet')) $('builtSet').checked = false
         }
         dirty = true
         showSet()
@@ -904,18 +902,17 @@ async function start({resume, choice}) {
     }
     function markStudio() {
         if (which !== 'set') return
-        $('roomAuto').checked = stage === 'auto'
-        all('#studioTiles button').forEach(b => b.classList.toggle('on', !hasSet() && b.dataset.studio === studioNow()))
-        all('#setTiles button').forEach((b, j) => b.classList.toggle('on', hasSet() && ids[j] === rig.lamps[0].source))
+        $('roomAuto').checked = stage === 'auto' && !hasSet()
+        const now = hasSet() ? setNow() : studioNow()
+        all('#setTiles button').forEach(b => b.classList.toggle('on', b.dataset.set === now))
     }
     function updateRoom() {
         const active = studioNow()
-        $('room').textContent =
-            rig?.lamps[0]?.source && rig.scenery !== false ? rig.lamps[0].name + ' set' : studios.find(([id]) => id === active)[1]
+        $('room').textContent = hasSet() ? rig.lamps[0].name + ' set' : sets.find(([value]) => value === active)[3]
         $('sizeNow').querySelector('span').textContent = units(1)
         $('sizeNow').title = 'Set longest dimension · ' + units(1)
         $('room').title = 'Choose studio layout'
-        $('pickStage').value = stage
+        $('pickStage').value = setNow()
         markStudio()
         touch?.sync()
     }
@@ -1868,7 +1865,8 @@ async function start({resume, choice}) {
                 'beforebegin',
                 '<div class="sourceTools"><select id="sourceAction" aria-label="Apply source"><option value="rig">Replace rig</option><option value="add">Add one source</option></select></div>'
             )
-            html('browse', sourceTiles())
+            html('browse', ids.map(id => pictureTile(`data-source="${id}"`, sources[id][0], 'sources/' + id)).join(''))
+            all('[data-source]').forEach(b => b.classList.toggle('on', hasSet() && b.dataset.source === rig.lamps[0].source))
             all('[data-source]').forEach(
                 (b, j) =>
                     (b.onclick = () => {
@@ -2071,11 +2069,9 @@ async function start({resume, choice}) {
         } else {
             html(
                 'contents',
-                '<strong>Studios</strong><p class="hint">Where the equipment stands. The photo keeps its light and scale.</p><div id="studioTiles" class="tiles">' +
-                    studioTiles() +
-                    '</div><label class="check"><input id="roomAuto" type="checkbox">Match the size of the subject</label><strong>Sets with a light of their own</strong><p class="hint">A window, a lamp, neon: they light the photo and stand in it.</p><div id="setTiles" class="tiles">' +
-                    sourceTiles() +
-                    '</div><div class="line"></div>' +
+                '<div class="kicker">Sets</div><div id="setTiles" class="tiles">' +
+                    sets.map(([value, name, picture, title]) => pictureTile(`data-set="${value}"`, name, picture, title)).join('') +
+                    '</div><label class="check"><input id="roomAuto" type="checkbox">Studio by the size of the subject</label>' +
                     materialPanel() +
                     '<strong>Backdrop tint</strong>' +
                     tints(['#f1d5ae', '#ffffff', '#c3c6cc', '#797d86', '#262427', '#14333c'], rig.bg) +
@@ -2110,15 +2106,7 @@ async function start({resume, choice}) {
                     })
             )
             $('roomAuto').onchange = () => pickStudio($('roomAuto').checked ? 'auto' : studioNow())
-            all('#studioTiles button').forEach(b => (b.onclick = () => pickStudio(b.dataset.studio)))
-            all('#setTiles button').forEach(
-                (b, j) =>
-                    (b.onclick = () => {
-                        mark()
-                        preset(SOURCES_AT + j)
-                        showSet()
-                    })
-            )
+            all('#setTiles button').forEach(b => (b.onclick = () => pickStudio(b.dataset.set)))
             markStudio()
             bindTints($('contents'), c => (rig.bg = c))
             $('shade').onclick = () => {
