@@ -54,3 +54,11 @@ test('bounded search can reach the opposite endpoint from a boundary', async() =
         expect(fit.loss).toBe(0)
     }
 })
+
+test('a constant shift in loss cannot stop either search loop', async() => {
+    for (const offset of [-2, -1, -0.6, 0]) {
+        const result = await fitParameters({a: 0}, {a: [0, 1]}, async({a}) => (a - 1) ** 2 + offset, 1)
+        expect(result.best.a).toBe(1)
+        expect(result.loss).toBe(offset)
+    }
+})
