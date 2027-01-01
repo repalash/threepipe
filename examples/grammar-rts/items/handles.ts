@@ -24,6 +24,8 @@ interface Spec {
     color: string
     /** the way it is pulled in the thing's own space; none: over the screen, `dots` for a step */
     axis?: 0 | 1 | 2
+    /** always on this side, whatever side the camera is on */
+    side?: -1 | 1
     /** pulled up, not sideways */
     up?: boolean
     /** dots of the screen for a step of it, and of the second */
@@ -52,7 +54,7 @@ const ICONS = {
 const FOOT = 0.55
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 /** the numbers that change its shape: blocks show them */
-const SHAPES = new Set(['width', 'depth', 'floors', 'height', 'rise', 'plan', 'house', 'wide', 'deep', 'front', 'path', 'fence', 'gates', 'flag', 'green', 'beds', 'work', 'Span', 'Aspect', 'WallH', 'Floors', 'RoofH', 'Eave', 'Bays', 'form', 'profile', 'style', 'region', 'type', 'skin', 'finish', 'built', 'year', 'Wealth', 'view'])
+const SHAPES = new Set(['width', 'depth', 'floors', 'height', 'rise', 'plan', 'house', 'wide', 'deep', 'square', 'front', 'path', 'fence', 'gates', 'flag', 'green', 'beds', 'work', 'Span', 'Aspect', 'WallH', 'Floors', 'RoofH', 'Eave', 'Bays', 'form', 'profile', 'style', 'region', 'type', 'skin', 'finish', 'built', 'year', 'Wealth', 'view'])
 /** the general item it is or is a variant of */
 export const sort = (i: Item) => i.set ? i.of! : i.kind === 'general' || i.id === 'sun-light' ? i.id : ''
 
@@ -91,7 +93,9 @@ function gripsOf(t: Table, i: Item, box: () => Box3, house: () => Piece | undefi
     case 'plot': {
         const size = (): Size => ({w: n('wide'), h: 0.92, d: n('deep'), x: 0, z: 0}), at = () => { const h = house(); return [h?.x ?? 0, h?.z ?? 0] as [number, number] }
         return [
-            {of, key: 'wide', color: LAND, axis: 0, icon: 'arrow', size, at: (v, sx, sz) => [sx * v / 2, 0.36, sz * n('deep') * 0.07]}, {of, key: 'deep', color: LAND, axis: 2, icon: 'arrow', size, at: (v, sx, sz) => [-sx * n('wide') * 0.14, 0.36, sz * v / 2]},
+            // (the fence; and before it, where there is one or could be, the front of the town's square)
+            {of, key: 'wide', color: LAND, axis: 0, icon: 'arrow', size, at: (v, sx, sz) => [sx * v / 2, 0.36, sz * n('deep') * 0.07]}, {of, key: 'deep', color: LAND, axis: 2, icon: 'arrow', size, at: (v, sx, sz) => [-sx * n('wide') * 0.14, 0.36, sz < 0 ? n('square') - v / 2 : v / 2]},
+            ...i.id === 'town-centre' ? [{of, key: 'square', color: LAND, axis: 2, side: -1, icon: 'arrow', size, at: (v: number, sx: number) => [sx * n('wide') * 0.3, 0.36, (n('square') - n('deep')) / 2 - v / 2]} as Spec] : [],
             {of, key: 'green', second: 'beds', color: DARK, icon: 'leaf', size, at: (_, sx, sz) => [sx * n('wide') * 0.4, 0.25, sz * n('deep') * 0.41]},
             ...building(t.choice(i.id, 'house'), at),
         ]
@@ -158,7 +162,7 @@ function houseBlocks(t: Table, id: string): Object3D {
     return o
 }
 function plotBlocks(t: Table, id: string, pieces: Piece[]): Object3D {
-    const o = new Object3D(), flat: Record<string, [string, number]> = {'Path': ['#d9cdb8', 0.06], 'Corn': ['#e2b34a', 0.9], 'Kitchen bed': ['#7b5a44', 0.2], 'Haystack': ['#ecc65c', 1.9], 'Barn': ['#e9d9b6', 4], 'Bed': ['#7b5a44', 0.2], 'Bush': ['#5fae5b', 0.9], 'Wood pile': ['#c39462', 0.8], 'Barrels': ['#a9774f', 0.8], 'Bench': ['#4a78c8', 0.5], 'Flag': ['#4a78c8', 3.6]}
+    const o = new Object3D(), flat: Record<string, [string, number]> = {'Path': ['#d9cdb8', 0.06], 'Square': ['#c9c2c9', 0.1], 'Corn': ['#e2b34a', 0.9], 'Kitchen bed': ['#7b5a44', 0.2], 'Haystack': ['#ecc65c', 1.9], 'Barn': ['#e9d9b6', 4], 'Bed': ['#7b5a44', 0.2], 'Bush': ['#5fae5b', 0.9], 'Wood pile': ['#c39462', 0.8], 'Barrels': ['#a9774f', 0.8], 'Bench': ['#4a78c8', 0.5], 'Flag': ['#4a78c8', 3.6]}
     box(o, '#a9cf86', 0, 0.01, 0, t.number(id, 'wide'), 0.02, t.number(id, 'deep'))
     for (const p of pieces) {
         if (p.name === 'House') { const h = houseBlocks(t, t.choice(id, 'house')); h.position.set(p.x, 0, p.z); o.add(h) } else if (p.name === 'Fence') {
@@ -166,7 +170,7 @@ function plotBlocks(t: Table, id: string, pieces: Piece[]): Object3D {
             for (const y of [0.42, 0.86]) box(o, '#b98254', p.x, y, p.z, long ? 0.07 : l, 0.1, long ? l : 0.07)
             for (let j = 0; j <= k; j++) box(o, '#9b6a43', p.x + (long ? 0 : l * (j / k - 0.5)), 0.54, p.z + (long ? l * (j / k - 0.5) : 0), 0.13, 1.08, 0.13)
         } else if (p.name === 'Tree' || p.name === 'Apple tree') { box(o, '#8d6a4d', p.x, 0.8, p.z, 0.3, 1.6, 0.3); box(o, '#5fae5b', p.x, 2.5, p.z, 1.9, 1.9, 1.9) } else {
-            const [color, tall] = flat[p.name] ?? ['#cccccc', 0.5], small = ['Path', 'Bed', 'Kitchen bed', 'Corn', 'Barn'].includes(p.name) ? 1 : p.name === 'Flag' ? 0 : 0.5
+            const [color, tall] = flat[p.name] ?? ['#cccccc', 0.5], small = ['Path', 'Square', 'Bed', 'Kitchen bed', 'Corn', 'Barn'].includes(p.name) ? 1 : p.name === 'Flag' ? 0 : 0.5
             box(o, color, p.x, tall / 2, p.z, small ? Math.min(p.wide * (small === 1 ? 1 : 0.7), small === 1 ? 99 : 1.6) : 0.12, tall, small ? Math.min(p.deep * (small === 1 ? 1 : 0.7), small === 1 ? 99 : 1.6) : 0.12)
         }
     }
@@ -304,7 +308,7 @@ export class Handles {
             const off = this._drag?.g !== g && (small && g.spec.icon === 'chip' || !!g.spec.off?.())
             g.el.hidden = off
             if (off) { if (g.pad) g.pad.style.display = 'none'; continue }
-            if (this._drag?.g !== g) { g.sx = eye.x < 0 ? -1 : 1; g.sz = eye.z < 0 ? -1 : 1 }
+            if (this._drag?.g !== g) { g.sx = eye.x < 0 ? -1 : 1; g.sz = g.spec.side ?? (eye.z < 0 ? -1 : 1) }
             const point = g.point = g.spec.corner ? [right - gap, top + gap * 1.1, 0] as P3 : this._screen(this._at(g)), a = clamp(point[0], left + gap * 0.6, right - gap * 0.6), b = clamp(point[1], top + gap * 0.6, bottom - gap * 0.6)
             let x = a, y = b
             for (let n = 0; n < 112 && used.some(u => Math.hypot(x - u.x, y - u.y) < gap); n++) {
@@ -455,14 +459,16 @@ export class Handles {
     }
 
     private _plainly() {
-        const i = this._item!, t = this._table
+        const i = this._item!, t = this._table, stands = sort(i) === 'home' ? null : this._hands.stand?.() ?? null
+        // (the real one is there already, and changes by itself. Taken out of the picture and put back, all of it went to the graphics card anew)
+        if (stands && stands === this._blocks) { this._viewer.renderManager.resetShadows(); this._viewer.setDirty(); return }
         this._empty()
         if (sort(i) === 'home') {
             const live = this._live ??= homesNow()?.liveBlocks(threepipe)
             if (!live) return
             live.update(homeLike(t, i.id))
             this._blocks = live.mesh
-        } else this._blocks = this._hands.stand?.() ?? null
+        } else this._blocks = stands
         this._blocks ??= sort(i) === 'plot' ? plotBlocks(t, i.id, this._hands.pieces(i.id)) : houseBlocks(t, i.id)
         this.root.add(this._blocks)
         if (this._target) this._target.visible = false

@@ -1,7 +1,8 @@
 import {BufferGeometry, Float32BufferAttribute, type Material, Matrix4, Mesh, Object3D, Quaternion, Vector3} from 'threepipe'
 import {type HallPart, house, type HouseLike} from '../looklab/hall.js'
-import {bush, leafy, random, Tris} from '../looklab/plants.js'
+import {bush, leafyOf, lighter, random, Tris} from '../looklab/plants.js'
 import {KIND} from '../looklab/style.js'
+import {resting} from './breath.js'
 import {blooms, leaves, paint} from './general.js'
 import {grammarEngine} from './plot.js'
 
@@ -146,12 +147,17 @@ class Carpenter {
         this.solid(mat, [...line.map(([x, y]) => [x, y, z - d / 2] as P3), ...line.map(([x, y]) => [x, y, z + d / 2] as P3)], [i, i.map(k => k + n), ...i.map(k => [k, (k + 1) % n, n + (k + 1) % n, n + k])], tone)
     }
     /** the parts, each with a mesh for each of its materials */
-    parts(of: (name: string) => Material): Partial<Record<Part, Object3D>> {
+    async parts(of: (name: string) => Material, rest: () => Promise<void>): Promise<Partial<Record<Part, Object3D>>> {
         const out: Partial<Record<Part, Object3D>> = {}
         for (const [key, d] of this._of) {
+            await rest()
             const [part, mat] = key.split('|') as [Part, string], g = new BufferGeometry()
             for (const [name, list, size] of [['position', d.p, 3], ['normal', d.n, 3], ['color', d.c, 3], ['uv', d.uv, 2], ['weather', new Array(d.uv.length).fill(0), 2]] as const) g.setAttribute(name, new Float32BufferAttribute(list, size))
             g.userData.pieces = d.pieces
+            await rest()
+            // (else the first picture with it works out all of them at once)
+            g.computeBoundingSphere()
+            g.computeBoundingBox()
             const m = new Mesh(g, of(mat))
             m.name = mat
             m.castShadow = m.receiveShadow = true
@@ -190,7 +196,7 @@ function hallPlan(W: number, D: number) {
 
 export async function hall(like: HouseLike & {player: string}): Promise<{whole: Object3D, parts: Partial<Record<Part, Object3D>>}> {
     const [mats, engine] = await Promise.all([kitMaterials(), grammarEngine()])
-    const {width: W, depth: D, floors, height: H, rise, wealth, seed} = like, bad = ['new', 'worn', 'damaged', 'ruin'].indexOf(like.condition), ruin = bad === 3
+    const rest = resting(4), {width: W, depth: D, floors, height: H, rise, wealth, seed} = like, bad = ['new', 'worn', 'damaged', 'ruin'].indexOf(like.condition), ruin = bad === 3
     const c = new Carpenter(ruin ? 0.5 : like.progress, [1, 0.93, 0.86, 0.82][bad], seed), r = c.rand
     const foot = 0.55, top = foot + H * floors, framed = floors > 1
     // the range at the back, the wing before its middle, the tower in the corner between them
@@ -417,17 +423,25 @@ export async function hall(like: HouseLike & {player: string}): Promise<{whole: 
     const S = {back: {x: 0, z: zb, turn: PI}, left: {x: -W / 2, z: D / 2 - back / 2, turn: PI / 2}, right: {x: W / 2, z: D / 2 - back / 2, turn: -PI / 2}} satisfies Record<string, Wall>
     // (the wing and the tower stand before the middle of the front)
     for (const [a, b] of [[-W / 2, tx - T / 2], [wx + Ww / 2, W / 2]]) if (b - a > 0.3) wall({x: (a + b) / 2, z: zf, turn: 0}, b - a)
+    await rest()
     wall(S.back, W)
+    await rest()
     wall(S.left, back)
+    await rest()
     wall(S.right, back)
+    await rest()
     gable(S.left, back + proud * 2, rise + proud * pitch, {window: true})
+    await rest()
     gable(S.right, back + proud * 2, rise + proud * pitch, {window: true})
     const wingL: Wall = {x: wx - Ww / 2, z: (front + zf) / 2, turn: PI / 2}, wingR: Wall = {x: wx + Ww / 2, z: (front + zf) / 2, turn: -PI / 2}
+    await rest()
     wall(wingR, Lw)
     // (the tower hides the back of that one)
+    await rest()
     wall(wingL, Lw, {plain: [[Lw / 2 - min(Lw, zf - (tz - T / 2)) - 0.3, 9]]})
 
     // ── the wing's front: the portal below, the great window over it
+    await rest()
     const PW = min(2.5, Ww * 0.46), PH = min(3.05, H - 0.3), deep = 0.75
     c.at(wx, foot, front, () => {
         c.of('wall', 'frame')
@@ -473,6 +487,7 @@ export async function hall(like: HouseLike & {player: string}): Promise<{whole: 
             c.turned('gold', ...P(m, R * 1.1, R), [[0.004, 0], [R * 0.12, R * 0.11], [0.004, R * 0.22]], 6, 1.1)
         }
     }
+    await rest()
     if (framed && !ruin) {
         const high = top - foot - H, z = front - out
         c.at(wx, foot + H, 0, () => {
@@ -501,6 +516,7 @@ export async function hall(like: HouseLike & {player: string}): Promise<{whole: 
             }
         })
     }
+    await rest()
     if (!ruin) {
         gable({x: wx, z: front, turn: 0}, Ww + proud * 2, wingRise + proud * pitch, {jut: out, window: true})
         // the arms of the place in the gable, the crown on them
@@ -514,6 +530,7 @@ export async function hall(like: HouseLike & {player: string}): Promise<{whole: 
         // banners at both sides of the portal
         if (wealth > 0.25) for (const s of [-1, 1]) c.at(wx + s * (Ww / 2 - 0.52), foot + H - 0.42, front - out - 0.24, () => { c.of('door', 'done'); c.rod('iron', [-0.36, 0, 0], [0.36, 0, 0], 0.025); for (const q of [-1, 1]) c.turned('gold', q * 0.38, -0.05, 0, [[0.01, 0], [0.05, 0.05], [0.01, 0.1]], 6); const n = 8, L = min(2.0, H * 0.55); for (let k = 0; k < n; k++) { const x0 = (k / n - 0.5) * 0.62, x1 = ((k + 1) / n - 0.5) * 0.62, w = (x: number) => 0.035 * sin(x * 13 + s), end = (x: number) => -L + 0.3 * (1 - abs(x) / 0.31); for (const [y0, y1, m] of [[0, 1, 'cloth']] as [number, number, string][]) c.solid(m, [[x0, y0 - 0.02, w(x0)], [x1, y0 - 0.02, w(x1)], [x1, end(x1) * y1, w(x1) * 2.4 - 0.05], [x0, end(x0) * y1, w(x0) * 2.4 - 0.05], [x0, y0 - 0.02, w(x0) + 0.012], [x1, y0 - 0.02, w(x1) + 0.012], [x1, end(x1) * y1, w(x1) * 2.4 - 0.038], [x0, end(x0) * y1, w(x0) * 2.4 - 0.038]], PRISM4, 0.94 + 0.16 * (k % 2)) } c.at(0, -L * 0.4, -0.06, () => crown(0, 0, 0, 0.13)) })
     }
+    await rest()
     // steps to the portal, a lantern and a tub at each side
     c.of('door', 'base')
     for (let k = 0; k < 3; k++) { const h = foot * (3 - k) / 3, n = 5; for (let j = 0; j < n; j++) c.box('stone', wx + ((j + 0.5) / n - 0.5) * (PW + 0.9 + k * 0.5), h / 2 - 0.01, front - 0.34 - k * 0.34, (PW + 0.9 + k * 0.5) / n - 0.012, h, 0.36, {tone: c.tone(0.2) * 1.12, edge: 0.03}) }
@@ -539,17 +556,24 @@ export async function hall(like: HouseLike & {player: string}): Promise<{whole: 
     const rx0 = W / 2 + 0.42, zr = D / 2 - back / 2, drop = over * pitch, sz = back / 2 + over
     const inTower = (p: Vector3) => abs(p.x - tx) < T / 2 - 0.05 && abs(p.z - tz) < T / 2 - 0.05
     const wingTop = (x: number) => cap + wingRise - abs(x - wx) * pitch, rangeTop = (z: number) => cap + rise - abs(z - zr) * pitch
+    await rest()
     slates([-rx0, cap - drop, zr - sz], [rx0, cap - drop, zr - sz], [rx0, cap + rise, zr], [-rx0, cap + rise, zr], {not: p => inTower(p) || p.y < wingTop(p.x) - 0.04 && abs(p.x - wx) < Ww / 2 + over})
+    await rest()
     slates([rx0, cap - drop, zr + sz], [-rx0, cap - drop, zr + sz], [-rx0, cap + rise, zr], [rx0, cap + rise, zr])
+    await rest()
     ridge([-rx0, cap + rise + 0.05, zr], [rx0, cap + rise + 0.05, zr])
     const wz = front - out - 0.5, ww = Ww / 2 + over, meet = zr
-    for (const s of [-1, 1]) slates([wx + s * ww, cap - drop, wz], [wx + s * ww, cap - drop, meet], [wx, cap + wingRise, meet], [wx, cap + wingRise, wz], {not: p => inTower(p) || p.y < rangeTop(p.z) - 0.04})
+    for (const s of [-1, 1]) { await rest(); slates([wx + s * ww, cap - drop, wz], [wx + s * ww, cap - drop, meet], [wx, cap + wingRise, meet], [wx, cap + wingRise, wz], {not: p => inTower(p) || p.y < rangeTop(p.z) - 0.04}) }
+    await rest()
     ridge([wx, cap + wingRise + 0.05, wz], [wx, cap + wingRise + 0.05, zr - (rise - wingRise) / pitch + 0.2])
+    await rest()
     for (const s of [-1, 1]) barge({x: s * (rx0 - 0.02), z: zr, turn: s * -PI / 2}, sz * 2, rise + drop, cap - drop)
     barge({x: wx, z: wz + 0.02, turn: 0}, ww * 2, wingRise + drop, cap - drop)
+    await rest()
     // rafters' ends under the eaves
     if (!ruin) { c.of('roof', 'frame'); for (const s of [-1, 1]) for (let k = 0, n = round(W / 0.62); k <= n; k++) { const x = (k / n - 0.5) * W; if (s < 0 && x > tx - T / 2 && x < wx + Ww / 2 + 0.1) continue; c.box('oak', x, cap - drop * 0.42 - 0.24, zr + s * (back / 2 + over * 0.42), 0.12, 0.15, over * 1.2, {rx: s * atan2(pitch, 1), tone: 0.84}) } }
 
+    await rest()
     // ── small windows in the roof
     const dormer = (x: number, s: number) => {
         if (ruin) return
@@ -570,9 +594,10 @@ export async function hall(like: HouseLike & {player: string}): Promise<{whole: 
         barge({x, z: dz - f * 0.27, turn: w.turn}, e * 2, low, y + h + up - low, {small: true})
     }
     const freeL = [-W / 2 + 0.9, tx - T / 2 - 0.5], freeR = [wx + Ww / 2 + over + 0.3, W / 2 - 0.9]
-    for (const [a, b] of [freeL, freeR]) if (b - a > 1.3) { const n = max(1, Math.floor((b - a) / 2.2)); for (let k = 0; k < n; k++) dormer(a + (b - a) * (k + 0.5) / n, -1) }
-    for (let k = 0, n = max(1, round(W / 4.4)); k < n; k++) dormer(((k + 0.5) / n - 0.5) * (W - 1.6), 1)
+    for (const [a, b] of [freeL, freeR]) if (b - a > 1.3) { const n = max(1, Math.floor((b - a) / 2.2)); for (let k = 0; k < n; k++) { await rest(); dormer(a + (b - a) * (k + 0.5) / n, -1) } }
+    for (let k = 0, n = max(1, round(W / 4.4)); k < n; k++) { await rest(); dormer(((k + 0.5) / n - 0.5) * (W - 1.6), 1) }
 
+    await rest()
     // ── chimneys: one up the left gable, broad below; one through the ridge
     const stack = (x: number, z: number, from: number, to: number, w: number, d: number) => {
         if (ruin) return
@@ -592,6 +617,7 @@ export async function hall(like: HouseLike & {player: string}): Promise<{whole: 
         stack(W * 0.34, zr + 0.35, top + rise - 1.3, top + rise + 1.25, 1.25, 0.72)
     }
 
+    await rest()
     // ── the tower: stone up to the eaves, the clock, the bell under its arches, a high roof
     const shaft = max(top + 1.1, top + wingRise * 0.42), clock = 2.25, bell = 2.15, spire = T * 1.75
     plinth(tx, tz, T, T, 'tower')
@@ -646,6 +672,7 @@ export async function hall(like: HouseLike & {player: string}): Promise<{whole: 
         c.solid('oak', [[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([a, b]) => [[tx + a * (flare - 0.05), Y - 0.03, tz + b * (flare - 0.05)], [tx + a * waist * 0.96, yw - 0.06, tz + b * waist * 0.96]] as P3[]), [[0, 2, 4, 6], [1, 3, 5, 7], [0, 2, 3, 1], [2, 4, 5, 3], [4, 6, 7, 5], [6, 0, 1, 7]], DARK)
         const rot = (k: number, x: number, z: number): [number, number] => { const a = k * PI / 2; return [tx + cos(a) * x + sin(a) * z, tz - sin(a) * x + cos(a) * z] }
         for (let k = 0; k < 4; k++) {
+            await rest()
             const P = (x: number, y: number, z: number): P3 => { const [a, b] = rot(k, x, z); return [a, y, b] }
             slates(P(-flare, Y, -flare), P(flare, Y, -flare), P(waist, yw, -waist), P(-waist, yw, -waist), {part: 'tower', wide: 0.29, show: 0.21})
             slates(P(-waist, yw, -waist), P(waist, yw, -waist), P(0.03, tip, -0.03), P(-0.03, tip, -0.03), {part: 'tower', wide: 0.27, show: 0.22})
@@ -659,6 +686,7 @@ export async function hall(like: HouseLike & {player: string}): Promise<{whole: 
         c.at(tx, tip + 1.18, tz, () => { c.beam('gold', [-0.45, 0, 0], [0.45, 0, 0], 0.035); c.plate('gold', [[0.4, 0.09], [0.62, 0], [0.4, -0.09]], 0, 0.03, 1); c.plate('gold', [[-0.3, 0.12], [0.1, 0.1], [0.26, 0.26], [0.2, 0.42], [0.08, 0.3], [-0.12, 0.26]], 0, 0.05, 1); c.plate('gold', [[-0.12, 0.2], [-0.3, 0.12], [-0.46, 0.32], [-0.4, 0.5], [-0.24, 0.42]], 0, 0.04, 1.05); c.plate('gold', [[0.24, 0.36], [0.36, 0.33], [0.25, 0.29]], 0, 0.03, 1); c.plate('paint', [[0.12, 0.4], [0.22, 0.42], [0.22, 0.52], [0.16, 0.47], [0.11, 0.5]], 0, 0.035, 1) }, 0.7)
     }
 
+    await rest()
     // ── what grows on it: more the older it is
     const old = min(1, 0.45 + like.age / 300)
     const ivy = (x: number, z: number, nx: number, nz: number, high: number) => {
@@ -672,14 +700,24 @@ export async function hall(like: HouseLike & {player: string}): Promise<{whole: 
             if (r() < 0.16) for (let k = 1, d = r() < 0.5 ? -1 : 1; k < 4; k++) leaf_(a + d * k * 0.2, y + k * 0.05 + r() * 0.06, 0.15 - k * 0.02)
         }
     }
-    for (let k = 0, n = round(5 * old); k < n; k++) { ivy(W / 2 - 0.2 - k * 0.42, zf - 0.08, 0, -1, top * (0.7 - k * 0.13) * (0.7 + r() * 0.5)); if (k < n - 1) ivy(W / 2 + 0.08, zf + 0.25 + k * 0.42, 1, 0, top * (0.6 - k * 0.14) * (0.7 + r() * 0.5)) }
+    for (let k = 0, n = round(5 * old); k < n; k++) { await rest(); ivy(W / 2 - 0.2 - k * 0.42, zf - 0.08, 0, -1, top * (0.7 - k * 0.13) * (0.7 + r() * 0.5)); await rest(); if (k < n - 1) ivy(W / 2 + 0.08, zf + 0.25 + k * 0.42, 1, 0, top * (0.6 - k * 0.14) * (0.7 + r() * 0.5)) }
+    await rest()
     for (const x of [-W / 2 + 0.6, W / 2 - 2.4]) green('flowering', x, 0, zf - 0.75, 0.42 + r() * 0.12)
 
     const cloth = paint('Hall cloth ' + like.player, {kind: KIND.painted, accent: like.player}, true)
     const extra: Record<string, () => Material> = {gold, glow, moss, cloth: () => cloth}
-    const parts = c.parts(name => extra[name]?.() ?? mats.get(name) ?? mats.get('oak')!), whole = new Object3D()
+    await rest()
+    const parts = await c.parts(name => extra[name]?.() ?? mats.get(name) ?? mats.get('oak')!, rest), whole = new Object3D()
+    await rest()
     const plants = new Object3D()
-    if (leaf.triangles) plants.add(leafy(leaf, 'Leaves', leaves()))
+    if (leaf.triangles) {
+        const near = leaf.mesh('Leaves', leaves())
+        await rest()
+        const few = lighter(leaf)
+        await rest()
+        plants.add(leafyOf(near, few.mesh('Leaves', leaves())))
+        await rest()
+    }
     if (flowers.triangles) plants.add(flowers.mesh('Blossoms', blooms(), false))
     for (const o of Object.values(parts)) whole.add(o)
     whole.add(plants)

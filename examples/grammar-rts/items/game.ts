@@ -541,7 +541,16 @@ export class Game {
     }
     /** where nothing grows on a home's plot, on the land */
     private _floors(h: House) { return this._on(h, FLOORS) }
-    private _corn(built: House[]) { this._field.acres([...built.filter(h => isHome(h.looks) && !(this._tended && h.id === this.town.without)).flatMap(h => this._on(h, ['Corn'])), ...this._tended ? this._laid_(this._tended.pieces, this._tended, ['Corn']) : []].map(f => [f.x, f.z, f.wide - 0.6, f.deep - 0.6])) }
+    /** what of the plots is the land's own: corn, and the squares of towns */
+    private _corn(built: House[]) {
+        const own = (name: string) => [...built.filter(h => isHome(h.looks) && !(this._tended && h.id === this.town.without)).flatMap(h => this._on(h, [name])), ...this._tended ? this._laid_(this._tended.pieces, this._tended, [name]) : []], squares = own('Square').map((f): [number, number, number, number] => [f.x, f.z, f.wide, f.deep])
+        this._field.squares(squares, this._founds)
+        if (squares.length) this._founds = false
+        this._field.acres(own('Corn').map(f => [f.x, f.z, f.wide - 0.6, f.deep - 0.6]))
+    }
+    /** a town was just founded: its square is laid stone by stone */
+    founds() { this._founds = true }
+    private _founds = false
     /** a home that is being pulled: the land about it goes with it, what grows and what does not */
     private _tended: {x: number, z: number, rot: number, wide: number, deep: number, pieces: Piece[]} | null = null
     /** the land under it, as level as it will be: by cell, how high it was, and in its middle */
@@ -568,7 +577,7 @@ export class Game {
             }
         }
         for (const [k, was] of this._evened) if (!seen.has(k)) { if (was[4] !== was[2]) cells.push({x: was[0], z: was[1], height: was[2]}); this._evened.delete(k) }
-        if (cells.length) this._field.change(cells)
+        if (cells.length) this._field.change(cells, !!home)
     }
     private _tendedAt = 0
     private _tendsGround = false
@@ -590,7 +599,7 @@ export class Game {
     }
     private _laid_(pieces: Piece[], h: {x: number, z: number, rot: number}, names: string[]) {
         const a = -h.rot * Math.PI / 2, c = Math.round(Math.cos(a)), n = Math.round(Math.sin(a)), across = h.rot % 2 === 1
-        return pieces.filter(p => names.includes(p.name)).map(p => { const less = p.name === 'House' ? 1 : p.name === 'Path' ? -0.15 : p.name === 'Haystack' ? 1.4 : p.name === 'Corn' ? 0 : 0.25; return {x: h.x + c * p.x + n * p.z, z: h.z - n * p.x + c * p.z, wide: (across ? p.deep : p.wide) - less, deep: (across ? p.wide : p.deep) - less} })
+        return pieces.filter(p => names.includes(p.name)).map(p => { const less = p.name === 'House' ? 1 : p.name === 'Path' ? -0.15 : p.name === 'Haystack' ? 1.4 : p.name === 'Corn' || p.name === 'Square' ? 0 : 0.25; return {x: h.x + c * p.x + n * p.z, z: h.z - n * p.x + c * p.z, wide: (across ? p.deep : p.wide) - less, deep: (across ? p.wide : p.deep) - less} })
     }
     /** where light falls out of windows in the evening: of what was built, and of the first things */
     lamps(): [number, number, number, number][] {
@@ -725,7 +734,7 @@ export class Game {
         // (turned by quarters: as wide as it was deep)
         const at = (a: number, b: number, wide: number, deep: number): Box => { const mx = x + c * a + n * b, mz = z - n * a + c * b, w = (across ? deep : wide) / 2, d = (across ? wide : deep) / 2; return {x0: mx - w, z0: mz - d, x1: mx + w, z1: mz + d} }
         const {wide, deep} = this._floor(id === 'town-centre' ? 'town-hall' : 'cottage'), more = id === 'town-centre' ? 0 : id === 'cottage' ? 0.6 : 0, house = at(home?.x ?? 0, home?.z ?? 0, wide + more, deep + more)
-        const solid = pieces.filter(p => !['Path', 'Flag', 'Bush', 'House'].includes(p.name)).map(p => { const own = STANDS[p.name]; return at(p.x, p.z, own ? Math.min(own, p.wide) : p.wide, own ? Math.min(own, p.deep) : p.deep) })
+        const solid = pieces.filter(p => !['Path', 'Flag', 'Bush', 'House', 'Square'].includes(p.name)).map(p => { const own = STANDS[p.name]; return at(p.x, p.z, own ? Math.min(own, p.wide) : p.wide, own ? Math.min(own, p.deep) : p.deep) })
         const lot = pieces.length ? at(0, 0, t.number(id, 'wide'), t.number(id, 'deep')) : house, d = (house.z1 - house.z0) / 2 + 0.9
         return {owner: id === 'town-centre' ? k : 0, type: id === 'town-centre' ? 'hall' : 'house', turn, lot, house, solid, door: [(house.x0 + house.x1) / 2 - n * (across ? (house.x1 - house.x0) / 2 + 0.9 : d), (house.z0 + house.z1) / 2 - c * d]}
     }

@@ -7,21 +7,36 @@ import type {GroundState} from './state.js'
 // What people make of the ground: a road, its stones fitted to each other over all of the land beforehand, so that two roads
 // that meet are one; a terrace, level ground held by a wall of laid stones.
 
-interface Face {at: Vector3[], tone: number}
+export interface Face {at: Vector3[], tone: number}
 const fract = (v: number) => v - Math.floor(v), hash = (x: number, z: number, k: number) => fract(Math.sin(x * 127.1 + z * 311.7 + k * 74.7) * 43758.5453)
 /** the stones' middles: one in every square of so many metres, off its middle */
 const CELL = 0.74
 const seed = (i: number, j: number): [number, number] => [(i + 0.5 + (hash(i, j, 1) - 0.5) * 0.72) * CELL, (j + 0.5 + (hash(i, j, 2) - 0.5) * 0.72) * CELL]
 
-/** the stone of a square: its outline, all that is nearer to its middle than to another's, less a joint */
-export function flagstone(i: number, j: number): {x: number, z: number, line: [number, number][]} {
+/** what of an outline is on this side of a line across (dx, dz), so far off */
+const cut = (all: [number, number][], dx: number, dz: number, h: number) => all.flatMap((p, k) => {
+    const q = all[(k + 1) % all.length], dp = p[0] * dx + p[1] * dz - h, dq = q[0] * dx + q[1] * dz - h, t = dp / (dp - dq)
+    return [...dp <= 0 ? [p] : [], ...dp * dq < 0 ? [[p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t] as [number, number]] : []]
+})
+/** a stone from its outline: its top, a worn edge, its sides down into the ground */
+function laidStone(line: [number, number][], x: number, z: number, tone: number, high: number, ground: (x: number, z: number) => number): Face[] {
+    const V = (p: [number, number], inn: number, y: number) => { const a = p[0] + (x - p[0]) * inn, b = p[1] + (z - p[1]) * inn; return new Vector3(a, ground(a, b) + y, b) }, n = line.length
+    const top = line.map(p => V(p, 0.10, high)), edge = line.map(p => V(p, 0.02, high - 0.025)), foot = line.map(p => V(p, 0, -0.10)), f: Face[] = [{at: top, tone}]
+    for (let k = 0; k < n; k++) { const q = (k + 1) % n; f.push({at: [top[k], top[q], edge[q], edge[k]], tone: tone * 1.22}, {at: [edge[k], edge[q], foot[q], foot[k]], tone: tone * 0.72}) }
+    return f
+}
+
+const stones = new Map<number, ReturnType<typeof shaped>>()
+/** the stone of a square: its outline, all that is nearer to its middle than to another's, less a joint. (The same one each time: worked out once) */
+export function flagstone(i: number, j: number) {
+    const key = i * 40009 + j
+    let s = stones.get(key)
+    if (!s) { if (stones.size > 20000) stones.clear(); stones.set(key, s = shaped(i, j)) }
+    return s
+}
+function shaped(i: number, j: number): {x: number, z: number, line: [number, number][]} {
     const [x, z] = seed(i, j)
     let line: [number, number][] = [[-1, -1], [1, -1], [1, 1], [-1, 1]]
-    /** what of an outline is on this side of a line across (dx, dz), so far off */
-    const cut = (all: [number, number][], dx: number, dz: number, h: number) => all.flatMap((p, k) => {
-        const q = all[(k + 1) % all.length], dp = p[0] * dx + p[1] * dz - h, dq = q[0] * dx + q[1] * dz - h, t = dp / (dp - dq)
-        return [...dp <= 0 ? [p] : [], ...dp * dq < 0 ? [[p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t] as [number, number]] : []]
-    })
     for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) {
         if (!a && !b) continue
         const [ox, oz] = seed(i + a, j + b), l = Math.hypot(ox - x, oz - z)
@@ -43,14 +58,57 @@ export class Road {
             const s = flagstone(i, j), far = Math.hypot(s.x - x, s.z - z)
             if (far > r - 0.34 + (hash(i, j, 5) - 0.5) * 0.3 || s.line.length < 3) continue
             this._has.add(key)
-            const tone = 0.72 + hash(i, j, 3) * 0.46, high = 0.05 + hash(i, j, 4) * 0.03, V = (p: [number, number], inn: number, y: number) => { const a = p[0] + (s.x - p[0]) * inn, b = p[1] + (s.z - p[1]) * inn; return new Vector3(a, ground(a, b) + y, b) }
-            const top = s.line.map(p => V(p, 0.10, high)), edge = s.line.map(p => V(p, 0.02, high - 0.025)), foot = s.line.map(p => V(p, 0, -0.10)), n = s.line.length
-            const f: Face[] = [{at: top, tone}]
-            for (let k = 0; k < n; k++) { const q = (k + 1) % n; f.push({at: [top[k], top[q], edge[q], edge[k]], tone: tone * 1.22}, {at: [edge[k], edge[q], foot[q], foot[k]], tone: tone * 0.72}) }
-            out.push({faces: f, x: s.x, z: s.z, far})
+            out.push({faces: laidStone(s.line, s.x, s.z, 0.72 + hash(i, j, 3) * 0.46, 0.05 + hash(i, j, 4) * 0.03, ground), x: s.x, z: s.z, far})
         }
         return out.sort((a, b) => a.far - b.far)
     }
+}
+
+/** the cut stones along a square's edge are so wide; its rose is at least and at most so large (its half) */
+const KERB = 0.36, ROSE = [1.2, 2.7]
+/** The stones of a town's square: the same as a road's, so that what is pulled is its edge and not its stones; cut ones all round it, and a
+ * rose in its middle. `far`: how far each is from there. A little higher than a road: where one runs onto it the square lies over it */
+export function square(x: number, z: number, wide: number, deep: number, ground: (x: number, z: number) => number): {faces: Face[], x: number, z: number, far: number}[] {
+    const out: {faces: Face[], x: number, z: number, far: number}[] = [], a = wide / 2, b = deep / 2, R = Math.min(ROSE[1], Math.min(wide, deep) * 0.3), rose = R >= ROSE[0] ? R : 0
+    const lay = (line: [number, number][], tone: number, high: number) => {
+        if (line.length < 3) return
+        const mx = line.reduce((s, p) => s + p[0], 0) / line.length, mz = line.reduce((s, p) => s + p[1], 0) / line.length
+        let area = 0
+        line.forEach((p, k) => { const q = line[(k + 1) % line.length]; area += (p[0] - mx) * (q[1] - mz) - (q[0] - mx) * (p[1] - mz) })
+        // (a splinter is no stone)
+        if (Math.abs(area) / 2 < 0.012) return
+        const y = ground(mx, mz)
+        out.push({faces: laidStone(line, mx, mz, tone, high, () => y), x: mx, z: mz, far: Math.hypot(mx - x, mz - z)})
+    }
+    // its edge: a stone in each corner, and along each side as many as fit
+    const J = 0.014, block = (x0: number, z0: number, x1: number, z1: number, k: number) => lay([[x0 + J, z0 + J], [x1 - J, z0 + J], [x1 - J, z1 - J], [x0 + J, z1 - J]], 0.98 + 0.24 * hash(k, Math.round(wide), 6), 0.105)
+    for (const s of [-1, 1]) for (const t of [-1, 1]) block(x + Math.min(s * a, s * (a - KERB)), z + Math.min(t * b, t * (b - KERB)), x + Math.max(s * a, s * (a - KERB)), z + Math.max(t * b, t * (b - KERB)), s * 3 + t)
+    for (const [long, across, alongX] of [[a, b, true], [b, a, false]] as const) {
+        const n = Math.max(1, Math.round((long - KERB) * 2 / 0.82)), each = (long - KERB) * 2 / n
+        for (const s of [-1, 1]) for (let k = 0; k < n; k++) {
+            const u = -long + KERB + k * each, v = Math.min(s * across, s * (across - KERB))
+            if (alongX) block(x + u, z + v, x + u + each, z + v + KERB, k * 7 + s); else block(x + v, z + u, x + v + KERB, z + u + each, k * 11 + s)
+        }
+    }
+    // the stones of the land's roads within it
+    const ia = a - KERB - J, ib = b - KERB - J
+    for (let j = Math.floor((z - b) / CELL) - 1; j <= Math.floor((z + b) / CELL) + 1; j++) for (let i = Math.floor((x - a) / CELL) - 1; i <= Math.floor((x + a) / CELL) + 1; i++) {
+        const s = flagstone(i, j)
+        let line = cut(cut(cut(cut(s.line, 1, 0, x + ia), -1, 0, ia - x), 0, 1, z + ib), 0, -1, ib - z)
+        const dx = s.x - x, dz = s.z - z, d = Math.hypot(dx, dz)
+        if (rose && d < rose + 1 && d > 1e-6) line = cut(line, -dx / d, -dz / d, -(x * dx + z * dz) / d - rose - 0.02)
+        lay(line, 0.74 + hash(i, j, 3) * 0.40, 0.08 + hash(i, j, 4) * 0.016)
+    }
+    // the rose: a round stone, and about it rings of cut ones, light and dark by turns
+    if (rose) {
+        const at = (r: number, w: number): [number, number] => [x + Math.cos(w) * r, z + Math.sin(w) * r], T = Math.PI * 2
+        lay(Array.from({length: 14}, (_, k) => at(rose * 0.15, k / 14 * T)), 1.24, 0.1)
+        for (const [r0, r1, n, tones] of [[0.16, 0.42, 8, [0.66, 1.16]], [0.42, 0.74, 16, [1.12, 0.72]], [0.74, 0.865, 24, [0.62, 0.62]], [0.865, 1, 24, [1.14, 1.02]]] as [number, number, number, [number, number]][]) for (let k = 0; k < n; k++) {
+            const g0 = 0.011 / (r0 * rose), g1 = 0.011 / (r1 * rose), w0 = k / n * T, w1 = (k + 1) / n * T, m = (w0 + w1) / 2
+            lay([at(r0 * rose + 0.011, w0 + g0), at(r1 * rose - 0.011, w0 + g1), at((r1 * rose - 0.011) / Math.cos((w1 - w0) / 4) ** 0.5, m), at(r1 * rose - 0.011, w1 - g1), at(r0 * rose + 0.011, w1 - g0)], tones[k % 2] * (0.95 + 0.1 * hash(k, n, 8)), 0.094 + 0.006 * hash(k, n, 9))
+        }
+    }
+    return out
 }
 
 export interface Terrace {x0: number, z0: number, x1: number, z1: number, level: number}

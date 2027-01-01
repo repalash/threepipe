@@ -285,8 +285,8 @@ export class Match {
         this._agedAt = -999
         this._shut = with_.shut
         const of = (b: Building) => b.builtAt > 0 ? undefined : this._stands.get(b.tx + ',' + b.tz), shapes: Shapes = {
-            solid: b => { const s = of(b); return s ? [s.house, ...s.solid].map(off) : undefined }, house: b => { const s = of(b); return s ? off(s.house) : this._lotOf(b) },
-            door: b => { const s = of(b); return s ? [s.door[0] + h, s.door[1] + h] : [b.x, b.tz * TILE - 1] }, shut: with_.shut && ((x, z) => with_.shut!(x - h, z - h)),
+            solid: b => { const s = of(b), open = s ? null : this._squareOf(b); return s ? [s.house, ...s.solid].map(off) : open ? [open.behind] : undefined }, house: b => { const s = of(b); return s ? off(s.house) : this._lotOf(b) },
+            door: b => { const s = of(b); return s ? [s.door[0] + h, s.door[1] + h] : this._squareOf(b)?.gate ?? [b.x, b.tz * TILE - 1] }, shut: with_.shut && ((x, z) => with_.shut!(x - h, z - h)),
         }
         const life: Life = {on: r => this._on(r as RuleId), num: this._num, yard: {x: with_.yard.x + h, z: with_.yard.z + h}, round: with_.round.map(([x, z]) => [x + h, z + h])}
         // (opponent-rule 3: when each comes first, and with how many)
@@ -355,6 +355,15 @@ export class Match {
         this.state.horn = d.horn
         this._agedAt = d.agedAt
         this._ready()
+    }
+    /** a town's square is open to all: what of its lot lies behind it, and the place before its gate (null: it has none) */
+    private _squareOf(b: Building): {behind: Box, gate: [x: number, z: number]} | null {
+        const wide = b.look?.Home ? b.look.square ?? 0 : 0
+        if (wide <= 1) return null
+        // (its front is to -z; turned by quarters to +x, +z, -x)
+        const l = this._lotOf(b), r = (b.rot % 4 + 4) % 4, behind = {...l}, gate: [number, number] = [b.x, b.z]
+        if (r === 0) { behind.z0 += wide; gate[1] = behind.z0 - 1.5 } else if (r === 1) { behind.x1 -= wide; gate[0] = behind.x1 + 1.5 } else if (r === 2) { behind.z1 -= wide; gate[1] = behind.z1 + 1.5 } else { behind.x0 += wide; gate[0] = behind.x0 - 1.5 }
+        return {behind, gate}
     }
     private _lotOf(b: Building): Box { return {x0: b.tx * TILE, z0: b.tz * TILE, x1: (b.tx + b.w) * TILE, z1: (b.tz + b.h) * TILE} }
     /** the player's town centre: the first town's, or, if that one is gone, another town's */

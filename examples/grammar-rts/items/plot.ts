@@ -119,12 +119,18 @@ interface Engine {
     grammarInterpreter(g: unknown): {setAttr(name: string, value: number): void, seed: number | bigint, derive(scope: unknown, rule: string): {terminals: {mesh_id: string, scope: {position: number[], size: number[]}}[]}}
     scopeNew(position: number[], rotation: number[], size: number[]): unknown
 }
-/** The plot laid out by its rules */
+/** the rules as each engine has read them: once, a plot is laid out anew for every step it is pulled */
+const read = new WeakMap<Engine, unknown>()
+/** The plot laid out by its rules. A town's has its square before the gate (`Square`: how deep): paved, as wide as the plot. The rules lay out what is
+ * behind it, so that all else on a plot is the same with a square and without */
 export function layout(engine: Engine, wide: number, deep: number, seed: number, attrs: Record<string, number>): Piece[] {
-    const it = engine.grammarInterpreter(engine.parseGrammarText(PLOT_GRAMMAR))
+    let rules = read.get(engine)
+    if (!rules) read.set(engine, rules = engine.parseGrammarText(PLOT_GRAMMAR))
+    const it = engine.grammarInterpreter(rules)
     it.seed = seed
-    for (const [k, v] of Object.entries(attrs)) it.setAttr(k, v)
-    return it.derive(engine.scopeNew([-wide / 2, 0, -deep / 2], [0, 0, 0, 1], [wide, 0.01, deep]), 'Plot').terminals.map(({mesh_id: name, scope: {position: [x, , z], size: [w, , d]}}) => ({name, x: x + w / 2, z: z + d / 2, wide: w, deep: d}))
+    const {Square = 0, ...own} = attrs, paved = Square > 1 ? Square : 0
+    for (const [k, v] of Object.entries(own)) it.setAttr(k, v)
+    return [...paved ? [{name: 'Square', x: 0, z: (paved - deep) / 2, wide, deep: paved}] : [], ...it.derive(engine.scopeNew([-wide / 2, 0, paved - deep / 2], [0, 0, 0, 1], [wide, 0.01, deep - paved]), 'Plot').terminals.map(({mesh_id: name, scope: {position: [x, , z], size: [w, , d]}}) => ({name, x: x + w / 2, z: z + d / 2, wide: w, deep: d}))]
 }
 let engine: Promise<Engine> | undefined
 let ready: Engine | undefined

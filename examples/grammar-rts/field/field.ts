@@ -19,7 +19,7 @@ import {type MadeLike, sizeOf} from '../play/made.js'
 import {Crags, crags} from './crags.js'
 import {grainLike, SandGrains} from './sand.js'
 import {fill, type Pond, pond} from './pond.js'
-import {levelled, Road, terrace, type Terrace, wallOf} from './roads.js'
+import {levelled, Road, square, terrace, type Terrace, wallOf} from './roads.js'
 import {type Dots, edged, Flowers, MEADOW, type Meadow, meadowMap, meadowTexture} from './meadow.js'
 import {type Box, growing, Undergrowth} from './undergrowth.js'
 import {type Rect, footing, type Brush, GroundState, type Stroke, TICK} from './state.js'
@@ -138,13 +138,45 @@ export class Field {
         this._in = {...what}
         this.apply()
     }
-    private _yards = new Map<string, {was: ReturnType<GroundState['yard']>}>()
-    /** where work is done the earth is trodden: so many lots, by their middles and sizes */
-    yards(all: [x: number, z: number, wide: number, deep: number][]) {
-        const want = new Map(all.map(y => [y.join(), y])), about = ([x, z, w, d]: number[]): Box => [x - w / 2 - 1, z - d / 2 - 1, x + w / 2 + 1, z + d / 2 + 1]
-        for (const [k, y] of this._yards) if (!want.has(k)) { this.state.unyard(y.was); this._yards.delete(k); this._dirty = spread(this._dirty, about(k.split(',').map(Number))) }
-        for (const [k, y] of want) if (!this._yards.has(k)) { this._yards.set(k, {was: this.state.yard(...y)}); this._dirty = spread(this._dirty, about(y)) }
+    /** the lots that lie on it, by their middles and sizes: yards and squares, and how trodden each is */
+    private _lots = new Map<string, {of: 'yard' | 'square', at: [x: number, z: number, wide: number, deep: number, much: number], rect: Rect}>()
+    /** those of a kind, all there are. (They may change every frame, while a plot is pulled) */
+    private _lie(of: 'yard' | 'square', all: number[][], much: number) {
+        const want = new Map(all.map(y => [of + y.join(), [...y, much] as [number, number, number, number, number]])), part: Rect[] = [], about = ([x, z, w, d]: number[]): Box => [x - w / 2 - 1, z - d / 2 - 1, x + w / 2 + 1, z + d / 2 + 1]
+        for (const [k, l] of this._lots) if (l.of === of && !want.has(k)) { this.state.unyard(l.rect); this._lots.delete(k); part.push(l.rect); this._dirty = spread(this._dirty, about(l.at)) }
+        for (const gone of [...part]) for (const l of this._lots.values()) if (l.rect[0] <= gone[2] && l.rect[2] >= gone[0] && l.rect[1] <= gone[3] && l.rect[3] >= gone[1]) this.state.yard(...l.at, l.of === 'square', gone)
+        for (const [k, at] of want) if (!this._lots.has(k)) { const rect = this.state.yard(...at, of === 'square'); this._lots.set(k, {of, at, rect}); part.push(rect); this._dirty = spread(this._dirty, about(at)) }
+        for (const p of part) if (!resend(this._v.viewer.renderManager.webglRenderer, this.state.map, p)) this.state.map.needsUpdate = true
         if (this._dirty) { this._touched = performance.now(); this._v.viewer.setDirty() }
+    }
+    /** where work is done the earth is trodden: so many lots */
+    yards(all: [x: number, z: number, wide: number, deep: number][]) { this._lie('yard', all, 235) }
+    /** The squares of towns, all there are. `fresh`: one that is new is laid stone by stone, from its middle on */
+    private _squares = new Map<string, Laid>()
+    private _spare: Laid[] = []
+    squares(all: [x: number, z: number, wide: number, deep: number][], fresh = false) {
+        const height = (x: number, z: number) => this.land.height(x, z)
+        // (and as high as the land is there: it may have been laid level since)
+        const key = (q: number[]) => [...q.map(v => v.toFixed(2)), ...[-1, 0, 1].map(k => height(q[0] + k * q[2] / 2, q[1] + k * q[3] / 2).toFixed(3))].join(), want = new Map(all.map(q => [key(q), q]))
+        if (want.size === this._squares.size && [...want.keys()].every(k => this._squares.has(k))) return
+        for (const [k, l] of this._squares) if (!want.has(k)) { l.clear(); this._spare.push(l); this._squares.delete(k) }
+        for (const [k, [x, z, wide, deep]] of want) {
+            if (this._squares.has(k)) continue
+            let l = this._spare.pop()
+            if (!l) { l = new Laid('Square stones', slabs(), 0, 60000); l.mesh.castShadow = false; this._v.viewer.scene.addObject(l.mesh, {addToRoot: true}) }
+            this._squares.set(k, l)
+            const now = this._now, rows = new Set<number>()
+            for (const s of square(x, z, wide, deep, height)) {
+                const when = fresh ? now + 0.35 + s.far * 0.085 + 0.12 * Math.abs(Math.sin(s.x * 7.3 + s.z * 3.1)) : -9
+                l.add(s.faces, when)
+                // (heard as it goes outward, not every stone)
+                if (fresh && !rows.has(Math.round(s.far))) { rows.add(Math.round(s.far)); this._coming.push({x: s.x, y: height(s.x, s.z), z: s.z, t: when + 0.3, what: 'stone'}) }
+            }
+        }
+        this._coming.sort((a, b) => a.t - b.t)
+        this._lie('square', all, 215)
+        this._v.viewer.renderManager.resetShadows()
+        this._v.viewer.setDirty()
     }
     /** Corn on plots: middle, width and depth of each acre, all there are. (They may change every frame, while a plot is pulled) */
     private _acres = new Map<string, {rect: Rect, was: Uint8Array}>()
@@ -170,7 +202,7 @@ export class Field {
         const other = [...[...was].filter(([k]) => !is.has(k)), ...[...is].filter(([k]) => !was.has(k))]
         if (!other.length) return
         for (const [, {about: [x, z, r]}] of other) this._dirty = spread(this._dirty, [x - r - 3, z - r - 3, x + r + 3, z + r + 3])
-        this.ground.clear(places)
+        this.ground.clear(places, other.length < 200 ? other.map(([, {about: [x, z, r]}]) => [x - r, z - r, x + r, z + r]) : undefined, this._v.viewer.renderManager.webglRenderer)
         this._regrow()
         this._v.viewer.setDirty()
     }
@@ -268,7 +300,7 @@ export class Field {
         this._rivers(this.land.big?.rivers ?? [])
         if (this.land.big?.trail) this._do({tool: 'path', ...this.land.big.trail}, false)
         // (yards first: what is painted lies on them)
-        for (const [k, y] of this._yards) y.was = this.state.yard(...k.split(',').map(Number) as [number, number, number, number])
+        for (const l of this._lots.values()) l.rect = this.state.yard(...l.at, l.of === 'square')
         for (const s of [...this._in.village?.strokes ?? [], ...this.strokes]) this._do(s, false)
         this._changed = null
         this.grass.uniforms.stateMap.value = this.state.map
@@ -511,6 +543,7 @@ export class Field {
         const height = (x: number, z: number) => this.land.height(x, z)
         this._stones?.hold(height)
         this._walls?.hold(height)
+        for (const l of this._squares.values()) l.hold(height)
         return this._hand
     }
     /** what stands on it and keeps its ground */
@@ -649,7 +682,7 @@ export class Field {
         return true
     }
     /** stones on their way, to be told of when they lie */
-    private _coming: {x: number, y: number, z: number, t: number}[] = []
+    private _coming: {x: number, y: number, z: number, t: number, what?: 'stone'}[] = []
     private _rise({rect, from, to}: {rect: [number, number, number, number], from: Float32Array, to: Float32Array}, k: number) {
         const w = rect[2] - rect[0] + 1, n = this.state.n
         for (let j = rect[1]; j <= rect[3]; j++) for (let i = rect[0]; i <= rect[2]; i++) { const o = (j - rect[1]) * w + i - rect[0]; if (from[o] !== to[o]) this.land.samples[(j * n + i) * 2] = from[o] + (to[o] - from[o]) * k }
@@ -782,15 +815,24 @@ export class Field {
     /** grass, no sand, no way, not at the water */
     private _turfAt(x: number, z: number) { const [i, j] = this.state.rect(x, z, x, z), k = j * this.state.n + i, d = this.state.data; return !(this.land.sand[k] > 0.2) && d[k * 4 + 2] < 60 && d[k * 4] < 235 }
 
-    /** Cells changed by hand */
-    change(cells: Parameters<Land['change']>[0]) {
+    /** when something on the land was last pulled: till a while after, its ground stays fine (else it was made coarse and fine by turns) */
+    private _lived = 0
+    /** Cells changed by hand. `live`: many times a second, while something on it is pulled */
+    change(cells: Parameters<Land['change']>[0], live = false) {
         // (the land makes that part of itself anew: what was dug, raised and carved in it stays as deep and as high as it was)
         // (and what was painted with sand stays sand, unless it is the sand that is changed)
-        const sand = cells.some(o => o.cover !== undefined) ? null : this.land.sand.slice()
-        const s = this.land.samples, was = s.slice(), rect = this.land.change(cells), n = this.land.side, raw = this._raw
-        if (sand) for (let j = Math.max(0, rect[1]); j <= Math.min(n - 1, rect[3]); j++) for (let i = Math.max(0, rect[0]); i <= Math.min(n - 1, rect[2]); i++) this.land.sand[j * n + i] = sand[j * n + i]
-        for (let j = Math.max(0, rect[1]); j <= Math.min(n - 1, rect[3]); j++) for (let i = Math.max(0, rect[0]); i <= Math.min(n - 1, rect[2]); i++) { const k = j * n + i, by = was[k * 2] - raw[k]; raw[k] = s[k * 2]; if (by) s[k * 2] += by }
-        this.ground.update(rect)
+        const {land, _raw: raw} = this, s = land.samples, n = land.side, c = (v: number) => Math.min(n - 1, Math.max(0, v)), sand = !cells.some(o => o.cover !== undefined), renderer = live ? this._v.viewer.renderManager.webglRenderer : undefined
+        const [i0, j0, i1, j1] = land.reach(cells).map(c), w = i1 - i0 + 1, was = new Float32Array(w * (j1 - j0 + 1) * 2), part = this._box([i0, j0, i1, j1]), height = (x: number, z: number) => land.height(x, z)
+        const each = (f: (k: number, o: number) => void) => { for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) f(j * n + i, ((j - j0) * w + i - i0) * 2) }
+        each((k, o) => { was[o] = s[k * 2]; was[o + 1] = land.sand[k] })
+        // (the stones of a road that lies there go with it)
+        this._stones?.hold(height)
+        const rect = land.change(cells)
+        each((k, o) => { if (sand) land.sand[k] = was[o + 1]; const by = was[o] - raw[k]; raw[k] = s[k * 2]; if (by) s[k * 2] += by })
+        this._stones?.lift(part, height)
+        this.ground.update(rect, true, renderer)
+        if (live) this._lived = performance.now()
+        if (renderer && !resend(renderer, this.ground.sand, [i0, j0, i1, j1])) this.ground.sand.needsUpdate = true
         this.grass.span = this.ground.span
         this.grass.refresh()
         this.grains.refresh()
@@ -943,9 +985,10 @@ export class Field {
         if (this.streams.root.children.length) { u.streamTime.value = now % 3600; u.streamAge.value = Math.min(999, u.streamAge.value + dt); if (this.streams.grown()) this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
         if (this.crops?.triangles) { u.cropTime.value = now % 3600; u.cropTick.value = this._tick % 128; if (now - this._ripe > 15) { this._ripe = now; this.state.ripen(this._tick % 128) } this._v.viewer.setDirty() }
         const laid = this._now
-        while (this._coming.length && this._coming[0].t < laid) { const o = this._coming.shift()!; this.laid(o.x, o.y, o.z, 'wall') }
+        while (this._coming.length && this._coming[0].t < laid) { const o = this._coming.shift()!; this.laid(o.x, o.y, o.z, o.what ?? 'wall') }
         if (this.pools.some) { UNDER.labTime.value = this._wet.waterTime.value = now % 3600; this.pools.step(dt); this._v.viewer.setDirty() }
         if (this._stones?.step(laid)) { this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
+        for (const l of this._squares.values()) if (l.step(laid)) this._v.viewer.setDirty()
         if (this._walls?.step(laid)) { this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
         for (const r of [...this._rises]) {
             r.t += dt / 0.55
@@ -977,11 +1020,12 @@ export class Field {
             this.undergrowth?.lift(this._box(p), height)
             this._stones?.lift(this._box(p), height)
             this._walls?.lift(this._box(p), height)
+            for (const l of this._squares.values()) l.lift(this._box(p), height)
             // (the water goes by it a few times a second, and rises by itself in between; the sea finds new shores at once)
             if (performance.now() - this._pooled > 140 && (this._dug.length || this.pools.at(this._box(p), this.land.like.size / 2))) this._pool()
             this._v.viewer.renderManager.resetShadows()
             this._v.viewer.setDirty()
-        } else if (!this.shaping && !this._about && this.ground.rest()) this._v.viewer.setDirty()
+        } else if (!this.shaping && !this._about && performance.now() - this._lived > 500 && this.ground.rest()) this._v.viewer.setDirty()
         if (this.handled && this.rocks!.step(this.land, k => this.moved(k), this._at, this.land.water?.level ?? -1e9)) { this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
         if (this._strewn && !this.shaping && !this._going && performance.now() - this._strewn > 450) { this._strewn = 0; this._stands(); this._v.viewer.setDirty() }
         if (!this.shaping && (this._dirty || this._lifted) && (performance.now() - this._touched > 150 || performance.now() - this._grew > 300)) this._regrow()

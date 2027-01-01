@@ -22,7 +22,7 @@ export class Laid {
     private _last = -99
     private _room = 0
 
-    constructor(name: string, from: Material, /** 0: turned up out of the ground; 1: set down from above */ private _how: number) {
+    constructor(name: string, from: Material, /** 0: turned up out of the ground; 1: set down from above */ private _how: number, /** so many corners there is room for at first */ room = 6000) {
         const own = from.clone() as Material & IMaterial, was = from as Material & IMaterial
         for (const e of [...own.materialExtensions ?? []]) own.unregisterMaterialExtensions?.([e])
         own.registerMaterialExtensions?.([...was.materialExtensions ?? [], {
@@ -41,7 +41,7 @@ export class Laid {
         this.mesh.frustumCulled = false
         this.mesh.visible = false
         this.mesh.customDepthMaterial = depth
-        this._more(6000)
+        this._more(room)
     }
 
     private _more(n: number) {
@@ -81,7 +81,8 @@ export class Laid {
                 laidHow.setX(i, this._how)
             }
         }
-        for (const t of [p, q, c, uv, laid, laidHow] as BufferAttribute[]) { t.addUpdateRange(from * t.itemSize, n * t.itemSize); t.needsUpdate = true }
+        // (right after the last one it is sent with it: a thousand stones by themselves were six thousand messages to the graphics card)
+        for (const t of [p, q, c, uv, laid, laidHow] as BufferAttribute[]) { const l = t.updateRanges.at(-1); if (l && l.start + l.count === from * t.itemSize) l.count += n * t.itemSize; else t.addUpdateRange(from * t.itemSize, n * t.itemSize); t.needsUpdate = true }
         this.mesh.geometry.setDrawRange(0, this._count)
         this.mesh.visible = true
         this._last = Math.max(this._last, when)
@@ -112,7 +113,7 @@ export class Laid {
         }
         if (a >= 0) for (const t of [position, laid]) { t.addUpdateRange(a * t.itemSize, (b - a + 1) * t.itemSize); t.needsUpdate = true }
     }
-    clear() { this._known = -1; this._count = 0; this._last = -99; this.mesh.geometry.setDrawRange(0, 0); this.mesh.visible = false }
+    clear() { for (const t of Object.values(this.mesh.geometry.attributes) as BufferAttribute[]) t.clearUpdateRanges(); this._known = -1; this._count = 0; this._last = -99; this.mesh.geometry.setDrawRange(0, 0); this.mesh.visible = false }
     /** whether any is still coming */
     step(now: number): boolean { this._u.laidNow.value = now; return this.mesh.visible && now < this._last + 0.5 }
 }

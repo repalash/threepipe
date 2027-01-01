@@ -136,12 +136,13 @@ export class Undergrowth {
     }
     private _all: Grows[] = []
     /** what grows in one part of it is other now */
-    patch([x0, z0, x1, z1]: Box, now: Grows[], height: Outline) { this.set([...this._all.filter(g => g.x < x0 || g.x > x1 || g.z < z0 || g.z > z1), ...now], height) }
-    /** All that grows; what is drawn already stays as it is */
-    set(all: Grows[], height: Outline) {
+    patch(part: Box, now: Grows[], height: Outline) { const [x0, z0, x1, z1] = part; this.set([...this._all.filter(g => g.x < x0 || g.x > x1 || g.z < z0 || g.z > z1), ...now], height, part) }
+    /** All that grows; what is drawn already stays as it is. `part`: only there something is other (the squares it touches are gone through, not all the land) */
+    set(all: Grows[], height: Outline, part?: Box) {
         this._all = all
-        const shapes = this._shapes ??= this._make(), by = new Map<string, Grows[]>(), squares = new Map<string, Square>(), was = new Map(this._squares.flatMap(s => s.meshes.map(m => [m.by, m])))
-        for (const g of all) { const key = [Math.floor(g.x / SQUARE), Math.floor(g.z / SQUARE), g.sort, g.shape].join(), l = by.get(key); if (l) l.push(g); else by.set(key, [g]) }
+        const shapes = this._shapes ??= this._make(), by = new Map<string, Grows[]>(), squares = new Map<string, Square>()
+        const in_ = (x: number, z: number) => !part || x + SQUARE / 2 >= part[0] && x - SQUARE / 2 <= part[2] && z + SQUARE / 2 >= part[1] && z - SQUARE / 2 <= part[3], mid = (v: number) => (Math.floor(v / SQUARE) + 0.5) * SQUARE, same = this._squares.filter(s => !in_(s.x, s.z)), was = new Map(this._squares.filter(s => in_(s.x, s.z)).flatMap(s => s.meshes.map(m => [m.by, m])))
+        for (const g of all) { if (!in_(mid(g.x), mid(g.z))) continue; const key = [Math.floor(g.x / SQUARE), Math.floor(g.z / SQUARE), g.sort, g.shape].join(), l = by.get(key); if (l) l.push(g); else by.set(key, [g]) }
         const at = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), p = new Vector3(), one = new Vector3()
         for (const [key, l] of by) {
             const [i, j, sort, shape] = key.split(','), k = i + ',' + j, [gs, m] = shapes[sort as Sort], places = l.map(g => [g.x, height(g.x, g.z), g.z].map(v => v.toFixed(3)).join()).sort(), made = key + ' ' + places.join(' '), old = was.get(made)
@@ -159,7 +160,7 @@ export class Undergrowth {
             s.meshes.push({mesh, far: SEEN[sort as Sort], by: made})
         }
         for (const {mesh} of was.values()) { mesh.removeFromParent(); mesh.dispose() }
-        this._squares = [...squares.values()]
+        this._squares = [...same, ...squares.values()]
     }
     /** the ground moved there: what grows goes with it */
     lift([x0, z0, x1, z1]: Box, height: Outline) {

@@ -16,7 +16,7 @@ import type {Shaping} from '../field/sculpt.js'
 import {children} from './keep-dom.js'
 import type {Table} from './table.js'
 import {Handles} from './handles.js'
-import {homeSize, homeTable, HOUSE, isHome, isTown, lookOf, PLOT, TOWN} from './own-home.js'
+import {homeSize, homeTable, HOUSE, isHome, isTown, type Lot, lookOf, lotOf, PLOT, pulled, townsWith} from './own-home.js'
 import {LONGEST, nameFor, townsOf} from './town-names.js'
 import {LiveHome} from './live-home.js'
 import {layoutNow} from './plot.js'
@@ -419,17 +419,23 @@ export class Sandbox {
     private _home: Record<string, number> = {Home: 1}
     private _rollHome() { const t = this._d.table, any = (id: string) => { const q = t.get(id).settings!.seed as {min: number, max: number}; return q.min + Math.floor(Math.random() * (q.max - q.min + 1)) }; this._home = {Home: 1, seed: any(PLOT), 'h.seed': any(HOUSE)} }
     /** the next town: its plot, and its name */
-    private _town: Record<string, number> = {Home: TOWN, seed: 1 + Math.floor(Math.random() * 60)}
+    private _town = 1 + Math.floor(Math.random() * 60)
     private get _towns() { return townsOf(this._d.game.play.state.houses, this._d.lands.now().seed) }
-    private get _ownNow() {
-        const a = this._adds, look = a && 'type' in a ? a.town ? this._town : a.home ? this._home : null : null
-        return look ? {look, size: homeSize(this._d.table, look), ...look === this._town ? {name: nameFor(look.seed, this._towns.map(t => t.name))} : {}} : undefined
+    /** the numbers of what is put down there, where it has its own; a town with as large a square as there is room for */
+    private _ownAt(x: number, z: number) {
+        const a = this._adds, t = this._d.table
+        if (!a || !('type' in a)) return undefined
+        if (a.town) {
+            const all = townsWith(t, this._town).map(look => ({look, size: homeSize(t, look), name: nameFor(this._town, this._towns.map(o => o.name))}))
+            return all.find(o => !this._edit.fit(a.type, x, z, this._turn, this._owner, undefined, false, o.size).no) ?? all[0]
+        }
+        return a.home ? {look: this._home, size: homeSize(t, this._home)} : undefined
     }
     private _hand(type: BuildingType | null, x = 0, z = 0) {
         const {game} = this._d
         if (!type) { game.site(null); game.hanging.hold(null); return }
         game.town.colour = game.play.colourOf(this._owner)
-        const own = this._ownNow
+        const own = this._ownAt(x, z)
         game.town.own = own?.look ?? null
         game.site(type, this._edit.fit(type, x, z, this._turn, this._owner, undefined, false, own?.size), this._turn)
     }
@@ -498,9 +504,9 @@ export class Sandbox {
         const a = this._adds!, {game} = this._d
         let r: number | string
         if ('type' in a) {
-            r = this._edit.build(a.type, x, z, this._turn, this._owner, game.town.seed, this._ownNow)
+            r = this._edit.build(a.type, x, z, this._turn, this._owner, game.town.seed, this._ownAt(x, z))
             if (a.home && typeof r === 'number') this._rollHome()
-            if (a.town && typeof r === 'number') this._town = {...this._town, seed: 1 + Math.floor(Math.random() * 60)}
+            if (a.town && typeof r === 'number') { this._town = 1 + Math.floor(Math.random() * 60); game.founds() }
         } else if ('puts' in a) { r = this._edit.free(a.puts, x, z, THINGS[a.puts].wet) ?? this._edit.put(a.puts, x, z, this._angle0, this._put) } else if ('kind' in a) r = this._edit.person(a.kind, x, z, this._owner, this._angle0)
         else { const n = this._next ?? this._roll()!; r = this._edit.room(x, z, 1.2) ?? this._edit.grow(a.grows, x, z, n.shape, n.look ? n.look + '.' + n.shape : undefined, n.size, n.turn); if (typeof r === 'number') this._next = null }
         this._did(r)
@@ -580,14 +586,15 @@ export class Sandbox {
     private _grips: Handles
     private readonly _live: LiveHome
     private _sprungAt = 0
+    private _lot: Lot | null = null
     private _gripped: {id: number, own: Table, at: Object3D, /** it has other numbers now and is still being made: blocks stand there */ waits: boolean} | null = null
     private _held() {
         const d = this._d
         return new Handles(d.viewer, d.camera, d.canvas, d.table, {
             // (the real one, changing; before all of it is made, plain blocks)
             stand: () => this._live.ready ? this._live.root : null,
-            begin: () => { this._live.calm = false }, live: () => { /* blocks follow it */ },
-            put: (of, key, v) => { this._gripped!.own.get(of).settings![key].value = v as never },
+            begin: () => { this._live.calm = false; this._lot = lotOf(this._gripped!.own) }, live: () => { /* blocks follow it */ },
+            put: (of, key, v) => { pulled(this._gripped!.own, this._lot!, of, key, v) },
             pieces: id => layoutNow(plotLike(this._gripped?.own ?? d.table, id)),
             done: changed => { if (changed) this._pulled() },
             frame: () => { const o = this._root.getBoundingClientRect(), f = this._root.querySelector('.s-foot')?.getBoundingClientRect(); return {left: 0, right: o.width, top: 64, bottom: f ? f.top - o.top : o.height} },
@@ -615,7 +622,7 @@ export class Sandbox {
     /** each frame: they are on what is picked, if it is a home; and its blocks stay until it is built */
     private _tends = false
     private _grip(at: ReturnType<Sandbox['_place']>, dt = 0) {
-        const {game, table} = this._d, b = at?.t.sort === 'building' && isHome(at.t.it.look) && !isTown(at.t.it.look) && !this._goes ? at.t.it : null, g = this._gripped
+        const {game, table} = this._d, b = at?.t.sort === 'building' && isHome(at.t.it.look) && !this._goes ? at.t.it : null, g = this._gripped
         if (!b) { if (!g) return; this._gripped = null; this._grips.show(null) } else if (!g || g.id !== b.id) {
             const o = new Object3D(), seen = new Object3D(), own = homeTable(table, b.look!), [w, d] = b.rot % 2 ? [b.h, b.w] : [b.w, b.h]
             seen.userData.seen = new Box3(new Vector3(-w, 0, -d), new Vector3(w, 7, d))

@@ -7,7 +7,9 @@ import {board, flag} from '../looklab/scene.js'
 import {dressMaterial, KIND, type Surface} from '../looklab/style.js'
 import {POND_AT, SAND_AT} from '../field/land.js'
 import type {Item, Table} from './table.js'
-import {berry, boulder, bushOf, fenceOf, flagOf, pavingOf, rock, rocksOf, treeOf} from './general.js'
+import {berry, boulder, bushOf, fenceOf, flagOf, pavingOf, rock, rocksOf, slabs, treeOf} from './general.js'
+import {square} from '../field/roads.js'
+import {Laid} from '../motion/laid.js'
 import {glow, gold} from './hall.js'
 import {homesBy, olderPiece, pageViewer} from './older.js'
 import {PLOT} from './own-home.js'
@@ -105,7 +107,8 @@ const but = (t: Table, over: Record<string, number | string>) => ({number: (id: 
 /** what a plot is planned with */
 export function plotLike(t: Table, id: string): PlotLike {
     const house = t.choice(id, 'house'), yes = (k: string) => t.choice(id, k) === 'yes' ? 1 : 0
-    return {wide: t.number(id, 'wide'), deep: t.number(id, 'deep'), seed: t.number(id, 'seed'), attrs: {HouseW: t.number(house, 'width') + 1, HouseD: t.number(house, 'depth') + 1, Front: t.number(id, 'front'), PathW: t.number(id, 'path'), FenceOn: yes('fence'), Gates: t.choice(id, 'gates') === 'every-side' ? 4 : 1, FlagOn: yes('flag'), Beds: t.number(id, 'beds'), Work: t.number(id, 'work'), Green: t.number(id, 'green'), Farm: yes('farm')}}
+    // (no plot is smaller than what stands on it)
+    return {wide: Math.max(t.number(id, 'wide'), t.number(house, 'width') + 1.6), deep: Math.max(t.number(id, 'deep'), t.number(house, 'depth') + 1.6 + t.number(id, 'square')), seed: t.number(id, 'seed'), attrs: {HouseW: t.number(house, 'width') + 1, HouseD: t.number(house, 'depth') + 1, Front: t.number(id, 'front'), PathW: t.number(id, 'path'), FenceOn: yes('fence'), Gates: t.choice(id, 'gates') === 'every-side' ? 4 : 1, FlagOn: yes('flag'), Beds: t.number(id, 'beds'), Work: t.number(id, 'work'), Green: t.number(id, 'green'), Farm: yes('farm'), Square: t.number(id, 'square')}}
 }
 export const plotPieces = async(t: Table, id: string) => { const l = plotLike(t, id); return layout(await grammarEngine(), l.wide, l.deep, l.seed, l.attrs) }
 /** what stands in all gardens alike, made once (and again when its numbers are others): ninety homes had ninety times the same leaves */
@@ -126,7 +129,7 @@ export async function plotMaker(t: Table): Promise<(p: Piece, k: number) => Obje
     const wood = (await sceneMaterial('Fence wood') ?? WOOD()) as PhysicalMaterial, {ready, stacks, kitchen} = await stock(t)
     const other = (item: string) => ready.get(item)!.clone(), of: Record<string, string> = {Fence: 'garden-fence', Path: 'garden-path', Flag: 'player-flag', Bed: 'cabbage-bed', 'Wood pile': 'wood-pile', Barrels: 'water-barrel', Bench: 'garden-bench', Tree: 'small-tree', 'Apple tree': 'small-tree', Haystack: 'farm-field', 'Kitchen bed': 'cabbage-bed'}
     return (p, k) => {
-        if (p.name === 'House' || p.name === 'Corn' || p.name === 'Barn') return null
+        if (p.name === 'House' || p.name === 'Corn' || p.name === 'Barn' || p.name === 'Square') return null
         const long = p.deep > p.wide, item = p.name === 'Bush' ? BUSHES[k % 3] : of[p.name], o = new Object3D()
         o.name = p.name
         o.userData.item = item
@@ -158,6 +161,8 @@ async function plotOf(t: Table, id: string, /** its house is nobody else's: it i
             one.position.set(p.x, 0, p.z)
             if (p.name === 'House') one.add(coming()); else { const h = one; houses.push(barnOf(t).then(it => { h.add(it) })) }
         }
+        // (of one that stands on the land it is the land's own: field/field.ts)
+        if (p.name === 'Square' && !alone) { const l = new Laid('Square', slabs(), 0); for (const s of square(p.x, p.z, p.wide, p.deep, () => 0)) l.add(s.faces, -9); one = new Object3D(); one.name = p.name; one.userData.item = 'paving'; one.add(l.mesh) }
         if (one) o.add(one)
     }
     whole.set(o, Promise.all(houses))

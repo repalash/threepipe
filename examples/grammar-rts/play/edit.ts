@@ -92,9 +92,11 @@ export class Edit {
     private _put(type: BuildingType, f: Fit, rot: number, owner: number, like?: Building): Building {
         const b = this._w.placeBuilding(owner, type, Math.round((f.x + this._half - f.wide / 2) / TILE), Math.round((f.z + this._half - f.deep / 2) / TILE), rot, true, [Math.round(f.wide / TILE), Math.round(f.deep / TILE)], undefined, undefined, true)!
         // (the same one in another place: as old, as whole, as far along)
-        if (like) { const {level, seed, look, name, food, ripen, done, progress, builtAt, stone} = like; Object.assign(b, {level, seed, look: look && {...look}, name, food, ripen, done, progress, builtAt, stone, hp: Math.min(b.maxHp, like.hp / like.maxHp * b.maxHp)}) }
+        if (like) { const {level, seed, look, name, food, ripen, done, progress, builtAt, stone} = like; Object.assign(b, {level, seed, look: look && {...look}, name, food, ripen, done, progress, builtAt, stone, hp: Math.min(b.maxHp, like.hp / like.maxHp * b.maxHp)}); this._opens(b) }
         return b
     }
+    /** a town's square is no wall: known only once it has its numbers, so it closes its ground again with them (Match._squareOf) */
+    private _opens(b: Building) { if (b.look?.square) { this._w.takeAway(b); this._w.insertBuilding(b) } }
     /** put back just as it was, its number too */
     private _again(b: Building) { this._w.insertBuilding(b) }
     private _came(b: Building): Step { return {back: () => this._w.takeAway(b), on: () => this._again(b)} }
@@ -104,7 +106,7 @@ export class Edit {
         if (f.no) return f.no
         const gone = this._clear(f), b = this._put(type, f, rot, owner)
         if (seed !== undefined) b.seed = seed
-        if (own) Object.assign(b, {look: {...own.look}}, own.name && {name: own.name})
+        if (own) { Object.assign(b, {look: {...own.look}}, own.name && {name: own.name}); this._opens(b) }
         this._did(all([gone, this._came(b)]))
         return b.id
     }

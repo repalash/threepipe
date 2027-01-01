@@ -19,9 +19,10 @@ export class Tris {
     c: number[] = []
     uv: number[] = []
     tri(a: V3, b: V3, c: V3, ca: V3, cb: V3, cc: V3, n: V3) {
-        this.p.push(...a, ...b, ...c)
-        this.n.push(...n, ...n, ...n)
-        this.c.push(...ca, ...cb, ...cc)
+        // (number by number: a hundred thousand of these are laid for one hall, and spreading lists took most of its time)
+        this.p.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2])
+        this.n.push(n[0], n[1], n[2], n[0], n[1], n[2], n[0], n[1], n[2])
+        this.c.push(ca[0], ca[1], ca[2], cb[0], cb[1], cb[2], cc[0], cc[1], cc[2])
     }
     /** a flat four-sided face in one tone, its own normal, its texture place by its corners in metres */
     quad(a: V3, b: V3, c: V3, d: V3, tone: number, uv: [number, number][]) {
@@ -50,8 +51,10 @@ export class Tris {
 }
 
 /** Leaves as they are, and from afar: there three of five, a little larger, each of two triangles. `far`: metres off it changes */
-export function leafy(t: Tris, name: string, m: PhysicalMaterial, far = 34, /** the round masses its leaves lie about: x, y, z, how wide (for its far versions) */ crowns: number[][] = []): LOD {
-    const near = t.mesh(name, m), l = new LOD(), away = lighter(t).mesh(name, m)
+export function leafy(t: Tris, name: string, m: PhysicalMaterial, far = 34, /** the round masses its leaves lie about: x, y, z, how wide (for its far versions) */ crowns: number[][] = []): LOD { return leafyOf(t.mesh(name, m), lighter(t).mesh(name, m), far, crowns) }
+/** the same of its two versions, made one after the other */
+export function leafyOf(near: Mesh, away: Mesh, far = 34, crowns: number[][] = []): LOD {
+    const l = new LOD(), {name} = near
     // (what items/afar.ts goes by: how many numbers a leaf takes, and the masses)
     Object.assign(near.geometry.userData, {leaf: 36, crowns})
     Object.assign(away.geometry.userData, {leaf: 18, crowns})

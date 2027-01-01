@@ -269,7 +269,7 @@ export class Land {
 
     /** Changes cells by hand; the part of the samples made again: [i0, j0, i1, j1] */
     change(cells: {x: number, z: number, height?: number, edge?: Edge, cover?: Cover}[]): [number, number, number, number] {
-        const {n, like: {cell}} = this
+        const {n} = this
         let i0 = Infinity, j0 = Infinity, i1 = -1, j1 = -1
         for (const c of cells) {
             if (c.x < 0 || c.z < 0 || c.x >= n || c.z >= n) continue
@@ -280,13 +280,20 @@ export class Land {
             this._hand.set(k, [c.x, c.z, this.level[k], this.edge[k], this.cover[k]])
             i0 = Math.min(i0, c.x); j0 = Math.min(j0, c.z); i1 = Math.max(i1, c.x); j1 = Math.max(j1, c.z)
         }
-        // (a cell shows in those about it)
-        const f = cell * Land.FINE, r: [number, number, number, number] = [Math.floor((i0 - 3.5) * f), Math.floor((j0 - 3.5) * f), Math.ceil((i1 + 4.5) * f), Math.ceil((j1 + 4.5) * f)]
+        const r = this.reach(cells)
         if (i1 >= 0) {
             this._evenOut(i0 - 2, j0 - 2, i1 + 2, j1 + 2)
             if (this.samples.length) this._sample(...r)
         }
         return r
+    }
+
+    /** the samples that change with these cells: a cell shows in those about it */
+    reach(cells: {x: number, z: number}[]): [number, number, number, number] {
+        const {n} = this, f = this.like.cell * Land.FINE
+        let i0 = Infinity, j0 = Infinity, i1 = -1, j1 = -1
+        for (const c of cells) if (c.x >= 0 && c.z >= 0 && c.x < n && c.z < n) { i0 = Math.min(i0, c.x); j0 = Math.min(j0, c.z); i1 = Math.max(i1, c.x); j1 = Math.max(j1, c.z) }
+        return [Math.floor((i0 - 3.5) * f), Math.floor((j0 - 3.5) * f), Math.ceil((i1 + 4.5) * f), Math.ceil((j1 + 4.5) * f)]
     }
 
     /** what was changed by hand, to keep, and put back */

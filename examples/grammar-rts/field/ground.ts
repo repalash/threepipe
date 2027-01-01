@@ -202,12 +202,12 @@ export class GroundMesh {
 
     private _stood: number[] = []
     /** where things stand: no blades there */
-    clear(places: {of: Outline, about: [x: number, z: number, reach: number]}[]) {
+    clear(places: {of: Outline, about: [x: number, z: number, reach: number]}[], /** only what stands there is other than before (metres): that is sent on */ parts?: [number, number, number, number][], renderer?: WebGLRenderer) {
         const n = this.land.side, F = Land.FINE, s = this.land.like.size / 2, one = DataUtils.toHalfFloat(1), c = (v: number) => Math.min(n - 1, Math.max(0, Math.round((v + s) * F)))
         for (const k of this._stood) this._sandy[k] = 0
         this._stood = []
         for (const {of, about: [x, z, r]} of places) for (let j = c(z - r); j <= c(z + r); j++) for (let i = c(x - r); i <= c(x + r); i++) if (of(i / F - s, j / F - s) > -0.05) { const k = (j * n + i) * 2 + 1; this._sandy[k] = one; this._stood.push(k) }
-        this.sand.needsUpdate = true
+        if (!parts || !renderer || !parts.every(([x0, z0, x1, z1]) => resend(renderer, this.sand, [c(x0), c(z0), c(x1), c(z1)]))) this.sand.needsUpdate = true
     }
 
     /** how many samples a side of its squares spans: 1 where the land steps, 4 on slopes */

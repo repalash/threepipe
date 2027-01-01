@@ -32,12 +32,32 @@ export function homeTable(t: Table, look: Record<string, number>): Table {
 }
 /** what is other in it than in the table: that is what is kept */
 export function lookOf(t: Table, own: Table): Record<string, number> {
-    const look: Record<string, number> = {Home: 1}
-    for (const id of [PLOT, HOUSE]) for (const [k, s] of Object.entries(own.get(id).settings ?? {})) {
-        const was = t.get(id).settings![k]
+    const look: Record<string, number> = {Home: own.get(PLOT).id === PLOT ? 1 : TOWN}, by = madeBy(look)
+    for (const [n, id] of [PLOT, HOUSE].entries()) for (const [k, s] of Object.entries(own.get(id).settings ?? {})) {
+        const was = t.get(by[n]).settings![k]
         if (s.value !== was.value) look[at(id, k)] = 'options' in s ? s.options.indexOf(s.value as string) : s.value as number
     }
     return look
 }
+interface Num {value: number, min: number, max: number}
+/** how large its plot is, before a pull */
+export interface Lot {wide: number, deep: number, square: number}
+export const lotOf = (own: Table): Lot => ({wide: own.number(PLOT, 'wide'), deep: own.number(PLOT, 'deep'), square: own.number(PLOT, 'square')})
+/** One of its numbers is pulled, its plot being `from` as it began. The house always has room on its plot, with a way round it: a
+ * larger house pushes the fence out, and gives it back as it is pulled in again; a larger square takes nothing from the yards behind it */
+export function pulled(own: Table, from: Lot, of: string, key: string, v: number | string) {
+    const plot = own.get(PLOT).settings!, [wide, deep, square] = ['wide', 'deep', 'square'].map(k => plot[k] as unknown as Num)
+    wide.value = from.wide
+    deep.value = from.deep
+    own.get(of).settings![key].value = v as never
+    if (of === own.get(PLOT).id && key === 'square') deep.value = from.deep - from.square + square.value
+    const up = (n: number, least: number) => Math.max(n, Math.ceil(least * 2) / 2)
+    wide.value = up(wide.value, own.number(HOUSE, 'width') + 3.6)
+    deep.value = up(deep.value, own.number(HOUSE, 'depth') + 4.1 + square.value)
+}
+/** the squares a new town may have before its gate, so deep (metres), the largest first: it takes the first that the land there has room for */
+const SQUARES = [12, 9, 6, 0]
+/** a new town with each of them: its plot is as much deeper */
+export const townsWith = (t: Table, seed: number): Record<string, number>[] => SQUARES.map(s => ({Home: TOWN, seed, ...s ? {square: s, deep: t.number(madeBy({Home: TOWN})[0], 'deep') + s} : {}}))
 /** how many squares it takes, across and deep (each two metres; its fence stands within them) */
 export const homeSize = (t: Table, look: Record<string, number>): [number, number] => (['wide', 'deep'] as const).map(k => Math.max(4, Math.ceil((look[k] ?? t.number(madeBy(look)[0], k)) / 2 - 0.05))) as [number, number]
