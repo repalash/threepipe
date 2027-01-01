@@ -288,6 +288,8 @@ async function init() {
         await jeep.ready
         camera.setFraming(BIOMES[made.biome].real.camera)
         camera.frame = BIOMES[made.biome].real.frame
+        jeep.dirty?.(-1)
+        jeep.dirty?.(BIOMES[made.biome].real.mud ?? 0.3)
         const w = world!
         // the items are made again (coins come back), from a profile identical to the world's (same seed or level)
         const items = made.items
@@ -465,7 +467,7 @@ async function init() {
             const wood = (x: number) => !!world!.profile.logs?.some(l => x > l.x0 && x < l.x1)
             if (world.soft) tracks.update(sim, (x, z) => world!.ground.groundAt(x, z), x => wood(x) || world!.ground.wetAt(x, 0.76) > 0 ? 0 : 0.85)
             const inMud = world.profile.features(at.x, at.x).some(f => f.kind === 'mud')
-            if (v.onGround && state === 'play') jeep.dirty?.(dt * sp * (wet > 0.3 && !inMud ? -0.5 : inMud ? 0.16 : 0.012))
+            if (v.onGround && state === 'play') jeep.dirty?.(dt * sp * (wet > 0.3 && !inMud ? -0.5 : inMud ? 0.16 : 0.003))
             let stream = 99
             for (const w of world.profile.water ?? []) if (w.kind === 'stream') stream = Math.min(stream, Math.max(0, w.x0 - at.x, at.x - w.x1))
             sound.update(dt, sim, {playing: state === 'play', fuel: run.hasFuel, wet, wood: wood(at.x), stream})

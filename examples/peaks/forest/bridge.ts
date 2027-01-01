@@ -13,10 +13,10 @@ export const bridgeStage: Biome = {
     painted: {url: 'https://files.threepipe.org/a/9f58a38ecde9bfc7/', at: [AT, 0]},
     look: {
         ...forest.look,
-        fill: 1.25,
+        fill: 2.3,
         backgroundIntensity: 0,
         // the light of the pictures: behind the track on the right, soft
-        sun: {azimuth: -51, elevation: 37, intensity: 4, kelvin: 4600},
+        sun: {azimuth: -51, elevation: 37, intensity: 9, kelvin: 5200},
         exposure: 1.15,
         fog: {color: '#55603f', density: 0.0001},
         grade: {shadows: [1, 1, 1], highlights: [1, 1, 1], saturation: 1},
@@ -28,6 +28,7 @@ export const bridgeStage: Biome = {
         focus: {sharp: 7, range: 60, near: 1, far: 0.55},
         window: [10, 10],
         shafts: {color: '#ffe9b8', strength: 0.13},
+        mud: 0.1,
         frame: {x: [AT - 8, AT + 9], y: 3.75, tallest: 20},
     },
     scatter: [],

@@ -5,9 +5,9 @@ from PIL import Image
 from scipy.ndimage import distance_transform_edt as EDT, gaussian_filter as G, binary_erosion, zoom
 src, out = sys.argv[1], sys.argv[2]; os.makedirs(out, exist_ok=True); man = json.load(open(src+'.json')); RANGE = 3.0
 enc = lambda c: np.where(c<=.0031308,12.92*c,1.055*np.maximum(c,1e-9)**(1/2.4)-.055)
-for s in man['slices']:
+def pack(s):
     f = f"{src}_{s['name']}.exr"
-    if not os.path.exists(f): continue
+    if not os.path.exists(f): return
     ch = {k: np.asarray(c.pixels).astype(np.float32) for p in OpenEXR.File(f).parts for k, c in p.channels.items()}
     k = next(k for k in ch if 'combined' in k.lower()); c = ch[k] if ch[k].ndim==3 else np.stack([ch[k.rsplit('.',1)[0]+'.'+x] for x in 'RGBA'],-1)
     one = lambda q: (lambda v: v if v.ndim==2 else v[...,0])(next(v for n, v in ch.items() if q(n.lower())))
@@ -26,4 +26,7 @@ for s in man['slices']:
     k_ = np.maximum(lf, edge*(1-np.clip(w*2,0,1))) if s['name']!='b' else lf
     dd = np.dstack([fine*(1-k_)+calm*k_,w,l]); Image.fromarray((dd*255+.5).astype(np.uint8)).resize((s['w']//2,s['h']//2),Image.BILINEAR).save(f"{out}/{s['name']}_d.webp",quality=92,method=4)
     print(s['name'],s['w'],s['h'],'opaque %.0f%%'%(100*solid.mean()),os.path.getsize(f"{out}/{s['name']}.webp")//1024,'kB')
-man['range'] = RANGE; man['slices'] = [s for s in man['slices'] if os.path.exists(f"{out}/{s['name']}.webp")]; json.dump(man,open(out+'/stage.json','w'))
+if __name__ == '__main__':
+    from multiprocessing import Pool
+    with Pool(3) as p: p.map(pack, man['slices'], chunksize=1)
+    man['range'] = RANGE; man['slices'] = [s for s in man['slices'] if os.path.exists(f"{out}/{s['name']}.webp")]; json.dump(man,open(out+'/stage.json','w'))

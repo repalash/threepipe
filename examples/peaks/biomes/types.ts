@@ -42,6 +42,8 @@ export interface RealStage {
     /** Metres of track built behind and ahead of the view (the close camera sees ~25 m). */
     window: [number, number]
     shafts?: {color: string, strength: number}
+    /** Mud on the truck at the start, 0..1. */
+    mud?: number
     /** A frame the camera stays in: its middle between two x, and the height it looks at. */
     frame?: {x: [number, number], y: number, tallest: number}
 }
