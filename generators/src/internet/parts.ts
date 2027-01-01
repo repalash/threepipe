@@ -1,7 +1,7 @@
 import {PieceBuilder, rotationX, type V3} from '../lib/grammar/pieces-mesh.js'
 import {meshGeometry} from '../lib/grammar/three.js'
 
-type Role = 'wall' | 'frame' | 'roof' | 'paint' | 'wood' | 'stone' | 'glass' | 'metal'
+type Role = 'wall' | 'frame' | 'roof' | 'paint' | 'wood' | 'stone' | 'glass' | 'metal' | 'abs' | 'lamp' | 'cord'
 export type Finish = [role: Role, color: string]
 export const iron: Finish = ['metal', '#343a3b']
 export const zinc: Finish = ['metal', '#98a5a6']
@@ -32,9 +32,10 @@ export class Parts {
         for (const {finish: [role, color], builder} of this._bins.values()) {
             const geometry = meshGeometry(tp, builder.finish())
             const material = new tp.MeshStandardMaterial({
-                color, roughness: role === 'glass' ? 0.17 : 0.69, metalness: role === 'metal' ? 0.45 : 0,
+                color, roughness: role === 'glass' ? 0.095 : 0.69, metalness: role === 'metal' ? 0.45 : 0,
             })
             material.userData.role = role
+            if (role === 'lamp') material.emissive.set(color)
             material.name = role + ' ' + color
             const mesh = new tp.Mesh(geometry, material)
             mesh.castShadow = mesh.receiveShadow = true

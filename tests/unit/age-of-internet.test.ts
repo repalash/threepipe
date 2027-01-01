@@ -62,4 +62,36 @@ describe('Age of Internet workshop', () => {
             expect(size(bounds).distanceTo(size(new threepipe.Box3().setFromObject(solo.object)))).toBeLessThan(1e-5)
         }
     })
+
+    test('the close-up fits the bench and the lead clears the worktop', () => {
+        const {object} = build(1984, 3, 'computer')
+        const bounds = new threepipe.Box3().setFromObject(object)
+        expect(bounds.min.y).toBeCloseTo(0, 6)
+        expect(Math.max(-bounds.min.z, bounds.max.z)).toBeLessThan(0.48)
+        expect(Math.max(-bounds.min.x, bounds.max.x)).toBeLessThan(0.92)
+        const meshes = object.children as threepipe.Mesh[]
+        const finish = (role: string) => meshes.find(m => (m.material as threepipe.Material).userData.role === role)!
+        const lead = new threepipe.Box3().setFromObject(finish('cord'))
+        expect(lead.min.y).toBeGreaterThanOrEqual(0)
+        expect(lead.max.z).toBeGreaterThan(0.263)
+        expect(lead.min.z).toBeLessThan(0.1)
+        expect(lead.max.x).toBeGreaterThan(bounds.max.x - 0.001)
+        const glass = new threepipe.Box3().setFromObject(finish('glass'))
+        expect(glass.max.z).toBeLessThan(0.124)
+        expect(glass.max.z - glass.min.z).toBeGreaterThan(0.07)
+    })
+
+    test('the terminal adds detail progressively and has finite texture coordinates', () => {
+        let previous = 0
+        for (let lod = 0; lod <= 3; lod++) {
+            const {object, extras} = build(1984, lod, 'computer')
+            expect(extras.triangles).toBeGreaterThan(previous)
+            previous = extras.triangles
+            for (const m of object.children as threepipe.Mesh[]) {
+                for (const attribute of ['position', 'normal', 'uv', 'tangent']) {
+                    expect(m.geometry.attributes[attribute].array.every(Number.isFinite)).toBe(true)
+                }
+            }
+        }
+    })
 })

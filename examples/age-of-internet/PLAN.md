@@ -6,7 +6,9 @@ Start with one place a player can recognise on the map and inspect down to the k
 
 ## Phase 1 • Photographic references and workshop
 
-**Current status.** The existing garage, terminal and bench are geometry studies. The reference comparison is still missing. Complete this phase before refining their geometry or starting the next model.
+**Current status.** The existing garage, terminal and bench are geometry studies. [Reference set v1](https://files.threepipe.org/p/age-of-internet/references/v1/index.html) includes the garage, 12 construction sheets and the game cameras. Work on the computer first. Reopen the relevant numbered step before each pass, record the mismatch and adjust the next pass before building it.
+
+**Computer comparison.** The desks screenshot establishes placement. For proportions and wear prefer the large view on sheet 01 over inconsistent details on 02–04. Preserve the full sheet in the reference pane. Use only its left 965 × 1024 region for the wipe, centred without stretching. Keep world 1984, equipment crt-1 and LOD 3 fixed. Reset restores the lens and light for recapture. Close-up dimensions are design choices in metres.
 
 1. Start with the garage. Preserve the original footprint, facade layout and camera. Use the realistic miniature starting-plot concept to set the light, scale and material finish. Make a photorealistic close view of the garage at that camera before modelling.
 2. For each asset, make a reference sheet with the hero view, matching views of the other sides, dimensions or scale cues, construction details and material close-ups. Identify which details are design choices. Resolve conflicting views before breaking the asset into parts. Repeat for the CRT, keyboard, bench and apple tree.
@@ -62,4 +64,25 @@ After the root install, run `npm run build` and `npm run build:generators`, then
 - Select **Cutaway**, then **Computer**. Inspect the matching terminal on the bench and in isolation. The cutaway is an inspection mode. It does not animate a door or simulate a worker.
 - Run `npm run test:unit -- tests/unit/age-of-internet.test.ts` for the seed fixture, independent equipment identity, geometry and fit checks.
 
-The first pass tests form and scale with flat material colours. A close-up finish, real device performance, neighbourhood constraints and integration with game saves still need review.
+The garage and bench still use flat colours. The computer uses image-generated surfaces at LOD 3 in the workshop. Device performance, neighbourhood constraints and integration with game saves still need review.
+
+## Terminal review • 1984
+
+1. Baseline at LOD 3 (9,852 triangles). The screen projects beyond the face. The case has straight sides, a single grille and no seam. The cursor is a dash. The solid keyboard floats above its slab and the lead is missing. Hard shadows, smooth yellow paint and empty glass flatten the study. The keyboard nearly clips at the bottom.
+2. Surface pass. Use the ivory plastic in 01 for a tileable diffuse colour image and a matching scalar roughness image. Use the roughness grain at a fine bump scale. Add a separate workshop light reflection for glass. Keep shadows out of the colour map. Share maps across replays.
+3. Construction pass. Use a hollow moulded front with a rolled lip so the glass can sit behind the rim. Carry one shell taper through the front and back. Recess the tube behind a stepped surround, narrow the top, split the vents, build two ribbed knobs, a pilot lamp, a thin stripe and a rear service plate. Rake the keyboard, stagger keys, add a teal return, rubber feet and the coiled lead. Preserve the equipment recipe and bench height.
+4. Recapture with fixed framing, check rear and fit, then refine the biggest remaining mismatch before any expansion.
+
+**First comparison.** The new silhouette reads, but the keyboard covers the plinth, the window catches only the top edge of the CRT and UVs smear around the mould. Separate the keyboard by 95 mm, lengthen the cable, unfold the lip UVs, move the reflection down and soften the hard shadows. Check the lower left on a phone. Repeat the old and new renders at the revised framing.
+
+**Second comparison.** The window, return and keyboard gap are visible. The plinth still appears suspended. Move feet nearer the front, clear the cable from the bench plane, darken contact beneath both housings in the inspection view and widen the narrow-screen margin. Keep the comparison camera steady. Measure cable clearance and the complete footprint in tests.
+
+### Capture record and next pass
+
+[Compare in the workshop](https://files.threepipe.org/p/age-of-internet/references/v1/workshop/examples/age-of-internet/index.html?seed=1984&lod=3&view=computer&compare=1) · [Before](https://files.threepipe.org/p/age-of-internet/references/v1/renders/before.png) · [After](https://files.threepipe.org/p/age-of-internet/references/v1/renders/after.png) · [Rear](https://files.threepipe.org/p/age-of-internet/references/v1/renders/back.png) · [Inventory and hashes](https://files.threepipe.org/p/age-of-internet/references/v1/inventory.json)
+
+- Both captures use reference v1, world 1984, crt-1, LOD 3, 1280 × 820 at 1×. Vertical FOV 16°, direction from focus (0.42, 0.365, 1), distance 2.64 m from (−0.018, 0.157, 0.069). Key from (−1, 1.7, 0.9), intensity 2.65, hemisphere 1.53, variance shadows. Use **Compare** and slide from Live 3D to Target. The slider does not affect the mesh.
+- Generator v2 keeps recipe v1. The equipment colour choice drives the pilot light. The cursor is green. The keyboard and CRT share one assembly. The workshop applies the 25 cm ABS tile, linear roughness with a small bump contribution, reflection panorama and floor contact shading. Standalone generation supplies material roles and fallback colours. The floor shading belongs to this inspection setup.
+- Visual review, 2 January 2027. The keyboard no longer blocks the stripe. The stepped rim now surrounds the glass and the case has feet. The reflection moves with the camera. Compared with 01 the specular highlight is too broad, the ageing is too even and the vents lack real depth. The rear sockets still need detail. The work is in progress.
+- Automated checks are separate. Six tests cover recipe replay, identity, 100 garage builds, fit across four detail levels, keyboard lead clearance and finite attributes. The terminal is 16,064 triangles at LOD 3. Browser checks used software WebGL and a simulated phone viewport. No device performance claim.
+- Before any wider seed review, reopen step 4. Check the vent openings and side seams at a grazing angle. Refine contact wear, socket detail and glass. Recapture the same framing and check on the bench at the game camera. Keep the rest of the garage and tree work in their own reference steps.

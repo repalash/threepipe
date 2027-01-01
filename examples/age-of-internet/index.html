@@ -50,6 +50,29 @@
             dialog {padding:10px}
             #grid {grid-template-columns:repeat(3,1fr)}
         }
+        main {display:grid;grid-template-columns:minmax(0,1fr)}
+        #stage {position:relative;min-width:0;min-height:0;overflow:hidden}
+        aside,#wipeBar {display:none}
+        main.compare {grid-template-columns:22% minmax(0,1fr) 22%;grid-template-rows:minmax(0,1fr) auto}
+        .compare aside {display:grid;align-content:center;gap:8px;padding:1vw;background:#fbfaf6}
+        aside img {width:100%;display:block}
+        .compare #wipeBar {display:flex;grid-column:1/-1;justify-content:center;background:#fbfaf6;padding:8px}
+        #wipe {width:min(54vw,480px);accent-color:#174943}
+        #overlay {pointer-events:none;position:absolute;inset:0;overflow:hidden;display:none}
+        .compare #overlay {display:block}
+        #crop {position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);overflow:hidden}
+        #crop img {width:100%;display:block}
+        #crop.terminal img {width:159.171%}
+        .compare #details {top:5px;left:6px;padding:3px 7px}
+        .compare h2,.compare #hint {display:none}
+        @media(max-width:850px) {
+            main.compare {grid-template-columns:1fr 1fr;grid-template-rows:25% minmax(0,1fr) auto}
+            .compare #stage {grid-column:1/-1;grid-row:2}
+            .compare aside {display:flex;flex-direction:column;align-items:center;min-height:0;gap:3px}
+            aside a {min-height:0}
+            aside img {height:100%;object-fit:contain}
+            header,footer {gap:6px}
+        }
     </style>
 </head>
 <body>
@@ -60,13 +83,19 @@
             <button data-view="inside">Cutaway</button>
             <button data-view="computer">Computer</button>
         </nav>
-        <button id="open">25 worlds</button>
+        <div class="row"><button id="compare" aria-pressed="false">Compare</button><button id="open">25 worlds</button></div>
     </header>
     <main>
+        <aside><small>Game camera</small><a id="game" target="_blank" rel="noopener"><img id="original" alt="Gameplay placement"></a></aside>
+        <div id="stage">
         <canvas id="mcanvas" aria-label="Drag to orbit, scroll or pinch to zoom"></canvas>
+        <div id="overlay"><div id="crop"><img id="plate" alt=""></div></div>
         <div id="details" aria-live="polite"><h2 id="name">Building the workshop…</h2><div id="metrics"></div></div>
         <span id="hint">Drag to orbit · Pinch or scroll to zoom</span>
         <button id="reset">Reset view</button>
+        </div>
+        <aside><small>Photo target · v1</small><a id="reference" target="_blank" rel="noopener"><img id="photo" alt="Full photographic target"></a></aside>
+        <label id="wipeBar">Live 3D <input id="wipe" type="range" min="0" max="100" value="0" aria-label="Photographic target coverage"> Target</label>
     </main>
     <footer>
         <div class="row"><label>World seed <input type="number" id="seed" min="0" max="4294967295" step="1" value="1984"></label>

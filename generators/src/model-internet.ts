@@ -4,7 +4,7 @@ import {garage} from './internet/garage.js'
 import {bench, computer} from './internet/computer.js'
 
 export const generator: GeneratorInfo = {
-    name: 'model-internet', label: 'Age of Internet', seed: 1984, version: '1',
+    name: 'model-internet', label: 'Age of Internet', seed: 1984, version: '2',
     params: {
         view: {type: 'string', default: 'garage', options: ['garage', 'inside', 'computer']},
         lot: {type: 'string', default: 'lot-1'},
