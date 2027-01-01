@@ -1,6 +1,6 @@
 import {BoxGeometry, BufferGeometry, type Camera, CanvasTexture, IcosahedronGeometry, InstancedMesh, type Material, Matrix4, Mesh, Object3D, type PhysicalMaterial, PlaneGeometry, Quaternion, SRGBColorSpace, UnlitMaterial, Vector3} from 'threepipe'
 import type {House, Match, Person} from '../play/match.js'
-import {joined, type Piece, pieces} from './buildings.js'
+import {inPieces, joined, type Piece} from './buildings.js'
 import {paint} from './general.js'
 import type {Air} from './hanging.js'
 import {KIND} from '../looklab/style.js'
@@ -113,7 +113,7 @@ export class Fight {
     /** an engine taken apart into what turns, slides and stands (by the names its grammar gives its pieces) */
     private async _make(kind: string, age: number): Promise<Engine> {
         const [o] = await Promise.all([siegeEngine(this._table, kind, 'full', age), sketches()])
-        const all = pieces(o).pieces, moves = (p: Piece): Moves => /^(Wheel|Hub)/.test(p.id) ? 'wheel' : /^Ram/.test(p.id) ? 'ram' : /^Arm/.test(p.id) && p.id !== 'ArmAxle' ? 'arm' : 'frame'
+        const all = inPieces(o).pieces, moves = (p: Piece): Moves => /^(Wheel|Hub)/.test(p.id) ? 'wheel' : /^Ram/.test(p.id) ? 'ram' : /^Arm/.test(p.id) && p.id !== 'ArmAxle' ? 'arm' : 'frame'
         // (its front to +z, as people look; its middle that of its wheels)
         const wheels = all.filter(p => p.id === 'Wheel'), mid = wheels.reduce((a, p) => a.add(p.box.getCenter(new Vector3())), new Vector3()).divideScalar(Math.max(1, wheels.length)), F = new Matrix4().makeRotationY(Math.PI).multiply(new Matrix4().makeTranslation(-mid.x, 0, -mid.z))
         for (const p of all) { p.matrix.premultiply(F); p.box.applyMatrix4(F) }
