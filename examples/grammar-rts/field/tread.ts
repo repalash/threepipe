@@ -11,7 +11,7 @@ const FINE = Land.FINE
 const TILE = 32
 /** no feet wear deeper than this (of 255; from 160 on it is bare earth) */
 const MOST = 232
-/** how much grows back a second, in summer: bare earth is grown over in about half an hour */
+/** how much grows back a second, in summer: bare earth is grown over in 25 minutes */
 export const GROWS = 0.05
 /** a step's reach (metres): its foot, and what the next one beside it does */
 const REACH = 0.42
@@ -83,20 +83,17 @@ export class Tread {
     get busy() { return this._tiles.size }
 }
 
-// ── kept with a game: by half metres, in sixteen steps, tile by tile, runs of the same together
-const CELLS = TILE / 2
+// ── kept with a game: in sixteen steps, tile by tile, runs of the same together. (As fine as it is drawn: by half metres a narrow path came
+// back as a broad stain.) A run: how worn in the upper half of a number, in the lower how many more there are; 15: the next number says how many on top
+const LONGEST = 15 + 256
 export function keepTread(s: GroundState): string | undefined {
-    const {n, feet} = s, W = Math.ceil(n / TILE), out: number[] = []
+    const {n, feet} = s, W = Math.ceil(n / TILE), out: number[] = [], cells = new Uint8Array(TILE * TILE)
     for (let b = 0; b < W; b++) for (let a = 0; a < W; a++) {
-        const cells: number[] = []
-        for (let q = 0; q < CELLS; q++) for (let p = 0; p < CELLS; p++) {
-            let sum = 0
-            for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) { const i = a * TILE + p * 2 + x, j = b * TILE + q * 2 + y; if (i < n && j < n) sum += feet[j * n + i] }
-            cells.push(Math.min(15, Math.round(sum / 4 / 16)))
-        }
-        if (!cells.some(v => v)) continue
+        let some = false
+        for (let q = 0, c = 0; q < TILE; q++) for (let p = 0; p < TILE; p++, c++) { const i = a * TILE + p, j = b * TILE + q, v = i < n && j < n ? Math.min(15, Math.round(feet[j * n + i] / 16)) : 0; cells[c] = v; if (v) some = true }
+        if (!some) continue
         out.push(a, b)
-        for (let k = 0; k < cells.length;) { let e = k + 1; while (e < cells.length && e - k < 16 && cells[e] === cells[k]) e++; out.push(cells[k] << 4 | e - k - 1); k = e }
+        for (let k = 0; k < cells.length;) { let e = k + 1; while (e < cells.length && e - k < LONGEST && cells[e] === cells[k]) e++; const more = e - k - 1; if (more < 15) out.push(cells[k] << 4 | more); else out.push(cells[k] << 4 | 15, more - 15); k = e }
     }
     if (!out.length) return undefined
     let text = ''
@@ -109,9 +106,9 @@ export function readTread(s: GroundState, kept?: string) {
     const {n, feet} = s, all = Uint8Array.from(atob(kept), c => c.charCodeAt(0))
     for (let at = 0; at + 2 < all.length;) {
         const a = all[at++], b = all[at++]
-        for (let k = 0; k < CELLS * CELLS && at < all.length;) {
-            const v = all[at] >> 4, long = (all[at++] & 15) + 1, end = k + long
-            for (; k < end; k++) if (v) for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) { const i = a * TILE + k % CELLS * 2 + x, j = b * TILE + Math.floor(k / CELLS) * 2 + y; if (i < n && j < n) feet[j * n + i] = Math.min(MOST, v * 16) }
+        for (let k = 0; k < TILE * TILE && at < all.length;) {
+            const v = all[at] >> 4, more = all[at++] & 15, end = k + 1 + (more < 15 ? more : 15 + all[at++])
+            for (; k < end; k++) if (v) { const i = a * TILE + k % TILE, j = b * TILE + Math.floor(k / TILE); if (i < n && j < n) feet[j * n + i] = Math.min(MOST, v * 16) }
         }
     }
 }

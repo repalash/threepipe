@@ -173,7 +173,7 @@ export class Game {
         _field.stands = () => [...this.play.state.houses, ...this.play.state.theirs].filter(h => h.looks).map(h => [h.x, h.z, h.wide, h.deep])
         _field.lies = part => { this.shaped(part) }
         this.town = new Buildings(_table, (x, z) => _field.land.height(x, z))
-        this._steps = new Steps(_field)
+        this._steps = new Steps(_field, _table)
         this.town.shaped = () => { cancelAnimationFrame(this._shaping); this._shaping = requestAnimationFrame(() => { this._clear() }) }
         this.town.now = type => this.play.looksOf(type)
         this.root.add(this.hanging.root, this.things.root)

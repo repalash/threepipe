@@ -45,6 +45,10 @@
 | W2 | A town one founds has a square of its own | done: before the gate, as wide as the plot, 12 m deep or as much as the land there has room for (9, 6, none); laid from its middle outwards, with a rose in it. It belongs to the hall (`square` among its numbers): moved, turned, copied, saved and undone with it, and its front edge has a grip. People walk over it. A town founded before has none until one pulls it out |
 | W3 | Zooming out fast stopped for a moment | done, by what was measured: materials were thrown away and their shaders made again each time a building changed its shape with the distance; the picture changed its size in mid-flight; shaders were made at first sight. Left: one shadow shader of the ore (70 ms, once), and sending the far shapes of homes to the graphics card (25 ms, once a square) |
 
+## The ground remembers (2027-01-01)
+Under Ground: *Tread* does as many feet do, a little each time it goes over; *Ruts* as a cart; *Wipe* takes both away, and what people wore, but no road. Under Time: *Rain*.
+How it works: [GROUND.md](GROUND.md), "It remembers".
+
 ## Fingers and the mouse
 
 - **A finger** (or a pen): a drag moves the land, whatever it came down on. A tap chooses a thing; only the chosen thing goes along with a drag, its knob turns it. Two fingers always move the view, and are never a tap. Tapped twice, the view flies down to it.

@@ -15,6 +15,8 @@ const PER_METRE = 40, TILE = 64
 /** the most that are kept (then the oldest go) */
 const MOST = 16384
 const NONE = 128
+/** the most that are kept of one tile (1.6 m a side) */
+const CROWD = 150
 type Part = [i: number, j: number, w: number, h: number]
 
 /** how deep a place is pressed, by where it is in the print (`u`: along it, `v`: across, metres; 0: its middle): 1 its floor, under 0 its rim */
@@ -82,7 +84,8 @@ export class Marks {
         this._x[k] = x; this._z[k] = z; this._turn[k] = turn; this._kind[k] = kind; this._in[k] = in_; this._long[k] = long; this._born[k] = this._clock[in_]
         this._each(x, z, turn, long, WIDE[kind], (a, b) => {
             const key = this._key(a, b), l = this._on.get(key)
-            if (l) l.push(k); else this._on.set(key, [k])
+            // (on a busy path the oldest are long trodden over)
+            if (l) { l.push(k); if (l.length > CROWD) l.shift() } else this._on.set(key, [k])
             if (this._seen(a, b)) { this._press(a, b, kind, x, z, turn, long, 1); this._due.add(this._slot(a, b)) }
         })
     }
@@ -192,9 +195,9 @@ float markShown(vec2 p) { vec2 d = abs(p - markAt.xy); return markAt.w * (1.0 - 
 `
 /** (only the ground:) trodden earth from near: clods, and loose stones of two sizes that lie in it; metres high */
 export const EARTHEN = MARKS + /* glsl */`
-vec2 labSlope = vec2(0.0); float labPuddle = 0.0, labLoose = 1.0;
+vec2 labSlope = vec2(0.0); float labPuddle = 0.0, labLoose = 1.0, labTrod = 0.0;
 float earthHigh(vec2 p, out float stone, out float who) {
-    float h = 0.016 * borderNoise(p * 5.3) + 0.007 * borderNoise(p * 15.0);
+    float h = 0.013 * borderNoise(p * 5.3) + 0.008 * borderNoise(p * 15.0) + 0.002 * borderNoise(p * 46.0);
     stone = 0.0; who = 0.0;
     for (int k = 0; k < 2; k++) {
         float scale = k == 0 ? 4.7 : 12.5;
@@ -211,9 +214,10 @@ float earthHigh(vec2 p, out float stone, out float who) {
 `
 /** What feet, wheels and rain do to the ground's colour; how it slopes there is kept for the light (`SLOPED`) */
 export const MARKED = /* glsl */`
-{
+// (most of the land is none of this: untrodden, dry, and where one is far off)
+if (labTrod > 0.02 || markWet > 0.01 || markAt.w > 0.0 || labGrass + labSand < 0.98) {
     vec2 p = labWorld.xz;
-    float pixel = max(length(dFdx(p)), length(dFdy(p))), bare = (1.0 - labGrass) * (1.0 - labSand), trod = stateAt(p).b, wet = markWet;
+    float pixel = max(length(dFdx(p)), length(dFdy(p))), bare = (1.0 - labGrass) * (1.0 - labSand), trod = labTrod, wet = markWet;
     bare *= smoothstep(0.72, 0.92, abs(normalize(cross(dFdx(labWorld), dFdy(labWorld))).y)) * labLoose;
     // where feet go now and then the grass is short and dry
     vec3 dry = vec3(0.375, 0.360, 0.120);
@@ -233,6 +237,9 @@ export const MARKED = /* glsl */`
             // (fewer where many walk)
             float loose = mix(1.0, 0.45, smoothstep(0.62, 0.90, trod));
             labSlope += vec2(a - h, b - h) / e * near * mix(1.0, loose, step(0.01, stone));
+            // (grains, finer than any clod)
+            float grit = 0.90 + 0.20 * borderNoise(p * 41.0) * (0.7 + 0.6 * borderNoise(p * 97.0));
+            diffuseColor.rgb *= mix(1.0, grit, near); labShadeAlbedo *= mix(1.0, grit, near);
             vec3 pale = mix(vec3(0.58, 0.53, 0.52), vec3(0.40, 0.35, 0.36), who) * (0.80 + 0.30 * stone);
             float is = smoothstep(0.05, 0.30, stone) * near * loose;
             diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 - 0.34 * near * (1.0 - smoothstep(0.002, 0.016, h))), pale, is);
@@ -248,9 +255,9 @@ export const MARKED = /* glsl */`
         labPuddle = bare * smoothstep(0.35, 0.85, soaks) * smoothstep(0.64, 0.74, 0.50 * borderNoise(p * 1.15 + 3.0) + 0.36 * borderNoise(p * 3.7) + 0.20 * smoothstep(0.5, 0.95, trod));
     }
     // what was pressed in: deep in snow and mud, less in dry sand, hardly in dry earth
-    float shown = markShown(p) * (1.0 - smoothstep(0.030, 0.085, pixel));
+    float shown = markAt.w > 0.0 ? markShown(p) * (1.0 - smoothstep(0.030, 0.085, pixel)) : 0.0;
     if (shown > 0.0) {
-        float soft = bare * mix(0.40, 1.0, wet) + labSand * mix(0.70, 1.0, max(labSandWet, wet)), deep = markDeep(p) * shown, e = max(0.014, pixel);
+        float soft = bare * mix(0.55, 1.0, wet) + labSand * mix(0.70, 1.0, max(labSandWet, wet)), deep = markDeep(p) * shown, e = max(0.014, pixel);
         vec2 to = vec2(markDeep(p + vec2(e, 0.0)) - markDeep(p - vec2(e, 0.0)), markDeep(p + vec2(0.0, e)) - markDeep(p - vec2(0.0, e))) * shown / (2.0 * e);
         float in_ = max(0.0, -deep), up = max(0.0, deep);
         soft *= 1.0 - labSnow;
@@ -268,8 +275,8 @@ export const MARKED = /* glsl */`
     labSnowHigh *= 1.0 - 0.6 * packed;
     if (labPuddle > 0.0) {
         // (the sky in it, paler the flatter one looks; at its edge one sees through to the mud)
-        float flat_ = pow(1.0 - abs(normalize(cameraPosition - labWorld).y), 2.0), much = labPuddle * (0.34 + 0.40 * flat_);
-        vec3 sky = mix(vec3(0.30, 0.42, 0.52), vec3(0.62, 0.72, 0.80), 0.55 * flat_ + 0.35 * borderNoise(p * 0.6 + 21.0));
+        float flat_ = pow(1.0 - abs(normalize(cameraPosition - labWorld).y), 2.0), much = labPuddle * (0.55 + 0.30 * flat_);
+        vec3 sky = mix(vec3(0.10, 0.20, 0.31), vec3(0.52, 0.68, 0.82), 0.60 * flat_ + 0.30 * smoothstep(0.35, 0.75, borderNoise(p * 1.1 + 21.0)));
         diffuseColor.rgb = mix(diffuseColor.rgb * 0.80, sky, much);
         labShadeAlbedo = mix(labShadeAlbedo * 0.85, sky * 0.8, much); labSlope *= 1.0 - labPuddle;
     }

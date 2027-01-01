@@ -5830,6 +5830,9 @@
      "item": "winning-rule"
     },
     {
+     "item": "wearing-rule"
+    },
+    {
      "item": "saving-rule"
     }
    ],
@@ -12513,6 +12516,42 @@
      "label": "A spire has to stand lit for",
      "unit": "min"
     }
+   }
+  },
+  {
+   "id": "wearing-rule",
+   "name": "Wearing rule",
+   "kind": "rule",
+   "from": "table",
+   "says": "How the ground remembers who goes over it: paths, prints, ruts.",
+   "steps": [
+    "Each step that is really taken wears the grass there a little: it gets short, then thin, and after about {passes} times over the same place it is bare earth. Paving and a yard wear no more.",
+    "Where nobody walks it grows back: bare earth is green again in about {grows} minutes, in autumn in twice that; in winter nothing grows.",
+    "Feet and hooves leave prints, wheels two ruts. Sand forgets them in a minute, mud when it has dried, snow when new snow falls.",
+    "While time stands nothing wears and nothing grows back."
+   ],
+   "settings": {
+    "passes": {
+     "value": 50,
+     "min": 10,
+     "max": 300,
+     "step": 5,
+     "label": "So many times over one place until it is bare"
+    },
+    "grows": {
+     "value": 25,
+     "min": 2,
+     "max": 120,
+     "step": 1,
+     "label": "Grown over again after",
+     "unit": "min"
+    }
+   },
+   "code": {
+    "type": "Rule",
+    "is": "The picture's own: nobody walks faster or slower for it",
+    "object": "Wear",
+    "file": "field/wear.ts"
    }
   },
   {

@@ -194,6 +194,7 @@ const EARTH = /* glsl */`
     }
     // (what the feet loosen, and the stones in it: marks.ts)
     labLoose = labStony;
+    labTrod = state.b;
     labStony *= 1.0 - 0.9 * worn;
     labSandLike = sandLike;
     if (sandWet.w > 0.0) {
@@ -274,7 +275,7 @@ const DEEP = /* glsl */`
     vec3 deep = mix(grassDark(grassDeep.x), vec3(1.0), smoothstep(0.0, 0.7, vGrassUp));
     deep = mix(deep, vec3(1.0), 0.8 * labSnow);
     // (trodden: dry, yellow)
-    { vec3 dry = vec3(0.40, 0.385, 0.135) * (0.55 + 0.6 * vGrassUp); diffuseColor.rgb = mix(diffuseColor.rgb, dry, 0.62 * vGrassTrod * (1.0 - labSnow)); labShadeAlbedo = mix(labShadeAlbedo, dry * vec3(0.55, 0.72, 0.9), 0.5 * vGrassTrod * (1.0 - labSnow)); }
+    if (vGrassTrod > 0.0) { vec3 dry = vec3(0.40, 0.385, 0.135) * (0.55 + 0.6 * vGrassUp); diffuseColor.rgb = mix(diffuseColor.rgb, dry, 0.62 * vGrassTrod * (1.0 - labSnow)); labShadeAlbedo = mix(labShadeAlbedo, dry * vec3(0.55, 0.72, 0.9), 0.5 * vGrassTrod * (1.0 - labSnow)); }
     // (where a gust lays it over it is paler)
     meadowOn(diffuseColor.rgb, labShadeAlbedo, vGrassAt.xz, vGrassMead, grassPixels / max(1.0, length(vViewPosition)), 1.0, labSnow);
     // (long grass goes to seed: pale at its tips)

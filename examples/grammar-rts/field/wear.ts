@@ -26,6 +26,8 @@ interface Walker {x: number, z: number, side: number, seen: number}
 export class Wear {
     readonly marks: Marks
     tread!: Tread
+    /** how quickly it wears and grows back, against what is meant by 1 (the item *Wearing rule*) */
+    like = {wears: 1, grows: 1}
     sky: Sky = {snow: 0, falls: 0, wet: 0, grows: 1}
     private _of = ''
     private _walkers = new Map<number, Walker>()
@@ -68,14 +70,14 @@ export class Wear {
         if (on === null) return
         this.marks.add(g.kind, x, z, turn, on, g.kind === WHEEL ? g.every : 0)
         // (through deep snow nobody reaches the grass)
-        this.tread.step(x, z, on === SNOW ? g.much * 0.5 : g.much, g.reach)
+        this.tread.step(x, z, (on === SNOW ? 0.5 : 1) * g.much * this.like.wears, g.reach)
     }
     /** so many seconds of the game passed: what is not walked on goes again */
     pass(dt: number) {
         if (dt <= 0) return
         const {snow, falls, wet, grows} = this.sky
         this.marks.pass(dt, [1 / 16, 1 / (70 + 90 * wet), wet > 0.3 ? 1 / 420 : 1 / 60, snow > 0.05 ? 1 / 900 + falls / 40 : 1 / 4])
-        this.tread.grow(dt, grows)
+        this.tread.grow(dt, grows * this.like.grows)
         // (who was not seen any more is forgotten)
         if (++this._turn % 600 === 0) for (const [id, w] of this._walkers) if (w.seen < this._turn - 600) this._walkers.delete(id)
     }
