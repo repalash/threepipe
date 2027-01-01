@@ -25,7 +25,8 @@ describe('validate', () => {
         expect(r.data.verdict).toBe('PASS')
         expect(r.data.conforms).toBe(true)
         const checks = r.data.objects[0].checks
-        expect(checks.map((c: any) => c.id)).toEqual(['structure', 'bmesh', 'bake'])
+        expect(checks.map((c: any) => c.id)).toEqual(['structure', 'bmesh', 'bake', 'orientation'])
+        expect(checks[3].verdict).toBe('PASS') // closed, faces outward
         expect(checks[1].source).toContain('bmesh_mesh_validate.cc:63')
         expect(r.data.objects[0].measure.closed).toBe(true)
     })

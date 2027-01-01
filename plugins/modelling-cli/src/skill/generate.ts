@@ -24,6 +24,7 @@ function typeOf(spec: any): string {
     if (spec.enum) return spec.enum.map((v: string) => `"${v}"`).join(' | ')
     if (spec.oneOf) return spec.oneOf.map(typeOf).join(' | ')
     if (spec.type === 'array') return spec.minItems === 3 && spec.maxItems === 3 ? '[x, y, z]' : `${typeOf(spec.items)}[]`
+    if (spec.type === 'object' && spec.properties) return `{${Object.keys(spec.properties).join(', ')}}`
     return spec.type ?? 'any'
 }
 
