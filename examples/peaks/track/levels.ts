@@ -1,6 +1,7 @@
 import {Feature, FixedProfile, Knot, LogSpec, PlaceSpec, RootSpec, ViewSpec, WaterSpec} from './profile.js'
 import {CoinRow, FixedItems} from './items.js'
 import {WAY_HOME} from './wayHome.js'
+import {LOG_BRIDGE} from '../forest/bridge.js'
 
 /**
  * A fixed level, hand-authored like Prime Peaks' stages: the profile as knots (x, y in metres; `sharp` for a lip or
@@ -99,4 +100,4 @@ export const MEADOW_RUN: LevelDef = {
     ],
 }
 
-export const LEVELS: Record<string, LevelDef> = {[WAY_HOME.id]: WAY_HOME, [MEADOW_RUN.id]: MEADOW_RUN}
+export const LEVELS: Record<string, LevelDef> = {[WAY_HOME.id]: WAY_HOME, [LOG_BRIDGE.id]: LOG_BRIDGE, [MEADOW_RUN.id]: MEADOW_RUN}

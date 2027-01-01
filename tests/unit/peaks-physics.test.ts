@@ -9,6 +9,8 @@ import {ProceduralProfile} from '../../examples/peaks/track/procedural.js'
 import type {Input} from '../../examples/peaks/physics/vehicle.js'
 import {loadLevel, MEADOW_RUN} from '../../examples/peaks/track/levels.js'
 import {WAY_HOME} from '../../examples/peaks/track/wayHome.js'
+import {LOG_BRIDGE} from '../../examples/peaks/forest/bridge.js'
+import {PICKUP} from '../../examples/peaks/forest/pickup.js'
 import {Run} from '../../examples/peaks/game/run.js'
 import {RULES} from '../../examples/peaks/track/rules.js'
 import {Surface} from '../../examples/peaks/track/surface.js'
@@ -352,6 +354,17 @@ for (const [name, gasShare] of [['full gas', 1], ['gentle', 0.7], ['slow', 0.5]]
     }
     check(`The Way Home (${name}): the bot reaches the door`, game.ended === 'finish' && game.respawns <= (gasShare === 1 ? 2 : 0),
         `ended: ${game.ended} at x=${cx(sim).toFixed(0)} m, t=${game.time.toFixed(1)} s, respawns at ${where.join(', ') || 'none'}, items ${game.coinCount}/${items.coins.length}, fuel ${(game.fuel * 100).toFixed(0)} %`)
+}
+
+// 13. The Log Bridge: the pickup crosses on the log at every speed, never down in the stream.
+for (const top of [5, 9, 14, 20]) {
+    const {profile} = loadLevel(LOG_BRIDGE), sim = new Sim(profile, PICKUP)
+    let low = Infinity
+    for (let i = 0; i < 120 * 40 && cx(sim) < profile.finishX!; i++) {
+        sim.step({gas: sim.vehicle.forwardSpeed() < top && sim.vehicle.chassis.getAngle() < 0.8, brake: false})
+        low = Math.min(low, sim.vehicle.chassis.getPosition().y)
+    }
+    check(`The Log Bridge (${top} m/s): the pickup crosses on the log`, cx(sim) >= profile.finishX! && !sim.vehicle.crashed && low > 2, `x=${cx(sim).toFixed(1)}, lowest ${low.toFixed(1)}, t=${sim.time.toFixed(1)} s`)
 }
 
 if (process.env.PEAKS_LOG) for (const r of results) console.log(r.ok, r.name, r.info)

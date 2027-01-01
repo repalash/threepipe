@@ -138,6 +138,8 @@ export class GameCamera {
 
     private _vw = new Spring(1, 1.1)
     private _vp = new Spring(0, 1.1)
+    /** A stage that is a picture: the camera moves along it between two x, at one height, no taller than it was made. */
+    frame: {x: [number, number], y: number, tallest: number} | undefined
     /** A level's own framing at the car's x: width and pitch (the camera eases to them). */
     view: {width: number, pitch: number} | undefined
 
@@ -174,9 +176,22 @@ export class GameCamera {
         // the visible width scales with the aspect a little (a phone in portrait still sees the road ahead)
         const W = this.width * this._vw.step((this.view?.width ?? this.width) / this.width, dt) * z * Math.max(0.75, Math.min(1.25, aspect / (16 / 9)))
         const halfH = Math.tan(this.fov * DEG / 2)
+        if (this.frame) return this._framed(cam, aspect, tx, halfH)
         const d = W / 2 / (halfH * aspect)
         const p = this._vp.step(this.view?.pitch ?? this.pitch, dt) * DEG
         this._look.set(tx + (0.5 - this.carAt) * W, ty + this.lookUp * W / aspect * 16 / 9, 0)
+        cam.fov = this.fov
+        cam.position.set(this._look.x, this._look.y + d * Math.sin(p), d * Math.cos(p))
+        cam.target.copy(this._look)
+        cam.lookAt(this._look)
+        cam.updateProjectionMatrix()
+        cam.setDirty()
+        return {x: this._look.x, d, w: W}
+    }
+
+    private _framed(cam: any, aspect: number, tx: number, halfH: number) {
+        const f = this.frame!, W = Math.min(this.width * 1.25, f.tallest * aspect), d = W / 2 / (halfH * aspect), p = this.pitch * DEG, H = W / aspect, [a, b] = f.x
+        this._look.set(Math.min(b, Math.max(a, tx + (0.5 - this.carAt) * W)), f.y + 0.2 * (H - 18.6), 0)
         cam.fov = this.fov
         cam.position.set(this._look.x, this._look.y + d * Math.sin(p), d * Math.cos(p))
         cam.target.copy(this._look)

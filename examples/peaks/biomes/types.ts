@@ -27,6 +27,8 @@ export interface Biome {
     /** Damp earth: the wheels leave tracks and throw clods, no dust. */
     softGround?: boolean
     credits: string
+    /** A stage rendered offline: the folder of its pictures, and where their origin lies on the track (render/painted.ts). */
+    painted?: {url: string, at: [number, number]}
     /** Camera framing, focus, light shafts and the car it starts with. */
     real: RealStage
 }
@@ -40,6 +42,8 @@ export interface RealStage {
     /** Metres of track built behind and ahead of the view (the close camera sees ~25 m). */
     window: [number, number]
     shafts?: {color: string, strength: number}
+    /** A frame the camera stays in: its middle between two x, and the height it looks at. */
+    frame?: {x: [number, number], y: number, tallest: number}
 }
 
 /** A point of the ground band, for the paint rule. */

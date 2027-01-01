@@ -24,6 +24,7 @@ import type {TrackProfile} from './track/profile.js'
 import {Run, save} from './game/run.js'
 import {BIOMES} from './biomes/index.js'
 import {GroundBand} from './render/ground.js'
+import {PaintedStage} from './render/painted.js'
 import {CarLights} from './render/lights.js'
 import {ItemsView} from './render/items3d.js'
 import {CAMERA_STYLES, CameraStyle, GameCamera, Shot, SHOTS} from './render/camera.js'
@@ -80,7 +81,7 @@ const seedOf = (biome: string) => seedOverride ?? STAGE_SEEDS[biome] ?? 1
 const stageId = (biome: string) => biome === Object.keys(BIOMES)[0] ? 'endless' : biome
 
 const MODES: Mode[] = [
-    ...Object.values(BIOMES).map((b): Mode => ({
+    ...Object.values(BIOMES).filter(b => !b.painted).map((b): Mode => ({
         id: stageId(b.id), label: b.name, sub: (b.blurb ?? 'How far can you get?') + (b.rules ? ' · ' + b.rules.label : ''), kind: 'stage', biome: b.id,
         make: () => {
             const seed = seedOf(b.id)
@@ -225,7 +226,7 @@ async function init() {
     let biomeId = ''
     let modeId = ''
     let worldSeed = 0
-    let world: {profile: TrackProfile, wcfg: WorldConfig, ground: GroundBand, shafts?: Shafts, trail: Trail, soft: boolean, levelEvery: number, name: string} | null = null
+    let world: {profile: TrackProfile, wcfg: WorldConfig, ground: GroundBand | PaintedStage, shafts?: Shafts, trail?: Trail, soft: boolean, levelEvery: number, name: string} | null = null
     let sim!: Sim
     let run!: Run
     let itemsView: ItemsView | null = null
@@ -254,7 +255,7 @@ async function init() {
         if (world) {
             world.ground.dispose()
             world.shafts?.dispose()
-            world.trail.dispose()
+            world.trail?.dispose()
         }
         modeId = mode.id
         worldSeed = seed
@@ -264,11 +265,16 @@ async function init() {
         const surface = new Surface(rules, seed + 1, made.profile.startX)
         const wcfg: WorldConfig = {...WORLD, gravity: rules?.gravity ?? WORLD.gravity, groundFriction: rules?.friction ?? WORLD.groundFriction,
             groundRestitution: rules?.restitution ?? WORLD.groundRestitution, drag: rules?.drag, surface}
-        const ground = new GroundBand(viewer, made.profile, BIOMES[made.biome], quality.s.scatter, quality.s.moss, surface)
+        const painted = BIOMES[made.biome].painted
+        const ground = painted ? new PaintedStage(viewer, made.profile, painted, small)
+            : new GroundBand(viewer, made.profile, BIOMES[made.biome], quality.s.scatter, quality.s.moss, surface)
         await ground.init()
         const real = BIOMES[made.biome].real
-        const trail = new Trail(viewer, made.profile, ground)
-        await trail.init(made.biome === 'forest' && mode.kind !== 'custom' ? mode.id : undefined)
+        let trail: Trail | undefined
+        if (ground instanceof GroundBand) {
+            trail = new Trail(viewer, made.profile, ground)
+            await trail.init(made.biome === 'forest' && mode.kind !== 'custom' ? mode.id : undefined)
+        }
         world = {trail, soft: !!BIOMES[made.biome].softGround, profile: made.profile, wcfg, ground, levelEvery: made.levelEvery, name: made.name, shafts: real.shafts && new Shafts(viewer, sun.dir, real.shafts)}
         return made
     }
@@ -281,6 +287,7 @@ async function init() {
         const made = await loadMode(id)
         await jeep.ready
         camera.setFraming(BIOMES[made.biome].real.camera)
+        camera.frame = BIOMES[made.biome].real.frame
         const w = world!
         // the items are made again (coins come back), from a profile identical to the world's (same seed or level)
         const items = made.items
@@ -378,7 +385,7 @@ async function init() {
 
     // the editor: Drive puts the definition in the URL (a reload or a shared link opens it) and starts it
     const editor = new Editor(hud, {
-        biomes: Object.values(BIOMES).map(b => ({id: b.id, name: b.name})),
+        biomes: Object.values(BIOMES).filter(b => !b.painted).map(b => ({id: b.id, name: b.name})),
         cars: Object.values(DESIGNS).map(d => ({id: d.id, name: d.name})),
         drive: (d) => {
             custom = d
@@ -478,8 +485,9 @@ async function init() {
         const win = BIOMES[biomeId]?.real.window ?? [80, 100]
         world.ground.update(cam.x - win[0], cam.x + win[1], film.active)
         world.ground.cull(cam.x, cam.w, cam.d)
-        world.ground.flow(cam.x, sim.time)
-        world.trail.update(cam.x, sim.time)
+        if (world.ground instanceof PaintedStage) world.ground.shade(fp)
+        world.ground.flow(cam.x, now / 1000)
+        world.trail?.update(cam.x, sim.time)
         itemsView?.update(cam.x, sim.time)
         bridges.update(sim, cam.x)
         if (state === 'play') itemsView?.passed(run.lastCheckpoint)
