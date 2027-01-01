@@ -6,7 +6,8 @@ vi.stubGlobal('window', globalThis)
 const {PhysicalMaterial} = await import('threepipe')
 const {dressMaterial, KIND} = await import('../../../examples/grammar-rts/looklab/style.js')
 const {corner, Many, PIECE} = await import('../../../examples/grammar-rts/field/many.js')
-const {stuffOf} = await import('../../../examples/grammar-rts/looklab/stuff.js')
+const {moves, stuffOf, SWAYS, UNIFORMS} = await import('../../../examples/grammar-rts/looklab/stuff.js')
+const {life} = await import('../../../examples/grammar-rts/things/life.js')
 const {Stands} = await import('../../../examples/grammar-rts/items/stands.js')
 
 const paint = (clean: string, more = {}) => { const m = new PhysicalMaterial(more); dressMaterial(m as any, {kind: KIND.painted, clean}); return m }
@@ -45,6 +46,18 @@ test('a corner is kept to a few tenths of a millimetre, its row whole', () => {
     expect(((o[2] >>> 16) / 32767.5 - 1) * 16).toBeCloseTo(-3.5, 3)
 })
 
+test('what lives in gardens says so in its row; a number that is none is so small that it counts as none', () => {
+    const m = life(), {row, way} = stuffOf(m)!, out = new Uint32Array(4), read = (v: number) => (v / 32767.5 - 1) * 16
+    expect(moves(m)).toBe(true)
+    expect(moves(wood)).toBe(false)
+    expect(way).toBe('double')
+    expect((UNIFORMS.stuffRows.value.image.data as Float32Array)[(row * 9 + 7) * 4 + 3] % 10).toBe(SWAYS.garden)
+    corner(out, 0, 0, 0, 0, 0, 1, 0, 0.42, 0, 1, 1, 1, row, 1)
+    expect(read(out[2] & 65535)).toBeCloseTo(0.42, 3)
+    // (it is not 0: the shader takes what is under a thousandth for none, field/many.ts)
+    expect(read(out[2] >>> 16)).not.toBe(0)
+    expect(Math.abs(read(out[2] >>> 16))).toBeLessThan(0.001)
+})
 describe('many things', () => {
     test('each as simple as it is far off, and not at all from where nothing of it is seen', () => {
         const m = many(), l = m.layer('a'), kind = m.kind([[{geometry: box(8), material: wood}], [{geometry: box(), material: wood}]])!
