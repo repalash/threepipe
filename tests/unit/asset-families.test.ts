@@ -1,7 +1,7 @@
 /** The one list of what we make (scripts/asset-families.mjs): what stands where, claims, and what a submission needs */
 import {describe, expect, test} from 'vitest'
 // @ts-expect-error a script without types
-import {add, asWritten, claim, familiesOf, find, groupsOf, link, pending, publishNewest, release, setProject, stand} from '../../scripts/asset-families.mjs'
+import {add, asWritten, claim, familiesOf, find, groupsOf, link, pending, publishNewest, release, setProject, stand, taken} from '../../scripts/asset-families.mjs'
 // @ts-expect-error a script without types
 import {check} from '../../scripts/asset-inventory.mjs'
 
@@ -76,11 +76,14 @@ describe('asset families', () => {
         const bad = async(r: any) => (await pending([r], families)).problems.join()
         expect(await bad(row({family: undefined}))).toContain('no family')
         expect(await bad(row({family: 'palm'}))).toContain('no family "palm"')
+        expect(await bad(row({kind: 'image', url: 'https://files.threepipe.org/p/elm.png'}))).toContain('is image: only models')
         expect(await bad(row({thumb_url: undefined}))).toContain('no picture')
         const claimed = doc()
         claim(claimed, 'elm', by)
         expect((await pending([row()], familiesOf(claimed), 'Ben')).problems.join()).toContain('elm is claimed by Ann (PR 1)')
         expect((await pending([row()], familiesOf(claimed), 'Ann')).problems).toEqual([])
+        familiesOf(claimed).get('elm').node.models = ['elm_a']
+        expect((await pending([row()], familiesOf(claimed), 'Ben')).problems).toEqual([])
         expect(await bad(row({source: 'kenney'}))).toContain('only our own models')
         expect(await bad(row({url: 'elm.glb'}))).toContain('elm_a:')
         expect((await pending([row(), row()], families)).problems.join()).toContain('twice')
@@ -90,6 +93,11 @@ describe('asset families', () => {
         // while this one writes the page of revision 2, another writes the list and the page of 3
         await publishNewest(async() => live, async(d: any) => { if (d.revision === 2) live = {revision: 3}; page = d })
         expect(page.revision).toBe(3)
+    })
+    test('a submission takes no name that is in use, of whatever kind', () => {
+        expect(taken(undefined)).toBe('')
+        expect(taken({kind: 'model', status: 'pending'})).toBe('')
+        for (const a of [{kind: 'model', status: 'ok'}, {kind: 'model', status: 'hidden'}, {kind: 'image', status: 'ok'}, {kind: 'image', status: 'pending'}]) expect(taken(a)).toContain('has this name already')
     })
     test('a list sent again takes the place of the last one, and keeps its pictures', () => {
         const d: any = doc()

@@ -165,10 +165,12 @@ export async function pending(rows, families, by) {
         if (!family) p.push('no family: which thing is it? (find, or add)')
         else if (!families.has(family)) p.push(`no family "${family}"`)
         else {
-            const c = families.get(family).node.claim
-            if (c && c.by !== by) p.push(`${family} is claimed by ${c.by} (${c.where}): ask them first`)
+            // one that is in the family already may be sent again, better, whoever makes another now
+            const {claim: c, models} = families.get(family).node
+            if (c && c.by !== by && !models?.includes(row.name)) p.push(`${family} is claimed by ${c.by} (${c.where}): ask them first`)
         }
         if (asset.source !== SOURCE) p.push(`source ${asset.source}: only our own models have a family`)
+        if (asset.kind !== 'model') p.push(`is ${asset.kind}: only models have a family`)
         if (!row.thumb_url) p.push('no picture (thumb_url): it is reviewed by it')
         if (seen.has(row.name)) p.push('twice')
         seen.add(row.name)
@@ -176,6 +178,23 @@ export async function pending(rows, families, by) {
         assets.push({...asset, status: 'pending'})
     }
     return {assets, problems}
+}
+
+/**
+ * Why a submission can't have the name of this catalog asset (undefined: there is none), or '': a write replaces the whole
+ * row, whatever it is, so only a model that still waits for review may be sent again
+ */
+export function taken(asset) {
+    if (!asset || asset.kind === 'model' && asset.status === 'pending') return ''
+    return `the catalog has this name already (${asset.kind}, ${asset.status}): a new version needs another name`
+}
+
+/** One of our assets in the catalog, of any kind and status, or undefined */
+async function inCatalog(name, key) {
+    const res = await fetch(`${API}/api/v1/catalog/assets/${SOURCE}/${encodeURIComponent(name)}?fresh=${Date.now()}`, {headers: {authorization: `Bearer ${key}`}})
+    if (res.status === 404) return undefined
+    if (!res.ok) throw new Error(`catalog ${name}: ${res.status}`)
+    return res.json()
 }
 
 /** A catalog asset as the API gives it, as the API takes it */
@@ -272,9 +291,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
             const key = readKey(), {rows} = JSON.parse(fs.readFileSync(rest[0], 'utf8')), doc = await live()
             const {purgeCatalog, writeAssets} = await tables()
             const {assets, problems} = await pending(rows, familiesOf(doc), o.by)
-            // a model that is listed is changed by the catalog's own scripts: a submission would take it off the list
-            const listed = new Map((await catalogModels(key)).filter(m => m.status !== 'pending').map(m => [m.name, m.status]))
-            for (const a of assets) if (listed.has(a.name)) problems.push(`${a.name}: is in the catalog already (${listed.get(a.name)}); a new version needs another name`)
+            const there = await Promise.all(assets.map(a => inCatalog(a.name, key)))
+            assets.forEach((a, i) => { const t = taken(there[i]); if (t) problems.push(`${a.name}: ${t}`) })
             if (problems.length) throw new Error(problems.join('\n'))
             // the tag, once the cloud knows it
             const {facets} = await fetch(`${API}/api/v1/catalog/tags?limit=1`).then(r => r.json())
@@ -295,9 +313,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
             const {purgeCatalog, writeAssets} = await tables()
             const key = readKey(), assets = []
             for (const name of rest) {
-                const res = await fetch(`${API}/api/v1/catalog/assets/${SOURCE}/${encodeURIComponent(name)}?fresh=${Date.now()}`, {headers: {authorization: `Bearer ${key}`}})
-                const a = await res.json()
-                if (!res.ok || a.status !== 'pending') throw new Error(`${name}: ${res.ok ? `is ${a.status}, not waiting for review` : 'not in the catalog'}`)
+                const a = await inCatalog(name, key)
+                if (a?.status !== 'pending') throw new Error(`${name}: ${a ? `is ${a.status}, not waiting for review` : 'not in the catalog'}`)
                 assets.push({...asWritten(a), status: 'ok'})
             }
             if (!o.apply) return console.log(`would list ${rest.join(', ')}; --apply does`)
