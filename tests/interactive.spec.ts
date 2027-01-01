@@ -826,6 +826,26 @@ test('tonemap-plugin', async({page}, testInfo) => {
 })
 
 // SSGI with two cameras on software WebGL: a frame every few seconds
+test('pack-plugin', {tag: '@slow'}, async({page}) => {
+    await expect(page.locator('#again')).toBeEnabled({timeout: 60000})
+    const barks = async() => page.evaluate(() => {
+        const out: string[] = []
+        ;(window as any).threeViewers[0].scene.modelRoot.traverse((o: any) => { if (o.material?.userData?.role === 'bark') out.push(o.material.map ? 'scanned' : '#' + o.material.color.getHexString()) })
+        return [...new Set(out)]
+    })
+    expect(await barks()).toEqual(['scanned'])
+    await btnClick(page, 'Painted')
+    await expect(page.locator('[data-look=painted]')).toHaveAttribute('aria-pressed', 'true')
+    expect(await barks()).toEqual(['#a37c4f'])
+    // other logs, from other seeds: dressed as the ones before
+    await btnClick(page, 'Other ones')
+    await expect(page.locator('#again')).toBeEnabled({timeout: 60000})
+    expect(await barks()).toEqual(['#a37c4f'])
+    await btnClick(page, 'Scanned')
+    await expect(page.locator('[data-look=own]')).toHaveAttribute('aria-pressed', 'true')
+    expect(await barks()).toEqual(['scanned'])
+})
+
 test('ssgi-plugin', {tag: '@slow'}, async({page}) => {
     await expect(page).toHaveTitle('SSGI Plugin')
 
