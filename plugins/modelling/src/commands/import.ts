@@ -20,6 +20,28 @@ function base64ToBytes(base64: string): Uint8Array {
     return new Uint8Array(Buffer.from(base64, 'base64'))
 }
 
+/**
+ * The node UUIDs a glTF or GLB carries: `GLTFExporter2` saves each object's UUID as `extras.gltfUUID` (with
+ * `preserveUUIDs`), and `GLTFLoader2` puts it back. Anything else the loader made has a random UUID.
+ */
+function savedNodeUuids(bytes: Uint8Array, format: string): Set<string> {
+    let json: {nodes?: {extras?: {gltfUUID?: unknown}}[]}
+    try {
+        if (format === 'gltf') json = JSON.parse(new TextDecoder().decode(bytes))
+        else {
+            // GLB: a 12-byte header, then the JSON chunk (length, type 'JSON', data)
+            const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+            if (bytes.byteLength < 20 || view.getUint32(0, true) !== 0x46546c67 || view.getUint32(16, true) !== 0x4e4f534a) return new Set()
+            json = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + view.getUint32(12, true))))
+        }
+    } catch {
+        return new Set()
+    }
+    const out = new Set<string>()
+    for (const node of json.nodes ?? []) if (typeof node.extras?.gltfUUID === 'string') out.add(node.extras.gltfUUID)
+    return out
+}
+
 export const importCommand: CommandDefinition = {
     op: 'import',
     summary: 'Bring a model in as editable objects: a GLB/glTF/OBJ/STL (`data` as base64, or `url`), or scene objects outside the document.',
@@ -59,11 +81,15 @@ export const importCommand: CommandDefinition = {
             }
         } else {
             const format = (p.format as string | undefined) ?? 'glb'
-            const asset = p.data !== undefined
-                ? new File([base64ToBytes(p.data as string) as BlobPart], `import.${format}`)
-                : p.url as string
+            const bytes = p.data !== undefined ? base64ToBytes(p.data as string) : undefined
+            const asset = bytes ? new File([bytes as BlobPart], `import.${format}`) : p.url as string
             const loaded = await ctx.viewer.load(asset as never, {autoScale: false, autoCenter: false} as never)
             if (!loaded) throw new Error('nothing could be loaded - check the format and the data')
+            // A file's objects get UUIDs derived from the document, so a replay writes the same file; a glTF keeps
+            // the ones it was saved with. A glTF from a URL keeps them all: which ones it carried is not known here.
+            const gltf = format === 'glb' || format === 'gltf'
+            if (bytes) ctx.doc.deriveImportedUuids(loaded as unknown as IObject3D, gltf ? savedNodeUuids(bytes, format) : new Set())
+            else if (!/\.(glb|gltf)([?#]|$)/i.test(p.url as string)) ctx.doc.deriveImportedUuids(loaded as unknown as IObject3D)
             roots.push(loaded as unknown as IObject3D)
         }
         const imported = roots.flatMap(root => ctx.doc.importObject(root, {

@@ -397,6 +397,28 @@ export class ModellingDocument {
     }
 
     /**
+     * Give what a file import brought in UUIDs derived from the document ({@link stableUuid}), except the ones the
+     * file carried (`keep`, a glTF's saved `gltfUUID`s).
+     *
+     * A loader gives every object it makes a random UUID, and {@link adopt} keeps an object's UUID, so a replayed
+     * import wrote different files (`issues/open/modelling-import-random-uuids.md`). The key is the id the next
+     * entry will get and the object's place in the loaded tree, so a replay derives the same ones; a clash (two
+     * imports with no entry between them) is salted, as {@link _createObject} does. Call it before adopting.
+     */
+    deriveImportedUuids(root: IObject3D, keep: ReadonlySet<string> = new Set()): void {
+        const base = `import/o${this._nextId}`
+        const modelRoot = this.viewer.scene.modelRoot
+        let index = 0
+        root.traverse((o: IObject3D) => {
+            const key = `${base}/${index++}`
+            if (keep.has(o.uuid)) return
+            let salt = ''
+            for (let i = 1; modelRoot.getObjectByProperty('uuid', this.stableUuid(key + salt)); i++) salt = `#${i}`
+            safeSetProperty(o, 'uuid', this.stableUuid(key + salt), true, true)
+        })
+    }
+
+    /**
      * Make every mesh under `root` editable: weld its triangles back into shared-vertex topology and adopt
      * it, keeping the object - its UUID, place in the hierarchy, transform and material.
      *
