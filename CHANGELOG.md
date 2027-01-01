@@ -25,6 +25,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- `GLTFWriter2`: objects with `userData.excludeFromExport` (helpers such as the physics debug lines, or what a plugin adds to the scene for the editor) are left out of the exported glTF with their children. They were written hidden, so other viewers showed them and the file carried them. An excluded object that is itself the one exported is still written
 - `EntityComponentPlugin`: an object that is removed from the scene keeps its own UI config. Its whole UI was emptied, not only its Components folder. `removeComponentType` removes the components of that type and leaves the Components folder and `getComponent` of the objects that stay in the scene
 - `SimpleJSONLoader`: a JSON asset whose `parseAsync` fails rejects the load. The load never ended
 - `FragmentClippingExtensionPlugin`: turning the clipping of a material on again, or calling `AddFragmentClipping` with other params, keeps its mode and invert. They went back to Circle and off
