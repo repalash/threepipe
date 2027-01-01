@@ -65,7 +65,7 @@ async function init() {
     ground.material!.metalness = 0.2
 
     const ssr = viewer.getPlugin(SSReflectionPlugin)!
-    ssr.pass.stepCount = 32
+    ssr.pass!.stepCount = 32
 
     // animate light position in a circle
     const popmotion = viewer.getOrAddPluginSync(PopmotionPlugin)

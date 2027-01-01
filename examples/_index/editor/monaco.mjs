@@ -1,7 +1,5 @@
 /* global monaco, monacoTM */
 
-import {loadFileFromPath} from './loadTypes.mjs';
-
 function getCssColorVar (name) {
     const rootStyles = getComputedStyle(document.documentElement);
     const color = rootStyles.getPropertyValue(name).trim();
@@ -65,10 +63,17 @@ importScripts('https://unpkg.com/monaco-editor@0.52.2/min/vs/base/worker/workerM
             // react-jsx
             jsx: monaco.languages.typescript.JsxEmit.React,
             esModuleInterop: true,
+            // as in examples/tsconfig.json
+            experimentalDecorators: true,
+            allowSyntheticDefaultImports: true,
+            strictNullChecks: true,
+            noImplicitAny: true,
+            noImplicitThis: true,
+            lib: ['esnext', 'dom', 'dom.iterable'],
         }
 
         monaco.languages.typescript.typescriptDefaults.setCompilerOptions(tsConfig);
-        monaco.languages.typescript.javascriptDefaults.setCompilerOptions(tsConfig);
+        monaco.languages.typescript.javascriptDefaults.setCompilerOptions({...tsConfig, allowJs: true});
 
         const lightPlus = monacoTM.fetchTheme('light-plus');
         const darkPlus = monacoTM.fetchTheme('dark-plus');
@@ -196,9 +201,6 @@ export async function createMonacoEditor () {
     window.monacoPromise = new Promise(createEditor)
     window.monacoEditor = await window.monacoPromise
 
-    loadFileFromPath(new URL('./examples-utils/example-card.js', window.location.href).href)
-    // loadFileFromPath(new URL('./tweakpane-editor/ThreeEditor.ts?raw', window.location.href).href)
-    // loadFileFromPath(new URL('./examples-utils/global-loading.mjs', window.location.href).href)
     return window.monacoEditor;
 }
 
