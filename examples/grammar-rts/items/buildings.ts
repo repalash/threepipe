@@ -23,7 +23,7 @@ export interface Piece extends Part {/** what its grammar calls it */ id: string
 /** what is held where it cannot stand */
 export const NOT_HERE = new PhysicalMaterial({color: '#ff8b76', roughness: 1, metalness: 0, transparent: true, opacity: 0.72, depthWrite: true})
 NOT_HERE.userData.disposeOnIdle = false
-interface Model {/** its lot was trodden earth, not a lawn; what of the lot it stands on itself (from its middle) */ yard: boolean, foot: [x: number, z: number, wide: number, deep: number], pieces: Piece[], high: number, stages: Map<string, Part[]>, /** as it was made; what puts it up piece by piece, as made and as a sketch */ from: Object3D, coming: Map<string, Coming>, chimney: Vector3 | null, lights: Vector3[]}
+interface Model {/** materials that are kept for it: those nobody else keeps */ kept: Material[], /** its lot was trodden earth, not a lawn; what of the lot it stands on itself (from its middle) */ yard: boolean, foot: [x: number, z: number, wide: number, deep: number], pieces: Piece[], high: number, stages: Map<string, Part[]>, /** as it was made; what puts it up piece by piece, as made and as a sketch */ from: Object3D, coming: Map<string, Coming>, chimney: Vector3 | null, lights: Vector3[]}
 /** one that is going up: how far it is seen to be, and how far it is */
 interface Site {it: Coming, key: string, k: number, to: number, holder: Object3D}
 /** what is drawn of one once it is let go of, until its first stone lies */
@@ -97,6 +97,10 @@ export function pieces(o: Object3D): Model {
             whole.union(box)
         }
     })
+    // (what stands is drawn by other meshes from near than from afar: a material that is in none of them for a moment would be thrown away,
+    // and its shader made again. That held the picture up for a fifth of a second, each time one went away or came near)
+    const kept: Material[] = []
+    for (const {material: m} of out) if (m.userData.disposeOnIdle !== false) { m.userData.disposeOnIdle = false; kept.push(m) }
     const high = Math.max(0.5, whole.max.y)
     for (const p of out) {
         const s = p.box.getSize(v), flat = p.box.max.y < 0.3, [a, b] = [s.x, s.y, s.z].sort((x, y) => y - x)
@@ -110,7 +114,7 @@ export function pieces(o: Object3D): Model {
     for (const p of out) if (p.box.max.y > 1.9 && !/leaves|leaf|grass|bush|flower|flag|banner|cloth/i.test(p.material.name)) stands.union(p.box)
     if (stands.isEmpty()) stands.copy(whole)
     const mid = stands.getCenter(new Vector3()), size = stands.getSize(new Vector3())
-    return {yard: false, foot: [mid.x, mid.z, size.x, size.z], pieces: out, high, stages: new Map(), from: o, coming: new Map(), chimney, lights: litBy(o)}
+    return {kept, yard: false, foot: [mid.x, mid.z, size.x, size.z], pieces: out, high, stages: new Map(), from: o, coming: new Map(), chimney, lights: litBy(o)}
 }
 
 /** pieces of one material as one geometry */
@@ -196,6 +200,7 @@ export class Buildings {
             this._idle = false
             for (const p of next.pieces) { if (time.timeRemaining() < 3) return; simpler(p.geometry, 'far') }
             this._simple.add(next)
+            this._warmFar(next)
         })
     }
     private _idle = false
@@ -283,31 +288,47 @@ export class Buildings {
             const {key, make} = this._look({item: ITEM_OF[type], looks: this.now(type), health: 1, seed: this.seed})
             while (this._models.get(key) === undefined || this._models.get(key) instanceof Promise) { this._model(key, make, true); await new Promise(r => setTimeout(r, 120)) }
             const m = this._models.get(key)
-            if (m && !(m instanceof Promise)) this._warm(stage(m, STEPS, 'near'))
+            if (m && !(m instanceof Promise)) { this.warm(stage(m, STEPS, 'near')); this._warmFar(m) }
         }
     }
     /** Materials not drawn yet: each is drawn once, too small to be seen, some frames apart. The first of a kind held the game up
-     * for a fifth of a second: that is when its shader is made and its pictures go to the graphics card */
-    private _cold: (Part & {depth?: Material})[] = []
-    private _drawn = new Set<Material>()
-    private _tiny: Mesh | null = null
+     * for a fifth of a second: that is when its shader is made and its pictures go to the graphics card. One material has a shader for each
+     * way it is drawn: many at once or `alone` (a square from afar), with colours at its corners or without. While the view moves they wait */
+    private _cold: (Part & {depth?: Material, alone?: boolean})[] = []
+    private _drawn = new Set<string>()
+    /** the view does not move */
+    rests: () => boolean = () => true
+    private _tiny: Mesh[] = []
     private _pause = 0
-    private _warm(parts: Part[]) { for (const p of parts) if (!this._drawn.has(p.material)) { this._drawn.add(p.material); this._cold.push(p) } }
+    warm(parts: Part[], alone = false, /** before the others */ first = false) { for (const p of parts) { const key = [p.material.uuid, alone, ...Object.keys(p.geometry.attributes).sort()].join(); if (this._drawn.has(key)) continue; this._drawn.add(key); if (first) this._cold.unshift({...p, alone}); else this._cold.push({...p, alone}) } }
+    /** as a building is drawn from afar: what some of its pieces of a material have, all have there */
+    private _warmFar(m: Model) {
+        const by = new Map<Material, Map<string, number>>()
+        for (const {geometry, material} of m.pieces) { const has = by.get(material) ?? new Map<string, number>(); for (const [k, a] of Object.entries(geometry.attributes)) has.set(k, a.itemSize); by.set(material, has) }
+        for (const [material, has] of by) { const geometry = keep(new BufferGeometry()); for (const [k, size] of has) geometry.setAttribute(k, new BufferAttribute(new Float32Array(size * 3).fill(1), size)); geometry.setIndex([0, 1, 2]); for (const alone of [true, false]) this.warm([{geometry, material}], alone) }
+    }
     private _warming(eye: Vector3): boolean {
         if (this._pause-- > 0) return !!this._cold.length
-        if (this._tiny) { this._tiny.removeFromParent(); (this._tiny as InstancedMesh).dispose?.(); this._tiny = null }
-        const p = this._cold.shift()
-        if (!p) return false
-        // (one that goes up piece by piece is a mesh of its own, the others are drawn many at once)
-        const at = new Matrix4().makeScale(1e-4, 1e-4, 1e-4).setPosition(eye.x, this._height(eye.x, eye.z) - 1, eye.z), one = p.depth ? null : new InstancedMesh(p.geometry, p.material as PhysicalMaterial, 1), m = this._tiny = one ?? new Mesh(p.geometry, p.material as PhysicalMaterial)
-        if (one) one.setMatrixAt(0, at); else { at.decompose(m.position, m.quaternion, m.scale); m.customDepthMaterial = p.depth as typeof m.customDepthMaterial }
-        m.name = 'Drawn once'
-        m.frustumCulled = false
-        m.castShadow = m.receiveShadow = true
-        m.userData.__keepShadowDef = true
-        m.userData.userSelectable = false
-        this.root.add(m)
-        this._pause = 5
+        for (const t of this._tiny) { t.removeFromParent(); (t as InstancedMesh).dispose?.() }
+        this._tiny = []
+        // (what goes up piece by piece is waited for; the rest a few at a time, when nothing is lost by it)
+        const waited = !!this._cold[0]?.depth
+        if (!this._cold.length) return false
+        if (!waited && !this.rests()) return true
+        const at = new Matrix4().makeScale(1e-4, 1e-4, 1e-4).setPosition(eye.x, this._height(eye.x, eye.z) - 1, eye.z)
+        for (const p of this._cold.splice(0, waited ? 1 : 4)) {
+            // (one that goes up piece by piece is a mesh of its own, the others are drawn many at once)
+            const one = p.depth || p.alone ? null : new InstancedMesh(p.geometry, p.material as PhysicalMaterial, 1), m = one ?? new Mesh(p.geometry, p.material as PhysicalMaterial)
+            if (one) one.setMatrixAt(0, at); else { at.decompose(m.position, m.quaternion, m.scale); if (p.depth) m.customDepthMaterial = p.depth as typeof m.customDepthMaterial }
+            m.name = 'Drawn once'
+            m.frustumCulled = false
+            m.castShadow = m.receiveShadow = true
+            m.userData.__keepShadowDef = true
+            m.userData.userSelectable = false
+            this.root.add(m)
+            this._tiny.push(m)
+        }
+        this._pause = waited ? 5 : 2
         this.stirred()
         return true
     }
@@ -531,5 +552,5 @@ export class Buildings {
         return houses.filter(h => h.done && h.looks).flatMap(h => { const m = this._models.get(this._look(h).key); if (!m || m instanceof Promise) return []; const y = this._height(h.x, h.z), a = -h.rot * Math.PI / 2, c = Math.cos(a), s = Math.sin(a); return m.lights.map(l => [h.x + c * l.x + s * l.z, y + l.y, h.z - s * l.x + c * l.z, 0.8] as [number, number, number, number]) })
     }
     /** they are made anew (numbers of an item changed) */
-    forget() { for (const id of [...this._sites.keys()]) this._end(id); this._known = null; for (const d of this._drops.values()) d.held.root.removeFromParent(); this._drops.clear(); this._first = ''; for (const m of this._ropes.values()) m.removeFromParent(); this._ropes.clear(); for (const m of this._models.values()) if (m && !(m instanceof Promise)) for (const c of m.coming.values()) c.dispose(); for (const g of this._groups.values()) for (const m of g.meshes) { m.removeFromParent(); m.dispose() } this._groups.clear(); this._afar.clear(); this._inAfar.clear(); this._dues.clear(); this._making = null; this._models.clear(); this._was.clear(); this._ghostOf = '' }
+    forget() { for (const id of [...this._sites.keys()]) this._end(id); this._known = null; for (const d of this._drops.values()) d.held.root.removeFromParent(); this._drops.clear(); this._first = ''; for (const m of this._ropes.values()) m.removeFromParent(); this._ropes.clear(); for (const m of this._models.values()) if (m && !(m instanceof Promise)) for (const c of m.coming.values()) c.dispose(); for (const g of this._groups.values()) for (const m of g.meshes) { m.removeFromParent(); m.dispose() } this._groups.clear(); this._afar.clear(); for (const m of this._models.values()) if (m && !(m instanceof Promise)) for (const k of m.kept) { k.userData.disposeOnIdle = undefined; (k as PhysicalMaterial).dispose(false) } this._inAfar.clear(); this._dues.clear(); this._making = null; this._models.clear(); this._was.clear(); this._ghostOf = '' }
 }

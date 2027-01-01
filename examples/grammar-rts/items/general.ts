@@ -127,13 +127,13 @@ export function fenceOf(t: Table, id: string, wood: PhysicalMaterial): Object3D 
     return group(out.mesh('Fence', wood))
 }
 
+const cloths = new Map<string, PhysicalMaterial>()
+const cloth = (color: string) => { let m = cloths.get(color); if (!m) { cloths.set(color, m = new PhysicalMaterial({color, side: DoubleSide, roughness: 0.9})); m.name = 'Flag cloth'; m.userData.disposeOnIdle = false } return m }
 /** flag: a pole so high, a cloth so wide, in the player's colour, blown to one side */
 export function flagOf(t: Table, id: string): Object3D {
     const high = t.number(id, 'height'), wide = t.number(id, 'wide'), wind = t.number(id, 'wind'), pole = new Mesh(new CylinderGeometry(0.05, 0.07, high, 10).translate(0, high / 2, 0), paint('Flag pole', {kind: KIND.painted, clean: '#bd8a68'})), top = new Mesh(new IcosahedronGeometry(0.11, 2).translate(0, high + 0.08, 0), paint('Flag top', {kind: KIND.painted, clean: '#d9b45a'}))
     const g = new PlaneGeometry(wide, wide * 0.62, 22, 10).translate(wide / 2 + 0.05, high - wide * 0.31 - 0.12, 0), p = g.attributes.position
     for (let k = 0; k < p.count; k++) { const x = p.getX(k); p.setZ(k, 0.13 * wind * Math.sin(x * 4.4 + p.getY(k) * 0.9) * Math.min(1, x)); p.setY(k, p.getY(k) - 0.05 * x * x / Math.max(0.25, wind)) }
     g.computeVertexNormals()
-    const cloth = new PhysicalMaterial({color: t.colour('coat-fabric', 'player'), side: DoubleSide, roughness: 0.9})
-    cloth.name = 'Flag cloth'
-    return group(pole, top, new Mesh(g, cloth))
+    return group(pole, top, new Mesh(g, cloth(t.colour('coat-fabric', 'player'))))
 }

@@ -3,7 +3,8 @@ import {type Strength, TOUCHED} from './strength.js'
 
 // Keeps the picture flowing: as sharp as the screen, but no more dots than a good laptop can fill, and a step less sharp
 // whenever the frames come too slowly for a while; when they have come in time for long enough, a step sharper again. It
-// never goes below a dot for each of the page's own.
+// never goes below a dot for each of the page's own. Another sharpness is a picture of another size: all it is drawn on is made anew, which
+// takes a few frames' time. So that is done when the view rests, not while one zooms or flies over the land.
 
 /** the most dots drawn at once: a little under a 2560 × 1440 screen's */
 const MOST = 3.4e6
@@ -13,6 +14,8 @@ const SLOW = TOUCHED ? 34.5 : 18.3
 const LEAST = 0.8
 /** a step of sharpness */
 const STEP = 0.86
+/** the view rests when it has not moved for so long; and if it never does, it is done all the same after so long (milliseconds) */
+const STILL = 240, LONGEST = 5000
 
 export class Pace {
     private _last = 0
@@ -38,6 +41,7 @@ export class Pace {
 
     private _set(scale: number) {
         const m = this._viewer.renderManager
+        this._due = null
         if (Math.abs(m.renderScale - scale) < 0.02) return
         m.renderScale = scale
         // (the first frames at another size are slow by themselves)
@@ -45,10 +49,19 @@ export class Pace {
         this._times.length = 0
     }
 
+    /** how sharp it is to be, once the view rests; since when that is known */
+    private _due: {scale: number, at: number} | null = null
+    private _looked = -1e9
+    /** the view moved */
+    looks(now: number) { this._looked = now }
+    get rests() { return performance.now() - this._looked > STILL }
+    private _soon(scale: number, now: number) { this._due = {scale, at: this._due?.at ?? now} }
+
     /** a frame in which something moved, at this time */
     moved(now: number) {
         const took = now - this._last
         this._last = now
+        if (this._due && (now - this._looked > STILL || now - this._due.at > LONGEST)) this._set(this._due.scale)
         // (after a pause, or in a tab that was hidden, the first says nothing)
         if (took > 400 || now < this._rest) { this._times.length = 0; return }
         this._times.push(took)
@@ -62,13 +75,13 @@ export class Pace {
             // (as sharp as a dot of the page: then a lighter picture, and only then less sharp than that)
             const least = this._strength.level === 2 ? LEAST : 1
             this._late++
-            if (m.renderScale <= 1.01 && this._late >= 4 && now > this._from && this._strength.less()) { this._late = 0; this._rest = now + 1500; return }
-            if (m.renderScale > least + 0.01) { this._sharp = Math.max(least, m.renderScale * (half > SLOW * 1.6 ? STEP * STEP : STEP)); this._set(this._sharp) }
+            if (m.renderScale <= 1.01 && this._late >= 4 && now > this._from && (now - this._looked > STILL || this._late > 12) && this._strength.less()) { this._late = 0; this._rest = now + 1500; return }
+            if (m.renderScale > least + 0.01) { this._sharp = Math.max(least, m.renderScale * (half > SLOW * 1.6 ? STEP * STEP : STEP)); this._soon(this._sharp, now) }
         } else if (this._late = 0, half < SLOW * 0.945 && ++this._good >= this._wait && m.renderScale < this._most() - 0.02) {
             this._good = 0
             this._tried = now
             this._sharp = Math.min(this._most(), m.renderScale / STEP)
-            this._set(this._sharp)
+            this._soon(this._sharp, now)
         }
     }
 }

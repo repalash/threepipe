@@ -97,6 +97,7 @@ async function init() {
         const d = cam.position.distanceTo(target.copy(cam.target)), key = [target.x, target.z, d, cam.position.x, cam.position.z, cam.aspect].map(v => v.toFixed(2)).join()
         if (key !== looked) {
             looked = key
+            pace.looks(performance.now())
             cam.near = Math.max(0.1, d * 0.12)
             cam.far = d * 4 + 60
             cam.updateProjectionMatrix()
@@ -144,6 +145,7 @@ async function init() {
     const alone = new Alone(viewer, field, table), blend = new Blend(viewer), strength = new Strength(made, field), pace = new Pace(viewer, strength)
     // ── the big view: just the item, or the game with all that is out of scratch
     const game = new Game(viewer, field, table, i => stage(i))
+    game.town.rests = () => pace.rests
     let drawnAt = 0, paperOn = false, inGame = false
     const towns = new TownNames(el('stage'))
     const sounds = new Sounds(table, id => game.has(id), () => ({x: controls.goal.x, z: controls.goal.z, d: controls.goal.dist})), keeper = new Keeper(store)
