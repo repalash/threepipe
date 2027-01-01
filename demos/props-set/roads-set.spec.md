@@ -17,7 +17,7 @@ Every number has a source or is marked **(chosen)**. "Read" means I read the pag
 drawing); "snippet" means only a search summary was seen: those numbers are weaker and say so. Sources: section 8.
 Scratch notes and downloads: `/tmp/claude-0/s/766870173900/scratchpad/roads/`.
 
-Status: **draft for approval** (phase 1). No geometry yet.
+Status: **approved** (every recommended answer, 2026-12-31); **built, gate 2 passed** (section 10, as built). GPU review and photo overlays not done yet (the GPU host renders in software only).
 
 **Not in the set, and why.** Highway, ramps, overpass, parking, toll booth, platform, catenary, signals, tram track:
 other inventory assets with their own sources; the kit's grid and sections leave room for them. A rail diamond
@@ -723,3 +723,84 @@ Hardscape 81° face angle; AREMA ballast rules of thumb.
   rate-limited. Specific photos for the road curve and the rail curve are still to find.
 - **US geometry variants** (12 ft lanes, 6 in curbs, AREMA No. 10 turnout, 8 ft 6 in ties at 24 in): not researched;
   the kit is European in its track and UK in its streets.
+
+## 10. As built (phase 2, 2027-01-01)
+
+Every asset and variant below shows **ALL PASS** in `node demos/props-set/run.mjs <id> [--variant k]` at every level and
+every pose. Code: `roads/mesh.mjs` (computed meshes: lofts, slabs, mitred quads), `roads/kit.mjs` (sections, edges,
+markings, probes), `roads/junction.mjs`, `roads/rail.mjs`, `roads/turnout.mjs`, the twelve asset folders, and the test
+layout `roads/roads.mjs`. Every part is a closed mesh computed in JS and imported (as the sack is).
+
+### 10.1 Triangles (LOD 0 / 1 / 2) and variants
+
+| Asset | Variants run | LOD 0 / 1 / 2 | Spec estimate |
+| --- | --- | --- | --- |
+| road-segment | 2-lane, 4-lane, one-way, cobble, dirt, us | 1,584 / 432 / 212 (4-lane 1,632 / 480 / 260; cobble 54,632 / 392 / 172; dirt 80, one level) | 3k / 1k / 400; cobble 45k |
+| road-curve | 2-lane, 4-lane | 32,164 / 11,960 / 2,852 | 10k / 3k / 900 |
+| road-junction-t | 2-lane, 4-lane, us | 32,468 / 14,248 / 4,136 | 9k / 3k / 900 |
+| road-junction-cross | base, us | 55,044 / 23,180 / 6,328 | 12k / 4k / 1.2k |
+| roundabout | base | 89,116 / 38,728 / 9,936 | 22k / 7k / 2k |
+| sidewalk (2 levels) | straight, corner, dropped, driveway | 732 / 76; corner 4,142 / 1,212; dropped 1,324 / 384 | 900 / 300 |
+| rail-track | single, double | 17,384 / 4,750 / 532 (double 32,832 / 9,014 / 1,052) | 18k / 4k / 700 |
+| rail-curve | single, double, from75 | 136,068 / 44,924 / 3,912 (double 260,132) | 110k / 22k / 4k |
+| rail-turnout | free, siding, crossover, right, siding-right, crossover-right; pose points reverse | 59,468 / 27,172 / 10,394; siding 128,334; crossover 144,074 | 75k / 150k |
+| buffer-stop | base | 18,556 / 5,538 / 1,128 | 22k / 5k / 900 |
+| level-crossing | active, passive, double; pose barriers down | 69,430 / 24,848 / 5,476 (double 101,768) | 35k / 9k / 2k |
+| tunnel-portal | road, rail, rail-double, lining | 4,472 / 1,592 / 864 (rail 36,096; double 66,992; lining 1,988) | 6k / 22k |
+| roads (layout) | LOD 1 only | 374,568 (912 objects) | |
+
+The LOD ratios (≤ 0.5, ≤ 0.2) pass everywhere. The estimates were low where a piece is many layered parts on curves
+(every closed layer needs the arc's stations) or four layered slabs (junctions, roundabout): the budgets are the measured
+numbers, recorded here.
+
+### 10.2 Deviations from the spec, and why
+
+- **Arm lengths on the grid.** A 36 m piece centred on a grid crossing puts its ends 2 m off the 4 m grid, so the
+  junctions' arms run to ±20 (40 x 26 T, 40 x 40 cross), the level crossing's road to ±20 (double ±24) and its track to
+  ±12 (24 m), the turnout's origin is its start (x 0 to 36 / 72). The junctions' warning lines run in whole modules.
+- **Level crossing:** vertical curves r 200 m (r 400 does not fit a 0.276 m rise in 20 m); INDOT at 30 ft: the crown
+  32 mm under the rail top. Panels step clear of the fastenings (shoulders at 135 mm); no panel grooves.
+- **Buffer stop:** the buffer faces 3.0 m inside the end (1.5 left no room for shoes over 2.5 m behind them); its lamp
+  uses a new slot `led-red`.
+- **60E1:** the chosen fillets and fishing surfaces are tuned so the section's area is the rail's mass (7,680 mm² for
+  7,670); the spec's "head depth 51" is not kept (47 at the fishing surface). Checked: 172 / 150 / 72 / 16.5, 1:40,
+  area, gauge 1435 at 14 mm (on the leaning rail the gauge point is on the head's corner radius).
+- **Turnout:** all ties are flat-topped bearers with wedge pads under the leaning rails (DB's inclined baseplates),
+  square to the through track, merged where two tracks' 2.6 m spans overlap; the blades are a solid switch-rail section
+  planed by their stock rails' head planes, on slide plates; the wings' flangeways are 41 mm between the heads' widest
+  points (0.13 to 0.31 mm under the gauge points) and their knuckles rounded; the V nose is joined and split on one level
+  plane; the point machine stands outside the structure gauge on two long bearers. Not modelled: drive rods, clips in
+  the turnout (baseplates only). Diverging end offset b sin alpha = 1.8349 (the Wuppertal snippet's 1.8377 is the 49 kg
+  rail form).
+- **Roundabout:** splitters 5.4 m with a 0.5 m tip (the 8 m arms leave no room for 12 m); the flare is a quartic so the
+  footway outside it never folds (tightest concave radius 4.5 m); the overrun is a flat stone course (10k setts would be
+  140k triangles); the give-way lines are concentric arcs across each entry; no dropped kerbs or approach markings yet.
+- **Tunnel portal:** rail openings r 3.2 (single, springing 3.5 over the rail) and r 5.2 (double, springing 3.0) so the
+  0.8 m walkways fit beside the 4.825 / 8.825 beds; arch facets circumscribe the circle so no facet cuts a clearance.
+- **Road LOD 2:** the pavement as one layer and the footway as one (the layers are 2 px); sidewalk LOD 1 (its last
+  level) merged the same way; `dirt` ships one level (80 triangles: under 1k).
+- **Setts:** domed blocks (6 mm) in courses with half courses at the piece ends; the reference area of their end
+  section is the setts' own.
+
+### 10.3 Shared-tool needs and kernel findings
+
+- `meta.variants[k].lods` in run.mjs (and catalog.mjs): the `dirt` variant has one level while its module has three;
+  meanwhile run with `--lods 0`.
+- catalog.mjs: `--set roads` rows (spec 5) and the layout scene `roads_layout` with `uses` links; variants `us`,
+  `from75`, `siding-right`, `crossover-right` are check variants, not rows.
+- **Manifold INTERSECT is not symmetric for parts that share a long curved coplanar face:** repro
+  `/tmp/claude-0/s/766870173900/scratchpad/roads/repro-coplanar-fw-first.json` gives a 57 cm³ "sliver", the same two
+  meshes the other way round (`repro-coplanar-edge-first.json`) -7 cm³. `touchAll` now puts the smaller part first.
+- measure reports volumes to 6 significant figures and float32 positions move a 0.5 mm slice's faces by up to 0.5 µm
+  far from the origin: slice areas use the slice's own measured volume.
+
+### 10.4 Not done
+
+- GPU review (the GPU host renders in software only) and the photo overlays with solved cameras; render specs
+  `/tmp/claude-0/s/766870173900/scratchpad/roads/render/s1.json` and `s2.json`.
+- Tactile paving at dropped kerbs; the roundabout's dropped kerbs; the planted-fault runs of every check.
+- The layout has two of the six 15° rail curves (track-curve and curve-curve joins; the 6th segment's end on x = 0 is
+  checked in `rail-curve --variant from75`), no curve-portal join, no sidewalk pieces off the crossroads; its car
+  probes run the straight road runs (the roundabout's car paths are in its own run), its trains the tracks (the
+  crossover's second half is probed only on its through tracks).
+- Catalog rows, export, inventory and ledger (the parent's step).

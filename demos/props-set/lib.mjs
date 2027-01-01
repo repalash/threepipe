@@ -73,6 +73,10 @@ export const SLOTS = {
     // farm and industrial (set 6): add this set's slots here only
     'barn-paint': {color: '#8b2a1e', roughness: 0.8, metalness: 0}, // matte paint on rough-sawn boards (farm-set.spec.md 0.5)
     // roads and rail (set 7): add this set's slots here only
+    asphalt: {color: '#3a3a3c', roughness: 0.9, metalness: 0}, // road surface and binder courses (roads-set.spec.md 0.5)
+    ballast: {color: '#8b8782', roughness: 0.95, metalness: 0}, // crushed grey track ballast; rock-fines is a farm track's brown gravel
+    rust: {color: '#6a3d26', roughness: 0.85, metalness: 0}, // rail web and foot (oxide: a rough dielectric); the running band is steel-galv
+    'led-red': {color: '#d81e10', roughness: 0.2, metalness: 0, emissive: '#ff2410', emissiveIntensity: 2}, // red signal lamps (level-crossing lights, boom lamps, the buffer stop's lamp)
     // home interior (set 8): add this set's slots here only
     melamine: {color: '#f1f0eb', roughness: 0.55, metalness: 0}, // white melamine carcass board (interior-set.spec.md 0.6)
     'wood-finish': {color: '#a87b4f', roughness: 0.45, metalness: 0}, // lacquered solid wood and veneer: tables, chairs, beds, legs
