@@ -46,3 +46,11 @@ test('model search improves two parameters while respecting bounds and preservin
     expect(start).toEqual({a: 0, b: 1})
     await expect(fitParameters(start, {a: [1, 2], b: [0, 2]}, async() => 0)).rejects.toThrow(/range/)
 })
+
+test('bounded search can reach the opposite endpoint from a boundary', async() => {
+    for (const a of [0, 1]) {
+        const fit = await fitParameters({a}, {a: [0, 1]}, async p => (p.a - (1 - a)) ** 2)
+        expect(fit.best.a).toBe(1 - a)
+        expect(fit.loss).toBe(0)
+    }
+})
