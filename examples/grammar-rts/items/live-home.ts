@@ -95,7 +95,7 @@ export class LiveHome {
             const by = p.name === 'Fence' || p.name === 'Path' ? p.wide.toFixed(1) + p.deep.toFixed(1) : ''
             let o = this._all.get(id)
             if (!o) {
-                const it = p.name === 'House' || p.name === 'Barn' || sort ? new Object3D() : this._make(p, n + 1)
+                const it = p.name === 'House' || p.name === 'Barn' || sort ? new Object3D() : this._make(p, p.k ?? n + 1)
                 if (!it) continue
                 if (p.name === 'House' && this._house) it.add(this._house.it)
                 if (p.name === 'Barn' && this._barn) it.add(this._barn)
@@ -103,7 +103,7 @@ export class LiveHome {
                 if (!sort) this.root.add(it)
                 if (!this.calm && p.name !== 'Fence') this.sprung?.(p.name)
             } else if (o.by !== by) {
-                const it = this._make(p, n + 1)!
+                const it = this._make(p, p.k ?? n + 1)!
                 o.it.removeFromParent()
                 o.it.traverse(c => { (c as Mesh).geometry?.dispose() })
                 o.it = it

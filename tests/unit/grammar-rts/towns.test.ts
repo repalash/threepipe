@@ -13,6 +13,7 @@ const {plotLike} = await import('../../../examples/grammar-rts/items/preview.js'
 const {layout} = await import('../../../examples/grammar-rts/items/plot.js')
 const {square} = await import('../../../examples/grammar-rts/field/roads.js')
 const {GroundState} = await import('../../../examples/grammar-rts/field/state.js')
+const {Things} = await import('../../../examples/grammar-rts/things/things.js')
 const engine = await import('../../../generators/src/lib/grammar/index.js')
 const {Table} = await import('../../../examples/grammar-rts/items/table.js')
 
@@ -26,9 +27,32 @@ function game() {
     let hall: Place = [0, 0, 0]
     play.restart(start())
     const nature = {stands: (x: number, z: number) => Math.hypot(hall[0] - x, hall[1] - z) < 6 ? {key: 'town-centre:0', place: hall} : null, lot: (_: string, place: Place) => lotAt(place), stand: (_: string, place: Place) => { hall = place }} as unknown as Nature
-    return {t, play, edit: new Edit(play, nature), size: homeSize(t, own.look)}
+    return {t, play, nature, edit: new Edit(play, nature), size: homeSize(t, own.look)}
 }
 const halls = (p: InstanceType<typeof Match>) => p.state.houses.filter(h => h.type === 'hall')
+
+describe('somebody in a garden', () => {
+    test('stays where one put them, while the game runs; not in the house, and only there; sent elsewhere they go', () => {
+        const {t, play, nature} = game(), sets = new Things({height: () => 0, water: () => null}), edit = new Edit(play, nature, sets), look = {Home: 1, seed: 7}
+        const id = edit.build('house', 40, 30, 0, 0, 1, {look, size: homeSize(t, look)}) as number, h = play.state.houses.find(b => b.id === id)!, at = (who: number) => { const u = play.world.units.get(who)!, half = play.world.map.w; return [u.x - half, u.z - half] }
+        sets.solid = (x, z) => Math.abs(x - h.x) < 4 && Math.abs(z - h.z) < 3
+        expect(edit.person('villager', h.x, h.z)).toBe('Something stands there')
+        // (a tree, a stone are for the land about it)
+        expect(edit.room(h.x + 5, h.z - 5)).toBe('Something stands there')
+        const who = edit.person('villager', h.x + 5, h.z - 5) as number
+        expect(who).toBeTypeOf('number')
+        for (let k = 0; k < 300; k++) play.step(0.1)
+        expect(at(who)).toEqual([h.x + 5, h.z - 5])
+        expect(play.state.people.find(p => p.id === who)).toMatchObject({why: 'garden-rule.6', idle: false, doing: 'stand'})
+        edit.move(who, h.x + 20, h.z)
+        for (let k = 0; k < 30; k++) play.step(0.1)
+        expect(play.state.people.find(p => p.id === who)!.why).not.toBe('garden-rule.6')
+        edit.undo()
+        expect(at(who)).toEqual([h.x + 5, h.z - 5])
+        for (let k = 0; k < 30; k++) play.step(0.1)
+        expect(play.state.people.find(p => p.id === who)!.why).toBe('garden-rule.6')
+    })
+})
 
 describe('another town', () => {
     test('is a home of its own kind: the town centre\'s plot, with the town hall on it', () => {

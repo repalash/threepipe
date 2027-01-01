@@ -8,8 +8,8 @@ import type {Piece} from './plot.js'
 // garden is; which come first, its kind and who lives there. The same numbers give the same garden, and a pull moves what is there along.
 // What each is made of: things/garden.ts.
 
-/** what a garden is mostly for; `own`: as who lives there */
-export const KINDS = ['own', 'kitchen', 'flowers', 'orchard', 'work'] as const
+/** what a garden is mostly for; `as-it-comes`: as who lives there */
+export const KINDS = ['as-it-comes', 'kitchen', 'flowers', 'orchard', 'work'] as const
 export type GardenKind = typeof KINDS[number]
 /** what a garden is laid out by */
 export interface GardenLike {
@@ -32,8 +32,10 @@ export const SIZES: Record<string, [wide: number, deep: number]> = {
     pots: [0.8, 0.5], butt: [0.8, 0.75], tools: [1.2, 0.4], climber: [1.3, 0.4], ladder: [0.6, 0.9], table: [2, 1.5], logs: [2.1, 0.75], chop: [1.5, 1.3], barrow: [0.8, 1.6], heap: [1.5, 1.3], cart: [1.5, 3.4], churns: [1, 0.5], trough: [1.6, 0.7],
     line: [3.7, 0.9], hives: [2.1, 0.8], coop: [1.9, 2.2], rows: [3, 2.1], pumpkins: [2.4, 2], beans: [2.6, 1.3], border: [1.5, 0.7], tall: [1.5, 0.55], canes: [1.5, 0.6], arch: [2.1, 0.6], wild: [1.6, 0.6], nest: [1.1, 1.1], fruit: [1.7, 1.7], hedge: [1.5, 0.7],
 }
+/** what each is called */
+export const NAMED: Record<string, string> = {pots: 'Flower pots', butt: 'Water butt', tools: 'Tools', climber: 'Climbing flowers', ladder: 'Ladder', table: 'Garden table', logs: 'Wood pile', chop: 'Chopping block', barrow: 'Wheelbarrow', heap: 'Compost', cart: 'Cart', churns: 'Milk churns', trough: 'Trough', line: 'Washing line', hives: 'Beehives', coop: 'Hen house', rows: 'Vegetable rows', pumpkins: 'Pumpkins', beans: 'Bean poles', border: 'Flowers', tall: 'Tall flowers', canes: 'Raspberries', arch: 'Flower arch', wild: 'Wild flowers', nest: 'Storks\' nest', fruit: 'Fruit tree', hedge: 'Hedge'}
 /** how much each kind of garden wants of each: 1 as any, 0 none */
-const WANTS: Record<Exclude<GardenKind, 'own'>, Record<string, number>> = {
+const WANTS: Record<Exclude<GardenKind, 'as-it-comes'>, Record<string, number>> = {
     kitchen: {beans: 2, rows: 2, pumpkins: 1.5, canes: 1.6, heap: 1.6, barrow: 1.5, coop: 1.2, border: 0.5, table: 0.3, hives: 0.7, chop: 0.8, cart: 0.5, tall: 0.9, arch: 0.3, fruit: 0.8},
     flowers: {border: 2.2, tall: 1.9, arch: 2.2, pots: 1.6, climber: 1.8, table: 1.7, hives: 1.3, rows: 0.3, beans: 0.5, pumpkins: 0.3, coop: 0.3, chop: 0.3, heap: 0.5, cart: 0, barrow: 0.8, logs: 0.7, canes: 0.5, wild: 1.6, fruit: 0.8},
     orchard: {fruit: 2.6, hives: 2, ladder: 2, barrow: 1.3, canes: 1.5, wild: 1.5, rows: 0.5, beans: 0.5, pumpkins: 0.5, border: 0.6, coop: 1, cart: 0.8, table: 1, tall: 0.6},
@@ -77,7 +79,7 @@ export function between(pieces: readonly Piece[], wide: number, deep: number, se
 
     // who lives there: nobody is quite as rich as the next, and the kind of garden goes by it
     const rich = Math.min(1, Math.max(0, like.wealth + r.around(0.24))), any = r.next()
-    const kind = like.kind !== 'own' ? like.kind : (rich > 0.62 ? any < 0.66 ? 'flowers' : any < 0.86 ? 'orchard' : 'kitchen' : rich > 0.34 ? any < 0.34 ? 'kitchen' : any < 0.6 ? 'flowers' : any < 0.8 ? 'orchard' : 'work' : any < 0.5 ? 'kitchen' : any < 0.86 ? 'work' : 'orchard')
+    const kind = like.kind !== 'as-it-comes' ? like.kind : (rich > 0.62 ? any < 0.66 ? 'flowers' : any < 0.86 ? 'orchard' : 'kitchen' : rich > 0.34 ? any < 0.34 ? 'kitchen' : any < 0.6 ? 'flowers' : any < 0.8 ? 'orchard' : 'work' : any < 0.5 ? 'kitchen' : any < 0.86 ? 'work' : 'orchard')
     const old = Math.min(1, like.age / 200)
     /** each has a number of its own, from its name: more of one thing changes nothing for the others */
     const own = (id: string) => stream(seed * 31 + 7, id)

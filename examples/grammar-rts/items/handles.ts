@@ -46,7 +46,7 @@ interface Drag {g: Grip, x: number, y: number, dir: [number, number], key?: stri
 
 const LAND = '#126bc0', SIDE = '#11725f', UP = '#b4501b', MANY = '#853e1c', DARK = '#143e32', SUN = '#ffdc8d'
 const ICONS = {
-    arrow: 'M3 12h18M8 7l-5 5 5 5M16 7l5 5-5 5', many: 'M12 3 2 8l10 5 10-5zM2 12l10 5 10-5M2 16l10 5 10-5', leaf: 'M12 21v-9m0 5C4 17 3 13 3 8c6 0 9 3 9 8m0-4C12 5 16 3 21 3c0 5-2 9-9 9', chip: '',
+    arrow: 'M3 12h18M8 7l-5 5 5 5M16 7l5 5-5 5', many: 'M12 3 2 8l10 5 10-5zM2 12l10 5 10-5M2 16l10 5 10-5', leaf: 'M12 21v-9m0 5C4 17 3 13 3 8c6 0 9 3 9 8m0-4C12 5 16 3 21 3c0 5-2 9-9 9', chip: '', bloom: 'M12 15v7M12 20c0-2 2-3.5 5-3.5M9.7 4.5a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0 -4.6 0M13.5 7.3a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0 -4.6 0M12.1 11.7a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0 -4.6 0M7.3 11.7a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0 -4.6 0M5.9 7.3a2.3 2.3 0 1 0 4.6 0a2.3 2.3 0 1 0 -4.6 0',
     bays: 'M3 5h18v14H3zM9 5v14m6-14v14', chair: 'M6 12V5q0-2 2-2h8q2 0 2 2v7M4 20v-6q0-2 2-2h12q2 0 2 2v6M4 16h16',
     sun: 'M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2M17 12a5 5 0 1 0-10 0 5 5 0 0 0 10 0',
 }
@@ -54,7 +54,7 @@ const ICONS = {
 const FOOT = 0.55
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 /** the numbers that change its shape: blocks show them */
-const SHAPES = new Set(['width', 'depth', 'floors', 'height', 'rise', 'plan', 'house', 'wide', 'deep', 'square', 'front', 'path', 'fence', 'gates', 'flag', 'green', 'beds', 'work', 'Span', 'Aspect', 'WallH', 'Floors', 'RoofH', 'Eave', 'Bays', 'form', 'profile', 'style', 'region', 'type', 'skin', 'finish', 'built', 'year', 'Wealth', 'view'])
+const SHAPES = new Set(['width', 'depth', 'floors', 'height', 'rise', 'plan', 'house', 'wide', 'deep', 'square', 'front', 'path', 'fence', 'gates', 'flag', 'green', 'beds', 'work', 'full', 'garden', 'Span', 'Aspect', 'WallH', 'Floors', 'RoofH', 'Eave', 'Bays', 'form', 'profile', 'style', 'region', 'type', 'skin', 'finish', 'built', 'year', 'Wealth', 'view'])
 /** the general item it is or is a variant of */
 export const sort = (i: Item) => i.set ? i.of! : i.kind === 'general' || i.id === 'sun-light' ? i.id : ''
 
@@ -97,6 +97,8 @@ function gripsOf(t: Table, i: Item, box: () => Box3, house: () => Piece | undefi
             {of, key: 'wide', color: LAND, axis: 0, icon: 'arrow', size, at: (v, sx, sz) => [sx * v / 2, 0.36, sz * n('deep') * 0.07]}, {of, key: 'deep', color: LAND, axis: 2, icon: 'arrow', size, at: (v, sx, sz) => [-sx * n('wide') * 0.14, 0.36, sz < 0 ? n('square') - v / 2 : v / 2]},
             ...i.id === 'town-centre' ? [{of, key: 'square', color: LAND, axis: 2, side: -1, icon: 'arrow', size, at: (v: number, sx: number) => [sx * n('wide') * 0.3, 0.36, (n('square') - n('deep')) / 2 - v / 2]} as Spec] : [],
             {of, key: 'green', second: 'beds', color: DARK, icon: 'leaf', size, at: (_, sx, sz) => [sx * n('wide') * 0.4, 0.25, sz * n('deep') * 0.41]},
+            // (what stands in it: how much, and what it is for)
+            {of, key: 'full', second: 'garden', color: DARK, icon: 'bloom', size, at: (_, sx, sz) => [-sx * n('wide') * 0.4, 0.25, sz * (n('deep') * 0.41 - (sz < 0 ? n('square') : 0))]},
             ...building(t.choice(i.id, 'house'), at),
         ]
     }

@@ -3,7 +3,7 @@ import {createAi} from '../sim/ai.js'
 import {type GameMap, Ground} from '../sim/map.js'
 import {loadWorld, type SaveData, saveWorld, unrle} from '../sim/save.js'
 import type {Given, Gives} from './made.js'
-import {type AiLevel, type Box, type Building, type GameEvent, type Life, lineTiles, type Own, type Shapes, type Unit, World} from '../sim/world.js'
+import {type AiLevel, type Box, type Building, GARDENING, type GameEvent, type Life, lineTiles, type Own, type Shapes, type Unit, World} from '../sim/world.js'
 
 // The new game as it runs: a match of the one set of rules (sim/world.ts), by the numbers of the table and the rules that are
 // out of scratch, on the land there is. The rules count in metres from a corner of the map, the page from its middle: here
@@ -770,7 +770,7 @@ export class Match {
             p.job = source ? {source: source.id, what: source.what} : p.why.startsWith('sending-rule') ? 'stay' : null
             p.carrying = u.carry && whole(u.carryN) > 0 ? {what: u.carry, amount: whole(u.carryN)} : null
             // (looking round for work is not idle yet)
-            p.idle = !o && u.why !== 'sending-rule.2' && u.why !== 'wandering-rule.1' || !!o?.why?.startsWith('wandering')
+            p.idle = !o && u.why !== 'sending-rule.2' && u.why !== GARDENING && u.why !== 'wandering-rule.1' || !!o?.why?.startsWith('wandering')
             p.at = this._houseOf(u)
             p.health = u.hp / w.maxHp(u)
             p.hitAt = u.hitAt

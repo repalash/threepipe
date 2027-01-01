@@ -3,6 +3,7 @@ import type {House, Person} from '../play/match.js'
 import {isBridge, THINGS, type Things} from '../things/things.js'
 import {SIZES} from './between.js'
 import {Hens, type Yard} from './hens.js'
+import {GARDENING} from '../sim/world.js'
 import {isHome, NOT} from './own-home.js'
 import type {Piece} from './plot.js'
 
@@ -72,11 +73,13 @@ export class Gardens {
             const x1 = fence.length ? Math.max(...fence.map(p => p.x)) : coop.x + 5, x0 = fence.length ? -x1 : coop.x - 5, z1 = fence.length ? Math.max(...fence.map(p => p.z)) : coop.z + 4, z0 = fence.length ? Math.min(...fence.map(p => p.z)) : coop.z - 6, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, [x, z] = onLand(at, mx, mz)
             yards.push({id, x, z, turn, wide: (x1 - x0) / 2 - 0.35, deep: (z1 - z0) / 2 - 0.35, home: [coop.x - mx, coop.z - 0.75 - mz], many: 3 + (coop.look ?? 0), full: pieces.filter(p => !['Fence', 'hedge', 'Path', 'nest', 'arch', 'line', 'wild', 'Bush', 'Tree', 'Apple tree', 'fruit'].includes(p.name)).map(p => { const less = p.name === 'House' ? 0.5 : 0; return [p.x - mx, p.z - mz, p.wide / 2 - less, p.name === 'coop' ? p.deep / 2 - 0.5 : p.deep / 2 - less] as const})})
         }
+        // (and about a hen house somebody put down by itself)
+        for (const o of this._things.all) if (o.item === 'hen-house' && o.id !== this._things.air) yards.push({id: 's' + o.id, x: o.x, z: o.z, turn: o.turn, wide: 3.4, deep: 3.4, full: [[0, -0.35, 0.75, 0.6]], home: [0, 0.75], many: 3 + o.seed % 4})
         this.hens.set(yards)
     }
-    /** What one who stands about does, if there is something by them: it is only to be seen, they are as free as before */
+    /** What one does who was put into a garden: what is by them there. It is only to be seen */
     busy(p: Person): {work: string, angle: number} | null {
-        if (!p.idle || p.doing !== 'stand' || p.kind !== 'villager' || p.why === 'sheltering-rule.2') return null
+        if (p.why !== GARDENING || p.doing !== 'stand' || p.kind !== 'villager') return null
         let best: {work: string, angle: number} | null = null, near = Infinity
         for (const [x, z, r, work] of this._spots) { const d = Math.hypot(p.x - x, p.z - z); if (d < r && d < near) { near = d; best = {work, angle: Math.atan2(x - p.x, z - p.z)} } }
         return best

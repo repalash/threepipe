@@ -3,13 +3,17 @@ import {describe, expect, test} from 'vitest'
 import {ABOUT, BARE, between, type GardenLike, KINDS, SIZES} from '../../../examples/grammar-rts/items/between.js'
 import {layout, type Piece, planned, type PlotLike} from '../../../examples/grammar-rts/items/plot.js'
 import {Gardens} from '../../../examples/grammar-rts/items/gardens.js'
+import {homeTable, lookOf, lotOf, PLOT, pulled} from '../../../examples/grammar-rts/items/own-home.js'
+import {plotLike} from '../../../examples/grammar-rts/items/preview.js'
+import {Table} from '../../../examples/grammar-rts/items/table.js'
+import data from '../../../examples/grammar-rts/items/items.json'
 import {gardenAt} from '../../../examples/grammar-rts/motion/year.js'
 import {GARDEN, GARDEN_LOOKS, gardenThing} from '../../../examples/grammar-rts/things/garden.js'
 import {Things} from '../../../examples/grammar-rts/things/things.js'
 import * as engine from '../../../generators/src/lib/grammar/index.js'
 
 const attrs = {HouseW: 8.2, HouseD: 5.9, Front: 1.3, PathW: 1.12, FenceOn: 1, Gates: 1, FlagOn: 0, Beds: 1, Work: 1, Green: 0.75, Farm: 1, Square: 0}
-const garden: GardenLike = {full: 0.55, kind: 'own', wealth: 0.43, age: 105, house: [7.2, 4.9, 6.9]}
+const garden: GardenLike = {full: 0.55, kind: 'as-it-comes', wealth: 0.43, age: 105, house: [7.2, 4.9, 6.9]}
 const plot = (seed: number, more: Partial<GardenLike> = {}, wide = 16, deep = 16, own: Record<string, number> = {}): PlotLike => ({wide, deep, seed, attrs: {...attrs, ...own}, garden: {...garden, ...more}})
 const plan = (...a: Parameters<typeof plot>) => planned(engine as never, plot(...a))
 const mine = (p: Piece[]) => p.filter(q => q.name in SIZES), names = (p: Piece[]) => mine(p).map(q => q.name)
@@ -104,12 +108,12 @@ describe('what makes room', () => {
         expect(new Gardens(all, {...land, paved: (x, z) => Math.hypot(x, z) > 7.9}, () => []).aside(pieces, {x: 0, z: 0, rot: 0}, [])).toEqual(verge)
         expect(new Gardens(all, {...land, height: (_x, z) => z < -7.9 ? -2 : 0}, () => []).aside(pieces, {x: 0, z: 0, rot: 0}, [])).toEqual(verge)
     })
-    test('somebody idle beside a bed hoes it, one who walks or has work does not', () => {
-        const g = new Gardens(things(), land, () => []), pieces = plan(4), bed = pieces.find(p => p.name === 'Bed')!, one = {idle: true, doing: 'stand', kind: 'villager', why: null, x: 100 + bed.x, z: 50 + bed.z - 1.5}
+    test('somebody who was put beside a bed hoes it; one who walks, or is there for something else, does not', () => {
+        const g = new Gardens(things(), land, () => []), pieces = plan(4), bed = pieces.find(p => p.name === 'Bed')!, one = {doing: 'stand', kind: 'villager', why: 'garden-rule.6', x: 100 + bed.x, z: 50 + bed.z - 1.5}
         g.set([{id: 'a', at: {x: 100, z: 50, rot: 0}, pieces}])
         expect(g.busy(one as never)?.work).toBe('hoe')
         expect(g.busy({...one, doing: 'walk'} as never)).toBe(null)
-        expect(g.busy({...one, idle: false} as never)).toBe(null)
+        expect(g.busy({...one, why: 'wandering-rule.1'} as never)).toBe(null)
         expect(g.busy({...one, x: 200} as never)).toBe(null)
     })
     test('hens keep to their yard and out of what stands in it, run from whoever comes, and go in at night', () => {
@@ -127,6 +131,27 @@ describe('what makes room', () => {
         // (from afar there are none)
         g.hens.step(0.05, 91, {x: 400, z: 0, far: 40}, [], false, () => 0)
         expect(hens()).toEqual([])
+    })
+})
+
+describe('a home one has shaped', () => {
+    const table = new Table(data as never)
+    test('what was taken out of its garden stays out as it is pulled, and comes back with another kind of garden; its own pieces do not', () => {
+        const look = {Home: 1, seed: 7, 'not.line': 1, 'not.Bench 0': 1}, own = homeTable(table, look)
+        expect(own.not).toEqual(['Bench 0', 'line'])
+        expect(table.not).toBe(undefined)
+        expect(lookOf(table, own)).toEqual(look)
+        expect(plotLike(own, PLOT).garden!.not).toEqual(['Bench 0', 'line'])
+        pulled(own, lotOf(own), PLOT, 'full', 0.9)
+        expect(lookOf(table, own)).toEqual({...look, full: 0.9})
+        pulled(own, lotOf(own), PLOT, 'garden', 'flowers')
+        expect(lookOf(table, own)).toEqual({Home: 1, seed: 7, full: 0.9, garden: KINDS.indexOf('flowers'), 'not.Bench 0': 1})
+    })
+    test('a home of an old game, which knows nothing of gardens, has one as the table says, and a fence as it had', () => {
+        const l = plotLike(homeTable(table, {Home: 1, seed: 12, wide: 20}), PLOT)
+        expect(l.garden).toMatchObject({full: table.number(PLOT, 'full'), kind: 'as-it-comes'})
+        expect(l.garden).not.toHaveProperty('hedge')
+        expect(l.attrs.FenceOn).toBe(1)
     })
 })
 

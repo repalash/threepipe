@@ -119,6 +119,8 @@ export interface Piece {
     name: string, x: number, z: number, wide: number, deep: number
     /** its own name on this plot: the same one after a pull */
     id?: string
+    /** which one of the grammar's it is: its kind of bush goes by it */
+    k?: number
     /** radians; which of its looks; so many times its size; so high over the ground */
     turn?: number, look?: number, size?: number, y?: number
 }
@@ -151,11 +153,11 @@ const plans = new Map<string, Piece[]>()
 export function planned(by: Engine, l: PlotLike): Piece[] {
     const key = JSON.stringify(l), was = plans.get(key)
     if (was) return was
-    const count = new Map<string, number>(), g = l.garden, all = layout(by, l.wide, l.deep, l.seed, l.attrs).map((p): Piece => {
+    const count = new Map<string, number>(), g = l.garden, all = layout(by, l.wide, l.deep, l.seed, l.attrs).map((p, k): Piece => {
         const n = count.get(p.name) ?? 0
         count.set(p.name, n + 1)
         // (each bed has something else in it)
-        return {...p, id: p.name + ' ' + n, ...g && p.name === 'Bed' ? {look: (l.seed * 5 + n * 3) % 4} : {}}
+        return {...p, id: p.name + ' ' + n, k: k + 1, ...g && p.name === 'Bed' ? {look: (l.seed * 5 + n * 3) % 4} : {}}
     })
     let out = all
     if (g) { out = (g.hedge ? hedged(all) : all).filter(p => p.name === 'House' || !g.not?.includes(p.id!)); out.push(...between(all, l.wide, l.deep, l.seed, g)) }
