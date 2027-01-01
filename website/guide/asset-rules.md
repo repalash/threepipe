@@ -14,8 +14,7 @@ next:
 An asset made for one game often does not fit the next: it is a hundred times too large, looks the other way, or its
 materials have names nobody else knows. These few rules make a model, a kit or a generator that any threepipe game can use.
 
-They are conventions: a file that follows them is a plain glTF that opens anywhere. [@threepipe/plugin-packs](../package/plugin-packs)
-puts such assets into packs, checks them, and dresses them in the look of a game.
+They are conventions: a file that follows them is a plain glTF that opens anywhere.
 
 ## The rules
 
@@ -107,8 +106,6 @@ model.traverse((object: IObject3D) => {
 The `false` keeps the material's own `userData`, and the role with it. `material.copy(dress)` and
 `material.setValues(dress)` replace it: the model looks right, but it can't be dressed a second time. The name is copied in
 each of them, so it is put back.
-
-[PackPlugin](../package/plugin-packs) does this for you, and gives the own materials back.
 
 Roles change the surface, not the shape. A house with every brick modelled stays a realistic house in a cartoon game.
 

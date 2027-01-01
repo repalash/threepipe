@@ -165,7 +165,6 @@ The core is `threepipe`. Add what you need:
 | **Rendering** | |
 | [@threepipe/webgi-plugins](https://threepipe.org/package/webgi-plugins.html) | Global illumination, reflections, bloom, depth of field, temporal anti-aliasing |
 | [@threepipe/plugin-path-tracing](https://threepipe.org/package/plugin-path-tracing.html) | Path traced pictures and light baking |
-| [@threepipe/plugin-packs](https://threepipe.org/package/plugin-packs.html) | Kits, things and looks for any game |
 | [@threepipe/plugin-materialx](https://threepipe.org/package/plugin-materialx.html) | MaterialX (.mtlx) materials |
 | [@threepipe/plugin-svg-renderer](https://threepipe.org/package/plugin-svg-renderer.html) | A scene as SVG (GPL 3.0) |
 | **Interface** | |
