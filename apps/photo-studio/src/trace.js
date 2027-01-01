@@ -156,7 +156,7 @@ function sceneFor({scene, root, camera, d, rig, rawRoom, renderer}) {
     const unit = new T.Matrix4().makeScale(1 / d, 1 / d, 1 / d)
     root.updateMatrixWorld(true)
     root.traverseVisible(obj => {
-        if (!obj.isMesh) return
+        if (!obj.isMesh || obj.material.visible === false) return
         const mat = Array.isArray(obj.material) ? obj.material.map(physical) : physical(obj.material)
         const mesh = new T.Mesh(obj.geometry, mat)
         const m = unit.clone().multiply(obj.matrixWorld)
@@ -210,7 +210,7 @@ function sceneFor({scene, root, camera, d, rig, rawRoom, renderer}) {
         scenery.traverseVisible(o => {
             if (!o.isMesh) return
             const m = o.material
-            if (m.transparent && m.isMeshBasicMaterial) return
+            if (!m.visible || (m.transparent && m.isMeshBasicMaterial)) return
             if (m.isShaderMaterial) {
                 if (!m.uniforms.field?.value) return
                 const {plane, mat, parts} = viewThrough(renderer, o, camera.position)
