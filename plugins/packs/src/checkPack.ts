@@ -1,4 +1,4 @@
-import {Box3, drawnRanges, GeneratorModule, GeneratorParam, InstancedMesh, Material, Matrix4, Mesh, Object3D, ThreeViewer, Vector3} from 'threepipe'
+import {Box3, drawnRanges, GeneratorModule, GeneratorParam, InstancedMesh, Material, Matrix4, Mesh, Object3D, Texture, ThreeViewer, Vector3} from 'threepipe'
 import * as threepipe from 'threepipe'
 import {PACK_SIZES, PackItem, PackManifest} from './manifest'
 import {isMaterialRole} from './roles'
@@ -38,6 +38,30 @@ class Hash {
     }
     text(s: string) { this.add(Array.from(s, c => c.charCodeAt(0))) }
     get value() { return (this._h >>> 0).toString(16) }
+}
+
+/** What makes two materials look different: their numbers, switches, colours, vectors and textures (no ids or versions) */
+function hashMaterial(hash: Hash, material: Material) {
+    hash.text(material.type + material.name + (material.userData.role ?? ''))
+    for (const [k, v] of Object.entries(material).sort(([a], [b]) => a < b ? -1 : 1)) {
+        if (['id', 'uuid', 'version', 'name'].includes(k)) continue
+        if (['number', 'boolean', 'string'].includes(typeof v)) hash.text(`${k}=${v}`)
+        else if (v?.isTexture) {
+            hash.text(k)
+            hashTexture(hash, v)
+        } else if (typeof v?.toArray === 'function') {
+            hash.text(k)
+            hash.add(v.toArray())
+        }
+    }
+}
+
+function hashTexture(hash: Hash, t: Texture) {
+    const image = t.image as any
+    hash.text([t.name, t.colorSpace, t.wrapS, t.wrapT, t.channel, t.flipY, t.rotation, image?.src ?? '', image?.width, image?.height].join())
+    hash.add([...t.offset.toArray(), ...t.repeat.toArray(), ...t.center.toArray()])
+    const data = image?.data ?? (typeof image?.getContext === 'function' ? image.getContext('2d')?.getImageData(0, 0, image.width, image.height).data : undefined)
+    if (data) hash.add(data)
 }
 
 /** Counts, measures and hashes what an object draws, as it stands in its parent (or in the world, without one) */
@@ -101,7 +125,7 @@ export function measureObject(root: Object3D): PackMeasure {
             for (const b of local.values()) parts.push(b.clone().applyMatrix4(m))
         }
     })
-    for (const m of materials) hash.text(m.name + (m.userData.role ?? '') + ((m as any).color?.getHexString?.() ?? ''))
+    for (const m of materials) hashMaterial(hash, m)
     return {triangles: Math.round(triangles), box, materials: [...materials], groups: groupsOf(parts, box), fingerprint: hash.value, broken}
 }
 
@@ -214,11 +238,16 @@ export async function checkPack(pack: PackManifest, {module, model, viewer, seed
         if (item.far) tries.push({...defaults, ...item.far})
         const build = async(p: Record<string, any>, seed: number) => {
             const made: any = await mod.generate({params: {...p}, seed, viewer: viewer as ThreeViewer, provided: {threepipe}})
-            const object: Object3D = made?.isObject3D ? made : made?.object
-            if (!object?.isObject3D) throw new Error('it makes no object')
-            // in a parent, as RuntimeGeneratorPlugin puts it: with the place and the size it has itself
-            new Object3D().add(object)
-            return measureObject(object)
+            try {
+                const object: Object3D = made?.isObject3D ? made : made?.object
+                if (!object?.isObject3D) throw new Error('it makes no object')
+                // in a parent, as RuntimeGeneratorPlugin puts it: with the place and the size it has itself
+                new Object3D().add(object)
+                return measureObject(object)
+            } finally {
+                // what it changed outside its object, as the plugin does when it builds again
+                if (!made?.isObject3D) made?.dispose?.()
+            }
         }
         let full = 0
         for (const p of tries) for (const seed of seeds) {

@@ -132,6 +132,30 @@ describe('the checks: each finds what is broken', () => {
             mesh.material = [mesh.material, hidden]
         }, item: {triangles: 10}})).toEqual([])
     })
+    test('another surface each time: a number, a vector, a texture', async() => {
+        const changes: ((m: any, n: number) => void)[] = [
+            (m, n) => { m.roughness = n / 10 },
+            (m, n) => { m.emissive.setRGB(n / 10, 0, 0) },
+            (m, n) => { m.transparent = n % 2 > 0 },
+            (m, n) => { m.map = new tp.DataTexture(new Uint8Array([n, 0, 0, 255]), 1, 1) },
+            (m, n) => { m.map = new tp.DataTexture(new Uint8Array(4), 1, 1); m.map.repeat.set(n, 1) },
+        ]
+        for (const change of changes) {
+            let n = 0
+            expect(await found({more: root => change(root.children[0].material, ++n)}), String(change)).toEqual(['error same'])
+            expect(await found({more: root => change(root.children[0].material, 3)}), String(change)).toEqual([])
+        }
+    })
+    test('each build gives back what it changed outside its object, also one that fails', async() => {
+        const pack = packs.parsePack(good())
+        let open = 0, most = 0, built = 0
+        const generate = () => {
+            most = Math.max(most, ++open)
+            return {object: ++built === 2 ? undefined : new tp.Object3D(), dispose: () => { open-- }}
+        }
+        await packs.checkPack(pack, {module: async() => ({generator: {name: 'crate', params: {}}, generate})} as any)
+        expect([built > 2, most, open]).toEqual([true, 1, 0])
+    })
     test('other normals or texture coordinates each time', async() => {
         for (const name of ['normal', 'uv']) {
             let n = 0
