@@ -1,6 +1,8 @@
 import {Box3, InstancedMesh, type Material, Matrix4, type Mesh, Object3D, Quaternion, Vector3} from 'threepipe'
 import {bridge, deckAt, type Span} from './bridges.js'
 import {FURNITURE} from './furniture.js'
+import {gardenThing} from './garden.js'
+import {shadowOf} from './life.js'
 import {Kit, stream} from './kit.js'
 import {OUTDOOR} from './outdoor.js'
 import {STORYBOOK} from './parts.js'
@@ -10,12 +12,14 @@ import {STORYBOOK} from './parts.js'
 
 /** one that stands there: which, where, turned how, which of its looks */
 export interface Placed {id: number, item: string, x: number, z: number, turn: number, seed: number}
-export interface Sort {name: string, /** out of doors, over water, in a room */ of: 'yard' | 'way' | 'room', /** how far round its middle it reaches, how high it is (metres) */ wide: number, up: number, /** bare ground under it: so far round */ bare?: number, /** it stands in water */ wet?: boolean}
+export interface Sort {name: string, /** out of doors, over water, in a room */ of: 'yard' | 'way' | 'room', /** how far round its middle it reaches, how high it is (metres) */ wide: number, up: number, /** bare ground under it: so far round */ bare?: number, /** it stands in water */ wet?: boolean, /** it is what stands in gardens too (garden.ts) */ garden?: string}
 const Y = (name: string, wide: number, up: number, bare = 0): Sort => ({name, of: 'yard', wide, up, bare}), R = (name: string, wide: number, up: number): Sort => ({name, of: 'room', wide, up, bare: wide * 0.75})
+const G = (name: string, garden: string, wide: number, up: number, bare = 0): Sort => ({name, of: 'yard', wide, up, bare, garden})
 export const THINGS: Record<string, Sort> = {
     'stone-bridge': {name: 'Stone bridge', of: 'way', wide: 3, up: 2, wet: true}, 'timber-bridge': {name: 'Timber bridge', of: 'way', wide: 3, up: 2, wet: true}, 'boat': {name: 'Rowing boat', of: 'way', wide: 1.9, up: 0.9, wet: true},
     'well': Y('Well', 1.3, 2.8, 1.2), 'stall': Y('Market stall', 1.7, 2.6, 1.5), 'campfire': Y('Campfire', 1.5, 0.8, 1.5), 'signpost': Y('Signpost', 0.5, 2.5, 0.3), 'bench': Y('Bench', 0.9, 1), 'cart': Y('Cart', 1.6, 1.3), 'barrels': Y('Barrels', 0.9, 1, 0.7), 'crates': Y('Crates', 0.9, 0.9, 0.7),
     'woodpile': Y('Wood pile', 1.2, 1.4, 1), 'laundry': Y('Washing line', 1.8, 2.1), 'garden': Y('Vegetable beds', 1.6, 1.1, 1.3), 'hay': Y('Hay', 0.9, 1.7, 0.8),
+    'vegetables': G('Vegetable rows', 'rows', 1.8, 0.6, 1.4), 'beans': G('Bean poles', 'beans', 1.5, 2, 1.1), 'flowers': G('Flowers', 'border', 0.9, 0.8, 0.6), 'sunflowers': G('Sunflowers', 'tall', 0.85, 1.9, 0.5), 'arch': G('Flower arch', 'arch', 1.15, 2.5), 'pots': G('Flower pots', 'pots', 0.5, 0.8), 'garden-table': G('Garden table', 'table', 1.2, 1, 1), 'hives': G('Beehives', 'hives', 1.15, 1.2), 'hen-house': G('Hen house', 'coop', 1.45, 1.9, 1.5), 'chopping-block': G('Chopping block', 'chop', 0.95, 1, 0.8),
     'table': R('Table and chairs', 1.1, 1), 'bed': R('Bed', 1.2, 1), 'wardrobe': R('Wardrobe', 0.7, 2.1), 'dresser': R('Dresser', 0.8, 2.1), 'shelf': R('Bookshelf', 0.6, 2.1), 'desk': R('Desk', 0.8, 1), 'settle': R('Settle', 0.75, 1.2), 'counter': R('Kitchen counter', 0.95, 1.2), 'washstand': R('Washstand', 0.55, 1.6),
     'nightstand': R('Nightstand', 0.35, 0.8), 'chest': R('Chest', 0.55, 0.6), 'easel': R('Easel', 0.55, 1.75), 'hearth': R('Hearth', 1.1, 2.6), 'fireplace': R('Fireplace', 0.75, 2.6), 'goods': R('Shop shelves', 0.95, 2.2), 'till': R('Shop counter', 1.25, 1.4), 'sacks': R('Sacks', 0.55, 0.65),
 }
@@ -31,6 +35,8 @@ const keep = (k: Kit): Made => ({parts: (k.build().children as Mesh[]).map(m => 
 function look(item: string, seed: number): Made {
     const n = seed % LOOKS, key = item + n
     let m = made.get(key)
+    const {garden} = THINGS[item]
+    if (!m && garden) made.set(key, m = {parts: gardenThing(garden, n), lights: [], smoke: []})
     if (!m) { const k = new Kit(), r = stream(11 + n * 7, item); if (item in OUTDOOR) OUTDOOR[item](k, r); else FURNITURE[item](k, r, {style: STORYBOOK, height: 2.6}); made.set(key, m = keep(k)) }
     return m
 }
@@ -115,6 +121,8 @@ export class Things {
             at.forEach((a, k) => { m.setMatrixAt(k, a) })
             m.name = 'Things'
             m.castShadow = m.receiveShadow = true
+            const shadow = shadowOf(material)
+            if (shadow) m.customDepthMaterial = shadow
             m.userData.__keepShadowDef = true
             m.userData.userSelectable = false
             m.computeBoundingSphere()
@@ -132,8 +140,9 @@ export class Things {
         for (const p of m.parts) { const i = new InstancedMesh(p.geometry, p.material, 1); i.setMatrixAt(0, new Matrix4()); i.castShadow = i.receiveShadow = true; o.add(i) }
         const b = new Box3().setFromObject(o)
         o.position.y = -b.min.y
-        // (its front to the one who looks)
+        // (its front to the one who looks; the page draws it where it is, and moves nothing itself)
         if (!isBridge(item)) o.rotation.y = Math.PI
+        o.updateMatrixWorld(true)
         return o
     }
 }

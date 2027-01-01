@@ -32,7 +32,7 @@ export function homeTable(t: Table, look: Record<string, number>): Table {
     const get = (id: string) => own.get(id) ?? t.get(id)
     // (what was taken away from its garden, or stands in the way of something else)
     const not = Object.keys(look).filter(k => look[k] && k.startsWith(NOT)).map(k => k.slice(NOT.length)).sort()
-    return Object.create(t, {get: {value: get}, not: {value: not}}) as Table
+    return Object.create(t, {get: {value: get}, not: {value: not, writable: true}}) as Table
 }
 /** what is other in it than in the table: that is what is kept */
 export function lookOf(t: Table, own: Table): Record<string, number> {
@@ -54,7 +54,10 @@ export function pulled(own: Table, from: Lot, of: string, key: string, v: number
     const plot = own.get(PLOT).settings!, [wide, deep, square] = ['wide', 'deep', 'square'].map(k => plot[k] as unknown as Num)
     wide.value = from.wide
     deep.value = from.deep
+    const other = key === 'garden' && own.choice(of, key) !== v
     own.get(of).settings![key].value = v as never
+    // (another kind of garden is a new one: what was taken out of the old one is not missing in it. The grammar's own pieces begin with a capital)
+    if (other && own.not) own.not = own.not.filter(k => /^[A-Z]/.test(k))
     if (of === own.get(PLOT).id && key === 'square') deep.value = from.deep - from.square + square.value
     const up = (n: number, least: number) => Math.max(n, Math.ceil(least * 2) / 2)
     wide.value = up(wide.value, own.number(HOUSE, 'width') + 3.6)

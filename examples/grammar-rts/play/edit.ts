@@ -1,5 +1,6 @@
 import {type BuildingType, TILE, type UnitType} from '../sim/defs.js'
 import type {Building, ResourceNode, Unit} from '../sim/world.js'
+import {GARDENING} from '../sim/world.js'
 import type {Placed, Things} from '../things/things.js'
 import type {Given, Gives} from './made.js'
 import {type Fit, type Kind, type Match, type Standing, UNIT_OF} from './match.js'
@@ -189,8 +190,8 @@ export class Edit {
             return n.id
         }
         if (t.sort === 'person') {
-            const u = t.it, was = {x: u.x, z: u.z, px: u.px, pz: u.pz, angle: u.angle, order: u.order, queue: u.queue, path: u.path}, to = {x: x + h, z: z + h}
-            const now = {...to, px: to.x, pz: to.z, order: null, path: null, angle: rot ?? u.angle}
+            const u = t.it, was = {x: u.x, z: u.z, px: u.px, pz: u.pz, angle: u.angle, order: u.order, queue: u.queue, path: u.path, why: u.why}, to = {x: x + h, z: z + h}
+            const now = {...to, px: to.x, pz: to.z, order: null, path: null, angle: rot ?? u.angle, why: this._garden(x, z) ? GARDENING : undefined}
             this._set<object>(was, now, v => { Object.assign(u, v, v === now ? {queue: []} : {}) })
             return id
         }
@@ -229,18 +230,22 @@ export class Edit {
 
     // ── people and nature
     /** whether somebody can stand there, or something grow (null), or what is in the way */
-    room(x: number, z: number, /** nothing else grows so near (metres) */ apart = 0): string | null {
+    room(x: number, z: number, /** nothing else grows so near (metres) */ apart = 0, /** for somebody: they may stand in the garden of a home */ who = false): string | null {
         const w = this._w, h = this._half, i = Math.floor((x + h) / TILE), j = Math.floor((z + h) / TILE)
         if (i < 1 || j < 1 || i > w.map.w - 2 || j > w.map.w - 2) return 'That is the edge of the land'
-        if (w.occupied[j * w.map.w + i]) return 'Something stands there'
+        if (w.occupied[j * w.map.w + i] && !(who && this._garden(x, z))) return 'Something stands there'
         if (this._play.shut?.(x, z)) return 'It is too steep or wet here'
         return apart && this._play.state.sources.some(s => s.left > 0 && Math.abs(s.x - x) < apart && Math.hypot(s.x - x, s.z - z) < apart) ? 'Something grows there' : null
     }
+    /** the garden of a home is there, and nothing in it that one cannot stand on */
+    private _garden(x: number, z: number): boolean { const w = this._w, b = w.buildings.get(w.occupied[Math.floor((z + this._half) / TILE) * w.map.w + Math.floor((x + this._half) / TILE)]); return !!b && (!!b.look?.Home || !!this.first(b)) && this.free('', x, z) === null }
     person(kind: Kind, x: number, z: number, owner = 0, turn = 0): number | string {
-        const no = this.room(x, z)
+        const no = this.room(x, z, 0, true)
         if (no) return no
         const u = this._w.spawnUnit(owner, UNIT_OF[kind] as UnitType, x + this._half, z + this._half)
         u.angle = turn
+        // (the rules set whoever comes beside a lot; a garden is one they may stand in)
+        if (this._garden(x, z)) { u.why = GARDENING; u.x = u.px = x + this._half; u.z = u.pz = z + this._half }
         this._did({back: () => this._w.takeAway(u), on: () => this._w.insertUnit(u)})
         return u.id
     }

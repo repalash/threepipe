@@ -332,6 +332,8 @@ export type Command =
     /** a player yields the match (out at once; the computer does when it is hopelessly behind) */
     | {c: 'resign', p: number}
 
+/** why somebody stands in a garden (the newer game: items/gardens.ts) */
+export const GARDENING = 'garden-rule.6'
 /** The result of a placement check: whether it fits, and why not */
 export interface PlaceCheck {ok: boolean, reason?: string, tiles?: [number, number, number, number]}
 
@@ -1584,6 +1586,8 @@ export class World {
 
     /** An idle unit: soldiers answer enemies in sight; everyone stays clear of solid tiles */
     private _idle(u: Unit) {
+        // (put into the garden of a home by hand: they stay and work there till they are sent elsewhere)
+        if (this.life && u.why === GARDENING) return
         if (this.life?.on('path-rule') ?? true) this._unstick(u)
         // (those of a computer player are its own to tell; its scout only looks)
         if (this.life && u.type === 'pathfinder' && this.players[u.owner].ai) return

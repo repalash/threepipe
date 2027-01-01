@@ -2287,19 +2287,19 @@
      "min": 0,
      "max": 1,
      "step": 0.05,
-     "label": "How full its garden is",
+     "label": "Garden",
      "group": "Living"
     },
     "garden": {
-     "value": "own",
+     "value": "as-it-comes",
      "options": [
-      "own",
+      "as-it-comes",
       "kitchen",
       "flowers",
       "orchard",
       "work"
      ],
-     "label": "What the garden is mostly for (own: as who lives there)",
+     "label": "Garden: as who lives there, or mostly for one thing",
      "group": "Living"
     },
     "square": {
@@ -12591,7 +12591,8 @@
     "It stands at the first such place that has room for it, else it is not there. Nothing stands in a door, in a gate or on a path, and a side or two stay empty.",
     "How full a garden is says how many of them come; what it is mostly for, how rich and how old the house is, says which come first.",
     "The year does the rest: beds are bare in winter, fruit is ripe in autumn, and washing is taken in from rain, snow and the night.",
-    "What one takes away leaves its place free, and what one puts there has its room: a garden thing in its way steps aside."
+    "What one takes away leaves its place free, and what one puts there has its room: a garden thing in its way steps aside.",
+    "Who is put into a garden stays there and does what there is to do by them, till they are sent elsewhere."
    ],
    "code": {
     "type": "Rule",

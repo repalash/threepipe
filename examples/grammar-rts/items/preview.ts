@@ -170,7 +170,7 @@ async function plotOf(t: Table, id: string, /** its house is nobody else's: it i
     let k = 0
     for (const p of await plotPieces(t, id)) {
         k++
-        let one = make(p, k)
+        let one = make(p, p.k ?? k)
         if (p.name === 'House' || p.name === 'Barn') {
             one = new Object3D()
             one.name = p.name
