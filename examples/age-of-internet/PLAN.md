@@ -4,15 +4,24 @@ Start with one place a player can recognise on the map and inspect down to the k
 
 [Source pictures and game cameras](https://files.threepipe.org/p/age-of-internet/concept-art/index.html) · [Garage](https://files.threepipe.org/p/age-of-internet/concept-art/single/garage.jpg) · [Desks](https://files.threepipe.org/p/age-of-internet/concept-art/single/desks.jpg) · [Starting plot](https://files.threepipe.org/p/age-of-internet/concept-art/single/land.jpg)
 
+## Phase 1 • Photographic references and workshop
+
+**Current status.** The existing garage, terminal and bench are geometry studies. The reference comparison is still missing. Complete this phase before refining their geometry or starting the next model.
+
+1. Start with the garage. Preserve the original footprint, facade layout and camera. Use the realistic miniature starting-plot concept to set the light, scale and material finish. Make a photorealistic close view of the garage at that camera before modelling.
+2. For each asset, make a reference sheet with the hero view, matching views of the other sides, dimensions or scale cues, construction details and material close-ups. Identify which details are design choices. Resolve conflicting views before breaking the asset into parts. Repeat for the CRT, keyboard, bench and apple tree.
+3. Put the source screenshot, photographic target and actual render side by side in the workshop. Include a reference wipe. Record the image revision, seed, camera, light and LOD so the comparison is repeatable. The source defines gameplay placement. The photographic target defines appearance.
+4. Compare a single built seed against the target at the same framing. Record gaps in silhouette, construction, material response, wear, shadows and scale. Refine and capture again before expanding the family to 25 seeds. Record the review separately from automated test results.
+
 ## First playable view
 
 Work on one garage, one desk and one computer together. Inspect them alone and assembled, using the same definitions. This catches oversized props, unreadable openings and blocked paths before building more families. Keep game-specific modules in this example. Use the generator contract in [generators](../../generators/README.md). Share proven parts with the city project through small modules, without requiring a separate city release or a game branch to run this page.
 
 | Order | Deliverable | Evidence to advance |
 | --- | --- | --- |
-| 1 | Versioned appearance recipe, garage shell, computer, orbit view and a grid of 25 worlds | A numbered cell opens the same design and reloads from its link. Changing detail preserves door position, roof shape and computer finish. |
-| 2 | Art pass on a single seed. Add the workbench, a working door, cutaway, wiring, meter, pressed seams, edge radii, labels and age from exposure. | Compare with the reference at the gameplay camera, then inspect all sides in raking light. Verify the CRT sits on the bench, the door clears it and the worker can reach it. |
-| 3 | A second suburban lot, apple tree, garden edge, terrain and path. Add reference wipe, property locks and a side-by-side detail strip to the workshop. | Review the same 25 seeds in flat and afternoon light. Flag intersecting parts, repetition, floating props and unreadable silhouettes by seed. |
+| 1 | Photographic targets, reference sheets and workshop comparison for the starting assets | The source and target are visible together before modelling. For existing studies, capture the current render beside them and list the gaps. |
+| 2 | Art pass on a single seed using the versioned recipe and orbit view. Add the workbench, a working door, cutaway, wiring, meter, pressed seams, edge radii, labels and age from exposure. | Compare with the reference at the gameplay camera, then inspect all sides in raking light. Verify the CRT sits on the bench, the door clears it and the worker can reach it. |
+| 3 | A second suburban lot, apple tree, garden edge, terrain and path. Check the 25-world grid, property locks and a side-by-side detail strip. | Each cell must reopen the same design from its link. Review the same 25 seeds in flat and afternoon light. Flag intersecting parts, repetition, floating props and unreadable silhouettes by seed. |
 | 4 | Starting plot with HQ, stand, stock and scrap, a worker and a house | Follow one computer from assembly to display to sale. Reuse the model at each stop. Verify approach points, carrying poses, stock visibility and cable attachment. |
 | 5 | Suburb, then full field | Match the source cameras. Verify the same lot at each distance and profile on desktop and phone before widening the catalog. |
 
