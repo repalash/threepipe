@@ -119,11 +119,6 @@ function stamp(old: Data, d: Data, by: Who, date: string, back = false) {
         const had = new Set(list(old[k]).map(x => JSON.stringify(x)))
         d[k] = list(d[k]).map(x => had.has(JSON.stringify(x)) ? x : mark(x))
     }
-    if (d.now && !same(d.now, old.now)) {
-        // the first `now` is version 1; a change of it by hand corrects the version in use
-        if (!d.versions) d.versions = 1
-        d.now = {...d.now as Data, v: (d.now as Data).v ?? (old.now as Data | undefined)?.v ?? d.versions}
-    }
 }
 
 /** What is wrong with a node's data, or nothing */
@@ -147,13 +142,13 @@ async function save(c: Context<CloudEnv>, p: Pick<Opened, 'id' | 'slug'>, by: Wh
     const db = c.env.PRIMARY_DB
     for (let go = 0; go < 8; go++) {
         const wanted = JSON.stringify(ids)
-        const [rows, heads, tree] = await db.batch<Row & {up: string | null}>([
+        const [rows, heads, tree] = await db.batch<Row & {up: string | null, v: number | null}>([
             db.prepare('SELECT node, rev, data FROM graph_nodes WHERE project_id = ? AND node IN (SELECT value FROM json_each(?))').bind(p.id, wanted),
-            db.prepare('SELECT node, MAX(rev) AS rev FROM graph_events WHERE project_id = ? AND node IN (SELECT value FROM json_each(?)) GROUP BY node').bind(p.id, wanted),
+            db.prepare('SELECT node, MAX(rev) AS rev, MAX(data ->> \'$.version.v\') AS v FROM graph_events WHERE project_id = ? AND node IN (SELECT value FROM json_each(?)) GROUP BY node').bind(p.id, wanted),
             db.prepare('SELECT node, data ->> \'$.in\' AS up FROM graph_nodes WHERE project_id = ?').bind(p.id),
         ])
         const now = new Map(rows.results.map(r => [r.node, {...JSON.parse(r.data) as Data, rev: r.rev}]))
-        const head = new Map(heads.results.map(r => [r.node, r.rev])), up = new Map(tree.results.map(r => [r.node, r.up]))
+        const head = new Map(heads.results.map(r => [r.node, r.rev])), made = new Map(heads.results.map(r => [r.node, r.v ?? 0])), up = new Map(tree.results.map(r => [r.node, r.up]))
         const changes = make(now)
         const late = changes.filter(x => x.rev !== undefined && x.rev !== (now.get(x.id)?.rev ?? 0)).map(x => x.id)
         if (late.length) return c.json({message: `changed by somebody else since you read it: ${late.join(', ')}. Read it again`, nodes: late}, 409)
@@ -176,15 +171,19 @@ async function save(c: Context<CloudEnv>, p: Pick<Opened, 'id' | 'slug'>, by: Wh
             }
             const d: Data = x.whole ? {...x.set} : {...old, ...x.set}
             for (const k of Object.keys(d)) if (d[k] === null || ['id', 'rev', 'changed'].includes(k)) delete d[k]
+            // version numbers come from the history, never from a node that was changed, restored or made again: none is given twice. The first
+            // `now` of a node is a version; a change of it by hand corrects the version in use
+            const high = made.get(x.id) ?? 0, current = d.now as Data | undefined, first = isObject(current) && !old.now && !more.version && !(Number(current.v) <= high)
+            if (!more.version) d.versions = first ? high + 1 : high || undefined
+            if (isObject(current) && !more.version) d.now = {...current, v: first ? d.versions : current.v ?? (old.now as Data | undefined)?.v}
             const fields = [...new Set([...Object.keys(old), ...Object.keys(d)])].filter(k => k !== 'changed' && !same(old[k], d[k]))
             if (now.has(x.id) && !fields.length) { out.push({id: x.id, rev: rev - 1, ...old}); continue } // nothing new
-            const wasThere = old.now
             const not = wrong(x.id, d)
             if (not) throw bad(not)
             stamp(old, d, by, date, x.whole)
             moved ||= fields.includes('in')
             up.set(x.id, x.id === p.slug ? null : d.in as string ?? null)
-            events.push({n: x.id, r: rev, d: {type: now.has(x.id) ? 'changed' : 'added', by, fields, ...!wasThere && d.now ? {version: d.now} : {}, ...more, node: d}})
+            events.push({n: x.id, r: rev, d: {type: now.has(x.id) ? 'changed' : 'added', by, fields, ...first ? {version: d.now} : {}, ...more, node: d}})
             nodes.push({n: x.id, r: rev, d})
             for (const l of links(p.slug, d)) lines.push({n: x.id, ...l})
             out.push({id: x.id, rev, ...d})
@@ -267,7 +266,7 @@ async function event(c: Context<CloudEnv>) {
             const version: Data = {says, ...Object.fromEntries(['picture', 'model', 'missing', 'where', 'date'].filter(k => b[k] !== undefined).map(k => [k, b[k]]))}
             const more: Data = {}
             return save(c, p, by, [id], now => {
-                const d = the(now), v = (d.versions as number ?? 0) + 1
+                const v = (the(now).versions as number ?? 0) + 1
                 more.version = {v, ...version, ...b.used === false ? {used: false} : {}}
                 return [{id, set: {versions: v, ...b.used === false ? {} : {now: {v, ...version}}}}]
             }, more)

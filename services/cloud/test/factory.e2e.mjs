@@ -131,6 +131,24 @@ await test('anything can be undone: an old state of a node, and one that was tak
     assert.equal((await get('', 'log')).node.notes[0].by.user, ann.name)
     is(await call(bens.key, 'PUT', P + '/nodes', {nodes: [{id: 'world', rev: 11, remove: true}]}), 400) // others are in it
 })
+await test('a version number is never given twice, whatever was undone, taken out or sent', async() => {
+    const v = async() => (await get('', 'well')).versions.map(x => [x.v, x.says]), well = {kind: 'thing', name: 'Well', says: 'x', in: 'world'}
+    is(await call(annPage, 'PUT', P + '/nodes', {nodes: [{id: 'well', rev: 0, set: well}]}), 200)
+    is(await ev(annPage, 'well', {type: 'version', says: 'tried', used: false}), 200)
+    is(await ev(annPage, 'well', {type: 'use', v: 1}), 200)
+    assert.deepEqual([await v(), (await get('', 'well')).node.now], [[[1, 'tried']], {v: 1, says: 'tried'}])
+    is(await ev(annPage, 'well', {type: 'version', says: 'two'}), 200)
+    is(await ev(annPage, 'well', {type: 'restore', rev: 1}), 200)
+    is(await ev(annPage, 'well', {type: 'version', says: 'three'}), 200)
+    is(await call(annPage, 'PUT', P + '/nodes', {nodes: [{id: 'well', rev: 6, set: {versions: 1}}]}), 200)
+    is(await ev(annPage, 'well', {type: 'version', says: 'four'}), 200)
+    is(await call(annPage, 'PUT', P + '/nodes', {nodes: [{id: 'well', rev: 7, remove: true}]}), 200)
+    is(await call(annPage, 'PUT', P + '/nodes', {nodes: [{id: 'well', rev: 0, set: {...well, now: {says: 'five'}}}]}), 200)
+    assert.deepEqual(await v(), [[5, 'five'], [4, 'four'], [3, 'three'], [2, 'two'], [1, 'tried']])
+    is(await ev(annPage, 'well', {type: 'use', v: 2}), 200)
+    const {node} = await get('', 'well')
+    assert.deepEqual([node.now, node.versions], [{v: 2, says: 'two'}, 5])
+})
 await test('nodes that move at once never end up inside each other, and none is left without the one it is in', async() => {
     const set = (id, x) => ({id, rev: 0, set: {kind: 'group', name: id, says: 'x', in: 'play', ...x}}), put = (k, nodes) => call(k, 'PUT', P + '/nodes', {nodes}), pairs = Array.from({length: 12}, (_, i) => i)
     is(await put(annPage, pairs.flatMap(i => [set('a' + i), set('b' + i), set('c' + i)])), 200)
