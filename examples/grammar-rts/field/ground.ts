@@ -97,6 +97,7 @@ export class GroundMesh {
             this._levels.set(m, {a: at[0], b: at[1], steps: [1, 2, 4, 8, 16].filter(v => v >= own && v <= PIECE * F), shapes: [g], off: null, now: 0, x, y: this.land.height(x, z), z})
         }
         m.name = 'Ground ' + key
+        this._other = true
         m.castShadow = m.receiveShadow = true
         this._pieces.set(key, m)
         this.root.add(m)
@@ -192,7 +193,7 @@ export class GroundMesh {
             m.geometry = g
             changed = true
         }
-        return this._together(eye) || changed
+        return this._together(eye, changed) || changed
     }
 
     /** large squares that are drawn as one: of which pieces */
@@ -202,8 +203,15 @@ export class GroundMesh {
     private _late = false
     get late() { return this._late }
     private _still = 0
+    private _seen: [number, number, number] = [NaN, 0, 0]
+    /** a piece was made anew */
+    private _other = true
     /** Who of the pieces are far enough off to be drawn with their neighbours; whether that is other than before */
-    private _together(eye: {x: number, y: number, z: number}): boolean {
+    private _together(eye: {x: number, y: number, z: number}, other: boolean): boolean {
+        // (nobody moved, and no piece is other than it was: so it stays)
+        if (!other && !this._late && !this._other && eye.x === this._seen[0] && eye.y === this._seen[1] && eye.z === this._seen[2]) return false
+        this._seen = [eye.x, eye.y, eye.z]
+        this._other = false
         const half = this.land.like.size / 2, many = Math.ceil(this.land.like.size / PIECE), want = new Map<string, {all: [Mesh, BufferGeometry][], who: string, away: number}>(), gone = new Set<Mesh>(), now = performance.now(), at = [eye.x, eye.y, eye.z].map(v => v.toFixed(1)).join()
         let changed = false
         this._late = false
@@ -245,7 +253,7 @@ export class GroundMesh {
         if (!this._fine.has(key)) { this._fine.add(key); this._add(key, this._piece(a, b), [a, b]); return }
         const m = this._pieces.get(key)!, l = this._levels.get(m)!, {land} = this, F = Land.FINE, q = PIECE * F, n = land.side, s = land.samples, g = l.shapes[0]!, p = g.attributes.position as BufferAttribute, nn = g.attributes.normal as BufferAttribute, P = p.array as Float32Array, N = nn.array as Float32Array
         const w = Math.min(q, n - 1 - a * q), h = Math.min(q, n - 1 - b * q), at = (i: number, j: number) => s[(Math.min(n - 1, Math.max(0, j)) * n + Math.min(n - 1, Math.max(0, i))) * 2]
-        if (l.now) { l.now = 0; m.geometry = g }
+        if (l.now) { l.now = 0; m.geometry = g; this._other = true }
         for (let k = 1; k < l.shapes.length; k++) { l.shapes[k]?.dispose(); l.shapes[k] = null }
         l.off = null
         const y0 = Math.max(0, j0 - b * q), y1 = Math.min(h, j1 - b * q), x0 = Math.max(0, i0 - a * q), x1 = Math.min(w, i1 - a * q)

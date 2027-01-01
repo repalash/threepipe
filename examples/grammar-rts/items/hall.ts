@@ -713,7 +713,7 @@ export async function hall(like: HouseLike & {player: string}): Promise<{whole: 
     if (leaf.triangles) {
         const near = leaf.mesh('Leaves', leaves())
         await rest()
-        const few = lighter(leaf)
+        const few = lighter(leaf.raw)
         await rest()
         plants.add(leafyOf(near, few.mesh('Leaves', leaves())))
         await rest()

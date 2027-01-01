@@ -16,10 +16,10 @@ export const GARDEN: [name: string, cut: Cut, w: number, d: number, h: number][]
 export const LOT = 13.8
 
 // (the garden's things and materials are there without waiting for the house: the game asks for no more)
-const labs: {whole?: ReturnType<typeof buildScene>, garden?: ReturnType<typeof buildScene>} = {}
+const labs: {whole?: ReturnType<typeof buildScene>, garden?: ReturnType<typeof buildScene>, /** with its bushes: only when one of them is asked for */ planted?: ReturnType<typeof buildScene>} = {}
 const made = (house = false) => { later(); return madeNow(house) }
-const madeNow = (house: boolean) => labs.whole ?? (house ? labs.whole = lab(true) : labs.garden ??= lab(false))
-const lab = async(house: boolean) => buildScene(matchMedia('(pointer: coarse)').matches, house).then(l => {
+const madeNow = (house: boolean) => labs.whole ?? (house ? labs.whole = lab(true) : labs.planted ?? (labs.garden ??= lab(false, false)))
+const lab = async(house: boolean, planted = true) => buildScene(matchMedia('(pointer: coarse)').matches, house, planted).then(l => {
     l.density(1)
     l.clothes(1)
     l.root.updateMatrixWorld(true)
@@ -97,6 +97,7 @@ export async function wholeFence(): Promise<Object3D> {
 
 /** One thing of the garden, without the plants and pots that stand by it (but for the plants and pots themselves) */
 export async function gardenPiece(name: string, [x0, x1, z0, z1, y0]: Cut): Promise<Object3D> {
+    if (/bush/i.test(name) && !labs.whole) labs.planted ??= lab(false)
     const {root} = await made(), out = new Object3D(), others = name === 'Round bush' ? /Hewn|Fence|Cloth|Washing|Blossom/ : /bush|pot/i.test(name) ? /Hewn|Fence|Cloth|Washing/ : name === 'Fence' ? /Clay|Glazed|Potted|Bush|^Blossom|Leaves|Branches|Cloth/ : /Clay|Glazed|Potted|Bush|^Blossom|Leaves|Branches/
     root.traverseVisible(c => {
         const m = c as Mesh

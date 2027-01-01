@@ -381,14 +381,15 @@ async function init() {
         field.only(!inGame && SANDS.has(at.id) ? at.id : null)
         paper()
         gameOnly()
-        if (inGame && at.id === 'gablecrown' && !greeted && !game.chosen && game.has('start-panel')) { greeted = true; void Promise.race([keeper.known(), new Promise(r => setTimeout(r, 2500))]).then(() => { if (!q.has('sandbox')) loading.done(); face.open('start-panel'); /* (a link straight into the sandbox) */ if (q.has('sandbox')) face.root.querySelector<HTMLElement>('[data-go=freely]')?.click() }) }
+        if (inGame && at.id === 'gablecrown' && !greeted && !game.chosen && game.has('start-panel')) { greeted = true; void Promise.race([keeper.known(), new Promise(r => setTimeout(r, 2500))]).then(() => { if (!q.has('sandbox')) loading.done(); face.open('start-panel'); /* (a link straight into the sandbox) */ if (q.has('sandbox')) { const go_ = face.root.querySelector<HTMLElement>('[data-go=freely]'); if (go_) go_.click(); else void inIt(true) } }) }
         const o = alone.object
         field.ground.root.visible = !on
         game.root.visible = !on
         // (an item on show may be a house that stands there: it is itself again)
         if (on) game.loose()
         if (on) field.grass.root.visible = field.grains.root.visible = marker.visible = false
-        else void inIt(all).then(() => { if (settled !== String(game.home) && !controls.touched && !orbit.on) place(); if (settled !== String(game.home)) face.forget(); settled = String(game.home); field.ground.root.visible = !orbit.on; looked = ''; viewer.renderManager.resetShadows(); viewer.setDirty() })
+        // (a link straight into the sandbox: a game begins in a moment, with its own land. This one nobody would see)
+        else if (!q.has('sandbox') || !greeted || game.chosen) void inIt(all).then(() => { if (settled !== String(game.home) && !controls.touched && !orbit.on) place(); if (settled !== String(game.home)) face.forget(); settled = String(game.home); field.ground.root.visible = !orbit.on; looked = ''; viewer.renderManager.resetShadows(); viewer.setDirty() })
         if (shown) { shown.visible = on && o === shown; if (shown.visible) hold(shown) }
         viewer.scene.setBackgroundColor(on ? '#ebeadd' : '#abb9c5')
         // what one sees: a made one's own words, else what the picture has to say

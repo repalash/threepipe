@@ -1,4 +1,4 @@
-import {BufferGeometry, Float32BufferAttribute, LOD, Mesh, type PhysicalMaterial, Vector3} from 'threepipe'
+import {BufferGeometry, BufferAttribute, LOD, Mesh, type PhysicalMaterial, Vector3} from 'threepipe'
 
 // The look lab's planting as geometry: bushes of leaf sprigs in three kinds (round, tall, flowering), grass tufts and
 // flowers. A leaf is lit as the mass it belongs to (its normal leans to the bush's own), lighter toward its tip and in
@@ -13,16 +13,52 @@ export {random} from './random.js'
 type V3 = [number, number, number]
 
 /** Triangles, each corner with its colour, a normal and (if any is given) its place on a texture in metres */
+/** numbers laid one after another, as the graphics card has them: a plain list of millions takes twice the room, and as much again each time it
+ * grows. They lie in pieces that stay where they are, and are put together once (`done`) */
+export class Row {
+    length = 0
+    private _full: Float32Array[] = []
+    private _a = new Float32Array(FIRST)
+    private _k = 0
+    /** the piece that is being filled */
+    get at(): Float32Array<ArrayBuffer> { return this._a }
+    /** room for so many more, side by side: where they begin in `at` */
+    room(more: number): number {
+        if (this._k + more > this._a.length) { this._full.push(this._a.subarray(0, this._k)); this._a = new Float32Array(Math.min(FIRST << 7, Math.max(FIRST, this._a.length * 2))); this._k = 0 }
+        const from = this._k
+        this._k += more
+        this.length += more
+        return from
+    }
+    push(a: number, b: number, c?: number) { const k = this.room(c === undefined ? 2 : 3); this._a[k] = a; this._a[k + 1] = b; if (c !== undefined) this._a[k + 2] = c }
+    /** all of them in one */
+    done(): Float32Array<ArrayBuffer> {
+        if (this._full.length || this._a.length !== this.length) {
+            const all = new Float32Array(this.length)
+            let o = 0
+            for (const f of [...this._full, this._a.subarray(0, this._k)]) { all.set(f, o); o += f.length }
+            this._full = []
+            this._a = all
+            this._k = this.length
+        }
+        return this._a
+    }
+}
+/** (so that a triangle, a corner and a place on a texture each fill it to the last) */
+const FIRST = 576
 export class Tris {
-    p: number[] = []
-    n: number[] = []
-    c: number[] = []
-    uv: number[] = []
+    p = new Row()
+    n = new Row()
+    c = new Row()
+    uv = new Row()
     tri(a: V3, b: V3, c: V3, ca: V3, cb: V3, cc: V3, n: V3) {
         // (number by number: a hundred thousand of these are laid for one hall, and spreading lists took most of its time)
-        this.p.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2])
-        this.n.push(n[0], n[1], n[2], n[0], n[1], n[2], n[0], n[1], n[2])
-        this.c.push(ca[0], ca[1], ca[2], cb[0], cb[1], cb[2], cc[0], cc[1], cc[2])
+        const k = this.p.room(9), p = this.p.at, m = (this.n.room(9), this.n.at), q = (this.c.room(9), this.c.at)
+        for (let d = 0; d < 3; d++) {
+            p[k + d] = a[d]; p[k + 3 + d] = b[d]; p[k + 6 + d] = c[d]
+            m[k + d] = m[k + 3 + d] = m[k + 6 + d] = n[d]
+            q[k + d] = ca[d]; q[k + 3 + d] = cb[d]; q[k + 6 + d] = cc[d]
+        }
     }
     /** a flat four-sided face in one tone, its own normal, its texture place by its corners in metres */
     quad(a: V3, b: V3, c: V3, d: V3, tone: number, uv: [number, number][]) {
@@ -31,15 +67,17 @@ export class Tris {
         const t: V3 = [tone, tone, tone]
         this.tri(a, b, c, t, t, t, n)
         this.tri(a, c, d, t, t, t, n)
-        for (const i of [0, 1, 2, 0, 2, 3]) this.uv.push(...uv[i])
+        for (const i of [0, 1, 2, 0, 2, 3]) this.uv.push(uv[i][0], uv[i][1])
     }
     get triangles() { return this.p.length / 9 }
+    /** its numbers as they are */
+    get raw() { return {p: this.p.done(), n: this.n.done(), c: this.c.done()} }
     mesh(name: string, m: PhysicalMaterial, shadows = true) {
         const g = new BufferGeometry()
-        g.setAttribute('position', new Float32BufferAttribute(this.p, 3))
-        g.setAttribute('normal', new Float32BufferAttribute(this.n, 3))
-        g.setAttribute('color', new Float32BufferAttribute(this.c, 3))
-        if (this.uv.length) g.setAttribute('uv', new Float32BufferAttribute(this.uv, 2))
+        g.setAttribute('position', new BufferAttribute(this.p.done(), 3))
+        g.setAttribute('normal', new BufferAttribute(this.n.done(), 3))
+        g.setAttribute('color', new BufferAttribute(this.c.done(), 3))
+        if (this.uv.length) g.setAttribute('uv', new BufferAttribute(this.uv.done(), 2))
         g.computeBoundingSphere()
         const mesh = new Mesh(g, m)
         mesh.name = name
@@ -51,7 +89,7 @@ export class Tris {
 }
 
 /** Leaves as they are, and from afar: there three of five, a little larger, each of two triangles. `far`: metres off it changes */
-export function leafy(t: Tris, name: string, m: PhysicalMaterial, far = 34, /** the round masses its leaves lie about: x, y, z, how wide (for its far versions) */ crowns: number[][] = []): LOD { return leafyOf(t.mesh(name, m), lighter(t).mesh(name, m), far, crowns) }
+export function leafy(t: Tris, name: string, m: PhysicalMaterial, far = 34, /** the round masses its leaves lie about: x, y, z, how wide (for its far versions) */ crowns: number[][] = []): LOD { return leafyOf(t.mesh(name, m), lighter(t.raw).mesh(name, m), far, crowns) }
 /** the same of its two versions, made one after the other */
 export function leafyOf(near: Mesh, away: Mesh, far = 34, crowns: number[][] = []): LOD {
     const l = new LOD(), {name} = near

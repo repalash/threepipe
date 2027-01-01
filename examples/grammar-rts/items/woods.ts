@@ -1,4 +1,5 @@
-import {Box3, BufferGeometry, type Camera, Color, Float32BufferAttribute, IcosahedronGeometry, InstancedMesh, type LOD, type Material, Matrix4, Mesh, Object3D, type PhysicalMaterial, Quaternion, Vector3} from 'threepipe'
+import {Box3, BufferAttribute, BufferGeometry, type Camera, Color, Float32BufferAttribute, IcosahedronGeometry, InstancedMesh, type LOD, type Material, Matrix4, Mesh, Object3D, type PhysicalMaterial, Quaternion, Vector3} from 'threepipe'
+import {Row} from '../looklab/plants.js'
 import {deerShapes, poseDeer} from '../view/units.js'
 import type {Kind, Layer, Many, One} from '../field/many.js'
 import {bushOf, crownsOf, leaves, rocksOf, treeOf} from './general.js'
@@ -35,11 +36,13 @@ function moved(g: BufferGeometry, m: Matrix4) {
 }
 
 /** every so many leaves of the far ones (looklab/plants.ts leafy(): two triangles each), so much larger */
-export function thin(g: BufferGeometry, every: number, grow: number): {p: number[], n: number[], c: number[]} {
-    const at = g.attributes.position.array, nn = g.attributes.normal.array, cc = g.attributes.color.array, out = {p: [] as number[], n: [] as number[], c: [] as number[]}
+type Rows = Record<'p' | 'n' | 'c', Row>
+export function thin(g: BufferGeometry, every: number, grow: number): Rows {
+    const at = g.attributes.position.array, nn = g.attributes.normal.array, cc = g.attributes.color.array, out: Rows = {p: new Row(), n: new Row(), c: new Row()}
     for (let k = 0; k * 18 < at.length; k += every) for (let q = 0; q < 6; q++) {
         const i = k * 18 + q * 3
-        for (let a = 0; a < 3; a++) { out.p.push(at[k * 18 + a] + (at[i + a] - at[k * 18 + a]) * grow); out.n.push(nn[i + a]); out.c.push(cc[i + a]) }
+        const from = k * 18, wide = (a: number) => at[from + a] + (at[i + a] - at[from + a]) * grow
+        out.p.push(wide(0), wide(1), wide(2)); out.n.push(nn[i], nn[i + 1], nn[i + 2]); out.c.push(cc[i], cc[i + 1], cc[i + 2])
     }
     return out
 }
@@ -55,7 +58,7 @@ export function heart(out: ReturnType<typeof thin>, [x, y, z, r]: number[], shar
     }
     g.dispose()
 }
-export const mesh = (t: ReturnType<typeof thin>) => { const g = new BufferGeometry(); for (const [k, a] of [['position', t.p], ['normal', t.n], ['color', t.c]] as const) g.setAttribute(k, new Float32BufferAttribute(a, 3)); return keep(g) }
+export const mesh = (t: ReturnType<typeof thin>) => { const g = new BufferGeometry(); for (const [k, a] of [['position', t.p], ['normal', t.n], ['color', t.c]] as const) g.setAttribute(k, new BufferAttribute(a.done(), 3)); return keep(g) }
 
 /** the table with another number for which one of many it is */
 const other = (t: Table, seed: number) => ({number: (id: string, k: string) => k === 'seed' ? t.number(id, k) + seed : t.number(id, k), choice: (id: string, k: string) => t.choice(id, k), colour: (id: string, k: string) => t.colour(id, k)}) as unknown as Table
@@ -256,13 +259,20 @@ export class Herd {
         return o
     }
     /** `step`: the moment of its walk (null: it stands); `lies`: shot, being cut up: its share left */
+    private _posed: {x: number, y: number, z: number, angle: number, step: number | null, graze: boolean, antlers: boolean, parts: [string, Matrix4][]}[] = []
     draw(all: {x: number, y: number, z: number, angle: number, step: number | null, graze: boolean, antlers: boolean, lies: number | null}[], paper: boolean) {
         const count = new Map<string, number>()
         for (const [k, p] of this._parts) if (paper && !p.paper) { const s = sketchOf(new Mesh(p.made.geometry, p.made.material as PhysicalMaterial), false).children[0] as Mesh; p.paper = this._mesh(keep(s.geometry), s.material as Material, k) }
         const put = (k: string, m: Matrix4) => { const p = this._parts.get(k)!, o = paper ? p.paper! : p.made, n = count.get(k) ?? 0; if (n < o.instanceMatrix.count) { o.setMatrixAt(n, m); count.set(k, n + 1) } }
-        for (const d of all) {
+        for (const [k, d] of all.entries()) {
             if (d.lies !== null) { const s = 0.6 + 0.4 * d.lies; put('deer-body', new Matrix4().compose(new Vector3(d.x, d.y + 0.2, d.z), new Quaternion().setFromAxisAngle(up, d.angle).multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 2)), new Vector3(s, s, s))); continue }
-            poseDeer(put, new Matrix4().makeRotationY(d.angle).setPosition(d.x, d.y, d.z), d.step, d.graze, d.antlers)
+            // (most of them stand and graze: one is posed anew when it does something else)
+            let w = this._posed[k]
+            if (!w || w.x !== d.x || w.y !== d.y || w.z !== d.z || w.angle !== d.angle || w.step !== d.step || w.graze !== d.graze || w.antlers !== d.antlers) {
+                w = this._posed[k] = {x: d.x, y: d.y, z: d.z, angle: d.angle, step: d.step, graze: d.graze, antlers: d.antlers, parts: []}
+                poseDeer((part, m) => w.parts.push([part, m]), new Matrix4().makeRotationY(d.angle).setPosition(d.x, d.y, d.z), d.step, d.graze, d.antlers)
+            }
+            for (const [part, m] of w.parts) put(part, m)
         }
         for (const [k, p] of this._parts) for (const o of [p.made, p.paper]) if (o) { o.count = o === (paper ? p.paper : p.made) ? count.get(k) ?? 0 : 0; o.visible = o.count > 0; o.instanceMatrix.needsUpdate = true }
     }

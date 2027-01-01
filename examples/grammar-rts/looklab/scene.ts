@@ -81,7 +81,7 @@ export interface Lab {
 }
 
 /** `house`: its cottage too (22 MB of photos); without it all else is the same */
-export async function buildScene(phone: boolean, house = true): Promise<Lab> {
+export async function buildScene(phone: boolean, house = true, /** its lawn and its bushes too: 70 MB. Without them all else stands where it stood */ planted = true): Promise<Lab> {
     const root = new Object3D(), world = patch(), m = world.map, rand = random(11)
     root.name = 'Look lab'
     const image = async(url: string, repeat: number) => {
@@ -238,7 +238,7 @@ export async function buildScene(phone: boolean, house = true): Promise<Lab> {
         turf.tri([x - cos(a) * w, y, z - sin(a) * w], [x + cos(a) * w, y, z + sin(a) * w], [x + (rand() - 0.5) * lean, y + h, z + (rand() - 0.5) * lean],
             [0.066 * t, 0.11 * t, 0.028 * t], [0.066 * t, 0.11 * t, 0.028 * t], [0.18 * t, 0.3 * t, 0.075 * t], [0, 1, 0])
     }
-    const turfMesh = turf.mesh('Turf', grassMat, false)
+    const turfMesh = (planted ? turf : new Tris()).mesh('Turf', grassMat, false)
     dense.add(turfMesh)
     // tufts of long grass: against the fence and the bank, and about the lawn
     const tufts = new Tris()
@@ -247,7 +247,7 @@ export async function buildScene(phone: boolean, house = true): Promise<Lab> {
         const [x, z] = k === 0 ? [F.x0 + rand() * 13.2, F.z0 + (rand() - 0.5) * 0.4] : k === 1 ? [rand() < 0.5 ? F.x0 : F.x1, F.z0 + rand() * 13] : k === 2 ? [12 + rand() * 26, 14.3 + rand() * 0.5] : [6 + rand() * 38, 18 + rand() * 26]
         if (free(x, z) && !inBed(x, z)) tuft(tufts, rand, x, 0, z, 0.2 + rand() * 0.22)
     }
-    const tuftMesh = tufts.mesh('Tufts', grassMat)
+    const tuftMesh = (planted ? tufts : new Tris()).mesh('Tufts', grassMat)
     dense.add(tuftMesh)
 
     // bushes of three kinds, in a shuffled order (a lower strength plants fewer)
@@ -258,7 +258,7 @@ export async function buildScene(phone: boolean, house = true): Promise<Lab> {
         ['round', 32.6, 34, 1.2], ['tall', 28.8, 14.75, 0.5], ['tall', 24.6, 14.7, 0.42], ['round', 20.6, 14.95, 0.5], ['tall', 33, 14.7, 0.5], ['flowering', 17.4, 15, 0.45], ['round', 36.6, 18.9, 0.9], ['round', 38, 22.6, 1.2],
         ['round', 12.6, 20.4, 1.1], ['tall', 36.4, 14.8, 0.5], ['tall', 21.1, 22.85, 0.42], ['round', 12, 28, 1.3], ['round', 14.5, 34, 1.3], ['round', 38.5, 29, 1.3], ['tall', 19.0, 19.1, 0.4],
     ]
-    const bushes: Mesh[] = spots.map(([kind, x, z, r]) => { const t = new Tris(); bush(t, petals, rand, kind, x, 0, z, r); const m0 = t.mesh('Bush ' + kind, leafMat); return m0 })
+    const bushes: Mesh[] = spots.map(([kind, x, z, r]) => { const t = new Tris(); bush(t, petals, rand, kind, x, 0, z, r); const m0 = (planted ? t : new Tris()).mesh('Bush ' + kind, leafMat); return m0 })
     // a small tree off the garden's corner, its shade over the grass
     const crown = new Tris(), none = new Tris()
     for (const [x, y, z, r] of [[15.7, 2.2, 23.0, 0.95], [16.7, 2.6, 23.5, 0.9], [15.2, 2.8, 24.0, 0.95], [16.1, 3.4, 23.4, 0.9]]) bush(crown, none, rand, 'round', x, y, z, r)

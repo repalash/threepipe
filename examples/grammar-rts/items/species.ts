@@ -1,4 +1,5 @@
-import {BufferAttribute, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, GLTFMeshOptDecodePlugin, type IMaterial, type InterleavedBufferAttribute, type Material, Matrix4, type Mesh, type Object3D, PhysicalMaterial, type Texture, type ThreeViewer, Vector3} from 'threepipe'
+import {BufferAttribute, BufferGeometry, Color, DoubleSide, GLTFMeshOptDecodePlugin, type IMaterial, type InterleavedBufferAttribute, type Material, Matrix4, type Mesh, type Object3D, PhysicalMaterial, type Texture, type ThreeViewer, Vector3} from 'threepipe'
+import {Row} from '../looklab/plants.js'
 import {lighten} from '../board/lighten.js'
 import {dressMaterial, KIND} from '../looklab/style.js'
 import type {Kind} from './forest.js'
@@ -36,16 +37,17 @@ export function leafTone(t: Texture | null): {light: number, colour: Color} {
     return out
 }
 
-type Soup = Record<'p' | 'n' | 'uv' | 'c', number[]>
-const soup = (): Soup => ({p: [], n: [], uv: [], c: []})
+type Soup = Record<'p' | 'n' | 'uv' | 'c', Row>
+const soup = (): Soup => ({p: new Row(), n: new Row(), uv: new Row(), c: new Row()})
 /** (short numbers: some 60 shapes, each three times, would be 180 MB of long ones) */
 const geometry = (s: Soup) => {
     const g = new BufferGeometry(), n = s.p.length / 3, turn = new Int8Array(n * 4), light = new Uint8Array(n * 4).fill(255), c = (v: number, most: number) => Math.round(Math.max(-1, Math.min(1, v)) * most)
+    const sn = s.n.done(), sc = s.c.done()
     // (how light a leaf is goes up to 1.14: as a share of 1.25, which the material gives back)
-    for (let k = 0; k < n; k++) for (let e = 0; e < 3; e++) { turn[k * 4 + e] = c(s.n[k * 3 + e], 127); light[k * 4 + e] = c(s.c[k * 3 + e] / LIGHT, 255) }
-    g.setAttribute('position', new Float32BufferAttribute(s.p, 3))
+    for (let k = 0; k < n; k++) for (let e = 0; e < 3; e++) { turn[k * 4 + e] = c(sn[k * 3 + e], 127); light[k * 4 + e] = c(sc[k * 3 + e] / LIGHT, 255) }
+    g.setAttribute('position', new BufferAttribute(s.p.done(), 3))
     g.setAttribute('normal', new BufferAttribute(turn, 4, true))
-    g.setAttribute('uv', new Float32BufferAttribute(s.uv, 2))
+    g.setAttribute('uv', new BufferAttribute(s.uv.done(), 2))
     g.setAttribute('color', new BufferAttribute(light, 4, true))
     g.userData.disposeOnIdle = false
     return g
