@@ -228,14 +228,15 @@ export function build(b) {
         const along = norm(sub(e1, e0)), tang = norm(cross(along, [0, 0, -1])), outN = norm(cross(tang, along))
         const sideDir = norm(add(mul([sgn, 0, 0], Math.cos(flapAng)), mul(dot(outN, [0, 0, 1]) > 0 ? outN : mul(outN, -1), Math.sin(flapAng))))
         const wB = 0.55, wT = 0.40
-        const S = (u, v) => add(lerp(e0, e1, v), mul(sideDir, (wB + (wT - wB) * v) * u))
-        const m = sheet(S, [4, 2, 1][lod], [6, 3, 2][lod], T)
-        // pushed out off the cover by its own thickness and 3 mm
-        const nn = norm(cross(sub(S(1, 0), S(0, 0)), sub(S(0, 1), S(0, 0))))
-        part(`flap-${side}`, hideV ? 'hide' : 'fabric-b', m, {smooth: 30})
-        void nn
+        const S0 = (u, v) => add(lerp(e0, e1, v), mul(sideDir, (wB + (wT - wB) * v) * u))
+        // soft canvas or hide, not a plate: sewn straight along its inner edge, held only at its pocket by the pole, it
+        // bellies out between them (60 mm at the middle of its width, chosen) and its free edge droops in below the pocket
+        let nn = norm(cross(sub(S0(1, 0), S0(0, 0)), sub(S0(0, 1), S0(0, 0)))); if (dot(nn, add(mul([sgn, 0, 0], 1), [0, 0, 0.5])) < 0) nn = mul(nn, -1)
+        const S = (u, v) => { const w = u * (1 - 0.12 * (1 - v) * u * u); return add(S0(w, v), mul(nn, 0.06 * Math.sin(Math.PI * u) * (0.35 + 0.65 * v) * (lod === 2 ? 0 : 1))) }
+        const m = sheet(S, [8, 4, 1][lod], [10, 5, 2][lod], T)
+        part(`flap-${side}`, hideV ? 'hide' : 'fabric-b', m, {smooth: 50})
         // its pole: in the tangent plane of the cover, from the pocket down and back to the ground outside the hem
-        const pocket = S(1, 1), cvec = sub(pocket, center(pocket[1])), radial = norm([cvec[0], 0, cvec[2]])
+        const pocket = S0(1, 1), cvec = sub(pocket, center(pocket[1])), radial = norm([cvec[0], 0, cvec[2]])
         const gen = norm(sub([radial[0] * 3.0, 0, center(0)[2] + radial[2] * 3.0], pocket))
         const butt = add(pocket, mul(gen, pocket[1] / -gen[1]))
         const bp = add(butt, mul(radial, 0.25))

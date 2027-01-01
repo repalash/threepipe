@@ -86,7 +86,7 @@ export function build(b) {
         const m = logMesh(g, {sides: lsides, step: lstep, notchRings: nRings})
         if (P.fault === 'log-lifted' && g === side[4][0]) m.V = m.V.map(v => [v[0], v[1] + 0.005, v[2]]) // the planted fault: lifted off its notches
         if (g.sill) { const flat = g.y - g.r + 0.003; m.V = m.V.map(v => [v[0], Math.max(v[1], flat), v[2]]) } // the flat hewn face on the piers
-        part(g.name, 'wood-raw', m, {smooth: 40})
+        part(g.name, 'wood-raw', m, {smooth: 60}) // (round logs shade smooth across their 36° facets and the scribes; the wedge cuts stay sharp)
     }
     // ---- piers under the sills ----
     for (const [s, sx] of [['l', -1], ['r', 1]]) for (const [q, z] of [-LZ / 2, 0, LZ / 2].entries()) {

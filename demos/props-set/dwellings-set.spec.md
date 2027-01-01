@@ -775,8 +775,14 @@ Phase 4 (2027-01-01, second agent; GPU review of all 21 rows, 148 shots: `scratc
   ladder 406 mm clear, rungs every 0.305 m, rails 1.07 m over the deck; hut walls, battens, rafters, sheathing and
   shingle courses (riding 2t) at 15°, the door turns clear; three limbs lean back and to the sides, clear of the roof.
   Platform 2.33 x 2.47 m (16 boards, 7 joists). The hatch and param `ladder: through` are not built. Footprint 3.5 x 6.0 x 4.7 m.
-- Open from the review: tipi smoke flaps read as rigid plates; the tipi door close-up misses the door (view); log facets
-  show at the corner close-up; the LOD-row views crop the LOD 2 model on the right; the bough thatch reads regular (scales).
+- Review fixes (phase 4b): the tipi's smoke flaps are soft canvas or hide, sewn straight on their inner edge and held
+  only at the pocket, bellying out 60 mm (chosen) with the free edge drooping in (tipi 11764 at LOD 0; all three tipi rows
+  ALL PASS); the cabin's round logs shade smooth (smooth angle 60°; the 10-sided silhouette stays, LOD 0 budget unchanged;
+  ALL PASS, 44876 / 16416 / 7692); the LOD-row views are centred and pulled back so all three levels are in the frame
+  (`scratchpad/dw/render/views-dw.py`); the tipi door close-up is re-aimed, but the closed door cover is the same canvas
+  hung 4 mm off the cover and does not read in the render (open: a pose with it turned aside, or a visible hem).
+- Still open from the review: the bough thatch reads regular (scales); the lean-to sees through between courses from a
+  low front view.
 - Not done: log-cabin `two-storey` and `hunting-lodge`, igloo `winter`, the photo comparisons (solved cameras, IoU),
   the round hut's splash band, the tipi liner, the lean-to `trees` param.
 
