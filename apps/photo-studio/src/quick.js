@@ -124,7 +124,7 @@ export function quickEditor(api) {
         '<label title="Choose a color">' +
         icon('pipette') +
         '<input id="easyColor" type="color" aria-label="Custom backdrop color"></label></div>' +
-        '<label id="easyShadow"><input type="checkbox">Ground shadow</label><label id="easyClear"><input type="checkbox">Save transparent, without the backdrop</label></section></div>'
+        '<div id="easyChecks"><label id="easyShadow"><input type="checkbox">Ground shadow</label><label id="easyClear" title="Save a PNG without the backdrop"><input type="checkbox">Transparent PNG</label></div></section></div>'
     const fixes = document.createElement('dialog')
     fixes.id = 'fixes'
     const tweaks = [
@@ -271,7 +271,11 @@ export function quickEditor(api) {
         $('playGoal').querySelector('span').textContent = spin ? 'Pause' : 'Play'
         $('playGoal').setAttribute('aria-label', spin ? 'Pause turntable' : 'Preview turntable')
         set($('playGoal'), spin)
-        $('savePhoto').querySelector('span').textContent = video ? 'Save video' : 'Save photo'
+        $('savePhoto').querySelector('span').textContent = video
+            ? 'Save video'
+            : $('easyClear').firstChild.checked
+              ? 'Save cut-out'
+              : 'Save photo'
         $('savePhoto').title = video ? 'Save 6-second turntable' : 'Save photo as PNG'
         $('savePhoto').setAttribute('aria-label', $('savePhoto').title)
         $('easyUndo').disabled = $('undo').disabled
@@ -425,9 +429,10 @@ export function quickEditor(api) {
                     n => {
                         meter.value = n
                     },
-                    () => stop
+                    () => stop,
+                    $('easyStyle').textContent
                 )
-            } else await api.download($('easyClear').firstChild.checked)
+            } else await api.download($('easyClear').firstChild.checked, $('easyStyle').textContent)
         } finally {
             progress.close()
             holder.inert = false
@@ -514,6 +519,7 @@ export function quickEditor(api) {
             sync()
         }
     }
+    $('easyClear').onchange = sync
     $('easyShadow').onchange = e => {
         api.mark()
         api.state().rig.shadow = e.target.checked

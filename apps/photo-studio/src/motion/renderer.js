@@ -107,7 +107,8 @@ export function renderEngine(api) {
         ctx.drawImage(canvas, 0, 0)
         if (!clip.title && !clip.line) return
         const opacity = limit((u - 0.18) * 3.4)
-        const side = clip.position === 'Left' || (clip.position === 'Auto' && clip.move === 'hero' && ar >= 1.34)
+        // beside the product there is room in a wide picture only; else it is at the bottom
+        const side = ar >= 1.1 && (clip.position === 'Left' || (clip.position === 'Auto' && clip.move === 'hero' && ar >= 1.34))
         const mid = clip.position === 'Center'
         const x = w * (side ? 0.275 : 0.5),
             y = h * (side || mid ? 0.492 : 0.84),

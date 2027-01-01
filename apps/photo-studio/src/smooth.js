@@ -21,7 +21,8 @@ const shader = (uniforms, body, more) =>
     })
 
 /**
- * The subject with its shadow and no backdrop, from the photo on white and the photo on black: what differs is what shows through.
+ * The subject with its shadow and no backdrop, from the photo on white and the photo on black: what differs is what
+ * shows through.
  * In screen values, as browsers and picture editors blend.
  */
 export function cutOut(onWhite, onBlack) {
@@ -31,9 +32,11 @@ export function cutOut(onWhite, onBlack) {
         out = pixels(onBlack),
         {data} = out
     for (let i = 0; i < data.length; i += 4) {
-        const through = (white[i] - data[i] + white[i + 1] - data[i + 1] + white[i + 2] - data[i + 2]) / 765,
-            alpha = Math.min(1, Math.max(0, 1 - through))
-        for (let k = i; k < i + 3; k++) data[k] = alpha ? Math.min(255, data[k] / alpha) : 0
+        // A PNG lets every colour through alike, and amber glass lets red through and no blue. By the colour that gets through least,
+        // the picture on white is the photo on white to the pixel: the glass is less clear, and has its colour
+        const through = Math.max(0, Math.min(white[i] - data[i], white[i + 1] - data[i + 1], white[i + 2] - data[i + 2])) / 255,
+            alpha = 1 - through
+        for (let k = i; k < i + 3; k++) data[k] = alpha ? Math.min(255, Math.max(0, (white[k] - 255 * through) / alpha)) : 0
         data[i + 3] = 255 * alpha
     }
     onBlack.getContext('2d').putImageData(out, 0, 0)

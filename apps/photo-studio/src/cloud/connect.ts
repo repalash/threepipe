@@ -196,7 +196,7 @@ export function connect(studio: Studio) {
         keep() {
             projects.look()
             const doc = projects.doc
-            if (doc && !doc.pristine && doc.now !== doc.kept) void projects.keep(doc)
+            return doc && !doc.pristine && doc.now !== doc.kept ? projects.keep(doc) : Promise.resolve(true)
         },
         /** Opens the project of the last visit, or the one the person was on when they left to sign in. */
         async resume(draft: Draft): Promise<boolean> {

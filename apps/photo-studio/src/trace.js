@@ -113,8 +113,9 @@ function sceneFor({scene, root, camera, d, rig, rawRoom}) {
             ? src.clone()
             : new T.MeshStandardMaterial({color: src.color || 0xffffff, map: src.map || null, roughness: 0.53, side: src.side})
         if (src.ink) {
-            mat.attenuationColor.set(0xffad39)
-            mat.attenuationDistance = 0.085 / d
+            // 4 cm of it stop the blue and half of the green. With blue left, the cold light of a window turns it olive
+            mat.attenuationColor.set(0xffb840)
+            mat.attenuationDistance = 0.04 / d
         } else if (src.ior > 2.4 && src.name.includes('diamond')) {
             mat.color.set(0xffffff)
             mat.transmission = 1

@@ -62,4 +62,4 @@ export const sizeText = (bytes: number) => bytes >= 2 ** 30 ? +(bytes / 2 ** 30)
 
 /** A date of the drive (UTC, `2026-12-29 07:24:41`) or of this device (ms). */
 export const dayText = (when: string | number) => new Date(typeof when === 'number' || /Z|[+-]\d\d:?\d\d$/.test(when) ? when : when.replace(' ', 'T') + 'Z')
-    .toLocaleString(undefined, {day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit'})
+    .toLocaleString(undefined, {day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit'})

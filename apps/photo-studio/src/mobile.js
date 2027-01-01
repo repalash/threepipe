@@ -111,7 +111,7 @@ export function mobileStudio({library, showDevice, camera, photoNav, mini, rende
             }
         for (const id of ['lock', 'compose', 'aspect']) move(id, row('camera'))
         move('pickStage', row('set'))
-        for (const id of ['new', 'updateShot', 'restore', 'renameShot', 'dropShot', 'spin']) move(id, row('shots'))
+        for (const id of ['new', 'updateShot', 'restore', 'lightShots', 'renameShot', 'dropShot', 'spin']) move(id, row('shots'))
         move('shots', strip('shots'))
         move('undo', tools, $('touchPan'))
         move('redo', tools, $('touchPan'))
