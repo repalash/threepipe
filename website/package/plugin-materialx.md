@@ -1,7 +1,7 @@
 ---
 prev:
-  text: '@threepipe/plugin-annotations'
-  link: './plugin-annotations'
+  text: '@threepipe/plugin-packs'
+  link: './plugin-packs'
 
 next:
   text: '@threepipe/rapier'

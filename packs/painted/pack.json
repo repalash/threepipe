@@ -14,9 +14,9 @@
             "frame": {"color": "#ae8062", "roughness": 0.85},
             "stone": {"color": "#b3aab4", "roughness": 0.9},
             "wood": {"color": "#e2b98a", "roughness": 0.85},
-            "bark": {"color": "#a87f5e", "roughness": 0.95},
+            "bark": {"color": "#a37c4f", "roughness": 0.95},
             "leaf": {"color": "#6f9f48", "roughness": 0.95},
-            "ground": {"color": "#e3c58c", "roughness": 1},
+            "ground": {"color": "#a9bf72", "roughness": 1},
             "metal": {"color": "#8f95b0", "roughness": 0.45, "metalness": 0.6},
             "cloth": {"color": "#f27f66", "roughness": 0.95},
             "paint": {"keep": true, "roughness": 0.6}

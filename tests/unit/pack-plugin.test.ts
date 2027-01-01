@@ -1,0 +1,143 @@
+/**
+ * PackPlugin (plugins/packs): what it loads and refuses, the size of the world, and the looks: a thing is dressed by the
+ * roles of its materials, again after its settings change, and gets its own materials back.
+ */
+import {afterEach, beforeAll, beforeEach, describe, expect, test, vi} from 'vitest'
+import {EventDispatcher} from 'three'
+
+let tp: typeof import('threepipe')
+let packs: typeof import('../../plugins/packs/src/index')
+beforeAll(async() => {
+    tp = await import('threepipe')
+    packs = await import('../../plugins/packs/src/index')
+}, 60_000)
+
+const A = 'https://files.example.com/a/'
+const base = {version: '1.0.0', license: 'MIT', authors: [{name: 'A'}]}
+const FILES: Record<string, any> = {
+    [A + 'wood/pack.json']: {...base, name: 'wood', type: 'kit', label: 'Wood', looks: {surfaces: ['M6']}, items: {
+        log: {label: 'Log', generator: 'log.js', roles: ['bark', 'leaf'], size: 'medium', triangles: 100, far: {detail: 0.2}},
+    }},
+    [A + 'wood2/pack.json']: {...base, name: 'wood', version: '2.0.0', type: 'kit', label: 'Wood', items: {log: {generator: 'log.js', roles: ['bark'], size: 'medium', triangles: 100}}},
+    [A + 'painted/pack.json']: {...base, name: 'painted', type: 'look', label: 'Painted', looks: {surfaces: ['M5']}, look: {materials: {bark: {color: '#ff0000', roughness: 0.5}}}},
+    [A + 'wet/pack.json']: {...base, name: 'wet', type: 'look', label: 'Wet', look: {materials: {bark: {keep: true, color: '#808080', roughness: 0.1}}}},
+    [A + 'game/game.json']: {scale: 25, look: '../painted/', packs: ['../wood/']},
+}
+
+/** A log as a generator makes it: a bark and a moss of its own, which every log shares */
+let own: Record<'bark' | 'moss', any>
+const fill = (root: any) => {
+    root.clear()
+    for (const m of Object.values(own)) root.add(new tp.Mesh(new tp.BoxGeometry(), m))
+    return root
+}
+
+let viewer: any, generators: any, plugin: InstanceType<typeof packs.PackPlugin>, imported: any[]
+beforeEach(() => {
+    own = {bark: new tp.PhysicalMaterial({name: 'Bark', color: '#00ff00', map: new tp.Texture()}), moss: new tp.PhysicalMaterial({name: 'Moss', color: '#0000ff'})}
+    own.bark.userData.role = 'bark'
+    own.moss.userData.role = 'leaf'
+    imported = []
+    generators = Object.assign(new EventDispatcher<any>(), {trustedUrls: [] as string[], isTrusted: (u: string) => generators.trustedUrls.some((t: string) => u.startsWith(t))})
+    viewer = Object.assign(new EventDispatcher<any>(), {
+        getPlugin: () => generators, scene: {addObject: vi.fn()}, renderManager: {resetShadows: vi.fn()}, setDirty: vi.fn(), console: {warn: vi.fn()},
+        import: async(url: string, options: any) => { imported.push([url, options]); return fill(new tp.Object3D()) },
+    })
+    vi.stubGlobal('fetch', async(url: string) => ({ok: url in FILES, status: 404, json: async() => structuredClone(FILES[url])}))
+    plugin = new packs.PackPlugin()
+    plugin.onAdded(viewer)
+})
+afterEach(() => vi.unstubAllGlobals())
+
+const materials = (o: any) => o.children.map((c: any) => c.material)
+const colors = (o: any) => materials(o).map((m: any) => m.color.getHexString())
+
+describe('packs', () => {
+    test('code runs only from a folder that is trusted', async() => {
+        await expect(plugin.add(A + 'wood/')).rejects.toThrow(/^trust: the pack wood has code, and https:.*wood\/ is not trusted/)
+        expect(plugin.packs.size).toBe(0)
+        await plugin.add(A + 'wood/', {trust: true})
+        expect(generators.trustedUrls).toEqual([A + 'wood/'])
+        expect(Object.keys(plugin.items)).toEqual(['wood/log'])
+    })
+    test('its folder is named with or without its end', async() => {
+        for (const url of ['wood', 'wood/', 'wood/pack.json']) expect((await plugin.add(A + url, {trust: true})).url).toBe(A + 'wood/')
+    })
+    test('two packs of one name, a look as a pack, a pack as a look and a missing file are refused', async() => {
+        await plugin.add(A + 'wood/', {trust: true})
+        await expect(plugin.add(A + 'wood2/', {trust: true})).rejects.toThrow(/^name: there is a pack wood already/)
+        await expect(plugin.add(A + 'painted/')).rejects.toThrow('type: painted is a look: use setLook')
+        await expect(plugin.setLook(A + 'wood/')).rejects.toThrow('type: wood is a kit, not a look')
+        await expect(plugin.add(A + 'none/')).rejects.toThrow('none/pack.json answered 404')
+    })
+    test('a thing is made by its name, with its settings, or far away', async() => {
+        await plugin.add(A + 'wood/', {trust: true})
+        const log = await plugin.make('wood/log', {params: {moss: 1}, seed: 4})
+        await plugin.make('wood/log', {far: true, params: {moss: 1}, addToScene: false})
+        expect(imported).toEqual([[A + 'wood/log.js', {fileExtension: 'tpgen', params: {moss: 1}, seed: 4}], [A + 'wood/log.js', {fileExtension: 'tpgen', params: {detail: 0.2, moss: 1}, seed: undefined}]])
+        expect(log.name).toBe('Log')
+        expect(log.userData.pack).toEqual({item: 'wood/log', version: '1.0.0'})
+        expect(viewer.scene.addObject).toHaveBeenCalledTimes(1)
+        await expect(plugin.make('wood/leg')).rejects.toThrow('wood/leg: there is no such item (wood/log)')
+    })
+    test('a game.json: its scale, its look and its packs, from where it is', async() => {
+        await expect(plugin.load(A + 'game/game.json')).rejects.toThrow(/^trust: /)
+        await plugin.load(A + 'game/game.json', {trust: true})
+        const log = await plugin.make('wood/log')
+        expect(log.scale.x).toBe(25)
+        expect(colors(log)).toEqual(['ff0000', '0000ff'])
+        // (made for scans, in a look without them: it works, and says so)
+        expect(viewer.console.warn).toHaveBeenCalledWith('PackPlugin: wood was made for the surfaces M6, and the look painted is M5')
+    })
+})
+
+describe('looks', () => {
+    beforeEach(async() => plugin.add(A + 'wood/', {trust: true}))
+
+    test('dress what is there, by its roles, and give it back', async() => {
+        const log = await plugin.make('wood/log'), before = materials(log)
+        expect(before).toEqual([own.bark, own.moss])
+        await plugin.setLook(A + 'painted/')
+        const [bark, moss] = materials(log)
+        expect([bark.color.getHexString(), bark.roughness, bark.map ?? null]).toEqual(['ff0000', 0.5, null])
+        // its name and role stay, and a role the look does not know keeps its own material
+        expect([bark.name, bark.userData.role]).toEqual(['Bark', 'bark'])
+        expect(moss).toBe(own.moss)
+        expect(own.bark.color.getHexString()).toBe('00ff00')
+        await plugin.setLook()
+        expect(materials(log)).toEqual(before)
+    })
+    test('one after the other, each from the thing\'s own materials', async() => {
+        const log = await plugin.make('wood/log')
+        await plugin.setLook(A + 'painted/')
+        await plugin.setLook(A + 'wet/')
+        const [bark] = materials(log)
+        // its own texture and its own green, darkened: nothing is left of the red
+        expect(bark.map).toBe(own.bark.map)
+        expect(bark.roughness).toBe(0.1)
+        expect([bark.color.r, bark.color.b]).toEqual([0, 0])
+        expect(bark.color.g).toBeLessThan(0.5)
+        await plugin.setLook()
+        expect(materials(log)[0]).toBe(own.bark)
+    })
+    test('things of one look share its material', async() => {
+        await plugin.setLook(A + 'painted/')
+        const [a, b] = [await plugin.make('wood/log'), await plugin.make('wood/log')]
+        expect(materials(a)[0]).toBe(materials(b)[0])
+    })
+    test('a thing built again after a change of its settings is dressed again; one that was removed is not', async() => {
+        await plugin.setLook(A + 'painted/')
+        const log = await plugin.make('wood/log')
+        generators.dispatchEvent({type: 'generate', object: fill(log)})
+        expect(colors(log)).toEqual(['ff0000', '0000ff'])
+        log.dispatchEvent({type: 'dispose'} as any)
+        generators.dispatchEvent({type: 'generate', object: fill(log)})
+        expect(colors(log)).toEqual(['00ff00', '0000ff'])
+    })
+    test('any object with roles can be dressed', async() => {
+        await plugin.setLook(A + 'painted/')
+        const two = new tp.Mesh(new tp.BoxGeometry(), [own.bark, own.moss]), root = new tp.Object3D().add(two)
+        plugin.dress(root as any)
+        expect((two.material as any).map((m: any) => m.color.getHexString())).toEqual(['ff0000', '0000ff'])
+    })
+})
