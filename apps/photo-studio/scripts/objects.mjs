@@ -79,7 +79,8 @@ async function exportTo(folder, only) {
 const author = (name, role, kind, url) => ({name, role, kind, url})
 const AUTHORS = [
     author('repalash', 'author', 'person', 'https://github.com/repalash'),
-    author('Codex (OpenAI)', 'tool', 'ai', 'https://openai.com/codex'),
+    // the model that made it, and where: the name of a product does not say which
+    {...author('GPT-6.3 Astra (OpenAI)', 'tool', 'ai', 'https://openai.com/index/introducing-gpt-6-3-astra/'), credit: 'Codex'},
 ]
 /** As in scripts/sample-assets/facets.mjs */
 const sizeClass = ([...size]) => {
