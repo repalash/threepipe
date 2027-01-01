@@ -193,6 +193,7 @@ function forget(item) {
     saved.delete(item.slug)
     write('tp-examples-saved', JSON.stringify([...saved]))
     render()
+    renderList()
 }
 
 // Keep the same nodes, bookmarks and decoded thumbnails across searches.
@@ -373,7 +374,7 @@ const listInput = $('#listInput'), rowsOf = new Map()
 function renderList() {
     rowsOf.clear()
     const query = listInput.value.toLowerCase().trim(), parts = []
-    for (const category of [...categories, 'Custom']) {
+    for (const category of new Set([...categories, 'Custom'])) {
         const items = [...entries.values()].filter(e => e.category === category && !e.url && (e.label + ' ' + category + ' ' + e.slug).toLowerCase().includes(query))
         if (!items.length) continue
         const heading = document.createElement('h2')
