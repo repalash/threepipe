@@ -336,7 +336,10 @@ function arrayAsObjects(
         target.decompose(pos, quat, scl)
         const exact = new Matrix4().compose(pos, quat, scl).elements
             .every((v, k) => Math.abs(v - target.elements[k]) <= 1e-9 * Math.max(1, Math.abs(target.elements[k])))
-        const mesh = exact ? entry.mesh.clone() : entry.evaluated.clone()
+        // realized as the `modifier` command's apply does: instances a geometry-nodes modifier makes live outside
+        // `evaluated`, and would be lost
+        const mesh = exact ? entry.mesh.clone()
+            : (entry.evaluatedRealize ? entry.evaluatedRealize(entry.evaluated) : entry.evaluated).clone()
         if (!exact) {
             transformMeshVerts(mesh, m, null)
             sheared = true

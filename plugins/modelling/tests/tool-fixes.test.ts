@@ -2,6 +2,7 @@ import {describe, expect, it} from 'vitest'
 import {Matrix4, Object3D, Vector3} from 'threepipe'
 import {measureMesh} from '@threepipe/mesh-kernel'
 import {ModellingPlugin} from '../src/ModellingPlugin'
+import {registerModifierType, unregisterModifierType} from '../src/modifiers'
 
 /**
  * Tool bugs the rts-set agents hit (threepipe bug log T151-T155), each with the repro they reported.
@@ -184,4 +185,28 @@ describe('T155 a radial array turns about a pivot in the object\'s own space, in
             expect(shape(e.evaluated.positions, e.evaluated.vertsNum, e.object.matrixWorld), name).toEqual(expected)
         })
     })
+    it('a sheared copy realizes what a modifier makes besides the mesh (instances), as applying the stack does', async() => {
+        registerModifierType<{type: 'withExtra'}>({
+            type: 'withExtra',
+            check() {},
+            describe: () => 'with extra',
+            // realizing adds one vertex: a stand-in for instances
+            evaluate: mesh => ({mesh, geometry: {extra: true}, realize: mm => { const out = mm.clone(); out.resize({verts: out.vertsNum + 1}); return out }}),
+        }, true)
+        try {
+            const m = makePlugin()
+            await must(m, {op: 'primitive', type: 'cube', name: 's', size: 0.2, scale: [2, 1, 1]})
+            m.document.find('s')!.modifiers = [{type: 'withExtra'} as never]
+            m.document.rebake(m.document.find('s')!)
+            await must(m, {op: 'array', object: 's', count: 8, angle: Math.PI * 2, into: 'objects', name: 'c'})
+            // a quarter turn decomposes exactly and keeps the live modifier; an eighth turn is sheared and baked
+            const quarter = m.document.find('c.001')!, eighth = m.document.find('c')!
+            expect(quarter.modifiers.length).toBe(1)
+            expect(eighth.modifiers.length).toBe(0)
+            expect(eighth.mesh.vertsNum).toBe(9)
+        } finally {
+            unregisterModifierType('withExtra')
+        }
+    })
+
 })
