@@ -20,7 +20,7 @@ const LOOP_GAP = 0.10, LOOP_H = 0.30 // the loophole: 0.10 m between the logs, 0
 /** a small seeded generator (mulberry32): the same seed gives the same palisade at every level */
 const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }
 
-export const meta = {id: 'palisade', label: 'Palisade (6 m unit)', origin: 'wall', // the posts' line at z = 0, centred on x colors: {'wood-raw': '#6f5d48', 'wood-end': '#a88c68'},
+export const meta = {id: 'palisade', label: 'Palisade (6 m unit)', origin: 'wall', colors: {'wood-raw': '#6f5d48', 'wood-end': '#a88c68'}, // origin: the posts' line at z = 0, centred on x
     variants: {walkway: {params: {walkway: true}}, low: {params: {height: 2.2}}}}
 
 export function build(b) {

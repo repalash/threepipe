@@ -219,6 +219,23 @@ export function build(b) {
         b.prismX(`gable-${k}`, infill, [[zcU - dz, yb], [zcU + dz, yb], [zcU, under(zcU)]], Math.min(x0, x1), Math.max(x0, x1))
         fam.panel.push(`gable-${k}`)
         b.contact(`gable-${k}`, `tie-${k ? NB : 0}`)
+        // the gable is framed like the walls below: studs at the walls' panel spacing from the end tie-beam up to the end
+        // rafters, one on the ridge line; the daub fills between them, 15 mm back (the 12-18 build had a bare daub triangle)
+        const P = STUD.w + (close ? 0.305 : 0.50), xs = [xo, xo - s * STUD.d].sort((a, c) => a - c), studs = [], cutters = []
+        const outline = (z0, z1, e) => { const pts = [[z0, yb - e], [z1, yb - e], [z1, under(z1) + e]]; if (z0 < zcU && z1 > zcU) pts.push([zcU, under(zcU) + e]); pts.push([z0, under(z0) + e]); return pts }
+        for (let j = -Math.floor(dz / P); j <= Math.floor(dz / P); j++) {
+            const zc = zcU + j * P, z0 = zc - STUD.w / 2, z1 = zc + STUD.w / 2
+            if (under(Math.abs(z0 - zcU) > Math.abs(z1 - zcU) ? z0 : z1) - yb < 0.25) continue // too short to frame
+            const n = `gstud-${k}-${studs.length}`
+            b.prismX(n, 'wood-raw', outline(z0, z1, 0), xs[0], xs[1]); fam.member.push(n); studs.push(n)
+            if (!merged) { b.prismX(`${n}-cut`, null, outline(z0, z1, 0.002), xs[0] - 0.002, xs[1] + 0.002); cutters.push(`${n}-cut`) } // grown 2 mm: no slivers on the shared faces
+            b.contact(n, `tie-${k ? NB : 0}`)
+            if (merged) b.allowOverlap(n, `gable-${k}`, 'LOD 2: one daub slab behind the studs, as the walls\' infill')
+            else b.touches(n, `gable-${k}`, 'the daub between the studs')
+            b.touches(n, `rafter-${k ? nr : 0}-*`, 'under the end rafters'); b.allowOverlap(n, 'tie-*', 'boxes only')
+            for (const o of ['thatch', 'uE*', 'rafter-*', 'ridge']) b.allowOverlap(n, o, 'boxes only')
+        }
+        if (cutters.length) b.cut(`gable-${k}`, cutters)
     }
     // the door: a ledged plank leaf on the inner face of the door frame, opening inward
     {

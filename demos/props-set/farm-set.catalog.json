@@ -1,0 +1,101 @@
+{
+  "name": "threepipe farm and industrial buildings (set 6)",
+  "tag": "building",
+  "note": "Twelve farm and industrial buildings and three door products at true size, built as they are built (framing, cladding on girts and purlins, roofs on trusses or rafters, doors on their tracks): a braced-rafter gambrel barn (USDA plan 6411), a post-frame machine shed and shop (NRCS Pennsylvania post-frame specification), two kit-built garages (set 2's wall, roof and door pieces), a movable shed on skids (USDA plan 6099) in plywood or corrugated steel, a concrete stave silo (UFGS 15501N), a corrugated grain bin (makers' size tables), an API 650 storage tank, a spherical pressure tank, a dock-high steel warehouse (MHI dock planning), sectional garage doors and a sliding barn door. Sizes only from makers' sheets: no brand, no logo. Each GLB is one level of detail: one mesh per material slot, moving parts (doors, sections, sashes, hatches) as child nodes at their pivots.",
+  "gallery": "farm-set-sheet.png",
+  "assets": {
+    "barn": {
+      "name": "gambrel_barn",
+      "label": "Gambrel barn (36 x 60 ft, braced rafters)",
+      "doc": "A red gambrel hay barn, 36 x 60 ft, to USDA/CES plan 6411: braced 2x8 rafter pairs every 2 ft (lower 55°, upper 22°, ridge 4.38 m over the plates) on 10 ft stud walls on an 8 in concrete wall, a loft floor on joists, beams and posts, a steel ag-panel roof on purlins, vertical boards and battens in barn paint with white trim, a hood over the hay door carrying the hay track and trolley, hinged hay-door leaves, a sliding door pair in each gable end, a kit walk door and four-light windows. Origin on the ground at the centre of the footprint, the front gable +z.",
+      "tags": ["category:building", "style:farmhouse", "setting:rural", "era:modern", "palette:warm", "material:wood", "material:metal"]
+    },
+    "tractor-shed": {
+      "name": "machine_shed",
+      "label": "Machine shed (post-frame, 40 x 48 ft, open front)",
+      "doc": "A post-frame machine shed to the NRCS Pennsylvania prescriptive specification: 40 x 48 ft, a 16 ft eave, glulam columns at 8 ft, W trusses at 4 ft (4:12) on doubled girders, knee braces, girts and purlins, 29 ga ag panels on the back and ends, the front sidewall open under a roof girder, a 2 ft overhang. Origin on the ground at the centre of the footprint, the open side +z.",
+      "tags": ["category:building", "setting:rural", "era:modern", "palette:neutral", "material:metal", "material:wood"]
+    },
+    "workshop": {
+      "name": "farm_workshop",
+      "label": "Farm workshop (post-frame, 40 x 40 ft)",
+      "doc": "A closed post-frame shop to the NRCS specification: 40 x 40 ft, a 12 ft eave, columns, trusses, girts and purlins, steel ag panels, a 12 x 10 ft sectional door (its sections on their tracks) and a kit walk door in the front gable end, two sliding windows in each sidewall, the framing inside, a concrete slab. Origin on the ground at the centre of the footprint, the door end +z.",
+      "tags": ["category:building", "setting:rural", "era:modern", "palette:neutral", "material:metal", "material:wood"]
+    },
+    "garage": {
+      "name": "garage_single",
+      "label": "Detached garage (one car, 4.4 x 6.0 m)",
+      "doc": "A detached one-car garage of the building kit's pieces (set 2): kit wall panels, a door and a window panel, gable walls, a 6:12 roof, gutters and a downspout, with its own front wall cut for a 9 x 7 ft sectional door (side room, headroom and backroom as the door makers give), a slab, a concrete apron and a drywall ceiling. Origin on the ground at the centre of the footprint, the door +z.",
+      "tags": ["category:building", "setting:urban", "setting:rural", "era:modern", "palette:neutral", "material:wood", "material:concrete"]
+    },
+    "garage-double": {
+      "name": "garage_double",
+      "label": "Detached garage (two cars, 6.4 x 6.0 m)",
+      "doc": "The detached garage at two cars' width, 6.4 x 6.0 m, with a 16 x 7 ft sectional door.",
+      "tags": ["category:building", "setting:urban", "setting:rural", "era:modern", "palette:neutral", "material:wood", "material:concrete"]
+    },
+    "shack": {
+      "name": "shack",
+      "label": "Shed on skids (12 x 12 ft, plywood)",
+      "doc": "A movable shed to USDA/CES plan 6099: 12 x 12 ft on two 4x4 skids, 2x4 joists and a plywood floor, 2x4 stud walls 8 ft 5 in at the front and 7 ft 5 in at the back, a 1:12 single-slope roof of rafters and sheathing under roll roofing, plywood siding with its sheet joints, a 4 x 6 ft 9 in framed door on strap hinges (turns 0 to 110°) and a top-hinged flap over the front window. Origin on the ground at the centre of the footprint.",
+      "tags": ["category:building", "setting:rural", "era:modern", "palette:warm", "material:wood"]
+    },
+    "shack-corrugated": {
+      "name": "shack_corrugated",
+      "label": "Shed on skids (12 x 12 ft, corrugated steel)",
+      "doc": "The shed on skids clad and roofed in galvanized corrugated sheet (2 2/3 x 1/2 in), as plan 6099's note allows.",
+      "tags": ["category:building", "setting:rural", "era:modern", "palette:neutral", "material:metal", "material:wood"]
+    },
+    "farm-silo": {
+      "name": "stave_silo",
+      "label": "Concrete stave silo (20 x 60 ft)",
+      "doc": "A concrete stave tower silo, 20 ft across and 60 ft to the wall top: 72 courses of 10 x 30 in precast staves in running bond (UFGS 15501N), steel hoops on lugs closer together in the lower third, doors every 30 in up the chute side behind a sheet-steel chute, a galvanized dome with a hinged fill hatch, on a concrete ring. Origin on the ground at the centre.",
+      "tags": ["category:structure", "setting:rural", "era:modern", "palette:neutral", "material:concrete", "material:metal"]
+    },
+    "grain-bin": {
+      "name": "grain_bin",
+      "label": "Grain bin (30 ft, 7 rings)",
+      "doc": "A corrugated steel grain bin, 30 ft across with seven 44 in rings (eave 7.85 m, peak 10.6 m as the makers' size tables give): stiffeners on the corrugation crests, a 30° roof of ribbed sheets, a fill cap that slides up, a roof manhole, roof and side ladders, a door whose cover swings out, an aeration fan and duct, on a concrete slab. Origin on the ground at the bin's centre.",
+      "tags": ["category:structure", "setting:rural", "era:modern", "palette:neutral", "material:metal", "material:concrete"]
+    },
+    "storage-tank": {
+      "name": "storage_tank",
+      "label": "Storage tank (API 650, 30 x 32 ft)",
+      "doc": "A vertical welded storage tank to API 650: 30 ft across, four 8 ft courses with their seams offset, a 9.5° self-supporting cone roof with a manhole, vent and gauge hatch, a helical stair on the shell (rise and run within API's tables) to a roof-edge landing with a 42 in rail, a shell manhole, nozzles, on a concrete ring wall. Origin on the ground at the tank's centre.",
+      "tags": ["category:structure", "style:industrial", "era:modern", "palette:white", "material:metal", "material:concrete"]
+    },
+    "storage-sphere": {
+      "name": "gas_sphere",
+      "label": "Spherical pressure tank (12.4 m, 1000 m³)",
+      "doc": "A spherical pressure tank of 1000 m³ (12.4 m shell) on eight legs welded at the equator, fire-proofed, braced in pairs by crossed rods, with a stair tower to a bridge onto the top platform. Origin on the ground at the sphere's centre.",
+      "tags": ["category:structure", "style:industrial", "era:modern", "palette:white", "material:metal", "material:concrete"]
+    },
+    "warehouse": {
+      "name": "warehouse_steel",
+      "label": "Dock-high steel warehouse (100 x 150 ft)",
+      "doc": "A pre-engineered steel warehouse, 100 x 150 ft with a 28 ft eave and a 1:12 roof: tapered rigid frames at 25 ft bays, girts and purlins, PBR wall and roof panels, a floor at 48 in dock height on an exposed foundation, six 9 x 10 ft dock doors each with a pit leveler and two bumpers (MHI Dock Planning 101), a walk door with its landing and stair. Origin at the truck-court level at the centre of the footprint, the docks +z.",
+      "tags": ["category:building", "style:industrial", "era:modern", "palette:neutral", "material:metal", "material:concrete"]
+    },
+    "garage-door": {
+      "name": "garage_door",
+      "label": "Sectional garage door (9 x 7 ft)",
+      "doc": "A 9 x 7 ft sectional overhead door as the makers size them: four steel sections with raised-panel stampings, hinges and rollers, vertical and horizontal 2 in tracks on a 12 in radius, a torsion spring tube over the opening, a bottom seal. Each section is its own node; it rises along the real track path. Origin centred on the opening on the floor; z = 0 is the host wall's inside face.",
+      "tags": ["category:structure", "setting:urban", "setting:rural", "era:modern", "palette:white", "material:metal"]
+    },
+    "garage-door-double": {
+      "name": "garage_door_double",
+      "label": "Sectional garage door (16 x 7 ft)",
+      "doc": "The sectional door at 16 x 7 ft, for a two-car garage.",
+      "tags": ["category:structure", "setting:urban", "setting:rural", "era:modern", "palette:white", "material:metal"]
+    },
+    "barn-door": {
+      "name": "sliding_barn_door",
+      "label": "Sliding barn door pair (12 x 9 ft opening)",
+      "doc": "A pair of sliding barn doors for a 12 x 9 ft opening: braced board leaves in barn paint with white braces, two trolleys each on a box rail twice the opening wide under a hood, bottom guides and end stops; each leaf slides clear of the opening. Origin centred on the opening on the ground, z = 0 on the host wall's outer face.",
+      "tags": ["category:structure", "style:farmhouse", "setting:rural", "era:modern", "palette:warm", "material:wood", "material:metal"]
+    }
+  },
+  "newFacets": {
+    "setting": {"industrial": "why: the storage tank, the gas sphere and the warehouse stand in industrial estates, refineries and depots; no setting fits (urban and harbour are near, not right), so they carry style:industrial and no setting"}
+  }
+}

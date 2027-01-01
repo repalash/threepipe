@@ -1,0 +1,117 @@
+{
+  "name": "threepipe medieval and fantasy (set 5)",
+  "tag": "kit",
+  "note": "A castle kit (curtain wall, corner, round tower, gatehouse) on a 1 m grid and a 3.0 m crenel pitch, a timber palisade, a jettied timber-frame house, a counterweight trebuchet, an iron-bound chest, a grain sack, a willow basket and a Roman amphora, at true size and built as they are built. Sized from Viollet-le-Duc's Créneau, Cadw's Conwy record and the Caernarfon town-wall survey (castle kit), the Fort Necessity and Jamestown excavations (palisade), Leigh Alston's Suffolk building records (house), the Visby and Middelaldercentret reconstructions (trebuchet), V&A coffer O109550 and its photographs (chest), IS 12650 (sack), Tyers' Roman amphoras in Britain and Gaba's Dressel 1B drawing (amphora). Each GLB is one level of detail: one mesh per material slot, moving parts (doors, the portcullis, the chest lid, the trebuchet arm) as child nodes at their pivots. The test castle assembles the kit's four pieces.",
+  "gallery": "medieval-set-sheet.png",
+  "assets": {
+    "curtain-wall": {
+      "name": "curtain_wall",
+      "label": "Curtain wall (6 m, crenellated)",
+      "doc": "A straight curtain wall of the castle kit, 6.0 m long and 2.0 m thick with a 0.5 m battered base: the wall-walk at 7.0 m on a corbel course (1.85 m wide), a 0.45 m parapet with merlons 2.1 m wide and crenels 0.9 m (tops at 9.0 m), an arrow loop 0.08 x 1.2 m splayed inside each merlon, putlog holes on both faces. Sizes from Viollet-le-Duc (Créneau) and the Conwy and Caernarfon town walls. Origin on the ground at the centre of its bottom edge on the centre line (outside +z); pieces join end to end on the 1 m grid, a full crenel falling on each join.",
+      "tags": ["category:structure", "setting:rural", "era:medieval", "palette:neutral", "material:stone", "kit:threepipe-castle"],
+      "variants": {
+        "3m": {"name": "curtain_wall_3m", "label": "Curtain wall (3 m, crenellated)", "doc": "The curtain wall at 3 m: one merlon between two half crenels.", "tags": ["category:structure", "setting:rural", "era:medieval", "palette:neutral", "material:stone", "kit:threepipe-castle"]},
+        "9m": {"name": "curtain_wall_9m", "label": "Curtain wall (9 m, crenellated)", "doc": "The curtain wall at 9 m: three merlons.", "tags": ["category:structure", "setting:rural", "era:medieval", "palette:neutral", "material:stone", "kit:threepipe-castle"]},
+        "12m": {"name": "curtain_wall_12m", "label": "Curtain wall (12 m, crenellated)", "doc": "The curtain wall at 12 m: four merlons.", "tags": ["category:structure", "setting:rural", "era:medieval", "palette:neutral", "material:stone", "kit:threepipe-castle"]}
+      }
+    },
+    "curtain-wall-corner": {
+      "name": "curtain_wall_corner",
+      "label": "Curtain wall corner (90°, no tower)",
+      "doc": "A 90° turn of the curtain wall without a tower: the wall section turned through the corner, arms 4.0 m from the crossing of the centre lines (so it takes a tower's place on the grid), an L-shaped corner merlon and full 0.9 m crenels on both outer faces, the corbel courses meeting at a mitre inside. Walk at 7.0 m, merlon tops at 9.0 m. Origin at the crossing of the two centre lines, on the ground.",
+      "tags": ["category:structure", "setting:rural", "era:medieval", "palette:neutral", "material:stone", "kit:threepipe-castle"]
+    },
+    "castle-tower": {
+      "name": "castle_tower",
+      "label": "Castle tower (round flanking tower, 7 m)",
+      "doc": "A round flanking tower of the castle kit: a 7.0 m shaft (8.0 m over the batter) with a 1.5 m shell, timber floors on scarcements at 3.5 and 7.0 m, a fighting platform at 11.0 m behind eight merlons (tops at 13.0 m), loops in each storey, a plank ground door on the bailey side (turns 0 to 95°) and stubs of the wall section on the sides that take walls, each with a 0.9 x 2.0 m walk door at 7.0 m. Origin on the ground at the shaft's centre; the stubs end 4.0 m from it, on the grid.",
+      "tags": ["category:building", "setting:rural", "era:medieval", "palette:neutral", "material:stone", "material:wood", "kit:threepipe-castle"],
+      "variants": {
+        "cone": {"name": "castle_tower_cone_roof", "label": "Castle tower with a conical roof", "doc": "The round tower with a slate cone inside the parapet, 1.5 times its radius high, as Viollet-le-Duc restored the towers of Carcassonne.", "tags": ["category:building", "setting:rural", "era:medieval", "palette:neutral", "material:stone", "material:wood", "kit:threepipe-castle"]},
+        "corner": {"name": "castle_tower_corner", "label": "Castle tower (corner: walls on two sides at 90°)", "doc": "The round tower with its two wall stubs at a right angle, for a corner of the circuit.", "tags": ["category:building", "setting:rural", "era:medieval", "palette:neutral", "material:stone", "material:wood", "kit:threepipe-castle"]},
+        "end": {"name": "castle_tower_end", "label": "Castle tower (end of a wall)", "doc": "The round tower with one wall stub, to end a run of wall.", "tags": ["category:building", "setting:rural", "era:medieval", "palette:neutral", "material:stone", "material:wood", "kit:threepipe-castle"]}
+      }
+    },
+    "gatehouse": {
+      "name": "gatehouse",
+      "label": "Gatehouse (portcullis and gates)",
+      "doc": "A tower-sized gatehouse (7.0 m block, 8.0 m over the batter, the tower's heights and parapet) with a 3.0 m gate passage under a segmental arch (crown 4.0 m), an oak portcullis of two layers of 0.12 m timbers pinned where they cross, iron-shod, in grooves 1.0 m inside the outer face (it rises 4.2 m into the walk-level chamber with its windlass), and two oak leaves of boards on strap hinges and pintles that open inward to 90°. Wall stubs take walls as the tower's do. Origin on the ground at the block's centre.",
+      "tags": ["category:building", "setting:rural", "era:medieval", "palette:neutral", "material:stone", "material:wood", "material:metal", "kit:threepipe-castle"]
+    },
+    "palisade": {
+      "name": "palisade",
+      "label": "Timber palisade (6 m unit)",
+      "doc": "A 6.0 m unit of timber palisade as the Fort Necessity and Jamestown excavations record it: split oak logs (0.18 to 0.33 m, most about 0.24 m) set flat face out in a slot trench, axe-pointed tops 3.35 m above the ground, round fillers behind the larger cracks, a cross-rail pegged on the inside at two thirds of the height, a 0.36 m buttress post at each end and one loophole (its sill 4 ft above the ground). Origin at the centre of the bottom edge; units tile along x sharing the buttress post.",
+      "tags": ["category:structure", "setting:forest", "setting:rural", "era:medieval", "palette:warm", "material:wood"],
+      "variants": {
+        "walkway": {"name": "palisade_walkway", "label": "Timber palisade with a fighting walkway", "doc": "The palisade with a 1.2 m walkway of posts, joists and planks behind it, its floor 1.3 m under the log tops.", "tags": ["category:structure", "setting:forest", "setting:rural", "era:medieval", "palette:warm", "material:wood"]},
+        "low": {"name": "palisade_low", "label": "Timber palisade (low, 2.2 m)", "doc": "The palisade with its logs 2.2 m above the ground, as the reconstruction at Modrá.", "tags": ["category:structure", "setting:forest", "setting:rural", "era:medieval", "palette:warm", "material:wood"]}
+      }
+    },
+    "timber-house": {
+      "name": "timber_frame_house",
+      "label": "Timber-frame house (jettied, thatched, 15th c.)",
+      "doc": "A two-storey box-framed house of the 15th century as Leigh Alston records Suffolk houses: three 3.0 m bays, 4.6 m deep, a brick plinth, sills, storey posts, 15 x 10 cm studs with 50 cm wattle-and-daub panels, mid-rails, V braces, the upper storey jettied 0.45 m at the front on joist ends and brackets, plates at 4.7 m, a framed gable at each end, common rafters at 55° seated on the plates and a 0.3 m thatch with a rolled ridge. Unglazed windows 0.84 x 0.58 m with diamond mullions, a ledged plank door 0.9 m wide (turns 0 to 95°), the upper floor inside. Origin at the centre of the footprint.",
+      "tags": ["category:building", "setting:rural", "setting:urban", "era:medieval", "style:old-town", "palette:white", "material:wood", "material:plaster"],
+      "variants": {
+        "tudor": {"name": "timber_frame_house_tudor", "label": "Timber-frame house (close-studded, black and white)", "doc": "The house close-studded (30.5 cm panels) with black-painted timbers and white limewash: the later black-and-white look.", "tags": ["category:building", "setting:rural", "setting:urban", "era:medieval", "style:old-town", "palette:white", "material:wood", "material:plaster"]},
+        "two-bay": {"name": "timber_frame_house_two_bay", "label": "Timber-frame house (two bays)", "doc": "The house in two bays, 6.0 m long.", "tags": ["category:building", "setting:rural", "setting:urban", "era:medieval", "style:old-town", "palette:white", "material:wood", "material:plaster"]},
+        "brick": {"name": "timber_frame_house_brick", "label": "Timber-frame house (brick nogging)", "doc": "The house with its panels filled with brick nogging, as many daub panels were later replaced.", "tags": ["category:building", "setting:rural", "setting:urban", "era:medieval", "style:old-town", "palette:warm", "material:wood", "material:brick"]}
+      }
+    },
+    "trebuchet": {
+      "name": "trebuchet",
+      "label": "Counterweight trebuchet (cocked)",
+      "doc": "A counterweight trebuchet sized from the Visby (1995) and Middelaldercentret reconstructions: oak side frames on a 0.25 m ground frame, the axle 3.5 m above it, an ash arm of 1.15 and 6.95 m (1:6), a hinged counterweight box of about 2.65 t on its own axle, a windlass with capstan bars, a plank trough and a 5 m sling with its pouch and a 15 kg ball. It stands cocked: the long arm down in the trough. The arm (with the box, sling and prong) is a child node turning about the axle; a game keeps the box plumb. Origin at the centre of the frame's footprint.",
+      "tags": ["category:vehicle", "setting:rural", "era:medieval", "palette:warm", "material:wood", "material:metal"]
+    },
+    "treasure-chest": {
+      "name": "treasure_chest",
+      "label": "Iron-bound chest (14th-c. coffer, 1.4 m)",
+      "doc": "An oak coffer of clamped-front construction after V&A O109550 (France, 14th century, 1.40 x 0.705 x 0.635 m): four wide stiles (0.27 m) running down as feet that curve out from under the boards 0.16 m above the ground, the front and back boards tenoned into them, the ends butted between, a boarded lid with end clamps on two strap hinges, iron bands, a lock plate with its staple and a hasp, a drop ring handle at each end, nail heads on the straps. The lid (with its straps and hasp) opens 0 to 100°. Origin on the ground at the centre.",
+      "tags": ["category:decoration", "setting:interior", "era:medieval", "palette:warm", "material:wood", "material:metal"],
+      "variants": {
+        "strongbox": {"name": "iron_bound_strongbox", "label": "Iron-bound strongbox (0.47 m)", "doc": "The chest at the size of Science Museum A242952, an iron-bound oak strongbox of 0.47 x 0.25 x 0.26 m.", "tags": ["category:decoration", "setting:interior", "era:medieval", "palette:warm", "material:wood", "material:metal"]},
+        "gilded": {"name": "treasure_chest_gilded", "label": "Treasure chest (brass-bound)", "doc": "The coffer with its straps and fittings in brass: the fantasy treasure chest.", "tags": ["category:decoration", "setting:interior", "era:medieval", "palette:warm", "material:wood", "material:metal"]}
+      }
+    },
+    "sack": {
+      "name": "grain_sack",
+      "label": "Grain sack (50 kg, standing)",
+      "doc": "A filled hessian sack of 50 kg of wheat: the 94 x 57 cm bag of IS 12650 holding 64.8 L, standing on a flat contact patch, the body slumped and bulging (girth 1.14 m), the mouth sewn shut across with two ears. Origin on the ground at the centre.",
+      "tags": ["category:decoration", "setting:rural", "setting:interior", "era:medieval", "palette:warm", "material:fabric"],
+      "variants": {
+        "flour": {"name": "grain_sack_tied", "label": "Sack (gathered and tied)", "doc": "The sack with its mouth gathered and tied with a cord.", "tags": ["category:decoration", "setting:rural", "setting:interior", "era:medieval", "palette:warm", "material:fabric"]},
+        "lying": {"name": "grain_sack_lying", "label": "Grain sack (lying)", "doc": "The filled sack lying on its side.", "tags": ["category:decoration", "setting:rural", "setting:interior", "era:medieval", "palette:warm", "material:fabric"]}
+      }
+    },
+    "basket": {
+      "name": "willow_basket",
+      "label": "Willow basket (stake and strand, 0.35 m)",
+      "doc": "A round willow basket made as stake-and-strand baskets are: a slath base, 25 stakes turned up, the sides randed (each weaver passing in front of and behind alternate stakes, as real rods), a rope border from the stakes; 0.35 m across the rim and 0.25 m high. Origin on the ground at the centre.",
+      "tags": ["category:decoration", "setting:rural", "setting:interior", "era:medieval", "palette:warm", "material:wood"],
+      "variants": {
+        "handle": {"name": "willow_basket_handle", "label": "Willow basket with a handle", "doc": "The basket with a hoop handle of three wrapped rods.", "tags": ["category:decoration", "setting:rural", "setting:interior", "era:medieval", "palette:warm", "material:wood"]}
+      }
+    },
+    "amphora": {
+      "name": "amphora",
+      "label": "Roman amphora (Dressel 1B)",
+      "doc": "A Roman wine amphora of type Dressel 1B (Tyers): 1.10 m tall, a long tapering body 0.29 m across with an angular shoulder, a narrow neck, a collared rim 0.17 m across, a solid spike toe and two long straight handles of oval section; its outline follows Gaba's Dressel 1B drawing. A hollow pot with 15 mm walls, about 21 L to the brim. It cannot stand alone: the origin is the toe's tip on the ground.",
+      "tags": ["category:decoration", "setting:coastal", "setting:harbour", "era:ancient", "palette:warm", "material:ceramic"],
+      "variants": {
+        "dressel-20": {"name": "amphora_dressel_20", "label": "Roman amphora (Dressel 20, olive oil)", "doc": "The globular olive-oil amphora of Baetica (Dressel 20): 0.75 m tall and 0.56 m across, a short neck, a thick rim, two thick handles onto the round shoulder, a clay plug in the base; about 66 L.", "tags": ["category:decoration", "setting:coastal", "setting:harbour", "era:ancient", "palette:warm", "material:ceramic"]},
+        "lying": {"name": "amphora_lying", "label": "Roman amphora (Dressel 1B, lying)", "doc": "The Dressel 1B lying on its belly and toe.", "tags": ["category:decoration", "setting:coastal", "setting:harbour", "era:ancient", "palette:warm", "material:ceramic"]}
+      }
+    }
+  },
+  "scenes": {
+    "castle": {
+      "name": "test_castle",
+      "label": "Test castle (the castle kit assembled)",
+      "doc": "A small castle of 14 kit pieces (36 x 28 m): a front of two corner towers, two walls and the gatehouse, sides of two walls each, a back with a middle tower, a corner tower and the corner piece, so every join is used. The walk runs round the whole circuit at 7.0 m through the towers' walk doors. Smaller than a real circuit (towers every 45 to 54 m at Conwy): a game layout.",
+      "tags": ["category:building", "era:medieval", "material:stone", "kit:threepipe-castle"],
+      "uses": ["curtain_wall", "curtain_wall_corner", "castle_tower", "castle_tower_corner", "gatehouse"]
+    }
+  }
+}

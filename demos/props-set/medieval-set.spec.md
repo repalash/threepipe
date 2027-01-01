@@ -364,7 +364,8 @@ The budgets are estimates; section 4 will hold the measured numbers.
 
 ## 4. As built
 
-All eleven assets, their variants and the test castle pass run.mjs (`**ALL PASS**`) at every level and in every pose.
+All eleven assets, their variants and the test castle pass run.mjs (`**ALL PASS**`) at every level and in every pose,
+rebuilt on the fixed kernel (origin/modelling-editor `ec3c4ce9`: Blender's polyfill, manifold-3d 4.0.0) on 2027-01-01.
 Triangles per level (LOD 0 / 1 / 2), measured:
 
 | Asset | Triangles | Checks beyond the common ones (numbers from the reports) |
@@ -372,28 +373,64 @@ Triangles per level (LOD 0 / 1 / 2), measured:
 | curtain-wall | 624 / 240 | walk 7.000, merlon tops 9.000, merlon 2.100, crenel 0.900, half crenels 0.450 at the ends, parapet 0.450; loops are openings 0.08 x 1.2; tiles at 6 m. Variants 3 / 9 / 12 m: 348 / 140, 900 / 340, 1176 / 440 |
 | curtain-wall-corner | 758 / 342 | arm ends at x = 4.000 and z = -4.000; crenels 0.900 at the corner; corner merlon faces 1.550; corbels rest on the body (Manifold, 1 mm) |
 | castle-tower | 4360 / 1444 / 724 | shaft 7.000 and base 8.000 across (section widths); platform 11.000, merlon tops 13.000, walk floor 7.000; floors rest on their ledges; ground door turns 30 to 95° clear; the walk door is an opening 0.9 x 2.0. Variants: cone 4456 / 1492 / 704, corner 4360 / 1444 / 736, end 4248 / 1372 / 664 |
-| gatehouse | 9722 / 1226 / 766 | passage an opening 3.0 wide under the springing; crown at 4.0 (stone above, clear below, probes); portcullis slides 1.0, 2.5, 4.2 m clear; leaves turn 30 to 90° clear; shut gate blocks a 2.5 x 3.0 m cart, the open pose passes it; portcullis points on the ground |
+| gatehouse | 9582 / 1080 / 680 | passage an opening 3.0 wide under the springing; crown at 4.0 (stone above, clear below, probes); portcullis slides 1.0, 2.5, 4.2 m clear; leaves turn 30 to 90° clear; shut gate blocks a 2.5 x 3.0 m cart, the open pose passes it; portcullis points on the ground |
 | palisade | 2158 / 906 / 356 | logs stand close (gaps 0); loophole clear above the short filler, shut below it, the filler's top at 1219.2 mm (4 ft); rail rests on the thickest log; tiles at 6 m sharing the post. Variants: walkway 2758 / 1026 / 476, low (2.2 m) 2158 / 906 / 356 |
-| timber-house | 24120 / 6236 / 3796 | jetty 0.450; plates 4.700; plinth 0.300; rafters seated on the plates and tie-beams (bird's mouths; real intersections); braces cut the studs they cross; door turns 30 to 95° clear. Variants: tudor 31904 / 7748 / 4492, two-bay 17996 / 4556 / 2808, brick 24120 / 6236 / 3796 |
+| timber-house | 24456 / 6560 / 3960 | jetty 0.450; plates 4.700; plinth 0.300; rafters seated on the plates and tie-beams (bird's mouths; real intersections); braces cut the studs they cross; gable studs on the end tie-beams, under the end rafters; door turns 30 to 95° clear. Variants: tudor 32336 / 8168 / 4704, two-bay 18332 / 4884 / 2976, brick 24456 / 6560 / 3960 |
 | trebuchet | 4304 / 1396 / 640 | axle centre 3.750 (3.5 over the ground frame); arm ratio 1:6.04; the arm turns 28 to 163° clear; box 180 mm clear of each side frame, 2.23 m over the ground at rest; poses at 0, 45, 90, 135° with the box plumb: no clashes, the box 0.67 m over the ground at its lowest (90°) |
-| treasure-chest | 4396 / 620 / 380 | lid opens 45, 90, 100° clear (the hasp, lid straps and nails with it); the open pose has no clashes. Variants: strongbox 3064 / 588 / 348, gilded 4396 / 620 / 380 |
+| treasure-chest | 4092 / 668 / 396 | lid opens 45, 90, 100° clear (the hasp, lid straps and nails with it); the open pose has no clashes; stiles 0.27 m with curved feet, boards 0.16 m over the ground (V&A photo). Variants: strongbox 2860 / 636 / 364, gilded 4092 / 668 / 396 |
 | sack | 1836 / 486 / 204 | 64.7 L measured (50 kg of wheat: 64.8 L); girth 1.140 m (the cloth's); 0.728 m standing; base flat over 0.15 m. Variants: flour 1840 / 512 / 216, lying 1836 / 486 / 204 |
 | basket | 23628 / 10500 / 3400 | 25 stakes; weavers pressed 0.12 to 0.59 mm into the stakes and the round below (real intersections); 0.342 x 0.249 x 0.343 m (spec 0.35 x 0.25 within 3 mm of the built rim, 0.344). Variant handle 24432 / 11100 / 3796 |
-| amphora | 3496 / 1040 / 600 | height 1.100, belly 0.290, rim 0.170 (section widths); capacity 27.6 L from the inner profile (24 L ±15%); both handle ends set into the wall. Variants: dressel-20 3160 / 928 / 544 (66.5 L), lying 3496 / 1040 / 600 (rests on the ground, nothing under it) |
-| castle (test) | 32912 | 14 pieces placed with `b.place`; no clashes; the 14 joins flush (both sides 14.547 to 14.561 m² of wall section, within 0.1%); walks at 7.000, platforms at 11.000; a 0.6 x 1.8 m figure probe walks the whole circuit clear; the shut gate stops a cart, the open pose passes it. A planted fault (one wall 50 mm off) fails the join and overlap checks |
+| amphora | 3400 / 1016 / 584 | height 1.100, belly 0.290 (at 0.50 m), rim 0.170 (section widths); capacity 20.9 L from the inner profile (24 L ±15%: 20.4 to 27.6); both handle ends set into the wall (0.676 to 1.009 m). Variants: dressel-20 2776 / 832 / 480 (66.4 L), lying 3400 / 1016 / 584 (rests on the ground, nothing under it) |
+| castle (test) | 32772 | 14 pieces placed with `b.place`; no clashes; the 14 joins flush (both sides 14.547 to 14.561 m² of wall section, within 0.1%); walks at 7.000, platforms at 11.000; a 0.6 x 1.8 m figure probe walks the whole circuit clear; the shut gate stops a cart, the open pose passes it. A planted fault (one wall 50 mm off) fails the join and overlap checks |
+
+Rebuild on the fixed kernel (2027-01-01), and what changed from the 12-18 build:
+- **Unchanged by the kernel:** curtain wall (all lengths), corner, tower (all variants), palisade (all), trebuchet (and its four
+  swing poses), sack (all), basket (all): the same triangles and all rows PASS.
+- **Gatehouse.** On the new tessellation the portcullis, one UNION of 19 bars touching face to face, grew to 1188 triangles
+  (the faces on the shared plane keep every T-junction vertex) and the gatehouse failed its 10k budget (10530). Rebuilt as
+  it is made: each timber its own part (verticals tenoned into a head beam, horizontals pinned to them, face-to-face
+  touches checked), all attached to the head beam; the top rail now sits a bar's width under the head. 9582 / 1080 / 680.
+- **Timber house** lost 12 triangles at LOD 1 and 2 on the new tessellation (no row changed), then gained framed gables
+  (GPU review: the gable was a bare daub triangle): studs at the walls' panel spacing on the end tie-beams, up to the end
+  rafters, the daub cut between them (one slab behind them at LOD 2, as the walls' infill).
+- **Chest.** The photo comparison (below) showed the coffer's stiles 0.27 m wide (model 0.20) and its boards 0.16 m over
+  the ground (model 0.08), the feet curving out from under the boards; rebuilt so (quarter-ellipse foot cut, a straight
+  cut at LOD 2). 
+- **Amphora.** Dressel 1B re-profiled from Gaba's drawing: a long tapering lower body, the widest at 0.50 m, an angular
+  shoulder at 0.67 m turning in flat to a narrow neck; capacity 27.6 → 20.9 L (inside the ±15% band; the drawing's form at
+  1.10 m holds about 21 L). Dressel 20 re-profiled globular (GPU review: its conical upper body read as a pear); 66.4 L.
+- **Test castle** 32772 (the gatehouse's portcullis); every join, walk and cart check as before.
+- **Colours.** The palisade's, basket's and chest's `meta.colors` sat after a `//` comment on the same line, so the 12-18
+  GLBs shipped the plain `wood-raw` slot colour (pale); moved out of the comment (oak `#6f5d48` for the palisade and the
+  chest, as section 5; willow `#c4a26b` for the basket) and rebuilt: the same triangles, all PASS.
+- No workaround for the two fixed bugs (union false clashes, INTERSECT order) existed in this set's builders.
+
+Photo comparisons (phase 3 gate; scripts, photos, cameras and overlays in
+`/tmp/claude-0/s/766870173900/scratchpad/p3mf/photo/`). This spec names no reference photographs; two named sources have
+images that can be scored:
+- **treasure-chest**, V&A O109550 (the spec's source object; photos © V&A, used for comparison only, not distributed).
+  Fit photo: the historic front photograph (4 known corners, near-orthographic camera): outline IoU 0.893 → 0.965, the
+  boards' bottom edge 38 → 4 mm from the photo's edge (mean). Held-back photo: a modern 3/4 view (6 known corners, camera
+  solved with 9 px rms, lens distortion not modelled): IoU 0.899 → 0.907. The iron scrollwork of the real coffer is not
+  modelled (straight bands).
+- **amphora**, Gaba's Dressel 1B drawing (Commons, CC BY-SA 3.0; orthographic, no camera to solve): profile IoU at 1.10 m
+  0.802 → 0.901, mean radius difference 19.7 → 8.7 mm (the largest, 64 mm at 1.00 m, is the drawing's handle root). One
+  drawing: nothing to hold back.
+- No usable photo is named for the castle kit, palisade, timber house, trebuchet, sack, basket or Dressel 20: not scored.
 
 Departures from the spec, and why:
 - **Corner arms 4 m, not 3 m.** With 3 m arms a rectangle that mixes the corner piece with towers cannot close on the 3 m
   pitch (adjacent sides differ by 1 m). At 4 m the corner takes a tower's place anywhere; its corner merlon faces are
   1.55 m (not 0.55).
+- **Chest stiles and feet** from the V&A photographs (0.27 m stiles, boards 0.16 m up), not the chosen 0.20 / 0.08 m.
 - **Gate arch segmental, not two-centred.** A pointed two-centred arch cannot rise 1.0 m over a 1.5 m half span (its
   centres fall outside the opening).
 - **Stubs and walks.** Tower and gatehouse walls are given as `[direction, outside]`; a stub's section is mirrored, not
   turned, where needed (a turn put the parapet on the inside of a `-x` stub).
 - **Two levels for the walls and the corner** (under 1k triangles); LOD 1 drops the putlog holes. Tower and gatehouse
   loops are LOD 0 only (1.8 px at 52 m).
-- **Budgets** differ from the spec's estimates where measured: tower 4.4k (spec 12k), gatehouse 9.7k (72 nail heads),
-  trebuchet 4.3k (spec 10k), chest 4.4k (spec 4k, nail heads), amphora 3.5k (spec 2k), sack 1.8k (spec 3k).
+- **Budgets** differ from the spec's estimates where measured: tower 4.4k (spec 12k), gatehouse 9.6k (36 nail heads),
+  trebuchet 4.3k (spec 10k), chest 4.1k (spec 4k, nail heads), amphora 3.4k (spec 2k), sack 1.8k (spec 3k).
 - **Timber house.** The mid-rail is set by the windows (its top the sill, the lintel under the top member), not at 58%
   of the storey; both plates at 4.7 m (the jettied floor raises the whole upper storey); oak pegs at every stud tenon
   (Alston: "tenoned and pegged"); no tile-roof variant yet.
@@ -408,7 +445,9 @@ Departures from the spec, and why:
   three-rod waling bands are not modelled.
 
 Not done: the tower's square plan, the wall's stairs, the house's tile roof, the chest's coins, a twin-towered gatehouse
-preset, the damaged wall, the trebuchet's trigger and winch rope, an envelope check on the trebuchet.
+preset, the damaged wall, the trebuchet's trigger and winch rope, an envelope check on the trebuchet, the coffer's iron
+scrollwork, the thatch's rounded eaves (it reads as a slab), the strongbox's feet against its own photo (the Science
+Museum page answered 403), photo comparisons for the assets without a named photo.
 
 ## 5. Slots, catalog names and facets
 

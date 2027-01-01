@@ -10,7 +10,7 @@
 import {MM} from '../lib.mjs'
 import {restsOn} from '../castle/kit.mjs'
 
-export const meta = {id: 'treasure-chest', label: 'Treasure chest (iron-bound coffer)', originPart: 'bottom', // the open lid moves the box colors: {'wood-raw': '#7a5c3e', 'wood-end': '#9c7b55'},
+export const meta = {id: 'treasure-chest', label: 'Treasure chest (iron-bound coffer)', originPart: 'bottom', colors: {'wood-raw': '#6f5d48', 'wood-end': '#9c7b55'}, // origin part: the open lid moves the box; oak as the spec's section 5
     variants: {strongbox: {params: {width: 0.47, height: 0.25, depth: 0.26}}, gilded: {params: {gilded: true}}},
     poses: [{label: 'lid open 100°', params: {open: 100}}]}
 
@@ -18,7 +18,10 @@ export function build(b) {
     const lod = b.lod, W = b.params.width ?? 1.40, H = b.params.height ?? 0.705, D = b.params.depth ?? 0.635
     const s = Math.min(1, W / 1.40) // fittings scale down on a small chest (chosen)
     const iron = b.params.gilded ? 'brass' : 'steel-dark'
-    const ST = 0.20 * s, SD = 0.06 * s, FT = 0.08 * s // stile width, stile depth, foot height (chosen)
+    // stile width and the front board's bottom over the ground, measured on the V&A's front photograph of O109550 with its
+    // solved camera (0.27 and 0.16 m; the 12-18 build's chosen 0.20 and 0.08 were narrower and lower); stile depth (chosen)
+    const ST = 0.27 * s, SD = 0.06 * s, FT = 0.16 * s
+    const CW = 0.10 * s // the feet: below the boards each stile's inner side curves out (a quarter ellipse) to a 0.17 m foot (photos)
     const BT = 0.03 * Math.max(s, 0.6), LT = BT, IT = 4 * MM, SW = 0.05 * s // board, lid, iron thickness; strap width
     const yb = H - LT - IT // the box's top (the lid's bottom); the straps on the lid make up the height
     const zF = D / 2, zB = -D / 2, x1 = W / 2
@@ -28,6 +31,13 @@ export function build(b) {
     for (const [k, x, z] of [[0, -1, 1], [1, 1, 1], [2, -1, -1], [3, 1, -1]]) {
         const xs = [x * (x1 - ST), x * x1].sort((a, c) => a - c), zs = [z * (D / 2 - SD), z * D / 2].sort((a, c) => a - c)
         b.board(`stile-${k}`, 'wood-raw', [xs[0], 0, zs[0]], [xs[1], yb, zs[1]], r)
+        // the foot: the stile's inner edge (xi) runs down to the boards' bottom (FT), then curves out to the foot's width at the ground
+        const xi = x * (x1 - ST), seg = [6, 3, 1][lod], arc = [] // LOD 2: a straight cut (18 m away)
+        for (let i = 0; i <= seg; i++) { const t = Math.PI / 2 * i / seg; arc.push([xi + x * CW * Math.sin(t), FT * Math.cos(t)]) }
+        const e = 0.01 // the cutter runs past the stile (DIFFERENCE slivers on shared faces)
+        const cut = [[xi + x * CW, -e], [xi - x * e, -e], [xi - x * e, FT], ...arc]
+        b.prismZ(`foot-cut-${k}`, null, x < 0 ? cut : cut.reverse(), zs[0] - 2 * MM, zs[1] + 2 * MM)
+        b.cut(`stile-${k}`, [`foot-cut-${k}`])
     }
     // the front and back boards between the stiles, the end boards between front and back stiles
     b.board('front', 'wood-raw', [-x1 + ST, FT, zF - rec - BT], [x1 - ST, yb, zF - rec], r)

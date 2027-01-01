@@ -538,7 +538,7 @@ checked against all existing props.
 
 ## 8. As built (all fifteen pass run.mjs)
 
-Triangles per level, measured by `run.mjs` (LOD 0 / 1 / 2), all **ALL PASS** with their poses, 2026-12-18:
+Triangles per level, measured by `run.mjs` (LOD 0 / 1 / 2), all **ALL PASS** with their poses, 2026-12-18, rebuilt 2027-01-01:
 
 | Asset | Triangles | Ratios | Notes |
 | --- | --- | --- | --- |
@@ -552,11 +552,25 @@ Triangles per level, measured by `run.mjs` (LOD 0 / 1 / 2), all **ALL PASS** wit
 | workshop | 24464 / 10828 / 2112 | 0.44 / 0.09 | the post-frame builder, closed, with a sectional door, a walk door and sliding windows; run 224 s |
 | tractor-shed | 16324 / 7260 / 1000 | 0.44 / 0.06 | the post-frame builder, open front; knee braces to the bottom chords |
 | barn | 30496 / 14468 / 2412 | 0.47 / 0.08 | plan 6411 braced rafters, stud walls, board-and-batten in `barn-paint`, steel roof; sliders front and back, a kit walk door, four-light windows, hay doors (±45/90/150°), hood with an IPE 100 hay track and trolley; studs, nailers, braces and gussets drop at LOD 1 |
-| storage-tank | 15644 / 7764 / 2460 | 0.50 / 0.16 | API 650 courses, cone roof with manhole, vent and gauge hatch; helical stair from the ring wall's top to a landing; rails and posts drop at LOD 2 |
+| storage-tank | 15612 / 7764 / 2460 | 0.50 / 0.16 | API 650 courses, cone roof with manhole, vent and gauge hatch; helical stair from the ring wall's top to a landing; rails and posts drop at LOD 2 |
 | grain-bin | 57292 / 17476 / 2296 | 0.31 / 0.04 | 7 corrugated rings, 20 stiffeners, 40 roof ribs, a fill cap that slides up, a roof manhole (45/100°), a door whose cover swings to 160°, roof and side ladders, fan and duct |
 | farm-silo | 44488 / 2752 / 692 | 0.06 / 0.02 | 25 flat staves a course (inside 20 ft), running bond; hoops and doors only at LOD 0; dome with a hinged hatch; chute |
 | storage-sphere | 10080 / 4648 / 1544 | 0.46 / 0.15 | 12.4 m shell, 8 legs with fire jackets, crossed rod braces; a stair tower of 8 flights and a bridge onto the top platform; the braces (steel-dark) drop at LOD 2 |
 | warehouse | 52908 / 23516 / 2600 | 0.44 / 0.05 | dock-high floor (48 in) on an exposed base; tapered frames, girts, purlins, PBR walls and roof; 6 levelers with bumpers and 9 x 10 ft sectional doors (pose "dock doors open"); a walk door with a landing and stair; run 429 s |
+
+Rebuilt on the fixed kernel (origin/modelling-editor `ec3c4ce9`: Blender's polyfill tessellation, manifold-3d 4.0.0) on
+2027-01-01, every asset, level and pose (the doors' eight `open` poses, the garages' and workshop's three, the warehouse's
+dock pose): all **ALL PASS**. Only the storage tank's LOD 0 changed (15644 → 15612 triangles, the new tessellation of its
+shell and stair faces); every other count is the same as on 12-18. No workaround for the two fixed bugs existed in this
+set (the tank's straight stringer pieces stay: helix sweeps still twist).
+GPU review of the rebuild (views framed from each model's bounds, the 1.8 m figure behind and beside the footprint, out
+of every camera): nothing changed. Notes: the sectional doors' 5 mm panel recesses and 1 mm section joints read only
+at close range under the renders' frontal sun (they are there: 44 triangles a section); the sphere's curved dark lines
+are the legs' and platform's shadows.
+Photo comparisons: this spec names no reference photographs (section 7), so none are scored. The USDA plan drawings
+(6411, 6099) are orthographic and could be scored as the amphora's drawing was (medieval set): not done.
+Catalog data: `farm-set.catalog.json` (15 rows, names from 0.1). This spec has no facet list; the facets there are
+chosen from the vocabulary, and the tank, sphere and warehouse need a `setting:industrial` value (in its newFacets).
 
 Changed from sections 1 to 3:
 - Params: the buildings take only `open` (where they have a sectional door) and `slotColors`; the size params of

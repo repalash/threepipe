@@ -19,7 +19,7 @@ const H = 0.25
 const PRESS = 0.5 * MM // the weavers are pressed onto the stakes and spokes (chosen)
 const Rside = y => R0 + 0.0035 + (RT - R0 - 0.0035) * (y - Y0) / (YT - Y0)
 
-export const meta = {id: 'basket', label: 'Willow basket (stake and strand)', originPart: 'base-0', // the base's first round: symmetric (the spiral and the border's twist are not) colors: {'wood-raw': '#c4a26b', 'wood-end': '#b08d58'},
+export const meta = {id: 'basket', label: 'Willow basket (stake and strand)', originPart: 'base-0', colors: {'wood-raw': '#c4a26b', 'wood-end': '#b08d58'}, // origin: the base's first round, symmetric (the spiral and the border's twist are not)
     variants: {handle: {params: {handle: true}}}}
 
 export function build(b) {

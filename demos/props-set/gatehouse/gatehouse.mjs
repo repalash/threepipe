@@ -93,29 +93,33 @@ export function build(b) {
         b.contact('drum', 'cheek-l', 'x'); b.contact('cheek-r', 'drum', 'x')
         for (const n of ['cheek-l', 'cheek-r', 'drum']) b.allowOverlap(n, 'block', 'inside the chamber (the block\'s box holds it)'), b.touches(n, 'block', 'on the chamber floor')
     }
-    // the portcullis: an oak lattice (verticals outside, horizontals behind), its points iron-shod, in the grooves
+    // the portcullis: an oak lattice of two layers (verticals outside, horizontals behind) pinned where they cross, the
+    // verticals tenoned into a head beam that spans both layers; the points iron-shod, in the grooves. Each timber is its
+    // own part (as built), touching the others face to face, all attached to the head beam ('portcullis')
     const NV = [11, 11, 6][lod], NH = [8, 8, 4][lod], BAR = 0.12, PX = PW / 2 + BAR // into the grooves, 30 mm clear
-    const bars = []
+    const HEAD = 0.12, bars = []
+    b.box('portcullis', 'wood-raw', [-PX, PH - HEAD, ZP - 0.08], [PX, PH, ZP + 0.08]) // the head beam, both layers
     for (let i = 0; i < NV; i++) {
         const x = -PX + BAR / 2 + i * (2 * PX - BAR) / (NV - 1), n = `pv-${i}`
-        b.box(n, null, [x - BAR / 2, 0.25, ZP], [x + BAR / 2, PH, ZP + 0.08])
+        b.box(n, 'wood-raw', [x - BAR / 2, 0.25, ZP], [x + BAR / 2, PH - HEAD, ZP + 0.08])
+        b.attach(n, 'portcullis'); b.touches(n, 'portcullis', 'tenoned into the head beam')
         bars.push(n)
     }
-    for (let j = 0; j < NH; j++) {
-        const y = 0.45 + j * (PH - 0.6) / (NH - 1), n = `ph-${j}`
-        b.box(n, null, [-PX, y - BAR / 2, ZP - 0.08], [PX, y + BAR / 2, ZP])
+    for (let j = 0; j < NH; j++) { // the top rail stays a bar's width under the head beam
+        const y = 0.45 + j * (PH - HEAD - 1.5 * BAR - 0.45) / (NH - 1), n = `ph-${j}`
+        b.box(n, 'wood-raw', [-PX, y - BAR / 2, ZP - 0.08], [PX, y + BAR / 2, ZP])
+        b.attach(n, 'portcullis'); b.touches(n, 'pv-*', 'pinned to the verticals where they cross (face to face)')
         bars.push(n)
     }
-    b.box('portcullis', 'wood-raw', [-PX, PH - 0.12, ZP - 0.08], [PX, PH, ZP + 0.08]) // the head beam, both layers
-    b.run({op: 'boolean', object: 'portcullis', with: bars, operation: 'UNION'})
     const shoes = []
     for (let i = 0; i < NV; i++) {
         const x = -PX + BAR / 2 + i * (2 * PX - BAR) / (NV - 1), n = `shoe-${i}`
         b.prismZ(n, 'steel-dark', [[x - BAR / 2, 0.25], [x + BAR / 2, 0.25], [x, 0]], ZP, ZP + 0.08)
-        b.attach(n, 'portcullis'); b.touches(n, 'portcullis', 'the iron shoe on the bar\'s point')
+        b.attach(n, 'portcullis'); b.touches(n, `pv-${i}`, 'the iron shoe on the bar\'s point')
         shoes.push(n)
     }
-    b.touches('portcullis', 'block', 'in its grooves'); for (const n of shoes) b.touches(n, 'block', 'in the passage')
+    const PC = ['portcullis', 'pv-*', 'ph-*'] // the portcullis' timbers, for the overlap declarations
+    for (const n of PC) b.touches(n, 'block', 'in its grooves'); for (const n of shoes) b.touches(n, 'block', 'in the passage')
     // the door leaves: two layers of boards, iron straps outside, on pintles at the inner passage's sides
     const leafOutline = s => { // the leaf: the arched opening grown 0.1 m (it closes against the rebate), one half
         const full = archSection(lod === 0 ? 8 : lod === 1 ? 5 : 3, 0.1)
@@ -161,11 +165,11 @@ export function build(b) {
         b.allowOverlap(n, 'block', 'in the passage (its box)'); b.allowOverlap(`${n}-*`, 'block', 'in the passage (its box)')
     }
     b.allowOverlap('door-l', 'door-r', 'the leaves meet at the centre (5 mm apart): boxes only')
-    for (const n of leaves) { b.allowOverlap(n, 'portcullis', 'boxes only'); b.allowOverlap(`${n}-strap-*`, 'portcullis', 'boxes only') }
-    if (lod < 2) b.allowOverlap('portcullis', 'drum', 'boxes only'), b.allowOverlap('portcullis', 'cheek-*', 'boxes only')
+    for (const n of leaves) for (const p of PC) { b.allowOverlap(n, p, 'boxes only'); b.allowOverlap(`${n}-strap-*`, p, 'boxes only') }
+    if (lod < 2) for (const p of PC) b.allowOverlap(p, 'drum', 'boxes only'), b.allowOverlap(p, 'cheek-*', 'boxes only')
     // the portcullis slides up into the chamber
     if (!posed) b.slides('portcullis', [0, 1, 0], [1.0, 2.5, RISE])
-    else if (up) b.run({op: 'transform', object: ['portcullis', ...shoes], move: [0, up, 0]})
+    else if (up) b.run({op: 'transform', object: ['portcullis', ...bars, ...shoes], move: [0, up, 0]})
         // the stubs
     for (const side of walls) {
         const p = `stub${side}/`
