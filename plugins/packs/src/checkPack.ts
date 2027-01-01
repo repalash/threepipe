@@ -1,4 +1,4 @@
-import {Box3, drawnRanges, GeneratorModule, GeneratorParam, InstancedMesh, Material, Matrix4, Mesh, Object3D, Texture, ThreeViewer, Vector3} from 'threepipe'
+import {Box3, drawnRanges, GeneratorModule, GeneratorParam, InstancedMesh, Material, Matrix4, Mesh, Object3D, SkinnedMesh, Texture, ThreeViewer, Vector3} from 'threepipe'
 import * as threepipe from 'threepipe'
 import {PACK_SIZES, PackItem, PackManifest} from './manifest'
 import {isMaterialRole} from './roles'
@@ -82,6 +82,10 @@ export function measureObject(root: Object3D): PackMeasure {
             for (let i = start, n = start + Math.floor((end - start) / 3) * 3; i < n; i++) drawn.push(index ? index.getX(i) : i)
         }
         if (!drawn.length) return
+        // where a vertex is drawn: moved by its morph targets and its bones
+        if ((mesh as SkinnedMesh).isSkinnedMesh) (mesh as SkinnedMesh).skeleton.update()
+        const vertex = (i: number) => mesh.getVertexPosition(i, v)
+        if (mesh.morphTargetInfluences) hash.add(mesh.morphTargetInfluences)
         triangles += drawn.length / 3 * times
         hash.add(drawn)
         for (const name of Object.keys(g.attributes).sort()) {
@@ -93,7 +97,7 @@ export function measureObject(root: Object3D): PackMeasure {
         const find = (i: number) => { while (join[i] !== i) i = join[i] = join[join[i]]; return i }
         for (const i of drawn) {
             if (own.has(i)) continue
-            v.fromBufferAttribute(position, i)
+            vertex(i)
             if (!Number.isFinite(v.x + v.y + v.z)) broken = true
             const key = Math.round(v.x * 1e4) + ' ' + Math.round(v.y * 1e4) + ' ' + Math.round(v.z * 1e4)
             let id = ids.get(key)
@@ -110,7 +114,7 @@ export function measureObject(root: Object3D): PackMeasure {
             const id = find(k)
             let b = local.get(id)
             if (!b) local.set(id, b = new Box3())
-            b.expandByPoint(v.fromBufferAttribute(position, i))
+            b.expandByPoint(vertex(i))
         }
         const base = inverse.clone().multiply(mesh.matrixWorld), m = new Matrix4(), at = new Matrix4()
         for (let i = 0; i < times; i++) {
@@ -121,7 +125,7 @@ export function measureObject(root: Object3D): PackMeasure {
             }
             hash.add(m.elements)
             // the vertices themselves: the corners of a box that is turned are not of the thing
-            for (const k of own.keys()) box.expandByPoint(v.fromBufferAttribute(position, k).applyMatrix4(m))
+            for (const k of own.keys()) box.expandByPoint(vertex(k).applyMatrix4(m))
             for (const b of local.values()) parts.push(b.clone().applyMatrix4(m))
         }
     })

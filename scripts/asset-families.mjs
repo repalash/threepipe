@@ -19,7 +19,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import {parseArgs} from 'node:util'
 import {pathToFileURL} from 'node:url'
-import {edit, fetchLive, put, readKey} from './asset-inventory.mjs'
+import {edit, fetchLive, findKey, put, readKey} from './asset-inventory.mjs'
 
 /** Needs the repository's packages (npm install): loaded for submit and approve only, the other commands need none */
 const tables = () => import('./sample-assets/catalog-tables.mjs')
@@ -74,10 +74,10 @@ export function find(stands, words) {
 
 const live = async() => JSON.parse(await fetchLive())
 
-/** Our rows of the catalog, with the ones that wait for review */
+/** Our rows of the catalog; the ones that wait for review only with a key */
 async function catalogModels(key) {
     const out = []
-    for (const status of ['ok', 'wip', 'pending']) {
+    for (const status of ['ok', 'wip', ...key ? ['pending'] : []]) {
         for (let cursor; ;) {
             const q = new URLSearchParams({source: SOURCE, kind: 'model', status, limit: '100', fresh: String(Date.now()), ...cursor ? {cursor} : {}})
             const res = await fetch(`${API}/api/v1/catalog/assets?${q}`, {headers: key ? {authorization: `Bearer ${key}`} : {}})
@@ -160,12 +160,26 @@ export function asWritten(a) {
 
 // ---- the page
 
-/** Writes board.html: every family, where it stands and its pictures */
-async function board(doc, key) {
+/**
+ * Writes board.html, until it shows the newest list: two people can change the list at once, and the page of the slower
+ * one must not stay over the page of the other. `read` gives the live list, `write` writes the page of one.
+ */
+export async function publishNewest(read, write) {
+    for (let doc = await read(), i = 0; i < 6; i++) {
+        await write(doc)
+        const now = await read()
+        if (now.revision === doc.revision) return
+        doc = now
+    }
+}
+const board = key => publishNewest(live, doc => writeBoard(doc, key))
+
+/** The page: every family, where it stands and its pictures */
+async function writeBoard(doc, key) {
     const stands = stand(doc, await catalogModels(key))
     const data = {
         revision: doc.revision, updated: doc.updated,
-        projects: (doc.projects || []).map(({id, name, by, list}) => ({id, name, by, list})),
+        projects: (doc.projects || []).map(({id, name, by, list, picture}) => ({id, name, by, list, picture})),
         outside: (doc.outside || []).reduce((n, o) => n + o.models.length, 0),
         families: stands.map(s => ({...s, path: s.path, models: s.models.map(m => ({n: m.name, l: m.label, s: m.status, t: m.thumb_url, u: m.url}))})),
     }
@@ -194,27 +208,36 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
     const date = new Date().toISOString().slice(0, 10)
     const commands = {
         async find() {
-            const key = (() => { try { return readKey() } catch { return undefined } })()
-            const hits = find(stand(await live(), await catalogModels(key)), rest)
+            const key = findKey(), doc = await live(), models = await catalogModels(key)
+            // without a key the catalog doesn't show what waits for review: the list still names it
+            if (!key) {
+                const seen = new Set(models.map(m => m.name))
+                for (const {node} of familiesOf(doc).values()) for (const name of node.models || []) if (!seen.has(name)) models.push({name, status: 'pending'})
+            }
+            const hits = find(stand(doc, models), rest)
             console.log(hits.slice(0, 25).map(line).join('\n') || `nothing like "${rest.join(' ')}": add it, then claim it`)
             if (hits.length > 25) console.log(`and ${hits.length - 25} more`)
         },
         async claim() {
             need('by', 'where')
-            await board(await edit({by: o.by, note: `claimed: ${rest.join(', ')}`}, doc => rest.forEach(id => claim(doc, id, {by: o.by, where: o.where, date}))), readKey())
+            await edit({by: o.by, note: `claimed: ${rest.join(', ')}`}, doc => rest.forEach(id => claim(doc, id, {by: o.by, where: o.where, date})))
+            await board(readKey())
         },
         async release() {
             need('by')
-            await board(await edit({by: o.by, note: `released: ${rest.join(', ')}`}, doc => rest.forEach(id => { delete familyOr(doc, id).claim })), readKey())
+            await edit({by: o.by, note: `released: ${rest.join(', ')}`}, doc => rest.forEach(id => { delete familyOr(doc, id).claim }))
+            await board(readKey())
         },
         async add() {
             need('by', 'under', 'name')
-            await board(await edit({by: o.by, note: `added: ${rest[0]}`}, doc => add(doc, {id: rest[0], under: o.under, name: o.name, variants: o.variants?.split(/,\s*/)})), readKey())
+            await edit({by: o.by, note: `added: ${rest[0]}`}, doc => add(doc, {id: rest[0], under: o.under, name: o.name, variants: o.variants?.split(/,\s*/)}))
+            await board(readKey())
         },
         async project() {
             need('by')
             const p = JSON.parse(fs.readFileSync(rest[0], 'utf8'))
-            await board(await edit({by: o.by, note: `the list of ${p.name}`}, doc => { doc.projects = [...(doc.projects || []).filter(x => x.id !== p.id), p] }), readKey())
+            await edit({by: o.by, note: `the list of ${p.name}`}, doc => { doc.projects = [...(doc.projects || []).filter(x => x.id !== p.id), p] })
+            await board(readKey())
         },
         async submit() {
             need('by')
@@ -235,7 +258,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
             for (const f of failures) console.error(f.message)
             const written = rows.filter(r => !failed.has(`${SOURCE}/${r.name}`))
             await purgeCatalog(API, key)
-            await board(await edit({by: o.by, note: `${written.length} models to review`}, d => link(d, written, o.by)), key)
+            await edit({by: o.by, note: `${written.length} models to review`}, d => link(d, written, o.by))
+            await board(key)
             if (failures.length) process.exitCode = 1
         },
         async approve() {
@@ -252,10 +276,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
             const failures = await writeAssets(API, key, assets)
             if (failures.length) throw new Error(failures.map(f => f.message).join('\n'))
             await purgeCatalog(API, key)
-            const doc = await edit({by: o.by, note: `approved: ${rest.join(', ')}`}, d => { for (const {node} of familiesOf(d).values()) if (node.models?.some(m => rest.includes(m))) node.status = 'done' })
-            await board(doc, key)
+            await edit({by: o.by, note: `approved: ${rest.join(', ')}`}, d => { for (const {node} of familiesOf(d).values()) if (node.models?.some(m => rest.includes(m))) node.status = 'done' })
+            await board(key)
         },
-        async board() { await board(await live(), readKey()) },
+        async board() { await board(readKey()) },
     }
     if (!commands[command]) {
         console.error(fs.readFileSync(import.meta.filename, 'utf8').split('\n').filter(l => l.startsWith('//')).slice(0, 19).map(l => l.slice(3)).join('\n'))

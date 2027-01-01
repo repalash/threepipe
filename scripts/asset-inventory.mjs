@@ -25,8 +25,9 @@
 //            (the model's design, added later). ids are lowercase-dashed and unique across the whole tree.
 //            claim: {by, where, date}: who is making one now (scripts/asset-families.mjs claim).
 //   outside: [{reason, models}]: catalog models that are no family (whole demo scenes, one game's working files).
-//   projects: [{id, name, by, list, state?, items: {<its own item id>: <family id>}}]: what a project makes in a list of
-//            its own, before it is in the catalog. made: the ids that exist (the others are its plans).
+//   projects: [{id, name, by, list, picture?, items: {<its own item id>: <family id>}, made?}]: what a project makes in a
+//            list of its own, before it is in the catalog. made: the ids that exist (the others are its plans);
+//            picture: the address of an item's picture, with {item} for its id.
 //   genres:  {id, name, group, about, camera, styles, games: [{name, developer, year, v1?, early_access?}], pattern, needs: [node ids],
 //            signature: [leaf ids]}. year: first release (early access counts); v1: the 1.0 year when later; early_access: still in it.
 //            needs names whole branches or single assets; signature lists the assets that make the genre recognisable.
@@ -544,8 +545,11 @@ export async function put(key, name, body, type, headers = {}) {
     }
 }
 
+/** The key, or undefined: for what works without one */
+export const findKey = () => process.env.TP_CLOUD_KEY || readEnv().TP_CLOUD_KEY || undefined
+
 export function readKey() {
-    const key = process.env.TP_CLOUD_KEY || readEnv().TP_CLOUD_KEY
+    const key = findKey()
     if (!key) usage(`no TP_CLOUD_KEY in the environment or ${ENV_FILE}`)
     return key
 }

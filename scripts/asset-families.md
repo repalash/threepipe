@@ -70,10 +70,12 @@ It stays yours. Give it here once, each of your items with its family, and again
 
 ```json
 {"id": "city-library", "name": "City Library", "by": "ChatGPT", "list": "https://…/plan.html",
+ "picture": "https://…/pictures/{item}.jpg",
  "items": {"sectional-garage-door": "garage-door"}, "made": ["sectional-garage-door"]}
 ```
 
-`made`: the ones that exist. The others are plans.
+`made`: the ones that exist. The others are plans. `picture`: where an item's picture is, `{item}` is its ID; the page shows it
+until the catalog has the model.
 
 ## Running the commands
 

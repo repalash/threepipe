@@ -1,7 +1,7 @@
 /** The one list of what we make (scripts/asset-families.mjs): what stands where, claims, and what a submission needs */
 import {describe, expect, test} from 'vitest'
 // @ts-expect-error a script without types
-import {add, asWritten, claim, familiesOf, find, link, pending, stand} from '../../scripts/asset-families.mjs'
+import {add, asWritten, claim, familiesOf, find, link, pending, publishNewest, stand} from '../../scripts/asset-families.mjs'
 // @ts-expect-error a script without types
 import {check} from '../../scripts/asset-inventory.mjs'
 
@@ -70,6 +70,12 @@ describe('asset families', () => {
         expect(await bad(row({source: 'kenney'}))).toContain('only our own models')
         expect(await bad(row({url: 'elm.glb'}))).toContain('elm_a:')
         expect((await pending([row(), row()], families)).problems.join()).toContain('twice')
+    })
+    test('the page of the slower of two writers does not stay', async() => {
+        let live = {revision: 2}, page: any
+        // while this one writes the page of revision 2, another writes the list and the page of 3
+        await publishNewest(async() => live, async(d: any) => { if (d.revision === 2) live = {revision: 3}; page = d })
+        expect(page.revision).toBe(3)
     })
     test('approving keeps what the catalog has, and sends none of what it works out', () => {
         const a = asWritten({key: 'threepipe/elm_a', name: 'elm_a', kind: 'model', files: [{url: 'x'}], parts: [], rank: 1, links: {}, files_main: [], created: 'x'})

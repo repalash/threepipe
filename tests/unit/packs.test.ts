@@ -120,6 +120,25 @@ describe('the checks: each finds what is broken', () => {
         const ball = () => { const m = new tp.Mesh(new tp.SphereGeometry(0.4, 32, 16), wood()); m.rotation.z = Math.PI / 4; m.position.y = 0.4; return new tp.Object3D().add(m) }
         expect(await check(ball)).toEqual([])
     })
+    test('a shape moved by morph targets and by bones is measured where it is drawn', async() => {
+        const {measureObject} = packs, cube = () => new tp.BoxGeometry(0.8, 0.8, 0.8)
+        const up = cube().attributes.position.clone()
+        for (let i = 0; i < up.count; i++) up.setXYZ(i, 0, 0.4, 0)
+        const g = cube()
+        g.morphAttributes.position = [up]
+        g.morphTargetsRelative = true
+        const morph = new tp.Mesh(g, new tp.PhysicalMaterial())
+        morph.morphTargetInfluences = [1]
+        expect(measureObject(morph).box.min.y).toBeCloseTo(0)
+        const s = cube(), n = s.attributes.position.count, bone = new tp.Bone()
+        s.setAttribute('skinIndex', new tp.Uint16BufferAttribute(new Array(n * 4).fill(0), 4))
+        s.setAttribute('skinWeight', new tp.Float32BufferAttribute(Array.from({length: n * 4}, (_, i) => i % 4 ? 0 : 1), 4))
+        const skinned = new tp.SkinnedMesh(s, new tp.PhysicalMaterial())
+        skinned.add(bone)
+        skinned.bind(new tp.Skeleton([bone]))
+        bone.position.y = 0.4
+        expect(measureObject(skinned).box.min.y).toBeCloseTo(0)
+    })
     test('only what is drawn counts', async() => {
         expect(await found({more: root => root.children[0].geometry.setDrawRange(0, 0)})).toEqual(['error builds'])
         // a hidden material without a role, in the ground, on a part of the geometry
