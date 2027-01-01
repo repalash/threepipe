@@ -2392,6 +2392,17 @@ async function start({resume, choice}) {
     }
     const {connect} = await import('./cloud/connect')
     cloud = connect(studio)
+    // the logo leads to the first page, which offers the last project: the last change is written before the page goes
+    document.addEventListener('click', async e => {
+        const link = e.target.closest?.('#home, #easyLogo a')
+        if (!link || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+        e.preventDefault()
+        try {
+            await cloud.keep()
+        } finally {
+            location.assign(link.href)
+        }
+    })
     const resumed = !!resume && (await cloud.resume(resume))
     const goal = resumed
         ? null

@@ -126,9 +126,7 @@ const scenarios = {
         await page.goto(BASE + '?model=ring')
         await ready(page)
         await setPower(page, 1.5)
-        await page.waitForFunction(() => /On this device/.test(document.getElementById('saveProject').title), null, {timeout: 20000})
-        await page.waitForTimeout(1500)
-        await page.click('#home')
+        await page.click('#home') // at once: the change is written before the page goes
         await page.click('#resumeWork')
         await ready(page)
         equal([await screen(), await power(page)], ['full', '1.5'], 'Continue, after a link to the full studio')
