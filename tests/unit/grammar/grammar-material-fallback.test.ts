@@ -68,7 +68,7 @@ describe('a catalog material that does not load', () => {
         const {grammarModule} = await import('../../../generators/src/model-grammar.js')
         let offline = true
         const map = new tp.Texture(), viewer = {import: async() => { if (offline) throw new Error('offline'); return new tp.PhysicalMaterial({map}) }}
-        const mod = grammarModule('// @lot 1 x 1\nLot --> Extrude(1) Mat("Wood") I("Box")', {materials: {Wood: {catalog: 'a/late-wood', url: 'https://files.threepipe.org/a/x/late-wood.pmat', color: '#aa8855'}}}, {name: 'late'})
+        const mod = grammarModule('// @lot 1 x 1\nLot --> Extrude(1) Mat("Wood") I("Box")', {materials: {Wood: {catalog: 'a/late-wood', url: 'https://files.threepipe.org/a/x/late-wood.pmat', color: '#aa8855', role: 'wood'}}}, {name: 'late'})
         const make = async() => {
             const {object} = await mod.generate({params: {width: 1, depth: 1}, seed: 0, viewer, provided: {threepipe: tp}} as any) as {object: IObject3D}
             let m: any
@@ -76,9 +76,13 @@ describe('a catalog material that does not load', () => {
             return m
         }
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-        expect((await make()).map ?? null).toBe(null)
+        const plain = await make()
+        expect(plain.map ?? null).toBe(null)
         offline = false
-        expect((await make()).map).toBeTruthy()
+        const loaded = await make()
+        expect(loaded.map).toBeTruthy()
+        // (its role, in either)
+        expect([plain.userData.role, loaded.userData.role]).toEqual(['wood', 'wood'])
         warn.mockRestore()
     })
 })

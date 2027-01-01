@@ -131,6 +131,9 @@ or without flutes), `turned` (a jar, a bowl, a nozzle, a nose, a wheel), `hewn` 
 `tiles`, `thatch`, `frame` (posts, beams and braces), `logs` and `tuft`. A piece can also be a model: `{"url": "….glb"}`. A
 material can come from the [asset catalog](./asset-catalog): `{"catalog": "poly-haven/rough_wood", "url": "….pmat"}`.
 
+A material can have a `role`, what it is for: `{"color": "#f3e6cc", "role": "wall"}`. A game can then give all walls a look of
+its own. The roles are in [Assets for Any Game](./asset-rules#material-roles).
+
 Each kind and size of piece is made once and drawn many times.
 
 ## Use it in an app

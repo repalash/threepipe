@@ -352,14 +352,14 @@ describe('the registry: generated pieces and catalog materials, checked', () => 
         expect(err({materials: {T: {...m, url: 'https://dl.polyhaven.org/x.gltf'}}})).toBe('registry.materials.T.url: "https://dl.polyhaven.org/x.gltf" is not an https URL on files.threepipe.org')
         expect(err({materials: {T: {...m, scale: 0}}})).toBe('registry.materials.T.scale: 0 is not a number > 0 (metres per repeat)')
         expect(err({materials: {T: {...m, tint: 'brown'}}})).toBe('registry.materials.T.tint: "brown" is not a \'#rrggbb\' colour')
-        expect(err({materials: {T: {...m, shine: 0.5}}})).toBe('registry.materials.T.shine: unknown key (one of catalog, url, scale, rotate, tint, color, weather, bump, roughness)')
+        expect(err({materials: {T: {...m, shine: 0.5}}})).toBe('registry.materials.T.shine: unknown key (one of catalog, url, scale, rotate, tint, color, weather, bump, roughness, role)')
         // a texture of the catalog (an image) as a material: its colour map, its bump and roughness its own
         const img = {catalog: 'threepipe/cottage-study-thatch-basecolor', url: 'https://files.threepipe.org/s/cottage-study-1afa442b7/thatch-basecolor.png', scale: 1.72, tint: '#dac8aa', bump: 0.016, roughness: 0.8}
         expect(parseGrammarRegistry({materials: {Reed: img}}).materials!.Reed).toEqual(img)
         expect(err({materials: {T: {...m, roughness: 0.5}}})).toBe('registry.materials.T.roughness: only a material made from an image takes roughness (the material file has its own)')
         expect(err({materials: {T: {...img, bump: 2}}})).toBe('registry.materials.T.bump: 2 is not a number from 0 to 1')
         // the default material is a plain one
-        expect(err({defaultMaterial: m})).toBe('registry.defaultMaterial.catalog: unknown key (one of color, roughness, metalness, opacity)')
+        expect(err({defaultMaterial: m})).toBe('registry.defaultMaterial.catalog: unknown key (one of color, roughness, metalness, opacity, role)')
         // weathering, on catalog and plain materials
         expect(parseGrammarRegistry({materials: {T: {...m, weather: {grime: 0.4, grimeColor: '#123456', ground: -2}}, P: {color: '#ffffff', weather: {soot: 1}}}}).materials!.P).toEqual({color: '#ffffff', weather: {soot: 1}})
         expect(err({materials: {T: {...m, weather: {grime: 2}}}})).toBe('registry.materials.T.weather.grime: 2 is not a number from 0 to 1')

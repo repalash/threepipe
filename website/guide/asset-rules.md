@@ -81,7 +81,8 @@ material.userData.role = 'wall'
 
 The role is saved with the material. In a GLB it is in the `extras` of the glTF material, so other software sees it, and
 tools that merge equal materials keep two roles apart. In Blender, add a custom property `role` to the material and turn on
-*Custom Properties* in the glTF export.
+*Custom Properties* in the glTF export. In a [shape grammar](./grammars#how-the-pieces-look), a material of the registry has
+a `role`.
 
 ### Dressing a model by its roles
 

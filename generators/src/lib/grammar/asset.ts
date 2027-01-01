@@ -58,6 +58,8 @@ export interface GrammarMaterialData {
     metalness?: number
     /** 0 to 1; below 1 the material is transparent */
     opacity?: number
+    /** what it is for (`wall`, `roof`), by which a game dresses it: `userData.role` (website/guide/asset-rules.md) */
+    role?: string
     /** its weathering (weather.ts), applied by the module */
     weather?: GrammarWeatherData
 }
@@ -87,6 +89,8 @@ export interface GrammarCatalogMaterialData {
     bump?: number
     /** an image's material: its roughness; default 0.9 */
     roughness?: number
+    /** what it is for, as {@link GrammarMaterialData.role} */
+    role?: string
 }
 
 /** Whether a catalog material's file is an image (a texture of the catalog): the material is made with it as its map */
@@ -369,6 +373,12 @@ function checkFileUrl(field: string, value: unknown): void {
     }
 }
 
+const ROLE = /^[a-z][a-z0-9-]*$/
+
+function checkRole(field: string, value: unknown): void {
+    if (value !== undefined && (typeof value !== 'string' || !ROLE.test(value))) throw new GrammarAssetError(`${field}.role`, `${JSON.stringify(value)} is not a role (a word in small letters, like wall)`)
+}
+
 const CATALOG_KEY = /^[^/\s]+\/[^/\s]+$/
 
 function checkWeather(field: string, value: unknown): void {
@@ -385,7 +395,8 @@ function checkWeather(field: string, value: unknown): void {
 }
 
 function checkCatalogMaterial(field: string, value: unknown): GrammarCatalogMaterialData {
-    const m = checkKeys(field, value, ['catalog', 'url', 'scale', 'rotate', 'tint', 'color', 'weather', 'bump', 'roughness'])
+    const m = checkKeys(field, value, ['catalog', 'url', 'scale', 'rotate', 'tint', 'color', 'weather', 'bump', 'roughness', 'role'])
+    checkRole(field, m.role)
     if (m.weather !== undefined) checkWeather(`${field}.weather`, m.weather)
     if (typeof m.catalog !== 'string' || !CATALOG_KEY.test(m.catalog)) throw new GrammarAssetError(`${field}.catalog`, `${JSON.stringify(m.catalog)} is not a catalog key <source>/<name>`)
     checkFileUrl(`${field}.url`, m.url)
@@ -409,7 +420,8 @@ function checkCatalogMaterial(field: string, value: unknown): GrammarCatalogMate
 
 function checkMaterial(field: string, value: unknown, catalog = false): GrammarMaterialData | GrammarCatalogMaterialData {
     if (catalog && typeof value === 'object' && value !== null && 'catalog' in value) return checkCatalogMaterial(field, value)
-    const m = checkKeys(field, value, catalog ? ['color', 'roughness', 'metalness', 'opacity', 'weather'] : ['color', 'roughness', 'metalness', 'opacity'])
+    const m = checkKeys(field, value, catalog ? ['color', 'roughness', 'metalness', 'opacity', 'role', 'weather'] : ['color', 'roughness', 'metalness', 'opacity', 'role'])
+    checkRole(field, m.role)
     if (m.weather !== undefined) checkWeather(`${field}.weather`, m.weather)
     if (typeof m.color !== 'string' || !COLOR.test(m.color)) throw new GrammarAssetError(`${field}.color`, `${JSON.stringify(m.color)} is not a '#rrggbb' colour`)
     for (const k of ['roughness', 'metalness', 'opacity'] as const) {
@@ -500,7 +512,7 @@ function checkPiece(field: string, value: unknown) {
 
 /** The parts of the three.js (or threepipe) namespace a registry's materials need */
 export interface GrammarMaterialNamespace {
-    PhysicalMaterial: new (parameters?: Record<string, unknown>) => {color: {setStyle(style: string, colorSpace?: string): unknown}}
+    PhysicalMaterial: new (parameters?: Record<string, unknown>) => {color: {setStyle(style: string, colorSpace?: string): unknown}, userData: Record<string, any>}
     SRGBColorSpace: string
 }
 
@@ -532,6 +544,7 @@ export function grammarRegistry<S, M>(data: GrammarRegistryData, THREE: GrammarM
             name, roughness: m.roughness ?? 1, metalness: m.metalness ?? 0, opacity, transparent: opacity < 1,
         })
         mat.color.setStyle(m.color, THREE.SRGBColorSpace)
+        if (m.role) mat.userData.role = m.role
         return mat as unknown as M
     }
     if (data.defaultMaterial) registry.defaultMaterial = make(data.defaultMaterial, 'default')
@@ -545,7 +558,7 @@ export function grammarRegistry<S, M>(data: GrammarRegistryData, THREE: GrammarM
         }
         let mat = made.get(id)
         // a catalog material not loaded: its plain colour
-        if (!mat) made.set(id, mat = make(isCatalogMaterial(m) ? {color: m.color ?? m.tint ?? '#808080'} : m, id))
+        if (!mat) made.set(id, mat = make(isCatalogMaterial(m) ? {color: m.color ?? m.tint ?? '#808080', role: m.role} : m, id))
         return mat
     }
     return {registry, material}
