@@ -1355,7 +1355,8 @@ function parkViewer() {
     v.enabled = false
     v.canvas.remove()
     // still being made: reset once it is (it has its baseline then)
-    viewerReset = Promise.resolve(viewerReady).then(made => made === v && resetViewer(v, viewerBase))
+    // (not when the panel closed: it is disposed then)
+    viewerReset = Promise.resolve(viewerReady).then(made => made === v && viewer === v && resetViewer(v, viewerBase))
         .catch(e => { console.error(e); if (viewer === v) closeViewerOnly() })
 }
 /** The meshopt decoder, imported once (from the import map) and ready: GLTFMeshOptDecodePlugin uses window.MeshoptDecoder */
