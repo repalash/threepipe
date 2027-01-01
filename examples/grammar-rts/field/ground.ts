@@ -1,4 +1,4 @@
-import {BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, Mesh, Object3D, type PhysicalMaterial, RedFormat, RGBAFormat, RGFormat, type WebGLRenderer} from 'threepipe'
+import {BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, Mesh, Object3D, type PhysicalMaterial, RedFormat, RGBAFormat, RGFormat, Sphere, Vector3, type WebGLRenderer} from 'threepipe'
 import type {Outline} from './border.js'
 import {Land} from './land.js'
 
@@ -29,8 +29,11 @@ export function asOne(all: BufferGeometry[]): BufferGeometry {
     for (const o of all) { const ix = o.index!.array; for (let k = 0; k < ix.length; k++) index[at + k] = ix[k] + from; at += ix.length; from += o.attributes.position.count }
     g.setIndex(new BufferAttribute(index, 1))
     g.userData.disposeOnIdle = false
+    const ball = g.boundingSphere = (all[0].boundingSphere ?? new Sphere()).clone()
+    for (const o of all) if (o.boundingSphere) ball.union(o.boundingSphere)
     return g
 }
+const ballOf = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => new Sphere(new Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2)
 
 export class GroundMesh {
     readonly root = new Object3D()
@@ -285,16 +288,19 @@ export class GroundMesh {
             const v = along === 'x' ? i : j, v0 = Math.floor(v / span) * span, t = (v - v0) / span
             return along === 'x' ? at(v0, j) * (1 - t) + at(v0 + span, j) * t : at(i, v0) * (1 - t) + at(i, v0 + span) * t
         }
+        let lo = Infinity, hi = -Infinity
         for (let y = 0; y <= h; y++) for (let x = 0; x <= w; x++) {
             const i = Math.min(n - 1, a * q + x * own), j = Math.min(n - 1, b * q + y * own), k = y * (w + 1) + x
             const e = by && (x === 0 && by.w > 1 ? on(i, j, 'z', by.w) : x === w && by.e > 1 ? on(i, j, 'z', by.e) : y === 0 && by.n > 1 ? on(i, j, 'x', by.n) : y === h && by.s > 1 ? on(i, j, 'x', by.s) : null)
-            p.set([i / F - half, e ?? at(i, j), j / F - half], k * 3)
-            uv.set([i / F - half, j / F - half], k * 2)
-            const dx = (at(i + 1, j) - at(i - 1, j)) * F / 2, dz = (at(i, j + 1) - at(i, j - 1)) * F / 2, l = 1 / Math.hypot(dx, 1, dz)
-            nn.set([-dx * l, l, -dz * l], k * 3)
+            const X = i / F - half, Z = j / F - half, Y = e ?? at(i, j), dx = (at(i + 1, j) - at(i - 1, j)) * F / 2, dz = (at(i, j + 1) - at(i, j - 1)) * F / 2, l = 1 / Math.sqrt(dx * dx + 1 + dz * dz)
+            p[k * 3] = X; p[k * 3 + 1] = Y; p[k * 3 + 2] = Z
+            uv[k * 2] = X; uv[k * 2 + 1] = Z
+            nn[k * 3] = -dx * l; nn[k * 3 + 1] = l; nn[k * 3 + 2] = -dz * l
+            if (Y < lo) lo = Y
+            if (Y > hi) hi = Y
         }
         const idx = new Uint32Array((w * h + rim) * 6)
-        for (let y = 0, k = 0; y < h; y++) for (let x = 0; x < w; x++, k += 6) { const o = y * (w + 1) + x; idx.set([o, o + w + 1, o + 1, o + 1, o + w + 1, o + w + 2], k) }
+        for (let y = 0, k = 0; y < h; y++) for (let x = 0; x < w; x++, k += 6) { const o = y * (w + 1) + x; idx[k] = o; idx[k + 1] = idx[k + 4] = o + w + 1; idx[k + 2] = idx[k + 3] = o + 1; idx[k + 5] = o + w + 2 }
         // (a hem hangs from its edge: beside a piece with other squares no light comes through)
         const edge = [...Array.from({length: w}, (_, x) => x), ...Array.from({length: h}, (_, y) => y * (w + 1) + w), ...Array.from({length: w}, (_, x) => h * (w + 1) + w - x), ...Array.from({length: h}, (_, y) => (h - y) * (w + 1))], from = (w + 1) * (h + 1), deep = 0.35 + own / F * 0.35
         edge.forEach((o, k) => {
@@ -309,6 +315,8 @@ export class GroundMesh {
         g.setAttribute('normal', new BufferAttribute(nn, 3))
         g.setAttribute('uv', new BufferAttribute(uv, 2))
         g.setIndex(new BufferAttribute(idx, 1))
+        // (known already: three.js would go through all corners for it)
+        g.boundingSphere = ballOf(a * q / F - half, lo - deep, b * q / F - half, Math.min(n - 1, a * q + w * own) / F - half, hi, Math.min(n - 1, b * q + h * own) / F - half)
         return g
     }
 

@@ -7,11 +7,16 @@ import type {Made} from '../review/look.js'
 // have the whole scene drawn a second time), smaller shadows, drawn anew every other time, fewer blades. 2: fewer still, and edges are not
 // smoothed. The page begins with what suits the device and takes a step down when the pictures come too late (pace.ts), never up again by
 // itself: that would go to and fro. A player can say which (Settings).
+// From far off neither the shade in the corners (a metre wide) nor the blur can be seen: they fade with the distance, and where they are
+// gone the scene is not drawn for them either.
 
 export type Level = 0 | 1 | 2
 const GRASS = [1, 0.55, 0.32], SHADOW = [4096, 2048, 1536], EVERY = [1, 2, 4]
 /** fingers, no mouse: a phone or a tablet */
 export const TOUCHED = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches
+
+/** how much of the fine shade and the blur is there from so far off */
+export const fineAt = (metres: number) => { const k = Math.min(1, Math.max(0, (360 - metres) / 120)); return k * k * (3 - 2 * k) }
 
 export class Strength {
     level: Level = 0
@@ -32,12 +37,9 @@ export class Strength {
     /** one step down, if the player leaves it to us; whether there was one */
     less(): boolean { if (this.chosen !== null || this.level === 2) return false; this.set(this.level + 1 as Level); return true }
     set(level: Level) {
-        const {viewer, sun} = this._made, light = level > 0
+        const {viewer, sun} = this._made
         this.level = level
-        this._made.light = light
-        const ssao = viewer.getPlugin(SSAOPlugin), depths = viewer.getPlugin(GBufferPlugin), blur = viewer.getPlugin(DepthOfFieldPlugin)
-        if (light) { if (blur) blur.enabled = false; if (ssao) ssao.enabled = false; if (depths) depths.enabled = false } else { if (depths) depths.enabled = true; if (ssao) ssao.enabled = true }
-        viewer.renderManager.screenPass.material.needsUpdate = true
+        this._fine()
         const size = Math.min(this._made.shadows, SHADOW[level])
         if (sun.shadow.mapSize.x !== size) { sun.shadowMapSize.setScalar(size); sun.shadow.mapSize.setScalar(size); sun.shadow.map?.dispose(); sun.shadow.map = null }
         // (edges: each dot drawn once in place of four times)
@@ -47,6 +49,32 @@ export class Strength {
         this._field.relight()
         viewer.renderManager.resetShadows()
         viewer.setDirty()
+    }
+    /** the fine shade and the blur are there, or are not: too far off, or too much for this machine */
+    private _fine() {
+        const {viewer} = this._made, light = this.level > 0 || this._off, ssao = viewer.getPlugin(SSAOPlugin), depths = viewer.getPlugin(GBufferPlugin), blur = viewer.getPlugin(DepthOfFieldPlugin)
+        this._made.light = light
+        if (blur) blur.enabled = !light
+        if (ssao) ssao.enabled = !light
+        if (depths) depths.enabled = !light
+        viewer.renderManager.screenPass.material.needsUpdate = true
+    }
+    private _off = false
+    /** One looks from so far off (metres; told after the light was set): what of the two is still to be seen */
+    far(metres: number) {
+        const left = fineAt(metres), off = this._off ? left < 0.06 : left <= 0
+        if (off !== this._off) { this._off = off; if (!this.level) this._fine() }
+        if (left >= 1 || this.level || off) return
+        const {viewer, dof} = this._made, ssao = viewer.getPlugin(SSAOPlugin)?.pass
+        if (ssao) ssao.intensity *= left
+        dof.pass.nearBlurScale *= left
+        dof.pass.farBlurScale *= left
+    }
+    /** both ways are drawn once, so that the first time one zooms out does not wait for their shaders */
+    async ready() {
+        if (this.level) return
+        const frame = async() => new Promise(r => { this._made.viewer.setDirty(); requestAnimationFrame(r) })
+        for (const off of [true, false]) { this._off = off; this._fine(); await frame(); await frame() }
     }
     /** whether what moves has its shadow drawn anew this time */
     get shadow() { return this._n++ % EVERY[this.level] === 0 }

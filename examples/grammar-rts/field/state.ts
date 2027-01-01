@@ -30,6 +30,9 @@ const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math
 /** how much one pass of the brush digs or raises (metres), and the most of it */
 const DIG = 0.34, MOST = 4
 
+/** a part of the ground as it was */
+export interface Taken {rect: Rect, out: Uint8Array[], wet: boolean}
+
 export class GroundState {
     /** near, along, worn, rock */
     readonly map: DataTexture
@@ -107,10 +110,26 @@ export class GroundState {
                 land.samples[k * 2] += now - was
             }
         }
-        if (tool === 'grass' || tool === 'sand' || tool === 'path' || tool === 'road') this.map.needsUpdate = true
-        if (tool === 'grass' || tool === 'sow' || tool === 'cut') this.crops.needsUpdate = true
+        if (tool === 'grass' || tool === 'sand' || tool === 'path' || tool === 'road') this.send(this.map, rect)
+        if (tool === 'grass' || tool === 'sow' || tool === 'cut') this.send(this.crops, rect)
         return {rect, heights: tool === 'dig' || tool === 'raise'}
     }
+
+    /** a part of a picture is other now: it goes to the graphics card again (who draws it knows how to send a part alone) */
+    send: (t: DataTexture, rect: Rect) => void = t => { t.needsUpdate = true }
+    /** all that is known of a part of the ground, to be put back (`put`) */
+    take(rect: Rect): Taken {
+        const w = rect[2] - rect[0] + 1, all = this._arrays(), out = all.map(([a, size]) => new (a.constructor as Uint8ArrayConstructor)(w * (rect[3] - rect[1] + 1) * size))
+        all.forEach(([a, size], n) => { for (let j = rect[1], o = 0; j <= rect[3]; j++, o += w * size) out[n].set((a as Uint8Array).subarray((j * this.n + rect[0]) * size, (j * this.n + rect[2] + 1) * size), o) })
+        return {rect, out, wet: this.wet}
+    }
+    put({rect, out, wet}: Taken) {
+        const w = (rect[2] - rect[0] + 1)
+        this._arrays().forEach(([a, size], n) => { for (let j = rect[1], o = 0; j <= rect[3]; j++, o += w * size) (a as Uint8Array).set(out[n].subarray(o, o + w * size), (j * this.n + rect[0]) * size) })
+        this.wet = wet
+        for (const t of [this.map, this.crops, this.levels]) this.send(t, rect)
+    }
+    private _arrays(): [Uint8Array | Uint16Array | Float32Array, number][] { return [[this.data, 4], [this.sown, 4], [this._levels, 1], [this._dug, 1], [this._trod, 1], [this._lots, 1], [this.land.samples, 2], [this.land.sand, 1]] }
 
     /** water stands so high at a sample */
     /** how high water stands at each sample, as half floats */
@@ -192,5 +211,5 @@ export class GroundState {
     }
 
     /** the water that is there now has been there long */
-    settle() { for (let k = 1; k < this.data.length; k += 4) this.data[k] = 0; this.map.needsUpdate = true }
+    settle() { let some = false; for (let k = 1; k < this.data.length; k += 4) if (this.data[k]) { this.data[k] = 0; some = true } if (some) this.map.needsUpdate = true }
 }

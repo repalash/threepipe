@@ -1,7 +1,7 @@
 import {type BufferGeometry, type LOD, type Material, Matrix4, type Mesh, type Object3D, Vector3} from 'threepipe'
 import type {Kind, Layer, One, Part} from '../field/many.js'
 import {Many} from '../field/many.js'
-import {COARSE, coarser, FROM, simpler} from './afar.js'
+import {COARSE, farther, farthering, FROM, simpler} from './afar.js'
 import type {Piece} from './buildings.js'
 import {UNSEEN} from './pick.js'
 
@@ -18,12 +18,12 @@ const v = new Vector3()
 const most = (m: Whole, p: Piece) => { const [a, b] = p.box.getSize(v).toArray().sort((x, y) => y - x), big = a * b; return p.box.max.y > m.high * 0.8 || big > LEAST.off ? Infinity : big > LEAST.far ? FROM.off : FROM.far }
 
 /** a piece that stands in many places, from near to far */
-const shapes = (g: BufferGeometry) => g.userData.leaf ? (['near', 'light', 'far', 'off'] as const).map(h => simpler(g, h)) : [g, g, coarser(simpler(g, 'far'), COARSE.far), coarser(simpler(g, 'far'), COARSE.off)]
+const shapes = ({geometry: g, material}: Part) => g.userData.leaf ? (['near', 'light', 'far', 'off'] as const).map(h => simpler(g, h)) : [g, g, farther({geometry: g, material}, COARSE.far), farther({geometry: g, material}, COARSE.off)]
 
 /** how a whole thing is drawn: what it has for itself, what others have too, and what cannot be drawn so */
 interface Drawn {own: Kind | null, with_: {kind: Kind, matrix: Matrix4, most: number}[], apart: Piece[], high: number}
-/** in every piece; its boards without cut corners; simpler; its shape alone */
-const FAR_OWN = [55, 120, 300, Infinity], FAR_WITH = [FROM.light, FROM.far, FROM.off, Infinity]
+/** in every piece; simpler; its shape alone */
+const FAR_OWN = [FROM.far, 300, Infinity], FAR_WITH = [FROM.light, 140, 300, Infinity]
 
 export class Stands {
     private _layer: Layer
@@ -37,7 +37,7 @@ export class Stands {
         let by = this._kinds.get(p.geometry)
         if (!by) this._kinds.set(p.geometry, by = new Map())
         let k = by.get(p.material)
-        if (k === undefined) by.set(p.material, k = Many.can(p) ? this._many.kind(shapes(p.geometry).map(geometry => [{geometry, material: p.material}])) : null)
+        if (k === undefined) by.set(p.material, k = Many.can(p) ? this._many.kind(shapes(p).map(geometry => [{geometry, material: p.material}])) : null)
         return k
     }
     /** what it is drawn by: worked out once */
@@ -53,10 +53,10 @@ export class Stands {
         const make = function* (level: number): Generator<void, Part[]> {
             if (!level) return own
             const out: Part[] = []
-            for (const p of own) { const far = simpler(p.geometry, 'far'); yield; out.push({...p, geometry: level === 1 ? far : coarser(far, level === 2 ? COARSE.far : COARSE.off)}); yield }
+            for (const p of own) { out.push({...p, geometry: yield* farthering(p, level === 1 ? COARSE.far : COARSE.off)}); yield }
             return out
         }
-        d = {own: own.length ? this._many.large(Math.max(...own.map(Many.reach)), 4, make) : null, with_, apart, high: m.high}
+        d = {own: own.length ? this._many.large(Math.max(...own.map(Many.reach)), 3, make) : null, with_, apart, high: m.high}
         this._drawn.set(m, d)
         return d
     }

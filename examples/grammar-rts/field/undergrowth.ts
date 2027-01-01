@@ -4,7 +4,7 @@ import {dressMaterial, KIND} from '../looklab/style.js'
 import {block} from './block.js'
 import type {Kind, Layer, Many} from './many.js'
 import type {Outline} from './border.js'
-import type {Meadow} from './meadow.js'
+import {drain, type Meadow} from './meadow.js'
 
 // What grows between grass and trees, each where it would: ferns in a wood's shade, tall flower spikes and leafy weeds at its edge
 // and against walls, tufts gone to seed where nobody mows, a few stones on the dry places. The meadow's own picture says where
@@ -105,9 +105,11 @@ function sortAt({lush, shade, long, bare, edge, patch, roll, one, two}: {lush: n
 export type Box = [x0: number, z0: number, x1: number, z1: number]
 const ALL: Box = [-Infinity, -Infinity, Infinity, Infinity]
 /** What grows where: a place in each cell of a metre and a half, and what the meadow is there. `free`: grass grows at it (nothing stands, no sand, no way) */
-export function growing(m: Meadow, wood: (x: number, z: number) => number, free: (x: number, z: number) => boolean, /** only in the cells whose place may lie there (metres) */ [x0, z0, x1, z1]: Box = ALL): Grows[] {
+export const growing = (...a: Parameters<typeof grows>): Grows[] => drain(grows(...a))
+/** the same, bit by bit */
+export function* grows(m: Meadow, wood: (x: number, z: number) => number, free: (x: number, z: number) => boolean, /** only in the cells whose place may lie there (metres) */ [x0, z0, x1, z1]: Box = ALL): Generator<void, Grows[]> {
     const out: Grows[] = [], half = m.size / 2, C = 1.55, n = Math.floor(m.size / C), c = (v: number) => Math.min(n - 2, Math.max(1, v))
-    for (let j = c(Math.floor((z0 + half) / C) - 1); j <= c(Math.ceil((z1 + half) / C)); j++) for (let i = c(Math.floor((x0 + half) / C) - 1); i <= c(Math.ceil((x1 + half) / C)); i++) {
+    for (let j = c(Math.floor((z0 + half) / C) - 1); j <= c(Math.ceil((z1 + half) / C)); j++) { yield; for (let i = c(Math.floor((x0 + half) / C) - 1); i <= c(Math.ceil((x1 + half) / C)); i++) {
         const x = (i + 0.15 + 0.7 * hash(i, j, 1)) * C - half, z = (j + 0.15 + 0.7 * hash(i, j, 2)) * C - half
         if (x < x0 || x > x1 || z < z0 || z > z1) continue
         const k = (Math.round(z + half) * m.n + Math.round(x + half)) * 4, [lush, , , grass] = [m.data[k] / 255, 0, 0, m.data[k + 3] / 255], shade = wood(x, z), roll = hash(i, j, 3), patch = hash(Math.floor(x / 7), Math.floor(z / 7), 9)
@@ -115,10 +117,13 @@ export function growing(m: Meadow, wood: (x: number, z: number) => number, free:
         const sort = sortAt({lush, shade, long, bare, edge: edge > 0, patch, roll, one: hash(i, j, 4), two: hash(i, j, 8)})
         if (!sort || !free(x, z)) continue
         out.push({sort, shape: Math.floor(hash(i, j, 5) * 4), x, z, size: (sort === 'stone' ? 0.16 + 0.42 * hash(i, j, 6) ** 2 : 0.8 + 0.55 * hash(i, j, 6)) * (sort === 'fern' ? 1.15 : 1), turn: hash(i, j, 7) * 6.28})
-    }
+    } }
     return out
 }
 
+const AT = new Matrix4(), Q = new Quaternion(), UP = new Vector3(0, 1, 0), P = new Vector3(), S = new Vector3()
+/** by the squares of the land, each sort by itself */
+function sorted(all: Grows[]): Map<string, Grows[]> { const by = new Map<string, Grows[]>(); for (const g of all) { const key = [Math.floor(g.x / SQUARE), Math.floor(g.z / SQUARE), g.sort].join(), l = by.get(key); if (l) l.push(g); else by.set(key, [g]) } return by }
 export class Undergrowth {
     readonly root = new Object3D()
     private _kinds?: Record<Sort, Kind[]>
@@ -133,26 +138,24 @@ export class Undergrowth {
         const spikes = ['#9a6fe0', '#f07fb4', '#ffffff', '#6f8cf0'], kinds = (all: BufferGeometry[], material: Material) => all.map(geometry => this._many.kind([[{geometry, material}]])!)
         return {weed: kinds(four(weed), m), fern: kinds(four(fern), m), tuft: kinds(four(tuft), m), spike: kinds(spikes.map((c, k) => spike(61 + k, c)), flowers), stone: kinds(four(stone), this._rock())} as Record<Sort, Kind[]>
     }
-    private _all: Grows[] = []
-    /** what each square has, as it was told last */
-    private _told = new Map<string, string>()
-    /** what grows in one part of it is other now */
-    patch([x0, z0, x1, z1]: Box, now: Grows[], height: Outline) { this.set([...this._all.filter(g => g.x < x0 || g.x > x1 || g.z < z0 || g.z > z1), ...now], height) }
+    /** what each square has of each sort, and what it was told last */
+    private _by = new Map<string, {all: Grows[], told: string}>()
+    /** what grows in one part of it is other now: only the squares it lies in are looked at */
+    patch([x0, z0, x1, z1]: Box, now: Grows[], height: Outline) {
+        const by = sorted(now), keys = new Set(by.keys()), inside = (g: Grows) => g.x >= x0 && g.x <= x1 && g.z >= z0 && g.z <= z1
+        for (let i = Math.floor(x0 / SQUARE); i <= Math.floor(x1 / SQUARE); i++) for (let j = Math.floor(z0 / SQUARE); j <= Math.floor(z1 / SQUARE); j++) for (const sort of Object.keys(SEEN)) if (this._by.has([i, j, sort].join())) keys.add([i, j, sort].join())
+        for (const key of keys) this._tell(key, [...(this._by.get(key)?.all ?? []).filter(g => !inside(g)), ...by.get(key) ?? []], height)
+    }
     /** All that grows; a square in which nothing is other stays as it is */
-    set(all: Grows[], height: Outline) {
-        this._all = all
-        const kinds = this._kinds ??= this._make(), by = new Map<string, Grows[]>(), told = new Map<string, string>()
-        for (const g of all) { const key = [Math.floor(g.x / SQUARE), Math.floor(g.z / SQUARE), g.sort].join(), l = by.get(key); if (l) l.push(g); else by.set(key, [g]) }
-        const at = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), p = new Vector3(), one = new Vector3()
-        for (const [key, l] of by) {
-            const sort = l[0].sort, made = l.map(g => [g.x, height(g.x, g.z), g.z, g.shape].map(v => v.toFixed(3)).join()).join(' ')
-            told.set(key, made)
-            if (this._told.get(key) === made) continue
-            // (a tuft's shadow is lost in the grass)
-            this._layer.set(key, l.map(g => ({kind: kinds[sort][g.shape], at: at.compose(p.set(g.x, height(g.x, g.z) - (sort === 'stone' ? 0.06 * g.size : 0.01), g.z), q.setFromAxisAngle(up, g.turn), one.setScalar(g.size)).toArray()})), [SEEN[sort]], sort === 'tuft' ? [] : [SEEN[sort]])
-        }
-        for (const key of this._told.keys()) if (!told.has(key)) this._layer.set(key, [], [])
-        this._told = told
+    set(all: Grows[], height: Outline) { const by = sorted(all); for (const key of [...this._by.keys()]) if (!by.has(key)) this._tell(key, [], height); for (const [key, l] of by) this._tell(key, l, height) }
+    private _tell(key: string, l: Grows[], height: Outline) {
+        const kinds = this._kinds ??= this._make(), was = this._by.get(key)
+        if (!l.length) { if (was) { this._by.delete(key); this._layer.set(key, [], []) } return }
+        const {sort} = l[0], ys = l.map(g => height(g.x, g.z)), told = l.map((g, k) => `${g.x.toFixed(2)},${ys[k].toFixed(3)},${g.z.toFixed(2)},${g.shape}`).join(' ')
+        if (was?.told === told) { was.all = l; return }
+        this._by.set(key, {all: l, told})
+        // (a tuft's shadow is lost in the grass)
+        this._layer.set(key, l.map((g, k) => ({kind: kinds[sort][g.shape], at: AT.compose(P.set(g.x, ys[k] - (sort === 'stone' ? 0.06 * g.size : 0.01), g.z), Q.setFromAxisAngle(UP, g.turn), S.setScalar(g.size)).toArray()})), [SEEN[sort]], sort === 'tuft' ? [] : [SEEN[sort]])
     }
     /** the ground moved there: what grows goes with it */
     lift(part: Box, height: Outline) { this._layer.lift(part, (x, z) => height(x, z) - 0.02) }

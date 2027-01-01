@@ -49,6 +49,9 @@ function shaped(i: number, j: number): {x: number, z: number, line: [number, num
 export class Road {
     private _has = new Set<string>()
     clear() { this._has.clear() }
+    /** which there are; and only those again */
+    get has(): string[] { return [...this._has] }
+    set has(all: string[]) { this._has = new Set(all) }
     /** those about a place, so wide, that are not there yet: nearest first */
     lay(x: number, z: number, wide: number, ground: (x: number, z: number) => number): {faces: Face[], x: number, z: number, far: number}[] {
         const r = wide / 2, out: {faces: Face[], x: number, z: number, far: number}[] = []

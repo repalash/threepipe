@@ -2,11 +2,12 @@
 // browser (~/.aibox/host/browser.url). SCALE.md has what came out.
 // node examples/grammar-rts/tools/scale.mjs <table|times|shots|edits> [--at <address of items/index.html, or a released x.y.z>,<another>]
 //   [--land <id> --seed <n>] [--homes <n>] [--views near,half,all] [--size 1920x876 --dpr 2] [--touch] [--hour 11 --season 1.6]
-//   [--out <folder>] [--name <for its files>] [--secs 4] [--kinds 40] [--json]
+//   [--out <folder>] [--name <for its files>] [--secs 4] [--sharp 1] [--kinds 40] [--json] [--why 30]
 //   table  one picture's draw calls, instances and triangles, by pass and by kind of thing
 //   times  milliseconds a frame while the view turns a little, all versions taking turns
 //   shots  a picture of each view
 //   edits  the slowest frames after something was put down, painted, pulled, dug, taken back
+//          (--why 30: what was going on for so many milliseconds or longer without a break)
 // The worktree is served at a port of one's own: --at http://9243.threepipe.aibox.localhost/examples/grammar-rts/items/index.html
 /* eslint-disable no-shadow */
 import {mkdirSync, readFileSync, writeFileSync} from 'node:fs'
@@ -33,7 +34,7 @@ async function open(a) {
     if (/swiftshader|llvmpipe/i.test(card)) throw new Error('not the graphics card: ' + card)
     if (land) await page.evaluate(async([l, s]) => { const i = window.__items; if (i.sandbox._d.lands.now().land !== l || s) await i.sandbox._d.lands.go(l, s || undefined) }, [land, seed])
     // (as sharp as it can be, all the time: the versions are to draw the same)
-    await page.evaluate(([at_]) => { const i = window.__items; i.pace.moved = () => {}; i.pace._set(i.pace._most()); if (at_[0] || at_[1]) { const d = i.sandbox._d.time, [a, b] = d.get(); d.set(at_[0] === '' ? a : Number(at_[0]), at_[1] === '' ? b : Number(at_[1])) } }, [[hour, season]])
+    await page.evaluate(([at_]) => { const i = window.__items; i.pace.moved = () => {}; i.pace._set(at_[2] ? Number(at_[2]) : i.pace._most()); if (at_[0] || at_[1]) { const d = i.sandbox._d.time, [a, b] = d.get(); d.set(at_[0] === '' ? a : Number(at_[0]), at_[1] === '' ? b : Number(at_[1])) } }, [[hour, season, arg('sharp', '')]])
     if (homes) { const r = await page.evaluate(town, homes); console.log(short(a), 'put down', JSON.stringify(r)) }
     // (everything there is has been made)
     await settled(page)
@@ -147,15 +148,77 @@ const whole = (page, many) => page.evaluate(many => {
     const s = all.slice(6).sort((a, b) => a - b)
     return +s[s.length >> 1].toFixed(1)
 }, many)
+/** each thing one does by hand, and the frames from its start till it has come to rest: with the mouse, as a player does */
+async function edits({page}) {
+    const ev = (f, a) => page.evaluate(f, a), dot = (x, z, up = 0) => ev(([x, z, up]) => window.__items.face._around.dot(x, up, z), [x, z, up])
+    await ev(() => { const s = window.__f = {on: false, all: [], work: []}; let last = 0, t0 = 0; const f = now => { if (s.on && last) s.all.push(now - last); last = now; requestAnimationFrame(f) }; requestAnimationFrame(f); const v = window.__items.viewer; v.addEventListener('preFrame', () => { t0 = performance.now() }); v.addEventListener('postFrame', () => { if (s.on) s.work.push(performance.now() - t0) }) })
+    const why = Number(arg('why', 0)), cdp = why ? await page.context().newCDPSession(page) : null
+    if (cdp) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', {interval: 500}) }
+    /** the longest stretches in which the page did not rest, and where in the code it was */
+    const told = ({nodes, samples, timeDeltas}) => {
+        const by = new Map(nodes.map(q => [q.id, q])), up = new Map(nodes.flatMap(q => (q.children ?? []).map(c => [c, q.id]))), rests = new Set(nodes.filter(q => /^\((idle|program)\)$/.test(q.callFrame.functionName)).map(q => q.id)), runs = []
+        let run = null
+        samples.forEach((id, k) => { const ms = (timeDeltas[k] ?? 0) / 1000; if (rests.has(id)) { if (run && (run.gap += ms) > 1.5) run = null; return } if (!run) runs.push(run = {ms: 0, gap: 0, all: new Map()}); run.gap = 0; run.ms += ms; const seen = new Set(); for (let q = id; q !== undefined; q = up.get(q)) { const f = by.get(q).callFrame, n = `${f.functionName || '(nameless)'} ${f.url.split('/').pop()}:${f.lineNumber + 1}`; if (!seen.has(n)) { seen.add(n); run.all.set(n, (run.all.get(n) ?? 0) + ms) } } })
+        for (const r of runs.filter(q => q.ms > why).sort((a, b) => b.ms - a.ms).slice(0, 3)) console.log(`   ${r.ms.toFixed(0)} ms: ` + [...r.all].filter(([n, ms]) => ms > r.ms * 0.16 && !/^\(root\)/.test(n)).sort((a, b) => b[1] - a[1]).slice(0, 16).map(([n, ms]) => `${n} ${ms.toFixed(0)}`).join(' < '))
+    }
+    const during = async(name, what, rest = 900) => {
+        if (cdp) await cdp.send('Profiler.start')
+        await ev(() => { Object.assign(window.__f, {on: true, all: [], work: []}) })
+        const said = await what()
+        await page.waitForTimeout(rest)
+        const r = await ev(() => { const s = window.__f, q = (l, p) => { const o = [...l].sort((a, b) => a - b); return o.length ? +o[Math.min(o.length - 1, Math.floor(o.length * p))].toFixed(1) : 0 }; s.on = false; return {half: q(s.all, 0.5), p95: q(s.all, 0.95), worst: q(s.all, 1), slow: s.all.filter(v => v > 25).length, n: s.all.length, work: q(s.work, 0.5), most: q(s.work, 1)} })
+        const profile = cdp && (await cdp.send('Profiler.stop')).profile
+        console.log(name.padEnd(26), `${r.half} ms, 95 % ${r.p95}, slowest ${r.worst}, ${r.slow} of ${r.n} over 25; processor ${r.work}, at most ${r.most}`, said ?? '')
+        if (profile) told(profile)
+    }
+    const hall = await ev(() => { const h = window.__items.game.play.state.houses.find(q => q.type === 'hall'); return {x: h.x, z: h.z} })
+    const free = await ev(({x, z}) => { const e = window.__items.sandbox._edit, {ways} = window.__items.game.play, dry = (a, b) => { for (let i = -24; i <= 24; i += 4) for (let j = -18; j <= 18; j += 4) if (ways(a + i, b + j)) return false; return true }; for (let r = 30; r < 200; r += 4) for (let a = 0; a < 6.28; a += 0.3) { const p = [x + Math.cos(a) * r, z + Math.sin(a) * r]; if (!e.fit('house', ...p, 0, 0, undefined, false, [14, 12]).no && dry(...p)) return p } return null }, hall)
+    await ev(([x, z]) => window.__items.controls.flyTo({x, z, dist: 62, pitch: 0.6}, true), free)
+    await settled(page, 20000)
+    const mid = await dot(...free), click = async([x, y]) => { await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.up() }, drag = async([x, y], dx, dy, n = 30, wait = 16) => { await page.mouse.move(x, y); await page.mouse.down(); for (let k = 1; k <= n; k++) { await page.mouse.move(x + dx * k / n, y + dy * k / n); await page.waitForTimeout(wait) } await page.mouse.up() }
+    await during('nothing done', async() => {}, 1500)
+    await page.locator('.s-tile[aria-label=Cottage]').first().click()
+    await page.mouse.move(...mid)
+    await page.waitForFunction(() => window.__items.game.town._held.root.children.length > 1, null, {timeout: 20000})
+    await page.waitForTimeout(700)
+    await during('home carried about', async() => { for (let k = 0; k < 40; k++) { await page.mouse.move(mid[0] + 60 * Math.sin(k / 6), mid[1]); await page.waitForTimeout(16) } await page.mouse.move(...mid) }, 200)
+    const many = async() => ev(() => window.__items.game.play.state.houses.length), before = await many()
+    await during('home put down', async() => click(mid), 2200)
+    if (await many() !== before + 1) console.log('(it was not put down)')
+    await page.keyboard.press('Escape')
+    await page.waitForTimeout(900)
+    await settled(page, 20000)
+    const home = await ev(() => { const l = window.__items.game.play.state.houses.filter(h => h.looks?.Home), h = l[l.length - 1]; return h && {id: h.id, x: h.x, z: h.z} })
+    await during('home picked', async() => click(await dot(home.x, home.z, 3)), 1800)
+    if (arg('pictures', false)) await page.screenshot({path: `${out}/edits-picked.jpg`, type: 'jpeg', quality: 80})
+    const grip = page.locator('[data-grip="cottage-plot.wide"]').last(), q = await grip.boundingBox({timeout: 5000}).catch(() => null)
+    if (q) {
+        const way = await ev(() => window.__items.sandbox._grips._grips.find(g => g.spec.key === 'wide').dir), from = [q.x + q.width / 2, q.y + q.height / 2]
+        await during('home pulled wider', async() => drag(from, way[0] * 90, way[1] * 90, 60), 100)
+        await during('... and let go', async() => {}, 2500)
+    } else console.log('no grip to pull')
+    await page.keyboard.press('Escape')
+    await during('undone', async() => { await ev(() => window.__items.sandbox._undo()) }, 1500)
+    const spot = await dot(free[0] + 16, free[1] + 8)
+    await during('path painted', async() => { await ev(() => { window.__items.sandbox._tool = 'path' }); await drag(spot, -160, 40, 40) }, 1200)
+    await during('path undone', async() => { await ev(() => { window.__items.sandbox._tool = null; window.__items.sandbox._undo() }) }, 1500)
+    await during('dug', async() => { await ev(() => { const s = window.__items.sandbox; s._tab = 'ground'; s._shapes('lower') }); await drag(spot, -120, 30, 60) }, 1500)
+    await during('dug, undone', async() => { await ev(() => { const s = window.__items.sandbox; s._shaper.stop(); s._undo() }) }, 1500)
+    await during('trees painted', async() => { await ev(() => { const s = window.__items.sandbox; s._tab = 'nature'; s._adds = {grows: 'tree', looks: s._d.game.nature.species().slice(0, 2)} }); await drag(spot, -150, 30, 50) }, 2500)
+    await page.keyboard.press('Escape')
+    await during('trees undone', async() => { await ev(() => window.__items.sandbox._undo()) }, 1500)
+    await during('zoomed all the way out', async() => { for (let k = 0; k < 40; k++) { await page.mouse.wheel(0, 120); await page.waitForTimeout(30) } }, 1200)
+    await during('and in again', async() => { for (let k = 0; k < 40; k++) { await page.mouse.wheel(0, -120); await page.waitForTimeout(30) } }, 1500)
+}
 /** only one of the pages draws */
 const alone = async(pages, p) => { for (const q of pages) await q.page.evaluate(on => { window.__items.viewer.renderEnabled = on }, q === p); await p.page.bringToFront(); await p.page.waitForTimeout(250) }
 
-export {open, go, count, settled, browser, frames, out, arg, short}
+export {open, go, count, settled, browser, frames, whole, out, arg, short}
 if (process.argv[1]?.endsWith('scale.mjs')) try {
     const pages = []
     for (const a of at) { const p = await open(a); pages.push(p); if (pages.length === 1) console.log(p.card) }
     const name = arg('name', land || 'first')
-    for (const v of views) {
+    if (what === 'edits') for (const p of pages) { console.log(`==== ${short(p.a)}${homes ? `, ${homes} homes` : ''}`); await alone(pages, p); await edits(p) } else for (const v of views) {
         if (what === 'times') {
             const got = pages.map(() => [])
             for (const p of pages) { await go(p.page, v); await settled(p.page, 30000) }

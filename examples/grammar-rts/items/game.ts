@@ -171,6 +171,8 @@ export class Game {
         _viewer.scene.addObject(this.root as any, {addToRoot: true})
         this.play = new Match((item, key) => _table.number(item, key), (item, key) => _table.choice(item, key), rule => this.has(rule), _table.number('map-shape', 'size'), item => this.has(item))
         _field.lifted = part => { this.lift(part) }
+        _field.rests = () => { this._settle() }
+        _field.unrocked = () => { this._replant() }
         _field.stands = () => [...this.play.state.houses, ...this.play.state.theirs].filter(h => h.looks).map(h => [h.x, h.z, h.wide, h.deep])
         _field.lies = part => { this.shaped(part) }
         this.town = new Buildings(_table, (x, z) => _field.land.height(x, z), _field.many)
@@ -513,7 +515,7 @@ export class Game {
             bare.push(l.box)
             for (const [k, by] of l.by) { const [x, z] = k.split(',').map(Number), c = land.at(...land.middle(x, z)); if (c) cells.push({x, z, height: c.height - by}) }
         }
-        if (cells.length) { this._field.change(cells.splice(0)); for (const b of bare) this._told(b) }
+        if (cells.length) { this._field.change(cells.splice(0), true); for (const b of bare) this._told(b) }
         // (those that stand there now lie as level as they were put)
         if (bare.length) for (const b of w.buildings.values()) {
             const x = b.x - half, z = b.z - half
@@ -531,7 +533,7 @@ export class Game {
                 if (Math.abs(by) > 0.004) { cells.push({x: c.x, z: c.z, height: c.height + by}); const k = c.x + ',' + c.z; lot.by.set(k, (lot.by.get(k) ?? 0) + by) }
             }
         }
-        if (cells.length) this._field.change(cells)
+        if (cells.length) this._field.change(cells, true)
         this._clear()
         this._viewer.renderManager.resetShadows()
     }
@@ -813,7 +815,7 @@ export class Game {
         this._woods.fill([...all, ...this._rocks()])
         // (the looks are kept, and so are their materials. What stands is drawn by others, the same from near and from afar: these are for a tree
         // that falls or hangs from the hand, one of each kind, as the first time would hold the picture up)
-        for (const k of new Set(all.map(a => a.look))) for (const parts of this._looks.get(k)!.levels) for (const {material: m} of parts) m.userData.disposeOnIdle = false
+        for (const k of new Set(all.map(a => a.look))) for (const parts of this._looks.get(k)!.levels) for (const {material: own} of parts) own.userData.disposeOnIdle = false
         for (const k of new Set(all.map(a => a.look.split('.').slice(0, 2).join('.')))) { const one = all.find(a => a.look.startsWith(k))!; this.town.warm(this._looks.get(one.look)!.levels[1], true, true) }
         this._woods.update(this._viewer.scene.mainCamera as any)
         this.hanging.swept()

@@ -22,9 +22,9 @@ import {pile, pilesLost, piling} from '../looklab/stuff.js'
 import {grainLike, SandGrains} from './sand.js'
 import {fill, type Pond, pond} from './pond.js'
 import {levelled, Road, square, terrace, type Terrace, wallOf} from './roads.js'
-import {type Dots, edged, Flowers, MEADOW, type Meadow, meadowMap, meadowTexture} from './meadow.js'
-import {type Box, growing, Undergrowth} from './undergrowth.js'
-import {type Rect, footing, type Brush, GroundState, type Stroke, TICK} from './state.js'
+import {type Dots, drain, edged, Flowers, MEADOW, type Meadow, meadowMap, meadowTexture} from './meadow.js'
+import {type Box, grows, Undergrowth} from './undergrowth.js'
+import {type Rect, footing, type Brush, GroundState, type Stroke, type Taken, TICK} from './state.js'
 import {Pools, sendState} from './pools.js'
 import {load as loadRock, RockFaces} from './rockface.js'
 import {packed, Sculpt, type Shape, unpacked, type Work} from './sculpt.js'
@@ -55,6 +55,13 @@ const THIN = 1.3
 
 /** the smallest part that holds both */
 const spread = (a: Box | null, b: Box): Box => a ? [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])] : b
+
+/** whether a thing that stands there has to do with that part */
+const near = ([x0, z0, x1, z1]: Box) => ({about: [x, z, r]}: {about: [number, number, number]}) => x > x0 - r - 3 && x < x1 + r + 3 && z > z0 - r - 3 && z < z1 + r + 3
+
+/** the land as it was before a stroke, in tiles of so many samples a side: taken before anything in them is other */
+interface Before {land: Land, tiles: Map<number, Taken>, streams: ReturnType<Streams['take']>, stones: number, walls: number, road: string[]}
+const KEPT = 64
 
 export class Field {
     land!: Land
@@ -123,6 +130,7 @@ export class Field {
         r.addEventListener('preRender', () => {
             this.many.root.visible = !!this.ground?.root.visible
             if (piling() && pile(r.webglRenderer)) r.resetShadows()
+            this.many.sun = UNDER.labSunDir.value
             this.many.time = this.grass?.uniforms.streamTime.value ?? 0
             if (this.many.update(scene.mainCamera, r.webglRenderer)) r.resetShadows()
         })
@@ -296,6 +304,8 @@ export class Field {
         this.state?.crops.dispose()
         this.state?.levels.dispose()
         this.state = new GroundState(this.land)
+        this.state.send = (t, rect) => { if (!resend(this._v.viewer.renderManager.webglRenderer, t, rect)) t.needsUpdate = true }
+        this._before = null
         this.streams ??= new Streams(this._wet, this._stateUniforms(), this.grass.uniforms as any, this.many)
         this.streams.clear()
         // (its water first: a stream drawn over it has its own level)
@@ -432,10 +442,11 @@ export class Field {
     private _awaits = 0
     /** nothing grows yet: what grew on the land before is gone */
     private _bare() { this._meadow = undefined; for (const o of [this.flowers?.root, this.undergrowth?.root]) if (o) o.visible = false }
-    wooded(trees: [x: number, z: number, r: number][]) { this._trees = trees; this._awaits = 0; if (this._meadow) this._regrow(); else if (this.land) { this._sow(); this.grass.refresh() } }
+    wooded(trees: [x: number, z: number, r: number][]) { this._trees = trees; this._awaits = 0; if (this._meadow) { this._replanted = true; this._regrow() } else if (this.land) { this._sow(); this.grass.refresh() } }
     /** what kind of meadow it is at each place, from the land as it lies (meadow.ts) */
     private _sow() {
         this._awaits = 0
+        this._growth = null
         for (const o of [this.flowers?.root, this.undergrowth?.root]) if (o) o.visible = true
         const {big} = this.land, size = this.land.like.size, t = this.table, own = (k: keyof typeof MEADOW) => t.items.get('field')?.settings?.[k] ? t.number('field', k) : MEADOW[k]
         this._meadow = meadowMap(size, (x, z) => this.land.height(x, z), {tones: 1, flowers: own('flowers'), bare: own('bare'), long: own('long')}, this._trees, this._in.village?.gardens, this._in.village?.calm, big ? {grass: (x, z) => big.cover(x, z) === 0, wet: big.wet} : undefined)
@@ -455,27 +466,39 @@ export class Field {
     private _grew = 0
     /** what grows, made again where anything is other than it was: a few thousandths of a second, where all of it takes a fifth */
     private _regrow() {
-        const m = this._meadow
-        if (!m) return
-        const half = m.size / 2, dots = ([a, b, c, d]: Box): Dots => { const k = (v: number) => Math.min(m.n - 1, Math.max(0, v)); return [k(Math.floor(a + half)), k(Math.floor(b + half)), k(Math.ceil(c + half)), k(Math.ceil(d + half))] }
-        const part = m.again(this._trees, this._lifted && dots(this._lifted))
-        if (part) this._dirty = spread(this._dirty, [part[0] - half, part[1] - half, part[2] - half, part[3] - half])
-        const of = this._dirty
-        if (!of) return
-        edged(m, this._stood, dots(of))
-        this.grass.uniforms.meadowMap.value.needsUpdate = true
-        if (part) this.flowers!.set(m, m.size, part)
-        this._undergrow(of)
-        this.grass.refresh()
+        if (!this._meadow || this._growth || !this._dirty && !this._lifted && !this._replanted) return
+        this._growth = this._grows(this._meadow, this._dirty, this._lifted)
         this._dirty = this._lifted = null
-        this._grew = performance.now()
+        this._replanted = false
     }
+    /** other trees stand on it */
+    private _replanted = false
+    /** what is growing again, a few milliseconds of each picture */
+    private _growth: Generator<void, void> | null = null
+    private* _grows(m: Meadow, of: Box | null, lifted: Box | null): Generator<void, void> {
+        const half = m.size / 2, dots = ([a, b, c, d]: Box): Dots => { const k = (v: number) => Math.min(m.n - 1, Math.max(0, v)); return [k(Math.floor(a + half)), k(Math.floor(b + half)), k(Math.ceil(c + half)), k(Math.ceil(d + half))] }
+        const part = yield* m.going(this._trees, lifted && dots(lifted))
+        if (part) of = spread(of, [part[0] - half, part[1] - half, part[2] - half, part[3] - half])
+        if (!of) return
+        edged(m, this._stood.filter(near(of)), dots(of))
+        this.grass.uniforms.meadowMap.value.needsUpdate = true
+        yield
+        if (part) { this.flowers!.set(m, m.size, part); yield }
+        yield* this._undergrows(of)
+        this.grass.refresh()
+        this._grew = performance.now()
+        this._v.viewer.renderManager.resetShadows()
+        this._v.viewer.setDirty()
+    }
+    /** all that is to grow again has grown */
+    grown() { this._regrow(); while (this._growth) if (this._growth.next().done) { this._growth = null; this._regrow() } }
     undergrowth?: Undergrowth
     /** weeds, ferns, tufts and stones where they would grow, and nothing stands */
-    private _undergrow(part?: Box) {
+    private _undergrow(part?: Box) { drain(this._undergrows(part)) }
+    private* _undergrows(part?: Box): Generator<void, void> {
         const m = this._meadow!, half = m.size / 2, {sand, coast} = this.land.like, u = this.undergrowth ??= new Undergrowth(() => rock(this.table), this.many)
-        const free = (x: number, z: number) => this.land.surface(x, z)[1] > 0.75 && !(sand > 0 && Math.hypot(x - SAND_AT[0], z - SAND_AT[1]) < sand + 1.5) && this._turfAt(x, z) && this._stood.every(({of, about: [a, b, far]}) => Math.abs(x - a) > far + 1 || Math.abs(z - b) > far + 1 || of(x, z) < -0.3)
-        const now = coast || this.land.relief ? [] : growing(m, (x, z) => m.wood[Math.round(z + half) * m.n + Math.round(x + half)], free, part), height = (x: number, z: number) => this.land.height(x, z)
+        const stood = part ? this._stood.filter(near(part)) : this._stood, free = (x: number, z: number) => this.land.surface(x, z)[1] > 0.75 && !(sand > 0 && Math.hypot(x - SAND_AT[0], z - SAND_AT[1]) < sand + 1.5) && this._turfAt(x, z) && stood.every(({of, about: [a, b, far]}) => Math.abs(x - a) > far + 1 || Math.abs(z - b) > far + 1 || of(x, z) < -0.3)
+        const now = coast || this.land.relief ? [] : yield* grows(m, (x, z) => m.wood[Math.round(z + half) * m.n + Math.round(x + half)], free, part), height = (x: number, z: number) => this.land.height(x, z)
         if (part) u.patch(part, now, height); else u.set(now, height)
         this.grass.root.add(u.root)
     }
@@ -705,6 +728,7 @@ export class Field {
         this._mark({rect, heights: true})
     }
     private _mark({rect: [a, b, c, d], heights}: {rect: [number, number, number, number], heights: boolean}) {
+        if (this._before) { const wide = Math.ceil(this.state.n / KEPT), has = this._before.tiles; for (let q = Math.floor(b / KEPT); q <= Math.floor(d / KEPT) && this._before; q++) for (let p = Math.floor(a / KEPT); p <= Math.floor(c / KEPT); p++) if (!has.has(q * wide + p)) { this._before = null; break } }
         const F = Land.FINE, s = this.land.like.size / 2, part: Box = [a / F - s, b / F - s, c / F - s, d / F - s]
         this._dirty = spread(this._dirty, part)
         if (heights) this._lifted = spread(this._lifted, part)
@@ -726,11 +750,12 @@ export class Field {
     /** One stroke of a brush goes on: from its last place to here. A stream is made when it is finished (`stroke`) */
     paint(tool: Brush, wide: number, x: number, z: number, /** it is held still there: once more */ again = false, /** of a rock: what kind */ like?: string) {
         const s = this._going
-        if (!s) this._was.clear()
+        if (!s) { this._was.clear(); this._begins() }
         // (the water stays while one paints elsewhere)
         const from = s ? this._last : [x, z], reach = wide + 3
         const wet = this.pools.at([Math.min(from[0], x) - reach, Math.min(from[1], z) - reach, Math.max(from[0], x) + reach, Math.max(from[1], z) + reach], this.land.like.size / 2)
         if (wet) this._dry()
+        { const far = wide * 1.5 + 4; this._keeps(this.state.rect(Math.min(from[0], x) - far, Math.min(from[1], z) - far, Math.max(from[0], x) + far, Math.max(from[1], z) + far)) }
         if (tool === 'rock') {
             const to: [number, number][] = s ? GroundState.dabs({tool, wide, at: [...this._last, x, z]}).slice(1) : [[x, z]]
             if (!s) this._going = {tool, wide, at: [], like}
@@ -766,7 +791,7 @@ export class Field {
     private _going: Stroke | null = null
     private _last: [number, number] = [0, 0]
     /** the brush is lifted: that stroke is kept */
-    lift() { if (this._going) this.strokes.push(this._going); this._going = null; this._wetAgain(); this._stands(); this._v.viewer.renderManager.resetShadows() }
+    lift() { if (this._going) { this.strokes.push(this._going); this._kept(this._going) } this._going = null; this._wetAgain(); this._strewn = performance.now(); this._v.viewer.renderManager.resetShadows() }
     /** a stream drawn to and fro over the same place: most of it would run over itself, so it is a pond as wide as what was drawn */
     private _zigzag({tool, at, wide}: Stroke): boolean {
         if (tool !== 'stream') return false
@@ -788,8 +813,13 @@ export class Field {
     /** a whole stroke at once; whether it could be done */
     stroke(s: Stroke, fresh = true): boolean {
         this._dry()
+        this._begins()
+        let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity
+        for (let k = 0; k < s.at.length; k += 2) { x0 = Math.min(x0, s.at[k]); z0 = Math.min(z0, s.at[k + 1]); x1 = Math.max(x1, s.at[k]); z1 = Math.max(z1, s.at[k + 1]) }
+        const far = s.wide * 1.5 + 16
+        if (s.tool !== 'shape') this._keeps(this.state.rect(x0 - far, z0 - far, x1 + far, z1 + far))
         const did = this._do(s, fresh)
-        if (did) this.strokes.push(s)
+        if (did) { this.strokes.push(s); this._kept(s) }
         this._wetAgain()
         if (!did) return false
         this._stands()
@@ -804,9 +834,55 @@ export class Field {
         const s = all ? undefined : this.strokes[this.strokes.length - 1], o = s?.tool === 'shape' ? this._shapes.get(s) ?? (s.like ? unpacked(s.like) : null) : null
         // (a shape goes back by itself, seen; anything else: the land made again without it)
         if (s && o) { this.strokes.pop(); this._shapes.delete(s); this._note(o.part); this._backs.push({o, k: 0, to: 1}); this._v.viewer.setDirty(); return true }
+        if (s && !all && this._put(s)) return true
         if (all) this.strokes.length = 0; else this.strokes.pop()
         this.again()
         return false
+    }
+    // ── a stroke taken back where it lies: the land as it was there before it
+    private _before: Before | null = null
+    private _olds = new WeakMap<Stroke, Before>()
+    private _begins() { this._before = {land: this.land, tiles: new Map(), streams: this.streams.take(), stones: this._stones?.count ?? 0, walls: this._walls?.count ?? 0, road: this._road.has} }
+    /** something is about to be other there */
+    private _keeps([i0, j0, i1, j1]: Rect) {
+        const b = this._before, n = this.state.n, wide = Math.ceil(n / KEPT)
+        if (!b) return
+        for (let q = Math.floor(j0 / KEPT); q <= Math.floor(j1 / KEPT); q++) for (let p = Math.floor(i0 / KEPT); p <= Math.floor(i1 / KEPT); p++) { const k = q * wide + p; if (!b.tiles.has(k)) b.tiles.set(k, this.state.take([p * KEPT, q * KEPT, Math.min(n - 1, (p + 1) * KEPT - 1), Math.min(n - 1, (q + 1) * KEPT - 1)])) }
+    }
+    /** (only the last ones are remembered: each may be some megabytes) */
+    private _last20: Stroke[] = []
+    private _kept(s: Stroke) { if (this._before) this._olds.set(s, this._before); this._before = null; this._last20.push(s); if (this._last20.length > 20) this._olds.delete(this._last20.shift()!) }
+    /** what the land was levelled by since is undone first (items/game.ts) */
+    rests: () => void = () => { /* the page's */ }
+    /** rock that was painted is there no more */
+    unrocked: () => void = () => { /* the page's */ }
+    private _put(s: Stroke): boolean {
+        const b = this._olds.get(s)
+        // (what it did outside of what was kept cannot be put back)
+        if (!b || b.land !== this.land || this.strokes[this.strokes.length - 1] !== s) return false
+        this.rests()
+        this._dry()
+        this.strokes.pop()
+        this._olds.delete(s)
+        this._was.clear()
+        let rect: Rect | null = null
+        for (const t of b.tiles.values()) { this.state.put(t); const r: Rect = t.rect; rect = rect ? [Math.min(rect[0], r[0]), Math.min(rect[1], r[1]), Math.max(rect[2], r[2]), Math.max(rect[3], r[3])] : [...r] }
+        this.streams.put(b.streams)
+        this._stones?.cut(b.stones)
+        this._walls?.cut(b.walls)
+        this._road.has = b.road
+        this._rises = []
+        this._coming = []
+        this._flooded()
+        const heights = ['stream', 'pond', 'terrace', 'dig', 'raise'].includes(s.tool)
+        if (rect) this._mark({rect, heights})
+        this._wetAgain()
+        this._strewn = performance.now()
+        if (rect && heights) this.lies(this._box(rect))
+        if (s.tool === 'rock') this.unrocked()
+        this._v.viewer.renderManager.resetShadows()
+        this._v.viewer.setDirty()
+        return true
     }
     /** one that was taken back is done again: a shape is seen to rise as it went */
     redo(s: Stroke) {
@@ -1045,9 +1121,11 @@ export class Field {
         if (this.handled && this.rocks!.step(this.land, k => this.moved(k), this._at, this.land.water?.level ?? -1e9)) { this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
         if (this._strewn && !this.shaping && !this._going && performance.now() - this._strewn > 450) { this._strewn = 0; this._stands(); this._v.viewer.setDirty() }
         if (!this.shaping && (this._dirty || this._lifted) && (performance.now() - this._touched > 150 || performance.now() - this._grew > 300)) this._regrow()
+        if (this._growth) { const until = performance.now() + 4; while (this._growth && performance.now() < until) if (this._growth.next().done) this._growth = null }
         if (this._changed) {
-            this.ground.update(this._changed.rect, this._changed.heights)
-            if (this._changed.heights) { this.grass.span = this.ground.span; this._v.viewer.renderManager.resetShadows() }
+            const {rect, heights} = this._changed, renderer = this._v.viewer.renderManager.webglRenderer
+            this.ground.update(rect, heights, renderer)
+            if (heights) { this._lived = performance.now(); if (!resend(renderer, this.ground.sand, rect)) this.ground.sand.needsUpdate = true; this.grass.span = this.ground.span; this._v.viewer.renderManager.resetShadows() }
             this.grass.refresh()
             this.grains.refresh()
             this._sown()
@@ -1058,7 +1136,7 @@ export class Field {
         this.sky.mesh.visible = this.ground.root.visible
         const cam = this._v.viewer.scene.mainCamera, /* (as many blades as a plain screen shows: on a sharp one they would be thinner than one sees) */ plain = m.renderSize.y * Math.min(m.renderScale, 1), blades = this.grass.update(cam, plain)
         if (this.ground.far(cam.position, plain / (2 * Math.tan((cam as unknown as PerspectiveCamera).fov * Math.PI / 360)))) { this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
-        if (this.many.waits && this.many.work(6)) { this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
+        if (this.many.waits && this.many.work(this._growth ? 2.5 : 5)) { this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
         const on = this.ground.root.visible
         this.crags?.update(on && !!this.land.big)
         this.dry.update(on)

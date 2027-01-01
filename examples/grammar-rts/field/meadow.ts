@@ -50,10 +50,12 @@ function spots(cell: number, k: number, some: number, large: [number, number]) {
     }
 }
 
+/** all of it at once */
+export function drain<T>(g: Generator<void, T>): T { for (;;) { const r = g.next(); if (r.done) return r.value } }
 /** a part of the picture: its dots, from and to */
 export type Dots = [i0: number, j0: number, i1: number, j1: number]
 type Tree = [x: number, z: number, r: number]
-export interface Meadow {data: Uint8Array, n: number, /** how high the grass is without what stands on it */ grown: Uint8Array, /** how much it is under trees (0 … 1) */ wood: Float32Array, size: number, /** other trees stand on it, or a part of the land lies higher or lower: only what is about those is made again, and that part is returned (null: all is as it was) */ again(trees: Tree[], lifted?: Dots | null): Dots | null}
+export interface Meadow {data: Uint8Array, n: number, /** how high the grass is without what stands on it */ grown: Uint8Array, /** how much it is under trees (0 … 1) */ wood: Float32Array, size: number, /** as `again`, bit by bit */ going(trees: Tree[], lifted?: Dots | null): Generator<void, Dots | null>, /** other trees stand on it, or a part of the land lies higher or lower: only what is about those is made again, and that part is returned (null: all is as it was) */ again(trees: Tree[], lifted?: Dots | null): Dots | null}
 /** The picture of it: `height` of the land, where the trees are (their places and how far their crowns reach) */
 export function meadowMap(size: number, height: Outline, like: MeadowLike, trees: [x: number, z: number, r: number][], /** where all is in flower, and where no earth lies bare */ gardens: [x: number, z: number, r: number][] = [], calm: [x: number, z: number, r: number][] = [], /** the Big land: whether grass grows there at all, and how wet it is (0 … 1) */ climate?: {grass: (x: number, z: number) => boolean, wet: Outline}): Meadow {
     const n = Math.round(size) + 1, half = size / 2, h = new Float32Array(n * n), raw = new Uint8Array(n * n * 4), data = new Uint8Array(n * n * 4), grown = new Uint8Array(n * n), wood = new Float32Array(n * n), edge = new Float32Array(n * n)
@@ -66,13 +68,14 @@ export function meadowMap(size: number, height: Outline, like: MeadowLike, trees
     for (const [gx, gz, r] of gardens) near([gx, gz, r], 1, all, (k, x, z) => { loves[k] = Math.max(loves[k], 1 - Math.hypot(x - gx, z - gz) / r) })
     for (const [gx, gz, r] of calm) near([gx, gz, r], 1, all, (k, x, z) => { if (Math.hypot(x - gx, z - gz) < r) quiets[k] = 1 })
     const drift = spots(19, 40, 0.30 + 0.75 * like.flowers, [3.5, 13]), bald = spots(17, 60, 0.12 + 0.75 * like.bare, [1.6, 5.5]), high = spots(11, 80, 0.15 + 0.8 * like.long, [2, 7])
-    const make = (part: Dots, stand: Tree[]) => {
+    /** (a row at a time: whoever has no time for all of it goes on later) */
+    const make = function* (part: Dots, stand: Tree[]): Generator<void, void> {
         const [i0, j0, i1, j1] = part
         for (let j = j0; j <= j1; j++) { wood.fill(0, j * n + i0, j * n + i1 + 1); edge.fill(0, j * n + i0, j * n + i1 + 1) }
         for (const t of stand) near(t, 4, part, (k, x, z) => { const d = Math.hypot(x - t[0], z - t[1]); wood[k] = Math.max(wood[k], 1 - smooth(t[2] * 0.6, t[2] + 4, d)); edge[k] = Math.max(edge[k], 0.8 * (1 - smooth(0.5, 1.7, d))) })
         for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
             const k = j * n + i, x = i - half, z = j - half
-            if (climate && !climate.grass(x, z)) { raw[k * 4] = 110; raw[k * 4 + 3] = 255 * USUAL; continue }
+            if (climate && !climate.grass(x, z)) { raw[k * 4] = 110; raw[k * 4 + 3] = 255 * USUAL; if (i === i1) yield; continue }
             // wet: where water would gather; and large slow changes, bent, that no slope explains
             const hollow = (about[k] - h[k]) * 0.9 + (wide[k] - h[k]) * 0.16, bx = x + 26 * noise(x / 47, z / 47, 1), bz = z + 26 * noise(x / 47, z / 47, 2)
             let lush = 0.5 + hollow * 0.9 + 0.75 * (noise(bx / 58, bz / 58, 3) - 0.5) + 0.5 * (noise(bx / 21, bz / 21, 4) - 0.5) + 0.16 * (noise(x / 6, z / 6, 5) - 0.5) + 0.35 * wood[k] + (climate ? 1.1 * (climate.wet(x, z) - 0.5) : 0)
@@ -87,6 +90,7 @@ export function meadowMap(size: number, height: Outline, like: MeadowLike, trees
             raw[k * 4 + 1] = Math.max(flowers, many) * 255
             raw[k * 4 + 2] = (Math.floor(kind * FLOWERS.length) + 0.5) / FLOWERS.length * 255
             raw[k * 4 + 3] = 255 * (bare > 0.02 && !quiet ? USUAL * (1 - bare) : USUAL + (1 - USUAL) * Math.min(1, tall))
+            if (i === i1) yield
         }
         // (a drift's kind reaches past its edge: so no other kind shows between two; that of the dots just outside too)
         for (let j = Math.max(0, j0 - 1); j <= Math.min(n - 1, j1 + 1); j++) for (let i = Math.max(0, i0 - 1); i <= Math.min(n - 1, i1 + 1); i++) {
@@ -99,8 +103,8 @@ export function meadowMap(size: number, height: Outline, like: MeadowLike, trees
         }
     }
     let stand = trees
-    make(all, stand)
-    return {data, n, size, wood, grown, again: (now, lifted) => {
+    drain(make(all, stand))
+    const going = function* (now: Tree[], lifted?: Dots | null): Generator<void, Dots | null> {
         const key = (t: Tree) => t.join(), was = new Set(stand.map(key)), is = new Set(now.map(key)), other = [...stand.filter(t => !is.has(key(t))), ...now.filter(t => !was.has(key(t)))]
         stand = now
         if (!other.length && !lifted) return null
@@ -112,12 +116,14 @@ export function meadowMap(size: number, height: Outline, like: MeadowLike, trees
             const [i0, j0, i1, j1] = more(part, WIDE * 2), w = i1 - i0 + 1, d = j1 - j0 + 1, of = new Float32Array(w * d)
             for (let j = lifted[1]; j <= lifted[3]; j++) for (let i = lifted[0]; i <= lifted[2]; i++) h[j * n + i] = height(i - half, j - half)
             for (let j = 0; j < d; j++) of.set(h.subarray((j + j0) * n + i0, (j + j0) * n + i1 + 1), j * w)
-            for (const [to, r] of [[about, NEAR], [wide, WIDE]] as const) { const m = mean(of, w, d, r); for (let j = part[1]; j <= part[3]; j++) for (let i = part[0]; i <= part[2]; i++) to[j * n + i] = m[(j - j0) * w + i - i0] }
+            yield
+            for (const [to, r] of [[about, NEAR], [wide, WIDE]] as const) { yield; const m = mean(of, w, d, r); for (let j = part[1]; j <= part[3]; j++) for (let i = part[0]; i <= part[2]; i++) to[j * n + i] = m[(j - j0) * w + i - i0] }
         }
         for (const [x, z, r] of other) { part[0] = Math.min(part[0], c(Math.floor(x - r - 4 + half))); part[1] = Math.min(part[1], c(Math.floor(z - r - 4 + half))); part[2] = Math.max(part[2], c(Math.ceil(x + r + 4 + half))); part[3] = Math.max(part[3], c(Math.ceil(z + r + 4 + half))) }
-        make(part, now)
+        yield* make(part, now)
         return more(part, 1)
-    }}
+    }
+    return {data, n, size, wood, grown, going, again: (now, lifted) => drain(going(now, lifted))}
 }
 /** What stands on it now: long grass against it, where nobody mows (`part`: only there is anything other than before) */
 export function edged(m: Meadow, stood: {of: Outline, about: [number, number, number]}[], [a0, b0, a1, b1]: Dots = [0, 0, m.n - 1, m.n - 1]) {

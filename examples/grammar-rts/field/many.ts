@@ -183,6 +183,8 @@ export class Many {
     /** triangles drawn of each layer */
     readonly drawn = new Map<Layer, number>()
     private _stirred = true
+    /** the way to the sun (or the moon) */
+    sun = {x: 0, y: 1, z: 0}
     private _looked = ''
 
     constructor() {
@@ -421,7 +423,7 @@ export class Many {
     // ── each picture
     /** Who is in the picture, and as what; whether anything is other than before. Once for each picture, before it is drawn */
     update(camera: Camera, renderer: WebGLRenderer): boolean {
-        const e = camera.matrixWorld.elements, p = camera.projectionMatrix.elements, looked = [e[0], e[1], e[2], e[8], e[9], e[10], e[12], e[13], e[14], p[0], p[5]].map(v => v.toFixed(4)).join() + this.layers.map(l => l.on ? l.sharp : 'x').join()
+        const e = camera.matrixWorld.elements, p = camera.projectionMatrix.elements, looked = [e[0], e[1], e[2], e[8], e[9], e[10], e[12], e[13], e[14], p[0], p[5]].map(v => v.toFixed(4)).join() + this.layers.map(l => l.on ? l.sharp : 'x').join() + this.sun.x.toFixed(3) + this.sun.z.toFixed(3)
         for (const page of this._pages) page.send(renderer)
         this._places.send(renderer)
         if (!this._stirred && looked === this._looked) return false
@@ -429,22 +431,28 @@ export class Many {
         this._stirred = false
         this._pictures++
         this._wanted.clear()
-        const seen = sight(camera), ex = e[12], ey = e[13], ez = e[14], bunches: [Bunch, number][] = []
+        const inside = sight(camera, 0), {x: sx, y: sy, z: sz} = this.sun, ex = e[12], ey = e[13], ez = e[14], bunches: [Bunch, number, boolean][] = []
         this.drawn.clear()
-        for (const l of this.layers) if (l.on) for (const b of l.bunches.values()) if (seen(b.x, b.y, b.z, b.r)) bunches.push([b, Math.hypot(ex - b.x, ey - b.y, ez - b.z) - b.r])
+        for (const l of this.layers) if (l.on) for (const b of l.bunches.values()) {
+            const own = inside(b.x, b.y, b.z, b.r)
+            // (or its shadow is: along the way the light goes, as far as a thing so high throws it)
+            if (own || throws(inside, b.x, b.y, b.z, b.r, sx, sy, sz)) bunches.push([b, Math.hypot(ex - b.x, ey - b.y, ez - b.z) - b.r, own])
+        }
         // (the nearest first: what stands behind it need not be painted)
         bunches.sort((a, b) => a[1] - b[1])
         for (const l of this._lists) l.n = l.m = 0
-        for (const [b] of bunches) {
-            const {sharp} = b.layer
+        for (const [b, , own] of bunches) {
+            const {sharp} = b.layer, all = b.r < 8
             let triangles = 0
             for (let k = 0; k < b.n; k++) {
                 const dx = ex - b.at[k * 4], dy = ey - b.at[k * 4 + 1], dz = ez - b.at[k * 4 + 2], size = b.at[k * 4 + 3], kind = b.kinds[k], {levels} = kind, slot = b.slots[k]
                 if (!size) continue
                 const away = Math.sqrt(dx * dx + dy * dy + dz * dz) / sharp
                 if (away > b.most[k]) continue
+                const r0 = size * kind.reach * 1.3, x = b.at[k * 4], y = b.at[k * 4 + 1], z = b.at[k * 4 + 2], on = own && (all || inside(x, y, z, r0))
+                if (!on && !all && !throws(inside, x, y, z, r0, sx, sy, sz)) continue
                 const n = level(b.far, away, levels.length), m = b.shadow === b.far ? n : level(b.shadow, away, levels.length), seen_ = n < 0 ? null : this._there(kind, n, away)
-                if (seen_) for (const r of seen_) { this._put(this._lists[r.way], r, slot, false); triangles += r.pieces * PIECE / 3 }
+                if (seen_ && on) for (const r of seen_) { this._put(this._lists[r.way], r, slot, false); triangles += r.pieces * PIECE / 3 }
                 const shade = m < 0 ? null : m === n ? seen_ : this._there(kind, m, away)
                 if (shade) for (const r of shade) this._put(this._lists[r.way], r, slot, true)
             }
@@ -481,6 +489,12 @@ export class Many {
     }
     /** how much it holds */
     get holds() { return {corners: this._used * PIECE, pages: this._pages.length, waits: this._wanted.size, places: this._slots - this._spare.length, pieces: this._lists.map(l => [l.n, l.m])} }
+}
+/** whether the shadow of a round thing may fall into the picture (the sun stands that way) */
+function throws(inside: ReturnType<typeof sight>, x: number, y: number, z: number, r: number, sx: number, sy: number, sz: number): boolean {
+    const long = Math.min(60, r * 2 / Math.max(0.2, sy))
+    for (let d = 0; d <= long; d += Math.max(4, r)) if (inside(x - sx * d, y - sy * d, z - sz * d, r)) return true
+    return inside(x - sx * long, y - sy * long, z - sz * long, r)
 }
 /** which of its levels a thing is drawn with, so far off (-1: none) */
 const level = (far: ArrayLike<number>, away: number, levels: number) => { for (let n = 0; n < far.length && n < levels; n++) if (away < far[n]) return n; return -1 }

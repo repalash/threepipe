@@ -1,6 +1,8 @@
 import {BufferAttribute, BufferGeometry, type Material, type Matrix4, type PhysicalMaterial, Vector3} from 'threepipe'
 import {lighter} from '../looklab/plants.js'
+import {KIND, surfaces} from '../looklab/style.js'
 import {laidBy, stuffOf, wholeStuff} from '../looklab/stuff.js'
+import {drain} from '../field/meadow.js'
 import {heart, mesh as leavesMesh, thin} from './woods.js'
 
 // Homes from afar. The nearer ones are drawn each by itself, in every piece. From where a board is a few dots wide it has no cut
@@ -19,12 +21,13 @@ const keep = (g: BufferGeometry) => { g.userData.disposeOnIdle = false; return g
 const made = new WeakMap<BufferGeometry, Partial<Record<How, BufferGeometry>>>()
 
 /** a piece's shape as it is from there */
-export function simpler(g: BufferGeometry, how: How): BufferGeometry {
+export const simpler = (g: BufferGeometry, how: How): BufferGeometry => drain(simplifying(g, how))
+export function* simplifying(g: BufferGeometry, how: How): Generator<void, BufferGeometry> {
     if (how === 'near') return g
     let own = made.get(g)
     if (!own) made.set(g, own = {})
     if (g.userData.leaf) return own[how] ??= foliage(g, how)
-    return how === 'light' ? g : own.far ??= boards(g)
+    return how === 'light' ? g : own.far ??= yield* boarding(g)
 }
 /** fewer and larger leaves, before the dark of the crowns they grow on */
 function foliage(g: BufferGeometry, how: How): BufferGeometry {
@@ -41,24 +44,28 @@ const a = new Vector3(), b = new Vector3(), c = new Vector3(), n = new Vector3()
 /** no wider than this is a board or a post (metres) */
 const BOARD = 0.42
 /** its triangles by what hangs together by its corners */
-function apart(g: BufferGeometry): Map<number, number[]> {
+function* apart(g: BufferGeometry): Generator<void, Map<number, number[]>> {
     const p = g.attributes.position, ix = g.index, count = ix?.count ?? p.count, at = (k: number) => ix ? ix.getX(k) : k, of = new Int32Array(count / 3).map((_, k) => k), top = (k: number) => { while (of[k] !== k) k = of[k] = of[of[k]]; return k }, seen = new Map<number, number>()
     for (let t = 0; t < of.length; t++) for (let q = 0; q < 3; q++) {
         const k = at(t * 3 + q), key = (Math.round(p.getX(k) * 500) * 40009 + Math.round(p.getY(k) * 500)) * 40009 + Math.round(p.getZ(k) * 500), was = seen.get(key)
         if (was === undefined) seen.set(key, t); else of[top(t)] = top(was)
+        if (!q && t % 1200 === 1199) yield
     }
+    yield
     const all = new Map<number, number[]>()
     for (let t = 0; t < of.length; t++) { const k = top(t), l = all.get(k); if (l) l.push(t); else all.set(k, [t]) }
     return all
 }
 /** Its boards and posts as plain boxes, everything else as it is. A board is what hangs together by its corners and is long and thin */
-export function boards(g: BufferGeometry): BufferGeometry {
+export const boards = (g: BufferGeometry): BufferGeometry => drain(boarding(g))
+function* boarding(g: BufferGeometry): Generator<void, BufferGeometry> {
     const p = g.attributes.position, ix = g.index, at = (k: number) => ix ? ix.getX(k) : k
     if ((ix?.count ?? p.count) < 60) return g
-    const all = apart(g), names = Object.keys(g.attributes), out = Object.fromEntries(names.map(k => [k, [] as number[]]))
+    const all = yield* apart(g), names = Object.keys(g.attributes), out = Object.fromEntries(names.map(k => [k, [] as number[]]))
     const copy = (k: number) => { for (const w of names) { const from = g.attributes[w]; for (let d = 0; d < from.itemSize; d++) out[w].push(from.getComponent(k, d)) } }
-    let less = false
+    let less = false, done = 0
     for (const l of all.values()) {
+        if ((done += l.length) > 500) { done = 0; yield }
         const box = l.length > 12 ? boxOf(p, l.flatMap(t => [at(t * 3), at(t * 3 + 1), at(t * 3 + 2)])) : null
         if (!box) { for (const t of l) for (let q = 0; q < 3; q++) copy(at(t * 3 + q)); continue }
         less = true
@@ -165,31 +172,82 @@ function laid(g: BufferGeometry, name: string, size: number, to: Float32Array, a
 
 /** how large a cell is, the corners in which are one (metres): of a home that is some way off, and of one far off */
 export const COARSE = {far: 0.22, off: 0.6}
+const sparse = new WeakMap<BufferGeometry, BufferGeometry>()
+/** Loose small things, blossoms on a bush, from far off: one of four, twice as large */
+export function sparser(g: BufferGeometry): BufferGeometry {
+    const was = sparse.get(g)
+    if (was) return was
+    const ix = g.index, at = (k: number) => ix ? ix.getX(k) : k, all = [...drain(apart(g)).values()].filter((_, k) => k % 4 === 0), many = all.reduce((s, l) => s + l.length, 0) * 3, r = new BufferGeometry()
+    for (const [name, from] of Object.entries(g.attributes)) {
+        const to = new Float32Array(many * from.itemSize)
+        let o = 0
+        for (const l of all) {
+            const mid = new Array<number>(from.itemSize).fill(0)
+            if (name === 'position') for (const t of l) for (let q = 0; q < 3; q++) for (let d = 0; d < 3; d++) mid[d] += from.getComponent(at(t * 3 + q), d) / (l.length * 3)
+            for (const t of l) for (let q = 0; q < 3; q++) for (let d = 0; d < from.itemSize; d++) { const v = from.getComponent(at(t * 3 + q), d); to[o++] = name === 'position' ? mid[d] + (v - mid[d]) * 2 : v }
+        }
+        r.setAttribute(name, new BufferAttribute(to, from.itemSize))
+    }
+    sparse.set(g, keep(r))
+    return r
+}
+/** a piece that is no crown, from so far off that corners in a cell are one */
+export const farther = (p: Part, cell: number): BufferGeometry => drain(farthering(p, cell))
+export function* farthering(p: Part, cell: number): Generator<void, BufferGeometry> {
+    if (surfaces.get(p.material)?.kind === KIND.flower) return cell === COARSE.off ? sparser(p.geometry) : p.geometry
+    return yield* coarsening(yield* simplifying(p.geometry, 'far'), cell)
+}
 const coarse = new WeakMap<BufferGeometry, Map<number, BufferGeometry>>()
 /** A shape for so far off that hardly a detail as small as `cell` (metres) is seen: corners that lie in one cell are one, the outermost of them,
  * and what falls flat is gone. A board stays, without its ends and its underside; what is much smaller than a cell goes */
-export function coarser(g: BufferGeometry, cell: number): BufferGeometry {
+export const coarser = (g: BufferGeometry, cell: number): BufferGeometry => drain(coarsening(g, cell))
+function* coarsening(g: BufferGeometry, cell: number): Generator<void, BufferGeometry> {
     const was = coarse.get(g)?.get(cell), least = cell * cell / 3
     if (was) return was
-    const p = g.attributes.position, ix = g.index, at = (k: number) => ix ? ix.getX(k) : k, lo = new Vector3(), hi = new Vector3(), mid = new Vector3(), keep_: number[] = [], moved = new Map<number, number>()
-    for (const l of apart(g).values()) {
+    const p = g.attributes.position, nn = g.attributes.normal, ix = g.index, at = (k: number) => ix ? ix.getX(k) : k, lo = new Vector3(), hi = new Vector3(), mid = new Vector3(), keep_: number[] = [], moved = new Map<number, number>()
+    // what hangs together goes by itself. Slates and stones, each a small thing, are the roof and the wall they make: of each the face one sees,
+    // a little larger, so that it meets its neighbours'
+    const wholes: number[][] = [], whole = new Vector3(), wider = new Map<number, [number, number, number]>()
+    for (let k = 0; k < p.count; k++) whole.add(a.fromBufferAttribute(p, k))
+    whole.divideScalar(p.count)
+    let gone = 0
+    for (const l of (yield* apart(g)).values()) {
+        if ((gone += l.length) > 500) { gone = 0; yield }
         lo.setScalar(Infinity)
         hi.setScalar(-Infinity)
         for (const t of l) for (let q = 0; q < 3; q++) { a.fromBufferAttribute(p, at(t * 3 + q)); lo.min(a); hi.max(a) }
         const [long, wide] = b.subVectors(hi, lo).toArray().sort((x, y) => y - x)
-        if (long * wide < least) continue
-        if (l.length <= 12) {
-            const faces = l.map(t => { const [i, j, k] = [at(t * 3), at(t * 3 + 1), at(t * 3 + 2)]; n.subVectors(b.fromBufferAttribute(p, j), a.fromBufferAttribute(p, i)).cross(c.fromBufferAttribute(p, k).sub(a)); const big = n.length() / 2; return {t, big, up: n.y / (2 * big || 1)} }), most = Math.max(...faces.map(f => f.big))
-            if (most * 2 > least) for (const f of faces) if (f.big > most * 0.2 && (f.up > -0.5 || l.length < 12)) keep_.push(f.t)
-            continue
+        if (long * wide < least * (long < 0.9 ? 0.25 : 1)) continue
+        if (long < 0.9 && long < wide * 3.5) {
+            mid.addVectors(lo, hi).multiplyScalar(0.5)
+            const faces = l.map(t => { const [i, j, k] = [at(t * 3), at(t * 3 + 1), at(t * 3 + 2)]; n.subVectors(b.fromBufferAttribute(p, j), a.fromBufferAttribute(p, i)).cross(c.fromBufferAttribute(p, k).sub(a)); const big = n.length(); return {t, big, to: n.clone().divideScalar(big || 1)} }), all = faces.reduce((q, f) => q + f.big, 0), out = a.subVectors(mid, whole).setY(a.y + 0.6 * a.length()).normalize().clone()
+            let best = faces[0], most = -1
+            for (const f of faces) { const o = f.to.dot(out), same = o < 0.05 ? 0 : o * faces.reduce((q, e) => e.to.dot(f.to) > 0.95 ? q + e.big : q, 0); if (same > most) { most = same; best = f } }
+            const seen = faces.filter(f => f.to.dot(best.to) > 0.95)
+            if (seen.reduce((q, f) => q + f.big, 0) > all * 0.18) {
+                for (const f of seen) { keep_.push(f.t); for (let q = 0; q < 3; q++) { const k = at(f.t * 3 + q); wider.set(f.t * 3 + q, [0, 1, 2].map(d => mid.getComponent(d) + (p.getComponent(k, d) - mid.getComponent(d)) * (1.15 - 0.15 * Math.abs(best.to.getComponent(d)))) as [number, number, number]) } }
+                continue
+            }
         }
+        if (l.length > 12) { wholes.push(l); continue }
+        const faces = l.map(t => { const [i, j, k] = [at(t * 3), at(t * 3 + 1), at(t * 3 + 2)]; n.subVectors(b.fromBufferAttribute(p, j), a.fromBufferAttribute(p, i)).cross(c.fromBufferAttribute(p, k).sub(a)); const big = n.length() / 2; return {t, big, up: n.y / (2 * big || 1)} }), most = Math.max(...faces.map(f => f.big))
+        if (most * 2 > least) for (const f of faces) if (f.big > most * 0.2 && (f.up > -0.5 || l.length < 12)) keep_.push(f.t)
+    }
+    for (const l of wholes) {
+        yield
+        lo.setScalar(Infinity)
+        hi.setScalar(-Infinity)
+        for (const t of l) for (let q = 0; q < 3; q++) { a.fromBufferAttribute(p, at(t * 3 + q)); lo.min(a); hi.max(a) }
         mid.addVectors(lo, hi).multiplyScalar(0.5)
-        const best = new Map<string, number>(), name = (k: number) => [p.getX(k), p.getY(k), p.getZ(k)].map(v => Math.floor(v / cell)).join(), far = (k: number) => a.fromBufferAttribute(p, k).distanceToSquared(mid), done = new Set<string>()
+        const best = new Map<string, number>(), name = (k: number) => [p.getX(k), p.getY(k), p.getZ(k)].map(w => Math.floor(w / cell)).join(), far = (k: number) => a.fromBufferAttribute(p, k).distanceToSquared(mid), done = new Set<string>()
         for (const t of l) for (let q = 0; q < 3; q++) { const k = at(t * 3 + q), m = name(k), o = best.get(m); if (o === undefined || far(k) > far(o)) best.set(m, k) }
-        for (const t of l) {
+        for (const [nth, t] of l.entries()) {
+            if (nth % 800 === 799) yield
             const [i, j, k] = [0, 1, 2].map(q => best.get(name(at(t * 3 + q)))!)
             if (i === j || j === k || i === k) continue
-            const key = [i, j, k].sort((x, y) => x - y).join()
+            // (one that looks the other way now is another thing's back; of two in one place the one that looks the same way is enough)
+            if (nn && n.subVectors(b.fromBufferAttribute(p, j), a.fromBufferAttribute(p, i)).cross(c.fromBufferAttribute(p, k).sub(a)).dot(b.fromBufferAttribute(nn, at(t * 3))) <= 0) continue
+            const first = Math.min(i, j, k), key = (first === i ? [i, j, k] : first === j ? [j, k, i] : [k, i, j]).join()
             if (done.has(key)) continue
             done.add(key)
             for (let q = 0; q < 3; q++) moved.set(t * 3 + q, [i, j, k][q])
@@ -200,7 +258,7 @@ export function coarser(g: BufferGeometry, cell: number): BufferGeometry {
     for (const [name, from] of Object.entries(g.attributes)) {
         const to = new Float32Array(keep_.length * 3 * from.itemSize)
         let o = 0
-        for (const t of keep_) for (let q = 0; q < 3; q++) { const k = name === 'position' ? moved.get(t * 3 + q) ?? at(t * 3 + q) : at(t * 3 + q); for (let d = 0; d < from.itemSize; d++) to[o++] = from.getComponent(k, d) }
+        for (const t of keep_) for (let q = 0; q < 3; q++) { const k = name === 'position' ? moved.get(t * 3 + q) ?? at(t * 3 + q) : at(t * 3 + q); const own = name === 'position' ? wider.get(t * 3 + q) : undefined; for (let d = 0; d < from.itemSize; d++) to[o++] = own ? own[d] : from.getComponent(k, d) }
         r.setAttribute(name, new BufferAttribute(to, from.itemSize))
     }
     let all = coarse.get(g)

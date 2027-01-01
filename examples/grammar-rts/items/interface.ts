@@ -598,7 +598,8 @@ export class Interface {
         c.onpointerup = c.onpointercancel = () => { drags = false }
     }
     private _drawMap() {
-        if (this._of.get('map-panel')!.hidden) return
+        // (nor in the sandbox: nobody sees it there)
+        if (this._of.get('map-panel')!.hidden || document.body.classList.contains('sandbox')) return
         const {_play: play} = this, w = play.world, M = w.map.w, s = play.state, me = w.players[0], L = this._land ??= this._around.land(), W = this._map.width, g = this._map.getContext('2d')!, a = this._around, fog = a.on('sight-rule')
         const small = this._small ??= document.createElement('canvas'), sg = small.getContext('2d', {willReadFrequently: true})!
         if (!this._base || small.width !== M) { small.width = small.height = M; sg.drawImage(L.picture, 0, 0, M, M); this._base = sg.getImageData(0, 0, M, M).data.slice() }

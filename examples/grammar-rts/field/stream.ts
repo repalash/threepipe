@@ -246,12 +246,22 @@ export class Streams {
         return k
     }
     private _tell(key: string, ones: One[], grows: boolean) { if (ones.length) this._told.set(key, {ones, grows}); else this._told.delete(key); this._layer.set(key, ones, [FEWER, Infinity]) }
+    /** what there is of it, to be put back (`put`): all that is added later is its own */
+    take() { return {children: [...this.root.children] as Mesh[], of: this.root.children.map(o => (o as Mesh).material), told: new Map(this._told), courses: [...this.courses]} }
+    put(was: ReturnType<Streams['take']>) {
+        const here = new Set(was.children)
+        for (const o of [...this.root.children] as Mesh[]) if (!here.has(o)) { o.removeFromParent(); o.geometry.dispose() }
+        was.children.forEach((o, k) => { if (o.parent) o.material = was.of[k] })
+        this.courses.splice(0, Infinity, ...was.courses)
+        for (const k of [...this._told.keys()]) if (!was.told.has(k) && !was.children.some(o => k === 'grown ' + o.uuid)) this._tell(k, [], false)
+        for (const [k, {ones, grows}] of was.told) if (this._told.get(k)?.ones !== ones) this._tell(k, ones, grows)
+    }
     /** whether any of it is there at all */
     update(on: boolean) { this._layer.on = on && !!this.root.parent }
     /** those that were only coming stand there now: with all the others */
     private _settled(m: InstancedMesh) {
         const {shape, far, grows} = m.userData as {shape: BufferGeometry, far?: BufferGeometry, grows: boolean}, at = new Matrix4(), c = new Color(), kind = this._kind(shape, m.material as PhysicalMaterial, far)
-        this._tell('grown ' + this._n++, Array.from({length: m.count}, (_, k): One => { m.getMatrixAt(k, at); m.getColorAt(k, c); return {kind, at: at.toArray(), tint: [c.r, c.g, c.b], most: Math.max(at.elements[0], at.elements[5]) * SEEN} }), grows)
+        this._tell('grown ' + m.uuid, Array.from({length: m.count}, (_, k): One => { m.getMatrixAt(k, at); m.getColorAt(k, c); return {kind, at: at.toArray(), tint: [c.r, c.g, c.b], most: Math.max(at.elements[0], at.elements[5]) * SEEN} }), grows)
         m.removeFromParent()
         m.geometry.dispose()
         m.dispose()

@@ -6,7 +6,7 @@ import {Coming, lightsIn} from '../motion/pieces.js'
 import {Puffs} from '../motion/puffs.js'
 import {type Fit, type House, ITEM_OF} from '../play/match.js'
 import {KIND} from '../looklab/style.js'
-import {coarser, COARSE, gathered, simpler} from './afar.js'
+import {COARSE, farthering, gathered, simpler} from './afar.js'
 import {Stands} from './stands.js'
 import type {Many} from '../field/many.js'
 import {paint} from './general.js'
@@ -83,6 +83,8 @@ export function inPieces(o: Object3D): Model {
         // (leaves for near and for far: the first only, whichever is on show)
         const levels = (m.parent as LOD | null)?.isLOD ? (m.parent as LOD).levels : null
         if (levels ? levels[0].object !== m : !m.visible) return
+        // (a part of it that is hidden is not there)
+        for (let q = m.parent; q && q !== o && o !== m; q = q.parent) if (!q.visible) return
         if (!m.geometry.boundingBox) m.geometry.computeBoundingBox()
         // (a tenth of all its numbers, and our look does without)
         if (m.geometry.attributes.tangent) m.geometry.deleteAttribute('tangent')
@@ -137,6 +139,10 @@ function stage(m: Model, step: number, how: 'near' | 'paper'): Part[] {
     m.stages.set(key, parts)
     return parts
 }
+/** all the simpler shapes of one, a little at a time */
+function* ahead(m: Model): Generator<void, void> {
+    for (const p of m.pieces) if (p.geometry.userData.leaf) for (const how of ['far', 'off'] as const) { simpler(p.geometry, how); yield } else for (const cell of [COARSE.far, COARSE.off]) yield* farthering(p, cell)
+}
 const BOX = new BoxGeometry(1, 1, 1)
 /** what grows on a field as rows over all of it, of what there is most of, as high as it stands */
 function rows(all: Piece[]): Piece[] {
@@ -164,12 +170,15 @@ export class Buildings {
         const next = [...this._was.values()].map(([, m]) => m).find(m => !this._simple.has(m))
         if (!next) return
         this._idle = true
+        // (one of a kind that was not drawn by its own pieces yet: it may be pulled)
+        this._warmOwn(next)
         requestIdleCallback(time => {
             this._idle = false
-            for (const p of next.pieces) { if (time.timeRemaining() < 3) return; const far = simpler(p.geometry, 'far'); if (!p.geometry.userData.leaf) { if (time.timeRemaining() < 3) return; coarser(far, COARSE.off) } }
-            this._simple.add(next)
+            const go = this._simplifies?.of === next ? this._simplifies : this._simplifies = {of: next, go: ahead(next)}
+            while (time.timeRemaining() > 2) if (go.go.next().done) { this._simple.add(next); this._simplifies = null; return }
         })
     }
+    private _simplifies: {of: Model, go: Generator<void, void>} | null = null
     private _idle = false
     private _simple = new WeakSet<Model>()
     private _paper: (item: string) => boolean = () => false
@@ -516,6 +525,8 @@ export class Buildings {
         for (const p of m.pieces) {
             const box = own.intersectBox(p.box, v)
             if (!box || box.distanceTo(own.origin) > far) continue
+            // (of a bush not each leaf: its box is near enough)
+            if (p.geometry.userData.leaf) { far = Math.min(far, box.distanceTo(own.origin)); continue }
             const o = this._one
             o.geometry = p.geometry
             o.material = p.material as never

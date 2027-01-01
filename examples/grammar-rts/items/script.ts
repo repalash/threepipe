@@ -102,6 +102,7 @@ async function init() {
             cam.far = d * 4 + 60
             cam.updateProjectionMatrix()
             field.look(target, d, orbit.on ? null : cam as unknown as PerspectiveCamera)
+            strength.far(orbit.on ? 0 : d)
             if (orbit.on) itemLight()
             if (!orbit.on && inGame) { if (!game.has('sun-light')) made.sun.intensity = 0; if (!game.has('sky-light')) made.sky.intensity = 0 }
         }
@@ -224,7 +225,7 @@ async function init() {
         viewer.renderManager.resetShadows()
         viewer.setDirty()
         // (gone once the new land was drawn)
-        requestAnimationFrame(() => requestAnimationFrame(() => { loading.done() }))
+        requestAnimationFrame(() => void strength.ready().then(() => { looked = ''; loading.done() }))
     }
     /** the game written down in a place; what it is called there says how far it is */
     const writtenDown = (): {name: string, game: Kept} => {

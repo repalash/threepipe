@@ -10,7 +10,7 @@ const frustum = new Frustum(), all = new Matrix4(), ball = new Sphere(), at = ne
 /** metres past the picture's edge from where a shadow may still fall into it */
 const SHADOW = 26
 /** whether a round of the land may be in this camera's picture: its middle, how far it reaches */
-export function sight(camera: Camera): (x: number, y: number, z: number, r: number) => boolean {
+export function sight(camera: Camera, /** how far past the edge */ more = SHADOW): (x: number, y: number, z: number, r: number) => boolean {
     frustum.setFromProjectionMatrix(all.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse))
-    return (x, y, z, r) => frustum.intersectsSphere(ball.set(at.set(x, y, z), r + SHADOW))
+    return (x, y, z, r) => frustum.intersectsSphere(ball.set(at.set(x, y, z), r + more))
 }

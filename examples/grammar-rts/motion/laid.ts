@@ -113,6 +113,9 @@ export class Laid {
         }
         if (a >= 0) for (const t of [position, laid]) { t.addUpdateRange(a * t.itemSize, (b - a + 1) * t.itemSize); t.needsUpdate = true }
     }
+    /** how many corners there are; and only so many of the first again */
+    get count() { return this._count }
+    cut(count: number) { this._count = count; this._known = -1; this.mesh.geometry.setDrawRange(0, count); this.mesh.visible = count > 0 }
     clear() { for (const t of Object.values(this.mesh.geometry.attributes) as BufferAttribute[]) t.clearUpdateRanges(); this._known = -1; this._count = 0; this._last = -99; this.mesh.geometry.setDrawRange(0, 0); this.mesh.visible = false }
     /** whether any is still coming */
     step(now: number): boolean { this._u.laidNow.value = now; return this.mesh.visible && now < this._last + 0.5 }
