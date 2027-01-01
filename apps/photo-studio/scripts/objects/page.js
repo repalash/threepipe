@@ -212,8 +212,8 @@ function translate(m, tinted) {
         if (m.emissiveIntensity && m.emissive?.getHex())
             Object.assign(out, {emissive: m.emissive.clone(), emissiveIntensity: m.emissiveIntensity})
     }
-    for (const key of ['transmission', 'ior', 'thickness', 'attenuationDistance', 'clearcoat', 'clearcoatRoughness', 'dispersion'])
-        if (m[key]) return plainGlass(m)
+    for (const name of ['transmission', 'ior', 'thickness', 'attenuationDistance', 'clearcoat', 'clearcoatRoughness', 'dispersion'])
+        if (m[name]) return plainGlass(m)
     out.name ||=
         m.name || (lit ? 'Light' : finish ? finish.id[0].toUpperCase() + finish.id.slice(1) : m.metalness > 0.5 ? 'Metal' : 'Plain')
     const role = ROLES[finish?.id] ?? (!lit && m.metalness > 0.5 ? 'metal' : undefined)
