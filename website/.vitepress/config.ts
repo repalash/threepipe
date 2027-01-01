@@ -60,6 +60,7 @@ export default defineConfig({
           {text: 'Loading Files', link: 'guide/loading-files'},
           {text: 'Sample Asset Catalog', link: 'guide/asset-catalog'},
           {text: 'Shape Grammars', link: 'guide/grammars'},
+          {text: 'Assets for Any Game', link: 'guide/asset-rules'},
           {text: 'Materials', link: 'guide/materials'},
           {text: 'Exporting Files', link: 'guide/exporting-files'},
           {text: 'Render Pipeline', link: 'guide/render-pipeline'},

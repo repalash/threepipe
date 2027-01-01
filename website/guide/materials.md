@@ -1,7 +1,7 @@
 ---
 prev:
-    text: 'Shape Grammars'
-    link: './grammars'
+    text: 'Assets for Any Game'
+    link: './asset-rules'
 
 next:
     text: 'Exporting Files'

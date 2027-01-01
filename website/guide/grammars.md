@@ -4,8 +4,8 @@ prev:
     link: './asset-catalog'
 
 next:
-    text: 'Materials Guide'
-    link: './materials'
+    text: 'Assets for Any Game'
+    link: './asset-rules'
 
 ---
 
