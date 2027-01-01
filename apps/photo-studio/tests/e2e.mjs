@@ -97,10 +97,27 @@ const scenarios = {
         await ready(page)
         equal([await screen(), await power(page)], ['full', '2.5'], 'Continue')
 
-        // a link is followed once: a reload opens the work, not the link again
+        // a link stays until the first change: untouched, a reload opens the same; then it opens the work
         await page.goto(BASE + '?quick=1&goal=listing')
         await ready(page)
-        equal([await screen(), new URL(page.url()).search], ['quick', '?quick=1'], 'a link to a look')
+        await page.reload()
+        await ready(page)
+        equal([await screen(), await title(page)], ['quick', 'Relay runner'], 'a look nobody changed, after a reload')
+        await page.click('#styleCards button:nth-child(3)')
+        await page.waitForFunction(() => location.search === '?quick=1', null, {timeout: 20000})
+        // straight into the full studio: Continue goes back there. Path tracing has a link of its own
+        await page.goto(BASE + '?model=ring')
+        await ready(page)
+        await setPower(page, 1.5)
+        await page.waitForFunction(() => /On this device/.test(document.getElementById('saveProject').title), null, {timeout: 20000})
+        await page.waitForTimeout(1500)
+        await page.click('#home')
+        await page.click('#resumeWork')
+        await ready(page)
+        equal([await screen(), await power(page)], ['full', '1.5'], 'Continue, after a link to the full studio')
+        await page.goto(BASE + '?trace=1')
+        await ready(page)
+        equal([await screen(), await page.getAttribute('#liveTrace', 'aria-pressed')], ['full', 'true'], 'a link to path tracing')
         return [page]
     },
     // one sign-in for threepipe cloud and the studio, and one sign-out
@@ -420,6 +437,10 @@ const scenarios = {
         await edited(true)
         await click(page, '#restore')
         equal(await power(page), '2.5', 'the shot again')
+        await click(page, '#renameShot')
+        await page.fill('#shotName', 'Front & "back"')
+        await page.keyboard.press('Enter')
+        assert(/^[^<>&"]+$/.test((await tiles())[0]), 'a name that a project file takes: ' + (await tiles())[0])
         await click(page, '#renameShot')
         await page.fill('#shotName', 'Front')
         await page.keyboard.press('Enter')

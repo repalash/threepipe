@@ -19,7 +19,7 @@ import {finder} from './finder.js'
 import {renderDialog} from './render-dialog.js'
 import {APP_NAME} from './name.js'
 import {cutOut, smoothPhoto} from './smooth.js'
-import {$, all, button, closeModal, html, icons, modal, onExport, save, setScreen, toast} from './page.js'
+import {$, all, button, closeModal, html, icons, modal, onExport, rememberScreen, save, setScreen, toast} from './page.js'
 import {cleanName} from './setup.js'
 import {writeProject} from './motion/sequence.js'
 const v = (...p) => new T.Vector3(...p),
@@ -504,7 +504,7 @@ async function start({resume, choice}) {
             lamps.map(l => {
                 const light = {...l}
                 defaults(light)
-                return {...light, roll: l.roll ?? 0, temp: 0, aim: 0}
+                return {...light, roll: l.roll ?? 0, temp: 0, aim: l.aim ?? null}
             }),
             turn,
             finish,
@@ -567,10 +567,11 @@ async function start({resume, choice}) {
         input.value = shot.title
         const apply = () => {
             closeModal()
-            if (!input.value.trim()) return
+            const title = cleanName(input.value, shot.title) // what a project file takes
+            if (title === shot.title) return
             mark()
             autoShots = false
-            shots[selectedShot] = {...shot, title: input.value.trim()}
+            shots[selectedShot] = {...shot, title}
             redrawShots()
         }
         $('applyName').onclick = apply
@@ -2815,8 +2816,11 @@ async function start({resume, choice}) {
     draw()
     mini.draw()
     requestAnimationFrame(frame)
+    /** What opens this again, while nobody touched it: a sample with its light */
+    const asks = () => (cloud.untouched() && !own(models[subject]) ? {model: models[subject].id, rig: rigs[current][0]} : {})
+    if (params.get('quick') !== '1') rememberScreen(false)
     if (params.get('quick') === '1' && goal?.film) {
-        setScreen(false)
+        setScreen(false, {...asks(), view: 'motion'})
         document.documentElement.classList.remove('openingQuick')
         filmFirst = true
     } else if (params.get('quick') === '1') {
@@ -2839,6 +2843,7 @@ async function start({resume, choice}) {
         quick = quickEditor({
             state: () => ({rig, cam, current, subject, models, loading, recording, choices, variant, rot, spin}),
             cloud,
+            asks,
             thumbnail,
             chooseModel,
             photoNav,
@@ -2995,8 +3000,8 @@ async function start({resume, choice}) {
         back.innerHTML = '<i data-lucide="wand-sparkles"></i>'
         back.onclick = async () => {
             await cloud.keep()
-            setScreen(true)
-            location.assign('?quick=1')
+            setScreen(true, asks())
+            location.reload()
         }
         $('rail').prepend(back)
         icons()
