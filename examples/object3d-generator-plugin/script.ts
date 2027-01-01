@@ -16,7 +16,7 @@ async function init() {
         renderScale: 'auto',
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
-        plugins: [PickingPlugin, Object3DWidgetsPlugin, HierarchyUiPlugin, LoadingScreenPlugin, UndoManagerPlugin],
+        plugins: [PickingPlugin, Object3DWidgetsPlugin, HierarchyUiPlugin, new LoadingScreenPlugin({preset: 'XYZ', colors: ['#0f6a80', '#37c5d1', '#d08a35']}), UndoManagerPlugin],
     })
     const generator = viewer.addPluginSync(Object3DGeneratorPlugin)
 

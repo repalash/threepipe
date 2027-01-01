@@ -133,9 +133,11 @@ input[type="checkbox"]:checked::after { content: ""; width: 7px; height: 4px; bo
 .nav.flat { padding: 0; margin: 0 -8px }
 .me { display: flex; align-items: center; gap: 8px; min-width: 0 }
 .avatar { width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: var(--accent-fg); display: grid; place-items: center; font-size: 11px; font-weight: 600; flex: 0 0 24px; text-transform: uppercase }
+.me .profile { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; min-height: 36px; margin: -4px 0 -4px -6px; padding: 4px 6px; border-radius: var(--radius); color: var(--fg); text-decoration: none; user-select: none }
+.me .profile:hover { background: var(--hover) }
 .me .who { min-width: 0; flex: 1; line-height: 1.25 }
 .me .who b { display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-.me .who span { font-size: 11px; color: var(--muted) }
+.me .who > span { display: block; font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .usage { font-size: 11px; color: var(--muted) }
 .bar { height: 4px; border-radius: 2px; background: var(--field); overflow: hidden; margin-top: 4px }
 .bar i { display: block; height: 100%; background: var(--accent); border-radius: 2px }
@@ -185,6 +187,17 @@ table.list { width: 100%; border-collapse: collapse; table-layout: fixed }
 .list .pills { display: flex; gap: 4px; justify-content: flex-end; overflow: hidden }
 .w80 { width: 80px } .w90 { width: 90px } .w96 { width: 96px } .w110 { width: 110px } .w130 { width: 130px } .w160 { width: 160px } .w200 { width: 200px }
 .more { display: flex; justify-content: center; padding: 12px }
+
+/* the loading state (UI.wait): one logo in place of the content. It comes after a moment, so a quick answer never shows it */
+.wait { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; min-height: min(56vh, 440px); padding: 24px; color: var(--muted); font-size: 12px; text-align: center;
+    animation: wait-in .3s .25s both }
+.wait img { width: 96px; aspect-ratio: 1 }
+.wait.small { min-height: 0; gap: 8px; font-size: 11px }
+.wait.small img { width: 36px }
+/* a signed-in page before its first answer: neither the page nor the sign-in card is there yet */
+#boot { min-height: 100vh }
+body:has(#app:not([hidden])) #boot, body:has(#login:not([hidden])) #boot { display: none }
+@keyframes wait-in { from { opacity: 0 } }
 
 .empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; padding: 64px 24px; color: var(--muted) }
 .empty .big { width: 48px; height: 48px; border-radius: 12px; background: var(--field); display: grid; place-items: center; color: var(--faint) }
@@ -289,7 +302,7 @@ dialog .row button { height: 28px; padding: 0 12px }
 }
 .toast.error { background: var(--danger); color: #fff }
 @keyframes toast-in { from { opacity: 0; transform: translateY(6px) } }
-@media (prefers-reduced-motion: reduce) { .toast { animation: none } details.sec > summary::before { transition: none } }
+@media (prefers-reduced-motion: reduce) { .toast, .wait { animation: none } details.sec > summary::before { transition: none } }
 
 /* ---------- narrow screens: the side bar on top, the panel over the list ---------- */
 @media (max-width: 760px) {

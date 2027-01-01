@@ -13,7 +13,7 @@ export class SimpleJSONLoader extends FileLoader {
         return super.load(url, (res)=>{
             try {
                 if (typeof res === 'string') {
-                    this.parseAsync(JSON.parse(res)).then(onLoad)
+                    this.parseAsync(JSON.parse(res)).then(onLoad, onError)
                 } else {
                     throw new Error('Invalid JSON')
                 }

@@ -1,0 +1,132 @@
+{
+    "materials": {
+        "White": {
+            "color": "#f1eee6",
+            "roughness": 0.36,
+            "weather": {
+                "grime": 0.12,
+                "grimeHeight": 3,
+                "edges": 0.1,
+                "vary": 0.05
+            }
+        },
+        "Red": {
+            "color": "#c9321f",
+            "roughness": 0.34,
+            "weather": {
+                "edges": 0.15,
+                "vary": 0.06
+            }
+        },
+        "Dark": {
+            "color": "#23262d",
+            "roughness": 0.5,
+            "metalness": 0.3,
+            "weather": {
+                "edges": 0.3,
+                "vary": 0.1
+            }
+        },
+        "Steel": {
+            "color": "#a9afb8",
+            "roughness": 0.32,
+            "metalness": 0.9
+        },
+        "Copper": {
+            "color": "#a86a48",
+            "roughness": 0.3,
+            "metalness": 0.95
+        },
+        "Yellow": {
+            "color": "#e0a021",
+            "roughness": 0.45,
+            "weather": {
+                "grime": 0.2,
+                "grimeHeight": 2,
+                "edges": 0.25,
+                "vary": 0.1
+            }
+        },
+        "Glass": {
+            "color": "#1c2f45",
+            "roughness": 0.06,
+            "metalness": 0.2
+        },
+        "Concrete": {
+            "catalog": "poly-haven/white_plaster_02",
+            "url": "https://files.threepipe.org/a/1e352057041cb3fd/white_plaster_02.pmat",
+            "scale": 2.2,
+            "tint": "#c9c6bf",
+            "color": "#b9b6ae",
+            "weather": {
+                "grime": 0.35,
+                "grimeHeight": 0.4,
+                "edges": 0.2,
+                "vary": 0.2
+            }
+        },
+        "Light": {
+            "color": "#fff3cf",
+            "roughness": 0.2
+        }
+    },
+    "pieces": {
+        "Slab": {
+            "gen": "bevel",
+            "radius": 0.05
+        },
+        "Box": {
+            "gen": "bevel",
+            "radius": 0.025
+        },
+        "Tube": {
+            "gen": "post",
+            "segments": 48
+        },
+        "Disc": {
+            "gen": "post",
+            "segments": 32
+        },
+        "Port": {
+            "gen": "post",
+            "segments": 32,
+            "axis": "z"
+        },
+        "Nozzle": {
+            "gen": "turned",
+            "outline": "nozzle",
+            "segments": 36
+        },
+        "Nose": {
+            "gen": "turned",
+            "outline": "nose",
+            "segments": 48
+        },
+        "Fin": {
+            "gen": "bevel",
+            "radius": 0.03,
+            "depth": 0.14
+        },
+        "Lattice": {
+            "gen": "frame",
+            "posts": 0,
+            "sill": 0,
+            "plate": 0,
+            "rails": 0,
+            "braces": "cross",
+            "brace": 0.09,
+            "depth": 0.1
+        },
+        "TubeX": {
+            "gen": "post",
+            "segments": 40,
+            "axis": "x"
+        },
+        "NoseX": {
+            "gen": "turned",
+            "outline": "nose",
+            "segments": 40,
+            "axis": "x"
+        }
+    }
+}

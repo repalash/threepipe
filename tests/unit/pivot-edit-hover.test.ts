@@ -11,7 +11,7 @@ beforeAll(async() => {
 
 describe('PivotEditPlugin marker', {timeout: 60_000}, () => {
     function setup() {
-        const picking = new tp.EventDispatcher()
+        const picking = Object.assign(new tp.EventDispatcher(), {getSelectedObject: () => undefined})
         const viewer = {
             getPlugin: (type: any) => type === tp.PickingPlugin ? picking : undefined,
             forPlugin: () => {},

@@ -15,7 +15,7 @@ async function init() {
                 autoSetBackground: true,
             },
         },
-        plugins: [CameraViewPlugin, LoadingScreenPlugin],
+        plugins: [CameraViewPlugin, new LoadingScreenPlugin({preset: 'Clay', colors: ['#e0703a', '#f2b277', '#4f7fa8']})],
     })
     const hdriGround = viewer.addPluginSync(HDRiGroundPlugin)
 

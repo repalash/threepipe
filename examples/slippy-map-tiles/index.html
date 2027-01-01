@@ -19,6 +19,8 @@
 
     </script>
     <style id="example-style">
+        /* the page has the color of its loading screen until the scene is there */
+        html:has(body:not(._testFinish)) { background: #dfe8ff; }
         html, body, #canvas-container, #mcanvas {
             width: 100%;
             height: 100%;
@@ -37,7 +39,7 @@
             msaa: true, renderScale: window.devicePixelRatio,
             tonemap: false,
         })
-        viewer.addPluginsSync([EnvironmentControlsPlugin, SlippyMapTilesLoadPlugin, LoadingScreenPlugin, SSAAPlugin])
+        viewer.addPluginsSync([EnvironmentControlsPlugin, SlippyMapTilesLoadPlugin, new LoadingScreenPlugin({preset: 'Blue', colors: ['#3f9fc0', '#8ccbdc', '#2f7f9d']}), SSAAPlugin])
 
         async function init() {
 

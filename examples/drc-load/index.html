@@ -18,6 +18,8 @@
 
     </script>
     <style id="example-style">
+        /* the page has the color of its loading screen until the scene is there */
+        html:has(body:not(._testFinish)) { background: #17181c; }
         html, body, #canvas-container, #mcanvas {
             width: 100%;
             height: 100%;
@@ -43,7 +45,7 @@
             // drop a file on the page (or Open file in the card) to load it in place of this one
             dropzone: {allowedExtensions: ['drc'], addOptions: {disposeSceneObjects: true, autoCenter: true, autoScale: true}},
         })
-        viewer.addPluginSync(LoadingScreenPlugin)
+        viewer.addPluginSync(new LoadingScreenPlugin({preset: 'XYZ', colors: ['#ead9c9', '#cdb6a2', '#a98d78']}))
 
         async function init() {
 

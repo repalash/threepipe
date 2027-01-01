@@ -20,7 +20,7 @@ async function init() {
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         renderScale: 'auto',
         // UndoManagerPlugin: Ctrl+Z / Ctrl+Shift+Z undo and redo the edits of the annotations
-        plugins: [LoadingScreenPlugin, UndoManagerPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Sticker'}), UndoManagerPlugin],
     })
 
     // editable: add (the UI button, then click a surface), edit the title and text in the card, drag a marker, delete

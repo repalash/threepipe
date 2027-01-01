@@ -23,7 +23,7 @@ async function init() {
                 autoSetBackground: false,
             },
         },
-        plugins: [LoadingScreenPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Holographic'})],
     })
 
     viewer.scene.setBackgroundColor('#555555')

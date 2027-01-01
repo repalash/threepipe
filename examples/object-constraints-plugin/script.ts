@@ -13,6 +13,7 @@ import {
     TransformControlsPlugin,
     GeometryGeneratorPlugin,
     LineGeometryGenerator,
+    LoadingScreenPlugin,
 } from 'threepipe'
 import {TweakpaneUiPlugin} from '@threepipe/plugin-tweakpane'
 
@@ -24,6 +25,7 @@ async function init() {
         msaa: true,
         renderScale: 'auto',
         plugins: [
+            new LoadingScreenPlugin({preset: 'Sticker', colors: ['#6a5fd0', '#e8705f', '#7fd08f']}),
             Object3DGeneratorPlugin,
             GeometryGeneratorPlugin,
             ObjectConstraintsPlugin,

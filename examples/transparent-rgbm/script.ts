@@ -22,7 +22,7 @@ async function createView(canvas: HTMLCanvasElement, rgbm: boolean) {
         canvas,
         rgbm,
         msaa: true,
-        plugins: [LoadingScreenPlugin, ContactShadowGroundPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Pearl'}), ContactShadowGroundPlugin],
     })
     // a large floor, so its edge stays out of view
     viewer.getPlugin(ContactShadowGroundPlugin)!.size = 30

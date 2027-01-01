@@ -296,6 +296,7 @@
             <li><a href="./object3d-generator-plugin/">Object3D Generator Plugin <br/>(Lights, Cameras)</a></li>
             <li><a href="./geometry-generator-plugin/">Geometry Generator Plugin </a></li>
             <li><a href="./runtime-generator-plugin/">Runtime Generator Plugin <br/>(Procedural models with live parameters)</a></li>
+            <li><a href="./shape-grammar/">Shape Grammar <br/>(A ruin, a cottage and a rocket, built step by step from a few rules)</a></li>
             <li><a href="./hotspot-uv-plugin/">Hotspot UV Plugin <br/> (Hotspot Texture Atlas) </a></li>
             <li><a href="./shape-tube-extrude/">Shape Tube Extrude <br/>(Tube, Shape, TubeShape)</a></li>
             <li><a href="./shape-tube-extrude-plugin/">Shape Tube Extrude Plugin <br/>(Interactive Extrusion)</a></li>
@@ -377,12 +378,21 @@
         </ul>
 </template>
 <div id="playground" hidden>
+    <aside class="example-list" aria-label="Examples">
+        <div class="play-heading">
+            <button class="back" aria-label="Back to all examples" title="Back to all examples"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
+            <strong>Examples</strong>
+            <button class="toggle-code" aria-label="Code" title="Code (.)"><svg viewBox="0 0 24 24"><path d="m8 7-5 5 5 5m8-10 5 5-5 5"/></svg></button>
+            <a id="standalone" target="_blank" rel="noopener" aria-label="Open standalone example" title="Open standalone example"><svg viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></svg></a>
+            <button id="hide-list" aria-label="Hide the list" title="Hide the list (,)"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 4v16"/></svg></button>
+        </div>
+        <input id="listInput" type="search" placeholder="Search" aria-label="Search the list" autocomplete="off" spellcheck="false">
+        <div id="list"></div>
+    </aside>
     <div class="codebar left-pane">
         <div class="play-heading">
-            <button class="back" aria-label="Back to examples" title="Back to examples"><svg viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
             <strong id="title"></strong>
-            <a id="standalone" target="_blank" rel="noopener" aria-label="Open standalone example" title="Open standalone example">↗</a>
-            <button id="toggle-code" aria-label="Hide code" title="Hide code (.)"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 4v16"/></svg></button>
+            <button id="close-code" aria-label="Close the code" title="Close the code (.)"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></svg></button>
         </div>
         <div id="editor-status" role="status">Loading editor…</div>
         <div class="codebox"></div>
@@ -401,8 +411,11 @@
     <div class="panes-separator"><div class="panes-separator-line"></div></div>
     <div class="iframe-container right-pane">
         <div id="floating-actions">
-            <button class="back" aria-label="Back to examples">← Examples</button>
-            <button id="show-code" title="Show code (.)">Code</button>
+            <button class="back" aria-label="Back to all examples">← Examples</button>
+            <button id="show-list" aria-label="Show the list" title="Show the list (,)">List</button>
+            <button id="previous" aria-label="Previous example" title="Previous example">‹</button>
+            <button id="next" aria-label="Next example" title="Next example">›</button>
+            <button class="toggle-code" aria-label="Code" title="Code (.)">Code</button>
         </div>
         <iframe id="example-iframe" title="Example preview" allowfullscreen="allowfullscreen"
                 allow="accelerometer *; ambient-light-sensor *; autoplay *; camera *; clipboard-read *; clipboard-write *; encrypted-media *; fullscreen *; geolocation *; gyroscope *; magnetometer *; microphone *; midi *; payment *; picture-in-picture *; screen-wake-lock *; speaker *; sync-xhr *; usb *; web-share *; vibrate *; vr *">

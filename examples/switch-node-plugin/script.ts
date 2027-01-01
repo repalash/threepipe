@@ -17,7 +17,7 @@ async function init() {
         renderScale: 'auto',
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
-        plugins: [LoadingScreenPlugin, PickingPlugin, FrameFadePlugin, SSAAPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Chrome'}), PickingPlugin, FrameFadePlugin, SSAAPlugin],
         dropzone: {
             addOptions: {
                 disposeSceneObjects: true,

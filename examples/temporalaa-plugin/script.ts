@@ -23,7 +23,7 @@ async function init() {
                 disposeSceneObjects: true,
             },
         },
-        plugins: [LoadingScreenPlugin, GBufferPlugin, BloomPlugin, SSAAPlugin, SSReflectionPlugin, PickingPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Blue', colors: ['#0f6a80', '#37c5d1', '#d08a35']}), GBufferPlugin, BloomPlugin, SSAAPlugin, SSReflectionPlugin, PickingPlugin],
     })
 
     const ground = viewer.addPluginSync(BaseGroundPlugin)

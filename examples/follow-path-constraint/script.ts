@@ -19,6 +19,7 @@ import {
     LineGeometryGenerator,
     PathToolPlugin,
     UndoManagerPlugin,
+    LoadingScreenPlugin,
 } from 'threepipe'
 import {TweakpaneUiPlugin} from '@threepipe/plugin-tweakpane'
 
@@ -30,7 +31,7 @@ async function init() {
         msaa: true,
         renderScale: 'auto',
         // PathToolPlugin: double-click the path to move its points, the model follows the new path (UndoManagerPlugin: Ctrl/Cmd+Z)
-        plugins: [Object3DGeneratorPlugin, GeometryGeneratorPlugin, ObjectConstraintsPlugin, PopmotionPlugin, Object3DWidgetsPlugin, PickingPlugin, TransformControlsPlugin, PathToolPlugin, UndoManagerPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'XYZ', colors: ['#37c5d1', '#4fd07f', '#e0387a']}), Object3DGeneratorPlugin, GeometryGeneratorPlugin, ObjectConstraintsPlugin, PopmotionPlugin, Object3DWidgetsPlugin, PickingPlugin, TransformControlsPlugin, PathToolPlugin, UndoManagerPlugin],
         dropzone: false,
     })
     await viewer.setEnvironmentMap(getUrlQueryParam('env') ?? 'https://samples.threepipe.org/minimal/venice_sunset_1k.hdr')

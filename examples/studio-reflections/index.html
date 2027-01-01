@@ -14,6 +14,8 @@
     }
     </script>
     <style id="example-style">
+        /* the page has the color of its loading screen until the scene is there */
+        html:has(body:not(._testFinish)) { background: #8d939c; }
         html, body, main, canvas {width:100%;height:100%;margin:0;overflow:hidden}
         body {background:radial-gradient(ellipse 24% 3% at 24% 24%, #c58f5970, transparent),
             radial-gradient(ellipse 20% 3% at 82% 24%, #c58f5970, transparent),

@@ -5,7 +5,7 @@ import {RANK_TAG, purgeCache} from './cache'
 import {assertScope, isStaff, requireUser} from './auth'
 import {CATALOG_KINDS} from './catalogRules'
 import {VOTES_DAILY} from './limits'
-import {AssetFacts, crowdOf, featuresOf, fitLooks, heldOutAccuracy, liking, rankOf, round, SET_MIN, setsOf, SetVote, spread, Use, usefulness, Vote, Winner, WINNERS} from './ranking'
+import {AssetFacts, crowdOf, featuresOf, fitLooks, heldOutAccuracy, inOrderOfSight, liking, rankOf, round, SET_MIN, setsOf, SetVote, spread, Use, usefulness, Vote, Winner, WINNERS} from './ranking'
 
 /**
  * Votes on the catalog's assets, two at a time, and the ranking made of them and of the assets' use (the model:
@@ -301,7 +301,7 @@ export function voteRoutes(app: Hono<CloudEnv>) {
 const RANK_STEP = 0.1
 /** The least change of a score that is written */
 const SCORE_STEP = 0.05
-/** The most ranks a run writes, the largest changes first (the rest in the next): in the day, and at night. Rank now writes all */
+/** The most ranks a run writes, what the lists start with first (inOrderOfSight; the rest in the next): in the day, and at night. Rank now writes all */
 const DAY_RANKS = 2000, NIGHT_RANKS = 10_000
 /** Rows of a big read or write in one statement; the newest votes a run uses (about 4 s of the Worker's time) */
 const READ_ROWS = 5000, WRITE_ROWS = 500, VOTES_USED = 100_000
@@ -335,7 +335,7 @@ export async function scoreCatalog(env: CloudflareBindings, most = Infinity): Pr
         after = page[page.length - 1].asset
     }
     const result = {votes: votes.length, assets: 0, ranked: 0, waiting: 0, accuracy: {} as Record<string, number>}
-    const ranks: {asset: string, rank: number, by: number}[] = []
+    const ranks: {asset: string, rank: number, old: number}[] = []
     for (const kind of CATALOG_KINDS) {
         const facts: (AssetFacts & {rank: number, created: string})[] = []
         for (let after = '';;) {
@@ -355,7 +355,7 @@ export async function scoreCatalog(env: CloudflareBindings, most = Infinity): Pr
         for (const f of facts) {
             const l = looks.get(f.key)!, u = useful.get(f.key) ?? 0, likes = liked.get(f.key) ?? 0, rank = rankIn.get(f.key)!
             // a change too small to see is not worth a write: each vote moves many assets a little
-            if (Math.abs(rank - f.rank) >= RANK_STEP) ranks.push({asset: f.key, rank, by: Math.abs(rank - f.rank)})
+            if (Math.abs(rank - f.rank) >= RANK_STEP) ranks.push({asset: f.key, rank, old: f.rank})
             if (l.votes || useful.has(f.key)) scores.push({asset: f.key, looks: round(l.score), unsure: round(l.unsure), votes: l.votes, liked: round(likes), useful: round(u)})
         }
         for (const s of scores) old.delete(s.asset as string)
@@ -374,7 +374,7 @@ export async function scoreCatalog(env: CloudflareBindings, most = Infinity): Pr
                 WHERE votes != excluded.votes OR assets != excluded.assets OR ABS(score - excluded.score) >= 0.01`).bind(kind, setRows)])
         result.assets += facts.length
     }
-    if (ranks.length > most) { result.waiting = ranks.length - most; ranks.sort((x, y) => y.by - x.by).length = most }
+    if (ranks.length > most) { result.waiting = ranks.length - most; inOrderOfSight(ranks).length = most }
     for (const rows of chunks(ranks)) await db.prepare('UPDATE threepipe_assets SET rank = j.value ->> \'rank\' FROM json_each(?) j WHERE threepipe_assets.key = j.value ->> \'asset\'').bind(JSON.stringify(rows)).run()
     result.ranked = ranks.length
     pools.clear(); setScores.clear()

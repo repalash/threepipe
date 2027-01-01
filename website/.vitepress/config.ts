@@ -6,7 +6,7 @@ export default defineConfig({
   // the system's setting on a first visit; the choice (the navbar switch, or the examples gallery's) is kept in
   // localStorage 'vitepress-theme-appearance', which the gallery reads and writes too
   appearance: true,
-  description: "Effortlessly create 3D web experiences, from quick demos to advanced applications, with Three.js",
+  description: "The open cloud for 3D: an asset catalog, a drive, a photo studio for 3D models, and a framework on three.js",
   sitemap: {
     hostname: 'https://threepipe.org',
   },
@@ -59,6 +59,7 @@ export default defineConfig({
           {text: '3D Assets', link: 'guide/3d-assets'},
           {text: 'Loading Files', link: 'guide/loading-files'},
           {text: 'Sample Asset Catalog', link: 'guide/asset-catalog'},
+          {text: 'Shape Grammars', link: 'guide/grammars'},
           {text: 'Materials', link: 'guide/materials'},
           {text: 'Exporting Files', link: 'guide/exporting-files'},
           {text: 'Render Pipeline', link: 'guide/render-pipeline'},

@@ -12,6 +12,7 @@ import {
     uiSlider,
     uiToggle,
     uniform,
+    LoadingScreenPlugin,
 } from 'threepipe'
 import {TweakpaneUiPlugin} from '@threepipe/plugin-tweakpane'
 
@@ -71,7 +72,7 @@ const viewer = new ThreeViewer({
     renderScale: 'auto',
     canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
     tonemap: true, // also tonemap (this is also added as an extension)
-    plugins: [CustomScreenPassExtensionPlugin],
+    plugins: [new LoadingScreenPlugin({preset: 'Clay', colors: ['#ff1f1f', '#b90f16', '#ff7a70']}), CustomScreenPassExtensionPlugin],
 })
 
 async function init() {

@@ -15,7 +15,7 @@ async function init() {
         renderScale: 'auto',
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
-        plugins: [LoadingScreenPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'XYZ'})],
     })
 
     viewer.scene.setBackgroundColor(0x151822)

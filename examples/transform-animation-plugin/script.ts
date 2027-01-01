@@ -14,7 +14,7 @@ async function init() {
     const viewer = new ThreeViewer({
         renderScale: 'auto',
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
-        plugins: [PopmotionPlugin, LoadingScreenPlugin],
+        plugins: [PopmotionPlugin, new LoadingScreenPlugin({preset: 'Paper', colors: ['#0f6a80', '#37c5d1', '#d08a35']})],
     })
     const transformAnimPlugin = viewer.addPluginSync(TransformAnimationPlugin)
     console.log(transformAnimPlugin)

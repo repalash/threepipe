@@ -28,7 +28,7 @@ async function init() {
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         renderScale: 'auto',
         msaa: true,
-        plugins: [LoadingScreenPlugin, ContactShadowGroundPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Enamel pin'}), ContactShadowGroundPlugin],
     })
     const generators = viewer.addPluginSync(RuntimeGeneratorPlugin)
     generators.trustedUrls.push(GENERATORS)

@@ -25,7 +25,7 @@ import {createExampleCard} from '../examples-utils/example-card.js'
 const viewer = new ThreeViewer({
     canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
     msaa: true,
-    plugins: [LoadingScreenPlugin, GeometryGeneratorPlugin],
+    plugins: [new LoadingScreenPlugin({preset: 'Sticker', colors: ['#d9a02c', '#e0303a', '#2f9a6a']}), GeometryGeneratorPlugin],
 })
 
 async function init() {

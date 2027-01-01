@@ -1,14 +1,14 @@
 <script setup>
 import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue'
 import {withBase} from 'vitepress'
-import {catalogShot, modelUrl, posterUrl, thumbnails, tweakpaneEditorUrl, tweakpaneShot} from './assets.js'
+import {catalogShot, modelUrl, posterUrl, studioShot, thumbnails, tweakpaneEditorUrl, tweakpaneShot} from './assets.js'
 import {useStage} from './useStage.js'
 import {studios} from './studios.js'
 import Benchmark from './Benchmark.vue'
 import RenderLayers from './RenderLayers.vue'
 import Tools from './Tools.vue'
 import {useTravel} from './useTravel.js'
-import {features} from './features.js'
+import {cloud, features} from './features.js'
 
 const assets = Object.fromEntries(Object.entries(studios).map(([key, studio]) => [key, studio.name]))
 const values = ref(Object.fromEntries(Object.entries(studios).map(([key, studio]) => [key, studio.value])))
@@ -173,10 +173,10 @@ watch(resolution, value => app.value?.setResolution(value))
 
 const editor = tweakpaneEditorUrl('lamp', withBase('/examples/'))
 const editorPreview = ref(null)
-const catalogPreview = ref(null)
+const studioPreview = ref(null)
 const start = ref(null)
 useTravel(editorPreview)
-useTravel(catalogPreview)
+useTravel(studioPreview)
 useTravel(start)
 
 function inspect(event) {
@@ -327,16 +327,34 @@ async function copy(event) {
 
         <Tools id="photo" v-model:zoom="zoom" :selected="selected" :name="assets[selected]" :ready="ready" :app="app"
                :active="shooting" :failed="status === 'error'" :poster="preview" @dock="dock = $event" @activate="shooting = true"/>
-        <section class="products" aria-label="Explore threepipe">
+        <section class="platform" aria-labelledby="cloud">
+          <a class="capture" href="https://cloud.threepipe.org/catalog" tabindex="-1" aria-hidden="true"><img loading="lazy" :src="catalogShot" alt=""></a>
+          <div>
+            <h2 id="cloud">One cloud for your 3D</h2>
+            <p>Start from 39,000 free assets, keep your own files next to them, and share anything with a link.</p>
+            <a href="https://cloud.threepipe.org/catalog">Explore the cloud<i class="out" aria-hidden="true"></i></a>
+          </div>
+        </section>
+        <section class="under cloud" aria-label="In threepipe cloud">
+          <ul>
+            <li v-for="f in cloud" :key="f.title">
+              <a :href="f.link.startsWith('/') ? withBase(f.link) : f.link">
+                <h3>{{ f.title }}</h3>
+                <p>{{ f.text }}</p>
+              </a>
+            </li>
+          </ul>
+        </section>
+        <section class="products" aria-label="Tools">
+          <a href="https://studio.threepipe.org">
+            <div ref="studioPreview" class="capture" @pointermove="inspect" @pointerleave="$event.currentTarget.classList.remove('inspecting')"><img loading="lazy" :src="studioShot" alt="Light Studio: the photo of a watch, and the set with its lights and camera"></div>
+            <h2>Light Studio <small>beta</small></h2>
+            <p>A photo studio for 3D models. Make photos, turntables and films.</p>
+          </a>
           <a :href="editor" target="_self">
             <div ref="editorPreview" class="capture" @pointermove="inspect" @pointerleave="$event.currentTarget.classList.remove('inspecting')"><img loading="lazy" :src="tweakpaneShot" alt="The mushroom lamp in the Tweakpane Editor"></div>
             <h2>3D Editor</h2>
             <p>Set up lighting, materials and cameras in the browser.</p>
-          </a>
-          <a href="https://cloud.threepipe.org/catalog">
-            <div ref="catalogPreview" class="capture" @pointermove="inspect" @pointerleave="$event.currentTarget.classList.remove('inspecting')"><img loading="lazy" :src="catalogShot" alt="The threepipe cloud asset catalog"></div>
-            <h2>Asset catalog</h2>
-            <p>41,000 free models, materials, environments and more, each with its license.</p>
           </a>
         </section>
         <section ref="start" class="start">

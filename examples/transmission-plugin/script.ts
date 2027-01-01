@@ -407,7 +407,7 @@ async function init() {
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         msaa: true,
         // GBufferPlugin: the depth of the opaque scene, for depth-aware and the trace of the refraction models
-        plugins: [LoadingScreenPlugin, GBufferPlugin, PickingPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Black glass'}), GBufferPlugin, PickingPlugin],
     })
 
     // added to the materials when they are made, so before any model is loaded

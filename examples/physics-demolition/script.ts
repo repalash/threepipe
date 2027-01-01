@@ -32,7 +32,7 @@ async function init() {
         canvas: document.getElementById('mcanvas') as HTMLCanvasElement,
         renderScale: 'auto',
         msaa: true,
-        plugins: [LoadingScreenPlugin, EntityComponentPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Clay', colors: ['#b5523a', '#d07a52', '#8d3a28']}), EntityComponentPlugin],
     })
     const ecp = viewer.getPlugin(EntityComponentPlugin)!
     const engines = await physicsEngines(viewer)

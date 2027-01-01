@@ -14,7 +14,7 @@ async function init() {
                 autoSetEnvironment: true, // when hdr is dropped
             },
         },
-        plugins: [LoadingScreenPlugin],
+        plugins: [new LoadingScreenPlugin({preset: 'Clay', colors: ['#a84a22', '#d9733a', '#7a3216']})],
     })
 
     const gltfAnimation = viewer.addPluginSync(GLTFAnimationPlugin)
