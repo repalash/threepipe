@@ -41,6 +41,7 @@ import {Dirt, Dust} from './render/effects.js'
 import {BridgeView} from './render/bridge.js'
 import {giScale, pickTier, Quality} from './render/quality.js'
 import {Shafts} from './forest/air.js'
+import {Trail} from './render/trail.js'
 import {macroLens} from './forest/macroLens.js'
 
 /**
@@ -84,7 +85,7 @@ const MODES: Mode[] = [
         },
     })),
     ...Object.values(LEVELS).map((def): Mode => ({
-        id: def.id, label: def.name, sub: `Level, ${def.finishX - def.startX} m to the flag`, kind: 'level', biome: def.biome,
+        id: def.id, label: def.name, sub: def.blurb ?? `Level, ${def.finishX - def.startX} m to the flag`, kind: 'level', biome: def.biome,
         make: () => ({...loadLevel(def), biome: def.biome, levelEvery: 0, name: def.name}),
     })),
     // the stage and car made in the editor (ui/editor.ts), from #custom=<definition> or the editor's Drive
@@ -190,7 +191,7 @@ async function init() {
     let biomeId = ''
     let modeId = ''
     let worldSeed = 0
-    let world: {profile: TrackProfile, wcfg: WorldConfig, ground: GroundBand, shafts?: Shafts, levelEvery: number, name: string} | null = null
+    let world: {profile: TrackProfile, wcfg: WorldConfig, ground: GroundBand, shafts?: Shafts, trail: Trail, levelEvery: number, name: string} | null = null
     let sim!: Sim
     let run!: Run
     let itemsView: ItemsView | null = null
@@ -223,6 +224,7 @@ async function init() {
         if (world) {
             world.ground.dispose()
             world.shafts?.dispose()
+            world.trail.dispose()
         }
         modeId = mode.id
         worldSeed = seed
@@ -235,7 +237,9 @@ async function init() {
         const ground = new GroundBand(viewer, made.profile, BIOMES[made.biome], quality.s.scatter, surface)
         await ground.init()
         const real = BIOMES[made.biome].real
-        world = {profile: made.profile, wcfg, ground, levelEvery: made.levelEvery, name: made.name, shafts: real.shafts && new Shafts(viewer, sun.dir, real.shafts)}
+        const trail = new Trail(viewer, made.profile, ground)
+        await trail.init()
+        world = {trail, profile: made.profile, wcfg, ground, levelEvery: made.levelEvery, name: made.name, shafts: real.shafts && new Shafts(viewer, sun.dir, real.shafts)}
         return made
     }
 
@@ -390,6 +394,8 @@ async function init() {
         // a filmed run builds the ground ahead at once (no time slicing), so every frame has its ground
         const win = BIOMES[biomeId]?.real.window ?? [80, 100]
         world.ground.update(cam.x - win[0], cam.x + win[1], film.active)
+        world.ground.flow(cam.x, sim.time)
+        world.trail.update(cam.x, sim.time)
         itemsView?.update(cam.x, sim.time)
         bridges.update(sim, cam.x)
         if (state === 'play') itemsView?.passed(run.lastCheckpoint)

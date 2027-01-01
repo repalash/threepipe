@@ -1,7 +1,8 @@
 import type {Sim} from '../physics/sim.js'
 import type {TrackItems} from '../track/items.js'
+import {streamLevel} from '../track/profile.js'
 
-export type EndReason = 'crash' | 'fuel' | 'finish'
+export type EndReason = 'crash' | 'fuel' | 'finish' | 'water'
 
 export interface Bonus {
     text: string
@@ -30,6 +31,7 @@ export class Run {
     endAt = 0
     private _pendingEnd: {reason: EndReason, at: number} | null = null
     private _stopped = 0
+    private _inWater = 0
     lastCheckpoint: number
     /** Set when a crash or an empty tank happened after a checkpoint: the game puts the car back there (respawn()). */
     respawnDue = false
@@ -76,6 +78,11 @@ export class Run {
             this.bonuses.push({text: 'Checkpoint', coins: 0, t: this.time})
         }
 
+        // in a stream: the water takes the truck
+        const wet = v.onGround && v.wheels.every(b => { const q = b.getPosition(); return q.y - 0.3 < streamLevel(sim.profile, q.x) })
+        this._inWater = wet ? this._inWater + dt : 0
+        if (this._inWater > 0.9 && !this._pendingEnd) this._pendingEnd = {reason: 'water', at: this.time + 0.4}
+
         // out of fuel: ends when the car has stopped for 1.5 s
         if (!this.hasFuel && !this._pendingEnd) {
             this._stopped = v.chassis.getLinearVelocity().length() < 0.3 ? this._stopped + dt : 0
@@ -103,6 +110,7 @@ export class Run {
         this.respawnDue = false
         this.respawns++
         this._stopped = 0
+        this._inWater = 0
         this.wheelie = 0
         this._wheeliePaid = 0
         this._perfectAt = null

@@ -276,7 +276,7 @@ ${garage?.editor ? '<div class="pk-section">Make your own</div><div class="pk-gr
 
     summary(o: {reason: EndReason, distance: number, coins: number, time: number, best: number, newBest: boolean, bank: number, bonuses: Bonus[], level?: string, respawns?: number},
         restart: () => void, menu: () => void) {
-        const title = {crash: 'Driver down!', fuel: 'Out of fuel', finish: 'Finish!'}[o.reason]
+        const title = {crash: 'Rolled over', fuel: 'Out of fuel', finish: 'Home!', water: 'In the stream'}[o.reason]
         const list = o.bonuses.filter(b => b.coins > 0).slice(-12).map(b => `<li>${b.text} +${b.coins.toLocaleString('en-US')}</li>`).join('')
         const p = this.panel(`<h1>${title}</h1><h2>${o.level ?? ''}</h2>
 <div class="row"><span>Distance</span><span>${Math.floor(o.distance)} m${o.newBest ? ' (best!)' : ''}</span></div>

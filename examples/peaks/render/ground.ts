@@ -8,6 +8,8 @@ import {worldAsset} from '../kit/assets.js'
 import {groundXs, CHUNK} from '../physics/sim.js'
 import {rng} from '../track/procedural.js'
 import type {TrackProfile} from '../track/profile.js'
+import {Waters} from './water.js'
+import {logPoint} from './logs.js'
 import type {Biome, GroundSample} from '../biomes/types.js'
 import type {Surface} from '../track/surface.js'
 
@@ -52,12 +54,14 @@ export class GroundBand {
     private readonly _n: Noise2
     private _templates = new Map<string, IObject3D[]>()
     building = false
+    readonly waters: Waters
 
     constructor(readonly viewer: ThreeViewer, readonly profile: TrackProfile, readonly biome: Biome, readonly density = 1,
         /** The stage's surface patches (ice, oil, mud): the road is tinted where one lies. */
         readonly surface?: Surface) {
         this._rows = rowParams(biome.ground.detail)
         this._n = new Noise2(17)
+        this.waters = new Waters(viewer, profile)
     }
 
     async init() {
@@ -123,6 +127,33 @@ export class GroundBand {
         }
     }
 
+    /** How far along the track the profile under (x, z) is read: hills and streams bend away from the road, they are not extruded. */
+    private _warp(x: number, z: number) {
+        const t = smoothstep(2.4, 13, Math.abs(z))
+        return t ? (z < 0 ? 8 : 3.2) * t * this._n.fbm(z * 0.055 + 3, x * 0.008, 2) : 0
+    }
+    private _toWorld = (px: number, z: number) => { const x = px - this._warp(px, z); return px - this._warp(x, z) }
+    private _dryAt = (x: number, z: number) => this._dry(x, z)
+
+    /** Height of the profile under (x, z), with the steps of a stream's valley. */
+    baseY(x: number, z: number) {
+        const px = x + this._warp(x, z), y = this.profile.height(px)
+        if (!this.waters.any) return y
+        const v = this.waters.valley(px, 12)
+        // the valley climbs behind the track, in the steps of its falls; in front it stays higher than the land around it
+        return v ? y + v * (z < 0 ? 0.35 * smoothstep(-2.5, -4, z) + 1.5 * smoothstep(-7.5, -9, z) + 0.9 * smoothstep(-14, -16, z) + 1.6 * smoothstep(-22, -25, z) : 0) : y
+    }
+
+    private _dry(x: number, z: number) {
+        const f = this.biome.ground.front
+        return this.baseY(x, z) + (f && z > this.lipZ(x) ? this.frontDy(x, z) : this.topDy(x, z))
+    }
+
+    /** Depth of water over the ground at (x, z); negative beside it, -99 far from any. */
+    wetAt(x: number, z: number, y = this.groundAt(x, z)) {
+        return this.waters.any ? this.waters.depth(x, x + this._warp(x, z), z, y, this._dryAt, this._toWorld) : -99
+    }
+
     /** z of the lip at x (it wanders a little). */
     lipZ(x: number) {
         const g = this.biome.ground
@@ -135,7 +166,7 @@ export class GroundBand {
         const az = Math.abs(z)
         if (z < -g.road - 0.4) {
             const d = -z - g.road - 0.4
-            const mounds = g.backMounds * (0.5 + 0.5 * this._n.fbm(x * 0.035, z * 0.06 + 7, 3)) * smoothstep(2, 9, d)
+            const mounds = (1 - this.waters.valley(x + this._warp(x, z), 2.5)) * g.backMounds * (0.5 + 0.5 * this._n.fbm(x * 0.035, z * 0.06 + 7, 3)) * smoothstep(2, 9, d)
             // a flat shoulder behind the road, then the ground falls away to the valley (the track runs on a ridge)
             const shoulder = g.shoulder + 1.5 * this._n.fbm(x * 0.02, 13, 2)
             const t = Math.max(0, Math.min(1, (d - shoulder) / (g.back - g.road - shoulder)))
@@ -154,7 +185,7 @@ export class GroundBand {
 
     private _relief(x: number, z: number) {
         const g = this.biome.ground
-        return g.relief ? g.relief(x, z) * smoothstep(g.road + 0.4, g.road + 2, Math.abs(z)) : 0
+        return g.relief ? g.relief(x, z) * smoothstep(g.road + 0.4, g.road + 2, Math.abs(z)) * (1 - 0.8 * this.waters.valley(x + this._warp(x, z), 1)) : 0
     }
 
     /** The cross-section row r at x. */
@@ -226,9 +257,7 @@ export class GroundBand {
 
     /** Ground height of the top surface at (x, z) (for props; z behind the lip). */
     groundAt(x: number, z: number) {
-        const f = this.biome.ground.front
-        if (f && z > this.lipZ(x)) return this.profile.height(x) + this.frontDy(x, z)
-        return this.profile.height(x) + this.topDy(x, z)
+        return this.waters.any ? this.waters.bowl(x, z, this._dry(x, z)) : this._dry(x, z)
     }
 
     /** Height offset of the open land in front of the lip (GroundStyle.front) at (x, z). */
@@ -239,7 +268,7 @@ export class GroundBand {
         const t = Math.min(1, Math.max(0, (z - lip) / f.depth))
         // a shoulder that falls away, then the meadow: it follows the track's height a little less far out (a valley
         // floor), with its own gentle rolls
-        const fall = f.drop * smoothstep(0, 0.45, t)
+        const fall = f.drop * smoothstep(0, 0.45, t) * (1 - 0.5 * this.waters.valley(x + this._warp(x, z), 14))
         const roll = (f.roll ?? 1.2) * this._n.fbm(x * 0.03 + 50, z * 0.05, 3) * smoothstep(0.2, 0.6, t)
         return top - fall + roll - 0.06 * Math.max(0, z - lip) + this._relief(x, z) - this._relief(x, z0)
     }
@@ -376,6 +405,12 @@ export class GroundBand {
         this._groundRing?.dispose()
         this._propsRing?.dispose()
         this._puddles?.removeFromParent()
+        this.waters.dispose()
+    }
+
+    /** Shows and moves the water near x. */
+    flow(x: number, time: number) {
+        if (this.waters.any) this.waters.update(x, time, this._dryAt, this._toWorld)
     }
 
     get chunkCount() {
@@ -391,17 +426,24 @@ export class GroundBand {
         const row: Row = {z: 0, dy: 0, zone: 'back'}
         const g = this.biome.ground
         const w = [0, 0, 0, 0], tint = [1, 1, 1]
-        const sample: GroundSample = {x: 0, z: 0, y: 0, dy: 0, up: 1, zone: 'back'}
+        const sample: GroundSample = {x: 0, z: 0, y: 0, dy: 0, up: 1, zone: 'back', mud: 0, wet: -99}
         const feats = this.profile.features(x0, x1)
         const patches = this.surface?.patches(x0 - 2, x1 + 2) ?? []
+        // the row's point at x (its zones have their own heights; the water shapes the ground under it)
+        const Y = (x: number) => {
+            const y = this.baseY(x, row.z) + row.dy
+            return this.waters.any && row.zone !== 'face' && row.z > -g.back ? this.waters.bowl(x, row.z, y) : y
+        }
         const P = (x: number, r: number, o: Vector3) => {
             this._row(x, Math.min(R - 1, Math.max(0, r)), row)
-            return o.set(x, this.profile.height(x) + row.dy, row.z)
+            return o.set(x, Y(x), row.z)
         }
         const pa = new Vector3(), pb = new Vector3(), dr = new Vector3(), dx = new Vector3(), n = new Vector3()
         for (let c = 0; c < C; c++) {
             if (c % 3 === 2) yield
-            const x = xs[c], h = this.profile.height(x)
+            const x = xs[c]
+            let mud = 0
+            for (const f of feats) if (f.kind === 'mud') mud = Math.max(mud, smoothstep(f.x0 - 4, f.x0 + 3, x) * (1 - smoothstep(f.x1 - 3, f.x1 + 4, x)))
             const fk = feats.find(f => x >= f.x0 && x <= f.x1)?.kind
             // the top at the lip: depth below it drives the face's bands and its gradient (render/face.ts)
             const lipTop = this.topDy(x, this.lipZ(x) - g.lipRadius)
@@ -410,7 +452,7 @@ export class GroundBand {
                 this._row(x, r, row)
                 faceD[k] = row.zone === 'face' || row.zone === 'lip' ? Math.max(0, lipTop - row.dy) : 0
                 pos[k * 3] = x
-                pos[k * 3 + 1] = h + row.dy
+                const y = pos[k * 3 + 1] = Y(x)
                 pos[k * 3 + 2] = row.z
                 // normal: across the rows and along x, from the same functions (seamless between chunks)
                 P(x, r + 1, pa)
@@ -422,7 +464,7 @@ export class GroundBand {
                 dx.subVectors(pa, pb)
                 n.crossVectors(dr, dx).normalize()
                 nor.set([n.x, n.y, n.z], k * 3)
-                Object.assign(sample, {x, z: row.z, y: h + row.dy, dy: row.dy, up: n.y, zone: row.zone, feature: fk})
+                Object.assign(sample, {x, z: row.z, y, dy: row.dy, up: n.y, zone: row.zone, feature: fk, mud, wet: Math.abs(row.z) < 40 ? this.wetAt(x, row.z, y) : -99})
                 w.fill(0)
                 w[0] = 1
                 tint[0] = tint[1] = tint[2] = 1
@@ -476,6 +518,19 @@ export class GroundBand {
             const vs = this._templates.get(s.asset + (s.material ? ':' + s.seed : ''))
             if (!vs?.length) continue
             const rand = rng(i * 7349 + s.seed * 131 + 5)
+            if (s.onLogs) {
+                // on the flanks of the fallen logs, standing out from the bark
+                for (const log of this.profile.logs ?? []) for (let x = Math.max(x0, log.x0 + 0.5); x < Math.min(x1, log.x1 - 0.8); x += 1 / s.perMeter) {
+                    const side = rand() < 0.5 ? -1 : 1, a = side * (0.72 + 0.75 * rand() ** 1.5)
+                    if (s.density && rand() > s.density(x, side * 3)) continue
+                    const {p, n: nn} = logPoint(log, x + rand() * 0.2, a), sc = s.scale[0] + (s.scale[1] - s.scale[0]) * rand(), k = Math.floor(rand() * vs.length)
+                    const q = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), rand() * 6.28).premultiply(new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), nn))
+                    const key = si + ':' + k
+                    if (!out.has(key)) out.set(key, [])
+                    out.get(key)!.push(new Matrix4().compose(p.addScaledVector(nn, -(s.sink ?? 0) * sc), q, new Vector3(sc, sc, sc)))
+                }
+                continue
+            }
             const count = s.perMeter * this.density * (x1 - x0)
             const tries = Math.ceil(count * 3)
             let placed = 0
@@ -487,6 +542,8 @@ export class GroundBand {
                 if (s.offRoad && Math.abs(z) < g.road + 0.7) continue
                 if (!s.lip && !s.front && z > this.lipZ(x) - 0.15) continue
                 if (s.avoid && feats.some(f => s.avoid!.includes(f.kind) && x >= f.x0 - 3 && x <= f.x1 + 3)) continue
+                const wet = this.waters.any ? this.wetAt(x, z) : -99
+                if (s.water ? wet < s.water[0] || wet > s.water[1] : wet > -0.06) continue
                 if (s.density && rand() > s.density(x, z)) continue
                 const sc = s.scale[0] + (s.scale[1] - s.scale[0]) * rand()
                 const nrm = this.normalAt(x, z)

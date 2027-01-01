@@ -17,7 +17,7 @@ export interface Knot {
  * What a stretch of track is, for scenery and items (no coins over a chasm). A `bridge` is a plank bridge from the
  * lip at x0 to the lip at x1 (physics/bridge.ts); it lies inside a `chasm` feature that keeps the scenery out.
  */
-export type FeatureKind = 'start' | 'flat' | 'hill' | 'climb' | 'descent' | 'bumps' | 'jump' | 'chasm' | 'bridge' | 'finish'
+export type FeatureKind = 'mud' | 'start' | 'flat' | 'hill' | 'climb' | 'descent' | 'bumps' | 'jump' | 'chasm' | 'bridge' | 'finish'
 
 export interface Feature {
     kind: FeatureKind
@@ -25,9 +25,69 @@ export interface Feature {
     x1: number
 }
 
+/** A log that carries the car over a gap: its top from knot to knot. Its ends lie on the ground, or end in the air (a ramp). */
+export interface LogSpec {
+    pts: [number, number][]
+    /** Half its width, metres. */
+    r: number
+    /** The far end is broken off in the air: a ramp. */
+    ramp?: boolean
+}
+
+/** A root or a step across the track: a bump the wheels climb. */
+export interface RootSpec {
+    x: number
+    /** Height over the ground, metres, and half the width of the bump along the track. */
+    h: number
+    w?: number
+    kind?: 'root' | 'step'
+}
+
+/** Water: a stream across the track (it runs toward the camera in the channel between x0 and x1), or a puddle. */
+export interface WaterSpec {
+    kind: 'stream' | 'puddle'
+    x0: number
+    x1: number
+    /** Depth at the deepest point of the track's line, metres. */
+    depth: number
+    /** Puddle: half its width across the track. */
+    wide?: number
+}
+
+/** A model placed by hand: what it is, where (z toward the camera), turned by yaw, scaled. */
+export interface PlaceSpec {
+    what: string
+    x: number
+    z: number
+    yaw?: number
+    scale?: number
+    /** Metres over the ground. */
+    up?: number
+}
+
+/** A log's top as a curve. */
+export class Log {
+    readonly curve = new KnotCurve()
+    readonly x0: number
+    readonly x1: number
+    constructor(readonly spec: LogSpec) {
+        for (const [x, y] of spec.pts) this.curve.push({x, y})
+        this.x0 = spec.pts[0][0]
+        this.x1 = spec.pts[spec.pts.length - 1][0]
+    }
+    y(x: number) { return this.curve.eval(Math.min(this.x1, Math.max(this.x0, x)), _e).y }
+    slope(x: number) { return this.curve.eval(Math.min(this.x1 - 0.01, Math.max(this.x0 + 0.01, x)), _e).dy }
+}
+
 export interface TrackProfile {
     /** Height of the drivable surface. */
     height(x: number): number
+    /** What the car drives on at x: a log where there is one, else the ground (height). */
+    deck?(x: number): number
+    readonly logs?: Log[]
+    readonly roots?: RootSpec[]
+    readonly water?: WaterSpec[]
+    readonly places?: PlaceSpec[]
     /** Slope dy/dx. */
     slope(x: number): number
     /** The x positions where the curve has a corner, between x0 and x1 (chain vertices must include them). */
@@ -159,8 +219,16 @@ export class FixedProfile implements TrackProfile {
     readonly finishX: number
     readonly endX: number
     private readonly _features: Feature[]
+    readonly logs: Log[]
+    readonly roots: RootSpec[]
+    readonly water: WaterSpec[]
+    readonly places: PlaceSpec[]
 
-    constructor(o: {knots: Knot[], startX: number, finishX: number, features?: Feature[]}) {
+    constructor(o: {knots: Knot[], startX: number, finishX: number, features?: Feature[], logs?: LogSpec[], roots?: RootSpec[], water?: WaterSpec[], places?: PlaceSpec[]}) {
+        this.logs = (o.logs ?? []).map(l => new Log(l))
+        this.roots = [...o.roots ?? []].sort((a, b) => a.x - b.x)
+        this.water = o.water ?? []
+        this.places = o.places ?? []
         for (const k of o.knots) this.curve.push(k)
         this.startX = o.startX
         this.finishX = o.finishX
@@ -168,8 +236,54 @@ export class FixedProfile implements TrackProfile {
         this._features = o.features ?? []
     }
 
-    height(x: number) { return this.curve.eval(x, _e).y }
-    slope(x: number) { return this.curve.eval(x, _e).dy }
-    corners(x0: number, x1: number) { return this.curve.corners(x0, x1) }
+    /** The roots' bumps at x: height and slope. */
+    private _bump(x: number) {
+        let y = 0, dy = 0
+        for (const r of this.roots) {
+            const w = r.w ?? 0.42, d = (x - r.x) / w
+            if (Math.abs(d) > 2.6) continue
+            const e = r.h * Math.exp(-d * d)
+            y += e
+            dy -= 2 * d / w * e
+        }
+        return {y, dy}
+    }
+
+    height(x: number) { return this.curve.eval(x, _e).y + (this.roots.length ? this._bump(x).y : 0) }
+    slope(x: number) { return this.curve.eval(x, _e).dy + (this.roots.length ? this._bump(x).dy : 0) }
+    deck(x: number) {
+        let y = this.height(x)
+        for (const l of this.logs) if (x >= l.x0 && x <= l.x1) y = Math.max(y, l.y(x))
+        return y
+    }
+    corners(x0: number, x1: number) {
+        const out = this.curve.corners(x0, x1)
+        if (!this.roots.length) return out
+        // the ground's samples are 0.5 m apart: a root needs its own
+        for (const r of this.roots) for (const k of [-1.6, -0.9, -0.45, 0, 0.45, 0.9, 1.6]) {
+            const x = r.x + k * (r.w ?? 0.42)
+            if (x >= x0 && x <= x1) out.push(x)
+        }
+        out.sort((a, b) => a - b)
+        return out.filter((x, i) => !i || x - out[i - 1] > 0.02)
+    }
     features(x0: number, x1: number) { return this._features.filter(f => f.x1 >= x0 && f.x0 <= x1) }
+}
+
+const levels = new WeakMap<WaterSpec, number>()
+/** Height of a body of water on the track's line: its depth over the lowest ground there. */
+export function waterLevel(profile: TrackProfile, w: WaterSpec) {
+    let y = levels.get(w)
+    if (y === undefined) {
+        y = Infinity
+        for (let x = w.x0; x <= w.x1; x += 0.25) y = Math.min(y, profile.height(x))
+        levels.set(w, y += w.depth)
+    }
+    return y
+}
+
+/** The water of the stream at x, or -Infinity. */
+export function streamLevel(profile: TrackProfile, x: number) {
+    for (const w of profile.water ?? []) if (w.kind === 'stream' && x > w.x0 && x < w.x1) return waterLevel(profile, w)
+    return -Infinity
 }

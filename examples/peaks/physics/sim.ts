@@ -45,6 +45,7 @@ export class Sim {
     private _chunks = new Map<number, Body>()
     /** Plank bridges near the car, by the chunk that holds their left end. */
     private _bridgeMap = new Map<number, Bridge[]>()
+    private _logs = new Set<object>()
     private _prev = new Map<Body, Pose>()
     private _acc = 0
     /** Interpolation factor between the previous and the current step. */
@@ -64,7 +65,7 @@ export class Sim {
         this.ensureGround(x - 60, x + 120)
         // rest the wheels on the ground
         const wheelDrop = -Math.min(...vcfg.wheels.map(w => w.anchor[1] - w.radius))
-        const y = Math.max(...vcfg.wheels.map(w => profile.height(x + w.anchor[0]))) + wheelDrop + 0.05 + (start?.drop ?? 0)
+        const y = Math.max(...vcfg.wheels.map(w => profile.deck?.(x + w.anchor[0]) ?? profile.height(x + w.anchor[0]))) + wheelDrop + 0.05 + (start?.drop ?? 0)
         this.vehicle = new Vehicle(this.world, vcfg, x, y, start?.angle ?? 0)
         if (wcfg.drag) for (const b of this.vehicle.bodies) b.setLinearDamping(wcfg.drag)
         this.world.on('begin-contact', (c: Contact) => this._onContact(c))
@@ -86,6 +87,7 @@ export class Sim {
         for (let i = i0; i <= i1; i++) if (!this._chunks.has(i)) {
             this._chunks.set(i, this._makeChunk(i))
             this._makeBridges(i)
+            this._makeLogs(i)
         }
         for (const [i, b] of this._chunks) if (i < i0 - 1 || i > i1 + 1) {
             this.world.destroyBody(b)
@@ -128,6 +130,19 @@ export class Sim {
         const made = list.map(f => new Bridge(this.world, f.x0, p.height(f.x0), f.x1, p.height(f.x1)))
         for (const br of made) for (const b of br.planks) this._prev.set(b, this._poseNow(b))
         this._bridgeMap.set(i, made)
+    }
+
+    /** The logs that start in chunk i: a fixed chain along each one's top (they stay for the run). */
+    private _makeLogs(i: number) {
+        for (const log of this.profile.logs ?? []) {
+            if (this._logs.has(log) || Math.floor(log.x0 / CHUNK) !== i) continue
+            this._logs.add(log)
+            const pts: Vec2[] = [], n = Math.ceil((log.x1 - log.x0) / 0.4)
+            for (let k = 0; k <= n; k++) { const x = log.x0 + (log.x1 - log.x0) * k / n; pts.push(Vec2(x, log.y(x))) }
+            // the broken end of a ramp drops straight down
+            if (log.spec.ramp) pts.push(Vec2(log.x1 + 0.02, log.y(log.x1) - 0.6))
+            this.world.createBody({type: 'static'}).createFixture(new Chain(pts, false), {friction: 0.95, restitution: 0, filterCategoryBits: CAT_GROUND, userData: {kind: 'ground'} as PartData} as any)
+        }
     }
 
     /** The bridges in the world now. */

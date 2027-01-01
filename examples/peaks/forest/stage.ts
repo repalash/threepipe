@@ -89,13 +89,16 @@ export const forest: Biome = {
         relief: (x, z) => 0.5 * mossAt(x, z) * (0.6 + 0.4 * n.fbm(x * 0.7, z * 0.7, 2)) + 0.16 * n.fbm(x * 0.55, z * 0.6 + 2, 3),
         puddles: {perMeter: 0.03, water: '#2c2418', mud: '#33261a'},
         paint: (s, w, tint) => {
-            const az = Math.abs(s.z), moss = mossAt(s.x, s.z), patch = 0.5 + 0.5 * n.fbm(s.x * 0.11, s.z * 0.13 + 4, 3)
+            const az = Math.abs(s.z), bank = smoothstep(-0.9, -0.15, s.wet), moss = mossAt(s.x, s.z) * (1 - 0.8 * s.mud * smoothstep(7, 3, az)) * (1 - bank), patch = 0.5 + 0.5 * n.fbm(s.x * 0.11, s.z * 0.13 + 4, 3)
             w[2] = 1
             blendLayer(w, 0, moss)
             blendLayer(w, 1, Math.max(1 - smoothstep(1.0, 2.1, az + 0.4 * n.noise(s.x * 0.8, s.z)), smoothstep(0.62, 0.8, patch) * 0.8 * (1 - moss)))
             // wet, pressed mud in the ruts
             blendLayer(w, 3, 0.8 * Math.exp(-(((az - 0.7) / 0.26) ** 2)) * smoothstep(0.3, 0.6, patch))
-            const k = 0.8 + 0.4 * patch
+            // wet mud stretches: churned earth over the road and its edges
+            if (s.mud) blendLayer(w, 3, s.mud * (1 - smoothstep(2.4, 5.5, az + 1.2 * n.fbm(s.x * 0.3, s.z * 0.3, 2))) * (0.55 + 0.45 * patch))
+            if (bank) blendLayer(w, 3, bank)
+            const k = (0.8 + 0.4 * patch) * (1 - 0.38 * Math.max(bank, 0.75 * s.mud * smoothstep(5, 2, az)))
             tint[0] = k; tint[1] = k; tint[2] = k
         },
     },
@@ -120,6 +123,10 @@ export const forest: Biome = {
         {asset: 'twigs', url: M.twigs, unit: 'width', perMeter: 0.3, z: [-9, -2], scale: [3, 5], align: 1, seed: 34},
         {asset: 'moss rocks', url: M.mossRocks, variants: true, maxVariants: 5, unit: 'width', perMeter: 0.16, z: [0.6, 9], scale: [0.7, 2.2], sink: 0.16, align: 0.6, seed: 35, front: true},
         {asset: 'moss rocks', url: M.mossRocks, variants: true, maxVariants: 5, unit: 'width', perMeter: 0.14, z: [-14, -2.8], scale: [0.8, 2.6], sink: 0.16, align: 0.6, seed: 36},
+        // stones in and beside the streams
+        {asset: 'moss rocks', url: M.mossRocks, variants: true, maxVariants: 5, unit: 'width', perMeter: 3.4, z: [-26, -1.2], scale: [0.7, 2.6], sink: 0.2, align: 0.3, seed: 41, water: [-0.55, 0.9]},
+        {asset: 'moss rocks', url: M.mossRocks, variants: true, maxVariants: 5, unit: 'width', perMeter: 3.2, z: [-0.6, 15], scale: [0.6, 2.2], sink: 0.2, align: 0.3, seed: 42, front: true, water: [-0.55, 0.9]},
+        {asset: 'moss', url: M.moss, variants: true, maxVariants: 12, unit: 'height', perMeter: 15, z: [0, 0], scale: [0.16, 0.34], sink: 0.1, seed: 43, castShadow: false, onLogs: true, density: (x, z) => smoothstep(-0.25, 0.25, n.fbm(x * 0.35, z, 2)), material: leaf(0.9, [1.5, 1.55, 0.8])},
         {asset: 'root a', make: root(1), perMeter: 0.1, z: [0.6, 7], scale: [0.9, 1.7], align: 1, seed: 37, front: true},
         {asset: 'root b', make: root(4), perMeter: 0.08, z: [-8, -2.6], scale: [1, 1.8], align: 1, seed: 38},
         {asset: 'trunk a', make: trunk(1), perMeter: 0.035, z: [-34, -13], scale: [1.3, 2.4], seed: 39},

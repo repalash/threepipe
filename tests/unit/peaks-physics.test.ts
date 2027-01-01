@@ -8,6 +8,7 @@ import {FixedProfile, Knot} from '../../examples/peaks/track/profile.js'
 import {ProceduralProfile} from '../../examples/peaks/track/procedural.js'
 import type {Input} from '../../examples/peaks/physics/vehicle.js'
 import {loadLevel, MEADOW_RUN} from '../../examples/peaks/track/levels.js'
+import {WAY_HOME} from '../../examples/peaks/track/wayHome.js'
 import {Run} from '../../examples/peaks/game/run.js'
 import {RULES} from '../../examples/peaks/track/rules.js'
 import {Surface} from '../../examples/peaks/track/surface.js'
@@ -332,4 +333,26 @@ for (const speed of ['full gas', 'crawl'] as const) {
     check('endless bridges: the bot crosses them', tried > 0 && crossed === tried, found.join('; '))
 }
 
+// 12. The Way Home: the bot gets the jeep to the door over the roots, the log and the jump, at different starting speeds.
+for (const [name, gasShare] of [['full gas', 1], ['gentle', 0.7], ['slow', 0.5]] as const) {
+    const {profile, items} = loadLevel(WAY_HOME)
+    let sim = new Sim(profile)
+    const game = new Run(sim, items, profile.finishX)
+    game.levelEvery = 0
+    const where: string[] = []
+    for (let i = 0; i < 120 * 200 && !game.ended; i++) {
+        const top = 20 * gasShare, in0 = bot(sim)
+        sim.step(sim.vehicle.onGround && sim.vehicle.forwardSpeed() > top ? NONE : in0, game.hasFuel)
+        game.update(sim.cfg.dt)
+        if (game.respawnDue) {
+            where.push(cx(sim).toFixed(0))
+            sim = new Sim(profile, JEEP, undefined, {x: game.lastCheckpoint, drop: 0.15})
+            game.respawn(sim)
+        }
+    }
+    check(`The Way Home (${name}): the bot reaches the door`, game.ended === 'finish' && game.respawns <= (gasShare === 1 ? 2 : 0),
+        `ended: ${game.ended} at x=${cx(sim).toFixed(0)} m, t=${game.time.toFixed(1)} s, respawns at ${where.join(', ') || 'none'}, items ${game.coinCount}/${items.coins.length}, fuel ${(game.fuel * 100).toFixed(0)} %`)
+}
+
+if (process.env.PEAKS_LOG) for (const r of results) console.log(r.ok, r.name, r.info)
 for (const r of results) test(r.name, () => expect(r.ok, r.info).toBe(true))

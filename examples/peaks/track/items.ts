@@ -55,7 +55,8 @@ function placeRow(profile: TrackProfile, r: CoinRow, out: Coin[], nextId: () => 
         const t = r.n > 1 ? i / (r.n - 1) : 0.5
         const arc = (r.arc ?? 0) * 4 * t * (1 - t)
         // follow the ground, but never dip into it between samples (the max of a few heights)
-        const g = Math.max(profile.height(x - 0.3), profile.height(x), profile.height(x + 0.3))
+        const deck = (at: number) => profile.deck?.(at) ?? profile.height(at)
+        const g = Math.max(deck(x - 0.3), deck(x), deck(x + 0.3))
         for (let k = 0; k < (r.rows ?? 1); k++) out.push({id: nextId(), x, y: g + (r.dy ?? COIN_DY) + k * ROW_SPACING + arc, value: r.value, taken: false})
     }
 }
@@ -68,7 +69,7 @@ export class FixedItems implements TrackItems {
         let id = 0
         const next = () => id++
         for (const r of o.coins) placeRow(profile, r, this.coins, next)
-        for (const x of o.fuel) this.fuel.push({id: next(), x, y: profile.height(x), taken: false})
+        for (const x of o.fuel) this.fuel.push({id: next(), x, y: profile.deck?.(x) ?? profile.height(x), taken: false})
         this.checkpoints = o.checkpoints ?? []
     }
     ensure() {}

@@ -51,6 +51,10 @@ export interface GroundSample {
     up: number
     /** Which part of the cross-section: back slope, the road, the verge in front of it, the turf lip, the cut face. */
     zone: 'back' | 'road' | 'verge' | 'lip' | 'face' | 'front'
+    /** 0..1: a stretch of wet mud (the track's 'mud' features). */
+    mud: number
+    /** Depth of water here (negative: height over the water beside it; -99 far from any). */
+    wet: number
     /** Features of the track at x. */
     feature?: Feature['kind']
 }
@@ -125,6 +129,10 @@ export interface ScatterSpec {
     lip?: boolean
     /** In the open land in front of the track (GroundStyle.front): `z` is metres in front of the lip. */
     front?: boolean
+    /** Only where the water's depth is in this range (negative: that far above its level). Without it, off the water. */
+    water?: [number, number]
+    /** On the flanks of the track's logs (perMeter along each). */
+    onLogs?: boolean
     /** Feature kinds to avoid (no trees in a chasm). */
     avoid?: Feature['kind'][]
     /** Probability multiplier along x (clearings, groves). */

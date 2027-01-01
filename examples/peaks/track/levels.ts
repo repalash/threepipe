@@ -1,5 +1,6 @@
-import {Feature, FixedProfile, Knot} from './profile.js'
+import {Feature, FixedProfile, Knot, LogSpec, PlaceSpec, RootSpec, WaterSpec} from './profile.js'
 import {CoinRow, FixedItems} from './items.js'
+import {WAY_HOME} from './wayHome.js'
 
 /**
  * A fixed level, hand-authored like Prime Peaks' stages: the profile as knots (x, y in metres; `sharp` for a lip or
@@ -19,11 +20,17 @@ export interface LevelDef {
     checkpoints?: number[]
     /** Named stretches for scenery (no trees in a chasm, logs on bumps). */
     features?: Feature[]
+    /** Logs to drive on, roots across the track, streams and puddles, and the models placed along it. */
+    logs?: LogSpec[]
+    roots?: RootSpec[]
+    water?: WaterSpec[]
+    places?: PlaceSpec[]
+    blurb?: string
 }
 
 /** Builds the profile and items of a level. */
 export function loadLevel(def: LevelDef) {
-    const profile = new FixedProfile({knots: def.knots, startX: def.startX, finishX: def.finishX, features: def.features})
+    const profile = new FixedProfile(def)
     const items = new FixedItems(profile, {coins: def.coins, fuel: def.fuel, checkpoints: def.checkpoints})
     return {profile, items}
 }
@@ -90,4 +97,4 @@ export const MEADOW_RUN: LevelDef = {
     ],
 }
 
-export const LEVELS: Record<string, LevelDef> = {[MEADOW_RUN.id]: MEADOW_RUN}
+export const LEVELS: Record<string, LevelDef> = {[WAY_HOME.id]: WAY_HOME, [MEADOW_RUN.id]: MEADOW_RUN}
