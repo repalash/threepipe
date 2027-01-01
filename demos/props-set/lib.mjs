@@ -74,6 +74,11 @@ export const SLOTS = {
     'barn-paint': {color: '#8b2a1e', roughness: 0.8, metalness: 0}, // matte paint on rough-sawn boards (farm-set.spec.md 0.5)
     // roads and rail (set 7): add this set's slots here only
     // home interior (set 8): add this set's slots here only
+    melamine: {color: '#f1f0eb', roughness: 0.55, metalness: 0}, // white melamine carcass board (interior-set.spec.md 0.6)
+    'wood-finish': {color: '#a87b4f', roughness: 0.45, metalness: 0}, // lacquered solid wood and veneer: tables, chairs, beds, legs
+    worktop: {color: '#d8d3ca', roughness: 0.35, metalness: 0}, // satin laminate or quartz worktop, a light stone colour
+    stainless: {color: '#c8cbcd', roughness: 0.25, metalness: 1}, // brushed stainless: sink, tap, appliance trim, handles
+    'glass-dark': {color: '#141618', roughness: 0.04, metalness: 0, opacity: 0.9}, // black ceramic hob and oven door glass
     // gameplay objects and weapons (set 9): add this set's slots here only
     'steel-polished': {color: '#c9ced3', roughness: 0.18, metalness: 1}, // polished blades, guards, pommels (gameplay-set.spec.md 3)
     leather: {color: '#5a3a22', roughness: 0.6, metalness: 0}, // grip covers, shield rim and grip wrap

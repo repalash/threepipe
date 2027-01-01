@@ -12,7 +12,7 @@ marked **(chosen)**. "Read" means I fetched the page or PDF and read the text; "
 Sources: section 8. Scratch notes and downloaded texts: `/tmp/claude-0/s/766870173900/scratchpad/interior/` (`notes.md`,
 `dl/`).
 
-Status: **draft for approval** (phase 1). No geometry yet.
+Status: **approved** with every recommended answer in section 9 (2026-12-31); **built** in phase 2 (section 11).
 
 **Lesson from set 4.** Every rock passed its checks and still looked wrong on the GPU. So each asset below has a
 "reads as real" list (silhouette, edge radii, gaps, crowning, hardware at real size) and 2 or 3 reference links to
@@ -750,4 +750,131 @@ mattress sizes from retailers; Blum's 3 to 6 mm boring distance (the datasheet r
 
 ## 11. As built
 
-(Filled in phase 2.)
+Built 2026-12-31 in `demos/props-set` (run with `node demos/props-set/run.mjs <id> [--variant <key>]`). Every asset, every
+level and every catalog variant shows **ALL PASS**; so does the test home in both its states. The GPU review is not done:
+see 11.5.
+
+### 11.1 Files
+
+- Helpers in `interior/`: `kitchen.mjs` (0.3 constants), `hardware.mjs` (cup hinge, three-member slide, shelf pin, system
+  hole, kitchen leg, handle and knob placement), `case.mjs` (carcass, shelves, doors, drawers, `swing`, `finishMoves`,
+  `touchesNeighbour`), `base.mjs` (kitchen legs and plinth), `chest.mjs` (dresser, nightstand, TV stand), `wood.mjs`
+  (`hexa`: a hexahedron from eight corners; `cornerLeg`), `upholstery.mjs` (cushion cage, seam curve, piping,
+  `topLimitMax`), `cage.mjs` (a cage brought in as topology), `sofa.mjs` (sofa, loveseat, armchair).
+- 15 asset folders, 3 variant folders (`armchair`, `nightstand`, `tv-stand`), `test-home/`.
+- Slots added in lib.mjs's set 8 block: `melamine`, `wood-finish`, `worktop`, `stainless`, `glass-dark` (0.6). No other set
+  had added a slot for these materials.
+
+### 11.2 Triangles per level (measured) and results
+
+| Asset (variant) | LOD 0 | LOD 1 | LOD 2 | Result |
+| --- | --- | --- | --- | --- |
+| kitchen-base | 4056 | 684 | 220 | ALL PASS |
+| kitchen-base (drawers) | 2536 | 988 | 268 | ALL PASS |
+| kitchen-base (sink) | 1968 | 704 | 240 | ALL PASS |
+| kitchen-corner | 4552 | 924 | 292 | ALL PASS |
+| kitchen-wall | 3532 | 368 | 240 | ALL PASS |
+| kitchen-wall (glass) | 3632 | 488 | 360 | ALL PASS |
+| kitchen-tall | 9486 | 824 | 232 | ALL PASS |
+| kitchen-worktop | 2452 | 592 | 128 | ALL PASS |
+| fridge | 1552 | 600 | 264 | ALL PASS |
+| stove | 3552 | 772 | 472 | ALL PASS |
+| dining-table (and six-seat) | 1860 | 620 | 220 | ALL PASS |
+| dining-chair | 1764 | 756 | 324 | ALL PASS |
+| dining-chair (upholstered) | 6108 | 1548 | 492 | ALL PASS |
+| sofa | 27980 | 5100 | 1340 | ALL PASS |
+| sofa (loveseat) | 18956 | 3468 | 940 | ALL PASS |
+| armchair | 10316 | 2028 | 580 | ALL PASS |
+| coffee-table (two levels) | 552 | 168 | — | ALL PASS |
+| coffee-table (glass) | 504 | 216 | — | ALL PASS |
+| bookshelf | 6596 | 164 | 164 | ALL PASS |
+| bed (eu 1600) | 16584 | 3576 | 948 | ALL PASS |
+| bed (single / double-140 / us-queen / us-king) | 18312 / 17416 / 16584 / 14920 | 3768 / 3736 / 3576 / 3256 | 996 / 988 / 948 / 868 | ALL PASS |
+| wardrobe (+ pose doors open) | 3224 | 536 | 248 | ALL PASS |
+| dresser (+ pose drawers open) | 1700 | 576 | 192 | ALL PASS |
+| nightstand (+ pose) | 1340 | 400 | 156 | ALL PASS |
+| tv-stand (+ pose) | 2068 | 820 | 260 | ALL PASS |
+| test-home (LOD 0; + pose chairs pulled out) | 133778 | — | — | ALL PASS (188 rows), 9 min a state |
+
+The counts differ from section 4's estimates: the system holes (a recess per hole) make the case goods heavier at LOD 0
+(the bookcase has 240 holes), the subdivided cushions and their cords make the sofa and the bed heavier. The ratios hold
+everywhere (largest LOD 1 / LOD 0: 0.43, the dining chair and the glass coffee table; largest LOD 2 / LOD 0: 0.18, the chair).
+
+### 11.3 Deviations from the spec, and why
+
+- **Subsurf (6).** run.mjs's export, `join`, `measure` and booleans all evaluate a live `subsurf` modifier (checked on
+  the first cushion: 122 cage vertices, 3840 triangles in the GLB, joins and intersections of the evaluated mesh). The
+  cushion helper applies it anyway (`modifier {apply: true}`), so every check sees one mesh. The cage comes in through
+  `import` as a glTF carrying the modelling plugin's own `THREEPIPE_mesh_topology` extension (quads and edge order kept),
+  then `crease` and `modifier` run as commands: no command builds a mesh from vertices and faces (shared-tool need).
+- **Cup hinge (0.4).** The cup moves with the door; the arm and the plate stay on the side. A 63 mm arm turning about the
+  door's front edge would sweep through the side panel; a fixed pivot cannot carry it. Open, the cup leaves the arm.
+- **Slides.** Three members (outer, intermediate, inner). The intermediate member moves half the drawer's travel: alone,
+  with the drawer shut in front of it, it would hit the drawer front, so it is checked with its drawer (`finishMoves`: the
+  drawer at full travel, the intermediate at half, against the rest), plus a verify that each member still runs 100 mm or
+  more on the next at full extension.
+- **Poses.** Kitchen pieces have no `meta.poses`: run.mjs checks `origin: 'wall'` pieces for x centring in every pose, and an
+  open door moves the bounds off centre (shared-tool need). Their swings are motion checks; `open: 1` builds the open look.
+  The chests and the wardrobe pose open with the bottom panel as their origin part.
+- **Kitchen.** Tall cabinet: the lower door is 1294.5 (not 1293) so the joint is 3 mm wide and centred on 1446. Sink base:
+  rails 50 (front) and 90 (rear) to clear the bowl. Corner: the blind panel sits 15 mm behind the carcass front (the front
+  shelf pins clear it) and runs to the filler line (631); the filler is on a 20 mm batten; the plinth returns to the return
+  run's plinth line. Wall cabinet: the sides are notched where the continuous rail runs behind them. Worktop: the rim is a
+  4 mm sheet with rounded edges, the bowl's vertical and bottom edges are rounded 18, the tap reaches 230 (spec 200) so its
+  outlet is over the bowl's centre. Fridge: the handles' 35 mm are inside the 660 depth; at 90° the door body stays within
+  the side (0.0 mm) and the bar handle on its outer face stands 35 past it. Cooker: 600 body and door plus a 40 mm handle,
+  centred on that footprint.
+- **Dining.** Table legs are straight at apron height and taper below (so the tenons meet flat faces). Chair: 473 deep overall
+  (spec "to 500"), the seat overhangs the rails by 15; the side rails, stretchers and cross stretcher are hexahedra whose ends
+  lie exactly on the tapered or slanted faces they meet. Upholstered: rails at 390, a 12 mm ply base and a 38 mm pad crowned
+  10 (seat 449.2), the pad 3 mm inside the seat outline so its cord's outside is the outline.
+- **Sofa.** The base is 155 high, not 230: 120 legs + 230 + 150 cushion + 18 crown is 518, not the 450 seat height; with
+  155 the crown is at 449.7. The back frame's raked face starts at the deck 263 behind the centre, so the seat cushion is 530
+  deep. Cushions are 540.7 wide (spec 547): neighbours are spaced by their 3 mm cords (cord to cord, cord to arm), so they
+  never overlap. Seat cushions rest on their bottom cords, 3 mm over the deck. Back cushions have flat backs on the raked
+  frame and a cord on the front seam only.
+- **Piping.** Centred on a square seam edge, about a quarter of the cord is inside (measured 24%), not half; it is sunk at
+  most its 3 mm radius, which is the spec's mark.
+- **Bed.** Frame 1690 x 2125 (spec 1680 x 2080): 1600 + 2 x 20 clearance + 2 x 25 rails; the head posts stand 35 behind
+  the head rail, so the mattress clears them, and the foot legs are under the rails (the gap under the rails is 180). The
+  mattress rests on its bottom cord; its top seam is at 500 (crown at 512). Pillows have flat bottoms and the loft on top
+  (40 at the seams, 120 at the middle), laid at the mattress's highest limit point (`topLimitMax`). A 1400 bed has two
+  700 pillows; one pillow under 1400.
+- **Wardrobe.** The rail's centre is at 1690 (60 under the 1750 shelf).
+- **Chests.** The spec's depths are the top's depths, fronts included; envelopes include the handles.
+- **Test home.** Walls on the kit's 2 m grid: back and front walls run past, side walls between: open plan 7.7 x 4.0,
+  bedroom 3.7 x 4.0 inside (spec 7.8 x 3.8 and 3.8 x 3.8). Origin: the dining table's centre (the wall panels' parts are
+  not symmetric in z). The table is turned (long axis across the room) so the 1067 aisle and the 914 walkways fit in a 4 m
+  deep room. A3 is a drawer base and the tall cabinet is hinged right: a door there hits the cooker's or the fridge's handle at
+  110°. The living corner is the sofa against the partition, the coffee table 450 in front, the TV stand facing it (its
+  drawers clear the table, its back clears the tall cabinet's door), the armchair in the back corner, the bookcase on the
+  front wall. NKBA 8a is measured from the table edge with the chairs left out. Walkway probes run with the chairs tucked; the
+  pose pulls them out 300 and seats a figure on each. Sections of turned pieces are left to their own runs (11.6).
+
+### 11.4 Planted faults (test home variants `fault-*`)
+
+Each was run (`run.mjs test-home --variant fault-<x>`) and fails where it should:
+- `fault-fridge` (fridge 10 mm into the tall cabinet's 10 mm gap and past it): no unexpected overlaps, 7 found: FAIL.
+- `fault-wall` (W1 50 mm lower): W1 538 over the worktop, 1396.00 against 1446.00: FAIL.
+- `fault-chair` (a chair 300 into the aisle): kitchen work aisle, 4,760,000 mm³ in it: FAIL (and it meets the table).
+- `fault-wardrobe` (300 nearer the bed): wardrobe/door-l at -110°, 214,595 mm³: FAIL; dressing space: FAIL.
+
+### 11.5 Not done
+
+- **GPU review and photo comparisons.** The GPU host (`palash-mac2-utm-mac-1-s`) renders in software only (WebGL
+  renderer SwiftShader: it rebooted on Dec 26 and nobody has logged in to its desktop since). The rule is never software
+  rendering, so no sheets were made and the "reads as real" lists of section 1 are not answered yet; the coordinator
+  deferred them. The views and commands are ready: `RENDER.md`, `s-all.json`, `iviews.py` and `render.sh` in the scratch
+  folder `interior/r/`.
+  One test cushion was rendered at the start of the session (a 4-view sheet): firm box cushions with crisp piped seams;
+  its vertical corners were tight, so the sofa's and the bed's cushions use a 50 mm plan support line (60 for pillows).
+- Catalog entries, the test home as a scene, hardware into `@threepipe/modelling-parts` (question 4): later steps.
+- Not built: the shaker front (question 7), photo overlays (question 8), fridge and cooker open looks.
+
+### 11.6 Shared-tool needs found
+
+- run.mjs: in a pose, skip (or move to the at-rest levels) the `origin: 'wall'` centring row, so a kitchen door can pose open.
+- lib.mjs `place`: a section on a turned piece is measured on object-space vertices along the turned axis (wrong axis).
+- catalog.mjs: the slides' intermediate members are moving parts without a motion entry (axis +z, half the drawer's travel).
+- A `mesh` command (vertices and faces in, with creases) would replace the topology-glTF import of `cage.mjs`.
+- run.mjs prints only 8 unexpected overlaps (a scratch script lists all).
