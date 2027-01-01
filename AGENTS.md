@@ -28,12 +28,12 @@
 - Codex might review PRs, other code, check for it and make fixes and review them before pushing to avoid getting stuck in a fix-review loop.
 - Assume subagent reports might be incorrect and inaccurate, verify them manually and redo if inaccuracies are found
 - Do not ask for trivial stuff. Ask as a proper question.
-- On the user's own machine: work in worktrees in .claude unless required/asked to edit the main copy. Cleanup worktree after use, once the user confirmed it. Don't delete artifacts, snapshots, images etc, back them up to our cloud. 
+- On the user's own machine: work in worktrees in .claude unless required/asked to edit the main copy. Cleanup worktree after use. Don't delete artifacts, snapshots, images etc, back them up to our cloud. 
 - In a cloud session (Claude Code on the web, a fresh clone in a container, `CLAUDE_CODE_REMOTE=true`) the main checkout and worktree rules above do not apply: the checkout is the session's own, work in it directly on the session's branch, without worktrees.
 - three.js-modded source code is at ./three.js-modded/ - its a separate repository(not submodule), clone it if its not there.
 - Always use the commands defined in package.json scripts (npm run ...), never ad-hoc equivalents (e.g. no raw `npx vite build` or `npx tsc` with guessed configs - they can pick the wrong tsconfig/mode). If a script needs a custom param (like running a specific test), still go through the script and pass the param, e.g. `npm run test:e2e -- --grep "example-name"`. If no script exists for something genuinely needed, add one instead of running ad-hoc commands
 - Ask for gpu access when requiring to do any rendering heavy task. Don't use software rendering for rendering heavy task. 
-- Do not delete anything without the user's explicit confirmation for each link that is being deleted (files and folders too): list every one, and delete only those the user says yes to.
+- Do not delete anything in the cloud without the user's explicit confirmation for each link that is being deleted: list every link, and delete only those the user says yes to.
 - Do not merge PRs without asking unless user asked explicitly. Do not ask to create or push PRs for fixes and all unless there is context and sensitive data
 - A release or a cloud deploy waits for its approval with a Claude review; read it yourself, before the approval, and check its findings in the code: the run's notify job log names the review session (`gh api --allow-escape-sequences repos/repalash/threepipe/actions/jobs/<notify job id>/logs | grep "Claude review session"`, readable while the run waits; `gh run view --log` is not), and RemoteTrigger `get_run_log` reads that session (`cse_…`). The review is also a comment on the PR that merged the commit (`gh api repos/repalash/threepipe/commits/<sha>/pulls`).
 - Use judgement to see which changes should go to which branch and which PR. 
