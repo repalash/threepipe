@@ -485,3 +485,15 @@ body .cloudDialog[tabindex]:focus-visible {
 body.handset header .right #motionStudio {
     margin-left: 6px;
 }
+/* the smallest desk: an icon, not a button squeezed until it says nothing */
+.desk header .right #account {
+    flex: none;
+}
+@media (max-width: 970px) {
+    .desk header .right #account:not(.signedIn) span {
+        display: none;
+    }
+    .desk header .right #account:not(.signedIn) svg {
+        display: block;
+    }
+}
