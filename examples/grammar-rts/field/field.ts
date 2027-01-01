@@ -5,6 +5,7 @@ import {dressMaterial, KIND, SUN, UNDER} from '../looklab/style.js'
 import type {makeViewer} from '../review/look.js'
 import {SHARE, Grass, type GrassLike} from './grass.js'
 import {GroundMesh, resend} from './ground.js'
+import {Beyond, ENDS, past, TURNS} from './beyond.js'
 import {box} from './border.js'
 import {rock, slabs} from '../items/general.js'
 import {Laid} from '../motion/laid.js'
@@ -15,7 +16,7 @@ import {Dry, DRY} from './dry.js'
 import {type Change, Land, landLike, SAND_AT} from './land.js'
 import type {River} from '../play/big.js'
 import {Ground} from '../sim/map.js'
-import {type MadeLike, sizeOf} from '../play/made.js'
+import {made, type MadeLike, sizeOf} from '../play/made.js'
 import {Crags, crags} from './crags.js'
 import {Many} from './many.js'
 import {pile, pilesLost, piling} from '../looklab/stuff.js'
@@ -32,6 +33,7 @@ import {load as loadRock, RockFaces} from './rockface.js'
 import {packed, Sculpt, type Shape, unpacked, type Work} from './sculpt.js'
 import {carve, type Course, course, riverCourse, rocks, Streams} from './stream.js'
 import {type Coast, inland, sandLike, sea} from './sands.js'
+import {Clouds} from './clouds.js'
 import {Sky} from './sky.js'
 import {pondLike, waterMaterial, waterUniforms} from './water.js'
 
@@ -262,6 +264,7 @@ export class Field {
             this.grass.root.add(this.flowers.root)
             scene.addObject(this.grass.root, {addToRoot: true})
             scene.addObject(this.sky.mesh, {addToRoot: true})
+            scene.addObject(this.clouds.mesh, {addToRoot: true})
             this.grains?.root.removeFromParent()
             this.grains = new SandGrains(lie.size, this.grass.uniforms, this._dense, (x, z, side) => this.land.anySand(x, z, side))
             this.grains.root.visible = seen
@@ -363,6 +366,7 @@ export class Field {
         this._wet.waterRocks.value = this.state.map
         UNDER.labLevels.value = this.state.levels
         this._flooded()
+        this._goesOn()
         this.ground.clear(this._stood)
         this.water?.removeFromParent()
         this.water?.geometry.dispose()
@@ -395,7 +399,8 @@ export class Field {
         this.crags?.root.removeFromParent()
         if (this.land.big) {
             const c = this.crags ??= new Crags(this.many), {big} = this.land, l = this.land.like.made!
-            c.set(crags(this.land.like.size, (x, z) => this.land.height(x, z), (x, z) => big.cover(x, z) === 1 && big.ground(x, z) === Ground.Rock, l.seed), cliffLike(this.table).colours)
+            const all = crags(this.land.like.size, (x, z) => this.land.height(x, z), (x, z) => big.cover(x, z) === 1 && big.ground(x, z) === Ground.Rock, l.seed)
+            c.set([...all, ...this._mirror(all, c => ({...c, y: c.y - this.land.height(c.x, c.z)})).map(c => ({...c, y: c.y + this.beyond!.height(c.x, c.z)}))], cliffLike(this.table).colours)
             this.ground.root.add(c.root)
         }
         this._stands()
@@ -407,6 +412,62 @@ export class Field {
     }
 
     crags?: Crags
+    /** the world past the edge of a Big land (beyond.ts) */
+    beyond?: Beyond
+    private _goesOn() {
+        const u = this.grass.uniforms, {land} = this, all = [u, this._wet]
+        u.beyondMap.value?.dispose()
+        for (const a of all) { a.beyondMap.value = null; a.beyondHalf.value = 0 }
+        this.beyond = undefined
+        if (!land.like.made) return
+        // (how thick its woods stand, on squares of eight metres)
+        const {size} = land.like, n = Math.ceil(size / 8), trees = new Float32Array(n * n), c = (v: number) => Math.min(n - 1, Math.max(0, Math.floor((v + size / 2) / 8))), {big} = land, cell = (v: number) => Math.min(land.n - 1, Math.max(0, Math.floor((v + size / 2) / land.like.cell)))
+        for (const g of made(land.like.made).given) if (g.kind === 'tree') for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) trees[c(g.z + b * 8) * n + c(g.x + a * 8)] += 0.2
+        const b = this.beyond = new Beyond({size, height: (x, z) => land.height(x, z), cover: (x, z) => big ? big.cover(x, z) : land.cover[cell(z) * land.n + cell(x)], wood: (x, z) => Math.min(1, trees[c(z) * n + c(x)]), rivers: this._leaving()}), t = b.picture()
+        for (const a of all) { a.beyondMap.value = t; a.beyondHalf.value = size / 2 }
+        this.ground.around(b)
+    }
+    /** rivers that leave the land at the sea's level (one that comes from higher up goes on as its dry bed) */
+    private _leaving(): {x: number, z: number, wide: number}[] {
+        const {big} = this.land, h = this.land.like.size / 2, out: {x: number, z: number, wide: number}[] = []
+        for (const {at, wide} of big?.rivers ?? []) for (const last of [false, true]) {
+            const place = (k: number): [number, number] => last ? [at[at.length - 2 - k * 2], at[at.length - 1 - k * 2]] : [at[k * 2], at[k * 2 + 1]], [x, z] = place(0), from = Math.max(Math.abs(x), Math.abs(z))
+            if (from < h - 14 || this.land.height(x, z) > -0.5) continue
+            // (out there its mirror image runs first: where that is when it fades)
+            let k = 0
+            while (k < at.length / 2 - 1 && Math.max(...place(k).map(Math.abs)) > h - 80) k++
+            const [a, b] = place(k), on = Math.abs(x) > Math.abs(z)
+            out.push({x: on ? x : a, z: on ? b : z, wide: wide[last ? 1 : 0]})
+        }
+        return out
+    }
+    /** What stands near the edge stands there once more on its other side, the other way round, fewer and fewer farther out */
+    private _mirror<T extends {x: number, z: number, turn: number}>(all: T[], as: (t: T) => T = t => t): T[] {
+        const half = this.land.like.size / 2, [from, to] = TURNS, out: T[] = []
+        if (!this.beyond) return out
+        for (const t of all) for (const [i, j] of [[1, 0], [0, 1], [1, 1]]) {
+            const x = i ? Math.sign(t.x || 1) * half * 2 - t.x : t.x, z = j ? Math.sign(t.z || 1) * half * 2 - t.z : t.z, d = past(x, z, half)
+            if (d > to || (d - from) / (to - from) > (Math.abs(Math.sin(t.x * 12.9898 + t.z * 78.233)) * 43758.5453) % 1) continue
+            out.push({...as(t), x, z, turn: i && j ? t.turn + Math.PI : i ? -t.turn : Math.PI - t.turn})
+        }
+        return out
+    }
+    /** what of a wood stands past the edge too */
+    onward<T extends {x: number, y: number, z: number, turn: number}>(all: T[]): T[] { return this._mirror(all).map(t => ({...t, y: this.beyond!.height(t.x, t.z)})).filter(t => t.y > 1 || t.y > -0.5 && !this.land.big) }
+    private _farSeas(): [number, number, number, number][] {
+        if (!this.beyond) return []
+        const h = this.land.like.size / 2, E = ENDS, out: [number, number, number, number][] = [], low = (x0: number, z0: number, x1: number, z1: number) => { const [a, b] = [x1 - x0, z1 - z0].map(v => Math.min(70, Math.max(3, Math.round(v / 55)))); for (let j = 0; j <= b; j++) for (let i = 0; i <= a; i++) if (this.beyond!.height(x0 + (x1 - x0) * i / a, z0 + (z1 - z0) * j / b) < 0.3) return true; return false }
+        // (each side in strips as wide as a square of the land's own sheet: where that goes on already nothing lies twice)
+        const EACH = 30, has = (x: number, z: number) => this._seas.has(x + ',' + z)
+        for (let k = -h; k < h; k += EACH) {
+            if (!has(k, -h) && low(k, -E, k + EACH, -h)) out.push([k, -E, k + EACH, -h])
+            if (!has(k, h - EACH) && low(k, h, k + EACH, E)) out.push([k, h, k + EACH, E])
+            if (!has(-h, k) && low(-E, k, -h, k + EACH)) out.push([-E, k, -h, k + EACH])
+            if (!has(h - EACH, k) && low(h, k, E, k + EACH)) out.push([h, k, E, k + EACH])
+        }
+        for (const [x, z, a, b] of [[-E, -E, -h, -h], [h, -E, E, -h], [-E, h, -h, E], [h, h, E, E]]) { const own = has(x < 0 ? -h : h - EACH, z < 0 ? -h : h - EACH); if (!own && low(x, z, a, b)) out.push([x, z, a, b]) }
+        return out
+    }
     /** the Big land's rivers: dug as streams are, wider the further they have come, shallow at their fords */
     private _rivers(all: River[]) {
         // (each by the land as it lies: then where one runs into another both stand as high)
@@ -433,7 +494,7 @@ export class Field {
         if (some) { this.water.geometry.dispose(); this.water.geometry = this._sea() }
     }
     private _sea(): BufferGeometry {
-        const {size} = this.land.like, half = size / 2, EACH = 30, FAR = 380, p: number[] = [], nn: number[] = [], uv: number[] = []
+        const {size} = this.land.like, half = size / 2, EACH = 30, FAR = ENDS - half, p: number[] = [], nn: number[] = [], uv: number[] = []
         // (also where a hand has raised the ground over it: it may sink again)
         const F = Land.FINE, side = this.land.side, low = (x: number, z: number) => { for (let b = 0; b <= EACH; b += 5) for (let a = 0; a <= EACH; a += 5) { const k = Math.min(side - 1, Math.round((z + b + half) * F)) * side + Math.min(side - 1, Math.round((x + a + half) * F)); if (this.land.samples[k * 2] < 0.6 || this._raw[k] < 0.6) return true } return false }
         const quad = (x0: number, z0: number, x1: number, z1: number) => { for (const [x, z] of [[x0, z0], [x0, z1], [x1, z0], [x1, z0], [x0, z1], [x1, z1]]) { p.push(x, 0, z); nn.push(0, 1, 0); uv.push(x, z) } }
@@ -442,6 +503,8 @@ export class Field {
             const x0 = x === -half ? x - FAR : x, z0 = z === -half ? z - FAR : z, x1 = x + EACH >= half ? half + FAR : x + EACH, z1 = z + EACH >= half ? half + FAR : z + EACH
             quad(x0, z0, x1, z1)
         }
+        // (and the corners, and where sea lies out there though the edge is land)
+        for (const [x0, z0, x1, z1] of this._farSeas()) quad(x0, z0, x1, z1)
         const g = new BufferGeometry()
         for (const [k, a, n] of [['position', p, 3], ['normal', nn, 3], ['uv', uv, 2]] as const) g.setAttribute(k, new Float32BufferAttribute(a, n))
         return g
@@ -537,7 +600,7 @@ export class Field {
     }
 
     /** all that lies under water is told so */
-    private _flooded() { const u = this.grass.uniforms, a = UNDER.labLevelsAt.value; a.set(u.borderFrom.value.x, u.borderFrom.value.y, u.borderSize.value, this.state.wet ? 1 : 0) }
+    private _flooded() { const u = this.grass.uniforms, a = UNDER.labLevelsAt.value; a.set(u.borderFrom.value.x, u.borderFrom.value.y, u.borderSize.value, this.state.wet ? this.land.big && this.beyond ? 2 : 1 : 0) }
     private _stateUniforms() { const {stateMap, streamTime, streamAge, streamRun, borderFrom, borderSize} = this.grass.uniforms; return {stateMap, streamTime, streamAge, streamRun, borderFrom, borderSize} }
 
     // ── what feet and wheels do (wear.ts)
@@ -1046,6 +1109,8 @@ export class Field {
     shades() { this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
     /** behind it all */
     readonly sky = new Sky()
+    /** seen from high up (clouds.ts) */
+    readonly clouds = new Clouds()
     /** how wet the land is of rain (0 … 1) */
     wet(v: number) { const u = this.grass.uniforms.markWet; if (Math.abs(u.value - v) > 0.002 || v === 0 && u.value) { u.value = v; this._v.viewer.setDirty() } }
     /** how high water stands over a place, of the sea, a river or a pond (null: it is dry) */
@@ -1118,6 +1183,7 @@ export class Field {
         UNDER.labSunDir.value.copy(sun.position).sub(this._at).normalize()
         if (this._through) this._shade(this._through, UNDER.labSunDir.value); else { sun.shadowFar = 160; sun.shadow.normalBias = 0.02 }
         this.sky.at(this.time.hour, day.day ? UNDER.labSunDir.value : null, day.night)
+        this.clouds.at(c.sun, c.above, 1 - 0.9 * day.night)
         // (what is warm glows more when all else is dark)
         const glow = viewer.getPlugin<any>('BloomPlugin')?.pass
         if (glow) Object.assign(glow, {intensity: glow.intensity + 0.32 * day.night, threshold: glow.threshold - 0.12 * day.night})
@@ -1202,6 +1268,7 @@ export class Field {
         const m = this._v.viewer.renderManager
         this.sky.over(this._v.viewer.scene.mainCamera)
         this.sky.mesh.visible = this.ground.root.visible
+        this.clouds.over(this._v.viewer.scene.mainCamera, this.ground.root.visible && !!this.beyond, this.air.clouds)
         const cam = this._v.viewer.scene.mainCamera, /* (as many blades as a plain screen shows: on a sharp one they would be thinner than one sees) */ plain = m.renderSize.y * Math.min(m.renderScale, 1), blades = this.grass.update(cam, plain)
         if (this.ground.far(cam.position, plain / (2 * Math.tan((cam as unknown as PerspectiveCamera).fov * Math.PI / 360)))) { this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
         if (this.many.waits && this.many.work(this._growth ? 2.5 : 5)) { this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }

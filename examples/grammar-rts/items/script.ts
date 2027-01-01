@@ -27,6 +27,7 @@ import {GLYPHS, HEADS, type Scale, scale, type Stop, svg, SWATCHES, TOOLS} from 
 import {LOOK, NOWHERE, ONE, type Place, PLACES, WALKERS} from './places.js'
 import {seenBox} from './names.js'
 import {Sandbox} from './sandbox.js'
+import {UNDER} from '../looklab/style.js'
 import {MAPS} from '../play/maps/index.js'
 import {type Level, Strength} from './strength.js'
 import {Weather} from './weather.js'
@@ -85,7 +86,7 @@ async function init() {
     let sized = 0
     const fits = () => {
         const big = field.land.big ? 1 : 0, side = field.land.like.size
-        if (sized !== side + big) { sized = side + big; controls.bounds = {x0: -side / 2, x1: side / 2, z0: -side / 2, z1: side / 2}; /* (from so far all of the land is in the picture) */ controls.maxDist = side * 1.65; controls.over = big ? (x, z) => field.land.height(x, z) + 3 : undefined }
+        if (sized !== side + big) { sized = side + big; controls.bounds = {x0: -side / 2, x1: side / 2, z0: -side / 2, z1: side / 2}; /* (from so far all of the land is in the picture) */ controls.maxDist = side * 1.65; /* (flat enough to see where the land meets the sky) */ controls.minPitch = field.beyond ? 0.16 : 0.3; controls.over = big ? (x, z) => field.land.height(x, z) + 3 : undefined }
     }
     // (Safari's own pinch: it would zoom the page, not the land)
     if (q.has('play')) for (const type of ['gesturestart', 'gesturechange']) addEventListener(type, e => e.preventDefault(), {passive: false})
@@ -99,7 +100,10 @@ async function init() {
             looked = key
             pace.looks(performance.now())
             cam.near = Math.max(0.1, d * 0.12)
-            cam.far = d * 4 + 60
+            // (as far as its upper edge sees land: to the horizon when that is in the picture. No farther: what is near is told apart the better)
+            const beyond = inGame && field.beyond, falls = Math.asin(Math.min(1, Math.max(-1, (cam.position.y - target.y) / Math.max(d, 1e-3)))) - (cam.fov ?? 20) * Math.PI / 360
+            cam.far = Math.max(d * 4 + 60, beyond ? Math.min(5200, (cam.position.y + 15) / Math.sin(Math.max(0.004, falls)) * 1.2 + 60) : 0)
+            UNDER.labHaze.value.set(Math.max(300, d * 1.05), 1150 + d * 0.3, beyond ? 1 : 0)
             cam.updateProjectionMatrix()
             field.look(target, d, orbit.on ? null : cam as unknown as PerspectiveCamera)
             strength.far(orbit.on ? 0 : d)

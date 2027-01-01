@@ -93,6 +93,8 @@ export class Land {
     private _hand = new Map<number, Change>()
     /** the Big land (play/big.ts): its sea at 0, its edge as high as it is */
     readonly big: Big | null
+    /** a land made to be played on goes on past its edge (beyond.ts); a garden or a scene of an item does not */
+    get open() { return !!this.like.made }
     /** some cells have an edge of their own: a bank, a step */
     private _edged = false
 

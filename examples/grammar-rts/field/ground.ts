@@ -1,5 +1,6 @@
-import {Box3, BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, Mesh, Object3D, type PhysicalMaterial, RedFormat, RGBAFormat, RGFormat, Sphere, Vector3, type WebGLRenderer} from 'threepipe'
+import {Box3, BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, Mesh, MirroredRepeatWrapping, Object3D, type PhysicalMaterial, RedFormat, RGBAFormat, RGFormat, Sphere, Vector3, type WebGLRenderer} from 'threepipe'
 import type {Outline} from './border.js'
+import type {Beyond} from './beyond.js'
 import {Land} from './land.js'
 
 // The land drawn: a mesh in pieces of 32 m, fine where it steps, coarse where it is even, each as fine as its neighbour
@@ -61,7 +62,8 @@ export class GroundMesh {
         this.sand = new DataTexture(this._sandy, n, n, RGFormat, HalfFloatType)
         for (const t of [this.map, this.sand]) {
             t.minFilter = t.magFilter = LinearFilter
-            t.wrapS = t.wrapT = ClampToEdgeWrapping
+            // (past the edge the land is its own mirror image: beyond.ts)
+            t.wrapS = t.wrapT = land.open ? MirroredRepeatWrapping : ClampToEdgeWrapping
             t.generateMipmaps = false
             t.userData.disposeOnIdle = false
         }
@@ -76,22 +78,11 @@ export class GroundMesh {
         g.setAttribute('normal', new BufferAttribute(new Float32Array(nn), 3))
         g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2))
         g.setIndex(idx)
-        this._add('beyond', land.big ? this._around() : g)
+        if (!land.open) this._add('beyond', g)
     }
-    /** beyond the Big land: it goes on as it is at its edge, sinking slowly (its first row lies under the land's own) */
-    private _around(): BufferGeometry {
-        const {land} = this, s = land.like.size / 2, out = [16, 48, 110, 210, 380], inner = Array.from({length: Math.round(s * 2 / 4) - 1}, (_, k) => -s + 4 * (k + 1)), at = [...out.map(d => -s - d).reverse(), -s + 0.6, ...inner, s - 0.6, ...out.map(d => s + d)], n = at.length, p = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2), idx: number[] = []
-        for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) { const x = at[i], z = at[j], d = Math.max(0, Math.abs(x) - s, Math.abs(z) - s), h = land.height(x, z); p.set([x, (h > 0 ? h * (1 - 0.6 * Math.min(1, d / 260)) : h) - (d ? 0 : 0.3), z], k * 3); uv.set([x, z], k * 2) }
-        const q = out.length
-        for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) if (i < q || j < q || i >= n - 1 - q || j >= n - 1 - q) { const o = j * n + i; idx.push(o, o + n, o + 1, o + 1, o + n, o + n + 1) }
-        const g = new BufferGeometry()
-        g.setAttribute('position', new BufferAttribute(p, 3))
-        g.setAttribute('uv', new BufferAttribute(uv, 2))
-        g.setIndex(idx)
-        g.computeVertexNormals()
-        return g
-    }
-
+    private _beyond?: Beyond
+    /** The world past the edge of a land */
+    around(b: Beyond) { this._beyond = b; this._add('beyond', b.mesh()) }
     /** a piece of it: where it lies, and drawn from near to far with ever fewer squares, each made when it is first needed */
     private _levels = new Map<Mesh, {a: number, b: number, steps: number[], shapes: (BufferGeometry | null)[], off: number[] | null, now: number, x: number, y: number, z: number}>()
     private _add(key: string, g: BufferGeometry, at?: [a: number, b: number]) {
@@ -141,6 +132,9 @@ export class GroundMesh {
         let low = 0, high = 0
         for (let k = 0; k < this._range.length; k += 2) { if (this._range[k] < low) low = this._range[k]; if (this._range[k + 1] > high) high = this._range[k + 1] }
         this.span = [low, high]
+        // (what mirrors it past the edge goes with it)
+        const out = this._pieces.get('beyond'), m = (v: number) => c(v) / F - land.like.size / 2
+        if (out && this._beyond) this._beyond.stand(out.geometry, [m(i0), m(j0), m(i1), m(j1)])
         const pieces = Math.ceil(land.like.size / PIECE), q = PIECE * F
         if (live) { for (let b = Math.floor(part[1] / q); b <= Math.min(pieces - 1, Math.floor(part[3] / q)); b++) for (let a = Math.floor(part[0] / q); a <= Math.min(pieces - 1, Math.floor(part[2] / q)); a++) this._lift(a, b, part); return }
         // (one more all round: an edge goes with its neighbour's)

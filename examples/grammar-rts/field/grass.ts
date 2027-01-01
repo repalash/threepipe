@@ -5,6 +5,7 @@ import {
 import {random} from '../looklab/plants.js'
 import {dressMaterial, KIND} from '../looklab/style.js'
 import {YEAR_GLSL} from '../motion/year.js'
+import {BEYOND, beyondUniforms, TURNS} from './beyond.js'
 import {BORDER, borderUniforms, RIPPLES} from './border.js'
 import {PICTURES} from './rockface.js'
 import {CROP, cropUniforms} from './crop.js'
@@ -40,7 +41,7 @@ export interface GrassLike {
 const SHARES = [1, 0.8, 0.62, 0.48, 0.36, 0.27, 0.2, 0.15, 0.1]
 
 /** how much of the close-up grass stands at a place, by the pixels a metre has there; the ground reckons with it too */
-export const SHARE = YEAR_GLSL + BORDER + STATE + CROP + MEADOW_GLSL + /* glsl */`
+export const SHARE = YEAR_GLSL + BORDER + STATE + CROP + MEADOW_GLSL + BEYOND + /* glsl */`
 uniform float grassPixels; // pixels a metre has at one metre from the camera
 uniform float grassDense;
 uniform vec4 grassLike; // the lush patches' extra height, the lean, and a round place without grass: its radius
@@ -58,7 +59,7 @@ uniform vec3 cropRipe, cropGreen;
 vec4 landAll(vec2 p) { return texture2D(landMap, ((p / landSize.x + 0.5) * (landSize.y - 1.0) + 0.5) / landSize.y); }
 vec2 landAt(vec2 p) { return landAll(p).rg; }
 /* the way up: how much it rises a metre along x and z */
-vec2 landRise(vec2 p) { return landAll(p).ba; }
+vec2 landRise(vec2 p) { return landAll(p).ba * beyondTurn(p); }
 /* grass keeps to what is grown over and not too steep */
 float landGrown(vec2 p, vec2 rise, float cover) { cover *= 1.0 - smoothstep(0.25, 0.95, meadowBare(meadowAt(p)) + 0.75 * (borderNoise(p * 1.6) - 0.5) + 0.45 * (borderNoise(p * 4.7) - 0.5)) * 0.9; float ragged = 0.16 * sin(p.x * 2.3 + 1.9 * sin(p.y * 1.7)) + 0.12 * sin(p.y * 4.1 + 1.3 * sin(p.x * 3.3)); return smoothstep(0.42, 0.58, cover + ragged * (1.0 - abs(cover * 2.0 - 1.0))) * (1.0 - smoothstep(1.05, 1.4, length(rise))); }
 float landGrown(vec2 p, vec2 rise) { return landGrown(p, rise, landAt(p).y); }
@@ -115,22 +116,47 @@ const BROAD = /* glsl */`
 labBroad = 1.0 - smoothstep(16.0, 80.0, grassPixels / max(1.0, length(vViewPosition)));
 `
 /** (before the look's shading: how much is grown over here, and the earth where it is not) */
+/** A wood far off: each crown a dome with its light and its dark side, no tree at all. Past where one can go (beyond.ts) */
+const CANOPY = /* glsl */`
+if (beyondWood > 0.02) {
+    vec2 p = (cameraPosition - vViewPosition * mat3(viewMatrix)).xz;
+    float cell = 6.8, dots = grassPixels / max(1.0, length(vViewPosition)) * cell, near = 9.0;
+    vec2 g = p / cell, i = floor(g), f = fract(g), to = vec2(0.0), who = vec2(0.0);
+    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+        vec2 o = vec2(float(x), float(y)), h = vec2(borderHash(i + o), borderHash(i + o + 57.0)), d = o + h - f;
+        float l = dot(d, d) / mix(0.35, 1.25, borderHash(i + o + 23.0));
+        if (l < near && borderHash(i + o + 91.0) < 0.25 + beyondWood * 1.1) { near = l; to = d; who = i + o; }
+    }
+    float tone = clamp(borderHash(who + 13.0) * 0.6 + 0.9 * (borderNoise(p / 55.0) - 0.28), 0.0, 1.0), dome = clamp(1.0 - near * 1.6, 0.0, 1.0), fine = smoothstep(2.0, 6.0, dots), there = mix(smoothstep(0.15, 0.6, beyondWood), smoothstep(0.0, 0.12, dome) * smoothstep(0.05, 0.3, beyondWood), fine);
+    vec3 leaf = mix(vec3(0.020, 0.105, 0.045), vec3(0.070, 0.190, 0.035), tone * tone);
+    leaf = mix(leaf, mix(vec3(0.42, 0.12, 0.02), vec3(0.46, 0.27, 0.03), fract(tone * 7.0)), labYear.x * smoothstep(0.25, 0.5, fract(tone * 13.0)));
+    leaf = mix(leaf, vec3(0.62, 0.68, 0.80), 0.72 * labYear.y);
+    diffuseColor.rgb = mix(diffuseColor.rgb, leaf * mix(0.80, 0.22 + 1.0 * sqrt(dome), fine), there);
+    normal = normalize(mix(normal, normalize((viewMatrix * vec4(-to.x * 1.5, 0.55, -to.y * 1.5, 0.0)).xyz), there * fine * 0.85));
+}
+`
 const EARTH = /* glsl */`
 {
     vec2 p = (cameraPosition - vViewPosition * mat3(viewMatrix)).xz, rise = landRise(p);
     // (the Big land goes on past its edge as it is there)
-    bool off = landRock.w < 1.5 && max(abs(p.x), abs(p.y)) > landSize.x * 0.5;
+    bool off = landRock.w < 1.5 && beyondHalf <= 0.0 && max(abs(p.x), abs(p.y)) > landSize.x * 0.5;
     vec4 state = off ? vec4(0.0) : stateAt(p);
+    // (far past it another one: beyond.ts)
+    float away = beyondFar(p), high = landAt(p).x;
+    vec4 there = vec4(0.0);
+    // (roads, trodden ground and streams are not mirrored: they are somebody's)
+    if (beyondHalf > 0.0) state.rgb *= 1.0 - smoothstep(0.0, 3.0, beyondPast(p));
+    if (away > 0.0) { there = beyondAt(p); state *= 1.0 - away; high = mix(high, there.r, away); rise *= 1.0 - away; }
     float worn = landWorn(p, state), bed = landBed(state), wet = step(0.0, streamSince(state)) * step(0.02, state.r);
-    float rocky = off ? 0.0 : landRocky(p, rise, landAt(p).x);
-    float grown = off ? 1.0 : landGrown(p, rise) * (1.0 - worn) * (1.0 - bed) * (1.0 - rocky), metres = landGreens(p, state, borderMetres(p));
+    float rocky = off ? 0.0 : mix(landRocky(p, rise, high), smoothstep(0.3, 0.6, there.b + 0.25 * (borderNoise(p * 0.11) - 0.5)), away);
+    float grown = off ? 1.0 : landGrown(p, rise) * (1.0 - worn) * (1.0 - bed) * (1.0 - rocky), metres = landGreens(p, state, mix(borderMetres(p), there.g, away));
     // (sand lies on the level: a step's face stays earth)
     float laid = off ? 0.0 : 1.0 - borderGrass(p, metres, fwidth(metres) * 1.5), sandy = laid * (1.0 - smoothstep(0.9, 1.3, length(rise)));
     // (nor does grass cling to it there)
     grown *= 1.0 - laid * smoothstep(0.5, 0.9, length(rise));
     sandy *= 1.0 - bed;
     // a field: tilled in rows; under what stands there little light; stubble leaves its straw about
-    vec4 crop = off ? vec4(0.0) : cropAt(p);
+    vec4 crop = off || beyondPast(p) > 0.0 ? vec4(0.0) : cropAt(p);
     float sown = smoothstep(0.44, 0.56, crop.r + 0.10 * (borderNoise(p * 3.1) - 0.5));
     sandy *= 1.0 - sown;
     grown *= 1.0 - sown;
@@ -161,9 +187,10 @@ const EARTH = /* glsl */`
     }
     // (loose stone, pale; bare earth where it meets the grass)
     // (high up in the Big land's mountains all of it is stone)
-    if (landRock.w > 1.5) rocky = max(rocky, smoothstep(6.0, 12.0, landAt(p).x + 4.0 * (borderNoise(p * 0.06) - 0.5)));
+    if (landRock.w > 1.5) rocky = max(rocky, (1.0 - away) * smoothstep(6.0, 12.0, high + 4.0 * (borderNoise(p * 0.06) - 0.5)));
+    beyondWood = away * there.a;
     if (landRock.w > 0.0) labBare = mix(landEarth * 1.1, texture2D(rkTop, p / 4.0).rgb * (0.86 + 0.16 * borderNoise(p * 0.4)), smoothstep(0.25, 0.75, rocky + 0.5 * (borderNoise(p * 0.8 + 5.0) - 0.5)));
-    labSandy = landBeach.w > 0.0 ? mix(landBeach.rgb, borderSand, smoothstep(landBeach.w * 0.5, landBeach.w, landAt(p).x + 1.5 * (borderNoise(p * 0.11) - 0.5))) : borderSand;
+    labSandy = landBeach.w > 0.0 ? mix(landBeach.rgb, borderSand, smoothstep(landBeach.w * 0.5, landBeach.w, high + 1.5 * (borderNoise(p * 0.11) - 0.5))) : borderSand;
     if (sown > 0.0) {
         float up = cropGrown(crop, 0.5), cut = step(0.5, crop.b), row = 0.5 + 0.5 * cos(p.x / 0.21052632 * 6.2831853), fine = 1.0 - smoothstep(0.05, 0.12, fwidth(p.x));
         vec3 field = landEarth * mix(vec3(0.86), vec3(0.62 + 0.50 * row), fine) * mix(vec3(1.0), vec3(0.26, 0.40, 0.30), smoothstep(0.10, 0.60, up) * (1.0 - cut));
@@ -324,7 +351,7 @@ function tile(seed: number, like: GrassLike): BufferGeometry {
 
 export type Span = [lowest: number, highest: number]
 /** The tiles of the ground in the picture, each with its corner, its place in the grid and how near it is */
-export function tilesInSight(c: PerspectiveCamera, size: number, /** the lowest and the highest ground there is */ [lowest, highest]: Span, ground: (x: number, z: number, side: number) => [number, number], each: (x: number, z: number, tx: number, tz: number, near: number) => void) {
+export function tilesInSight(c: PerspectiveCamera, size: number, /** the lowest and the highest ground there is */ [lowest, highest]: Span, ground: (x: number, z: number, side: number) => [number, number], each: (x: number, z: number, tx: number, tz: number, near: number) => void, /** so far past the edge too (metres) */ past = 0) {
     // the ground in the picture: its corners' rays down to it
     const v = new Vector3(), p0 = new Vector3(), box = new Box3()
     for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
@@ -336,7 +363,7 @@ export function tilesInSight(c: PerspectiveCamera, size: number, /** the lowest 
         box.expandByPoint(p0.copy(v).multiplyScalar(h).add(c.position))
         box.expandByPoint(v.multiplyScalar(t).add(c.position))
     }
-    const planes = c.projectionMatrix.clone().multiply(c.matrixWorldInverse), p = new Vector3(), q = new Vector3(), half = size / 2
+    const planes = c.projectionMatrix.clone().multiply(c.matrixWorldInverse), p = new Vector3(), q = new Vector3(), half = size / 2 + past
     for (let tz = Math.floor(Math.max(-half, box.min.z - 1) / TILE); tz * TILE < Math.min(half, box.max.z + 1); tz++) for (let tx = Math.floor(Math.max(-half, box.min.x - 1) / TILE); tx * TILE < Math.min(half, box.max.x + 1); tx++) {
         const x = tx * TILE, z = tz * TILE
         // out of the picture on one side: all four corners past it
@@ -362,7 +389,7 @@ export class Grass {
     readonly root = new Object3D()
     readonly material: PhysicalMaterial
     readonly uniforms = {grassPixels: {value: 1000}, grassDense: {value: 1}, grassDeep: {value: new Vector4(0.72, 0.62, 0.8, 1.1)}, grassLike: {value: new Vector4(0.12, 0.9, -1, 0)}, grassClear: {value: new Vector2()},
-        ...meadowUniforms(), landMap: {value: null as Texture | null}, landSize: {value: new Vector3(256, 1025, 0)}, landPick: {value: new Vector4()}, landCell: {value: 2}, landEarth: {value: new Color()}, landRock: {value: new Vector4()}, rkTop: PICTURES.rkTop, rkFace: PICTURES.rkFace, landBeach: {value: new Vector4()}, landHold: {value: new Vector4()}, landHeld: {value: new Vector2()}, stateMap: {value: null as Texture | null}, ...streamUniforms(), ...cropUniforms(), ...borderUniforms(), ...markUniforms(new Marks(1.6))}
+        ...meadowUniforms(), ...beyondUniforms(), landMap: {value: null as Texture | null}, landSize: {value: new Vector3(256, 1025, 0)}, landPick: {value: new Vector4()}, landCell: {value: 2}, landEarth: {value: new Color()}, landRock: {value: new Vector4()}, rkTop: PICTURES.rkTop, rkFace: PICTURES.rkFace, landBeach: {value: new Vector4()}, landHold: {value: new Vector4()}, landHeld: {value: new Vector2()}, stateMap: {value: null as Texture | null}, ...streamUniforms(), ...cropUniforms(), ...borderUniforms(), ...markUniforms(new Marks(1.6))}
     /** by kind of tile, then by share */
     private _meshes: InstancedMesh[][] = []
     private _key = ''
@@ -443,8 +470,8 @@ export class Grass {
     /** The ground under the grass: shaded by it (its material, dressed already) */
     cover(m: PhysicalMaterial) {
         ;(m as unknown as IMaterial).registerMaterialExtensions([{
-            extraUniforms: this.uniforms, parsFragmentSnippet: SHARE + EARTHEN, computeCacheKey: 'field-under-33', isCompatible: () => true,
-            shaderExtender: (s: {fragmentShader: string}) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', RIPPLES + SLOPED).replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.roughness = mix(material.roughness, 0.10, labPuddle);').replace('#include <roughnessmap_fragment>', UNDER).replace('#include <color_fragment>', BROAD + EARTH) },
+            extraUniforms: this.uniforms, parsFragmentSnippet: SHARE + EARTHEN + 'float beyondWood = 0.0;\n', computeCacheKey: 'field-under-34', isCompatible: () => true,
+            shaderExtender: (s: {fragmentShader: string}) => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', RIPPLES + SLOPED + CANOPY).replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.roughness = mix(material.roughness, 0.10, labPuddle);').replace('#include <roughnessmap_fragment>', UNDER).replace('#include <color_fragment>', BROAD + EARTH) },
         } as MaterialExtension])
     }
 
@@ -478,7 +505,7 @@ export class Grass {
             p.set(-TILE / 2, 0, -TILE / 2).applyQuaternion(turn).add(q.set(x + TILE / 2, 0, z + TILE / 2))
             mesh.setMatrixAt(i, at.compose(p, turn, one))
             counts[kind][s]++
-        })
+        }, this.uniforms.beyondHalf.value ? TURNS[0] + 15 : 0)
         this._meshes.forEach((m, k) => m.forEach((mesh, s) => { mesh.count = counts[k][s]; mesh.visible = mesh.count > 0; mesh.instanceMatrix.needsUpdate = true }))
         this.flowers?.end()
         return true

@@ -131,6 +131,8 @@ export class Game {
     private _land: Made | null = null
     private _given: number[] = []
     private _woods?: Woods
+    /** those past the edge of the land */
+    private _far?: Woods
     private _herd?: Herd
     private _looks = new Map<string, Look>()
     private _lookBy = ''
@@ -448,6 +450,7 @@ export class Game {
         const paper = (look: string) => !this._bare && this._paper(LAND[look.split('.')[0] as Gives].item)
         for (const [k, l] of this._looks) if (paper(k)) draw(l, !/^(stone|ore)/.test(k))
         this._woods.drawn(paper)
+        this._far!.drawn(paper)
     }
 
     private _drawnIn(o: Object3D) { const out: Object3D[] = []; o.traverse(c => { if (c.name === 'Sketch') out.push(c) }); return out }
@@ -476,6 +479,7 @@ export class Game {
         const dt = (now - this._last) / 1000, play = this.play, s = play.state, f = this._field
         this._last = now
         this._woods?.update(this._viewer.scene.mainCamera as any)
+        this._far?.update(this._viewer.scene.mainCamera as any)
         this.things.update(this.root.visible)
         if (now - this._restAt > (this._held ? 30 : 130)) { this._restAt = now; if (this._first_.step(this.root.visible ? [...this._things.values()].flatMap(o => o.children) : [], now)) { this._viewer.renderManager.resetShadows(); this._viewer.setDirty() } }
         const ducks = this._ducks.step(Math.min(0.05, dt)), stirs = this.root.visible && this.town.step(Math.min(0.05, dt), this._viewer.scene.mainCamera.target) || ducks
@@ -825,7 +829,7 @@ export class Game {
         this._waters()
         if (c) {
             if (this._fog && this._fog.size !== land.like.size) { this._fog.mesh.removeFromParent(); this._fog.mesh.geometry.dispose(); this._fog = undefined }
-            if (!this._fog) { this._fog = new Fog(land.like.size); this.root.add(this._fog.mesh) }
+            if (!this._fog) { this._fog = new Fog(land.like.size, land.open); this.root.add(this._fog.mesh) }
             this._fog.begin((x, z) => land.height(x, z))
         }
         // (where all is known it lies about the land only)
@@ -866,6 +870,8 @@ export class Game {
         if (!m || !this._woods) return
         const air = this.hanging.parts, land = this._field.land, all: Still[] = this._given.filter(k => !air.has(k) && (m.given[k].kind === 'deer' || this._looks.has(this._wild.get(k)?.look ?? m.given[k].kind + '.' + m.given[k].shape))).flatMap(k => { const g = m.given[k]; return g.kind === 'deer' ? [] : [{id: k, look: this._wild.get(k)?.look ?? g.kind + '.' + g.shape, x: g.x, z: g.z, y: land.height(g.x, g.z), size: this._wild.get(k)?.size ?? g.size, turn: g.turn}] })
         this._woods.fill([...all, ...this._rocks()])
+        // (past the edge they go on: nobody cuts those)
+        this._far!.fill(this._field.onward(all).map((t, k) => ({...t, id: -1 - k})))
         // (the looks are kept, and so are their materials. What stands is drawn by others, the same from near and from afar: these are for a tree
         // that falls or hangs from the hand, one of each kind, as the first time would hold the picture up)
         for (const k of new Set(all.map(a => a.look))) for (const parts of this._looks.get(k)!.levels) for (const {material: own} of parts) own.userData.disposeOnIdle = false
@@ -934,9 +940,9 @@ export class Game {
             // (on a slow line they would keep the town waiting)
             const stands = async() => { while (this.has('town-centre') && !bare && !world && !this._things.get('town-centre')?.children[0]?.children.length && me === this._turn) await new Promise(r => setTimeout(r, 150)) }
             if (grown.length) void woods.then(stands).then(async() => Promise.all(grown.map(async k => { const l = await load(k, Number(k.split('.')[2])); this._looks.set(k, l) }))).then(planted).catch(e => console.error(e))
-            if (!this._woods) { this._woods = new Woods(this._looks, this._field.many); this._woods.fell = (x, y, z, long) => this.town.dust.ring(x, y, z, long * 0.5, long * 0.5, 0, 0.7, '#dcd9ae'); this._herd = new Herd(); this.root.add(this._woods.root, this._herd.root) }
+            if (!this._woods) { this._woods = new Woods(this._looks, this._field.many); this._far = new Woods(this._looks, this._field.many); this._woods.fell = (x, y, z, long) => this.town.dust.ring(x, y, z, long * 0.5, long * 0.5, 0, 0.7, '#dcd9ae'); this._herd = new Herd(); this.root.add(this._woods.root, this._far.root, this._herd.root) }
         }
-        if (this._woods) this._woods.root.visible = this._herd!.root.visible = !!this._land
+        if (this._woods) this._woods.root.visible = this._far!.root.visible = this._herd!.root.visible = !!this._land
         // (numbers of a building's item: those that stand are made anew)
         const looks = JSON.stringify(Object.values(this.play.kinds).map(k => t_.get(ITEM_OF[k]).settings))
         if (looks !== this._townBy) { this._townBy = looks; this.town.forget(); this._kinds = all && !world && !bare }

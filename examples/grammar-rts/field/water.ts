@@ -1,6 +1,7 @@
 import {ClampToEdgeWrapping, Color, DataTexture, DataUtils, HalfFloatType, type IMaterial, LinearFilter, type MaterialExtension, PhysicalMaterial, RedFormat, Vector2} from 'threepipe'
 import type {Table} from '../items/table.js'
 import {dressMaterial, KIND} from '../looklab/style.js'
+import {BEYOND, beyondUniforms} from './beyond.js'
 import {circle, type Outline, way} from './border.js'
 
 // Water: a flat sheet at one level. It has no outline of its own: it shows wherever the ground is lower, so its shore draws
@@ -43,6 +44,7 @@ export const pond = (like: PondLike) => {
 }
 
 export const waterUniforms = () => ({
+    ...beyondUniforms(),
     waterBed: {value: null as DataTexture | null}, waterFrom: {value: new Vector2()}, waterSize: {value: 1}, waterLevel: {value: 0},
     waterDeep: {value: new Color()}, waterPale: {value: new Color()}, waterSand: {value: new Color()}, /** metres one sees down */ waterClear: {value: 0.5}, waterFoam: {value: 0.5},
     /** how high a wave runs up a shore (metres; 0: still water), and the time (seconds) */
@@ -72,14 +74,16 @@ export function waterMaterial(uniforms: ReturnType<typeof waterUniforms>): Physi
     m.userData.renderToGBuffer = false
     m.userData.disposeOnIdle = false
     ;(m as unknown as IMaterial).registerMaterialExtensions([{
-        extraUniforms: uniforms, isCompatible: () => true, computeCacheKey: 'field-water-8', priority: -10,
-        parsFragmentSnippet: 'uniform sampler2D waterBed, waterRocks; uniform vec2 waterFrom; uniform float waterSize, waterLevel, waterClear, waterFoam, waterRun, waterTime, waterOwn; uniform vec3 waterDeep, waterPale, waterSand;',
+        extraUniforms: uniforms, isCompatible: () => true, computeCacheKey: 'field-water-9', priority: -10,
+        parsFragmentSnippet: BEYOND + 'uniform sampler2D waterBed, waterRocks; uniform vec2 waterFrom; uniform float waterSize, waterLevel, waterClear, waterFoam, waterRun, waterTime, waterOwn; uniform vec3 waterDeep, waterPale, waterSand;',
         shaderExtender: (s: {fragmentShader: string}) => {
             s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
 {
     vec2 at = (cameraPosition - vViewPosition * mat3(viewMatrix)).xz;
     vec4 under = texture2D(waterBed, (at - waterFrom) / waterSize);
-    float bed = under.r, breaks = 0.0;
+    float away = beyondFar(at), bed = under.r, breaks = 0.0;
+    // (past the map's edge its own depth: beyond.ts)
+    if (away > 0.0) { bed = mix(bed, beyondAt(at).r, away); under.ba *= 1.0 - away; }
     if (waterRun > 0.0) {
         // each stretch of the shore has its own turn: the sheet runs up, slower than it came it draws back
         float turn = waterTime * 0.75 + 3.2 * labNoise(vec2(at.x * 0.055, 2.0)) + 1.1 * labNoise(at * 0.21), swash = sin(turn + 0.45 * sin(turn));
@@ -103,7 +107,7 @@ export function waterMaterial(uniforms: ReturnType<typeof waterUniforms>): Physi
         float lace = 1.0 - smoothstep(0.03, 0.09, abs(labNoise(torn * 1.9 + 0.05 * waterTime) - 0.5));
         breaks = max(breaks, max(1.0 - smoothstep(0.006, 0.022, labDepth), 0.75 * lace * (1.0 - smoothstep(0.06, 0.24, labDepth))));
         // about a rock: white where it breaks on it, lace beyond
-        float rock = texture2D(waterRocks, (at - waterFrom) / waterSize).a + 0.14 * swash * 0.6;
+        float rock = texture2D(waterRocks, (at - waterFrom) / waterSize).a * (1.0 - away) + 0.14 * swash * 0.6;
         breaks = max(breaks, max(smoothstep(0.80, 0.93, rock + 0.30 * (labNoise(torn * 2.2) - 0.5)) * (0.45 + 0.55 * smoothstep(0.35, 0.6, labNoise(torn * 4.0))), 0.8 * lace * smoothstep(0.30, 0.62, rock)));
     } else labDepth = max(0.0, waterLevel - bed);
     // a thin uneven line of foam at the shore, and the sand seen through shallow water

@@ -121,12 +121,14 @@ export class MapControls {
         this.goal.z += this._grab[1] - z
     }
 
+    /** how flat one may look over the land (radians) */
+    minPitch = 0.3
     private _limit() {
         const g = this.goal, b = this.bounds
         g.x = clamp(g.x, b.x0, b.x1)
         g.z = clamp(g.z, b.z0, b.z1)
         g.dist = clamp(g.dist, this.minDist, this.maxDist)
-        g.pitch = clamp(g.pitch, 0.3, 1.45)
+        g.pitch = clamp(g.pitch, this.minPitch, 1.45)
     }
 
     /** a finger that was at something else belongs to the view now (another one has come down) */

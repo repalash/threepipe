@@ -48,6 +48,8 @@ export const UNDER = {
     labUnderClear: {value: 3}, labTime: {value: 0},
     labSunDir: {value: new Vector3(0, 1, 0)},
     /** the sky it mirrors, low over the horizon and high above (field/sky.ts: by the hour) */
+    /** the air between: it begins so far off (metres), so far on nearly two thirds are gone, and how much at most (0: clear); what colour it has: the sky's at the horizon, and about the sun (field/sky.ts) */
+    labHaze: {value: new Vector3()}, labHazeLow: {value: new Color(0.62, 0.78, 0.94)}, labHazeGlow: {value: new Color(1, 0.94, 0.8)},
     labSkyLow: {value: new Color(0.62, 0.78, 0.94)}, labSkyHigh: {value: new Color(0.20, 0.42, 0.82)},
 }
 
@@ -103,6 +105,7 @@ float labTones(float d) {
     return 0.5 + 1.1 * (f + smoothstep(0.25, 0.75, n - f)) / 4.0;
 }
 uniform sampler2D labLevels; uniform vec4 labLevelsAt; uniform vec3 labUnderPale, labUnderDeep; uniform float labUnderClear, labTime; uniform vec3 labSunDir, labSkyLow, labSkyHigh;
+uniform vec3 labHaze, labHazeLow, labHazeGlow;
 /* a colour seen through so much water (metres straight down), looked at so steeply (1: from above): red goes first, then
    green; what is lost is made up by the water's own colour, pale where it is shallow, deep where it is deep */
 vec3 labThrough(vec3 c, float down, float steep) {
@@ -475,7 +478,7 @@ if (labKind != 7) {
 const OUT = /* glsl */`
 if (labKind != 7 && labLevelsAt.w > 0.0) {
     vec2 uv = (labWorld.xz - labLevelsAt.xy) / labLevelsAt.z;
-    float level = uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0 ? texture2D(labLevels, uv).r : -99.0, down = level - labWorld.y;
+    float level = uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0 ? texture2D(labLevels, uv).r : /* (past the map the sea) */ labLevelsAt.w > 1.5 ? 0.0 : -99.0, down = level - labWorld.y;
     if (level > -90.0 && down > 0.0) {
         float sunny = mix(0.6, smoothstep(0.02, 0.30, dot(reflectedLight.directDiffuse, LAB_LUMA) / max(1e-5, dot(material.diffuseColor, LAB_LUMA) * labSun * RECIPROCAL_PI)), LAB_SHINES);
         // (the net falls along the sun's way, sharpest some way down)
@@ -506,6 +509,11 @@ if (labKind == 7 && labClearWater > 0.0) {
     outgoingLight = mix(c, vec3(0.86, 0.93, 0.97) * mix(vec3(0.42, 0.50, 0.72), vec3(1.0), lit), clamp(labFoam, 0.0, 1.0));
 }
 #endif
+// far off the air is seen: as the sky is where it meets the land
+if (labHaze.z > 0.0) {
+    float hazed = max(0.0, length(vViewPosition) - labHaze.x) / labHaze.y;
+    if (hazed > 0.0) { float toSun = max(0.0, dot(normalize(labWorld - cameraPosition), labSunDir)); outgoingLight = mix(outgoingLight, mix(labHazeLow, labHazeGlow, 0.75 * pow(toSun, 5.0) + 0.35 * pow(toSun, 40.0)), labHaze.z * (1.0 - exp(-hazed * sqrt(hazed)))); }
+}
 `
 /** The light's sum: how much of the sun is here, and the shade's own colour where it is not */
 const LIGHT = /* glsl */`

@@ -61,6 +61,8 @@ void main() {
         u.glow.value.set(a[3]).lerp(new Color(b[3]), t)
         if (sun) u.sun.value.copy(sun)
         u.stars.value = night
+        UNDER.labHazeLow.value.copy(this.low)
+        UNDER.labHazeGlow.value.copy(u.glow.value)
         // (the sea by day as it always was; towards evening it takes on what is above it)
         const day = Math.min(1, Math.max(0, Math.min(hour - 6.5, 17.2 - hour) / 1.5))
         UNDER.labSkyLow.value.copy(this.low).lerp(BY_DAY[0], day)

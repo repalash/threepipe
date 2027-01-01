@@ -1,4 +1,4 @@
-import {ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, NearestFilter, RedFormat, RGBAFormat, UnsignedByteType} from 'threepipe'
+import {ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, MirroredRepeatWrapping, NearestFilter, RedFormat, RGBAFormat, UnsignedByteType} from 'threepipe'
 import {Land} from './land.js'
 
 // The state of the ground: what the land is now, over how it was made. Kept as what was done to it, stroke by stroke (`Stroke`),
@@ -68,7 +68,7 @@ export class GroundState {
         const made = (d: Uint8Array<ArrayBuffer>) => {
             const t = new DataTexture(d, n, n, RGBAFormat, UnsignedByteType)
             t.minFilter = t.magFilter = LinearFilter
-            t.wrapS = t.wrapT = ClampToEdgeWrapping
+            t.wrapS = t.wrapT = land.open ? MirroredRepeatWrapping : ClampToEdgeWrapping
             t.generateMipmaps = false
             t.userData.disposeOnIdle = false
             t.needsUpdate = true

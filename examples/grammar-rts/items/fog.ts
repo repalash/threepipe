@@ -23,7 +23,7 @@ export class Fog {
     private _every: number
     private _past: number
 
-    constructor(readonly size: number) {
+    constructor(readonly size: number, /** the land goes on past its edge: there it is as known as at the edge */ private _open = false) {
         const every = this._every = size > 400 ? 6 : 4, past = this._past = PAST / every, n = this._n = Math.round(size / every) + 1 + 2 * past, g = new BufferGeometry(), index = new Uint32Array((n - 1) * (n - 1) * 6)
         for (let z = 0, k = 0; z < n - 1; z++) for (let x = 0; x < n - 1; x++) { const a = z * n + x; for (const i of [a, a + n, a + 1, a + 1, a + n, a + n + 1]) index[k++] = i }
         g.setAttribute('position', new BufferAttribute(new Float32Array(n * n * 3), 3))
@@ -62,7 +62,7 @@ export class Fog {
             // (how much of what is round a corner nobody has seen; soft at the edge)
             for (let z = 0, k = 0; z < n; z++) for (let x = 0; x < n; x++, k++) {
                 let no = 0, all = 0
-                for (let b = -3; b < 3; b++) for (let a = -3; a < 3; a++) { const i = (x - past) * per + a, j = (z - past) * per + b; all++; if (i < 0 || j < 0 || i >= w || j >= w || !explored[j * w + i]) no++ }
+                for (let b = -3; b < 3; b++) for (let a = -3; a < 3; a++) { const in_ = (v: number) => this._open ? Math.min(w - 1, Math.max(0, v)) : v, i = in_((x - past) * per + a), j = in_((z - past) * per + b); all++; if (i < 0 || j < 0 || i >= w || j >= w || !explored[j * w + i]) no++ }
                 const s = Math.max(0, Math.min(1, (no / Math.max(1, all) - 0.25) / 0.7))
                 this._want[k] = s * s * (3 - 2 * s)
             }
