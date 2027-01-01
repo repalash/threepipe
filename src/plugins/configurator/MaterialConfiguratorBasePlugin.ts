@@ -487,7 +487,7 @@ export interface MaterialVariations {
         [key: string]: any
     }[]
     /**
-     * Whether to use regex to match the material name.
+     * Whether to use regex to match the material name. It is false in a variation created with a `variationKey`.
      * @default true
      */
     regex?: boolean

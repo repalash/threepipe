@@ -1122,6 +1122,7 @@ const res = await importer.importFiles(mapOfFiles, {})
 
 // Register a custom path that maps to a File object. Useful when some file types have path references to other files.
 importer.registerFile('/myFile.png', file) // this returns the three.js loader for that kind of file.
+// The loader is picked by the extension, or by `file.mime` when there is no importer for the extension.
 // Unregister the path 
 importer.unregisterFile('/myFile.png')
 

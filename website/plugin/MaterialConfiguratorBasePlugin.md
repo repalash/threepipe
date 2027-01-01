@@ -63,7 +63,7 @@ variation.materials.push(anotherMat.clone())
 
 ```typescript
 interface MaterialVariations {
-    uuid: string             // Name or UUID regex pattern to match scene materials
+    uuid: string             // Name or UUID of the scene materials, or a regex pattern for the name (see regex)
     title: string            // Display title in UI
     preview: keyof PhysicalMaterial | 'generate:sphere' | 'generate:cube' | 'generate:cylinder'
     materials: IMaterial[]   // Array of material options
@@ -71,7 +71,7 @@ interface MaterialVariations {
         icon?: string,
         [key: string]: any
     }[]
-    regex?: boolean          // Whether uuid is a regex pattern (default: true)
+    regex?: boolean          // Whether uuid is a regex pattern (default: true, false when created with a variationKey)
     selectedIndex?: number | string  // Currently selected material index or UUID
     timeline?: {             // Keyframes for timeline animation
         time: number,
@@ -227,7 +227,7 @@ Both `MaterialConfiguratorBasePlugin` and `MaterialConfiguratorPlugin` share `Pl
 
 ## How It Works
 
-1. Variation groups define a regex pattern (`uuid`) that matches materials in the scene by name or UUID
+1. Variation groups define a name, UUID or regex pattern (`uuid`) that matches materials in the scene by name or UUID
 2. `applyVariation()` delegates to `viewer.materialManager.applyMaterial()`, which finds all matching materials and copies properties via `copyMaterialProps()`
 3. When a `time` parameter is provided, properties are interpolated using `lerpParams()` — supporting smooth transitions for numbers, Colors, Vectors, and even Textures (via render target blitting)
 4. The UI refresh is deferred to `preFrame` to avoid redundant rebuilds
