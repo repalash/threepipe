@@ -1970,3 +1970,11 @@ body.desk.scrubbing * {
     scrollbar-width: thin;
     scrollbar-color: #ffffff22 transparent;
 }
+.desk header .right #motionStudio {
+    gap: 6px;
+    padding-inline: 10px;
+    font-size: 13px;
+}
+.desk header .right #motionStudio span {
+    display: inline;
+}

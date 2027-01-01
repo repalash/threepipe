@@ -2,6 +2,33 @@ import * as T from 'threepipe'
 import {evaluate, limit, locate} from './sequence.js'
 const rad = Math.PI / 180
 const point = (...xyz) => new T.Vector3(...xyz)
+const face = size => '500 ' + size + 'px Arial, sans-serif'
+/** The lines of a text in this width, at most three; smaller when a word or the last line is still too long. Type is never squeezed. */
+function typeset(ctx, text, size, room) {
+    const words = text.split(/\s+/).filter(Boolean)
+    for (; ; size *= 0.92) {
+        ctx.font = face(size)
+        ctx.letterSpacing = size * 0.125 + 'px'
+        const fill = width => {
+            const lines = []
+            for (const word of words) {
+                const longer = lines.length ? lines.at(-1) + ' ' + word : word
+                if (lines.length && ctx.measureText(longer).width <= width) lines[lines.length - 1] = longer
+                else lines.push(word)
+            }
+            return lines
+        }
+        let lines = fill(room)
+        if (size >= 6 && (lines.length > 3 || lines.some(line => ctx.measureText(line).width > room))) continue
+        // as many lines, of about one length: no word alone on the last one
+        for (let width = room * 0.95; width > room * 0.4; width *= 0.95) {
+            const even = fill(width)
+            if (even.length > lines.length || even.some(line => ctx.measureText(line).width > width)) break
+            lines = even
+        }
+        return {lines, size, lead: 1.16}
+    }
+}
 export function renderEngine(api) {
     const {root, renderer, canvas, scene, camera, d, center, setup, prepare, choices} = api
     const hand = api.id === 'watch' ? root.getObjectByName('Vermilion') : null,
@@ -88,25 +115,31 @@ export function renderEngine(api) {
         ctx.save()
         ctx.globalAlpha = opacity
         if (!side && !mid) {
-            const grad = ctx.createLinearGradient(0, h * 0.68, 0, h)
+            const grad = ctx.createLinearGradient(0, h * 0.55, 0, h)
             grad.addColorStop(0, 'rgba(0,0,0,0)')
             grad.addColorStop(1, 'rgba(0,0,0,.55)')
             ctx.fillStyle = grad
-            ctx.fillRect(0, h * 0.68, w, h * 0.32)
+            ctx.fillRect(0, h * 0.55, w, h * 0.45)
         }
         ctx.translate(x, y + font * 0.35 * (1 - opacity))
         ctx.fillStyle = clip.ink
         ctx.textAlign = 'center'
         ctx.shadowColor = '#0009'
         ctx.shadowBlur = font * 0.31
-        for (const [str, size, dy] of [
-            [clip.title, font, 0],
-            [clip.line, font * 0.41, clip.title ? font * 1.12 : 0],
-        ]) {
-            if (!str) continue
-            ctx.font = '500 ' + size + 'px Arial, sans-serif'
+        const room = w * (side ? 0.392 : 0.84)
+        const headline = typeset(ctx, clip.title, font, room),
+            second = typeset(ctx, clip.line, font * 0.41, room)
+        // the last line of the headline stays where a single one is, at the side and in the middle the block does
+        let dy = headline.lines.length > 1 ? -(headline.lines.length - 1) * headline.size * 1.16 * (side || mid ? 0.5 : 1) : 0
+        if (!side && !mid && second.lines.length > 1) dy -= (second.lines.length - 1) * second.size * 1.16
+        for (const {lines, size, lead} of [headline, second]) {
+            ctx.font = face(size)
             ctx.letterSpacing = size * 0.125 + 'px'
-            ctx.fillText(str, 0, dy, w * (side ? 0.392 : 0.84))
+            lines.forEach((line, i) => {
+                if (i) dy += size * lead
+                ctx.fillText(line, 0, dy)
+            })
+            if (lines === headline.lines && lines.length) dy += font * 0.41 + size * 0.71
         }
         ctx.restore()
     }

@@ -295,6 +295,11 @@ body #motionEditor[open] {
     border-radius: 50%;
     box-shadow: 0 0 2px #0008;
 }
+#motionEditor #moScrub {
+    background:
+        var(--cuts, linear-gradient(transparent, transparent)),
+        linear-gradient(to right, #ff8c46 0 var(--pos, 0%), #45474d var(--pos, 0%) 100%) center/100% 3px no-repeat;
+}
 #motionEditor #moScrub::-webkit-slider-thumb {
     background: var(--accent);
 }
@@ -383,7 +388,7 @@ body #motionEditor[open] {
 }
 #motionEditor #moStrip button {
     position: relative;
-    flex: 0 0 clamp(146px, 14vw, 240px);
+    flex: 0 0 clamp(120px, 11vw, 200px); /* and the rest by length: flex-grow */
     background: #26282c;
     overflow: hidden;
     border: 1px solid #ffffff16;

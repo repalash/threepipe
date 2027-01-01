@@ -123,7 +123,7 @@ export class AccountDialog {
             return b
         })))
         return el('section', {className: 'cloudHello'}, el('h2', {}, HELLO[then]),
-            el('p', {}, 'Your projects, models and renders are saved to your account, private to you and free. Open them on any device.'), row, note)
+            el('p', {}, 'Save a project once and it stays up to date in your account, private to you and free, to open on any device. Models and renders go there too.'), row, note)
     }
 
     private _tabs(current: Tab) {

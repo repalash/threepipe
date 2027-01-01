@@ -364,8 +364,8 @@ const scenarios = {
     // every output of the Render dialog, and the search that opens it
     async render(browser) {
         const page = await open(await context(browser), '?model=ring')
-        const download = async(act, name) => {
-            const [file] = await Promise.all([page.waitForEvent('download', {timeout: 50000}), act()])
+        const download = async(act, name, timeout = 50000) => {
+            const [file] = await Promise.all([page.waitForEvent('download', {timeout}), act()])
             assert(name.test(file.suggestedFilename()), file.suggestedFilename())
             const head = fs.readFileSync(await file.path()).subarray(0, 4).toString('hex')
             await page.waitForFunction(() => !document.getElementById('dialog').open)
@@ -388,7 +388,9 @@ const scenarios = {
         await page.click('#motion button:nth-child(2)')
         await page.selectOption('#duration', '4')
         await page.selectOption('#res', '480')
-        equal(await download(() => page.click('#go'), /\.webm$/), '1a45dfa3', 'a WebM')
+        equal(await page.$('#backdrop'), null, 'a film has no cut-out')
+        const film = await download(() => page.click('#go'), /\.(mp4|webm)$/, 200000) // 120 frames, each drawn
+        assert(['1a45dfa3'].includes(film) || film.startsWith('0000'), 'a film: ' + film)
         // it opens with what was chosen last
         await click(page, '#render')
         equal(await page.evaluate(() => [document.querySelector('#kinds .on').textContent, document.getElementById('duration').value, document.querySelector('#motion .on').textContent]),
@@ -397,6 +399,58 @@ const scenarios = {
         await page.click('#engines button:nth-child(2)')
         await page.waitForFunction(() => /[1-9]\d* \/ 32 spp/.test(document.getElementById('traceState').textContent), null, {timeout: 60000})
         await click(page, '#cancel') // not a mouse click: tracing keeps a machine without a GPU busy
+        return [page]
+    },
+    // a shot knows that it was changed, and keeps, names and loses its changes; white is white, and can be left out
+    async shots(browser) {
+        const page = await open(await context(browser), '?model=ring&surface=plain')
+        const tiles = () => page.$$eval('#shots button', b => b.map(x => x.textContent.trim() + (x.classList.contains('edited') ? ' *' : '')))
+        const edited = on => page.waitForFunction(yes => !!document.querySelector('#shots .edited') === yes, on, {timeout: 20000})
+        const names = await tiles()
+        assert(!names.some(n => n.endsWith('*')), 'nothing changed yet: ' + names)
+        await setPower(page, 2.5)
+        await edited(true)
+        // to another shot: the changes are offered, not lost
+        await click(page, '#shots button:nth-child(2)')
+        await page.click('#toast button')
+        await click(page, '#shots button:nth-child(1)')
+        equal(await power(page), '2.5', 'the changes, saved in the shot they were made in')
+        await edited(false)
+        await setPower(page, 1)
+        await edited(true)
+        await click(page, '#restore')
+        equal(await power(page), '2.5', 'the shot again')
+        await click(page, '#renameShot')
+        await page.fill('#shotName', 'Front')
+        await page.keyboard.press('Enter')
+        equal((await tiles())[0], '01  Front', 'a name')
+        await click(page, '#dropShot')
+        equal((await tiles()).length, names.length - 1, 'one less')
+        await page.click('#toast button')
+        equal((await tiles())[0], '01  Front', 'the deleted shot is back')
+
+        await click(page, '#rail [data-panel=set]')
+        await page.evaluate(() => { const e = document.querySelector('#contents input[type=color]'); e.value = '#ffffff'; e.oninput() })
+        const corner = () => page.evaluate(() => {
+            const c = document.createElement('canvas')
+            c.width = c.height = 1
+            c.getContext('2d').drawImage(document.getElementById('beauty'), 2, 2, 1, 1, 0, 0, 1, 1)
+            return [...c.getContext('2d').getImageData(0, 0, 1, 1).data]
+        })
+        await page.waitForTimeout(3000)
+        equal(await corner(), [255, 255, 255, 255], 'white')
+        await click(page, '#render')
+        await page.selectOption('#res', '1024')
+        await page.selectOption('#backdrop', 'clear')
+        const [file] = await Promise.all([page.waitForEvent('download', {timeout: 90000}), page.click('#go')])
+        const alpha = await page.evaluate(async png => {
+            const image = await createImageBitmap(await (await fetch('data:image/png;base64,' + png)).blob()), c = document.createElement('canvas')
+            Object.assign(c, {width: image.width, height: image.height})
+            const g = c.getContext('2d')
+            g.drawImage(image, 0, 0)
+            return [g.getImageData(3, 3, 1, 1).data[3], g.getImageData(0, 0, c.width, c.height).data.filter((v, i) => i % 4 === 3 && v === 255).length > 10000]
+        }, fs.readFileSync(await file.path()).toString('base64'))
+        equal(alpha, [0, true], 'clear in the corner, not on the ring')
         return [page]
     },
     async imports(browser) {

@@ -21,7 +21,7 @@
     box-shadow: inset 0 0 0 4px #ff8837;
 }
 .goalPage {
-    width: min(1100px, 92%, 132dvh);
+    width: min(1280px, 92%, 158dvh);
     margin: auto;
     padding-bottom: 20px;
 }
@@ -89,7 +89,7 @@
 }
 #goalGrid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: clamp(12px, 2dvh, 23px);
 }
 #goalGrid button {
@@ -282,7 +282,7 @@
 }
 @media (orientation: landscape) and (max-height: 520px) {
     #goalGrid {
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-columns: repeat(4, minmax(0, 1fr));
     }
     .goalIntro {
         padding: 12px 0;

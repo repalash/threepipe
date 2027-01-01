@@ -32,6 +32,7 @@ threepipe and the cloud plugin are built from this checkout (`vite.config.js`), 
 | | |
 |---|---|
 | `src/main.js`, `page.js` | the start; what every part of the page uses |
+| `src/smooth.js` | a photo for a file: the average of pictures a part of a pixel apart, and the cut-out with a clear backdrop |
 | `src/app.js` | the studio: the scene, the camera, shots, undo, the panels. `studio` in it is all that `src/cloud` sees |
 | `src/video.js` | films of a canvas, encoded or recorded, for all three exports |
 | `src/render-dialog.js`, `finder.js`, `model-file.js`, `equipment.js` | the Render dialog, the search, reading a glTF, modifiers and lights to add |

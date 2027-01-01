@@ -116,6 +116,7 @@ uniform vec2 bgCenter;
 uniform float span,ambient;
 uniform sampler2D footprint,reflectionMap,caustics;
 uniform float sheen,glassFloor,beam,tilt;
+uniform int plain; // 1: white to the edges, with the shadow on it. 2: black
 
 void main(){
     vec2 clip=uv0*2.-1.;
@@ -154,6 +155,17 @@ void main(){
             vec2 dp=vec2(cos(angle),sin(angle))*sqrt((float(j)+.5)/12.);
             a+=textureLod(footprint,uv+dp*.005,1.7).r*.9+textureLod(footprint,uv+dp*.019,3.2).g*.57+textureLod(footprint,uv+dp*.055,5.).b*.32;
         }
+    }
+    if(plain>0){
+        // the long shadows fade before the edge of the picture, which goes on in the white of a page
+        float frame=smoothstep(.98,.55,max(abs(clip.x),abs(clip.y)));
+        float lit=plain==2?0.:(1.-.75*frame*pool*clamp(dot(projected,vec3(.3333))/weight,0.,1.))*(1.-min(.80,a/16.));
+        #ifdef TONE_MAPPING
+        gl_FragColor=linearToOutputTexel(vec4(vec3(lit),1.));
+        #else
+        gl_FragColor=vec4(vec3(lit*6.),1.); // as light: seen through glass and by the path tracer, which map it to white
+        #endif
+        return;
     }
     float glow=exp(-1.15*dot(clip-bgCenter,clip-bgCenter));
     float wash=(.38+glow*.65+.20*pool+.09*clip.y)*(.08+.55*ambient+.48*(1.-exp(-.4*weight)));
@@ -275,6 +287,7 @@ export async function createOptics(canvas) {
         tilt: U(0.4),
         sheen: U(0.16),
         glassFloor: U(0),
+        plain: U(0),
         caustics: U(caustics.texture),
         reflectionMap: U(reflected.texture),
     })
@@ -351,15 +364,19 @@ export async function createOptics(canvas) {
                 match +
                 ' if(sourceUV[UNROLLED_LOOP_INDEX].x>.5){vec3 rv=inverseTransformDirection(reflect(-geometryViewDir,geometryNormal),viewMatrix);reflectedLight.directSpecular=mix(beforeLight,reflectedLight.directSpecular,apertureMask(UNROLLED_LOOP_INDEX,shadowWorld,rv));}}'
         )
+    // Glass without a volume (glTF: thickness 0), like a watch crystal, a lamp's glass or a window: light goes through it
+    const isPane = mat => mat?.transmission > 0.5 && !mat.thickness && !mat.bodyField
     const patched = new WeakSet()
-    const covers = []
+    const covers = [],
+        panes = []
     let bottle = null
     function prepare(group) {
         bottle = null
-        covers.length = 0
+        covers.length = panes.length = 0
         group.traverse(m => {
             if (!m.isMesh) return
             if (m.visible && m.userData.clearCover) covers.push(m)
+            else if (m.visible && [].concat(m.material).every(isPane)) panes.push(m)
             for (const mat of [].concat(m.material)) {
                 if (mat?.bodyField) bottle = m
                 if (!mat?.isMeshStandardMaterial || patched.has(mat)) continue
@@ -425,6 +442,7 @@ export async function createOptics(canvas) {
         const id = settings.surface === 'auto' || !settings.surface ? 'paper' : settings.surface
         stock.use(id, (swatches[id]?.[4] || 1) / (settings.textureScale || 1), settings.textureAmount ?? 0.76)
         u.sheen.value = settings.sheen ?? 0.1
+        u.plain.value = settings.backdrop ?? +(settings.surface === 'plain' && new T.Color(bg).getHex() === 0xffffff)
         u.beam.value = settings.beam || 0
         u.tilt.value = (settings.tilt ?? 22) * 0.018
         u.glassFloor.value = bottle ? 1 : 0
@@ -449,6 +467,7 @@ export async function createOptics(canvas) {
             renderer.render(scene, down)
         }
         scene.overrideMaterial = shadowMat
+        for (const pane of panes) pane.visible = false // it still touches the ground: only its shadow goes
         const bounce = u.returnLight.value.setScalar(0)
         let sx = 0,
             sy = 0,
@@ -528,7 +547,7 @@ export async function createOptics(canvas) {
         }
         bounce.multiply(v(u.paper.value.r, u.paper.value.g, u.paper.value.b)).multiplyScalar(solo < 0 ? (settings.bounce ?? 0) : 0)
         u.bgCenter.value.set((-0.3 * sx) / total, -0.25 + (0.21 * sy) / total)
-        for (const pane of covers) pane.visible = true
+        for (const pane of [...covers, ...panes]) pane.visible = true
         scene.overrideMaterial = null
         if (bottle && shadow) caustics.draw(bottle, entries, d)
         if (u.sheen.value > 0.001) {

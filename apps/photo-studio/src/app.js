@@ -18,7 +18,8 @@ import {colorOfKelvin, drawBeam, fixtures, modifiers, setModifier} from './equip
 import {finder} from './finder.js'
 import {renderDialog} from './render-dialog.js'
 import {APP_NAME} from './name.js'
-import {$, all, button, closeModal, html, icons, modal, onExport, save, toast} from './page.js'
+import {cutOut, smoothPhoto} from './smooth.js'
+import {$, all, button, closeModal, html, icons, modal, onExport, save, setScreen, toast} from './page.js'
 import {cleanName} from './setup.js'
 import {writeProject} from './motion/sequence.js'
 const v = (...p) => new T.Vector3(...p),
@@ -153,12 +154,31 @@ async function start({resume, choice}) {
         $('beforeTag').hidden = n < 22
         $('afterTag').hidden = n > 78
     }
+    let pinnedState
+    /** The two sides by the name of their light; the pinned one can be taken back */
+    function nameSides() {
+        if (wipe.hidden && !pinnedState) return
+        const [then, now] = [rigs[pinnedState.current][0], rigs[current][0]],
+            b = document.createElement('button')
+        b.textContent = 'Use this'
+        b.title = 'Go back to the pinned look'
+        b.onclick = () => {
+            mark()
+            const back = pinnedState
+            compare(false)
+            applyState(structuredClone(back))
+        }
+        $('beforeTag').replaceChildren(then + (then === now ? ' · before' : ''), b)
+        $('afterTag').textContent = now + (then === now ? ' · now' : '')
+    }
     function compare(on, announce = true) {
         if (on) {
             if (!group || loading || recording) return
             setSpin(false)
             capture(pinned, w, h, rig, cam, rot)
+            pinnedState = saveState('')
             dirty = true
+            nameSides()
             splitAt(50)
             if (announce) toast('View pinned. Change the light or finish, then drag the divider.')
         } else pinned.width = pinned.height = 1
@@ -252,6 +272,8 @@ async function start({resume, choice}) {
                 updateSet(state, target)
             }
             warmed.add(setKey())
+            markShot()
+            if (!wipe.hidden) nameSides()
             $('lens').textContent = Math.round(c.lens) + ' mm'
             $('camMeta').textContent = units(c.dist) + '  ·  ' + Math.round(c.lens) + ' mm'
             dirty = changed = false
@@ -265,6 +287,31 @@ async function start({resume, choice}) {
         draw(width, height, state, c, r, false)
         dest.getContext('2d').drawImage(canvas, 0, 0, width, height)
         changed = true
+    }
+    /** The photo at this size on the canvas, as good as it gets: for a file. */
+    const drawFine = (width, height, options) =>
+        smoothPhoto(renderer, camera, width, height, () => draw(width, height, {...rig, ...options?.light}, cam, rot, false), options)
+    /** The photo as a PNG; `clear`: without the backdrop. Nothing when `stale` says so. */
+    async function png(width, height, {clear = false, step, stale} = {}) {
+        let picture = canvas
+        if (clear) {
+            const pictures = []
+            let count
+            for (const backdrop of [1, 2]) {
+                count = await drawFine(width, height, {
+                    count,
+                    light: {backdrop},
+                    step: done => step?.((backdrop - 1 + done) / 2),
+                    stale,
+                })
+                if (stale?.()) return
+                const copy = Object.assign(document.createElement('canvas'), {width, height})
+                copy.getContext('2d').drawImage(canvas, 0, 0)
+                pictures.push(copy)
+            }
+            picture = cutOut(...pictures)
+        } else await drawFine(width, height, {step, stale})
+        return stale?.() ? undefined : new Promise(resolve => picture.toBlob(resolve, 'image/png'))
     }
     let live = false,
         epoch = 0,
@@ -445,10 +492,98 @@ async function start({resume, choice}) {
         $('shotCount').textContent = shots.length + ' saved'
         dirty = true
     }
+    /** What a shot is, to compare two: without what only the panels add to a light */
+    const shotKey = ({c, lighting: {lamps, ...lighting}, rot: turn, variant: finish}) =>
+        JSON.stringify([
+            c,
+            lighting,
+            lamps.map(l => {
+                const light = {...l}
+                defaults(light)
+                return {...light, roll: l.roll ?? 0, temp: 0, aim: 0}
+            }),
+            turn,
+            finish,
+        ])
+    const shotEdited = () => !!shots[selectedShot] && !!rig && shotKey(saveState('')) !== shotKey(shots[selectedShot])
+    function markShot() {
+        const edited = shotEdited()
+        $('updateShot').disabled = $('restore').disabled = !edited
+        all('#shots button').forEach((b, j) => b.classList.toggle('edited', edited && j === selectedShot))
+    }
+    function showShots() {
+        html('shots', '')
+        for (const [j, s] of shots.entries()) {
+            applyVariant(s.variant)
+            shotTile(s, j)
+        }
+    }
     function restoreShot(i) {
+        const left = shots[selectedShot],
+            edits = i !== selectedShot && shotEdited() ? saveState(left.title) : null
+        if (edits) mark()
         selectedShot = i
         applyState(structuredClone(shots[i]))
         all('#shots button').forEach((b, j) => b.classList.toggle('on', j === i))
+        if (edits)
+            toast('Your changes to ' + left.title + ' were not saved.', [
+                'Save them to ' + left.title,
+                () => {
+                    const at = shots.indexOf(left)
+                    if (at < 0) return
+                    shots[at] = edits
+                    redrawShots()
+                    toast('Updated ' + left.title)
+                },
+            ])
+    }
+    /** Draws the shots again and leaves the photo as it is */
+    function redrawShots() {
+        const now = saveState('')
+        showShots()
+        applyVariant(now.variant)
+        changed = dirty = true
+        markShot()
+    }
+    $('updateShot').onclick = () => {
+        shots[selectedShot] = saveState(shots[selectedShot].title)
+        redrawShots()
+        toast('Updated ' + shots[selectedShot].title)
+    }
+    $('renameShot').onclick = () => {
+        const shot = shots[selectedShot]
+        modal(
+            'Name of the shot',
+            '<input id="shotName" aria-label="Name of the shot" maxlength="40">' + button('applyName', 'Rename', '', 'primary')
+        )
+        const input = $('shotName')
+        input.value = shot.title
+        const apply = () => {
+            shot.title = input.value.trim() || shot.title
+            closeModal()
+            redrawShots()
+        }
+        $('applyName').onclick = apply
+        input.onkeydown = e => {
+            if (e.key === 'Enter') apply()
+        }
+        input.focus()
+        input.select()
+    }
+    $('dropShot').onclick = () => {
+        if (shots.length < 2) return toast('This is the only shot. Save another one first.')
+        const at = selectedShot,
+            [gone] = shots.splice(at, 1)
+        selectedShot = Math.min(at, shots.length - 1)
+        redrawShots()
+        toast('Deleted ' + gone.title, [
+            'Undo',
+            () => {
+                shots.splice(at, 0, gone)
+                selectedShot = at
+                redrawShots()
+            },
+        ])
     }
     function applyState(s) {
         setSpin(false)
@@ -914,6 +1049,13 @@ async function start({resume, choice}) {
     const setNow = () => (hasSet() ? 'set:' + rig.lamps[0].source : stage)
     const pictureTile = (data, name, picture, title = name) =>
         `<button ${data} title="${title}"><div class="pic" style="background:url(${SETS}${picture}.webp) left center/${/^sources/.test(picture) ? '200% auto' : 'cover'} no-repeat"></div><span>${name}</span></button>`
+    const setTiles = wanted =>
+        sets
+            .filter(([value]) => wanted(value))
+            .map(([value, name, picture, title]) => pictureTile(`data-set="${value}"`, name, picture, title))
+            .join('')
+    // The light that goes with each studio: the name of a preset
+    const studioLight = {'Light box': 'High key', Tabletop: 'Soft wrap', Studio: 'Butterfly', Soundstage: 'Showroom'}
     /**
      * Shows this set. A studio (`auto`: the one of the subject's size) takes the equipment and the light as they are; a source of light
      * stays, without its own set. `set:<source>` brings its light with it.
@@ -931,6 +1073,15 @@ async function start({resume, choice}) {
         }
         dirty = true
         showSet()
+        const light = rigs.findIndex(([name]) => name === studioLight[studioNow()])
+        if (light >= 0 && light !== current)
+            toast('The photo keeps your light.', [
+                'Light it for this studio',
+                () => {
+                    mark()
+                    preset(light)
+                },
+            ])
         // a studio changes nothing in the photo, and a phone shows one of the two
         if (document.body.classList.contains('handset') && document.body.dataset.mode === 'shot') mode('set')
     }
@@ -1081,9 +1232,13 @@ async function start({resume, choice}) {
             looks()
             library(which)
         }
+        const shown = $('shots').querySelector('canvas')
+        if (own(spec) && !spec.cover && shown) {
+            spec.cover = shown.toDataURL('image/jpeg', 0.85)
+            const tile = $('modelTray').querySelector(`[data-model-index="${id}"] img`)
+            if (tile) tile.src = spec.cover
+        }
         if (fresh) {
-            const spec = models[id]
-            spec.cover = $('shots').querySelector('canvas').toDataURL('image/jpeg', 0.85)
             trayItem(spec, id)
             if (which === 'models') library(which)
             toast(quick?.active() ? 'Your model is ready.' : 'Imported · ' + units(1) + ' long. Use the ruler to adjust size.')
@@ -1427,6 +1582,10 @@ async function start({resume, choice}) {
             tile.style.setProperty('--h', Math.round(17 * Math.min(1, l.h / l.w)) + 'px')
             row.querySelector('small').textContent = (l.ev > 0 ? '+' : '') + l.ev.toFixed(1) + ' EV'
         }
+        if ($('roomLight')) {
+            $('roomLight').querySelector('small').textContent = Math.round(rig.ambient * 100) + '%'
+            $('roomLight').style.opacity = rig.ambient > 0 && rig.solo < 0 ? 1 : 0.54
+        }
     }
     function select(i) {
         if (i !== MAX) activeLamp = i
@@ -1460,8 +1619,21 @@ async function start({resume, choice}) {
                         l.name +
                         '<div class="spacer"></div><small></small><i class="swatch"></i></button></div>'
                 )
-                .join('')
+                .join('') +
+                `<div class="fixture roomLight" id="roomLight" style="opacity:${rig.ambient > 0 ? 1 : 0.54}"><button id="roomEye" title="Toggle the light of the room"><i data-lucide="${rig.ambient > 0 ? 'eye' : 'eye-off'}"></i></button><button id="roomFill" title="The light of the room, from all sides: Room fill">Room light<div class="spacer"></div><small></small></button></div>`
         )
+        $('roomEye').onclick = () => {
+            if (rig.ambient > 0) rig.ambientWas = rig.ambient
+            rig.ambient = rig.ambient > 0 ? 0 : rig.ambientWas || 0.46
+            select(i)
+            if (which === 'set') syncRanges($('contents'))
+        }
+        $('roomFill').onclick = () => {
+            library('set')
+            const slider = $('contents').querySelector('[data-key="ambient"]')
+            slider?.scrollIntoView({block: 'center'})
+            slider?.focus()
+        }
         all('[data-eye]').forEach(
             (el, j) =>
                 (el.onclick = () => {
@@ -2057,6 +2229,7 @@ async function start({resume, choice}) {
         )
     }
     function library(name) {
+        const other = name !== which
         which = name
         $('library').hidden = !which
         all('#rail button[data-panel]').forEach(b => b.classList.toggle('on', b.dataset.panel === name))
@@ -2107,8 +2280,10 @@ async function start({resume, choice}) {
         } else {
             html(
                 'contents',
-                '<div class="kicker">Sets</div><div id="setTiles" class="tiles">' +
-                    sets.map(([value, name, picture, title]) => pictureTile(`data-set="${value}"`, name, picture, title)).join('') +
+                '<div id="setTiles" class="tiles"><div class="kicker">Sets with their own light</div><p class="hint">They light the photo.</p>' +
+                    setTiles(value => value.startsWith('set:')) +
+                    '<div class="kicker">Studios for your lights</div><p class="hint">The room around the equipment. The photo stays as it is.</p>' +
+                    setTiles(value => !value.startsWith('set:')) +
                     '</div><label class="check"><input id="roomAuto" type="checkbox">Studio by the size of the subject</label>' +
                     materialPanel() +
                     '<strong>Backdrop tint</strong>' +
@@ -2180,6 +2355,7 @@ async function start({resume, choice}) {
         }
         icons()
         syncRanges($('contents'))
+        if (other) $('contents').scrollTop = 0
     }
     $('contents').addEventListener('scroll', renderTiles, {passive: true})
     // The compact strip and the library share one offscreen preview per rig.
@@ -2573,6 +2749,7 @@ async function start({resume, choice}) {
         },
         onExport,
     }
+    let filmFirst = false // the first page asked for a film: the full studio, with Motion Studio open
     const {connect} = await import('./cloud/connect')
     cloud = connect(studio)
     const resumed = !!resume && (await cloud.resume(resume))
@@ -2617,7 +2794,11 @@ async function start({resume, choice}) {
     draw()
     mini.draw()
     requestAnimationFrame(frame)
-    if (params.get('quick') === '1') {
+    if (params.get('quick') === '1' && goal?.film) {
+        setScreen(false)
+        document.documentElement.classList.remove('openingQuick')
+        filmFirst = true
+    } else if (params.get('quick') === '1') {
         const quickStyle = i => {
             const style = recipe(i)
             style.shadow = rig.shadow
@@ -2625,6 +2806,13 @@ async function start({resume, choice}) {
             return style
         }
         const {quickEditor} = await import('./quick.js')
+        const {sizeOf: photoSize} = await import('./goals.js')
+        const fileName = (...more) =>
+            [subjectTitle(), rigs[current][0], ...more]
+                .map(part => part.trim().replace(/[^\p{L}\p{N}.-]+/gu, '-'))
+                .join('_')
+                .slice(0, 170)
+        let framings = {}
         quick = quickEditor({
             state: () => ({rig, cam, current, subject, models, loading, recording, choices, variant, rot, spin}),
             cloud,
@@ -2665,18 +2853,18 @@ async function start({resume, choice}) {
             async saveVideo(progress, cancelled) {
                 if (recording || loading || !group) return
                 setSpin(false)
+                rot = 0 // the film starts as the photo is framed, wherever the preview stopped
                 recording = true
-                const width = 2 * Math.round(540 * Math.min(ratio, 1)),
-                    height = 2 * Math.round(540 / Math.max(ratio, 1))
+                const [width, height] = photoSize(cam.aspect, true)
                 try {
                     const {exportFilm} = await import('./video.js')
                     const blob = await exportFilm({
                         canvas,
                         width,
                         height,
-                        formats: ['webm'],
+                        formats: ['mp4', 'webm'],
                         fallback: true,
-                        fps: 24,
+                        fps: 30,
                         seconds: 6,
                         progress,
                         cancel: cancelled,
@@ -2685,7 +2873,7 @@ async function start({resume, choice}) {
                     if (cancelled()) return
                     if (!blob?.size) throw Error('The browser returned an empty video. Try again.')
                     const ext = blob.type.includes('mp4') ? 'mp4' : 'webm'
-                    save(blob, (subjectTitle().replace(/[^a-zA-Z0-9.-]+/g, '-') || 'product') + '-360.' + ext)
+                    save(blob, fileName('360', width + 'x' + height) + '.' + ext)
                     toast('Video ready · 6 seconds · ' + ext.toUpperCase())
                 } catch (e) {
                     toast(e.message || 'Unable to save this video.')
@@ -2733,7 +2921,17 @@ async function start({resume, choice}) {
                 dirty = changed = true
             },
             frame(aspect, angle) {
+                // a format comes back framed as it was left, from the same angle
+                const view = JSON.stringify([subject, cam.angle, cam.elevation, cam.lens])
+                if (framings.view !== view) framings = {view}
+                framings[cam.aspect] = {x: cam.x, y: cam.y, dist: cam.dist, zoom: cam.zoom}
+                const before = !angle && aspect !== cam.aspect && framings[aspect]
                 cam.aspect = $('aspect').value = aspect
+                if (before) {
+                    Object.assign(cam, before)
+                    syncCamera()
+                    return dimensions()
+                }
                 if (angle === 'front') Object.assign(cam, {angle: 0, elevation: 4})
                 if (angle === 'side') Object.assign(cam, {angle: 40, elevation: 16})
                 if (angle === 'above') Object.assign(cam, {angle: 0, elevation: 84})
@@ -2741,17 +2939,17 @@ async function start({resume, choice}) {
                 syncCamera()
                 dimensions()
             },
-            async download() {
+            async download(clear) {
                 if (recording || loading || !group) return
                 recording = true
                 try {
-                    const width = 2 * Math.round(1024 * Math.min(ratio, 1)),
-                        height = 2 * Math.round(1024 / Math.max(ratio, 1))
-                    draw(width, height, rig, cam, rot, false)
-                    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'))
-                    save(blob, (subjectTitle().replace(/[^a-zA-Z0-9.-]+/g, '-') || 'photo') + '-' + width + 'x' + height + '.png')
+                    const [width, height] = photoSize(cam.aspect)
+                    const step = done => toast('Saving the photo… ' + Math.round(done * 100) + '%')
+                    const blob = await png(width, height, {clear: clear && !hasSet(), step})
+                    save(blob, fileName(width + 'x' + height) + '.png')
                     toast('Photo ready · ' + width + ' × ' + height + ' px')
                 } catch (e) {
+                    console.error(e)
                     toast('Unable to save this photo. Please try again.')
                 } finally {
                     recording = false
@@ -2787,6 +2985,8 @@ async function start({resume, choice}) {
                 d,
                 center,
                 choices,
+                // the person's light and backdrop, not the ones the sample comes with: the film goes on with them
+                ownLight: current !== (models[subject].preset ?? 0) || rig.surface === 'plain' || shotEdited(),
                 save,
                 canvas,
                 takes: [saveState('Current photo'), ...structuredClone(shots)],
@@ -2822,7 +3022,7 @@ async function start({resume, choice}) {
     $('motionStudio').disabled = false
     $('motionStudio').onclick = openMotion
     window.addEventListener('outside-ready', () => (dirty = true))
-    if (view === 'motion' && !quick?.active()) openMotion()
+    if ((view === 'motion' || filmFirst) && !quick?.active()) openMotion()
     if (params.get('trace') === '1' && view !== 'motion') toggleTrace(true)
     if (['render', 'trace', 'film'].includes(view)) openRender({first: view})
     /** `first`: the output the link asks for (`view=render|film|trace`). */
@@ -2840,6 +3040,8 @@ async function start({resume, choice}) {
                 exportMap,
                 canvas,
                 draw,
+                png,
+                hasSet: hasSet(),
                 capture,
                 placeCamera,
                 rig,

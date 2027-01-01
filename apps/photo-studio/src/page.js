@@ -35,11 +35,21 @@ export function wasFullStudio() {
 export const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve))
 
 let hideToast
-export function toast(text) {
+/** A note for a moment. `action`: [label, what it does], a button in it; it stays longer then. */
+export function toast(text, action) {
     $('toast').textContent = text
+    if (action) {
+        const b = document.createElement('button')
+        b.textContent = action[0]
+        b.onclick = () => {
+            $('toast').hidden = true
+            action[1]()
+        }
+        $('toast').append(b)
+    }
     $('toast').hidden = false
     clearTimeout(hideToast)
-    hideToast = setTimeout(() => ($('toast').hidden = true), 3150)
+    hideToast = setTimeout(() => ($('toast').hidden = true), action ? 7000 : 3150)
 }
 
 export function modal(title, content) {

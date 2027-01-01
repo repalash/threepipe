@@ -60,6 +60,9 @@ export function locate(p, time) {
     }
 }
 export const nameOf = id => library.find(v => v[0] === id)?.[1] || 'Shot'
+/** The name of a shot: its move, and that its light changes. */
+export const titleOf = c =>
+    c.from != null && c.from !== c.to ? 'Moving light' + (c.move === 'still' ? '' : ' · ' + nameOf(c.move)) : nameOf(c.move)
 export function clip(take, move = 'push', seconds = 3, rig = -1) {
     return {
         take: structuredClone(take),
@@ -90,7 +93,7 @@ export function build(api, kind) {
         version: 1,
         subject: id,
         model: title,
-        format: short ? '9:16' : ['current', 'source'].includes(kind) && formats.includes(takes[0].c.aspect) ? takes[0].c.aspect : '16:9',
+        format: short ? '9:16' : formats.includes(takes[0].c.aspect) ? takes[0].c.aspect : '16:9',
         clips: [],
     }
     const add = (m, t, n = 0, r = -1) => {
@@ -156,7 +159,7 @@ export function build(api, kind) {
             ['sweep', 0],
         ]
         plan.forEach(([m, n, r], i) => {
-            const c = add(i === 0 && short ? 'push' : m, short ? [1, 1.5, 1.5, 2][i] : [2.5, 2.5, 3, 4][i], n, r)
+            const c = add(i === 0 && short ? 'push' : m, short ? [1, 1.5, 1.5, 2][i] : [2.5, 2.5, 3, 4][i], n, api.ownLight ? -1 : r)
             if (i === 3) {
                 c.title = title.slice(0, 36)
                 c.line = ''

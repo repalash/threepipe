@@ -8,7 +8,7 @@ import {
     limit,
     locate,
     moves,
-    nameOf,
+    titleOf,
     ratio,
     readProject,
     speed,
@@ -215,6 +215,7 @@ export async function direct(api, kind) {
         $('Play').innerHTML = glyph('pause')
         icons()
         if (time >= length(p) - 0.001) time = 0
+        else if (time === settled()) time = start() // from a chosen shot: with its transition
         const zero = performance.now() - time * 1000
         function tick() {
             let t = (performance.now() - zero) / 1000
@@ -272,11 +273,11 @@ export async function direct(api, kind) {
     }
     function jump(i) {
         pause()
-        seek(start(limit(i, 0, p.clips.length - 1)), true)
+        seek(settled(limit(i, 0, p.clips.length - 1)), true)
     }
     function highlight() {
         const c = current()
-        $('Info').textContent = pad(idx + 1) + '   /   ' + nameOf(c.move)
+        $('Info').textContent = pad(idx + 1) + '   /   ' + titleOf(c)
         $('Meta').textContent = 'Shot ' + pad(idx + 1) + '   /   ' + pad(p.clips.length)
         $('Left').disabled = idx === 0
         $('Right').disabled = idx === p.clips.length - 1
@@ -312,11 +313,23 @@ export async function direct(api, kind) {
             show()
         }, 160)
     }
+    /** A mark on the playhead's line where each shot begins */
+    function cuts() {
+        scrub.style.setProperty(
+            '--cuts',
+            p.clips
+                .slice(1)
+                .map((_, i) => `linear-gradient(#fff9,#fff9) ${(100 * start(i + 1)) / length(p)}% 50%/2px 9px no-repeat`)
+                .join(',') || 'linear-gradient(transparent,transparent)'
+        )
+    }
     function updateTile(i) {
         const b = strip.children[i],
             c = p.clips[i]
-        b.querySelector('span').textContent = nameOf(c.move)
+        b.querySelector('span').textContent = titleOf(c)
         b.querySelector('small').textContent = c.seconds + 's'
+        b.style.flexGrow = c.seconds
+        cuts()
         delete b.querySelector('canvas').dataset.done
         thumbs()
     }
@@ -345,13 +358,17 @@ export async function direct(api, kind) {
         })
         fit()
         seek(time, true)
+        // the tile that had the keyboard is a new one: without this, Space and undo go to the page behind
+        if (!box.contains(document.activeElement) || document.activeElement === box) strip.children[idx]?.focus({preventScroll: true})
     }
+    /** Where the shot shows by itself: after the transition that brings it in. */
+    const settled = (i = idx) => start(i) + (i && p.clips[i].join ? Math.min(0.4, p.clips[i].seconds * 0.33) : 0)
     function change(fn, i = idx) {
         pause()
         remember()
         fn()
         idx = i
-        time = start()
+        time = settled()
         refresh()
     }
     function reorder(a, b) {
@@ -458,10 +475,15 @@ export async function direct(api, kind) {
                     api.takes.findIndex(t => t.title === c.take.title),
                     v => change(() => (c.take = structuredClone(api.takes[v])))
                 )
-            list('Lighting', [[-1, 'From photo'], ...rigs.map(([label], i) => [i, label]).filter(([i]) => listed(i) || i === c.rig)], c.rig, v => {
-                edit(c, 'rig', +v)
-                inspect()
-            })
+            list(
+                'Lighting',
+                [[-1, 'From photo'], ...rigs.map(([label], i) => [i, label]).filter(([i]) => listed(i) || i === c.rig)],
+                c.rig,
+                v => {
+                    edit(c, 'rig', +v)
+                    inspect()
+                }
+            )
             const fixtures = (c.rig < 0 ? c.take.lighting : recipe(c.rig)).lamps
             const channels = fixtures.flatMap((l, i) => (l.source ? [[i, l.name]] : []))
             if (channels.length) {
