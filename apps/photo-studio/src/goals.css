@@ -324,3 +324,26 @@
         padding-bottom: 10px;
     }
 }
+/* a phone: Continue has a row of its own */
+@media (max-width: 740px) {
+    .goalTop {
+        height: auto;
+        min-height: 60px;
+        flex-wrap: wrap;
+        gap: 10px;
+        padding: 10px 0;
+    }
+    .goalTop strong {
+        white-space: nowrap;
+    }
+    .goalTop #resumeWork {
+        order: 1;
+        width: 100%;
+        justify-content: center;
+    }
+    .goalTop #resumeWork span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+}

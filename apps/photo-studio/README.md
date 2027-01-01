@@ -4,8 +4,10 @@ Light a 3D model like a photographer, and make photos, turntables and films of i
 
 The name is not final: people see the one in `src/name.js`. Folders, file formats and storage say `photo-studio` whatever it is.
 
-- **Quick edit** (`?quick=1`): pick what you are making, change the style, save the photo.
-- **Full studio:** a rig of up to 8 lights in a 3D set, cameras and shots, real-time and path-traced renders, an EXR of the lighting.
+The address opens the first page: pick what you are making, or continue the last project. Then:
+
+- **Quick edit** (`?quick=1`): change the style, save the photo.
+- **Full studio** (`?quick=0`): a rig of up to 8 lights in a 3D set, cameras and shots, real-time and path-traced renders, an EXR of the lighting.
 - **Motion Studio:** a storyboard of preset moves, exported as MP4 or WebM.
 
 ## Run

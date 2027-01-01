@@ -72,7 +72,7 @@ export function mobileStudio({library, showDevice, camera, photoNav, mini, rende
         '</div><div id="actions"></div>'
     const actions = [
         ['find', 'search', 'Search studio'],
-        ['import', 'folder-open', 'Import model'],
+        ['import', 'upload', 'Import model'],
         ['repeatPNG', 'download', 'Repeat PNG'],
         ['new', 'image-plus', 'Save shot'],
         ['compare', 'columns-2', 'Compare'],
@@ -80,7 +80,7 @@ export function mobileStudio({library, showDevice, camera, photoNav, mini, rende
         ['highlight', 'scan', 'Place highlight'],
         ['labels', 'tags', 'Set labels'],
         ['detail', 'scan-search', 'Inspect gear'],
-        ['saveProject', 'cloud-upload', 'Save project'],
+        ['saveProject', 'save', 'Save project'],
         ['projects', 'folder', 'Projects'],
         ['help', 'circle-help', 'Help'],
         ['feedback', 'message-square', 'Feedback'],

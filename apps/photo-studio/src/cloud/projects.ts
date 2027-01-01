@@ -147,6 +147,15 @@ export class Projects {
         d.account = account
     }
 
+    /** The project on screen is the person's from now on, changed or not. */
+    touch(): Promise<boolean> {
+        this.look()
+        const d = this.doc
+        if (!d) return Promise.resolve(false)
+        d.pristine = false
+        return d.now !== d.kept || !d.keptAt ? this.keep(d) : Promise.resolve(true)
+    }
+
     /** The picture of the project, if it is the one on screen. */
     private _pictureOf = (d: Doc, size?: number) => d === this.doc && d.model === this._studio.subject()
         ? this._studio.picture(size).catch(() => null) : Promise.resolve(null)
@@ -182,6 +191,8 @@ export class Projects {
         return kept
     }
     private _keeping: Promise<unknown> = Promise.resolve()
+    /** When what is being written is written. */
+    kept = () => this._keeping
 
     private async _keep(d: Doc, then?: Draft['then']): Promise<boolean> {
         const now = d.now

@@ -560,6 +560,9 @@ input[type='color']::-webkit-color-swatch {
 .flat {
     background: #292b2f;
 }
+.full + .full {
+    margin-top: 8px;
+}
 .line {
     height: 1px;
     background: var(--edge);
@@ -3196,4 +3199,16 @@ body {
 button.beta:hover {
     background: #ff892e40;
     color: #ffd3a8;
+}
+/* the name leads to the first page */
+#home,
+#easyLogo a {
+    display: inline-flex;
+    align-items: center;
+    gap: inherit;
+    color: inherit;
+    text-decoration: none;
+    padding: 0;
+    border: 0;
+    background: none;
 }

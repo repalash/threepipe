@@ -60,6 +60,7 @@ export class AccountDialog {
             this._box.replaceChildren(...parts.filter(p => !!p))
             window.lucide.createIcons()
         } else this._open(parts)
+        this._box!.classList.toggle('cloudSignIn', !signedIn && !list)
         // not the name: a phone would open its keyboard
         const box = this._box!
         box.tabIndex = -1

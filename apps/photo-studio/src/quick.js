@@ -1,7 +1,7 @@
 import {goalPicker} from './goal-picker.js'
 import {byGoal} from './goals.js'
 import {APP_NAME} from './name.js'
-import {$} from './page.js'
+import {$, linkAsks, setScreen} from './page.js'
 // Optional photo-first view. The full editor owns the scene, history and camera.
 export function quickEditor(api) {
     const icon = name => '<i data-lucide="' + name + '"></i>'
@@ -45,10 +45,10 @@ export function quickEditor(api) {
         '"></label>'
     holder.id = 'quickView'
     holder.innerHTML =
-        '<div id="easyHeader"><div id="easyLogo">' +
+        '<div id="easyHeader"><div id="easyLogo"><a href="?quick=1&start=1" title="Start page">' +
         document.querySelector('header .mark').outerHTML.replaceAll('blade', 'easyBlade') +
         APP_NAME +
-        '<button class="beta" title="This is a beta. Send feedback">Beta</button></div>' +
+        '</a><button class="beta" title="This is a beta. Send feedback">Beta</button></div>' +
         '<button id="easyChoose" aria-haspopup="dialog"><img alt=""><span></span><b>Change</b>' +
         icon('chevron-down') +
         '</button>' +
@@ -301,7 +301,8 @@ export function quickEditor(api) {
         }
         sync()
     }
-    function open(goal) {
+    /** `first`: as the page opens. Later the person comes from the full studio */
+    function open(goal, first = true) {
         if (active()) return
         api.begin()
         $('gate').before(home)
@@ -310,11 +311,18 @@ export function quickEditor(api) {
         document.body.classList.add('quick')
         holder.hidden = false
         back.hidden = true
+        if (first) setScreen(true, api.cloud.untouched() ? (goal?.id ? {...linkAsks(), goal: goal.id} : api.asks()) : {})
+        else leave(true)
         document.documentElement.classList.remove('openingQuick')
         if (goal?.id) api.applyGoal(goal)
         api.dimensions()
         subjectChanged()
         choose('styles')
+    }
+    /** To the other screen: it has settings a link can't say, so the project is kept from here on, changed or not */
+    function leave(quick) {
+        api.cloud.touch()
+        setScreen(quick)
     }
     function advanced() {
         api.setSpin(false)
@@ -325,9 +333,10 @@ export function quickEditor(api) {
         holder.hidden = true
         document.body.classList.remove('quick')
         back.hidden = false
+        leave(false)
         api.advanced()
     }
-    back.onclick = () => open()
+    back.onclick = () => open(null, false)
     $('chooseGoal').onclick = async () => {
         const state = api.state()
         if (state.loading || state.recording) return
