@@ -19,11 +19,12 @@
             "enabled": true
         }
     },
-    // the API and pages, the files host (FILES_HOST) and the studio (STUDIO_HOST): custom domains, sent by npm run deploy (CI leaves them out: README, Deploy)
+    // the API and pages, the files host (FILES_HOST), the studio (STUDIO_HOST) and the factory (FACTORY_HOST): custom domains, sent by npm run deploy (CI leaves them out: README, Deploy)
     "routes": [
         { "pattern": "cloud.threepipe.org", "custom_domain": true },
         { "pattern": "files.threepipe.org", "custom_domain": true },
-        { "pattern": "studio.threepipe.org", "custom_domain": true }
+        { "pattern": "studio.threepipe.org", "custom_domain": true },
+        { "pattern": "factory.threepipe.org", "custom_domain": true }
     ],
     // only the custom domains: no <name>.<subdomain>.workers.dev address and no preview URLs
     "workers_dev": false,
@@ -42,6 +43,8 @@
         "FILES_HOST": "files.threepipe.org",
         // Host that serves apps/photo-studio (src/studio.ts)
         "STUDIO_HOST": "studio.threepipe.org",
+        // Host that serves apps/factory (src/studio.ts)
+        "FACTORY_HOST": "factory.threepipe.org",
         // public URLs of the staff buckets (src/buckets.ts); R2 serves them on these domains
         "SAMPLES_URL": "https://samples.threepipe.org",
         "E2E_URL": "https://e2e-snapshots.threepipe.org",
@@ -49,7 +52,7 @@
         "TURNSTILE_HOSTNAMES": "threepipe.org,files.threepipe.org,cloud.threepipe.org,editor.threepipe.org,studio.threepipe.org",
         // our own apps, for each the one page that takes its key: they connect without the consent page and keep people
         // signed in, and no other page of their host gets a key (src/connect.ts)
-        "OWN_APPS": "https://studio.threepipe.org/signed-in.html",
+        "OWN_APPS": "https://studio.threepipe.org/signed-in.html,https://factory.threepipe.org/signed-in.html",
         // the ratelimits below: `log` writes a `rate_limit` line for each request over a limit and lets it through;
         // `enforce` answers it with 429 (src/rateLimit.ts)
         "RATE_LIMITS": "log",

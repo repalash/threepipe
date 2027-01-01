@@ -1,0 +1,230 @@
+// The factory's routes on a running local worker (src/factory.ts): what each role may do, that an agent is told from a person by
+// its key, that nothing is lost when many write at once, and that everything can be undone. scripts/e2e.sh runs it; on its own:
+//   npm run dev, then node test/factory.e2e.mjs
+import assert from 'node:assert/strict'
+
+const A = process.argv[2] ?? 'http://127.0.0.1:8787', API = A + '/api/v1', R = Math.random().toString(36).slice(2, 8)
+let failed = 0
+const test = async(name, f) => { try { await f(); console.log('OK   factory: ' + name) } catch (e) { failed++; console.log(`FAIL factory: ${name}: ${e.message.slice(0, 600)}`) } }
+async function call(key, method, path, body, headers = {}) {
+    const raw = body instanceof Uint8Array
+    const r = await fetch(API + path, {method, redirect: 'manual', headers: {...key ? {authorization: 'Bearer ' + key} : {}, ...body && !raw ? {'content-type': 'application/json'} : {}, ...headers}, body: raw ? body : body && JSON.stringify(body)})
+    const t = await r.text()
+    return {status: r.status, headers: r.headers, ...(() => { try { return JSON.parse(t) } catch { return {text: t} } })()}
+}
+const is = (r, status) => { assert.equal(r.status, status, `${r.status} instead of ${status}: ${r.message ?? r.text ?? ''}`); return r }
+
+/** A person: a session, an agent's key, and the key of the factory's page */
+async function person(name) {
+    const u = name + R
+    const s = await call('', 'POST', '/table/users/auth/sign-up', {username: u, email: u + '@x.test', password: 'pass12345', passwordConfirm: 'pass12345', name})
+    assert.ok(s.token, 'sign-up: ' + JSON.stringify(s).slice(0, 200))
+    return {name: u, id: s.record?.id, key: s.token, cookie: {cookie: 'tp_cloud_auth=' + s.token}}
+}
+async function agentKey(p, name) {
+    const l = await call(p.key, 'POST', '/access-links', {name}), code = l.url.split('#')[1]
+    return {id: l.id, key: (await fetch(API + '/access/key', {method: 'POST', body: code}).then(r => r.text())).trim()}
+}
+async function pageKey(p) {
+    const page = 'http://factory.localhost:8787/signed-in.html'
+    const r = await fetch(`${API}/connect?state=factory-state&return=${encodeURIComponent(page)}`, {redirect: 'manual', headers: p.cookie})
+    const at = r.headers.get('location') ?? ''
+    assert.ok(at.startsWith(page + '#'), 'connect: ' + at.slice(0, 120))
+    return new URLSearchParams(at.split('#')[1]).get('tp_cloud_key')
+}
+
+const ann = await person('ann'), ben = await person('ben'), eve = await person('eve')
+const codex = await agentKey(ann, 'Codex'), claude = await agentKey(ann, 'Claude'), bens = await agentKey(ben, 'Ben\'s Claude')
+const annPage = await pageKey(ann), benPage = await pageKey(ben)
+const G = 'game' + R, P = `/factory/${G}`, get = async(key, id) => is(await call(key, 'GET', `${P}/nodes/${id}`), 200)
+const ev = (key, id, b) => call(key, 'POST', `${P}/nodes/${id}/events`, b)
+const PNG = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='), c => c.charCodeAt(0))
+
+await test('an agent starts a game: eight branches, and it says who did', async() => {
+    is(await call(codex.key, 'POST', '/factory', {slug: G, name: 'A game', says: 'One drives.', as: 'Codex, test'}), 201)
+    const d = is(await call('', 'GET', P), 200)
+    assert.equal(d.nodes.length, 9)
+    assert.deepEqual([d.nodes[0].id, d.nodes[0].kind, d.project.role, d.me], [G, 'game', null, null])
+    assert.deepEqual(d.nodes[0].changed.by, {user: ann.name, agent: 'Codex', as: 'Codex, test'})
+    is(await call(codex.key, 'POST', '/factory', {slug: G, name: 'x', says: 'x'}), 409)
+    is(await call(codex.key, 'POST', '/factory', {slug: 'idea', name: 'x', says: 'x'}), 400)
+    is(await call('', 'POST', '/factory', {slug: G + 'x', name: 'x', says: 'x'}), 401)
+})
+await test('roles: a visitor and a stranger only look, a reader too, a member works, and nobody else adds people', async() => {
+    const add = [{id: 'log', rev: 0, set: {kind: 'thing', name: 'Log', says: 'A log.', in: 'world'}}]
+    is(await call('', 'PUT', P + '/nodes', {nodes: add}), 401)
+    is(await call(eve.key, 'PUT', P + '/nodes', {nodes: add}), 403)
+    is(await call(annPage, 'POST', `/projects/${G}/members`, {username: ben.name, role: 'reader'}), 200)
+    is(await call(ben.key, 'PUT', P + '/nodes', {nodes: add}), 403)
+    is(await call(annPage, 'POST', `/projects/${G}/members`, {username: ben.name, role: 'member'}), 200)
+    is(await call(benPage, 'PUT', P + '/nodes', {nodes: add}), 200)
+    is(await call(ben.key, 'POST', `/projects/${G}/members`, {username: eve.name, role: 'member'}), 403)
+    is(await call(ben.key, 'PATCH', P, {name: 'Mine'}), 403)
+    is(await call(ben.key, 'DELETE', P), 403)
+    is(await call(benPage, 'GET', `/projects/${G}/members`), 200)
+})
+await test('an agent works like its person, but does not add people, make private or delete', async() => {
+    is(await ev(bens.key, 'log', {type: 'state', state: 'final', as: 'Claude, log'}), 200)
+    const {node} = await get('', 'log')
+    assert.equal(node.state, 'final')
+    assert.deepEqual(node.moved.by, {user: ben.name, agent: 'Ben\'s Claude', as: 'Claude, log'})
+    for (const [m, path, b] of [['POST', `/projects/${G}/members`, {username: eve.name, role: 'member'}], ['DELETE', `/projects/${G}/members/${ben.name}`], ['PATCH', P, {graph: 'private'}], ['DELETE', P]])
+        is(await call(codex.key, m, path, b), 403)
+})
+await test('the page\'s key is a person; it cannot claim another name, and works nowhere else', async() => {
+    is(await ev(annPage, 'log', {type: 'note', says: 'The bark is too flat.', as: 'Somebody else'}), 200)
+    const n = (await get(annPage, 'log')).node.notes[0]
+    assert.deepEqual([n.says, n.by], ['The bark is too flat.', {user: ann.name}])
+    is(await call(annPage, 'GET', '/projects'), 403)
+    is(await call(annPage, 'GET', `/projects/${G}/reports`), 403)
+    is(await call(annPage, 'GET', '/me'), 403)
+    const studio = await fetch(`${API}/connect?state=studio-state&return=${encodeURIComponent('http://localhost:8141/signed-in.html')}`, {redirect: 'manual', headers: ann.cookie})
+    const key = new URLSearchParams(studio.headers.get('location').split('#')[1]).get('tp_cloud_key')
+    is(await call(key, 'GET', '/factory'), 403)
+    is(await call(key, 'PUT', P + '/nodes', {nodes: []}), 403)
+    const d = is(await call(annPage, 'GET', '/factory'), 200)
+    assert.deepEqual(d.me, {user: ann.name, person: true})
+    assert.deepEqual(is(await call(codex.key, 'GET', '/factory'), 200).me, {user: ann.name, person: false, agent: 'Codex'})
+})
+await test('two people and three agents write at once: nothing is lost, and every line says who wrote it', async() => {
+    const all = [[annPage, 'ann'], [benPage, 'ben'], [codex.key, 'codex'], [claude.key, 'claude'], [bens.key, 'bens']]
+    // all on one node, by events: each is saved over what is there
+    const notes = await Promise.all(all.flatMap(([k, n]) => [0, 1].map(i => ev(k, 'world', {type: 'note', says: n + i}))))
+    notes.forEach(r => is(r, 200))
+    const {node, history} = await get(annPage, 'world')
+    assert.equal(new Set(node.notes.map(n => n.says)).size, 10)
+    assert.equal(node.rev, 11)
+    assert.deepEqual(history.map(h => h.rev), [11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1])
+    assert.deepEqual(new Set(node.notes.map(n => `${n.by.user} ${n.by.agent ?? ''}`)).size, 5)
+    // each on a node of its own
+    const own = await Promise.all(all.map(([k, n]) => call(k, 'PUT', P + '/nodes', {nodes: [{id: n, rev: 0, set: {kind: 'thing', name: n, says: n, in: 'world'}}]})))
+    own.forEach(r => is(r, 200))
+    // all over the same rev of one node: one wins, the others are told, and none of their other nodes is saved either
+    const same = await Promise.all(all.map(([k, n]) => call(k, 'PUT', P + '/nodes', {nodes: [{id: 'log', rev: 3, set: {keep: n}}, {id: n, rev: 1, set: {says: 'changed'}}]})))
+    assert.deepEqual(same.map(r => r.status).sort(), [200, 409, 409, 409, 409])
+    assert.deepEqual(same.find(r => r.status === 409).nodes, ['log'])
+    const d = is(await call('', 'GET', P), 200)
+    assert.equal(d.nodes.filter(n => n.says === 'changed').length, 1)
+})
+await test('versions: each is kept with who made it, one that was not better is not used, and one goes back', async() => {
+    const made = [is(await ev(codex.key, 'log', {type: 'version', says: 'A tube', picture: 'https://x.test/1.jpg'}), 200), is(await ev(claude.key, 'log', {type: 'version', says: 'Strips', missing: ['moss'], model: 'threepipe/log'}), 200),
+        is(await ev(claude.key, 'log', {type: 'version', says: 'Worse', used: false}), 200)]
+    assert.equal(made[2].nodes[0].now.says, 'Strips')
+    let n = await get('', 'log')
+    assert.deepEqual(n.versions.map(v => [v.v, v.says, v.by.agent, v.used]), [[3, 'Worse', 'Claude', false], [2, 'Strips', 'Claude', undefined], [1, 'A tube', 'Codex', undefined]])
+    is(await ev(benPage, 'log', {type: 'use', v: 1}), 200)
+    n = await get('', 'log')
+    assert.deepEqual([n.node.now.v, n.node.now.says, n.node.versions, n.versions.length], [1, 'A tube', 3, 3])
+    is(await ev(benPage, 'log', {type: 'use', v: 9}), 404)
+})
+await test('anything can be undone: an old state of a node, and one that was taken out, with who wrote what in it', async() => {
+    const before = (await get('', 'log')).node
+    is(await call(bens.key, 'PUT', P + '/nodes', {nodes: [{id: 'log', rev: before.rev, set: {says: 'Broken', notes: null, mine: {a: 1}}}]}), 200)
+    is(await ev(annPage, 'log', {type: 'restore', rev: before.rev}), 200)
+    const {changed: _, rev: __, ...now} = (await get('', 'log')).node, {changed: ___, rev: ____, ...was} = before
+    assert.deepEqual(now, was)
+    const cur = (await get('', 'log')).node.rev
+    is(await call(bens.key, 'PUT', P + '/nodes', {nodes: [{id: 'log', rev: cur, remove: true}]}), 200)
+    is(await call('', 'GET', `${P}/nodes/log`), 404)
+    is(await ev(annPage, 'log', {type: 'restore', rev: cur}), 200)
+    assert.equal((await get('', 'log')).node.notes[0].by.user, ann.name)
+    is(await call(bens.key, 'PUT', P + '/nodes', {nodes: [{id: 'world', rev: 11, remove: true}]}), 400) // others are in it
+})
+await test('fields nobody knows are kept; what is not a graph is refused', async() => {
+    const put = nodes => call(annPage, 'PUT', P + '/nodes', {nodes})
+    is(await put([{id: 'moon', rev: 0, set: {kind: 'galaxy', name: 'Moon', says: 'Far.', in: 'world', tides: {high: 2}}}]), 200)
+    is(await put([{id: 'moon', rev: 1, set: {says: 'Near.'}}]), 200)
+    assert.deepEqual((await get('', 'moon')).node.tides, {high: 2})
+    for (const set of [{in: 'nowhere'}, {in: 'moon'}, {says: null}, {state: 'great'}, {notes: 'x'}, {big: 'x'.repeat(200_000)}]) is(await put([{id: 'moon', rev: 2, set}]), 400)
+    for (const n of [{id: 'Ä', rev: 0, set: {}}, {id: 'moon', set: {}}, {id: G, rev: 1, remove: true}]) is(await put([n]), 400)
+    is(await put([{id: 'big', rev: 0, set: {x: 'x'.repeat(1_100_000)}}]), 413)
+    assert.equal((await get('', 'moon')).node.rev, 2)
+})
+await test('since: only what changed, and what was taken out', async() => {
+    const a = is(await call('', 'GET', P), 200)
+    await new Promise(r => setTimeout(r, 10_100)) // an answer goes ten seconds back
+    const b = is(await call('', 'GET', P), 200)
+    is(await ev(annPage, 'hero', {type: 'state', state: 'not-ready'}), 200)
+    is(await call(annPage, 'PUT', P + '/nodes', {nodes: [{id: 'moon', rev: 2, remove: true}]}), 200)
+    const c = is(await call('', 'GET', `${P}?since=${b.at}`), 200)
+    assert.deepEqual([c.nodes.map(n => n.id), c.removed], [['hero'], ['moon']])
+    assert.ok(a.nodes.length > 10)
+})
+await test('looks: of each person and of all agents, seen only by people of the project', async() => {
+    for (const k of [annPage, annPage, benPage, codex.key, bens.key]) is(await ev(k, 'log', {type: 'look'}), 200)
+    is(await ev(eve.key, 'log', {type: 'look'}), 403)
+    is(await ev(annPage, 'nothing', {type: 'look'}), 404)
+    const l = is(await call(ben.key, 'GET', P), 200).looks.log
+    assert.deepEqual([l.people[ann.name].count, l.people[ben.name].count, l.agents], [2, 1, 2])
+    assert.deepEqual(is(await call(eve.key, 'GET', P), 200).looks, {})
+})
+await test('links lead to the same kind of thing in other projects, and never into a private one', async() => {
+    const H = 'other' + R
+    is(await call(ben.key, 'POST', '/factory', {slug: H, name: 'Other', says: 'x', type: 'app', graph: 'private'}), 201)
+    const d = is(await call(ben.key, 'GET', '/factory/' + H), 200)
+    assert.equal(d.nodes.length, 7)
+    is(await call(ben.key, 'PUT', `/factory/${H}/nodes`, {nodes: [{id: 'log', rev: 0, set: {kind: 'thing', name: 'Their log', says: 'x', in: 'things', family: 'log' + R, now: {says: 'x', model: 'm/' + R}}}]}), 200)
+    const rev = (await get('', 'log')).node.rev
+    is(await call(ann.key, 'PUT', P + '/nodes', {nodes: [{id: 'log', rev, set: {family: 'log' + R}}]}), 200)
+    const q = async(key, t) => is(await call(key, 'GET', `/factory/links?target=${encodeURIComponent(t)}`), 200).links.map(l => l.project + '/' + l.node)
+    assert.deepEqual(await q(ben.key, 'log' + R), [G + '/log', H + '/log'])
+    assert.deepEqual(await q(ann.key, 'log' + R), [G + '/log'])
+    assert.deepEqual(await q('', 'm/' + R), [])
+    assert.ok((await q('', G + '/world')).includes(G + '/log'))
+    for (const k of ['', ann.key, annPage]) for (const path of ['', '/nodes/log', '/events']) is(await call(k, 'GET', `/factory/${H}${path}`), 404)
+    is(await call(ann.key, 'PUT', `/factory/${H}/nodes`, {nodes: [{id: 'x', rev: 0, set: {}}]}), 404)
+    const home = async k => is(await call(k, 'GET', '/factory'), 200)
+    assert.ok(!(await home('')).projects.some(p => p.slug === H) && (await home(ben.key)).projects.some(p => p.slug === H && p.role === 'owner' && p.made === 1))
+    assert.equal((await home(ben.key)).shared.filter(s => s.target === 'log' + R).length, 2)
+    assert.equal((await home('')).shared.filter(s => s.target === 'log' + R).length, 0)
+    is(await call(benPage, 'PATCH', '/factory/' + H, {graph: 'public'}), 200)
+    is(await call('', 'GET', '/factory/' + H), 200)
+})
+await test('a lesson goes to the workflow of the node, from any project', async() => {
+    const made = await call(ann.key, 'POST', '/factory', {slug: 'workflows', name: 'Workflows', says: 'How things are made.', type: 'app'})
+    const now = is(await call('', 'GET', '/factory/workflows'), 200)
+    const mine = made.status === 201 ? ann.key : null // another run of the test made it
+    if (mine && !now.nodes.some(n => n.id === 'model')) is(await call(mine, 'PUT', '/factory/workflows/nodes', {nodes: [{id: 'model', rev: 0, set: {kind: 'way', name: 'A model', says: 'x', in: 'workflows', for: ['thing'], steps: ['Look.'], learned: []}}]}), 200)
+    is(await ev(bens.key, 'log', {type: 'lesson', says: 'Strips, not a tube ' + R}), 200)
+    const {way} = await get('', 'log'), l = way.learned.at(-1)
+    assert.deepEqual([l.says, l.from, l.by.user], ['Strips, not a tube ' + R, G + '/log', ben.name])
+    is(await ev(bens.key, 'hero', {type: 'lesson', says: 'x'}), 404) // no workflow for a branch
+})
+await test('pictures: from a member, at an address nobody can guess', async() => {
+    const r = is(await call(benPage, 'POST', P + '/files', PNG, {'content-type': 'image/png'}), 201)
+    assert.match(r.url, /\/p\/factory-[0-9a-f]{16}\/[\w-]{16}\.png$/)
+    const f = await fetch(r.url)
+    assert.deepEqual([f.status, f.headers.get('content-type')], [200, 'image/png'])
+    is(await call(eve.key, 'POST', P + '/files', PNG, {'content-type': 'image/png'}), 403)
+    is(await call(benPage, 'POST', P + '/files', PNG, {'content-type': 'image/svg+xml'}), 400)
+    is(await call(eve.key, 'PUT', '/uploads/' + r.url.match(/p\/factory-.*/)[0], PNG), 403)
+})
+await test('what happened, page by page', async() => {
+    const many = Array.from({length: 250}, (_, i) => ({id: 'n' + i, rev: 0, set: {kind: 'thing', name: 'N' + i, says: 'x', in: 'things2'}}))
+    is(await call(annPage, 'PUT', P + '/nodes', {nodes: [{id: 'things2', rev: 0, set: {kind: 'group', name: 'T', says: 'x', in: 'world'}}, ...many]}), 200)
+    const a = is(await call('', 'GET', P + '/events'), 200), seen = new Set(a.events.map(e => e.node + e.rev))
+    assert.equal(a.events.length, 200)
+    assert.ok(!('node' in a.events[0] && typeof a.events[0].node !== 'string') && a.events[0].by.user === ann.name)
+    const b = is(await call('', 'GET', P + '/events?before=' + a.next), 200)
+    assert.ok(b.events.every(e => !seen.has(e.node + e.rev)))
+    assert.ok(b.events.length > 51)
+    const one = is(await call('', 'GET', P + '/events?node=log'), 200).events
+    assert.ok(one.length > 8 && one.every(e => e.node === 'log'))
+})
+await test('a stopped agent is out at once, and so is somebody who was taken out of the project', async() => {
+    is(await call(ann.key, 'DELETE', '/access-links/' + codex.id).then(r => r.status === 404 ? call(ann.key, 'POST', '/table/access_links/delete', {where: `id == "${codex.id}"`}) : r), 200)
+    is(await ev(codex.key, 'log', {type: 'look'}), 401)
+    is(await call(annPage, 'DELETE', `/projects/${G}/members/${ben.name}`), 200)
+    is(await ev(bens.key, 'log', {type: 'note', says: 'x'}), 403)
+})
+await test('a project is deleted by its owner, with its pictures', async() => {
+    const {url} = is(await call(annPage, 'POST', P + '/files', PNG, {'content-type': 'image/png'}), 201)
+    is(await call(annPage, 'DELETE', P), 200)
+    is(await call(annPage, 'GET', P), 404)
+    await new Promise(r => setTimeout(r, 500))
+    assert.equal((await fetch(url)).status, 404)
+    is(await call(annPage, 'POST', '/factory', {slug: G, name: 'Again', says: 'x'}), 201)
+    is(await call(annPage, 'DELETE', P), 200)
+})
+console.log(`factory: ${failed} failed`)
+process.exit(failed ? 1 : 0)
