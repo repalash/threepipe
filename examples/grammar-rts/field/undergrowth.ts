@@ -109,15 +109,18 @@ export const growing = (...a: Parameters<typeof grows>): Grows[] => drain(grows(
 /** the same, bit by bit */
 export function* grows(m: Meadow, wood: (x: number, z: number) => number, free: (x: number, z: number) => boolean, /** only in the cells whose place may lie there (metres) */ [x0, z0, x1, z1]: Box = ALL): Generator<void, Grows[]> {
     const out: Grows[] = [], half = m.size / 2, C = 1.55, n = Math.floor(m.size / C), c = (v: number) => Math.min(n - 2, Math.max(1, v))
-    for (let j = c(Math.floor((z0 + half) / C) - 1); j <= c(Math.ceil((z1 + half) / C)); j++) { yield; for (let i = c(Math.floor((x0 + half) / C) - 1); i <= c(Math.ceil((x1 + half) / C)); i++) {
-        const x = (i + 0.15 + 0.7 * hash(i, j, 1)) * C - half, z = (j + 0.15 + 0.7 * hash(i, j, 2)) * C - half
-        if (x < x0 || x > x1 || z < z0 || z > z1) continue
-        const k = (Math.round(z + half) * m.n + Math.round(x + half)) * 4, [lush, , , grass] = [m.data[k] / 255, 0, 0, m.data[k + 3] / 255], shade = wood(x, z), roll = hash(i, j, 3), patch = hash(Math.floor(x / 7), Math.floor(z / 7), 9)
-        const long = Math.max(0, (grass - 0.4) / 0.6), bare = grass < 0.2, edge = shade > 0.05 && shade < 0.75 ? 1 : 0
-        const sort = sortAt({lush, shade, long, bare, edge: edge > 0, patch, roll, one: hash(i, j, 4), two: hash(i, j, 8)})
-        if (!sort || !free(x, z)) continue
-        out.push({sort, shape: Math.floor(hash(i, j, 5) * 4), x, z, size: (sort === 'stone' ? 0.16 + 0.42 * hash(i, j, 6) ** 2 : 0.8 + 0.55 * hash(i, j, 6)) * (sort === 'fern' ? 1.15 : 1), turn: hash(i, j, 7) * 6.28})
-    } }
+    for (let j = c(Math.floor((z0 + half) / C) - 1); j <= c(Math.ceil((z1 + half) / C)); j++) {
+        yield
+        for (let i = c(Math.floor((x0 + half) / C) - 1); i <= c(Math.ceil((x1 + half) / C)); i++) {
+            const x = (i + 0.15 + 0.7 * hash(i, j, 1)) * C - half, z = (j + 0.15 + 0.7 * hash(i, j, 2)) * C - half
+            if (x < x0 || x > x1 || z < z0 || z > z1) continue
+            const k = (Math.round(z + half) * m.n + Math.round(x + half)) * 4, [lush, , , grass] = [m.data[k] / 255, 0, 0, m.data[k + 3] / 255], shade = wood(x, z), roll = hash(i, j, 3), patch = hash(Math.floor(x / 7), Math.floor(z / 7), 9)
+            const long = Math.max(0, (grass - 0.4) / 0.6), bare = grass < 0.2, edge = shade > 0.05 && shade < 0.75 ? 1 : 0
+            const sort = sortAt({lush, shade, long, bare, edge: edge > 0, patch, roll, one: hash(i, j, 4), two: hash(i, j, 8)})
+            if (!sort || !free(x, z)) continue
+            out.push({sort, shape: Math.floor(hash(i, j, 5) * 4), x, z, size: (sort === 'stone' ? 0.16 + 0.42 * hash(i, j, 6) ** 2 : 0.8 + 0.55 * hash(i, j, 6)) * (sort === 'fern' ? 1.15 : 1), turn: hash(i, j, 7) * 6.28})
+        }
+    }
     return out
 }
 

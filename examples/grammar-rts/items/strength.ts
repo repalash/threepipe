@@ -1,5 +1,5 @@
 import {DepthOfFieldPlugin} from '@threepipe/webgi-plugins'
-import {GBufferPlugin, SSAOPlugin} from 'threepipe'
+import {Color, GBufferPlugin, SSAOPlugin, type WebGLRenderer} from 'threepipe'
 import type {Field} from '../field/field.js'
 import type {Made} from '../review/look.js'
 
@@ -50,16 +50,40 @@ export class Strength {
         viewer.renderManager.resetShadows()
         viewer.setDirty()
     }
-    /** the fine shade and the blur are there, or are not: too far off, or too much for this machine */
+    /** the fine shade and the blur are there, or are not: too much for this machine, or too far off */
     private _fine() {
-        const {viewer} = this._made, light = this.level > 0 || this._off, ssao = viewer.getPlugin(SSAOPlugin), depths = viewer.getPlugin(GBufferPlugin), blur = viewer.getPlugin(DepthOfFieldPlugin)
-        this._made.light = light
-        if (blur) blur.enabled = !light
-        if (ssao) ssao.enabled = !light
-        if (depths) depths.enabled = !light
-        viewer.renderManager.screenPass.material.needsUpdate = true
+        const {viewer} = this._made, light = this.level > 0, ssao = viewer.getPlugin(SSAOPlugin), depths = viewer.getPlugin(GBufferPlugin), blur = viewer.getPlugin(DepthOfFieldPlugin)
+        this._made.light = light || this._off
+        if (blur) blur.enabled = !light && !this._off
+        if (ssao?.enabled !== !light) {
+            if (ssao) ssao.enabled = !light
+            if (depths) depths.enabled = !light
+            viewer.renderManager.screenPass.material.needsUpdate = true
+        }
+        // (from far off both stay, and only their pictures are left white: nothing near, no shade. Switched off, each material that asks for them
+        // would be another shader, and made anew each time one zooms in or out)
+        if (this._hung || light) return
+        this._hung = true
+        for (const o of [ssao, depths] as const) {
+            const pass = o?.pass as {render(r: WebGLRenderer, ...more: unknown[]): void} | undefined
+            if (!pass) continue
+            const render = pass.render.bind(pass)
+            let white = false
+            pass.render = (r, ...more) => {
+                if (!this._off) { white = false; render(r, ...more); return }
+                if (white || !o?.target) return
+                white = true
+                const was = r.getRenderTarget(), colour = r.getClearColor(new Color()), alpha = r.getClearAlpha()
+                r.setRenderTarget(o.target)
+                r.setClearColor(0xffffff, 1)
+                r.clear(true, true, false)
+                r.setClearColor(colour, alpha)
+                r.setRenderTarget(was)
+            }
+        }
     }
     private _off = false
+    private _hung = false
     /** One looks from so far off (metres; told after the light was set): what of the two is still to be seen */
     far(metres: number) {
         const left = fineAt(metres), off = this._off ? left < 0.06 : left <= 0
@@ -69,12 +93,6 @@ export class Strength {
         if (ssao) ssao.intensity *= left
         dof.pass.nearBlurScale *= left
         dof.pass.farBlurScale *= left
-    }
-    /** both ways are drawn once, so that the first time one zooms out does not wait for their shaders */
-    async ready() {
-        if (this.level) return
-        const frame = async() => new Promise(r => { this._made.viewer.setDirty(); requestAnimationFrame(r) })
-        for (const off of [true, false]) { this._off = off; this._fine(); await frame(); await frame() }
     }
     /** whether what moves has its shadow drawn anew this time */
     get shadow() { return this._n++ % EVERY[this.level] === 0 }

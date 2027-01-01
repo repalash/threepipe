@@ -1,4 +1,4 @@
-import {type BatchedMesh, Box3, BoxGeometry, BufferAttribute, BufferGeometry, type Camera, InstancedMesh, type LOD, type Material, Matrix4, Mesh, Object3D, PhysicalMaterial, PlaneGeometry, Quaternion, type Ray, UnlitMaterial, Vector3} from 'threepipe'
+import {type BatchedMesh, Box3, BoxGeometry, BufferAttribute, BufferGeometry, type Camera, DoubleSide, InstancedMesh, type LOD, type Material, Matrix4, Mesh, Object3D, PhysicalMaterial, PlaneGeometry, Quaternion, type Ray, UnlitMaterial, Vector3} from 'threepipe'
 import type {BuildingType} from '../sim/defs.js'
 import {Held} from '../motion/hand.js'
 import {Marks} from '../motion/marks.js'
@@ -11,7 +11,7 @@ import {Stands} from './stands.js'
 import type {Many} from '../field/many.js'
 import {paint} from './general.js'
 import {buildingNow} from './older.js'
-import {meets, meetsBox} from './pick.js'
+import {meets, meetsBox, meetsShape} from './pick.js'
 import {sketches, sketchOf} from './sketch.js'
 import type {Table} from './table.js'
 
@@ -527,15 +527,11 @@ export class Buildings {
             if (!box || box.distanceTo(own.origin) > far) continue
             // (of a bush not each leaf: its box is near enough)
             if (p.geometry.userData.leaf) { far = Math.min(far, box.distanceTo(own.origin)); continue }
-            const o = this._one
-            o.geometry = p.geometry
-            o.material = p.material as never
-            o.matrixWorld.multiplyMatrices(at, p.matrix)
-            far = Math.min(far, meets(ray, o).far)
+            const inside = own.clone().applyMatrix4(p.matrix.clone().invert()), d = meetsShape(inside, p.geometry, p.material.side === DoubleSide || p.matrix.determinant() < 0)
+            if (d < Infinity) far = Math.min(far, new Vector3().copy(inside.origin).addScaledVector(inside.direction, d).applyMatrix4(p.matrix).distanceTo(own.origin))
         }
         return far
     }
-    private _one = new Mesh()
     /** where the light of those that stand falls in the evening */
     lamps(houses: House[]): [number, number, number, number][] {
         return houses.filter(h => h.done && h.looks).flatMap(h => { const m = this._models.get(this._look(h).key); if (!m || m instanceof Promise) return []; const y = this._height(h.x, h.z), a = -h.rot * Math.PI / 2, c = Math.cos(a), s = Math.sin(a); return m.lights.map(l => [h.x + c * l.x + s * l.z, y + l.y, h.z - s * l.x + c * l.z, 0.8] as [number, number, number, number]) })

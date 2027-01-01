@@ -225,7 +225,7 @@ async function init() {
         viewer.renderManager.resetShadows()
         viewer.setDirty()
         // (gone once the new land was drawn)
-        requestAnimationFrame(() => void strength.ready().then(() => { looked = ''; loading.done() }))
+        requestAnimationFrame(() => requestAnimationFrame(() => { loading.done() }))
     }
     /** the game written down in a place; what it is called there says how far it is */
     const writtenDown = (): {name: string, game: Kept} => {

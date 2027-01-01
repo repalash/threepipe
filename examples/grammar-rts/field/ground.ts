@@ -1,4 +1,4 @@
-import {BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, Mesh, Object3D, type PhysicalMaterial, RedFormat, RGBAFormat, RGFormat, Sphere, Vector3, type WebGLRenderer} from 'threepipe'
+import {Box3, BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, Mesh, Object3D, type PhysicalMaterial, RedFormat, RGBAFormat, RGFormat, Sphere, Vector3, type WebGLRenderer} from 'threepipe'
 import type {Outline} from './border.js'
 import {Land} from './land.js'
 
@@ -29,11 +29,12 @@ export function asOne(all: BufferGeometry[]): BufferGeometry {
     for (const o of all) { const ix = o.index!.array; for (let k = 0; k < ix.length; k++) index[at + k] = ix[k] + from; at += ix.length; from += o.attributes.position.count }
     g.setIndex(new BufferAttribute(index, 1))
     g.userData.disposeOnIdle = false
-    const ball = g.boundingSphere = (all[0].boundingSphere ?? new Sphere()).clone()
-    for (const o of all) if (o.boundingSphere) ball.union(o.boundingSphere)
-    return g
+    const box = new Box3()
+    for (const o of all) { if (!o.boundingBox) o.computeBoundingBox(); box.union(o.boundingBox!) }
+    return bounded(g, box)
 }
-const ballOf = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => new Sphere(new Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2)
+/** how far it reaches is known already: three.js would go through all corners for it */
+function bounded(g: BufferGeometry, box: Box3) { g.boundingBox = box; g.boundingSphere = box.getBoundingSphere(new Sphere()); return g }
 
 export class GroundMesh {
     readonly root = new Object3D()
@@ -178,32 +179,42 @@ export class GroundMesh {
     }
 
     /** large squares that are drawn as one: of which pieces */
-    private _wholes = new Map<string, {mesh: Mesh, of: BufferGeometry[]}>()
+    private _wholes = new Map<string, {mesh: Mesh, of: BufferGeometry[], /** who is in it; how far off one was when it was put together */ who: string, away: number}>()
+    private _eye = ''
+    /** some of them are still to be put together anew */
+    private _late = false
+    get late() { return this._late }
+    private _still = 0
     /** Who of the pieces are far enough off to be drawn with their neighbours; whether that is other than before */
     private _together(eye: {x: number, y: number, z: number}): boolean {
-        const half = this.land.like.size / 2, many = Math.ceil(this.land.like.size / PIECE), want = new Map<string, [Mesh, BufferGeometry][]>(), gone = new Set<Mesh>()
+        const half = this.land.like.size / 2, many = Math.ceil(this.land.like.size / PIECE), want = new Map<string, {all: [Mesh, BufferGeometry][], who: string, away: number}>(), gone = new Set<Mesh>(), now = performance.now(), at = [eye.x, eye.y, eye.z].map(v => v.toFixed(1)).join()
         let changed = false
+        this._late = false
+        if (at !== this._eye) { this._eye = at; this._still = now }
         for (const {side, from} of WHOLES) for (let b = 0; b < many; b += side) for (let a = 0; a < many; a += side) {
             const key = side + ' ' + a + ' ' + b, x0 = a * PIECE - half, z0 = b * PIECE - half, away = Math.hypot(Math.max(0, x0 - eye.x, eye.x - x0 - side * PIECE), eye.y, Math.max(0, z0 - eye.z, eye.z - z0 - side * PIECE))
             // (it does not go to and fro at the border)
             if (away < (this._wholes.has(key) ? from * 0.94 : from)) continue
             const all: [Mesh, BufferGeometry][] = []
-            for (let j = b; j < Math.min(many, b + side); j++) for (let i = a; i < Math.min(many, a + side); i++) { const m = this._pieces.get(i + ',' + j); if (m && !gone.has(m) && !this._fine.has(i + ',' + j)) all.push([m, m.geometry as BufferGeometry]) }
+            let who = ''
+            for (let j = b; j < Math.min(many, b + side); j++) for (let i = a; i < Math.min(many, a + side); i++) { const m = this._pieces.get(i + ',' + j); if (m && !gone.has(m) && !this._fine.has(i + ',' + j)) { all.push([m, m.geometry as BufferGeometry]); who += m.id + ' ' } }
             if (all.length < 2) continue
-            want.set(key, all)
+            want.set(key, {all, who, away})
             for (const [m] of all) gone.add(m)
         }
         for (const [key, w] of this._wholes) if (!want.has(key)) { w.mesh.removeFromParent(); w.mesh.geometry.dispose(); this._wholes.delete(key); changed = true }
-        for (const [key, all] of want) {
+        for (const [key, {all, who, away}] of want) {
             const was = this._wholes.get(key)
             if (was && was.of.length === all.length && all.every(([, g], k) => was.of[k] === g)) continue
+            // (only finer or coarser than it was: that can wait till the view rests, or is another one altogether. Each takes the card a while)
+            if (was?.who === who && now - this._still < 200 && away < was.away * 1.6 && away > was.away * 0.62) { this._late = true; continue }
             const mesh = was?.mesh ?? new Mesh(new BufferGeometry(), this._material)
             mesh.geometry.dispose()
             mesh.geometry = asOne(all.map(([, g]) => g))
             mesh.name = 'Ground whole'
             mesh.castShadow = mesh.receiveShadow = true
             if (!was) this.root.add(mesh)
-            this._wholes.set(key, {mesh, of: all.map(([, g]) => g)})
+            this._wholes.set(key, {mesh, of: all.map(([, g]) => g), who, away})
             changed = true
         }
         for (const m of this._pieces.values()) { const on = !gone.has(m); if (m.visible !== on) { m.visible = on; changed = true } }
@@ -233,6 +244,7 @@ export class GroundMesh {
         for (const o of [p, nn]) { o.clearUpdateRanges(); if (y1 >= y0) o.addUpdateRange(y0 * (w + 1) * 3, (y1 - y0 + 1) * (w + 1) * 3); if (hem) o.addUpdateRange(from * 3, rim * 3); o.needsUpdate = true }
         // (a sphere about it that holds any hill: worked out again when it is left alone)
         if (g.boundingSphere) g.boundingSphere.radius = Math.max(g.boundingSphere.radius, 60)
+        if (g.boundingBox) { g.boundingBox.min.y -= 2; g.boundingBox.max.y += 2 }
     }
     /** the next piece there that is not fine yet (metres); whether there was one */
     ready([x0, z0, x1, z1]: [number, number, number, number]): boolean {
@@ -315,8 +327,7 @@ export class GroundMesh {
         g.setAttribute('normal', new BufferAttribute(nn, 3))
         g.setAttribute('uv', new BufferAttribute(uv, 2))
         g.setIndex(new BufferAttribute(idx, 1))
-        // (known already: three.js would go through all corners for it)
-        g.boundingSphere = ballOf(a * q / F - half, lo - deep, b * q / F - half, Math.min(n - 1, a * q + w * own) / F - half, hi, Math.min(n - 1, b * q + h * own) / F - half)
+        bounded(g, new Box3(new Vector3(a * q / F - half, lo - deep, b * q / F - half), new Vector3(Math.min(n - 1, a * q + w * own) / F - half, hi, Math.min(n - 1, b * q + h * own) / F - half)))
         return g
     }
 

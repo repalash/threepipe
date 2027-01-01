@@ -461,6 +461,7 @@ export class Game {
         const dt = (now - this._last) / 1000, play = this.play, s = play.state, f = this._field
         this._last = now
         this._woods?.update(this._viewer.scene.mainCamera as any)
+        this.things.update(this.root.visible)
         if (now - this._restAt > (this._held ? 30 : 130)) { this._restAt = now; if (this._first_.step(this.root.visible ? [...this._things.values()].flatMap(o => o.children) : [], now)) { this._viewer.renderManager.resetShadows(); this._viewer.setDirty() } }
         const ducks = this._ducks.step(Math.min(0.05, dt)), stirs = this.root.visible && this.town.step(Math.min(0.05, dt), this._viewer.scene.mainCamera.target) || ducks
         const hangs = this.hanging.any && this.hanging.step(Math.min(0.05, dt))
@@ -617,7 +618,7 @@ export class Game {
     private _shaping = 0
     /** what hangs from the pointer in the sandbox, and what falls out of it (items/hanging.ts) */
     /** wells, stalls, bridges, tables: what one puts on the land in the sandbox */
-    readonly things = new Things({height: (x, z) => this._field.land.height(x, z), water: (x, z) => this._field.waterOver(x, z)})
+    readonly things = new Things({height: (x, z) => this._field.land.height(x, z), water: (x, z) => this._field.waterOver(x, z)}, this._field.many)
     readonly hanging = new Hanging((x, z) => this._field.land.height(x, z), NOT_HERE as unknown as Material)
     /** a plant or a stone as it would stand there: what it is made of (null: it is not loaded yet) */
     plant(look: string, size: number, part?: number): Hung | null { const l = this._looks.get(look); return l ? {parts: this._paper(LAND[look.split('.')[0] as Gives]?.item ?? 'wild-tree', look.split('.')[1]) && l.paper || l.levels[this._viewer.scene.mainCamera.position.distanceTo(this._viewer.scene.mainCamera.target) < 38 ? 0 : 1], size, part} : null }
@@ -910,7 +911,7 @@ export class Game {
         if (me !== this._turn) return
         await this.show()
         this.root.updateMatrixWorld(true)
-        if (this._kinds) { this._kinds = false; void this.town.prepare(this.play.kinds) }
+        if (this._kinds) { this._kinds = false; if (this._field.rocks) this.town.warm([this._field.rocks.sample], true); void this.town.prepare(this.play.kinds) }
     }
     /** the kinds of buildings are to be made */
     private _kinds = false

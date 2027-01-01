@@ -151,7 +151,7 @@ const whole = (page, many) => page.evaluate(many => {
 /** each thing one does by hand, and the frames from its start till it has come to rest: with the mouse, as a player does */
 async function edits({page}) {
     const ev = (f, a) => page.evaluate(f, a), dot = (x, z, up = 0) => ev(([x, z, up]) => window.__items.face._around.dot(x, up, z), [x, z, up])
-    await ev(() => { const s = window.__f = {on: false, all: [], work: []}; let last = 0, t0 = 0; const f = now => { if (s.on && last) s.all.push(now - last); last = now; requestAnimationFrame(f) }; requestAnimationFrame(f); const v = window.__items.viewer; v.addEventListener('preFrame', () => { t0 = performance.now() }); v.addEventListener('postFrame', () => { if (s.on) s.work.push(performance.now() - t0) }) })
+    await ev(() => { const s = window.__f = {on: false, all: [], work: []}; let last = 0, t0 = 0; const f = now => { if (s.on && last) s.all.push(now - last); last = now; requestAnimationFrame(f) }; requestAnimationFrame(f); const v = window.__items.viewer; v.addEventListener('preFrame', () => { t0 = performance.now() }); v.addEventListener('postFrame', () => { if (s.on) s.work.push(performance.now() - t0) }); const r = v.renderManager.webglRenderer, own = r.renderBufferDirect; let had = r.info.programs.length; r.renderBufferDirect = function(a, b, c, m, o, g) { const t = performance.now(); own.call(this, a, b, c, m, o, g); if (r.info.programs.length > had) { had = r.info.programs.length; if (s.on) s.made.push(`${m.name || m.type} on ${o.name || o.type} ${Math.round(performance.now() - t)} ms`) } } })
     const why = Number(arg('why', 0)), cdp = why ? await page.context().newCDPSession(page) : null
     if (cdp) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', {interval: 500}) }
     /** the longest stretches in which the page did not rest, and where in the code it was */
@@ -163,12 +163,12 @@ async function edits({page}) {
     }
     const during = async(name, what, rest = 900) => {
         if (cdp) await cdp.send('Profiler.start')
-        await ev(() => { Object.assign(window.__f, {on: true, all: [], work: []}) })
+        await ev(() => { Object.assign(window.__f, {on: true, all: [], work: [], made: []}) })
         const said = await what()
         await page.waitForTimeout(rest)
-        const r = await ev(() => { const s = window.__f, q = (l, p) => { const o = [...l].sort((a, b) => a - b); return o.length ? +o[Math.min(o.length - 1, Math.floor(o.length * p))].toFixed(1) : 0 }; s.on = false; return {half: q(s.all, 0.5), p95: q(s.all, 0.95), worst: q(s.all, 1), slow: s.all.filter(v => v > 25).length, n: s.all.length, work: q(s.work, 0.5), most: q(s.work, 1)} })
+        const r = await ev(() => { const s = window.__f, q = (l, p) => { const o = [...l].sort((a, b) => a - b); return o.length ? +o[Math.min(o.length - 1, Math.floor(o.length * p))].toFixed(1) : 0 }; s.on = false; return {half: q(s.all, 0.5), p95: q(s.all, 0.95), worst: q(s.all, 1), slow: s.all.filter(v => v > 25).length, n: s.all.length, work: q(s.work, 0.5), most: q(s.work, 1), made: s.made} })
         const profile = cdp && (await cdp.send('Profiler.stop')).profile
-        console.log(name.padEnd(26), `${r.half} ms, 95 % ${r.p95}, slowest ${r.worst}, ${r.slow} of ${r.n} over 25; processor ${r.work}, at most ${r.most}`, said ?? '')
+        console.log(name.padEnd(26), `${r.half} ms, 95 % ${r.p95}, slowest ${r.worst}, ${r.slow} of ${r.n} over 25; processor ${r.work}, at most ${r.most}`, said ?? '', r.made.length ? 'new shaders: ' + r.made.join(', ') : '')
         if (profile) told(profile)
     }
     const hall = await ev(() => { const h = window.__items.game.play.state.houses.find(q => q.type === 'hall'); return {x: h.x, z: h.z} })

@@ -1,9 +1,9 @@
-/** Homes from afar: simpler, but the same homes; and drawn with their neighbours (examples/grammar-rts/items/afar.ts). */
+/** Homes from afar: simpler, but the same homes (examples/grammar-rts/items/afar.ts). How so many are drawn: many.test.ts. */
 import {describe, expect, test, vi} from 'vitest'
-import {Box3, BoxGeometry, BufferGeometry, Matrix4, Mesh, MeshBasicMaterial, PerspectiveCamera, Vector3} from 'three'
+import {Box3, BoxGeometry, BufferGeometry, Matrix4, Mesh, MeshBasicMaterial, Vector3} from 'three'
 
 vi.stubGlobal('window', globalThis)
-const {Afar, boards, FROM, gathered, howFar, simpler} = await import('../../../examples/grammar-rts/items/afar.js')
+const {boards, COARSE, coarser, FROM, gathered, howFar, simpler, sparser} = await import('../../../examples/grammar-rts/items/afar.js')
 const {board} = await import('../../../examples/grammar-rts/looklab/scene.js')
 const {bush, leafy, random, Tris} = await import('../../../examples/grammar-rts/looklab/plants.js')
 
@@ -51,48 +51,36 @@ describe('a home from afar', () => {
 
 describe('many of them', () => {
     const one = (): {geometry: BufferGeometry, material: any}[] => [{geometry: new BoxGeometry(8, 5, 6), material: paint}], home = (id: number, x: number, z: number, key = 'k' + id) => ({id, x, z, key, place: new Matrix4().makeRotationY(id * Math.PI / 2).setPosition(x, 1, z), ready: true, pieces: () => one().map(p => ({...p, matrix: new Matrix4()}))})
-    const from = (d: number) => { const c = new PerspectiveCamera(); c.position.set(0, d, 0); c.updateMatrixWorld(); return c }
     test('of one material they are one, each at its place', () => {
         const [g] = gathered([home(0, 10, 20), home(1, -30, 5)].flatMap(h => h.pieces().map(p => ({...p, matrix: h.place})))), b = box(g.geometry)
         expect(tris(g.geometry)).toBe(24)
         expect(b.min.toArray().map(v => +v.toFixed(3))).toEqual([-33, -1.5, 1])
         expect(b.max.toArray().map(v => +v.toFixed(3))).toEqual([14, 3.5, 23])
     })
-    /** all that is to be made is made */
-    const done = (a: InstanceType<typeof Afar>) => { let n = 0; while (a.step(50)) n++; return n }
-    test('a square is drawn as one when it is made; until then, and near by, each is drawn by itself', () => {
-        const a = new Afar(), all = [home(1, 10, 10), home(2, 30, 20), home(3, 90, 10)], see = (d: number) => [...a.draw(all, from(d) as any).drawn].sort(), shown = () => a.root.children.filter(c => c.visible).length
-        expect(see(20)).toEqual([])
-        expect(done(a)).toBe(0)
-        expect([...a.draw(all, from(20) as any).own].sort()).toEqual([1, 2, 3])
-        expect(see(150)).toEqual([])
-        expect(done(a)).toBe(2)
-        expect(see(150)).toEqual([1, 2, 3])
-        expect(shown()).toBe(2)
-        // (one of them changed: its square is made again, no other)
-        const was = [...a.root.children]
-        all[2] = home(3, 90, 10, 'other')
-        expect(see(150)).toEqual([1, 2])
-        expect(done(a)).toBe(1)
-        expect(a.root.children.filter(c => was.includes(c)).length).toBe(1)
-        // from farther off a larger square: till it is made the two that are there
-        expect(see(400)).toEqual([1, 2, 3])
-        expect(shown()).toBe(2)
-        done(a)
-        see(400)
-        expect(shown()).toBe(1)
-        // near again: all of it goes from sight at once
-        expect(see(20)).toEqual([])
-        expect(shown()).toBe(0)
+})
+
+describe('from farther still', () => {
+    test('a roof of slates stays a roof: of each slate the face one sees', () => {
+        const all = []
+        for (let x = 0; x < 20; x++) for (let z = 0; z < 20; z++) all.push({geometry: new BoxGeometry(0.29, 0.02, 0.24), material: paint, matrix: new Matrix4().makeTranslation(x * 0.3, 4, z * 0.25)})
+        // (boxes of twelve triangles each; what holds them up is below)
+        all.push({geometry: new BoxGeometry(6, 0.1, 5), material: paint, matrix: new Matrix4().makeTranslation(3, 0, 2.5)})
+        const g = gathered(all, true)[0].geometry, s = coarser(g, COARSE.far)
+        const n = s.attributes.normal, p = s.attributes.position
+        let up = 0
+        for (let k = 0; k < n.count; k += 3) if (p.getY(k) > 3.9) { up++; expect(n.getY(k)).toBeGreaterThan(0.9) }
+        expect(up).toBe(800)
+        expect(tris(s)).toBeLessThan(tris(g) / 4)
     })
-    test('a square stays till each in it can be drawn by itself', () => {
-        const a = new Afar(), all = [home(1, 10, 10), home(2, 30, 20)]
-        a.draw(all, from(150) as any)
-        done(a)
-        all[1].ready = false
-        const {drawn, own} = a.draw(all, from(60) as any)
-        expect([drawn.size, own.size]).toEqual([2, 2])
-        all[1].ready = true
-        expect(a.draw(all, from(60) as any).drawn.size).toBe(0)
+    test('a wall is as large as it was, with far fewer triangles', () => {
+        const g = new BoxGeometry(8, 4, 0.3, 60, 30, 2), s = coarser(g, COARSE.off)
+        expect(tris(s)).toBeLessThan(tris(g) / 8)
+        expect(off(box(g), box(s))).toBeLessThan(0.02)
+        expect(coarser(g, COARSE.off)).toBe(s)
+    })
+    test('of blossoms one in four, twice as large', () => {
+        const g = gathered(Array.from({length: 40}, (_, k) => ({geometry: new BoxGeometry(0.1, 0.1, 0.1), material: paint, matrix: new Matrix4().makeTranslation(k, 0, 0)})), true)[0].geometry, s = sparser(g), b = new Box3().setFromBufferAttribute(s.attributes.position as any)
+        expect(tris(s)).toBe(tris(g) / 4)
+        expect(b.max.y - b.min.y).toBeCloseTo(0.2)
     })
 })

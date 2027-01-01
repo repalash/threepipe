@@ -1,3 +1,5 @@
+import {type Kind, type Layer, Many, type One} from '../field/many.js'
+import {COARSE, farther} from '../items/afar.js'
 import {Box3, InstancedMesh, type Material, Matrix4, type Mesh, Object3D, Quaternion, Vector3} from 'threepipe'
 import {bridge, deckAt, type Span} from './bridges.js'
 import {FURNITURE} from './furniture.js'
@@ -73,7 +75,19 @@ export class Things {
     bare: [x: number, z: number, wide: number][] = []
     private _next = 5e6
     private _drawn: InstancedMesh[] = []
-    constructor(private _land: Land) { this.root.name = 'Things' }
+    private _layer?: Layer
+    private _kinds = new WeakMap<Mesh['geometry'], Map<Material, Kind | null>>()
+    private _told = new Set<string>()
+    constructor(private _land: Land, /** they are drawn with all else there is many of (field/many.ts) */ private _many?: Many) { this.root.name = 'Things'; this._layer = _many?.layer('Things') }
+    private _kind(part: {geometry: Mesh['geometry'], material: Material}): Kind | null {
+        let by = this._kinds.get(part.geometry)
+        if (!by) this._kinds.set(part.geometry, by = new Map())
+        let k = by.get(part.material)
+        if (k === undefined) by.set(part.material, k = Many.can(part) ? this._many!.kind([[part], [{...part, geometry: farther(part, COARSE.far)}], [{...part, geometry: farther(part, COARSE.off)}]]) : null)
+        return k
+    }
+    /** whether they are there at all */
+    update(on: boolean) { if (this._layer) this._layer.on = on && this.root.visible }
 
     get(id: number) { return this.all.find(o => o.id === id) }
     /** one more: it, with its number (or the one it had) */
@@ -98,7 +112,7 @@ export class Things {
         this._drawn = []
         this.lights = []
         this.bare = []
-        const by = new Map<Mesh['geometry'], {material: Material, at: Matrix4[]}>(), q = new Quaternion(), p = new Vector3()
+        const told = new Map<string, One[]>(), by = new Map<Mesh['geometry'], {material: Material, at: Matrix4[]}>(), q = new Quaternion(), p = new Vector3()
         for (const o of this.all) {
             if (!THINGS[o.item]) continue
             const {bare} = THINGS[o.item]
@@ -107,9 +121,12 @@ export class Things {
             // (no grass through a bridge's floor)
             if (isBridge(o.item)) { const half = spanAt(this._land, o.x, o.z, o.turn).length / 2; for (let d = -half; d <= half + 0.1; d += half / 4) if (Math.abs(d) > half * 0.4) this.bare.push([o.x + Math.sin(o.turn) * d, o.z + Math.cos(o.turn) * d, 1.35]) }
             const m = this.of(o.item, o.seed, o.x, o.z, o.turn), at = new Matrix4().compose(p.set(o.x, m.y, o.z), q.setFromAxisAngle(UP, o.turn), ONE)
-            for (const part of m.parts) { let l = by.get(part.geometry); if (!l) by.set(part.geometry, l = {material: part.material, at: []}); l.at.push(at) }
+            for (const part of m.parts) { const kind = this._many && !isBridge(o.item) ? this._kind(part) : null; if (kind) { const key = String(o.id), l = told.get(key), one = {kind, at: at.toArray()}; if (l) l.push(one); else told.set(key, [one]); continue } let l = by.get(part.geometry); if (!l) by.set(part.geometry, l = {material: part.material, at: []}); l.at.push(at) }
             if (m.lights.length) { const l = m.lights.reduce((s, v) => s.add(v), new Vector3()).divideScalar(m.lights.length).applyMatrix4(at); this.lights.push([l.x, l.y, l.z, o.item === 'campfire' ? 1.1 : Math.min(0.7, 0.35 + 0.1 * m.lights.length)]) }
         }
+        for (const key of this._told) if (!told.has(key)) this._layer?.set(key, [], [])
+        for (const [key, l] of told) this._layer?.set(key, l, [105, 300, Infinity])
+        this._told = new Set(told.keys())
         for (const [g, {material, at}] of by) {
             const m = new InstancedMesh(g, material, at.length)
             at.forEach((a, k) => { m.setMatrixAt(k, a) })

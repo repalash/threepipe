@@ -106,6 +106,8 @@ vec3 rkSlope = vec3(0.0);
     get triangles() { return [...this._pieces.values()].reduce((s, o) => s + o.geometry.attributes.position.count / 3, 0) }
     get waits() { return this._due.size + this._made.length + this._hands.filter(h => h.at !== null).length }
     private _turn = 0
+    /** a little of it, for who makes its shader ready before it is there */
+    get sample(): {geometry: BufferGeometry, material: PhysicalMaterial} { const geometry = new BufferGeometry(); for (const name of ['position', 'normal', 'color']) geometry.setAttribute(name, new Float32BufferAttribute(new Float32Array(9).fill(1), 3)); return {geometry, material: this._material} }
     clear() { for (const o of this._pieces.values()) { o.removeFromParent(); o.geometry.dispose() } this._pieces.clear(); this._due.clear(); this._made = []; this._turn++ }
     /** the land is another there */
     touch([a, b, c, d]: Rect) { const f = (v: number) => Math.max(0, Math.floor(v / PIECE)); for (let j = f(b - ROUND); j <= f(d + ROUND); j++) for (let i = f(a - ROUND); i <= f(c + ROUND); i++) this._due.add(j * 4096 + i) }

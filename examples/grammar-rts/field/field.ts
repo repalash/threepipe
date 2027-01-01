@@ -57,7 +57,7 @@ const THIN = 1.3
 const spread = (a: Box | null, b: Box): Box => a ? [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])] : b
 
 /** whether a thing that stands there has to do with that part */
-const near = ([x0, z0, x1, z1]: Box) => ({about: [x, z, r]}: {about: [number, number, number]}) => x > x0 - r - 3 && x < x1 + r + 3 && z > z0 - r - 3 && z < z1 + r + 3
+const beside = ([x0, z0, x1, z1]: Box) => ({about: [x, z, r]}: {about: [number, number, number]}) => x > x0 - r - 3 && x < x1 + r + 3 && z > z0 - r - 3 && z < z1 + r + 3
 
 /** the land as it was before a stroke, in tiles of so many samples a side: taken before anything in them is other */
 interface Before {land: Land, tiles: Map<number, Taken>, streams: ReturnType<Streams['take']>, stones: number, walls: number, road: string[]}
@@ -480,7 +480,7 @@ export class Field {
         const part = yield* m.going(this._trees, lifted && dots(lifted))
         if (part) of = spread(of, [part[0] - half, part[1] - half, part[2] - half, part[3] - half])
         if (!of) return
-        edged(m, this._stood.filter(near(of)), dots(of))
+        edged(m, this._stood.filter(beside(of)), dots(of))
         this.grass.uniforms.meadowMap.value.needsUpdate = true
         yield
         if (part) { this.flowers!.set(m, m.size, part); yield }
@@ -497,7 +497,7 @@ export class Field {
     private _undergrow(part?: Box) { drain(this._undergrows(part)) }
     private* _undergrows(part?: Box): Generator<void, void> {
         const m = this._meadow!, half = m.size / 2, {sand, coast} = this.land.like, u = this.undergrowth ??= new Undergrowth(() => rock(this.table), this.many)
-        const stood = part ? this._stood.filter(near(part)) : this._stood, free = (x: number, z: number) => this.land.surface(x, z)[1] > 0.75 && !(sand > 0 && Math.hypot(x - SAND_AT[0], z - SAND_AT[1]) < sand + 1.5) && this._turfAt(x, z) && stood.every(({of, about: [a, b, far]}) => Math.abs(x - a) > far + 1 || Math.abs(z - b) > far + 1 || of(x, z) < -0.3)
+        const stood = part ? this._stood.filter(beside(part)) : this._stood, free = (x: number, z: number) => this.land.surface(x, z)[1] > 0.75 && !(sand > 0 && Math.hypot(x - SAND_AT[0], z - SAND_AT[1]) < sand + 1.5) && this._turfAt(x, z) && stood.every(({of, about: [a, b, far]}) => Math.abs(x - a) > far + 1 || Math.abs(z - b) > far + 1 || of(x, z) < -0.3)
         const now = coast || this.land.relief ? [] : yield* grows(m, (x, z) => m.wood[Math.round(z + half) * m.n + Math.round(x + half)], free, part), height = (x: number, z: number) => this.land.height(x, z)
         if (part) u.patch(part, now, height); else u.set(now, height)
         this.grass.root.add(u.root)
