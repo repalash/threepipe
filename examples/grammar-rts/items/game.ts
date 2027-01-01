@@ -16,6 +16,7 @@ import {type AiLevel, type Box, faceRot} from '../sim/world.js'
 import {Buildings, inPieces, NOT_HERE} from './buildings.js'
 import {Resting, Stands} from './stands.js'
 import {homeTable, isHome, isTown, PLOT} from './own-home.js'
+import type {Solid} from '../board/clear.js'
 import {ABOUT, BARE} from './between.js'
 import {Gardens} from './gardens.js'
 import {YEAR} from '../motion/year.js'
@@ -657,6 +658,16 @@ export class Game {
         return out
     }
     private _shaping = 0
+    /** what the eye must not stand in, so far about a place: houses, and the crowns of trees */
+    solids(x: number, z: number, r: number): Solid[] {
+        const out: Solid[] = [], land = this._field.land, on = (a: number, b: number) => Math.abs(a - x) < r + 12 && Math.abs(b - z) < r + 12
+        for (const h of [...this.play.state.houses, ...this.play.state.theirs]) if (on(h.x, h.z) && h.type !== 'wall') {
+            const f = this.town.foot(h) ?? h, y = land.height(f.x, f.z), high = this.town.tall(h) || (h.type === 'hall' ? 14 : 6)
+            out.push({x0: f.x - f.wide / 2, x1: f.x + f.wide / 2, z0: f.z - f.deep / 2, z1: f.z + f.deep / 2, y0: y - 1, y1: y + high})
+        }
+        this._woods?.crowns(x, z, r, out)
+        return out
+    }
     /** how wet the land is (items/weather.ts) */
     wet = 0
     private _steps: Steps

@@ -16,7 +16,7 @@ import {Dry, DRY} from './dry.js'
 import {type Change, Land, landLike, SAND_AT} from './land.js'
 import type {River} from '../play/big.js'
 import {Ground} from '../sim/map.js'
-import {made, type MadeLike, sizeOf} from '../play/made.js'
+import {made as madeLand, type MadeLike, sizeOf} from '../play/made.js'
 import {Crags, crags} from './crags.js'
 import {Many} from './many.js'
 import {pile, pilesLost, piling} from '../looklab/stuff.js'
@@ -66,6 +66,8 @@ const beside = ([x0, z0, x1, z1]: Box) => ({about: [x, z, r]}: {about: [number, 
 /** the land as it was before a stroke, in tiles of so many samples a side: taken before anything in them is other */
 interface Before {land: Land, tiles: Map<number, Taken>, streams: ReturnType<Streams['take']>, stones: number, walls: number, road: string[]}
 const KEPT = 64
+/** so much of the last strokes is remembered, to be taken back at once (megabytes); of the others the land is made anew */
+const KEEPS = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches ? 24 : 160
 
 export class Field {
     land!: Land
@@ -135,12 +137,13 @@ export class Field {
         // (last of all before a picture: whatever came or went for it is known)
         r.addEventListener('preRender', () => {
             this.many.root.visible = !!this.ground?.root.visible
+            this.ground?.send(r.webglRenderer)
             if (piling() && pile(r.webglRenderer)) r.resetShadows()
             this.many.sun = UNDER.labSunDir.value
             this.many.time = this.grass?.uniforms.streamTime.value ?? 0
             if (this.many.update(scene.mainCamera, r.webglRenderer)) r.resetShadows()
         })
-        _v.viewer.canvas.addEventListener('webglcontextrestored', () => { pilesLost(); this.many.lost() })
+        _v.viewer.canvas.addEventListener('webglcontextrestored', () => { pilesLost(); this.many.lost(); this.ground?.lost() })
     }
 
     async load() {
@@ -398,10 +401,10 @@ export class Field {
         }
         this.crags?.root.removeFromParent()
         if (this.land.big) {
-            const c = this.crags ??= new Crags(this.many), {big} = this.land, l = this.land.like.made!
+            const cliffs = this.crags ??= new Crags(this.many), {big} = this.land, l = this.land.like.made!
             const all = crags(this.land.like.size, (x, z) => this.land.height(x, z), (x, z) => big.cover(x, z) === 1 && big.ground(x, z) === Ground.Rock, l.seed)
-            c.set([...all, ...this._mirror(all, c => ({...c, y: c.y - this.land.height(c.x, c.z)})).map(c => ({...c, y: c.y + this.beyond!.height(c.x, c.z)}))], cliffLike(this.table).colours)
-            this.ground.root.add(c.root)
+            cliffs.set([...all, ...this._mirror(all, c => ({...c, y: c.y - this.land.height(c.x, c.z)})).map(c => ({...c, y: c.y + this.beyond!.height(c.x, c.z)}))], cliffLike(this.table).colours)
+            this.ground.root.add(cliffs.root)
         }
         this._stands()
         if (this._awaits) this._bare(); else this._sow()
@@ -421,9 +424,9 @@ export class Field {
         this.beyond = undefined
         if (!land.like.made) return
         // (how thick its woods stand, on squares of eight metres)
-        const {size} = land.like, n = Math.ceil(size / 8), trees = new Float32Array(n * n), c = (v: number) => Math.min(n - 1, Math.max(0, Math.floor((v + size / 2) / 8))), {big} = land, cell = (v: number) => Math.min(land.n - 1, Math.max(0, Math.floor((v + size / 2) / land.like.cell)))
-        for (const g of made(land.like.made).given) if (g.kind === 'tree') for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) trees[c(g.z + b * 8) * n + c(g.x + a * 8)] += 0.2
-        const b = this.beyond = new Beyond({size, height: (x, z) => land.height(x, z), cover: (x, z) => big ? big.cover(x, z) : land.cover[cell(z) * land.n + cell(x)], wood: (x, z) => Math.min(1, trees[c(z) * n + c(x)]), rivers: this._leaving()}), t = b.picture()
+        const {size} = land.like, n = Math.ceil(size / 8), trees = new Float32Array(n * n), own = (v: number) => Math.min(n - 1, Math.max(0, Math.floor((v + size / 2) / 8))), {big} = land, cell = (v: number) => Math.min(land.n - 1, Math.max(0, Math.floor((v + size / 2) / land.like.cell)))
+        for (const g of madeLand(land.like.made).given) if (g.kind === 'tree') for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) trees[own(g.z + b * 8) * n + own(g.x + a * 8)] += 0.2
+        const b = this.beyond = new Beyond({size, height: (x, z) => land.height(x, z), cover: (x, z) => big ? big.cover(x, z) : land.cover[cell(z) * land.n + cell(x)], wood: (x, z) => Math.min(1, trees[own(z) * n + own(x)]), rivers: this._leaving()}), t = b.picture()
         for (const a of all) { a.beyondMap.value = t; a.beyondHalf.value = size / 2 }
         this.ground.around(b)
     }
@@ -970,7 +973,9 @@ export class Field {
     }
     /** (only the last ones are remembered: each may be some megabytes) */
     private _last20: Stroke[] = []
-    private _remember(s: Stroke) { if (this._before) this._olds.set(s, this._before); this._before = null; this._last20.push(s); if (this._last20.length > 20) this._olds.delete(this._last20.shift()!) }
+    /** how much of them, megabytes: of a long stroke over a large land there may be many */
+    private _heavy(b: Before) { let sum = 0; for (const t of b.tiles.values()) sum += t.feet.byteLength + t.out.reduce((n, a) => n + (a?.byteLength ?? 0), 0); return sum / 1e6 }
+    private _remember(s: Stroke) { if (this._before) this._olds.set(s, this._before); this._before = null; this._last20.push(s); let all = 0; for (let k = this._last20.length - 1; k >= 0; k--) { const b = this._olds.get(this._last20[k]); all += b ? this._heavy(b) : 0; if (all > KEEPS || this._last20.length - k > 20) { for (const o of this._last20.splice(0, k + 1)) this._olds.delete(o); break } } }
     /** what the land was levelled by since is undone first (items/game.ts) */
     rests: () => void = () => { /* the page's */ }
     /** rock that was painted is there no more */
@@ -1183,7 +1188,7 @@ export class Field {
         UNDER.labSunDir.value.copy(sun.position).sub(this._at).normalize()
         if (this._through) this._shade(this._through, UNDER.labSunDir.value); else { sun.shadowFar = 160; sun.shadow.normalBias = 0.02 }
         this.sky.at(this.time.hour, day.day ? UNDER.labSunDir.value : null, day.night)
-        this.clouds.at(c.sun, c.above, 1 - 0.9 * day.night)
+        this.clouds.at(c.sun, c.above, UNDER.labHazeLow.value, day.night, Math.min(1, Math.max(0, Math.min(this.time.hour - 6, 18.6 - this.time.hour) / 2.5)))
         // (what is warm glows more when all else is dark)
         const glow = viewer.getPlugin<any>('BloomPlugin')?.pass
         if (glow) Object.assign(glow, {intensity: glow.intensity + 0.32 * day.night, threshold: glow.threshold - 0.12 * day.night})

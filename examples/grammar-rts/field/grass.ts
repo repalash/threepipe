@@ -129,7 +129,7 @@ if (beyondWood > 0.02) {
     }
     float tone = clamp(borderHash(who + 13.0) * 0.6 + 0.9 * (borderNoise(p / 55.0) - 0.28), 0.0, 1.0), dome = clamp(1.0 - near * 1.6, 0.0, 1.0), fine = smoothstep(2.0, 6.0, dots), there = mix(smoothstep(0.15, 0.6, beyondWood), smoothstep(0.0, 0.12, dome) * smoothstep(0.05, 0.3, beyondWood), fine);
     vec3 leaf = mix(vec3(0.020, 0.105, 0.045), vec3(0.070, 0.190, 0.035), tone * tone);
-    leaf = mix(leaf, mix(vec3(0.42, 0.12, 0.02), vec3(0.46, 0.27, 0.03), fract(tone * 7.0)), labYear.x * smoothstep(0.25, 0.5, fract(tone * 13.0)));
+    leaf = mix(leaf, mix(vec3(0.55, 0.13, 0.015), vec3(0.62, 0.33, 0.02), fract(tone * 7.0)), labYear.x * smoothstep(0.10, 0.28, fract(tone * 13.0)));
     leaf = mix(leaf, vec3(0.62, 0.68, 0.80), 0.72 * labYear.y);
     diffuseColor.rgb = mix(diffuseColor.rgb, leaf * mix(0.80, 0.22 + 1.0 * sqrt(dome), fine), there);
     normal = normalize(mix(normal, normalize((viewMatrix * vec4(-to.x * 1.5, 0.55, -to.y * 1.5, 0.0)).xyz), there * fine * 0.85));

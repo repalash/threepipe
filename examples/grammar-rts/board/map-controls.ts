@@ -1,5 +1,6 @@
 import type {ICamera, ThreeViewer} from 'threepipe'
 import {RtsCamera} from '../view/camera.js'
+import {clearOf, type Solid} from './clear.js'
 
 // A map's controls for a camera over a plane: the ground under your finger stays under it.
 //   touch: one finger moves, two pinch to zoom, twist to turn and move together; a double tap goes closer
@@ -44,6 +45,10 @@ export class MapControls {
     private _y = 0
     /** where mountains stand between it and what it looks at: how high it has to be there at least */
     over?: (x: number, z: number) => number
+    /** what stands about a place, so far round it: the eye stays out of it (clear.ts) */
+    solids?: (x: number, z: number, round: number) => readonly Solid[]
+    /** so much farther off than asked for, to be out of it */
+    private _out = 0
 
     constructor(private _viewer: ThreeViewer, private _camera: ICamera, private _canvas: HTMLCanvasElement,
         public bounds = {x0: -100, x1: 100, z0: -20, z1: 200}, public minDist = 7, public maxDist = 420) {
@@ -266,16 +271,25 @@ export class MapControls {
     }
 
     private _apply() {
-        const v = this._at, c = this._camera, cp = cos(v.pitch)
+        const v = this._at, c = this._camera, cp = cos(v.pitch), dist = v.dist + this._out
         c.target.set(v.x, this._y, v.z)
-        c.position.set(v.x + sin(v.yaw) * cp * v.dist, this._y + sin(v.pitch) * v.dist, v.z - cos(v.yaw) * cp * v.dist)
+        c.position.set(v.x + sin(v.yaw) * cp * dist, this._y + sin(v.pitch) * dist, v.z - cos(v.yaw) * cp * dist)
         if (this.over) c.position.y = max(c.position.y, this.over(c.position.x, c.position.z))
         c.setDirty()
+    }
+
+    /** out of what it would stand in, quickly; and back in again slowly. Whether that moved it */
+    private _clears(dt: number): boolean {
+        const v = this._at, near = this.solids && v.dist < 45, cp = cos(v.pitch), need = near ? clearOf(this.solids!(v.x, v.z, v.dist + 14), v.x, this._y, v.z, [sin(v.yaw) * cp, sin(v.pitch), -cos(v.yaw) * cp], v.dist, min(v.dist, this.minDist)) - v.dist : 0, by = need - this._out
+        if (abs(by) < 0.004) return false
+        this._out += by * (1 - exp(-dt * (by > 0 ? 14 : 4)))
+        return true
     }
 
     private _frame = () => {
         const now = performance.now(), dt = min(0.05, (now - this._time) / 1000), g = this.goal, v = this._at
         this._time = now
+        const moved = this.on && this._clears(dt)
         const go = this._flight
         if (go) {
             go.t = min(1, go.t + dt / go.long)
@@ -314,7 +328,7 @@ export class MapControls {
         }
         const far = max(abs(g.x - v.x), abs(g.z - v.z)) / g.dist + abs(g.dist - v.dist) / g.dist + abs(g.yaw - v.yaw) + abs(g.pitch - v.pitch)
         const rise = (this.ground?.(v.x, v.z) ?? 0) - this._y
-        if (far < 1e-5 && abs(rise) < 1e-3) return
+        if (far < 1e-5 && abs(rise) < 1e-3) { if (moved) this._apply(); return }
         this._y += abs(rise) < 1e-3 ? rise : rise * (1 - exp(-dt * 7))
         const k = far < 4e-4 ? 1 : 1 - exp(-dt * this._ease)
         for (const n of ['x', 'z', 'yaw', 'pitch'] as const) v[n] += (g[n] - v[n]) * k

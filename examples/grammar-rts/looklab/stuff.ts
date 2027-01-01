@@ -79,8 +79,7 @@ class Pile {
     lost() { this._target?.dispose(); this._target = undefined; this._done = 0 }
     get layers() { return this._of.length }
     /** Those that are in it need not be on the card a second time. (Who still draws with one by itself has it sent again) */
-    free() { for (const t of this._of.slice(0, this._done)) if (!this._freed.has(t)) { this._freed.add(t); t.dispose() } }
-    private _freed = new WeakSet<Texture>()
+    free() { for (const t of this._of.slice(0, this._done)) t.dispose() }
 }
 /** How light a texture is at each place beside its average (half: as the average), and how solid */
 const TONE = 'vec4 t = texture2D(from, at); float mean = max(0.01, dot(textureLod(from, at, 14.0).rgb, LUMA)), k = 0.5 * dot(t.rgb, LUMA) / mean;'
@@ -159,7 +158,7 @@ export function pile(renderer: WebGLRenderer): boolean {
     return some
 }
 export const piling = () => tones.waits || small.waits || normals.waits
-/** the textures that lie in the piles go from the card, each once: what stands is drawn without them */
+/** the textures that lie in the piles go from the card: what stands is drawn without them */
 export function pilesFreed() { for (const p of [tones, small, normals]) p.free() }
 export function pilesLost() { for (const p of [tones, small, normals]) p.lost() }
 /** how much there is of it */

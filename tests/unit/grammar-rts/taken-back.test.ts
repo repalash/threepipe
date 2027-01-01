@@ -19,6 +19,8 @@ describe('a part of the ground, kept and put back', () => {
     test('is as it was to the last number, and only it is sent', () => {
         const s = new GroundState(new Land(like)), sent: number[][] = [], all = () => [s.data, s.sown, s.highs, s.land.samples, s.land.sand].map(a => [...a])
         s.dab('path', -10, 5, 3)
+        // (a field elsewhere: its map is there from the first one on)
+        s.dab('sow', -20, -20, 2)
         const was = all(), rect = s.rect(-4, -4, 12, 12), kept = s.take(rect)
         for (const tool of ['path', 'sand', 'sow', 'raise', 'grass'] as const) s.dab(tool, 4, 4, 5)
         expect(all()).not.toEqual(was)
@@ -33,6 +35,22 @@ describe('a part of the ground, kept and put back', () => {
         again.dab('path', 4, 4, 5)
         expect([...s.data]).toEqual([...again.data])
     })
+})
+test('the first field and the first hole there ever were are taken back too', () => {
+    const s = new GroundState(new Land(like)), rect = s.rect(-4, -4, 12, 12), kept = s.take(rect), was = [...s.land.samples]
+    expect(s.sown.length).toBe(4)
+    expect(s.anyCrop(0, 0, 8)).toBe(false)
+    s.dab('sow', 4, 4, 5)
+    s.dab('dig', 4, 4, 5)
+    expect(s.anyCrop(0, 0, 8)).toBe(true)
+    s.put(kept)
+    expect(s.anyCrop(0, 0, 8)).toBe(false)
+    expect([...s.land.samples]).toEqual(was)
+    // (and a hole there is as deep as the first one was)
+    s.dab('dig', 4, 4, 5)
+    const again = new GroundState(new Land(like))
+    again.dab('dig', 4, 4, 5)
+    expect([...s.land.samples]).toEqual([...again.land.samples])
 })
 test('feet that walked there since stay, and those a stroke wiped are back', () => {
     const s = new GroundState(new Land(like)), rect = s.rect(-4, -4, 12, 12), [i, j] = rect, walked = j * s.n + i + 3, wiped = (j + 2) * s.n + i + 5

@@ -39,6 +39,8 @@ import {AGE_ITEMS, BUILT, ITEM_OF} from '../play/match.js'
 import {Ground} from '../sim/map.js'
 import {readJson, writeJson} from '../storage.js'
 import {FROM, type Item, KINDS, loadTable, type Setting, type Stage, STAGES, type Surface, SURFACES} from './table.js'
+/** nobody comes nearer to the land than that (metres): a bench fills a phone, and blades of grass and boards still look like what they are */
+const NEAREST = 5
 
 // The table of what the game is made of, to look through: every item from the base up, what it is made of and where it is
 // used, its settings to try on the field at once, Palash's notes. #<id> or ?item=<id>; #me=<key> keeps notes and settings.
@@ -47,7 +49,7 @@ const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as
 const make = (tag: string, cls = '', ...inner: (Node | string)[]) => { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...inner); return e }
 
 async function init() {
-    const q = new URLSearchParams(location.search), canvas = el<HTMLCanvasElement>('mcanvas'), phone = Math.min(innerWidth, innerHeight) < 640
+    const q = new URLSearchParams(location.search), canvas = el<HTMLCanvasElement>('mcanvas'), /* (the screen's own size: the page may be laid out as wide as a desk's at first) */ phone = Math.min(innerWidth, innerHeight, screen.width, screen.height) < 640
     const store = new Store(), status = (s: string) => { el('status').textContent = s }, notes = new Notes(store, status)
     // (?play=1: the game by itself, as made, with what was out of scratch when it was published: tools/play-list.mjs)
     const played: Set<string> | null = q.has('play') ? new Set(await fetch(new URL('./play.json', import.meta.url).href).then(async r => r.json())) : null
@@ -75,8 +77,9 @@ async function init() {
     olderIn(viewer)
     const field = await new Field(made, table, phone ? 0.6 : 1).load(), cam = viewer.scene.mainCamera, size = table.number('map-shape', 'size')
     cam.autoNearFar = false
-    const controls = new MapControls(viewer, cam, canvas, {x0: -size / 2, x1: size / 2, z0: -size / 2, z1: size / 2}, 1.4, 190), target = new Vector3()
+    const controls = new MapControls(viewer, cam, canvas, {x0: -size / 2, x1: size / 2, z0: -size / 2, z1: size / 2}, NEAREST, 190), target = new Vector3()
     controls.ground = (x, z) => field.land.height(x, z)
+    controls.solids = (x, z, r) => inGame ? game.solids(x, z, r) : []
     let looked = ''
     const weather = new Weather(field, table, viewer.scene as any)
     let weathered = performance.now(), begun = false, sandbox: Sandbox | null = null
@@ -86,7 +89,7 @@ async function init() {
     let sized = 0
     const fits = () => {
         const big = field.land.big ? 1 : 0, side = field.land.like.size
-        if (sized !== side + big) { sized = side + big; controls.bounds = {x0: -side / 2, x1: side / 2, z0: -side / 2, z1: side / 2}; /* (from so far all of the land is in the picture) */ controls.maxDist = side * 1.65; /* (flat enough to see where the land meets the sky) */ controls.minPitch = field.beyond ? 0.16 : 0.3; controls.over = big ? (x, z) => field.land.height(x, z) + 3 : undefined }
+        if (sized !== side + big) { sized = side + big; controls.bounds = {x0: -side / 2, x1: side / 2, z0: -side / 2, z1: side / 2}; /* (from so far all of the land is in the picture) */ controls.maxDist = side * 1.65; /* (flat enough to see where the land meets the sky) */ controls.minPitch = field.beyond ? 0.16 : 0.3; controls.over = (x, z) => field.land.height(x, z) + (big ? 3 : 1.6) }
     }
     // (Safari's own pinch: it would zoom the page, not the land)
     if (q.has('play')) for (const type of ['gesturestart', 'gesturechange']) addEventListener(type, e => e.preventDefault(), {passive: false})
@@ -99,6 +102,7 @@ async function init() {
         if (key !== looked) {
             looked = key
             pace.looks(performance.now())
+            pace.near(orbit.on ? 1e3 : d)
             cam.near = Math.max(0.1, d * 0.12)
             // (as far as its upper edge sees land: to the horizon when that is in the picture. No farther: what is near is told apart the better)
             const beyond = inGame && field.beyond, falls = Math.asin(Math.min(1, Math.max(-1, (cam.position.y - target.y) / Math.max(d, 1e-3)))) - (cam.fov ?? 20) * Math.PI / 360

@@ -14,6 +14,8 @@ const SLOW = TOUCHED ? 34.5 : 18.3
 const LEAST = 0.8
 /** a step of sharpness */
 const STEP = 0.86
+/** on a phone or a tablet, looking from near: of its sharpness so much */
+const NEAR = 0.72
 /** the view rests when it has not moved for so long; and if it never does, it is done all the same after so long (milliseconds) */
 const STILL = 240, LONGEST = 5000
 
@@ -45,7 +47,17 @@ export class Pace {
     fit() {
         this._set(Math.min(this._sharp, this._most()))
     }
-    private _most() { const c = this._viewer.canvas; return Math.min(this._best, Math.max(1, Math.sqrt(MOST / Math.max(1, c.clientWidth * c.clientHeight)))) }
+    private _most() { const c = this._viewer.canvas; return Math.min(this._best, Math.max(1, Math.sqrt(MOST / Math.max(1, c.clientWidth * c.clientHeight)))) * (TOUCHED && this._near ? NEAR : 1) }
+    private _near = false
+    /** one looks from so near (metres): on a phone every dot is then grass, leaves and boards one behind another, and large enough to do with fewer */
+    near(far: number) {
+        if (!TOUCHED) return
+        const near = far < (this._near ? 26 : 20)
+        if (near === this._near) return
+        this._near = near
+        const m = this._viewer.renderManager.renderScale
+        if (near ? m > this._most() : this._sharp > m) this._soon(Math.min(this._sharp, this._most()), performance.now())
+    }
 
     private _set(scale: number) {
         const m = this._viewer.renderManager

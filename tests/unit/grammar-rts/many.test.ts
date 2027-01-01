@@ -211,3 +211,17 @@ describe('what goes to the card', () => {
         expect(m.holds.corners).toBe(was)
     })
 })
+test('a tree is there at once in its simplest shape, and has its finer ones when somebody comes near', () => {
+    const m = many(), l = m.layer('t'), k = m.waiting([[{geometry: box(6), material: wood}], [{geometry: box(3), material: wood}], [{geometry: box(1), material: wood}]])!
+    expect(k.levels.map(r => !!r)).toEqual([false, false, true])
+    l.set('a', [{kind: k, at: at(0)}], [30, 100, Infinity])
+    const look = (z: number) => { m.update(eye(0, 1, z), card); while (m.waits) m.work(5); m.update(eye(0, 1, z + 0.01), card) }
+    m.update(eye(0, 1, 20), card)
+    expect(drawn(m)[0]).toBeGreaterThan(0)
+    look(300)
+    expect(k.levels.map(r => !!r)).toEqual([false, false, true])
+    look(20)
+    expect(k.levels.map(r => !!r)).toEqual([true, false, true])
+    m.lost()
+    expect(k.levels.map(r => !!r)).toEqual([false, false, true])
+})

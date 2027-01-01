@@ -72,11 +72,12 @@ void main() {
         Object.assign(this._m.userData, {renderToGBuffer: false, renderToDepth: false, disposeOnIdle: false})
         this.mesh.visible = false
     }
-    /** their light, by the day's: `light` how bright it is (1 at noon) */
-    at(sun: Color, above: Color, light: number) {
+    /** their light, by the day's: the sun's colour, the sky's above and at the horizon, how much it is night (0 … 1), how high the sun stands (0 … 1) */
+    at(sun: Color, above: Color, low: Color, night: number, high: number) {
         const u = this._m.uniforms
-        u.lit.value.copy(sun).lerp(new Color(1, 1, 1), 0.55).multiplyScalar(0.10 + 0.98 * light)
-        u.shade.value.copy(above).lerp(new Color(0.62, 0.66, 0.92), 0.5).multiplyScalar(0.10 + 0.76 * light)
+        // (towards evening the sky's own colour lies on them, at night the moon's)
+        u.lit.value.copy(sun).lerp(new Color(1, 1, 1), 0.3 + 0.35 * high).lerp(low, 0.45 * (1 - high)).multiplyScalar(0.72 + 0.36 * high).lerp(new Color(0.13, 0.18, 0.38), night)
+        u.shade.value.copy(above).lerp(new Color(0.62, 0.66, 0.92), 0.5).lerp(low, 0.4 * (1 - high)).multiplyScalar(0.52 + 0.32 * high).lerp(new Color(0.05, 0.07, 0.18), night)
     }
     /** as the eye stands now; `on`: this land has a sky. `cover`: the clouds' shadows are there at all (0 … 1) */
     over(c: ICamera, on: boolean, cover: number) {

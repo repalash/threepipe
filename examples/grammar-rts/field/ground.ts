@@ -45,7 +45,6 @@ export class GroundMesh {
     readonly map: DataTexture
     /** how far inside sand, and whether something stands there that no grass grows through; half floats */
     readonly sand: DataTexture
-    private _data: Uint16Array<ArrayBuffer>
     private _sandy: Uint16Array<ArrayBuffer>
     private _pieces = new Map<string, Mesh>()
     private _range: Float32Array
@@ -56,8 +55,10 @@ export class GroundMesh {
     constructor(readonly land: Land, private _material: PhysicalMaterial) {
         this.root.name = 'Ground'
         const n = land.side
-        this._data = new Uint16Array(n * n * 4)
-        this.map = new DataTexture(this._data, n, n, RGBAFormat, HalfFloatType)
+        // (how high, what covers it, how it rises along x and z: made from the samples when it is sent. Kept here too it would be 46 MB)
+        this.map = new DataTexture(null, n, n, RGBAFormat, HalfFloatType)
+        this.map.source.dataReady = false
+        this.map.needsUpdate = true
         this._sandy = new Uint16Array(n * n * 2)
         this.sand = new DataTexture(this._sandy, n, n, RGFormat, HalfFloatType)
         for (const t of [this.map, this.sand]) {
@@ -107,22 +108,42 @@ export class GroundMesh {
         return [this._range[k], this._range[k + 1]]
     }
 
+    /** what of the map the graphics card does not have yet */
+    private _due: [number, number, number, number] | null = null
+    /** the card lost all it had */
+    lost() { this._due = [0, 0, this.land.side - 1, this.land.side - 1] }
+    /** the map goes there, some rows after another */
+    send(renderer: WebGLRenderer) {
+        if (!this._due) return
+        const [i0, j0, i1, j1] = this._due, {samples: s, side: n} = this.land, F = Land.FINE, half = DataUtils.toHalfFloat, w = i1 - i0 + 1, on = () => (renderer.properties.get(this.map) as {__webglTexture?: WebGLTexture}).__webglTexture, gl = renderer.getContext() as WebGL2RenderingContext
+        this._due = null
+        if (!on()) renderer.initTexture(this.map)
+        renderer.state.bindTexture(gl.TEXTURE_2D, on() as any)
+        for (const [k, v] of [[gl.UNPACK_FLIP_Y_WEBGL, false], [gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false], [gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE], [gl.UNPACK_ALIGNMENT, 2], [gl.UNPACK_ROW_LENGTH, 0], [gl.UNPACK_SKIP_PIXELS, 0], [gl.UNPACK_SKIP_ROWS, 0]] as const) gl.pixelStorei(k, v)
+        const rows = 64, d = new Uint16Array(w * Math.min(rows, j1 - j0 + 1) * 4)
+        for (let from = j0; from <= j1; from += rows) {
+            const many = Math.min(rows, j1 - from + 1)
+            for (let j = from, o = 0; j < from + many; j++) for (let i = i0, up = (j ? j - 1 : 0) * n, down = (j < n - 1 ? j + 1 : j) * n; i <= i1; i++, o += 4) {
+                const k = (j * n + i) * 2
+                d[o] = half(s[k])
+                d[o + 1] = half(s[k + 1])
+                d[o + 2] = half((s[i < n - 1 ? k + 2 : k] - s[i ? k - 2 : k]) * F / 2)
+                d[o + 3] = half((s[(down + i) * 2] - s[(up + i) * 2]) * F / 2)
+            }
+            gl.texSubImage2D(gl.TEXTURE_2D, 0, i0, from, w, many, gl.RGBA, gl.HALF_FLOAT, d.subarray(0, w * many * 4))
+        }
+    }
+
     /** the part of the samples that changed: [i0, j0, i1, j1] */
     update([i0, j0, i1, j1]: [number, number, number, number], heights = true, /** a hand is shaping it: all as quick as can be, its pieces changed where they are */ live?: WebGLRenderer) {
-        const {land, _data: d} = this, n = land.side, s = land.samples, F = Land.FINE, c = (v: number) => Math.min(n - 1, Math.max(0, v))
+        const {land} = this, n = land.side, s = land.samples, F = Land.FINE, c = (v: number) => Math.min(n - 1, Math.max(0, v))
         // (a sample's slope is of its neighbours too: one more all round)
-        for (let j = c(j0 - 1); j <= c(j1 + 1); j++) for (let i = c(i0 - 1); i <= c(i1 + 1); i++) {
-            const k = (j * n + i) * 2, half = DataUtils.toHalfFloat, at = (a: number, b: number) => s[(c(b) * n + c(a)) * 2]
-            d[k * 2] = half(s[k])
-            d[k * 2 + 1] = half(s[k + 1])
-            d[k * 2 + 2] = half((at(i + 1, j) - at(i - 1, j)) * F / 2)
-            d[k * 2 + 3] = half((at(i, j + 1) - at(i, j - 1)) * F / 2)
-            this._sandy[(j * n + i) * 2] = DataUtils.toHalfFloat(land.sand[j * n + i])
-        }
+        for (let j = c(j0 - 1); j <= c(j1 + 1); j++) for (let i = c(i0 - 1); i <= c(i1 + 1); i++) this._sandy[(j * n + i) * 2] = DataUtils.toHalfFloat(land.sand[j * n + i])
         const part: [number, number, number, number] = [c(i0 - 1), c(j0 - 1), c(i1 + 1), c(j1 + 1)]
         if (!live || !heights && !resend(live, this.sand, part)) this.sand.needsUpdate = true
         if (!heights) return
-        if (!live || !resend(live, this.map, part)) this.map.needsUpdate = true
+        this._due = this._due ? [Math.min(this._due[0], part[0]), Math.min(this._due[1], part[1]), Math.max(this._due[2], part[2]), Math.max(this._due[3], part[3])] : part
+        if (live) this.send(live)
         const t = 4 * F
         for (let b = Math.floor(c(j0) / t); b <= Math.min(this._tiles - 1, Math.floor(c(j1) / t)); b++) for (let a = Math.floor(c(i0) / t); a <= Math.min(this._tiles - 1, Math.floor(c(i1) / t)); a++) {
             let lo = Infinity, hi = -Infinity

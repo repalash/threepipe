@@ -13,6 +13,7 @@ import type {Made} from '../review/look.js'
 export type Level = 0 | 1 | 2
 const GRASS = [1, 0.55, 0.32], SHADOW = [4096, 2048, 1536], EVERY = [1, 2, 4]
 /** fingers, no mouse: a phone or a tablet */
+const PHONE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 500
 export const TOUCHED = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches
 
 /** how much of the fine shade and the blur is there from so far off */
@@ -40,15 +41,18 @@ export class Strength {
         const {viewer, sun} = this._made
         this.level = level
         this._fine()
-        const size = Math.min(this._made.shadows, SHADOW[level])
+        const size = Math.min(this._made.shadows, SHADOW[level], /* (a phone has fewer dots than that map) */ PHONE ? 1536 : Infinity)
         if (sun.shadow.mapSize.x !== size) { sun.shadowMapSize.setScalar(size); sun.shadow.mapSize.setScalar(size); sun.shadow.map?.dispose(); sun.shadow.map = null }
-        // (edges: each dot drawn once in place of four times)
-        for (const t of (viewer.renderManager as any)._trackedTargets as {samples: number, dispose(): void}[] ?? []) { const all = this._smooth.get(t) ?? t.samples, want = level > 1 ? 0 : all; this._smooth.set(t, all); if (t.samples !== want) { t.samples = want; t.dispose() } }
+        this._edges()
         this._field.dense = this._dense * GRASS[level]
         // (as the light and the blur are worked out again)
         this._field.relight()
         viewer.renderManager.resetShadows()
         viewer.setDirty()
+    }
+    /** edges: each dot drawn four times; on a phone, whose dots are too small for that to be seen, twice (it is 40 MB less); on a slow one once */
+    private _edges() {
+        for (const t of (this._made.viewer.renderManager as any)._trackedTargets as {samples: number, dispose(): void}[] ?? []) { const all = this._smooth.get(t) ?? t.samples, want = this.level > 1 ? 0 : PHONE ? Math.min(all, 2) : all; this._smooth.set(t, all); if (t.samples !== want) { t.samples = want; t.dispose() } }
     }
     /** the fine shade and the blur are there, or are not: too much for this machine, or too far off */
     private _fine() {
@@ -86,6 +90,8 @@ export class Strength {
     private _hung = false
     /** One looks from so far off (metres; told after the light was set): what of the two is still to be seen */
     far(metres: number) {
+        // (some of what a picture is drawn on comes with the first of them)
+        if (PHONE) this._edges()
         const left = fineAt(metres), off = this._off ? left < 0.06 : left <= 0
         if (off !== this._off) { this._off = off; if (!this.level) this._fine() }
         if (left >= 1 || this.level || off) return

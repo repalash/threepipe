@@ -31,7 +31,7 @@ const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math
 const DIG = 0.34, MOST = 4
 
 /** a part of the ground as it was */
-export interface Taken {rect: Rect, out: Uint8Array[], wet: boolean, feet: Uint8Array}
+export interface Taken {rect: Rect, out: (Uint8Array | null)[], wet: boolean, feet: Uint8Array}
 
 export class GroundState {
     /** near, along, worn, rock */
@@ -40,14 +40,27 @@ export class GroundState {
     readonly n: number
     /** crop, grown, cut, (snow) */
     readonly crops: DataTexture
-    readonly sown: Uint8Array<ArrayBuffer>
+    /** (four numbers a sample; one sample till somebody sows, as most lands have no field) */
+    sown: Uint8Array<ArrayBuffer>
+    /** there is a field, or was one */
+    private _fields = false
+    private _sows() {
+        if (this._fields) return
+        this._fields = true
+        const {n, crops: t} = this
+        this.sown = new Uint8Array(n * n * 4)
+        // (a picture of another size: made anew on the card)
+        t.dispose()
+        t.image = {data: this.sown, width: n, height: n}
+        t.needsUpdate = true
+    }
     /** the water's level at each place, metres (−99: no water): what lies under it is seen through it (looklab/style.ts `UNDER`) */
     readonly levels: DataTexture
     private _levels: Uint16Array<ArrayBuffer>
     /** whether there is any water */
     wet = false
     /** what was dug (under 0) or raised by hand, metres */
-    private _dug: Float32Array
+    private _dug: Float32Array | null = null
     /** how trodden it is by what was painted, and by the lots that lie on it: one sees the more of the two. So a lot can go, or become
      * another, and the road that was painted across its edge stays */
     private _trod: Uint8Array
@@ -59,13 +72,12 @@ export class GroundState {
     constructor(readonly land: Land) {
         const n = this.n = land.side
         this.data = new Uint8Array(n * n * 4)
-        this._dug = new Float32Array(n * n)
         this._trod = new Uint8Array(n * n)
         this._lots = new Uint8Array(n * n)
         this.feet = new Uint8Array(n * n)
         this._brushed = new Uint8Array(n * n)
-        this.sown = new Uint8Array(n * n * 4)
-        const made = (d: Uint8Array<ArrayBuffer>) => {
+        this.sown = new Uint8Array(4)
+        const made = (d: Uint8Array<ArrayBuffer>, n: number) => {
             const t = new DataTexture(d, n, n, RGBAFormat, UnsignedByteType)
             t.minFilter = t.magFilter = LinearFilter
             t.wrapS = t.wrapT = land.open ? MirroredRepeatWrapping : ClampToEdgeWrapping
@@ -74,8 +86,8 @@ export class GroundState {
             t.needsUpdate = true
             return t
         }
-        this.map = made(this.data)
-        this.crops = made(this.sown)
+        this.map = made(this.data, n)
+        this.crops = made(this.sown, 1)
         this._levels = new Uint16Array(n * n).fill(DataUtils.toHalfFloat(-99))
         const l = this.levels = new DataTexture(this._levels, n, n, RedFormat, HalfFloatType)
         l.minFilter = l.magFilter = NearestFilter
@@ -94,21 +106,22 @@ export class GroundState {
 
     /** One touch of a brush, `wide` across. What it changed: the samples, and whether the heights are among it */
     dab(tool: Brush, x: number, z: number, wide: number, /** now, in ticks; none: what is sown is ripe */ tick?: number): {rect: Rect, heights: boolean} {
-        const {land, n} = this, r = wide / 2, reach = tool === 'sand' || tool === 'grass' ? r + 3 : tool === 'sow' || tool === 'cut' ? r + 1 : r * 1.35, rect = this.rect(x - reach, z - reach, x + reach, z + reach), half = land.like.size / 2
+        const {land, n} = this, r = wide / 2, reach = tool === 'sand' || tool === 'grass' ? r + 3 : tool === 'sow' || tool === 'cut' ? r + 1 : r * 1.35, rect = this.rect(x - reach, z - reach, x + reach, z + reach), half = land.like.size / 2, dug = tool === 'dig' || tool === 'raise' ? this._dug ??= new Float32Array(n * n) : null
+        if (tool === 'sow') this._sows()
         for (let j = rect[1]; j <= rect[3]; j++) for (let i = rect[0]; i <= rect[2]; i++) {
             const k = j * n + i, d = Math.hypot(i / Land.FINE - half - x, j / Land.FINE - half - z)
             if (tool === 'sow') {
                 const in_ = 255 * Math.min(1, Math.max(0, 0.5 + (r - d)))
                 if (in_ > 127 && (this.sown[k * 4] <= 127 || this.sown[k * 4 + 2] > 127)) { this.sown[k * 4 + 1] = tick === undefined ? 255 : Math.floor(tick) % 128; this.sown[k * 4 + 2] = 0 }
                 this.sown[k * 4] = Math.max(this.sown[k * 4], in_)
-            } else if (tool === 'cut') { if (d < r) this.sown[k * 4 + 2] = 255 } else if (tool === 'sand') {
+            } else if (tool === 'cut') { if (d < r && this._fields) this.sown[k * 4 + 2] = 255 } else if (tool === 'sand') {
                 // (over trodden earth too)
                 land.sand[k] = Math.max(land.sand[k], r - d)
                 this._less(k, 255 * smooth(r * 0.75, r * 1.15, d))
             } else if (tool === 'grass') {
                 land.sand[k] = Math.min(land.sand[k], d - r)
                 this._less(k, 255 * smooth(r * 0.7, r * 1.2, d))
-                this.sown[k * 4] = Math.min(this.sown[k * 4], 255 * Math.min(1, Math.max(0, 0.5 + (d - r))))
+                if (this._fields) this.sown[k * 4] = Math.min(this.sown[k * 4], 255 * Math.min(1, Math.max(0, 0.5 + (d - r))))
             } else if (tool === 'path' || tool === 'road') { this._trod[k] = Math.max(this._trod[k], tool === 'road' ? 215 * (1 - smooth(r * 0.88, r * 1.12, d)) : 255 * (1 - smooth(r * 0.55, r * 1.25, d))); this.worn(k) } else if (tool === 'wear') {
                 // (as many feet: a little each time it goes over, no two places alike)
                 this._brushed[k] = Math.max(this._brushed[k], Math.min(226, this._brushed[k] + 24 * (1 - smooth(r * 0.35, r * 1.3, d)) * (0.75 + 0.5 * Math.abs(Math.sin(i * 1.7 + j * 2.9)))))
@@ -117,14 +130,14 @@ export class GroundState {
                 this._brushed[k] = Math.max(this._brushed[k], Math.min(190, this._brushed[k] + 70 * (1 - smooth(0.12, 0.36, d))))
                 this.worn(k)
             } else if (tool === 'wipe') this._unstep(k, 255 * smooth(r * 0.75, r * 1.2, d)); else {
-                const by = (tool === 'dig' ? -DIG : DIG) * (1 - smooth(0, reach, d)), was = this._dug[k], now = Math.min(MOST, Math.max(-MOST, was + by))
-                this._dug[k] = now
+                const by = (tool === 'dig' ? -DIG : DIG) * (1 - smooth(0, reach, d)), was = dug![k], now = Math.min(MOST, Math.max(-MOST, was + by))
+                dug![k] = now
                 land.samples[k * 2] += now - was
             }
         }
         // (wear, ruts, wiping: who asks sends them on, part by part)
         if (tool === 'grass' || tool === 'sand' || tool === 'path' || tool === 'road') this.send(this.map, rect)
-        if (tool === 'grass' || tool === 'sow' || tool === 'cut') this.send(this.crops, rect)
+        if (this._fields && (tool === 'grass' || tool === 'sow' || tool === 'cut')) this.send(this.crops, rect)
         return {rect, heights: tool === 'dig' || tool === 'raise'}
     }
 
@@ -132,19 +145,20 @@ export class GroundState {
     send: (t: DataTexture, rect: Rect) => void = t => { t.needsUpdate = true }
     /** all that is known of a part of the ground, to be put back (`put`) */
     take(rect: Rect): Taken {
-        const w = rect[2] - rect[0] + 1, all = this._arrays(), out = all.map(([a, size]) => new (a.constructor as Uint8ArrayConstructor)(w * (rect[3] - rect[1] + 1) * size))
-        all.forEach(([a, size], n) => { for (let j = rect[1], o = 0; j <= rect[3]; j++, o += w * size) out[n].set((a as Uint8Array).subarray((j * this.n + rect[0]) * size, (j * this.n + rect[2] + 1) * size), o) })
+        const w = rect[2] - rect[0] + 1, all = this._arrays(), out = all.map(([a, size]) => a && new (a.constructor as Uint8ArrayConstructor)(w * (rect[3] - rect[1] + 1) * size))
+        all.forEach(([a, size], n) => { if (a) for (let j = rect[1], o = 0; j <= rect[3]; j++, o += w * size) out[n]!.set((a as Uint8Array).subarray((j * this.n + rect[0]) * size, (j * this.n + rect[2] + 1) * size), o) })
         return {rect, out, wet: this.wet, feet: this.steps(rect).feet}
     }
     put({rect, out, wet, feet}: Taken) {
         const w = (rect[2] - rect[0] + 1)
-        this._arrays().forEach(([a, size], n) => { for (let j = rect[1], o = 0; j <= rect[3]; j++, o += w * size) (a as Uint8Array).set(out[n].subarray(o, o + w * size), (j * this.n + rect[0]) * size) })
+        // (what was not there yet when it was kept was none)
+        this._arrays().forEach(([a, size], n) => { if (a) for (let j = rect[1], o = 0; j <= rect[3]; j++, o += w * size) { const at = (j * this.n + rect[0]) * size, was = out[n]; if (was) (a as Uint8Array).set(was.subarray(o, o + w * size), at); else a.fill(0, at, at + w * size) } })
         // (where somebody walked since it stays trodden, and what was trodden before is so again)
         for (let j = rect[1], o = 0; j <= rect[3]; j++) for (let i = rect[0]; i <= rect[2]; i++, o++) { const k = j * this.n + i; this.feet[k] = Math.max(this.feet[k], feet[o]); this.worn(k) }
         this.wet = wet
-        for (const t of [this.map, this.crops, this.levels]) this.send(t, rect)
+        for (const t of this._fields ? [this.map, this.crops, this.levels] : [this.map, this.levels]) this.send(t, rect)
     }
-    private _arrays(): [Uint8Array | Uint16Array | Float32Array, number][] { return [[this.data, 4], [this.sown, 4], [this._levels, 1], [this._dug, 1], [this._trod, 1], [this._lots, 1], [this._brushed, 1], [this.land.samples, 2], [this.land.sand, 1]] }
+    private _arrays(): [Uint8Array | Uint16Array | Float32Array | null, number][] { return [[this.data, 4], [this._fields ? this.sown : null, 4], [this._levels, 1], [this._dug, 1], [this._trod, 1], [this._lots, 1], [this._brushed, 1], [this.land.samples, 2], [this.land.sand, 1]] }
 
     /** water stands so high at a sample */
     /** how high water stands at each sample, as half floats */
@@ -187,6 +201,7 @@ export class GroundState {
     unyard(rect: Rect) { for (let j = rect[1]; j <= rect[3]; j++) for (let i = rect[0]; i <= rect[2]; i++) { const k = j * this.n + i; this._lots[k] = 0; this.worn(k) } }
     /** An acre: ripe corn over so much of the land, on turned earth. What was there, to be put back by `fallow` */
     acre(x: number, z: number, wide: number, deep: number): {rect: Rect, was: Uint8Array} {
+        this._sows()
         const rect = this.rect(x - wide / 2 - 1, z - deep / 2 - 1, x + wide / 2 + 1, z + deep / 2 + 1), {n} = this, w = rect[2] - rect[0] + 1, was = new Uint8Array(w * (rect[3] - rect[1] + 1) * 4), half = this.land.like.size / 2
         for (let j = rect[1]; j <= rect[3]; j++) for (let i = rect[0]; i <= rect[2]; i++) {
             const k = (j * n + i) * 4, o = ((j - rect[1]) * w + i - rect[0]) * 4, out = Math.max(Math.abs(i / Land.FINE - half - x) - wide / 2, Math.abs(j / Land.FINE - half - z) - deep / 2), in_ = 255 * Math.min(1, Math.max(0, 0.5 - out))
@@ -199,6 +214,7 @@ export class GroundState {
         return {rect, was}
     }
     fallow({rect, was}: {rect: Rect, was: Uint8Array}) {
+        if (!this._fields) return
         const w = rect[2] - rect[0] + 1
         for (let j = rect[1]; j <= rect[3]; j++) this.sown.set(was.subarray((j - rect[1]) * w * 4, (j - rect[1] + 1) * w * 4), (j * this.n + rect[0]) * 4)
     }
@@ -241,6 +257,7 @@ export class GroundState {
     }
     /** whether anything is sown on a square, by its corner */
     anyCrop(x: number, z: number, side: number): boolean {
+        if (!this._fields) return false
         const [i0, j0, i1, j1] = this.rect(x, z, x + side, z + side)
         for (let j = j0; j <= j1; j += 2) for (let i = i0; i <= i1; i += 2) if (this.sown[(j * this.n + i) * 4] > 100) return true
         return false

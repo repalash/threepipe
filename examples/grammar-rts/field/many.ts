@@ -16,7 +16,7 @@ import {sight} from './squares.js'
 /** corners in a piece of a shape: the last one of a shape is filled up with corners that show nothing */
 export const PIECE = 96
 /** the shapes' pictures: dots a side and high, and how many there can be; places in a row of the places' */
-const WIDE = 2048, HIGH = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches ? 1024 : 2048, PAGES = 3, ROW = 256
+const WIDE = 2048, HIGH = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches ? 512 : 2048, /* (many small ones on a phone: each is there when it is needed) */ PAGES = HIGH < 2048 ? 4 : 3, ROW = 256
 /** pieces that lie in one of them */
 const HOLDS = Math.floor(WIDE * HIGH / PIECE)
 const WAYS: Way[] = ['front', 'double', 'cut']
@@ -346,6 +346,15 @@ export class Many {
     }
     /** a large one: each level is made when it is first seen from there. What it is made of can be drawn so (`can`) */
     large(reach: number, levels: number, make: NonNullable<Kind['make']>): Kind { return {reach, levels: Array.from({length: levels}, () => null), triangles: new Array<number>(levels).fill(0), make, seen: new Array<number>(levels).fill(0)} }
+    /** A kind whose finer shapes are laid down when somebody looks from there, the simplest at once: it is there from the first picture on. Null: it cannot be drawn so */
+    waiting(levels: (Part[] | null)[]): Kind | null {
+        const parts = levels.flatMap(l => l ?? [])
+        for (const p of parts) if (!Many.can(p)) { console.warn('many: cannot be drawn with the others:', p.material.name); return null }
+        const last = levels.length - 1, k = this.large(Math.max(1e-3, ...parts.map(Many.reach)), levels.length, function* (n) { yield; return levels[n] ?? [] })
+        k.from = levels
+        return this._first(k, last) ? k : null
+    }
+    private _first(k: Kind, n: number): boolean { const r = drain(this._lay(k.from![n] ?? [], k.reach)); if (!r) return false; k.levels[n] = r; k.triangles[n] = r.reduce((s, q) => s + q.pieces * PIECE / 3, 0); return true }
     /** it is drawn, from wherever one looks: as it should be from there, or as it is from another distance */
     static has(k: Kind) { return !k.make || k.levels.some(l => l) }
     /** The card lost all it had (a phone that was put away): small kinds are laid again where they were, large ones when they are seen */
@@ -355,6 +364,7 @@ export class Many {
         for (const l of this.layers) for (const b of l.bunches.values()) for (const k of b.kinds) all.add(k)
         for (const k of this._small) all.add(k)
         for (const k of all) if (k.make) k.levels.forEach((l, n) => { for (const r of l ?? []) this._give(r); k.levels[n] = null }); else this._again(k)
+        for (const k of all) if (k.make && k.from) this._first(k, k.levels.length - 1)
         this._job = null
         this._places.texture.needsUpdate = true
         this.stir()

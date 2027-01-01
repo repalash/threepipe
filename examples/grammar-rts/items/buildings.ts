@@ -268,6 +268,8 @@ export class Buildings {
         const [x, z, wide, deep] = m.foot, turn = h.rot % 2 === 1, a = -h.rot * Math.PI / 2, c = Math.round(Math.cos(a)), s = Math.round(Math.sin(a))
         return {x: h.x + c * x + s * z, z: h.z - s * x + c * z, wide: turn ? deep : wide, deep: turn ? wide : deep, yard: m.yard}
     }
+    /** how high it stands (metres) */
+    tall(h: House): number { return this._was.get(h.id)?.[1]?.high ?? 0 }
     /** one of them has its shape now: the ground about it can be laid */
     shaped: () => void = () => { /* the page's */ }
     /** made before they are asked for, one after another, so that a site is no empty square */
@@ -301,7 +303,7 @@ export class Buildings {
         const waited = !!this._cold[0]?.depth
         if (!this._cold.length) {
             // (all that is made ahead is made: what the piles hold need not be on a small card twice)
-            if (this._prepared && TOUCHED) { this._prepared = false; pilesFreed() }
+            if (this._prepared && TOUCHED) { this._prepared = false; pilesFreed(); /* (the first things come to rest some seconds later: what they were drawn with till then goes too) */ for (const s of [6000, 20000]) setTimeout(pilesFreed, s) }
             return false
         }
         if (!waited && !this.rests()) return true

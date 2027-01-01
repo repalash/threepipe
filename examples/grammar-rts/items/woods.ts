@@ -110,7 +110,7 @@ export class Woods {
 
     constructor(private _looks: Map<string, Look>, private _many: Many) { this.root.name = 'Woods'; this._layer = _many.layer('Woods') }
 
-    private _kind(l: Look): Kind | null { let k = this._kinds.get(l); if (k === undefined) this._kinds.set(l, k = this._many.kind(l.levels)); return k }
+    private _kind(l: Look): Kind | null { let k = this._kinds.get(l); if (k === undefined) this._kinds.set(l, k = this._many.waiting(l.levels)); return k }
     /** All of them; a square in which nothing is other stays as it is */
     fill(all: Still[]) {
         const by = new Map<string, Still[]>()
@@ -124,6 +124,20 @@ export class Woods {
             for (const s of l) this._of.set(s.id, c)
         }
     }
+    /** the crowns of trees about a place, as boxes: nobody looks out of the middle of one */
+    crowns(x: number, z: number, r: number, out: {x0: number, y0: number, z0: number, x1: number, y1: number, z1: number}[]) {
+        for (const g of this._squares.values()) if (Math.abs(g.x - x) < r + SQUARE && Math.abs(g.z - z) < r + SQUARE) for (const t of g.all) if (Math.abs(t.x - x) < r && Math.abs(t.z - z) < r && t.look.startsWith('tree')) {
+            const o = this._looks.get(t.look)
+            let b = o && this._boxes.get(o)
+            if (o && !b) { b = new Box3(); for (const p of o.levels[1] ?? []) if (p.geometry.userData.leaf) { if (!p.geometry.boundingBox) p.geometry.computeBoundingBox(); b.union(p.geometry.boundingBox!) } this._boxes.set(o, b) }
+            if (!b) continue
+            // (a crown is round, and thin at its rim: what is thick of it. Under its lowest leaves one stands well)
+            if (b.isEmpty()) continue
+            const w = Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2 * t.size * 0.66, low = b.min.y + (b.max.y - b.min.y) * 0.38
+            out.push({x0: t.x - w, x1: t.x + w, z0: t.z - w, z1: t.z + w, y0: t.y + low * t.size, y1: t.y + b.max.y * t.size * 0.9})
+        }
+    }
+    private _boxes = new WeakMap<Look, Box3>()
     /** with which looks a square is drawn: another one is another name */
     private _made(l: Still[]) {
         const names = new Set<string>()

@@ -30,7 +30,7 @@ const lab = async(house: boolean) => buildScene(matchMedia('(pointer: coarse)').
 export const gardenSoon = () => { gone = true; void made().catch(() => { /* (said when something of it is needed) */ }) }
 /** the game takes its bench and its fence out of it and is done with it: the scene (over 100 MB) goes when nobody has asked for a while */
 let gone = false, asked = 0
-const later = () => { clearTimeout(asked); if (gone) asked = window.setTimeout(() => { const l = labs.garden; delete labs.garden; void l?.then(({root}) => root.traverse(o => { (o as Mesh).geometry?.dispose() })) }, 25000) }
+const later = () => { clearTimeout(asked); if (gone) asked = window.setTimeout(() => { const l = labs.garden; delete labs.garden; void l?.then(({root}) => root.traverse(o => { (o as Mesh).geometry?.dispose() })) }, matchMedia('(pointer: coarse)').matches ? 4000 : 25000) }
 
 /** the triangles of a mesh whose middle is within the cut, about (cx, cz) */
 function cutOut(mesh: Mesh, [x0, x1, z0, z1, y0 = -9]: Cut, cx: number, cz: number): Mesh | null {
