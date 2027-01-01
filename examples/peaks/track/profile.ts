@@ -63,7 +63,12 @@ export interface PlaceSpec {
     scale?: number
     /** Metres over the ground. */
     up?: number
+    /** Level, clear ground around it, at the track's height: metres. */
+    pad?: number
 }
+
+/** The camera along a stretch of a level: metres of track across the screen, pitch in degrees, blur of the background (0..1). */
+export interface ViewSpec {x: number, width: number, pitch?: number, far?: number}
 
 /** A log's top as a curve. */
 export class Log {
@@ -88,6 +93,7 @@ export interface TrackProfile {
     readonly roots?: RootSpec[]
     readonly water?: WaterSpec[]
     readonly places?: PlaceSpec[]
+    readonly views?: ViewSpec[]
     /** Slope dy/dx. */
     slope(x: number): number
     /** The x positions where the curve has a corner, between x0 and x1 (chain vertices must include them). */
@@ -223,12 +229,14 @@ export class FixedProfile implements TrackProfile {
     readonly roots: RootSpec[]
     readonly water: WaterSpec[]
     readonly places: PlaceSpec[]
+    readonly views: ViewSpec[]
 
-    constructor(o: {knots: Knot[], startX: number, finishX: number, features?: Feature[], logs?: LogSpec[], roots?: RootSpec[], water?: WaterSpec[], places?: PlaceSpec[]}) {
+    constructor(o: {views?: ViewSpec[], knots: Knot[], startX: number, finishX: number, features?: Feature[], logs?: LogSpec[], roots?: RootSpec[], water?: WaterSpec[], places?: PlaceSpec[]}) {
         this.logs = (o.logs ?? []).map(l => new Log(l))
         this.roots = [...o.roots ?? []].sort((a, b) => a.x - b.x)
         this.water = o.water ?? []
         this.places = o.places ?? []
+        this.views = o.views ?? []
         for (const k of o.knots) this.curve.push(k)
         this.startX = o.startX
         this.finishX = o.finishX

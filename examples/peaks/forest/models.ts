@@ -137,3 +137,37 @@ export function acorn(): Object3D {
     b.add(new TorusGeometry(0.385, 0.014, 6, 48), new PhysicalMaterial({color: '#a98a5a', roughness: 0.95}), [0, 0.02, 0], [0, 0.1, 0.05])
     return b.build('Acorn') as any as Object3D
 }
+
+/** What lies on a forest floor: pine needles, bits of bark and small stones over a disc of 1 m radius. Vertex colours. */
+export function litter(): Object3D {
+    const r = rng(77), pos: number[] = [], nor: number[] = [], col: number[] = [], c = new Color()
+    const tri = (p: number[][], color: string, k: number) => {
+        c.set(color).multiplyScalar(k)
+        const u = new Vector3(p[1][0] - p[0][0], p[1][1] - p[0][1], p[1][2] - p[0][2]), v = new Vector3(p[2][0] - p[0][0], p[2][1] - p[0][1], p[2][2] - p[0][2]), m = u.cross(v).normalize()
+        for (const q of p) { pos.push(...q); nor.push(m.x, m.y, m.z); col.push(c.r, c.g, c.b) }
+    }
+    for (let i = 0; i < 130; i++) {
+        // pairs of needles, a little arched
+        const a = r() * 6.283, d = Math.sqrt(r()), x = Math.cos(a) * d, z = Math.sin(a) * d, y = 0.006 + 0.03 * r()
+        for (const f of r() < 0.6 ? [-0.1, 0.12] : [0]) {
+            const b = a * 3 + i + f, L = 0.13 + 0.14 * r(), w = 0.0045, dx = Math.cos(b), dz = Math.sin(b), up = 0.015 * r(), k = 0.5 + 0.7 * r(), color = r() < 0.7 ? '#8a5a30' : '#a98252'
+            const p0 = [x - dz * w, y, z + dx * w], p1 = [x + dz * w, y, z - dx * w], m0 = [x + dx * L / 2 - dz * w, y + up, z + dz * L / 2 + dx * w], m1 = [x + dx * L / 2 + dz * w, y + up, z + dz * L / 2 - dx * w], e = [x + dx * L, y * 0.5, z + dz * L]
+            tri([p0, m0, p1], color, k); tri([p1, m0, m1], color, k); tri([m0, e, m1], color, k)
+        }
+    }
+    for (let i = 0; i < 26; i++) {
+        // flakes of bark and crumbs of earth: low cones of 5 sides
+        const a = r() * 6.283, d = Math.sqrt(r()), x = Math.cos(a) * d, z = Math.sin(a) * d, s = 0.014 + 0.045 * r() * r(), h = s * (0.35 + 0.5 * r()), long = 1 + 1.4 * r(), turn = r() * 6.283
+        const ring = Array.from({length: 5}, (_, j) => { const t = j / 5 * 6.283, px = Math.cos(t) * s * long * (0.8 + 0.4 * r()), pz = Math.sin(t) * s; return [x + px * Math.cos(turn) - pz * Math.sin(turn), 0, z + px * Math.sin(turn) + pz * Math.cos(turn)] })
+        const top = [x + s * 0.2, h, z], color = r() < 0.6 ? '#5a3d28' : '#857766', k = 0.5 + 0.5 * r()
+        for (let j = 0; j < 5; j++) tri([ring[(j + 1) % 5], ring[j], top], color, k * (0.8 + 0.3 * r()))
+    }
+    const g = new BufferGeometry()
+    g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3))
+    g.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3))
+    g.setAttribute('color', new BufferAttribute(new Float32Array(col), 3))
+    const m = new PhysicalMaterial({roughness: 0.9, side: 2} as any)
+    m.vertexColors = true
+    m.name = 'Litter'
+    return holder(g, m, 'Litter')
+}

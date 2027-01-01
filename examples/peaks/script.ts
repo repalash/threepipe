@@ -42,6 +42,9 @@ import {BridgeView} from './render/bridge.js'
 import {giScale, pickTier, Quality} from './render/quality.js'
 import {Shafts} from './forest/air.js'
 import {Trail} from './render/trail.js'
+import {TyreTracks} from './render/tracks.js'
+import {leafWind} from './forest/leafLight.js'
+import {Sound} from './ui/sound.js'
 import {macroLens} from './forest/macroLens.js'
 
 /**
@@ -191,18 +194,25 @@ async function init() {
     const dust = new Dust(viewer)
     // exhaust puffs on the throttle (Prime Peaks' black smoke), from the pipe under the tail
     const smoke = new Dust(viewer, '#2e2c2a', 0.4)
-    // water thrown up by the wheels in a puddle
-    const splash = new Dust(viewer, '#cfdbe0', 0.75)
+    // water thrown up by the wheels: drops, and a little mist
+    const splash = new Dust(viewer, '#8f9488', 0.3), drops = new Dirt(viewer, '#3a372c', true)
+    const tracks = new TyreTracks(viewer), sound = new Sound()
+    controls.onAny = () => sound.wake()
+    hud.sound = sound
+    addEventListener('pointerdown', () => sound.wake())
+    addEventListener('keydown', e => { if (e.key.toLowerCase() === 'm') { sound.toggle(); hud.refreshSound() } })
     let smokeAcc = 0
+    /** Per wheel: was it out of the water (a splash when it drops in). */
+    const dry = [true, true]
 
     let biomeId = ''
     let modeId = ''
     let worldSeed = 0
-    let world: {profile: TrackProfile, wcfg: WorldConfig, ground: GroundBand, shafts?: Shafts, trail: Trail, levelEvery: number, name: string} | null = null
+    let world: {profile: TrackProfile, wcfg: WorldConfig, ground: GroundBand, shafts?: Shafts, trail: Trail, soft: boolean, levelEvery: number, name: string} | null = null
     let sim!: Sim
     let run!: Run
     let itemsView: ItemsView | null = null
-    let state: 'menu' | 'play' | 'over' = 'menu'
+    let state: 'menu' | 'play' | 'over' | 'pause' = 'menu'
     /** The stage's sun, which a big jump lowers a little. */
     const sunBase = {azimuth: 0, elevation: 0}
     let sunDip = 0
@@ -246,7 +256,7 @@ async function init() {
         const real = BIOMES[made.biome].real
         const trail = new Trail(viewer, made.profile, ground)
         await trail.init(made.biome === 'forest' && mode.kind !== 'custom' ? mode.id : undefined)
-        world = {trail, profile: made.profile, wcfg, ground, levelEvery: made.levelEvery, name: made.name, shafts: real.shafts && new Shafts(viewer, sun.dir, real.shafts)}
+        world = {trail, soft: !!BIOMES[made.biome].softGround, profile: made.profile, wcfg, ground, levelEvery: made.levelEvery, name: made.name, shafts: real.shafts && new Shafts(viewer, sun.dir, real.shafts)}
         return made
     }
 
@@ -265,8 +275,9 @@ async function init() {
         run = new Run(sim, items, w.profile.finishX)
         run.levelEvery = w.levelEvery
         if (itemsView) itemsView.dispose()
-        itemsView = new ItemsView(viewer, items, w.profile, w.trail.markers)
+        itemsView = new ItemsView(viewer, items, w.profile)
         const p = sim.vehicle.chassis.getPosition()
+        camera.view = viewAt(p.x)
         camera.reset(p.x, p.y)
         // build the ground around the start before the first frame (in slices with yields: the page stays live)
         if (loader.visible) loader.begin('Building the track', 0.76, 0.86)
@@ -281,6 +292,8 @@ async function init() {
         dust.clear()
         smoke.clear()
         splash.clear()
+        drops.clear()
+        tracks.clear()
         state = 'play'
         if (!film.active) hud.showHelp()
     }
@@ -302,15 +315,15 @@ async function init() {
         const best = save.get(key)
         const newBest = run.distance > best
         if (newBest) save.set(key, Math.floor(run.distance))
-        const bank = save.get('coins') + run.coins
-        save.set('coins', bank)
-        hud.summary({reason: run.ended!, distance: run.distance, coins: run.coins, time: run.time, best: Math.max(best, run.distance), newBest, bank,
+        const bank = save.get('acorns') + run.coinCount
+        save.set('acorns', bank)
+        hud.summary({reason: run.ended!, distance: run.distance, coins: run.coinCount, total: world?.profile.finishX !== undefined ? run.items.coins.length : undefined, time: run.time, best: Math.max(best, run.distance), newBest, bank,
             bonuses: run.bonuses, level: world?.name, respawns: run.respawns}, () => start(modeId), menu)
     }
 
     function menu() {
         state = 'menu'
-        hud.menu(MODES.filter(m => m.kind !== 'custom').map(m => ({id: m.id, label: m.label, sub: m.sub, kind: m.kind as 'stage' | 'level', best: save.get(bestKey(m.id))})), save.get('coins'), (id) => start(id),
+        hud.menu(MODES.filter(m => m.kind !== 'custom').map(m => ({id: m.id, label: m.label, sub: m.sub, kind: m.kind as 'stage' | 'level', best: save.get(bestKey(m.id))})), save.get('acorns'), (id) => start(id),
             {cars: Object.values(DESIGNS).map(d => ({id: d.id, label: d.name, sub: d.blurb})), car: picked, editor: () => editor.open(custom ?? undefined),
                 cams: Object.entries(CAMERA_STYLES).map(([id, c]) => ({id, label: c.label})), cam: camera.style,
                 pickCam: (id) => {
@@ -326,6 +339,27 @@ async function init() {
                     else menu()
                 }})
     }
+
+    /** A level's framing at x: blended between its views. */
+    function viewAt(x: number) {
+        const v = world?.profile.views, c = BIOMES[biomeId]?.real
+        if (!v?.length || !c) return undefined
+        let i = v.findIndex(a => a.x > x)
+        if (i < 0) i = v.length
+        const a = v[Math.max(0, i - 1)], b = v[Math.min(v.length - 1, i)], t = b.x > a.x ? (x - a.x) / (b.x - a.x) : 0, mix = (p: number, q: number) => p + (q - p) * Math.max(0, t)
+        return {width: mix(a.width, b.width), pitch: mix(a.pitch ?? c.camera.pitch, b.pitch ?? c.camera.pitch), far: mix(a.far ?? c.focus.far, b.far ?? c.focus.far)}
+    }
+
+    function pause() {
+        if (state !== 'play' && state !== 'pause') return
+        state = state === 'play' ? 'pause' : 'play'
+        if (state === 'pause') hud.pausePanel(world!.name, pause, () => start(modeId), menu)
+        else hud.hidePanel()
+    }
+    hud.onPause = pause
+    controls.onPause = pause
+    // a hidden tab does not drive on
+    document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play' && !film.active) pause() })
 
     controls.onRestart = () => { if (modeId) start(modeId) }
 
@@ -355,19 +389,27 @@ async function init() {
         last = now
         if (!sim || !world) return
         if (state === 'play' && run.ended) finish()
-        const input = state === 'play' ? controls.input : {gas: false, brake: false}
-        sim.advance(dt, input, () => run.hasFuel)
+        // over the line the truck rolls out and stops by itself
+        const home = state === 'play' && run.ending === 'finish'
+        const input = home ? {gas: false, brake: sim.vehicle.forwardSpeed() > 0.7} : state === 'play' ? controls.input : {gas: false, brake: false}
+        if (state !== 'pause') sim.advance(dt, input, () => run.hasFuel)
         // a puff of dirt on landings (read before the run consumes the events)
         const landed = sim.events.reduce((n, e) => n + (e.type === 'land' && e.airTime > 0.4 ? Math.min(24, Math.round(e.airTime * 10)) : 0), 0)
         if (state === 'play' && (input.gas || input.brake) && !film.active) hud.hideHelp()
+        const heard = {n: run.coinCount, b: run.bonuses.length, end: run.ending}
         if (state === 'play') {
+            for (const e of sim.events) if (e.type === 'land') sound.play('land', Math.min(1, 0.2 + e.airTime * 0.6)); else if (e.type === 'crash') sound.play('crash')
             run.update(dt)
+            if (run.coinCount > heard.n) sound.play('acorn', (run.coinCount % 8) / 20)
+            for (const b of run.bonuses.slice(heard.b)) if (b.text === 'Fuel') sound.play('fuel'); else if (b.text === 'Checkpoint') sound.play('checkpoint')
+            if (run.ending !== heard.end && run.ending === 'finish') sound.play('finish')
             if (run.respawnDue) respawn()
         } else sim.events.length = 0
         dirt.update(sim, dt, landed)
-        dust.update(sim, dt, landed)
+        dust.update(sim, dt, world.soft ? 0 : landed, !world.soft)
         {
             const v = sim.vehicle, c = v.chassis
+            let wet = 0
             if (v.throttle !== 0 && !v.crashed) {
                 smokeAcc += dt * (v.throttle > 0 ? 9 : 4)
                 while (smokeAcc >= 1) {
@@ -379,15 +421,33 @@ async function init() {
             smoke.update(sim, dt, 0, false)
             for (let i = 0; i < v.wheels.length; i++) {
                 const w = v.wheels[i], wv = w.getLinearVelocity()
-                if (!v.grounded[i] || Math.abs(wv.x) < 1.5 || !world.ground.puddleAt(w.getPosition().x)) continue
                 const p = w.getPosition(), r = v.cfg.wheels[i].radius, k = Math.min(1, Math.abs(wv.x) / 12)
-                for (let j = 0; j < 3; j++) {
+                // (a log over the stream keeps the wheels dry)
+                const deep = world.ground.waters.any && p.y - r < world.ground.groundAt(p.x, 0) + 0.3 ? world.ground.wetAt(p.x, 0) : -1
+                wet = Math.max(wet, Math.min(1, deep * 8))
+                if (deep > 0.03 && dry[i] && Math.abs(wv.x) + Math.abs(wv.y) > 2) { sound.play('splash', 0.3 + 0.7 * k); drops.splash(p.x, p.y - r * 0.6, wv.x, Math.max(0.5, k), 45) }
+                dry[i] = deep <= 0.03
+                if (state !== 'pause' && deep > 0.03 && Math.abs(wv.x) > 0.8) drops.splash(p.x - Math.sign(wv.x) * r * 0.5, p.y - r * 0.75, wv.x, k, Math.ceil(5 * k))
+                if (!v.grounded[i] || Math.abs(wv.x) < 1.5 || !(deep > 0.03 || world.ground.puddleAt(p.x))) continue
+                for (let j = 0; j < 1; j++) {
                     const s = Math.sign(wv.x)
                     splash.emit(p.x - s * r * (0.3 + 0.5 * Math.random()), p.y - r * 0.8, -s * (0.5 + 2.5 * Math.random()) * k + wv.x * 0.2,
                         1.5 + 2.5 * Math.random() * k, 0.18 + 0.2 * Math.random(), 0.45 + 0.3 * Math.random())
                 }
             }
             splash.update(sim, dt, 0, false)
+            drops.update(sim, state === 'pause' ? 0 : dt)
+            // the truck in the world: the plants it pushes, the tracks it leaves, the mud it picks up and the water that washes it off
+            const at = c.getPosition(), sp = Math.min(1, Math.abs(c.getLinearVelocity().x) / 9)
+            leafWind.time.value = now / 1000
+            leafWind.truck.value.set(at.x, at.y - 0.3, 0, sp)
+            const wood = (x: number) => !!world!.profile.logs?.some(l => x > l.x0 && x < l.x1)
+            if (world.soft) tracks.update(sim, (x, z) => world!.ground.groundAt(x, z), x => wood(x) || world!.ground.wetAt(x, 0.76) > 0 ? 0 : 0.85)
+            const inMud = world.profile.features(at.x, at.x).some(f => f.kind === 'mud')
+            if (v.onGround && state === 'play') jeep.dirty?.(dt * sp * (wet > 0.3 && !inMud ? -0.5 : inMud ? 0.16 : 0.012))
+            let stream = 99
+            for (const w of world.profile.water ?? []) if (w.kind === 'stream') stream = Math.min(stream, Math.max(0, w.x0 - at.x, at.x - w.x1))
+            sound.update(dt, sim, {playing: state === 'play', fuel: run.hasFuel, wet, wood: wood(at.x), stream})
         }
         jeep.update(sim)
         const v = sim.vehicle
@@ -397,10 +457,13 @@ async function init() {
         const lv = follow.getLinearVelocity()
         // after a crash the camera eases in on the driver (real time: the car and the ragdoll settle), then the summary
         camera.focus = v.crashed ? 1 : 0
+        const view = viewAt(fp.x)
+        camera.view = view
         const cam = camera.update(dt, fp.x, fp.y, lv.x, lv.y, Math.abs(v.forwardSpeed()) / car.config.engine.topSpeed, v.airTime)
         // a filmed run builds the ground ahead at once (no time slicing), so every frame has its ground
         const win = BIOMES[biomeId]?.real.window ?? [80, 100]
         world.ground.update(cam.x - win[0], cam.x + win[1], film.active)
+        world.ground.cull(cam.x, cam.w, cam.d)
         world.ground.flow(cam.x, sim.time)
         world.trail.update(cam.x, sim.time)
         itemsView?.update(cam.x, sim.time)
@@ -422,11 +485,11 @@ async function init() {
             if (focus && dof.pass) {
                 macroLens(dof, {sharp: focus.sharp})
                 dof.setFocalPoint(focalPoint.set(fp.x, fp.y, 0), false)
-                Object.assign(dof.pass, {depthRange: focus.range, nearBlurScale: focus.near, farBlurScale: focus.far})
+                Object.assign(dof.pass, {depthRange: focus.range, nearBlurScale: focus.near, farBlurScale: view?.far ?? focus.far})
             }
         }
         viewer.renderManager.resetShadows()
-        hud.set({coins: run.coins, distance: run.distance, time: run.time, fuel: run.fuel, best: save.get(bestKey(modeId)),
+        hud.set({coins: run.coinCount, distance: run.distance, time: run.time, fuel: run.fuel, best: save.get(bestKey(modeId)),
             progress: world.profile.finishX !== undefined ? (v.chassis.getPosition().x - world.profile.startX) / (world.profile.finishX - world.profile.startX) : undefined,
             gas: input.gas, brake: input.brake, wheelie: run.wheelie})
         hud.pops(run.bonuses)
@@ -658,6 +721,7 @@ async function init() {
             sim = new Sim(world!.profile, car.config, world!.wcfg, {x})
             run.sim = sim
             const p = sim.vehicle.chassis.getPosition()
+            camera.view = viewAt(p.x)
             camera.reset(p.x, p.y)
             if (buildNow) world!.ground.update(p.x - 80, p.x + 100, true)
         },

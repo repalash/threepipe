@@ -33,14 +33,15 @@ export function logGeometry(log: Log, tile = 2.2) {
             const a = (j % sides) / sides * Math.PI * 2 - Math.PI, {p, n: nn} = logPoint(log, x, a)
             const top = smoothstep(0.75, 0.3, Math.abs(a))
             // long ridges of bark, none on the worn top; the surface stays at or under the wheels' line there
-            const ridge = (0.1 * n.ridged(Math.cos(a) * 3.2 + log.x0, Math.sin(a) * 3.2 + x * 0.35, 3) + 0.05 * n.fbm(a * 5, x * 1.2, 3)) * (1 - 0.9 * top) * (1 - wood)
+            const ridge = (0.15 * n.ridged(Math.cos(a) * 3.6 + log.x0, Math.sin(a) * 3.6 + x * 0.16, 3) + 0.08 * n.fbm(Math.cos(a) * 7 + 3, Math.sin(a) * 7 + x * 0.7, 3)) * (1 - 0.8 * top) * (1 - wood)
             const axis = new Vector3(x, log.y(x), 0)
             axis.y -= logRadius(log, x) * FLAT
             p.addScaledVector(nn, ridge - 0.02 * top).lerp(axis, 1 - k)
             const e = spike(a), s = log.slope(x), l = Math.hypot(1, s)
             pos.push(p.x + e / l, p.y + e * s / l, p.z)
             uv.push((j / sides) * Math.round(log.spec.r * 2 * Math.PI / tile), v / tile)
-            const shade = 1 - 0.25 * top
+            // dark in the furrows and under the belly
+            const shade = (0.55 + 3.2 * Math.max(0, ridge)) * (1 - 0.15 * top) * (1 - 0.35 * smoothstep(1.9, 2.9, Math.abs(a)))
             col.push(shade + wood * 1.5, shade + wood * 1.15, shade + wood * 0.75)
         }
     }
