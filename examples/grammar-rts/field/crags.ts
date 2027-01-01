@@ -1,11 +1,11 @@
-import {type BufferGeometry, type Camera, Color, type IMaterial, InstancedMesh, Matrix4, Object3D, PhysicalMaterial, Quaternion, Vector3} from 'threepipe'
+import {Color, type IMaterial, Matrix4, Object3D, PhysicalMaterial, Quaternion, Vector3} from 'threepipe'
 import {random} from '../looklab/plants.js'
 import {dressMaterial, KIND} from '../looklab/style.js'
 import {block} from './block.js'
-import {shownIn, sight} from './squares.js'
+import type {Kind, Layer, Many, One} from './many.js'
 
 // The rock of mountains: the blocks of a rocky coast (cliffs.ts) over a whole range. Large ones where it is steep, middle ones in
-// the gaps, small ones that are drawn only near by. By squares, so that what is not in the picture costs nothing.
+// the gaps, small ones that are drawn only near by (many.ts).
 
 const SQUARE = 60, SHAPES = 3
 /** each size: metres across, one on so many steep tiles, how much room it keeps, how far off it is still seen */
@@ -35,43 +35,32 @@ export function crags(size: number, height: (x: number, z: number) => number, ro
 
 export class Crags {
     readonly root = new Object3D()
-    private _material: PhysicalMaterial
-    private _shapes: BufferGeometry[]
-    private _squares: {x: number, z: number, y: number, mesh: InstancedMesh, seen: number}[] = []
+    private _kinds: Kind[]
+    private _layer: Layer
+    private _told = new Set<string>()
 
-    constructor() {
+    constructor(many: Many) {
         this.root.name = 'Crags'
-        this._material = new PhysicalMaterial({vertexColors: true, roughness: 0.92})
-        this._material.name = 'Mountain rock'
-        this._material.userData.disposeOnIdle = false
-        dressMaterial(this._material as unknown as IMaterial, {kind: KIND.rock, shore: 0})
-        this._shapes = [...Array.from({length: SHAPES}, (_, k) => block(17 + k * 13)), ...Array.from({length: 2}, (_, k) => block(301 + k * 11, true))]
+        this._layer = many.layer('Crags')
+        const material = new PhysicalMaterial({vertexColors: true, roughness: 0.92})
+        material.name = 'Mountain rock'
+        material.userData.disposeOnIdle = false
+        dressMaterial(material as unknown as IMaterial, {kind: KIND.rock, shore: 0})
+        this._kinds = [...Array.from({length: SHAPES}, (_, k) => block(17 + k * 13)), ...Array.from({length: 2}, (_, k) => block(301 + k * 11, true))].map(geometry => many.kind([[{geometry, material}]])!)
     }
     set(all: Crag[], colours: [string, string]) {
-        for (const {mesh} of this._squares) { mesh.removeFromParent(); mesh.dispose() }
-        const by = new Map<string, Crag[]>(), m = new Matrix4(), q = new Quaternion(), tip = new Quaternion(), UP = new Vector3(0, 1, 0), X = new Vector3(1, 0, 0), at = new Vector3(), size = new Vector3(), tint = new Color(), a = new Color(colours[0]), b = new Color(colours[1])
-        all.forEach((c, n) => { const shape = c.sort > 1 ? SHAPES + n % 2 : n % SHAPES, key = [Math.floor(c.x / SQUARE), Math.floor(c.z / SQUARE), c.sort, shape].join(), l = by.get(key); if (l) l.push(c); else by.set(key, [c]) })
-        this._squares = [...by].map(([key, l]) => {
-            const [i, j, sort, shape] = key.split(',').map(Number), mesh = new InstancedMesh(this._shapes[shape], this._material, l.length)
-            l.forEach((c, n) => {
-                q.setFromAxisAngle(UP, c.turn).multiply(tip.setFromAxisAngle(X, c.tip))
-                mesh.setMatrixAt(n, m.compose(at.set(c.x, c.y, c.z), q, size.set(c.size * (0.95 + 0.4 * c.tone), c.size * (0.8 + 0.5 * (c.tone * 7 % 1)), c.size)))
-                mesh.setColorAt(n, tint.copy(a).lerp(b, c.tone))
-            })
-            mesh.name = 'Crag'
-            mesh.castShadow = mesh.receiveShadow = true
-            Object.assign(mesh.userData, {__keepShadowDef: true, userSelectable: false})
-            mesh.computeBoundingSphere()
-            return {x: (i + 0.5) * SQUARE, z: (j + 0.5) * SQUARE, y: l[0].y, mesh, seen: SIZES[sort].seen}
+        const by = new Map<string, One[]>(), m = new Matrix4(), q = new Quaternion(), tip = new Quaternion(), UP = new Vector3(0, 1, 0), X = new Vector3(1, 0, 0), at = new Vector3(), size = new Vector3(), tint = new Color(), a = new Color(colours[0]), b = new Color(colours[1])
+        all.forEach((c, n) => {
+            q.setFromAxisAngle(UP, c.turn).multiply(tip.setFromAxisAngle(X, c.tip))
+            tint.copy(a).lerp(b, c.tone)
+            const one: One = {kind: this._kinds[c.sort > 1 ? SHAPES + n % 2 : n % SHAPES], at: m.compose(at.set(c.x, c.y, c.z), q, size.set(c.size * (0.95 + 0.4 * c.tone), c.size * (0.8 + 0.5 * (c.tone * 7 % 1)), c.size)).toArray(), tint: [tint.r, tint.g, tint.b], most: SIZES[c.sort].seen}, key = Math.floor(c.x / SQUARE) + ',' + Math.floor(c.z / SQUARE), l = by.get(key)
+            if (l) l.push(one); else by.set(key, [one])
         })
+        for (const key of this._told) if (!by.has(key)) this._layer.set(key, [], [])
+        for (const [key, l] of by) this._layer.set(key, l, [Infinity])
+        this._told = new Set(by.keys())
     }
-    /** the small ones only near by; whether that changed */
-    update(camera: Camera): boolean {
-        const eye = new Vector3().setFromMatrixPosition(camera.matrixWorld)
-        const seen = sight(camera)
-        let changed = false
-        for (const s of this._squares) { const on = Math.hypot(eye.x - s.x, eye.y - s.y, eye.z - s.z) - SQUARE * 0.7 < s.seen && seen(s.x, s.y, s.z, SQUARE * 0.71 + 14); if (on !== !!s.mesh.parent) { shownIn(this.root, s.mesh, on); changed = true } }
-        return changed
-    }
-    get triangles() { return this._squares.reduce((n, {mesh}) => n + (mesh.parent ? mesh.count * mesh.geometry.attributes.position.count / 3 : 0), 0) }
+    /** whether they are there at all */
+    update(on: boolean) { this._layer.on = on && !!this.root.parent }
+    get triangles() { return this._layer.triangles }
 }

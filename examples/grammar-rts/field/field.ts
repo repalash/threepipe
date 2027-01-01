@@ -17,6 +17,8 @@ import type {River} from '../play/big.js'
 import {Ground} from '../sim/map.js'
 import {type MadeLike, sizeOf} from '../play/made.js'
 import {Crags, crags} from './crags.js'
+import {Many} from './many.js'
+import {pile, pilesLost, piling} from '../looklab/stuff.js'
 import {grainLike, SandGrains} from './sand.js'
 import {fill, type Pond, pond} from './pond.js'
 import {levelled, Road, square, terrace, type Terrace, wallOf} from './roads.js'
@@ -98,7 +100,9 @@ export class Field {
     /** now, as crops reckon it */
     private get _tick() { return performance.now() / 1000 / TICK }
     /** stones and dry grass on its sand */
-    readonly dry = new Dry()
+    readonly dry: Dry
+    /** all there is many of (many.ts) */
+    readonly many = new Many()
     /** a sheet of water, where the land has any */
     water: Mesh | null = null
     private _wet = waterUniforms()
@@ -111,7 +115,19 @@ export class Field {
     /** what needs making again when it changes */
     private _made = ''
 
-    constructor(private _v: Made, readonly table: Table, private _dense = 1) {}
+    constructor(private _v: Made, readonly table: Table, private _dense = 1) {
+        const {scene, renderManager: r} = _v.viewer
+        this.dry = new Dry(this.many)
+        scene.addObject(this.many.root, {addToRoot: true})
+        // (last of all before a picture: whatever came or went for it is known)
+        r.addEventListener('preRender', () => {
+            this.many.root.visible = !!this.ground?.root.visible
+            if (piling() && pile(r.webglRenderer)) r.resetShadows()
+            this.many.time = this.grass?.uniforms.streamTime.value ?? 0
+            if (this.many.update(scene.mainCamera, r.webglRenderer)) r.resetShadows()
+        })
+        _v.viewer.canvas.addEventListener('webglcontextrestored', pilesLost)
+    }
 
     async load() {
         const stone = loadRock().catch(e => { console.warn('no pictures of the rock:', e) })
@@ -355,7 +371,7 @@ export class Field {
         }
         this.crags?.root.removeFromParent()
         if (this.land.big) {
-            const c = this.crags ??= new Crags(), {big} = this.land, l = this.land.like.made!
+            const c = this.crags ??= new Crags(this.many), {big} = this.land, l = this.land.like.made!
             c.set(crags(this.land.like.size, (x, z) => this.land.height(x, z), (x, z) => big.cover(x, z) === 1 && big.ground(x, z) === Ground.Rock, l.seed), cliffLike(this.table).colours)
             this.ground.root.add(c.root)
         }
@@ -457,7 +473,7 @@ export class Field {
     undergrowth?: Undergrowth
     /** weeds, ferns, tufts and stones where they would grow, and nothing stands */
     private _undergrow(part?: Box) {
-        const m = this._meadow!, half = m.size / 2, {sand, coast} = this.land.like, u = this.undergrowth ??= new Undergrowth(() => rock(this.table))
+        const m = this._meadow!, half = m.size / 2, {sand, coast} = this.land.like, u = this.undergrowth ??= new Undergrowth(() => rock(this.table), this.many)
         const free = (x: number, z: number) => this.land.surface(x, z)[1] > 0.75 && !(sand > 0 && Math.hypot(x - SAND_AT[0], z - SAND_AT[1]) < sand + 1.5) && this._turfAt(x, z) && this._stood.every(({of, about: [a, b, far]}) => Math.abs(x - a) > far + 1 || Math.abs(z - b) > far + 1 || of(x, z) < -0.3)
         const now = coast || this.land.relief ? [] : growing(m, (x, z) => m.wood[Math.round(z + half) * m.n + Math.round(x + half)], free, part), height = (x: number, z: number) => this.land.height(x, z)
         if (part) u.patch(part, now, height); else u.set(now, height)
@@ -476,7 +492,7 @@ export class Field {
         } else if (this.land.big) {
             // (more on the dry ground than on dunes; shells along the tide's line)
             const {sand: within, side} = this.land, far = (x: number, z: number) => within[Math.min(side - 1, Math.max(0, Math.round((z + size / 2) * Land.FINE))) * side + Math.min(side - 1, Math.max(0, Math.round((x + size / 2) * Land.FINE)))]
-            this.dry.set({...like, rocky: 0.5, tufts: 0.7, shells: 1.6}, this.land, [0, 0], size / 2 - 1, far, (x, z) => { const up = this.land.height(x, z) - RUN; return up > -0.03 && up < 0.5 }, (x, z) => this.land.height(x, z) > 0.9 && this._dryAt(x, z), 60)
+            this.dry.set({...like, rocky: 0.5, tufts: 0.7, shells: 1.6}, this.land, [0, 0], size / 2 - 1, far, (x, z) => { const up = this.land.height(x, z) - RUN; return up > -0.03 && up < 0.5 }, (x, z) => this.land.height(x, z) > 0.9 && this._dryAt(x, z))
             this.ground.root.add(this.dry.root)
         } else if (sand > 0) {
             this.dry.set(like, this.land, SAND_AT, sand, (x, z) => sand - Math.hypot(x - SAND_AT[0], z - SAND_AT[1]), undefined, (x, z) => this._dryAt(x, z))
@@ -1042,8 +1058,10 @@ export class Field {
         this.sky.mesh.visible = this.ground.root.visible
         const cam = this._v.viewer.scene.mainCamera, /* (as many blades as a plain screen shows: on a sharp one they would be thinner than one sees) */ plain = m.renderSize.y * Math.min(m.renderScale, 1), blades = this.grass.update(cam, plain)
         if (this.ground.far(cam.position, plain / (2 * Math.tan((cam as unknown as PerspectiveCamera).fov * Math.PI / 360)))) { this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
-        if (this.land.big && this.crags?.update(cam as any)) { this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
-        if (this.undergrowth?.update(cam as any, Math.min(1, plain / 800))) { this._v.viewer.renderManager.resetShadows(); this._v.viewer.setDirty() }
+        const on = this.ground.root.visible
+        this.crags?.update(on && !!this.land.big)
+        this.dry.update(on)
+        this.undergrowth?.update(on && this.grass.root.visible, Math.min(1, plain / 800))
         if (this.crops?.update(cam, plain, this.ground.span, this.ground.range)) this._v.viewer.setDirty()
         if (this.grains.update(cam, plain, this.ground.span, this.ground.range) || blades) this._v.viewer.setDirty()
     }

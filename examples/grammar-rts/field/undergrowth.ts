@@ -1,14 +1,14 @@
-import {BufferGeometry, type Camera, Color, DoubleSide, Float32BufferAttribute, type IMaterial, InstancedMesh, type Material, Matrix4, Object3D, PhysicalMaterial, Quaternion, Vector3} from 'threepipe'
+import {BufferGeometry, Color, DoubleSide, Float32BufferAttribute, type IMaterial, type Material, Matrix4, Object3D, PhysicalMaterial, Quaternion, Vector3} from 'threepipe'
 import {random} from '../looklab/plants.js'
 import {dressMaterial, KIND} from '../looklab/style.js'
 import {block} from './block.js'
+import type {Kind, Layer, Many} from './many.js'
 import type {Outline} from './border.js'
 import type {Meadow} from './meadow.js'
-import {shownIn, sight} from './squares.js'
 
 // What grows between grass and trees, each where it would: ferns in a wood's shade, tall flower spikes and leafy weeds at its edge
 // and against walls, tufts gone to seed where nobody mows, a few stones on the dry places. The meadow's own picture says where
-// (meadow.ts). Small things, many of them: all alike in a square of the land are drawn at once, and only as far as they are seen.
+// (meadow.ts). Small things, many of them (many.ts), each drawn only as far as it is seen.
 
 type V = [number, number, number]
 /** triangles with a colour each */
@@ -119,67 +119,44 @@ export function growing(m: Meadow, wood: (x: number, z: number) => number, free:
     return out
 }
 
-interface Square {x: number, z: number, y: number, meshes: {mesh: InstancedMesh, far: number, /** what it was made of */ by: string}[]}
 export class Undergrowth {
     readonly root = new Object3D()
-    private _shapes?: Record<Sort, [BufferGeometry[], Material]>
-    private _squares: Square[] = []
+    private _kinds?: Record<Sort, Kind[]>
+    private _layer: Layer
 
-    constructor(private _rock: () => Material) { this.root.name = 'Undergrowth' }
+    constructor(private _rock: () => Material, private _many: Many) { this.root.name = 'Undergrowth'; this._layer = _many.layer('Undergrowth') }
     private _make() {
         const of = (name: string, kind: number) => { const o = new PhysicalMaterial({vertexColors: true, side: DoubleSide, roughness: 1}); o.name = name; o.userData.disposeOnIdle = false; o.userData.renderToGBuffer = false; dressMaterial(o as unknown as IMaterial, {kind, ref: 0.17}); return o }
         // (what flowers keeps its own colours; the rest takes the greens of leaves, their shade and their autumn)
         const m = of('Undergrowth', KIND.leaf), flowers = of('Flower spikes', KIND.figure)
         const four = (f: (seed: number) => BufferGeometry) => [11, 23, 37, 51].map(f), stone = (seed: number) => { const g = block(seed, true).clone(); g.computeBoundingBox(); const s = g.boundingBox!.getSize(new Vector3()); g.scale(1 / s.x, 0.72 / s.y, 0.9 / s.z).translate(0, 0.2, 0); g.userData.disposeOnIdle = false; return g }
-        const spikes = ['#9a6fe0', '#f07fb4', '#ffffff', '#6f8cf0']
-        return {weed: [four(weed), m], fern: [four(fern), m], tuft: [four(tuft), m], spike: [spikes.map((c, k) => spike(61 + k, c)), flowers], stone: [four(stone), this._rock()]} as Record<Sort, [BufferGeometry[], Material]>
+        const spikes = ['#9a6fe0', '#f07fb4', '#ffffff', '#6f8cf0'], kinds = (all: BufferGeometry[], material: Material) => all.map(geometry => this._many.kind([[{geometry, material}]])!)
+        return {weed: kinds(four(weed), m), fern: kinds(four(fern), m), tuft: kinds(four(tuft), m), spike: kinds(spikes.map((c, k) => spike(61 + k, c)), flowers), stone: kinds(four(stone), this._rock())} as Record<Sort, Kind[]>
     }
     private _all: Grows[] = []
+    /** what each square has, as it was told last */
+    private _told = new Map<string, string>()
     /** what grows in one part of it is other now */
-    patch(part: Box, now: Grows[], height: Outline) { const [x0, z0, x1, z1] = part; this.set([...this._all.filter(g => g.x < x0 || g.x > x1 || g.z < z0 || g.z > z1), ...now], height, part) }
-    /** All that grows; what is drawn already stays as it is. `part`: only there something is other (the squares it touches are gone through, not all the land) */
-    set(all: Grows[], height: Outline, part?: Box) {
+    patch([x0, z0, x1, z1]: Box, now: Grows[], height: Outline) { this.set([...this._all.filter(g => g.x < x0 || g.x > x1 || g.z < z0 || g.z > z1), ...now], height) }
+    /** All that grows; a square in which nothing is other stays as it is */
+    set(all: Grows[], height: Outline) {
         this._all = all
-        const shapes = this._shapes ??= this._make(), by = new Map<string, Grows[]>(), squares = new Map<string, Square>()
-        const in_ = (x: number, z: number) => !part || x + SQUARE / 2 >= part[0] && x - SQUARE / 2 <= part[2] && z + SQUARE / 2 >= part[1] && z - SQUARE / 2 <= part[3], mid = (v: number) => (Math.floor(v / SQUARE) + 0.5) * SQUARE, same = this._squares.filter(s => !in_(s.x, s.z)), was = new Map(this._squares.filter(s => in_(s.x, s.z)).flatMap(s => s.meshes.map(m => [m.by, m])))
-        for (const g of all) { if (!in_(mid(g.x), mid(g.z))) continue; const key = [Math.floor(g.x / SQUARE), Math.floor(g.z / SQUARE), g.sort, g.shape].join(), l = by.get(key); if (l) l.push(g); else by.set(key, [g]) }
+        const kinds = this._kinds ??= this._make(), by = new Map<string, Grows[]>(), told = new Map<string, string>()
+        for (const g of all) { const key = [Math.floor(g.x / SQUARE), Math.floor(g.z / SQUARE), g.sort].join(), l = by.get(key); if (l) l.push(g); else by.set(key, [g]) }
         const at = new Matrix4(), q = new Quaternion(), up = new Vector3(0, 1, 0), p = new Vector3(), one = new Vector3()
         for (const [key, l] of by) {
-            const [i, j, sort, shape] = key.split(','), k = i + ',' + j, [gs, m] = shapes[sort as Sort], places = l.map(g => [g.x, height(g.x, g.z), g.z].map(v => v.toFixed(3)).join()).sort(), made = key + ' ' + places.join(' '), old = was.get(made)
-            let s = squares.get(k)
-            if (!s) squares.set(k, s = {x: (+i + 0.5) * SQUARE, z: (+j + 0.5) * SQUARE, y: height((+i + 0.5) * SQUARE, (+j + 0.5) * SQUARE), meshes: []})
-            if (old) { s.meshes.push(old); was.delete(made); continue }
-            const mesh = new InstancedMesh(gs[+shape], m as PhysicalMaterial, l.length)
-            l.forEach((g, n) => mesh.setMatrixAt(n, at.compose(p.set(g.x, height(g.x, g.z) - (sort === 'stone' ? 0.06 * g.size : 0.01), g.z), q.setFromAxisAngle(up, g.turn), one.setScalar(g.size))))
-            mesh.name = 'Undergrowth ' + sort
-            mesh.castShadow = sort !== 'tuft'
-            mesh.receiveShadow = true
-            mesh.userData.__keepShadowDef = true
-            mesh.userData.userSelectable = false
-            mesh.computeBoundingSphere()
-            s.meshes.push({mesh, far: SEEN[sort as Sort], by: made})
+            const sort = l[0].sort, made = l.map(g => [g.x, height(g.x, g.z), g.z, g.shape].map(v => v.toFixed(3)).join()).join(' ')
+            told.set(key, made)
+            if (this._told.get(key) === made) continue
+            // (a tuft's shadow is lost in the grass)
+            this._layer.set(key, l.map(g => ({kind: kinds[sort][g.shape], at: at.compose(p.set(g.x, height(g.x, g.z) - (sort === 'stone' ? 0.06 * g.size : 0.01), g.z), q.setFromAxisAngle(up, g.turn), one.setScalar(g.size)).toArray()})), [SEEN[sort]], sort === 'tuft' ? [] : [SEEN[sort]])
         }
-        for (const {mesh} of was.values()) { mesh.removeFromParent(); mesh.dispose() }
-        this._squares = [...same, ...squares.values()]
+        for (const key of this._told.keys()) if (!told.has(key)) this._layer.set(key, [], [])
+        this._told = told
     }
     /** the ground moved there: what grows goes with it */
-    lift([x0, z0, x1, z1]: Box, height: Outline) {
-        for (const s of this._squares) {
-            if (s.x + SQUARE < x0 || s.x - SQUARE > x1 || s.z + SQUARE < z0 || s.z - SQUARE > z1) continue
-            for (const {mesh} of s.meshes) { const a = mesh.instanceMatrix.array; for (let k = 12; k < a.length; k += 16) if (a[k] >= x0 && a[k] <= x1 && a[k + 2] >= z0 && a[k + 2] <= z1) a[k + 1] = height(a[k], a[k + 2]) - 0.02; mesh.instanceMatrix.needsUpdate = true }
-        }
-    }
-    /** which squares are near enough to be seen; whether that changed. `sharp`: 1 on a screen as the game is made for, less when a metre has fewer dots */
-    update(camera: Camera, sharp = 1): boolean {
-        const eye = new Vector3().setFromMatrixPosition(camera.matrixWorld)
-        const seen = sight(camera)
-        let changed = false
-        for (const s of this._squares) {
-            const now = seen(s.x, s.y, s.z, SQUARE * 0.71 + 6)
-            const far = Math.max(0, Math.hypot(eye.x - s.x, eye.y, eye.z - s.z) - SQUARE * 0.7)
-            for (const o of s.meshes) { const on = now && far < o.far * sharp; if (on !== !!o.mesh.parent) { shownIn(this.root, o.mesh, on); changed = true } }
-        }
-        return changed
-    }
-    get triangles() { let n = 0; for (const s of this._squares) for (const {mesh} of s.meshes) if (mesh.parent) n += mesh.count * mesh.geometry.attributes.position.count / 3; return n }
+    lift(part: Box, height: Outline) { this._layer.lift(part, (x, z) => height(x, z) - 0.02) }
+    /** whether it is there at all. `sharp`: 1 on a screen as the game is made for, less when a metre has fewer dots */
+    update(on: boolean, sharp = 1) { this._layer.on = on && this.root.visible; this._layer.sharp = sharp }
+    get triangles() { return this._layer.triangles }
 }

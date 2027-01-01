@@ -1,5 +1,6 @@
-import {BufferGeometry, Color, Float32BufferAttribute, type IMaterial, InstancedMesh, Matrix4, Object3D, PhysicalMaterial, Quaternion, Vector3} from 'threepipe'
+import {BufferGeometry, Color, Float32BufferAttribute, type IMaterial, Matrix4, Object3D, PhysicalMaterial, Quaternion, Vector3} from 'threepipe'
 import {block} from './block.js'
+import type {Kind, Layer, Many, One} from './many.js'
 import {random} from '../looklab/plants.js'
 import {dressMaterial, KIND} from '../looklab/style.js'
 import type {Land} from './land.js'
@@ -91,15 +92,17 @@ export function place(like: DryLike, at: [number, number], reach: number, sand: 
 }
 
 const KINDS = 5
+/** how far off a thing so large is still to be seen: where it is less than a dot of the page high (metres for each metre) */
+export const SEEN = 1700
 export class Dry {
     readonly root = new Object3D()
-    private _stone: PhysicalMaterial
-    private _grass: PhysicalMaterial
-    private _shell: PhysicalMaterial
-    private _shapes: {stone: BufferGeometry[], tuft: BufferGeometry[], shell: BufferGeometry[]}
+    private _kinds: Record<Spot['kind'], Kind[]>
+    private _layer: Layer
+    private _told = new Set<string>()
 
-    constructor() {
+    constructor(many: Many) {
         this.root.name = 'Dry things'
+        this._layer = many.layer('Dry things')
         const make = (name: string, kind: number, more = {}) => {
             const m = new PhysicalMaterial({vertexColors: true, roughness: 0.9, ...more})
             m.name = name
@@ -107,33 +110,25 @@ export class Dry {
             dressMaterial(m as unknown as IMaterial, {kind})
             return m
         }
-        this._stone = make('Dry stone', KIND.rock)
-        this._grass = make('Dry grass', KIND.plain)
-        this._shell = make('Shell', KIND.plain)
-        this._shapes = {stone: Array.from({length: KINDS}, (_, k) => block(211 + k * 7)), tuft: Array.from({length: KINDS}, (_, k) => dryTuft(3 + k * 5, 38 + k * 9)), shell: Array.from({length: KINDS}, (_, k) => shell(5 + k))}
+        const all = (material: PhysicalMaterial, of: (k: number) => BufferGeometry) => Array.from({length: KINDS}, (_, k) => many.kind([[{geometry: of(k), material}]])!)
+        this._kinds = {stone: all(make('Dry stone', KIND.rock), k => block(211 + k * 7)), tuft: all(make('Dry grass', KIND.plain), k => dryTuft(3 + k * 5, 38 + k * 9)), shell: all(make('Shell', KIND.plain), k => shell(5 + k))}
     }
 
     /** put anew on a land */
-    set(like: DryLike, land: Land, at: [number, number], reach: number, sand: (x: number, z: number) => number, shells?: (x: number, z: number) => boolean, stands?: (x: number, z: number) => boolean, /** in squares of so many metres, each drawn by itself (0: all at once) */ square = 0) {
-        for (const o of [...this.root.children] as InstancedMesh[]) { o.removeFromParent(); o.dispose() }
-        const spots = place(like, at, reach, sand).filter(s => (s.kind === 'shell' ? shells : stands)?.(s.x, s.z) ?? true), m = new Matrix4(), q = new Quaternion(), tilt = new Quaternion(), UP = new Vector3(0, 1, 0), X = new Vector3(1, 0, 0), tint = new Color(), other = new Color()
-        const groups = new Map<string, Spot[]>()
-        for (const s of spots) { const key = square ? Math.floor(s.x / square) + ',' + Math.floor(s.z / square) : '', l = groups.get(key); if (l) l.push(s); else groups.set(key, [s]) }
-        const kinds = square ? 2 : KINDS
-        for (const all of groups.values()) for (const kind of ['stone', 'tuft', 'shell'] as const) for (let k = 0; k < kinds; k++) {
-            const mine = all.filter((s, i) => s.kind === kind && i % kinds === k)
-            if (!mine.length) continue
-            const mesh = new InstancedMesh(this._shapes[kind][k], {stone: this._stone, tuft: this._grass, shell: this._shell}[kind], mine.length), two = {stone: like.stones, tuft: like.grass, shell: ['#fff1e2', '#e7a99b']}[kind]
-            mesh.name = `Dry ${kind} ${k}`
-            mine.forEach((s, i) => {
-                q.setFromAxisAngle(UP, s.turn).multiply(tilt.setFromAxisAngle(X, kind === 'stone' ? (s.tone - 0.5) * 0.3 : 0))
-                const y = land.height(s.x, s.z), flat = kind === 'tuft' ? s.high : s.high * s.size
-                mesh.setMatrixAt(i, m.compose(new Vector3(s.x, y + (kind === 'stone' ? 0.16 * flat : -0.01), s.z), q, new Vector3(s.size, flat, s.size)))
-                mesh.setColorAt(i, tint.set(two[0]).lerp(other.set(two[1]), s.tone))
-            })
-            mesh.castShadow = mesh.receiveShadow = true
-            mesh.userData.userSelectable = false
-            this.root.add(mesh)
-        }
+    set(like: DryLike, land: Land, at: [number, number], reach: number, sand: (x: number, z: number) => number, shells?: (x: number, z: number) => boolean, stands?: (x: number, z: number) => boolean) {
+        const spots = place(like, at, reach, sand).filter(s => (s.kind === 'shell' ? shells : stands)?.(s.x, s.z) ?? true), m = new Matrix4(), q = new Quaternion(), tilt = new Quaternion(), UP = new Vector3(0, 1, 0), X = new Vector3(1, 0, 0), v = new Vector3(), size = new Vector3(), tint = new Color(), other = new Color()
+        const groups = new Map<string, One[]>(), two = {stone: like.stones, tuft: like.grass, shell: ['#fff1e2', '#e7a99b']}
+        spots.forEach((s, i) => {
+            const key = Math.floor(s.x / SQUARE) + ',' + Math.floor(s.z / SQUARE), flat = s.kind === 'tuft' ? s.high : s.high * s.size, c = tint.set(two[s.kind][0]).lerp(other.set(two[s.kind][1]), s.tone)
+            q.setFromAxisAngle(UP, s.turn).multiply(tilt.setFromAxisAngle(X, s.kind === 'stone' ? (s.tone - 0.5) * 0.3 : 0))
+            const one: One = {kind: this._kinds[s.kind][i % KINDS], at: m.compose(v.set(s.x, land.height(s.x, s.z) + (s.kind === 'stone' ? 0.16 * flat : -0.01), s.z), q, size.set(s.size, flat, s.size)).toArray(), tint: [c.r, c.g, c.b], most: Math.max(s.size, flat) * SEEN}, l = groups.get(key)
+            if (l) l.push(one); else groups.set(key, [one])
+        })
+        for (const key of this._told) if (!groups.has(key)) this._layer.set(key, [], [])
+        for (const [key, l] of groups) this._layer.set(key, l, [Infinity])
+        this._told = new Set(groups.keys())
     }
+    /** whether it is there at all */
+    update(on: boolean) { this._layer.on = on && !!this.root.parent }
 }
+const SQUARE = 60

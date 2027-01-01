@@ -453,8 +453,7 @@ export class Game {
     further(now: number): boolean {
         const dt = (now - this._last) / 1000, play = this.play, s = play.state, f = this._field
         this._last = now
-        const turned = this.root.visible && !!this._woods?.root.visible && this._woods.update(this._viewer.scene.mainCamera as any)
-        if (turned) this._viewer.setDirty()
+        this._woods?.update(this._viewer.scene.mainCamera as any)
         const ducks = this._ducks.step(Math.min(0.05, dt)), stirs = this.root.visible && this.town.step(Math.min(0.05, dt), this._viewer.scene.mainCamera.target) || ducks
         const hangs = this.hanging.any && this.hanging.step(Math.min(0.05, dt))
         if (this._woods?.step(Math.min(0.05, dt)) || ducks || hangs) { this._viewer.renderManager.resetShadows(); this._viewer.setDirty() }
@@ -872,7 +871,7 @@ export class Game {
             // (on a slow line they would keep the town waiting)
             const stands = async() => { while (this.has('town-centre') && !bare && !world && !this._things.get('town-centre')?.children[0]?.children.length && me === this._turn) await new Promise(r => setTimeout(r, 150)) }
             if (grown.length) void woods.then(stands).then(async() => Promise.all(grown.map(async k => { const l = await load(k, Number(k.split('.')[2])); this._looks.set(k, l) }))).then(planted).catch(e => console.error(e))
-            if (!this._woods) { this._woods = new Woods(this._looks); this._woods.fell = (x, y, z, long) => this.town.dust.ring(x, y, z, long * 0.5, long * 0.5, 0, 0.7, '#dcd9ae'); this._herd = new Herd(); this.root.add(this._woods.root, this._herd.root) }
+            if (!this._woods) { this._woods = new Woods(this._looks, this._field.many); this._woods.fell = (x, y, z, long) => this.town.dust.ring(x, y, z, long * 0.5, long * 0.5, 0, 0.7, '#dcd9ae'); this._herd = new Herd(); this.root.add(this._woods.root, this._herd.root) }
         }
         if (this._woods) this._woods.root.visible = this._herd!.root.visible = !!this._land
         // (numbers of a building's item: those that stand are made anew)

@@ -61,6 +61,17 @@ float labGrass = 0.0; vec3 labBare = vec3(-1.0); float labDepth = -1.0; float la
 #endif
 `
 const PARS = YEAR_GLSL + /* glsl */`
+// (the texture's tones and the colour at a corner, by names: stuff.ts has both from elsewhere)
+#ifndef LAB_STUFF
+#ifdef USE_MAP
+#define LAB_MAPPED true
+#define LAB_UV vMapUv
+#define LAB_LIGHT(b) dot(texture2D(map, vMapUv, b).rgb, LAB_LUMA)
+#endif
+#if defined( USE_COLOR ) || defined( USE_INSTANCING_COLOR ) || defined( USE_BATCHING_COLOR )
+#define LAB_COLOUR vColor.rgb
+#endif
+#endif
 uniform sampler2D labPools; uniform vec4 labPoolsAt;
 uniform float labShade;
 uniform float labWhites;
@@ -193,18 +204,19 @@ float labSnowHigh = 0.0;
     // soft patches, as if brushed: three sizes, no fine grain
     float brush = labNoise(labWorld.xz * 0.45 + labWorld.y * 0.6) * 0.5 + labNoise(labWorld.xz * 1.3 + labWorld.y * 1.7 + 7.0) * 0.32 + labNoise(labWorld.xz * 3.1 - labWorld.y * 2.3) * 0.18;
     float detail = 1.0;
-#ifdef USE_MAP
-    // the texture against its own average (its smallest mip), in painted tones
-    float mean = max(0.01, dot(texture2D(map, vMapUv, 14.0).rgb, LAB_LUMA));
-    detail = labTones(dot(texture2D(map, vMapUv, 0.8).rgb, LAB_LUMA) / mean);
-    vec3 soft = base * detail * mean / max(0.01, dot(texture2D(map, vMapUv).rgb, LAB_LUMA));
-#else
     vec3 soft = base;
+#ifdef LAB_MAPPED
+    // the texture against its own average (its smallest mip), in painted tones
+    if (LAB_MAPPED) {
+        float mean = max(0.01, LAB_LIGHT(14.0));
+        detail = labTones(LAB_LIGHT(0.8) / mean);
+        soft = base * detail * mean / max(0.01, LAB_LIGHT(0.0));
+    }
 #endif
     // a piece's own shade (a flagstone's, a panel's) stays
     float piece = 1.0;
-#if defined( USE_COLOR ) || defined( USE_INSTANCING_COLOR ) || defined( USE_BATCHING_COLOR )
-    piece = clamp(dot(vColor.rgb, LAB_LUMA), 0.6, 1.35);
+#ifdef LAB_COLOUR
+    piece = clamp(dot(LAB_COLOUR, LAB_LUMA), 0.6, 1.35);
 #endif
     if (labKind == 10) {
         // the ground: its grass as the greens, what is bare of grass one clean colour each, their texture in painted tones
@@ -267,7 +279,7 @@ float labSnowHigh = 0.0;
         if (labBroad > 0.0) sunny = mix(sunny, 0.06 + 0.50 * smoothstep(0.22, 0.85, labNoise(labWorld.xz / 34.0 + 5.0) * 0.6 + labNoise(labWorld.xz / 13.0) * 0.3 + brush * 0.1), labBroad);
         vec3 green = mix(deep, warm, sunny);
         float k = clamp(dot(base, LAB_LUMA) / labRef, 0.35, 1.7);
-#ifdef USE_MAP
+#ifdef LAB_MAPPED
         // (nor does the texture's repeat show from there)
         k = mix(k, 0.96, labBroad * 0.9);
 #endif
@@ -347,8 +359,8 @@ float labSnowHigh = 0.0;
     } else {
         if (labClean.r >= 0.0 || labKind == 9) {
             vec3 painted = labClean * detail * piece * (0.86 + 0.28 * brush);
-#ifdef USE_MAP
-            if (labKind == 9) painted = labThatch(vec2(dot(vMapUv, vec2(labUp.y, -labUp.x)), dot(vMapUv, labUp.xy)) * labSpan + vec2(0.0, labUp.z), smoothstep(0.80, 0.95, abs(normalize(cross(dFdx(labWorld), dFdy(labWorld))).y))) * mix(1.0, piece, 0.6);
+#ifdef LAB_MAPPED
+            if (labKind == 9) painted = labThatch(vec2(dot(LAB_UV, vec2(labUp.y, -labUp.x)), dot(LAB_UV, labUp.xy)) * labSpan + vec2(0.0, labUp.z), smoothstep(0.80, 0.95, abs(normalize(cross(dFdx(labWorld), dFdy(labWorld))).y))) * mix(1.0, piece, 0.6);
 #endif
             base = mix(base, painted, labSimple);
         }
@@ -556,15 +568,19 @@ const greensOf = (s: Surface) => {
     return {labDeep: {value: a}, labSunny: {value: b}, labCool: {value: c}}
 }
 
+/** what each dressed material is (stuff.ts draws many of them as one) */
+export const surfaces = new WeakMap<object, Surface>()
+/** The look's parts, for a material that is many of them at once (stuff.ts) */
+export const LAB = {uniforms: {labShade: STRENGTH.shade, labWhites: STRENGTH.whites, labGreens: STRENGTH.greens, labSimple: STRENGTH.simple, labAccents: STRENGTH.accents, labSun: SUN, ...UNDER, ...YEAR}, pars: PARS, year: YEAR_GLSL, albedo: ALBEDO, surface: SURFACE, light: LIGHT, out: OUT, sway: SWAY, linear: (hex: string | undefined) => linear(hex), greens: (s: Surface) => greensOf(s)}
 /** Puts the lab's shading on a material (once) */
 export function dressMaterial(m: IMaterial, s: Surface) {
     // (an unlit helper, a disc, a ring: nothing to light)
     if (m.userData.lookLab || !(m as {isMeshStandardMaterial?: boolean}).isMeshStandardMaterial) return
     m.userData.lookLab = true
+    surfaces.set(m, s)
     m.registerMaterialExtensions?.([{
         extraUniforms: {
-            labShade: STRENGTH.shade, labWhites: STRENGTH.whites, labGreens: STRENGTH.greens, labSimple: STRENGTH.simple, labAccents: STRENGTH.accents, labSun: SUN,
-            ...UNDER, ...YEAR, labRef: {value: s.ref ?? 0.2}, labSpan: {value: s.span ?? 1.76}, labUp: {value: new Vector3(...s.up ?? [0, 1], s.up ? 29.6 : 0)}, labShore: {value: s.shore ?? -1e6}, labPlain: {value: s.plain ? 1 : 0}, labClean: {value: linear(s.clean)}, labAccent: {value: linear(s.accent)},
+            ...LAB.uniforms, labRef: {value: s.ref ?? 0.2}, labSpan: {value: s.span ?? 1.76}, labUp: {value: new Vector3(...s.up ?? [0, 1], s.up ? 29.6 : 0)}, labShore: {value: s.shore ?? -1e6}, labPlain: {value: s.plain ? 1 : 0}, labClean: {value: linear(s.clean)}, labAccent: {value: linear(s.accent)},
             ...greensOf(s),
         },
         // (what kind of surface it is, is known when it is compiled: the code for all other kinds falls away)
@@ -578,7 +594,7 @@ export function dressMaterial(m: IMaterial, s: Surface) {
                 .replace('vec3 totalDiffuse =', LIGHT + '\nvec3 totalDiffuse =')
                 .replace('#include <opaque_fragment>', OUT + '\n#include <opaque_fragment>')
         },
-        computeCacheKey: 'look-lab-43-' + s.kind,
+        computeCacheKey: 'look-lab-44-' + s.kind,
         isCompatible: () => true,
     } as MaterialExtension])
 }
