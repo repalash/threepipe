@@ -3,7 +3,9 @@ prev:
     text: 'Material Extension'
     link: './material-extension'
 
-next: false
+next:
+    text: 'Visual Styles'
+    link: './visual-styles'
 ---
 
 # Screen Pass - Extensions and Shaders

@@ -69,6 +69,7 @@ export default defineConfig({
           {text: 'Physics', link: 'guide/physics'},
           {text: 'Material Extension', link: 'guide/material-extension'},
           {text: 'Screen Pass Shaders', link: 'guide/screen-pass'},
+          {text: 'Visual Styles', link: 'guide/visual-styles'},
         ]
       },
       {
